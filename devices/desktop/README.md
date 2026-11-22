@@ -308,6 +308,9 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
 | OpenCode | `~\.config\opencode\AGENTS.md`, `~\.config\opencode\opencode.json` | 경로를 읽고 따르라는 문장 + `instructions`에 경로 추가 (항상 읽힘, AGENTS.md 안의 경로는 자동으로 읽지 않으므로) |
 | Kilo | `~\.config\kilo\AGENTS.md` | 경로를 읽고 따르라는 문장 (전역 AGENTS.md를 자동으로 읽음) |
 | OpenClaw | `<작업 폴더>\AGENTS.md` (기본 `~\.openclaw\workspace`) | 경로를 읽고 따르라는 문장 |
+| Codex | `~\.codex\AGENTS.md` | 경로를 읽고 따르라는 문장 (전역 지침서로 자동으로 읽음) |
+| Gemini CLI | `~\.gemini\GEMINI.md` | 경로를 읽고 따르라는 문장 (전역 지침서로 자동으로 읽음) |
+| Cline CLI | `~\.agents\AGENTS.md` | 경로를 읽고 따르라는 문장 (Cline CLI가 읽는 전역 규칙 파일) |
 
 - 지침서와 `opencode.json`의 기존 내용은 그대로 둠
 - 스킬: 원본은 이 PC의 저장소 `.agents/skills` (git에 올리지 않음, OpenCode·Kilo·Codex·Gemini CLI가 저장소에서 바로 읽음). Claude Code용 `.claude/skills`는 이 폴더를 가리키는 링크(junction)로 만듦 (실제 폴더가 있으면 경고만 하고 그대로 둠). 이 폴더가 없으면 링크와 스킬 복사는 건너뜀. 저장소 밖에서 일하는 OpenClaw에는 공용 스킬(`oss-review`, `openclaw-ops`, `free-model-check`)을 `~\.openclaw\skills`로 복사 (공용 스킬 목록은 스크립트의 `$sharedSkills`)
@@ -343,6 +346,19 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
   - Anthropic 스킬: `document-skills`의 xlsx·docx·pptx·pdf와 `example-skills`의 12개 스킬. 문서 스킬은 처음 사용할 때 필요한 Python·npm 패키지를 설치해야 할 수 있음
   - 다시 실행 시: 각 에이전트의 플러그인이 설정에 있고, OpenCode·Kilo는 `~\.agents\skills`, OpenClaw는 `~\.openclaw\skills`에 `SKILL.md`가 모두 있으면 건너뜀. 빠진 플러그인·스킬만 설치
   - 업데이트: Claude Code `claude plugin update <플러그인 ID>`, OpenCode `opencode plugin update`, Kilo `kilo plugin @dietrichgebert/ponytail --global --force`, OpenClaw `openclaw skills update --all --global`, `npx skills update -g`
+
+
+### AI 에이전트 MCP
+
+- Setup: [scripts/setup-agent-mcp.ps1](scripts/setup-agent-mcp.ps1) (설치된 AI 에이전트에 Chrome DevTools MCP `chrome-devtools`를 등록. 서버는 `npx -y chrome-devtools-mcp@latest --no-usage-statistics`로 실행되고, 처음 도구를 쓸 때 크롬을 직접 띄움)
+  - Claude Code: 공식 플러그인 `chrome-devtools-mcp@chrome-devtools-plugins`로 설치 (MCP와 디버깅·성능 분석 스킬 7개가 함께 들어감)
+  - OpenCode·Codex·Gemini CLI: 각 CLI의 `mcp add`로 사용자 범위에 등록
+  - Kilo: `kilo mcp add`가 대화형 입력만 받아서 `~\.config\kilo\kilo.jsonc`의 `mcp` 키에 직접 추가
+  - OpenClaw: `openclaw mcp add`로 등록 (`--no-probe`: Gateway가 실행 중이면 probe를 거부하므로). 텔레그램으로 원격 조작되는 에이전트가 이 PC의 크롬을 제어할 수 있게 됨
+  - npx(Node.js)와 Google Chrome이 없으면 실패로 안내. Chrome은 `setup-chrome.ps1`이 먼저 설치
+  - Claude Code 플러그인은 서버 인자를 지정할 수 없어 사용 통계 옵트아웃이 적용되지 않음. 업데이트는 `claude plugin update chrome-devtools-mcp@chrome-devtools-plugins`
+  - 다시 실행 시: 각 에이전트의 `mcp list`(Claude Code는 `plugin list`)에 `chrome-devtools`가 있으면 건너뜀. 없는 에이전트만 등록
+- Cline CLI는 MCP를 CLI로 등록하는 명령이 없어 대상에서 제외 (지침서 연결은 위 AI 에이전트 공통 규칙 연결에 포함)
 
 
 ### Codyssey 프록시

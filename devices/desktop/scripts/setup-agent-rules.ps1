@@ -44,6 +44,10 @@ $agents = @(
     @{ Name = 'OpenCode'; Home = "$HOME\.config\opencode"; File = "$HOME\.config\opencode\AGENTS.md"; Import = $false; Config = "$HOME\.config\opencode\opencode.json" }
     @{ Name = 'Kilo'; Home = "$HOME\.config\kilo"; File = "$HOME\.config\kilo\AGENTS.md"; Import = $false }
     @{ Name = 'OpenClaw'; Home = "$HOME\.openclaw"; File = "$openClawWorkspace\AGENTS.md"; Import = $false; Skills = "$HOME\.openclaw\skills" }
+    @{ Name = 'Codex'; Home = "$HOME\.codex"; File = "$HOME\.codex\AGENTS.md"; Import = $false }
+    @{ Name = 'Gemini CLI'; Home = "$HOME\.gemini"; File = "$HOME\.gemini\GEMINI.md"; Import = $false }
+    # Cline CLI reads its global rules from ~\.agents\AGENTS.md
+    @{ Name = 'Cline CLI'; Home = "$HOME\.cline"; File = "$HOME\.agents\AGENTS.md"; Import = $false }
 )
 
 function Get-RulesBlock($agent) {
