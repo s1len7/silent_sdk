@@ -84,7 +84,8 @@ install_opencode() {
         echo "OpenCode is not installed, skipped"
         return 0
     fi
-    register_mcp OpenCode "$bin" mcp add --global "$server_name" -- "${mcp_command[@]}"
+    # OpenCode는 --global 옵션이 없어 이름 뒤 --로 명령을 넘기면 전역 설정에 등록됨
+    register_mcp OpenCode "$bin" mcp add "$server_name" -- "${mcp_command[@]}"
 }
 
 install_codex() {
