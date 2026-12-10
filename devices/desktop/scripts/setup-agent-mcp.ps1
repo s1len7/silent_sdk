@@ -186,7 +186,7 @@ if (-not (Test-Path $openCodeHome)) {
     if (-not $openCode) {
         $failures += 'OpenCode: opencode command not found. Run setup-opencode.ps1 first'
     } else {
-        try { Register-Mcp 'OpenCode' $openCode (@('mcp', 'add', '--global', $serverName, '--') + $mcpCommand) }
+        try { Register-Mcp 'OpenCode' $openCode (@('mcp', 'add', $serverName, '--') + $mcpCommand) }
         catch { $failures += "OpenCode: $($_.Exception.Message)" }
     }
 }
