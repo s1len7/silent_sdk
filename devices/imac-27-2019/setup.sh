@@ -86,7 +86,7 @@ modules=(
     setup_discord
 
     # 6. 수동 설치와 인증이 필요한 마지막 단계
-    setup_tailscale
+    # setup_tailscale  # 설치 중 sudo 권한을 요구해서 이 장비에서는 쓸 수 없음 (2026-12-11 확인)
 )
 
 source "$repo/devices/_shared/run_modules.sh"
