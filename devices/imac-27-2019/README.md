@@ -207,7 +207,7 @@ curl -fsSL https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/imac
 <!--
 ### tailscale
 
-- 설치 중 sudo 권한을 요구해서 이 장비에서는 쓸 수 없음 (2026-12-11 확인)
+- 설치 중 sudo 권한을 요구해서 이 장비에서는 쓸 수 없음
 - Setup: [scripts/setup_tailscale.sh](scripts/setup_tailscale.sh) (Mac App Store판 앱이 설치돼 있고 미연결 상태일 때 Vaultwarden의 `Tailscale Auth Key` 항목으로 연결. 미설치면 공식 [Tailscale 앱](https://apps.apple.com/app/tailscale/id1475387142) 링크를 안내)
 - 다시 실행 시: 앱이 미설치됐거나 터미널이 없으면 건너뜀. 이미 연결돼 있으면 Vaultwarden을 열지 않고 건너뜀
 - 키 준비: Vaultwarden에 `Tailscale Auth Key`라는 항목을 만들고 password 필드에 짧은 만료의 일회용 Tailscale 인증 키를 저장. 사용된 키는 자동 무효화되므로 다시 인증할 때 새 키로 교체
