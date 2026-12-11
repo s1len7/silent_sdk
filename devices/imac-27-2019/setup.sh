@@ -53,6 +53,7 @@ modules=(
     # 1. 설치 없이 바뀌는 OS/사용자 설정
     setup_scroll_direction
     setup_hangul_input
+    setup_input_source_shortcut
     setup_finder_home
     setup_display_brightness_max
     setup_true_tone_off

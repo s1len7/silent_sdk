@@ -196,6 +196,21 @@ PAGE = """<!doctype html>
   .submit:hover { background: #1765cc; box-shadow: 0 1px 3px rgba(0,0,0,.15); }
   .submit:focus-visible { outline: 2px solid #1a73e8; outline-offset: 2px; }
   .submit:disabled { opacity: .7; cursor: default; }
+  .skip {
+    margin: 20px 0 0 12px;
+    border: 1px solid #dadce0;
+    border-radius: 999px;
+    background: transparent;
+    color: #5f6368;
+    font-size: .95rem;
+    font-weight: 500;
+    padding: 11px 24px;
+    cursor: pointer;
+    transition: background .15s, border-color .15s, color .15s;
+  }
+  .skip:hover { background: #f1f3f4; color: #202124; }
+  .skip:focus-visible { outline: 2px solid #1a73e8; outline-offset: 2px; }
+  .skip:disabled { opacity: .7; cursor: default; }
   .hint { margin: 16px 0 0; font-size: .8rem; color: #80868b; }
   @media (prefers-color-scheme: dark) {
     body { background: #202124; color: #e8eaed; }
@@ -205,6 +220,8 @@ PAGE = """<!doctype html>
     .field input::placeholder { color: #80868b; }
     .toggle { color: #9aa0a6; }
     .toggle:hover { background: #303134; color: #e8eaed; }
+    .skip { border-color: #5f6368; color: #9aa0a6; }
+    .skip:hover { background: #303134; color: #e8eaed; }
   }
 </style>
 </head>
@@ -222,6 +239,7 @@ PAGE = """<!doctype html>
       </button>
     </div>
     <button type="submit" class="submit">저장</button>
+    <button type="submit" class="skip" formaction="/skip" formnovalidate>건너뛰기</button>
     <p class="hint">입력한 키는 이 컴퓨터의 ~/.claude/settings.json에만 저장됩니다.</p>
   </form>
 </main>
@@ -237,7 +255,13 @@ PAGE = """<!doctype html>
   });
   const form = document.querySelector('form');
   const submit = document.querySelector('.submit');
-  form.addEventListener('submit', () => {
+  const skip = document.querySelector('.skip');
+  form.addEventListener('submit', (event) => {
+    if (event.submitter === skip) {
+      skip.disabled = true;
+      skip.textContent = '건너뛰는 중...';
+      return;
+    }
     submit.disabled = true;
     submit.textContent = '확인 중...';
   });
@@ -294,6 +318,12 @@ DONE = """<!doctype html>
 </body>
 </html>"""
 
+SKIPPED = (DONE
+    .replace("<title>저장됨</title>", "<title>건너뜀</title>")
+    .replace("<h1>저장됨</h1>", "<h1>건너뜀</h1>")
+    .replace("<p>이 탭을 닫아도 됩니다.</p>",
+             "<p>API 키 없이 계속합니다. 나중에 이 단계를 다시 실행해 키를 추가할 수 있습니다.</p>"))
+
 
 def page(error=""):
     notice = f'<p class="error">{error}</p>' if error else ""
@@ -327,6 +357,12 @@ class Handler(http.server.BaseHTTPRequestHandler):
         self._send(200, page())
 
     def do_POST(self):
+        if self.path == "/skip":
+            with open(done_path, "w", encoding="utf-8") as marker:
+                marker.write("skip")
+            self._send(200, SKIPPED)
+            threading.Thread(target=self.server.shutdown, daemon=True).start()
+            return
         length = int(self.headers.get("Content-Length", 0))
         key = parse_qs(self.rfile.read(length).decode("utf-8")).get("key", [""])[0].strip()
         if not key:
@@ -347,8 +383,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
             json.dump(settings, target, ensure_ascii=False, indent=2)
             target.write("\n")
         os.replace(tmp, output_path)
-        with open(done_path, "w", encoding="utf-8"):
-            pass
+        with open(done_path, "w", encoding="utf-8") as marker:
+            marker.write("saved")
         self._send(200, DONE)
         threading.Thread(target=self.server.shutdown, daemon=True).start()
 
@@ -377,7 +413,7 @@ fi
 echo "Opening the API key input page in your browser: http://localhost:$port/"
 open "http://localhost:$port/"
 
-# 유효한 키가 저장되면 서버가 완료 표시 파일을 만듦 (최대 5분 대기)
+# 키가 저장되거나 건너뛰기가 선택되면 서버가 완료 표시 파일을 만듦 (최대 5분 대기)
 saved=0
 for _ in $(seq 1 300); do
     if [[ -e "$done_file" ]]; then
@@ -389,6 +425,10 @@ done
 if (( ! saved )); then
     echo "Timed out waiting for a valid API key. Run this step again." >&2
     exit 1
+fi
+if [[ "$(cat "$done_file" 2>/dev/null || true)" == "skip" ]]; then
+    echo "Skipped API key entry. Run this step again later to add the API key"
+    exit "$SKIP_EXIT"
 fi
 if ! jq -e '(.env.ANTHROPIC_API_KEY // "") | if type == "string" then (length > 0 and (test("[<>]") | not)) else false end' "$settings_path" >/dev/null 2>&1; then
     echo "API key was not saved correctly. Run this step again." >&2
