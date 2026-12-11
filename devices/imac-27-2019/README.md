@@ -204,12 +204,15 @@ curl -fsSL https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/imac
 - 다시 실행 시: `Discord.app`이 설치돼 있고 `SKIP_HOST_UPDATE`가 이미 `true`면 건너뜀. 설치만 돼 있으면 설정만 적용
 - 참고: 자동 업데이트를 끄므로 새 버전은 직접 받아 설치해야 함. `/Applications`에 설치된 앱을 업데이트하려면 관리자 권한이 필요하며, Discord가 실행 중이면 설정 적용을 위해 다시 시작해야 함
 
+<!--
 ### tailscale
 
+- 설치 중 sudo 권한을 요구해서 이 장비에서는 쓸 수 없음 (2026-12-11 확인)
 - Setup: [scripts/setup_tailscale.sh](scripts/setup_tailscale.sh) (Mac App Store판 앱이 설치돼 있고 미연결 상태일 때 Vaultwarden의 `Tailscale Auth Key` 항목으로 연결. 미설치면 공식 [Tailscale 앱](https://apps.apple.com/app/tailscale/id1475387142) 링크를 안내)
 - 다시 실행 시: 앱이 미설치됐거나 터미널이 없으면 건너뜀. 이미 연결돼 있으면 Vaultwarden을 열지 않고 건너뜀
 - 키 준비: Vaultwarden에 `Tailscale Auth Key`라는 항목을 만들고 password 필드에 짧은 만료의 일회용 Tailscale 인증 키를 저장. 사용된 키는 자동 무효화되므로 다시 인증할 때 새 키로 교체
 - 키는 `.env`에 복사하지 않으며, 연결 중 권한 제한 임시 파일로만 전달하고 삭제
+-->
 
 ### 텔레그램 알림
 
