@@ -61,6 +61,11 @@ curl -fsSL https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/imac
 - 회사 로그인 스크립트(`kr.codyssey.gureum.init`)가 애플 한글을 끄고 구름을 선택하므로, 구름이 설치돼 있으면 구름을 등록함
 - 다시 실행 시: 해당 입력기의 입력 방법과 입력 모드 항목이 모두 있으면 건너뜀. 빠진 항목만 추가
 
+### input source shortcut
+
+- Setup: [scripts/setup_input_source_shortcut.sh](scripts/setup_input_source_shortcut.sh) (한/영 전환 단축키를 macOS 기본값으로 되돌림: 이전 입력 소스 `Control` + `Space`, 입력 메뉴에서 다음 소스 `Control` + `Option` + `Space`. 시스템 설정에서 바뀐 값만 되돌리고 다른 단축키는 그대로 둠. 로그아웃 후 다시 로그인하거나 재부팅해야 적용됨)
+- 다시 실행 시: 두 단축키가 이미 기본값이면 건너뜀
+
 ### finder home
 
 - Setup: [scripts/setup_finder_home.sh](scripts/setup_finder_home.sh) (Finder의 새 윈도우 기본 위치를 홈 폴더(`~`)로 설정. 값을 바꾼 뒤 Finder를 다시 시작해 바로 적용하며, 열려 있던 Finder 창은 닫힘)
@@ -134,6 +139,7 @@ curl -fsSL https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/imac
 - Setup: [scripts/setup_codyssey_claude.sh](scripts/setup_codyssey_claude.sh) (`~/.claude/settings.json`의 `env`를 Codyssey 공개 API로 설정: `ANTHROPIC_BASE_URL=https://copa.codyssey.kr`, `ANTHROPIC_MODEL=claude-opus-4-8`, `ANTHROPIC_SMALL_FAST_MODEL=claude-haiku-4`. 다른 키는 그대로 둠)
   - `ANTHROPIC_API_KEY`가 실제 키(`sk-…` 등)면 키 입력을 건너뜀
   - 키가 없거나 `<virtual-key>` 같은 자리표시자면 브라우저에 마스킹된 입력창(눈 아이콘으로 값 보기)을 띄워 저장(엔터/저장 버튼). python3 필요
+  - 입력창 옆 `건너뛰기`를 누르면 키를 저장하지 않고 SKIP으로 끝나 다음 모듈을 계속 실행함. 나중에 이 단계를 다시 실행해 키를 추가할 것
   - `setup_codyssey_proxy` 다음에 실행되어, 프록시가 쓴 설정을 직접 연결 설정으로 덮어씀
 - 다시 실행 시: 실제 키가 있고 base URL·모델이 모두 같으면 건너뜀
 
