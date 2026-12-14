@@ -167,6 +167,13 @@ curl -fsSL https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/imac
 - 다시 실행 시: `cline` 명령이 있으면 건너뜀
 - 로그인·API 키는 설정하지 않음. 첫 실행에서 모델 제공자를 연결
 
+### antigravity cli
+
+- Setup: [scripts/setup_antigravity_cli.sh](scripts/setup_antigravity_cli.sh) ([Antigravity CLI](https://antigravity.google/docs/getting-started/) `agy` 최신을 공식 배포 매니페스트에서 받아 SHA-512를 확인하고 `~/.local/bin/agy`에 설치. 셸 프로필은 건드리지 않음)
+- 다시 실행 시: `agy` 명령이 있으면 건너뜀
+- 로그인·API 키는 설정하지 않음. 첫 실행에서 Google 계정으로 로그인
+- 업데이트: 백그라운드에서 자체 업데이트 (`AGY_CLI_DISABLE_AUTO_UPDATE=true`로 끌 수 있음)
+
 ### AI 에이전트 스킬
 
 - Setup: [scripts/setup_agent_skills.sh](scripts/setup_agent_skills.sh) (서드파티 스킬·플러그인을 설치된 에이전트에 맞는 방식으로 설치, `npx skills` 때문에 Node.js 22.20 이상 필요)

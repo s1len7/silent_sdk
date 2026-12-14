@@ -75,6 +75,7 @@ modules=(
     setup_kilo_cli
     setup_gemini_cli
     setup_cline_cli
+    setup_antigravity_cli
 
     # 4. 에이전트가 설치된 뒤 바로 필요한 스킬/플러그인
     setup_agent_skills
