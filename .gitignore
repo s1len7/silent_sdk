@@ -228,6 +228,9 @@ tmp/*
 # Claude Code 로컬 설정 (특정 파일을 올려야 하면 사용자에게 먼저 확인)
 .claude/
 
+# Kilo 로컬 설정 (특정 파일을 올려야 하면 사용자에게 먼저 확인)
+.kilo/plans/
+
 # AI 에이전트 공통 스킬 (git 추적, AGENTS.md 참고)
 
 # macOS Finder
