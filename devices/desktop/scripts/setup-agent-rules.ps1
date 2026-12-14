@@ -48,6 +48,8 @@ $agents = @(
     @{ Name = 'Gemini CLI'; Home = "$HOME\.gemini"; File = "$HOME\.gemini\GEMINI.md"; Import = $false }
     # Cline CLI reads its global rules from ~\.agents\AGENTS.md
     @{ Name = 'Cline CLI'; Home = "$HOME\.cline"; File = "$HOME\.agents\AGENTS.md"; Import = $false }
+    # Antigravity CLI reads its global rules from ~\.gemini\AGENTS.md
+    @{ Name = 'Antigravity CLI'; Home = "$HOME\.gemini\antigravity-cli"; File = "$HOME\.gemini\AGENTS.md"; Import = $false }
 )
 
 function Get-RulesBlock($agent) {

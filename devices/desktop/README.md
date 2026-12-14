@@ -252,6 +252,14 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
 - 업데이트: `npm i -g --allow-scripts=cline cline@latest`
 
 
+### Antigravity CLI
+
+- Setup: [scripts/setup-antigravity-cli.ps1](scripts/setup-antigravity-cli.ps1) ([Antigravity CLI](https://antigravity.google/docs/getting-started/) `agy`를 공식 설치 스크립트로 최신 설치. `%LOCALAPPDATA%\agy\bin`을 사용자 PATH에 추가)
+  - 다시 실행 시: `agy` 명령이 있으면 건너뜀
+- 로그인·API 키는 설정하지 않음. 첫 실행에서 Google 계정으로 로그인
+- 업데이트: 백그라운드에서 자체 업데이트 (`AGY_CLI_DISABLE_AUTO_UPDATE=true`로 끌 수 있음)
+
+
 ### Codex CLI
 
 - Setup: [scripts/setup-codex-cli.ps1](scripts/setup-codex-cli.ps1) ([Codex CLI](https://github.com/openai/codex)를 npm `@openai/codex` 최신으로 설치해 `codex` 명령으로 사용. OpenCode 단계에서 설치한 Node.js 사용)
@@ -311,6 +319,7 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
 | Codex | `~\.codex\AGENTS.md` | 경로를 읽고 따르라는 문장 (전역 지침서로 자동으로 읽음) |
 | Gemini CLI | `~\.gemini\GEMINI.md` | 경로를 읽고 따르라는 문장 (전역 지침서로 자동으로 읽음) |
 | Cline CLI | `~\.agents\AGENTS.md` | 경로를 읽고 따르라는 문장 (Cline CLI가 읽는 전역 규칙 파일) |
+| Antigravity CLI | `~\.gemini\AGENTS.md` | 경로를 읽고 따르라는 문장 (Antigravity가 읽는 전역 규칙 파일) |
 
 - 지침서와 `opencode.json`의 기존 내용은 그대로 둠
 - 스킬: 원본은 이 PC의 저장소 `.agents/skills` (git에 올리지 않음, OpenCode·Kilo·Codex·Gemini CLI가 저장소에서 바로 읽음). Claude Code용 `.claude/skills`는 이 폴더를 가리키는 링크(junction)로 만듦 (실제 폴더가 있으면 경고만 하고 그대로 둠). 이 폴더가 없으면 링크와 스킬 복사는 건너뜀. 저장소 밖에서 일하는 OpenClaw에는 공용 스킬(`oss-review`, `openclaw-ops`, `free-model-check`)을 `~\.openclaw\skills`로 복사 (공용 스킬 목록은 스크립트의 `$sharedSkills`)
