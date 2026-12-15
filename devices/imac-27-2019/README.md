@@ -204,6 +204,11 @@ curl -fsSL https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/imac
 - Setup: [scripts/setup_opencli.sh](scripts/setup_opencli.sh) ([@jackwener/opencli](https://github.com/jackwener/opencli)를 npm으로 사용자 범위에 설치해 `opencli` 명령으로 사용, AI 에이전트용 스킬(opencli-browser 등)도 함께 전역 설치)
 - 다시 실행 시: `opencli` 명령과 `~/.agents/skills/opencli-browser/SKILL.md`가 모두 있으면 건너뜀. 빠진 부분만 설치
 
+### agent-browser
+
+- Setup: [scripts/setup_agent_browser.sh](scripts/setup_agent_browser.sh) ([vercel-labs/agent-browser](https://github.com/vercel-labs/agent-browser)를 npm으로 사용자 범위에 설치해 `agent-browser` 명령으로 사용, `agent-browser install`로 Chrome for Testing을 받고, AI 에이전트용 스킬도 함께 전역 설치. Claude Code는 플러그인 `agent-browser@agent-browser`로 설치)
+- 다시 실행 시: `agent-browser` 명령과 `~/.agents/skills/agent-browser/SKILL.md`, Claude Code 플러그인이 모두 있으면 건너뜀. 빠진 부분만 설치
+
 ### bitwarden cli
 
 - Setup: [scripts/setup_bitwarden_cli.sh](scripts/setup_bitwarden_cli.sh) (공식 `@bitwarden/cli`를 사용자 범위에 설치하고 Vaultwarden 서버에 연결. 전체 Setup에서 Node.js 다음에 실행)
