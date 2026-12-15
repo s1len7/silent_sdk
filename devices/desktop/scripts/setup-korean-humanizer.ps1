@@ -1,0 +1,43 @@
+# Setup the korean-humanizer skill (NomaDamas/k-skill) for AI agents via npx skills.
+# Installs the skill globally into ~/.agents/skills so Claude Code and OpenCode can use /korean-humanizer.
+# Run as admin, after the OpenCode step installs Node.js.
+# Same process as devices/imac-27-2019/scripts/setup_korean_humanizer.sh.
+# Docs: https://github.com/NomaDamas/k-skill
+
+$ErrorActionPreference = 'Stop'
+[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+
+$logDir = if ($env:SILENT_SDK_LOG_DIR) { $env:SILENT_SDK_LOG_DIR } else { $env:TEMP }
+New-Item -ItemType Directory -Force $logDir | Out-Null
+
+$skillDir = Join-Path $HOME '.agents\skills\korean-humanizer'
+$skillFile = Join-Path $skillDir 'SKILL.md'
+
+if (Test-Path $skillFile) {
+    Write-Host "korean-humanizer skill is already installed, skipped: $skillFile"
+    $global:SetupStepSkipped = $true
+    return
+}
+
+$npx = (Get-Command npx.cmd -ErrorAction SilentlyContinue).Source
+if (-not $npx) {
+    throw 'npx not found. Run scripts/setup-opencode.ps1 first to install Node.js'
+}
+
+Write-Host 'Installing the korean-humanizer skill (npx skills add NomaDamas/k-skill --skill korean-humanizer -g)'
+$installLog = Join-Path $logDir 'korean-humanizer-install.log'
+$previous = $ErrorActionPreference
+$ErrorActionPreference = 'Continue'
+try {
+    & $npx --yes skills add NomaDamas/k-skill --skill korean-humanizer -g -a '*' -y 2>&1 | Tee-Object -FilePath $installLog
+} finally {
+    $ErrorActionPreference = $previous
+}
+if ($LASTEXITCODE -ne 0) { throw "npx skills add NomaDamas/k-skill --skill korean-humanizer failed: exit code $LASTEXITCODE (log: $installLog)" }
+
+if (-not (Test-Path $skillFile)) {
+    throw "korean-humanizer skill is not installed after running npx skills (expected: $skillFile)"
+}
+
+Write-Host "korean-humanizer skill installed: $skillFile"
+Write-Host "Use /korean-humanizer in Claude Code or OpenCode. Restart the agent if it was already running"

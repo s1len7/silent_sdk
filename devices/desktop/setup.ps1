@@ -148,6 +148,7 @@ $results += Invoke-Step 'reason-network' { & "$s\setup-reason-network.ps1" }
 $results += Invoke-Step 'chrome-devtools-mcp' { & "$s\setup-chrome-devtools-mcp.ps1" }
 $results += Invoke-Step 'rea'          { & "$s\setup-rea.ps1" }
 $results += Invoke-Step 'graphify'     { & "$s\setup-graphify.ps1" }
+$results += Invoke-Step 'obsidian'     { & "$s\setup-obsidian.ps1" }
 $results += Invoke-Step 'codyssey-proxy'     { & "$s\setup-codyssey-proxy.ps1" }
 # After the proxy: point Claude Code directly at the Codyssey API (overrides the proxy settings)
 $results += Invoke-Step 'codyssey-claude'    { & "$s\setup-codyssey-claude.ps1" }
