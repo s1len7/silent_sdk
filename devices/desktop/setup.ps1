@@ -142,6 +142,7 @@ $results += Invoke-Step 'claude-settings' { & "$s\setup-claude-settings.ps1" }
 $results += Invoke-Step 'superpowers' { & "$s\setup-superpowers.ps1" }
 $results += Invoke-Step 'ponytail'    { & "$s\setup-ponytail.ps1" }
 $results += Invoke-Step 'anthropic-skills' { & "$s\setup-anthropic-skills.ps1" }
+$results += Invoke-Step 'claude-code-setup' { & "$s\setup-claude-code-setup.ps1" }
 # Reason Network after the agents and their config folders exist
 $results += Invoke-Step 'reason-network' { & "$s\setup-reason-network.ps1" }
 $results += Invoke-Step 'chrome-devtools-mcp' { & "$s\setup-chrome-devtools-mcp.ps1" }
