@@ -260,6 +260,15 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
 - 업데이트: 백그라운드에서 자체 업데이트 (`AGY_CLI_DISABLE_AUTO_UPDATE=true`로 끌 수 있음)
 
 
+### Freebuff CLI
+
+- Setup: [scripts/setup-freebuff-cli.ps1](scripts/setup-freebuff-cli.ps1) ([Freebuff](https://freebuff.com)를 npm `freebuff` 최신으로 설치. OpenCode 단계에서 설치한 Node.js 사용)
+  - 다시 실행 시: `freebuff` 명령이 있으면 건너뜀
+- 로그인·API 키는 설정하지 않음. 첫 실행 전에 `freebuff login`으로 로그인하고, 프로젝트 폴더에서 `freebuff` 실행
+- 모델 사용량까지 무료이고 텍스트 광고로 비용을 충당함. 프롬프트가 광고 분석에 쓰일 수 있음
+- 업데이트: `npm i -g freebuff@latest`
+
+
 ### Codex CLI
 
 - Setup: [scripts/setup-codex-cli.ps1](scripts/setup-codex-cli.ps1) ([Codex CLI](https://github.com/openai/codex)를 npm `@openai/codex` 최신으로 설치해 `codex` 명령으로 사용. OpenCode 단계에서 설치한 Node.js 사용)

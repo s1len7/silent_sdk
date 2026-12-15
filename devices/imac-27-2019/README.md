@@ -174,6 +174,14 @@ curl -fsSL https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/imac
 - 로그인·API 키는 설정하지 않음. 첫 실행에서 Google 계정으로 로그인
 - 업데이트: 백그라운드에서 자체 업데이트 (`AGY_CLI_DISABLE_AUTO_UPDATE=true`로 끌 수 있음)
 
+### freebuff cli
+
+- Setup: [scripts/setup_freebuff_cli.sh](scripts/setup_freebuff_cli.sh) ([Freebuff](https://freebuff.com)를 npm `freebuff` 최신으로 설치하고 `~/.local/bin/freebuff`로 링크)
+- 다시 실행 시: `freebuff` 명령이 있으면 건너뜀
+- 로그인은 설정하지 않음. 첫 실행 전에 `freebuff login`으로 로그인하고, 프로젝트 폴더에서 `freebuff` 실행
+- 모델 사용량까지 무료이고 텍스트 광고로 비용을 충당함. 프롬프트가 광고 분석에 쓰일 수 있음
+- 업데이트: `npm i -g freebuff@latest`
+
 ### AI 에이전트 스킬
 
 - Setup: [scripts/setup_agent_skills.sh](scripts/setup_agent_skills.sh) (서드파티 스킬·플러그인을 설치된 에이전트에 맞는 방식으로 설치, `npx skills` 때문에 Node.js 22.20 이상 필요)
