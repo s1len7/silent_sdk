@@ -22,6 +22,17 @@ $engineExe = Join-Path $env:USERPROFILE '.reason\bin\reason-network.exe'
 $networkDir = Join-Path $env:USERPROFILE '.reason\network'
 $utf8NoBom = New-Object Text.UTF8Encoding($false)
 
+# The installer adds Reason\bin to the user PATH itself; add it here when that step was skipped or failed,
+# and repair it on reruns so 'reason' works in a new terminal
+function Add-ReasonDirToUserPath {
+    $userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
+    if (($userPath -split ';') -contains $reasonDir) { return $false }
+    if ($userPath -and -not $userPath.EndsWith(';')) { $userPath = "$userPath;" }
+    [Environment]::SetEnvironmentVariable('Path', "$userPath$reasonDir", 'User')
+    Write-Host "Added $reasonDir to the user PATH"
+    return $true
+}
+
 # Account shown by 'reason status', or $null when the output says signed out or has no account line
 function Get-SignedInAccount([string]$status) {
     foreach ($line in $status -split "`r?`n") {
@@ -209,6 +220,8 @@ if ($needSetup) {
     }
 }
 
+$pathChanged = Add-ReasonDirToUserPath
+
 # The agents below are registered on every run, so an agent installed after the first run
 # and an entry removed by hand are picked up again without signing in once more.
 $changed = $false
@@ -273,7 +286,7 @@ if (-not (Test-Path -LiteralPath $engineExe)) {
     }
 }
 
-if (-not $needSetup -and -not $changed) {
+if (-not $needSetup -and -not $changed -and -not $pathChanged) {
     Write-Host "Reason Network is already set up, skipped: $reasonExe"
     $global:SetupStepSkipped = $true
     return
