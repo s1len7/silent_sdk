@@ -77,6 +77,7 @@ modules=(
     setup_cline_cli
     setup_antigravity_cli
     setup_freebuff_cli
+    setup_hermes_agent
 
     # 4. 에이전트가 설치된 뒤 바로 필요한 스킬/플러그인
     setup_superpowers

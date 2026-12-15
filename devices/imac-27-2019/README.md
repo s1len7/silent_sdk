@@ -182,6 +182,13 @@ curl -fsSL https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/imac
 - 모델 사용량까지 무료이고 텍스트 광고로 비용을 충당함. 프롬프트가 광고 분석에 쓰일 수 있음
 - 업데이트: `npm i -g freebuff@latest`
 
+### hermes agent
+
+- Setup: [scripts/setup_hermes_agent.sh](scripts/setup_hermes_agent.sh) ([Hermes Agent](https://hermesagent.com)를 공식 설치 스크립트로 `~/.hermes`에 설치하고 `hermes` 명령을 `~/.local/bin`에 둠. 설정 마법사와 로그인 백그라운드 서비스는 건너뜀)
+- 다시 실행 시: `hermes` 명령이 있으면 건너뜀
+- 모델·계정은 설정하지 않음. 첫 실행 때 `hermes setup`으로 모델을 연결하고, 프로젝트 폴더에서 `hermes` 실행
+- 업데이트: `hermes update`
+
 ### superpowers
 
 - Setup: [scripts/setup_superpowers.sh](scripts/setup_superpowers.sh) ([Superpowers](https://github.com/obra/superpowers) 스킬·플러그인을 설치된 에이전트에 맞는 방식으로 설치, `npx skills` 때문에 Node.js 22.20 이상 필요)
