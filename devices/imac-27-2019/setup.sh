@@ -85,6 +85,7 @@ modules=(
     setup_claude_code_setup
     setup_chrome_devtools_mcp
     setup_rea
+    setup_graphify
 
     # 5. 그 밖의 npm 도구와 앱
     setup_humanizer
