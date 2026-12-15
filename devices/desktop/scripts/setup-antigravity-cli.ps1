@@ -17,9 +17,27 @@ if (($env:Path -split ';') -notcontains $binDir) { $env:Path = "$binDir;$env:Pat
 New-Item -ItemType Directory -Force (Join-Path $HOME '.gemini\antigravity-cli') | Out-Null
 
 $agyPath = (Get-Command agy.exe -ErrorAction SilentlyContinue).Source
-if ($agyPath) {
+$userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
+$userPathHasBin = (($userPath -split ';') -contains $binDir)
+
+# Already installed and the user PATH has the folder
+if ($agyPath -and $userPathHasBin) {
     Write-Host "Antigravity CLI is already installed, skipped: $agyPath"
     $global:SetupStepSkipped = $true
+    return
+}
+
+# Binary exists but the user PATH is missing the folder: fix only that part
+if ($agyPath -and -not $userPathHasBin) {
+    if ($userPath -and -not $userPath.EndsWith(';')) { $userPath = "$userPath;" }
+    [Environment]::SetEnvironmentVariable('Path', "$userPath$binDir", 'User')
+    Write-Host "Added $binDir to the user PATH"
+    $version = ((& $agyPath --version) -join '').Trim()
+    if ($LASTEXITCODE -ne 0) { throw "agy --version failed: exit code $LASTEXITCODE" }
+    if (-not $version) { throw 'agy --version returned no version. Reinstall the Antigravity CLI' }
+    Write-Host "Antigravity CLI $version setup done: $agyPath"
+    Write-Host 'Update: the CLI updates itself in the background (or rerun this step after deleting the binary)'
+    Write-Host "Run 'agy' in a new terminal"
     return
 }
 
