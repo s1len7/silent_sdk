@@ -429,6 +429,16 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
   - 다시 실행 시: 각 에이전트의 `mcp list`에 `context7`가 있으면 건너뜀. 없는 에이전트만 등록
   - 업데이트: 서버가 `npx`로 실행되므로 별도 업데이트 없이 최신 패키지를 사용
 
+### Playwright MCP
+
+- Setup: [scripts/setup-playwright-mcp.ps1](scripts/setup-playwright-mcp.ps1) (설치된 AI 에이전트에 Playwright MCP `playwright`를 등록. 서버는 `npx -y @playwright/mcp@latest`로 실행되고, 접근성 스냅샷 기반으로 브라우저를 조작함)
+  - Claude Code·OpenCode·Codex·Gemini CLI·OpenClaw: 각 CLI의 `mcp add`로 사용자 범위에 등록 (OpenClaw는 `--no-probe`)
+  - Kilo: `kilo mcp add`가 대화형 입력만 받아서 `~\.config\kilo\kilo.jsonc`의 `mcp` 키에 직접 추가
+  - 브라우저는 처음 도구를 쓸 때 Playwright가 자체 다운로드하므로 Google Chrome 설치는 필요 없음
+  - 사용법: 에이전트에게 웹페이지 열기, 클릭, 입력 같은 브라우저 조작을 시키면 Playwright 도구로 실행함
+  - 다시 실행 시: 각 에이전트의 `mcp list`에 `playwright`가 있으면 건너뜀. 없는 에이전트만 등록
+  - 업데이트: 서버가 `npx -y @playwright/mcp@latest`로 실행되므로 별도 업데이트 없이 최신 패키지를 사용
+
 ### REA MCP
 
 - Setup: [scripts/setup-rea.ps1](scripts/setup-rea.ps1) ([REA](https://github.com/morluto/rea)를 npm `rea-agents` 최신으로 설치하고, `rea setup --yes --all-detected`로 감지된 에이전트 전체에 MCP 서버와 번들 스킬을 등록. 에이전트와 Node.js 설치 뒤에 실행)

@@ -86,6 +86,7 @@ modules=(
     setup_claude_code_setup
     setup_chrome_devtools_mcp
     setup_context7_mcp
+    setup_playwright_mcp
     setup_rea
     setup_graphify
 
