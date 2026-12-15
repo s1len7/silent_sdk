@@ -132,6 +132,7 @@ $results += Invoke-Step 'freebuff-cli' { & "$s\setup-freebuff-cli.ps1" }
 # Node.js / npm tools (Kilo step installed Node.js)
 $results += Invoke-Step 'codex-cli'    { & "$s\setup-codex-cli.ps1" }
 $results += Invoke-Step 'humanizer'    { & "$s\setup-humanizer.ps1" }
+$results += Invoke-Step 'korean-humanizer' { & "$s\setup-korean-humanizer.ps1" }
 $results += Invoke-Step 'bitwarden-cli' { & "$s\setup-bitwarden-cli.ps1" }
 # Tailscale connects to the tailnet with a one-off key from Vaultwarden (needs bw configured)
 $results += Invoke-Step 'tailscale'    { & "$s\setup-tailscale.ps1" }

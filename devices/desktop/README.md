@@ -284,6 +284,13 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
 - 업데이트: `npx skills update -g`
 
 
+### korean-humanizer 스킬
+
+- Setup: [scripts/setup-korean-humanizer.ps1](scripts/setup-korean-humanizer.ps1) ([NomaDamas/k-skill](https://github.com/NomaDamas/k-skill)의 korean-humanizer 스킬을 `npx skills`로 전역 설치해 `~\.agents\skills\korean-humanizer`에 두고 Claude Code와 OpenCode에서 `/korean-humanizer`로 사용. 한국어 글에서 AI 티가 나는 표현(번역체, AI 상투어 등)을 걷어내는 스킬. OpenCode 단계에서 설치한 Node.js 사용)
+  - 다시 실행 시: `~\.agents\skills\korean-humanizer\SKILL.md`가 있으면 건너뜀
+- 업데이트: `npx skills update -g`
+
+
 ### Reason Network
 
 - Setup: [scripts/setup-reason-network.ps1](scripts/setup-reason-network.ps1) (Reason CLI를 사용자 단위로 설치하고 `reason network`를 실행해 브라우저에서 로그인·네트워크 생성/참여. 설치된 에이전트에 Reason Network MCP를 등록)
