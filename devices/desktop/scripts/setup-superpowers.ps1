@@ -1,19 +1,16 @@
-# Install third-party skills and plugins for Claude Code, OpenCode, Kilo and OpenClaw.
+# Install the Superpowers skills and plugin for Claude Code, OpenCode, Kilo and OpenClaw.
 # Run as admin after the agents are installed.
-# Claude Code uses the official plugin marketplaces; OpenCode uses its plugin manager for
-# Superpowers and Ponytail; Kilo uses its plugin manager for Ponytail; OpenClaw uses ClawHub
-# for Ponytail. Superpowers has no Kilo or OpenClaw plugin, so those agents get its skills
-# only. OpenCode, Kilo and OpenClaw get the Anthropic document and example skills through
-# the skills CLI. Claude Code gets the same sets from the Anthropic marketplace.
-# Docs: https://github.com/obra/superpowers, https://github.com/anthropics/skills,
-# https://github.com/DietrichGebert/ponytail
+# Claude Code uses the official plugin marketplace; OpenCode uses its plugin manager.
+# Superpowers has no Kilo or OpenClaw plugin, so those agents get its skills only,
+# through the skills CLI.
+# Docs: https://github.com/obra/superpowers
 
 $ErrorActionPreference = 'Stop'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
 $logDir = if ($env:SILENT_SDK_LOG_DIR) { $env:SILENT_SDK_LOG_DIR } else { $env:TEMP }
 New-Item -ItemType Directory -Force $logDir | Out-Null
-$installLog = Join-Path $logDir 'agent-skills-install.log'
+$installLog = Join-Path $logDir 'superpowers-install.log'
 # The skills and ClawHub CLIs send anonymous usage data unless these are set.
 $env:DISABLE_TELEMETRY = '1'
 $env:CLAWHUB_DISABLE_TELEMETRY = '1'
@@ -22,6 +19,7 @@ $env:CLAWHUB_DISABLE_TELEMETRY = '1'
 foreach ($dir in "$env:ProgramFiles\nodejs", "$env:LOCALAPPDATA\Programs\nodejs", "$env:APPDATA\npm") {
     if ((Test-Path $dir) -and (($env:Path -split ';') -notcontains $dir)) { $env:Path = "$dir;$env:Path" }
 }
+
 
 $claudeHome = "$HOME\.claude"
 $openCodeHome = "$HOME\.config\opencode"
@@ -38,18 +36,6 @@ $superpowersSkills = @(
     'requesting-code-review', 'subagent-driven-development', 'systematic-debugging',
     'test-driven-development', 'using-git-worktrees', 'using-superpowers',
     'verification-before-completion', 'writing-plans', 'writing-skills'
-)
-$ponytailSkills = @(
-    'ponytail', 'ponytail-audit', 'ponytail-debt', 'ponytail-gain', 'ponytail-help',
-    'ponytail-review'
-)
-$ponytailOwner = 'dietrichgebert'
-# The two skill sets in anthropics/skills: document-skills and example-skills
-$anthropicSkills = @(
-    'xlsx', 'docx', 'pptx', 'pdf',
-    'algorithmic-art', 'brand-guidelines', 'canvas-design', 'doc-coauthoring',
-    'frontend-design', 'internal-comms', 'mcp-builder', 'skill-creator',
-    'slack-gif-creator', 'theme-factory', 'web-artifacts-builder', 'webapp-testing'
 )
 
 $script:didWork = $false
@@ -243,40 +229,9 @@ function Ensure-SkillSet {
     }
 }
 
-function Install-ClawHub {
-    $clawhub = Get-CommandPath 'clawhub'
-    if ($clawhub) { return $clawhub }
-    $npm = Get-CommandPath 'npm'
-    if (-not $npm) { throw 'npm not found. Run setup-opencode.ps1 first to install Node.js' }
-    $code = Invoke-Logged $npm @('install', '-g', 'clawhub@latest', '--loglevel', 'error', '--logs-dir', $logDir)
-    Assert-ExitCode $code 'npm install clawhub'
-    $clawhub = Get-CommandPath 'clawhub'
-    if (-not $clawhub) { throw "clawhub not found after install (npm global bin: $env:APPDATA\npm)" }
-    $script:didWork = $true
-    return $clawhub
-}
-
-function Install-ClawHubSkill {
-    param([string]$ClawHub, [string]$Name)
-    # ClawHub stores owner-qualified skills under @owner\name, so the bare slug is ambiguous
-    $slug = "@$ponytailOwner/$Name"
-    $skillDir = Join-Path $openClawSkills "@$ponytailOwner\$Name"
-    if (Test-Path (Join-Path $skillDir 'SKILL.md')) {
-        Write-Host "OpenClaw: skill $slug is already installed"
-        return
-    }
-    $code = Invoke-Logged $ClawHub @('install', $slug, '--workdir', $openClawHome, '--dir', 'skills', '--no-input')
-    Assert-ExitCode $code "clawhub install $slug"
-    if (-not (Test-Path (Join-Path $skillDir 'SKILL.md'))) {
-        throw "$slug was not found after install: $skillDir"
-    }
-    $script:didWork = $true
-    Write-Host "OpenClaw: installed skill $slug"
-}
-
 $npx = Get-CommandPath 'npx'
 
-# Claude Code: install the three plugin sets at user scope
+# Claude Code: install the Superpowers plugin at user scope
 if (Test-Path $claudeHome) {
     $claude = Get-CommandPath 'claude'
     if (-not $claude) {
@@ -284,9 +239,6 @@ if (Test-Path $claudeHome) {
     } else {
         $claudePlugins = @(
             @{ Id = 'superpowers@claude-plugins-official'; Marketplace = 'anthropics/claude-plugins-official' }
-            @{ Id = 'ponytail@ponytail'; Marketplace = 'DietrichGebert/ponytail' }
-            @{ Id = 'document-skills@anthropic-agent-skills'; Marketplace = 'anthropics/skills' }
-            @{ Id = 'example-skills@anthropic-agent-skills'; Marketplace = 'anthropics/skills' }
         )
         foreach ($plugin in $claudePlugins) {
             try {
@@ -300,7 +252,7 @@ if (Test-Path $claudeHome) {
     Write-Host "Claude Code is not installed ($claudeHome not found), skipped"
 }
 
-# OpenCode: Superpowers and Ponytail as plugins, Anthropic skills through the skills CLI
+# OpenCode: Superpowers as a plugin
 if (Test-Path $openCodeHome) {
     $openCode = Get-CommandPath 'opencode'
     if (-not $openCode) {
@@ -310,7 +262,6 @@ if (Test-Path $openCodeHome) {
         $configKeys = @('plugins', 'plugin')
         foreach ($plugin in @(
             @{ Entry = 'superpowers@git+https://github.com/obra/superpowers.git'; Pattern = '^superpowers(@|$)' }
-            @{ Entry = '@dietrichgebert/ponytail'; Pattern = '^@dietrichgebert/ponytail(@|$)' }
         )) {
             if (Test-PluginEntry $configPaths $configKeys $plugin.Pattern) {
                 Write-Host "OpenCode: plugin $($plugin.Entry) is already configured"
@@ -326,61 +277,20 @@ if (Test-Path $openCodeHome) {
             }
         }
     }
-    Ensure-SkillSet 'OpenCode' $agentsSkills 'opencode' 'anthropics/skills' 'Anthropic' $anthropicSkills
 } else {
     Write-Host "OpenCode is not installed ($openCodeHome not found), skipped"
 }
 
-# Kilo: Ponytail as a plugin, Superpowers and Anthropic skills through the skills CLI
+# Kilo: Superpowers has no Kilo plugin, so its skills go through the skills CLI
 if (Test-Path $kiloHome) {
-    $kilo = Get-CommandPath 'kilo'
-    $kiloConfigs = @(
-        "$kiloHome\kilo.jsonc", "$kiloHome\kilo.json",
-        "$kiloHome\opencode.json", "$kiloHome\opencode.jsonc",
-        "$kiloHome\tui.json", "$kiloHome\tui.jsonc"
-    )
-    $ponytailPattern = '^@dietrichgebert/ponytail(@|$)'
-    if (Test-PluginEntry $kiloConfigs @('plugin') $ponytailPattern) {
-        Write-Host 'Kilo: plugin @dietrichgebert/ponytail is already configured'
-    } elseif (-not $kilo) {
-        $failures += 'Kilo: kilo command not found. Run setup-kilo-cli.ps1 first'
-    } else {
-        try {
-            $code = Invoke-Logged $kilo @('plugin', '@dietrichgebert/ponytail', '--global')
-            Assert-ExitCode $code 'kilo plugin @dietrichgebert/ponytail'
-            if (-not (Test-PluginEntry $kiloConfigs @('plugin') $ponytailPattern)) {
-                throw 'ponytail was not found in the config after install'
-            }
-            $script:didWork = $true
-            Write-Host 'Kilo: installed plugin @dietrichgebert/ponytail'
-        } catch {
-            $failures += "Kilo: $($_.Exception.Message)"
-        }
-    }
     Ensure-SkillSet 'Kilo' $agentsSkills 'kilo' 'obra/superpowers' 'Superpowers' $superpowersSkills
-    Ensure-SkillSet 'Kilo' $agentsSkills 'kilo' 'anthropics/skills' 'Anthropic' $anthropicSkills
 } else {
     Write-Host "Kilo is not installed ($kiloHome not found), skipped"
 }
 
-# OpenClaw: Ponytail from ClawHub, Superpowers and Anthropic skills through the skills CLI
+# OpenClaw: Superpowers has no OpenClaw plugin, so its skills go through the skills CLI
 if (Test-Path $openClawHome) {
-    $missingPonytail = @($ponytailSkills | Where-Object { -not (Test-Path (Join-Path $openClawSkills "@$ponytailOwner\$_\SKILL.md")) })
-    if (-not $missingPonytail) {
-        Write-Host 'OpenClaw: Ponytail skills are already installed'
-    } else {
-        try {
-            $clawhub = Install-ClawHub
-            foreach ($skill in $missingPonytail) {
-                try { Install-ClawHubSkill $clawhub $skill }
-                catch { $failures += "OpenClaw: $($_.Exception.Message)" }
-            }
-        } catch {
-            $failures += "OpenClaw: $($_.Exception.Message)"
-        }
-    }
     Ensure-SkillSet 'OpenClaw' $openClawSkills 'openclaw' 'obra/superpowers' 'Superpowers' $superpowersSkills
-    Ensure-SkillSet 'OpenClaw' $openClawSkills 'openclaw' 'anthropics/skills' 'Anthropic' $anthropicSkills
 } else {
     Write-Host "OpenClaw is not installed ($openClawHome not found), skipped"
 }
@@ -389,8 +299,8 @@ if ($failures) {
     throw ($failures -join '; ')
 }
 if (-not $script:didWork) {
-    Write-Host 'Third-party agent skills and plugins are already set up, skipped'
+    Write-Host 'Superpowers is already set up, skipped'
     $global:SetupStepSkipped = $true
     return
 }
-Write-Host "Third-party agent skills and plugins setup done (log: $installLog)"
+Write-Host "Superpowers setup done (log: $installLog)"

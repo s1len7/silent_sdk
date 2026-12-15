@@ -182,19 +182,35 @@ curl -fsSL https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/imac
 - 모델 사용량까지 무료이고 텍스트 광고로 비용을 충당함. 프롬프트가 광고 분석에 쓰일 수 있음
 - 업데이트: `npm i -g freebuff@latest`
 
-### AI 에이전트 스킬
+### superpowers
 
-- Setup: [scripts/setup_agent_skills.sh](scripts/setup_agent_skills.sh) (서드파티 스킬·플러그인을 설치된 에이전트에 맞는 방식으로 설치, `npx skills` 때문에 Node.js 22.20 이상 필요)
-  - Claude Code: 공식 마켓플레이스에서 `superpowers`, `ponytail`, `document-skills`, `example-skills` 플러그인을 사용자 범위로 설치
-  - OpenCode: `superpowers`, `ponytail`을 플러그인으로 설치하고, Anthropic 문서·예제 스킬은 `npx skills`로 설치
-  - Kilo: `ponytail`을 플러그인으로 설치하고, Superpowers와 Anthropic 문서·예제 스킬은 `npx skills`로 설치 (Superpowers는 Kilo용 공식 플러그인이 없어 스킬만 설치)
-  - Anthropic 스킬: `document-skills`의 xlsx·docx·pptx·pdf와 `example-skills`의 12개 스킬. 문서 스킬은 처음 사용할 때 필요한 Python·npm 패키지를 설치해야 할 수 있음
-  - 다시 실행 시: 각 에이전트의 플러그인이 설정에 있고, OpenCode·Kilo는 `~/.agents/skills`에 `SKILL.md`가 모두 있으면 건너뜀. 빠진 플러그인·스킬만 설치
-  - 업데이트: Claude Code `claude plugin update <플러그인 ID>`, OpenCode `opencode plugin update`, Kilo `kilo plugin @dietrichgebert/ponytail --global --force`, `npx skills update -g`
+- Setup: [scripts/setup_superpowers.sh](scripts/setup_superpowers.sh) ([Superpowers](https://github.com/obra/superpowers) 스킬·플러그인을 설치된 에이전트에 맞는 방식으로 설치, `npx skills` 때문에 Node.js 22.20 이상 필요)
+  - Claude Code: 공식 마켓플레이스에서 `superpowers` 플러그인을 사용자 범위로 설치
+  - OpenCode: `superpowers`를 플러그인으로 설치
+  - Kilo: 공식 플러그인이 없어 스킬만 `npx skills`로 설치 (`~/.agents/skills`)
+  - 다시 실행 시: 각 에이전트의 플러그인이 설정에 있고 스킬 폴더에 `SKILL.md`가 모두 있으면 건너뜀. 빠진 부분만 설치
+  - 업데이트: Claude Code `claude plugin update superpowers@claude-plugins-official`, OpenCode `opencode plugin update`, `npx skills update -g`
 
-### AI 에이전트 MCP
+### ponytail
 
-- Setup: [scripts/setup_agent_mcp.sh](scripts/setup_agent_mcp.sh) (설치된 AI 에이전트에 Chrome DevTools MCP `chrome-devtools`를 등록. 서버는 `npx -y chrome-devtools-mcp@latest --no-usage-statistics`로 실행되고, 처음 도구를 쓸 때 크롬을 직접 띄움)
+- Setup: [scripts/setup_ponytail.sh](scripts/setup_ponytail.sh) ([Ponytail](https://github.com/DietrichGebert/ponytail) 스킬·플러그인을 설치된 에이전트에 맞는 방식으로 설치)
+  - Claude Code: 공식 마켓플레이스에서 `ponytail` 플러그인을 사용자 범위로 설치
+  - OpenCode·Kilo: `ponytail`을 플러그인으로 설치
+  - 다시 실행 시: 각 에이전트의 플러그인이 설정에 있으면 건너뜀. 빠진 부분만 설치
+  - 업데이트: Claude Code `claude plugin update ponytail@ponytail`, OpenCode `opencode plugin update`, Kilo `kilo plugin @dietrichgebert/ponytail --global --force`
+
+### anthropic skills
+
+- Setup: [scripts/setup_anthropic_skills.sh](scripts/setup_anthropic_skills.sh) ([Anthropic 스킬](https://github.com/anthropics/skills)을 설치된 에이전트에 맞는 방식으로 설치, `npx skills` 때문에 Node.js 22.20 이상 필요)
+  - Claude Code: 공식 마켓플레이스에서 `document-skills`, `example-skills` 플러그인을 사용자 범위로 설치
+  - OpenCode·Kilo: `npx skills`로 설치 (`~/.agents/skills`)
+  - 스킬 구성: `document-skills`의 xlsx·docx·pptx·pdf와 `example-skills`의 12개 스킬. 문서 스킬은 처음 사용할 때 필요한 Python·npm 패키지를 설치해야 할 수 있음
+  - 다시 실행 시: Claude Code 플러그인이 설치돼 있고 스킬 폴더에 `SKILL.md`가 모두 있으면 건너뜀. 빠진 부분만 설치
+  - 업데이트: Claude Code `claude plugin update <플러그인 ID>`, `npx skills update -g`
+
+### chrome devtools mcp
+
+- Setup: [scripts/setup_chrome_devtools_mcp.sh](scripts/setup_chrome_devtools_mcp.sh) (설치된 AI 에이전트에 Chrome DevTools MCP `chrome-devtools`를 등록. 서버는 `npx -y chrome-devtools-mcp@latest --no-usage-statistics`로 실행되고, 처음 도구를 쓸 때 크롬을 직접 띄움)
   - Claude Code: 공식 플러그인 `chrome-devtools-mcp@chrome-devtools-plugins`로 설치 (MCP와 디버깅·성능 분석 스킬 7개가 함께 들어감)
   - OpenCode·Codex·Gemini CLI: 각 CLI의 `mcp add`로 사용자 범위에 등록
   - Kilo: `kilo mcp add`가 대화형 입력만 받아서 `~/.config/kilo/kilo.jsonc`의 `mcp` 키에 직접 추가

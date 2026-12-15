@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# 서드파티 AI 에이전트 스킬·플러그인 설치 (Claude Code, OpenCode, Kilo)
-# - Claude Code: 공식 마켓플레이스에서 superpowers, ponytail, document-skills, example-skills 설치
-# - OpenCode: superpowers, ponytail 플러그인 + Anthropic 스킬을 npx skills로 설치
-# - Kilo: ponytail 플러그인 + Superpowers·Anthropic 스킬을 npx skills로 설치
+# Superpowers 스킬·플러그인 설치 (Claude Code, OpenCode, Kilo)
+# - Claude Code: 공식 마켓플레이스에서 superpowers 설치
+# - OpenCode: superpowers 플러그인 설치
+# - Kilo: Superpowers용 공식 플러그인이 없어 스킬만 npx skills로 설치
 # - 설치는 사용자 범위로 하고, 이미 있는 항목은 건너뛰고 빠진 항목만 처리
 # - npx skills는 Node.js 22.20 이상이 필요 (setup_nodejs가 최신 LTS 설치)
 # - jq는 macOS 15부터 기본 포함 (/usr/bin/jq)
-# Docs: https://github.com/obra/superpowers, https://github.com/anthropics/skills,
+# Docs: https://github.com/obra/superpowers
 #       https://github.com/DietrichGebert/ponytail
 set -euo pipefail
 source "$(dirname "$0")/lib.sh"
@@ -18,14 +18,6 @@ export DO_NOT_TRACK=1
 agents_skills="$HOME/.agents/skills"
 opencode_config="$HOME/.config/opencode/opencode.json"
 opencode_configc="$HOME/.config/opencode/opencode.jsonc"
-kilo_configs=(
-    "$HOME/.config/kilo/kilo.jsonc"
-    "$HOME/.config/kilo/kilo.json"
-    "$HOME/.config/kilo/opencode.json"
-    "$HOME/.config/kilo/opencode.jsonc"
-    "$HOME/.config/kilo/tui.json"
-    "$HOME/.config/kilo/tui.jsonc"
-)
 
 superpowers_skills=(
     brainstorming diagnosing-superpowers dispatching-parallel-agents
@@ -33,12 +25,6 @@ superpowers_skills=(
     requesting-code-review subagent-driven-development systematic-debugging
     test-driven-development using-git-worktrees using-superpowers
     verification-before-completion writing-plans writing-skills
-)
-anthropic_skills=(
-    xlsx docx pptx pdf
-    algorithmic-art brand-guidelines canvas-design doc-coauthoring
-    frontend-design internal-comms mcp-builder skill-creator
-    slack-gif-creator theme-factory web-artifacts-builder webapp-testing
 )
 
 failures=""
@@ -112,29 +98,6 @@ install_skill_set() {
     did_work=1
 }
 
-ensure_anthropic_skills() {
-    local agent="$1" label="$2"
-    if skills_present "$agents_skills" "${anthropic_skills[@]}"; then
-        echo "$label: Anthropic skills are already installed"
-        return 0
-    fi
-    if ! ensure_npx; then
-        return 1
-    fi
-    if ! install_skill_set "$agent" "anthropics/skills" "${anthropic_skills[@]}"; then
-        record_failure "$label: failed to install Anthropic skills"
-        return 1
-    fi
-    if ! skills_present "$agents_skills" "${anthropic_skills[@]}"; then
-        record_failure "$label: Anthropic skills were not all found in $agents_skills"
-        return 1
-    fi
-    echo "$label: installed Anthropic skills"
-}
-
-# Claude Code는 공식 플러그인으로 설치하므로 npx skills가 필요 없음
-claude_bin=""
-
 claude_plugin_ids() {
     local out
     if ! out="$("$claude_bin" plugin list --json 2>/dev/null)"; then
@@ -184,29 +147,6 @@ install_claude_plugin() {
     did_work=1
     echo "Claude Code: installed plugin $id"
 }
-
-install_claude_plugins() {
-    if ! claude_bin="$(command -v claude)"; then
-        if [[ -d "$HOME/.claude" ]]; then
-            echo "Claude Code config exists but the claude command was not found, skipped" >&2
-        else
-            echo "Claude Code is not installed, skipped"
-        fi
-        return 0
-    fi
-    local spec id marketplace
-    for spec in \
-        "superpowers@claude-plugins-official|anthropics/claude-plugins-official" \
-        "ponytail@ponytail|DietrichGebert/ponytail" \
-        "document-skills@anthropic-agent-skills|anthropics/skills" \
-        "example-skills@anthropic-agent-skills|anthropics/skills"; do
-        IFS='|' read -r id marketplace <<<"$spec"
-        install_claude_plugin "$id" "$marketplace" || true
-    done
-}
-
-opencode_bin=""
-opencode_major=1
 
 opencode_has_plugin() {
     local needle="$1" file
@@ -285,6 +225,29 @@ install_opencode_plugin() {
     echo "OpenCode: installed plugin $entry"
 }
 
+# Claude Code는 공식 플러그인으로 설치하므로 npx skills가 필요 없음
+claude_bin=""
+
+install_claude_plugins() {
+    if ! claude_bin="$(command -v claude)"; then
+        if [[ -d "$HOME/.claude" ]]; then
+            echo "Claude Code config exists but the claude command was not found, skipped" >&2
+        else
+            echo "Claude Code is not installed, skipped"
+        fi
+        return 0
+    fi
+    local spec id marketplace
+    for spec in \
+        "superpowers@claude-plugins-official|anthropics/claude-plugins-official"; do
+        IFS='|' read -r id marketplace <<<"$spec"
+        install_claude_plugin "$id" "$marketplace" || true
+    done
+}
+
+opencode_bin=""
+opencode_major=1
+
 install_opencode() {
     if ! opencode_bin="$(command -v opencode)"; then
         if [[ -d "$HOME/.config/opencode" ]]; then
@@ -308,22 +271,9 @@ install_opencode() {
     install_opencode_plugin \
         'superpowers@git+https://github.com/obra/superpowers.git' \
         'superpowers@git+https://github.com/obra/superpowers.git' || true
-    install_opencode_plugin '@dietrichgebert/ponytail' '@dietrichgebert/ponytail' || true
-    ensure_anthropic_skills opencode OpenCode || true
 }
 
 kilo_bin=""
-
-kilo_has_plugin() {
-    local file
-    for file in "${kilo_configs[@]}"; do
-        [[ -f "$file" ]] || continue
-        if grep -Fq '@dietrichgebert/ponytail' "$file"; then
-            return 0
-        fi
-    done
-    return 1
-}
 
 install_kilo() {
     if ! kilo_bin="$(command -v kilo)"; then
@@ -333,16 +283,6 @@ install_kilo() {
             echo "Kilo is not installed, skipped"
         fi
         return 0
-    fi
-    if kilo_has_plugin; then
-        echo "Kilo: plugin @dietrichgebert/ponytail is already installed"
-    elif ! "$kilo_bin" plugin @dietrichgebert/ponytail --global; then
-        record_failure "Kilo: failed to install plugin @dietrichgebert/ponytail"
-    elif ! kilo_has_plugin; then
-        record_failure "Kilo: @dietrichgebert/ponytail was not found in the config after install"
-    else
-        did_work=1
-        echo "Kilo: installed plugin @dietrichgebert/ponytail"
     fi
     if skills_present "$agents_skills" "${superpowers_skills[@]}"; then
         echo "Kilo: Superpowers skills are already installed"
@@ -355,7 +295,6 @@ install_kilo() {
     else
         echo "Kilo: installed Superpowers skills"
     fi
-    ensure_anthropic_skills kilo Kilo || true
 }
 
 if ! command -v jq >/dev/null 2>&1; then
@@ -368,11 +307,11 @@ install_opencode || true
 install_kilo || true
 
 if [[ -n "$failures" ]]; then
-    echo "Agent skills setup failed:" >&2
+    echo "Superpowers setup failed:" >&2
     printf '%s' "$failures" >&2
     exit 1
 fi
 if (( ! did_work )); then
-    skip_done "Third-party agent skills and plugins are already set up"
+    skip_done "Superpowers is already set up"
 fi
-echo "Third-party agent skills and plugins setup done"
+echo "Superpowers setup done"
