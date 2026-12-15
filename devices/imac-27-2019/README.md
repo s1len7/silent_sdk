@@ -208,6 +208,13 @@ curl -fsSL https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/imac
   - 다시 실행 시: Claude Code 플러그인이 설치돼 있고 스킬 폴더에 `SKILL.md`가 모두 있으면 건너뜀. 빠진 부분만 설치
   - 업데이트: Claude Code `claude plugin update <플러그인 ID>`, `npx skills update -g`
 
+### claude code setup
+
+- Setup: [scripts/setup_claude_code_setup.sh](scripts/setup_claude_code_setup.sh) ([claude-code-setup](https://github.com/anthropics/claude-plugins-official/tree/main/plugins/claude-code-setup) 플러그인을 Claude Code에 설치. 공식 마켓플레이스 `claude-plugins-official` 사용)
+- 다시 실행 시: 플러그인이 이미 설치돼 있으면 건너뜀
+- 코드베이스를 분석해 훅·스킬·MCP 서버·서브에이전트·슬래시 명령 자동화를 추천하는 읽기 전용 스킬. Claude Code 전용
+- 사용: Claude Code에서 프로젝트 자동화 추천을 요청
+
 ### chrome devtools mcp
 
 - Setup: [scripts/setup_chrome_devtools_mcp.sh](scripts/setup_chrome_devtools_mcp.sh) (설치된 AI 에이전트에 Chrome DevTools MCP `chrome-devtools`를 등록. 서버는 `npx -y chrome-devtools-mcp@latest --no-usage-statistics`로 실행되고, 처음 도구를 쓸 때 크롬을 직접 띄움)

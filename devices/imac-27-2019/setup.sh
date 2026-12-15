@@ -82,6 +82,7 @@ modules=(
     setup_superpowers
     setup_ponytail
     setup_anthropic_skills
+    setup_claude_code_setup
     setup_chrome_devtools_mcp
     setup_rea
 
