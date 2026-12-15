@@ -129,6 +129,7 @@ $results += Invoke-Step 'gemini-cli'   { & "$s\setup-gemini-cli.ps1" }
 $results += Invoke-Step 'cline-cli'    { & "$s\setup-cline-cli.ps1" }
 $results += Invoke-Step 'antigravity-cli' { & "$s\setup-antigravity-cli.ps1" }
 $results += Invoke-Step 'freebuff-cli' { & "$s\setup-freebuff-cli.ps1" }
+$results += Invoke-Step 'hermes-agent' { & "$s\setup-hermes-agent.ps1" }
 # Node.js / npm tools (Kilo step installed Node.js)
 $results += Invoke-Step 'codex-cli'    { & "$s\setup-codex-cli.ps1" }
 $results += Invoke-Step 'humanizer'    { & "$s\setup-humanizer.ps1" }
