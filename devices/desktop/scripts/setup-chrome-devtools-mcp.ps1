@@ -12,7 +12,7 @@ $ErrorActionPreference = 'Stop'
 
 $logDir = if ($env:SILENT_SDK_LOG_DIR) { $env:SILENT_SDK_LOG_DIR } else { $env:TEMP }
 New-Item -ItemType Directory -Force $logDir | Out-Null
-$installLog = Join-Path $logDir 'agent-mcp-install.log'
+$installLog = Join-Path $logDir 'chrome-devtools-mcp-install.log'
 $env:DISABLE_TELEMETRY = '1'
 
 # Node.js and the npm global bin in this session too (a fresh install only updates PATH for new processes)
@@ -186,7 +186,7 @@ if (-not (Test-Path $openCodeHome)) {
     if (-not $openCode) {
         $failures += 'OpenCode: opencode command not found. Run setup-opencode.ps1 first'
     } else {
-        try { Register-Mcp 'OpenCode' $openCode (@('mcp', 'add', $serverName, '--') + $mcpCommand) }
+        try { Register-Mcp 'OpenCode' $openCode (@('mcp', 'add', '--global', $serverName, '--') + $mcpCommand) }
         catch { $failures += "OpenCode: $($_.Exception.Message)" }
     }
 }

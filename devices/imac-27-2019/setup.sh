@@ -79,8 +79,10 @@ modules=(
     setup_freebuff_cli
 
     # 4. 에이전트가 설치된 뒤 바로 필요한 스킬/플러그인
-    setup_agent_skills
-    setup_agent_mcp
+    setup_superpowers
+    setup_ponytail
+    setup_anthropic_skills
+    setup_chrome_devtools_mcp
     setup_rea
 
     # 5. 그 밖의 npm 도구와 앱
