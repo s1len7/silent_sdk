@@ -232,6 +232,15 @@ curl -fsSL https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/imac
   - Claude Code 플러그인은 서버 인자를 지정할 수 없어 사용 통계 옵트아웃이 적용되지 않음. 업데이트는 `claude plugin update chrome-devtools-mcp@chrome-devtools-plugins`
   - 다시 실행 시: 각 에이전트의 `mcp list`(Claude Code는 `plugin list`)에 `chrome-devtools`가 있으면 건너뜀. 없는 에이전트만 등록
 
+### context7 mcp
+
+- Setup: [scripts/setup_context7_mcp.sh](scripts/setup_context7_mcp.sh) (설치된 AI 에이전트에 Context7 MCP `context7`를 등록. 서버는 `npx -y @upstash/context7-mcp`로 실행되고, 최신 라이브러리 공식 문서를 가져와 에이전트가 옛 API를 지어내지 않게 함)
+  - Claude Code·OpenCode·Codex·Gemini CLI: 각 CLI의 `mcp add`로 사용자 범위에 등록
+  - Kilo: `kilo mcp add`가 대화형 입력만 받아서 `~/.config/kilo/kilo.jsonc`의 `mcp` 키에 직접 추가
+  - 사용법: 에이전트에게 라이브러리 문서를 확인하라고 하면 Context7 도구로 최신 문서를 조회함. API 키 없이 동작하고, 키를 넣으면 사용량 한도가 늘어남
+  - 다시 실행 시: 각 에이전트의 `mcp list`에 `context7`가 있으면 건너뜀. 없는 에이전트만 등록
+  - 업데이트: 서버가 `npx`로 실행되므로 별도 업데이트 없이 최신 패키지를 사용
+
 ### rea mcp
 
 - Setup: [scripts/setup_rea.sh](scripts/setup_rea.sh) ([REA](https://github.com/morluto/rea)를 npm `rea-agents` 최신으로 설치하고 `~/.local/bin/rea`로 링크한 뒤, `rea setup --yes --all-detected`로 감지된 에이전트 전체에 MCP 서버와 번들 스킬을 등록)
