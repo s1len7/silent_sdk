@@ -247,6 +247,11 @@ curl -fsSL https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/imac
 - Setup: [scripts/setup_humanizer.sh](scripts/setup_humanizer.sh) ([blader/humanizer](https://github.com/blader/humanizer) 스킬을 `npx skills`로 전역 설치. Claude Code와 OpenCode에서 `/humanizer`로 사용, 다른 키는 그대로 둠)
 - 다시 실행 시: `~/.agents/skills/humanizer/SKILL.md`가 있으면 건너뜀. 새 버전이 필요하면 `npx skills remove humanizer -g` 후 재실행
 
+### korean-humanizer
+
+- Setup: [scripts/setup_korean_humanizer.sh](scripts/setup_korean_humanizer.sh) ([NomaDamas/k-skill](https://github.com/NomaDamas/k-skill)의 korean-humanizer 스킬을 `npx skills`로 전역 설치. Claude Code와 OpenCode에서 `/korean-humanizer`로 사용. 한국어 글에서 AI 티가 나는 표현(번역체, AI 상투어 등)을 걷어내는 스킬)
+- 다시 실행 시: `~/.agents/skills/korean-humanizer/SKILL.md`가 있으면 건너뜀. 새 버전이 필요하면 `npx skills remove korean-humanizer -g` 후 재실행
+
 ### opencli
 
 - Setup: [scripts/setup_opencli.sh](scripts/setup_opencli.sh) ([@jackwener/opencli](https://github.com/jackwener/opencli)를 npm으로 사용자 범위에 설치해 `opencli` 명령으로 사용, AI 에이전트용 스킬(opencli-browser 등)도 함께 전역 설치)

@@ -89,6 +89,7 @@ modules=(
 
     # 5. 그 밖의 npm 도구와 앱
     setup_humanizer
+    setup_korean_humanizer
     setup_opencli
     setup_agent_browser
     setup_bitwarden_cli
