@@ -397,6 +397,15 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
   - 재실행 시: 이미 실행 중이면 건너뜀
   - 설치 후 수동 작업: 첫 계정 생성, 프로바이더 키 추가, 통합 키 복사, `FREELLMAPI_API_KEY` 설정, `npx freellmapi setup-claude --url http://localhost:3001 --dry-run` 확인 후 적용
 
+### agent-browser
+
+- Setup: [scripts/setup-agent-browser.ps1](scripts/setup-agent-browser.ps1) (Vercel Labs의 브라우저 자동화 CLI와 에이전트 스킬 설치. 에이전트 설치가 끝난 뒤 실행)
+  - CLI: `npm install -g agent-browser@latest`, 이어서 `agent-browser install`로 Chrome for Testing 다운로드 (이미 받았으면 건너뜀). Node.js가 없으면 실패로 안내 (setup-opencode 먼저 실행)
+  - 스킬: OpenCode·Kilo가 같이 읽는 `~\.agents\skills`와 OpenClaw `~\.openclaw\skills`에 `npx skills add vercel-labs/agent-browser`로 설치. Claude Code는 플러그인 `agent-browser@agent-browser`로 설치
+  - 다시 실행 시: CLI와 각 에이전트의 스킬이 모두 있으면 건너뜀. 빠진 것만 설치
+  - 업데이트: `npm i -g agent-browser@latest` 후 `agent-browser install`, 스킬은 `npx skills update -g`, Claude Code는 `claude plugin update agent-browser@agent-browser`
+
+
 ### 텔레그램 알림
 
 - Setup: [scripts/notify-telegram.ps1](scripts/notify-telegram.ps1) (알림 전용 봇으로 메시지 전송, 설치 없이 바로 실행)

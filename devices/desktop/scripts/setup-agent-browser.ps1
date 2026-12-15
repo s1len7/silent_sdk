@@ -1,0 +1,138 @@
+# Setup agent-browser (Vercel Labs, npm): a browser automation CLI for AI agents.
+# Run as admin, after the OpenCode step installs Node.js. Installs the CLI, downloads
+# Chrome for Testing (agent-browser install, first time only), and registers the
+# agent-browser skill for the agents that read ~/.agents/skills (OpenCode, Kilo) and
+# for OpenClaw. Claude Code gets the same skill through its plugin marketplace
+# (agent-browser@agent-browser from vercel-labs/agent-browser).
+# Docs: https://github.com/vercel-labs/agent-browser
+
+$ErrorActionPreference = 'Stop'
+[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+
+$logDir = if ($env:SILENT_SDK_LOG_DIR) { $env:SILENT_SDK_LOG_DIR } else { $env:TEMP }
+New-Item -ItemType Directory -Force $logDir | Out-Null
+$env:DISABLE_TELEMETRY = '1'
+
+# Node.js and the npm global bin in this session too (a fresh install only updates PATH for new processes)
+foreach ($dir in "$env:ProgramFiles\nodejs", "$env:APPDATA\npm") {
+    if (($env:Path -split ';') -notcontains $dir) { $env:Path = "$dir;$env:Path" }
+}
+
+# Prefer the .cmd shim: PowerShell may pick agent-browser.ps1 first, which the default
+# execution policy can block in a new terminal
+function Get-AgentBrowserPath {
+    foreach ($name in 'agent-browser.cmd', 'agent-browser.exe', 'agent-browser') {
+        $command = Get-Command $name -ErrorAction SilentlyContinue
+        if ($command) { return $command.Source }
+    }
+    return $null
+}
+
+function Invoke-Logged {
+    param([string]$File, [string[]]$Arguments, [string]$LogName)
+    $log = Join-Path $logDir $LogName
+    $previous = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try {
+        & $File @Arguments 2>&1 | ForEach-Object {
+            Write-Host $_
+            $_ | Out-File -FilePath $log -Append -Encoding utf8
+        }
+        return $LASTEXITCODE
+    } finally {
+        $ErrorActionPreference = $previous
+    }
+}
+
+$didWork = $false
+$agentBrowserPath = Get-AgentBrowserPath
+
+# 1. CLI (npm global)
+if ($agentBrowserPath) {
+    Write-Host "agent-browser is already installed: $agentBrowserPath"
+} else {
+    $npm = (Get-Command npm.cmd -ErrorAction SilentlyContinue).Source
+    if (-not $npm) {
+        throw 'npm not found. Run setup-opencode.ps1 first to install Node.js'
+    }
+    Write-Host 'Installing agent-browser (npm)'
+    $code = Invoke-Logged $npm @('install', '-g', 'agent-browser@latest', '--loglevel', 'error', '--logs-dir', $logDir) 'agent-browser-install.log'
+    if ($code -ne 0) { throw "npm install agent-browser failed: exit code $code" }
+    $agentBrowserPath = Get-AgentBrowserPath
+    if (-not $agentBrowserPath) { throw "agent-browser not found after install (npm global bin: $env:APPDATA\npm)" }
+    $didWork = $true
+}
+
+$version = (((& $agentBrowserPath --version) -join '').Trim() -replace '^agent-browser\s+', '')
+if ($LASTEXITCODE -ne 0) { throw "agent-browser --version failed: exit code $LASTEXITCODE" }
+if (-not $version) { throw 'agent-browser --version returned no version. Reinstall agent-browser' }
+
+# 2. Chrome for Testing download (no-op when already downloaded)
+Write-Host 'Checking the agent-browser Chrome download'
+$code = Invoke-Logged $agentBrowserPath @('install') 'agent-browser-chrome-install.log'
+if ($code -ne 0) { throw "agent-browser install failed: exit code $code" }
+
+# 3. agent-browser skill for the agents that read ~/.agents/skills, and for OpenClaw
+$npx = (Get-Command npx.cmd -ErrorAction SilentlyContinue).Source
+$skillTargets = @(
+    @{ Agent = 'opencode'; SkillFile = "$HOME\.agents\skills\agent-browser\SKILL.md" }
+    @{ Agent = 'openclaw'; SkillFile = "$HOME\.openclaw\skills\agent-browser\SKILL.md" }
+)
+foreach ($target in $skillTargets) {
+    if (Test-Path $target.SkillFile) {
+        Write-Host "agent-browser skill for $($target.Agent) is already installed"
+        continue
+    }
+    if (-not $npx) {
+        throw 'npx not found. Run setup-opencode.ps1 first to install Node.js'
+    }
+    Write-Host "Installing the agent-browser skill for $($target.Agent)"
+    $code = Invoke-Logged $npx @('--yes', 'skills@latest', 'add', 'vercel-labs/agent-browser', '-g', '-a', $target.Agent, '-y') "agent-browser-skill-$($target.Agent).log"
+    if ($code -ne 0) { throw "npx skills add vercel-labs/agent-browser for $($target.Agent) failed: exit code $code" }
+    if (-not (Test-Path $target.SkillFile)) {
+        throw "agent-browser skill for $($target.Agent) was not found at $($target.SkillFile) after install"
+    }
+    $didWork = $true
+}
+
+# 4. Claude Code plugin (marketplace in the agent-browser repo)
+if (Test-Path "$HOME\.claude") {
+    $claude = $null
+    foreach ($name in 'claude.cmd', 'claude.exe', 'claude') {
+        $command = Get-Command $name -ErrorAction SilentlyContinue
+        if ($command) { $claude = $command.Source; break }
+    }
+    if (-not $claude) {
+        Write-Warning 'Claude Code config exists but the claude command was not found, skipped'
+    } else {
+        $pluginId = 'agent-browser@agent-browser'
+        $installed = @()
+        $listJson = (& $claude plugin list --json) -join "`n"
+        if ($LASTEXITCODE -ne 0) { throw "claude plugin list failed: exit code $LASTEXITCODE" }
+        if ($listJson.Trim()) {
+            $installed = @(($listJson | ConvertFrom-Json) | ForEach-Object { "$($_.id)" })
+        }
+        if ($installed -contains $pluginId) {
+            Write-Host "Claude Code: plugin $pluginId is already installed"
+        } else {
+            Write-Host "Installing the Claude Code plugin $pluginId"
+            $code = Invoke-Logged $claude @('plugin', 'marketplace', 'add', 'vercel-labs/agent-browser') 'agent-browser-claude-marketplace.log'
+            if ($code -ne 0) { throw "claude plugin marketplace add vercel-labs/agent-browser failed: exit code $code" }
+            # -y is needed because setup runs without a TTY when a plugin declares an install command
+            $code = Invoke-Logged $claude @('plugin', 'install', $pluginId, '-y') 'agent-browser-claude-plugin.log'
+            if ($code -ne 0) { throw "claude plugin install $pluginId failed: exit code $code" }
+            $didWork = $true
+        }
+    }
+} else {
+    Write-Host "Claude Code is not installed ($HOME\.claude not found), skipped"
+}
+
+if (-not $didWork) {
+    Write-Host "agent-browser $version is already set up, skipped: $agentBrowserPath"
+    $global:SetupStepSkipped = $true
+    return
+}
+
+Write-Host "agent-browser $version setup done: $agentBrowserPath"
+Write-Host 'Update: npm i -g agent-browser@latest, then agent-browser install'

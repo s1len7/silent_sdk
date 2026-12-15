@@ -1,0 +1,64 @@
+#!/usr/bin/env bash
+# agent-browser 설치 (Vercel Labs의 브라우저 자동화 CLI, npm)
+# - npm으로 CLI를 사용자 범위에 설치하고 ~/.local/bin/agent-browser로 링크
+# - agent-browser install로 Chrome for Testing 다운로드 (이미 받았으면 건너뜀)
+# - AI 에이전트용 스킬도 npx skills로 전역 설치하고, Claude Code는 플러그인으로 설치
+# - 이미 설치돼 있으면 건너뜀
+# - Node.js가 먼저 설치돼 있어야 함 (setup_nodejs)
+# Docs: https://github.com/vercel-labs/agent-browser
+set -euo pipefail
+source "$(dirname "$0")/lib.sh"
+
+PATH="$LOCAL_BIN:$PATH"
+export DISABLE_TELEMETRY=1
+
+did_work=0
+
+cli_done=0
+if command -v agent-browser >/dev/null 2>&1; then
+    cli_done=1
+fi
+
+if (( ! cli_done )); then
+    echo "Installing agent-browser (npm, latest)"
+    npm_global_install agent-browser@latest agent-browser
+    did_work=1
+fi
+agent-browser --version
+
+# Chrome for Testing 다운로드 (이미 받았으면 아무 일도 하지 않음)
+agent-browser install
+
+skill_done=0
+if [[ -f "$HOME/.agents/skills/agent-browser/SKILL.md" ]]; then
+    skill_done=1
+fi
+if (( ! skill_done )); then
+    echo "Installing the agent-browser skill for AI agents"
+    PATH="$LOCAL_BIN:$PATH" npx --yes skills@latest add vercel-labs/agent-browser -g -a '*' -y
+    if [[ ! -f "$HOME/.agents/skills/agent-browser/SKILL.md" ]]; then
+        echo "agent-browser skill is not installed after running npx skills" >&2
+        exit 1
+    fi
+    did_work=1
+fi
+
+# Claude Code 플러그인 (agent-browser 저장소의 마켓플레이스)
+if [[ -d "$HOME/.claude" ]]; then
+    if ! command -v claude >/dev/null 2>&1; then
+        echo "Claude Code config exists but the claude command was not found, skipped" >&2
+    elif claude plugin list --json 2>/dev/null | grep -q '"agent-browser@agent-browser"'; then
+        echo "Claude Code: plugin agent-browser@agent-browser is already installed"
+    else
+        echo "Installing the Claude Code plugin agent-browser@agent-browser"
+        claude plugin marketplace add vercel-labs/agent-browser
+        # -y: 터미널 없이 실행될 때 설치 명령 선언 플러그인의 확인을 건너뜀
+        claude plugin install agent-browser@agent-browser -y
+        did_work=1
+    fi
+fi
+
+if (( ! did_work )); then
+    skip_done "agent-browser is already installed ($(command -v agent-browser)) with skills"
+fi
+echo "agent-browser setup done: run 'agent-browser' in a new terminal"
