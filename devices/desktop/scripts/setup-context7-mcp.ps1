@@ -1,0 +1,238 @@
+# Register the Context7 MCP server (context7) with the AI agents on this PC.
+# Fetches current library documentation so agents do not rely on outdated APIs.
+# OpenCode, Claude Code, Codex, Gemini CLI and OpenClaw use their own mcp add commands; Kilo only
+# has an interactive mcp add, so its config file gets the entry directly.
+# The server runs as npx -y @upstash/context7-mcp, so Node.js must be installed.
+# Docs: https://github.com/upstash/context7
+
+$ErrorActionPreference = 'Stop'
+[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+
+$logDir = if ($env:SILENT_SDK_LOG_DIR) { $env:SILENT_SDK_LOG_DIR } else { $env:TEMP }
+New-Item -ItemType Directory -Force $logDir | Out-Null
+$installLog = Join-Path $logDir 'context7-mcp-install.log'
+$env:DISABLE_TELEMETRY = '1'
+
+# Node.js and the npm global bin in this session too (a fresh install only updates PATH for new processes)
+foreach ($dir in "$env:ProgramFiles\nodejs", "$env:LOCALAPPDATA\Programs\nodejs", "$env:APPDATA\npm") {
+    if ((Test-Path $dir) -and (($env:Path -split ';') -notcontains $dir)) { $env:Path = "$dir;$env:Path" }
+}
+
+$serverName = 'context7'
+$mcpCommand = @('npx', '-y', '@upstash/context7-mcp')
+$kiloConfig = "$HOME\.config\kilo\kilo.jsonc"
+
+$script:didWork = $false
+$failures = @()
+
+function Get-CommandPath {
+    param([string]$Name)
+    foreach ($candidate in @("$Name.cmd", "$Name.exe", $Name)) {
+        $command = Get-Command $candidate -ErrorAction SilentlyContinue
+        if ($command) { return $command.Source }
+    }
+    return $null
+}
+
+# Run a command and capture stdout and stderr separately (some CLIs list on stderr)
+function Invoke-Captured {
+    param([string]$File, [string[]]$Arguments)
+    $stdout = [IO.Path]::GetTempFileName()
+    $stderr = [IO.Path]::GetTempFileName()
+    $previous = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try {
+        & $File @Arguments 1> $stdout 2> $stderr
+        $code = $LASTEXITCODE
+        $outText = if (Test-Path $stdout) { Get-Content $stdout -Raw -ErrorAction SilentlyContinue } else { '' }
+        $errText = if (Test-Path $stderr) { Get-Content $stderr -Raw -ErrorAction SilentlyContinue } else { '' }
+        [pscustomobject]@{ Code = $code; Out = "$outText"; Err = "$errText" }
+    } finally {
+        $ErrorActionPreference = $previous
+        Remove-Item $stdout, $stderr -Force -ErrorAction SilentlyContinue
+    }
+}
+
+# Run an installer, show its output, and append it to the install log
+function Invoke-Logged {
+    param([string]$File, [string[]]$Arguments)
+    $previous = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try {
+        & $File @Arguments 2>&1 | ForEach-Object {
+            Write-Host $_
+            $_ | Out-File -FilePath $installLog -Append -Encoding utf8
+        }
+        return $LASTEXITCODE
+    } finally {
+        $ErrorActionPreference = $previous
+    }
+}
+
+function Assert-ExitCode {
+    param([int]$Code, [string]$What)
+    if ($Code -ne 0) { throw "$What failed: exit code $Code (log: $installLog)" }
+}
+
+# True when the agent's mcp list mentions the server (a list command may exit non-zero when a
+# server cannot connect, so only its output is checked)
+function Test-McpListed {
+    param([string]$File, [string]$ConfigPath)
+    # OpenCode, Gemini CLI and Kilo list commands do not reliably show user-scope servers
+    # (untrusted folder suppression, background service), so their config file is checked
+    if ($ConfigPath) {
+        return ((Test-Path $ConfigPath) -and ([IO.File]::ReadAllText($ConfigPath).IndexOf(('"' + $serverName + '"'), [StringComparison]::Ordinal) -ge 0))
+    }
+    $result = Invoke-Captured $File @('mcp', 'list')
+    $text = "$($result.Out)`n$($result.Err)"
+    return ($text.IndexOf($serverName, [StringComparison]::Ordinal) -ge 0)
+}
+
+# Register the server with one agent through its mcp add command, then check the list
+function Register-Mcp {
+    param([string]$Label, [string]$File, [string[]]$Arguments, [string]$ConfigPath)
+    if (Test-McpListed $File $ConfigPath) {
+        Write-Host "$Label`: $serverName MCP is already registered"
+        return
+    }
+    $code = Invoke-Logged $File $Arguments
+    Assert-ExitCode $code "$Label mcp add"
+    if (-not (Test-McpListed $File $ConfigPath)) { throw "$serverName was not listed after adding it" }
+    $script:didWork = $true
+    Write-Host "$Label`: registered the $serverName MCP server"
+}
+
+# Kilo only offers an interactive mcp add, so the entry is written into its config file
+function Add-KiloEntry {
+    # Node parses the config because ConvertFrom-Json rejects the duplicate
+    # case-insensitive permission keys Kilo writes into kilo.jsonc
+    $node = Get-CommandPath 'node'
+    if (-not $node) { throw 'node not found. Run setup-opencode.ps1 first to install Node.js' }
+    New-Item -ItemType Directory -Force (Split-Path $kiloConfig) | Out-Null
+    $scriptFile = [IO.Path]::Combine($env:TEMP, 'add-kilo-mcp.js')
+    $js = @'
+const fs = require('fs');
+const [configPath, name, ...command] = process.argv.slice(2);
+let config = { $schema: 'https://app.kilo.ai/config.json' };
+if (fs.existsSync(configPath) && fs.readFileSync(configPath, 'utf8').trim()) {
+  try { config = JSON.parse(fs.readFileSync(configPath, 'utf8')); }
+  catch (e) { console.error('Invalid JSON in ' + configPath + ': ' + e.message); process.exit(1); }
+}
+config.mcp = config.mcp || {};
+config.mcp[name] = { type: 'local', command, enabled: true };
+fs.writeFileSync(configPath, JSON.stringify(config, null, 2) + String.fromCharCode(10));
+'@
+    [IO.File]::WriteAllText($scriptFile, $js, (New-Object Text.UTF8Encoding($false)))
+    try {
+        $code = Invoke-Logged $node (@($scriptFile, $kiloConfig, $serverName) + $mcpCommand)
+        Assert-ExitCode $code 'Kilo config update'
+    } finally {
+        Remove-Item $scriptFile -Force -ErrorAction SilentlyContinue
+    }
+}
+
+$npx = Get-CommandPath 'npx'
+if (-not $npx) { throw 'npx not found. Run setup-opencode.ps1 first to install Node.js' }
+
+# Claude Code
+$claudeHome = "$HOME\.claude"
+if (-not (Test-Path $claudeHome)) {
+    Write-Host "Claude Code is not installed ($claudeHome not found), skipped"
+} else {
+    $claude = Get-CommandPath 'claude'
+    if (-not $claude) {
+        $failures += 'Claude Code: claude command not found. Run the Claude Code setup step first'
+    } else {
+        try { Register-Mcp 'Claude Code' $claude (@('mcp', 'add', '--scope', 'user', $serverName, '--') + $mcpCommand) }
+        catch { $failures += "Claude Code: $($_.Exception.Message)" }
+    }
+}
+
+# OpenCode
+$openCodeHome = "$HOME\.config\opencode"
+if (-not (Test-Path $openCodeHome)) {
+    Write-Host "OpenCode is not installed ($openCodeHome not found), skipped"
+} else {
+    $openCode = Get-CommandPath 'opencode'
+    if (-not $openCode) {
+        $failures += 'OpenCode: opencode command not found. Run setup-opencode.ps1 first'
+    } else {
+        try { Register-Mcp 'OpenCode' $openCode (@('mcp', 'add', '--global', $serverName, '--') + $mcpCommand) "$HOME\.config\opencode\opencode.json" }
+        catch { $failures += "OpenCode: $($_.Exception.Message)" }
+    }
+}
+
+# Codex
+$codexHome = "$HOME\.codex"
+if (-not (Test-Path $codexHome)) {
+    Write-Host "Codex CLI is not installed ($codexHome not found), skipped"
+} else {
+    $codex = Get-CommandPath 'codex'
+    if (-not $codex) {
+        $failures += 'Codex: codex command not found. Run setup-codex-cli.ps1 first'
+    } else {
+        try { Register-Mcp 'Codex' $codex (@('mcp', 'add', $serverName, '--') + $mcpCommand) }
+        catch { $failures += "Codex: $($_.Exception.Message)" }
+    }
+}
+
+# Gemini CLI
+$geminiHome = "$HOME\.gemini"
+if (-not (Test-Path $geminiHome)) {
+    Write-Host "Gemini CLI is not installed ($geminiHome not found), skipped"
+} else {
+    $gemini = Get-CommandPath 'gemini'
+    if (-not $gemini) {
+        $failures += 'Gemini CLI: gemini command not found. Run setup-gemini-cli.ps1 first'
+    } else {
+        try { Register-Mcp 'Gemini CLI' $gemini (@('mcp', 'add', '-s', 'user', $serverName) + $mcpCommand) "$HOME\.gemini\settings.json" }
+        catch { $failures += "Gemini CLI: $($_.Exception.Message)" }
+    }
+}
+
+# Kilo
+$kiloHome = "$HOME\.config\kilo"
+if (-not (Test-Path $kiloHome)) {
+    Write-Host "Kilo is not installed ($kiloHome not found), skipped"
+} else {
+    $kilo = Get-CommandPath 'kilo'
+    if (-not $kilo) {
+        $failures += 'Kilo: kilo command not found. Run setup-kilo-cli.ps1 first'
+    } elseif (Test-McpListed $kilo $kiloConfig) {
+        Write-Host "Kilo: $serverName MCP is already registered"
+    } else {
+        try {
+            Add-KiloEntry
+            if (-not (Test-McpListed $kilo $kiloConfig)) { throw "$serverName was not listed after adding it" }
+            $script:didWork = $true
+            Write-Host "Kilo: registered the $serverName MCP server"
+        } catch {
+            $failures += "Kilo: $($_.Exception.Message)"
+        }
+    }
+}
+
+# OpenClaw (its Gateway runs in the background, so add must skip the probe)
+$openClawHome = "$HOME\.openclaw"
+if (-not (Test-Path $openClawHome)) {
+    Write-Host "OpenClaw is not installed ($openClawHome not found), skipped"
+} else {
+    $openClaw = Get-CommandPath 'openclaw'
+    if (-not $openClaw) {
+        $failures += 'OpenClaw: openclaw command not found. Run setup-openclaw-gateway.ps1 first'
+    } else {
+        try {
+            Register-Mcp 'OpenClaw' $openClaw (@('mcp', 'add', $serverName, '--command', $mcpCommand[0]) + @($mcpCommand[1..($mcpCommand.Count - 1)] | ForEach-Object { '--arg'; $_ }) + @('--no-probe'))
+        } catch { $failures += "OpenClaw: $($_.Exception.Message)" }
+    }
+}
+
+if ($failures) {
+    throw ($failures -join '; ')
+}
+if (-not $script:didWork) {
+    Write-Host 'The Context7 MCP server is already registered for the installed agents, skipped'
+    $global:SetupStepSkipped = $true
+    return
+}
+Write-Host "Agent MCP setup done (log: $installLog)"

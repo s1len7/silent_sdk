@@ -148,6 +148,7 @@ $results += Invoke-Step 'claude-code-setup' { & "$s\setup-claude-code-setup.ps1"
 # Reason Network after the agents and their config folders exist
 $results += Invoke-Step 'reason-network' { & "$s\setup-reason-network.ps1" }
 $results += Invoke-Step 'chrome-devtools-mcp' { & "$s\setup-chrome-devtools-mcp.ps1" }
+$results += Invoke-Step 'context7-mcp'   { & "$s\setup-context7-mcp.ps1" }
 $results += Invoke-Step 'rea'          { & "$s\setup-rea.ps1" }
 $results += Invoke-Step 'graphify'     { & "$s\setup-graphify.ps1" }
 $results += Invoke-Step 'obsidian'     { & "$s\setup-obsidian.ps1" }
