@@ -277,6 +277,14 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
 - 업데이트: `hermes update`
 
 
+### Kiro CLI
+
+- Setup: [scripts/setup-kiro-cli.ps1](scripts/setup-kiro-cli.ps1) ([Kiro CLI](https://kiro.dev/docs/cli/setup/)를 공식 설치 스크립트로 `%LOCALAPPDATA%\Kiro-Cli`에 설치하고 시스템 PATH에 추가)
+  - 다시 실행 시: `kiro-cli` 명령이 있으면 건너뜀
+- 로그인·API 키는 설정하지 않음. 첫 실행 때 `kiro-cli login`으로 로그인하고, 프로젝트 폴더에서 `kiro-cli` 실행. 무료 월 50크레딧
+- 업데이트: 이 단계를 다시 실행
+
+
 ### Codex CLI
 
 - Setup: [scripts/setup-codex-cli.ps1](scripts/setup-codex-cli.ps1) ([Codex CLI](https://github.com/openai/codex)를 npm `@openai/codex` 최신으로 설치해 `codex` 명령으로 사용. OpenCode 단계에서 설치한 Node.js 사용)
@@ -345,6 +353,7 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
 | Cline CLI | `~\.agents\AGENTS.md` | 경로를 읽고 따르라는 문장 (Cline CLI가 읽는 전역 규칙 파일) |
 | Antigravity CLI | `~\.gemini\AGENTS.md` | 경로를 읽고 따르라는 문장 (Antigravity가 읽는 전역 규칙 파일) |
 | Hermes Agent | `%LOCALAPPDATA%\hermes\SOUL.md` (`HERMES_HOME`이 있으면 그 폴더) | 경로를 읽고 따르라는 문장 (매 실행 시 `SOUL.md`를 읽음) |
+| Kiro CLI | `~\.kiro\steering\AGENTS.md` | 경로를 읽고 따르라는 문장 (전역 steering으로 항상 포함됨) |
 
 - 지침서와 `opencode.json`의 기존 내용은 그대로 둠
 - 스킬: 원본은 이 PC의 저장소 `.agents/skills` (git에 올리지 않음, OpenCode·Kilo·Codex·Gemini CLI가 저장소에서 바로 읽음). Claude Code용 `.claude/skills`는 이 폴더를 가리키는 링크(junction)로 만듦 (실제 폴더가 있으면 경고만 하고 그대로 둠). 이 폴더가 없으면 링크와 스킬 복사는 건너뜀. 저장소 밖에서 일하는 OpenClaw에는 공용 스킬(`oss-review`, `openclaw-ops`, `free-model-check`)을 `~\.openclaw\skills`로 복사 (공용 스킬 목록은 `lib-agent-rules.ps1`의 `$script:AgentRulesSharedSkills`)

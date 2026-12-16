@@ -78,6 +78,7 @@ modules=(
     setup_antigravity_cli
     setup_freebuff_cli
     setup_hermes_agent
+    setup_kiro_cli
 
     # 4. 에이전트 스킬/플러그인 (전역 규칙은 각 에이전트 설치 단계 끝에서 lib_agent_rules.sh로 적용)
     setup_superpowers

@@ -45,6 +45,8 @@ $script:AgentRulesTable = @{
     # Antigravity CLI reads its global rules from ~\.gemini\AGENTS.md
     'Antigravity CLI' = @{ Name = 'Antigravity CLI'; Home = "$HOME\.gemini\antigravity-cli"; File = "$HOME\.gemini\AGENTS.md"; Import = $false }
     'Hermes Agent'    = @{ Name = 'Hermes Agent'; Home = $script:AgentRulesHermesHome; File = "$script:AgentRulesHermesHome\SOUL.md"; Import = $false }
+    # Kiro CLI reads global steering from ~/.kiro/steering/AGENTS.md (always included)
+    'Kiro CLI'        = @{ Name = 'Kiro CLI'; Home = "$HOME\.kiro"; File = "$HOME\.kiro\steering\AGENTS.md"; Import = $false }
 }
 
 function Get-AgentRulesBlock($agent) {

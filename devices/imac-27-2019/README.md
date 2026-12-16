@@ -192,6 +192,14 @@ curl -fsSL https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/imac
 - 모델·계정은 설정하지 않음. 첫 실행 때 `hermes setup`으로 모델을 연결하고, 프로젝트 폴더에서 `hermes` 실행
 - 업데이트: `hermes update`
 
+### kiro cli
+
+- Setup: [scripts/setup_kiro_cli.sh](scripts/setup_kiro_cli.sh) ([Kiro CLI](https://kiro.dev/docs/cli/setup.md)를 공식 설치 스크립트로 `~/.kiro`에 설치하고 `kiro-cli` 명령을 `~/.local/bin`에 둠)
+- 다시 실행 시: `kiro-cli` 명령이 있고 규칙 블록이 최신이면 건너뜀. 규칙 블록이 오래됐으면 블록만 갱신
+- 전역 지침서 규칙은 `~/.kiro/steering/AGENTS.md`에 적용 (항상 포함됨, [steering 문서](https://kiro.dev/docs/steering.md#agentsmd) 참고)
+- 로그인은 설정하지 않음. 첫 실행에서 계정 연결
+- 무료 티어: 월 50 크레딧
+
 ### superpowers
 
 - Setup: [scripts/setup_superpowers.sh](scripts/setup_superpowers.sh) ([Superpowers](https://github.com/obra/superpowers) 스킬·플러그인을 설치된 에이전트에 맞는 방식으로 설치, `npx skills` 때문에 Node.js 22.20 이상 필요)
