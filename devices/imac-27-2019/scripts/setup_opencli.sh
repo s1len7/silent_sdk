@@ -30,6 +30,9 @@ fi
 
 if (( ! skill_done )); then
     echo "Installing OpenCLI skills for AI agents"
+    # npx skills 설치 도구는 익명 사용 데이터를 기본으로 보냄. 끄고 실행함
+    export DISABLE_TELEMETRY=1
+    export DO_NOT_TRACK=1
     PATH="$LOCAL_BIN:$PATH" npx --yes skills@latest add jackwener/opencli -g -a '*' -y || true
     if [[ ! -f "$HOME/.agents/skills/opencli-browser/SKILL.md" ]]; then
         echo "OpenCLI skills are not installed after running npx skills" >&2

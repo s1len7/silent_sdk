@@ -3,6 +3,9 @@
 # to the user PATH. No account is configured here; sign in on first use with
 # 'kiro-cli login'. Free tier includes 50 credits per month.
 # Docs: https://kiro.dev/docs/cli/setup/
+# Telemetry: telemetry and content sharing are on by default for free and
+# individual accounts; both are turned off here with the official
+# kiro-cli settings commands.
 
 $ErrorActionPreference = 'Stop'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
@@ -32,6 +35,27 @@ function Add-KiroBinToUserPath {
     }
 }
 
+function Set-KiroTelemetryOff([string]$kiroPath) {
+    $changed = $false
+    foreach ($key in 'telemetry.enabled', 'codeWhisperer.shareCodeWhispererContentWithAWS') {
+        $previous = $ErrorActionPreference
+        $ErrorActionPreference = 'Continue'
+        try {
+            # An unset key exits non-zero with an error; only the value matters
+            $current = ((& $kiroPath settings $key 2>$null) -join '').Trim()
+            if ($current -notmatch '^false') {
+                & $kiroPath settings $key false | Out-Null
+                if ($LASTEXITCODE -ne 0) { throw "kiro-cli settings $key false failed: exit code $LASTEXITCODE" }
+                Write-Host "Telemetry off: kiro-cli settings $key = false"
+                $changed = $true
+            }
+        } finally {
+            $ErrorActionPreference = $previous
+        }
+    }
+    return $changed
+}
+
 function Test-KiroVersion([string]$kiroPath) {
     $version = ((& $kiroPath --version) -join ' ').Trim()
     if ($LASTEXITCODE -ne 0) { throw "kiro-cli --version failed: exit code $LASTEXITCODE" }
@@ -40,12 +64,14 @@ function Test-KiroVersion([string]$kiroPath) {
 }
 
 $kiroPath = Get-KiroPath
+$telemetryChanged = if ($kiroPath) { Set-KiroTelemetryOff $kiroPath } else { $false }
 $userPathHasBin = (([Environment]::GetEnvironmentVariable('Path', 'User') -split ';') -contains $kiroBin)
 
 # Already installed and the user PATH has the folder
 if ($kiroPath -and $userPathHasBin) {
     Write-Host "Kiro CLI is already installed, skipped: $kiroPath"
-    if (-not (Invoke-AgentRules 'Kiro CLI')) { $global:SetupStepSkipped = $true }
+    $rulesChanged = Invoke-AgentRules 'Kiro CLI'
+    if (-not $telemetryChanged -and -not $rulesChanged) { $global:SetupStepSkipped = $true }
     return
 }
 
@@ -79,6 +105,7 @@ if (-not $kiroPath) { throw "kiro-cli not found after install (expected in $kiro
 
 # The installer adds the folder to the user PATH itself; add it here when that step was skipped or failed
 Add-KiroBinToUserPath
+[void](Set-KiroTelemetryOff $kiroPath)
 $version = Test-KiroVersion $kiroPath
 
 Write-Host "Kiro CLI setup done: $version ($kiroPath)"

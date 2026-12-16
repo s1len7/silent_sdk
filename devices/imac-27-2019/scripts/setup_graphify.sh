@@ -4,10 +4,14 @@
 # - uv tool로 graphifyy를 설치하고, graphify install로 감지된 에이전트 전체에 스킬 등록
 # - 코드 추출은 로컬에서 하고 LLM·API 키가 필요 없음 (graphify update 기준)
 # Docs: https://github.com/Graphify-Labs/graphify
+# - 텔레메트리: 없음 (추적·분석 없음). 로컬 질의 로그(~/.cache/graphify-queries.log)는
+#   GRAPHIFY_QUERY_LOG_DISABLE=1을 ~/.zshrc에 넣어 끔
 set -euo pipefail
 source "$(dirname "$0")/lib.sh"
 
 PATH="$LOCAL_BIN:$PATH"
+
+set_shell_env GRAPHIFY_QUERY_LOG_DISABLE 1
 
 if ! command -v graphify >/dev/null 2>&1; then
     if ! command -v uv >/dev/null 2>&1; then

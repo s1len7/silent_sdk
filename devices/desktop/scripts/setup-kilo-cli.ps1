@@ -1,6 +1,10 @@
 # Setup the Kilo Code CLI (official @kilocode/cli, npm). Run as admin, after the OpenCode
 # step installs Node.js. No account or API key is configured here; run /connect on first use.
 # Docs: https://kilo.ai/docs/code-with-ai/platforms/cli
+# Telemetry: product telemetry is on by default; experimental.openTelemetry = false
+# in ~/.config/kilo/kilo.jsonc turns it off.
+# Telemetry: product telemetry is on by default; experimental.openTelemetry = false
+# in ~/.config/kilo/kilo.jsonc turns it off.
 
 $ErrorActionPreference = 'Stop'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
@@ -8,6 +12,7 @@ $ErrorActionPreference = 'Stop'
 $logDir = if ($env:SILENT_SDK_LOG_DIR) { $env:SILENT_SDK_LOG_DIR } else { $env:TEMP }
 New-Item -ItemType Directory -Force $logDir | Out-Null
 . (Join-Path $PSScriptRoot 'lib-agent-rules.ps1')
+. (Join-Path $PSScriptRoot 'lib-telemetry.ps1')
 
 # Node.js and the npm global bin in this session too (a fresh install only updates PATH for new processes)
 foreach ($dir in "$env:ProgramFiles\nodejs", "$env:APPDATA\npm") {
@@ -27,10 +32,20 @@ function Get-KiloPath {
 # Create the config folder now; the shared rules are applied by lib-agent-rules.ps1 below
 New-Item -ItemType Directory -Force (Join-Path $HOME '.config\kilo') | Out-Null
 
+# kilo.jsonc can hold comments or case-duplicate keys that ConvertFrom-Json
+# rejects; then the official environment variable turns telemetry off instead
+try {
+    $telemetryChanged = Set-JsonConfigValue (Join-Path $HOME '.config\kilo\kilo.jsonc') @{ 'experimental.openTelemetry' = $false }
+} catch {
+    Write-Warning "Could not edit kilo.jsonc ($($_.Exception.Message)); using KILO_TELEMETRY_LEVEL=off instead"
+    $telemetryChanged = Set-UserEnvValue 'KILO_TELEMETRY_LEVEL' 'off'
+}
+
 $kiloPath = Get-KiloPath
 if ($kiloPath) {
     Write-Host "Kilo Code CLI is already installed, skipped: $kiloPath"
-    if (-not (Invoke-AgentRules 'Kilo')) { $global:SetupStepSkipped = $true }
+    $rulesChanged = Invoke-AgentRules 'Kilo'
+    if (-not $telemetryChanged -and -not $rulesChanged) { $global:SetupStepSkipped = $true }
     return
 }
 

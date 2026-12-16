@@ -5,6 +5,7 @@
 # - 이미 설치돼 있으면 건너뜀
 # - Node.js가 먼저 설치돼 있어야 함 (setup_nodejs)
 # Docs: https://docs.freebuff.page/cli/
+# - 텔레메트리: 프롬프트·사용 데이터·광고 신호를 수집하고 공식 opt-out 설정이 없어 끌 수 없음
 set -euo pipefail
 source "$(dirname "$0")/lib.sh"
 

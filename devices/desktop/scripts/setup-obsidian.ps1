@@ -4,12 +4,18 @@
 # No vault is created and the app is not launched; create a vault by hand on
 # first run. The obsidian CLI only works while the app is running.
 # Docs: https://obsidian.md, https://github.com/obsidianmd/obsidian-skills
+# Telemetry: the Obsidian app collects none. The npx skills installer sends
+# anonymous usage data by default, so it is turned off below.
 
 $ErrorActionPreference = 'Stop'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
 $logDir = if ($env:SILENT_SDK_LOG_DIR) { $env:SILENT_SDK_LOG_DIR } else { $env:TEMP }
 New-Item -ItemType Directory -Force $logDir | Out-Null
+
+# The npx skills installer sends anonymous usage data by default; turn it off
+$env:DISABLE_TELEMETRY = '1'
+$env:DO_NOT_TRACK = '1'
 
 function Invoke-Logged {
     param([string]$File, [string[]]$Arguments, [string]$LogFile)

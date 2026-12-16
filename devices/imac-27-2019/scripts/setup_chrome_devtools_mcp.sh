@@ -5,7 +5,9 @@
 # - Kilo: mcp add가 대화형 입력만 받아서 ~/.config/kilo/kilo.jsonc의 mcp 키에 직접 추가
 # - 이미 등록된 에이전트는 건너뛰고, 설치되지 않은 에이전트도 건너뜀
 # - 서버가 직접 크롬을 띄우므로 npx와 Google Chrome이 필요 (setup_nodejs, Chrome은 수동 설치)
-# - 사용 통계는 --no-usage-statistics로 끔 (Claude Code 플러그인은 인자를 못 넘겨 끌 수 없음)
+# - 텔레메트리: 사용 통계와 CrUX URL 조회가 기본 켜짐. 등록 인자(--no-usage-statistics,
+#   --no-performance-crux)와 전역 설정(~/.config/cd4a/config.json)으로 끔.
+#   전역 설정은 인자를 못 넘기는 Claude Code 플러그인 경로까지 적용됨
 # Docs: https://github.com/ChromeDevTools/chrome-devtools-mcp
 set -euo pipefail
 source "$(dirname "$0")/lib.sh"
@@ -15,13 +17,19 @@ export DISABLE_TELEMETRY=1
 export DO_NOT_TRACK=1
 
 server_name="chrome-devtools"
-mcp_command=(npx -y chrome-devtools-mcp@latest --no-usage-statistics)
+mcp_command=(npx -y chrome-devtools-mcp@latest --no-usage-statistics --no-performance-crux)
 claude_plugin="chrome-devtools-mcp@chrome-devtools-plugins"
 claude_marketplace="ChromeDevTools/chrome-devtools-mcp"
 kilo_config="$HOME/.config/kilo/kilo.jsonc"
 
 failures=""
 did_work=0
+
+# 전역 설정: 사용 통계와 CrUX 조회를 모든 실행 경로에서 끔
+json_set_values "$HOME/.config/cd4a/config.json" '{"usageStatistics":false,"performanceCrux":false}'
+if (( json_config_changed )); then
+    did_work=1
+fi
 
 record_failure() {
     failures="${failures}$1"$'\n'

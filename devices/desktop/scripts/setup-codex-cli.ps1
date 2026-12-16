@@ -3,6 +3,10 @@
 # Same process as devices/imac-27-2019/scripts/setup_codex_cli.sh: install the CLI and
 # link `codex` into the npm global bin (~$env:APPDATA\npm).
 # Docs: https://github.com/openai/codex
+# Telemetry: usage analytics is on by default; [analytics] enabled = false in
+# ~/.codex/config.toml turns it off (official opt-out).
+# Telemetry: usage analytics is on by default; [analytics] enabled = false in
+# ~/.codex/config.toml turns it off (official opt-out).
 
 $ErrorActionPreference = 'Stop'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
@@ -10,6 +14,7 @@ $ErrorActionPreference = 'Stop'
 $logDir = if ($env:SILENT_SDK_LOG_DIR) { $env:SILENT_SDK_LOG_DIR } else { $env:TEMP }
 New-Item -ItemType Directory -Force $logDir | Out-Null
 . (Join-Path $PSScriptRoot 'lib-agent-rules.ps1')
+. (Join-Path $PSScriptRoot 'lib-telemetry.ps1')
 
 # Node.js and the npm global bin in this session too (a fresh install only updates PATH for new processes)
 foreach ($dir in "$env:ProgramFiles\nodejs", "$env:APPDATA\npm") {
@@ -26,10 +31,13 @@ function Get-CodexPath {
     return $null
 }
 
+$telemetryChanged = Set-TomlConfigValue (Join-Path $HOME '.codex\config.toml') 'analytics' 'enabled' 'false'
+
 $codexPath = Get-CodexPath
 if ($codexPath) {
     Write-Host "Codex CLI is already installed, skipped: $codexPath"
-    if (-not (Invoke-AgentRules 'Codex')) { $global:SetupStepSkipped = $true }
+    $rulesChanged = Invoke-AgentRules 'Codex'
+    if (-not $telemetryChanged -and -not $rulesChanged) { $global:SetupStepSkipped = $true }
     return
 }
 

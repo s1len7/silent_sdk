@@ -1,6 +1,8 @@
 # Setup the Freebuff CLI (official freebuff, npm). Run as admin, after the OpenCode
 # step installs Node.js. No account is configured here; run freebuff login on first use.
 # Docs: https://docs.freebuff.page/cli/
+# Telemetry: prompts, usage data and ad signals are collected and there is no
+# official opt-out setting, so nothing can be turned off here.
 
 $ErrorActionPreference = 'Stop'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12

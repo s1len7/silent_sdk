@@ -6,6 +6,8 @@
 # - Reason CLI가 등록하는 에이전트: Claude Code, Codex, Cursor, Gemini CLI, Copilot CLI, opencode, Pi
 # - 이 스크립트에서 추가 등록: Kilo, Cline CLI, Antigravity CLI (OpenClaw는 imac에 설치 모듈 없음)
 # Docs: https://reasonmachines.com/network
+# - 텔레메트리: Reason CLI가 일일 사용량 집계를 기본으로 보고함. DO_NOT_TRACK=1을
+#   ~/.zshrc에 넣어 집계가 로컬에만 남게 함
 set -euo pipefail
 source "$(dirname "$0")/lib.sh"
 
@@ -20,6 +22,11 @@ network_dir="$HOME/.reason/network"
 
 failures=""
 did_work=0
+
+set_shell_env DO_NOT_TRACK 1
+if (( shell_env_changed )); then
+    did_work=1
+fi
 
 record_failure() {
     failures="${failures}$1"$'\n'

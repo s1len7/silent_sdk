@@ -31,3 +31,98 @@ npm_global_install() {
     ln -sf "$NODE_DIR/bin/$command_name" "$LOCAL_BIN/$command_name"
     echo "Installed $package: $LOCAL_BIN/$command_name -> $NODE_DIR/bin/$command_name"
 }
+
+# 텔레메트리 끄기 공통 함수: 각 모듈이 공식 opt-out(설정 파일 값, 셸 환경 변수)을
+# 기본 off로 맞추고, 다시 실행하면 지워졌거나 다시 켜진 설정을 복구함.
+# 바꾼 게 있으면 *_changed 전역 변수가 1이 되어 SKIP 판정에 쓸 수 있음
+
+# JSON 설정 파일에 값을 깊게 병합함 (다른 키는 그대로 둠, 파일이 없으면 만듦).
+# 잘못된 JSON은 덮어쓰지 않고 실패함. 사용법: json_set_values <파일> '<JSON 객체>'
+json_config_changed=0
+json_set_values() {
+    local file="$1" values="$2" current='{}' merged tmp_file
+    json_config_changed=0
+    if ! command -v jq >/dev/null 2>&1; then
+        echo "jq not found. macOS 15 or later includes /usr/bin/jq" >&2
+        return 1
+    fi
+    if [[ -s "$file" ]]; then
+        if ! current="$(jq -e 'if type == "object" then . else error("not an object") end' "$file")"; then
+            echo "Invalid JSON in $file, fix or remove it" >&2
+            return 1
+        fi
+    fi
+    merged="$(jq --argjson values "$values" '. * $values' <<<"$current")"
+    if [[ -s "$file" && "$(jq -S . <<<"$current")" == "$(jq -S . <<<"$merged")" ]]; then
+        return 0
+    fi
+    mkdir -p "$(dirname "$file")"
+    tmp_file="$(mktemp "$(dirname "$file")/.json-set.XXXXXX")"
+    jq . <<<"$merged" > "$tmp_file"
+    mv "$tmp_file" "$file"
+    json_config_changed=1
+    echo "Telemetry off: $values in $file"
+}
+
+# TOML 파일의 한 섹션 값만 바꿈 (나머지 내용은 그대로 둠).
+# 사용법: toml_set_value <파일> <섹션> <키> <값>
+toml_config_changed=0
+toml_set_value() {
+    local file="$1" section="$2" key="$3" value="$4" tmp_file
+    toml_config_changed=0
+    mkdir -p "$(dirname "$file")"
+    [[ -f "$file" ]] || : > "$file"
+    tmp_file="$(mktemp "$(dirname "$file")/.toml-set.XXXXXX")"
+    awk -v section="$section" -v key="$key" -v value="$value" '
+        BEGIN { in_section = 0; seen_section = 0; done = 0 }
+        /^\[.*\][[:space:]]*$/ {
+            if (in_section && !done) { print key " = " value; done = 1 }
+            header = $0
+            gsub(/[[:space:]]/, "", header)
+            in_section = (header == "[" section "]")
+            if (in_section) seen_section = 1
+            print
+            next
+        }
+        in_section && $0 ~ "^[[:space:]]*" key "[[:space:]]*=" {
+            if (!done) { print key " = " value; done = 1 }
+            next
+        }
+        { print }
+        END {
+            if (!done) {
+                if (!seen_section) { print ""; print "[" section "]" }
+                print key " = " value
+            }
+        }' "$file" > "$tmp_file"
+    if cmp -s "$file" "$tmp_file"; then
+        rm -f "$tmp_file"
+        return 0
+    fi
+    mv "$tmp_file" "$file"
+    toml_config_changed=1
+    echo "Telemetry off: [$section] $key = $value in $file"
+}
+
+# ~/.zshrc에 export 줄을 맞춤 (같은 이름의 옛 줄은 지움, 새 터미널부터 적용).
+# 사용법: set_shell_env <이름> <값>
+shell_env_changed=0
+set_shell_env() {
+    local name="$1" value="$2" profile="$HOME/.zshrc" line="export $1=$2" tmp_file
+    shell_env_changed=0
+    if [[ -f "$profile" ]] && grep -qxF "$line" "$profile"; then
+        return 0
+    fi
+    if [[ -f "$profile" ]] && grep -q "^export $name=" "$profile"; then
+        tmp_file="$(mktemp "$HOME/.zshrc.XXXXXX")"
+        grep -v "^export $name=" "$profile" > "$tmp_file" || true
+        cat "$tmp_file" > "$profile"
+        rm -f "$tmp_file"
+    fi
+    if [[ -s "$profile" && -n "$(tail -c 1 "$profile")" ]]; then
+        printf '\n' >> "$profile"
+    fi
+    printf '%s\n' "$line" >> "$profile"
+    shell_env_changed=1
+    echo "Telemetry off: export $name=$value in $profile (applies to new terminals)"
+}
