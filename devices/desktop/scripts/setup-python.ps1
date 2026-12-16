@@ -45,6 +45,7 @@ if (Test-Path $python) {
             break
         } catch {
             # No Windows installer for this patch, try the previous one
+            Write-Verbose "No Windows installer for Python $v; trying the previous patch."
         }
     }
     if (-not $version) { throw "No Windows installer found for Python $minor" }

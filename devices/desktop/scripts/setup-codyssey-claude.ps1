@@ -37,7 +37,7 @@ function Test-ApiKey([string]$Key) {
         return 200
     } catch {
         if ($_.Exception.Response) {
-            try { return [int]$_.Exception.Response.StatusCode } catch { }
+            try { return [int]$_.Exception.Response.StatusCode } catch { Write-Verbose 'Could not read the HTTP status code; treating the key check as inconclusive.' }
         }
         return $null
     }

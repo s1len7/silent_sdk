@@ -138,7 +138,7 @@ function Get-AgentRulesOpenClawWorkspace {
         try {
             $configured = ((& openclaw config get agents.defaults.workspace 2>$null) -join '').Trim().Trim('"')
             if ($LASTEXITCODE -eq 0 -and $configured) { $workspace = $configured }
-        } catch { } finally { $ErrorActionPreference = $previous }
+        } catch { Write-Verbose 'OpenClaw workspace lookup failed; keeping the default workspace.' } finally { $ErrorActionPreference = $previous }
     }
     $workspace
 }
