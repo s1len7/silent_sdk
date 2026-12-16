@@ -93,13 +93,13 @@ curl -fsSL https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/imac
 
 - Setup: [scripts/setup_vscode_auto_update_off.sh](scripts/setup_vscode_auto_update_off.sh) (VS Code 자동 업데이트 확인과 업데이트 안내 팝업을 끔. 사용자 설정 `settings.json`의 `update.mode`를 `none`으로 바꾸고 다른 설정은 그대로 둠. 이미 실행 중이면 VS Code를 다시 시작한 뒤 적용됨)
 - 다시 실행 시: `update.mode`가 이미 `none`이면 건너뜀. `settings.json`에 주석이 있어 읽을 수 없으면 덮어쓰지 않고 실패
-
+<!--
 ### discord
 
 - Setup: [scripts/setup_discord.sh](scripts/setup_discord.sh) (Discord DMG를 받아 `~/Applications`에 설치하고, 자동 업데이트 확인을 꺼서 관리자 권한 헬퍼 설치 팝업이 뜨지 않게 함. 설정은 `~/Library/Application Support/discord/settings.json`의 `SKIP_HOST_UPDATE=true`, 다른 키는 그대로 둠. 관리자 권한 불필요)
 - 다시 실행 시: `Discord.app`이 설치돼 있고 `SKIP_HOST_UPDATE`가 이미 `true`면 건너뜀. 설치만 돼 있으면 설정만 적용
 - 참고: 자동 업데이트를 끄므로 새 버전은 직접 받아 설치해야 함. `/Applications`에 설치된 앱을 업데이트하려면 관리자 권한이 필요하며, Discord가 실행 중이면 설정 적용을 위해 다시 시작해야 함
-
+ -->
 ### dock apps
 
 - Setup: [scripts/setup_dock_apps.sh](scripts/setup_dock_apps.sh) (Dock에 `Chrome`, `Terminal`, `VSCode`, `Discord` 바로가기를 이 순서로 추가하고, 기본으로 고정된 `Mail`, `TV`, `Music`, `Games`를 제거. 다른 Dock 항목은 그대로 둠. `Games`는 macOS Tahoe 26 이상에만 있음)
