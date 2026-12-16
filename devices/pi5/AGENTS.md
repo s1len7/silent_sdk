@@ -2,6 +2,7 @@
 
 ## pi5 전용
 
+- 사용 중단: 장비를 처분해 더 이상 사용하지 않음. 참고용으로만 남겨 둠
 - 대상: Raspberry Pi 5 Model B (RAM 8GB), Raspberry Pi OS Desktop 64-bit (Trixie, labwc / Wayland), Hailo-8 AI 가속기(PCIe) 장착
 - 기능 하나당 `scripts/setup_<기능>.sh` 모듈 하나로 만들고, README.md `## 기능` 아래에 `### <기능>` 섹션과 `- Setup: [scripts/setup_<기능>.sh](...)` 줄을 추가할 것
   - 새 모듈은 `setup.sh`의 `modules` 목록에 실행 순서에 맞게 한 줄 추가할 것 (와일드카드로 모아 실행하지 않음)
