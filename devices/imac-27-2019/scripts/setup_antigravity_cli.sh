@@ -75,6 +75,11 @@ else
     agy --version
 fi
 
+# 텔레메트리: 개인 계정은 Enable Telemetry가 기본 켜짐. ~/.gemini/antigravity-cli/settings.json의
+# enableTelemetry = false로 로컬 설정을 끔 (계정 쪽 선택이 우선할 수 있어 /config도 확인)
+json_set_values "$HOME/.gemini/antigravity-cli/settings.json" '{"enableTelemetry":false}'
+telemetry_changed=$json_config_changed
+
 # 설치가 끝난 뒤에만 규칙을 적용함 (설치 실패 시 규칙 파일만 남지 않게)
 rules_status=0
 agent_rules_apply antigravity || rules_status=$?
@@ -82,7 +87,7 @@ if (( rules_status != 0 )); then
     echo "Failed to apply the silent_sdk rules to Antigravity CLI. See the message above" >&2
     exit 1
 fi
-if (( already_installed && agent_rules_changed == 0 )); then
+if (( already_installed && agent_rules_changed == 0 && telemetry_changed == 0 )); then
     skip_done "Antigravity CLI is already installed ($(command -v agy)) and the rules are already applied"
 fi
 echo "Antigravity CLI setup done: run 'agy' in a new terminal"

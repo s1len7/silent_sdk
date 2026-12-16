@@ -4,12 +4,18 @@
 # No account is configured here; sign in with a JetBrains Account (or a Junie
 # API key) on first use. The free Lite tier needs that sign-in.
 # Docs: https://junie.jetbrains.com/docs/junie-cli.html
+# Telemetry: anonymous statistics sharing is turned off here
+# (shareAnonymousStatistics = "false" in ~/.junie/settings.json and the
+# JUNIE_SHARE_ANONYMOUS_STATISTICS user environment variable). Detailed data
+# collection for non-commercial licenses is a separate JetBrains account/IDE
+# setting (Settings > Data Sharing) with no CLI switch.
 
 $ErrorActionPreference = 'Stop'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
 $logDir = if ($env:SILENT_SDK_LOG_DIR) { $env:SILENT_SDK_LOG_DIR } else { $env:TEMP }
 New-Item -ItemType Directory -Force $logDir | Out-Null
+. (Join-Path $PSScriptRoot 'lib-telemetry.ps1')
 
 # The installer's shim folder, in this session too (a fresh install only updates PATH for new processes)
 $junieBin = Join-Path $HOME '.local\bin'
@@ -41,13 +47,16 @@ function Test-JunieVersion([string]$juniePath) {
     return $version
 }
 
+$telemetryChanged = Set-JsonConfigValue (Join-Path $HOME '.junie\settings.json') @{ 'shareAnonymousStatistics' = 'false' }
+$telemetryChanged = (Set-UserEnvValue 'JUNIE_SHARE_ANONYMOUS_STATISTICS' 'false') -or $telemetryChanged
+
 $juniePath = Get-JuniePath
 $userPathHasBin = (([Environment]::GetEnvironmentVariable('Path', 'User') -split ';') -contains $junieBin)
 
 # Already installed and the user PATH has the folder
 if ($juniePath -and $userPathHasBin) {
     Write-Host "Junie CLI is already installed, skipped: $juniePath"
-    $global:SetupStepSkipped = $true
+    if (-not $telemetryChanged) { $global:SetupStepSkipped = $true }
     return
 }
 

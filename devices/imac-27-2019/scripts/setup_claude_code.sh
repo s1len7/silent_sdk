@@ -5,6 +5,8 @@
 #   settings.json은 다른 파일을 불러올 수 없어서 원본을 저장소에 두고 키만 복사함
 # - 저장소 루트를 permissions.additionalDirectories에 추가 (어느 프로젝트에서든 저장소 규칙·스킬을 읽게)
 # - 잘못된 JSON인 settings.json은 덮어쓰지 않고 실패로 끝냄
+# - 텔레메트리: 사용 지표와 오류 보고가 기본 켜짐. 원본 env의 DISABLE_TELEMETRY와
+#   DISABLE_ERROR_REPORTING으로 끔. env는 키 단위로 병합해 사용자 env 값은 그대로 둠
 # - 둘 다 돼 있고 규칙 블록까지 최신이면 SKIP, 하나만 돼 있으면 빠진 것만 처리
 set -euo pipefail
 source "$(dirname "$0")/lib.sh"
@@ -44,7 +46,9 @@ fi
 
 # 원본 키를 덮어쓰고, 저장소 루트가 없으면 additionalDirectories에 추가한 결과
 merged="$(jq --slurpfile src "$source_path" --arg repo "$repo" '
-    . + $src[0]
+    . as $current
+    | . + $src[0]
+    | .env = (($current.env // {}) + ($src[0].env // {}))
     | .permissions.additionalDirectories |= (
         (. // [])
         | if any(.[]; rtrimstr("/") == $repo) then . else . + [$repo] end

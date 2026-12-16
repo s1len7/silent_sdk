@@ -3,12 +3,17 @@
 # are installed. Code extraction is local; no LLM or API key is needed for
 # graphify update.
 # Docs: https://github.com/Graphify-Labs/graphify
+# Telemetry: none (no tracking or analytics). The local query log
+# (~/.cache/graphify-queries.log) is turned off with the
+# GRAPHIFY_QUERY_LOG_DISABLE user environment variable.
 
 $ErrorActionPreference = 'Stop'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
 $logDir = if ($env:SILENT_SDK_LOG_DIR) { $env:SILENT_SDK_LOG_DIR } else { $env:TEMP }
 New-Item -ItemType Directory -Force $logDir | Out-Null
+. (Join-Path $PSScriptRoot 'lib-telemetry.ps1')
+[void](Set-UserEnvValue 'GRAPHIFY_QUERY_LOG_DISABLE' '1')
 
 # uv tool installs commands into ~/.local/bin and winget links uv into
 # WinGet\Links; a fresh install only updates PATH for new processes

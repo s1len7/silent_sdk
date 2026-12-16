@@ -1,6 +1,10 @@
 # Setup the Cline CLI (official cline, npm). Run as admin, after the OpenCode
 # step installs Node.js. No account or API key is configured here; connect a provider on first run.
 # Docs: https://cline.bot
+# Telemetry: error and usage reporting is on by default; telemetryOptOut = true
+# in ~/.cline/data/settings/global-settings.json turns it off.
+# Telemetry: error and usage reporting is on by default; telemetryOptOut = true
+# in ~/.cline/data/settings/global-settings.json turns it off.
 
 $ErrorActionPreference = 'Stop'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
@@ -8,6 +12,7 @@ $ErrorActionPreference = 'Stop'
 $logDir = if ($env:SILENT_SDK_LOG_DIR) { $env:SILENT_SDK_LOG_DIR } else { $env:TEMP }
 New-Item -ItemType Directory -Force $logDir | Out-Null
 . (Join-Path $PSScriptRoot 'lib-agent-rules.ps1')
+. (Join-Path $PSScriptRoot 'lib-telemetry.ps1')
 
 # Node.js and the npm global bin in this session too (a fresh install only updates PATH for new processes)
 foreach ($dir in "$env:ProgramFiles\nodejs", "$env:APPDATA\npm") {
@@ -27,10 +32,14 @@ function Get-ClinePath {
 # Create the config folder now; the shared rules are applied by lib-agent-rules.ps1 below
 New-Item -ItemType Directory -Force (Join-Path $HOME '.cline') | Out-Null
 
+$telemetryChanged = Set-JsonConfigValue (Join-Path $HOME '.cline\data\settings\global-settings.json') @{ 'telemetryOptOut' = $true }
+if ($telemetryChanged) { Write-Host 'Restart Cline (or run cline hub stop) for the telemetry opt-out to take effect' }
+
 $clinePath = Get-ClinePath
 if ($clinePath) {
     Write-Host "Cline CLI is already installed, skipped: $clinePath"
-    if (-not (Invoke-AgentRules 'Cline CLI')) { $global:SetupStepSkipped = $true }
+    $rulesChanged = Invoke-AgentRules 'Cline CLI'
+    if (-not $telemetryChanged -and -not $rulesChanged) { $global:SetupStepSkipped = $true }
     return
 }
 

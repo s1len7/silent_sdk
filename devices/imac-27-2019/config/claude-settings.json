@@ -3,5 +3,9 @@
     "commit": "",
     "pr": ""
   },
-  "language": "korean"
+  "language": "korean",
+  "env": {
+    "DISABLE_TELEMETRY": "1",
+    "DISABLE_ERROR_REPORTING": "1"
+  }
 }

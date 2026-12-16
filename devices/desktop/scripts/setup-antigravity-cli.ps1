@@ -2,6 +2,9 @@
 # The installer downloads the latest binary for this architecture, verifies its SHA-512, places it in
 # %LOCALAPPDATA%\agy\bin and adds that folder to the user PATH. No sign-in is done here.
 # Docs: https://antigravity.google/docs/getting-started/
+# Telemetry: Enable Telemetry is on by default for personal accounts;
+# enableTelemetry = false in ~/.gemini/antigravity-cli/settings.json turns it off
+# locally. The account-level choice can still apply, so also check /config.
 
 $ErrorActionPreference = 'Stop'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
@@ -9,6 +12,7 @@ $ErrorActionPreference = 'Stop'
 $logDir = if ($env:SILENT_SDK_LOG_DIR) { $env:SILENT_SDK_LOG_DIR } else { $env:TEMP }
 New-Item -ItemType Directory -Force $logDir | Out-Null
 . (Join-Path $PSScriptRoot 'lib-agent-rules.ps1')
+. (Join-Path $PSScriptRoot 'lib-telemetry.ps1')
 
 # The installer's default target folder, in this session too (a fresh install only updates PATH for new processes)
 $binDir = "$env:LOCALAPPDATA\agy\bin"
@@ -17,6 +21,8 @@ if (($env:Path -split ';') -notcontains $binDir) { $env:Path = "$binDir;$env:Pat
 # Create the CLI config folder now; the shared rules are applied by lib-agent-rules.ps1 below
 New-Item -ItemType Directory -Force (Join-Path $HOME '.gemini\antigravity-cli') | Out-Null
 
+$telemetryChanged = Set-JsonConfigValue (Join-Path $HOME '.gemini\antigravity-cli\settings.json') @{ 'enableTelemetry' = $false }
+
 $agyPath = (Get-Command agy.exe -ErrorAction SilentlyContinue).Source
 $userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
 $userPathHasBin = (($userPath -split ';') -contains $binDir)
@@ -24,7 +30,8 @@ $userPathHasBin = (($userPath -split ';') -contains $binDir)
 # Already installed and the user PATH has the folder
 if ($agyPath -and $userPathHasBin) {
     Write-Host "Antigravity CLI is already installed, skipped: $agyPath"
-    if (-not (Invoke-AgentRules 'Antigravity CLI')) { $global:SetupStepSkipped = $true }
+    $rulesChanged = Invoke-AgentRules 'Antigravity CLI'
+    if (-not $telemetryChanged -and -not $rulesChanged) { $global:SetupStepSkipped = $true }
     return
 }
 

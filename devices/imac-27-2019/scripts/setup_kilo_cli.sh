@@ -20,6 +20,11 @@ else
     kilo --version
 fi
 
+# 텔레메트리: 제품 텔레메트리가 기본 켜짐. kilo.jsonc는 주석·대소문자 중복 키가 있을 수 있어
+# jq로 다시 쓰면 내용이 사라질 수 있으므로 공식 환경 변수 KILO_TELEMETRY_LEVEL=off로 끔
+set_shell_env KILO_TELEMETRY_LEVEL off
+telemetry_changed=$shell_env_changed
+
 # 설치가 끝난 뒤에만 규칙을 적용함 (설치 실패 시 규칙 파일만 남지 않게)
 rules_status=0
 agent_rules_apply kilo || rules_status=$?
@@ -27,7 +32,7 @@ if (( rules_status != 0 )); then
     echo "Failed to apply the silent_sdk rules to Kilo Code CLI. See the message above" >&2
     exit 1
 fi
-if (( already_installed && agent_rules_changed == 0 )); then
+if (( already_installed && agent_rules_changed == 0 && telemetry_changed == 0 )); then
     skip_done "Kilo Code CLI is already installed ($(command -v kilo)) and the rules are already applied"
 fi
 echo "Kilo Code CLI setup done: run 'kilo' in a new terminal. Use /connect on first run"

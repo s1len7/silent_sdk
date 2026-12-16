@@ -4,6 +4,8 @@
 # Kilo, Cline CLI and OpenClaw are added here.
 # Run as admin. Opens the browser to sign in on the first run; later runs only check the agent configs.
 # Docs: https://reasonmachines.com/network
+# Telemetry: the Reason CLI reports daily usage aggregates by default;
+# DO_NOT_TRACK=1 (user environment variable) keeps the aggregates local.
 
 $ErrorActionPreference = 'Stop'
 [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
@@ -15,6 +17,10 @@ New-Item -ItemType Directory -Force $logDir | Out-Null
 # the environment, so clear it for this process and its children only.
 $env:NO_PROXY = $null
 $env:no_proxy = $null
+
+. (Join-Path $PSScriptRoot 'lib-telemetry.ps1')
+$telemetryChanged = Set-UserEnvValue 'DO_NOT_TRACK' '1'
+$env:DO_NOT_TRACK = '1'
 
 $reasonDir = Join-Path $env:LOCALAPPDATA 'Reason\bin'
 $reasonExe = Join-Path $reasonDir 'reason.exe'
@@ -286,7 +292,7 @@ if (-not (Test-Path -LiteralPath $engineExe)) {
     }
 }
 
-if (-not $needSetup -and -not $changed -and -not $pathChanged) {
+if (-not $needSetup -and -not $changed -and -not $pathChanged -and -not $telemetryChanged) {
     Write-Host "Reason Network is already set up, skipped: $reasonExe"
     $global:SetupStepSkipped = $true
     return

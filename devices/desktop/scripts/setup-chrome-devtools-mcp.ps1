@@ -2,9 +2,13 @@
 # Claude Code gets the official plugin (the MCP server plus its debugging and performance
 # skills); OpenCode, Codex, Gemini CLI and OpenClaw use their own mcp add commands; Kilo only
 # has an interactive mcp add, so its config file gets the entry directly.
-# The server runs as npx -y chrome-devtools-mcp@latest --no-usage-statistics and starts its own
-# Chrome when a tool is first used, so Node.js and Google Chrome must be installed.
-# The Claude Code plugin cannot pass arguments, so it keeps the package's usage statistics on.
+# The server runs as npx -y chrome-devtools-mcp@latest --no-usage-statistics
+# --no-performance-crux and starts its own Chrome when a tool is first used, so
+# Node.js and Google Chrome must be installed.
+# Telemetry: usage statistics and CrUX URL lookups are on by default. The flags
+# above cover direct registrations; the global config file
+# (%LOCALAPPDATA%\Google\cd4a\config.json) also covers the Claude Code plugin,
+# which cannot pass arguments.
 # Docs: https://github.com/ChromeDevTools/chrome-devtools-mcp
 
 $ErrorActionPreference = 'Stop'
@@ -14,6 +18,7 @@ $logDir = if ($env:SILENT_SDK_LOG_DIR) { $env:SILENT_SDK_LOG_DIR } else { $env:T
 New-Item -ItemType Directory -Force $logDir | Out-Null
 $installLog = Join-Path $logDir 'chrome-devtools-mcp-install.log'
 $env:DISABLE_TELEMETRY = '1'
+. (Join-Path $PSScriptRoot 'lib-telemetry.ps1')
 
 # Node.js and the npm global bin in this session too (a fresh install only updates PATH for new processes)
 foreach ($dir in "$env:ProgramFiles\nodejs", "$env:LOCALAPPDATA\Programs\nodejs", "$env:APPDATA\npm") {
@@ -21,13 +26,20 @@ foreach ($dir in "$env:ProgramFiles\nodejs", "$env:LOCALAPPDATA\Programs\nodejs"
 }
 
 $serverName = 'chrome-devtools'
-$mcpCommand = @('npx', '-y', 'chrome-devtools-mcp@latest', '--no-usage-statistics')
+$mcpCommand = @('npx', '-y', 'chrome-devtools-mcp@latest', '--no-usage-statistics', '--no-performance-crux')
 $claudePlugin = 'chrome-devtools-mcp@chrome-devtools-plugins'
 $claudeMarketplace = 'ChromeDevTools/chrome-devtools-mcp'
 $kiloConfig = "$HOME\.config\kilo\kilo.jsonc"
 
 $script:didWork = $false
 $failures = @()
+
+# Global config: usage statistics and CrUX lookups off for every launch path,
+# including the Claude Code plugin
+$cd4aConfig = Join-Path $env:LOCALAPPDATA 'Google\cd4a\config.json'
+if (Set-JsonConfigValue $cd4aConfig @{ 'usageStatistics' = $false; 'performanceCrux' = $false }) {
+    $script:didWork = $true
+}
 
 function Get-CommandPath {
     param([string]$Name)
@@ -254,7 +266,7 @@ if (-not (Test-Path $openClawHome)) {
             Register-Mcp 'OpenClaw' $openClaw @(
                 'mcp', 'add', $serverName,
                 '--command', 'npx', '--arg', '-y', '--arg', 'chrome-devtools-mcp@latest',
-                '--arg', '--no-usage-statistics', '--no-probe'
+                '--arg', '--no-usage-statistics', '--arg', '--no-performance-crux', '--no-probe'
             )
         } catch { $failures += "OpenClaw: $($_.Exception.Message)" }
     }

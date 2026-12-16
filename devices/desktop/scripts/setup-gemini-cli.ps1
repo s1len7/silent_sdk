@@ -1,6 +1,10 @@
 # Setup the Gemini CLI (official @google/gemini-cli, npm). Run as admin, after the OpenCode
 # step installs Node.js. No account or API key is configured here; sign in on first run.
 # Docs: https://github.com/google-gemini/gemini-cli
+# Telemetry: anonymous usage statistics are on by default;
+# privacy.usageStatisticsEnabled = false in ~/.gemini/settings.json turns them off.
+# Telemetry: anonymous usage statistics are on by default;
+# privacy.usageStatisticsEnabled = false in ~/.gemini/settings.json turns them off.
 
 $ErrorActionPreference = 'Stop'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
@@ -8,6 +12,7 @@ $ErrorActionPreference = 'Stop'
 $logDir = if ($env:SILENT_SDK_LOG_DIR) { $env:SILENT_SDK_LOG_DIR } else { $env:TEMP }
 New-Item -ItemType Directory -Force $logDir | Out-Null
 . (Join-Path $PSScriptRoot 'lib-agent-rules.ps1')
+. (Join-Path $PSScriptRoot 'lib-telemetry.ps1')
 
 # Node.js and the npm global bin in this session too (a fresh install only updates PATH for new processes)
 foreach ($dir in "$env:ProgramFiles\nodejs", "$env:APPDATA\npm") {
@@ -27,10 +32,13 @@ function Get-GeminiPath {
 # Create the config folder now; the shared rules are applied by lib-agent-rules.ps1 below
 New-Item -ItemType Directory -Force (Join-Path $HOME '.gemini') | Out-Null
 
+$telemetryChanged = Set-JsonConfigValue (Join-Path $HOME '.gemini\settings.json') @{ 'privacy.usageStatisticsEnabled' = $false }
+
 $geminiPath = Get-GeminiPath
 if ($geminiPath) {
     Write-Host "Gemini CLI is already installed, skipped: $geminiPath"
-    if (-not (Invoke-AgentRules 'Gemini CLI')) { $global:SetupStepSkipped = $true }
+    $rulesChanged = Invoke-AgentRules 'Gemini CLI'
+    if (-not $telemetryChanged -and -not $rulesChanged) { $global:SetupStepSkipped = $true }
     return
 }
 

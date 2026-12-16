@@ -10,6 +10,10 @@ $ErrorActionPreference = 'Stop'
 $logDir = if ($env:SILENT_SDK_LOG_DIR) { $env:SILENT_SDK_LOG_DIR } else { $env:TEMP }
 New-Item -ItemType Directory -Force $logDir | Out-Null
 
+# The npx skills installer sends anonymous usage data by default; turn it off
+$env:DISABLE_TELEMETRY = '1'
+$env:DO_NOT_TRACK = '1'
+
 $skillDir = Join-Path $HOME '.agents\skills\korean-humanizer'
 $skillFile = Join-Path $skillDir 'SKILL.md'
 

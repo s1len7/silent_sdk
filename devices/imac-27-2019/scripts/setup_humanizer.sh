@@ -13,6 +13,9 @@ if [[ -f "$skill_file" ]]; then
     skip_done "Humanizer skill is already installed ($skill_file)"
 fi
 
+# npx skills 설치 도구는 익명 사용 데이터를 기본으로 보냄. 끄고 실행함
+export DISABLE_TELEMETRY=1
+export DO_NOT_TRACK=1
 # npx가 skills 패키지를 자동으로 받게 함
 PATH="$LOCAL_BIN:$PATH" npx --yes skills add blader/humanizer -g -a '*' -y
 if [[ ! -f "$skill_file" ]]; then

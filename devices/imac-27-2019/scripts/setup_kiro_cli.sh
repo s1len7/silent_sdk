@@ -27,6 +27,16 @@ if ! command -v kiro-cli >/dev/null 2>&1; then
 fi
 kiro-cli --version
 
+# 텔레메트리: 무료·개인 계정은 텔레메트리와 콘텐츠 공유가 기본 켜짐. 공식 설정 명령으로 둘 다 끔
+telemetry_changed=0
+for key in telemetry.enabled codeWhisperer.shareCodeWhispererContentWithAWS; do
+    if [[ "$(kiro-cli settings "$key" 2>/dev/null || true)" != false* ]]; then
+        kiro-cli settings "$key" false >/dev/null
+        echo "Telemetry off: kiro-cli settings $key = false"
+        telemetry_changed=1
+    fi
+done
+
 # 설치가 끝난 뒤에만 규칙을 적용함 (설치 실패 시 규칙 파일만 남지 않게)
 rules_status=0
 agent_rules_apply kiro || rules_status=$?
@@ -34,7 +44,7 @@ if (( rules_status != 0 )); then
     echo "Failed to apply the silent_sdk rules to Kiro CLI. See the message above" >&2
     exit 1
 fi
-if (( already_installed && agent_rules_changed == 0 )); then
+if (( already_installed && agent_rules_changed == 0 && telemetry_changed == 0 )); then
     skip_done "Kiro CLI is already installed ($(command -v kiro-cli)) and the rules are already applied"
 fi
 echo "Kiro CLI setup done: run 'kiro-cli' in a new terminal. Free tier: 50 credits/month"

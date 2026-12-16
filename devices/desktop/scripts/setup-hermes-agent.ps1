@@ -4,6 +4,9 @@
 # background service. No model or account is configured here; run
 # 'hermes setup' on first use to connect a model.
 # Docs: https://hermesagent.com
+# Telemetry: shared metrics are opt-in (first run asks "Share with Nous");
+# telemetry.shared_metrics.enabled/send = false is set here so the prompt
+# never appears and nothing is collected or sent.
 
 $ErrorActionPreference = 'Stop'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
@@ -53,6 +56,35 @@ function Grant-HermesUserAccess {
     return $changed
 }
 
+# True when config.yaml already has shared_metrics enabled/send both false,
+# so the slow hermes command only runs when a repair is needed
+function Test-HermesTelemetryOff {
+    $configPath = Join-Path $env:LOCALAPPDATA 'hermes\config.yaml'
+    if (-not (Test-Path $configPath)) { return $false }
+    $inTelemetry = $false
+    $inShared = $false
+    $enabledOff = $false
+    $sendOff = $false
+    foreach ($line in [IO.File]::ReadAllLines($configPath)) {
+        if ($line -match '^telemetry:\s*$') { $inTelemetry = $true; $inShared = $false; continue }
+        if ($line -match '^\S') { $inTelemetry = $false; $inShared = $false; continue }
+        if ($inTelemetry -and $line -match '^  shared_metrics:\s*$') { $inShared = $true; continue }
+        if ($inShared -and $line -match '^    enabled:\s*false\s*$') { $enabledOff = $true }
+        if ($inShared -and $line -match '^    send:\s*false\s*$') { $sendOff = $true }
+    }
+    return ($enabledOff -and $sendOff)
+}
+
+function Set-HermesTelemetryOff([string]$hermesPath) {
+    if (Test-HermesTelemetryOff) { return $false }
+    foreach ($key in 'telemetry.shared_metrics.enabled', 'telemetry.shared_metrics.send') {
+        & $hermesPath config set $key false | Out-Null
+        if ($LASTEXITCODE -ne 0) { throw "hermes config set $key false failed: exit code $LASTEXITCODE" }
+    }
+    Write-Host 'Telemetry off: Hermes shared metrics disabled (telemetry.shared_metrics.enabled/send = false)'
+    return $true
+}
+
 function Test-HermesVersion([string]$hermesPath) {
     $version = ((& $hermesPath --version) -join ' ').Trim()
     if ($LASTEXITCODE -ne 0) { throw "hermes --version failed: exit code $LASTEXITCODE" }
@@ -61,13 +93,15 @@ function Test-HermesVersion([string]$hermesPath) {
 }
 
 $hermesPath = Get-HermesPath
+$telemetryChanged = if ($hermesPath) { Set-HermesTelemetryOff $hermesPath } else { $false }
 $userPathHasBin = (([Environment]::GetEnvironmentVariable('Path', 'User') -split ';') -contains $hermesBin)
 $accessChanged = if ($hermesPath) { Grant-HermesUserAccess } else { $false }
 
 # Already installed, the user PATH has the folder and the user can run it
 if ($hermesPath -and $userPathHasBin -and -not $accessChanged) {
     Write-Host "Hermes Agent is already installed, skipped: $hermesPath"
-    if (-not (Invoke-AgentRules 'Hermes Agent')) { $global:SetupStepSkipped = $true }
+    $rulesChanged = Invoke-AgentRules 'Hermes Agent'
+    if (-not $telemetryChanged -and -not $rulesChanged) { $global:SetupStepSkipped = $true }
     return
 }
 
@@ -102,6 +136,7 @@ if (-not $hermesPath) { throw "hermes not found after install (expected in $herm
 # The installer adds the folder to the user PATH itself; add it here when that step was skipped or failed
 Add-HermesBinToUserPath
 [void](Grant-HermesUserAccess)
+[void](Set-HermesTelemetryOff $hermesPath)
 $version = Test-HermesVersion $hermesPath
 
 Write-Host "Hermes Agent setup done: $version ($hermesPath)"

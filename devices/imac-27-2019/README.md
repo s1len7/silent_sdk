@@ -119,11 +119,13 @@ curl -fsSL https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/imac
 
 - Setup: [scripts/setup_claude_code.sh](scripts/setup_claude_code.sh) (공식 네이티브 설치 스크립트로 `~/.local/bin/claude`에 설치, 원본 [config/claude-settings.json](config/claude-settings.json)의 키와 저장소 경로(`permissions.additionalDirectories`)를 `~/.claude/settings.json`에 넣음, 다른 키는 그대로 둠)
 - 다시 실행 시: `claude` 명령이 있고 설정과 규칙 블록이 모두 같으면 건너뜀. 설치만 돼 있으면 설정만 적용하고, 규칙 블록이 오래됐으면 블록만 갱신
+- 텔레메트리: 사용 지표와 오류 보고가 기본 켜짐. 원본 설정의 `env`에 `DISABLE_TELEMETRY=1`, `DISABLE_ERROR_REPORTING=1`을 넣어 끔 (사용자 `env` 값은 키 단위로 병합해 유지)
 
 ### codex cli
 
 - Setup: [scripts/setup_codex_cli.sh](scripts/setup_codex_cli.sh) ([Codex CLI](https://github.com/openai/codex)를 npm `@openai/codex` 최신으로 설치하고 `~/.local/bin/codex`로 링크)
 - 다시 실행 시: `codex` 명령이 있고 규칙 블록이 최신이면 건너뜀. 규칙 블록이 오래됐으면 블록만 갱신
+- 텔레메트리: 사용 분석이 기본 켜짐. `~/.codex/config.toml`의 `[analytics] enabled = false`로 끔
 - 로그인·API 키는 설정하지 않음. 첫 실행에서 OpenAI 계정으로 로그인
 
 ### codyssey proxy
@@ -150,30 +152,35 @@ curl -fsSL https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/imac
 
 - Setup: [scripts/setup_opencode.sh](scripts/setup_opencode.sh) (OpenCode CLI를 npm `opencode-ai` 최신으로 설치하고 `~/.local/bin/opencode`로 링크, 무료 기본 모델 `opencode/deepseek-v4.1-flash-free`와 대체 모델 플러그인·목록을 `~/.config/opencode/`에 설정, 다른 키는 그대로 둠)
 - 다시 실행 시: `opencode` 명령이 있고 기본 모델·대체 모델 설정과 규칙 블록이 모두 같으면 건너뜀. 설치만 돼 있으면 설정만 적용하고, 규칙 블록이 오래됐으면 블록만 갱신
+- 텔레메트리: CLI에 제품 텔레메트리가 없어 끌 것이 없음. 세션 공유(`/share`)는 직접 실행할 때만 동작
 - 무료 `opencode/*` 모델은 로그인이 필요 없음. 공용 장비이므로 API 키는 설정하지 않음
 
 ### kilo cli
 
 - Setup: [scripts/setup_kilo_cli.sh](scripts/setup_kilo_cli.sh) ([Kilo Code CLI](https://kilo.ai/docs/code-with-ai/platforms/cli)를 npm `@kilocode/cli` 최신으로 설치하고 `~/.local/bin/kilo`로 링크)
 - 다시 실행 시: `kilo` 명령이 있고 규칙 블록이 최신이면 건너뜀. 규칙 블록이 오래됐으면 블록만 갱신
+- 텔레메트리: 제품 텔레메트리가 기본 켜짐. `~/.zshrc`의 `KILO_TELEMETRY_LEVEL=off`로 끔 (kilo.jsonc는 주석·대소문자 중복 키가 있을 수 있어 다시 쓰지 않음)
 - 로그인·API 키는 설정하지 않음. 첫 실행에서 `/connect`로 계정 또는 모델 제공자를 연결
 
 ### gemini cli
 
 - Setup: [scripts/setup_gemini_cli.sh](scripts/setup_gemini_cli.sh) ([Gemini CLI](https://github.com/google-gemini/gemini-cli)를 npm `@google/gemini-cli` 최신으로 설치하고 `~/.local/bin/gemini`로 링크)
 - 다시 실행 시: `gemini` 명령이 있고 규칙 블록이 최신이면 건너뜀. 규칙 블록이 오래됐으면 블록만 갱신
+- 텔레메트리: 익명 사용 통계가 기본 켜짐. `~/.gemini/settings.json`의 `privacy.usageStatisticsEnabled = false`로 끔
 - 로그인·API 키는 설정하지 않음. 첫 실행에서 Google 계정으로 로그인하거나 API 키를 설정
 
 ### cline cli
 
 - Setup: [scripts/setup_cline_cli.sh](scripts/setup_cline_cli.sh) ([Cline](https://cline.bot)을 npm `cline` 최신으로 설치하고 `~/.local/bin/cline`으로 링크)
 - 다시 실행 시: `cline` 명령이 있고 규칙 블록이 최신이면 건너뜀. 규칙 블록이 오래됐으면 블록만 갱신
+- 텔레메트리: 오류·사용 보고가 기본 켜짐. `~/.cline/data/settings/global-settings.json`의 `telemetryOptOut = true`로 끔 (적용하려면 Cline 재시작)
 - 로그인·API 키는 설정하지 않음. 첫 실행에서 모델 제공자를 연결
 
 ### antigravity cli
 
 - Setup: [scripts/setup_antigravity_cli.sh](scripts/setup_antigravity_cli.sh) ([Antigravity CLI](https://antigravity.google/docs/getting-started/) `agy` 최신을 공식 배포 매니페스트에서 받아 SHA-512를 확인하고 `~/.local/bin/agy`에 설치. 셸 프로필은 건드리지 않음)
 - 다시 실행 시: `agy` 명령이 있고 규칙 블록이 최신이면 건너뜀. 규칙 블록이 오래됐으면 블록만 갱신
+- 텔레메트리: 개인 계정은 Enable Telemetry가 기본 켜짐. `~/.gemini/antigravity-cli/settings.json`의 `enableTelemetry = false`로 로컬 설정을 끔. 계정 쪽 선택이 우선할 수 있어 `/config`에서도 확인
 - 로그인·API 키는 설정하지 않음. 첫 실행에서 Google 계정으로 로그인
 - 업데이트: 백그라운드에서 자체 업데이트 (`AGY_CLI_DISABLE_AUTO_UPDATE=true`로 끌 수 있음)
 
@@ -181,6 +188,7 @@ curl -fsSL https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/imac
 
 - Setup: [scripts/setup_freebuff_cli.sh](scripts/setup_freebuff_cli.sh) ([Freebuff](https://freebuff.com)를 npm `freebuff` 최신으로 설치하고 `~/.local/bin/freebuff`로 링크)
 - 다시 실행 시: `freebuff` 명령이 있으면 건너뜀
+- 텔레메트리: 프롬프트·사용 데이터·광고 신호를 수집하고 공식 opt-out 설정이 없어 끌 수 없음
 - 로그인은 설정하지 않음. 첫 실행 전에 `freebuff login`으로 로그인하고, 프로젝트 폴더에서 `freebuff` 실행
 - 모델 사용량까지 무료이고 텍스트 광고로 비용을 충당함. 프롬프트가 광고 분석에 쓰일 수 있음
 - 업데이트: `npm i -g freebuff@latest`
@@ -189,6 +197,7 @@ curl -fsSL https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/imac
 
 - Setup: [scripts/setup_hermes_agent.sh](scripts/setup_hermes_agent.sh) ([Hermes Agent](https://hermesagent.com)를 공식 설치 스크립트로 `~/.hermes`에 설치하고 `hermes` 명령을 `~/.local/bin`에 둠. 설정 마법사와 로그인 백그라운드 서비스는 건너뜀)
 - 다시 실행 시: `hermes` 명령이 있으면 건너뜀
+- 텔레메트리: 공유 지표는 opt-in이라 첫 실행 때 "Share with Nous"를 물음. `telemetry.shared_metrics.enabled/send = false`를 미리 넣어 묻지 않고 수집·전송도 끔
 - 모델·계정은 설정하지 않음. 첫 실행 때 `hermes setup`으로 모델을 연결하고, 프로젝트 폴더에서 `hermes` 실행
 - 업데이트: `hermes update`
 
@@ -196,6 +205,7 @@ curl -fsSL https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/imac
 
 - Setup: [scripts/setup_kiro_cli.sh](scripts/setup_kiro_cli.sh) ([Kiro CLI](https://kiro.dev/docs/cli/setup.md)를 공식 설치 스크립트로 `~/.kiro`에 설치하고 `kiro-cli` 명령을 `~/.local/bin`에 둠)
 - 다시 실행 시: `kiro-cli` 명령이 있고 규칙 블록이 최신이면 건너뜀. 규칙 블록이 오래됐으면 블록만 갱신
+- 텔레메트리: 무료·개인 계정은 텔레메트리와 콘텐츠 공유가 기본 켜짐. `kiro-cli settings telemetry.enabled false`와 `kiro-cli settings codeWhisperer.shareCodeWhispererContentWithAWS false`로 끔
 - 전역 지침서 규칙은 `~/.kiro/steering/AGENTS.md`에 적용 (항상 포함됨, [steering 문서](https://kiro.dev/docs/steering.md#agentsmd) 참고)
 - 로그인은 설정하지 않음. 첫 실행에서 계정 연결
 - 무료 티어: 월 50 크레딧
@@ -207,6 +217,7 @@ curl -fsSL https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/imac
   - OpenCode: `superpowers`를 플러그인으로 설치
   - Kilo: 공식 플러그인이 없어 스킬만 `npx skills`로 설치 (`~/.agents/skills`)
   - 다시 실행 시: 각 에이전트의 플러그인이 설정에 있고 스킬 폴더에 `SKILL.md`가 모두 있으면 건너뜀. 빠진 부분만 설치
+- 텔레메트리: 스킬·플러그인 자체는 텔레메트리가 없음. 설치 도구 `npx skills`의 익명 사용 데이터 전송은 `DISABLE_TELEMETRY=1`로 끄고 실행
   - 업데이트: Claude Code `claude plugin update superpowers@claude-plugins-official`, OpenCode `opencode plugin update`, `npx skills update -g`
 
 ### ponytail
@@ -215,6 +226,7 @@ curl -fsSL https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/imac
   - Claude Code: 공식 마켓플레이스에서 `ponytail` 플러그인을 사용자 범위로 설치
   - OpenCode·Kilo: `ponytail`을 플러그인으로 설치
   - 다시 실행 시: 각 에이전트의 플러그인이 설정에 있으면 건너뜀. 빠진 부분만 설치
+- 텔레메트리: 스킬·플러그인 자체는 텔레메트리가 없음. 설치 도구 `npx skills`의 익명 사용 데이터 전송은 `DISABLE_TELEMETRY=1`로 끄고 실행
   - 업데이트: Claude Code `claude plugin update ponytail@ponytail`, OpenCode `opencode plugin update`, Kilo `kilo plugin @dietrichgebert/ponytail --global --force`
 
 ### anthropic skills
@@ -224,12 +236,14 @@ curl -fsSL https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/imac
   - OpenCode·Kilo: `npx skills`로 설치 (`~/.agents/skills`)
   - 스킬 구성: `document-skills`의 xlsx·docx·pptx·pdf와 `example-skills`의 12개 스킬. 문서 스킬은 처음 사용할 때 필요한 Python·npm 패키지를 설치해야 할 수 있음
   - 다시 실행 시: Claude Code 플러그인이 설치돼 있고 스킬 폴더에 `SKILL.md`가 모두 있으면 건너뜀. 빠진 부분만 설치
+- 텔레메트리: 스킬 자체는 텔레메트리가 없음. 설치 도구 `npx skills`의 익명 사용 데이터 전송은 `DISABLE_TELEMETRY=1`로 끄고 실행
   - 업데이트: Claude Code `claude plugin update <플러그인 ID>`, `npx skills update -g`
 
 ### claude code setup
 
 - Setup: [scripts/setup_claude_code_setup.sh](scripts/setup_claude_code_setup.sh) ([claude-code-setup](https://github.com/anthropics/claude-plugins-official/tree/main/plugins/claude-code-setup) 플러그인을 Claude Code에 설치. 공식 마켓플레이스 `claude-plugins-official` 사용)
 - 다시 실행 시: 플러그인이 이미 설치돼 있으면 건너뜀
+- 텔레메트리: 플러그인 자체는 텔레메트리가 없음
 - 코드베이스를 분석해 훅·스킬·MCP 서버·서브에이전트·슬래시 명령 자동화를 추천하는 읽기 전용 스킬. Claude Code 전용
 - 사용: Claude Code에서 프로젝트 자동화 추천을 요청
 
@@ -242,6 +256,7 @@ curl -fsSL https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/imac
   - npx(Node.js)와 Google Chrome이 없으면 실패로 안내. 크롬은 자동 설치하지 않음
   - Claude Code 플러그인은 서버 인자를 지정할 수 없어 사용 통계 옵트아웃이 적용되지 않음. 업데이트는 `claude plugin update chrome-devtools-mcp@chrome-devtools-plugins`
   - 다시 실행 시: 각 에이전트의 `mcp list`(Claude Code는 `plugin list`)에 `chrome-devtools`가 있으면 건너뜀. 없는 에이전트만 등록
+- 텔레메트리: 사용 통계와 CrUX URL 조회가 기본 켜짐. 등록 인자 `--no-usage-statistics --no-performance-crux`와 전역 설정 `~/.config/cd4a/config.json`의 `usageStatistics/performanceCrux = false`로 끔 (전역 설정은 Claude Code 플러그인 경로까지 적용)
 
 ### context7 mcp
 
@@ -250,6 +265,7 @@ curl -fsSL https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/imac
   - Kilo: `kilo mcp add`가 대화형 입력만 받아서 `~/.config/kilo/kilo.jsonc`의 `mcp` 키에 직접 추가
   - 사용법: 에이전트에게 라이브러리 문서를 확인하라고 하면 Context7 도구로 최신 문서를 조회함. API 키 없이 동작하고, 키를 넣으면 사용량 한도가 늘어남
   - 다시 실행 시: 각 에이전트의 `mcp list`에 `context7`가 있으면 건너뜀. 없는 에이전트만 등록
+- 텔레메트리: stdio 서버는 텔레메트리가 기본 꺼짐이라 끌 것이 없음
   - 업데이트: 서버가 `npx`로 실행되므로 별도 업데이트 없이 최신 패키지를 사용
 
 ### playwright mcp
@@ -260,12 +276,14 @@ curl -fsSL https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/imac
   - 브라우저는 처음 도구를 쓸 때 Playwright가 자체 다운로드하므로 Google Chrome 설치는 필요 없음
   - 사용법: 에이전트에게 웹페이지 열기, 클릭, 입력 같은 브라우저 조작을 시키면 Playwright 도구로 실행함
   - 다시 실행 시: 각 에이전트의 `mcp list`에 `playwright`가 있으면 건너뜀. 없는 에이전트만 등록
+- 텔레메트리: 패키지에 텔레메트리가 없어 끌 것이 없음
   - 업데이트: 서버가 `npx -y @playwright/mcp@latest`로 실행되므로 별도 업데이트 없이 최신 패키지를 사용
 
 ### rea mcp
 
 - Setup: [scripts/setup_rea.sh](scripts/setup_rea.sh) ([REA](https://github.com/morluto/rea)를 npm `rea-agents` 최신으로 설치하고 `~/.local/bin/rea`로 링크한 뒤, `rea setup --yes --all-detected`로 감지된 에이전트 전체에 MCP 서버와 번들 스킬을 등록)
 - 다시 실행 시: `rea` 명령이 있으면 설치는 건너뛰고 등록만 다시 맞춤 (기존 설정은 REA가 백업)
+- 텔레메트리: 분석이 로컬에서 돌고 텔레메트리가 없어 끌 것이 없음
 - 소스 코드 없는 앱(네이티브 바이너리, Electron, .NET, APK, 웹사이트)을 에이전트가 분석하게 하는 MCP 도구. 분석은 로컬에서 하고 앱을 외부로 올리지 않음
 - Hopper(네이티브 심층 분석)는 설치하지 않음. JS/Electron·.NET 분석은 없이 동작
 - 업데이트: `rea update` 후 이 단계를 다시 실행해 등록 갱신. 에이전트 재시작 필요
@@ -274,6 +292,7 @@ curl -fsSL https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/imac
 
 - Setup: [scripts/setup_graphify.sh](scripts/setup_graphify.sh) ([graphify](https://github.com/Graphify-Labs/graphify)를 uv tool로 설치하고(PyPI 패키지명은 `graphifyy`, uv가 없으면 공식 설치 스크립트로 `~/.local/bin`에 함께 설치, sudo 없음), `graphify install --platform <이름>`으로 감지된 에이전트 전체에 스킬을 등록)
   - 다시 실행 시: `graphify` 명령이 있으면 설치는 건너뛰고 스킬 등록만 다시 맞춤
+- 텔레메트리: 텔레메트리가 없음. 로컬 질의 로그(`~/.cache/graphify-queries.log`)는 `~/.zshrc`의 `GRAPHIFY_QUERY_LOG_DISABLE=1`로 끔
 - 코드베이스를 지식 그래프로 바꿔 에이전트가 grep 대신 그래프에 질의하게 하는 도구. 코드 추출은 로컬에서 하고 LLM·API 키가 필요 없음
 - 사용법: `graphify update <프로젝트 폴더>`로 그래프를 만들고, 에이전트에서는 `/graphify .`로 질의
 - 산출물: 대상 폴더의 `graphify-out/` 아래 `graph.json`(노드·연결 데이터), `GRAPH_REPORT.md`(보고서), `graph.html`(브라우저 시각화)
@@ -283,6 +302,7 @@ curl -fsSL https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/imac
 
 - Setup: [scripts/setup_reason_network.sh](scripts/setup_reason_network.sh) (Reason CLI를 macOS용 공식 스크립트로 `~/.local/bin/reason`에 설치하고 Reason Network에 가입, 첫 실행 시 브라우저 로그인 필요. 설치된 에이전트(Claude Code, OpenCode, Codex, Gemini CLI, Kilo, Cline CLI)에 Reason Network MCP 서버 `reason-network`를 등록. OpenClaw는 이 장비에 설치 모듈 없음)
   - 다시 실행 시: Reason CLI가 설치돼 있고 네트워크에 가입돼 있으며 로그인돼 있고, 설치된 에이전트 모두에 MCP가 등록돼 있으면 건너뜀. 빠진 부분만 설치·등록
+- 텔레메트리: Reason CLI가 일일 사용량 집계를 기본으로 보고함. `~/.zshrc`의 `DO_NOT_TRACK=1`로 집계가 로컬에만 남게 함
 - Reason Network로 팀원과 에이전트 세션을 공유하고, 다른 장비의 에이전트와 협업할 수 있음
 - 사용법: `reason network who`로 팀 확인, `reason network invite`로 가입 링크 공유
 
@@ -290,21 +310,25 @@ curl -fsSL https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/imac
 
 - Setup: [scripts/setup_humanizer.sh](scripts/setup_humanizer.sh) ([blader/humanizer](https://github.com/blader/humanizer) 스킬을 `npx skills`로 전역 설치. Claude Code와 OpenCode에서 `/humanizer`로 사용, 다른 키는 그대로 둠)
 - 다시 실행 시: `~/.agents/skills/humanizer/SKILL.md`가 있으면 건너뜀. 새 버전이 필요하면 `npx skills remove humanizer -g` 후 재실행
+- 텔레메트리: 스킬 자체는 텔레메트리가 없음. 설치 도구 `npx skills`의 익명 사용 데이터 전송은 `DISABLE_TELEMETRY=1`로 끄고 실행
 
 ### korean-humanizer
 
 - Setup: [scripts/setup_korean_humanizer.sh](scripts/setup_korean_humanizer.sh) ([NomaDamas/k-skill](https://github.com/NomaDamas/k-skill)의 korean-humanizer 스킬을 `npx skills`로 전역 설치. Claude Code와 OpenCode에서 `/korean-humanizer`로 사용. 한국어 글에서 AI 티가 나는 표현(번역체, AI 상투어 등)을 걷어내는 스킬)
 - 다시 실행 시: `~/.agents/skills/korean-humanizer/SKILL.md`가 있으면 건너뜀. 새 버전이 필요하면 `npx skills remove korean-humanizer -g` 후 재실행
+- 텔레메트리: 스킬 자체는 텔레메트리가 없음. 설치 도구 `npx skills`의 익명 사용 데이터 전송은 `DISABLE_TELEMETRY=1`로 끄고 실행
 
 ### opencli
 
 - Setup: [scripts/setup_opencli.sh](scripts/setup_opencli.sh) ([@jackwener/opencli](https://github.com/jackwener/opencli)를 npm으로 사용자 범위에 설치해 `opencli` 명령으로 사용, AI 에이전트용 스킬(opencli-browser 등)도 함께 전역 설치)
 - 다시 실행 시: `opencli` 명령과 `~/.agents/skills/opencli-browser/SKILL.md`가 모두 있으면 건너뜀. 빠진 부분만 설치
+- 텔레메트리: 확장 개인정보 문서 기준 애널리틱스·텔레메트리가 없어 끌 것이 없음. 설치 도구 `npx skills`의 익명 사용 데이터 전송은 `DISABLE_TELEMETRY=1`로 끄고 실행
 
 ### agent-browser
 
 - Setup: [scripts/setup_agent_browser.sh](scripts/setup_agent_browser.sh) ([vercel-labs/agent-browser](https://github.com/vercel-labs/agent-browser)를 npm으로 사용자 범위에 설치해 `agent-browser` 명령으로 사용, `agent-browser install`로 Chrome for Testing을 받고, AI 에이전트용 스킬도 함께 전역 설치. Claude Code는 플러그인 `agent-browser@agent-browser`로 설치)
 - 다시 실행 시: `agent-browser` 명령과 `~/.agents/skills/agent-browser/SKILL.md`, Claude Code 플러그인이 모두 있으면 건너뜀. 빠진 부분만 설치
+- 텔레메트리: 텔레메트리가 없어 끌 것이 없음
 
 ### bitwarden cli
 

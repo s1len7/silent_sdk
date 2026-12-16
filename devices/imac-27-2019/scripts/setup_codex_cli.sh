@@ -20,6 +20,10 @@ else
     codex --version
 fi
 
+# 텔레메트리: 사용 분석이 기본 켜짐. ~/.codex/config.toml의 [analytics] enabled = false로 끔
+toml_set_value "$HOME/.codex/config.toml" analytics enabled false
+telemetry_changed=$toml_config_changed
+
 # 설치가 끝난 뒤에만 규칙을 적용함 (설치 실패 시 규칙 파일만 남지 않게)
 rules_status=0
 agent_rules_apply codex || rules_status=$?
@@ -27,7 +31,7 @@ if (( rules_status != 0 )); then
     echo "Failed to apply the silent_sdk rules to Codex CLI. See the message above" >&2
     exit 1
 fi
-if (( already_installed && agent_rules_changed == 0 )); then
+if (( already_installed && agent_rules_changed == 0 && telemetry_changed == 0 )); then
     skip_done "Codex CLI is already installed ($(command -v codex)) and the rules are already applied"
 fi
 echo "Codex CLI setup done: run 'codex' in a new terminal"
