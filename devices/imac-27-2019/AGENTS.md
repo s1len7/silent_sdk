@@ -8,4 +8,4 @@
 - 스크립트는 macOS 기본 bash 3.2에서도 동작하게 쓸 것 (연관 배열·`mapfile`·`${var,,}` 등 bash 4 이상 문법 금지)
 - 공통 함수는 `scripts/lib.sh` 사용. 이미 설정돼 있으면 `skip_done "<메시지>"`로 종료 코드 3 반환
 - 셸 프로필(`~/.zshrc` 등)은 사용자 확인 없이 수정하지 말고, 필요한 줄만 안내할 것
-- TODO: AI Agent가 필요한 내용 고민하고 보고한뒤 사용자의 결정에 따라 적용할 것
+- 전역 지침서 규칙은 `scripts/lib_agent_rules.sh`에 두고, 각 에이전트 설치 스크립트 끝에서 자기 규칙만 적용함. 대상은 Claude Code, OpenCode, Kilo, Codex, Gemini CLI, Cline CLI, Antigravity CLI 7개. 새 에이전트를 추가하면 라이브러리의 대상 표와 설치 스크립트를 함께 갱신할 것. Freebuff·Hermes는 전역 지침서 경로를 공식 문서로 확인하기 전에는 넣지 말 것

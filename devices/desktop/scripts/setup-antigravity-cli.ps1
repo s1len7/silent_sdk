@@ -8,12 +8,13 @@ $ErrorActionPreference = 'Stop'
 
 $logDir = if ($env:SILENT_SDK_LOG_DIR) { $env:SILENT_SDK_LOG_DIR } else { $env:TEMP }
 New-Item -ItemType Directory -Force $logDir | Out-Null
+. (Join-Path $PSScriptRoot 'lib-agent-rules.ps1')
 
 # The installer's default target folder, in this session too (a fresh install only updates PATH for new processes)
 $binDir = "$env:LOCALAPPDATA\agy\bin"
 if (($env:Path -split ';') -notcontains $binDir) { $env:Path = "$binDir;$env:Path" }
 
-# The agent-rules step only handles agents whose config folder exists; the CLI creates it on first run
+# Create the CLI config folder now; the shared rules are applied by lib-agent-rules.ps1 below
 New-Item -ItemType Directory -Force (Join-Path $HOME '.gemini\antigravity-cli') | Out-Null
 
 $agyPath = (Get-Command agy.exe -ErrorAction SilentlyContinue).Source
@@ -23,7 +24,7 @@ $userPathHasBin = (($userPath -split ';') -contains $binDir)
 # Already installed and the user PATH has the folder
 if ($agyPath -and $userPathHasBin) {
     Write-Host "Antigravity CLI is already installed, skipped: $agyPath"
-    $global:SetupStepSkipped = $true
+    if (-not (Invoke-AgentRules 'Antigravity CLI')) { $global:SetupStepSkipped = $true }
     return
 }
 
@@ -38,6 +39,7 @@ if ($agyPath -and -not $userPathHasBin) {
     Write-Host "Antigravity CLI $version setup done: $agyPath"
     Write-Host 'Update: the CLI updates itself in the background (or rerun this step after deleting the binary)'
     Write-Host "Run 'agy' in a new terminal"
+    [void](Invoke-AgentRules 'Antigravity CLI')
     return
 }
 
@@ -74,3 +76,4 @@ if (-not $version) { throw 'agy --version returned no version. Reinstall the Ant
 Write-Host "Antigravity CLI $version setup done: $agyPath"
 Write-Host 'Update: the CLI updates itself in the background (or rerun this step after deleting the binary)'
 Write-Host "Run 'agy' in a new terminal"
+[void](Invoke-AgentRules 'Antigravity CLI')

@@ -9,6 +9,7 @@ $ErrorActionPreference = 'Stop'
 
 $logDir = if ($env:SILENT_SDK_LOG_DIR) { $env:SILENT_SDK_LOG_DIR } else { $env:TEMP }
 New-Item -ItemType Directory -Force $logDir | Out-Null
+. (Join-Path $PSScriptRoot 'lib-agent-rules.ps1')
 
 # Node.js and the npm global bin in this session too (a fresh install only updates PATH for new processes)
 foreach ($dir in "$env:ProgramFiles\nodejs", "$env:APPDATA\npm") {
@@ -28,7 +29,7 @@ function Get-CodexPath {
 $codexPath = Get-CodexPath
 if ($codexPath) {
     Write-Host "Codex CLI is already installed, skipped: $codexPath"
-    $global:SetupStepSkipped = $true
+    if (-not (Invoke-AgentRules 'Codex')) { $global:SetupStepSkipped = $true }
     return
 }
 
@@ -57,3 +58,4 @@ if (-not $version) { throw 'codex --version returned no version. Reinstall @open
 Write-Host "Codex CLI $version setup done: $codexPath"
 Write-Host "Update: npm i -g @openai/codex@latest"
 Write-Host "Run 'codex' in a new terminal (sign in with your OpenAI account on first run)"
+[void](Invoke-AgentRules 'Codex')

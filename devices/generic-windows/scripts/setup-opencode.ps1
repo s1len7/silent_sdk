@@ -23,6 +23,8 @@ $authFile = "$env:USERPROFILE\.local\share\opencode\auth.json"
 $model = 'opencode/deepseek-v4.1-flash-free'
 $plugin = 'opencode-runtime-fallback@0.3.0'
 $fallbackModels = @('opencode/glm-5.3-flash-free', 'opencode/beam-free')
+# Shared rules live with the desktop scripts (the .env above comes from the same folder)
+. (Join-Path $PSScriptRoot '..\..\desktop\scripts\lib-agent-rules.ps1')
 
 # Read KEY=VALUE lines from .env (comments and blank lines ignored, optional quotes removed)
 $values = @{}
@@ -79,7 +81,7 @@ function Test-Key {
 if ((Test-Cli) -and (Test-Config) -and (Test-Fallback) -and (Test-Key)) {
     # OpenCode is updated with: npm i -g --allow-scripts=opencode-ai opencode-ai@latest
     Write-Host 'OpenCode is already set up, skipped'
-    $global:SetupStepSkipped = $true
+    if (-not (Invoke-AgentRules 'OpenCode')) { $global:SetupStepSkipped = $true }
     return
 }
 
@@ -171,3 +173,4 @@ if (-not $apiKey) {
 }
 
 Write-Host "OpenCode setup done: run 'opencode' in a new terminal (default model $model)"
+[void](Invoke-AgentRules 'OpenCode')

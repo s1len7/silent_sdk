@@ -12,6 +12,8 @@ $settingsPath = "$claudeHome\settings.json"
 $sourcePath = (Resolve-Path (Join-Path $PSScriptRoot '..\config\claude-settings.json')).Path
 # Repo root with forward slashes, the form Claude Code documents for paths
 $repoPath = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..')).Path.Replace('\', '/')
+# Claude Code has no installer step here; its shared rules are applied by this step
+. (Join-Path $PSScriptRoot 'lib-agent-rules.ps1')
 
 if (-not (Test-Path $claudeHome)) {
     Write-Host "Claude Code is not installed ($claudeHome not found), skipped. Run this step again after installing it."
@@ -48,7 +50,7 @@ $needsDirectory = -not ($directories | Where-Object { $_.Replace('\', '/').TrimE
 
 if (-not $pending -and -not $needsDirectory) {
     Write-Host "Claude Code settings are already set, skipped: $(@($source.PSObject.Properties.Name) -join ', '), additionalDirectories"
-    $global:SetupStepSkipped = $true
+    if (-not (Invoke-AgentRules 'Claude Code')) { $global:SetupStepSkipped = $true }
     return
 }
 
@@ -67,3 +69,4 @@ if ($needsDirectory) {
 # UTF-8 without BOM; Claude Code reformats the file when it saves its own settings
 [IO.File]::WriteAllText($settingsPath, ($settings | ConvertTo-Json -Depth 20), (New-Object Text.UTF8Encoding($false)))
 Write-Host "Claude Code settings updated: $settingsPath"
+[void](Invoke-AgentRules 'Claude Code')

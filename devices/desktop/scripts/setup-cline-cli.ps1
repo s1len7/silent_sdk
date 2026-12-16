@@ -7,6 +7,7 @@ $ErrorActionPreference = 'Stop'
 
 $logDir = if ($env:SILENT_SDK_LOG_DIR) { $env:SILENT_SDK_LOG_DIR } else { $env:TEMP }
 New-Item -ItemType Directory -Force $logDir | Out-Null
+. (Join-Path $PSScriptRoot 'lib-agent-rules.ps1')
 
 # Node.js and the npm global bin in this session too (a fresh install only updates PATH for new processes)
 foreach ($dir in "$env:ProgramFiles\nodejs", "$env:APPDATA\npm") {
@@ -23,13 +24,13 @@ function Get-ClinePath {
     return $null
 }
 
-# The agent-rules step only handles agents whose config folder exists
+# Create the config folder now; the shared rules are applied by lib-agent-rules.ps1 below
 New-Item -ItemType Directory -Force (Join-Path $HOME '.cline') | Out-Null
 
 $clinePath = Get-ClinePath
 if ($clinePath) {
     Write-Host "Cline CLI is already installed, skipped: $clinePath"
-    $global:SetupStepSkipped = $true
+    if (-not (Invoke-AgentRules 'Cline CLI')) { $global:SetupStepSkipped = $true }
     return
 }
 
@@ -58,3 +59,4 @@ if (-not $version) { throw 'cline --version returned no version. Reinstall cline
 Write-Host "Cline CLI $version setup done: $clinePath"
 Write-Host "Update: npm i -g --allow-scripts=cline cline@latest"
 Write-Host "Run 'cline' in a new terminal"
+[void](Invoke-AgentRules 'Cline CLI')

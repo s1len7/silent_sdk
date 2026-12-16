@@ -1,0 +1,266 @@
+# Shared silent_sdk rules for every AI agent on this PC (repo root AGENTS.md), applied by each
+# agent's own setup script, so there is no separate agent-rules step:
+#   . (Join-Path $PSScriptRoot 'lib-agent-rules.ps1')   (desktop scripts; setup-opencode.ps1 in
+#                                                        generic-windows uses ..\..\desktop\scripts\...)
+#   [void](Invoke-AgentRules '<Name>')                  after a fresh install
+#   if (-not (Invoke-AgentRules '<Name>')) { $global:SetupStepSkipped = $true }   already installed:
+#                                                        the rules are still checked and refreshed
+# An install failure throws before the call, so the rules are not applied then. A rules failure
+# throws out of Invoke-AgentRules, which fails that agent's own step.
+# This file holds the rules block, the marker-block writer and the per-agent target table; a new
+# agent needs one table entry here and one call in its setup script. The block is English because
+# .ps1 files here are ASCII-only (Windows PowerShell 5.1 misreads non-ASCII files without a BOM).
+# Freebuff CLI is not a target: its docs (docs.freebuff.page) name no global instruction file that
+# could point at the rules. Hermes Agent is a target: it loads SOUL.md from HERMES_HOME
+# (default %LOCALAPPDATA%\hermes) on every run.
+
+# Repo root AGENTS.md (this file is in <repo>\devices\desktop\scripts), forward slashes so every agent reads it as a path
+$script:AgentRulesPath = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..\AGENTS.md')).Path.Replace('\', '/')
+$script:AgentRulesSkillsSource = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..\..\.agents\skills'))
+$script:AgentRulesClaudeSkills = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..\..\.claude\skills'))
+$script:AgentRulesHasSkills = Test-Path $script:AgentRulesSkillsSource
+# Repo skills also useful outside the repo (operations, model and open source checks)
+$script:AgentRulesSharedSkills = @('oss-review', 'openclaw-ops', 'free-model-check')
+# Marks a skill folder as a copy made by this script
+$script:AgentRulesMarker = '.silent-sdk-managed'
+$script:AgentRulesStart = '<!-- silent_sdk:rules:start -->'
+$script:AgentRulesEnd = '<!-- silent_sdk:rules:end -->'
+$script:AgentRulesHermesHome = if ($env:HERMES_HOME) { $env:HERMES_HOME } else { "$env:LOCALAPPDATA\hermes" }
+
+# Name: the key the setup script passes to Invoke-AgentRules. Home: the agent's config folder
+# (missing = not installed). File: its global instruction file.
+# Import: Claude Code loads @path imports; the others read the path when told to.
+# Config: optional opencode.json-style config whose "instructions" array must list the rules.
+# Skills: optional skills folder that gets the shared skills (only for agents that cannot read the repo skills).
+# Links: optional personal skills folder that gets a junction to every repo skill (Claude Code).
+$script:AgentRulesTable = @{
+    'Claude Code'     = @{ Name = 'Claude Code'; Home = "$HOME\.claude"; File = "$HOME\.claude\CLAUDE.md"; Import = $true; Links = "$HOME\.claude\skills" }
+    'OpenCode'        = @{ Name = 'OpenCode'; Home = "$env:USERPROFILE\.config\opencode"; File = "$env:USERPROFILE\.config\opencode\AGENTS.md"; Import = $false; Config = "$env:USERPROFILE\.config\opencode\opencode.json" }
+    'Kilo'            = @{ Name = 'Kilo'; Home = "$HOME\.config\kilo"; File = "$HOME\.config\kilo\AGENTS.md"; Import = $false }
+    'OpenClaw'        = @{ Name = 'OpenClaw'; Home = "$HOME\.openclaw"; File = "$HOME\.openclaw\workspace\AGENTS.md"; Import = $false; Skills = "$HOME\.openclaw\skills" }
+    'Codex'           = @{ Name = 'Codex'; Home = "$HOME\.codex"; File = "$HOME\.codex\AGENTS.md"; Import = $false }
+    'Gemini CLI'      = @{ Name = 'Gemini CLI'; Home = "$HOME\.gemini"; File = "$HOME\.gemini\GEMINI.md"; Import = $false }
+    # Cline CLI reads its global rules from ~\.agents\AGENTS.md
+    'Cline CLI'       = @{ Name = 'Cline CLI'; Home = "$HOME\.cline"; File = "$HOME\.agents\AGENTS.md"; Import = $false }
+    # Antigravity CLI reads its global rules from ~\.gemini\AGENTS.md
+    'Antigravity CLI' = @{ Name = 'Antigravity CLI'; Home = "$HOME\.gemini\antigravity-cli"; File = "$HOME\.gemini\AGENTS.md"; Import = $false }
+    'Hermes Agent'    = @{ Name = 'Hermes Agent'; Home = $script:AgentRulesHermesHome; File = "$script:AgentRulesHermesHome\SOUL.md"; Import = $false }
+}
+
+function Get-AgentRulesBlock($agent) {
+    $reference = if ($agent.Import) { "@$script:AgentRulesPath" } else {
+        "Read and follow ``$script:AgentRulesPath`` before starting any task."
+    }
+    "$script:AgentRulesStart`n## silent_sdk rules`n`nShared rules for every AI agent on this PC:`n`n$reference`n$script:AgentRulesEnd"
+}
+
+# Parsed JSON config, or $null when missing; throws on invalid JSON so a user config is never overwritten
+function Read-AgentRulesJson($path) {
+    if (-not (Test-Path $path)) { return $null }
+    $text = [IO.File]::ReadAllText($path)
+    if (-not $text.Trim()) { return $null }
+    try { $text | ConvertFrom-Json } catch { throw "Invalid JSON in $path, fix or remove it: $($_.Exception.Message)" }
+}
+
+# True when the agent has no config to update, or its "instructions" already list the rules
+function Test-AgentRulesConfigInstruction($agent) {
+    if (-not $agent.Config) { return $true }
+    $config = Read-AgentRulesJson $agent.Config
+    $config -and (@($config.instructions) -contains $script:AgentRulesPath)
+}
+
+# Relative path and hash of every file in a folder (marker excluded), to compare a copied skill with its source
+function Get-AgentRulesFolderFingerprint($dir) {
+    if (-not (Test-Path $dir)) { return '' }
+    (Get-ChildItem $dir -Recurse -File | Where-Object Name -ne $script:AgentRulesMarker | Sort-Object FullName | ForEach-Object {
+        $_.FullName.Substring($dir.Length) + ':' + (Get-FileHash $_.FullName -Algorithm SHA256).Hash
+    }) -join '|'
+}
+
+function Test-AgentRulesManaged($dir) { Test-Path (Join-Path $dir $script:AgentRulesMarker) }
+
+# Shared skills whose copy is missing, differs from the repo, or has no marker yet
+function Get-AgentRulesStaleSkill($agent) {
+    if (-not $agent.Skills -or -not $script:AgentRulesHasSkills) { return @() }
+    @($script:AgentRulesSharedSkills | Where-Object {
+        $target = Join-Path $agent.Skills $_
+        -not (Test-AgentRulesManaged $target) -or
+            (Get-AgentRulesFolderFingerprint $target) -ne (Get-AgentRulesFolderFingerprint (Join-Path $script:AgentRulesSkillsSource $_))
+    })
+}
+
+# Copies made by this script for skills no longer in $script:AgentRulesSharedSkills (renamed or dropped)
+function Get-AgentRulesRetiredSkill($agent) {
+    # Without the repo skills, existing copies are kept rather than treated as dropped
+    if (-not $agent.Skills -or -not $script:AgentRulesHasSkills -or -not (Test-Path $agent.Skills)) { return @() }
+    @(Get-ChildItem $agent.Skills -Directory |
+        Where-Object { (Test-AgentRulesManaged $_.FullName) -and $script:AgentRulesSharedSkills -notcontains $_.Name } | ForEach-Object Name)
+}
+
+# Names of the repo skills (folders with a SKILL.md)
+function Get-AgentRulesRepoSkill {
+    if (-not $script:AgentRulesHasSkills) { return @() }
+    @(Get-ChildItem $script:AgentRulesSkillsSource -Directory | Where-Object { Test-Path (Join-Path $_.FullName 'SKILL.md') } | ForEach-Object Name)
+}
+
+# Target of a junction, or $null when the path is missing or not a junction (also works for a junction whose target is gone)
+function Get-AgentRulesJunctionTarget($path) {
+    $item = Get-Item -LiteralPath $path -Force -ErrorAction SilentlyContinue
+    if (-not $item -or $item.LinkType -ne 'Junction') { return $null }
+    @($item.Target)[0]
+}
+
+# Repo skills without a junction to them in the agent's Links folder
+function Get-AgentRulesMissingLink($agent) {
+    if (-not $agent.Links -or -not $script:AgentRulesHasSkills) { return @() }
+    @(Get-AgentRulesRepoSkill | Where-Object { (Get-AgentRulesJunctionTarget (Join-Path $agent.Links $_)) -ne (Join-Path $script:AgentRulesSkillsSource $_) })
+}
+
+# Junctions in the agent's Links folder that point into the repo skills but whose skill is gone
+function Get-AgentRulesStaleLink($agent) {
+    if (-not $agent.Links -or -not $script:AgentRulesHasSkills -or -not (Test-Path $agent.Links)) { return @() }
+    @(Get-ChildItem $agent.Links -Force | Where-Object {
+        $target = Get-AgentRulesJunctionTarget $_.FullName
+        $target -and $target.StartsWith("$script:AgentRulesSkillsSource\", [StringComparison]::OrdinalIgnoreCase) -and
+            -not (Test-Path (Join-Path $target 'SKILL.md'))
+    } | ForEach-Object Name)
+}
+
+# OpenClaw workspace: config value, or the default when unset or when the CLI is not usable
+function Get-AgentRulesOpenClawWorkspace {
+    $workspace = "$HOME\.openclaw\workspace"
+    if (Get-Command openclaw -ErrorAction SilentlyContinue) {
+        # An unset path is reported on stderr, which 'Stop' turns into an error in Windows PowerShell 5.1
+        $previous = $ErrorActionPreference
+        $ErrorActionPreference = 'Continue'
+        try {
+            $configured = ((& openclaw config get agents.defaults.workspace 2>$null) -join '').Trim().Trim('"')
+            if ($LASTEXITCODE -eq 0 -and $configured) { $workspace = $configured }
+        } catch { } finally { $ErrorActionPreference = $previous }
+    }
+    $workspace
+}
+
+# Claude Code reads repo skills only from <repo>\.claude\skills, a junction to .agents\skills.
+# A real folder there is left alone (warned about) so local Claude-only skills are never lost.
+# Returns $true when a junction was created or replaced.
+function Update-AgentRulesClaudeRepoLink {
+    if (-not $script:AgentRulesHasSkills) { return $false }
+    if (Test-Path $script:AgentRulesClaudeSkills) {
+        $item = Get-Item $script:AgentRulesClaudeSkills -Force
+        if ($item.LinkType -ne 'Junction') {
+            Write-Warning "Claude Code: $script:AgentRulesClaudeSkills is a real folder, left as is. Move its skills to $script:AgentRulesSkillsSource and remove it to link the repo skills"
+            return $false
+        }
+        if (@($item.Target) -contains $script:AgentRulesSkillsSource) { return $false }
+        # A junction pointing elsewhere is replaced; removing a junction does not touch its target
+        $item.Delete()
+    }
+    New-Item -ItemType Directory -Force (Split-Path $script:AgentRulesClaudeSkills) | Out-Null
+    New-Item -ItemType Junction -Path $script:AgentRulesClaudeSkills -Target $script:AgentRulesSkillsSource | Out-Null
+    Write-Host "Claude Code: linked $script:AgentRulesClaudeSkills to $script:AgentRulesSkillsSource"
+    $true
+}
+
+# Apply (or refresh) the rules for one agent: instruction file marker block, optional config
+# "instructions", shared skill copies and personal skill junctions. Existing file content outside
+# the marker block is kept. Returns $true when anything was written.
+function Invoke-AgentRules([string]$Name) {
+    $agent = $script:AgentRulesTable[$Name]
+    if (-not $agent) { throw "lib-agent-rules.ps1: unknown agent '$Name' (add it to the agent table in lib-agent-rules.ps1)" }
+    if (-not (Test-Path $agent.Home)) {
+        Write-Host "$Name is not installed ($($agent.Home) not found), skipped. Run this step again after installing it."
+        return $false
+    }
+    if ($Name -eq 'OpenClaw') { $agent.File = Join-Path (Get-AgentRulesOpenClawWorkspace) 'AGENTS.md' }
+    $changed = $false
+    $utf8NoBom = New-Object Text.UTF8Encoding($false)
+
+    if ($Name -eq 'Claude Code') { if (Update-AgentRulesClaudeRepoLink) { $changed = $true } }
+
+    # Instruction file: replace the marked block in place, or append it once (a block from before
+    # markers existed has no marks, so it stays and the marked block is added below it)
+    $block = Get-AgentRulesBlock $agent
+    $existing = if (Test-Path $agent.File) { [IO.File]::ReadAllText($agent.File) } else { '' }
+    $start = $existing.IndexOf($script:AgentRulesStart, [StringComparison]::Ordinal)
+    $end = $existing.IndexOf($script:AgentRulesEnd, [StringComparison]::Ordinal)
+    if ($start -ge 0 -and $end -gt $start) {
+        $oldBlock = $existing.Substring($start, $end + $script:AgentRulesEnd.Length - $start)
+        if ($oldBlock -ceq $block) {
+            Write-Host "$Name`: $($agent.File) already refers to the rules"
+        } else {
+            $newText = $existing.Substring(0, $start) + $block + $existing.Substring($end + $script:AgentRulesEnd.Length)
+            [IO.File]::WriteAllText($agent.File, $newText, $utf8NoBom)
+            Write-Host "$Name`: updated the rules block in $($agent.File)"
+            $changed = $true
+        }
+    } else {
+        New-Item -ItemType Directory -Force (Split-Path $agent.File) | Out-Null
+        # Keep the existing content and add the block at the end, separated by a blank line
+        $separator = if (-not $existing) { '' } elseif ($existing.EndsWith("`n")) { "`n" } else { "`n`n" }
+        [IO.File]::WriteAllText($agent.File, $existing + $separator + $block + "`n", $utf8NoBom)
+        Write-Host "$Name`: added the rules reference to $($agent.File)"
+        $changed = $true
+    }
+
+    # Other keys in an existing config are kept; written as UTF-8 without BOM
+    if (-not (Test-AgentRulesConfigInstruction $agent)) {
+        $config = Read-AgentRulesJson $agent.Config
+        if (-not $config) { $config = [pscustomobject]@{ '$schema' = 'https://opencode.ai/config.json' } }
+        $instructions = @(@($config.instructions) | Where-Object { $_ }) + $script:AgentRulesPath
+        $config | Add-Member -NotePropertyName instructions -NotePropertyValue $instructions -Force
+        [IO.File]::WriteAllText($agent.Config, ($config | ConvertTo-Json -Depth 20), $utf8NoBom)
+        Write-Host "$Name`: added the rules to the instructions in $($agent.Config)"
+        $changed = $true
+    }
+
+    # A changed skill is replaced as a whole so removed files do not linger
+    foreach ($skill in Get-AgentRulesStaleSkill $agent) {
+        $source = Join-Path $script:AgentRulesSkillsSource $skill
+        $target = Join-Path $agent.Skills $skill
+        if ((Test-Path $target) -and -not (Test-AgentRulesManaged $target)) {
+            # Same content without a marker: a copy from before markers existed, so take it over
+            if ((Get-AgentRulesFolderFingerprint $target) -ne (Get-AgentRulesFolderFingerprint $source)) {
+                Write-Warning "$Name`: $target was not copied by this script, left as is. Remove it to get the repo skill $skill"
+                continue
+            }
+        } else {
+            if (Test-Path $target) { Remove-Item $target -Recurse -Force }
+            New-Item -ItemType Directory -Force $agent.Skills | Out-Null
+            Copy-Item $source $target -Recurse
+        }
+        [IO.File]::WriteAllText((Join-Path $target $script:AgentRulesMarker),
+            "Copied by silent_sdk devices/desktop/scripts/lib-agent-rules.ps1 from .agents/skills/$skill. Local edits are overwritten.`n", $utf8NoBom)
+        Write-Host "$Name`: skill $skill is current in $target"
+        $changed = $true
+    }
+
+    foreach ($skill in Get-AgentRulesRetiredSkill $agent) {
+        Remove-Item (Join-Path $agent.Skills $skill) -Recurse -Force
+        Write-Host "$Name`: removed skill $skill (no longer shared)"
+        $changed = $true
+    }
+
+    # Deleting a junction removes only the link, never the repo skill it points to
+    foreach ($skill in Get-AgentRulesStaleLink $agent) {
+        (Get-Item -LiteralPath (Join-Path $agent.Links $skill) -Force).Delete()
+        Write-Host "$Name`: removed the link to skill $skill (no longer in the repo)"
+        $changed = $true
+    }
+    foreach ($skill in Get-AgentRulesMissingLink $agent) {
+        $link = Join-Path $agent.Links $skill
+        $existing = Get-Item -LiteralPath $link -Force -ErrorAction SilentlyContinue
+        if ($existing -and $existing.LinkType -ne 'Junction') {
+            Write-Warning "$Name`: $link is a real folder, left as is. Remove it to link the repo skill $skill"
+            continue
+        }
+        # A junction pointing elsewhere is replaced
+        if ($existing) { $existing.Delete() }
+        New-Item -ItemType Directory -Force $agent.Links | Out-Null
+        New-Item -ItemType Junction -Path $link -Target (Join-Path $script:AgentRulesSkillsSource $skill) | Out-Null
+        Write-Host "$Name`: linked skill $skill in $($agent.Links)"
+        $changed = $true
+    }
+
+    $changed
+}

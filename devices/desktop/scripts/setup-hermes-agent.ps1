@@ -10,6 +10,7 @@ $ErrorActionPreference = 'Stop'
 
 $logDir = if ($env:SILENT_SDK_LOG_DIR) { $env:SILENT_SDK_LOG_DIR } else { $env:TEMP }
 New-Item -ItemType Directory -Force $logDir | Out-Null
+. (Join-Path $PSScriptRoot 'lib-agent-rules.ps1')
 
 # The installer's target folder, in this session too (a fresh install only updates PATH for new processes)
 $hermesBin = Join-Path $env:LOCALAPPDATA 'hermes\bin'
@@ -66,7 +67,7 @@ $accessChanged = if ($hermesPath) { Grant-HermesUserAccess } else { $false }
 # Already installed, the user PATH has the folder and the user can run it
 if ($hermesPath -and $userPathHasBin -and -not $accessChanged) {
     Write-Host "Hermes Agent is already installed, skipped: $hermesPath"
-    $global:SetupStepSkipped = $true
+    if (-not (Invoke-AgentRules 'Hermes Agent')) { $global:SetupStepSkipped = $true }
     return
 }
 
@@ -76,6 +77,7 @@ if ($hermesPath -and (-not $userPathHasBin -or $accessChanged)) {
     $version = Test-HermesVersion $hermesPath
     Write-Host "Hermes Agent setup done: $version ($hermesPath)"
     Write-Host "Run 'hermes' in a new terminal"
+    [void](Invoke-AgentRules 'Hermes Agent')
     return
 }
 
@@ -105,3 +107,4 @@ $version = Test-HermesVersion $hermesPath
 Write-Host "Hermes Agent setup done: $version ($hermesPath)"
 Write-Host "Run 'hermes setup' once to connect a model, then 'hermes' in a new terminal in a project folder"
 Write-Host 'Update: hermes update'
+[void](Invoke-AgentRules 'Hermes Agent')

@@ -79,7 +79,7 @@ modules=(
     setup_freebuff_cli
     setup_hermes_agent
 
-    # 4. 에이전트가 설치된 뒤 바로 필요한 스킬/플러그인
+    # 4. 에이전트 스킬/플러그인 (전역 규칙은 각 에이전트 설치 단계 끝에서 lib_agent_rules.sh로 적용)
     setup_superpowers
     setup_ponytail
     setup_anthropic_skills
