@@ -12,6 +12,7 @@
 #   gemini      Gemini CLI    gemini   ~/.gemini/GEMINI.md          0
 #   cline       Cline CLI     cline    ~/.agents/AGENTS.md          0
 #   antigravity Antigravity   agy      ~/.gemini/AGENTS.md          0
+#   kiro        Kiro CLI      kiro-cli ~/.kiro/steering/AGENTS.md  0
 # Freebuff와 Hermes는 전역 지침서 파일 경로가 확인되지 않아 넣지 않음.
 # 기존 파일 내용은 지우지 않고 마커 블록만 추가·교체함.
 # OpenCode는 AGENTS.md 안의 참조를 스스로 따르지 않아 opencode.json의
@@ -236,6 +237,10 @@ agent_rules_apply() {
         antigravity)
             # Antigravity CLI는 전역 규칙을 ~/.gemini/AGENTS.md에서 읽음
             agent_rules_apply_one 'Antigravity CLI' agy "$HOME/.gemini/AGENTS.md" 0
+            ;;
+        kiro)
+            # Kiro CLI는 전역 규칙을 ~/.kiro/steering/AGENTS.md에서 읽음 (항상 포함됨)
+            agent_rules_apply_one 'Kiro CLI' kiro-cli "$HOME/.kiro/steering/AGENTS.md" 0
             ;;
         *)
             echo "Unknown agent for the silent_sdk rules: $1" >&2
