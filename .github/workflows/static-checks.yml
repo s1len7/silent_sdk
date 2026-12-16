@@ -143,6 +143,16 @@ jobs:
                 | LC_ALL=C sort -u | sed 's/$/=dummy/' > "$dir/.env" || true
               created=1
             fi
+            # env_file entries can point into subdirectories (for example
+            # ./freellmapi/.env). Create empty dummies for the missing ones
+            # so config validation does not fail on the absent local file.
+            created_env_files=""
+            while IFS= read -r env_file; do
+              [ -f "$dir/$env_file" ] && continue
+              mkdir -p "$dir/$(dirname "$env_file")"
+              : > "$dir/$env_file"
+              created_env_files="$created_env_files $dir/$env_file"
+            done < <(grep -oP '^\s*-\s+\K\./[^ ]*\.env$' "$f" || true)
             if (cd "$dir" && docker compose -f "$(basename "$f")" config -q); then
               echo "OK $f"
             else
@@ -150,5 +160,6 @@ jobs:
               fail=1
             fi
             [ "$created" = 1 ] && rm -f "$dir/.env"
+            [ -n "$created_env_files" ] && rm -f $created_env_files
           done < <(git ls-files -z -- '*compose.yaml' '*compose.yml' '*docker-compose.yaml' '*docker-compose.yml')
           exit "$fail"
