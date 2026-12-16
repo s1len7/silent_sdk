@@ -1,0 +1,154 @@
+name: static-checks
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: static-checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  bash:
+    name: bash syntax, line endings, ShellCheck
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: bash -n for every .sh file
+        run: |
+          fail=0
+          while IFS= read -r -d '' f; do
+            bash -n "$f" || { echo "::error file=${f}::bash -n failed"; fail=1; }
+          done < <(git ls-files -z -- '*.sh')
+          exit "$fail"
+
+      # .gitattributes fixes .sh to LF and .ps1 to CRLF in the working tree,
+      # and the index always stores LF.
+      - name: Line endings (.sh LF, .ps1 CRLF)
+        run: |
+          git ls-files --eol -- '*.sh' '*.ps1' | awk -F'\t' '
+            { split($1, a, /[[:space:]]+/); idx = substr(a[1], 3); work = substr(a[2], 3); path = $2;
+              if (path ~ /\.sh$/  && !(idx == "lf" && work == "lf"))   print;
+              else if (path ~ /\.ps1$/ && !(idx == "lf" && work == "crlf")) print }
+          ' > /tmp/eol-violations.txt
+          cat /tmp/eol-violations.txt
+          test ! -s /tmp/eol-violations.txt
+
+      # Pinned because warning messages are part of the baseline fingerprint.
+      - name: Install ShellCheck 0.12.0
+        run: |
+          curl -fsSL https://github.com/koalaman/shellcheck/releases/download/v0.12.0/shellcheck-v0.12.0.linux.x86_64.tar.xz \
+            | tar -xJ --strip-components=1 -C /tmp shellcheck-v0.12.0/shellcheck
+          /tmp/shellcheck --version
+
+      # Existing warnings live in the baseline file, one fingerprint per line
+      # (path|code|message, no line number). Only new warnings fail the job.
+      # When a warning is fixed, delete its baseline line in the same change.
+      - name: ShellCheck (warning and above, baseline compared)
+        run: |
+          git ls-files -z -- '*.sh' | xargs -0 -r /tmp/shellcheck -S warning -x -P SCRIPTDIR \
+            --format=gcc --color=never > /tmp/shellcheck-raw.txt || true
+          sed -E 's/^([^:]+):[0-9]+:[0-9]+: (error|warning|info|style): (.*) \[(SC[0-9]+)\]$/\1|\4|\3/' \
+            /tmp/shellcheck-raw.txt | LC_ALL=C sort > /tmp/shellcheck-current.txt
+          LC_ALL=C sort .github/static-checks/shellcheck-baseline.txt > /tmp/shellcheck-base.txt
+          comm -23 /tmp/shellcheck-current.txt /tmp/shellcheck-base.txt > /tmp/shellcheck-new.txt
+          comm -13 /tmp/shellcheck-current.txt /tmp/shellcheck-base.txt > /tmp/shellcheck-stale.txt
+          if [ -s /tmp/shellcheck-stale.txt ]; then
+            echo "::warning::Stale ShellCheck baseline lines, remove them:"
+            cat /tmp/shellcheck-stale.txt
+          fi
+          if [ -s /tmp/shellcheck-new.txt ]; then
+            echo "::error::New ShellCheck warnings not in the baseline:"
+            cat /tmp/shellcheck-new.txt
+            exit 1
+          fi
+          echo "ShellCheck OK: $(wc -l < /tmp/shellcheck-current.txt) baseline warnings, no new ones"
+
+  powershell:
+    name: PSScriptAnalyzer
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+
+      # Pinned because rule messages are part of the baseline fingerprint.
+      # Parse errors always fail. Existing warnings live in the baseline
+      # file (path|rule|message); only new warnings fail the job.
+      - name: PSScriptAnalyzer (default rules, baseline compared)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if (-not (Get-Module -ListAvailable PSScriptAnalyzer)) {
+            Install-Module PSScriptAnalyzer -RequiredVersion 1.25.0 -Scope CurrentUser -Force -SkipPublisherCheck
+          }
+          Import-Module PSScriptAnalyzer -RequiredVersion 1.25.0
+          $files = git ls-files '*.ps1'
+          $parseErrors = @($(foreach ($f in $files) { Invoke-ScriptAnalyzer -Path $f -Severity ParseError }))
+          if ($parseErrors) {
+            $parseErrors | Format-Table ScriptName, Line, Message
+            exit 1
+          }
+          $settings = '.github/static-checks/PSScriptAnalyzerSettings.psd1'
+          $results = @($(foreach ($f in $files) {
+            Invoke-ScriptAnalyzer -Path $f -Severity Error,Warning -Settings $settings
+          }))
+          $lines = @(foreach ($r in $results) {
+            $rel = $r.ScriptPath.Replace("$PWD/", '')
+            "$rel|$($r.RuleName)|$($r.Message)" -replace "`r|`n", ' '
+          })
+          $lines | Sort-Object | Set-Content -Encoding utf8NoBOM /tmp/psscriptanalyzer-current.txt
+          Write-Output "PSScriptAnalyzer warnings: $($lines.Count)"
+
+      - name: Compare with baseline
+        run: |
+          touch /tmp/psscriptanalyzer-current.txt
+          LC_ALL=C sort .github/static-checks/psscriptanalyzer-baseline.txt > /tmp/psa-base.txt
+          LC_ALL=C sort /tmp/psscriptanalyzer-current.txt > /tmp/psa-current.txt
+          comm -23 /tmp/psa-current.txt /tmp/psa-base.txt > /tmp/psa-new.txt
+          comm -13 /tmp/psa-current.txt /tmp/psa-base.txt > /tmp/psa-stale.txt
+          if [ -s /tmp/psa-stale.txt ]; then
+            echo "::warning::Stale PSScriptAnalyzer baseline lines, remove them:"
+            cat /tmp/psa-stale.txt
+          fi
+          if [ -s /tmp/psa-new.txt ]; then
+            echo "::error::New PSScriptAnalyzer warnings not in the baseline:"
+            cat /tmp/psa-new.txt
+            exit 1
+          fi
+          echo "PSScriptAnalyzer OK: no new warnings"
+
+  compose:
+    name: docker compose config
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+
+      # Compose files reference a local .env that is not in git. Fill the
+      # variables without defaults with a dummy value in a temporary .env
+      # so config validation can run, then remove it again.
+      - name: docker compose config for every compose file
+        run: |
+          fail=0
+          docker compose version
+          while IFS= read -r -d '' f; do
+            dir=$(dirname "$f"); created=0
+            if [ ! -f "$dir/.env" ]; then
+              grep -oP '\$\{\K[A-Za-z_][A-Za-z0-9_]*(?=(?::\?|\?|\}))' "$f" \
+                | LC_ALL=C sort -u | sed 's/$/=dummy/' > "$dir/.env" || true
+              created=1
+            fi
+            if (cd "$dir" && docker compose -f "$(basename "$f")" config -q); then
+              echo "OK $f"
+            else
+              echo "::error file=${f}::docker compose config failed"
+              fail=1
+            fi
+            [ "$created" = 1 ] && rm -f "$dir/.env"
+          done < <(git ls-files -z -- '*compose.yaml' '*compose.yml' '*docker-compose.yaml' '*docker-compose.yml')
+          exit "$fail"

@@ -139,6 +139,7 @@ curl -fsSL https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/imac
 ## 개발
 
 - 작성 원칙: [AGENTS.md](AGENTS.md) 참고 (장비 전용 규칙은 각 `devices/<장비>/AGENTS.md`, CLAUDE.md·GEMINI.md는 AGENTS.md를 불러오기만 함)
+- 정적 검사: push와 pull request마다 [.github/workflows/static-checks.yml](.github/workflows/static-checks.yml)이 bash 문법, 줄바꿈, ShellCheck, PSScriptAnalyzer, docker compose 설정을 검사함. 기존 경고는 `.github/static-checks/`의 베이스라인 파일에 있고, 새로 생긴 경고만 실패함. 경고를 고치면 베이스라인 줄도 같이 지울 것
 - VS Code 워크스페이스 설정: [.vscode/settings.json](.vscode/settings.json) (이 저장소를 열 때만 적용되고 사용자 설정보다 우선)
   - 저장할 때 줄 끝 공백 제거, 파일 끝 빈 줄을 하나로 맞춤
   - 검색에서 `logs/`, `tmp/` 제외 (탐색기에는 보임)
