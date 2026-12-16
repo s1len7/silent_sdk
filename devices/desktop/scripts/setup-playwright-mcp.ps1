@@ -11,6 +11,7 @@ $ErrorActionPreference = 'Stop'
 
 $logDir = if ($env:SILENT_SDK_LOG_DIR) { $env:SILENT_SDK_LOG_DIR } else { $env:TEMP }
 New-Item -ItemType Directory -Force $logDir | Out-Null
+. (Join-Path $PSScriptRoot 'lib-agent-detect.ps1')
 $installLog = Join-Path $logDir 'playwright-mcp-install.log'
 $env:DISABLE_TELEMETRY = '1'
 
@@ -137,10 +138,10 @@ if (-not $npx) { throw 'npx not found. Run setup-opencode.ps1 first to install N
 
 # Claude Code
 $claudeHome = "$HOME\.claude"
-if (-not (Test-Path $claudeHome)) {
-    Write-Host "Claude Code is not installed ($claudeHome not found), skipped"
+if (-not (Test-Path $claudeHome) -and -not (Get-AgentExePath 'claude')) {
+    Write-Host "Claude Code is not installed (no command or config folder), registration skipped"
 } else {
-    $claude = Get-CommandPath 'claude'
+    $claude = Get-AgentExePath 'claude'
     if (-not $claude) {
         $failures += 'Claude Code: claude command not found. Run the Claude Code setup step first'
     } else {
@@ -151,10 +152,10 @@ if (-not (Test-Path $claudeHome)) {
 
 # OpenCode
 $openCodeHome = "$HOME\.config\opencode"
-if (-not (Test-Path $openCodeHome)) {
-    Write-Host "OpenCode is not installed ($openCodeHome not found), skipped"
+if (-not (Test-Path $openCodeHome) -and -not (Get-AgentExePath 'opencode')) {
+    Write-Host "OpenCode is not installed (no command or config folder), registration skipped"
 } else {
-    $openCode = Get-CommandPath 'opencode'
+    $openCode = Get-AgentExePath 'opencode'
     if (-not $openCode) {
         $failures += 'OpenCode: opencode command not found. Run setup-opencode.ps1 first'
     } else {
@@ -165,10 +166,10 @@ if (-not (Test-Path $openCodeHome)) {
 
 # Codex
 $codexHome = "$HOME\.codex"
-if (-not (Test-Path $codexHome)) {
-    Write-Host "Codex CLI is not installed ($codexHome not found), skipped"
+if (-not (Test-Path $codexHome) -and -not (Get-AgentExePath 'codex')) {
+    Write-Host "Codex CLI is not installed (no command or config folder), registration skipped"
 } else {
-    $codex = Get-CommandPath 'codex'
+    $codex = Get-AgentExePath 'codex'
     if (-not $codex) {
         $failures += 'Codex: codex command not found. Run setup-codex-cli.ps1 first'
     } else {
@@ -179,10 +180,10 @@ if (-not (Test-Path $codexHome)) {
 
 # Gemini CLI
 $geminiHome = "$HOME\.gemini"
-if (-not (Test-Path $geminiHome)) {
-    Write-Host "Gemini CLI is not installed ($geminiHome not found), skipped"
+if (-not (Test-Path $geminiHome) -and -not (Get-AgentExePath 'gemini')) {
+    Write-Host "Gemini CLI is not installed (no command or config folder), registration skipped"
 } else {
-    $gemini = Get-CommandPath 'gemini'
+    $gemini = Get-AgentExePath 'gemini'
     if (-not $gemini) {
         $failures += 'Gemini CLI: gemini command not found. Run setup-gemini-cli.ps1 first'
     } else {
@@ -193,10 +194,10 @@ if (-not (Test-Path $geminiHome)) {
 
 # Kilo
 $kiloHome = "$HOME\.config\kilo"
-if (-not (Test-Path $kiloHome)) {
-    Write-Host "Kilo is not installed ($kiloHome not found), skipped"
+if (-not (Test-Path $kiloHome) -and -not (Get-AgentExePath 'kilo')) {
+    Write-Host "Kilo is not installed (no command or config folder), registration skipped"
 } else {
-    $kilo = Get-CommandPath 'kilo'
+    $kilo = Get-AgentExePath 'kilo'
     if (-not $kilo) {
         $failures += 'Kilo: kilo command not found. Run setup-kilo-cli.ps1 first'
     } elseif (Test-McpListed $kilo $kiloConfig) {
@@ -215,10 +216,10 @@ if (-not (Test-Path $kiloHome)) {
 
 # OpenClaw (its Gateway runs in the background, so add must skip the probe)
 $openClawHome = "$HOME\.openclaw"
-if (-not (Test-Path $openClawHome)) {
-    Write-Host "OpenClaw is not installed ($openClawHome not found), skipped"
+if (-not (Test-Path $openClawHome) -and -not (Get-AgentExePath 'openclaw')) {
+    Write-Host "OpenClaw is not installed (no command or config folder), registration skipped"
 } else {
-    $openClaw = Get-CommandPath 'openclaw'
+    $openClaw = Get-AgentExePath 'openclaw'
     if (-not $openClaw) {
         $failures += 'OpenClaw: openclaw command not found. Run setup-openclaw-gateway.ps1 first'
     } else {

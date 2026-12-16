@@ -9,17 +9,13 @@ source "$(dirname "$0")/lib.sh"
 plugin_id='claude-code-setup@claude-plugins-official'
 marketplace='anthropics/claude-plugins-official'
 
-if [[ ! -d "$HOME/.claude" ]]; then
-    skip_done "Claude Code is not installed ($HOME/.claude not found)"
-fi
-
-claude_bin="$(command -v claude || true)"
-if [[ -z "$claude_bin" && -x "$HOME/.local/bin/claude" ]]; then
-    claude_bin="$HOME/.local/bin/claude"
-fi
+claude_bin="$(agent_exe_path claude || true)"
 if [[ -z "$claude_bin" ]]; then
-    echo "claude command not found. Run setup_claude_code first" >&2
-    exit 1
+    if [[ -d "$HOME/.claude" ]]; then
+        echo "Warning: Claude Code config exists ($HOME/.claude) but the claude command was not found, registration skipped" >&2
+        exit 1
+    fi
+    skip_done "Claude Code is not installed (no claude command)"
 fi
 
 plugin_installed() {

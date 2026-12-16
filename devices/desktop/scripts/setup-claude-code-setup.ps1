@@ -9,6 +9,7 @@ $ErrorActionPreference = 'Stop'
 
 $logDir = if ($env:SILENT_SDK_LOG_DIR) { $env:SILENT_SDK_LOG_DIR } else { $env:TEMP }
 New-Item -ItemType Directory -Force $logDir | Out-Null
+. (Join-Path $PSScriptRoot 'lib-agent-detect.ps1')
 $installLog = Join-Path $logDir 'claude-code-setup-install.log'
 $env:DISABLE_TELEMETRY = '1'
 
@@ -67,8 +68,8 @@ function Test-PluginInstalled {
 }
 
 $claudeHome = Join-Path $HOME '.claude'
-if (-not (Test-Path $claudeHome)) {
-    Write-Host "Claude Code is not installed ($claudeHome not found), skipped"
+if (-not (Test-Path $claudeHome) -and -not (Get-AgentExePath 'claude')) {
+    Write-Host "Claude Code is not installed (no command or config folder), registration skipped"
     $global:SetupStepSkipped = $true
     return
 }

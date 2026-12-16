@@ -9,6 +9,7 @@ $ErrorActionPreference = 'Stop'
 
 $logDir = if ($env:SILENT_SDK_LOG_DIR) { $env:SILENT_SDK_LOG_DIR } else { $env:TEMP }
 New-Item -ItemType Directory -Force $logDir | Out-Null
+. (Join-Path $PSScriptRoot 'lib-agent-detect.ps1')
 $installLog = Join-Path $logDir 'anthropic-skills-install.log'
 # The skills and ClawHub CLIs send anonymous usage data unless these are set.
 $env:DISABLE_TELEMETRY = '1'
@@ -163,8 +164,8 @@ function Ensure-SkillSet {
 $npx = Get-CommandPath 'npx'
 
 # Claude Code: install the document and example skill plugins at user scope
-if (Test-Path $claudeHome) {
-    $claude = Get-CommandPath 'claude'
+if ((Test-Path $claudeHome) -or (Get-AgentExePath 'claude')) {
+    $claude = Get-AgentExePath 'claude'
     if (-not $claude) {
         Write-Warning "Claude Code config exists but the claude command was not found, skipped"
     } else {
@@ -181,28 +182,28 @@ if (Test-Path $claudeHome) {
         }
     }
 } else {
-    Write-Host "Claude Code is not installed ($claudeHome not found), skipped"
+    Write-Host "Claude Code is not installed (no command or config folder), registration skipped"
 }
 
 # OpenCode: Anthropic document and example skills through the skills CLI
-if (Test-Path $openCodeHome) {
+if ((Test-Path $openCodeHome) -or (Get-AgentExePath 'opencode')) {
     Ensure-SkillSet 'OpenCode' $agentsSkills 'opencode' 'anthropics/skills' 'Anthropic' $anthropicSkills
 } else {
-    Write-Host "OpenCode is not installed ($openCodeHome not found), skipped"
+    Write-Host "OpenCode is not installed (no command or config folder), registration skipped"
 }
 
 # Kilo: Anthropic document and example skills through the skills CLI
-if (Test-Path $kiloHome) {
+if ((Test-Path $kiloHome) -or (Get-AgentExePath 'kilo')) {
     Ensure-SkillSet 'Kilo' $agentsSkills 'kilo' 'anthropics/skills' 'Anthropic' $anthropicSkills
 } else {
-    Write-Host "Kilo is not installed ($kiloHome not found), skipped"
+    Write-Host "Kilo is not installed (no command or config folder), registration skipped"
 }
 
 # OpenClaw: Anthropic document and example skills through the skills CLI
-if (Test-Path $openClawHome) {
+if ((Test-Path $openClawHome) -or (Get-AgentExePath 'openclaw')) {
     Ensure-SkillSet 'OpenClaw' $openClawSkills 'openclaw' 'anthropics/skills' 'Anthropic' $anthropicSkills
 } else {
-    Write-Host "OpenClaw is not installed ($openClawHome not found), skipped"
+    Write-Host "OpenClaw is not installed (no command or config folder), registration skipped"
 }
 
 if ($failures) {

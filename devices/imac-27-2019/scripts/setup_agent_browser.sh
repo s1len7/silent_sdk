@@ -44,16 +44,17 @@ if (( ! skill_done )); then
 fi
 
 # Claude Code 플러그인 (agent-browser 저장소의 마켓플레이스)
-if [[ -d "$HOME/.claude" ]]; then
-    if ! command -v claude >/dev/null 2>&1; then
-        echo "Claude Code config exists but the claude command was not found, skipped" >&2
-    elif claude plugin list --json 2>/dev/null | grep -q '"agent-browser@agent-browser"'; then
+claude_bin="$(agent_exe_path claude || true)"
+if [[ -n "$claude_bin" || -d "$HOME/.claude" ]]; then
+    if [[ -z "$claude_bin" ]]; then
+        echo "Warning: Claude Code config exists ($HOME/.claude) but the claude command was not found, registration skipped" >&2
+    elif "$claude_bin" plugin list --json 2>/dev/null | grep -q '"agent-browser@agent-browser"'; then
         echo "Claude Code: plugin agent-browser@agent-browser is already installed"
     else
         echo "Installing the Claude Code plugin agent-browser@agent-browser"
-        claude plugin marketplace add vercel-labs/agent-browser
+        "$claude_bin" plugin marketplace add vercel-labs/agent-browser
         # -y: 터미널 없이 실행될 때 설치 명령 선언 플러그인의 확인을 건너뜀
-        claude plugin install agent-browser@agent-browser -y
+        "$claude_bin" plugin install agent-browser@agent-browser -y
         did_work=1
     fi
 fi
