@@ -279,6 +279,13 @@ curl -fsSL https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/imac
 - 산출물: 대상 폴더의 `graphify-out/` 아래 `graph.json`(노드·연결 데이터), `GRAPH_REPORT.md`(보고서), `graph.html`(브라우저 시각화)
 - 업데이트: `uv tool upgrade graphifyy` 후 이 단계를 다시 실행해 스킬 갱신
 
+### reason network
+
+- Setup: [scripts/setup_reason_network.sh](scripts/setup_reason_network.sh) (Reason CLI를 macOS용 공식 스크립트로 `~/.local/bin/reason`에 설치하고 Reason Network에 가입, 첫 실행 시 브라우저 로그인 필요. 설치된 에이전트(Claude Code, OpenCode, Codex, Gemini CLI, Kilo, Cline CLI)에 Reason Network MCP 서버 `reason-network`를 등록. OpenClaw는 이 장비에 설치 모듈 없음)
+  - 다시 실행 시: Reason CLI가 설치돼 있고 네트워크에 가입돼 있으며 로그인돼 있고, 설치된 에이전트 모두에 MCP가 등록돼 있으면 건너뜀. 빠진 부분만 설치·등록
+- Reason Network로 팀원과 에이전트 세션을 공유하고, 다른 장비의 에이전트와 협업할 수 있음
+- 사용법: `reason network who`로 팀 확인, `reason network invite`로 가입 링크 공유
+
 ### humanizer
 
 - Setup: [scripts/setup_humanizer.sh](scripts/setup_humanizer.sh) ([blader/humanizer](https://github.com/blader/humanizer) 스킬을 `npx skills`로 전역 설치. Claude Code와 OpenCode에서 `/humanizer`로 사용, 다른 키는 그대로 둠)

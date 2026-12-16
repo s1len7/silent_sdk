@@ -90,6 +90,7 @@ modules=(
     setup_playwright_mcp
     setup_rea
     setup_graphify
+    setup_reason_network
 
     # 5. 그 밖의 npm 도구와 앱
     setup_humanizer
