@@ -1,0 +1,39 @@
+.agents/skills/dotenv-secret/scripts/dotenv.sh|SC2148|Tips depend on target shell and yours is unknown. Add a shebang or a 'shell' directive.
+devices/_shared/run_modules.sh|SC2034|run_failed appears unused. Verify use (or export if used externally).
+devices/_shared/run_modules.sh|SC2034|run_skipped appears unused. Verify use (or export if used externally).
+devices/_shared/run_modules.sh|SC2154|log_dir is referenced but not assigned.
+devices/b150m-am2/vm/ubuntu-docker/scripts/setup_metabase.sh|SC2337|In pipefail mode, the exit code of grep -q/-m/-L is subject to a race. Use a non-pipe input like '< <(cmd)' or '<<<' instead.
+devices/generic-ubuntu/scripts/setup_korean_input.sh|SC2337|In pipefail mode, the exit code of grep -q/-m/-L is subject to a race. Use a non-pipe input like '< <(cmd)' or '<<<' instead.
+devices/generic-ubuntu/scripts/setup_korean_input.sh|SC2337|In pipefail mode, the exit code of grep -q/-m/-L is subject to a race. Use a non-pipe input like '< <(cmd)' or '<<<' instead.
+devices/generic-ubuntu/setup.sh|SC2046|Quote this to prevent word splitting.
+devices/generic-ubuntu/setup.sh|SC2046|Quote this to prevent word splitting.
+devices/imac-27-2019/scripts/lib.sh|SC2034|json_config_changed appears unused. Verify use (or export if used externally).
+devices/imac-27-2019/scripts/lib.sh|SC2034|shell_env_changed appears unused. Verify use (or export if used externally).
+devices/imac-27-2019/scripts/lib.sh|SC2034|toml_config_changed appears unused. Verify use (or export if used externally).
+devices/imac-27-2019/scripts/lib_agent_rules.sh|SC2034|agent_rules_changed appears unused. Verify use (or export if used externally).
+devices/imac-27-2019/scripts/setup_agent_browser.sh|SC2337|In pipefail mode, the exit code of grep -q/-m/-L is subject to a race. Use a non-pipe input like '< <(cmd)' or '<<<' instead.
+devices/imac-27-2019/scripts/setup_anthropic_skills.sh|SC2034|kilo_bin appears unused. Verify use (or export if used externally).
+devices/imac-27-2019/scripts/setup_anthropic_skills.sh|SC2034|opencode_bin appears unused. Verify use (or export if used externally).
+devices/imac-27-2019/scripts/setup_anthropic_skills.sh|SC2337|In pipefail mode, the exit code of grep -q/-m/-L is subject to a race. Use a non-pipe input like '< <(cmd)' or '<<<' instead.
+devices/imac-27-2019/scripts/setup_chrome_devtools_mcp.sh|SC2337|In pipefail mode, the exit code of grep -q/-m/-L is subject to a race. Use a non-pipe input like '< <(cmd)' or '<<<' instead.
+devices/imac-27-2019/scripts/setup_chrome_devtools_mcp.sh|SC2337|In pipefail mode, the exit code of grep -q/-m/-L is subject to a race. Use a non-pipe input like '< <(cmd)' or '<<<' instead.
+devices/imac-27-2019/scripts/setup_claude_code_setup.sh|SC2337|In pipefail mode, the exit code of grep -q/-m/-L is subject to a race. Use a non-pipe input like '< <(cmd)' or '<<<' instead.
+devices/imac-27-2019/scripts/setup_codyssey_proxy.sh|SC2337|In pipefail mode, the exit code of grep -q/-m/-L is subject to a race. Use a non-pipe input like '< <(cmd)' or '<<<' instead.
+devices/imac-27-2019/scripts/setup_context7_mcp.sh|SC2337|In pipefail mode, the exit code of grep -q/-m/-L is subject to a race. Use a non-pipe input like '< <(cmd)' or '<<<' instead.
+devices/imac-27-2019/scripts/setup_playwright_mcp.sh|SC2337|In pipefail mode, the exit code of grep -q/-m/-L is subject to a race. Use a non-pipe input like '< <(cmd)' or '<<<' instead.
+devices/imac-27-2019/scripts/setup_ponytail.sh|SC2034|npx_state appears unused. Verify use (or export if used externally).
+devices/imac-27-2019/scripts/setup_ponytail.sh|SC2043|This loop will only ever run once. Bad quoting or missing glob/expansion?
+devices/imac-27-2019/scripts/setup_ponytail.sh|SC2337|In pipefail mode, the exit code of grep -q/-m/-L is subject to a race. Use a non-pipe input like '< <(cmd)' or '<<<' instead.
+devices/imac-27-2019/scripts/setup_reason_network.sh|SC2034|ids appears unused. Verify use (or export if used externally).
+devices/imac-27-2019/scripts/setup_reason_network.sh|SC2337|In pipefail mode, the exit code of grep -q/-m/-L is subject to a race. Use a non-pipe input like '< <(cmd)' or '<<<' instead.
+devices/imac-27-2019/scripts/setup_reason_network.sh|SC2337|In pipefail mode, the exit code of grep -q/-m/-L is subject to a race. Use a non-pipe input like '< <(cmd)' or '<<<' instead.
+devices/imac-27-2019/scripts/setup_reason_network.sh|SC2337|In pipefail mode, the exit code of grep -q/-m/-L is subject to a race. Use a non-pipe input like '< <(cmd)' or '<<<' instead.
+devices/imac-27-2019/scripts/setup_superpowers.sh|SC2034|kilo_bin appears unused. Verify use (or export if used externally).
+devices/imac-27-2019/scripts/setup_superpowers.sh|SC2043|This loop will only ever run once. Bad quoting or missing glob/expansion?
+devices/imac-27-2019/scripts/setup_superpowers.sh|SC2337|In pipefail mode, the exit code of grep -q/-m/-L is subject to a race. Use a non-pipe input like '< <(cmd)' or '<<<' instead.
+devices/jetson-nano-b01/scripts/setup_swap.sh|SC2337|In pipefail mode, the exit code of grep -q/-m/-L is subject to a race. Use a non-pipe input like '< <(cmd)' or '<<<' instead.
+devices/pi4-2gb/scripts/setup_docker.sh|SC2337|In pipefail mode, the exit code of grep -q/-m/-L is subject to a race. Use a non-pipe input like '< <(cmd)' or '<<<' instead.
+devices/pi4-display/scripts/setup_docker.sh|SC2337|In pipefail mode, the exit code of grep -q/-m/-L is subject to a race. Use a non-pipe input like '< <(cmd)' or '<<<' instead.
+devices/pi4-display/scripts/setup_korean_font.sh|SC2337|In pipefail mode, the exit code of grep -q/-m/-L is subject to a race. Use a non-pipe input like '< <(cmd)' or '<<<' instead.
+devices/pi4-display/scripts/setup_korean_font.sh|SC2337|In pipefail mode, the exit code of grep -q/-m/-L is subject to a race. Use a non-pipe input like '< <(cmd)' or '<<<' instead.
+devices/pi5/scripts/setup_tailscale.sh|SC2337|In pipefail mode, the exit code of grep -q/-m/-L is subject to a race. Use a non-pipe input like '< <(cmd)' or '<<<' instead.
