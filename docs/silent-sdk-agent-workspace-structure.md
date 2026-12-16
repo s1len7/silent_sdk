@@ -1,0 +1,167 @@
+# AI 에이전트 워크스페이스 문서 구조
+
+공통 규칙 원본은 `AGENTS.md`와 `.agents/skills/`에 둔다. Claude Code의
+`.claude/` 구조는 그대로 다른 에이전트의 공통 구조가 되지 않으므로,
+에이전트 전용 파일은 연결 파일이나 설치 모듈의 등록 결과로만 둔다.
+
+## silent_sdk 공통 구조
+
+```text
+silent_sdk/
+├─ AGENTS.md                  공통 규칙 원본
+├─ CLAUDE.md                  @./AGENTS.md 불러오기만 함
+├─ GEMINI.md                  @./AGENTS.md 불러오기만 함
+├─ .agents/skills/<이름>/     공통 스킬 원본 (SKILL.md와 보조 파일)
+├─ devices/<장비>/
+│  ├─ AGENTS.md               장비 전용 규칙 원본
+│  ├─ CLAUDE.md               자기 폴더와 함께 따르는 상위·형제 AGENTS.md 불러오기만 함
+│  └─ GEMINI.md               자기 폴더와 함께 따르는 상위·형제 AGENTS.md 불러오기만 함
+├─ docs/                      설계·계획·에이전트 구조 문서
+└─ .claude/skills             .agents/skills를 가리키는 로컬 링크 (git에 올리지 않음)
+```
+
+- 규칙은 폴더마다 `AGENTS.md`에 쓴다. 하위 폴더 파일을 읽는 시점은
+  에이전트마다 다르므로, 하위 폴더 규칙만으로 공통 규칙을 대신하지 않는다.
+- `CLAUDE.md`와 `GEMINI.md`에는 규칙 본문을 복사하지 않는다. 불러오기만
+  두어 원본이 하나로 유지되게 한다.
+- 스킬 원본은 `.agents/skills/<이름>/SKILL.md`에 둔다. Claude Code는
+  `.agents/`를 읽지 않으므로 `.claude/skills` junction 링크가 따로 필요하다.
+- `.claude/`는 이 저장소에서 git에 올리지 않는다. Claude Code 전용 설정을
+  공유해야 할 일이 생기면 올릴 파일과 이유를 먼저 확인한다.
+
+## Claude Code 구조
+
+Claude Code 워크스페이스 문서는 읽는 시점과 강제 여부로 나뉜다.
+
+### 지침 문서
+
+- `CLAUDE.md` 또는 `.claude/CLAUDE.md`: 매 세션 읽는 프로젝트 지침이다.
+  상위 폴더 파일부터 작업 폴더 파일까지 합쳐 읽고, 하위 폴더 파일은 그
+  폴더의 파일을 다룰 때 추가로 읽는다.
+- `AGENTS.md`: v2.1.277부터 직접 읽는다. 다만 기본 설정에서는 작업
+  폴더나 상위 폴더에 `CLAUDE.md`, `.claude/CLAUDE.md`,
+  `CLAUDE.local.md` 중 하나가 있으면
+  `AGENTS.md`를 읽지 않는다. 둘 다 읽게 하려면 `/config`의 Project
+  instructions를 `claude-md-and-agents-md`로 바꿔야 한다.
+- `CLAUDE.local.md`: 이 프로젝트에서만 쓰는 개인 지침이다. git에 올리지 않는다.
+- `.claude/rules/*.md`: 주제별로 나눈 지침이다. `paths:` 조건이 없으면
+  세션 시작 때 읽고, `paths: ["**/*.ps1"]`처럼 적으면 맞는 파일을
+  읽거나 수정할 때만 읽는다.
+- `@파일경로`: 다른 문서를 지침에 불러온다. 파일을 나눠도 함께 읽히므로
+  토큰이 줄지는 않는다.
+
+일반 `README.md`와 `docs/*.md`는 이름만으로 자동 로딩되지 않는다.
+불러오기로 연결하거나 에이전트가 작업 중 직접 열어야 읽는다.
+
+### 필요할 때 읽는 절차와 역할
+
+- `.agents/skills/<이름>/SKILL.md`: 반복 작업 절차의 공통 원본이다.
+  `/이름`으로 부르거나 작업 내용이 맞을 때 읽는다. 보조 스크립트와
+  참고 파일을 같은 폴더에 둘 수 있다. Claude Code는 `.agents/`를
+  읽지 않으므로 `.claude/skills` 링크를 통해 같은 원본을 읽는다.
+
+아래는 Claude Code 전용이라 `.agents/` 공통 위치가 없다.
+
+- `.claude/commands/*.md`: 파일 하나로 만든 슬래시 명령이다. 지금은
+  스킬과 같은 방식으로 동작한다.
+- `.claude/agents/*.md`: 서브에이전트 정의다. 역할 설명, 쓸 수 있는 도구,
+  모델을 정하고 별도 컨텍스트에서 실행된다.
+- `.claude/output-styles/*.md`: 답변 방식과 작업 태도를 바꾸는 문서다.
+- `.claude/workflows/*.js`: 여러 서브에이전트를 조율하는 실행 스크립트다.
+- `.claude/agent-memory/<이름>/MEMORY.md`: 서브에이전트 전용 메모리다.
+
+### 강제 설정
+
+- `.claude/settings.json`: 공유하는 권한, 훅, 환경변수, 모델 기본값이다.
+- `.claude/settings.local.json`: 개인만 쓰는 프로젝트 설정이다.
+- `.mcp.json`: 공유하는 MCP 서버 연결 정보다.
+- `.worktreeinclude`: 새 worktree에 복사할 gitignore 파일 목록이다.
+
+`CLAUDE.md`, `AGENTS.md`, `.claude/rules/`는 모델이 따를 지침이라
+어길 수 있다. 권한과 훅은 Claude Code 프로그램이 직접 적용하므로
+반드시 막아야 하는 동작은 설정으로 강제한다.
+
+### 워크스페이스 밖 문서
+
+- `~/.claude/CLAUDE.md`와 `~/.claude/rules/*.md`: 모든 프로젝트에 적용되는
+  개인 지침이다.
+- `~/.claude/projects/<프로젝트>/memory/MEMORY.md`: Claude가 스스로 적는
+  자동 메모리다. 저장소에 커밋되는 문서가 아니며, 시작할 때 앞부분
+  최대 200줄 또는 25KB만 읽는다.
+
+## 다른 에이전트와 공통으로 쓸 수 있는 범위
+
+확인한 주요 에이전트(Codex, OpenCode, Kilo, Gemini CLI, Antigravity,
+Kiro, Junie) 기준이다. 새 에이전트를 추가할 때는 그 에이전트의 공식
+문서로 다시 확인한다.
+
+### 그대로 공통으로 쓸 수 있는 것
+
+- `AGENTS.md`: 위 에이전트들이 프로젝트 지침으로 읽는다. Gemini CLI는
+  기본 파일이 `GEMINI.md`라서 `context.fileName` 설정으로 `AGENTS.md`를
+  추가하거나, `GEMINI.md`에서 불러와야 한다.
+- `.agents/skills/<이름>/SKILL.md`: 위 에이전트들이 공통 스킬 위치로
+  지원한다. Kiro는 CLI 3.7.1 이상에서, Junie는 신뢰한 프로젝트에서
+  읽는다. Claude Code만
+  `.claude/skills` junction 링크가 따로 필요하다.
+- 스킬 frontmatter는 공통 항목인 `name`과 `description`을 중심으로 쓴다.
+  에이전트 전용 항목을 넣을 때는 다른 에이전트에서 무시되는지, 오류가
+  나는지 확인한다.
+
+### 변환이나 별도 등록이 필요한 것
+
+- 조건부 규칙: Claude Code의 `.claude/rules/`와 `paths:` 조건은 공통
+  규격이 아니다. 파일 조건으로 읽는 방식은 Kiro의 `.kiro/steering/`
+  `fileMatch`와 Antigravity의 `.agents/rules/` `trigger: glob`처럼
+  에이전트마다 다르다. Junie의 `.junie/rules/*.md`와 Kilo의
+  `kilo.jsonc` `instructions`는 규칙 파일을 두는 위치만 다를 뿐 파일
+  조건으로 읽지 않는다. 확장자별 규칙이 필요하면 먼저 하위 폴더
+  `AGENTS.md`로 되는지 보고, 안 되면 에이전트별 변환 방법을 함께 정한다.
+- 서브에이전트와 명령: 본문은 재사용할 수 있지만 폴더와 frontmatter
+  항목이 다르다. Codex 서브에이전트처럼 파일 형식 자체가 다른 경우도 있다.
+- MCP, 권한, 훅, 출력 스타일, 워크플로, 자동 메모리: 개념이 비슷해도
+  등록 파일과 형식이 에이전트마다 다르다. 설정 파일을 복사해 공유하지
+  말고 설치 모듈이 에이전트마다 등록한다.
+
+`.claude/rules/` 같은 에이전트 전용 파일을 다른 에이전트에게 직접
+읽으라고 지시하는 방식은 공통 방법으로 쓰지 않는다. 자동 로딩 시점,
+조건부 로딩, 권한과 훅의 강제 동작이 같아지지 않기 때문이다. 에이전트
+전용 설정은 설치 모듈이 에이전트마다 등록한다.
+
+## silent_sdk 적용 기준
+
+- Claude Code v2.1.277 이상은 `AGENTS.md`를 직접 읽을 수 있지만,
+  `CLAUDE.md` 불러오기 파일은 유지한다. `AGENTS.md`를 직접 읽지 않는
+  구버전에서도 읽히고, `GEMINI.md`와 같은 형식을 유지할 수 있다.
+  없애려면 전 장비의 Claude Code 버전과 Project instructions 설정을
+  먼저 확인한다.
+
+## 문서 배치 기준
+
+- `AGENTS.md`: 매 세션 지켜야 하는 규칙만 짧게 쓴다. 배경 설명을 넣으면
+  모든 에이전트가 매번 읽어 토큰을 쓴다.
+- 이 문서(`docs/silent-sdk-agent-workspace-structure.md`): 구조의 배경,
+  로딩 방식,
+  에이전트별 차이를 설명한다. 필요할 때만 읽는다.
+- `README.md`: 구조 설명은 요약과 이 문서 링크만 두고, 설치 명령과
+  장비 안내는 README 본문에 둔다.
+- 스킬: 반복 작업 절차만 담고, 규칙 본문을 다시 적지 않는다.
+
+## 참고
+
+- [Claude Code .claude 디렉터리 안내](https://code.claude.com/docs/en/claude-directory)
+- [Claude Code 메모리 안내](https://code.claude.com/docs/en/memory?os=0)
+- [Codex 맞춤 설정 안내](https://learn.chatgpt.com/docs/customization/overview)
+- [OpenCode 지침 안내](https://opencode.ai/docs/instructions)
+- [OpenCode 스킬 안내](https://opencode.ai/docs/skills/)
+- [Gemini CLI GEMINI.md 안내](https://geminicli.com/docs/cli/gemini-md/)
+- [Gemini CLI 스킬 안내](https://geminicli.com/docs/cli/skills/)
+- [Kilo Code AGENTS.md 안내](https://kilo.ai/docs/customize/agents-md)
+- [Kilo Code 스킬 안내](https://kilo.ai/docs/customize/skills)
+- [Kilo Code 커스텀 룰 안내](https://kilo.ai/docs/customize/custom-rules)
+- [Kiro Steering 안내](https://kiro.dev/docs/steering/)
+- [Kiro 스킬 안내](https://kiro.dev/docs/skills/)
+- [Junie 지침과 메모리 안내](https://junie.jetbrains.com/docs/guidelines-and-memory.html)
+- [Junie 스킬 안내](https://junie.jetbrains.com/docs/agent-skills.html)
+- [Antigravity 규칙 안내](https://antigravity.google/docs/rules/)
+- [Antigravity 스킬 안내](https://antigravity.google/docs/skills/)
