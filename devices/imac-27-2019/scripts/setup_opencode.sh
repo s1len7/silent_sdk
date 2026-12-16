@@ -6,9 +6,11 @@
 # - 무료 opencode/* 모델은 로그인이 필요 없음. 공용 장비이므로 API 키는 설정하지 않음
 # - 모델 값은 generic-windows의 setup-opencode.ps1과 같게 맞춤
 # - 잘못된 JSON 설정 파일은 덮어쓰지 않고 실패로 끝냄
+# - 설치·기본 모델·대체 모델과 규칙 블록까지 모두 최신일 때만 SKIP
 # Docs: https://opencode.ai/docs/
 set -euo pipefail
 source "$(dirname "$0")/lib.sh"
+source "$(dirname "$0")/lib_agent_rules.sh"
 
 config_dir="$HOME/.config/opencode"
 config_file="$config_dir/opencode.json"
@@ -58,8 +60,9 @@ config_done=0
 fallback_done=0
 [[ "$(jq -S . <<<"$fallback")" == "$(jq -S . <<<"$new_fallback")" && -s "$fallback_file" ]] && fallback_done=1
 
+already_done=0
 if (( installed && config_done && fallback_done )); then
-    skip_done "OpenCode is installed ($(command -v opencode)) with the default model $model"
+    already_done=1
 fi
 
 if (( ! installed )); then
@@ -75,5 +78,15 @@ fi
 if (( ! fallback_done )); then
     write_json "$fallback_file" "$new_fallback"
     echo "OpenCode fallback models set to $(jq -r '.fallback_models | join(", ")' "$fallback_file"): $fallback_file"
+fi
+# 설치와 설정이 끝난 뒤에만 규칙을 적용함 (설치 실패 시 규칙 파일만 남지 않게)
+rules_status=0
+agent_rules_apply opencode || rules_status=$?
+if (( rules_status != 0 )); then
+    echo "Failed to apply the silent_sdk rules to OpenCode. See the message above" >&2
+    exit 1
+fi
+if (( already_done && agent_rules_changed == 0 )); then
+    skip_done "OpenCode is installed ($(command -v opencode)) with the default model $model and the rules are already applied"
 fi
 echo "OpenCode setup done: run 'opencode' in a new terminal"

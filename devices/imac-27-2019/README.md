@@ -46,6 +46,9 @@ curl -fsSL https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/imac
 - 다시 실행: 이미 받았으면 `bash ~/silent_sdk/devices/imac-27-2019/setup.sh` (이미 설정된 모듈은 건너뛰고, 실패·누락된 부분만 진행)
 - 로그: `logs/imac-27-2019-<yyyyMMdd-HHmmss>/setup.log`
 - 재부팅: 전체 Setup 끝에 재부팅. 모든 모듈이 OK면 묻지 않고 자동 재부팅, FAIL/SKIP이 하나라도 있으면 재부팅 여부를 물음(인터랙티브) 또는 안내만 출력(비대화형). sudo 없음 (`osascript`). 스크롤 방향·입력 소스 등은 재부팅/재로그인 후 적용됨
+- 전역 에이전트 규칙: [scripts/lib_agent_rules.sh](scripts/lib_agent_rules.sh)에 규칙 본문과 대상 표가 있고, 각 에이전트 설치 스크립트가 끝날 때 자기 에이전트의 전역 지침서에 저장소 루트 `AGENTS.md` 참조 블록을 넣음. 대상은 Claude Code, OpenCode, Kilo, Codex, Gemini CLI, Cline CLI, Antigravity CLI 7개이며, OpenCode는 `opencode.json`의 `instructions`에도 규칙 경로를 넣음. 기존 지침서 내용은 지우지 않음
+  - 다시 실행 시: 설치가 건너뛰어져도 규칙 블록이 오래됐으면 블록만 갱신하고, 이미 최신이면 건너뜀. 설치 자체가 실패하면 규칙을 적용하지 않음
+  - Freebuff와 Hermes는 전역 지침서 파일 경로가 확인되지 않아 대상에서 뺌
 - 이미 설치돼 있는 프로그램 (setup으로 설치하지 않음)
   - Git (`/usr/local/bin/git`)
   - Visual Studio Code (`/Applications/Visual Studio Code.app`, `code` 명령 사용 가능)
@@ -115,12 +118,12 @@ curl -fsSL https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/imac
 ### claude code
 
 - Setup: [scripts/setup_claude_code.sh](scripts/setup_claude_code.sh) (공식 네이티브 설치 스크립트로 `~/.local/bin/claude`에 설치, 원본 [config/claude-settings.json](config/claude-settings.json)의 키와 저장소 경로(`permissions.additionalDirectories`)를 `~/.claude/settings.json`에 넣음, 다른 키는 그대로 둠)
-- 다시 실행 시: `claude` 명령이 있고 설정이 모두 같으면 건너뜀. 설치만 돼 있으면 설정만 적용
+- 다시 실행 시: `claude` 명령이 있고 설정과 규칙 블록이 모두 같으면 건너뜀. 설치만 돼 있으면 설정만 적용하고, 규칙 블록이 오래됐으면 블록만 갱신
 
 ### codex cli
 
 - Setup: [scripts/setup_codex_cli.sh](scripts/setup_codex_cli.sh) ([Codex CLI](https://github.com/openai/codex)를 npm `@openai/codex` 최신으로 설치하고 `~/.local/bin/codex`로 링크)
-- 다시 실행 시: `codex` 명령이 있으면 건너뜀
+- 다시 실행 시: `codex` 명령이 있고 규칙 블록이 최신이면 건너뜀. 규칙 블록이 오래됐으면 블록만 갱신
 - 로그인·API 키는 설정하지 않음. 첫 실행에서 OpenAI 계정으로 로그인
 
 ### codyssey proxy
@@ -146,31 +149,31 @@ curl -fsSL https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/imac
 ### opencode
 
 - Setup: [scripts/setup_opencode.sh](scripts/setup_opencode.sh) (OpenCode CLI를 npm `opencode-ai` 최신으로 설치하고 `~/.local/bin/opencode`로 링크, 무료 기본 모델 `opencode/deepseek-v4.1-flash-free`와 대체 모델 플러그인·목록을 `~/.config/opencode/`에 설정, 다른 키는 그대로 둠)
-- 다시 실행 시: `opencode` 명령이 있고 기본 모델·대체 모델 설정이 모두 같으면 건너뜀. 설치만 돼 있으면 설정만 적용
+- 다시 실행 시: `opencode` 명령이 있고 기본 모델·대체 모델 설정과 규칙 블록이 모두 같으면 건너뜀. 설치만 돼 있으면 설정만 적용하고, 규칙 블록이 오래됐으면 블록만 갱신
 - 무료 `opencode/*` 모델은 로그인이 필요 없음. 공용 장비이므로 API 키는 설정하지 않음
 
 ### kilo cli
 
 - Setup: [scripts/setup_kilo_cli.sh](scripts/setup_kilo_cli.sh) ([Kilo Code CLI](https://kilo.ai/docs/code-with-ai/platforms/cli)를 npm `@kilocode/cli` 최신으로 설치하고 `~/.local/bin/kilo`로 링크)
-- 다시 실행 시: `kilo` 명령이 있으면 건너뜀
+- 다시 실행 시: `kilo` 명령이 있고 규칙 블록이 최신이면 건너뜀. 규칙 블록이 오래됐으면 블록만 갱신
 - 로그인·API 키는 설정하지 않음. 첫 실행에서 `/connect`로 계정 또는 모델 제공자를 연결
 
 ### gemini cli
 
 - Setup: [scripts/setup_gemini_cli.sh](scripts/setup_gemini_cli.sh) ([Gemini CLI](https://github.com/google-gemini/gemini-cli)를 npm `@google/gemini-cli` 최신으로 설치하고 `~/.local/bin/gemini`로 링크)
-- 다시 실행 시: `gemini` 명령이 있으면 건너뜀
+- 다시 실행 시: `gemini` 명령이 있고 규칙 블록이 최신이면 건너뜀. 규칙 블록이 오래됐으면 블록만 갱신
 - 로그인·API 키는 설정하지 않음. 첫 실행에서 Google 계정으로 로그인하거나 API 키를 설정
 
 ### cline cli
 
 - Setup: [scripts/setup_cline_cli.sh](scripts/setup_cline_cli.sh) ([Cline](https://cline.bot)을 npm `cline` 최신으로 설치하고 `~/.local/bin/cline`으로 링크)
-- 다시 실행 시: `cline` 명령이 있으면 건너뜀
+- 다시 실행 시: `cline` 명령이 있고 규칙 블록이 최신이면 건너뜀. 규칙 블록이 오래됐으면 블록만 갱신
 - 로그인·API 키는 설정하지 않음. 첫 실행에서 모델 제공자를 연결
 
 ### antigravity cli
 
 - Setup: [scripts/setup_antigravity_cli.sh](scripts/setup_antigravity_cli.sh) ([Antigravity CLI](https://antigravity.google/docs/getting-started/) `agy` 최신을 공식 배포 매니페스트에서 받아 SHA-512를 확인하고 `~/.local/bin/agy`에 설치. 셸 프로필은 건드리지 않음)
-- 다시 실행 시: `agy` 명령이 있으면 건너뜀
+- 다시 실행 시: `agy` 명령이 있고 규칙 블록이 최신이면 건너뜀. 규칙 블록이 오래됐으면 블록만 갱신
 - 로그인·API 키는 설정하지 않음. 첫 실행에서 Google 계정으로 로그인
 - 업데이트: 백그라운드에서 자체 업데이트 (`AGY_CLI_DISABLE_AUTO_UPDATE=true`로 끌 수 있음)
 

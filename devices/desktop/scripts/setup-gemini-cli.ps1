@@ -7,6 +7,7 @@ $ErrorActionPreference = 'Stop'
 
 $logDir = if ($env:SILENT_SDK_LOG_DIR) { $env:SILENT_SDK_LOG_DIR } else { $env:TEMP }
 New-Item -ItemType Directory -Force $logDir | Out-Null
+. (Join-Path $PSScriptRoot 'lib-agent-rules.ps1')
 
 # Node.js and the npm global bin in this session too (a fresh install only updates PATH for new processes)
 foreach ($dir in "$env:ProgramFiles\nodejs", "$env:APPDATA\npm") {
@@ -23,13 +24,13 @@ function Get-GeminiPath {
     return $null
 }
 
-# The agent-rules step only handles agents whose config folder exists
+# Create the config folder now; the shared rules are applied by lib-agent-rules.ps1 below
 New-Item -ItemType Directory -Force (Join-Path $HOME '.gemini') | Out-Null
 
 $geminiPath = Get-GeminiPath
 if ($geminiPath) {
     Write-Host "Gemini CLI is already installed, skipped: $geminiPath"
-    $global:SetupStepSkipped = $true
+    if (-not (Invoke-AgentRules 'Gemini CLI')) { $global:SetupStepSkipped = $true }
     return
 }
 
@@ -58,3 +59,4 @@ if (-not $version) { throw 'gemini --version returned no version. Reinstall @goo
 Write-Host "Gemini CLI $version setup done: $geminiPath"
 Write-Host "Update: npm i -g --allow-scripts=@google/gemini-cli @google/gemini-cli@latest"
 Write-Host "Run 'gemini' in a new terminal"
+[void](Invoke-AgentRules 'Gemini CLI')

@@ -330,9 +330,9 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
 
 ### AI 에이전트 공통 규칙 연결
 
-- Setup: [scripts/setup-agent-rules.ps1](scripts/setup-agent-rules.ps1) (설치된 AI 에이전트의 전역 지침서 끝에 저장소 루트 [AGENTS.md](../../AGENTS.md)를 따르라는 블록 추가, 지침서가 없으면 만듦)
-  - 다시 실행 시: 설치된 에이전트의 지침서가 모두 AGENTS.md 경로를 담고 있고, OpenCode `opencode.json`의 `instructions`에도 경로가 있고, 공용 스킬 복사본이 저장소와 같고, `.claude/skills` 링크와 `~\.claude\skills\<스킬>` 링크가 모두 있으면 건너뜀. 빠진 곳에만 추가하고, 바뀐 스킬만 다시 복사
-- 대상 (설정 폴더가 있는 에이전트만, 새 에이전트는 스크립트의 `$agents`에 한 줄 추가)
+- Setup: [scripts/lib-agent-rules.ps1](scripts/lib-agent-rules.ps1) (전용 단계 없음: 각 에이전트 설치 스크립트가 설치를 마치면 자기 전역 지침서에만 저장소 루트 [AGENTS.md](../../AGENTS.md)를 따르라는 블록을 넣고, 지침서가 없으면 만듦. 설치가 실패하면 규칙을 적용하지 않음)
+  - 다시 실행 시: 에이전트 설치 단계가 건너뜀(SKIP)이어도 규칙 블록·스킬 복사본·링크를 검사해 바뀐 것만 갱신하고, 바뀐 것이 있으면 SKIP으로 표시하지 않음. 설치된 에이전트의 지침서가 모두 AGENTS.md 경로를 담고 있고, OpenCode `opencode.json`의 `instructions`에도 경로가 있고, 공용 스킬 복사본이 저장소와 같고, `.claude/skills` 링크와 `~\.claude\skills\<스킬>` 링크가 모두 있으면 건너뜀. 빠진 곳에만 추가하고, 바뀐 스킬만 다시 복사
+- 대상 (설정 폴더가 있는 에이전트만, 새 에이전트는 `lib-agent-rules.ps1`의 `$script:AgentRulesTable`에 한 줄 추가)
 
 | 에이전트 | 지침서 | 연결 방식 |
 | --- | --- | --- |
@@ -344,9 +344,10 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
 | Gemini CLI | `~\.gemini\GEMINI.md` | 경로를 읽고 따르라는 문장 (전역 지침서로 자동으로 읽음) |
 | Cline CLI | `~\.agents\AGENTS.md` | 경로를 읽고 따르라는 문장 (Cline CLI가 읽는 전역 규칙 파일) |
 | Antigravity CLI | `~\.gemini\AGENTS.md` | 경로를 읽고 따르라는 문장 (Antigravity가 읽는 전역 규칙 파일) |
+| Hermes Agent | `%LOCALAPPDATA%\hermes\SOUL.md` (`HERMES_HOME`이 있으면 그 폴더) | 경로를 읽고 따르라는 문장 (매 실행 시 `SOUL.md`를 읽음) |
 
 - 지침서와 `opencode.json`의 기존 내용은 그대로 둠
-- 스킬: 원본은 이 PC의 저장소 `.agents/skills` (git에 올리지 않음, OpenCode·Kilo·Codex·Gemini CLI가 저장소에서 바로 읽음). Claude Code용 `.claude/skills`는 이 폴더를 가리키는 링크(junction)로 만듦 (실제 폴더가 있으면 경고만 하고 그대로 둠). 이 폴더가 없으면 링크와 스킬 복사는 건너뜀. 저장소 밖에서 일하는 OpenClaw에는 공용 스킬(`oss-review`, `openclaw-ops`, `free-model-check`)을 `~\.openclaw\skills`로 복사 (공용 스킬 목록은 스크립트의 `$sharedSkills`)
+- 스킬: 원본은 이 PC의 저장소 `.agents/skills` (git에 올리지 않음, OpenCode·Kilo·Codex·Gemini CLI가 저장소에서 바로 읽음). Claude Code용 `.claude/skills`는 이 폴더를 가리키는 링크(junction)로 만듦 (실제 폴더가 있으면 경고만 하고 그대로 둠). 이 폴더가 없으면 링크와 스킬 복사는 건너뜀. 저장소 밖에서 일하는 OpenClaw에는 공용 스킬(`oss-review`, `openclaw-ops`, `free-model-check`)을 `~\.openclaw\skills`로 복사 (공용 스킬 목록은 `lib-agent-rules.ps1`의 `$script:AgentRulesSharedSkills`)
   - 복사본에는 `.silent-sdk-managed` 표시 파일을 남기고, 목록에서 빠진 스킬은 이 표시가 있는 복사본만 지움 (다른 곳에서 설치한 스킬은 건드리지 않음)
   - 같은 이름인데 표시가 없는 스킬은 덮어쓰지 않고 경고만 표시 (지우면 다음 실행 때 저장소 스킬로 복사)
 - 모든 프로젝트에서 저장소 스킬 쓰기: Claude Code 개인 스킬 폴더 `~\.claude\skills`에 저장소 스킬마다 `<스킬>` 링크(junction)를 만듦 (복사하지 않으므로 저장소에서 고치면 바로 반영)

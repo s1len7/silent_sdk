@@ -14,6 +14,7 @@ $envFile = Join-Path (Split-Path $PSScriptRoot) '.env'
 $taskName = 'OpenClaw Gateway'
 # Packages whose npm install scripts OpenClaw needs (npm skips them unless allowed; listed by the npm warning)
 $allowScripts = '@google/genai,esbuild,koffi,protobufjs,openclaw'
+. (Join-Path $PSScriptRoot 'lib-agent-rules.ps1')
 
 # Read KEY=VALUE lines from .env (comments and blank lines ignored, optional quotes removed)
 $values = @{}
@@ -100,7 +101,7 @@ function Test-ChatApi { (Get-OpenClawConfig gateway.http.endpoints.chatCompletio
 if ((Test-Cli) -and (Test-Gateway) -and (Test-Model) -and (Test-Key openrouter $apiKey) -and (Test-Key google $geminiKey) -and (Test-Tailscale) -and (Test-ChatApi)) {
     # OpenClaw is updated with: npm i -g openclaw@latest
     Write-Host 'Local OpenClaw Gateway is already set up, skipped'
-    $global:SetupStepSkipped = $true
+    if (-not (Invoke-AgentRules 'OpenClaw')) { $global:SetupStepSkipped = $true }
     return
 }
 
@@ -188,3 +189,4 @@ if (-not (Test-ChatApi)) {
 
 Write-Host 'Local OpenClaw Gateway setup done: ws://localhost:18789 (loopback, token auth)'
 if ($domain) { Write-Host "Phone apps: wss://$domain (pair with: openclaw qr)" }
+[void](Invoke-AgentRules 'OpenClaw')

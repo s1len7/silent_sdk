@@ -5,9 +5,10 @@
 #   settings.json은 다른 파일을 불러올 수 없어서 원본을 저장소에 두고 키만 복사함
 # - 저장소 루트를 permissions.additionalDirectories에 추가 (어느 프로젝트에서든 저장소 규칙·스킬을 읽게)
 # - 잘못된 JSON인 settings.json은 덮어쓰지 않고 실패로 끝냄
-# - 둘 다 돼 있으면 SKIP, 하나만 돼 있으면 빠진 것만 처리
+# - 둘 다 돼 있고 규칙 블록까지 최신이면 SKIP, 하나만 돼 있으면 빠진 것만 처리
 set -euo pipefail
 source "$(dirname "$0")/lib.sh"
+source "$(dirname "$0")/lib_agent_rules.sh"
 
 script_dir="$(cd "$(dirname "$0")" && pwd)"
 repo="$(cd "$script_dir/../../.." && pwd)"
@@ -52,8 +53,9 @@ merged="$(jq --slurpfile src "$source_path" --arg repo "$repo" '
 settings_done=0
 [[ "$(jq -S . <<<"$current")" == "$(jq -S . <<<"$merged")" ]] && settings_done=1
 
+already_done=0
 if (( installed && settings_done )); then
-    skip_done "Claude Code is installed ($(command -v claude)) and settings are already set"
+    already_done=1
 fi
 
 if (( ! installed )); then
@@ -73,6 +75,17 @@ if (( ! settings_done )); then
     jq . <<<"$merged" > "$tmp_file"
     mv "$tmp_file" "$settings_path"
     echo "Claude Code settings updated: $settings_path (keys: $(jq -r 'keys | join(", ")' "$source_path"), permissions.additionalDirectories)"
+fi
+
+# 설치와 설정이 끝난 뒤에만 규칙을 적용함 (설치 실패 시 규칙 파일만 남지 않게)
+rules_status=0
+agent_rules_apply claude || rules_status=$?
+if (( rules_status != 0 )); then
+    echo "Failed to apply the silent_sdk rules to Claude Code. See the message above" >&2
+    exit 1
+fi
+if (( already_done && agent_rules_changed == 0 )); then
+    skip_done "Claude Code is installed ($(command -v claude)), settings and the rules are already set"
 fi
 
 # PATH에 네이티브 설치 위치가 없으면 안내만 함 (셸 프로필은 사용자 확인 없이 수정하지 않음)

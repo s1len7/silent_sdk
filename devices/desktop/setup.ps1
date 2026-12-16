@@ -137,8 +137,6 @@ $results += Invoke-Step 'korean-humanizer' { & "$s\setup-korean-humanizer.ps1" }
 $results += Invoke-Step 'bitwarden-cli' { & "$s\setup-bitwarden-cli.ps1" }
 # Tailscale connects to the tailnet with a one-off key from Vaultwarden (needs bw configured)
 $results += Invoke-Step 'tailscale'    { & "$s\setup-tailscale.ps1" }
-# After the agents are installed, so their config folders exist
-$results += Invoke-Step 'agent-rules'  { & "$s\setup-agent-rules.ps1" }
 $results += Invoke-Step 'claude-settings' { & "$s\setup-claude-settings.ps1" }
 # After the agent config folders and Claude settings, so plugin installs keep those settings
 $results += Invoke-Step 'superpowers' { & "$s\setup-superpowers.ps1" }
