@@ -12,6 +12,7 @@ $ErrorActionPreference = 'Stop'
 
 $logDir = if ($env:SILENT_SDK_LOG_DIR) { $env:SILENT_SDK_LOG_DIR } else { $env:TEMP }
 New-Item -ItemType Directory -Force $logDir | Out-Null
+. (Join-Path $PSScriptRoot 'lib-agent-detect.ps1')
 
 # Reason refuses to run when NO_PROXY (or its lowercase form) is inherited from
 # the environment, so clear it for this process and its children only.
@@ -237,7 +238,7 @@ if (-not (Test-Path -LiteralPath $engineExe)) {
     $engineJson = $engineExe -replace '\\', '\\'
 
     $kiloConfig = Join-Path $env:USERPROFILE '.config\kilo\kilo.jsonc'
-    if (Test-Path -LiteralPath $kiloConfig) {
+    if (Get-AgentExePath 'kilo') {
         $kiloProperties = @(
             "`"type`": `"local`","
             "`"command`": [`"$engineJson`", `"mcp`"],"
@@ -254,10 +255,12 @@ if (-not (Test-Path -LiteralPath $engineExe)) {
         } catch {
             Write-Warning "Kilo MCP registration skipped: $($_.Exception.Message)"
         }
+    } else {
+        [void](Write-AgentSkipWarning 'Kilo' 'kilo')
     }
 
     $clineHome = Join-Path $env:USERPROFILE '.cline'
-    if (Test-Path -LiteralPath $clineHome) {
+    if (Get-AgentExePath 'cline') {
         $clineConfig = Join-Path $clineHome 'data\settings\cline_mcp_settings.json'
         $clineProperties = @(
             "`"command`": `"$engineJson`","
@@ -275,10 +278,11 @@ if (-not (Test-Path -LiteralPath $engineExe)) {
         } catch {
             Write-Warning "Cline MCP registration skipped: $($_.Exception.Message)"
         }
+    } else {
+        [void](Write-AgentSkipWarning 'Cline CLI' 'cline')
     }
 
-    $openClawConfig = Join-Path $env:USERPROFILE '.openclaw\openclaw.json'
-    if ((Test-Path -LiteralPath $openClawConfig) -and (Get-Command openclaw -ErrorAction SilentlyContinue)) {
+    if (Get-AgentExePath 'openclaw') {
         try {
             if (Add-OpenClawMcpServer $engineExe 'openclaw') {
                 Write-Host 'Registered Reason Network MCP in OpenClaw'
@@ -289,6 +293,8 @@ if (-not (Test-Path -LiteralPath $engineExe)) {
         } catch {
             Write-Warning "OpenClaw MCP registration skipped: $($_.Exception.Message)"
         }
+    } else {
+        [void](Write-AgentSkipWarning 'OpenClaw' 'openclaw')
     }
 }
 

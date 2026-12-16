@@ -9,6 +9,7 @@ $ErrorActionPreference = 'Stop'
 
 $logDir = if ($env:SILENT_SDK_LOG_DIR) { $env:SILENT_SDK_LOG_DIR } else { $env:TEMP }
 New-Item -ItemType Directory -Force $logDir | Out-Null
+. (Join-Path $PSScriptRoot 'lib-agent-detect.ps1')
 $installLog = Join-Path $logDir 'ponytail-install.log'
 # The skills and ClawHub CLIs send anonymous usage data unless these are set.
 $env:DISABLE_TELEMETRY = '1'
@@ -217,8 +218,8 @@ function Install-ClawHubSkill {
 }
 
 # Claude Code: install the Ponytail plugin at user scope
-if (Test-Path $claudeHome) {
-    $claude = Get-CommandPath 'claude'
+if ((Test-Path $claudeHome) -or (Get-AgentExePath 'claude')) {
+    $claude = Get-AgentExePath 'claude'
     if (-not $claude) {
         Write-Warning "Claude Code config exists but the claude command was not found, skipped"
     } else {
@@ -234,12 +235,12 @@ if (Test-Path $claudeHome) {
         }
     }
 } else {
-    Write-Host "Claude Code is not installed ($claudeHome not found), skipped"
+    Write-Host "Claude Code is not installed (no command or config folder), registration skipped"
 }
 
 # OpenCode: Ponytail as a plugin
-if (Test-Path $openCodeHome) {
-    $openCode = Get-CommandPath 'opencode'
+if ((Test-Path $openCodeHome) -or (Get-AgentExePath 'opencode')) {
+    $openCode = Get-AgentExePath 'opencode'
     if (-not $openCode) {
         Write-Warning "OpenCode config exists but the opencode command was not found, skipped"
     } else {
@@ -263,12 +264,12 @@ if (Test-Path $openCodeHome) {
         }
     }
 } else {
-    Write-Host "OpenCode is not installed ($openCodeHome not found), skipped"
+    Write-Host "OpenCode is not installed (no command or config folder), registration skipped"
 }
 
 # Kilo: Ponytail as a plugin
-if (Test-Path $kiloHome) {
-    $kilo = Get-CommandPath 'kilo'
+if ((Test-Path $kiloHome) -or (Get-AgentExePath 'kilo')) {
+    $kilo = Get-AgentExePath 'kilo'
     $kiloConfigs = @(
         "$kiloHome\kilo.jsonc", "$kiloHome\kilo.json",
         "$kiloHome\opencode.json", "$kiloHome\opencode.jsonc",
@@ -293,11 +294,11 @@ if (Test-Path $kiloHome) {
         }
     }
 } else {
-    Write-Host "Kilo is not installed ($kiloHome not found), skipped"
+    Write-Host "Kilo is not installed (no command or config folder), registration skipped"
 }
 
 # OpenClaw: Ponytail from ClawHub
-if (Test-Path $openClawHome) {
+if ((Test-Path $openClawHome) -or (Get-AgentExePath 'openclaw')) {
     $missingPonytail = @($ponytailSkills | Where-Object { -not (Test-Path (Join-Path $openClawSkills "@$ponytailOwner\$_\SKILL.md")) })
     if (-not $missingPonytail) {
         Write-Host 'OpenClaw: Ponytail skills are already installed'
@@ -313,7 +314,7 @@ if (Test-Path $openClawHome) {
         }
     }
 } else {
-    Write-Host "OpenClaw is not installed ($openClawHome not found), skipped"
+    Write-Host "OpenClaw is not installed (no command or config folder), registration skipped"
 }
 
 if ($failures) {

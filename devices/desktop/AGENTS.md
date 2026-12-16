@@ -23,3 +23,20 @@
   - 저장소 스킬(`.agents/skills/`)을 못 읽는 에이전트에는 `lib-agent-rules.ps1`이 공용 스킬을 그 에이전트의 스킬 폴더로 복사함 (새 에이전트는 `$script:AgentRulesTable`에 지침서와 스킬 폴더를 함께 적을 것)
   - Claude Code는 같은 라이브러리가 개인 스킬 폴더(`~\.claude\skills`)에 저장소 스킬마다 링크(junction)를 만들어 모든 프로젝트에서 쓰게 함 (복사하지 않음)
 - Claude Code 전역 설정(`~\.claude\settings.json`)에 넣을 값은 `../_shared/config/claude-settings.json`에 두고 `scripts/setup-claude-settings.ps1`로 반영할 것 (전역 설정 파일을 직접 고치지 않음)
+
+## 애드온 등록 대상 정본
+
+애드온 모듈이 어느 에이전트에 등록하는지의 정본 표다. 모듈을 고칠 때 이 표와 맞추고, 대상을 바꿀 때는 표를 먼저 고친다. 감지는 설정 폴더가 아니라 실행 파일 존재 기준이다(`scripts/lib-agent-detect.ps1`). 설정 폴더만 있고 실행 파일이 없으면 등록을 건너뛰고 경고를 남긴다.
+
+| 애드온 | 등록 대상 | 비고 |
+|---|---|---|
+| Superpowers·Ponytail·Anthropic 스킬 | Claude Code, OpenCode, Kilo, OpenClaw | 다른 에이전트용 플러그인·스킬 경로가 확인되지 않아 제외 |
+| Humanizer·korean-humanizer | 전역 `~/.agents/skills` | 에이전트별 등록 없음. 공용 스킬 폴더를 읽는 에이전트가 사용 |
+| Claude Code Setup | Claude Code | Claude Code 전용 플러그인 |
+| Chrome DevTools·Context7·Playwright MCP | Claude Code, OpenCode, Codex, Gemini CLI, Kilo, OpenClaw | Cline·Antigravity·Kiro·Freebuff·Hermes·Junie는 MCP 등록 경로를 공식 문서로 확인하기 전에는 제외 |
+| REA | REA CLI가 감지하는 에이전트 전체 | 감지·등록을 REA CLI에 위임 (`rea setup --all-detected`) |
+| graphify | Claude Code, Codex, OpenCode, Kilo, Gemini CLI, Antigravity CLI, Cursor, Copilot, 공용 agents | graphify가 지원하는 hermes·kiro 플랫폼은 대상 확대라 별도 결정 후 추가 |
+| Obsidian | 앱 설치 + 전역 스킬 (`-a '*'`) | 에이전트별 등록 없음 |
+| agent-browser | OpenCode·OpenClaw 스킬, Claude Code 플러그인 | Kilo는 공용 스킬 폴더를 읽어 별도 등록 없음 |
+| OpenCLI | 없음 | 도구 설치만. 스킬 파일이 없으면 경고 |
+| Reason Network | Reason CLI 자체 등록 + Kilo, Cline CLI, OpenClaw | 자체 등록 대상은 Reason CLI가 정함 |

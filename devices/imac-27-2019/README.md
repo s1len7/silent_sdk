@@ -210,6 +210,8 @@ curl -fsSL https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/imac
 - 로그인은 설정하지 않음. 첫 실행에서 계정 연결
 - 무료 티어: 월 50 크레딧
 
+- 애드온 등록 대상은 [AGENTS.md](AGENTS.md)의 정본 표를 따르고, 감지는 설정 폴더가 아니라 실행 파일 존재 기준입니다. 설정 폴더만 있고 실행 파일이 없으면 등록을 건너뛰고 경고를 남깁니다.
+
 ### superpowers
 
 - Setup: [scripts/setup_superpowers.sh](scripts/setup_superpowers.sh) ([Superpowers](https://github.com/obra/superpowers) 스킬·플러그인을 설치된 에이전트에 맞는 방식으로 설치, `npx skills` 때문에 Node.js 22.20 이상 필요)

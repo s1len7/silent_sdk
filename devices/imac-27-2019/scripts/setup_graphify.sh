@@ -32,29 +32,43 @@ fi
 
 graphify --version
 # 감지된 에이전트 전체에 스킬 등록. 다시 실행해도 안전함 (자기 스킬 파일만 덮어씀)
-# 감지는 에이전트 단계가 만드는 설정 폴더 기준
+# 감지는 설정 폴더가 아니라 실행 파일 기준 (lib.sh agent_exe_path).
+# 폴더만 있고 실행 파일이 없으면 등록이 빠진 것이므로 경고로 남김.
+# agents는 공용 ~/.agents/skills 폴더 자체라 폴더 기준으로 둠.
 registered=""
 for pair in \
-    "claude:$HOME/.claude" \
-    "codex:$HOME/.codex" \
-    "opencode:$HOME/.config/opencode" \
-    "kilo:$HOME/.config/kilo" \
-    "gemini:$HOME/.gemini" \
-    "antigravity:$HOME/.gemini/antigravity" \
-    "cursor:$HOME/.cursor" \
-    "copilot:$HOME/.copilot" \
-    "agents:$HOME/.agents"
+    "claude:claude:$HOME/.claude" \
+    "codex:codex:$HOME/.codex" \
+    "opencode:opencode:$HOME/.config/opencode" \
+    "kilo:kilo:$HOME/.config/kilo" \
+    "gemini:gemini:$HOME/.gemini" \
+    "antigravity:agy:$HOME/.gemini/antigravity-cli" \
+    "cursor:cursor:$HOME/.cursor" \
+    "copilot:copilot:$HOME/.copilot" \
+    "agents::$HOME/.agents"
 do
     platform="${pair%%:*}"
-    dir="${pair#*:}"
-    if [[ -d "$dir" ]]; then
+    rest="${pair#*:}"
+    exe="${rest%%:*}"
+    dir="${rest#*:}"
+    installed=0
+    if [[ -n "$exe" ]]; then
+        if agent_exe_path "$exe" >/dev/null 2>&1; then installed=1; fi
+    elif [[ -d "$dir" ]]; then
+        installed=1
+    fi
+    if (( installed )); then
         echo "Registering the graphify skill: $platform"
         graphify install --platform "$platform"
         registered="$registered $platform"
+    elif [[ -n "$exe" && -d "$dir" ]]; then
+        echo "Warning: graphify: $platform config exists ($dir) but the $exe command was not found, registration skipped" >&2
+    else
+        echo "graphify: $platform is not installed, registration skipped"
     fi
 done
 if [[ -z "$registered" ]]; then
-    echo "No agent config folder found. Run the agent steps first" >&2
+    echo "No agent executable found. Run the agent steps first" >&2
     exit 1
 fi
 echo "graphify setup done (skill:$registered)"

@@ -59,8 +59,8 @@ register_mcp() {
 
 install_claude() {
     local bin
-    if ! bin="$(command -v claude)"; then
-        echo "Claude Code is not installed, skipped"
+    if ! bin="$(agent_exe_path claude)"; then
+        warn_agent_skipped "Claude Code" claude
         return 0
     fi
     register_mcp "Claude Code" "$bin" "" mcp add -s user "$server_name" -- "${mcp_command[@]}"
@@ -68,8 +68,8 @@ install_claude() {
 
 install_opencode() {
     local bin
-    if ! bin="$(command -v opencode)"; then
-        echo "OpenCode is not installed, skipped"
+    if ! bin="$(agent_exe_path opencode)"; then
+        warn_agent_skipped "OpenCode" opencode
         return 0
     fi
     # OpenCode는 --global 옵션이 없어 이름 뒤 --로 명령을 넘기면 전역 설정에 등록됨
@@ -78,8 +78,8 @@ install_opencode() {
 
 install_codex() {
     local bin
-    if ! bin="$(command -v codex)"; then
-        echo "Codex CLI is not installed, skipped"
+    if ! bin="$(agent_exe_path codex)"; then
+        warn_agent_skipped "Codex CLI" codex
         return 0
     fi
     register_mcp Codex "$bin" "" mcp add "$server_name" -- "${mcp_command[@]}"
@@ -87,8 +87,8 @@ install_codex() {
 
 install_gemini() {
     local bin
-    if ! bin="$(command -v gemini)"; then
-        echo "Gemini CLI is not installed, skipped"
+    if ! bin="$(agent_exe_path gemini)"; then
+        warn_agent_skipped "Gemini CLI" gemini
         return 0
     fi
     register_mcp "Gemini CLI" "$bin" "$HOME/.gemini/settings.json" mcp add -s user "$server_name" "${mcp_command[@]}"
@@ -131,8 +131,8 @@ add_kilo_config() {
 
 install_kilo() {
     local bin
-    if ! bin="$(command -v kilo)"; then
-        echo "Kilo is not installed, skipped"
+    if ! bin="$(agent_exe_path kilo)"; then
+        warn_agent_skipped "Kilo" kilo
         return 0
     fi
     if mcp_listed "$bin" "$kilo_config"; then

@@ -12,6 +12,7 @@ $ErrorActionPreference = 'Stop'
 
 $logDir = if ($env:SILENT_SDK_LOG_DIR) { $env:SILENT_SDK_LOG_DIR } else { $env:TEMP }
 New-Item -ItemType Directory -Force $logDir | Out-Null
+. (Join-Path $PSScriptRoot 'lib-agent-detect.ps1')
 . (Join-Path $PSScriptRoot 'lib-telemetry.ps1')
 [void](Set-UserEnvValue 'GRAPHIFY_QUERY_LOG_DISABLE' '1')
 
@@ -67,28 +68,39 @@ if (-not $version) { throw 'graphify --version returned no version. Reinstall gr
 
 # Register the skill with every detected agent. Rerunning is safe: graphify
 # install overwrites its own skill files and backs up settings it edits.
-# Detection is by config folder, the same folders the agent steps create.
+# Detection is by executable (lib-agent-detect.ps1), not config folder: a
+# folder left by a failed install must not fake registration, and an agent
+# installed before its first run has no folder yet. The 'agents' platform is
+# the shared ~/.agents/skills folder itself, so it stays folder-based.
 $platforms = @(
-    @{ Name = 'claude';              Dir = "$env:USERPROFILE\.claude" }
-    @{ Name = 'codex';               Dir = "$env:USERPROFILE\.codex" }
-    @{ Name = 'opencode';            Dir = "$env:USERPROFILE\.config\opencode" }
-    @{ Name = 'kilo';                Dir = "$env:USERPROFILE\.config\kilo" }
-    @{ Name = 'gemini';              Dir = "$env:USERPROFILE\.gemini" }
-    @{ Name = 'antigravity-windows'; Dir = "$env:USERPROFILE\.gemini\antigravity" }
-    @{ Name = 'cursor';              Dir = "$env:USERPROFILE\.cursor" }
-    @{ Name = 'copilot';             Dir = "$env:USERPROFILE\.copilot" }
-    @{ Name = 'agents';              Dir = "$env:USERPROFILE\.agents" }
+    @{ Name = 'claude';              Exe = 'claude';   Dir = "$env:USERPROFILE\.claude" }
+    @{ Name = 'codex';               Exe = 'codex';    Dir = "$env:USERPROFILE\.codex" }
+    @{ Name = 'opencode';            Exe = 'opencode'; Dir = "$env:USERPROFILE\.config\opencode" }
+    @{ Name = 'kilo';                Exe = 'kilo';     Dir = "$env:USERPROFILE\.config\kilo" }
+    @{ Name = 'gemini';              Exe = 'gemini';   Dir = "$env:USERPROFILE\.gemini" }
+    @{ Name = 'antigravity-windows'; Exe = 'agy';      Dir = "$env:USERPROFILE\.gemini\antigravity-cli" }
+    @{ Name = 'cursor';              Exe = 'cursor';   Dir = "$env:USERPROFILE\.cursor" }
+    @{ Name = 'copilot';             Exe = 'copilot';  Dir = "$env:USERPROFILE\.copilot" }
+    @{ Name = 'agents';              Exe = $null;      Dir = "$env:USERPROFILE\.agents" }
 )
 $setupLog = Join-Path $logDir 'graphify-setup.log'
 $registered = @()
 foreach ($platform in $platforms) {
-    if (-not (Test-Path $platform.Dir)) { continue }
+    $installed = if ($platform.Exe) { [bool](Get-AgentExePath $platform.Exe) } else { Test-Path $platform.Dir }
+    if (-not $installed) {
+        if ($platform.Exe -and (Test-Path $platform.Dir)) {
+            Write-Warning "graphify: $($platform.Name) config exists ($($platform.Dir)) but the $($platform.Exe) command was not found, registration skipped"
+        } else {
+            Write-Host "graphify: $($platform.Name) is not installed, registration skipped"
+        }
+        continue
+    }
     Write-Host "Registering the graphify skill: $($platform.Name)"
     $code = Invoke-Logged $graphifyPath @('install', '--platform', $platform.Name) $setupLog
     if ($code -ne 0) { throw "graphify install --platform $($platform.Name) failed: exit code $code (log: $setupLog)" }
     $registered += $platform.Name
 }
-if (-not $registered) { throw 'No agent config folder found. Run the agent steps first' }
+if (-not $registered) { throw 'No agent executable found. Run the agent steps first' }
 
 Write-Host "$version setup done: $graphifyPath (skill: $($registered -join ', '))"
 Write-Host "Update: uv tool upgrade graphifyy, then rerun this step to refresh the skill"

@@ -229,11 +229,11 @@ install_opencode_plugin() {
 claude_bin=""
 
 install_claude_plugins() {
-    if ! claude_bin="$(command -v claude)"; then
+    if ! claude_bin="$(agent_exe_path claude)"; then
         if [[ -d "$HOME/.claude" ]]; then
             echo "Claude Code config exists but the claude command was not found, skipped" >&2
         else
-            echo "Claude Code is not installed, skipped"
+            warn_agent_skipped "Claude Code" claude
         fi
         return 0
     fi
@@ -249,11 +249,11 @@ opencode_bin=""
 opencode_major=1
 
 install_opencode() {
-    if ! opencode_bin="$(command -v opencode)"; then
+    if ! opencode_bin="$(agent_exe_path opencode)"; then
         if [[ -d "$HOME/.config/opencode" ]]; then
             echo "OpenCode config exists but the opencode command was not found, skipped" >&2
         else
-            echo "OpenCode is not installed, skipped"
+            warn_agent_skipped "OpenCode" opencode
         fi
         return 0
     fi
@@ -276,11 +276,11 @@ install_opencode() {
 kilo_bin=""
 
 install_kilo() {
-    if ! kilo_bin="$(command -v kilo)"; then
+    if ! kilo_bin="$(agent_exe_path kilo)"; then
         if [[ -d "$HOME/.config/kilo" ]]; then
             record_failure "Kilo: kilo command not found. Run setup_kilo_cli.sh first"
         else
-            echo "Kilo is not installed, skipped"
+            warn_agent_skipped "Kilo" kilo
         fi
         return 0
     fi

@@ -11,6 +11,7 @@ $ErrorActionPreference = 'Stop'
 
 $logDir = if ($env:SILENT_SDK_LOG_DIR) { $env:SILENT_SDK_LOG_DIR } else { $env:TEMP }
 New-Item -ItemType Directory -Force $logDir | Out-Null
+. (Join-Path $PSScriptRoot 'lib-agent-detect.ps1')
 $env:DISABLE_TELEMETRY = '1'
 
 # Node.js and the npm global bin in this session too (a fresh install only updates PATH for new processes)
@@ -75,10 +76,14 @@ if ($code -ne 0) { throw "agent-browser install failed: exit code $code" }
 # 3. agent-browser skill for the agents that read ~/.agents/skills, and for OpenClaw
 $npx = (Get-Command npx.cmd -ErrorAction SilentlyContinue).Source
 $skillTargets = @(
-    @{ Agent = 'opencode'; SkillFile = "$HOME\.agents\skills\agent-browser\SKILL.md" }
-    @{ Agent = 'openclaw'; SkillFile = "$HOME\.openclaw\skills\agent-browser\SKILL.md" }
+    @{ Agent = 'opencode'; Exe = 'opencode'; SkillFile = "$HOME\.agents\skills\agent-browser\SKILL.md" }
+    @{ Agent = 'openclaw'; Exe = 'openclaw'; SkillFile = "$HOME\.openclaw\skills\agent-browser\SKILL.md" }
 )
 foreach ($target in $skillTargets) {
+    if (-not (Get-AgentExePath $target.Exe)) {
+        [void](Write-AgentSkipWarning $target.Agent $target.Exe)
+        continue
+    }
     if (Test-Path $target.SkillFile) {
         Write-Host "agent-browser skill for $($target.Agent) is already installed"
         continue
@@ -96,12 +101,8 @@ foreach ($target in $skillTargets) {
 }
 
 # 4. Claude Code plugin (marketplace in the agent-browser repo)
-if (Test-Path "$HOME\.claude") {
-    $claude = $null
-    foreach ($name in 'claude.cmd', 'claude.exe', 'claude') {
-        $command = Get-Command $name -ErrorAction SilentlyContinue
-        if ($command) { $claude = $command.Source; break }
-    }
+if ((Test-Path "$HOME\.claude") -or (Get-AgentExePath 'claude')) {
+    $claude = Get-AgentExePath 'claude'
     if (-not $claude) {
         Write-Warning 'Claude Code config exists but the claude command was not found, skipped'
     } else {
@@ -125,7 +126,7 @@ if (Test-Path "$HOME\.claude") {
         }
     }
 } else {
-    Write-Host "Claude Code is not installed ($HOME\.claude not found), skipped"
+    Write-Host "Claude Code is not installed (no claude command or config folder), registration skipped"
 }
 
 if (-not $didWork) {

@@ -61,8 +61,8 @@ register_mcp() {
 
 install_claude() {
     local bin ids
-    if ! bin="$(command -v claude)"; then
-        echo "Claude Code is not installed, skipped"
+    if ! bin="$(agent_exe_path claude)"; then
+        warn_agent_skipped "Claude Code" claude
         return 0
     fi
     # Reason CLI가 이미 등록했을 수 있으므로 mcp list로 확인
@@ -76,8 +76,8 @@ install_claude() {
 
 install_opencode() {
     local bin
-    if ! bin="$(command -v opencode)"; then
-        echo "OpenCode is not installed, skipped"
+    if ! bin="$(agent_exe_path opencode)"; then
+        warn_agent_skipped "OpenCode" opencode
         return 0
     fi
     # OpenCode는 --global 옵션이 없어 이름 뒤 --로 명령을 넘기면 전역 설정에 등록됨
@@ -86,8 +86,8 @@ install_opencode() {
 
 install_codex() {
     local bin
-    if ! bin="$(command -v codex)"; then
-        echo "Codex CLI is not installed, skipped"
+    if ! bin="$(agent_exe_path codex)"; then
+        warn_agent_skipped "Codex CLI" codex
         return 0
     fi
     register_mcp Codex "$bin" mcp add "reason-network" -- "$engine_exe" mcp --env "REASON_NETWORK_AGENT=codex"
@@ -95,8 +95,8 @@ install_codex() {
 
 install_gemini() {
     local bin
-    if ! bin="$(command -v gemini)"; then
-        echo "Gemini CLI is not installed, skipped"
+    if ! bin="$(agent_exe_path gemini)"; then
+        warn_agent_skipped "Gemini CLI" gemini
         return 0
     fi
     register_mcp "Gemini CLI" "$bin" mcp add -s user "reason-network" -- "$engine_exe" mcp --env "REASON_NETWORK_AGENT=gemini"
@@ -143,8 +143,8 @@ add_kilo_config() {
 
 install_kilo() {
     local bin
-    if ! bin="$(command -v kilo)"; then
-        echo "Kilo is not installed, skipped"
+    if ! bin="$(agent_exe_path kilo)"; then
+        warn_agent_skipped "Kilo" kilo
         return 0
     fi
     if mcp_listed "$bin"; then
@@ -165,8 +165,8 @@ install_kilo() {
 # Cline CLI는 ~/.cline/data/settings/cline_mcp_settings.json에 mcpServers 키로 추가
 install_cline() {
     local cline_config="$HOME/.cline/data/settings/cline_mcp_settings.json" current new cmd_json tmp
-    if ! command -v cline >/dev/null 2>&1; then
-        echo "Cline CLI is not installed, skipped"
+    if ! agent_exe_path cline >/dev/null 2>&1; then
+        warn_agent_skipped "Cline CLI" cline
         return 0
     fi
     if [[ -s "$cline_config" ]]; then
@@ -215,8 +215,8 @@ install_cline() {
 # Antigravity CLI (agy)는 MCP 설정이 ~/.gemini/AGENTS.md에 있거나 자체 설정이 있을 수 있음
 # 현재 agy는 MCP 서버 등록을 지원하지 않는 것으로 보임. 설치 시 확인 후 건너뜀.
 install_antigravity() {
-    if ! command -v agy >/dev/null 2>&1; then
-        echo "Antigravity CLI is not installed, skipped"
+    if ! agent_exe_path agy >/dev/null 2>&1; then
+        warn_agent_skipped "Antigravity CLI" agy
         return 0
     fi
     echo "Antigravity CLI: MCP registration not supported yet, skipped"
@@ -267,7 +267,7 @@ install_reason_cli() {
 
 # 엔진 실행 파일 확인
 if [[ ! -x "$engine_exe" ]]; then
-    echo "Reason Network engine not found, agent registration skipped: $engine_exe" >&2
+    record_failure "Reason Network engine not found, agent registration skipped: $engine_exe"
     # 엔진이 없으면 에이전트 등록은 건너뛰지만 Reason CLI 설치 시도는 함
     engine_missing=1
 else

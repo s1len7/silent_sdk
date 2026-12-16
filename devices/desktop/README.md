@@ -405,6 +405,8 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
 - `settings.json`이 올바른 JSON이 아니면 덮어쓰지 않고 실패함
 
 
+- 애드온 등록 대상은 [AGENTS.md](AGENTS.md)의 정본 표를 따르고, 감지는 설정 폴더가 아니라 실행 파일 존재 기준입니다. 설정 폴더만 있고 실행 파일이 없으면 등록을 건너뛰고 경고를 남깁니다.
+
 ### Superpowers
 
 - Setup: [scripts/setup-superpowers.ps1](scripts/setup-superpowers.ps1) ([Superpowers](https://github.com/obra/superpowers) 스킬·플러그인을 설치된 에이전트에 맞는 방식으로 설치)

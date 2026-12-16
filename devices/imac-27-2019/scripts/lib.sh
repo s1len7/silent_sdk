@@ -126,3 +126,56 @@ set_shell_env() {
     shell_env_changed=1
     echo "Telemetry off: export $name=$value in $profile (applies to new terminals)"
 }
+
+# 에이전트 감지: 설정 폴더가 아니라 실행 파일 존재로 설치 여부를 판단함.
+# 설정 폴더는 설치 전에 만들어지기도, 첫 실행 뒤에 생기기도 해서 양쪽 다 틀릴 수 있음.
+# PATH에 없어도 알려진 설치 위치(~/.local/bin, ~/.local/node/bin)를 확인함.
+# 애드온 대상 정본 표는 devices/imac-27-2019/AGENTS.md에 있음.
+agent_exe_path() {
+    local name="$1" found
+    found="$(command -v "$name" 2>/dev/null || true)"
+    if [[ -n "$found" ]]; then
+        printf '%s\n' "$found"
+        return 0
+    fi
+    if [[ -x "$LOCAL_BIN/$name" ]]; then
+        printf '%s\n' "$LOCAL_BIN/$name"
+        return 0
+    fi
+    if [[ "$name" == "cursor" && -x "/Applications/Cursor.app/Contents/MacOS/Cursor" ]]; then
+        printf '%s\n' "/Applications/Cursor.app/Contents/MacOS/Cursor"
+        return 0
+    fi
+    if [[ -x "$NODE_DIR/bin/$name" ]]; then
+        printf '%s\n' "$NODE_DIR/bin/$name"
+        return 0
+    fi
+    return 1
+}
+
+agent_config_home() {
+    case "$1" in
+        claude)   printf '%s\n' "$HOME/.claude" ;;
+        opencode) printf '%s\n' "$HOME/.config/opencode" ;;
+        kilo)     printf '%s\n' "$HOME/.config/kilo" ;;
+        codex)    printf '%s\n' "$HOME/.codex" ;;
+        gemini)   printf '%s\n' "$HOME/.gemini" ;;
+        cline)    printf '%s\n' "$HOME/.cline" ;;
+        agy)      printf '%s\n' "$HOME/.gemini/antigravity-cli" ;;
+        cursor)   printf '%s\n' "$HOME/.cursor" ;;
+        copilot)  printf '%s\n' "$HOME/.copilot" ;;
+        *)        printf '\n' ;;
+    esac
+}
+
+# 설정 폴더는 있는데 실행 파일이 없으면 등록이 빠진 것이므로 경고로 남김.
+# 사용법: warn_agent_skipped "<표시 이름>" <명령 이름>
+warn_agent_skipped() {
+    local label="$1" name="$2" home_dir
+    home_dir="$(agent_config_home "$name")"
+    if [[ -n "$home_dir" && -d "$home_dir" ]]; then
+        echo "Warning: $label config exists ($home_dir) but the $name command was not found, registration skipped" >&2
+    else
+        echo "$label is not installed, registration skipped"
+    fi
+}
