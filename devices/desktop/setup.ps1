@@ -117,11 +117,6 @@ $results += Invoke-Step 'cursor'       { & "$s\setup-cursor.ps1" }
 $results += Invoke-Step 'cursor-extensions' { & "$s\setup-cursor-extensions.ps1" }
 $results += Invoke-Step 'cursor-settings' { & "$s\setup-cursor-settings.ps1" }
 $results += Invoke-Step 'docker'       { & "$s\setup-docker.ps1" }
-$results += Invoke-Step 'openclaw-gateway' { & "$s\setup-openclaw-gateway.ps1" }
-# After the local Gateway, which the tray app connects to
-$results += Invoke-Step 'openclaw-companion' { & "$s\setup-openclaw-companion.ps1" }
-# Websites and apps as commands for OpenClaw (the app installs the skills OpenClaw loads)
-$results += Invoke-Step 'opencli'      { & "$s\setup-opencli.ps1" }
 $results += Invoke-Step 'opencode'     { & "$g\setup-opencode.ps1" }
 # After OpenCode, which installs Node.js (Kilo and the Bitwarden CLI are npm packages)
 $results += Invoke-Step 'kilo-cli'     { & "$s\setup-kilo-cli.ps1" }
@@ -134,12 +129,16 @@ $results += Invoke-Step 'junie-cli'    { & "$s\setup-junie-cli.ps1" }
 $results += Invoke-Step 'kiro-cli'     { & "$s\setup-kiro-cli.ps1" }
 # Node.js / npm tools (Kilo step installed Node.js)
 $results += Invoke-Step 'codex-cli'    { & "$s\setup-codex-cli.ps1" }
-$results += Invoke-Step 'humanizer'    { & "$s\setup-humanizer.ps1" }
-$results += Invoke-Step 'korean-humanizer' { & "$s\setup-korean-humanizer.ps1" }
 $results += Invoke-Step 'bitwarden-cli' { & "$s\setup-bitwarden-cli.ps1" }
 # Tailscale connects to the tailnet with a one-off key from Vaultwarden (needs bw configured)
 $results += Invoke-Step 'tailscale'    { & "$s\setup-tailscale.ps1" }
+$results += Invoke-Step 'openclaw-gateway' { & "$s\setup-openclaw-gateway.ps1" }
+# After the local Gateway, which the tray app connects to
+$results += Invoke-Step 'openclaw-companion' { & "$s\setup-openclaw-companion.ps1" }
 $results += Invoke-Step 'claude-settings' { & "$s\setup-claude-settings.ps1" }
+# Add-ons after every agent exists, so registration does not miss an agent
+$results += Invoke-Step 'humanizer'    { & "$s\setup-humanizer.ps1" }
+$results += Invoke-Step 'korean-humanizer' { & "$s\setup-korean-humanizer.ps1" }
 # After the agent config folders and Claude settings, so plugin installs keep those settings
 $results += Invoke-Step 'superpowers' { & "$s\setup-superpowers.ps1" }
 $results += Invoke-Step 'ponytail'    { & "$s\setup-ponytail.ps1" }
@@ -153,11 +152,14 @@ $results += Invoke-Step 'playwright-mcp' { & "$s\setup-playwright-mcp.ps1" }
 $results += Invoke-Step 'rea'          { & "$s\setup-rea.ps1" }
 $results += Invoke-Step 'graphify'     { & "$s\setup-graphify.ps1" }
 $results += Invoke-Step 'obsidian'     { & "$s\setup-obsidian.ps1" }
+# Websites and apps as commands for OpenClaw (the app installs the skills OpenClaw loads)
+$results += Invoke-Step 'opencli'      { & "$s\setup-opencli.ps1" }
+$results += Invoke-Step 'agent-browser' { & "$s\setup-agent-browser.ps1" }
+# Model connection last
 $results += Invoke-Step 'codyssey-proxy'     { & "$s\setup-codyssey-proxy.ps1" }
 # After the proxy: point Claude Code directly at the Codyssey API (overrides the proxy settings)
 $results += Invoke-Step 'codyssey-claude'    { & "$s\setup-codyssey-claude.ps1" }
 $results += Invoke-Step 'freellm-api'    { & "$s\setup-freellm-api.ps1" }
-$results += Invoke-Step 'agent-browser' { & "$s\setup-agent-browser.ps1" }
 
 Write-SetupSummary $results $logDir
 Stop-Transcript | Out-Null

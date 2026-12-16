@@ -50,7 +50,7 @@ echo "Logs:     $log_dir"
 export PATH="$HOME/.local/bin:$PATH"
 
 modules=(
-    # 1. 설치 없이 바뀌는 OS/사용자 설정
+    # 1. OS/사용자 설정 (Discord는 Dock에 넣기 위해 먼저 설치)
     setup_scroll_direction
     setup_hangul_input
     setup_input_source_shortcut
@@ -59,18 +59,18 @@ modules=(
     setup_true_tone_off
     setup_night_shift_off
     setup_vscode_auto_update_off
+    setup_discord
     setup_dock_apps
 
-    # 2. 공통 전제 (npm/CLI 설치에 필요)
+    # 2. 공통 전제 (npm/CLI 설치에 필요). Bitwarden은 비밀값이 필요한 모듈보다 먼저
     setup_nodejs
+    setup_bitwarden_cli
     setup_git
     setup_shell_path
 
     # 3. 에이전트/CLI
     setup_claude_code
     setup_codex_cli
-    # setup_codyssey_proxy  # 선택: 사용하려면 주석 해제 (setup_codyssey_claude보다 먼저 실행)
-    setup_codyssey_claude
     setup_opencode
     setup_kilo_cli
     setup_gemini_cli
@@ -97,11 +97,11 @@ modules=(
     setup_korean_humanizer
     setup_opencli
     setup_agent_browser
-    setup_bitwarden_cli
-    setup_discord
 
-    # 6. 수동 설치와 인증이 필요한 마지막 단계
+    # 6. 수동 설치와 인증이 필요한 마지막 단계 (모델 연결은 마지막에)
     # setup_tailscale  # 설치 중 sudo 권한을 요구해서 이 장비에서는 쓸 수 없음
+    # setup_codyssey_proxy  # 선택: 사용하려면 주석 해제 (setup_codyssey_claude보다 먼저 실행)
+    setup_codyssey_claude
 )
 
 source "$repo/devices/_shared/run_modules.sh"

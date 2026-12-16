@@ -94,6 +94,12 @@ curl -fsSL https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/imac
 - Setup: [scripts/setup_vscode_auto_update_off.sh](scripts/setup_vscode_auto_update_off.sh) (VS Code 자동 업데이트 확인과 업데이트 안내 팝업을 끔. 사용자 설정 `settings.json`의 `update.mode`를 `none`으로 바꾸고 다른 설정은 그대로 둠. 이미 실행 중이면 VS Code를 다시 시작한 뒤 적용됨)
 - 다시 실행 시: `update.mode`가 이미 `none`이면 건너뜀. `settings.json`에 주석이 있어 읽을 수 없으면 덮어쓰지 않고 실패
 
+### discord
+
+- Setup: [scripts/setup_discord.sh](scripts/setup_discord.sh) (Discord DMG를 받아 `~/Applications`에 설치하고, 자동 업데이트 확인을 꺼서 관리자 권한 헬퍼 설치 팝업이 뜨지 않게 함. 설정은 `~/Library/Application Support/discord/settings.json`의 `SKIP_HOST_UPDATE=true`, 다른 키는 그대로 둠. 관리자 권한 불필요)
+- 다시 실행 시: `Discord.app`이 설치돼 있고 `SKIP_HOST_UPDATE`가 이미 `true`면 건너뜀. 설치만 돼 있으면 설정만 적용
+- 참고: 자동 업데이트를 끄므로 새 버전은 직접 받아 설치해야 함. `/Applications`에 설치된 앱을 업데이트하려면 관리자 권한이 필요하며, Discord가 실행 중이면 설정 적용을 위해 다시 시작해야 함
+
 ### dock apps
 
 - Setup: [scripts/setup_dock_apps.sh](scripts/setup_dock_apps.sh) (Dock에 `Chrome`, `Terminal`, `VSCode`, `Discord` 바로가기를 이 순서로 추가하고, 기본으로 고정된 `Mail`, `TV`, `Music`, `Games`를 제거. 다른 Dock 항목은 그대로 둠. `Games`는 macOS Tahoe 26 이상에만 있음)
@@ -104,6 +110,13 @@ curl -fsSL https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/imac
 
 - Setup: [scripts/setup_nodejs.sh](scripts/setup_nodejs.sh) (Node.js 최신 LTS를 [nodejs.org](https://nodejs.org/) 공식 압축 파일로 관리자 권한 없이 `~/.local/node`에 설치하고, `node`·`npm`·`npx`를 `~/.local/bin`에 링크. OpenCode·Kilo와 `npx skills`에 필요)
 - 다시 실행 시: `~/.local/node`에 Node.js 22.20 이상이 있고 링크가 모두 있으면 건너뜀. 설치만 돼 있으면 링크만 다시 만듦
+
+### bitwarden cli
+
+- Setup: [scripts/setup_bitwarden_cli.sh](scripts/setup_bitwarden_cli.sh) (공식 `@bitwarden/cli`를 사용자 범위에 설치하고 Vaultwarden 서버에 연결. 전체 Setup에서 Node.js 다음에 실행)
+- 다시 실행 시: `bw`가 설치돼 있고 `.env`의 `VAULTWARDEN_URL`과 서버 설정이 같으면 건너뜀. `.env`가 없으면 예시에서 만들고 URL을 입력할 때까지 SKIP
+- 설정: 첫 실행에서 만든 `.env`의 `VAULTWARDEN_URL`을 실제 HTTPS 주소로 바꿈. 예시 형식은 [.env.example](.env.example) 참고. `.env`는 Git에서 무시됨
+- 금고 로그인/잠금 해제는 Tailscale 미연결 상태에서만 필요할 때 대화형으로 요청. 마스터 암호와 세션 키는 설정 파일이나 로그에 저장하지 않음
 
 ### git
 
@@ -127,26 +140,6 @@ curl -fsSL https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/imac
 - 다시 실행 시: `codex` 명령이 있고 규칙 블록이 최신이면 건너뜀. 규칙 블록이 오래됐으면 블록만 갱신
 - 텔레메트리: 사용 분석이 기본 켜짐. `~/.codex/config.toml`의 `[analytics] enabled = false`로 끔
 - 로그인·API 키는 설정하지 않음. 첫 실행에서 OpenAI 계정으로 로그인
-
-### codyssey proxy
-
-- Setup: [scripts/setup_codyssey_proxy.sh](scripts/setup_codyssey_proxy.sh) (Codyssey 게이트웨이 앞단의 통합 프록시, `~/.codyssey-proxy/`에 설치)
-  - `~/.codyssey-proxy/.env`가 없으면 예시 파일을 복사하고 건너뜀 (CODYSSEY_OPENAI_API_KEY 채운 뒤 재실행)
-  - `CODYSSEY_OPENAI_API_KEY`가 비어 있으면 건너뜀
-  - Python 3가 없으면 실패
-  - `tools/codyssey-proxy`를 pip으로 editable 설치, `~/.claude/settings.json`을 프록시 주소(`http://localhost:8082`)와 새 모델 ID(`claude-opus-4-8`, `claude-haiku-4`)로 갱신
-  - 기존 `~/.codyssey-proxy/.env`의 `BIG_MODEL`·`SMALL_MODEL`도 새 모델 ID로 맞춤 (키는 그대로 둠)
-  - LaunchAgent(`com.silent.codyssey-proxy`) 등록으로 자동 시작, 즉시 실행
-  - 재실행 시: 키가 있고 설정이 같으면 LaunchAgent 재로드 후 상태 확인
-
-### codyssey claude
-
-- Setup: [scripts/setup_codyssey_claude.sh](scripts/setup_codyssey_claude.sh) (`~/.claude/settings.json`의 `env`를 Codyssey 공개 API로 설정: `ANTHROPIC_BASE_URL=https://copa.codyssey.kr`, `ANTHROPIC_MODEL=claude-opus-4-8`, `ANTHROPIC_SMALL_FAST_MODEL=claude-haiku-4`. 다른 키는 그대로 둠)
-  - `ANTHROPIC_API_KEY`가 실제 키(`sk-…` 등)면 키 입력을 건너뜀
-  - 키가 없거나 `<virtual-key>` 같은 자리표시자면 브라우저에 마스킹된 입력창(눈 아이콘으로 값 보기)을 띄워 저장(엔터/저장 버튼). python3 필요
-  - 입력창 옆 `건너뛰기`를 누르면 키를 저장하지 않고 SKIP으로 끝나 다음 모듈을 계속 실행함. 나중에 이 단계를 다시 실행해 키를 추가할 것
-  - `setup_codyssey_proxy` 다음에 실행되어, 프록시가 쓴 설정을 직접 연결 설정으로 덮어씀
-- 다시 실행 시: 실제 키가 있고 base URL·모델이 모두 같으면 건너뜀
 
 ### opencode
 
@@ -332,19 +325,6 @@ curl -fsSL https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/imac
 - 다시 실행 시: `agent-browser` 명령과 `~/.agents/skills/agent-browser/SKILL.md`, Claude Code 플러그인이 모두 있으면 건너뜀. 빠진 부분만 설치
 - 텔레메트리: 텔레메트리가 없어 끌 것이 없음
 
-### bitwarden cli
-
-- Setup: [scripts/setup_bitwarden_cli.sh](scripts/setup_bitwarden_cli.sh) (공식 `@bitwarden/cli`를 사용자 범위에 설치하고 Vaultwarden 서버에 연결. 전체 Setup에서 Node.js 다음에 실행)
-- 다시 실행 시: `bw`가 설치돼 있고 `.env`의 `VAULTWARDEN_URL`과 서버 설정이 같으면 건너뜀. `.env`가 없으면 예시에서 만들고 URL을 입력할 때까지 SKIP
-- 설정: 첫 실행에서 만든 `.env`의 `VAULTWARDEN_URL`을 실제 HTTPS 주소로 바꿈. 예시 형식은 [.env.example](.env.example) 참고. `.env`는 Git에서 무시됨
-- 금고 로그인/잠금 해제는 Tailscale 미연결 상태에서만 필요할 때 대화형으로 요청. 마스터 암호와 세션 키는 설정 파일이나 로그에 저장하지 않음
-
-### discord
-
-- Setup: [scripts/setup_discord.sh](scripts/setup_discord.sh) (Discord DMG를 받아 `~/Applications`에 설치하고, 자동 업데이트 확인을 꺼서 관리자 권한 헬퍼 설치 팝업이 뜨지 않게 함. 설정은 `~/Library/Application Support/discord/settings.json`의 `SKIP_HOST_UPDATE=true`, 다른 키는 그대로 둠. 관리자 권한 불필요)
-- 다시 실행 시: `Discord.app`이 설치돼 있고 `SKIP_HOST_UPDATE`가 이미 `true`면 건너뜀. 설치만 돼 있으면 설정만 적용
-- 참고: 자동 업데이트를 끄므로 새 버전은 직접 받아 설치해야 함. `/Applications`에 설치된 앱을 업데이트하려면 관리자 권한이 필요하며, Discord가 실행 중이면 설정 적용을 위해 다시 시작해야 함
-
 <!--
 ### tailscale
 
@@ -354,6 +334,26 @@ curl -fsSL https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/imac
 - 키 준비: Vaultwarden에 `Tailscale Auth Key`라는 항목을 만들고 password 필드에 짧은 만료의 일회용 Tailscale 인증 키를 저장. 사용된 키는 자동 무효화되므로 다시 인증할 때 새 키로 교체
 - 키는 `.env`에 복사하지 않으며, 연결 중 권한 제한 임시 파일로만 전달하고 삭제
 -->
+
+### codyssey proxy
+
+- Setup: [scripts/setup_codyssey_proxy.sh](scripts/setup_codyssey_proxy.sh) (Codyssey 게이트웨이 앞단의 통합 프록시, `~/.codyssey-proxy/`에 설치)
+  - `~/.codyssey-proxy/.env`가 없으면 예시 파일을 복사하고 건너뜀 (CODYSSEY_OPENAI_API_KEY 채운 뒤 재실행)
+  - `CODYSSEY_OPENAI_API_KEY`가 비어 있으면 건너뜀
+  - Python 3가 없으면 실패
+  - `tools/codyssey-proxy`를 pip으로 editable 설치, `~/.claude/settings.json`을 프록시 주소(`http://localhost:8082`)와 새 모델 ID(`claude-opus-4-8`, `claude-haiku-4`)로 갱신
+  - 기존 `~/.codyssey-proxy/.env`의 `BIG_MODEL`·`SMALL_MODEL`도 새 모델 ID로 맞춤 (키는 그대로 둠)
+  - LaunchAgent(`com.silent.codyssey-proxy`) 등록으로 자동 시작, 즉시 실행
+  - 재실행 시: 키가 있고 설정이 같으면 LaunchAgent 재로드 후 상태 확인
+
+### codyssey claude
+
+- Setup: [scripts/setup_codyssey_claude.sh](scripts/setup_codyssey_claude.sh) (`~/.claude/settings.json`의 `env`를 Codyssey 공개 API로 설정: `ANTHROPIC_BASE_URL=https://copa.codyssey.kr`, `ANTHROPIC_MODEL=claude-opus-4-8`, `ANTHROPIC_SMALL_FAST_MODEL=claude-haiku-4`. 다른 키는 그대로 둠)
+  - `ANTHROPIC_API_KEY`가 실제 키(`sk-…` 등)면 키 입력을 건너뜀
+  - 키가 없거나 `<virtual-key>` 같은 자리표시자면 브라우저에 마스킹된 입력창(눈 아이콘으로 값 보기)을 띄워 저장(엔터/저장 버튼). python3 필요
+  - 입력창 옆 `건너뛰기`를 누르면 키를 저장하지 않고 SKIP으로 끝나 다음 모듈을 계속 실행함. 나중에 이 단계를 다시 실행해 키를 추가할 것
+  - `setup_codyssey_proxy` 다음에 실행되어, 프록시가 쓴 설정을 직접 연결 설정으로 덮어씀
+- 다시 실행 시: 실제 키가 있고 base URL·모델이 모두 같으면 건너뜀
 
 ### 텔레그램 알림
 
