@@ -167,61 +167,6 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
   - Docker Engine, CLI, Compose는 Docker Desktop에 포함
 
 
-### OpenClaw (로컬 Gateway)
-
-- Setup: [scripts/setup-openclaw-gateway.ps1](scripts/setup-openclaw-gateway.ps1) (Node.js(winget) 최신, OpenClaw CLI(npm) 최신, 이 PC에서만 접속되는 Gateway `ws://localhost:18789`를 token 인증으로 설치, 무료 기본 모델과 대체 모델 설정, 휴대폰 앱용 Tailscale Serve, OpenAI 호환 HTTP 엔드포인트)
-  - 다시 실행 시: `openclaw` 명령이 있고, 작업 스케줄러에 `OpenClaw Gateway`가 있고, `gateway.bind=loopback`이고, 기본 모델·대체 모델 목록이 아래 표와 같고, `.env`에 키가 있으면 OpenRouter·Gemini 키도 등록돼 있고, Tailscale을 쓸 수 있으면 `gateway.tailscale.mode=serve`이고, `gateway.http.endpoints.chatCompletions.enabled=true`일 때 건너뜀. `openclaw` 명령이 있으면 Node.js·CLI 설치(업데이트) 없이 빠진 설정만 적용
-- 텔레메트리: 익명 기능 통계는 기본 꺼짐(opt-in)이라 끌 것이 없음. 일일 업데이트 확인 요청은 기본으로 나감
-- 모델: 무료 사용량이 다 되거나(429) 과부하면 다음 모델로 자동 전환
-
-| 순서 | 모델 | 조건 |
-| --- | --- | --- |
-| 기본 | `openrouter/openrouter/free` | `OPENROUTER_API_KEY`가 있거나 두 키가 모두 없을 때 |
-| 대체 | `google/gemini-3.6-flash` → `google/gemini-3.5-flash` → `google/gemini-3.5-flash-lite` | `GEMINI_API_KEY`가 있을 때 (OpenRouter 키가 없으면 `gemini-3.6-flash`가 기본) |
-
-- 무료 한도: Gemini는 모델마다 따로(태평양 시간 자정 초기화, 한도는 [AI Studio](https://aistudio.google.com/rate-limit)에서 확인), OpenRouter 무료 모델은 합쳐서 하루 50회(UTC 자정 초기화)
-- 설정: `.env`의 `OPENROUTER_API_KEY` ([.env.example](.env.example) 참고, 비우면 키 없이 설치만 함)
-- 설정: `.env`의 `GEMINI_API_KEY` (비우면 Gemini 연결 안 함, 대체 모델 없음)
-- Gateway는 작업 스케줄러 `OpenClaw Gateway`로 로그인 시 실행됨
-- 휴대폰 앱(iOS·Android): Gateway는 localhost에만 열어 두고, Tailscale이 tailnet 안에서만 `wss://<이 PC>.<tailnet>.ts.net`으로 중계함 (암호화 연결이라 전체 기능 사용 가능)
-  - 미리 할 일: 이 PC와 휴대폰에 Tailscale 설치·같은 계정 로그인, Tailscale 관리 페이지 DNS에서 HTTPS Certificates 켜기 (안 돼 있으면 이 단계만 건너뜀)
-  - 연결: `openclaw qr`로 QR을 띄우고 앱의 Settings → Gateway에서 스캔
-  - 휴대폰의 Tailscale은 집에서도 항상 켜 둘 것 (앱 주소가 tailnet 이름이라 꺼지면 집 Wi-Fi에서도 연결 안 됨)
-- Home Assistant(ds218plus) 대화 에이전트: Extended OpenAI Conversation이 `https://<이 PC>.<tailnet>.ts.net/v1`(OpenAI 호환 엔드포인트)로 접속함
-  - API Key는 Gateway token(`~\.openclaw\openclaw.json`의 `gateway.auth.token`, OpenClaw 전체 관리자 권한), Completion Model은 `openclaw/default`
-  - NAS가 tailnet 이름을 풀지 못해 HA compose의 `extra_hosts`에 이 PC의 tailnet IP를 지정함 ([compose](../ds218plus/projects/home-assistant/compose.yaml))
-- 업데이트: `npm i -g openclaw@latest`
-
-
-### OpenClaw Companion (트레이 앱)
-
-- Setup: [scripts/setup-openclaw-companion.ps1](scripts/setup-openclaw-companion.ps1) (winget `OpenClaw.OpenClawCompanion` 설치, 위 로컬 Gateway에 연결, 트레이 앱의 페어링 요청(operator, node) 승인)
-  - 다시 실행 시: 트레이 앱이 설치돼 있고, 로컬 Gateway 연결이 활성 연결이고, 그 연결의 기기가 operator·node로 페어링돼 있으면 건너뜀
-- 트레이 앱에 이미 있는 다른 Gateway 연결은 그대로 두고, 로컬 연결을 활성 연결로 바꿈 (트레이 앱은 한 번에 Gateway 하나에만 연결됨)
-
-
-### OpenCLI
-
-- Setup: [scripts/setup-opencli.ps1](scripts/setup-opencli.ps1) ([OpenCLI](https://github.com/jackwener/OpenCLI) 공식 권장 Windows 설치인 OpenCLIApp 최신 버전을 사용자 단위로 무인 설치)
-  - 다시 실행 시: `opencli` 명령이 있으면 건너뜀
-- 텔레메트리: 확장 개인정보 문서 기준 애널리틱스·텔레메트리가 없어 끌 것이 없음
-- 웹사이트·앱을 `opencli <사이트> <명령>`으로 다루는 CLI. OpenClaw가 명령으로 실행함 (브라우저를 직접 클릭하는 것보다 모델 호출이 적음)
-- 처음 설치 후 한 번: OpenCLIApp을 열고 System 화면에서 `opencli` 명령을 설치한 뒤 Setup을 다시 실행 (앱이 명령줄 설치 옵션을 제공하지 않음)
-- 크롬 확장: 로그인된 크롬을 쓰는 명령에는 [OpenCLI Browser Bridge](https://chromewebstore.google.com/detail/opencli/ildkmabpimmkaediidaifkhjpohdnifk)가 필요함 (없으면 Setup이 경고만 표시)
-- 에이전트 스킬: 앱이 `~\.agents\skills\opencli-*`에 설치·관리하고, OpenClaw가 이 폴더를 읽음. `opencli-browser` 스킬은 `~\.agents\skills\opencli-browser\SKILL.md`에 있어야 하며, 없으면 `opencli skills add opencli-browser`로 설치
-- 업데이트: OpenCLIApp 트레이 메뉴 (`opencli doctor`의 `npm install -g` 안내는 npm 설치용이라 따르지 않음)
-- 상태 확인: `opencli doctor` (데몬, 확장 연결)
-
-
-### OpenClaw Companion (원격 Gateway 연결)
-
-- Setup: [scripts/setup-openclaw-remote.ps1](scripts/setup-openclaw-remote.ps1) (이 PC에는 Gateway·OpenClaw CLI를 설치하지 않음, winget `OpenClaw.OpenClawCompanion` 설치, 원격 Gateway에 연결, 트레이 앱의 페어링 요청(operator, node)을 Gateway 장비에서 ssh로 승인)
-  - 다시 실행 시: 트레이 앱이 있고, 원격 Gateway 연결이 활성 연결이고 token이 같고, 그 연결의 기기가 Gateway에 operator·node로 페어링돼 있으면 건너뜀
-- 설정: `.env`의 `OPENCLAW_GATEWAY_URL`, `OPENCLAW_GATEWAY_TOKEN`, `OPENCLAW_GATEWAY_SSH` ([.env.example](.env.example) 참고, 하나라도 비우면 건너뜀)
-- Gateway 장비에 비밀번호 없이(ssh 키로) ssh 접속이 돼야 함 (Setup 중 페어링 승인에만 사용)
-- desktop 전체 Setup에서는 실행하지 않음 (desktop은 로컬 Gateway 사용, 다른 Windows 장비의 Setup에서 호출)
-
-
 ### OpenCode
 
 - Setup: [../generic-windows/scripts/setup-opencode.ps1](../generic-windows/scripts/setup-opencode.ps1) (Windows 공통 스크립트, Node.js(winget) 최신, OpenCode CLI(npm `opencode-ai`) 최신, 기본 모델 `opencode/deepseek-v4.1-flash-free`, 실패 시 `opencode-runtime-fallback` 플러그인으로 `opencode/glm-5.3-flash-free` → `opencode/beam-free` 순으로 전환)
@@ -315,32 +260,6 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
 - 업데이트: `npm i -g @openai/codex@latest`
 
 
-### Humanizer 스킬
-
-- Setup: [scripts/setup-humanizer.ps1](scripts/setup-humanizer.ps1) ([blader/humanizer](https://github.com/blader/humanizer) 스킬을 `npx skills`로 전역 설치해 `~\.agents\skills\humanizer`에 두고 Claude Code와 OpenCode에서 `/humanizer`로 사용. OpenCode 단계에서 설치한 Node.js 사용)
-  - 다시 실행 시: `~\.agents\skills\humanizer\SKILL.md`가 있으면 건너뜀
-- 텔레메트리: 스킬 자체는 텔레메트리가 없음. 설치 도구 `npx skills`의 익명 사용 데이터 전송은 `DISABLE_TELEMETRY=1`로 끄고 실행
-- 업데이트: `npx skills update -g`
-
-
-### korean-humanizer 스킬
-
-- Setup: [scripts/setup-korean-humanizer.ps1](scripts/setup-korean-humanizer.ps1) ([NomaDamas/k-skill](https://github.com/NomaDamas/k-skill)의 korean-humanizer 스킬을 `npx skills`로 전역 설치해 `~\.agents\skills\korean-humanizer`에 두고 Claude Code와 OpenCode에서 `/korean-humanizer`로 사용. 한국어 글에서 AI 티가 나는 표현(번역체, AI 상투어 등)을 걷어내는 스킬. OpenCode 단계에서 설치한 Node.js 사용)
-  - 다시 실행 시: `~\.agents\skills\korean-humanizer\SKILL.md`가 있으면 건너뜀
-- 텔레메트리: 스킬 자체는 텔레메트리가 없음. 설치 도구 `npx skills`의 익명 사용 데이터 전송은 `DISABLE_TELEMETRY=1`로 끄고 실행
-- 업데이트: `npx skills update -g`
-
-
-### Reason Network
-
-- Setup: [scripts/setup-reason-network.ps1](scripts/setup-reason-network.ps1) (Reason CLI를 사용자 단위로 설치하고 `reason network`를 실행해 브라우저에서 로그인·네트워크 생성/참여. 설치된 에이전트에 Reason Network MCP를 등록)
-  - Reason CLI가 직접 등록하는 에이전트: Claude Code, Codex, Cursor, Gemini CLI, Copilot CLI, OpenCode, Pi
-  - 이 스크립트가 등록하는 에이전트: Kilo Code(`~\.config\kilo\kilo.jsonc`의 `mcp`), Cline CLI(`~\.cline\data\settings\cline_mcp_settings.json`의 `mcpServers`), OpenClaw(`openclaw mcp add`로 `~\.openclaw\openclaw.json`의 `mcp.servers`). 설치되지 않은 에이전트는 건너뜀
-  - 다시 실행 시: 설치·로그인은 `reason.exe`가 있고 `~\.reason\network`가 있으며 계정이 로그인 상태면 건너뜀 (`reason logout` 후에는 재실행됨). 사용자 PATH에 `Reason\bin`이 빠졌으면 그 부분도 고치고, 에이전트 MCP 등록은 매번 확인해 빠진 항목만 추가하고, `REASON_NETWORK_AGENT`가 없는 예전 항목은 갱신함
-- 텔레메트리: Reason CLI가 일일 사용량 집계를 기본으로 보고함. 사용자 환경 변수 `DO_NOT_TRACK=1`로 집계가 로컬에만 남게 함
-  - 첫 실행 시 브라우저 로그인이 필요함. 로그인하지 않으면 sign-in 링크가 출력되고 완료될 때까지 대기함
-  - NO_PROXY 등 상속된 프록시 환경 변수는 이 단계에서만 해제함
-  - 업데이트: Reason Network의 백그라운드 프로세스가 약 하루에 한 번 CLI를 자동 업데이트함
 
 ### Bitwarden CLI
 
@@ -359,6 +278,48 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
 - 키 준비: Vaultwarden에 `Tailscale Auth Key`라는 항목을 만들고 password 필드에 짧은 만료의 일회용 Tailscale 인증 키를 저장. 사용된 키는 자동 무효화되므로 다시 인증할 때 새 키로 교체
 - 키는 `.env`에 복사하지 않으며, 연결 중 권한 제한 임시 파일로만 전달하고 삭제
 - 대화형 터미널이 필요해 비대화형 실행은 건너뜀
+
+
+### OpenClaw (로컬 Gateway)
+
+- Setup: [scripts/setup-openclaw-gateway.ps1](scripts/setup-openclaw-gateway.ps1) (Node.js(winget) 최신, OpenClaw CLI(npm) 최신, 이 PC에서만 접속되는 Gateway `ws://localhost:18789`를 token 인증으로 설치, 무료 기본 모델과 대체 모델 설정, 휴대폰 앱용 Tailscale Serve, OpenAI 호환 HTTP 엔드포인트)
+  - 다시 실행 시: `openclaw` 명령이 있고, 작업 스케줄러에 `OpenClaw Gateway`가 있고, `gateway.bind=loopback`이고, 기본 모델·대체 모델 목록이 아래 표와 같고, `.env`에 키가 있으면 OpenRouter·Gemini 키도 등록돼 있고, Tailscale을 쓸 수 있으면 `gateway.tailscale.mode=serve`이고, `gateway.http.endpoints.chatCompletions.enabled=true`일 때 건너뜀. `openclaw` 명령이 있으면 Node.js·CLI 설치(업데이트) 없이 빠진 설정만 적용
+- 텔레메트리: 익명 기능 통계는 기본 꺼짐(opt-in)이라 끌 것이 없음. 일일 업데이트 확인 요청은 기본으로 나감
+- 모델: 무료 사용량이 다 되거나(429) 과부하면 다음 모델로 자동 전환
+
+| 순서 | 모델 | 조건 |
+| --- | --- | --- |
+| 기본 | `openrouter/openrouter/free` | `OPENROUTER_API_KEY`가 있거나 두 키가 모두 없을 때 |
+| 대체 | `google/gemini-3.6-flash` → `google/gemini-3.5-flash` → `google/gemini-3.5-flash-lite` | `GEMINI_API_KEY`가 있을 때 (OpenRouter 키가 없으면 `gemini-3.6-flash`가 기본) |
+
+- 무료 한도: Gemini는 모델마다 따로(태평양 시간 자정 초기화, 한도는 [AI Studio](https://aistudio.google.com/rate-limit)에서 확인), OpenRouter 무료 모델은 합쳐서 하루 50회(UTC 자정 초기화)
+- 설정: `.env`의 `OPENROUTER_API_KEY` ([.env.example](.env.example) 참고, 비우면 키 없이 설치만 함)
+- 설정: `.env`의 `GEMINI_API_KEY` (비우면 Gemini 연결 안 함, 대체 모델 없음)
+- Gateway는 작업 스케줄러 `OpenClaw Gateway`로 로그인 시 실행됨
+- 휴대폰 앱(iOS·Android): Gateway는 localhost에만 열어 두고, Tailscale이 tailnet 안에서만 `wss://<이 PC>.<tailnet>.ts.net`으로 중계함 (암호화 연결이라 전체 기능 사용 가능)
+  - 미리 할 일: 이 PC와 휴대폰에 Tailscale 설치·같은 계정 로그인, Tailscale 관리 페이지 DNS에서 HTTPS Certificates 켜기 (안 돼 있으면 이 단계만 건너뜀)
+  - 연결: `openclaw qr`로 QR을 띄우고 앱의 Settings → Gateway에서 스캔
+  - 휴대폰의 Tailscale은 집에서도 항상 켜 둘 것 (앱 주소가 tailnet 이름이라 꺼지면 집 Wi-Fi에서도 연결 안 됨)
+- Home Assistant(ds218plus) 대화 에이전트: Extended OpenAI Conversation이 `https://<이 PC>.<tailnet>.ts.net/v1`(OpenAI 호환 엔드포인트)로 접속함
+  - API Key는 Gateway token(`~\.openclaw\openclaw.json`의 `gateway.auth.token`, OpenClaw 전체 관리자 권한), Completion Model은 `openclaw/default`
+  - NAS가 tailnet 이름을 풀지 못해 HA compose의 `extra_hosts`에 이 PC의 tailnet IP를 지정함 ([compose](../ds218plus/projects/home-assistant/compose.yaml))
+- 업데이트: `npm i -g openclaw@latest`
+
+
+### OpenClaw Companion (트레이 앱)
+
+- Setup: [scripts/setup-openclaw-companion.ps1](scripts/setup-openclaw-companion.ps1) (winget `OpenClaw.OpenClawCompanion` 설치, 위 로컬 Gateway에 연결, 트레이 앱의 페어링 요청(operator, node) 승인)
+  - 다시 실행 시: 트레이 앱이 설치돼 있고, 로컬 Gateway 연결이 활성 연결이고, 그 연결의 기기가 operator·node로 페어링돼 있으면 건너뜀
+- 트레이 앱에 이미 있는 다른 Gateway 연결은 그대로 두고, 로컬 연결을 활성 연결로 바꿈 (트레이 앱은 한 번에 Gateway 하나에만 연결됨)
+
+
+### OpenClaw Companion (원격 Gateway 연결)
+
+- Setup: [scripts/setup-openclaw-remote.ps1](scripts/setup-openclaw-remote.ps1) (이 PC에는 Gateway·OpenClaw CLI를 설치하지 않음, winget `OpenClaw.OpenClawCompanion` 설치, 원격 Gateway에 연결, 트레이 앱의 페어링 요청(operator, node)을 Gateway 장비에서 ssh로 승인)
+  - 다시 실행 시: 트레이 앱이 있고, 원격 Gateway 연결이 활성 연결이고 token이 같고, 그 연결의 기기가 Gateway에 operator·node로 페어링돼 있으면 건너뜀
+- 설정: `.env`의 `OPENCLAW_GATEWAY_URL`, `OPENCLAW_GATEWAY_TOKEN`, `OPENCLAW_GATEWAY_SSH` ([.env.example](.env.example) 참고, 하나라도 비우면 건너뜀)
+- Gateway 장비에 비밀번호 없이(ssh 키로) ssh 접속이 돼야 함 (Setup 중 페어링 승인에만 사용)
+- desktop 전체 Setup에서는 실행하지 않음 (desktop은 로컬 Gateway 사용, 다른 Windows 장비의 Setup에서 호출)
 
 
 ### AI 에이전트 공통 규칙 연결
@@ -407,6 +368,22 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
 
 - 애드온 등록 대상은 [AGENTS.md](AGENTS.md)의 정본 표를 따르고, 감지는 설정 폴더가 아니라 실행 파일 존재 기준입니다. 설정 폴더만 있고 실행 파일이 없으면 등록을 건너뛰고 경고를 남깁니다.
 
+### Humanizer 스킬
+
+- Setup: [scripts/setup-humanizer.ps1](scripts/setup-humanizer.ps1) ([blader/humanizer](https://github.com/blader/humanizer) 스킬을 `npx skills`로 전역 설치해 `~\.agents\skills\humanizer`에 두고 Claude Code와 OpenCode에서 `/humanizer`로 사용. OpenCode 단계에서 설치한 Node.js 사용)
+  - 다시 실행 시: `~\.agents\skills\humanizer\SKILL.md`가 있으면 건너뜀
+- 텔레메트리: 스킬 자체는 텔레메트리가 없음. 설치 도구 `npx skills`의 익명 사용 데이터 전송은 `DISABLE_TELEMETRY=1`로 끄고 실행
+- 업데이트: `npx skills update -g`
+
+
+### korean-humanizer 스킬
+
+- Setup: [scripts/setup-korean-humanizer.ps1](scripts/setup-korean-humanizer.ps1) ([NomaDamas/k-skill](https://github.com/NomaDamas/k-skill)의 korean-humanizer 스킬을 `npx skills`로 전역 설치해 `~\.agents\skills\korean-humanizer`에 두고 Claude Code와 OpenCode에서 `/korean-humanizer`로 사용. 한국어 글에서 AI 티가 나는 표현(번역체, AI 상투어 등)을 걷어내는 스킬. OpenCode 단계에서 설치한 Node.js 사용)
+  - 다시 실행 시: `~\.agents\skills\korean-humanizer\SKILL.md`가 있으면 건너뜀
+- 텔레메트리: 스킬 자체는 텔레메트리가 없음. 설치 도구 `npx skills`의 익명 사용 데이터 전송은 `DISABLE_TELEMETRY=1`로 끄고 실행
+- 업데이트: `npx skills update -g`
+
+
 ### Superpowers
 
 - Setup: [scripts/setup-superpowers.ps1](scripts/setup-superpowers.ps1) ([Superpowers](https://github.com/obra/superpowers) 스킬·플러그인을 설치된 에이전트에 맞는 방식으로 설치)
@@ -448,6 +425,17 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
 - 코드베이스를 분석해 훅·스킬·MCP 서버·서브에이전트·슬래시 명령 자동화를 추천하는 읽기 전용 스킬. Claude Code 전용
 - 사용: Claude Code에서 프로젝트 자동화 추천을 요청
 
+
+### Reason Network
+
+- Setup: [scripts/setup-reason-network.ps1](scripts/setup-reason-network.ps1) (Reason CLI를 사용자 단위로 설치하고 `reason network`를 실행해 브라우저에서 로그인·네트워크 생성/참여. 설치된 에이전트에 Reason Network MCP를 등록)
+  - Reason CLI가 직접 등록하는 에이전트: Claude Code, Codex, Cursor, Gemini CLI, Copilot CLI, OpenCode, Pi
+  - 이 스크립트가 등록하는 에이전트: Kilo Code(`~\.config\kilo\kilo.jsonc`의 `mcp`), Cline CLI(`~\.cline\data\settings\cline_mcp_settings.json`의 `mcpServers`), OpenClaw(`openclaw mcp add`로 `~\.openclaw\openclaw.json`의 `mcp.servers`). 설치되지 않은 에이전트는 건너뜀
+  - 다시 실행 시: 설치·로그인은 `reason.exe`가 있고 `~\.reason\network`가 있으며 계정이 로그인 상태면 건너뜀 (`reason logout` 후에는 재실행됨). 사용자 PATH에 `Reason\bin`이 빠졌으면 그 부분도 고치고, 에이전트 MCP 등록은 매번 확인해 빠진 항목만 추가하고, `REASON_NETWORK_AGENT`가 없는 예전 항목은 갱신함
+- 텔레메트리: Reason CLI가 일일 사용량 집계를 기본으로 보고함. 사용자 환경 변수 `DO_NOT_TRACK=1`로 집계가 로컬에만 남게 함
+  - 첫 실행 시 브라우저 로그인이 필요함. 로그인하지 않으면 sign-in 링크가 출력되고 완료될 때까지 대기함
+  - NO_PROXY 등 상속된 프록시 환경 변수는 이 단계에서만 해제함
+  - 업데이트: Reason Network의 백그라운드 프로세스가 약 하루에 한 번 CLI를 자동 업데이트함
 
 ### Chrome DevTools MCP
 
@@ -514,6 +502,29 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
 - 업데이트: 앱은 자체 업데이트, 스킬은 이 단계를 다시 실행
 
 
+### OpenCLI
+
+- Setup: [scripts/setup-opencli.ps1](scripts/setup-opencli.ps1) ([OpenCLI](https://github.com/jackwener/OpenCLI) 공식 권장 Windows 설치인 OpenCLIApp 최신 버전을 사용자 단위로 무인 설치)
+  - 다시 실행 시: `opencli` 명령이 있으면 건너뜀
+- 텔레메트리: 확장 개인정보 문서 기준 애널리틱스·텔레메트리가 없어 끌 것이 없음
+- 웹사이트·앱을 `opencli <사이트> <명령>`으로 다루는 CLI. OpenClaw가 명령으로 실행함 (브라우저를 직접 클릭하는 것보다 모델 호출이 적음)
+- 처음 설치 후 한 번: OpenCLIApp을 열고 System 화면에서 `opencli` 명령을 설치한 뒤 Setup을 다시 실행 (앱이 명령줄 설치 옵션을 제공하지 않음)
+- 크롬 확장: 로그인된 크롬을 쓰는 명령에는 [OpenCLI Browser Bridge](https://chromewebstore.google.com/detail/opencli/ildkmabpimmkaediidaifkhjpohdnifk)가 필요함 (없으면 Setup이 경고만 표시)
+- 에이전트 스킬: 앱이 `~\.agents\skills\opencli-*`에 설치·관리하고, OpenClaw가 이 폴더를 읽음. `opencli-browser` 스킬은 `~\.agents\skills\opencli-browser\SKILL.md`에 있어야 하며, 없으면 `opencli skills add opencli-browser`로 설치
+- 업데이트: OpenCLIApp 트레이 메뉴 (`opencli doctor`의 `npm install -g` 안내는 npm 설치용이라 따르지 않음)
+- 상태 확인: `opencli doctor` (데몬, 확장 연결)
+
+
+### agent-browser
+
+- Setup: [scripts/setup-agent-browser.ps1](scripts/setup-agent-browser.ps1) (Vercel Labs의 브라우저 자동화 CLI와 에이전트 스킬 설치. 에이전트 설치가 끝난 뒤 실행)
+  - CLI: `npm install -g agent-browser@latest`, 이어서 `agent-browser install`로 Chrome for Testing 다운로드 (이미 받았으면 건너뜀). Node.js가 없으면 실패로 안내 (setup-opencode 먼저 실행)
+  - 스킬: OpenCode·Kilo가 같이 읽는 `~\.agents\skills`와 OpenClaw `~\.openclaw\skills`에 `npx skills add vercel-labs/agent-browser`로 설치. Claude Code는 플러그인 `agent-browser@agent-browser`로 설치
+  - 다시 실행 시: CLI와 각 에이전트의 스킬이 모두 있으면 건너뜀. 빠진 것만 설치
+- 텔레메트리: 텔레메트리가 없어 끌 것이 없음
+  - 업데이트: `npm i -g agent-browser@latest` 후 `agent-browser install`, 스킬은 `npx skills update -g`, Claude Code는 `claude plugin update agent-browser@agent-browser`
+
+
 ### Codyssey 프록시
 
 - Setup: [scripts/setup-codyssey-proxy.ps1](scripts/setup-codyssey-proxy.ps1) (Codyssey 게이트웨이 앞단의 통합 프록시, `~/.codyssey-proxy/`에 설치)
@@ -540,16 +551,6 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
   - `docker compose up -d`로 컨테이너 실행 후 `http://localhost:3001/api/ping` 준비 대기
   - 재실행 시: 이미 실행 중이면 건너뜀
   - 설치 후 수동 작업: 첫 계정 생성, 프로바이더 키 추가, 통합 키 복사, `FREELLMAPI_API_KEY` 설정, `npx freellmapi setup-claude --url http://localhost:3001 --dry-run` 확인 후 적용
-
-### agent-browser
-
-- Setup: [scripts/setup-agent-browser.ps1](scripts/setup-agent-browser.ps1) (Vercel Labs의 브라우저 자동화 CLI와 에이전트 스킬 설치. 에이전트 설치가 끝난 뒤 실행)
-  - CLI: `npm install -g agent-browser@latest`, 이어서 `agent-browser install`로 Chrome for Testing 다운로드 (이미 받았으면 건너뜀). Node.js가 없으면 실패로 안내 (setup-opencode 먼저 실행)
-  - 스킬: OpenCode·Kilo가 같이 읽는 `~\.agents\skills`와 OpenClaw `~\.openclaw\skills`에 `npx skills add vercel-labs/agent-browser`로 설치. Claude Code는 플러그인 `agent-browser@agent-browser`로 설치
-  - 다시 실행 시: CLI와 각 에이전트의 스킬이 모두 있으면 건너뜀. 빠진 것만 설치
-- 텔레메트리: 텔레메트리가 없어 끌 것이 없음
-  - 업데이트: `npm i -g agent-browser@latest` 후 `agent-browser install`, 스킬은 `npx skills update -g`, Claude Code는 `claude plugin update agent-browser@agent-browser`
-
 
 ### 텔레그램 알림
 
