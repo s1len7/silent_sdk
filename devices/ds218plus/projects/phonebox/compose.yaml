@@ -1,0 +1,43 @@
+services:
+  phonebox:
+    # Linux 에이전트는 glibc가 필요해 Debian을 씀 (공식 QNAP 문서 방식)
+    image: debian:bookworm-slim
+    container_name: phonebox
+    # 폰 Wi-Fi 포트 8766은 NAS 주소 그대로, 설정 페이지 8765는 NAS 안에서만 열림
+    network_mode: host
+    restart: unless-stopped
+    volumes:
+      # 부모 폴더를 붙임: setup.sh가 설치 중 app을 app.old로 바꿈
+      - ./home/phonebox/.local/share/PhoneBox:/home/phonebox/.local/share/PhoneBox
+      - ./home/phonebox/.config/PhoneBox:/home/phonebox/.config/PhoneBox
+    command:
+      - /bin/bash
+      - -lc
+      - |
+        set -e
+        if ! command -v curl >/dev/null || ! command -v unzip >/dev/null; then
+          export DEBIAN_FRONTEND=noninteractive
+          apt-get update
+          apt-get install -y --no-install-recommends curl ca-certificates unzip
+        fi
+        # setup.sh는 root 실행을 거부해 phonebox 사용자로 설치·실행함
+        id -u phonebox >/dev/null 2>&1 || useradd -m -s /bin/bash phonebox
+        mkdir -p /home/phonebox/.local/share/PhoneBox /home/phonebox/.config/PhoneBox
+        chown -R phonebox:phonebox /home/phonebox
+        BIN=/home/phonebox/.local/share/PhoneBox/app/PhoneBoxAgent
+        if [ ! -x "$$BIN" ]; then
+          su - phonebox -c 'curl -fsSL https://raw.githubusercontent.com/ersinkoc/phonebox/main/setup.sh | bash -s -- --yes --no-phone --no-autostart --no-extras --no-start --version 0.11.6'
+        fi
+        if [ ! -x "$$BIN" ]; then
+          echo "PhoneBoxAgent was not installed in /home/phonebox/.local/share/PhoneBox/app; see the setup output above." >&2
+          exit 1
+        fi
+        exec su - phonebox -c "exec $$BIN"
+  phonebox-proxy:
+    # 설정 페이지(비밀번호 없음)를 내부망 주소에만 열어 주는 프록시
+    image: nginx:stable-alpine
+    container_name: phonebox-proxy
+    network_mode: host
+    restart: unless-stopped
+    volumes:
+      - ./proxy/etc/nginx/conf.d/default.conf:/etc/nginx/conf.d/default.conf:ro
