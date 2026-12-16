@@ -43,7 +43,7 @@ if ($codexPath) {
 
 $npm = (Get-Command npm.cmd -ErrorAction SilentlyContinue).Source
 if (-not $npm) {
-    throw 'npm not found. Run scripts/setup-opencode.ps1 first to install Node.js'
+    throw 'npm not found. Run setup-nodejs.ps1 first to install Node.js'
 }
 
 Write-Host 'Installing the Codex CLI (npm @openai/codex)'

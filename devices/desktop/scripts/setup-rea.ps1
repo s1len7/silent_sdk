@@ -44,7 +44,7 @@ $reaPath = Get-ReaPath
 if (-not $reaPath) {
     $npm = (Get-Command npm.cmd -ErrorAction SilentlyContinue).Source
     if (-not $npm) {
-        throw 'npm not found. Run setup-opencode.ps1 first to install Node.js'
+        throw 'npm not found. Run setup-nodejs.ps1 first to install Node.js'
     }
     Write-Host 'Installing REA (npm rea-agents)'
     $installLog = Join-Path $logDir 'rea-install.log'

@@ -83,6 +83,10 @@ irm https://get.activated.win | iex
   - 다시 실행 시: `winget --version`이 실행되면 건너뜀
 
 
+### Node.js
+- Setup: [generic-windows/scripts/setup-nodejs.ps1](../generic-windows/scripts/setup-nodejs.ps1) (Windows 공통 스크립트, winget `OpenJS.NodeJS`로 Node.js 22 이상을 설치하고 PATH에 등록. WinGet 단계 다음에 실행)
+  - 다시 실행 시: Node.js 22 이상이고 `npm`이 실행되며 `npx.cmd`가 있고 PATH 등록이 모두 있으면 건너뜀. 설치 상태나 버전이 부족하면 설치·업그레이드하고, PATH가 빠졌으면 복구
+
 ### Microsoft PC Manager
 
 - Setup: [desktop/scripts/setup-pcmanager.ps1](../desktop/scripts/setup-pcmanager.ps1) (winget으로 Store 앱 설치, winget은 위 WinGet 단계에서 준비)

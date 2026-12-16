@@ -190,7 +190,7 @@ function Install-ClawHub {
     $clawhub = Get-CommandPath 'clawhub'
     if ($clawhub) { return $clawhub }
     $npm = Get-CommandPath 'npm'
-    if (-not $npm) { throw 'npm not found. Run setup-opencode.ps1 first to install Node.js' }
+    if (-not $npm) { throw 'npm not found. Run setup-nodejs.ps1 first to install Node.js' }
     $code = Invoke-Logged $npm @('install', '-g', 'clawhub@latest', '--loglevel', 'error', '--logs-dir', $logDir)
     Assert-ExitCode $code 'npm install clawhub'
     $clawhub = Get-CommandPath 'clawhub'

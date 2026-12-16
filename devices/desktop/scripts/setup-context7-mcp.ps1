@@ -108,7 +108,7 @@ function Add-KiloEntry {
     # Node parses the config because ConvertFrom-Json rejects the duplicate
     # case-insensitive permission keys Kilo writes into kilo.jsonc
     $node = Get-CommandPath 'node'
-    if (-not $node) { throw 'node not found. Run setup-opencode.ps1 first to install Node.js' }
+    if (-not $node) { throw 'node not found. Run setup-nodejs.ps1 first to install Node.js' }
     New-Item -ItemType Directory -Force (Split-Path $kiloConfig) | Out-Null
     $scriptFile = [IO.Path]::Combine($env:TEMP, 'add-kilo-mcp.js')
     $js = @'
@@ -133,7 +133,7 @@ fs.writeFileSync(configPath, JSON.stringify(config, null, 2) + String.fromCharCo
 }
 
 $npx = Get-CommandPath 'npx'
-if (-not $npx) { throw 'npx not found. Run setup-opencode.ps1 first to install Node.js' }
+if (-not $npx) { throw 'npx not found. Run setup-nodejs.ps1 first to install Node.js' }
 
 # Claude Code
 $claudeHome = "$HOME\.claude"

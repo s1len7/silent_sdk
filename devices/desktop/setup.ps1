@@ -89,7 +89,7 @@ $logDir = Start-SetupLog $dir 'desktop' $stamp $bootstrapLog
 
 # Setup steps: a failed step is logged and the next one still runs
 $s = "$dir\devices\desktop\scripts"
-# Shared modules used by every Windows device (winget/git/vscode/opencode) live in generic-windows
+# Shared modules used by every Windows device (winget/git/vscode/nodejs/opencode) live in generic-windows
 $g = "$dir\devices\generic-windows\scripts"
 $results = @()
 # Hostname first: it asks for the new name, so the rest runs without waiting for input
@@ -117,8 +117,13 @@ $results += Invoke-Step 'cursor'       { & "$s\setup-cursor.ps1" }
 $results += Invoke-Step 'cursor-extensions' { & "$s\setup-cursor-extensions.ps1" }
 $results += Invoke-Step 'cursor-settings' { & "$s\setup-cursor-settings.ps1" }
 $results += Invoke-Step 'docker'       { & "$s\setup-docker.ps1" }
+# Node.js right after Docker: the Bitwarden CLI and the npm-based agents need Node.js 22+
+$results += Invoke-Step 'nodejs'       { & "$g\setup-nodejs.ps1" }
+# Bitwarden before Tailscale (the auth key comes from Vaultwarden), and Tailscale before
+# OpenClaw so the Gateway step can set up Tailscale Serve on the first run
+$results += Invoke-Step 'bitwarden-cli' { & "$s\setup-bitwarden-cli.ps1" }
+# Agents after Node.js, which the npm-based agents and add-ons need
 $results += Invoke-Step 'opencode'     { & "$g\setup-opencode.ps1" }
-# After OpenCode, which installs Node.js (Kilo and the Bitwarden CLI are npm packages)
 $results += Invoke-Step 'kilo-cli'     { & "$s\setup-kilo-cli.ps1" }
 $results += Invoke-Step 'gemini-cli'   { & "$s\setup-gemini-cli.ps1" }
 $results += Invoke-Step 'cline-cli'    { & "$s\setup-cline-cli.ps1" }
@@ -127,9 +132,7 @@ $results += Invoke-Step 'freebuff-cli' { & "$s\setup-freebuff-cli.ps1" }
 $results += Invoke-Step 'hermes-agent' { & "$s\setup-hermes-agent.ps1" }
 $results += Invoke-Step 'junie-cli'    { & "$s\setup-junie-cli.ps1" }
 $results += Invoke-Step 'kiro-cli'     { & "$s\setup-kiro-cli.ps1" }
-# Node.js / npm tools (Kilo step installed Node.js)
 $results += Invoke-Step 'codex-cli'    { & "$s\setup-codex-cli.ps1" }
-$results += Invoke-Step 'bitwarden-cli' { & "$s\setup-bitwarden-cli.ps1" }
 # Tailscale connects to the tailnet with a one-off key from Vaultwarden (needs bw configured)
 $results += Invoke-Step 'tailscale'    { & "$s\setup-tailscale.ps1" }
 $results += Invoke-Step 'openclaw-gateway' { & "$s\setup-openclaw-gateway.ps1" }
