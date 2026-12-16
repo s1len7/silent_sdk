@@ -30,7 +30,7 @@ if (-not $dockerCmd) {
 $docker = if ($dockerCmd -is [string]) { $dockerCmd } else { $dockerCmd.Source }
 
 $daemonOk = $false
-try { & $docker info *> $null; if ($LASTEXITCODE -eq 0) { $daemonOk = $true } } catch { }
+try { & $docker info *> $null; if ($LASTEXITCODE -eq 0) { $daemonOk = $true } } catch { Write-Verbose 'Docker daemon check failed; treating the daemon as not running.' }
 if (-not $daemonOk) {
     $desktopExe = "$env:ProgramFiles\Docker\Docker\Docker Desktop.exe"
     if (Test-Path $desktopExe) {
@@ -38,7 +38,7 @@ if (-not $daemonOk) {
         Start-Process $desktopExe -WindowStyle Hidden | Out-Null
         for ($i = 0; $i -lt 30; $i++) {
             Start-Sleep -Seconds 2
-            try { & $docker info *> $null; if ($LASTEXITCODE -eq 0) { $daemonOk = $true; break } } catch { }
+            try { & $docker info *> $null; if ($LASTEXITCODE -eq 0) { $daemonOk = $true; break } } catch { Write-Verbose 'Docker daemon is not ready yet; retrying.' }
         }
     }
 }

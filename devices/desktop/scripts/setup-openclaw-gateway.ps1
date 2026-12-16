@@ -89,7 +89,7 @@ function Get-TailscaleDomain {
     try {
         $status = (& tailscale status --json 2>$null) -join "`n" | ConvertFrom-Json
         if ($status.BackendState -eq 'Running' -and $status.CertDomains) { return @($status.CertDomains)[0] }
-    } catch { }
+    } catch { Write-Verbose 'Tailscale status lookup failed; treating Serve as unavailable.' }
     ''
 }
 # True when Serve is on, or when Tailscale cannot serve yet (nothing to do until it can)

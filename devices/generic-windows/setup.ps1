@@ -31,14 +31,14 @@ if ($Cleanup) {
         Get-ChildItem -Path $HOME -Directory -Force -ErrorAction SilentlyContinue | Where-Object { $_.Name -match '^silent_sdk' -and $_.FullName -ne $dir } | ForEach-Object {
             $targets += $_.FullName
         }
-    } catch {}
+    } catch { Write-Warning "Could not scan the home folder for old silent_sdk folders: $($_.Exception.Message)" }
 
     # Bootstrap/temp logs related to this setup
     try {
         Get-ChildItem -Path $env:TEMP -Force -ErrorAction SilentlyContinue | Where-Object { $_.Name -match 'silent_sdk.*generic-windows' } | ForEach-Object {
             $targets += $_.FullName
         }
-    } catch {}
+    } catch { Write-Warning "Could not scan the temp folder for setup logs: $($_.Exception.Message)" }
 
     # Browser logout: remove only login data (cookies, sessions, saved passwords, account tokens,
     # site storage) from each profile; bookmarks, history and extensions are the PC owner's data and are kept
