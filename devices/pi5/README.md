@@ -1,5 +1,7 @@
 # pi5
 
+> 사용 중단: 장비를 처분해 더 이상 사용하지 않습니다. 참고용으로만 남겨 둡니다.
+
 - 제조사: [Raspberry Pi Ltd](https://www.raspberrypi.com/)
 - 모델명: [Raspberry Pi 5](https://www.raspberrypi.com/products/raspberry-pi-5/), RAM 8GB 모델
   - [제품 사양서(Product Brief)](https://datasheets.raspberrypi.com/rpi5/raspberry-pi-5-product-brief.pdf)
