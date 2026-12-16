@@ -143,7 +143,7 @@
   - `@경로` 불러오기는 Claude Code·Gemini CLI 전용 문법이므로 AGENTS.md에는 쓰지 않을 것
 - CLAUDE.md(Claude Code용)와 GEMINI.md(Gemini CLI용)에는 불러오기만 두고, 두 파일의 내용을 같게 유지할 것: 자기 폴더의 `@./AGENTS.md`와, 그 AGENTS.md가 따르라고 한 상위·형제 AGENTS.md (루트 AGENTS.md는 루트 CLAUDE.md·GEMINI.md로 항상 읽히므로 제외)
 - 줄바꿈은 .gitattributes를 따름 (`.sh`는 LF, `.ps1`은 CRLF)
-- AI 에이전트 스킬은 특정 에이전트에 묶지 말고 저장소 `.agents/skills/<이름>/SKILL.md`에 원본을 둘 것 (OpenCode·Codex·Gemini CLI가 저장소에서 바로 읽는 공통 위치)
+- AI 에이전트 스킬은 특정 에이전트에 묶지 말고 저장소 `.agents/skills/<이름>/SKILL.md`에 원본을 둘 것 (Codex·OpenCode·Kilo·Gemini CLI·Antigravity·Kiro CLI 3.7.1 이상·Junie(신뢰한 프로젝트)가 저장소에서 바로 읽는 공통 위치)
   - .claude/는 git에 올리지 않으므로 Claude Code 링크는 이 PC에만 있음. .agents/는 git에 추적됨. 스킬을 쓰는 스크립트는 폴더가 없어도 실패하지 않게 할 것
   - Claude Code는 `.claude/skills`만 읽으므로 이 경로는 `.agents/skills`를 가리키는 링크(junction)로 둘 것 (실제 폴더를 만들지 않음)
   - frontmatter에 `name`(폴더 이름과 같게, 영문 소문자·숫자·하이픈)과 `description`을 넣고, 본문은 한글로 쓸 것
@@ -155,6 +155,8 @@
   - `description`은 쓰는 작업을 좁고 구체적으로 적을 것 (넓으면 상관없는 작업에서도 본문을 불러와 토큰이 낭비됨)
   - 저장소 밖에서 일하는 에이전트(예: OpenClaw)에는 장비 setup이 그 에이전트의 스킬 폴더로 복사함
   - 새 에이전트를 쓰게 되면 그 에이전트가 지침서·스킬을 읽는 위치를 공식 문서로 확인하고, 저장소 스킬을 못 읽으면 복사 대상에 추가할 것
+- 에이전트 지침·스킬·서브에이전트·MCP 등록 구조를 바꾸거나 새 에이전트를 추가할 때는 [AI 에이전트 워크스페이스 문서 구조](docs/silent-sdk-agent-workspace-structure.md)를 먼저 읽고, 바뀐 구조를 그 문서에도 반영할 것
+- 공통 규칙 사본을 `.claude/` 같은 에이전트 전용 폴더에 만들지 말 것
 
 
 - AI 에이전트 애드온: 에이전트 설치 모듈과 애드온 모듈을 나눌 것. 애드온은 모듈별 스크립트로 분리해 설치된 에이전트 전체에 등록할 것 (스킬·플러그인: `setup-superpowers`, `setup-ponytail`, `setup-anthropic-skills`, MCP: `setup-chrome-devtools-mcp`, `setup-rea`. 장비에 따라 이름 표기는 플랫폼 규칙을 따름)

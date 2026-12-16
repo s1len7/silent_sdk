@@ -42,8 +42,8 @@ silent_sdk/
 ├─ tools/            장비에 묶이지 않는 도구
 │  └─ codyssey-cli/  Codyssey Public API 명령줄 도구 ([README](tools/codyssey-cli/README.md))
 ├─ .vscode/          VS Code 워크스페이스 설정 (이 저장소를 열 때만 적용)
-├─ .agents/skills/   AI 에이전트 공통 스킬 (git 추적, OpenCode·Codex·Gemini CLI가 읽음, Claude Code는 `.claude/skills` 링크로 읽음, OpenClaw에는 desktop setup이 복사)
-├─ docs/             설계·계획 문서 (superpowers specs/plans)
+├─ .agents/skills/   AI 에이전트 공통 스킬 (git 추적, Codex·OpenCode·Kilo·Gemini CLI·Antigravity·Kiro CLI 3.7.1 이상·Junie(신뢰한 프로젝트)가 읽음, Claude Code는 `.claude/skills` 링크로 읽음, OpenClaw에는 desktop setup이 복사)
+├─ docs/             설계·계획·에이전트 구조 문서
 ├─ logs/             설치 로그 (git에는 올라가지 않음)
 ├─ AGENTS.md         작성 원칙 (장비 공통)
 ├─ CLAUDE.md         AGENTS.md를 불러옴 (`@./AGENTS.md`)
@@ -128,7 +128,6 @@ curl -fsSL https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/imac
 | `.env` | `.env.example`이 있는 장비·프로젝트 폴더 | API 키, token, 비밀번호 | `.env.example`을 복사해 값을 채움 |
 | `~/.ssh/` | 각 PC 사용자 폴더 | 접속 키, 장비별 접속 설정(`config`), `known_hosts` | 직접 백업 (개인 키 포함) |
 | `~/.bashrc` | Linux 장비 사용자 폴더 | 셸 환경 | Jetson Nano의 CUDA 경로 줄은 setup이 다시 넣음, 그 밖의 수정은 직접 백업 |
-| `.agents/skills/` | 저장소 (desktop) | AI 에이전트 공통 스킬 원본 | 직접 백업 (`.claude/skills`는 이 폴더를 가리키는 링크) |
 | `.claude/` | 저장소 | Claude Code 로컬 설정 (`settings.local.json`) | 직접 백업 |
 | `~/.openclaw/` | desktop 사용자 폴더 | OpenClaw 설정·대화 기록, 텔레그램 봇 token 파일 | 모델 설정은 setup이 다시 넣음, 텔레그램 연결·token·기록은 직접 백업 |
 | VS Code 사용자 설정 | `%APPDATA%\Code\User\settings.json` | 개인 편집기 설정 | setup은 `telemetry.telemetryLevel`만 넣음, 그 밖의 설정은 직접 백업 또는 VS Code 설정 동기화 |
@@ -139,6 +138,7 @@ curl -fsSL https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/imac
 ## 개발
 
 - 작성 원칙: [AGENTS.md](AGENTS.md) 참고 (장비 전용 규칙은 각 `devices/<장비>/AGENTS.md`, CLAUDE.md·GEMINI.md는 AGENTS.md를 불러오기만 함)
+- AI 에이전트 문서 구조: [docs/silent-sdk-agent-workspace-structure.md](docs/silent-sdk-agent-workspace-structure.md) (에이전트 문서 구조와 로딩 방식, Claude Code `.claude/` 구조를 다른 에이전트와 공통으로 쓸 수 있는 범위)
 - 정적 검사: push와 pull request마다 [.github/workflows/static-checks.yml](.github/workflows/static-checks.yml)이 bash 문법, 줄바꿈, ShellCheck, PSScriptAnalyzer, docker compose 설정을 검사함. 기존 경고는 `.github/static-checks/`의 베이스라인 파일에 있고, 새로 생긴 경고만 실패함. 경고를 고치면 베이스라인 줄도 같이 지울 것
 - VS Code 워크스페이스 설정: [.vscode/settings.json](.vscode/settings.json) (이 저장소를 열 때만 적용되고 사용자 설정보다 우선)
   - 저장할 때 줄 끝 공백 제거, 파일 끝 빈 줄을 하나로 맞춤
