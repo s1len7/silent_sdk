@@ -96,3 +96,32 @@ services:
       - ESPHOME_DASHBOARD_USE_PING=true
     privileged: true  # USB 장치 접근 권한 부여
     network_mode: host # host 모드로 변경
+
+  # HA Assist용 LLM 프록시 (무료 프로바이더 통합, OpenAI 호환 /v1, 대시보드 http://<NAS>:3001)
+  # 기본 포트 3001은 사용자 지정으로 freellmapi가 가지고, uptime-kuma는 33004로 옮김
+  freellmapi:
+    image: ghcr.io/tashfeenahmed/freellmapi:latest
+    container_name: freellmapi
+    restart: unless-stopped
+    ports:
+      - "3001:3001"
+    env_file:
+      - ./freellmapi/.env
+    environment:
+      NODE_ENV: production
+      PORT: 3001
+      TZ: Asia/Seoul
+    volumes:
+      - ./freellmapi/app/server/data:/app/server/data
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:' + (process.env.PORT || 3001) + '/api/ping').then((res) => { if (!res.ok) process.exit(1); }).catch(() => process.exit(1));"
+        ]
+      interval: 30s
+      timeout: 5s
+      start_period: 15s
+      retries: 3

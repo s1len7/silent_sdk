@@ -44,6 +44,7 @@ ssh silent-nas.local 'python3 - list' < devices/ds218plus/scripts/synoproj.py
 | | music-assistant | 음악 스트리밍 | 8095 (host) | |
 | | eclipse-mosquitto | MQTT 브로커 | 1883 | |
 | | esphome | ESP 기기 펌웨어 관리 | 6052 (host) | |
+| | freellmapi | HA Assist용 LLM 프록시 (무료 프로바이더 통합) | 3001 | |
 | homepage | homepage | 서비스 상태판 (내부망 전용) | 33003 | [projects/homepage](projects/homepage/compose.yaml) |
 | metabase | metabase | 데이터 시각화 (b150m-am2 ubuntu-docker VM으로 이전 예정, [이전 방법](../b150m-am2/vm/ubuntu-docker/README.md#nas에서-옮기기)) | 33001 | [projects/metabase](projects/metabase/compose.yaml) |
 | nginx-proxy-manager | nginx-proxy-manager | 리버스 프록시 (NAS 폴더: `ngnix-proxy-manager`) | 8080, 8181, 4443 | [projects/nginx-proxy-manager](projects/nginx-proxy-manager/compose.yaml) |
