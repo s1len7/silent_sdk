@@ -59,7 +59,7 @@ modules=(
     setup_true_tone_off
     setup_night_shift_off
     setup_vscode_auto_update_off
-    setup_discord
+    # setup_discord
     setup_dock_apps
 
     # 2. 공통 전제 (npm/CLI 설치에 필요). Bitwarden은 비밀값이 필요한 모듈보다 먼저
@@ -91,8 +91,6 @@ modules=(
     setup_rea
     setup_graphify
     setup_reason_network
-
-    # 5. 그 밖의 npm 도구와 앱
     setup_humanizer
     setup_korean_humanizer
     setup_opencli
