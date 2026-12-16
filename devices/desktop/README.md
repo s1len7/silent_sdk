@@ -277,6 +277,14 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
 - 업데이트: `hermes update`
 
 
+### Junie CLI
+
+- Setup: [scripts/setup-junie-cli.ps1](scripts/setup-junie-cli.ps1) ([Junie CLI](https://junie.jetbrains.com/)를 공식 설치 스크립트로 `%USERPROFILE%\.local\bin`에 설치하고 사용자 PATH에 추가)
+  - 다시 실행 시: `junie` 명령과 사용자 PATH가 있으면 건너뜀. PATH만 빠졌으면 그 부분만 고침
+- 계정은 설정하지 않음. 첫 실행 때 JetBrains 계정 또는 Junie API 키로 로그인하고, 프로젝트 폴더에서 `junie` 실행. 무료 Lite도 로그인 필요
+- 업데이트: `junie update`
+
+
 ### Kiro CLI
 
 - Setup: [scripts/setup-kiro-cli.ps1](scripts/setup-kiro-cli.ps1) ([Kiro CLI](https://kiro.dev/docs/cli/setup/)를 공식 설치 스크립트로 `%LOCALAPPDATA%\Kiro-Cli`에 설치하고 시스템 PATH에 추가)
