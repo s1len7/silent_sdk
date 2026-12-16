@@ -125,3 +125,23 @@ services:
       timeout: 5s
       start_period: 15s
       retries: 3
+
+  # HA Assist 검색 도구용 메타 검색 (네이버·구글·덕덕고만, HA만 쓰는 localhost 전용)
+  # 기본 포트 8080은 nginx-proxy-manager가 써서 38083, LAN에는 열지 않음
+  searxng:
+    image: searxng/searxng:latest
+    container_name: searxng
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:38083:8080"
+    volumes:
+      - ./searxng/etc/searxng:/etc/searxng
+      - ./searxng/var/cache/searxng:/var/cache/searxng
+    environment:
+      - SEARXNG_BASE_URL=http://127.0.0.1:38083/
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - SETGID
+      - SETUID

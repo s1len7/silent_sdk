@@ -1,0 +1,25 @@
+# NAS의 settings.yml로 복사해 secret_key를 채울 것 (실제 키는 저장소에 넣지 않음)
+use_default_settings:
+  engines:
+    keep_only:
+      - naver
+      - google
+      - duckduckgo
+general:
+  instance_name: searxng
+server:
+  secret_key: ""
+  limiter: false
+  image_proxy: false
+search:
+  default_lang: ko
+  formats:
+    - html
+    - json
+engines:
+  - name: naver
+    disabled: false
+  - name: google
+    disabled: false
+  - name: duckduckgo
+    disabled: false
