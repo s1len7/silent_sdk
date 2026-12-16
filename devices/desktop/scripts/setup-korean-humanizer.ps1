@@ -1,6 +1,6 @@
 # Setup the korean-humanizer skill (NomaDamas/k-skill) for AI agents via npx skills.
 # Installs the skill globally into ~/.agents/skills so Claude Code and OpenCode can use /korean-humanizer.
-# Run as admin, after the OpenCode step installs Node.js.
+# Run as admin, after the Node.js step (setup-nodejs.ps1).
 # Same process as devices/imac-27-2019/scripts/setup_korean_humanizer.sh.
 # Docs: https://github.com/NomaDamas/k-skill
 
@@ -25,7 +25,7 @@ if (Test-Path $skillFile) {
 
 $npx = (Get-Command npx.cmd -ErrorAction SilentlyContinue).Source
 if (-not $npx) {
-    throw 'npx not found. Run scripts/setup-opencode.ps1 first to install Node.js'
+    throw 'npx not found. Run setup-nodejs.ps1 first to install Node.js'
 }
 
 Write-Host 'Installing the korean-humanizer skill (npx skills add NomaDamas/k-skill --skill korean-humanizer -g)'

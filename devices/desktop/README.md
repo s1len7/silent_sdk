@@ -167,9 +167,25 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
   - Docker Engine, CLI, Compose는 Docker Desktop에 포함
 
 
+### Node.js
+
+- Setup: [generic-windows/scripts/setup-nodejs.ps1](../generic-windows/scripts/setup-nodejs.ps1) (Windows 공통 스크립트, winget `OpenJS.NodeJS`로 Node.js 22 이상을 설치하고, `C:\Program Files\nodejs`와 npm 전역 실행 파일 폴더 `%APPDATA%\npm`을 PATH에 등록. 전체 Setup에서 Docker 다음, Bitwarden CLI와 OpenCode보다 먼저 실행)
+  - 다시 실행 시: Node.js 22 이상이고 `npm`이 실행되며 `npx.cmd`가 있고 PATH 등록이 모두 있으면 건너뜀. 설치 상태나 버전이 부족하면 설치·업그레이드하고, PATH가 빠졌으면 복구
+  - PATH 변경은 이미 열린 프로그램에 반영되지 않음. 새 터미널을 열고, VS Code 같은 터미널 부모 프로그램은 재시작
+  - 업데이트: 이 단계를 다시 실행
+
+### Bitwarden CLI
+
+- Setup: [scripts/setup-bitwarden-cli.ps1](scripts/setup-bitwarden-cli.ps1) (공식 `@bitwarden/cli`를 npm으로 설치하고, `.env`의 `VAULTWARDEN_URL`을 Vaultwarden 서버로 설정. 전체 Setup에서 Node.js 다음, OpenCode·에이전트 설치보다 먼저 실행)
+  - 다시 실행 시: `bw`가 설치돼 있고 `.env`의 `VAULTWARDEN_URL`과 `bw config server` 값이 같으면 건너뜀. `.env`가 없으면 예시에서 만들고, `VAULTWARDEN_URL`이 비어 있거나 예시 값이면 URL을 입력할 때까지 SKIP
+  - 설정: `.env`의 `VAULTWARDEN_URL`을 실제 HTTPS 주소로 바꿈. 예시 형식은 [.env.example](.env.example) 참고. `.env`는 Git에서 무시됨
+  - Node.js 22 이상이 필요 (앞선 Node.js 단계에서 설치)
+  - 금고 로그인/잠금 해제는 필요할 때 직접 `bw login` / `bw unlock`으로 진행. 마스터 암호와 세션 키는 설정 파일이나 로그에 저장하지 않음
+  - 업데이트: `npm i -g @bitwarden/cli@latest`
+
 ### OpenCode
 
-- Setup: [../generic-windows/scripts/setup-opencode.ps1](../generic-windows/scripts/setup-opencode.ps1) (Windows 공통 스크립트, Node.js(winget) 최신, OpenCode CLI(npm `opencode-ai`) 최신, 기본 모델 `opencode/deepseek-v4.1-flash-free`, 실패 시 `opencode-runtime-fallback` 플러그인으로 `opencode/glm-5.3-flash-free` → `opencode/beam-free` 순으로 전환)
+- Setup: [../generic-windows/scripts/setup-opencode.ps1](../generic-windows/scripts/setup-opencode.ps1) (Windows 공통 스크립트, OpenCode CLI(npm `opencode-ai`) 최신, 기본 모델 `opencode/deepseek-v4.1-flash-free`, 실패 시 `opencode-runtime-fallback` 플러그인으로 `opencode/glm-5.3-flash-free` → `opencode/beam-free` 순으로 전환. Node.js는 앞선 Node.js 단계에서 준비하며, 이 스크립트는 Node.js를 설치하지 않고 npm이 없으면 Node.js 단계 실행을 안내하며 멈춤)
   - 다시 실행 시: `opencode` 명령이 있고, `~\.config\opencode\opencode.json`의 기본 모델과 플러그인, `~\.config\opencode\opencode-fallback.json`의 대체 모델이 모두 같고, `.env`에 키가 있으면 Gemini 키도 등록돼 있을 때 건너뜀. CLI만 설치돼 있으면 설정만 적용
 - 텔레메트리: CLI에 제품 텔레메트리가 없어 끌 것이 없음. 세션 공유(`/share`)는 직접 실행할 때만 동작
 - 설정: `.env`의 `GEMINI_API_KEY` ([.env.example](.env.example) 참고, 비우면 Gemini 연결 없이 설치만 함), `opencode run -m google/gemini-3.6-flash "..."`로 사용 (`gemini-3.8-flash`는 첫 응답까지 1~3분 걸려 대체 모델 플러그인의 30초 제한에 중단됨)
@@ -180,7 +196,7 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
 
 ### Kilo CLI
 
-- Setup: [scripts/setup-kilo-cli.ps1](scripts/setup-kilo-cli.ps1) ([Kilo Code CLI](https://kilo.ai/docs/code-with-ai/platforms/cli)를 npm `@kilocode/cli` 최신으로 설치. OpenCode 단계에서 설치한 Node.js 사용)
+- Setup: [scripts/setup-kilo-cli.ps1](scripts/setup-kilo-cli.ps1) ([Kilo Code CLI](https://kilo.ai/docs/code-with-ai/platforms/cli)를 npm `@kilocode/cli` 최신으로 설치. 앞선 Node.js 단계에서 설치한 Node.js 사용)
   - 다시 실행 시: `kilo` 명령이 있으면 건너뜀
 - 텔레메트리: 제품 텔레메트리가 기본 켜짐. `~/.config/kilo/kilo.jsonc`의 `experimental.openTelemetry = false`로 끔 (파일을 고칠 수 없으면 사용자 환경 변수 `KILO_TELEMETRY_LEVEL=off`)
 - 로그인·API 키는 설정하지 않음. 첫 실행에서 `/connect`로 계정 또는 모델 제공자를 연결
@@ -189,7 +205,7 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
 
 ### Gemini CLI
 
-- Setup: [scripts/setup-gemini-cli.ps1](scripts/setup-gemini-cli.ps1) ([Gemini CLI](https://github.com/google-gemini/gemini-cli)를 npm `@google/gemini-cli` 최신으로 설치. OpenCode 단계에서 설치한 Node.js 사용)
+- Setup: [scripts/setup-gemini-cli.ps1](scripts/setup-gemini-cli.ps1) ([Gemini CLI](https://github.com/google-gemini/gemini-cli)를 npm `@google/gemini-cli` 최신으로 설치. 앞선 Node.js 단계에서 설치한 Node.js 사용)
   - 다시 실행 시: `gemini` 명령이 있으면 건너뜀
 - 텔레메트리: 익명 사용 통계가 기본 켜짐. `~/.gemini/settings.json`의 `privacy.usageStatisticsEnabled = false`로 끔
 - 로그인·API 키는 설정하지 않음. 첫 실행에서 Google 계정으로 로그인하거나 API 키를 설정
@@ -198,7 +214,7 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
 
 ### Cline CLI
 
-- Setup: [scripts/setup-cline-cli.ps1](scripts/setup-cline-cli.ps1) ([Cline](https://cline.bot)을 npm `cline` 최신으로 설치. OpenCode 단계에서 설치한 Node.js 사용)
+- Setup: [scripts/setup-cline-cli.ps1](scripts/setup-cline-cli.ps1) ([Cline](https://cline.bot)을 npm `cline` 최신으로 설치. 앞선 Node.js 단계에서 설치한 Node.js 사용)
   - 다시 실행 시: `cline` 명령이 있으면 건너뜀
 - 텔레메트리: 오류·사용 보고가 기본 켜짐. `~/.cline/data/settings/global-settings.json`의 `telemetryOptOut = true`로 끔 (적용하려면 Cline 재시작)
 - 로그인·API 키는 설정하지 않음. 첫 실행에서 모델 제공자를 연결
@@ -216,7 +232,7 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
 
 ### Freebuff CLI
 
-- Setup: [scripts/setup-freebuff-cli.ps1](scripts/setup-freebuff-cli.ps1) ([Freebuff](https://freebuff.com)를 npm `freebuff` 최신으로 설치. OpenCode 단계에서 설치한 Node.js 사용)
+- Setup: [scripts/setup-freebuff-cli.ps1](scripts/setup-freebuff-cli.ps1) ([Freebuff](https://freebuff.com)를 npm `freebuff` 최신으로 설치. 앞선 Node.js 단계에서 설치한 Node.js 사용)
   - 다시 실행 시: `freebuff` 명령이 있으면 건너뜀
 - 텔레메트리: 프롬프트·사용 데이터·광고 신호를 수집하고 공식 opt-out 설정이 없어 끌 수 없음
 - 로그인·API 키는 설정하지 않음. 첫 실행 전에 `freebuff login`으로 로그인하고, 프로젝트 폴더에서 `freebuff` 실행
@@ -253,22 +269,12 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
 
 ### Codex CLI
 
-- Setup: [scripts/setup-codex-cli.ps1](scripts/setup-codex-cli.ps1) ([Codex CLI](https://github.com/openai/codex)를 npm `@openai/codex` 최신으로 설치해 `codex` 명령으로 사용. OpenCode 단계에서 설치한 Node.js 사용)
+- Setup: [scripts/setup-codex-cli.ps1](scripts/setup-codex-cli.ps1) ([Codex CLI](https://github.com/openai/codex)를 npm `@openai/codex` 최신으로 설치해 `codex` 명령으로 사용. 앞선 Node.js 단계에서 설치한 Node.js 사용)
   - 다시 실행 시: `codex` 명령이 있으면 건너뜀
 - 텔레메트리: 사용 분석이 기본 켜짐. `~/.codex/config.toml`의 `[analytics] enabled = false`로 끔
 - 로그인·API 키는 설정하지 않음. 첫 실행에서 OpenAI 계정으로 로그인
 - 업데이트: `npm i -g @openai/codex@latest`
 
-
-
-### Bitwarden CLI
-
-- Setup: [scripts/setup-bitwarden-cli.ps1](scripts/setup-bitwarden-cli.ps1) (공식 `@bitwarden/cli`를 npm으로 설치하고, `.env`의 `VAULTWARDEN_URL`을 Vaultwarden 서버로 설정. 전체 Setup에서 Kilo CLI 다음에 실행)
-  - 다시 실행 시: `bw`가 설치돼 있고 `.env`의 `VAULTWARDEN_URL`과 `bw config server` 값이 같으면 건너뜀. `.env`가 없으면 예시에서 만들고, `VAULTWARDEN_URL`이 비어 있거나 예시 값이면 URL을 입력할 때까지 SKIP
-  - 설정: `.env`의 `VAULTWARDEN_URL`을 실제 HTTPS 주소로 바꿈. 예시 형식은 [.env.example](.env.example) 참고. `.env`는 Git에서 무시됨
-  - Node.js 22 이상이 필요 (OpenCode 단계에서 설치)
-  - 금고 로그인/잠금 해제는 필요할 때 직접 `bw login` / `bw unlock`으로 진행. 마스터 암호와 세션 키는 설정 파일이나 로그에 저장하지 않음
-  - 업데이트: `npm i -g @bitwarden/cli@latest`
 
 
 ### Tailscale
@@ -370,7 +376,7 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
 
 ### Humanizer 스킬
 
-- Setup: [scripts/setup-humanizer.ps1](scripts/setup-humanizer.ps1) ([blader/humanizer](https://github.com/blader/humanizer) 스킬을 `npx skills`로 전역 설치해 `~\.agents\skills\humanizer`에 두고 Claude Code와 OpenCode에서 `/humanizer`로 사용. OpenCode 단계에서 설치한 Node.js 사용)
+- Setup: [scripts/setup-humanizer.ps1](scripts/setup-humanizer.ps1) ([blader/humanizer](https://github.com/blader/humanizer) 스킬을 `npx skills`로 전역 설치해 `~\.agents\skills\humanizer`에 두고 Claude Code와 OpenCode에서 `/humanizer`로 사용. 앞선 Node.js 단계에서 설치한 Node.js 사용)
   - 다시 실행 시: `~\.agents\skills\humanizer\SKILL.md`가 있으면 건너뜀
 - 텔레메트리: 스킬 자체는 텔레메트리가 없음. 설치 도구 `npx skills`의 익명 사용 데이터 전송은 `DISABLE_TELEMETRY=1`로 끄고 실행
 - 업데이트: `npx skills update -g`
@@ -378,7 +384,7 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
 
 ### korean-humanizer 스킬
 
-- Setup: [scripts/setup-korean-humanizer.ps1](scripts/setup-korean-humanizer.ps1) ([NomaDamas/k-skill](https://github.com/NomaDamas/k-skill)의 korean-humanizer 스킬을 `npx skills`로 전역 설치해 `~\.agents\skills\korean-humanizer`에 두고 Claude Code와 OpenCode에서 `/korean-humanizer`로 사용. 한국어 글에서 AI 티가 나는 표현(번역체, AI 상투어 등)을 걷어내는 스킬. OpenCode 단계에서 설치한 Node.js 사용)
+- Setup: [scripts/setup-korean-humanizer.ps1](scripts/setup-korean-humanizer.ps1) ([NomaDamas/k-skill](https://github.com/NomaDamas/k-skill)의 korean-humanizer 스킬을 `npx skills`로 전역 설치해 `~\.agents\skills\korean-humanizer`에 두고 Claude Code와 OpenCode에서 `/korean-humanizer`로 사용. 한국어 글에서 AI 티가 나는 표현(번역체, AI 상투어 등)을 걷어내는 스킬. 앞선 Node.js 단계에서 설치한 Node.js 사용)
   - 다시 실행 시: `~\.agents\skills\korean-humanizer\SKILL.md`가 있으면 건너뜀
 - 텔레메트리: 스킬 자체는 텔레메트리가 없음. 설치 도구 `npx skills`의 익명 사용 데이터 전송은 `DISABLE_TELEMETRY=1`로 끄고 실행
 - 업데이트: `npx skills update -g`
@@ -518,7 +524,7 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
 ### agent-browser
 
 - Setup: [scripts/setup-agent-browser.ps1](scripts/setup-agent-browser.ps1) (Vercel Labs의 브라우저 자동화 CLI와 에이전트 스킬 설치. 에이전트 설치가 끝난 뒤 실행)
-  - CLI: `npm install -g agent-browser@latest`, 이어서 `agent-browser install`로 Chrome for Testing 다운로드 (이미 받았으면 건너뜀). Node.js가 없으면 실패로 안내 (setup-opencode 먼저 실행)
+  - CLI: `npm install -g agent-browser@latest`, 이어서 `agent-browser install`로 Chrome for Testing 다운로드 (이미 받았으면 건너뜀). Node.js가 없으면 실패로 안내 (setup-nodejs 먼저 실행)
   - 스킬: OpenCode·Kilo가 같이 읽는 `~\.agents\skills`와 OpenClaw `~\.openclaw\skills`에 `npx skills add vercel-labs/agent-browser`로 설치. Claude Code는 플러그인 `agent-browser@agent-browser`로 설치
   - 다시 실행 시: CLI와 각 에이전트의 스킬이 모두 있으면 건너뜀. 빠진 것만 설치
 - 텔레메트리: 텔레메트리가 없어 끌 것이 없음

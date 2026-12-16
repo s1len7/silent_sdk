@@ -1,6 +1,6 @@
 # Setup Obsidian (desktop only): install the Obsidian app with winget, then
 # install the official obsidian-skills bundle for every agent via npx skills.
-# Run as admin, after the OpenCode step installs Node.js.
+# Run as admin, after the Node.js step (setup-nodejs.ps1).
 # No vault is created and the app is not launched; create a vault by hand on
 # first run. The obsidian CLI only works while the app is running.
 # Docs: https://obsidian.md, https://github.com/obsidianmd/obsidian-skills
@@ -55,7 +55,7 @@ Write-Host "Obsidian $version`: $obsidianExe"
 # the registration for every agent.
 $npx = (Get-Command npx.cmd -ErrorAction SilentlyContinue).Source
 if (-not $npx) {
-    throw 'npx not found. Run scripts/setup-opencode.ps1 first to install Node.js'
+    throw 'npx not found. Run setup-nodejs.ps1 first to install Node.js'
 }
 Write-Host 'Installing obsidian-skills (npx skills add obsidianmd/obsidian-skills -g)'
 $skillsLog = Join-Path $logDir 'obsidian-skills-install.log'

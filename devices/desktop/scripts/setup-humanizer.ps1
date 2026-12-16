@@ -1,6 +1,6 @@
 # Setup the Humanizer skill (blader/humanizer) for AI agents via npx skills.
 # Installs the skill globally into ~/.agents/skills so Claude Code and OpenCode can use /humanizer.
-# Run as admin, after the OpenCode step installs Node.js.
+# Run as admin, after the Node.js step (setup-nodejs.ps1).
 # Same process as devices/imac-27-2019/scripts/setup_humanizer.sh.
 # Docs: https://github.com/blader/humanizer
 
@@ -25,7 +25,7 @@ if (Test-Path $skillFile) {
 
 $npx = (Get-Command npx.cmd -ErrorAction SilentlyContinue).Source
 if (-not $npx) {
-    throw 'npx not found. Run scripts/setup-opencode.ps1 first to install Node.js'
+    throw 'npx not found. Run setup-nodejs.ps1 first to install Node.js'
 }
 
 Write-Host 'Installing the Humanizer skill (npx skills add blader/humanizer -g)'

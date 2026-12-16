@@ -27,14 +27,13 @@
 - Setup: [scripts/setup-vscode-settings.ps1](scripts/setup-vscode-settings.ps1) (Windows 공통 스크립트, desktop·thinkpad-s2-2g도 사용, 사용자 설정 `%APPDATA%\Code\User\settings.json`에 `telemetry.telemetryLevel: "off"`(사용 데이터 전송 끄기)를 넣음, 다른 설정·주석은 그대로 둠)
 - 다시 실행 시: 값이 이미 `"off"`이면 건너뜀. 다른 값이면 그 값만 바꿈
 
-### winget
-- Setup: [scripts/setup-winget.ps1](scripts/setup-winget.ps1) (Windows 공통 스크립트, 관리자 필요, desktop·titan-s260·thinkpad-s2-2g도 사용)
-- 다시 실행 시: winget이 실행되는지 확인
-- opencode 단계가 Node.js를 winget으로 설치하므로 opencode보다 먼저 실행 (LTSC나 App Installer가 없는 Windows 10 대응)
+### nodejs
+- Setup: [scripts/setup-nodejs.ps1](scripts/setup-nodejs.ps1) (Windows 공통 스크립트, desktop·titan-s260·thinkpad-s2-2g도 사용. generic-windows에서는 `-UserScope`로 공식 win-x64 zip을 `%LOCALAPPDATA%\Programs\nodejs`에 관리자 권한 없이 설치하고 사용자 PATH에 등록)
+- 다시 실행 시: Node.js 22 이상이고 `npm`이 실행되며 `npx.cmd`가 있고 PATH 등록이 모두 있으면 건너뜀. 설치 상태나 버전이 부족하면 설치·업그레이드하고, PATH가 빠졌으면 복구
 
 ### opencode
-- Setup: [scripts/setup-opencode.ps1](scripts/setup-opencode.ps1) (Windows 공통 스크립트, desktop·thinkpad-s2-2g도 사용)
-- 다시 실행 시: `opencode` 명령 사용 가능 여부 확인
+- Setup: [scripts/setup-opencode.ps1](scripts/setup-opencode.ps1) (Windows 공통 스크립트, desktop·thinkpad-s2-2g도 사용. Node.js는 앞선 nodejs 단계에서 준비하며, 이 스크립트는 Node.js를 설치하지 않고 npm이 없으면 nodejs 단계 실행을 안내하며 멈춤)
+- 다시 실행 시: `opencode` 명령이 있고 기본 모델·플러그인·대체 모델 설정이 모두 같고, `.env`에 키가 있으면 Gemini 키도 등록돼 있을 때 건너뜀
 
 ```powershell
 irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/generic-windows/setup.ps1 | iex

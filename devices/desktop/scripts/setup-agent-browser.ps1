@@ -1,5 +1,5 @@
 # Setup agent-browser (Vercel Labs, npm): a browser automation CLI for AI agents.
-# Run as admin, after the OpenCode step installs Node.js. Installs the CLI, downloads
+# Run as admin, after the Node.js step (setup-nodejs.ps1). Installs the CLI, downloads
 # Chrome for Testing (agent-browser install, first time only), and registers the
 # agent-browser skill for the agents that read ~/.agents/skills (OpenCode, Kilo) and
 # for OpenClaw. Claude Code gets the same skill through its plugin marketplace
@@ -54,7 +54,7 @@ if ($agentBrowserPath) {
 } else {
     $npm = (Get-Command npm.cmd -ErrorAction SilentlyContinue).Source
     if (-not $npm) {
-        throw 'npm not found. Run setup-opencode.ps1 first to install Node.js'
+        throw 'npm not found. Run setup-nodejs.ps1 first to install Node.js'
     }
     Write-Host 'Installing agent-browser (npm)'
     $code = Invoke-Logged $npm @('install', '-g', 'agent-browser@latest', '--loglevel', 'error', '--logs-dir', $logDir) 'agent-browser-install.log'
@@ -89,7 +89,7 @@ foreach ($target in $skillTargets) {
         continue
     }
     if (-not $npx) {
-        throw 'npx not found. Run setup-opencode.ps1 first to install Node.js'
+        throw 'npx not found. Run setup-nodejs.ps1 first to install Node.js'
     }
     Write-Host "Installing the agent-browser skill for $($target.Agent)"
     $code = Invoke-Logged $npx @('--yes', 'skills@latest', 'add', 'vercel-labs/agent-browser', '-g', '-a', $target.Agent, '-y') "agent-browser-skill-$($target.Agent).log"

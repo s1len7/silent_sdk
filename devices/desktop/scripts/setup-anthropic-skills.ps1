@@ -145,7 +145,7 @@ function Ensure-SkillSet {
         return
     }
     if (-not $npx) {
-        $script:failures += "$Label`: npx not found. Run setup-opencode.ps1 first to install Node.js"
+        $script:failures += "$Label`: npx not found. Run setup-nodejs.ps1 first to install Node.js"
         return
     }
     try {

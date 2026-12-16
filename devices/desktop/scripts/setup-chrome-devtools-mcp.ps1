@@ -166,7 +166,7 @@ function Add-KiloEntry {
 }
 
 $npx = Get-CommandPath 'npx'
-if (-not $npx) { throw 'npx not found. Run setup-opencode.ps1 first to install Node.js' }
+if (-not $npx) { throw 'npx not found. Run setup-nodejs.ps1 first to install Node.js' }
 $chromeCandidates = @(
     "$env:ProgramFiles\Google\Chrome\Application\chrome.exe",
     "${env:ProgramFiles(x86)}\Google\Chrome\Application\chrome.exe",

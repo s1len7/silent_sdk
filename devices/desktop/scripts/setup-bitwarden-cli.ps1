@@ -1,6 +1,6 @@
 # Setup the Bitwarden CLI (official @bitwarden/cli, npm) and connect it to the Vaultwarden
-# server in devices/desktop/.env (VAULTWARDEN_URL). Run as admin, after the OpenCode step
-# installs Node.js. Same process as devices/imac-27-2019/scripts/setup_bitwarden_cli.sh:
+# server in devices/desktop/.env (VAULTWARDEN_URL). Run as admin, after the Node.js step
+# (setup-nodejs.ps1) installs Node.js. Same process as devices/imac-27-2019/scripts/setup_bitwarden_cli.sh:
 # install the CLI, read VAULTWARDEN_URL, require HTTPS, and set it with `bw config server`.
 # The master password and session key are never read or stored here.
 # Docs: https://bitwarden.com/help/cli/
@@ -59,11 +59,11 @@ function Get-LastLine([string]$Text) {
 $bwPath = Get-BwPath
 if (-not $bwPath) {
     $npm = (Get-Command npm.cmd -ErrorAction SilentlyContinue).Source
-    if (-not $npm) { throw 'npm not found. Run scripts/setup-opencode.ps1 first to install Node.js' }
+    if (-not $npm) { throw 'npm not found. Run setup-nodejs.ps1 first to install Node.js' }
     $nodeVersion = (& node --version).TrimStart('v')
     $nodeMajor = [int]($nodeVersion -split '\.')[0]
     if ($nodeMajor -lt 22) {
-        throw "Bitwarden CLI requires Node.js 22 or newer, found $nodeVersion. Run scripts/setup-opencode.ps1 to update Node.js"
+        throw "Bitwarden CLI requires Node.js 22 or newer, found $nodeVersion. Run setup-nodejs.ps1 to update Node.js"
     }
     Write-Host 'Installing the Bitwarden CLI (npm @bitwarden/cli)'
     $installLog = Join-Path $logDir 'bitwarden-cli-install.log'

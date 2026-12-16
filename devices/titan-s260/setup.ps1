@@ -91,7 +91,7 @@ $logDir = Start-SetupLog $dir 'titan-s260' $stamp $bootstrapLog
 # a failed step is logged and the next one still runs
 $t = "$dir\devices\titan-s260\scripts"
 $w = "$dir\devices\desktop\scripts"
-# Shared modules used by every Windows device (winget/git/vscode/opencode) live in generic-windows
+# Shared modules used by every Windows device (winget/git/vscode/nodejs) live in generic-windows
 $g = "$dir\devices\generic-windows\scripts"
 $results = @()
 $results += Invoke-Step 'activation' {
@@ -105,6 +105,7 @@ $results += Invoke-Step 'windows-update' { & "$w\setup-windows-update.ps1" }
 # $results += Invoke-Step 'zoomit'       { & "$w\setup-zoomit.ps1" }  # PowerToys includes ZoomIt
 $results += Invoke-Step 'powertoys'      { & "$w\setup-powertoys.ps1" }
 $results += Invoke-Step 'winget'         { & "$g\setup-winget.ps1" }
+$results += Invoke-Step 'nodejs'         { & "$g\setup-nodejs.ps1" }
 $results += Invoke-Step 'pcmanager'      { & "$w\setup-pcmanager.ps1" }
 $results += Invoke-Step 'sysinternals'   { & "$w\setup-sysinternals.ps1" }
 # Autologon right after Sysinternals, which provides Autologon64.exe; asks for the account password
