@@ -154,6 +154,7 @@ $results += Invoke-Step 'chrome-devtools-mcp' { & "$s\setup-chrome-devtools-mcp.
 $results += Invoke-Step 'context7-mcp'   { & "$s\setup-context7-mcp.ps1" }
 $results += Invoke-Step 'playwright-mcp' { & "$s\setup-playwright-mcp.ps1" }
 $results += Invoke-Step 'rea'          { & "$s\setup-rea.ps1" }
+$results += Invoke-Step 'fastsh'       { & "$s\setup-fastsh.ps1" }
 $results += Invoke-Step 'graphify'     { & "$s\setup-graphify.ps1" }
 $results += Invoke-Step 'obsidian'     { & "$s\setup-obsidian.ps1" }
 # Websites and apps as commands for OpenClaw (the app installs the skills OpenClaw loads)

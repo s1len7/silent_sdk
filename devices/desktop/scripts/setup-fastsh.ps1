@@ -1,0 +1,77 @@
+# Setup fastsh (https://github.com/QwinkleTee/fastsh): download the latest
+# Windows release, verify it against SHA256SUMS.txt, then register its MCP
+# server (run, run_batch, session) with the detected agents only.
+# Plain `install` registers MCP configs only; --with-rules (usage rules and
+# PreToolUse hooks) is intentionally not used, it overlaps agent-rules.
+# Telemetry: none outbound in source; metrics stay in a local ledger and the
+# dashboard binds 127.0.0.1 only. Run after the agents are installed.
+
+$ErrorActionPreference = 'Stop'
+[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+
+. (Join-Path $PSScriptRoot 'lib-agent-detect.ps1')
+
+$logDir = if ($env:SILENT_SDK_LOG_DIR) { $env:SILENT_SDK_LOG_DIR } else { $env:TEMP }
+New-Item -ItemType Directory -Force $logDir | Out-Null
+
+# fastsh client id -> agent command name for executable detection
+$targets = [ordered]@{
+    'claude-code' = 'claude'
+    'antigravity' = 'agy'
+    'codex'       = 'codex'
+    'opencode'    = 'opencode'
+    'hermes'      = 'hermes'
+    'cursor'      = 'cursor'
+    'copilot-cli' = 'copilot'
+    'openclaw'    = 'openclaw'
+}
+$only = @()
+foreach ($id in $targets.Keys) {
+    if (Get-AgentExePath $targets[$id]) { $only += $id }
+    else { [void](Write-AgentSkipWarning $id $targets[$id]) }
+}
+if ($only.Count -eq 0) { throw 'No supported agent found, fastsh registration skipped' }
+
+$installedExe = Join-Path $env:LOCALAPPDATA 'fastsh\fastsh.exe'
+$releaseBase = 'https://github.com/QwinkleTee/fastsh/releases/latest/download'
+$tmpDir = Join-Path $env:TEMP 'fastsh-setup'
+New-Item -ItemType Directory -Force $tmpDir | Out-Null
+$exePath = Join-Path $tmpDir 'fastsh-windows-x86_64.exe'
+$sumsPath = Join-Path $tmpDir 'SHA256SUMS.txt'
+
+Write-Host 'Downloading fastsh (latest release)'
+Invoke-WebRequest "$releaseBase/fastsh-windows-x86_64.exe" -OutFile $exePath -UseBasicParsing
+Invoke-WebRequest "$releaseBase/SHA256SUMS.txt" -OutFile $sumsPath -UseBasicParsing
+
+$expected = $null
+foreach ($line in Get-Content $sumsPath) {
+    if ($line -match '^([0-9a-fA-F]{64})\s+\*?fastsh-windows-x86_64\.exe$') { $expected = $Matches[1].ToLower() }
+}
+if (-not $expected) { throw 'fastsh-windows-x86_64.exe entry not found in SHA256SUMS.txt' }
+$actual = (Get-FileHash $exePath -Algorithm SHA256).Hash.ToLower()
+if ($actual -ne $expected) { throw "SHA256 mismatch: expected $expected, got $actual" }
+Write-Host 'SHA256 verified'
+
+if ((Test-Path $installedExe) -and ((Get-FileHash $installedExe -Algorithm SHA256).Hash.ToLower() -eq $actual)) {
+    Write-Host "fastsh binary already installed: $installedExe"
+}
+
+Write-Host "Registering fastsh MCP with: $($only -join ', ')"
+$setupLog = Join-Path $logDir 'fastsh-install.log'
+$previous = $ErrorActionPreference
+$ErrorActionPreference = 'Continue'
+try {
+    & $exePath install --only ($only -join ',') 2>&1 | ForEach-Object {
+        Write-Host $_
+        $_ | Out-File -FilePath $setupLog -Append -Encoding utf8
+    }
+    $code = $LASTEXITCODE
+} finally {
+    $ErrorActionPreference = $previous
+}
+if ($code -ne 0) { throw "fastsh install failed: exit code $code (log: $setupLog)" }
+if (-not (Test-Path $installedExe)) { throw "fastsh.exe not found after install: $installedExe" }
+
+$version = ((& $installedExe --version) -join '').Trim()
+Write-Host "fastsh setup done: $version ($installedExe)"
+Write-Host 'Restart the agents to load the fastsh MCP server'
