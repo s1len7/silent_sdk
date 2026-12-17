@@ -138,6 +138,7 @@ $results += Invoke-Step 'tailscale'    { & "$s\setup-tailscale.ps1" }
 $results += Invoke-Step 'openclaw-gateway' { & "$s\setup-openclaw-gateway.ps1" }
 # After the local Gateway, which the tray app connects to
 $results += Invoke-Step 'openclaw-companion' { & "$s\setup-openclaw-companion.ps1" }
+$results += Invoke-Step 'phonebox-server' { & "$s\setup-phonebox-server.ps1" }
 $results += Invoke-Step 'claude-settings' { & "$s\setup-claude-settings.ps1" }
 # Add-ons after every agent exists, so registration does not miss an agent
 $results += Invoke-Step 'humanizer'    { & "$s\setup-humanizer.ps1" }
