@@ -1,5 +1,6 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <unattend xmlns="urn:schemas-microsoft-com:unattend">
+  <!-- 비활성 구간: 아래 설정은 적용되지 않음 -->
   <settings pass="disabled">
     <component name="Microsoft-Windows-Setup" processorArchitecture="amd64" language="neutral" xmlns:wcm="http://schemas.microsoft.com/WMIConfig/2002/State" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" publicKeyToken="31bf3856ad364e35" versionScope="nonSxS">
       <UserData>
@@ -9,14 +10,17 @@
         </ProductKey>
       </UserData>
       <RunSynchronous>
+        <!-- TPM 검사 우회 (disabled라 미적용) -->
         <RunSynchronousCommand wcm:action="add">
           <Order>1</Order>
           <Path>reg add HKLM\SYSTEM\Setup\LabConfig /v BypassTPMCheck /t REG_DWORD /d 1 /f</Path>
         </RunSynchronousCommand>
+        <!-- Secure Boot 검사 우회 (disabled라 미적용) -->
         <RunSynchronousCommand wcm:action="add">
           <Order>2</Order>
           <Path>reg add HKLM\SYSTEM\Setup\LabConfig /v BypassSecureBootCheck /t REG_DWORD /d 1 /f</Path>
         </RunSynchronousCommand>
+        <!-- RAM 검사 우회 (disabled라 미적용) -->
         <RunSynchronousCommand wcm:action="add">
           <Order>3</Order>
           <Path>reg add HKLM\SYSTEM\Setup\LabConfig /v BypassRAMCheck /t REG_DWORD /d 1 /f</Path>
@@ -24,33 +28,41 @@
       </RunSynchronous>
     </component>
   </settings>
+  <!-- 설치 중반 구간: 계정 생성 전 실행 -->
   <settings pass="specialize">
     <component name="Microsoft-Windows-Deployment" processorArchitecture="amd64" language="neutral" xmlns:wcm="http://schemas.microsoft.com/WMIConfig/2002/State" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" publicKeyToken="31bf3856ad364e35" versionScope="nonSxS">
       <RunSynchronous>
+        <!-- 온라인 계정 요구 우회 -->
         <RunSynchronousCommand wcm:action="add">
           <Order>1</Order>
           <Path>reg add "HKLM\Software\Microsoft\Windows\CurrentVersion\OOBE" /v BypassNRO /t REG_DWORD /d 1 /f</Path>
         </RunSynchronousCommand>
+        <!-- OneDrive 동기화 끄기 -->
         <RunSynchronousCommand wcm:action="add">
           <Order>2</Order>
           <Path>reg add "HKLM\Software\Policies\Microsoft\Windows\OneDrive" /v DisableFileSyncNGSC /t REG_DWORD /d 1 /f</Path>
         </RunSynchronousCommand>
+        <!-- OneDrive 설치 파일 제거 -->
         <RunSynchronousCommand wcm:action="add">
           <Order>3</Order>
           <Path>PowerShell -NonInteractive -WindowStyle Hidden -Command "Remove-Item -Path $env:SystemRoot\System32\OneDriveSetup.exe -Force -Confirm:$false; Remove-Item -Path $env:SystemRoot\SysWOW64\OneDriveSetup.exe -Force -Confirm:$false;"</Path>
         </RunSynchronousCommand>
+        <!-- Outlook 제거 -->
         <RunSynchronousCommand wcm:action="add">
           <Order>4</Order>
           <Path>PowerShell -NonInteractive -WindowStyle Hidden -Command "Get-AppxProvisionedPackage -Online | Where-Object {$_.PackageName -like '*Outlook*'} | Remove-AppxProvisionedPackage -Online"</Path>
         </RunSynchronousCommand>
+        <!-- Outlook 제거 -->
         <RunSynchronousCommand wcm:action="add">
           <Order>5</Order>
           <Path>PowerShell -NonInteractive -WindowStyle Hidden -Command "Get-AppxPackage -AllUsers *Outlook* | Remove-AppxPackage -AllUsers"</Path>
         </RunSynchronousCommand>
+        <!-- Teams 제거 -->
         <RunSynchronousCommand wcm:action="add">
           <Order>6</Order>
           <Path>PowerShell -NonInteractive -WindowStyle Hidden -Command "Get-AppxProvisionedPackage -Online | Where-Object {$_.PackageName -like '*Teams*'} | Remove-AppxProvisionedPackage -Online"</Path>
         </RunSynchronousCommand>
+        <!-- Teams 제거 -->
         <RunSynchronousCommand wcm:action="add">
           <Order>7</Order>
           <Path>PowerShell -NonInteractive -WindowStyle Hidden -Command "Get-AppxPackage -AllUsers *Teams* | Remove-AppxPackage -AllUsers"</Path>
@@ -58,6 +70,7 @@
       </RunSynchronous>
     </component>
   </settings>
+  <!-- 첫 로그인 구간: 계정 생성과 첫 로그인 명령 -->
   <settings pass="oobeSystem">
     <component name="Microsoft-Windows-Shell-Setup" processorArchitecture="amd64" language="neutral" xmlns:wcm="http://schemas.microsoft.com/WMIConfig/2002/State" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" publicKeyToken="31bf3856ad364e35" versionScope="nonSxS">
       <OOBE>
@@ -227,7 +240,7 @@
         <!-- 30. 텔레메트리 최소 -->
         <SynchronousCommand wcm:action="add">
           <Order>30</Order>
-          <CommandLine>reg add "HKLM\Software\Policies\Microsoft\Windows\DataCollection" /v AllowTelemetry /t REG_DWORD /d 1 /f</CommandLine>
+          <CommandLine>reg add "HKLM\Software\Policies\Microsoft\Windows\DataCollection" /v AllowTelemetry /t REG_DWORD /d 0 /f</CommandLine>
         </SynchronousCommand>
         <!-- 31. 광고 ID 끄기 -->
         <SynchronousCommand wcm:action="add">
@@ -259,30 +272,75 @@
           <Order>36</Order>
           <CommandLine>PowerShell -NonInteractive -Command "Enable-NetFirewallRule -DisplayGroup 'Remote Desktop'"</CommandLine>
         </SynchronousCommand>
-        <!-- 37. Hyper-V 켜기 -->
+        <!-- 37. Edge 시작 부스트 끄기 -->
         <SynchronousCommand wcm:action="add">
           <Order>37</Order>
-          <CommandLine>PowerShell -NonInteractive -Command "Enable-WindowsOptionalFeature -Online -FeatureName Microsoft-Hyper-V-All -All -NoRestart"</CommandLine>
+          <CommandLine>reg add "HKLM\SOFTWARE\Policies\Microsoft\Edge" /v StartupBoostEnabled /t REG_DWORD /d 0 /f</CommandLine>
         </SynchronousCommand>
-        <!-- 38. 가상 머신 플랫폼 켜기 -->
+        <!-- 38. Edge 백그라운드 실행 끄기 -->
         <SynchronousCommand wcm:action="add">
           <Order>38</Order>
-          <CommandLine>PowerShell -NonInteractive -Command "Enable-WindowsOptionalFeature -Online -FeatureName VirtualMachinePlatform -NoRestart"</CommandLine>
+          <CommandLine>reg add "HKLM\SOFTWARE\Policies\Microsoft\Edge" /v BackgroundModeEnabled /t REG_DWORD /d 0 /f</CommandLine>
         </SynchronousCommand>
-        <!-- 39. WSL 기능 켜기 -->
+        <!-- 39. Edge 절전 탭 켜기 (30분) -->
         <SynchronousCommand wcm:action="add">
           <Order>39</Order>
-          <CommandLine>PowerShell -NonInteractive -Command "Enable-WindowsOptionalFeature -Online -FeatureName Microsoft-Windows-Subsystem-Linux -NoRestart"</CommandLine>
+          <CommandLine>reg add "HKLM\SOFTWARE\Policies\Microsoft\Edge" /v SleepingTabsEnabled /t REG_DWORD /d 1 /f &amp; reg add "HKLM\SOFTWARE\Policies\Microsoft\Edge" /v SleepingTabsTimeout /t REG_DWORD /d 1800 /f</CommandLine>
         </SynchronousCommand>
-        <!-- 40. sudo 활성화(인라인) -->
+        <!-- 40. Edge 효율성 모드 켜기 -->
         <SynchronousCommand wcm:action="add">
           <Order>40</Order>
-          <CommandLine>reg add "HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Sudo" /v Enabled /t REG_DWORD /d 1 /f</CommandLine>
+          <CommandLine>reg add "HKLM\SOFTWARE\Policies\Microsoft\Edge" /v EfficiencyModeEnabled /t REG_DWORD /d 1 /f</CommandLine>
         </SynchronousCommand>
-        <!-- 41. 장치 이름을 silent-무작위6자로 지정 -->
+        <!-- 41. 텍스트 및 이미지 생성 AI 끄기 -->
         <SynchronousCommand wcm:action="add">
           <Order>41</Order>
-          <CommandLine>PowerShell -NonInteractive -EncodedCommand JABjAGgAYQByAHMAPQAnAEEAQgBDAEQARQBGAEcASABJAEoASwBMAE0ATgBPAFAAUQBSAFMAVABVAFYAVwBYAFkAWgAwADEAMgAzADQANQA2ADcAOAA5ACcAOwAgACQAcwB1AGYAZgBpAHgAPQAtAGoAbwBpAG4AIAAoADEALgAuADYAIAB8ACAARgBvAHIARQBhAGMAaAAtAE8AYgBqAGUAYwB0ACAAewAgACQAYwBoAGEAcgBzAFsAKABHAGUAdAAtAFIAYQBuAGQAbwBtACAALQBNAGEAeABpAG0AdQBtACAAJABjAGgAYQByAHMALgBMAGUAbgBnAHQAaAApAF0AIAB9ACkAOwAgAFIAZQBuAGEAbQBlAC0AQwBvAG0AcAB1AHQAZQByACAALQBOAGUAdwBOAGEAbQBlACAAKAAnAHMAaQBsAGUAbgB0AC0AJwAgACsAIAAkAHMAdQBmAGYAaQB4ACkAIAAtAEYAbwByAGMAZQA=</CommandLine>
+          <CommandLine>reg add "HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\systemAIModels" /v Value /t REG_SZ /d Deny /f</CommandLine>
+        </SynchronousCommand>
+        <!-- 42. 배달 최적화 끄기 (다른 PC와 공유 안 함) -->
+        <SynchronousCommand wcm:action="add">
+          <Order>42</Order>
+          <CommandLine>reg add "HKLM\SOFTWARE\Policies\Microsoft\Windows\DeliveryOptimization" /v DODownloadMode /t REG_DWORD /d 0 /f</CommandLine>
+        </SynchronousCommand>
+        <!-- 43. 시작 메뉴 추천 섹션 숨기기 -->
+        <SynchronousCommand wcm:action="add">
+          <Order>43</Order>
+          <CommandLine>reg add "HKLM\SOFTWARE\Policies\Microsoft\Windows\Explorer" /v HideRecommendedSection /t REG_DWORD /d 1 /f</CommandLine>
+        </SynchronousCommand>
+        <!-- 44. 게임 바 백그라운드 녹화 끄기 -->
+        <SynchronousCommand wcm:action="add">
+          <Order>44</Order>
+          <CommandLine>reg add "HKLM\SOFTWARE\Policies\Microsoft\Windows\GameDVR" /v AllowGameDVR /t REG_DWORD /d 0 /f &amp; reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\GameDVR" /v AppCaptureEnabled /t REG_DWORD /d 0 /f</CommandLine>
+        </SynchronousCommand>
+        <!-- 45. sudo 활성화(인라인) -->
+        <SynchronousCommand wcm:action="add">
+          <Order>45</Order>
+          <CommandLine>reg add "HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Sudo" /v Enabled /t REG_DWORD /d 1 /f</CommandLine>
+        </SynchronousCommand>
+        <!-- 46. Hyper-V 켜기 (재부팅 필요) -->
+        <SynchronousCommand wcm:action="add">
+          <Order>46</Order>
+          <CommandLine>PowerShell -NonInteractive -Command "Enable-WindowsOptionalFeature -Online -FeatureName Microsoft-Hyper-V-All -All -NoRestart"</CommandLine>
+        </SynchronousCommand>
+        <!-- 47. 가상 머신 플랫폼 켜기 (재부팅 필요) -->
+        <SynchronousCommand wcm:action="add">
+          <Order>47</Order>
+          <CommandLine>PowerShell -NonInteractive -Command "Enable-WindowsOptionalFeature -Online -FeatureName VirtualMachinePlatform -NoRestart"</CommandLine>
+        </SynchronousCommand>
+        <!-- 48. WSL 기능 켜기 (재부팅 필요) -->
+        <SynchronousCommand wcm:action="add">
+          <Order>48</Order>
+          <CommandLine>PowerShell -NonInteractive -Command "Enable-WindowsOptionalFeature -Online -FeatureName Microsoft-Windows-Subsystem-Linux -NoRestart"</CommandLine>
+        </SynchronousCommand>
+        <!-- 49. 장치 이름을 silent-무작위6자로 지정 (재부팅 필요) -->
+        <SynchronousCommand wcm:action="add">
+          <Order>49</Order>
+          <CommandLine>PowerShell -NonInteractive -Command "$chars='ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'; $suffix=-join (1..6 | ForEach-Object { $chars[(Get-Random -Maximum $chars.Length)] }); Rename-Computer -NewName ('silent-' + $suffix) -Force"</CommandLine>
+        </SynchronousCommand>
+        <!-- 50. 재부팅 필요 안내 메시지 -->
+        <SynchronousCommand wcm:action="add">
+          <Order>50</Order>
+          <CommandLine>PowerShell -NonInteractive -WindowStyle Hidden -Command "Add-Type -AssemblyName System.Windows.Forms; [void][System.Windows.Forms.MessageBox]::Show('Restart is required to apply Windows features and computer name. Please restart when ready.','Restart required',[System.Windows.Forms.MessageBoxButtons]::OK)"</CommandLine>
         </SynchronousCommand>
       </FirstLogonCommands>
     </component>
