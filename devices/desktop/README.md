@@ -328,6 +328,13 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
 - desktop 전체 Setup에서는 실행하지 않음 (desktop은 로컬 Gateway 사용, 다른 Windows 장비의 Setup에서 호출)
 
 
+### PhoneBox Server (폰 대시보드 서버)
+
+- Setup: [scripts/setup-phonebox-server.ps1](scripts/setup-phonebox-server.ps1) (공식 설치 스크립트 `ersinkoc/phonebox`를 일반 사용자 권한으로 실행해 설치, 방화벽 규칙 `PhoneBox LAN`(TCP 8766, LocalSubnet)과 포트 예약 8765-8766을 함께 잡음. 폰 페어링은 하지 않음)
+  - 다시 실행 시: `PhoneBoxAgent.exe`가 있고 방화벽 규칙과 포트 예약이 모두 있으면 건너뜀. 일부만 있으면 빠진 부분만 처리
+- 설정 페이지: `http://localhost:8765`. 기기 페어링은 설정 페이지에서 함
+- 공식 설치 스크립트는 관리자 권한 실행을 거부하므로, 모듈이 제한된 예약 작업으로 일반 권한에서 실행함
+
 ### AI 에이전트 공통 규칙 연결
 
 - Setup: [scripts/lib-agent-rules.ps1](scripts/lib-agent-rules.ps1) (전용 단계 없음: 각 에이전트 설치 스크립트가 설치를 마치면 자기 전역 지침서에만 저장소 루트 [AGENTS.md](../../AGENTS.md)를 따르라는 블록을 넣고, 지침서가 없으면 만듦. 설치가 실패하면 규칙을 적용하지 않음)
