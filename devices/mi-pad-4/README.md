@@ -27,7 +27,7 @@
 ### Frigate CCTV 카메라
 
 - [Android IP Camera](https://github.com/DigitallyRefined/android-ip-camera) 0.24.0 설치, 후면 카메라 스트림을 NAS Frigate에 `mipad4`로 등록해 녹화
-  - 인증과 TLS, RTSP 켬, OpenTunnel과 ONVIF 끔
+  - 인증과 TLS, RTSP, 부팅 시 자동 시작 켬, OpenTunnel과 ONVIF 끔
   - 마이크와 위치 권한 거부, 저장소 권한은 Android 8에서 앱이 필수로 요구해 허용
   - 영상 스트림은 전면·후면 중 선택한 1개만 송출
   - 다시 실행 시: 앱 설정과 Frigate 등록은 수동
