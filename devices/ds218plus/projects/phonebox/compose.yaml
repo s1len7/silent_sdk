@@ -35,9 +35,12 @@ services:
         exec su - phonebox -c "exec $$BIN"
   phonebox-proxy:
     # 설정 페이지(비밀번호 없음)를 내부망 주소에만 열어 주는 프록시
+    # 열 주소는 .env의 PHONEBOX_PROXY_LISTEN_ADDR로 지정함 (.env.example 참고)
     image: nginx:stable-alpine
     container_name: phonebox-proxy
     network_mode: host
     restart: unless-stopped
+    environment:
+      - PHONEBOX_PROXY_LISTEN_ADDR=${PHONEBOX_PROXY_LISTEN_ADDR:?PHONEBOX_PROXY_LISTEN_ADDR is required}
     volumes:
-      - ./proxy/etc/nginx/conf.d/default.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./proxy/etc/nginx/templates/default.conf.template:/etc/nginx/templates/default.conf.template:ro
