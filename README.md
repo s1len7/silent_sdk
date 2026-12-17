@@ -17,6 +17,7 @@
 | gmk87 | ZUOYA GMK87 기계식 키보드 (USB-C / 2.4 GHz / Bluetooth, VIA 키 매핑) | [devices/gmk87/README.md](devices/gmk87/README.md) |
 | ds218plus | Synology DS218+ NAS, DSM 7, Container Manager(Docker) 프로젝트 관리 | [devices/ds218plus/README.md](devices/ds218plus/README.md) |
 | imac-27-2019 | Apple iMac (Retina 5K, 27-inch, 2019), macOS Sequoia 15 | [devices/imac-27-2019/README.md](devices/imac-27-2019/README.md) |
+| sm-t330 | Samsung Galaxy Tab 4 8.0 (SM-T330), Android 5.1.1, PhoneBox 클라이언트 | [devices/sm-t330/README.md](devices/sm-t330/README.md) |
 
 사용 중단 장비 (장비를 처분해 참고용으로만 남겨 둠):
 
@@ -43,7 +44,8 @@ silent_sdk/
 │  ├─ thinkpad-s2-2g/
 │  ├─ gmk87/         ZUOYA GMK87 키보드 (VIA 키 매핑, 설정 백업, 전체 설치 없음)
 │  ├─ ds218plus/     Synology NAS, Container Manager 프로젝트 (전체 설치 없음)
-│  └─ imac-27-2019/  Apple iMac 27형 2019, macOS (bash 3.2)
+│  ├─ imac-27-2019/  Apple iMac 27형 2019, macOS (bash 3.2)
+│  └─ sm-t330/       Samsung Galaxy Tab 4 8.0, PhoneBox 클라이언트 (전체 설치 없음)
 ├─ tools/            장비에 묶이지 않는 도구
 │  └─ codyssey-cli/  Codyssey Public API 명령줄 도구 ([README](tools/codyssey-cli/README.md))
 ├─ .vscode/          VS Code 워크스페이스 설정 (이 저장소를 열 때만 적용)
