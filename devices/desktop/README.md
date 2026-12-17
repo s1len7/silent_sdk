@@ -286,46 +286,15 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
 - 대화형 터미널이 필요해 비대화형 실행은 건너뜀
 
 
-### OpenClaw (로컬 Gateway)
-
-- Setup: [scripts/setup-openclaw-gateway.ps1](scripts/setup-openclaw-gateway.ps1) (Node.js(winget) 최신, OpenClaw CLI(npm) 최신, 이 PC에서만 접속되는 Gateway `ws://localhost:18789`를 token 인증으로 설치, 무료 기본 모델과 대체 모델 설정, 휴대폰 앱용 Tailscale Serve, OpenAI 호환 HTTP 엔드포인트)
-  - 다시 실행 시: `openclaw` 명령이 있고, 작업 스케줄러에 `OpenClaw Gateway`가 있고, `gateway.bind=loopback`이고, 기본 모델·대체 모델 목록이 아래 표와 같고, `.env`에 키가 있으면 OpenRouter·Gemini 키도 등록돼 있고, Tailscale을 쓸 수 있으면 `gateway.tailscale.mode=serve`이고, `gateway.http.endpoints.chatCompletions.enabled=true`일 때 건너뜀. `openclaw` 명령이 있으면 Node.js·CLI 설치(업데이트) 없이 빠진 설정만 적용
-- 텔레메트리: 익명 기능 통계는 기본 꺼짐(opt-in)이라 끌 것이 없음. 일일 업데이트 확인 요청은 기본으로 나감
-- 모델: 무료 사용량이 다 되거나(429) 과부하면 다음 모델로 자동 전환
-
-| 순서 | 모델 | 조건 |
-| --- | --- | --- |
-| 기본 | `openrouter/openrouter/free` | `OPENROUTER_API_KEY`가 있거나 두 키가 모두 없을 때 |
-| 대체 | `google/gemini-3.6-flash` → `google/gemini-3.5-flash` → `google/gemini-3.5-flash-lite` | `GEMINI_API_KEY`가 있을 때 (OpenRouter 키가 없으면 `gemini-3.6-flash`가 기본) |
-
-- 무료 한도: Gemini는 모델마다 따로(태평양 시간 자정 초기화, 한도는 [AI Studio](https://aistudio.google.com/rate-limit)에서 확인), OpenRouter 무료 모델은 합쳐서 하루 50회(UTC 자정 초기화)
-- 설정: `.env`의 `OPENROUTER_API_KEY` ([.env.example](.env.example) 참고, 비우면 키 없이 설치만 함)
-- 설정: `.env`의 `GEMINI_API_KEY` (비우면 Gemini 연결 안 함, 대체 모델 없음)
-- Gateway는 작업 스케줄러 `OpenClaw Gateway`로 로그인 시 실행됨
-- 휴대폰 앱(iOS·Android): Gateway는 localhost에만 열어 두고, Tailscale이 tailnet 안에서만 `wss://<이 PC>.<tailnet>.ts.net`으로 중계함 (암호화 연결이라 전체 기능 사용 가능)
-  - 미리 할 일: 이 PC와 휴대폰에 Tailscale 설치·같은 계정 로그인, Tailscale 관리 페이지 DNS에서 HTTPS Certificates 켜기 (안 돼 있으면 이 단계만 건너뜀)
-  - 연결: `openclaw qr`로 QR을 띄우고 앱의 Settings → Gateway에서 스캔
-  - 휴대폰의 Tailscale은 집에서도 항상 켜 둘 것 (앱 주소가 tailnet 이름이라 꺼지면 집 Wi-Fi에서도 연결 안 됨)
-- Home Assistant(ds218plus) 대화 에이전트: Extended OpenAI Conversation이 `https://<이 PC>.<tailnet>.ts.net/v1`(OpenAI 호환 엔드포인트)로 접속함
-  - API Key는 Gateway token(`~\.openclaw\openclaw.json`의 `gateway.auth.token`, OpenClaw 전체 관리자 권한), Completion Model은 `openclaw/default`
-  - NAS가 tailnet 이름을 풀지 못해 HA compose의 `extra_hosts`에 이 PC의 tailnet IP를 지정함 ([compose](../ds218plus/projects/home-assistant/compose.yaml))
-- 업데이트: `npm i -g openclaw@latest`
-
-
-### OpenClaw Companion (트레이 앱)
-
-- Setup: [scripts/setup-openclaw-companion.ps1](scripts/setup-openclaw-companion.ps1) (winget `OpenClaw.OpenClawCompanion` 설치, 위 로컬 Gateway에 연결, 트레이 앱의 페어링 요청(operator, node) 승인)
-  - 다시 실행 시: 트레이 앱이 설치돼 있고, 로컬 Gateway 연결이 활성 연결이고, 그 연결의 기기가 operator·node로 페어링돼 있으면 건너뜀
-- 트레이 앱에 이미 있는 다른 Gateway 연결은 그대로 두고, 로컬 연결을 활성 연결로 바꿈 (트레이 앱은 한 번에 Gateway 하나에만 연결됨)
-
-
 ### OpenClaw Companion (원격 Gateway 연결)
 
-- Setup: [scripts/setup-openclaw-remote.ps1](scripts/setup-openclaw-remote.ps1) (이 PC에는 Gateway·OpenClaw CLI를 설치하지 않음, winget `OpenClaw.OpenClawCompanion` 설치, 원격 Gateway에 연결, 트레이 앱의 페어링 요청(operator, node)을 Gateway 장비에서 ssh로 승인)
-  - 다시 실행 시: 트레이 앱이 있고, 원격 Gateway 연결이 활성 연결이고 token이 같고, 그 연결의 기기가 Gateway에 operator·node로 페어링돼 있으면 건너뜀
-- 설정: `.env`의 `OPENCLAW_GATEWAY_URL`, `OPENCLAW_GATEWAY_TOKEN`, `OPENCLAW_GATEWAY_SSH` ([.env.example](.env.example) 참고, 하나라도 비우면 건너뜀)
-- Gateway 장비에 비밀번호 없이(ssh 키로) ssh 접속이 돼야 함 (Setup 중 페어링 승인에만 사용)
-- desktop 전체 Setup에서는 실행하지 않음 (desktop은 로컬 Gateway 사용, 다른 Windows 장비의 Setup에서 호출)
+- Setup: [scripts/setup-openclaw-remote.ps1](scripts/setup-openclaw-remote.ps1) (이 PC에는 Gateway·OpenClaw CLI를 설치하지 않음, winget `OpenClaw.OpenClawCompanion` 설치, NAS의 원격 Gateway에 연결, 로컬 Gateway 자동 복구 끄기, 트레이 앱의 페어링 요청(operator, node)을 Gateway 장비에서 ssh로 승인)
+  - 다시 실행 시: 트레이 앱이 있고, 원격 Gateway 연결이 활성 연결이고 token이 같고, 앱 설정의 Gateway 주소가 같고 로컬 자동 복구가 꺼져 있고, 그 연결의 기기가 Gateway에 operator·node로 페어링돼 있으면 건너뜀
+- Gateway는 NAS(ds218plus)에서 실행됨 ([compose](../ds218plus/projects/openclaw/compose.yaml)). desktop 전체 Setup의 OpenClaw 단계는 이 원격 연결 하나뿐임
+- 설정: `.env`의 `OPENCLAW_GATEWAY_URL`(NAS 내부망 주소 `ws://silent-nas.local:18789`, desktop은 집 내부망에서만 연결), `OPENCLAW_GATEWAY_TOKEN`, `OPENCLAW_GATEWAY_SSH`, `OPENCLAW_GATEWAY_SSH_COMMAND`(NAS는 컨테이너 안 CLI를 부르도록 `docker exec openclaw openclaw`) ([.env.example](.env.example) 참고, 앞의 셋 중 하나라도 비우면 건너뜀)
+- Gateway 장비에 비밀번호 없이(ssh 키로) ssh 접속이 돼야 함 (Setup 중 페어링 승인에만 사용). 승인이 안 되면 NAS에서 `docker exec openclaw openclaw devices list`와 `docker exec openclaw openclaw nodes list`로 대기 요청을 확인해 직접 승인할 것
+- 텔레메트리: 익명 기능 통계는 기본 꺼짐(opt-in)이라 끌 것이 없음. 일일 업데이트 확인 요청은 기본으로 나감
+- 로컬 Gateway용 스크립트([scripts/setup-openclaw-gateway.ps1](scripts/setup-openclaw-gateway.ps1), [scripts/setup-openclaw-companion.ps1](scripts/setup-openclaw-companion.ps1))는 전체 Setup에서 실행하지 않음. 삭제 여부는 정해지지 않아 파일만 남겨 둠
 
 
 ### PhoneBox Server (폰 대시보드 서버)
@@ -334,6 +303,7 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
   - 다시 실행 시: `PhoneBoxAgent.exe`가 있고 방화벽 규칙과 포트 예약이 모두 있으면 건너뜀. 일부만 있으면 빠진 부분만 처리
 - 설정 페이지: `http://localhost:8765`. 기기 페어링은 설정 페이지에서 함
 - 공식 설치 스크립트는 관리자 권한 실행을 거부하므로, 모듈이 제한된 예약 작업으로 일반 권한에서 실행함
+
 
 ### AI 에이전트 공통 규칙 연결
 
@@ -544,15 +514,15 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
   - 업데이트: `npm i -g agent-browser@latest` 후 `agent-browser install`, 스킬은 `npx skills update -g`, Claude Code는 `claude plugin update agent-browser@agent-browser`
 
 
-### Codyssey 프록시
-
-- Setup: [scripts/setup-codyssey-proxy.ps1](scripts/setup-codyssey-proxy.ps1) (Codyssey 게이트웨이 앞단의 통합 프록시, `~/.codyssey-proxy/`에 설치)
-  - `devices/desktop/.env`의 `CODYSSEY_OPENAI_API_KEY`가 비어 있으면 건너뜀 (Anthropic 키는 proxy에서 사용하지 않음)
-  - Python이 없으면 건너뜀 (setup-python 먼저 실행)
-  - `tools/codyssey-proxy`를 pip으로 editable 설치, `~/.codyssey-proxy/.env` 작성, 자동 시작(Startup 폴더) 등록, 프록시 즉시 실행
-  - `~/.claude/settings.json`의 `env`를 프록시 주소(`http://localhost:8082`)와 모델명으로 갱신
-  - 재실행 시: 프록시가 이미 실행 중이고 설정이 모두 같으면 건너뜀
-
+<!-- ### Codyssey 프록시 -->
+<!--  -->
+<!-- - Setup: [scripts/setup-codyssey-proxy.ps1](scripts/setup-codyssey-proxy.ps1) (Codyssey 게이트웨이 앞단의 통합 프록시, `~/.codyssey-proxy/`에 설치) -->
+<!--   - `devices/desktop/.env`의 `CODYSSEY_OPENAI_API_KEY`가 비어 있으면 건너뜀 (Anthropic 키는 proxy에서 사용하지 않음) -->
+<!--   - Python이 없으면 건너뜀 (setup-python 먼저 실행) -->
+<!--   - `tools/codyssey-proxy`를 pip으로 editable 설치, `~/.codyssey-proxy/.env` 작성, 자동 시작(Startup 폴더) 등록, 프록시 즉시 실행 -->
+<!--   - `~/.claude/settings.json`의 `env`를 프록시 주소(`http://localhost:8082`)와 모델명으로 갱신 -->
+<!--   - 재실행 시: 프록시가 이미 실행 중이고 설정이 모두 같으면 건너뜀 -->
+<!--  -->
 ### Codyssey Claude
 
 - Setup: [scripts/setup-codyssey-claude.ps1](scripts/setup-codyssey-claude.ps1) (`~/.claude/settings.json`의 `env`를 Codyssey 공개 API로 설정: `ANTHROPIC_BASE_URL=https://copa.codyssey.kr`, `ANTHROPIC_MODEL=claude-opus-4-8`, `ANTHROPIC_SMALL_FAST_MODEL=claude-haiku-4`. 다른 키는 그대로 둠)
