@@ -1,0 +1,45 @@
+# 녹화 전용: 객체 탐지와 움직임 감지를 끄고 영상 저장만 한다
+mqtt:
+  enabled: false
+
+record:
+  enabled: true
+  continuous:
+    days: 7
+
+snapshots:
+  enabled: false
+
+cameras:
+  esp32cam_test:
+    enabled: true
+    ffmpeg:
+      inputs:
+        - path: http://192.168.0.33:8080/
+          input_args: preset-http-mjpeg-generic
+          roles:
+            - detect
+            - record
+    detect:
+      enabled: false
+      width: 640
+      height: 480
+      fps: 5
+    motion:
+      enabled: false
+    record:
+      enabled: true
+  mipad4:
+    enabled: true
+    ffmpeg:
+      inputs:
+        - path: rtsps://frigate:<password>@192.168.0.22:8554/live
+          input_args: preset-rtsp-restream
+          roles:
+            - record
+    detect:
+      enabled: false
+    motion:
+      enabled: false
+    record:
+      enabled: true
