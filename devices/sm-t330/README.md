@@ -1,0 +1,28 @@
+# Samsung Galaxy Tab 4 8.0 (SM-T330)
+
+- 제조사: [Samsung](https://www.samsung.com/)
+- 모델명: SM-T330 (Galaxy Tab 4 8.0)
+- 지원OS: Android 5.1.1
+
+| 항목 | 사양 |
+| --- | --- |
+| CPU | Qualcomm Snapdragon 400, Quad-core 1.2 GHz |
+| GPU | Adreno 305 |
+| RAM | 1.5GB |
+| 저장 공간 | 16GB, microSDXC 슬롯 |
+| 디스플레이 | 8.0인치 TFT, 800 x 1280 |
+| 배터리 | 4450 mAh |
+
+## 기능
+
+- 전체 Setup 없음 (앱 설치는 수동, Wi-Fi 페어링만 스크립트로 자동화)
+
+### PhoneBox 클라이언트
+
+- Setup: [scripts/setup-phonebox-pairing.ps1](scripts/setup-phonebox-pairing.ps1) (desktop PhoneBox 에이전트에서 Wi-Fi 페어링 코드를 발급해 기기 화면 확인 코드 대조와 승인까지 자동화, `-Serial <adb serial>` 필요)
+  - [PhoneBox](https://github.com/ersinkoc/phonebox) 0.11.6 클라이언트 설치, Wi-Fi 페어링 완료
+  - 홈 화면 모드 사용, 기기 재시작 시 기본 홈 앱으로 실행
+  - 실행 전제: desktop에서 실행, desktop PhoneBox 에이전트와 adb 필요, 태블릿 USB 연결 필요
+  - WebView 95라 위젯 크기 조절 제한
+  - Android 7 이상이 필요한 앱은 설치 불가
+  - 다시 실행 시: 페어링 코드를 새로 발급해 다시 페어링, 앱 설치는 수동
