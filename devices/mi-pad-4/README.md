@@ -1,0 +1,33 @@
+# Xiaomi Mi Pad 4
+
+- 제조사: [Xiaomi](https://www.mi.com/)
+- 모델명: MI PAD 4
+- 지원OS: Android 8.1.0
+
+| 항목 | 사양 |
+| --- | --- |
+| CPU | Qualcomm Snapdragon 660, Octa-core 2.2 GHz |
+| GPU | Adreno 512 |
+| RAM | 4GB |
+| 저장 공간 | 64GB |
+| 디스플레이 | 8.0인치 IPS, 1200 x 1920 |
+| 배터리 | 6000 mAh |
+| 카메라 | 후면 13MP, 전면 5MP |
+
+## 기능
+
+- 전체 Setup 없음 (앱 설치는 수동)
+
+### PhoneBox 클라이언트
+
+- [PhoneBox](https://github.com/ersinkoc/phonebox) 0.11.6 클라이언트 설치, Wi-Fi 페어링 완료
+  - 홈 화면 모드 사용, 기기 재시작 시 기본 홈 앱으로 실행
+  - WebView 129라 위젯 크기 조절 가능
+
+### Frigate CCTV 카메라
+
+- [Android IP Camera](https://github.com/DigitallyRefined/android-ip-camera) 0.24.0 설치, 후면 카메라 스트림을 NAS Frigate에 `mipad4`로 등록해 녹화
+  - 인증과 TLS, RTSP 켬, OpenTunnel과 ONVIF 끔
+  - 마이크와 위치 권한 거부, 저장소 권한은 Android 8에서 앱이 필수로 요구해 허용
+  - 영상 스트림은 전면·후면 중 선택한 1개만 송출
+  - 다시 실행 시: 앱 설정과 Frigate 등록은 수동

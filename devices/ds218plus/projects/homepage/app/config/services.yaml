@@ -133,6 +133,12 @@
         description: "포트 8765·8766 · phonebox"
         server: nas
         container: phonebox
+    - Frigate:
+        icon: frigate.png
+        href: http://{{HOMEPAGE_VAR_NAS}}:35000
+        description: "포트 35000→5000 · frigate"
+        server: nas
+        container: frigate
     - Portainer:
         icon: portainer.png
         href: http://{{HOMEPAGE_VAR_NAS}}:9000
