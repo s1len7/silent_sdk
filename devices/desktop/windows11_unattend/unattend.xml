@@ -1,0 +1,297 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<unattend xmlns="urn:schemas-microsoft-com:unattend">
+  <settings pass="disabled">
+    <component name="Microsoft-Windows-Setup" processorArchitecture="amd64" language="neutral" xmlns:wcm="http://schemas.microsoft.com/WMIConfig/2002/State" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" publicKeyToken="31bf3856ad364e35" versionScope="nonSxS">
+      <UserData>
+        <AcceptEula>true</AcceptEula>
+        <ProductKey>
+          <Key />
+        </ProductKey>
+      </UserData>
+      <RunSynchronous>
+        <RunSynchronousCommand wcm:action="add">
+          <Order>1</Order>
+          <Path>reg add HKLM\SYSTEM\Setup\LabConfig /v BypassTPMCheck /t REG_DWORD /d 1 /f</Path>
+        </RunSynchronousCommand>
+        <RunSynchronousCommand wcm:action="add">
+          <Order>2</Order>
+          <Path>reg add HKLM\SYSTEM\Setup\LabConfig /v BypassSecureBootCheck /t REG_DWORD /d 1 /f</Path>
+        </RunSynchronousCommand>
+        <RunSynchronousCommand wcm:action="add">
+          <Order>3</Order>
+          <Path>reg add HKLM\SYSTEM\Setup\LabConfig /v BypassRAMCheck /t REG_DWORD /d 1 /f</Path>
+        </RunSynchronousCommand>
+      </RunSynchronous>
+    </component>
+  </settings>
+  <settings pass="specialize">
+    <component name="Microsoft-Windows-Deployment" processorArchitecture="amd64" language="neutral" xmlns:wcm="http://schemas.microsoft.com/WMIConfig/2002/State" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" publicKeyToken="31bf3856ad364e35" versionScope="nonSxS">
+      <RunSynchronous>
+        <RunSynchronousCommand wcm:action="add">
+          <Order>1</Order>
+          <Path>reg add "HKLM\Software\Microsoft\Windows\CurrentVersion\OOBE" /v BypassNRO /t REG_DWORD /d 1 /f</Path>
+        </RunSynchronousCommand>
+        <RunSynchronousCommand wcm:action="add">
+          <Order>2</Order>
+          <Path>reg add "HKLM\Software\Policies\Microsoft\Windows\OneDrive" /v DisableFileSyncNGSC /t REG_DWORD /d 1 /f</Path>
+        </RunSynchronousCommand>
+        <RunSynchronousCommand wcm:action="add">
+          <Order>3</Order>
+          <Path>PowerShell -NonInteractive -WindowStyle Hidden -Command "Remove-Item -Path $env:SystemRoot\System32\OneDriveSetup.exe -Force -Confirm:$false; Remove-Item -Path $env:SystemRoot\SysWOW64\OneDriveSetup.exe -Force -Confirm:$false;"</Path>
+        </RunSynchronousCommand>
+        <RunSynchronousCommand wcm:action="add">
+          <Order>4</Order>
+          <Path>PowerShell -NonInteractive -WindowStyle Hidden -Command "Get-AppxProvisionedPackage -Online | Where-Object {$_.PackageName -like '*Outlook*'} | Remove-AppxProvisionedPackage -Online"</Path>
+        </RunSynchronousCommand>
+        <RunSynchronousCommand wcm:action="add">
+          <Order>5</Order>
+          <Path>PowerShell -NonInteractive -WindowStyle Hidden -Command "Get-AppxPackage -AllUsers *Outlook* | Remove-AppxPackage -AllUsers"</Path>
+        </RunSynchronousCommand>
+        <RunSynchronousCommand wcm:action="add">
+          <Order>6</Order>
+          <Path>PowerShell -NonInteractive -WindowStyle Hidden -Command "Get-AppxProvisionedPackage -Online | Where-Object {$_.PackageName -like '*Teams*'} | Remove-AppxProvisionedPackage -Online"</Path>
+        </RunSynchronousCommand>
+        <RunSynchronousCommand wcm:action="add">
+          <Order>7</Order>
+          <Path>PowerShell -NonInteractive -WindowStyle Hidden -Command "Get-AppxPackage -AllUsers *Teams* | Remove-AppxPackage -AllUsers"</Path>
+        </RunSynchronousCommand>
+      </RunSynchronous>
+    </component>
+  </settings>
+  <settings pass="oobeSystem">
+    <component name="Microsoft-Windows-Shell-Setup" processorArchitecture="amd64" language="neutral" xmlns:wcm="http://schemas.microsoft.com/WMIConfig/2002/State" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" publicKeyToken="31bf3856ad364e35" versionScope="nonSxS">
+      <OOBE>
+        <HideEULAPage>true</HideEULAPage>
+        <ProtectYourPC>3</ProtectYourPC>
+      </OOBE>
+      <TimeZone>Korea Standard Time</TimeZone>
+      <UserAccounts>
+        <LocalAccounts>
+          <LocalAccount wcm:action="add">
+            <Name>silent</Name>
+            <DisplayName>silent</DisplayName>
+            <Group>Administrators;Power Users</Group>
+            <Password>
+              <Value>UABhAHMAcwB3AG8AcgBkAA==</Value>
+              <PlainText>false</PlainText>
+            </Password>
+          </LocalAccount>
+        </LocalAccounts>
+      </UserAccounts>
+      <FirstLogonCommands>
+        <!-- 1. 첫 로그인 때 비밀번호 변경 요구 -->
+        <SynchronousCommand wcm:action="add">
+          <Order>1</Order>
+          <CommandLine>net user "silent" /logonpasswordchg:yes</CommandLine>
+        </SynchronousCommand>
+        <!-- 2. 비밀번호 만료 없음 -->
+        <SynchronousCommand wcm:action="add">
+          <Order>2</Order>
+          <CommandLine>net accounts /maxpwage:unlimited</CommandLine>
+        </SynchronousCommand>
+        <!-- 3. 빠른 시작 끄기 -->
+        <SynchronousCommand wcm:action="add">
+          <Order>3</Order>
+          <CommandLine>reg add "HKLM\System\CurrentControlSet\Control\Session Manager\Power" /v HiberbootEnabled /t REG_DWORD /d 0 /f</CommandLine>
+        </SynchronousCommand>
+        <!-- 4. Copilot 버튼 숨기기 -->
+        <SynchronousCommand wcm:action="add">
+          <Order>4</Order>
+          <CommandLine>reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced" /v ShowCopilotButton /t REG_DWORD /d 0 /f</CommandLine>
+        </SynchronousCommand>
+        <!-- 5. Windows Copilot 끄기 -->
+        <SynchronousCommand wcm:action="add">
+          <Order>5</Order>
+          <CommandLine>reg add "HKLM\Software\Policies\Microsoft\Windows\WindowsCopilot" /v TurnOffWindowsCopilot /t REG_DWORD /d 1 /f</CommandLine>
+        </SynchronousCommand>
+        <!-- 6. 작업 표시줄 검색을 아이콘만 표시 -->
+        <SynchronousCommand wcm:action="add">
+          <Order>6</Order>
+          <CommandLine>reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\Search" /v SearchboxTaskbarMode /t REG_DWORD /d 1 /f</CommandLine>
+        </SynchronousCommand>
+        <!-- 7. 검색 상자 표시 방식 캐시 -->
+        <SynchronousCommand wcm:action="add">
+          <Order>7</Order>
+          <CommandLine>reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\Search" /v SearchboxTaskbarModeCache /t REG_DWORD /d 1 /f</CommandLine>
+        </SynchronousCommand>
+        <!-- 8. 소비자용 추천 기능 끄기 -->
+        <SynchronousCommand wcm:action="add">
+          <Order>8</Order>
+          <CommandLine>reg add "HKLM\Software\Policies\Microsoft\Windows\CloudContent" /v DisableWindowsConsumerFeatures /t REG_DWORD /d 1 /f</CommandLine>
+        </SynchronousCommand>
+        <!-- 9. 시작 메뉴 추천 끄기 -->
+        <SynchronousCommand wcm:action="add">
+          <Order>9</Order>
+          <CommandLine>reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager" /v SystemPaneSuggestionsEnabled /t REG_DWORD /d 0 /f</CommandLine>
+        </SynchronousCommand>
+        <!-- 10. 검색에서 Bing 결과 끄기 -->
+        <SynchronousCommand wcm:action="add">
+          <Order>10</Order>
+          <CommandLine>reg add "HKCU\SOFTWARE\Microsoft\Windows\CurrentVersion\Search" /v BingSearchEnabled /t REG_DWORD /d 0 /f</CommandLine>
+        </SynchronousCommand>
+        <!-- 11. 장치 메타데이터 네트워크 다운로드 막기 -->
+        <SynchronousCommand wcm:action="add">
+          <Order>11</Order>
+          <CommandLine>reg add "HKLM\Software\Policies\Microsoft\Windows\Device Metadata" /v PreventDeviceMetadataFromNetwork /t REG_DWORD /d 1 /f</CommandLine>
+        </SynchronousCommand>
+        <!-- 12. 뉴스와 관심사 끄기 -->
+        <SynchronousCommand wcm:action="add">
+          <Order>12</Order>
+          <CommandLine>reg add "HKLM\Software\Policies\Microsoft\Dsh" /v AllowNewsAndInterests /t REG_DWORD /d 0 /f</CommandLine>
+        </SynchronousCommand>
+        <!-- 13. 위젯 피드 끄기 -->
+        <SynchronousCommand wcm:action="add">
+          <Order>13</Order>
+          <CommandLine>reg add "HKLM\Software\Policies\Microsoft\Windows\Windows Feeds" /v EnableFeeds /t REG_DWORD /d 0 /f</CommandLine>
+        </SynchronousCommand>
+        <!-- 14. 채팅 앱 자동 설치 막기 -->
+        <SynchronousCommand wcm:action="add">
+          <Order>14</Order>
+          <CommandLine>reg add "HKLM\Software\Microsoft\Windows\CurrentVersion\Communications" /v ConfigureChatAutoInstall /t REG_DWORD /d 0 /f</CommandLine>
+        </SynchronousCommand>
+        <!-- 15. 클라우드 최적화 콘텐츠 끄기 -->
+        <SynchronousCommand wcm:action="add">
+          <Order>15</Order>
+          <CommandLine>reg add "HKLM\Software\Policies\Microsoft\Windows\CloudContent" /v DisableCloudOptimizedContent /t REG_DWORD /d 1 /f</CommandLine>
+        </SynchronousCommand>
+        <!-- 16. Edge 첫 실행 화면 숨기기 -->
+        <SynchronousCommand wcm:action="add">
+          <Order>16</Order>
+          <CommandLine>reg add "HKLM\Software\Policies\Microsoft\Edge" /v HideFirstRunExperience /t REG_DWORD /d 1 /f</CommandLine>
+        </SynchronousCommand>
+        <!-- 17. 시작 메뉴 레이아웃 -->
+        <SynchronousCommand wcm:action="add">
+          <Order>17</Order>
+          <CommandLine>reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced" /v Start_Layout /t REG_DWORD /d 1 /f</CommandLine>
+        </SynchronousCommand>
+        <!-- 18. 시작 메뉴 표시 폴더 설정 -->
+        <SynchronousCommand wcm:action="add">
+          <Order>18</Order>
+          <CommandLine>PowerShell -NonInteractive -WindowStyle Hidden -Command "Set-ItemProperty -Path 'Registry::HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Start' -Name 'VisiblePlaces' -Value $([convert]::FromBase64String('ztU0LVr6Q0WC8iLm6vd3PC+zZ+PeiVVDv85h83sYqTe8JIoUDNaJQqCAbtm7okiCRIF1/g0IrkKL2jTtl7ZjlEqwvXRK+WhPi9ZDmAcdqLyGCHNSqlFDQp97J3ZYRlnU')) -Type 'Binary'"</CommandLine>
+        </SynchronousCommand>
+        <!-- 19. 우클릭 메뉴를 윈10 방식으로 -->
+        <SynchronousCommand wcm:action="add">
+          <Order>19</Order>
+          <CommandLine>reg add "HKCU\Software\Classes\CLSID\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}\InprocServer32" /ve /t REG_SZ /d "" /f</CommandLine>
+        </SynchronousCommand>
+        <!-- 20. PowerShell 실행 정책 RemoteSigned -->
+        <SynchronousCommand wcm:action="add">
+          <Order>20</Order>
+          <CommandLine>PowerShell -NonInteractive -Command "Set-ExecutionPolicy -Scope LocalMachine -ExecutionPolicy RemoteSigned -Force"</CommandLine>
+        </SynchronousCommand>
+        <!-- 21. 긴 경로 지원 켜기 -->
+        <SynchronousCommand wcm:action="add">
+          <Order>21</Order>
+          <CommandLine>reg add "HKLM\SYSTEM\CurrentControlSet\Control\FileSystem" /v LongPathsEnabled /t REG_DWORD /d 1 /f</CommandLine>
+        </SynchronousCommand>
+        <!-- 22. OpenSSH 서버 설치 -->
+        <SynchronousCommand wcm:action="add">
+          <Order>22</Order>
+          <CommandLine>PowerShell -NonInteractive -Command "Add-WindowsCapability -Online -Name OpenSSH.Server~~~~0.0.1.0"</CommandLine>
+        </SynchronousCommand>
+        <!-- 23. sshd 서비스 자동 시작 -->
+        <SynchronousCommand wcm:action="add">
+          <Order>23</Order>
+          <CommandLine>PowerShell -NonInteractive -Command "Set-Service -Name sshd -StartupType Automatic; Start-Service sshd"</CommandLine>
+        </SynchronousCommand>
+        <!-- 24. SSH 방화벽 규칙 생성 -->
+        <SynchronousCommand wcm:action="add">
+          <Order>24</Order>
+          <CommandLine>PowerShell -NonInteractive -Command "if (-not (Get-NetFirewallRule -Name OpenSSH-Server-In-TCP -ErrorAction SilentlyContinue)) { New-NetFirewallRule -Name OpenSSH-Server-In-TCP -DisplayName 'OpenSSH Server (sshd)' -Enabled True -Direction Inbound -Protocol TCP -Action Allow -LocalPort 22 }"</CommandLine>
+        </SynchronousCommand>
+        <!-- 25. 파일 확장자 표시 -->
+        <SynchronousCommand wcm:action="add">
+          <Order>25</Order>
+          <CommandLine>reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced" /v HideFileExt /t REG_DWORD /d 0 /f</CommandLine>
+        </SynchronousCommand>
+        <!-- 26. 숨김 파일 표시 -->
+        <SynchronousCommand wcm:action="add">
+          <Order>26</Order>
+          <CommandLine>reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced" /v Hidden /t REG_DWORD /d 1 /f</CommandLine>
+        </SynchronousCommand>
+        <!-- 27. 탐색기 시작 위치를 내 PC로 -->
+        <SynchronousCommand wcm:action="add">
+          <Order>27</Order>
+          <CommandLine>reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced" /v LaunchTo /t REG_DWORD /d 1 /f</CommandLine>
+        </SynchronousCommand>
+        <!-- 28. 절전 진입 끄기 -->
+        <SynchronousCommand wcm:action="add">
+          <Order>28</Order>
+          <CommandLine>powercfg /change standby-timeout-ac 0</CommandLine>
+        </SynchronousCommand>
+        <!-- 29. 최대 절전 진입 끄기 -->
+        <SynchronousCommand wcm:action="add">
+          <Order>29</Order>
+          <CommandLine>powercfg /change hibernate-timeout-ac 0</CommandLine>
+        </SynchronousCommand>
+        <!-- 30. 텔레메트리 최소 -->
+        <SynchronousCommand wcm:action="add">
+          <Order>30</Order>
+          <CommandLine>reg add "HKLM\Software\Policies\Microsoft\Windows\DataCollection" /v AllowTelemetry /t REG_DWORD /d 1 /f</CommandLine>
+        </SynchronousCommand>
+        <!-- 31. 광고 ID 끄기 -->
+        <SynchronousCommand wcm:action="add">
+          <Order>31</Order>
+          <CommandLine>reg add "HKLM\Software\Policies\Microsoft\Windows\AdvertisingInfo" /v DisabledByGroupPolicy /t REG_DWORD /d 1 /f</CommandLine>
+        </SynchronousCommand>
+        <!-- 32. 기본 앱 제거(프로비저닝) -->
+        <SynchronousCommand wcm:action="add">
+          <Order>32</Order>
+          <CommandLine>PowerShell -NonInteractive -Command "Get-AppxProvisionedPackage -Online | Where-Object {$_.PackageName -match 'Xbox|Clipchamp|Spotify|Disney|Solitaire'} | Remove-AppxProvisionedPackage -Online"</CommandLine>
+        </SynchronousCommand>
+        <!-- 33. 기본 앱 제거(설치분) -->
+        <SynchronousCommand wcm:action="add">
+          <Order>33</Order>
+          <CommandLine>PowerShell -NonInteractive -Command "Get-AppxPackage -AllUsers | Where-Object {$_.Name -match 'Xbox|Clipchamp|Spotify|Disney|Solitaire'} | Remove-AppxPackage -AllUsers"</CommandLine>
+        </SynchronousCommand>
+        <!-- 34. 무선 디스플레이 설치 -->
+        <SynchronousCommand wcm:action="add">
+          <Order>34</Order>
+          <CommandLine>PowerShell -NonInteractive -Command "Add-WindowsCapability -Online -Name App.WirelessDisplay.Connect~~~~0.0.1.0"</CommandLine>
+        </SynchronousCommand>
+        <!-- 35. 원격 데스크톱 허용 -->
+        <SynchronousCommand wcm:action="add">
+          <Order>35</Order>
+          <CommandLine>reg add "HKLM\SYSTEM\CurrentControlSet\Control\Terminal Server" /v fDenyTSConnections /t REG_DWORD /d 0 /f</CommandLine>
+        </SynchronousCommand>
+        <!-- 36. 원격 데스크톱 방화벽 열기 -->
+        <SynchronousCommand wcm:action="add">
+          <Order>36</Order>
+          <CommandLine>PowerShell -NonInteractive -Command "Enable-NetFirewallRule -DisplayGroup 'Remote Desktop'"</CommandLine>
+        </SynchronousCommand>
+        <!-- 37. Hyper-V 켜기 -->
+        <SynchronousCommand wcm:action="add">
+          <Order>37</Order>
+          <CommandLine>PowerShell -NonInteractive -Command "Enable-WindowsOptionalFeature -Online -FeatureName Microsoft-Hyper-V-All -All -NoRestart"</CommandLine>
+        </SynchronousCommand>
+        <!-- 38. 가상 머신 플랫폼 켜기 -->
+        <SynchronousCommand wcm:action="add">
+          <Order>38</Order>
+          <CommandLine>PowerShell -NonInteractive -Command "Enable-WindowsOptionalFeature -Online -FeatureName VirtualMachinePlatform -NoRestart"</CommandLine>
+        </SynchronousCommand>
+        <!-- 39. WSL 기능 켜기 -->
+        <SynchronousCommand wcm:action="add">
+          <Order>39</Order>
+          <CommandLine>PowerShell -NonInteractive -Command "Enable-WindowsOptionalFeature -Online -FeatureName Microsoft-Windows-Subsystem-Linux -NoRestart"</CommandLine>
+        </SynchronousCommand>
+        <!-- 40. sudo 활성화(인라인) -->
+        <SynchronousCommand wcm:action="add">
+          <Order>40</Order>
+          <CommandLine>reg add "HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Sudo" /v Enabled /t REG_DWORD /d 1 /f</CommandLine>
+        </SynchronousCommand>
+        <!-- 41. 장치 이름을 silent-무작위6자로 지정 -->
+        <SynchronousCommand wcm:action="add">
+          <Order>41</Order>
+          <CommandLine>PowerShell -NonInteractive -EncodedCommand JABjAGgAYQByAHMAPQAnAEEAQgBDAEQARQBGAEcASABJAEoASwBMAE0ATgBPAFAAUQBSAFMAVABVAFYAVwBYAFkAWgAwADEAMgAzADQANQA2ADcAOAA5ACcAOwAgACQAcwB1AGYAZgBpAHgAPQAtAGoAbwBpAG4AIAAoADEALgAuADYAIAB8ACAARgBvAHIARQBhAGMAaAAtAE8AYgBqAGUAYwB0ACAAewAgACQAYwBoAGEAcgBzAFsAKABHAGUAdAAtAFIAYQBuAGQAbwBtACAALQBNAGEAeABpAG0AdQBtACAAJABjAGgAYQByAHMALgBMAGUAbgBnAHQAaAApAF0AIAB9ACkAOwAgAFIAZQBuAGEAbQBlAC0AQwBvAG0AcAB1AHQAZQByACAALQBOAGUAdwBOAGEAbQBlACAAKAAnAHMAaQBsAGUAbgB0AC0AJwAgACsAIAAkAHMAdQBmAGYAaQB4ACkAIAAtAEYAbwByAGMAZQA=</CommandLine>
+        </SynchronousCommand>
+      </FirstLogonCommands>
+    </component>
+    <component name="Microsoft-Windows-International-Core" processorArchitecture="amd64" language="neutral" xmlns:wcm="http://schemas.microsoft.com/WMIConfig/2002/State" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" publicKeyToken="31bf3856ad364e35" versionScope="nonSxS">
+      <InputLocale>00000412</InputLocale>
+      <SystemLocale>ko-KR</SystemLocale>
+      <UserLocale>ko-KR</UserLocale>
+      <UILanguage>ko-KR</UILanguage>
+      <UILanguageFallback>en-US</UILanguageFallback>
+    </component>
+  </settings>
+</unattend>
