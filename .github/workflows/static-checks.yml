@@ -163,3 +163,11 @@ jobs:
             [ -n "$created_env_files" ] && rm -f $created_env_files
           done < <(git ls-files -z -- '*compose.yaml' '*compose.yml' '*docker-compose.yaml' '*docker-compose.yml')
           exit "$fail"
+
+  broken-text:
+    name: broken text check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+      - run: sh .githooks/pre-commit --all
