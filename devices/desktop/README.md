@@ -494,6 +494,12 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
 - Hopper(네이티브 심층 분석)는 설치하지 않음. JS/Electron·.NET 분석은 없이 동작
 - 업데이트: `rea update` 후 이 단계를 다시 실행해 등록 갱신. 에이전트 재시작 필요
 
+### fastsh
+
+- Setup: [scripts/setup-fastsh.ps1](scripts/setup-fastsh.ps1) ([fastsh](https://github.com/QwinkleTee/fastsh) 최신 릴리스를 SHA256SUMS.txt로 검증해 설치하고, 설치된 에이전트에 MCP 서버(run, run_batch, session)만 등록. 규칙과 PreToolUse 훅은 넣지 않음)
+  - 다시 실행 시: 최신 릴리스를 다시 받아 검증하고 등록을 갱신 (멱등, 새로 설치된 에이전트도 등록)
+  - 텔레메트리: 외부 전송 없음 (소스 확인), 대시보드는 localhost에서만 들음
+
 ### graphify
 
 - Setup: [scripts/setup-graphify.ps1](scripts/setup-graphify.ps1) ([graphify](https://github.com/Graphify-Labs/graphify)를 uv tool로 설치하고(PyPI 패키지명은 `graphifyy`, uv가 없으면 winget `astral-sh.uv`로 함께 설치), `graphify install --platform <이름>`으로 감지된 에이전트 전체에 스킬을 등록. 에이전트 설치 뒤에 실행)
