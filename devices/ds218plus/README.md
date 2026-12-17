@@ -52,7 +52,7 @@ ssh silent-nas.local 'python3 - list' < devices/ds218plus/scripts/synoproj.py
 | ntfy | ntfy | 알림 (WUD 새 버전 알림 → 주제 `nas-updates`) | 30081 | [projects/ntfy](projects/ntfy/compose.yaml) |
 | ollama | ollama | 로컬 LLM 서버 (미사용, Container Manager 프로젝트 미등록) | 11434 | [projects/ollama](projects/ollama/compose.yaml) |
 | open-webui | open-webui | LLM 웹 UI (미사용, 멈춤) | 38080 | [projects/open-webui](projects/open-webui/compose.yaml) |
-| openclaw | openclaw | OpenClaw Gateway (예비, 멈춤, 주 Gateway는 b150m-am2 VM) | 18789 | [projects/openclaw](projects/openclaw/compose.yaml) |
+| openclaw | openclaw | OpenClaw Gateway (주 Gateway, 텔레그램·기본 모델 freellmapi/auto) | 18789 | [projects/openclaw](projects/openclaw/compose.yaml) |
 | phonebox | phonebox, phonebox-proxy | PhoneBox 패널 서버 (NAS 수치 표시, 설정 페이지는 비밀번호 없이 내부망에만 열림) | 8766 (host), 8765 (내부망) | [projects/phonebox](projects/phonebox/compose.yaml) |
 | frigate | frigate | 녹화 전용 CCTV (객체 탐지 끔, 7일 보관) | 35000 | [projects/frigate](projects/frigate/compose.yaml) |
 | portainer | portainer | 컨테이너 관리 UI | 8000, 9000 | [projects/portainer](projects/portainer/compose.yaml) |
@@ -103,3 +103,12 @@ ssh silent-nas.local 'python3 - list' < devices/ds218plus/scripts/synoproj.py
 | portainer | `portainer` | Portainer 관리자 화면 > Settings > Authentication > OAuth (Custom)에서 입력 |
 
 - 클라이언트 ID·비밀값은 authentik 관리자 화면 > 애플리케이션 > 공급자에서 확인
+
+### OpenClaw (Gateway)
+
+- 프로젝트: [projects/openclaw/compose.yaml](projects/openclaw/compose.yaml) (NAS에서 실행되는 주 Gateway, 포트 18789, 메모리 상한 1.5GiB, `restart: unless-stopped`, host 네트워크: LAN 직접 접속과 Tailscale Serve 접속을 구분하기 위함)
+- 기본 모델: `freellmapi/auto` (home-assistant 프로젝트의 FreeLLMAPI 경유, 통합 키는 NAS `/volume1/docker/openclaw/.env`의 `FREELLMAPI_API_KEY`, 형식은 [projects/openclaw/.env.example](projects/openclaw/.env.example))
+- 채널: 텔레그램 폴링 (NAS에서만 실행, 다른 장비에서 같은 봇을 켜면 충돌)
+- desktop Companion: 집 내부망 `ws://silent-nas.local:18789`로 연결 (desktop 쪽 설정은 [../desktop/README.md](../desktop/README.md)의 OpenClaw Companion 섹션)
+- 아이폰 앱: Tailscale Serve 주소 `wss://silent-nas-ts.tail77a702.ts.net`로 연결 (아이폰에서 Tailscale을 켜야 닿음)
+- 설정·스킬·workspace: NAS `/volume1/docker/openclaw/home/node/.openclaw/` (compose가 컨테이너 `/home/node/.openclaw`에 연결), Gateway 토큰은 NAS `.env`의 `OPENCLAW_GATEWAY_TOKEN` (git에 올리지 않음)

@@ -1,16 +1,18 @@
-version: "3.8"
-
 services:
   openclaw:
     image: ghcr.io/openclaw/openclaw:latest
     container_name: openclaw
     user: "0:0"
+    env_file:
+      - .env
     environment:
       - TZ=Asia/Seoul
       - HOME=/home/node
-      - OPENCLAW_GATEWAY_TOKEN=${OPENCLAW_GATEWAY_TOKEN} # ./.env
+    # host 네트워크: LAN 직접 접속과 Tailscale Serve 접속의 출발 주소를 구분해야
+    # gateway.trustedProxies(127.0.0.1, Serve 전용)와 LAN 접속이 함께 동작함.
+    # 포트 매핑(bridge)에서는 둘 다 bridge 주소로 보여 한쪽이 403으로 막힘
+    network_mode: host
     volumes:
       - ./home/node/.openclaw:/home/node/.openclaw
-    ports:
-      - "18789:18789"
+    mem_limit: 1536m
     restart: unless-stopped
