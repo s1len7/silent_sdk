@@ -152,3 +152,7 @@ curl -fsSL https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/imac
 | 워크스페이스 설정 JSON | 명령 팔레트(`Ctrl+Shift+P`) → `Preferences: Open Workspace Settings (JSON)` |
 | 사용자 설정 JSON | 명령 팔레트 → `Preferences: Open User Settings (JSON)` |
 | VS Code 기본값 보기 (읽기 전용) | 명령 팔레트 → `Preferences: Open Default Settings (JSON)` |
+
+## 개발
+
+- clone 후 커밋 전 검사를 켜다: `git config core.hooksPath .githooks`
