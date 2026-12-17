@@ -312,34 +312,54 @@
           <Order>44</Order>
           <CommandLine>reg add "HKLM\SOFTWARE\Policies\Microsoft\Windows\GameDVR" /v AllowGameDVR /t REG_DWORD /d 0 /f &amp; reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\GameDVR" /v AppCaptureEnabled /t REG_DWORD /d 0 /f</CommandLine>
         </SynchronousCommand>
-        <!-- 45. sudo 활성화(인라인) -->
+        <!-- 45. 메뉴 표시 지연 100ms -->
         <SynchronousCommand wcm:action="add">
           <Order>45</Order>
-          <CommandLine>reg add "HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Sudo" /v Enabled /t REG_DWORD /d 1 /f</CommandLine>
+          <CommandLine>reg add "HKCU\Control Panel\Desktop" /v MenuShowDelay /t REG_SZ /d 100 /f</CommandLine>
         </SynchronousCommand>
-        <!-- 46. Hyper-V 켜기 (재부팅 필요) -->
+        <!-- 46. 투명 효과 끄기 -->
         <SynchronousCommand wcm:action="add">
           <Order>46</Order>
-          <CommandLine>PowerShell -NonInteractive -Command "Enable-WindowsOptionalFeature -Online -FeatureName Microsoft-Hyper-V-All -All -NoRestart"</CommandLine>
+          <CommandLine>reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize" /v EnableTransparency /t REG_DWORD /d 0 /f</CommandLine>
         </SynchronousCommand>
-        <!-- 47. 가상 머신 플랫폼 켜기 (재부팅 필요) -->
+        <!-- 47. 애니메이션 효과 끄기 -->
         <SynchronousCommand wcm:action="add">
           <Order>47</Order>
-          <CommandLine>PowerShell -NonInteractive -Command "Enable-WindowsOptionalFeature -Online -FeatureName VirtualMachinePlatform -NoRestart"</CommandLine>
+          <CommandLine>reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced" /v TaskbarAnimations /t REG_DWORD /d 0 /f &amp; reg add "HKCU\Control Panel\Desktop\WindowMetrics" /v MinAnimate /t REG_SZ /d 0 /f</CommandLine>
         </SynchronousCommand>
-        <!-- 48. WSL 기능 켜기 (재부팅 필요) -->
+        <!-- 48. 창 모드 게임 최적화 켜기 -->
         <SynchronousCommand wcm:action="add">
           <Order>48</Order>
-          <CommandLine>PowerShell -NonInteractive -Command "Enable-WindowsOptionalFeature -Online -FeatureName Microsoft-Windows-Subsystem-Linux -NoRestart"</CommandLine>
+          <CommandLine>reg add "HKCU\Software\Microsoft\DirectX\UserGpuPreferences" /v DirectXUserGlobalSettings /t REG_SZ /d "SwapEffectUpgradeEnable=1;" /f</CommandLine>
         </SynchronousCommand>
-        <!-- 49. 장치 이름을 silent-무작위6자로 지정 (재부팅 필요) -->
+        <!-- 49. sudo 활성화(인라인) -->
         <SynchronousCommand wcm:action="add">
           <Order>49</Order>
-          <CommandLine>PowerShell -NonInteractive -Command "$chars='ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'; $suffix=-join (1..6 | ForEach-Object { $chars[(Get-Random -Maximum $chars.Length)] }); Rename-Computer -NewName ('silent-' + $suffix) -Force"</CommandLine>
+          <CommandLine>reg add "HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Sudo" /v Enabled /t REG_DWORD /d 1 /f</CommandLine>
         </SynchronousCommand>
-        <!-- 50. 재부팅 필요 안내 메시지 -->
+        <!-- 50. Hyper-V 켜기 (재부팅 필요) -->
         <SynchronousCommand wcm:action="add">
           <Order>50</Order>
+          <CommandLine>PowerShell -NonInteractive -Command "Enable-WindowsOptionalFeature -Online -FeatureName Microsoft-Hyper-V-All -All -NoRestart"</CommandLine>
+        </SynchronousCommand>
+        <!-- 51. 가상 머신 플랫폼 켜기 (재부팅 필요) -->
+        <SynchronousCommand wcm:action="add">
+          <Order>51</Order>
+          <CommandLine>PowerShell -NonInteractive -Command "Enable-WindowsOptionalFeature -Online -FeatureName VirtualMachinePlatform -NoRestart"</CommandLine>
+        </SynchronousCommand>
+        <!-- 52. WSL 기능 켜기 (재부팅 필요) -->
+        <SynchronousCommand wcm:action="add">
+          <Order>52</Order>
+          <CommandLine>PowerShell -NonInteractive -Command "Enable-WindowsOptionalFeature -Online -FeatureName Microsoft-Windows-Subsystem-Linux -NoRestart"</CommandLine>
+        </SynchronousCommand>
+        <!-- 53. 장치 이름을 silent-무작위6자로 지정 (재부팅 필요) -->
+        <SynchronousCommand wcm:action="add">
+          <Order>53</Order>
+          <CommandLine>PowerShell -NonInteractive -Command "$chars='ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'; $suffix=-join (1..6 | ForEach-Object { $chars[(Get-Random -Maximum $chars.Length)] }); Rename-Computer -NewName ('silent-' + $suffix) -Force"</CommandLine>
+        </SynchronousCommand>
+        <!-- 54. 재부팅 필요 안내 메시지 -->
+        <SynchronousCommand wcm:action="add">
+          <Order>54</Order>
           <CommandLine>PowerShell -NonInteractive -WindowStyle Hidden -Command "Add-Type -AssemblyName System.Windows.Forms; [void][System.Windows.Forms.MessageBox]::Show('Restart is required to apply Windows features and computer name. Please restart when ready.','Restart required',[System.Windows.Forms.MessageBoxButtons]::OK)"</CommandLine>
         </SynchronousCommand>
       </FirstLogonCommands>
