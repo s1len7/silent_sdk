@@ -1,6 +1,7 @@
 # 설정 페이지는 비밀번호가 없음. 내부망 주소에만 묶어 외부로 나가지 않게 함
+# 주소는 시작 스크립트가 NAS 내부망 IP로 바꿔 넣음
 server {
-    listen 192.168.0.2:8765;
+    listen __LAN_IP__:8765;
     location / {
         proxy_pass http://localhost:8765;
         proxy_http_version 1.1;
