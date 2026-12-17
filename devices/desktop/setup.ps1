@@ -119,8 +119,8 @@ $results += Invoke-Step 'cursor-settings' { & "$s\setup-cursor-settings.ps1" }
 $results += Invoke-Step 'docker'       { & "$s\setup-docker.ps1" }
 # Node.js right after Docker: the Bitwarden CLI and the npm-based agents need Node.js 22+
 $results += Invoke-Step 'nodejs'       { & "$g\setup-nodejs.ps1" }
-# Bitwarden before Tailscale (the auth key comes from Vaultwarden), and Tailscale before
-# OpenClaw so the Gateway step can set up Tailscale Serve on the first run
+# Bitwarden before Tailscale (the auth key comes from Vaultwarden); Tailscale before the
+# OpenClaw Companion step, which connects to the Gateway on the NAS over the local network
 $results += Invoke-Step 'bitwarden-cli' { & "$s\setup-bitwarden-cli.ps1" }
 # Agents after Node.js, which the npm-based agents and add-ons need
 $results += Invoke-Step 'opencode'     { & "$g\setup-opencode.ps1" }
@@ -135,9 +135,8 @@ $results += Invoke-Step 'kiro-cli'     { & "$s\setup-kiro-cli.ps1" }
 $results += Invoke-Step 'codex-cli'    { & "$s\setup-codex-cli.ps1" }
 # Tailscale connects to the tailnet with a one-off key from Vaultwarden (needs bw configured)
 $results += Invoke-Step 'tailscale'    { & "$s\setup-tailscale.ps1" }
-$results += Invoke-Step 'openclaw-gateway' { & "$s\setup-openclaw-gateway.ps1" }
-# After the local Gateway, which the tray app connects to
-$results += Invoke-Step 'openclaw-companion' { & "$s\setup-openclaw-companion.ps1" }
+# No local Gateway: the Companion connects to the remote Gateway on the NAS (see .env)
+$results += Invoke-Step 'openclaw-remote' { & "$s\setup-openclaw-remote.ps1" }
 $results += Invoke-Step 'phonebox-server' { & "$s\setup-phonebox-server.ps1" }
 $results += Invoke-Step 'claude-settings' { & "$s\setup-claude-settings.ps1" }
 # Add-ons after every agent exists, so registration does not miss an agent
@@ -161,7 +160,7 @@ $results += Invoke-Step 'obsidian'     { & "$s\setup-obsidian.ps1" }
 $results += Invoke-Step 'opencli'      { & "$s\setup-opencli.ps1" }
 $results += Invoke-Step 'agent-browser' { & "$s\setup-agent-browser.ps1" }
 # Model connection last
-$results += Invoke-Step 'codyssey-proxy'     { & "$s\setup-codyssey-proxy.ps1" }
+# $results += Invoke-Step 'codyssey-proxy'     { & "$s\setup-codyssey-proxy.ps1" }
 # After the proxy: point Claude Code directly at the Codyssey API (overrides the proxy settings)
 $results += Invoke-Step 'codyssey-claude'    { & "$s\setup-codyssey-claude.ps1" }
 $results += Invoke-Step 'freellm-api'    { & "$s\setup-freellm-api.ps1" }
