@@ -1,0 +1,27 @@
+# Windows 11 설치 응답 파일
+
+- 대상: desktop 윈11 클린설치
+- 파일: `unattend.xml`
+- 출처: Rufus로 만든 설치 USB의 응답 파일에 설정을 더한 것
+
+## 사용법
+
+1. Rufus로 윈11 설치 USB 만들기
+2. 이 폴더의 `unattend.xml`을 USB의 `sources\$OEM$\$$\Panther\unattend.xml`에 덮어쓰기
+3. USB로 부팅해 설치하기
+4. 첫 로그인 때 명령 41개 순서대로 실행됨
+
+## 들어 있는 설정
+
+- 계정: 로컬 계정 silent 생성, 온라인 계정 없이 설치
+- 기본 앱 제거: OneDrive, Outlook, Teams, Xbox, Clipchamp 등
+- 끄기: Copilot, 위젯, Bing 검색, 텔레메트리, 광고 ID, 절전
+- 탐색기: 확장자 표시, 숨김 파일 표시, 내 PC 시작, 우클릭 메뉴 윈10 방식
+- 개발: PowerShell 실행 정책 RemoteSigned, 긴 경로 지원, sudo 활성화
+- 기능 켜기: OpenSSH 서버, 무선 디스플레이, 원격 데스크톱, Hyper-V, WSL
+- 장치 이름: `silent-무작위6자`로 지정
+
+## 참고
+
+- 각 명령 설명은 XML 안 주석에 있음
+- 비밀번호는 비어 있는 상태라 공개 저장소에 올려도 됨
