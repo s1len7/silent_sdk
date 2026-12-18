@@ -232,6 +232,9 @@ tmp/*
 .kilo/plans/
 .kilo/
 
+# arena 경기 기록
+.arena/
+
 # AI 에이전트 공통 스킬 (git 추적, AGENTS.md 참고)
 
 # Obsidian 로컬 설정 (창 배치·최근 파일 등 개인 상태)
