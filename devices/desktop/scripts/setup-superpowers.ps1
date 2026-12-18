@@ -1,7 +1,7 @@
-# Install the Superpowers skills and plugin for Claude Code, OpenCode, Kilo and OpenClaw.
+# Install the Superpowers skills and plugin for Claude Code, OpenCode, Kilo, Devin CLI and OpenClaw.
 # Run as admin after the agents are installed.
 # Claude Code uses the official plugin marketplace; OpenCode uses its plugin manager.
-# Superpowers has no Kilo or OpenClaw plugin, so those agents get its skills only,
+# Superpowers has no Kilo, Devin or OpenClaw plugin, so those agents get its skills only,
 # through the skills CLI.
 # Docs: https://github.com/obra/superpowers
 
@@ -287,6 +287,20 @@ if ((Test-Path $kiloHome) -or (Get-AgentExePath 'kilo')) {
     Ensure-SkillSet 'Kilo' $agentsSkills 'kilo' 'obra/superpowers' 'Superpowers' $superpowersSkills
 } else {
     Write-Host "Kilo is not installed (no command or config folder), registration skipped"
+}
+
+# Devin CLI: no plugin. It reads the shared ~\.agents\skills folder, so the skills go there;
+$devinHome = "$env:APPDATA\devin"
+# the skills CLI devin target writes ~\.config\devin\skills, which Devin on Windows does not read
+if ((Test-Path $devinHome) -or (Get-AgentExePath 'devin')) {
+    if (Get-AgentExePath 'devin') {
+        Ensure-SkillSet 'Devin CLI' $agentsSkills 'kilo' 'obra/superpowers' 'Superpowers' $superpowersSkills
+    } else {
+        Write-Warning "Devin CLI config exists but the devin command was not found, skipped"
+        $failures += 'Devin CLI: devin command not found. Run setup-devin-cli.ps1 first'
+    }
+} else {
+    Write-Host "Devin CLI is not installed (no command or config folder), registration skipped"
 }
 
 # OpenClaw: Superpowers has no OpenClaw plugin, so its skills go through the skills CLI

@@ -1,7 +1,7 @@
-# Install the Anthropic document and example skills for Claude Code, OpenCode, Kilo and OpenClaw.
+# Install the Anthropic document and example skills for Claude Code, OpenCode, Kilo, Devin CLI and OpenClaw.
 # Run as admin after the agents are installed.
 # Claude Code gets the document-skills and example-skills plugins from the Anthropic
-# marketplace. OpenCode, Kilo and OpenClaw get the same skills through the skills CLI.
+# marketplace. OpenCode, Kilo, Devin CLI and OpenClaw get the same skills through the skills CLI.
 # Docs: https://github.com/anthropics/skills
 
 $ErrorActionPreference = 'Stop'
@@ -197,6 +197,20 @@ if ((Test-Path $kiloHome) -or (Get-AgentExePath 'kilo')) {
     Ensure-SkillSet 'Kilo' $agentsSkills 'kilo' 'anthropics/skills' 'Anthropic' $anthropicSkills
 } else {
     Write-Host "Kilo is not installed (no command or config folder), registration skipped"
+}
+
+# Devin CLI: no plugin. It reads the shared ~\.agents\skills folder, so the skills go there;
+$devinHome = "$env:APPDATA\devin"
+# the skills CLI devin target writes ~\.config\devin\skills, which Devin on Windows does not read
+if ((Test-Path $devinHome) -or (Get-AgentExePath 'devin')) {
+    if (Get-AgentExePath 'devin') {
+        Ensure-SkillSet 'Devin CLI' $agentsSkills 'kilo' 'anthropics/skills' 'Anthropic' $anthropicSkills
+    } else {
+        Write-Warning "Devin CLI config exists but the devin command was not found, skipped"
+        $failures += 'Devin CLI: devin command not found. Run setup-devin-cli.ps1 first'
+    }
+} else {
+    Write-Host "Devin CLI is not installed (no command or config folder), registration skipped"
 }
 
 # OpenClaw: Anthropic document and example skills through the skills CLI

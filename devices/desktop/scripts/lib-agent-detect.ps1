@@ -21,6 +21,7 @@ $script:AgentKnownPaths = @{
     'hermes'   = @("$env:LOCALAPPDATA\hermes\bin\hermes.exe")
     'junie'    = @("$HOME\.local\bin\junie.bat")
     'cursor'   = @("$env:LOCALAPPDATA\Programs\cursor\Cursor.exe", "$env:ProgramFiles\cursor\Cursor.exe")
+    'devin'    = @("$env:LOCALAPPDATA\devin\cli\bin\devin.exe")
 }
 
 $script:AgentConfigHomes = @{
@@ -35,6 +36,7 @@ $script:AgentConfigHomes = @{
     'agy'      = "$HOME\.gemini\antigravity-cli"
     'kiro-cli' = "$HOME\.kiro"
     'cursor'   = "$HOME\.cursor"
+    'devin'    = "$env:APPDATA\devin"
 }
 
 function Get-AgentExePath {

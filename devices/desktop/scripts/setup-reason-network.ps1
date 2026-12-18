@@ -1,7 +1,7 @@
 # Setup Reason Network: install the Reason CLI per user, join (or create) a network, and register
 # the Reason Network MCP server with the agents the Reason CLI does not set up itself.
 # The Reason CLI registers Claude Code, Codex, Cursor, Gemini CLI, Copilot CLI, opencode and Pi;
-# Kilo, Cline CLI and OpenClaw are added here.
+# Kilo, Cline CLI, Devin CLI and OpenClaw are added here.
 # Run as admin. Opens the browser to sign in on the first run; later runs only check the agent configs.
 # Docs: https://reasonmachines.com/network
 # Telemetry: the Reason CLI reports daily usage aggregates by default;
@@ -280,6 +280,27 @@ if (-not (Test-Path -LiteralPath $engineExe)) {
         }
     } else {
         [void](Write-AgentSkipWarning 'Cline CLI' 'cline')
+    }
+
+    $devinConfig = Join-Path $env:APPDATA 'devin\mcp_config.json'
+    if (Get-AgentExePath 'devin') {
+        $devinProperties = @(
+            "`"command`": `"$engineJson`",",
+            "`"args`": [`"mcp`"],",
+            "`"env`": { `"REASON_NETWORK_AGENT`": `"devin`" }"
+        )
+        try {
+            if (Add-JsonMcpServer $devinConfig 'mcpServers' 'reason-network' $devinProperties) {
+                Write-Host "Registered Reason Network MCP in Devin CLI: $devinConfig"
+                $changed = $true
+            } else {
+                Write-Host "Devin CLI already has the Reason Network MCP, skipped: $devinConfig"
+            }
+        } catch {
+            Write-Warning "Devin MCP registration skipped: $($_.Exception.Message)"
+        }
+    } else {
+        [void](Write-AgentSkipWarning 'Devin CLI' 'devin')
     }
 
     if (Get-AgentExePath 'openclaw') {

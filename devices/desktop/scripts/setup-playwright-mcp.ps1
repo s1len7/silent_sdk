@@ -2,7 +2,8 @@
 # Browser automation through accessibility snapshots. Playwright downloads its own browser
 # on first use, so Google Chrome does not need to be installed.
 # OpenCode, Claude Code, Codex, Gemini CLI and OpenClaw use their own mcp add commands; Kilo only
-# has an interactive mcp add, so its config file gets the entry directly.
+# has an interactive mcp add, so its config file gets the entry directly. Devin CLI gets the
+# entry in %APPDATA%\devin\mcp_config.json directly.
 # The server runs as npx -y @playwright/mcp@latest, so Node.js must be installed.
 # Docs: https://github.com/microsoft/playwright-mcp
 
@@ -137,6 +138,27 @@ fs.writeFileSync(configPath, JSON.stringify(config, null, 2) + String.fromCharCo
 $npx = Get-CommandPath 'npx'
 if (-not $npx) { throw 'npx not found. Run setup-nodejs.ps1 first to install Node.js' }
 
+# Devin CLI reads user MCP servers from %APPDATA%\devin\mcp_config.json, mcpServers key,
+# local command form: { command, args }. Other servers in the file are kept.
+function Add-DevinMcpEntry {
+    param([string]$ConfigPath)
+    $config = $null
+    if (Test-Path $ConfigPath) {
+        $text = [IO.File]::ReadAllText($ConfigPath)
+        if ($text.Trim()) {
+            try { $config = $text | ConvertFrom-Json }
+            catch { throw "Invalid JSON in $ConfigPath, fix or remove it: $($_.Exception.Message)" }
+        }
+    }
+    if (-not $config) { $config = [pscustomobject]@{} }
+    $servers = if ($config.mcpServers) { $config.mcpServers } else { [pscustomobject]@{} }
+    $entry = [pscustomobject]@{ command = $mcpCommand[0]; args = @($mcpCommand[1..($mcpCommand.Count - 1)]) }
+    $servers | Add-Member -NotePropertyName $serverName -NotePropertyValue $entry -Force
+    $config | Add-Member -NotePropertyName mcpServers -NotePropertyValue $servers -Force
+    New-Item -ItemType Directory -Force (Split-Path $ConfigPath) | Out-Null
+    [IO.File]::WriteAllText($ConfigPath, ($config | ConvertTo-Json -Depth 20), (New-Object Text.UTF8Encoding($false)))
+}
+
 # Claude Code
 $claudeHome = "$HOME\.claude"
 if (-not (Test-Path $claudeHome) -and -not (Get-AgentExePath 'claude')) {
@@ -215,6 +237,26 @@ if (-not (Test-Path $kiloHome) -and -not (Get-AgentExePath 'kilo')) {
         } catch {
             $failures += "Kilo: $($_.Exception.Message)"
         }
+    }
+}
+
+# Devin CLI (no mcp add command is used; the entry goes into its mcp_config.json)
+$devinHome = "$env:APPDATA\devin"
+$devinConfig = "$devinHome\mcp_config.json"
+if (-not (Test-Path $devinHome) -and -not (Get-AgentExePath 'devin')) {
+    Write-Host "Devin CLI is not installed (no command or config folder), registration skipped"
+} elseif (-not (Get-AgentExePath 'devin')) {
+    $failures += 'Devin CLI: devin command not found. Run setup-devin-cli.ps1 first'
+} elseif (Test-McpListed $null $devinConfig) {
+    Write-Host "Devin CLI: $serverName MCP is already registered"
+} else {
+    try {
+        Add-DevinMcpEntry $devinConfig
+        if (-not (Test-McpListed $null $devinConfig)) { throw "$serverName was not listed after adding it" }
+        Write-Host "Devin CLI: registered the $serverName MCP server"
+        $script:didWork = $true
+    } catch {
+        $failures += "Devin CLI: $($_.Exception.Message)"
     }
 }
 
