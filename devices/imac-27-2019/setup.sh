@@ -90,6 +90,7 @@ modules=(
     setup_playwright_mcp
     setup_rea
     setup_graphify
+    setup_markitdown
     setup_reason_network
     setup_humanizer
     setup_korean_humanizer

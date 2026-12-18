@@ -165,6 +165,7 @@ $results += Invoke-Step 'agent-browser' { & "$s\setup-agent-browser.ps1" }
 $results += Invoke-Step 'reason-network' { & "$s\setup-reason-network.ps1" }
 $results += Invoke-Step 'fastsh'       { & "$s\setup-fastsh.ps1" }
 $results += Invoke-Step 'graphify'     { & "$s\setup-graphify.ps1" }
+$results += Invoke-Step 'markitdown'   { & "$s\setup-markitdown.ps1" }
 $results += Invoke-Step 'obsidian'     { & "$s\setup-obsidian.ps1" }
 $results += Invoke-Step 'phonebox-server' { & "$s\setup-phonebox-server.ps1" }
 # Win-CodexBar updates the PhoneBox quotas widget after the server setup.
