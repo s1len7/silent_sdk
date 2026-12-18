@@ -314,6 +314,14 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
 - 공식 설치 스크립트는 관리자 권한 실행을 거부하므로, 모듈이 제한된 예약 작업으로 일반 권한에서 실행함
 
 
+
+### Win-CodexBar + Nous 사용량 카드
+
+- Setup: [scripts/setup-win-codexbar.ps1](scripts/setup-win-codexbar.ps1) ([Win-CodexBar](https://github.com/nesszer/Win-CodexBar)의 최신 공식 GitHub 릴리스 설치 파일을 SHA-256 확인 후 `%LOCALAPPDATA%\Programs\CodexBar`에 설치. `HERMES_HOME`을 `%LOCALAPPDATA%\hermes`로 설정하고 PhoneBox의 AI 쿼터 위젯에 `nous` 추가)
+  - 다시 실행 시: Win-CodexBar 실행 파일, 사용자 `HERMES_HOME`, 기존 PhoneBox AI 쿼터 위젯의 `providers` 목록에 `nous`가 모두 있으면 건너뜀. 빠진 부분만 복구
+- PhoneBox 설정을 바꿀 때는 변경 대상 provider 목록만 `config.json.ai-quotas-backup-<시각>.json`으로 백업함. API 키나 토큰은 백업에 포함하지 않음
+- `HERMES_HOME`은 새 터미널과 앱부터 적용됨
+
 ### TailRemote (원격 데스크톱)
 
 - Setup: [scripts/setup-tailremote.ps1](scripts/setup-tailremote.ps1) (GitHub releases 최신 설치 파일을 SHA-256과 코드 서명 확인 후 설치, Tailscale Serve HTTPS 7443과 내부망 Direct Network 7444를 모두 켬. 설치 프로그램이 만든 전체 허용 방화벽 규칙을 LocalSubnet과 tailnet 범위로 좁힘. 잠금 화면 해제 보조 서비스는 켜지 않음)
