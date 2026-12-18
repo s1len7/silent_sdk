@@ -53,7 +53,7 @@ ssh silent-nas.local 'python3 - list' < devices/ds218plus/scripts/synoproj.py
 | ollama | ollama | 로컬 LLM 서버 (미사용, Container Manager 프로젝트 미등록) | 11434 | [projects/ollama](projects/ollama/compose.yaml) |
 | open-webui | open-webui | LLM 웹 UI (미사용, 멈춤) | 38080 | [projects/open-webui](projects/open-webui/compose.yaml) |
 | openclaw | openclaw | OpenClaw Gateway (주 Gateway, 텔레그램·기본 모델 freellmapi/auto) | 18789 | [projects/openclaw](projects/openclaw/compose.yaml) |
-| phonebox | phonebox, phonebox-proxy | PhoneBox 패널 서버 (NAS 수치 표시, 설정 페이지는 비밀번호 없이 내부망에만 열림) | 8766 (host), 8765 (내부망) | [projects/phonebox](projects/phonebox/compose.yaml) |
+| phonebox | phonebox, phonebox-proxy | PhoneBox 패널 서버 (NAS 수치 표시, 설정 페이지는 비밀번호 없이 내부망에만 열림) | 8766 (host), 8770 (터널), 8765 (프록시 보기 전용) | [projects/phonebox](projects/phonebox/compose.yaml) |
 | frigate | frigate | 녹화 전용 CCTV (객체 탐지 끔, 7일 보관) | 35000 | [projects/frigate](projects/frigate/compose.yaml) |
 | portainer | portainer | 컨테이너 관리 UI | 8000, 9000 | [projects/portainer](projects/portainer/compose.yaml) |
 | tailscale | tailscale | VPN (tailnet 이름 `silent-nas-ts`) | - (host) | [projects/tailscale](projects/tailscale/compose.yaml) |
