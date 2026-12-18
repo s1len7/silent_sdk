@@ -15,16 +15,16 @@ $backupConfig = Join-Path (Split-Path $PSScriptRoot -Parent) 'phonebox\config.js
 function Test-LanEnabled {
     if (-not (Test-Path -LiteralPath $config -PathType Leaf)) { return $false }
     $content = [IO.File]::ReadAllText($config)
-    $matches = [regex]::Matches($content, '(?s)"lan"\s*:\s*\{.*?"enabled"\s*:\s*true(?=\s*[,}])')
-    return $matches.Count -eq 1
+    $lanMatches = [regex]::Matches($content, '(?s)"lan"\s*:\s*\{.*?"enabled"\s*:\s*true(?=\s*[,}])')
+    return $lanMatches.Count -eq 1
 }
 
 function Enable-Lan {
     if (-not (Test-Path -LiteralPath $config -PathType Leaf)) { throw "PhoneBox config is missing: $config" }
     $content = [IO.File]::ReadAllText($config)
     $pattern = '(?s)(?<prefix>"lan"\s*:\s*\{.*?"enabled"\s*:\s*)false(?=\s*[,}])'
-    $matches = [regex]::Matches($content, $pattern)
-    if ($matches.Count -ne 1) { throw 'PhoneBox lan.enabled was not found or was not false' }
+    $lanMatches = [regex]::Matches($content, $pattern)
+    if ($lanMatches.Count -ne 1) { throw 'PhoneBox lan.enabled was not found or was not false' }
     $updated = [regex]::Replace($content, $pattern, '${prefix}true', 1)
     [IO.File]::WriteAllText($config, $updated, (New-Object Text.UTF8Encoding($false)))
     if (-not (Test-LanEnabled)) { throw 'PhoneBox lan.enabled could not be enabled' }
@@ -91,7 +91,7 @@ function Test-BackupApplied {
     return $true
 }
 
-function Apply-BackupConfig {
+function Import-BackupConfig {
     $b = Get-BackupObject
     if (-not $b) { throw "PhoneBox backup config is missing: $backupConfig" }
     if (-not (Test-Path -LiteralPath $config -PathType Leaf)) {
@@ -111,8 +111,10 @@ function Apply-BackupConfig {
 }
 
 function Stop-Agent {
+    [CmdletBinding(SupportsShouldProcess)]
+    param()
     $proc = Get-Process PhoneBoxAgent -ErrorAction SilentlyContinue
-    if ($proc) {
+    if ($proc -and $PSCmdlet.ShouldProcess('PhoneBoxAgent', 'Stop process')) {
         $proc | Stop-Process -Force
         $proc | Wait-Process -Timeout 15 -ErrorAction SilentlyContinue
         Start-Sleep -Seconds 2
@@ -120,7 +122,10 @@ function Stop-Agent {
 }
 
 function Start-Agent {
+    [CmdletBinding(SupportsShouldProcess)]
+    param()
     if (Get-Process PhoneBoxAgent -ErrorAction SilentlyContinue) { return }
+    if (-not $PSCmdlet.ShouldProcess('PhoneBoxAgent', 'Start process')) { return }
     $taskName = 'silent_sdk-phonebox-start'
     $action = New-ScheduledTaskAction -Execute $exe
     $trigger = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(5)
@@ -199,7 +204,7 @@ try {
 $needsRestart = (-not (Test-LanEnabled)) -or (-not (Test-ConfigGuaranteed)) -or (-not (Test-BackupApplied)) -or (-not $reserved)
 if ($needsRestart) { Stop-Agent }
 
-if (-not (Test-BackupApplied)) { Apply-BackupConfig }
+if (-not (Test-BackupApplied)) { Import-BackupConfig }
 if (-not (Test-LanEnabled)) { Enable-Lan }
 if (-not (Test-ConfigGuaranteed)) { Repair-Config }
 

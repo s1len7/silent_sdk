@@ -7,7 +7,9 @@ $ErrorActionPreference = 'Stop'
 
 # Apply the two startup settings in the current user's Docker settings file,
 # keeping every other setting as it is. Returns $true when a change was made.
-function Set-DockerStartupSettings {
+function Set-DockerStartupSetting {
+    [CmdletBinding(SupportsShouldProcess)]
+    param()
     $settingsPath = "$env:APPDATA\Docker\settings-store.json"
     $settings = [ordered]@{}
     if (Test-Path $settingsPath) {
@@ -17,19 +19,19 @@ function Set-DockerStartupSettings {
     $changed = $false
     if ($settings['AutoStart'] -ne $false) { $settings['AutoStart'] = $false; $changed = $true }
     if ($settings['OpenUIOnStartupDisabled'] -ne $true) { $settings['OpenUIOnStartupDisabled'] = $true; $changed = $true }
-    if ($changed) {
+    if ($changed -and $PSCmdlet.ShouldProcess($settingsPath, 'Apply Docker Desktop startup settings')) {
         New-Item -ItemType Directory -Force (Split-Path $settingsPath) | Out-Null
         $settings | ConvertTo-Json | Set-Content $settingsPath -Encoding UTF8
         Write-Host 'Docker Desktop startup settings applied: no auto-start at sign-in, no dashboard on start'
     }
-    return $changed
+    return ($changed -and -not $WhatIfPreference)
 }
 
 # Already installed and the current user can use it: Docker Desktop keeps itself up to date
 $installed = Test-Path "$env:ProgramFiles\Docker\Docker\Docker Desktop.exe"
 $member = Get-LocalGroupMember docker-users -ErrorAction SilentlyContinue | Where-Object Name -like "*\$env:USERNAME"
 if ($installed -and $member) {
-    if (-not (Set-DockerStartupSettings)) {
+    if (-not (Set-DockerStartupSetting)) {
         Write-Host 'Docker Desktop is already installed, skipped'
         $global:SetupStepSkipped = $true
     }
@@ -37,7 +39,7 @@ if ($installed -and $member) {
 }
 if ($installed) {
     Add-LocalGroupMember docker-users -Member $env:USERNAME
-    Set-DockerStartupSettings | Out-Null
+    Set-DockerStartupSetting | Out-Null
     Write-Host "Docker Desktop is already installed, added $env:USERNAME to docker-users"
     return
 }
@@ -67,5 +69,5 @@ if ($p.ExitCode -notin 0, 3010) { throw "Docker Desktop installer failed: exit c
 
 # Let the current user use Docker without admin
 Add-LocalGroupMember docker-users -Member $env:USERNAME -ErrorAction SilentlyContinue
-Set-DockerStartupSettings | Out-Null
+Set-DockerStartupSetting | Out-Null
 Write-Host 'Docker Desktop setup done (reboot required)'
