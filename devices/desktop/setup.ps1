@@ -119,9 +119,11 @@ $results += Invoke-Step 'cursor-settings' { & "$s\setup-cursor-settings.ps1" }
 $results += Invoke-Step 'docker'       { & "$s\setup-docker.ps1" }
 # Node.js right after Docker: the Bitwarden CLI and the npm-based agents need Node.js 22+
 $results += Invoke-Step 'nodejs'       { & "$g\setup-nodejs.ps1" }
-# Bitwarden before Tailscale (the auth key comes from Vaultwarden); Tailscale before the
-# OpenClaw Companion step, which connects to the Gateway on the NAS over the local network
+# Vaultwarden and tailnet setup before AI agents and remote services
 $results += Invoke-Step 'bitwarden-cli' { & "$s\setup-bitwarden-cli.ps1" }
+# Tailscale uses the one-off auth key from Vaultwarden
+$results += Invoke-Step 'tailscale'    { & "$s\setup-tailscale.ps1" }
+$results += Invoke-Step 'tailremote'     { & "$s\setup-tailremote.ps1" }
 # Agents after Node.js, which the npm-based agents and add-ons need
 $results += Invoke-Step 'opencode'     { & "$g\setup-opencode.ps1" }
 $results += Invoke-Step 'kilo-cli'     { & "$s\setup-kilo-cli.ps1" }
@@ -134,14 +136,8 @@ $results += Invoke-Step 'hermes-mobile' { & "$s\setup-hermes-mobile.ps1" }
 $results += Invoke-Step 'junie-cli'    { & "$s\setup-junie-cli.ps1" }
 $results += Invoke-Step 'kiro-cli'     { & "$s\setup-kiro-cli.ps1" }
 $results += Invoke-Step 'codex-cli'    { & "$s\setup-codex-cli.ps1" }
-# Tailscale connects to the tailnet with a one-off key from Vaultwarden (needs bw configured)
-$results += Invoke-Step 'tailscale'    { & "$s\setup-tailscale.ps1" }
 # No local Gateway: the Companion connects to the remote Gateway on the NAS (see .env)
 $results += Invoke-Step 'openclaw-remote' { & "$s\setup-openclaw-remote.ps1" }
-$results += Invoke-Step 'phonebox-server' { & "$s\setup-phonebox-server.ps1" }
-# Win-CodexBar updates the PhoneBox quotas widget after the server setup.
-$results += Invoke-Step 'win-codexbar' { & "$s\setup-win-codexbar.ps1" }
-$results += Invoke-Step 'tailremote'     { & "$s\setup-tailremote.ps1" }
 $results += Invoke-Step 'claude-settings' { & "$s\setup-claude-settings.ps1" }
 # Add-ons after every agent exists, so registration does not miss an agent
 $results += Invoke-Step 'humanizer'    { & "$s\setup-humanizer.ps1" }
@@ -152,18 +148,21 @@ $results += Invoke-Step 'ponytail'    { & "$s\setup-ponytail.ps1" }
 $results += Invoke-Step 'anthropic-skills' { & "$s\setup-anthropic-skills.ps1" }
 $results += Invoke-Step 'arena-skill' { & "$s\setup-arena-skill.ps1" }
 $results += Invoke-Step 'claude-code-setup' { & "$s\setup-claude-code-setup.ps1" }
-# Reason Network after the agents and their config folders exist
-$results += Invoke-Step 'reason-network' { & "$s\setup-reason-network.ps1" }
-$results += Invoke-Step 'chrome-devtools-mcp' { & "$s\setup-chrome-devtools-mcp.ps1" }
 $results += Invoke-Step 'context7-mcp'   { & "$s\setup-context7-mcp.ps1" }
-$results += Invoke-Step 'playwright-mcp' { & "$s\setup-playwright-mcp.ps1" }
 $results += Invoke-Step 'rea'          { & "$s\setup-rea.ps1" }
-$results += Invoke-Step 'fastsh'       { & "$s\setup-fastsh.ps1" }
-$results += Invoke-Step 'graphify'     { & "$s\setup-graphify.ps1" }
-$results += Invoke-Step 'obsidian'     { & "$s\setup-obsidian.ps1" }
+$results += Invoke-Step 'chrome-devtools-mcp' { & "$s\setup-chrome-devtools-mcp.ps1" }
+$results += Invoke-Step 'playwright-mcp' { & "$s\setup-playwright-mcp.ps1" }
 # Websites and apps as commands for OpenClaw (the app installs the skills OpenClaw loads)
 $results += Invoke-Step 'opencli'      { & "$s\setup-opencli.ps1" }
 $results += Invoke-Step 'agent-browser' { & "$s\setup-agent-browser.ps1" }
+# Reason Network after the agents and their config folders exist
+$results += Invoke-Step 'reason-network' { & "$s\setup-reason-network.ps1" }
+$results += Invoke-Step 'fastsh'       { & "$s\setup-fastsh.ps1" }
+$results += Invoke-Step 'graphify'     { & "$s\setup-graphify.ps1" }
+$results += Invoke-Step 'obsidian'     { & "$s\setup-obsidian.ps1" }
+$results += Invoke-Step 'phonebox-server' { & "$s\setup-phonebox-server.ps1" }
+# Win-CodexBar updates the PhoneBox quotas widget after the server setup.
+$results += Invoke-Step 'win-codexbar' { & "$s\setup-win-codexbar.ps1" }
 # Model connection last
 # $results += Invoke-Step 'codyssey-proxy'     { & "$s\setup-codyssey-proxy.ps1" }
 # After the proxy: point Claude Code directly at the Codyssey API (overrides the proxy settings)
