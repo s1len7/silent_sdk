@@ -32,6 +32,13 @@
         server: nas
         container: esphome
         siteMonitor: http://{{HOMEPAGE_VAR_NAS}}:6052
+    - Node-RED:
+        icon: node-red.png
+        href: http://{{HOMEPAGE_VAR_NAS}}:1880
+        description: "포트 1880 · node-red"
+        server: nas
+        container: node-red
+        siteMonitor: http://{{HOMEPAGE_VAR_NAS}}:1880
     - Mosquitto (MQTT):
         icon: mosquitto.png
         description: "포트 1883 · home-assistant"
