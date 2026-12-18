@@ -313,6 +313,13 @@ curl -fsSL https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/imac
 - 다시 실행 시: `~/.agents/skills/korean-humanizer/SKILL.md`가 있으면 건너뜀. 새 버전이 필요하면 `npx skills remove korean-humanizer -g` 후 재실행
 - 텔레메트리: 스킬 자체는 텔레메트리가 없음. 설치 도구 `npx skills`의 익명 사용 데이터 전송은 `DISABLE_TELEMETRY=1`로 끄고 실행
 
+### find-skills
+
+- Setup: [scripts/setup_find_skills.sh](scripts/setup_find_skills.sh) ([vercel-labs/skills](https://github.com/vercel-labs/skills)의 find-skills 스킬을 `npx skills`로 전역 설치. 에이전트가 skills.sh에서 설치할 스킬을 찾아 설치 수와 출처를 보고 추천하게 함)
+- 다시 실행 시: `~/.agents/skills/find-skills/SKILL.md`가 있으면 건너뜀. 새 버전이 필요하면 `npx skills remove find-skills -g` 후 재실행
+- 텔레메트리: 스킬 자체는 텔레메트리가 없음. 설치 도구 `npx skills`의 익명 사용 데이터 전송은 `DISABLE_TELEMETRY=1`로 끄고 실행. 에이전트가 나중에 직접 돌리는 `npx skills find`에는 이 설정이 적용되지 않음
+- 주의: 찾은 스킬은 에이전트 권한 전체로 실행되므로 설치 전에 스킬 내용과 출처를 확인할 것
+
 ### opencli
 
 - Setup: [scripts/setup_opencli.sh](scripts/setup_opencli.sh) ([@jackwener/opencli](https://github.com/jackwener/opencli)를 npm으로 사용자 범위에 설치해 `opencli` 명령으로 사용, AI 에이전트용 스킬(opencli-browser 등)도 함께 전역 설치)

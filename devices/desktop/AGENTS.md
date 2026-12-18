@@ -33,7 +33,7 @@
 |---|---|---|
 | Superpowers·Ponytail·Anthropic 스킬 | Claude Code, OpenCode, Kilo, OpenClaw | 다른 에이전트용 플러그인·스킬 경로가 확인되지 않아 제외 |
 | Arena 스킬 | Junie CLI | 전역 `~/.junie/skills/arena`; 원본 실행부는 Claude Code Agent 도구에 의존 |
-| Humanizer·korean-humanizer | 전역 `~/.agents/skills` | 에이전트별 등록 없음. 공용 스킬 폴더를 읽는 에이전트가 사용 |
+| Humanizer·korean-humanizer·find-skills | 전역 `~/.agents/skills` | 에이전트별 등록 없음. 공용 스킬 폴더를 읽는 에이전트가 사용 |
 | Claude Code Setup | Claude Code | Claude Code 전용 플러그인 |
 | Chrome DevTools·Context7·Playwright MCP | Claude Code, OpenCode, Codex, Gemini CLI, Kilo, OpenClaw | Cline·Antigravity·Kiro·Freebuff·Hermes·Junie는 MCP 등록 경로를 공식 문서로 확인하기 전에는 제외 |
 | REA | REA CLI가 감지하는 에이전트 전체 | 감지·등록을 REA CLI에 위임 (`rea setup --all-detected`) |

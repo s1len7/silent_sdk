@@ -142,6 +142,7 @@ $results += Invoke-Step 'claude-settings' { & "$s\setup-claude-settings.ps1" }
 # Add-ons after every agent exists, so registration does not miss an agent
 $results += Invoke-Step 'humanizer'    { & "$s\setup-humanizer.ps1" }
 $results += Invoke-Step 'korean-humanizer' { & "$s\setup-korean-humanizer.ps1" }
+$results += Invoke-Step 'find-skills' { & "$s\setup-find-skills.ps1" }
 # After the agent config folders and Claude settings, so plugin installs keep those settings
 $results += Invoke-Step 'superpowers' { & "$s\setup-superpowers.ps1" }
 $results += Invoke-Step 'ponytail'    { & "$s\setup-ponytail.ps1" }
