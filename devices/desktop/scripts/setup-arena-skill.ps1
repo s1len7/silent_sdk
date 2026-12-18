@@ -1,0 +1,58 @@
+# Install the Arena skill for Junie CLI. The upstream workflow is written for Claude Code.
+# Run as admin after Junie CLI is installed.
+# Docs: https://github.com/Jakeschincariol/arena-skill
+
+$ErrorActionPreference = 'Stop'
+[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+
+. (Join-Path $PSScriptRoot 'lib-agent-detect.ps1')
+
+$juniePath = Get-AgentExePath 'junie'
+if (-not $juniePath) {
+    [void](Write-AgentSkipWarning 'Junie' 'junie')
+    $global:SetupStepSkipped = $true
+    return
+}
+
+$skillDir = Join-Path $HOME '.junie\skills\arena'
+$skillFiles = @('SKILL.md', 'bracket.py', 'rubric.md', 'strategies.json', 'LICENSE')
+$missingFiles = @($skillFiles | Where-Object { -not (Test-Path -LiteralPath (Join-Path $skillDir $_)) })
+if (-not $missingFiles) {
+    Write-Host "Arena skill is already installed for Junie, skipped: $skillDir"
+    $global:SetupStepSkipped = $true
+    return
+}
+
+$tempDir = Join-Path $env:TEMP "arena-skill-$([guid]::NewGuid().ToString('N'))"
+New-Item -ItemType Directory -Force $tempDir | Out-Null
+try {
+    $archive = Join-Path $tempDir 'arena-skill.zip'
+    Invoke-WebRequest 'https://github.com/Jakeschincariol/arena-skill/archive/refs/heads/main.zip' -OutFile $archive -UseBasicParsing
+    Expand-Archive -LiteralPath $archive -DestinationPath $tempDir -Force
+
+    $sourceRoot = Join-Path $tempDir 'arena-skill-main'
+    $sourceSkillDir = Join-Path $sourceRoot 'skills\arena'
+    foreach ($file in $skillFiles) {
+        $source = if ($file -eq 'LICENSE') { Join-Path $sourceRoot $file } else { Join-Path $sourceSkillDir $file }
+        if (-not (Test-Path -LiteralPath $source -PathType Leaf)) {
+            throw "Arena source file is missing: $source"
+        }
+    }
+
+    New-Item -ItemType Directory -Force $skillDir | Out-Null
+    foreach ($file in $skillFiles) {
+        $source = if ($file -eq 'LICENSE') { Join-Path $sourceRoot $file } else { Join-Path $sourceSkillDir $file }
+        $destination = Join-Path $skillDir $file
+        if (-not (Test-Path -LiteralPath $destination)) {
+            Copy-Item -LiteralPath $source -Destination $destination
+        }
+    }
+
+    $missingFiles = @($skillFiles | Where-Object { -not (Test-Path -LiteralPath (Join-Path $skillDir $_)) })
+    if ($missingFiles) { throw "Arena skill is incomplete after install: $($missingFiles -join ', ')" }
+} finally {
+    Remove-Item -LiteralPath $tempDir -Recurse -Force -ErrorAction SilentlyContinue
+}
+
+Write-Host "Arena skill registered for Junie: $skillDir"
+Write-Host 'Restart Junie and run /skills to confirm discovery; do not run /arena without reviewing its call count first'
