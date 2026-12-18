@@ -159,6 +159,7 @@
   - `description`은 쓰는 작업을 좁고 구체적으로 적을 것 (넓으면 상관없는 작업에서도 본문을 불러와 토큰이 낭비됨)
   - 저장소 밖에서 일하는 에이전트(예: OpenClaw)에는 장비 setup이 그 에이전트의 스킬 폴더로 복사함
   - 새 에이전트를 쓰게 되면 그 에이전트가 지침서·스킬을 읽는 위치를 공식 문서로 확인하고, 저장소 스킬을 못 읽으면 복사 대상에 추가할 것
+  - `skill-creator`는 이름이 같은 스킬이 둘 있음. Claude Code는 전역 플러그인 원본(`example-skills:skill-creator`)을 참조하고, 나머지 에이전트는 저장소 공유본(`.agents/skills/skill-creator/`)을 참조할 것. 전역 `~/.agents/skills/skill-creator/` 원본은 공유본보다 우선하지 않음
 - 에이전트 지침·스킬·서브에이전트·MCP 등록 구조를 바꾸거나 새 에이전트를 추가할 때는 [AI 에이전트 워크스페이스 문서 구조](docs/silent-sdk-agent-workspace-structure.md)를 먼저 읽고, 바뀐 구조를 그 문서에도 반영할 것
 - 공통 규칙 사본을 `.claude/` 같은 에이전트 전용 폴더에 만들지 말 것
 
