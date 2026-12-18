@@ -93,6 +93,7 @@ modules=(
     setup_reason_network
     setup_humanizer
     setup_korean_humanizer
+    setup_find_skills
     setup_opencli
     setup_agent_browser
 
