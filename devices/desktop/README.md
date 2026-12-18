@@ -360,6 +360,8 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
 | `attribution` | `commit`, `pr` 모두 빈 값 | 커밋·PR에 AI 공동 작성자 줄을 넣지 않음 |
 | `language` | `korean` | 답변과 질문은 한글 |
 | `permissions.additionalDirectories` | 저장소 경로 (스크립트가 위치로 계산) | 다른 프로젝트에서도 이 저장소의 규칙·스킬을 묻지 않고 읽음 (편집은 권한 모드대로 물어봄) |
+| `permissions.deny`·`ask` | 재귀 강제 삭제·강제 푸시 등 위험 명령 | 고정 패턴은 설정 규칙으로 막거나 확인을 받음. 사용자 규칙과 합쳐서 유지 |
+| `hooks.PreToolUse` | [../_shared/hooks/claude-guard.py](../_shared/hooks/claude-guard.py)를 `~/.claude/hooks/`에 복사해 등록 | 명령 내용을 검사해 루트·홈 재귀 삭제와 강제 푸시는 차단, 그 밖의 재귀 삭제와 `git reset --hard`는 확인. 스크립트 오류 시 통과가 아니라 차단 |
 
 - `settings.json`이 올바른 JSON이 아니면 덮어쓰지 않고 실패함
 

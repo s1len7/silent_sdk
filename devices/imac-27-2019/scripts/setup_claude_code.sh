@@ -7,6 +7,8 @@
 # - 잘못된 JSON인 settings.json은 덮어쓰지 않고 실패로 끝냄
 # - 텔레메트리: 사용 지표와 오류 보고가 기본 켜짐. 원본 env의 DISABLE_TELEMETRY와
 #   DISABLE_ERROR_REPORTING으로 끔. env는 키 단위로 병합해 사용자 env 값은 그대로 둠
+# - 위험 명령 차단: 원본 permissions deny·ask 규칙을 사용자 규칙과 합치고,
+#   PreToolUse 훅(_shared/hooks/claude-guard.py)을 ~/.claude/hooks에 복사해 등록함
 # - 둘 다 돼 있고 규칙 블록까지 최신이면 SKIP, 하나만 돼 있으면 빠진 것만 처리
 set -euo pipefail
 source "$(dirname "$0")/lib.sh"
@@ -44,18 +46,54 @@ if [[ -s "$settings_path" ]]; then
     fi
 fi
 
-# 원본 키를 덮어쓰고, 저장소 루트가 없으면 additionalDirectories에 추가한 결과
-merged="$(jq --slurpfile src "$source_path" --arg repo "$repo" '
+# 위험 명령 차단 훅 스크립트를 ~/.claude/hooks에 복사하고, 공유 설정의
+# 자리표시자 명령을 이 장비 경로로 바꿈 (desktop 모듈과 같은 구조)
+guard_source="$script_dir/../../_shared/hooks/claude-guard.py"
+guard_dir="$settings_dir/hooks"
+guard_path="$guard_dir/claude-guard.py"
+guard_changed=0
+if [[ ! -f "$guard_path" ]] || ! cmp -s "$guard_source" "$guard_path"; then
+    mkdir -p "$guard_dir"
+    cp "$guard_source" "$guard_path"
+    echo "Claude Code: installed guard hook $guard_path"
+    guard_changed=1
+fi
+guard_command="python3 \"$guard_path\""
+
+# 원본 키를 덮어쓰되 env·permissions 규칙·hooks는 사용자 값과 합치고,
+# 저장소 루트가 없으면 additionalDirectories에 추가한 결과
+merged="$(jq --slurpfile src "$source_path" --arg repo "$repo" --arg guard "$guard_command" '
     . as $current
     | . + $src[0]
     | .env = (($current.env // {}) + ($src[0].env // {}))
+    | .permissions = (
+        ($current.permissions // {})
+        + {
+            deny: ((($current.permissions.deny // []) + ($src[0].permissions.deny // [])) | unique),
+            ask: ((($current.permissions.ask // []) + ($src[0].permissions.ask // [])) | unique)
+          }
+      )
     | .permissions.additionalDirectories |= (
         (. // [])
         | if any(.[]; rtrimstr("/") == $repo) then . else . + [$repo] end
       )
+    | .hooks = (
+        ($current.hooks // {})
+        + {
+            PreToolUse: (
+              [($current.hooks.PreToolUse // [])[]
+               | select([.hooks[]?.command // "" | contains("claude-guard.py")] | any | not)]
+              + [($src[0].hooks.PreToolUse // [])[]
+                 | .hooks |= map(if .command == "__CLAUDE_GUARD_COMMAND__"
+                                 then .command = $guard else . end)]
+            )
+          }
+      )
 ' <<<"$current")"
 settings_done=0
-[[ "$(jq -S . <<<"$current")" == "$(jq -S . <<<"$merged")" ]] && settings_done=1
+if [[ "$(jq -S . <<<"$current")" == "$(jq -S . <<<"$merged")" && "$guard_changed" == "0" ]]; then
+    settings_done=1
+fi
 
 already_done=0
 if (( installed && settings_done )); then
