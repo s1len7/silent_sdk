@@ -293,6 +293,14 @@ curl -fsSL https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/imac
 - 산출물: 대상 폴더의 `graphify-out/` 아래 `graph.json`(노드·연결 데이터), `GRAPH_REPORT.md`(보고서), `graph.html`(브라우저 시각화)
 - 업데이트: `uv tool upgrade graphifyy` 후 이 단계를 다시 실행해 스킬 갱신
 
+### MarkItDown
+
+- Setup: [scripts/setup_markitdown.sh](scripts/setup_markitdown.sh) ([MarkItDown](https://github.com/microsoft/markitdown)을 uv tool로 설치하고(PyPI `markitdown[pdf,docx,pptx,xlsx]==0.1.10`, uv가 없으면 공식 설치 스크립트로 `~/.local/bin`에 함께 설치, sudo 없음), PDF·오피스 문서를 마크다운으로 바꿔 에이전트에 읽히는 용도. `[all]`은 Azure·음성·유튜브 외부 연동이 함께 들어와 쓰지 않음)
+  - 다시 실행 시: `markitdown` 명령이 있고 버전이 0.1.10이며 `ORT_DISABLE_TELEMETRY=1`이면 건너뜀(종료 코드 3). 빠진 부분만 복구
+- 텔레메트리: MarkItDown 자체에는 없음. 의존성 magika가 쓰는 ONNX Runtime 텔레메트리가 기본 켜짐이라 `~/.zshrc`의 `ORT_DISABLE_TELEMETRY=1`로 끔
+- 사용법: `markitdown <문서> -o <출력.md>`로 바꾼 뒤 마크다운을 에이전트에 줌
+- 한계: HWP 미지원. 스캔본 PDF는 글자를 읽지 못하고, 그림·그래프가 많은 문서는 원본 확인이 필요함
+
 ### reason network
 
 - Setup: [scripts/setup_reason_network.sh](scripts/setup_reason_network.sh) (Reason CLI를 macOS용 공식 스크립트로 `~/.local/bin/reason`에 설치하고 Reason Network에 가입, 첫 실행 시 브라우저 로그인 필요. 설치된 에이전트(Claude Code, OpenCode, Codex, Gemini CLI, Kilo, Cline CLI)에 Reason Network MCP 서버 `reason-network`를 등록. OpenClaw는 이 장비에 설치 모듈 없음)

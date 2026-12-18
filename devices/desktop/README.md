@@ -577,6 +577,14 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
 - 산출물: 대상 폴더의 `graphify-out/` 아래 `graph.json`(노드·연결 데이터), `GRAPH_REPORT.md`(보고서), `graph.html`(브라우저 시각화)
 - 업데이트: `uv tool upgrade graphifyy` 후 이 단계를 다시 실행해 스킬 갱신
 
+### MarkItDown
+
+- Setup: [scripts/setup-markitdown.ps1](scripts/setup-markitdown.ps1) ([MarkItDown](https://github.com/microsoft/markitdown)을 uv tool로 설치하고(PyPI `markitdown[pdf,docx,pptx,xlsx]==0.1.10`, uv가 없으면 winget `astral-sh.uv`로 함께 설치), PDF·오피스 문서를 마크다운으로 바꿔 에이전트에 읽히는 용도. `[all]`은 Azure·음성·유튜브 외부 연동이 함께 들어와 쓰지 않음)
+  - 다시 실행 시: `markitdown` 명령이 있고 버전이 0.1.10이며 `ORT_DISABLE_TELEMETRY=1`이면 건너뜀. 빠진 부분만 복구
+- 텔레메트리: MarkItDown 자체에는 없음. 의존성 magika가 쓰는 ONNX Runtime 텔레메트리가 기본 켜짐이라 사용자 환경 변수 `ORT_DISABLE_TELEMETRY=1`로 끔 (새 터미널부터 적용)
+- 사용법: `markitdown <문서> -o <출력.md>`로 바꾼 뒤 마크다운을 에이전트에 줌
+- 한계: HWP 미지원. 스캔본 PDF는 글자를 읽지 못하고, 그림·그래프가 많은 문서는 원본 확인이 필요함
+
 ### Obsidian
 
 - Setup: [scripts/setup-obsidian.ps1](scripts/setup-obsidian.ps1) (desktop 전용. [Obsidian](https://obsidian.md) 앱을 winget `Obsidian.Obsidian`으로 설치하고, 공식 스킬 묶음 [obsidian-skills](https://github.com/obsidianmd/obsidian-skills)를 `npx skills add obsidianmd/obsidian-skills -g -a '*'`로 에이전트 전체에 설치. Node.js 설치 뒤에 실행)
