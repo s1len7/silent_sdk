@@ -249,6 +249,15 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
 - 업데이트: `hermes update`
 
 
+### Hermes Mobile
+
+- Setup: [scripts/setup-hermes-mobile.ps1](scripts/setup-hermes-mobile.ps1) (아이폰·안드로이드 Hermes 앱이 desktop 게이트웨이에 내부망으로 붙게 웹 화면을 내부 IP에 묶고 `<컴퓨터이름>.local` hostname을 허용, 방화벽은 같은 내부망만 허용, 게이트웨이 로그인 자동 시작과 모바일 연결 플러그인 설치. 비밀번호가 없을 때만 터미널에서 입력받아 설정)
+  - 다시 실행 시: 설정값·비밀번호·방화벽 규칙·플러그인·자동 시작이 갖춰지고 게이트웨이가 대화형 세션에서 hostname과 IP 양쪽 로그인 화면에 응답하면 건너뜀. 일부만 돼 있으면 빠진 부분만 고침
+- 앱에서는 Connect to a Self-Hosted Server를 골라 `http://<컴퓨터이름>.local:9120` 입력. 내부망 HTTP라 집 밖에서는 닿지 않음
+- SSH 같은 세션 0에서 실행하면 건너뜀. desktop 화면 세션에서 실행할 것
+- 이름이 Hermes로 시작하고 TCP 9120을 모든 주소에 연 방화벽 규칙은 지움. 같은 내부망만 허용하는 규칙만 남김
+
+
 ### Junie CLI
 
 - Setup: [scripts/setup-junie-cli.ps1](scripts/setup-junie-cli.ps1) ([Junie CLI](https://junie.jetbrains.com/)를 공식 설치 스크립트로 `%USERPROFILE%\.local\bin`에 설치하고 사용자 PATH에 추가)
