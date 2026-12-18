@@ -49,6 +49,8 @@ $script:AgentRulesTable = @{
     'Kiro CLI'        = @{ Name = 'Kiro CLI'; Home = "$HOME\.kiro"; File = "$HOME\.kiro\steering\AGENTS.md"; Import = $false }
     # Devin CLI reads global rules from %APPDATA%\devin\AGENTS.md on Windows
     'Devin CLI'       = @{ Name = 'Devin CLI'; Home = "$env:APPDATA\devin"; File = "$env:APPDATA\devin\AGENTS.md"; Import = $false }
+    # Grok Build CLI reads global rules from ~/.grok/AGENTS.md
+    'Grok Build CLI'  = @{ Name = 'Grok Build CLI'; Home = "$HOME\.grok"; File = "$HOME\.grok\AGENTS.md"; Import = $false }
 }
 
 function Get-AgentRulesBlock($agent) {

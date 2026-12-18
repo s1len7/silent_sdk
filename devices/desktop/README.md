@@ -322,6 +322,15 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
 - 업데이트: 이 단계를 다시 실행
 
 
+### Grok Build CLI
+
+- Setup: [scripts/setup-grok-build-cli.ps1](scripts/setup-grok-build-cli.ps1) ([Grok Build](https://grok.com/product/build) 터미널 에이전트(`grok` 명령)를 공식 설치 스크립트로 `%USERPROFILE%\.grok\bin`에 설치하고 사용자 PATH에 추가. Grok Build는 Cursor가 SpaceX에 인수된 뒤 2026-11-30에 바뀐 이름이며, 데스크톱 앱(옛 Cursor 에디터)은 설치하지 않음. 위쪽 cursor 단계 비활성은 그대로 둠)
+  - 다시 실행 시: `grok` 명령이 실제로 실행되고 사용자 PATH에 설치 폴더가 있으면 건너뜀. PATH만 빠졌으면 그 부분만 고침. 텔레메트리 설정과 공통 규칙은 건너뛸 때도 검사해 빠진 것만 복구
+- 텔레메트리: `%USERPROFILE%\.grok\config.toml`의 `[features] telemetry = false`, `feedback = false`, `[telemetry] trace_upload = false`, `mixpanel_enabled = false`로 끔
+- 학습·보관: 코드 데이터 보관은 2026-07-12부터 기본 꺼짐이고, TUI에서 `/privacy opt-out`으로 코드 데이터 공유를 끌 수 있음. 계정 쪽 "Improve the model"(grok.com 설정의 Data)은 로그인 뒤 본인이 꺼야 하며 모듈에서 자동화되지 않음
+- 로그인·계정은 설정하지 않음. 첫 실행 때 프로젝트 폴더에서 `grok`을 실행해 브라우저로 로그인하고, `/privacy`로 공유가 꺼져 있는지 확인. 무료 등급은 사용량 한도가 있고 양은 비공개
+- 업데이트: 이 단계를 다시 실행
+
 ### Codex CLI
 
 - Setup: [scripts/setup-codex-cli.ps1](scripts/setup-codex-cli.ps1) ([Codex CLI](https://github.com/openai/codex)를 npm `@openai/codex` 최신으로 설치해 `codex` 명령으로 사용. 앞선 Node.js 단계에서 설치한 Node.js 사용)

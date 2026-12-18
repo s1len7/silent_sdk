@@ -19,7 +19,7 @@
 - Windows 공통 모듈(git, vscode, winget, nodejs, opencode)은 `devices/generic-windows/scripts/`에 있고 desktop도 그것을 호출함 (수정 시 titan-s260·thinkpad-s2-2g에 미치는 영향도 확인할 것)
 - desktop에서 쓰는 모든 AI 에이전트의 전역 지침서에 `~/silent_sdk/AGENTS.md`를 따르라는 내용을 넣을 것 (지침서가 없으면 만들 것)
   - 규칙 본문, 마커 블록 적용 함수, 에이전트별 대상 경로 표는 `scripts/lib-agent-rules.ps1` 한 곳에 두고, 각 에이전트 설치 스크립트가 자기 설치를 마친 뒤(또는 이미 설치돼 건너뜀인 경우에도) 자기 규칙만 적용함. 설치가 실패하면 규칙을 적용하지 않음
-  - 현재 대상은 Claude Code·OpenClaw·OpenCode·Kilo·Codex·Gemini CLI·Cline CLI·Antigravity CLI·Hermes Agent·Kiro CLI·Devin CLI이며, 에이전트를 새로 추가할 때도 빠뜨리지 말 것 (Freebuff CLI는 공식 문서에 전역 지침서 경로가 없어 제외했고, 그 근거는 `lib-agent-rules.ps1` 주석에 적음)
+  - 현재 대상은 Claude Code·OpenClaw·OpenCode·Kilo·Codex·Gemini CLI·Cline CLI·Antigravity CLI·Hermes Agent·Kiro CLI·Devin CLI·Grok Build CLI이며, 에이전트를 새로 추가할 때도 빠뜨리지 말 것 (Freebuff CLI는 공식 문서에 전역 지침서 경로가 없어 제외했고, 그 근거는 `lib-agent-rules.ps1` 주석에 적음)
   - 저장소 스킬(`.agents/skills/`)을 못 읽는 에이전트에는 `lib-agent-rules.ps1`이 공용 스킬을 그 에이전트의 스킬 폴더로 복사함 (새 에이전트는 `$script:AgentRulesTable`에 지침서와 스킬 폴더를 함께 적을 것)
   - Claude Code는 같은 라이브러리가 개인 스킬 폴더(`~\.claude\skills`)에 저장소 스킬마다 링크(junction)를 만들어 모든 프로젝트에서 쓰게 함 (복사하지 않음)
 - Claude Code 전역 설정(`~\.claude\settings.json`)에 넣을 값은 `../_shared/config/claude-settings.json`에 두고 `scripts/setup-claude-settings.ps1`로 반영할 것 (전역 설정 파일을 직접 고치지 않음)
