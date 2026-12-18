@@ -417,6 +417,15 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
   - 업데이트: Claude Code `claude plugin update <플러그인 ID>`, `npx skills update -g`
 
 
+### Arena 스킬 (Junie)
+
+- Setup: [scripts/setup-arena-skill.ps1](scripts/setup-arena-skill.ps1) ([Jakeschincariol/arena-skill](https://github.com/Jakeschincariol/arena-skill)의 스킬 파일과 MIT `LICENSE`를 Junie 사용자 전역 `~\.junie\skills\arena`에 복사)
+  - Junie CLI가 설치된 경우에만 등록. `/skills`에서 발견 여부를 확인하고, 사용 전 실행 호출 수를 확인할 것
+  - 다시 실행 시: 필수 파일 5개가 모두 있으면 건너뜀. 빠진 파일만 채우며 기존 파일은 덮어쓰지 않음
+- 원본은 Claude Code의 `Agent` 도구와 `CLAUDE_SKILL_DIR`을 사용하며 Python 3.8 이상이 필요하다고 명시함. Junie가 스킬 폴더를 인식하는 것과 Arena 실행 호환성은 별개이며, Junie에서 토너먼트는 검증하지 않음
+- 비용: 기본 100개 모드는 595회, `--quick` 16개 모드는 91회 하위 에이전트 호출
+
+
 ### Claude Code Setup 플러그인
 
 - Setup: [scripts/setup-claude-code-setup.ps1](scripts/setup-claude-code-setup.ps1) ([claude-code-setup](https://github.com/anthropics/claude-plugins-official/tree/main/plugins/claude-code-setup) 플러그인을 Claude Code에 설치. 공식 마켓플레이스 `claude-plugins-official` 사용)
