@@ -139,6 +139,7 @@ $results += Invoke-Step 'hermes-mobile' { & "$s\setup-hermes-mobile.ps1" }
 $results += Invoke-Step 'junie-cli'    { & "$s\setup-junie-cli.ps1" }
 $results += Invoke-Step 'kiro-cli'     { & "$s\setup-kiro-cli.ps1" }
 $results += Invoke-Step 'devin-cli'    { & "$s\setup-devin-cli.ps1" }
+$results += Invoke-Step 'grok-build-cli' { & "$s\setup-grok-build-cli.ps1" }
 $results += Invoke-Step 'codex-cli'    { & "$s\setup-codex-cli.ps1" }
 # No local Gateway: the Companion connects to the remote Gateway on the NAS (see .env)
 $results += Invoke-Step 'openclaw-remote' { & "$s\setup-openclaw-remote.ps1" }
