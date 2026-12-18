@@ -280,7 +280,7 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
 
 - Setup: [scripts/setup-hermes-agent.ps1](scripts/setup-hermes-agent.ps1) ([Hermes Agent](https://hermesagent.com)를 공식 설치 스크립트로 `%LOCALAPPDATA%\hermes`에 설치하고 `hermes` 명령을 사용자 PATH에 추가. 설정 마법사와 로그인 백그라운드 서비스는 건너뜀)
   - 다시 실행 시: `hermes` 명령과 사용자 PATH가 있으면 건너뜀. PATH만 빠졌으면 그 부분만 고침
-- 텔레메트리: 공유 지표는 opt-in이라 첫 실행 때 "Share with Nous"를 물음. `telemetry.shared_metrics.enabled/send = false`를 미리 넣어 묻지 않고 수집·전송도 끔
+- 텔레메트리: 공유 지표는 opt-in이라 첫 실행 때 "Share with Nous"를 물음. `telemetry.shared_metrics.enabled/send = false`와 `offer_version = 2`를 미리 넣어 묻지 않고 수집·전송도 끔 (`offer_version`이 없으면 옛 답으로 보고 한 번 더 물음)
 - 모델·계정은 설정하지 않음. 첫 실행 때 `hermes setup`으로 모델을 연결하고, 프로젝트 폴더에서 `hermes` 실행
 - 업데이트: `hermes update`
 

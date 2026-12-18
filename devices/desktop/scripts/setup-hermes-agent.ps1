@@ -5,8 +5,9 @@
 # 'hermes setup' on first use to connect a model.
 # Docs: https://hermesagent.com
 # Telemetry: shared metrics are opt-in (first run asks "Share with Nous");
-# telemetry.shared_metrics.enabled/send = false is set here so the prompt
-# never appears and nothing is collected or sent.
+# telemetry.shared_metrics.enabled/send = false plus offer_version = 2 is
+# set here so the prompt never appears and nothing is collected or sent.
+# Without offer_version, Hermes treats an off answer as pre-fix and asks once more.
 
 $ErrorActionPreference = 'Stop'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
@@ -56,7 +57,8 @@ function Grant-HermesUserAccess {
     return $changed
 }
 
-# True when config.yaml already has shared_metrics enabled/send both false,
+# True when config.yaml already has shared_metrics enabled/send both false
+# and offer_version 2 (the settled-answer marker Hermes checks),
 # so the slow hermes command only runs when a repair is needed
 function Test-HermesTelemetryOff {
     $configPath = Join-Path $env:LOCALAPPDATA 'hermes\config.yaml'
@@ -65,14 +67,16 @@ function Test-HermesTelemetryOff {
     $inShared = $false
     $enabledOff = $false
     $sendOff = $false
+    $offerSettled = $false
     foreach ($line in [IO.File]::ReadAllLines($configPath)) {
         if ($line -match '^telemetry:\s*$') { $inTelemetry = $true; $inShared = $false; continue }
         if ($line -match '^\S') { $inTelemetry = $false; $inShared = $false; continue }
         if ($inTelemetry -and $line -match '^  shared_metrics:\s*$') { $inShared = $true; continue }
         if ($inShared -and $line -match '^    enabled:\s*false\s*$') { $enabledOff = $true }
         if ($inShared -and $line -match '^    send:\s*false\s*$') { $sendOff = $true }
+        if ($inShared -and $line -match '^    offer_version:\s*2\s*$') { $offerSettled = $true }
     }
-    return ($enabledOff -and $sendOff)
+    return ($enabledOff -and $sendOff -and $offerSettled)
 }
 
 function Set-HermesTelemetryOff([string]$hermesPath) {
@@ -81,7 +85,11 @@ function Set-HermesTelemetryOff([string]$hermesPath) {
         & $hermesPath config set $key false | Out-Null
         if ($LASTEXITCODE -ne 0) { throw "hermes config set $key false failed: exit code $LASTEXITCODE" }
     }
-    Write-Host 'Telemetry off: Hermes shared metrics disabled (telemetry.shared_metrics.enabled/send = false)'
+    # --force: offer_version is not in the recognized-key list, but the consent
+    # check reads it from the raw config; without it the prompt reappears once
+    & $hermesPath config set telemetry.shared_metrics.offer_version 2 --force | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw "hermes config set telemetry.shared_metrics.offer_version 2 failed: exit code $LASTEXITCODE" }
+    Write-Host 'Telemetry off: Hermes shared metrics disabled (telemetry.shared_metrics.enabled/send = false, offer_version = 2)'
     return $true
 }
 

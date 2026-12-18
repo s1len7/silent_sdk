@@ -5,7 +5,7 @@
 # - 모델·계정은 설정하지 않음 (첫 실행 때 hermes setup으로 모델 연결)
 # - 이미 설치돼 있으면 건너뜀
 # - 텔레메트리: 공유 지표는 opt-in이라 첫 실행 때 "Share with Nous"를 물음.
-#   telemetry.shared_metrics.enabled/send = false를 미리 넣어 묻지 않고 수집·전송도 끔
+#   telemetry.shared_metrics.enabled/send = false와 offer_version = 2를 미리 넣어 묻지 않고 수집·전송도 끔
 # Docs: https://hermesagent.com
 set -euo pipefail
 source "$(dirname "$0")/lib.sh"
@@ -31,10 +31,12 @@ fi
 # 공유 지표가 이미 꺼져 있으면 느린 hermes 명령을 부르지 않음
 telemetry_changed=0
 hermes_config="$HOME/.hermes/config.yaml"
-if ! awk '/^telemetry:/ { t = 1; next } /^[^ \t]/ { t = 0; s = 0 } t && /^  shared_metrics:/ { s = 1; next } s && /^    enabled:[[:space:]]*false/ { e = 1 } s && /^    send:[[:space:]]*false/ { d = 1 } END { exit !(e && d) }' "$hermes_config" 2>/dev/null; then
+if ! awk '/^telemetry:/ { t = 1; next } /^[^ \t]/ { t = 0; s = 0 } t && /^  shared_metrics:/ { s = 1; next } s && /^    enabled:[[:space:]]*false/ { e = 1 } s && /^    send:[[:space:]]*false/ { d = 1 } s && /^    offer_version:[[:space:]]*2[[:space:]]*$/ { v = 1 } END { exit !(e && d && v) }' "$hermes_config" 2>/dev/null; then
     hermes config set telemetry.shared_metrics.enabled false >/dev/null
     hermes config set telemetry.shared_metrics.send false >/dev/null
-    echo "Telemetry off: Hermes shared metrics disabled (telemetry.shared_metrics.enabled/send = false)"
+    # offer_version이 없으면 Hermes가 옛 답으로 보고 한 번 더 물음
+    hermes config set telemetry.shared_metrics.offer_version 2 --force >/dev/null
+    echo "Telemetry off: Hermes shared metrics disabled (telemetry.shared_metrics.enabled/send = false, offer_version = 2)"
     telemetry_changed=1
 fi
 
