@@ -607,6 +607,14 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
 - 설정 백업: [phonebox/config.json](phonebox/config.json) (토큰·페어링 정보 제거). 설치·재실행 때 모듈이 이 백업의 페이지 구성·표시 설정·날씨·ping·provider를 현재 설정에 적용하고, 토큰과 페어링 정보는 건드리지 않음
 
 
+### PhoneBox NAS Tunnel (NAS PhoneBox 관리자 페이지 터널)
+
+- Setup: [scripts/setup-phonebox-nas-tunnel.ps1](scripts/setup-phonebox-nas-tunnel.ps1) (NAS PhoneBox 관리자 페이지를 `http://localhost:8770`으로 열 수 있게 SSH 터널 예약 작업 `PhoneBox NAS Tunnel`을 보장. `ssh.exe -N -L 8770:127.0.0.1:8770 silent_nas`, 로그인 시 시작, 실패 시 1분 간격 재시작, 창 없음)
+  - 다시 실행 시: 예약 작업 설정(실행 파일·인자·로그인 트리거·재시작), 실행 상태, `127.0.0.1:8770` 수신과 `http://localhost:8770` 응답 200이 모두 있으면 건너뜀. 일부만 있으면 빠진 부분만 복구
+- 전제: `~/.ssh/config`에 `Host silent_nas`가 있어야 함. 없으면 모듈이 오류로 멈추고 NAS 접속 정보는 만들지 않음
+- NAS 쪽 PhoneBox 관리자 포트는 8770이며 NAS localhost에서만 받으므로, 내부망 주소로 직접 열지 않고 이 터널로만 엶
+
+
 ### Win-CodexBar + Nous 사용량 카드
 
 - Setup: [scripts/setup-win-codexbar.ps1](scripts/setup-win-codexbar.ps1) ([Win-CodexBar](https://github.com/nesszer/Win-CodexBar)의 최신 공식 GitHub 릴리스 설치 파일을 SHA-256 확인 후 `%LOCALAPPDATA%\Programs\CodexBar`에 설치. `HERMES_HOME`을 `%LOCALAPPDATA%\hermes`로 설정하고 Win-CodexBar의 `nous` provider를 켠 뒤 PhoneBox의 AI 쿼터 위젯 providers 목록에 `nous` 추가)
