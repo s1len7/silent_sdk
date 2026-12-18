@@ -16,11 +16,11 @@ if ($current -ne 1) {
 
 # Promote matching tray icons (always show)
 $patterns = @('NVDisplay.Container.exe', 'explorer.exe')
-Get-ChildItem 'HKCU:\Control Panel\NotifyIconSettings' -ErrorAction SilentlyContinue | ForEach-Object {
-    $props = Get-ItemProperty $_.PSPath
+foreach ($iconKey in @(Get-ChildItem 'HKCU:\Control Panel\NotifyIconSettings' -ErrorAction SilentlyContinue)) {
+    $props = Get-ItemProperty $iconKey.PSPath
     foreach ($pattern in $patterns) {
         if ($props.ExecutablePath -like "*$pattern" -and $props.IsPromoted -ne 1) {
-            Set-ItemProperty $_.PSPath 'IsPromoted' 1
+            Set-ItemProperty $iconKey.PSPath 'IsPromoted' 1
             $changed = $true
         }
     }

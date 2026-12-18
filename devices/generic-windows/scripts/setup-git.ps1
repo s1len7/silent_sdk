@@ -38,11 +38,14 @@ function Get-PendingConfig {
 }
 
 function Set-GlobalConfig {
+    [CmdletBinding(SupportsShouldProcess)]
+    param()
     $pending = Get-PendingConfig
     if (-not $pending) {
         Write-Host 'Git global settings already set, nothing to apply'
         return
     }
+    if (-not $PSCmdlet.ShouldProcess('git global config', 'Apply pending settings')) { return }
     foreach ($key in $pending) {
         & $git config --global $key $gitConfig[$key]
         if ($LASTEXITCODE -ne 0) { throw "git config $key failed: exit code $LASTEXITCODE" }

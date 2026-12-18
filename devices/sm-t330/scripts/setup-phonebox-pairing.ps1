@@ -64,7 +64,7 @@ $model = (& $adb -s $Serial shell getprop ro.product.model).Trim()
 $connected = $false
 for ($i = 0; $i -lt 15; $i++) {
     Start-Sleep -Seconds 2
-    $phones = Invoke-RestMethod -UseBasicParsing "$base/api/phones" -TimeoutSec 5
+    $phones = Invoke-RestMethod -UseBasicParsing -Uri "$base/api/phones" -TimeoutSec 5
     foreach ($p in @($phones)) {
         if ($p.via -eq 'Wi-Fi' -and $p.model -like "*$model*") {
             Write-Output ("Wi-Fi connected: " + $p.model)
