@@ -17,6 +17,13 @@ function Test-Hostname([string]$value) {
 
 if (-not (Test-Hostname $Default)) { throw "Invalid default hostname: $Default" }
 
+# Already the default name: skip without prompting (reruns stay unattended)
+if ($env:COMPUTERNAME -eq $Default) {
+    Write-Host "Hostname is already $Default, skipped"
+    $global:SetupStepSkipped = $true
+    return
+}
+
 while ($true) {
     $name = Read-Host "Hostname [$Default] (current: $env:COMPUTERNAME, Enter accepts $Default)"
     if (-not $name) { $name = $Default }

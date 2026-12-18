@@ -2,6 +2,14 @@
 # Needs winget: setup-winget.ps1 runs before this step and installs it when missing (e.g. LTSC).
 
 $ErrorActionPreference = 'Stop'
+
+# Windows 11 has the same cleanup and startup tools built in, so PC Manager is only installed on Windows 10
+$build = [int](Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion').CurrentBuildNumber
+if ($build -ge 22000) {
+    Write-Host 'PC Manager is not installed on Windows 11, skipped'
+    $global:SetupStepSkipped = $true
+    return
+}
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
 # winget.exe: the per-user app alias, or whatever is on PATH

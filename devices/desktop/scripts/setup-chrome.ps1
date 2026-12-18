@@ -16,7 +16,9 @@ if ($chrome) {
 }
 
 $msi = "$env:TEMP\googlechromestandaloneenterprise64.msi"
-Invoke-WebRequest https://dl.google.com/dl/chrome/install/googlechromestandaloneenterprise64.msi -OutFile $msi -UseBasicParsing
+Write-Host "Downloading $(Split-Path $msi -Leaf)"
+& curl.exe -fL --progress-bar -o $msi 'https://dl.google.com/dl/chrome/install/googlechromestandaloneenterprise64.msi'
+if ($LASTEXITCODE -ne 0) { throw "Download failed: exit code $LASTEXITCODE" }
 
 $p = Start-Process msiexec.exe -ArgumentList "/i `"$msi`" /qn /norestart /l*v `"$logDir\chrome-msi.log`"" -Wait -PassThru
 if ($p.ExitCode -notin 0, 3010) { throw "Chrome installer failed: exit code $($p.ExitCode)" }

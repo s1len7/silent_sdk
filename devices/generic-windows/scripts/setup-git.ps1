@@ -31,9 +31,24 @@ if (-not $git) {
     if ($command) { $git = $command.Source }
 }
 
-# Global settings that are missing or differ
+# Global settings are checked separately from the install: each of the
+# five settings is read back, and only missing or differing ones are set.
 function Get-PendingConfig {
     @($gitConfig.Keys | Where-Object { (& $git config --global $_) -ne $gitConfig[$_] })
+}
+
+function Set-GlobalConfig {
+    $pending = Get-PendingConfig
+    if (-not $pending) {
+        Write-Host 'Git global settings already set, nothing to apply'
+        return
+    }
+    foreach ($key in $pending) {
+        & $git config --global $key $gitConfig[$key]
+        if ($LASTEXITCODE -ne 0) { throw "git config $key failed: exit code $LASTEXITCODE" }
+        Write-Host "Git global setting $key = $($gitConfig[$key])"
+    }
+    Write-Host 'Git global settings are set'
 }
 
 # Already installed and every setting is in place: Git updates are left to the user
@@ -49,7 +64,9 @@ if ($git) {
     $release = Invoke-RestMethod https://api.github.com/repos/git-for-windows/git/releases/latest -UseBasicParsing
     $asset = $release.assets | Where-Object name -match '^Git-[\d.]+-64-bit\.exe$' | Select-Object -First 1
     $exe = "$env:TEMP\$($asset.name)"
-    Invoke-WebRequest $asset.browser_download_url -OutFile $exe -UseBasicParsing
+    Write-Host "Downloading $(Split-Path $exe -Leaf)"
+    & curl.exe -fL --progress-bar -o $exe $asset.browser_download_url
+    if ($LASTEXITCODE -ne 0) { throw "Download failed: exit code $LASTEXITCODE" }
 
     $installArgs = "/VERYSILENT /NORESTART /NOCANCEL /SP- /SUPPRESSMSGBOXES /LOG=`"$logDir\git-install.log`""
     if ($UserScope) {
@@ -68,9 +85,4 @@ if ($git) {
 }
 
 # Global config goes to the elevated user's home (same account under normal UAC)
-foreach ($key in Get-PendingConfig) {
-    & $git config --global $key $gitConfig[$key]
-    if ($LASTEXITCODE -ne 0) { throw "git config $key failed: exit code $LASTEXITCODE" }
-    Write-Host "Git global setting $key = $($gitConfig[$key])"
-}
-Write-Host 'Git global settings are set'
+Set-GlobalConfig

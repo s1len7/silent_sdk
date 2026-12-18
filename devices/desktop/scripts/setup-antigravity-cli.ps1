@@ -21,7 +21,15 @@ if (($env:Path -split ';') -notcontains $binDir) { $env:Path = "$binDir;$env:Pat
 # Create the CLI config folder now; the shared rules are applied by lib-agent-rules.ps1 below
 New-Item -ItemType Directory -Force (Join-Path $HOME '.gemini\antigravity-cli') | Out-Null
 
-$telemetryChanged = Set-JsonConfigValue (Join-Path $HOME '.gemini\antigravity-cli\settings.json') @{ 'enableTelemetry' = $false }
+$telemetryChanged = Set-JsonConfigValue (Join-Path $HOME '.gemini\antigravity-cli\settings.json') @{ 'enableTelemetry' = $false; 'colorScheme' = 'terminal' }
+
+# Pre-answer the first-run wizard so it does not ask about data collection
+$onboardingDir = Join-Path $HOME '.gemini\antigravity-cli\cache'
+New-Item -ItemType Directory -Force $onboardingDir | Out-Null
+$onboarding = Join-Path $onboardingDir 'onboarding.json'
+if (-not (Test-Path $onboarding)) {
+    '{"onboardingComplete": true}' | Set-Content $onboarding -Encoding UTF8
+}
 
 $agyPath = (Get-Command agy.exe -ErrorAction SilentlyContinue).Source
 $userPath = [Environment]::GetEnvironmentVariable('Path', 'User')

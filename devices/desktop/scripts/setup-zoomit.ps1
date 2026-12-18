@@ -13,7 +13,9 @@ if ((Test-Path "$dest\ZoomIt64.exe") -and (Test-Path $lnkPath)) {
 }
 
 $zip  = "$env:TEMP\ZoomIt.zip"
-Invoke-WebRequest https://download.sysinternals.com/files/ZoomIt.zip -OutFile $zip -UseBasicParsing
+Write-Host "Downloading $(Split-Path $zip -Leaf)"
+& curl.exe -fL --progress-bar -o $zip 'https://download.sysinternals.com/files/ZoomIt.zip'
+if ($LASTEXITCODE -ne 0) { throw "Download failed: exit code $LASTEXITCODE" }
 Expand-Archive $zip $dest -Force
 
 $lnk = (New-Object -ComObject WScript.Shell).CreateShortcut($lnkPath)

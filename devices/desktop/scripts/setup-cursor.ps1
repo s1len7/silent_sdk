@@ -22,7 +22,9 @@ $version = ([regex]::Match($page.Content, 'win32-x64-user/cursor/([0-9.]+)')).Gr
 if (-not $version) { throw 'Could not find the Cursor download link on https://cursor.com/download' }
 $url = "https://api2.cursor.sh/updates/download/golden/win32-x64-user/cursor/$version"
 $exe = "$env:TEMP\CursorUserSetup-x64.exe"
-Invoke-WebRequest -Uri $url -OutFile $exe -UseBasicParsing
+Write-Host "Downloading $(Split-Path $exe -Leaf)"
+& curl.exe -fL --progress-bar -o $exe $url
+if ($LASTEXITCODE -ne 0) { throw "Download failed: exit code $LASTEXITCODE" }
 
 # Inno Setup: silent, no restart. No /TASKS: the installer task names are not documented
 $p = Start-Process $exe -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG=`"$logDir\cursor-install.log`"" -Wait -PassThru

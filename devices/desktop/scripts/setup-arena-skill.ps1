@@ -27,7 +27,9 @@ $tempDir = Join-Path $env:TEMP "arena-skill-$([guid]::NewGuid().ToString('N'))"
 New-Item -ItemType Directory -Force $tempDir | Out-Null
 try {
     $archive = Join-Path $tempDir 'arena-skill.zip'
-    Invoke-WebRequest 'https://github.com/Jakeschincariol/arena-skill/archive/refs/heads/main.zip' -OutFile $archive -UseBasicParsing
+    Write-Host "Downloading $(Split-Path $archive -Leaf)"
+    & curl.exe -fL --progress-bar -o $archive 'https://github.com/Jakeschincariol/arena-skill/archive/refs/heads/main.zip'
+    if ($LASTEXITCODE -ne 0) { throw "Download failed: exit code $LASTEXITCODE" }
     Expand-Archive -LiteralPath $archive -DestinationPath $tempDir -Force
 
     $sourceRoot = Join-Path $tempDir 'arena-skill-main'

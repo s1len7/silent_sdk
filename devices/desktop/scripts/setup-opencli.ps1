@@ -1,7 +1,8 @@
 # Setup OpenCLI (https://github.com/jackwener/OpenCLI) with OpenCLIApp, the install the project recommends for Windows.
 # The app bundles the OpenCLI runtime, manages the `opencli` command and its updates, and installs the agent skills
 # into ~/.agents/skills, which OpenClaw also loads. The npm package (@jackwener/opencli) is meant for CLI-only servers.
-# The app only creates the `opencli` command from its System page, so a fresh install asks for that one manual step.
+# The app creates the `opencli` command from its System page; this module writes the same shim itself:
+# %APPDATA%\npm\opencli.cmd running the app's bundled node and CLI entry, so app updates carry over.
 # Docs: https://github.com/jackwener/OpenCLI#quick-start
 
 $ErrorActionPreference = 'Stop'
@@ -47,14 +48,27 @@ if (-not (Test-Path $appExe)) {
     if (-not $url) { throw "No Windows installer in $manifestUrl" }
     $exe = "$env:TEMP\OpenCLIApp-setup.exe"
     Write-Host "[1/2] Installing OpenCLIApp $($manifest.version)"
-    Invoke-WebRequest $url -OutFile $exe -UseBasicParsing
+    Write-Host "Downloading $(Split-Path $exe -Leaf)"
+    & curl.exe -fL --progress-bar -o $exe $url
+    if ($LASTEXITCODE -ne 0) { throw "Download failed: exit code $LASTEXITCODE" }
     $p = Start-Process $exe -ArgumentList '/S' -Wait -PassThru
     if ($p.ExitCode -ne 0) { throw "OpenCLIApp installer failed: exit code $($p.ExitCode)" }
     if (-not (Test-Path $appExe)) { throw "opencli-app.exe not found after install: $appExe" }
 }
 
-# 2. The `opencli` command comes from the app's System page (no command line option for it)
-Write-Host '[2/2] Starting OpenCLIApp'
-if (-not (Get-Process opencli-app -ErrorAction SilentlyContinue)) { Start-Process $appExe }
+# 2. opencli command shim (what the app's System page would create)
+$nodeExe = "$env:LOCALAPPDATA\OpenCLIApp\node_modules\node\bin\node.exe"
+$cliMain = "$env:LOCALAPPDATA\OpenCLIApp\node_modules\@jackwener\opencli\dist\src\main.js"
+if (-not (Test-Path $nodeExe) -or -not (Test-Path $cliMain)) {
+    throw "OpenCLIApp runtime not found: $nodeExe / $cliMain"
+}
+$shimDir = "$env:APPDATA\npm"
+New-Item -ItemType Directory -Force $shimDir | Out-Null
+$shim = Join-Path $shimDir 'opencli.cmd'
+Set-Content $shim "@echo off`r`n`"$nodeExe`" `"$cliMain`" %*" -Encoding ASCII
+Write-Host "[2/2] opencli command shim written: $shim"
+if (($env:Path -split ';') -notcontains $shimDir) { $env:Path = "$shimDir;$env:Path" }
+& $shim --version
+if ($LASTEXITCODE -ne 0) { throw "opencli shim failed: exit code $LASTEXITCODE" }
 Write-ExtensionHint
-throw 'OpenCLIApp is installed, but the opencli command is missing. Open OpenCLIApp > System, install the opencli command, then run this step again'
+Write-Host 'OpenCLI setup done'

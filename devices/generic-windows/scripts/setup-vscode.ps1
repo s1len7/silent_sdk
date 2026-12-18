@@ -21,7 +21,9 @@ if ($code) {
 $url = if ($UserScope) { 'https://update.code.visualstudio.com/latest/win32-x64-user/stable' } else { 'https://update.code.visualstudio.com/latest/win32-x64/stable' }
 $exe = "$env:TEMP\VSCodeSetup-x64.exe"
 $expected = if ($UserScope) { "$env:LOCALAPPDATA\Programs\Microsoft VS Code\Code.exe" } else { "$env:ProgramFiles\Microsoft VS Code\Code.exe" }
-Invoke-WebRequest $url -OutFile $exe -UseBasicParsing
+Write-Host "Downloading $(Split-Path $exe -Leaf)"
+& curl.exe -fL --progress-bar -o $exe $url
+if ($LASTEXITCODE -ne 0) { throw "Download failed: exit code $LASTEXITCODE" }
 
 # Tasks: no launch after install, add to PATH, Explorer "Open with Code", file associations
 $tasks = '!runcode,addtopath,addcontextmenufiles,addcontextmenufolders,associatewithfiles'

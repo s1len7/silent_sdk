@@ -33,6 +33,13 @@ if ($domain -ne $env:COMPUTERNAME -or -not $localUser -or $localUser.PrincipalSo
     return
 }
 
+# Empty-password account logs on without autologon; do not prompt on reruns
+if (-not $localUser.PasswordRequired) {
+    Write-Host "Account has no password, autologon skipped"
+    $global:SetupStepSkipped = $true
+    return
+}
+
 if (-not [Environment]::UserInteractive) {
     Write-Warning "No console to ask for the password, autologon skipped"
     $global:SetupStepSkipped = $true

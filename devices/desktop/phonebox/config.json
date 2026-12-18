@@ -1,0 +1,883 @@
+{
+  "codexBar": {
+    "providers": [
+      "claude",
+      "codex",
+      "antigravity",
+      "grok",
+      "vibe",
+      "opencode",
+      "cline",
+      "kiro"
+    ],
+    "rotate": true,
+    "pageSize": 2,
+    "rotateInterval": 8,
+    "codexLiveQuota": false,
+    "extraCodexHomes": []
+  },
+  "controls": {
+    "allowListening": false,
+    "listenDevice": "",
+    "allowPower": false,
+    "allowOnlineRadioLogos": false,
+    "linuxLevels": false,
+    "linuxListening": false,
+    "actions": [],
+    "profiles": [],
+    "plexPlayerUrl": "http://127.0.0.1:32500"
+  },
+  "port": 8765,
+  "libreHardwareMonitorPort": 8085,
+  "nvidiaSmi": true,
+  "weather": {
+    "city": "위례",
+    "lat": 37.41043,
+    "lon": 127.13716,
+    "unit": "celsius",
+    "model": ""
+  },
+  "ping": {
+    "host": "",
+    "adapters": []
+  },
+  "night": {
+    "enabled": true,
+    "start": "00:30",
+    "end": "07:30",
+    "brightness": 0.02,
+    "torch": "off",
+    "torchMin": 5
+  },
+  "display": {
+    "wallpaper": {
+      "dim": 45,
+      "blur": 0,
+      "cropX": 50,
+      "cropY": 50,
+      "cropZoom": 100
+    },
+    "language": "auto",
+    "showSeconds": true,
+    "weekStart": "monday",
+    "networkSpeedUnit": "bytes",
+    "hour12": false,
+    "idleReturnSec": 90,
+    "vibrate": true,
+    "confirmHighRiskSecondTap": true,
+    "finishVibrationPattern": "default",
+    "finishVibrationStrength": "default",
+    "finishToast": true,
+    "finishToastSec": 3,
+    "finishSound": false,
+    "approvalSound": false,
+    "notifySound": false,
+    "finishTone": "rising",
+    "approvalTone": "beeps",
+    "notifyTone": "beeps",
+    "finishSoundVolume": 70,
+    "volumeKeys": true,
+    "standby": "off",
+    "standbyGraceSec": 30,
+    "orientation": "portrait",
+    "tabletRows": false,
+    "phoneCardEdit": false,
+    "theme": "default",
+    "fontStyle": "system",
+    "eInk": false,
+    "noShadows": false,
+    "widgetFill": 100,
+    "accent": "#2dd4bf",
+    "artTint": true,
+    "autoBrightness": false,
+    "nightWhenDark": false,
+    "nightWhenUnreachable": false,
+    "unreachableNightDelayMin": 5,
+    "proximityWake": true,
+    "pixelShift": true,
+    "pixelShiftDistance": 8,
+    "controlsTop": false,
+    "controlsSide": "none",
+    "pageBar": "dots",
+    "pageBarSide": "bottom",
+    "pageAnimation": "slide",
+    "pageSwipe": "normal",
+    "ringPages": false,
+    "idleDimMin": 5,
+    "pin": false,
+    "homeScreen": false,
+    "keepAwake": true,
+    "openOnConnect": true,
+    "followComputerLock": false,
+    "wakeOnUnlock": false,
+    "lockPhoneWithShortcut": false,
+    "switchCountdownSec": 3,
+    "touchGraceSec": 20,
+    "minDwellSec": 15,
+    "holdMaxMin": 30,
+    "rotationEnabled": false,
+    "rotationSec": 15
+  },
+  "lan": {
+    "enabled": true,
+    "port": 8766,
+    "extraHosts": [],
+    "browserPanel": false,
+    "browserHosts": []
+  },
+  "wifiAdb": {
+    "autoConnect": false
+  },
+  "windowsSession": {
+    "follow": false
+  },
+  "updates": {
+    "auto": true,
+    "repo": "ersinkoc/phonebox"
+  },
+  "claude": {
+    "phoneApprovals": true,
+    "timeoutSec": 90,
+    "shareConversation": false,
+    "onlyWhenAway": false,
+    "replyOnStop": false,
+    "answerQuestions": false,
+    "typedAnswers": false,
+    "codexQuestions": false,
+    "codexTypedAnswers": false,
+    "shareSessionTitles": false,
+    "watchWsl": false,
+    "remoteHooks": false,
+    "remoteMachines": []
+  },
+  "stocks": [],
+  "workBuddy": {
+    "phoneApprovals": false,
+    "answerElicitations": false,
+    "sessions": false,
+    "showProgress": false,
+    "showUsage": false,
+    "shareSessionTitles": false,
+    "progressDetail": "off",
+    "timeoutSec": 90,
+    "onlyWhenAway": false,
+    "alwaysAllow": false,
+    "alwaysCountdownSec": 10
+  },
+  "cursor": {
+    "sessions": false,
+    "watchWsl": false,
+    "phoneApprovals": false
+  },
+  "bridge": {
+    "clipboard": false,
+    "notifications": false,
+    "copyCodes": false
+  },
+  "computerNotifications": {
+    "enabled": false,
+    "apps": [],
+    "titleOnly": false
+  },
+  "batteries": {
+    "corsair": false,
+    "sonix": false,
+    "logitech": false
+  },
+  "pi": {
+    "sessions": false,
+    "shareSessionTitles": false,
+    "phoneApprovals": false
+  },
+  "gentleShell": {
+    "sessions": false,
+    "shareSessionTitles": false,
+    "phoneApprovals": false
+  },
+  "antigravity": {
+    "sessions": false,
+    "shareSessionTitles": false
+  },
+  "vibe": {
+    "sessions": false,
+    "shareSessionTitles": false,
+    "phoneApprovals": false,
+    "timeoutSec": 90
+  },
+  "zcode": {
+    "sessions": false,
+    "shareSessionTitles": false
+  },
+  "minimaxCode": {
+    "sessions": false,
+    "shareSessionTitles": false
+  },
+  "commandCode": {
+    "sessions": false,
+    "shareSessionTitles": false
+  },
+  "hermes": {
+    "sessions": false,
+    "shareSessionTitles": false,
+    "office": false,
+    "shareTaskTitles": false,
+    "taskLimit": 24
+  },
+  "cline": {
+    "sessions": false,
+    "shareSessionTitles": false
+  },
+  "kiro": {
+    "sessions": false,
+    "shareSessionTitles": false,
+    "shareConversation": false
+  },
+  "llamaSwap": {
+    "url": "",
+    "refreshSeconds": 60
+  },
+  "opencode": {
+    "phoneApprovals": false,
+    "sessions": false,
+    "timeoutSec": 90,
+    "onlyWhenAway": false,
+    "alwaysCountdownSec": 10,
+    "watchWsl": false,
+    "shareSessionTitles": false
+  },
+  "pages": [
+    {
+      "id": "home",
+      "title": "Home",
+      "icon": "🏠",
+      "enabled": true,
+      "widgets": [
+        {
+          "id": "clock",
+          "type": "clock",
+          "x": 0,
+          "y": 0,
+          "w": 4,
+          "h": 4,
+          "options": {
+            "status": true,
+            "weather": true,
+            "align": "center"
+          },
+          "upright": {
+            "x": 0,
+            "y": 0,
+            "w": 6,
+            "h": 4
+          }
+        },
+        {
+          "id": "meters",
+          "type": "meters",
+          "x": 4,
+          "y": 4,
+          "w": 4,
+          "h": 2,
+          "upright": {
+            "x": 0,
+            "y": 6,
+            "w": 6,
+            "h": 2
+          }
+        },
+        {
+          "id": "stat",
+          "type": "stat",
+          "x": 0,
+          "y": 4,
+          "w": 2,
+          "h": 1,
+          "options": {
+            "metric": "cpu"
+          },
+          "upright": {
+            "x": 0,
+            "y": 8,
+            "w": 6,
+            "h": 1
+          }
+        },
+        {
+          "id": "stat-2",
+          "type": "stat",
+          "x": 2,
+          "y": 4,
+          "w": 2,
+          "h": 1,
+          "options": {
+            "metric": "gpu"
+          },
+          "upright": {
+            "x": 0,
+            "y": 9,
+            "w": 6,
+            "h": 1
+          }
+        },
+        {
+          "id": "stat-3",
+          "type": "stat",
+          "x": 0,
+          "y": 5,
+          "w": 2,
+          "h": 1,
+          "options": {
+            "metric": "ram"
+          },
+          "upright": {
+            "x": 0,
+            "y": 10,
+            "w": 6,
+            "h": 1
+          }
+        },
+        {
+          "id": "stat-4",
+          "type": "stat",
+          "x": 2,
+          "y": 5,
+          "w": 2,
+          "h": 1,
+          "options": {
+            "metric": "net"
+          },
+          "upright": {
+            "x": 0,
+            "y": 11,
+            "w": 6,
+            "h": 1
+          }
+        },
+        {
+          "id": "pcswitch",
+          "type": "pcswitch",
+          "x": 4,
+          "y": 0,
+          "w": 4,
+          "h": 2,
+          "options": {
+            "title": "Computers"
+          },
+          "upright": {
+            "x": 0,
+            "y": 4,
+            "w": 6,
+            "h": 2
+          }
+        }
+      ],
+      "upright": true
+    },
+    {
+      "id": "ai",
+      "title": "AI quotas",
+      "icon": "✳️",
+      "enabled": true,
+      "widgets": [
+        {
+          "id": "quotas",
+          "type": "quotas",
+          "x": 0,
+          "y": 0,
+          "w": 12,
+          "h": 6,
+          "options": {
+            "rotate": true,
+            "pageSize": 2,
+            "rotateInterval": 5,
+            "providers": [
+              "claude",
+              "codex",
+              "antigravity",
+              "grok",
+              "opencode",
+              "cline",
+              "vibe",
+              "kiro",
+              "nous"
+            ],
+            "layout": "list"
+          }
+        }
+      ]
+    },
+    {
+      "id": "work",
+      "title": "Sessions",
+      "icon": "🤖",
+      "enabled": true,
+      "widgets": [
+        {
+          "id": "sessions",
+          "type": "sessions",
+          "x": 0,
+          "y": 0,
+          "w": 7,
+          "h": 6,
+          "upright": {
+            "x": 0,
+            "y": 0,
+            "w": 6,
+            "h": 7
+          }
+        },
+        {
+          "id": "github",
+          "type": "github",
+          "x": 7,
+          "y": 0,
+          "w": 5,
+          "h": 6,
+          "upright": {
+            "x": 0,
+            "y": 7,
+            "w": 6,
+            "h": 5
+          }
+        }
+      ],
+      "upright": true
+    },
+    {
+      "id": "system",
+      "title": "System",
+      "icon": "📊",
+      "enabled": true,
+      "widgets": [
+        {
+          "id": "chart",
+          "type": "chart",
+          "x": 0,
+          "y": 0,
+          "w": 6,
+          "h": 3,
+          "options": {
+            "metrics": [
+              "cpu"
+            ]
+          }
+        },
+        {
+          "id": "chart-2",
+          "type": "chart",
+          "x": 6,
+          "y": 0,
+          "w": 6,
+          "h": 3,
+          "options": {
+            "metrics": [
+              "gpu"
+            ]
+          }
+        },
+        {
+          "id": "meters",
+          "type": "meters",
+          "x": 0,
+          "y": 3,
+          "w": 6,
+          "h": 3
+        },
+        {
+          "id": "chart-3",
+          "type": "chart",
+          "x": 6,
+          "y": 3,
+          "w": 6,
+          "h": 3,
+          "options": {
+            "metrics": [
+              "down",
+              "up"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "procs",
+      "title": "Processes",
+      "icon": "⚙️",
+      "enabled": true,
+      "widgets": [
+        {
+          "id": "processes",
+          "type": "processes",
+          "x": 0,
+          "y": 0,
+          "w": 12,
+          "h": 6
+        }
+      ]
+    },
+    {
+      "id": "deck",
+      "title": "Shortcuts",
+      "icon": "🎛️",
+      "enabled": true,
+      "widgets": [
+        {
+          "id": "shortcuts",
+          "type": "shortcuts",
+          "x": 0,
+          "y": 0,
+          "w": 12,
+          "h": 6,
+          "options": {
+            "columns": 4
+          }
+        }
+      ]
+    },
+    {
+      "id": "weather",
+      "title": "Weather",
+      "icon": "🌤️",
+      "enabled": true,
+      "widgets": [
+        {
+          "id": "clock",
+          "type": "clock",
+          "x": 8,
+          "y": 0,
+          "w": 4,
+          "h": 2,
+          "options": {
+            "status": false,
+            "weather": false
+          },
+          "upright": {
+            "x": 0,
+            "y": 0,
+            "w": 6,
+            "h": 2
+          }
+        },
+        {
+          "id": "weather",
+          "type": "weather",
+          "x": 0,
+          "y": 0,
+          "w": 4,
+          "h": 2,
+          "options": {
+            "humidity": true
+          },
+          "upright": {
+            "x": 0,
+            "y": 2,
+            "w": 6,
+            "h": 2
+          }
+        },
+        {
+          "id": "air",
+          "type": "air",
+          "x": 4,
+          "y": 0,
+          "w": 4,
+          "h": 2,
+          "upright": {
+            "x": 0,
+            "y": 4,
+            "w": 6,
+            "h": 2
+          }
+        },
+        {
+          "id": "forecast-hourly",
+          "type": "forecast",
+          "x": 0,
+          "y": 2,
+          "w": 6,
+          "h": 4,
+          "options": {
+            "mode": "hourly"
+          },
+          "upright": {
+            "x": 0,
+            "y": 6,
+            "w": 6,
+            "h": 3
+          }
+        },
+        {
+          "id": "forecast-daily",
+          "type": "forecast",
+          "x": 6,
+          "y": 2,
+          "w": 6,
+          "h": 4,
+          "options": {
+            "mode": "daily"
+          },
+          "upright": {
+            "x": 0,
+            "y": 9,
+            "w": 6,
+            "h": 3
+          }
+        }
+      ],
+      "upright": true
+    },
+    {
+      "id": "phoneapps",
+      "title": "앱",
+      "icon": "📱",
+      "enabled": true,
+      "widgets": [
+        {
+          "id": "phoneapps",
+          "type": "phoneapps",
+          "x": 0,
+          "y": 0,
+          "w": 12,
+          "h": 6,
+          "options": {
+            "title": "",
+            "only": "",
+            "search": true,
+            "confirm": false
+          },
+          "upright": {
+            "x": 0,
+            "y": 0,
+            "w": 6,
+            "h": 12
+          }
+        }
+      ],
+      "upright": true
+    }
+  ],
+  "shortcuts": [
+    {
+      "id": "terminal",
+      "label": "Terminal",
+      "icon": "⌨️",
+      "color": "#4b5563",
+      "cmd": "wt.exe",
+      "toggle": false,
+      "subPageHold": false
+    },
+    {
+      "id": "explorer",
+      "label": "Files",
+      "icon": "📁",
+      "color": "#e5b84b",
+      "cmd": "explorer.exe",
+      "toggle": false,
+      "subPageHold": false
+    },
+    {
+      "id": "vscode",
+      "label": "VS Code",
+      "icon": "📝",
+      "color": "#2f80ed",
+      "cmd": "shell:AppsFolder\\Microsoft.VisualStudioCode",
+      "toggle": false,
+      "subPageHold": false
+    },
+    {
+      "id": "browser",
+      "label": "Browser",
+      "icon": "🌐",
+      "color": "#0ea5e9",
+      "cmd": "https://github.com",
+      "toggle": false,
+      "subPageHold": false
+    },
+    {
+      "id": "spotify",
+      "label": "Spotify",
+      "icon": "🎧",
+      "color": "#1db954",
+      "cmd": "spotify:",
+      "toggle": false,
+      "subPageHold": false
+    },
+    {
+      "id": "calc",
+      "label": "Calculator",
+      "icon": "🧮",
+      "color": "#64748b",
+      "cmd": "calc.exe",
+      "toggle": false,
+      "subPageHold": false
+    },
+    {
+      "id": "settings",
+      "label": "Settings",
+      "icon": "⚙️",
+      "color": "#94a3b8",
+      "cmd": "ms-settings:",
+      "toggle": false,
+      "subPageHold": false
+    },
+    {
+      "id": "snip",
+      "label": "Snip",
+      "icon": "✂️",
+      "color": "#14b8a6",
+      "cmd": "ms-screenclip:",
+      "toggle": false,
+      "subPageHold": false
+    },
+    {
+      "id": "taskmgr",
+      "label": "Task Manager",
+      "icon": "📊",
+      "color": "#22c55e",
+      "cmd": "taskmgr.exe",
+      "toggle": false,
+      "subPageHold": false
+    },
+    {
+      "id": "mute",
+      "label": "Mute",
+      "icon": "🔇",
+      "color": "#f59e0b",
+      "cmd": "builtin:mute",
+      "toggle": false,
+      "subPageHold": false
+    },
+    {
+      "id": "monitoroff",
+      "label": "Screen Off",
+      "icon": "🌙",
+      "color": "#6366f1",
+      "cmd": "builtin:monitor-off",
+      "toggle": false,
+      "subPageHold": false
+    },
+    {
+      "id": "lock",
+      "label": "Lock",
+      "icon": "🔒",
+      "color": "#ef4444",
+      "cmd": "builtin:lock",
+      "toggle": false,
+      "subPageHold": false
+    }
+  ],
+  "rules": [],
+  "charge": {
+    "enabled": false,
+    "reminders": false,
+    "reminderAutoDismiss": false,
+    "min": 50,
+    "max": 80,
+    "method": "ha"
+  },
+  "phones": [],
+  "calendars": [],
+  "feeds": [],
+  "photos": {
+    "source": "folder",
+    "folder": "",
+    "subfolders": true,
+    "immichUrl": "",
+    "immichKey": "",
+    "immichAlbum": "",
+    "immichAlbumName": ""
+  },
+  "cameras": {
+    "ffmpeg": "",
+    "sources": [],
+    "desktop": false,
+    "desktopOverWifi": false,
+    "extensions": []
+  },
+  "homeAssistant": {},
+  "obs": {
+    "enabled": false,
+    "url": "ws://127.0.0.1:4455"
+  },
+  "discord": {
+    "enabled": false,
+    "allowControl": false,
+    "screenShare": false,
+    "chat": false
+  },
+  "console": {
+    "profiles": [],
+    "gameMode": false
+  },
+  "steam": {
+    "enabled": false
+  },
+  "slack": {
+    "enabled": false
+  },
+  "ollama": {},
+  "zai": {},
+  "minimax": {},
+  "opencodeGo": {},
+  "kimi": {},
+  "quotaAccounts": [],
+  "mqtt": {
+    "enabled": false,
+    "port": 1883,
+    "transport": "tcp",
+    "webSocketPath": "/mqtt",
+    "tls": false,
+    "keepAliveSec": 60,
+    "cleanSession": true,
+    "willQos": 0,
+    "willRetain": false,
+    "subscriptions": [],
+    "actions": []
+  },
+  "klipper": {
+    "enabled": false,
+    "printers": []
+  },
+  "bambu": {
+    "enabled": false,
+    "printers": []
+  },
+  "octoPrint": {
+    "enabled": false,
+    "printers": []
+  },
+  "websites": {
+    "enabled": false,
+    "everySec": 60,
+    "sites": []
+  },
+  "trello": {
+    "enabled": false
+  },
+  "gitea": {
+    "enabled": false
+  },
+  "mail": {
+    "enabled": false,
+    "everySec": 120,
+    "accounts": []
+  },
+  "jellyfin": {
+    "enabled": false
+  },
+  "computerTime": {
+    "enabled": false,
+    "idleMin": 5,
+    "ignore": []
+  },
+  "phoneMic": {
+    "enabled": false,
+    "source": "mic-camcorder",
+    "endpoint": "CABLE Input",
+    "latencyMs": 50,
+    "maxBufferMs": 150,
+    "gain": 1,
+    "startMuted": false
+  },
+  "plugins": {}
+}

@@ -121,12 +121,20 @@ $parsedPort = Get-EnvValue -Path $envPath -Name "PORT"
 if ($parsedPort) { try { $port = [int]$parsedPort } catch { $port = 3001 } }
 
 # --- Start container ------------------------------------------------------
+# Public image: use an empty Docker config so the desktop credential store
+# does not fail in sessions without a logon session (for example SSH)
+$dockerConfigDir = Join-Path $env:TEMP 'silent-sdk-docker-config'
+New-Item -ItemType Directory -Force $dockerConfigDir | Out-Null
+Set-Content -Path (Join-Path $dockerConfigDir 'config.json') -Value '{}' -Encoding ASCII
+$previousDockerConfig = $env:DOCKER_CONFIG
+$env:DOCKER_CONFIG = $dockerConfigDir
 Push-Location $composeDir
 try {
-    & $docker compose up -d
+    & $docker --config $dockerConfigDir compose up -d
     if ($LASTEXITCODE -ne 0) { throw "docker compose up -d failed: exit code $LASTEXITCODE" }
 } finally {
     Pop-Location
+    $env:DOCKER_CONFIG = $previousDockerConfig
 }
 
 # --- Wait for dashboard ---------------------------------------------------
