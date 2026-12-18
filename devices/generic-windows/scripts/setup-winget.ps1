@@ -49,7 +49,9 @@ $tmp = "$env:TEMP\winget-setup"
 New-Item -ItemType Directory -Force $tmp | Out-Null
 foreach ($a in $asset.Values) {
     Write-Host "Downloading $($a.name)"
-    Invoke-WebRequest $a.browser_download_url -OutFile "$tmp\$($a.name)" -UseBasicParsing
+    Write-Host "Downloading $(Split-Path "$tmp\$($a.name)" -Leaf)"
+    & curl.exe -fL --progress-bar -o "$tmp\$($a.name)" $a.browser_download_url
+    if ($LASTEXITCODE -ne 0) { throw "Download failed: exit code $LASTEXITCODE" }
 }
 $bundle  = "$tmp\$($asset['*.msixbundle'].name)"
 $license = "$tmp\$($asset['*_License1.xml'].name)"

@@ -51,8 +51,12 @@ if (-not $installed) {
     $sums = $release.assets | Where-Object { $_.name -eq 'SHA256SUMS.txt' } | Select-Object -First 1
     if (-not $asset -or -not $sums) { throw "TailRemote release $($release.tag_name) has no Windows installer or SHA256SUMS.txt." }
     $setupExe = Join-Path $env:TEMP $asset.name
-    Invoke-WebRequest $asset.browser_download_url -OutFile $setupExe -UseBasicParsing
-    $sumsText = (Invoke-WebRequest $sums.browser_download_url -UseBasicParsing).Content
+    Write-Host "Downloading $(Split-Path $setupExe -Leaf)"
+    & curl.exe -fL --progress-bar -o $setupExe $asset.browser_download_url
+    if ($LASTEXITCODE -ne 0) { throw "Download failed: exit code $LASTEXITCODE" }
+    $sumsContent = (Invoke-WebRequest $sums.browser_download_url -UseBasicParsing).Content
+    # PowerShell 5.1 returns byte[] for this asset, so decode before matching the hash text
+    $sumsText = if ($sumsContent -is [byte[]]) { [Text.Encoding]::UTF8.GetString($sumsContent) } else { [string]$sumsContent }
     $hash = (Get-FileHash $setupExe -Algorithm SHA256).Hash.ToLower()
     if ($sumsText -notmatch [regex]::Escape($hash)) { throw "TailRemote installer SHA-256 does not match SHA256SUMS.txt: $hash" }
     $sig = Get-AuthenticodeSignature $setupExe

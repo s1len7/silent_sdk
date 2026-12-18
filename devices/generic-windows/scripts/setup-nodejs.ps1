@@ -110,7 +110,9 @@ if ($UserScope) {
     $url = "https://nodejs.org/dist/$($release.version)/node-$($release.version)-win-x64.zip"
     $zip = "$env:TEMP\node-$($release.version)-win-x64.zip"
     $extract = "$env:TEMP\node-extract"
-    Invoke-WebRequest $url -OutFile $zip -UseBasicParsing
+    Write-Host "Downloading $(Split-Path $zip -Leaf)"
+    & curl.exe -fL --progress-bar -o $zip $url
+    if ($LASTEXITCODE -ne 0) { throw "Download failed: exit code $LASTEXITCODE" }
     Remove-Item $extract -Recurse -Force -ErrorAction SilentlyContinue
     Expand-Archive $zip $extract -Force
     $inner = "$extract\node-$($release.version)-win-x64"

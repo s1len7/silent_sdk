@@ -52,6 +52,11 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
   - 다시 실행 시: 다섯 아이콘이 모두 표시로 설정돼 있으면 건너뜀
 
 
+### 트레이 아이콘
+
+- Setup: [scripts/setup-tray-icons.ps1](scripts/setup-tray-icons.ps1) (블루투스, 하드웨어 안전하게 제거, NVIDIA Container 아이콘 표시)
+  - 다시 실행 시: 이미 표시로 설정돼 있으면 건너뜀
+
 ### Google Chrome
 
 - Setup: [scripts/setup-chrome.ps1](scripts/setup-chrome.ps1) (엔터프라이즈 64-bit MSI 최신 버전, 무인 설치)
@@ -65,13 +70,12 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
   - 설치 후 환영 창, 새로운 기능(What's new) 창을 띄우지 않음
   - ZoomIt 활성화 (정책으로 켜서 PowerToys 설정에서 끌 수 없음)
 
-<!-- 
+<!--
 ### ZoomIt
 
 - Setup: [scripts/setup-zoomit.ps1](scripts/setup-zoomit.ps1) (Program Files 설치, 시작 메뉴 바로가기)
   - 다시 실행 시: 프로그램과 시작 메뉴 바로가기가 있으면 건너뜀
  -->
-
 
 ### WinGet
 
@@ -85,6 +89,12 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
 
 - Setup: [scripts/setup-pcmanager.ps1](scripts/setup-pcmanager.ps1) (winget으로 Store 앱 설치, winget은 위 WinGet 단계에서 준비)
   - 다시 실행 시: winget 목록에 PC Manager가 있으면 건너뜀
+
+
+### Microsoft Solitaire Collection 제거
+
+- Setup: [scripts/setup-remove-solitaire.ps1](scripts/setup-remove-solitaire.ps1) (설치된 앱과 프로비저닝 패키지를 모두 제거, unattend.xml의 첫 로그인 제거가 먹지 않을 때를 대비)
+  - 다시 실행 시: Solitaire가 설치돼 있지 않으면 건너뜀
 
 
 ### Sysinternals Suite
@@ -145,7 +155,15 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
 | Python 인터프리터 선택 | 명령 팔레트 → `Python: Select Interpreter` |
 
 
+### 작업표시줄 고정
+
+- Setup: [scripts/setup-taskbar-pins.ps1](scripts/setup-taskbar-pins.ps1) (기존 고정 유지, 뒤에 Chrome과 VS Code 고정)
+  - 다시 실행 시: 고정 목록이 이미 같으면 건너뜀
+
+<!--
 ### Cursor
+
+- 전체 셋업에서 비활성화됨. 설치 오류로 단계가 주석 처리돼 있음
 
 - Setup: [scripts/setup-cursor.ps1](scripts/setup-cursor.ps1) (공식 Windows x64 사용자 범위 설치 파일을 `%LOCALAPPDATA%\Programs\cursor`에 무인 설치)
   - 다시 실행 시: `%LOCALAPPDATA%\Programs\cursor\Cursor.exe`가 있으면 건너뜀 (Cursor가 스스로 업데이트)
@@ -158,7 +176,7 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
 - Setup: [scripts/setup-cursor-settings.ps1](scripts/setup-cursor-settings.ps1) (사용자 설정 `%APPDATA%\Cursor\User\settings.json`에 `telemetry.telemetryLevel: "off"`를 넣음, 다른 설정·주석은 그대로 둠)
   - 다시 실행 시: 값이 이미 `"off"`이면 건너뜀. 다른 값이면 그 값만 바꿈
   - 첫 실행 때 VS Code 설정을 가져오는 화면이 뜨면 넣어 둔 값이 덮어써질 수 있음. 그 경우 이 단계를 다시 실행
-
+-->
 
 ### Docker + Docker Desktop
 
@@ -220,6 +238,7 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
 - 업데이트: `npm i -g --allow-scripts=@kilocode/cli @kilocode/cli@latest`
 
 
+<!--
 ### Gemini CLI
 
 - Setup: [scripts/setup-gemini-cli.ps1](scripts/setup-gemini-cli.ps1) ([Gemini CLI](https://github.com/google-gemini/gemini-cli)를 npm `@google/gemini-cli` 최신으로 설치. 앞선 Node.js 단계에서 설치한 Node.js 사용)
@@ -227,7 +246,7 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
 - 텔레메트리: 익명 사용 통계가 기본 켜짐. `~/.gemini/settings.json`의 `privacy.usageStatisticsEnabled = false`로 끔
 - 로그인·API 키는 설정하지 않음. 첫 실행에서 Google 계정으로 로그인하거나 API 키를 설정
 - 업데이트: `npm i -g --allow-scripts=@google/gemini-cli @google/gemini-cli@latest`
-
+-->
 
 ### Cline CLI
 
@@ -314,6 +333,29 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
 - 로컬 Gateway용 스크립트([scripts/setup-openclaw-gateway.ps1](scripts/setup-openclaw-gateway.ps1), [scripts/setup-openclaw-companion.ps1](scripts/setup-openclaw-companion.ps1))는 전체 Setup에서 실행하지 않음. 삭제 여부는 정해지지 않아 파일만 남겨 둠
 
 
+### Claude Code
+
+- Setup: [scripts/setup-claude-code.ps1](scripts/setup-claude-code.ps1) (npm `@anthropic-ai/claude-code` 전역 설치)
+  - 다시 실행 시: `claude` 명령이 있으면 건너뜀
+
+#### Claude Code 전역 설정
+
+- Setup: [scripts/setup-claude-settings.ps1](scripts/setup-claude-settings.ps1) (원본 [../_shared/config/claude-settings.json](../_shared/config/claude-settings.json)의 키를 `~\.claude\settings.json`에 넣음, 다른 키는 그대로 둠)
+  - 다시 실행 시: 원본의 키가 모두 같은 값이고 `permissions.additionalDirectories`에 저장소 경로가 있으면 건너뜀
+- 텔레메트리: 사용 지표와 오류 보고가 기본 켜짐. 원본 설정의 `env`에 `DISABLE_TELEMETRY=1`, `DISABLE_ERROR_REPORTING=1`을 넣어 끔 (사용자 `env` 값은 키 단위로 병합해 유지)
+- `settings.json`은 다른 파일을 불러올 수 없으므로 저장소의 원본을 고친 뒤 이 단계를 다시 실행해 반영함
+
+| 설정 | 값 | 이유 (공통 규칙) |
+| --- | --- | --- |
+| `attribution` | `commit`, `pr` 모두 빈 값 | 커밋·PR에 AI 공동 작성자 줄을 넣지 않음 |
+| `language` | `korean` | 답변과 질문은 한글 |
+| `permissions.additionalDirectories` | 저장소 경로 (스크립트가 위치로 계산) | 다른 프로젝트에서도 이 저장소의 규칙·스킬을 묻지 않고 읽음 (편집은 권한 모드대로 물어봄) |
+
+- `settings.json`이 올바른 JSON이 아니면 덮어쓰지 않고 실패함
+
+
+- 애드온 등록 대상은 [AGENTS.md](AGENTS.md)의 정본 표를 따르고, 감지는 설정 폴더가 아니라 실행 파일 존재 기준입니다. 설정 폴더만 있고 실행 파일이 없으면 등록을 건너뛰고 경고를 남깁니다.
+
 ### AI 에이전트 공통 규칙 연결
 
 - Setup: [scripts/lib-agent-rules.ps1](scripts/lib-agent-rules.ps1) (전용 단계 없음: 각 에이전트 설치 스크립트가 설치를 마치면 자기 전역 지침서에만 저장소 루트 [AGENTS.md](../../AGENTS.md)를 따르라는 블록을 넣고, 지침서가 없으면 만듦. 설치가 실패하면 규칙을 적용하지 않음)
@@ -341,24 +383,6 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
   - 저장소에서 지운 스킬의 링크는 지움 (저장소 스킬 원본은 건드리지 않음). 다른 곳에서 설치한 스킬(예: opencli)은 그대로 둠
   - 같은 이름의 실제 폴더가 있으면 덮어쓰지 않고 경고만 표시
 
-
-### Claude Code 전역 설정
-
-- Setup: [scripts/setup-claude-settings.ps1](scripts/setup-claude-settings.ps1) (원본 [../_shared/config/claude-settings.json](../_shared/config/claude-settings.json)의 키를 `~\.claude\settings.json`에 넣음, 다른 키는 그대로 둠)
-  - 다시 실행 시: 원본의 키가 모두 같은 값이고 `permissions.additionalDirectories`에 저장소 경로가 있으면 건너뜀
-- 텔레메트리: 사용 지표와 오류 보고가 기본 켜짐. 원본 설정의 `env`에 `DISABLE_TELEMETRY=1`, `DISABLE_ERROR_REPORTING=1`을 넣어 끔 (사용자 `env` 값은 키 단위로 병합해 유지)
-- `settings.json`은 다른 파일을 불러올 수 없으므로 저장소의 원본을 고친 뒤 이 단계를 다시 실행해 반영함
-
-| 설정 | 값 | 이유 (공통 규칙) |
-| --- | --- | --- |
-| `attribution` | `commit`, `pr` 모두 빈 값 | 커밋·PR에 AI 공동 작성자 줄을 넣지 않음 |
-| `language` | `korean` | 답변과 질문은 한글 |
-| `permissions.additionalDirectories` | 저장소 경로 (스크립트가 위치로 계산) | 다른 프로젝트에서도 이 저장소의 규칙·스킬을 묻지 않고 읽음 (편집은 권한 모드대로 물어봄) |
-
-- `settings.json`이 올바른 JSON이 아니면 덮어쓰지 않고 실패함
-
-
-- 애드온 등록 대상은 [AGENTS.md](AGENTS.md)의 정본 표를 따르고, 감지는 설정 폴더가 아니라 실행 파일 존재 기준입니다. 설정 폴더만 있고 실행 파일이 없으면 등록을 건너뛰고 경고를 남깁니다.
 
 ### Humanizer 스킬
 
@@ -552,16 +576,17 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
 
 ### PhoneBox Server (폰 대시보드 서버)
 
-- Setup: [scripts/setup-phonebox-server.ps1](scripts/setup-phonebox-server.ps1) (공식 설치 스크립트 `ersinkoc/phonebox`를 일반 사용자 권한으로 실행해 설치, 방화벽 규칙 `PhoneBox LAN`(TCP 8766, LocalSubnet)과 포트 예약 8765-8766을 함께 잡음. 폰 페어링은 하지 않음)
-  - 다시 실행 시: `PhoneBoxAgent.exe`가 있고 방화벽 규칙과 포트 예약이 모두 있으면 건너뜀. 일부만 있으면 빠진 부분만 처리
+- Setup: [scripts/setup-phonebox-server.ps1](scripts/setup-phonebox-server.ps1) (공식 설치 스크립트 `ersinkoc/phonebox`를 일반 사용자 권한으로 실행해 설치하고 `config.json`의 `lan.enabled=true`, 날씨 위례, ping 비움, provider `nous`를 보장. 방화벽 규칙 `PhoneBox LAN`(TCP 8766, LocalSubnet)과 포트 예약 8765-8766을 함께 잡음. 폰 페어링은 하지 않음)
+  - 다시 실행 시: `PhoneBoxAgent.exe`, `lan.enabled=true`, 날씨·ping·provider 설정, 방화벽 규칙과 포트 예약이 모두 있으면 건너뜀. 일부만 있으면 빠진 부분만 처리
 - 설정 페이지: `http://localhost:8765`. 기기 페어링은 설정 페이지에서 함
 - 공식 설치 스크립트는 관리자 권한 실행을 거부하므로, 모듈이 제한된 예약 작업으로 일반 권한에서 실행함
+- 설정 백업: [phonebox/config.json](phonebox/config.json) (토큰·페어링 정보 제거). 설치·재실행 때 모듈이 이 백업의 페이지 구성·표시 설정·날씨·ping·provider를 현재 설정에 적용하고, 토큰과 페어링 정보는 건드리지 않음
 
 
 ### Win-CodexBar + Nous 사용량 카드
 
-- Setup: [scripts/setup-win-codexbar.ps1](scripts/setup-win-codexbar.ps1) ([Win-CodexBar](https://github.com/nesszer/Win-CodexBar)의 최신 공식 GitHub 릴리스 설치 파일을 SHA-256 확인 후 `%LOCALAPPDATA%\Programs\CodexBar`에 설치. `HERMES_HOME`을 `%LOCALAPPDATA%\hermes`로 설정하고 PhoneBox의 AI 쿼터 위젯에 `nous` 추가)
-  - 다시 실행 시: Win-CodexBar 실행 파일, 사용자 `HERMES_HOME`, 기존 PhoneBox AI 쿼터 위젯의 `providers` 목록에 `nous`가 모두 있으면 건너뜀. 빠진 부분만 복구
+- Setup: [scripts/setup-win-codexbar.ps1](scripts/setup-win-codexbar.ps1) ([Win-CodexBar](https://github.com/nesszer/Win-CodexBar)의 최신 공식 GitHub 릴리스 설치 파일을 SHA-256 확인 후 `%LOCALAPPDATA%\Programs\CodexBar`에 설치. `HERMES_HOME`을 `%LOCALAPPDATA%\hermes`로 설정하고 Win-CodexBar의 `nous` provider를 켠 뒤 PhoneBox의 AI 쿼터 위젯 providers 목록에 `nous` 추가)
+  - 다시 실행 시: Win-CodexBar 실행 파일, 사용자 `HERMES_HOME`, Win-CodexBar `nous` provider 활성 상태, 기존 PhoneBox AI 쿼터 위젯의 유효 providers 목록(위젯 값이 없으면 전역 `codexBar.providers`)에 `nous`가 모두 있으면 건너뜀. 빠진 부분만 복구
 - PhoneBox 설정을 바꿀 때는 변경 대상 provider 목록만 `config.json.ai-quotas-backup-<시각>.json`으로 백업함. API 키나 토큰은 백업에 포함하지 않음
 - `HERMES_HOME`은 새 터미널과 앱부터 적용됨
 
@@ -575,7 +600,10 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
   - `setup-codyssey-proxy` 다음에 실행되어 프록시 설정을 직접 연결로 덮어씀 (프록시는 OpenAI 도구용으로 남음)
   - 다시 실행 시: 키가 유효하고 `env` 값이 모두 같으면 건너뜀
 
+<!--
 ### FreeLLM API
+
+- 전체 셋업에서 비활성화됨. FreeLLMAPI는 NAS에서 운영함
 
 - Setup: [scripts/setup-freellm-api.ps1](scripts/setup-freellm-api.ps1) (FreeLLM API Docker Compose 설치, `devices/desktop/docker/freellmapi`에 저장)
   - Docker Desktop이 없으면 건너뜀 (setup-docker 먼저 실행)
@@ -583,6 +611,7 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
   - `docker compose up -d`로 컨테이너 실행 후 `http://localhost:3001/api/ping` 준비 대기
   - 재실행 시: 이미 실행 중이면 건너뜀
   - 설치 후 수동 작업: 첫 계정 생성, 프로바이더 키 추가, 통합 키 복사, `FREELLMAPI_API_KEY` 설정, `npx freellmapi setup-claude --url http://localhost:3001 --dry-run` 확인 후 적용
+-->
 
 ### 텔레그램 알림
 

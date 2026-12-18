@@ -99,11 +99,13 @@ $results += Invoke-Step 'windows-update' { & "$s\setup-windows-update.ps1" }
 # RDP right after: no download, so remote access is available early
 $results += Invoke-Step 'rdp'          { & "$s\setup-rdp.ps1" }
 $results += Invoke-Step 'desktop-icons' { & "$s\setup-desktop-icons.ps1" }
+$results += Invoke-Step 'tray-icons' { & "$s\setup-tray-icons.ps1" }
 $results += Invoke-Step 'chrome'       { & "$s\setup-chrome.ps1" }
 # $results += Invoke-Step 'zoomit'     { & "$s\setup-zoomit.ps1" }  # PowerToys includes ZoomIt
 $results += Invoke-Step 'powertoys'    { & "$s\setup-powertoys.ps1" }
 $results += Invoke-Step 'winget'       { & "$g\setup-winget.ps1" }
 $results += Invoke-Step 'pcmanager'    { & "$s\setup-pcmanager.ps1" }
+$results += Invoke-Step 'remove-solitaire' { & "$s\setup-remove-solitaire.ps1" }
 $results += Invoke-Step 'sysinternals' { & "$s\setup-sysinternals.ps1" }
 # Autologon right after Sysinternals, which provides Autologon64.exe; asks for the account password
 $results += Invoke-Step 'autologon'    { & "$s\setup-autologon.ps1" }
@@ -112,10 +114,11 @@ $results += Invoke-Step 'python'       { & "$s\setup-python.ps1" }
 $results += Invoke-Step 'vscode'       { & "$g\setup-vscode.ps1" }
 $results += Invoke-Step 'vscode-extensions' { & "$g\setup-vscode-extensions.ps1" }
 $results += Invoke-Step 'vscode-settings' { & "$g\setup-vscode-settings.ps1" }
+$results += Invoke-Step 'taskbar-pins' { & "$s\setup-taskbar-pins.ps1" }
 # Cursor after VS Code, so its first-run import can pick up the VS Code settings
-$results += Invoke-Step 'cursor'       { & "$s\setup-cursor.ps1" }
-$results += Invoke-Step 'cursor-extensions' { & "$s\setup-cursor-extensions.ps1" }
-$results += Invoke-Step 'cursor-settings' { & "$s\setup-cursor-settings.ps1" }
+# $results += Invoke-Step 'cursor'       { & "$s\setup-cursor.ps1" }
+# $results += Invoke-Step 'cursor-extensions' { & "$s\setup-cursor-extensions.ps1" }
+# $results += Invoke-Step 'cursor-settings' { & "$s\setup-cursor-settings.ps1" }
 $results += Invoke-Step 'docker'       { & "$s\setup-docker.ps1" }
 # Node.js right after Docker: the Bitwarden CLI and the npm-based agents need Node.js 22+
 $results += Invoke-Step 'nodejs'       { & "$g\setup-nodejs.ps1" }
@@ -127,7 +130,7 @@ $results += Invoke-Step 'tailremote'     { & "$s\setup-tailremote.ps1" }
 # Agents after Node.js, which the npm-based agents and add-ons need
 $results += Invoke-Step 'opencode'     { & "$g\setup-opencode.ps1" }
 $results += Invoke-Step 'kilo-cli'     { & "$s\setup-kilo-cli.ps1" }
-$results += Invoke-Step 'gemini-cli'   { & "$s\setup-gemini-cli.ps1" }
+# $results += Invoke-Step 'gemini-cli'   { & "$s\setup-gemini-cli.ps1" }
 $results += Invoke-Step 'cline-cli'    { & "$s\setup-cline-cli.ps1" }
 $results += Invoke-Step 'antigravity-cli' { & "$s\setup-antigravity-cli.ps1" }
 $results += Invoke-Step 'freebuff-cli' { & "$s\setup-freebuff-cli.ps1" }
@@ -138,6 +141,7 @@ $results += Invoke-Step 'kiro-cli'     { & "$s\setup-kiro-cli.ps1" }
 $results += Invoke-Step 'codex-cli'    { & "$s\setup-codex-cli.ps1" }
 # No local Gateway: the Companion connects to the remote Gateway on the NAS (see .env)
 $results += Invoke-Step 'openclaw-remote' { & "$s\setup-openclaw-remote.ps1" }
+$results += Invoke-Step 'claude-code'  { & "$s\setup-claude-code.ps1" }
 $results += Invoke-Step 'claude-settings' { & "$s\setup-claude-settings.ps1" }
 # Add-ons after every agent exists, so registration does not miss an agent
 $results += Invoke-Step 'humanizer'    { & "$s\setup-humanizer.ps1" }
@@ -168,7 +172,7 @@ $results += Invoke-Step 'win-codexbar' { & "$s\setup-win-codexbar.ps1" }
 # $results += Invoke-Step 'codyssey-proxy'     { & "$s\setup-codyssey-proxy.ps1" }
 # After the proxy: point Claude Code directly at the Codyssey API (overrides the proxy settings)
 $results += Invoke-Step 'codyssey-claude'    { & "$s\setup-codyssey-claude.ps1" }
-$results += Invoke-Step 'freellm-api'    { & "$s\setup-freellm-api.ps1" }
+# $results += Invoke-Step 'freellm-api'    { & "$s\setup-freellm-api.ps1" }
 
 Write-SetupSummary $results $logDir
 Stop-Transcript | Out-Null

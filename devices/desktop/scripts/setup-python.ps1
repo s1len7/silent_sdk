@@ -51,7 +51,9 @@ if (Test-Path $python) {
     if (-not $version) { throw "No Windows installer found for Python $minor" }
 
     $exe = "$env:TEMP\python-$version-amd64.exe"
-    Invoke-WebRequest "$base/$version/python-$version-amd64.exe" -OutFile $exe -UseBasicParsing
+    Write-Host "Downloading $(Split-Path $exe -Leaf)"
+    & curl.exe -fL --progress-bar -o $exe "$base/$version/python-$version-amd64.exe"
+    if ($LASTEXITCODE -ne 0) { throw "Download failed: exit code $LASTEXITCODE" }
 
     $installArgs = "/quiet InstallAllUsers=0 InstallLauncherAllUsers=0 TargetDir=`"$dir`" PrependPath=0 AppendPath=0 Include_test=0 /log `"$logDir\python-install.log`""
     $p = Start-Process $exe -ArgumentList $installArgs -Wait -PassThru

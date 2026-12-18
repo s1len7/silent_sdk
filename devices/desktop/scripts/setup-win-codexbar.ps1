@@ -7,6 +7,7 @@ $ErrorActionPreference = 'Stop'
 $logDir = if ($env:SILENT_SDK_LOG_DIR) { $env:SILENT_SDK_LOG_DIR } else { $env:TEMP }
 $installDir = Join-Path $env:LOCALAPPDATA 'Programs\CodexBar'
 $codexBarExe = Join-Path $installDir 'CodexBar.exe'
+$codexBarCli = Join-Path $installDir 'codexbar-cli.exe'
 $hermesHome = Join-Path $env:LOCALAPPDATA 'hermes'
 $phoneBoxConfig = Join-Path $env:APPDATA 'PhoneBox\config.json'
 
@@ -23,6 +24,10 @@ function Get-PhoneBoxQuotaState {
         throw "PhoneBox config is invalid JSON and was not changed: $Path"
     }
 
+    # PhoneBox uses the widget providers list when present, otherwise the global CodexBar tracked list
+    $globalProviders = @()
+    if ($config.codexBar -and $config.codexBar.providers -is [array]) { $globalProviders = @($config.codexBar.providers) }
+
     $widgets = @()
     if ($config.pages -is [array]) {
         for ($pageIndex = 0; $pageIndex -lt $config.pages.Count; $pageIndex++) {
@@ -30,12 +35,13 @@ function Get-PhoneBoxQuotaState {
             if ($page.widgets -isnot [array]) { continue }
             for ($widgetIndex = 0; $widgetIndex -lt $page.widgets.Count; $widgetIndex++) {
                 $widget = $page.widgets[$widgetIndex]
-                if ($widget.type -ne 'quotas' -or -not $widget.options -or $widget.options.providers -isnot [array]) { continue }
+                if ($widget.type -ne 'quotas') { continue }
+                $providers = if ($widget.options -and $widget.options.providers -is [array]) { @($widget.options.providers) } else { $globalProviders }
                 $widgets += [pscustomobject]@{
                     PageIndex = $pageIndex
                     WidgetIndex = $widgetIndex
                     WidgetId = [string]$widget.id
-                    Providers = @($widget.options.providers)
+                    Providers = @($providers)
                 }
             }
         }
@@ -65,7 +71,11 @@ function Add-NousToPhoneBoxQuotaProvider {
             widgetId = $widget.WidgetId
             providers = @($widget.Providers)
         }
-        $state.Config.pages[$widget.PageIndex].widgets[$widget.WidgetIndex].options.providers = @($widget.Providers) + 'nous'
+        $widgetConfig = $state.Config.pages[$widget.PageIndex].widgets[$widget.WidgetIndex]
+        if (-not $widgetConfig.PSObject.Properties['options'] -or -not $widgetConfig.options) {
+            $widgetConfig | Add-Member -NotePropertyName options -NotePropertyValue ([pscustomobject]@{}) -Force
+        }
+        $widgetConfig.options | Add-Member -NotePropertyName providers -NotePropertyValue (@($widget.Providers) + 'nous') -Force
     }
     if ($changes.Count -eq 0) { return $false }
 
@@ -88,12 +98,29 @@ function Add-NousToPhoneBoxQuotaProvider {
     return $true
 }
 
+# PhoneBox reads the providers enabled in Win-CodexBar, so nous must be enabled there too
+function Test-CodexBarNousEnabled {
+    if (-not (Test-Path -LiteralPath $codexBarCli -PathType Leaf)) { return $false }
+    $previous = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try {
+        $output = (& $codexBarCli config providers --json 2>$null) -join ''
+        $exitCode = $LASTEXITCODE
+    } finally {
+        $ErrorActionPreference = $previous
+    }
+    if ($exitCode -ne 0 -or -not $output) { throw "codexbar-cli config providers failed: exit code $exitCode" }
+    $providers = $output | ConvertFrom-Json
+    [bool](@($providers) | Where-Object { $_.provider -eq 'nous' -and $_.enabled })
+}
+
 $phoneBoxState = Get-PhoneBoxQuotaState $phoneBoxConfig
 $installed = Test-Path -LiteralPath $codexBarExe -PathType Leaf
+$nousEnabled = if ($installed) { Test-CodexBarNousEnabled } else { $false }
 $userHermesHome = [Environment]::GetEnvironmentVariable('HERMES_HOME', 'User')
 $hermesConfigured = $userHermesHome -eq $hermesHome
 
-if ($installed -and $hermesConfigured -and $phoneBoxState.Configured) {
+if ($installed -and $nousEnabled -and $hermesConfigured -and $phoneBoxState.Configured) {
     Write-Host "Win-CodexBar and Nous PhoneBox setup are already configured, skipped: $codexBarExe"
     $global:SetupStepSkipped = $true
     return
@@ -125,7 +152,9 @@ if (-not $installed) {
 
     $installer = Join-Path $env:TEMP $asset.name
     Write-Host "Downloading Win-CodexBar $($release.tag_name) from the official release"
-    Invoke-WebRequest $asset.browser_download_url -OutFile $installer -UseBasicParsing
+    Write-Host "Downloading $(Split-Path $installer -Leaf)"
+    & curl.exe -fL --progress-bar -o $installer $asset.browser_download_url
+    if ($LASTEXITCODE -ne 0) { throw "Download failed: exit code $LASTEXITCODE" }
     $actualHash = (Get-FileHash -LiteralPath $installer -Algorithm SHA256).Hash
     if ($actualHash -ne $expectedHash) { throw 'Win-CodexBar installer SHA-256 did not match the official release digest' }
 
@@ -135,6 +164,19 @@ if (-not $installed) {
     if ($process.ExitCode -notin 0, 3010) { throw "Win-CodexBar installer failed: exit code $($process.ExitCode) (log: $installLog)" }
     if (-not (Test-Path -LiteralPath $codexBarExe -PathType Leaf)) { throw "Win-CodexBar was not found after install: $codexBarExe (log: $installLog)" }
     Write-Host "Win-CodexBar $($release.tag_name) installed: $codexBarExe"
+}
+
+if ($installed -and -not $nousEnabled) {
+    $previous = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try {
+        $enableOutput = & $codexBarCli config enable nous 2>&1
+        $enableExit = $LASTEXITCODE
+    } finally {
+        $ErrorActionPreference = $previous
+    }
+    if ($enableExit -ne 0) { throw "Enabling the nous provider in Win-CodexBar failed: exit code $enableExit ($($enableOutput -join ' '))" }
+    Write-Host 'Enabled the nous provider in Win-CodexBar'
 }
 
 if (-not $hermesConfigured) {

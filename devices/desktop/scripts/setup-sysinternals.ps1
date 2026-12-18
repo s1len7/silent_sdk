@@ -16,7 +16,9 @@ if ($done) {
 }
 
 $zip  = "$env:TEMP\SysinternalsSuite.zip"
-Invoke-WebRequest https://download.sysinternals.com/files/SysinternalsSuite.zip -OutFile $zip -UseBasicParsing
+Write-Host "Downloading $(Split-Path $zip -Leaf)"
+& curl.exe -fL --progress-bar -o $zip 'https://download.sysinternals.com/files/SysinternalsSuite.zip'
+if ($LASTEXITCODE -ne 0) { throw "Download failed: exit code $LASTEXITCODE" }
 Expand-Archive $zip $dest -Force
 
 $path = [Environment]::GetEnvironmentVariable('Path', 'Machine')

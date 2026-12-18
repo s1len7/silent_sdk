@@ -250,12 +250,12 @@
         <!-- 32. 기본 앱 제거(프로비저닝) -->
         <SynchronousCommand wcm:action="add">
           <Order>32</Order>
-          <CommandLine>PowerShell -NonInteractive -Command "Get-AppxProvisionedPackage -Online | Where-Object {$_.PackageName -match 'Xbox|Clipchamp|Spotify|Disney|Solitaire'} | Remove-AppxProvisionedPackage -Online"</CommandLine>
+          <CommandLine>PowerShell -NonInteractive -Command "Get-AppxProvisionedPackage -Online | Where-Object {$_.PackageName -match 'Xbox|Clipchamp|Spotify|Disney|MicrosoftSolitaireCollection'} | ForEach-Object { try { Remove-AppxProvisionedPackage -Online -PackageName $_.PackageName -AllUsers -ErrorAction Stop } catch { } }"</CommandLine>
         </SynchronousCommand>
         <!-- 33. 기본 앱 제거(설치분) -->
         <SynchronousCommand wcm:action="add">
           <Order>33</Order>
-          <CommandLine>PowerShell -NonInteractive -Command "Get-AppxPackage -AllUsers | Where-Object {$_.Name -match 'Xbox|Clipchamp|Spotify|Disney|Solitaire'} | Remove-AppxPackage -AllUsers"</CommandLine>
+          <CommandLine>PowerShell -NonInteractive -Command "Get-AppxPackage -AllUsers | Where-Object {$_.Name -match 'Xbox|Clipchamp|Spotify|Disney|MicrosoftSolitaireCollection'} | ForEach-Object { try { Remove-AppxPackage -Package $_.PackageFullName -AllUsers -ErrorAction Stop } catch { } }"</CommandLine>
         </SynchronousCommand>
         <!-- 34. 무선 디스플레이 설치 -->
         <SynchronousCommand wcm:action="add">
@@ -337,29 +337,69 @@
           <Order>49</Order>
           <CommandLine>reg add "HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Sudo" /v Enabled /t REG_DWORD /d 1 /f</CommandLine>
         </SynchronousCommand>
-        <!-- 50. Hyper-V 켜기 (재부팅 필요) -->
+        <!-- 50. 어두운 테마 적용 -->
         <SynchronousCommand wcm:action="add">
           <Order>50</Order>
-          <CommandLine>PowerShell -NonInteractive -Command "Enable-WindowsOptionalFeature -Online -FeatureName Microsoft-Hyper-V-All -All -NoRestart"</CommandLine>
+          <CommandLine>reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize" /v AppsUseLightTheme /t REG_DWORD /d 0 /f &amp; reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize" /v SystemUsesLightTheme /t REG_DWORD /d 0 /f</CommandLine>
         </SynchronousCommand>
-        <!-- 51. 가상 머신 플랫폼 켜기 (재부팅 필요) -->
+        <!-- 51. Edge 기본 검색엔진을 Google로 -->
         <SynchronousCommand wcm:action="add">
           <Order>51</Order>
-          <CommandLine>PowerShell -NonInteractive -Command "Enable-WindowsOptionalFeature -Online -FeatureName VirtualMachinePlatform -NoRestart"</CommandLine>
+          <CommandLine>reg add "HKLM\SOFTWARE\Policies\Microsoft\Edge" /v DefaultSearchProviderEnabled /t REG_DWORD /d 1 /f &amp; reg add "HKLM\SOFTWARE\Policies\Microsoft\Edge" /v DefaultSearchProviderName /t REG_SZ /d Google /f &amp; reg add "HKLM\SOFTWARE\Policies\Microsoft\Edge" /v DefaultSearchProviderSearchURL /t REG_SZ /d "https://www.google.com/search?q={searchTerms}" /f &amp; reg add "HKLM\SOFTWARE\Policies\Microsoft\Edge" /v DefaultSearchProviderSuggestURL /t REG_SZ /d "https://www.google.com/complete/search?output=chrome&amp;q={searchTerms}" /f</CommandLine>
         </SynchronousCommand>
-        <!-- 52. WSL 기능 켜기 (재부팅 필요) -->
+        <!-- 52. 바탕화면 아이콘 5개 표시와 탐색기 재시작 -->
         <SynchronousCommand wcm:action="add">
           <Order>52</Order>
-          <CommandLine>PowerShell -NonInteractive -Command "Enable-WindowsOptionalFeature -Online -FeatureName Microsoft-Windows-Subsystem-Linux -NoRestart"</CommandLine>
+          <CommandLine>reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\HideDesktopIcons\NewStartPanel" /v "{20D04FE0-3AEA-1069-A2D8-08002B30309D}" /t REG_DWORD /d 0 /f &amp; reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\HideDesktopIcons\NewStartPanel" /v "{59031a47-3f72-44a7-89c5-5595fe6b30ee}" /t REG_DWORD /d 0 /f &amp; reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\HideDesktopIcons\NewStartPanel" /v "{F02C1A0D-BE21-4350-88B0-7367FC96EF3C}" /t REG_DWORD /d 0 /f &amp; reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\HideDesktopIcons\NewStartPanel" /v "{5399E694-6CE5-4D6C-8FCE-1D8870FDCBA0}" /t REG_DWORD /d 0 /f &amp; reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\HideDesktopIcons\NewStartPanel" /v "{645FF040-5081-101B-9F08-00AA002F954E}" /t REG_DWORD /d 0 /f &amp; taskkill /f /im explorer.exe &amp; start explorer.exe</CommandLine>
         </SynchronousCommand>
-        <!-- 53. 장치 이름을 silent-무작위6자로 지정 (재부팅 필요) -->
+        <!-- 53. 시작 및 검색 결과 개선 끄기 -->
         <SynchronousCommand wcm:action="add">
           <Order>53</Order>
-          <CommandLine>PowerShell -NonInteractive -Command "$chars='ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'; $suffix=-join (1..6 | ForEach-Object { $chars[(Get-Random -Maximum $chars.Length)] }); Rename-Computer -NewName ('silent-' + $suffix) -Force"</CommandLine>
+          <CommandLine>reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced" /v Start_TrackProgs /t REG_DWORD /d 0 /f</CommandLine>
         </SynchronousCommand>
-        <!-- 54. 재부팅 필요 안내 메시지 -->
+        <!-- 54. 업데이트 완료 재시작 알림 켜기 -->
         <SynchronousCommand wcm:action="add">
           <Order>54</Order>
+          <CommandLine>reg add "HKLM\SOFTWARE\Microsoft\WindowsUpdate\UX\Settings" /v RestartNotificationsAllowed2 /t REG_DWORD /d 1 /f</CommandLine>
+        </SynchronousCommand>
+        <!-- 55. 원격 데스크톱 네트워크 수준 인증 켜기 -->
+        <SynchronousCommand wcm:action="add">
+          <Order>55</Order>
+          <CommandLine>reg add "HKLM\SYSTEM\CurrentControlSet\Control\Terminal Server\WinStations\RDP-Tcp" /v UserAuthentication /t REG_DWORD /d 1 /f</CommandLine>
+        </SynchronousCommand>
+        <!-- 56. 인터넷 연결 시 Windows 업데이트 자동 설치 -->
+        <SynchronousCommand wcm:action="add">
+          <Order>56</Order>
+          <CommandLine>PowerShell -NonInteractive -Command "try { $s=New-Object -ComObject Microsoft.Update.Session; $r=$s.CreateUpdateSearcher().Search('IsInstalled=0'); if ($r.Updates.Count -gt 0) { $c=New-Object -ComObject Microsoft.Update.UpdateColl; $r.Updates | ForEach-Object { [void]$c.Add($_) }; $d=$s.CreateUpdateDownloader(); $d.Updates=$c; [void]$d.Download(); $i=$s.CreateUpdateInstaller(); $i.Updates=$c; [void]$i.Install() }; 'Windows Update done: ' + (Get-Date -Format o) | Out-File C:\Users\Public\unattend-windows-update.log -Append } catch { 'Windows Update failed: ' + $_.Exception.Message | Out-File C:\Users\Public\unattend-windows-update.log -Append }"</CommandLine>
+        </SynchronousCommand>
+        <!-- 57. 첫 로그인 작업 완료 로그 남기기 -->
+        <SynchronousCommand wcm:action="add">
+          <Order>57</Order>
+          <CommandLine>PowerShell -NonInteractive -Command "'First logon commands finished: ' + (Get-Date -Format o) + ' computer=' + $env:COMPUTERNAME | Out-File C:\Users\Public\unattend-first-logon.log -Append"</CommandLine>
+        </SynchronousCommand>
+        <!-- 58. Hyper-V 켜기 (재부팅 필요) -->
+        <SynchronousCommand wcm:action="add">
+          <Order>58</Order>
+          <CommandLine>PowerShell -NonInteractive -Command "Enable-WindowsOptionalFeature -Online -FeatureName Microsoft-Hyper-V-All -All -NoRestart"</CommandLine>
+        </SynchronousCommand>
+        <!-- 59. 가상 머신 플랫폼 켜기 (재부팅 필요) -->
+        <SynchronousCommand wcm:action="add">
+          <Order>59</Order>
+          <CommandLine>PowerShell -NonInteractive -Command "Enable-WindowsOptionalFeature -Online -FeatureName VirtualMachinePlatform -NoRestart"</CommandLine>
+        </SynchronousCommand>
+        <!-- 60. WSL 기능 켜기 (재부팅 필요) -->
+        <SynchronousCommand wcm:action="add">
+          <Order>60</Order>
+          <CommandLine>PowerShell -NonInteractive -Command "Enable-WindowsOptionalFeature -Online -FeatureName Microsoft-Windows-Subsystem-Linux -NoRestart"</CommandLine>
+        </SynchronousCommand>
+        <!-- 61. 장치 이름을 silent-무작위6자로 지정 (재부팅 필요) -->
+        <SynchronousCommand wcm:action="add">
+          <Order>61</Order>
+          <CommandLine>PowerShell -NonInteractive -Command "$chars='ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'; $suffix=-join (1..6 | ForEach-Object { $chars[(Get-Random -Maximum $chars.Length)] }); Rename-Computer -NewName ('silent-' + $suffix) -Force"</CommandLine>
+        </SynchronousCommand>
+        <!-- 62. 재부팅 필요 안내 메시지 -->
+        <SynchronousCommand wcm:action="add">
+          <Order>62</Order>
           <CommandLine>PowerShell -NonInteractive -WindowStyle Hidden -Command "Add-Type -AssemblyName System.Windows.Forms; [void][System.Windows.Forms.MessageBox]::Show('Restart is required to apply Windows features and computer name. Please restart when ready.','Restart required',[System.Windows.Forms.MessageBoxButtons]::OK)"</CommandLine>
         </SynchronousCommand>
       </FirstLogonCommands>

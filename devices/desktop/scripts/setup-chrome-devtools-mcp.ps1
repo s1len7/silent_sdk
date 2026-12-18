@@ -94,7 +94,10 @@ function Assert-ExitCode {
 # True when the agent's mcp list mentions the server (a list command may exit non-zero when a
 # server cannot connect, so only its output is checked)
 function Test-McpListed {
-    param([string]$File)
+    param([string]$File, [string]$ConfigPath)
+    if ($ConfigPath) {
+        return ((Test-Path $ConfigPath) -and ([IO.File]::ReadAllText($ConfigPath).IndexOf(('"' + $serverName + '"'), [StringComparison]::Ordinal) -ge 0))
+    }
     $result = Invoke-Captured $File @('mcp', 'list')
     $text = "$($result.Out)`n$($result.Err)"
     return ($text.IndexOf($serverName, [StringComparison]::Ordinal) -ge 0)
@@ -146,23 +149,24 @@ function Install-ClaudePlugin {
     Write-Host "Claude Code: installed plugin $claudePlugin"
 }
 
-# Kilo only offers an interactive mcp add, so the entry is written into its config file
-function Add-KiloEntry {
+# Kilo and OpenCode only offer an interactive mcp add, so the entry is written into the config file
+function Add-ConfigEntry {
+    param([string]$ConfigPath, [string]$Schema)
     $config = $null
-    if (Test-Path $kiloConfig) {
-        $text = [IO.File]::ReadAllText($kiloConfig)
+    if (Test-Path $ConfigPath) {
+        $text = [IO.File]::ReadAllText($ConfigPath)
         if ($text.Trim()) {
             try { $config = $text | ConvertFrom-Json }
-            catch { throw "Invalid JSON in ${kiloConfig} (comments are not supported). Add the $serverName entry by hand" }
+            catch { throw "Invalid JSON in ${ConfigPath} (comments are not supported). Add the $serverName entry by hand" }
         }
     }
-    if (-not $config) { $config = [pscustomobject]@{ '$schema' = 'https://app.kilo.ai/config.json' } }
+    if (-not $config) { $config = [pscustomobject]@{ '$schema' = $Schema } }
     $entry = [pscustomobject]@{ type = 'local'; command = $mcpCommand; enabled = $true }
     $mcp = if ($config.mcp) { $config.mcp } else { [pscustomobject]@{} }
     $mcp | Add-Member -NotePropertyName $serverName -NotePropertyValue $entry -Force
     $config | Add-Member -NotePropertyName mcp -NotePropertyValue $mcp -Force
-    New-Item -ItemType Directory -Force (Split-Path $kiloConfig) | Out-Null
-    [IO.File]::WriteAllText($kiloConfig, ($config | ConvertTo-Json -Depth 20), (New-Object Text.UTF8Encoding($false)))
+    New-Item -ItemType Directory -Force (Split-Path $ConfigPath) | Out-Null
+    [IO.File]::WriteAllText($ConfigPath, ($config | ConvertTo-Json -Depth 20), (New-Object Text.UTF8Encoding($false)))
 }
 
 $npx = Get-CommandPath 'npx'
@@ -190,17 +194,20 @@ if (-not (Test-Path $claudeHome) -and -not (Get-AgentExePath 'claude')) {
     }
 }
 
-# OpenCode
-$openCodeHome = "$HOME\.config\opencode"
-if (-not (Test-Path $openCodeHome) -and -not (Get-AgentExePath 'opencode')) {
+# OpenCode (mcp add is interactive only, so the entry is written into its config file)
+$openCodeConfig = "$HOME\.config\opencode\opencode.json"
+if (-not (Test-Path "$HOME\.config\opencode") -and -not (Get-AgentExePath 'opencode')) {
     Write-Host "OpenCode is not installed (no command or config folder), registration skipped"
+} elseif (Test-McpListed $null $openCodeConfig) {
+    Write-Host "OpenCode: $serverName MCP is already registered"
 } else {
-    $openCode = Get-AgentExePath 'opencode'
-    if (-not $openCode) {
-        $failures += 'OpenCode: opencode command not found. Run setup-opencode.ps1 first'
-    } else {
-        try { Register-Mcp 'OpenCode' $openCode (@('mcp', 'add', '--global', $serverName, '--') + $mcpCommand) }
-        catch { $failures += "OpenCode: $($_.Exception.Message)" }
+    try {
+        Add-ConfigEntry $openCodeConfig 'https://opencode.ai/config.json'
+        if (-not (Test-McpListed $null $openCodeConfig)) { throw "$serverName was not listed after adding it" }
+        $script:didWork = $true
+        Write-Host "OpenCode: registered the $serverName MCP server"
+    } catch {
+        $failures += "OpenCode: $($_.Exception.Message)"
     }
 }
 
@@ -244,7 +251,7 @@ if (-not (Test-Path $kiloHome) -and -not (Get-AgentExePath 'kilo')) {
         Write-Host "Kilo: $serverName MCP is already registered"
     } else {
         try {
-            Add-KiloEntry
+            Add-ConfigEntry $kiloConfig 'https://app.kilo.ai/config.json'
             if (-not (Test-McpListed $kilo)) { throw "$serverName was not listed after adding it" }
             $script:didWork = $true
             Write-Host "Kilo: registered the $serverName MCP server"
@@ -261,7 +268,8 @@ if (-not (Test-Path $openClawHome) -and -not (Get-AgentExePath 'openclaw')) {
 } else {
     $openClaw = Get-AgentExePath 'openclaw'
     if (-not $openClaw) {
-        $failures += 'OpenClaw: openclaw command not found. Run setup-openclaw-gateway.ps1 first'
+        # Only the Companion config folder is here; the Gateway runs on the NAS, so there is no local command
+        Write-Host "OpenClaw command not found (remote Gateway), registration skipped"
     } else {
         try {
             Register-Mcp 'OpenClaw' $openClaw @(
