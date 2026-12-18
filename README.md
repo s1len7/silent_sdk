@@ -49,7 +49,8 @@ silent_sdk/
 │  ├─ sm-t330/       Samsung Galaxy Tab 4 8.0, PhoneBox 클라이언트 (전체 설치 없음)
 │  └─ mi-pad-4/      Xiaomi Mi Pad 4, PhoneBox 클라이언트·Frigate CCTV 카메라 (전체 설치 없음)
 ├─ tools/            장비에 묶이지 않는 도구
-│  └─ codyssey-cli/  Codyssey Public API 명령줄 도구 ([README](tools/codyssey-cli/README.md))
+│  ├─ codyssey-cli/  Codyssey Public API 명령줄 도구 ([README](tools/codyssey-cli/README.md))
+│  └─ open-agent-relay/  Junie·Kilo CLI를 OpenAI 호환 API로 잇는 로컬 미들웨어 ([README](tools/open-agent-relay/README.md))
 ├─ .vscode/          VS Code 워크스페이스 설정 (이 저장소를 열 때만 적용)
 ├─ .agents/skills/   AI 에이전트 공통 스킬 (git 추적, Codex·OpenCode·Kilo·Gemini CLI·Antigravity·Kiro CLI 3.7.1 이상·Junie(신뢰한 프로젝트)가 읽음, Claude Code는 `.claude/skills` 링크로 읽음, OpenClaw에는 desktop setup이 복사)
 ├─ docs/             설계·계획·에이전트 구조 문서

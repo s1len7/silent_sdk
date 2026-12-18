@@ -1,0 +1,25 @@
+{
+  "host": "127.0.0.1",
+  "port": 0,
+  "token": "",
+  "max_concurrent": 1,
+  "request_timeout_seconds": 300,
+  "usage_log": "usage.log",
+  "models": {
+    "junie": {
+      "adapter": "junie",
+      "working_directory": "../..",
+      "enabled": false,
+      "allowed_tools": [
+        "Read",
+        "Glob",
+        "Grep"
+      ]
+    },
+    "kilo": {
+      "adapter": "kilo",
+      "working_directory": "../..",
+      "enabled": false
+    }
+  }
+}

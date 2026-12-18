@@ -1,0 +1,63 @@
+# OpenAgentRelay
+
+## 현재 구현 상태
+
+Python 표준 라이브러리만 사용하는 OpenAI 호환 HTTP 코어와 Junie CLI, Kilo CLI 어댑터를 제공합니다. 인증, 모델 라우팅, 오류 응답, 스트리밍 SSE, 동시 요청 제한, 사용량 기록을 지원합니다.
+
+Junie 모델은 `config.json`에서 `enabled: true`로 설정해야 실행됩니다. Junie CLI에는 `Read`, `Glob`, `Grep`만 허용하지만, 비대화형 CLI에서 terminal 도구는 항상 활성화됩니다. 따라서 이를 완전한 읽기 전용 샌드박스로 간주하면 안 됩니다. 미들웨어는 localhost에만 바인딩하고, 모델은 기본 비활성화하며, 명령 실행을 포함한 Junie 기능은 명시적으로 활성화한 로컬 요청에서만 호출됩니다.
+
+Kilo 모델은 `kilo` 별칭으로 `kilo` 어댑터에 연결됩니다. Kilo CLI는 `--format json` 이벤트를 stdout에 JSON 라인으로 내보내며, text 이벤트의 `part.text`(또는 최상위 `text`)를 응답으로 수집하고 `step`/`tool`/`step_finish` 이벤트는 무시합니다. `error` 이벤트는 미들웨어 오류로 변환됩니다. Kilo CLI에는 `--auto`를 전달하지 않으며, 비대화형 실행에서 도구 권한 승인 대기 없이 실행되는 것을 관찰했습니다.
+
+## 시작
+
+Python 3.12.10에서 확인했습니다. 외부 패키지는 필요하지 않습니다.
+
+```powershell
+python middleware.py
+```
+
+첫 실행 시 `config.example.json`을 바탕으로 저장소 루트에 `config.json`을 만들고, 토큰이 없으면 무작위 Bearer 토큰을 생성해 저장합니다. 토큰 값은 콘솔이나 로그에 출력하지 않습니다. `config.json`과 `usage.log`는 `.gitignore`에 포함됩니다. Hermes 연결 시 같은 토큰을 `%LOCALAPPDATA%\hermes\.env`에도 저장하고, `config.yaml`에는 비밀값 대신 참조만 둡니다.
+
+서버는 `127.0.0.1`에만 바인딩하며 다른 호스트 주소 설정은 거부합니다. 기본 포트 `0`은 운영체제가 사용 가능한 포트를 고르게 하고, 선택한 포트는 `config.json`에 저장됩니다. 네트워크 인터페이스에 직접 노출하지 않으며 방화벽도 변경하지 않습니다.
+
+직접 실행은 `Ctrl+C`로 종료합니다. 로그온 시 자동 실행을 위해 Windows 작업 스케줄러에 `Agent Middleware` 작업을 등록해 두었습니다. 숨김·현재 사용자 대화형·제한 권한으로 실행하며, 필요하면 다음 명령으로 제어합니다.
+
+```powershell
+Start-ScheduledTask -TaskName 'Agent Middleware'
+Stop-ScheduledTask -TaskName 'Agent Middleware'
+Get-ScheduledTask -TaskName 'Agent Middleware' | Select-Object TaskName, State
+```
+
+## 설정
+
+`config.example.json`은 `junie` 별칭을 `junie` 어댑터와 `C:\Users\silent\silent_sdk` 작업 디렉터리에 연결합니다. `kilo` 별칭은 `kilo` 어댑터와 같은 작업 디렉터리에 연결하며, `allowed_tools` 없이도 허용됩니다. 모델은 `enabled: false`가 기본값이므로 실제 요청 전에 `config.json`의 `models.junie.enabled`와 `models.kilo.enabled`를 `true`로 바꿔야 합니다. 작업 디렉터리는 로컬 설정에서만 결정하며 요청 본문으로 바꿀 수 없습니다. Junie 도구 허용 목록은 `Read`, `Glob`, `Grep`으로 제한됩니다. Kilo 모델 이름은 라우트의 `model` 키로 바꿀 수 있고 기본값은 `kilo/~recursive/flint-latest:free`입니다. `max_concurrent`는 동시에 처리할 요청 수이며, 한도를 넘으면 `429`를 반환합니다. `request_timeout_seconds`는 실행 제한 시간이며 초과 시 Junie/Kilo 프로세스 트리를 종료합니다.
+
+`GET /v1/models`와 `POST /v1/chat/completions`는 모두 `Authorization: Bearer <token>` 인증을 요구합니다. 모델 목록에는 활성화된 별칭만 표시됩니다. Junie의 `json` 결과는 완성 응답으로 전달하며, 관찰된 `json-stream`은 `session`, `step`, `result` 이벤트를 반환하고 토큰 delta는 제공하지 않아 최종 결과를 한 SSE 청크로 전달합니다. CLI가 응답을 준비하는 동안 스트림에는 10초마다 빈 콘텐츠 delta를 보내 연결을 유지합니다.
+
+Hermes가 보내는 `tools`, `stream_options`, `reasoning_effort`, `temperature`, `max_tokens`, `max_completion_tokens`, `tool_choice`, `parallel_tool_calls` 메타데이터는 형식을 검증하고 Junie에는 전달하지 않습니다. 알 수 없는 요청 필드는 계속 거부합니다. Hermes 도구 호출은 실행하지 않으며, Junie CLI의 별도 `Read`, `Glob`, `Grep` allowlist만 사용합니다. 실제 토큰 사용량은 Junie가 제공하지 않으므로 추정하거나 기록하지 않습니다.
+
+요청 프롬프트와 HTTP JSON/SSE 응답은 UTF-8을 사용합니다. Windows에서 Junie stdout이 시스템 로캘 인코딩(예: CP949)으로 나오면 이를 엄격하게 디코딩한 뒤 UTF-8 응답으로 변환합니다. Python 기반 자식 프로세스에는 UTF-8 입출력 환경 변수를 설정합니다.
+
+## Hermes 사용자 지정 공급자
+
+Hermes CLI의 named custom provider는 기존 provider와 기본 모델을 바꾸지 않고 사용할 수 있습니다. 값은 다음과 같습니다.
+
+- Provider: `custom:agent-middleware` (OpenAgentRelay)
+- Base URL: `http://127.0.0.1:<config.json의 port>/v1`
+- 모델 이름: `junie`, `kilo` (kilo는 Kilo CLI의 기본 모델 `kilo/~recursive/flint-latest:free`를 사용)
+- API 키 출처: 저장소 루트 `config.json`의 `token` 값. Hermes는 이 값을 `%LOCALAPPDATA%\hermes\.env`에 보관하고 `%LOCALAPPDATA%\hermes\config.yaml`에는 참조를 기록합니다. 실제 토큰 값은 이 문서에 두지 않습니다.
+
+Hermes CLI는 미들웨어와 같은 PC에서 실행해야 합니다. iPhone은 Hermes 게이트웨이에 접속하며 이 미들웨어에 직접 접속하지 않습니다. LAN을 통한 미들웨어 노출은 OpenClaw의 NAS 연동 설계를 마칠 때까지 보류합니다.
+
+## 검증 및 제한 사항
+
+```powershell
+python -m unittest discover -s tests -v
+```
+
+테스트는 가짜 CLI 실행 파일로 모델 opt-in, 성공·실패, 스트림 파싱, 전체 대화 이력 전달, 타임아웃 시 프로세스 트리 종료, 대기 중 SSE keepalive를 확인합니다. Junie CLI의 실제 출력 형식은 실행 프로브로 확인했습니다. Kilo 어댑터 테스트는 `run --format json` 인자(--model, --dir, --auto 미포함), text/error 이벤트 파싱, 라우팅, opt-in off 동작을 확인합니다. 2026-12-18 실제 Hermes CLI에서 기본 toolsets로 한국어 스트리밍 요청 두 건을 같은 세션에서 검증했고 모두 성공했습니다. Hermes 명령 전체 경과 시간은 각각 63.5초와 71.9초였고, `usage.log`의 미들웨어 요청 시간은 51.530초와 45.327초였습니다. 제공된 로그의 MCP 도구 317개 경고는 시작 지연 원인일 가능성이 있지만, 현재 미들웨어 시간에는 MCP 검색과 생성이 함께 포함되어 있어 각 단계를 분리 측정하지 못했습니다. 프로젝트의 Junie 호출 옵션과 문서에서 어댑터 범위 MCP 비활성화 설정을 확인하지 못해 공유 Hermes/MCP 설정은 변경하지 않았습니다. iPhone에서 Hermes 게이트웨이에 접속하는 흐름, 승인 이벤트 및 에이전트가 제공하는 토큰 사용량은 별도 검증 대상입니다. 터미널 도구는 Junie CLI에서 비활성화할 수 없고, 로컬 HTTP는 TLS를 제공하지 않습니다.
+
+<!--
+TODO
+- 나중에 ORBIT(Open Relay Bridge for Intelligent Tools) 같은 약어 이름으로 바꾸는 것을 검토한다. 개발 중 이름은 OpenAgentRelay다.
+-->
