@@ -183,6 +183,23 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
   - 금고 로그인/잠금 해제는 필요할 때 직접 `bw login` / `bw unlock`으로 진행. 마스터 암호와 세션 키는 설정 파일이나 로그에 저장하지 않음
   - 업데이트: `npm i -g @bitwarden/cli@latest`
 
+### Tailscale
+
+- Setup: [scripts/setup-tailscale.ps1](scripts/setup-tailscale.ps1) (Tailscale 앱이 설치돼 있지 않으면 winget으로 설치하고, `VAULTWARDEN_URL`이 채워진 `.env`의 Vaultwarden `Tailscale Auth Key` 항목에서 일회용 인증 키를 읽어 연결)
+  - 다시 실행 시: Tailscale이 이미 연결돼 있으면 건너뜀. 앱이 미설치거나 터미널이 상호작용 환경이 아니면 건너뜀
+- 키 준비: Vaultwarden에 `Tailscale Auth Key`라는 항목을 만들고 password 필드에 짧은 만료의 일회용 Tailscale 인증 키를 저장. 사용된 키는 자동 무효화되므로 다시 인증할 때 새 키로 교체
+- 키는 `.env`에 복사하지 않으며, 연결 중 권한 제한 임시 파일로만 전달하고 삭제
+- 대화형 터미널이 필요해 비대화형 실행은 건너뜀
+
+
+### TailRemote (원격 데스크톱)
+
+- Setup: [scripts/setup-tailremote.ps1](scripts/setup-tailremote.ps1) (GitHub releases 최신 설치 파일을 SHA-256과 코드 서명 확인 후 설치, Tailscale Serve HTTPS 7443과 내부망 Direct Network 7444를 모두 켬. 설치 프로그램이 만든 전체 허용 방화벽 규칙을 LocalSubnet과 tailnet 범위로 좁힘. 잠금 화면 해제 보조 서비스는 켜지 않음)
+  - 다시 실행 시: 설치돼 있고 호스트가 Ready이고 Direct Network가 켜져 있고 방화벽 규칙이 좁혀져 있고 자동 시작이 등록돼 있으면 건너뜀. 일부만 있으면 빠진 부분만 처리
+- 접속: Tailscale 주소는 `tailremote status`의 URL, 내부망 주소는 TailRemote 창에 표시되는 암호 포함 공유 URL 사용. 공유 URL은 다른 사람에게 주지 않음
+- 호스트는 화면 캡처를 위해 로그인 세션에서 실행돼야 함. 세션 0에서 뜬 인스턴스는 모듈이 로그인 세션에서 다시 띄움
+
+
 ### OpenCode
 
 - Setup: [../generic-windows/scripts/setup-opencode.ps1](../generic-windows/scripts/setup-opencode.ps1) (Windows 공통 스크립트, OpenCode CLI(npm `opencode-ai`) 최신, 기본 모델 `opencode/deepseek-v4.1-flash-free`, 실패 시 `opencode-runtime-fallback` 플러그인으로 `opencode/glm-5.3-flash-free` → `opencode/beam-free` 순으로 전환. Node.js는 앞선 Node.js 단계에서 준비하며, 이 스크립트는 Node.js를 설치하지 않고 npm이 없으면 Node.js 단계 실행을 안내하며 멈춤)
@@ -286,15 +303,6 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
 
 
 
-### Tailscale
-
-- Setup: [scripts/setup-tailscale.ps1](scripts/setup-tailscale.ps1) (Tailscale 앱이 설치돼 있지 않으면 winget으로 설치하고, `VAULTWARDEN_URL`이 채워진 `.env`의 Vaultwarden `Tailscale Auth Key` 항목에서 일회용 인증 키를 읽어 연결)
-  - 다시 실행 시: Tailscale이 이미 연결돼 있으면 건너뜀. 앱이 미설치거나 터미널이 상호작용 환경이 아니면 건너뜀
-- 키 준비: Vaultwarden에 `Tailscale Auth Key`라는 항목을 만들고 password 필드에 짧은 만료의 일회용 Tailscale 인증 키를 저장. 사용된 키는 자동 무효화되므로 다시 인증할 때 새 키로 교체
-- 키는 `.env`에 복사하지 않으며, 연결 중 권한 제한 임시 파일로만 전달하고 삭제
-- 대화형 터미널이 필요해 비대화형 실행은 건너뜀
-
-
 ### OpenClaw Companion (원격 Gateway 연결)
 
 - Setup: [scripts/setup-openclaw-remote.ps1](scripts/setup-openclaw-remote.ps1) (이 PC에는 Gateway·OpenClaw CLI를 설치하지 않음, winget `OpenClaw.OpenClawCompanion` 설치, NAS의 원격 Gateway에 연결, 로컬 Gateway 자동 복구 끄기, 트레이 앱의 페어링 요청(operator, node)을 Gateway 장비에서 ssh로 승인)
@@ -304,30 +312,6 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
 - Gateway 장비에 비밀번호 없이(ssh 키로) ssh 접속이 돼야 함 (Setup 중 페어링 승인에만 사용). 승인이 안 되면 NAS에서 `docker exec openclaw openclaw devices list`와 `docker exec openclaw openclaw nodes list`로 대기 요청을 확인해 직접 승인할 것
 - 텔레메트리: 익명 기능 통계는 기본 꺼짐(opt-in)이라 끌 것이 없음. 일일 업데이트 확인 요청은 기본으로 나감
 - 로컬 Gateway용 스크립트([scripts/setup-openclaw-gateway.ps1](scripts/setup-openclaw-gateway.ps1), [scripts/setup-openclaw-companion.ps1](scripts/setup-openclaw-companion.ps1))는 전체 Setup에서 실행하지 않음. 삭제 여부는 정해지지 않아 파일만 남겨 둠
-
-
-### PhoneBox Server (폰 대시보드 서버)
-
-- Setup: [scripts/setup-phonebox-server.ps1](scripts/setup-phonebox-server.ps1) (공식 설치 스크립트 `ersinkoc/phonebox`를 일반 사용자 권한으로 실행해 설치, 방화벽 규칙 `PhoneBox LAN`(TCP 8766, LocalSubnet)과 포트 예약 8765-8766을 함께 잡음. 폰 페어링은 하지 않음)
-  - 다시 실행 시: `PhoneBoxAgent.exe`가 있고 방화벽 규칙과 포트 예약이 모두 있으면 건너뜀. 일부만 있으면 빠진 부분만 처리
-- 설정 페이지: `http://localhost:8765`. 기기 페어링은 설정 페이지에서 함
-- 공식 설치 스크립트는 관리자 권한 실행을 거부하므로, 모듈이 제한된 예약 작업으로 일반 권한에서 실행함
-
-
-
-### Win-CodexBar + Nous 사용량 카드
-
-- Setup: [scripts/setup-win-codexbar.ps1](scripts/setup-win-codexbar.ps1) ([Win-CodexBar](https://github.com/nesszer/Win-CodexBar)의 최신 공식 GitHub 릴리스 설치 파일을 SHA-256 확인 후 `%LOCALAPPDATA%\Programs\CodexBar`에 설치. `HERMES_HOME`을 `%LOCALAPPDATA%\hermes`로 설정하고 PhoneBox의 AI 쿼터 위젯에 `nous` 추가)
-  - 다시 실행 시: Win-CodexBar 실행 파일, 사용자 `HERMES_HOME`, 기존 PhoneBox AI 쿼터 위젯의 `providers` 목록에 `nous`가 모두 있으면 건너뜀. 빠진 부분만 복구
-- PhoneBox 설정을 바꿀 때는 변경 대상 provider 목록만 `config.json.ai-quotas-backup-<시각>.json`으로 백업함. API 키나 토큰은 백업에 포함하지 않음
-- `HERMES_HOME`은 새 터미널과 앱부터 적용됨
-
-### TailRemote (원격 데스크톱)
-
-- Setup: [scripts/setup-tailremote.ps1](scripts/setup-tailremote.ps1) (GitHub releases 최신 설치 파일을 SHA-256과 코드 서명 확인 후 설치, Tailscale Serve HTTPS 7443과 내부망 Direct Network 7444를 모두 켬. 설치 프로그램이 만든 전체 허용 방화벽 규칙을 LocalSubnet과 tailnet 범위로 좁힘. 잠금 화면 해제 보조 서비스는 켜지 않음)
-  - 다시 실행 시: 설치돼 있고 호스트가 Ready이고 Direct Network가 켜져 있고 방화벽 규칙이 좁혀져 있고 자동 시작이 등록돼 있으면 건너뜀. 일부만 있으면 빠진 부분만 처리
-- 접속: Tailscale 주소는 `tailremote status`의 URL, 내부망 주소는 TailRemote 창에 표시되는 암호 포함 공유 URL 사용. 공유 URL은 다른 사람에게 주지 않음
-- 호스트는 화면 캡처를 위해 로그인 세션에서 실행돼야 함. 세션 0에서 뜬 인스턴스는 모듈이 로그인 세션에서 다시 띄움
 
 
 ### AI 에이전트 공통 규칙 연결
@@ -443,16 +427,24 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
 - 사용: Claude Code에서 프로젝트 자동화 추천을 요청
 
 
-### Reason Network
+### Context7 MCP
 
-- Setup: [scripts/setup-reason-network.ps1](scripts/setup-reason-network.ps1) (Reason CLI를 사용자 단위로 설치하고 `reason network`를 실행해 브라우저에서 로그인·네트워크 생성/참여. 설치된 에이전트에 Reason Network MCP를 등록)
-  - Reason CLI가 직접 등록하는 에이전트: Claude Code, Codex, Cursor, Gemini CLI, Copilot CLI, OpenCode, Pi
-  - 이 스크립트가 등록하는 에이전트: Kilo Code(`~\.config\kilo\kilo.jsonc`의 `mcp`), Cline CLI(`~\.cline\data\settings\cline_mcp_settings.json`의 `mcpServers`), OpenClaw(`openclaw mcp add`로 `~\.openclaw\openclaw.json`의 `mcp.servers`). 설치되지 않은 에이전트는 건너뜀
-  - 다시 실행 시: 설치·로그인은 `reason.exe`가 있고 `~\.reason\network`가 있으며 계정이 로그인 상태면 건너뜀 (`reason logout` 후에는 재실행됨). 사용자 PATH에 `Reason\bin`이 빠졌으면 그 부분도 고치고, 에이전트 MCP 등록은 매번 확인해 빠진 항목만 추가하고, `REASON_NETWORK_AGENT`가 없는 예전 항목은 갱신함
-- 텔레메트리: Reason CLI가 일일 사용량 집계를 기본으로 보고함. 사용자 환경 변수 `DO_NOT_TRACK=1`로 집계가 로컬에만 남게 함
-  - 첫 실행 시 브라우저 로그인이 필요함. 로그인하지 않으면 sign-in 링크가 출력되고 완료될 때까지 대기함
-  - NO_PROXY 등 상속된 프록시 환경 변수는 이 단계에서만 해제함
-  - 업데이트: Reason Network의 백그라운드 프로세스가 약 하루에 한 번 CLI를 자동 업데이트함
+- Setup: [scripts/setup-context7-mcp.ps1](scripts/setup-context7-mcp.ps1) (설치된 AI 에이전트에 Context7 MCP `context7`를 등록. 서버는 `npx -y @upstash/context7-mcp`로 실행되고, 최신 라이브러리 공식 문서를 가져와 에이전트가 옛 API를 지어내지 않게 함)
+  - Claude Code·OpenCode·Codex·Gemini CLI·OpenClaw: 각 CLI의 `mcp add`로 사용자 범위에 등록 (OpenClaw는 `--no-probe`)
+  - Kilo: `kilo mcp add`가 대화형 입력만 받아서 `~\.config\kilo\kilo.jsonc`의 `mcp` 키에 직접 추가
+  - 사용법: 에이전트에게 라이브러리 문서를 확인하라고 하면 Context7 도구로 최신 문서를 조회함. API 키 없이 동작하고, 키를 넣으면 사용량 한도가 늘어남
+  - 다시 실행 시: 각 에이전트의 `mcp list`에 `context7`가 있으면 건너뜀. 없는 에이전트만 등록
+- 텔레메트리: stdio 서버는 텔레메트리가 기본 꺼짐이라 끌 것이 없음
+  - 업데이트: 서버가 `npx`로 실행되므로 별도 업데이트 없이 최신 패키지를 사용
+
+### REA MCP
+
+- Setup: [scripts/setup-rea.ps1](scripts/setup-rea.ps1) ([REA](https://github.com/morluto/rea)를 npm `rea-agents` 최신으로 설치하고, `rea setup --yes --all-detected`로 감지된 에이전트 전체에 MCP 서버와 번들 스킬을 등록. 에이전트와 Node.js 설치 뒤에 실행)
+  - 다시 실행 시: `rea` 명령이 있으면 설치는 건너뛰고 등록만 다시 맞춤 (기존 설정은 REA가 백업)
+- 텔레메트리: 분석이 로컬에서 돌고 텔레메트리가 없어 끌 것이 없음
+- 소스 코드 없는 앱(네이티브 바이너리, Electron, .NET, APK, 웹사이트)을 에이전트가 분석하게 하는 MCP 도구. 분석은 로컬에서 하고 앱을 외부로 올리지 않음
+- Hopper(네이티브 심층 분석)는 설치하지 않음. JS/Electron·.NET 분석은 없이 동작
+- 업데이트: `rea update` 후 이 단계를 다시 실행해 등록 갱신. 에이전트 재시작 필요
 
 ### Chrome DevTools MCP
 
@@ -468,16 +460,6 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
 - Cline CLI는 MCP를 CLI로 등록하는 명령이 없어 대상에서 제외 (지침서 연결은 위 AI 에이전트 공통 규칙 연결에 포함)
 
 
-### Context7 MCP
-
-- Setup: [scripts/setup-context7-mcp.ps1](scripts/setup-context7-mcp.ps1) (설치된 AI 에이전트에 Context7 MCP `context7`를 등록. 서버는 `npx -y @upstash/context7-mcp`로 실행되고, 최신 라이브러리 공식 문서를 가져와 에이전트가 옛 API를 지어내지 않게 함)
-  - Claude Code·OpenCode·Codex·Gemini CLI·OpenClaw: 각 CLI의 `mcp add`로 사용자 범위에 등록 (OpenClaw는 `--no-probe`)
-  - Kilo: `kilo mcp add`가 대화형 입력만 받아서 `~\.config\kilo\kilo.jsonc`의 `mcp` 키에 직접 추가
-  - 사용법: 에이전트에게 라이브러리 문서를 확인하라고 하면 Context7 도구로 최신 문서를 조회함. API 키 없이 동작하고, 키를 넣으면 사용량 한도가 늘어남
-  - 다시 실행 시: 각 에이전트의 `mcp list`에 `context7`가 있으면 건너뜀. 없는 에이전트만 등록
-- 텔레메트리: stdio 서버는 텔레메트리가 기본 꺼짐이라 끌 것이 없음
-  - 업데이트: 서버가 `npx`로 실행되므로 별도 업데이트 없이 최신 패키지를 사용
-
 ### Playwright MCP
 
 - Setup: [scripts/setup-playwright-mcp.ps1](scripts/setup-playwright-mcp.ps1) (설치된 AI 에이전트에 Playwright MCP `playwright`를 등록. 서버는 `npx -y @playwright/mcp@latest`로 실행되고, 접근성 스냅샷 기반으로 브라우저를 조작함)
@@ -488,42 +470,6 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
   - 다시 실행 시: 각 에이전트의 `mcp list`에 `playwright`가 있으면 건너뜀. 없는 에이전트만 등록
 - 텔레메트리: 패키지에 텔레메트리가 없어 끌 것이 없음
   - 업데이트: 서버가 `npx -y @playwright/mcp@latest`로 실행되므로 별도 업데이트 없이 최신 패키지를 사용
-
-### REA MCP
-
-- Setup: [scripts/setup-rea.ps1](scripts/setup-rea.ps1) ([REA](https://github.com/morluto/rea)를 npm `rea-agents` 최신으로 설치하고, `rea setup --yes --all-detected`로 감지된 에이전트 전체에 MCP 서버와 번들 스킬을 등록. 에이전트와 Node.js 설치 뒤에 실행)
-  - 다시 실행 시: `rea` 명령이 있으면 설치는 건너뛰고 등록만 다시 맞춤 (기존 설정은 REA가 백업)
-- 텔레메트리: 분석이 로컬에서 돌고 텔레메트리가 없어 끌 것이 없음
-- 소스 코드 없는 앱(네이티브 바이너리, Electron, .NET, APK, 웹사이트)을 에이전트가 분석하게 하는 MCP 도구. 분석은 로컬에서 하고 앱을 외부로 올리지 않음
-- Hopper(네이티브 심층 분석)는 설치하지 않음. JS/Electron·.NET 분석은 없이 동작
-- 업데이트: `rea update` 후 이 단계를 다시 실행해 등록 갱신. 에이전트 재시작 필요
-
-### fastsh
-
-- Setup: [scripts/setup-fastsh.ps1](scripts/setup-fastsh.ps1) ([fastsh](https://github.com/QwinkleTee/fastsh) 최신 릴리스를 SHA256SUMS.txt로 검증해 설치하고, 설치된 에이전트에 MCP 서버(run, run_batch, session)만 등록. 규칙과 PreToolUse 훅은 넣지 않음)
-  - 다시 실행 시: 최신 릴리스를 다시 받아 검증하고 등록을 갱신 (멱등, 새로 설치된 에이전트도 등록)
-  - 텔레메트리: 외부 전송 없음 (소스 확인), 대시보드는 localhost에서만 들음
-
-### graphify
-
-- Setup: [scripts/setup-graphify.ps1](scripts/setup-graphify.ps1) ([graphify](https://github.com/Graphify-Labs/graphify)를 uv tool로 설치하고(PyPI 패키지명은 `graphifyy`, uv가 없으면 winget `astral-sh.uv`로 함께 설치), `graphify install --platform <이름>`으로 감지된 에이전트 전체에 스킬을 등록. 에이전트 설치 뒤에 실행)
-  - 다시 실행 시: `graphify` 명령이 있으면 설치는 건너뛰고 스킬 등록만 다시 맞춤
-- 텔레메트리: 텔레메트리가 없음. 로컬 질의 로그(`~/.cache/graphify-queries.log`)는 사용자 환경 변수 `GRAPHIFY_QUERY_LOG_DISABLE=1`로 끔
-- 코드베이스를 지식 그래프로 바꿔 에이전트가 grep 대신 그래프에 질의하게 하는 도구. 코드 추출은 로컬에서 하고 LLM·API 키가 필요 없음
-- 사용법: `graphify update <프로젝트 폴더>`로 그래프를 만들고, 에이전트에서는 `/graphify .`로 질의
-- 산출물: 대상 폴더의 `graphify-out/` 아래 `graph.json`(노드·연결 데이터), `GRAPH_REPORT.md`(보고서), `graph.html`(브라우저 시각화)
-- 업데이트: `uv tool upgrade graphifyy` 후 이 단계를 다시 실행해 스킬 갱신
-
-### Obsidian
-
-- Setup: [scripts/setup-obsidian.ps1](scripts/setup-obsidian.ps1) (desktop 전용. [Obsidian](https://obsidian.md) 앱을 winget `Obsidian.Obsidian`으로 설치하고, 공식 스킬 묶음 [obsidian-skills](https://github.com/obsidianmd/obsidian-skills)를 `npx skills add obsidianmd/obsidian-skills -g -a '*'`로 에이전트 전체에 설치. Node.js 설치 뒤에 실행)
-  - 다시 실행 시: 앱이 있으면 설치는 건너뛰고 스킬 등록만 다시 맞춤
-- 텔레메트리: 앱은 텔레메트리를 수집하지 않음. 설치 도구 `npx skills`의 익명 사용 데이터 전송은 `DISABLE_TELEMETRY=1`로 끄고 실행
-- 마크다운 메모 앱. 메모는 내 컴퓨터 폴더에 `.md` 파일로 저장되고, 이 폴더를 볼트(vault)라고 함. 볼트(vault)는 설치 단계에서 만들지 않으므로 첫 실행 때 직접 만들어야 함
-- 스킬 7개: defuddle, json-canvas, knap, obsidian-bases, obsidian-cli, obsidian-headless, obsidian-markdown
-- `obsidian` CLI는 앱이 실행 중일 때만 동작함. obsidian-markdown, obsidian-bases, json-canvas 스킬은 파일 문법 안내라 앱 없이 바로 쓸 수 있음
-- 업데이트: 앱은 자체 업데이트, 스킬은 이 단계를 다시 실행
-
 
 ### OpenCLI
 
@@ -557,6 +503,60 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
 <!--   - `~/.claude/settings.json`의 `env`를 프록시 주소(`http://localhost:8082`)와 모델명으로 갱신 -->
 <!--   - 재실행 시: 프록시가 이미 실행 중이고 설정이 모두 같으면 건너뜀 -->
 <!--  -->
+### Reason Network
+
+- Setup: [scripts/setup-reason-network.ps1](scripts/setup-reason-network.ps1) (Reason CLI를 사용자 단위로 설치하고 `reason network`를 실행해 브라우저에서 로그인·네트워크 생성/참여. 설치된 에이전트에 Reason Network MCP를 등록)
+  - Reason CLI가 직접 등록하는 에이전트: Claude Code, Codex, Cursor, Gemini CLI, Copilot CLI, OpenCode, Pi
+  - 이 스크립트가 등록하는 에이전트: Kilo Code(`~\.config\kilo\kilo.jsonc`의 `mcp`), Cline CLI(`~\.cline\data\settings\cline_mcp_settings.json`의 `mcpServers`), OpenClaw(`openclaw mcp add`로 `~\.openclaw\openclaw.json`의 `mcp.servers`). 설치되지 않은 에이전트는 건너뜀
+  - 다시 실행 시: 설치·로그인은 `reason.exe`가 있고 `~\.reason\network`가 있으며 계정이 로그인 상태면 건너뜀 (`reason logout` 후에는 재실행됨). 사용자 PATH에 `Reason\bin`이 빠졌으면 그 부분도 고치고, 에이전트 MCP 등록은 매번 확인해 빠진 항목만 추가하고, `REASON_NETWORK_AGENT`가 없는 예전 항목은 갱신함
+- 텔레메트리: Reason CLI가 일일 사용량 집계를 기본으로 보고함. 사용자 환경 변수 `DO_NOT_TRACK=1`로 집계가 로컬에만 남게 함
+  - 첫 실행 시 브라우저 로그인이 필요함. 로그인하지 않으면 sign-in 링크가 출력되고 완료될 때까지 대기함
+  - NO_PROXY 등 상속된 프록시 환경 변수는 이 단계에서만 해제함
+  - 업데이트: Reason Network의 백그라운드 프로세스가 약 하루에 한 번 CLI를 자동 업데이트함
+
+### fastsh
+
+- Setup: [scripts/setup-fastsh.ps1](scripts/setup-fastsh.ps1) ([fastsh](https://github.com/QwinkleTee/fastsh) 최신 릴리스를 SHA256SUMS.txt로 검증해 설치하고, 설치된 에이전트에 MCP 서버(run, run_batch, session)만 등록. 규칙과 PreToolUse 훅은 넣지 않음)
+  - 다시 실행 시: 최신 릴리스를 다시 받아 검증하고 등록을 갱신 (멱등, 새로 설치된 에이전트도 등록)
+  - 텔레메트리: 외부 전송 없음 (소스 확인), 대시보드는 localhost에서만 들음
+
+### graphify
+
+- Setup: [scripts/setup-graphify.ps1](scripts/setup-graphify.ps1) ([graphify](https://github.com/Graphify-Labs/graphify)를 uv tool로 설치하고(PyPI 패키지명은 `graphifyy`, uv가 없으면 winget `astral-sh.uv`로 함께 설치), `graphify install --platform <이름>`으로 감지된 에이전트 전체에 스킬을 등록. 에이전트 설치 뒤에 실행)
+  - 다시 실행 시: `graphify` 명령이 있으면 설치는 건너뛰고 스킬 등록만 다시 맞춤
+- 텔레메트리: 텔레메트리가 없음. 로컬 질의 로그(`~/.cache/graphify-queries.log`)는 사용자 환경 변수 `GRAPHIFY_QUERY_LOG_DISABLE=1`로 끔
+- 코드베이스를 지식 그래프로 바꿔 에이전트가 grep 대신 그래프에 질의하게 하는 도구. 코드 추출은 로컬에서 하고 LLM·API 키가 필요 없음
+- 사용법: `graphify update <프로젝트 폴더>`로 그래프를 만들고, 에이전트에서는 `/graphify .`로 질의
+- 산출물: 대상 폴더의 `graphify-out/` 아래 `graph.json`(노드·연결 데이터), `GRAPH_REPORT.md`(보고서), `graph.html`(브라우저 시각화)
+- 업데이트: `uv tool upgrade graphifyy` 후 이 단계를 다시 실행해 스킬 갱신
+
+### Obsidian
+
+- Setup: [scripts/setup-obsidian.ps1](scripts/setup-obsidian.ps1) (desktop 전용. [Obsidian](https://obsidian.md) 앱을 winget `Obsidian.Obsidian`으로 설치하고, 공식 스킬 묶음 [obsidian-skills](https://github.com/obsidianmd/obsidian-skills)를 `npx skills add obsidianmd/obsidian-skills -g -a '*'`로 에이전트 전체에 설치. Node.js 설치 뒤에 실행)
+  - 다시 실행 시: 앱이 있으면 설치는 건너뛰고 스킬 등록만 다시 맞춤
+- 텔레메트리: 앱은 텔레메트리를 수집하지 않음. 설치 도구 `npx skills`의 익명 사용 데이터 전송은 `DISABLE_TELEMETRY=1`로 끄고 실행
+- 마크다운 메모 앱. 메모는 내 컴퓨터 폴더에 `.md` 파일로 저장되고, 이 폴더를 볼트(vault)라고 함. 볼트(vault)는 설치 단계에서 만들지 않으므로 첫 실행 때 직접 만들어야 함
+- 스킬 7개: defuddle, json-canvas, knap, obsidian-bases, obsidian-cli, obsidian-headless, obsidian-markdown
+- `obsidian` CLI는 앱이 실행 중일 때만 동작함. obsidian-markdown, obsidian-bases, json-canvas 스킬은 파일 문법 안내라 앱 없이 바로 쓸 수 있음
+- 업데이트: 앱은 자체 업데이트, 스킬은 이 단계를 다시 실행
+
+
+### PhoneBox Server (폰 대시보드 서버)
+
+- Setup: [scripts/setup-phonebox-server.ps1](scripts/setup-phonebox-server.ps1) (공식 설치 스크립트 `ersinkoc/phonebox`를 일반 사용자 권한으로 실행해 설치, 방화벽 규칙 `PhoneBox LAN`(TCP 8766, LocalSubnet)과 포트 예약 8765-8766을 함께 잡음. 폰 페어링은 하지 않음)
+  - 다시 실행 시: `PhoneBoxAgent.exe`가 있고 방화벽 규칙과 포트 예약이 모두 있으면 건너뜀. 일부만 있으면 빠진 부분만 처리
+- 설정 페이지: `http://localhost:8765`. 기기 페어링은 설정 페이지에서 함
+- 공식 설치 스크립트는 관리자 권한 실행을 거부하므로, 모듈이 제한된 예약 작업으로 일반 권한에서 실행함
+
+
+### Win-CodexBar + Nous 사용량 카드
+
+- Setup: [scripts/setup-win-codexbar.ps1](scripts/setup-win-codexbar.ps1) ([Win-CodexBar](https://github.com/nesszer/Win-CodexBar)의 최신 공식 GitHub 릴리스 설치 파일을 SHA-256 확인 후 `%LOCALAPPDATA%\Programs\CodexBar`에 설치. `HERMES_HOME`을 `%LOCALAPPDATA%\hermes`로 설정하고 PhoneBox의 AI 쿼터 위젯에 `nous` 추가)
+  - 다시 실행 시: Win-CodexBar 실행 파일, 사용자 `HERMES_HOME`, 기존 PhoneBox AI 쿼터 위젯의 `providers` 목록에 `nous`가 모두 있으면 건너뜀. 빠진 부분만 복구
+- PhoneBox 설정을 바꿀 때는 변경 대상 provider 목록만 `config.json.ai-quotas-backup-<시각>.json`으로 백업함. API 키나 토큰은 백업에 포함하지 않음
+- `HERMES_HOME`은 새 터미널과 앱부터 적용됨
+
+
 ### Codyssey Claude
 
 - Setup: [scripts/setup-codyssey-claude.ps1](scripts/setup-codyssey-claude.ps1) (`~/.claude/settings.json`의 `env`를 Codyssey 공개 API로 설정: `ANTHROPIC_BASE_URL=https://copa.codyssey.kr`, `ANTHROPIC_MODEL=claude-opus-4-8`, `ANTHROPIC_SMALL_FAST_MODEL=claude-haiku-4`. 다른 키는 그대로 둠)
