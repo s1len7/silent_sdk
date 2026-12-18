@@ -139,6 +139,7 @@ $results += Invoke-Step 'tailscale'    { & "$s\setup-tailscale.ps1" }
 # No local Gateway: the Companion connects to the remote Gateway on the NAS (see .env)
 $results += Invoke-Step 'openclaw-remote' { & "$s\setup-openclaw-remote.ps1" }
 $results += Invoke-Step 'phonebox-server' { & "$s\setup-phonebox-server.ps1" }
+$results += Invoke-Step 'tailremote'     { & "$s\setup-tailremote.ps1" }
 $results += Invoke-Step 'claude-settings' { & "$s\setup-claude-settings.ps1" }
 # Add-ons after every agent exists, so registration does not miss an agent
 $results += Invoke-Step 'humanizer'    { & "$s\setup-humanizer.ps1" }
