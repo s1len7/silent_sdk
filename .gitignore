@@ -232,6 +232,9 @@ tmp/*
 .kilo/plans/
 .kilo/
 
+# Junie 로컬 설정 (특정 파일을 올려야 하면 사용자에게 먼저 확인)
+.junie/
+
 # arena 경기 기록
 .arena/
 
