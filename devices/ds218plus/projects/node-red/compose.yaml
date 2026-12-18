@@ -1,0 +1,13 @@
+services:
+  node-red:
+    image: nodered/node-red:latest
+    container_name: node-red
+    restart: unless-stopped
+    ports:
+      - "1880:1880"
+    volumes:
+      - ./data:/data
+    extra_hosts:
+      - "silent-nas.local:host-gateway"
+    environment:
+      - TZ=Asia/Seoul
