@@ -350,6 +350,7 @@ curl -fsSL https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/imac
 - 키는 `.env`에 복사하지 않으며, 연결 중 권한 제한 임시 파일로만 전달하고 삭제
 -->
 
+<!--
 ### codyssey proxy
 
 - Setup: [scripts/setup_codyssey_proxy.sh](scripts/setup_codyssey_proxy.sh) (Codyssey 게이트웨이 앞단의 통합 프록시, `~/.codyssey-proxy/`에 설치)
@@ -360,6 +361,7 @@ curl -fsSL https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/imac
   - 기존 `~/.codyssey-proxy/.env`의 `BIG_MODEL`·`SMALL_MODEL`도 새 모델 ID로 맞춤 (키는 그대로 둠)
   - LaunchAgent(`com.silent.codyssey-proxy`) 등록으로 자동 시작, 즉시 실행
   - 재실행 시: 키가 있고 설정이 같으면 LaunchAgent 재로드 후 상태 확인
+-->
 
 ### codyssey claude
 
