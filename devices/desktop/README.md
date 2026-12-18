@@ -312,6 +312,16 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
 - 업데이트: 이 단계를 다시 실행
 
 
+### Devin CLI
+
+- Setup: [scripts/setup-devin-cli.ps1](scripts/setup-devin-cli.ps1) ([Devin CLI](https://docs.devin.ai/cli)를 공식 설치 스크립트로 `%LOCALAPPDATA%\devin\cli\bin`에 설치하고 사용자 PATH에 추가)
+  - 다시 실행 시: `devin` 명령이 실제로 실행되고 사용자 PATH에 설치 폴더가 있으면 건너뜀. PATH만 빠졌으면 그 부분만 고침. 텔레메트리 설정과 공통 규칙은 건너뛸 때도 검사해 빠진 것만 복구
+- 텔레메트리: OpenTelemetry 내보내기는 기본 꺼짐(사용자 설정에 수집기 주소를 넣어야 켜짐)이고, `%APPDATA%\devin\config.json`의 `otel.enabled = false`와 프롬프트·도구 내용 기록 끄기(`otel.disable_user_prompt_logging`, `otel.disable_tool_logging`)로 고정해 나중에 주소가 들어가도 프롬프트가 나가지 않게 함. 환경 변수만으로는 내보내기가 켜지지 않음. 그 밖의 사용 통계 옵트아웃은 공식 문서에 없어 미확인. 커밋·PR에 Devin 공동 작성자 줄이 붙지 않도록 `attribution = false`도 함께 넣음
+- 학습: 무료 등급은 고객 데이터를 모델 학습에 쓸 수 있고 학습 끄기(Allow training)는 유료 등급 설정이라 여기서 끌 수 없음. 무료 계정으로는 비공개 코드에 쓰지 말 것
+- 공식 설치 스크립트는 끝에 대화형 로그인 마법사(`devin setup`)를 실행하므로, 모듈이 그 한 줄만 빼고 실행함. 로그인·계정은 설정하지 않음. 첫 실행 때 `devin auth login`으로 로그인하고(`devin auth status`로 확인), 프로젝트 폴더에서 `devin` 실행. 무료 등급은 사용량 한도가 있고 양은 비공개
+- 업데이트: 이 단계를 다시 실행
+
+
 ### Codex CLI
 
 - Setup: [scripts/setup-codex-cli.ps1](scripts/setup-codex-cli.ps1) ([Codex CLI](https://github.com/openai/codex)를 npm `@openai/codex` 최신으로 설치해 `codex` 명령으로 사용. 앞선 Node.js 단계에서 설치한 Node.js 사용)
@@ -374,6 +384,7 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
 | Antigravity CLI | `~\.gemini\AGENTS.md` | 경로를 읽고 따르라는 문장 (Antigravity가 읽는 전역 규칙 파일) |
 | Hermes Agent | `%LOCALAPPDATA%\hermes\SOUL.md` (`HERMES_HOME`이 있으면 그 폴더) | 경로를 읽고 따르라는 문장 (매 실행 시 `SOUL.md`를 읽음) |
 | Kiro CLI | `~\.kiro\steering\AGENTS.md` | 경로를 읽고 따르라는 문장 (전역 steering으로 항상 포함됨) |
+| Devin CLI | `%APPDATA%\devin\AGENTS.md` | 경로를 읽고 따르라는 문장 (전역 규칙으로 자동으로 읽음) |
 
 - 지침서와 `opencode.json`의 기존 내용은 그대로 둠
 - 스킬: 원본은 이 PC의 저장소 `.agents/skills` (git에 올리지 않음, OpenCode·Kilo·Codex·Gemini CLI가 저장소에서 바로 읽음). Claude Code용 `.claude/skills`는 이 폴더를 가리키는 링크(junction)로 만듦 (실제 폴더가 있으면 경고만 하고 그대로 둠). 이 폴더가 없으면 링크와 스킬 복사는 건너뜀. 저장소 밖에서 일하는 OpenClaw에는 공용 스킬(`oss-review`, `openclaw-ops`, `free-model-check`)을 `~\.openclaw\skills`로 복사 (공용 스킬 목록은 `lib-agent-rules.ps1`의 `$script:AgentRulesSharedSkills`)
@@ -414,7 +425,7 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
 - Setup: [scripts/setup-superpowers.ps1](scripts/setup-superpowers.ps1) ([Superpowers](https://github.com/obra/superpowers) 스킬·플러그인을 설치된 에이전트에 맞는 방식으로 설치)
   - Claude Code: 공식 마켓플레이스에서 `superpowers` 플러그인을 사용자 범위로 설치
   - OpenCode: `superpowers`를 플러그인으로 설치
-  - Kilo·OpenClaw: 공식 플러그인이 없어 스킬만 `npx skills`로 설치 (OpenCode·Kilo는 `~\.agents\skills`, OpenClaw는 `~\.openclaw\skills`)
+  - Kilo·Devin CLI·OpenClaw: 공식 플러그인이 없어 스킬만 `npx skills`로 설치 (OpenCode·Kilo는 `~\.agents\skills`, Devin CLI는 공용 `~\.agents\skills`를 읽음, OpenClaw는 `~\.openclaw\skills`)
   - 다시 실행 시: 각 에이전트의 플러그인이 설정에 있고 스킬 폴더에 `SKILL.md`가 모두 있으면 건너뜀. 빠진 부분만 설치
 - 텔레메트리: 스킬·플러그인 자체는 텔레메트리가 없음. 설치 도구 `npx skills`의 익명 사용 데이터 전송은 `DISABLE_TELEMETRY=1`로 끄고 실행
   - 업데이트: Claude Code `claude plugin update superpowers@claude-plugins-official`, OpenCode `opencode plugin update`, `npx skills update -g`
@@ -435,7 +446,7 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
 
 - Setup: [scripts/setup-anthropic-skills.ps1](scripts/setup-anthropic-skills.ps1) ([Anthropic 스킬](https://github.com/anthropics/skills)을 설치된 에이전트에 맞는 방식으로 설치)
   - Claude Code: 공식 마켓플레이스에서 `document-skills`, `example-skills` 플러그인을 사용자 범위로 설치
-  - OpenCode·Kilo·OpenClaw: `npx skills`로 설치 (OpenCode·Kilo는 `~\.agents\skills`, OpenClaw는 `~\.openclaw\skills`)
+  - OpenCode·Kilo·Devin CLI·OpenClaw: `npx skills`로 설치 (OpenCode·Kilo는 `~\.agents\skills`, Devin CLI는 공용 `~\.agents\skills`를 읽음, OpenClaw는 `~\.openclaw\skills`)
   - 스킬 구성: `document-skills`의 xlsx·docx·pptx·pdf와 `example-skills`의 12개 스킬. 문서 스킬은 처음 사용할 때 필요한 Python·npm 패키지를 설치해야 할 수 있음
   - 다시 실행 시: Claude Code 플러그인이 설치돼 있고 스킬 폴더에 `SKILL.md`가 모두 있으면 건너뜀. 빠진 부분만 설치
 - 텔레메트리: 스킬 자체는 텔레메트리가 없음. 설치 도구 `npx skills`의 익명 사용 데이터 전송은 `DISABLE_TELEMETRY=1`로 끄고 실행
@@ -465,6 +476,7 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
 - Setup: [scripts/setup-context7-mcp.ps1](scripts/setup-context7-mcp.ps1) (설치된 AI 에이전트에 Context7 MCP `context7`를 등록. 서버는 `npx -y @upstash/context7-mcp`로 실행되고, 최신 라이브러리 공식 문서를 가져와 에이전트가 옛 API를 지어내지 않게 함)
   - Claude Code·OpenCode·Codex·Gemini CLI·OpenClaw: 각 CLI의 `mcp add`로 사용자 범위에 등록 (OpenClaw는 `--no-probe`)
   - Kilo: `kilo mcp add`가 대화형 입력만 받아서 `~\.config\kilo\kilo.jsonc`의 `mcp` 키에 직접 추가
+  - Devin CLI: `%APPDATA%\devin\mcp_config.json`의 `mcpServers` 키에 직접 추가
   - 사용법: 에이전트에게 라이브러리 문서를 확인하라고 하면 Context7 도구로 최신 문서를 조회함. API 키 없이 동작하고, 키를 넣으면 사용량 한도가 늘어남
   - 다시 실행 시: 각 에이전트의 `mcp list`에 `context7`가 있으면 건너뜀. 없는 에이전트만 등록
 - 텔레메트리: stdio 서버는 텔레메트리가 기본 꺼짐이라 끌 것이 없음
@@ -485,6 +497,7 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
   - Claude Code: 공식 플러그인 `chrome-devtools-mcp@chrome-devtools-plugins`로 설치 (MCP와 디버깅·성능 분석 스킬 7개가 함께 들어감)
   - OpenCode·Codex·Gemini CLI: 각 CLI의 `mcp add`로 사용자 범위에 등록
   - Kilo: `kilo mcp add`가 대화형 입력만 받아서 `~\.config\kilo\kilo.jsonc`의 `mcp` 키에 직접 추가
+  - Devin CLI: `%APPDATA%\devin\mcp_config.json`의 `mcpServers` 키에 직접 추가
   - OpenClaw: `openclaw mcp add`로 등록 (`--no-probe`: Gateway가 실행 중이면 probe를 거부하므로). 텔레그램으로 원격 조작되는 에이전트가 이 PC의 크롬을 제어할 수 있게 됨
   - npx(Node.js)와 Google Chrome이 없으면 실패로 안내. Chrome은 `setup-chrome.ps1`이 먼저 설치
   - Claude Code 플러그인은 서버 인자를 지정할 수 없어 사용 통계 옵트아웃이 적용되지 않음. 업데이트는 `claude plugin update chrome-devtools-mcp@chrome-devtools-plugins`
@@ -498,6 +511,7 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
 - Setup: [scripts/setup-playwright-mcp.ps1](scripts/setup-playwright-mcp.ps1) (설치된 AI 에이전트에 Playwright MCP `playwright`를 등록. 서버는 `npx -y @playwright/mcp@latest`로 실행되고, 접근성 스냅샷 기반으로 브라우저를 조작함)
   - Claude Code·OpenCode·Codex·Gemini CLI·OpenClaw: 각 CLI의 `mcp add`로 사용자 범위에 등록 (OpenClaw는 `--no-probe`)
   - Kilo: `kilo mcp add`가 대화형 입력만 받아서 `~\.config\kilo\kilo.jsonc`의 `mcp` 키에 직접 추가
+  - Devin CLI: `%APPDATA%\devin\mcp_config.json`의 `mcpServers` 키에 직접 추가
   - 브라우저는 처음 도구를 쓸 때 Playwright가 자체 다운로드하므로 Google Chrome 설치는 필요 없음
   - 사용법: 에이전트에게 웹페이지 열기, 클릭, 입력 같은 브라우저 조작을 시키면 Playwright 도구로 실행함
   - 다시 실행 시: 각 에이전트의 `mcp list`에 `playwright`가 있으면 건너뜀. 없는 에이전트만 등록
@@ -540,7 +554,7 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
 
 - Setup: [scripts/setup-reason-network.ps1](scripts/setup-reason-network.ps1) (Reason CLI를 사용자 단위로 설치하고 `reason network`를 실행해 브라우저에서 로그인·네트워크 생성/참여. 설치된 에이전트에 Reason Network MCP를 등록)
   - Reason CLI가 직접 등록하는 에이전트: Claude Code, Codex, Cursor, Gemini CLI, Copilot CLI, OpenCode, Pi
-  - 이 스크립트가 등록하는 에이전트: Kilo Code(`~\.config\kilo\kilo.jsonc`의 `mcp`), Cline CLI(`~\.cline\data\settings\cline_mcp_settings.json`의 `mcpServers`), OpenClaw(`openclaw mcp add`로 `~\.openclaw\openclaw.json`의 `mcp.servers`). 설치되지 않은 에이전트는 건너뜀
+  - 이 스크립트가 등록하는 에이전트: Kilo Code(`~\.config\kilo\kilo.jsonc`의 `mcp`), Cline CLI(`~\.cline\data\settings\cline_mcp_settings.json`의 `mcpServers`), Devin CLI(`%APPDATA%\devin\mcp_config.json`의 `mcpServers`), OpenClaw(`openclaw mcp add`로 `~\.openclaw\openclaw.json`의 `mcp.servers`). 설치되지 않은 에이전트는 건너뜀
   - 다시 실행 시: 설치·로그인은 `reason.exe`가 있고 `~\.reason\network`가 있으며 계정이 로그인 상태면 건너뜀 (`reason logout` 후에는 재실행됨). 사용자 PATH에 `Reason\bin`이 빠졌으면 그 부분도 고치고, 에이전트 MCP 등록은 매번 확인해 빠진 항목만 추가하고, `REASON_NETWORK_AGENT`가 없는 예전 항목은 갱신함
 - 텔레메트리: Reason CLI가 일일 사용량 집계를 기본으로 보고함. 사용자 환경 변수 `DO_NOT_TRACK=1`로 집계가 로컬에만 남게 함
   - 첫 실행 시 브라우저 로그인이 필요함. 로그인하지 않으면 sign-in 링크가 출력되고 완료될 때까지 대기함

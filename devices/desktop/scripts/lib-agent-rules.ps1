@@ -47,6 +47,8 @@ $script:AgentRulesTable = @{
     'Hermes Agent'    = @{ Name = 'Hermes Agent'; Home = $script:AgentRulesHermesHome; File = "$script:AgentRulesHermesHome\SOUL.md"; Import = $false }
     # Kiro CLI reads global steering from ~/.kiro/steering/AGENTS.md (always included)
     'Kiro CLI'        = @{ Name = 'Kiro CLI'; Home = "$HOME\.kiro"; File = "$HOME\.kiro\steering\AGENTS.md"; Import = $false }
+    # Devin CLI reads global rules from %APPDATA%\devin\AGENTS.md on Windows
+    'Devin CLI'       = @{ Name = 'Devin CLI'; Home = "$env:APPDATA\devin"; File = "$env:APPDATA\devin\AGENTS.md"; Import = $false }
 }
 
 function Get-AgentRulesBlock($agent) {
