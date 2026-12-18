@@ -3,7 +3,7 @@ services:
     # Linux 에이전트는 glibc가 필요해 Debian을 씀 (공식 QNAP 문서 방식)
     image: debian:bookworm-slim
     container_name: phonebox
-    # 폰 Wi-Fi 포트 8766은 NAS 주소 그대로, 설정 페이지 8765는 NAS 안에서만 열림
+    # 폰 Wi-Fi 포트 8766은 NAS 주소 그대로, 설정 페이지 8770은 NAS 안에서만 열림 (desktop에서 ssh -L 8770:127.0.0.1:8770 터널로 접속해 저장)
     network_mode: host
     restart: unless-stopped
     volumes:
@@ -34,8 +34,8 @@ services:
         fi
         exec su - phonebox -c "exec $$BIN"
   phonebox-proxy:
-    # 설정 페이지(비밀번호 없음)를 내부망 주소에만 열어 주는 프록시
-    # 열 주소는 .env의 PHONEBOX_PROXY_LISTEN_ADDR로 지정함 (.env.example 참고)
+    # 설정 페이지(비밀번호 없음)를 내부망 8765에 보기 전용으로 열어 주는 프록시 (저장은 8770 터널로만 됨)
+    # 열 주소는 시작 스크립트가 내부망 IP를 자동 감지함
     image: nginx:stable-alpine
     container_name: phonebox-proxy
     network_mode: host
