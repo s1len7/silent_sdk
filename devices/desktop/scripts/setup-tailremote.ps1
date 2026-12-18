@@ -1,0 +1,136 @@
+# Setup TailRemote (LewisOrton/tailremote) remote desktop host on this PC. Run as admin.
+# Both access paths are enabled: Tailscale Serve HTTPS 7443 (tailnet only, set up by the
+# host itself) and Direct Network LAN listener 7444 (passcode in the share URL).
+# The installer creates firewall allow rules for any remote address, so this module narrows
+# them to LocalSubnet plus the tailnet ranges. The lock-screen helper service stays off.
+
+$ErrorActionPreference = 'Stop'
+[Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+
+$exe = 'C:\Program Files\TailRemote\TailRemote.exe'
+$cli = 'C:\Program Files\TailRemote\tailremote.com'
+$fwScope = @('LocalSubnet', '100.64.0.0/10', 'fd7a:115c:a1e0::/48')
+
+function Get-HostStatus {
+    if (-not (Test-Path $cli)) { return '' }
+    return (& $cli status 2>$null | Out-String)
+}
+
+function Test-FirewallScoped {
+    foreach ($name in 'TailRemote (TCP)', 'TailRemote (UDP)') {
+        $rule = Get-NetFirewallRule -DisplayName $name -ErrorAction SilentlyContinue
+        if (-not $rule) { return $false }
+        $remote = @($rule | Get-NetFirewallAddressFilter | ForEach-Object { $_.RemoteAddress })
+        if ($remote -contains 'Any') { return $false }
+        if ($remote -notcontains 'LocalSubnet') { return $false }
+    }
+    return $true
+}
+
+function Test-Autostart {
+    $run = Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -ErrorAction SilentlyContinue
+    return [bool]($run.TailRemote -match 'TailRemote\.exe')
+}
+
+$installed = (Test-Path $exe) -and (Test-Path $cli)
+$status = if ($installed) { Get-HostStatus } else { '' }
+$ready = $status -match 'Status:\s+Ready'
+$direct = $status -match 'Direct:\s+enabled'
+
+if ($installed -and $ready -and $direct -and (Test-FirewallScoped) -and (Test-Autostart)) {
+    Write-Host "TailRemote is already installed and ready, skipped: $exe"
+    $global:SetupStepSkipped = $true
+    return
+}
+
+if (-not $installed) {
+    $logDir = if ($env:SILENT_SDK_LOG_DIR) { $env:SILENT_SDK_LOG_DIR } else { $env:TEMP }
+    $installLog = Join-Path $logDir 'tailremote-install.log'
+    $release = Invoke-RestMethod 'https://api.github.com/repos/LewisOrton/tailremote/releases/latest' -UseBasicParsing
+    $asset = $release.assets | Where-Object { $_.name -match '^TailRemote-.*-windows-x64-setup\.exe$' } | Select-Object -First 1
+    $sums = $release.assets | Where-Object { $_.name -eq 'SHA256SUMS.txt' } | Select-Object -First 1
+    if (-not $asset -or -not $sums) { throw "TailRemote release $($release.tag_name) has no Windows installer or SHA256SUMS.txt." }
+    $setupExe = Join-Path $env:TEMP $asset.name
+    Invoke-WebRequest $asset.browser_download_url -OutFile $setupExe -UseBasicParsing
+    $sumsText = (Invoke-WebRequest $sums.browser_download_url -UseBasicParsing).Content
+    $hash = (Get-FileHash $setupExe -Algorithm SHA256).Hash.ToLower()
+    if ($sumsText -notmatch [regex]::Escape($hash)) { throw "TailRemote installer SHA-256 does not match SHA256SUMS.txt: $hash" }
+    $sig = Get-AuthenticodeSignature $setupExe
+    if ($sig.Status -ne 'Valid') { throw "TailRemote installer signature is not valid: $($sig.Status)" }
+    "TailRemote $($release.tag_name) installer verified: sha256=$hash signer=$($sig.SignerCertificate.Subject)" | Set-Content $installLog -Encoding ASCII
+
+    # The installer launches the host and may not exit while the host runs, so poll for
+    # the installed files instead of waiting on the installer process alone.
+    $proc = Start-Process $setupExe -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -PassThru
+    $deadline = (Get-Date).AddMinutes(3)
+    while (-not $proc.HasExited -and (Get-Date) -lt $deadline) {
+        if ((Test-Path $exe) -and (Get-Process TailRemote -ErrorAction SilentlyContinue)) { break }
+        Start-Sleep -Seconds 3
+        $proc.Refresh()
+    }
+    if (-not $proc.HasExited) {
+        Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
+        Write-Warning 'TailRemote installer did not exit after installing; stopped the installer process. The host keeps running.'
+    } elseif ($proc.ExitCode -notin 0, 3010) {
+        throw "TailRemote installer failed with exit code $($proc.ExitCode). Log: $installLog"
+    }
+    if (-not (Test-Path $exe)) { throw "TailRemote installer finished but $exe is missing. Log: $installLog" }
+    Write-Host "TailRemote $($release.tag_name) installed. Log: $installLog"
+}
+
+# Narrow the installer's any-address firewall rules to LAN plus tailnet.
+foreach ($proto in 'TCP', 'UDP') {
+    $name = "TailRemote ($proto)"
+    if (Get-NetFirewallRule -DisplayName $name -ErrorAction SilentlyContinue) {
+        Set-NetFirewallRule -DisplayName $name -RemoteAddress $fwScope
+    } else {
+        New-NetFirewallRule -DisplayName $name -Direction Inbound -Action Allow -Protocol $proto `
+            -Program $exe -RemoteAddress $fwScope -Profile Any | Out-Null
+    }
+}
+Write-Host 'Firewall rules scoped to LocalSubnet and tailnet ranges.'
+
+if (-not (Test-Autostart)) {
+    Set-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -Name 'TailRemote' -Value "`"$exe`" --tray"
+    Write-Host 'Autostart registered in the user Run key.'
+}
+
+# The host must run in the interactive session to capture the screen. An instance started
+# from a service or SSH session (session 0) cannot, so replace it through a limited
+# scheduled task in the interactive session, same pattern as setup-phonebox-server.ps1.
+$hostProc = Get-Process TailRemote -ErrorAction SilentlyContinue
+if ($hostProc -and $hostProc.SessionId -eq 0) {
+    Stop-Process -Name TailRemote -Force
+    Start-Sleep -Seconds 2
+    $hostProc = $null
+}
+if (-not $hostProc) {
+    $taskName = 'silent_sdk-tailremote-launch'
+    $action = New-ScheduledTaskAction -Execute $exe -Argument '--tray'
+    $trigger = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(5)
+    $principal = New-ScheduledTaskPrincipal -UserId $env:USERNAME -LogonType Interactive -RunLevel Limited
+    Register-ScheduledTask -TaskName $taskName -Action $action -Trigger $trigger -Principal $principal -Force | Out-Null
+    try {
+        Start-ScheduledTask -TaskName $taskName
+        $deadline = (Get-Date).AddSeconds(60)
+        do {
+            Start-Sleep -Seconds 3
+            $status = Get-HostStatus
+        } while ($status -notmatch 'Status:\s+Ready' -and (Get-Date) -lt $deadline)
+    } finally {
+        Unregister-ScheduledTask -TaskName $taskName -Confirm:$false -ErrorAction SilentlyContinue
+    }
+    if ($status -notmatch 'Status:\s+Ready') { throw 'TailRemote host did not become Ready in the interactive session.' }
+    Write-Host 'TailRemote host started in the interactive session.'
+}
+
+$status = Get-HostStatus
+if ($status -notmatch 'Direct:\s+enabled') {
+    # Output contains the passcode share URLs; keep them out of the setup log.
+    & $cli direct on | Where-Object { $_ -match '^Direct:' } | Write-Host
+    $status = Get-HostStatus
+    if ($status -notmatch 'Direct:\s+enabled') { throw 'TailRemote Direct Network listener did not enable.' }
+}
+
+$url = ([regex]::Match($status, 'URL:\s+(\S+)')).Groups[1].Value
+Write-Host "TailRemote setup done. Tailscale URL: $url (LAN share URL with passcode is in the TailRemote window.)"
