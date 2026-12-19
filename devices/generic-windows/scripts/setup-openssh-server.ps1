@@ -79,6 +79,7 @@ if ($Cleanup) {
 $fetched = $null
 try {
     [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+    Write-Host "Fetching public keys from https://github.com/$githubUser.keys"
     $raw = Invoke-RestMethod "https://github.com/$githubUser.keys" -UseBasicParsing -TimeoutSec 15
     $fetched = @($raw -split "`r?`n" | Where-Object { $_ -match '^ssh-ed25519\s+\S+' } |
         ForEach-Object { (($_ -split '\s+')[0..1] -join ' ') + " $keyTag" })
@@ -87,6 +88,7 @@ try {
     Write-Warning "Could not fetch GitHub keys, server will be set up without key registration: $($_.Exception.Message)"
 }
 
+Write-Host 'Checking OpenSSH server capability state (can take a minute)'
 $capability = Get-WindowsCapability -Online -Name 'OpenSSH.Server*' | Select-Object -First 1
 $service = Get-Service sshd -ErrorAction SilentlyContinue
 $rule = Get-NetFirewallRule -Name 'OpenSSH-Server-In-TCP' -ErrorAction SilentlyContinue
@@ -115,13 +117,20 @@ if ($done) {
 }
 
 if ($capability.State -ne 'Installed') {
-    Write-Host "Installing OpenSSH server capability $($capability.Name) (downloads from Windows Update)"
-    Add-WindowsCapability -Online -Name $capability.Name | Out-Null
+    Write-Host "Installing OpenSSH server capability $($capability.Name) (downloads from Windows Update, can take several minutes)"
+    $installStart = Get-Date
+    # No Out-Null: Add-WindowsCapability shows its own progress bar, like the
+    # curl --progress-bar downloads in the other setup modules
+    Add-WindowsCapability -Online -Name $capability.Name | Out-Host
+    Write-Host "OpenSSH server capability installed in $([int]((Get-Date) - $installStart).TotalSeconds)s"
 }
 
 Set-Service sshd -StartupType Automatic
 if ((Get-Service sshd).Status -ne 'Running') { Start-Service sshd }
 
+# Re-query: installing the capability above creates this rule, so the
+# pre-install lookup is stale on a first install
+$rule = Get-NetFirewallRule -Name 'OpenSSH-Server-In-TCP' -ErrorAction SilentlyContinue
 if (-not $rule) {
     New-NetFirewallRule -Name 'OpenSSH-Server-In-TCP' -DisplayName 'OpenSSH Server (sshd)' `
         -Enabled True -Direction Inbound -Protocol TCP -Action Allow -LocalPort 22 | Out-Null
