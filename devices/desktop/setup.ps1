@@ -108,6 +108,7 @@ $results += Invoke-Step 'powertoys'    { & "$s\setup-powertoys.ps1" }
 $results += Invoke-Step 'winget'       { & "$g\setup-winget.ps1" }
 $results += Invoke-Step 'pcmanager'    { & "$s\setup-pcmanager.ps1" }
 $results += Invoke-Step 'remove-solitaire' { & "$s\setup-remove-solitaire.ps1" }
+$results += Invoke-Step 'remove-copilot' { & "$s\setup-remove-copilot.ps1" }
 $results += Invoke-Step 'sysinternals' { & "$s\setup-sysinternals.ps1" }
 # Autologon right after Sysinternals, which provides Autologon64.exe; asks for the account password
 $results += Invoke-Step 'autologon'    { & "$s\setup-autologon.ps1" }
