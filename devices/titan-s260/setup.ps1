@@ -117,6 +117,8 @@ $results += Invoke-Step 'desktop-icons'  { & "$w\setup-desktop-icons.ps1" }
 $results += Invoke-Step 'explorer-startup' { & "$w\setup-explorer-startup.ps1" }
 $results += Invoke-Step 'hidden-files'   { & "$w\setup-show-hidden-files.ps1" }
 $results += Invoke-Step 'file-extensions' { & "$w\setup-show-file-extensions.ps1" }
+$results += Invoke-Step 'high-performance' { & "$w\setup-high-performance.ps1" }
+$results += Invoke-Step 'visual-effects'  { & "$w\setup-visual-effects.ps1" }
 $results += Invoke-Step 'touch-keyboard' { & "$t\setup-touch-keyboard.ps1" }
 
 Write-SetupSummary $results $logDir
