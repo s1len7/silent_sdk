@@ -19,8 +19,8 @@ function Get-TimeSyncState {
     $params = Get-ItemProperty $paramsKey -ErrorAction SilentlyContinue
     $client = Get-ItemProperty $clientKey -ErrorAction SilentlyContinue
     # Event 35 is written each time the time service synchronizes with its source (ID is language-neutral)
-    $event = Get-WinEvent -FilterHashtable @{ ProviderName = 'Microsoft-Windows-Time-Service'; Id = 35 } -MaxEvents 1 -ErrorAction SilentlyContinue
-    $lastSync = if ($event) { $event.TimeCreated } else { $null }
+    $syncEvent = Get-WinEvent -FilterHashtable @{ ProviderName = 'Microsoft-Windows-Time-Service'; Id = 35 } -MaxEvents 1 -ErrorAction SilentlyContinue
+    $lastSync = if ($syncEvent) { $syncEvent.TimeCreated } else { $null }
     [pscustomobject]@{
         Service       = $svc
         Type          = $params.Type
