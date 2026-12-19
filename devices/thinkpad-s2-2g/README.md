@@ -121,6 +121,15 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/thinkpad-s2
   - 다시 실행 시: `winget --version`이 실행되면 건너뜀
 
 
+### Tailscale
+
+- Setup: [desktop/scripts/setup-tailscale.ps1](../desktop/scripts/setup-tailscale.ps1) (Tailscale 앱을 설치하고 Vaultwarden의 일회성 인증 키로 tailnet에 연결)
+  - winget으로 설치되며, 설치 후 `tailscale up --authkey=file:<임시파일>`로 연결(키가 명령줄에 노출되지 않음)
+  - Bitwarden CLI(`bw`)가 필요하며, `devices/desktop/.env`의 `VAULTWARDEN_URL`과 Vaultwarden 마스터 비밀번호를 묻습니다(비밀번호는 저장하지 않음)
+  - 다시 실행 시: 이미 연결돼 있으면 건너뜀. 대화형 터미널이 없거나 Bitwarden이 준비돼 있지 않으면 건너뜀
+  - 설정: `devices/desktop/.env`의 `VAULTWARDEN_URL` (Vaultwarden 서버 주소, HTTPS여야 함)
+
+
 ### Lenovo System Update
 
 - Setup: [scripts/setup-lenovo-update.ps1](scripts/setup-lenovo-update.ps1) (winget으로 설치, 드라이버·BIOS·펌웨어 업데이트는 시작 메뉴의 System Update에서 실행)
