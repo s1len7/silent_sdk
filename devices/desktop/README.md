@@ -113,6 +113,14 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
   - Microsoft 365 Copilot과 Edge Copilot은 제거하지 않음. 업데이트나 Store로 다시 설치될 수 있으며 AppLocker 차단은 하지 않음
 
 
+### Microsoft Bing 제거
+
+- Setup: [scripts/setup-remove-bing.ps1](scripts/setup-remove-bing.ps1) (Windows 10·11의 `Microsoft.BingSearch` 앱과 프로비저닝 패키지를 모든 사용자에서 제거. Windows 11 unattend.xml의 첫 로그인 제거가 먹지 않을 때를 대비)
+  - 다시 실행 시: `Microsoft.BingSearch` 앱과 프로비저닝 패키지가 모두 없으면 건너뜀
+  - Windows Search의 Bing 웹 검색 공급자 앱이라 제거하면 시작 메뉴·작업 표시줄 검색의 Bing 웹 결과가 빠짐 (로컬 검색은 유지)
+  - 업데이트나 Store로 다시 설치될 수 있으며 AppLocker 차단은 하지 않음
+
+
 ### Sysinternals Suite
 
 - Setup: [scripts/setup-sysinternals.ps1](scripts/setup-sysinternals.ps1) (Program Files 설치, PATH 추가, EULA 자동 동의)
