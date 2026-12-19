@@ -12,6 +12,10 @@
 - 다시 실행 시: 이미 설정된 모듈은 건너뛰고, 실패/누락된 부분만 진행
 - 로그: `logs/generic-ubuntu-<yyyyMMdd-HHmmss>/` (`setup.log`, `*-install.log`)
 
+```bash
+curl -fsSL https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/generic-ubuntu/setup.sh | bash
+```
+
 ### git
 - Setup: [scripts/setup_git.sh](scripts/setup_git.sh) (사용자 범위 위주 설정)
 - 다시 실행 시: Git이 설치돼 있고 아래 전역 설정이 모두 같으면 건너뜀. 설치만 돼 있으면 빠진 설정만 적용
@@ -41,9 +45,6 @@
 bash scripts/notify_telegram.sh "setup finished" opencode
 ```
 
-```bash
-curl -fsSL https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/generic-ubuntu/setup.sh | bash
-```
 
 ## 반납 전 정리 (Cleanup)
 
