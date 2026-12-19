@@ -1,4 +1,5 @@
 import dataclasses
+import io
 import json
 import sys
 import tempfile
@@ -10,7 +11,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import middleware
-from middleware import AppConfig, ChatRequest, JunieAdapter, KiloAdapter, ModelRoute, _make_config, create_server
+from middleware import AppConfig, ChatRequest, FreebuffAdapter, JunieAdapter, KiloAdapter, ModelRoute, SessionStore, _make_config, create_server
 
 
 class FakeAdapter:
@@ -629,7 +630,7 @@ class MiddlewareTests(unittest.TestCase):
             "args = sys.argv[1:]",
             "assert args[0] == 'run'",
             "assert args[1:3] == ['--format', 'json']",
-            "assert args[3:5] == ['--model', 'kilo/~recursive/flint-latest:free']",
+            "assert args[3:5] == ['--model', 'kilo-free/kilo-auto/free']",
             "assert args[5:7] == ['--dir', '.']",
             "assert '--auto' not in args",
             "prompt = args[7]",
@@ -727,6 +728,400 @@ class MiddlewareTests(unittest.TestCase):
 
         self.assertEqual(status, 200)
         self.assertEqual([model["id"] for model in json.loads(payload)["data"]], ["junie", "kilo"])
+
+
+    def test_kilo_session_reuse_sends_only_latest_message(self):
+        script = "\n".join(
+            [
+                "import json, sys",
+                "args = sys.argv[1:]",
+                "prompt = args[-1]",
+                "resumed = '--session' in args",
+                "text = ('resumed:' + args[args.index('--session') + 1] + ':' + prompt) if resumed else 'fresh:' + prompt",
+                "print(json.dumps({'type': 'text', 'sessionID': 'ses_test', 'text': text}))",
+            ]
+        )
+        adapter = KiloAdapter(executable=(sys.executable, "-c", script))
+        route = ModelRoute("kilo", ".", enabled=True)
+        first = ChatRequest("kilo", [{"role": "user", "content": "First."}], route)
+
+        first_answer = adapter.complete(first, 5)
+        self.assertIn("fresh:", first_answer)
+        second = ChatRequest(
+            "kilo",
+            [
+                {"role": "user", "content": "First."},
+                {"role": "assistant", "content": first_answer},
+                {"role": "user", "content": "Second."},
+            ],
+            route,
+        )
+        resumed = adapter.complete(second, 5)
+        self.assertIn("resumed:ses_test:", resumed)
+        self.assertIn("Second.", resumed)
+        self.assertNotIn("First.", resumed)
+        # 첫 턴은 항상 새 세션이다.
+        self.assertIn("fresh:", adapter.complete(first, 5))
+
+
+class SessionStoreTests(unittest.TestCase):
+    def setUp(self):
+        self.store = SessionStore()
+        self.route = ModelRoute("kilo", ".", enabled=True)
+
+    def request(self, messages):
+        return ChatRequest("kilo", messages, self.route)
+
+    def test_first_turn_never_reuses(self):
+        first = self.request([{"role": "user", "content": "안녕"}])
+        self.store.save(first, "ses_a", "답 A")
+        self.assertIsNone(self.store.lookup(first))
+
+    def test_same_first_message_different_answers_do_not_cross(self):
+        first = self.request([{"role": "user", "content": "안녕"}])
+        self.store.save(first, "ses_a", "답 A")
+        self.store.save(first, "ses_b", "답 B")
+        second_a = self.request([
+            {"role": "user", "content": "안녕"},
+            {"role": "assistant", "content": "답 A"},
+            {"role": "user", "content": "다음"},
+        ])
+        second_b = self.request([
+            {"role": "user", "content": "안녕"},
+            {"role": "assistant", "content": "답 B"},
+            {"role": "user", "content": "다음"},
+        ])
+        self.assertEqual(self.store.lookup(second_a), "ses_a")
+        self.assertEqual(self.store.lookup(second_b), "ses_b")
+
+    def test_edited_history_and_ambiguous_prefix_do_not_reuse(self):
+        first = self.request([{"role": "user", "content": "안녕"}])
+        self.store.save(first, "ses_a", "답")
+        self.store.save(first, "ses_b", "답")
+        second = self.request([
+            {"role": "user", "content": "안녕"},
+            {"role": "assistant", "content": "답"},
+            {"role": "user", "content": "다음"},
+        ])
+        self.assertIsNone(self.store.lookup(second))
+        edited = self.request([
+            {"role": "user", "content": "안녕"},
+            {"role": "assistant", "content": "고친 답"},
+            {"role": "user", "content": "다음"},
+        ])
+        self.assertIsNone(self.store.lookup(edited))
+
+
+class FakeBridgeResponse:
+    def __init__(self, body):
+        self._body = body if isinstance(body, bytes) else body.encode("utf-8")
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *args):
+        return False
+
+    def read(self):
+        return self._body
+
+    def __iter__(self):
+        return iter(self._body.splitlines(keepends=True))
+
+
+class FreebuffAdapterTests(unittest.TestCase):
+    def make_adapter(self, responses):
+        self.calls = []
+
+        def opener(request, timeout=None):
+            body = json.loads(request.data.decode("utf-8"))
+            self.calls.append((request, body))
+            return FakeBridgeResponse(responses.pop(0))
+
+        return FreebuffAdapter(opener=opener)
+
+    def request(self, messages):
+        route = ModelRoute(
+            "freebuff", "C:\\work", enabled=True, bridge_api_key="bridge-key"
+        )
+        return ChatRequest("freebuff", messages, route)
+
+    def test_first_turn_binds_working_directory_then_chats(self):
+        adapter = self.make_adapter([
+            json.dumps({"choices": [{"message": {"content": "bound"}}]}),
+            json.dumps({"choices": [{"message": {"content": "안녕하세요"}}]}),
+        ])
+        answer = adapter.complete(
+            self.request([{"role": "user", "content": "안녕"}]), 30
+        )
+        self.assertEqual(answer, "안녕하세요")
+        bind_body = self.calls[0][1]
+        self.assertEqual(bind_body["model"], "freebuff-new")
+        self.assertEqual(bind_body["messages"][0]["content"], "C:\\work")
+        chat_request, chat_body = self.calls[1]
+        self.assertEqual(chat_body["model"], "freebuff-deepseek-v4-flash")
+        self.assertEqual(
+            chat_request.headers["X-openwebui-chat-id"],
+            self.calls[0][0].headers["X-openwebui-chat-id"],
+        )
+        self.assertEqual(chat_request.headers["Authorization"], "Bearer bridge-key")
+
+    def test_second_turn_reuses_bridge_chat_without_rebinding(self):
+        adapter = self.make_adapter([
+            json.dumps({"choices": [{"message": {"content": "bound"}}]}),
+            json.dumps({"choices": [{"message": {"content": "답"}}]}),
+            json.dumps({"choices": [{"message": {"content": "다음 답"}}]}),
+        ])
+        adapter.complete(self.request([{"role": "user", "content": "안녕"}]), 30)
+        answer = adapter.complete(
+            self.request([
+                {"role": "user", "content": "안녕"},
+                {"role": "assistant", "content": "답"},
+                {"role": "user", "content": "다음"},
+            ]),
+            30,
+        )
+        self.assertEqual(answer, "다음 답")
+        self.assertEqual(len(self.calls), 3)
+        self.assertEqual(
+            self.calls[2][0].headers["X-openwebui-chat-id"],
+            self.calls[1][0].headers["X-openwebui-chat-id"],
+        )
+
+    def test_stream_relays_content_deltas(self):
+        sse = (
+            'data: {"choices":[{"delta":{"content":"안녕"}}]}\n\n'
+            'data: {"choices":[{"delta":{"content":"하세요"}}]}\n\n'
+            "data: [DONE]\n\n"
+        )
+        adapter = self.make_adapter([
+            json.dumps({"choices": [{"message": {"content": "bound"}}]}),
+            sse,
+        ])
+        chunks = list(adapter.stream(
+            self.request([{"role": "user", "content": "안녕"}]), 30
+        ))
+        self.assertEqual(chunks, ["안녕", "하세요"])
+        self.assertTrue(self.calls[1][1]["stream"])
+
+    def test_bridge_unreachable_becomes_runtime_error(self):
+        import urllib.error
+
+        def opener(request, timeout=None):
+            raise urllib.error.URLError("refused")
+
+        adapter = FreebuffAdapter(opener=opener)
+        with self.assertRaisesRegex(RuntimeError, "unreachable"):
+            adapter.complete(self.request([{"role": "user", "content": "안녕"}]), 30)
+
+    def test_config_rejects_non_localhost_bridge_url(self):
+        with self.assertRaisesRegex(ValueError, "localhost"):
+            _make_config(
+                {
+                    "token": "t",
+                    "models": {
+                        "freebuff": {
+                            "adapter": "freebuff",
+                            "working_directory": ".",
+                            "bridge_url": "http://192.168.0.4:7799",
+                        }
+                    },
+                },
+                None,
+            )
+
+
+
+class KiloModelFallbackTests(unittest.TestCase):
+    def make_adapter(self, tmp, fail_models):
+        calls = Path(tmp) / "calls.txt"
+        script = "\n".join([
+            "import json, sys",
+            "args = sys.argv[1:]",
+            "model = args[args.index('--model') + 1]",
+            f"open({str(calls)!r}, 'a').write(model + chr(10))",
+            f"fail = {fail_models!r}",
+            "if model in fail:",
+            "    print(json.dumps({'type': 'error', 'error': {'message': 'Model not found: ' + model}}))",
+            "else:",
+            "    print(json.dumps({'type': 'text', 'sessionID': 'ses_fb', 'text': 'ok:' + model}))",
+        ])
+        adapter = KiloAdapter(executable=(sys.executable, "-c", script))
+        return adapter, calls
+
+    def request(self, model):
+        route = ModelRoute("kilo", ".", enabled=True, model=model)
+        return ChatRequest("kilo", [{"role": "user", "content": "Hi"}], route)
+
+    def test_model_missing_pattern_covers_serve_error_names(self):
+        for message in (
+            "Model not found: kilo/~gone/model:free",
+            "ProviderModelNotFoundError",
+            "model_not_found",
+            "Kilo Gateway is unavailable for this account.",
+        ):
+            self.assertTrue(middleware._is_model_missing_error(message), message)
+        self.assertFalse(middleware._is_model_missing_error("rate limit exceeded"))
+
+    def test_missing_model_retries_with_default_free_model(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            adapter, calls = self.make_adapter(tmp, ["gone/model:free"])
+            request = self.request("gone/model:free")
+            answer = adapter.complete(request, 5)
+            self.assertEqual(answer, "ok:kilo-free/kilo-auto/free")
+            self.assertEqual(
+                calls.read_text().splitlines(),
+                ["gone/model:free", "kilo-free/kilo-auto/free"],
+            )
+            self.assertTrue(adapter.consume_fallback(request))
+
+    def test_missing_model_stream_retries_with_default_free_model(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            adapter, calls = self.make_adapter(tmp, ["gone/model:free"])
+            request = self.request("gone/model:free")
+            chunks = list(adapter.stream(request, 5))
+            self.assertEqual(chunks, ["ok:kilo-free/kilo-auto/free"])
+            self.assertTrue(adapter.consume_fallback(request))
+
+    def test_fallback_failure_returns_error(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            adapter, calls = self.make_adapter(
+                tmp, ["gone/model:free", "kilo-free/kilo-auto/free"]
+            )
+            with self.assertRaisesRegex(RuntimeError, "Model not found"):
+                adapter.complete(self.request("gone/model:free"), 5)
+            self.assertEqual(len(calls.read_text().splitlines()), 2)
+
+    def test_default_model_missing_does_not_retry(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            adapter, calls = self.make_adapter(tmp, ["kilo-free/kilo-auto/free"])
+            with self.assertRaisesRegex(RuntimeError, "Model not found"):
+                adapter.complete(self.request("kilo-free/kilo-auto/free"), 5)
+            self.assertEqual(len(calls.read_text().splitlines()), 1)
+
+    def test_normal_path_does_not_retry(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            adapter, calls = self.make_adapter(tmp, [])
+            request = self.request("some/model:free")
+            self.assertEqual(adapter.complete(request, 5), "ok:some/model:free")
+            self.assertEqual(calls.read_text().splitlines(), ["some/model:free"])
+            self.assertFalse(adapter.consume_fallback(request))
+
+    def test_serve_missing_model_retries_with_default(self):
+        adapter = KiloAdapter()
+        seen = []
+
+        def fake_serve_complete(request, timeout_seconds, model=None):
+            seen.append(model)
+            if model is None:
+                raise RuntimeError("Model not found: gone/model:free")
+            return "serve ok"
+
+        adapter._serve_complete = fake_serve_complete
+        request = self.request("gone/model:free")
+        self.assertEqual(adapter.complete(request, 5), "serve ok")
+        self.assertEqual(seen, [None, "kilo-free/kilo-auto/free"])
+        self.assertTrue(adapter.consume_fallback(request))
+
+    def test_serve_stream_missing_model_retries_with_default(self):
+        adapter = KiloAdapter()
+        seen = []
+
+        def fake_serve_stream(request, timeout_seconds, model=None):
+            seen.append(model)
+            if model is None:
+                raise RuntimeError("Model not found: gone/model:free")
+            yield "serve chunk"
+
+        adapter._serve_stream = fake_serve_stream
+        request = self.request("gone/model:free")
+        self.assertEqual(list(adapter.stream(request, 5)), ["serve chunk"])
+        self.assertEqual(seen, [None, "kilo-free/kilo-auto/free"])
+        self.assertTrue(adapter.consume_fallback(request))
+
+    def test_usage_log_records_fallback_result(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            adapter, _calls = self.make_adapter(tmp, ["gone/model:free"])
+            log_path = Path(tmp) / "usage.log"
+            settings = AppConfig(
+                host="127.0.0.1",
+                port=0,
+                token="test-token",
+                models={
+                    "kilo": ModelRoute(
+                        "kilo", ".", enabled=True, model="gone/model:free"
+                    )
+                },
+                max_concurrent=1,
+                request_timeout_seconds=5,
+            )
+            server = create_server(
+                settings, {"kilo": adapter}, usage_logger=middleware.UsageLogger(log_path)
+            )
+            thread = threading.Thread(target=server.serve_forever)
+            thread.start()
+            try:
+                connection = HTTPConnection("127.0.0.1", server.server_port)
+                connection.request(
+                    "POST",
+                    "/v1/chat/completions",
+                    body=json.dumps({
+                        "model": "kilo",
+                        "messages": [{"role": "user", "content": "Hi"}],
+                    }),
+                    headers={
+                        "Authorization": "Bearer test-token",
+                        "Content-Type": "application/json",
+                    },
+                )
+                response = connection.getresponse()
+                self.assertEqual(response.status, 200)
+                response.read()
+                connection.close()
+            finally:
+                server.shutdown()
+                server.server_close()
+                thread.join(timeout=5)
+            log_text = log_path.read_text(encoding="utf-8")
+            self.assertIn("result=success_fallback", log_text)
+            self.assertNotIn("Hi", log_text)
+
+
+class FreebuffModelFallbackTests(unittest.TestCase):
+    def test_missing_bridge_model_retries_with_listed_model(self):
+        import urllib.error
+
+        calls = []
+        responses = [
+            ("ok", json.dumps({"choices": [{"message": {"content": "bound"}}]})),
+            ("error", json.dumps({"error": {"code": "model_not_found", "message": "Model not found"}})),
+            ("ok", json.dumps({"data": [{"id": "freebuff-new"}, {"id": "freebuff-other"}]})),
+            ("ok", json.dumps({"choices": [{"message": {"content": "bound"}}]})),
+            ("ok", json.dumps({"choices": [{"message": {"content": "폴백 답"}}]})),
+        ]
+
+        def opener(request, timeout=None):
+            body = json.loads(request.data.decode("utf-8")) if request.data else None
+            calls.append((request.full_url, body))
+            kind, payload = responses.pop(0)
+            if kind == "error":
+                raise urllib.error.HTTPError(
+                    request.full_url, 404, "not found", {},
+                    io.BytesIO(payload.encode("utf-8")),
+                )
+            return FakeBridgeResponse(payload)
+
+        adapter = FreebuffAdapter(opener=opener)
+        route = ModelRoute(
+            "freebuff", "C:\\work", enabled=True,
+            model="freebuff-gone", bridge_api_key="bridge-key",
+        )
+        request = ChatRequest(
+            "freebuff", [{"role": "user", "content": "안녕"}], route
+        )
+        self.assertEqual(adapter.complete(request, 30), "폴백 답")
+        self.assertEqual(calls[-1][1]["model"], "freebuff-other")
+        self.assertTrue(adapter.consume_fallback(request))
 
 
 if __name__ == "__main__":

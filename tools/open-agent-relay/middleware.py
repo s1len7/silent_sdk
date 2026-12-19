@@ -1,5 +1,7 @@
 import argparse
+import base64
 import dataclasses
+import hashlib
 import ipaddress
 import json
 import locale
@@ -8,11 +10,14 @@ import queue
 import re
 import secrets
 import shutil
+import socket
 import signal
 import subprocess
 import sys
 import threading
 import time
+import urllib.error
+import urllib.request
 import uuid
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -85,6 +90,8 @@ class ModelRoute:
     enabled: bool = False
     allowed_tools: tuple = JUNIE_READ_ONLY_TOOLS
     model: str = None
+    bridge_url: str = "http://127.0.0.1:7799"
+    bridge_api_key: str = None
 
 
 @dataclasses.dataclass(frozen=True)
@@ -112,6 +119,38 @@ class RequestFailure(Exception):
         self.code = code
         self.message = message
         self.result = result
+
+
+MODEL_MISSING_PATTERN = re.compile(
+    r"model[_ ]?not[_ ]?found|unknown model|no such model"
+    r"|model\b[^.]*\b(?:not available|unavailable|does not exist)\b"
+    r"|gateway is unavailable",
+    re.IGNORECASE,
+)
+
+
+def _is_model_missing_error(error):
+    # 무료 모델 목록이 바뀌어 설정한 이름이 사라진 경우만 골라낸다.
+    return bool(MODEL_MISSING_PATTERN.search(str(error)))
+
+
+class FallbackTracker:
+    """폴백 재시도로 성공한 요청을 사용량 로그에 남기기 위한 표시."""
+
+    def __init__(self):
+        self._fallback_requests = set()
+        self._fallback_lock = threading.Lock()
+
+    def _mark_fallback(self, request):
+        with self._fallback_lock:
+            self._fallback_requests.add(id(request))
+
+    def consume_fallback(self, request):
+        with self._fallback_lock:
+            if id(request) in self._fallback_requests:
+                self._fallback_requests.discard(id(request))
+                return True
+            return False
 
 
 class UsageLogger:
@@ -201,12 +240,27 @@ def _make_config(raw, generated_token):
             if "allowed_tools" in route_raw and route_raw["allowed_tools"] is not None:
                 raise ValueError("Only the junie adapter may configure allowed_tools.")
             allowed_tools = []
+        bridge_url = route_raw.get("bridge_url", "http://127.0.0.1:7799")
+        bridge_api_key = route_raw.get("bridge_api_key")
+        if adapter == "freebuff":
+            if not isinstance(bridge_url, str) or not re.fullmatch(
+                r"http://127\.0\.0\.1(:[0-9]{1,5})?", bridge_url
+            ):
+                raise ValueError("The freebuff bridge_url must be a localhost HTTP URL.")
+            if bridge_api_key is not None and (
+                not isinstance(bridge_api_key, str) or not bridge_api_key
+            ):
+                raise ValueError("The freebuff bridge_api_key must be a non-empty string.")
+        elif "bridge_url" in route_raw or "bridge_api_key" in route_raw:
+            raise ValueError("Only the freebuff adapter may configure bridge settings.")
         models[alias] = ModelRoute(
             adapter,
             str(working_path.resolve()),
             enabled=enabled,
             allowed_tools=tuple(allowed_tools),
             model=model,
+            bridge_url=bridge_url,
+            bridge_api_key=bridge_api_key,
         )
 
     max_concurrent = raw.get("max_concurrent", 1)
@@ -272,6 +326,18 @@ def save_config(path, config):
                 "enabled": route.enabled,
                 **({"allowed_tools": list(route.allowed_tools)} if route.adapter == "junie" else {}),
                 **({"model": route.model} if route.model is not None else {}),
+                **(
+                    {
+                        "bridge_url": route.bridge_url,
+                        **(
+                            {"bridge_api_key": route.bridge_api_key}
+                            if route.bridge_api_key is not None
+                            else {}
+                        ),
+                    }
+                    if route.adapter == "freebuff"
+                    else {}
+                ),
             }
             for alias, route in config.models.items()
         },
@@ -308,7 +374,7 @@ def _model_response(config, adapters):
                 "id": alias,
                 "object": "model",
                 "created": 0,
-                "owned_by": "agent-middleware",
+                "owned_by": "agent-relay",
             }
             for alias, route in sorted(config.models.items())
             if route.enabled and route.adapter in adapters
@@ -316,9 +382,96 @@ def _model_response(config, adapters):
     }
 
 
+class SessionStore:
+    """직전 이력 전체 해시가 일치하는 CLI 세션만 재사용한다.
+
+    Hermes는 세션 식별자를 보내지 않고 전체 이력만 보낸다. 답이 끝나면
+    요청 이력에 답을 붙인 해시를 세션에 기록하고, 다음 요청은 마지막
+    사용자 메시지를 뺀 이력 해시가 정확히 하나의 세션과 일치할 때만
+    그 세션을 이어받는다. 첫 턴(assistant 메시지 없음)은 항상 새
+    세션이므로 첫 메시지가 같은 서로 다른 대화가 섞이지 않는다.
+    클라이언트가 이력을 자르거나 편집하면 일치하지 않아 새 세션이
+    되는 안전한 실패로 끝난다.
+    """
+
+    MAX_ENTRIES = 64
+
+    def __init__(self):
+        self._entries = []  # {model, session_id, history_hash}
+        self._lock = threading.Lock()
+
+    @staticmethod
+    def _history_hash(model, messages):
+        canonical = json.dumps(
+            [{"role": m["role"], "content": m["content"]} for m in messages],
+            ensure_ascii=False,
+            separators=(",", ":"),
+        )
+        return hashlib.sha256(f"{model}\n{canonical}".encode("utf-8")).hexdigest()
+
+    def lookup(self, request):
+        if not any(m["role"] == "assistant" for m in request.messages):
+            return None
+        prefix_hash = self._history_hash(request.model, request.messages[:-1])
+        with self._lock:
+            matches = [
+                e for e in self._entries
+                if e["model"] == request.model and e["history_hash"] == prefix_hash
+            ]
+            if len(matches) != 1:
+                return None
+            return matches[0]["session_id"]
+
+    def save(self, request, session_id, answer):
+        if not session_id:
+            return
+        history = list(request.messages) + [{"role": "assistant", "content": answer}]
+        entry = {
+            "model": request.model,
+            "session_id": session_id,
+            "history_hash": self._history_hash(request.model, history),
+        }
+        with self._lock:
+            self._entries = [
+                e for e in self._entries
+                if not (e["model"] == request.model and e["session_id"] == session_id)
+            ]
+            self._entries.append(entry)
+            del self._entries[:-self.MAX_ENTRIES]
+
+    def clear(self, request):
+        if not any(m["role"] == "assistant" for m in request.messages):
+            return
+        prefix_hash = self._history_hash(request.model, request.messages[:-1])
+        with self._lock:
+            self._entries = [
+                e for e in self._entries
+                if not (e["model"] == request.model and e["history_hash"] == prefix_hash)
+            ]
+
+
+def _latest_user_text(messages):
+    return next(
+        (m["content"] for m in reversed(messages) if m["role"] == "user"),
+        messages[-1]["content"] if messages else "",
+    )
+
+
+def _find_session_id(events):
+    for event in events:
+        if not isinstance(event, dict):
+            continue
+        for field in ("sessionID", "sessionId", "session_id"):
+            value = event.get(field)
+            if isinstance(value, str) and value:
+                return value
+    return None
+
+
 class JunieAdapter:
     def __init__(self, executable=None):
         self.executable = tuple(executable) if isinstance(executable, (tuple, list)) else executable
+        self.sessions = SessionStore()
 
     def _executable_command(self):
         if self.executable is not None:
@@ -374,7 +527,15 @@ class JunieAdapter:
 
         return result[:report.start()].rstrip()
 
-    def _run(self, request, timeout_seconds, output_format):
+    @staticmethod
+    def _resume_prompt(messages):
+        return (
+            "Respond as a plain chat assistant in the user's language. Do not add "
+            "Changes or Verification report sections unless you actually changed files.\n"
+            f"{_latest_user_text(messages)}"
+        )
+
+    def _run(self, request, timeout_seconds, output_format, session_id=None):
         if not request.route.enabled:
             raise RuntimeError("The Junie model is not enabled in local configuration.")
         allowed_tools = request.route.allowed_tools
@@ -390,6 +551,8 @@ class JunieAdapter:
             "--skip-update-check",
             "--mcp-default-locations=false",
         ]
+        if session_id:
+            command.append(f"--session-id={session_id}")
         process_options = {
             "args": command,
             "cwd": request.route.working_directory,
@@ -409,8 +572,13 @@ class JunieAdapter:
 
         process = subprocess.Popen(**process_options)
         try:
+            prompt = (
+                self._resume_prompt(request.messages)
+                if session_id
+                else self._prompt(request.messages)
+            )
             output, _ = process.communicate(
-                self._prompt(request.messages).encode("utf-8"),
+                prompt.encode("utf-8"),
                 timeout=timeout_seconds,
             )
         except subprocess.TimeoutExpired as error:
@@ -451,29 +619,50 @@ class JunieAdapter:
                 events.append(event)
         return events
 
+    def _run_with_session(self, request, timeout_seconds, output_format):
+        session_id = self.sessions.lookup(request)
+        try:
+            output = self._run(request, timeout_seconds, output_format, session_id)
+        except RuntimeError:
+            if not session_id:
+                raise
+            # 세션이 만료됐으면 전체 이력으로 새 세션을 시작한다.
+            self.sessions.clear(request)
+            output = self._run(request, timeout_seconds, output_format)
+        events = self._json_events(output)
+        return events, _find_session_id(events) or session_id
+
     def complete(self, request, timeout_seconds):
-        output = self._run(request, timeout_seconds, "json")
-        for event in reversed(self._json_events(output)):
+        events, session_id = self._run_with_session(request, timeout_seconds, "json")
+        for event in reversed(events):
             result = event.get("result")
             if isinstance(result, str):
-                return self._clean_response(result, request.messages)
+                answer = self._clean_response(result, request.messages)
+                self.sessions.save(request, session_id, answer)
+                return answer
         raise RuntimeError("Junie CLI returned no JSON result.")
 
     def stream(self, request, timeout_seconds):
-        output = self._run(request, timeout_seconds, "json-stream")
-        for event in self._json_events(output):
+        events, session_id = self._run_with_session(request, timeout_seconds, "json-stream")
+        for event in events:
             if event.get("type") == "result" and isinstance(event.get("result"), str):
-                yield self._clean_response(event["result"], request.messages)
+                answer = self._clean_response(event["result"], request.messages)
+                self.sessions.save(request, session_id, answer)
+                yield answer
                 return
         raise RuntimeError("Junie CLI returned no final JSON stream event.")
 
 
-KILO_DEFAULT_MODEL = "kilo/~recursive/flint-latest:free"
+KILO_DEFAULT_MODEL = "kilo-free/kilo-auto/free"
 
 
-class KiloAdapter:
+class KiloAdapter(FallbackTracker):
     def __init__(self, executable=None):
+        super().__init__()
         self.executable = tuple(executable) if isinstance(executable, (tuple, list)) else executable
+        self.sessions = SessionStore()
+        self._serves = {}
+        self._serve_lock = threading.Lock()
 
     def _executable_command(self):
         if self.executable is not None:
@@ -504,10 +693,22 @@ class KiloAdapter:
             f"{history}"
         )
 
-    def _run(self, request, timeout_seconds):
+    @staticmethod
+    def _resume_prompt(messages):
+        return (
+            "Respond as a plain chat assistant in the user's language.\n"
+            f"{_latest_user_text(messages)}"
+        )
+
+    def _run(self, request, timeout_seconds, session_id=None, model=None):
         if not request.route.enabled:
             raise RuntimeError("The Kilo model is not enabled in local configuration.")
-        model = request.route.model or KILO_DEFAULT_MODEL
+        model = model or request.route.model or KILO_DEFAULT_MODEL
+        prompt = (
+            self._resume_prompt(request.messages)
+            if session_id
+            else self._prompt(request.messages)
+        )
         command = self._executable_command() + [
             "run",
             "--format",
@@ -516,8 +717,10 @@ class KiloAdapter:
             model,
             "--dir",
             request.route.working_directory,
-            self._prompt(request.messages),
         ]
+        if session_id:
+            command += ["--session", session_id]
+        command.append(prompt)
         process_options = {
             "args": command,
             "cwd": request.route.working_directory,
@@ -543,6 +746,10 @@ class KiloAdapter:
             process.communicate()
             raise TimeoutError("Kilo CLI exceeded the configured request timeout.") from error
         if process.returncode != 0:
+            # 오류 이벤트에 모델 없음 같은 원인이 들어 있으면 그대로 올린다.
+            message = self._first_error(JunieAdapter._json_events(output))
+            if message is not None:
+                raise RuntimeError(message)
             raise RuntimeError("Kilo CLI exited with an error.")
         return output
 
@@ -551,14 +758,32 @@ class KiloAdapter:
         if not isinstance(event, dict) or event.get("type") != "error":
             return None
         error = event.get("error")
-        if isinstance(error, dict) and isinstance(error.get("message"), str) and error["message"]:
-            return error["message"]
+        if isinstance(error, dict):
+            # 실제 오류는 error.data.message에 들어온다(2026-12-19 실측).
+            data = error.get("data")
+            if isinstance(data, dict) and isinstance(data.get("message"), str) and data["message"]:
+                return data["message"]
+            if isinstance(error.get("message"), str) and error["message"]:
+                return error["message"]
         if isinstance(error, str) and error:
             return error
         message = event.get("message")
         if isinstance(message, str) and message:
             return message
         return "Kilo CLI returned an error event."
+
+    @classmethod
+    def _first_error(cls, events):
+        # 첫 오류는 UnknownError로 가려지고 진짜 원인은 뒤 이벤트에 온다.
+        messages = [
+            message
+            for message in (cls._event_error(event) for event in events)
+            if message is not None
+        ]
+        for message in messages:
+            if _is_model_missing_error(message):
+                return message
+        return messages[0] if messages else None
 
     @staticmethod
     def _event_text(event):
@@ -575,12 +800,12 @@ class KiloAdapter:
 
     def _collect_events(self, events, request):
         texts = []
+        message = self._first_error(events)
+        if message is not None:
+            raise RuntimeError(message)
         for event in events:
             if not isinstance(event, dict):
                 continue
-            message = self._event_error(event)
-            if message is not None:
-                raise RuntimeError(message)
             text = self._event_text(event)
             if text is not None:
                 texts.append(text)
@@ -588,23 +813,512 @@ class KiloAdapter:
             raise RuntimeError("Kilo CLI returned no text events.")
         return JunieAdapter._clean_response("".join(texts), request.messages)
 
-    def complete(self, request, timeout_seconds):
-        output = self._run(request, timeout_seconds)
-        events = JunieAdapter._json_events(output)
-        return self._collect_events(events, request)
 
-    def stream(self, request, timeout_seconds):
-        output = self._run(request, timeout_seconds)
-        events = JunieAdapter._json_events(output)
+    # kilo serve 상시 프로세스: 턴마다 CLI를 새로 띄우지 않아 맥락
+    # 재로딩이 줄고, SSE 델타를 그대로 흘려보낼 수 있다. 실측(2026-12-19):
+    # 1턴 13.0초, 2턴 6.7초, 2턴 입력 토큰 120개(캐시 읽기 152,960개).
+    # serve가 안 뜨면 기존 CLI 실행 경로로 폴백한다.
+
+    def _serve_for(self, directory):
+        with self._serve_lock:
+            entry = self._serves.get(directory)
+            if entry and entry["process"].poll() is None:
+                return entry
+            command = self._executable_command()
+            if len(command) < 2:
+                raise RuntimeError("kilo serve needs the node entry point.")
+            with socket.socket() as sock:
+                sock.bind(("127.0.0.1", 0))
+                port = sock.getsockname()[1]
+            password = secrets.token_urlsafe(24)
+            env = {**os.environ, "KILO_SERVER_PASSWORD": password}
+            process = subprocess.Popen(
+                command + ["serve", "--port", str(port), "--hostname", "127.0.0.1"],
+                cwd=directory,
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                env=env,
+            )
+            entry = {"process": process, "port": port, "password": password}
+            deadline = time.time() + 30
+            while time.time() < deadline:
+                if process.poll() is not None:
+                    raise RuntimeError("kilo serve exited during startup.")
+                try:
+                    self._serve_request(entry, "GET", "/global/health", timeout=2)
+                    break
+                except Exception:
+                    time.sleep(0.3)
+            else:
+                _kill_process_tree(process)
+                raise RuntimeError("kilo serve did not become ready.")
+            self._serves[directory] = entry
+            return entry
+
+    @staticmethod
+    def _serve_request(entry, method, path, body=None, timeout=30):
+        data = json.dumps(body).encode("utf-8") if body is not None else None
+        auth = base64.b64encode(f"kilo:{entry['password']}".encode()).decode()
+        request = urllib.request.Request(
+            f"http://127.0.0.1:{entry['port']}{path}",
+            data=data,
+            method=method,
+            headers={"Content-Type": "application/json", "Authorization": f"Basic {auth}"},
+        )
+        try:
+            with urllib.request.urlopen(request, timeout=timeout) as response:
+                raw = response.read().decode("utf-8", "replace")
+                return json.loads(raw) if raw.strip() else None
+        except urllib.error.HTTPError as error:
+            detail = error.read().decode("utf-8", "replace")[:300]
+            raise RuntimeError(f"kilo serve HTTP {error.code}: {detail}") from error
+
+    def _serve_session(self, entry, session_id):
+        if session_id:
+            return session_id
+        denied = ("edit", "bash", "webfetch", "websearch", "task", "question",
+                  "doom_loop", "external_directory")
+        session = self._serve_request(entry, "POST", "/session", {
+            "title": "open-agent-relay",
+            "permission": [
+                {"permission": name, "pattern": "*", "action": "deny"}
+                for name in denied
+            ],
+        })
+        return session["id"]
+
+    @staticmethod
+    def _serve_body(request, resumed, model=None):
+        model = model or request.route.model or KILO_DEFAULT_MODEL
+        text = (
+            KiloAdapter._resume_prompt(request.messages)
+            if resumed
+            else KiloAdapter._prompt(request.messages)
+        )
+        body = {"parts": [{"type": "text", "text": text}]}
+        if "/" in model:
+            provider, model_id = model.split("/", 1)
+            body["model"] = {"providerID": provider, "modelID": model_id}
+        return body
+
+    def _serve_complete(self, request, timeout_seconds, model=None):
+        entry = self._serve_for(request.route.working_directory)
+        session_id = self.sessions.lookup(request)
+        for attempt in range(2):
+            sid = self._serve_session(entry, session_id)
+            try:
+                message = self._serve_request(
+                    entry, "POST", f"/session/{sid}/message",
+                    self._serve_body(request, bool(session_id), model),
+                    timeout=timeout_seconds,
+                )
+                break
+            except Exception as error:
+                if _is_model_missing_error(error):
+                    # 모델이 사라졌으면 세션을 버리고 폴백 모델로 다시 시작한다.
+                    self.sessions.clear(request)
+                    raise
+                if not session_id or attempt:
+                    raise
+                # 세션이 만료됐으면 새 세션으로 한 번 다시 시도한다.
+                self.sessions.clear(request)
+                session_id = None
+        info_error = ((message or {}).get("info") or {}).get("error")
+        if info_error:
+            self.sessions.clear(request)
+            raise RuntimeError(f"Kilo serve returned an error: {info_error}")
+        parts = (message or {}).get("parts", [])
+        texts = [p["text"] for p in parts if p.get("type") == "text" and p.get("text")]
+        if not texts:
+            raise RuntimeError("Kilo serve returned no text parts.")
+        answer = JunieAdapter._clean_response("".join(texts), request.messages)
+        self.sessions.save(request, sid, answer)
+        return answer
+
+    def _serve_stream(self, request, timeout_seconds, model=None):
+        entry = self._serve_for(request.route.working_directory)
+        session_id = self.sessions.lookup(request)
+        sid = self._serve_session(entry, session_id)
+        auth = base64.b64encode(f"kilo:{entry['password']}".encode()).decode()
+        events_request = urllib.request.Request(
+            f"http://127.0.0.1:{entry['port']}/event",
+            headers={"Authorization": f"Basic {auth}"},
+        )
+        answer_parts = []
+        deadline = time.time() + timeout_seconds
+        with urllib.request.urlopen(events_request, timeout=timeout_seconds) as events:
+            self._serve_request(
+                entry, "POST", f"/session/{sid}/prompt_async",
+                self._serve_body(request, bool(session_id), model), timeout=30,
+            )
+            for raw_line in events:
+                if time.time() > deadline:
+                    raise TimeoutError("Kilo serve exceeded the configured request timeout.")
+                line = raw_line.decode("utf-8", "replace").strip()
+                if not line.startswith("data:"):
+                    continue
+                try:
+                    event = json.loads(line[5:])
+                except json.JSONDecodeError:
+                    continue
+                properties = event.get("properties") or {}
+                if properties.get("sessionID") != sid:
+                    continue
+                if event.get("type") == "message.part.delta" and properties.get("field") == "text":
+                    delta = properties.get("delta") or ""
+                    if delta:
+                        answer_parts.append(delta)
+                        yield delta
+                elif event.get("type") == "session.error":
+                    detail = properties.get("error") or ""
+                    self.sessions.clear(request)
+                    raise RuntimeError(f"Kilo serve returned a session error: {detail}")
+                elif event.get("type") == "session.idle":
+                    break
+        if not answer_parts:
+            raise RuntimeError("Kilo serve returned no text deltas.")
+        # 클라이언트가 받은 델타 원문 그대로 저장해야 다음 턴 해시가 맞는다.
+        self.sessions.save(request, sid, "".join(answer_parts))
+
+    def _run_with_session(self, request, timeout_seconds, model=None):
+        session_id = self.sessions.lookup(request)
+        try:
+            output = self._run(request, timeout_seconds, session_id, model)
+            events = JunieAdapter._json_events(output)
+            # Kilo는 오류도 이벤트로 돌려주므로 여기서 확인해 재시도한다.
+            message = self._first_error(events)
+            if message is not None:
+                raise RuntimeError(message)
+        except RuntimeError as error:
+            if _is_model_missing_error(error):
+                # 같은 모델로 다시 해도 안 되므로 세션만 버리고 폴백에 맡긴다.
+                self.sessions.clear(request)
+                raise
+            if not session_id:
+                raise
+            self.sessions.clear(request)
+            output = self._run(request, timeout_seconds, model=model)
+            events = JunieAdapter._json_events(output)
+            message = self._first_error(events)
+            if message is not None:
+                raise RuntimeError(message)
+            session_id = None
+        return events, _find_session_id(events) or session_id
+
+    def _cli_complete(self, request, timeout_seconds, model=None):
+        events, session_id = self._run_with_session(request, timeout_seconds, model)
+        answer = self._collect_events(events, request)
+        self.sessions.save(request, session_id, answer)
+        return answer
+
+    def _cli_stream_chunks(self, request, timeout_seconds, model=None):
+        events, session_id = self._run_with_session(request, timeout_seconds, model)
+        message = self._first_error(events)
+        if message is not None:
+            raise RuntimeError(message)
+        chunks = []
         for event in events:
             if not isinstance(event, dict):
                 continue
-            message = self._event_error(event)
-            if message is not None:
-                raise RuntimeError(message)
             text = self._event_text(event)
             if text is not None:
-                yield JunieAdapter._clean_response(text, request.messages)
+                chunks.append(JunieAdapter._clean_response(text, request.messages))
+        self.sessions.save(request, session_id, "".join(chunks))
+        return chunks
+
+    def complete(self, request, timeout_seconds):
+        configured = request.route.model or KILO_DEFAULT_MODEL
+        can_fallback = configured != KILO_DEFAULT_MODEL
+        if self.executable is None:
+            try:
+                return self._serve_complete(request, timeout_seconds)
+            except TimeoutError:
+                raise
+            except Exception as error:
+                if can_fallback and _is_model_missing_error(error):
+                    # 설정 모델이 사라졌으면 기본 무료 모델로 새 세션 재시도한다.
+                    try:
+                        answer = self._serve_complete(
+                            request, timeout_seconds, KILO_DEFAULT_MODEL
+                        )
+                        self._mark_fallback(request)
+                        return answer
+                    except TimeoutError:
+                        raise
+                    except Exception as fallback_error:
+                        print(
+                            f"kilo serve fallback failed, falling back to CLI: {fallback_error}",
+                            file=sys.stderr,
+                        )
+                        answer = self._cli_complete(
+                            request, timeout_seconds, KILO_DEFAULT_MODEL
+                        )
+                        self._mark_fallback(request)
+                        return answer
+                # serve 경로가 실패하면 원인을 남기고 CLI 실행으로 폴백한다.
+                print(f"kilo serve failed, falling back to CLI: {error}", file=sys.stderr)
+        try:
+            return self._cli_complete(request, timeout_seconds)
+        except RuntimeError as error:
+            if not (can_fallback and _is_model_missing_error(error)):
+                raise
+            answer = self._cli_complete(request, timeout_seconds, KILO_DEFAULT_MODEL)
+            self._mark_fallback(request)
+            return answer
+
+    def stream(self, request, timeout_seconds):
+        configured = request.route.model or KILO_DEFAULT_MODEL
+        can_fallback = configured != KILO_DEFAULT_MODEL
+        if self.executable is None:
+            # (모델, 폴백 표시 여부) 순서대로 serve를 시도한다.
+            attempts = [(None, False)]
+            if can_fallback:
+                attempts.append((KILO_DEFAULT_MODEL, True))
+            for model, is_fallback in attempts:
+                yielded = False
+                try:
+                    for chunk in self._serve_stream(request, timeout_seconds, model):
+                        yielded = True
+                        yield chunk
+                    if is_fallback:
+                        self._mark_fallback(request)
+                    return
+                except TimeoutError:
+                    raise
+                except Exception as error:
+                    if yielded:
+                        raise  # 일부를 보낸 뒤 폴백하면 답이 중복된다.
+                    if is_fallback:
+                        print(
+                            f"kilo serve fallback failed, falling back to CLI: {error}",
+                            file=sys.stderr,
+                        )
+                        chunks = self._cli_stream_chunks(
+                            request, timeout_seconds, KILO_DEFAULT_MODEL
+                        )
+                        self._mark_fallback(request)
+                        yield from chunks
+                        return
+                    if not (can_fallback and _is_model_missing_error(error)):
+                        print(
+                            f"kilo serve failed, falling back to CLI: {error}",
+                            file=sys.stderr,
+                        )
+                        break
+                    # 모델 없음이면 다음 시도에서 기본 무료 모델로 재시도한다.
+        try:
+            chunks = self._cli_stream_chunks(request, timeout_seconds)
+        except RuntimeError as error:
+            if not (can_fallback and _is_model_missing_error(error)):
+                raise
+            chunks = self._cli_stream_chunks(
+                request, timeout_seconds, KILO_DEFAULT_MODEL
+            )
+            self._mark_fallback(request)
+        yield from chunks
+
+
+FREEBUFF_DEFAULT_MODEL = "freebuff-deepseek-v4-flash"
+
+
+class FreebuffAdapter(FallbackTracker):
+    """Freebuff-OWUI 브리지(OpenAI 호환 endpoint)를 HTTP로 부른다.
+
+    브리지는 Freebuff CLI를 PTY로 구동하고 대화 파일을 읽어 답한다.
+    채팅마다 x-openwebui-chat-id 헤더로 프로젝트 폴더를 바인딩해야 하며,
+    첫 바인딩은 모델 freebuff-new에 폴더 경로를 보내는 방식이다.
+    세션 식별자는 브리지 채팅 ID이고, 재사용 판정은 다른 어댑터와
+    같은 직전 이력 해시 검증을 따른다. 작업 폴더는 설정 매핑만 쓰며
+    요청에서 경로를 받지 않는다. 브리지 안에서 Freebuff는 승인 없이
+    작업하므로 바인딩 폴더가 곧 권한 범위다.
+    """
+
+    def __init__(self, opener=None):
+        super().__init__()
+        self.sessions = SessionStore()
+        self._opener = opener or urllib.request.urlopen
+
+    def _post(self, route, chat_id, body, timeout_seconds):
+        request = urllib.request.Request(
+            f"{route.bridge_url}/v1/chat/completions",
+            data=json.dumps(body, ensure_ascii=False).encode("utf-8"),
+            method="POST",
+            headers={
+                "Content-Type": "application/json",
+                "x-openwebui-chat-id": chat_id,
+                **(
+                    {"Authorization": f"Bearer {route.bridge_api_key}"}
+                    if route.bridge_api_key
+                    else {}
+                ),
+            },
+        )
+        return self._opener(request, timeout=timeout_seconds)
+
+    def _bind(self, route, chat_id, timeout_seconds):
+        body = {
+            "model": "freebuff-new",
+            "messages": [{"role": "user", "content": route.working_directory}],
+            "stream": False,
+        }
+        with self._post(route, chat_id, body, timeout_seconds) as response:
+            response.read()
+
+    @staticmethod
+    def _body(request, stream, model=None):
+        return {
+            "model": model or request.route.model or FREEBUFF_DEFAULT_MODEL,
+            "messages": request.messages,
+            "stream": stream,
+        }
+
+    @staticmethod
+    def _bridge_error(error):
+        detail = ""
+        try:
+            payload = json.loads(error.read().decode("utf-8", "replace"))
+            bridge_error = payload.get("error", {})
+            if isinstance(bridge_error, dict):
+                detail = " ".join(
+                    str(bridge_error.get(key, ""))
+                    for key in ("code", "message")
+                ).strip()
+            else:
+                detail = str(bridge_error)
+        except Exception:
+            pass
+        return detail
+
+    def _fallback_model(self, route, configured, timeout_seconds):
+        # 브리지 모델 목록에서 살아 있는 모델을 골라 재시도한다.
+        request = urllib.request.Request(
+            f"{route.bridge_url}/v1/models",
+            method="GET",
+            headers={
+                **(
+                    {"Authorization": f"Bearer {route.bridge_api_key}"}
+                    if route.bridge_api_key
+                    else {}
+                ),
+            },
+        )
+        try:
+            with self._opener(request, timeout=timeout_seconds) as response:
+                payload = json.loads(response.read().decode("utf-8", "replace"))
+            model_ids = [
+                item.get("id")
+                for item in payload.get("data", [])
+                if isinstance(item, dict) and isinstance(item.get("id"), str)
+            ]
+        except Exception:
+            model_ids = []
+        candidates = [
+            model_id
+            for model_id in model_ids
+            if model_id not in (configured, "freebuff-new")
+        ]
+        if FREEBUFF_DEFAULT_MODEL in candidates:
+            return FREEBUFF_DEFAULT_MODEL
+        if candidates:
+            return candidates[0]
+        if configured != FREEBUFF_DEFAULT_MODEL:
+            return FREEBUFF_DEFAULT_MODEL
+        return None
+
+    def _open_chat(self, request, stream, timeout_seconds, model=None, force_new=False):
+        if not request.route.enabled:
+            raise RuntimeError("The Freebuff model is not enabled in local configuration.")
+        chat_id = None if force_new else self.sessions.lookup(request)
+        reused = chat_id is not None
+        if not reused:
+            chat_id = f"relay-{uuid.uuid4().hex}"
+            try:
+                self._bind(request.route, chat_id, timeout_seconds)
+            except (urllib.error.URLError, OSError) as error:
+                print(f"freebuff bridge unreachable: {error}", file=sys.stderr)
+                raise RuntimeError("Freebuff bridge is unreachable.") from error
+        try:
+            return chat_id, self._post(
+                request.route, chat_id, self._body(request, stream, model), timeout_seconds
+            )
+        except urllib.error.HTTPError as error:
+            code = self._bridge_error(error)
+            if not (reused and code == "chat_unbound"):
+                raise RuntimeError(
+                    f"Freebuff bridge returned HTTP {error.code} ({code or 'no code'})."
+                ) from error
+            # 브리지 바인딩이 사라졌으면 같은 채팅 ID로 다시 바인딩해 한 번 더 시도한다.
+            self._bind(request.route, chat_id, timeout_seconds)
+            return chat_id, self._post(
+                request.route, chat_id, self._body(request, stream, model), timeout_seconds
+            )
+        except (urllib.error.URLError, OSError) as error:
+            print(f"freebuff bridge unreachable: {error}", file=sys.stderr)
+            raise RuntimeError("Freebuff bridge is unreachable.") from error
+
+    def _open_with_fallback(self, request, stream, timeout_seconds):
+        try:
+            return self._open_chat(request, stream, timeout_seconds)
+        except RuntimeError as error:
+            if not _is_model_missing_error(error):
+                raise
+            configured = request.route.model or FREEBUFF_DEFAULT_MODEL
+            fallback = self._fallback_model(
+                request.route, configured, timeout_seconds
+            )
+            if not fallback or fallback == configured:
+                raise
+            # 모델이 사라졌으면 새 채팅으로 전체 이력을 다시 보낸다.
+            self.sessions.clear(request)
+            chat_id, response = self._open_chat(
+                request, stream, timeout_seconds, model=fallback, force_new=True
+            )
+            self._mark_fallback(request)
+            return chat_id, response
+
+    def complete(self, request, timeout_seconds):
+        chat_id, response = self._open_with_fallback(request, False, timeout_seconds)
+        with response:
+            payload = json.loads(response.read().decode("utf-8", "replace"))
+        choices = payload.get("choices") or []
+        content = ""
+        if choices and isinstance(choices[0], dict):
+            content = (choices[0].get("message") or {}).get("content") or ""
+        if not isinstance(content, str) or not content:
+            raise RuntimeError("Freebuff bridge returned no text content.")
+        self.sessions.save(request, chat_id, content)
+        return content
+
+    def stream(self, request, timeout_seconds):
+        chat_id, response = self._open_with_fallback(request, True, timeout_seconds)
+        answer_parts = []
+        deadline = time.time() + timeout_seconds
+        with response:
+            for raw_line in response:
+                if time.time() > deadline:
+                    raise TimeoutError("Freebuff bridge exceeded the configured request timeout.")
+                line = raw_line.decode("utf-8", "replace").strip()
+                if not line.startswith("data:"):
+                    continue
+                data = line[5:].strip()
+                if data == "[DONE]":
+                    break
+                try:
+                    chunk = json.loads(data)
+                except json.JSONDecodeError:
+                    continue
+                choices = chunk.get("choices") or []
+                if not choices or not isinstance(choices[0], dict):
+                    continue
+                delta = choices[0].get("delta") or {}
+                content = delta.get("content")
+                if isinstance(content, str) and content:
+                    answer_parts.append(content)
+                    yield content
+        if not answer_parts:
+            raise RuntimeError("Freebuff bridge returned no text deltas.")
+        self.sessions.save(request, chat_id, "".join(answer_parts))
 
 
 def create_server(config, adapters, usage_logger=None):
@@ -856,7 +1570,12 @@ def create_server(config, adapters, usage_logger=None):
             }
             self._send_json(200, payload)
             if usage_logger is not None:
-                usage_logger.record(request.model, int((time.monotonic() - started) * 1000), "success")
+                result = (
+                    "success_fallback"
+                    if getattr(adapter, "consume_fallback", lambda _request: False)(request)
+                    else "success"
+                )
+                usage_logger.record(request.model, int((time.monotonic() - started) * 1000), result)
 
         def _stream_response(self, adapter, request, started):
             stream_id = f"chatcmpl-{uuid.uuid4().hex}"
@@ -923,7 +1642,12 @@ def create_server(config, adapters, usage_logger=None):
                     usage_logger.record(request.model, int((time.monotonic() - started) * 1000), "agent_failure")
                 return
             if usage_logger is not None:
-                usage_logger.record(request.model, int((time.monotonic() - started) * 1000), "success")
+                result = (
+                    "success_fallback"
+                    if getattr(adapter, "consume_fallback", lambda _request: False)(request)
+                    else "success"
+                )
+                usage_logger.record(request.model, int((time.monotonic() - started) * 1000), result)
 
     return MiddlewareServer((config.host, config.port), Handler)
 
@@ -937,7 +1661,7 @@ def main():
         config_path, config, generated_token = load_config(arguments.config)
         server = create_server(
             config,
-            adapters={"junie": JunieAdapter(), "kilo": KiloAdapter()},
+            adapters={"junie": JunieAdapter(), "kilo": KiloAdapter(), "freebuff": FreebuffAdapter()},
             usage_logger=UsageLogger(config.usage_log),
         )
     except (OSError, RuntimeError, ValueError) as error:
