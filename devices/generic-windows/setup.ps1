@@ -1,7 +1,7 @@
 # silent_sdk generic-windows setup (for borrowed PCs: per-user install, no admin needed)
 #   irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/generic-windows/setup.ps1 | iex
 # ASCII-only so it works both via `irm | iex` and `-File` on Windows PowerShell 5.1.
-# Every step runs with -UserScope (no elevation); run it as the user who will use the tools.
+# Steps adapt to the available rights (admin-only features skip without them); run it as the user who will use the tools.
 # Cleanup: .\setup.ps1 -Cleanup [-DryRun] [-Force]
 
 param(
@@ -11,6 +11,22 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+
+# Disable console QuickEdit: clicking/selecting text in the console pauses it,
+# and any process writing output (curl progress bar, installers) then blocks
+# until Enter is pressed, which looks like an infinite wait at 100%.
+try {
+    $sig = '[DllImport("kernel32.dll")] public static extern bool GetConsoleMode(IntPtr h, out uint m);' +
+           '[DllImport("kernel32.dll")] public static extern bool SetConsoleMode(IntPtr h, uint m);' +
+           '[DllImport("kernel32.dll")] public static extern IntPtr GetStdHandle(int n);'
+    $k = Add-Type -MemberDefinition $sig -Name ConsoleMode -Namespace SilentSdk -PassThru
+    $handle = $k::GetStdHandle(-10)
+    $mode = 0
+    if ($k::GetConsoleMode($handle, [ref]$mode)) {
+        # Clear ENABLE_QUICK_EDIT_MODE (0x40), keep ENABLE_EXTENDED_FLAGS (0x80)
+        [void]$k::SetConsoleMode($handle, ($mode -band -bnot 0x40) -bor 0x80)
+    }
+} catch { Write-Warning "Could not disable console QuickEdit: $($_.Exception.Message)" }
 $repo = 'https://github.com/s1len7/silent_sdk'
 $dir  = "$HOME\silent_sdk"
 
@@ -131,6 +147,13 @@ if ($Cleanup) {
         }
     }
 
+    # Remove the GitHub keys the openssh step imported, so access does not outlive the setup
+    $openssh = "$dir\devices\generic-windows\scripts\setup-openssh-server.ps1"
+    if (Test-Path $openssh) {
+        try { & $openssh -Cleanup | Out-Host }
+        catch { Write-Warning "Could not remove imported GitHub keys: $($_.Exception.Message)" }
+    }
+
     # If we are running from inside the repo, use wrapper to self-delete
     $scriptPath = $MyInvocation.MyCommand.Definition
     if ($scriptPath -and $scriptPath -like "$dir\*") {
@@ -190,7 +213,7 @@ try {
         $gitCmd = Get-Command git -ErrorAction SilentlyContinue
         if (-not $gitCmd) {
             $gitSetup = Invoke-RestMethod 'https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/generic-windows/scripts/setup-git.ps1' -UseBasicParsing
-            & ([scriptblock]::Create($gitSetup)) -UserScope | Out-Host
+            & ([scriptblock]::Create($gitSetup)) | Out-Host
             $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User')
             $git = "$env:LOCALAPPDATA\Programs\Git\cmd\git.exe"
             if (-not (Test-Path $git)) { throw "git not found after install: $git" }
@@ -240,12 +263,18 @@ $logDir = Start-SetupLog $dir 'generic-windows' $stamp $bootstrapLog
 
 $d = "$dir\devices\generic-windows\scripts"
 $results = @()
+$results += Invoke-Step 'rdp'      { & "$d\setup-rdp.ps1" }
+$results += Invoke-Step 'openssh'  { & "$d\setup-openssh-server.ps1" }
+$results += Invoke-Step 'time-sync' { & "$d\setup-time-sync.ps1" }
+$results += Invoke-Step 'desktop-icons' { & "$d\setup-desktop-icons.ps1" }
+$results += Invoke-Step 'explorer-startup' { & "$d\setup-explorer-startup.ps1" }
+$results += Invoke-Step 'hidden-files' { & "$d\setup-show-hidden-files.ps1" }
+$results += Invoke-Step 'file-extensions' { & "$d\setup-show-file-extensions.ps1" }
 $results += Invoke-Step 'git'      { & "$d\setup-git.ps1" }
 $results += Invoke-Step 'vscode'   { & "$d\setup-vscode.ps1" }
-$results += Invoke-Step 'vscode-extensions' { & "$d\setup-vscode-extensions.ps1" }
 $results += Invoke-Step 'vscode-settings' { & "$d\setup-vscode-settings.ps1" }
 # Node.js first (user-scope zip install, no admin), then OpenCode which needs npm
-$results += Invoke-Step 'nodejs'   { & "$d\setup-nodejs.ps1" -UserScope }
+$results += Invoke-Step 'nodejs'   { & "$d\setup-nodejs.ps1" }
 $results += Invoke-Step 'opencode' { & "$d\setup-opencode.ps1" }
 
 Write-SetupSummary $results $logDir

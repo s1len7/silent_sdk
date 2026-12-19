@@ -1,0 +1,146 @@
+# Enable the OpenSSH server (sshd, TCP 22) and register the owner's GitHub
+# public keys so the desktop can log in without a password. No key is stored
+# in this repo: keys are fetched at setup time from
+# https://github.com/s1len7.keys (public, no login needed) and only Ed25519
+# keys are accepted. Imported lines carry a "github:s1len7" tag so a rerun can
+# sync them (rotated or revoked keys follow GitHub) and -Cleanup can remove
+# exactly those lines without touching manually added keys.
+# Installing the server needs admin rights: a non-admin account ends as SKIP,
+# an admin account running unelevated (UAC) relaunches this script elevated once.
+param([switch]$ElevatedRetry, [switch]$Cleanup)
+
+$ErrorActionPreference = 'Stop'
+$githubUser = 's1len7'
+$keyTag = "github:$githubUser"
+$keysFile = "$env:ProgramData\ssh\administrators_authorized_keys"
+
+function Skip-Step($reason) {
+    Write-Host "OpenSSH server setup skipped: $reason"
+    $global:SetupStepSkipped = $true
+}
+
+$identity = [Security.Principal.WindowsIdentity]::GetCurrent()
+$principal = New-Object Security.Principal.WindowsPrincipal($identity)
+if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
+    $canElevate = $false
+    try {
+        $admins = Get-LocalGroupMember -SID 'S-1-5-32-544' -ErrorAction Stop
+        $canElevate = [bool]($admins | Where-Object { $_.Name -eq $identity.Name })
+    } catch {
+        Write-Host "Could not list Administrators group: $($_.Exception.Message)"
+    }
+    if (-not $canElevate -or $ElevatedRetry) {
+        Skip-Step "no admin rights for $($identity.Name)"
+        return
+    }
+    Write-Host 'OpenSSH server setup needs admin rights, relaunching elevated (UAC prompt)'
+    $argList = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$PSCommandPath`"", '-ElevatedRetry')
+    if ($Cleanup) { $argList += '-Cleanup' }
+    try {
+        $proc = Start-Process powershell -Verb RunAs -Wait -PassThru -ArgumentList $argList
+    } catch {
+        Skip-Step "elevation was declined or failed: $($_.Exception.Message)"
+        return
+    }
+    if ($proc.ExitCode -ne 0) { throw "Elevated OpenSSH server setup failed: exit code $($proc.ExitCode)" }
+    Write-Host 'OpenSSH server setup done in the elevated window'
+    return
+}
+
+function Read-KeyFile {
+    if (Test-Path $keysFile) { @(Get-Content $keysFile | Where-Object { $_ -match '\S' }) } else { @() }
+}
+
+function Write-KeyFile($lines) {
+    New-Item -ItemType Directory -Force (Split-Path $keysFile) | Out-Null
+    if ($lines.Count -gt 0) {
+        Set-Content -Path $keysFile -Value $lines -Encoding ASCII
+    } elseif (Test-Path $keysFile) {
+        Remove-Item $keysFile -Force
+        return
+    }
+    # sshd refuses the file unless only Administrators and SYSTEM can read it
+    & icacls.exe $keysFile /inheritance:r /grant 'Administrators:F' /grant 'SYSTEM:F' | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw "icacls failed on $keysFile`: exit code $LASTEXITCODE" }
+}
+
+if ($Cleanup) {
+    $kept = @(Read-KeyFile | Where-Object { $_ -notmatch "\s$([regex]::Escape($keyTag))\s*$" })
+    if ($kept.Count -eq @(Read-KeyFile).Count) {
+        Write-Host "No imported GitHub keys to remove from $keysFile"
+        return
+    }
+    Write-KeyFile $kept
+    Write-Host "Removed imported GitHub keys ($keyTag) from $keysFile"
+    return
+}
+
+# Fetch keys first so the already-done check below can include them
+$fetched = $null
+try {
+    [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+    $raw = Invoke-RestMethod "https://github.com/$githubUser.keys" -UseBasicParsing -TimeoutSec 15
+    $fetched = @($raw -split "`r?`n" | Where-Object { $_ -match '^ssh-ed25519\s+\S+' } |
+        ForEach-Object { (($_ -split '\s+')[0..1] -join ' ') + " $keyTag" })
+    if ($fetched.Count -eq 0) { throw "no Ed25519 keys at https://github.com/$githubUser.keys" }
+} catch {
+    Write-Warning "Could not fetch GitHub keys, server will be set up without key registration: $($_.Exception.Message)"
+}
+
+$capability = Get-WindowsCapability -Online -Name 'OpenSSH.Server*' | Select-Object -First 1
+$service = Get-Service sshd -ErrorAction SilentlyContinue
+$rule = Get-NetFirewallRule -Name 'OpenSSH-Server-In-TCP' -ErrorAction SilentlyContinue
+$shellKey = 'HKLM:\SOFTWARE\OpenSSH'
+$powerShell = "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe"
+$shellOk = (Test-Path $shellKey) -and
+    ((Get-ItemProperty $shellKey -ErrorAction SilentlyContinue).DefaultShell -eq $powerShell)
+$existing = Read-KeyFile
+$imported = @($existing | Where-Object { $_ -match "\s$([regex]::Escape($keyTag))\s*$" })
+$keysOk = $null -ne $fetched -and
+    (@(Compare-Object $imported $fetched).Count -eq 0)
+$aclOk = $false
+if (Test-Path $keysFile) {
+    $allowed = @('S-1-5-32-544', 'S-1-5-18')  # Administrators, SYSTEM
+    $aclOk = -not @((Get-Acl $keysFile).Access | Where-Object {
+        $_.IdentityReference.Translate([Security.Principal.SecurityIdentifier]).Value -notin $allowed
+    })
+}
+
+$done = $capability.State -eq 'Installed' -and
+    $service.Status -eq 'Running' -and $service.StartType -eq 'Automatic' -and
+    $rule.Enabled -eq 'True' -and $shellOk -and $keysOk -and $aclOk
+if ($done) {
+    Skip-Step 'OpenSSH server is already enabled and GitHub keys are registered'
+    return
+}
+
+if ($capability.State -ne 'Installed') {
+    Write-Host "Installing OpenSSH server capability $($capability.Name) (downloads from Windows Update)"
+    Add-WindowsCapability -Online -Name $capability.Name | Out-Null
+}
+
+Set-Service sshd -StartupType Automatic
+if ((Get-Service sshd).Status -ne 'Running') { Start-Service sshd }
+
+if (-not $rule) {
+    New-NetFirewallRule -Name 'OpenSSH-Server-In-TCP' -DisplayName 'OpenSSH Server (sshd)' `
+        -Enabled True -Direction Inbound -Protocol TCP -Action Allow -LocalPort 22 | Out-Null
+} elseif ($rule.Enabled -ne 'True') {
+    Enable-NetFirewallRule -Name 'OpenSSH-Server-In-TCP'
+}
+
+if (-not $shellOk) {
+    New-Item $shellKey -Force | Out-Null
+    Set-ItemProperty -Path $shellKey -Name DefaultShell -Value $powerShell -Type String
+}
+
+if ($null -ne $fetched -and (-not $keysOk -or -not $aclOk)) {
+    $kept = @($existing | Where-Object { $_ -notmatch "\s$([regex]::Escape($keyTag))\s*$" })
+    Write-KeyFile @($kept + $fetched)
+    Write-Host "Registered $($fetched.Count) GitHub Ed25519 key(s) from https://github.com/$githubUser.keys"
+}
+
+$addresses = @(Get-NetIPAddress -AddressFamily IPv4 -ErrorAction SilentlyContinue |
+    Where-Object { $_.IPAddress -notlike '127.*' -and $_.IPAddress -notlike '169.254.*' } |
+    Select-Object -ExpandProperty IPAddress)
+Write-Host "OpenSSH server enabled (port 22): host=$env:COMPUTERNAME user=$($identity.Name) address=$($addresses -join ',')"
