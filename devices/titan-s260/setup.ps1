@@ -114,6 +114,9 @@ $results += Invoke-Step 'sysinternals'   { & "$w\setup-sysinternals.ps1" }
 $results += Invoke-Step 'autologon'      { & "$w\setup-autologon.ps1" }
 $results += Invoke-Step 'performance'    { & "$t\setup-performance.ps1" }
 $results += Invoke-Step 'desktop-icons'  { & "$w\setup-desktop-icons.ps1" }
+$results += Invoke-Step 'explorer-startup' { & "$w\setup-explorer-startup.ps1" }
+$results += Invoke-Step 'hidden-files'   { & "$w\setup-show-hidden-files.ps1" }
+$results += Invoke-Step 'file-extensions' { & "$w\setup-show-file-extensions.ps1" }
 $results += Invoke-Step 'touch-keyboard' { & "$t\setup-touch-keyboard.ps1" }
 
 Write-SetupSummary $results $logDir

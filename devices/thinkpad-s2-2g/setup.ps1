@@ -104,6 +104,9 @@ $results += Invoke-Step 'windows-update' { & "$w\setup-windows-update.ps1" }
 $results += Invoke-Step 'rdp'            { & "$w\setup-rdp.ps1" }
 $results += Invoke-Step 'power'          { & "$t\setup-power.ps1" }
 $results += Invoke-Step 'chrome'         { & "$w\setup-chrome.ps1" }
+$results += Invoke-Step 'explorer-startup' { & "$w\setup-explorer-startup.ps1" }
+$results += Invoke-Step 'hidden-files'   { & "$w\setup-show-hidden-files.ps1" }
+$results += Invoke-Step 'file-extensions' { & "$w\setup-show-file-extensions.ps1" }
 $results += Invoke-Step 'powertoys'      { & "$w\setup-powertoys.ps1" }
 $results += Invoke-Step 'winget'         { & "$g\setup-winget.ps1" }
 # After winget, which installs it
