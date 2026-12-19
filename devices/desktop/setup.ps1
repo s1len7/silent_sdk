@@ -94,6 +94,8 @@ $g = "$dir\devices\generic-windows\scripts"
 $results = @()
 # Hostname first: it asks for the new name, so the rest runs without waiting for input
 $results += Invoke-Step 'hostname'     { & "$s\setup-hostname.ps1" -Default 'silent-desktop' }
+# Time sync after hostname and before updates: a correct clock is needed for TLS, updates and sign-in
+$results += Invoke-Step 'time-sync'      { & "$s\setup-time-sync.ps1" }
 # Windows updates early, so the following installers run on an up-to-date system
 $results += Invoke-Step 'windows-update' { & "$s\setup-windows-update.ps1" }
 # RDP right after: no download, so remote access is available early
