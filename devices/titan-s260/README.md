@@ -50,6 +50,13 @@ irm https://get.activated.win | iex
   - 다시 실행 시: 고른 hostname이 지금 hostname과 같거나, 변경 후 재부팅 대기 중이면 건너뜀
 
 
+### 시간 동기화
+
+- Setup: [desktop/scripts/setup-time-sync.ps1](../desktop/scripts/setup-time-sync.ps1) (Windows 시간 서비스(W32Time)로 인터넷 시간 서버(`time.windows.com`)와 동기화, 즉시 다시 동기화)
+  - 다시 실행 시: 서비스가 실행 중이고 자동 시작, NTP 방식, 시간 서버 설정, NTP 클라이언트가 모두 켜져 있고 최근 24시간 안에 동기화 기록이 있으면 건너뜀. 빠진 설정만 복구하고 다시 동기화
+  - 관리자 권한 없이 실행하면 현재 상태만 출력하고 건너뜀
+
+
 ### Windows 업데이트
 
 - Setup: [desktop/scripts/setup-windows-update.ps1](../desktop/scripts/setup-windows-update.ps1) (드라이버 포함 모든 업데이트 설치, Windows 내장 업데이트 API 사용)

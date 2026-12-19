@@ -100,6 +100,8 @@ $results += Invoke-Step 'activation' {
     if ($LASTEXITCODE -ne 0) { throw "Activation failed: exit code $LASTEXITCODE" }
 }
 $results += Invoke-Step 'hostname'       { & "$w\setup-hostname.ps1" -Default 'titan-s260' }
+# Time sync after hostname and before updates: a correct clock is needed for TLS, updates and sign-in
+$results += Invoke-Step 'time-sync'      { & "$w\setup-time-sync.ps1" }
 # Windows updates early, so the following installers run on an up-to-date system
 $results += Invoke-Step 'windows-update' { & "$w\setup-windows-update.ps1" }
 # $results += Invoke-Step 'zoomit'       { & "$w\setup-zoomit.ps1" }  # PowerToys includes ZoomIt
