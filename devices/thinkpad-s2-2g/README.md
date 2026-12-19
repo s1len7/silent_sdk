@@ -42,7 +42,7 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/thinkpad-s2
 
 ### 시간 동기화
 
-- Setup: [desktop/scripts/setup-time-sync.ps1](../desktop/scripts/setup-time-sync.ps1) (Windows 시간 서비스(W32Time)로 인터넷 시간 서버(`time.windows.com`)와 동기화, 즉시 다시 동기화)
+- Setup: [generic-windows/scripts/setup-time-sync.ps1](../generic-windows/scripts/setup-time-sync.ps1) (Windows 시간 서비스(W32Time)로 인터넷 시간 서버(`time.windows.com`)와 동기화, 즉시 다시 동기화)
   - 다시 실행 시: 서비스가 실행 중이고 자동 시작, NTP 방식, 시간 서버 설정, NTP 클라이언트가 모두 켜져 있고 최근 24시간 안에 동기화 기록이 있으면 건너뜀. 빠진 설정만 복구하고 다시 동기화
   - 관리자 권한 없이 실행하면 현재 상태만 출력하고 건너뜀
 
@@ -55,7 +55,7 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/thinkpad-s2
 
 ### 원격 데스크톱 켬
 
-- Setup: [desktop/scripts/setup-rdp.ps1](../desktop/scripts/setup-rdp.ps1) (원격 데스크톱 켬, NLA 사용, 방화벽 3389 허용)
+- Setup: [generic-windows/scripts/setup-rdp.ps1](../generic-windows/scripts/setup-rdp.ps1) (원격 데스크톱 켬, NLA 사용, 방화벽 3389 허용)
   - 다시 실행 시: 원격 데스크톱 허용, NLA, 방화벽 규칙이 모두 켜져 있으면 건너뜀
 
 
@@ -82,21 +82,21 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/thinkpad-s2
 
 ### 탐색기 시작 위치
 
-- Setup: [desktop/scripts/setup-explorer-startup.ps1](../desktop/scripts/setup-explorer-startup.ps1) (탐색기 시작 위치를 내 PC/이 PC로 설정. 현재 사용자 HKCU만 변경해 관리자 권한 없이 동작하지만 전체 Setup은 관리자로 실행됨. 적용 후 탐색기 자동 재시작, 열린 탐색기 창은 닫힘)
+- Setup: [generic-windows/scripts/setup-explorer-startup.ps1](../generic-windows/scripts/setup-explorer-startup.ps1) (탐색기 시작 위치를 내 PC/이 PC로 설정. 현재 사용자 HKCU만 변경해 관리자 권한 없이 동작하지만 전체 Setup은 관리자로 실행됨. 적용 후 탐색기 자동 재시작, 열린 탐색기 창은 닫힘)
   - 변경 전 값은 로그에 남기고 백업은 하지 않음
   - 다시 실행 시: `LaunchTo`가 1이면 건너뜀
 
 
 ### 숨김 파일 및 폴더 표시
 
-- Setup: [desktop/scripts/setup-show-hidden-files.ps1](../desktop/scripts/setup-show-hidden-files.ps1) (숨김 파일·폴더 표시. 현재 사용자 HKCU만 변경해 관리자 권한 없이 동작하지만 전체 Setup은 관리자로 실행됨. 적용 후 탐색기 자동 재시작, 열린 탐색기 창은 닫힘)
+- Setup: [generic-windows/scripts/setup-show-hidden-files.ps1](../generic-windows/scripts/setup-show-hidden-files.ps1) (숨김 파일·폴더 표시. 현재 사용자 HKCU만 변경해 관리자 권한 없이 동작하지만 전체 Setup은 관리자로 실행됨. 적용 후 탐색기 자동 재시작, 열린 탐색기 창은 닫힘)
   - 변경 전 값은 로그에 남기고 백업은 하지 않음
   - 다시 실행 시: `HideFileEx`가 0이면 건너뜀
 
 
 ### 알려진 파일 형식 확장명 표시
 
-- Setup: [desktop/scripts/setup-show-file-extensions.ps1](../desktop/scripts/setup-show-file-extensions.ps1) (알려진 파일 형식의 확장명 표시. 현재 사용자 HKCU만 변경해 관리자 권한 없이 동작하지만 전체 Setup은 관리자로 실행됨. 적용 후 탐색기 자동 재시작, 열린 탐색기 창은 닫힘)
+- Setup: [generic-windows/scripts/setup-show-file-extensions.ps1](../generic-windows/scripts/setup-show-file-extensions.ps1) (알려진 파일 형식의 확장명 표시. 현재 사용자 HKCU만 변경해 관리자 권한 없이 동작하지만 전체 Setup은 관리자로 실행됨. 적용 후 탐색기 자동 재시작, 열린 탐색기 창은 닫힘)
   - 변경 전 값은 로그에 남기고 백업은 하지 않음
   - 다시 실행 시: `HideFileExt`가 0이면 건너뜀
 

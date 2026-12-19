@@ -101,7 +101,7 @@ $results += Invoke-Step 'activation' {
 }
 $results += Invoke-Step 'hostname'       { & "$w\setup-hostname.ps1" -Default 'titan-s260' }
 # Time sync after hostname and before updates: a correct clock is needed for TLS, updates and sign-in
-$results += Invoke-Step 'time-sync'      { & "$w\setup-time-sync.ps1" }
+$results += Invoke-Step 'time-sync'      { & "$g\setup-time-sync.ps1" }
 # Windows updates early, so the following installers run on an up-to-date system
 $results += Invoke-Step 'windows-update' { & "$w\setup-windows-update.ps1" }
 # $results += Invoke-Step 'zoomit'       { & "$w\setup-zoomit.ps1" }  # PowerToys includes ZoomIt
@@ -113,10 +113,10 @@ $results += Invoke-Step 'sysinternals'   { & "$w\setup-sysinternals.ps1" }
 # Autologon right after Sysinternals, which provides Autologon64.exe; asks for the account password
 $results += Invoke-Step 'autologon'      { & "$w\setup-autologon.ps1" }
 $results += Invoke-Step 'performance'    { & "$t\setup-performance.ps1" }
-$results += Invoke-Step 'desktop-icons'  { & "$w\setup-desktop-icons.ps1" }
-$results += Invoke-Step 'explorer-startup' { & "$w\setup-explorer-startup.ps1" }
-$results += Invoke-Step 'hidden-files'   { & "$w\setup-show-hidden-files.ps1" }
-$results += Invoke-Step 'file-extensions' { & "$w\setup-show-file-extensions.ps1" }
+$results += Invoke-Step 'desktop-icons'  { & "$g\setup-desktop-icons.ps1" }
+$results += Invoke-Step 'explorer-startup' { & "$g\setup-explorer-startup.ps1" }
+$results += Invoke-Step 'hidden-files'   { & "$g\setup-show-hidden-files.ps1" }
+$results += Invoke-Step 'file-extensions' { & "$g\setup-show-file-extensions.ps1" }
 $results += Invoke-Step 'high-performance' { & "$w\setup-high-performance.ps1" }
 $results += Invoke-Step 'visual-effects'  { & "$w\setup-visual-effects.ps1" }
 $results += Invoke-Step 'touch-keyboard' { & "$t\setup-touch-keyboard.ps1" }

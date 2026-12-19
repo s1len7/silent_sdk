@@ -25,7 +25,13 @@ function Get-MissingPackages {
 if (Test-Path $python) {
     $missing = Get-MissingPackages
     if (-not $missing) {
-        # Python itself is not upgraded here
+        # Python itself is not upgraded here. It is deliberately not on PATH,
+        # so the py launcher is the entry point; warn when it is missing.
+        $launcher = "$env:LOCALAPPDATA\Programs\Python\Launcher\py.exe", "$env:WINDIR\py.exe" |
+            Where-Object { Test-Path $_ } | Select-Object -First 1
+        if (-not $launcher) {
+            Write-Warning "Python $minor is installed but the py launcher is missing; run it by full path: $python"
+        }
         Write-Host "Python $minor and all packages are already installed, skipped: $dir"
         $global:SetupStepSkipped = $true
         return

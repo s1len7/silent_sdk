@@ -1,17 +1,22 @@
 # Setup Node.js 22 or newer for the Bitwarden CLI and the npm-based agents and
 # add-ons. Windows common script: desktop, generic-windows, thinkpad-s2-2g and
 # titan-s260 all run this step before anything that needs npm.
-# Without -UserScope: winget OpenJS.NodeJS machine-wide install (needs admin;
-# setup-winget.ps1 runs before this step and installs winget when missing).
-# -UserScope: official win-x64 zip into %LOCALAPPDATA%\Programs\nodejs and the
-# user PATH only (no admin; generic-windows on borrowed PCs).
+# Elevated sessions get the winget OpenJS.NodeJS machine-wide install
+# (setup-winget.ps1 runs before this step and installs winget when missing).
+# Unelevated sessions get the official win-x64 zip into
+# %LOCALAPPDATA%\Programs\nodejs and the user PATH only, so borrowed PCs
+# without admin rights still work (Windows 10/11).
 # Docs: https://nodejs.org/
-param([switch]$UserScope)
 
 $ErrorActionPreference = 'Stop'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
 $logDir = if ($env:SILENT_SDK_LOG_DIR) { $env:SILENT_SDK_LOG_DIR } else { $env:TEMP }
+$identity = [Security.Principal.WindowsIdentity]::GetCurrent()
+$isElevated = (New-Object Security.Principal.WindowsPrincipal($identity)).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+$UserScope = -not $isElevated
+$os = Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion'
+Write-Host "Environment: $($os.ProductName) build $($os.CurrentBuild), admin session: $isElevated, install scope: $(if ($UserScope) { 'per-user' } else { 'machine-wide' })"
 New-Item -ItemType Directory -Force $logDir | Out-Null
 $nodeDir = if ($UserScope) { "$env:LOCALAPPDATA\Programs\nodejs" } else { "$env:ProgramFiles\nodejs" }
 $nodeExe = "$nodeDir\node.exe"

@@ -1,7 +1,11 @@
-# Show the classic desktop icons (This PC, user's files, Network, Control Panel, Recycle Bin) for the current user. Run as admin.
+# Show the classic desktop icons (This PC, user's files, Network, Control Panel, Recycle Bin) for the current user.
+# Shared by desktop, generic-windows and titan-s260 (Windows 10/11). HKCU only, no admin needed;
+# settings apply to the account running this script.
 # Same setting as Settings > Personalization > Themes > Desktop icon settings. Refresh the desktop (F5) or sign in again to see them.
 
 $ErrorActionPreference = 'Stop'
+$os = Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion'
+Write-Host "Environment: $($os.ProductName) build $($os.CurrentBuild), user: $env:USERNAME"
 
 # Desktop icon CLSIDs; value 0 under HideDesktopIcons\NewStartPanel means "show"
 $icons = [ordered]@{

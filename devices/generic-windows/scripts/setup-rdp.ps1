@@ -1,12 +1,47 @@
-# Enable Remote Desktop (RDP, TCP/UDP 3389) with Network Level Authentication and open the firewall. Run as admin.
-# Windows Home editions cannot host RDP, so this step is skipped there.
+# Enable Remote Desktop (RDP, TCP/UDP 3389) with Network Level Authentication and open the firewall.
+# Shared by desktop, generic-windows and thinkpad-s2-2g. Windows Home editions cannot host
+# RDP, and enabling it needs admin rights, so check both before touching the registry:
+# Home or a non-admin account ends as SKIP, an admin account running unelevated (UAC)
+# relaunches this script elevated once.
+param([switch]$ElevatedRetry)
 
 $ErrorActionPreference = 'Stop'
 
+function Skip-Step($reason) {
+    Write-Host "Remote Desktop setup skipped: $reason"
+    $global:SetupStepSkipped = $true
+}
+
 $edition = (Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion').EditionID
 if ($edition -like 'Core*') {
-    Write-Warning "Remote Desktop host is not supported on Windows Home ($edition), skipped"
-    $global:SetupStepSkipped = $true
+    Skip-Step "Remote Desktop host is not supported on Windows Home ($edition)"
+    return
+}
+
+$identity = [Security.Principal.WindowsIdentity]::GetCurrent()
+$principal = New-Object Security.Principal.WindowsPrincipal($identity)
+if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
+    $canElevate = $false
+    try {
+        $admins = Get-LocalGroupMember -SID 'S-1-5-32-544' -ErrorAction Stop
+        $canElevate = [bool]($admins | Where-Object { $_.Name -eq $identity.Name })
+    } catch {
+        Write-Host "Could not list Administrators group: $($_.Exception.Message)"
+    }
+    if (-not $canElevate -or $ElevatedRetry) {
+        Skip-Step "no admin rights for $($identity.Name)"
+        return
+    }
+    Write-Host 'Remote Desktop setup needs admin rights, relaunching elevated (UAC prompt)'
+    try {
+        $proc = Start-Process powershell -Verb RunAs -Wait -PassThru -ArgumentList @(
+            '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$PSCommandPath`"", '-ElevatedRetry')
+    } catch {
+        Skip-Step "elevation was declined or failed: $($_.Exception.Message)"
+        return
+    }
+    if ($proc.ExitCode -ne 0) { throw "Elevated Remote Desktop setup failed: exit code $($proc.ExitCode)" }
+    Write-Host 'Remote Desktop setup done in the elevated window'
     return
 }
 
@@ -16,8 +51,7 @@ $done = (Get-ItemProperty $ts).fDenyTSConnections -eq 0 -and
     (Get-ItemProperty "$ts\WinStations\RDP-Tcp").UserAuthentication -eq 1 -and
     -not (Get-NetFirewallRule -Group $group | Where-Object Enabled -ne 'True')
 if ($done) {
-    Write-Host 'Remote Desktop is already enabled, skipped'
-    $global:SetupStepSkipped = $true
+    Skip-Step 'Remote Desktop is already enabled'
     return
 }
 
@@ -26,4 +60,5 @@ Set-ItemProperty "$ts\WinStations\RDP-Tcp" UserAuthentication 1 -Type DWord
 
 # Built-in "Remote Desktop" rule group; the resource ID works on any display language
 Enable-NetFirewallRule -Group $group
+Start-Service TermService -ErrorAction SilentlyContinue
 Write-Host 'Remote Desktop enabled (port 3389)'

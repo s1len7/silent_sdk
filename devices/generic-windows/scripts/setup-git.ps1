@@ -1,14 +1,19 @@
 # Setup the latest Git for Windows (64-bit) from GitHub releases, then set the global commit identity and defaults.
-# -UserScope installs for the current user only (%LOCALAPPDATA%\Programs\Git, no admin needed).
-# Without -UserScope the machine-wide installer runs (needs admin; used by desktop/titan-s260/thinkpad-s2-2g);
-# generic-windows passes -UserScope so a borrowed PC needs no admin.
-param([switch]$UserScope)
+# Elevated sessions get the machine-wide install; unelevated sessions get the
+# per-user install (%LOCALAPPDATA%\Programs\Git, no admin needed), so borrowed
+# PCs without admin rights still work. Shared by desktop, generic-windows,
+# thinkpad-s2-2g and titan-s260 (Windows 10/11).
 
 $ErrorActionPreference = 'Stop'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
 # Installer logs go to the setup log folder (TEMP when run alone)
 $logDir = if ($env:SILENT_SDK_LOG_DIR) { $env:SILENT_SDK_LOG_DIR } else { $env:TEMP }
+$identity = [Security.Principal.WindowsIdentity]::GetCurrent()
+$isElevated = (New-Object Security.Principal.WindowsPrincipal($identity)).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+$UserScope = -not $isElevated
+$os = Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion'
+Write-Host "Environment: $($os.ProductName) build $($os.CurrentBuild), admin session: $isElevated, install scope: $(if ($UserScope) { 'per-user' } else { 'machine-wide' })"
 
 # Global settings (~/.gitconfig of this Windows account only):
 # commit identity with the GitHub noreply address so the real email never lands in commits,
@@ -54,11 +59,31 @@ function Set-GlobalConfig {
     Write-Host 'Git global settings are set'
 }
 
-# Already installed and every setting is in place: Git updates are left to the user
+# Already installed and every setting is in place: Git updates are left to the user.
+# The file alone is not enough to skip; the cmd folder must be on PATH as well.
 if ($git -and -not (Get-PendingConfig)) {
-    Write-Host "Git is already installed with the global settings, skipped: $($gitConfig.Keys -join ', ')"
-    $global:SetupStepSkipped = $true
-    return
+    $cmdDir = Split-Path $git
+    $onPath = @('Machine', 'User') | Where-Object {
+        ([Environment]::GetEnvironmentVariable('Path', $_) -split ';' |
+            ForEach-Object { $_.Trim().TrimEnd('\') }) -contains $cmdDir.TrimEnd('\')
+    }
+    if ($onPath) {
+        Write-Host "Git is already installed with the global settings and on PATH, skipped: $($gitConfig.Keys -join ', ')"
+        $global:SetupStepSkipped = $true
+        return
+    }
+    $scope = if ($git -like "$env:ProgramFiles*") { 'Machine' } else { 'User' }
+    try {
+        $path = [Environment]::GetEnvironmentVariable('Path', $scope)
+        if ($path -and -not $path.EndsWith(';')) { $path = "$path;" }
+        [Environment]::SetEnvironmentVariable('Path', "$path$cmdDir", $scope)
+        Write-Host "Git is installed; added $cmdDir to the $scope PATH (open a new terminal to use git)"
+        return
+    } catch {
+        Write-Warning "Git is installed but $cmdDir could not be added to the $scope PATH: $($_.Exception.Message)"
+        $global:SetupStepSkipped = $true
+        return
+    }
 }
 
 if ($git) {
