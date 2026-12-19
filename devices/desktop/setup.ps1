@@ -101,6 +101,9 @@ $results += Invoke-Step 'windows-update' { & "$s\setup-windows-update.ps1" }
 # RDP right after: no download, so remote access is available early
 $results += Invoke-Step 'rdp'          { & "$s\setup-rdp.ps1" }
 $results += Invoke-Step 'desktop-icons' { & "$s\setup-desktop-icons.ps1" }
+$results += Invoke-Step 'explorer-startup' { & "$s\setup-explorer-startup.ps1" }
+$results += Invoke-Step 'hidden-files' { & "$s\setup-show-hidden-files.ps1" }
+$results += Invoke-Step 'file-extensions' { & "$s\setup-show-file-extensions.ps1" }
 $results += Invoke-Step 'tray-icons' { & "$s\setup-tray-icons.ps1" }
 $results += Invoke-Step 'chrome'       { & "$s\setup-chrome.ps1" }
 # $results += Invoke-Step 'zoomit'     { & "$s\setup-zoomit.ps1" }  # PowerToys includes ZoomIt

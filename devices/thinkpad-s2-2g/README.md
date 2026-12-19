@@ -72,6 +72,27 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/thinkpad-s2
   - 다시 실행 시: Chrome이 설치돼 있으면 건너뜀 (업데이트는 Chrome이 직접 함)
 
 
+### 탐색기 시작 위치
+
+- Setup: [desktop/scripts/setup-explorer-startup.ps1](../desktop/scripts/setup-explorer-startup.ps1) (탐색기 시작 위치를 내 PC/이 PC로 설정. 현재 사용자 HKCU만 변경해 관리자 권한 없이 동작하지만 전체 Setup은 관리자로 실행됨. 적용 후 탐색기 자동 재시작, 열린 탐색기 창은 닫힘)
+  - 변경 전 값은 로그에 남기고 백업은 하지 않음
+  - 다시 실행 시: `LaunchTo`가 1이면 건너뜀
+
+
+### 숨김 파일 및 폴더 표시
+
+- Setup: [desktop/scripts/setup-show-hidden-files.ps1](../desktop/scripts/setup-show-hidden-files.ps1) (숨김 파일·폴더 표시. 현재 사용자 HKCU만 변경해 관리자 권한 없이 동작하지만 전체 Setup은 관리자로 실행됨. 적용 후 탐색기 자동 재시작, 열린 탐색기 창은 닫힘)
+  - 변경 전 값은 로그에 남기고 백업은 하지 않음
+  - 다시 실행 시: `HideFileEx`가 0이면 건너뜀
+
+
+### 알려진 파일 형식 확장명 표시
+
+- Setup: [desktop/scripts/setup-show-file-extensions.ps1](../desktop/scripts/setup-show-file-extensions.ps1) (알려진 파일 형식의 확장명 표시. 현재 사용자 HKCU만 변경해 관리자 권한 없이 동작하지만 전체 Setup은 관리자로 실행됨. 적용 후 탐색기 자동 재시작, 열린 탐색기 창은 닫힘)
+  - 변경 전 값은 로그에 남기고 백업은 하지 않음
+  - 다시 실행 시: `HideFileExt`가 0이면 건너뜀
+
+
 ### PowerToys
 
 - Setup: [desktop/scripts/setup-powertoys.ps1](../desktop/scripts/setup-powertoys.ps1) (최신 버전, 환영·새 기능 창 억제, ZoomIt 활성화)
