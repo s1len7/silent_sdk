@@ -89,3 +89,41 @@ function Set-UserEnvValue {
     Write-Host "Telemetry off: user environment variable $Name=$Value (applies to new terminals)"
     return $true
 }
+
+# Broadcast a user environment change so Explorer and new terminals pick it up.
+# SetEnvironmentVariable already broadcasts WM_SETTINGCHANGE, but only inside
+# the session that calls it: from an SSH session (session 0) the notice never
+# reaches the interactive desktop, so a PATH entry added over SSH stays
+# invisible to new cmd windows until logoff. From session 0 this runs the
+# same broadcast once in the interactive session through a one-time
+# scheduled task (/it) and removes the task again. When nobody is logged on
+# interactively the task cannot run; the change then applies at next logon.
+function Send-UserEnvChange {
+    $sessionId = (Get-Process -Id $PID).SessionId
+    if ($sessionId -ne 0) {
+        [Environment]::SetEnvironmentVariable('SILENT_SDK_ENV_NOTIFY', '1', 'User')
+        [Environment]::SetEnvironmentVariable('SILENT_SDK_ENV_NOTIFY', $null, 'User')
+        return $true
+    }
+    $explorer = Get-Process explorer -ErrorAction SilentlyContinue | Select-Object -First 1
+    if (-not $explorer) {
+        Write-Host 'No interactive session found; the environment change applies at next logon'
+        return $false
+    }
+    $taskName = 'silent-sdk-env-notify'
+    $script = Join-Path $env:TEMP 'silent-sdk-env-notify.ps1'
+    [IO.File]::WriteAllText($script, "[Environment]::SetEnvironmentVariable('SILENT_SDK_ENV_NOTIFY', '1', 'User')`n[Environment]::SetEnvironmentVariable('SILENT_SDK_ENV_NOTIFY', `$null, 'User')`n",
+        (New-Object Text.UTF8Encoding($false)))
+    try {
+        & schtasks /create /tn $taskName /tr "powershell -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$script`"" /sc once /st 00:00 /it /f | Out-Null
+        if ($LASTEXITCODE -ne 0) { throw "schtasks /create failed: exit code $LASTEXITCODE" }
+        & schtasks /run /tn $taskName | Out-Null
+        if ($LASTEXITCODE -ne 0) { throw "schtasks /run failed: exit code $LASTEXITCODE" }
+        Start-Sleep -Seconds 3
+        Write-Host 'Sent the environment change notice to the interactive session'
+        return $true
+    } finally {
+        & schtasks /delete /tn $taskName /f 2>&1 | Out-Null
+        Remove-Item $script -ErrorAction SilentlyContinue
+    }
+}

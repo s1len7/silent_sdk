@@ -43,6 +43,10 @@ function Add-GrokBinToUserPath {
         Write-Host "Added $grokBin to the user PATH"
         Write-Host 'Already running programs keep the old PATH until they restart'
     }
+    # The installer writes the PATH to the registry itself; from an SSH
+    # session its change notice never reaches Explorer, so send it again
+    # in the interactive session (see Send-UserEnvChange in lib-telemetry.ps1)
+    [void](Send-UserEnvChange)
 }
 
 function Test-GrokVersion([string]$grokPath) {
@@ -69,6 +73,7 @@ $userPathHasBin = (([Environment]::GetEnvironmentVariable('Path', 'User') -split
 if ($grokPath -and $userPathHasBin) {
     $version = Test-GrokVersion $grokPath
     Write-Host "Grok Build CLI is already installed, skipped: $version ($grokPath)"
+    [void](Send-UserEnvChange)
     $telemetryChanged = Disable-GrokTelemetry
     $rulesChanged = Invoke-AgentRules 'Grok Build CLI'
     if (-not $telemetryChanged -and -not $rulesChanged) { $global:SetupStepSkipped = $true }
