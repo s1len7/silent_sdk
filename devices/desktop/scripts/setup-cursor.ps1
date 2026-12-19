@@ -7,11 +7,22 @@ $ErrorActionPreference = 'Stop'
 # Installer log goes to the setup log folder (TEMP when run alone); Inno Setup writes it with /LOG
 $logDir = if ($env:SILENT_SDK_LOG_DIR) { $env:SILENT_SDK_LOG_DIR } else { $env:TEMP }
 
-# Already installed per-user: Cursor updates itself
+# Already installed per-user: Cursor updates itself. The file alone is not
+# enough to skip; the bin folder must be on the user PATH for the cursor command.
 $cursor = "$env:LOCALAPPDATA\Programs\cursor\Cursor.exe"
 if (Test-Path $cursor) {
-    Write-Host "Cursor is already installed, skipped: $cursor"
-    $global:SetupStepSkipped = $true
+    $binDir = "$env:LOCALAPPDATA\Programs\cursor\resources\app\bin"
+    $onPath = ([Environment]::GetEnvironmentVariable('Path', 'User') -split ';' |
+        ForEach-Object { $_.Trim().TrimEnd('\') }) -contains $binDir.TrimEnd('\')
+    if ($onPath -or -not (Test-Path $binDir)) {
+        Write-Host "Cursor is already installed, skipped: $cursor"
+        $global:SetupStepSkipped = $true
+        return
+    }
+    $path = [Environment]::GetEnvironmentVariable('Path', 'User')
+    if ($path -and -not $path.EndsWith(';')) { $path = "$path;" }
+    [Environment]::SetEnvironmentVariable('Path', "$path$binDir", 'User')
+    Write-Host "Cursor is installed; added $binDir to the User PATH (open a new terminal to use cursor)"
     return
 }
 

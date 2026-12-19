@@ -95,15 +95,15 @@ $results = @()
 # Hostname first: it asks for the new name, so the rest runs without waiting for input
 $results += Invoke-Step 'hostname'     { & "$s\setup-hostname.ps1" -Default 'silent-desktop' }
 # Time sync after hostname and before updates: a correct clock is needed for TLS, updates and sign-in
-$results += Invoke-Step 'time-sync'      { & "$s\setup-time-sync.ps1" }
+$results += Invoke-Step 'time-sync'      { & "$g\setup-time-sync.ps1" }
 # Windows updates early, so the following installers run on an up-to-date system
 $results += Invoke-Step 'windows-update' { & "$s\setup-windows-update.ps1" }
 # RDP right after: no download, so remote access is available early
-$results += Invoke-Step 'rdp'          { & "$s\setup-rdp.ps1" }
-$results += Invoke-Step 'desktop-icons' { & "$s\setup-desktop-icons.ps1" }
-$results += Invoke-Step 'explorer-startup' { & "$s\setup-explorer-startup.ps1" }
-$results += Invoke-Step 'hidden-files' { & "$s\setup-show-hidden-files.ps1" }
-$results += Invoke-Step 'file-extensions' { & "$s\setup-show-file-extensions.ps1" }
+$results += Invoke-Step 'rdp'          { & "$g\setup-rdp.ps1" }
+$results += Invoke-Step 'desktop-icons' { & "$g\setup-desktop-icons.ps1" }
+$results += Invoke-Step 'explorer-startup' { & "$g\setup-explorer-startup.ps1" }
+$results += Invoke-Step 'hidden-files' { & "$g\setup-show-hidden-files.ps1" }
+$results += Invoke-Step 'file-extensions' { & "$g\setup-show-file-extensions.ps1" }
 $results += Invoke-Step 'tray-icons' { & "$s\setup-tray-icons.ps1" }
 $results += Invoke-Step 'chrome'       { & "$s\setup-chrome.ps1" }
 # $results += Invoke-Step 'zoomit'     { & "$s\setup-zoomit.ps1" }  # PowerToys includes ZoomIt

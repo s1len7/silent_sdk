@@ -1,7 +1,7 @@
 # desktop
 
 - 기본 데스크탑 설정 자동화
-- 지원OS: Windows 10 혹은 그 이상
+- 지원OS: Windows 11
 
 ## 기능
 
@@ -28,7 +28,7 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
 
 ### 시간 동기화
 
-- Setup: [scripts/setup-time-sync.ps1](scripts/setup-time-sync.ps1) (Windows 시간 서비스(W32Time)로 인터넷 시간 서버(`time.windows.com`)와 동기화, 즉시 다시 동기화)
+- Setup: [../generic-windows/scripts/setup-time-sync.ps1](../generic-windows/scripts/setup-time-sync.ps1) (Windows 시간 서비스(W32Time)로 인터넷 시간 서버(`time.windows.com`)와 동기화, 즉시 다시 동기화)
   - 다시 실행 시: 서비스가 실행 중이고 자동 시작, NTP 방식, 시간 서버 설정, NTP 클라이언트가 모두 켜져 있고 최근 24시간 안에 동기화 기록이 있으면 건너뜀. 빠진 설정만 복구하고 다시 동기화
   - 관리자 권한 없이 실행하면 현재 상태만 출력하고 건너뜀
 
@@ -45,7 +45,7 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
 
 ### 원격 데스크톱 켬
 
-- Setup: [scripts/setup-rdp.ps1](scripts/setup-rdp.ps1) (원격 데스크톱 켬, NLA 사용, 방화벽 3389 허용)
+- Setup: [../generic-windows/scripts/setup-rdp.ps1](../generic-windows/scripts/setup-rdp.ps1) (Windows 공통 스크립트, 원격 데스크톱 켬, NLA 사용, 방화벽 3389 허용)
   - 다시 실행 시: 원격 데스크톱 허용, NLA, 방화벽 규칙이 모두 켜져 있으면 건너뜀
   - Windows Home 에디션은 원격 데스크톱 호스트를 지원하지 않아 건너뜀
   - 접속하려면 로그인 계정에 비밀번호가 있어야 함
@@ -53,7 +53,7 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
 
 ### 바탕화면 아이콘
 
-- Setup: [scripts/setup-desktop-icons.ps1](scripts/setup-desktop-icons.ps1) (내 PC, 사용자 폴더, 네트워크, 제어판, 휴지통 아이콘 표시, 현재 사용자)
+- Setup: [../generic-windows/scripts/setup-desktop-icons.ps1](../generic-windows/scripts/setup-desktop-icons.ps1) (내 PC, 사용자 폴더, 네트워크, 제어판, 휴지통 아이콘 표시, 현재 사용자)
   - 설정 > 개인 설정 > 테마 > 바탕 화면 아이콘 설정과 같은 값
   - 바탕화면에서 F5(새로 고침)하거나 다시 로그인하면 보임
   - 다시 실행 시: 다섯 아이콘이 모두 표시로 설정돼 있으면 건너뜀
@@ -61,21 +61,21 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
 
 ### 탐색기 시작 위치
 
-- Setup: [scripts/setup-explorer-startup.ps1](scripts/setup-explorer-startup.ps1) (탐색기 시작 위치를 내 PC/이 PC로 설정. 현재 사용자 HKCU만 변경해 관리자 권한 없이 동작하지만 전체 Setup은 관리자로 실행됨. 적용 후 탐색기 자동 재시작, 열린 탐색기 창은 닫힘)
+- Setup: [../generic-windows/scripts/setup-explorer-startup.ps1](../generic-windows/scripts/setup-explorer-startup.ps1) (탐색기 시작 위치를 내 PC/이 PC로 설정. 현재 사용자 HKCU만 변경해 관리자 권한 없이 동작하지만 전체 Setup은 관리자로 실행됨. 적용 후 탐색기 자동 재시작, 열린 탐색기 창은 닫힘)
   - 변경 전 값은 로그에 남기고 백업은 하지 않음
   - 다시 실행 시: `LaunchTo`가 1이면 건너뜀
 
 
 ### 숨김 파일 및 폴더 표시
 
-- Setup: [scripts/setup-show-hidden-files.ps1](scripts/setup-show-hidden-files.ps1) (숨김 파일·폴더 표시. 현재 사용자 HKCU만 변경해 관리자 권한 없이 동작하지만 전체 Setup은 관리자로 실행됨. 적용 후 탐색기 자동 재시작, 열린 탐색기 창은 닫힘)
+- Setup: [../generic-windows/scripts/setup-show-hidden-files.ps1](../generic-windows/scripts/setup-show-hidden-files.ps1) (숨김 파일·폴더 표시. 현재 사용자 HKCU만 변경해 관리자 권한 없이 동작하지만 전체 Setup은 관리자로 실행됨. 적용 후 탐색기 자동 재시작, 열린 탐색기 창은 닫힘)
   - 변경 전 값은 로그에 남기고 백업은 하지 않음
   - 다시 실행 시: `HideFileEx`가 0이면 건너뜀
 
 
 ### 알려진 파일 형식 확장명 표시
 
-- Setup: [scripts/setup-show-file-extensions.ps1](scripts/setup-show-file-extensions.ps1) (알려진 파일 형식의 확장명 표시. 현재 사용자 HKCU만 변경해 관리자 권한 없이 동작하지만 전체 Setup은 관리자로 실행됨. 적용 후 탐색기 자동 재시작, 열린 탐색기 창은 닫힘)
+- Setup: [../generic-windows/scripts/setup-show-file-extensions.ps1](../generic-windows/scripts/setup-show-file-extensions.ps1) (알려진 파일 형식의 확장명 표시. 현재 사용자 HKCU만 변경해 관리자 권한 없이 동작하지만 전체 Setup은 관리자로 실행됨. 적용 후 탐색기 자동 재시작, 열린 탐색기 창은 닫힘)
   - 변경 전 값은 로그에 남기고 백업은 하지 않음
   - 다시 실행 시: `HideFileExt`가 0이면 건너뜀
 

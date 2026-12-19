@@ -1,7 +1,7 @@
 # Sync the system clock with internet time (NTP) through the Windows Time service.
 # Reads the current state first; without administrator rights it only reports the state and skips
 # (changing the service/registry and w32tm /resync require local Administrators).
-# Run as admin in the full Setup.
+# Shared by desktop, generic-windows, thinkpad-s2-2g and titan-s260 (Windows 10/11).
 
 $ErrorActionPreference = 'Stop'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
@@ -13,6 +13,8 @@ $clientKey = "$base\TimeProviders\NtpClient"
 
 $isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole(
     [Security.Principal.WindowsBuiltInRole]::Administrator)
+$os = Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion'
+Write-Host "Environment: $($os.ProductName) build $($os.CurrentBuild), admin session: $isAdmin"
 
 function Get-TimeSyncState {
     $svc = Get-Service $svcName -ErrorAction SilentlyContinue

@@ -97,17 +97,17 @@ $results = @()
 # Hostname first: it asks for the new name, so the rest runs without waiting for input
 $results += Invoke-Step 'hostname'       { & "$w\setup-hostname.ps1" -Default '20J3A002CD' }
 # Time sync after hostname and before updates: a correct clock is needed for TLS, updates and sign-in
-$results += Invoke-Step 'time-sync'      { & "$w\setup-time-sync.ps1" }
+$results += Invoke-Step 'time-sync'      { & "$g\setup-time-sync.ps1" }
 # Windows updates early, so the following installers run on an up-to-date system
 $results += Invoke-Step 'windows-update' { & "$w\setup-windows-update.ps1" }
 # RDP and power settings right after: no download, so remote access works early and the lid can be closed
-$results += Invoke-Step 'rdp'            { & "$w\setup-rdp.ps1" }
+$results += Invoke-Step 'rdp'            { & "$g\setup-rdp.ps1" }
 $results += Invoke-Step 'power'          { & "$t\setup-power.ps1" }
 $results += Invoke-Step 'high-performance' { & "$w\setup-high-performance.ps1" }
 $results += Invoke-Step 'chrome'         { & "$w\setup-chrome.ps1" }
-$results += Invoke-Step 'explorer-startup' { & "$w\setup-explorer-startup.ps1" }
-$results += Invoke-Step 'hidden-files'   { & "$w\setup-show-hidden-files.ps1" }
-$results += Invoke-Step 'file-extensions' { & "$w\setup-show-file-extensions.ps1" }
+$results += Invoke-Step 'explorer-startup' { & "$g\setup-explorer-startup.ps1" }
+$results += Invoke-Step 'hidden-files'   { & "$g\setup-show-hidden-files.ps1" }
+$results += Invoke-Step 'file-extensions' { & "$g\setup-show-file-extensions.ps1" }
 $results += Invoke-Step 'visual-effects'  { & "$w\setup-visual-effects.ps1" }
 $results += Invoke-Step 'powertoys'      { & "$w\setup-powertoys.ps1" }
 $results += Invoke-Step 'winget'         { & "$g\setup-winget.ps1" }
