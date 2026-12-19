@@ -250,12 +250,12 @@
         <!-- 32. 기본 앱 제거(프로비저닝) -->
         <SynchronousCommand wcm:action="add">
           <Order>32</Order>
-          <CommandLine>PowerShell -NonInteractive -Command "Get-AppxProvisionedPackage -Online | Where-Object {$_.PackageName -match 'Xbox|Clipchamp|Spotify|Disney|MicrosoftSolitaireCollection'} | ForEach-Object { try { Remove-AppxProvisionedPackage -Online -PackageName $_.PackageName -AllUsers -ErrorAction Stop } catch { } }"</CommandLine>
+          <CommandLine>PowerShell -NonInteractive -Command "Get-AppxProvisionedPackage -Online | Where-Object {$_.PackageName -match 'Xbox|Clipchamp|Spotify|Disney|MicrosoftSolitaireCollection|Microsoft\.Copilot'} | ForEach-Object { try { Remove-AppxProvisionedPackage -Online -PackageName $_.PackageName -AllUsers -ErrorAction Stop } catch { } }"</CommandLine>
         </SynchronousCommand>
         <!-- 33. 기본 앱 제거(설치분) -->
         <SynchronousCommand wcm:action="add">
           <Order>33</Order>
-          <CommandLine>PowerShell -NonInteractive -Command "Get-AppxPackage -AllUsers | Where-Object {$_.Name -match 'Xbox|Clipchamp|Spotify|Disney|MicrosoftSolitaireCollection'} | ForEach-Object { try { Remove-AppxPackage -Package $_.PackageFullName -AllUsers -ErrorAction Stop } catch { } }"</CommandLine>
+          <CommandLine>PowerShell -NonInteractive -Command "Get-AppxPackage -AllUsers | Where-Object {$_.Name -match 'Xbox|Clipchamp|Spotify|Disney|MicrosoftSolitaireCollection|Microsoft\.Copilot'} | ForEach-Object { try { Remove-AppxPackage -Package $_.PackageFullName -AllUsers -ErrorAction Stop } catch { } }"</CommandLine>
         </SynchronousCommand>
         <!-- 34. 무선 디스플레이 설치 -->
         <SynchronousCommand wcm:action="add">

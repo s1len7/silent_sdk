@@ -104,6 +104,15 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
   - 다시 실행 시: Solitaire가 설치돼 있지 않으면 건너뜀
 
 
+### Microsoft Copilot 제거
+
+- Setup: [scripts/setup-remove-copilot.ps1](scripts/setup-remove-copilot.ps1) (Windows 10·11의 `Microsoft.Copilot` 앱과 프로비저닝 패키지를 모든 사용자에서 제거하고, 현재 사용자의 작업표시줄 Copilot 버튼(`ShowCopilotButton=0`)과 레거시 Windows Copilot(`TurnOffWindowsCopilot=1`)을 끔. Windows 11 unattend.xml의 첫 로그인 제거가 먹지 않을 때를 대비)
+  - 다시 실행 시: `Microsoft.Copilot` 앱·프로비저닝 패키지가 없고 두 값이 모두 적용돼 있으면 건너뜀. 빠진 부분만 처리
+  - Windows 11에서는 새 Copilot 앱을 패키지로 제거하고, `TurnOffWindowsCopilot`은 옛 통합 Copilot에만 적용됨 (Microsoft가 사용 중단 예고). Win11 24H2 이상에서는 새 앱에 듣지 않을 수 있음
+  - 앱 제거는 설치된 사용자 전체에 적용되지만 버튼·정책 값은 현재 사용자(HKCU)에만 적용됨. 다시 로그인하거나 탐색기를 다시 시작해야 반영될 수 있음
+  - Microsoft 365 Copilot과 Edge Copilot은 제거하지 않음. 업데이트나 Store로 다시 설치될 수 있으며 AppLocker 차단은 하지 않음
+
+
 ### Sysinternals Suite
 
 - Setup: [scripts/setup-sysinternals.ps1](scripts/setup-sysinternals.ps1) (Program Files 설치, PATH 추가, EULA 자동 동의)

@@ -14,7 +14,7 @@
 ## 들어 있는 설정
 
 - 계정: 로컬 계정 silent 생성, 온라인 계정 없이 설치
-- 기본 앱 제거: OneDrive, Outlook, Teams, Xbox, Clipchamp 등
+- 기본 앱 제거: OneDrive, Outlook, Teams, Xbox, Clipchamp, Copilot 등
 - 끄기: Copilot, 위젯, Bing 검색, 텔레메트리, 광고 ID, 절전
 - 탐색기: 확장자 표시, 숨김 파일 표시, 내 PC 시작, 우클릭 메뉴 윈10 방식
 - 개발: PowerShell 실행 정책 RemoteSigned, 긴 경로 지원, sudo 활성화
