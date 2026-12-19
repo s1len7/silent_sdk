@@ -2,18 +2,20 @@
 
 장비별 기본 설정 자동화
 
+개선 작업 목록은 [docs/todo.md](docs/todo.md)에 있습니다.
+
 | 장비 | 대상 | 문서 |
 |---|---|---|
 | desktop | Windows 10 이상 데스크탑 | [devices/desktop/README.md](devices/desktop/README.md) |
 | generic-windows | Windows 10 이상 (빌려쓰는 PC용, 최소 설치) | [devices/generic-windows/README.md](devices/generic-windows/README.md) |
+| thinkpad-s2-2g | Lenovo ThinkPad S2 2G(2nd Gen) 노트북, Windows 10 Pro | [devices/thinkpad-s2-2g/README.md](devices/thinkpad-s2-2g/README.md) |
+| titan-s260 | SAM4S TITAN-S260 POS, Windows 10 IoT LTSC 2021 | [devices/titan-s260/README.md](devices/titan-s260/README.md) |
 | generic-ubuntu | Ubuntu/Debian 계열 (빌려쓰는 PC용, 최소 설치) | [devices/generic-ubuntu/README.md](devices/generic-ubuntu/README.md) |
 | pi4-display | Raspberry Pi 4 (RAM 8GB), Raspberry Pi OS Desktop 64-bit (Trixie) | [devices/pi4-display/README.md](devices/pi4-display/README.md) |
 | pi4-2gb | Raspberry Pi 4 (RAM 2GB), Raspberry Pi OS **Lite** 64-bit (Trixie) | [devices/pi4-2gb/README.md](devices/pi4-2gb/README.md) |
-| titan-s260 | SAM4S TITAN-S260 POS, Windows 10 IoT LTSC 2021 | [devices/titan-s260/README.md](devices/titan-s260/README.md) |
 | byt-t1 | PEGATRON BYT-T1 Mini-ITX 보드 (Intel Pentium J2900), Ubuntu Server 24.04 LTS | [devices/byt-t1/README.md](devices/byt-t1/README.md) |
 | jetson-nano-b01 | NVIDIA Jetson Nano Developer Kit B01, JetPack 4.6.6 (Ubuntu 18.04) | [devices/jetson-nano-b01/README.md](devices/jetson-nano-b01/README.md) |
 | b150m-am2 | ASUS B150M-A/M.2 Micro-ATX 보드 (Intel B150), Proxmox VE 9 + Ubuntu Server 24.04 LTS VM 2개, OpenClaw 서버·Docker 서비스(Metabase) 서버 | [devices/b150m-am2/README.md](devices/b150m-am2/README.md) |
-| thinkpad-s2-2g | Lenovo ThinkPad S2 2G(2nd Gen) 노트북, Windows 10 Pro | [devices/thinkpad-s2-2g/README.md](devices/thinkpad-s2-2g/README.md) |
 | gmk87 | ZUOYA GMK87 기계식 키보드 (USB-C / 2.4 GHz / Bluetooth, VIA 키 매핑) | [devices/gmk87/README.md](devices/gmk87/README.md) |
 | ds218plus | Synology DS218+ NAS, DSM 7, Container Manager(Docker) 프로젝트 관리 | [devices/ds218plus/README.md](devices/ds218plus/README.md) |
 | imac-27-2019 | Apple iMac (Retina 5K, 27-inch, 2019), macOS Sequoia 15 | [devices/imac-27-2019/README.md](devices/imac-27-2019/README.md) |
@@ -34,20 +36,20 @@ silent_sdk/
 ├─ devices/          장비별 폴더 (각 폴더에 README.md, AGENTS.md(규칙), CLAUDE.md, GEMINI.md, 설치 스크립트)
 │  ├─ desktop/       Windows 데스크탑, Windows 공통 스크립트 (titan-s260·thinkpad-s2-2g도 사용)
 │  ├─ generic-windows/  빌려쓰는 Windows PC용 최소 설치, Windows 공통 스크립트(git·vscode·winget·opencode) 보관
-│  ├─ generic-ubuntu/   빌려쓰는 Ubuntu/Debian PC용 최소 설치
+│  ├─ thinkpad-s2-2g/
 │  ├─ titan-s260/
+│  ├─ generic-ubuntu/   빌려쓰는 Ubuntu/Debian PC용 최소 설치
 │  ├─ pi4-display/
 │  ├─ pi4-2gb/
-│  ├─ pi5/           사용 중단 (참고용)
 │  ├─ byt-t1/
 │  ├─ jetson-nano-b01/
 │  ├─ b150m-am2/
-│  ├─ thinkpad-s2-2g/
 │  ├─ gmk87/         ZUOYA GMK87 키보드 (VIA 키 매핑, 설정 백업, 전체 설치 없음)
 │  ├─ ds218plus/     Synology NAS, Container Manager 프로젝트 (전체 설치 없음)
 │  ├─ imac-27-2019/  Apple iMac 27형 2019, macOS (bash 3.2)
 │  ├─ sm-t330/       Samsung Galaxy Tab 4 8.0, PhoneBox 클라이언트 (전체 설치 없음)
-│  └─ mi-pad-4/      Xiaomi Mi Pad 4, PhoneBox 클라이언트·Frigate CCTV 카메라 (전체 설치 없음)
+│  ├─ mi-pad-4/      Xiaomi Mi Pad 4, PhoneBox 클라이언트·Frigate CCTV 카메라 (전체 설치 없음)
+│  └─ pi5/           사용 중단 (참고용)
 ├─ tools/            장비에 묶이지 않는 도구
 │  ├─ codyssey-cli/  Codyssey Public API 명령줄 도구 ([README](tools/codyssey-cli/README.md))
 │  └─ open-agent-relay/  Junie·Kilo CLI를 OpenAI 호환 API로 잇는 로컬 미들웨어 ([README](tools/open-agent-relay/README.md))
@@ -73,9 +75,9 @@ generic-windows (PowerShell, borrowed PC):
 irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/generic-windows/setup.ps1 | iex
 ```
 
-generic-ubuntu (bash, borrowed PC):
-```bash
-curl -fsSL https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/generic-ubuntu/setup.sh | bash
+ThinkPad S2 2G(2nd Gen) (PowerShell):
+```powershell
+irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/thinkpad-s2-2g/setup.ps1 | iex
 ```
 
 TITAN-S260 (PowerShell):
@@ -83,9 +85,9 @@ TITAN-S260 (PowerShell):
 irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/titan-s260/setup.ps1 | iex
 ```
 
-ThinkPad S2 2G(2nd Gen) (PowerShell):
-```powershell
-irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/thinkpad-s2-2g/setup.ps1 | iex
+generic-ubuntu (bash, borrowed PC):
+```bash
+curl -fsSL https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/generic-ubuntu/setup.sh | bash
 ```
 
 pi4-display (Raspberry Pi 4, 8GB):
@@ -149,6 +151,7 @@ curl -fsSL https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/imac
   - 저장할 때 줄 끝 공백 제거, 파일 끝 빈 줄을 하나로 맞춤
   - 검색에서 `logs/`, `tmp/` 제외 (탐색기에는 보임)
   - 줄바꿈은 `.gitattributes`, 들여쓰기는 VS Code 기본값(공백 4칸)을 따름
+- clone 후 커밋 전 검사를 켜다: `git config core.hooksPath .githooks`
   - 프로그램 전체에 걸리는 설정(예: `telemetry.telemetryLevel`)은 워크스페이스 설정에서 무시되므로 사용자 설정에 둘 것
 
 | 기능 | 단축키 |
@@ -158,6 +161,3 @@ curl -fsSL https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/imac
 | 사용자 설정 JSON | 명령 팔레트 → `Preferences: Open User Settings (JSON)` |
 | VS Code 기본값 보기 (읽기 전용) | 명령 팔레트 → `Preferences: Open Default Settings (JSON)` |
 
-## 개발
-
-- clone 후 커밋 전 검사를 켜다: `git config core.hooksPath .githooks`
