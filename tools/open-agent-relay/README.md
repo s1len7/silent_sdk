@@ -2,11 +2,15 @@
 
 ## 현재 구현 상태
 
-Python 표준 라이브러리만 사용하는 OpenAI 호환 HTTP 코어와 Junie CLI, Kilo CLI 어댑터를 제공합니다. 인증, 모델 라우팅, 오류 응답, 스트리밍 SSE, 동시 요청 제한, 사용량 기록을 지원합니다.
+Python 표준 라이브러리만 사용하는 OpenAI 호환 HTTP 코어와 Junie CLI, Kilo CLI, Freebuff 브리지 어댑터를 제공합니다. 인증, 모델 라우팅, 오류 응답, 스트리밍 SSE, 동시 요청 제한, 사용량 기록을 지원합니다.
 
 Junie 모델은 `config.json`에서 `enabled: true`로 설정해야 실행됩니다. Junie CLI에는 `Read`, `Glob`, `Grep`만 허용하지만, 비대화형 CLI에서 terminal 도구는 항상 활성화됩니다. 따라서 이를 완전한 읽기 전용 샌드박스로 간주하면 안 됩니다. 미들웨어는 localhost에만 바인딩하고, 모델은 기본 비활성화하며, 명령 실행을 포함한 Junie 기능은 명시적으로 활성화한 로컬 요청에서만 호출됩니다.
 
 Kilo 모델은 `kilo` 별칭으로 `kilo` 어댑터에 연결됩니다. Kilo CLI는 `--format json` 이벤트를 stdout에 JSON 라인으로 내보내며, text 이벤트의 `part.text`(또는 최상위 `text`)를 응답으로 수집하고 `step`/`tool`/`step_finish` 이벤트는 무시합니다. `error` 이벤트는 미들웨어 오류로 변환됩니다. Kilo CLI에는 `--auto`를 전달하지 않으며, 비대화형 실행에서 도구 권한 승인 대기 없이 실행되는 것을 관찰했습니다.
+
+무료 모델 목록이 바뀌어 설정한 모델 이름이 사라지면 대책이 동작합니다. Kilo는 model not found 계열 오류에서 세션을 버리고 기본 무료 모델 `kilo-free/kilo-auto/free`로 한 번 재시도합니다. serve 경로와 CLI 폴백 경로 모두 같고, 이미 기본 모델이면 재시도하지 않습니다. Freebuff는 브리지 모델 목록에서 살아 있는 모델을 골라 새 채팅으로 한 번 재시도합니다. Junie는 모델 이름을 넘기지 않고 CLI가 고르므로 이 대책이 필요 없습니다. 폴백으로 성공하면 `usage.log`에 `result=success_fallback`으로 남고, 대화 본문과 토큰은 기록하지 않습니다.
+
+Freebuff 모델은 `freebuff` 별칭으로 Freebuff-OWUI 브리지(OpenAI 호환 endpoint, 기본 `http://127.0.0.1:7799`)에 연결됩니다. 브리지는 Freebuff CLI를 PTY로 구동하고 대화 파일을 읽어 답합니다. 릴레이는 채팅마다 `x-openwebui-chat-id` 헤더를 보내고, 첫 턴에는 모델 `freebuff-new`로 설정 작업 디렉터리를 바인딩합니다. 세션 재사용은 직전 이력 해시 검증을 따릅니다. 브리지 안에서 Freebuff는 승인 없이 작업하므로 바인딩 폴더가 곧 권한 범위입니다. 브리지는 대화형 세션에서 떠야 하며(SSH 세션에서는 키체인 토큰을 못 읽음), `BRIDGE_STUB=0`과 로컬 바인딩을 유지합니다. 브리지 API 키는 `config.json`의 `models.freebuff.bridge_api_key`에 둡니다. 브리지 모델 이름은 라우트의 `model` 키로 바꿀 수 있고 기본값은 `freebuff-deepseek-v4-flash`입니다.
 
 ## 시작
 
@@ -30,7 +34,7 @@ Get-ScheduledTask -TaskName 'Agent Middleware' | Select-Object TaskName, State
 
 ## 설정
 
-`config.example.json`은 `junie` 별칭을 `junie` 어댑터와 `C:\Users\<user>\silent_sdk` 작업 디렉터리에 연결합니다. `kilo` 별칭은 `kilo` 어댑터와 같은 작업 디렉터리에 연결하며, `allowed_tools` 없이도 허용됩니다. 모델은 `enabled: false`가 기본값이므로 실제 요청 전에 `config.json`의 `models.junie.enabled`와 `models.kilo.enabled`를 `true`로 바꿔야 합니다. 작업 디렉터리는 로컬 설정에서만 결정하며 요청 본문으로 바꿀 수 없습니다. Junie 도구 허용 목록은 `Read`, `Glob`, `Grep`으로 제한됩니다. Kilo 모델 이름은 라우트의 `model` 키로 바꿀 수 있고 기본값은 `kilo/~recursive/flint-latest:free`입니다. `max_concurrent`는 동시에 처리할 요청 수이며, 한도를 넘으면 `429`를 반환합니다. `request_timeout_seconds`는 실행 제한 시간이며 초과 시 Junie/Kilo 프로세스 트리를 종료합니다.
+`config.example.json`은 `junie` 별칭을 `junie` 어댑터와 `C:\Users\<user>\silent_sdk` 작업 디렉터리에 연결합니다. `kilo` 별칭은 `kilo` 어댑터와 같은 작업 디렉터리에 연결하며, `allowed_tools` 없이도 허용됩니다. 모델은 `enabled: false`가 기본값이므로 실제 요청 전에 `config.json`의 `models.junie.enabled`와 `models.kilo.enabled`를 `true`로 바꿔야 합니다. 작업 디렉터리는 로컬 설정에서만 결정하며 요청 본문으로 바꿀 수 없습니다. Junie 도구 허용 목록은 `Read`, `Glob`, `Grep`으로 제한됩니다. Kilo 모델 이름은 라우트의 `model` 키로 바꿀 수 있고 기본값은 `kilo-free/kilo-auto/free`입니다. `max_concurrent`는 동시에 처리할 요청 수이며, 한도를 넘으면 `429`를 반환합니다. `request_timeout_seconds`는 실행 제한 시간이며 초과 시 Junie/Kilo 프로세스 트리를 종료합니다.
 
 `GET /v1/models`와 `POST /v1/chat/completions`는 모두 `Authorization: Bearer <token>` 인증을 요구합니다. 모델 목록에는 활성화된 별칭만 표시됩니다. Junie의 `json` 결과는 완성 응답으로 전달하며, 관찰된 `json-stream`은 `session`, `step`, `result` 이벤트를 반환하고 토큰 delta는 제공하지 않아 최종 결과를 한 SSE 청크로 전달합니다. CLI가 응답을 준비하는 동안 스트림에는 10초마다 빈 콘텐츠 delta를 보내 연결을 유지합니다.
 
@@ -42,12 +46,25 @@ Hermes가 보내는 `tools`, `stream_options`, `reasoning_effort`, `temperature`
 
 Hermes CLI의 named custom provider는 기존 provider와 기본 모델을 바꾸지 않고 사용할 수 있습니다. 값은 다음과 같습니다.
 
-- Provider: `custom:agent-middleware` (OpenAgentRelay)
+- Provider: `custom:agent-relay` (OpenAgentRelay)
 - Base URL: `http://127.0.0.1:<config.json의 port>/v1`
-- 모델 이름: `junie`, `kilo` (kilo는 Kilo CLI의 기본 모델 `kilo/~recursive/flint-latest:free`를 사용)
+- 모델 이름: `junie`, `kilo`, `freebuff` (kilo는 Kilo CLI의 기본 모델 `kilo-free/kilo-auto/free`를 사용)
 - API 키 출처: 저장소 루트 `config.json`의 `token` 값. Hermes는 이 값을 `%LOCALAPPDATA%\hermes\.env`에 보관하고 `%LOCALAPPDATA%\hermes\config.yaml`에는 참조를 기록합니다. 실제 토큰 값은 이 문서에 두지 않습니다.
 
 Hermes CLI는 미들웨어와 같은 PC에서 실행해야 합니다. iPhone은 Hermes 게이트웨이에 접속하며 이 미들웨어에 직접 접속하지 않습니다. LAN을 통한 미들웨어 노출은 OpenClaw의 NAS 연동 설계를 마칠 때까지 보류합니다.
+
+## Freebuff 브리지 (선택)
+
+`freebuff` 모델은 비공식 브리지 [Freebuff-OWUI](https://github.com/tgvdufuture/Freebuff-OWUI)(AGPL-3.0)를 거칩니다. 브리지는 Freebuff CLI를 PTY로 구동해 `127.0.0.1:7799`에 OpenAI 호환 endpoint를 엽니다. desktop 전체 셋업에는 포함하지 않으며, 쓸 때만 아래 스크립트로 따로 설치합니다.
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\open-agent-relay\setup-freebuff-bridge.ps1
+```
+
+- 브리지 코드는 저장소에 넣지 않고 `%USERPROFILE%\Freebuff-OWUI`에 복제합니다. 로그온 예약 작업 `Freebuff Bridge`로 대화형 세션에서 실행됩니다. SSH 같은 세션 0에서는 키체인 토큰을 못 읽어 동작하지 않습니다.
+- Freebuff 로그인은 스크립트가 하지 않습니다. 브리지 안에서 Freebuff는 승인 없이 작업하므로 릴레이가 바인딩하는 폴더가 곧 권한 범위입니다.
+- 세션 하나가 무료 사용량 약 1시간을 쓰고 계정당 동시 세션 3개까지만 유지됩니다. 한도에 닿으면 브리지를 재시작해 세션을 비웁니다.
+- 입력 데이터가 학습에 쓰일 수 있어 보안 리스크가 없는 작업에만 씁니다.
 
 ## 검증 및 제한 사항
 

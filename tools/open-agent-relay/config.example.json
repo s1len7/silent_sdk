@@ -19,7 +19,14 @@
     "kilo": {
       "adapter": "kilo",
       "working_directory": "../..",
-      "enabled": false
+      "enabled": false,
+      "model": "kilo-free/kilo-auto/free"
+    },
+    "freebuff": {
+      "adapter": "freebuff",
+      "working_directory": "../..",
+      "enabled": false,
+      "bridge_url": "http://127.0.0.1:7799"
     }
   }
 }
