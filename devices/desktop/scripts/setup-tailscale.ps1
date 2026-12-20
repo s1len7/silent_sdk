@@ -114,7 +114,7 @@ $serverUrl = $serverUrl.TrimEnd('/')
 $current = & $bwPath config server 2>$null
 if ((Get-LastLine $current) -ne $serverUrl) {
     Write-Host 'Configuring the Bitwarden CLI server'
-    $set = & $bwPath config server $serverUrl 2>$null
+    $null = & $bwPath config server $serverUrl 2>$null
     if ($LASTEXITCODE -ne 0) { throw "bw config server failed: exit code $LASTEXITCODE" }
     $current = & $bwPath config server 2>$null
     if ((Get-LastLine $current) -ne $serverUrl) {

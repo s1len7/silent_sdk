@@ -6,6 +6,7 @@
 # Steps adapt to the available rights (admin-only features skip without them); run it as the user who will use the tools.
 # Cleanup: .\setup.ps1 -Cleanup [-DryRun] [-Force]
 
+[Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidAssignmentToAutomaticVariable', 'Profile', Justification = 'Profile is the documented lite/full switch name')]
 param(
     [ValidateSet('lite', 'full')]
     [string]$Profile = 'lite',

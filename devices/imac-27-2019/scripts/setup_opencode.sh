@@ -86,6 +86,7 @@ if (( ! fallback_done )); then
 fi
 # 설치와 설정이 끝난 뒤에만 규칙을 적용함 (설치 실패 시 규칙 파일만 남지 않게)
 rules_status=0
+agent_rules_changed=0
 agent_rules_apply opencode || rules_status=$?
 if (( rules_status != 0 )); then
     echo "Failed to apply the silent_sdk rules to OpenCode. See the message above" >&2

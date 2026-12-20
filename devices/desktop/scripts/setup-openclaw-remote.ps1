@@ -14,6 +14,9 @@
 # and approves only the requests whose device ID matches the key the app created for that connection.
 # Other connections already in gateways.json are kept; the remote one becomes the active connection.
 
+[Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingPositionalParameters', '', Justification = 'OpenClaw CLI arguments are passed through as remaining arguments')]
+param()
+
 $ErrorActionPreference = 'Stop'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
@@ -58,8 +61,9 @@ if (-not (Test-Path $ssh)) { throw "OpenSSH client not found: $ssh (Settings > A
 # Run openclaw on the Gateway host and return its output; throws on a non-zero exit code.
 # BatchMode makes ssh fail instead of asking for a password; a new host key is accepted on first connect.
 function Invoke-RemoteOpenClaw {
-    $out = (& $ssh -o BatchMode=yes -o ConnectTimeout=10 -o StrictHostKeyChecking=accept-new $sshTarget "$sshCommand $($args -join ' ')" 2>$null) -join "`n"
-    if ($LASTEXITCODE -ne 0) { throw "ssh $sshTarget '$sshCommand $($args -join ' ')' failed: exit code $LASTEXITCODE (check key-based ssh login and OPENCLAW_GATEWAY_SSH_COMMAND; pairing approval needs this to reach the Gateway CLI)" }
+    param([Parameter(ValueFromRemainingArguments)][string[]]$Arguments)
+    $out = (& $ssh -o BatchMode=yes -o ConnectTimeout=10 -o StrictHostKeyChecking=accept-new $sshTarget "$sshCommand $($Arguments -join ' ')" 2>$null) -join "`n"
+    if ($LASTEXITCODE -ne 0) { throw "ssh $sshTarget '$sshCommand $($Arguments -join ' ')' failed: exit code $LASTEXITCODE (check key-based ssh login and OPENCLAW_GATEWAY_SSH_COMMAND; pairing approval needs this to reach the Gateway CLI)" }
     $out
 }
 
@@ -165,11 +169,11 @@ if (-not $deviceId) { throw "OpenClaw Companion did not create a device key for 
 $approved = @()
 while (-not (Test-Paired $deviceId) -and (Get-Date) -lt $deadline) {
     foreach ($request in @((Get-RemoteJson devices list).pending | Where-Object deviceId -eq $deviceId)) {
-        Invoke-RemoteOpenClaw devices approve $request.requestId | Out-Null
+        Invoke-RemoteOpenClaw -Arguments devices approve $request.requestId | Out-Null
         $approved += "device $($request.requestId)"
     }
     foreach ($request in @((Get-RemoteJson nodes list).pending | Where-Object nodeId -eq $deviceId)) {
-        Invoke-RemoteOpenClaw nodes approve $request.requestId | Out-Null
+        Invoke-RemoteOpenClaw -Arguments nodes approve $request.requestId | Out-Null
         $approved += "node $($request.requestId)"
     }
     Start-Sleep -Seconds 3

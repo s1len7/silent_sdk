@@ -5,6 +5,9 @@
 # whose device ID matches the key the app created for that connection (operator, then node).
 # Other connections already in gateways.json are kept; the local one becomes the active connection.
 
+[Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingPositionalParameters', '', Justification = 'OpenClaw CLI arguments are passed through as remaining arguments')]
+param()
+
 $ErrorActionPreference = 'Stop'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
@@ -29,8 +32,9 @@ if (-not (Get-Command openclaw -ErrorAction SilentlyContinue) -or -not (Test-Pat
 
 # Parsed JSON output of an openclaw command (log lines before the JSON are ignored)
 function Get-OpenClawJson {
-    $out = (& openclaw @args 2>$null) -join "`n"
-    if ($LASTEXITCODE -ne 0) { throw "openclaw $($args -join ' ') failed: exit code $LASTEXITCODE" }
+    param([Parameter(ValueFromRemainingArguments)][string[]]$Arguments)
+    $out = (& openclaw @Arguments 2>$null) -join "`n"
+    if ($LASTEXITCODE -ne 0) { throw "openclaw $($Arguments -join ' ') failed: exit code $LASTEXITCODE" }
     $out.Substring($out.IndexOf('{')) | ConvertFrom-Json
 }
 
@@ -48,8 +52,8 @@ function Get-TrayDeviceId($gateway) {
 # True when the device is paired with the operator and node roles and its node is approved
 function Test-Paired($deviceId) {
     if (-not $deviceId) { return $false }
-    $device = @((Get-OpenClawJson devices list --json).paired | Where-Object deviceId -eq $deviceId)[0]
-    $node = @((Get-OpenClawJson nodes list --json).paired | Where-Object nodeId -eq $deviceId)[0]
+    $device = @((Get-OpenClawJson -Arguments devices list --json).paired | Where-Object deviceId -eq $deviceId)[0]
+    $node = @((Get-OpenClawJson -Arguments nodes list --json).paired | Where-Object nodeId -eq $deviceId)[0]
     $device -and $device.roles -contains 'operator' -and $device.roles -contains 'node' -and $node
 }
 
@@ -118,12 +122,12 @@ if (-not $deviceId) { throw "OpenClaw Companion did not create a device key for 
 
 $approved = @()
 while (-not (Test-Paired $deviceId) -and (Get-Date) -lt $deadline) {
-    foreach ($request in @((Get-OpenClawJson devices list --json).pending | Where-Object deviceId -eq $deviceId)) {
+    foreach ($request in @((Get-OpenClawJson -Arguments devices list --json).pending | Where-Object deviceId -eq $deviceId)) {
         & openclaw devices approve $request.requestId | Out-Null
         if ($LASTEXITCODE -ne 0) { throw "Approving device request $($request.requestId) failed: exit code $LASTEXITCODE" }
         $approved += "device $($request.requestId)"
     }
-    foreach ($request in @((Get-OpenClawJson nodes list --json).pending | Where-Object nodeId -eq $deviceId)) {
+    foreach ($request in @((Get-OpenClawJson -Arguments nodes list --json).pending | Where-Object nodeId -eq $deviceId)) {
         & openclaw nodes approve $request.requestId | Out-Null
         if ($LASTEXITCODE -ne 0) { throw "Approving node request $($request.requestId) failed: exit code $LASTEXITCODE" }
         $approved += "node $($request.requestId)"
