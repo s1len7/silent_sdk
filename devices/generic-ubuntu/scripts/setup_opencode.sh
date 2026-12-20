@@ -7,7 +7,7 @@ source "$(dirname "$0")/lib.sh"
 opencode_bin="$HOME/.opencode/bin/opencode"
 
 # v2가 설치돼 있으면 건너뜀 (v1은 v2로 교체)
-if [[ -x "$opencode_bin" ]] && "$opencode_bin" --version 2>/dev/null | grep -q 'v2\.'; then
+if [[ -x "$opencode_bin" ]] && [[ "$("$opencode_bin" --version 2>/dev/null)" == *v2.* ]]; then
     if command -v opencode >/dev/null 2>&1; then
         skip_done "OpenCode v2 is already available ($("$opencode_bin" --version))"
     fi
