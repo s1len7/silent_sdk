@@ -1,14 +1,16 @@
 # silent_sdk generic-windows setup (for borrowed PCs: per-user install, no admin needed)
 #   irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/generic-windows/setup.ps1 | iex
-# Full profile (adds VS Code extensions):
-#   & ([scriptblock]::Create((irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/generic-windows/setup.ps1))) -Profile full
+# Profiles by install time: lite (default), standard (adds Tailscale and
+# Korean language), complete (adds VS Code extensions on top of standard):
+#   & ([scriptblock]::Create((irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/generic-windows/setup.ps1))) -Profile standard
+#   & ([scriptblock]::Create((irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/generic-windows/setup.ps1))) -Profile complete
 # ASCII-only so it works both via `irm | iex` and `-File` on Windows PowerShell 5.1.
 # Steps adapt to the available rights (admin-only features skip without them); run it as the user who will use the tools.
 # Cleanup: .\setup.ps1 -Cleanup [-DryRun] [-Force]
 
-[Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidAssignmentToAutomaticVariable', 'Profile', Justification = 'Profile is the documented lite/full switch name')]
+[Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidAssignmentToAutomaticVariable', 'Profile', Justification = 'Profile is the documented lite/standard/complete switch name')]
 param(
-    [ValidateSet('lite', 'full')]
+    [ValidateSet('lite', 'standard', 'complete')]
     [string]$Profile = 'lite',
     [switch]$Cleanup,
     [switch]$DryRun,
@@ -285,11 +287,25 @@ $logDir = Start-SetupLog $dir 'generic-windows' $stamp $bootstrapLog
 $d = "$dir\devices\generic-windows\scripts"
 $results = @()
 $results += Invoke-Step 'rdp'      { & "$d\setup-rdp.ps1" }
-$results += Invoke-Step 'openssh'  { & "$d\setup-openssh-server.ps1" }
-$results += Invoke-Step 'tailscale' { & "$d\setup-tailscale.ps1" }
+$results += Invoke-Step 'openssh' { & "$d\setup-openssh-server.ps1" }
+if ($Profile -eq 'lite') {
+    $results += Invoke-Step 'tailscale' {
+        Write-Host 'Tailscale skipped: lite profile (run with -Profile standard or complete to install)'
+        $global:SetupStepSkipped = $true
+    }
+} else {
+    $results += Invoke-Step 'tailscale' { & "$d\setup-tailscale.ps1" }
+}
 $results += Invoke-Step 'time-sync' { & "$d\setup-time-sync.ps1" }
 $results += Invoke-Step 'power'    { & "$d\setup-power.ps1" }
-$results += Invoke-Step 'korean-language' { & "$d\setup-korean-language.ps1" }
+if ($Profile -eq 'lite') {
+    $results += Invoke-Step 'korean-language' {
+        Write-Host 'Korean language skipped: lite profile (run with -Profile standard or complete to install)'
+        $global:SetupStepSkipped = $true
+    }
+} else {
+    $results += Invoke-Step 'korean-language' { & "$d\setup-korean-language.ps1" }
+}
 $results += Invoke-Step 'desktop-icons' { & "$d\setup-desktop-icons.ps1" }
 $results += Invoke-Step 'explorer-startup' { & "$d\setup-explorer-startup.ps1" }
 $results += Invoke-Step 'hidden-files' { & "$d\setup-show-hidden-files.ps1" }
@@ -297,11 +313,11 @@ $results += Invoke-Step 'file-extensions' { & "$d\setup-show-file-extensions.ps1
 $results += Invoke-Step 'git'      { & "$d\setup-git.ps1" }
 $results += Invoke-Step 'vscode'   { & "$d\setup-vscode.ps1" }
 $results += Invoke-Step 'vscode-settings' { & "$d\setup-vscode-settings.ps1" }
-if ($Profile -eq 'full') {
+if ($Profile -eq 'complete') {
     $results += Invoke-Step 'vscode-extensions' { & "$d\setup-vscode-extensions.ps1" }
 } else {
     $results += Invoke-Step 'vscode-extensions' {
-        Write-Host 'VS Code extensions skipped: lite profile (run with -Profile full to install)'
+        Write-Host "VS Code extensions skipped: $Profile profile (run with -Profile complete to install)"
         $global:SetupStepSkipped = $true
     }
 }

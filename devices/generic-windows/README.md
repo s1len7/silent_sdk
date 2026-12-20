@@ -11,11 +11,14 @@
 - 로그: `logs/generic-windows-<yyyyMMdd-HHmmss>/` (`setup.log`, `*-install.log`)
 
 ```powershell
-# lite (기본값, VS Code 확장 제외)
+# lite (기본값, Tailscale·VS Code 확장 제외)
 irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/generic-windows/setup.ps1 | iex
 
-# full (VS Code 확장 포함)
-& ([scriptblock]::Create((irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/generic-windows/setup.ps1))) -Profile full
+# standard (Tailscale 포함)
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/generic-windows/setup.ps1))) -Profile standard
+
+# complete (standard + VS Code 확장)
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/generic-windows/setup.ps1))) -Profile complete
 ```
 
 ### rdp
@@ -40,7 +43,7 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/generic-win
 - 다시 실행 시: 절전이 이미 꺼져 있고 최대 절전도 꺼져 있으면 건너뜀
 
 ### korean-language
-- Setup: [scripts/setup-korean-language.ps1](scripts/setup-korean-language.ps1) (표시 언어가 한국어가 아니면 한국어 언어팩을 설치해 표시 언어를 한국어로 바꾸고, 입력 언어에 한국어가 없으면 한국어 입력을 추가. Windows 10 20H2 이상과 Windows 11은 Install-Language, 그보다 오래된 Windows 10은 Language.Basic 기능으로 설치하며 언어팩 다운로드는 보통 5~15분 걸려 진행 시간을 15초마다 출력. 언어팩 설치는 관리자 권한이 있을 때만 적용하고 없으면 입력만 적용한 뒤 건너뜀. Home Single Language 에디션은 표시 언어를 바꿀 수 없어 입력만 적용. 표시 언어 변경은 로그아웃 후 다시 로그인해야 적용됨)
+- Setup: [scripts/setup-korean-language.ps1](scripts/setup-korean-language.ps1) (`-Profile standard` 이상에서만 실행하고 lite에서는 건너뜀. 표시 언어가 한국어가 아니면 한국어 언어팩을 설치해 표시 언어를 한국어로 바꾸고, 입력 언어에 한국어가 없으면 한국어 입력을 추가. Windows 10 20H2 이상과 Windows 11은 Install-Language, 그보다 오래된 Windows 10은 Language.Basic 기능으로 설치하며 언어팩 다운로드는 보통 5~15분 걸려 진행 시간을 15초마다 출력. 언어팩 설치는 관리자 권한이 있을 때만 적용하고 없으면 입력만 적용한 뒤 건너뜀. Home Single Language 에디션은 표시 언어를 바꿀 수 없어 입력만 적용. 표시 언어 변경은 로그아웃 후 다시 로그인해야 적용됨)
 - 다시 실행 시: 표시 언어가 이미 한국어이고 입력 언어에 한국어가 있으면 건너뜀. 하나만 돼 있으면 빠진 부분만 적용
 
 ### desktop-icons
@@ -73,7 +76,7 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/generic-win
 - 다시 실행 시: 값이 이미 `"off"`이면 건너뜀. 다른 값이면 그 값만 바꿈
 
 ### vscode-extensions
-- Setup: [scripts/setup-vscode-extensions.ps1](scripts/setup-vscode-extensions.ps1) (VS Code 확장 설치. `-Profile full`일 때만 실행하고, 기본값인 lite에서는 건너뜀)
+- Setup: [scripts/setup-vscode-extensions.ps1](scripts/setup-vscode-extensions.ps1) (VS Code 확장 설치. `-Profile complete`일 때만 실행하고, lite·standard에서는 건너뜀)
 - 다시 실행 시: 확장이 모두 설치돼 있으면 건너뜀. 빠진 확장만 설치
 
 ### opencode
