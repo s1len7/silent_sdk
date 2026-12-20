@@ -38,7 +38,10 @@ function Start-SetupLog([string]$Repo, [string]$Platform, [string]$Stamp, [strin
         $commit = 'not a git clone (older zip download)'
     } elseif (Test-Path $git) {
         $commit = & $git -C $Repo rev-parse --short HEAD
+        $tag = & $git -C $Repo describe --tags --abbrev=0 2>$null
+        if ($tag) { $commit = "$tag ($commit)" }
     }
+    $isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
     Write-Host "Platform:   $Platform"
     Write-Host "Hostname:   $env:COMPUTERNAME / User: $env:USERNAME"
     Write-Host "OS:         $($os.Caption) ($edition, $($os.Version))"
@@ -46,6 +49,7 @@ function Start-SetupLog([string]$Repo, [string]$Platform, [string]$Stamp, [strin
     $board = Get-CimInstance Win32_BaseBoard
     Write-Host "Hardware:   $($system.Manufacturer) $($system.Model) / board: $($board.Manufacturer) $($board.Product)"
     Write-Host "PowerShell: $($PSVersionTable.PSVersion)"
+    Write-Host "Admin:      $isAdmin"
     Write-Host "Repo:       $Repo @ $commit"
     Write-Host "Logs:       $logDir"
     return $logDir
