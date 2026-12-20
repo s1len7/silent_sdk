@@ -9,6 +9,11 @@ $ErrorActionPreference = 'Stop'
 # Installer logs go to the setup log folder (TEMP when run alone)
 $logDir = if ($env:SILENT_SDK_LOG_DIR) { $env:SILENT_SDK_LOG_DIR } else { $env:TEMP }
 
+
+# Remove Explorer context menu entries (Open with Code)
+foreach ($k in 'Registry::HKEY_CLASSES_ROOT\*\shell\VSCode','Registry::HKEY_CLASSES_ROOT\Directory\shell\VSCode','Registry::HKEY_CLASSES_ROOT\Directory\Background\shell\VSCode') {
+    if (Test-Path $k) { Remove-Item $k -Recurse -Force -ErrorAction SilentlyContinue; Write-Host "Removed Explorer menu: $k" }
+}
 # Already installed (system or per-user install): VS Code keeps itself up to date.
 # The file alone is not enough to skip; the bin folder must be on PATH as well,
 # otherwise the code command does not work in a new terminal.
@@ -44,10 +49,10 @@ $principal = New-Object Security.Principal.WindowsPrincipal($identity)
 $isElevated = $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
 
 # win32-x64-user is the per-user installer, win32-x64 the machine-wide one
-$url = if ($isElevated) { 'https://update.code.visualstudio.com/latest/win32-x64/stable' } else { 'https://update.code.visualstudio.com/latest/win32-x64-user/stable' }
+$url = 'https://update.code.visualstudio.com/latest/win32-x64-user/stable'  # always per-user
 $exe = "$env:TEMP\VSCodeSetup-x64.exe"
-$expected = if ($isElevated) { "$env:ProgramFiles\Microsoft VS Code\Code.exe" } else { "$env:LOCALAPPDATA\Programs\Microsoft VS Code\Code.exe" }
-$scope = if ($isElevated) { 'machine-wide' } else { 'per-user (no admin rights)' }
+$expected = "$env:LOCALAPPDATA\Programs\Microsoft VS Code\Code.exe"  # always per-user
+$scope = 'per-user'
 Write-Host "Downloading $(Split-Path $exe -Leaf) for $scope install"
 & curl.exe -fL --progress-bar -o $exe $url
 if ($LASTEXITCODE -ne 0) { throw "Download failed: exit code $LASTEXITCODE" }
