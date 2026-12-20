@@ -106,7 +106,7 @@ $logDir = Start-SetupLog $dir 'thinkpad-s2-2g' $stamp $bootstrapLog
 # a failed step is logged and the next one still runs
 $t = "$dir\devices\thinkpad-s2-2g\scripts"
 $w = "$dir\devices\desktop\scripts"
-# Shared modules used by every Windows device (winget/git/vscode/nodejs/opencode) live in generic-windows
+# Shared modules used by every Windows device (winget/git/vscode/opencode) live in generic-windows
 $g = "$dir\devices\generic-windows\scripts"
 $results = @()
 # Hostname first: it asks for the new name, so the rest runs without waiting for input
@@ -136,7 +136,6 @@ $results += Invoke-Step 'python'         { & "$w\setup-python.ps1" }
 $results += Invoke-Step 'vscode'         { & "$g\setup-vscode.ps1" }
 $results += Invoke-Step 'vscode-extensions' { & "$g\setup-vscode-extensions.ps1" }
 $results += Invoke-Step 'vscode-settings' { & "$g\setup-vscode-settings.ps1" }
-$results += Invoke-Step 'nodejs'         { & "$g\setup-nodejs.ps1" }
 $results += Invoke-Step 'opencode'       { & "$g\setup-opencode.ps1" }
 # Tray app connected to the always-on Gateway on the b150m-am2 VM instead of a Gateway on this laptop
 $results += Invoke-Step 'openclaw-remote' { & "$w\setup-openclaw-remote.ps1" }
