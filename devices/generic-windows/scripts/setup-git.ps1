@@ -1,4 +1,4 @@
-﻿# Setup the latest Git for Windows (64-bit) from GitHub releases, then set the global commit identity and defaults.
+# Setup the latest Git for Windows (64-bit) from GitHub releases, then set the global commit identity and defaults.
 # Elevated sessions get the machine-wide install; unelevated sessions get the
 # per-user install (%LOCALAPPDATA%\Programs\Git, no admin needed), so borrowed
 # PCs without admin rights still work. Shared by desktop, generic-windows,

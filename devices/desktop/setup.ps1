@@ -1,4 +1,4 @@
-﻿# silent_sdk full setup: get this repo into ~\silent_sdk, then run every setup step.
+# silent_sdk full setup: get this repo into ~\silent_sdk, then run every setup step.
 #   irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/setup.ps1 | iex
 # ASCII-only so it works both via `irm | iex` and `-File` on Windows PowerShell 5.1.
 
@@ -191,8 +191,8 @@ Write-SetupSummary $results $logDir
 Stop-Transcript | Out-Null
 $failedCount = @($results | Where-Object Result -eq 'FAIL').Count
 $exitCode = if ($failedCount) { 1 } else { 0 }
-# irm | iex 대화형 실행에서는 exit가 창을 닫으므로, 대화형에서는 Read-Host로
-# 멈추고 종료 코드는 비대화형(자동화) 실행에서만 돌려준다
+# Under irm | iex, exit would close the window, so pause with Read-Host when
+# interactive and only return the exit code for non-interactive (automation) runs
 if ([Environment]::UserInteractive -and -not [Console]::IsInputRedirected) {
     Read-Host 'Done. Reboot to apply the hostname, updates and Docker setup, then run the setup again if any step failed. Press Enter to exit'
 } else {
