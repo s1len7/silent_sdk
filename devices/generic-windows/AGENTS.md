@@ -13,3 +13,4 @@
 - 최소 도구: git, Visual Studio Code, OpenCode CLI
 - 다른 장비 폴더는 수정하지 말 것
 
+- `irm | iex`로 받아 실행되는 진입점 `setup.ps1`과 부트스트랩이 원격으로 읽는 모듈은 BOM 없이 ASCII만 사용할 것 (주석도 영어). 나머지 `.ps1` 주석은 루트 규칙대로 한글로 쓸 것
