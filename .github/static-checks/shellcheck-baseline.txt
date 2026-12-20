@@ -32,8 +32,6 @@ devices/imac-27-2019/scripts/setup_superpowers.sh|SC2034|kilo_bin appears unused
 devices/imac-27-2019/scripts/setup_superpowers.sh|SC2043|This loop will only ever run once. Bad quoting or missing glob/expansion?
 devices/imac-27-2019/scripts/setup_superpowers.sh|SC2337|In pipefail mode, the exit code of grep -q/-m/-L is subject to a race. Use a non-pipe input like '< <(cmd)' or '<<<' instead.
 devices/jetson-nano-b01/scripts/setup_swap.sh|SC2337|In pipefail mode, the exit code of grep -q/-m/-L is subject to a race. Use a non-pipe input like '< <(cmd)' or '<<<' instead.
-devices/pi4-2gb/scripts/setup_docker.sh|SC2337|In pipefail mode, the exit code of grep -q/-m/-L is subject to a race. Use a non-pipe input like '< <(cmd)' or '<<<' instead.
-devices/pi4-display/scripts/setup_docker.sh|SC2337|In pipefail mode, the exit code of grep -q/-m/-L is subject to a race. Use a non-pipe input like '< <(cmd)' or '<<<' instead.
 devices/pi4-display/scripts/setup_korean_font.sh|SC2337|In pipefail mode, the exit code of grep -q/-m/-L is subject to a race. Use a non-pipe input like '< <(cmd)' or '<<<' instead.
 devices/pi4-display/scripts/setup_korean_font.sh|SC2337|In pipefail mode, the exit code of grep -q/-m/-L is subject to a race. Use a non-pipe input like '< <(cmd)' or '<<<' instead.
 devices/pi5/scripts/setup_tailscale.sh|SC2337|In pipefail mode, the exit code of grep -q/-m/-L is subject to a race. Use a non-pipe input like '< <(cmd)' or '<<<' instead.

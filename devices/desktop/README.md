@@ -241,19 +241,19 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
 
 ### Node.js
 
-- Setup: [generic-windows/scripts/setup-nodejs.ps1](../generic-windows/scripts/setup-nodejs.ps1) (Windows 공통 스크립트, winget `OpenJS.NodeJS`로 Node.js 22 이상을 설치하고, `C:\Program Files\nodejs`와 npm 전역 실행 파일 폴더 `%APPDATA%\npm`을 PATH에 등록. 전체 Setup에서 Docker 다음, Bitwarden CLI와 OpenCode보다 먼저 실행)
+- Setup: [scripts/setup-nodejs.ps1](scripts/setup-nodejs.ps1) (관리자 권한 세션이면 nodejs.org 공식 MSI로 시스템 전체 설치, 아니면 공식 win-x64 zip을 `%LOCALAPPDATA%\Programs\nodejs`에 설치하고 사용자 PATH에 등록. 전체 Setup에서 Docker 다음, OpenCode보다 먼저 실행)
   - 다시 실행 시: Node.js 22 이상이고 `npm`이 실행되며 `npx.cmd`가 있고 PATH 등록이 모두 있으면 건너뜀. 설치 상태나 버전이 부족하면 설치·업그레이드하고, PATH가 빠졌으면 복구
   - PATH 변경은 이미 열린 프로그램에 반영되지 않음. 새 터미널을 열고, VS Code 같은 터미널 부모 프로그램은 재시작
   - 업데이트: 이 단계를 다시 실행
 
 ### Bitwarden CLI
 
-- Setup: [scripts/setup-bitwarden-cli.ps1](scripts/setup-bitwarden-cli.ps1) (공식 `@bitwarden/cli`를 npm으로 설치하고, `.env`의 `VAULTWARDEN_URL`을 Vaultwarden 서버로 설정. 전체 Setup에서 Node.js 다음, OpenCode·에이전트 설치보다 먼저 실행)
-  - 다시 실행 시: `bw`가 설치돼 있고 `.env`의 `VAULTWARDEN_URL`과 `bw config server` 값이 같으면 건너뜀. `.env`가 없으면 예시에서 만들고, `VAULTWARDEN_URL`이 비어 있거나 예시 값이면 URL을 입력할 때까지 SKIP
+- Setup: [scripts/setup-bitwarden-cli.ps1](scripts/setup-bitwarden-cli.ps1) (공식 네이티브 실행 파일(Windows x64 zip)을 `~/.local/bin/bw.exe`에 설치하고, `.env`의 `VAULTWARDEN_URL`을 Vaultwarden 서버로 설정. Node.js는 필요 없음. 전체 Setup에서 Node.js 다음, OpenCode·에이전트 설치보다 먼저 실행)
+  - 다시 실행 시: 네이티브 `~/.local/bin/bw.exe`가 있고 사용자 PATH에 `~/.local/bin`이 있으며 `.env`의 `VAULTWARDEN_URL`과 `bw config server` 값이 같으면 건너뜀. 빠진 부분만 복구. `.env`가 없으면 예시에서 만들고, `VAULTWARDEN_URL`이 비어 있거나 예시 값이면 URL을 입력할 때까지 SKIP
   - 설정: `.env`의 `VAULTWARDEN_URL`을 실제 HTTPS 주소로 바꿈. 예시 형식은 [.env.example](.env.example) 참고. `.env`는 Git에서 무시됨
-  - Node.js 22 이상이 필요 (앞선 Node.js 단계에서 설치)
+  - 옛 npm 설치(`%APPDATA%\npm\bw.cmd`)가 사용자 PATH에서 `~/.local/bin`보다 앞에 있으면 네이티브 `bw.exe`를 가리므로 경고만 하고 지우지는 않음. 제거는 `npm uninstall -g @bitwarden/cli`
   - 금고 로그인/잠금 해제는 필요할 때 직접 `bw login` / `bw unlock`으로 진행. 마스터 암호와 세션 키는 설정 파일이나 로그에 저장하지 않음
-  - 업데이트: `npm i -g @bitwarden/cli@latest`
+  - 업데이트: `~/.local/bin/bw.exe`를 지우고 이 단계를 다시 실행
 
 ### Tailscale
 
@@ -397,19 +397,21 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
 
 ### OpenClaw Companion (원격 Gateway 연결)
 
-- Setup: [scripts/setup-openclaw-remote.ps1](scripts/setup-openclaw-remote.ps1) (이 PC에는 Gateway·OpenClaw CLI를 설치하지 않음, winget `OpenClaw.OpenClawCompanion` 설치, NAS의 원격 Gateway에 연결, 로컬 Gateway 자동 복구 끄기, 트레이 앱의 페어링 요청(operator, node)을 Gateway 장비에서 ssh로 승인)
+- Setup: [scripts/setup-openclaw-remote.ps1](scripts/setup-openclaw-remote.ps1) (이 PC에는 Gateway·OpenClaw CLI를 설치하지 않음, 공식 GitHub 릴리스([openclaw-windows-node](https://github.com/openclaw/openclaw-windows-node))의 per-user EXE 설치, NAS의 원격 Gateway에 연결, 로컬 Gateway 자동 복구 끄기, 트레이 앱의 페어링 요청(operator, node)을 Gateway 장비에서 ssh로 승인)
   - 다시 실행 시: 트레이 앱이 있고, 원격 Gateway 연결이 활성 연결이고 token이 같고, 앱 설정의 Gateway 주소가 같고 로컬 자동 복구가 꺼져 있고, 그 연결의 기기가 Gateway에 operator·node로 페어링돼 있으면 건너뜀
 - Gateway는 NAS(ds218plus)에서 실행됨 ([compose](../ds218plus/projects/openclaw/compose.yaml)). desktop 전체 Setup의 OpenClaw 단계는 이 원격 연결 하나뿐임
 - 설정: `.env`의 `OPENCLAW_GATEWAY_URL`(NAS 내부망 주소 `ws://silent-nas.local:18789`, desktop은 집 내부망에서만 연결), `OPENCLAW_GATEWAY_TOKEN`, `OPENCLAW_GATEWAY_SSH`, `OPENCLAW_GATEWAY_SSH_COMMAND`(NAS는 컨테이너 안 CLI를 부르도록 `docker exec openclaw openclaw`) ([.env.example](.env.example) 참고, 앞의 셋 중 하나라도 비우면 건너뜀)
 - Gateway 장비에 비밀번호 없이(ssh 키로) ssh 접속이 돼야 함 (Setup 중 페어링 승인에만 사용). 승인이 안 되면 NAS에서 `docker exec openclaw openclaw devices list`와 `docker exec openclaw openclaw nodes list`로 대기 요청을 확인해 직접 승인할 것
 - 텔레메트리: 익명 기능 통계는 기본 꺼짐(opt-in)이라 끌 것이 없음. 일일 업데이트 확인 요청은 기본으로 나감
 - 로컬 Gateway용 스크립트([scripts/setup-openclaw-gateway.ps1](scripts/setup-openclaw-gateway.ps1), [scripts/setup-openclaw-companion.ps1](scripts/setup-openclaw-companion.ps1))는 전체 Setup에서 실행하지 않음. 삭제 여부는 정해지지 않아 파일만 남겨 둠
+  - `setup-openclaw-gateway.ps1`을 직접 실행하면 공식 설치 스크립트(`https://openclaw.ai/install.ps1`, `-NoOnboard`)로 Node.js(없을 때)와 OpenClaw CLI를 설치한 뒤 onboard·모델·키·Tailscale Serve를 설정함
+  - 다시 실행 시: `openclaw` 명령, Gateway 예약 작업과 loopback 설정, 기본 모델과 fallback, `.env` 키 저장, Tailscale Serve, chat completions 엔드포인트가 모두 갖춰져 있으면 건너뜀. 빠진 부분만 처리
 
 
 ### Claude Code
 
-- Setup: [scripts/setup-claude-code.ps1](scripts/setup-claude-code.ps1) (npm `@anthropic-ai/claude-code` 전역 설치)
-  - 다시 실행 시: `claude` 명령이 있으면 건너뜀
+- Setup: [scripts/setup-claude-code.ps1](scripts/setup-claude-code.ps1) (공식 네이티브 설치 스크립트 `irm https://claude.ai/install.ps1 | iex` 방식, Node.js·npm 불필요)
+  - 다시 실행 시: 네이티브 `~\.local\bin\claude.exe`가 실행되고 사용자 PATH에서 옛 npm 설치보다 앞에 있으면 건너뜀. PATH 순서만 어긋나면 그 부분만 고침
 
 #### Claude Code 전역 설정
 
@@ -640,7 +642,7 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
 
 ### graphify
 
-- Setup: [scripts/setup-graphify.ps1](scripts/setup-graphify.ps1) ([graphify](https://github.com/Graphify-Labs/graphify)를 uv tool로 설치하고(PyPI 패키지명은 `graphifyy`, uv가 없으면 winget `astral-sh.uv`로 함께 설치), `graphify install --platform <이름>`으로 감지된 에이전트 전체에 스킬을 등록. 에이전트 설치 뒤에 실행)
+- Setup: [scripts/setup-graphify.ps1](scripts/setup-graphify.ps1) ([graphify](https://github.com/Graphify-Labs/graphify)를 uv tool로 설치하고(PyPI 패키지명은 `graphifyy`, uv가 없으면 공식 standalone installer로 `~/.local/bin`에 함께 설치), `graphify install --platform <이름>`으로 감지된 에이전트 전체에 스킬을 등록. 에이전트 설치 뒤에 실행)
   - 다시 실행 시: `graphify` 명령이 있으면 설치는 건너뛰고 스킬 등록만 다시 맞춤
 - 텔레메트리: 텔레메트리가 없음. 로컬 질의 로그(`~/.cache/graphify-queries.log`)는 사용자 환경 변수 `GRAPHIFY_QUERY_LOG_DISABLE=1`로 끔
 - 코드베이스를 지식 그래프로 바꿔 에이전트가 grep 대신 그래프에 질의하게 하는 도구. 코드 추출은 로컬에서 하고 LLM·API 키가 필요 없음
@@ -650,7 +652,7 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
 
 ### MarkItDown
 
-- Setup: [scripts/setup-markitdown.ps1](scripts/setup-markitdown.ps1) ([MarkItDown](https://github.com/microsoft/markitdown)을 uv tool로 설치하고(PyPI `markitdown[pdf,docx,pptx,xlsx]==0.1.10`, uv가 없으면 winget `astral-sh.uv`로 함께 설치), PDF·오피스 문서를 마크다운으로 바꿔 에이전트에 읽히는 용도. `[all]`은 Azure·음성·유튜브 외부 연동이 함께 들어와 쓰지 않음)
+- Setup: [scripts/setup-markitdown.ps1](scripts/setup-markitdown.ps1) ([MarkItDown](https://github.com/microsoft/markitdown)을 uv tool로 설치하고(PyPI `markitdown[pdf,docx,pptx,xlsx]==0.1.10`, uv가 없으면 공식 standalone installer로 `~/.local/bin`에 함께 설치), PDF·오피스 문서를 마크다운으로 바꿔 에이전트에 읽히는 용도. `[all]`은 Azure·음성·유튜브 외부 연동이 함께 들어와 쓰지 않음)
   - 다시 실행 시: `markitdown` 명령이 있고 버전이 0.1.10이며 `ORT_DISABLE_TELEMETRY=1`이면 건너뜀. 빠진 부분만 복구
 - 텔레메트리: MarkItDown 자체에는 없음. 의존성 magika가 쓰는 ONNX Runtime 텔레메트리가 기본 켜짐이라 사용자 환경 변수 `ORT_DISABLE_TELEMETRY=1`로 끔 (새 터미널부터 적용)
 - 사용법: `markitdown <문서> -o <출력.md>`로 바꾼 뒤 마크다운을 에이전트에 줌
@@ -658,13 +660,13 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
 
 ### Obsidian
 
-- Setup: [scripts/setup-obsidian.ps1](scripts/setup-obsidian.ps1) (desktop 전용. [Obsidian](https://obsidian.md) 앱을 winget `Obsidian.Obsidian`으로 설치하고, 공식 스킬 묶음 [obsidian-skills](https://github.com/obsidianmd/obsidian-skills)를 `npx skills add obsidianmd/obsidian-skills -g -a '*'`로 에이전트 전체에 설치. Node.js 설치 뒤에 실행)
-  - 다시 실행 시: 앱이 있으면 설치는 건너뛰고 스킬 등록만 다시 맞춤
+- Setup: [scripts/setup-obsidian.ps1](scripts/setup-obsidian.ps1) (desktop 전용. [Obsidian](https://obsidian.md) 앱을 공식 GitHub 릴리스([obsidian-releases](https://github.com/obsidianmd/obsidian-releases))의 per-user EXE로 설치하고, 공식 스킬 묶음 [obsidian-skills](https://github.com/obsidianmd/obsidian-skills)를 `npx skills add obsidianmd/obsidian-skills -g -a '*'`로 에이전트 전체에 설치. Node.js 설치 뒤에 실행)
+  - 다시 실행 시: 앱과 스킬 7개가 모두 있으면 건너뜀. 일부만 있으면 빠진 부분만 처리
 - 텔레메트리: 앱은 텔레메트리를 수집하지 않음. 설치 도구 `npx skills`의 익명 사용 데이터 전송은 `DISABLE_TELEMETRY=1`로 끄고 실행
 - 마크다운 메모 앱. 메모는 내 컴퓨터 폴더에 `.md` 파일로 저장되고, 이 폴더를 볼트(vault)라고 함. 볼트(vault)는 설치 단계에서 만들지 않으므로 첫 실행 때 직접 만들어야 함
 - 스킬 7개: defuddle, json-canvas, knap, obsidian-bases, obsidian-cli, obsidian-headless, obsidian-markdown
 - `obsidian` CLI는 앱이 실행 중일 때만 동작함. obsidian-markdown, obsidian-bases, json-canvas 스킬은 파일 문법 안내라 앱 없이 바로 쓸 수 있음
-- 업데이트: 앱은 자체 업데이트, 스킬은 이 단계를 다시 실행
+- 업데이트: 앱은 자체 업데이트. 스킬은 `~/.agents/skills` 아래 스킬 폴더 중 하나를 지우고 이 단계를 다시 실행
 
 
 ### PhoneBox Server (폰 대시보드 서버)

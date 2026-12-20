@@ -1,4 +1,5 @@
-# Setup Obsidian (desktop only): install the Obsidian app with winget, then
+# Setup Obsidian (desktop only): install the Obsidian app from the official
+# per-user EXE in the obsidianmd/obsidian-releases GitHub releases, then
 # install the official obsidian-skills bundle for every agent via npx skills.
 # Run as admin, after the Node.js step (setup-nodejs.ps1).
 # No vault is created and the app is not launched; create a vault by hand on
@@ -20,25 +21,49 @@ $env:DO_NOT_TRACK = '1'
 
 # Obsidian installs per user under %LOCALAPPDATA%\Programs\Obsidian
 $obsidianExe = "$env:LOCALAPPDATA\Programs\Obsidian\Obsidian.exe"
+$skills = @('defuddle', 'json-canvas', 'knap', 'obsidian-bases', 'obsidian-cli', 'obsidian-headless', 'obsidian-markdown')
+$skillsInstalled = -not ($skills | Where-Object { -not (Test-Path (Join-Path $HOME ".agents\skills\$_\SKILL.md")) })
+if ((Test-Path $obsidianExe) -and $skillsInstalled) {
+    Write-Host "Obsidian and obsidian-skills are already installed, skipped: $obsidianExe"
+    $global:SetupStepSkipped = $true
+    return
+}
+
 if (Test-Path $obsidianExe) {
     Write-Host "Obsidian is already installed, skipped: $obsidianExe"
 } else {
-    $winget = "$env:LOCALAPPDATA\Microsoft\WindowsApps\winget.exe"
-    if (-not (Test-Path $winget)) { $winget = (Get-Command winget -ErrorAction SilentlyContinue).Source }
-    if (-not $winget) { throw 'winget not found. Run setup-winget.ps1 first' }
-    Write-Host 'Installing Obsidian (winget Obsidian.Obsidian)'
+    # Per-user installer asset of the latest release (not the -allusers one);
+    # the plain Obsidian-<version>.exe is x64, ARM64 has an -arm64 suffix
+    $release = Invoke-RestMethod https://api.github.com/repos/obsidianmd/obsidian-releases/releases/latest -UseBasicParsing
+    $pattern = if ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64') { '^Obsidian-[\d.]+-arm64\.exe$' } else { '^Obsidian-[\d.]+\.exe$' }
+    $asset = $release.assets | Where-Object name -match $pattern | Select-Object -First 1
+    if (-not $asset) { throw "No per-user Windows installer in Obsidian release $($release.tag_name) (pattern: $pattern)" }
+    $exe = "$env:TEMP\$($asset.name)"
+    Write-Host "Downloading $($asset.name) (Obsidian $($release.tag_name))"
+    & curl.exe -fL --progress-bar -o $exe $asset.browser_download_url
+    if ($LASTEXITCODE -ne 0) { throw "Download failed: exit code $LASTEXITCODE" }
+    # NSIS installer: /S is the silent switch and it has no log option, so
+    # the install log only records what was run and how it ended
     $installLog = Join-Path $logDir 'obsidian-install.log'
-    $code = Invoke-Logged $winget @('install', '--id', 'Obsidian.Obsidian', '--exact', '-s', 'winget', '--silent', '--accept-package-agreements', '--accept-source-agreements') $installLog
-    if ($code -ne 0) { throw "winget install Obsidian.Obsidian failed: exit code $code (log: $installLog)" }
-    if (-not (Test-Path $obsidianExe)) { throw "Obsidian not found after install (expected: $obsidianExe)" }
+    Write-Host "Installing Obsidian $($release.tag_name) (per-user, silent)"
+    $proc = Start-Process $exe -ArgumentList '/S' -Wait -PassThru
+    "installer=$exe url=$($asset.browser_download_url) exit_code=$($proc.ExitCode)" |
+        Out-File -FilePath $installLog -Encoding utf8
+    if ($proc.ExitCode -notin 0, 3010) { throw "Obsidian installer failed: exit code $($proc.ExitCode) (log: $installLog)" }
+    if (-not (Test-Path $obsidianExe)) { throw "Obsidian not found after install (expected: $obsidianExe, log: $installLog)" }
 }
 $version = (Get-Item $obsidianExe).VersionInfo.FileVersion
 if (-not $version) { throw "Could not read the Obsidian version from $obsidianExe" }
 Write-Host "Obsidian $version`: $obsidianExe"
 
 # obsidian-skills: 7 skills teaching agents the Obsidian file formats and CLI.
-# Rerunning is safe: npx skills overwrites its own skill files and refreshes
-# the registration for every agent.
+# Installed only when a skill is missing; delete one skill folder under
+# ~/.agents/skills and rerun this step to refresh them all.
+if ($skillsInstalled) {
+    Write-Host "Obsidian $version setup done (skills already installed: $($skills -join ', '))"
+    Write-Host 'Create a vault by hand on first run. The obsidian CLI only works while the app is running'
+    return
+}
 $npx = (Get-Command npx.cmd -ErrorAction SilentlyContinue).Source
 if (-not $npx) {
     throw 'npx not found. Run setup-nodejs.ps1 first to install Node.js'
@@ -48,7 +73,6 @@ $skillsLog = Join-Path $logDir 'obsidian-skills-install.log'
 $code = Invoke-Logged $npx @('--yes', 'skills', 'add', 'obsidianmd/obsidian-skills', '-g', '-a', '*', '-y') $skillsLog
 if ($code -ne 0) { throw "npx skills add obsidianmd/obsidian-skills failed: exit code $code (log: $skillsLog)" }
 
-$skills = @('defuddle', 'json-canvas', 'knap', 'obsidian-bases', 'obsidian-cli', 'obsidian-headless', 'obsidian-markdown')
 foreach ($skill in $skills) {
     $skillFile = Join-Path $HOME ".agents\skills\$skill\SKILL.md"
     if (-not (Test-Path $skillFile)) {

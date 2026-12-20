@@ -113,10 +113,11 @@ curl -fsSL https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/imac
 
 ### bitwarden cli
 
-- Setup: [scripts/setup_bitwarden_cli.sh](scripts/setup_bitwarden_cli.sh) (공식 `@bitwarden/cli`를 사용자 범위에 설치하고 Vaultwarden 서버에 연결. 전체 Setup에서 Node.js 다음에 실행)
-- 다시 실행 시: `bw`가 설치돼 있고 `.env`의 `VAULTWARDEN_URL`과 서버 설정이 같으면 건너뜀. `.env`가 없으면 예시에서 만들고 URL을 입력할 때까지 SKIP
+- Setup: [scripts/setup_bitwarden_cli.sh](scripts/setup_bitwarden_cli.sh) (공식 네이티브 실행 파일(macOS x64 zip)을 `~/.local/bin/bw`에 설치하고 Vaultwarden 서버에 연결. Node.js는 필요 없음. 전체 Setup에서 Node.js 다음에 실행)
+- 다시 실행 시: 네이티브 `~/.local/bin/bw`가 있고 `~/.zshrc` PATH에 `~/.local/bin`이 있으며 `.env`의 `VAULTWARDEN_URL`과 서버 설정이 같으면 건너뜀. 옛 npm 설치가 남긴 링크는 네이티브 파일로 바꿈. `.env`가 없으면 예시에서 만들고 URL을 입력할 때까지 SKIP
 - 설정: 첫 실행에서 만든 `.env`의 `VAULTWARDEN_URL`을 실제 HTTPS 주소로 바꿈. 예시 형식은 [.env.example](.env.example) 참고. `.env`는 Git에서 무시됨
 - 금고 로그인/잠금 해제는 Tailscale 미연결 상태에서만 필요할 때 대화형으로 요청. 마스터 암호와 세션 키는 설정 파일이나 로그에 저장하지 않음
+- 업데이트: `~/.local/bin/bw`를 지우고 이 단계를 다시 실행
 
 ### git
 

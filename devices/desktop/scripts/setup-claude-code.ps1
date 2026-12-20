@@ -1,5 +1,5 @@
-# Setup the Claude Code CLI (official @anthropic-ai/claude-code, npm). Run as admin, after
-# the Node.js step. No account or API key is configured here; sign in on first run.
+# Setup the Claude Code CLI with the official native installer (irm https://claude.ai/install.ps1 | iex).
+# No Node.js or npm is needed. No account or API key is configured here; sign in on first run.
 # Docs: https://docs.anthropic.com/en/docs/claude-code
 
 $ErrorActionPreference = 'Stop'
@@ -7,42 +7,64 @@ $ErrorActionPreference = 'Stop'
 
 $logDir = if ($env:SILENT_SDK_LOG_DIR) { $env:SILENT_SDK_LOG_DIR } else { $env:TEMP }
 New-Item -ItemType Directory -Force $logDir | Out-Null
+$binDir = "$env:USERPROFILE\.local\bin"
+$claudeExe = Join-Path $binDir 'claude.exe'
+$npmDir = "$env:APPDATA\npm"
 
-foreach ($dir in "$env:ProgramFiles\nodejs", "$env:APPDATA\npm", "$env:USERPROFILE\.local\bin") {
-    if (($env:Path -split ';') -notcontains $dir) { $env:Path = "$dir;$env:Path" }
+function Test-NativeClaude {
+    if (-not (Test-Path $claudeExe)) { return $false }
+    $userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
+    $dirs = @($userPath -split ';' | Where-Object { $_ })
+    if ($dirs -notcontains $binDir) { return $false }
+    # An older npm install must not shadow the native one in new terminals.
+    if (($dirs -contains $npmDir) -and ($dirs.IndexOf($binDir) -gt $dirs.IndexOf($npmDir))) { return $false }
+    $previous = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try {
+        & $claudeExe --version 2>&1 | Out-Null
+        return ($LASTEXITCODE -eq 0)
+    } finally { $ErrorActionPreference = $previous }
 }
 
-function Get-ClaudePath {
-    foreach ($name in 'claude.cmd', 'claude.exe', 'claude') {
-        $command = Get-Command $name -ErrorAction SilentlyContinue
-        if ($command) { return $command.Source }
-    }
-    return $null
+# Repair only the PATH order when the native binary is already there.
+if ((Test-Path $claudeExe) -and -not (Test-NativeClaude)) {
+    $userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
+    $dirs = @($userPath -split ';' | Where-Object { $_ -and $_ -ne $binDir })
+    [Environment]::SetEnvironmentVariable('Path', (@($binDir) + $dirs) -join ';', 'User')
+    Write-Host "Moved $binDir to the front of the user PATH (open a new terminal to use it)"
 }
 
-$claudePath = Get-ClaudePath
-if ($claudePath) {
-    Write-Host "Claude Code is already installed, skipped: $claudePath"
+if (Test-NativeClaude) {
+    Write-Host "Claude Code (native) is already installed, skipped: $claudeExe"
     $global:SetupStepSkipped = $true
     return
 }
 
-$npm = (Get-Command npm.cmd -ErrorAction SilentlyContinue).Source
-if (-not $npm) {
-    throw 'npm not found. Run the Node.js setup step first'
-}
-
-Write-Host 'Installing the Claude Code CLI (npm @anthropic-ai/claude-code)'
 $installLog = Join-Path $logDir 'claude-code-install.log'
+$installer = Join-Path $logDir 'claude-code-install.ps1'
+$stopwatch = [Diagnostics.Stopwatch]::StartNew()
+Write-Host 'Downloading the official Claude Code installer (https://claude.ai/install.ps1)'
+& curl.exe -fL --progress-bar -o $installer 'https://claude.ai/install.ps1'
+if ($LASTEXITCODE -ne 0) { throw "Downloading the Claude Code installer failed: exit code $LASTEXITCODE" }
+
+Write-Host 'Installing Claude Code (official native installer; no progress is shown while it downloads)'
+# Child process: the installer calls exit on failure, which must not end the whole setup.
 $previous = $ErrorActionPreference
 $ErrorActionPreference = 'Continue'
 try {
-    & $npm install -g @anthropic-ai/claude-code@latest --loglevel error 2>&1 | Tee-Object -FilePath $installLog
-} finally {
-    $ErrorActionPreference = $previous
-}
-if ($LASTEXITCODE -ne 0) { throw "npm install @anthropic-ai/claude-code failed: exit code $LASTEXITCODE (log: $installLog)" }
+    & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $installer 2>&1 | Tee-Object -FilePath $installLog
+    $exitCode = $LASTEXITCODE
+} finally { $ErrorActionPreference = $previous }
+$stopwatch.Stop()
+if ($exitCode -ne 0) { throw "Claude Code installer failed: exit code $exitCode (log: $installLog)" }
 
-$claudePath = Get-ClaudePath
-if (-not $claudePath) { throw "claude command not found after install (log: $installLog)" }
-Write-Host "Claude Code setup done: $claudePath"
+if (-not (Test-Path $claudeExe)) { throw "claude.exe not found after install: $claudeExe (log: $installLog)" }
+# The installer adds the bin dir to the user PATH; make sure it also wins over an old npm install.
+if (-not (Test-NativeClaude)) {
+    $userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
+    $dirs = @($userPath -split ';' | Where-Object { $_ -and $_ -ne $binDir })
+    [Environment]::SetEnvironmentVariable('Path', (@($binDir) + $dirs) -join ';', 'User')
+    Write-Host "Moved $binDir to the front of the user PATH (open a new terminal to use it)"
+}
+if (-not (Test-NativeClaude)) { throw "claude.exe does not run after install: $claudeExe (log: $installLog)" }
+Write-Host ("Claude Code setup done in {0:n1}s: {1} (log: {2})" -f $stopwatch.Elapsed.TotalSeconds, $claudeExe, $installLog)
