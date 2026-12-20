@@ -5,6 +5,15 @@
 # Shortcut files alone do not change the taskbar on Windows 11.
 
 $ErrorActionPreference = 'Stop'
+# The LockedStartLayout policy only applies on Pro and above; Home ignores it,
+# so writing the registry there would report success without pinning anything.
+# Check the edition directly, like setup-rdp.ps1.
+$edition = (Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion').EditionID
+if ($edition -like 'Core*') {
+    Write-Host "Taskbar layout policy is not supported on Windows Home ($edition), skipped"
+    $global:SetupStepSkipped = $true
+    return
+}
 
 $layout = "$env:TEMP\taskbar-layout.xml"
 @'

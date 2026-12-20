@@ -116,7 +116,7 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
 ### Microsoft PC Manager
 
 - Setup: [scripts/setup-pcmanager.ps1](scripts/setup-pcmanager.ps1) (winget으로 Store 앱 설치, winget은 위 WinGet 단계에서 준비)
-  - 다시 실행 시: winget 목록에 PC Manager가 있으면 건너뜀
+  - 다시 실행 시: winget 목록에 PC Manager가 있으면 건너뜀. Windows 11과 Store가 없는 LTSC·IoT 에디션에서는 설치하지 않고 건너뜀
 
 
 ### Microsoft Solitaire Collection 제거
@@ -203,7 +203,7 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
 ### 작업표시줄 고정
 
 - Setup: [scripts/setup-taskbar-pins.ps1](scripts/setup-taskbar-pins.ps1) (기존 고정 유지, 뒤에 Chrome과 VS Code 고정)
-  - 다시 실행 시: 고정 목록이 이미 같으면 건너뜀
+  - 다시 실행 시: 정책을 다시 적용함. Home 에디션에서는 정책이 적용되지 않아 건너뜀
 
 <!--
 ### Cursor
