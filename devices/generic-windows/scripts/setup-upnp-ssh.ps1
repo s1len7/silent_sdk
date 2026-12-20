@@ -6,13 +6,13 @@ $ErrorActionPreference = 'Stop'
 $externalPort = 2222
 $internalPort = 22
 $toolsDir = Join-Path $env:LOCALAPPDATA 'silent_sdk\tools'
-$upnpc = Join-Path $toolsDir 'upnpc.exe'
+$upnpc = Join-Path $toolsDir 'upnpc-static.exe'
 
 if (-not (Test-Path $upnpc)) {
     New-Item -ItemType Directory -Force $toolsDir | Out-Null
     $zip = Join-Path $env:TEMP 'upnpc.zip'
     Write-Host 'Downloading miniupnpc'
-    & curl.exe -L --progress-bar -o $zip 'https://miniupnp.tuxfamily.org/files/download.php?file=upnpc-exe-win32-20230221.zip'
+    & curl.exe -L --progress-bar -o $zip 'https://github.com/miniupnp/miniupnp/releases/download/miniupnpc_2_1/win32-miniupnpc-2.1.zip'
     if ($LASTEXITCODE -ne 0) { throw "miniupnpc download failed: exit code $LASTEXITCODE" }
     Expand-Archive $zip $toolsDir -Force
     Remove-Item $zip -Force -ErrorAction SilentlyContinue
