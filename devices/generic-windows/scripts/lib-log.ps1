@@ -28,8 +28,6 @@ function Start-SetupLog([string]$Repo, [string]$Platform, [string]$Stamp, [strin
     # Step scripts write installer logs here (falls back to TEMP when run alone)
     $env:SILENT_SDK_LOG_DIR = $logDir
 
-    $os = Get-CimInstance Win32_OperatingSystem
-    $edition = (Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion').EditionID
     # Full path: a session opened before Git was installed does not have it on PATH
     $git = "$env:ProgramFiles\Git\cmd\git.exe"
     $commit = 'unknown (no git)'
@@ -41,15 +39,6 @@ function Start-SetupLog([string]$Repo, [string]$Platform, [string]$Stamp, [strin
         $tag = & $git -C $Repo describe --tags --abbrev=0 2>$null
         if ($tag) { $commit = "$tag ($commit)" }
     }
-    $isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
-    Write-Host "Platform:   $Platform"
-    Write-Host "Hostname:   $env:COMPUTERNAME / User: $env:USERNAME"
-    Write-Host "OS:         $($os.Caption) ($edition, $($os.Version))"
-    $system = Get-CimInstance Win32_ComputerSystem
-    $board = Get-CimInstance Win32_BaseBoard
-    Write-Host "Hardware:   $($system.Manufacturer) $($system.Model) / board: $($board.Manufacturer) $($board.Product)"
-    Write-Host "PowerShell: $($PSVersionTable.PSVersion)"
-    Write-Host "Admin:      $isAdmin"
     Write-Host "Repo:       $Repo @ $commit"
     Write-Host "Logs:       $logDir"
     return $logDir

@@ -30,13 +30,18 @@ Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force
 $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
 $bootstrapLog = "$env:TEMP\silent_sdk-desktop-$stamp.log"
 Start-Transcript -Path $bootstrapLog | Out-Null
-# Basic environment info at start; the sdk version is printed after the repo
-# is downloaded, in the Start-SetupLog header
+# Basic environment info at start (all local, no repo needed); the sdk
+# version is printed after the repo is downloaded, in Start-SetupLog
 $sdkOs = Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion'
 $sdkAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
-Write-Host "OS:    $($sdkOs.ProductName) ($($sdkOs.EditionID), build $($sdkOs.CurrentBuild))"
-Write-Host "Admin: $sdkAdmin"
-Write-Host "Log:   $bootstrapLog"
+$sdkSystem = Get-CimInstance Win32_ComputerSystem
+$sdkBoard = Get-CimInstance Win32_BaseBoard
+Write-Host "Hostname:   $env:COMPUTERNAME / User: $env:USERNAME"
+Write-Host "OS:         $($sdkOs.ProductName) ($($sdkOs.EditionID), build $($sdkOs.CurrentBuild))"
+Write-Host "Hardware:   $($sdkSystem.Manufacturer) $($sdkSystem.Model) / board: $($sdkBoard.Manufacturer) $($sdkBoard.Product)"
+Write-Host "PowerShell: $($PSVersionTable.PSVersion)"
+Write-Host "Admin:      $sdkAdmin"
+Write-Host "Log:        $bootstrapLog"
 
 
 # Get repo with git: install Git first, then pull, or clone when the folder is missing or not a git clone
