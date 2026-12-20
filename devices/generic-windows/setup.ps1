@@ -267,6 +267,7 @@ $results += Invoke-Step 'rdp'      { & "$d\setup-rdp.ps1" }
 $results += Invoke-Step 'openssh'  { & "$d\setup-openssh-server.ps1" }
 $results += Invoke-Step 'time-sync' { & "$d\setup-time-sync.ps1" }
 $results += Invoke-Step 'power'    { & "$d\setup-power.ps1" }
+$results += Invoke-Step 'korean-language' { & "$d\setup-korean-language.ps1" }
 $results += Invoke-Step 'desktop-icons' { & "$d\setup-desktop-icons.ps1" }
 $results += Invoke-Step 'explorer-startup' { & "$d\setup-explorer-startup.ps1" }
 $results += Invoke-Step 'hidden-files' { & "$d\setup-show-hidden-files.ps1" }

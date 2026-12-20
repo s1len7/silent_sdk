@@ -30,6 +30,10 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/generic-win
 - Setup: [scripts/setup-power.ps1](scripts/setup-power.ps1) (Windows 공통 스크립트, desktop·thinkpad-s2-2g·titan-s260도 사용. 절전 진입과 최대 절전을 꺼서 헤드리스 장비가 원격 접속 중 잠들지 않게 함. 배터리 장비는 전원 연결 시 절전만 끄고 배터리 절전은 그대로 둠. 디스크 끄기는 건드리지 않음. 관리자 권한이 없으면 상태만 보고하고 건너뜀)
 - 다시 실행 시: 절전이 이미 꺼져 있고 최대 절전도 꺼져 있으면 건너뜀
 
+### korean-language
+- Setup: [scripts/setup-korean-language.ps1](scripts/setup-korean-language.ps1) (표시 언어가 한국어가 아니면 한국어 언어팩을 설치해 표시 언어를 한국어로 바꾸고, 입력 언어에 한국어가 없으면 한국어 입력을 추가. Windows 10 20H2 이상과 Windows 11은 Install-Language, 그보다 오래된 Windows 10은 Language.Basic 기능으로 설치하며 언어팩 다운로드는 보통 5~15분 걸려 진행 시간을 15초마다 출력. 언어팩 설치는 관리자 권한이 있을 때만 적용하고 없으면 입력만 적용한 뒤 건너뜀. Home Single Language 에디션은 표시 언어를 바꿀 수 없어 입력만 적용. 표시 언어 변경은 로그아웃 후 다시 로그인해야 적용됨)
+- 다시 실행 시: 표시 언어가 이미 한국어이고 입력 언어에 한국어가 있으면 건너뜀. 하나만 돼 있으면 빠진 부분만 적용
+
 ### desktop-icons
 - Setup: [scripts/setup-desktop-icons.ps1](scripts/setup-desktop-icons.ps1) (Windows 공통 스크립트, desktop·titan-s260도 사용. 바탕화면 아이콘 5개 표시. 현재 사용자 설정이라 관리자 권한 불필요)
 - 다시 실행 시: 아이콘이 이미 표시돼 있으면 건너뜀

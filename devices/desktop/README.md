@@ -51,6 +51,15 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
   - 접속하려면 로그인 계정에 비밀번호가 있어야 함
 
 
+### 한국어 언어
+
+- Setup: [../generic-windows/scripts/setup-korean-language.ps1](../generic-windows/scripts/setup-korean-language.ps1) (Windows 공통 스크립트, 표시 언어가 한국어가 아니면 한국어 언어팩을 설치해 표시 언어를 한국어로 바꾸고, 입력 언어에 한국어가 없으면 한국어 입력을 추가)
+  - Windows 10 20H2 이상과 Windows 11은 Install-Language, 그보다 오래된 Windows 10은 Language.Basic 기능으로 설치. 언어팩 다운로드는 보통 5~15분 걸려 진행 시간을 15초마다 출력
+  - 언어팩 설치는 관리자 권한이 있을 때만 적용하고, 없으면 입력만 적용한 뒤 건너뜀. Home Single Language 에디션은 표시 언어를 바꿀 수 없어 입력만 적용
+  - 표시 언어 변경은 로그아웃 후 다시 로그인해야 적용됨
+  - 다시 실행 시: 표시 언어가 이미 한국어이고 입력 언어에 한국어가 있으면 건너뜀. 하나만 돼 있으면 빠진 부분만 적용
+
+
 ### 바탕화면 아이콘
 
 - Setup: [../generic-windows/scripts/setup-desktop-icons.ps1](../generic-windows/scripts/setup-desktop-icons.ps1) (내 PC, 사용자 폴더, 네트워크, 제어판, 휴지통 아이콘 표시, 현재 사용자)
