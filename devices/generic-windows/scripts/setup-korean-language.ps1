@@ -29,9 +29,11 @@ function Get-LanguageState {
     $list = @(Get-WinUserLanguageList)
     $korean = $list | Where-Object { Test-KoreanTag $_.LanguageTag } | Select-Object -First 1
     $muiInstalled = Test-Path 'HKLM:\SYSTEM\CurrentControlSet\Control\MUI\UILanguages\ko-KR'
-    $firstTag = if ($list.Count) { $list[0].LanguageTag } else { $null }
+    # Display is done only when the override or the current UI culture is
+    # Korean; the first user language alone does not prove the UI language
+    $uiCulture = [System.Globalization.CultureInfo]::CurrentUICulture.Name
     $displayDone = $muiInstalled -and ((Test-KoreanTag $override) -or
-        (-not $override -and (Test-KoreanTag $firstTag)))
+        (-not $override -and (Test-KoreanTag $uiCulture)))
     $inputDone = [bool]($korean -and @($korean.InputMethodTips).Count)
     [pscustomobject]@{
         Override     = $override
