@@ -1,10 +1,14 @@
 # silent_sdk generic-windows setup (for borrowed PCs: per-user install, no admin needed)
 #   irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/generic-windows/setup.ps1 | iex
+# Full profile (adds VS Code extensions):
+#   & ([scriptblock]::Create((irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/generic-windows/setup.ps1))) -Profile full
 # ASCII-only so it works both via `irm | iex` and `-File` on Windows PowerShell 5.1.
 # Steps adapt to the available rights (admin-only features skip without them); run it as the user who will use the tools.
 # Cleanup: .\setup.ps1 -Cleanup [-DryRun] [-Force]
 
 param(
+    [ValidateSet('lite', 'full')]
+    [string]$Profile = 'lite',
     [switch]$Cleanup,
     [switch]$DryRun,
     [switch]$Force
@@ -216,6 +220,7 @@ Write-Host "OS:         $($sdkOs.ProductName) ($($sdkOs.EditionID), build $($sdk
 Write-Host "Hardware:   $($sdkSystem.Manufacturer) $($sdkSystem.Model) / board: $($sdkBoard.Manufacturer) $($sdkBoard.Product)"
 Write-Host "PowerShell: $($PSVersionTable.PSVersion)"
 Write-Host "Admin account: $sdkAdminAccount / Admin session: $sdkAdminSession"
+Write-Host "Profile:    $Profile"
 Write-Host "Log:        $bootstrapLog"
 
 
@@ -291,8 +296,14 @@ $results += Invoke-Step 'file-extensions' { & "$d\setup-show-file-extensions.ps1
 $results += Invoke-Step 'git'      { & "$d\setup-git.ps1" }
 $results += Invoke-Step 'vscode'   { & "$d\setup-vscode.ps1" }
 $results += Invoke-Step 'vscode-settings' { & "$d\setup-vscode-settings.ps1" }
-# Node.js first (user-scope zip install, no admin), then OpenCode which needs npm
-$results += Invoke-Step 'nodejs'   { & "$d\setup-nodejs.ps1" }
+if ($Profile -eq 'full') {
+    $results += Invoke-Step 'vscode-extensions' { & "$d\setup-vscode-extensions.ps1" }
+} else {
+    $results += Invoke-Step 'vscode-extensions' {
+        Write-Host 'VS Code extensions skipped: lite profile (run with -Profile full to install)'
+        $global:SetupStepSkipped = $true
+    }
+}
 $results += Invoke-Step 'opencode' { & "$d\setup-opencode.ps1" }
 
 Write-SetupSummary $results $logDir
