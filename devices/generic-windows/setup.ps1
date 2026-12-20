@@ -280,6 +280,7 @@ $d = "$dir\devices\generic-windows\scripts"
 $results = @()
 $results += Invoke-Step 'rdp'      { & "$d\setup-rdp.ps1" }
 $results += Invoke-Step 'openssh'  { & "$d\setup-openssh-server.ps1" }
+$results += Invoke-Step 'tailscale' { & "$d\setup-tailscale.ps1" }
 $results += Invoke-Step 'time-sync' { & "$d\setup-time-sync.ps1" }
 $results += Invoke-Step 'power'    { & "$d\setup-power.ps1" }
 $results += Invoke-Step 'korean-language' { & "$d\setup-korean-language.ps1" }
