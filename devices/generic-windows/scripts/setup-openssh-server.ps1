@@ -66,6 +66,15 @@ function Write-KeyFile($lines) {
     }
     # sshd refuses the file unless only Administrators and SYSTEM can read it
     & icacls.exe $keysFile /inheritance:r /grant 'Administrators:F' /grant 'SYSTEM:F' | Out-Null
+    # sshd must actually read this file for administrator accounts
+    $sshdConfig = "$env:ProgramData\ssh\sshd_config"
+    if (Test-Path $sshdConfig) {
+        $cfg = Get-Content $sshdConfig -Raw
+        if ($cfg -notmatch 'administrators_authorized_keys') {
+            Add-Content $sshdConfig "`nMatch Group administrators`n       AuthorizedKeysFile __PROGRAMDATA__/ssh/administrators_authorized_keys"
+        }
+        Restart-Service sshd -ErrorAction SilentlyContinue
+    }
     if ($LASTEXITCODE -ne 0) { throw "icacls failed on $keysFile`: exit code $LASTEXITCODE" }
 }
 
