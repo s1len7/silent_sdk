@@ -5,6 +5,9 @@
 # -> Tailscale Serve for the phone apps (only when Tailscale is logged in with HTTPS certificates enabled).
 # Docs: https://docs.openclaw.ai/install
 
+[Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingPositionalParameters', '', Justification = 'OpenClaw CLI arguments are passed through as remaining arguments')]
+param()
+
 $ErrorActionPreference = 'Stop'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
@@ -45,9 +48,10 @@ foreach ($dir in "$env:ProgramFiles\nodejs", "$env:APPDATA\npm") {
 # Run openclaw and return its output; throws on a non-zero exit code.
 # 'Continue' here: under 'Stop', Windows PowerShell 5.1 turns any stderr line (e.g. a Node.js warning) into a terminating error
 function Invoke-OpenClaw {
+    param([Parameter(ValueFromRemainingArguments)][string[]]$Arguments)
     $ErrorActionPreference = 'Continue'
-    $out = & openclaw @args 2>&1 | ForEach-Object { "$_" }
-    if ($LASTEXITCODE -ne 0) { throw "openclaw $($args -join ' ') failed: exit code $LASTEXITCODE`n$($out -join "`n")" }
+    $out = & openclaw @Arguments 2>&1 | ForEach-Object { "$_" }
+    if ($LASTEXITCODE -ne 0) { throw "openclaw $($Arguments -join ' ') failed: exit code $LASTEXITCODE`n$($out -join "`n")" }
     $out
 }
 
@@ -60,7 +64,7 @@ function Save-ApiKey($provider, $key) {
 
 # Value of a config path, or '' when unset or when the CLI or config is not usable yet
 function Get-OpenClawConfig($path) {
-    try { ((Invoke-OpenClaw config get $path) -join '').Trim().Trim('"') } catch { '' }
+    try { ((Invoke-OpenClaw -Arguments config get $path) -join '').Trim().Trim('"') } catch { '' }
 }
 
 function Test-Cli { [bool](Get-Command openclaw -ErrorAction SilentlyContinue) }
@@ -77,7 +81,7 @@ function Test-Model {
 # True when the provider's key is empty in .env (nothing to save) or a profile is already saved for it
 function Test-Key($provider, $key) {
     if (-not $key) { return $true }
-    try { (Invoke-OpenClaw models auth list --provider $provider --json) -join '' -match "`"${provider}:" } catch { $false }
+    try { (Invoke-OpenClaw -Arguments models auth list --provider $provider --json) -join '' -match "`"${provider}:" } catch { $false }
 }
 # MagicDNS name with an HTTPS certificate, or '' when Tailscale is missing, logged out or has HTTPS certificates off
 function Get-TailscaleDomain {
@@ -129,19 +133,19 @@ if (-not (Test-Cli)) {
         if (($env:Path -split ';') -notcontains $dir) { $env:Path = "$dir;$env:Path" }
     }
     if (-not (Test-Cli)) { throw "openclaw command not found after install (log: $installLog). Open a new terminal and run this step again" }
-    Invoke-OpenClaw --version | Select-Object -Last 1
+    Invoke-OpenClaw -Arguments --version | Select-Object -Last 1
 
     # A config left by an older OpenClaw can fail validation after an install; doctor migrates it
-    try { Invoke-OpenClaw config validate | Out-Null } catch {
+    try { Invoke-OpenClaw -Arguments config validate | Out-Null } catch {
         Write-Host 'Repairing the existing OpenClaw config (openclaw doctor --fix)'
-        Invoke-OpenClaw doctor --fix --non-interactive | Out-Null
+        Invoke-OpenClaw -Arguments doctor --fix --non-interactive | Out-Null
     }
 }
 
 # 2. Onboard: Gateway on loopback with token auth, installed as a scheduled task; channels and skills are set up later
 if (-not (Test-Gateway)) {
     Write-Host '[2/7] Running openclaw onboard (loopback + token, scheduled task)'
-    Invoke-OpenClaw onboard --non-interactive --accept-risk --mode local --flow quickstart `
+    Invoke-OpenClaw -Arguments onboard --non-interactive --accept-risk --mode local --flow quickstart `
         --auth-choice skip --gateway-bind loopback --gateway-auth token --install-daemon `
         --skip-channels --skip-skills --skip-search --skip-ui --suppress-gateway-token-output | Out-Null
     if (-not (Test-Gateway)) { throw "Gateway was not set up (scheduled task '$taskName', gateway.bind=loopback)" }
@@ -150,9 +154,9 @@ if (-not (Test-Gateway)) {
 # 2. Default model and fallbacks (the list is rebuilt so the order always matches)
 if (-not (Test-Model)) {
     Write-Host "[3/7] Setting the default model to $model, fallbacks: $(if ($fallbacks) { $fallbacks -join ', ' } else { 'none' })"
-    Invoke-OpenClaw models set $model | Out-Null
-    Invoke-OpenClaw models fallbacks clear | Out-Null
-    foreach ($fallback in $fallbacks) { Invoke-OpenClaw models fallbacks add $fallback | Out-Null }
+    Invoke-OpenClaw -Arguments models set $model | Out-Null
+    Invoke-OpenClaw -Arguments models fallbacks clear | Out-Null
+    foreach ($fallback in $fallbacks) { Invoke-OpenClaw -Arguments models fallbacks add $fallback | Out-Null }
 }
 
 # 2. OpenRouter API key
@@ -171,7 +175,7 @@ if (-not $geminiKey) {
     Save-ApiKey google $geminiKey
     # The running Gateway only picks up new provider settings after a restart
     Write-Host 'Restarting the Gateway to apply the Gemini provider settings'
-    Invoke-OpenClaw gateway restart | Out-Null
+    Invoke-OpenClaw -Arguments gateway restart | Out-Null
 }
 
 # 2. Tailscale Serve: the Gateway stays on loopback and Tailscale serves it over HTTPS (wss) inside the tailnet,
@@ -182,14 +186,14 @@ if (-not $domain) {
 } elseif (-not (Test-Tailscale)) {
     # The Gateway restarts by itself after this config change
     Write-Host "[6/7] Enabling Tailscale Serve: https://$domain"
-    Invoke-OpenClaw config set gateway.tailscale.mode serve | Out-Null
+    Invoke-OpenClaw -Arguments config set gateway.tailscale.mode serve | Out-Null
 }
 
 # 2. OpenAI-compatible /v1/chat/completions: Home Assistant (Extended OpenAI Conversation on the NAS) talks to
 # the agent through it over Tailscale Serve. The Gateway token is required, so the endpoint stays off the LAN
 if (-not (Test-ChatApi)) {
     Write-Host '[7/7] Enabling the OpenAI-compatible HTTP endpoint (/v1/chat/completions)'
-    Invoke-OpenClaw config set gateway.http.endpoints.chatCompletions.enabled true | Out-Null
+    Invoke-OpenClaw -Arguments config set gateway.http.endpoints.chatCompletions.enabled true | Out-Null
 }
 
 Write-Host 'Local OpenClaw Gateway setup done: ws://localhost:18789 (loopback, token auth)'
