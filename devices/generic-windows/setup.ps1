@@ -1,7 +1,7 @@
 # silent_sdk generic-windows setup (for borrowed PCs: per-user install, no admin needed)
 #   irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/generic-windows/setup.ps1 | iex
-# Profiles by install time: lite (default), standard (adds Tailscale and
-# Korean language), complete (adds VS Code extensions on top of standard):
+# Profiles by install time: lite (default), standard (adds Tailscale,
+# RaiDrive and Korean language), complete (adds VS Code extensions):
 #   & ([scriptblock]::Create((irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/generic-windows/setup.ps1))) -Profile standard
 #   & ([scriptblock]::Create((irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/generic-windows/setup.ps1))) -Profile complete
 # ASCII-only so it works both via `irm | iex` and `-File` on Windows PowerShell 5.1.
@@ -300,6 +300,14 @@ if ($Profile -eq 'lite') {
     }
 } else {
     $results += Invoke-Step 'tailscale' { & "$d\setup-tailscale.ps1" }
+}
+if ($Profile -eq 'lite') {
+    $results += Invoke-Step 'raidrive' {
+        Write-Host 'RaiDrive skipped: lite profile (run with -Profile standard or complete to install)'
+        $global:SetupStepSkipped = $true
+    }
+} else {
+    $results += Invoke-Step 'raidrive' { & "$d\setup-raidrive.ps1" }
 }
 $results += Invoke-Step 'time-sync' { & "$d\setup-time-sync.ps1" }
 $results += Invoke-Step 'power'    { & "$d\setup-power.ps1" }
