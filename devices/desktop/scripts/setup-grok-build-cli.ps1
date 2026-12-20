@@ -1,4 +1,4 @@
-# Setup Grok Build CLI (official installer, x.ai). Run as admin.
+﻿# Setup Grok Build CLI (official installer, x.ai). Run as admin.
 # Grok Build is the renamed Cursor (SpaceX acquired Cursor in Aug 2026 and
 # renamed it on 2026-11-30): this module installs only the terminal agent
 # (the grok command in %USERPROFILE%\.grok\bin, added to the user PATH by
@@ -46,7 +46,8 @@ function Add-GrokBinToUserPath {
     # The installer writes the PATH to the registry itself; from an SSH
     # session its change notice never reaches Explorer, so send it again
     # in the interactive session (see Send-UserEnvChange in lib-telemetry.ps1)
-    [void](Send-UserEnvChange)
+    try { [void](Send-UserEnvChange) }
+    catch { Write-Warning "Environment change notice failed: $($_.Exception.Message). Open a new terminal or sign in again to use grok" }
 }
 
 function Test-GrokVersion([string]$grokPath) {
@@ -73,7 +74,6 @@ $userPathHasBin = (([Environment]::GetEnvironmentVariable('Path', 'User') -split
 if ($grokPath -and $userPathHasBin) {
     $version = Test-GrokVersion $grokPath
     Write-Host "Grok Build CLI is already installed, skipped: $version ($grokPath)"
-    [void](Send-UserEnvChange)
     $telemetryChanged = Disable-GrokTelemetry
     $rulesChanged = Invoke-AgentRules 'Grok Build CLI'
     if (-not $telemetryChanged -and -not $rulesChanged) { $global:SetupStepSkipped = $true }

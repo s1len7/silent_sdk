@@ -1,4 +1,4 @@
-# Setup the latest Git for Windows (64-bit) from GitHub releases, then set the global commit identity and defaults.
+﻿# Setup the latest Git for Windows (64-bit) from GitHub releases, then set the global commit identity and defaults.
 # Elevated sessions get the machine-wide install; unelevated sessions get the
 # per-user install (%LOCALAPPDATA%\Programs\Git, no admin needed), so borrowed
 # PCs without admin rights still work. Shared by desktop, generic-windows,
@@ -72,18 +72,22 @@ if ($git -and -not (Get-PendingConfig)) {
         $global:SetupStepSkipped = $true
         return
     }
-    $scope = if ($git -like "$env:ProgramFiles*") { 'Machine' } else { 'User' }
-    try {
-        $path = [Environment]::GetEnvironmentVariable('Path', $scope)
-        if ($path -and -not $path.EndsWith(';')) { $path = "$path;" }
-        [Environment]::SetEnvironmentVariable('Path', "$path$cmdDir", $scope)
-        Write-Host "Git is installed; added $cmdDir to the $scope PATH (open a new terminal to use git)"
-        return
-    } catch {
-        Write-Warning "Git is installed but $cmdDir could not be added to the $scope PATH: $($_.Exception.Message)"
-        $global:SetupStepSkipped = $true
-        return
+    # Machine PATH needs elevation; without it, fall back to the user PATH
+    # so git works in new terminals of this account. Failing both is a
+    # failure, not a skip: the module did not reach its goal state.
+    $scopes = if ($git -like "$env:ProgramFiles*" -and $isElevated) { @('Machine') } else { @('User') }
+    foreach ($scope in $scopes) {
+        try {
+            $path = [Environment]::GetEnvironmentVariable('Path', $scope)
+            if ($path -and -not $path.EndsWith(';')) { $path = "$path;" }
+            [Environment]::SetEnvironmentVariable('Path', "$path$cmdDir", $scope)
+            Write-Host "Git is installed; added $cmdDir to the $scope PATH (open a new terminal to use git)"
+            return
+        } catch {
+            Write-Warning "Git is installed but $cmdDir could not be added to the $scope PATH: $($_.Exception.Message)"
+        }
     }
+    throw "Git is installed at $git but $cmdDir could not be added to PATH" 
 }
 
 if ($git) {
