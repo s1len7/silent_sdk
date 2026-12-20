@@ -143,8 +143,8 @@ $results += Invoke-Step 'taskbar-pins' { & "$s\setup-taskbar-pins.ps1" }
 # $results += Invoke-Step 'cursor-extensions' { & "$s\setup-cursor-extensions.ps1" }
 # $results += Invoke-Step 'cursor-settings' { & "$s\setup-cursor-settings.ps1" }
 $results += Invoke-Step 'docker'       { & "$s\setup-docker.ps1" }
-# Node.js right after Docker: the Bitwarden CLI and the npm-based agents need Node.js 22+
-$results += Invoke-Step 'nodejs'       { & "$g\setup-nodejs.ps1" }
+# Node.js right after Docker: the npm-based agents need Node.js 22+ (the Bitwarden CLI is a native executable and does not)
+$results += Invoke-Step 'nodejs'       { & "$s\setup-nodejs.ps1" }
 # Vaultwarden and tailnet setup before AI agents and remote services
 $results += Invoke-Step 'bitwarden-cli' { & "$s\setup-bitwarden-cli.ps1" }
 # Tailscale uses the one-off auth key from Vaultwarden
