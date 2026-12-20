@@ -82,10 +82,14 @@ if ($Cleanup) {
     $kept = @(Read-KeyFile | Where-Object { $_ -notmatch "\s($([regex]::Escape($keyTag))|$([regex]::Escape($agentKeyTag)))\s*$" })
     if ($kept.Count -eq @(Read-KeyFile).Count) {
         Write-Host "No imported keys to remove from $keysFile"
-        return
+    } else {
+        Write-KeyFile $kept
+        Write-Host "Removed imported keys ($keyTag, $agentKeyTag) from $keysFile"
     }
-    Write-KeyFile $kept
-    Write-Host "Removed imported keys ($keyTag, $agentKeyTag) from $keysFile"
+    if (Get-LocalUser -Name 'agent' -ErrorAction SilentlyContinue) {
+        Remove-LocalUser -Name 'agent'
+        Write-Host "Removed temporary local account agent"
+    }
     return
 }
 
@@ -127,12 +131,33 @@ if (Test-Path $keysFile) {
     })
 }
 
+# Temporary local admin account for key login; domain accounts can be
+# refused by sshd even with a registered key
+$agentUser = Get-LocalUser -Name 'agent' -ErrorAction SilentlyContinue
+$agentOk = $null -ne $agentUser -and
+    @(Get-LocalGroupMember -SID 'S-1-5-32-544' -ErrorAction SilentlyContinue |
+        Where-Object { $_.Name -match '\\agent$' }).Count -gt 0
+
 $done = $sshdExe -and
     $service.Status -eq 'Running' -and $service.StartType -eq 'Automatic' -and
-    $rule.Enabled -eq 'True' -and $shellOk -and $keysOk -and $aclOk
+    $rule.Enabled -eq 'True' -and $shellOk -and $keysOk -and $aclOk -and $agentOk
 if ($done) {
     Skip-Step 'OpenSSH server is already enabled and keys are registered'
     return
+}
+
+if (-not $agentOk) {
+    if (-not $agentUser) {
+        # Random password, never stored; login is by key only
+        $bytes = New-Object byte[] 32
+        [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
+        $password = ConvertTo-SecureString ([Convert]::ToBase64String($bytes)) -AsPlainText -Force
+        New-LocalUser -Name 'agent' -Password $password -PasswordNeverExpires `
+            -Description 'Temporary silent_sdk setup account' | Out-Null
+        Write-Host 'Created temporary local account agent'
+    }
+    Add-LocalGroupMember -SID 'S-1-5-32-544' -Member 'agent' -ErrorAction SilentlyContinue
+    Write-Host 'Local account agent is in Administrators'
 }
 
 if (-not $sshdExe -or -not $service) {
