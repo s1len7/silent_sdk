@@ -11,9 +11,10 @@ $logDir = if ($env:SILENT_SDK_LOG_DIR) { $env:SILENT_SDK_LOG_DIR } else { $env:T
 Write-Host 'Checking VS Code installation...'
 
 
-# Remove Explorer context menu entries (Open with Code)
+# Remove Explorer context menu entries (Open with Code). -LiteralPath is required:
+# the * key is a real registry key name, and wildcard expansion hangs for minutes.
 foreach ($k in 'Registry::HKEY_CLASSES_ROOT\*\shell\VSCode','Registry::HKEY_CLASSES_ROOT\Directory\shell\VSCode','Registry::HKEY_CLASSES_ROOT\Directory\Background\shell\VSCode') {
-    if (Test-Path $k) { Remove-Item $k -Recurse -Force -ErrorAction SilentlyContinue; Write-Host "Removed Explorer menu: $k" }
+    if (Test-Path -LiteralPath $k) { Remove-Item -LiteralPath $k -Recurse -Force -ErrorAction SilentlyContinue; Write-Host "Removed Explorer menu: $k" }
 }
 # Already installed (system or per-user install): VS Code keeps itself up to date.
 # The file alone is not enough to skip; the bin folder must be on PATH as well,
@@ -71,6 +72,6 @@ while (-not $p.WaitForExit(15000)) {
 if ($p.ExitCode -ne 0) { throw "VS Code installer failed: exit code $($p.ExitCode)" }
 if (-not (Test-Path $expected)) { throw "Code.exe not found after install: $expected" }
 foreach ($k in 'Registry::HKEY_CLASSES_ROOT\*\shell\VSCode','Registry::HKEY_CLASSES_ROOT\Directory\shell\VSCode','Registry::HKEY_CLASSES_ROOT\Directory\Background\shell\VSCode') {
-    if (Test-Path $k) { Remove-Item $k -Recurse -Force -ErrorAction SilentlyContinue }
+    if (Test-Path -LiteralPath $k) { Remove-Item -LiteralPath $k -Recurse -Force -ErrorAction SilentlyContinue }
 }
 Write-Host "VS Code setup done ($scope): $expected"
