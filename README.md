@@ -73,6 +73,8 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
 generic-windows (PowerShell, borrowed PC):
 ```powershell
 irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/generic-windows/setup.ps1 | iex
+# full (VS Code 확장 포함):
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/generic-windows/setup.ps1))) -Profile full
 ```
 
 ThinkPad S2 2G(2nd Gen) (PowerShell):

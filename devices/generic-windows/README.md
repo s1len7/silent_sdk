@@ -11,7 +11,11 @@
 - 로그: `logs/generic-windows-<yyyyMMdd-HHmmss>/` (`setup.log`, `*-install.log`)
 
 ```powershell
+# lite (기본값, VS Code 확장 제외)
 irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/generic-windows/setup.ps1 | iex
+
+# full (VS Code 확장 포함)
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/generic-windows/setup.ps1))) -Profile full
 ```
 
 ### rdp
@@ -67,13 +71,13 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/generic-win
 - Setup: [scripts/setup-vscode-settings.ps1](scripts/setup-vscode-settings.ps1) (Windows 공통 스크립트, desktop·thinkpad-s2-2g도 사용, 사용자 설정 `%APPDATA%\Code\User\settings.json`에 `telemetry.telemetryLevel: "off"`(사용 데이터 전송 끄기)를 넣음, 다른 설정·주석은 그대로 둠)
 - 다시 실행 시: 값이 이미 `"off"`이면 건너뜀. 다른 값이면 그 값만 바꿈
 
-### nodejs
-- Setup: [scripts/setup-nodejs.ps1](scripts/setup-nodejs.ps1) (Windows 공통 스크립트, desktop·titan-s260·thinkpad-s2-2g도 사용. 관리자 권한 세션이면 winget 시스템 전체 설치, 아니면 공식 win-x64 zip을 `%LOCALAPPDATA%\Programs\nodejs`에 설치하고 사용자 PATH에 등록)
-- 다시 실행 시: Node.js 22 이상이고 `npm`이 실행되며 `npx.cmd`가 있고 PATH 등록이 모두 있으면 건너뜀. 설치 상태나 버전이 부족하면 설치·업그레이드하고, PATH가 빠졌으면 복구
+### vscode-extensions
+- Setup: [scripts/setup-vscode-extensions.ps1](scripts/setup-vscode-extensions.ps1) (VS Code 확장 설치. `-Profile full`일 때만 실행하고, 기본값인 lite에서는 건너뜀)
+- 다시 실행 시: 확장이 모두 설치돼 있으면 건너뜀. 빠진 확장만 설치
 
 ### opencode
-- Setup: [scripts/setup-opencode.ps1](scripts/setup-opencode.ps1) (Windows 공통 스크립트, desktop·thinkpad-s2-2g도 사용. Node.js는 앞선 nodejs 단계에서 준비하며, 이 스크립트는 Node.js를 설치하지 않고 npm이 없으면 nodejs 단계 실행을 안내하며 멈춤)
-- 다시 실행 시: `opencode` 명령이 있고 기본 모델·플러그인·대체 모델 설정이 모두 같고, `.env`에 키가 있으면 Gemini 키도 등록돼 있을 때 건너뜀
+- Setup: [scripts/setup-opencode.ps1](scripts/setup-opencode.ps1) (Windows 공통 스크립트, desktop·thinkpad-s2-2g도 사용. 공식 독립 실행 파일 zip으로 OpenCode v2를 `~/.opencode/bin`에 설치하고 User PATH에 등록. Node.js 불필요)
+- 다시 실행 시: v2 실행 파일과 PATH 등록, 기본 모델·플러그인·대체 모델 설정이 모두 같고, `.env`에 키가 있으면 Gemini 키가 사용자 환경 변수에 등록돼 있을 때 건너뜀
 
 
 ## 반납 전 정리 (Cleanup)
