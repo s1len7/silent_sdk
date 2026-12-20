@@ -11,10 +11,10 @@
 - 로그: `logs/generic-windows-<yyyyMMdd-HHmmss>/` (`setup.log`, `*-install.log`)
 
 ```powershell
-# lite (기본값, Tailscale·VS Code 확장 제외)
+# lite (기본값, Tailscale·RaiDrive·한국어·VS Code 확장 제외)
 irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/generic-windows/setup.ps1 | iex
 
-# standard (Tailscale 포함)
+# standard (Tailscale·RaiDrive·한국어 포함)
 & ([scriptblock]::Create((irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/generic-windows/setup.ps1))) -Profile standard
 
 # complete (standard + VS Code 확장)
@@ -34,6 +34,10 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/generic-win
 ### tailscale
 - Setup: [scripts/setup-tailscale.ps1](scripts/setup-tailscale.ps1) (Windows 공통 스크립트. Tailscale 설치와 서비스 시작. `-Profile standard` 이상에서만 실행하고 lite에서는 건너뜀. 공식 MSI로 설치. 관리자 권한이 필요해, 관리자 계정인데 승격 안 된 세션이면 UAC 창을 띄워 다시 실행하고, 관리자 권한이 없으면 건너뜀. 로그인은 사용자 단계라 설치와 로그인 안내까지만 하고, 로그인 안 된 상태는 로그에 남김)
 - 다시 실행 시: 설치돼 있고 서비스가 실행 중이며 PATH에 있고 연결(backend Running)까지 돼 있으면 건너뜀. 빠진 부분만 복구
+
+### raidrive
+- Setup: [scripts/setup-raidrive.ps1](scripts/setup-raidrive.ps1) (RaiDrive 설치만 하고 로그인과 드라이브 추가는 사용자 단계. `-Profile standard` 이상에서만 실행하고 lite에서는 건너뜀. 공식 다운로드 페이지에서 현재 MSI를 찾아 조용히 설치. WinFsp 드라이버 때문에 관리자 권한이 필요해, 관리자 계정인데 승격 안 된 세션이면 UAC 창을 띄워 다시 실행하고, 관리자 권한이 없으면 건너뜀. NAS 주소와 계정은 저장하지 않음)
+- 다시 실행 시: RaiDrive와 WinFsp가 모두 설치돼 있으면 건너뜀. WinFsp만 없으면 MSI를 다시 실행해 복구
 
 ### time-sync
 - Setup: [scripts/setup-time-sync.ps1](scripts/setup-time-sync.ps1) (Windows 공통 스크립트, desktop·thinkpad-s2-2g·titan-s260도 사용. 인터넷 시간 동기화. 관리자 권한이 없으면 상태만 보고하고 건너뜀)
