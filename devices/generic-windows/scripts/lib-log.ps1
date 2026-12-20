@@ -1,10 +1,19 @@
-# Logging helpers for the Windows setup entry points (devices\desktop\setup.ps1,
+﻿# Logging helpers for the Windows setup entry points (devices\desktop\setup.ps1,
 # devices\generic-windows\setup.ps1, devices\titan-s260\setup.ps1, devices\thinkpad-s2-2g\setup.ps1).
 # Dot-source after the repo is available:
 #   Start-SetupLog     move the bootstrap transcript into <repo>\logs\<platform>-<stamp>\ and write an environment header
 #   Invoke-Step        run one setup step, keep going on failure, return its result (OK / SKIP / FAIL)
 #                      A step reports "already set up" by setting $global:SetupStepSkipped = $true before returning
 #   Write-SetupSummary print the result table
+
+# logfmt 한 줄 병기: 기존 사람이 읽는 줄은 그대로 두고, 기계가 뽑을 수 있는
+# 줄을 함께 남긴다 (grep 'level=' 로 단계 결과와 소요 시간을 추출)
+function Write-Logfmt([string]$Level, [string]$Msg, $Fields) {
+    $ts = Get-Date -Format 'yyyy-MM-ddTHH:mm:sszzz'
+    $line = "ts=$ts level=$Level msg=`"$Msg`" host=$env:COMPUTERNAME"
+    foreach ($key in $Fields.Keys) { $line += " $key=$($Fields[$key])" }
+    Write-Host $line
+}
 
 function Start-SetupLog([string]$Repo, [string]$Platform, [string]$Stamp, [string]$BootstrapLog) {
     $logDir = Join-Path $Repo "logs\$Platform-$Stamp"
@@ -45,6 +54,7 @@ function Start-SetupLog([string]$Repo, [string]$Platform, [string]$Stamp, [strin
 function Invoke-Step([string]$Name, [scriptblock]$Action) {
     Write-Host ''
     Write-Host "=== [$Name] started $(Get-Date -Format 'HH:mm:ss')"
+    Write-Logfmt -Level 'info' -Msg 'Step started' -Fields ([ordered]@{ module = $Name })
     $timer = [Diagnostics.Stopwatch]::StartNew()
     $result = 'OK'
     $message = ''
@@ -62,6 +72,8 @@ function Invoke-Step([string]$Name, [scriptblock]$Action) {
     $timer.Stop()
     $time = $timer.Elapsed.ToString('mm\:ss')
     Write-Host "=== [$Name] $result ($time)"
+    $level = if ($result -eq 'FAIL') { 'error' } else { 'info' }
+    Write-Logfmt -Level $level -Msg 'Step finished' -Fields ([ordered]@{ module = $Name; result = $result; seconds = [int]$timer.Elapsed.TotalSeconds })
     [pscustomobject]@{ Step = $Name; Result = $result; Time = $time; Error = $message }
 }
 
@@ -76,4 +88,8 @@ function Write-SetupSummary($Results, [string]$LogDir) {
         Write-Host "All $($Results.Count) steps succeeded or were already set up." -ForegroundColor Green
     }
     Write-Host "Logs: $LogDir"
+    $ok = @($Results | Where-Object Result -eq 'OK').Count
+    $skipped = @($Results | Where-Object Result -eq 'SKIP').Count
+    $level = if ($failed) { 'error' } else { 'info' }
+    Write-Logfmt -Level $level -Msg 'Setup summary' -Fields ([ordered]@{ total = $Results.Count; ok = $ok; skipped = $skipped; failed = $failed })
 }

@@ -6,6 +6,17 @@
 #   entry에 '/'가 있으면 <device_dir>/<entry>.sh (예: pi5가 pi4-display 공통 모듈을 쓸 때)
 #   없으면 <device_dir>/<modules_dir>/<entry>.sh
 # - 실행 후 run_failed(실패 수), run_skipped(SKIP 수)를 남김 (진입점이 재부팅 판단 등에 사용)
+
+# logfmt 한 줄 병기: 기존 사람이 읽는 줄은 그대로 두고 기계가 뽑을 줄을 함께 남김
+logfmt() {
+    local level="$1" msg="$2"; shift 2
+    local ts; ts="$(date +%Y-%m-%dT%H:%M:%S%z)"
+    ts="${ts:0:22}:${ts:22:2}"
+    printf 'ts=%s level=%s msg="%s" host=%s' "$ts" "$level" "$msg" "$(hostname)"
+    local kv; for kv in "$@"; do printf ' %s' "$kv"; done
+    echo
+}
+
 run_modules() {
     local device_dir="$1" modules_dir="$2" width="$3"
     shift 3
@@ -20,6 +31,7 @@ run_modules() {
         fi
         echo
         echo "=== [$name] started $(date +%H:%M:%S)"
+        logfmt info "Step started" "module=$name"
         start=$SECONDS
         if [[ -f "$module" ]]; then
             bash "$module"
@@ -34,6 +46,8 @@ run_modules() {
             *) result="FAIL (exit $code)"; failed=$((failed + 1)) ;;
         esac
         echo "=== [$name] $result ($((SECONDS - start))s)"
+        local level=info; [[ "$result" == FAIL* ]] && level=error
+        logfmt "$level" "Step finished" "module=$name" "result=${result%% *}" "seconds=$((SECONDS - start))"
         summary+=("$(printf '%-*s %s' "$width" "$name" "$result")")
     done
 
@@ -46,6 +60,8 @@ run_modules() {
         echo "All ${#summary[@]} modules succeeded or were already set up."
     fi
     echo "Log: $log_dir/setup.log"
+    local level=info; (( failed )) && level=error
+    logfmt "$level" "Setup summary" "total=${#summary[@]}" "skipped=$skipped" "failed=$failed"
 
     run_failed=$failed
     run_skipped=$skipped
