@@ -160,6 +160,7 @@ $results += Invoke-Step 'find-skills' { & "$s\setup-find-skills.ps1" }
 $results += Invoke-Step 'superpowers' { & "$s\setup-superpowers.ps1" }
 $results += Invoke-Step 'ponytail'    { & "$s\setup-ponytail.ps1" }
 $results += Invoke-Step 'anthropic-skills' { & "$s\setup-anthropic-skills.ps1" }
+$results += Invoke-Step 'home-assistant-skills' { & "$s\setup-home-assistant-skills.ps1" }
 $results += Invoke-Step 'arena-skill' { & "$s\setup-arena-skill.ps1" }
 $results += Invoke-Step 'claude-code-setup' { & "$s\setup-claude-code-setup.ps1" }
 $results += Invoke-Step 'context7-mcp'   { & "$s\setup-context7-mcp.ps1" }

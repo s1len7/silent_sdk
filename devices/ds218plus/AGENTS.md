@@ -50,6 +50,7 @@
 - 이미지 새 버전 확인은 WUD 프로젝트([projects/wud](projects/wud/compose.yaml))로 함, 자동 업데이트는 하지 않음
   - 메이저 버전이 바뀌는 업데이트(예: postgres 16 → 18)는 데이터 마이그레이션이 필요하므로 그대로 올리지 말 것
 - Home Assistant 설정을 고칠 때
+  - 먼저 저장소 스킬 `.agents/skills/home-assistant/SKILL.md`와 서드파티 스킬 `home-assistant-best-practices`를 읽을 것
   - `configuration.yaml`·`automations.yaml`은 NAS 홈에 백업한 뒤 고치고, `docker exec home-assistant python3 -m homeassistant --script check_config -c /config`로 검사할 것 (반영은 HA 재시작)
   - `.storage/` 파일은 HA가 실행 중이면 덮어쓰므로, HA 컨테이너를 멈춘 상태에서만 고칠 것 (`SYNO.Docker.Container` `stop`·`start`, 인자 `name`)
   - HA를 재시작하면 nginx-proxy-manager를 거친 외부 접속이 되는지 확인할 것

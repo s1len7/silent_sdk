@@ -508,6 +508,12 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
 - 텔레메트리: 스킬 자체는 텔레메트리가 없음. 설치 도구 `npx skills`의 익명 사용 데이터 전송은 `DISABLE_TELEMETRY=1`로 끄고 실행
   - 업데이트: Claude Code `claude plugin update <플러그인 ID>`, `npx skills update -g`
 
+- Setup: [scripts/setup-home-assistant-skills.ps1](scripts/setup-home-assistant-skills.ps1) ([Home Assistant 스킬](https://github.com/homeassistant-ai/skills)을 설치된 에이전트에 맞는 방식으로 설치)
+  - Claude Code: 공식 마켓플레이스에서 `home-assistant-skills` 플러그인을 사용자 범위로 설치
+  - OpenCode·Kilo·Devin CLI·OpenClaw: `npx skills`로 `home-assistant-best-practices` 스킬 설치
+  - silent 환경 전용 규칙은 저장소 스킬 `.agents/skills/home-assistant`에 쌓음
+  - 다시 실행 시: Claude Code 플러그인이 설치돼 있고 스킬 폴더에 `SKILL.md`가 있으면 건너뜀. 빠진 부분만 설치
+
 
 ### Arena 스킬 (Junie)
 
