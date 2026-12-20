@@ -23,11 +23,12 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/generic-win
 - 다시 실행 시: RDP가 이미 켜져 있고 NLA와 방화벽 규칙까지 있으면 건너뜀
 
 ### openssh
-- Setup: [scripts/setup-openssh-server.ps1](scripts/setup-openssh-server.ps1) (OpenSSH 서버 켜기. 관리자 권한이 있을 때만 적용하고, 관리자 계정이 없으면 건너뜀. 관리자 계정인데 승격 안 된 세션이면 UAC 승인 후 관리자 권한으로 다시 실행. 공개키는 저장소에 넣지 않고 셋업 때 [github.com/s1len7.keys](https://github.com/s1len7.keys)에서 Ed25519 키만 가져와 등록하므로 desktop에서 비밀번호 없이 접속 가능. 기본 셸은 PowerShell. Cleanup 때 가져온 키만 골라 지움)
+- Setup: [scripts/setup-openssh-server.ps1](scripts/setup-openssh-server.ps1) (OpenSSH 서버 켜기. 공식 Win32-OpenSSH zip으로 설치. 관리자 권한이 있을 때만 적용하고, 관리자 계정이 없으면 건너뜀. 관리자 계정인데 승격 안 된 세션이면 UAC 승인 후 관리자 권한으로 다시 실행. 공개키는 저장소에 넣지 않고 셋업 때 [github.com/s1len7.keys](https://github.com/s1len7.keys)에서 Ed25519 키만 가져와 등록하므로 desktop에서 비밀번호 없이 접속 가능. 기본 셸은 PowerShell. Cleanup 때 가져온 키만 골라 지움)
+- 다시 실행 시: 규칙이 이미 있으면 건너뜀
 - 다시 실행 시: 서버가 켜져 있고 자동 시작·방화벽·기본 셸·등록된 키가 GitHub 현재 키와 모두 같으면 건너뜀. 키가 바뀌었으면 가져온 키만 동기화
 
 ### tailscale
-- Setup: [scripts/setup-tailscale.ps1](scripts/setup-tailscale.ps1) (Windows 공통 스크립트. Tailscale 설치와 서비스 시작. winget이 있으면 winget으로, 없으면 공식 MSI로 설치. 관리자 권한이 필요해, 관리자 계정인데 승격 안 된 세션이면 UAC 창을 띄워 다시 실행하고, 관리자 권한이 없으면 건너뜀. 로그인은 사용자 단계라 설치와 로그인 안내까지만 하고, 로그인 안 된 상태는 로그에 남김)
+- Setup: [scripts/setup-tailscale.ps1](scripts/setup-tailscale.ps1) (Windows 공통 스크립트. Tailscale 설치와 서비스 시작. `-Profile standard` 이상에서만 실행하고 lite에서는 건너뜀. 공식 MSI로 설치. 관리자 권한이 필요해, 관리자 계정인데 승격 안 된 세션이면 UAC 창을 띄워 다시 실행하고, 관리자 권한이 없으면 건너뜀. 로그인은 사용자 단계라 설치와 로그인 안내까지만 하고, 로그인 안 된 상태는 로그에 남김)
 - 다시 실행 시: 설치돼 있고 서비스가 실행 중이며 PATH에 있고 연결(backend Running)까지 돼 있으면 건너뜀. 빠진 부분만 복구
 
 ### time-sync
