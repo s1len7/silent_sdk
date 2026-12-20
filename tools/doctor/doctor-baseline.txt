@@ -1,0 +1,22 @@
+# 의도적 상태라 보고에서 제외하는 문제 목록. 한 줄에 문제 문자열 하나.
+# titan-s260 OS 정보 섹션은 기능이 아니라 Setup 줄이 없는 것이 맞음
+devices/titan-s260/README.md: 기능 Windows 10 IoT LTSC에 Setup 줄 없음
+# 사양표 없는 장비 (의도적)
+devices/desktop/README.md: ## 기능 앞에 사양표 없음
+devices/generic-ubuntu/README.md: ## 기능 앞에 사양표 없음
+devices/generic-windows/README.md: ## 기능 앞에 사양표 없음
+devices/gmk87/README.md: ## 기능 앞에 사양표 없음
+# 비활성화했거나 README에 싣지 않은 모듈 (의도적)
+devices/desktop: 모듈 scripts/setup-codyssey-proxy.ps1가 어느 README에도 없음
+devices/desktop: 모듈 scripts/setup-cursor-extensions.ps1가 어느 README에도 없음
+devices/desktop: 모듈 scripts/setup-cursor-settings.ps1가 어느 README에도 없음
+devices/desktop: 모듈 scripts/setup-cursor.ps1가 어느 README에도 없음
+devices/desktop: 모듈 scripts/setup-freellm-api.ps1가 어느 README에도 없음
+devices/desktop: 모듈 scripts/setup-gemini-cli.ps1가 어느 README에도 없음
+devices/desktop: 모듈 scripts/setup-zoomit.ps1가 어느 README에도 없음
+devices/imac-27-2019: 모듈 scripts/setup_codyssey_proxy.sh가 어느 README에도 없음
+devices/imac-27-2019: 모듈 scripts/setup_discord.sh가 어느 README에도 없음
+devices/pi5: 모듈 scripts/setup_memory_cgroup.sh가 어느 README에도 없음
+devices/pi5: 모듈 scripts/setup_portainer.sh가 어느 README에도 없음
+# 깨진 글자 확인 방법을 설명하는 문장 속 표기라 실제 깨짐이 아님
+.agents/skills/skill-creator/SKILL.md: 깨진 글자 있음
