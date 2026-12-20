@@ -21,6 +21,7 @@ New-Item -ItemType Directory -Force $logDir | Out-Null
 $installLog = Join-Path $logDir 'chrome-devtools-mcp-install.log'
 $env:DISABLE_TELEMETRY = '1'
 . (Join-Path $PSScriptRoot 'lib-telemetry.ps1')
+. (Join-Path $PSScriptRoot 'lib-addon.ps1')
 
 # Node.js and the npm global bin in this session too (a fresh install only updates PATH for new processes)
 foreach ($dir in "$env:ProgramFiles\nodejs", "$env:LOCALAPPDATA\Programs\nodejs", "$env:APPDATA\npm") {
@@ -43,55 +44,8 @@ if (Set-JsonConfigValue $cd4aConfig @{ 'usageStatistics' = $false; 'performanceC
     $script:didWork = $true
 }
 
-function Get-CommandPath {
-    param([string]$Name)
-    foreach ($candidate in @("$Name.cmd", "$Name.exe", $Name)) {
-        $command = Get-Command $candidate -ErrorAction SilentlyContinue
-        if ($command) { return $command.Source }
-    }
-    return $null
-}
-
 # Run a command and capture stdout and stderr separately (some CLIs list on stderr)
-function Invoke-Captured {
-    param([string]$File, [string[]]$Arguments)
-    $stdout = [IO.Path]::GetTempFileName()
-    $stderr = [IO.Path]::GetTempFileName()
-    $previous = $ErrorActionPreference
-    $ErrorActionPreference = 'Continue'
-    try {
-        & $File @Arguments 1> $stdout 2> $stderr
-        $code = $LASTEXITCODE
-        $outText = if (Test-Path $stdout) { Get-Content $stdout -Raw -ErrorAction SilentlyContinue } else { '' }
-        $errText = if (Test-Path $stderr) { Get-Content $stderr -Raw -ErrorAction SilentlyContinue } else { '' }
-        [pscustomobject]@{ Code = $code; Out = "$outText"; Err = "$errText" }
-    } finally {
-        $ErrorActionPreference = $previous
-        Remove-Item $stdout, $stderr -Force -ErrorAction SilentlyContinue
-    }
-}
-
 # Run an installer, show its output, and append it to the install log
-function Invoke-Logged {
-    param([string]$File, [string[]]$Arguments)
-    $previous = $ErrorActionPreference
-    $ErrorActionPreference = 'Continue'
-    try {
-        & $File @Arguments 2>&1 | ForEach-Object {
-            Write-Host $_
-            $_ | Out-File -FilePath $installLog -Append -Encoding utf8
-        }
-        return $LASTEXITCODE
-    } finally {
-        $ErrorActionPreference = $previous
-    }
-}
-
-function Assert-ExitCode {
-    param([int]$Code, [string]$What)
-    if ($Code -ne 0) { throw "$What failed: exit code $Code (log: $installLog)" }
-}
-
 # True when the agent's mcp list mentions the server (a list command may exit non-zero when a
 # server cannot connect, so only its output is checked)
 function Test-McpListed {

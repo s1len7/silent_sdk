@@ -10,6 +10,7 @@ $ErrorActionPreference = 'Stop'
 $logDir = if ($env:SILENT_SDK_LOG_DIR) { $env:SILENT_SDK_LOG_DIR } else { $env:TEMP }
 New-Item -ItemType Directory -Force $logDir | Out-Null
 . (Join-Path $PSScriptRoot 'lib-agent-detect.ps1')
+. (Join-Path $PSScriptRoot 'lib-addon.ps1')
 $installLog = Join-Path $logDir 'anthropic-skills-install.log'
 # The skills and ClawHub CLIs send anonymous usage data unless these are set.
 $env:DISABLE_TELEMETRY = '1'
@@ -19,7 +20,6 @@ $env:CLAWHUB_DISABLE_TELEMETRY = '1'
 foreach ($dir in "$env:ProgramFiles\nodejs", "$env:LOCALAPPDATA\Programs\nodejs", "$env:APPDATA\npm") {
     if ((Test-Path $dir) -and (($env:Path -split ';') -notcontains $dir)) { $env:Path = "$dir;$env:Path" }
 }
-
 
 $claudeHome = "$HOME\.claude"
 $openCodeHome = "$HOME\.config\opencode"
@@ -40,55 +40,8 @@ $anthropicSkills = @(
 $script:didWork = $false
 $failures = @()
 
-function Get-CommandPath {
-    param([string]$Name)
-    foreach ($candidate in @("$Name.cmd", "$Name.exe", $Name)) {
-        $command = Get-Command $candidate -ErrorAction SilentlyContinue
-        if ($command) { return $command.Source }
-    }
-    return $null
-}
-
 # Run a command and capture stdout and stderr separately (UTF-8 or UTF-16 with BOM)
-function Invoke-Captured {
-    param([string]$File, [string[]]$Arguments)
-    $stdout = [IO.Path]::GetTempFileName()
-    $stderr = [IO.Path]::GetTempFileName()
-    $previous = $ErrorActionPreference
-    $ErrorActionPreference = 'Continue'
-    try {
-        & $File @Arguments 1> $stdout 2> $stderr
-        $code = $LASTEXITCODE
-        $outText = if (Test-Path $stdout) { Get-Content $stdout -Raw -ErrorAction SilentlyContinue } else { '' }
-        $errText = if (Test-Path $stderr) { Get-Content $stderr -Raw -ErrorAction SilentlyContinue } else { '' }
-        [pscustomobject]@{ Code = $code; Out = "$outText"; Err = "$errText" }
-    } finally {
-        $ErrorActionPreference = $previous
-        Remove-Item $stdout, $stderr -Force -ErrorAction SilentlyContinue
-    }
-}
-
 # Run an installer, show its output, and append it to the install log
-function Invoke-Logged {
-    param([string]$File, [string[]]$Arguments)
-    $previous = $ErrorActionPreference
-    $ErrorActionPreference = 'Continue'
-    try {
-        & $File @Arguments 2>&1 | ForEach-Object {
-            Write-Host $_
-            $_ | Out-File -FilePath $installLog -Append -Encoding utf8
-        }
-        return $LASTEXITCODE
-    } finally {
-        $ErrorActionPreference = $previous
-    }
-}
-
-function Assert-ExitCode {
-    param([int]$Code, [string]$What)
-    if ($Code -ne 0) { throw "$What failed: exit code $Code (log: $installLog)" }
-}
-
 function Test-SkillSet {
     param([string]$Dir, [string[]]$Names)
     foreach ($name in $Names) {

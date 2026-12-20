@@ -9,6 +9,7 @@ $ErrorActionPreference = 'Stop'
 
 $logDir = if ($env:SILENT_SDK_LOG_DIR) { $env:SILENT_SDK_LOG_DIR } else { $env:TEMP }
 New-Item -ItemType Directory -Force $logDir | Out-Null
+. (Join-Path $PSScriptRoot 'lib-addon.ps1')
 
 # Node.js and the npm global bin in this session too (a fresh install only updates PATH for new processes)
 foreach ($dir in "$env:ProgramFiles\nodejs", "$env:LOCALAPPDATA\Programs\nodejs", "$env:APPDATA\npm") {
@@ -23,21 +24,6 @@ function Get-ReaPath {
         if ($command) { return $command.Source }
     }
     return $null
-}
-
-function Invoke-Logged {
-    param([string]$File, [string[]]$Arguments, [string]$LogFile)
-    $previous = $ErrorActionPreference
-    $ErrorActionPreference = 'Continue'
-    try {
-        & $File @Arguments 2>&1 | ForEach-Object {
-            Write-Host $_
-            $_ | Out-File -FilePath $LogFile -Append -Encoding utf8
-        }
-        return $LASTEXITCODE
-    } finally {
-        $ErrorActionPreference = $previous
-    }
 }
 
 $reaPath = Get-ReaPath

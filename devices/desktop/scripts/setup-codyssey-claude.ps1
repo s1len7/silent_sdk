@@ -23,14 +23,8 @@ if (-not (Test-Path $claudeHome)) {
 }
 
 # Parsed JSON object; $null for a missing or empty file; throws on invalid JSON so the file is never overwritten
-function Read-JsonFile($path) {
-    if (-not (Test-Path $path)) { return $null }
-    $text = [IO.File]::ReadAllText($path)
-    if (-not $text.Trim()) { return $null }
-    try { $text | ConvertFrom-Json } catch { throw "Invalid JSON in ${path}, fix or remove it: $($_.Exception.Message)" }
-}
-
 # HTTP status for the key (200 valid, 401/403 invalid, $null when the request could not be made)
+. (Join-Path $PSScriptRoot 'lib-addon.ps1')
 function Test-ApiKey([string]$Key) {
     try {
         Invoke-WebRequest -Uri "$baseUrl/v1/models" -Headers @{ 'x-api-key' = $Key; 'anthropic-version' = '2023-06-01' } -UseBasicParsing -TimeoutSec 10 | Out-Null

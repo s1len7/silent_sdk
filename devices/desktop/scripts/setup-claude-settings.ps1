@@ -23,6 +23,7 @@ $sourcePath = (Resolve-Path (Join-Path $PSScriptRoot '..\..\_shared\config\claud
 $repoPath = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..')).Path.Replace('\', '/')
 # Claude Code has no installer step here; its shared rules are applied by this step
 . (Join-Path $PSScriptRoot 'lib-agent-rules.ps1')
+. (Join-Path $PSScriptRoot 'lib-addon.ps1')
 
 if (-not (Test-Path $claudeHome)) {
     Write-Host "Claude Code is not installed ($claudeHome not found), skipped. Run this step again after installing it."
@@ -31,13 +32,6 @@ if (-not (Test-Path $claudeHome)) {
 }
 
 # Parsed JSON object; $null for a missing or empty file; throws on invalid JSON so the file is never overwritten
-function Read-JsonFile($path) {
-    if (-not (Test-Path $path)) { return $null }
-    $text = [IO.File]::ReadAllText($path)
-    if (-not $text.Trim()) { return $null }
-    try { $text | ConvertFrom-Json } catch { throw "Invalid JSON in ${path}, fix or remove it: $($_.Exception.Message)" }
-}
-
 # Compact JSON text, to compare values regardless of formatting
 function ConvertTo-Compact($value) { $value | ConvertTo-Json -Depth 20 -Compress }
 
