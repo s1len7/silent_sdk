@@ -171,14 +171,10 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/thinkpad-s2
   - 다시 실행 시: 값이 이미 `"off"`이면 건너뜀. 다른 값이면 그 값만 바꿈
 
 
-### Node.js
-- Setup: [generic-windows/scripts/setup-nodejs.ps1](../generic-windows/scripts/setup-nodejs.ps1) (Windows 공통 스크립트, winget `OpenJS.NodeJS`로 Node.js 22 이상을 설치하고 PATH에 등록. OpenCode보다 먼저 실행)
-  - 다시 실행 시: Node.js 22 이상이고 `npm`이 실행되며 `npx.cmd`가 있고 PATH 등록이 모두 있으면 건너뜀. 설치 상태나 버전이 부족하면 설치·업그레이드하고, PATH가 빠졌으면 복구
-
 ### OpenCode
 
-- Setup: [generic-windows/scripts/setup-opencode.ps1](../generic-windows/scripts/setup-opencode.ps1) (OpenCode CLI(npm) 최신, Node.js는 앞선 Node.js 단계에서 준비하며 이 스크립트는 설치하지 않음, 무료 기본 모델 `opencode/deepseek-v4.1-flash-free`와 대체 모델 설정)
-  - 다시 실행 시: `opencode` 명령이 있고 기본 모델·플러그인·대체 모델 설정이 모두 같고, `.env`에 키가 있으면 Gemini 키도 등록돼 있을 때 건너뜀. CLI만 설치돼 있으면 설정만 적용
+- Setup: [generic-windows/scripts/setup-opencode.ps1](../generic-windows/scripts/setup-opencode.ps1) (공식 독립 실행 파일 zip으로 OpenCode v2 설치, 무료 기본 모델 `opencode/deepseek-v4.1-flash-free`와 대체 모델 설정. Node.js 불필요)
+  - 다시 실행 시: v2 실행 파일과 PATH 등록, 기본 모델·플러그인·대체 모델 설정이 모두 같고, `.env`에 키가 있으면 Gemini 키가 사용자 환경 변수에 등록돼 있을 때 건너뜀. CLI만 설치돼 있으면 설정만 적용
 - 설정: `devices/desktop/.env`의 `GEMINI_API_KEY` (비우면 Gemini 연결 없이 설치만 함)
 
 

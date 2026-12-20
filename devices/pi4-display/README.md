@@ -190,16 +190,9 @@ python3 toggle_rotate/toggle_rotate.py
 ### docker
 
 - Setup: [scripts/setup_docker.sh](scripts/setup_docker.sh)
-  - 다시 실행 시: 패키지, docker 그룹, 같은 버전의 Portainer Agent 실행이 모두 확인되면 건너뜀
-
-```bash
-sudo apt-get update
-sudo apt-get install docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
-```
-
-설치 후 동작 확인: `sudo docker run hello-world`를 실행해 정상 작동하는지 확인함
-
-권한 설정 (선택): `sudo usermod -aG docker $USER`를 실행하면 매번 sudo 없이 도커를 쓸 수 있음
+  - 다시 실행 시: Docker 공식 패키지, 공식 apt 저장소 등록, docker 그룹, docker 서비스 실행, 같은 버전의 Portainer Agent 실행이 모두 확인되고 충돌 패키지가 없으면 건너뜀
+- Docker 공식 apt 저장소(Debian 방식)에서 `docker-ce`, `docker-ce-cli`, `containerd.io`, `docker-buildx-plugin`, `docker-compose-plugin`을 설치하고, sudo 없이 쓰도록 사용자를 docker 그룹에 추가함 (다시 로그인 후 적용). Raspberry Pi OS는 [Docker 공식 문서](https://docs.docker.com/engine/install/debian/)가 64-bit는 Debian 설치 안내를, 32-bit는 Debian armhf 패키지를 쓰라고 함. 설치 후 hello-world 컨테이너로 동작을 확인함
+- 기존 `docker.io`, `docker-compose` 같은 배포판 패키지가 있으면 공식 문서대로 제거하고 전환함. `/var/lib/docker`의 이미지·컨테이너·볼륨은 지우지 않지만 전환 중 실행 중인 컨테이너는 멈추고, restart 정책이 있는 컨테이너만 Docker 재시작 때 함께 다시 시작됨
 
 
 #### portainer

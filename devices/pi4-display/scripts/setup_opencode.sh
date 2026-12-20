@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
-# OpenCode CLI 설치 (npm opencode-ai, 사용자 범위)
-# 사용자의 ~/.local에 설치해 ~/.local/bin/opencode로 둠
+# OpenCode v2 CLI 설치 (공식 설치 스크립트, 사용자 범위)
+# 사용자의 ~/.opencode/bin에 설치하고 ~/.local/bin/opencode로 링크
 # ~/.local/bin은 Debian 기본 ~/.profile이 PATH에 넣으므로 프로필은 고치지 않음 (폴더가 처음 생기면 다시 로그인해야 PATH에 들어감)
-# 사용자 범위에 두면 업데이트에 sudo가 필요 없음: npm install -g --prefix ~/.local opencode-ai@latest
 # 사용법: sudo bash scripts/setup_opencode.sh
 set -euo pipefail
 
@@ -21,30 +20,24 @@ if [[ -z "$user_home" || ! -d "$user_home" ]]; then
     exit 1
 fi
 prefix="$user_home/.local"
-opencode_bin="$prefix/bin/opencode"
+opencode_bin="$user_home/.opencode/bin/opencode"
+link_bin="$prefix/bin/opencode"
 
-# 사용자 범위에 설치돼 있고 실행되면 건너뜀
-if [[ -x "$opencode_bin" ]] && sudo -u "$user" -H "$opencode_bin" --version >/dev/null 2>&1; then
-    skip_done "OpenCode CLI is already installed ($opencode_bin)"
+# v2가 설치돼 있고 실행되면 건너뜀 (v1은 v2로 교체)
+if [[ -x "$opencode_bin" ]] && sudo -u "$user" -H "$opencode_bin" --version 2>/dev/null | grep -q 'v2\.'; then
+    skip_done "OpenCode v2 is already installed ($opencode_bin)"
 fi
 
-# 1. Node.js/npm (Raspberry Pi OS에는 기본으로 없음)
-if command -v npm >/dev/null; then
-    echo "[1/2] npm is already installed"
-else
-    echo "[1/2] Installing nodejs and npm"
-    apt-get update
-    DEBIAN_FRONTEND=noninteractive apt-get install -y nodejs npm
-fi
-
-# 2. OpenCode CLI: 사용자 권한으로 설치해 파일이 사용자 소유가 되게 함
-echo "[2/2] Installing the OpenCode CLI (npm opencode-ai@latest) to $prefix for $user"
-sudo -u "$user" -H npm install -g --prefix "$prefix" opencode-ai@latest
+# 공식 설치 스크립트: 사용자 권한으로 설치해 파일이 사용자 소유가 되게 함
+echo "Installing OpenCode v2 (official install script) for $user"
+sudo -u "$user" -H bash -c 'curl -fsSL https://opencode.ai/v2/install | bash'
+sudo -u "$user" -H mkdir -p "$prefix/bin"
+sudo -u "$user" -H ln -sf "$opencode_bin" "$link_bin"
 
 if ! version="$(sudo -u "$user" -H "$opencode_bin" --version 2>/dev/null)"; then
     echo "OpenCode CLI does not run after install: $opencode_bin" >&2
     exit 1
 fi
 
-echo "OpenCode CLI $version installed at $opencode_bin"
+echo "OpenCode $version installed at $opencode_bin (linked as $link_bin)"
 echo "Run 'opencode' in a new terminal (log out and back in if the command is not found)."

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# OpenCode CLI 설치(npm, 최신) + 무료 기본 모델과 실패 시 대체 모델 설정
-# - 설치: 사용자 Node.js(~/.local/node, setup_nodejs가 설치)에 전역 설치하고 ~/.local/bin/opencode로 링크
+# OpenCode v2 CLI 설치(공식 설치 스크립트) + 무료 기본 모델과 실패 시 대체 모델 설정
+# - 설치: 공식 스크립트로 ~/.opencode/bin에 설치하고 ~/.local/bin/opencode로 링크
 # - ~/.config/opencode/opencode.json: 기본 모델과 대체 플러그인 (다른 키는 그대로 둠)
 # - ~/.config/opencode/opencode-fallback.json: 플러그인이 읽는 대체 모델 목록 (다른 키는 그대로 둠)
 # - 무료 opencode/* 모델은 로그인이 필요 없음. 공용 장비이므로 API 키는 설정하지 않음
@@ -16,8 +16,8 @@ config_dir="$HOME/.config/opencode"
 config_file="$config_dir/opencode.json"
 fallback_file="$config_dir/opencode-fallback.json"
 model=opencode/deepseek-v4.1-flash-free
-plugin=opencode-runtime-fallback@0.3.0
-fallback_models='["opencode/glm-5.3-flash-free", "opencode/beam-free"]'
+plugin=opencode-runtime-fallback@0.3.1
+fallback_models='["opencode/mimo-v2.6-flash-free", "opencode/nemotron-3.5-super-vl-free"]'
 
 # JSON 파일 내용 (없거나 비었으면 기본값), 잘못된 JSON이면 실패
 # 사용법: read_json <파일> <기본값>
@@ -43,14 +43,17 @@ write_json() {
 
 PATH="$PATH:$LOCAL_BIN"
 installed=0
-command -v opencode >/dev/null 2>&1 && installed=1
+# v2만 설치된 것으로 봄 (v1은 v2로 교체)
+if [[ -x "$HOME/.opencode/bin/opencode" ]] && "$HOME/.opencode/bin/opencode" --version 2>/dev/null | grep -q 'v2\.'; then
+    installed=1
+fi
 
 config="$(read_json "$config_file" '{"$schema": "https://opencode.ai/config.json"}')"
 # 기본 모델을 덮어쓰고, 대체 플러그인이 없을 때만 추가 (어느 버전이든 있으면 그대로 둠)
 new_config="$(jq --arg model "$model" --arg plugin "$plugin" '
     .model = $model
-    | if any((.plugin // [])[]; test("^opencode-runtime-fallback(@|$)")) then .
-      else .plugin = ((.plugin // []) + [$plugin]) end
+    | .plugins = (((.plugins // []) + (.plugin // [])) | map(select(test("^opencode-runtime-fallback(@|$)") | not)) + [$plugin])
+    | del(.plugin)
 ' <<<"$config")"
 fallback="$(read_json "$fallback_file" '{}')"
 new_fallback="$(jq --argjson models "$fallback_models" '.fallback_models = $models' <<<"$fallback")"
@@ -66,9 +69,11 @@ if (( installed && config_done && fallback_done )); then
 fi
 
 if (( ! installed )); then
-    echo "Installing the OpenCode CLI (npm, latest)"
-    npm_global_install opencode-ai@latest opencode
-    opencode --version
+    echo "Installing OpenCode v2 (official install script)"
+    curl -fsSL https://opencode.ai/v2/install | bash
+    mkdir -p "$LOCAL_BIN"
+    ln -sf "$HOME/.opencode/bin/opencode" "$LOCAL_BIN/opencode"
+    "$HOME/.opencode/bin/opencode" --version
 fi
 
 if (( ! config_done )); then
@@ -87,6 +92,6 @@ if (( rules_status != 0 )); then
     exit 1
 fi
 if (( already_done && agent_rules_changed == 0 )); then
-    skip_done "OpenCode is installed ($(command -v opencode)) with the default model $model and the rules are already applied"
+    skip_done "OpenCode v2 is installed ($HOME/.opencode/bin/opencode) with the default model $model and the rules are already applied"
 fi
 echo "OpenCode setup done: run 'opencode' in a new terminal"

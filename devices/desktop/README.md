@@ -274,13 +274,13 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
 
 ### OpenCode
 
-- Setup: [../generic-windows/scripts/setup-opencode.ps1](../generic-windows/scripts/setup-opencode.ps1) (Windows 공통 스크립트, OpenCode CLI(npm `opencode-ai`) 최신, 기본 모델 `opencode/deepseek-v4.1-flash-free`, 실패 시 `opencode-runtime-fallback` 플러그인으로 `opencode/glm-5.3-flash-free` → `opencode/beam-free` 순으로 전환. Node.js는 앞선 Node.js 단계에서 준비하며, 이 스크립트는 Node.js를 설치하지 않고 npm이 없으면 Node.js 단계 실행을 안내하며 멈춤)
-  - 다시 실행 시: `opencode` 명령이 있고, `~\.config\opencode\opencode.json`의 기본 모델과 플러그인, `~\.config\opencode\opencode-fallback.json`의 대체 모델이 모두 같고, `.env`에 키가 있으면 Gemini 키도 등록돼 있을 때 건너뜀. CLI만 설치돼 있으면 설정만 적용
+- Setup: [../generic-windows/scripts/setup-opencode.ps1](../generic-windows/scripts/setup-opencode.ps1) (Windows 공통 스크립트, 공식 독립 실행 파일 zip으로 OpenCode v2를 `~/.opencode/bin`에 설치, 기본 모델 `opencode/deepseek-v4.1-flash-free`, 실패 시 `opencode-runtime-fallback` 플러그인으로 `opencode/mimo-v2.6-flash-free` → `opencode/nemotron-3.5-super-vl-free` 순으로 전환. Node.js 불필요)
+  - 다시 실행 시: v2 실행 파일과 PATH 등록이 있고, `~\.config\opencode\opencode.json`의 기본 모델과 플러그인, `~\.config\opencode\opencode-fallback.json`의 대체 모델이 모두 같고, `.env`에 키가 있으면 Gemini 키가 사용자 환경 변수에 등록돼 있을 때 건너뜀. CLI만 설치돼 있으면 설정만 적용
 - 텔레메트리: CLI에 제품 텔레메트리가 없어 끌 것이 없음. 세션 공유(`/share`)는 직접 실행할 때만 동작
 - 설정: `.env`의 `GEMINI_API_KEY` ([.env.example](.env.example) 참고, 비우면 Gemini 연결 없이 설치만 함), `opencode run -m google/gemini-3.6-flash "..."`로 사용 (`gemini-3.8-flash`는 첫 응답까지 1~3분 걸려 대체 모델 플러그인의 30초 제한에 중단됨)
 - 무료 `opencode/` 모델은 로그인 없이 사용 가능
 - 설정 파일의 다른 항목은 그대로 둠
-- 업데이트: `npm i -g --allow-scripts=opencode-ai opencode-ai@latest`
+- 업데이트: 모듈 재실행 시 v2가 이미 있으면 건너뜀. 최신으로 올리려면 `~/.opencode/bin/opencode.exe`를 지우고 모듈 재실행
 
 
 ### Kilo CLI
