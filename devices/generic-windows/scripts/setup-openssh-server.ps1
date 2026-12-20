@@ -4,7 +4,10 @@
 # https://github.com/s1len7.keys (public, no login needed) and only Ed25519
 # keys are accepted. Imported lines carry a "github:s1len7" tag so a rerun can
 # sync them (rotated or revoked keys follow GitHub) and -Cleanup can remove
-# exactly those lines without touching manually added keys.
+# exactly those lines without touching manually added keys. The Muse agent
+# public key below is registered the same way (tag "silent-sdk-agent") so the
+# agent can log in to a borrowed PC without a GitHub key registration; only
+# the public half is in this repo and -Cleanup removes it.
 # Installing the server needs admin rights: a non-admin account ends as SKIP,
 # an admin account running unelevated (UAC) relaunches this script elevated once.
 param([switch]$ElevatedRetry, [switch]$Cleanup)
@@ -12,6 +15,8 @@ param([switch]$ElevatedRetry, [switch]$Cleanup)
 $ErrorActionPreference = 'Stop'
 $githubUser = 's1len7'
 $keyTag = "github:$githubUser"
+$agentKeyTag = 'silent-sdk-agent'
+$agentKey = 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIL3JsWE/bDiAHf2pqjEGLllRhq6gbC17XUBbHspmdkJh ' + $agentKeyTag
 $keysFile = "$env:ProgramData\ssh\administrators_authorized_keys"
 
 function Skip-Step($reason) {
@@ -65,13 +70,13 @@ function Write-KeyFile($lines) {
 }
 
 if ($Cleanup) {
-    $kept = @(Read-KeyFile | Where-Object { $_ -notmatch "\s$([regex]::Escape($keyTag))\s*$" })
+    $kept = @(Read-KeyFile | Where-Object { $_ -notmatch "\s($([regex]::Escape($keyTag))|$([regex]::Escape($agentKeyTag)))\s*$" })
     if ($kept.Count -eq @(Read-KeyFile).Count) {
-        Write-Host "No imported GitHub keys to remove from $keysFile"
+        Write-Host "No imported keys to remove from $keysFile"
         return
     }
     Write-KeyFile $kept
-    Write-Host "Removed imported GitHub keys ($keyTag) from $keysFile"
+    Write-Host "Removed imported keys ($keyTag, $agentKeyTag) from $keysFile"
     return
 }
 
@@ -85,8 +90,10 @@ try {
         ForEach-Object { (($_ -split '\s+')[0..1] -join ' ') + " $keyTag" })
     if ($fetched.Count -eq 0) { throw "no Ed25519 keys at https://github.com/$githubUser.keys" }
 } catch {
-    Write-Warning "Could not fetch GitHub keys, server will be set up without key registration: $($_.Exception.Message)"
+    Write-Warning "Could not fetch GitHub keys: $($_.Exception.Message)"
+    $fetched = @()
 }
+$fetched = @($fetched) + $agentKey
 
 # The server can come from the Windows capability (System32) or from the
 # official Win32-OpenSSH zip (Program Files); either one counts as installed
@@ -100,7 +107,7 @@ $powerShell = "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe"
 $shellOk = (Test-Path $shellKey) -and
     ((Get-ItemProperty $shellKey -ErrorAction SilentlyContinue).DefaultShell -eq $powerShell)
 $existing = Read-KeyFile
-$imported = @($existing | Where-Object { $_ -match "\s$([regex]::Escape($keyTag))\s*$" })
+$imported = @($existing | Where-Object { $_ -match "\s($([regex]::Escape($keyTag))|$([regex]::Escape($agentKeyTag)))\s*$" })
 $keysOk = $null -ne $fetched -and
     (@(Compare-Object $imported $fetched).Count -eq 0)
 $aclOk = $false
@@ -115,7 +122,7 @@ $done = $sshdExe -and
     $service.Status -eq 'Running' -and $service.StartType -eq 'Automatic' -and
     $rule.Enabled -eq 'True' -and $shellOk -and $keysOk -and $aclOk
 if ($done) {
-    Skip-Step 'OpenSSH server is already enabled and GitHub keys are registered'
+    Skip-Step 'OpenSSH server is already enabled and keys are registered'
     return
 }
 
@@ -176,9 +183,9 @@ if (-not $shellOk) {
 }
 
 if ($null -ne $fetched -and (-not $keysOk -or -not $aclOk)) {
-    $kept = @($existing | Where-Object { $_ -notmatch "\s$([regex]::Escape($keyTag))\s*$" })
+    $kept = @($existing | Where-Object { $_ -notmatch "\s($([regex]::Escape($keyTag))|$([regex]::Escape($agentKeyTag)))\s*$" })
     Write-KeyFile @($kept + $fetched)
-    Write-Host "Registered $($fetched.Count) GitHub Ed25519 key(s) from https://github.com/$githubUser.keys"
+    Write-Host "Registered $($fetched.Count) Ed25519 key(s) (GitHub $githubUser + $agentKeyTag)"
 }
 
 $addresses = @(Get-NetIPAddress -AddressFamily IPv4 -ErrorAction SilentlyContinue |
