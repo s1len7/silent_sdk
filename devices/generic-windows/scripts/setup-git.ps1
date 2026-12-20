@@ -100,17 +100,31 @@ if ($git) {
     & curl.exe -fL --progress-bar -o $exe $asset.browser_download_url
     if ($LASTEXITCODE -ne 0) { throw "Download failed: exit code $LASTEXITCODE" }
 
-    $installArgs = "/VERYSILENT /NORESTART /NOCANCEL /SP- /SUPPRESSMSGBOXES /LOG=`"$logDir\git-install.log`""
+    $installLog = "$logDir\git-install.log"
+    $installDir = if ($UserScope) { "$env:LOCALAPPDATA\Programs\Git" } else { "$env:ProgramFiles\Git" }
+    # Pin the install directory: without /DIR the installer reuses a previous
+    # install location from the registry, which may not be where we look next.
+    $installArgs = "/VERYSILENT /NORESTART /NOCANCEL /SP- /SUPPRESSMSGBOXES /LOG=`"$installLog`" /DIR=`"$installDir`""
     if ($UserScope) {
         # Per-user install; the installer also appends Git to the user PATH
         $installArgs += ' /CURRENTUSER'
-        $git = $userGit
-    } else {
-        $git = $machineGit
     }
     $p = Start-Process $exe -ArgumentList $installArgs -Wait -PassThru
-    if ($p.ExitCode -ne 0) { throw "Git installer failed: exit code $($p.ExitCode)" }
-    if (-not (Test-Path $git)) { throw "git not found after install: $git" }
+    # Look where Git actually landed, not only where we asked: the pinned
+    # directory, the other scope, and the installer's registry record.
+    $candidates = @("$installDir\cmd\git.exe", $userGit, $machineGit)
+    foreach ($hive in 'HKCU:', 'HKLM:') {
+        $recorded = (Get-ItemProperty "$hive\SOFTWARE\GitForWindows" -ErrorAction SilentlyContinue).InstallPath
+        if ($recorded) { $candidates += "$recorded\cmd\git.exe" }
+    }
+    $git = $candidates | Where-Object { Test-Path $_ } | Select-Object -First 1
+    if (-not $git) {
+        $tail = if (Test-Path $installLog) { (Get-Content $installLog -Tail 20) -join "`n" } else { '(no installer log)' }
+        throw "Git install failed: installer exit code $($p.ExitCode), git.exe not found in $($candidates -join ', '). Installer log: $installLog`n$tail"
+    }
+    if ($p.ExitCode -ne 0) {
+        Write-Warning "Git installer exit code $($p.ExitCode), but git.exe exists: $git (log: $installLog)"
+    }
     # The installer updates PATH for new processes only
     $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User')
     Write-Host "Git $($release.tag_name) setup done: $(& $git --version)"
