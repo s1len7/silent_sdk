@@ -206,14 +206,16 @@ Start-Transcript -Path $bootstrapLog | Out-Null
 # Basic environment info at start (all local, no repo needed); the sdk
 # version is printed after the repo is downloaded, in Start-SetupLog
 $sdkOs = Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion'
-$sdkAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+$sdkIdentity = [Security.Principal.WindowsIdentity]::GetCurrent()
+$sdkAdminAccount = [bool]($sdkIdentity.Groups | Where-Object { $_.Value -eq 'S-1-5-32-544' })
+$sdkAdminSession = ([Security.Principal.WindowsPrincipal]$sdkIdentity).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
 $sdkSystem = Get-CimInstance Win32_ComputerSystem
 $sdkBoard = Get-CimInstance Win32_BaseBoard
 Write-Host "Hostname:   $env:COMPUTERNAME / User: $env:USERNAME"
 Write-Host "OS:         $($sdkOs.ProductName) ($($sdkOs.EditionID), build $($sdkOs.CurrentBuild))"
 Write-Host "Hardware:   $($sdkSystem.Manufacturer) $($sdkSystem.Model) / board: $($sdkBoard.Manufacturer) $($sdkBoard.Product)"
 Write-Host "PowerShell: $($PSVersionTable.PSVersion)"
-Write-Host "Admin:      $sdkAdmin"
+Write-Host "Admin account: $sdkAdminAccount / Admin session: $sdkAdminSession"
 Write-Host "Log:        $bootstrapLog"
 
 
