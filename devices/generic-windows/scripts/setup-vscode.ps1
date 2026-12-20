@@ -44,9 +44,6 @@ if ($code) {
     }
 }
 
-$identity = [Security.Principal.WindowsIdentity]::GetCurrent()
-$principal = New-Object Security.Principal.WindowsPrincipal($identity)
-$isElevated = $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
 
 # win32-x64-user is the per-user installer, win32-x64 the machine-wide one
 $url = 'https://update.code.visualstudio.com/latest/win32-x64-user/stable'  # always per-user
