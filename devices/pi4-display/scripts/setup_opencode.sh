@@ -24,7 +24,7 @@ opencode_bin="$user_home/.opencode/bin/opencode"
 link_bin="$prefix/bin/opencode"
 
 # v2가 설치돼 있고 실행되면 건너뜀 (v1은 v2로 교체)
-if [[ -x "$opencode_bin" ]] && sudo -u "$user" -H "$opencode_bin" --version 2>/dev/null | grep -q 'v2\.'; then
+if [[ -x "$opencode_bin" ]] && sudo -u "$user" -H [[ "$("$opencode_bin" --version 2>/dev/null)" == *v2.* ]]; then
     skip_done "OpenCode v2 is already installed ($opencode_bin)"
 fi
 
