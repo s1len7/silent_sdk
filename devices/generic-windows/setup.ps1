@@ -235,7 +235,7 @@ try {
     if (-not $git) {
         $gitCmd = Get-Command git -ErrorAction SilentlyContinue
         if (-not $gitCmd) {
-            # MinGit for cloning only; the git step installs the full Git
+            # MinGit for cloning only; the git step installs MinGit per-user
             $pgDir = Join-Path $env:TEMP 'silent_sdk-mingit'
             $pgExe = Join-Path $env:TEMP 'silent_sdk-mingit.zip'
             Write-Host 'Downloading MinGit for cloning'
