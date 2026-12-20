@@ -17,28 +17,56 @@ New-Item -ItemType Directory -Force $logDir | Out-Null
 . (Join-Path $PSScriptRoot 'lib-addon.ps1')
 [void](Set-UserEnvValue 'GRAPHIFY_QUERY_LOG_DISABLE' '1')
 
-# uv tool installs commands into ~/.local/bin and winget links uv into
-# WinGet\Links; a fresh install only updates PATH for new processes
+# uv tool installs commands into ~/.local/bin, and the standalone uv
+# installer puts uv there too. WinGet\Links stays in the session PATH so a
+# winget-installed uv from an older setup is still found. A fresh install
+# only updates PATH for new processes
 foreach ($dir in "$env:USERPROFILE\.local\bin", "$env:LOCALAPPDATA\Microsoft\WinGet\Links") {
     if ((Test-Path $dir) -and (($env:Path -split ';') -notcontains $dir)) { $env:Path = "$dir;$env:Path" }
+}
+
+# The user PATH must contain the uv tool bin, or a new terminal cannot
+# find graphify even though this process can
+$userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
+$toolBin = "$env:USERPROFILE\.local\bin"
+if (($userPath -split ';') -notcontains $toolBin) {
+    [Environment]::SetEnvironmentVariable('Path', "$toolBin;$userPath", 'User')
+    Write-Host "Added $toolBin to the user PATH (applies to new terminals; already running programs keep the old PATH until they restart)"
 }
 
 $graphifyPath = (Get-Command graphify.exe -ErrorAction SilentlyContinue).Source
 if (-not $graphifyPath) {
     $uv = (Get-Command uv.exe -ErrorAction SilentlyContinue).Source
     if (-not $uv) {
-        # uv is not installed by another step yet, so install it here (winget)
-        $winget = "$env:LOCALAPPDATA\Microsoft\WindowsApps\winget.exe"
-        if (-not (Test-Path $winget)) { $winget = (Get-Command winget -ErrorAction SilentlyContinue).Source }
-        if (-not $winget) { throw 'winget not found. Run setup-winget.ps1 first' }
-        Write-Host 'Installing uv (winget astral-sh.uv)'
+        # uv is not installed by another step yet, so install it here with the
+        # official standalone installer. It puts uv/uvx/uvw in ~/.local/bin and
+        # adds that folder to the user PATH (new terminals only; already
+        # running programs keep the old PATH until they restart).
+        # Docs: https://docs.astral.sh/uv/getting-started/installation/
+        Write-Host 'Installing uv (official standalone installer, ~/.local/bin)'
         $uvLog = Join-Path $logDir 'uv-install.log'
-        $code = Invoke-Logged $winget @('install', '--id', 'astral-sh.uv', '--exact', '-s', 'winget', '--silent', '--accept-package-agreements', '--accept-source-agreements') $uvLog
-        if ($code -ne 0) { throw "winget install astral-sh.uv failed: exit code $code (log: $uvLog)" }
-        $links = "$env:LOCALAPPDATA\Microsoft\WinGet\Links"
-        if (($env:Path -split ';') -notcontains $links) { $env:Path = "$links;$env:Path" }
+        $installer = Join-Path $env:TEMP 'uv-install.ps1'
+        & curl.exe -fL --progress-bar -o $installer 'https://astral.sh/uv/install.ps1'
+        if ($LASTEXITCODE -ne 0) { throw "Downloading the uv installer failed: exit code $LASTEXITCODE" }
+        # Child process: the installer may call exit, which would end this step early
+        $previous = $ErrorActionPreference
+        $ErrorActionPreference = 'Continue'
+        try {
+            & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $installer 2>&1 | Tee-Object -FilePath $uvLog
+        } finally {
+            $ErrorActionPreference = $previous
+        }
+        if ($LASTEXITCODE -ne 0) { throw "uv standalone installer failed: exit code $LASTEXITCODE (log: $uvLog)" }
+        $toolBin = "$env:USERPROFILE\.local\bin"
+        if (($env:Path -split ';') -notcontains $toolBin) { $env:Path = "$toolBin;$env:Path" }
         $uv = (Get-Command uv.exe -ErrorAction SilentlyContinue).Source
-        if (-not $uv) { throw 'uv not found after winget install. Open a new terminal and rerun this step' }
+        if (-not $uv) { throw "uv not found after install: $toolBin\uv.exe" }
+        # The installer adds ~/.local/bin to the user PATH itself; repair it when missing
+        $userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
+        if (($userPath -split ';') -notcontains $toolBin) {
+            [Environment]::SetEnvironmentVariable('Path', "$toolBin;$userPath", 'User')
+            Write-Host "Added $toolBin to the user PATH (applies to new terminals)"
+        }
     }
     Write-Host 'Installing graphify (uv tool, PyPI graphifyy)'
     $installLog = Join-Path $logDir 'graphify-install.log'

@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
-# Docker 설치 스크립트 (라즈베리파이 OS 기본 저장소 사용)
-# Trixie의 docker-compose는 v2(2.26)라서 ultrafeeder의 device_cgroup_rules(2.3 이상 필요)를 쓸 수 있음
+# Docker Engine 설치 스크립트 (Docker 공식 apt 저장소 사용)
+# 64-bit Raspberry Pi OS는 공식 문서가 Debian 설치 안내를 따르라고 해서 Debian 저장소를 씀
+# 공식 문서: https://docs.docker.com/engine/install/debian/
+# docker-compose-plugin이 compose v2라서 ultrafeeder의 device_cgroup_rules(2.3 이상 필요)를 쓸 수 있음
 # 사용법: sudo bash scripts/setup_docker.sh
 set -euo pipefail
 
@@ -12,23 +14,102 @@ fi
 source "$(dirname "$0")/lib.sh"
 
 user_name="${SUDO_USER:-$(whoami)}"
+docker_pkgs=(docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin)
+# 공식 문서가 설치 전에 지우라고 한, 배포판 기본 저장소의 충돌 패키지
+conflict_pkgs=(docker.io docker-compose docker-doc docker-buildx podman-docker containerd runc)
+keyring=/etc/apt/keyrings/docker.asc
+source_file=/etc/apt/sources.list.d/docker.sources
+codename="$(. /etc/os-release && echo "${VERSION_CODENAME:-}")" || codename=""
+arch="$(dpkg --print-architecture)"
 
-# 패키지와 docker 그룹이 모두 있으면 건너뜀
-if pkgs_installed docker.io docker-compose && id -nG "$user_name" | grep -qw docker; then
-    skip_done "Docker is already set up"
+# 저장소 등록 파일 내용이 기대값과 같은지 확인 (OS 업그레이드로 codename이 바뀌면 다시 등록)
+repo_ready() {
+    [[ -n "$codename" && -s "$keyring" ]] || return 1
+    cmp -s <(printf '%s\n' \
+        "Types: deb" \
+        "URIs: https://download.docker.com/linux/debian" \
+        "Suites: $codename" \
+        "Components: stable" \
+        "Architectures: $arch" \
+        "Signed-By: $keyring") "$source_file"
+}
+
+in_docker_group() {
+    [[ " $(id -nG "$user_name" 2>/dev/null) " == *" docker "* ]]
+}
+
+installed_conflicts=()
+for pkg in "${conflict_pkgs[@]}"; do
+    if pkgs_installed "$pkg"; then
+        installed_conflicts+=("$pkg")
+    fi
+done
+
+# 공식 패키지, 저장소 등록, docker 그룹, 서비스 실행이 모두 확인되고 충돌 패키지가 없으면 건너뜀
+if pkgs_installed "${docker_pkgs[@]}" && repo_ready \
+    && ((${#installed_conflicts[@]} == 0)) && in_docker_group \
+    && systemctl is-enabled --quiet docker && systemctl is-active --quiet docker; then
+    skip_done "Docker is already set up ($(docker --version))"
 fi
 
-# 1. Docker 설치
-echo "[1/3] Installing Docker packages"
-apt-get update
-apt-get install -y docker.io docker-compose
+# 1. Docker 공식 저장소 등록 (공식 문서와 같은 방식)
+if repo_ready; then
+    echo "[1/4] Docker apt repository is already registered"
+elif [[ -z "$codename" ]]; then
+    echo "VERSION_CODENAME not found in /etc/os-release" >&2
+    exit 1
+else
+    echo "[1/4] Adding the Docker apt repository (debian $codename $arch)"
+    apt-get update
+    DEBIAN_FRONTEND=noninteractive apt-get install -y ca-certificates curl
+    install -m 0755 -d /etc/apt/keyrings
+    curl -fsSL https://download.docker.com/linux/debian/gpg -o "$keyring"
+    chmod a+r "$keyring"
+    printf '%s\n' \
+        "Types: deb" \
+        "URIs: https://download.docker.com/linux/debian" \
+        "Suites: $codename" \
+        "Components: stable" \
+        "Architectures: $arch" \
+        "Signed-By: $keyring" >"$source_file"
+fi
 
-# 2. sudo 없이 docker 명령을 쓸 수 있도록 사용자를 docker 그룹에 추가
-echo "[2/3] Adding $user_name to docker group"
-usermod -aG docker "$user_name"
+# 2. 충돌 패키지를 지우고 Docker Engine과 compose 플러그인 설치
+#    /var/lib/docker의 이미지·컨테이너·볼륨은 지워지지 않지만, 전환 중 실행 중인 컨테이너는 멈춤
+#    (restart 정책이 있는 컨테이너는 Docker가 다시 시작될 때 함께 다시 시작됨)
+if pkgs_installed "${docker_pkgs[@]}" && ((${#installed_conflicts[@]} == 0)); then
+    echo "[2/4] Docker packages are already installed"
+else
+    if ((${#installed_conflicts[@]} > 0)); then
+        echo "[2/4] Removing conflicting distro packages: ${installed_conflicts[*]}"
+        DEBIAN_FRONTEND=noninteractive apt-get remove -y "${installed_conflicts[@]}"
+    fi
+    if pkgs_installed "${docker_pkgs[@]}"; then
+        echo "[2/4] Docker packages are already installed"
+    else
+        echo "[2/4] Installing ${docker_pkgs[*]}"
+        apt-get update
+        DEBIAN_FRONTEND=noninteractive apt-get install -y "${docker_pkgs[@]}"
+    fi
+fi
 
-# 3. 동작 테스트
-echo "[3/3] Running hello-world test"
+# 3. 서비스 켜기와 docker 그룹 추가 (sudo 없이 docker 명령 사용, 다시 로그인 후 적용)
+if systemctl is-enabled --quiet docker && systemctl is-active --quiet docker; then
+    echo "[3/4] docker service is already enabled and running"
+else
+    echo "[3/4] Enabling and starting the docker service"
+    systemctl enable --now docker
+fi
+if in_docker_group; then
+    echo "[3/4] $user_name is already in the docker group"
+else
+    echo "[3/4] Adding $user_name to the docker group"
+    usermod -aG docker "$user_name"
+fi
+
+# 4. 동작 테스트
+echo "[4/4] Running hello-world test"
 docker run --rm hello-world
 
-echo "Docker installed. Log out and back in to use docker without sudo."
+echo "Docker installed: $(docker --version), $(docker compose version)"
+echo "Log out and back in to use docker without sudo."

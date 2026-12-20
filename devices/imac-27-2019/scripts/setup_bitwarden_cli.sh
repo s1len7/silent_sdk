@@ -1,5 +1,11 @@
 #!/usr/bin/env bash
-# Bitwarden CLI를 사용자 범위에 설치하고 Vaultwarden 서버에 연결
+# Bitwarden CLI 공식 네이티브 실행 파일을 사용자 범위에 설치하고 Vaultwarden 서버에 연결
+# - bitwarden.com의 macOS x64 zip을 받아 ~/.local/bin/bw에 설치함 (Node.js 불필요, sudo 없음)
+# - arm64는 공식 문서가 npm 설치를 안내하므로 여기서 설치하지 않고 실패로 알림
+# - desktop 모듈(devices/desktop/scripts/setup-bitwarden-cli.ps1)과 같은 순서:
+#   CLI 설치, .env의 VAULTWARDEN_URL 읽기, HTTPS 확인, bw config server로 설정
+# - 마스터 암호와 세션 키는 여기서 읽거나 저장하지 않음
+# Docs: https://bitwarden.com/help/cli/
 set -euo pipefail
 source "$(dirname "$0")/lib.sh"
 
@@ -8,13 +14,54 @@ device_dir="$(cd "$script_dir/.." && pwd)"
 env_file="$device_dir/.env"
 env_example="$device_dir/.env.example"
 
-PATH="$PATH:$LOCAL_BIN"
+PATH="$LOCAL_BIN:$PATH"
+bw_path="$LOCAL_BIN/bw"
 
-if ! command -v bw >/dev/null 2>&1; then
-    echo "Installing the Bitwarden CLI"
-    npm_global_install @bitwarden/cli bw
+# 1. 네이티브 실행 파일이 없으면 설치함. 옛 npm 설치가 남긴 링크(~/.local/node를
+# 가리키는 심볼릭 링크)는 네이티브 파일로 바꿈
+installed_now=0
+if [[ -L "$bw_path" || ! -x "$bw_path" ]]; then
+    if [[ "$(uname -m)" != "x86_64" ]]; then
+        echo "The official native Bitwarden CLI is macOS x64 only, found $(uname -m). On arm64 the official docs say to install with npm instead" >&2
+        exit 1
+    fi
+    echo "Installing the Bitwarden CLI (official native executable, ~/.local/bin)"
+    work_dir="$(mktemp -d)"
+    trap 'rm -rf "$work_dir"' EXIT
+    curl -fL --progress-bar -o "$work_dir/bw.zip" 'https://bitwarden.com/download/?app=cli&platform=macos'
+    echo "Extracting bw.zip"
+    unzip -o -q "$work_dir/bw.zip" -d "$work_dir/extract"
+    extracted="$work_dir/extract/bw"
+    if [[ ! -f "$extracted" ]]; then
+        extracted="$(find "$work_dir/extract" -type f -name bw | head -n 1)"
+    fi
+    if [[ -z "$extracted" || ! -f "$extracted" ]]; then
+        echo "bw not found in the downloaded zip" >&2
+        exit 1
+    fi
+    mkdir -p "$LOCAL_BIN"
+    rm -f "$bw_path"
+    cp "$extracted" "$bw_path"
+    chmod +x "$bw_path"
+    installed_now=1
+    echo "Installed $bw_path"
 fi
 
+version="$("$bw_path" --version 2>/dev/null | tail -n 1 || true)"
+if [[ -z "$version" ]]; then
+    echo "bw --version returned no version. Delete $bw_path and rerun this step" >&2
+    exit 1
+fi
+
+# 새 터미널 PATH에 ~/.local/bin이 있는지 확인함 (setup_shell_path가 보장하고,
+# 셸 프로필은 여기서 고치지 않음)
+path_ok=0
+grep -q '.local/bin' "$HOME/.zshrc" 2>/dev/null && path_ok=1
+if [[ "$path_ok" == "0" ]]; then
+    echo "$LOCAL_BIN is not on PATH in ~/.zshrc. Run scripts/setup_shell_path.sh, then open a new terminal"
+fi
+
+# 2. .env에서 VAULTWARDEN_URL 읽기 (첫 실행이면 예시에서 만듦)
 if [[ ! -f "$env_file" ]]; then
     cp "$env_example" "$env_file"
     echo "Created $env_file. Replace the example VAULTWARDEN_URL, then run this step again."
@@ -34,17 +81,23 @@ case "$server_url" in
     https://*) ;;
     *) echo "VAULTWARDEN_URL must use HTTPS" >&2; exit 1 ;;
 esac
+server_url="${server_url%/}"
 
-current_url="$(bw config server 2>/dev/null || true)"
+# 3. Vaultwarden에 연결함 (이미 연결돼 있고 설치·PATH 안내도 없으면 건너뜀)
+current_url="$("$bw_path" config server 2>/dev/null || true)"
 if [[ "$current_url" == "$server_url" ]]; then
-    skip_done "Bitwarden CLI is connected to Vaultwarden"
+    if [[ "$installed_now" == "0" && "$path_ok" == "1" ]]; then
+        skip_done "Bitwarden CLI $version is connected to Vaultwarden"
+    fi
+    echo "Bitwarden CLI $version is connected to Vaultwarden"
+    exit 0
 fi
 
 echo "Configuring the Bitwarden CLI server"
-bw config server "$server_url" >/dev/null
-current_url="$(bw config server 2>/dev/null || true)"
+"$bw_path" config server "$server_url" >/dev/null
+current_url="$("$bw_path" config server 2>/dev/null || true)"
 if [[ "$current_url" != "$server_url" ]]; then
     echo "Bitwarden CLI server configuration did not match VAULTWARDEN_URL" >&2
     exit 1
 fi
-echo "Bitwarden CLI is connected to Vaultwarden"
+echo "Bitwarden CLI $version is connected to Vaultwarden"

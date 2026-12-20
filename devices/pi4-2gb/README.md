@@ -41,8 +41,9 @@ curl -fsSL https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/pi4-
 ### docker
 
 - Setup: [scripts/setup_docker.sh](scripts/setup_docker.sh)
-  - 다시 실행 시: `docker.io`, `docker-compose` 패키지가 설치돼 있고 사용자가 docker 그룹에 있으면 건너뜀
-- OS 기본 저장소의 `docker.io`, `docker-compose`(v2)를 설치하고, sudo 없이 쓰도록 사용자를 docker 그룹에 추가함 (다시 로그인 후 적용)
+  - 다시 실행 시: Docker 공식 패키지, 공식 apt 저장소 등록, docker 그룹, docker 서비스 실행이 모두 확인되고 충돌 패키지가 없으면 건너뜀
+- Docker 공식 apt 저장소(Debian 방식)에서 `docker-ce`, `docker-ce-cli`, `containerd.io`, `docker-buildx-plugin`, `docker-compose-plugin`을 설치하고, sudo 없이 쓰도록 사용자를 docker 그룹에 추가함 (다시 로그인 후 적용). 64-bit Raspberry Pi OS는 [Docker 공식 문서](https://docs.docker.com/engine/install/debian/)가 Debian 설치 안내를 따르라고 함
+- 기존 `docker.io`, `docker-compose` 같은 배포판 패키지가 있으면 공식 문서대로 제거하고 전환함. `/var/lib/docker`의 이미지·컨테이너·볼륨은 지우지 않지만 전환 중 실행 중인 컨테이너는 멈추고, restart 정책이 있는 컨테이너만 Docker 재시작 때 함께 다시 시작됨
 
 
 ### DVB 드라이버 차단

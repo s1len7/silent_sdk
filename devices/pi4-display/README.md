@@ -99,13 +99,13 @@ sudo systemctl start ssh
 
 ### OpenCode CLI
 
-- Setup: [scripts/setup_opencode.sh](scripts/setup_opencode.sh) (Node.js·npm 설치 후 npm `opencode-ai`를 사용자 `~/.local`에 설치)
-  - 다시 실행 시: `~/.local/bin/opencode`가 있고 실행되면 건너뜀
+- Setup: [scripts/setup_opencode.sh](scripts/setup_opencode.sh) (공식 설치 스크립트로 OpenCode v2를 사용자 `~/.opencode/bin`에 설치하고 `~/.local/bin/opencode`로 링크. Node.js 불필요)
+  - 다시 실행 시: v2 실행 파일이 있고 실행되면 건너뜀
 - `~/.local/bin`이 처음 생긴 경우 다시 로그인해야 `opencode` 명령이 PATH에 들어감
 - 업데이트 (sudo 불필요):
 
 ```bash
-npm install -g --prefix ~/.local opencode-ai@latest
+curl -fsSL https://opencode.ai/v2/install | bash
 ```
 
 

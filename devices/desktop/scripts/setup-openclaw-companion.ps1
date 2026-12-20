@@ -1,4 +1,5 @@
-# Setup the OpenClaw Companion tray app (winget) and connect it to the local Gateway from setup-openclaw-gateway.ps1. Run as admin.
+# Setup the OpenClaw Companion tray app (official EXE from the openclaw-windows-node GitHub releases)
+# and connect it to the local Gateway from setup-openclaw-gateway.ps1. Run as admin.
 # The tray app has no command-line option for adding a gateway, so this writes the connection into its
 # gateways.json (URL + the local Gateway token), restarts the app, and approves only the pairing requests
 # whose device ID matches the key the app created for that connection (operator, then node).
@@ -7,7 +8,10 @@
 $ErrorActionPreference = 'Stop'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
-$packageId = 'OpenClaw.OpenClawCompanion'
+# Installer logs go to the setup log folder (TEMP when run alone)
+$logDir = if ($env:SILENT_SDK_LOG_DIR) { $env:SILENT_SDK_LOG_DIR } else { $env:TEMP }
+New-Item -ItemType Directory -Force $logDir | Out-Null
+
 $trayExe = "$env:LOCALAPPDATA\OpenClawTray\OpenClaw.Tray.WinUI.exe"
 $trayProcess = 'OpenClaw.Tray.WinUI'
 $trayData = "$env:APPDATA\OpenClawTray"
@@ -49,10 +53,6 @@ function Test-Paired($deviceId) {
     $device -and $device.roles -contains 'operator' -and $device.roles -contains 'node' -and $node
 }
 
-$winget = "$env:LOCALAPPDATA\Microsoft\WindowsApps\winget.exe"
-if (-not (Test-Path $winget)) { $winget = (Get-Command winget -ErrorAction SilentlyContinue).Source }
-if (-not $winget) { throw 'winget not found. Run setup-winget.ps1 first' }
-
 $installed = Test-Path $trayExe
 $data = if (Test-Path $gatewaysFile) { Get-Content $gatewaysFile -Raw | ConvertFrom-Json } else { $null }
 $gateway = if ($data) { Get-LocalGateway $data } else { $null }
@@ -64,11 +64,20 @@ if ($installed -and $gateway -and $data.activeId -eq $gateway.id -and (Test-Pair
 
 # 1. Install the tray app
 if (-not $installed) {
-    Write-Host "[1/3] Installing OpenClaw Companion ($packageId)"
-    & $winget install --id $packageId --exact -s winget --silent --accept-package-agreements --accept-source-agreements
-    # -1978335189 (0x8A15002B): already installed / no newer version, treated as success
-    if ($LASTEXITCODE -notin 0, -1978335189) { throw "OpenClaw Companion setup failed: exit code $LASTEXITCODE" }
-    if (-not (Test-Path $trayExe)) { throw "OpenClaw Companion not found after install: $trayExe" }
+    Write-Host "[1/3] Installing OpenClaw Companion"
+    # Official per-user Inno Setup installer from the openclaw-windows-node
+    # GitHub releases (latest stable); no admin rights needed for the app
+    $arch = if ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64') { 'arm64' } else { 'x64' }
+    $installer = "OpenClawCompanion-Setup-$arch.exe"
+    $exe = "$env:TEMP\$installer"
+    $url = "https://github.com/openclaw/openclaw-windows-node/releases/latest/download/$installer"
+    Write-Host "Downloading $installer"
+    & curl.exe -fL --progress-bar -o $exe $url
+    if ($LASTEXITCODE -ne 0) { throw "Download failed: exit code $LASTEXITCODE" }
+    $installLog = Join-Path $logDir 'openclaw-companion-install.log'
+    $proc = Start-Process $exe -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG=`"$installLog`"" -Wait -PassThru
+    if ($proc.ExitCode -notin 0, 3010) { throw "OpenClaw Companion installer failed: exit code $($proc.ExitCode) (log: $installLog)" }
+    if (-not (Test-Path $trayExe)) { throw "OpenClaw Companion not found after install: $trayExe (log: $installLog)" }
 }
 
 # 2. Write the local connection (the app rewrites gateways.json, so it is stopped first)
