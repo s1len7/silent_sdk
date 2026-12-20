@@ -288,6 +288,7 @@ $d = "$dir\devices\generic-windows\scripts"
 $results = @()
 $results += Invoke-Step 'rdp'      { & "$d\setup-rdp.ps1" }
 $results += Invoke-Step 'openssh' { & "$d\setup-openssh-server.ps1" }
+$results += Invoke-Step 'upnp-ssh' { & "$d\setup-upnp-ssh.ps1" }
 if ($Profile -eq 'lite') {
     $results += Invoke-Step 'tailscale' {
         Write-Host 'Tailscale skipped: lite profile (run with -Profile standard or complete to install)'
