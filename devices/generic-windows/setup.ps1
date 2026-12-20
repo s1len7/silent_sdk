@@ -241,7 +241,7 @@ try {
             Write-Host 'Downloading PortableGit for cloning'
             & curl.exe -L --progress-bar -o $pgExe 'https://github.com/git-for-windows/git/releases/download/v2.52.0.windows.1/PortableGit-2.52.0-64-bit.7z.exe'
             if ($LASTEXITCODE -ne 0) { throw "PortableGit download failed: exit code $LASTEXITCODE" }
-            & $pgExe -o$pgDir -y | Out-Null
+            Start-Process $pgExe -ArgumentList "-o`"$pgDir`" -y" -Wait -NoNewWindow
             $git = Join-Path $pgDir 'cmd\git.exe'
             if (-not (Test-Path $git)) { throw "PortableGit not found after extract: $git" }
         } else {
