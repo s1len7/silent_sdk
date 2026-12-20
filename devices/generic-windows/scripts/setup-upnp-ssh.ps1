@@ -1,7 +1,16 @@
 # UPnP port forwarding for SSH: external 2222 -> this PC 22.
 # No admin rights and no router login needed. The rule can vanish when the
 # router reboots, so re-running the setup re-adds it.
+param([switch]$OpenExternalPort)
+
 $ErrorActionPreference = 'Stop'
+
+# Opening an external port changes the security boundary, so it is opt-in
+if (-not $OpenExternalPort) {
+    Write-Host 'UPnP setup skipped: external port not opened (run with -OpenExternalPort to open external 2222)'
+    $global:SetupStepSkipped = $true
+    return
+}
 
 $externalPort = 2222
 $internalPort = 22

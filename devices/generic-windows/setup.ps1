@@ -14,7 +14,9 @@ param(
     [string]$Profile = 'lite',
     [switch]$Cleanup,
     [switch]$DryRun,
-    [switch]$Force
+    [switch]$Force,
+    [switch]$CreateAgentAccount,
+    [switch]$OpenExternalPort
 )
 
 $ErrorActionPreference = 'Stop'
@@ -291,8 +293,8 @@ $logDir = Start-SetupLog $dir 'generic-windows' $stamp $bootstrapLog
 $d = "$dir\devices\generic-windows\scripts"
 $results = @()
 $results += Invoke-Step 'rdp'      { & "$d\setup-rdp.ps1" }
-$results += Invoke-Step 'openssh' { & "$d\setup-openssh-server.ps1" }
-$results += Invoke-Step 'upnp-ssh' { & "$d\setup-upnp-ssh.ps1" }
+$results += Invoke-Step 'openssh' { & "$d\setup-openssh-server.ps1" -CreateAgentAccount:$CreateAgentAccount }
+$results += Invoke-Step 'upnp-ssh' { & "$d\setup-upnp-ssh.ps1" -OpenExternalPort:$OpenExternalPort }
 if ($Profile -eq 'lite') {
     $results += Invoke-Step 'tailscale' {
         Write-Host 'Tailscale skipped: lite profile (run with -Profile standard or complete to install)'
