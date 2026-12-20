@@ -151,7 +151,8 @@ if (-not $agentOk) {
         # Random password, never stored; login is by key only
         $bytes = New-Object byte[] 32
         [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
-        $password = ConvertTo-SecureString ([Convert]::ToBase64String($bytes)) -AsPlainText -Force
+        $password = New-Object Security.SecureString
+        foreach ($c in [Convert]::ToBase64String($bytes).ToCharArray()) { $password.AppendChar($c) }
         New-LocalUser -Name 'agent' -Password $password -PasswordNeverExpires `
             -Description 'Temporary silent_sdk setup account' | Out-Null
         Write-Host 'Created temporary local account agent'
