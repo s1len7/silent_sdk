@@ -44,7 +44,7 @@ write_json() {
 PATH="$PATH:$LOCAL_BIN"
 installed=0
 # v2만 설치된 것으로 봄 (v1은 v2로 교체)
-if [[ -x "$HOME/.opencode/bin/opencode" ]] && "$HOME/.opencode/bin/opencode" --version 2>/dev/null | grep -q 'v2\.'; then
+if [[ -x "$HOME/.opencode/bin/opencode" ]] && [[ "$("$HOME/.opencode/bin/opencode" --version 2>/dev/null)" == *v2.* ]]; then
     installed=1
 fi
 
