@@ -54,7 +54,7 @@ try {
     if (-not (Test-Path $git)) {
         # The Git step script is not on disk yet; run it from GitHub as a script block,
         # which also works when the execution policy blocks .ps1 files
-        # MinGit for cloning only; the git step installs the full Git
+        # MinGit for cloning only; the git step installs MinGit per-user
         $pgDir = Join-Path $env:TEMP 'silent_sdk-mingit'
         $pgExe = Join-Path $env:TEMP 'silent_sdk-mingit.zip'
         Write-Host 'Downloading MinGit for cloning'
