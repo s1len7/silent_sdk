@@ -26,6 +26,10 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/generic-win
 - Setup: [scripts/setup-time-sync.ps1](scripts/setup-time-sync.ps1) (Windows 공통 스크립트, desktop·thinkpad-s2-2g·titan-s260도 사용. 인터넷 시간 동기화. 관리자 권한이 없으면 상태만 보고하고 건너뜀)
 - 다시 실행 시: 이미 동기화 설정이 돼 있고 최근 24시간 안에 동기화됐으면 건너뜀
 
+### power
+- Setup: [scripts/setup-power.ps1](scripts/setup-power.ps1) (Windows 공통 스크립트, desktop·thinkpad-s2-2g·titan-s260도 사용. 절전 진입과 최대 절전을 꺼서 헤드리스 장비가 원격 접속 중 잠들지 않게 함. 배터리 장비는 전원 연결 시 절전만 끄고 배터리 절전은 그대로 둠. 디스크 끄기는 건드리지 않음. 관리자 권한이 없으면 상태만 보고하고 건너뜀)
+- 다시 실행 시: 절전이 이미 꺼져 있고 최대 절전도 꺼져 있으면 건너뜀
+
 ### desktop-icons
 - Setup: [scripts/setup-desktop-icons.ps1](scripts/setup-desktop-icons.ps1) (Windows 공통 스크립트, desktop·titan-s260도 사용. 바탕화면 아이콘 5개 표시. 현재 사용자 설정이라 관리자 권한 불필요)
 - 다시 실행 시: 아이콘이 이미 표시돼 있으면 건너뜀
