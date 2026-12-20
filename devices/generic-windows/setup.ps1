@@ -203,6 +203,14 @@ $targetsList | ForEach-Object {
 $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
 $bootstrapLog = "$env:TEMP\silent_sdk-generic-windows-$stamp.log"
 Start-Transcript -Path $bootstrapLog | Out-Null
+# Basic environment info at start; the sdk version is printed after the repo
+# is downloaded, in the Start-SetupLog header
+$sdkOs = Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion'
+$sdkAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+Write-Host "OS:    $($sdkOs.ProductName) ($($sdkOs.EditionID), build $($sdkOs.CurrentBuild))"
+Write-Host "Admin: $sdkAdmin"
+Write-Host "Log:   $bootstrapLog"
+
 
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 try {
