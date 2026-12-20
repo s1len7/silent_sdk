@@ -11,8 +11,13 @@ $ErrorActionPreference = 'Stop'
 $logDir = if ($env:SILENT_SDK_LOG_DIR) { $env:SILENT_SDK_LOG_DIR } else { $env:TEMP }
 $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
 $isElevated = (New-Object Security.Principal.WindowsPrincipal($identity)).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
-$UserScope = -not $isElevated
+$UserScope = $true  # always per-user, even when elevated
 $os = Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion'
+
+# Remove Explorer context menu entries (Git GUI / Git Bash Here)
+foreach ($k in 'Registry::HKEY_CLASSES_ROOT\Directory\shell\git_gui','Registry::HKEY_CLASSES_ROOT\Directory\shell\git_shell','Registry::HKEY_CLASSES_ROOT\Directory\Background\shell\git_gui','Registry::HKEY_CLASSES_ROOT\Directory\Background\shell\git_shell') {
+    if (Test-Path $k) { Remove-Item $k -Recurse -Force -ErrorAction SilentlyContinue; Write-Host "Removed Explorer menu: $k" }
+}
 Write-Host "Environment: $($os.ProductName) build $($os.CurrentBuild), admin session: $isElevated, install scope: $(if ($UserScope) { 'per-user' } else { 'machine-wide' })"
 
 # Global settings (~/.gitconfig of this Windows account only):

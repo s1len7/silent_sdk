@@ -68,12 +68,12 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/generic-win
 - 다시 실행 시: 이미 표시로 돼 있으면 건너뜀
 
 ### git
-- Setup: [scripts/setup-git.ps1](scripts/setup-git.ps1) (Windows 공통 스크립트, desktop·titan-s260·thinkpad-s2-2g도 사용)
+- Setup: [scripts/setup-git.ps1](scripts/setup-git.ps1) (관리자 세션이어도 per-user 설치, 탐색기 오른쪽 버튼 메뉴 제거. Windows 공통 스크립트, desktop·titan-s260·thinkpad-s2-2g도 사용)
 - 다시 실행 시: Git이 설치돼 있고 아래 전역 설정이 모두 같으면 건너뜀. 설치만 돼 있으면 빠진 설정만 적용
 - 전역 설정: `user.name`, `user.email`(GitHub noreply 주소로 비식별화), `init.defaultBranch=main`(새 저장소 첫 브랜치), `fetch.prune=true`(원격에서 지운 브랜치 정리), `pull.rebase=false`(pull은 merge로 합침)
 
 ### vscode
-- Setup: [scripts/setup-vscode.ps1](scripts/setup-vscode.ps1) (Windows 공통 스크립트, desktop·thinkpad-s2-2g도 사용. 관리자 권한 세션이면 시스템 전체 설치, 아니면 사용자 범위 설치)
+- Setup: [scripts/setup-vscode.ps1](scripts/setup-vscode.ps1) (관리자 세션이어도 per-user 설치, 탐색기 오른쪽 버튼 메뉴 제거. Windows 공통 스크립트, desktop·thinkpad-s2-2g도 사용. 관리자 권한 세션이면 시스템 전체 설치, 아니면 사용자 범위 설치)
 - 다시 실행 시: VS Code 설치 여부 확인
 
 ### vscode-settings
