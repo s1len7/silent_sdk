@@ -10,12 +10,30 @@ if ($build -ge 22000) {
     $global:SetupStepSkipped = $true
     return
 }
+
+# LTSC and IoT editions have no Microsoft Store, so the msstore source cannot
+# install PC Manager there. Check the edition directly, like setup-rdp.ps1.
+$edition = (Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion').EditionID
+if ($edition -like 'IoT*' -or $edition -like '*EnterpriseS*') {
+    Write-Host "PC Manager needs the Microsoft Store, not available on $edition, skipped"
+    $global:SetupStepSkipped = $true
+    return
+}
+
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
 # winget.exe: the per-user app alias, or whatever is on PATH
 $winget = "$env:LOCALAPPDATA\Microsoft\WindowsApps\winget.exe"
 if (-not (Test-Path $winget)) { $winget = (Get-Command winget -ErrorAction SilentlyContinue).Source }
 if (-not $winget) { throw 'winget not found. Run setup-winget.ps1 first' }
+
+# The msstore source can also be missing or disabled on other editions
+& $winget source list --name msstore | Out-Null
+if ($LASTEXITCODE -ne 0) {
+    Write-Host 'winget msstore source is not available, PC Manager skipped'
+    $global:SetupStepSkipped = $true
+    return
+}
 
 # Already installed (winget list exits 0 when the package is found)
 & $winget list --id 9PM860492SZD --exact --accept-source-agreements | Out-Null
