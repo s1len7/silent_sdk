@@ -133,7 +133,7 @@ function Install-SkillSet {
 }
 
 # Install one skill set for one agent; skip when already present and record any failure
-function Ensure-SkillSet {
+function Sync-SkillSet {
     param([string]$Label, [string]$Dir, [string]$Agent, [string]$Source, [string]$SetName, [string[]]$Names)
     if (Test-SkillSet $Dir $Names) {
         Write-Host "$Label`: $SetName skills are already installed"
@@ -181,14 +181,14 @@ if ((Test-Path $claudeHome) -or (Get-AgentExePath 'claude')) {
 
 # OpenCode: Home Assistant best practices skill through the skills CLI
 if ((Test-Path $openCodeHome) -or (Get-AgentExePath 'opencode')) {
-    Ensure-SkillSet 'OpenCode' $agentsSkills 'opencode' 'homeassistant-ai/skills' 'Home Assistant' $homeAssistantSkills
+    Sync-SkillSet 'OpenCode' $agentsSkills 'opencode' 'homeassistant-ai/skills' 'Home Assistant' $homeAssistantSkills
 } else {
     Write-Host "OpenCode is not installed (no command or config folder), registration skipped"
 }
 
 # Kilo: Home Assistant best practices skill through the skills CLI
 if ((Test-Path $kiloHome) -or (Get-AgentExePath 'kilo')) {
-    Ensure-SkillSet 'Kilo' $agentsSkills 'kilo' 'homeassistant-ai/skills' 'Home Assistant' $homeAssistantSkills
+    Sync-SkillSet 'Kilo' $agentsSkills 'kilo' 'homeassistant-ai/skills' 'Home Assistant' $homeAssistantSkills
 } else {
     Write-Host "Kilo is not installed (no command or config folder), registration skipped"
 }
@@ -198,7 +198,7 @@ $devinHome = "$env:APPDATA\devin"
 # the skills CLI devin target writes ~\.config\devin\skills, which Devin on Windows does not read
 if ((Test-Path $devinHome) -or (Get-AgentExePath 'devin')) {
     if (Get-AgentExePath 'devin') {
-        Ensure-SkillSet 'Devin CLI' $agentsSkills 'kilo' 'homeassistant-ai/skills' 'Home Assistant' $homeAssistantSkills
+        Sync-SkillSet 'Devin CLI' $agentsSkills 'kilo' 'homeassistant-ai/skills' 'Home Assistant' $homeAssistantSkills
     } else {
         Write-Warning "Devin CLI config exists but the devin command was not found, skipped"
         $failures += 'Devin CLI: devin command not found. Run setup-devin-cli.ps1 first'
@@ -209,7 +209,7 @@ if ((Test-Path $devinHome) -or (Get-AgentExePath 'devin')) {
 
 # OpenClaw: Home Assistant best practices skill through the skills CLI
 if ((Test-Path $openClawHome) -or (Get-AgentExePath 'openclaw')) {
-    Ensure-SkillSet 'OpenClaw' $openClawSkills 'openclaw' 'homeassistant-ai/skills' 'Home Assistant' $homeAssistantSkills
+    Sync-SkillSet 'OpenClaw' $openClawSkills 'openclaw' 'homeassistant-ai/skills' 'Home Assistant' $homeAssistantSkills
 } else {
     Write-Host "OpenClaw is not installed (no command or config folder), registration skipped"
 }
