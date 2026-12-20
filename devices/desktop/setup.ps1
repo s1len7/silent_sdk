@@ -100,6 +100,7 @@ $results += Invoke-Step 'time-sync'      { & "$g\setup-time-sync.ps1" }
 $results += Invoke-Step 'windows-update' { & "$s\setup-windows-update.ps1" }
 # RDP right after: no download, so remote access is available early
 $results += Invoke-Step 'rdp'          { & "$g\setup-rdp.ps1" }
+$results += Invoke-Step 'korean-language' { & "$g\setup-korean-language.ps1" }
 $results += Invoke-Step 'desktop-icons' { & "$g\setup-desktop-icons.ps1" }
 $results += Invoke-Step 'explorer-startup' { & "$g\setup-explorer-startup.ps1" }
 $results += Invoke-Step 'hidden-files' { & "$g\setup-show-hidden-files.ps1" }
