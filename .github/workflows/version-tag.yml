@@ -1,0 +1,35 @@
+name: version-tag
+
+# main에 푸시될 때마다 커밋 시각(한국 시간)으로 CalVer 태그를 찍는다.
+# 형식: vYYYY.MM.DD.HHMM (예: v2026.12.20.0306)
+# 같은 분에 커밋이 겹치면 뒤에 초를 붙인다 (예: v2026.12.20.0306.42).
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+jobs:
+  tag:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Create CalVer tag
+        run: |
+          ts=$(TZ=Asia/Seoul git log -1 --format=%cd --date=format-local:%Y.%m.%d.%H%M)
+          tag="v$ts"
+          if git rev-parse "$tag" >/dev/null 2>&1; then
+            sec=$(TZ=Asia/Seoul git log -1 --format=%cd --date=format-local:%S)
+            tag="v$ts.$sec"
+          fi
+          if git rev-parse "$tag" >/dev/null 2>&1; then
+            echo "Tag $tag already exists, skipped"
+            exit 0
+          fi
+          git tag "$tag"
+          git push origin "$tag"
+          echo "Tagged $tag"
