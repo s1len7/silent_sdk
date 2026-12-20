@@ -88,8 +88,11 @@ try {
     Write-Warning "Could not fetch GitHub keys, server will be set up without key registration: $($_.Exception.Message)"
 }
 
-Write-Host 'Checking OpenSSH server capability state (can take a minute)'
-$capability = Get-WindowsCapability -Online -Name 'OpenSSH.Server*' | Select-Object -First 1
+# The server can come from the Windows capability (System32) or from the
+# official Win32-OpenSSH zip (Program Files); either one counts as installed
+$sshdExe = @("$env:SystemRoot\System32\OpenSSH\sshd.exe",
+    "$env:ProgramFiles\OpenSSH\sshd.exe") |
+    Where-Object { Test-Path $_ } | Select-Object -First 1
 $service = Get-Service sshd -ErrorAction SilentlyContinue
 $rule = Get-NetFirewallRule -Name 'OpenSSH-Server-In-TCP' -ErrorAction SilentlyContinue
 $shellKey = 'HKLM:\SOFTWARE\OpenSSH'
@@ -108,7 +111,7 @@ if (Test-Path $keysFile) {
     })
 }
 
-$done = $capability.State -eq 'Installed' -and
+$done = $sshdExe -and
     $service.Status -eq 'Running' -and $service.StartType -eq 'Automatic' -and
     $rule.Enabled -eq 'True' -and $shellOk -and $keysOk -and $aclOk
 if ($done) {
@@ -116,19 +119,48 @@ if ($done) {
     return
 }
 
-if ($capability.State -ne 'Installed') {
-    Write-Host "Installing OpenSSH server capability $($capability.Name) (downloads from Windows Update, can take several minutes)"
-    $installStart = Get-Date
-    # No Out-Null: Add-WindowsCapability shows its own progress bar, like the
-    # curl --progress-bar downloads in the other setup modules
-    Add-WindowsCapability -Online -Name $capability.Name | Out-Host
-    Write-Host "OpenSSH server capability installed in $([int]((Get-Date) - $installStart).TotalSeconds)s"
+if (-not $sshdExe -or -not $service) {
+    # Official Win32-OpenSSH zip: a few MB by curl, instead of the Windows
+    # capability download from Windows Update which took several minutes
+    $arch = if ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64') { 'ARM64' } else { 'Win64' }
+    [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+    $release = Invoke-RestMethod 'https://api.github.com/repos/PowerShell/Win32-OpenSSH/releases/latest' -UseBasicParsing -TimeoutSec 30
+    $asset = $release.assets | Where-Object { $_.name -eq "OpenSSH-$arch.zip" } | Select-Object -First 1
+    if (-not $asset) { throw "OpenSSH-$arch.zip not found in Win32-OpenSSH release $($release.tag_name)" }
+    $zip = Join-Path $env:TEMP $asset.name
+    Write-Host "Downloading $($asset.name) ($($release.tag_name)) from $($asset.browser_download_url)"
+    & curl.exe --progress-bar -L -o $zip $asset.browser_download_url
+    if ($LASTEXITCODE -ne 0) { throw "curl failed downloading $($asset.name): exit code $LASTEXITCODE" }
+    $installDir = "$env:ProgramFiles\OpenSSH"
+    New-Item -ItemType Directory -Force $installDir | Out-Null
+    Expand-Archive -Path $zip -DestinationPath $installDir -Force
+    Remove-Item $zip -Force -ErrorAction SilentlyContinue
+    # The zip ships its own service registration script
+    & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $installDir 'install-sshd.ps1')
+    if ($LASTEXITCODE -ne 0) { throw "install-sshd.ps1 failed: exit code $LASTEXITCODE" }
+    $sshdExe = Join-Path $installDir 'sshd.exe'
+    Write-Host "OpenSSH server installed from official zip: $sshdExe"
+}
+
+if ($false) {
+    # Kept for reference, not entered: the previous Windows capability
+    # install. It works but downloads from Windows Update and took 332s on
+    # a real machine, so the official zip above replaced it. Delete this
+    # block once the zip path is proven on a fresh machine.
+    if ($capability.State -ne 'Installed') {
+        Write-Host "Installing OpenSSH server capability $($capability.Name) (downloads from Windows Update, can take several minutes)"
+        $installStart = Get-Date
+        # No Out-Null: Add-WindowsCapability shows its own progress bar, like the
+        # curl --progress-bar downloads in the other setup modules
+        Add-WindowsCapability -Online -Name $capability.Name | Out-Host
+        Write-Host "OpenSSH server capability installed in $([int]((Get-Date) - $installStart).TotalSeconds)s"
+    }
 }
 
 Set-Service sshd -StartupType Automatic
 if ((Get-Service sshd).Status -ne 'Running') { Start-Service sshd }
 
-# Re-query: installing the capability above creates this rule, so the
+# Re-query: installing the server above may create this rule, so the
 # pre-install lookup is stale on a first install
 $rule = Get-NetFirewallRule -Name 'OpenSSH-Server-In-TCP' -ErrorAction SilentlyContinue
 if (-not $rule) {
