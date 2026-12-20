@@ -144,8 +144,8 @@ curl -fsSL https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/imac
 
 ### opencode
 
-- Setup: [scripts/setup_opencode.sh](scripts/setup_opencode.sh) (OpenCode CLI를 npm `opencode-ai` 최신으로 설치하고 `~/.local/bin/opencode`로 링크, 무료 기본 모델 `opencode/deepseek-v4.1-flash-free`와 대체 모델 플러그인·목록을 `~/.config/opencode/`에 설정, 다른 키는 그대로 둠)
-- 다시 실행 시: `opencode` 명령이 있고 기본 모델·대체 모델 설정과 규칙 블록이 모두 같으면 건너뜀. 설치만 돼 있으면 설정만 적용하고, 규칙 블록이 오래됐으면 블록만 갱신
+- Setup: [scripts/setup_opencode.sh](scripts/setup_opencode.sh) (공식 설치 스크립트로 OpenCode v2를 `~/.opencode/bin`에 설치하고 `~/.local/bin/opencode`로 링크, 무료 기본 모델 `opencode/deepseek-v4.1-flash-free`와 대체 모델 플러그인·목록을 `~/.config/opencode/`에 설정, 다른 키는 그대로 둠)
+- 다시 실행 시: v2 실행 파일이 있고 기본 모델·대체 모델 설정과 규칙 블록이 모두 같으면 건너뜀. 설치만 돼 있으면 설정만 적용하고, 규칙 블록이 오래됐으면 블록만 갱신
 - 텔레메트리: CLI에 제품 텔레메트리가 없어 끌 것이 없음. 세션 공유(`/share`)는 직접 실행할 때만 동작
 - 무료 `opencode/*` 모델은 로그인이 필요 없음. 공용 장비이므로 API 키는 설정하지 않음
 

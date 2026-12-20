@@ -26,8 +26,8 @@ curl -fsSL https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/gene
 - 다시 실행 시: `code` 명령 사용 가능 여부 확인
 
 ### opencode
-- Setup: [scripts/setup_opencode.sh](scripts/setup_opencode.sh) (OpenCode CLI, 사용자 범위 우선)
-- 다시 실행 시: `opencode` 명령 사용 가능 여부 확인
+- Setup: [scripts/setup_opencode.sh](scripts/setup_opencode.sh) (공식 설치 스크립트로 OpenCode v2를 `~/.opencode/bin`에 설치)
+- 다시 실행 시: v2 실행 파일이 있으면 건너뜀
 
 ### korean-input
 - Setup: [scripts/setup_korean_input.sh](scripts/setup_korean_input.sh) (Ubuntu 한글 입력: 빠진 패키지만 설치 후 입력 소스에 hangul 추가)
