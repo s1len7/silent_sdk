@@ -54,15 +54,15 @@ try {
     if (-not (Test-Path $git)) {
         # The Git step script is not on disk yet; run it from GitHub as a script block,
         # which also works when the execution policy blocks .ps1 files
-        # PortableGit for cloning only; the git step installs the full Git
-        $pgDir = Join-Path $env:TEMP 'silent_sdk-portable-git'
-        $pgExe = Join-Path $env:TEMP 'PortableGit.7z.exe'
-        Write-Host 'Downloading PortableGit for cloning'
-        & curl.exe -L --progress-bar -o $pgExe 'https://github.com/git-for-windows/git/releases/download/v2.52.0.windows.1/PortableGit-2.52.0-64-bit.7z.exe'
-        if ($LASTEXITCODE -ne 0) { throw "PortableGit download failed: exit code $LASTEXITCODE" }
-        Start-Process $pgExe -ArgumentList "-o`"$pgDir`" -y" -Wait -NoNewWindow
+        # MinGit for cloning only; the git step installs the full Git
+        $pgDir = Join-Path $env:TEMP 'silent_sdk-mingit'
+        $pgExe = Join-Path $env:TEMP 'silent_sdk-mingit.zip'
+        Write-Host 'Downloading MinGit for cloning'
+        & curl.exe -L --progress-bar -o $pgExe 'https://github.com/git-for-windows/git/releases/download/v2.56.1.windows.2/MinGit-2.56.1.2-64-bit.zip'
+        if ($LASTEXITCODE -ne 0) { throw "MinGit download failed: exit code $LASTEXITCODE" }
+        Expand-Archive -LiteralPath $pgExe -DestinationPath $pgDir -Force
         $git = Join-Path $pgDir 'cmd\git.exe'
-        if (-not (Test-Path $git)) { throw "PortableGit not found after extract: $git" }
+        if (-not (Test-Path $git)) { throw "MinGit not found after extract: $git" }
         # The installer adds Git to the system PATH, but this session still has the old one
         $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User')
     }
