@@ -129,3 +129,6 @@ else
         echo "Non-interactive session: some modules failed or were skipped. Reboot manually to apply changes that need it."
     fi
 fi
+
+# 실패한 모듈이 있으면 종료 코드 1 (자동화가 성공 여부를 판단할 수 있게)
+exit $((run_failed > 0))
