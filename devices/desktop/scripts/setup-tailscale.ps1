@@ -1,7 +1,7 @@
-# Connect Tailscale (Windows app) to the tailnet using a one-off auth key from Vaultwarden.
+﻿# Connect Tailscale (Windows app) to the tailnet using a one-off auth key from Vaultwarden.
 # Run as admin, after the Bitwarden CLI step (setup-bitwarden-cli.ps1) configures bw.
 # The auth key is read from the "Tailscale Auth Key" Vaultwarden item and never stored.
-# Installs Tailscale via winget when it is missing.
+# Installs Tailscale from the official MSI when it is missing.
 # Docs: https://tailscale.com/kb/
 
 $ErrorActionPreference = 'Stop'
@@ -24,21 +24,21 @@ $candidatePaths = @(
 $tailscaleExe = $null
 foreach ($p in $candidatePaths) { if (Test-Path $p) { $tailscaleExe = $p; break } }
 
-# Install Tailscale via winget when it is missing (winget is prepared by the WinGet step)
-if (-not $tailscaleExe) {
-    Write-Host 'Tailscale is not installed. Installing via winget (tailscale.tailscale)'
-    $winget = (Get-Command winget.exe -ErrorAction SilentlyContinue).Source
-    if (-not $winget) { throw 'winget not found. Run scripts/setup-winget.ps1 first' }
+# Install Tailscale from the official MSI when it is missing, and repair
+# a partial install (exe without the service) the same way
+$tailscaleService = Get-Service -Name 'Tailscale' -ErrorAction SilentlyContinue
+if (-not $tailscaleExe -or -not $tailscaleService) {
+    Write-Host 'Tailscale is not installed. Installing the official MSI'
     $installLog = Join-Path $logDir 'tailscale-install.log'
-    $previous = $ErrorActionPreference
-    $ErrorActionPreference = 'Continue'
-    try {
-        & $winget install --id tailscale.tailscale --source winget --accept-package-agreements --accept-source-agreements --log $installLog 2>&1 | Tee-Object -FilePath $installLog
-    } finally {
-        $ErrorActionPreference = $previous
-    }
-    if ($LASTEXITCODE -ne 0 -and $LASTEXITCODE -ne 3010) {
-        throw "winget install tailscale.tailscale failed: exit code $LASTEXITCODE (log: $installLog)"
+    Remove-Item $installLog -Force -ErrorAction SilentlyContinue
+    $msi = "$env:TEMP\tailscale-setup-latest-amd64.msi"
+    Write-Host "Downloading $(Split-Path $msi -Leaf)"
+    & curl.exe -fL --progress-bar -o $msi 'https://pkgs.tailscale.com/stable/tailscale-setup-latest-amd64.msi'
+    if ($LASTEXITCODE -ne 0) { throw "Download failed: exit code $LASTEXITCODE" }
+    Write-Host 'Installing Tailscale (MSI, silent)'
+    $proc = Start-Process msiexec.exe -ArgumentList @('/i', "`"$msi`"", '/quiet', '/norestart', '/log', "`"$installLog`"") -Wait -PassThru
+    if ($proc.ExitCode -ne 0 -and $proc.ExitCode -ne 3010) {
+        throw "Tailscale MSI install failed: exit code $($proc.ExitCode) (log: $installLog)"
     }
     foreach ($p in $candidatePaths) { if (Test-Path $p) { $tailscaleExe = $p; break } }
 }

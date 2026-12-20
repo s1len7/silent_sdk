@@ -88,26 +88,17 @@ if ($needsAdmin -and -not $isElevated) {
 }
 
 $didWork = $false
-if (-not $exe) {
+if (-not $exe -or -not $service) {
+    # Partial install leftovers (exe without service or the reverse) also
+    # go through the MSI, which repairs the missing piece
+    # Install logs stay in the repo logs folder so they are easy to find.
+    # The folder is created up front and stale log files are removed first:
+    # a log file held open or left by another account makes the MSI fail
+    # with error 1622 (log file open error)
+    New-Item -ItemType Directory -Force $logDir | Out-Null
     $installLog = Join-Path $logDir 'tailscale-install.log'
-    $winget = (Get-Command winget.exe -ErrorAction SilentlyContinue).Source
-    if ($winget) {
-        Write-Host 'Tailscale is not installed. Installing via winget (tailscale.tailscale)'
-        $previous = $ErrorActionPreference
-        $ErrorActionPreference = 'Continue'
-        try {
-            & $winget install --id tailscale.tailscale --source winget --silent `
-                --accept-package-agreements --accept-source-agreements --log $installLog 2>&1 |
-                Tee-Object -FilePath $installLog
-        } finally {
-            $ErrorActionPreference = $previous
-        }
-        if ($LASTEXITCODE -ne 0 -and $LASTEXITCODE -ne 3010) {
-            throw "winget install tailscale.tailscale failed: exit code $LASTEXITCODE (log: $installLog)"
-        }
-    } else {
-        # No winget (e.g. LTSC without the Store): official MSI, x64 assumed
-        # like the other shared modules; curl shows the download progress
+    Remove-Item $installLog -Force -ErrorAction SilentlyContinue
+    function Install-TailscaleMsi {
         $msi = "$env:TEMP\tailscale-setup-latest-amd64.msi"
         Write-Host "Downloading $(Split-Path $msi -Leaf)"
         & curl.exe -fL --progress-bar -o $msi 'https://pkgs.tailscale.com/stable/tailscale-setup-latest-amd64.msi'
@@ -118,6 +109,8 @@ if (-not $exe) {
             throw "Tailscale MSI install failed: exit code $($p.ExitCode) (log: $installLog)"
         }
     }
+    # Official distribution is the MSI from pkgs.tailscale.com
+    Install-TailscaleMsi
     $exe = Find-Tailscale
     if (-not $exe) { throw 'tailscale.exe not found after install' }
     $didWork = $true
@@ -155,4 +148,5 @@ if ($backend -eq 'Running') {
 # Login is a user step: leave the state in the log with the next action
 Write-Warning "Tailscale is installed but not logged in (backend state: '$backend')"
 Write-Host 'Sign in from the Tailscale app (system tray icon), or run: tailscale up'
-if (-not $didWork) { $global:SetupStepSkipped = $true }
+# Not a SKIP: backend is not Running, so the step is not fully set up.
+# The result stays OK with the warning above; login is a user step
