@@ -14,27 +14,13 @@ $logDir = if ($env:SILENT_SDK_LOG_DIR) { $env:SILENT_SDK_LOG_DIR } else { $env:T
 New-Item -ItemType Directory -Force $logDir | Out-Null
 . (Join-Path $PSScriptRoot 'lib-agent-detect.ps1')
 . (Join-Path $PSScriptRoot 'lib-telemetry.ps1')
+. (Join-Path $PSScriptRoot 'lib-addon.ps1')
 [void](Set-UserEnvValue 'GRAPHIFY_QUERY_LOG_DISABLE' '1')
 
 # uv tool installs commands into ~/.local/bin and winget links uv into
 # WinGet\Links; a fresh install only updates PATH for new processes
 foreach ($dir in "$env:USERPROFILE\.local\bin", "$env:LOCALAPPDATA\Microsoft\WinGet\Links") {
     if ((Test-Path $dir) -and (($env:Path -split ';') -notcontains $dir)) { $env:Path = "$dir;$env:Path" }
-}
-
-function Invoke-Logged {
-    param([string]$File, [string[]]$Arguments, [string]$LogFile)
-    $previous = $ErrorActionPreference
-    $ErrorActionPreference = 'Continue'
-    try {
-        & $File @Arguments 2>&1 | ForEach-Object {
-            Write-Host $_
-            $_ | Out-File -FilePath $LogFile -Append -Encoding utf8
-        }
-        return $LASTEXITCODE
-    } finally {
-        $ErrorActionPreference = $previous
-    }
 }
 
 $graphifyPath = (Get-Command graphify.exe -ErrorAction SilentlyContinue).Source

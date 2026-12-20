@@ -12,25 +12,11 @@ $ErrorActionPreference = 'Stop'
 
 $logDir = if ($env:SILENT_SDK_LOG_DIR) { $env:SILENT_SDK_LOG_DIR } else { $env:TEMP }
 New-Item -ItemType Directory -Force $logDir | Out-Null
+. (Join-Path $PSScriptRoot 'lib-addon.ps1')
 
 # The npx skills installer sends anonymous usage data by default; turn it off
 $env:DISABLE_TELEMETRY = '1'
 $env:DO_NOT_TRACK = '1'
-
-function Invoke-Logged {
-    param([string]$File, [string[]]$Arguments, [string]$LogFile)
-    $previous = $ErrorActionPreference
-    $ErrorActionPreference = 'Continue'
-    try {
-        & $File @Arguments 2>&1 | ForEach-Object {
-            Write-Host $_
-            $_ | Out-File -FilePath $LogFile -Append -Encoding utf8
-        }
-        return $LASTEXITCODE
-    } finally {
-        $ErrorActionPreference = $previous
-    }
-}
 
 # Obsidian installs per user under %LOCALAPPDATA%\Programs\Obsidian
 $obsidianExe = "$env:LOCALAPPDATA\Programs\Obsidian\Obsidian.exe"

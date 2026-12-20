@@ -10,6 +10,7 @@ $ErrorActionPreference = 'Stop'
 $logDir = if ($env:SILENT_SDK_LOG_DIR) { $env:SILENT_SDK_LOG_DIR } else { $env:TEMP }
 New-Item -ItemType Directory -Force $logDir | Out-Null
 . (Join-Path $PSScriptRoot 'lib-agent-detect.ps1')
+. (Join-Path $PSScriptRoot 'lib-addon.ps1')
 $installLog = Join-Path $logDir 'claude-code-setup-install.log'
 $env:DISABLE_TELEMETRY = '1'
 
@@ -27,40 +28,7 @@ function Get-ClaudePath {
 }
 
 # Run a command and capture stdout and stderr separately
-function Invoke-Captured {
-    param([string]$File, [string[]]$Arguments)
-    $stdout = [IO.Path]::GetTempFileName()
-    $stderr = [IO.Path]::GetTempFileName()
-    $previous = $ErrorActionPreference
-    $ErrorActionPreference = 'Continue'
-    try {
-        & $File @Arguments 1> $stdout 2> $stderr
-        $code = $LASTEXITCODE
-        $outText = if (Test-Path $stdout) { Get-Content $stdout -Raw -ErrorAction SilentlyContinue } else { '' }
-        $errText = if (Test-Path $stderr) { Get-Content $stderr -Raw -ErrorAction SilentlyContinue } else { '' }
-        [pscustomobject]@{ Code = $code; Out = "$outText"; Err = "$errText" }
-    } finally {
-        $ErrorActionPreference = $previous
-        Remove-Item $stdout, $stderr -Force -ErrorAction SilentlyContinue
-    }
-}
-
 # Run an installer, show its output, and append it to the install log
-function Invoke-Logged {
-    param([string]$File, [string[]]$Arguments)
-    $previous = $ErrorActionPreference
-    $ErrorActionPreference = 'Continue'
-    try {
-        & $File @Arguments 2>&1 | ForEach-Object {
-            Write-Host $_
-            $_ | Out-File -FilePath $installLog -Append -Encoding utf8
-        }
-        return $LASTEXITCODE
-    } finally {
-        $ErrorActionPreference = $previous
-    }
-}
-
 function Test-PluginInstalled {
     param([string]$Claude)
     $result = Invoke-Captured $Claude @('plugin', 'list')
