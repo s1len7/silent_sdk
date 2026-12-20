@@ -54,8 +54,15 @@ try {
     if (-not (Test-Path $git)) {
         # The Git step script is not on disk yet; run it from GitHub as a script block,
         # which also works when the execution policy blocks .ps1 files
-        $gitSetup = Invoke-RestMethod 'https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/generic-windows/scripts/setup-git.ps1' -UseBasicParsing
-        & ([scriptblock]::Create($gitSetup)) | Out-Host
+        # PortableGit for cloning only; the git step installs the full Git
+        $pgDir = Join-Path $env:TEMP 'silent_sdk-portable-git'
+        $pgExe = Join-Path $env:TEMP 'PortableGit.7z.exe'
+        Write-Host 'Downloading PortableGit for cloning'
+        & curl.exe -L --progress-bar -o $pgExe 'https://github.com/git-for-windows/git/releases/download/v2.52.0.windows.1/PortableGit-2.52.0-64-bit.7z.exe'
+        if ($LASTEXITCODE -ne 0) { throw "PortableGit download failed: exit code $LASTEXITCODE" }
+        & $pgExe -o$pgDir -y | Out-Null
+        $git = Join-Path $pgDir 'cmd\git.exe'
+        if (-not (Test-Path $git)) { throw "PortableGit not found after extract: $git" }
         # The installer adds Git to the system PATH, but this session still has the old one
         $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User')
     }
