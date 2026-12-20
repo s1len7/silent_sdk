@@ -68,7 +68,7 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/thinkpad-s2
 
 ### 고성능 전원 계획
 
-- Setup: [../desktop/scripts/setup-high-performance.ps1](../desktop/scripts/setup-high-performance.ps1) (고성능 전원 계획을 활성화. 시스템 전체 전원 계획이며 적용 즉시 반영, 배터리 소모와 발열이 늘 수 있음)
+- Setup: [../generic-windows/scripts/setup-high-performance.ps1](../generic-windows/scripts/setup-high-performance.ps1) (고성능 전원 계획을 활성화. 시스템 전체 전원 계획이며 적용 즉시 반영, 배터리 소모와 발열이 늘 수 있음)
   - 변경 전 계획 GUID는 로그에 남기고 백업은 하지 않음
   - 다시 실행 시: 활성 계획이 고성능이면 건너뜀
   - Windows 10 전용(모든 에디션·빌드, IoT LTSC 포함)이며 Windows 11 이상에서는 설정하지 않고 건너뜀
@@ -103,7 +103,7 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/thinkpad-s2
 
 ### 시각 효과 줄이기
 
-- Setup: [../desktop/scripts/setup-visual-effects.ps1](../desktop/scripts/setup-visual-effects.ps1) (시각 효과를 성능 우선으로 설정. 현재 사용자 HKCU만 변경하며 로그아웃·로그인 또는 재부팅 후 전체 적용)
+- Setup: [../generic-windows/scripts/setup-visual-effects.ps1](../generic-windows/scripts/setup-visual-effects.ps1) (시각 효과를 성능 우선으로 설정. 현재 사용자 HKCU만 변경하며 로그아웃·로그인 또는 재부팅 후 전체 적용)
   - 변경 전 값은 로그에 남기고 백업은 하지 않음
   - 다시 실행 시: `VisualFXSetting`이 2이고 `UserPreferencesMask`가 성능 우선 마스크면 건너뜀
   - Windows 10 전용(모든 에디션·빌드, IoT LTSC 포함)이며 Windows 11 이상에서는 설정하지 않고 건너뜀

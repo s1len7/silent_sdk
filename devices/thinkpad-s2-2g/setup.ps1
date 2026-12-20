@@ -1,4 +1,4 @@
-# thinkpad-s2-2g full setup: get silent_sdk into ~\silent_sdk, then run every thinkpad-s2-2g setup step.
+﻿# thinkpad-s2-2g full setup: get silent_sdk into ~\silent_sdk, then run every thinkpad-s2-2g setup step.
 #   irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/thinkpad-s2-2g/setup.ps1 | iex
 # ASCII-only so it works both via `irm | iex` and `-File` on Windows PowerShell 5.1.
 
@@ -103,12 +103,12 @@ $results += Invoke-Step 'windows-update' { & "$w\setup-windows-update.ps1" }
 # RDP and power settings right after: no download, so remote access works early and the lid can be closed
 $results += Invoke-Step 'rdp'            { & "$g\setup-rdp.ps1" }
 $results += Invoke-Step 'power'          { & "$t\setup-power.ps1" }
-$results += Invoke-Step 'high-performance' { & "$w\setup-high-performance.ps1" }
+$results += Invoke-Step 'high-performance' { & "$g\setup-high-performance.ps1" }
 $results += Invoke-Step 'chrome'         { & "$w\setup-chrome.ps1" }
 $results += Invoke-Step 'explorer-startup' { & "$g\setup-explorer-startup.ps1" }
 $results += Invoke-Step 'hidden-files'   { & "$g\setup-show-hidden-files.ps1" }
 $results += Invoke-Step 'file-extensions' { & "$g\setup-show-file-extensions.ps1" }
-$results += Invoke-Step 'visual-effects'  { & "$w\setup-visual-effects.ps1" }
+$results += Invoke-Step 'visual-effects'  { & "$g\setup-visual-effects.ps1" }
 $results += Invoke-Step 'powertoys'      { & "$w\setup-powertoys.ps1" }
 $results += Invoke-Step 'winget'         { & "$g\setup-winget.ps1" }
 # After winget, which installs it
