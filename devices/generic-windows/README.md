@@ -26,7 +26,7 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/generic-win
 - 다시 실행 시: RDP가 이미 켜져 있고 NLA와 방화벽 규칙까지 있으면 건너뜀
 
 ### openssh
-- Setup: [scripts/setup-openssh-server.ps1](scripts/setup-openssh-server.ps1) (OpenSSH 서버 켜기. 공식 Win32-OpenSSH zip으로 설치. 관리자 권한이 있을 때만 적용하고, 관리자 계정이 없으면 건너뜀. 관리자 계정인데 승격 안 된 세션이면 UAC 승인 후 관리자 권한으로 다시 실행. 공개키는 저장소에 넣지 않고 셋업 때 [github.com/s1len7.keys](https://github.com/s1len7.keys)에서 Ed25519 키와 Muse 에이전트 공개 키를 등록하므로 desktop과 에이전트에서 비밀번호 없이 접속 가능. 기본 셸은 PowerShell. Cleanup 때 가져온 키만 골라 지움)
+- Setup: [scripts/setup-openssh-server.ps1](scripts/setup-openssh-server.ps1) (OpenSSH 서버 켜기. 공식 Win32-OpenSSH zip으로 설치. 관리자 권한이 있을 때만 적용하고, 관리자 계정이 없으면 건너뜀. 관리자 계정인데 승격 안 된 세션이면 UAC 승인 후 관리자 권한으로 다시 실행. 공개키는 저장소에 넣지 않고 셋업 때 [github.com/s1len7.keys](https://github.com/s1len7.keys)에서 Ed25519 키와 Muse 에이전트 공개 키를 등록하므로 desktop과 에이전트에서 비밀번호 없이 접속 가능. 기본 셸은 PowerShell. Cleanup 때 가져온 키만 골라 지움, 임시 로컬 관리자 계정 agent 생성(키 로그인용, 정리 시 삭제))
 - Setup: [scripts/setup-upnp-ssh.ps1](scripts/setup-upnp-ssh.ps1) (UPnP 포트포워딩. 외부 2222를 이 장비 SSH 22로 연결. 관리자 권한과 공유기 로그인 불필요. 규칙이 이미 있으면 건너뜀)
 - 다시 실행 시: 규칙이 이미 있으면 건너뜀
 - 다시 실행 시: 서버가 켜져 있고 자동 시작·방화벽·기본 셸·등록된 키가 GitHub 현재 키와 모두 같으면 건너뜀. 키가 바뀌었으면 가져온 키만 동기화
