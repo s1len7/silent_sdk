@@ -8,6 +8,7 @@ $ErrorActionPreference = 'Stop'
 
 # Installer logs go to the setup log folder (TEMP when run alone)
 $logDir = if ($env:SILENT_SDK_LOG_DIR) { $env:SILENT_SDK_LOG_DIR } else { $env:TEMP }
+Write-Host 'Checking VS Code installation...'
 
 
 # Remove Explorer context menu entries (Open with Code)
@@ -51,16 +52,25 @@ $exe = "$env:TEMP\VSCodeSetup-x64.exe"
 $expected = "$env:LOCALAPPDATA\Programs\Microsoft VS Code\Code.exe"  # always per-user
 $scope = 'per-user'
 Write-Host "Downloading $(Split-Path $exe -Leaf) for $scope install"
-& curl.exe -fL --progress-bar -o $exe $url
+& curl.exe -fL --progress-bar --connect-timeout 30 --max-time 600 -o $exe $url
 if ($LASTEXITCODE -ne 0) { throw "Download failed: exit code $LASTEXITCODE" }
 
 # Tasks: no launch after install, add to PATH, Explorer "Open with Code", file associations
-$tasks = '!runcode,addtopath,addcontextmenufiles,addcontextmenufolders,associatewithfiles'
+$tasks = '!runcode,addtopath,!addcontextmenufiles,!addcontextmenufolders,associatewithfiles'
+Write-Host 'Installing VS Code (per-user, usually under 2 minutes)...'
 $p = Start-Process $exe -ArgumentList "/VERYSILENT /NORESTART /SUPPRESSMSGBOXES /MERGETASKS=$tasks /LOG=`"$logDir\vscode-install.log`"" -PassThru
-if (-not $p.WaitForExit(600000)) {
-    $p.Kill()
-    throw "VS Code installer timed out after 10 minutes (log: $logDir\vscode-install.log)"
+$waited = 0
+while (-not $p.WaitForExit(15000)) {
+    $waited += 15
+    Write-Host "  VS Code installer running... ${waited}s elapsed"
+    if ($waited -ge 600) {
+        $p.Kill()
+        throw "VS Code installer timed out after 10 minutes (log: $logDir\vscode-install.log)"
+    }
 }
 if ($p.ExitCode -ne 0) { throw "VS Code installer failed: exit code $($p.ExitCode)" }
 if (-not (Test-Path $expected)) { throw "Code.exe not found after install: $expected" }
+foreach ($k in 'Registry::HKEY_CLASSES_ROOT\*\shell\VSCode','Registry::HKEY_CLASSES_ROOT\Directory\shell\VSCode','Registry::HKEY_CLASSES_ROOT\Directory\Background\shell\VSCode') {
+    if (Test-Path $k) { Remove-Item $k -Recurse -Force -ErrorAction SilentlyContinue }
+}
 Write-Host "VS Code setup done ($scope): $expected"
