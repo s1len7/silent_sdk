@@ -130,12 +130,6 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/thinkpad-s2
   - 설정: `devices/desktop/.env`의 `VAULTWARDEN_URL` (Vaultwarden 서버 주소, HTTPS여야 함)
 
 
-### Lenovo System Update
-
-- Setup: [scripts/setup-lenovo-update.ps1](scripts/setup-lenovo-update.ps1) (winget으로 설치, 드라이버·BIOS·펌웨어 업데이트는 시작 메뉴의 System Update에서 실행)
-  - 다시 실행 시: winget 목록에 Lenovo System Update가 있으면 건너뜀
-
-
 ### Sysinternals Suite
 
 - Setup: [desktop/scripts/setup-sysinternals.ps1](../desktop/scripts/setup-sysinternals.ps1) (Program Files 설치, PATH 추가, EULA 자동 동의)
