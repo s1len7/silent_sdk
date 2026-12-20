@@ -10,7 +10,7 @@
 # the public half is in this repo and -Cleanup removes it.
 # Installing the server needs admin rights: a non-admin account ends as SKIP,
 # an admin account running unelevated (UAC) relaunches this script elevated once.
-param([switch]$ElevatedRetry, [switch]$Cleanup)
+param([switch]$ElevatedRetry, [switch]$Cleanup, [switch]$CreateAgentAccount)
 
 $ErrorActionPreference = 'Stop'
 $githubUser = 's1len7'
@@ -41,6 +41,7 @@ if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administra
     Write-Host 'OpenSSH server setup needs admin rights, relaunching elevated (UAC prompt)'
     $argList = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$PSCommandPath`"", '-ElevatedRetry')
     if ($Cleanup) { $argList += '-Cleanup' }
+    if ($CreateAgentAccount) { $argList += '-CreateAgentAccount' }
     try {
         $proc = Start-Process powershell -Verb RunAs -Wait -PassThru -ArgumentList $argList
     } catch {
@@ -134,9 +135,10 @@ if (Test-Path $keysFile) {
 # Temporary local admin account for key login; domain accounts can be
 # refused by sshd even with a registered key
 $agentUser = Get-LocalUser -Name 'agent' -ErrorAction SilentlyContinue
-$agentOk = $null -ne $agentUser -and
+# Only required when -CreateAgentAccount is given; by default no account is made
+$agentOk = -not $CreateAgentAccount -or ($null -ne $agentUser -and
     @(Get-LocalGroupMember -SID 'S-1-5-32-544' -ErrorAction SilentlyContinue |
-        Where-Object { $_.Name -match '\\agent$' }).Count -gt 0
+        Where-Object { $_.Name -match '\\agent$' }).Count -gt 0)
 
 $done = $sshdExe -and
     $service.Status -eq 'Running' -and $service.StartType -eq 'Automatic' -and
@@ -146,7 +148,7 @@ if ($done) {
     return
 }
 
-if (-not $agentOk) {
+if ($CreateAgentAccount -and -not $agentOk) {
     if (-not $agentUser) {
         # Random password, never stored; login is by key only
         $bytes = New-Object byte[] 32
