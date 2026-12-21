@@ -260,18 +260,20 @@ class SlackBridge {
       let useStdinWrite = true;
 
       if (isWin) {
-        tmpFile = path.join(
-          os.tmpdir(),
-          `cline-slack-prompt-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.txt`
+        const logsDir = path.join(this.repoRoot, "logs");
+        fs.mkdirSync(logsDir, { recursive: true });
+        const relTmp = path.join(
+          "logs",
+          `cline-prompt-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.txt`
         );
+        tmpFile = path.join(this.repoRoot, relTmp);
         fs.writeFileSync(tmpFile, prompt, "utf8");
         const quotedArgs = args.map((a) => (/\s/.test(a) ? `"${a}"` : a)).join(" ");
         cmd = "cmd.exe";
         cmdArgs = [
           "/d",
-          "/s",
           "/c",
-          `chcp 65001 >nul && type "${tmpFile}" | cline.cmd ${quotedArgs}`,
+          `chcp 65001 >nul && type ${relTmp} | cline.cmd ${quotedArgs}`,
         ];
         useStdinWrite = false;
       }
@@ -279,6 +281,7 @@ class SlackBridge {
       const child = spawn(cmd, cmdArgs, {
         cwd: this.repoRoot,
         windowsHide: true,
+        windowsVerbatimArguments: isWin,
         stdio: [useStdinWrite ? "pipe" : "ignore", "pipe", "pipe"],
       });
 
