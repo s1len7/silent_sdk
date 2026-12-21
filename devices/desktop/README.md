@@ -700,6 +700,12 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
   - 다시 실행 시: 예약 작업 설정, 실행 상태, `.env` 토큰 키 이름이 모두 있으면 건너뜀. Cline CLI가 없으면 건너뜀
 - 채널에서 `/invite @Cline_Bot`으로 봇을 초대해야 응답함
 
+### Background Tray (백그라운드 서비스 트레이 표시)
+
+- Setup: [scripts/setup-background-tray.ps1](scripts/setup-background-tray.ps1) (로그온 때 자동 시작하는 백그라운드 서비스 상태를 트레이 신호등 점으로 표시. 예약 작업 `Background Tray`가 `tools/background-tray/tray-status.ps1`을 창 없이 실행. 메뉴에 서비스별 포트 응답·실행 시간·마지막 종료 시각이 나오고 멈춘 항목은 클릭해 재시작)
+  - 다시 실행 시: 예약 작업 설정과 실행 상태가 모두 있으면 건너뜀
+- 검증 폴링 간격은 `tools/background-tray/tray-config.json`의 `pollSeconds`(기본 60, 0이면 끔)로 바꿈
+
 ### Codyssey Claude
 
 - Setup: [scripts/setup-codyssey-claude.ps1](scripts/setup-codyssey-claude.ps1) (`~/.claude/settings.json`의 `env`를 Codyssey 공개 API로 설정: `ANTHROPIC_BASE_URL=https://copa.codyssey.kr`, `ANTHROPIC_MODEL=claude-opus-4-8`, `ANTHROPIC_SMALL_FAST_MODEL=claude-haiku-4`. 다른 키는 그대로 둠)
