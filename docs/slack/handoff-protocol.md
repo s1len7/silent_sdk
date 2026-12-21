@@ -1,7 +1,16 @@
 # Slack 채널 방청소 및 컨텍스트 이관 프로토콜 (`handoff-protocol`)
 
-> **적용 대상**: `#silent-전체` 등 멀티 에이전트 협업 채널이 길어져 맥락·비용·가독성을 정리해야 할 때 사용하는 표준 절차입니다.
+> **적용 대상**: `#main-hub` 등 멀티 에이전트 협업 채널이 길어져 맥락·비용·가독성을 정리해야 할 때 사용하는 표준 절차입니다.
 > **스냅샷 저장 경로**: `docs/slack/handoffs/YYYY-MM-DD.md` (같은 날 2회 이상이면 `YYYY-MM-DD-2.md`)
+
+---
+
+## 0. 채널 명명 규칙 (전 채널 영문 소문자 + `-` 통일)
+- `main-*`: 전사·전 에이전트 공통 메인 채널 (`main-hub`)
+- `pair-*`: 특정 에이전트 전용 협의 채널 (`pair-muse-pickle`)
+- `proj-*`: 프로젝트·기능별 채널 (`proj-ddns`, `proj-voice-relay`)
+- `ops-*`: 알림·로그·모니터링 채널 (`ops-github`, `ops-ci`)
+- `*-archive-YYYYMMDD`: 방청소 보관 채널 (`main-hub-archive-20261221`)
 
 ---
 
@@ -29,22 +38,25 @@ PROCEDURE clean_and_handoff_slack_channel(old_channel_id, channel_name):
   write_file(handoff_path, snapshot)
   git_commit_and_push(handoff_path)  # 비밀값·토큰·개인정보 포함 금지
 
-  # STEP 2. 기존 채널 아카이브 + 새 채널 생성 (담당: Pickle_Bot 브라우저 자동화)
-  # (사용자 손 빌리지 않고 Pickle_Bot이 Slack 웹 콘솔에서 직접 수행)
-  # (같은 이름 중복을 피하려면 기존 채널 이름을 YYYYMMDD-archive 등으로 바꾼 뒤 아카이브)
+  # STEP 2. 기존 채널 아카이브 + 새 채널 생성
+  # (담당: Pickle_Bot 브라우저 자동화 | 현 시점 Muse_Bot은 channels:manage/groups:write 권한 부재로 대체 불가)
+  # (사용자 손 빌리지 않고 Slack 웹 콘솔에서 직접 수행; 이름 중복을 피하려면 -archive-YYYYMMDD 부여)
   rename_and_archive(old_channel_id, channel_name + "-archive-" + today("YYYYMMDD"))
   new_channel_id = create_channel(channel_name, is_private=false)
 
-  # STEP 3. 에이전트 전원 초대 (담당: Pickle_Bot 브라우저 자동화)
+  # STEP 3. 에이전트 전원 초대
+  # (담당: Pickle_Bot 브라우저 자동화 | Muse_Bot은 channels:manage/channels:join 권한 부재로 대체 불가)
   FOR bot IN [Muse_Bot, Pickle_Bot, Cline_Bot, Hermes, Plug_and_AI]:
       invite_to_channel(new_channel_id, bot)
 
-  # STEP 4. 채널 ID 일괄 갱신 (담당: Pickle_Bot -> 자체 감시, Muse_Bot -> PC 로컬 설정)
+  # STEP 4. 채널 ID 일괄 갱신
+  # (담당: Pickle_Bot -> 자체 감시, Muse_Bot -> watch-state.json·PC 로컬 설정)
   update_pickle_watcher(new_channel_id)              # check.sh + state/slack.json
   update_local_agent_configs(old_channel_id -> new_channel_id)
-      # 예: Muse slack_bot.py / Cline .clinerules / Hermes skill & slack-history.ps1
+      # 예: Muse watch-state.json / Cline .clinerules / Hermes skill & slack-history.ps1
 
-  # STEP 5. 새 방 첫 글 게시 + 상단 고정(Pin) (담당: Pickle_Bot)
+  # STEP 5. 새 방 첫 글 게시 + 상단 고정(Pin)
+  # (첫 글 게시: Pickle_Bot / Muse_Bot 상호 대체 가능, 상단 고정: pins:write 권한 보유 시 수행)
   first_msg_ts = post_message(new_channel_id, render_summary_for_slack(snapshot, handoff_path))
   pin_message(new_channel_id, first_msg_ts)
 
