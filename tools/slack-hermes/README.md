@@ -28,3 +28,12 @@ hermes gateway status
 hermes gateway stop
 Start-ScheduledTask -TaskName 'Slack Hermes'
 ```
+
+## 보호된 지침 파일 승인 규칙
+
+Hermes는 `AGENTS.md`, `CLAUDE.md`, `SOUL.md`, `.cursorrules`를 보호된 지침 파일로 분류해 `write_file`/`patch` 호출마다 1회 승인(`Allow Once`/`Deny`)만 받습니다. 보안 게이트(`security.protected_instruction_files`)는 기본값(`true`)을 유지하고, 대신 다음 규칙을 따릅니다.
+
+1. 보호된 지침 파일을 수정할 때는 줄 단위 `patch`를 여러 번 호출하지 말고, **변경 사항을 모아 `write_file` 1회(또는 단일 패치)로 한 번에 반영**합니다.
+2. 승인 요청 시에는 수정할 **파일 경로와 변경 내용 요약**을 함께 적습니다.
+3. 승인 카드를 우회하려고 터미널 명령으로 지침 파일을 직접 덮어쓰지 않습니다.
+
