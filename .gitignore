@@ -245,3 +245,5 @@ tmp/*
 
 # macOS Finder
 .DS_Store
+# Cline local rules (Slack bot identity, contains internal IDs)
+.clinerules/
