@@ -204,6 +204,7 @@ $results += Invoke-Step 'phonebox-nas-tunnel' { & "$s\setup-phonebox-nas-tunnel.
 # Win-CodexBar updates the PhoneBox quotas widget after the server setup.
 $results += Invoke-Step 'win-codexbar' { & "$s\setup-win-codexbar.ps1" }
 $results += Invoke-Step 'slack-cline' { & "$s\setup-slack-cline.ps1" }
+$results += Invoke-Step 'slack-hermes' { & "$s\setup-slack-hermes.ps1" }
 $results += Invoke-Step 'background-tray' { & "$s\setup-background-tray.ps1" }
 # Model connection last
 # $results += Invoke-Step 'codyssey-proxy'     { & "$s\setup-codyssey-proxy.ps1" }
