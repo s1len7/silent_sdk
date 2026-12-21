@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { spawn } from "node:child_process";
+import { spawn, execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 const __filename = fileURLToPath(import.meta.url);
@@ -284,6 +284,34 @@ class SlackBridge {
     this.queues.set(key, next);
   }
 
+  resolveWindowsClineBin() {
+    const candidates = [];
+    if (process.env.APPDATA) {
+      candidates.push(
+        path.join(process.env.APPDATA, "npm", "node_modules", "cline", "bin", "cline")
+      );
+    }
+    try {
+      const out = execFileSync("where.exe", ["cline.cmd"], {
+        encoding: "utf8",
+        windowsHide: true,
+        timeout: 3000,
+      });
+      for (const line of out.split(/\r?\n/)) {
+        const trimmed = line.trim();
+        if (trimmed) {
+          candidates.push(
+            path.join(path.dirname(trimmed), "node_modules", "cline", "bin", "cline")
+          );
+        }
+      }
+    } catch {}
+    for (const c of candidates) {
+      if (c && fs.existsSync(c)) return c;
+    }
+    return "";
+  }
+
   runClineHeadless(prompt) {
     return new Promise((resolve, reject) => {
       const args = [
@@ -297,37 +325,28 @@ class SlackBridge {
         args.push("--timeout", String(this.timeoutSec));
       }
       const isWin = process.platform === "win32";
-      let tmpFile = "";
-      let stdinFd = null;
       let cmd = "cline";
       let cmdArgs = args;
-      let useStdinWrite = true;
+      let useShell = false;
 
       if (isWin) {
-        const logsDir = path.join(this.repoRoot, "logs");
-        fs.mkdirSync(logsDir, { recursive: true });
-        const relTmp = path.join(
-          "logs",
-          `cline-prompt-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.txt`
-        );
-        tmpFile = path.join(this.repoRoot, relTmp);
-        fs.writeFileSync(tmpFile, prompt, "utf8");
-        stdinFd = fs.openSync(tmpFile, "r");
-        cmd = "cmd.exe";
-        cmdArgs = ["/d", "/c", "cline.cmd", ...args];
-        useStdinWrite = false;
+        const clineBin = this.resolveWindowsClineBin();
+        if (clineBin) {
+          cmd = process.execPath;
+          cmdArgs = [clineBin, ...args];
+        } else {
+          cmd = "cline.cmd";
+          cmdArgs = args;
+          useShell = true;
+        }
       }
 
       const child = spawn(cmd, cmdArgs, {
         cwd: this.repoRoot,
+        shell: useShell,
         windowsHide: true,
-        stdio: [useStdinWrite ? "pipe" : stdinFd, "pipe", "pipe"],
+        stdio: ["pipe", "pipe", "pipe"],
       });
-      if (stdinFd !== null) {
-        try {
-          fs.closeSync(stdinFd);
-        } catch {}
-      }
 
       let stdout = "";
       let stderr = "";
@@ -337,19 +356,10 @@ class SlackBridge {
       child.stderr.on("data", (chunk) => {
         stderr += chunk.toString("utf8");
       });
-      const cleanup = () => {
-        if (tmpFile) {
-          try {
-            fs.unlinkSync(tmpFile);
-          } catch {}
-        }
-      };
       child.on("error", (err) => {
-        cleanup();
         reject(err);
       });
       child.on("close", (code) => {
-        cleanup();
         const text = extractRunResultText(stdout);
         if (text) {
           resolve(text);
@@ -362,10 +372,10 @@ class SlackBridge {
         );
       });
 
-      if (useStdinWrite) {
-        child.stdin.write(prompt, "utf8");
-        child.stdin.end();
-      }
+      child.stdin.on("error", (err) => {
+        this.log(`cline stdin error: ${err.message}`);
+      });
+      child.stdin.end(prompt, "utf8");
     });
   }
 
