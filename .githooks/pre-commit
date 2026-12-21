@@ -69,6 +69,20 @@ if [ $# -eq 0 ]; then
     for f in $(git diff --cached --name-only --diff-filter=ACM -- '*.ps1' '*.psm1'); do
         git show ":$f" | check_ps1_bom "$f" || fail=1
     done
+    # CI PSScriptAnalyzer 검사를 커밋 전에 같은 기준으로 돌린다.
+    staged_ps1=$(git diff --cached --name-only --diff-filter=ACM -- '*.ps1')
+    if [ -n "$staged_ps1" ]; then
+        if command -v powershell.exe >/dev/null 2>&1; then
+            # shellcheck disable=SC2086
+            powershell.exe -NoProfile -ExecutionPolicy Bypass -File .githooks/check-psscriptanalyzer.ps1 $staged_ps1 || fail=1
+        elif command -v pwsh >/dev/null 2>&1; then
+            # shellcheck disable=SC2086
+            pwsh -NoProfile -File .githooks/check-psscriptanalyzer.ps1 $staged_ps1 || fail=1
+        else
+            echo "PowerShell not found; cannot run PSScriptAnalyzer check" >&2
+            fail=1
+        fi
+    fi
     git diff --cached --name-only --diff-filter=ACMR | {
         bad=0
         while IFS= read -r f; do
