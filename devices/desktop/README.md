@@ -211,7 +211,7 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
 
 ### 작업표시줄 고정
 
-- Setup: [scripts/setup-taskbar-pins.ps1](scripts/setup-taskbar-pins.ps1) (기존 고정 유지, 뒤에 Chrome과 VS Code 고정)
+- Setup: [scripts/setup-taskbar-pins.ps1](scripts/setup-taskbar-pins.ps1) (기존 고정 유지, 뒤에 Chrome, VS Code, PuTTY 고정)
   - 다시 실행 시: 정책을 다시 적용함. Home 에디션에서는 정책이 적용되지 않아 건너뜀
 
 <!--

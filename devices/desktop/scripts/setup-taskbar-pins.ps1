@@ -1,7 +1,7 @@
 # Pin apps to the taskbar. Run as admin, in the user session.
 # Keeps existing pins including Edge in its original position, and
-# appends Chrome and VS Code at the right end.
-# Method: a taskbar layout policy appends Chrome and VS Code, then the
+# appends Chrome, VS Code and PuTTY at the right end.
+# Method: a taskbar layout policy appends Chrome, VS Code and PuTTY, then the
 # Shortcut files alone do not change the taskbar on Windows 11.
 
 $ErrorActionPreference = 'Stop'
@@ -24,6 +24,7 @@ $layout = "$env:TEMP\taskbar-layout.xml"
       <taskbar:TaskbarPinList>
         <taskbar:DesktopApp DesktopApplicationLinkPath="%ALLUSERSPROFILE%\Microsoft\Windows\Start Menu\Programs\Google Chrome.lnk"/>
         <taskbar:DesktopApp DesktopApplicationLinkPath="%ALLUSERSPROFILE%\Microsoft\Windows\Start Menu\Programs\Visual Studio Code\Visual Studio Code.lnk"/>
+        <taskbar:DesktopApp DesktopApplicationLinkPath="%ALLUSERSPROFILE%\Microsoft\Windows\Start Menu\Programs\PuTTY (64-bit)\PuTTY.lnk"/>
       </taskbar:TaskbarPinList>
     </defaultlayout:TaskbarLayout>
   </CustomTaskbarLayoutCollection>
@@ -34,5 +35,5 @@ $policy = 'HKCU:\Software\Policies\Microsoft\Windows\Explorer'
 New-Item $policy -Force | Out-Null
 Set-ItemProperty $policy LockedStartLayout 1
 Set-ItemProperty $policy StartLayoutFile $layout
-Write-Host 'Taskbar layout policy set: append Chrome and VS Code'
+Write-Host 'Taskbar layout policy set: append Chrome, VS Code and PuTTY'
 Write-Host 'Restart Explorer to apply the taskbar pins'
