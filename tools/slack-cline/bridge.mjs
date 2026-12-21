@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
@@ -253,13 +254,32 @@ class SlackBridge {
         args.push("--timeout", String(this.timeoutSec));
       }
       const isWin = process.platform === "win32";
-      const cmd = isWin ? "cmd.exe" : "cline";
-      const cmdArgs = isWin ? ["/d", "/s", "/c", "cline.cmd", ...args] : args;
+      let tmpFile = "";
+      let cmd = "cline";
+      let cmdArgs = args;
+      let useStdinWrite = true;
+
+      if (isWin) {
+        tmpFile = path.join(
+          os.tmpdir(),
+          `cline-slack-prompt-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.txt`
+        );
+        fs.writeFileSync(tmpFile, prompt, "utf8");
+        const quotedArgs = args.map((a) => (/\s/.test(a) ? `"${a}"` : a)).join(" ");
+        cmd = "cmd.exe";
+        cmdArgs = [
+          "/d",
+          "/s",
+          "/c",
+          `chcp 65001 >nul && type "${tmpFile}" | cline.cmd ${quotedArgs}`,
+        ];
+        useStdinWrite = false;
+      }
 
       const child = spawn(cmd, cmdArgs, {
         cwd: this.repoRoot,
         windowsHide: true,
-        stdio: ["pipe", "pipe", "pipe"],
+        stdio: [useStdinWrite ? "pipe" : "ignore", "pipe", "pipe"],
       });
 
       let stdout = "";
@@ -270,8 +290,19 @@ class SlackBridge {
       child.stderr.on("data", (chunk) => {
         stderr += chunk.toString("utf8");
       });
-      child.on("error", reject);
+      const cleanup = () => {
+        if (tmpFile) {
+          try {
+            fs.unlinkSync(tmpFile);
+          } catch {}
+        }
+      };
+      child.on("error", (err) => {
+        cleanup();
+        reject(err);
+      });
       child.on("close", (code) => {
+        cleanup();
         const text = extractRunResultText(stdout);
         if (text) {
           resolve(text);
@@ -284,8 +315,10 @@ class SlackBridge {
         );
       });
 
-      child.stdin.write(prompt, "utf8");
-      child.stdin.end();
+      if (useStdinWrite) {
+        child.stdin.write(prompt, "utf8");
+        child.stdin.end();
+      }
     });
   }
 
