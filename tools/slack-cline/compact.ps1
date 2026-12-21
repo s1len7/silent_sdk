@@ -38,7 +38,7 @@ if ($Auto) {
                 Write-Output "compact skip: session already compacted sessionId=$sessionId"
                 exit 0
             }
-        } catch { }
+        } catch { Write-Verbose "compact state unreadable: $($_.Exception.Message)" }
     }
     Write-Output "compact auto: inputTokens=$count threshold=$ThresholdTokens"
 }
