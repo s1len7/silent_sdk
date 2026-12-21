@@ -1,0 +1,33 @@
+{
+  "domains": [
+    {
+      "name": "example.iptime.org",
+      "provider": "iptime",
+      "record_type": "A",
+      "target_device": "router",
+      "updater": "router",
+      "purpose": "ipTIME 공유기 외부 접속",
+      "email_capable": false
+    },
+    {
+      "name": "example.synology.me",
+      "provider": "synology",
+      "record_type": "A",
+      "target_device": "ds218plus",
+      "updater": "nas",
+      "purpose": "Synology NAS DSM 및 HTTPS 접속",
+      "email_capable": false
+    },
+    {
+      "name": "example.duckdns.org",
+      "provider": "duckdns",
+      "record_type": "A",
+      "target_device": "desktop",
+      "updater": "sdk",
+      "token_env": "DUCKDNS_TOKEN",
+      "subdomain": "example",
+      "purpose": "SDK 스크립트 기반 동적 IP 갱신",
+      "email_capable": false
+    }
+  ]
+}
