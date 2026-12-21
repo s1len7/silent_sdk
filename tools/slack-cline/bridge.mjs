@@ -298,6 +298,7 @@ class SlackBridge {
       }
       const isWin = process.platform === "win32";
       let tmpFile = "";
+      let stdinFd = null;
       let cmd = "cline";
       let cmdArgs = args;
       let useStdinWrite = true;
@@ -311,22 +312,22 @@ class SlackBridge {
         );
         tmpFile = path.join(this.repoRoot, relTmp);
         fs.writeFileSync(tmpFile, prompt, "utf8");
-        const quotedArgs = args.map((a) => (/\s/.test(a) ? `"${a}"` : a)).join(" ");
+        stdinFd = fs.openSync(tmpFile, "r");
         cmd = "cmd.exe";
-        cmdArgs = [
-          "/d",
-          "/c",
-          `chcp 65001 >nul && type ${relTmp} | cline.cmd ${quotedArgs}`,
-        ];
+        cmdArgs = ["/d", "/c", "cline.cmd", ...args];
         useStdinWrite = false;
       }
 
       const child = spawn(cmd, cmdArgs, {
         cwd: this.repoRoot,
         windowsHide: true,
-        windowsVerbatimArguments: isWin,
-        stdio: [useStdinWrite ? "pipe" : "ignore", "pipe", "pipe"],
+        stdio: [useStdinWrite ? "pipe" : stdinFd, "pipe", "pipe"],
       });
+      if (stdinFd !== null) {
+        try {
+          fs.closeSync(stdinFd);
+        } catch {}
+      }
 
       let stdout = "";
       let stderr = "";
