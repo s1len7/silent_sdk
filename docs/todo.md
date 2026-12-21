@@ -2,6 +2,10 @@
 
 silent_sdk 개선 작업 목록입니다. 끝나면 항목을 지웁니다.
 
+## 최우선 (긴급)
+
+- `Cline_Bot` Slack 브리지(`tools/slack-cline/bridge.mjs`) Windows 긴 프롬프트 `stdin` 전달 오류(`The process tried to write to a nonexistent pipe.`): `3a03be6`(FD 직접 전달) 적용 후 재기동·장문 프롬프트 재발 여부 최종 검증.
+
 ## SKIP 판정
 
 - 리눅스·macOS bash 모듈 의미 점검: 파일 존재만이 아니라 PATH, 실행 권한, 서비스 등록, 그룹 소속까지 확인하는지 모듈별로 본다. 기계적 점검(89개 중 대부분 `command -v` 확인, 확인 없는 모듈 26개는 설정·스킬 모듈)까지는 끝났고, 의미 점검이 남았다.
