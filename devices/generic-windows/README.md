@@ -10,14 +10,21 @@
 - 다시 실행 시: 이미 설정된 모듈은 건너뛰고, 실패/누락된 부분만 진행
 - 로그: `logs/generic-windows-<yyyyMMdd-HHmmss>/` (`setup.log`, `*-install.log`)
 
+lite (기본값, Tailscale·RaiDrive·한국어·VS Code 확장 제외):
+
 ```powershell
-# lite (기본값, Tailscale·RaiDrive·한국어·VS Code 확장 제외)
 irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/generic-windows/setup.ps1 | iex
+```
 
-# standard (Tailscale·RaiDrive·한국어 포함)
+standard (Tailscale·RaiDrive·한국어 포함):
+
+```powershell
 & ([scriptblock]::Create((irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/generic-windows/setup.ps1))) -Profile standard
+```
 
-# complete (standard + VS Code 확장)
+complete (standard + VS Code 확장):
+
+```powershell
 & ([scriptblock]::Create((irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/generic-windows/setup.ps1))) -Profile complete
 ```
 
