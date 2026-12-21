@@ -46,12 +46,13 @@ jobs:
             | tar -xJ --strip-components=1 -C /tmp shellcheck-v0.12.0/shellcheck
           /tmp/shellcheck --version
 
+      # Vendored upstream scripts keep their original form and are excluded.
       # Existing warnings live in the baseline file, one fingerprint per line
       # (path|code|message, no line number). Only new warnings fail the job.
       # When a warning is fixed, delete its baseline line in the same change.
       - name: ShellCheck (warning and above, baseline compared)
         run: |
-          git ls-files -z -- '*.sh' | xargs -0 -r /tmp/shellcheck -S warning -x -P SCRIPTDIR \
+          git ls-files -z -- '*.sh' ':(exclude)*/upstream/*' | xargs -0 -r /tmp/shellcheck -S warning -x -P SCRIPTDIR \
             --format=gcc --color=never > /tmp/shellcheck-raw.txt || true
           sed -E 's/^([^:]+):[0-9]+:[0-9]+: (error|warning|info|style): (.*) \[(SC[0-9]+)\]$/\1|\4|\3/' \
             /tmp/shellcheck-raw.txt | LC_ALL=C sort > /tmp/shellcheck-current.txt
