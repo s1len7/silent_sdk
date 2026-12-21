@@ -16,11 +16,11 @@ $services = @(
     @{ Name = 'Hermes Gateway'; Process = 'python'; Match = 'hermes'; Port = 0; Task = '' }
 )
 
-function Get-PollSeconds {
+function Get-PollInterval {
     try {
         $cfg = Get-Content $configPath -Raw | ConvertFrom-Json
         if ($null -ne $cfg.pollSeconds) { return [int]$cfg.pollSeconds }
-    } catch { }
+    } catch { Write-Verbose $_.Exception.Message }
     return 60
 }
 
@@ -61,7 +61,7 @@ function Get-ServiceInfo {
     return $infos
 }
 
-function New-DotIcon([System.Drawing.Color]$color) {
+function Get-DotIcon([System.Drawing.Color]$color) {
     $bmp = New-Object System.Drawing.Bitmap(16, 16)
     $g = [System.Drawing.Graphics]::FromImage($bmp)
     $g.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::AntiAlias
@@ -72,12 +72,12 @@ function New-DotIcon([System.Drawing.Color]$color) {
 }
 
 $icon = New-Object System.Windows.Forms.NotifyIcon
-$icon.Icon = New-DotIcon ([System.Drawing.Color]::Gray)
+$icon.Icon = Get-DotIcon ([System.Drawing.Color]::Gray)
 $icon.Visible = $true
 $menu = New-Object System.Windows.Forms.ContextMenuStrip
 $icon.ContextMenuStrip = $menu
 
-function Update-Icon {
+function Sync-TrayIcon {
     $infos = Get-ServiceInfo
     $ok = @($infos | Where-Object { $_.Alive -and $_.PortOk }).Count
     $text = "Background services $ok/$($services.Count) ok"
@@ -85,7 +85,7 @@ function Update-Icon {
     $color = if ($ok -eq $services.Count) { [System.Drawing.Color]::LimeGreen }
              elseif ($ok -eq 0) { [System.Drawing.Color]::Red }
              else { [System.Drawing.Color]::Orange }
-    $icon.Icon = New-DotIcon $color
+    $icon.Icon = Get-DotIcon $color
     $menu.Items.Clear()
     foreach ($info in $infos) {
         $label = $info.Text
@@ -93,14 +93,14 @@ function Update-Icon {
         $item = $menu.Items.Add($label)
         if (-not $info.Alive -and $info.Service.Task) {
             $taskName = $info.Service.Task
-            $item.Add_Click({ Start-ScheduledTask -TaskName $taskName; Start-Sleep 3; Update-Icon }.GetNewClosure())
+            $item.Add_Click({ Start-ScheduledTask -TaskName $taskName; Start-Sleep 3; Sync-TrayIcon }.GetNewClosure())
         } else {
             $item.Enabled = $false
         }
     }
     $menu.Items.Add('-') | Out-Null
     $r = $menu.Items.Add('Refresh')
-    $r.Add_Click({ Update-Icon })
+    $r.Add_Click({ Sync-TrayIcon })
     $e = $menu.Items.Add('Exit indicator')
     $e.Add_Click({ $icon.Visible = $false; [System.Windows.Forms.Application]::Exit() })
 }
@@ -111,7 +111,7 @@ foreach ($evt in '__InstanceCreationEvent', '__InstanceDeletionEvent') {
     $query = "SELECT * FROM $evt WITHIN 2 WHERE TargetInstance ISA 'Win32_Process' AND ($names)"
     $watcher = New-Object System.Management.ManagementEventWatcher($query)
     Register-ObjectEvent -InputObject $watcher -EventName EventArrived -Action {
-        $icon.ContextMenuStrip.BeginInvoke([Action]{ Update-Icon }) | Out-Null
+        $icon.ContextMenuStrip.BeginInvoke([Action]{ Sync-TrayIcon }) | Out-Null
     } | Out-Null
     $watcher.Start()
     $watchers += $watcher
@@ -122,15 +122,15 @@ $timer.Interval = 1000
 $script:elapsed = 0
 $timer.Add_Tick({
     $script:elapsed++
-    $poll = Get-PollSeconds
+    $poll = Get-PollInterval
     if ($poll -gt 0 -and $script:elapsed -ge $poll) {
         $script:elapsed = 0
-        Update-Icon
+        Sync-TrayIcon
     }
 })
 $timer.Start()
 
-Update-Icon
+Sync-TrayIcon
 [System.Windows.Forms.Application]::Run()
 foreach ($w in $watchers) { $w.Stop(); $w.Dispose() }
 

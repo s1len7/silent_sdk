@@ -27,7 +27,7 @@ function Test-TaskCorrect {
     return $true
 }
 
-function Test-EnvKeys {
+function Test-EnvKeySet {
     if (-not (Test-Path -LiteralPath $envFile -PathType Leaf)) { return $false }
     $content = [IO.File]::ReadAllText($envFile)
     return ($content -match '(?m)^CLINE_SLACK_BOT_TOKEN=' -and $content -match '(?m)^CLINE_SLACK_APP_TOKEN=')
@@ -52,13 +52,13 @@ function Test-ConnectorRunning {
 $taskCorrect = Test-TaskCorrect
 $running = Test-ConnectorRunning
 
-if ($taskCorrect -and $running -and (Test-EnvKeys)) {
+if ($taskCorrect -and $running -and (Test-EnvKeySet)) {
     Write-Host 'Slack Cline connection is already running, skipped.'
     $global:SetupStepSkipped = $true
     return
 }
 
-if (-not (Test-EnvKeys)) {
+if (-not (Test-EnvKeySet)) {
     if (-not (Test-Path -LiteralPath $envFile)) { New-Item -ItemType File -Path $envFile | Out-Null }
     $content = [IO.File]::ReadAllText($envFile)
     $add = @()
