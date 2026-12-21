@@ -788,7 +788,7 @@ def ezville_loop(config):
                 mqtt_client.publish(EW11_SEND_TOPIC, bytes.fromhex(send_data['sendcmd']))
             elif send_data['sendcmd'].upper().startswith('F733'):
                 # 월패드 폴링 시점에 닿도록 반복 전송
-                _elev_burst[0] = 20
+                _elev_burst[0] = 1
                 _elev_burst[1] = bytes.fromhex(send_data['sendcmd'])
                 log('[ELEV] burst armed ' + send_data['sendcmd'])
                 return
