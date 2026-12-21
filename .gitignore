@@ -247,3 +247,7 @@ tmp/*
 .DS_Store
 # Cline local rules (Slack bot identity, contains internal IDs)
 .clinerules/
+
+tools/slack-hermes/compact-state.json
+tools/slack-hermes/compact-summary.md
+tools/slack-cline/compact-state.json
