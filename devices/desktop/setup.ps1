@@ -203,6 +203,7 @@ $results += Invoke-Step 'phonebox-server' { & "$s\setup-phonebox-server.ps1" }
 $results += Invoke-Step 'phonebox-nas-tunnel' { & "$s\setup-phonebox-nas-tunnel.ps1" }
 # Win-CodexBar updates the PhoneBox quotas widget after the server setup.
 $results += Invoke-Step 'win-codexbar' { & "$s\setup-win-codexbar.ps1" }
+$results += Invoke-Step 'slack-cline' { & "$s\setup-slack-cline.ps1" }
 # Model connection last
 # $results += Invoke-Step 'codyssey-proxy'     { & "$s\setup-codyssey-proxy.ps1" }
 # After the proxy: point Claude Code directly at the Codyssey API (overrides the proxy settings)

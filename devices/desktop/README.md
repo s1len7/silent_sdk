@@ -694,6 +694,12 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
 - `HERMES_HOME`은 새 터미널과 앱부터 적용됨
 
 
+### Slack Cline (Cline 봇 Slack 연결)
+
+- Setup: [scripts/setup-slack-cline.ps1](scripts/setup-slack-cline.ps1) (Cline CLI를 Slack Socket Mode로 연결해 `#silent-전체`에서 Cline 봇이 상시 응답하게 함. 예약 작업 `Slack Cline`이 `tools/slack-cline/run.ps1`을 창 없이 실행하고, 토큰은 저장소 루트 `.env`의 `CLINE_SLACK_BOT_TOKEN`·`CLINE_SLACK_APP_TOKEN`에서 읽음. 키 이름만 미리 만들고 값은 넣지 않음)
+  - 다시 실행 시: 예약 작업 설정, 실행 상태, `.env` 토큰 키 이름이 모두 있으면 건너뜀. Cline CLI가 없으면 건너뜀
+- 채널에서 `/invite @Cline_Bot`으로 봇을 초대해야 응답함
+
 ### Codyssey Claude
 
 - Setup: [scripts/setup-codyssey-claude.ps1](scripts/setup-codyssey-claude.ps1) (`~/.claude/settings.json`의 `env`를 Codyssey 공개 API로 설정: `ANTHROPIC_BASE_URL=https://copa.codyssey.kr`, `ANTHROPIC_MODEL=claude-opus-4-8`, `ANTHROPIC_SMALL_FAST_MODEL=claude-haiku-4`. 다른 키는 그대로 둠)
