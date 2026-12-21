@@ -1,8 +1,8 @@
-services:
-  wallpad:
+﻿services:
+  wallpad-ezville:
     build: .
     image: wallpad-ezville:latest
-    container_name: wallpad
+    container_name: wallpad-ezville
     restart: unless-stopped
     ports:
       - "8899:8899/tcp"
@@ -11,4 +11,4 @@ services:
       - ./data:/data
     environment:
       - TZ=Asia/Seoul
-    command: python3 -u./upstream/simple_mqtt_ezville_control/ezville.py
+    command: python3 -u /ezville.py
