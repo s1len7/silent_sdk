@@ -1,4 +1,4 @@
-# Setup Hermes Agent (official installer, hermesagent.com).
+﻿# Setup Hermes Agent (official installer, hermesagent.com).
 # Installs to %LOCALAPPDATA%\hermes and puts the hermes command on the user PATH.
 # -NonInteractive skips the setup wizard; -NoGatewayService skips the login
 # background service. No model or account is configured here; run
@@ -93,6 +93,27 @@ function Set-HermesTelemetryOff([string]$hermesPath) {
     return $true
 }
 
+# Default model must be a Nous Portal free model; the paid default
+# (anthropic/claude-opus-4.6) fails with no credits on a free account
+function Test-HermesFreeModel {
+    $configPath = Join-Path $env:LOCALAPPDATA 'hermes\config.yaml'
+    if (-not (Test-Path $configPath)) { return $false }
+    foreach ($line in [IO.File]::ReadAllLines($configPath)) {
+        if ($line -match '^\s+default:\s*".*:free"\s*$') { return $true }
+    }
+    return $false
+}
+
+function Set-HermesFreeModel([string]$hermesPath) {
+    if (Test-HermesFreeModel) { return $false }
+    foreach ($candidate in 'stepfun/step-3.7-flash:free', 'tencent/hy4-flash:free', 'upstage/solar-mini4:free') {
+        & $hermesPath config set model.default $candidate | Out-Null
+        if ($LASTEXITCODE -eq 0) { break }
+    }
+    if ($LASTEXITCODE -ne 0) { throw "hermes config set model.default failed: exit code $LASTEXITCODE" }
+    Write-Host "Free model set: model.default = $candidate"
+    return $true
+}
 function Test-HermesVersion([string]$hermesPath) {
     $version = ((& $hermesPath --version) -join ' ').Trim()
     if ($LASTEXITCODE -ne 0) { throw "hermes --version failed: exit code $LASTEXITCODE" }
@@ -102,6 +123,7 @@ function Test-HermesVersion([string]$hermesPath) {
 
 $hermesPath = Get-HermesPath
 $telemetryChanged = if ($hermesPath) { Set-HermesTelemetryOff $hermesPath } else { $false }
+$modelChanged = if ($hermesPath) { Set-HermesFreeModel $hermesPath } else { $false }
 $userPathHasBin = (([Environment]::GetEnvironmentVariable('Path', 'User') -split ';') -contains $hermesBin)
 $accessChanged = if ($hermesPath) { Grant-HermesUserAccess } else { $false }
 
@@ -109,7 +131,7 @@ $accessChanged = if ($hermesPath) { Grant-HermesUserAccess } else { $false }
 if ($hermesPath -and $userPathHasBin -and -not $accessChanged) {
     Write-Host "Hermes Agent is already installed, skipped: $hermesPath"
     $rulesChanged = Invoke-AgentRules 'Hermes Agent'
-    if (-not $telemetryChanged -and -not $rulesChanged) { $global:SetupStepSkipped = $true }
+    if (-not $telemetryChanged -and -not $modelChanged -and -not $rulesChanged) { $global:SetupStepSkipped = $true }
     return
 }
 
