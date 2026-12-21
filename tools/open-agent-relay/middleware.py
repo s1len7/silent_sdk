@@ -68,6 +68,7 @@ def _kill_process_tree(process):
                 stderr=subprocess.DEVNULL,
                 check=False,
                 timeout=10,
+                creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0,
             )
         except (OSError, subprocess.TimeoutExpired):
             process.kill()
@@ -566,7 +567,9 @@ class JunieAdapter:
             },
         }
         if os.name == "nt":
-            process_options["creationflags"] = subprocess.CREATE_NEW_PROCESS_GROUP
+            process_options["creationflags"] = (
+                subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.CREATE_NO_WINDOW
+            )
         else:
             process_options["start_new_session"] = True
 
@@ -633,14 +636,16 @@ class JunieAdapter:
         return events, _find_session_id(events) or session_id
 
     def complete(self, request, timeout_seconds):
-        events, session_id = self._run_with_session(request, timeout_seconds, "json")
+        # json 출력은 sessionId를 보장하지 않으므로 내부적으로만
+        # json-stream 이벤트를 모아 완성 응답으로 돌려준다.
+        events, session_id = self._run_with_session(request, timeout_seconds, "json-stream")
         for event in reversed(events):
             result = event.get("result")
             if isinstance(result, str):
                 answer = self._clean_response(result, request.messages)
                 self.sessions.save(request, session_id, answer)
                 return answer
-        raise RuntimeError("Junie CLI returned no JSON result.")
+        raise RuntimeError("Junie CLI returned no final JSON stream event.")
 
     def stream(self, request, timeout_seconds):
         events, session_id = self._run_with_session(request, timeout_seconds, "json-stream")
@@ -734,7 +739,9 @@ class KiloAdapter(FallbackTracker):
             },
         }
         if os.name == "nt":
-            process_options["creationflags"] = subprocess.CREATE_NEW_PROCESS_GROUP
+            process_options["creationflags"] = (
+                subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.CREATE_NO_WINDOW
+            )
         else:
             process_options["start_new_session"] = True
 
@@ -839,6 +846,7 @@ class KiloAdapter(FallbackTracker):
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL,
                 env=env,
+                creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0,
             )
             entry = {"process": process, "port": port, "password": password}
             deadline = time.time() + 30

@@ -36,7 +36,7 @@ Get-ScheduledTask -TaskName 'Open Agent Relay' | Select-Object TaskName, State
 
 `config.example.json`은 `junie` 별칭을 `junie` 어댑터와 `C:\Users\silent\silent_sdk` 작업 디렉터리에 연결합니다. `kilo` 별칭은 `kilo` 어댑터와 같은 작업 디렉터리에 연결하며, `allowed_tools` 없이도 허용됩니다. 모델은 `enabled: false`가 기본값이므로 실제 요청 전에 `config.json`의 `models.junie.enabled`와 `models.kilo.enabled`를 `true`로 바꿔야 합니다. 작업 디렉터리는 로컬 설정에서만 결정하며 요청 본문으로 바꿀 수 없습니다. Junie 도구 허용 목록은 `Read`, `Glob`, `Grep`으로 제한됩니다. Kilo 모델 이름은 라우트의 `model` 키로 바꿀 수 있고 기본값은 `kilo-free/kilo-auto/free`입니다. `max_concurrent`는 동시에 처리할 요청 수이며, 한도를 넘으면 `429`를 반환합니다. `request_timeout_seconds`는 실행 제한 시간이며 초과 시 Junie/Kilo 프로세스 트리를 종료합니다.
 
-`GET /v1/models`와 `POST /v1/chat/completions`는 모두 `Authorization: Bearer <token>` 인증을 요구합니다. 모델 목록에는 활성화된 별칭만 표시됩니다. Junie의 `json` 결과는 완성 응답으로 전달하며, 관찰된 `json-stream`은 `session`, `step`, `result` 이벤트를 반환하고 토큰 delta는 제공하지 않아 최종 결과를 한 SSE 청크로 전달합니다. CLI가 응답을 준비하는 동안 스트림에는 10초마다 빈 콘텐츠 delta를 보내 연결을 유지합니다.
+`GET /v1/models`와 `POST /v1/chat/completions`는 모두 `Authorization: Bearer <token>` 인증을 요구합니다. 모델 목록에는 활성화된 별칭만 표시됩니다. Junie는 비스트림 요청도 내부적으로 `json-stream` 이벤트를 모아 완성 응답으로 전달합니다. `json` 출력은 `sessionId`를 보장하지 않아, `session` 이벤트로 세션을 캡처해야 다음 턴 재사용이 됩니다. 관찰된 `json-stream`은 `session`, `step`, `result` 이벤트를 반환하고 토큰 delta는 제공하지 않아 스트림에서도 최종 결과를 한 SSE 청크로 전달합니다. CLI가 응답을 준비하는 동안 스트림에는 10초마다 빈 콘텐츠 delta를 보내 연결을 유지합니다.
 
 Hermes가 보내는 `tools`, `stream_options`, `reasoning_effort`, `temperature`, `max_tokens`, `max_completion_tokens`, `tool_choice`, `parallel_tool_calls` 메타데이터는 형식을 검증하고 Junie에는 전달하지 않습니다. 알 수 없는 요청 필드는 계속 거부합니다. Hermes 도구 호출은 실행하지 않으며, Junie CLI의 별도 `Read`, `Glob`, `Grep` allowlist만 사용합니다. 실제 토큰 사용량은 Junie가 제공하지 않으므로 추정하거나 기록하지 않습니다.
 
