@@ -104,7 +104,7 @@ function Test-HermesFreeModel {
     return $false
 }
 
-function Ensure-HermesFreeModel([string]$hermesPath) {
+function Sync-HermesFreeModel([string]$hermesPath) {
     if (Test-HermesFreeModel) { return $false }
     foreach ($candidate in 'stepfun/step-3.7-flash:free', 'tencent/hy4-flash:free', 'upstage/solar-mini4:free') {
         & $hermesPath config set model.default $candidate | Out-Null
@@ -123,7 +123,7 @@ function Test-HermesVersion([string]$hermesPath) {
 
 $hermesPath = Get-HermesPath
 $telemetryChanged = if ($hermesPath) { Set-HermesTelemetryOff $hermesPath } else { $false }
-$modelChanged = if ($hermesPath) { Ensure-HermesFreeModel $hermesPath } else { $false }
+$modelChanged = if ($hermesPath) { Sync-HermesFreeModel $hermesPath } else { $false }
 $userPathHasBin = (([Environment]::GetEnvironmentVariable('Path', 'User') -split ';') -contains $hermesBin)
 $accessChanged = if ($hermesPath) { Grant-HermesUserAccess } else { $false }
 
