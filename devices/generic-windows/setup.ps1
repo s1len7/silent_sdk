@@ -356,6 +356,23 @@ $results += Invoke-Step 'opencode' { & "$d\setup-opencode.ps1" }
 Write-SetupSummary $results $logDir
 Stop-Transcript | Out-Null
 $failedCount = @($results | Where-Object Result -eq 'FAIL').Count
+if ($failedCount -gt 0) {
+    # Send the setup log to the NAS receive-only endpoint so the failure can
+    # be debugged without copying commands or log text by hand. The token is
+    # write-only: it can submit a log, never read one back.
+    try {
+        $setupLog = Join-Path $logDir 'setup.log'
+        $logUrl = "http://s1l3n7.synology.me:6873/api/log?host=$env:COMPUTERNAME"
+        $send = & curl.exe -s -m 30 -X POST -H 'X-Log-Token: zdXTcDCuZ09cDs_NmJ9pOsVRXL7NE8Wf' --data-binary "@$setupLog" $logUrl
+        if ($LASTEXITCODE -eq 0 -and $send -match 'saved') {
+            Write-Host "Setup log sent for debugging: $send"
+        } else {
+            Write-Host "Setup log send failed (exit code $LASTEXITCODE): $send"
+        }
+    } catch {
+        Write-Host "Setup log send failed: $($_.Exception.Message)"
+    }
+}
 $exitCode = if ($failedCount) { 1 } else { 0 }
 # Under irm | iex, exit would close the window, so pause with Read-Host when
 # interactive and only return the exit code for non-interactive (automation) runs

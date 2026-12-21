@@ -8,7 +8,7 @@
 
 - Setup: [setup.ps1](setup.ps1) (전체 모듈 실행)
 - 다시 실행 시: 이미 설정된 모듈은 건너뛰고, 실패/누락된 부분만 진행
-- 로그: `logs/generic-windows-<yyyyMMdd-HHmmss>/` (`setup.log`, `*-install.log`)
+- 로그: `logs/generic-windows-<yyyyMMdd-HHmmss>/` (`setup.log`, `*-install.log`). 실패한 단계가 있으면 `setup.log`를 NAS 수신 전용 엔드포인트로 자동 전송해 디버깅에 씀 (쓰기 전용 토큰이라 보낸 로그를 읽을 수는 없음)
 
 lite (기본값, Zed 편집기. Tailscale·RaiDrive·한국어·VS Code 제외):
 
