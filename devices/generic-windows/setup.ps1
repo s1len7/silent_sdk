@@ -362,8 +362,28 @@ if ($failedCount -gt 0) {
     # write-only: it can submit a log, never read one back.
     try {
         $setupLog = Join-Path $logDir 'setup.log'
+        # Encrypt the log itself (AES-256, key wrapped with the NAS public
+        # key) so the plain HTTP hop never carries readable log text. The
+        # private key stays on the NAS; this public key can only encrypt.
+        $aes = [Security.Cryptography.Aes]::Create()
+        $aes.KeySize = 256
+        $aes.GenerateKey()
+        $aes.GenerateIV()
+        $plain = [IO.File]::ReadAllBytes($setupLog)
+        $encryptor = $aes.CreateEncryptor()
+        $cipher = $encryptor.TransformFinalBlock($plain, 0, $plain.Length)
+        $rsaParams = New-Object Security.Cryptography.RSAParameters
+        $rsaParams.Modulus = [Convert]::FromBase64String('1lNA+kA4BaPBX2xTDs3SJh38gVwF+bcd0G6y6j6TJqualzCVEW9954is/Wh/EysmyEIM8FGbEYf+NpDVZGPat2x1TUJkDQ+SOnaZQixmhEE45bvcCg6aQbKz07bb4VCpeDPKtjTinRRS3LMYTL0O+eOpzB82JznmqUum4+slDZWTIv77wecNQbRZMxcDzXI8CfyY+Xd80nXXIhI5s+HLtMPUQxTlcCN6MTErDdcmOCGpscvc7Rdgie8h/rB0/MG0nPeDQ30PmuJTaL5lO/cZxUqzfYO017RD8qyL1QIgQA0Z4SQ3mDQM9qFudXdI3IFiMNwX8A26ChZsnTGBYP0BoUSIWqEbXcfEPgpp8+q6fVuS212jY7kxe+rb6Igpl8Y7sjsnlj7cdR2n1ZVHc97MVe1U8nym3N20D1iJmc3gB2Fc1ZCAVKvXDg0GtR9suMuzZrXGu319yGGOycpuA033hnuHKXAaymS7ifetDumBG3blKDpbXv54AmsDimRRm1Dn')
+        $rsaParams.Exponent = [Convert]::FromBase64String('AQAB')
+        $rsa = New-Object Security.Cryptography.RSACng
+        $rsa.ImportParameters($rsaParams)
+        $wrapped = $rsa.Encrypt($aes.Key, [Security.Cryptography.RSAEncryptionPadding]::OaepSHA256)
+        $payload = "SILENTSDK-LOG-1`n$([Convert]::ToBase64String($wrapped))`n$([Convert]::ToBase64String($aes.IV))`n$([Convert]::ToBase64String($cipher))"
+        $payloadFile = Join-Path $env:TEMP 'silent-sdk-setup-log.enc'
+        [IO.File]::WriteAllText($payloadFile, $payload)
         $logUrl = "http://s1l3n7.synology.me:6873/api/log?host=$env:COMPUTERNAME"
-        $send = & curl.exe -s -m 30 -X POST -H 'X-Log-Token: zdXTcDCuZ09cDs_NmJ9pOsVRXL7NE8Wf' --data-binary "@$setupLog" $logUrl
+        $send = & curl.exe -s -m 30 -X POST -H 'X-Log-Token: zdXTcDCuZ09cDs_NmJ9pOsVRXL7NE8Wf' --data-binary "@$payloadFile" $logUrl
+        Remove-Item $payloadFile -Force -ErrorAction SilentlyContinue
         if ($LASTEXITCODE -eq 0 -and $send -match 'saved') {
             Write-Host "Setup log sent for debugging: $send"
         } else {
