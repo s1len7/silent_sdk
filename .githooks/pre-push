@@ -1,0 +1,11 @@
+#!/bin/sh
+# 푸시 직전에 CI와 같은 전체 검사(깨진 글자, 헤드리스, 백업 파일명)를
+# 돌린다. pre-commit은 스테이징된 줄만 보므로, 남이 올린 파일의 오탐이나
+# 기존 파일의 문제는 푸시 뒤 CI에서야 드러나는 것을 막기 위함이다.
+# 우회: git push --no-verify
+cd "$(git rev-parse --show-toplevel)" || exit 1
+if ! sh .githooks/pre-commit --all; then
+    echo "push blocked: full check failed above; fix it or bypass once with git push --no-verify" >&2
+    exit 1
+fi
+exit 0
