@@ -350,8 +350,6 @@ def ezville_loop(config):
         
         if ew11_log:
             log('[SIGNAL] receved: {}'.format(raw_data))
-        if 'F733' in raw_data:
-            log('[F733] ' + raw_data)
         
         k = 0
         cors = []
@@ -375,8 +373,6 @@ def ezville_loop(config):
                         packet = raw_data[k:k + packet_length]
                         
                 # 분리된 패킷이 Valid한 패킷인지 Checksum 확인                
-                if packet.startswith('F733'):
-                    log('[F733PKT] ' + packet)
                 if packet != checksum(packet):
                     k+=1
                     continue
@@ -936,7 +932,6 @@ def ezville_loop(config):
                     soc.sendall(_elev_burst[1])
                     _elev_burst[0] -= 1
                     log('[ELEV] burst sent, left ' + str(_elev_burst[0]))
-                log('[RAW] ' + DATA.hex().upper())
                 msg = MSG()
                 msg.topic = EW11_TOPIC + '/recv'
                 msg.payload = DATA   
