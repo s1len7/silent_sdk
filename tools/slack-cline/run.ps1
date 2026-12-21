@@ -1,6 +1,6 @@
-# Starts Cline CLI Slack Socket Mode connection using tokens from silent_sdk .env.
+﻿# Starts Cline CLI Slack Socket Mode connection using tokens from silent_sdk .env.
 $ErrorActionPreference = 'Stop'
-$envFile = 'C:\Users\<user>\silent_sdk\.env'
+$envFile = "$HOME\silent_sdk\.env"
 $values = @{}
 foreach ($line in Get-Content $envFile) {
     if ($line -match '^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)$') { $values[$Matches[1]] = $Matches[2].Trim() }
@@ -8,4 +8,4 @@ foreach ($line in Get-Content $envFile) {
 $bot = $values['CLINE_SLACK_BOT_TOKEN']
 $app = $values['CLINE_SLACK_APP_TOKEN']
 if (-not $bot -or -not $app) { Write-Error 'CLINE_SLACK_BOT_TOKEN or CLINE_SLACK_APP_TOKEN missing in silent_sdk .env'; exit 1 }
-& cline.cmd connect slack --bot-token $bot --app-token $app --cwd 'C:\Users\<user>\silent_sdk'
+& cline.cmd connect slack --bot-token $bot --app-token $app --cwd "$HOME\silent_sdk"
