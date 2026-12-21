@@ -4,6 +4,7 @@ import time
 import asyncio
 import threading
 import telnetlib
+import socket as socket_module
 import socket
 import random
 
@@ -348,6 +349,8 @@ def ezville_loop(config):
         
         if ew11_log:
             log('[SIGNAL] receved: {}'.format(raw_data))
+        if 'F733' in raw_data:
+            log('[F733] ' + raw_data)
         
         k = 0
         cors = []
@@ -371,6 +374,8 @@ def ezville_loop(config):
                         packet = raw_data[k:k + packet_length]
                         
                 # 분리된 패킷이 Valid한 패킷인지 Checksum 확인                
+                if packet.startswith('F733'):
+                    log('[F733PKT] ' + packet)
                 if packet != checksum(packet):
                     k+=1
                     continue
@@ -559,6 +564,7 @@ def ezville_loop(config):
                                         await asyncio.sleep(DISCOVERY_DELAY)           
 
                                 # 일괄 차단기는 버튼 상태 변수 업데이트
+                                log('[BATCH] state byte: ' + packet[12:14])
                                 states = bin(int(packet[12:14], 16))[2:].zfill(8)
                                         
                                 ELEVDOWN = states[2]                                        
@@ -757,7 +763,7 @@ def ezville_loop(config):
 #                    elif topics[2] == 'outing':
 #                        out_state = '1'
                             
-                    CMD = '{:0>2X}'.format(int('00' + eldown_state + elup_state + '0' + group_state + out_state + '0', 2))
+                    CMD = '{:0>2X}'.format((0x10 if elup_state=='1' else 0) | (0x20 if eldown_state=='1' else 0) | 0x04 | (0x02 if out_state=='1' else 0))
                     
                     # 일괄 차단기는 state를 변경하여 제공해서 월패드에서 조작하도록 해야함
                     # 월패드의 ACK는 무시
@@ -773,15 +779,23 @@ def ezville_loop(config):
                                                 
     # HA에서 전달된 명령을 EW11 패킷으로 전송
     async def send_to_ew11(send_data):
-            
+        nonlocal soc
+        if not send_data['sendcmd'].upper().startswith(('F70E','F736','F733')):
+            log('[READONLY] 조명·난방 외 명령 전송 차단: {}'.format(send_data))
+            return
         for i in range(CMD_RETRY_COUNT):
             if ew11_log:
                 log('[SIGNAL] 신호 전송: {}'.format(send_data))
                         
             if comm_mode == 'mqtt':
                 mqtt_client.publish(EW11_SEND_TOPIC, bytes.fromhex(send_data['sendcmd']))
+            elif send_data['sendcmd'].upper().startswith('F733'):
+                # 월패드 폴링 시점에 닿도록 반복 전송
+                _elev_burst[0] = 20
+                _elev_burst[1] = bytes.fromhex(send_data['sendcmd'])
+                log('[ELEV] burst armed ' + send_data['sendcmd'])
+                return
             else:
-                nonlocal soc
                 try:
                     soc.sendall(bytes.fromhex(send_data['sendcmd']))
                 except OSError:
@@ -864,7 +878,7 @@ def ezville_loop(config):
                 soc = socket.socket()
                 soc.setsockopt(socket.SOL_SOCKET, socket.SO_KEEPALIVE, 1)
                 connect_socket(soc)
-                return soc
+                return _accepted[0]
             except ConnectionRefusedError as e:
                 log('[ERROR] Server에서 연결을 거부합니다. 재시도 예정 (' + str(retry_count) + '회 재시도)')
                 time.sleep(1)
@@ -872,8 +886,21 @@ def ezville_loop(config):
                 continue
              
             
+    _server = [None]
     def connect_socket(socket):
-        socket.connect((SOC_ADDRESS, SOC_PORT))
+        if _server[0] is None:
+            srv = socket_module.socket()
+            srv.setsockopt(socket_module.SOL_SOCKET, socket_module.SO_REUSEADDR, 1)
+            srv.bind(('0.0.0.0', SOC_PORT))
+            srv.listen(1)
+            _server[0] = srv
+            log('[INFO] EW11 접속 대기 중 (포트 {})'.format(SOC_PORT))
+        conn, addr = _server[0].accept()
+        log('[INFO] EW11 접속: {}'.format(addr))
+        socket.close()
+        _accepted[0] = conn
+    _accepted = [None]
+    _elev_burst = [0, None]
     
 
     async def serial_recv_loop():
@@ -889,7 +916,27 @@ def ezville_loop(config):
         while True:
             try:
                 # EW11 버퍼 크기만큼 데이터 받기
-                DATA = soc.recv(EW11_BUFFER_SIZE)
+                soc.setblocking(False)
+                try:
+                    DATA = soc.recv(4096)
+                except BlockingIOError:
+                    await asyncio.sleep(0.01)
+                    continue
+                try:
+                    import os
+                    if os.path.exists('/data/test_packet.txt'):
+                        _tp = open('/data/test_packet.txt').read().strip()
+                        os.remove('/data/test_packet.txt')
+                        soc.sendall(bytes.fromhex(_tp))
+                        log('[TEST] sent ' + _tp)
+                except Exception as e:
+                    log('[TEST] error ' + str(e))
+                if b'\xf7\x33\x01\x01' in DATA and _elev_burst[0] > 0:
+                    soc.sendall(_elev_burst[1])
+                    _elev_burst[0] -= 1
+                    log('[ELEV] burst sent, left ' + str(_elev_burst[0]))
+                if b'\xf7\x33' in DATA:
+                    log('[F733RAW] ' + DATA.hex().upper())
                 msg.topic = EW11_TOPIC + '/recv'
                 msg.payload = DATA   
                 
