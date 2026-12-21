@@ -16,7 +16,7 @@
 
 ## 1. 설계 원칙
 1. **메시지 1건씩 삭제 대신 새 채널 + 기존 채널 아카이브**: Slack API는 일괄 삭제가 없어 메시지 삭제가 느리고 권한·Rate Limit에 걸립니다. 기존 채널을 아카이브하고 동일 이름의 새 채널을 여는 쪽이 빠르고 안전합니다.
-2. **이름이 같아도 채널 ID(`C...`)는 바뀐다**: 새 채널 생성 후 모든 봇의 설정·감시 스크립트에 새 채널 ID를 반영해야 합니다.
+2. **이름이 같아도 채널 ID(`C...`)는 바뀐다**: 설정에는 이름만 두고 시작할 때 이름으로 ID를 다시 찾으면 수동 반영이 필요 없습니다(STEP 4).
 3. **3중 컨텍스트 심기**: `silent_sdk` 스냅샷 파일(`.md`) + 새 채널 첫 글 + Pin 고정을 함께 둬서, 로컬 봇(`Cline`·`Hermes`)과 클라우드 봇(`Plug and AI`) 모두가 맥락을 잃지 않게 합니다.
 
 ---
@@ -53,8 +53,8 @@ PROCEDURE clean_and_handoff_slack_channel(old_channel_id, channel_name):
   # 원칙: 설정에는 채널 이름만 두고, 각 에이전트는 시작할 때
   # conversations.list로 이름 -> 현재 ID를 다시 찾는다. 채널을 다시
   # 만들어 ID가 바뀌어도 이름이 같으면 설정 변경이 필요 없다.
-  # 구현 예: Hermes는 .env HERMES_SLACK_ALLOWED_CHANNEL_NAME=main-hub를
-  # tools/slack-common/Get-SlackAllowedUsers.ps1이 시작 시 이름으로 조회한다.
+  # 구현 예: Hermes와 Cline은 .env AGENT_SLACK_ALLOWED_CHANNEL=auto로
+  # 봇이 초대된 채널을 시작 시 자동 조회한다.
   # 이름 조회가 안 되는 에이전트만 이 단계에서 ID를 갱신하고, 그 사실을
   # 스냅샷에 남긴다.
   FOR agent IN [Muse_Bot, Pickle_Bot, Cline_Bot, Hermes, Plug_and_AI]:
