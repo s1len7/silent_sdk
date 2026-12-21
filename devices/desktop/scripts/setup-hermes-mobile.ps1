@@ -111,8 +111,10 @@ $config = Get-HermesConfigState
 $gateway = Get-GatewayState $lanIp
 $firewall = Get-FirewallState
 $pluginOk = Test-MobilePlugin
+# The Slack Hermes task also starts the gateway on login (headless), so it
+# counts as autostart; installing the Startup item on top would race it.
 $autostartOk = (Test-Path (Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs\Startup\Hermes_Gateway.vbs')) -or
-    [bool](Get-ScheduledTask -ErrorAction SilentlyContinue | Where-Object { $_.TaskName -match '^Hermes[ _-]?Gateway$' })
+    [bool](Get-ScheduledTask -ErrorAction SilentlyContinue | Where-Object { $_.TaskName -match '^Hermes[ _-]?Gateway$' -or $_.TaskName -eq 'Slack Hermes' })
 $configOk = ($config.Enabled -eq 'true' -and $config.Host -eq $lanIp -and $config.PublicUrl -eq $publicUrl)
 $gatewayOk = ($gateway.Listening -and $gateway.SessionId -ne 0)
 $loginOk = $gatewayOk -and (Test-LoginPage $lanIp $null) -and (Test-LoginPage $lanIp "${hostName}:${port}")
@@ -211,7 +213,7 @@ try {
 "@ | Set-Content $wrapper -Encoding ASCII
 
     $taskName = 'silent_sdk-hermes-mobile'
-    $action = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument "-NoProfile -ExecutionPolicy Bypass -File `"$wrapper`""
+    $action = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument "-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$wrapper`""
     $trigger = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(5)
     $principal = New-ScheduledTaskPrincipal -UserId $env:USERNAME -LogonType Interactive -RunLevel Limited
     Register-ScheduledTask -TaskName $taskName -Action $action -Trigger $trigger -Principal $principal -Force | Out-Null
