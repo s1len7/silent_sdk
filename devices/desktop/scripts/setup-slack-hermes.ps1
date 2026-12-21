@@ -41,7 +41,8 @@ function Test-TaskCorrect {
 function Test-EnvKey {
     if (-not (Test-Path -LiteralPath $envFile -PathType Leaf)) { return $false }
     $content = [IO.File]::ReadAllText($envFile)
-    return ($content -match '(?m)^HERMES_SLACK_BOT_TOKEN=' -and $content -match '(?m)^HERMES_SLACK_APP_TOKEN=')
+    # run.ps1 resolves allowed users from this channel and stops the gateway when it is empty.
+    return ($content -match '(?m)^HERMES_SLACK_BOT_TOKEN=' -and $content -match '(?m)^HERMES_SLACK_APP_TOKEN=') -and ($content -match '(?m)^HERMES_SLACK_ALLOWED_CHANNEL=.+$')
 }
 
 function Test-GatewayRunning {
@@ -106,6 +107,7 @@ if (-not (Test-EnvKey)) {
     $add = @()
     if ($content -notmatch '(?m)^HERMES_SLACK_BOT_TOKEN=') { $add += 'HERMES_SLACK_BOT_TOKEN=' }
     if ($content -notmatch '(?m)^HERMES_SLACK_APP_TOKEN=') { $add += 'HERMES_SLACK_APP_TOKEN=' }
+    if ($content -notmatch '(?m)^HERMES_SLACK_ALLOWED_CHANNEL=') { $add += 'HERMES_SLACK_ALLOWED_CHANNEL=' }
     if ($add.Count -gt 0) {
         Add-Content -Path $envFile -Value $add -Encoding ASCII
         Write-Host "Token key names pre-created in $envFile. Fill in the values to connect."
@@ -142,4 +144,4 @@ if (-not (Test-GatewayRunning)) {
     Write-Host 'Hermes gateway is already running without the wrapper. Restart it to load the Slack tokens: hermes gateway stop, then Start-ScheduledTask -TaskName ''Slack Hermes''.'
 }
 Register-CompactTask
-Write-Host 'Slack Hermes task is set. If tokens are empty, fill them in .env and restart the task.'
+Write-Host 'Slack Hermes task is set. If tokens or HERMES_SLACK_ALLOWED_CHANNEL are empty, fill them in .env and restart the task.'
