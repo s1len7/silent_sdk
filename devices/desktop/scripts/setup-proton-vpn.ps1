@@ -1,0 +1,102 @@
+# Install Proton VPN from the official installer. Install only: account
+# signup, sign-in, and connecting stay user steps, and no credential is
+# stored here.
+# The VPN driver and service need admin rights: a non-admin account ends
+# as SKIP, an admin account running unelevated (UAC) relaunches this script
+# elevated once. Already installed skips only when the app entry and the
+# ProtonVPN Service are both present; a missing service is repaired by
+# running the installer again.
+param([switch]$ElevatedRetry)
+
+$ErrorActionPreference = 'Stop'
+[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+
+function Skip-Step($reason) {
+    Write-Host "Proton VPN setup skipped: $reason"
+    $global:SetupStepSkipped = $true
+}
+
+function Get-Installed($namePattern) {
+    $roots = @(
+        'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall',
+        'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall'
+    )
+    foreach ($root in $roots) {
+        $found = Get-ChildItem $root -ErrorAction SilentlyContinue |
+            ForEach-Object { Get-ItemProperty $_.PsPath -ErrorAction SilentlyContinue } |
+            Where-Object { $_.DisplayName -match $namePattern } |
+            Select-Object -First 1
+        if ($found) { return $found }
+    }
+    return $null
+}
+
+$app = Get-Installed '^Proton VPN'
+$service = Get-Service -Name 'ProtonVPN Service' -ErrorAction SilentlyContinue
+Write-Host "Proton VPN state: app '$($app.DisplayName) $($app.DisplayVersion)', service '$($service.Status)'"
+
+if ($app -and $service) {
+    Skip-Step "Proton VPN $($app.DisplayVersion) is already installed"
+    return
+}
+
+$identity = [Security.Principal.WindowsIdentity]::GetCurrent()
+$principal = New-Object Security.Principal.WindowsPrincipal($identity)
+$isElevated = $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+if (-not $isElevated) {
+    $canElevate = [bool]($identity.Groups | Where-Object { $_.Value -eq 'S-1-5-32-544' })
+    if (-not $canElevate -or $ElevatedRetry) {
+        Skip-Step "no admin rights for $($identity.Name); the VPN driver needs an administrator install"
+        return
+    }
+    Write-Host 'Proton VPN setup needs admin rights, relaunching elevated (UAC prompt)'
+    try {
+        $proc = Start-Process powershell -Verb RunAs -Wait -PassThru -ArgumentList @(
+            '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$PSCommandPath`"", '-ElevatedRetry')
+    } catch {
+        Skip-Step "elevation was declined or failed: $($_.Exception.Message)"
+        return
+    }
+    if ($proc.ExitCode -ne 0) { throw "Elevated Proton VPN setup failed: exit code $($proc.ExitCode)" }
+    Write-Host 'Proton VPN setup done in the elevated window'
+    return
+}
+
+# Official distribution is the versioned installer on the vendor download
+# server; the download page does not expose the file link in plain HTML, so
+# read the current stable version from the official release notes page and
+# build the file name from it instead of pinning a version that goes stale.
+$arch = switch ($env:PROCESSOR_ARCHITECTURE) {
+    'AMD64' { 'x64' }
+    'ARM64' { 'arm64' }
+    default { throw "Unsupported architecture: $env:PROCESSOR_ARCHITECTURE" }
+}
+Write-Host 'Reading the official release notes for the current Proton VPN version'
+$page = Invoke-WebRequest -UseBasicParsing -Uri 'https://protonvpn.com/support/release-notes-windows' -TimeoutSec 60
+$match = [regex]::Match($page.Content,
+    'Latest stable release.{0,2000}?Version\s*([0-9]+\.[0-9]+\.[0-9]+)', 'Singleline')
+if (-not $match.Success) { throw 'No stable version found on the Proton VPN release notes page' }
+$version = $match.Groups[1].Value
+$exeUrl = "https://vpn.protondownload.com/download/ProtonVPN_v${version}_$arch.exe"
+$exe = Join-Path $env:TEMP (Split-Path $exeUrl -Leaf)
+Write-Host "Downloading $(Split-Path $exe -Leaf)"
+& curl.exe -fL --progress-bar -o $exe $exeUrl
+if ($LASTEXITCODE -ne 0) { throw "Download failed: exit code $LASTEXITCODE" }
+
+$sig = Get-AuthenticodeSignature $exe
+if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notmatch 'Proton AG') {
+    throw "Installer signature check failed: $($sig.Status) $($sig.SignerCertificate.Subject)"
+}
+Write-Host "Installer signature valid: $($sig.SignerCertificate.Subject)"
+
+Write-Host 'Installing Proton VPN (silent; driver and service included, usually under 1 minute)'
+$p = Start-Process $exe -ArgumentList @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/SP-') -Wait -PassThru
+if ($p.ExitCode -ne 0) { throw "Proton VPN install failed: exit code $($p.ExitCode)" }
+Remove-Item $exe -Force -ErrorAction SilentlyContinue
+
+$app = Get-Installed '^Proton VPN'
+$service = Get-Service -Name 'ProtonVPN Service' -ErrorAction SilentlyContinue
+if (-not $app) { throw 'Proton VPN not found in installed programs after install' }
+if (-not $service) { throw 'ProtonVPN Service not found after install; connecting will not work' }
+Write-Host "Proton VPN installed: $($app.DisplayName) $($app.DisplayVersion)"
+Write-Host 'Next step (user): start Proton VPN, sign in, and connect'
