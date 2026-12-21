@@ -272,6 +272,13 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
 - 호스트는 화면 캡처를 위해 로그인 세션에서 실행돼야 함. 세션 0에서 뜬 인스턴스는 모듈이 로그인 세션에서 다시 띄움
 
 
+### Proton VPN
+
+- Setup: [scripts/setup-proton-vpn.ps1](scripts/setup-proton-vpn.ps1) (공식 릴리스 노트에서 현재 안정 버전을 읽어 공식 배포 서버의 설치 파일을 코드 서명 확인 후 설치. 설치만 하고 계정 가입·로그인·연결은 사용자가 함)
+  - 다시 실행 시: 앱과 `ProtonVPN Service`가 모두 있으면 건너뜀. 서비스만 없으면 설치 파일을 다시 실행해 복구. 관리자 권한이 없으면 사유를 찍고 건너뜀
+- 무료 플랜은 데이터 무제한, 기기 1대, 10개국 중 자동 연결. 집 회선에서 막힌 사이트에 접속할 때 사용
+
+
 ### OpenCode
 
 - Setup: [../generic-windows/scripts/setup-opencode.ps1](../generic-windows/scripts/setup-opencode.ps1) (Windows 공통 스크립트, 공식 독립 실행 파일 zip으로 OpenCode v2를 `~/.opencode/bin`에 설치, 기본 모델 `opencode/deepseek-v4.1-flash-free`, 실패 시 `opencode-runtime-fallback` 플러그인으로 `opencode/mimo-v2.6-flash-free` → `opencode/nemotron-3.5-super-vl-free` 순으로 전환. Node.js 불필요)
