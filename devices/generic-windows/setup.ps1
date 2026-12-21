@@ -1,7 +1,8 @@
 # silent_sdk generic-windows setup (for borrowed PCs: per-user install, no admin needed)
 #   irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/generic-windows/setup.ps1 | iex
-# Profiles by install time: lite (default), standard (adds Tailscale,
-# RaiDrive and Korean language), complete (adds VS Code extensions):
+# Profiles by install time: lite (default, Zed editor), standard (adds
+# Tailscale, RaiDrive, Korean language and VS Code), complete (adds
+# VS Code extensions):
 #   & ([scriptblock]::Create((irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/generic-windows/setup.ps1))) -Profile standard
 #   & ([scriptblock]::Create((irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/generic-windows/setup.ps1))) -Profile complete
 # ASCII-only so it works both via `irm | iex` and `-File` on Windows PowerShell 5.1.
@@ -328,8 +329,20 @@ $results += Invoke-Step 'explorer-startup' { & "$d\setup-explorer-startup.ps1" }
 $results += Invoke-Step 'hidden-files' { & "$d\setup-show-hidden-files.ps1" }
 $results += Invoke-Step 'file-extensions' { & "$d\setup-show-file-extensions.ps1" }
 $results += Invoke-Step 'git'      { & "$d\setup-git.ps1" }
-$results += Invoke-Step 'vscode'   { & "$d\setup-vscode.ps1" }
-$results += Invoke-Step 'vscode-settings' { & "$d\setup-vscode-settings.ps1" }
+$results += Invoke-Step 'zed'      { & "$d\setup-zed.ps1" }
+if ($Profile -eq 'lite') {
+    $results += Invoke-Step 'vscode' {
+        Write-Host 'VS Code skipped: lite profile (Zed is the lite editor; run with -Profile standard or complete to install VS Code)'
+        $global:SetupStepSkipped = $true
+    }
+    $results += Invoke-Step 'vscode-settings' {
+        Write-Host 'VS Code settings skipped: lite profile'
+        $global:SetupStepSkipped = $true
+    }
+} else {
+    $results += Invoke-Step 'vscode'   { & "$d\setup-vscode.ps1" }
+    $results += Invoke-Step 'vscode-settings' { & "$d\setup-vscode-settings.ps1" }
+}
 if ($Profile -eq 'complete') {
     $results += Invoke-Step 'vscode-extensions' { & "$d\setup-vscode-extensions.ps1" }
 } else {
