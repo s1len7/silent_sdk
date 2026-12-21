@@ -8,7 +8,7 @@ $ErrorActionPreference = 'Stop'
 
 $taskName = 'PhoneBox NAS Tunnel'
 $sshExe = Join-Path $env:SystemRoot 'System32\OpenSSH\ssh.exe'
-$sshArgs = '-N -o BatchMode=yes -o ExitOnForwardFailure=yes -o ServerAliveInterval=30 -o ServerAliveCountMax=3 -L 8770:127.0.0.1:8770 silent_nas'
+$sshArgs = '--headless ' + (Join-Path $env:SystemRoot 'System32\OpenSSH\ssh.exe') + ' -N -o BatchMode=yes -o ExitOnForwardFailure=yes -o ServerAliveInterval=30 -o ServerAliveCountMax=3 -L 8770:127.0.0.1:8770 silent_nas'
 $sshConfig = Join-Path $env:USERPROFILE '.ssh\config'
 
 function Test-SshHostConfigured {
@@ -26,7 +26,7 @@ function Test-TaskCorrect {
     if (-not $task) { return $false }
     $actions = @($task.Actions)
     if ($actions.Count -ne 1) { return $false }
-    if ($actions[0].Execute -ne $sshExe) { return $false }
+    if ($actions[0].Execute -ne 'conhost.exe') { return $false }
     if ($actions[0].Arguments -ne $sshArgs) { return $false }
     $triggers = @($task.Triggers)
     if ($triggers.Count -ne 1) { return $false }
@@ -101,7 +101,7 @@ if (-not $taskCorrect) {
         while ((Get-TunnelListener) -and (Get-Date) -lt $deadline) { Start-Sleep -Seconds 1 }
         if (Get-TunnelListener) { throw 'Old PhoneBox NAS tunnel did not release local port 8770.' }
     }
-    $action = New-ScheduledTaskAction -Execute $sshExe -Argument $sshArgs
+    $action = New-ScheduledTaskAction -Execute 'conhost.exe' -Argument $sshArgs
     $trigger = New-ScheduledTaskTrigger -AtLogOn -User $env:USERNAME
     $principal = New-ScheduledTaskPrincipal -UserId $env:USERNAME -LogonType Interactive -RunLevel Limited
     $settings = New-ScheduledTaskSettingsSet -MultipleInstances IgnoreNew -RestartCount 999 `
