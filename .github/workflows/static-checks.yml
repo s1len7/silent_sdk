@@ -165,7 +165,7 @@ jobs:
           exit "$fail"
 
   broken-text:
-    name: broken text check
+    name: broken text and headless check
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:

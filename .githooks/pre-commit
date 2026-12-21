@@ -1,5 +1,6 @@
 #!/bin/sh
-# 깨진 한글(`??`)과 백업 파일이 커밋에 들어가는 것을 막는 검사.
+# 깨진 한글(`??`)과 백업 파일, 콘솔 창을 띄우는 실행 패턴이 커밋에 들어가는 것을 막는 검사.
+# 헤드리스 검사는 .githooks/check-headless.sh가 맡는다.
 # 사용법:
 #   pre-commit            스테이징된 변경의 추가 줄만 검사 (git hook)
 #   pre-commit --all      추적 중인 텍스트 파일 전체 검사 (CI용)
@@ -83,6 +84,12 @@ if [ $# -eq 0 ]; then
             fail=1
         fi
     fi
+    # 콘솔 창을 띄우는 실행 패턴을 막는다.
+    staged_headless=$(git diff --cached --name-only --diff-filter=ACM -- '*.ps1' '*.py' '*.bat' '*.cmd')
+    if [ -n "$staged_headless" ]; then
+        # shellcheck disable=SC2086
+        sh .githooks/check-headless.sh $staged_headless || fail=1
+    fi
     git diff --cached --name-only --diff-filter=ACMR | {
         bad=0
         while IFS= read -r f; do
@@ -100,6 +107,8 @@ elif [ "$1" = "--all" ]; then
     for f in $(git ls-files -- '*.ps1' '*.psm1'); do
         check_ps1_bom "$f" < "$f" || fail=1
     done
+    # shellcheck disable=SC2046
+    sh .githooks/check-headless.sh $(git ls-files -- '*.ps1' '*.py' '*.bat' '*.cmd') || fail=1
     git ls-files | {
         bad=0
         while IFS= read -r f; do
@@ -111,6 +120,7 @@ else
     # 지정한 파일만 검사한다. 바이너리 파일은 건너뛴다.
     for f in "$@"; do
         check_backup_name "$f" || fail=1
+        sh .githooks/check-headless.sh "$f" || fail=1
         grep -Iq . "$f" 2>/dev/null || continue
         { printf '+++ b/%s\n' "$f"; sed 's/^/+/' "$f"; } | check_added_lines || fail=1
         case "$f" in
