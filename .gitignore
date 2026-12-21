@@ -251,3 +251,6 @@ tmp/*
 tools/slack-hermes/compact-state.json
 tools/slack-hermes/compact-summary.md
 tools/slack-cline/compact-state.json
+
+# Personal DDNS domain list (contains personal identifiers)
+config/ddns.json
