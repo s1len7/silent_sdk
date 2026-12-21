@@ -39,24 +39,24 @@ PROCEDURE clean_and_handoff_slack_channel(old_channel_id, channel_name):
   git_commit_and_push(handoff_path)  # 비밀값·토큰·개인정보 포함 금지
 
   # STEP 2. 기존 채널 아카이브 + 새 채널 생성
-  # (담당: Pickle_Bot 브라우저 자동화 | 현 시점 Muse_Bot은 channels:manage/groups:write 권한 부재로 대체 불가)
-  # (사용자 손 빌리지 않고 Slack 웹 콘솔에서 직접 수행; 이름 중복을 피하려면 -archive-YYYYMMDD 부여)
+  # (담당: Pickle_Bot / Muse_Bot — 부재 시 상호 대체 가능; Muse_Bot은 channels:manage/groups:write 보유)
+  # (사용자 손 빌리지 않고 직접 수행; 이름 중복을 피하려면 -archive-YYYYMMDD 부여)
   rename_and_archive(old_channel_id, channel_name + "-archive-" + today("YYYYMMDD"))
   new_channel_id = create_channel(channel_name, is_private=false)
 
   # STEP 3. 에이전트 전원 초대
-  # (담당: Pickle_Bot 브라우저 자동화 | Muse_Bot은 channels:manage/channels:join 권한 부재로 대체 불가)
+  # (담당: Pickle_Bot / Muse_Bot — 부재 시 상호 대체 가능; Muse_Bot은 channels:manage/channels:join 보유)
   FOR bot IN [Muse_Bot, Pickle_Bot, Cline_Bot, Hermes, Plug_and_AI]:
       invite_to_channel(new_channel_id, bot)
 
   # STEP 4. 채널 ID 일괄 갱신
-  # (담당: Pickle_Bot -> 자체 감시, Muse_Bot -> watch-state.json·PC 로컬 설정)
+  # (담당: Pickle_Bot <-> Muse_Bot 상호 인계, 로컬 설정은 PC 접근 가능한 에이전트 수행)
   update_pickle_watcher(new_channel_id)              # check.sh + state/slack.json
   update_local_agent_configs(old_channel_id -> new_channel_id)
       # 예: Muse watch-state.json / Cline .clinerules / Hermes skill & slack-history.ps1
 
   # STEP 5. 새 방 첫 글 게시 + 상단 고정(Pin)
-  # (첫 글 게시: Pickle_Bot / Muse_Bot 상호 대체 가능, 상단 고정: pins:write 권한 보유 시 수행)
+  # (담당: Pickle_Bot / Muse_Bot — 부재 시 상호 대체 가능; 둘 다 pins:write 보유)
   first_msg_ts = post_message(new_channel_id, render_summary_for_slack(snapshot, handoff_path))
   pin_message(new_channel_id, first_msg_ts)
 
