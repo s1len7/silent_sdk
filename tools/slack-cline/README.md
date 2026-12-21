@@ -1,10 +1,10 @@
-# Slack Cline
+﻿# Slack Cline
 
 desktop의 Cline CLI를 Slack `#silent-전체` 채널에 Socket Mode로 연결해 `@Cline` 봇이 상시 응답하게 합니다.
 
 ## 준비
 
-Slack 앱 토큰 두 개를 desktop `C:\Users\silent\silent_sdk\.env`에 넣습니다. 값은 채팅이나 저장소에 적지 않습니다.
+Slack 앱 토큰 두 개를 desktop `$HOME\silent_sdk\.env`에 넣습니다. 값은 채팅이나 저장소에 적지 않습니다.
 
 ```text
 CLINE_SLACK_BOT_TOKEN=xoxb-...

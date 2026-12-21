@@ -37,10 +37,13 @@ check_added_lines() {
 check_ps1_bom() {
     tmp=$(mktemp)
     cat > "$tmp"
-    bom=$(head -c 3 "$tmp" | od -An -tx1 | tr -d ' \n')
+    bom_file=$(mktemp)
+    printf '\357\273\277' > "$bom_file"
+    has_bom=0
+    head -c 3 "$tmp" | cmp -s - "$bom_file" && has_bom=1
     nonascii=$(tr -d '\000-\177' < "$tmp" | wc -c | tr -d ' ')
-    rm -f "$tmp"
-    if [ "$nonascii" -gt 0 ] && [ "$bom" != "efbbbf" ]; then
+    rm -f "$tmp" "$bom_file"
+    if [ "$nonascii" -gt 0 ] && [ "$has_bom" -eq 0 ]; then
         echo "missing UTF-8 BOM in PowerShell file with non-ASCII text: $1"
         return 1
     fi
