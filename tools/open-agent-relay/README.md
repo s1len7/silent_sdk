@@ -24,12 +24,12 @@ python middleware.py
 
 서버는 `127.0.0.1`에만 바인딩하며 다른 호스트 주소 설정은 거부합니다. 기본 포트 `0`은 운영체제가 사용 가능한 포트를 고르게 하고, 선택한 포트는 `config.json`에 저장됩니다. 네트워크 인터페이스에 직접 노출하지 않으며 방화벽도 변경하지 않습니다.
 
-직접 실행은 `Ctrl+C`로 종료합니다. 로그온 시 자동 실행을 위해 Windows 작업 스케줄러에 `Agent Middleware` 작업을 등록해 두었습니다. 숨김·현재 사용자 대화형·제한 권한으로 실행하며, 필요하면 다음 명령으로 제어합니다.
+직접 실행은 `Ctrl+C`로 종료합니다. 로그온 시 자동 실행을 위해 Windows 작업 스케줄러에 `Open Agent Relay` 작업을 등록해 두었습니다. 숨김·현재 사용자 대화형·제한 권한으로 실행하며, 필요하면 다음 명령으로 제어합니다.
 
 ```powershell
-Start-ScheduledTask -TaskName 'Agent Middleware'
-Stop-ScheduledTask -TaskName 'Agent Middleware'
-Get-ScheduledTask -TaskName 'Agent Middleware' | Select-Object TaskName, State
+Start-ScheduledTask -TaskName 'Open Agent Relay'
+Stop-ScheduledTask -TaskName 'Open Agent Relay'
+Get-ScheduledTask -TaskName 'Open Agent Relay' | Select-Object TaskName, State
 ```
 
 ## 설정
