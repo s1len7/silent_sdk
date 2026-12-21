@@ -10,6 +10,7 @@
 | generic-windows | Windows 10 이상 (빌려쓰는 PC용, 최소 설치) | [devices/generic-windows/README.md](devices/generic-windows/README.md) |
 | thinkpad-s2-2g | Lenovo ThinkPad S2 2G(2nd Gen) 노트북, Windows 10 Pro | [devices/thinkpad-s2-2g/README.md](devices/thinkpad-s2-2g/README.md) |
 | titan-s260 | SAM4S TITAN-S260 POS, Windows 10 IoT LTSC 2021 | [devices/titan-s260/README.md](devices/titan-s260/README.md) |
+| x79-pro | X79_PRO V2.21 메인보드 (Intel Xeon E5-2650), Windows 11 Pro 21H2 | [devices/x79-pro/README.md](devices/x79-pro/README.md) |
 | generic-ubuntu | Ubuntu/Debian 계열 (빌려쓰는 PC용, 최소 설치) | [devices/generic-ubuntu/README.md](devices/generic-ubuntu/README.md) |
 | pi4-display | Raspberry Pi 4 (RAM 8GB), Raspberry Pi OS Desktop 64-bit (Trixie) | [devices/pi4-display/README.md](devices/pi4-display/README.md) |
 | pi4-2gb | Raspberry Pi 4 (RAM 2GB), Raspberry Pi OS **Lite** 64-bit (Trixie) | [devices/pi4-2gb/README.md](devices/pi4-2gb/README.md) |
@@ -38,6 +39,7 @@ silent_sdk/
 │  ├─ generic-windows/  빌려쓰는 Windows PC용 최소 설치, Windows 공통 스크립트(git·vscode·winget·opencode) 보관
 │  ├─ thinkpad-s2-2g/
 │  ├─ titan-s260/
+│  ├─ x79-pro/       X79_PRO V2.21 메인보드, Windows 11 Pro (전체 설치 없음)
 │  ├─ generic-ubuntu/   빌려쓰는 Ubuntu/Debian PC용 최소 설치
 │  ├─ pi4-display/
 │  ├─ pi4-2gb/
