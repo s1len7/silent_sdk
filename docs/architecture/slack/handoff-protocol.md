@@ -1,7 +1,7 @@
 # Slack 채널 방청소 및 컨텍스트 이관 프로토콜 (`handoff-protocol`)
 
 > **적용 대상**: `#main-hub` 등 멀티 에이전트 협업 채널이 길어져 맥락·비용·가독성을 정리해야 할 때 사용하는 표준 절차입니다.
-> **스냅샷 저장 경로**: `docs/slack/handoffs/YYYY-MM-DD.md` (같은 날 2회 이상이면 `YYYY-MM-DD-2.md`)
+> **스냅샷 저장 경로**: `docs/architecture/slack/handoffs/YYYY-MM-DD.md` (같은 날 2회 이상이면 `YYYY-MM-DD-2.md`)
 
 ---
 
@@ -34,18 +34,18 @@ PROCEDURE clean_and_handoff_slack_channel(old_channel_id, channel_name):
       open_threads  = extract_active_tasks_and_owners(history),
       active_rules  = reference("docs/architecture/agent-protocol/README.md")
   )
-  handoff_path = "docs/slack/handoffs/" + today("YYYY-MM-DD") + ".md"
+  handoff_path = "docs/architecture/slack/handoffs/" + today("YYYY-MM-DD") + ".md"
   write_file(handoff_path, snapshot)
   git_commit_and_push(handoff_path)  # 비밀값·토큰·개인정보 포함 금지
 
   # STEP 2. 기존 채널 아카이브 + 새 채널 생성
-  # (담당: Pickle_Bot 브라우저 자동화 | 현 시점 Muse_Bot은 channels:manage/groups:write 권한 부재로 대체 불가)
-  # (사용자 손 빌리지 않고 Slack 웹 콘솔에서 직접 수행; 이름 중복을 피하려면 -archive-YYYYMMDD 부여)
+  # (담당: Pickle_Bot / Muse_Bot — 부재 시 상호 대체 가능; Muse_Bot은 channels:manage/groups:write 보유)
+  # (사용자 손 빌리지 않고 직접 수행; 이름 중복을 피하려면 -archive-YYYYMMDD 부여)
   rename_and_archive(old_channel_id, channel_name + "-archive-" + today("YYYYMMDD"))
   new_channel_id = create_channel(channel_name, is_private=false)
 
   # STEP 3. 에이전트 전원 초대
-  # (담당: Pickle_Bot 브라우저 자동화 | Muse_Bot은 channels:manage/channels:join 권한 부재로 대체 불가)
+  # (담당: Pickle_Bot / Muse_Bot — 부재 시 상호 대체 가능; Muse_Bot은 channels:manage/channels:join 보유)
   FOR bot IN [Muse_Bot, Pickle_Bot, Cline_Bot, Hermes, Plug_and_AI]:
       invite_to_channel(new_channel_id, bot)
 
@@ -63,7 +63,7 @@ PROCEDURE clean_and_handoff_slack_channel(old_channel_id, channel_name):
           update_agent_config(agent, old_channel_id -> new_channel_id)
 
   # STEP 5. 새 방 첫 글 게시 + 상단 고정(Pin)
-  # (첫 글 게시: Pickle_Bot / Muse_Bot 상호 대체 가능, 상단 고정: pins:write 권한 보유 시 수행)
+  # (담당: Pickle_Bot / Muse_Bot — 부재 시 상호 대체 가능; 둘 다 pins:write 보유)
   first_msg_ts = post_message(new_channel_id, render_summary_for_slack(snapshot, handoff_path))
   pin_message(new_channel_id, first_msg_ts)
 
@@ -76,7 +76,7 @@ END PROCEDURE
 
 ---
 
-## 3. 스냅샷 표준 템플릿 (`docs/slack/handoffs/YYYY-MM-DD.md`)
+## 3. 스냅샷 표준 템플릿 (`docs/architecture/slack/handoffs/YYYY-MM-DD.md`)
 
 ```markdown
 # Slack 채널 핸드오프 스냅샷 (YYYY-MM-DD)
