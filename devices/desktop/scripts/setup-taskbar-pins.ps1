@@ -1,8 +1,9 @@
 # Pin apps to the taskbar. Run as admin, in the user session.
 # Keeps existing pins including Edge in its original position, and
-# appends Chrome, VS Code and PuTTY at the right end.
-# Method: a taskbar layout policy appends Chrome, VS Code and PuTTY, then the
-# Shortcut files alone do not change the taskbar on Windows 11.
+# appends Chrome, VS Code, PuTTY and Snipping Tool at the right end.
+# Method: a taskbar layout policy appends the pins, because shortcut
+# files alone do not change the taskbar on Windows 11.
+# Snipping Tool is a Store app, so it is pinned by AUMID instead of a .lnk.
 
 $ErrorActionPreference = 'Stop'
 # The LockedStartLayout policy only applies on Pro and above; Home ignores it,
@@ -25,6 +26,7 @@ $layout = "$env:TEMP\taskbar-layout.xml"
         <taskbar:DesktopApp DesktopApplicationLinkPath="%ALLUSERSPROFILE%\Microsoft\Windows\Start Menu\Programs\Google Chrome.lnk"/>
         <taskbar:DesktopApp DesktopApplicationLinkPath="%ALLUSERSPROFILE%\Microsoft\Windows\Start Menu\Programs\Visual Studio Code\Visual Studio Code.lnk"/>
         <taskbar:DesktopApp DesktopApplicationLinkPath="%ALLUSERSPROFILE%\Microsoft\Windows\Start Menu\Programs\PuTTY (64-bit)\PuTTY.lnk"/>
+        <taskbar:UWPApp UWPAppUserModel="Microsoft.ScreenSketch_8wekyb3d8bbwe!App"/>
       </taskbar:TaskbarPinList>
     </defaultlayout:TaskbarLayout>
   </CustomTaskbarLayoutCollection>
@@ -35,5 +37,5 @@ $policy = 'HKCU:\Software\Policies\Microsoft\Windows\Explorer'
 New-Item $policy -Force | Out-Null
 Set-ItemProperty $policy LockedStartLayout 1
 Set-ItemProperty $policy StartLayoutFile $layout
-Write-Host 'Taskbar layout policy set: append Chrome, VS Code and PuTTY'
+Write-Host 'Taskbar layout policy set: append Chrome, VS Code, PuTTY and Snipping Tool'
 Write-Host 'Restart Explorer to apply the taskbar pins'
