@@ -1,0 +1,77 @@
+# Slack 채널 방청소 및 컨텍스트 이관 프로토콜 (`handoff-protocol`)
+
+> **적용 대상**: `#silent-전체` 등 멀티 에이전트 협업 채널이 길어져 맥락·비용·가독성을 정리해야 할 때 사용하는 표준 절차입니다.
+> **스냅샷 저장 경로**: `docs/slack/handoffs/YYYY-MM-DD.md` (같은 날 2회 이상이면 `YYYY-MM-DD-2.md`)
+
+---
+
+## 1. 설계 원칙
+1. **메시지 1건씩 삭제 대신 새 채널 + 기존 채널 아카이브**: Slack API는 일괄 삭제가 없어 메시지 삭제가 느리고 권한·Rate Limit에 걸립니다. 기존 채널을 아카이브하고 동일 이름의 새 채널을 여는 쪽이 빠르고 안전합니다.
+2. **이름이 같아도 채널 ID(`C...`)는 바뀐다**: 새 채널 생성 후 모든 봇의 설정·감시 스크립트에 새 채널 ID를 반영해야 합니다.
+3. **3중 컨텍스트 심기**: `silent_sdk` 스냅샷 파일(`.md`) + 새 채널 첫 글 + Pin 고정을 함께 둬서, 로컬 봇(`Cline`·`Hermes`)과 클라우드 봇(`Plug and AI`) 모두가 맥락을 잃지 않게 합니다.
+
+---
+
+## 2. 실행 수도코드
+
+```text
+PROCEDURE clean_and_handoff_slack_channel(old_channel_id, channel_name):
+
+  # STEP 1. 기존 채널 /compact -> 정본 스냅샷 생성
+  history = fetch_channel_and_threads(old_channel_id)
+  snapshot = compact_to_markdown(
+      decisions     = extract_final_decisions(history),
+      completed     = extract_completed_tasks(history),
+      open_threads  = extract_active_tasks_and_owners(history),
+      active_rules  = reference("docs/architecture/agent-protocol/README.md")
+  )
+  handoff_path = "docs/slack/handoffs/" + today("YYYY-MM-DD") + ".md"
+  write_file(handoff_path, snapshot)
+  git_commit_and_push(handoff_path)  # 비밀값·토큰·개인정보 포함 금지
+
+  # STEP 2. 기존 채널 아카이브 + 새 채널 생성
+  # (같은 이름 중복을 피하려면 기존 채널 이름을 YYYYMMDD-archive 등으로 바꾼 뒤 아카이브)
+  rename_and_archive(old_channel_id, channel_name + "-archive-" + today("YYYYMMDD"))
+  new_channel_id = create_channel(channel_name, is_private=false)
+
+  # STEP 3. 에이전트 전원 초대
+  FOR bot IN [Muse_Bot, Pickle_Bot, Cline_Bot, Hermes, Plug_and_AI]:
+      invite_to_channel(new_channel_id, bot)
+
+  # STEP 4. 채널 ID 일괄 갱신 (가장 중요)
+  update_pickle_watcher(new_channel_id)              # check.sh + state/slack.json
+  update_local_agent_configs(old_channel_id -> new_channel_id)
+      # 예: Muse slack_bot.py / Cline .clinerules / Hermes skill & slack-history.ps1
+
+  # STEP 5. 새 방 첫 글 게시 + 상단 고정(Pin)
+  first_msg_ts = post_message(new_channel_id, render_summary_for_slack(snapshot, handoff_path))
+  pin_message(new_channel_id, first_msg_ts)
+
+  # STEP 6. 전 에이전트 동기화 확인
+  post_thread_reply(new_channel_id, first_msg_ts,
+      "<!everyone> 방청소 이관 완료. 위 요약과 " + handoff_path + " 확인 후 짧게 접수 답글 남겨 주세요.")
+
+END PROCEDURE
+```
+
+---
+
+## 3. 스냅샷 표준 템플릿 (`docs/slack/handoffs/YYYY-MM-DD.md`)
+
+```markdown
+# Slack 채널 핸드오프 스냅샷 (YYYY-MM-DD)
+
+- **대상 채널**: `#silent-전체` (`구 ID` → `신 ID`)
+- **기준 문서**: `docs/architecture/agent-protocol/README.md`, `docs/architecture/agent-profiles.md`
+
+## 1. 확정된 운영 규칙 (유지)
+- ...
+
+## 2. 완료된 주요 작업 (종료)
+- ...
+
+## 3. 진행·대기 중인 작업 (인계)
+| 항목 | 담당 | 현재 상태 | 다음 액션 |
+| --- | --- | --- | --- |
+| ... | ... | ... | ... |
+```
