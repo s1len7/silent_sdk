@@ -63,7 +63,7 @@ function Get-EnvChannelSpec {
     return $null
 }
 
-function Get-BotMemberChannelIds {
+function Get-BotMemberChannelId {
     param([string]$Token)
     $ids = @()
     $cursor = $null
@@ -126,7 +126,7 @@ $selfId = Get-SelfId -Token $token
 $targetChannels = @()
 if ($channelSpec -ieq 'auto') {
     Write-Host "Get-SlackAllowedUsers: auto-discovering bot member channels via Slack API"
-    $targetChannels = @(Get-BotMemberChannelIds -Token $token)
+    $targetChannels = @(Get-BotMemberChannelId -Token $token)
     if ($targetChannels.Count -eq 0) { throw "Get-SlackAllowedUsers: bot is not a member of any active channel (auto)" }
 } else {
     foreach ($c in $channelSpec.Split(',')) {
