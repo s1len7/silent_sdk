@@ -38,7 +38,7 @@ if ($Auto) {
                 Write-Output "compact skip: storeMB=$mb baselineMB=$baseline thresholdMB=$ThresholdMB"
                 exit 0
             }
-        } catch { }
+        } catch { Write-Verbose "compact state unreadable: $($_.Exception.Message)" }
     }
     Write-Output "compact auto: storeMB=$mb thresholdMB=$ThresholdMB"
 }
