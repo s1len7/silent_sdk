@@ -1,10 +1,12 @@
-﻿# Returns Slack user IDs allowed to call the Hermes gateway.
+# Returns Slack user IDs allowed to call the Hermes gateway.
 # .env HERMES_SLACK_ALLOWED_USERS overrides dynamic lookup.
 # If empty, channel members are fetched via Slack API and filtered by A-rule:
 # bots and workspace owner/admin only. API failure throws (fail closed).
 # Stdout: comma-separated user IDs only. Logs: Write-Host only (no stdout pollution).
 # Required scopes: channels:read, groups:read, users:read
-# Channel ID: passed via -ChannelId or .env HERMES_SLACK_ALLOWED_CHANNEL (required)
+# Channel: .env HERMES_SLACK_ALLOWED_CHANNEL_NAME is resolved by name at startup,
+# so a recreated channel (new ID, same name) needs no config change.
+# Fallback: -ChannelId or .env HERMES_SLACK_ALLOWED_CHANNEL.
 
 [CmdletBinding()]
 param([string]$ChannelId, [string]$EnvPath = (Join-Path (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path '.env'))
@@ -93,12 +95,41 @@ if ($envOverride) {
     exit 0
 }
 
-$channelId = $ChannelId
-if (-not $channelId) { $channelId = Get-EnvChannelId }
-if (-not $channelId) { throw "Get-SlackAllowedUsers: no channel ID configured (set .env HERMES_SLACK_ALLOWED_CHANNEL or pass -ChannelId)" }
+function Get-EnvChannelName {
+    $map = Get-DotEnvMap -Path $script:EnvPath
+    if (-not $map.ContainsKey('HERMES_SLACK_ALLOWED_CHANNEL_NAME')) { return $null }
+    $val = $map['HERMES_SLACK_ALLOWED_CHANNEL_NAME']
+    if ([string]::IsNullOrWhiteSpace($val)) { return $null }
+    return $val.Trim().TrimStart('#')
+}
+
+function Resolve-ChannelIdByName {
+    param([string]$Name, [string]$Token)
+    $cursor = ''
+    do {
+        $path = 'conversations.list?types=public_channel,private_channel&limit=200'
+        if ($cursor) { $path += "&cursor=$cursor" }
+        $resp = Invoke-SlackApiGet -Path $path -Token $Token
+        foreach ($channel in @($resp.channels)) {
+            if ($channel.name -eq $Name -and -not $channel.is_archived) { return $channel.id }
+        }
+        $cursor = $resp.response_metadata.next_cursor
+    } while ($cursor)
+    throw "Get-SlackAllowedUsers: channel not found by name: $Name"
+}
+
+$token = Get-HermesBotToken
+$channelName = Get-EnvChannelName
+if ($channelName) {
+    $channelId = Resolve-ChannelIdByName -Name $channelName -Token $token
+    Write-Host "Get-SlackAllowedUsers: resolved channel name $channelName to current ID"
+} else {
+    $channelId = $ChannelId
+    if (-not $channelId) { $channelId = Get-EnvChannelId }
+}
+if (-not $channelId) { throw "Get-SlackAllowedUsers: no channel configured (set .env HERMES_SLACK_ALLOWED_CHANNEL_NAME)" }
 
 Write-Host ("Get-SlackAllowedUsers: looking up channel members via Slack API (channel=$channelId)")
-$token = Get-HermesBotToken
 $selfId = Get-SelfId -Token $token
 
 $membersResp = Invoke-SlackApiGet -Path ("conversations.members?channel=" + $channelId) -Token $token
