@@ -1,6 +1,8 @@
 import dataclasses
 import io
 import json
+import os
+import subprocess
 import sys
 import tempfile
 import threading
@@ -520,6 +522,63 @@ class MiddlewareTests(unittest.TestCase):
         self.assertEqual(stream_text.count('"delta":{"content":"Hello from fake Junie"}'), 1)
         self.assertNotIn("not a delta", stream_text)
 
+    def test_junie_complete_captures_session_id_from_json_stream(self):
+        script = "\n".join(
+            [
+                "import json, sys",
+                "assert '--output-format=json-stream' in sys.argv",
+                "task = sys.stdin.read()",
+                "if '--session-id=captured-1' in sys.argv:",
+                "    assert 'Follow-up.' in task",
+                "    assert 'First turn.' not in task",
+                "    print(json.dumps({'type': 'result', 'result': 'Resumed.'}))",
+                "else:",
+                "    assert 'First turn.' in task",
+                "    print(json.dumps({'type': 'session', 'sessionId': 'captured-1'}))",
+                "    print(json.dumps({'type': 'step', 'name': 'TASK RESULT', 'details': 'not a delta'}))",
+                "    print(json.dumps({'type': 'result', 'result': 'First answer.'}))",
+            ]
+        )
+        adapter = JunieAdapter(executable=(sys.executable, "-c", script))
+        route = ModelRoute("junie", ".", enabled=True)
+        first = ChatRequest(
+            "junie",
+            [{"role": "user", "content": "First turn."}],
+            route,
+        )
+        self.assertEqual(adapter.complete(first, 5), "First answer.")
+
+        second = ChatRequest(
+            "junie",
+            [
+                {"role": "user", "content": "First turn."},
+                {"role": "assistant", "content": "First answer."},
+                {"role": "user", "content": "Follow-up."},
+            ],
+            route,
+        )
+        self.assertEqual(adapter.complete(second, 5), "Resumed.")
+
+    def test_junie_complete_without_result_event_fails(self):
+        script = "\n".join(
+            [
+                "import json, sys",
+                "assert '--output-format=json-stream' in sys.argv",
+                "sys.stdin.read()",
+                "print(json.dumps({'type': 'session', 'sessionId': 'captured-1'}))",
+                "print(json.dumps({'type': 'step', 'name': 'TASK RESULT'}))",
+            ]
+        )
+        adapter = JunieAdapter(executable=(sys.executable, "-c", script))
+        request = ChatRequest(
+            "junie",
+            [{"role": "user", "content": "Hi"}],
+            ModelRoute("junie", ".", enabled=True),
+        )
+
+        with self.assertRaisesRegex(RuntimeError, "no final JSON stream event"):
+            adapter.complete(request, 5)
+
     def test_junie_adapter_preserves_korean_from_utf8_and_cp949_output(self):
         korean_question = "한국어로 인사해 주세요."
         korean_answer = "안녕하세요."
@@ -604,6 +663,62 @@ class MiddlewareTests(unittest.TestCase):
 
             self.assertFalse(marker.exists())
 
+    def test_junie_and_taskkill_launch_without_window(self):
+        captured = {}
+
+        class FakeJunieProcess:
+            returncode = 0
+
+            def communicate(self, prompt, timeout=None):
+                events = [
+                    {"type": "session", "sessionId": "fake"},
+                    {"type": "result", "result": "Done."},
+                ]
+                output = "\n".join(json.dumps(event) for event in events)
+                return output.encode("utf-8"), None
+
+        def fake_popen(**kwargs):
+            captured["popen"] = kwargs
+            return FakeJunieProcess()
+
+        adapter = JunieAdapter(executable=("fake-junie",))
+        request = ChatRequest(
+            "junie",
+            [{"role": "user", "content": "Hi"}],
+            ModelRoute("junie", ".", enabled=True),
+        )
+        with patch.object(middleware.subprocess, "Popen", fake_popen):
+            self.assertEqual(adapter.complete(request, 5), "Done.")
+
+        if os.name == "nt":
+            self.assertTrue(
+                captured["popen"]["creationflags"] & subprocess.CREATE_NO_WINDOW
+            )
+        else:
+            self.assertNotIn("creationflags", captured["popen"])
+
+        if os.name != "nt":
+            return
+
+        class FakeRunningProcess:
+            pid = 12345
+
+            def poll(self):
+                return None
+
+            def wait(self, timeout=None):
+                return 0
+
+        def fake_run(*args, **kwargs):
+            captured["run"] = kwargs
+
+        with patch.object(middleware.subprocess, "run", fake_run):
+            middleware._kill_process_tree(FakeRunningProcess())
+
+        self.assertEqual(
+            captured["run"]["creationflags"],
+            subprocess.CREATE_NO_WINDOW,
+        )
 
     def test_kilo_model_is_opt_in_by_default(self):
         self.adapters["kilo"] = KiloAdapter(executable=("missing-kilo",))
