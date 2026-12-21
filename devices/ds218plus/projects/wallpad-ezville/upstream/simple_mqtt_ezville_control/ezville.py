@@ -346,6 +346,7 @@ def ezville_loop(config):
         nonlocal DEVICE_STATE       
         
         raw_data = RESIDUE + raw_data
+        RESIDUE = ''
         
         if ew11_log:
             log('[SIGNAL] receved: {}'.format(raw_data))
@@ -935,8 +936,8 @@ def ezville_loop(config):
                     soc.sendall(_elev_burst[1])
                     _elev_burst[0] -= 1
                     log('[ELEV] burst sent, left ' + str(_elev_burst[0]))
-                if b'\xf7\x33' in DATA:
-                    log('[F733RAW] ' + DATA.hex().upper())
+                log('[RAW] ' + DATA.hex().upper())
+                msg = MSG()
                 msg.topic = EW11_TOPIC + '/recv'
                 msg.payload = DATA   
                 
