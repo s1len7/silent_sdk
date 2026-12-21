@@ -29,21 +29,22 @@ PROCEDURE clean_and_handoff_slack_channel(old_channel_id, channel_name):
   write_file(handoff_path, snapshot)
   git_commit_and_push(handoff_path)  # 비밀값·토큰·개인정보 포함 금지
 
-  # STEP 2. 기존 채널 아카이브 + 새 채널 생성
+  # STEP 2. 기존 채널 아카이브 + 새 채널 생성 (담당: Pickle_Bot 브라우저 자동화)
+  # (사용자 손 빌리지 않고 Pickle_Bot이 Slack 웹 콘솔에서 직접 수행)
   # (같은 이름 중복을 피하려면 기존 채널 이름을 YYYYMMDD-archive 등으로 바꾼 뒤 아카이브)
   rename_and_archive(old_channel_id, channel_name + "-archive-" + today("YYYYMMDD"))
   new_channel_id = create_channel(channel_name, is_private=false)
 
-  # STEP 3. 에이전트 전원 초대
+  # STEP 3. 에이전트 전원 초대 (담당: Pickle_Bot 브라우저 자동화)
   FOR bot IN [Muse_Bot, Pickle_Bot, Cline_Bot, Hermes, Plug_and_AI]:
       invite_to_channel(new_channel_id, bot)
 
-  # STEP 4. 채널 ID 일괄 갱신 (가장 중요)
+  # STEP 4. 채널 ID 일괄 갱신 (담당: Pickle_Bot -> 자체 감시, Muse_Bot -> PC 로컬 설정)
   update_pickle_watcher(new_channel_id)              # check.sh + state/slack.json
   update_local_agent_configs(old_channel_id -> new_channel_id)
       # 예: Muse slack_bot.py / Cline .clinerules / Hermes skill & slack-history.ps1
 
-  # STEP 5. 새 방 첫 글 게시 + 상단 고정(Pin)
+  # STEP 5. 새 방 첫 글 게시 + 상단 고정(Pin) (담당: Pickle_Bot)
   first_msg_ts = post_message(new_channel_id, render_summary_for_slack(snapshot, handoff_path))
   pin_message(new_channel_id, first_msg_ts)
 
