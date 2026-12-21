@@ -20,7 +20,7 @@ check_added_lines() {
             gsub(/`[^`]*`/, "", line)
             if (line !~ /\?\?/) next
             # 코드 파일의 null 병합 연산자(`??`, `??=`)는 제외한다.
-            if (file ~ /\.(js|jsx|ts|tsx|mjs|cjs|cs|ps1|psm1|php|swift|kt)$/) {
+            if (file ~ /\.(js|jsx|ts|tsx|mjs|cjs|cs|ps1|psm1|php|swift|kt|toml|py)$/) {
                 gsub(/ \?\? /, " ", line)
                 gsub(/\?\?=/, "", line)
                 if (line !~ /\?\?/) next
