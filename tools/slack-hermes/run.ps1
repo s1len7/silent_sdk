@@ -32,7 +32,9 @@ if (-not (Test-Path -LiteralPath $allowedUsersScript -PathType Leaf)) {
     Write-Error "Allowed users script not found: $allowedUsersScript"
     exit 1
 }
-$allowed = & $allowedUsersScript -ChannelId $values['HERMES_SLACK_ALLOWED_CHANNEL']
+$channelSpec = $values['AGENT_SLACK_ALLOWED_CHANNEL']
+if ([string]::IsNullOrWhiteSpace($channelSpec)) { $channelSpec = $values['HERMES_SLACK_ALLOWED_CHANNEL'] }
+$allowed = & $allowedUsersScript -ChannelId $channelSpec
 if (-not $allowed) {
     Write-Error 'Get-SlackAllowedUsers returned no allowed users.'
     exit 1

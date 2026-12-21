@@ -1,4 +1,4 @@
-# Connect the Hermes gateway to Slack Socket Mode so the Hermes bot answers
+﻿# Connect the Hermes gateway to Slack Socket Mode so the Hermes bot answers
 # in the channel. Tokens live in silent_sdk .env (HERMES_SLACK_BOT_TOKEN,
 # HERMES_SLACK_APP_TOKEN); this module only pre-creates the key names and
 # registers the logon task. The task runs tools/slack-hermes/run.ps1
@@ -41,8 +41,8 @@ function Test-TaskCorrect {
 function Test-EnvKey {
     if (-not (Test-Path -LiteralPath $envFile -PathType Leaf)) { return $false }
     $content = [IO.File]::ReadAllText($envFile)
-    # run.ps1 resolves allowed users from this channel and stops the gateway when it is empty.
-    return ($content -match '(?m)^HERMES_SLACK_BOT_TOKEN=' -and $content -match '(?m)^HERMES_SLACK_APP_TOKEN=') -and ($content -match '(?m)^HERMES_SLACK_ALLOWED_CHANNEL(_NAME)?=.+$')
+    # run.ps1 resolves allowed users from AGENT_SLACK_ALLOWED_CHANNEL (auto or channel IDs) and stops the gateway when it is empty.
+    return ($content -match '(?m)^HERMES_SLACK_BOT_TOKEN=' -and $content -match '(?m)^HERMES_SLACK_APP_TOKEN=') -and ($content -match '(?m)^AGENT_SLACK_ALLOWED_CHANNEL=.+$')
 }
 
 function Test-GatewayRunning {
@@ -107,7 +107,7 @@ if (-not (Test-EnvKey)) {
     $add = @()
     if ($content -notmatch '(?m)^HERMES_SLACK_BOT_TOKEN=') { $add += 'HERMES_SLACK_BOT_TOKEN=' }
     if ($content -notmatch '(?m)^HERMES_SLACK_APP_TOKEN=') { $add += 'HERMES_SLACK_APP_TOKEN=' }
-    if ($content -notmatch '(?m)^HERMES_SLACK_ALLOWED_CHANNEL_NAME=') { $add += 'HERMES_SLACK_ALLOWED_CHANNEL_NAME=main-hub' }
+    if ($content -notmatch '(?m)^AGENT_SLACK_ALLOWED_CHANNEL=') { $add += 'AGENT_SLACK_ALLOWED_CHANNEL=auto' }
     if ($add.Count -gt 0) {
         Add-Content -Path $envFile -Value $add -Encoding ASCII
         Write-Host "Token key names pre-created in $envFile. Fill in the values to connect."
@@ -144,4 +144,4 @@ if (-not (Test-GatewayRunning)) {
     Write-Host 'Hermes gateway is already running without the wrapper. Restart it to load the Slack tokens: hermes gateway stop, then Start-ScheduledTask -TaskName ''Slack Hermes''.'
 }
 Register-CompactTask
-Write-Host 'Slack Hermes task is set. If tokens or HERMES_SLACK_ALLOWED_CHANNEL_NAME are empty, fill them in .env and restart the task.'
+Write-Host 'Slack Hermes task is set. If tokens or AGENT_SLACK_ALLOWED_CHANNEL are empty, fill them in .env and restart the task.'

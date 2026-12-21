@@ -30,13 +30,44 @@ export function parseDotEnv(content) {
   return map;
 }
 
-export function shouldHandleSlackEvent(event, selfUserId, selfBotId) {
+export function isAllowedByARule(user, selfUserId) {
+  if (!user || typeof user !== "object") return false;
+  if (user.deleted === true) return false;
+  if (user.id === "USLACKBOT") return false;
+  if (selfUserId && user.id === selfUserId) return false;
+  return Boolean(user.is_bot || user.is_owner || user.is_admin);
+}
+
+export function resolveAllowedUsersConfig({ env = process.env, fileEnv = {} } = {}) {
+  const overrideRaw = String(
+    env.CLINE_SLACK_ALLOWED_USERS ?? fileEnv.CLINE_SLACK_ALLOWED_USERS ?? ""
+  ).trim();
+  const overrideUsers = overrideRaw
+    ? overrideRaw
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean)
+    : [];
+  const channelSpec = String(
+    env.AGENT_SLACK_ALLOWED_CHANNEL ??
+      fileEnv.AGENT_SLACK_ALLOWED_CHANNEL ??
+      env.HERMES_SLACK_ALLOWED_CHANNEL ??
+      fileEnv.HERMES_SLACK_ALLOWED_CHANNEL ??
+      ""
+  ).trim();
+  return { overrideUsers, channelSpec };
+}
+
+export function shouldHandleSlackEvent(event, selfUserId, selfBotId, allowedUsers = null) {
   if (!event || typeof event !== "object") return false;
   if (event.type !== "app_mention" && event.type !== "message") return false;
   if (event.subtype) return false;
   if (selfUserId && event.user === selfUserId) return false;
   if (selfBotId && event.bot_id === selfBotId) return false;
   if (!event.channel || !event.ts) return false;
+  if (allowedUsers && allowedUsers.size > 0) {
+    if (!event.user || !allowedUsers.has(event.user)) return false;
+  }
 
   if (event.type === "app_mention") return true;
   if (event.channel_type === "im") return true;
@@ -158,13 +189,25 @@ export function splitSlackMessage(text, maxLen = 3900) {
 }
 
 class SlackBridge {
-  constructor({ repoRoot, botToken, appToken, channelLimit, threadLimit, timeoutSec }) {
+  constructor({
+    repoRoot,
+    botToken,
+    appToken,
+    channelLimit,
+    threadLimit,
+    timeoutSec,
+    allowedUsersOverride = [],
+    allowedChannelSpec = "",
+  }) {
     this.repoRoot = repoRoot;
     this.botToken = botToken;
     this.appToken = appToken;
     this.channelLimit = channelLimit;
     this.threadLimit = threadLimit;
     this.timeoutSec = timeoutSec;
+    this.allowedUsersOverride = allowedUsersOverride;
+    this.allowedChannelSpec = allowedChannelSpec;
+    this.allowedUsers = null;
     this.selfUserId = "";
     this.selfBotId = "";
     this.userCache = new Map();
@@ -326,7 +369,7 @@ class SlackBridge {
   }
 
   async handleEvent(event) {
-    if (!shouldHandleSlackEvent(event, this.selfUserId, this.selfBotId)) return;
+    if (!shouldHandleSlackEvent(event, this.selfUserId, this.selfBotId, this.allowedUsers)) return;
     if (!this.rememberEvent(event.channel, event.ts)) return;
 
     const replyThreadTs = event.thread_ts || event.ts;
@@ -469,11 +512,76 @@ class SlackBridge {
     });
   }
 
+  async resolveAllowedUsers() {
+    if (this.allowedUsersOverride.length > 0) {
+      this.allowedUsers = new Set(this.allowedUsersOverride);
+      this.log(`Allowed users override active (${this.allowedUsers.size} users)`);
+      return;
+    }
+    if (!this.allowedChannelSpec) {
+      this.allowedUsers = null;
+      this.log("AGENT_SLACK_ALLOWED_CHANNEL not set; sender whitelist disabled");
+      return;
+    }
+
+    let channelIds = [];
+    if (this.allowedChannelSpec.toLowerCase() === "auto") {
+      let cursor = "";
+      do {
+        const params = {
+          types: "public_channel,private_channel",
+          exclude_archived: "true",
+          limit: "200",
+        };
+        if (cursor) params.cursor = cursor;
+        const listResp = await this.slackApi("conversations.list", { params });
+        for (const ch of listResp.channels || []) {
+          if (ch.is_member && ch.id && !channelIds.includes(ch.id)) {
+            channelIds.push(ch.id);
+          }
+        }
+        cursor = (listResp.response_metadata && listResp.response_metadata.next_cursor || "").trim();
+      } while (cursor);
+      if (channelIds.length === 0) {
+        throw new Error("AGENT_SLACK_ALLOWED_CHANNEL=auto found 0 member channels");
+      }
+    } else {
+      channelIds = this.allowedChannelSpec
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean);
+    }
+
+    const memberIds = new Set();
+    for (const chId of channelIds) {
+      const memResp = await this.slackApi("conversations.members", {
+        params: { channel: chId },
+      });
+      for (const uid of memResp.members || []) {
+        if (uid) memberIds.add(uid);
+      }
+    }
+
+    const allowed = new Set();
+    for (const uid of memberIds) {
+      const userResp = await this.slackApi("users.info", { params: { user: uid } });
+      if (isAllowedByARule(userResp.user, this.selfUserId)) {
+        allowed.add(uid);
+      }
+    }
+    if (allowed.size === 0) {
+      throw new Error(`No allowed users found via A-rule for channels: ${channelIds.join(",")}`);
+    }
+    this.allowedUsers = allowed;
+    this.log(`Allowed users resolved via A-rule (${allowed.size} users across ${channelIds.length} channel(s))`);
+  }
+
   async start() {
     const auth = await this.slackApi("auth.test");
     this.selfUserId = auth.user_id || "";
     this.selfBotId = auth.bot_id || "";
     this.log(`Authenticated as user=${this.selfUserId} bot=${this.selfBotId}`);
+    await this.resolveAllowedUsers();
 
     let backoffMs = 1000;
     while (!this.stopping) {
@@ -534,6 +642,11 @@ function main() {
       300
   );
 
+  const { overrideUsers, channelSpec } = resolveAllowedUsersConfig({
+    env: process.env,
+    fileEnv,
+  });
+
   const bridge = new SlackBridge({
     repoRoot,
     botToken,
@@ -541,6 +654,8 @@ function main() {
     channelLimit,
     threadLimit,
     timeoutSec,
+    allowedUsersOverride: overrideUsers,
+    allowedChannelSpec: channelSpec,
   });
 
   process.on("SIGINT", () => bridge.stop());

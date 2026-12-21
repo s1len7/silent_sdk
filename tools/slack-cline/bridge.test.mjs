@@ -2,6 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   parseDotEnv,
+  isAllowedByARule,
+  resolveAllowedUsersConfig,
   shouldHandleSlackEvent,
   extractRunResultText,
   buildClinePrompt,
@@ -124,4 +126,48 @@ test("splitSlackMessage splits long messages cleanly", () => {
   const chunks = splitSlackMessage(long, 3900);
   assert.equal(chunks.length, 2);
   assert.ok(chunks[0].length <= 3900);
+});
+
+test("isAllowedByARule admits bots and owners/admins only", () => {
+  assert.equal(isAllowedByARule({ id: "U1", is_owner: true }, "UBOT"), true);
+  assert.equal(isAllowedByARule({ id: "U2", is_admin: true }, "UBOT"), true);
+  assert.equal(isAllowedByARule({ id: "U3", is_bot: true }, "UBOT"), true);
+  assert.equal(isAllowedByARule({ id: "U4", is_bot: false }, "UBOT"), false);
+  assert.equal(isAllowedByARule({ id: "UBOT", is_bot: true }, "UBOT"), false);
+  assert.equal(isAllowedByARule({ id: "USLACKBOT", is_bot: true }, "UBOT"), false);
+  assert.equal(isAllowedByARule({ id: "U5", is_owner: true, deleted: true }, "UBOT"), false);
+});
+
+test("resolveAllowedUsersConfig reads AGENT_SLACK_ALLOWED_CHANNEL and override", () => {
+  const cfg = resolveAllowedUsersConfig({
+    env: {},
+    fileEnv: {
+      AGENT_SLACK_ALLOWED_CHANNEL: "auto",
+      CLINE_SLACK_ALLOWED_USERS: "U1, U2",
+    },
+  });
+  assert.equal(cfg.channelSpec, "auto");
+  assert.deepEqual(cfg.overrideUsers, ["U1", "U2"]);
+});
+
+test("shouldHandleSlackEvent filters by allowedUsers when provided", () => {
+  const allowed = new Set(["U_OWNER"]);
+  assert.equal(
+    shouldHandleSlackEvent(
+      { type: "app_mention", channel: "C1", ts: "1.6", user: "U_GUEST", text: "<@U0CV8ESS6RE> hi" },
+      "U0CV8ESS6RE",
+      "B0CV8ESS6DN",
+      allowed
+    ),
+    false
+  );
+  assert.equal(
+    shouldHandleSlackEvent(
+      { type: "app_mention", channel: "C1", ts: "1.7", user: "U_OWNER", text: "<@U0CV8ESS6RE> hi" },
+      "U0CV8ESS6RE",
+      "B0CV8ESS6DN",
+      allowed
+    ),
+    true
+  );
 });

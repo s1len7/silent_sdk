@@ -1,12 +1,12 @@
-# Returns Slack user IDs allowed to call the Hermes gateway.
+﻿# Returns Slack user IDs allowed to call the agent gateway.
 # .env HERMES_SLACK_ALLOWED_USERS overrides dynamic lookup.
 # If empty, channel members are fetched via Slack API and filtered by A-rule:
 # bots and workspace owner/admin only. API failure throws (fail closed).
 # Stdout: comma-separated user IDs only. Logs: Write-Host only (no stdout pollution).
 # Required scopes: channels:read, groups:read, users:read
-# Channel: .env HERMES_SLACK_ALLOWED_CHANNEL_NAME is resolved by name at startup,
-# so a recreated channel (new ID, same name) needs no config change.
-# Fallback: -ChannelId or .env HERMES_SLACK_ALLOWED_CHANNEL.
+# Channel spec: passed via -ChannelId or .env AGENT_SLACK_ALLOWED_CHANNEL
+# (legacy fallback: HERMES_SLACK_ALLOWED_CHANNEL). Use 'auto' to scan all
+# non-archived channels the bot is a member of, or comma-separated channel IDs.
 
 [CmdletBinding()]
 param([string]$ChannelId, [string]$EnvPath = (Join-Path (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path '.env'))
@@ -52,12 +52,33 @@ function Get-EnvAllowedUser {
     return ($ids -join ',')
 }
 
-function Get-EnvChannelId {
+function Get-EnvChannelSpec {
     $map = Get-DotEnvMap -Path $script:EnvPath
-    if (-not $map.ContainsKey('HERMES_SLACK_ALLOWED_CHANNEL')) { return $null }
-    $val = $map['HERMES_SLACK_ALLOWED_CHANNEL']
-    if ([string]::IsNullOrWhiteSpace($val)) { return $null }
-    return $val.Trim()
+    foreach ($key in @('AGENT_SLACK_ALLOWED_CHANNEL', 'HERMES_SLACK_ALLOWED_CHANNEL')) {
+        if ($map.ContainsKey($key)) {
+            $val = $map[$key]
+            if (-not [string]::IsNullOrWhiteSpace($val)) { return $val.Trim() }
+        }
+    }
+    return $null
+}
+
+function Get-BotMemberChannelIds {
+    param([string]$Token)
+    $ids = @()
+    $cursor = $null
+    do {
+        $path = 'conversations.list?types=public_channel,private_channel&exclude_archived=true&limit=200'
+        if ($cursor) { $path += "&cursor=$([Uri]::EscapeDataString($cursor))" }
+        $resp = Invoke-SlackApiGet -Path $path -Token $Token
+        foreach ($ch in @($resp.channels)) {
+            if ($ch.is_member -eq $true -and $ch.id -and $ids -notcontains $ch.id) {
+                $ids += $ch.id
+            }
+        }
+        $cursor = if ($resp.response_metadata -and $resp.response_metadata.next_cursor) { $resp.response_metadata.next_cursor.Trim() } else { $null }
+    } while ($cursor)
+    return $ids
 }
 
 function Invoke-SlackApiGet {
@@ -95,45 +116,34 @@ if ($envOverride) {
     exit 0
 }
 
-function Get-EnvChannelName {
-    $map = Get-DotEnvMap -Path $script:EnvPath
-    if (-not $map.ContainsKey('HERMES_SLACK_ALLOWED_CHANNEL_NAME')) { return $null }
-    $val = $map['HERMES_SLACK_ALLOWED_CHANNEL_NAME']
-    if ([string]::IsNullOrWhiteSpace($val)) { return $null }
-    return $val.Trim().TrimStart('#')
-}
-
-function Resolve-ChannelIdByName {
-    param([string]$Name, [string]$Token)
-    $cursor = ''
-    do {
-        $path = 'conversations.list?types=public_channel,private_channel&limit=200'
-        if ($cursor) { $path += "&cursor=$cursor" }
-        $resp = Invoke-SlackApiGet -Path $path -Token $Token
-        foreach ($channel in @($resp.channels)) {
-            if ($channel.name -eq $Name -and -not $channel.is_archived) { return $channel.id }
-        }
-        $cursor = $resp.response_metadata.next_cursor
-    } while ($cursor)
-    throw "Get-SlackAllowedUsers: channel not found by name: $Name"
-}
+$channelSpec = $ChannelId
+if (-not $channelSpec) { $channelSpec = Get-EnvChannelSpec }
+if (-not $channelSpec) { throw "Get-SlackAllowedUsers: no channel spec configured (set .env AGENT_SLACK_ALLOWED_CHANNEL or pass -ChannelId)" }
 
 $token = Get-HermesBotToken
-$channelName = Get-EnvChannelName
-if ($channelName) {
-    $channelId = Resolve-ChannelIdByName -Name $channelName -Token $token
-    Write-Host "Get-SlackAllowedUsers: resolved channel name $channelName to current ID"
-} else {
-    $channelId = $ChannelId
-    if (-not $channelId) { $channelId = Get-EnvChannelId }
-}
-if (-not $channelId) { throw "Get-SlackAllowedUsers: no channel configured (set .env HERMES_SLACK_ALLOWED_CHANNEL_NAME)" }
-
-Write-Host ("Get-SlackAllowedUsers: looking up channel members via Slack API (channel=$channelId)")
 $selfId = Get-SelfId -Token $token
 
-$membersResp = Invoke-SlackApiGet -Path ("conversations.members?channel=" + $channelId) -Token $token
-$memberIds = @($membersResp.members)
+$targetChannels = @()
+if ($channelSpec -ieq 'auto') {
+    Write-Host "Get-SlackAllowedUsers: auto-discovering bot member channels via Slack API"
+    $targetChannels = @(Get-BotMemberChannelIds -Token $token)
+    if ($targetChannels.Count -eq 0) { throw "Get-SlackAllowedUsers: bot is not a member of any active channel (auto)" }
+} else {
+    foreach ($c in $channelSpec.Split(',')) {
+        $c = $c.Trim()
+        if ($c -and $targetChannels -notcontains $c) { $targetChannels += $c }
+    }
+    if ($targetChannels.Count -eq 0) { throw "Get-SlackAllowedUsers: empty channel spec '$channelSpec'" }
+}
+
+Write-Host ("Get-SlackAllowedUsers: looking up channel members via Slack API (channels=" + ($targetChannels -join ',') + ")")
+$memberIds = @()
+foreach ($chId in $targetChannels) {
+    $membersResp = Invoke-SlackApiGet -Path ("conversations.members?channel=" + $chId) -Token $token
+    foreach ($id in @($membersResp.members)) {
+        if ($id -and $memberIds -notcontains $id) { $memberIds += $id }
+    }
+}
 
 $allowed = @()
 foreach ($id in $memberIds) {
@@ -142,7 +152,7 @@ foreach ($id in $memberIds) {
     if (Test-AllowedByARule -User $user -SelfId $selfId) { $allowed += $id }
 }
 
-if ($allowed.Count -eq 0) { throw "Get-SlackAllowedUsers: no allowed users found for channel $channelId (A-rule: bots + owner/admin only)" }
+if ($allowed.Count -eq 0) { throw "Get-SlackAllowedUsers: no allowed users found for channel(s) $($targetChannels -join ',') (A-rule: bots + owner/admin only)" }
 
 $result = ($allowed -join ',')
 Write-Host ("Get-SlackAllowedUsers: " + $allowed.Count + " allowed user(s)")
