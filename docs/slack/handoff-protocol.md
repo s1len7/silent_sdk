@@ -49,11 +49,18 @@ PROCEDURE clean_and_handoff_slack_channel(old_channel_id, channel_name):
   FOR bot IN [Muse_Bot, Pickle_Bot, Cline_Bot, Hermes, Plug_and_AI]:
       invite_to_channel(new_channel_id, bot)
 
-  # STEP 4. 채널 ID 일괄 갱신
-  # (담당: Pickle_Bot -> 자체 감시, Muse_Bot -> watch-state.json·PC 로컬 설정)
-  update_pickle_watcher(new_channel_id)              # check.sh + state/slack.json
-  update_local_agent_configs(old_channel_id -> new_channel_id)
-      # 예: Muse watch-state.json / Cline .clinerules / Hermes skill & slack-history.ps1
+  # STEP 4. 채널 ID 자동 동기화 (수동 갱신 금지)
+  # 원칙: 설정에는 채널 이름만 두고, 각 에이전트는 시작할 때
+  # conversations.list로 이름 -> 현재 ID를 다시 찾는다. 채널을 다시
+  # 만들어 ID가 바뀌어도 이름이 같으면 설정 변경이 필요 없다.
+  # 구현 예: Hermes는 .env HERMES_SLACK_ALLOWED_CHANNEL_NAME=main-hub를
+  # tools/slack-common/Get-SlackAllowedUsers.ps1이 시작 시 이름으로 조회한다.
+  # 이름 조회가 안 되는 에이전트만 이 단계에서 ID를 갱신하고, 그 사실을
+  # 스냅샷에 남긴다.
+  FOR agent IN [Muse_Bot, Pickle_Bot, Cline_Bot, Hermes, Plug_and_AI]:
+      resolve_channel_id_by_name(agent, channel_name)  # 시작 시 자동 조회
+      IF agent cannot resolve by name:
+          update_agent_config(agent, old_channel_id -> new_channel_id)
 
   # STEP 5. 새 방 첫 글 게시 + 상단 고정(Pin)
   # (첫 글 게시: Pickle_Bot / Muse_Bot 상호 대체 가능, 상단 고정: pins:write 권한 보유 시 수행)
