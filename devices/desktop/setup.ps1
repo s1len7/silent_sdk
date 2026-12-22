@@ -154,6 +154,7 @@ $results += Invoke-Step 'docker'       { & "$s\setup-docker.ps1" }
 $results += Invoke-Step 'nodejs'       { & "$s\setup-nodejs.ps1" }
 # Vaultwarden and tailnet setup before AI agents and remote services
 $results += Invoke-Step 'bitwarden-cli' { & "$s\setup-bitwarden-cli.ps1" }
+$results += Invoke-Step 'bitwarden'     { & "$s\setup-bitwarden.ps1" }
 # Tailscale uses the one-off auth key from Vaultwarden
 $results += Invoke-Step 'tailscale'    { & "$s\setup-tailscale.ps1" }
 $results += Invoke-Step 'tailremote'     { & "$s\setup-tailremote.ps1" }
