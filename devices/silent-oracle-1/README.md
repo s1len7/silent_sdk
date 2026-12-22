@@ -86,11 +86,12 @@ ssh -i "$env:USERPROFILE\.ssh\oracle-vm.key" ubuntu@<공인 IP>
 
 - [wg-easy](https://github.com/wg-easy) WireGuard VPN 서버 (2026-12-22 시험 설치)
 - Setup: [scripts/setup-wg-easy.sh](scripts/setup-wg-easy.sh) (VM `~/wg-easy/compose.yaml` 생성, 컨테이너 기동)
-- 다시 실행 시: 관리자 비밀번호 파일을 유지하고 compose를 다시 만들어 기동함
+- 다시 실행 시: compose를 다시 만들어 기동함
 - compose 원본: [projects/wg-easy/compose.yaml](projects/wg-easy/compose.yaml) (비밀번호와 Tailscale IP는 비운 값. 실물은 VM `~/wg-easy/compose.yaml`, 권한 600)
-  - 관리자 비밀번호: VM `~/wg-easy/admin-password.txt` (권한 600, 저장소와 채팅에 넣지 않음)
+  - 관리자 아이디는 `admin`, 비밀번호는 silent님이 직접 정해 바꿈 (2026-12-22). 설치 때 만든 임시 비밀번호 파일은 삭제함
   - 관리 화면은 Tailscale IP의 51821 포트에만 묶음. 인터넷에 열려 있지 않음
-  - WireGuard UDP 51820은 Oracle 보안 목록에서 열어야 외부 접속이 됨 (아직 안 열음)
+  - WireGuard UDP 51820은 Oracle 보안 목록에서 개방함 (2026-12-22)
+  - 관리 화면이 HTTP라 `INSECURE=true`가 없으면 로그인 쿠키가 버려져 로그인 화면에 머무름 (2026-12-22 실측)
   - 이미지 태그는 `ghcr.io/wg-easy/wg-easy:15`를 씀. `latest`는 15보다 옛 버전이라 `INIT_*` 설정이 안 먹어 재시작을 반복함 (2026-12-22 실측). `stable`·`lts` 태그는 없음
 
 ### Beszel
