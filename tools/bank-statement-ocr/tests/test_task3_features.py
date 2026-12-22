@@ -63,12 +63,111 @@ def test_easyocr_missing_models_fail_before_importing_the_optional_package(tmp_p
         EasyOCRAdapter(tmp_path)
 
 
-def test_three_engine_pipeline_does_not_resolve_no_majority_from_two_votes(tmp_path, monkeypatch):
+@pytest.mark.parametrize(
+    ("engine", "adapter_name"),
+    [
+        ("rapidocr", "RapidOCRAdapter"),
+        ("tesseract", "TesseractAdapter"),
+        ("easyocr", "EasyOCRAdapter"),
+    ],
+)
+def test_single_engine_pipeline_writes_raw_values_without_review(
+    tmp_path, monkeypatch, engine, adapter_name
+):
     main_module = importlib.import_module("bank_statement_ocr.main")
     config = load_config(Path(__file__).parents[1] / "config-fake.yaml")
     config = replace(
         config,
-        models=replace(config.models, ocr_engines=("rapidocr", "tesseract", "easyocr")),
+        models=replace(config.models, ocr_engines=(engine,)),
+    )
+    monkeypatch.setattr(main_module, "load_config", lambda *_args: config)
+
+    image = np.full((20, 60, 3), 255, dtype=np.uint8)
+    source = PageSource(1, "synthetic/page-0001.jpg", image, dpi=400)
+    prep = SimpleNamespace(
+        image=image,
+        structure_error=None,
+        dark_pixel_loss_ratio=0.0,
+        tilt_angle_deg=0.0,
+        residual_tilt_deg=0.0,
+        is_rotated_90=False,
+        is_rotated_180=False,
+        watermark_removed=False,
+        watermark_info={},
+    )
+    grid = GridResult(
+        1,
+        6,
+        [0, 20],
+        [0, 10, 20, 30, 40, 50, 60],
+        [GridCell(0, column, column * 10, 0, (column + 1) * 10, 20) for column in range(6)],
+        False,
+    )
+    raw_values = [
+        "date as read",
+        "description as read",
+        "deposit as read",
+        "withdrawal as read",
+        "balance as read",
+        "text as read",
+    ]
+
+    class FakeOCR:
+        def __init__(self):
+            self.values = iter(raw_values)
+            if engine != "tesseract":
+                self.model_name = f"fake {engine}"
+
+        def recognize(self, _image, _cell_type):
+            return OCRResult(next(self.values), 1.0)
+
+        def recognize_lines(self, _image):
+            return []
+
+    created_adapters = []
+    for name in ("RapidOCRAdapter", "TesseractAdapter", "EasyOCRAdapter"):
+        def create_adapter(*_args, adapter=name):
+            created_adapters.append(adapter)
+            return FakeOCR()
+
+        monkeypatch.setattr(main_module, name, create_adapter)
+
+    monkeypatch.setattr(main_module, "_load_image_pages", lambda *_args: [source])
+    monkeypatch.setattr(main_module, "preprocess", lambda *_args, **_kwargs: prep)
+    monkeypatch.setattr(main_module, "detect_grid", lambda *_args, **_kwargs: grid)
+    monkeypatch.setattr(main_module, "_cell_has_ink", lambda *_args: True)
+    monkeypatch.setattr(main_module, "_model_info", lambda *_args: [])
+    exported = {}
+    monkeypatch.setattr(main_module, "export_excel", lambda **kwargs: exported.update(kwargs))
+
+    main_module.run_pipeline(tmp_path, tmp_path / "synthetic.xlsx", config_path="unused", dpi=400)
+
+    transaction = exported["sheet_transaction"]
+    assert transaction["rows"][0][2:] == raw_values
+    assert exported["sheet_review"]["rows"] == []
+    assert created_adapters == [adapter_name]
+    assert exported["sheet_exec_info"]["ocr_engine_1"] == {
+        "rapidocr": "RapidOCR (fake rapidocr)",
+        "tesseract": "Tesseract (kor+eng)",
+        "easyocr": "fake easyocr",
+    }[engine]
+    assert exported["sheet_exec_info"]["ocr_engine_2"] == "미사용"
+    assert exported["sheet_exec_info"]["review_count"] == 0
+
+
+@pytest.mark.parametrize(
+    "ocr_engines",
+    [
+        pytest.param(("rapidocr", "tesseract"), id="two-engines"),
+        pytest.param(("rapidocr", "tesseract", "easyocr"), id="three-engines"),
+    ],
+)
+def test_multi_engine_pipeline_preserves_disagreement_handling(tmp_path, monkeypatch, ocr_engines):
+    main_module = importlib.import_module("bank_statement_ocr.main")
+    config = load_config(Path(__file__).parents[1] / "config-fake.yaml")
+    config = replace(
+        config,
+        models=replace(config.models, ocr_engines=ocr_engines),
     )
     monkeypatch.setattr(main_module, "load_config", lambda *_args: config)
 
@@ -133,9 +232,14 @@ def test_three_engine_pipeline_does_not_resolve_no_majority_from_two_votes(tmp_p
     transaction = exported["sheet_transaction"]
     deposit_index = 2 + config.role_index("deposit")
     balance_index = 2 + config.role_index("balance")
-    assert transaction["rows"][1][deposit_index] is None
-    assert transaction["rows"][1][balance_index] is None
-    assert any(row[:3] == [1, 2, "입금"] for row in exported["sheet_review"]["rows"])
+    if len(ocr_engines) == 2:
+        assert transaction["rows"][1][deposit_index] == 20
+        assert transaction["rows"][1][balance_index] == 1020
+        assert not any(row[:3] == [1, 2, "입금"] for row in exported["sheet_review"]["rows"])
+    else:
+        assert transaction["rows"][1][deposit_index] is None
+        assert transaction["rows"][1][balance_index] is None
+        assert any(row[:3] == [1, 2, "입금"] for row in exported["sheet_review"]["rows"])
 
 
 def test_confirmed_value_evaluation_reports_only_aggregate_counts(tmp_path):
