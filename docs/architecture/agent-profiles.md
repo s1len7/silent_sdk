@@ -64,3 +64,9 @@
 - **현재 한계 (AS-IS)**:
   - OpenRouter 및 하위 모델 제공자를 경유하며 ZDR(Zero Data Retention)이 기본이 아니므로 **비밀값·비공개 코드(`silent_sdk` 내부 등) 전달 금지**
   - 로컬 셸·`git`·코드 실행 불가, 잔여 크레딧 자가 조회 불가
+
+## 관련 문서
+
+- [agent-protocol.md](agent-protocol.md)
+- [handoff-protocol.md](handoff-protocol.md)
+- [pickle-constraints.md](pickle-constraints.md)

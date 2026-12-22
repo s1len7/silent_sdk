@@ -1,7 +1,7 @@
 # Slack 채널 방청소 및 컨텍스트 이관 프로토콜 (`handoff-protocol`)
 
 > **적용 대상**: `#main-hub` 등 멀티 에이전트 협업 채널이 길어져 맥락·비용·가독성을 정리해야 할 때 사용하는 표준 절차입니다.
-> **스냅샷 저장 경로**: `docs/architecture/slack/handoffs/YYYY-MM-DD.md` (같은 날 2회 이상이면 `YYYY-MM-DD-2.md`)
+> **스냅샷 저장 경로**: `docs/architecture/YYYY-MM-DD.md` (같은 날 2회 이상이면 `YYYY-MM-DD-2.md`)
 
 ---
 
@@ -32,9 +32,9 @@ PROCEDURE clean_and_handoff_slack_channel(old_channel_id, channel_name):
       decisions     = extract_final_decisions(history),
       completed     = extract_completed_tasks(history),
       open_threads  = extract_active_tasks_and_owners(history),
-      active_rules  = reference("docs/architecture/agent-protocol/README.md")
+      active_rules  = reference("docs/architecture/agent-protocol.md")
   )
-  handoff_path = "docs/architecture/slack/handoffs/" + today("YYYY-MM-DD") + ".md"
+  handoff_path = "docs/architecture/" + today("YYYY-MM-DD") + ".md"
   write_file(handoff_path, snapshot)
   git_commit_and_push(handoff_path)  # 비밀값·토큰·개인정보 포함 금지
 
@@ -76,13 +76,13 @@ END PROCEDURE
 
 ---
 
-## 3. 스냅샷 표준 템플릿 (`docs/architecture/slack/handoffs/YYYY-MM-DD.md`)
+## 3. 스냅샷 표준 템플릿 (`docs/architecture/YYYY-MM-DD.md`)
 
 ```markdown
 # Slack 채널 핸드오프 스냅샷 (YYYY-MM-DD)
 
 - **대상 채널**: `#silent-전체` (`구 ID` → `신 ID`)
-- **기준 문서**: `docs/architecture/agent-protocol/README.md`, `docs/architecture/agent-profiles.md`
+- **기준 문서**: `docs/architecture/agent-protocol.md`, `docs/architecture/agent-profiles.md`
 
 ## 1. 확정된 운영 규칙 (유지)
 - ...
@@ -95,3 +95,12 @@ END PROCEDURE
 | --- | --- | --- | --- |
 | ... | ... | ... | ... |
 ```
+## 수정 기록
+
+- 2026-12-21: Slack 워크스페이스를 정리하고 에이전트 5종(Muse_Bot, Pickle_Bot, Cline_Bot, Hermes, Plug and AI) 연동과 비공개 협의 채널 `#pair-muse-pickle`을 만들었다. 협업 프로토콜, 에이전트 프로필, DDNS 뼈대, 방청소 이관 프로토콜을 문서 정본으로 올렸고, 실시간 음성 릴레이 `[VOICE_RELAY]` 왕복 약 31초를 실측했다. 당시 핸드오프 스냅샷 파일은 2026-12-23에 이 요약으로 대체하고 삭제했다.
+
+## 관련 문서
+
+- [agent-protocol.md](agent-protocol.md)
+- [agent-profiles.md](agent-profiles.md)
+- [pickle-constraints.md](pickle-constraints.md)

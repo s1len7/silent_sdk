@@ -64,3 +64,9 @@
 
 - 문서 반영 후 팀원이 읽고, 자기 담당 항목에 차이·추가할 점이 있으면 스레드로 알린다.
 - 변경은 `silent` 승인 후 반영한다. 이 문서와 `AGENTS.md`가 충돌하면 `AGENTS.md`를 따르고 충돌을 보고한다.
+
+## 관련 문서
+
+- [agent-profiles.md](agent-profiles.md)
+- [handoff-protocol.md](handoff-protocol.md)
+- [pickle-constraints.md](pickle-constraints.md)

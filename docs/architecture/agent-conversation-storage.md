@@ -25,3 +25,7 @@
 - Qoder(`~/.qoder/`)와 Devin(`~/.config/devin/`)은 설정과 스킬 폴더만 있고 대화기록 위치는 미확인이다.
 - Freebuff 대화기록 위치는 미확인이다.
 - SQLite 파일은 에이전트가 돌고 있으면 `-wal`, `-shm` 파일이 함께 바뀐다. 복사해서 읽을 때는 세 파일을 같이 복사해야 최신 기록이 보인다.
+
+## 관련 문서
+
+- [agent-workspace-structure.md](agent-workspace-structure.md)

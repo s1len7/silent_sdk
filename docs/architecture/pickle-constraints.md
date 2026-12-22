@@ -58,3 +58,9 @@
 - **GitHub 연동**: 연결된 저장소(`s1len7/silent_sdk`)는 `git`/`gh`로 읽기·푸시·CI 로그 조회가 가능합니다.
 - **대리 결재 한계**: `silent`님이 사전 승인한 건에 대해 Slack 스레드에 `[Pickle] 승인합니다.`로 표시할 수 있으나, `Muse_Bot`의 보안 게이트가 Slack 스레드 메시지를 직접 지시로 인정하지 않는 경우(토큰 등록, `desktop` 실행 등)에는 `Muse` 메인 채팅에서 `silent`님 직접 확인이 필요합니다.
 - **웹 콘솔 대행**: API로 처리하기 어려운 Slack 앱 생성·권한 추가·재설치·아이콘 설정 등은 원격 브라우저로 처리할 수 있습니다.
+
+## 관련 문서
+
+- [agent-protocol.md](agent-protocol.md)
+- [agent-profiles.md](agent-profiles.md)
+- [handoff-protocol.md](handoff-protocol.md)
