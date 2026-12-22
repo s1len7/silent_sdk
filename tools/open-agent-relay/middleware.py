@@ -17,6 +17,7 @@ import sys
 import threading
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 import uuid
 from datetime import datetime, timezone
@@ -93,6 +94,7 @@ class ModelRoute:
     model: str = None
     bridge_url: str = "http://127.0.0.1:7799"
     bridge_api_key: str = None
+    fallback_models: tuple = ()
 
 
 @dataclasses.dataclass(frozen=True)
@@ -252,8 +254,28 @@ def _make_config(raw, generated_token):
                 not isinstance(bridge_api_key, str) or not bridge_api_key
             ):
                 raise ValueError("The freebuff bridge_api_key must be a non-empty string.")
+        elif adapter == "openai_http":
+            if not isinstance(bridge_url, str) or not re.fullmatch(
+                r"https?://[^\s/]+(?::[0-9]{1,5})?(?:/[^\s]*)?", bridge_url
+            ):
+                raise ValueError("The openai_http bridge_url must be a valid HTTP(S) URL.")
+            bridge_url = bridge_url.rstrip("/")
+            if bridge_api_key is not None and (
+                not isinstance(bridge_api_key, str) or not bridge_api_key
+            ):
+                raise ValueError("The openai_http bridge_api_key must be a non-empty string.")
         elif "bridge_url" in route_raw or "bridge_api_key" in route_raw:
-            raise ValueError("Only the freebuff adapter may configure bridge settings.")
+            raise ValueError("Only freebuff and openai_http adapters may configure bridge settings.")
+        fallback_models_raw = route_raw.get("fallback_models", [])
+        if (
+            not isinstance(fallback_models_raw, list)
+            or any(
+                not isinstance(name, str) or not MODEL_NAME_PATTERN.fullmatch(name)
+                for name in fallback_models_raw
+            )
+            or len(fallback_models_raw) != len(set(fallback_models_raw))
+        ):
+            raise ValueError("fallback_models must be a list of unique valid model aliases.")
         models[alias] = ModelRoute(
             adapter,
             str(working_path.resolve()),
@@ -262,6 +284,7 @@ def _make_config(raw, generated_token):
             model=model,
             bridge_url=bridge_url,
             bridge_api_key=bridge_api_key,
+            fallback_models=tuple(fallback_models_raw),
         )
 
     max_concurrent = raw.get("max_concurrent", 1)
@@ -336,7 +359,12 @@ def save_config(path, config):
                             else {}
                         ),
                     }
-                    if route.adapter == "freebuff"
+                    if route.adapter in {"freebuff", "openai_http"}
+                    else {}
+                ),
+                **(
+                    {"fallback_models": list(route.fallback_models)}
+                    if route.fallback_models
                     else {}
                 ),
             }
@@ -1329,6 +1357,91 @@ class FreebuffAdapter(FallbackTracker):
         self.sessions.save(request, chat_id, "".join(answer_parts))
 
 
+class OpenAIHttpAdapter:
+    """Generic OpenAI-compatible HTTP upstream (FreeLLMAPI, Ollama, LiteLLM, vLLM, etc.)."""
+
+    def _resolve_api_key(self, raw_key):
+        if not raw_key:
+            return None
+        if raw_key.startswith("env:"):
+            env_name = raw_key[4:].strip()
+            return os.environ.get(env_name) or None
+        return raw_key
+
+    def _endpoint(self, bridge_url):
+        base = bridge_url.rstrip("/")
+        if base.endswith("/v1/chat/completions"):
+            return base
+        if base.endswith("/v1"):
+            return f"{base}/chat/completions"
+        return f"{base}/v1/chat/completions"
+
+    def _post(self, request, stream, timeout_seconds):
+        payload = {
+            "model": request.route.model or request.model,
+            "messages": request.messages,
+            "stream": stream,
+        }
+        headers = {"Content-Type": "application/json"}
+        api_key = self._resolve_api_key(request.route.bridge_api_key)
+        if api_key:
+            headers["Authorization"] = f"Bearer {api_key}"
+        http_request = urllib.request.Request(
+            self._endpoint(request.route.bridge_url),
+            data=_json_bytes(payload),
+            headers=headers,
+            method="POST",
+        )
+        try:
+            return urllib.request.urlopen(http_request, timeout=timeout_seconds)
+        except urllib.error.HTTPError as error:
+            detail = error.read().decode("utf-8", "replace")[:200]
+            raise RuntimeError(f"Upstream HTTP error {error.code}: {detail}") from error
+        except (urllib.error.URLError, OSError) as error:
+            raise RuntimeError(f"Upstream unreachable: {error}") from error
+
+    def complete(self, request, timeout_seconds):
+        response = self._post(request, False, timeout_seconds)
+        with response:
+            data = json.loads(response.read().decode("utf-8", "replace"))
+        choices = data.get("choices") or []
+        if not choices or not isinstance(choices[0], dict):
+            raise RuntimeError("Upstream returned no choices.")
+        content = (choices[0].get("message") or {}).get("content") or ""
+        if not isinstance(content, str) or not content:
+            raise RuntimeError("Upstream returned no text content.")
+        return content
+
+    def stream(self, request, timeout_seconds):
+        response = self._post(request, True, timeout_seconds)
+        emitted = False
+        deadline = time.time() + timeout_seconds
+        with response:
+            for raw_line in response:
+                if time.time() > deadline:
+                    raise TimeoutError("Upstream exceeded the configured request timeout.")
+                line = raw_line.decode("utf-8", "replace").strip()
+                if not line.startswith("data:"):
+                    continue
+                data = line[5:].strip()
+                if data == "[DONE]":
+                    break
+                try:
+                    chunk = json.loads(data)
+                except json.JSONDecodeError:
+                    continue
+                choices = chunk.get("choices") or []
+                if not choices or not isinstance(choices[0], dict):
+                    continue
+                delta = choices[0].get("delta") or {}
+                content = delta.get("content")
+                if isinstance(content, str) and content:
+                    emitted = True
+                    yield content
+        if not emitted:
+            raise RuntimeError("Upstream returned no text deltas.")
+
+
 def create_server(config, adapters, usage_logger=None):
     try:
         bind_address = ipaddress.ip_address(config.host)
@@ -1410,9 +1523,29 @@ def create_server(config, adapters, usage_logger=None):
                 duration = int((time.monotonic() - started) * 1000) if started else 0
                 usage_logger.record(model, duration, failure.result)
 
+        def _health_payload(self):
+            return {
+                "ok": True,
+                "adapters": sorted(adapters.keys()),
+                "models": {
+                    alias: {
+                        "adapter": route.adapter,
+                        "enabled": route.enabled,
+                        "registered": route.adapter in adapters,
+                        "fallback_models": list(route.fallback_models),
+                    }
+                    for alias, route in sorted(config.models.items())
+                },
+                "max_concurrent": config.max_concurrent,
+            }
+
         def do_GET(self):
             started = time.monotonic()
-            if self.path != "/v1/models":
+            path = urllib.parse.urlsplit(self.path).path
+            if path in {"/health", "/v1/health"}:
+                self._send_json(200, self._health_payload())
+                return
+            if path != "/v1/models":
                 self._fail(RequestFailure(404, "not_found", "Endpoint not found."), started=started)
                 return
             if not self._authorized():
@@ -1506,7 +1639,8 @@ def create_server(config, adapters, usage_logger=None):
         def do_POST(self):
             started = time.monotonic()
             model = "unknown"
-            if self.path != "/v1/chat/completions":
+            path = urllib.parse.urlsplit(self.path).path
+            if path != "/v1/chat/completions":
                 self._fail(RequestFailure(404, "not_found", "Endpoint not found."), started=started)
                 return
             if not self._authorized():
@@ -1551,11 +1685,41 @@ def create_server(config, adapters, usage_logger=None):
                 self._fail(failure, model, started)
 
         def _complete_response(self, adapter, request, started):
-            try:
-                content = adapter.complete(request, config.request_timeout_seconds)
-                if not isinstance(content, str):
-                    raise TypeError("Adapter response must be text.")
-            except Exception as error:
+            candidates = [(request.model, adapter, request)]
+            for fb_alias in request.route.fallback_models:
+                if fb_alias == request.model:
+                    continue
+                fb_route = config.models.get(fb_alias)
+                if fb_route is None or not fb_route.enabled:
+                    continue
+                fb_adapter = adapters.get(fb_route.adapter)
+                if fb_adapter is None or not Path(fb_route.working_directory).is_dir():
+                    continue
+                candidates.append((fb_alias, fb_adapter, ChatRequest(fb_alias, request.messages, fb_route)))
+
+            content = None
+            served_model = request.model
+            served_adapter = adapter
+            served_request = request
+            used_chain_fallback = False
+            last_error = None
+            for idx, (cand_model, cand_adapter, cand_request) in enumerate(candidates):
+                try:
+                    result_text = cand_adapter.complete(cand_request, config.request_timeout_seconds)
+                    if not isinstance(result_text, str):
+                        raise TypeError("Adapter response must be text.")
+                    content = result_text
+                    served_model = cand_model
+                    served_adapter = cand_adapter
+                    served_request = cand_request
+                    used_chain_fallback = idx > 0
+                    break
+                except Exception as error:
+                    last_error = error
+                    continue
+
+            if content is None:
+                _console_print(f"Agent request failed: {type(last_error).__name__}", sys.stderr)
                 self._fail(
                     RequestFailure(502, "agent_error", "The agent request failed.", "agent_failure"),
                     request.model,
@@ -1567,7 +1731,7 @@ def create_server(config, adapters, usage_logger=None):
                 "id": f"chatcmpl-{uuid.uuid4().hex}",
                 "object": "chat.completion",
                 "created": int(time.time()),
-                "model": request.model,
+                "model": served_model,
                 "choices": [
                     {
                         "index": 0,
@@ -1578,12 +1742,9 @@ def create_server(config, adapters, usage_logger=None):
             }
             self._send_json(200, payload)
             if usage_logger is not None:
-                result = (
-                    "success_fallback"
-                    if getattr(adapter, "consume_fallback", lambda _request: False)(request)
-                    else "success"
-                )
-                usage_logger.record(request.model, int((time.monotonic() - started) * 1000), result)
+                adapter_fallback = getattr(served_adapter, "consume_fallback", lambda _request: False)(served_request)
+                result = "success_fallback" if (used_chain_fallback or adapter_fallback) else "success"
+                usage_logger.record(served_model, int((time.monotonic() - started) * 1000), result)
 
         def _stream_response(self, adapter, request, started):
             stream_id = f"chatcmpl-{uuid.uuid4().hex}"
@@ -1609,7 +1770,7 @@ def create_server(config, adapters, usage_logger=None):
 
             try:
                 send_chunk({"role": "assistant"})
-                send_chunk({"reasoning_content": "Junie 작업 중..."})
+                send_chunk({"reasoning_content": f"{request.model} 작업 중..."})
                 stream_events = queue.Queue()
 
                 def produce_stream_events():
@@ -1626,7 +1787,7 @@ def create_server(config, adapters, usage_logger=None):
                     try:
                         event_type, content = stream_events.get(timeout=STREAM_KEEPALIVE_SECONDS)
                     except queue.Empty:
-                        send_chunk({"reasoning_content": "Junie 작업 중..."})
+                        send_chunk({"reasoning_content": f"{request.model} 작업 중..."})
                         continue
                     if event_type == "done":
                         break
@@ -1669,7 +1830,12 @@ def main():
         config_path, config, generated_token = load_config(arguments.config)
         server = create_server(
             config,
-            adapters={"junie": JunieAdapter(), "kilo": KiloAdapter(), "freebuff": FreebuffAdapter()},
+            adapters={
+                "junie": JunieAdapter(),
+                "kilo": KiloAdapter(),
+                "freebuff": FreebuffAdapter(),
+                "openai_http": OpenAIHttpAdapter(),
+            },
             usage_logger=UsageLogger(config.usage_log),
         )
     except (OSError, RuntimeError, ValueError) as error:
