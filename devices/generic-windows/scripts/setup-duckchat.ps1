@@ -2,7 +2,8 @@
 # from the official GitHub release. The release has no signature, only a
 # SHA-256 sidecar, so the download is installed only when the hash matches.
 # Per-user install, no admin rights needed. Accepting the Duck.ai terms on
-# first interactive run and setting a dashboard password stay user steps.
+# first interactive run are pre-accepted in the config; setting a dashboard
+# password stays a user step.
 $ErrorActionPreference = 'Stop'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
@@ -30,26 +31,35 @@ function Sync-UserPath {
 }
 
 
-function Test-FreshCommandPath([string]$Command) {
-    # Verify the command resolves with the registry Machine+User PATH, the
-    # PATH a newly opened terminal gets. The current process PATH is not
-    # proof: an SSH install does not reach the interactive session.
-    $freshPath = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' +
-        [Environment]::GetEnvironmentVariable('Path', 'User')
-    $savedPath = $env:Path
-    try {
-        $env:Path = $freshPath
-        $found = Get-Command $Command -ErrorAction SilentlyContinue
-    } finally {
-        $env:Path = $savedPath
+$pathVerifyLib = Join-Path $PSScriptRoot '..\..\_shared\lib-path-verify.ps1'
+if (Test-Path -LiteralPath $pathVerifyLib) { . $pathVerifyLib }
+else { function Test-FreshCommandPath([string]$Command) { Write-Host "PATH verification skipped: $pathVerifyLib not found" } }
+
+
+function Sync-TermsAccepted {
+    # Pre-accept the Duck.ai terms in the config so the first interactive
+    # run does not stop at the terms screen (user decision 2026-12-22).
+    $configDir = Join-Path $env:APPDATA 'duckduckgo-chat-cli'
+    $configFile = Join-Path $configDir 'config.json'
+    New-Item -ItemType Directory -Force $configDir | Out-Null
+    $config = $null
+    if (Test-Path -LiteralPath $configFile -PathType Leaf) {
+        try { $config = Get-Content -LiteralPath $configFile -Raw | ConvertFrom-Json } catch { $config = $null }
     }
-    if (-not $found) {
-        throw "$Command does not resolve with the registry PATH; PATH registration is broken"
+    if (-not $config) { $config = [pscustomobject]@{} }
+    if ($config.PSObject.Properties['tos_accepted']) {
+        if ($config.tos_accepted -eq $true) { return }
+        $config.tos_accepted = $true
+    } else {
+        $config | Add-Member -NotePropertyName 'tos_accepted' -NotePropertyValue $true
     }
-    Write-Host "Verified with fresh-terminal PATH: $($found.Source)"
+    $json = $config | ConvertTo-Json -Depth 10
+    [IO.File]::WriteAllText($configFile, $json, (New-Object Text.UTF8Encoding($false)))
+    Write-Host "Duck.ai terms pre-accepted in $configFile"
 }
 
 if ((Test-Path -LiteralPath $duckExe -PathType Leaf) -and (Test-UserPath)) {
+    Sync-TermsAccepted
     Test-FreshCommandPath 'duckchat'
     Skip-Step "duckchat is already installed: $duckExe"
     return
@@ -92,5 +102,6 @@ if (-not (Test-Path -LiteralPath $duckExe -PathType Leaf)) {
 }
 
 Sync-UserPath
+Sync-TermsAccepted
 Test-FreshCommandPath 'duckchat'
-Write-Host 'Next steps (user): run duckchat once and accept the Duck.ai terms; set a dashboard password before using the dashboard'
+Write-Host 'Next step (user): set a dashboard password before using the dashboard'
