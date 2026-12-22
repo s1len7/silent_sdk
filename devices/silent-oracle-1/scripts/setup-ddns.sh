@@ -18,7 +18,7 @@ curl -fsS "$(cat "$url_file")" >/dev/null
 EOS
 chmod +x "$script"
 
-if ! crontab -l 2>/dev/null | grep -q 'update-ddns.sh'; then
+if ! grep -q 'update-ddns.sh' <<< "$(crontab -l 2>/dev/null)"; then
   (crontab -l 2>/dev/null; echo "*/10 * * * * $script") | crontab -
   echo "cron registered: every 10 minutes"
 else
