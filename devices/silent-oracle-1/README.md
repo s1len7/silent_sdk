@@ -26,6 +26,17 @@
 ssh -i "$env:USERPROFILE\.ssh\oracle-vm.key" ubuntu@<공인 IP>
 ```
 
+### Caddy
+
+- 오픈소스 웹 서버: [공식 홈페이지](https://caddyserver.com/), [GitHub](https://github.com/caddyserver/caddy)
+
+- Setup: 없음 (2026-12-22 수동 설치, 모듈 미작성)
+- 다시 실행 시: 해당 없음
+- 리버스 프록시로 DDNS 주소 `https://silent-oracle-1.mooo.com/` 접속을 Uptime Kuma `127.0.0.1:3001`로 넘김. Uptime Kuma는 내부에만 묶어 두고 밖에 열리는 것은 Caddy의 80·443뿐
+  - compose 파일: 인스턴스 `~/caddy/compose.yaml`, 설정 `~/caddy/Caddyfile`
+  - HTTPS 인증서는 Caddy가 자동 발급·갱신
+  - Oracle 보안 목록과 VM 방화벽에서 80·443 개방
+
 ### Uptime Kuma
 
 - Setup: 없음 (2026-12-22 수동 설치, 모듈 미작성)
@@ -33,8 +44,7 @@ ssh -i "$env:USERPROFILE\.ssh\oracle-vm.key" ubuntu@<공인 IP>
 - Docker 컨테이너로 실행 중 (재시작 정책 `unless-stopped`, Docker 부팅 자동 시작)
   - compose 파일: 인스턴스 `~/uptime-kuma/compose.yaml`, 데이터 `~/uptime-kuma/data/`
   - 보안상 `127.0.0.1:3001`에만 묶음. 공인 IP로 열려 있지 않음
-  - 접속: DDNS 주소 `https://silent-oracle-1.mooo.com/` (FreeDNS, Caddy 리버스 프록시가 HTTPS 인증서 자동 발급, 2026-12-22 응답 확인)
-  - Caddy: `~/caddy/compose.yaml`, 설정 `~/caddy/Caddyfile`. Oracle 보안 목록과 VM 방화벽에서 80·443 개방
+  - 접속: DDNS 주소 `https://silent-oracle-1.mooo.com/` (FreeDNS, 위 Caddy가 HTTPS로 공개, 2026-12-22 응답 확인)
   - Tailscale에도 `silent-oracle-1`로 가입돼 있음. Serve는 Caddy와 443이 겹쳐 끔
   - 또는 desktop에서 SSH 터널을 열고 브라우저에서 `http://127.0.0.1:3001`
 
