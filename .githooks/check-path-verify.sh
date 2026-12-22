@@ -14,8 +14,8 @@ for f in "$@"; do
     esac
     [ -f "$f" ] || continue
     if grep -q "SetEnvironmentVariable('Path'" "$f" || grep -q 'SetEnvironmentVariable("Path"' "$f"; then
-        if ! grep -q 'Test-FreshCommandPath' "$f"; then
-            echo "setup module changes user PATH without fresh-terminal verification (Test-FreshCommandPath): $f" >&2
+        if ! grep -q 'lib-path-verify' "$f" || ! grep -q "Test-FreshCommandPath '" "$f"; then
+            echo "setup module changes user PATH without fresh-terminal verification (lib-path-verify + Test-FreshCommandPath call): $f" >&2
             fail=1
         fi
     fi
