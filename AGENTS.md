@@ -125,6 +125,7 @@
   2. 재시작은 예약 작업으로만 할 것 (`Start-ScheduledTask`)
   3. 백그라운드 실행은 `conhost.exe --headless`로만 할 것
   4. `-WindowStyle Hidden`만으로는 부족함. 기본 터미널이 Windows Terminal이면 숨김으로 띄워도 창이 생김(2026-12-21 실측). `Start-Process`로 콘솔을 띄우는 코드, 예약 작업 액션이 powershell을 직접 가리키는 코드, `CREATE_NEW_CONSOLE`은 `.githooks/check-headless.sh`가 커밋과 CI에서 막음. 의도된 예외는 해당 줄이나 바로 윗줄에 `headless-ok: <이유>` 주석으로 표시할 것
+- 헤드리스로 상시 도는 서비스나 로그인 예약 작업을 새로 만들 때는 같은 작업에서 `tools/background-tray/tray-config.json` 감시 목록(`services`)에도 추가할 것. 목록에 없으면 죽어도 트레이에 안 보임(2026-12-23 Slack Cline·DuckChat·Relay 브리지 3개 누락 실측). 상시 서비스가 아닌 1회성·주기 실행 작업과 아직 가동하지 않는 브리지는 같은 파일의 `exemptTasks`·`exemptSources`에 이유와 함께 적을 것. `.githooks/check-tray-services.sh`가 커밋과 CI에서 누락을 막음
 - 서브에이전트에게 장비 작업을 맡길 때도 지시에 위 실행 방식을 명시할 것
 - 사용자가 밤에 자리를 비우러 가거나, 자리를 비워 장비를 당분간 제어하지 않는다고 말한 경우에는 창을 띄우고 작업해서 나중에 진행 상황을 확인할 수 있게 할 것
 - 사용자가 돌아온 것을 인지하면 다시 평소 방식으로 전환할 것

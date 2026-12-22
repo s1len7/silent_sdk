@@ -1,6 +1,9 @@
 # Tray indicator for background services started at logon.
 # Hybrid: WMI process events update immediately, polling verifies periodically.
-# Poll interval is configurable in tray-config.json (pollSeconds, 0 disables polling).
+# Watched services and poll interval live in tray-config.json (pollSeconds,
+# 0 disables polling). The config is re-read on every refresh, so adding a
+# service there shows up within one poll interval. A service whose process
+# name is new also needs a tray restart for its WMI event watcher.
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
 Add-Type -AssemblyName System.Management
@@ -9,19 +12,43 @@ $scriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 $configPath = Join-Path $scriptDir 'tray-config.json'
 $lastExit = @{}
 
-$services = @(
+# Fallback used only when tray-config.json is missing or has no services.
+$defaultServices = @(
     @{ Name = 'Freebuff Bridge'; Process = 'node'; Match = 'server.ts'; Port = 7799; Task = 'Freebuff Bridge' },
     @{ Name = 'Open Agent Relay'; Process = 'pythonw'; Match = 'middleware'; Port = 14674; Task = 'Open Agent Relay' },
     @{ Name = 'PhoneBox NAS Tunnel'; Process = 'ssh'; Match = '8770'; Port = 8770; Task = 'PhoneBox NAS Tunnel' },
-    @{ Name = 'Hermes Gateway'; Process = 'python'; Match = 'hermes'; Port = 0; Task = '' }
+    @{ Name = 'Hermes Gateway'; Process = 'python'; Match = 'hermes_cli.main gateway'; Port = 0; Task = '' }
 )
+$script:services = $defaultServices
+
+function Get-TrayConfig {
+    try {
+        return (Get-Content $configPath -Raw -Encoding UTF8 | ConvertFrom-Json)
+    } catch { Write-Verbose $_.Exception.Message }
+    return $null
+}
 
 function Get-PollInterval {
-    try {
-        $cfg = Get-Content $configPath -Raw | ConvertFrom-Json
-        if ($null -ne $cfg.pollSeconds) { return [int]$cfg.pollSeconds }
-    } catch { Write-Verbose $_.Exception.Message }
+    $cfg = Get-TrayConfig
+    if ($null -ne $cfg -and $null -ne $cfg.pollSeconds) { return [int]$cfg.pollSeconds }
     return 60
+}
+
+function Read-ServiceList {
+    $cfg = Get-TrayConfig
+    if ($null -eq $cfg -or $null -eq $cfg.services -or @($cfg.services).Count -eq 0) {
+        $script:services = $defaultServices
+        return
+    }
+    $script:services = @($cfg.services | ForEach-Object {
+        @{
+            Name = [string]$_.name
+            Process = [string]$_.process
+            Match = [string]$_.match
+            Port = if ($null -ne $_.port) { [int]$_.port } else { 0 }
+            Task = [string]$_.task
+        }
+    })
 }
 
 function Test-Port([int]$port) {
@@ -42,7 +69,7 @@ function Format-Uptime($start) {
 
 function Get-ServiceInfo {
     $infos = @()
-    foreach ($s in $services) {
+    foreach ($s in $script:services) {
         $proc = Get-CimInstance Win32_Process -Filter "Name='$($s.Process).exe'" -ErrorAction SilentlyContinue |
             Where-Object { $_.CommandLine -like "*$($s.Match)*" } | Select-Object -First 1
         $alive = [bool]$proc
@@ -78,11 +105,12 @@ $menu = New-Object System.Windows.Forms.ContextMenuStrip
 $icon.ContextMenuStrip = $menu
 
 function Sync-TrayIcon {
+    Read-ServiceList
     $infos = Get-ServiceInfo
     $ok = @($infos | Where-Object { $_.Alive -and $_.PortOk }).Count
-    $text = "Background services $ok/$($services.Count) ok"
+    $text = "Background services $ok/$($script:services.Count) ok"
     $icon.Text = $text
-    $color = if ($ok -eq $services.Count) { [System.Drawing.Color]::LimeGreen }
+    $color = if ($ok -eq $script:services.Count) { [System.Drawing.Color]::LimeGreen }
              elseif ($ok -eq 0) { [System.Drawing.Color]::Red }
              else { [System.Drawing.Color]::Orange }
     $icon.Icon = Get-DotIcon $color
@@ -105,7 +133,9 @@ function Sync-TrayIcon {
     $e.Add_Click({ $icon.Visible = $false; [System.Windows.Forms.Application]::Exit() })
 }
 
-$names = ($services | ForEach-Object { "TargetInstance.Name = '$($_.Process).exe'" }) -join ' OR '
+Read-ServiceList
+$processNames = @($script:services | ForEach-Object { $_.Process } | Select-Object -Unique)
+$names = ($processNames | ForEach-Object { "TargetInstance.Name = '$_.exe'" }) -join ' OR '
 $watchers = @()
 foreach ($evt in '__InstanceCreationEvent', '__InstanceDeletionEvent') {
     $query = "SELECT * FROM $evt WITHIN 2 WHERE TargetInstance ISA 'Win32_Process' AND ($names)"
