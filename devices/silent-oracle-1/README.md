@@ -1,4 +1,4 @@
-# Oracle Cloud VM
+# silent-oracle-1
 
 - 제조사: [오라클(Oracle)](https://www.oracle.com/cloud/)
 - 모델명: Oracle Cloud Infrastructure Always Free 인스턴스
@@ -25,6 +25,30 @@
 ```powershell
 ssh -i "$env:USERPROFILE\.ssh\oracle-vm.key" ubuntu@<공인 IP>
 ```
+
+### Uptime Kuma
+
+- Setup: 없음 (2026-12-22 수동 설치, 모듈 미작성)
+- 다시 실행 시: 해당 없음
+- Docker 컨테이너로 실행 중 (재시작 정책 `unless-stopped`, Docker 부팅 자동 시작)
+  - compose 파일: 인스턴스 `~/uptime-kuma/compose.yaml`, 데이터 `~/uptime-kuma/data/`
+  - 보안상 `127.0.0.1:3001`에만 묶음. 공인 IP로 열려 있지 않음
+  - 접속: DDNS 주소 `https://silent-oracle-1.mooo.com/` (FreeDNS, Caddy 리버스 프록시가 HTTPS 인증서 자동 발급, 2026-12-22 응답 확인)
+  - Caddy: `~/caddy/compose.yaml`, 설정 `~/caddy/Caddyfile`. Oracle 보안 목록과 VM 방화벽에서 80·443 개방
+  - Tailscale에도 `silent-oracle-1`로 가입돼 있음. Serve는 Caddy와 443이 겹쳐 끔
+  - 또는 desktop에서 SSH 터널을 열고 브라우저에서 `http://127.0.0.1:3001`
+
+```powershell
+ssh -i "$env:USERPROFILE\.ssh\oracle-vm.key" -L 3001:127.0.0.1:3001 ubuntu@<공인 IP>
+```
+
+- 목적: 외부에서 집 서비스를 감시하고, 메모리 사용률(설치 직후 약 42%)로 유휴 회수를 막음
+  - 초기 관리자 계정과 감시 대상 등록은 아직 안 함
+
+### 외부 접속 확인
+
+- 2026-12-22 확인: freedns.afraid.org, duckdns.org, noip.com, dynu.com 모두 DNS 조회와 HTTPS 접속 성공
+- DNS 서버를 올릴 경우 공인 DNS를 열어 두면 증폭 공격에 악용될 수 있으므로 허용 범위를 사설 경로로 좁힐 것
 
 - 콘솔: [cloud.oracle.com](https://cloud.oracle.com)에서 테넌시 `silentium`으로 로그인
   - 인스턴스: 메뉴 → 컴퓨트 → 인스턴스
