@@ -14,6 +14,7 @@ dependencies = [
     { name = "pytesseract" },
     { name = "pyyaml" },
     { name = "rapidocr-onnxruntime" },
+    { name = "tqdm" },
 ]
 
 [package.dev-dependencies]
@@ -30,6 +31,7 @@ requires-dist = [
     { name = "pytesseract", specifier = ">=0.3.13" },
     { name = "pyyaml", specifier = ">=6.0" },
     { name = "rapidocr-onnxruntime", specifier = ">=1.2" },
+    { name = "tqdm", specifier = ">=4.66" },
 ]
 
 [package.metadata.requires-dev]

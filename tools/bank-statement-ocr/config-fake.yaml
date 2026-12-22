@@ -22,8 +22,7 @@ columns:
 ocr_engines:
   - rapidocr
   - tesseract
-# 세 번째 모델(EasyOCR korean_g2)은 불일치율이 기준을 넘을 때만 추가한다.
-# 어댑터 자리: src/bank_statement_ocr/ocr/easyocr_adapter.py (현재는 2개 엔진 합의만 지원)
+# 기본 구성은 RapidOCR와 Tesseract 두 엔진을 사용한다.
 
 thresholds:
   tilt_agree_deg: 0.2

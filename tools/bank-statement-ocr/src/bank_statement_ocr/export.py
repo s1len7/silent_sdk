@@ -113,6 +113,7 @@ def export_excel(
         ("행 수", sheet_exec_info.get("row_count", 0)),
         ("OCR 엔진 1", sheet_exec_info.get("ocr_engine_1", "RapidOCR")),
         ("OCR 엔진 2", sheet_exec_info.get("ocr_engine_2", "Tesseract")),
+        ("OCR 엔진 3", sheet_exec_info.get("ocr_engine_3", "미사용")),
         ("자동 입력 건수", sheet_exec_info.get("auto_input_count", 0)),
         ("검수 건수", sheet_exec_info.get("review_count", 0)),
         ("전체 셀 수", sheet_exec_info.get("total_cells", 0)),

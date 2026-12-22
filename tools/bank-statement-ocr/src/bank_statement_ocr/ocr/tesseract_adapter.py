@@ -38,11 +38,14 @@ def _count_text_lines(gray: np.ndarray) -> int:
     dark = (gray < 160).astype(np.uint8)
     row_has_ink = dark.sum(axis=1) > max(2, int(gray.shape[1] * 0.01))
     lines = 0
-    in_line = False
-    for has_ink in row_has_ink:
-        if has_ink and not in_line:
+    last_ink_y: int | None = None
+    merge_gap = max(4, int(gray.shape[0] * 0.08))
+    for y, has_ink in enumerate(row_has_ink):
+        if not has_ink:
+            continue
+        if last_ink_y is None or y - last_ink_y > merge_gap:
             lines += 1
-        in_line = bool(has_ink)
+        last_ink_y = y
     return lines
 
 
@@ -67,9 +70,14 @@ class TesseractAdapter(OCRAdapter):
                 gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
             else:
                 gray = image
-            gray = tight_crop(gray)
+            lines = _count_text_lines(gray)
+            gray = tight_crop(gray, target_height=48 * max(1, lines))
             # Tesseract는 글자 주변 여백을 좋아하므로 흰 테두리를 붙인다.
-            gray = cv2.copyMakeBorder(gray, 12, 12, 16, 16, cv2.BORDER_CONSTANT, value=255)
+            border_y = max(2, round(gray.shape[0] * 0.1))
+            border_x = max(2, round(gray.shape[0] * 0.15))
+            gray = cv2.copyMakeBorder(
+                gray, border_y, border_y, border_x, border_x, cv2.BORDER_CONSTANT, value=255
+            )
             lines = _count_text_lines(gray)
             psm = 6 if (lines >= 2 or cell_type == "text" and lines == 0) else 7
             # Windows 경로는 따옴표를 붙이면 Tesseract가 경로 일부로 읽으므로 공백 없는 경로는 그대로 넘긴다.
