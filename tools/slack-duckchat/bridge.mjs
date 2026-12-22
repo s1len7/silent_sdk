@@ -117,7 +117,7 @@ export function extractDuckChatCliResponse(stdout) {
 }
 
 function replaceMentions(text, resolveName) {
-  return String(text || "").replace(/<@([A-Z0-9]+)>/g, (_, id) => `@${resolveName(id)}`);
+  return String(text || "").replace(/<@([A-Z0-9_]+)>/g, (_, id) => `@${resolveName(id)}`);
 }
 
 export function buildDuckChatPrompt({
@@ -469,7 +469,7 @@ class SlackDuckChatBridge {
     const userIds = new Set([event.user]);
     for (const m of [...channelMessages, ...threadMessages]) {
       if (m.user) userIds.add(m.user);
-      for (const match of String(m.text || "").matchAll(/<@([A-Z0-9]+)>/g)) {
+      for (const match of String(m.text || "").matchAll(/<@([A-Z0-9_]+)>/g)) {
         userIds.add(match[1]);
       }
     }
