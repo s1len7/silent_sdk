@@ -1,0 +1,42 @@
+# 가짜 샘플 검증용 열 스키마 (generate_fake_samples.ps1 기준 6열).
+columns:
+  - name: 거래일자
+    type: date
+    role: date
+  - name: 적요
+    type: text
+    role: description
+  - name: 입금
+    type: money
+    role: deposit
+  - name: 출금
+    type: money
+    role: withdrawal
+  - name: 잔액
+    type: money
+    role: balance
+  - name: 거래점
+    type: text
+    role: text
+
+ocr_engines:
+  - rapidocr
+  - tesseract
+# 세 번째 모델(EasyOCR korean_g2)은 불일치율이 기준을 넘을 때만 추가한다.
+# 어댑터 자리: src/bank_statement_ocr/ocr/easyocr_adapter.py (현재는 2개 엔진 합의만 지원)
+
+thresholds:
+  tilt_agree_deg: 0.2
+  residual_tilt_max_deg: 0.1
+  watermark_dark_loss_max: 0.05
+  empty_ink_ratio: 0.001
+  grid_line_min_ratio: 0.3
+  grid_vertical_min_ratio: 0.6
+
+models:
+  rapidocr:
+    rec_model: models/korean_PP-OCRv5_rec_mobile.onnx
+    rec_keys: models/ppocrv5_korean_dict.txt
+  tesseract:
+    tessdata_dir: models/tessdata
+    lang: kor+eng
