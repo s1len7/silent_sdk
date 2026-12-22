@@ -54,6 +54,23 @@ function Get-Sha256Hex([byte[]]$Bytes) {
     return ([BitConverter]::ToString($sha.ComputeHash($Bytes))).Replace('-', '').ToLower()
 }
 
+function Get-LocalIp {
+    # Default-gateway interface first, then any non-link-local IPv4.
+    try {
+        $cfg = Get-NetIPConfiguration -ErrorAction Stop |
+            Where-Object { $_.IPv4DefaultGateway -and $_.NetAdapter.Status -eq 'Up' } |
+            Select-Object -First 1
+        if ($cfg) { return ($cfg.IPv4Address | Select-Object -First 1).IPAddress }
+    } catch { Write-Verbose "Local IP lookup failed: $_" }
+    try {
+        $addr = [Net.Dns]::GetHostAddresses($env:COMPUTERNAME) |
+            Where-Object { $_.AddressFamily -eq 'InterNetwork' -and $_.IPAddressToString -notlike '169.254.*' } |
+            Select-Object -First 1
+        if ($addr) { return $addr.IPAddressToString }
+    } catch { Write-Verbose "Local IP lookup failed: $_" }
+    return ''
+}
+
 function ConvertTo-LogBundle([string]$SourceDir, [string]$Failed) {
     $code = Get-ReceiptCode
     $stage = Join-Path $env:TEMP "silent-sdk-log-$code"
@@ -71,6 +88,7 @@ function ConvertTo-LogBundle([string]$SourceDir, [string]$Failed) {
             device       = 'generic-windows'
             host         = $env:COMPUTERNAME
             user         = $env:USERNAME
+            local_ip     = Get-LocalIp
             receipt      = $code
             failed_steps = @($Failed -split ',' | Where-Object { $_ })
             created      = (Get-Date).ToString('yyyy-MM-ddTHH:mm:ssK')
@@ -115,8 +133,10 @@ function ConvertTo-LogBundle([string]$SourceDir, [string]$Failed) {
         [IO.File]::WriteAllBytes((Join-Path $script:QueueDir "$code.enc"), $payloadBytes)
         $info = [ordered]@{
             receipt = $code
-            host    = $env:COMPUTERNAME
-            device  = 'generic-windows'
+            host     = $env:COMPUTERNAME
+            user     = $env:USERNAME
+            local_ip = $meta.local_ip
+            device   = 'generic-windows'
             sha256  = Get-Sha256Hex $payloadBytes
             created = $meta.created
         }
@@ -141,6 +161,8 @@ function Send-QueuedLog($InfoFile) {
         -H "X-Log-Code: $($info.receipt)" `
         -H "X-Log-Host: $($info.host)" `
         -H "X-Log-Device: $($info.device)" `
+        -H "X-Log-User: $($info.user)" `
+        -H "X-Log-Local-Ip: $($info.local_ip)" `
         --data-binary "@$payloadFile" $script:LogUrl
     $ok = $false
     if ($LASTEXITCODE -eq 0 -and $status -eq '200' -and (Test-Path $respFile)) {
