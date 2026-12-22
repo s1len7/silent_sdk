@@ -253,6 +253,7 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
   - 설정: `.env`의 `VAULTWARDEN_URL`을 실제 HTTPS 주소로 바꿈. 예시 형식은 [.env.example](.env.example) 참고. `.env`는 Git에서 무시됨
   - 옛 npm 설치(`%APPDATA%\npm\bw.cmd`)가 사용자 PATH에서 `~/.local/bin`보다 앞에 있으면 네이티브 `bw.exe`를 가리므로 경고만 하고 지우지는 않음. 제거는 `npm uninstall -g @bitwarden/cli`
   - 금고 로그인/잠금 해제는 필요할 때 직접 `bw login` / `bw unlock`으로 진행. 마스터 암호와 세션 키는 설정 파일이나 로그에 저장하지 않음
+  - 비밀값 저장 형식: 각 값을 별도 Vaultwarden 항목에 두고, 항목 이름과 사용자 이름은 키 이름으로, 비밀번호 필드는 값으로 설정. 스크립트는 `BW_SESSION` 또는 `tools/bw-session`의 DPAPI 세션을 사용
   - 업데이트: `~/.local/bin/bw.exe`를 지우고 이 단계를 다시 실행
 
 ### Bitwarden 데스크톱 앱
@@ -288,9 +289,9 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
 ### OpenCode
 
 - Setup: [../generic-windows/scripts/setup-opencode.ps1](../generic-windows/scripts/setup-opencode.ps1) (Windows 공통 스크립트, 공식 독립 실행 파일 zip으로 OpenCode v2를 `~/.opencode/bin`에 설치, 기본 모델 `opencode/deepseek-v4.1-flash-free`, 실패 시 `opencode-runtime-fallback` 플러그인으로 `opencode/mimo-v2.6-flash-free` → `opencode/nemotron-3.5-super-vl-free` 순으로 전환. Node.js 불필요)
-  - 다시 실행 시: v2 실행 파일과 PATH 등록이 있고, `~\.config\opencode\opencode.json`의 기본 모델과 플러그인, `~\.config\opencode\opencode-fallback.json`의 대체 모델이 모두 같고, `.env`에 키가 있으면 Gemini 키가 사용자 환경 변수에 등록돼 있을 때 건너뜀. CLI만 설치돼 있으면 설정만 적용
+  - 다시 실행 시: v2 실행 파일과 PATH 등록이 있고, `~\.config\opencode\opencode.json`의 기본 모델과 플러그인, `~\.config\opencode\opencode-fallback.json`의 대체 모델이 모두 같고, Vaultwarden에 `GEMINI_API_KEY`가 있으면 사용자 환경 변수 값도 같을 때 건너뜀. 항목이 없으면 Gemini 키 확인은 건너뜀
 - 텔레메트리: CLI에 제품 텔레메트리가 없어 끌 것이 없음. 세션 공유(`/share`)는 직접 실행할 때만 동작
-- 설정: `.env`의 `GEMINI_API_KEY` ([.env.example](.env.example) 참고, 비우면 Gemini 연결 없이 설치만 함), `opencode run -m google/gemini-3.6-flash "..."`로 사용 (`gemini-3.8-flash`는 첫 응답까지 1~3분 걸려 대체 모델 플러그인의 30초 제한에 중단됨)
+- 설정: Vaultwarden 항목 `GEMINI_API_KEY` (Bitwarden CLI나 잠금 해제된 세션이 없거나 항목이 비어 있으면 경고 후 Gemini 연결만 생략하고 무료 모델은 계속 설정), `opencode run -m google/gemini-3.6-flash "..."`로 사용 (`gemini-3.8-flash`는 첫 응답까지 1~3분 걸려 대체 모델 플러그인의 30초 제한에 중단됨)
 - 무료 `opencode/` 모델은 로그인 없이 사용 가능
 - 설정 파일의 다른 항목은 그대로 둠
 - 업데이트: 모듈 재실행 시 v2가 이미 있으면 건너뜀. 최신으로 올리려면 `~/.opencode/bin/opencode.exe`를 지우고 모듈 재실행
@@ -413,12 +414,12 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
 - Setup: [scripts/setup-openclaw-remote.ps1](scripts/setup-openclaw-remote.ps1) (이 PC에는 Gateway·OpenClaw CLI를 설치하지 않음, 공식 GitHub 릴리스([openclaw-windows-node](https://github.com/openclaw/openclaw-windows-node))의 per-user EXE 설치, NAS의 원격 Gateway에 연결, 로컬 Gateway 자동 복구 끄기, 트레이 앱의 페어링 요청(operator, node)을 Gateway 장비에서 ssh로 승인)
   - 다시 실행 시: 트레이 앱이 있고, 원격 Gateway 연결이 활성 연결이고 token이 같고, 앱 설정의 Gateway 주소가 같고 로컬 자동 복구가 꺼져 있고, 그 연결의 기기가 Gateway에 operator·node로 페어링돼 있으면 건너뜀
 - Gateway는 NAS(ds218plus)에서 실행됨 ([compose](../ds218plus/projects/openclaw/compose.yaml)). desktop 전체 Setup의 OpenClaw 단계는 이 원격 연결 하나뿐임
-- 설정: `.env`의 `OPENCLAW_GATEWAY_URL`(NAS 내부망 주소 `ws://silent-nas.local:18789`, desktop은 집 내부망에서만 연결), `OPENCLAW_GATEWAY_TOKEN`, `OPENCLAW_GATEWAY_SSH`, `OPENCLAW_GATEWAY_SSH_COMMAND`(NAS는 컨테이너 안 CLI를 부르도록 `docker exec openclaw openclaw`) ([.env.example](.env.example) 참고, 앞의 셋 중 하나라도 비우면 건너뜀)
+- 설정: Vaultwarden 항목 `OPENCLAW_GATEWAY_URL`(NAS 내부망 주소 `ws://silent-nas.local:18789`, desktop은 집 내부망에서만 연결), `OPENCLAW_GATEWAY_TOKEN`, `OPENCLAW_GATEWAY_SSH` (필수), `OPENCLAW_GATEWAY_SSH_COMMAND` (선택; 없으면 `openclaw`, NAS는 `docker exec openclaw openclaw`). Bitwarden CLI나 잠금 해제된 세션이 없거나 필수 항목이 비어 있으면 경고 후 건너뜀
 - Gateway 장비에 비밀번호 없이(ssh 키로) ssh 접속이 돼야 함 (Setup 중 페어링 승인에만 사용). 승인이 안 되면 NAS에서 `docker exec openclaw openclaw devices list`와 `docker exec openclaw openclaw nodes list`로 대기 요청을 확인해 직접 승인할 것
 - 텔레메트리: 익명 기능 통계는 기본 꺼짐(opt-in)이라 끌 것이 없음. 일일 업데이트 확인 요청은 기본으로 나감
 - 로컬 Gateway용 스크립트([scripts/setup-openclaw-gateway.ps1](scripts/setup-openclaw-gateway.ps1), [scripts/setup-openclaw-companion.ps1](scripts/setup-openclaw-companion.ps1))는 전체 Setup에서 실행하지 않음. 삭제 여부는 정해지지 않아 파일만 남겨 둠
   - `setup-openclaw-gateway.ps1`을 직접 실행하면 공식 설치 스크립트(`https://openclaw.ai/install.ps1`, `-NoOnboard`)로 Node.js(없을 때)와 OpenClaw CLI를 설치한 뒤 onboard·모델·키·Tailscale Serve를 설정함
-  - 다시 실행 시: `openclaw` 명령, Gateway 예약 작업과 loopback 설정, 기본 모델과 fallback, `.env` 키 저장, Tailscale Serve, chat completions 엔드포인트가 모두 갖춰져 있으면 건너뜀. 빠진 부분만 처리
+  - 다시 실행 시: `openclaw` 명령, Gateway 예약 작업과 loopback 설정, 기본 모델과 fallback, Vaultwarden에 있는 OpenRouter·Gemini 키 설정, Tailscale Serve, chat completions 엔드포인트가 모두 갖춰져 있으면 건너뜀. 키 항목을 읽지 못하면 해당 제공자 인증만 생략하고 무료 모델 설정은 계속함
 
 
 ### Claude Code
@@ -630,7 +631,7 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
 <!-- ### Codyssey 프록시 -->
 <!--  -->
 <!-- - Setup: [scripts/setup-codyssey-proxy.ps1](scripts/setup-codyssey-proxy.ps1) (Codyssey 게이트웨이 앞단의 통합 프록시, `~/.codyssey-proxy/`에 설치) -->
-<!--   - `devices/desktop/.env`의 `CODYSSEY_OPENAI_API_KEY`가 비어 있으면 건너뜀 (Anthropic 키는 proxy에서 사용하지 않음) -->
+<!--   - Vaultwarden의 `CODYSSEY_OPENAI_API_KEY` 항목이 없거나 비어 있으면 건너뜀 (Anthropic 키는 proxy에서 사용하지 않음) -->
 <!--   - Python이 없으면 건너뜀 (setup-python 먼저 실행) -->
 <!--   - `tools/codyssey-proxy`를 pip으로 editable 설치, `~/.codyssey-proxy/.env` 작성, 자동 시작(Startup 폴더) 등록, 프록시 즉시 실행 -->
 <!--   - `~/.claude/settings.json`의 `env`를 프록시 주소(`http://localhost:8082`)와 모델명으로 갱신 -->
@@ -751,7 +752,7 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
 
 - Setup: [scripts/notify-telegram.ps1](scripts/notify-telegram.ps1) (알림 전용 봇으로 메시지 전송, 설치 없이 바로 실행)
   - 메시지 형식: `[<호스트>][<에이전트>] <내용>` (4096자를 넘으면 자름)
-  - 설정: `devices/desktop/.env`의 `TELEGRAM_NOTIFY_BOT_TOKEN`, `TELEGRAM_NOTIFY_CHAT_ID` (CHAT_ID가 비면 `TELEGRAM_ALLOW_FROM`을 씀)
+  - 설정: Vaultwarden 항목 `TELEGRAM_NOTIFY_BOT_TOKEN`, `TELEGRAM_NOTIFY_CHAT_ID` (항목 이름과 사용자 이름은 키, 비밀번호 칸에 값). `bw` CLI와 DPAPI 보관 세션(`tools/bw-session`)으로 읽음. CLI가 없거나 볼트가 잠겨 있으면 경고만 남기고 건너뜀
   - 알림 봇은 발신 전용이므로 이 토큰으로 `getUpdates`를 호출하지 말 것 (폴러를 띄우면 409 충돌)
   - 전송에 실패해도 경고만 남기고 종료 코드 0을 돌려줌 (알림이 작업을 막지 않게)
   - 다시 실행 시: 해당 없음 (보낼 때마다 실행)
@@ -764,5 +765,5 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
 
 - `~\.ssh\` (`C:\Users\<사용자>\.ssh\`): 장비 접속용 ssh 키(`id_rsa`, `id_rsa.pub`, `id_rsa.putty.pub`, `id_rsa.ppk`), 장비별 접속 설정(`config`), 장비 서버 키 목록(`known_hosts`)
   - 개인 키가 들어 있으므로 암호화된 위치에만 백업하고, 이 저장소에는 올리지 말 것
-- `devices\desktop\.env` (전체 Setup 기준 `C:\silent_sdk\devices\desktop\.env`): OpenRouter·Gemini API 키, 원격 OpenClaw Gateway 주소·token·ssh 대상, Vaultwarden 주소 ([.env.example](.env.example) 참고)
+- `devices\desktop\.env` (전체 Setup 기준 `C:\silent_sdk\devices\desktop\.env`): Vaultwarden 서버 주소 `VAULTWARDEN_URL` ([.env.example](.env.example) 참고). API 키와 원격 OpenClaw Gateway 설정은 Vaultwarden 항목으로 관리
   - git에 올라가지 않으므로 직접 백업하고, 위와 같이 암호화된 위치에만 둘 것

@@ -1,7 +1,6 @@
 # Setup a local OpenClaw Gateway (loopback, token auth, Tailscale Serve for phones) with free models and automatic fallbacks. Run as admin.
 # Official installer script (installs Node.js when missing, then the OpenClaw CLI; -NoOnboard) -> onboard (Gateway as the "OpenClaw Gateway" scheduled task)
-# -> default model and fallbacks -> OpenRouter API key from devices/desktop/.env (OPENROUTER_API_KEY; skipped when empty)
-# -> Gemini API key from the same .env (GEMINI_API_KEY; skipped when empty)
+# -> default model and fallbacks -> optional OpenRouter and Gemini API keys from Vaultwarden
 # -> Tailscale Serve for the phone apps (only when Tailscale is logged in with HTTPS certificates enabled).
 # Docs: https://docs.openclaw.ai/install
 
@@ -12,21 +11,23 @@ $ErrorActionPreference = 'Stop'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
 $logDir = if ($env:SILENT_SDK_LOG_DIR) { $env:SILENT_SDK_LOG_DIR } else { $env:TEMP }
-$envFile = Join-Path (Split-Path $PSScriptRoot) '.env'
 $taskName = 'OpenClaw Gateway'
 . (Join-Path $PSScriptRoot 'lib-agent-rules.ps1')
 
-# Read KEY=VALUE lines from .env (comments and blank lines ignored, optional quotes removed)
-$values = @{}
-if (Test-Path $envFile) {
-    foreach ($line in Get-Content $envFile) {
-        if ($line -match '^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*?)\s*$') {
-            $values[$Matches[1]] = $Matches[2].Trim('"', "'")
-        }
-    }
+$repoRoot = Split-Path (Split-Path (Split-Path $PSScriptRoot))
+. (Join-Path $repoRoot 'tools\bw-session\bw-session.ps1')
+$bwSession = $env:BW_SESSION
+if (-not $bwSession) { $bwSession = Read-BwSession }
+$apiKey = $null
+$geminiKey = $null
+if ($bwSession -and (Test-BwSession $bwSession)) {
+    $apiKey = Get-BwValue 'OPENROUTER_API_KEY' $bwSession
+    $geminiKey = Get-BwValue 'GEMINI_API_KEY' $bwSession
+    if (-not $apiKey) { Write-Warning 'Vaultwarden item OPENROUTER_API_KEY is missing or empty; OpenRouter authentication skipped.' }
+    if (-not $geminiKey) { Write-Warning 'Vaultwarden item GEMINI_API_KEY is missing or empty; Gemini authentication skipped.' }
+} else {
+    Write-Warning 'Bitwarden CLI is unavailable or the vault is locked; optional provider authentication skipped.'
 }
-$apiKey = $values['OPENROUTER_API_KEY']
-$geminiKey = $values['GEMINI_API_KEY']
 
 # Models tried in order when one hits its free quota (429) or is overloaded: the first is the default, the rest are fallbacks.
 # OpenRouter free models share 50 requests/day; Gemini free quotas are per model, so each Gemini model adds its own.
@@ -78,7 +79,7 @@ function Test-Model {
     ((Get-OpenClawConfig agents.defaults.model.primary) -eq (Get-StoredModel $model)) -and
         (($storedFallbacks -join ',') -eq (($fallbacks | ForEach-Object { Get-StoredModel $_ }) -join ','))
 }
-# True when the provider's key is empty in .env (nothing to save) or a profile is already saved for it
+# True when the provider's Vaultwarden item is empty (nothing to save) or a profile is already saved for it
 function Test-Key($provider, $key) {
     if (-not $key) { return $true }
     try { (Invoke-OpenClaw -Arguments models auth list --provider $provider --json) -join '' -match "`"${provider}:" } catch { $false }
@@ -160,17 +161,13 @@ if (-not (Test-Model)) {
 }
 
 # 2. OpenRouter API key
-if (-not $apiKey) {
-    Write-Host "[4/7] OPENROUTER_API_KEY is empty in $envFile. Add the key and run this step again."
-} elseif (-not (Test-Key openrouter $apiKey)) {
+if ($apiKey -and -not (Test-Key openrouter $apiKey)) {
     Write-Host '[4/7] Saving the OpenRouter API key'
     Save-ApiKey openrouter $apiKey
 }
 
 # 2. Gemini API key: needed by the google/* default model and fallbacks set in step 3
-if (-not $geminiKey) {
-    Write-Host "[5/7] GEMINI_API_KEY is empty in $envFile. Add the key and run this step again to use Gemini."
-} elseif (-not (Test-Key google $geminiKey)) {
+if ($geminiKey -and -not (Test-Key google $geminiKey)) {
     Write-Host '[5/7] Saving the Gemini API key'
     Save-ApiKey google $geminiKey
     # The running Gateway only picks up new provider settings after a restart

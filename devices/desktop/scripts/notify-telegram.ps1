@@ -1,6 +1,10 @@
 # Send a Telegram notification through the notify-only bot.
-# Config in devices/desktop/.env: TELEGRAM_NOTIFY_BOT_TOKEN and TELEGRAM_NOTIFY_CHAT_ID
-# (falls back to TELEGRAM_ALLOW_FROM when the chat id is empty).
+# Secrets live in Vaultwarden, one item per key: the item name and username
+# are the key (TELEGRAM_NOTIFY_BOT_TOKEN, TELEGRAM_NOTIFY_CHAT_ID) and the
+# password field holds the value. Read with the bw CLI; the session key
+# comes from BW_SESSION or the DPAPI store in tools/bw-session, so no
+# master password prompt happens here. A locked vault only skips the
+# notification with a warning. A missing bw CLI has the same effect.
 # The bot only sends: never call getUpdates with this token (a poller causes 409 conflicts).
 # Usage: .\notify-telegram.ps1 -Text "setup finished" [-Agent opencode] [-HostName <host>]
 #   .\notify-telegram.ps1 "setup finished" opencode
@@ -17,27 +21,27 @@ param(
 $ErrorActionPreference = 'Stop'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
-$envFile = Join-Path (Split-Path $PSScriptRoot) '.env'
+# Load Read-BwSession and the bw path resolution from tools/bw-session
+$repoRoot = Split-Path (Split-Path (Split-Path $PSScriptRoot))
+. (Join-Path $repoRoot 'tools\bw-session\bw-session.ps1')
 
-# Read KEY=VALUE lines from .env (comments and blank lines ignored, optional quotes removed)
-$values = @{}
-if (Test-Path $envFile) {
-    foreach ($line in Get-Content $envFile) {
-        if ($line -match '^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*?)\s*$') {
-            $values[$Matches[1]] = $Matches[2].Trim('"', "'")
-        }
-    }
+$session = $env:BW_SESSION
+if (-not $session) { $session = Read-BwSession }
+if (-not $session -or -not (Test-BwSession $session)) {
+    Write-Warning 'Bitwarden CLI is unavailable or the vault is locked, notification skipped. Run Unlock-BwVault from tools/bw-session first'
+    return
 }
-$token = $values['TELEGRAM_NOTIFY_BOT_TOKEN']
-$chatId = $values['TELEGRAM_NOTIFY_CHAT_ID']
-if (-not $chatId) { $chatId = $values['TELEGRAM_ALLOW_FROM'] }
+
+$token = Get-BwValue 'TELEGRAM_NOTIFY_BOT_TOKEN' $session
+$chatId = Get-BwValue 'TELEGRAM_NOTIFY_CHAT_ID' $session
+if (-not $chatId) { $chatId = Get-BwValue 'TELEGRAM_ALLOW_FROM' $session }
 
 if (-not $token -or -not $chatId) {
-    Write-Warning "TELEGRAM_NOTIFY_BOT_TOKEN or TELEGRAM_NOTIFY_CHAT_ID is empty in $envFile, notification skipped"
+    Write-Warning 'TELEGRAM_NOTIFY_BOT_TOKEN or TELEGRAM_NOTIFY_CHAT_ID item is missing or empty in Vaultwarden, notification skipped'
     return
 }
 if ($chatId -notmatch '^-?\d+$') {
-    Write-Warning "TELEGRAM_NOTIFY_CHAT_ID must be a number, notification skipped"
+    Write-Warning 'TELEGRAM_NOTIFY_CHAT_ID must be a number, notification skipped'
     return
 }
 

@@ -1,5 +1,5 @@
 # Install and run the Claude Code proxy (unified Anthropic + OpenAI proxy to the Codyssey gateway).
-# Reads CODYSSEY_OPENAI_API_KEY from devices/desktop/.env (skipped when empty).
+# Reads CODYSSEY_OPENAI_API_KEY from a Vaultwarden item (skipped when unavailable).
 # Installs the codyssey-proxy tool (pip, editable from the repo), writes ~/.codyssey-proxy/.env,
 # registers an auto-start entry, and points Claude Code (~/.claude/settings.json) at the proxy.
 # Claude Code must be installed (~/.claude exists) for the settings update; proxy still installs otherwise.
@@ -8,19 +8,20 @@ $ErrorActionPreference = 'Stop'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..')).Path
-$envFile = Join-Path (Split-Path $PSScriptRoot) '.env'
-$values = @{}
-if (Test-Path $envFile) {
-    foreach ($line in Get-Content $envFile) {
-        if ($line -match '^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*?)\s*$') {
-            $values[$Matches[1]] = $Matches[2].Trim('"', "'")
-        }
-    }
+$repoRoot = $repo
+. (Join-Path $repoRoot 'tools\bw-session\bw-session.ps1')
+$session = $env:BW_SESSION
+if (-not $session) { $session = Read-BwSession }
+if (-not $session -or -not (Test-BwSession $session)) {
+    Write-Warning 'Bitwarden CLI is unavailable or the vault is locked; Codyssey proxy skipped.'
+    $global:SetupStepSkipped = $true
+    return
 }
-$openaiKey = $values['CODYSSEY_OPENAI_API_KEY']
+
+$openaiKey = Get-BwValue 'CODYSSEY_OPENAI_API_KEY' $session
 
 if (-not $openaiKey) {
-    Write-Host "CODYSSEY_OPENAI_API_KEY is empty in $envFile, skipped. Add it and run again."
+    Write-Warning 'Vaultwarden item CODYSSEY_OPENAI_API_KEY is missing or empty; Codyssey proxy skipped.'
     $global:SetupStepSkipped = $true
     return
 }
