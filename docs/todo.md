@@ -12,8 +12,7 @@ silent_sdk 개선 작업 목록입니다. 끝나면 항목을 지웁니다.
 
 ## AI 에이전트 연동
 
-- `desktop` Claude Code 3개 프로필 간편 전환 구성: 아래 3가지 유즈케이스를 서로 충돌 없이 한 줄 명령으로 오갈 수 있어야 한다.
-  1. **순정 Anthropic 계정**: `ANTHROPIC_BASE_URL` / `ANTHROPIC_AUTH_TOKEN` / `ANTHROPIC_API_KEY` / `CLAUDE_CODE_AUTO_MODE_SERVER` 미설정
-  2. **FreeLLMAPI**: `ANTHROPIC_BASE_URL`(루트 origin, `/v1` 제외 — 데스크톱 앱 `http://127.0.0.1:31415` 또는 서버 `http://localhost:3001`), `ANTHROPIC_AUTH_TOKEN`(통합 키 — `ANTHROPIC_API_KEY` 설정 금지), `CLAUDE_CODE_AUTO_MODE_SERVER=0`, Keys → Anthropic 탭 매핑(`default`/`opus`/`sonnet`/`haiku`) 확인
-  3. **Codyssey**: 기존 `setup-codyssey-claude.ps1` 설정(`https://copa.codyssey.kr`, `ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL`, `ANTHROPIC_SMALL_FAST_MODEL`)
-  - **전환 설계안(권장)**: `settings.json`을 매번 덮어쓰면 `ANTHROPIC_API_KEY` 잔존 충돌이 나므로, `CLAUDE_CONFIG_DIR`을 프로필별로 분리(`~/.claude`, `~/.claude-free`, `~/.claude-codyssey`)하고 PowerShell 래퍼 함수(`claude-official`, `claude-free`, `claude-codyssey`)로 실행해 필요 시 동시 실행까지 가능하게 한다.
+- `desktop` Claude Code 2개 프로필 전환 구성 (**`FreeLLMAPI` ↔ `Codyssey`**, 순정 Anthropic 구독은 범위 제외):
+  1. **FreeLLMAPI**: `ANTHROPIC_BASE_URL`(루트 origin, `/v1` 제외 — 데스크톱 앱 `http://127.0.0.1:31415` 또는 서버 `http://localhost:3001`), `ANTHROPIC_AUTH_TOKEN`(통합 키 — `ANTHROPIC_API_KEY` 설정 금지), `CLAUDE_CODE_AUTO_MODE_SERVER=0`, Keys → Anthropic 탭 매핑(`default`/`opus`/`sonnet`/`haiku`) 확인
+  2. **Codyssey**: 기존 `setup-codyssey-claude.ps1` 설정(`https://copa.codyssey.kr`, `ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL`, `ANTHROPIC_SMALL_FAST_MODEL`)
+  - **전환 방식**: `~/.claude/settings.json`은 1개만 공유(`env` 블록에서 URL·키 제거)하고 PowerShell 래퍼(`claude-free`, `claude-codyssey`)가 실행 시 필요한 환경변수만 세팅·반대쪽 변수는 `Remove-Item Env:...`로 제거해 충돌 없이 오간다.
