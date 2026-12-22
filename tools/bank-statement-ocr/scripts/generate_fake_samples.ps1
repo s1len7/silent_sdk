@@ -93,13 +93,12 @@ foreach ($res in $resolutions) {
 }
 New-Item -ItemType Directory -Path $answerRoot -Force | Out-Null
 
-function Generate-Page {
+function New-Page {
     param(
         [string]$OutputPath,
         [hashtable]$Page,
         [int]$Width,
-        [int]$Height,
-        [int]$Dpi
+        [int]$Height
     )
 
     $bmp = New-Object System.Drawing.Bitmap($Width, $Height)
@@ -114,7 +113,6 @@ function Generate-Page {
     $fontTableCell = New-Object System.Drawing.Font("맑은 고딕", [float](18 * $scale), [System.Drawing.FontStyle]::Regular)
 
     $brushBlack = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::Black)
-    $brushGray = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(150, 150, 150))
     $penBlack = New-Object System.Drawing.Pen([System.Drawing.Color]::Black, [float](2 * $scale))
     $penGray = New-Object System.Drawing.Pen([System.Drawing.Color]::FromArgb(80, 80, 80), [float](1.6 * $scale))
 
@@ -298,7 +296,7 @@ foreach ($pg in $pages) {
     $res = $resolutions[0]
     $pageNum = $pg.page.ToString("D4")
     $outPath = Join-Path $outputRoot "$($res.name)\$accountFolder\$accountFolder-$pageNum.jpg"
-    Generate-Page -OutputPath $outPath -Page $pg -Width $res.width -Height $res.height -Dpi $res.dpi
+    New-Page -OutputPath $outPath -Page $pg -Width $res.width -Height $res.height
     Write-Host "생성: $outPath"
 
     $pageAnswerRows = @()

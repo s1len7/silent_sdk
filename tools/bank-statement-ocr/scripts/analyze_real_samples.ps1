@@ -3,7 +3,7 @@ Add-Type -AssemblyName System.Drawing
 
 $base = "C:\Users\<user>\silent_sdk\tmp\real_200dpi"
 
-function Load-Bitmap {
+function Import-Bitmap {
     param([string]$Path)
     return [System.Drawing.Image]::FromFile($Path)
 }
@@ -22,7 +22,7 @@ function Get-DarkPixelRatio {
     return [double]$dark / $total
 }
 
-function Detect-GridLines {
+function Find-GridLine {
     param([System.Drawing.Bitmap]$Bmp, [int]$Threshold = 100)
     $width = $Bmp.Width
     $height = $Bmp.Height
@@ -57,7 +57,7 @@ function Detect-GridLines {
     return @{ colCount = $gridCols.Count; rowCount = $gridRows.Count }
 }
 
-function Estimate-Tilt {
+function Measure-Tilt {
     param([System.Drawing.Bitmap]$Bmp, [int]$Threshold = 100)
     $width = $Bmp.Width
     $height = $Bmp.Height
@@ -102,10 +102,10 @@ foreach ($folder in $folders) {
     $files = Get-ChildItem $folder.FullName -Filter *.jpg | Sort-Object Name
     foreach ($file in $files) {
         try {
-            $bmp = Load-Bitmap $file.FullName
+            $bmp = Import-Bitmap $file.FullName
             $darkRatio = Get-DarkPixelRatio $bmp
-            $grid = Detect-GridLines $bmp
-            $tilt = Estimate-Tilt $bmp
+            $grid = Find-GridLine $bmp
+            $tilt = Measure-Tilt $bmp
             
             Write-Host ("  {0}: {1}x{2}, darkRatio={3:P2}, gridCols={4}, gridRows={5}, tilt={6} deg" -f `
                 $file.Name, $bmp.Width, $bmp.Height, $darkRatio, $grid.colCount, $grid.rowCount, $tilt.angle)
