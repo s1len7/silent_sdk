@@ -110,7 +110,7 @@ export function extractRunResultText(ndjsonOutput) {
 
 export function replaceUserMentions(text, resolveName) {
   if (!text) return "";
-  return String(text).replace(/<@([A-Z0-9]+)>/g, (_, uid) => `@${resolveName(uid)}`);
+  return String(text).replace(/<@([A-Z0-9_]+)>/g, (_, uid) => `@${resolveName(uid)}`);
 }
 
 export function buildClinePrompt({
@@ -335,6 +335,7 @@ class SlackBridge {
           cmd = process.execPath;
           cmdArgs = [clineBin, ...args];
         } else {
+          this.log("Warning: Windows cline bin not found; falling back to cline.cmd via shell");
           cmd = "cline.cmd";
           cmdArgs = args;
           useShell = true;
@@ -350,6 +351,23 @@ class SlackBridge {
 
       let stdout = "";
       let stderr = "";
+      let settled = false;
+      const killTimer =
+        this.timeoutSec > 0
+          ? setTimeout(() => {
+              if (settled) return;
+              settled = true;
+              try {
+                child.kill();
+              } catch {}
+              reject(new Error(`cline bridge watchdog timed out after ${this.timeoutSec + 30}s`));
+            }, (this.timeoutSec + 30) * 1000)
+          : null;
+
+      const clearWatchdog = () => {
+        if (killTimer) clearTimeout(killTimer);
+      };
+
       child.stdout.on("data", (chunk) => {
         stdout += chunk.toString("utf8");
       });
@@ -357,9 +375,15 @@ class SlackBridge {
         stderr += chunk.toString("utf8");
       });
       child.on("error", (err) => {
+        if (settled) return;
+        settled = true;
+        clearWatchdog();
         reject(err);
       });
       child.on("close", (code) => {
+        if (settled) return;
+        settled = true;
+        clearWatchdog();
         const text = extractRunResultText(stdout);
         if (text) {
           resolve(text);
@@ -375,7 +399,13 @@ class SlackBridge {
       child.stdin.on("error", (err) => {
         this.log(`cline stdin error: ${err.message}`);
       });
-      child.stdin.end(prompt, "utf8");
+      if (child.stdin && !child.stdin.destroyed && child.stdin.writable) {
+        try {
+          child.stdin.end(prompt, "utf8");
+        } catch (err) {
+          this.log(`cline stdin end failed: ${err.message}`);
+        }
+      }
     });
   }
 
@@ -419,11 +449,11 @@ class SlackBridge {
       if (event.user) uids.add(event.user);
       for (const m of [...channelMessages, ...threadMessages]) {
         if (m.user) uids.add(m.user);
-        for (const match of String(m.text || "").matchAll(/<@([A-Z0-9]+)>/g)) {
+        for (const match of String(m.text || "").matchAll(/<@([A-Z0-9_]+)>/g)) {
           uids.add(match[1]);
         }
       }
-      for (const match of String(event.text || "").matchAll(/<@([A-Z0-9]+)>/g)) {
+      for (const match of String(event.text || "").matchAll(/<@([A-Z0-9_]+)>/g)) {
         uids.add(match[1]);
       }
       await Promise.all([...uids].map((u) => this.resolveUserName(u)));
