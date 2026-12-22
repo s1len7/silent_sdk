@@ -16,9 +16,11 @@ if command -v pveversion >/dev/null; then
     exit 1
 fi
 
-# 설치돼 있고 실행 중이면 건너뜀
-if pkgs_installed avahi-daemon && systemctl is-active --quiet avahi-daemon; then
-    skip_done "Avahi is already running ($(hostname).local)"
+# 설치돼 있고 실행·부팅 자동 시작 중이면 건너뜀
+if pkgs_installed avahi-daemon \
+    && systemctl is-active --quiet avahi-daemon \
+    && systemctl is-enabled --quiet avahi-daemon; then
+    skip_done "Avahi is already running and enabled ($(hostname).local)"
 fi
 
 if ! pkgs_installed avahi-daemon; then

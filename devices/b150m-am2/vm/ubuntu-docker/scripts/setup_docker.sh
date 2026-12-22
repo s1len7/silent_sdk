@@ -21,9 +21,11 @@ docker_pkgs=(docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-c
 keyring=/etc/apt/keyrings/docker.asc
 source_file=/etc/apt/sources.list.d/docker.sources
 
-# 패키지가 모두 있고 Docker가 실행 중이면 건너뜀 (업데이트는 apt upgrade로 함)
-if pkgs_installed "${docker_pkgs[@]}" && systemctl is-active --quiet docker; then
-    skip_done "Docker is already installed ($(docker --version))"
+# 패키지가 모두 있고 Docker가 실행·부팅 자동 시작 중이면 건너뜀 (업데이트는 apt upgrade로 함)
+if pkgs_installed "${docker_pkgs[@]}" \
+    && systemctl is-active --quiet docker \
+    && systemctl is-enabled --quiet docker; then
+    skip_done "Docker is already installed and enabled ($(docker --version))"
 fi
 
 # 1. Docker 공식 저장소 등록 (공식 문서와 같은 방식)

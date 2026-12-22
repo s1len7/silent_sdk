@@ -166,7 +166,8 @@ wifi_ready() {
         && cmp -s "$work/nft.service" "$nft_unit_file" \
         && cmp -s "$work/sysctl.conf" "$sysctl_file" \
         && cmp -s "$work/power-save.conf" "$power_save_file" \
-        && systemctl is-active --quiet systemd-networkd "wpa_supplicant@$iface" "$nft_unit"
+        && systemctl is-active --quiet systemd-networkd "wpa_supplicant@$iface" "$nft_unit" \
+        && systemctl is-enabled --quiet systemd-networkd "wpa_supplicant@$iface" "$nft_unit"
 }
 
 # 1. 패키지 설치 (wpa_passphrase가 필요하므로 설정 비교보다 먼저)
