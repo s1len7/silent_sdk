@@ -6,9 +6,12 @@
 
 from __future__ import annotations
 
+from collections import Counter
 from dataclasses import dataclass
+from datetime import datetime
 import re
 from typing import Any
+import unicodedata
 
 
 @dataclass
@@ -23,13 +26,31 @@ class CellJudgment:
     reason: str | None = None
 
 
+def _normalize_ocr_characters(text: str) -> str:
+    text = unicodedata.normalize("NFKC", text)
+    return text.translate(
+        str.maketrans(
+            {
+                "\u2010": "-",
+                "\u2011": "-",
+                "\u2012": "-",
+                "\u2013": "-",
+                "\u2014": "-",
+                "\u2212": "-",
+                "\u3001": ",",
+                "\u3002": ".",
+            }
+        )
+    )
+
+
 def normalize_date(text: str) -> str | None:
     """날짜 텍스트를 정규화.
 
     2026.12.15, 2026-12-15, 2026/12/15 등을 같은 형식으로 변환.
     연도가 생략된 경우 None 반환 (검수 대상).
     """
-    text = text.strip()
+    text = _normalize_ocr_characters(text).strip()
     if not text:
         return None
 
@@ -37,7 +58,10 @@ def normalize_date(text: str) -> str | None:
     m = re.match(r"^(\d{4})[.\-/](\d{1,2})[.\-/](\d{1,2})$", text)
     if m:
         year, month, day = m.groups()
-        return f"{year}-{int(month):02d}-{int(day):02d}"
+        try:
+            return datetime(int(year), int(month), int(day)).strftime("%Y-%m-%d")
+        except ValueError:
+            return None
 
     # MM.DD, MM-DD, MM/DD (연도 없음)
     m = re.match(r"^(\d{1,2})[.\-/](\d{1,2})$", text)
@@ -53,7 +77,7 @@ def normalize_money(text: str) -> str | None:
     쉼표 제거, 괄호와 마이너스를 부호로 변환.
     10,000과 10000은 같은 값.
     """
-    text = text.strip()
+    text = _normalize_ocr_characters(text).strip()
     if not text:
         return None
 
@@ -81,9 +105,10 @@ def normalize_text(text: str) -> str:
 
     줄바꿈을 공백으로, 연속 공백을 하나로.
     """
-    text = text.strip()
+    text = _normalize_ocr_characters(text).strip()
     text = text.replace("\n", " ").replace("\r", " ")
     text = re.sub(r"\s+", " ", text)
+    text = re.sub(r"(?<=[가-힣]) (?=[가-힣])", "", text)
     return text
 
 
@@ -217,4 +242,33 @@ def judge_cell(
         normalized_value=None,
         cell_type="text",
         reason="text mismatch",
+    )
+
+
+def judge_cell_majority(texts: list[str], cell_type: str = "text") -> CellJudgment:
+    """세 OCR 결과 중 정규화된 유효값 두 개 이상이 같은 경우에만 확정."""
+    if len(texts) != 3:
+        raise ValueError("exactly three OCR results are required")
+
+    normalized_values: list[str | None] = []
+    for text in texts:
+        value = text.strip() if text else ""
+        if not value:
+            normalized_values.append(None)
+        elif cell_type == "date":
+            normalized_values.append(normalize_date(value))
+        elif cell_type == "money":
+            normalized_values.append(normalize_money(value))
+        else:
+            normalized_values.append(normalize_text(value) or None)
+
+    votes = Counter(value for value in normalized_values if value is not None)
+    majority = next((value for value, count in votes.items() if count >= 2), None)
+    return CellJudgment(
+        is_match=majority is not None,
+        value1=texts[0].strip() if texts[0] else "",
+        value2=texts[1].strip() if texts[1] else "",
+        normalized_value=majority,
+        cell_type=cell_type,
+        reason=None if majority is not None else "no majority",
     )

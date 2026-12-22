@@ -44,6 +44,7 @@ class ModelConfig:
     rapidocr_rec_keys: Path
     tesseract_tessdata_dir: Path
     tesseract_lang: str
+    easyocr_model_dir: Path
     ocr_engines: tuple[str, ...] = ("rapidocr", "tesseract")
 
 
@@ -83,12 +84,14 @@ def load_config(path: str | Path | None = None) -> AppConfig:
     models_raw = raw.get("models") or {}
     rapid = models_raw.get("rapidocr") or {}
     tess = models_raw.get("tesseract") or {}
+    easy = models_raw.get("easyocr") or {}
     engines = tuple(raw.get("ocr_engines") or ["rapidocr", "tesseract"])
     models = ModelConfig(
         rapidocr_rec_model=_resolve(rapid.get("rec_model", "models/korean_PP-OCRv5_rec_mobile.onnx")),
         rapidocr_rec_keys=_resolve(rapid.get("rec_keys", "models/ppocrv5_korean_dict.txt")),
         tesseract_tessdata_dir=_resolve(tess.get("tessdata_dir", "models/tessdata")),
         tesseract_lang=tess.get("lang", "kor+eng"),
+        easyocr_model_dir=_resolve(easy.get("model_dir", "models/easyocr")),
         ocr_engines=engines,
     )
     return AppConfig(columns=columns, thresholds=thresholds, models=models)

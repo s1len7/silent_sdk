@@ -1,7 +1,7 @@
 """main.py - 은행 거래내역 OCR 변환 진입점.
 
 입력(PDF 또는 이미지 폴더) → 페이지 렌더링 → 전처리 → 격자 검출 →
-셀 이중 OCR → 일치 판정 → 잔액 검산 → 엑셀(4시트) 출력 파이프라인.
+셀 다중 OCR → 일치 판정 → 잔액 검산 → 엑셀(4시트) 출력 파이프라인.
 """
 
 from __future__ import annotations
@@ -16,6 +16,8 @@ import logging
 from pathlib import Path
 import re
 import subprocess
+import time
+from typing import Callable
 
 import cv2
 import numpy as np
@@ -24,13 +26,25 @@ from .config import AppConfig, CellType, ColumnSpec, load_config
 from .dataset import load_dataset
 from .export import export_excel
 from .grid import GridCell, GridResult, detect_grid
-from .judge import CellJudgment, judge_cell, normalize_date, normalize_money, normalize_text
-from .ocr import OCRAdapter, OCRResult, RapidOCRAdapter, TesseractAdapter
+from .judge import (
+    CellJudgment,
+    judge_cell,
+    judge_cell_majority,
+    normalize_date,
+    normalize_money,
+    normalize_text,
+)
+from .ocr import EasyOCRAdapter, OCRAdapter, OCRResult, RapidOCRAdapter, TesseractAdapter
 from .pdf_input import render_pdf, text_layer_cell
 from .preprocess import load_image, preprocess
+from .progress import progress
 from .verify import detect_duplicate_rows, verify_balance_row, verify_date_order
 
 logger = logging.getLogger(__name__)
+
+HIGH_RESOLUTION_DPI = 400
+GRID_ALIGNMENT_MAX_CELL_RATIO = 0.1
+CELL_ALIGNMENT_MIN_IOU = 0.8
 
 
 @dataclass
@@ -78,12 +92,144 @@ def _load_pdf_pages(pdf_path: Path, dpi: int) -> tuple[object, list[PageSource]]
     return document, sources
 
 
+def _match_high_resolution_sources(
+    sources: list[PageSource], high_resolution_sources: list[PageSource]
+) -> dict[str, PageSource]:
+    source_accounts = {source.source_name.partition("/")[0] for source in sources}
+    high_accounts = {source.source_name.partition("/")[0] for source in high_resolution_sources}
+    high_by_account_page = {
+        (source.source_name.partition("/")[0], source.page_number): source
+        for source in high_resolution_sources
+    }
+    if source_accounts == high_accounts:
+        return {
+            source.source_name: high_by_account_page[(source.source_name.partition("/")[0], source.page_number)]
+            for source in sources
+            if (source.source_name.partition("/")[0], source.page_number) in high_by_account_page
+        }
+
+    source_pages = [source.page_number for source in sources]
+    high_pages = [source.page_number for source in high_resolution_sources]
+    if (
+        len(source_accounts) == 1
+        and len(high_accounts) == 1
+        and len(set(source_pages)) == len(source_pages)
+        and set(source_pages) == set(high_pages)
+        and len(set(high_pages)) == len(high_pages)
+    ):
+        high_by_page = {source.page_number: source for source in high_resolution_sources}
+        return {source.source_name: high_by_page[source.page_number] for source in sources}
+    return {}
+
+
 def _normalize_cell(text: str, cell_type: str) -> str | None:
     if cell_type == "date":
         return normalize_date(text)
     if cell_type == "money":
         return normalize_money(text)
     return normalize_text(text) or None
+
+
+def _choose_unique_candidate(candidates: list[str], is_valid: Callable[[str], bool]) -> str | None:
+    valid = [candidate for candidate in dict.fromkeys(candidates) if is_valid(candidate)]
+    return valid[0] if len(valid) == 1 else None
+
+
+def _candidate_group_id(
+    column: ColumnSpec,
+    raw1: str,
+    raw2: str,
+    raw3: str | None = None,
+) -> str:
+    candidates = [
+        candidate
+        for raw in (raw1, raw2, raw3)
+        if raw is not None
+        if (candidate := (_normalize_cell(raw, column.type) or normalize_text(raw)))
+    ]
+    unique_candidates = sorted(set(candidates))
+    if len(unique_candidates) < 2:
+        return ""
+    group_key = "\0".join((column.name, column.type, *unique_candidates))
+    return hashlib.sha256(group_key.encode("utf-8")).hexdigest()[:16]
+
+
+def _correction_for_cell(
+    corrections: dict[tuple[int, int, str], str],
+    group_corrections: dict[str, str],
+    key: tuple[int, int, str],
+    group_id: str,
+) -> str | None:
+    correction = corrections.get(key)
+    return correction if correction is not None else group_corrections.get(group_id)
+
+
+def _normalized_grid_errors(
+    lower_size: tuple[int, int],
+    lower_grid: GridResult,
+    higher_size: tuple[int, int],
+    higher_grid: GridResult,
+) -> tuple[float, float] | None:
+    if (
+        lower_grid.structure_error
+        or higher_grid.structure_error
+        or lower_grid.n_rows != higher_grid.n_rows
+        or lower_grid.n_cols != higher_grid.n_cols
+        or len(lower_grid.row_boundaries) != len(higher_grid.row_boundaries)
+        or len(lower_grid.col_boundaries) != len(higher_grid.col_boundaries)
+        or len(lower_grid.row_boundaries) < 2
+        or len(lower_grid.col_boundaries) < 2
+    ):
+        return None
+
+    lower_width, lower_height = lower_size
+    higher_width, higher_height = higher_size
+    row_height = float(np.median(np.diff(lower_grid.row_boundaries)))
+    col_width = float(np.median(np.diff(lower_grid.col_boundaries)))
+    if min(lower_width, lower_height, higher_width, higher_height, row_height, col_width) <= 0:
+        return None
+
+    y_error = max(
+        abs(a / lower_height - b / higher_height)
+        for a, b in zip(lower_grid.row_boundaries, higher_grid.row_boundaries)
+    ) * lower_height / row_height
+    x_error = max(
+        abs(a / lower_width - b / higher_width)
+        for a, b in zip(lower_grid.col_boundaries, higher_grid.col_boundaries)
+    ) * lower_width / col_width
+    return y_error, x_error
+
+
+def _map_cell_to_high_resolution(
+    cell: GridCell,
+    lower_size: tuple[int, int],
+    higher_size: tuple[int, int],
+    higher_grid: GridResult,
+    min_iou: float = 0.8,
+) -> GridCell | None:
+    lower_width, lower_height = lower_size
+    higher_width, higher_height = higher_size
+    if min(lower_width, lower_height) <= 0:
+        return None
+    target = (
+        cell.x1 * higher_width / lower_width,
+        cell.y1 * higher_height / lower_height,
+        cell.x2 * higher_width / lower_width,
+        cell.y2 * higher_height / lower_height,
+    )
+    candidates = [candidate for candidate in higher_grid.cells if (candidate.row, candidate.col) == (cell.row, cell.col)]
+    if len(candidates) != 1:
+        return None
+    candidate = candidates[0]
+    intersection_width = max(0.0, min(target[2], candidate.x2) - max(target[0], candidate.x1))
+    intersection_height = max(0.0, min(target[3], candidate.y2) - max(target[1], candidate.y1))
+    intersection = intersection_width * intersection_height
+    target_area = max(0.0, target[2] - target[0]) * max(0.0, target[3] - target[1])
+    candidate_area = max(0, candidate.x2 - candidate.x1) * max(0, candidate.y2 - candidate.y1)
+    union = target_area + candidate_area - intersection
+    if union <= 0 or intersection / union < min_iou:
+        return None
+    return candidate
 
 
 def _cell_has_ink(image: np.ndarray, ink_ratio_min: float) -> bool:
@@ -152,16 +298,26 @@ def _parse_page_totals(
     return numbers[0], numbers[1]
 
 
-def _load_corrections(path: str | Path | None) -> dict[tuple[int, int, str], str]:
-    """사람이 확정한 값 파일(JSON)을 읽는다."""
+def _load_correction_data(
+    path: str | Path | None,
+) -> tuple[dict[tuple[int, int, str], str], dict[str, str]]:
+    """행별·후보 그룹별 사람이 확정한 값 파일(JSON)을 읽는다."""
     if not path:
-        return {}
+        return {}, {}
     data = json.loads(Path(path).read_text(encoding="utf-8"))
     result: dict[tuple[int, int, str], str] = {}
-    for item in data.get("corrections", data if isinstance(data, list) else []):
+    correction_items = data if isinstance(data, list) else data.get("corrections", [])
+    for item in correction_items:
         key = (int(item["page"]), int(item["row"]), str(item["column"]))
         result[key] = str(item["value"])
-    return result
+    group_items = [] if isinstance(data, list) else data.get("candidate_groups", [])
+    groups = {str(item["id"]): str(item["value"]) for item in group_items}
+    return result, groups
+
+
+def _load_corrections(path: str | Path | None) -> dict[tuple[int, int, str], str]:
+    """사람이 확정한 행별 값 파일(JSON)을 읽는다."""
+    return _load_correction_data(path)[0]
 
 
 def _file_sha256(path: Path) -> str:
@@ -172,7 +328,12 @@ def _file_sha256(path: Path) -> str:
     return digest.hexdigest()
 
 
-def _model_info(cfg: AppConfig, ocr1: OCRAdapter, ocr2: OCRAdapter) -> list[tuple[str, str]]:
+def _model_info(
+    cfg: AppConfig,
+    ocr1: OCRAdapter,
+    ocr2: OCRAdapter,
+    ocr3: OCRAdapter | None = None,
+) -> list[tuple[str, str]]:
     def pkg_version(name: str) -> str:
         try:
             return importlib.metadata.version(name)
@@ -199,6 +360,15 @@ def _model_info(cfg: AppConfig, ocr1: OCRAdapter, ocr2: OCRAdapter) -> list[tupl
         "openpyxl",
     ):
         info.append((f"패키지 {package}", pkg_version(package)))
+    if ocr3 is not None:
+        info.extend(
+            [
+                ("EasyOCR 모델", ocr3.model_name),
+                ("EasyOCR 모델 SHA256", _file_sha256(ocr3.model_path)),
+                ("패키지 easyocr", pkg_version("easyocr")),
+                ("패키지 torch", pkg_version("torch")),
+            ]
+        )
     try:
         import pytesseract
 
@@ -219,6 +389,29 @@ def _model_info(cfg: AppConfig, ocr1: OCRAdapter, ocr2: OCRAdapter) -> list[tupl
     return info
 
 
+def _log_page_completion(
+    page_number: int,
+    elapsed_seconds: float,
+    rows: int,
+    auto_rows: int,
+    total_rows: int,
+    auto_cells: int,
+    reviews: int,
+    status: str,
+) -> None:
+    logger.info(
+        "Page completed: page=%s elapsed_seconds=%.3f rows=%s auto_rows=%s total_rows=%s auto_cells=%s reviews=%s status=%s",
+        page_number,
+        elapsed_seconds,
+        rows,
+        auto_rows,
+        total_rows,
+        auto_cells,
+        reviews,
+        status,
+    )
+
+
 def run_pipeline(
     input_path: str | Path,
     output_path: str | Path,
@@ -229,10 +422,17 @@ def run_pipeline(
     corrections_path: str | Path | None = None,
 ) -> dict:
     """전체 OCR 변환 파이프라인을 실행하고 요약 지표를 반환."""
+    pipeline_started = time.monotonic()
+    stage_started = time.monotonic()
+    logger.info("Stage started: stage=configuration")
     cfg = load_config(config_path)
-    if tuple(cfg.models.ocr_engines) != ("rapidocr", "tesseract"):
+    logger.info("Stage completed: stage=configuration elapsed_seconds=%.3f", time.monotonic() - stage_started)
+    if tuple(cfg.models.ocr_engines) not in (
+        ("rapidocr", "tesseract"),
+        ("rapidocr", "tesseract", "easyocr"),
+    ):
         raise ValueError(
-            f"unsupported ocr_engines: {cfg.models.ocr_engines} (two-engine consensus supports rapidocr, tesseract)"
+            f"unsupported ocr_engines: {cfg.models.ocr_engines}"
         )
     thresholds = cfg.thresholds
     columns = cfg.columns
@@ -242,18 +442,44 @@ def run_pipeline(
     role_bal = cfg.role_index("balance")
     role_date = cfg.role_index("date")
 
+    stage_started = time.monotonic()
+    logger.info("Stage started: stage=ocr_engine_setup")
     ocr1 = RapidOCRAdapter(cfg.models.rapidocr_rec_model, cfg.models.rapidocr_rec_keys)
     ocr2 = TesseractAdapter(cfg.models.tesseract_tessdata_dir, cfg.models.tesseract_lang)
+    ocr3 = EasyOCRAdapter(cfg.models.easyocr_model_dir) if len(cfg.models.ocr_engines) == 3 else None
+    logger.info("Stage completed: stage=ocr_engine_setup elapsed_seconds=%.3f", time.monotonic() - stage_started)
 
     input_p = Path(input_path)
     pdf_document = None
+    high_res_pdf_document = None
+    stage_started = time.monotonic()
+    logger.info("Stage started: stage=load_pages dpi=%s", dpi)
     if input_p.is_file() and input_p.suffix.lower() == ".pdf":
         pdf_document, sources = _load_pdf_pages(input_p, dpi)
+        if dpi < HIGH_RESOLUTION_DPI:
+            high_res_pdf_document, high_res_sources = _load_pdf_pages(input_p, HIGH_RESOLUTION_DPI)
+        else:
+            high_res_sources = []
     else:
         sources = _load_image_pages(input_p, dpi, account_id)
+        if dpi < HIGH_RESOLUTION_DPI:
+            try:
+                high_res_sources = _load_image_pages(input_p, HIGH_RESOLUTION_DPI, account_id)
+            except ValueError:
+                high_res_sources = []
+        else:
+            high_res_sources = []
+    high_res_source_map = _match_high_resolution_sources(sources, high_res_sources)
     logger.info("Pages loaded: count=%s dpi=%s", len(sources), dpi)
+    logger.info("High-resolution pages loaded: count=%s dpi=%s", len(high_res_sources), HIGH_RESOLUTION_DPI)
+    logger.info(
+        "Stage completed: stage=load_pages pages=%s high_resolution_pages=%s elapsed_seconds=%.3f",
+        len(sources),
+        len(high_res_sources),
+        time.monotonic() - stage_started,
+    )
 
-    corrections = _load_corrections(corrections_path)
+    corrections, candidate_group_corrections = _load_correction_data(corrections_path)
 
     transaction_rows: list[list] = []
     mismatch_cells: set[tuple[int, int]] = set()
@@ -265,11 +491,35 @@ def run_pipeline(
     col_mismatch_counts = {c.name: 0 for c in columns}
     auto_cell_count = 0
     review_count = 0
+    review_headers = ["페이지", "행", "열", "OCR1 후보", "OCR2 후보"]
+    if ocr3 is not None:
+        review_headers.append("OCR3 후보")
+    review_headers.extend(
+        [
+            "OCR1 400dpi 후보",
+            "OCR2 400dpi 후보",
+            "텍스트레이어 후보",
+            "검산 예상값",
+            "확정값",
+            "처리상태",
+            "후보그룹ID",
+        ]
+    )
     prev_balance: float | None = None
     prev_date: str | None = None
+    high_res_aligned_pages = 0
+    high_res_skipped_pages = 0
+    high_res_review_cells = 0
 
-    for source in sources:
+    page_processing_started = time.monotonic()
+    logger.info("Stage started: stage=process_pages pages=%s", len(sources))
+    for source in progress(sources, total=len(sources), description="Pages", unit="page"):
         page_no = source.page_number
+        page_started = time.monotonic()
+        page_transaction_start = len(transaction_rows)
+        page_auto_cell_start = auto_cell_count
+        page_review_start = review_count
+        logger.info("Page started: page=%s dpi=%s", page_no, source.dpi)
         prep = preprocess(
             source.image,
             tessdata_dir=cfg.models.tesseract_tessdata_dir,
@@ -282,10 +532,49 @@ def run_pipeline(
             ocr=ocr1,
             header_names=header_names,
         )
+        high_res_source = high_res_source_map.get(source.source_name)
+        high_res_prep = None
+        high_res_grid = None
+        high_res_size = None
+        high_res_alignment_error = None
+        if high_res_source is not None:
+            high_res_prep = preprocess(
+                high_res_source.image,
+                tessdata_dir=cfg.models.tesseract_tessdata_dir,
+                thresholds=thresholds,
+            )
+            high_res_grid = detect_grid(
+                high_res_prep.image,
+                expected_cols=len(columns),
+                thresholds=thresholds,
+                ocr=ocr1,
+                header_names=header_names,
+            )
+            high_res_size = (high_res_prep.image.shape[1], high_res_prep.image.shape[0])
+            high_res_alignment_error = _normalized_grid_errors(
+                (prep.image.shape[1], prep.image.shape[0]),
+                grid,
+                high_res_size,
+                high_res_grid,
+            )
+            if (
+                high_res_prep.structure_error
+                or high_res_grid.structure_error
+                or high_res_prep.dark_pixel_loss_ratio > thresholds.watermark_dark_loss_max
+                or high_res_alignment_error is None
+                or max(high_res_alignment_error) > GRID_ALIGNMENT_MAX_CELL_RATIO
+            ):
+                high_res_grid = None
+                high_res_skipped_pages += 1
+                logger.warning("High-resolution page skipped: page=%s reason=unaligned grid", page_no)
+            else:
+                high_res_aligned_pages += 1
+        else:
+            high_res_skipped_pages += 1
         lines = ocr1.recognize_lines(prep.image)
         diag = {
             "page": page_no,
-            "source": source.source_name,
+            "source": f"page-{page_no}",
             "resolution": [int(source.image.shape[1]), int(source.image.shape[0])],
             "dpi": source.dpi,
             "grid_lines": grid.has_grid_lines,
@@ -305,16 +594,40 @@ def run_pipeline(
             },
             "preprocess_error": prep.structure_error,
             "grid_error": grid.structure_error,
+            "high_resolution_aligned": high_res_grid is not None,
+            "high_resolution_error_ratio": (
+                round(max(high_res_alignment_error), 4) if high_res_alignment_error is not None else None
+            ),
         }
         diagnostics.append(diag)
 
         if diagnose:
+            _log_page_completion(
+                page_no,
+                time.monotonic() - page_started,
+                0,
+                0,
+                0,
+                0,
+                0,
+                "diagnose",
+            )
             continue
 
         if prep.structure_error or grid.structure_error:
             reason = prep.structure_error or grid.structure_error
             verify_rows.append([page_no, "", "구조 오류", "", reason])
             logger.warning("Page skipped: page=%s reason=%s", page_no, reason)
+            _log_page_completion(
+                page_no,
+                time.monotonic() - page_started,
+                0,
+                0,
+                0,
+                0,
+                0,
+                "skipped",
+            )
             continue
 
         if prep.dark_pixel_loss_ratio > thresholds.watermark_dark_loss_max:
@@ -328,10 +641,30 @@ def run_pipeline(
                 ]
             )
             logger.warning("Page skipped: page=%s watermark loss too large", page_no)
+            _log_page_completion(
+                page_no,
+                time.monotonic() - page_started,
+                0,
+                0,
+                0,
+                0,
+                0,
+                "skipped",
+            )
             continue
 
         if not grid.cells:
             verify_rows.append([page_no, "", "구조 오류", "", "no cells detected"])
+            _log_page_completion(
+                page_no,
+                time.monotonic() - page_started,
+                0,
+                0,
+                0,
+                0,
+                0,
+                "skipped",
+            )
             continue
 
         # 격자 검출은 머리글 행을 첫 행으로 포함하고, 격자 없는 검출은 머리글을 이미 제외한다.
@@ -344,7 +677,17 @@ def run_pipeline(
         page_wd_known = True
         footer_y1: float | None = None
 
-        for row_no, grid_row in enumerate(data_rows, start=1):
+        for row_no, grid_row in enumerate(
+            progress(
+                data_rows,
+                total=len(data_rows),
+                description=f"Page {page_no} rows",
+                unit="row",
+                leave=False,
+                position=1,
+            ),
+            start=1,
+        ):
             row_cells = sorted((c for c in grid.cells if c.row == grid_row), key=lambda c: c.col)
             if len(row_cells) != len(columns):
                 verify_rows.append([page_no, row_no, "구조 오류", "", "row column count mismatch"])
@@ -355,18 +698,34 @@ def run_pipeline(
             text_layer: list[str] = []
             raw1: list[str] = []
             raw2: list[str] = []
-            for cell, column in zip(row_cells, columns):
+            raw3: list[str] = []
+            for cell, column in progress(
+                zip(row_cells, columns),
+                total=len(row_cells),
+                description=f"Page {page_no} row {row_no} cells",
+                unit="cell",
+                leave=False,
+                position=2,
+            ):
                 crop = _crop_cell(prep.image, cell)
-                if not _cell_has_ink(crop, thresholds.empty_ink_ratio):
+                has_ink = _cell_has_ink(crop, thresholds.empty_ink_ratio)
+                if not has_ink:
                     r1 = OCRResult("", 1.0)
                     r2 = OCRResult("", 1.0)
+                    r3 = OCRResult("", 1.0)
                 else:
                     r1 = ocr1.recognize(crop, column.type)
                     r2 = ocr2.recognize(crop, column.type)
-                judgment = judge_cell(r1.text, r2.text, cell_type=column.type)
+                    r3 = ocr3.recognize(crop, column.type) if ocr3 is not None else OCRResult("", 0.0)
+                judgment = (
+                    judge_cell_majority([r1.text, r2.text, r3.text], cell_type=column.type)
+                    if ocr3 is not None and has_ink
+                    else judge_cell(r1.text, r2.text, cell_type=column.type)
+                )
                 judgments.append(judgment)
                 raw1.append(r1.text)
                 raw2.append(r2.text)
+                raw3.append(r3.text)
                 if source.pdf_page is not None:
                     text_layer.append(
                         text_layer_cell(source.pdf_page, cell.x1, cell.y1, cell.x2, cell.y2, column.type)
@@ -374,7 +733,18 @@ def run_pipeline(
                 else:
                     text_layer.append("")
 
-                correction = corrections.get((page_no, row_no, column.name))
+                group_id = _candidate_group_id(
+                    column,
+                    r1.text,
+                    r2.text,
+                    r3.text if ocr3 is not None else None,
+                )
+                correction = _correction_for_cell(
+                    corrections,
+                    candidate_group_corrections,
+                    (page_no, row_no, column.name),
+                    group_id,
+                )
                 if correction is not None:
                     normalized = _normalize_cell(correction, column.type)
                     if normalized is not None:
@@ -388,7 +758,13 @@ def run_pipeline(
                         )
 
             # 완전히 빈 행은 건너뛴다.
-            if all(j.normalized_value in (None, "") and not raw1[i].strip() and not raw2[i].strip() for i, j in enumerate(judgments)):
+            if all(
+                j.normalized_value in (None, "")
+                and not raw1[i].strip()
+                and not raw2[i].strip()
+                and not raw3[i].strip()
+                for i, j in enumerate(judgments)
+            ):
                 continue
             # 격자 없는 표에서는 페이지 합계 줄이 마지막 행으로 잡히므로 거래 행에서 제외한다.
             if any("합계" in re.sub(r"\s+", "", raw1[i]) for i in range(len(columns))):
@@ -402,6 +778,52 @@ def run_pipeline(
                     values.append(j.normalized_value)
                 else:
                     values.append(None)
+
+            money_roles = [idx for idx in (role_dep, role_wd, role_bal) if idx is not None]
+            for idx, judgment in enumerate(judgments):
+                if ocr3 is not None or judgment.is_match:
+                    continue
+                candidates = [
+                    _normalize_cell(raw1[idx], columns[idx].type),
+                    _normalize_cell(raw2[idx], columns[idx].type),
+                ]
+                candidates = [candidate for candidate in candidates if candidate is not None]
+                if len(set(candidates)) != 2:
+                    continue
+
+                selected: str | None = None
+                if idx == role_date and prev_date is not None:
+                    selected = _choose_unique_candidate(candidates, lambda value: value >= prev_date)
+                elif len(money_roles) == 3 and idx in money_roles and prev_balance is not None and all(
+                    judgments[role].is_match for role in money_roles if role != idx
+                ):
+                    def satisfies_balance(candidate: str) -> bool:
+                        amounts: dict[int, float] = {}
+                        for role in money_roles:
+                            value = candidate if role == idx else judgments[role].normalized_value
+                            if value is None:
+                                return False
+                            amounts[role] = 0.0 if value == "" else float(value)
+                        result = verify_balance_row(
+                            prev_balance,
+                            amounts[role_dep],
+                            amounts[role_wd],
+                            amounts[role_bal],
+                        )
+                        return result.passed
+
+                    selected = _choose_unique_candidate(candidates, satisfies_balance)
+
+                if selected is not None:
+                    judgments[idx] = CellJudgment(
+                        is_match=True,
+                        value1=judgment.value1,
+                        value2=judgment.value2,
+                        normalized_value=selected,
+                        cell_type=columns[idx].type,
+                        reason="constraint selected",
+                    )
+                    values[idx] = selected
 
             def money_value(idx: int | None) -> float | None:
                 if idx is None or values[idx] is None:
@@ -478,7 +900,14 @@ def run_pipeline(
             # 거래내역 행에 입력할 값 결정
             row_out: list = [page_no, row_no]
             entered = 0
-            for idx, (column, j) in enumerate(zip(columns, judgments)):
+            for idx, (column, j) in progress(
+                enumerate(zip(columns, judgments)),
+                total=len(columns),
+                description=f"Page {page_no} row {row_no} review cells",
+                unit="cell",
+                leave=False,
+                position=2,
+            ):
                 value = values[idx]
                 should_review = False
                 review_reason = j.reason
@@ -489,11 +918,19 @@ def run_pipeline(
                 elif value == "":
                     # 두 모델 모두 빈 값을 읽은 셀은 검산 실패 행이어도 검수 대상이 아니다.
                     should_review = False
-                elif column.type == "money" and row_verify_passed is False:
+                elif column.type == "money" and (
+                    row_verify_passed is False or (ocr3 is not None and row_verify_passed is None)
+                ):
                     should_review = True
-                    review_reason = verify_reason or "잔액 검산 실패"
+                    review_reason = verify_reason or (
+                        "잔액 검산 실패" if row_verify_passed is False else "잔액 검산 미확인"
+                    )
                     if j.reason == "confirmed":
-                        review_reason = "확정값 검산 실패"
+                        review_reason = (
+                            "확정값 검산 실패"
+                            if row_verify_passed is False
+                            else "확정값 검산 미확인"
+                        )
                 elif column.type == "date" and not date_ok:
                     should_review = True
                     review_reason = "날짜 순서 오류"
@@ -506,7 +943,27 @@ def run_pipeline(
                     review_count += 1
                     col_offset = 2 + idx
                     mismatch_cells.add((len(transaction_rows), col_offset))
-                    status = "확정(검산 실패)" if j.reason == "confirmed" else "미확정"
+                    status = (
+                        "확정(검산 실패)"
+                        if row_verify_passed is False
+                        else "확정(검산 미확인)"
+                    ) if j.reason == "confirmed" else "미확정"
+                    high_raw1 = ""
+                    high_raw2 = ""
+                    if high_res_grid is not None and high_res_prep is not None and high_res_size is not None:
+                        high_cell = _map_cell_to_high_resolution(
+                            row_cells[idx],
+                            (prep.image.shape[1], prep.image.shape[0]),
+                            high_res_size,
+                            high_res_grid,
+                            min_iou=CELL_ALIGNMENT_MIN_IOU,
+                        )
+                        if high_cell is not None:
+                            high_crop = _crop_cell(high_res_prep.image, high_cell)
+                            if _cell_has_ink(high_crop, thresholds.empty_ink_ratio):
+                                high_raw1 = ocr1.recognize(high_crop, column.type).text
+                                high_raw2 = ocr2.recognize(high_crop, column.type).text
+                            high_res_review_cells += 1
                     review_rows.append(
                         [
                             page_no,
@@ -514,10 +971,19 @@ def run_pipeline(
                             column.name,
                             raw1[idx].strip(),
                             raw2[idx].strip(),
+                            *([raw3[idx].strip()] if ocr3 is not None else []),
+                            high_raw1.strip(),
+                            high_raw2.strip(),
                             text_layer[idx],
                             cell_expected,
                             value if j.reason == "confirmed" else "",
                             status,
+                            _candidate_group_id(
+                                column,
+                                raw1[idx],
+                                raw2[idx],
+                                raw3[idx] if ocr3 is not None else None,
+                            ),
                         ]
                     )
                     row_out.append(None)
@@ -586,20 +1052,35 @@ def run_pipeline(
                         ]
                     )
 
-        logger.info(
-            "Page processed: page=%s rows_auto=%s rows_total=%s",
+        _log_page_completion(
             page_no,
+            time.monotonic() - page_started,
+            len(transaction_rows) - page_transaction_start,
             page_auto_rows,
             len(data_rows),
+            auto_cell_count - page_auto_cell_start,
+            review_count - page_review_start,
+            "completed",
         )
+
+    logger.info(
+        "Stage completed: stage=process_pages pages=%s reviews=%s elapsed_seconds=%.3f",
+        len(sources),
+        review_count,
+        time.monotonic() - page_processing_started,
+    )
 
     if diagnose:
         if pdf_document is not None:
             pdf_document.close()
+        if high_res_pdf_document is not None:
+            high_res_pdf_document.close()
         return {"diagnostics": diagnostics}
 
     if pdf_document is not None:
         pdf_document.close()
+    if high_res_pdf_document is not None:
+        high_res_pdf_document.close()
 
     # 페이지 번호 연속성과 행 중복 검사
     page_numbers = [s.page_number for s in sources]
@@ -619,43 +1100,40 @@ def run_pipeline(
 
     # 열 종류별 불일치율
     column_stats = []
-    for column in columns:
+    for column_index, column in enumerate(columns, start=1):
         total = col_cell_counts[column.name]
         mismatch = col_mismatch_counts[column.name]
         rate = round(mismatch / total, 4) if total else 0.0
         column_stats.append({"column": column.name, "cells": total, "mismatch": mismatch, "mismatch_rate": rate})
         logger.info(
-            "Column stats: column=%s cells=%s mismatch=%s rate=%.4f",
-            column.name,
+            "Column stats: index=%s cells=%s mismatch=%s rate=%.4f",
+            column_index,
             total,
             mismatch,
             rate,
         )
     total_cells = sum(col_cell_counts.values())
     total_mismatch = sum(col_mismatch_counts.values())
-    logger.info(
-        "Pipeline complete: pages=%s rows=%s auto_cells=%s reviews=%s cell_mismatch_rate=%.4f",
-        len(sources),
-        len(transaction_rows),
-        auto_cell_count,
-        review_count,
-        (total_mismatch / total_cells) if total_cells else 0.0,
-    )
 
     exec_info = {
         "page_count": len(sources),
         "row_count": len(transaction_rows),
         "ocr_engine_1": f"RapidOCR ({ocr1.model_name})",
         "ocr_engine_2": f"Tesseract ({cfg.models.tesseract_lang})",
+        "ocr_engine_3": ocr3.model_name if ocr3 is not None else "미사용",
         "auto_input_count": auto_cell_count,
         "review_count": review_count,
         "dpi": dpi,
+        "high_resolution_dpi": HIGH_RESOLUTION_DPI if high_res_sources else None,
+        "high_resolution_aligned_pages": high_res_aligned_pages,
+        "high_resolution_skipped_pages": high_res_skipped_pages,
+        "high_resolution_review_cells": high_res_review_cells,
         "input": str(input_path),
         "total_cells": total_cells,
         "total_mismatch": total_mismatch,
         "cell_mismatch_rate": round((total_mismatch / total_cells) if total_cells else 0.0, 4),
         "column_stats": column_stats,
-        "extra": _model_info(cfg, ocr1, ocr2),
+        "extra": _model_info(cfg, ocr1, ocr2, ocr3),
     }
 
     formats: list[str | None] = [None, None]
@@ -664,6 +1142,8 @@ def run_pipeline(
         for c in columns
     ]
 
+    stage_started = time.monotonic()
+    logger.info("Stage started: stage=export")
     export_excel(
         output_path=output_path,
         sheet_transaction={
@@ -673,17 +1153,7 @@ def run_pipeline(
             "formats": formats,
         },
         sheet_review={
-            "headers": [
-                "페이지",
-                "행",
-                "열",
-                "OCR1 후보",
-                "OCR2 후보",
-                "텍스트레이어 후보",
-                "검산 예상값",
-                "확정값",
-                "처리상태",
-            ],
+            "headers": review_headers,
             "rows": review_rows,
         },
         sheet_verify={
@@ -691,6 +1161,21 @@ def run_pipeline(
             "rows": verify_rows,
         },
         sheet_exec_info=exec_info,
+    )
+    logger.info(
+        "Stage completed: stage=export rows=%s reviews=%s elapsed_seconds=%.3f",
+        len(transaction_rows),
+        review_count,
+        time.monotonic() - stage_started,
+    )
+    logger.info(
+        "Pipeline complete: pages=%s rows=%s auto_cells=%s reviews=%s cell_mismatch_rate=%.4f elapsed_seconds=%.3f",
+        len(sources),
+        len(transaction_rows),
+        auto_cell_count,
+        review_count,
+        (total_mismatch / total_cells) if total_cells else 0.0,
+        time.monotonic() - pipeline_started,
     )
     return {"exec_info": exec_info, "diagnostics": diagnostics, "transaction_rows": transaction_rows}
 
@@ -705,9 +1190,10 @@ def main() -> None:
     parser.add_argument("--dpi", type=int, default=300, help="렌더링/처리 해상도 (기본: 300)")
     parser.add_argument("--diagnose", action="store_true", help="진단 정보만 출력 (거래값 제외)")
     parser.add_argument("--diagnose-json", default=None, help="진단 결과 JSON 저장 경로")
-    parser.add_argument("--corrections", default=None, help="사람이 확정한 값 JSON 경로")
+    parser.add_argument("--corrections", default=None, help="사람이 확정한 값·후보 그룹 JSON 경로")
     args = parser.parse_args()
 
+    logging.addLevelName(logging.WARNING, "WARN")
     logging.basicConfig(
         level=logging.INFO,
         format="%(asctime)s %(levelname)s %(name)s: %(message)s",

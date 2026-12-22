@@ -41,11 +41,16 @@ class PreprocessResult:
 
 def load_image(path: str) -> np.ndarray:
     """이미지 파일을 BGR numpy 배열로 로드 (유니코드 경로 지원)."""
-    img = cv2.imread(path, cv2.IMREAD_COLOR)
+    path_text = str(path)
+    img = cv2.imread(path_text, cv2.IMREAD_COLOR) if path_text.isascii() else None
     if img is None:
-        img = cv2.imdecode(np.fromfile(path, dtype=np.uint8), cv2.IMREAD_COLOR)
+        try:
+            encoded = np.fromfile(path_text, dtype=np.uint8)
+        except OSError:
+            raise OSError("Cannot read image file") from None
+        img = cv2.imdecode(encoded, cv2.IMREAD_COLOR)
     if img is None:
-        raise FileNotFoundError(f"Cannot load image: {path}")
+        raise FileNotFoundError("Cannot decode image file")
     return img
 
 
