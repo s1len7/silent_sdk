@@ -23,6 +23,7 @@
 | sm-t330 | Samsung Galaxy Tab 4 8.0 (SM-T330), Android 5.1.1, PhoneBox 클라이언트 | [devices/sm-t330/README.md](devices/sm-t330/README.md) |
 | mi-pad-4 | Xiaomi Mi Pad 4, Android 8.1.0, PhoneBox 클라이언트·Frigate CCTV 카메라 | [devices/mi-pad-4/README.md](devices/mi-pad-4/README.md) |
 | silent-oracle-1 | Oracle Cloud Always Free VM (AMD 마이크로 1GB, Ubuntu 24.04, 서울 리전) | [devices/silent-oracle-1/README.md](devices/silent-oracle-1/README.md) |
+| vm-cloudflare | Cloudflare Workers + D1 서버리스 (AgentPeerChat) | [devices/vm-cloudflare/README.md](devices/vm-cloudflare/README.md) |
 
 사용 중단 장비 (장비를 처분해 참고용으로만 남겨 둠):
 
