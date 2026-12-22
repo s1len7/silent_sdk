@@ -58,7 +58,8 @@ Go + Bubble Tea로 만든다.
 
 ## 상태
 
-- 2026-12-22: 방향 확정. 구현 전.
+- 2026-12-22: 방향 확정.
+- 2026-12-23: Go + Bubble Tea MVP 구현 완료 (`go.mod`, `main.go`, `internal/{config,keymap,fs,ui,app}` 및 `fs_test.go`). Windows 실기기에서 `go mod tidy && go test ./... && go build -o m.exe .` 검증 대기.
 
 ## 결정
 
