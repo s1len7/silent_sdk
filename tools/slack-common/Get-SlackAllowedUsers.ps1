@@ -7,42 +7,23 @@
 # Channel spec: passed via -ChannelId or .env AGENT_SLACK_ALLOWED_CHANNEL
 # (legacy fallback: HERMES_SLACK_ALLOWED_CHANNEL). Use 'auto' to scan all
 # non-archived channels the bot is a member of, or comma-separated channel IDs.
+# Bot token is loaded via env -> Bitwarden CLI (bw-session) -> silent_sdk .env.
 
 [CmdletBinding()]
 param([string]$ChannelId, [string]$EnvPath = (Join-Path (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path '.env'))
 $ErrorActionPreference = 'Stop'
 $script:EnvPath = $EnvPath
 $script:SlackApiBase = 'https://slack.com/api'
-
-function Get-DotEnvMap {
-    param([string]$Path)
-    if (-not (Test-Path -LiteralPath $Path)) { throw "Get-SlackAllowedUsers: .env not found: $Path" }
-    $map = @{}
-    foreach ($raw in Get-Content -LiteralPath $Path) {
-        $line = $raw.Trim()
-        if ($line -eq '' -or $line.StartsWith('#')) { continue }
-        if ($line -match '^export\s+') { $line = $line -replace '^export\s+', '' }
-        $ix = $line.IndexOf('=')
-        if ($ix -lt 1) { continue }
-        $key = $line.Substring(0, $ix).Trim()
-        $val = $line.Substring($ix + 1).Trim()
-        if ($val.Length -ge 2) {
-            $first = $val[0]; $last = $val[$val.Length - 1]
-            if (($first -eq '"' -and $last -eq '"') -or ($first -eq "'" -and $last -eq "'")) { $val = $val.Substring(1, $val.Length - 2) }
-        }
-        $map[$key] = $val
-    }
-    return $map
-}
+. (Join-Path (Resolve-Path (Join-Path $PSScriptRoot '..\bw-session')).Path 'Get-SilentSecret.ps1')
 
 function Get-HermesBotToken {
-    $map = Get-DotEnvMap -Path $script:EnvPath
-    if (-not $map.ContainsKey('HERMES_SLACK_BOT_TOKEN')) { throw "Get-SlackAllowedUsers: HERMES_SLACK_BOT_TOKEN not found in .env" }
-    return $map['HERMES_SLACK_BOT_TOKEN']
+    $token = Get-SilentSecret -Name 'HERMES_SLACK_BOT_TOKEN' -EnvPath $script:EnvPath
+    if (-not $token) { throw "Get-SlackAllowedUsers: HERMES_SLACK_BOT_TOKEN not found (env, Bitwarden, or .env)" }
+    return $token
 }
 
 function Get-EnvAllowedUser {
-    $map = Get-DotEnvMap -Path $script:EnvPath
+    $map = Get-SilentDotEnvMap -Path $script:EnvPath
     if (-not $map.ContainsKey('HERMES_SLACK_ALLOWED_USERS')) { return $null }
     $val = $map['HERMES_SLACK_ALLOWED_USERS']
     if ([string]::IsNullOrWhiteSpace($val)) { return $null }
@@ -53,7 +34,7 @@ function Get-EnvAllowedUser {
 }
 
 function Get-EnvChannelSpec {
-    $map = Get-DotEnvMap -Path $script:EnvPath
+    $map = Get-SilentDotEnvMap -Path $script:EnvPath
     foreach ($key in @('AGENT_SLACK_ALLOWED_CHANNEL', 'HERMES_SLACK_ALLOWED_CHANNEL')) {
         if ($map.ContainsKey($key)) {
             $val = $map[$key]

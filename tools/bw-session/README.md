@@ -32,3 +32,18 @@ bw list items --search example
 - 세션 키 파일은 다른 PC로 복사해도 복호화되지 않습니다.
 - 전제: `bw`가 설치되고 Vaultwarden에 로그인돼 있어야 합니다
   (`devices/desktop/scripts/setup-bitwarden-cli.ps1`).
+
+## 공용 시크릿 로더 (`Get-SilentSecret.ps1`)
+
+PowerShell 스크립트는 `Get-SilentSecret -Name <키>`를 dot-source해 다음 순서로 값을 읽습니다.
+
+1. 프로세스 환경 변수 (`$env:<키>`)
+2. 저장된 `bw-session`으로 조회한 Bitwarden CLI 항목 (`bw get password <키> --raw`)
+3. 저장소 루트 `.env` fallback
+
+대상 시크릿 항목 이름:
+- `CLINE_SLACK_BOT_TOKEN`
+- `CLINE_SLACK_APP_TOKEN`
+- `HERMES_SLACK_BOT_TOKEN`
+- `HERMES_SLACK_APP_TOKEN`
+- `DUCKDNS_TOKEN` (Node 스크립트는 `process.env` 우선 → `.env` fallback)

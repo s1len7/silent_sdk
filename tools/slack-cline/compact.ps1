@@ -1,7 +1,7 @@
 ﻿# Restarts the Slack Cline connection so a new session starts (compact).
 # Optionally records a summary that the new session reads first via .clinerules.
 # Restart needs the same options the connector started with, so the Slack
-# tokens are read from silent_sdk .env and passed via environment variables.
+# tokens are loaded via env -> Bitwarden CLI (bw-session) -> silent_sdk .env.
 [CmdletBinding()]
 param(
     [string]$Summary,
@@ -13,6 +13,7 @@ $repo = "$HOME\silent_sdk"
 $stateFile = Join-Path $repo 'tools\slack-cline\compact-state.json'
 $summaryFile = Join-Path $repo '.clinerules\compact-summary.md'
 $envFile = Join-Path $repo '.env'
+. (Join-Path $repo 'tools\bw-session\Get-SilentSecret.ps1')
 
 [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
 $OutputEncoding = [Console]::OutputEncoding
@@ -51,22 +52,13 @@ if ($Summary) {
     Write-Output "summary written: $summaryFile"
 }
 
-# Load the Slack tokens from .env into this process environment, the same
-# way tools/slack-cline/run.ps1 starts the connector. Without them the
-# restart fails because cline needs the original connect options again.
-if (-not (Test-Path -LiteralPath $envFile -PathType Leaf)) {
-    throw "silent_sdk .env is missing: $envFile"
-}
-$values = @{}
-foreach ($line in Get-Content -LiteralPath $envFile -Encoding UTF8) {
-    if ($line -match '^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)$') { $values[$Matches[1]] = $Matches[2].Trim() }
-}
-$env:CLINE_SLACK_BOT_TOKEN = $values['CLINE_SLACK_BOT_TOKEN']
-$env:CLINE_SLACK_APP_TOKEN = $values['CLINE_SLACK_APP_TOKEN']
+# Load Slack tokens via env -> Bitwarden CLI (bw-session) -> .env fallback.
+$env:CLINE_SLACK_BOT_TOKEN = Get-SilentSecret -Name 'CLINE_SLACK_BOT_TOKEN' -EnvPath $envFile
+$env:CLINE_SLACK_APP_TOKEN = Get-SilentSecret -Name 'CLINE_SLACK_APP_TOKEN' -EnvPath $envFile
 $env:SLACK_BOT_TOKEN = $env:CLINE_SLACK_BOT_TOKEN
 $env:SLACK_APP_TOKEN = $env:CLINE_SLACK_APP_TOKEN
 if (-not $env:CLINE_SLACK_BOT_TOKEN -or -not $env:CLINE_SLACK_APP_TOKEN) {
-    throw 'CLINE_SLACK_BOT_TOKEN or CLINE_SLACK_APP_TOKEN missing in silent_sdk .env'
+    throw 'CLINE_SLACK_BOT_TOKEN or CLINE_SLACK_APP_TOKEN missing (env, Bitwarden, or silent_sdk .env)'
 }
 
 & cline.cmd connect --restart slack --bot-token $env:CLINE_SLACK_BOT_TOKEN --app-token $env:CLINE_SLACK_APP_TOKEN --user-name cline_bot --cwd $repo
