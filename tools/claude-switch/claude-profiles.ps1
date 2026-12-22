@@ -98,14 +98,17 @@ function Invoke-ClaudeProfile {
     }
 }
 
-function claude-free {
+function Invoke-ClaudeFree {
     [CmdletBinding()]
     param([Parameter(ValueFromRemainingArguments = $true)][string[]]$ClaudeArgs)
     Invoke-ClaudeProfile -ProfileName "free" -ClaudeArgs $ClaudeArgs
 }
 
-function claude-codyssey {
+function Invoke-ClaudeCodyssey {
     [CmdletBinding()]
     param([Parameter(ValueFromRemainingArguments = $true)][string[]]$ClaudeArgs)
     Invoke-ClaudeProfile -ProfileName "codyssey" -ClaudeArgs $ClaudeArgs
 }
+
+Set-Alias -Name claude-free -Value Invoke-ClaudeFree
+Set-Alias -Name claude-codyssey -Value Invoke-ClaudeCodyssey
