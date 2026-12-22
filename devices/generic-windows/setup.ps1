@@ -54,14 +54,14 @@ if ($Cleanup) {
 
     # Check for other silent_sdk copies in HOME
     try {
-        Get-ChildItem -Path $HOME -Directory -Force -ErrorAction SilentlyContinue | Where-Object { $_.Name -match '^silent_sdk' -and $_.FullName -ne $dir } | ForEach-Object {
+        Get-ChildItem -Path $HOME -Directory -Force -ErrorAction SilentlyContinue | Where-Object { $_.Step -match '^silent_sdk' -and $_.FullName -ne $dir } | ForEach-Object {
             $targets += $_.FullName
         }
     } catch { Write-Warning "Could not scan the home folder for old silent_sdk folders: $($_.Exception.Message)" }
 
     # Bootstrap/temp logs related to this setup
     try {
-        Get-ChildItem -Path $env:TEMP -Force -ErrorAction SilentlyContinue | Where-Object { $_.Name -match 'silent_sdk.*generic-windows' } | ForEach-Object {
+        Get-ChildItem -Path $env:TEMP -Force -ErrorAction SilentlyContinue | Where-Object { $_.Step -match 'silent_sdk.*generic-windows' } | ForEach-Object {
             $targets += $_.FullName
         }
     } catch { Write-Warning "Could not scan the temp folder for setup logs: $($_.Exception.Message)" }
@@ -290,6 +290,8 @@ try {
 
 . "$dir\devices\generic-windows\scripts\lib-log.ps1"
 $logDir = Start-SetupLog $dir 'generic-windows' $stamp $bootstrapLog
+# Flush any setup log bundle queued by an earlier failed run
+& "$dir\devices\generic-windows\scripts\send-setup-log.ps1" -RetryOnly
 
 $d = "$dir\devices\generic-windows\scripts"
 $results = @()
@@ -358,41 +360,12 @@ Write-SetupSummary $results $logDir
 Stop-Transcript | Out-Null
 $failedCount = @($results | Where-Object Result -eq 'FAIL').Count
 if ($failedCount -gt 0) {
-    # Send the setup log to the NAS receive-only endpoint so the failure can
-    # be debugged without copying commands or log text by hand. The token is
-    # write-only: it can submit a log, never read one back.
-    try {
-        $setupLog = Join-Path $logDir 'setup.log'
-        # Encrypt the log itself (AES-256, key wrapped with the NAS public
-        # key) so the plain HTTP hop never carries readable log text. The
-        # private key stays on the NAS; this public key can only encrypt.
-        $aes = [Security.Cryptography.Aes]::Create()
-        $aes.KeySize = 256
-        $aes.GenerateKey()
-        $aes.GenerateIV()
-        $plain = [IO.File]::ReadAllBytes($setupLog)
-        $encryptor = $aes.CreateEncryptor()
-        $cipher = $encryptor.TransformFinalBlock($plain, 0, $plain.Length)
-        $rsaParams = New-Object Security.Cryptography.RSAParameters
-        $rsaParams.Modulus = [Convert]::FromBase64String('1lNA+kA4BaPBX2xTDs3SJh38gVwF+bcd0G6y6j6TJqualzCVEW9954is/Wh/EysmyEIM8FGbEYf+NpDVZGPat2x1TUJkDQ+SOnaZQixmhEE45bvcCg6aQbKz07bb4VCpeDPKtjTinRRS3LMYTL0O+eOpzB82JznmqUum4+slDZWTIv77wecNQbRZMxcDzXI8CfyY+Xd80nXXIhI5s+HLtMPUQxTlcCN6MTErDdcmOCGpscvc7Rdgie8h/rB0/MG0nPeDQ30PmuJTaL5lO/cZxUqzfYO017RD8qyL1QIgQA0Z4SQ3mDQM9qFudXdI3IFiMNwX8A26ChZsnTGBYP0BoUSIWqEbXcfEPgpp8+q6fVuS212jY7kxe+rb6Igpl8Y7sjsnlj7cdR2n1ZVHc97MVe1U8nym3N20D1iJmc3gB2Fc1ZCAVKvXDg0GtR9suMuzZrXGu319yGGOycpuA033hnuHKXAaymS7ifetDumBG3blKDpbXv54AmsDimRRm1Dn')
-        $rsaParams.Exponent = [Convert]::FromBase64String('AQAB')
-        $rsa = New-Object Security.Cryptography.RSACng
-        $rsa.ImportParameters($rsaParams)
-        $wrapped = $rsa.Encrypt($aes.Key, [Security.Cryptography.RSAEncryptionPadding]::OaepSHA256)
-        $payload = "SILENTSDK-LOG-1`n$([Convert]::ToBase64String($wrapped))`n$([Convert]::ToBase64String($aes.IV))`n$([Convert]::ToBase64String($cipher))"
-        $payloadFile = Join-Path $env:TEMP 'silent-sdk-setup-log.enc'
-        [IO.File]::WriteAllText($payloadFile, $payload)
-        $logUrl = "http://s1l3n7.synology.me:6873/api/log?host=$env:COMPUTERNAME"
-        $send = & curl.exe -s -m 30 -X POST -H 'X-Log-Token: zdXTcDCuZ09cDs_NmJ9pOsVRXL7NE8Wf' --data-binary "@$payloadFile" $logUrl
-        Remove-Item $payloadFile -Force -ErrorAction SilentlyContinue
-        if ($LASTEXITCODE -eq 0 -and $send -match 'saved') {
-            Write-Host "Setup log sent for debugging: $send"
-        } else {
-            Write-Host "Setup log send failed (exit code $LASTEXITCODE): $send"
-        }
-    } catch {
-        Write-Host "Setup log send failed: $($_.Exception.Message)"
-    }
+    # Bundle, encrypt, queue and send the logs to the NAS receive-only HTTPS
+    # endpoint. Queued bundles retry on the next run until the NAS receipt
+    # echoes the bundle hash. The logon retry task is off by default.
+    # See docs/architecture/setup-log-reporting.md
+    $failedSteps = @($results | Where-Object Result -eq 'FAIL' | ForEach-Object { $_.Step }) -join ','
+    & "$d\send-setup-log.ps1" -LogDir $logDir -FailedSteps $failedSteps
 }
 $exitCode = if ($failedCount) { 1 } else { 0 }
 # Under irm | iex, exit would close the window, so pause with Read-Host when
