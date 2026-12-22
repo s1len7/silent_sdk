@@ -331,7 +331,7 @@ def _file_sha256(path: Path) -> str:
 def _model_info(
     cfg: AppConfig,
     ocr1: OCRAdapter,
-    ocr2: OCRAdapter,
+    ocr2: OCRAdapter | None,
     ocr3: OCRAdapter | None = None,
 ) -> list[tuple[str, str]]:
     def pkg_version(name: str) -> str:
@@ -339,6 +339,34 @@ def _model_info(
             return importlib.metadata.version(name)
         except importlib.metadata.PackageNotFoundError:
             return "n/a"
+
+    if len(cfg.models.ocr_engines) == 1:
+        engine = cfg.models.ocr_engines[0]
+        if engine == "rapidocr":
+            return [
+                ("RapidOCR 모델", ocr1.model_name),
+                ("RapidOCR 모델 SHA256", _file_sha256(cfg.models.rapidocr_rec_model)),
+                ("RapidOCR 사전 SHA256", _file_sha256(cfg.models.rapidocr_rec_keys)),
+                ("패키지 rapidocr_onnxruntime", pkg_version("rapidocr_onnxruntime")),
+                ("패키지 onnxruntime", pkg_version("onnxruntime")),
+            ]
+        if engine == "tesseract":
+            info = [
+                ("Tesseract 언어", cfg.models.tesseract_lang),
+                ("Tesseract tessdata", str(cfg.models.tesseract_tessdata_dir)),
+                ("패키지 pytesseract", pkg_version("pytesseract")),
+            ]
+            for name in ("kor", "eng", "osd"):
+                path = cfg.models.tesseract_tessdata_dir / f"{name}.traineddata"
+                if path.is_file():
+                    info.append((f"tessdata_best {name} SHA256", _file_sha256(path)))
+            return info
+        return [
+            ("EasyOCR 모델", ocr1.model_name),
+            ("EasyOCR 모델 SHA256", _file_sha256(cfg.models.easyocr_model_dir / "korean_g2.pth")),
+            ("패키지 easyocr", pkg_version("easyocr")),
+            ("패키지 torch", pkg_version("torch")),
+        ]
 
     info: list[tuple[str, str]] = [
         ("RapidOCR 모델", ocr1.model_name),
@@ -428,12 +456,16 @@ def run_pipeline(
     cfg = load_config(config_path)
     logger.info("Stage completed: stage=configuration elapsed_seconds=%.3f", time.monotonic() - stage_started)
     if tuple(cfg.models.ocr_engines) not in (
+        ("rapidocr",),
+        ("tesseract",),
+        ("easyocr",),
         ("rapidocr", "tesseract"),
         ("rapidocr", "tesseract", "easyocr"),
     ):
         raise ValueError(
             f"unsupported ocr_engines: {cfg.models.ocr_engines}"
         )
+    single_engine = len(cfg.models.ocr_engines) == 1
     thresholds = cfg.thresholds
     columns = cfg.columns
     header_names = [c.name for c in columns]
@@ -444,9 +476,20 @@ def run_pipeline(
 
     stage_started = time.monotonic()
     logger.info("Stage started: stage=ocr_engine_setup")
-    ocr1 = RapidOCRAdapter(cfg.models.rapidocr_rec_model, cfg.models.rapidocr_rec_keys)
-    ocr2 = TesseractAdapter(cfg.models.tesseract_tessdata_dir, cfg.models.tesseract_lang)
-    ocr3 = EasyOCRAdapter(cfg.models.easyocr_model_dir) if len(cfg.models.ocr_engines) == 3 else None
+    if single_engine:
+        engine = cfg.models.ocr_engines[0]
+        if engine == "rapidocr":
+            ocr1 = RapidOCRAdapter(cfg.models.rapidocr_rec_model, cfg.models.rapidocr_rec_keys)
+        elif engine == "tesseract":
+            ocr1 = TesseractAdapter(cfg.models.tesseract_tessdata_dir, cfg.models.tesseract_lang)
+        else:
+            ocr1 = EasyOCRAdapter(cfg.models.easyocr_model_dir)
+        ocr2 = None
+        ocr3 = None
+    else:
+        ocr1 = RapidOCRAdapter(cfg.models.rapidocr_rec_model, cfg.models.rapidocr_rec_keys)
+        ocr2 = TesseractAdapter(cfg.models.tesseract_tessdata_dir, cfg.models.tesseract_lang)
+        ocr3 = EasyOCRAdapter(cfg.models.easyocr_model_dir) if len(cfg.models.ocr_engines) == 3 else None
     logger.info("Stage completed: stage=ocr_engine_setup elapsed_seconds=%.3f", time.monotonic() - stage_started)
 
     input_p = Path(input_path)
@@ -491,20 +534,23 @@ def run_pipeline(
     col_mismatch_counts = {c.name: 0 for c in columns}
     auto_cell_count = 0
     review_count = 0
-    review_headers = ["페이지", "행", "열", "OCR1 후보", "OCR2 후보"]
-    if ocr3 is not None:
-        review_headers.append("OCR3 후보")
-    review_headers.extend(
-        [
-            "OCR1 400dpi 후보",
-            "OCR2 400dpi 후보",
-            "텍스트레이어 후보",
-            "검산 예상값",
-            "확정값",
-            "처리상태",
-            "후보그룹ID",
-        ]
-    )
+    if single_engine:
+        review_headers = ["페이지", "행", "열", "OCR 후보", "처리상태"]
+    else:
+        review_headers = ["페이지", "행", "열", "OCR1 후보", "OCR2 후보"]
+        if ocr3 is not None:
+            review_headers.append("OCR3 후보")
+        review_headers.extend(
+            [
+                "OCR1 400dpi 후보",
+                "OCR2 400dpi 후보",
+                "텍스트레이어 후보",
+                "검산 예상값",
+                "확정값",
+                "처리상태",
+                "후보그룹ID",
+            ]
+        )
     prev_balance: float | None = None
     prev_date: str | None = None
     high_res_aligned_pages = 0
@@ -713,15 +759,29 @@ def run_pipeline(
                     r1 = OCRResult("", 1.0)
                     r2 = OCRResult("", 1.0)
                     r3 = OCRResult("", 1.0)
+                elif single_engine:
+                    r1 = ocr1.recognize(crop, column.type)
+                    r2 = OCRResult("", 0.0)
+                    r3 = OCRResult("", 0.0)
                 else:
                     r1 = ocr1.recognize(crop, column.type)
                     r2 = ocr2.recognize(crop, column.type)
                     r3 = ocr3.recognize(crop, column.type) if ocr3 is not None else OCRResult("", 0.0)
-                judgment = (
-                    judge_cell_majority([r1.text, r2.text, r3.text], cell_type=column.type)
-                    if ocr3 is not None and has_ink
-                    else judge_cell(r1.text, r2.text, cell_type=column.type)
-                )
+                if single_engine:
+                    judgment = CellJudgment(
+                        is_match=True,
+                        value1=r1.text,
+                        value2="",
+                        normalized_value=r1.text,
+                        cell_type=column.type,
+                        reason="single engine",
+                    )
+                else:
+                    judgment = (
+                        judge_cell_majority([r1.text, r2.text, r3.text], cell_type=column.type)
+                        if ocr3 is not None and has_ink
+                        else judge_cell(r1.text, r2.text, cell_type=column.type)
+                    )
                 judgments.append(judgment)
                 raw1.append(r1.text)
                 raw2.append(r2.text)
@@ -733,29 +793,30 @@ def run_pipeline(
                 else:
                     text_layer.append("")
 
-                group_id = _candidate_group_id(
-                    column,
-                    r1.text,
-                    r2.text,
-                    r3.text if ocr3 is not None else None,
-                )
-                correction = _correction_for_cell(
-                    corrections,
-                    candidate_group_corrections,
-                    (page_no, row_no, column.name),
-                    group_id,
-                )
-                if correction is not None:
-                    normalized = _normalize_cell(correction, column.type)
-                    if normalized is not None:
-                        judgments[-1] = CellJudgment(
-                            is_match=True,
-                            value1=judgment.value1,
-                            value2=judgment.value2,
-                            normalized_value=normalized,
-                            cell_type=column.type,
-                            reason="confirmed",
-                        )
+                if not single_engine:
+                    group_id = _candidate_group_id(
+                        column,
+                        r1.text,
+                        r2.text,
+                        r3.text if ocr3 is not None else None,
+                    )
+                    correction = _correction_for_cell(
+                        corrections,
+                        candidate_group_corrections,
+                        (page_no, row_no, column.name),
+                        group_id,
+                    )
+                    if correction is not None:
+                        normalized = _normalize_cell(correction, column.type)
+                        if normalized is not None:
+                            judgments[-1] = CellJudgment(
+                                is_match=True,
+                                value1=judgment.value1,
+                                value2=judgment.value2,
+                                normalized_value=normalized,
+                                cell_type=column.type,
+                                reason="confirmed",
+                            )
 
             # 완전히 빈 행은 건너뛴다.
             if all(
@@ -830,7 +891,10 @@ def run_pipeline(
                     return None
                 if values[idx] == "":
                     return 0.0
-                return float(values[idx])  # type: ignore[arg-type]
+                value = _normalize_cell(values[idx], "money") if single_engine else values[idx]
+                if value is None:
+                    return None
+                return float(value)
 
             dep = money_value(role_dep)
             wd = money_value(role_wd)
@@ -889,7 +953,7 @@ def run_pipeline(
 
             # 날짜 순서 검사
             date_ok = True
-            if role_date is not None:
+            if role_date is not None and not single_engine:
                 date_val = values[role_date]
                 if date_val:
                     order_results = verify_date_order([prev_date, date_val]) if prev_date else []
@@ -913,27 +977,28 @@ def run_pipeline(
                 review_reason = j.reason
                 cell_expected = expected.get(idx, "")
 
-                if value is None:
-                    should_review = True
-                elif value == "":
-                    # 두 모델 모두 빈 값을 읽은 셀은 검산 실패 행이어도 검수 대상이 아니다.
-                    should_review = False
-                elif column.type == "money" and (
-                    row_verify_passed is False or (ocr3 is not None and row_verify_passed is None)
-                ):
-                    should_review = True
-                    review_reason = verify_reason or (
-                        "잔액 검산 실패" if row_verify_passed is False else "잔액 검산 미확인"
-                    )
-                    if j.reason == "confirmed":
-                        review_reason = (
-                            "확정값 검산 실패"
-                            if row_verify_passed is False
-                            else "확정값 검산 미확인"
+                if not single_engine:
+                    if value is None:
+                        should_review = True
+                    elif value == "":
+                        # 두 모델 모두 빈 값을 읽은 셀은 검산 실패 행이어도 검수 대상이 아니다.
+                        should_review = False
+                    elif column.type == "money" and (
+                        row_verify_passed is False or (ocr3 is not None and row_verify_passed is None)
+                    ):
+                        should_review = True
+                        review_reason = verify_reason or (
+                            "잔액 검산 실패" if row_verify_passed is False else "잔액 검산 미확인"
                         )
-                elif column.type == "date" and not date_ok:
-                    should_review = True
-                    review_reason = "날짜 순서 오류"
+                        if j.reason == "confirmed":
+                            review_reason = (
+                                "확정값 검산 실패"
+                                if row_verify_passed is False
+                                else "확정값 검산 미확인"
+                            )
+                    elif column.type == "date" and not date_ok:
+                        should_review = True
+                        review_reason = "날짜 순서 오류"
 
                 col_cell_counts[column.name] += 1
                 if value is None:
@@ -992,7 +1057,9 @@ def run_pipeline(
                 else:
                     auto_cell_count += 1
                     entered += 1
-                    if column.type == "money":
+                    if single_engine:
+                        row_out.append(value)
+                    elif column.type == "money":
                         row_out.append(int(float(value)))
                     elif column.type == "date":
                         row_out.append(datetime.strptime(value, "%Y-%m-%d").date())
@@ -1002,15 +1069,15 @@ def run_pipeline(
             transaction_rows.append(row_out)
             if entered > 0:
                 # 입력된 행 기준으로 날짜/페이지 합계 갱신
-                if role_date is not None and values[role_date] and date_ok:
+                if role_date is not None and values[role_date] and date_ok and not single_engine:
                     prev_date = values[role_date]
-                if role_dep is not None:
+                if role_dep is not None and not single_engine:
                     dep_val = money_value(role_dep)
                     if dep_val is None:
                         page_dep_known = False
                     else:
                         page_dep_sum += int(dep_val)
-                if role_wd is not None:
+                if role_wd is not None and not single_engine:
                     wd_val = money_value(role_wd)
                     if wd_val is None:
                         page_wd_known = False
@@ -1019,7 +1086,7 @@ def run_pipeline(
                 page_auto_rows += 1
 
         # 페이지 합계 검사
-        if role_dep is not None and role_wd is not None:
+        if role_dep is not None and role_wd is not None and not single_engine:
             table_bottom = (
                 footer_y1 - 5.0
                 if footer_y1 is not None
@@ -1115,11 +1182,24 @@ def run_pipeline(
     total_cells = sum(col_cell_counts.values())
     total_mismatch = sum(col_mismatch_counts.values())
 
+    if single_engine:
+        engine = cfg.models.ocr_engines[0]
+        if engine == "rapidocr":
+            engine_name = f"RapidOCR ({ocr1.model_name})"
+        elif engine == "tesseract":
+            engine_name = f"Tesseract ({cfg.models.tesseract_lang})"
+        else:
+            engine_name = ocr1.model_name
+        engine_2_name = "미사용"
+    else:
+        engine_name = f"RapidOCR ({ocr1.model_name})"
+        engine_2_name = f"Tesseract ({cfg.models.tesseract_lang})"
+
     exec_info = {
         "page_count": len(sources),
         "row_count": len(transaction_rows),
-        "ocr_engine_1": f"RapidOCR ({ocr1.model_name})",
-        "ocr_engine_2": f"Tesseract ({cfg.models.tesseract_lang})",
+        "ocr_engine_1": engine_name,
+        "ocr_engine_2": engine_2_name,
         "ocr_engine_3": ocr3.model_name if ocr3 is not None else "미사용",
         "auto_input_count": auto_cell_count,
         "review_count": review_count,
