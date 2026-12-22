@@ -125,20 +125,7 @@ F7 <장치> <방> <명령> <길이> <데이터...> <XOR> <합>
 
 ## 시퀀스 다이어그램
 
-```mermaid
-sequenceDiagram
-    participant W as 월패드
-    participant D as 장치
-    participant U as 우리 프로그램
-    loop 폴링
-        W->>D: 질의 01
-        D-->>W: 상태 81
-    end
-    W->>D: 터치 제어 43
-    D-->>W: 응답 C3
-    Note over U: 엘리베이터 질의 감지
-    U->>W: 상태 81 (호출 비트, 1회)
-```
+월패드, 장치, EW11은 같은 RS-485 버스에 붙어 있다. 패킷은 특정 상대에게 보내는 것이 아니라 버스에 올리면 주소가 맞는 장치가 받아 처리하고 나머지는 무시한다. 예를 들어 EW11이 공기청정기 2번 켜기 패킷을 올리면 월패드와 다른 장치도 듣지만 2번만 켜진다.
 
 ### 흐름 종류
 
@@ -149,3 +136,124 @@ sequenceDiagram
 5. 상태 변화 알림: 도착·외출·일괄 상태 변화 형식은 미확정이다.
 6. 잘못된 패킷: 체크섬이 틀린 제어와 정의되지 않은 장비 `0x77` 질의 모두 응답이 없고 부정 응답도 없다(2026-12-22 실측).
    - 없는 방 번호 질의와 지원하지 않는 명령도 응답이 없다(2026-12-22 실측).
+
+### 대기 중 순회
+
+```mermaid
+sequenceDiagram
+    participant W as 월패드
+    participant B as 버스
+    participant D as 장치
+    loop 한 바퀴 약 3초
+        W->>B: 60 01 질의
+        B->>D: 전달
+        D->>B: 상태 응답
+        B->>W: 전달
+        W->>B: 61 공기청정기 1·2·3·4·6 질의
+        B->>D: 전달
+        D->>B: 각 상태 응답
+        B->>W: 전달
+        W->>B: 40 03, 0E 조명 11·12·13·14 질의
+        B->>D: 전달
+        D->>B: 각 상태 응답
+        B->>W: 전달
+        W->>B: 12 가스, 36 난방, 32 전열, 33 일괄 질의
+        B->>D: 전달
+        D->>B: 각 상태 응답
+        B->>W: 전달
+        W->>B: 39 대기전력 1F·2F·3F·4F·7F·8F, 30 03 질의
+        B->>D: 전달
+        D->>B: 각 상태 응답
+        B->>W: 전달
+    end
+```
+
+### 월패드 제어
+
+```mermaid
+sequenceDiagram
+    participant W as 월패드
+    participant B as 버스
+    participant D as 장치
+    W->>B: 제어 43
+    B->>D: 제어 전달
+    D->>B: 응답 C3
+    B->>W: 응답 전달
+```
+
+### 엘리베이터 호출
+
+```mermaid
+sequenceDiagram
+    participant E as EW11
+    participant W as 월패드
+    participant B as 버스
+    W->>B: 33 01 질의 01
+    B->>E: 질의 전달
+    E->>B: 상태 81 호출 비트 1회
+    B->>W: 상태 전달
+```
+
+### 잘못된 패킷
+
+```mermaid
+sequenceDiagram
+    participant E as EW11
+    participant W as 월패드
+    participant B as 버스
+    participant D as 장치
+    E->>B: 체크섬 틀린 제어
+    B->>D: 전달
+    Note over D: 응답 없음
+    E->>B: 없는 장비 77 질의
+    B->>D: 전달
+    Note over D: 응답 없음
+    E->>B: 없는 방 번호 질의
+    B->>D: 전달
+    Note over D: 응답 없음
+    E->>B: 지원하지 않는 명령 49
+    B->>D: 전달
+    Note over D: 응답 없음
+```
+
+### 타이밍 충돌·중복·잘린 패킷
+
+```mermaid
+sequenceDiagram
+    participant E as EW11
+    participant W as 월패드
+    participant B as 버스
+    participant D as 장치
+    W->>B: 질의 01
+    E->>B: 제어 (같은 순간)
+    Note over B: 충돌 가능
+    E->>B: 같은 제어 반복
+    Note over W: 표시 겹침 가능
+    E->>B: 잘린 패킷
+    Note over D: 반응 미확인
+```
+
+### EW11 제어
+
+```mermaid
+sequenceDiagram
+    participant E as EW11
+    participant B as 버스
+    participant D as 장치
+    E->>B: 제어 패킷
+    B->>D: 전달
+    D->>B: 상태 응답
+    B->>E: 전달
+```
+
+### 상태 변화
+
+```mermaid
+sequenceDiagram
+    participant E as EW11
+    participant B as 버스
+    participant D as 장치
+    D->>B: 상태 변화
+    B->>E: 전달
+    Note over E: 도착·외출·일괄 바이트 해석 미확정, 실측 필요
+```
