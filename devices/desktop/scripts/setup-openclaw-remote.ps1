@@ -2,7 +2,7 @@
 # and connect it to a remote Gateway (the NAS). Run as admin.
 # No Gateway or OpenClaw CLI runs on this PC. The app's pairing requests are approved by running openclaw on the
 # Gateway host over ssh: a CLI connecting from here with --url/--token is itself a new device that needs pairing.
-# Values come from devices/desktop/.env (skipped when any is empty):
+# Required values come from Vaultwarden items named for each key (skipped when any is unavailable):
 #   OPENCLAW_GATEWAY_URL   (ws:// or wss:// URL the app connects to; on the desktop this is the NAS on the
 #                           local network, ws://silent-nas.local:18789)
 #   OPENCLAW_GATEWAY_TOKEN (gateway.auth.token of the Gateway)
@@ -24,7 +24,6 @@ $ErrorActionPreference = 'Stop'
 $logDir = if ($env:SILENT_SDK_LOG_DIR) { $env:SILENT_SDK_LOG_DIR } else { $env:TEMP }
 New-Item -ItemType Directory -Force $logDir | Out-Null
 
-$envFile = Join-Path (Split-Path $PSScriptRoot) '.env'
 $trayExe = "$env:LOCALAPPDATA\OpenClawTray\OpenClaw.Tray.WinUI.exe"
 $trayProcess = 'OpenClaw.Tray.WinUI'
 $trayData = "$env:APPDATA\OpenClawTray"
@@ -34,28 +33,35 @@ $settingsFile = "$trayData\settings.json"
 $ssh = "$env:WINDIR\System32\OpenSSH\ssh.exe"
 $waitSeconds = 90
 
-# Read KEY=VALUE lines from .env (comments and blank lines ignored, optional quotes removed)
-$values = @{}
-if (Test-Path $envFile) {
-    foreach ($line in Get-Content $envFile) {
-        if ($line -match '^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*?)\s*$') {
-            $values[$Matches[1]] = $Matches[2].Trim('"', "'")
-        }
-    }
-}
-$url = "$($values['OPENCLAW_GATEWAY_URL'])".TrimEnd('/')
-$token = $values['OPENCLAW_GATEWAY_TOKEN']
-$sshTarget = $values['OPENCLAW_GATEWAY_SSH']
-$sshCommand = $values['OPENCLAW_GATEWAY_SSH_COMMAND']
-if (-not $sshCommand) { $sshCommand = 'openclaw' }
-if (-not $url -or -not $token -or -not $sshTarget) {
-    Write-Host "OPENCLAW_GATEWAY_URL, OPENCLAW_GATEWAY_TOKEN or OPENCLAW_GATEWAY_SSH is empty in $envFile, skipped"
+$repoRoot = Split-Path (Split-Path (Split-Path $PSScriptRoot))
+. (Join-Path $repoRoot 'tools\bw-session\bw-session.ps1')
+
+$session = $env:BW_SESSION
+if (-not $session) { $session = Read-BwSession }
+if (-not $session -or -not (Test-BwSession $session)) {
+    Write-Warning 'Bitwarden CLI is unavailable or the vault is locked; OpenClaw remote connection skipped.'
     $global:SetupStepSkipped = $true
     return
 }
-if ($url -notmatch '^wss?://') { throw "OPENCLAW_GATEWAY_URL must start with ws:// or wss://: $url" }
-if ($sshTarget -notmatch '^[A-Za-z0-9._-]+@[A-Za-z0-9.-]+$') { throw "OPENCLAW_GATEWAY_SSH must look like user@host: $sshTarget" }
-if ($sshCommand -notmatch '^[A-Za-z0-9._/ -]+$') { throw "OPENCLAW_GATEWAY_SSH_COMMAND has unsupported characters: $sshCommand" }
+
+$url = Get-BwValue 'OPENCLAW_GATEWAY_URL' $session
+$token = Get-BwValue 'OPENCLAW_GATEWAY_TOKEN' $session
+$sshTarget = Get-BwValue 'OPENCLAW_GATEWAY_SSH' $session
+$sshCommand = Get-BwValue 'OPENCLAW_GATEWAY_SSH_COMMAND' $session
+if (-not $sshCommand) { $sshCommand = 'openclaw' }
+$missingKeys = @()
+if (-not $url) { $missingKeys += 'OPENCLAW_GATEWAY_URL' }
+if (-not $token) { $missingKeys += 'OPENCLAW_GATEWAY_TOKEN' }
+if (-not $sshTarget) { $missingKeys += 'OPENCLAW_GATEWAY_SSH' }
+if ($missingKeys.Count -gt 0) {
+    Write-Warning "Vaultwarden item(s) $($missingKeys -join ', ') are missing or empty; OpenClaw remote connection skipped."
+    $global:SetupStepSkipped = $true
+    return
+}
+$url = $url.TrimEnd('/')
+if ($url -notmatch '^wss?://') { throw 'OPENCLAW_GATEWAY_URL must start with ws:// or wss://.' }
+if ($sshTarget -notmatch '^[A-Za-z0-9._-]+@[A-Za-z0-9.-]+$') { throw 'OPENCLAW_GATEWAY_SSH must look like user@host.' }
+if ($sshCommand -notmatch '^[A-Za-z0-9._/ -]+$') { throw 'OPENCLAW_GATEWAY_SSH_COMMAND has unsupported characters.' }
 if (-not (Test-Path $ssh)) { throw "OpenSSH client not found: $ssh (Settings > Apps > Optional features > OpenSSH Client)" }
 
 # Run openclaw on the Gateway host and return its output; throws on a non-zero exit code.
@@ -63,14 +69,14 @@ if (-not (Test-Path $ssh)) { throw "OpenSSH client not found: $ssh (Settings > A
 function Invoke-RemoteOpenClaw {
     param([Parameter(ValueFromRemainingArguments)][string[]]$Arguments)
     $out = (& $ssh -o BatchMode=yes -o ConnectTimeout=10 -o StrictHostKeyChecking=accept-new $sshTarget "$sshCommand $($Arguments -join ' ')" 2>$null) -join "`n"
-    if ($LASTEXITCODE -ne 0) { throw "ssh $sshTarget '$sshCommand $($Arguments -join ' ')' failed: exit code $LASTEXITCODE (check key-based ssh login and OPENCLAW_GATEWAY_SSH_COMMAND; pairing approval needs this to reach the Gateway CLI)" }
+    if ($LASTEXITCODE -ne 0) { throw "ssh to the configured Gateway host failed: exit code $LASTEXITCODE (check key-based login and OPENCLAW_GATEWAY_SSH_COMMAND; pairing approval needs the remote Gateway CLI)" }
     $out
 }
 
 # Parsed JSON output of a remote openclaw list command (log lines before the JSON are ignored)
 function Get-RemoteJson {
     $out = Invoke-RemoteOpenClaw @args --json
-    if ($out.IndexOf('{') -lt 0) { throw "No JSON from 'openclaw $($args -join ' ')' on $sshTarget" }
+    if ($out.IndexOf('{') -lt 0) { throw "No JSON from 'openclaw $($args -join ' ')'." }
     $out.Substring($out.IndexOf('{')) | ConvertFrom-Json
 }
 
@@ -100,13 +106,13 @@ $data = if (Test-Path $gatewaysFile) { Get-Content $gatewaysFile -Raw | ConvertF
 $gateway = if ($data) { Get-RemoteGateway $data } else { $null }
 if ($installed -and $settingsOk -and $gateway -and $data.activeId -eq $gateway.id -and $gateway.sharedGatewayToken -eq $token -and
     (Test-Paired (Get-TrayDeviceId $gateway))) {
-    Write-Host "OpenClaw Companion is already installed and paired with $url, skipped"
+    Write-Host 'OpenClaw Companion is already installed and paired with the configured Gateway, skipped'
     $global:SetupStepSkipped = $true
     return
 }
 
 # 1. Check ssh access to the Gateway host first, so the app is not changed when approval cannot work
-Write-Host "[1/4] Checking ssh access to the Gateway host ($sshTarget)"
+Write-Host '[1/4] Checking ssh access to the configured Gateway host'
 Get-RemoteJson devices list | Out-Null
 
 # 2. Install the tray app
@@ -117,9 +123,9 @@ if (-not $installed) {
     $arch = if ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64') { 'arm64' } else { 'x64' }
     $installer = "OpenClawCompanion-Setup-$arch.exe"
     $exe = "$env:TEMP\$installer"
-    $url = "https://github.com/openclaw/openclaw-windows-node/releases/latest/download/$installer"
+    $downloadUrl = "https://github.com/openclaw/openclaw-windows-node/releases/latest/download/$installer"
     Write-Host "Downloading $installer"
-    & curl.exe -fL --progress-bar -o $exe $url
+    & curl.exe -fL --progress-bar -o $exe $downloadUrl
     if ($LASTEXITCODE -ne 0) { throw "Download failed: exit code $LASTEXITCODE" }
     $installLog = Join-Path $logDir 'openclaw-companion-install.log'
     $proc = Start-Process $exe -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG=`"$installLog`"" -Wait -PassThru
@@ -128,7 +134,7 @@ if (-not $installed) {
 }
 
 # 3. Write the remote connection (the app rewrites gateways.json, so it is stopped first)
-Write-Host "[3/4] Connecting OpenClaw Companion to $url"
+Write-Host '[3/4] Connecting OpenClaw Companion to the configured Gateway'
 Get-Process $trayProcess -ErrorAction SilentlyContinue | Stop-Process -Force
 Start-Sleep -Seconds 2
 if (-not $data) {
@@ -160,11 +166,11 @@ $settings | Add-Member -NotePropertyName EnableManagedLocalGatewayAutoRepair -No
 Start-Process explorer.exe $trayExe
 
 # 4. Approve the app's own pairing requests on the Gateway host: operator (device) first, then node
-Write-Host "[4/4] Approving the pairing requests of OpenClaw Companion on $sshTarget (waiting up to $waitSeconds s)"
+Write-Host "[4/4] Approving the pairing requests of OpenClaw Companion on the configured Gateway (waiting up to $waitSeconds s)"
 $deadline = (Get-Date).AddSeconds($waitSeconds)
 $deviceId = $null
 while (-not ($deviceId = Get-TrayDeviceId $gateway) -and (Get-Date) -lt $deadline) { Start-Sleep -Seconds 2 }
-if (-not $deviceId) { throw "OpenClaw Companion did not create a device key for $url. Open the app and check the connection" }
+if (-not $deviceId) { throw 'OpenClaw Companion did not create a device key. Open the app and check the connection.' }
 
 $approved = @()
 while (-not (Test-Paired $deviceId) -and (Get-Date) -lt $deadline) {
@@ -181,4 +187,4 @@ while (-not (Test-Paired $deviceId) -and (Get-Date) -lt $deadline) {
 if (-not (Test-Paired $deviceId)) {
     throw "OpenClaw Companion was not paired within $waitSeconds s (approved: $($approved -join ', ')). Run this step again"
 }
-Write-Host "OpenClaw Companion paired with $url (device $deviceId)"
+Write-Host "OpenClaw Companion paired with the configured Gateway (device $deviceId)"

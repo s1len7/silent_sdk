@@ -1,16 +1,14 @@
 # Setup the OpenCode CLI with a free default model and a runtime fallback chain.
 # OpenCode v2 CLI (official standalone zip, latest) -> ~/.opencode/bin/opencode.exe
 # -> ~/.config/opencode/opencode.json (model, fallback plugin)
-# -> ~/.config/opencode/opencode-fallback.json (fallback models) -> Gemini API key from devices/desktop/.env
-# (GEMINI_API_KEY user environment variable; skipped when empty).
+# -> ~/.config/opencode/opencode-fallback.json (fallback models) -> optional Gemini API key from Vaultwarden
+# (GEMINI_API_KEY user environment variable; skipped when unavailable).
 # The free opencode/* models need no login. No Node.js/npm needed.
 # Docs: https://opencode.ai/docs/
 
 $ErrorActionPreference = 'Stop'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
-# This module lives in devices/generic-windows/scripts; the shared .env stays in devices/desktop
-$envFile = Join-Path $PSScriptRoot '..\..\desktop\.env'
 $configDir = "$env:USERPROFILE\.config\opencode"
 $configFile = "$configDir\opencode.json"
 $fallbackFile = "$configDir\opencode-fallback.json"
@@ -19,19 +17,20 @@ $exe = "$installDir\opencode.exe"
 $model = 'opencode/deepseek-v4.1-flash-free'
 $plugin = 'opencode-runtime-fallback@0.3.1'
 $fallbackModels = @('opencode/mimo-v2.6-flash-free', 'opencode/nemotron-3.5-super-vl-free')
-# Shared rules live with the desktop scripts (the .env above comes from the same folder)
+# Load the shared Vaultwarden reader and agent rules.
+$repoRoot = Split-Path (Split-Path (Split-Path $PSScriptRoot))
+. (Join-Path $repoRoot 'tools\bw-session\bw-session.ps1')
 . (Join-Path $PSScriptRoot '..\..\desktop\scripts\lib-agent-rules.ps1')
 
-# Read KEY=VALUE lines from .env (comments and blank lines ignored, optional quotes removed)
-$values = @{}
-if (Test-Path $envFile) {
-    foreach ($line in Get-Content $envFile -Encoding UTF8) {
-        if ($line -match '^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*?)\s*$') {
-            $values[$Matches[1]] = $Matches[2].Trim('"', "'")
-        }
-    }
+$bwSession = $env:BW_SESSION
+if (-not $bwSession) { $bwSession = Read-BwSession }
+$apiKey = $null
+if ($bwSession -and (Test-BwSession $bwSession)) {
+    $apiKey = Get-BwValue 'GEMINI_API_KEY' $bwSession
+    if (-not $apiKey) { Write-Warning 'Vaultwarden item GEMINI_API_KEY is missing or empty; Gemini integration skipped.' }
+} else {
+    Write-Warning 'Bitwarden CLI is unavailable or the vault is locked; Gemini integration skipped.'
 }
-$apiKey = $values['GEMINI_API_KEY']
 
 # v2 install folder first in this session, so a leftover v1 npm shim cannot win
 if (($env:Path -split ';') -notcontains $installDir) { $env:Path = "$installDir;$env:Path" }
@@ -131,7 +130,7 @@ if (-not (Test-Fallback)) {
 # Gemini API key: v2 reads GEMINI_API_KEY from the environment (the v1
 # auth.json entry alone does not enable the google provider in v2)
 if (-not $apiKey) {
-    Write-Host "GEMINI_API_KEY is empty in $envFile. Add the key and run this step again to use Gemini."
+    Write-Host 'Gemini API key is unavailable from Vaultwarden; free OpenCode models remain available.'
 } elseif (-not (Test-Key)) {
     [Environment]::SetEnvironmentVariable('GEMINI_API_KEY', $apiKey, 'User')
     $env:GEMINI_API_KEY = $apiKey
