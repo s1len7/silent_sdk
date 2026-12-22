@@ -92,32 +92,38 @@ function Get-SelfId {
 # ---- main ----
 $envOverride = Get-EnvAllowedUser
 if ($envOverride) {
-    Write-Host ("Get-SlackAllowedUsers: using .env override (" + ($envOverride.Split(',').Count) + " users)")
+    Write-Host ("Get-SlackAllowedUsers: allowed users loaded (source=override, users=" + ($envOverride.Split(',').Count) + ")")
     $envOverride
     exit 0
 }
 
 $channelSpec = $ChannelId
 if (-not $channelSpec) { $channelSpec = Get-EnvChannelSpec }
-if (-not $channelSpec) { throw "Get-SlackAllowedUsers: no channel spec configured (set .env AGENT_SLACK_ALLOWED_CHANNEL or pass -ChannelId)" }
+if (-not $channelSpec) {
+    throw "Get-SlackAllowedUsers: AGENT_SLACK_ALLOWED_CHANNEL is not set or empty (fail closed). Set AGENT_SLACK_ALLOWED_CHANNEL (channel ID(s) or 'auto') in root .env, pass -ChannelId, or rerun setup, then restart."
+}
 
 $token = Get-HermesBotToken
 $selfId = Get-SelfId -Token $token
 
 $targetChannels = @()
+$channelSource = 'explicit'
 if ($channelSpec -ieq 'auto') {
+    $channelSource = 'auto'
     Write-Host "Get-SlackAllowedUsers: auto-discovering bot member channels via Slack API"
     $targetChannels = @(Get-BotMemberChannelId -Token $token)
-    if ($targetChannels.Count -eq 0) { throw "Get-SlackAllowedUsers: bot is not a member of any active channel (auto)" }
+    if ($targetChannels.Count -eq 0) { throw "Get-SlackAllowedUsers: AGENT_SLACK_ALLOWED_CHANNEL=auto found 0 member channels (fail closed)" }
 } else {
     foreach ($c in $channelSpec.Split(',')) {
         $c = $c.Trim()
         if ($c -and $targetChannels -notcontains $c) { $targetChannels += $c }
     }
-    if ($targetChannels.Count -eq 0) { throw "Get-SlackAllowedUsers: empty channel spec '$channelSpec'" }
+    if ($targetChannels.Count -eq 0) {
+        throw "Get-SlackAllowedUsers: AGENT_SLACK_ALLOWED_CHANNEL is empty after parsing '$channelSpec' (fail closed). Set AGENT_SLACK_ALLOWED_CHANNEL (channel ID(s) or 'auto') in root .env, pass -ChannelId, or rerun setup, then restart."
+    }
 }
 
-Write-Host ("Get-SlackAllowedUsers: looking up channel members via Slack API (channels=" + ($targetChannels -join ',') + ")")
+Write-Host ("Get-SlackAllowedUsers: looking up channel members via Slack API (source=" + $channelSource + ", channels=" + ($targetChannels -join ',') + ")")
 $memberIds = @()
 foreach ($chId in $targetChannels) {
     $membersResp = Invoke-SlackApiGet -Path ("conversations.members?channel=" + $chId) -Token $token

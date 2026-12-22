@@ -150,6 +150,12 @@ test("resolveAllowedUsersConfig reads AGENT_SLACK_ALLOWED_CHANNEL and override",
   assert.deepEqual(cfg.overrideUsers, ["U1", "U2"]);
 });
 
+test("resolveAllowedUsersConfig returns empty channelSpec when unset (no implicit auto)", () => {
+  const cfg = resolveAllowedUsersConfig({ env: {}, fileEnv: {} });
+  assert.equal(cfg.channelSpec, "");
+  assert.deepEqual(cfg.overrideUsers, []);
+});
+
 test("shouldHandleSlackEvent filters by allowedUsers when provided", () => {
   const allowed = new Set(["U_OWNER"]);
   assert.equal(
