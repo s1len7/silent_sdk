@@ -352,6 +352,7 @@ if ($Profile -eq 'complete') {
     }
 }
 $results += Invoke-Step 'opencode' { & "$d\setup-opencode.ps1" }
+$results += Invoke-Step 'duckchat' { & "$d\setup-duckchat.ps1" }
 
 Write-SetupSummary $results $logDir
 Stop-Transcript | Out-Null
