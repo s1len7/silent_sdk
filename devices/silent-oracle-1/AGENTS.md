@@ -1,6 +1,6 @@
 > 이 파일의 규칙은 [공통 규칙](../../AGENTS.md)에 더해 적용됨 (공통 규칙도 함께 읽고 따를 것)
 
-## vm-oracle-cloud 전용
+## silent-oracle-1 전용
 
 - 대상: Oracle Cloud Always Free 인스턴스 silent-oracle-1 (VM.Standard.E2.1.Micro, 1 OCPU·RAM 1GB, Ubuntu 24.04 LTS), 테넌시 silentium, 홈 리전 서울(ap-seoul-1)
 - 무료 한도를 넘기는 리소스는 만들지 말 것
