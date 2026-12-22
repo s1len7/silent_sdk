@@ -3,6 +3,9 @@
 # Docs: https://docs.anthropic.com/en/docs/claude-code
 
 $ErrorActionPreference = 'Stop'
+$pathVerifyLib = Join-Path $PSScriptRoot '..\..\_shared\lib-path-verify.ps1'
+if (Test-Path -LiteralPath $pathVerifyLib) { . $pathVerifyLib }
+else { function Test-FreshCommandPath([string]$Command) { Write-Host "PATH verification skipped: $pathVerifyLib not found" } }
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
 $logDir = if ($env:SILENT_SDK_LOG_DIR) { $env:SILENT_SDK_LOG_DIR } else { $env:TEMP }
@@ -31,12 +34,14 @@ if ((Test-Path $claudeExe) -and -not (Test-NativeClaude)) {
     $userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
     $dirs = @($userPath -split ';' | Where-Object { $_ -and $_ -ne $binDir })
     [Environment]::SetEnvironmentVariable('Path', (@($binDir) + $dirs) -join ';', 'User')
+    Test-FreshCommandPath 'claude'
     Write-Host "Moved $binDir to the front of the user PATH (open a new terminal to use it)"
 }
 
 if (Test-NativeClaude) {
     Write-Host "Claude Code (native) is already installed, skipped: $claudeExe"
     $global:SetupStepSkipped = $true
+    Test-FreshCommandPath 'claude'
     return
 }
 
@@ -64,6 +69,7 @@ if (-not (Test-NativeClaude)) {
     $userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
     $dirs = @($userPath -split ';' | Where-Object { $_ -and $_ -ne $binDir })
     [Environment]::SetEnvironmentVariable('Path', (@($binDir) + $dirs) -join ';', 'User')
+    Test-FreshCommandPath 'claude'
     Write-Host "Moved $binDir to the front of the user PATH (open a new terminal to use it)"
 }
 if (-not (Test-NativeClaude)) { throw "claude.exe does not run after install: $claudeExe (log: $installLog)" }

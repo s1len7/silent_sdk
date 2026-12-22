@@ -8,6 +8,9 @@
 # GRAPHIFY_QUERY_LOG_DISABLE user environment variable.
 
 $ErrorActionPreference = 'Stop'
+$pathVerifyLib = Join-Path $PSScriptRoot '..\..\_shared\lib-path-verify.ps1'
+if (Test-Path -LiteralPath $pathVerifyLib) { . $pathVerifyLib }
+else { function Test-FreshCommandPath([string]$Command) { Write-Host "PATH verification skipped: $pathVerifyLib not found" } }
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
 $logDir = if ($env:SILENT_SDK_LOG_DIR) { $env:SILENT_SDK_LOG_DIR } else { $env:TEMP }
@@ -31,6 +34,7 @@ $userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
 $toolBin = "$env:USERPROFILE\.local\bin"
 if (($userPath -split ';') -notcontains $toolBin) {
     [Environment]::SetEnvironmentVariable('Path', "$toolBin;$userPath", 'User')
+    Test-FreshCommandPath 'graphify'
     Write-Host "Added $toolBin to the user PATH (applies to new terminals; already running programs keep the old PATH until they restart)"
 }
 
@@ -65,6 +69,7 @@ if (-not $graphifyPath) {
         $userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
         if (($userPath -split ';') -notcontains $toolBin) {
             [Environment]::SetEnvironmentVariable('Path', "$toolBin;$userPath", 'User')
+            Test-FreshCommandPath 'graphify'
             Write-Host "Added $toolBin to the user PATH (applies to new terminals)"
         }
     }

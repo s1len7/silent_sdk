@@ -2,6 +2,9 @@
 # Flow: read the newest Windows x64 user build from the download page -> silent Inno Setup install -> verify Cursor.exe
 
 $ErrorActionPreference = 'Stop'
+$pathVerifyLib = Join-Path $PSScriptRoot '..\..\_shared\lib-path-verify.ps1'
+if (Test-Path -LiteralPath $pathVerifyLib) { . $pathVerifyLib }
+else { function Test-FreshCommandPath([string]$Command) { Write-Host "PATH verification skipped: $pathVerifyLib not found" } }
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
 # Installer log goes to the setup log folder (TEMP when run alone); Inno Setup writes it with /LOG
@@ -22,6 +25,7 @@ if (Test-Path $cursor) {
     $path = [Environment]::GetEnvironmentVariable('Path', 'User')
     if ($path -and -not $path.EndsWith(';')) { $path = "$path;" }
     [Environment]::SetEnvironmentVariable('Path', "$path$binDir", 'User')
+    Test-FreshCommandPath 'cursor'
     Write-Host "Cursor is installed; added $binDir to the User PATH (open a new terminal to use cursor)"
     return
 }

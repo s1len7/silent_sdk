@@ -8,6 +8,9 @@
 # generic-windows, thinkpad-s2-2g and titan-s260 (Windows 10/11).
 
 $ErrorActionPreference = 'Stop'
+$pathVerifyLib = Join-Path $PSScriptRoot '..\..\_shared\lib-path-verify.ps1'
+if (Test-Path -LiteralPath $pathVerifyLib) { . $pathVerifyLib }
+else { function Test-FreshCommandPath([string]$Command) { Write-Host "PATH verification skipped: $pathVerifyLib not found" } }
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
 $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
@@ -83,6 +86,7 @@ function Add-GitToPath {
             $path = [Environment]::GetEnvironmentVariable('Path', $scope)
             if ($path -and -not $path.EndsWith(';')) { $path = "$path;" }
             [Environment]::SetEnvironmentVariable('Path', "$path$CmdDir", $scope)
+            Test-FreshCommandPath 'git'
             Write-Host "Added $CmdDir to the $scope PATH (open a new terminal to use git)"
             return
         } catch {

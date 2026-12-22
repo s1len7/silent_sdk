@@ -8,6 +8,9 @@
 # kiro-cli settings commands.
 
 $ErrorActionPreference = 'Stop'
+$pathVerifyLib = Join-Path $PSScriptRoot '..\..\_shared\lib-path-verify.ps1'
+if (Test-Path -LiteralPath $pathVerifyLib) { . $pathVerifyLib }
+else { function Test-FreshCommandPath([string]$Command) { Write-Host "PATH verification skipped: $pathVerifyLib not found" } }
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
 $logDir = if ($env:SILENT_SDK_LOG_DIR) { $env:SILENT_SDK_LOG_DIR } else { $env:TEMP }
@@ -31,6 +34,7 @@ function Add-KiroBinToUserPath {
     if (($userPath -split ';') -notcontains $kiroBin) {
         if ($userPath -and -not $userPath.EndsWith(';')) { $userPath = "$userPath;" }
         [Environment]::SetEnvironmentVariable('Path', "$userPath$kiroBin", 'User')
+        Test-FreshCommandPath 'kiro-cli'
         Write-Host "Added $kiroBin to the user PATH"
     }
 }
@@ -72,6 +76,7 @@ if ($kiroPath -and $userPathHasBin) {
     Write-Host "Kiro CLI is already installed, skipped: $kiroPath"
     $rulesChanged = Invoke-AgentRules 'Kiro CLI'
     if (-not $telemetryChanged -and -not $rulesChanged) { $global:SetupStepSkipped = $true }
+    Test-FreshCommandPath 'kiro-cli'
     return
 }
 

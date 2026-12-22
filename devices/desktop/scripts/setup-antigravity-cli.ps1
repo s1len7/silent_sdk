@@ -7,6 +7,9 @@
 # locally. The account-level choice can still apply, so also check /config.
 
 $ErrorActionPreference = 'Stop'
+$pathVerifyLib = Join-Path $PSScriptRoot '..\..\_shared\lib-path-verify.ps1'
+if (Test-Path -LiteralPath $pathVerifyLib) { . $pathVerifyLib }
+else { function Test-FreshCommandPath([string]$Command) { Write-Host "PATH verification skipped: $pathVerifyLib not found" } }
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
 $logDir = if ($env:SILENT_SDK_LOG_DIR) { $env:SILENT_SDK_LOG_DIR } else { $env:TEMP }
@@ -40,6 +43,7 @@ if ($agyPath -and $userPathHasBin) {
     Write-Host "Antigravity CLI is already installed, skipped: $agyPath"
     $rulesChanged = Invoke-AgentRules 'Antigravity CLI'
     if (-not $telemetryChanged -and -not $rulesChanged) { $global:SetupStepSkipped = $true }
+    Test-FreshCommandPath 'agy'
     return
 }
 
@@ -47,6 +51,7 @@ if ($agyPath -and $userPathHasBin) {
 if ($agyPath -and -not $userPathHasBin) {
     if ($userPath -and -not $userPath.EndsWith(';')) { $userPath = "$userPath;" }
     [Environment]::SetEnvironmentVariable('Path', "$userPath$binDir", 'User')
+    Test-FreshCommandPath 'agy'
     Write-Host "Added $binDir to the user PATH"
     $version = ((& $agyPath --version) -join '').Trim()
     if ($LASTEXITCODE -ne 0) { throw "agy --version failed: exit code $LASTEXITCODE" }
@@ -82,6 +87,7 @@ $userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
 if (($userPath -split ';') -notcontains $binDir) {
     if ($userPath -and -not $userPath.EndsWith(';')) { $userPath = "$userPath;" }
     [Environment]::SetEnvironmentVariable('Path', "$userPath$binDir", 'User')
+    Test-FreshCommandPath 'agy'
     Write-Host "Added $binDir to the user PATH"
 }
 $version = ((& $agyPath --version) -join '').Trim()

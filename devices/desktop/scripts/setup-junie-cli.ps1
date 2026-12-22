@@ -11,6 +11,9 @@
 # setting (Settings > Data Sharing) with no CLI switch.
 
 $ErrorActionPreference = 'Stop'
+$pathVerifyLib = Join-Path $PSScriptRoot '..\..\_shared\lib-path-verify.ps1'
+if (Test-Path -LiteralPath $pathVerifyLib) { . $pathVerifyLib }
+else { function Test-FreshCommandPath([string]$Command) { Write-Host "PATH verification skipped: $pathVerifyLib not found" } }
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
 $logDir = if ($env:SILENT_SDK_LOG_DIR) { $env:SILENT_SDK_LOG_DIR } else { $env:TEMP }
@@ -36,6 +39,7 @@ function Add-JunieBinToUserPath {
     if (($userPath -split ';') -notcontains $junieBin) {
         if ($userPath -and -not $userPath.EndsWith(';')) { $userPath = "$userPath;" }
         [Environment]::SetEnvironmentVariable('Path', "$userPath$junieBin", 'User')
+        Test-FreshCommandPath 'junie'
         Write-Host "Added $junieBin to the user PATH"
     }
 }
@@ -57,6 +61,7 @@ $userPathHasBin = (([Environment]::GetEnvironmentVariable('Path', 'User') -split
 if ($juniePath -and $userPathHasBin) {
     Write-Host "Junie CLI is already installed, skipped: $juniePath"
     if (-not $telemetryChanged) { $global:SetupStepSkipped = $true }
+    Test-FreshCommandPath 'junie'
     return
 }
 

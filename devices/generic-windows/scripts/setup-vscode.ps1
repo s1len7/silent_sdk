@@ -4,6 +4,9 @@
 # needed), so borrowed PCs without admin rights still work.
 
 $ErrorActionPreference = 'Stop'
+$pathVerifyLib = Join-Path $PSScriptRoot '..\..\_shared\lib-path-verify.ps1'
+if (Test-Path -LiteralPath $pathVerifyLib) { . $pathVerifyLib }
+else { function Test-FreshCommandPath([string]$Command) { Write-Host "PATH verification skipped: $pathVerifyLib not found" } }
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
 # Installer logs go to the setup log folder (TEMP when run alone)
@@ -37,6 +40,7 @@ if ($code) {
         $path = [Environment]::GetEnvironmentVariable('Path', $scope)
         if ($path -and -not $path.EndsWith(';')) { $path = "$path;" }
         [Environment]::SetEnvironmentVariable('Path', "$path$binDir", $scope)
+        Test-FreshCommandPath 'code'
         Write-Host "VS Code is installed; added $binDir to the $scope PATH (open a new terminal to use code)"
         return
     } catch {

@@ -10,6 +10,9 @@
 # Without offer_version, Hermes treats an off answer as pre-fix and asks once more.
 
 $ErrorActionPreference = 'Stop'
+$pathVerifyLib = Join-Path $PSScriptRoot '..\..\_shared\lib-path-verify.ps1'
+if (Test-Path -LiteralPath $pathVerifyLib) { . $pathVerifyLib }
+else { function Test-FreshCommandPath([string]$Command) { Write-Host "PATH verification skipped: $pathVerifyLib not found" } }
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
 $logDir = if ($env:SILENT_SDK_LOG_DIR) { $env:SILENT_SDK_LOG_DIR } else { $env:TEMP }
@@ -35,6 +38,7 @@ function Add-HermesBinToUserPath {
     if (($userPath -split ';') -notcontains $hermesBin) {
         if ($userPath -and -not $userPath.EndsWith(';')) { $userPath = "$userPath;" }
         [Environment]::SetEnvironmentVariable('Path', "$userPath$hermesBin", 'User')
+        Test-FreshCommandPath 'hermes'
         Write-Host "Added $hermesBin to the user PATH"
     }
 }
@@ -132,6 +136,7 @@ if ($hermesPath -and $userPathHasBin -and -not $accessChanged) {
     Write-Host "Hermes Agent is already installed, skipped: $hermesPath"
     $rulesChanged = Invoke-AgentRules 'Hermes Agent'
     if (-not $telemetryChanged -and -not $modelChanged -and -not $rulesChanged) { $global:SetupStepSkipped = $true }
+    Test-FreshCommandPath 'hermes'
     return
 }
 
