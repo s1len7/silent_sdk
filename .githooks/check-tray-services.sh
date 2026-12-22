@@ -1,0 +1,57 @@
+#!/bin/sh
+# 헤드리스 상시 서비스가 background-tray 감시 목록에서 빠지는 것을 막는 검사.
+# 규칙 근거는 루트 AGENTS.md "장비 작업 방식" 절.
+# 사용법: check-tray-services.sh [저장소 루트]  (생략하면 현재 폴더)
+#
+# 검사 대상:
+#   1. tools/slack-*/run*.ps1 실행기가 있는 브리지는
+#      tools/background-tray/tray-config.json의 services나 exemptSources에
+#      "source": "tools/slack-<이름>" 항목이 있어야 한다.
+#   2. Register-ScheduledTask로 예약 작업을 등록하는 스크립트의 작업 이름은
+#      같은 파일의 services(task)나 exemptTasks에 있어야 한다.
+# 상시 서비스가 아닌 작업은 exemptTasks에 이유와 함께 적어 의도된 제외임을
+# 남긴다. 작업 이름은 $taskName 같은 변수 대입과 -TaskName 리터럴에서 읽는다.
+
+root=${1:-.}
+config="$root/tools/background-tray/tray-config.json"
+if [ ! -f "$config" ]; then
+    echo "tray: $config not found" >&2
+    exit 1
+fi
+
+fail=0
+
+# 1. Slack 브리지 실행기
+for run in "$root"/tools/slack-*/run*.ps1; do
+    [ -f "$run" ] || continue
+    dir=$(basename "$(dirname "$run")")
+    if ! grep -Fq "\"tools/$dir\"" "$config"; then
+        echo "tray: tools/$dir has a bridge runner but no entry in tray-config.json (add it to services, or to exemptSources with a reason)" >&2
+        fail=1
+    fi
+done
+
+# 2. 예약 작업 등록 스크립트
+task_names=$(
+    find "$root/devices" "$root/tools" -name '*.ps1' -not -path '*/tmp/*' 2>/dev/null |
+    while IFS= read -r f; do
+        grep -lq 'Register-ScheduledTask' "$f" 2>/dev/null || continue
+        grep -hoE '\$[A-Za-z]*[Tt]askName[[:space:]]*=[[:space:]]*['\''"][^'\''"]+['\''"]' "$f"
+        grep -hoE -- '-TaskName[[:space:]]+['\''"][^'\''"]+['\''"]' "$f"
+    done |
+    sed -E 's/^[^=]*=[[:space:]]*//; s/^-TaskName[[:space:]]+//; s/^["'\'']//; s/["'\'']$//' |
+    sort -u
+)
+# 파이프 서브셸에서 fail을 잃지 않게 임시 파일로 받는다.
+names_file=$(mktemp)
+printf '%s\n' "$task_names" > "$names_file"
+while IFS= read -r name; do
+    [ -n "$name" ] || continue
+    if ! grep -Fq "\"$name\"" "$config"; then
+        echo "tray: scheduled task '$name' is registered by a setup script but has no entry in tray-config.json (add it to services, or to exemptTasks with a reason)" >&2
+        fail=1
+    fi
+done < "$names_file"
+rm -f "$names_file"
+
+exit $fail
