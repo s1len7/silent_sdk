@@ -1239,5 +1239,176 @@ class FreebuffModelFallbackTests(unittest.TestCase):
         self.assertTrue(adapter.consume_fallback(request))
 
 
+class OpenAIHttpAndHealthTests(unittest.TestCase):
+    def test_health_endpoints_return_status_without_auth_or_token_leak(self):
+        settings = AppConfig(
+            host="127.0.0.1",
+            port=0,
+            token="super-secret-token",
+            models={
+                "primary": ModelRoute(
+                    "openai_http",
+                    ".",
+                    enabled=True,
+                    model="auto",
+                    bridge_url="http://127.0.0.1:3001",
+                    fallback_models=("backup",),
+                ),
+                "backup": ModelRoute("junie", ".", enabled=True),
+            },
+            max_concurrent=2,
+            request_timeout_seconds=5,
+        )
+        server = create_server(
+            settings,
+            {"openai_http": middleware.OpenAIHttpAdapter()},
+        )
+        thread = threading.Thread(target=server.serve_forever)
+        thread.start()
+        try:
+            for path in ("/health", "/v1/health", "/health?check=1"):
+                conn = HTTPConnection("127.0.0.1", server.server_port)
+                conn.request("GET", path)
+                resp = conn.getresponse()
+                raw = resp.read().decode("utf-8")
+                conn.close()
+                self.assertEqual(resp.status, 200)
+                self.assertNotIn("super-secret-token", raw)
+                data = json.loads(raw)
+                self.assertTrue(data["ok"])
+                self.assertEqual(data["max_concurrent"], 2)
+                self.assertEqual(data["models"]["primary"]["fallback_models"], ["backup"])
+                self.assertTrue(data["models"]["primary"]["registered"])
+                self.assertFalse(data["models"]["backup"]["registered"])
+
+            conn = HTTPConnection("127.0.0.1", server.server_port)
+            conn.request("GET", "/v1/models?filter=enabled", headers={"Authorization": "Bearer super-secret-token"})
+            resp = conn.getresponse()
+            body = json.loads(resp.read().decode("utf-8"))
+            conn.close()
+            self.assertEqual(resp.status, 200)
+            self.assertEqual([item["id"] for item in body["data"]], ["primary"])
+        finally:
+            server.shutdown()
+            server.server_close()
+            thread.join()
+
+    def test_openai_http_adapter_endpoint_and_env_key(self):
+        adapter = middleware.OpenAIHttpAdapter()
+        self.assertEqual(
+            adapter._endpoint("http://127.0.0.1:3001"),
+            "http://127.0.0.1:3001/v1/chat/completions",
+        )
+        self.assertEqual(
+            adapter._endpoint("http://127.0.0.1:3001/v1"),
+            "http://127.0.0.1:3001/v1/chat/completions",
+        )
+        self.assertEqual(
+            adapter._endpoint("https://example.com/v1/chat/completions"),
+            "https://example.com/v1/chat/completions",
+        )
+        os.environ["TEST_RELAY_HTTP_KEY"] = "secret-from-env"
+        try:
+            self.assertEqual(adapter._resolve_api_key("env:TEST_RELAY_HTTP_KEY"), "secret-from-env")
+        finally:
+            del os.environ["TEST_RELAY_HTTP_KEY"]
+
+    def test_openai_http_adapter_complete_and_stream(self):
+        captured = []
+
+        def fake_urlopen(req, timeout=0):
+            captured.append((req.full_url, req.get_header("Authorization"), json.loads(req.data.decode("utf-8"))))
+            body = json.loads(req.data.decode("utf-8"))
+            if body.get("stream"):
+                return FakeBridgeResponse(
+                    'data: {"choices":[{"delta":{"content":"안녕 "}}]}\n\n'
+                    'data: {"choices":[{"delta":{"content":"세상"}}]}\n\n'
+                    'data: [DONE]\n\n'
+                )
+            return FakeBridgeResponse(
+                json.dumps({"choices": [{"message": {"content": "응답 완료"}}]})
+            )
+
+        adapter = middleware.OpenAIHttpAdapter()
+        route = ModelRoute(
+            "openai_http",
+            ".",
+            enabled=True,
+            model="free-auto",
+            bridge_url="http://127.0.0.1:3001",
+            bridge_api_key="test-key",
+        )
+        req = ChatRequest("upstream", [{"role": "user", "content": "hi"}], route)
+        orig_urlopen = middleware.urllib.request.urlopen
+        middleware.urllib.request.urlopen = fake_urlopen
+        try:
+            self.assertEqual(adapter.complete(req, 10), "응답 완료")
+            self.assertEqual(list(adapter.stream(req, 10)), ["안녕 ", "세상"])
+        finally:
+            middleware.urllib.request.urlopen = orig_urlopen
+        self.assertEqual(captured[0][0], "http://127.0.0.1:3001/v1/chat/completions")
+        self.assertEqual(captured[0][1], "Bearer test-key")
+        self.assertEqual(captured[0][2]["model"], "free-auto")
+
+    def test_fallback_models_chain_switches_on_primary_failure(self):
+        class FailingAdapter:
+            def complete(self, request, timeout_seconds):
+                raise RuntimeError("429 quota exceeded")
+
+        class BackupAdapter:
+            def complete(self, request, timeout_seconds):
+                return f"served by {request.model}"
+
+        with tempfile.TemporaryDirectory() as tmp:
+            log_path = Path(tmp) / "usage.log"
+            settings = AppConfig(
+                host="127.0.0.1",
+                port=0,
+                token="test-token",
+                models={
+                    "primary": ModelRoute(
+                        "fail", ".", enabled=True, fallback_models=("backup",)
+                    ),
+                    "backup": ModelRoute("ok", ".", enabled=True),
+                },
+                max_concurrent=1,
+                request_timeout_seconds=5,
+            )
+            server = create_server(
+                settings,
+                {"fail": FailingAdapter(), "ok": BackupAdapter()},
+                usage_logger=middleware.UsageLogger(log_path),
+            )
+            thread = threading.Thread(target=server.serve_forever)
+            thread.start()
+            try:
+                conn = HTTPConnection("127.0.0.1", server.server_port)
+                conn.request(
+                    "POST",
+                    "/v1/chat/completions",
+                    body=json.dumps({
+                        "model": "primary",
+                        "messages": [{"role": "user", "content": "ping"}],
+                    }),
+                    headers={
+                        "Authorization": "Bearer test-token",
+                        "Content-Type": "application/json",
+                    },
+                )
+                resp = conn.getresponse()
+                data = json.loads(resp.read().decode("utf-8"))
+                conn.close()
+                self.assertEqual(resp.status, 200)
+                self.assertEqual(data["model"], "backup")
+                self.assertEqual(data["choices"][0]["message"]["content"], "served by backup")
+            finally:
+                server.shutdown()
+                server.server_close()
+                thread.join()
+            log_text = log_path.read_text(encoding="utf-8")
+            self.assertIn("model=backup", log_text)
+            self.assertIn("result=success_fallback", log_text)
+
+
 if __name__ == "__main__":
     unittest.main()
