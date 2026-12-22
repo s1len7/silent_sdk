@@ -10,6 +10,9 @@
 # user environment variable is set to 1 here and checked on reruns.
 
 $ErrorActionPreference = 'Stop'
+$pathVerifyLib = Join-Path $PSScriptRoot '..\..\_shared\lib-path-verify.ps1'
+if (Test-Path -LiteralPath $pathVerifyLib) { . $pathVerifyLib }
+else { function Test-FreshCommandPath([string]$Command) { Write-Host "PATH verification skipped: $pathVerifyLib not found" } }
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
 $markitdownVersion = '0.1.10'
@@ -45,6 +48,7 @@ $toolBin = "$env:USERPROFILE\.local\bin"
 $pathChanged = $false
 if (($userPath -split ';') -notcontains $toolBin) {
     [Environment]::SetEnvironmentVariable('Path', "$toolBin;$userPath", 'User')
+    Test-FreshCommandPath 'markitdown'
     Write-Host "Added $toolBin to the user PATH (applies to new terminals)"
     $pathChanged = $true
 }
@@ -63,6 +67,7 @@ $installedVersion = Get-MarkItDownVersion $markitdownPath
 if ($markitdownPath -and $installedVersion -eq $markitdownVersion -and $extrasOk -and -not $envChanged -and -not $pathChanged) {
     Write-Host "MarkItDown $markitdownVersion is already installed, skipped: $markitdownPath"
     $global:SetupStepSkipped = $true
+    Test-FreshCommandPath 'markitdown'
     return
 }
 
@@ -96,6 +101,7 @@ if (-not $markitdownPath -or $installedVersion -ne $markitdownVersion -or -not $
         $userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
         if (($userPath -split ';') -notcontains $toolBin) {
             [Environment]::SetEnvironmentVariable('Path', "$toolBin;$userPath", 'User')
+            Test-FreshCommandPath 'markitdown'
             Write-Host "Added $toolBin to the user PATH (applies to new terminals)"
         }
     }

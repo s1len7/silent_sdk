@@ -9,6 +9,9 @@
 # 문서: https://nodejs.org/
 
 $ErrorActionPreference = 'Stop'
+$pathVerifyLib = Join-Path $PSScriptRoot '..\..\_shared\lib-path-verify.ps1'
+if (Test-Path -LiteralPath $pathVerifyLib) { . $pathVerifyLib }
+else { function Test-FreshCommandPath([string]$Command) { Write-Host "PATH verification skipped: $pathVerifyLib not found" } }
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
 # 설치 로그는 전체 셋업 로그 폴더에 남기고, 단독 실행이면 TEMP에 남김
@@ -74,6 +77,7 @@ function Add-PathEntry {
     if ($path -and -not $path.EndsWith(';')) { $path = "$path;" }
     try {
         [Environment]::SetEnvironmentVariable('Path', "$path$Dir", $Scope)
+        Test-FreshCommandPath 'node'
     } catch {
         throw "Could not add $Dir to the $Scope PATH: $($_.Exception.Message)"
     }

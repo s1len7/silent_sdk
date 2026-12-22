@@ -8,6 +8,9 @@
 # Docs: https://bitwarden.com/help/cli/
 
 $ErrorActionPreference = 'Stop'
+$pathVerifyLib = Join-Path $PSScriptRoot '..\..\_shared\lib-path-verify.ps1'
+if (Test-Path -LiteralPath $pathVerifyLib) { . $pathVerifyLib }
+else { function Test-FreshCommandPath([string]$Command) { Write-Host "PATH verification skipped: $pathVerifyLib not found" } }
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
 $logDir = if ($env:SILENT_SDK_LOG_DIR) { $env:SILENT_SDK_LOG_DIR } else { $env:TEMP }
@@ -83,6 +86,7 @@ $pathChanged = $false
 $userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
 if (($userPath -split ';') -notcontains $binDir) {
     [Environment]::SetEnvironmentVariable('Path', "$binDir;$userPath", 'User')
+    Test-FreshCommandPath 'bw'
     Write-Host "Added $binDir to the user PATH (applies to new terminals; already running programs keep the old PATH until they restart)"
     $pathChanged = $true
     $userPath = "$binDir;$userPath"
@@ -109,6 +113,7 @@ if (-not (Test-Path $envFile)) {
     Copy-Item $envExample $envFile
     Write-Host "Created $envFile. Replace the example VAULTWARDEN_URL, then run this step again."
     $global:SetupStepSkipped = $true
+    Test-FreshCommandPath 'bw'
     return
 }
 $values = @{}
@@ -121,11 +126,13 @@ $serverUrl = $values['VAULTWARDEN_URL']
 if (-not $serverUrl) {
     Write-Host "VAULTWARDEN_URL is empty in $envFile. Add the Vaultwarden URL and run this step again."
     $global:SetupStepSkipped = $true
+    Test-FreshCommandPath 'bw'
     return
 }
 if ($serverUrl -eq $placeholder) {
     Write-Host "Replace the example VAULTWARDEN_URL in $envFile, then run this step again."
     $global:SetupStepSkipped = $true
+    Test-FreshCommandPath 'bw'
     return
 }
 if ($serverUrl -notmatch '^https://') { throw 'VAULTWARDEN_URL must use HTTPS' }

@@ -7,6 +7,9 @@
 # Docs: https://opencode.ai/docs/
 
 $ErrorActionPreference = 'Stop'
+$pathVerifyLib = Join-Path $PSScriptRoot '..\..\_shared\lib-path-verify.ps1'
+if (Test-Path -LiteralPath $pathVerifyLib) { . $pathVerifyLib }
+else { function Test-FreshCommandPath([string]$Command) { Write-Host "PATH verification skipped: $pathVerifyLib not found" } }
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
 $configDir = "$env:USERPROFILE\.config\opencode"
@@ -80,6 +83,7 @@ function Test-Key {
 if ((Test-Cli) -and (Test-PathEntry) -and (Test-Config) -and (Test-Fallback) -and (Test-Key)) {
     Write-Host 'OpenCode is already set up, skipped'
     if (-not (Invoke-AgentRules 'OpenCode')) { $global:SetupStepSkipped = $true }
+    Test-FreshCommandPath 'opencode'
     return
 }
 
@@ -100,6 +104,7 @@ if (-not (Test-Cli)) {
 if (-not (Test-PathEntry)) {
     $userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
     [Environment]::SetEnvironmentVariable('Path', "$installDir;$userPath", 'User')
+    Test-FreshCommandPath 'opencode'
     Write-Host "Added $installDir to the User PATH (open a new terminal to use it)"
 }
 

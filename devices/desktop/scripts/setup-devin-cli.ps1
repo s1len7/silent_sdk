@@ -14,6 +14,9 @@
 # Attribution is turned off so commits and PRs get no Devin co-author line.
 
 $ErrorActionPreference = 'Stop'
+$pathVerifyLib = Join-Path $PSScriptRoot '..\..\_shared\lib-path-verify.ps1'
+if (Test-Path -LiteralPath $pathVerifyLib) { . $pathVerifyLib }
+else { function Test-FreshCommandPath([string]$Command) { Write-Host "PATH verification skipped: $pathVerifyLib not found" } }
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
 $logDir = if ($env:SILENT_SDK_LOG_DIR) { $env:SILENT_SDK_LOG_DIR } else { $env:TEMP }
@@ -39,6 +42,7 @@ function Add-DevinBinToUserPath {
     if (($userPath -split ';') -notcontains $devinBin) {
         if ($userPath -and -not $userPath.EndsWith(';')) { $userPath = "$userPath;" }
         [Environment]::SetEnvironmentVariable('Path', "$userPath$devinBin", 'User')
+        Test-FreshCommandPath 'devin'
         Write-Host "Added $devinBin to the user PATH"
         Write-Host 'Already running programs keep the old PATH until they restart'
     }
@@ -69,6 +73,7 @@ if ($devinPath -and $userPathHasBin) {
     Write-Host "Devin CLI is already installed, skipped: $version ($devinPath)"
     $rulesChanged = Invoke-AgentRules 'Devin CLI'
     if (-not $telemetryChanged -and -not $rulesChanged) { $global:SetupStepSkipped = $true }
+    Test-FreshCommandPath 'devin'
     return
 }
 

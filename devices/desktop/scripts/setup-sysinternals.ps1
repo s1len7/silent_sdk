@@ -1,6 +1,9 @@
-# Setup Sysinternals Suite to Program Files and add it to the machine PATH. Run as admin.
+﻿# Setup Sysinternals Suite to Program Files and add it to the machine PATH. Run as admin.
 
 $ErrorActionPreference = 'Stop'
+$pathVerifyLib = Join-Path $PSScriptRoot '..\..\_shared\lib-path-verify.ps1'
+if (Test-Path -LiteralPath $pathVerifyLib) { . $pathVerifyLib }
+else { function Test-FreshCommandPath([string]$Command) { Write-Host "PATH verification skipped: $pathVerifyLib not found" } }
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
 $dest = "$env:ProgramFiles\Sysinternals"
@@ -12,6 +15,7 @@ $done = (Test-Path "$dest\procexp.exe") -and
 if ($done) {
     Write-Host "Sysinternals Suite is already installed, skipped: $dest"
     $global:SetupStepSkipped = $true
+    Test-FreshCommandPath 'procexp'
     return
 }
 
@@ -24,10 +28,11 @@ Expand-Archive $zip $dest -Force
 $path = [Environment]::GetEnvironmentVariable('Path', 'Machine')
 if (($path -split ';') -notcontains $dest) {
     [Environment]::SetEnvironmentVariable('Path', "$path;$dest", 'Machine')
+    Test-FreshCommandPath 'procexp'
 }
 $env:Path += ";$dest"
 
 # Skip the EULA dialog on first run of each tool (current user)
 New-Item HKCU:\Software\Sysinternals -Force | Out-Null
-Set-ItemProperty HKCU:\Software\Sysinternals EulaAccepted 1 -Type DWord
+Set-ItemProperty -Path HKCU:\Software\Sysinternals -Name EulaAccepted -Value 1 -Type DWord
 Write-Host "Sysinternals Suite setup done: $dest"

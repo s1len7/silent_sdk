@@ -1,4 +1,4 @@
-# Setup Reason Network: install the Reason CLI per user, join (or create) a network, and register
+﻿# Setup Reason Network: install the Reason CLI per user, join (or create) a network, and register
 # the Reason Network MCP server with the agents the Reason CLI does not set up itself.
 # The Reason CLI registers Claude Code, Codex, Cursor, Gemini CLI, Copilot CLI, opencode and Pi;
 # Kilo, Cline CLI, Devin CLI and OpenClaw are added here.
@@ -8,6 +8,9 @@
 # DO_NOT_TRACK=1 (user environment variable) keeps the aggregates local.
 
 $ErrorActionPreference = 'Stop'
+$pathVerifyLib = Join-Path $PSScriptRoot '..\..\_shared\lib-path-verify.ps1'
+if (Test-Path -LiteralPath $pathVerifyLib) { . $pathVerifyLib }
+else { function Test-FreshCommandPath([string]$Command) { Write-Host "PATH verification skipped: $pathVerifyLib not found" } }
 [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 
 $logDir = if ($env:SILENT_SDK_LOG_DIR) { $env:SILENT_SDK_LOG_DIR } else { $env:TEMP }
@@ -36,6 +39,7 @@ function Add-ReasonDirToUserPath {
     if (($userPath -split ';') -contains $reasonDir) { return $false }
     if ($userPath -and -not $userPath.EndsWith(';')) { $userPath = "$userPath;" }
     [Environment]::SetEnvironmentVariable('Path', "$userPath$reasonDir", 'User')
+    Test-FreshCommandPath 'reason'
     Write-Host "Added $reasonDir to the user PATH"
     return $true
 }
@@ -246,7 +250,7 @@ if (-not (Test-Path -LiteralPath $engineExe)) {
             "`"enabled`": true"
         )
         try {
-            if (Add-JsonMcpServer $kiloConfig 'mcp' 'reason-network' $kiloProperties) {
+            if (Add-JsonMcpServer -path $kiloConfig -objectName 'mcp' -name 'reason-network' -properties $kiloProperties) {
                 Write-Host "Registered Reason Network MCP in Kilo Code: $kiloConfig"
                 $changed = $true
             } else {
@@ -269,7 +273,7 @@ if (-not (Test-Path -LiteralPath $engineExe)) {
             "`"disabled`": false"
         )
         try {
-            if (Add-JsonMcpServer $clineConfig 'mcpServers' 'reason-network' $clineProperties) {
+            if (Add-JsonMcpServer -path $clineConfig -objectName 'mcpServers' -name 'reason-network' -properties $clineProperties) {
                 Write-Host "Registered Reason Network MCP in Cline CLI: $clineConfig"
                 $changed = $true
             } else {
@@ -290,7 +294,7 @@ if (-not (Test-Path -LiteralPath $engineExe)) {
             "`"env`": { `"REASON_NETWORK_AGENT`": `"devin`" }"
         )
         try {
-            if (Add-JsonMcpServer $devinConfig 'mcpServers' 'reason-network' $devinProperties) {
+            if (Add-JsonMcpServer -path $devinConfig -objectName 'mcpServers' -name 'reason-network' -properties $devinProperties) {
                 Write-Host "Registered Reason Network MCP in Devin CLI: $devinConfig"
                 $changed = $true
             } else {
@@ -322,6 +326,7 @@ if (-not (Test-Path -LiteralPath $engineExe)) {
 if (-not $needSetup -and -not $changed -and -not $pathChanged -and -not $telemetryChanged) {
     Write-Host "Reason Network is already set up, skipped: $reasonExe"
     $global:SetupStepSkipped = $true
+    Test-FreshCommandPath 'reason'
     return
 }
 

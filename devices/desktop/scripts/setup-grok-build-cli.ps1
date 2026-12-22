@@ -15,6 +15,9 @@
 # Settings, Data) must also be off and can only be checked after sign-in.
 
 $ErrorActionPreference = 'Stop'
+$pathVerifyLib = Join-Path $PSScriptRoot '..\..\_shared\lib-path-verify.ps1'
+if (Test-Path -LiteralPath $pathVerifyLib) { . $pathVerifyLib }
+else { function Test-FreshCommandPath([string]$Command) { Write-Host "PATH verification skipped: $pathVerifyLib not found" } }
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
 $logDir = if ($env:SILENT_SDK_LOG_DIR) { $env:SILENT_SDK_LOG_DIR } else { $env:TEMP }
@@ -40,6 +43,7 @@ function Add-GrokBinToUserPath {
     if (($userPath -split ';') -notcontains $grokBin) {
         if ($userPath -and -not $userPath.EndsWith(';')) { $userPath = "$userPath;" }
         [Environment]::SetEnvironmentVariable('Path', "$userPath$grokBin", 'User')
+        Test-FreshCommandPath 'grok'
         Write-Host "Added $grokBin to the user PATH"
         Write-Host 'Already running programs keep the old PATH until they restart'
     }
@@ -77,6 +81,7 @@ if ($grokPath -and $userPathHasBin) {
     $telemetryChanged = Disable-GrokTelemetry
     $rulesChanged = Invoke-AgentRules 'Grok Build CLI'
     if (-not $telemetryChanged -and -not $rulesChanged) { $global:SetupStepSkipped = $true }
+    Test-FreshCommandPath 'grok'
     return
 }
 

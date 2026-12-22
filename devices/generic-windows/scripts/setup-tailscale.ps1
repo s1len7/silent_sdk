@@ -9,6 +9,9 @@
 param([switch]$ElevatedRetry)
 
 $ErrorActionPreference = 'Stop'
+$pathVerifyLib = Join-Path $PSScriptRoot '..\..\_shared\lib-path-verify.ps1'
+if (Test-Path -LiteralPath $pathVerifyLib) { . $pathVerifyLib }
+else { function Test-FreshCommandPath([string]$Command) { Write-Host "PATH verification skipped: $pathVerifyLib not found" } }
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
 $logDir = if ($env:SILENT_SDK_LOG_DIR) { $env:SILENT_SDK_LOG_DIR } else { $env:TEMP }
@@ -63,6 +66,7 @@ Write-Host "Tailscale state: exe '$exe', service '$($service.Status)', backend '
 
 if ($exe -and $service -and $service.Status -eq 'Running' -and $onPath -and $backend -eq 'Running') {
     Skip-Step 'Tailscale is already installed, running, on PATH and connected'
+    Test-FreshCommandPath 'tailscale'
     return
 }
 
@@ -132,6 +136,7 @@ if (-not (Test-OnPath $installDir)) {
     $path = [Environment]::GetEnvironmentVariable('Path', $scope)
     if ($path -and -not $path.EndsWith(';')) { $path = "$path;" }
     [Environment]::SetEnvironmentVariable('Path', "$path$installDir", $scope)
+    Test-FreshCommandPath 'tailscale'
     Write-Host "Added $installDir to the $scope PATH (open a new terminal to use tailscale)"
     $didWork = $true
 }
@@ -142,6 +147,7 @@ if ($backend -eq 'Running') {
     if (-not $didWork) {
         Skip-Step 'Tailscale is already installed, running, on PATH and connected'
     }
+    Test-FreshCommandPath 'tailscale'
     return
 }
 
