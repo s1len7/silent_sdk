@@ -111,7 +111,16 @@ if ($LASTEXITCODE -ne 0) { throw "Download failed: exit code $LASTEXITCODE" }
 if ($UserScope) {
     $extract = Join-Path $env:TEMP 'go-extract'
     Remove-Item $extract -Recurse -Force -ErrorAction SilentlyContinue
-    Expand-Archive -LiteralPath $downloadPath -DestinationPath $extract -Force
+    Write-Host "Extracting $($file.filename)..."
+    $sw = [Diagnostics.Stopwatch]::StartNew()
+    $job = Start-Job -ScriptBlock { param($z, $d) Expand-Archive -LiteralPath $z -DestinationPath $d -Force } -ArgumentList $downloadPath, $extract
+    while ($job.State -eq 'Running') {
+        Start-Sleep -Seconds 3
+        Write-Host ("  still extracting... ({0}s elapsed)" -f [int]$sw.Elapsed.TotalSeconds)
+    }
+    Receive-Job $job -ErrorAction Stop | Out-Null
+    Remove-Job $job -Force
+    Write-Host ("  extracted in {0}s" -f [int]$sw.Elapsed.TotalSeconds)
     $inner = Join-Path $extract 'go'
     if (-not (Test-Path -LiteralPath (Join-Path $inner 'bin\go.exe'))) { throw "go.exe not found in $downloadPath" }
     Remove-Item $installDir -Recurse -Force -ErrorAction SilentlyContinue
@@ -121,7 +130,13 @@ if ($UserScope) {
 } else {
     $installLog = Join-Path $logDir 'go-install.log'
     Write-Host "Installing $($stable.version) silently with msiexec (log: $installLog)"
-    $p = Start-Process msiexec.exe -ArgumentList "/i `"$downloadPath`" /qn /norestart /l*v `"$installLog`"" -Wait -PassThru
+    $sw = [Diagnostics.Stopwatch]::StartNew()
+    $p = Start-Process msiexec.exe -ArgumentList "/i `"$downloadPath`" /qn /norestart /l*v `"$installLog`"" -PassThru
+    while (-not $p.HasExited) {
+        Start-Sleep -Seconds 5
+        Write-Host ("  still installing... ({0}s elapsed)" -f [int]$sw.Elapsed.TotalSeconds)
+    }
+    Write-Host ("  installer exited ({0}) in {1}s" -f $p.ExitCode, [int]$sw.Elapsed.TotalSeconds)
     if ($p.ExitCode -eq 3010) {
         Write-Warning 'Go installer requested a restart (exit code 3010); continuing without restart'
     } elseif ($p.ExitCode -ne 0) {
