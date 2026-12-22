@@ -255,6 +255,12 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
   - 금고 로그인/잠금 해제는 필요할 때 직접 `bw login` / `bw unlock`으로 진행. 마스터 암호와 세션 키는 설정 파일이나 로그에 저장하지 않음
   - 업데이트: `~/.local/bin/bw.exe`를 지우고 이 단계를 다시 실행
 
+### Bitwarden 데스크톱 앱
+
+- Setup: [scripts/setup-bitwarden.ps1](scripts/setup-bitwarden.ps1) (공식 설치 파일로 Bitwarden 데스크톱 앱을 사용자 단위로 설치하고, SSH 에이전트 파이프를 두고 충돌하는 Windows OpenSSH Authentication Agent 서비스를 비활성화하며, `.env`의 `VAULTWARDEN_URL`을 앱 서버로 설정. 볼트에 저장한 SSH key 항목을 에이전트로 쓰기 위한 단계이며, 전체 Setup에서 Bitwarden CLI 다음에 실행)
+  - 다시 실행 시: 앱이 설치돼 있고 서버가 `VAULTWARDEN_URL`과 같으며 OpenSSH Authentication Agent 서비스가 비활성화 상태면 건너뜀. 빠진 부분만 처리. `.env`가 없으면 예시에서 만들고, `VAULTWARDEN_URL`이 비어 있거나 예시 값이면 URL을 입력할 때까지 서버 설정만 SKIP. 앱이 실행 중이면 설정 파일이 덮어써지므로 앱을 닫고 다시 실행
+  - 첫 실행 때 로그인한 뒤, 설정(Settings) > 앱 설정(App settings) > SSH 에이전트 사용(Enable SSH agent)을 직접 켬. 에이전트는 볼트가 풀려 있을 때만 키를 제공
+  - 업데이트: 앱 자체 자동 업데이트를 따름
 ### Tailscale
 
 - Setup: [scripts/setup-tailscale.ps1](scripts/setup-tailscale.ps1) (Tailscale 앱이 설치돼 있지 않으면 winget으로 설치하고, `VAULTWARDEN_URL`이 채워진 `.env`의 Vaultwarden `Tailscale Auth Key` 항목에서 일회용 인증 키를 읽어 연결)
