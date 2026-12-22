@@ -45,6 +45,12 @@ ssh -i "$env:USERPROFILE\.ssh\oracle-vm.key" -L 3001:127.0.0.1:3001 ubuntu@<공�
 - 목적: 외부에서 집 서비스를 감시하고, 메모리 사용률(설치 직후 약 42%)로 유휴 회수를 막음
   - 초기 관리자 계정과 감시 대상 등록은 아직 안 함
 
+### 작업 예정
+
+- 필수: DDNS 자동 갱신 설정. 갱신 스크립트 `~/update-ddns.sh`와 10분 주기 실행은 걸려 있으나, FreeDNS 사이트 502 장애(2026-12-22)로 갱신 URL을 아직 못 가져옴
+  - freedns.afraid.org 로그인 → Dynamic DNS에서 `silent-oracle-1.mooo.com`의 Direct URL을 복사해 VM `~/.freedns-update-url`에 넣고 `chmod 600` 후 `~/update-ddns.sh` 실행
+  - 공인 IP가 바뀌어도 주소가 따라가게 하는 작업이라 미루지 말 것
+
 ### 외부 접속 확인
 
 - 2026-12-22 확인: freedns.afraid.org, duckdns.org, noip.com, dynu.com 모두 DNS 조회와 HTTPS 접속 성공
