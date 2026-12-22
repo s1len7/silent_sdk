@@ -99,6 +99,11 @@ complete (standard + VS Code 확장):
 - Setup: [scripts/setup-opencode.ps1](scripts/setup-opencode.ps1) (Windows 공통 스크립트, desktop·thinkpad-s2-2g도 사용. 공식 독립 실행 파일 zip으로 OpenCode v2를 `~/.opencode/bin`에 설치하고 User PATH에 등록. Node.js 불필요)
 - 다시 실행 시: v2 실행 파일과 PATH 등록, 기본 모델·플러그인·대체 모델 설정이 모두 같고, `.env`에 키가 있으면 Gemini 키가 사용자 환경 변수에 등록돼 있을 때 건너뜀
 
+### duckchat
+- Setup: [scripts/setup-duckchat.ps1](scripts/setup-duckchat.ps1) ([duckduckgo-chat-cli](https://github.com/benoitpetit/duckduckgo-chat-cli) 공식 GitHub 릴리스 실행 파일을 SHA-256 대조 후 `%LOCALAPPDATA%\Programs\duckchat\duckchat.exe`에 per-user 설치하고 User PATH에 등록. 관리자 권한 불필요. Chrome/Chromium 115 이상 필요)
+- 다시 실행 시: 실행 파일이 있고 PATH에 등록돼 있으면 건너뜀. PATH만 빠졌으면 PATH만 복구
+- 첫 실행 때 Duck.ai 약관 수락은 직접 해야 함. 대시보드는 비밀번호를 설정하기 전에는 무인증이므로 쓰기 전에 비밀번호를 정할 것
+
 
 ## 반납 전 정리 (Cleanup)
 
