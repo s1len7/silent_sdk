@@ -1412,3 +1412,81 @@ class OpenAIHttpAndHealthTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class GenericCliAdapterTests(unittest.TestCase):
+    def _make_route(self, command, prompt_mode="arg", workdir=None):
+        wd = workdir or str(Path(middleware.PROJECT_ROOT).resolve())
+        return middleware.ModelRoute(
+            adapter="cli",
+            working_directory=wd,
+            enabled=True,
+            model="demo-model",
+            command=tuple(command),
+            prompt_mode=prompt_mode,
+        )
+
+    def test_arg_mode_substitutes_prompt_and_model(self):
+        route = self._make_route([
+            sys.executable, "-c",
+            "import sys; print(sys.argv[1] + \"|\" + sys.argv[2])",
+            "{model}", "{prompt}",
+        ], prompt_mode="arg")
+        req = middleware.ChatRequest(
+            model="demo",
+            messages=[{"role": "user", "content": "안녕 테스트"}],
+            route=route,
+        )
+        out = middleware.GenericCliAdapter().complete(req, timeout_seconds=10)
+        self.assertEqual(out, "demo-model|안녕 테스트")
+
+    def test_file_mode_writes_utf8_prompt_and_cleans_up(self):
+        route = self._make_route([
+            sys.executable, "-c",
+            "import pathlib, sys; p=sys.argv[1]; print(pathlib.Path(p).read_text(encoding=\"utf-8\")); print(\"PATH=\"+p)",
+            "{prompt_file}",
+        ], prompt_mode="file")
+        req = middleware.ChatRequest(
+            model="demo",
+            messages=[{"role": "user", "content": "줄바꿈\n한글 \"따옴표\""}],
+            route=route,
+        )
+        out = middleware.GenericCliAdapter().complete(req, timeout_seconds=10)
+        self.assertIn("줄바꿈", out)
+        self.assertIn("한글 \"따옴표\"", out)
+        path_line = [ln for ln in out.splitlines() if ln.startswith("PATH=")][0]
+        self.assertFalse(Path(path_line[5:]).exists())
+
+    def test_stdin_mode_passes_utf8_input(self):
+        route = self._make_route([
+            sys.executable, "-c",
+            "import sys; print(\"STDIN:\" + sys.stdin.read())",
+        ], prompt_mode="stdin")
+        req = middleware.ChatRequest(
+            model="demo",
+            messages=[{"role": "user", "content": "표준입력 OK"}],
+            route=route,
+        )
+        out = middleware.GenericCliAdapter().complete(req, timeout_seconds=10)
+        self.assertEqual(out, "STDIN:표준입력 OK")
+
+    def test_config_validation_rejects_invalid_cli_settings(self):
+        base = {
+            "host": "127.0.0.1",
+            "port": 0,
+            "token": "tok",
+            "models": {
+                "bad": {
+                    "adapter": "cli",
+                    "working_directory": ".",
+                    "enabled": False,
+                    "command": [],
+                }
+            },
+        }
+        with self.assertRaises(ValueError):
+            middleware._make_config(base, False)
+        base["models"]["bad"]["command"] = ["echo", "{prompt}"]
+        base["models"]["bad"]["prompt_mode"] = "bogus"
+        with self.assertRaises(ValueError):
+            middleware._make_config(base, False)
