@@ -1,0 +1,259 @@
+# Send failed setup logs to the NAS receive-only HTTPS endpoint.
+# ASCII-only (Windows PowerShell 5.1, no BOM). Design: docs/architecture/setup-log-reporting.md
+# - Bundle: setup.log + *-install.log (secrets redacted) + meta.json, zipped,
+#   AES-256 encrypted, key wrapped with the NAS public key (encrypt-only).
+# - The encrypted bundle is queued under %LOCALAPPDATA%\silent-sdk\log-queue
+#   first and deleted only after the NAS receipt echoes the same SHA-256.
+# - Retries: immediate attempts and the next setup run. A logon scheduled
+#   task is OFF by default; it is created only with -EnableLogonRetryTask
+#   while the queue is non-empty and removes itself when the queue empties.
+# - Integrity: Encrypt-then-MAC. Payload SILENTSDK-LOG-3 lines are header,
+#   wrapped key, IV, ciphertext, HMAC-SHA256 tag. The MAC key is
+#   SHA256(aesKey || 'silent-sdk-log-mac-v3'); the tag covers
+#   ASCII header + IV + ciphertext and is verified before decryption.
+# - Receipt hash: SHA-256 hex of the exact payload file bytes.
+param(
+    [string]$LogDir = '',
+    [string]$FailedSteps = '',
+    [switch]$RetryOnly,
+    [switch]$EnableLogonRetryTask
+)
+
+$ErrorActionPreference = 'Stop'
+[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+
+$script:LogUrl = 'https://s1l3n7.synology.me:6873/api/log'
+# Write-only token: it can submit a log, never read one back.
+$script:LogToken = 'zdXTcDCuZ09cDs_NmJ9pOsVRXL7NE8Wf'
+$script:PublicKeyModulus = '1lNA+kA4BaPBX2xTDs3SJh38gVwF+bcd0G6y6j6TJqualzCVEW9954is/Wh/EysmyEIM8FGbEYf+NpDVZGPat2x1TUJkDQ+SOnaZQixmhEE45bvcCg6aQbKz07bb4VCpeDPKtjTinRRS3LMYTL0O+eOpzB82JznmqUum4+slDZWTIv77wecNQbRZMxcDzXI8CfyY+Xd80nXXIhI5s+HLtMPUQxTlcCN6MTErDdcmOCGpscvc7Rdgie8h/rB0/MG0nPeDQ30PmuJTaL5lO/cZxUqzfYO017RD8qyL1QIgQA0Z4SQ3mDQM9qFudXdI3IFiMNwX8A26ChZsnTGBYP0BoUSIWqEbXcfEPgpp8+q6fVuS212jY7kxe+rb6Igpl8Y7sjsnlj7cdR2n1ZVHc97MVe1U8nym3N20D1iJmc3gB2Fc1ZCAVKvXDg0GtR9suMuzZrXGu319yGGOycpuA033hnuHKXAaymS7ifetDumBG3blKDpbXv54AmsDimRRm1Dn'
+$script:QueueDir = Join-Path $env:LOCALAPPDATA 'silent-sdk\log-queue'
+$script:TaskName = 'silent-sdk-log-retry'
+$script:EnableLogonRetryTask = [bool]$EnableLogonRetryTask
+
+function Protect-LogText([string]$Text) {
+    $patterns = @(
+        '(?i)((?:token|password|passwd|secret|api[_-]?key|authorization)\s*[:=]\s*)\S+',
+        '(?i)(bearer\s+)\S+',
+        '(ghp_|github_pat_|gho_|sk-|AKIA)[A-Za-z0-9_\-]{8,}'
+    )
+    foreach ($p in $patterns) {
+        $Text = [regex]::Replace($Text, $p, '$1<redacted>')
+    }
+    return $Text
+}
+
+function Get-ReceiptCode {
+    $chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
+    $bytes = New-Object byte[] 8
+    [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
+    return -join ($bytes | ForEach-Object { $chars[$_ % $chars.Length] })
+}
+
+function Get-Sha256Hex([byte[]]$Bytes) {
+    $sha = [Security.Cryptography.SHA256]::Create()
+    return ([BitConverter]::ToString($sha.ComputeHash($Bytes))).Replace('-', '').ToLower()
+}
+
+function ConvertTo-LogBundle([string]$SourceDir, [string]$Failed) {
+    $code = Get-ReceiptCode
+    $stage = Join-Path $env:TEMP "silent-sdk-log-$code"
+    New-Item -ItemType Directory -Force $stage | Out-Null
+    try {
+        $files = @()
+        $setupLog = Join-Path $SourceDir 'setup.log'
+        if (Test-Path $setupLog) { $files += Get-Item $setupLog }
+        $files += @(Get-ChildItem $SourceDir -Filter '*-install.log' -ErrorAction SilentlyContinue)
+        foreach ($f in $files) {
+            $text = [IO.File]::ReadAllText($f.FullName)
+            [IO.File]::WriteAllText((Join-Path $stage $f.Name), (Protect-LogText $text))
+        }
+        $meta = [ordered]@{
+            device       = 'generic-windows'
+            host         = $env:COMPUTERNAME
+            user         = $env:USERNAME
+            receipt      = $code
+            failed_steps = @($Failed -split ',' | Where-Object { $_ })
+            created      = (Get-Date).ToString('yyyy-MM-ddTHH:mm:ssK')
+            files        = @($files | ForEach-Object { $_.Name })
+        }
+        [IO.File]::WriteAllText((Join-Path $stage 'meta.json'), ($meta | ConvertTo-Json))
+        $zip = Join-Path $env:TEMP "silent-sdk-log-$code.zip"
+        Compress-Archive -Path "$stage\*" -DestinationPath $zip -Force
+        $plain = [IO.File]::ReadAllBytes($zip)
+        Remove-Item $zip -Force -ErrorAction SilentlyContinue
+        # Payload is base64, so keep the zip well under the 5MB server cap.
+        if ($plain.Length -gt 3.6MB) {
+            $tail = [IO.File]::ReadAllText($setupLog)
+            if ($tail.Length -gt 2MB) { $tail = $tail.Substring($tail.Length - 2MB) }
+            Get-ChildItem $stage | Remove-Item -Force
+            [IO.File]::WriteAllText((Join-Path $stage 'setup.log'), (Protect-LogText $tail))
+            $meta.truncated = $true
+            [IO.File]::WriteAllText((Join-Path $stage 'meta.json'), ($meta | ConvertTo-Json))
+            Compress-Archive -Path "$stage\*" -DestinationPath $zip -Force
+            $plain = [IO.File]::ReadAllBytes($zip)
+            Remove-Item $zip -Force -ErrorAction SilentlyContinue
+        }
+        $aes = [Security.Cryptography.Aes]::Create()
+        $aes.KeySize = 256
+        $aes.GenerateKey()
+        $aes.GenerateIV()
+        $cipher = $aes.CreateEncryptor().TransformFinalBlock($plain, 0, $plain.Length)
+        $rsaParams = New-Object Security.Cryptography.RSAParameters
+        $rsaParams.Modulus = [Convert]::FromBase64String($script:PublicKeyModulus)
+        $rsaParams.Exponent = [Convert]::FromBase64String('AQAB')
+        $rsa = New-Object Security.Cryptography.RSACng
+        $rsa.ImportParameters($rsaParams)
+        $wrapped = $rsa.Encrypt($aes.Key, [Security.Cryptography.RSAEncryptionPadding]::OaepSHA256)
+        $macKeyMaterial = $aes.Key + [Text.Encoding]::ASCII.GetBytes('silent-sdk-log-mac-v3')
+        $macKey = [Security.Cryptography.SHA256]::Create().ComputeHash($macKeyMaterial)
+        $hmac = New-Object Security.Cryptography.HMACSHA256(,$macKey)
+        $macData = [Text.Encoding]::ASCII.GetBytes('SILENTSDK-LOG-3') + $aes.IV + $cipher
+        $mac = $hmac.ComputeHash($macData)
+        $payload = "SILENTSDK-LOG-3`n$([Convert]::ToBase64String($wrapped))`n$([Convert]::ToBase64String($aes.IV))`n$([Convert]::ToBase64String($cipher))`n$([Convert]::ToBase64String($mac))"
+        New-Item -ItemType Directory -Force $script:QueueDir | Out-Null
+        $payloadBytes = [Text.Encoding]::ASCII.GetBytes($payload)
+        [IO.File]::WriteAllBytes((Join-Path $script:QueueDir "$code.enc"), $payloadBytes)
+        $info = [ordered]@{
+            receipt = $code
+            host    = $env:COMPUTERNAME
+            device  = 'generic-windows'
+            sha256  = Get-Sha256Hex $payloadBytes
+            created = $meta.created
+        }
+        [IO.File]::WriteAllText((Join-Path $script:QueueDir "$code.json"), ($info | ConvertTo-Json))
+        return $code
+    } finally {
+        Remove-Item $stage -Recurse -Force -ErrorAction SilentlyContinue
+    }
+}
+
+function Send-QueuedLog($InfoFile) {
+    $info = [IO.File]::ReadAllText($InfoFile.FullName) | ConvertFrom-Json
+    $payloadFile = Join-Path $script:QueueDir "$($info.receipt).enc"
+    if (-not (Test-Path $payloadFile)) {
+        Remove-Item $InfoFile.FullName -Force -ErrorAction SilentlyContinue
+        return $true
+    }
+    $respFile = Join-Path $env:TEMP "silent-sdk-log-resp-$($info.receipt).json"
+    $status = & curl.exe -s -m 30 -o $respFile -w '%{http_code}' -X POST `
+        -H "X-Log-Token: $script:LogToken" `
+        -H "X-Log-Sha256: $($info.sha256)" `
+        -H "X-Log-Code: $($info.receipt)" `
+        -H "X-Log-Host: $($info.host)" `
+        -H "X-Log-Device: $($info.device)" `
+        --data-binary "@$payloadFile" $script:LogUrl
+    $ok = $false
+    if ($LASTEXITCODE -eq 0 -and $status -eq '200' -and (Test-Path $respFile)) {
+        try {
+            $resp = [IO.File]::ReadAllText($respFile) | ConvertFrom-Json
+            $ok = ($resp.sha256 -eq $info.sha256) -and ($resp.receipt -eq $info.receipt)
+        } catch { $ok = $false }
+    }
+    Remove-Item $respFile -Force -ErrorAction SilentlyContinue
+    if ($ok) {
+        Remove-Item $payloadFile, $InfoFile.FullName -Force -ErrorAction SilentlyContinue
+    }
+    return $ok
+}
+
+function Sync-RetryTask {
+    # Default OFF: never create the logon task unless explicitly enabled.
+    # Also removes a task left by an earlier opt-in or test run.
+    if (-not $script:EnableLogonRetryTask) {
+        Unregister-ScheduledTask -TaskName $script:TaskName -Confirm:$false -ErrorAction SilentlyContinue
+        return
+    }
+    $pending = @(Get-ChildItem $script:QueueDir -Filter '*.json' -ErrorAction SilentlyContinue)
+    if ($pending.Count -eq 0) {
+        Unregister-ScheduledTask -TaskName $script:TaskName -Confirm:$false -ErrorAction SilentlyContinue
+        return
+    }
+    # Keep a copy outside the repo so the task survives repo cleanup.
+    $selfCopy = Join-Path (Split-Path $script:QueueDir) 'send-setup-log.ps1'
+    if ($PSCommandPath -and $PSCommandPath -ne $selfCopy) {
+        Copy-Item $PSCommandPath $selfCopy -Force
+    }
+    $action = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument "-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$selfCopy`" -RetryOnly -EnableLogonRetryTask"
+    $trigger = New-ScheduledTaskTrigger -AtLogOn
+    Register-ScheduledTask -TaskName $script:TaskName -Action $action -Trigger $trigger -Force | Out-Null
+}
+
+function Limit-Queue {
+    # Queue caps: at most 10 bundles, none older than 7 days.
+    $pending = @(Get-ChildItem $script:QueueDir -Filter '*.json' -ErrorAction SilentlyContinue |
+        Sort-Object LastWriteTime)
+    $cutoff = (Get-Date).AddDays(-7)
+    foreach ($infoFile in $pending) {
+        if ($infoFile.LastWriteTime -lt $cutoff) {
+            Remove-Item $infoFile.FullName, (Join-Path $script:QueueDir "$($infoFile.BaseName).enc") -Force -ErrorAction SilentlyContinue
+            Write-Host "Setup log queue: dropped expired bundle $($infoFile.BaseName)"
+        }
+    }
+    $pending = @(Get-ChildItem $script:QueueDir -Filter '*.json' -ErrorAction SilentlyContinue |
+        Sort-Object LastWriteTime)
+    while ($pending.Count -gt 10) {
+        $oldest = $pending[0]
+        Remove-Item $oldest.FullName, (Join-Path $script:QueueDir "$($oldest.BaseName).enc") -Force -ErrorAction SilentlyContinue
+        Write-Host "Setup log queue: dropped oldest bundle $($oldest.BaseName) (cap 10)"
+        $pending = @($pending | Select-Object -Skip 1)
+    }
+}
+
+function Send-Queue {
+    # Immediate retry, next setup run and the logon task must not race.
+    $mutex = New-Object Threading.Mutex($false, 'Local\silent-sdk-log-queue')
+    if (-not $mutex.WaitOne(0)) { return @() }
+    try {
+    New-Item -ItemType Directory -Force $script:QueueDir | Out-Null
+    Limit-Queue
+    $sent = @()
+    foreach ($attempt in 1..3) {
+        $pending = @(Get-ChildItem $script:QueueDir -Filter '*.json' -ErrorAction SilentlyContinue)
+        if ($pending.Count -eq 0) { break }
+        foreach ($infoFile in $pending) {
+            try {
+                if (Send-QueuedLog $infoFile) { $sent += $infoFile.BaseName }
+            } catch { Write-Host "Setup log send attempt failed: $($_.Exception.Message)" }
+        }
+        $left = @(Get-ChildItem $script:QueueDir -Filter '*.json' -ErrorAction SilentlyContinue)
+        if ($left.Count -eq 0) { break }
+        if ($attempt -lt 3) { Start-Sleep -Seconds (5 * $attempt) }
+    }
+    try { Sync-RetryTask } catch { Write-Host "Setup log retry task update failed: $($_.Exception.Message)" }
+    return $sent
+    } finally {
+        $mutex.ReleaseMutex()
+        $mutex.Dispose()
+    }
+}
+
+$script:MainMutex = New-Object Threading.Mutex($false, 'Local\silent-sdk-log-queue')
+$script:MainMutexHeld = $false
+try {
+    # Serialize bundle creation with queue sends so concurrent runs
+    # cannot race on queue files. Wait briefly, then give up quietly.
+    $script:MainMutexHeld = $script:MainMutex.WaitOne(30000)
+    if (-not $script:MainMutexHeld) {
+        Write-Host 'Setup log send skipped: another send is in progress.'
+        return
+    }
+    if (-not $RetryOnly -and $LogDir) {
+        $code = ConvertTo-LogBundle $LogDir $FailedSteps
+        $sent = Send-Queue
+        if ($sent -contains $code) {
+            Write-Host "Setup log sent for debugging. Receipt code: $code"
+        } else {
+            Write-Host "Setup log queued for retry. Receipt code: $code"
+        }
+    } else {
+        $sent = Send-Queue
+        foreach ($code in $sent) {
+            Write-Host "Queued setup log sent. Receipt code: $code"
+        }
+    }
+} catch {
+    Write-Host "Setup log send failed: $($_.Exception.Message)"
+} finally {
+    if ($script:MainMutexHeld) { $script:MainMutex.ReleaseMutex() }
+    $script:MainMutex.Dispose()
+}
