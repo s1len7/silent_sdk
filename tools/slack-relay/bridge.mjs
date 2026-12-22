@@ -412,11 +412,21 @@ class SlackRelayBridge {
       }
 
       if (!parsed.model) {
+        let hint = "예: `/<모델명> 안녕` 또는 `/models`";
+        try {
+          const data = await this.relayFetch("/v1/models");
+          const ids = (data.data || []).map((m) => m.id).filter(Boolean);
+          if (ids.length > 0) {
+            hint = `활성: ${ids.map((id) => `\`${id}\``).join(", ")} · 예: \`/${ids[0]} 안녕\``;
+          }
+        } catch {
+          // keep generic hint if /v1/models is unavailable
+        }
         await this.slackApi("chat.postMessage", {
           body: {
             channel: event.channel,
             thread_ts: threadTs,
-            text: "호출할 모델명을 지정해 주세요. 예: `/devin 안녕` 또는 `/models`",
+            text: `호출할 모델명을 지정해 주세요. ${hint}`,
           },
         });
         return;
