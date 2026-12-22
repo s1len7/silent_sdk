@@ -526,17 +526,21 @@ class SlackBridge {
   async resolveAllowedUsers() {
     if (this.allowedUsersOverride.length > 0) {
       this.allowedUsers = new Set(this.allowedUsersOverride);
-      this.log(`Allowed users override active (${this.allowedUsers.size} users)`);
+      this.log(`Allowed users loaded (source=override, users=${this.allowedUsers.size})`);
       return;
     }
     if (!this.allowedChannelSpec) {
-      this.allowedUsers = null;
-      this.log("AGENT_SLACK_ALLOWED_CHANNEL not set; sender whitelist disabled");
-      return;
+      throw new Error(
+        "AGENT_SLACK_ALLOWED_CHANNEL is not set or empty (fail closed). " +
+          "Set AGENT_SLACK_ALLOWED_CHANNEL (channel ID(s) or 'auto') in root .env, " +
+          "or set CLINE_SLACK_ALLOWED_USERS, or rerun setup, then restart."
+      );
     }
 
     let channelIds = [];
+    let source = "explicit";
     if (this.allowedChannelSpec.toLowerCase() === "auto") {
+      source = "auto";
       let cursor = "";
       do {
         const params = {
@@ -554,13 +558,19 @@ class SlackBridge {
         cursor = (listResp.response_metadata && listResp.response_metadata.next_cursor || "").trim();
       } while (cursor);
       if (channelIds.length === 0) {
-        throw new Error("AGENT_SLACK_ALLOWED_CHANNEL=auto found 0 member channels");
+        throw new Error("AGENT_SLACK_ALLOWED_CHANNEL=auto found 0 member channels (fail closed)");
       }
     } else {
       channelIds = this.allowedChannelSpec
         .split(",")
         .map((s) => s.trim())
         .filter(Boolean);
+      if (channelIds.length === 0) {
+        throw new Error(
+          `AGENT_SLACK_ALLOWED_CHANNEL is empty after parsing '${this.allowedChannelSpec}' (fail closed). ` +
+            "Set AGENT_SLACK_ALLOWED_CHANNEL (channel ID(s) or 'auto') in root .env or rerun setup, then restart."
+        );
+      }
     }
 
     const memberIds = new Set();
@@ -584,7 +594,7 @@ class SlackBridge {
       throw new Error(`No allowed users found via A-rule for channels: ${channelIds.join(",")}`);
     }
     this.allowedUsers = allowed;
-    this.log(`Allowed users resolved via A-rule (${allowed.size} users across ${channelIds.length} channel(s))`);
+    this.log(`Allowed users resolved via A-rule (source=${source}, users=${allowed.size}, channels=${channelIds.length})`);
   }
 
   async start() {
