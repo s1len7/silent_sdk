@@ -15,26 +15,48 @@
 | 저장장치 | 부트 볼륨 46.6GB (Always Free 총 200GB 한도 안) |
 | 네트워크 | 공인 IPv4 (Ephemeral, 재시작 시 바뀔 수 있음), 아웃바운드 월 10TB |
 
-## 기능
+## 접속
 
-- 전체 Setup 없음 (설치 모듈 미작성)
-- 제어: desktop에서 ssh(키 인증)로 접속
-  - 개인 키: desktop `~/.ssh/oracle-vm.key`
-  - 사용자: `ubuntu`
+- desktop에서 ssh(키 인증)로 접속, 사용자 `ubuntu`
+  - SSH 키 파일 사용 시 (개인 키: desktop `~/.ssh/oracle-vm.key`)
 
 ```powershell
 ssh -i "$env:USERPROFILE\.ssh\oracle-vm.key" ubuntu@<공인 IP>
 ```
 
+  - bw(Vaultwarden) 사용 시 (키를 임시 파일로 꺼내 접속하고 지움)
+
+```powershell
+. $HOME\silent_sdk\tools\bw-session\bw-session.ps1; $s=Read-BwSession; $k="$env:TEMP\oracle-vm.key"; (bw get item 'oracle-vm.key' --session $s --raw | ConvertFrom-Json).sshKey.privateKey | Set-Content $k -Encoding ascii; ssh -i $k ubuntu@<공인 IP>; Remove-Item $k
+```
+
+## 기능
+
+- 전체 Setup 없음 (설치 모듈 미작성)
+
+### DDNS 자동 갱신
+
+- [FreeDNS](https://freedns.afraid.org/) 서브도메인 [silent-oracle-1.mooo.com](https://silent-oracle-1.mooo.com/)이 공인 IP 변경을 따라가게 함. 이 주소가 Caddy HTTPS 접속 주소임 (2026-12-22 응답 302 확인)
+- Setup: [scripts/setup-ddns.sh](scripts/setup-ddns.sh) (갱신 스크립트 `~/update-ddns.sh` 생성, 10분 주기 크론 등록)
+- 다시 실행 시: 크론이 이미 있으면 건너뜀
+- 토큰이 든 Direct URL은 VM `~/.freedns-update-url` 파일(권한 600)에만 둠. 저장소와 채팅에 넣지 않음
+  - 가져오는 곳: [FreeDNS](https://freedns.afraid.org/) 로그인 → Dynamic DNS → `silent-oracle-1.mooo.com`의 Direct URL
+
+### 저사용률 알림
+
+- CPU와 메모리 사용률이 둘 다 20% 미만이면 하루 한 번 텔레그램으로 알림 (Oracle 유휴 회수 조건 감시, 2026-12-22 추가)
+- Setup: [scripts/setup-low-usage-alert.sh](scripts/setup-low-usage-alert.sh) (VM `~/low-usage-alert.sh` 생성, 1시간 주기 크론 등록)
+- 다시 실행 시: 크론이 이미 있으면 건너뜀
+- 텔레그램 토큰과 채팅 ID는 VM `~/.telegram-notify` 파일(권한 600)에만 둠. 파일이 없으면 알림 없이 로그만 남김
+
 ### Caddy
 
-- 오픈소스 웹 서버: [공식 홈페이지](https://caddyserver.com/), [GitHub](https://github.com/caddyserver/caddy)
-
+- 오픈소스 웹 서버 ([공식 홈페이지](https://caddyserver.com/), [GitHub](https://github.com/caddyserver/caddy)). DDNS 주소의 HTTPS를 맡아 인증서를 자동 발급함
 - Setup: 없음 (2026-12-22 수동 설치, 모듈 미작성)
 - 다시 실행 시: 해당 없음
-- 리버스 프록시로 DDNS 주소 `https://silent-oracle-1.mooo.com/` 접속을 Uptime Kuma `127.0.0.1:3001`로 넘김. Uptime Kuma는 내부에만 묶어 두고 밖에 열리는 것은 Caddy의 80·443뿐
-  - compose 파일: 인스턴스 `~/caddy/compose.yaml`, 설정 `~/caddy/Caddyfile`
-  - HTTPS 인증서는 Caddy가 자동 발급·갱신
+- compose: [projects/caddy/compose.yaml](projects/caddy/compose.yaml), 설정: [projects/caddy/Caddyfile](projects/caddy/Caddyfile) (비밀정보 없음, VM 실물과 같음)
+  - VM 실물: `~/caddy/compose.yaml`, `~/caddy/Caddyfile`, 데이터 `~/caddy/data/`
+  - 80·443만 열고, Docker 네트워크 `proxy`로 Uptime Kuma 컨테이너(`uptime-kuma:3001`)에 넘김
   - Oracle 보안 목록과 VM 방화벽에서 80·443 개방
 
 ### Uptime Kuma
@@ -43,23 +65,60 @@ ssh -i "$env:USERPROFILE\.ssh\oracle-vm.key" ubuntu@<공인 IP>
 - 다시 실행 시: 해당 없음
 - Docker 컨테이너로 실행 중 (재시작 정책 `unless-stopped`, Docker 부팅 자동 시작)
   - compose 파일: 인스턴스 `~/uptime-kuma/compose.yaml`, 데이터 `~/uptime-kuma/data/`
-  - 보안상 `127.0.0.1:3001`에만 묶음. 공인 IP로 열려 있지 않음
-  - 접속: DDNS 주소 `https://silent-oracle-1.mooo.com/` (FreeDNS, 위 Caddy가 HTTPS로 공개, 2026-12-22 응답 확인)
+  - 포트를 열지 않고 Docker 네트워크 `proxy`로만 Caddy와 연결됨
   - Tailscale에도 `silent-oracle-1`로 가입돼 있음. Serve는 Caddy와 443이 겹쳐 끔
-  - 또는 desktop에서 SSH 터널을 열고 브라우저에서 `http://127.0.0.1:3001`
-
-```powershell
-ssh -i "$env:USERPROFILE\.ssh\oracle-vm.key" -L 3001:127.0.0.1:3001 ubuntu@<공인 IP>
-```
 
 - 목적: 외부에서 집 서비스를 감시하고, 메모리 사용률(설치 직후 약 42%)로 유휴 회수를 막음
-  - 초기 관리자 계정과 감시 대상 등록은 아직 안 함
+  - 관리자 계정 생성과 감시 대상 6개 등록 완료 (2026-12-22). 외부망 기준 감시
+  - 텔레그램 알림 연결 완료 (2026-12-22). 감시 6개 전부에 연결, 시험 알림 전송 확인
+    - 봇 토큰과 채팅 ID는 볼트에서 VM `~/.telegram-notify`(권한 600)로 옮긴 값을 씀. 저장소와 채팅에 넣지 않음
+    - 설정 전 DB 백업: VM `~/uptime-kuma/data/kuma.db.bak-20261222-telegram`
 
-### 작업 예정
+### Tailscale 출구 노드
 
-- 필수: DDNS 자동 갱신 설정. 갱신 스크립트 `~/update-ddns.sh`와 10분 주기 실행은 걸려 있으나, FreeDNS 사이트 502 장애(2026-12-22)로 갱신 URL을 아직 못 가져옴
-  - freedns.afraid.org 로그인 → Dynamic DNS에서 `silent-oracle-1.mooo.com`의 Direct URL을 복사해 VM `~/.freedns-update-url`에 넣고 `chmod 600` 후 `~/update-ddns.sh` 실행
-  - 공인 IP가 바뀌어도 주소가 따라가게 하는 작업이라 미루지 말 것
+- 폰·노트북 트래픽을 이 VM을 거쳐 나가게 하는 출구 노드 제공 (2026-12-22 광고 켬, 관리 콘솔 승인 완료, 2026-12-22 desktop 측정 켬 약 42Mbps·끔 약 121Mbps)
+- Setup: [scripts/setup-exit-node.sh](scripts/setup-exit-node.sh) (IP 포워딩 sysctl 등록, `tailscale set --advertise-exit-node`)
+- 다시 실행 시: 같은 설정을 다시 적용함
+- 사용 여부는 쓰는 장비의 Tailscale 앱에서 장비별로 켜고 끔. VM 쪽 제공을 끄면 전체 차단
+- 승인은 [Tailscale 관리 콘솔](https://login.tailscale.com/admin/machines)에서 `silent-oracle-1`의 exit node 허용을 켜야 함
+
+### wg-easy
+
+- [wg-easy](https://github.com/wg-easy) WireGuard VPN 서버 (2026-12-22 시험 설치)
+- Setup: [scripts/setup-wg-easy.sh](scripts/setup-wg-easy.sh) (VM `~/wg-easy/compose.yaml` 생성, 컨테이너 기동)
+- 다시 실행 시: 관리자 비밀번호 파일을 유지하고 compose를 다시 만들어 기동함
+- compose 원본: [projects/wg-easy/compose.yaml](projects/wg-easy/compose.yaml) (비밀번호와 Tailscale IP는 비운 값. 실물은 VM `~/wg-easy/compose.yaml`, 권한 600)
+  - 관리자 비밀번호: VM `~/wg-easy/admin-password.txt` (권한 600, 저장소와 채팅에 넣지 않음)
+  - 관리 화면은 Tailscale IP의 51821 포트에만 묶음. 인터넷에 열려 있지 않음
+  - WireGuard UDP 51820은 Oracle 보안 목록에서 열어야 외부 접속이 됨 (아직 안 열음)
+  - 이미지 태그는 `ghcr.io/wg-easy/wg-easy:15`를 씀. `latest`는 15보다 옛 버전이라 `INIT_*` 설정이 안 먹어 재시작을 반복함 (2026-12-22 실측). `stable`·`lts` 태그는 없음
+
+### Beszel
+
+- [Beszel](https://github.com/henrygd/beszel) 서버 모니터링 허브 (2026-12-22 설치). CPU·메모리·디스크·네트워크 그래프
+- Setup: 없음 (수동 설치, 모듈 미작성)
+- 다시 실행 시: 해당 없음
+- compose: VM `~/beszel/compose.yaml`, 데이터 `~/beszel/data/`
+  - 관리 화면은 Tailscale IP 8090 포트에만 묶음. 인터넷에 열려 있지 않음
+  - 알림은 임계값 초과와 오프라인만 됨. 사용률 미만 알림은 아래 저사용률 알림이 맡음
+  - 에이전트 `beszel-agent` 컨테이너 연결 완료 (2026-12-22). 허브와 에이전트 모두 host 네트워크, 에이전트는 Tailscale IP 45876 포트에만 묶음
+  - 허브가 브리지 네트워크면 호스트 Tailscale IP의 에이전트에 닿지 못해 host 네트워크로 바꿈 (2026-12-22 실측)
+
+### OpenCode
+
+- [OpenCode](https://opencode.ai/) CLI 에이전트 v2.6.6 (2026-12-22 설치, 공식 설치 스크립트). 무료 모델은 계정 없이 사용
+- Setup: 없음 (수동 설치, 모듈 미작성)
+- 다시 실행 시: 해당 없음
+- 상시 실행하지 않고 SSH 접속해 필요할 때 실행함. 메모리 여유가 작아 다른 무거운 작업과 동시 실행 주의
+- Kilo 7.10.0도 설치함 (2026-12-22). npm 전역 설치는 플랫폼 바이너리 4벌(각 327MB)을 동시에 풀어 메모리 1GB·스왑 없음 조건에서 VM을 멈추게 했음 (강제 재부팅으로 복구). `@kilocode/cli-linux-x64` tarball 1벌만 직접 받아 `~/.kilo-bin`에 풀고 `~/.local/bin/kilo`로 연결함. 이 VM에 npm 전역 설치를 다시 시도하지 말 것
+
+### 스왑
+
+- 스왑 파일 2GB (`/swapfile`, fstab 등록, 2026-12-22 추가). 메모리 1GB·스왑 없음 조건에서 부하가 몰리면 시스템 전체가 멈춰 강제 재부팅이 필요했음 (같은 날 2회)
+- Setup: 없음 (수동 설정, 모듈 미작성)
+- 다시 실행 시: 해당 없음
+
+## 참고
 
 ### 외부 접속 확인
 

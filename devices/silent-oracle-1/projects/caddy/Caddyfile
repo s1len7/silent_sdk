@@ -1,0 +1,3 @@
+silent-oracle-1.mooo.com {
+	reverse_proxy uptime-kuma:3001
+}
