@@ -113,7 +113,7 @@ if ($UserScope) {
     Remove-Item $extract -Recurse -Force -ErrorAction SilentlyContinue
     Write-Host "Extracting $($file.filename)..."
     $sw = [Diagnostics.Stopwatch]::StartNew()
-    $job = Start-Job -ScriptBlock { param($z, $d) Expand-Archive -LiteralPath $z -DestinationPath $d -Force } -ArgumentList $downloadPath, $extract
+    $job = Start-Job -ScriptBlock { Expand-Archive -LiteralPath $using:downloadPath -DestinationPath $using:extract -Force }
     while ($job.State -eq 'Running') {
         Start-Sleep -Seconds 3
         Write-Host ("  still extracting... ({0}s elapsed)" -f [int]$sw.Elapsed.TotalSeconds)

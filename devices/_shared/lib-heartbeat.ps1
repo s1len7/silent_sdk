@@ -54,13 +54,12 @@ function Expand-ArchiveWithHeartbeat {
     $sw = [Diagnostics.Stopwatch]::StartNew()
     $forceFlag = [bool]$Force
     $job = Start-Job -ScriptBlock {
-        param($z, $d, $f)
-        if ($f) {
-            Expand-Archive -LiteralPath $z -DestinationPath $d -Force
+        if ($using:forceFlag) {
+            Expand-Archive -LiteralPath $using:LiteralPath -DestinationPath $using:DestinationPath -Force
         } else {
-            Expand-Archive -LiteralPath $z -DestinationPath $d
+            Expand-Archive -LiteralPath $using:LiteralPath -DestinationPath $using:DestinationPath
         }
-    } -ArgumentList $LiteralPath, $DestinationPath, $forceFlag
+    }
 
     while ($job.State -eq 'Running') {
         Start-Sleep -Seconds $IntervalSeconds
