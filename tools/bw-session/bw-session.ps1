@@ -68,6 +68,24 @@ function Test-BwSession {
     }
 }
 
+function Get-BwValue {
+    param([string]$Key, [string]$Session)
+    if (-not $Key -or -not $Session -or -not (Test-Path $script:BwExe)) { return $null }
+    $previous = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try {
+        $value = & $script:BwExe get password $Key --session $Session --raw 2>$null
+        if ($LASTEXITCODE -ne 0) { return $null }
+        $value = ($value | Out-String).Trim()
+        if (-not $value) { return $null }
+        return $value
+    } catch {
+        return $null
+    } finally {
+        $ErrorActionPreference = $previous
+    }
+}
+
 function Unlock-BwVault {
     if (-not (Test-Path $script:BwExe)) {
         throw "bw not found. Run setup-bitwarden-cli.ps1 first"
