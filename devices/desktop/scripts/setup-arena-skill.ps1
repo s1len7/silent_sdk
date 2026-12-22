@@ -1,8 +1,10 @@
-# Install the Arena skill for Junie CLI. The upstream workflow is written for Claude Code.
+﻿# Install the Arena skill for Junie CLI. The upstream workflow is written for Claude Code.
 # Run as admin after Junie CLI is installed.
 # Docs: https://github.com/Jakeschincariol/arena-skill
 
 $ErrorActionPreference = 'Stop'
+$heartbeatLib = Join-Path $PSScriptRoot '..\..\_shared\lib-heartbeat.ps1'
+if (Test-Path -LiteralPath $heartbeatLib) { . $heartbeatLib }
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
 . (Join-Path $PSScriptRoot 'lib-agent-detect.ps1')
@@ -30,7 +32,7 @@ try {
     Write-Host "Downloading $(Split-Path $archive -Leaf)"
     & curl.exe -fL --progress-bar -o $archive 'https://github.com/Jakeschincariol/arena-skill/archive/refs/heads/main.zip'
     if ($LASTEXITCODE -ne 0) { throw "Download failed: exit code $LASTEXITCODE" }
-    Expand-Archive -LiteralPath $archive -DestinationPath $tempDir -Force
+    Expand-ArchiveWithHeartbeat -LiteralPath $archive -DestinationPath $tempDir -Force
 
     $sourceRoot = Join-Path $tempDir 'arena-skill-main'
     $sourceSkillDir = Join-Path $sourceRoot 'skills\arena'

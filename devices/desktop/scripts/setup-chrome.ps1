@@ -1,6 +1,8 @@
-# Setup the latest Google Chrome (enterprise 64-bit MSI, machine-wide). Run as admin.
+﻿# Setup the latest Google Chrome (enterprise 64-bit MSI, machine-wide). Run as admin.
 
 $ErrorActionPreference = 'Stop'
+$heartbeatLib = Join-Path $PSScriptRoot '..\..\_shared\lib-heartbeat.ps1'
+if (Test-Path -LiteralPath $heartbeatLib) { . $heartbeatLib }
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
 # Installer logs go to the setup log folder (TEMP when run alone)
@@ -20,6 +22,6 @@ Write-Host "Downloading $(Split-Path $msi -Leaf)"
 & curl.exe -fL --progress-bar -o $msi 'https://dl.google.com/dl/chrome/install/googlechromestandaloneenterprise64.msi'
 if ($LASTEXITCODE -ne 0) { throw "Download failed: exit code $LASTEXITCODE" }
 
-$p = Start-Process msiexec.exe -ArgumentList "/i `"$msi`" /qn /norestart /l*v `"$logDir\chrome-msi.log`"" -Wait -PassThru
+$p = Wait-ProcessWithHeartbeat -FilePath 'msiexec.exe' -ArgumentList "/i `"$msi`" /qn /norestart /l*v `"$logDir\chrome-msi.log`"" -Label 'installing Chrome'
 if ($p.ExitCode -notin 0, 3010) { throw "Chrome installer failed: exit code $($p.ExitCode)" }
 Write-Host 'Chrome setup done'

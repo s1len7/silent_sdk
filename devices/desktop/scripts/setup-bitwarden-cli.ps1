@@ -1,4 +1,4 @@
-# Setup the Bitwarden CLI (official native executable, no Node.js needed) and connect it
+﻿# Setup the Bitwarden CLI (official native executable, no Node.js needed) and connect it
 # to the Vaultwarden server in devices/desktop/.env (VAULTWARDEN_URL). Run as admin.
 # The native Windows x64 zip from bitwarden.com is unpacked to ~/.local/bin\bw.exe,
 # the same folder the standalone uv installer and uv tool commands use.
@@ -8,6 +8,8 @@
 # Docs: https://bitwarden.com/help/cli/
 
 $ErrorActionPreference = 'Stop'
+$heartbeatLib = Join-Path $PSScriptRoot '..\..\_shared\lib-heartbeat.ps1'
+if (Test-Path -LiteralPath $heartbeatLib) { . $heartbeatLib }
 $pathVerifyLib = Join-Path $PSScriptRoot '..\..\_shared\lib-path-verify.ps1'
 if (Test-Path -LiteralPath $pathVerifyLib) { . $pathVerifyLib }
 else { function Test-FreshCommandPath([string]$Command) { Write-Host "PATH verification skipped: $pathVerifyLib not found" } }
@@ -68,7 +70,7 @@ if (-not (Test-Path $bwPath)) {
     if ($LASTEXITCODE -ne 0) { throw "Downloading the Bitwarden CLI failed: exit code $LASTEXITCODE (log: $installLog)" }
     try {
         if (Test-Path $extractDir) { Remove-Item $extractDir -Recurse -Force }
-        Expand-Archive -LiteralPath $zip -DestinationPath $extractDir -Force
+        Expand-ArchiveWithHeartbeat -LiteralPath $zip -DestinationPath $extractDir -Force
         $extracted = Get-ChildItem $extractDir -Recurse -Filter 'bw.exe' | Select-Object -First 1
         if (-not $extracted) { throw "bw.exe not found in the downloaded zip (log: $installLog)" }
         New-Item -ItemType Directory -Force $binDir | Out-Null

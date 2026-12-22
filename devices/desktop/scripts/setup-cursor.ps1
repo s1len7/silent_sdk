@@ -1,7 +1,9 @@
-# Setup the latest Cursor IDE (official per-user installer). Run as admin is not required.
+﻿# Setup the latest Cursor IDE (official per-user installer). Run as admin is not required.
 # Flow: read the newest Windows x64 user build from the download page -> silent Inno Setup install -> verify Cursor.exe
 
 $ErrorActionPreference = 'Stop'
+$heartbeatLib = Join-Path $PSScriptRoot '..\..\_shared\lib-heartbeat.ps1'
+if (Test-Path -LiteralPath $heartbeatLib) { . $heartbeatLib }
 $pathVerifyLib = Join-Path $PSScriptRoot '..\..\_shared\lib-path-verify.ps1'
 if (Test-Path -LiteralPath $pathVerifyLib) { . $pathVerifyLib }
 else { function Test-FreshCommandPath([string]$Command) { Write-Host "PATH verification skipped: $pathVerifyLib not found" } }
@@ -42,7 +44,7 @@ Write-Host "Downloading $(Split-Path $exe -Leaf)"
 if ($LASTEXITCODE -ne 0) { throw "Download failed: exit code $LASTEXITCODE" }
 
 # Inno Setup: silent, no restart. No /TASKS: the installer task names are not documented
-$p = Start-Process $exe -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG=`"$logDir\cursor-install.log`"" -Wait -PassThru
+$p = Wait-ProcessWithHeartbeat -FilePath $exe -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG=`"$logDir\cursor-install.log`"" -Label 'installing Cursor'
 if ($p.ExitCode -notin 0, 3010) { throw "Cursor installer failed: exit code $($p.ExitCode)" }
 if (-not (Test-Path $cursor)) { throw "Cursor.exe not found after install: $cursor" }
 Write-Host "Cursor $version setup done: $cursor"

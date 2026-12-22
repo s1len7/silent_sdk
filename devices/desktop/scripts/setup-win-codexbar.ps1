@@ -1,7 +1,9 @@
-# Install Win-CodexBar from official GitHub releases and connect its Nous quota sources.
+﻿# Install Win-CodexBar from official GitHub releases and connect its Nous quota sources.
 # Run as admin. Install the app -> set Hermes home -> update existing PhoneBox quota widgets.
 
 $ErrorActionPreference = 'Stop'
+$heartbeatLib = Join-Path $PSScriptRoot '..\..\_shared\lib-heartbeat.ps1'
+if (Test-Path -LiteralPath $heartbeatLib) { . $heartbeatLib }
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
 $logDir = if ($env:SILENT_SDK_LOG_DIR) { $env:SILENT_SDK_LOG_DIR } else { $env:TEMP }
@@ -160,7 +162,7 @@ if (-not $installed) {
 
     $installLog = Join-Path $logDir 'win-codexbar-install.log'
     $arguments = "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP- /DIR=`"$installDir`" /LOG=`"$installLog`""
-    $process = Start-Process -FilePath $installer -ArgumentList $arguments -Wait -PassThru
+    $process = Wait-ProcessWithHeartbeat -FilePath $installer -ArgumentList $arguments -Label 'installing Win-CodexBar'
     if ($process.ExitCode -notin 0, 3010) { throw "Win-CodexBar installer failed: exit code $($process.ExitCode) (log: $installLog)" }
     if (-not (Test-Path -LiteralPath $codexBarExe -PathType Leaf)) { throw "Win-CodexBar was not found after install: $codexBarExe (log: $installLog)" }
     Write-Host "Win-CodexBar $($release.tag_name) installed: $codexBarExe"

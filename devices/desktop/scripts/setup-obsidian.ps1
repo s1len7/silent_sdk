@@ -1,4 +1,4 @@
-# Setup Obsidian (desktop only): install the Obsidian app from the official
+﻿# Setup Obsidian (desktop only): install the Obsidian app from the official
 # per-user EXE in the obsidianmd/obsidian-releases GitHub releases, then
 # install the official obsidian-skills bundle for every agent via npx skills.
 # Run as admin, after the Node.js step (setup-nodejs.ps1).
@@ -9,6 +9,8 @@
 # anonymous usage data by default, so it is turned off below.
 
 $ErrorActionPreference = 'Stop'
+$heartbeatLib = Join-Path $PSScriptRoot '..\..\_shared\lib-heartbeat.ps1'
+if (Test-Path -LiteralPath $heartbeatLib) { . $heartbeatLib }
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
 $logDir = if ($env:SILENT_SDK_LOG_DIR) { $env:SILENT_SDK_LOG_DIR } else { $env:TEMP }
@@ -46,7 +48,7 @@ if (Test-Path $obsidianExe) {
     # the install log only records what was run and how it ended
     $installLog = Join-Path $logDir 'obsidian-install.log'
     Write-Host "Installing Obsidian $($release.tag_name) (per-user, silent)"
-    $proc = Start-Process $exe -ArgumentList '/S' -Wait -PassThru
+    $proc = Wait-ProcessWithHeartbeat -FilePath $exe -ArgumentList '/S' -Label 'installing Obsidian'
     "installer=$exe url=$($asset.browser_download_url) exit_code=$($proc.ExitCode)" |
         Out-File -FilePath $installLog -Encoding utf8
     if ($proc.ExitCode -notin 0, 3010) { throw "Obsidian installer failed: exit code $($proc.ExitCode) (log: $installLog)" }

@@ -1,4 +1,4 @@
-# Setup OpenCLI (https://github.com/jackwener/OpenCLI) with OpenCLIApp, the install the project recommends for Windows.
+﻿# Setup OpenCLI (https://github.com/jackwener/OpenCLI) with OpenCLIApp, the install the project recommends for Windows.
 # The app bundles the OpenCLI runtime, manages the `opencli` command and its updates, and installs the agent skills
 # into ~/.agents/skills, which OpenClaw also loads. The npm package (@jackwener/opencli) is meant for CLI-only servers.
 # The app creates the `opencli` command from its System page; this module writes the same shim itself:
@@ -6,6 +6,8 @@
 # Docs: https://github.com/jackwener/OpenCLI#quick-start
 
 $ErrorActionPreference = 'Stop'
+$heartbeatLib = Join-Path $PSScriptRoot '..\..\_shared\lib-heartbeat.ps1'
+if (Test-Path -LiteralPath $heartbeatLib) { . $heartbeatLib }
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
 $appExe = "$env:LOCALAPPDATA\OpenCLIApp\opencli-app.exe"
@@ -51,7 +53,7 @@ if (-not (Test-Path $appExe)) {
     Write-Host "Downloading $(Split-Path $exe -Leaf)"
     & curl.exe -fL --progress-bar -o $exe $url
     if ($LASTEXITCODE -ne 0) { throw "Download failed: exit code $LASTEXITCODE" }
-    $p = Start-Process $exe -ArgumentList '/S' -Wait -PassThru
+    $p = Wait-ProcessWithHeartbeat -FilePath $exe -ArgumentList '/S' -Label 'installing OpenCLI'
     if ($p.ExitCode -ne 0) { throw "OpenCLIApp installer failed: exit code $($p.ExitCode)" }
     if (-not (Test-Path $appExe)) { throw "opencli-app.exe not found after install: $appExe" }
 }

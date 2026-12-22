@@ -1,8 +1,10 @@
-# Setup Docker Desktop (includes Docker Engine/CLI/Compose) with the WSL 2 backend. Run as admin.
+﻿# Setup Docker Desktop (includes Docker Engine/CLI/Compose) with the WSL 2 backend. Run as admin.
 # Reboot afterwards so the WSL features take effect.
 # Settings: do not start Docker Desktop at sign-in, and do not open the dashboard on start.
 
 $ErrorActionPreference = 'Stop'
+$heartbeatLib = Join-Path $PSScriptRoot '..\..\_shared\lib-heartbeat.ps1'
+if (Test-Path -LiteralPath $heartbeatLib) { . $heartbeatLib }
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
 # Apply the two startup settings in the current user's Docker settings file,
@@ -64,7 +66,7 @@ Write-Host 'Downloading the Docker Desktop installer'
 & curl.exe -fL --progress-bar -o $exe 'https://desktop.docker.com/win/main/amd64/Docker%20Desktop%20Installer.exe'
 if ($LASTEXITCODE -ne 0) { throw "Docker Desktop installer download failed: exit code $LASTEXITCODE" }
 
-$p = Start-Process $exe -ArgumentList 'install --quiet --accept-license --backend=wsl-2' -Wait -PassThru
+$p = Wait-ProcessWithHeartbeat -FilePath $exe -ArgumentList 'install --quiet --accept-license --backend=wsl-2' -Label 'installing Docker Desktop'
 if ($p.ExitCode -notin 0, 3010) { throw "Docker Desktop installer failed: exit code $($p.ExitCode)" }
 
 # Let the current user use Docker without admin

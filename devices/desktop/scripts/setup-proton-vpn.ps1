@@ -1,4 +1,4 @@
-# Install Proton VPN from the official installer. Install only: account
+﻿# Install Proton VPN from the official installer. Install only: account
 # signup, sign-in, and connecting stay user steps, and no credential is
 # stored here.
 # The VPN driver and service need admin rights: a non-admin account ends
@@ -9,6 +9,8 @@
 param([switch]$ElevatedRetry)
 
 $ErrorActionPreference = 'Stop'
+$heartbeatLib = Join-Path $PSScriptRoot '..\..\_shared\lib-heartbeat.ps1'
+if (Test-Path -LiteralPath $heartbeatLib) { . $heartbeatLib }
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
 function Skip-Step($reason) {
@@ -90,7 +92,7 @@ if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notmatch 'Proton
 Write-Host "Installer signature valid: $($sig.SignerCertificate.Subject)"
 
 Write-Host 'Installing Proton VPN (silent; driver and service included, usually under 1 minute)'
-$p = Start-Process $exe -ArgumentList @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/SP-') -Wait -PassThru
+$p = Wait-ProcessWithHeartbeat -FilePath $exe -ArgumentList @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/SP-') -Label 'installing Proton VPN'
 if ($p.ExitCode -ne 0) { throw "Proton VPN install failed: exit code $($p.ExitCode)" }
 Remove-Item $exe -Force -ErrorAction SilentlyContinue
 

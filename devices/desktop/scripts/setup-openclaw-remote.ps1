@@ -1,4 +1,4 @@
-# Setup the OpenClaw Companion tray app (official EXE from the openclaw-windows-node GitHub releases)
+﻿# Setup the OpenClaw Companion tray app (official EXE from the openclaw-windows-node GitHub releases)
 # and connect it to a remote Gateway (the NAS). Run as admin.
 # No Gateway or OpenClaw CLI runs on this PC. The app's pairing requests are approved by running openclaw on the
 # Gateway host over ssh: a CLI connecting from here with --url/--token is itself a new device that needs pairing.
@@ -18,6 +18,8 @@
 param()
 
 $ErrorActionPreference = 'Stop'
+$heartbeatLib = Join-Path $PSScriptRoot '..\..\_shared\lib-heartbeat.ps1'
+if (Test-Path -LiteralPath $heartbeatLib) { . $heartbeatLib }
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
 # Installer logs go to the setup log folder (TEMP when run alone)
@@ -128,7 +130,7 @@ if (-not $installed) {
     & curl.exe -fL --progress-bar -o $exe $downloadUrl
     if ($LASTEXITCODE -ne 0) { throw "Download failed: exit code $LASTEXITCODE" }
     $installLog = Join-Path $logDir 'openclaw-companion-install.log'
-    $proc = Start-Process $exe -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG=`"$installLog`"" -Wait -PassThru
+    $proc = Wait-ProcessWithHeartbeat -FilePath $exe -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG=`"$installLog`"" -Label 'installing OpenClaw Remote'
     if ($proc.ExitCode -notin 0, 3010) { throw "OpenClaw Companion installer failed: exit code $($proc.ExitCode) (log: $installLog)" }
     if (-not (Test-Path $trayExe)) { throw "OpenClaw Companion not found after install: $trayExe (log: $installLog)" }
 }
