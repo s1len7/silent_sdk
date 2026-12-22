@@ -1,23 +1,17 @@
-﻿# Starts the Hermes gateway with Slack tokens mapped from silent_sdk .env.
-# HERMES_SLACK_BOT_TOKEN / HERMES_SLACK_APP_TOKEN in the repo .env become
-# SLACK_BOT_TOKEN / SLACK_APP_TOKEN in the gateway process environment.
-# Token values stay in the repo .env only; they are never written elsewhere.
+﻿# Starts the Hermes gateway with Slack tokens mapped to SLACK_BOT_TOKEN / SLACK_APP_TOKEN.
+# Tokens are loaded via env -> Bitwarden CLI (bw-session) -> silent_sdk .env.
+# Non-secret channel settings (AGENT_SLACK_ALLOWED_CHANNEL) are read from silent_sdk .env when present.
 $ErrorActionPreference = 'Stop'
 
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 $envFile = Join-Path $repoRoot '.env'
-if (-not (Test-Path -LiteralPath $envFile -PathType Leaf)) {
-    Write-Error "silent_sdk .env not found: $envFile"
-    exit 1
-}
-$values = @{}
-foreach ($line in Get-Content -LiteralPath $envFile) {
-    if ($line -match '^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)$') { $values[$Matches[1]] = $Matches[2].Trim() }
-}
-$bot = $values['HERMES_SLACK_BOT_TOKEN']
-$app = $values['HERMES_SLACK_APP_TOKEN']
+. (Join-Path $repoRoot 'tools\bw-session\Get-SilentSecret.ps1')
+
+$values = Get-SilentDotEnvMap -Path $envFile
+$bot = Get-SilentSecret -Name 'HERMES_SLACK_BOT_TOKEN' -EnvPath $envFile
+$app = Get-SilentSecret -Name 'HERMES_SLACK_APP_TOKEN' -EnvPath $envFile
 if (-not $bot -or -not $app) {
-    Write-Error 'HERMES_SLACK_BOT_TOKEN or HERMES_SLACK_APP_TOKEN missing in silent_sdk .env'
+    Write-Error 'HERMES_SLACK_BOT_TOKEN or HERMES_SLACK_APP_TOKEN missing (env, Bitwarden, or silent_sdk .env)'
     exit 1
 }
 $env:SLACK_BOT_TOKEN = $bot
