@@ -1,0 +1,631 @@
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const DEFAULT_REPO_ROOT = path.resolve(__dirname, "..", "..");
+
+export function parseDotEnv(content) {
+  const result = {};
+  for (const rawLine of String(content || "").split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (!line || line.startsWith("#")) continue;
+    const stripped = line.startsWith("export ") ? line.slice(7).trim() : line;
+    const eq = stripped.indexOf("=");
+    if (eq <= 0) continue;
+    const key = stripped.slice(0, eq).trim();
+    let val = stripped.slice(eq + 1).trim();
+    if (
+      (val.startsWith('"') && val.endsWith('"')) ||
+      (val.startsWith("'") && val.endsWith("'"))
+    ) {
+      val = val.slice(1, -1);
+    }
+    result[key] = val;
+  }
+  return result;
+}
+
+export function isAllowedByARule(user, selfUserId) {
+  if (!user || typeof user !== "object") return false;
+  if (!user.id || user.deleted) return false;
+  if (user.id === "USLACKBOT") return false;
+  if (selfUserId && user.id === selfUserId) return false;
+  return Boolean(user.is_bot || user.is_owner || user.is_admin);
+}
+
+export function resolveAllowedUsersConfig({ env = process.env, fileEnv = {} } = {}) {
+  const overrideRaw = String(
+    env.RELAY_SLACK_ALLOWED_USERS ?? fileEnv.RELAY_SLACK_ALLOWED_USERS ?? ""
+  ).trim();
+  const overrideUsers = overrideRaw
+    ? overrideRaw
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean)
+    : [];
+  const channelSpec = String(
+    env.AGENT_SLACK_ALLOWED_CHANNEL ?? fileEnv.AGENT_SLACK_ALLOWED_CHANNEL ?? ""
+  ).trim();
+  return { overrideUsers, channelSpec };
+}
+
+export function shouldHandleSlackEvent(event, selfUserId, selfBotId, allowedUsers = null) {
+  if (!event || typeof event !== "object") return false;
+  if (event.type !== "app_mention" && event.type !== "message") return false;
+  if (event.subtype) return false;
+  if (selfUserId && event.user === selfUserId) return false;
+  if (selfBotId && event.bot_id === selfBotId) return false;
+  if (!event.channel || !event.ts) return false;
+  if (allowedUsers && allowedUsers.size > 0) {
+    if (!event.user || !allowedUsers.has(event.user)) return false;
+  }
+
+  if (event.type === "app_mention") return true;
+  if (event.channel_type === "im") return true;
+  if (
+    selfUserId &&
+    typeof event.text === "string" &&
+    event.text.includes(`<@${selfUserId}>`)
+  ) {
+    return true;
+  }
+  return false;
+}
+
+export function replaceMentions(text, resolveName = (id) => id) {
+  return String(text || "").replace(/<@([A-Z0-9_]+)>/g, (_, id) => `@${resolveName(id)}`);
+}
+
+/**
+ * Parses leading slash command after stripping bot mention.
+ * Examples:
+ *   "<@U_RELAY> /models"        -> { command: "models", model: "", text: "" }
+ *   "<@U_RELAY> /devin 요약해줘" -> { command: "chat", model: "devin", text: "요약해줘" }
+ *   "<@U_RELAY> 그냥 질문"       -> { command: "chat", model: defaultModel, text: "그냥 질문" }
+ */
+export function parseRelayCommand(rawText, selfUserId = "", defaultModel = "") {
+  let text = String(rawText || "").trim();
+  if (selfUserId) {
+    text = text.replace(new RegExp(`<@${selfUserId}>`, "g"), "").trim();
+  } else {
+    text = text.replace(/^<@[A-Z0-9_]+>\s*/, "").trim();
+  }
+
+  if (/^\/(models|list)\b/i.test(text)) {
+    return { command: "models", model: "", text: "" };
+  }
+  if (/^\/(help)\b/i.test(text)) {
+    return { command: "help", model: "", text: "" };
+  }
+  const match = text.match(/^\/([A-Za-z0-9._-]{1,64})(?:\s+([\s\S]*))?$/);
+  if (match) {
+    return {
+      command: "chat",
+      model: match[1],
+      text: (match[2] || "").trim(),
+    };
+  }
+  return {
+    command: "chat",
+    model: defaultModel,
+    text,
+  };
+}
+
+export function buildRelayMessages({
+  targetModel,
+  channelId,
+  threadTs,
+  currentTs,
+  currentSender,
+  currentText,
+  channelMessages = [],
+  threadMessages = [],
+  resolveName = (id) => id,
+}) {
+  const system = [
+    `You are '${targetModel}' replying inside a Slack workspace via OpenAgentRelay.`,
+    "Respond concisely in Korean unless the user asks for another language.",
+    `Channel: ${channelId}${threadTs ? ` (thread ${threadTs})` : ""}`,
+  ].join("\n");
+
+  const formatMsgs = (msgs) =>
+    msgs
+      .slice()
+      .sort((a, b) => Number(a.ts || 0) - Number(b.ts || 0))
+      .map((m) => {
+        const sender = m.user ? resolveName(m.user) : m.username || m.bot_id || "unknown";
+        return `${sender}: ${replaceMentions(m.text || "", resolveName)}`;
+      });
+
+  const cLines = formatMsgs(channelMessages.filter((m) => m.ts !== currentTs));
+  const tLines = formatMsgs(threadMessages.filter((m) => m.ts !== currentTs));
+
+  const parts = [];
+  if (cLines.length > 0) parts.push(`Recent Channel Messages:\n${cLines.join("\n")}`);
+  if (tLines.length > 0) parts.push(`Current Thread Messages:\n${tLines.join("\n")}`);
+  parts.push(`Current Message (${currentSender}, ts=${currentTs}):\n${replaceMentions(currentText, resolveName)}`);
+
+  return [
+    { role: "system", content: system },
+    { role: "user", content: parts.join("\n\n") },
+  ];
+}
+
+export function splitSlackMessage(text, maxLen = 3900) {
+  const input = String(text || "").trim();
+  if (!input) return [];
+  if (input.length <= maxLen) return [input];
+  const chunks = [];
+  let remaining = input;
+  while (remaining.length > maxLen) {
+    let idx = remaining.lastIndexOf("\n", maxLen);
+    if (idx < Math.floor(maxLen * 0.5)) {
+      idx = maxLen;
+    }
+    chunks.push(remaining.slice(0, idx).trimEnd());
+    remaining = remaining.slice(idx).trimStart();
+  }
+  if (remaining) chunks.push(remaining);
+  return chunks;
+}
+
+class SlackRelayBridge {
+  constructor({
+    botToken,
+    appToken,
+    relayUrl = "http://127.0.0.1:8787",
+    relayToken = "",
+    defaultModel = "",
+    prefixModel = true,
+    channelLimit = 12,
+    threadLimit = 20,
+    timeoutSec = 300,
+    allowedUsersOverride = [],
+    allowedChannelSpec = "",
+  }) {
+    this.botToken = botToken;
+    this.appToken = appToken;
+    this.relayUrl = relayUrl.replace(/\/+$/, "");
+    this.relayToken = relayToken;
+    this.defaultModel = defaultModel;
+    this.prefixModel = prefixModel;
+    this.channelLimit = channelLimit;
+    this.threadLimit = threadLimit;
+    this.timeoutSec = timeoutSec;
+    this.allowedUsersOverride = allowedUsersOverride;
+    this.allowedChannelSpec = allowedChannelSpec;
+
+    this.selfUserId = "";
+    this.selfBotId = "";
+    this.allowedUsers = new Set();
+    this.userCache = new Map();
+    this.seenEvents = new Set();
+    this.threadQueues = new Map();
+    this.ws = null;
+    this.stopping = false;
+  }
+
+  log(msg) {
+    console.log(`[slack-relay ${new Date().toISOString()}] ${msg}`);
+  }
+
+  async slackApi(method, { params = null, body = null, token = this.botToken } = {}) {
+    const url = new URL(`https://slack.com/api/${method}`);
+    if (params) {
+      for (const [k, v] of Object.entries(params)) {
+        if (v !== undefined && v !== null && v !== "") {
+          url.searchParams.set(k, String(v));
+        }
+      }
+    }
+    const headers = { Authorization: `Bearer ${token}` };
+    let reqBody;
+    if (body !== null) {
+      headers["Content-Type"] = "application/json; charset=utf-8";
+      reqBody = JSON.stringify(body);
+    }
+    const res = await fetch(url, {
+      method: body !== null ? "POST" : "GET",
+      headers,
+      body: reqBody,
+    });
+    const data = await res.json();
+    if (!data.ok) {
+      throw new Error(`Slack API ${method} failed: ${data.error || res.status}`);
+    }
+    return data;
+  }
+
+  async relayFetch(apiPath, { method = "GET", body = null } = {}) {
+    const headers = {};
+    if (this.relayToken) {
+      headers.Authorization = `Bearer ${this.relayToken}`;
+    }
+    let reqBody;
+    if (body !== null) {
+      headers["Content-Type"] = "application/json; charset=utf-8";
+      reqBody = JSON.stringify(body);
+    }
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), Math.max(10, this.timeoutSec) * 1000);
+    try {
+      const res = await fetch(`${this.relayUrl}${apiPath}`, {
+        method,
+        headers,
+        body: reqBody,
+        signal: controller.signal,
+      });
+      const text = await res.text();
+      let data = {};
+      try {
+        data = JSON.parse(text);
+      } catch {
+        throw new Error(`OpenAgentRelay returned non-JSON (HTTP ${res.status}): ${text.slice(0, 200)}`);
+      }
+      if (!res.ok) {
+        const msg = data.error?.message || text.slice(0, 200);
+        throw new Error(`OpenAgentRelay HTTP ${res.status}: ${msg}`);
+      }
+      return data;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  async resolveUserName(userId) {
+    if (!userId) return "unknown";
+    if (this.userCache.has(userId)) return this.userCache.get(userId);
+    try {
+      const data = await this.slackApi("users.info", { params: { user: userId } });
+      const u = data.user || {};
+      const name = u.profile?.display_name || u.profile?.real_name || u.name || userId;
+      this.userCache.set(userId, name);
+      return name;
+    } catch {
+      this.userCache.set(userId, userId);
+      return userId;
+    }
+  }
+
+  async resolveAllowedUsers() {
+    if (this.allowedUsersOverride.length > 0) {
+      this.allowedUsers = new Set(this.allowedUsersOverride);
+      this.log(`Allowed users (source=override): ${[...this.allowedUsers].join(",")}`);
+      return;
+    }
+    if (!this.allowedChannelSpec) {
+      throw new Error(
+        "AGENT_SLACK_ALLOWED_CHANNEL is not set (fail closed). Set AGENT_SLACK_ALLOWED_CHANNEL=auto or channel IDs, or RELAY_SLACK_ALLOWED_USERS."
+      );
+    }
+    let channelIds = [];
+    let source = "explicit";
+    if (this.allowedChannelSpec.toLowerCase() === "auto") {
+      source = "auto";
+      const list = await this.slackApi("users.conversations", {
+        params: { types: "public_channel,private_channel", limit: "200" },
+      });
+      channelIds = (list.channels || []).map((c) => c.id).filter(Boolean);
+    } else {
+      channelIds = this.allowedChannelSpec
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean);
+    }
+    if (channelIds.length === 0) {
+      throw new Error(
+        `AGENT_SLACK_ALLOWED_CHANNEL='${this.allowedChannelSpec}' resolved to zero channels (fail closed).`
+      );
+    }
+    const memberIds = new Set();
+    for (const ch of channelIds) {
+      let cursor = "";
+      do {
+        const res = await this.slackApi("conversations.members", {
+          params: { channel: ch, limit: "200", cursor },
+        });
+        for (const uid of res.members || []) memberIds.add(uid);
+        cursor = res.response_metadata?.next_cursor || "";
+      } while (cursor);
+    }
+    const allowed = new Set();
+    for (const uid of memberIds) {
+      try {
+        const info = await this.slackApi("users.info", { params: { user: uid } });
+        if (isAllowedByARule(info.user, this.selfUserId)) {
+          allowed.add(uid);
+        }
+      } catch (err) {
+        this.log(`users.info warning for ${uid}: ${err.message}`);
+      }
+    }
+    if (allowed.size === 0) {
+      throw new Error(
+        `Allowed user resolution from AGENT_SLACK_ALLOWED_CHANNEL='${this.allowedChannelSpec}' yielded zero users (fail closed).`
+      );
+    }
+    this.allowedUsers = allowed;
+    this.log(
+      `Allowed users (source=${source}, channels=${channelIds.length}): ${[...allowed].join(",")}`
+    );
+  }
+
+  enqueueThread(threadKey, fn) {
+    const prev = this.threadQueues.get(threadKey) || Promise.resolve();
+    const next = prev
+      .catch(() => {})
+      .then(fn)
+      .finally(() => {
+        if (this.threadQueues.get(threadKey) === next) {
+          this.threadQueues.delete(threadKey);
+        }
+      });
+    this.threadQueues.set(threadKey, next);
+    return next;
+  }
+
+  async handleEvent(event) {
+    if (!shouldHandleSlackEvent(event, this.selfUserId, this.selfBotId, this.allowedUsers)) {
+      return;
+    }
+    const dedupeKey = `${event.channel}:${event.ts}`;
+    if (this.seenEvents.has(dedupeKey)) return;
+    this.seenEvents.add(dedupeKey);
+    if (this.seenEvents.size > 500) {
+      const oldest = this.seenEvents.values().next().value;
+      this.seenEvents.delete(oldest);
+    }
+
+    const threadTs = event.thread_ts || event.ts;
+    const threadKey = `${event.channel}:${threadTs}`;
+
+    return this.enqueueThread(threadKey, async () => {
+      const parsed = parseRelayCommand(event.text || "", this.selfUserId, this.defaultModel);
+
+      if (parsed.command === "help") {
+        await this.slackApi("chat.postMessage", {
+          body: {
+            channel: event.channel,
+            thread_ts: threadTs,
+            text: "사용법: `/models` (활성 모델 목록) · `/<모델명> <질문>` (특정 에이전트 호출) · 일반 멘션은 기본 모델로 전달됩니다.",
+          },
+        });
+        return;
+      }
+
+      if (parsed.command === "models") {
+        let reply;
+        try {
+          const data = await this.relayFetch("/v1/models");
+          const ids = (data.data || []).map((m) => `\`${m.id}\``);
+          reply = ids.length > 0 ? `활성 에이전트: ${ids.join(", ")}` : "활성 에이전트가 없습니다.";
+        } catch (err) {
+          reply = `모델 목록 조회 실패: ${err.message}`;
+        }
+        await this.slackApi("chat.postMessage", {
+          body: { channel: event.channel, thread_ts: threadTs, text: reply },
+        });
+        return;
+      }
+
+      if (!parsed.model) {
+        await this.slackApi("chat.postMessage", {
+          body: {
+            channel: event.channel,
+            thread_ts: threadTs,
+            text: "호출할 모델명을 지정해 주세요. 예: `/devin 안녕` 또는 `/models`",
+          },
+        });
+        return;
+      }
+
+      if (!parsed.text) {
+        await this.slackApi("chat.postMessage", {
+          body: {
+            channel: event.channel,
+            thread_ts: threadTs,
+            text: `\`${parsed.model}\`에게 전달할 내용을 함께 입력해 주세요.`,
+          },
+        });
+        return;
+      }
+
+      this.log(`Routing ${event.channel}:${event.ts} -> model=${parsed.model}`);
+
+      let channelMessages = [];
+      let threadMessages = [];
+      try {
+        const hist = await this.slackApi("conversations.history", {
+          params: { channel: event.channel, limit: String(this.channelLimit) },
+        });
+        channelMessages = hist.messages || [];
+      } catch (err) {
+        this.log(`history fetch warning: ${err.message}`);
+      }
+      if (event.thread_ts) {
+        try {
+          const rep = await this.slackApi("conversations.replies", {
+            params: { channel: event.channel, ts: event.thread_ts, limit: String(this.threadLimit) },
+          });
+          threadMessages = rep.messages || [];
+        } catch (err) {
+          this.log(`replies fetch warning: ${err.message}`);
+        }
+      }
+
+      const userIds = new Set([event.user]);
+      for (const m of [...channelMessages, ...threadMessages]) {
+        if (m.user) userIds.add(m.user);
+        for (const match of String(m.text || "").matchAll(/<@([A-Z0-9_]+)>/g)) {
+          userIds.add(match[1]);
+        }
+      }
+      for (const uid of userIds) {
+        if (uid) await this.resolveUserName(uid);
+      }
+      const resolveName = (id) => this.userCache.get(id) || id;
+
+      const messages = buildRelayMessages({
+        targetModel: parsed.model,
+        channelId: event.channel,
+        threadTs: event.thread_ts || "",
+        currentTs: event.ts,
+        currentSender: resolveName(event.user),
+        currentText: parsed.text,
+        channelMessages,
+        threadMessages,
+        resolveName,
+      });
+
+      let answer;
+      try {
+        const res = await this.relayFetch("/v1/chat/completions", {
+          method: "POST",
+          body: { model: parsed.model, messages, stream: false },
+        });
+        const content = res.choices?.[0]?.message?.content || "";
+        answer = content ? (this.prefixModel ? `[${parsed.model}] ${content}` : content) : `(빈 응답)`;
+      } catch (err) {
+        this.log(`Relay error (model=${parsed.model}): ${err.message}`);
+        answer = `[${parsed.model}] 처리 중 오류: ${err.message}`;
+      }
+
+      for (const chunk of splitSlackMessage(answer)) {
+        await this.slackApi("chat.postMessage", {
+          body: { channel: event.channel, thread_ts: threadTs, text: chunk },
+        });
+      }
+    });
+  }
+
+  async connectOnce() {
+    const open = await this.slackApi("apps.connections.open", { body: {}, token: this.appToken });
+    const wsUrl = open.url;
+    this.log("Opening Socket Mode WebSocket");
+
+    await new Promise((resolve) => {
+      const ws = new WebSocket(wsUrl);
+      this.ws = ws;
+      let done = false;
+      const finish = () => {
+        if (done) return;
+        done = true;
+        resolve();
+      };
+      ws.addEventListener("open", () => this.log("Socket Mode connected"));
+      ws.addEventListener("message", async (msg) => {
+        let frame;
+        try {
+          frame = JSON.parse(String(msg.data || ""));
+        } catch {
+          return;
+        }
+        if (frame.envelope_id) {
+          ws.send(JSON.stringify({ envelope_id: frame.envelope_id }));
+        }
+        if (frame.type === "disconnect") {
+          this.log(`Socket Mode disconnect requested: ${frame.reason || "unknown"}`);
+          ws.close();
+          finish();
+          return;
+        }
+        if (frame.type === "events_api" && frame.payload?.event) {
+          this.handleEvent(frame.payload.event).catch((err) => {
+            this.log(`handleEvent failed: ${err.message}`);
+          });
+        }
+      });
+      ws.addEventListener("error", (err) => this.log(`WebSocket error: ${err.message || "unknown"}`));
+      ws.addEventListener("close", (ev) => {
+        this.log(`WebSocket closed (code=${ev.code})`);
+        finish();
+      });
+    });
+  }
+
+  async start() {
+    const auth = await this.slackApi("auth.test");
+    this.selfUserId = auth.user_id || "";
+    this.selfBotId = auth.bot_id || "";
+    this.log(`Authenticated as user=${this.selfUserId} bot=${this.selfBotId} (relay=${this.relayUrl})`);
+    await this.resolveAllowedUsers();
+
+    let backoffMs = 1000;
+    while (!this.stopping) {
+      try {
+        await this.connectOnce();
+        backoffMs = 1000;
+      } catch (err) {
+        this.log(`Connection failed: ${err.message}`);
+      }
+      if (this.stopping) break;
+      await new Promise((r) => setTimeout(r, backoffMs));
+      backoffMs = Math.min(backoffMs * 2, 30000);
+    }
+  }
+
+  stop() {
+    this.stopping = true;
+    if (this.ws) this.ws.close();
+  }
+}
+
+function loadEnvFile(repoRoot) {
+  const envPath = path.join(repoRoot, ".env");
+  if (!fs.existsSync(envPath)) return {};
+  return parseDotEnv(fs.readFileSync(envPath, "utf8"));
+}
+
+async function main() {
+  const repoRoot = process.env.SILENT_SDK_ROOT || DEFAULT_REPO_ROOT;
+  const fileEnv = loadEnvFile(repoRoot);
+  const botToken = process.env.RELAY_SLACK_BOT_TOKEN || fileEnv.RELAY_SLACK_BOT_TOKEN || "";
+  const appToken = process.env.RELAY_SLACK_APP_TOKEN || fileEnv.RELAY_SLACK_APP_TOKEN || "";
+  if (!botToken || !appToken) {
+    throw new Error("RELAY_SLACK_BOT_TOKEN and RELAY_SLACK_APP_TOKEN are required");
+  }
+
+  const relayUrl = process.env.OPEN_AGENT_RELAY_URL || fileEnv.OPEN_AGENT_RELAY_URL || "";
+  const relayToken = process.env.OPEN_AGENT_RELAY_TOKEN || fileEnv.OPEN_AGENT_RELAY_TOKEN || "";
+  if (!relayUrl || !relayToken) {
+    throw new Error("OPEN_AGENT_RELAY_URL and OPEN_AGENT_RELAY_TOKEN are required");
+  }
+
+  const { overrideUsers, channelSpec } = resolveAllowedUsersConfig({
+    env: process.env,
+    fileEnv,
+  });
+
+  const prefixRaw = String(
+    process.env.RELAY_PREFIX_MODEL ?? fileEnv.RELAY_PREFIX_MODEL ?? "true"
+  ).toLowerCase();
+
+  const bridge = new SlackRelayBridge({
+    botToken,
+    appToken,
+    relayUrl,
+    relayToken,
+    defaultModel: process.env.RELAY_DEFAULT_MODEL || fileEnv.RELAY_DEFAULT_MODEL || "",
+    prefixModel: prefixRaw !== "false" && prefixRaw !== "0",
+    channelLimit: Number(process.env.RELAY_SLACK_CHANNEL_LIMIT || fileEnv.RELAY_SLACK_CHANNEL_LIMIT || 12),
+    threadLimit: Number(process.env.RELAY_SLACK_THREAD_LIMIT || fileEnv.RELAY_SLACK_THREAD_LIMIT || 20),
+    timeoutSec: Number(process.env.RELAY_TIMEOUT_SEC || fileEnv.RELAY_TIMEOUT_SEC || 300),
+    allowedUsersOverride: overrideUsers,
+    allowedChannelSpec: channelSpec,
+  });
+
+  process.on("SIGINT", () => bridge.stop());
+  process.on("SIGTERM", () => bridge.stop());
+  await bridge.start();
+}
+
+const isMain = process.argv[1] && path.resolve(process.argv[1]) === __filename;
+if (isMain) {
+  main().catch((err) => {
+    console.error(`[fatal] ${err.message}`);
+    process.exit(1);
+  });
+}

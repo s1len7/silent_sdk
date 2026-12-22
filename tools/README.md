@@ -20,5 +20,6 @@
 | [slack-devin](slack-devin/) | Devin CLI를 Slack 봇으로 연결합니다 |
 | [slack-duckchat](slack-duckchat/) | duckchat을 Slack 봇으로 연결합니다 |
 | [slack-hermes](slack-hermes/) | Hermes 게이트웨이를 Slack 봇으로 연결합니다 |
+| [slack-relay](slack-relay/) | OpenAgentRelay 전체 에이전트를 Slack 봇 1개로 통합 연결합니다 |
 | [ssh-key-backup](ssh-key-backup/) | SSH 개인키를 Vaultwarden에 백업합니다 |
 | `slack-history.ps1` | Slack 채널 기록을 조회하는 스크립트입니다 |

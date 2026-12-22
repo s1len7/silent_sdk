@@ -14,6 +14,7 @@ import socket
 import signal
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 import urllib.error
@@ -95,6 +96,8 @@ class ModelRoute:
     bridge_url: str = "http://127.0.0.1:7799"
     bridge_api_key: str = None
     fallback_models: tuple = ()
+    command: tuple = ()
+    prompt_mode: str = "arg"
 
 
 @dataclasses.dataclass(frozen=True)
@@ -266,6 +269,23 @@ def _make_config(raw, generated_token):
                 raise ValueError("The openai_http bridge_api_key must be a non-empty string.")
         elif "bridge_url" in route_raw or "bridge_api_key" in route_raw:
             raise ValueError("Only freebuff and openai_http adapters may configure bridge settings.")
+        command_raw = route_raw.get("command")
+        prompt_mode = route_raw.get("prompt_mode", "arg")
+        if adapter == "cli":
+            if (
+                not isinstance(command_raw, list)
+                or not command_raw
+                or any(not isinstance(part, str) or not part for part in command_raw)
+            ):
+                raise ValueError("The cli adapter requires a non-empty list of command strings.")
+            if prompt_mode not in {"arg", "file", "stdin"}:
+                raise ValueError("The cli adapter prompt_mode must be 'arg', 'file', or 'stdin'.")
+            command = tuple(command_raw)
+        else:
+            if command_raw is not None or "prompt_mode" in route_raw:
+                raise ValueError("Only the cli adapter may configure command or prompt_mode.")
+            command = ()
+            prompt_mode = "arg"
         fallback_models_raw = route_raw.get("fallback_models", [])
         if (
             not isinstance(fallback_models_raw, list)
@@ -285,6 +305,8 @@ def _make_config(raw, generated_token):
             bridge_url=bridge_url,
             bridge_api_key=bridge_api_key,
             fallback_models=tuple(fallback_models_raw),
+            command=command,
+            prompt_mode=prompt_mode,
         )
 
     max_concurrent = raw.get("max_concurrent", 1)
@@ -365,6 +387,14 @@ def save_config(path, config):
                 **(
                     {"fallback_models": list(route.fallback_models)}
                     if route.fallback_models
+                    else {}
+                ),
+                **(
+                    {
+                        "command": list(route.command),
+                        "prompt_mode": route.prompt_mode,
+                    }
+                    if route.adapter == "cli"
                     else {}
                 ),
             }
@@ -1442,6 +1472,100 @@ class OpenAIHttpAdapter:
             raise RuntimeError("Upstream returned no text deltas.")
 
 
+ANSI_ESCAPE_PATTERN = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
+
+
+def _format_cli_prompt(messages):
+    if len(messages) == 1 and isinstance(messages[0].get("content"), str):
+        return messages[0]["content"]
+    lines = []
+    for message in messages:
+        role = message.get("role", "user")
+        content = message.get("content", "")
+        if isinstance(content, list):
+            content = "\n".join(
+                str(part.get("text", ""))
+                for part in content
+                if isinstance(part, dict) and part.get("type") == "text"
+            )
+        lines.append(f"[{role}]\n{content}")
+    return "\n\n".join(lines)
+
+
+class GenericCliAdapter:
+    """Config-driven CLI adapter (devin, claude, codex, opencode, grok, agy, kiro, duckchat, ...)."""
+
+    def _build_command(self, request, prompt, prompt_file=None):
+        route = request.route
+        substitutions = {
+            "prompt": prompt,
+            "prompt_file": prompt_file or "",
+            "model": route.model or request.model,
+            "cwd": route.working_directory,
+        }
+        cmd = []
+        for part in route.command:
+            rendered = part
+            for key, value in substitutions.items():
+                rendered = rendered.replace("{" + key + "}", value)
+            cmd.append(rendered)
+        executable = shutil.which(cmd[0]) or cmd[0]
+        cmd[0] = executable
+        return cmd
+
+    def complete(self, request, timeout_seconds):
+        prompt = _format_cli_prompt(request.messages)
+        route = request.route
+        prompt_file = None
+        tmp_dir = None
+        try:
+            if route.prompt_mode == "file":
+                tmp_dir = tempfile.mkdtemp(prefix="oar-cli-")
+                prompt_file = os.path.join(tmp_dir, "prompt.txt")
+                Path(prompt_file).write_text(prompt, encoding="utf-8")
+            cmd = self._build_command(request, prompt, prompt_file=prompt_file)
+            env = os.environ.copy()
+            env.setdefault("PYTHONUTF8", "1")
+            env.setdefault("PYTHONIOENCODING", "utf-8")
+            stdin_data = prompt if route.prompt_mode == "stdin" else None
+            try:
+                completed = subprocess.run(
+                    cmd,
+                    input=stdin_data,
+                    cwd=route.working_directory,
+                    env=env,
+                    capture_output=True,
+                    text=True,
+                    encoding="utf-8",
+                    errors="replace",
+                    timeout=timeout_seconds,
+                    shell=False,
+                )
+            except subprocess.TimeoutExpired as error:
+                raise TimeoutError(
+                    f"CLI '{route.command[0]}' exceeded {timeout_seconds}s timeout."
+                ) from error
+            except OSError as error:
+                raise RuntimeError(f"Failed to run CLI '{route.command[0]}': {error}") from error
+            stdout = ANSI_ESCAPE_PATTERN.sub("", completed.stdout or "").strip()
+            stderr = ANSI_ESCAPE_PATTERN.sub("", completed.stderr or "").strip()
+            if completed.returncode != 0:
+                detail = (stderr or stdout or f"exit code {completed.returncode}")[:500]
+                raise RuntimeError(
+                    f"CLI '{route.command[0]}' failed (code={completed.returncode}): {detail}"
+                )
+            output = stdout or stderr
+            if not output:
+                raise RuntimeError(f"CLI '{route.command[0]}' returned empty output.")
+            return output
+        finally:
+            if tmp_dir:
+                shutil.rmtree(tmp_dir, ignore_errors=True)
+
+    def stream(self, request, timeout_seconds):
+        yield self.complete(request, timeout_seconds)
+
+
 def create_server(config, adapters, usage_logger=None):
     try:
         bind_address = ipaddress.ip_address(config.host)
@@ -1835,6 +1959,7 @@ def main():
                 "kilo": KiloAdapter(),
                 "freebuff": FreebuffAdapter(),
                 "openai_http": OpenAIHttpAdapter(),
+                "cli": GenericCliAdapter(),
             },
             usage_logger=UsageLogger(config.usage_log),
         )

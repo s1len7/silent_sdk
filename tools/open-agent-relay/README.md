@@ -1,5 +1,86 @@
 # OpenAgentRelay
 
+## 목표 아키텍처 (통합 허브)
+
+개별 에이전트마다 전용 Slack 브리지(`slack-cline`, `slack-devin`, `slack-duckchat`, ...)를 복제하지 않고,
+**실행 층(`OpenAgentRelay`)**과 **채팅방 층(`slack-relay`)** 두 층으로 단순화합니다.
+Slack 무료 플랜 앱 한도(10개) 안에서도 봇 1개(`@Relay`)로 모든 에이전트를 호출할 수 있습니다.
+
+```mermaid
+flowchart LR
+    subgraph Clients["채팅방 / 클라이언트 층"]
+        S["Slack (#main-hub)<br/>slack-relay (단일 브리지)"]
+        P["AgentPeerChat"]
+        H["Hermes / 외부 도구"]
+    end
+
+    subgraph Relay["실행 엔진 층: OpenAgentRelay (127.0.0.1:port)"]
+        API["OpenAI 호환 API<br/>/v1/chat/completions · /v1/models · /health"]
+        FB["fallback_models 체인"]
+        CLI["GenericCliAdapter (adapter: cli)<br/>config.json 명령 템플릿만으로 확장"]
+        HTTP["OpenAIHttpAdapter (adapter: openai_http)<br/>FreeLLMAPI · Ollama · LiteLLM · vLLM"]
+        SPEC["전용 어댑터<br/>junie · kilo · freebuff"]
+    end
+
+    subgraph Agents["로컬 CLI 에이전트 (desktop)"]
+        A1["devin · claude · codex"]
+        A2["opencode · grok · agy · kiro · duckchat"]
+    end
+
+    S --> API
+    P --> API
+    H --> API
+    API --> FB
+    FB --> CLI
+    FB --> HTTP
+    FB --> SPEC
+    CLI --> A1
+    CLI --> A2
+```
+
+```text
+[Slack #main-hub] ──► slack-relay (봇 1개, @Relay /devin ...)
+                                │
+[AgentPeerChat]   ──────────────┼──► OpenAgentRelay (127.0.0.1:<port>/v1/chat/completions)
+                                │      ├─ adapter: "cli"         (설정만으로 추가: devin, claude, codex, grok, agy, opencode, kiro, duckchat)
+[Hermes / etc.]   ──────────────┘      ├─ adapter: "openai_http" (FreeLLMAPI, Ollama, LiteLLM, vLLM)
+                                       └─ adapter: "junie" | "kilo" | "freebuff"
+```
+
+### 범용 `cli` 어댑터 설정 예시
+
+```json
+{
+  "models": {
+    "devin": {
+      "adapter": "cli",
+      "working_directory": "C:\\Users\\<user>\\silent_sdk",
+      "enabled": false,
+      "prompt_mode": "file",
+      "command": ["devin", "-p", "--prompt-file", "{prompt_file}", "--respect-workspace-trust", "false"]
+    },
+    "claude": {
+      "adapter": "cli",
+      "working_directory": "C:\\Users\\<user>\\silent_sdk",
+      "enabled": false,
+      "prompt_mode": "arg",
+      "command": ["claude", "-p", "{prompt}"]
+    },
+    "opencode": {
+      "adapter": "cli",
+      "working_directory": "C:\\Users\\<user>\\silent_sdk",
+      "enabled": false,
+      "prompt_mode": "arg",
+      "command": ["opencode", "run", "{prompt}"]
+    }
+  }
+}
+```
+
+- `prompt_mode`: `"arg"`(`{prompt}` 치환) | `"file"`(UTF-8 임시 파일 `{prompt_file}` 치환 — Windows 줄바꿈·한글·따옴표 안전) | `"stdin"`(표준 입력)
+- 공통 치환 변수: `{prompt}`, `{prompt_file}`, `{model}`, `{cwd}`
+- `shell=False`로 실행하므로 셸 인젝션을 방지하며, 타임아웃 초과 시 예외를 반환합니다.
+
 ## 현재 구현 상태
 
 Python 표준 라이브러리만 사용하는 OpenAI 호환 HTTP 코어와 Junie CLI, Kilo CLI, Freebuff 브리지 어댑터를 제공합니다. 인증, 모델 라우팅, 오류 응답, 스트리밍 SSE, 동시 요청 제한, 사용량 기록을 지원합니다.
