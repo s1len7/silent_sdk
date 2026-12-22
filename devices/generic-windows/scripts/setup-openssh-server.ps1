@@ -167,18 +167,58 @@ if (-not $sshdExe -or -not $service) {
     # Official Win32-OpenSSH zip: a few MB by curl, instead of the Windows
     # capability download from Windows Update which took several minutes
     $arch = if ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64') { 'ARM64' } else { 'Win64' }
+    $installDir = "$env:ProgramFiles\OpenSSH"
+    New-Item -ItemType Directory -Force $installDir | Out-Null
+    # The zip wraps everything in an OpenSSH-<arch> folder. An earlier
+    # version of this script extracted straight into the install dir, so a
+    # failed run leaves that nested folder behind; reuse it instead of
+    # downloading again.
+    $nestedDir = Join-Path $installDir "OpenSSH-$arch"
+    if (-not (Test-Path (Join-Path $installDir 'sshd.exe')) -and
+        (Test-Path (Join-Path $nestedDir 'sshd.exe'))) {
+        Write-Host "Reusing leftover $nestedDir from a previous failed run"
+        Get-ChildItem -Force $nestedDir | Move-Item -Destination $installDir -Force
+        Remove-Item $nestedDir -Recurse -Force -ErrorAction SilentlyContinue
+    }
     [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
     $release = Invoke-RestMethod 'https://api.github.com/repos/PowerShell/Win32-OpenSSH/releases/latest' -UseBasicParsing -TimeoutSec 30
     $asset = $release.assets | Where-Object { $_.name -eq "OpenSSH-$arch.zip" } | Select-Object -First 1
     if (-not $asset) { throw "OpenSSH-$arch.zip not found in Win32-OpenSSH release $($release.tag_name)" }
-    $zip = Join-Path $env:TEMP $asset.name
-    Write-Host "Downloading $($asset.name) ($($release.tag_name)) from $($asset.browser_download_url)"
-    & curl.exe --progress-bar -L -o $zip $asset.browser_download_url
-    if ($LASTEXITCODE -ne 0) { throw "curl failed downloading $($asset.name): exit code $LASTEXITCODE" }
-    $installDir = "$env:ProgramFiles\OpenSSH"
-    New-Item -ItemType Directory -Force $installDir | Out-Null
-    Expand-Archive -Path $zip -DestinationPath $installDir -Force
-    Remove-Item $zip -Force -ErrorAction SilentlyContinue
+    if (-not (Test-Path (Join-Path $installDir 'sshd.exe'))) {
+        $zip = Join-Path $env:TEMP $asset.name
+        Write-Host "Downloading $($asset.name) ($($release.tag_name)) from $($asset.browser_download_url)"
+        & curl.exe --progress-bar -L -o $zip $asset.browser_download_url
+        if ($LASTEXITCODE -ne 0) { throw "curl failed downloading $($asset.name): exit code $LASTEXITCODE" }
+        # Extract to staging first: the payload sits in the nested
+        # OpenSSH-<arch> folder, and only its contents belong in the
+        # install dir. A flat zip (no nested folder) uses staging itself.
+        $stagingDir = Join-Path $env:TEMP "OpenSSH-$arch-staging"
+        Remove-Item $stagingDir -Recurse -Force -ErrorAction SilentlyContinue
+        Expand-Archive -Path $zip -DestinationPath $stagingDir -Force
+        Remove-Item $zip -Force -ErrorAction SilentlyContinue
+        $sourceDir = Join-Path $stagingDir "OpenSSH-$arch"
+        if (-not (Test-Path $sourceDir)) { $sourceDir = $stagingDir }
+        foreach ($required in 'install-sshd.ps1', 'sshd.exe') {
+            if (-not (Test-Path (Join-Path $sourceDir $required))) {
+                $listing = (Get-ChildItem -Recurse -Force $stagingDir |
+                    Select-Object -ExpandProperty FullName) -join ', '
+                throw "$required not found after extracting $($asset.name) to $stagingDir`: $listing"
+            }
+        }
+        Get-ChildItem -Force $sourceDir | Move-Item -Destination $installDir -Force
+        Remove-Item $stagingDir -Recurse -Force -ErrorAction SilentlyContinue
+    }
+    # A leftover nested folder next to a working install is dead weight
+    if ((Test-Path (Join-Path $installDir 'sshd.exe')) -and (Test-Path $nestedDir)) {
+        Remove-Item $nestedDir -Recurse -Force -ErrorAction SilentlyContinue
+    }
+    foreach ($required in 'install-sshd.ps1', 'sshd.exe') {
+        if (-not (Test-Path (Join-Path $installDir $required))) {
+            $listing = (Get-ChildItem -Force $installDir |
+                Select-Object -ExpandProperty Name) -join ', '
+            throw "$required not found in $installDir`: $listing"
+        }
+    }
     # The zip ships its own service registration script
     & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $installDir 'install-sshd.ps1')
     if ($LASTEXITCODE -ne 0) { throw "install-sshd.ps1 failed: exit code $LASTEXITCODE" }
