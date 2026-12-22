@@ -694,8 +694,8 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
 
 ### PhoneBox NAS Tunnel (NAS PhoneBox 관리자 페이지 터널)
 
-- Setup: [scripts/setup-phonebox-nas-tunnel.ps1](scripts/setup-phonebox-nas-tunnel.ps1) (NAS PhoneBox 관리자 페이지를 `http://localhost:8770`으로 열 수 있게 SSH 터널 예약 작업 `PhoneBox NAS Tunnel`을 보장. `ssh.exe -N -L 8770:127.0.0.1:8770 silent_nas`, 로그인 시 시작, 실패 시 1분 간격 재시작, 창 없음)
-  - 다시 실행 시: 예약 작업 설정(실행 파일·인자·로그인 트리거·재시작), 실행 상태, `127.0.0.1:8770` 수신과 `http://localhost:8770` 응답 200이 모두 있으면 건너뜀. 일부만 있으면 빠진 부분만 복구
+- Setup: [scripts/setup-phonebox-nas-tunnel.ps1](scripts/setup-phonebox-nas-tunnel.ps1) (NAS PhoneBox 관리자 페이지를 `http://localhost:8770`으로 열 수 있게 SSH 터널 예약 작업 `PhoneBox NAS Tunnel`을 보장. 재연결 래퍼 [scripts/run-phonebox-nas-tunnel.ps1](scripts/run-phonebox-nas-tunnel.ps1)가 `ssh.exe -N -L 8770:127.0.0.1:8770 silent_nas`를 돌리고, ssh가 끝나면 5초 뒤 다시 띄움. conhost가 자식 종료 코드를 버려 작업 스케줄러 재시작이 걸리지 않으므로 래퍼가 대신 복구함. 로그인 시 시작, 창 없음, 종료 기록은 `%LOCALAPPDATA%\silent-sdk\phonebox-nas-tunnel.log`)
+  - 다시 실행 시: 예약 작업 설정(실행 파일·래퍼 인자·로그인 트리거·재시작), 실행 상태, `127.0.0.1:8770` 수신과 `http://localhost:8770` 응답 200이 모두 있으면 건너뜀. 일부만 있으면 빠진 부분만 복구
 - 전제: `~/.ssh/config`에 `Host silent_nas`가 있어야 함. 없으면 모듈이 오류로 멈추고 NAS 접속 정보는 만들지 않음
 - NAS 쪽 PhoneBox 관리자 포트는 8770이며 NAS localhost에서만 받으므로, 내부망 주소로 직접 열지 않고 이 터널로만 엶
 

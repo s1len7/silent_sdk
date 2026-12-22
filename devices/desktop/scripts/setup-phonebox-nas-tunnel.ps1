@@ -1,14 +1,18 @@
 # Keep the NAS PhoneBox admin page reachable at http://localhost:8770.
 # The NAS PhoneBox listens on its own localhost:8770 only, so this PC forwards
 # local port 8770 to it over SSH (host alias silent_nas in ~/.ssh/config).
-# The tunnel runs as a limited scheduled task in the interactive session,
-# starts at logon, and restarts on failure. No window is shown.
+# The tunnel runs as a limited scheduled task in the interactive session
+# and starts at logon. No window is shown. The task runs the reconnect
+# wrapper run-phonebox-nas-tunnel.ps1 next to this script: conhost drops
+# the child exit code, so Task Scheduler restart-on-failure never fires
+# and the wrapper restarts ssh itself whenever it exits.
 
 $ErrorActionPreference = 'Stop'
 
 $taskName = 'PhoneBox NAS Tunnel'
 $sshExe = Join-Path $env:SystemRoot 'System32\OpenSSH\ssh.exe'
-$sshArgs = '--headless ' + (Join-Path $env:SystemRoot 'System32\OpenSSH\ssh.exe') + ' -N -o BatchMode=yes -o ExitOnForwardFailure=yes -o ServerAliveInterval=30 -o ServerAliveCountMax=3 -L 8770:127.0.0.1:8770 silent_nas'
+$wrapperPath = Join-Path $PSScriptRoot 'run-phonebox-nas-tunnel.ps1'
+$taskArgs = '--headless powershell.exe -NoProfile -ExecutionPolicy Bypass -File "' + $wrapperPath + '"'
 $sshConfig = Join-Path $env:USERPROFILE '.ssh\config'
 
 function Test-SshHostConfigured {
@@ -27,7 +31,7 @@ function Test-TaskCorrect {
     $actions = @($task.Actions)
     if ($actions.Count -ne 1) { return $false }
     if ($actions[0].Execute -ne 'conhost.exe') { return $false }
-    if ($actions[0].Arguments -ne $sshArgs) { return $false }
+    if ($actions[0].Arguments -ne $taskArgs) { return $false }
     $triggers = @($task.Triggers)
     if ($triggers.Count -ne 1) { return $false }
     if ($triggers[0].CimClass.CimClassName -ne 'MSFT_TaskLogonTrigger') { return $false }
@@ -75,6 +79,9 @@ function Wait-Tunnel {
 if (-not (Test-Path -LiteralPath $sshExe -PathType Leaf)) {
     throw "OpenSSH client is missing: $sshExe"
 }
+if (-not (Test-Path -LiteralPath $wrapperPath -PathType Leaf)) {
+    throw "Reconnect wrapper is missing: $wrapperPath"
+}
 if (-not (Test-SshHostConfigured)) {
     throw "SSH host alias silent_nas is not configured in $sshConfig. Add it first; this module does not invent NAS connection details."
 }
@@ -97,11 +104,18 @@ if ($listener -and -not (Test-TunnelListening)) {
 if (-not $taskCorrect) {
     if ($running) {
         Stop-ScheduledTask -TaskName $taskName
+        # Stop-ScheduledTask does not kill the conhost child, so stop the
+        # old tunnel ssh process itself once it is identified as ours.
         $deadline = (Get-Date).AddSeconds(30)
-        while ((Get-TunnelListener) -and (Get-Date) -lt $deadline) { Start-Sleep -Seconds 1 }
+        while ((Get-TunnelListener) -and (Get-Date) -lt $deadline) {
+            if (Test-TunnelListening) {
+                Stop-Process -Id (Get-TunnelListener).OwningProcess -Force -ErrorAction SilentlyContinue
+            }
+            Start-Sleep -Seconds 1
+        }
         if (Get-TunnelListener) { throw 'Old PhoneBox NAS tunnel did not release local port 8770.' }
     }
-    $action = New-ScheduledTaskAction -Execute 'conhost.exe' -Argument $sshArgs
+    $action = New-ScheduledTaskAction -Execute 'conhost.exe' -Argument $taskArgs
     $trigger = New-ScheduledTaskTrigger -AtLogOn -User $env:USERNAME
     $principal = New-ScheduledTaskPrincipal -UserId $env:USERNAME -LogonType Interactive -RunLevel Limited
     $settings = New-ScheduledTaskSettingsSet -MultipleInstances IgnoreNew -RestartCount 999 `
@@ -109,7 +123,7 @@ if (-not $taskCorrect) {
         -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable
     Register-ScheduledTask -TaskName $taskName -Action $action -Trigger $trigger `
         -Principal $principal -Settings $settings -Force | Out-Null
-    Write-Host "Scheduled task registered: $taskName (at logon, restart on failure)"
+    Write-Host "Scheduled task registered: $taskName (at logon, wrapper reconnects ssh on exit)"
     if (-not (Test-TaskCorrect)) { throw "Scheduled task $taskName was registered but does not match the expected settings." }
 }
 
