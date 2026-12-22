@@ -1,0 +1,29 @@
+[project]
+name = "bank-statement-ocr"
+version = "0.1.0"
+description = "Bank statement OCR converter - local PDF/image to Excel"
+authors = [
+    { name = "silent", email = "20176737+s1len7@users.noreply.github.com" }
+]
+requires-python = ">=3.12"
+dependencies = [
+    "opencv-python>=4.8",
+    "openpyxl>=3.1",
+    "pypdfium2>=4.25",
+    "pytesseract>=0.3.13",
+    "PyYAML>=6.0",
+    "rapidocr_onnxruntime>=1.2",
+    "Pillow>=10.0",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.0",
+]
+
+[project.scripts]
+bank-statement-ocr = "bank_statement_ocr:main"
+
+[build-system]
+requires = ["uv_build>=0.13.17,<0.14.0"]
+build-backend = "uv_build"

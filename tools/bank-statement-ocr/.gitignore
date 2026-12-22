@@ -1,0 +1,9 @@
+# bank-statement-ocr: 대용량 모델 파일 (다운로드 스크립트로 받음, 커밋 제외)
+models/*
+!models/.gitkeep
+
+# 은행 거래내역 변환 결과 및 입력 데이터 (로컬만, 커밋 제외)
+results/*
+!results/.gitkeep
+data/*
+!data/.gitkeep
