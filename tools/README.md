@@ -17,6 +17,7 @@
 | [open-agent-relay](open-agent-relay/) | 여러 CLI 에이전트를 OpenAI 호환 HTTP로 묶는 릴레이입니다 |
 | [slack-cline](slack-cline/) | Cline CLI를 Slack 봇으로 연결합니다 |
 | [slack-common](slack-common/) | Slack 브리지들이 함께 쓰는 공통 스크립트입니다 |
+| [slack-devin](slack-devin/) | Devin CLI를 Slack 봇으로 연결합니다 |
 | [slack-duckchat](slack-duckchat/) | duckchat을 Slack 봇으로 연결합니다 |
 | [slack-hermes](slack-hermes/) | Hermes 게이트웨이를 Slack 봇으로 연결합니다 |
 | [ssh-key-backup](ssh-key-backup/) | SSH 개인키를 Vaultwarden에 백업합니다 |
