@@ -1,0 +1,33 @@
+# 실제 compose는 VM ~/wg-easy/compose.yaml (권한 600)에 있고,
+# INIT_PASSWORD와 관리 화면 바인딩 주소(Tailscale IP)가 들어 있어 저장소에는 값을 비운 원본만 둔다.
+services:
+  wg-easy:
+    image: ghcr.io/wg-easy/wg-easy:15
+    container_name: wg-easy
+    restart: unless-stopped
+    environment:
+      - INIT_ENABLED=true
+      - INSECURE=true
+      - INIT_USERNAME=admin
+      - INIT_PASSWORD=${WG_EASY_ADMIN_PASSWORD}
+      - INIT_HOST=silent-oracle-1.mooo.com
+      - INIT_PORT=51820
+      - INIT_DNS=1.1.1.1
+      - INIT_IPV4_CIDR=10.8.0.0/24
+      - INIT_IPV6_CIDR=fdcc:ad94:bacf:61a3::/64
+    volumes:
+      - ./data:/etc/wireguard
+      - /lib/modules:/lib/modules:ro
+    ports:
+      - "51820:51820/udp"
+      # 관리 화면은 Tailscale IP에만 묶는다 (실제 값은 VM compose에 있음)
+      - "${TAILSCALE_IP}:51821:51821/tcp"
+    cap_add:
+      - NET_ADMIN
+      - SYS_MODULE
+    sysctls:
+      - net.ipv4.ip_forward=1
+      - net.ipv4.conf.all.src_valid_mark=1
+      - net.ipv6.conf.all.disable_ipv6=0
+      - net.ipv6.conf.all.forwarding=1
+      - net.ipv6.conf.default.forwarding=1
