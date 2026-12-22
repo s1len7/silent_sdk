@@ -93,7 +93,7 @@ foreach ($res in $resolutions) {
 }
 New-Item -ItemType Directory -Path $answerRoot -Force | Out-Null
 
-function New-Page {
+function Write-Page {
     param(
         [string]$OutputPath,
         [hashtable]$Page,
@@ -296,7 +296,7 @@ foreach ($pg in $pages) {
     $res = $resolutions[0]
     $pageNum = $pg.page.ToString("D4")
     $outPath = Join-Path $outputRoot "$($res.name)\$accountFolder\$accountFolder-$pageNum.jpg"
-    New-Page -OutputPath $outPath -Page $pg -Width $res.width -Height $res.height
+    Write-Page -OutputPath $outPath -Page $pg -Width $res.width -Height $res.height
     Write-Host "생성: $outPath"
 
     $pageAnswerRows = @()
