@@ -1,6 +1,8 @@
 ﻿# Setup Sysinternals Suite to Program Files and add it to the machine PATH. Run as admin.
 
 $ErrorActionPreference = 'Stop'
+$heartbeatLib = Join-Path $PSScriptRoot '..\..\_shared\lib-heartbeat.ps1'
+if (Test-Path -LiteralPath $heartbeatLib) { . $heartbeatLib }
 $pathVerifyLib = Join-Path $PSScriptRoot '..\..\_shared\lib-path-verify.ps1'
 if (Test-Path -LiteralPath $pathVerifyLib) { . $pathVerifyLib }
 else { function Test-FreshCommandPath([string]$Command) { Write-Host "PATH verification skipped: $pathVerifyLib not found" } }
@@ -23,7 +25,7 @@ $zip  = "$env:TEMP\SysinternalsSuite.zip"
 Write-Host "Downloading $(Split-Path $zip -Leaf)"
 & curl.exe -fL --progress-bar -o $zip 'https://download.sysinternals.com/files/SysinternalsSuite.zip'
 if ($LASTEXITCODE -ne 0) { throw "Download failed: exit code $LASTEXITCODE" }
-Expand-Archive $zip $dest -Force
+Expand-ArchiveWithHeartbeat -LiteralPath $zip -DestinationPath $dest -Force
 
 $path = [Environment]::GetEnvironmentVariable('Path', 'Machine')
 if (($path -split ';') -notcontains $dest) {

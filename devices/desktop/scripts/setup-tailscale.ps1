@@ -5,6 +5,8 @@
 # Docs: https://tailscale.com/kb/
 
 $ErrorActionPreference = 'Stop'
+$heartbeatLib = Join-Path $PSScriptRoot '..\..\_shared\lib-heartbeat.ps1'
+if (Test-Path -LiteralPath $heartbeatLib) { . $heartbeatLib }
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
 $logDir = if ($env:SILENT_SDK_LOG_DIR) { $env:SILENT_SDK_LOG_DIR } else { $env:TEMP }
@@ -36,7 +38,7 @@ if (-not $tailscaleExe -or -not $tailscaleService) {
     & curl.exe -fL --progress-bar -o $msi 'https://pkgs.tailscale.com/stable/tailscale-setup-latest-amd64.msi'
     if ($LASTEXITCODE -ne 0) { throw "Download failed: exit code $LASTEXITCODE" }
     Write-Host 'Installing Tailscale (MSI, silent)'
-    $proc = Start-Process msiexec.exe -ArgumentList @('/i', "`"$msi`"", '/quiet', '/norestart', '/log', "`"$installLog`"") -Wait -PassThru
+    $proc = Wait-ProcessWithHeartbeat -FilePath 'msiexec.exe' -ArgumentList @('/i', "`"$msi`"", '/quiet', '/norestart', '/log', "`"$installLog`"") -Label 'installing Tailscale'
     if ($proc.ExitCode -ne 0 -and $proc.ExitCode -ne 3010) {
         throw "Tailscale MSI install failed: exit code $($proc.ExitCode) (log: $installLog)"
     }

@@ -9,6 +9,8 @@
 # 문서: https://nodejs.org/
 
 $ErrorActionPreference = 'Stop'
+$heartbeatLib = Join-Path $PSScriptRoot '..\..\_shared\lib-heartbeat.ps1'
+if (Test-Path -LiteralPath $heartbeatLib) { . $heartbeatLib }
 $pathVerifyLib = Join-Path $PSScriptRoot '..\..\_shared\lib-path-verify.ps1'
 if (Test-Path -LiteralPath $pathVerifyLib) { . $pathVerifyLib }
 else { function Test-FreshCommandPath([string]$Command) { Write-Host "PATH verification skipped: $pathVerifyLib not found" } }
@@ -158,7 +160,7 @@ if ($UserScope) {
     & curl.exe -fL --progress-bar -o $zip $url
     if ($LASTEXITCODE -ne 0) { throw "Download failed: exit code $LASTEXITCODE" }
     Remove-Item $extract -Recurse -Force -ErrorAction SilentlyContinue
-    Expand-Archive $zip $extract -Force
+    Expand-ArchiveWithHeartbeat -LiteralPath $zip -DestinationPath $extract -Force
     $inner = "$extract\node-$($release.version)-win-x64"
     if (-not (Test-Path "$inner\node.exe")) { throw "node.exe not found in $zip" }
     Remove-Item $installDir -Recurse -Force -ErrorAction SilentlyContinue
@@ -174,7 +176,7 @@ if ($UserScope) {
     if ($LASTEXITCODE -ne 0) { throw "Download failed: exit code $LASTEXITCODE" }
     $installLog = Join-Path $logDir 'nodejs-install.log'
     Write-Host "Installing Node.js $($release.version) silently with msiexec (log: $installLog)"
-    $p = Start-Process msiexec.exe -ArgumentList "/i `"$msi`" /qn /norestart /l*v `"$installLog`"" -Wait -PassThru
+    $p = Wait-ProcessWithHeartbeat -FilePath 'msiexec.exe' -ArgumentList "/i `"$msi`" /qn /norestart /l*v `"$installLog`"" -Label 'installing Node.js'
     # 3010: 설치는 됐고 재시작이 필요함. 재시작 없이 계속 진행함
     if ($p.ExitCode -eq 3010) {
         Write-Warning 'Node.js installer requested a restart (exit code 3010); continuing without restart'

@@ -13,6 +13,8 @@
 #       https://bitwarden.com/help/configure-clients-selfhost/
 
 $ErrorActionPreference = 'Stop'
+$heartbeatLib = Join-Path $PSScriptRoot '..\..\_shared\lib-heartbeat.ps1'
+if (Test-Path -LiteralPath $heartbeatLib) { . $heartbeatLib }
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
 $logDir = if ($env:SILENT_SDK_LOG_DIR) { $env:SILENT_SDK_LOG_DIR } else { $env:TEMP }
@@ -96,7 +98,7 @@ if ($appExe) {
     # NSIS installer: /S is the silent switch, /currentuser keeps it per-user
     $installLog = Join-Path $logDir 'bitwarden-install.log'
     Write-Host 'Installing the Bitwarden desktop app (per-user, silent)'
-    $proc = Start-Process $installer -ArgumentList '/currentuser', '/S' -Wait -PassThru
+    $proc = Wait-ProcessWithHeartbeat -FilePath $installer -ArgumentList @('/currentuser', '/S') -Label 'installing Bitwarden'
     "installer=$installer url=$downloadUrl exit_code=$($proc.ExitCode)" |
         Out-File -FilePath $installLog -Encoding utf8
     Remove-Item $installer -Force -ErrorAction SilentlyContinue

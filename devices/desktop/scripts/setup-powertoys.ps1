@@ -1,6 +1,8 @@
-# Setup the latest PowerToys (machine-wide x64) from GitHub releases. Run as admin.
+﻿# Setup the latest PowerToys (machine-wide x64) from GitHub releases. Run as admin.
 
 $ErrorActionPreference = 'Stop'
+$heartbeatLib = Join-Path $PSScriptRoot '..\..\_shared\lib-heartbeat.ps1'
+if (Test-Path -LiteralPath $heartbeatLib) { . $heartbeatLib }
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
 # Installer logs go to the setup log folder (TEMP when run alone)
@@ -45,6 +47,6 @@ Write-Host "Downloading $(Split-Path $exe -Leaf)"
 & curl.exe -fL --progress-bar -o $exe $asset.browser_download_url
 if ($LASTEXITCODE -ne 0) { throw "Download failed: exit code $LASTEXITCODE" }
 
-$p = Start-Process $exe -ArgumentList "/quiet /norestart /log `"$logDir\powertoys-install.log`"" -Wait -PassThru
+$p = Wait-ProcessWithHeartbeat -FilePath $exe -ArgumentList "/quiet /norestart /log `"$logDir\powertoys-install.log`"" -Label 'installing PowerToys'
 if ($p.ExitCode -notin 0, 3010) { throw "PowerToys installer failed: exit code $($p.ExitCode)" }
 Write-Host "PowerToys $($release.tag_name) setup done"
