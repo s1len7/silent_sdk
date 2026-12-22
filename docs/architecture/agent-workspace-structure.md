@@ -140,7 +140,7 @@ Kiro, Junie) 기준이다. 새 에이전트를 추가할 때는 그 에이전트
 
 - `AGENTS.md`: 매 세션 지켜야 하는 규칙만 짧게 쓴다. 배경 설명을 넣으면
   모든 에이전트가 매번 읽어 토큰을 쓴다.
-- 이 문서(`docs/silent-sdk-agent-workspace-structure.md`): 구조의 배경,
+- 이 문서(`docs/architecture/agent-workspace-structure.md`): 구조의 배경,
   로딩 방식,
   에이전트별 차이를 설명한다. 필요할 때만 읽는다.
 - `README.md`: 구조 설명은 요약과 이 문서 링크만 두고, 설치 명령과
@@ -165,3 +165,7 @@ Kiro, Junie) 기준이다. 새 에이전트를 추가할 때는 그 에이전트
 - [Junie 스킬 안내](https://junie.jetbrains.com/docs/agent-skills.html)
 - [Antigravity 규칙 안내](https://antigravity.google/docs/rules/)
 - [Antigravity 스킬 안내](https://antigravity.google/docs/skills/)
+
+## 관련 문서
+
+- [agent-conversation-storage.md](agent-conversation-storage.md)

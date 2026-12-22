@@ -36,3 +36,8 @@ worker loop:                # 워커, 디스패처와 별도
   if job_key already done: skip
   do work; reply in thread; mark done
 ```
+
+## 관련 문서
+
+- [agent-scheduler.md](agent-scheduler.md)
+- [muse-current-scheduler.md](muse-current-scheduler.md)

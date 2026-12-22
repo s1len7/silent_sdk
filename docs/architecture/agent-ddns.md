@@ -22,3 +22,7 @@
    ```bash
    node tools/ddns/manage-ddns.mjs update
    ```
+
+## 관련 문서
+
+- [setup-log-reporting.md](setup-log-reporting.md)

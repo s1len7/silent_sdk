@@ -5,7 +5,7 @@ Muse의 Slack 확인 일정 구조를 Pickle과 함께 검토하는 폴더다.
 
 ## 파일
 
-- `current-scheduler.md`: 현재 Slack 확인 일정의 정의와 본문
+- `muse-current-scheduler.md`: 현재 Slack 확인 일정의 정의와 본문
 - `pseudocode.md`: 현재 구조와 워커 분리안의 수도코드
 
 ## 검토 주제
@@ -14,3 +14,8 @@ Muse의 Slack 확인 일정 구조를 Pickle과 함께 검토하는 폴더다.
 2. 디스패처와 워커 분리
 3. 음성 릴레이 우선 레인
 4. 작업 키로 중복 실행 방지
+
+## 관련 문서
+
+- [muse-current-scheduler.md](muse-current-scheduler.md)
+- [pseudocode.md](pseudocode.md)
