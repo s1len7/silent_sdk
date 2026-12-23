@@ -49,6 +49,7 @@ flowchart LR
 - [muse-constraints.md](architecture/muse-constraints.md) — `Muse` 런타임 제약(승인·안전 검사·네트워크·스케줄)
 - [muse-current-scheduler.md](architecture/muse-current-scheduler.md) — `Muse` 현재 스케줄러 구조
 - [muse-agents-md-sync.md](architecture/muse-agents-md-sync.md) — `Muse` 원격 에이전트 지침서(AGENTS.md) 동기화 알고리즘
+- [muse-compact-procedure.md](architecture/muse-compact-procedure.md) — `Muse` compact(자동요약) 수행 후 작업 절차
 
 ## 3. 셋업·인프라 (`setup-*` / `infra-*`)
 
