@@ -180,6 +180,9 @@ $results += Invoke-Step 'codex-cli'    { & "$s\setup-codex-cli.ps1" }
 $results += Invoke-Step 'openclaw-remote' { & "$s\setup-openclaw-remote.ps1" }
 $results += Invoke-Step 'claude-code'  { & "$s\setup-claude-code.ps1" }
 $results += Invoke-Step 'claude-settings' { & "$s\setup-claude-settings.ps1" }
+$results += Invoke-Step 'muse'         { & "$s\setup-muse.ps1" }
+$results += Invoke-Step 'muse-cli'     { & "$s\setup-muse-cli.ps1" }
+$results += Invoke-Step 'pickle'       { & "$s\setup-pickle.ps1" }
 # Add-ons after every agent exists, so registration does not miss an agent
 $results += Invoke-Step 'humanizer'    { & "$s\setup-humanizer.ps1" }
 $results += Invoke-Step 'korean-humanizer' { & "$s\setup-korean-humanizer.ps1" }
