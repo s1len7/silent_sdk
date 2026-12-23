@@ -21,6 +21,8 @@
 | **Gemini CLI** | 무료 API 키 기준 **일 250요청 / 분 10요청** (Flash 전용)† | **태평양 자정** (`17:00 KST` 표준시 / `16:00 KST` 서머타임) | Google Cloud 프로젝트별 | `/stats model` 또는 429의 `Access resets at` | [Gemini CLI Quotas](https://google-gemini.github.io/gemini-cli/docs/quota-and-pricing.html) |
 | **Devin (Desktop / CLI)** | 일일 + 주간 소량 쿼터 (수치 비공개) | 캘린더 날짜 기준 **일일 + 주간** (정확한 KST 시각 미공개) | 계정 | Devin Desktop 사용량 미터 / `Settings > Plans` | [Devin Desktop Quotas](https://docs.devin.ai/desktop/accounts/quota), [Self-Serve Plans](https://docs.devin.ai/admin/billing/self-serve) |
 | **Junie Lite** | "실질적 무제한" (수치 비공개, 모델 자체 용량 한도) | **정기 카운트다운/리셋 없음** (상위 모델 용량 한도 도달 시 일시 중단, 폴백 없음) | JetBrains 계정 (API 키 로그인 제외) | `/model` 확인 — 오류 발생 시 일시 대기 | [Junie Lite Docs](https://junie.jetbrains.com/docs/junie-lite.html) |
+| **Freebuff** | 광고 기반 **무료 무제한** (세션당 무제한, 모델 속도·접근은 일일 시간 변동) | **매일 로컬 자정** (daily hours 리셋, `00:00 KST`) | Freebuff 계정 | `Freebuff-OWUI` 브리지 / `/usage` | [Freebuff Privacy](https://freebuff.com/privacy-policy) |
+| **Grok Build** | **미확인** (별도 확인 필요) | **미확인** | 계정 / API 키 | 미확인 | `tools/open-agent-relay/README.md` |
 | **Claude Code** | 자체 무료 한도 없음 (업스트림 종속) | 업스트림 기준 (`FreeLLMAPI` / `Codyssey` 등) | 계정 / API 키 | 연결된 프로바이더 대시보드·응답 | `tools/claude-switch/` |
 | **FreeLLMAPI** | 자체 무료 한도 없음 (업스트림 종속) | 물려 있는 무료 제공사별 리셋 시각(Gemini·Groq·OpenRouter 등) | 프로바이더·키별 | FreeLLMAPI / 각 제공사 대시보드 | 업스트림 종속 |
 | **OpenClaw** | 자체 무료 한도 없음 (업스트림 종속) | 설정된 프로바이더(BYOK·구독) 한도 기준 | 프로바이더·키별 | 연결된 프로바이더 대시보드·응답 | 업스트림 종속 |
@@ -106,12 +108,13 @@
 | 🔴 **위험 (학습·개선 O)** | **`Kilo` (`:free` / `kilo-auto/free`)** | 카탈로그 무료 모델 `mayTrainOnYourPrompts: true`, 문서에 *"개인·기밀 데이터 제출 금지"* 명시 | [Using Kilo for Free](https://kilo.ai/docs/getting-started/using-kilo-for-free) |
 | 🔴 **위험 (학습·개선 O)** | **`OpenCode`** 대부분 (`Big Pickle`, `Flint 1.1`, `Iceman`, `Nemotron` 등) | 보관·학습·제품 개선에 사용 가능 | [OpenCode Free Models](https://www.betterclaw.io/blog/opencode-free-models) |
 | 🔴 **위험 (학습 + 사람 검토)** | **`Gemini API` 무료 키** (Unpaid) | 프롬프트·응답 학습/제품 개선 사용 + **인간 검토자 열람 가능** (*"민감·기밀·개인정보 제출 금지"*) | [Gemini API Terms](https://aistudio.google.com/docs/terms) |
+| 🔴 **매우 위험 (광고 + 학습·제3자 판매)** | **`Freebuff`** | 광고 기반 무료. 일부 모델/기능에서 **프롬프트·트레이스 학습 + 제3자 판매/라이선스**, **광고 프로파일링** 가능 (2026-12-26 발효 약관) | [Freebuff Privacy](https://freebuff.com/privacy-policy) |
 
 ### 6-2. 우선순위 티어 (`as-is`)
 
-- **민감 데이터·개인정보 포함 작업**: **`Junie Lite` → `DuckChat` → (비상 시) `OpenCode` `DeepSeek`/`Hy4` 2종**만 허용 (`Kilo`·`Gemini 무료`·`OpenCode` 스텔스·`Cline` 계정 무료 모델 금지).
+- **민감 데이터·개인정보 포함 작업**: **`Junie Lite` → `DuckChat` → (비상 시) `OpenCode` `DeepSeek`/`Hy4` 2종**만 허용 (`Freebuff`·`Kilo`·`Gemini 무료`·`OpenCode` 스텔스·`Cline` 계정 무료 모델 금지).
 - **공개 코드·일반 작업 (시한부·빠른 리셋 선소모)**:
   1. **1티어 (먼저·많이)**: **`Junie Lite`**(실질 무제한, 학습 ❌) → **`Cline` 무료 모델**(`2027-01-15` 종료 시한부)
-  2. **2티어 (빠른 리셋 폴백)**: **`Kilo` (`:free`)**(매시 정각 200요청) → **`DuckChat`**(매일 `09:00`) → **`OpenCode`** → **`Gemini API` 무료**(매일 `17:00`)
+  2. **2티어 (빠른 리셋 폴백)**: **`Kilo` (`:free`)**(매시 정각 200요청) → **`DuckChat`**(매일 `09:00`) → **`OpenCode`** → **`Gemini API` 무료**(매일 `17:00`) → **`Freebuff`**(공개·일회성 전용, 광고/학습·제3자 판매 약관 주의)
   3. **3티어 (장기·귀한 풀)**: **`Antigravity` (`agy`)**(주간) · **`Devin Free`**(일+주간 소량) · **`Kiro`**(매월 1일 50크레딧, 비상 예비탄)
   4. **전용 티어 (단순 작업 금지)**: **`Pickle`**(외부 웹·전화·예약·검수) · **`Muse_Bot`**(`desktop` 제어·로컬 스케줄러·총괄 보고)
