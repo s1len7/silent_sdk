@@ -14,7 +14,8 @@ flowchart BT
 ```
 
 - 지시자: `silent`
-- 관리자: 팀장 `Muse_Bot`, 부팀장 `Pickle_Bot`
+- 관리자: 팀장 `Muse_Bot` (**실기기 실행·최종 검증·`desktop` 운용** 가중치), 부팀장 `Pickle_Bot` (**기획·설계·구현·패치·문서·CI 확인** 가중치)
+- 기본 분업 루프: `Pickle_Bot`(기획·구현·푸시) → `Muse_Bot`(`desktop` 실기기 빌드·테스트·재기동·최종 보고) → 실패 시 상세 로그 전달 → `Pickle_Bot`(즉시 패치)
 - 팀원: `Cline_Bot`, `Hermes_Bot`, `Plug and AI`
 - 보고선: 팀원 → 부팀장(취합) → 팀장(초안) → `silent`(승인) → 문서 반영
 - 각 팀원은 자기 보고만 올린다. 남의 업무를 대신 보고하거나 승인하지 않는다.
