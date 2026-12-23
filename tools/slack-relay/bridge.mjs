@@ -71,8 +71,9 @@ export function resolveRelayProfileConfig({
   env = process.env,
   fileEnv = {},
   argv = process.argv.slice(2),
+  profile: profileArg = "",
 } = {}) {
-  let profile = "";
+  let profile = String(profileArg || "").trim();
   for (let i = 0; i < argv.length; i += 1) {
     const arg = String(argv[i] || "");
     if (arg === "--profile" && argv[i + 1]) {
@@ -98,19 +99,80 @@ export function resolveRelayProfileConfig({
     fileEnv[`${tokenPrefix}_SLACK_APP_TOKEN`] ||
     "";
 
+  // 프로필별 설정값이 공통 RELAY_* 값보다 우선한다.
+  // 예: CLINE_DEFAULT_MODEL, CLINE_PREFIX_MODEL
+  // 공통 RELAY_* 값은 기본 봇 전용이다. 다중 봇 모드에서 전용 봇으로 새지 않게 한다.
   const defaultModel = String(
-    env.RELAY_DEFAULT_MODEL ??
-      fileEnv.RELAY_DEFAULT_MODEL ??
-      (isDedicated ? tokenPrefix.toLowerCase() : "")
+    env[`${tokenPrefix}_DEFAULT_MODEL`] ??
+      fileEnv[`${tokenPrefix}_DEFAULT_MODEL`] ??
+      (isDedicated
+        ? tokenPrefix.toLowerCase()
+        : env.RELAY_DEFAULT_MODEL ?? fileEnv.RELAY_DEFAULT_MODEL ?? "")
   ).trim();
 
-  const prefixEnv = env.RELAY_PREFIX_MODEL ?? fileEnv.RELAY_PREFIX_MODEL;
+  const prefixEnv =
+    env[`${tokenPrefix}_PREFIX_MODEL`] ??
+    fileEnv[`${tokenPrefix}_PREFIX_MODEL`] ??
+    (isDedicated ? undefined : env.RELAY_PREFIX_MODEL ?? fileEnv.RELAY_PREFIX_MODEL);
   const prefixModel =
     prefixEnv === undefined || String(prefixEnv).trim() === ""
       ? !isDedicated
       : String(prefixEnv).toLowerCase() !== "false" && String(prefixEnv) !== "0";
 
-  return { tokenPrefix, isDedicated, botToken, appToken, defaultModel, prefixModel };
+  return {
+    name: tokenPrefix.toLowerCase(),
+    tokenPrefix,
+    isDedicated,
+    botToken,
+    appToken,
+    defaultModel,
+    prefixModel,
+  };
+}
+
+/**
+ * 다중 봇 모드 설정. 한 프로세스가 여러 봇 토큰을 받아 프로필별로 라우팅한다.
+ * Examples:
+ *   --profiles relay,cline   -> RELAY_SLACK_* + CLINE_SLACK_* 두 봇
+ *   RELAY_PROFILES=relay,cline (환경 변수·.env)
+ *   --profile cline          -> 단일 봇 (기존 동작)
+ *   (없음)                   -> 기본 봇 1개 (기존 동작)
+ */
+export function resolveRelayProfilesConfig({
+  env = process.env,
+  fileEnv = {},
+  argv = process.argv.slice(2),
+} = {}) {
+  let profilesRaw = "";
+  for (let i = 0; i < argv.length; i += 1) {
+    const arg = String(argv[i] || "");
+    if (arg === "--profiles" && argv[i + 1]) {
+      profilesRaw = String(argv[i + 1]).trim();
+      i += 1;
+    } else if (arg.startsWith("--profiles=")) {
+      profilesRaw = arg.slice("--profiles=".length).trim();
+    }
+  }
+  if (!profilesRaw) {
+    profilesRaw = String(env.RELAY_PROFILES ?? fileEnv.RELAY_PROFILES ?? "").trim();
+  }
+  if (!profilesRaw) {
+    return [resolveRelayProfileConfig({ env, fileEnv, argv })];
+  }
+  const names = [
+    ...new Set(
+      profilesRaw
+        .split(",")
+        .map((s) => s.trim().toLowerCase())
+        .filter(Boolean)
+    ),
+  ];
+  if (names.length === 0) {
+    return [resolveRelayProfileConfig({ env, fileEnv, argv })];
+  }
+  return names.map((name) =>
+    resolveRelayProfileConfig({ env, fileEnv, argv: [], profile: name })
+  );
 }
 
 export function isBroadcastAnnouncement(event, selfUserId = "") {
@@ -346,6 +408,7 @@ export function shouldTriggerProactiveCandidate(
 
 class SlackRelayBridge {
   constructor({
+    profileName = "relay",
     botToken,
     appToken,
     relayUrl = "http://127.0.0.1:8787",
@@ -361,6 +424,7 @@ class SlackRelayBridge {
     proactiveModel = (process.env.RELAY_PROACTIVE_MODEL || "junie").trim(),
     proactiveCooldownMs = Number(process.env.RELAY_PROACTIVE_COOLDOWN_MS || 600_000),
   }) {
+    this.profileName = profileName;
     this.botToken = botToken;
     this.appToken = appToken;
     this.relayUrl = relayUrl.replace(/\/+$/, "");
@@ -388,7 +452,7 @@ class SlackRelayBridge {
   }
 
   log(msg) {
-    console.log(`[slack-relay ${new Date().toISOString()}] ${msg}`);
+    console.log(`[slack-relay:${this.profileName} ${new Date().toISOString()}] ${msg}`);
   }
 
   async slackApi(method, { params = null, body = null, token = this.botToken } = {}) {
@@ -885,15 +949,17 @@ function loadEnvFile(repoRoot) {
 async function main() {
   const repoRoot = process.env.SILENT_SDK_ROOT || DEFAULT_REPO_ROOT;
   const fileEnv = loadEnvFile(repoRoot);
-  const profile = resolveRelayProfileConfig({
+  const profiles = resolveRelayProfilesConfig({
     env: process.env,
     fileEnv,
     argv: process.argv.slice(2),
   });
-  if (!profile.botToken || !profile.appToken) {
-    throw new Error(
-      `${profile.tokenPrefix}_SLACK_BOT_TOKEN and ${profile.tokenPrefix}_SLACK_APP_TOKEN are required`
-    );
+  for (const profile of profiles) {
+    if (!profile.botToken || !profile.appToken) {
+      throw new Error(
+        `${profile.tokenPrefix}_SLACK_BOT_TOKEN and ${profile.tokenPrefix}_SLACK_APP_TOKEN are required`
+      );
+    }
   }
 
   const relayUrl = process.env.OPEN_AGENT_RELAY_URL || fileEnv.OPEN_AGENT_RELAY_URL || "";
@@ -902,29 +968,37 @@ async function main() {
     throw new Error("OPEN_AGENT_RELAY_URL and OPEN_AGENT_RELAY_TOKEN are required");
   }
 
-  const { overrideUsers, channelSpec } = resolveAllowedUsersConfig({
-    env: process.env,
-    fileEnv,
-    tokenPrefix: profile.tokenPrefix,
+  const bridges = profiles.map((profile) => {
+    const { overrideUsers, channelSpec } = resolveAllowedUsersConfig({
+      env: process.env,
+      fileEnv,
+      tokenPrefix: profile.tokenPrefix,
+    });
+    return new SlackRelayBridge({
+      profileName: profile.name,
+      botToken: profile.botToken,
+      appToken: profile.appToken,
+      relayUrl,
+      relayToken,
+      defaultModel: profile.defaultModel,
+      prefixModel: profile.prefixModel,
+      channelLimit: Number(process.env.RELAY_SLACK_CHANNEL_LIMIT || fileEnv.RELAY_SLACK_CHANNEL_LIMIT || 12),
+      threadLimit: Number(process.env.RELAY_SLACK_THREAD_LIMIT || fileEnv.RELAY_SLACK_THREAD_LIMIT || 20),
+      timeoutSec: Number(process.env.RELAY_TIMEOUT_SEC || fileEnv.RELAY_TIMEOUT_SEC || 300),
+      allowedUsersOverride: overrideUsers,
+      allowedChannelSpec: channelSpec,
+    });
   });
 
-  const bridge = new SlackRelayBridge({
-    botToken: profile.botToken,
-    appToken: profile.appToken,
-    relayUrl,
-    relayToken,
-    defaultModel: profile.defaultModel,
-    prefixModel: profile.prefixModel,
-    channelLimit: Number(process.env.RELAY_SLACK_CHANNEL_LIMIT || fileEnv.RELAY_SLACK_CHANNEL_LIMIT || 12),
-    threadLimit: Number(process.env.RELAY_SLACK_THREAD_LIMIT || fileEnv.RELAY_SLACK_THREAD_LIMIT || 20),
-    timeoutSec: Number(process.env.RELAY_TIMEOUT_SEC || fileEnv.RELAY_TIMEOUT_SEC || 300),
-    allowedUsersOverride: overrideUsers,
-    allowedChannelSpec: channelSpec,
-  });
-
-  process.on("SIGINT", () => bridge.stop());
-  process.on("SIGTERM", () => bridge.stop());
-  await bridge.start();
+  const stopAll = () => bridges.forEach((bridge) => bridge.stop());
+  process.on("SIGINT", stopAll);
+  process.on("SIGTERM", stopAll);
+  console.log(
+    `[slack-relay] starting ${bridges.length} bot(s): ${profiles
+      .map((p) => `${p.name}(defaultModel=${p.defaultModel || "-"})`)
+      .join(", ")}`
+  );
+  await Promise.all(bridges.map((bridge) => bridge.start()));
 }
 
 const isMain = process.argv[1] && path.resolve(process.argv[1]) === __filename;

@@ -4,6 +4,7 @@ import {
   parseDotEnv,
   resolveAllowedUsersConfig,
   resolveRelayProfileConfig,
+  resolveRelayProfilesConfig,
   isBroadcastAnnouncement,
   shouldHandleSlackEvent,
   parseRelayCommand,
@@ -48,6 +49,50 @@ test("resolveRelayProfileConfig supports shared hub and dedicated bot profiles",
   assert.equal(cline.botToken, "xoxb-c");
   assert.equal(cline.defaultModel, "cline");
   assert.equal(cline.prefixModel, false);
+});
+
+test("resolveRelayProfilesConfig supports multi-bot mode in one process", () => {
+  const env = {
+    RELAY_SLACK_BOT_TOKEN: "xoxb-r",
+    RELAY_SLACK_APP_TOKEN: "xapp-r",
+    CLINE_SLACK_BOT_TOKEN: "xoxb-c",
+    CLINE_SLACK_APP_TOKEN: "xapp-c",
+    RELAY_DEFAULT_MODEL: "junie",
+    RELAY_PREFIX_MODEL: "true",
+  };
+  const profiles = resolveRelayProfilesConfig({ env, fileEnv: {}, argv: ["--profiles", "relay,cline"] });
+  assert.equal(profiles.length, 2);
+  assert.equal(profiles[0].name, "relay");
+  assert.equal(profiles[0].botToken, "xoxb-r");
+  assert.equal(profiles[0].defaultModel, "junie");
+  assert.equal(profiles[0].prefixModel, true);
+  assert.equal(profiles[1].name, "cline");
+  assert.equal(profiles[1].botToken, "xoxb-c");
+  // 공통 RELAY_* 값이 전용 봇으로 새지 않는다.
+  assert.equal(profiles[1].defaultModel, "cline");
+  assert.equal(profiles[1].prefixModel, false);
+
+  // 환경 변수로도 지정할 수 있고, 중복은 제거된다.
+  const fromEnv = resolveRelayProfilesConfig({
+    env: { ...env, RELAY_PROFILES: "cline, cline" },
+    fileEnv: {},
+    argv: [],
+  });
+  assert.equal(fromEnv.length, 1);
+  assert.equal(fromEnv[0].name, "cline");
+
+  // 프로필별 기본 모델 설정값이 우선한다.
+  const custom = resolveRelayProfilesConfig({
+    env: { ...env, CLINE_DEFAULT_MODEL: "kilo" },
+    fileEnv: {},
+    argv: ["--profiles=cline"],
+  });
+  assert.equal(custom[0].defaultModel, "kilo");
+
+  // 지정이 없으면 기존 단일 봇 동작 그대로다.
+  const single = resolveRelayProfilesConfig({ env, fileEnv: {}, argv: [] });
+  assert.equal(single.length, 1);
+  assert.equal(single[0].tokenPrefix, "RELAY");
 });
 
 test("isBroadcastAnnouncement matches [공지], <!channel>, <!here> from non-bot users only", () => {
