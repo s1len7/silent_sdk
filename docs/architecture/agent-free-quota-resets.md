@@ -21,6 +21,13 @@
 | **Gemini CLI** | 무료 API 키 기준 **일 250요청 / 분 10요청** (Flash 전용)† | **태평양 자정** (`17:00 KST` 표준시 / `16:00 KST` 서머타임) | Google Cloud 프로젝트별 | `/stats model` 또는 429의 `Access resets at` | [Gemini CLI Quotas](https://google-gemini.github.io/gemini-cli/docs/quota-and-pricing.html) |
 | **Devin (Desktop / CLI)** | 일일 + 주간 소량 쿼터 (수치 비공개) | 캘린더 날짜 기준 **일일 + 주간** (정확한 KST 시각 미공개) | 계정 | Devin Desktop 사용량 미터 / `Settings > Plans` | [Devin Desktop Quotas](https://docs.devin.ai/desktop/accounts/quota), [Self-Serve Plans](https://docs.devin.ai/admin/billing/self-serve) |
 | **Junie Lite** | "실질적 무제한" (수치 비공개, 모델 자체 용량 한도) | **정기 카운트다운/리셋 없음** (상위 모델 용량 한도 도달 시 일시 중단, 폴백 없음) | JetBrains 계정 (API 키 로그인 제외) | `/model` 확인 — 오류 발생 시 일시 대기 | [Junie Lite Docs](https://junie.jetbrains.com/docs/junie-lite.html) |
+| **Claude Code** | 자체 무료 한도 없음 (업스트림 종속) | 업스트림 기준 (`FreeLLMAPI` / `Codyssey` 등) | 계정 / API 키 | 연결된 프로바이더 대시보드·응답 | `tools/claude-switch/` |
+| **FreeLLMAPI** | 자체 무료 한도 없음 (업스트림 종속) | 물려 있는 무료 제공사별 리셋 시각(Gemini·Groq·OpenRouter 등) | 프로바이더·키별 | FreeLLMAPI / 각 제공사 대시보드 | 업스트림 종속 |
+| **OpenClaw** | 자체 무료 한도 없음 (업스트림 종속) | 설정된 프로바이더(BYOK·구독) 한도 기준 | 프로바이더·키별 | 연결된 프로바이더 대시보드·응답 | 업스트림 종속 |
+| **Hermes Agent** | 자체 무료 한도 없음 (업스트림 종속) | 설정된 프로바이더(BYOK·구독) 한도 기준 | 프로바이더·키별 | 연결된 프로바이더 대시보드·응답 | 업스트림 종속 |
+| **Codex** | 자체 무료 한도 없음 (업스트림 종속) | 설정된 ChatGPT 구독 / OpenAI API 한도 기준 | 계정 / API 키 | ChatGPT / OpenAI 대시보드 | 업스트림 종속 |
+| **Meta `Muse_Bot`** | **미확인** | **미확인** (봇 플랫폼 자체 정책) | 계정 | 플랫폼 안내·응답 확인 | 미확인 |
+| **Plug and AI** | **미확인** | **미확인** (봇 플랫폼 자체 정책) | 계정 | 플랫폼 안내·응답 확인 | 미확인 |
 
 \* **Duck.ai 비고**: 공식 문서에 `00:00 UTC`(주간은 일요일 `00:00 UTC`)가 명시된 것은 구독자(Plus/Pro) 기준이며, 무료 플랜은 정확한 리셋 시각을 별도로 보장하지 않는다.  
 † **Gemini CLI 비고**: 2026-06-18부로 개인 Google 계정 무료 티어(일 1,000요청)와 AI Pro/Ultra 지원이 **Antigravity CLI**로 이관됐다. 무료 API 키 경로(일 250요청, Flash 전용)만 문서표에 남아 있으며, 공식 공지는 유료 키만 보장한다.
