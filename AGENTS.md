@@ -89,3 +89,8 @@
 
 ## 부록
 수정·커밋 순서 다이어그램은 [상세 절차 문서 부록](docs/agent-procedures/agents-md-how.md#부록-수정커밋-순서-다이어그램-사람-검토용)에 둔다. 에이전트는 평소 읽지 않는다.
+
+<!-- imported from ~/CLAUDE.md -->
+# graphify
+- **graphify** (`~/.claude/skills/graphify/SKILL.md`) - any input to knowledge graph. Trigger: `/graphify`
+When the user types `/graphify`, use the installed graphify skill or instructions before doing anything else.
