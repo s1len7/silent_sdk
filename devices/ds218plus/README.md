@@ -114,12 +114,12 @@ ssh silent-nas.local 'python3 - list' < devices/ds218plus/scripts/synoproj.py
 - 아이폰 앱: Tailscale Serve 주소 `wss://silent-nas-ts.tail77a702.ts.net`로 연결 (아이폰에서 Tailscale을 켜야 닿음)
 - 설정·스킬·workspace: NAS `/volume1/docker/openclaw/home/node/.openclaw/` (compose가 컨테이너 `/home/node/.openclaw`에 연결), Gateway 토큰은 NAS `.env`의 `OPENCLAW_GATEWAY_TOKEN` (git에 올리지 않음)
 
-### 셋업 로그 수신 (비밀 톡방)
+### silent-inbox (비밀 톡방·셋업 로그 수신)
 
-- 서버: NAS `/volume1/homes/silent/muse-secret-chat/server.py` (localhost 6874 전용, `run.sh` 감시 루프가 죽으면 다시 띄움)
-- 부팅 자동 실행: DSM 작업 스케줄러 부팅 작업 `muse-secret-chat`
+- 프로젝트: [projects/silent-inbox](projects/silent-inbox/README.md) (NAS `/volume1/homes/silent/silent-inbox/server.py`, localhost 6874 전용, `run.sh` 감시 루프가 죽으면 다시 띄움)
+- 부팅 자동 실행: DSM 작업 스케줄러 부팅 작업 `silent-inbox`
 - 외부 공개: DSM 역방향 프록시 `setup-log-receiver`가 DDNS 이름 6873 HTTPS를 localhost 6874로 넘김 (443은 Home Assistant가 사용 중)
 - 설계: [docs/architecture/setup-log-reporting.md](../../docs/architecture/setup-log-reporting.md)
 - 다시 실행 시: 이미 떠 있으면 `run.sh`가 바로 종료하고, 로그 수신은 격리 폴더에 저장 후 접수 응답을 돌려줌
-- 복호화: NAS `/volume1/homes/silent/muse-secret-chat/decrypt-log.py <파일.enc> <출력 폴더>` (저장소 원본 [projects/secret-chat/decrypt-log.py](projects/secret-chat/decrypt-log.py)). HMAC 태그 검증 후 해제하며, 해제 총량 25MB와 파일 100개 상한, `..`와 절대경로 차단을 적용함
+- 복호화: NAS `/volume1/homes/silent/silent-inbox/decrypt-log.py <파일.enc> <출력 폴더>` (저장소 원본 [tools/decrypt-log/decrypt-log.py](../../tools/decrypt-log/decrypt-log.py)). HMAC 태그 검증 후 해제하며, 해제 총량 25MB와 파일 100개 상한, `..`와 절대경로 차단을 적용함
 - 보관: 격리 3일, 읽은 로그 30일, 전체 500MB 상한. 상한을 삭제 후에도 넘으면 새 수신을 507로 거부하고 텔레그램으로 1시간에 한 번만 알림

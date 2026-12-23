@@ -11,6 +11,7 @@
 | [codyssey-docs](codyssey-docs/) | Codyssey API 문서 모음입니다 |
 | [codyssey-proxy](codyssey-proxy/) | Codyssey 게이트웨이 앞단의 통합 프록시입니다 |
 | [ddns](ddns/) | DDNS 기록을 관리하는 스크립트입니다 |
+| [decrypt-log](decrypt-log/) | 셋업 실패 로그 묶음을 NAS에서 복호화합니다 |
 | [doctor](doctor/) | 저장소 문서와 구조가 규칙과 어긋난 곳을 읽기 전용으로 검사합니다 |
 | [gmail-ci-cleanup](gmail-ci-cleanup/) | Gmail의 오래된 silent_sdk CI 실패 알림을 휴지통으로 보내는 Apps Script입니다 |
 | [m11](m11/) | Mdir III 감성의 터미널 파일 관리자입니다 |
