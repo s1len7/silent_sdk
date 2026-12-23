@@ -82,11 +82,22 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
 ```
 
 generic-windows (PowerShell, borrowed PC):
+
+#### lite (기본)
+
 ```powershell
 irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/generic-windows/setup.ps1 | iex
-# standard (Tailscale 포함):
+```
+
+#### standard (Tailscale 포함)
+
+```powershell
 & ([scriptblock]::Create((irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/generic-windows/setup.ps1))) -Profile standard
-# complete (standard + VS Code 확장):
+```
+
+#### complete (standard + VS Code 확장)
+
+```powershell
 & ([scriptblock]::Create((irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/generic-windows/setup.ps1))) -Profile complete
 ```
 
