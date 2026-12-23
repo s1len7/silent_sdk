@@ -154,10 +154,9 @@ if ($git -and $editionSatisfied) {
     if ($LASTEXITCODE -ne 0) { throw "Download failed: exit code $LASTEXITCODE" }
     if (-not (Test-Path $installDir)) { New-Item -ItemType Directory -Path $installDir -Force | Out-Null }
     if ($Edition -eq 'Full') {
-        # PortableGit is a self-extracting 7z archive; -y -gm2 extracts
-        # silently with no dialog, -InstallPath needs doubled backslashes.
-        $installPathArg = '-InstallPath="' + $installDir.Replace('\', '\\') + '"'
-        $proc = Start-Process -FilePath $file -ArgumentList @('-y', '-gm2', $installPathArg) -Wait -PassThru -NoNewWindow
+        # PortableGit is a self-extracting 7z archive; -y extracts silently
+        # and -o<dir> sets the target (no space after -o).
+        $proc = Start-Process -FilePath $file -ArgumentList @('-y', "-o$installDir") -Wait -PassThru -NoNewWindow
         if ($proc.ExitCode -ne 0) { throw "PortableGit extract failed: exit code $($proc.ExitCode)" }
     } else {
         Expand-Archive -Path $file -DestinationPath $installDir -Force
