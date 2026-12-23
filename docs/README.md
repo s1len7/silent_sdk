@@ -38,6 +38,7 @@ flowchart LR
 - [agent-protocol.md](architecture/agent-protocol.md) — 에이전트 간 협업 규칙
 - [agent-announcement-template.md](architecture/agent-announcement-template.md) — 슬랙 공지사항 기본 양식
 - [agent-handoff-protocol.md](architecture/agent-handoff-protocol.md) — 작업 인계(Handoff) 규칙
+- [agent-rendezvous-protocol.md](architecture/agent-rendezvous-protocol.md) — 에이전트 실시간 호출·랑데부·핸드셰이크 프로토콜 (`REQ → ACK → DONE`)
 - [agent-scheduler.md](architecture/agent-scheduler.md) — 공통 스케줄러 설계
 - [agent-workspace-structure.md](architecture/agent-workspace-structure.md) — 워크스페이스 디렉터리 구조
 - [markdown-visual-cheatsheet.md](architecture/markdown-visual-cheatsheet.md) — GitHub Markdown 시각 문법(Mermaid·Alerts·접기·트리·외부 툴 한계) 치트시트
