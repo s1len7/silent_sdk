@@ -7,8 +7,8 @@
 ```mermaid
 flowchart LR
     U[사용자<br/>silent님] --> S[Slack #main-hub]
-    S --> P[Pickle_Bot<br/>공동팀장 · 기획/구현]
-    S --> M[Muse_Bot<br/>공동팀장 · 보안게이트/실기기]
+    S --> P[Pickle]
+    S --> M[Muse]
     S --> R[Relay<br/>slack-relay]
     R --> OAR[OpenAgentRelay<br/>단일 중계기]
     OAR --> CLI[Junie · Kilo · Freebuff<br/>Cline · Devin · OpenCode · ...]
@@ -16,6 +16,8 @@ flowchart LR
     M --> Q[Auto-Resume 큐<br/>SilentAgentAutoResumePoll]
     Q --> OAR
 ```
+
+> 에이전트별 직책·역할은 [agent-profiles.md](architecture/agent-profiles.md)를 단일 정본으로 봅니다.
 
 ## 파일명 규칙
 
