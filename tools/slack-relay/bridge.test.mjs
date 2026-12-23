@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   parseDotEnv,
   resolveAllowedUsersConfig,
+  resolveRelayProfileConfig,
   shouldHandleSlackEvent,
   parseRelayCommand,
   buildRelayMessages,
@@ -20,6 +21,29 @@ test("resolveAllowedUsersConfig stays empty when unset (fail closed)", () => {
   const res = resolveAllowedUsersConfig({ env: {}, fileEnv: {} });
   assert.deepEqual(res.overrideUsers, []);
   assert.equal(res.channelSpec, "");
+});
+
+test("resolveRelayProfileConfig supports shared hub and dedicated bot profiles", () => {
+  const hub = resolveRelayProfileConfig({
+    env: { RELAY_SLACK_BOT_TOKEN: "xoxb-r", RELAY_SLACK_APP_TOKEN: "xapp-r" },
+    fileEnv: {},
+    argv: [],
+  });
+  assert.equal(hub.tokenPrefix, "RELAY");
+  assert.equal(hub.isDedicated, false);
+  assert.equal(hub.defaultModel, "");
+  assert.equal(hub.prefixModel, true);
+
+  const cline = resolveRelayProfileConfig({
+    env: {},
+    fileEnv: { CLINE_SLACK_BOT_TOKEN: "xoxb-c", CLINE_SLACK_APP_TOKEN: "xapp-c" },
+    argv: ["--profile", "cline"],
+  });
+  assert.equal(cline.tokenPrefix, "CLINE");
+  assert.equal(cline.isDedicated, true);
+  assert.equal(cline.botToken, "xoxb-c");
+  assert.equal(cline.defaultModel, "cline");
+  assert.equal(cline.prefixModel, false);
 });
 
 test("parseRelayCommand supports /models, /help, /model prompt, and default fallback", () => {

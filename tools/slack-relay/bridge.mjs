@@ -35,9 +35,18 @@ export function isAllowedByARule(user, selfUserId) {
   return Boolean(user.is_bot || user.is_owner || user.is_admin);
 }
 
-export function resolveAllowedUsersConfig({ env = process.env, fileEnv = {} } = {}) {
+export function resolveAllowedUsersConfig({
+  env = process.env,
+  fileEnv = {},
+  tokenPrefix = "RELAY",
+} = {}) {
+  const key = `${tokenPrefix}_SLACK_ALLOWED_USERS`;
   const overrideRaw = String(
-    env.RELAY_SLACK_ALLOWED_USERS ?? fileEnv.RELAY_SLACK_ALLOWED_USERS ?? ""
+    env[key] ??
+      fileEnv[key] ??
+      env.RELAY_SLACK_ALLOWED_USERS ??
+      fileEnv.RELAY_SLACK_ALLOWED_USERS ??
+      ""
   ).trim();
   const overrideUsers = overrideRaw
     ? overrideRaw
@@ -49,6 +58,59 @@ export function resolveAllowedUsersConfig({ env = process.env, fileEnv = {} } = 
     env.AGENT_SLACK_ALLOWED_CHANNEL ?? fileEnv.AGENT_SLACK_ALLOWED_CHANNEL ?? ""
   ).trim();
   return { overrideUsers, channelSpec };
+}
+
+/**
+ * Resolves single-bot or multi-bot configuration from env/fileEnv/CLI args.
+ * Examples:
+ *   (no profile)            -> prefix=RELAY,  reads RELAY_SLACK_*_TOKEN,  prefixModel=true
+ *   --profile cline         -> prefix=CLINE,  reads CLINE_SLACK_*_TOKEN,  defaultModel="cline", prefixModel=false
+ *   RELAY_TOKEN_PREFIX=JUNIE -> prefix=JUNIE, reads JUNIE_SLACK_*_TOKEN,  defaultModel="junie", prefixModel=false
+ */
+export function resolveRelayProfileConfig({
+  env = process.env,
+  fileEnv = {},
+  argv = process.argv.slice(2),
+} = {}) {
+  let profile = "";
+  for (let i = 0; i < argv.length; i += 1) {
+    const arg = String(argv[i] || "");
+    if (arg === "--profile" && argv[i + 1]) {
+      profile = String(argv[i + 1]).trim();
+      i += 1;
+    } else if (arg.startsWith("--profile=")) {
+      profile = arg.slice("--profile=".length).trim();
+    }
+  }
+  const rawPrefix =
+    profile ||
+    String(env.RELAY_TOKEN_PREFIX ?? fileEnv.RELAY_TOKEN_PREFIX ?? "RELAY").trim() ||
+    "RELAY";
+  const tokenPrefix = rawPrefix.toUpperCase().replace(/[^A-Z0-9_]/g, "_");
+  const isDedicated = tokenPrefix !== "RELAY";
+
+  const botToken =
+    env[`${tokenPrefix}_SLACK_BOT_TOKEN`] ||
+    fileEnv[`${tokenPrefix}_SLACK_BOT_TOKEN`] ||
+    "";
+  const appToken =
+    env[`${tokenPrefix}_SLACK_APP_TOKEN`] ||
+    fileEnv[`${tokenPrefix}_SLACK_APP_TOKEN`] ||
+    "";
+
+  const defaultModel = String(
+    env.RELAY_DEFAULT_MODEL ??
+      fileEnv.RELAY_DEFAULT_MODEL ??
+      (isDedicated ? tokenPrefix.toLowerCase() : "")
+  ).trim();
+
+  const prefixEnv = env.RELAY_PREFIX_MODEL ?? fileEnv.RELAY_PREFIX_MODEL;
+  const prefixModel =
+    prefixEnv === undefined || String(prefixEnv).trim() === ""
+      ? !isDedicated
+      : String(prefixEnv).toLowerCase() !== "false" && String(prefixEnv) !== "0";
+
+  return { tokenPrefix, isDedicated, botToken, appToken, defaultModel, prefixModel };
 }
 
 export function shouldHandleSlackEvent(event, selfUserId, selfBotId, allowedUsers = null) {
@@ -592,10 +654,15 @@ function loadEnvFile(repoRoot) {
 async function main() {
   const repoRoot = process.env.SILENT_SDK_ROOT || DEFAULT_REPO_ROOT;
   const fileEnv = loadEnvFile(repoRoot);
-  const botToken = process.env.RELAY_SLACK_BOT_TOKEN || fileEnv.RELAY_SLACK_BOT_TOKEN || "";
-  const appToken = process.env.RELAY_SLACK_APP_TOKEN || fileEnv.RELAY_SLACK_APP_TOKEN || "";
-  if (!botToken || !appToken) {
-    throw new Error("RELAY_SLACK_BOT_TOKEN and RELAY_SLACK_APP_TOKEN are required");
+  const profile = resolveRelayProfileConfig({
+    env: process.env,
+    fileEnv,
+    argv: process.argv.slice(2),
+  });
+  if (!profile.botToken || !profile.appToken) {
+    throw new Error(
+      `${profile.tokenPrefix}_SLACK_BOT_TOKEN and ${profile.tokenPrefix}_SLACK_APP_TOKEN are required`
+    );
   }
 
   const relayUrl = process.env.OPEN_AGENT_RELAY_URL || fileEnv.OPEN_AGENT_RELAY_URL || "";
@@ -607,19 +674,16 @@ async function main() {
   const { overrideUsers, channelSpec } = resolveAllowedUsersConfig({
     env: process.env,
     fileEnv,
+    tokenPrefix: profile.tokenPrefix,
   });
 
-  const prefixRaw = String(
-    process.env.RELAY_PREFIX_MODEL ?? fileEnv.RELAY_PREFIX_MODEL ?? "true"
-  ).toLowerCase();
-
   const bridge = new SlackRelayBridge({
-    botToken,
-    appToken,
+    botToken: profile.botToken,
+    appToken: profile.appToken,
     relayUrl,
     relayToken,
-    defaultModel: process.env.RELAY_DEFAULT_MODEL || fileEnv.RELAY_DEFAULT_MODEL || "",
-    prefixModel: prefixRaw !== "false" && prefixRaw !== "0",
+    defaultModel: profile.defaultModel,
+    prefixModel: profile.prefixModel,
     channelLimit: Number(process.env.RELAY_SLACK_CHANNEL_LIMIT || fileEnv.RELAY_SLACK_CHANNEL_LIMIT || 12),
     threadLimit: Number(process.env.RELAY_SLACK_THREAD_LIMIT || fileEnv.RELAY_SLACK_THREAD_LIMIT || 20),
     timeoutSec: Number(process.env.RELAY_TIMEOUT_SEC || fileEnv.RELAY_TIMEOUT_SEC || 300),
