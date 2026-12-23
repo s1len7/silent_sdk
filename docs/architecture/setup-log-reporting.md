@@ -63,12 +63,12 @@ flowchart LR
 
 - AES-256-CBC로 묶음을 암호화하고 키를 NAS 공개키(RSA-OAEP, SHA-256)로 감싼다. 빌린 장비에는 복호화할 수 있는 것이 남지 않는다.
 - Windows PowerShell 5.1의 .NET Framework에는 AES-GCM이 없어 Encrypt-then-MAC으로 무결성을 지킨다.
-- 전송 형식 `SILENTSDK-LOG-3`는 머리글, 감싼 키, IV, 암호문, HMAC-SHA256 태그를 base64 한 줄씩 적는다.
+- 전송 형식 `silent-log-v3`는 머리글, 감싼 키, IV, 암호문, HMAC-SHA256 태그를 base64 한 줄씩 적는다.
   - MAC 키는 `SHA256(aesKey || 'silent-sdk-log-mac-v3')`이다.
   - 태그는 ASCII 머리글 + IV + 암호문을 덮는다.
   - 복호화 도구는 태그가 맞지 않으면 복호화하지 않고 거부한다. 서버는 개인키를 읽지 않으므로 태그 검사는 복호화 단계에서 한다.
 - 접수 해시는 전송 파일 바이트 전체의 SHA-256 16진수다. NAS 접수 응답이 같은 해시와 접수 코드를 돌려줘야 보내는 쪽이 대기열에서 지운다.
-- 구형 `SILENTSDK-LOG-1/2`는 대기열 호환을 위해 수신만 하고, 복호화 때 무결성 검사를 못 한다고 경고한다.
+- 옛 이름 `SILENTSDK-LOG-3`도 대기열 호환을 위해 수신하고 복호화한다. 구형 `SILENTSDK-LOG-1/2`는 수신만 하고, 복호화 때 무결성 검사를 못 한다고 경고한다.
 
 ### 대기열과 재전송
 
@@ -138,7 +138,7 @@ flowchart LR
 
 ## 확장
 
-- Windows 장비는 PowerShell 공통 모듈, 리눅스와 맥 장비는 bash 공통 모듈(`devices/_shared/send_setup_log.sh`, openssl)로 같은 `SILENTSDK-LOG-3` 형식을 만든다.
+- Windows 장비는 PowerShell 공통 모듈, 리눅스와 맥 장비는 bash 공통 모듈(`devices/_shared/send_setup_log.sh`, openssl)로 같은 `silent-log-v3` 형식을 만든다.
 - bash 대기열은 `${XDG_DATA_HOME:-$HOME/.local/share}/silent-sdk/log-queue`이며 상한과 재시도는 Windows와 같다.
 - 확장 때 수신 쪽은 바꾸지 않는다.
 
@@ -148,7 +148,7 @@ flowchart LR
 
 ## 검토 반영 (2026-12-23 Pickle 검토)
 
-- 무결성: Encrypt-then-MAC(`SILENTSDK-LOG-3`)으로 바꿨다. 형식과 접수 해시 대상은 위 암호화 절에 고정했다.
+- 무결성: Encrypt-then-MAC(`silent-log-v3`)으로 바꿨다. 형식과 접수 해시 대상은 위 암호화 절에 고정했다.
 - 압축 해제 방어: 복호화 도구 `tools/decrypt-log/decrypt-log.py`가 해제 총량 25MB, 파일 개수 100개, `..`와 절대경로를 검사한다. 서버는 압축을 풀지 않는다.
 - 전체 용량 상한 500MB를 격리와 읽은 로그 삭제 후에도 넘으면 새 수신을 507로 거부하고 텔레그램으로 1시간에 한 번만 알린다.
 - 대기열은 이름 있는 뮤텍스로 동시 실행을 막고, 10건과 7일 상한을 둔다.

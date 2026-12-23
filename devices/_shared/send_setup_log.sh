@@ -3,7 +3,7 @@
 # 설계: docs/architecture/setup-log-reporting.md
 # - 묶음: setup.log + *-install.log(비밀값 가림) + meta.json을 zip으로 압축,
 #   AES-256-CBC 암호화, 키는 NAS 공개키(RSA OAEP-SHA256)로 감쌈
-# - 형식 SILENTSDK-LOG-3: 머리글, 감싼 키, IV, 암호문, HMAC-SHA256 태그
+# - 형식 silent-log-v3: 머리글, 감싼 키, IV, 암호문, HMAC-SHA256 태그
 #   (MAC 키 SHA256(aesKey || 'silent-sdk-log-mac-v3'), 태그는 머리글+IV+암호문)
 # - 암호화한 묶음은 대기열에 먼저 저장하고, NAS 접수 응답의 해시가
 #   일치할 때만 지움. 즉시 3회 재시도, 다음 셋업 실행 때 다시 보냄
@@ -146,10 +146,10 @@ PYEOF
         -pkeyopt rsa_mgf1_md:sha256 -in "$stage/key.bin" | openssl base64 -A)
     { cat "$stage/key.bin"; printf 'silent-sdk-log-mac-v3'; } > "$stage/macmat.bin"
     mac_key=$(openssl dgst -sha256 -r "$stage/macmat.bin" | cut -d' ' -f1)
-    { printf 'SILENTSDK-LOG-3'; hex_to_bin "$iv"
+    { printf 'silent-log-v3'; hex_to_bin "$iv"
       printf '%s' "$cipher" | openssl base64 -d -A; } > "$stage/macdata.bin"
     mac=$(openssl dgst -sha256 -mac HMAC -macopt "hexkey:$mac_key" -r "$stage/macdata.bin" | cut -d' ' -f1)
-    payload=$(printf 'SILENTSDK-LOG-3\n%s\n%s\n%s\n%s' "$wrapped" \
+    payload=$(printf 'silent-log-v3\n%s\n%s\n%s\n%s' "$wrapped" \
         "$(hex_to_bin "$iv" | openssl base64 -A)" "$cipher" \
         "$(hex_to_bin "$mac" | openssl base64 -A)")
     mkdir -p "$queue_dir"

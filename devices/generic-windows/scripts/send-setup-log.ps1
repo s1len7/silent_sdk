@@ -7,7 +7,7 @@
 # - Retries: immediate attempts and the next setup run. A logon scheduled
 #   task is OFF by default; it is created only with -EnableLogonRetryTask
 #   while the queue is non-empty and removes itself when the queue empties.
-# - Integrity: Encrypt-then-MAC. Payload SILENTSDK-LOG-3 lines are header,
+# - Integrity: Encrypt-then-MAC. Payload silent-log-v3 lines are header,
 #   wrapped key, IV, ciphertext, HMAC-SHA256 tag. The MAC key is
 #   SHA256(aesKey || 'silent-sdk-log-mac-v3'); the tag covers
 #   ASCII header + IV + ciphertext and is verified before decryption.
@@ -127,9 +127,9 @@ function ConvertTo-LogBundle([string]$SourceDir, [string]$Failed) {
         $macKeyMaterial = $aes.Key + [Text.Encoding]::ASCII.GetBytes('silent-sdk-log-mac-v3')
         $macKey = [Security.Cryptography.SHA256]::Create().ComputeHash($macKeyMaterial)
         $hmac = New-Object Security.Cryptography.HMACSHA256(,$macKey)
-        $macData = [Text.Encoding]::ASCII.GetBytes('SILENTSDK-LOG-3') + $aes.IV + $cipher
+        $macData = [Text.Encoding]::ASCII.GetBytes('silent-log-v3') + $aes.IV + $cipher
         $mac = $hmac.ComputeHash($macData)
-        $payload = "SILENTSDK-LOG-3`n$([Convert]::ToBase64String($wrapped))`n$([Convert]::ToBase64String($aes.IV))`n$([Convert]::ToBase64String($cipher))`n$([Convert]::ToBase64String($mac))"
+        $payload = "silent-log-v3`n$([Convert]::ToBase64String($wrapped))`n$([Convert]::ToBase64String($aes.IV))`n$([Convert]::ToBase64String($cipher))`n$([Convert]::ToBase64String($mac))"
         New-Item -ItemType Directory -Force $script:QueueDir | Out-Null
         $payloadBytes = [Text.Encoding]::ASCII.GetBytes($payload)
         [IO.File]::WriteAllBytes((Join-Path $script:QueueDir "$code.enc"), $payloadBytes)

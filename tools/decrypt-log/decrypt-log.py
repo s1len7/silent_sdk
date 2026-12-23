@@ -4,7 +4,7 @@
 사용법: decrypt-log.py <파일.enc> <출력 폴더> [개인키 경로]
 
 형식 (docs/architecture/setup-log-reporting.md):
-- SILENTSDK-LOG-3: 머리글, RSA-OAEP(SHA-256)로 감싼 AES 키, IV,
+- silent-log-v3 (옛 이름 SILENTSDK-LOG-3도 읽는다): 머리글, RSA-OAEP(SHA-256)로 감싼 AES 키, IV,
   AES-256-CBC 암호문, HMAC-SHA256 태그를 base64 한 줄씩.
   MAC 키는 SHA256(aesKey || 'silent-sdk-log-mac-v3')이고 태그는
   ASCII 머리글 + IV + 암호문을 덮는다. 태그가 맞지 않으면 복호화하지 않는다.
@@ -33,11 +33,12 @@ DEFAULT_KEY = Path(__file__).resolve().parent / "log-private.pem"
 def decrypt(payload: bytes, key_path: Path) -> bytes:
     lines = payload.decode("ascii").strip().splitlines()
     header = lines[0]
-    if header not in ("SILENTSDK-LOG-1", "SILENTSDK-LOG-2", "SILENTSDK-LOG-3"):
+    if header not in ("SILENTSDK-LOG-1", "SILENTSDK-LOG-2",
+                   "SILENTSDK-LOG-3", "silent-log-v3"):
         raise ValueError(f"unknown header: {header}")
-    if header == "SILENTSDK-LOG-3" and len(lines) != 5:
+    if header in ("SILENTSDK-LOG-3", "silent-log-v3") and len(lines) != 5:
         raise ValueError("v3 payload must have 5 lines")
-    if header != "SILENTSDK-LOG-3" and len(lines) != 4:
+    if header not in ("SILENTSDK-LOG-3", "silent-log-v3") and len(lines) != 4:
         raise ValueError("legacy payload must have 4 lines")
     wrapped = base64.b64decode(lines[1], validate=True)
     iv = base64.b64decode(lines[2], validate=True)
@@ -48,7 +49,7 @@ def decrypt(payload: bytes, key_path: Path) -> bytes:
         wrapped,
         padding.OAEP(mgf=padding.MGF1(hashes.SHA256()),
                      algorithm=hashes.SHA256(), label=None))
-    if header == "SILENTSDK-LOG-3":
+    if header in ("SILENTSDK-LOG-3", "silent-log-v3"):
         tag = base64.b64decode(lines[4], validate=True)
         mac_key = hashlib.sha256(aes_key + b"silent-sdk-log-mac-v3").digest()
         expected = hmac.new(
