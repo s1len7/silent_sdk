@@ -30,13 +30,13 @@ description: 스크립트가 .env 파일의 비밀값(ID·비밀번호·토큰·
 ### PowerShell
 
 ```powershell
-. "C:\Users\silent\codyssey-ai-native-c2\.agents\skills\dotenv-secret\scripts\dotenv.ps1"
+. "$env:USERPROFILE\silent_sdk\.agents\skills\dotenv-secret\scripts\dotenv.ps1"
 
-$id = Get-DotEnvValue -Path "docs\.env" -Key CODYSSEY_ID -Required
-$pw = Get-DotEnvValue -Path "docs\.env" -Key CODYSSEY_PW -Required
+$token = Get-DotEnvValue -Path ".env" -Key MY_API_TOKEN -Required
+$other = Get-DotEnvValue -Path ".env" -Key MY_SERVICE_KEY
 
-Get-DotEnvKeys -Path "docs\.env"
-(Test-DotEnvKey -Path "docs\.env" -Key @('CODYSSEY_ID','CODYSSEY_PW')).Missing
+Get-DotEnvKeys -Path ".env"
+(Test-DotEnvKey -Path ".env" -Key @('MY_API_TOKEN','MY_SERVICE_KEY')).Missing
 ```
 
 ### POSIX shell
@@ -44,11 +44,11 @@ Get-DotEnvKeys -Path "docs\.env"
 ```sh
 . "$REPO/.agents/skills/dotenv-secret/scripts/dotenv.sh"
 
-id=$(dotenv_get "$REPO/docs/.env" CODYSSEY_ID)
-pw=$(dotenv_get "$REPO/docs/.env" CODYSSEY_PW)
+token=$(dotenv_get "$REPO/.env" MY_API_TOKEN)
+other=$(dotenv_get "$REPO/.env" MY_SERVICE_KEY)
 
-dotenv_keys "$REPO/docs/.env"
-dotenv_check "$REPO/docs/.env" CODYSSEY_ID CODYSSEY_PW
+dotenv_keys "$REPO/.env"
+dotenv_check "$REPO/.env" MY_API_TOKEN MY_SERVICE_KEY
 ```
 
 `sorted` 대신 `sort -u`를 쓰므로 macOS·Linux 모두에서 동작한다. `awk`만 사용하고 GNU 전용 옵션은 쓰지 않는다.
