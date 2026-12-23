@@ -81,7 +81,7 @@ desktop (PowerShell):
 irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/setup.ps1 | iex
 ```
 
-generic-windows (PowerShell, borrowed PC):
+generic-windows (PowerShell):
 
 #### lite (기본)
 
@@ -111,7 +111,7 @@ TITAN-S260 (PowerShell):
 irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/titan-s260/setup.ps1 | iex
 ```
 
-generic-ubuntu (bash, borrowed PC):
+generic-ubuntu (bash):
 ```bash
 curl -fsSL https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/generic-ubuntu/setup.sh | bash
 ```
