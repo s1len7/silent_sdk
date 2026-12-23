@@ -34,6 +34,7 @@ flowchart LR
 - [agent-free-quota-resets.md](architecture/agent-free-quota-resets.md) — 무료 한도·리셋 시각(KST)·예약작업 지원·데이터 학습 약관·`as-is` 우선순위 통합표
 - [agent-auto-resume.md](architecture/agent-auto-resume.md) — 한도 소진·오류 후 자동 작업 재개(Auto-Resume) 알고리즘
 - [agent-profiles.md](architecture/agent-profiles.md) — 에이전트 역할 및 프로필
+- [agent-slack-stack.md](architecture/agent-slack-stack.md) — Slack 공통 포트·미들웨어·에이전트 어댑터 스택 구조
 - [agent-protocol.md](architecture/agent-protocol.md) — 에이전트 간 협업 규칙
 - [agent-announcement-template.md](architecture/agent-announcement-template.md) — 슬랙 공지사항 기본 양식
 - [agent-handoff-protocol.md](architecture/agent-handoff-protocol.md) — 작업 인계(Handoff) 규칙
