@@ -1,5 +1,10 @@
 @echo off
 title silent_sdk Repository Updater
-powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0update-repo.ps1"
+set "REPO_ROOT=%~dp0..\.."
+cd /d "%REPO_ROOT%"
+set "TMP_PS1=%TEMP%\silent-update-repository.ps1"
+copy /y "%~dp0update-repo.ps1" "%TMP_PS1%" >nul
+powershell -NoProfile -ExecutionPolicy Bypass -File "%TMP_PS1%" -RepoRoot "%CD%"
+del /f /q "%TMP_PS1%" >nul 2>&1
 echo.
 pause
