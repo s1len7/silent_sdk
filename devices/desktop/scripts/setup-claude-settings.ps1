@@ -25,10 +25,24 @@ $repoPath = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..')).Path.Replace('\'
 . (Join-Path $PSScriptRoot 'lib-agent-rules.ps1')
 . (Join-Path $PSScriptRoot 'lib-addon.ps1')
 
-if (-not (Test-Path $claudeHome)) {
-    Write-Host "Claude Code is not installed ($claudeHome not found), skipped. Run this step again after installing it."
-    $global:SetupStepSkipped = $true
-    return
+# Global settings check first: empty home gets a CLAUDE.md import of the
+# repo copy; an existing home is zipped to silent-inbox for manual import
+$repoClaudeMd = Join-Path (Split-Path $repoPath -Parent) 'silent_sdk/.claude/CLAUDE.md'
+$repoClaudeMd = ($repoPath + '/.claude/CLAUDE.md')
+$claudeItems = if (Test-Path $claudeHome) { @(Get-ChildItem $claudeHome -Force) } else { @() }
+if (-not $claudeItems) {
+    New-Item -ItemType Directory -Force $claudeHome | Out-Null
+    [IO.File]::WriteAllText((Join-Path $claudeHome 'CLAUDE.md'), "@$repoClaudeMd`n", (New-Object Text.UTF8Encoding($false)))
+    Write-Host "Claude Code: created $claudeHome\CLAUDE.md importing $repoClaudeMd"
+    $template = Join-Path ($repoPath -replace '/','\') '.claude\settings.json'
+    if (Test-Path $template) { Copy-Item $template (Join-Path $claudeHome 'settings.json') -Force }
+} else {
+    Write-Host "Claude Code: global settings already exist in $claudeHome. Choose which settings to import into silent_sdk/.claude/."
+    $zipPath = Join-Path $env:TEMP ("claude-home-" + (Get-Date -Format 'yyyyMMdd-HHmmss') + '.zip')
+    Compress-Archive -Path (Join-Path $claudeHome '*') -DestinationPath $zipPath -Force
+    Write-Host "Claude Code: zipped current global settings to $zipPath for silent-inbox"
+    $sendLog = Join-Path $PSScriptRoot '..\..\generic-windows\scripts\send-setup-log.ps1'
+    if (Test-Path $sendLog) { & $sendLog -BundlePath $zipPath }
 }
 
 # Parsed JSON object; $null for a missing or empty file; throws on invalid JSON so the file is never overwritten
@@ -199,3 +213,26 @@ if ($needsDirectory) {
 [IO.File]::WriteAllText($settingsPath, ($settings | ConvertTo-Json -Depth 20), (New-Object Text.UTF8Encoding($false)))
 Write-Host "Claude Code settings updated: $settingsPath"
 [void](Invoke-AgentRules 'Claude Code')
+
+# FreeLLMAPI connection: URL from .env, token from Vaultwarden, into ~/.claude/settings.json
+$envFile = Join-Path ($repoPath -replace '/','\') '.env'
+$baseUrl = $env:FREELLMAPI_BASE_URL
+if (-not $baseUrl -and (Test-Path $envFile)) {
+    foreach ($line in Get-Content $envFile) {
+        if ($line -match '^FREELLMAPI_BASE_URL=(.+)$') { $baseUrl = $Matches[1].Trim() }
+    }
+}
+if (-not $baseUrl) { $baseUrl = Read-Host 'FREELLMAPI_BASE_URL' }
+$token = $env:FREELLMAPI_AUTH_TOKEN
+if (-not $token) {
+    $getSecret = Join-Path $PSScriptRoot '..\..\..\tools\bw-session\Get-SilentSecret.ps1'
+    if (Test-Path $getSecret) { . $getSecret; $token = Get-SilentSecret -Name 'FREELLMAPI_AUTH_TOKEN' }
+}
+if (-not $token) { $token = Read-Host 'FREELLMAPI_AUTH_TOKEN' }
+$homeObj = Read-JsonFile $settingsPath
+if (-not $homeObj) { $homeObj = [pscustomobject]@{} }
+if (-not $homeObj.PSObject.Properties['env']) { $homeObj | Add-Member -NotePropertyName env -NotePropertyValue ([pscustomobject]@{}) }
+$homeObj.env | Add-Member -NotePropertyName ANTHROPIC_BASE_URL -NotePropertyValue $baseUrl -Force
+$homeObj.env | Add-Member -NotePropertyName ANTHROPIC_AUTH_TOKEN -NotePropertyValue $token -Force
+[IO.File]::WriteAllText($settingsPath, ($homeObj | ConvertTo-Json -Depth 20), (New-Object Text.UTF8Encoding($false)))
+Write-Host "Claude Code: FreeLLMAPI connected in $settingsPath"
