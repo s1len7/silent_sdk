@@ -8,7 +8,7 @@
 근거를 확인한 뒤 제안하고, 요청한 범위만 고치며, 커밋·푸시는 지시받았을 때만 한다. 상세는 [기본 원칙](docs/agent-procedures/agents-md-how.md#기본-원칙)을 따른다.
 
 ### 업무 진행·보고
-착수·중간·완료 보고를 하고, 고를 수 있는 다음 행동에는 선택지와 추천안·이유를 함께 제시하며, 보고에는 who·when·what·how·why를 명시한다. 상세는 [업무 진행·보고](docs/agent-procedures/agents-md-how.md#업무-진행보고)를 따른다.
+착수·중간·완료 보고를 하고, 고를 수 있는 다음 행동에는 선택지와 추천안·이유를 함께 제시하고 보내기 직전 선택 버튼이 답변에 실제로 들어 있는지 확인하며, 보고에는 who·when·what·how·why를 명시한다. 상세는 [업무 진행·보고](docs/agent-procedures/agents-md-how.md#업무-진행보고)를 따른다.
 
 ### 글쓰기
 영어는 Humanizer, 한국어는 korean-humanizer를 평소에도 적용하고 의미·사실·수치는 바꾸지 않는다. 상세는 [글쓰기](docs/agent-procedures/agents-md-how.md#글쓰기)를 따른다.
