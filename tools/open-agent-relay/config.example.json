@@ -44,6 +44,18 @@
       ],
       "prompt_mode": "arg",
       "output_format": "json_lines_text"
+    },
+    "hermes": {
+      "adapter": "cli",
+      "working_directory": "../..",
+      "enabled": false,
+      "command": [
+        "C:\\Users\\<user>\\AppData\\Local\\hermes\\bin\\hermes.exe",
+        "-z",
+        "{prompt}"
+      ],
+      "prompt_mode": "arg",
+      "output_format": "text"
     }
   }
 }
