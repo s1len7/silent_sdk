@@ -20,7 +20,10 @@ logfmt() {
 run_modules() {
     local device_dir="$1" modules_dir="$2" width="$3"
     shift 3
-    local summary=() failed=0 skipped=0 entry name module code result start
+    local summary=() failed=0 skipped=0 entry name module code result start failed_names=()
+    # 지난 실행에서 못 보낸 셋업 로그가 있으면 먼저 재전송
+    local shared_dir; shared_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+    bash "$shared_dir/send_setup_log.sh" --retry-only || true
     for entry in "$@"; do
         if [[ "$entry" == */* ]]; then
             name="$(basename "$entry")"
@@ -43,7 +46,7 @@ run_modules() {
         case $code in
             0) result=OK ;;
             3) result=SKIP; skipped=$((skipped + 1)) ;;
-            *) result="FAIL (exit $code)"; failed=$((failed + 1)) ;;
+            *) result="FAIL (exit $code)"; failed=$((failed + 1)); failed_names+=("$name") ;;
         esac
         echo "=== [$name] $result ($((SECONDS - start))s)"
         local level=info; [[ "$result" == FAIL* ]] && level=error
@@ -62,6 +65,13 @@ run_modules() {
     echo "Log: $log_dir/setup.log"
     local level=info; (( failed )) && level=error
     logfmt "$level" "Setup summary" "total=${#summary[@]}" "skipped=$skipped" "failed=$failed"
+
+    # 실패한 모듈이 있으면 로그를 NAS로 자동 전송 (설계: docs/architecture/setup-log-reporting.md)
+    if (( failed )); then
+        local joined; joined=$(IFS=,; echo "${failed_names[*]}")
+        bash "$shared_dir/send_setup_log.sh" --log-dir "$log_dir" \
+            --device "$(basename "$device_dir")" --failed "$joined" || true
+    fi
 
     run_failed=$failed
     run_skipped=$skipped
