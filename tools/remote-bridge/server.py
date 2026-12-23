@@ -73,6 +73,12 @@ def make_handler(config: dict[str, Any], token: str, audit_path: Path | None):
             supplied = header[7:].strip()
             return bool(supplied) and hmac.compare_digest(supplied, token)
 
+        def _client_ip(self) -> str:
+            forwarded = self.headers.get("X-Forwarded-For", "").strip()
+            if forwarded:
+                return forwarded.split(",", 1)[0].strip()
+            return self.client_address[0] if self.client_address else ""
+
         def do_GET(self) -> None:  # noqa: N802
             route = urlsplit(self.path).path
             if route == "/health":
@@ -91,7 +97,12 @@ def make_handler(config: dict[str, Any], token: str, audit_path: Path | None):
             if not self._check_auth():
                 append_audit(
                     audit_path,
-                    {"ts": time.time(), "event": "auth_denied", "path": route},
+                    {
+                        "ts": time.time(),
+                        "event": "auth_denied",
+                        "path": route,
+                        "client_ip": self._client_ip(),
+                    },
                 )
                 self._send_json(401, {"ok": False, "error": "unauthorized"})
                 return
@@ -111,7 +122,12 @@ def make_handler(config: dict[str, Any], token: str, audit_path: Path | None):
             if not isinstance(action_name, str) or action_name not in actions:
                 append_audit(
                     audit_path,
-                    {"ts": time.time(), "event": "action_denied", "action": action_name},
+                    {
+                        "ts": time.time(),
+                        "event": "action_denied",
+                        "action": action_name,
+                        "client_ip": self._client_ip(),
+                    },
                 )
                 self._send_json(403, {"ok": False, "error": "action_not_allowed"})
                 return
@@ -152,6 +168,7 @@ def make_handler(config: dict[str, Any], token: str, audit_path: Path | None):
                         "action": action_name,
                         "exit_code": proc.returncode,
                         "elapsed_ms": elapsed_ms,
+                        "client_ip": self._client_ip(),
                     },
                 )
                 self._send_json(200, result)
