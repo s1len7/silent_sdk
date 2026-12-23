@@ -46,6 +46,7 @@ flowchart LR
 - [pickle-constraints.md](architecture/pickle-constraints.md) — `Pickle` 격리 컨테이너 제약(허용 포트·보안·스케줄)
 - [pickle-slack-polling.md](architecture/pickle-slack-polling.md) — `Pickle` 5분 슬랙 폴링 수도코드
 - [muse-current-scheduler.md](architecture/muse-current-scheduler.md) — `Muse` 현재 스케줄러 구조
+- [muse-agents-md-sync.md](architecture/muse-agents-md-sync.md) — `Muse` 원격 에이전트 지침서(AGENTS.md) 동기화 알고리즘
 
 ## 3. 셋업·인프라 (`setup-*` / `infra-*`)
 
