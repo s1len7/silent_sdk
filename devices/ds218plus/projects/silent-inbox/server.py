@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# 비밀 톡방 MVP 서버. 토큰 링크로만 접속하고, 메시지와 첨부를 파일로 저장한다.
+# silent-inbox 서버. 토큰 링크로만 접속하고, 메시지와 첨부를 파일로 저장한다.
 import base64
 import hashlib
 import json
@@ -218,7 +218,7 @@ else:
 PAGE = """<!doctype html>
 <html lang="ko"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Muse 비밀 톡방</title>
+<title>Muse silent-inbox</title>
 <style>
 body{font-family:system-ui,sans-serif;margin:0;background:#0f1115;color:#e8eaf0;font-size:15px;line-height:1.5}
 header{position:fixed;top:0;left:0;right:0;background:#1c1f26;border-bottom:1px solid #2a2e38;padding:10px 14px;display:flex;align-items:center;gap:10px;z-index:10}
@@ -237,7 +237,7 @@ button{cursor:pointer;padding:12px 20px;font-size:16px;border-radius:10px;border
 #bar{position:fixed;bottom:0;left:0;right:0;background:#1c1f26;padding:10px;display:flex;flex-wrap:wrap;gap:8px;box-sizing:border-box}
 textarea{flex:1 1 100%;height:90px;box-sizing:border-box;background:#0f1115;color:#e8eaf0;font-size:15px;line-height:1.5;border:1px solid #555;border-radius:8px;padding:8px}
 </style></head><body>
-<header><div class="avatar">M</div><div><div class="hname">Muse</div><div class="hstatus">비밀 톡방 · 로그와 명령 주고받기</div></div></header>
+<header><div class="avatar">M</div><div><div class="hname">Muse</div><div class="hstatus">silent-inbox · 로그와 명령 주고받기</div></div></header>
 <div id="log"></div>
 <div id="bar">
 <textarea id="text" placeholder="메시지 입력"></textarea>
@@ -321,11 +321,11 @@ load(); setInterval(load, 5000);
 
 
 LOGIN_PAGE = """<!doctype html><html lang="ko"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1"><title>Muse 비밀 톡방</title>
+<meta name="viewport" content="width=device-width, initial-scale=1"><title>Muse silent-inbox</title>
 <style>body{font-family:system-ui,sans-serif;background:#0f1115;color:#e8eaf0;display:flex;align-items:center;justify-content:center;height:100vh;margin:0}
 .box{text-align:center}input{font-size:28px;letter-spacing:8px;text-align:center;width:220px;padding:12px;border-radius:10px;border:1px solid #555;background:#1c1f26;color:#fff}
 button{display:block;margin:16px auto;padding:12px 32px;font-size:17px;border:0;border-radius:10px;background:#2563eb;color:#fff}</style></head>
-<body><div class="box"><h2>비밀 톡방</h2><p>6자리 PIN을 입력하세요</p>
+<body><div class="box"><h2>silent-inbox</h2><p>6자리 PIN을 입력하세요</p>
 <input id="pin" inputmode="numeric" maxlength="6" autocomplete="off">
 <button id="go">들어가기</button><p id="err"></p></div>
 <script>
