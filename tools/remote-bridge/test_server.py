@@ -1,4 +1,5 @@
 import json
+import sys
 import tempfile
 import threading
 import unittest
@@ -19,7 +20,7 @@ class RemoteBridgeTests(unittest.TestCase):
             "timeout_sec": 5,
             "max_output_bytes": 1024,
             "actions": {
-                "echo-ok": {"cmd": ["python3", "-c", "print('hello-bridge')"]},
+                "echo-ok": {"cmd": [sys.executable, "-c", "print('hello-bridge')"]},
             },
         }
         self.server = ThreadingHTTPServer(
