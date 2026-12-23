@@ -9,7 +9,7 @@
 - 오른쪽 클릭 메뉴에는 서비스마다 신호등 점, 포트 응답 여부, 실행 시간이 나옵니다. 프로세스는 살아 있는데 포트 응답이 없으면 반쪽 점으로 구분합니다.
 - 멈춘 서비스는 마지막으로 멈춘 시각이 나오고, 작업 스케줄러 작업이 있는 서비스는 클릭하면 다시 띄웁니다.
 
-감시 대상은 `tray-config.json`의 `services` 목록입니다. 지금은 Freebuff Bridge(7799), Open Agent Relay(14674), PhoneBox NAS Tunnel(8770), Hermes Gateway, Slack Cline Bridge, Slack DuckChat Bridge, Slack Relay Bridge(이상 프로세스만)입니다.
+감시 대상은 `tray-config.json`의 `services` 목록입니다. 지금은 Freebuff Bridge(7799), Open Agent Relay(14674), PhoneBox NAS Tunnel(8770), Remote Bridge(8790), Hermes Gateway, Slack Relay Cline Bridge, Slack DuckChat Bridge, Slack Relay Bridge, Happy CLI Daemon(이상 프로세스만)입니다.
 
 ## 동작 방식
 
