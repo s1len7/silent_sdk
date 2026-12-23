@@ -10,26 +10,37 @@
 ## 한눈에 보는 조직도 & 역할
 
 ```mermaid
-flowchart TD
-    S["지시자 · 최종 승인<br/>silent"]
+%%{init: {'theme': 'base', 'flowchart': {'curve': 'stepAfter'}, 'themeVariables': {'lineColor': '#64748B', 'fontSize': '14px'}}}%%
+flowchart TB
+    S["silent<br/>지시자 · 최종 승인"]
 
-    S --> P["공동팀장 · Pickle_Bot<br/>기획 · 설계 · 구현 · 문서 · 외부/음성"]
-    S --> M["공동팀장 · Muse_Bot<br/>보안 게이트 · 실기기 검증 · desktop 운용<br/>(Pickle 불가 시 기획·구현 대행)"]
+    S --> P["Pickle<br/>공동팀장 · 기획/구현"]
+    S --> M["Muse<br/>공동팀장 · 보안/실기기"]
 
-    P -.->|구현·패치 전달| M
-    M -.->|실패 로그 전달| P
+    P --> G1["상시 지원팀"]
+    G1 --> AI["Plug and AI<br/>클라우드 참모"]
+    G1 --> DC["DuckChat<br/>요약 · 2차 의견"]
 
-    M --> W["실행·검증 계층 (desktop)"]
-    W --> C["Cline_Bot<br/>로컬 코드 (시한부)"]
-    W --> H["Hermes_Bot<br/>문서·규칙 정합성"]
-    W --> R["Relay (OpenAgentRelay)<br/>통합 CLI · API 풀"]
+    M --> G2["로컬 실행팀"]
+    G2 --> C["Cline<br/>코드 실행"]
+    G2 --> H["Hermes<br/>문서 · 규칙"]
+    G2 --> R["Relay<br/>통합 CLI · API"]
 
     R --> J["Junie Lite<br/>1순위 · 학습 미사용"]
-    R --> K["Kilo / OpenCode / Freebuff<br/>2순위 폴백"]
-    R --> V["Vaaya / FreeLLMAPI<br/>OpenAI 호환 API"]
+    R --> K["Kilo · OpenCode · Freebuff<br/>2순위 폴백"]
+    R --> V["Vaaya · FreeLLMAPI<br/>OpenAI 호환 API"]
 
-    P --> E["상시 클라우드 참모<br/>Plug and AI (@AI) · DuckChat"]
+    classDef ceo fill:#0F172A,stroke:#0F172A,color:#FFFFFF
+    classDef lead fill:#DBEAFE,stroke:#2563EB,color:#1E3A8A
+    classDef team fill:#F1F5F9,stroke:#94A3B8,color:#334155
+    classDef leaf fill:#FFFFFF,stroke:#CBD5E1,color:#0F172A
+    class S ceo
+    class P,M lead
+    class G1,G2 team
+    class AI,DC,C,H,R,J,K,V leaf
 ```
+
+> ※ `Pickle` 응답 불가·토큰 소진 시 `Muse`가 기획·구현까지 차순위 대행 (`04:00 KST` 리셋 복귀)
 
 | 에이전트 | 한 줄 정체성 | 진짜 Wow 포인트 (실전 기준) | 현재 핵심 제약 (AS-IS) |
 | --- | --- | --- | --- |
