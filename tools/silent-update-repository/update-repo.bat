@@ -1,4 +1,5 @@
 @echo off
+chcp 65001 >nul
 title silent_sdk Repository Updater
 set "REPO_ROOT=%~dp0..\.."
 cd /d "%REPO_ROOT%"
