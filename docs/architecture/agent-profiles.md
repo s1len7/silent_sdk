@@ -68,5 +68,5 @@
 ## 관련 문서
 
 - [agent-protocol.md](agent-protocol.md)
-- [handoff-protocol.md](handoff-protocol.md)
+- [agent-handoff-protocol.md](agent-handoff-protocol.md)
 - [pickle-constraints.md](pickle-constraints.md)
