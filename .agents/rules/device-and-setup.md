@@ -1,6 +1,6 @@
 # 장비 작업·AI 모델·저장소 구조·셋업 규칙 (How)
 
-> 이 문서는 루트 [AGENTS.md](../AGENTS.md)의 **5. 장비 작업·AI 모델** 및 **6. `silent_sdk` 구조·셋업**에 대한 상세 절차다. 충돌하면 `AGENTS.md`를 따르고 충돌 내용을 사용자에게 보고한다.
+> 이 문서는 루트 [AGENTS.md](../../AGENTS.md)의 **5. 장비 작업·AI 모델** 및 **6. `silent_sdk` 구조·셋업**에 대한 상세 절차다. 충돌하면 `AGENTS.md`를 따르고 충돌 내용을 사용자에게 보고한다.
 
 ## 1. 장비 작업 방식
 
@@ -13,7 +13,7 @@
 - 문서·규칙·코드 상태를 판단해 답하거나 수정 제안을 하기 전에는 로컬 파일만 믿지 말고 `git fetch origin` 후 `git show origin/main:<경로>`로 원격 최신본과 대조할 것 (로컬 미커밋 변경은 보존)
 - VM에서 수행하는 에이전트는 자기 장비(VM) 안에서 일하고 수정·커밋은 GitHub 원격에서 직접 하며, 로컬 테스트가 필요할 때만 `pull`로 최신화한 뒤 테스트할 것 (실기 확인·장비 상태 변경은 예외)
 - `Muse`와 `Pickle`은 상대 에이전트가 전체 토큰 소모로 비활성화됐음을 인지하면 다음 활성화 시점까지 Slack 폴링을 `pause`하고, `resume` 시점은 상대 토큰 충전 시점으로 예약할 것
-- 세부 실행 파라미터(`conhost.exe --headless`, 예외 표식, `tray-config.json`, 훅 검사)는 [windows-headless 스킬](../.agents/skills/windows-headless/SKILL.md)을 따름
+- 세부 실행 파라미터(`conhost.exe --headless`, 예외 표식, `tray-config.json`, 훅 검사)는 [windows-headless 스킬](../skills/windows-headless/SKILL.md)을 따름
 
 ## 2. AI 모델 선택
 
@@ -28,7 +28,7 @@
   4. 입력 데이터 보관 기간이 짧을 것 (보관 안 함 → 30일 보관 순)
   5. 응답 속도가 빠를 것
   6. 추가 API 키나 계정이 필요 없을 것
-- **참고사항**: 입력 데이터를 모델 학습에 쓰지 않을 것 (단, **민감 데이터·개인정보·비공개 코드**가 포함되면 학습·제3자 판매 약관이 있는 무료 모델은 금지. 모델별 약관은 [agent-free-quota-resets.md](../docs/architecture/agent-free-quota-resets.md) 참고)
+- **참고사항**: 입력 데이터를 모델 학습에 쓰지 않을 것 (단, **민감 데이터·개인정보·비공개 코드**가 포함되면 학습·제3자 판매 약관이 있는 무료 모델은 금지. 모델별 약관은 [agent-free-quota-resets.md](../../docs/architecture/agent-free-quota-resets.md) 참고)
 
 ## 3. `silent_sdk` 구조 및 에이전트 파일
 
@@ -43,7 +43,7 @@
   - frontmatter에 `name`(폴더명과 동일, 영문 소문자·숫자·`-`)과 좁고 구체적인 `description`을 넣고 본문은 한글로 쓸 것
   - 스킬에는 규칙을 다시 적지 말고 **절차만** 담을 것. 실제 작업에서 얻은 것만 담고, 처음 하는 작업은 스킬 없이 진행한 뒤 반복된 절차·함정·확인한 명령을 사용자 확인 후 추가할 것
   - `skill-creator`는 Claude Code는 전역 플러그인 원본(`example-skills:skill-creator`), 나머지 에이전트는 저장소 공유본(`.agents/skills/skill-creator/`)을 참조할 것
-- 새 에이전트를 추가하거나 지침·스킬·서브에이전트·MCP 등록 구조를 바꿀 때는 [AI 에이전트 워크스페이스 문서 구조](../docs/architecture/agent-workspace-structure.md)를 먼저 읽고 바뀐 구조를 반영할 것
+- 새 에이전트를 추가하거나 지침·스킬·서브에이전트·MCP 등록 구조를 바꿀 때는 [AI 에이전트 워크스페이스 문서 구조](../../docs/architecture/agent-workspace-structure.md)를 먼저 읽고 바뀐 구조를 반영할 것
 - **AI 에이전트 애드온**:
   - 에이전트 설치 모듈과 애드온 모듈을 나누고, CLI 동반 애드온(`OpenCLI`, `agent-browser` 등)은 `setup-<도구>` 모듈 하나로 묶어 중복 등록하지 말 것
   - 지침서(공통 규칙 연결)는 공용 라이브러리(`lib-agent-rules.ps1`)에 본문·대상표를 두고 각 에이전트 설치 모듈이 자기 규칙만 적용할 것
@@ -53,7 +53,7 @@
 ## 4. 전체 셋업 공통 동작 및 `README` 형식
 
 - **전체 셋업**: 스크립트는 기능별 모듈로 나누고, 재실행 시 완료 항목은 안전하게 `SKIP`(일부 누락 시 빠진 부분만 복구)하며, 하나가 실패해도 계속 진행해 끝에 `OK`/`SKIP`/`FAIL` 요약을 보여줄 것
-- 세부 작성 기준(진입점 나열, 로그 경로, SKIP 판정·권한·PATH·환경 분기)은 [ps-setup-module 스킬](../.agents/skills/ps-setup-module/SKILL.md)을 따름
+- 세부 작성 기준(진입점 나열, 로그 경로, SKIP 판정·권한·PATH·환경 분기)은 [ps-setup-module 스킬](../skills/ps-setup-module/SKILL.md)을 따름
 - **플랫폼 `README` 형식**: `# 장비명` → 제조사·모델명·지원OS·사양표 → `## 기능`(전체 Setup 한 줄 명령, 다시 실행, 로그) → `### 기능` 순서로 작성할 것
   - 기능마다 `- Setup: [스크립트](링크) (요약)` 줄과 `- 다시 실행 시: <건너뛰는 기준>` 줄을 둘 것
   - 구현 이유(실행 순서 이유 등)는 README가 아니라 스크립트 주석에 적고, 모든 코드 블록에 언어를 표시할 것
