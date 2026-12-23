@@ -762,6 +762,12 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
   - 다시 실행 시: 예약 작업 설정과 자동 compact 작업, 게이트웨이 실행 상태, `.env` 토큰 키 이름이 모두 맞고 Hermes 로그인 항목이 없으면 건너뜀. Hermes 업데이트가 로그인 항목을 되돌렸으면 백업하고 지움. Hermes 게이트웨이 런처가 없으면 건너뜀
 - 채널에서 `/invite @Hermes_Bot`으로 봇을 초대해야 응답함
 
+### Happy CLI (아이폰 원격 제어)
+
+- Setup: [scripts/setup-happy-cli.ps1](scripts/setup-happy-cli.ps1) (Happy CLI 설치, 로그인 시 데몬 자동시작 등록. 전체 셋업에서는 페어링을 건너뜀)
+  - 페어링만 따로: `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\setup-happy-cli.ps1 -PairOnly`
+  - 다시 실행 시: 이미 설치·페어링돼 있으면 건너뜀
+
 ### Background Tray (백그라운드 서비스 트레이 표시)
 
 - Setup: [scripts/setup-background-tray.ps1](scripts/setup-background-tray.ps1) (로그온 때 자동 시작하는 백그라운드 서비스 상태를 트레이 신호등 점으로 표시. 예약 작업 `Background Tray`가 `tools/background-tray/tray-status.ps1`을 창 없이 실행. 메뉴에 서비스별 포트 응답·실행 시간·마지막 종료 시각이 나오고 멈춘 항목은 클릭해 재시작)
