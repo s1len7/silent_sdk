@@ -10,6 +10,9 @@ import {
   buildRelayMessages,
   replaceMentions,
   splitSlackMessage,
+  classifyRelayError,
+  formatRelayErrorReply,
+  sanitizeDebugText,
 } from "./bridge.mjs";
 
 test("parseDotEnv parses values and strips quotes", () => {
@@ -116,6 +119,7 @@ test("buildRelayMessages produces OpenAI system/user messages", () => {
   assert.equal(messages.length, 2);
   assert.equal(messages[0].role, "system");
   assert.match(messages[0].content, /devin/);
+  assert.match(messages[0].content, /exact final reply text/);
   assert.match(messages[1].content, /Muse_Bot: 이전 글/);
   assert.match(messages[1].content, /요약해줘/);
 });
@@ -124,4 +128,34 @@ test("splitSlackMessage splits cleanly under maxLen", () => {
   const chunks = splitSlackMessage("x\n".repeat(3000), 1000);
   assert.ok(chunks.length > 1);
   assert.ok(chunks.every((c) => c.length <= 1000));
+});
+
+test("formatRelayErrorReply includes debug info without secrets", () => {
+  const err = new Error("fetch failed");
+  err.cause = Object.assign(new Error("connect ECONNREFUSED 127.0.0.1:14674"), { code: "ECONNREFUSED" });
+  err.attempts = 13;
+  err.elapsedMs = 60123;
+  const reply = formatRelayErrorReply({
+    model: "cline",
+    err,
+    stage: "OpenAgentRelay 호출 (최종 에이전트 전달)",
+    relayUrl: "http://127.0.0.1:14674",
+    apiPath: "POST /v1/chat/completions",
+    now: new Date("2026-12-23T09:14:00Z"),
+  });
+  assert.match(reply, /\[cline\] 처리 중 오류: fetch failed/);
+  assert.match(reply, /단계: OpenAgentRelay 호출/);
+  assert.match(reply, /대상: http:\/\/127\.0\.0\.1:14674 \(모델 cline\)/);
+  assert.match(reply, /오류 종류: 연결 거부 \(ECONNREFUSED/);
+  assert.match(reply, /재시도: 13회 시도 후 포기/);
+  assert.match(reply, /소요: 60\.1초/);
+  assert.match(reply, /시각: 2026-12-23 18:14:00 KST/);
+});
+
+test("classifyRelayError and sanitizeDebugText cover http, timeout, tokens", () => {
+  const httpErr = new Error("OpenAgentRelay HTTP 500: boom");
+  httpErr.httpStatus = 500;
+  assert.equal(classifyRelayError(httpErr), "HTTP 오류 (HTTP 500)");
+  assert.match(classifyRelayError(Object.assign(new Error("x"), { name: "AbortError" })), /시간 초과/);
+  assert.equal(sanitizeDebugText("Bearer abc.def-123 xoxb-111-222"), "Bearer *** ***");
 });

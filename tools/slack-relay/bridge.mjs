@@ -206,6 +206,8 @@ export function buildRelayMessages({
   const system = [
     `You are '${targetModel}' replying inside a Slack workspace via OpenAgentRelay.`,
     "Respond concisely in Korean unless the user asks for another language.",
+    "Output only your final Slack reply, without intermediate narration or a description of what you did.",
+    "If your tool requires a completion or submission summary, put the exact final reply text in it, not a summary of the work.",
     `Channel: ${channelId}${threadTs ? ` (thread ${threadTs})` : ""}`,
   ].join("\n");
 
@@ -248,6 +250,76 @@ export function splitSlackMessage(text, maxLen = 3900) {
   }
   if (remaining) chunks.push(remaining);
   return chunks;
+}
+
+// 오류 답글에 붙일 디버깅 정보. 비밀값(토큰 등)은 넣지 않고 가린다.
+export function sanitizeDebugText(text, maxLen = 300) {
+  return String(text || "")
+    .replace(/Bearer\s+[A-Za-z0-9._~+/=-]+/gi, "Bearer ***")
+    .replace(/\b(xox[baprs]-[A-Za-z0-9-]+|xapp-[A-Za-z0-9-]+)\b/g, "***")
+    .slice(0, maxLen);
+}
+
+export function classifyRelayError(err) {
+  const code = err?.cause?.code || err?.code || "";
+  if (err?.name === "AbortError" || err?.name === "TimeoutError") {
+    return "시간 초과 (응답 대기 한계 초과)";
+  }
+  if (code === "ECONNREFUSED") return "연결 거부 (ECONNREFUSED, 대상이 안 떠 있거나 재기동 중)";
+  if (code === "ECONNRESET") return "연결 끊김 (ECONNRESET)";
+  if (code === "ETIMEDOUT") return "연결 시간 초과 (ETIMEDOUT)";
+  if (code === "ENOTFOUND" || code === "EAI_AGAIN") return `주소 해석 실패 (${code})`;
+  if (err?.relayKind === "non-json") return `비JSON 응답 (HTTP ${err.httpStatus ?? "?"})`;
+  if (err?.httpStatus) return `HTTP 오류 (HTTP ${err.httpStatus})`;
+  if (code) return `네트워크 오류 (${code})`;
+  return "기타 오류";
+}
+
+function formatKstTime(date) {
+  const parts = new Intl.DateTimeFormat("sv-SE", {
+    timeZone: "Asia/Seoul",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hour12: false,
+  }).format(date);
+  return `${parts} KST`;
+}
+
+/**
+ * 최종 에이전트에 닿지 못했을 때 Slack 답글에 붙이는 디버깅 정보.
+ * 단계·대상·오류 종류·재시도·시각만 담고 비밀값은 담지 않는다.
+ */
+export function formatRelayErrorReply({
+  model = "",
+  err,
+  stage = "OpenAgentRelay 호출",
+  relayUrl = "",
+  apiPath = "",
+  now = new Date(),
+} = {}) {
+  const lines = [
+    `[${model || "relay"}] 처리 중 오류: ${sanitizeDebugText(err?.message || err)}`,
+    "디버깅 정보:",
+    `- 단계: ${stage}${apiPath ? ` (${apiPath})` : ""}`,
+  ];
+  if (relayUrl) lines.push(`- 대상: ${relayUrl}${model ? ` (모델 ${model})` : ""}`);
+  lines.push(`- 오류 종류: ${classifyRelayError(err)}`);
+  const causeMsg = err?.cause?.message;
+  if (causeMsg && causeMsg !== err?.message) {
+    lines.push(`- 원인: ${sanitizeDebugText(causeMsg)}`);
+  }
+  if (Number.isFinite(err?.attempts) && err.attempts > 1) {
+    lines.push(`- 재시도: ${err.attempts}회 시도 후 포기`);
+  }
+  if (Number.isFinite(err?.elapsedMs)) {
+    lines.push(`- 소요: ${(err.elapsedMs / 1000).toFixed(1)}초`);
+  }
+  lines.push(`- 시각: ${formatKstTime(now)}`);
+  return lines.join("\n");
 }
 
 export function shouldTriggerProactiveCandidate(
@@ -356,29 +428,59 @@ class SlackRelayBridge {
       headers["Content-Type"] = "application/json; charset=utf-8";
       reqBody = JSON.stringify(body);
     }
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), Math.max(10, this.timeoutSec) * 1000);
-    try {
-      const res = await fetch(`${this.relayUrl}${apiPath}`, {
-        method,
-        headers,
-        body: reqBody,
-        signal: controller.signal,
-      });
-      const text = await res.text();
-      let data = {};
+    // Relay 동시 실행 상한(max_concurrent)에 걸린 429는 요청이 처리되지 않은
+    // 상태라 재시도해도 중복 실행이 없다. Relay 재기동 중 연결 거부도 같다.
+    const maxAttempts = 13;
+    const startedAt = Date.now();
+    for (let attempt = 1; ; attempt += 1) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), Math.max(10, this.timeoutSec) * 1000);
       try {
-        data = JSON.parse(text);
-      } catch {
-        throw new Error(`OpenAgentRelay returned non-JSON (HTTP ${res.status}): ${text.slice(0, 200)}`);
+        const res = await fetch(`${this.relayUrl}${apiPath}`, {
+          method,
+          headers,
+          body: reqBody,
+          signal: controller.signal,
+        });
+        const text = await res.text();
+        let data = {};
+        try {
+          data = JSON.parse(text);
+        } catch {
+          const nonJson = new Error(
+            `OpenAgentRelay returned non-JSON (HTTP ${res.status}): ${text.slice(0, 200)}`
+          );
+          nonJson.relayKind = "non-json";
+          nonJson.httpStatus = res.status;
+          throw nonJson;
+        }
+        if (res.status === 429 && attempt < maxAttempts) {
+          this.log(`Relay busy (429), retry ${attempt}/${maxAttempts - 1} in 5s`);
+          await new Promise((resolve) => setTimeout(resolve, 5000));
+          continue;
+        }
+        if (!res.ok) {
+          const msg = data.error?.message || text.slice(0, 200);
+          const httpErr = new Error(`OpenAgentRelay HTTP ${res.status}: ${msg}`);
+          httpErr.httpStatus = res.status;
+          throw httpErr;
+        }
+        return data;
+      } catch (err) {
+        if (err?.cause?.code === "ECONNREFUSED" && attempt < maxAttempts) {
+          this.log(`Relay connection refused, retry ${attempt}/${maxAttempts - 1} in 5s`);
+          await new Promise((resolve) => setTimeout(resolve, 5000));
+          continue;
+        }
+        // Slack 오류 답글의 디버깅 정보용으로 시도 횟수와 소요 시간을 붙인다.
+        if (err && typeof err === "object") {
+          err.attempts = attempt;
+          err.elapsedMs = Date.now() - startedAt;
+        }
+        throw err;
+      } finally {
+        clearTimeout(timer);
       }
-      if (!res.ok) {
-        const msg = data.error?.message || text.slice(0, 200);
-        throw new Error(`OpenAgentRelay HTTP ${res.status}: ${msg}`);
-      }
-      return data;
-    } finally {
-      clearTimeout(timer);
     }
   }
 
@@ -553,7 +655,10 @@ class SlackRelayBridge {
             this.log(`Proactive(on) REPLIED ${event.channel}:${event.ts}`);
           }
         } catch (err) {
-          this.log(`Proactive(${this.proactiveMode}) error: ${err.message}`);
+          this.log(
+            `Proactive(${this.proactiveMode}) error: ${classifyRelayError(err)}: ${err.message}` +
+              ` (attempts=${err.attempts ?? 1}, elapsedMs=${err.elapsedMs ?? "?"})`
+          );
         }
       });
     }
@@ -579,7 +684,13 @@ class SlackRelayBridge {
           const ids = (data.data || []).map((m) => `\`${m.id}\``);
           reply = ids.length > 0 ? `활성 에이전트: ${ids.join(", ")}` : "활성 에이전트가 없습니다.";
         } catch (err) {
-          reply = `모델 목록 조회 실패: ${err.message}`;
+          reply = formatRelayErrorReply({
+            model: "relay",
+            err,
+            stage: "모델 목록 조회",
+            relayUrl: this.relayUrl,
+            apiPath: "GET /v1/models",
+          });
         }
         await this.slackApi("chat.postMessage", {
           body: { channel: event.channel, thread_ts: threadTs, text: reply },
@@ -676,7 +787,13 @@ class SlackRelayBridge {
         answer = content ? (this.prefixModel ? `[${parsed.model}] ${content}` : content) : `(빈 응답)`;
       } catch (err) {
         this.log(`Relay error (model=${parsed.model}): ${err.message}`);
-        answer = `[${parsed.model}] 처리 중 오류: ${err.message}`;
+        answer = formatRelayErrorReply({
+          model: parsed.model,
+          err,
+          stage: "OpenAgentRelay 호출 (최종 에이전트 전달)",
+          relayUrl: this.relayUrl,
+          apiPath: "POST /v1/chat/completions",
+        });
       }
 
       for (const chunk of splitSlackMessage(answer)) {

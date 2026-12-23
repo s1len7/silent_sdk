@@ -31,12 +31,12 @@
       "source": "tools/slack-hermes"
     },
     {
-      "name": "Slack Cline Bridge",
+      "name": "Slack Relay Cline Bridge",
       "process": "node",
-      "match": "slack-cline\\bridge.mjs",
+      "match": "--profile cline",
       "port": 0,
-      "task": "Slack Cline Bridge",
-      "source": "tools/slack-cline"
+      "task": "Slack Relay Cline Bridge",
+      "source": "tools/slack-relay"
     },
     {
       "name": "Slack DuckChat Bridge",
@@ -49,7 +49,7 @@
     {
       "name": "Slack Relay Bridge",
       "process": "node",
-      "match": "slack-relay\\bridge.mjs",
+      "match": "slack-relay\\bridge.mjs\"",
       "port": 0,
       "task": "Slack Relay Bridge",
       "source": "tools/slack-relay"
@@ -67,10 +67,6 @@
     {
       "task": "SilentAgentAutoResumePoll",
       "name": "Agent Auto Resume Poll"
-    },
-    {
-      "task": "Slack Cline Compact",
-      "name": "Slack Cline Compact"
     },
     {
       "task": "Slack Hermes Compact",
@@ -105,16 +101,8 @@
       "reason": "1회성 권한 강등 실행 작업"
     },
     {
-      "task": "Slack Cline Compact",
-      "reason": "시간마다 1회 실행하는 정리 작업"
-    },
-    {
       "task": "Slack Hermes Compact",
       "reason": "시간마다 1회 실행하는 정리 작업"
-    },
-    {
-      "task": "Slack Cline",
-      "reason": "Slack Cline Bridge 항목이 같은 브리지를 감시함"
     },
     {
       "task": "Slack Hermes",

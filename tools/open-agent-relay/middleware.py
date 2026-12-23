@@ -399,6 +399,7 @@ def save_config(path, config):
                     {
                         "command": list(route.command),
                         "prompt_mode": route.prompt_mode,
+                        "output_format": route.output_format,
                     }
                     if route.adapter == "cli"
                     else {}
@@ -1498,8 +1499,28 @@ def _format_cli_prompt(messages):
     return "\n\n".join(lines)
 
 
+_SUBMISSION_META_PREFIX = "Submission recorded"
+
+
+def _strip_submission_meta(text: str) -> str:
+    """Cline submit_and_exit 메타 요약 접두사를 제거한다(내부용 표기)."""
+    stripped = text.strip()
+    if stripped.startswith(_SUBMISSION_META_PREFIX):
+        _, sep, rest = stripped.partition(":")
+        if sep and rest.strip():
+            return rest.strip()
+    return stripped
+
+
 def _extract_json_lines_text(raw: str) -> str:
-    """Extracts assistant text from JSON or NDJSON CLI output (e.g. Cline --json)."""
+    """Extracts assistant text from JSON or NDJSON CLI output (e.g. Cline --json).
+
+    Cline --json에서 최종 답변 본문은 agent_event의
+    content_end(contentType=text) 이벤트에 들어간다. done/run_result의
+    text는 submit_and_exit 메타 요약("Submission recorded ...")이라
+    최종 답변이 아니므로 본문이 있으면 쓰지 않는다(2026-12-23 실측).
+    """
+    content_texts = []
     chunks = []
     for line in raw.splitlines():
         stripped = line.strip()
@@ -1511,6 +1532,13 @@ def _extract_json_lines_text(raw: str) -> str:
             continue
         if not isinstance(obj, dict):
             continue
+        event = obj.get("event")
+        if obj.get("type") == "agent_event" and isinstance(event, dict):
+            if event.get("type") == "content_end" and event.get("contentType") == "text":
+                val = event.get("text")
+                if isinstance(val, str) and val.strip():
+                    content_texts.append(val.strip())
+            continue
         if obj.get("type") == "say" and obj.get("say") in {"text", "completion_result"}:
             val = obj.get("text")
             if isinstance(val, str) and val.strip():
@@ -1521,7 +1549,11 @@ def _extract_json_lines_text(raw: str) -> str:
             if isinstance(val, str) and val.strip():
                 chunks.append(val.strip())
                 break
-    return chunks[-1] if chunks else raw
+    if content_texts:
+        return content_texts[-1]
+    if chunks:
+        return _strip_submission_meta(chunks[-1])
+    return raw
 
 
 class GenericCliAdapter:
@@ -1632,6 +1664,12 @@ def create_server(config, adapters, usage_logger=None):
                 )
                 try:
                     request.sendall(response)
+                    # 요청 본문을 읽지 않고 닫으면 RST가 나가 클라이언트가
+                    # 429 대신 연결 오류(fetch failed)를 본다. 본문을 비우고 닫는다.
+                    request.shutdown(socket.SHUT_WR)
+                    request.settimeout(0.5)
+                    while request.recv(65536):
+                        pass
                 except OSError:
                     pass
                 self.shutdown_request(request)

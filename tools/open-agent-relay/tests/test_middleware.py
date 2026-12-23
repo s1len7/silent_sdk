@@ -1490,3 +1490,18 @@ class GenericCliAdapterTests(unittest.TestCase):
         base["models"]["bad"]["prompt_mode"] = "bogus"
         with self.assertRaises(ValueError):
             middleware._make_config(base, False)
+
+
+class ExtractJsonLinesTextTests(unittest.TestCase):
+    def test_cline_content_end_text_wins_over_submission_meta(self):
+        # 2026-12-23 실측: 최종 답변은 content_end(text), done/run_result는 메타 요약
+        ndjson = "\n".join([
+            json.dumps({"type": "agent_event", "event": {"type": "content_end", "contentType": "text", "text": "안녕하세요!"}}, ensure_ascii=False),
+            json.dumps({"type": "agent_event", "event": {"type": "done", "text": "Submission recorded (verified): 인사 요약"}}, ensure_ascii=False),
+            json.dumps({"type": "run_result", "text": "Submission recorded (verified): 인사 요약"}, ensure_ascii=False),
+        ])
+        self.assertEqual(middleware._extract_json_lines_text(ndjson), "안녕하세요!")
+
+    def test_submission_meta_prefix_stripped_when_no_content_text(self):
+        ndjson = json.dumps({"type": "run_result", "text": "Submission recorded (verified): 요약만 있음"}, ensure_ascii=False)
+        self.assertEqual(middleware._extract_json_lines_text(ndjson), "요약만 있음")

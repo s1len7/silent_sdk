@@ -27,6 +27,23 @@
       "working_directory": "../..",
       "enabled": false,
       "bridge_url": "http://127.0.0.1:7799"
+    },
+    "cline": {
+      "adapter": "cli",
+      "working_directory": "../..",
+      "enabled": false,
+      "command": [
+        "node",
+        "C:\\Users\\<user>\\AppData\\Roaming\\npm\\node_modules\\cline\\bin\\cline",
+        "--json",
+        "--auto-approve",
+        "true",
+        "--cwd",
+        "{cwd}",
+        "{prompt}"
+      ],
+      "prompt_mode": "arg",
+      "output_format": "json_lines_text"
     }
   }
 }
