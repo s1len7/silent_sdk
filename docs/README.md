@@ -40,6 +40,7 @@ flowchart LR
 - [agent-handoff-protocol.md](architecture/agent-handoff-protocol.md) — 작업 인계(Handoff) 규칙
 - [agent-scheduler.md](architecture/agent-scheduler.md) — 공통 스케줄러 설계
 - [agent-workspace-structure.md](architecture/agent-workspace-structure.md) — 워크스페이스 디렉터리 구조
+- [markdown-visual-cheatsheet.md](architecture/markdown-visual-cheatsheet.md) — GitHub Markdown 시각 문법(Mermaid·Alerts·접기·트리·외부 툴 한계) 치트시트
 - [agent-conversation-storage.md](architecture/agent-conversation-storage.md) — 대화 기록 저장 구조
 - [agents-md-how.md](agent-procedures/agents-md-how.md) — 루트 `AGENTS.md`의 how 상세 절차 원문
 - [agent-procedures/devices/](agent-procedures/devices/) — 장비별 `AGENTS.md`의 how 상세 절차 원문 (장비마다 파일 하나)
