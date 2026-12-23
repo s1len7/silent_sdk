@@ -161,6 +161,7 @@ $results += Invoke-Step 'bitwarden'     { & "$s\setup-bitwarden.ps1" }
 $results += Invoke-Step 'tailscale'    { & "$s\setup-tailscale.ps1" }
 $results += Invoke-Step 'tailremote'     { & "$s\setup-tailremote.ps1" }
 $results += Invoke-Step 'sunshine'       { & "$s\setup-sunshine.ps1" }
+$results += Invoke-Step 'sunshine-chrome-mobile' { & "$s\setup-sunshine-chrome-mobile.ps1" }
 $results += Invoke-Step 'proton-vpn'     { & "$s\setup-proton-vpn.ps1" }
 # Agents after Node.js, which the npm-based agents and add-ons need
 $results += Invoke-Step 'opencode'     { & "$g\setup-opencode.ps1" }

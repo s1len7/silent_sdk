@@ -1,4 +1,4 @@
-﻿# desktop
+# desktop
 
 - 기본 데스크탑 설정 자동화
 - 지원OS: Windows 11
@@ -281,11 +281,19 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
 
 ### Sunshine (폰 확장 모니터)
 
-- Setup: [scripts/setup-sunshine.ps1](scripts/setup-sunshine.ps1) (공식 GitHub 릴리스 Sunshine MSI와 Virtual Display Driver를 SHA-256 확인 후 설치. 가상 모니터를 `480×640` 세로 확장 화면으로 맞추고, Sunshine 캡처 대상을 가상 모니터로 고정하며, `stream_audio = disabled`로 소리는 PC에서만 나게 하고, 배경 업데이트 확인을 끄고, 방화벽 규칙을 LocalSubnet과 tailnet 범위로 좁히고)
-  - 다시 실행 시: Sunshine 실행 파일·서비스 자동 시작, 가상 모니터 장치·저해상도 모드(`1280×720`, `960×540`, `768×432`, `640×360`, `640×480`)·`480×640` 세로 모드, 캡처 대상·소리 끄기·업데이트 확인 끄기 설정, 방화벽 범위, 관리 포트 47990 수신이 모두 있으면 건너뜀. 일부만 있으면 빠진 부분만 처리
+- Setup: [scripts/setup-sunshine.ps1](scripts/setup-sunshine.ps1) (공식 GitHub 릴리스 Sunshine MSI와 Virtual Display Driver를 SHA-256 확인 후 설치. 가상 모니터를 `354×768` 세로 확장 화면으로 맞추고, Sunshine 캡처 대상을 가상 모니터로 고정하며, `stream_audio = disabled`로 소리는 PC에서만 나게 하고, 배경 업데이트 확인을 끄고, 방화벽 규칙을 LocalSubnet과 tailnet 범위로 좁히고)
+  - 다시 실행 시: Sunshine 실행 파일·서비스 자동 시작, 가상 모니터 장치·저해상도 모드(`1280×720`, `960×540`, `768×432`, `640×360`, `640×480`, `320×240`, `520×240`, `768×354`)·`354×768` 세로 모드, 캡처 대상·소리 끄기·업데이트 확인 끄기 설정, 방화벽 범위, 관리 포트 47990 수신이 모두 있으면 건너뜀. 일부만 있으면 빠진 부분만 처리
 - 이미 설치된 Sunshine은 업데이트하지 않고 설정만 보장함
 - 관리자 계정 생성과 폰 페어링은 `https://localhost:47990`에서 사용자가 함. 계정과 페어링 정보는 저장소에 넣지 않음
-- 폰 쪽은 Artemis에서 Auto Orientation과 Auto Invert Resolution을 켜고 해상도 `640×480`으로 세로 연결하면 `480×640` 화면이 됨
+- 폰 쪽은 Artemis에서 Auto Orientation과 Auto Invert Resolution을 켜고 해상도 `768×354`으로 세로 연결하면 `354×768` 화면이 됨
+
+
+#### Chrome 모바일 페이지
+
+- Setup: [scripts/setup-sunshine-chrome-mobile.ps1](scripts/setup-sunshine-chrome-mobile.ps1) (전용 프로필 `%LOCALAPPDATA%\ChromeMobileSunshine`와 바탕화면 `Chrome-Mobile-Sunshine` 바로가기를 만들고, 실행 옵션으로 Android 폰 user agent를 고정하며 창 크기를 `480×640`로 맞춤. 기존 Chrome 프로필은 건드리지 않음)
+  - 다시 실행 시: 전용 프로필 폴더가 있고 바로가기 대상·인자·작업 폴더가 모두 같으면 건너뜀. 일부만 있으면 빠진 부분만 다시 만듦. Chrome이 없으면 실패로 보고함
+- 실행: desktop 바탕화면 `Chrome-Mobile-Sunshine` 바로가기로 실행. 프로필 폴더만 먼저 만들고, Chrome 프로필 초기화는 첫 실행 때 됨
+- 한계: user agent 문자열만 모바일로 바뀜. Client Hints를 보는 사이트는 데스크톱 페이지를 줄 수 있음
 
 
 ### Proton VPN
