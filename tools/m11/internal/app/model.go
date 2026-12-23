@@ -30,6 +30,9 @@ const (
 	modalMove
 	modalRename
 	modalMkdir
+	modalSelectPattern
+	modalDeselectPattern
+	modalOverwrite
 )
 
 type agentDoneMsg struct {
@@ -41,6 +44,10 @@ type Model struct {
 	width       int
 	height      int
 	dir         string
+	history     []string
+	lastFind    byte
+	pendingDst  string
+	pendingMove bool
 	entries     []fs.Entry
 	cursor      int
 	scroll      int
@@ -75,7 +82,7 @@ func New(startDir string, cfg config.Config) (Model, error) {
 		height:      24,
 		dir:         startDir,
 		selected:    make(map[string]bool),
-		sortMode:    fs.SortName,
+		sortMode:    fs.SortNone,
 		showHidden:  cfg.ShowHidden,
 		drives:      drives,
 		driveLabels: labels,
@@ -93,6 +100,26 @@ func (m *Model) reload() error {
 	if err != nil {
 		return err
 	}
+	// 보관: silent님 의견안(드라이브를 목록 끝에 항목으로 붙여 커서·Enter 이동)은
+	// 원본 재구현으로 진입 불가능하게 두고 코드만 남긴다.
+	if false {
+		for _, d := range m.drives {
+			letter := strings.ToUpper(strings.TrimSuffix(strings.TrimSuffix(d, `\`), ":"))
+			if len(letter) > 1 {
+				letter = letter[:1]
+			}
+			label := m.driveLabels[d]
+			if label == "" {
+				label = d
+			}
+			entries = append(entries, fs.Entry{
+				Name:    "[-" + letter + "-] " + label,
+				Path:    d,
+				IsDir:   true,
+				IsDrive: true,
+			})
+		}
+	}
 	m.entries = entries
 	if m.cursor >= len(m.entries) {
 		m.cursor = len(m.entries) - 1
@@ -104,18 +131,47 @@ func (m *Model) reload() error {
 	return nil
 }
 
+// goTo는 직전 경로를 기록하고 새 경로로 이동한다.
+// 백스페이스로 드라이브 변경 전 경로까지 되돌아갈 수 있다.
+func (m *Model) goTo(dir string) error {
+	if dir == m.dir {
+		return nil
+	}
+	prev := m.dir
+	m.dir = dir
+	m.cursor = 0
+	m.scroll = 0
+	if err := m.reload(); err != nil {
+		m.dir = prev
+		_ = m.reload()
+		return err
+	}
+	m.history = append(m.history, prev)
+	return nil
+}
+
+func (m *Model) goBack() {
+	if len(m.history) > 0 {
+		prev := m.history[len(m.history)-1]
+		m.history = m.history[:len(m.history)-1]
+		m.dir = prev
+		m.cursor = 0
+		m.scroll = 0
+		_ = m.reload()
+		return
+	}
+	if parent := filepath.Dir(m.dir); parent != m.dir {
+		m.dir = parent
+		m.cursor = 0
+		m.scroll = 0
+		_ = m.reload()
+	}
+}
+
 func (m *Model) listRows() int {
 	maxRows := m.height - 6
 	if maxRows < 3 {
 		maxRows = 3
-	}
-	// 항목이 적으면 두 열에 균형 있게 나눠 빈 공간을 줄인다.
-	needed := (len(m.entries) + 1) / 2
-	if needed < maxRows {
-		if needed < 3 {
-			return 3
-		}
-		return needed
 	}
 	return maxRows
 }
@@ -146,7 +202,7 @@ func (m Model) targets() []string {
 			return out
 		}
 	}
-	if m.cursor >= 0 && m.cursor < len(m.entries) && !m.entries[m.cursor].IsUp {
+	if m.cursor >= 0 && m.cursor < len(m.entries) && !m.entries[m.cursor].IsUp && !m.entries[m.cursor].IsDrive {
 		return []string{m.entries[m.cursor].Path}
 	}
 	return nil
@@ -252,6 +308,19 @@ func (m Model) updateModal(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			return m, nil
 		}
 		switch kind {
+		case modalSelectPattern, modalDeselectPattern:
+			for _, e := range m.entries {
+				if e.IsUp || e.IsDrive {
+					continue
+				}
+				if ok, _ := filepath.Match(strings.ToLower(val), strings.ToLower(e.Name)); ok {
+					if kind == modalSelectPattern {
+						m.selected[e.Path] = true
+					} else {
+						delete(m.selected, e.Path)
+					}
+				}
+			}
 		case modalMkdir:
 			if err := fs.Mkdir(m.dir, val); err != nil {
 				m.statusMsg = fmt.Sprintf("Mkdir failed: %v", err)
@@ -259,7 +328,7 @@ func (m Model) updateModal(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 				m.statusMsg = "Created: " + val
 			}
 		case modalRename:
-			if e, ok := m.currentEntry(); ok && !e.IsUp {
+			if e, ok := m.currentEntry(); ok && !e.IsUp && !e.IsDrive {
 				if err := fs.Rename(e.Path, val); err != nil {
 					m.statusMsg = fmt.Sprintf("Rename failed: %v", err)
 				} else {
@@ -268,6 +337,11 @@ func (m Model) updateModal(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			}
 		case modalCopy:
 			dst := resolvePath(m.dir, val)
+			if m.needsOverwrite(dst) {
+				m.pendingDst, m.pendingMove = dst, false
+				m.setListModal(modalOverwrite, "Overwrite?", []string{"Overwrite", "All", "Skip_All", "Skip", "Rename", "Newer"}, nil)
+				return m, nil
+			}
 			for _, t := range m.targets() {
 				if err := fs.Copy(t, dst); err != nil {
 					m.statusMsg = fmt.Sprintf("Copy failed: %v", err)
@@ -279,6 +353,11 @@ func (m Model) updateModal(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			m.selected = make(map[string]bool)
 		case modalMove:
 			dst := resolvePath(m.dir, val)
+			if m.needsOverwrite(dst) {
+				m.pendingDst, m.pendingMove = dst, true
+				m.setListModal(modalOverwrite, "Overwrite?", []string{"Overwrite", "All", "Skip_All", "Skip", "Rename", "Newer"}, nil)
+				return m, nil
+			}
 			for _, t := range m.targets() {
 				if err := fs.Move(t, dst); err != nil {
 					m.statusMsg = fmt.Sprintf("Move failed: %v", err)
@@ -312,14 +391,17 @@ func (m Model) updateMain(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		for i, d := range m.drives {
 			if strings.HasPrefix(strings.ToUpper(d), string(msg.Runes[0])) {
 				m.driveIdx = i
-				m.dir = d
-				m.cursor = 0
-				m.scroll = 0
-				_ = m.reload()
+				_ = m.goTo(d)
 				m.ensureVisible()
 				return m, nil
 			}
 		}
+	}
+	// 영문자 빠른 찾기: 소문자는 해당 글자로 시작하는 항목으로 이동한다.
+	if len(msg.Runes) == 1 && msg.Runes[0] >= 'a' && msg.Runes[0] <= 'z' {
+		m.quickFind(byte(msg.Runes[0]), false)
+		m.ensureVisible()
+		return m, nil
 	}
 	rows := m.listRows()
 	action := keymap.Lookup(msg.String())
@@ -364,26 +446,17 @@ func (m Model) updateMain(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	case keymap.ActionEnter:
 		if e, ok := m.currentEntry(); ok {
 			if e.IsDir {
-				m.dir = e.Path
-				m.cursor = 0
-				m.scroll = 0
-				if err := m.reload(); err != nil {
+				if err := m.goTo(e.Path); err != nil {
 					m.statusMsg = fmt.Sprintf("Cannot open %s: %v", e.Path, err)
 				}
 			} else {
-				return m.openViewer(e)
+				return m.executeFile(e)
 			}
 		}
 	case keymap.ActionParentDir:
-		parent := filepath.Dir(m.dir)
-		if parent != m.dir {
-			m.dir = parent
-			m.cursor = 0
-			m.scroll = 0
-			_ = m.reload()
-		}
+		m.goBack()
 	case keymap.ActionToggleSelect:
-		if e, ok := m.currentEntry(); ok && !e.IsUp {
+		if e, ok := m.currentEntry(); ok && !e.IsUp && !e.IsDrive {
 			if m.selected[e.Path] {
 				delete(m.selected, e.Path)
 			} else {
@@ -398,14 +471,14 @@ func (m Model) updateMain(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			m.selected = make(map[string]bool)
 		} else {
 			for _, e := range m.entries {
-				if !e.IsUp {
+				if !e.IsUp && !e.IsDrive {
 					m.selected[e.Path] = true
 				}
 			}
 		}
 	case keymap.ActionInvertSelect:
 		for _, e := range m.entries {
-			if e.IsUp {
+			if e.IsUp || e.IsDrive {
 				continue
 			}
 			if m.selected[e.Path] {
@@ -464,24 +537,46 @@ func (m Model) updateMain(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	case keymap.ActionSortReverse:
 		m.sortReverse = !m.sortReverse
 		_ = m.reload()
+	case keymap.ActionSortColor:
+		m.sortMode = fs.SortColor
+		_ = m.reload()
+	case keymap.ActionSortExec:
+		m.sortMode = fs.SortExec
+		_ = m.reload()
+	case keymap.ActionSelectPattern:
+		m.modal = modalSelectPattern
+		m.modalTitle = "Select Pattern"
+		m.promptLabel = "Pattern (e.g. *.txt):"
+		m.promptInput = ""
+	case keymap.ActionDeselectPattern:
+		m.modal = modalDeselectPattern
+		m.modalTitle = "Deselect Pattern"
+		m.promptLabel = "Pattern (e.g. *.txt):"
+		m.promptInput = ""
+	case keymap.ActionSelectSameExt:
+		if e, ok := m.currentEntry(); ok && !e.IsDir {
+			for _, x := range m.entries {
+				if !x.IsDir && x.Ext() == e.Ext() {
+					m.selected[x.Path] = true
+				}
+			}
+		}
+	case keymap.ActionQuickFindNext:
+		if m.lastFind != 0 {
+			m.quickFind(m.lastFind, true)
+		}
 	case keymap.ActionToggleHidden:
 		m.showHidden = !m.showHidden
 		_ = m.reload()
 	case keymap.ActionDrivePrev:
 		if len(m.drives) > 0 {
 			m.driveIdx = (m.driveIdx - 1 + len(m.drives)) % len(m.drives)
-			m.dir = m.drives[m.driveIdx]
-			m.cursor = 0
-			m.scroll = 0
-			_ = m.reload()
+			m.statusMsg = "Drive " + m.drives[m.driveIdx]
 		}
 	case keymap.ActionDriveNext:
 		if len(m.drives) > 0 {
 			m.driveIdx = (m.driveIdx + 1) % len(m.drives)
-			m.dir = m.drives[m.driveIdx]
-			m.cursor = 0
-			m.scroll = 0
-			_ = m.reload()
+			m.statusMsg = "Drive " + m.drives[m.driveIdx]
 		}
 	case keymap.ActionRefresh:
 		_ = m.reload()
@@ -490,7 +585,7 @@ func (m Model) updateMain(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		m.modal = modalHelp
 		m.modalTitle = "m11 Help (Mdir III keys)"
 		m.modalBody = strings.Join([]string{
-			"Arrows / hjkl : Move    Enter : Open / View    BS : Parent",
+			"Arrows / hjkl : Move    Enter : Open / View    BS : Back",
 			"Space / Ins   : Tag     Alt-U : All/None       *  : Invert",
 			"Alt-C/M/D/R/K : Copy / Move / Delete / Rename / Mkdir",
 			"Alt-N/E/S/T/O : Sort Name/Ext/Size/Date/None   Alt-- : Rev",
@@ -519,6 +614,37 @@ func (m Model) updateMain(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	return m, nil
 }
 
+// executeFile은 원본처럼 Enter로 파일을 실행한다.
+func (m Model) executeFile(e fs.Entry) (tea.Model, tea.Cmd) {
+	var c *exec.Cmd
+	if runtime.GOOS == "windows" {
+		c = exec.Command("cmd.exe", "/c", "start", "", e.Path)
+	} else {
+		c = exec.Command("sh", "-c", "xdg-open \"$1\"", "sh", e.Path)
+	}
+	c.Dir = m.dir
+	return m, tea.ExecProcess(c, func(err error) tea.Msg {
+		return agentDoneMsg{err: err}
+	})
+}
+
+func (m *Model) quickFind(letter byte, next bool) {
+	m.lastFind = letter
+	start := 0
+	if next {
+		start = m.cursor + 1
+	}
+	for i := 0; i < len(m.entries); i++ {
+		idx := (start + i) % len(m.entries)
+		name := strings.ToLower(m.entries[idx].Name)
+		if len(name) > 0 && name[0] == letter {
+			m.cursor = idx
+			return
+		}
+	}
+}
+
+// 보관: 팝업 뷰어는 원본 재구현으로 진입 불가능하게 두고 코드만 남긴다.
 func (m Model) openViewer(e fs.Entry) (tea.Model, tea.Cmd) {
 	data, err := os.ReadFile(e.Path)
 	if err != nil {
@@ -544,9 +670,6 @@ func (m Model) runAgentSlot(action keymap.Action) (tea.Model, tea.Cmd) {
 	slot := m.cfg.Agents[idx]
 	cmdStr := strings.TrimSpace(slot.Command)
 	if cmdStr == "" {
-		if slot.Key == "f9" {
-			return m.openShell()
-		}
 		m.statusMsg = slot.Label + ": not configured"
 		return m, nil
 	}
@@ -575,6 +698,7 @@ func (m Model) runAgentSlot(action keymap.Action) (tea.Model, tea.Cmd) {
 	})
 }
 
+// 보관: F9 셸 실행은 원본 재구현으로 진입 불가능하게 두고 코드만 남긴다.
 func (m Model) openShell() (tea.Model, tea.Cmd) {
 	var c *exec.Cmd
 	if runtime.GOOS == "windows" {
@@ -621,6 +745,7 @@ func (m Model) View() string {
 		ShowModal:   m.modal != modalNone && m.modal != modalIntro,
 		ShowIntro:   m.modal == modalIntro,
 		ListRows:    m.listRows(),
+		ListCols:    2,
 		DriveLabels: m.driveLabels,
 	})
 }
@@ -629,20 +754,31 @@ func (m Model) View() string {
 func (m *Model) openMCD() {
 	var items, paths []string
 	for _, d := range m.drives {
-		items = append(items, "Drive "+d)
+		items = append(items, d)
 		paths = append(paths, d)
-	}
-	if parent := filepath.Dir(m.dir); parent != m.dir {
-		items = append(items, ".. (Parent)")
-		paths = append(paths, parent)
-	}
-	for _, e := range m.entries {
-		if e.IsDir && !e.IsUp {
-			items = append(items, e.Name+string(filepath.Separator))
-			paths = append(paths, e.Path)
-		}
+		m.appendTree(&items, &paths, d, 1, 2)
 	}
 	m.setListModal(modalMCD, "MCD - Directory Manager (F10)", items, paths)
+}
+
+// appendTree는 MCD 트리 표시용으로 하위 디렉토리를 들여써 나열한다.
+func (m *Model) appendTree(items, paths *[]string, dir string, depth, maxDepth int) {
+	if depth > maxDepth {
+		return
+	}
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return
+	}
+	for _, e := range entries {
+		if !e.IsDir() || strings.HasPrefix(e.Name(), ".") {
+			continue
+		}
+		p := filepath.Join(dir, e.Name())
+		*items = append(*items, strings.Repeat("  ", depth)+e.Name())
+		*paths = append(*paths, p)
+		m.appendTree(items, paths, p, depth+1, maxDepth)
+	}
 }
 
 // openQCD는 F11 QCD 드라이브 선택 모달을 연다.
@@ -691,12 +827,35 @@ func (m Model) selectListModal() (tea.Model, tea.Cmd) {
 	switch kind {
 	case modalMCD, modalQCD:
 		if idx >= 0 && idx < len(m.modalPaths) {
-			m.dir = m.modalPaths[idx]
-			m.cursor = 0
-			m.scroll = 0
-			if err := m.reload(); err != nil {
-				m.statusMsg = fmt.Sprintf("Cannot open %s: %v", m.dir, err)
+			if err := m.goTo(m.modalPaths[idx]); err != nil {
+				m.statusMsg = fmt.Sprintf("Cannot open %s: %v", m.modalPaths[idx], err)
 			}
+		}
+	case modalOverwrite:
+		dst := m.pendingDst
+		switch idx {
+		case 0, 1: // Overwrite, All
+			m.doCopyMove(dst)
+		case 4: // Rename
+			m.modal = modalRename
+			m.modalTitle = "Rename"
+			m.promptLabel = "New name:"
+			m.promptInput = ""
+		case 5: // Newer
+			for _, src := range m.targets() {
+				si, serr := os.Stat(src)
+				di, derr := os.Stat(filepath.Join(dst, filepath.Base(src)))
+				if serr == nil && (derr != nil || si.ModTime().After(di.ModTime())) {
+					if m.pendingMove {
+						_ = fs.Move(src, dst)
+					} else {
+						_ = fs.Copy(src, dst)
+					}
+				}
+			}
+			_ = m.reload()
+		default: // Skip, Skip_All
+			m.statusMsg = "Skipped"
 		}
 	case modalMenu:
 		switch idx {
@@ -728,4 +887,30 @@ func (m Model) selectListModal() (tea.Model, tea.Cmd) {
 	}
 	m.ensureVisible()
 	return m, nil
+}
+
+func (m Model) needsOverwrite(dst string) bool {
+	for _, src := range m.targets() {
+		if _, err := os.Stat(filepath.Join(dst, filepath.Base(src))); err == nil {
+			return true
+		}
+	}
+	return false
+}
+
+func (m *Model) doCopyMove(dst string) {
+	for _, src := range m.targets() {
+		var err error
+		if m.pendingMove {
+			err = fs.Move(src, dst)
+		} else {
+			err = fs.Copy(src, dst)
+		}
+		if err != nil {
+			m.statusMsg = fmt.Sprintf("Failed: %v", err)
+			break
+		}
+	}
+	m.selected = make(map[string]bool)
+	_ = m.reload()
 }

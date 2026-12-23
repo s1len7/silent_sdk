@@ -19,6 +19,8 @@ const (
 	SortExt
 	SortSize
 	SortDate
+	SortColor
+	SortExec
 )
 
 func (s SortMode) String() string {
@@ -31,6 +33,10 @@ func (s SortMode) String() string {
 		return "Size"
 	case SortDate:
 		return "Date"
+	case SortColor:
+		return "Color"
+	case SortExec:
+		return "Exec"
 	default:
 		return "None"
 	}
@@ -43,6 +49,7 @@ type Entry struct {
 	IsDir   bool
 	IsExec  bool
 	IsUp    bool
+	IsDrive bool
 	Size    int64
 	ModTime time.Time
 	Hidden  bool
@@ -142,6 +149,19 @@ func List(dir string, showHidden bool, mode SortMode, reverse bool) ([]Entry, er
 		case SortDate:
 			if !a.ModTime.Equal(b.ModTime) {
 				less = a.ModTime.Before(b.ModTime)
+			} else {
+				less = strings.ToLower(a.Name) < strings.ToLower(b.Name)
+			}
+		case SortColor:
+			ca, cb := colorRank(a), colorRank(b)
+			if ca != cb {
+				less = ca < cb
+			} else {
+				less = strings.ToLower(a.Name) < strings.ToLower(b.Name)
+			}
+		case SortExec:
+			if a.IsExec != b.IsExec {
+				less = a.IsExec
 			} else {
 				less = strings.ToLower(a.Name) < strings.ToLower(b.Name)
 			}
@@ -266,4 +286,21 @@ func Mkdir(parentDir, name string) error {
 		return fmt.Errorf("invalid directory name: %q", name)
 	}
 	return os.MkdirAll(filepath.Join(parentDir, name), 0o755)
+}
+
+// colorRank는 확장자별 색상 그룹 순서다. Alt-B 색깔순 정렬에 쓴다.
+func colorRank(e Entry) int {
+	if e.IsDir {
+		return 0
+	}
+	switch e.Ext() {
+	case "exe", "com":
+		return 1
+	case "bat", "cmd":
+		return 2
+	case "doc", "txt", "md", "hlp":
+		return 3
+	default:
+		return 4
+	}
 }

@@ -47,6 +47,12 @@ const (
 	ActionMCD
 	ActionQCD
 	ActionMenu
+	ActionSortColor
+	ActionSortExec
+	ActionSelectPattern
+	ActionDeselectPattern
+	ActionSelectSameExt
+	ActionQuickFindNext
 )
 
 // Lookup maps a Bubble Tea KeyMsg.String() value to a logical Action.
@@ -72,9 +78,9 @@ func Lookup(key string) Action {
 		return ActionEnd
 	case "enter":
 		return ActionEnter
-	case "backspace", "ctrl+h":
+	case "ctrl+backspace":
 		return ActionParentDir
-	case " ", "insert":
+	case " ":
 		return ActionToggleSelect
 	case "alt+u":
 		return ActionSelectAll
@@ -100,6 +106,18 @@ func Lookup(key string) Action {
 		return ActionSortDate
 	case "alt+o":
 		return ActionSortNone
+	case "alt+b":
+		return ActionSortColor
+	case "alt+q":
+		return ActionSortExec
+	case "+":
+		return ActionSelectPattern
+	case "-":
+		return ActionDeselectPattern
+	case "/":
+		return ActionSelectSameExt
+	case "ctrl+l":
+		return ActionQuickFindNext
 	case "alt+-":
 		return ActionSortReverse
 	case ".":

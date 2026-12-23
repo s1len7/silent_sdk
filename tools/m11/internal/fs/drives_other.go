@@ -15,3 +15,6 @@ func ListDrives() []string {
 
 // DriveLabel returns an empty label on non-Windows platforms.
 func DriveLabel(root string) string { return "" }
+
+// FreeBytes returns 0 on non-Windows platforms.
+func FreeBytes(dir string) int64 { return 0 }
