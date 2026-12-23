@@ -1,16 +1,16 @@
 ﻿# Starts unified OpenAgentRelay Slack Socket Mode bridge (slack-relay).
-# Optional -Profile <name> loads <NAME>_SLACK_BOT_TOKEN / <NAME>_SLACK_APP_TOKEN
-# and runs bridge.mjs with --profile <name> (e.g. .\run.ps1 -Profile cline).
+# Optional -BotProfile <name> loads <NAME>_SLACK_BOT_TOKEN / <NAME>_SLACK_APP_TOKEN
+# and runs bridge.mjs with --profile <name> (e.g. .\run.ps1 -BotProfile cline).
 # Secrets are loaded via env -> Bitwarden CLI (bw-session) -> silent_sdk .env.
 param(
-    [string]$Profile = 'RELAY'
+    [string]$BotProfile = 'RELAY'
 )
 $ErrorActionPreference = 'Stop'
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 $envFile = Join-Path $repoRoot '.env'
 . (Join-Path $repoRoot 'tools\bw-session\Get-SilentSecret.ps1')
 
-$profileClean = ($Profile.Trim())
+$profileClean = ($BotProfile.Trim())
 if (-not $profileClean) { $profileClean = 'RELAY' }
 $prefix = ($profileClean.ToUpper() -replace '[^A-Z0-9_]', '_')
 $botKey = "${prefix}_SLACK_BOT_TOKEN"
