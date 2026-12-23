@@ -7,7 +7,29 @@
 
 ---
 
-## 한눈에 보는 역할 & 체감 강점
+## 한눈에 보는 조직도 & 역할
+
+```mermaid
+flowchart TD
+    S["지시자 · 최종 승인<br/>silent"]
+
+    S --> M["팀장 · Muse_Bot<br/>실기기 최종 검증 · desktop 운용<br/>(Pickle 불가 시 기획·구현 대행)"]
+    S --> P["부팀장 · Pickle_Bot<br/>기획 · 설계 · 구현 · 문서 · 외부/음성"]
+
+    P -.->|구현·패치 전달| M
+    M -.->|실패 로그 전달| P
+
+    M --> W["실행·검증 계층 (desktop)"]
+    W --> C["Cline_Bot<br/>로컬 코드 (시한부)"]
+    W --> H["Hermes_Bot<br/>문서·규칙 정합성"]
+    W --> R["Relay (OpenAgentRelay)<br/>통합 CLI · API 풀"]
+
+    R --> J["Junie Lite<br/>1순위 · 학습 미사용"]
+    R --> K["Kilo / OpenCode / Freebuff<br/>2순위 폴백"]
+    R --> V["Vaaya / FreeLLMAPI<br/>OpenAI 호환 API"]
+
+    P --> E["상시 클라우드 참모<br/>Plug and AI (@AI) · DuckChat"]
+```
 
 | 에이전트 | 한 줄 정체성 | 진짜 Wow 포인트 (실전 기준) | 현재 핵심 제약 (AS-IS) |
 | --- | --- | --- | --- |
