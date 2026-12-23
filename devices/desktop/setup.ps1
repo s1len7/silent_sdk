@@ -108,6 +108,8 @@ try {
 
 . "$dir\devices\generic-windows\scripts\lib-log.ps1"
 $logDir = Start-SetupLog $dir 'desktop' $stamp $bootstrapLog
+# Flush any setup log bundle queued by an earlier failed run
+& "$dir\devices\generic-windows\scripts\send-setup-log.ps1" -RetryOnly
 
 # Setup steps: a failed step is logged and the next one still runs
 $s = "$dir\devices\desktop\scripts"
@@ -216,6 +218,14 @@ $results += Invoke-Step 'codyssey-claude'    { & "$s\setup-codyssey-claude.ps1" 
 Write-SetupSummary $results $logDir
 Stop-Transcript | Out-Null
 $failedCount = @($results | Where-Object Result -eq 'FAIL').Count
+if ($failedCount -gt 0) {
+    # Bundle, encrypt, queue and send the logs to the NAS receive-only HTTPS
+    # endpoint. Queued bundles retry on the next run until the NAS receipt
+    # echoes the bundle hash. The logon retry task is off by default.
+    # See docs/architecture/setup-log-reporting.md
+    $failedSteps = @($results | Where-Object Result -eq 'FAIL' | ForEach-Object { $_.Step }) -join ','
+    & "$g\send-setup-log.ps1" -LogDir $logDir -FailedSteps $failedSteps -Device 'desktop'
+}
 $exitCode = if ($failedCount) { 1 } else { 0 }
 # Under irm | iex, exit would close the window, so pause with Read-Host when
 # interactive and only return the exit code for non-interactive (automation) runs

@@ -15,6 +15,7 @@
 param(
     [string]$LogDir = '',
     [string]$FailedSteps = '',
+    [string]$Device = 'generic-windows',
     [switch]$RetryOnly,
     [switch]$EnableLogonRetryTask
 )
@@ -29,6 +30,7 @@ $script:PublicKeyModulus = '1lNA+kA4BaPBX2xTDs3SJh38gVwF+bcd0G6y6j6TJqualzCVEW99
 $script:QueueDir = Join-Path $env:LOCALAPPDATA 'silent-sdk\log-queue'
 $script:TaskName = 'silent-sdk-log-retry'
 $script:EnableLogonRetryTask = [bool]$EnableLogonRetryTask
+$script:Device = $Device
 
 function Protect-LogText([string]$Text) {
     $patterns = @(
@@ -85,7 +87,7 @@ function ConvertTo-LogBundle([string]$SourceDir, [string]$Failed) {
             [IO.File]::WriteAllText((Join-Path $stage $f.Name), (Protect-LogText $text))
         }
         $meta = [ordered]@{
-            device       = 'generic-windows'
+            device       = $script:Device
             host         = $env:COMPUTERNAME
             user         = $env:USERNAME
             local_ip     = Get-LocalIp
@@ -136,7 +138,7 @@ function ConvertTo-LogBundle([string]$SourceDir, [string]$Failed) {
             host     = $env:COMPUTERNAME
             user     = $env:USERNAME
             local_ip = $meta.local_ip
-            device   = 'generic-windows'
+            device   = $script:Device
             sha256  = Get-Sha256Hex $payloadBytes
             created = $meta.created
         }

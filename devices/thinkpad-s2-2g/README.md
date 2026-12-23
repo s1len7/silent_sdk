@@ -30,7 +30,7 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/thinkpad-s2
 - 저장소: 실행할 때마다 `~\silent_sdk`에 최신 버전을 받음 (Git이 없으면 먼저 설치, git clone이면 `git pull`, 아니면 새로 clone해서 폴더를 교체하고 `logs`와 `.env`는 유지)
 - 실패한 단계가 있어도 나머지 단계는 계속 진행하고, 끝에 단계별 결과(OK/SKIP/FAIL) 요약을 보여줌
 - 다시 실행: 같은 명령을 다시 실행하면 이미 설정된 단계는 SKIP하고, 실패했거나 안 된 단계만 다시 진행함 (단계별 확인 기준은 아래 각 기능의 "다시 실행 시" 참고)
-- 로그: `~\silent_sdk\logs\thinkpad-s2-2g-<시각>\` (`setup.log` 전체 실행 기록, `*-install.log` 설치 프로그램 로그)
+- 로그: `~\silent_sdk\logs\thinkpad-s2-2g-<시각>\` (`setup.log` 전체 실행 기록, `*-install.log` 설치 프로그램 로그). 실패한 단계가 있으면 로그 묶음(setup.log와 설치 로그, 비밀값 가리기 후 암호화)을 NAS 수신 전용 HTTPS 엔드포인트로 자동 전송해 디버깅에 씀 (공통 모듈 `devices/generic-windows/scripts/send-setup-log.ps1`). 전송이 안 되면 사용자 폴더 대기열(최대 10건, 7일)에 남고 다음 실행 때 재전송하며, 로그인 시 재전송 예약 작업은 기본으로 만들지 않음. 화면에 표시되는 접수 코드를 알려 주면 해당 로그를 골라 읽을 수 있음
 - 공통 스크립트(`desktop/scripts/`, `generic-windows/scripts/`)의 자세한 설명은 [desktop README](../desktop/README.md) 참고
 
 
