@@ -53,9 +53,7 @@ flowchart LR
 - [setup-log-format.md](architecture/setup-log-format.md) — 로그 포맷 통일안 초안 (보류/킵)
 - [infra-ddns.md](architecture/infra-ddns.md) — DDNS 역할 분담 및 관리 구조
 
-## 4. 진행 목록 및 과거 설계
+## 4. 진행 목록 및 관련 문서
 
 - [todo.md](todo.md) — 개선 작업 목록
-- [superpowers/specs/2026-11-22-agent-mcp-design.md](superpowers/specs/2026-11-22-agent-mcp-design.md) — 과거 MCP 설계 스펙
-- [superpowers/plans/2026-11-22-agent-mcp.md](superpowers/plans/2026-11-22-agent-mcp.md) — 과거 MCP 구현 계획
 - 관련 저장소 문서: [devices/desktop/README.md](../devices/desktop/README.md) · [tools/open-agent-relay/README.md](../tools/open-agent-relay/README.md)
