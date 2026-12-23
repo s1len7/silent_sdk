@@ -6,6 +6,8 @@ param(
     [string]$RepoRoot = ''
 )
 $ErrorActionPreference = 'Stop'
+[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+$OutputEncoding = [System.Text.Encoding]::UTF8
 if ($RepoRoot -and (Test-Path -LiteralPath $RepoRoot)) {
     $repoRoot = (Resolve-Path -LiteralPath $RepoRoot).Path
 } else {
@@ -34,6 +36,19 @@ if ($LASTEXITCODE -eq 0) {
     $newHead = (& git rev-parse --short HEAD).Trim()
     Write-Host "[silent_sdk][update-repository] Updated cleanly to $newHead." -ForegroundColor Green
     exit 0
+}
+
+$trackedDirty = (& git status --porcelain --untracked-files=no)
+if (-not $trackedDirty) {
+    Write-Host "[silent_sdk][update-repository] Trying safe automatic rebase (no tracked local edits) ..." -ForegroundColor Cyan
+    & git pull --rebase $Remote $Branch
+    if ($LASTEXITCODE -eq 0) {
+        $newHead = (& git rev-parse --short HEAD).Trim()
+        Write-Host "[silent_sdk][update-repository] Rebased cleanly onto $Remote/$Branch ($newHead)." -ForegroundColor Green
+        exit 0
+    }
+    Write-Host "[silent_sdk][update-repository] Automatic rebase hit a conflict; aborting safely ..." -ForegroundColor Yellow
+    & git rebase --abort | Out-Null
 }
 
 Write-Host ''
