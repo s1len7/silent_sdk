@@ -1,4 +1,4 @@
-# desktop
+﻿# desktop
 
 - 기본 데스크탑 설정 자동화
 - 지원OS: Windows 11
@@ -277,6 +277,15 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
   - 다시 실행 시: 설치돼 있고 호스트가 Ready이고 Direct Network가 켜져 있고 방화벽 규칙이 좁혀져 있고 자동 시작이 등록돼 있으면 건너뜀. 일부만 있으면 빠진 부분만 처리
 - 접속: Tailscale 주소는 `tailremote status`의 URL, 내부망 주소는 TailRemote 창에 표시되는 암호 포함 공유 URL 사용. 공유 URL은 다른 사람에게 주지 않음
 - 호스트는 화면 캡처를 위해 로그인 세션에서 실행돼야 함. 세션 0에서 뜬 인스턴스는 모듈이 로그인 세션에서 다시 띄움
+
+
+### Sunshine (폰 확장 모니터)
+
+- Setup: [scripts/setup-sunshine.ps1](scripts/setup-sunshine.ps1) (공식 GitHub 릴리스 Sunshine MSI와 Virtual Display Driver를 SHA-256 확인 후 설치. 가상 모니터를 `480×640` 세로 확장 화면으로 맞추고, Sunshine 캡처 대상을 가상 모니터로 고정하며, `stream_audio = disabled`로 소리는 PC에서만 나게 하고, 배경 업데이트 확인을 끄고, 방화벽 규칙을 LocalSubnet과 tailnet 범위로 좁히고)
+  - 다시 실행 시: Sunshine 실행 파일·서비스 자동 시작, 가상 모니터 장치·저해상도 모드(`1280×720`, `960×540`, `768×432`, `640×360`, `640×480`)·`480×640` 세로 모드, 캡처 대상·소리 끄기·업데이트 확인 끄기 설정, 방화벽 범위, 관리 포트 47990 수신이 모두 있으면 건너뜀. 일부만 있으면 빠진 부분만 처리
+- 이미 설치된 Sunshine은 업데이트하지 않고 설정만 보장함
+- 관리자 계정 생성과 폰 페어링은 `https://localhost:47990`에서 사용자가 함. 계정과 페어링 정보는 저장소에 넣지 않음
+- 폰 쪽은 Artemis에서 Auto Orientation과 Auto Invert Resolution을 켜고 해상도 `640×480`으로 세로 연결하면 `480×640` 화면이 됨
 
 
 ### Proton VPN

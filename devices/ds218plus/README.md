@@ -68,6 +68,17 @@ ssh silent-nas.local 'python3 - list' < devices/ds218plus/scripts/synoproj.py
 - Home Assistant와 함께 쓰는 서비스(음성 인식·합성, 음악, MQTT, ESPHome)는 home-assistant 프로젝트 하나에 서비스로 둠 (데이터는 `home-assistant/<서비스>/` 아래)
 
 
+### FreeLLM API
+
+- NAS에서 운영함. desktop 설치 기능은 삭제됨
+
+- Setup: Docker Compose 설치 (home-assistant 프로젝트 서비스, 포트 3001)
+  - Docker Desktop이 없으면 건너뜀 (setup-docker 먼저 실행)
+  - 저장소를 clone/update하고 `.env`에 `ENCRYPTION_KEY`를 생성 (값은 출력하지 않음)
+  - `docker compose up -d`로 컨테이너 실행 후 `http://localhost:3001/api/ping` 준비 대기
+  - 재실행 시: 이미 실행 중이면 건너뜀
+  - 설치 후 수동 작업: 첫 계정 생성, 프로바이더 키 추가, 통합 키 복사, `FREELLMAPI_API_KEY` 설정, `npx freellmapi setup-claude --url http://localhost:3001 --dry-run` 확인 후 적용
+
 ### WUD (이미지 새 버전 확인)
 
 - 프로젝트: [projects/wud/compose.yaml](projects/wud/compose.yaml) (What's Up Docker, 매일 05:00에 모든 컨테이너 이미지의 새 버전을 확인해 웹 화면에 표시, 자동 업데이트는 안 함)
