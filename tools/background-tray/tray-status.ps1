@@ -1,4 +1,4 @@
-# Tray indicator for background services started at logon.
+﻿# Tray indicator for background services started at logon.
 # Hybrid: WMI process events update immediately, polling verifies periodically.
 # Watched services and poll interval live in tray-config.json (pollSeconds,
 # 0 disables polling). The config is re-read on every refresh, so adding a
@@ -49,6 +49,27 @@ function Read-ServiceList {
             Task = [string]$_.task
         }
     })
+}
+
+function Get-PeriodicTaskInfo {
+    $cfg = Get-TrayConfig
+    $infos = @()
+    if ($null -eq $cfg -or $null -eq $cfg.periodicTasks) { return $infos }
+    foreach ($t in @($cfg.periodicTasks)) {
+        $name = [string]$t.task
+        $label = if ($t.name) { [string]$t.name } else { $name }
+        try {
+            $info = Get-ScheduledTaskInfo -TaskName $name -ErrorAction Stop
+            $last = $info.LastRunTime.ToString('MM-dd HH:mm')
+            $result = if ($info.LastTaskResult -eq 0) { 'ok' } else { "result $($info.LastTaskResult)" }
+            $next = if ($info.NextRunTime) { ", next $($info.NextRunTime.ToString('HH:mm'))" } else { '' }
+            $text = "$([char]::ConvertFromUtf32(0x1F550)) $label - last $last $result$next"
+        } catch {
+            $text = "$([char]::ConvertFromUtf32(0x1F550)) $label - task not found"
+        }
+        $infos += @{ Text = $text }
+    }
+    return $infos
 }
 
 function Test-Port([int]$port) {
@@ -123,6 +144,14 @@ function Sync-TrayIcon {
             $taskName = $info.Service.Task
             $item.Add_Click({ Start-ScheduledTask -TaskName $taskName; Start-Sleep 3; Sync-TrayIcon }.GetNewClosure())
         } else {
+            $item.Enabled = $false
+        }
+    }
+    $periodic = Get-PeriodicTaskInfo
+    if (@($periodic).Count -gt 0) {
+        $menu.Items.Add('-') | Out-Null
+        foreach ($p in $periodic) {
+            $item = $menu.Items.Add($p.Text)
             $item.Enabled = $false
         }
     }
