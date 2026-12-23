@@ -6,6 +6,7 @@
 CLI·HTTP 에이전트를 호출합니다. 전용 봇이 필요한 에이전트는 프로필로
 같은 브리지를 하나 더 띄웁니다. 현재 프로필은 Cline 전용 봇
 `@Cline_Bot`(`--profile cline`, 기본 모델 `cline` 고정)입니다.
+Hermes는 Relay 모델로 등록돼 `@Relay /hermes <질문>`으로 호출할 수 있습니다. 다만 `@Hermes_Bot` 전용 프로필(`--profile hermes`)은 가동하지 않으며, Slack 멘션은 기존 Hermes gateway가 받습니다. gateway를 유지하기로 했으므로 전용 프로필은 가동하지 않습니다.
 
 ```text
 Slack (#main-hub)
@@ -82,7 +83,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools/slack-relay/run.ps1 -B
   (트레이 감시 `tools/background-tray/tray-config.json`의 포트와 일치)
 - `token`: 임의로 생성해 이 파일에만 둡니다. 브리지는 `run.ps1`이
   이 파일에서 토큰과 URL을 읽으므로 볼트에 따로 넣지 않아도 됩니다.
-- `models`: `junie`, `kilo`, `freebuff`, `cline` 네 개를
+- `models`: `junie`, `kilo`, `freebuff`, `cline`, `hermes` 다섯 개를
   `enabled: true`로 켭니다. `cline` 명령 경로
   (`$HOME\AppData\Roaming\npm\node_modules\cline\bin\cline`)가 실제
   설치 위치와 같은지 확인하십시오.
