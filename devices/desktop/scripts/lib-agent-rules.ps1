@@ -25,6 +25,8 @@ $script:AgentRulesSharedSkills = @('oss-review', 'openclaw-ops', 'free-model-che
 $script:AgentRulesMarker = '.silent-sdk-managed'
 $script:AgentRulesStart = '<!-- silent_sdk:rules:start -->'
 $script:AgentRulesEnd = '<!-- silent_sdk:rules:end -->'
+$script:AgentRulesClaudeHome = if ($env:CLAUDE_CONFIG_DIR) { $env:CLAUDE_CONFIG_DIR } else { "$HOME\.claude" }
+$script:AgentRulesClaudeDir = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..\..\.claude'))
 $script:AgentRulesHermesHome = if ($env:HERMES_HOME) { $env:HERMES_HOME } else { "$env:LOCALAPPDATA\hermes" }
 
 # Name: the key the setup script passes to Invoke-AgentRules. Home: the agent's config folder
@@ -33,8 +35,9 @@ $script:AgentRulesHermesHome = if ($env:HERMES_HOME) { $env:HERMES_HOME } else {
 # Config: optional opencode.json-style config whose "instructions" array must list the rules.
 # Skills: optional skills folder that gets the shared skills (only for agents that cannot read the repo skills).
 # Links: optional personal skills folder that gets a junction to every repo skill (Claude Code).
+# FolderLinks: optional array of repo subfolder names (under .claude\) to junction into Home (e.g. commands, agents).
 $script:AgentRulesTable = @{
-    'Claude Code'     = @{ Name = 'Claude Code'; Home = "$HOME\.claude"; File = "$HOME\.claude\CLAUDE.md"; Import = $true; Links = "$HOME\.claude\skills" }
+    'Claude Code'     = @{ Name = 'Claude Code'; Home = $script:AgentRulesClaudeHome; File = "$script:AgentRulesClaudeHome\CLAUDE.md"; Import = $true; Links = "$script:AgentRulesClaudeHome\skills"; FolderLinks = @('commands', 'agents') }
     'OpenCode'        = @{ Name = 'OpenCode'; Home = "$env:USERPROFILE\.config\opencode"; File = "$env:USERPROFILE\.config\opencode\AGENTS.md"; Import = $false; Config = "$env:USERPROFILE\.config\opencode\opencode.json" }
     'Kilo'            = @{ Name = 'Kilo'; Home = "$HOME\.config\kilo"; File = "$HOME\.config\kilo\AGENTS.md"; Import = $false }
     'OpenClaw'        = @{ Name = 'OpenClaw'; Home = "$HOME\.openclaw"; File = "$HOME\.openclaw\workspace\AGENTS.md"; Import = $false; Skills = "$HOME\.openclaw\skills" }
@@ -51,10 +54,16 @@ $script:AgentRulesTable = @{
     'Devin CLI'       = @{ Name = 'Devin CLI'; Home = "$env:APPDATA\devin"; File = "$env:APPDATA\devin\AGENTS.md"; Import = $false }
     # Grok Build CLI reads global rules from ~/.grok/AGENTS.md
     'Grok Build CLI'  = @{ Name = 'Grok Build CLI'; Home = "$HOME\.grok"; File = "$HOME\.grok\AGENTS.md"; Import = $false }
+    # Junie CLI stores config under ~/.junie/
+    'Junie CLI'       = @{ Name = 'Junie CLI'; Home = "$HOME\.junie"; File = "$HOME\.junie\AGENTS.md"; Import = $false }
 }
 
 function Get-AgentRulesBlock($agent) {
-    $reference = if ($agent.Import) { "@$script:AgentRulesPath" } else {
+    $reference = if ($agent.Import) {
+        # Claude Code stops parsing @path at the first unescaped space
+        $escapedPath = $script:AgentRulesPath -replace ' ', '\ '
+        "@$escapedPath"
+    } else {
         "Read and follow ``$script:AgentRulesPath`` before starting any task."
     }
     "$script:AgentRulesStart`n## silent_sdk rules`n`nShared rules for every AI agent on this PC:`n`n$reference`n$script:AgentRulesEnd"
@@ -62,8 +71,8 @@ function Get-AgentRulesBlock($agent) {
 
 # Parsed JSON config, or $null when missing; throws on invalid JSON so a user config is never overwritten
 function Read-AgentRulesJson($path) {
-    if (-not (Test-Path $path)) { return $null }
-    $text = [IO.File]::ReadAllText($path)
+    if (-not (Test-Path -LiteralPath $path)) { return $null }
+    $text = [IO.File]::ReadAllText($path, [Text.Encoding]::UTF8)
     if (-not $text.Trim()) { return $null }
     try { $text | ConvertFrom-Json } catch { throw "Invalid JSON in $path, fix or remove it: $($_.Exception.Message)" }
 }
@@ -187,7 +196,7 @@ function Invoke-AgentRules([string]$Name) {
     # Instruction file: replace the marked block in place, or append it once (a block from before
     # markers existed has no marks, so it stays and the marked block is added below it)
     $block = Get-AgentRulesBlock $agent
-    $existing = if (Test-Path $agent.File) { [IO.File]::ReadAllText($agent.File) } else { '' }
+    $existing = if (Test-Path -LiteralPath $agent.File) { [IO.File]::ReadAllText($agent.File, [Text.Encoding]::UTF8) } else { '' }
     $start = $existing.IndexOf($script:AgentRulesStart, [StringComparison]::Ordinal)
     $end = $existing.IndexOf($script:AgentRulesEnd, [StringComparison]::Ordinal)
     if ($start -ge 0 -and $end -gt $start) {
@@ -265,6 +274,26 @@ function Invoke-AgentRules([string]$Name) {
         New-Item -ItemType Directory -Force $agent.Links | Out-Null
         New-Item -ItemType Junction -Path $link -Target (Join-Path $script:AgentRulesSkillsSource $skill) | Out-Null
         Write-Host "$Name`: linked skill $skill in $($agent.Links)"
+        $changed = $true
+    }
+
+    # Optional repo folder junctions (e.g. .claude\commands, .claude\agents -> agent Home)
+    foreach ($folderName in @($agent.FolderLinks | Where-Object { $_ })) {
+        $sourceDir = Join-Path $script:AgentRulesClaudeDir $folderName
+        if (-not (Test-Path -LiteralPath $sourceDir)) { continue }
+        $link = Join-Path $agent.Home $folderName
+        $existing = Get-Item -LiteralPath $link -Force -ErrorAction SilentlyContinue
+        if ($existing) {
+            if ($existing.LinkType -ne 'Junction') {
+                Write-Warning "$Name`: $link is a real folder, left as is. Move its contents to $sourceDir and remove it to link."
+                continue
+            }
+            if (@($existing.Target) -contains $sourceDir) { continue }
+            $existing.Delete()
+        }
+        New-Item -ItemType Directory -Force -Path $agent.Home | Out-Null
+        New-Item -ItemType Junction -Path $link -Target $sourceDir | Out-Null
+        Write-Host "$Name`: linked folder $link to $sourceDir"
         $changed = $true
     }
 
