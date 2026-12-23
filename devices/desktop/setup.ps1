@@ -215,6 +215,7 @@ $results += Invoke-Step 'win-codexbar' { & "$s\setup-win-codexbar.ps1" }
 $results += Invoke-Step 'slack-hermes' { & "$s\setup-slack-hermes.ps1" }
 $results += Invoke-Step 'background-tray' { & "$s\setup-background-tray.ps1" }
 $results += Invoke-Step 'happy-cli' { & "$s\setup-happy-cli.ps1" }
+$results += Invoke-Step 'vaaya-cli' { & "$s\setup-vaaya-cli.ps1" }
 # Model connection last
 # $results += Invoke-Step 'codyssey-proxy'     { & "$s\setup-codyssey-proxy.ps1" }
 # After the proxy: point Claude Code directly at the Codyssey API (overrides the proxy settings)
