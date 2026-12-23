@@ -4,8 +4,11 @@
 개별 에이전트마다 `slack-<에이전트>` 브리지를 복제하지 않고, 기본 봇
 `@Relay`의 `/<모델명> <질문>`으로 `OpenAgentRelay`에 등록된 모든
 CLI·HTTP 에이전트를 호출합니다. 전용 봇이 필요한 에이전트는 프로필로
-같은 브리지를 하나 더 띄웁니다. 현재 프로필은 Cline 전용 봇
+붙입니다. 현재 프로필은 Cline 전용 봇
 `@Cline_Bot`(`--profile cline`, 기본 모델 `cline` 고정)입니다.
+다중 봇 모드(`--profiles relay,cline`)에서는 한 프로세스가 여러 봇
+토큰을 받아 프로필별로 라우팅합니다. 봇 이름과 기본 모델은 설정값
+(`<프로필>_DEFAULT_MODEL` 등)으로 둡니다.
 Hermes는 Relay 모델로 등록돼 `@Relay /hermes <질문>`으로 호출할 수 있습니다. 다만 `@Hermes_Bot` 전용 프로필(`--profile hermes`)은 가동하지 않으며, Slack 멘션은 기존 Hermes gateway가 받습니다. gateway를 유지하기로 했으므로 전용 프로필은 가동하지 않습니다.
 
 ```text
@@ -37,6 +40,9 @@ Slack (#main-hub)
 | `RELAY_DEFAULT_MODEL` | - | 슬래시 모델명 없이 멘션할 때 사용할 기본 모델 (전용 프로필은 프로필 이름이 기본 모델) |
 | `RELAY_PREFIX_MODEL` | `true` | 응답 앞에 `[모델명]` 표시 여부 (전용 프로필은 표시하지 않음) |
 | `RELAY_TIMEOUT_SEC` | `300` | 요청 타임아웃(초) |
+| `RELAY_PROFILES` | - | 다중 봇 모드 프로필 목록 (예: `relay,cline`). `--profiles` 인자가 우선 |
+| `<프로필>_DEFAULT_MODEL` | 프로필 이름 | 전용 봇 기본 모델 (예: `CLINE_DEFAULT_MODEL`). 공통 `RELAY_DEFAULT_MODEL`은 기본 봇 전용 |
+| `<프로필>_PREFIX_MODEL` | `false` | 전용 봇 응답 앞 `[모델명]` 표시 여부 |
 
 ## 실행 및 테스트
 
@@ -49,6 +55,9 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools/slack-relay/run.ps1
 
 # Cline 전용 봇 기동
 powershell -NoProfile -ExecutionPolicy Bypass -File tools/slack-relay/run.ps1 -BotProfile cline
+
+# 다중 봇 모드: 한 프로세스로 기본 봇과 Cline 전용 봇 동시 기동
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/slack-relay/run.ps1 -BotProfiles 'relay,cline'
 ```
 
 상시 가동은 로그 래퍼를 예약 작업으로 띄웁니다. 래퍼는 저장소 루트에서
