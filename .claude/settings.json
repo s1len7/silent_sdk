@@ -6,6 +6,7 @@
   "language": "korean",
   "theme": "auto",
   "env": {
+    "CLAUDE_CODE_AUTO_MODE_SERVER": "0",
     "DISABLE_TELEMETRY": "1",
     "DISABLE_ERROR_REPORTING": "1"
   },
