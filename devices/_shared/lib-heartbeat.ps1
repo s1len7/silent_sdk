@@ -53,11 +53,12 @@ function Expand-ArchiveWithHeartbeat {
     Write-Host "Extracting $label..."
     $sw = [Diagnostics.Stopwatch]::StartNew()
     $forceFlag = [bool]$Force
+    $destPath = $DestinationPath
     $job = Start-Job -ScriptBlock {
         if ($using:forceFlag) {
-            Expand-Archive -LiteralPath $using:LiteralPath -DestinationPath $using:DestinationPath -Force
+            Expand-Archive -LiteralPath $using:LiteralPath -DestinationPath $using:destPath -Force
         } else {
-            Expand-Archive -LiteralPath $using:LiteralPath -DestinationPath $using:DestinationPath
+            Expand-Archive -LiteralPath $using:LiteralPath -DestinationPath $using:destPath
         }
     }
 
