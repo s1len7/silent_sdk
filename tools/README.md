@@ -14,6 +14,7 @@
 | [decrypt-log](decrypt-log/) | 셋업 실패 로그 묶음을 NAS에서 복호화합니다 |
 | [doctor](doctor/) | 저장소 문서와 구조가 규칙과 어긋난 곳을 읽기 전용으로 검사합니다 |
 | [gmail-ci-cleanup](gmail-ci-cleanup/) | Gmail의 오래된 silent_sdk CI 실패 알림을 휴지통으로 보내는 Apps Script입니다 |
+| [headless-agent](headless-agent/) | Junie, Cline 같은 에이전트를 자식 콘솔 창 없이 예약 작업으로 등록합니다 |
 | [m11](m11/) | Mdir III 감성의 터미널 파일 관리자입니다 |
 | [open-agent-relay](open-agent-relay/) | 여러 CLI 에이전트를 OpenAI 호환 HTTP로 묶는 릴레이입니다 |
 | [slack-common](slack-common/) | Slack 브리지들이 함께 쓰는 공통 스크립트입니다 |

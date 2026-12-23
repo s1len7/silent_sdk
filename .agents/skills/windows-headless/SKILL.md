@@ -14,6 +14,7 @@ description: 장비 작업(특히 Windows)을 사용자 화면·키보드 포커
 3. 백그라운드 실행은 `conhost.exe --headless`로만 할 것
 4. `-WindowStyle Hidden`만으로는 부족함. 기본 터미널이 Windows Terminal이면 숨김으로 띄워도 창이 생김. `Start-Process`로 콘솔을 띄우는 코드, 예약 작업 액션이 powershell을 직접 가리키는 코드, `CREATE_NEW_CONSOLE`은 `.githooks/check-headless.sh`가 커밋과 CI에서 막음. 의도된 예외는 해당 줄이나 바로 윗줄에 `headless-ok: <이유>` 주석으로 표시할 것
 5. `.bat`/`.cmd`에서 백그라운드 콘솔 프로그램을 분리 실행할 때는 `start "" conhost.exe --headless ...` 형식을 사용함 (`start` 바로 뒤 실행 대상이 `conhost(.exe) --headless`일 때만 `check-headless.sh` 패턴 5가 통과시킴. `start /b`는 배치 창 종료 시 자식이 함께 죽을 수 있음)
+6. 에이전트(Junie, Cline 등 도구 실행마다 자식 프로세스를 만드는 프로그램)는 부모만 `conhost.exe --headless`로 숨겨서는 부족함. 자식 콘솔이 대화형 세션(세션 1)에 창으로 떴다 사라짐. 예약 작업 주체를 `LogonType S4U`로 두어 세션 0에서 실행할 것. 등록은 `tools/headless-agent/register-agent-task.ps1`을 쓰고, 기존 작업은 `Set-ScheduledTask -Principal (New-ScheduledTaskPrincipal -UserId $env:USERNAME -LogonType S4U -RunLevel Limited)`로 바꿀 것. 로그인처럼 화면 입력이 필요한 작업은 예외로 대화형 세션을 유지할 것
 
 ## 상시 서비스·트레이 감시 등록
 
