@@ -110,7 +110,7 @@ export function extractRunResultText(ndjsonOutput) {
 
 export function replaceUserMentions(text, resolveName) {
   if (!text) return "";
-  return String(text).replace(/<@([A-Z0-9_]+)>/g, (_, uid) => `@${resolveName(uid)}`);
+  return String(text).replace(/<@([A-Z0-9]+)>/g, (_, uid) => `@${resolveName(uid)}`);
 }
 
 export function buildClinePrompt({
@@ -186,6 +186,27 @@ export function splitSlackMessage(text, maxLen = 3900) {
   }
   if (rest) chunks.push(rest);
   return chunks;
+}
+
+// Windows 명령줄 길이 제한(약 32767자)에 걸리지 않게 프롬프트를 줄인다.
+// 앞부분의 지시와 뒷부분의 현재 요청을 남기고 중간 맥락만 생략한다.
+export function truncatePromptForArg(prompt, maxLen = 24000) {
+  const str = String(prompt || "");
+  // Node가 인자를 인용할 때 큰따옴표와 역슬래시가 늘어나므로 그만큼 여유를 둔다.
+  const escapedLen = (s) =>
+    s.length + (s.match(/["\\]/g) || []).length;
+  if (escapedLen(str) <= maxLen) return str;
+  const marker = "\n[... older Slack context omitted ...]\n";
+  const headLen = Math.min(4000, Math.floor(maxLen / 4));
+  let tailLen = Math.max(0, maxLen - headLen - marker.length);
+  let trimmed =
+    str.slice(0, headLen) + marker + str.slice(str.length - tailLen);
+  while (escapedLen(trimmed) > maxLen && tailLen > 0) {
+    tailLen = Math.max(0, tailLen - Math.ceil((escapedLen(trimmed) - maxLen) / 2));
+    trimmed =
+      str.slice(0, headLen) + marker + str.slice(str.length - tailLen);
+  }
+  return trimmed;
 }
 
 class SlackBridge {
@@ -324,66 +345,58 @@ class SlackBridge {
       if (this.timeoutSec > 0) {
         args.push("--timeout", String(this.timeoutSec));
       }
+      // Windows의 Cline 바이너리는 pipe와 파일 fd 모두 piped stdin으로
+      // 인식하지 못해 JSON 모드가 프롬프트 없음으로 종료한다(2026-12-23 실측).
+      // 그래서 프롬프트를 위치 인자로 넘긴다. shell을 거치면 Slack 본문이
+      // 명령으로 해석될 수 있어 shell fallback은 두지 않는다.
+      args.push(truncatePromptForArg(prompt));
       const isWin = process.platform === "win32";
       let cmd = "cline";
       let cmdArgs = args;
-      let useShell = false;
 
       if (isWin) {
         const clineBin = this.resolveWindowsClineBin();
-        if (clineBin) {
-          cmd = process.execPath;
-          cmdArgs = [clineBin, ...args];
-        } else {
-          this.log("Warning: Windows cline bin not found; falling back to cline.cmd via shell");
-          cmd = "cline.cmd";
-          cmdArgs = args;
-          useShell = true;
+        if (!clineBin) {
+          reject(
+            new Error(
+              "cline bin not found under APPDATA npm; refusing shell fallback for prompt argument"
+            )
+          );
+          return;
         }
+        cmd = process.execPath;
+        cmdArgs = [clineBin, ...args];
       }
 
       const child = spawn(cmd, cmdArgs, {
         cwd: this.repoRoot,
-        shell: useShell,
+        shell: false,
         windowsHide: true,
-        stdio: ["pipe", "pipe", "pipe"],
+        stdio: ["ignore", "pipe", "pipe"],
       });
 
       let stdout = "";
       let stderr = "";
-      let settled = false;
-      const killTimer =
-        this.timeoutSec > 0
-          ? setTimeout(() => {
-              if (settled) return;
-              settled = true;
-              try {
-                child.kill();
-              } catch {}
-              reject(new Error(`cline bridge watchdog timed out after ${this.timeoutSec + 30}s`));
-            }, (this.timeoutSec + 30) * 1000)
-          : null;
-
-      const clearWatchdog = () => {
-        if (killTimer) clearTimeout(killTimer);
-      };
-
       child.stdout.on("data", (chunk) => {
         stdout += chunk.toString("utf8");
       });
       child.stderr.on("data", (chunk) => {
         stderr += chunk.toString("utf8");
       });
+      let watchdog = null;
+      if (Number.isFinite(this.timeoutSec) && this.timeoutSec > 0) {
+        watchdog = setTimeout(
+          () => child.kill(),
+          (this.timeoutSec + 60) * 1000
+        );
+        watchdog.unref?.();
+      }
       child.on("error", (err) => {
-        if (settled) return;
-        settled = true;
-        clearWatchdog();
+        if (watchdog) clearTimeout(watchdog);
         reject(err);
       });
       child.on("close", (code) => {
-        if (settled) return;
-        settled = true;
-        clearWatchdog();
+        if (watchdog) clearTimeout(watchdog);
         const text = extractRunResultText(stdout);
         if (text) {
           resolve(text);
@@ -396,16 +409,6 @@ class SlackBridge {
         );
       });
 
-      child.stdin.on("error", (err) => {
-        this.log(`cline stdin error: ${err.message}`);
-      });
-      if (child.stdin && !child.stdin.destroyed && child.stdin.writable) {
-        try {
-          child.stdin.end(prompt, "utf8");
-        } catch (err) {
-          this.log(`cline stdin end failed: ${err.message}`);
-        }
-      }
     });
   }
 
@@ -449,11 +452,11 @@ class SlackBridge {
       if (event.user) uids.add(event.user);
       for (const m of [...channelMessages, ...threadMessages]) {
         if (m.user) uids.add(m.user);
-        for (const match of String(m.text || "").matchAll(/<@([A-Z0-9_]+)>/g)) {
+        for (const match of String(m.text || "").matchAll(/<@([A-Z0-9]+)>/g)) {
           uids.add(match[1]);
         }
       }
-      for (const match of String(event.text || "").matchAll(/<@([A-Z0-9_]+)>/g)) {
+      for (const match of String(event.text || "").matchAll(/<@([A-Z0-9]+)>/g)) {
         uids.add(match[1]);
       }
       await Promise.all([...uids].map((u) => this.resolveUserName(u)));
@@ -687,11 +690,15 @@ function main() {
       fileEnv.CLINE_BRIDGE_THREAD_LIMIT ||
       30
   );
-  const timeoutSec = Number(
+  const timeoutSecRaw = Number(
     process.env.CLINE_BRIDGE_TIMEOUT_SEC ||
       fileEnv.CLINE_BRIDGE_TIMEOUT_SEC ||
       300
   );
+  const timeoutSec =
+    Number.isFinite(timeoutSecRaw) && timeoutSecRaw > 0
+      ? timeoutSecRaw
+      : 300;
 
   const { overrideUsers, channelSpec } = resolveAllowedUsersConfig({
     env: process.env,
