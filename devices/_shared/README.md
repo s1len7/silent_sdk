@@ -1,0 +1,14 @@
+# devices/_shared
+
+여러 장비의 설치·운영 스크립트가 공통으로 참조하는 공용 라이브러리와 훅 폴더다.
+
+## 주요 파일
+
+| 파일 | 역할 |
+| --- | --- |
+| `lib.sh` | Linux/macOS 셸 스크립트 공용 함수 |
+| `run_modules.sh` | 장비 모듈 순차 실행기 |
+| `send_setup_log.sh` | 셋업 실패 로그 전송 유틸리티 |
+| `lib-heartbeat.ps1` | Windows 예약 작업·하트비트 공용 함수 |
+| `lib-path-verify.ps1` | Windows 경로 검증 공용 함수 |
+| `hooks/` | 공용 훅 스크립트 |
