@@ -80,12 +80,11 @@ func List(dir string, showHidden bool, mode SortMode, reverse bool) ([]Entry, er
 	var entries []Entry
 	parent := filepath.Dir(dir)
 	if parent != dir {
-		entries = append(entries, Entry{
-			Name:  "..",
-			Path:  parent,
-			IsDir: true,
-			IsUp:  true,
-		})
+		up := Entry{Name: "..", Path: parent, IsDir: true, IsUp: true}
+		if info, err := os.Stat(parent); err == nil {
+			up.ModTime = info.ModTime()
+		}
+		entries = append(entries, up)
 	}
 
 	for _, item := range items {

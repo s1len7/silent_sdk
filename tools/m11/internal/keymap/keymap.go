@@ -44,6 +44,9 @@ const (
 	ActionAgentF7
 	ActionAgentF8
 	ActionAgentF9
+	ActionMCD
+	ActionQCD
+	ActionMenu
 )
 
 // Lookup maps a Bubble Tea KeyMsg.String() value to a logical Action.
@@ -123,6 +126,12 @@ func Lookup(key string) Action {
 		return ActionAgentF8
 	case "f9":
 		return ActionAgentF9
+	case "f10":
+		return ActionMCD
+	case "f11":
+		return ActionQCD
+	case "f12":
+		return ActionMenu
 	case "ctrl+r":
 		return ActionRefresh
 	case "esc":
