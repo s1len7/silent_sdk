@@ -1,0 +1,61 @@
+# 에이전트별 무료 사용량 한도·재충전(리셋) 시간 정리
+
+- **기준일**: 2026-12-23 (KST)
+- **목적**: 각 에이전트의 무료 티어 소진 후 언제 다시 쓸 수 있는지(KST 기준)를 한곳에 정리해, 자동화·폴링·폴백(fallback) 설계에 활용한다.
+- **주의**: 무료 프로모션·한도는 제공사 정책에 따라 예고 없이 바뀔 수 있다. 공식 문서에 명시되지 않은 항목은 **미공개 / 미확인**으로 표기한다.
+
+---
+
+## 1. 한눈에 보기 (KST 기준)
+
+| 에이전트 | 무료 한도 기준 | 리셋(재충전) 주기·시각 (KST) | 스코프 | 확인·조회 방법 | 상태/출처 |
+| --- | --- | --- | --- | --- | --- |
+| **Pickle** | 일일 사용량 한도 (정확 수치 비공개) | **매일 04:00 KST** (고정) | 계정 | 앱 `My Pickle → 일일 사용량 한도` (리셋 시 혼자 깨어나지 않으며, 04:00 이후 스케줄/5분 폴링으로 재개) | 앱 공식 매뉴얼 |
+| **Cline CLI** (무료 모델) | 모델별 일일 무료 한도 (예: `cline-free/*`) | 에러 본문 카운트다운 기준 (`Try again in 23h 59m` 형태, **첫 소진/롤링 또는 일일 기준**) — **고정 KST 시각 공식 미공개** | 계정·모델별 | 429 에러 메시지의 `Try again in ...` 확인 | [Cline Free Models](https://docs.cline.bot/getting-started/free-models), [errors.test.ts](https://github.com/cline/cline/blob/main/sdk/packages/llms/src/providers/errors.test.ts) |
+| **DuckChat (`duck.ai`)** | 일일 사용량 (메시지 수 비공개, 모델별 가중) | **매일 09:00 KST** (`00:00 UTC`)* | 계정 / IP | 무료 플랜은 게이지 미제공 (초과 시 안내 문구 확인) | [Duck.ai Usage Limits](https://duckduckgo.com/duckduckgo-help-pages/duckai/usage-limits) |
+| **OpenCode (Zen 무료)** | 동적 일일 한도 (용량에 따라 변동, 비공개) | **매일 09:00 KST** (`00:00 UTC`) 추정·일부 IP/버전별 상이 (공식 단일 시각 미공개) | **IP + 일자** (무료 모델 공유) | v2.6.3+ CLI 에러 메시지(`Resets at ...`) 또는 [opencode.ai/console](https://opencode.ai/console) | [opencode#52894](https://github.com/anomalyco/opencode/issues/52894), [opencode#55816](https://github.com/anomalyco/opencode/issues/55816), [opencode#60991](https://github.com/anomalyco/opencode/issues/60991) |
+| **Kilo (`:free` / `kilo-auto/free`)** | **시간당 200요청** | **매시 정각 (UTC 매시간 리셋)** — 단, 실제 429에 `Retry-After` 없음 | 로그인 시 계정 / 익명 시 IP (구버전은 IP) | 429 응답 확인 후 최소 프로브 재시도 (대시보드 반영 10~20분 지연) | [Kilo Usage & Billing](https://kilo.ai/docs/gateway/usage-and-billing), [kilocode#15465](https://github.com/Kilo-Org/kilocode/issues/15465) |
+| **Kiro CLI** | **월 50 크레딧** (무료 영구 티어) | **매월 1일** (캘린더 월 단위, 이월 없음) | 계정 | Kiro 구독 대시보드 (5분 간격 갱신) | [Kiro Pricing](https://kiro.dev/pricing/), [Kiro Billing](https://kiro.dev/docs/billing/) |
+| **Antigravity CLI (`agy`)** | 주간 한도 (수치 비공개, 작업량 비례) | **계정별 첫 사용 시점부터 7일** (고정 요일·시각 없음) | 계정·모델 그룹 (`Gemini` / `Claude+GPT`) | `agy -p "/usage"` 또는 `--output-format json` (`reset_time` UTC 출력) | [Antigravity Plans](https://antigravity.google/docs/plans/) |
+| **Gemini CLI** | 무료 API 키 기준 **일 250요청 / 분 10요청** (Flash 전용)† | **태평양 자정** (`17:00 KST` 표준시 / `16:00 KST` 서머타임) | Google Cloud 프로젝트별 | `/stats model` 또는 429의 `Access resets at` | [Gemini CLI Quotas](https://google-gemini.github.io/gemini-cli/docs/quota-and-pricing.html) |
+| **Devin (Desktop / CLI)** | 일일 + 주간 소량 쿼터 (수치 비공개) | 캘린더 날짜 기준 **일일 + 주간** (정확한 KST 시각 미공개) | 계정 | Devin Desktop 사용량 미터 / `Settings > Plans` | [Devin Desktop Quotas](https://docs.devin.ai/desktop/accounts/quota), [Self-Serve Plans](https://docs.devin.ai/admin/billing/self-serve) |
+| **Junie Lite** | "실질적 무제한" (수치 비공개, 모델 자체 용량 한도) | **정기 카운트다운/리셋 없음** (상위 모델 용량 한도 도달 시 일시 중단, 폴백 없음) | JetBrains 계정 (API 키 로그인 제외) | `/model` 확인 — 오류 발생 시 일시 대기 | [Junie Lite Docs](https://junie.jetbrains.com/docs/junie-lite.html) |
+
+\* **Duck.ai 비고**: 공식 문서에 `00:00 UTC`(주간은 일요일 `00:00 UTC`)가 명시된 것은 구독자(Plus/Pro) 기준이며, 무료 플랜은 정확한 리셋 시각을 별도로 보장하지 않는다.  
+† **Gemini CLI 비고**: 2026-06-18부로 개인 Google 계정 무료 티어(일 1,000요청)와 AI Pro/Ultra 지원이 **Antigravity CLI**로 이관됐다. 무료 API 키 경로(일 250요청, Flash 전용)만 문서표에 남아 있으며, 공식 공지는 유료 키만 보장한다.
+
+---
+
+## 2. 자체 무료 한도 없음 / 업스트림 종속 에이전트
+
+아래 에이전트는 CLI/봇 자체에 독립된 일일 무료 리셋 시각이 없고, **연결된 API 키·업스트림 제공사** 한도를 그대로 따른다.
+
+- **Claude Code**: 순정 구독(Anthropic OAuth) 미사용 시 `FreeLLMAPI` / `Codyssey` 등 업스트림 한도를 따름 (`tools/claude-switch/`).
+- **FreeLLMAPI**: 자체 한도가 아니라 뒤에 물린 무료 제공사(Gemini, Groq, OpenRouter 등)별 리셋 시각을 각각 따름.
+- **OpenClaw / Hermes Agent / Codex**: 설정된 프로바이더(BYOK / 구독) 한도를 따름.
+- **Meta `Muse_Bot` / `Plug and AI`**: 공식 무료 리셋 시각 **미확인** (봇 환경·플랫폼 자체 정책).
+
+---
+
+## 3. 리셋 유형별 자동화·폴백 메모
+
+1. **고정 시각형** (`Pickle` 04:00 KST, `Duck.ai` 09:00 KST, `Gemini API` 17:00/16:00 KST, `Kilo` 매시 정각)
+   - 소진 시 **다음 리셋 직후(예: +5분)** 예약 실행이나 폴링으로 작업을 자동 재개하기 좋다.
+2. **계정별 시계/카운트다운형** (`Cline`, `Antigravity`, `OpenCode`)
+   - 고정 시각을 하드코딩하면 오차가 크다.
+   - `Cline`: 에러 본문의 `Try again in Xh Ym` 파싱
+   - `Antigravity`: `agy -p "/usage" --output-format json`의 `reset_time` 읽기
+   - `OpenCode`: v2.6.3+ 에러 메시지 `Resets at ...` 읽기
+3. **장기/용량형** (`Kiro` 월간, `Junie Lite` 용량형)
+   - `Kiro` 무료 50크레딧은 월초까지 못 기다리므로 일반 작업용보다는 필요할 때만 아껴 쓴다.
+   - `Junie Lite`는 평시 기본 일꾼으로 적합하나, 모델 용량 포화 시 폴백 없이 멈추므로 `OpenAgentRelay`의 `fallback_models` 체인과 묶어 두는 것이 안전하다.
+4. **핵심 주의 (`Pickle` 공통)**
+   - 어떤 에이전트도 리셋 시각이 됐다고 스스로 깨어나지 않는다. 재개가 필요한 작업은 **외부 스케줄러·폴링**이 리셋 이후에 한 번 더 깨워 줘야 한다.
+
+---
+
+## 4. 미확인 / 추가 확인 필요 항목
+
+- **Cline**: Cline의 Replit 합류 공지에 따라 신규 가입 마감 및 크레딧/`ClinePass`는 **2027-01-15까지** 동작 예정(무료 모델 정책 변동 가능).
+- **Junie Lite**: 2026-10-02 블로그 각주에는 `2026-12-31` 종료 문구가 있었으나, 2026-12-21 공식 문서에는 만료 없는 상시 무료 티어로 표기되어 있어 연말 이후 재확인 필요.
+- **Devin Free / OpenCode Zen**: 정확한 KST 리셋 시각·수치는 공식 문서에 비공개이므로 실제 소진 시 에러 본문을 `docs/architecture/`에 추후 기록 권장.
