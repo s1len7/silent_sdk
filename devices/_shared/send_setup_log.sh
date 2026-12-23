@@ -1,0 +1,263 @@
+#!/usr/bin/env bash
+# 실패한 셋업 로그를 NAS 수신 전용 HTTPS 엔드포인트로 보냄
+# 설계: docs/architecture/setup-log-reporting.md
+# - 묶음: setup.log + *-install.log(비밀값 가림) + meta.json을 zip으로 압축,
+#   AES-256-CBC 암호화, 키는 NAS 공개키(RSA OAEP-SHA256)로 감쌈
+# - 형식 SILENTSDK-LOG-3: 머리글, 감싼 키, IV, 암호문, HMAC-SHA256 태그
+#   (MAC 키 SHA256(aesKey || 'silent-sdk-log-mac-v3'), 태그는 머리글+IV+암호문)
+# - 암호화한 묶음은 대기열에 먼저 저장하고, NAS 접수 응답의 해시가
+#   일치할 때만 지움. 즉시 3회 재시도, 다음 셋업 실행 때 다시 보냄
+# - 사용법: send_setup_log.sh --retry-only
+#           send_setup_log.sh --log-dir <폴더> --device <장비> --failed <쉼표 목록>
+set -uo pipefail
+
+log_url='https://s1l3n7.synology.me:6873/api/log'
+# 쓰기 전용 토큰: 로그 제출만 가능하고 읽어 올 수는 없음
+log_token='zdXTcDCuZ09cDs_NmJ9pOsVRXL7NE8Wf'
+public_key_pem='-----BEGIN PUBLIC KEY-----
+MIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEA1lNA+kA4BaPBX2xTDs3SJh38gVwF+bcd
+0G6y6j6TJqualzCVEW9954is/Wh/EysmyEIM8FGbEYf+NpDVZGPat2x1TUJkDQ+SOnaZQixmhEE4
+5bvcCg6aQbKz07bb4VCpeDPKtjTinRRS3LMYTL0O+eOpzB82JznmqUum4+slDZWTIv77wecNQbRZ
+MxcDzXI8CfyY+Xd80nXXIhI5s+HLtMPUQxTlcCN6MTErDdcmOCGpscvc7Rdgie8h/rB0/MG0nPeD
+Q30PmuJTaL5lO/cZxUqzfYO017RD8qyL1QIgQA0Z4SQ3mDQM9qFudXdI3IFiMNwX8A26ChZsnTGB
+YP0BoUSIWqEbXcfEPgpp8+q6fVuS212jY7kxe+rb6Igpl8Y7sjsnlj7cdR2n1ZVHc97MVe1U8nym
+3N20D1iJmc3gB2Fc1ZCAVKvXDg0GtR9suMuzZrXGu319yGGOycpuA033hnuHKXAaymS7ifetDumB
+G3blKDpbXv54AmsDimRRm1DnAgMBAAE=
+-----END PUBLIC KEY-----'
+queue_dir="${SILENT_SDK_LOG_QUEUE:-${XDG_DATA_HOME:-$HOME/.local/share}/silent-sdk/log-queue}"
+
+hex_to_bin() {
+    local hex="$1" i
+    for ((i = 0; i < ${#hex}; i += 2)); do
+        printf "\\$(printf '%03o' "0x${hex:i:2}")"
+    done
+}
+
+json_escape() {
+    printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g'
+}
+
+receipt_code() {
+    local chars='ABCDEFGHJKLMNPQRSTUVWXYZ23456789' out='' i n
+    for i in $(seq 1 8); do
+        n=$(od -An -N1 -tu1 /dev/urandom | tr -d ' ')
+        out="$out${chars:$((n % ${#chars})):1}"
+    done
+    printf '%s' "$out"
+}
+
+sha256_hex() {
+    if command -v sha256sum >/dev/null; then sha256sum "$1" | cut -d' ' -f1
+    else shasum -a 256 "$1" | cut -d' ' -f1; fi
+}
+
+local_ip() {
+    local ip=''
+    if command -v ip >/dev/null; then
+        ip=$(ip route get 1.1.1.1 2>/dev/null | sed -n 's/.*src \([0-9.]*\).*/\1/p' | head -1)
+    fi
+    if [[ -z "$ip" ]] && command -v ipconfig >/dev/null; then
+        ip=$(ipconfig getifaddr en0 2>/dev/null || true)
+    fi
+    if [[ -z "$ip" ]]; then
+        ip=$(hostname -I 2>/dev/null | awk '{print $1}')
+    fi
+    printf '%s' "$ip"
+}
+
+redact() {
+    sed -E \
+        -e 's/((token|password|passwd|secret|api[_-]?key|authorization)[[:space:]]*[:=][[:space:]]*)[^[:space:]]+/\1<redacted>/Ig' \
+        -e 's/(bearer[[:space:]]+)[^[:space:]]+/\1<redacted>/Ig' \
+        -e 's/(ghp_|github_pat_|gho_|sk-|AKIA)[A-Za-z0-9_-]{8,}/<redacted>/g' \
+        "$1"
+}
+
+make_bundle() {
+    local log_dir="$1" device="$2" failed="$3"
+    local code stage zip plain aes_key iv wrapped cipher mac_key mac payload
+    code=$(receipt_code)
+    stage=$(mktemp -d)
+    local files=() f
+    [[ -f "$log_dir/setup.log" ]] && files+=("$log_dir/setup.log")
+    for f in "$log_dir"/*-install.log; do [[ -f "$f" ]] && files+=("$f"); done
+    local names=''
+    for f in "${files[@]:-}"; do
+        [[ -n "$f" ]] || continue
+        redact "$f" > "$stage/$(basename "$f")"
+        names="$names\"$(basename "$f")\","
+    done
+    local host user ip created failed_json=''
+    host=$(hostname); user="${SUDO_USER:-${USER:-$(id -un)}}"; ip=$(local_ip)
+    created=$(date +%Y-%m-%dT%H:%M:%S%z)
+    created="${created:0:22}:${created:22:2}"
+    local IFS=','
+    for f in $failed; do [[ -n "$f" ]] && failed_json="$failed_json\"$(json_escape "$f")\","; done
+    unset IFS
+    cat > "$stage/meta.json" <<EOF
+{"device":"$(json_escape "$device")","host":"$(json_escape "$host")","user":"$(json_escape "$user")","local_ip":"$ip","receipt":"$code","failed_steps":[${failed_json%,}],"created":"$created","files":[${names%,}]}
+EOF
+    zip="$stage/bundle.zip"
+    if command -v python3 >/dev/null; then
+        python3 - "$stage" "$zip" <<'PYEOF'
+import os, sys, zipfile
+stage, out = sys.argv[1], sys.argv[2]
+with zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED) as z:
+    for name in sorted(os.listdir(stage)):
+        if name != 'bundle.zip':
+            z.write(os.path.join(stage, name), name)
+PYEOF
+    elif command -v zip >/dev/null; then
+        (cd "$stage" && zip -q bundle.zip ./*)
+    else
+        echo "Setup log send skipped: no zip or python3 to bundle logs." >&2
+        rm -rf "$stage"; return 1
+    fi
+    # 본문이 base64라 5MB 서버 상한보다 충분히 작게 유지
+    if [[ $(wc -c < "$zip") -gt 3774873 && -f "$log_dir/setup.log" ]]; then
+        rm -f "$stage"/*.log
+        tail -c 2097152 "$log_dir/setup.log" > "$stage/tail.log"
+        redact "$stage/tail.log" > "$stage/setup.log"; rm -f "$stage/tail.log" "$zip"
+        if command -v python3 >/dev/null; then
+            python3 - "$stage" "$zip" <<'PYEOF'
+import os, sys, zipfile
+stage, out = sys.argv[1], sys.argv[2]
+with zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED) as z:
+    for name in sorted(os.listdir(stage)):
+        if name != 'bundle.zip':
+            z.write(os.path.join(stage, name), name)
+PYEOF
+        else
+            (cd "$stage" && zip -q bundle.zip ./*)
+        fi
+    fi
+    aes_key=$(openssl rand -hex 32); iv=$(openssl rand -hex 16)
+    cipher=$(openssl enc -aes-256-cbc -K "$aes_key" -iv "$iv" -in "$zip" | openssl base64 -A)
+    local pub="$stage/pub.pem"
+    if [[ -n "${SILENT_SDK_LOG_PUBKEY_FILE:-}" ]]; then
+        cp "$SILENT_SDK_LOG_PUBKEY_FILE" "$pub"
+    else
+        printf '%s\n' "$public_key_pem" > "$pub"
+    fi
+    hex_to_bin "$aes_key" > "$stage/key.bin"
+    wrapped=$(openssl pkeyutl -encrypt -pubin -inkey "$pub" \
+        -pkeyopt rsa_padding_mode:oaep -pkeyopt rsa_oaep_md:sha256 \
+        -pkeyopt rsa_mgf1_md:sha256 -in "$stage/key.bin" | openssl base64 -A)
+    { cat "$stage/key.bin"; printf 'silent-sdk-log-mac-v3'; } > "$stage/macmat.bin"
+    mac_key=$(openssl dgst -sha256 -r "$stage/macmat.bin" | cut -d' ' -f1)
+    { printf 'SILENTSDK-LOG-3'; hex_to_bin "$iv"
+      printf '%s' "$cipher" | openssl base64 -d -A; } > "$stage/macdata.bin"
+    mac=$(openssl dgst -sha256 -mac HMAC -macopt "hexkey:$mac_key" -r "$stage/macdata.bin" | cut -d' ' -f1)
+    payload=$(printf 'SILENTSDK-LOG-3\n%s\n%s\n%s\n%s' "$wrapped" \
+        "$(hex_to_bin "$iv" | openssl base64 -A)" "$cipher" \
+        "$(hex_to_bin "$mac" | openssl base64 -A)")
+    mkdir -p "$queue_dir"
+    printf '%s' "$payload" > "$queue_dir/$code.enc"
+    cat > "$queue_dir/$code.json" <<EOF
+{"receipt":"$code","host":"$(json_escape "$host")","user":"$(json_escape "$user")","local_ip":"$ip","device":"$(json_escape "$device")","sha256":"$(sha256_hex "$queue_dir/$code.enc")","created":"$created"}
+EOF
+    rm -rf "$stage"
+    printf '%s' "$code"
+}
+
+json_field() {
+    sed -n "s/.*\"$2\":\"\([^\"]*\)\".*/\1/p" "$1" | head -1
+}
+
+send_one() {
+    local info="$1" code sha resp status
+    code=$(json_field "$info" receipt); sha=$(json_field "$info" sha256)
+    [[ -f "$queue_dir/$code.enc" ]] || { rm -f "$info"; return 0; }
+    resp=$(mktemp)
+    status=$(curl -s -m 30 -o "$resp" -w '%{http_code}' -X POST \
+        -H "X-Log-Token: $log_token" \
+        -H "X-Log-Sha256: $sha" \
+        -H "X-Log-Code: $code" \
+        -H "X-Log-Host: $(json_field "$info" host)" \
+        -H "X-Log-Device: $(json_field "$info" device)" \
+        -H "X-Log-User: $(json_field "$info" user)" \
+        -H "X-Log-Local-Ip: $(json_field "$info" local_ip)" \
+        --data-binary "@$queue_dir/$code.enc" "$log_url") || status='000'
+    local ok=1
+    if [[ "$status" == 200 ]] && grep -q "\"sha256\": *\"$sha\"" "$resp" \
+        && grep -q "\"receipt\": *\"$code\"" "$resp"; then
+        rm -f "$queue_dir/$code.enc" "$info"; ok=0
+    fi
+    rm -f "$resp"
+    return $ok
+}
+
+limit_queue() {
+    # 대기열 상한 10건, 보관 7일
+    find "$queue_dir" -name '*.json' -mtime +7 -print0 2>/dev/null |
+    while IFS= read -r -d '' f; do
+        echo "Setup log queue: dropped expired bundle $(basename "$f" .json)"
+        rm -f "$f" "$queue_dir/$(basename "$f" .json).enc"
+    done
+    local count
+    count=$(find "$queue_dir" -name '*.json' 2>/dev/null | wc -l)
+    while [[ "$count" -gt 10 ]]; do
+        local oldest
+        oldest=$(ls -tr "$queue_dir"/*.json 2>/dev/null | head -1)
+        [[ -n "$oldest" ]] || break
+        echo "Setup log queue: dropped oldest bundle $(basename "$oldest" .json) (cap 10)"
+        rm -f "$oldest" "$queue_dir/$(basename "$oldest" .json).enc"
+        count=$((count - 1))
+    done
+}
+
+send_queue() {
+    mkdir -p "$queue_dir"
+    # 동시 실행 경합 방지: mkdir 잠금
+    local lock="$queue_dir/.lock" tries=0
+    until mkdir "$lock" 2>/dev/null; do
+        tries=$((tries + 1)); [[ $tries -ge 30 ]] && return 0; sleep 1
+    done
+    trap 'rmdir "$lock" 2>/dev/null' EXIT
+    limit_queue
+    local attempt info sent=''
+    for attempt in 1 2 3; do
+        local pending=("$queue_dir"/*.json)
+        [[ -e "${pending[0]}" ]] || break
+        for info in "${pending[@]}"; do
+            if send_one "$info"; then sent="$sent $(basename "$info" .json)"; fi
+        done
+        pending=("$queue_dir"/*.json)
+        [[ -e "${pending[0]}" ]] || break
+        [[ $attempt -lt 3 ]] && sleep $((5 * attempt))
+    done
+    rmdir "$lock" 2>/dev/null; trap - EXIT
+    printf '%s' "$sent"
+}
+
+main() {
+    local log_dir='' device='generic-ubuntu' failed='' retry_only=0
+    while [[ $# -gt 0 ]]; do
+        case "$1" in
+            --retry-only) retry_only=1; shift ;;
+            --log-dir) log_dir="$2"; shift 2 ;;
+            --device) device="$2"; shift 2 ;;
+            --failed) failed="$2"; shift 2 ;;
+            *) shift ;;
+        esac
+    done
+    if [[ $retry_only -eq 0 && -n "$log_dir" ]]; then
+        local code sent
+        code=$(make_bundle "$log_dir" "$device" "$failed") || return 0
+        if [[ -n "${SILENT_SDK_LOG_NO_SEND:-}" ]]; then
+            echo "Setup log queued for retry. Receipt code: $code"; return 0
+        fi
+        sent=$(send_queue)
+        if [[ " $sent " == *" $code "* ]]; then
+            echo "Setup log sent for debugging. Receipt code: $code"
+        else
+            echo "Setup log queued for retry. Receipt code: $code"
+        fi
+    else
+        local sent code
+        sent=$(send_queue)
+        for code in $sent; do echo "Queued setup log sent. Receipt code: $code"; done
+    fi
+}
+
+main "$@" || echo "Setup log send failed." >&2
