@@ -101,6 +101,8 @@ if [ $# -eq 0 ]; then
         sh .githooks/check-shellcheck.sh $staged_sh || fail=1
     fi
     sh .githooks/check-setup-registration.sh || fail=1
+    # 새로 추가된 디렉터리에 README.md가 없으면 커밋을 막는다.
+    sh .githooks/check-dir-readme.sh || fail=1
     # 안전 검사 차단 보고 문서에 what·why가 있는지 검사한다.
     staged_md=$(git diff --cached --name-only --diff-filter=ACM -- '*.md')
     if [ -n "$staged_md" ]; then
