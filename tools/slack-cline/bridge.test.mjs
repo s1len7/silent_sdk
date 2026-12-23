@@ -8,6 +8,7 @@ import {
   extractRunResultText,
   buildClinePrompt,
   splitSlackMessage,
+  truncatePromptForArg,
 } from "./bridge.mjs";
 
 test("parseDotEnv parses quoted and unquoted keys", () => {
@@ -176,4 +177,22 @@ test("shouldHandleSlackEvent filters by allowedUsers when provided", () => {
     ),
     true
   );
+});
+
+test("truncatePromptForArg keeps short prompts and trims middle of long ones", () => {
+  assert.equal(truncatePromptForArg("hello"), "hello");
+  const long = "H".repeat(5000) + "M".repeat(30000) + "CURRENT_REQUEST";
+  const trimmed = truncatePromptForArg(long, 24000);
+  assert.ok(trimmed.length <= 24000);
+  assert.ok(trimmed.startsWith("H".repeat(4000)));
+  assert.ok(trimmed.endsWith("CURRENT_REQUEST"));
+  assert.match(trimmed, /older Slack context omitted/);
+});
+
+test("truncatePromptForArg accounts for quote escaping in length", () => {
+  const quoted = '"'.repeat(30000) + "CURRENT_REQUEST";
+  const trimmed = truncatePromptForArg(quoted, 24000);
+  const escapedLen = trimmed.length + (trimmed.match(/["\\]/g) || []).length;
+  assert.ok(escapedLen <= 24000);
+  assert.ok(trimmed.endsWith("CURRENT_REQUEST"));
 });
