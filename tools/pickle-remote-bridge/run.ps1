@@ -13,8 +13,11 @@ if (-not $token) {
 $env:REMOTE_BRIDGE_TOKEN = $token
 
 Set-Location $PSScriptRoot
-$python = 'C:\Users\<user>\AppData\Local\Programs\Python\Python312\python.exe'
+$python = (Get-Command python -ErrorAction SilentlyContinue).Source
+if (-not $python) {
+    $python = Join-Path $env:LOCALAPPDATA 'Programs\Python\Python312\python.exe'
+}
 if (-not (Test-Path -LiteralPath $python)) {
-    $python = (Get-Command python -ErrorAction Stop).Source
+    throw 'Python executable not found (PATH or LOCALAPPDATA).'
 }
 & $python server.py
