@@ -62,24 +62,29 @@ function Sync-Prop {
 }
 
 function Send-BlockedAlert {
-    param($Task, [string]$TaskId, [string]$Reason)
+    param(
+        $Task,
+        [string]$TaskId,
+        [string]$Reason,
+        [string]$Channel = '',
+        [string]$TokenEnv = 'SLACK_BOT_TOKEN_SILENT'
+    )
     if (Get-Prop -Obj $Task -Name 'notified_blocked_at' -Default $null) { return }
-    $channel = $SlackChannel
-    if (-not $channel) { $channel = [string]$env:AGENT_RESUME_SLACK_CHANNEL }
-    if (-not $channel) {
+    if (-not $Channel) { $Channel = [string]$env:AGENT_RESUME_SLACK_CHANNEL }
+    if (-not $Channel) {
         Write-ResumeLog -Level 'warn' -Message 'blocked_human Slack alert skipped: AGENT_RESUME_SLACK_CHANNEL not set' -TaskId $TaskId
         return
     }
-    $token = [System.Environment]::GetEnvironmentVariable($SlackTokenEnv)
+    $token = [System.Environment]::GetEnvironmentVariable($TokenEnv)
     if (-not $token) {
-        Write-ResumeLog -Level 'warn' -Message ('blocked_human Slack alert skipped: env {0} not set' -f $SlackTokenEnv) -TaskId $TaskId
+        Write-ResumeLog -Level 'warn' -Message ('blocked_human Slack alert skipped: env {0} not set' -f $TokenEnv) -TaskId $TaskId
         return
     }
     $shortReason = $Reason
     if ($shortReason.Length -gt 240) { $shortReason = $shortReason.Substring(0, 240) }
     $msg = "[agent-auto-resume] blocked_human: task_id=$TaskId`nreason: $shortReason"
     try {
-        $payload = @{ channel = $channel; text = $msg } | ConvertTo-Json -Compress
+        $payload = @{ channel = $Channel; text = $msg } | ConvertTo-Json -Compress
         $bytes = [System.Text.Encoding]::UTF8.GetBytes($payload)
         $resp = Invoke-RestMethod -Method Post `
             -Uri 'https://slack.com/api/chat.postMessage' `
@@ -148,7 +153,7 @@ try {
         Sync-Prop -Obj $due -Name 'status' -Value 'blocked_human'
         Sync-Prop -Obj $due -Name 'last_error' -Value 'checkpoint.next_step is empty'
         Sync-Prop -Obj $due -Name 'updated_at' -Value $now.ToString('yyyy-MM-ddTHH:mm:sszzz')
-        Send-BlockedAlert -Task $due -TaskId $taskId -Reason 'checkpoint.next_step is empty'
+        Send-BlockedAlert -Task $due -TaskId $taskId -Reason 'checkpoint.next_step is empty' -Channel $SlackChannel -TokenEnv $SlackTokenEnv
         Save-Queue $queue
         Write-ResumeLog -Level 'error' -Message 'Task blocked: checkpoint.next_step is empty' -TaskId $taskId
         exit 2
@@ -230,7 +235,7 @@ Report what you did and the result concisely.
     Sync-Prop -Obj $due -Name 'updated_at' -Value $failedAt.ToString('yyyy-MM-ddTHH:mm:sszzz')
     if ($attempt -ge $maxAttempts) {
         Sync-Prop -Obj $due -Name 'status' -Value 'blocked_human'
-        Send-BlockedAlert -Task $due -TaskId $taskId -Reason $lastError
+        Send-BlockedAlert -Task $due -TaskId $taskId -Reason $lastError -Channel $SlackChannel -TokenEnv $SlackTokenEnv
         Save-Queue $queue
         Write-ResumeLog -Level 'error' -Message 'Task blocked after max attempts; human action required' -TaskId $taskId
     } else {
