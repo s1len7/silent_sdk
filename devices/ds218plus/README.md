@@ -81,9 +81,17 @@ ssh silent-nas.local 'python3 - list' < devices/ds218plus/scripts/synoproj.py
 
 ### WUD (이미지 새 버전 확인)
 
-- 프로젝트: [projects/wud/compose.yaml](projects/wud/compose.yaml) (What's Up Docker, 매일 05:00에 모든 컨테이너 이미지의 새 버전을 확인해 웹 화면에 표시, 자동 업데이트는 안 함)
+- 프로젝트: [projects/wud/compose.yaml](projects/wud/compose.yaml) (What's Up Docker, 매일 05:00에 모든 컨테이너 이미지의 새 버전을 확인해 웹 화면에 표시)
 - 웹 화면: `http://<NAS>:33002` (계정 `admin`, 비밀번호는 NAS의 `/volume1/docker/wud/.env`의 `WUD_AUTH_ADMIN_PASSWORD`)
 - 설정: [projects/wud/.env.example](projects/wud/.env.example)
+
+
+### 자동 업데이트
+
+- AS-IS 기준, 테스트 중 (homepage 시범 1개로 며칠 지켜본 뒤 확대 여부 결정)
+- 스크립트: [scripts/auto-update.py](scripts/auto-update.py) (DSM 작업 스케줄러 `container auto update`, 매일 05:10, NAS 배포 위치 `/volume1/docker/auto-update/`)
+- WUD를 쓰지 않고 스크립트가 직접 이미지를 받아 보고, 바뀐 허용 목록 프로젝트만 DSM API로 다시 만듦. 지금 허용 목록은 homepage 시범 1개
+- 업데이트 뒤 헬스체크에 실패하면 옛 이미지로 되돌리고 ntfy `nas-updates`로 알림 (ntfy 주소와 토큰은 WUD `.env`에서 읽음)
 
 
 ### ntfy (알림)
