@@ -1,20 +1,44 @@
 # .agents
 
-특정 에이전트에 묶지 않는 AI 에이전트 스킬 원본을 두는 폴더다. 규칙은 루트 [AGENTS.md](../AGENTS.md)에 있고, 이 폴더의 스킬은 그 규칙을 지키는 절차만 담는다. 지침·스킬·서브에이전트·MCP 등록 구조는 [AI 에이전트 워크스페이스 문서 구조](../docs/architecture/agent-workspace-structure.md)를 본다.
+특정 에이전트에 묶지 않는 AI 에이전트 공통 자산(규칙 상세·스킬·커맨드·서브에이전트) 원본을 두는 폴더다. 핵심 원칙(`What`)은 루트 [AGENTS.md](../AGENTS.md)에 있고, 상세 규칙(`How`)은 `.agents/rules/`에, 실행 절차는 `.agents/skills/`에 둔다. 지침·스킬·서브에이전트·MCP 등록 구조는 [AI 에이전트 워크스페이스 문서 구조](../docs/architecture/agent-workspace-structure.md)를 본다.
 
 ## 구조
 
 ```text
 .agents/
-└─ skills/
-   └─ <이름>/
-      └─ SKILL.md
+├─ rules/         # 주제별 상세 규칙 (How)
+├─ skills/        # 특정 작업용 실행 절차 (<이름>/SKILL.md)
+├─ commands/      # 슬래시 커맨드 정의
+├─ agents/        # 서브에이전트 정의
+├─ agent-memory/  # 서브에이전트 지속 메모리 (예약)
+├─ output-styles/ # 출력 스타일 정의 (예약)
+└─ workflows/     # 동적 워크플로 스크립트 (예약)
 ```
 
-- `.agents/`는 git에 추적된다. Codex·OpenCode·Kilo·Gemini CLI·Antigravity·Kiro CLI 3.7.1 이상·Junie(신뢰한 프로젝트)가 저장소에서 바로 읽는 공통 위치다.
-- Claude Code는 `.claude/skills`만 읽으므로, 그 경로는 `.agents/skills`를 가리키는 링크(junction)로 둔다. `.claude/`는 git에 올리지 않으므로 링크는 각 PC에만 있다.
+| 폴더 | Git 추적 | 직접 읽는 에이전트 | 비고 |
+| --- | --- | --- | --- |
+| `rules/` | 추적 | Claude Code (`.claude/rules` 정션) | 타 에이전트는 루트 `AGENTS.md` 포인터로 진입 |
+| `skills/` | 추적 | Codex·OpenCode·Kilo·Gemini CLI·Antigravity·Kiro CLI·Junie | Claude Code는 `.claude/skills` 정션, OpenClaw 등은 setup 복사 |
+| `commands/` | 추적 | Claude Code (`.claude/commands` 정션) | 슬래시 커맨드 원본 |
+| `agents/` | 추적 | Claude Code (`.claude/agents` 정션) | 서브에이전트 정의 원본 |
+| `agent-memory/` | 예약 | Claude Code (`.claude/agent-memory`) | 현재 미사용 |
+| `output-styles/` | 예약 | Claude Code (`.claude/output-styles`) | 현재 미사용 |
+| `workflows/` | 예약 | Claude Code (`.claude/workflows`) | 현재 미사용 |
+
+- `.claude/`는 git에 올리지 않으므로, `devices/desktop/scripts/lib-agent-rules.ps1`이 `.claude/{skills,rules,commands,agents}` → `.agents/{skills,rules,commands,agents}` 정션(junction)을 자동 생성한다.
 - 저장소 밖에서 일하는 에이전트(예: OpenClaw)에는 장비 setup이 그 에이전트의 스킬 폴더로 복사한다.
 - 스킬을 쓰는 스크립트는 이 폴더가 없어도 실패하지 않게 만든다.
+
+## 규칙 목록 (`.agents/rules/`)
+
+| 파일 | 주제 |
+| --- | --- |
+| [communication-and-reporting.md](rules/communication-and-reporting.md) | 소통·호칭·보고 형식·선택지 제시·안전 검사 차단 대응 |
+| [coding-and-logging.md](rules/coding-and-logging.md) | 코드 스타일·주석·UTF-8·`.bat` 래퍼·로그(`logfmt`)·문서화 |
+| [verification-and-security.md](rules/verification-and-security.md) | 검증·진단·보안·비밀값·좀비 프로세스 방지 |
+| [devices-and-infra.md](rules/devices-and-infra.md) | 장비 구성·호스트명·외부 서비스·스케줄러·백그라운드 실행 |
+| [git-and-repo.md](rules/git-and-repo.md) | 파생 프로젝트·설계 승인·커밋/푸시/CI·파일명·라이선스·OSS |
+| [legal-reference.md](rules/legal-reference.md) | 국내 법령·판례·자치법규·행정규칙 공식 참고 자료 |
 
 ## 스킬 목록
 

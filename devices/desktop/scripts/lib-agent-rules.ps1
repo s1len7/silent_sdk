@@ -16,7 +16,8 @@
 
 # Repo root AGENTS.md (this file is in <repo>\devices\desktop\scripts), forward slashes so every agent reads it as a path
 $script:AgentRulesPath = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..\AGENTS.md')).Path.Replace('\', '/')
-$script:AgentRulesSkillsSource = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..\..\.agents\skills'))
+$script:AgentRulesAgentsDir = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..\..\.agents'))
+$script:AgentRulesSkillsSource = [IO.Path]::GetFullPath((Join-Path $script:AgentRulesAgentsDir 'skills'))
 $script:AgentRulesClaudeSkills = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..\..\.claude\skills'))
 $script:AgentRulesHasSkills = Test-Path $script:AgentRulesSkillsSource
 # Repo skills also useful outside the repo (operations, model and open source checks)
@@ -35,9 +36,9 @@ $script:AgentRulesHermesHome = if ($env:HERMES_HOME) { $env:HERMES_HOME } else {
 # Config: optional opencode.json-style config whose "instructions" array must list the rules.
 # Skills: optional skills folder that gets the shared skills (only for agents that cannot read the repo skills).
 # Links: optional personal skills folder that gets a junction to every repo skill (Claude Code).
-# FolderLinks: optional array of repo subfolder names (under .claude\) to junction into Home (e.g. commands, agents).
+# FolderLinks: optional array of repo subfolder names (under .agents\ or fallback .claude\) to junction into Home (e.g. rules, commands, agents).
 $script:AgentRulesTable = @{
-    'Claude Code'     = @{ Name = 'Claude Code'; Home = $script:AgentRulesClaudeHome; File = "$script:AgentRulesClaudeHome\CLAUDE.md"; Import = $true; Links = "$script:AgentRulesClaudeHome\skills"; FolderLinks = @('commands', 'agents') }
+    'Claude Code'     = @{ Name = 'Claude Code'; Home = $script:AgentRulesClaudeHome; File = "$script:AgentRulesClaudeHome\CLAUDE.md"; Import = $true; Links = "$script:AgentRulesClaudeHome\skills"; FolderLinks = @('rules', 'commands', 'agents') }
     'OpenCode'        = @{ Name = 'OpenCode'; Home = "$env:USERPROFILE\.config\opencode"; File = "$env:USERPROFILE\.config\opencode\AGENTS.md"; Import = $false; Config = "$env:USERPROFILE\.config\opencode\opencode.json" }
     'Kilo'            = @{ Name = 'Kilo'; Home = "$HOME\.config\kilo"; File = "$HOME\.config\kilo\AGENTS.md"; Import = $false }
     'OpenClaw'        = @{ Name = 'OpenClaw'; Home = "$HOME\.openclaw"; File = "$HOME\.openclaw\workspace\AGENTS.md"; Import = $false; Skills = "$HOME\.openclaw\skills" }
@@ -156,25 +157,31 @@ function Get-AgentRulesOpenClawWorkspace {
     $workspace
 }
 
-# Claude Code reads repo skills only from <repo>\.claude\skills, a junction to .agents\skills.
-# A real folder there is left alone (warned about) so local Claude-only skills are never lost.
-# Returns $true when a junction was created or replaced.
+# Claude Code reads repo resources from <repo>\.claude\<folder>, so link each shared folder to .agents\<folder>.
+# A real folder there is left alone (warned about) so local Claude-only files are never lost.
+# Returns $true when any junction was created or replaced.
 function Update-AgentRulesClaudeRepoLink {
-    if (-not $script:AgentRulesHasSkills) { return $false }
-    if (Test-Path $script:AgentRulesClaudeSkills) {
-        $item = Get-Item $script:AgentRulesClaudeSkills -Force
-        if ($item.LinkType -ne 'Junction') {
-            Write-Warning "Claude Code: $script:AgentRulesClaudeSkills is a real folder, left as is. Move its skills to $script:AgentRulesSkillsSource and remove it to link the repo skills"
-            return $false
+    $changed = $false
+    foreach ($folderName in @('skills', 'rules', 'commands', 'agents')) {
+        $sourceDir = Join-Path $script:AgentRulesAgentsDir $folderName
+        if (-not (Test-Path -LiteralPath $sourceDir)) { continue }
+        $linkPath = Join-Path $script:AgentRulesClaudeDir $folderName
+        if (Test-Path -LiteralPath $linkPath) {
+            $item = Get-Item -LiteralPath $linkPath -Force
+            if ($item.LinkType -ne 'Junction') {
+                Write-Warning "Claude Code: $linkPath is a real folder, left as is. Move its contents to $sourceDir and remove it to link the repo $folderName"
+                continue
+            }
+            if (@($item.Target) -contains $sourceDir) { continue }
+            # A junction pointing elsewhere is replaced; removing a junction does not touch its target
+            $item.Delete()
         }
-        if (@($item.Target) -contains $script:AgentRulesSkillsSource) { return $false }
-        # A junction pointing elsewhere is replaced; removing a junction does not touch its target
-        $item.Delete()
+        New-Item -ItemType Directory -Force -Path $script:AgentRulesClaudeDir | Out-Null
+        New-Item -ItemType Junction -Path $linkPath -Target $sourceDir | Out-Null
+        Write-Host "Claude Code: linked $linkPath to $sourceDir"
+        $changed = $true
     }
-    New-Item -ItemType Directory -Force (Split-Path $script:AgentRulesClaudeSkills) | Out-Null
-    New-Item -ItemType Junction -Path $script:AgentRulesClaudeSkills -Target $script:AgentRulesSkillsSource | Out-Null
-    Write-Host "Claude Code: linked $script:AgentRulesClaudeSkills to $script:AgentRulesSkillsSource"
-    $true
+    $changed
 }
 
 # Apply (or refresh) the rules for one agent: instruction file marker block, optional config
@@ -277,9 +284,12 @@ function Invoke-AgentRules([string]$Name) {
         $changed = $true
     }
 
-    # Optional repo folder junctions (e.g. .claude\commands, .claude\agents -> agent Home)
+    # Optional repo folder junctions (.agents\<name>, fallback .claude\<name> -> agent Home)
     foreach ($folderName in @($agent.FolderLinks | Where-Object { $_ })) {
-        $sourceDir = Join-Path $script:AgentRulesClaudeDir $folderName
+        $sourceDir = Join-Path $script:AgentRulesAgentsDir $folderName
+        if (-not (Test-Path -LiteralPath $sourceDir)) {
+            $sourceDir = Join-Path $script:AgentRulesClaudeDir $folderName
+        }
         if (-not (Test-Path -LiteralPath $sourceDir)) { continue }
         $link = Join-Path $agent.Home $folderName
         $existing = Get-Item -LiteralPath $link -Force -ErrorAction SilentlyContinue
