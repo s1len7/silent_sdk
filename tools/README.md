@@ -20,7 +20,7 @@
 | [headless-agent](headless-agent/) | Junie, Cline 같은 에이전트를 자식 콘솔 창 없이 예약 작업으로 등록합니다 |
 | [m11](m11/) | Mdir III 감성의 터미널 파일 관리자입니다 |
 | [open-agent-relay](open-agent-relay/) | 여러 CLI 에이전트를 OpenAI 호환 HTTP로 묶는 릴레이입니다 |
-| [remote-bridge](remote-bridge/) | 허용된 액션만 HTTPS로 원격 실행하는 경량 브리지 서버입니다 |
+| [pickle-remote-bridge](pickle-remote-bridge/) | 허용된 액션만 HTTPS로 원격 실행하는 경량 브리지 서버입니다 |
 | [silent-update-repository](silent-update-repository/) | 로컬 변경과 충돌 없이 저장소를 `origin/main`으로 최신화하는 실행기입니다 |
 | [slack-common](slack-common/) | Slack 브리지들이 함께 쓰는 공통 스크립트입니다 |
 | [slack-devin](slack-devin/) | Devin CLI를 Slack 봇으로 연결합니다 |

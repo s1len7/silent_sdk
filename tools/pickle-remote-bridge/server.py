@@ -212,7 +212,7 @@ def main() -> int:
         allow_reuse_address = False
 
     server = ExclusiveHTTPServer((host, port), make_handler(config, token, audit_path))
-    print(f"remote-bridge listening on http://{host}:{port} (actions={len(config['actions'])})", flush=True)
+    print(f"pickle-remote-bridge listening on http://{host}:{port} (actions={len(config['actions'])})", flush=True)
     try:
         server.serve_forever()
     except KeyboardInterrupt:
