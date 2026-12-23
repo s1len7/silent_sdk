@@ -190,7 +190,11 @@ def main() -> int:
     port = int(config.get("port", 8790))
     audit_file = config.get("audit_log")
     audit_path = Path(audit_file) if audit_file else None
-    server = ThreadingHTTPServer((host, port), make_handler(config, token, audit_path))
+    class ExclusiveHTTPServer(ThreadingHTTPServer):
+        # Prevent multiple server.py instances from binding the same port on Windows.
+        allow_reuse_address = False
+
+    server = ExclusiveHTTPServer((host, port), make_handler(config, token, audit_path))
     print(f"remote-bridge listening on http://{host}:{port} (actions={len(config['actions'])})", flush=True)
     try:
         server.serve_forever()
