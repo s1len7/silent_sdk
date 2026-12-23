@@ -238,3 +238,26 @@
   - 같은 이유로 비밀번호·토큰·키를 로그 파일, 콘솔 출력, 에러 메시지에 남기지 말 것 (`.env` 값이나 `set`·`env` 전체를 로그로 덤프하지 않기)
 - 커밋 작성자는 `silent <20176737+s1len7@users.noreply.github.com>`을 쓰고, 실제 이메일이 커밋에 들어가지 않게 할 것
 - 커밋 메시지와 PR에 `Co-Authored-By: Claude` 같은 AI 공동 작성자 줄을 넣지 말 것
+
+## 부록: 수정·커밋 순서 다이어그램 (사람 검토용)
+
+> 이 절은 사람 검토용이다. 에이전트는 평소 이 절을 읽지 말고 위 글 규칙만 따를 것. 흐름 검토를 요청받았을 때만 이 절을 열 것.
+
+```mermaid
+sequenceDiagram
+    participant U as 사용자
+    participant A as 에이전트
+    participant G as GitHub 원격 저장소
+    participant D as 로컬 저장소
+    U->>A: 업무 지시
+    A->>U: 착수 보고
+    A->>G: 파일 수정·커밋·푸시
+    A->>U: 중간 보고
+    alt 로컬 테스트가 필요한 경우
+        A->>D: git pull로 최신화
+        A->>D: 빌드·테스트·실행 확인
+        D-->>A: 결과
+        A->>U: 중간 보고 (검증 결과)
+    end
+    A->>U: 완료 보고 (결과·남은 일·선택지·추천안)
+```
