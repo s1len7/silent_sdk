@@ -59,3 +59,24 @@
 - **Cline**: Cline의 Replit 합류 공지에 따라 신규 가입 마감 및 크레딧/`ClinePass`는 **2027-01-15까지** 동작 예정(무료 모델 정책 변동 가능).
 - **Junie Lite**: 2026-10-02 블로그 각주에는 `2026-12-31` 종료 문구가 있었으나, 2026-12-21 공식 문서에는 만료 없는 상시 무료 티어로 표기되어 있어 연말 이후 재확인 필요.
 - **Devin Free / OpenCode Zen**: 정확한 KST 리셋 시각·수치는 공식 문서에 비공개이므로 실제 소진 시 에러 본문을 `docs/architecture/`에 추후 기록 권장.
+
+---
+
+## 5. 에이전트별 예약작업(스케줄·크론) 지원 여부
+
+무료 사용량 리셋 이후 작업을 **자동으로 다시 깨워 실행**하려면 에이전트 자체 스케줄러나 외부 스케줄러가 필요하다. (확인 기준: 2026-12-23)
+
+| 에이전트 | 자체 예약작업 지원 | 방식·특징 | 조건/한계 | 출처 |
+| --- | --- | --- | --- | --- |
+| **Pickle** | **지원 (내장)** | `scheduled-actions/` (일회성·반복·`check.sh` 조건 실행) | 일일 사용량 소진 중엔 건너뛰고, 04:00 KST 리셋 뒤 다음 실행부터 재개 | 앱 매뉴얼 / `docs/architecture/pickle-constraints.md` |
+| **Meta `Muse_Bot`** | **지원 (내장)** | 플랫폼 내장 인터벌/크론 스케줄러 (예: `slack-agent-channel-watch` 5분 간격) | 현재 `muse-current-scheduler.md` 기준 운영 중 | [muse-current-scheduler.md](muse-current-scheduler.md) |
+| **Hermes Agent** | **지원 (내장)** | `/cron` · `hermes cron` · `cronjob_manage` (일회성·반복·외부 웹훅·**no-agent 스크립트 모드**) | 상주 실행 필요, 결과를 채팅/로컬 파일로 전달 가능 | [Hermes cron.md](https://github.com/NousResearch/hermes-agent/blob/main/apps/docs/content/en/user-guide/features/cron.md) |
+| **OpenClaw** | **지원 (내장)** | `openclaw automations` (`openclaw cron` 별칭), 일회성·반복·`--delete-after-run` | 상주 실행 필요, 채팅/웹훅으로 결과 전달 | [OpenClaw Automations](https://docs.openclaw.ai/automation/cron-jobs) |
+| **Claude Code** | **지원 (3종)** | ① 세션 내 `/loop`·`CronCreate` (최소 1분, 30일 만료) ② Desktop 태스크 ③ Cloud 태스크 (최소 1시간) | `/loop`는 세션 열려 있어야 함, Cloud는 PC 꺼져도 동작 | [Claude Code Scheduled Tasks](https://code.claude.com/docs/en/scheduled-tasks) |
+| **Codex** | **부분 지원** | ChatGPT 데스크톱 앱에서 예약 작업 관리 (CLI 자체 스케줄러 없음) | 로컬 작업은 PC 켜짐 + ChatGPT 데스크톱 앱 실행 유지 필요 | [Everpod 비교(2026-11)](https://everpod.ai/guides/hermes-agent-alternatives) |
+| **Antigravity (`agy`)** | **지원 (앱/플랫폼)** | 공식 요금표에 `scheduled tasks` 포함 | CLI 단독 크론 여부·무료 플랜 제한은 미확인 | [Antigravity Pricing](https://antigravity.google/pricing/) |
+| **Cline CLI** | **미지원 (외부 필요)** | 헤드리스 CLI 호출만 가능 — Windows 작업 스케줄러·크론 등 외부 래퍼로 주기 실행 | 무료 모델 429 시 `Try again in ...` 확인 후 재시도 필요 | `tools/slack-cline/` |
+| **Kilo / OpenCode / Kiro / Gemini CLI / Junie Lite / Devin CLI** | **미지원 (외부 필요)** | 자체 상주 스케줄러 미확인/없음 — `OpenAgentRelay` + Windows 작업 스케줄러·GitHub Actions 등으로 호출 | 외부 스케줄러에서 실행 시 각 에이전트 한도·리셋 시각을 함께 고려해야 함 | - |
+| **DuckChat (`duck.ai`)** | **미지원 (외부 필요)** | 단발 질의/브리지 호출 전용 | 외부 폴링·스케줄러에서 호출 | `tools/slack-duckchat/` |
+
+> **정리**: 리셋 후 자동 재개를 맡길 수 있는 축은 **내장 스케줄러가 있는 `Pickle` · `Muse_Bot` · `Hermes` · `OpenClaw`**(또는 Windows 작업 스케줄러)이고, 나머지 CLI 에이전트들은 이들 스케줄러나 `OpenAgentRelay`를 통해 깨우는 구조가 맞다.
