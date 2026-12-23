@@ -91,7 +91,7 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
 
 ### 트레이 아이콘
 
-- Setup: [scripts/setup-tray-icons.ps1](scripts/setup-tray-icons.ps1) (블루투스, 하드웨어 안전하게 제거, NVIDIA Container 아이콘 표시)
+- Setup: [scripts/setup-tray-icons.ps1](scripts/setup-tray-icons.ps1) (블루투스, 하드웨어 안전하게 제거, NVIDIA Container 아이콘 표시. `-All`을 붙이면 가능한 모든 트레이 아이콘 표시)
   - 다시 실행 시: 이미 표시로 설정돼 있으면 건너뜀
 
 ### Google Chrome
