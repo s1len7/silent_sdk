@@ -1,33 +1,132 @@
 {
   "pollSeconds": 60,
   "services": [
-    {"name": "Freebuff Bridge", "process": "node", "match": "server.ts", "port": 7799, "task": "Freebuff Bridge"},
-    {"name": "Open Agent Relay", "process": "pythonw", "match": "middleware", "port": 14674, "task": "Open Agent Relay"},
-    {"name": "PhoneBox NAS Tunnel", "process": "ssh", "match": "8770", "port": 8770, "task": "PhoneBox NAS Tunnel"},
-    {"name": "Hermes Gateway", "process": "python", "match": "hermes_cli.main gateway", "port": 0, "task": "", "source": "tools/slack-hermes"},
-    {"name": "Slack Cline Bridge", "process": "node", "match": "slack-cline\\bridge.mjs", "port": 0, "task": "Slack Cline Bridge", "source": "tools/slack-cline"},
-    {"name": "Slack DuckChat Bridge", "process": "node", "match": "slack-duckchat\\bridge.mjs", "port": 0, "task": "Slack DuckChat Bridge", "source": "tools/slack-duckchat"},
-    {"name": "Slack Relay Bridge", "process": "node", "match": "slack-relay\\bridge.mjs", "port": 0, "task": "Slack Relay Bridge", "source": "tools/slack-relay"}
+    {
+      "name": "Freebuff Bridge",
+      "process": "node",
+      "match": "server.ts",
+      "port": 7799,
+      "task": "Freebuff Bridge"
+    },
+    {
+      "name": "Open Agent Relay",
+      "process": "pythonw",
+      "match": "middleware",
+      "port": 14674,
+      "task": "Open Agent Relay"
+    },
+    {
+      "name": "PhoneBox NAS Tunnel",
+      "process": "ssh",
+      "match": "8770",
+      "port": 8770,
+      "task": "PhoneBox NAS Tunnel"
+    },
+    {
+      "name": "Hermes Gateway",
+      "process": "python",
+      "match": "hermes_cli.main gateway",
+      "port": 0,
+      "task": "",
+      "source": "tools/slack-hermes"
+    },
+    {
+      "name": "Slack Cline Bridge",
+      "process": "node",
+      "match": "slack-cline\\bridge.mjs",
+      "port": 0,
+      "task": "Slack Cline Bridge",
+      "source": "tools/slack-cline"
+    },
+    {
+      "name": "Slack DuckChat Bridge",
+      "process": "node",
+      "match": "slack-duckchat\\bridge.mjs",
+      "port": 0,
+      "task": "Slack DuckChat Bridge",
+      "source": "tools/slack-duckchat"
+    },
+    {
+      "name": "Slack Relay Bridge",
+      "process": "node",
+      "match": "slack-relay\\bridge.mjs",
+      "port": 0,
+      "task": "Slack Relay Bridge",
+      "source": "tools/slack-relay"
+    },
+    {
+      "name": "Remote Bridge",
+      "process": "python",
+      "match": "remote-bridge",
+      "port": 8790,
+      "task": "Remote Bridge",
+      "source": "tools/remote-bridge"
+    }
   ],
   "periodicTasks": [
-    {"task": "SilentAgentAutoResumePoll", "name": "Agent Auto Resume Poll"},
-    {"task": "Slack Cline Compact", "name": "Slack Cline Compact"},
-    {"task": "Slack Hermes Compact", "name": "Slack Hermes Compact"}
+    {
+      "task": "SilentAgentAutoResumePoll",
+      "name": "Agent Auto Resume Poll"
+    },
+    {
+      "task": "Slack Cline Compact",
+      "name": "Slack Cline Compact"
+    },
+    {
+      "task": "Slack Hermes Compact",
+      "name": "Slack Hermes Compact"
+    }
   ],
   "exemptSources": [
-    {"source": "tools/slack-devin", "reason": "아직 상시 가동하지 않음. 가동을 시작하면 services로 옮길 것"}
+    {
+      "source": "tools/slack-devin",
+      "reason": "아직 상시 가동하지 않음. 가동을 시작하면 services로 옮길 것"
+    }
   ],
   "exemptTasks": [
-    {"task": "Background Tray", "reason": "트레이 인디케이터 자신"},
-    {"task": "silent_sdk-hermes-mobile", "reason": "1회성 권한 강등 실행 작업"},
-    {"task": "silent_sdk-phonebox-start", "reason": "1회성 권한 강등 실행 작업"},
-    {"task": "silent_sdk-phonebox-install", "reason": "1회성 권한 강등 실행 작업"},
-    {"task": "silent_sdk-tailremote-launch", "reason": "1회성 권한 강등 실행 작업"},
-    {"task": "Slack Cline Compact", "reason": "시간마다 1회 실행하는 정리 작업"},
-    {"task": "Slack Hermes Compact", "reason": "시간마다 1회 실행하는 정리 작업"},
-    {"task": "Slack Cline", "reason": "Slack Cline Bridge 항목이 같은 브리지를 감시함"},
-    {"task": "Slack Hermes", "reason": "Hermes Gateway 항목이 같은 게이트웨이를 감시함"},
-    {"task": "silent-sdk-log-retry", "reason": "셋업 실패 로그 재전송용 임시 작업이며 기본 OFF"},
-    {"task": "SilentAgentAutoResumePoll", "reason": "주기 실행되는 자동 재개 폴링 작업이라 상시 서비스 감시 대상이 아님"}
+    {
+      "task": "Background Tray",
+      "reason": "트레이 인디케이터 자신"
+    },
+    {
+      "task": "silent_sdk-hermes-mobile",
+      "reason": "1회성 권한 강등 실행 작업"
+    },
+    {
+      "task": "silent_sdk-phonebox-start",
+      "reason": "1회성 권한 강등 실행 작업"
+    },
+    {
+      "task": "silent_sdk-phonebox-install",
+      "reason": "1회성 권한 강등 실행 작업"
+    },
+    {
+      "task": "silent_sdk-tailremote-launch",
+      "reason": "1회성 권한 강등 실행 작업"
+    },
+    {
+      "task": "Slack Cline Compact",
+      "reason": "시간마다 1회 실행하는 정리 작업"
+    },
+    {
+      "task": "Slack Hermes Compact",
+      "reason": "시간마다 1회 실행하는 정리 작업"
+    },
+    {
+      "task": "Slack Cline",
+      "reason": "Slack Cline Bridge 항목이 같은 브리지를 감시함"
+    },
+    {
+      "task": "Slack Hermes",
+      "reason": "Hermes Gateway 항목이 같은 게이트웨이를 감시함"
+    },
+    {
+      "task": "silent-sdk-log-retry",
+      "reason": "셋업 실패 로그 재전송용 임시 작업이며 기본 OFF"
+    },
+    {
+      "task": "SilentAgentAutoResumePoll",
+      "reason": "주기 실행되는 자동 재개 폴링 작업이라 상시 서비스 감시 대상이 아님"
+    }
   ]
 }
