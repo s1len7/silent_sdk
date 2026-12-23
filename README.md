@@ -9,33 +9,7 @@
 - 에셋 안내: [assets/README.md](assets/README.md)
 - 에이전트 작업 규칙: [AGENTS.md](AGENTS.md)
 
-| 장비 | 대상 | 문서 |
-|---|---|---|
-| desktop | Windows 10 이상 데스크탑 | [devices/desktop/README.md](devices/desktop/README.md) |
-| generic-windows | Windows 10 이상 (빌려쓰는 PC용, 최소 설치) | [devices/generic-windows/README.md](devices/generic-windows/README.md) |
-| thinkpad-s2-2g | Lenovo ThinkPad S2 2G(2nd Gen) 노트북, Windows 10 Pro | [devices/thinkpad-s2-2g/README.md](devices/thinkpad-s2-2g/README.md) |
-| titan-s260 | SAM4S TITAN-S260 POS, Windows 10 IoT LTSC 2021 | [devices/titan-s260/README.md](devices/titan-s260/README.md) |
-| x79-pro | X79_PRO V2.21 메인보드 (Intel Xeon E5-2650), Windows 11 Pro 21H2 | [devices/x79-pro/README.md](devices/x79-pro/README.md) |
-| generic-ubuntu | Ubuntu/Debian 계열 (빌려쓰는 PC용, 최소 설치) | [devices/generic-ubuntu/README.md](devices/generic-ubuntu/README.md) |
-| pi4-display | Raspberry Pi 4 (RAM 8GB), Raspberry Pi OS Desktop 64-bit (Trixie) | [devices/pi4-display/README.md](devices/pi4-display/README.md) |
-| pi4-2gb | Raspberry Pi 4 (RAM 2GB), Raspberry Pi OS **Lite** 64-bit (Trixie) | [devices/pi4-2gb/README.md](devices/pi4-2gb/README.md) |
-| byt-t1 | PEGATRON BYT-T1 Mini-ITX 보드 (Intel Pentium J2900), Ubuntu Server 24.04 LTS | [devices/byt-t1/README.md](devices/byt-t1/README.md) |
-| jetson-nano-b01 | NVIDIA Jetson Nano Developer Kit B01, JetPack 4.6.6 (Ubuntu 18.04) | [devices/jetson-nano-b01/README.md](devices/jetson-nano-b01/README.md) |
-| b150m-am2 | ASUS B150M-A/M.2 Micro-ATX 보드 (Intel B150), Proxmox VE 9 + Ubuntu Server 24.04 LTS VM 2개, OpenClaw 서버·Docker 서비스(Metabase) 서버 | [devices/b150m-am2/README.md](devices/b150m-am2/README.md) |
-| gmk87 | ZUOYA GMK87 기계식 키보드 (USB-C / 2.4 GHz / Bluetooth, VIA 키 매핑) | [devices/gmk87/README.md](devices/gmk87/README.md) |
-| ds218plus | Synology DS218+ NAS, DSM 7, Container Manager(Docker) 프로젝트 관리 | [devices/ds218plus/README.md](devices/ds218plus/README.md) |
-| imac-27-2019 | Apple iMac (Retina 5K, 27-inch, 2019), macOS Sequoia 15 | [devices/imac-27-2019/README.md](devices/imac-27-2019/README.md) |
-| sm-t330 | Samsung Galaxy Tab 4 8.0 (SM-T330), Android 5.1.1, PhoneBox 클라이언트 | [devices/sm-t330/README.md](devices/sm-t330/README.md) |
-| mi-pad-4 | Xiaomi Mi Pad 4, Android 8.1.0, PhoneBox 클라이언트·Frigate CCTV 카메라 | [devices/mi-pad-4/README.md](devices/mi-pad-4/README.md) |
-| silent-oracle-1 | Oracle Cloud Always Free VM (AMD 마이크로 1GB, Ubuntu 24.04, 서울 리전) | [devices/silent-oracle-1/README.md](devices/silent-oracle-1/README.md) |
-| vm-cloudflare | Cloudflare Workers + D1 서버리스 (AgentPeerChat) | [devices/vm-cloudflare/README.md](devices/vm-cloudflare/README.md) |
-
-사용 중단 장비 (장비를 처분해 참고용으로만 남겨 둠):
-
-| 장비 | 대상 | 문서 |
-|---|---|---|
-| pi5 | Raspberry Pi 5 (RAM 8GB) + Hailo-8 AI 가속기, Raspberry Pi OS Desktop 64-bit (Trixie) | [devices/pi5/README.md](devices/pi5/README.md) |
-
+- 장비 목록: [devices/README.md](devices/README.md)
 
 ## 구조
 
