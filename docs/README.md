@@ -33,6 +33,7 @@ flowchart LR
 - [agent-auto-resume.md](architecture/agent-auto-resume.md) — 한도 소진·오류 후 자동 작업 재개(Auto-Resume) 알고리즘
 - [agent-profiles.md](architecture/agent-profiles.md) — 에이전트 역할 및 프로필
 - [agent-protocol.md](architecture/agent-protocol.md) — 에이전트 간 협업 규칙
+- [announcement-template.md](architecture/announcement-template.md) — 슬랙 공지사항 기본 양식
 - [agent-handoff-protocol.md](architecture/agent-handoff-protocol.md) — 작업 인계(Handoff) 규칙
 - [agent-scheduler.md](architecture/agent-scheduler.md) — 공통 스케줄러 설계
 - [agent-workspace-structure.md](architecture/agent-workspace-structure.md) — 워크스페이스 디렉터리 구조
