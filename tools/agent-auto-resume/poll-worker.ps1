@@ -26,7 +26,7 @@ if (-not $RelayConfigPath) {
 $stateDir = Split-Path -Parent $QueuePath
 $logPath = Join-Path $stateDir 'poll.log'
 
-function Write-Log {
+function Write-ResumeLog {
     param([string]$Level, [string]$Message, [string]$TaskId = '')
     # 파일 로그는 logfmt 한 줄. 비밀값과 작업 본문은 남기지 않는다.
     $ts = [DateTimeOffset]::Now.ToString('yyyy-MM-ddTHH:mm:ss.fffzzz')
@@ -101,7 +101,7 @@ try {
 
     $taskId = [string](Get-Prop -Obj $due -Name 'task_id' -Default '')
     if ($taskId -notmatch '^[A-Za-z0-9._-]+$') {
-        Write-Log -Level 'error' -Message 'Skipped due task with invalid task_id'
+        Write-ResumeLog -Level 'error' -Message 'Skipped due task with invalid task_id'
         exit 1
     }
     $checkpoint = Get-Prop -Obj $due -Name 'checkpoint' -Default $null
@@ -111,7 +111,7 @@ try {
         Sync-Prop -Obj $due -Name 'last_error' -Value 'checkpoint.next_step is empty'
         Sync-Prop -Obj $due -Name 'updated_at' -Value $now.ToString('yyyy-MM-ddTHH:mm:sszzz')
         Save-Queue $queue
-        Write-Log -Level 'error' -Message 'Task blocked: checkpoint.next_step is empty' -TaskId $taskId
+        Write-ResumeLog -Level 'error' -Message 'Task blocked: checkpoint.next_step is empty' -TaskId $taskId
         exit 2
     }
 
@@ -175,13 +175,13 @@ Report what you did and the result concisely.
             Sync-Prop -Obj $due -Name 'last_error' -Value $null
             Sync-Prop -Obj $due -Name 'updated_at' -Value $doneAt.ToString('yyyy-MM-ddTHH:mm:sszzz')
             Save-Queue $queue
-            Write-Log -Level 'info' -Message ('Task completed via model {0}' -f $model) -TaskId $taskId
+            Write-ResumeLog -Level 'info' -Message ('Task completed via model {0}' -f $model) -TaskId $taskId
             Write-Output $content
             exit 0
         } catch {
             $lastError = $_.Exception.Message
             if ($lastError.Length -gt 500) { $lastError = $lastError.Substring(0, 500) }
-            Write-Log -Level 'warn' -Message ('Model {0} failed, trying fallback' -f $model) -TaskId $taskId
+            Write-ResumeLog -Level 'warn' -Message ('Model {0} failed, trying fallback' -f $model) -TaskId $taskId
         }
     }
 
@@ -192,17 +192,17 @@ Report what you did and the result concisely.
     if ($attempt -ge $maxAttempts) {
         Sync-Prop -Obj $due -Name 'status' -Value 'blocked_human'
         Save-Queue $queue
-        Write-Log -Level 'error' -Message 'Task blocked after max attempts; human action required' -TaskId $taskId
+        Write-ResumeLog -Level 'error' -Message 'Task blocked after max attempts; human action required' -TaskId $taskId
     } else {
         $backoffMinutes = @(5, 15, 45, 120)[[Math]::Min($attempt - 1, 3)]
         Sync-Prop -Obj $due -Name 'status' -Value 'waiting_reset'
         Sync-Prop -Obj $due -Name 'resume_after' -Value $failedAt.AddMinutes($backoffMinutes).ToString('yyyy-MM-ddTHH:mm:sszzz')
         Save-Queue $queue
-        Write-Log -Level 'warn' -Message ('Task rescheduled with {0} minute backoff' -f $backoffMinutes) -TaskId $taskId
+        Write-ResumeLog -Level 'warn' -Message ('Task rescheduled with {0} minute backoff' -f $backoffMinutes) -TaskId $taskId
     }
     exit 2
 } catch {
-    Write-Log -Level 'error' -Message ('Poll worker failed: {0}' -f $_.Exception.Message)
+    Write-ResumeLog -Level 'error' -Message ('Poll worker failed: {0}' -f $_.Exception.Message)
     exit 1
 } finally {
     $mutex.ReleaseMutex()
