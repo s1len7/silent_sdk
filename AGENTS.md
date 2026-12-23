@@ -79,6 +79,7 @@
 언어별 표준 코딩 스타일 가이드를 준수하고, 충돌하면 이 파일과 장비 AGENTS.md를 우선한다. 상세는 [코딩 규칙](docs/agent-procedures/agents-md-how.md#코딩-규칙coding-rule)을 따른다.
 
 ## 전체 셋업 공통 동작
+- 설치 스크립트를 만들면 README와 전체 셋업 단계 목록도 자동으로 함께 반영할 것. 빠지면 pre-commit 훅(`.githooks/check-setup-registration.sh`)이 커밋을 막음
 스크립트는 기능별 모듈로 나누고, 재실행 시 완료 항목은 SKIP하며, 하나가 실패해도 계속 진행해 끝에 OK/SKIP/FAIL 요약을 보여준다. 상세는 [전체 셋업 공통 동작](docs/agent-procedures/agents-md-how.md#전체-셋업-공통-동작)과 [ps-setup-module 스킬](.agents/skills/ps-setup-module/SKILL.md)을 따른다.
 
 ## README 형식
