@@ -61,6 +61,14 @@
       "port": 8790,
       "task": "Remote Bridge",
       "source": "tools/remote-bridge"
+    },
+    {
+      "name": "Happy CLI Daemon",
+      "process": "node",
+      "match": "happy\\dist\\index.mjs daemon",
+      "port": 0,
+      "task": "Happy CLI Daemon",
+      "source": "tools/happy"
     }
   ],
   "periodicTasks": [
