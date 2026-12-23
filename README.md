@@ -76,12 +76,13 @@ silent_sdk/
 
 ## 전체 설치
 
-desktop (PowerShell):
+### desktop (PowerShell)
+
 ```powershell
 irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/setup.ps1 | iex
 ```
 
-generic-windows (PowerShell):
+### generic-windows (PowerShell)
 
 #### lite (기본)
 
@@ -101,52 +102,64 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/generic-win
 & ([scriptblock]::Create((irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/generic-windows/setup.ps1))) -Profile complete
 ```
 
-ThinkPad S2 2G(2nd Gen) (PowerShell):
+### ThinkPad S2 2G(2nd Gen) (PowerShell)
+
 ```powershell
 irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/thinkpad-s2-2g/setup.ps1 | iex
 ```
 
-TITAN-S260 (PowerShell):
+### TITAN-S260 (PowerShell)
+
 ```powershell
 irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/titan-s260/setup.ps1 | iex
 ```
 
-generic-ubuntu (bash):
+### generic-ubuntu (bash)
+
 ```bash
 curl -fsSL https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/generic-ubuntu/setup.sh | bash
 ```
 
-pi4-display (Raspberry Pi 4, 8GB):
+### pi4-display (Raspberry Pi 4, 8GB)
+
 ```bash
 curl -fsSL https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/pi4-display/setup.sh | sudo bash
 ```
 
-pi4-2gb (Raspberry Pi 4, 2GB):
+### pi4-2gb (Raspberry Pi 4, 2GB)
+
 ```bash
 curl -fsSL https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/pi4-2gb/setup.sh | sudo bash
 ```
 
-Jetson Nano B01:
+### Jetson Nano B01
+
 ```bash
 curl -fsSL https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/jetson-nano-b01/setup.sh | sudo bash
 ```
 
-ASUS B150M-A/M.2 (Proxmox 호스트 셸, root):
+### ASUS B150M-A/M.2
+
+#### Proxmox 호스트 (셸, root)
+
 ```bash
 curl -fsSL https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/b150m-am2/setup_host.sh | bash
 ```
 
-ASUS B150M-A/M.2의 OpenClaw VM (VM 안에서, sudo):
+#### OpenClaw VM (VM 안에서, sudo)
+
 ```bash
 curl -fsSL https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/b150m-am2/vm/ubuntu-server/setup_vm.sh | sudo bash
 ```
 
-ASUS B150M-A/M.2의 Docker VM (VM 안에서, sudo):
+#### Docker VM (VM 안에서, sudo)
+
 ```bash
 curl -fsSL https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/b150m-am2/vm/ubuntu-docker/setup_vm.sh | sudo bash
 ```
 
-imac-27-2019 (macOS, bash):
+### imac-27-2019 (macOS, bash)
+
 ```bash
 curl -fsSL https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/imac-27-2019/setup.sh | bash
 ```
