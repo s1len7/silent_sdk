@@ -59,6 +59,7 @@ flowchart LR
 - [setup-log-reporting.md](architecture/setup-log-reporting.md) — 셋업 실패 로그 자동 수집·전송 설계
 - [setup-log-format.md](architecture/setup-log-format.md) — 로그 포맷 통일안 초안 (보류/킵)
 - [infra-ddns.md](architecture/infra-ddns.md) — DDNS 역할 분담 및 관리 구조
+- [infra-subdomain-reverse-proxy.md](architecture/infra-subdomain-reverse-proxy.md) — Synology DSM 서브도메인 역방향 프록시·SSL 인증서 설정 절차
 
 ## 4. 진행 목록 및 관련 문서
 
