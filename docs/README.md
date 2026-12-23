@@ -7,8 +7,8 @@
 ```mermaid
 flowchart LR
     U[사용자<br/>silent님] --> S[Slack #main-hub]
-    S --> P[Pickle_Bot<br/>부팀장 · 외부/검수]
-    S --> M[Muse_Bot<br/>팀장 · desktop/총괄]
+    S --> P[Pickle_Bot<br/>공동팀장 · 기획/구현]
+    S --> M[Muse_Bot<br/>공동팀장 · 보안게이트/실기기]
     S --> R[Relay<br/>slack-relay]
     R --> OAR[OpenAgentRelay<br/>단일 중계기]
     OAR --> CLI[Junie · Kilo · Freebuff<br/>Cline · Devin · OpenCode · ...]
