@@ -87,6 +87,12 @@ if [ $# -eq 0 ]; then
             fail=1
         fi
     fi
+    # CI ShellCheck 검사를 커밋 전에 같은 기준으로 돌린다.
+    staged_sh=$(git diff --cached --name-only --diff-filter=ACM -- '*.sh' ':(exclude)*/upstream/*')
+    if [ -n "$staged_sh" ]; then
+        # shellcheck disable=SC2086
+        sh .githooks/check-shellcheck.sh $staged_sh || fail=1
+    fi
     # PATH를 바꾸는 설치 모듈은 새 터미널 조건 검증을 포함해야 한다.
     staged_setup=$(git diff --cached --name-only --diff-filter=ACM -- '*.ps1')
     if [ -n "$staged_setup" ]; then
