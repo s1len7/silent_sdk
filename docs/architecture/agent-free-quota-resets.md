@@ -88,3 +88,30 @@
 | **DuckChat (`duck.ai`)** | **미지원 (외부 필요)** | 단발 질의/브리지 호출 전용 | 외부 폴링·스케줄러에서 호출 | `tools/slack-duckchat/` |
 
 > **정리**: 리셋 후 자동 재개를 맡길 수 있는 축은 **내장 스케줄러가 있는 `Pickle` · `Muse_Bot` · `Hermes` · `OpenClaw`**(또는 Windows 작업 스케줄러)이고, 나머지 CLI 에이전트들은 이들 스케줄러나 `OpenAgentRelay`를 통해 깨우는 구조가 맞다.
+
+---
+
+## 6. 사용 우선순위 및 데이터 학습·보관 정책 (`as-is` 기준)
+
+> **주의**: 아래 우선순위는 이상적인(to-be) 장기 구조가 아니라, **2026-12-23 현재의 무료 티어·시한부 종료 일정·각사 학습 약관을 기준으로 한 `as-is` 임시 운영안**이다. 약관·무료 정책 변동(`Junie Lite` 2026-12-31 문구 충돌, `Cline` 2027-01-15 종료 등) 시 반드시 갱신한다.
+
+### 6-1. 데이터 학습·민감도 기준 (`2026-12-23` 약관 확인)
+
+| 등급 | 에이전트 / 모델 | 학습·보관 정책 요약 | 출처 |
+| --- | --- | --- | --- |
+| 🟢 **안전 (학습 미사용)** | **`Junie Lite`** | JetBrains 인프라에서만 추론, **모델 학습 미사용**, 제3자 미공유 | [Junie Lite 블로그](https://junie.jetbrains.com/blog/junie-lite/) |
+| 🟢 **비교적 안전** | **`DuckChat` (`duck.ai`)** | 프라이빗 프록시 기반 (비공개·학습 제외 목적) | [Duck.ai](https://duckduckgo.com/duckduckgo-help-pages/duckai/usage-limits) |
+| 🟢 **안전 (모델 한정)** | **`OpenCode`** 중 `DeepSeek V4.1 Flash Free`, `Hy4 flash Free` | 공식 문서상 Zero-Retention / 학습 미사용 | [opencode#68018](https://github.com/anomalyco/opencode/issues/68018) |
+| 🟡 **주의 (조건부)** | **`Cline` 무료 모델** (`2027-01-15` 종료) | 자기 API 키(BYOK)는 미수신. 단, **Cline 계정 제공 무료 모델**은 프롬프트가 텔레메트리·제공사에 전달돼 학습될 수 있다고 명시 | [Cline 약관 분석](https://www.pryv.ai/ai-tools/cline) |
+| 🔴 **위험 (학습·개선 O)** | **`Kilo` (`:free` / `kilo-auto/free`)** | 카탈로그 무료 모델 `mayTrainOnYourPrompts: true`, 문서에 *"개인·기밀 데이터 제출 금지"* 명시 | [Using Kilo for Free](https://kilo.ai/docs/getting-started/using-kilo-for-free) |
+| 🔴 **위험 (학습·개선 O)** | **`OpenCode`** 대부분 (`Big Pickle`, `Flint 1.1`, `Iceman`, `Nemotron` 등) | 보관·학습·제품 개선에 사용 가능 | [OpenCode Free Models](https://www.betterclaw.io/blog/opencode-free-models) |
+| 🔴 **위험 (학습 + 사람 검토)** | **`Gemini API` 무료 키** (Unpaid) | 프롬프트·응답 학습/제품 개선 사용 + **인간 검토자 열람 가능** (*"민감·기밀·개인정보 제출 금지"*) | [Gemini API Terms](https://aistudio.google.com/docs/terms) |
+
+### 6-2. 우선순위 티어 (`as-is`)
+
+- **민감 데이터·개인정보 포함 작업**: **`Junie Lite` → `DuckChat` → (비상 시) `OpenCode` `DeepSeek`/`Hy4` 2종**만 허용 (`Kilo`·`Gemini 무료`·`OpenCode` 스텔스·`Cline` 계정 무료 모델 금지).
+- **공개 코드·일반 작업 (시한부·빠른 리셋 선소모)**:
+  1. **1티어 (먼저·많이)**: **`Junie Lite`**(실질 무제한, 학습 ❌) → **`Cline` 무료 모델**(`2027-01-15` 종료 시한부)
+  2. **2티어 (빠른 리셋 폴백)**: **`Kilo` (`:free`)**(매시 정각 200요청) → **`DuckChat`**(매일 `09:00`) → **`OpenCode`** → **`Gemini API` 무료**(매일 `17:00`)
+  3. **3티어 (장기·귀한 풀)**: **`Antigravity` (`agy`)**(주간) · **`Devin Free`**(일+주간 소량) · **`Kiro`**(매월 1일 50크레딧, 비상 예비탄)
+  4. **전용 티어 (단순 작업 금지)**: **`Pickle`**(외부 웹·전화·예약·검수) · **`Muse_Bot`**(`desktop` 제어·로컬 스케줄러·총괄 보고)
