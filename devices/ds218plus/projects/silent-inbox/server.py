@@ -166,7 +166,7 @@ def flush_log_notify():
 
 
 def valid_log_payload(body):
-    """SILENTSDK-LOG-3 형식 검사. 구형 1/2도 대기열 호환을 위해 받는다.
+    """silent-log-v3 형식 검사. 옛 이름 SILENTSDK-LOG-3과 구형 1/2도 대기열 호환을 위해 받는다.
 
     3: 머리글, 감싼 키, IV, 암호문, HMAC-SHA256 태그(32바이트) 5줄.
     태그 검증은 복호화 도구(decrypt-log.py)가 개인키로 키를 푼 뒤 한다.
@@ -176,7 +176,7 @@ def valid_log_payload(body):
         lines = body.decode("ascii").strip().splitlines()
     except UnicodeDecodeError:
         return False
-    if lines and lines[0] == "SILENTSDK-LOG-3":
+    if lines and lines[0] in ("silent-log-v3", "SILENTSDK-LOG-3"):
         if len(lines) != 5:
             return False
     elif len(lines) != 4 or not lines or lines[0] not in ("SILENTSDK-LOG-1", "SILENTSDK-LOG-2"):
