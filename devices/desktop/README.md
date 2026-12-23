@@ -762,6 +762,12 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
   - 다시 실행 시: 예약 작업 설정과 자동 compact 작업, 게이트웨이 실행 상태, `.env` 토큰 키 이름이 모두 맞고 Hermes 로그인 항목이 없으면 건너뜀. Hermes 업데이트가 로그인 항목을 되돌렸으면 백업하고 지움. Hermes 게이트웨이 런처가 없으면 건너뜀
 - 채널에서 `/invite @Hermes_Bot`으로 봇을 초대해야 응답함
 
+### Vaaya CLI
+
+- Setup: [scripts/setup-vaaya-cli.ps1](scripts/setup-vaaya-cli.ps1) (Vaaya CLI 설치. 계정·API 키는 설정하지 않음)
+  - 무료 LLM API: https://vaaya.ai/free-llm-api
+  - 다시 실행 시: 이미 설치돼 있으면 건너뜀
+
 ### Happy CLI (아이폰 원격 제어)
 
 - Setup: [scripts/setup-happy-cli.ps1](scripts/setup-happy-cli.ps1) (Happy CLI 설치, 로그인 시 데몬 자동시작 등록. 전체 셋업에서는 페어링을 건너뜀)
