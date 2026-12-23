@@ -67,11 +67,54 @@ local_ip() {
 }
 
 redact() {
+    # sed의 I 플래그는 macOS 11 미만에서 안 되므로 대소문자를 문자 클래스로 씀
     sed -E \
-        -e 's/((token|password|passwd|secret|api[_-]?key|authorization)[[:space:]]*[:=][[:space:]]*)[^[:space:]]+/\1<redacted>/Ig' \
-        -e 's/(bearer[[:space:]]+)[^[:space:]]+/\1<redacted>/Ig' \
+        -e 's/(([Tt][Oo][Kk][Ee][Nn]|[Pp][Aa][Ss][Ss][Ww][Oo][Rr][Dd]|[Pp][Aa][Ss][Ss][Ww][Dd]|[Ss][Ee][Cc][Rr][Ee][Tt]|[Aa][Pp][Ii][_-]?[Kk][Ee][Yy]|[Aa][Uu][Tt][Hh][Oo][Rr][Ii][Zz][Aa][Tt][Ii][Oo][Nn])[[:space:]]*[:=][[:space:]]*)[^[:space:]]+/\1<redacted>/g' \
+        -e 's/([Bb][Ee][Aa][Rr][Ee][Rr][[:space:]]+)[^[:space:]]+/\1<redacted>/g' \
         -e 's/(ghp_|github_pat_|gho_|sk-|AKIA)[A-Za-z0-9_-]{8,}/<redacted>/g' \
         "$1"
+}
+
+# OAEP-SHA256을 지원하는 openssl 찾기. 맥 기본 LibreSSL은 rsa_oaep_md 옵션이 없어
+# Homebrew OpenSSL을 먼저 찾고, 실제로 감싸 보아 성공하는 것만 씀
+find_openssl() {
+    local pub="$1" key="$2" cand
+    for cand in "${SILENT_SDK_OPENSSL:-}" \
+        /opt/homebrew/opt/openssl@3/bin/openssl \
+        /usr/local/opt/openssl@3/bin/openssl \
+        /opt/homebrew/bin/openssl /usr/local/bin/openssl openssl; do
+        [[ -n "$cand" ]] || continue
+        command -v "$cand" >/dev/null 2>&1 || continue
+        if "$cand" pkeyutl -encrypt -pubin -inkey "$pub" \
+            -pkeyopt rsa_padding_mode:oaep -pkeyopt rsa_oaep_md:sha256 \
+            -pkeyopt rsa_mgf1_md:sha256 -in "$key" >/dev/null 2>&1; then
+            printf '%s' "$cand"; return 0
+        fi
+    done
+    return 1
+}
+
+# python3 스텁(맥 명령행 도구 미설치)은 command -v만으로 못 거르므로 실행해 봄
+bundle_zip() {
+    local stage="$1" zip="$2"
+    rm -f "$zip"
+    if command -v python3 >/dev/null && python3 -c 'import zipfile' >/dev/null 2>&1; then
+        python3 - "$stage" "$zip" <<'PYEOF'
+import os, sys, zipfile
+stage, out = sys.argv[1], sys.argv[2]
+with zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED) as z:
+    for name in sorted(os.listdir(stage)):
+        if name != 'bundle.zip':
+            z.write(os.path.join(stage, name), name)
+PYEOF
+        [[ -s "$zip" ]] && return 0
+        rm -f "$zip"
+    fi
+    if command -v zip >/dev/null; then
+        (cd "$stage" && zip -q bundle.zip ./*) && [[ -s "$zip" ]]
+        return $?
+    fi
+    return 1
 }
 
 make_bundle() {
@@ -99,19 +142,8 @@ make_bundle() {
 {"device":"$(json_escape "$device")","host":"$(json_escape "$host")","user":"$(json_escape "$user")","local_ip":"$ip","receipt":"$code","failed_steps":[${failed_json%,}],"created":"$created","files":[${names%,}]}
 EOF
     zip="$stage/bundle.zip"
-    if command -v python3 >/dev/null; then
-        python3 - "$stage" "$zip" <<'PYEOF'
-import os, sys, zipfile
-stage, out = sys.argv[1], sys.argv[2]
-with zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED) as z:
-    for name in sorted(os.listdir(stage)):
-        if name != 'bundle.zip':
-            z.write(os.path.join(stage, name), name)
-PYEOF
-    elif command -v zip >/dev/null; then
-        (cd "$stage" && zip -q bundle.zip ./*)
-    else
-        echo "Setup log send skipped: no zip or python3 to bundle logs." >&2
+    if ! bundle_zip "$stage" "$zip"; then
+        echo "Setup log send skipped: no usable zip or python3 to bundle logs. Original log kept in $log_dir" >&2
         rm -rf "$stage"; return 1
     fi
     # 본문이 base64라 5MB 서버 상한보다 충분히 작게 유지
@@ -119,39 +151,41 @@ PYEOF
         rm -f "$stage"/*.log
         tail -c 2097152 "$log_dir/setup.log" > "$stage/tail.log"
         redact "$stage/tail.log" > "$stage/setup.log"; rm -f "$stage/tail.log" "$zip"
-        if command -v python3 >/dev/null; then
-            python3 - "$stage" "$zip" <<'PYEOF'
-import os, sys, zipfile
-stage, out = sys.argv[1], sys.argv[2]
-with zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED) as z:
-    for name in sorted(os.listdir(stage)):
-        if name != 'bundle.zip':
-            z.write(os.path.join(stage, name), name)
-PYEOF
-        else
-            (cd "$stage" && zip -q bundle.zip ./*)
+        if ! bundle_zip "$stage" "$zip"; then
+            echo "Setup log send skipped: no usable zip or python3 to bundle logs. Original log kept in $log_dir" >&2
+            rm -rf "$stage"; return 1
         fi
     fi
-    aes_key=$(openssl rand -hex 32); iv=$(openssl rand -hex 16)
-    cipher=$(openssl enc -aes-256-cbc -K "$aes_key" -iv "$iv" -in "$zip" | openssl base64 -A)
     local pub="$stage/pub.pem"
     if [[ -n "${SILENT_SDK_LOG_PUBKEY_FILE:-}" ]]; then
         cp "$SILENT_SDK_LOG_PUBKEY_FILE" "$pub"
     else
         printf '%s\n' "$public_key_pem" > "$pub"
     fi
+    # 빈 묶음을 대기열에 넣지 않도록, 쓸 수 있는 openssl을 먼저 확정함
+    aes_key=$(openssl rand -hex 32 2>/dev/null); iv=$(openssl rand -hex 16 2>/dev/null)
     hex_to_bin "$aes_key" > "$stage/key.bin"
-    wrapped=$(openssl pkeyutl -encrypt -pubin -inkey "$pub" \
+    local ssl
+    if [[ ${#aes_key} -ne 64 || ${#iv} -ne 32 ]] || ! ssl=$(find_openssl "$pub" "$stage/key.bin"); then
+        echo "Setup log send failed: no openssl with RSA OAEP-SHA256 support (macOS LibreSSL cannot). Install OpenSSL 3 (e.g. brew install openssl@3). Original log kept in $log_dir" >&2
+        rm -rf "$stage"; return 1
+    fi
+    cipher=$("$ssl" enc -aes-256-cbc -K "$aes_key" -iv "$iv" -in "$zip" | "$ssl" base64 -A)
+    wrapped=$("$ssl" pkeyutl -encrypt -pubin -inkey "$pub" \
         -pkeyopt rsa_padding_mode:oaep -pkeyopt rsa_oaep_md:sha256 \
-        -pkeyopt rsa_mgf1_md:sha256 -in "$stage/key.bin" | openssl base64 -A)
+        -pkeyopt rsa_mgf1_md:sha256 -in "$stage/key.bin" | "$ssl" base64 -A)
     { cat "$stage/key.bin"; printf 'silent-sdk-log-mac-v3'; } > "$stage/macmat.bin"
-    mac_key=$(openssl dgst -sha256 -r "$stage/macmat.bin" | cut -d' ' -f1)
+    mac_key=$("$ssl" dgst -sha256 -r "$stage/macmat.bin" | cut -d' ' -f1)
     { printf 'silent-log-v3'; hex_to_bin "$iv"
-      printf '%s' "$cipher" | openssl base64 -d -A; } > "$stage/macdata.bin"
-    mac=$(openssl dgst -sha256 -mac HMAC -macopt "hexkey:$mac_key" -r "$stage/macdata.bin" | cut -d' ' -f1)
+      printf '%s' "$cipher" | "$ssl" base64 -d -A; } > "$stage/macdata.bin"
+    mac=$("$ssl" dgst -sha256 -mac HMAC -macopt "hexkey:$mac_key" -r "$stage/macdata.bin" | cut -d' ' -f1)
+    if [[ -z "$cipher" || -z "$wrapped" || ${#mac} -ne 64 ]]; then
+        echo "Setup log send failed: encryption produced empty output. Original log kept in $log_dir" >&2
+        rm -rf "$stage"; return 1
+    fi
     payload=$(printf 'silent-log-v3\n%s\n%s\n%s\n%s' "$wrapped" \
-        "$(hex_to_bin "$iv" | openssl base64 -A)" "$cipher" \
-        "$(hex_to_bin "$mac" | openssl base64 -A)")
+        "$(hex_to_bin "$iv" | "$ssl" base64 -A)" "$cipher" \
+        "$(hex_to_bin "$mac" | "$ssl" base64 -A)")
     mkdir -p "$queue_dir"
     printf '%s' "$payload" > "$queue_dir/$code.enc"
     cat > "$queue_dir/$code.json" <<EOF
