@@ -250,6 +250,28 @@ export function splitSlackMessage(text, maxLen = 3900) {
   return chunks;
 }
 
+export function shouldTriggerProactiveCandidate(
+  event,
+  {
+    mode = "off",
+    lastTriggeredAt = 0,
+    nowMs = Date.now(),
+    cooldownMs = 600_000,
+    keywords = ["relay", "cline", "junie", "kilo", "freebuff", "m11", "ci", "vaaya", "setup", "docker"],
+  } = {}
+) {
+  if (mode !== "shadow" && mode !== "on") return false;
+  if (!event || event.bot_id || event.subtype === "bot_message") return false;
+  const text = String(event.text || "").trim();
+  if (!text || text.length < 4) return false;
+  if (nowMs - lastTriggeredAt < cooldownMs) return false;
+  if (/[?？]|(있을까|있니|어때|어떻게|뭐야|알려|추천|가능해|맞아|왜\s)/.test(text)) {
+    return true;
+  }
+  const lower = text.toLowerCase();
+  return keywords.some((kw) => kw && lower.includes(kw));
+}
+
 class SlackRelayBridge {
   constructor({
     botToken,
@@ -263,6 +285,9 @@ class SlackRelayBridge {
     timeoutSec = 300,
     allowedUsersOverride = [],
     allowedChannelSpec = "",
+    proactiveMode = (process.env.RELAY_PROACTIVE_MODE || "off").toLowerCase(),
+    proactiveModel = (process.env.RELAY_PROACTIVE_MODEL || "junie").trim(),
+    proactiveCooldownMs = Number(process.env.RELAY_PROACTIVE_COOLDOWN_MS || 600_000),
   }) {
     this.botToken = botToken;
     this.appToken = appToken;
@@ -275,6 +300,9 @@ class SlackRelayBridge {
     this.timeoutSec = timeoutSec;
     this.allowedUsersOverride = allowedUsersOverride;
     this.allowedChannelSpec = allowedChannelSpec;
+    this.proactiveMode = ["shadow", "on"].includes(proactiveMode) ? proactiveMode : "off";
+    this.proactiveModel = proactiveModel || defaultModel || "junie";
+    this.proactiveCooldownMs = Number.isFinite(proactiveCooldownMs) && proactiveCooldownMs >= 0 ? proactiveCooldownMs : 600_000;
 
     this.selfUserId = "";
     this.selfBotId = "";
@@ -282,6 +310,7 @@ class SlackRelayBridge {
     this.userCache = new Map();
     this.seenEvents = new Set();
     this.threadQueues = new Map();
+    this.proactiveLastAt = new Map();
     this.ws = null;
     this.stopping = false;
   }
@@ -478,6 +507,55 @@ class SlackRelayBridge {
         this.log(`reactions.add skipped: ${err.message}`);
       }
       return;
+    }
+
+    if (!isDirectMention) {
+      const nowMs = Date.now();
+      const lastAt = this.proactiveLastAt.get(event.channel) || 0;
+      const shouldCheck = shouldTriggerProactiveCandidate(event, {
+        mode: this.proactiveMode,
+        lastTriggeredAt: lastAt,
+        nowMs,
+        cooldownMs: this.proactiveCooldownMs,
+      });
+      if (!shouldCheck) return;
+      this.proactiveLastAt.set(event.channel, nowMs);
+      return this.enqueueThread(threadKey, async () => {
+        try {
+          const data = await this.relayFetch("/v1/chat/completions", {
+            method: "POST",
+            body: {
+              model: this.proactiveModel,
+              messages: [
+                {
+                  role: "system",
+                  content:
+                    "You are an assistant quietly observing a Slack channel. Reply with a single short helpful Korean sentence ONLY if jumping in is genuinely useful right now. Otherwise reply with exactly: PASS",
+                },
+                { role: "user", content: String(event.text || "") },
+              ],
+            },
+          });
+          const answer = String(data?.choices?.[0]?.message?.content || "").trim();
+          if (!answer || answer.toUpperCase() === "PASS") {
+            this.log(`Proactive(${this.proactiveMode}) PASS ${event.channel}:${event.ts}`);
+            return;
+          }
+          if (this.proactiveMode === "shadow") {
+            await this.slackApi("reactions.add", {
+              body: { channel: event.channel, timestamp: event.ts, name: "eyes" },
+            });
+            this.log(`Proactive(shadow) EYES ${event.channel}:${event.ts} candidate="${answer.slice(0, 120)}"`);
+          } else {
+            await this.slackApi("chat.postMessage", {
+              body: { channel: event.channel, thread_ts: threadTs, text: answer },
+            });
+            this.log(`Proactive(on) REPLIED ${event.channel}:${event.ts}`);
+          }
+        } catch (err) {
+          this.log(`Proactive(${this.proactiveMode}) error: ${err.message}`);
+        }
+      });
     }
 
     return this.enqueueThread(threadKey, async () => {
