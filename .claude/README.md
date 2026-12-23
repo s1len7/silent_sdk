@@ -27,6 +27,7 @@ project/
    ├─ agents/*.md
    ├─ output-styles/*.md
    ├─ workflows/*.js
+   ├─ hooks/                 # 훅 스크립트 보관 위치(관례); 훅 설정 자체는 settings.json에 둡니다
    ├─ agent-memory/<이름>/MEMORY.md
    ├─ settings.json
    └─ settings.local.json
@@ -39,7 +40,7 @@ project/
 - CLAUDE.local.md: 이 프로젝트에서만 쓰는 개인 지침입니다. git에 올리지 않는 용도입니다.
 - .claude/rules/*.md: testing.md, api-design.md처럼 주제별로 나눈 지침입니다. paths: 조건이 없으면 세션 시작 때 읽고, `paths: ["**/*.ps1"]`처럼 적으면 해당 파일을 열거나 수정할 때만 읽습니다.
 - 하위 폴더의 CLAUDE.md와 AGENTS.md: 처음부터 전부 읽지 않고, 그 폴더 파일을 다룰 때 추가로 읽습니다.
-- @파일경로: 다른 문서를 지침에 끌어오는 import입니다. 파일 분리는 되지만 결국 함께 읽히므로 토큰 절약 효과는 없습니다.
+- @파일경로: 다른 문서를 지침에 끌어오는 import입니다. 파일 분리는 되지만 결국 함께 읽히므로 토큰 절약 효과는 없습니다. 재귀 깊이는 최대 4홉까지입니다.
 
 일반 README.md나 docs/*.md는 이름만으로 자동 로딩되지 않습니다. @README.md로 import하거나, Claude가 작업 중 직접 열어야 읽습니다.
 
@@ -55,6 +56,7 @@ project/
 
 - .claude/settings.json: 팀이 공유하는 권한, 훅, 환경변수, 모델 기본값입니다.
 - .claude/settings.local.json: 개인만 쓰는 프로젝트 설정입니다.
+- 우선순위는 managed-settings.json(엔터프라이즈) → CLI --settings → .claude/settings.local.json → .claude/settings.json → ~/.claude/settings.json 순입니다. permissions.allow 같은 목록 항목은 덮어쓰지 않고 합쳐집니다.
 - .mcp.json: 팀이 공유하는 MCP 서버 연결 정보입니다.
 - .worktreeinclude: 새 worktree를 만들 때 복사할 gitignore 파일 목록입니다.
 
