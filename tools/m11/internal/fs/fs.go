@@ -77,7 +77,7 @@ func (e Entry) BaseName() string {
 }
 
 // List reads dir and returns entries sorted according to mode and reverse.
-// Directories always appear before regular files when mode != SortNone.
+// Directories always appear before regular files, like the original.
 func List(dir string, showHidden bool, mode SortMode, reverse bool) ([]Entry, error) {
 	items, err := os.ReadDir(dir)
 	if err != nil {
@@ -118,6 +118,14 @@ func List(dir string, showHidden bool, mode SortMode, reverse bool) ([]Entry, er
 	}
 
 	if mode == SortNone {
+		head := 0
+		if len(entries) > 0 && entries[0].IsUp {
+			head = 1
+		}
+		body := entries[head:]
+		sort.SliceStable(body, func(i, j int) bool {
+			return body[i].IsDir && !body[j].IsDir
+		})
 		return entries, nil
 	}
 
