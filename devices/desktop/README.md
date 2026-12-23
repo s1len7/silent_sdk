@@ -3,6 +3,18 @@
 - 기본 데스크탑 설정 자동화
 - 지원OS: Windows 11
 
+
+> **목차 안내**: 아래 세부 항목은 원문 손실 없이 **6개 카테고리 `<details>` 접기 박스**로 묶었습니다. 필요한 항목만 펼쳐서 보세요.
+
+| 카테고리 | 포함 예시 |
+| --- | --- |
+| 1. Windows 기본 설정 · 유틸리티 | hostname, 시간, RDP, Chrome, PowerToys, 자동 로그인 |
+| 2. 개발 도구 · 런타임 · 보안 | Git, Python, VS Code, Cursor, Docker, Node.js, Bitwarden |
+| 3. 네트워크 · VPN · 원격 제어 | Tailscale, TailRemote, Sunshine, Proton VPN |
+| 4. AI 에이전트 · CLI · 공통 규칙 | OpenCode, Kilo, Gemini, Cline, Hermes, Junie, Claude Code, Codex |
+| 5. 스킬 · 플러그인 · MCP · 자동화 | Humanizer, Superpowers, Context7/Playwright MCP, OpenCLI |
+| 6. 서비스 · 대시보드 · 봇 · API · 알림 | Obsidian, PhoneBox, Slack Hermes, Vaaya, Happy, Codyssey, 텔레그램 |
+
 ## 기능
 
 - 전체 Setup: PowerShell에서 이 한 줄만 실행 ([setup.ps1](setup.ps1)):
@@ -17,6 +29,9 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
 - 로그: `~\silent_sdk\logs\desktop-<시각>\` (`setup.log` 전체 실행 기록, `*-install.log` 설치 프로그램 로그). 실패한 단계가 있으면 로그 묶음(setup.log와 설치 로그, 비밀값 가리기 후 암호화)을 NAS 수신 전용 HTTPS 엔드포인트로 자동 전송해 디버깅에 씀 (공통 모듈 `devices/generic-windows/scripts/send-setup-log.ps1`). 전송이 안 되면 사용자 폴더 대기열(최대 10건, 7일)에 남고 다음 실행 때 재전송하며, 로그인 시 재전송 예약 작업은 기본으로 만들지 않음. 화면에 표시되는 접수 코드를 알려 주면 해당 로그를 골라 읽을 수 있음
 
 
+
+<details>
+<summary><strong>1. Windows 기본 설정 · 유틸리티 (20개 항목)</strong></summary>
 
 ### hostname 설정
 
@@ -169,6 +184,12 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
 
 
 
+
+</details>
+
+<details>
+<summary><strong>2. 개발 도구 · 런타임 · 보안 (9개 항목)</strong></summary>
+
 ### Git
 
 - Setup: [../generic-windows/scripts/setup-git.ps1](../generic-windows/scripts/setup-git.ps1) (Windows 공통 스크립트, `-Edition Full`로 Git Bash 포함 정식판 최신 64-bit를 per-user 무인 설치. Claude Code 등 에이전트 훅이 Git Bash를 요구하므로 desktop은 MinGit이 아니라 정식판)
@@ -262,6 +283,12 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
   - 다시 실행 시: 앱이 설치돼 있고 서버가 `VAULTWARDEN_URL`과 같으며 OpenSSH Authentication Agent 서비스가 비활성화 상태면 건너뜀. 빠진 부분만 처리. `.env`가 없으면 예시에서 만들고, `VAULTWARDEN_URL`이 비어 있거나 예시 값이면 URL을 입력할 때까지 서버 설정만 SKIP. 앱이 실행 중이면 설정 파일이 덮어써지므로 앱을 닫고 다시 실행
   - 첫 실행 때 로그인한 뒤, 설정(Settings) > 앱 설정(App settings) > SSH 에이전트 사용(Enable SSH agent)을 직접 켬. 에이전트는 볼트가 풀려 있을 때만 키를 제공
   - 업데이트: 앱 자체 자동 업데이트를 따름
+
+</details>
+
+<details>
+<summary><strong>3. 네트워크 · VPN · 원격 제어 (4개 항목)</strong></summary>
+
 ### Tailscale
 
 - Setup: [scripts/setup-tailscale.ps1](scripts/setup-tailscale.ps1) (Tailscale 앱이 설치돼 있지 않으면 winget으로 설치하고, `VAULTWARDEN_URL`이 채워진 `.env`의 Vaultwarden `Tailscale Auth Key` 항목에서 일회용 인증 키를 읽어 연결)
@@ -302,6 +329,12 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
   - 다시 실행 시: 앱과 `ProtonVPN Service`가 모두 있으면 건너뜀. 서비스만 없으면 설치 파일을 다시 실행해 복구. 관리자 권한이 없으면 사유를 찍고 건너뜀
 - 무료 플랜은 데이터 무제한, 기기 1대, 10개국 중 자동 연결. 집 회선에서 막힌 사이트에 접속할 때 사용
 
+
+
+</details>
+
+<details>
+<summary><strong>4. AI 에이전트 · CLI · 공통 규칙 (19개 항목)</strong></summary>
 
 ### OpenCode
 
@@ -524,6 +557,12 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
   - 같은 이름의 실제 폴더가 있으면 덮어쓰지 않고 경고만 표시
 
 
+
+</details>
+
+<details>
+<summary><strong>5. 스킬 · 플러그인 · MCP · 자동화 (17개 항목)</strong></summary>
+
 ### Humanizer 스킬
 
 - Setup: [scripts/setup-humanizer.ps1](scripts/setup-humanizer.ps1) ([blader/humanizer](https://github.com/blader/humanizer) 스킬을 `npx skills`로 전역 설치해 `~\.agents\skills\humanizer`에 두고 Claude Code와 OpenCode에서 `/humanizer`로 사용. 앞선 Node.js 단계에서 설치한 Node.js 사용)
@@ -720,6 +759,12 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
 - 사용법: `markitdown <문서> -o <출력.md>`로 바꾼 뒤 마크다운을 에이전트에 줌
 - 한계: HWP 미지원. 스캔본 PDF는 글자를 읽지 못하고, 그림·그래프가 많은 문서는 원본 확인이 필요함
 
+
+</details>
+
+<details>
+<summary><strong>6. 서비스 · 대시보드 · 봇 · API · 알림 (10개 항목)</strong></summary>
+
 ### Obsidian
 
 - Setup: [scripts/setup-obsidian.ps1](scripts/setup-obsidian.ps1) (desktop 전용. [Obsidian](https://obsidian.md) 앱을 공식 GitHub 릴리스([obsidian-releases](https://github.com/obsidianmd/obsidian-releases))의 per-user EXE로 설치하고, 공식 스킬 묶음 [obsidian-skills](https://github.com/obsidianmd/obsidian-skills)를 `npx skills add obsidianmd/obsidian-skills -g -a '*'`로 에이전트 전체에 설치. Node.js 설치 뒤에 실행)
@@ -818,6 +863,9 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
 ```powershell
 .\scripts\notify-telegram.ps1 -Text "setup finished" -Agent opencode
 ```
+
+
+</details>
 
 ## 백업 대상
 
