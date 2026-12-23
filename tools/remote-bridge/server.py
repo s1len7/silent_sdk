@@ -122,6 +122,9 @@ def make_handler(config: dict[str, Any], token: str, audit_path: Path | None):
             start = time.monotonic()
 
             try:
+                run_kwargs: dict[str, Any] = {}
+                if os.name == "nt":
+                    run_kwargs["creationflags"] = getattr(subprocess, "CREATE_NO_WINDOW", 0)
                 proc = subprocess.run(  # noqa: S603
                     cmd,
                     cwd=cwd,
@@ -130,6 +133,7 @@ def make_handler(config: dict[str, Any], token: str, audit_path: Path | None):
                     text=True,
                     timeout=int(spec.get("timeout_sec", timeout_sec)),
                     check=False,
+                    **run_kwargs,
                 )
                 elapsed_ms = int((time.monotonic() - start) * 1000)
                 result = {
