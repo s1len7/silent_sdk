@@ -99,3 +99,6 @@ flowchart TD
 1. **1단계 (`Pickle` — 완료)**: 매일 `04:05 KST` `🔄 04시 리셋 후 미완료 작업 재개` 등록 (마지막 대화·미답변 지시·슬랙 `pending` 점검).
 2. **2단계 (`OpenAgentRelay`)**: `429` 에러 본문 파싱(`Cline`의 `Try again in ...`, `Retry-After` 헤더) + 작업별 대기 큐(`waiting_reset`) 추가.
 3. **3단계 (`desktop` 통합 워커)**: `Muse_Bot` 또는 Windows 작업 스케줄러가 매 10~15분마다 큐 파일의 `waiting_reset` 항목 중 `now >= resume_after`만 골라 프로브 → 재개.
+
+> **에이전트별 연동 특이사항 (`Pickle` 포함)**
+> - **`Pickle`**은 격리 컨테이너 환경이라 `desktop` 로컬 큐 파일을 직접 읽을 수 없다([pickle-constraints.md](pickle-constraints.md)). 2·3단계 통합 큐에 연동하려면 큐 상태를 **GitHub 또는 Slack**으로 공유해야 하며, 자체 중단 감지는 오류가 채팅에 안 남으므로 "오류 문자열"이 아닌 **마지막 대화 흐름·미답변 지시·`pending` 상태**를 기준으로 판단한다.
