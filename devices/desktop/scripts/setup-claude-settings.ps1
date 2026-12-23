@@ -1,5 +1,5 @@
 # Put the silent_sdk Claude Code settings into the user-level settings (~\.claude\settings.json) of the current user.
-# settings.json cannot include another file, so the repo keeps the source (.claude\settings.json)
+# settings.json cannot include another file, so the repo keeps the source (.claude\settings.template.json)
 # and this step copies its top-level keys over; every other key in the user settings is kept.
 # The repo root is also added to permissions.additionalDirectories so its rules and skills can be read from any project.
 # An invalid settings.json is never overwritten. Claude Code must be installed (~\.claude exists).
@@ -18,7 +18,7 @@ $ErrorActionPreference = 'Stop'
 
 $claudeHome = "$HOME\.claude"
 $settingsPath = "$claudeHome\settings.json"
-$sourcePath = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..\.claude\settings.json')).Path
+$sourcePath = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..\.claude\settings.template.json')).Path
 # Repo root with forward slashes, the form Claude Code documents for paths
 $repoPath = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..')).Path.Replace('\', '/')
 # Claude Code has no installer step here; its shared rules are applied by this step
@@ -34,7 +34,7 @@ if (-not $claudeItems) {
     New-Item -ItemType Directory -Force $claudeHome | Out-Null
     [IO.File]::WriteAllText((Join-Path $claudeHome 'CLAUDE.md'), "@$repoClaudeMd`n", (New-Object Text.UTF8Encoding($false)))
     Write-Host "Claude Code: created $claudeHome\CLAUDE.md importing $repoClaudeMd"
-    $template = Join-Path ($repoPath -replace '/','\') '.claude\settings.json'
+    $template = Join-Path ($repoPath -replace '/','\') '.claude\settings.template.json'
     if (Test-Path $template) { Copy-Item $template (Join-Path $claudeHome 'settings.json') -Force }
 } else {
     Write-Host "Claude Code: global settings already exist in $claudeHome. Choose which settings to import into silent_sdk/.claude/."
