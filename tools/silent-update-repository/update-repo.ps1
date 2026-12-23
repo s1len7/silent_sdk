@@ -2,10 +2,15 @@
 # Performs git fetch + --ff-only pull; offers interactive options if merge is needed.
 param(
     [string]$Remote = 'origin',
-    [string]$Branch = 'main'
+    [string]$Branch = 'main',
+    [string]$RepoRoot = ''
 )
 $ErrorActionPreference = 'Stop'
-$repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
+if ($RepoRoot -and (Test-Path -LiteralPath $RepoRoot)) {
+    $repoRoot = (Resolve-Path -LiteralPath $RepoRoot).Path
+} else {
+    $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
+}
 Set-Location -LiteralPath $repoRoot
 
 Write-Host "[silent_sdk][update-repository] Repo: $repoRoot"
