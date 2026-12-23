@@ -23,6 +23,7 @@
 ## 위치
 
 - 워커: `tools/agent-auto-resume/poll-worker.ps1`
+- 큐 생산자(추가): `tools/agent-auto-resume/enqueue-task.ps1` (`enqueue-task.bat`)
 - 등록: `tools/agent-auto-resume/register-task.ps1`
 - 대기 큐: `%LOCALAPPDATA%\silent-agent-auto-resume\queue.json`
   (실행 상태라 git에 넣지 않습니다. `-QueuePath`로 바꿀 수 있습니다)
@@ -38,6 +39,18 @@ Unregister-ScheduledTask -TaskName SilentAgentAutoResumePoll -Confirm:$false
 ```
 
 등록 스크립트는 멱등합니다. 큐 파일이 없으면 빈 큐(`{"tasks":[]}`)로 만듭니다.
+
+## 작업 추가 (큐 생산자)
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\agent-auto-resume\enqueue-task.ps1 `
+  -TaskId 2026-12-24-example -Agent junie -DelayMinutes 30 `
+  -NextStep "다음에 할 일을 한 가지로 적습니다"
+```
+
+- `poll-worker.ps1`과 같은 뮤텍스를 잡고 원자적으로 `queue.json`을 갱신합니다.
+- 같은 `task_id`가 있으면 건너뛰며, `-Force`로 덮어쓸 수 있습니다.
+- `blocked_human` 전환 시 `AGENT_RESUME_SLACK_CHANNEL`과 `SLACK_BOT_TOKEN_SILENT`(또는 `-SlackChannel` / `-SlackTokenEnv`)가 설정돼 있으면 Slack으로 **1회만** 알림을 보냅니다 (`notified_blocked_at` 기록). 미설정 시 경고 로그만 남기고 정상 종료합니다.
 
 ## 큐 항목 예시
 
@@ -69,7 +82,4 @@ Unregister-ScheduledTask -TaskName SilentAgentAutoResumePoll -Confirm:$false
   그런 작업은 결과가 `last_result`에 남는 것으로 확인하고 사람이 이어받습니다.
 - Junie 무료 Lite는 상시 무료가 아니라 2026-12-31까지입니다.
   기한 뒤에는 `junie` 호출이 실패하고 `kilo`, `freebuff` 폴백으로 넘어갑니다.
-- 큐에 작업을 넣는 쪽(생산자)은 아직 없습니다. 멈춘 에이전트나 사람이
-  위 형식으로 큐에 직접 넣어야 워커가 깨웁니다.
-- `blocked_human` 전환을 Slack 등으로 자동 보고하지 않습니다.
-  큐 상태와 `poll.log`를 확인해야 합니다.
+- `blocked_human` Slack 자동 알림은 `AGENT_RESUME_SLACK_CHANNEL`과 토큰 환경변수가 설정된 환경에서만 전송됩니다.

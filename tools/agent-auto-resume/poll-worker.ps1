@@ -14,7 +14,9 @@
 param(
     [string]$QueuePath = (Join-Path $env:LOCALAPPDATA 'silent-agent-auto-resume\queue.json'),
     [string]$RelayConfigPath = '',
-    [int]$TimeoutSec = 600
+    [int]$TimeoutSec = 600,
+    [string]$SlackTokenEnv = 'SLACK_BOT_TOKEN_SILENT',
+    [string]$SlackChannel = ''
 )
 
 $ErrorActionPreference = 'Stop'
@@ -57,6 +59,42 @@ function Sync-Prop {
     param($Obj, [string]$Name, $Value)
     if ($Obj.PSObject.Properties.Name -contains $Name) { $Obj.$Name = $Value }
     else { $Obj | Add-Member -NotePropertyName $Name -NotePropertyValue $Value }
+}
+
+function Send-BlockedAlert {
+    param($Task, [string]$TaskId, [string]$Reason)
+    if (Get-Prop -Obj $Task -Name 'notified_blocked_at' -Default $null) { return }
+    $channel = $SlackChannel
+    if (-not $channel) { $channel = [string]$env:AGENT_RESUME_SLACK_CHANNEL }
+    if (-not $channel) {
+        Write-ResumeLog -Level 'warn' -Message 'blocked_human Slack alert skipped: AGENT_RESUME_SLACK_CHANNEL not set' -TaskId $TaskId
+        return
+    }
+    $token = [System.Environment]::GetEnvironmentVariable($SlackTokenEnv)
+    if (-not $token) {
+        Write-ResumeLog -Level 'warn' -Message ('blocked_human Slack alert skipped: env {0} not set' -f $SlackTokenEnv) -TaskId $TaskId
+        return
+    }
+    $shortReason = $Reason
+    if ($shortReason.Length -gt 240) { $shortReason = $shortReason.Substring(0, 240) }
+    $msg = "[agent-auto-resume] blocked_human: task_id=$TaskId`nreason: $shortReason"
+    try {
+        $payload = @{ channel = $channel; text = $msg } | ConvertTo-Json -Compress
+        $bytes = [System.Text.Encoding]::UTF8.GetBytes($payload)
+        $resp = Invoke-RestMethod -Method Post `
+            -Uri 'https://slack.com/api/chat.postMessage' `
+            -Headers @{ Authorization = 'Bearer ' + $token } `
+            -ContentType 'application/json; charset=utf-8' `
+            -Body $bytes -TimeoutSec 15
+        if ($resp.ok) {
+            Sync-Prop -Obj $Task -Name 'notified_blocked_at' -Value ([DateTimeOffset]::Now.ToString('yyyy-MM-ddTHH:mm:sszzz'))
+            Write-ResumeLog -Level 'info' -Message 'Sent blocked_human Slack alert' -TaskId $TaskId
+        } else {
+            Write-ResumeLog -Level 'warn' -Message ('Slack alert failed: {0}' -f $resp.error) -TaskId $TaskId
+        }
+    } catch {
+        Write-ResumeLog -Level 'warn' -Message ('Slack alert request failed: {0}' -f $_.Exception.Message) -TaskId $TaskId
+    }
 }
 
 # 단일 실행 락: 작업 스케줄러가 겹쳐 깨워도 한 번만 돈다.
@@ -110,6 +148,7 @@ try {
         Sync-Prop -Obj $due -Name 'status' -Value 'blocked_human'
         Sync-Prop -Obj $due -Name 'last_error' -Value 'checkpoint.next_step is empty'
         Sync-Prop -Obj $due -Name 'updated_at' -Value $now.ToString('yyyy-MM-ddTHH:mm:sszzz')
+        Send-BlockedAlert -Task $due -TaskId $taskId -Reason 'checkpoint.next_step is empty'
         Save-Queue $queue
         Write-ResumeLog -Level 'error' -Message 'Task blocked: checkpoint.next_step is empty' -TaskId $taskId
         exit 2
@@ -191,6 +230,7 @@ Report what you did and the result concisely.
     Sync-Prop -Obj $due -Name 'updated_at' -Value $failedAt.ToString('yyyy-MM-ddTHH:mm:sszzz')
     if ($attempt -ge $maxAttempts) {
         Sync-Prop -Obj $due -Name 'status' -Value 'blocked_human'
+        Send-BlockedAlert -Task $due -TaskId $taskId -Reason $lastError
         Save-Queue $queue
         Write-ResumeLog -Level 'error' -Message 'Task blocked after max attempts; human action required' -TaskId $taskId
     } else {
