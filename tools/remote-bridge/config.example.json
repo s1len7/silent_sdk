@@ -1,0 +1,23 @@
+{
+  "host": "127.0.0.1",
+  "port": 8790,
+  "token_env": "REMOTE_BRIDGE_TOKEN",
+  "timeout_sec": 30,
+  "max_output_bytes": 16384,
+  "audit_log": "audit.jsonl",
+  "actions": {
+    "status": {
+      "description": "호스트 기본 상태 확인",
+      "cmd": ["python3", "-c", "import platform, time; print(platform.node(), platform.system(), time.strftime('%Y-%m-%dT%H:%M:%S%z'))"]
+    },
+    "git-status": {
+      "description": "silent_sdk 저장소 상태 조회",
+      "cmd": ["git", "status", "-sb"],
+      "cwd": "."
+    },
+    "relay-health": {
+      "description": "로컬 OpenAgentRelay 헬스 체크",
+      "cmd": ["curl", "-fsS", "http://127.0.0.1:8787/health"]
+    }
+  }
+}
