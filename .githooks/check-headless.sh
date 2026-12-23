@@ -14,7 +14,8 @@
 #      -WindowStyle Hidden도 --headless도 없는 경우
 #      (인자가 변수면 내용을 알 수 없어 검사하지 않는다.)
 #   4. schtasks /tr에 powershell을 넣으면서 숨김·헤드리스가 없는 경우
-#   5. .bat/.cmd의 start로 powershell/cmd/wt를 새 창으로 여는 경우 (/b는 같은 콘솔이라 제외)
+#   5. .bat/.cmd의 start로 powershell/cmd/wt를 새 창으로 여는 경우
+#      (/b는 같은 콘솔이라 제외, start 바로 뒤가 conhost(.exe) --headless면 창 없이 분리 실행이라 제외)
 
 fail=0
 for f in "$@"; do
@@ -52,8 +53,8 @@ for f in "$@"; do
             } else if (low ~ /schtasks/ && low ~ /(powershell|pwsh)/ && !hidden) {
                 printf "headless: %s:%d: schtasks runs powershell without -WindowStyle Hidden or --headless\n", file, start
                 bad = 1
-            } else if (file ~ /\.(bat|cmd)$/ && low ~ /^[[:space:]]*start[[:space:]]/ && low ~ /(powershell|pwsh|cmd|wt)(\.exe)?([[:space:]]|$)/ && low !~ /start[[:space:]]+\/b([[:space:]]|$)/) {
-                printf "headless: %s:%d: start opens a new console window (use start /b)\n", file, start
+            } else if (file ~ /\.(bat|cmd)$/ && low ~ /^[[:space:]]*start[[:space:]]/ && low ~ /(powershell|pwsh|cmd|wt)(\.exe)?([[:space:]]|$)/ && low !~ /start[[:space:]]+\/b([[:space:]]|$)/ && low !~ /^[[:space:]]*start[[:space:]]+conhost(\.exe)?[[:space:]]+--headless([[:space:]]|$)/) {
+                printf "headless: %s:%d: start opens a new console window (use start /b or conhost.exe --headless)\n", file, start
                 bad = 1
             }
             buf = ""
