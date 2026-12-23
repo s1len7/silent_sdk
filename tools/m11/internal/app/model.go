@@ -19,6 +19,10 @@ type modalKind int
 
 const (
 	modalNone modalKind = iota
+	modalIntro
+	modalMCD
+	modalQCD
+	modalMenu
 	modalHelp
 	modalView
 	modalDelete
@@ -45,6 +49,7 @@ type Model struct {
 	sortReverse bool
 	showHidden  bool
 	drives      []string
+	driveLabels map[string]string
 	driveIdx    int
 	cfg         config.Config
 	statusMsg   string
@@ -53,20 +58,29 @@ type Model struct {
 	modalBody   string
 	promptLabel string
 	promptInput string
+	modalItems  []string
+	modalPaths  []string
+	modalCursor int
 }
 
 // New constructs a Model starting at startDir.
 func New(startDir string, cfg config.Config) (Model, error) {
 	drives := fs.ListDrives()
+	labels := make(map[string]string, len(drives))
+	for _, d := range drives {
+		labels[d] = fs.DriveLabel(d)
+	}
 	m := Model{
-		width:      80,
-		height:     24,
-		dir:        startDir,
-		selected:   make(map[string]bool),
-		sortMode:   fs.SortName,
-		showHidden: cfg.ShowHidden,
-		drives:     drives,
-		cfg:        cfg,
+		width:       80,
+		height:      24,
+		dir:         startDir,
+		selected:    make(map[string]bool),
+		sortMode:    fs.SortName,
+		showHidden:  cfg.ShowHidden,
+		drives:      drives,
+		driveLabels: labels,
+		cfg:         cfg,
+		modal:       modalIntro,
 	}
 	if err := m.reload(); err != nil {
 		return m, err
@@ -91,11 +105,19 @@ func (m *Model) reload() error {
 }
 
 func (m *Model) listRows() int {
-	r := m.height - 4
-	if r < 3 {
-		return 3
+	maxRows := m.height - 6
+	if maxRows < 3 {
+		maxRows = 3
 	}
-	return r
+	// 항목이 적으면 두 열에 균형 있게 나눠 빈 공간을 줄인다.
+	needed := (len(m.entries) + 1) / 2
+	if needed < maxRows {
+		if needed < 3 {
+			return 3
+		}
+		return needed
+	}
+	return maxRows
 }
 
 func (m *Model) ensureVisible() {
@@ -157,6 +179,13 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		_ = m.reload()
 		return m, nil
 	case tea.KeyMsg:
+		if m.modal == modalIntro {
+			if msg.String() == "ctrl+c" {
+				return m, tea.Quit
+			}
+			m.modal = modalNone
+			return m, nil
+		}
 		if m.modal != modalNone {
 			return m.updateModal(msg)
 		}
@@ -170,6 +199,22 @@ func (m Model) updateModal(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	if key == "esc" || key == "ctrl+c" {
 		m.modal = modalNone
 		m.promptInput = ""
+		return m, nil
+	}
+	if m.modal == modalMCD || m.modal == modalQCD || m.modal == modalMenu {
+		switch key {
+		case "up", "k":
+			if m.modalCursor > 0 {
+				m.modalCursor--
+			}
+		case "down", "j":
+			if m.modalCursor < len(m.modalItems)-1 {
+				m.modalCursor++
+			}
+		case "enter":
+			return m.selectListModal()
+		}
+		m.refreshListModalBody()
 		return m, nil
 	}
 	if m.modal == modalHelp || m.modal == modalView {
@@ -262,6 +307,20 @@ func (m Model) updateModal(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 
 func (m Model) updateMain(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	m.statusMsg = ""
+	// Shift+드라이브 문자: 원본 드라이브 전환 방식
+	if len(msg.Runes) == 1 && msg.Runes[0] >= 'A' && msg.Runes[0] <= 'Z' {
+		for i, d := range m.drives {
+			if strings.HasPrefix(strings.ToUpper(d), string(msg.Runes[0])) {
+				m.driveIdx = i
+				m.dir = d
+				m.cursor = 0
+				m.scroll = 0
+				_ = m.reload()
+				m.ensureVisible()
+				return m, nil
+			}
+		}
+	}
 	rows := m.listRows()
 	action := keymap.Lookup(msg.String())
 
@@ -436,6 +495,7 @@ func (m Model) updateMain(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			"Alt-C/M/D/R/K : Copy / Move / Delete / Rename / Mkdir",
 			"Alt-N/E/S/T/O : Sort Name/Ext/Size/Date/None   Alt-- : Rev",
 			". : Hidden    [ / ] : Drive    F2..F9 : CLI Agents / Tools",
+			"F10 : MCD     F11 : QCD       F12 : Menu   Shift+Letter : Drive",
 			"Alt-X / Ctrl-C : Quit",
 		}, "\n")
 	case keymap.ActionAgentF3:
@@ -445,6 +505,12 @@ func (m Model) updateMain(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	case keymap.ActionAgentF2, keymap.ActionAgentF4, keymap.ActionAgentF5,
 		keymap.ActionAgentF6, keymap.ActionAgentF7, keymap.ActionAgentF8, keymap.ActionAgentF9:
 		return m.runAgentSlot(action)
+	case keymap.ActionMCD:
+		m.openMCD()
+	case keymap.ActionQCD:
+		m.openQCD()
+	case keymap.ActionMenu:
+		m.openMenu()
 	case keymap.ActionQuit:
 		return m, tea.Quit
 	}
@@ -552,6 +618,114 @@ func (m Model) View() string {
 		ModalBody:   m.modalBody,
 		PromptLabel: m.promptLabel,
 		PromptInput: m.promptInput,
-		ShowModal:   m.modal != modalNone,
+		ShowModal:   m.modal != modalNone && m.modal != modalIntro,
+		ShowIntro:   m.modal == modalIntro,
+		ListRows:    m.listRows(),
+		DriveLabels: m.driveLabels,
 	})
+}
+
+// openMCD는 F10 디렉토리 관리기 모달을 연다. 드라이브와 하위 디렉토리로 이동한다.
+func (m *Model) openMCD() {
+	var items, paths []string
+	for _, d := range m.drives {
+		items = append(items, "Drive "+d)
+		paths = append(paths, d)
+	}
+	if parent := filepath.Dir(m.dir); parent != m.dir {
+		items = append(items, ".. (Parent)")
+		paths = append(paths, parent)
+	}
+	for _, e := range m.entries {
+		if e.IsDir && !e.IsUp {
+			items = append(items, e.Name+string(filepath.Separator))
+			paths = append(paths, e.Path)
+		}
+	}
+	m.setListModal(modalMCD, "MCD - Directory Manager (F10)", items, paths)
+}
+
+// openQCD는 F11 QCD 드라이브 선택 모달을 연다.
+func (m *Model) openQCD() {
+	var items, paths []string
+	for _, d := range m.drives {
+		items = append(items, "?-"+strings.ToUpper(d[:1])+"-1 HDD "+d)
+		paths = append(paths, d)
+	}
+	m.setListModal(modalQCD, "QCD - Drive (F11)", items, paths)
+}
+
+// openMenu는 F12 풀다운 메뉴 모달을 연다.
+func (m *Model) openMenu() {
+	items := []string{"Help (F1)", "Sort: Name (Alt-N)", "Sort: Ext (Alt-E)",
+		"Sort: Size (Alt-S)", "Sort: Date (Alt-T)", "Toggle Hidden (.)",
+		"Refresh (Ctrl-R)", "Quit (Alt-X)"}
+	m.setListModal(modalMenu, "Menu (F12)", items, nil)
+}
+
+func (m *Model) setListModal(kind modalKind, title string, items, paths []string) {
+	m.modal = kind
+	m.modalTitle = title
+	m.modalItems = items
+	m.modalPaths = paths
+	m.modalCursor = 0
+	m.refreshListModalBody()
+}
+
+func (m *Model) refreshListModalBody() {
+	var lines []string
+	for i, item := range m.modalItems {
+		mark := "  "
+		if i == m.modalCursor {
+			mark = "> "
+		}
+		lines = append(lines, mark+item)
+	}
+	m.modalBody = strings.Join(lines, "\n")
+}
+
+func (m Model) selectListModal() (tea.Model, tea.Cmd) {
+	kind := m.modal
+	idx := m.modalCursor
+	m.modal = modalNone
+	switch kind {
+	case modalMCD, modalQCD:
+		if idx >= 0 && idx < len(m.modalPaths) {
+			m.dir = m.modalPaths[idx]
+			m.cursor = 0
+			m.scroll = 0
+			if err := m.reload(); err != nil {
+				m.statusMsg = fmt.Sprintf("Cannot open %s: %v", m.dir, err)
+			}
+		}
+	case modalMenu:
+		switch idx {
+		case 0:
+			m.modal = modalHelp
+			m.modalTitle = "m11 Help (Mdir III keys)"
+			m.modalBody = "F1 Help  F10 MCD  F11 QCD  F12 Menu  Alt-X Quit"
+		case 1:
+			m.sortMode = fs.SortName
+			_ = m.reload()
+		case 2:
+			m.sortMode = fs.SortExt
+			_ = m.reload()
+		case 3:
+			m.sortMode = fs.SortSize
+			_ = m.reload()
+		case 4:
+			m.sortMode = fs.SortDate
+			_ = m.reload()
+		case 5:
+			m.showHidden = !m.showHidden
+			_ = m.reload()
+		case 6:
+			_ = m.reload()
+			m.statusMsg = "Refreshed"
+		case 7:
+			return m, tea.Quit
+		}
+	}
+	m.ensureVisible()
+	return m, nil
 }

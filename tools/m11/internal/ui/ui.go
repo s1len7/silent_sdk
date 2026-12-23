@@ -3,24 +3,48 @@ package ui
 import (
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/charmbracelet/lipgloss"
 	"github.com/s1len7/silent_sdk/tools/m11/internal/config"
 	"github.com/s1len7/silent_sdk/tools/m11/internal/fs"
 )
 
-// Styles aligned with the Mdir III 3.10 capture notes in docs/ui-spec.md.
+// VGA 팔레트 색상값은 원본 캡처(tmp/mdir310/captures/main-initial.avi)에서
+// 프레임 픽셀을 직접 뽑아 확인한 값이다.
+const (
+	vgaBlack   = "#000000"
+	vgaCyan    = "#00AAAA"
+	vgaMagenta = "#AA00AA"
+	vgaBrown   = "#AA5500"
+	vgaGray    = "#AAAAAA"
+	vgaLtGreen = "#55FF55"
+	vgaLtCyan  = "#55FFFF"
+	vgaLtRed   = "#FF5555"
+	vgaYellow  = "#FFFF55"
+	vgaWhite   = "#FFFFFF"
+)
+
 var (
-	topBarStyle    = lipgloss.NewStyle().Background(lipgloss.Color("0")).Foreground(lipgloss.Color("15"))
-	pathBarStyle   = lipgloss.NewStyle().Background(lipgloss.Color("0")).Foreground(lipgloss.Color("14"))
-	statusBarStyle = lipgloss.NewStyle().Background(lipgloss.Color("0")).Foreground(lipgloss.Color("15"))
-	cursorStyle    = lipgloss.NewStyle().Background(lipgloss.Color("1")).Foreground(lipgloss.Color("15")).Bold(true)
-	selectedStyle  = lipgloss.NewStyle().Foreground(lipgloss.Color("11")).Bold(true)
-	dirStyle       = lipgloss.NewStyle().Foreground(lipgloss.Color("208"))
-	execStyle      = lipgloss.NewStyle().Foreground(lipgloss.Color("10"))
-	fileStyle      = lipgloss.NewStyle().Foreground(lipgloss.Color("14"))
-	dimStyle       = lipgloss.NewStyle().Foreground(lipgloss.Color("14"))
-	modalBoxStyle  = lipgloss.NewStyle().Border(lipgloss.DoubleBorder()).BorderForeground(lipgloss.Color("14")).Background(lipgloss.Color("4")).Foreground(lipgloss.Color("15")).Padding(1, 2)
+	topBarStyle    = lipgloss.NewStyle().Background(lipgloss.Color(vgaCyan)).Foreground(lipgloss.Color(vgaWhite))
+	topNumStyle    = lipgloss.NewStyle().Background(lipgloss.Color(vgaCyan)).Foreground(lipgloss.Color(vgaYellow))
+	pathBarStyle   = lipgloss.NewStyle().Background(lipgloss.Color(vgaGray)).Foreground(lipgloss.Color(vgaBlack))
+	ruleStyle      = lipgloss.NewStyle().Foreground(lipgloss.Color(vgaCyan))
+	statusBarStyle = lipgloss.NewStyle().Background(lipgloss.Color(vgaGray)).Foreground(lipgloss.Color(vgaBlack))
+	bottomBarStyle = lipgloss.NewStyle().Background(lipgloss.Color(vgaCyan)).Foreground(lipgloss.Color(vgaWhite))
+	bottomNumStyle = lipgloss.NewStyle().Background(lipgloss.Color(vgaCyan)).Foreground(lipgloss.Color(vgaYellow))
+	cursorStyle    = lipgloss.NewStyle().Background(lipgloss.Color(vgaLtRed)).Foreground(lipgloss.Color(vgaBlack))
+	selectedStyle  = lipgloss.NewStyle().Foreground(lipgloss.Color(vgaWhite)).Bold(true)
+	dirStyle       = lipgloss.NewStyle().Foreground(lipgloss.Color(vgaBrown))
+	execStyle      = lipgloss.NewStyle().Foreground(lipgloss.Color(vgaLtGreen))
+	batStyle       = lipgloss.NewStyle().Foreground(lipgloss.Color(vgaYellow))
+	docStyle       = lipgloss.NewStyle().Foreground(lipgloss.Color(vgaCyan))
+	fileStyle      = lipgloss.NewStyle().Foreground(lipgloss.Color(vgaGray))
+	metaStyle      = lipgloss.NewStyle().Foreground(lipgloss.Color(vgaGray))
+	driveStyle     = lipgloss.NewStyle().Foreground(lipgloss.Color(vgaBrown))
+	driveCurStyle  = lipgloss.NewStyle().Foreground(lipgloss.Color(vgaYellow)).Bold(true)
+	introBoxStyle  = lipgloss.NewStyle().Border(lipgloss.DoubleBorder()).BorderForeground(lipgloss.Color(vgaWhite)).Background(lipgloss.Color(vgaMagenta)).Foreground(lipgloss.Color(vgaWhite)).Padding(1, 2).Align(lipgloss.Center)
+	modalBoxStyle  = lipgloss.NewStyle().Border(lipgloss.DoubleBorder()).BorderForeground(lipgloss.Color(vgaLtCyan)).Background(lipgloss.Color("#0000AA")).Foreground(lipgloss.Color(vgaWhite)).Padding(1, 2)
 )
 
 // ViewState is the immutable snapshot passed from app.Model into Render.
@@ -43,6 +67,9 @@ type ViewState struct {
 	PromptLabel string
 	PromptInput string
 	ShowModal   bool
+	ShowIntro   bool
+	ListRows    int
+	DriveLabels map[string]string
 }
 
 // Render builds the complete full-screen terminal view.
@@ -52,45 +79,46 @@ func Render(s ViewState) string {
 		w = 80
 	}
 	h := s.Height
-	if h < 10 {
-		h = 24
+	if h < 12 {
+		h = 25
 	}
 
 	var b strings.Builder
 
-	// 1. Top function-key bar (F2..F9 CLI agent slots)
-	var slots []string
-	for _, a := range s.Agents {
-		slots = append(slots, a.Label)
-	}
-	topText := " " + strings.Join(slots, "  ")
-	b.WriteString(padLine(topBarStyle, topText, w))
+	// 1. 상단 펑션키 메뉴줄: 청록 배경, 번호는 노랑, 라벨은 흰색
+	b.WriteString(renderTopBar(s, w))
 	b.WriteByte('\n')
 
-	// 2. Path & sort bar
-	rev := "+"
-	if s.SortReverse {
-		rev = "-"
+	// 2. 경로 줄: 회색 배경, 오른쪽에 현재 드라이브
+	drive := ""
+	if len(s.Dir) >= 2 && s.Dir[1] == ':' {
+		drive = fmt.Sprintf("Volume [%s_DRIVE]", strings.ToUpper(s.Dir[:1]))
 	}
-	hid := ""
-	if s.ShowHidden {
-		hid = " [DOT]"
-	}
-	left := fmt.Sprintf(" Path: %s", s.Dir)
-	right := fmt.Sprintf("Sort:%s%s%s ", s.SortMode.String(), rev, hid)
-	gap := w - lipgloss.Width(left) - lipgloss.Width(right)
+	left := fmt.Sprintf("Path %s\\*.*", strings.TrimSuffix(s.Dir, `\`))
+	gap := w - lipgloss.Width(left) - lipgloss.Width(drive)
 	if gap < 1 {
 		gap = 1
 	}
-	b.WriteString(padLine(pathBarStyle, left+strings.Repeat(" ", gap)+right, w))
+	b.WriteString(padLine(pathBarStyle, left+strings.Repeat(" ", gap)+drive, w))
 	b.WriteByte('\n')
 
-	// 3. Two-column file list body
-	listRows := h - 3
-	if listRows < 3 {
-		listRows = 3
+	// 3. 이중선
+	b.WriteString(ruleStyle.Render(strings.Repeat("═", w)))
+	b.WriteByte('\n')
+
+	// 4. 2열 파일 목록. 오른쪽 열 아래쪽에는 드라이브 목록을 겹쳐 표시한다.
+	listArea := h - 6
+	if listArea < 3 {
+		listArea = 3
 	}
-	colW := (w - 1) / 2
+	listRows := s.ListRows
+	if listRows < 1 || listRows > listArea {
+		listRows = listArea
+	}
+	colW := (w - 2) / 2
+	if colW > 44 {
+		colW = 44
+	}
 	if colW < 20 {
 		colW = 20
 	}
@@ -112,30 +140,156 @@ func Render(s ViewState) string {
 		}
 	}
 
-	for r := 0; r < listRows; r++ {
-		leftIdx := s.Scroll + r
-		rightIdx := s.Scroll + listRows + r
-		leftCell := renderCell(s, leftIdx, colW)
-		rightCell := renderCell(s, rightIdx, w-colW-1)
-		b.WriteString(leftCell)
-		b.WriteString(dimStyle.Render("│"))
-		b.WriteString(rightCell)
+	driveLines := driveListLines(s)
+	for r := 0; r < listArea; r++ {
+		var leftCell, rightCell string
+		if r < listRows {
+			leftCell = renderCell(s, s.Scroll+r, colW)
+			rightIdx := s.Scroll + listRows + r
+			driveRow := r - (listRows - len(driveLines))
+			if driveRow >= 0 && driveRow < len(driveLines) && rightIdx >= len(s.Entries) {
+				rightCell = driveLines[driveRow]
+				if pad := colW - lipgloss.Width(rightCell); pad > 0 {
+					rightCell += strings.Repeat(" ", pad)
+				}
+			} else {
+				rightCell = renderCell(s, rightIdx, colW)
+			}
+		} else {
+			leftCell = strings.Repeat(" ", colW)
+			driveRow := r - (listArea - len(driveLines))
+			if driveRow >= 0 && driveRow < len(driveLines) {
+				rightCell = driveLines[driveRow]
+				if pad := colW - lipgloss.Width(rightCell); pad > 0 {
+					rightCell += strings.Repeat(" ", pad)
+				}
+			} else {
+				rightCell = strings.Repeat(" ", colW)
+			}
+		}
+		line := leftCell + ruleStyle.Render("│") + rightCell
+		if pad := w - 1 - lipgloss.Width(line); pad > 0 {
+			line += strings.Repeat(" ", pad)
+		}
+		b.WriteString(line)
+		b.WriteString(scrollbarChar(s, r, listArea))
 		b.WriteByte('\n')
 	}
 
-	// 4. Status bar
-	stat := fmt.Sprintf(" Files:%d  Dirs:%d  Total:%s  Sel:%d  Drives:%s  10=MCD 11=QCD 12=Menu",
-		fileCount, dirCount, humanSize(totalBytes), selCount, strings.Join(s.Drives, ","))
+	// 5. 이중선
+	b.WriteString(ruleStyle.Render(strings.Repeat("═", w)))
+	b.WriteByte('\n')
+
+	// 6. 상태줄: 회색 배경
+	stat := fmt.Sprintf(" %d File   %d Dir   %s Byte   Sel:%d   Sort:%s",
+		fileCount, dirCount, commaInt(totalBytes), selCount, s.SortMode.String())
+	if s.SortReverse {
+		stat += "-"
+	}
 	if s.StatusMsg != "" {
 		stat = " " + s.StatusMsg
 	}
 	b.WriteString(padLine(statusBarStyle, stat, w))
+	b.WriteByte('\n')
+
+	// 7. 하단 줄: 청록 배경, 현재 항목 정보와 10=MCD 11=QCD 12=Menu
+	b.WriteString(renderBottomBar(s, w))
 
 	out := b.String()
+	if s.ShowIntro {
+		return overlayBox(out, introBox(w), w, h)
+	}
 	if s.ShowModal {
-		return overlayModal(s, w, h)
+		return overlayBox(out, modalBox(s, w), w, h)
 	}
 	return out
+}
+
+func renderTopBar(s ViewState, w int) string {
+	if len(s.Agents) == 0 {
+		return padLine(topBarStyle, "", w)
+	}
+	segW := w / len(s.Agents)
+	var b strings.Builder
+	used := 0
+	for i, a := range s.Agents {
+		num, label := splitLabel(a.Label)
+		seg := topNumStyle.Render(num) + topBarStyle.Render(label)
+		sw := segW
+		if i == len(s.Agents)-1 {
+			sw = w - used
+		}
+		if pad := sw - lipgloss.Width(seg) - 1; pad > 0 {
+			seg += topBarStyle.Render(strings.Repeat(" ", pad))
+		}
+		if i < len(s.Agents)-1 {
+			seg += topBarStyle.Render("│")
+		} else if pad := sw - lipgloss.Width(seg); pad > 0 {
+			seg += topBarStyle.Render(strings.Repeat(" ", pad))
+		}
+		b.WriteString(seg)
+		used += sw
+	}
+	return b.String()
+}
+
+// splitLabel은 "2:Cline"을 번호 "2"와 라벨 "Cline"으로 나눈다.
+func splitLabel(label string) (string, string) {
+	if i := strings.Index(label, ":"); i > 0 {
+		return label[:i], label[i+1:]
+	}
+	return "", label
+}
+
+func renderBottomBar(s ViewState, w int) string {
+	now := time.Now().Format("06-01-02 3:04:05pm")
+	left := "Directory"
+	if s.Cursor >= 0 && s.Cursor < len(s.Entries) {
+		e := s.Entries[s.Cursor]
+		if e.IsUp {
+			left = "Directory [ Up-Dir ]"
+		} else if e.IsDir {
+			left = "Directory " + e.Name
+		} else {
+			left = e.Name
+		}
+	}
+	right := bottomNumStyle.Render("10") + bottomBarStyle.Render("=MCD ") +
+		bottomNumStyle.Render("11") + bottomBarStyle.Render("=QCD ") +
+		bottomNumStyle.Render("12") + bottomBarStyle.Render("=Menu")
+	mid := bottomBarStyle.Render("│" + now + "│")
+	leftSeg := bottomBarStyle.Render(left)
+	gap := w - lipgloss.Width(leftSeg) - lipgloss.Width(mid) - lipgloss.Width(right)
+	if gap < 1 {
+		gap = 1
+	}
+	return leftSeg + bottomBarStyle.Render(strings.Repeat(" ", gap)) + mid + right
+}
+
+// driveListLines는 원본처럼 "?-C-1 HDD" 형식의 드라이브 목록 줄을 만든다.
+func driveListLines(s ViewState) []string {
+	cur := ""
+	if len(s.Dir) >= 2 && s.Dir[1] == ':' {
+		cur = strings.ToUpper(s.Dir[:1])
+	}
+	var lines []string
+	for _, d := range s.Drives {
+		letter := strings.ToUpper(strings.TrimSuffix(strings.TrimSuffix(d, `\`), ":"))
+		if len(letter) > 1 {
+			letter = letter[:1]
+		}
+		label := s.DriveLabels[d]
+		if label == "" {
+			label = d
+		}
+		text := fmt.Sprintf("?-%s-1 HDD %s", letter, label)
+		if letter == cur {
+			lines = append(lines, driveCurStyle.Render(text))
+		} else {
+			lines = append(lines, driveStyle.Render(text))
+		}
+	}
+	return lines
 }
 
 func renderCell(s ViewState, idx, width int) string {
@@ -148,22 +302,32 @@ func renderCell(s ViewState, idx, width int) string {
 		mark = "*"
 	}
 	var sizeCol string
-	if e.IsDir {
+	if e.IsUp {
+		sizeCol = "[ Up-Dir ]"
+	} else if e.IsDir {
 		sizeCol = "<DIR>"
 	} else {
-		sizeCol = humanSize(e.Size)
+		sizeCol = commaInt(e.Size)
 	}
 	timeCol := ""
-	if !e.IsUp && !e.ModTime.IsZero() {
-		timeCol = e.ModTime.Format("01-02 15:04")
+	if !e.ModTime.IsZero() {
+		timeCol = formatDateTime(e.ModTime)
 	}
-	nameW := width - 26
-	if nameW < 8 {
-		nameW = 8
+	// 열 구성: 선택표시 이름 확장자 크기 날짜시각
+	meta := fmt.Sprintf("%10s %13s", sizeCol, timeCol)
+	nameW := width - lipgloss.Width(meta) - 6
+	if nameW > 18 {
+		nameW = 18
+	}
+	if nameW < 6 {
+		nameW = 6
 	}
 	base, ext := splitExt(e.Name)
-	name := truncate(base, nameW)
-	line := fmt.Sprintf("%s%-*s %-4s %6s %11s", mark, nameW, name, truncate(ext, 4), sizeCol, timeCol)
+	if e.IsUp {
+		base, ext = "..", ""
+	}
+	namePart := fmt.Sprintf("%s%-*s %-4s", mark, nameW, truncate(base, nameW), truncate(strings.ToUpper(ext), 4))
+	line := namePart + meta
 	line = truncate(line, width)
 	if pad := width - len([]rune(line)); pad > 0 {
 		line += strings.Repeat(" ", pad)
@@ -175,16 +339,105 @@ func renderCell(s ViewState, idx, width int) string {
 	if s.Selected[e.Path] {
 		return selectedStyle.Render(line)
 	}
-	if e.IsDir {
-		return dirStyle.Render(line)
+	// 이름·확장자는 종류별 색, 크기·날짜는 회색
+	nameRendered := nameStyle(e, ext).Render(truncate(namePart, width))
+	metaRendered := metaStyle.Render(truncate(meta, maxInt(0, width-lipgloss.Width(namePart))))
+	out := nameRendered + metaRendered
+	if pad := width - lipgloss.Width(out); pad > 0 {
+		out += strings.Repeat(" ", pad)
 	}
-	if e.IsExec {
-		return execStyle.Render(line)
-	}
-	return fileStyle.Render(line)
+	return out
 }
 
-func overlayModal(s ViewState, w, h int) string {
+func nameStyle(e fs.Entry, ext string) lipgloss.Style {
+	if e.IsDir || e.IsUp {
+		return dirStyle
+	}
+	switch strings.ToLower(ext) {
+	case "exe", "com":
+		return execStyle
+	case "bat", "cmd":
+		return batStyle
+	case "doc", "txt", "md", "hlp":
+		return docStyle
+	default:
+		return fileStyle
+	}
+}
+
+func introBox(w int) string {
+	title := lipgloss.NewStyle().Background(lipgloss.Color(vgaWhite)).Foreground(lipgloss.Color(vgaBlack)).Render(" m11, Mdir III 감성 파일 관리자 ")
+	body := title + "\n\n" +
+		"F1 도움말   F10 MCD   F11 QCD   F12 메뉴\n" +
+		lipgloss.NewStyle().Foreground(lipgloss.Color(vgaYellow)).Render("Alt-X 종료") +
+		"\n\n아무 키나 누르면 시작합니다"
+	return introBoxStyle.Width(minInt(w-6, 56)).Render(body)
+}
+
+// overlayBox는 메인 화면 줄 위에 팝업 상자를 겹쳐 그린다.
+// 상자 밖 영역은 메인 화면이 그대로 보인다.
+func overlayBox(base, box string, w, h int) string {
+	baseLines := strings.Split(base, "\n")
+	boxLines := strings.Split(box, "\n")
+	boxW := 0
+	for _, l := range boxLines {
+		if lw := lipgloss.Width(l); lw > boxW {
+			boxW = lw
+		}
+	}
+	startY := (h - len(boxLines)) / 2
+	if startY < 0 {
+		startY = 0
+	}
+	startX := (w - boxW) / 2
+	if startX < 0 {
+		startX = 0
+	}
+	for i, bl := range boxLines {
+		y := startY + i
+		if y < 0 || y >= len(baseLines) {
+			continue
+		}
+		line := baseLines[y]
+		if pad := w - lipgloss.Width(line); pad > 0 {
+			line += strings.Repeat(" ", pad)
+		}
+		left := cutANSI(line, 0, startX)
+		if pad := startX - lipgloss.Width(left); pad > 0 {
+			left += strings.Repeat(" ", pad)
+		}
+		right := cutANSI(line, startX+boxW, w)
+		baseLines[y] = left + bl + right
+	}
+	return strings.Join(baseLines, "\n")
+}
+
+// scrollbarChar는 오른쪽 끝 스크롤바 한 칸을 그린다.
+func scrollbarChar(s ViewState, row, area int) string {
+	style := lipgloss.NewStyle().Background(lipgloss.Color(vgaCyan)).Foreground(lipgloss.Color(vgaBlack))
+	if row == 0 {
+		return style.Render("▲")
+	}
+	if row == area-1 {
+		return style.Render("▼")
+	}
+	total := len(s.Entries)
+	visible := s.ListRows * 2
+	if total <= visible || visible <= 0 {
+		return style.Render("│")
+	}
+	thumb := area * visible / total
+	if thumb < 1 {
+		thumb = 1
+	}
+	start := 1 + (area-2-thumb)*s.Scroll/(total-visible+1)
+	if row >= start && row < start+thumb {
+		return style.Render("█")
+	}
+	return style.Render("│")
+}
+
+func modalBox(s ViewState, w int) string {
 	content := s.ModalTitle
 	if s.ModalBody != "" {
 		content += "\n\n" + s.ModalBody
@@ -193,15 +446,14 @@ func overlayModal(s ViewState, w, h int) string {
 		content += "\n\n" + s.PromptLabel + "\n> " + s.PromptInput + "_"
 	}
 	content += "\n\n[Enter: Confirm | Esc: Cancel]"
-	box := modalBoxStyle.Width(minInt(w-6, 72)).Render(content)
-	return lipgloss.Place(w, h, lipgloss.Center, lipgloss.Center, box)
+	return modalBoxStyle.Width(minInt(w-6, 72)).Render(content)
 }
 
 func padLine(style lipgloss.Style, text string, width int) string {
-	if len([]rune(text)) > width {
+	if lipgloss.Width(text) > width {
 		text = truncate(text, width)
 	}
-	if pad := width - len([]rune(text)); pad > 0 {
+	if pad := width - lipgloss.Width(text); pad > 0 {
 		text += strings.Repeat(" ", pad)
 	}
 	return style.Render(text)
@@ -213,26 +465,39 @@ func truncate(s string, max int) string {
 		return s
 	}
 	if max <= 1 {
-		return string(r[:max])
+		return string(r[:maxInt(0, max)])
 	}
 	return string(r[:max-1]) + "…"
 }
 
-func humanSize(n int64) string {
-	switch {
-	case n >= 1<<30:
-		return fmt.Sprintf("%.1fG", float64(n)/(1<<30))
-	case n >= 1<<20:
-		return fmt.Sprintf("%.1fM", float64(n)/(1<<20))
-	case n >= 1<<10:
-		return fmt.Sprintf("%.1fK", float64(n)/(1<<10))
-	default:
-		return fmt.Sprintf("%dB", n)
+func commaInt(n int64) string {
+	s := fmt.Sprintf("%d", n)
+	neg := strings.HasPrefix(s, "-")
+	if neg {
+		s = s[1:]
 	}
+	var parts []string
+	for len(s) > 3 {
+		parts = append([]string{s[len(s)-3:]}, parts...)
+		s = s[:len(s)-3]
+	}
+	parts = append([]string{s}, parts...)
+	out := strings.Join(parts, ",")
+	if neg {
+		out = "-" + out
+	}
+	return out
 }
 
 func minInt(a, b int) int {
 	if a < b {
+		return a
+	}
+	return b
+}
+
+func maxInt(a, b int) int {
+	if a > b {
 		return a
 	}
 	return b
@@ -245,4 +510,42 @@ func splitExt(name string) (string, string) {
 		}
 	}
 	return name, ""
+}
+
+// formatDateTime은 원본 표기인 98-12-21 3:10a 형식으로 바꾼다.
+func formatDateTime(tm time.Time) string {
+	ap := "a"
+	if tm.Hour() >= 12 {
+		ap = "p"
+	}
+	return tm.Format("06-01-02 3:04") + ap
+}
+
+// cutANSI는 ANSI 색상 코드를 유지하면서 보이는 너비 기준으로 [start, end) 구간을 자른다.
+func cutANSI(s string, start, end int) string {
+	var b strings.Builder
+	col := 0
+	runes := []rune(s)
+	for i := 0; i < len(runes); i++ {
+		if runes[i] == '\x1b' {
+			j := i + 1
+			for j < len(runes) && !((runes[j] >= 'A' && runes[j] <= 'Z') || (runes[j] >= 'a' && runes[j] <= 'z')) {
+				j++
+			}
+			if j < len(runes) {
+				j++
+			}
+			// 색상 코드는 구간 앞이어도 유지해 오른쪽 구간 색이 깨지지 않게 한다.
+			b.WriteString(string(runes[i:j]))
+			i = j - 1
+			continue
+		}
+		w := lipgloss.Width(string(runes[i]))
+		if col >= start && col < end {
+			b.WriteRune(runes[i])
+		}
+		col += w
+	}
+	b.WriteString("\x1b[0m")
+	return b.String()
 }
