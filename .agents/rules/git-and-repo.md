@@ -54,12 +54,10 @@
 - 커밋 작성자는 `silent <20176737+s1len7@users.noreply.github.com>`을 쓰고, 실제 이메일이 커밋에 들어가지 않게 할 것
 - 커밋 메시지와 PR에 `Co-Authored-By: Claude` 같은 AI 공동 작성자 줄을 넣지 말 것
 
-## 6. 오픈소스·라이선스·국내 법령 참고
+## 6. 오픈소스·라이선스
 
 - 외부에서 새 자산을 추가하거나 배포할 때는 반드시 라이선스를 확인할 것 (이미 저장소에 등록된 자산 재사용은 기존 확인 기록 참조)
 - 오픈소스는 공식이거나 매우 널리 쓰이고, 지금도 활발히 유지보수되는 것을 우선 고를 것. 동명 후보가 여럿이면 보고 후 확인받고, 사용 중인 오픈소스의 유지보수 중단 등 문제가 보이면 보고할 것
-- 국내 법적 근거가 필요하면 아래 자료를 참고할 것:
-  - [법령](https://legalize.kr/index.html) · [판례](https://legalize.kr/precedents.html) · [자치법규](https://legalize.kr/ordinances.html) · [행정규칙](https://legalize.kr/admrules.html)
 
 ## 부록: 수정·커밋 순서 다이어그램 (사람 검토용)
 

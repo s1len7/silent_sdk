@@ -47,6 +47,7 @@
 - 공개 저장소와 로그에 비밀번호·토큰·키·개인정보를 절대 넣지 말 것. 비밀값은 `.env` 또는 Bitwarden(`Get-SilentSecret.ps1`)으로만 주입할 것.
 - 버전은 `CalVer`를 쓰고, 커밋 작성자는 `silent` noreply 주소를 쓰며 AI 공동 작성자 줄을 넣지 않을 것.
 - 외부 자산 추가 시 라이선스를 확인하고, 오픈소스는 공식·활발한 유지보수 프로젝트를 우선 고를 것.
+- 국내 법적 근거·규제 확인이 필요하면 공식 법령·판례 자료를 참고할 것: [.agents/rules/legal-reference.md](.agents/rules/legal-reference.md)
 - 상세 절차: [.agents/rules/verification-and-security.md](.agents/rules/verification-and-security.md)
 
 ## 5. 장비 작업·AI 모델
