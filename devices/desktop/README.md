@@ -765,7 +765,11 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
 ### Happy CLI (아이폰 원격 제어)
 
 - Setup: [scripts/setup-happy-cli.ps1](scripts/setup-happy-cli.ps1) (Happy CLI 설치, 로그인 시 데몬 자동시작 등록. 전체 셋업에서는 페어링을 건너뜀)
-  - 페어링만 따로: `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\setup-happy-cli.ps1 -PairOnly`
+  - 페어링만 따로:
+
+    ```powershell
+    powershell -NoProfile -ExecutionPolicy Bypass -File "$HOME\silent_sdk\devices\desktop\scripts\setup-happy-cli.ps1" -PairOnly
+    ```
   - 다시 실행 시: 이미 설치·페어링돼 있으면 건너뜀
 
 ### Background Tray (백그라운드 서비스 트레이 표시)
