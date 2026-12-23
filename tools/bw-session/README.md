@@ -42,6 +42,8 @@ PowerShell 스크립트는 `Get-SilentSecret -Name <키>`를 dot-source해 다�
 3. 저장소 루트 `.env` fallback
 
 대상 시크릿 항목 이름:
+- `RELAY_SLACK_BOT_TOKEN`
+- `RELAY_SLACK_APP_TOKEN`
 - `CLINE_SLACK_BOT_TOKEN`
 - `CLINE_SLACK_APP_TOKEN`
 - `HERMES_SLACK_BOT_TOKEN`
