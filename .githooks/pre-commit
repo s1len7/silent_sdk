@@ -101,6 +101,12 @@ if [ $# -eq 0 ]; then
         sh .githooks/check-shellcheck.sh $staged_sh || fail=1
     fi
     sh .githooks/check-setup-registration.sh || fail=1
+    # 안전 검사 차단 보고 문서에 what·why가 있는지 검사한다.
+    staged_md=$(git diff --cached --name-only --diff-filter=ACM -- '*.md')
+    if [ -n "$staged_md" ]; then
+        # shellcheck disable=SC2086
+        sh .githooks/check-safety-report.sh $staged_md || fail=1
+    fi
     # PATH를 바꾸는 설치 모듈은 새 터미널 조건 검증을 포함해야 한다.
     staged_setup=$(git diff --cached --name-only --diff-filter=ACM -- '*.ps1')
     if [ -n "$staged_setup" ]; then
@@ -149,6 +155,7 @@ else
         check_backup_name "$f" || fail=1
         sh .githooks/check-headless.sh "$f" || fail=1
         sh .githooks/check-path-verify.sh "$f" || fail=1
+        sh .githooks/check-safety-report.sh "$f" || fail=1
         grep -Iq . "$f" 2>/dev/null || continue
         { printf '+++ b/%s\n' "$f"; sed 's/^/+/' "$f"; } | check_added_lines || fail=1
         case "$f" in
