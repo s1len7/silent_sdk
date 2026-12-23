@@ -16,7 +16,6 @@
 | [gmail-ci-cleanup](gmail-ci-cleanup/) | Gmail의 오래된 silent_sdk CI 실패 알림을 휴지통으로 보내는 Apps Script입니다 |
 | [m11](m11/) | Mdir III 감성의 터미널 파일 관리자입니다 |
 | [open-agent-relay](open-agent-relay/) | 여러 CLI 에이전트를 OpenAI 호환 HTTP로 묶는 릴레이입니다 |
-| [slack-cline](slack-cline/) | Cline CLI를 Slack 봇으로 연결합니다 |
 | [slack-common](slack-common/) | Slack 브리지들이 함께 쓰는 공통 스크립트입니다 |
 | [slack-devin](slack-devin/) | Devin CLI를 Slack 봇으로 연결합니다 |
 | [slack-duckchat](slack-duckchat/) | duckchat을 Slack 봇으로 연결합니다 |
