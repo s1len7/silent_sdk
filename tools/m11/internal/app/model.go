@@ -114,14 +114,14 @@ func (m *Model) reload() error {
 	// 원본 재구현으로 진입 불가능하게 두고 코드만 남긴다.
 	if false {
 		for _, d := range m.drives {
-			letter := strings.ToUpper(strings.TrimSuffix(strings.TrimSuffix(d, `\`), ":"))
-			if len(letter) > 1 {
-				letter = letter[:1]
-			}
-			label := m.driveLabels[d]
-			if label == "" {
-				label = d
-			}
+		letter := strings.ToUpper(strings.TrimSuffix(strings.TrimSuffix(d, `\`), ":"))
+		if len(letter) > 1 {
+			letter = letter[:1]
+		}
+		label := m.driveLabels[d]
+		if label == "" {
+			label = d
+		}
 			entries = append(entries, fs.Entry{
 				Name:    "[-" + letter + "-] " + label,
 				Path:    d,
@@ -279,6 +279,18 @@ func (m Model) updateModal(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			}
 		case "enter":
 			return m.selectListModal()
+		case "ctrl+enter", "s", "S":
+			if m.modal == modalQCD && m.modalCursor >= 0 && m.modalCursor < 10 {
+				m.cfg.QCD[m.modalCursor] = m.dir
+				_ = config.SaveQCD(m.cfg.QCD)
+				m.openQCD()
+			}
+		case "delete":
+			if m.modal == modalQCD && m.modalCursor >= 0 && m.modalCursor < 10 {
+				m.cfg.QCD[m.modalCursor] = ""
+				_ = config.SaveQCD(m.cfg.QCD)
+				m.openQCD()
+			}
 		}
 		m.refreshListModalBody()
 		return m, nil
@@ -349,7 +361,17 @@ func (m Model) updateModal(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 				m.statusMsg = "Created: " + val
 			}
 		case modalRename:
-			if e, ok := m.currentEntry(); ok && !e.IsUp && !e.IsDrive {
+			if m.pendingDst == "volume-label" {
+				m.pendingDst = ""
+				if runtime.GOOS == "windows" {
+					drive := filepath.VolumeName(m.dir)
+					if err := exec.Command("cmd.exe", "/c", "label", drive, val).Run(); err != nil {
+						m.statusMsg = fmt.Sprintf("Label failed: %v", err)
+					} else {
+						m.statusMsg = "Label set: " + val
+					}
+				}
+			} else if e, ok := m.currentEntry(); ok && !e.IsUp && !e.IsDrive {
 				if err := fs.Rename(e.Path, val); err != nil {
 					m.statusMsg = fmt.Sprintf("Rename failed: %v", err)
 				} else {
@@ -825,15 +847,15 @@ func (m *Model) appendTree(items, paths *[]string, dir string, depth, maxDepth i
 func (m *Model) openQCD() {
 	// QCD는 저장한 디렉토리 10곳으로 빠르게 이동하는 기능이다.
 	var items, paths []string
-	if home, err := os.UserHomeDir(); err == nil {
-		items = append(items, home)
-		paths = append(paths, home)
+	for i, s := range m.cfg.QCD {
+		label := s
+		if label == "" {
+			label = "(empty)"
+		}
+		items = append(items, fmt.Sprintf("%d. %s", i+1, label))
+		paths = append(paths, s)
 	}
-	for _, d := range m.drives {
-		items = append(items, d)
-		paths = append(paths, d)
-	}
-	m.setListModal(modalQCD, "Quick Change Directory(QCD)", items, paths)
+	m.setListModal(modalQCD, "Quick Change Directory(QCD) S:Save Del:Clear", items, paths)
 }
 
 // openMenu는 F12 풀다운 메뉴 모달을 연다.
@@ -873,7 +895,7 @@ func (m Model) selectListModal() (tea.Model, tea.Cmd) {
 	m.modal = modalNone
 	switch kind {
 	case modalMCD, modalQCD:
-		if idx >= 0 && idx < len(m.modalPaths) {
+		if idx >= 0 && idx < len(m.modalPaths) && m.modalPaths[idx] != "" {
 			if err := m.goTo(m.modalPaths[idx]); err != nil {
 				m.statusMsg = fmt.Sprintf("Cannot open %s: %v", m.modalPaths[idx], err)
 			}
@@ -914,6 +936,28 @@ func (m Model) selectListModal() (tea.Model, tea.Cmd) {
 			m.modal = modalHelp
 			m.modalTitle = "m11 Help (Mdir III keys)"
 			m.modalBody = "F1 Help  F10 MCD  F11 QCD  F12 Menu  Alt-X Quit"
+		case 2:
+			m.modal = modalHelp
+			m.modalTitle = "Environment"
+			m.modalBody = "Dir: " + m.dir + "\nHome: " + os.Getenv("USERPROFILE")
+		case 4:
+			m.modal = modalRename
+			m.modalTitle = "Volume label"
+			m.promptLabel = "New label for current drive:"
+			m.promptInput = ""
+			m.pendingDst = "volume-label"
+		case 7:
+			if runtime.GOOS == "windows" {
+				_ = exec.Command("rundll32.exe", "user32.dll,LockWorkStation").Start()
+			}
+			m.statusMsg = "Screen saver"
+		case 8, 9:
+			if runtime.GOOS == "windows" {
+				c := exec.Command("cmd.exe", "/c", "start", "", "cmd.exe")
+				c.Dir = m.dir
+				_ = c.Start()
+			}
+			m.statusMsg = "DOS command"
 		case 10:
 			return m, tea.Quit
 		default:
