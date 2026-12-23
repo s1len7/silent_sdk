@@ -456,6 +456,28 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
 
 - 애드온 등록 대상은 [AGENTS.md](AGENTS.md)의 정본 표를 따르고, 감지는 설정 폴더가 아니라 실행 파일 존재 기준입니다. 설정 폴더만 있고 실행 파일이 없으면 등록을 건너뛰고 경고를 남깁니다.
 
+### Muse (Meta 공식 앱)
+
+- Setup: [scripts/setup-muse.ps1](scripts/setup-muse.ps1) (Microsoft Store의 `Muse from Meta`를 winget으로 설치, 스토어 ID `9PPFK9B2FP5M`. 공식 배포 경로는 스토어뿐이며 다른 사이트의 설치 파일은 쓰지 않음)
+  - 다시 실행 시: `Facebook.Muse` 패키지가 있으면 건너뜀
+- 텔레메트리·데이터: 로컬에서 끌 설정은 확인하지 못함. 모델 학습 사용은 계정 설정(`Settings > Data controls > Help improve our AI models`)이라 이 단계에서 바꾸지 않음
+- 첫 실행 때 시작 메뉴에서 Muse를 열어 로그인함
+
+### muse-cli (비공식 터미널 클라이언트)
+
+- Setup: [scripts/setup-muse-cli.ps1](scripts/setup-muse-cli.ps1) ([nikships/muse-cli](https://github.com/nikships/muse-cli), MIT. 공식 Windows 설치 스크립트로 uv, PyPI의 `muse-cli` 명령, 에이전트 스킬, 전체 화면 앱용 Bun을 설치하고 앱은 열지 않음)
+  - 다시 실행 시: `muse-cli` 명령과 `~\.agents\skills\muse-cli\SKILL.md`가 있고 아래 환경 변수가 맞으면 건너뜀
+- 텔레메트리·데이터: 하루 한 번 PyPI에서 새 버전을 확인하는 기능이 있어 사용자 환경 변수 `MUSE_NO_UPDATE_CHECK=1`을 넣어 끔
+- 로그인은 자동화하지 않음. 브라우저 로그인을 빌려 쓰는 방식이라 처음 한 번 `muse-cli auth export`를 손으로 실행함
+- 업데이트: `muse-cli update`
+
+### Pickle (공식 앱)
+
+- Setup: [scripts/setup-pickle.ps1](scripts/setup-pickle.ps1) (공식 사이트 [pickle.com](https://pickle.com)에서 현재 Windows용 `.msix` 링크를 읽어 `downloads.pickle.com`에서 받아 설치. 파일명에 버전이 들어가 버전을 고정하지 않음. Windows 11 24H2 이상 필요)
+  - 다시 실행 시: `Pickle.Desktop` 패키지가 있으면 건너뜀
+- 텔레메트리·데이터: 로컬에서 끌 설정은 확인하지 못해 이 단계에서 바꾸지 않음. 계정·데이터 설정은 앱 안에서 함
+- 첫 실행 때 시작 메뉴에서 Pickle을 열어 로그인함
+
 ### AI 에이전트 공통 규칙 연결
 
 - Setup: [scripts/lib-agent-rules.ps1](scripts/lib-agent-rules.ps1) (전용 단계 없음: 각 에이전트 설치 스크립트가 설치를 마치면 자기 전역 지침서에만 저장소 루트 [AGENTS.md](../../AGENTS.md)를 따르라는 블록을 넣고, 지침서가 없으면 만듦. 설치가 실패하면 규칙을 적용하지 않음)
