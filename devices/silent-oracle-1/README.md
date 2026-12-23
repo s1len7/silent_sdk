@@ -116,6 +116,13 @@ ssh -i "$env:USERPROFILE\.ssh\oracle-vm.key" ubuntu@<공인 IP>
 - 비대화형 SSH에서는 `opencode`를 바로 못 찾음. PATH 등록이 대화형 셸(`~/.bashrc`)에만 있어 자동화할 때는 전체 경로 `~/.opencode/bin/opencode`를 쓸 것
 - Kilo 7.10.0은 설치했다가 지움 (2026-12-22 설치, 2026-12-23 삭제). 버전 확인만으로 메모리 157MiB, 빈 화면 267MiB까지 늘고 CPU 1코어를 계속 써서 이 VM에서는 비추천. npm 전역 설치는 플랫폼 바이너리 4벌(각 327MB)을 동시에 풀어 메모리 1GB·스왑 없음 조건에서 VM을 멈추게 했음 (강제 재부팅으로 복구). 이 VM에 npm 전역 설치를 다시 시도하지 말 것
 
+### fail2ban
+
+- SSH 무차별 대입 차단 (2026-12-23 설치). 10분 안에 5회 실패하면 1시간 차단
+- Setup: [scripts/setup-fail2ban.sh](scripts/setup-fail2ban.sh) (`/etc/fail2ban/jail.local` 생성, 서비스 활성화)
+- 다시 실행 시: 설정이 같고 서비스가 돌고 있으면 SKIP
+- Tailscale 대역(100.64.0.0/10)과 localhost는 차단 제외라 자기 접속은 잠기지 않음. 상주 메모리 약 36MB (2026-12-23 실측)
+
 ### 스왑
 
 - 스왑 파일 2GB (`/swapfile`, fstab 등록, 2026-12-22 추가). 메모리 1GB·스왑 없음 조건에서 부하가 몰리면 시스템 전체가 멈춰 강제 재부팅이 필요했음 (같은 날 2회)
