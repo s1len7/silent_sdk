@@ -46,10 +46,17 @@ function Invoke-ClaudeProfile {
         }
 
         if ($ProfileName -eq "free") {
-            $baseUrl = if ($env:FREELLMAPI_BASE_URL) { $env:FREELLMAPI_BASE_URL } else { "http://127.0.0.1:31415" }
+            $baseUrl = "$env:FREELLMAPI_BASE_URL".Trim()
+            if (-not $baseUrl -and (Get-Command Get-SilentDotEnvMap -ErrorAction SilentlyContinue)) {
+                $dotEnv = Get-SilentDotEnvMap -Path (Join-Path $repoRoot ".env")
+                if ($dotEnv.ContainsKey("FREELLMAPI_BASE_URL")) { $baseUrl = $dotEnv["FREELLMAPI_BASE_URL"] }
+            }
+            if (-not $baseUrl) {
+                throw "FREELLMAPI_BASE_URL is not set. Add it to env or root .env (e.g. http://silent-nas.local:3001)."
+            }
             $token = $env:FREELLMAPI_AUTH_TOKEN
             if (-not $token -and (Get-Command Get-SilentSecret -ErrorAction SilentlyContinue)) {
-                $token = Get-SilentSecret -Name "FREELLMAPI_AUTH_TOKEN" -Silent
+                $token = Get-SilentSecret -Name "FREELLMAPI_AUTH_TOKEN"
             }
             if (-not $token) {
                 throw "FREELLMAPI_AUTH_TOKEN is not set. Add it to env, Bitwarden, or root .env."
@@ -63,7 +70,7 @@ function Invoke-ClaudeProfile {
             $baseUrl = if ($env:CODYSSEY_BASE_URL) { $env:CODYSSEY_BASE_URL } else { "https://copa.codyssey.kr" }
             $apiKey = $env:CODYSSEY_API_KEY
             if (-not $apiKey -and (Get-Command Get-SilentSecret -ErrorAction SilentlyContinue)) {
-                $apiKey = Get-SilentSecret -Name "CODYSSEY_API_KEY" -Silent
+                $apiKey = Get-SilentSecret -Name "CODYSSEY_API_KEY"
             }
             if (-not $apiKey) {
                 $settingsPath = Join-Path $HOME ".claude\settings.json"

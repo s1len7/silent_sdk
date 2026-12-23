@@ -20,7 +20,7 @@ claude-codyssey    # Codyssey (ANTHROPIC_API_KEY, claude-opus-4-8 / claude-haiku
 ## 환경변수 / 시크릿
 
 - `FREELLMAPI_AUTH_TOKEN`: FreeLLMAPI 통합 키 (환경변수 → `bw-session` → 루트 `.env`)
-- `FREELLMAPI_BASE_URL`: 기본 `http://127.0.0.1:31415` (`/v1` 제외)
+- `FREELLMAPI_BASE_URL`: 환경변수 → 루트 `.env` (예: `http://silent-nas.local:3001`, `/v1` 제외). 없으면 오류로 멈춤
 - `CODYSSEY_API_KEY`: Codyssey API 키 (환경변수 → `bw-session` → 루트 `.env` → 기존 `~/.claude/settings.json` 폴백)
 - `CODYSSEY_BASE_URL`: 기본 `https://copa.codyssey.kr`
 
