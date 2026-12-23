@@ -156,11 +156,11 @@ func Lookup(key string) Action {
 		return ActionAgentF8
 	case "f9":
 		return ActionAgentF9
-	case "f10":
+	case "f10", "alt+f10", "ctrl+f10":
 		return ActionMCD
-	case "f11":
+	case "f11", "alt+f11", "ctrl+f11", "ctrl+q":
 		return ActionQCD
-	case "f12":
+	case "f12", "alt+f12", "ctrl+f12":
 		return ActionMenu
 	case "ctrl+r-disabled":
 		return ActionRefresh

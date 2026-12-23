@@ -21,6 +21,7 @@ type Config struct {
 	ShowHidden bool
 	Editor     string
 	Agents     []AgentSlot
+	QCD        [10]string
 }
 
 // Default returns built-in defaults matching the Mdir III + CLI agent strategy.
@@ -111,6 +112,14 @@ func Load() Config {
 			continue
 		}
 
+		if section == "qcd" {
+			for i := 0; i < 10; i++ {
+				if k == "slot"+string(rune('1'+i%10)) || (i == 9 && k == "slot10") {
+					cfg.QCD[i] = v
+				}
+			}
+			continue
+		}
 		if strings.HasPrefix(section, "agents.") {
 			keyName := strings.TrimPrefix(section, "agents.")
 			for i := range cfg.Agents {
@@ -129,4 +138,38 @@ func Load() Config {
 		}
 	}
 	return cfg
+}
+
+// SaveQCD writes QCD slots to M11.CFG, preserving other lines.
+func SaveQCD(slots [10]string) error {
+	path := Path()
+	var lines []string
+	if data, err := os.ReadFile(path); err == nil {
+		inQCD := false
+		for _, line := range strings.Split(string(data), "\n") {
+			trim := strings.TrimSpace(line)
+			if strings.HasPrefix(trim, "[") {
+				inQCD = strings.EqualFold(trim, "[qcd]")
+			}
+			if !inQCD {
+				lines = append(lines, line)
+			}
+		}
+	}
+	lines = append(lines, "[qcd]")
+	for i, s := range slots {
+		lines = append(lines, "slot"+itoa(i+1)+" = \""+s+"\"")
+	}
+	tmp := path + ".tmp"
+	if err := os.WriteFile(tmp, []byte(strings.Join(lines, "\n")), 0644); err != nil {
+		return err
+	}
+	return os.Rename(tmp, path)
+}
+
+func itoa(n int) string {
+	if n == 10 {
+		return "10"
+	}
+	return string(rune('0' + n))
 }
