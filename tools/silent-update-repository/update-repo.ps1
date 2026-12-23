@@ -91,9 +91,9 @@ switch ($choice.Trim()) {
     }
     '3' {
         Write-Host "[silent_sdk][update-repository] Commits on $Remote/$Branch not in HEAD:" -ForegroundColor Cyan
-        & git log --oneline "HEAD..$Remote/$Branch"
+        & git --no-pager log --oneline "HEAD..$Remote/$Branch"
         Write-Host "[silent_sdk][update-repository] Local commits not on ${Remote}/${Branch}:" -ForegroundColor Cyan
-        & git log --oneline "$Remote/${Branch}..HEAD"
+        & git --no-pager log --oneline "$Remote/${Branch}..HEAD"
     }
     default {
         Write-Host '[silent_sdk][update-repository] Cancelled. No changes made.'
