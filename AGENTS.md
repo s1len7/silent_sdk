@@ -199,7 +199,7 @@
 - 언어별 표준 코딩 스타일 가이드를 준수할 것
   - Python: [PEP 8](https://peps.python.org/pep-0008/)
   - PowerShell: [PowerShell Practice and Style Guide](https://poshcode.gitbook.io/powershell-practice-and-style/), PSScriptAnalyzer 기본 규칙
-  - 사용자가 탐색기에서 직접 더블클릭으로 실행할 `.ps1` 도구는 기본 설정에서 메모장이 열릴 수 있으므로 같은 이름의 `.bat` 래퍼(`powershell -NoProfile -ExecutionPolicy Bypass -File ...`)를 함께 둘 것
+  - 사용자가 탐색기에서 직접 더블클릭으로 실행할 `.ps1` 도구는 기본 설정에서 메모장이 열릴 수 있으므로 같은 이름의 `.bat` 래퍼(`powershell -NoProfile -ExecutionPolicy Bypass -File ...`)를 함께 두고, 실행 결과를 확인할 수 있도록 마지막 줄에 항상 `pause`를 넣을 것
   - Bash: [Google Shell Style Guide](https://google.github.io/styleguide/shellguide.html), ShellCheck 경고가 없게
   - 스타일 가이드와 이 파일·장비 AGENTS.md의 규칙이 충돌하면 이 파일·장비 AGENTS.md의 규칙을 따를 것
 
