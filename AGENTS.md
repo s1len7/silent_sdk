@@ -8,7 +8,7 @@
 근거를 확인한 뒤 제안하고, 요청한 범위만 고치며, 커밋·푸시는 지시받았을 때만 한다. 상세는 [기본 원칙](docs/agent-procedures/agents-md-how.md#기본-원칙)을 따른다.
 
 ### 업무 진행·보고
-착수·중간·완료 보고를 하고, 고를 수 있는 다음 행동에는 선택지와 추천안·이유를 함께 제시하고 보내기 직전 선택 버튼이 답변에 실제로 들어 있는지 확인하며, 보고에는 who·when·what·how·why를 명시한다. 상세는 [업무 진행·보고](docs/agent-procedures/agents-md-how.md#업무-진행보고)를 따른다.
+착수·중간·완료 보고를 하고, 결정이 필요할 때만 고를 수 있는 다음 행동에 선택지와 추천안·이유를 함께 제시하며 이미 결정돼 착수한 보고에는 선택지를 달지 않고, 보내기 직전 선택 버튼이 답변에 실제로 들어 있는지 확인하며, 보고에는 who·when·what·how·why를 명시한다. 상세는 [업무 진행·보고](docs/agent-procedures/agents-md-how.md#업무-진행보고)를 따른다.
 
 ### 글쓰기
 영어는 Humanizer, 한국어는 korean-humanizer를 평소에도 적용하고 의미·사실·수치는 바꾸지 않는다. 상세는 [글쓰기](docs/agent-procedures/agents-md-how.md#글쓰기)를 따른다.
@@ -26,7 +26,7 @@
 결과는 직접 확인한 뒤 제공하고, 확인한 것과 미확인한 것을 구분해 보고하며, 재발방지 대책을 세운다. 상세는 [검증](docs/agent-procedures/agents-md-how.md#검증)을 따른다.
 
 ### 장비 작업 방식
-사용자가 장비를 쓸 때는 화면·창·키보드 포커스를 뺏지 않고, VM 에이전트는 자기 장비 안에서 일하는 것을 기본으로 한다. 상세는 [장비 작업 방식](docs/agent-procedures/agents-md-how.md#장비-작업-방식)과 [windows-headless 스킬](.agents/skills/windows-headless/SKILL.md)을 따른다.
+사용자가 장비를 쓸 때는 화면·창·키보드 포커스를 뺏지 않고, 위임 지시에도 이 원칙을 명시하며, VM 에이전트는 자기 장비 안에서 일하는 것을 기본으로 한다. 상세는 [장비 작업 방식](docs/agent-procedures/agents-md-how.md#장비-작업-방식)과 [windows-headless 스킬](.agents/skills/windows-headless/SKILL.md)을 따른다.
 
 ### AI 모델 선택
 새 모델 후보는 무료와 도구 호출 지원을 필수로 하고, 성능·무료 사용량 순으로 고른다. 상세는 [AI 모델 선택](docs/agent-procedures/agents-md-how.md#ai-모델-선택)을 따른다.
