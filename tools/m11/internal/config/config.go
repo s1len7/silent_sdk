@@ -16,7 +16,7 @@ type AgentSlot struct {
 	Command string
 }
 
-// Config holds runtime settings loaded from %APPDATA%\m11\config.toml (or XDG config on Unix).
+// Config holds runtime settings loaded from M11.CFG beside the executable (원본 MSET/M11.CFG 방식).
 type Config struct {
 	ShowHidden bool
 	Editor     string
@@ -45,8 +45,16 @@ func Default() Config {
 	}
 }
 
-// Path returns the OS-specific config file location.
+// Path returns M11.CFG beside the executable, like the original M11.CFG.
 func Path() string {
+	if exe, err := os.Executable(); err == nil {
+		return filepath.Join(filepath.Dir(exe), "M11.CFG")
+	}
+	return "M11.CFG"
+}
+
+// 보관: %APPDATA% config.toml 경로는 원본 재구현으로 진입 불가능하게 두고 코드만 남긴다.
+func pathTomlBackup() string {
 	if runtime.GOOS == "windows" {
 		if appData := os.Getenv("APPDATA"); appData != "" {
 			return filepath.Join(appData, "m11", "config.toml")
@@ -62,7 +70,7 @@ func Path() string {
 	return filepath.Join(home, ".config", "m11", "config.toml")
 }
 
-// Load reads config.toml if present, falling back cleanly to Default.
+// Load reads M11.CFG if present, falling back cleanly to Default.
 // Supports a simple subset of TOML (key = value and [agents.fN] tables).
 func Load() Config {
 	cfg := Default()

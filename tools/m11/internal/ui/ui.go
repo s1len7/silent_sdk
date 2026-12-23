@@ -322,7 +322,7 @@ func renderCell(s ViewState, idx, width int) string {
 	if e.IsUp {
 		sizeCol = "[ Up-Dir ]"
 	} else if e.IsDir {
-		sizeCol = "<DIR>"
+		sizeCol = "[ SubDir ]"
 	} else {
 		sizeCol = commaInt(e.Size)
 	}
@@ -528,18 +528,9 @@ func splitExt(name string) (string, string) {
 	return name, ""
 }
 
-// formatDateTime은 원본 표기인 98-12-21 3:10a 형식으로 바꾼다.
+// formatDateTime은 문서 예시인 93-12-11 20:41 24시간 형식으로 바꾼다.
 func formatDateTime(tm time.Time) string {
-	ap := "a"
-	hour := tm.Hour()
-	if hour >= 12 {
-		ap = "p"
-	}
-	hour %= 12
-	if hour == 0 {
-		hour = 12
-	}
-	return fmt.Sprintf("%s %2d:%02d%s", tm.Format("06-01-02"), hour, tm.Minute(), ap)
+	return tm.Format("06-01-02 15:04")
 }
 
 // cutANSI는 ANSI 색상 코드를 유지하면서 보이는 너비 기준으로 [start, end) 구간을 자른다.
