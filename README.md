@@ -39,39 +39,39 @@
 
 ## 구조
 
-```text
+<pre>
 silent_sdk/
-├─ devices/          장비별 폴더 (각 폴더에 README.md, AGENTS.md(규칙), CLAUDE.md, GEMINI.md, 설치 스크립트)
-│  ├─ desktop/       Windows 데스크탑, Windows 공통 스크립트 (titan-s260·thinkpad-s2-2g도 사용)
-│  ├─ generic-windows/  빌려쓰는 Windows PC용 최소 설치, Windows 공통 스크립트(git·vscode·winget·opencode) 보관
-│  ├─ thinkpad-s2-2g/
-│  ├─ titan-s260/
-│  ├─ x79-pro/       X79_PRO V2.21 메인보드, Windows 11 Pro (전체 설치 없음)
-│  ├─ generic-ubuntu/   빌려쓰는 Ubuntu/Debian PC용 최소 설치
-│  ├─ pi4-display/
-│  ├─ pi4-2gb/
-│  ├─ byt-t1/
-│  ├─ jetson-nano-b01/
-│  ├─ b150m-am2/
-│  ├─ gmk87/         ZUOYA GMK87 키보드 (VIA 키 매핑, 설정 백업, 전체 설치 없음)
-│  ├─ ds218plus/     Synology NAS, Container Manager 프로젝트 (전체 설치 없음)
-│  ├─ imac-27-2019/  Apple iMac 27형 2019, macOS (bash 3.2)
-│  ├─ sm-t330/       Samsung Galaxy Tab 4 8.0, PhoneBox 클라이언트 (전체 설치 없음)
-│  ├─ mi-pad-4/      Xiaomi Mi Pad 4, PhoneBox 클라이언트·Frigate CCTV 카메라 (전체 설치 없음)
-│  ├─ silent-oracle-1/  Oracle Cloud Always Free VM (Ubuntu 24.04, 서울 리전)
-│  ├─ vm-cloudflare/ Cloudflare Workers + D1 서버리스 (AgentPeerChat)
-│  ├─ _shared/       공용 헬퍼·훅·설정 (lib-heartbeat.ps1, lib-path-verify.ps1, hooks/, config/)
-│  └─ pi5/           사용 중단 (참고용)
-├─ tools/            장비에 묶이지 않는 도구 — 전체 목차는 [tools/README.md](tools/README.md)
-├─ assets/           아이콘·리소스 ([assets/README.md](assets/README.md))
-├─ .vscode/          VS Code 워크스페이스 설정 (이 저장소를 열 때만 적용)
-├─ .agents/skills/   AI 에이전트 공통 스킬 (git 추적, Codex·OpenCode·Kilo·Gemini CLI·Antigravity·Kiro CLI 3.7.1 이상·Junie(신뢰한 프로젝트)가 읽음, Claude Code는 `.claude/skills` 링크로 읽음, OpenClaw에는 desktop setup이 복사)
-├─ docs/             설계·계획·에이전트 구조 문서 — 전체 지도는 [docs/README.md](docs/README.md)
-├─ logs/             설치 로그 (git에는 올라가지 않음)
-├─ AGENTS.md         작성 원칙 (장비 공통)
-├─ CLAUDE.md         AGENTS.md를 불러옴 (`@./AGENTS.md`)
-└─ GEMINI.md         AGENTS.md를 불러옴 (`@./AGENTS.md`)
-```
+├─ devices/                  장비별 폴더 (각 폴더에 README.md, AGENTS.md, CLAUDE.md, GEMINI.md, 설치 스크립트)
+│  ├─ <a href="devices/desktop/README.md">desktop/</a>               Windows 데스크탑, Windows 공통 스크립트 (titan-s260·thinkpad-s2-2g도 사용)
+│  ├─ <a href="devices/generic-windows/README.md">generic-windows/</a>       빌려쓰는 Windows PC용 최소 설치 (git·vscode·winget·opencode)
+│  ├─ <a href="devices/thinkpad-s2-2g/README.md">thinkpad-s2-2g/</a>        Lenovo ThinkPad S2 2G, Windows 10 Pro
+│  ├─ <a href="devices/titan-s260/README.md">titan-s260/</a>            SAM4S TITAN-S260 POS, Windows 10 IoT LTSC 2021
+│  ├─ <a href="devices/x79-pro/README.md">x79-pro/</a>               X79_PRO V2.21, Windows 11 Pro (전체 설치 없음)
+│  ├─ <a href="devices/generic-ubuntu/README.md">generic-ubuntu/</a>        빌려쓰는 Ubuntu/Debian PC용 최소 설치
+│  ├─ <a href="devices/pi4-display/README.md">pi4-display/</a>           Raspberry Pi 4 (8GB), OS Desktop 64-bit
+│  ├─ <a href="devices/pi4-2gb/README.md">pi4-2gb/</a>               Raspberry Pi 4 (2GB), OS Lite 64-bit
+│  ├─ <a href="devices/byt-t1/README.md">byt-t1/</a>                PEGATRON BYT-T1, Ubuntu Server 24.04 LTS
+│  ├─ <a href="devices/jetson-nano-b01/README.md">jetson-nano-b01/</a>       Jetson Nano B01, JetPack 4.6.6
+│  ├─ <a href="devices/b150m-am2/README.md">b150m-am2/</a>             Proxmox VE 9 + Ubuntu VM 2개 (OpenClaw·Metabase)
+│  ├─ <a href="devices/gmk87/README.md">gmk87/</a>                 ZUOYA GMK87 키보드 (VIA 키 매핑·백업, 전체 설치 없음)
+│  ├─ <a href="devices/ds218plus/README.md">ds218plus/</a>             Synology NAS, Container Manager 프로젝트 (전체 설치 없음)
+│  ├─ <a href="devices/imac-27-2019/README.md">imac-27-2019/</a>          Apple iMac 27형 2019, macOS (bash 3.2)
+│  ├─ <a href="devices/sm-t330/README.md">sm-t330/</a>               Galaxy Tab 4 8.0, PhoneBox 클라이언트 (전체 설치 없음)
+│  ├─ <a href="devices/mi-pad-4/README.md">mi-pad-4/</a>              Xiaomi Mi Pad 4, PhoneBox·Frigate CCTV (전체 설치 없음)
+│  ├─ <a href="devices/silent-oracle-1/README.md">silent-oracle-1/</a>       Oracle Cloud Always Free VM (Ubuntu 24.04, 서울 리전)
+│  ├─ <a href="devices/vm-cloudflare/README.md">vm-cloudflare/</a>         Cloudflare Workers + D1 서버리스 (AgentPeerChat)
+│  ├─ _shared/               공용 헬퍼·훅·설정 (lib-heartbeat.ps1, lib-path-verify.ps1, hooks/, config/)
+│  └─ <a href="devices/pi5/README.md">pi5/</a>                   사용 중단 (참고용)
+├─ <a href="tools/README.md">tools/</a>                    장비에 묶이지 않는 도구 (21개)
+├─ <a href="assets/README.md">assets/</a>                   아이콘·리소스
+├─ .vscode/                  VS Code 워크스페이스 설정 (이 저장소를 열 때만 적용)
+├─ .agents/skills/           AI 에이전트 공통 스킬 (git 추적, Claude Code는 `.claude/skills` 링크)
+├─ <a href="docs/README.md">docs/</a>                     설계·계획·에이전트 구조 문서
+├─ logs/                     설치 로그 (git에는 올라가지 않음)
+├─ <a href="AGENTS.md">AGENTS.md</a>                 작성 원칙 (장비 공통)
+├─ <a href="CLAUDE.md">CLAUDE.md</a>                 AGENTS.md를 불러옴 (<code>@./AGENTS.md</code>)
+└─ <a href="GEMINI.md">GEMINI.md</a>                 AGENTS.md를 불러옴 (<code>@./AGENTS.md</code>)
+</pre>
 
 
 ## 전체 설치
