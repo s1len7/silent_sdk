@@ -11,6 +11,8 @@ SSH 클라이언트(`ssh`/`scp`/`paramiko`)가 없는 격리 환경(`Pickle` 등
 
 ## 실행 (원격 PC / NAS)
 
+Windows(`run.ps1`)는 공용 `tools/bw-session/Get-SilentSecret.ps1`로 **`환경변수 → Bitwarden CLI(bw-session) → 저장소 루트 .env`** 순서로 `REMOTE_BRIDGE_TOKEN`을 읽는다.
+
 ```bash
 cd tools/remote-bridge
 cp config.example.json config.json   # 필요한 allowlist action만 등록 (.gitignore 권장)
