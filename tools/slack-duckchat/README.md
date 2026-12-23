@@ -1,4 +1,4 @@
-﻿# Slack DuckChat
+# Slack DuckChat
 
 `duckduckgo-chat-cli`(`duckchat`)를 Slack Socket Mode로 연결해 `@DuckChat` 봇으로 질의·요약·2차 의견을 받기 위한 브리지입니다.
 
