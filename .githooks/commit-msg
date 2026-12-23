@@ -1,0 +1,23 @@
+#!/bin/sh
+# 커밋 메시지의 한글 깨짐을 막는 검사.
+# PowerShell 5.1이 BOM 없는 UTF-8 .ps1을 ANSI로 읽으면 커밋 메시지가
+# "?앹뾽"처럼 물음표와 깨진 음절이 섞인 형태로 들어간다.
+# 막는 패턴:
+#   1. "?" 바로 뒤에 비ASCII 바이트가 붙은 경우 (깨진 한글 음절)
+#   2. `??` 연속 (깨진 글자가 물음표로 치환된 경우)
+#   3. U+FFFD 대체 문자
+msg_file=$1
+
+if LC_ALL=C awk '
+    /\?[\200-\377]/ { bad = 1 }
+    /\?\?/ { bad = 1 }
+    /\357\277\275/ { bad = 1 }
+    END { exit !bad }
+' "$msg_file"; then
+    echo "commit message looks like broken Korean text (mojibake):" >&2
+    head -n 1 "$msg_file" >&2
+    echo "Write the message to a UTF-8 file and use: git commit -F <file>" >&2
+    exit 1
+fi
+
+exit 0
