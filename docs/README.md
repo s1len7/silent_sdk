@@ -41,6 +41,7 @@ flowchart LR
 - [agent-scheduler.md](architecture/agent-scheduler.md) — 공통 스케줄러 설계
 - [agent-workspace-structure.md](architecture/agent-workspace-structure.md) — 워크스페이스 디렉터리 구조
 - [agent-conversation-storage.md](architecture/agent-conversation-storage.md) — 대화 기록 저장 구조
+- [agents-md-how.md](agent-procedures/agents-md-how.md) — 루트 `AGENTS.md`의 how 상세 절차 원문
 
 ## 2. 특정 에이전트 전용 (`pickle-*` / `muse-*`)
 
@@ -50,6 +51,7 @@ flowchart LR
 - [muse-current-scheduler.md](architecture/muse-current-scheduler.md) — `Muse` 현재 스케줄러 구조
 - [muse-agents-md-sync.md](architecture/muse-agents-md-sync.md) — `Muse` 원격 에이전트 지침서(AGENTS.md) 동기화 알고리즘
 - [muse-compact-procedure.md](architecture/muse-compact-procedure.md) — `Muse` compact(자동요약) 수행 후 작업 절차
+- [muse-operating-procedure.md](architecture/muse-operating-procedure.md) — `Muse` 전용 절의 how 상세 절차 원문
 
 ## 3. 셋업·인프라 (`setup-*` / `infra-*`)
 
