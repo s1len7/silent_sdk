@@ -1,0 +1,16 @@
+# 비밀값 (NAS 폴더에만 둠, README의 비밀값 보관 참고)
+token.txt
+pin.txt
+code.txt
+log-token.txt
+log-private.pem
+telegram-notify.env
+
+# 데이터와 실행 기록
+messages.jsonl
+uploads/
+logs/
+server.log
+seen-arrivals.json
+*.bak-*
+__pycache__/
