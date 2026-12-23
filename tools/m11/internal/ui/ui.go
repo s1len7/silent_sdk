@@ -11,14 +11,14 @@ import (
 
 // Styles aligned with the Mdir III 3.10 capture notes in docs/ui-spec.md.
 var (
-	topBarStyle    = lipgloss.NewStyle().Background(lipgloss.Color("4")).Foreground(lipgloss.Color("15")).Bold(true)
-	pathBarStyle   = lipgloss.NewStyle().Background(lipgloss.Color("6")).Foreground(lipgloss.Color("0")).Bold(true)
-	statusBarStyle = lipgloss.NewStyle().Background(lipgloss.Color("4")).Foreground(lipgloss.Color("15"))
+	topBarStyle    = lipgloss.NewStyle().Background(lipgloss.Color("0")).Foreground(lipgloss.Color("15"))
+	pathBarStyle   = lipgloss.NewStyle().Background(lipgloss.Color("0")).Foreground(lipgloss.Color("14"))
+	statusBarStyle = lipgloss.NewStyle().Background(lipgloss.Color("0")).Foreground(lipgloss.Color("15"))
 	cursorStyle    = lipgloss.NewStyle().Background(lipgloss.Color("1")).Foreground(lipgloss.Color("15")).Bold(true)
 	selectedStyle  = lipgloss.NewStyle().Foreground(lipgloss.Color("11")).Bold(true)
-	dirStyle       = lipgloss.NewStyle().Foreground(lipgloss.Color("208")).Bold(true)
+	dirStyle       = lipgloss.NewStyle().Foreground(lipgloss.Color("208"))
 	execStyle      = lipgloss.NewStyle().Foreground(lipgloss.Color("10"))
-	fileStyle      = lipgloss.NewStyle().Foreground(lipgloss.Color("15"))
+	fileStyle      = lipgloss.NewStyle().Foreground(lipgloss.Color("14"))
 	dimStyle       = lipgloss.NewStyle().Foreground(lipgloss.Color("14"))
 	modalBoxStyle  = lipgloss.NewStyle().Border(lipgloss.DoubleBorder()).BorderForeground(lipgloss.Color("14")).Background(lipgloss.Color("4")).Foreground(lipgloss.Color("15")).Padding(1, 2)
 )
@@ -86,7 +86,7 @@ func Render(s ViewState) string {
 	b.WriteByte('\n')
 
 	// 3. Two-column file list body
-	listRows := h - 4
+	listRows := h - 3
 	if listRows < 3 {
 		listRows = 3
 	}
@@ -124,17 +124,12 @@ func Render(s ViewState) string {
 	}
 
 	// 4. Status bar
-	stat := fmt.Sprintf(" Files:%d  Dirs:%d  Total:%s  Sel:%d  Drives:%s",
+	stat := fmt.Sprintf(" Files:%d  Dirs:%d  Total:%s  Sel:%d  Drives:%s  10=MCD 11=QCD 12=Menu",
 		fileCount, dirCount, humanSize(totalBytes), selCount, strings.Join(s.Drives, ","))
 	if s.StatusMsg != "" {
 		stat = " " + s.StatusMsg
 	}
 	b.WriteString(padLine(statusBarStyle, stat, w))
-	b.WriteByte('\n')
-
-	// 5. Bottom hint bar
-	hint := " Space=Tag  Alt-C=Copy  Alt-M=Move  Alt-D=Del  Alt-R=Ren  Alt-K=Mkdir  F1=Help  Alt-X=Quit"
-	b.WriteString(padLine(dimStyle, hint, w))
 
 	out := b.String()
 	if s.ShowModal {
@@ -162,12 +157,13 @@ func renderCell(s ViewState, idx, width int) string {
 	if !e.IsUp && !e.ModTime.IsZero() {
 		timeCol = e.ModTime.Format("01-02 15:04")
 	}
-	nameW := width - 22
+	nameW := width - 26
 	if nameW < 8 {
 		nameW = 8
 	}
-	name := truncate(e.Name, nameW)
-	line := fmt.Sprintf("%s%-*s %6s %11s", mark, nameW, name, sizeCol, timeCol)
+	base, ext := splitExt(e.Name)
+	name := truncate(base, nameW)
+	line := fmt.Sprintf("%s%-*s %-4s %6s %11s", mark, nameW, name, truncate(ext, 4), sizeCol, timeCol)
 	line = truncate(line, width)
 	if pad := width - len([]rune(line)); pad > 0 {
 		line += strings.Repeat(" ", pad)
@@ -240,4 +236,13 @@ func minInt(a, b int) int {
 		return a
 	}
 	return b
+}
+
+func splitExt(name string) (string, string) {
+	for i := len(name) - 1; i > 0; i-- {
+		if name[i] == '.' {
+			return name[:i], name[i+1:]
+		}
+	}
+	return name, ""
 }
