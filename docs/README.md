@@ -42,6 +42,7 @@ flowchart LR
 - [agent-workspace-structure.md](architecture/agent-workspace-structure.md) — 워크스페이스 디렉터리 구조
 - [agent-conversation-storage.md](architecture/agent-conversation-storage.md) — 대화 기록 저장 구조
 - [agents-md-how.md](agent-procedures/agents-md-how.md) — 루트 `AGENTS.md`의 how 상세 절차 원문
+- [agent-procedures/devices/](agent-procedures/devices/) — 장비별 `AGENTS.md`의 how 상세 절차 원문 (장비마다 파일 하나)
 
 ## 2. 특정 에이전트 전용 (`pickle-*` / `muse-*`)
 
