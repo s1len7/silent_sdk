@@ -69,7 +69,22 @@ type ViewState struct {
 	ShowModal   bool
 	ShowIntro   bool
 	ListRows    int
+	ListCols    int
 	DriveLabels map[string]string
+}
+
+// 보관: 동적 열 수는 원본 재구현(2열 고정)으로 진입 불가능하게 두고 코드만 남긴다.
+// Columns는 터미널 너비에 따라 파일 목록 열 수를 정한다.
+// 열 하나가 최소 39칸은 돼야 이름·크기·날짜가 잘리지 않는다.
+func Columns(w int) int {
+	cols := (w - 1) / 39
+	if cols < 1 {
+		cols = 1
+	}
+	if cols > 6 {
+		cols = 6
+	}
+	return cols
 }
 
 // Render builds the complete full-screen terminal view.
@@ -106,7 +121,7 @@ func Render(s ViewState) string {
 	b.WriteString(ruleStyle.Render(strings.Repeat("═", w)))
 	b.WriteByte('\n')
 
-	// 4. 2열 파일 목록. 오른쪽 열 아래쪽에는 드라이브 목록을 겹쳐 표시한다.
+	// 4. 파일 목록. 열 수는 터미널 너비에 따라 동적으로 정한다.
 	listArea := h - 6
 	if listArea < 3 {
 		listArea = 3
@@ -115,10 +130,11 @@ func Render(s ViewState) string {
 	if listRows < 1 || listRows > listArea {
 		listRows = listArea
 	}
-	colW := (w - 2) / 2
-	if colW > 44 {
-		colW = 44
+	cols := s.ListCols
+	if cols < 1 {
+		cols = Columns(w)
 	}
+	colW := (w - 1 - (cols - 1)) / cols
 	if colW < 20 {
 		colW = 20
 	}
@@ -126,7 +142,7 @@ func Render(s ViewState) string {
 	var dirCount, fileCount, selCount int
 	var totalBytes int64
 	for _, e := range s.Entries {
-		if e.IsUp {
+		if e.IsUp || e.IsDrive {
 			continue
 		}
 		if e.IsDir {
@@ -142,32 +158,21 @@ func Render(s ViewState) string {
 
 	driveLines := driveListLines(s)
 	for r := 0; r < listArea; r++ {
-		var leftCell, rightCell string
-		if r < listRows {
-			leftCell = renderCell(s, s.Scroll+r, colW)
-			rightIdx := s.Scroll + listRows + r
-			driveRow := r - (listRows - len(driveLines))
-			if driveRow >= 0 && driveRow < len(driveLines) && rightIdx >= len(s.Entries) {
-				rightCell = driveLines[driveRow]
-				if pad := colW - lipgloss.Width(rightCell); pad > 0 {
-					rightCell += strings.Repeat(" ", pad)
-				}
-			} else {
-				rightCell = renderCell(s, rightIdx, colW)
-			}
-		} else {
-			leftCell = strings.Repeat(" ", colW)
+		cells := make([]string, cols)
+		for c := 0; c < cols; c++ {
+			idx := s.Scroll + c*listRows + r
 			driveRow := r - (listArea - len(driveLines))
-			if driveRow >= 0 && driveRow < len(driveLines) {
-				rightCell = driveLines[driveRow]
-				if pad := colW - lipgloss.Width(rightCell); pad > 0 {
-					rightCell += strings.Repeat(" ", pad)
+			if c == cols-1 && driveRow >= 0 && driveRow < len(driveLines) && idx >= len(s.Entries) {
+				cell := driveLines[driveRow]
+				if pad := colW - lipgloss.Width(cell); pad > 0 {
+					cell += strings.Repeat(" ", pad)
 				}
+				cells[c] = cell
 			} else {
-				rightCell = strings.Repeat(" ", colW)
+				cells[c] = renderCell(s, idx, colW)
 			}
 		}
-		line := leftCell + ruleStyle.Render("│") + rightCell
+		line := strings.Join(cells, ruleStyle.Render("│"))
 		if pad := w - 1 - lipgloss.Width(line); pad > 0 {
 			line += strings.Repeat(" ", pad)
 		}
@@ -181,11 +186,9 @@ func Render(s ViewState) string {
 	b.WriteByte('\n')
 
 	// 6. 상태줄: 회색 배경
-	stat := fmt.Sprintf(" %d File   %d Dir   %s Byte   Sel:%d   Sort:%s",
-		fileCount, dirCount, commaInt(totalBytes), selCount, s.SortMode.String())
-	if s.SortReverse {
-		stat += "-"
-	}
+	stat := fmt.Sprintf(" %d File   %d Dir   %s Byte   %s byte free   10=MCD 11=QCD 12=Menu",
+		fileCount, dirCount, commaInt(totalBytes), commaInt(fs.FreeBytes(s.Dir)))
+	_ = selCount
 	if s.StatusMsg != "" {
 		stat = " " + s.StatusMsg
 	}
@@ -266,7 +269,7 @@ func renderBottomBar(s ViewState, w int) string {
 	return leftSeg + bottomBarStyle.Render(strings.Repeat(" ", gap)) + mid + right
 }
 
-// driveListLines는 원본처럼 "?-C-1 HDD" 형식의 드라이브 목록 줄을 만든다.
+// driveListLines는 드라이브 목록 줄을 만든다. 현재 드라이브는 노랑으로 표시한다.
 func driveListLines(s ViewState) []string {
 	cur := ""
 	if len(s.Dir) >= 2 && s.Dir[1] == ':' {
@@ -282,7 +285,7 @@ func driveListLines(s ViewState) []string {
 		if label == "" {
 			label = d
 		}
-		text := fmt.Sprintf("?-%s-1 HDD %s", letter, label)
+		text := "[-" + letter + "-] " + label
 		if letter == cur {
 			lines = append(lines, driveCurStyle.Render(text))
 		} else {
@@ -301,6 +304,20 @@ func renderCell(s ViewState, idx, width int) string {
 	if s.Selected[e.Path] {
 		mark = "*"
 	}
+	if e.IsDrive {
+		style := driveStyle
+		if len(s.Dir) >= 2 && strings.HasPrefix(strings.ToUpper(e.Path), strings.ToUpper(s.Dir[:1])) {
+			style = driveCurStyle
+		}
+		if idx == s.Cursor {
+			style = cursorStyle
+		}
+		cell := mark + e.Name
+		if pad := width - lipgloss.Width(cell); pad > 0 {
+			cell += strings.Repeat(" ", pad)
+		}
+		return style.Render(cell)
+	}
 	var sizeCol string
 	if e.IsUp {
 		sizeCol = "[ Up-Dir ]"
@@ -314,10 +331,10 @@ func renderCell(s ViewState, idx, width int) string {
 		timeCol = formatDateTime(e.ModTime)
 	}
 	// 열 구성: 선택표시 이름 확장자 크기 날짜시각
-	meta := fmt.Sprintf("%10s %13s", sizeCol, timeCol)
+	meta := fmt.Sprintf("%10s %15s", sizeCol, timeCol)
 	nameW := width - lipgloss.Width(meta) - 6
-	if nameW > 18 {
-		nameW = 18
+	if nameW > 30 {
+		nameW = 30
 	}
 	if nameW < 6 {
 		nameW = 6
@@ -366,12 +383,11 @@ func nameStyle(e fs.Entry, ext string) lipgloss.Style {
 }
 
 func introBox(w int) string {
-	title := lipgloss.NewStyle().Background(lipgloss.Color(vgaWhite)).Foreground(lipgloss.Color(vgaBlack)).Render(" m11, Mdir III 감성 파일 관리자 ")
+	title := lipgloss.NewStyle().Background(lipgloss.Color(vgaWhite)).Foreground(lipgloss.Color(vgaBlack)).Render(" M11 ")
 	body := title + "\n\n" +
-		"F1 도움말   F10 MCD   F11 QCD   F12 메뉴\n" +
-		lipgloss.NewStyle().Foreground(lipgloss.Color(vgaYellow)).Render("Alt-X 종료") +
-		"\n\n아무 키나 누르면 시작합니다"
-	return introBoxStyle.Width(minInt(w-6, 56)).Render(body)
+		"File Manager for Windows 11\n" +
+		lipgloss.NewStyle().Foreground(lipgloss.Color(vgaYellow)).Render("Personal use only")
+	return introBoxStyle.Width(minInt(w-6, 40)).Render(body)
 }
 
 // overlayBox는 메인 화면 줄 위에 팝업 상자를 겹쳐 그린다.
@@ -422,7 +438,7 @@ func scrollbarChar(s ViewState, row, area int) string {
 		return style.Render("▼")
 	}
 	total := len(s.Entries)
-	visible := s.ListRows * 2
+	visible := s.ListRows * maxInt(1, s.ListCols)
 	if total <= visible || visible <= 0 {
 		return style.Render("│")
 	}
@@ -515,10 +531,15 @@ func splitExt(name string) (string, string) {
 // formatDateTime은 원본 표기인 98-12-21 3:10a 형식으로 바꾼다.
 func formatDateTime(tm time.Time) string {
 	ap := "a"
-	if tm.Hour() >= 12 {
+	hour := tm.Hour()
+	if hour >= 12 {
 		ap = "p"
 	}
-	return tm.Format("06-01-02 3:04") + ap
+	hour %= 12
+	if hour == 0 {
+		hour = 12
+	}
+	return fmt.Sprintf("%s %2d:%02d%s", tm.Format("06-01-02"), hour, tm.Minute(), ap)
 }
 
 // cutANSI는 ANSI 색상 코드를 유지하면서 보이는 너비 기준으로 [start, end) 구간을 자른다.

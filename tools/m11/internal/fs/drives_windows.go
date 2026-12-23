@@ -27,6 +27,7 @@ func ListDrives() []string {
 var (
 	kernel32                 = syscall.NewLazyDLL("kernel32.dll")
 	procGetVolumeInformation = kernel32.NewProc("GetVolumeInformationW")
+	procGetDiskFreeSpaceEx   = kernel32.NewProc("GetDiskFreeSpaceExW")
 )
 
 // DriveLabel returns the volume label of a drive root (e.g. C:\ -> C_DRIVE).
@@ -46,4 +47,23 @@ func DriveLabel(root string) string {
 		return ""
 	}
 	return syscall.UTF16ToString(label)
+}
+
+// FreeBytes returns free bytes available on the volume containing dir.
+func FreeBytes(dir string) int64 {
+	dirPtr, err := syscall.UTF16PtrFromString(dir)
+	if err != nil {
+		return 0
+	}
+	var freeAvailable, total, totalFree uint64
+	r, _, _ := procGetDiskFreeSpaceEx.Call(
+		uintptr(unsafe.Pointer(dirPtr)),
+		uintptr(unsafe.Pointer(&freeAvailable)),
+		uintptr(unsafe.Pointer(&total)),
+		uintptr(unsafe.Pointer(&totalFree)),
+	)
+	if r == 0 {
+		return 0
+	}
+	return int64(freeAvailable)
 }

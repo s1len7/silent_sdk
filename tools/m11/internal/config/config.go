@@ -33,14 +33,14 @@ func Default() Config {
 		ShowHidden: false,
 		Editor:     editor,
 		Agents: []AgentSlot{
-			{Key: "f2", Label: "2:Cline", Command: "cline {files}"},
-			{Key: "f3", Label: "3:View", Command: ""},
-			{Key: "f4", Label: "4:Edit", Command: editor + " {file}"},
-			{Key: "f5", Label: "5:Devin", Command: "devin -p --prompt-file {file}"},
-			{Key: "f6", Label: "6:Junie", Command: "junie"},
-			{Key: "f7", Label: "7:Codex", Command: "codex"},
-			{Key: "f8", Label: "8:Claude", Command: "claude"},
-			{Key: "f9", Label: "9:Shell", Command: ""},
+			{Key: "f2", Label: "2CPlay", Command: "cline {files}"},
+			{Key: "f3", Label: "3EDIT", Command: ""},
+			{Key: "f4", Label: "4VVIEW", Command: editor + " {file}"},
+			{Key: "f5", Label: "5Virus", Command: "devin -p --prompt-file {file}"},
+			{Key: "f6", Label: "6SAN", Command: "junie"},
+			{Key: "f7", Label: "7pctools", Command: "codex"},
+			{Key: "f8", Label: "8HELP", Command: "claude"},
+			{Key: "f9", Label: "9Defrag", Command: ""},
 		},
 	}
 }
