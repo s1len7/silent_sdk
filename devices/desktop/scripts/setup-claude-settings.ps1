@@ -1,5 +1,5 @@
 # Put the silent_sdk Claude Code settings into the user-level settings (~\.claude\settings.json) of the current user.
-# settings.json cannot include another file, so the repo keeps the source (devices\_shared\config\claude-settings.json)
+# settings.json cannot include another file, so the repo keeps the source (.claude\settings.json)
 # and this step copies its top-level keys over; every other key in the user settings is kept.
 # The repo root is also added to permissions.additionalDirectories so its rules and skills can be read from any project.
 # An invalid settings.json is never overwritten. Claude Code must be installed (~\.claude exists).
@@ -18,7 +18,7 @@ $ErrorActionPreference = 'Stop'
 
 $claudeHome = "$HOME\.claude"
 $settingsPath = "$claudeHome\settings.json"
-$sourcePath = (Resolve-Path (Join-Path $PSScriptRoot '..\..\_shared\config\claude-settings.json')).Path
+$sourcePath = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..\.claude\settings.json')).Path
 # Repo root with forward slashes, the form Claude Code documents for paths
 $repoPath = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..')).Path.Replace('\', '/')
 # Claude Code has no installer step here; its shared rules are applied by this step

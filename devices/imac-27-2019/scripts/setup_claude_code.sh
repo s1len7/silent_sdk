@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Claude Code 설치 + 사용자 전역 설정(~/.claude/settings.json) 적용
 # - 설치: 공식 네이티브 설치 스크립트(~/.local/bin/claude, 자동 업데이트됨)
-# - 설정: 원본 ../_shared/config/claude-settings.json의 최상위 키를 덮어쓰고, 나머지 키는 그대로 둠
+# - 설정: 원본 ../../.claude/settings.json의 최상위 키를 덮어쓰고, 나머지 키는 그대로 둠
 #   settings.json은 다른 파일을 불러올 수 없어서 원본을 저장소에 두고 키만 복사함
 # - 저장소 루트를 permissions.additionalDirectories에 추가 (어느 프로젝트에서든 저장소 규칙·스킬을 읽게)
 # - 잘못된 JSON인 settings.json은 덮어쓰지 않고 실패로 끝냄
@@ -16,7 +16,7 @@ source "$(dirname "$0")/lib_agent_rules.sh"
 
 script_dir="$(cd "$(dirname "$0")" && pwd)"
 repo="$(cd "$script_dir/../../.." && pwd)"
-source_path="$script_dir/../../_shared/config/claude-settings.json"
+source_path="$script_dir/../../../.claude/settings.json"
 settings_dir="$HOME/.claude"
 settings_path="$settings_dir/settings.json"
 native_bin="$HOME/.local/bin"
