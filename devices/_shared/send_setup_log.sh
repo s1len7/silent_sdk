@@ -29,6 +29,7 @@ queue_dir="${SILENT_SDK_LOG_QUEUE:-${XDG_DATA_HOME:-$HOME/.local/share}/silent-s
 hex_to_bin() {
     local hex="$1" i
     for ((i = 0; i < ${#hex}; i += 2)); do
+        # shellcheck disable=SC2059
         printf "\\$(printf '%03o' "0x${hex:i:2}")"
     done
 }
@@ -75,7 +76,7 @@ redact() {
 
 make_bundle() {
     local log_dir="$1" device="$2" failed="$3"
-    local code stage zip plain aes_key iv wrapped cipher mac_key mac payload
+    local code stage zip aes_key iv wrapped cipher mac_key mac payload
     code=$(receipt_code)
     stage=$(mktemp -d)
     local files=() f
@@ -198,7 +199,12 @@ limit_queue() {
     count=$(find "$queue_dir" -name '*.json' 2>/dev/null | wc -l)
     while [[ "$count" -gt 10 ]]; do
         local oldest
-        oldest=$(ls -tr "$queue_dir"/*.json 2>/dev/null | head -1)
+        oldest=''
+        local f
+        for f in "$queue_dir"/*.json; do
+            [[ -e "$f" ]] || continue
+            if [[ -z "$oldest" || "$f" -ot "$oldest" ]]; then oldest="$f"; fi
+        done
         [[ -n "$oldest" ]] || break
         echo "Setup log queue: dropped oldest bundle $(basename "$oldest" .json) (cap 10)"
         rm -f "$oldest" "$queue_dir/$(basename "$oldest" .json).enc"
