@@ -37,11 +37,12 @@ Write-Host '<Feature> setup done'
 
 ## Windows PowerShell 5.1 함정
 
-- 편집 도구가 LF로 저장하면 CRLF로 다시 맞춘다
+- 편집 도구가 LF로 저장하면 CRLF로 다시 맞춘다. 비ASCII(한글 등)가 들어간 `.ps1`은 **UTF-8 BOM(`$true`)**, ASCII-only `.ps1`은 UTF-8 no BOM(`$false`)으로 저장한다
   ```powershell
-  $t = [IO.File]::ReadAllText($f) -replace "`r?`n", "`r`n"
-  [IO.File]::WriteAllText($f, $t, (New-Object Text.UTF8Encoding($false)))
+  $t = [IO.File]::ReadAllText($f, [Text.Encoding]::UTF8) -replace "`r?`n", "`r`n"
+  [IO.File]::WriteAllText($f, $t, (New-Object Text.UTF8Encoding($true)))  # 한글 포함 시 $true
   ```
+- 오래 걸리는 설치(`Start-Process -Wait`, `msiexec`, `Expand-Archive`)는 공용 헬퍼 `devices/_shared/lib-heartbeat.ps1`(`Wait-ProcessWithHeartbeat`, `Expand-ArchiveWithHeartbeat`)를 불러 진행 상태를 주기적으로 출력한다
 - `$ErrorActionPreference = 'Stop'`에서는 외부 프로그램의 stderr 한 줄(경고 포함)이 종료 오류가 된다
   - 외부 명령을 감싼 함수 안에서만 `'Continue'`로 바꾸고, 실패는 `$LASTEXITCODE`로 판단한다
   - npm으로 설치된 `.ps1` 실행 파일(openclaw 등)과 `2>&1`, `2>$null` 모두 해당된다

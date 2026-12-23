@@ -5,11 +5,12 @@ description: 에이전트(OpenClaw, OpenCode 등)에 쓸 AI 모델을 고르거�
 
 # 무료 모델 시험
 
-고르는 기준과 순서는 루트 AGENTS.md `### AI 모델 선택`을 따른다. 이 문서는 시험 방법만 담는다.
+고르는 기준과 순서는 루트 AGENTS.md `### AI 모델 선택`을 따른다. 모델별 무료 한도·리셋 시각·데이터 학습 약관 현황은 [agent-free-quota-resets.md](../../../docs/architecture/agent-free-quota-resets.md)를 먼저 확인하고, 이 문서는 실제 요청 시험 방법만 담는다.
 
 ## 키
 
-- `devices/desktop/.env`의 `GEMINI_API_KEY`, `OPENROUTER_API_KEY`를 읽어 요청 헤더로만 넘긴다 (URL·명령 인자에 넣지 않음)
+- `.env` 값은 직접 정규식으로 파싱하지 말고 `dotenv-secret` 스킬(`scripts/dotenv.ps1` / `dotenv.sh`)로 읽어 요청 헤더로만 넘긴다 (URL·명령 인자에 넣지 않음)
+- 대상 키: `GEMINI_API_KEY`, `OPENROUTER_API_KEY`, `VAAYA_FREELLM_API_KEY` 등
 
 ## Gemini
 
@@ -38,8 +39,9 @@ Invoke-RestMethod "https://generativelanguage.googleapis.com/v1beta/models/<mode
 
 ## 보고 형식
 
-| 모델 | 무료 | 도구 호출 | 응답 시간 | 비고 (429/503, 한도) |
-| --- | --- | --- | --- | --- |
+| 모델 | 무료 | 도구 호출 | 학습/보관 약관 | 응답 시간 | 비고 (429/503, 한도) |
+| --- | --- | --- | --- | --- | --- |
 
-- 문서로 확인한 한도와 직접 시험한 결과를 구분해 적는다
+- 문서로 확인한 한도·약관과 직접 시험한 결과를 구분해 적는다
+- **학습·제3자 판매·무제한 광고 프로파일링 약관**이 있는 모델은 민감 데이터·비공개 코드에 쓰지 않도록 별도 경고한다
 - OpenClaw에 적용하면 `openclaw-ops` 스킬의 모델 절차와 `setup-openclaw-gateway.ps1`도 함께 맞춘다
