@@ -466,6 +466,14 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
 | Hermes Agent | `%LOCALAPPDATA%\hermes\SOUL.md` (`HERMES_HOME`이 있으면 그 폴더) | 경로를 읽고 따르라는 문장 (매 실행 시 `SOUL.md`를 읽음) |
 | Kiro CLI | `~\.kiro\steering\AGENTS.md` | 경로를 읽고 따르라는 문장 (전역 steering으로 항상 포함됨) |
 | Devin CLI | `%APPDATA%\devin\AGENTS.md` | 경로를 읽고 따르라는 문장 (전역 규칙으로 자동으로 읽음) |
+| Junie CLI | (별도 전역 `AGENTS.md` 연결 없음 — `.junie/` 및 `OpenAgentRelay` 연동) | `tools/open-agent-relay/` `junie` 어댑터 경유 |
+| Freebuff | (별도 전역 `AGENTS.md` 연결 없음 — `Freebuff-OWUI` PTY 브리지) | `tools/open-agent-relay/` `freebuff` 어댑터 경유 |
+| Grok Build | (별도 전역 `AGENTS.md` 연결 없음 — `OpenAgentRelay` `cli` 어댑터) | `tools/open-agent-relay/` 경유 |
+| DuckChat (`duck.ai`) | (로컬 CLI 래퍼 — 별도 전역 규칙 없음) | `tools/slack-duckchat/` 또는 `OpenAgentRelay` `cli` 어댑터 경유 |
+
+- 전체 에이전트 통합표(무료 한도·리셋 시각·예약작업·데이터 학습·`as-is` 우선순위): [../../docs/architecture/agent-free-quota-resets.md](../../docs/architecture/agent-free-quota-resets.md)
+- 공용 자동 작업 재개(Auto-Resume) 알고리즘: [../../docs/architecture/agent-auto-resume.md](../../docs/architecture/agent-auto-resume.md)
+- 통합 중계기(`OpenAgentRelay`) 어댑터 구조: [../../tools/open-agent-relay/README.md](../../tools/open-agent-relay/README.md)
 
 - 지침서와 `opencode.json`의 기존 내용은 그대로 둠
 - 스킬: 원본은 이 PC의 저장소 `.agents/skills` (git에 올리지 않음, OpenCode·Kilo·Codex·Gemini CLI가 저장소에서 바로 읽음). Claude Code용 `.claude/skills`는 이 폴더를 가리키는 링크(junction)로 만듦 (실제 폴더가 있으면 경고만 하고 그대로 둠). 이 폴더가 없으면 링크와 스킬 복사는 건너뜀. 저장소 밖에서 일하는 OpenClaw에는 공용 스킬(`oss-review`, `openclaw-ops`, `free-model-check`)을 `~\.openclaw\skills`로 복사 (공용 스킬 목록은 `lib-agent-rules.ps1`의 `$script:AgentRulesSharedSkills`)
