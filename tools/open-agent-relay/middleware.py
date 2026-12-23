@@ -98,6 +98,7 @@ class ModelRoute:
     fallback_models: tuple = ()
     command: tuple = ()
     prompt_mode: str = "arg"
+    output_format: str = "text"
 
 
 @dataclasses.dataclass(frozen=True)
@@ -271,6 +272,7 @@ def _make_config(raw, generated_token):
             raise ValueError("Only freebuff and openai_http adapters may configure bridge settings.")
         command_raw = route_raw.get("command")
         prompt_mode = route_raw.get("prompt_mode", "arg")
+        output_format = route_raw.get("output_format", "text")
         if adapter == "cli":
             if (
                 not isinstance(command_raw, list)
@@ -280,12 +282,15 @@ def _make_config(raw, generated_token):
                 raise ValueError("The cli adapter requires a non-empty list of command strings.")
             if prompt_mode not in {"arg", "file", "stdin"}:
                 raise ValueError("The cli adapter prompt_mode must be 'arg', 'file', or 'stdin'.")
+            if output_format not in {"text", "json_lines_text"}:
+                raise ValueError("The cli adapter output_format must be 'text' or 'json_lines_text'.")
             command = tuple(command_raw)
         else:
-            if command_raw is not None or "prompt_mode" in route_raw:
-                raise ValueError("Only the cli adapter may configure command or prompt_mode.")
+            if command_raw is not None or "prompt_mode" in route_raw or "output_format" in route_raw:
+                raise ValueError("Only the cli adapter may configure command, prompt_mode, or output_format.")
             command = ()
             prompt_mode = "arg"
+            output_format = "text"
         fallback_models_raw = route_raw.get("fallback_models", [])
         if (
             not isinstance(fallback_models_raw, list)
@@ -307,6 +312,7 @@ def _make_config(raw, generated_token):
             fallback_models=tuple(fallback_models_raw),
             command=command,
             prompt_mode=prompt_mode,
+            output_format=output_format,
         )
 
     max_concurrent = raw.get("max_concurrent", 1)
@@ -1492,6 +1498,32 @@ def _format_cli_prompt(messages):
     return "\n\n".join(lines)
 
 
+def _extract_json_lines_text(raw: str) -> str:
+    """Extracts assistant text from JSON or NDJSON CLI output (e.g. Cline --json)."""
+    chunks = []
+    for line in raw.splitlines():
+        stripped = line.strip()
+        if not stripped or not stripped.startswith("{"):
+            continue
+        try:
+            obj = json.loads(stripped)
+        except json.JSONDecodeError:
+            continue
+        if not isinstance(obj, dict):
+            continue
+        if obj.get("type") == "say" and obj.get("say") in {"text", "completion_result"}:
+            val = obj.get("text")
+            if isinstance(val, str) and val.strip():
+                chunks.append(val.strip())
+                continue
+        for key in ("result", "content", "message", "text"):
+            val = obj.get(key)
+            if isinstance(val, str) and val.strip():
+                chunks.append(val.strip())
+                break
+    return chunks[-1] if chunks else raw
+
+
 class GenericCliAdapter:
     """Config-driven CLI adapter (devin, claude, codex, opencode, grok, agy, kiro, duckchat, ...)."""
 
@@ -1557,6 +1589,8 @@ class GenericCliAdapter:
             output = stdout or stderr
             if not output:
                 raise RuntimeError(f"CLI '{route.command[0]}' returned empty output.")
+            if route.output_format == "json_lines_text":
+                output = _extract_json_lines_text(output)
             return output
         finally:
             if tmp_dir:
