@@ -113,6 +113,19 @@ export function resolveRelayProfileConfig({
   return { tokenPrefix, isDedicated, botToken, appToken, defaultModel, prefixModel };
 }
 
+export function isBroadcastAnnouncement(event, selfUserId = "") {
+  if (!event || typeof event !== "object") return false;
+  if (event.type !== "message" || event.subtype) return false;
+  if (event.bot_id) return false;
+  if (selfUserId && event.user === selfUserId) return false;
+  const text = String(event.text || "");
+  return (
+    text.includes("[공지]") ||
+    text.includes("<!channel>") ||
+    text.includes("<!here>")
+  );
+}
+
 export function shouldHandleSlackEvent(event, selfUserId, selfBotId, allowedUsers = null) {
   if (!event || typeof event !== "object") return false;
   if (event.type !== "app_mention" && event.type !== "message") return false;
@@ -131,6 +144,9 @@ export function shouldHandleSlackEvent(event, selfUserId, selfBotId, allowedUser
     typeof event.text === "string" &&
     event.text.includes(`<@${selfUserId}>`)
   ) {
+    return true;
+  }
+  if (isBroadcastAnnouncement(event, selfUserId)) {
     return true;
   }
   return false;
@@ -443,6 +459,26 @@ class SlackRelayBridge {
 
     const threadTs = event.thread_ts || event.ts;
     const threadKey = `${event.channel}:${threadTs}`;
+
+    const isDirectMention =
+      event.type === "app_mention" ||
+      event.channel_type === "im" ||
+      Boolean(this.selfUserId && String(event.text || "").includes(`<@${this.selfUserId}>`));
+
+    if (!isDirectMention && isBroadcastAnnouncement(event, this.selfUserId)) {
+      try {
+        await this.slackApi("reactions.add", {
+          body: {
+            channel: event.channel,
+            timestamp: event.ts,
+            name: "white_check_mark",
+          },
+        });
+      } catch (err) {
+        this.log(`reactions.add skipped: ${err.message}`);
+      }
+      return;
+    }
 
     return this.enqueueThread(threadKey, async () => {
       const parsed = parseRelayCommand(event.text || "", this.selfUserId, this.defaultModel);
