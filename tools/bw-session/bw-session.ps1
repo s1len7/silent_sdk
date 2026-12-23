@@ -1,4 +1,4 @@
-﻿# Keep the Bitwarden CLI vault unlocked across terminals and reboots
+# Keep the Bitwarden CLI vault unlocked across terminals and reboots
 # without storing the master password or a plaintext session key.
 #
 # Unlock-BwVault asks for the master password once (through `bw unlock`),
@@ -96,10 +96,40 @@ function Unlock-BwVault {
         Write-Host 'Bitwarden vault is already unlocked (stored session key)'
         return
     }
-    # bw prompts for the master password itself; --raw prints only the
-    # session key, which is captured here and never displayed
-    $sessionKey = & $script:BwExe unlock --raw
-    if ($LASTEXITCODE -ne 0 -or -not $sessionKey) {
+    # Read the password with Read-Host: bw's own prompt counts backspace
+    # as typed characters, so a typo cannot be corrected there.
+    # Pass it through an environment variable, never on the command line.
+    $sessionKey = $null
+    for ($attempt = 1; $attempt -le 3 -and -not $sessionKey; $attempt++) {
+        # Masked input with one * per character and working backspace;
+        # Read-Host -AsSecureString shows nothing at all.
+        Write-Host -NoNewline 'Master password: '
+        $chars = [System.Collections.Generic.List[char]]::new()
+        while ($true) {
+            $key = [Console]::ReadKey($true)
+            if ($key.Key -eq 'Enter') { break }
+            elseif ($key.Key -eq 'Backspace') {
+                if ($chars.Count -gt 0) {
+                    $chars.RemoveAt($chars.Count - 1)
+                    Write-Host -NoNewline "`b `b"
+                }
+            } elseif ($key.KeyChar -and -not [char]::IsControl($key.KeyChar)) {
+                $chars.Add($key.KeyChar)
+                Write-Host -NoNewline '*'
+            }
+        }
+        Write-Host ''
+        $env:BW_UNLOCK_PASSWORD = -join $chars
+        $chars.Clear()
+        try {
+            $out = & $script:BwExe unlock --raw --passwordenv BW_UNLOCK_PASSWORD 2>$null
+            if ($LASTEXITCODE -eq 0 -and $out) { $sessionKey = $out }
+            else { Write-Host "Unlock failed (attempt $attempt of 3). Check the master password." }
+        } finally {
+            Remove-Item Env:BW_UNLOCK_PASSWORD -ErrorAction SilentlyContinue
+        }
+    }
+    if (-not $sessionKey) {
         throw 'bw unlock failed. Check the master password and that bw is logged in (bw login)'
     }
     Save-BwSession $sessionKey
@@ -127,5 +157,14 @@ function Lock-BwVault {
 
 # Run directly (not dot-sourced): unlock and store
 if ($MyInvocation.InvocationName -ne '.') {
+    $Host.UI.RawUI.WindowTitle = 'bw-session - Bitwarden vault unlock'
+    Write-Host ''
+    Write-Host '=== bw-session: Bitwarden vault unlock ==='
+    Write-Host 'Why: Slack bridge tokens (DuckChat/Cline) are stored in the vault.'
+    Write-Host 'Bridges read them through bw CLI, which needs an unlocked session.'
+    Write-Host 'Enter the vault master password once. The session key is stored'
+    Write-Host 'DPAPI-encrypted, so bridges keep working across terminals/reboots.'
+    Write-Host ''
     Unlock-BwVault
+    Write-Host 'Done. You can close this window.'
 }
