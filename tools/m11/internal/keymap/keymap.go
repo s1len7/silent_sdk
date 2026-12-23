@@ -53,6 +53,10 @@ const (
 	ActionDeselectPattern
 	ActionSelectSameExt
 	ActionQuickFindNext
+	ActionExecuteOptions
+	ActionParent
+	ActionRoot
+	ActionColumns
 )
 
 // Lookup maps a Bubble Tea KeyMsg.String() value to a logical Action.
@@ -60,13 +64,13 @@ const (
 // Note: Windows Terminal reserves Alt+Enter (fullscreen) and Alt+F4 (close window) by default.
 func Lookup(key string) Action {
 	switch key {
-	case "up", "k":
+	case "up":
 		return ActionUp
-	case "down", "j":
+	case "down":
 		return ActionDown
-	case "left", "h":
+	case "left":
 		return ActionLeft
-	case "right", "l":
+	case "right":
 		return ActionRight
 	case "pgup":
 		return ActionPageUp
@@ -118,10 +122,18 @@ func Lookup(key string) Action {
 		return ActionSelectSameExt
 	case "ctrl+l":
 		return ActionQuickFindNext
+	case "ctrl+enter", "ctrl+ ":
+		return ActionExecuteOptions
 	case "alt+-":
 		return ActionSortReverse
 	case ".":
+		return ActionParent
+	case "\\":
+		return ActionRoot
+	case "alt+z":
 		return ActionToggleHidden
+	case "alt+0", "alt+1", "alt+2", "alt+3", "alt+4", "alt+5", "alt+6":
+		return ActionColumns
 	case "[":
 		return ActionDrivePrev
 	case "]":
@@ -150,11 +162,11 @@ func Lookup(key string) Action {
 		return ActionQCD
 	case "f12":
 		return ActionMenu
-	case "ctrl+r":
+	case "ctrl+r-disabled":
 		return ActionRefresh
 	case "esc":
 		return ActionCancel
-	case "alt+x", "ctrl+c":
+	case "alt+x":
 		return ActionQuit
 	default:
 		return ActionNone

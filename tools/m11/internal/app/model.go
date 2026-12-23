@@ -33,6 +33,7 @@ const (
 	modalSelectPattern
 	modalDeselectPattern
 	modalOverwrite
+	modalExecOptions
 )
 
 type agentDoneMsg struct {
@@ -48,6 +49,7 @@ type Model struct {
 	lastFind    byte
 	pendingDst  string
 	pendingMove bool
+	columns     int
 	entries     []fs.Entry
 	cursor      int
 	scroll      int
@@ -59,6 +61,7 @@ type Model struct {
 	driveLabels map[string]string
 	driveIdx    int
 	cfg         config.Config
+	orig        config.OriginalConfig
 	statusMsg   string
 	modal       modalKind
 	modalTitle  string
@@ -91,6 +94,13 @@ func New(startDir string, cfg config.Config) (Model, error) {
 	}
 	if err := m.reload(); err != nil {
 		return m, err
+	}
+	// 원본 M.CFG가 실행 파일 옆에 있으면 읽어 둔다.
+	if exe, err := os.Executable(); err == nil {
+		if orig, err := config.ReadOriginal(filepath.Join(filepath.Dir(exe), "M.CFG")); err == nil {
+			m.orig = orig
+			m.statusMsg = fmt.Sprintf("M.CFG loaded: %d extensions", len(orig.Extensions))
+		}
 	}
 	return m, nil
 }
@@ -178,7 +188,7 @@ func (m *Model) listRows() int {
 
 func (m *Model) ensureVisible() {
 	rows := m.listRows()
-	visible := rows * 2
+	visible := rows * m.effectiveColumns()
 	if m.cursor < m.scroll {
 		m.scroll = m.cursor
 	}
@@ -321,6 +331,17 @@ func (m Model) updateModal(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 					}
 				}
 			}
+		case modalExecOptions:
+			if e, ok := m.currentEntry(); ok && !e.IsDir {
+				var c *exec.Cmd
+				if runtime.GOOS == "windows" {
+					c = exec.Command("cmd.exe", "/c", "start", "", e.Path, val)
+				} else {
+					c = exec.Command(e.Path, val)
+				}
+				c.Dir = m.dir
+				_ = c.Start()
+			}
 		case modalMkdir:
 			if err := fs.Mkdir(m.dir, val); err != nil {
 				m.statusMsg = fmt.Sprintf("Mkdir failed: %v", err)
@@ -428,12 +449,12 @@ func (m Model) updateMain(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			m.cursor = len(m.entries) - 1
 		}
 	case keymap.ActionPageUp:
-		m.cursor -= rows * 2
+		m.cursor -= rows * m.effectiveColumns()
 		if m.cursor < 0 {
 			m.cursor = 0
 		}
 	case keymap.ActionPageDown:
-		m.cursor += rows * 2
+		m.cursor += rows * m.effectiveColumns()
 		if m.cursor >= len(m.entries) {
 			m.cursor = len(m.entries) - 1
 		}
@@ -564,6 +585,25 @@ func (m Model) updateMain(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	case keymap.ActionQuickFindNext:
 		if m.lastFind != 0 {
 			m.quickFind(m.lastFind, true)
+		}
+	case keymap.ActionExecuteOptions:
+		if e, ok := m.currentEntry(); ok && !e.IsDir {
+			m.modal = modalExecOptions
+			m.modalTitle = "Execute Options"
+			m.promptLabel = "Options for " + e.Name + ":"
+			m.promptInput = ""
+		}
+	case keymap.ActionParent:
+		parent := filepath.Dir(m.dir)
+		if parent != m.dir {
+			_ = m.goTo(parent)
+		}
+	case keymap.ActionRoot:
+		root := filepath.VolumeName(m.dir) + string(filepath.Separator)
+		_ = m.goTo(root)
+	case keymap.ActionColumns:
+		if n := int(msg.Runes[len(msg.Runes)-1] - '0'); n >= 0 && n <= 6 {
+			m.columns = n
 		}
 	case keymap.ActionToggleHidden:
 		m.showHidden = !m.showHidden
@@ -745,7 +785,7 @@ func (m Model) View() string {
 		ShowModal:   m.modal != modalNone && m.modal != modalIntro,
 		ShowIntro:   m.modal == modalIntro,
 		ListRows:    m.listRows(),
-		ListCols:    2,
+		ListCols:    m.effectiveColumns(),
 		DriveLabels: m.driveLabels,
 	})
 }
@@ -783,19 +823,26 @@ func (m *Model) appendTree(items, paths *[]string, dir string, depth, maxDepth i
 
 // openQCD는 F11 QCD 드라이브 선택 모달을 연다.
 func (m *Model) openQCD() {
+	// QCD는 저장한 디렉토리 10곳으로 빠르게 이동하는 기능이다.
 	var items, paths []string
+	if home, err := os.UserHomeDir(); err == nil {
+		items = append(items, home)
+		paths = append(paths, home)
+	}
 	for _, d := range m.drives {
-		items = append(items, "?-"+strings.ToUpper(d[:1])+"-1 HDD "+d)
+		items = append(items, d)
 		paths = append(paths, d)
 	}
-	m.setListModal(modalQCD, "QCD - Drive (F11)", items, paths)
+	m.setListModal(modalQCD, "Quick Change Directory(QCD)", items, paths)
 }
 
 // openMenu는 F12 풀다운 메뉴 모달을 연다.
 func (m *Model) openMenu() {
-	items := []string{"Help (F1)", "Sort: Name (Alt-N)", "Sort: Ext (Alt-E)",
-		"Sort: Size (Alt-S)", "Sort: Date (Alt-T)", "Toggle Hidden (.)",
-		"Refresh (Ctrl-R)", "Quit (Alt-X)"}
+	// 덤프에서 확인한 원본 풀다운 메뉴 항목이다.
+	items := []string{"About", "Help (F1)", "View environment", "Parking (Ctrl-P)",
+		"Volume label (Ctrl-V)", "Format (Ctrl-F)", "diskCopy (Ctrl-C)",
+		"Screen saver (Ctrl-S)", "DOS command (/)", "DOS command(swap) (?)",
+		"Quit to dos (Alt-X)"}
 	m.setListModal(modalMenu, "Menu (F12)", items, nil)
 }
 
@@ -861,28 +908,16 @@ func (m Model) selectListModal() (tea.Model, tea.Cmd) {
 		switch idx {
 		case 0:
 			m.modal = modalHelp
+			m.modalTitle = "About"
+			m.modalBody = "M11\nFile Manager for Windows 11"
+		case 1:
+			m.modal = modalHelp
 			m.modalTitle = "m11 Help (Mdir III keys)"
 			m.modalBody = "F1 Help  F10 MCD  F11 QCD  F12 Menu  Alt-X Quit"
-		case 1:
-			m.sortMode = fs.SortName
-			_ = m.reload()
-		case 2:
-			m.sortMode = fs.SortExt
-			_ = m.reload()
-		case 3:
-			m.sortMode = fs.SortSize
-			_ = m.reload()
-		case 4:
-			m.sortMode = fs.SortDate
-			_ = m.reload()
-		case 5:
-			m.showHidden = !m.showHidden
-			_ = m.reload()
-		case 6:
-			_ = m.reload()
-			m.statusMsg = "Refreshed"
-		case 7:
+		case 10:
 			return m, tea.Quit
+		default:
+			m.statusMsg = "Not implemented yet"
 		}
 	}
 	m.ensureVisible()
@@ -913,4 +948,11 @@ func (m *Model) doCopyMove(dst string) {
 	}
 	m.selected = make(map[string]bool)
 	_ = m.reload()
+}
+
+func (m Model) effectiveColumns() int {
+	if m.columns >= 1 && m.columns <= 6 {
+		return m.columns
+	}
+	return 2
 }
