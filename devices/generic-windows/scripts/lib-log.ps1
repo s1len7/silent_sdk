@@ -81,6 +81,14 @@ function Write-SetupSummary($Results, [string]$LogDir) {
         Write-Host "All $($Results.Count) steps succeeded or were already set up." -ForegroundColor Green
     }
     Write-Host "Logs: $LogDir"
+    $ips = @(Get-NetIPAddress -AddressFamily IPv4 -ErrorAction SilentlyContinue |
+        Where-Object { $_.IPAddress -notlike '169.254.*' -and $_.IPAddress -ne '127.0.0.1' } |
+        ForEach-Object IPAddress)
+    if ($ips.Count) {
+        Write-Host "Host: $env:COMPUTERNAME  IP: $($ips -join ', ')"
+    } else {
+        Write-Host "Host: $env:COMPUTERNAME  IP: (none found)"
+    }
     $ok = @($Results | Where-Object Result -eq 'OK').Count
     $skipped = @($Results | Where-Object Result -eq 'SKIP').Count
     $level = if ($failed) { 'error' } else { 'info' }
