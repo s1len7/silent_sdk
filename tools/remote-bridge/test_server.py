@@ -1,0 +1,99 @@
+import json
+import tempfile
+import threading
+import unittest
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+from server import make_handler
+from http.server import ThreadingHTTPServer
+
+
+class RemoteBridgeTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.tmpdir = tempfile.TemporaryDirectory()
+        self.audit_path = Path(self.tmpdir.name) / "audit.jsonl"
+        self.token = "test-secret-token-123"
+        config = {
+            "timeout_sec": 5,
+            "max_output_bytes": 1024,
+            "actions": {
+                "echo-ok": {"cmd": ["python3", "-c", "print('hello-bridge')"]},
+            },
+        }
+        self.server = ThreadingHTTPServer(
+            ("127.0.0.1", 0),
+            make_handler(config, self.token, self.audit_path),
+        )
+        self.port = self.server.server_address[1]
+        self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
+        self.thread.start()
+
+    def tearDown(self) -> None:
+        self.server.shutdown()
+        self.server.server_close()
+        self.tmpdir.cleanup()
+
+    def _request(self, method: str, path: str, body: dict | None = None, token: str | None = None):
+        headers = {}
+        data = None
+        if body is not None:
+            data = json.dumps(body).encode("utf-8")
+            headers["Content-Type"] = "application/json"
+        if token is not None:
+            headers["Authorization"] = f"Bearer {token}"
+        req = urllib.request.Request(
+            f"http://127.0.0.1:{self.port}{path}",
+            data=data,
+            headers=headers,
+            method=method,
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=5) as resp:
+                return resp.status, json.loads(resp.read().decode("utf-8"))
+        except urllib.error.HTTPError as err:
+            return err.code, json.loads(err.read().decode("utf-8"))
+
+    def test_health_needs_no_auth_and_lists_actions(self) -> None:
+        code, data = self._request("GET", "/health")
+        self.assertEqual(code, 200)
+        self.assertTrue(data["ok"])
+        self.assertEqual(data["actions"], ["echo-ok"])
+
+    def test_run_requires_valid_bearer_token(self) -> None:
+        code, data = self._request("POST", "/run", {"action": "echo-ok"})
+        self.assertEqual(code, 401)
+        self.assertEqual(data["error"], "unauthorized")
+
+        code2, _ = self._request("POST", "/run", {"action": "echo-ok"}, token="wrong")
+        self.assertEqual(code2, 401)
+
+    def test_run_blocks_unlisted_action(self) -> None:
+        code, data = self._request(
+            "POST",
+            "/run",
+            {"action": "rm -rf /"},
+            token=self.token,
+        )
+        self.assertEqual(code, 403)
+        self.assertEqual(data["error"], "action_not_allowed")
+
+    def test_run_executes_allowlisted_action_and_audits(self) -> None:
+        code, data = self._request(
+            "POST",
+            "/run",
+            {"action": "echo-ok"},
+            token=self.token,
+        )
+        self.assertEqual(code, 200)
+        self.assertTrue(data["ok"])
+        self.assertEqual(data["exit_code"], 0)
+        self.assertIn("hello-bridge", data["stdout"])
+        self.assertTrue(self.audit_path.exists())
+        lines = self.audit_path.read_text(encoding="utf-8").splitlines()
+        self.assertEqual(len(lines), 1)
+
+
+if __name__ == "__main__":
+    unittest.main()
