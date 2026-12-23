@@ -4,6 +4,7 @@ import {
   parseDotEnv,
   resolveAllowedUsersConfig,
   resolveRelayProfileConfig,
+  isBroadcastAnnouncement,
   shouldHandleSlackEvent,
   parseRelayCommand,
   buildRelayMessages,
@@ -44,6 +45,17 @@ test("resolveRelayProfileConfig supports shared hub and dedicated bot profiles",
   assert.equal(cline.botToken, "xoxb-c");
   assert.equal(cline.defaultModel, "cline");
   assert.equal(cline.prefixModel, false);
+});
+
+test("isBroadcastAnnouncement matches [공지], <!channel>, <!here> from non-bot users only", () => {
+  const allow = new Set(["U_OK"]);
+  const notice = { type: "message", user: "U_OK", channel: "C1", ts: "2.0", text: "[공지] 조직개편 안내" };
+  const channelPing = { type: "message", user: "U_OK", channel: "C1", ts: "2.1", text: "<!channel> 확인" };
+  const botNotice = { type: "message", user: "U_OK", bot_id: "B1", channel: "C1", ts: "2.2", text: "[공지] 봇 메시지" };
+  assert.equal(isBroadcastAnnouncement(notice, "USELF"), true);
+  assert.equal(isBroadcastAnnouncement(channelPing, "USELF"), true);
+  assert.equal(isBroadcastAnnouncement(botNotice, "USELF"), false);
+  assert.equal(shouldHandleSlackEvent(notice, "USELF", "BSELF", allow), true);
 });
 
 test("parseRelayCommand supports /models, /help, /model prompt, and default fallback", () => {
