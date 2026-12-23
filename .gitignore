@@ -253,4 +253,4 @@ tools/slack-hermes/compact-summary.md
 # Personal DDNS domain list (contains personal identifiers)
 config/ddns.json
 
-tools/remote-bridge/config.json
+tools/pickle-remote-bridge/config.json

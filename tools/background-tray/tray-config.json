@@ -57,10 +57,10 @@
     {
       "name": "Remote Bridge",
       "process": "python",
-      "match": "remote-bridge",
+      "match": "pickle-remote-bridge",
       "port": 8790,
       "task": "Remote Bridge",
-      "source": "tools/remote-bridge"
+      "source": "tools/pickle-remote-bridge"
     },
     {
       "name": "Happy CLI Daemon",

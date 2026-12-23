@@ -1,4 +1,4 @@
-# remote-bridge (`HTTPS 443` 화이트리스트 원격 실행 브리지)
+# pickle-remote-bridge (`HTTPS 443` 화이트리스트 원격 실행 브리지)
 
 SSH 클라이언트(`ssh`/`scp`/`paramiko`)가 없는 격리 환경(`Pickle` 등)에서, **허용 포트 `443`(HTTPS)** 만으로 원격 장비의 **사전 허용된 명령(`actions`)** 만 안전하게 실행하기 위한 경량 브리지다.
 
@@ -14,7 +14,7 @@ SSH 클라이언트(`ssh`/`scp`/`paramiko`)가 없는 격리 환경(`Pickle` 등
 Windows(`run.ps1`)는 공용 `tools/bw-session/Get-SilentSecret.ps1`로 **`환경변수 → Bitwarden CLI(bw-session) → 저장소 루트 .env`** 순서로 `REMOTE_BRIDGE_TOKEN`을 읽는다.
 
 ```bash
-cd tools/remote-bridge
+cd tools/pickle-remote-bridge
 cp config.example.json config.json   # 필요한 allowlist action만 등록 (.gitignore 권장)
 export REMOTE_BRIDGE_TOKEN="충분히-긴-랜덤-토큰"
 python3 server.py
@@ -33,5 +33,5 @@ curl -fsS -X POST https://<도메인>/run \
 ## 테스트
 
 ```bash
-python3 -m unittest discover -s tools/remote-bridge -p 'test_*.py'
+python3 -m unittest discover -s tools/pickle-remote-bridge -p 'test_*.py'
 ```

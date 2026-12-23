@@ -17,7 +17,7 @@ flowchart BT
 - 관리자 (**공동팀장 체제 · 관할 분리**): `Pickle_Bot` (**기획·설계·구현·패치·문서·CI 확인 리드**), `Muse_Bot` (**보안 게이트·실기기 실행·최종 검증·`desktop` 운용**)
 - 기본 분업 루프: `Pickle_Bot`(기획·구현·푸시) → `Muse_Bot`(`desktop` 실기기 빌드·테스트·재기동·최종 보고) → 실패 시 상세 로그 전달 → `Pickle_Bot`(즉시 패치)
 - **사전 위임 화이트리스트 (비파괴 로컬 검증 — 병행 운용)**:
-  - **경로 A (`remote-bridge` 고정 액션)**: `npm test`, `go test`, `git fetch`/`ff-only`, `relay-health`, `git-status` 등 정해진 비파괴 검증은 `Muse` 안전 검사기를 거치지 않고 `tools/remote-bridge/` 고정 화이트리스트 액션으로 직접 실행한다.
+  - **경로 A (`pickle-remote-bridge` 고정 액션)**: `npm test`, `go test`, `git fetch`/`ff-only`, `relay-health`, `git-status` 등 정해진 비파괴 검증은 `Muse` 안전 검사기를 거치지 않고 `tools/pickle-remote-bridge/` 고정 화이트리스트 액션으로 직접 실행한다.
   - **경로 B (`silent`님 1줄 배치 트리거)**: 복잡한 세팅·설계 판단이 필요한 작업은 `Pickle_Bot`이 `#pair-muse-pickle`에 목록을 모아 두고, `silent`님이 `Muse` 메인 채팅에 `"pair-muse-pickle 최신 요청 처리해"` 1줄로 일괄 트리거한다. *(외부 Slack 글만 보는 `Muse` 플랫폼 안전 검사기를 우회하지 않기 위한 정식 운용 방식)*
 - **직접 승인 대상 (`Muse_Bot` 보안 게이트)**: 삭제·결제·비밀값 노출·외부 발송·계정/권한/보안 설정 변경·force push는 반드시 `silent`님 메인 채팅 승인을 거친다.
 - **장애·토큰 소진 대체**: `Pickle_Bot`이 일일 사용량 소진 등으로 응답 불가일 때는 특정 역할을 독점하지 않고 **차순위로 `Muse_Bot`이 기획·구현·패치·문서·CI 확인까지 대행**한다 (`04:00 KST` 리셋 후 복귀).
