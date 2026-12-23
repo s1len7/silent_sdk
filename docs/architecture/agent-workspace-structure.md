@@ -4,6 +4,43 @@
 `.claude/` 구조는 그대로 다른 에이전트의 공통 구조가 되지 않으므로,
 에이전트 전용 파일은 연결 파일이나 설치 모듈의 등록 결과로만 둔다.
 
+## 3계층 구조 (사용자 전역 → 프로젝트 루트 → 서브디렉토리)
+
+```mermaid
+flowchart TD
+    L1["1. 사용자 전역 (PC 전체 · ~/)<br/>~/.claude · ~/.config/opencode · ~/.codex · ~/.gemini · ~/.junie ...<br/>전역 AGENTS.md / CLAUDE.md + 전역 rules · skills · commands · agents"]
+    L2["2. 프로젝트 루트 (저장소 공통 · silent_sdk/)<br/>AGENTS.md (핵심 원칙 What)<br/>.agents/{rules, skills, commands, agents} (단일 원본)<br/>.claude/{rules, skills, commands, agents} → .agents/* (정션, git 제외)"]
+    L3["3. 서브디렉토리 (특정 모듈 전용 · &lt;subdir&gt;/)<br/>&lt;subdir&gt;/AGENTS.md 또는 README.md (모듈 특화 규칙)<br/>&lt;subdir&gt;/.agents/skills/ (해당 모듈 전용 절차)"]
+
+    L1 -->|"lib-agent-rules.ps1<br/>정션/포인터 연결"| L2
+    L2 -->|"필요 시 덮어쓰기·구체화"| L3
+```
+
+```text
+[1. 사용자 전역 ~]
+├─ ~/.claude/              ← CLAUDE.md (@import) + {skills, rules, commands, agents} ──┐
+├─ ~/.config/opencode/     ← AGENTS.md (참조) + {skills, rules, commands, agents} ────────┤
+├─ ~/.codex/               ← AGENTS.md (참조) + {skills, rules, commands, agents} ────────┤
+├─ ~/.gemini/              ← GEMINI.md / AGENTS.md + {skills, rules, commands, agents} ───┤ 정션 (Junction)
+├─ ~/.junie/               ← AGENTS.md (참조) + {skills, rules, commands, agents} ────────┤ 원본 1곳만 수정
+└─ ~/.cline, ~/.kiro, ~/.grok, %APPDATA%\devin ──────────────────────────────────────────┘
+                                                                                         │
+[2. 프로젝트 루트 silent_sdk/]  ◄─────────────────────────────────────────────────────────┘
+├─ AGENTS.md                  ← 핵심 원칙 (What, 모든 에이전트 공통 진입점)
+├─ CLAUDE.md / GEMINI.md      ← @./AGENTS.md 불러오기만 함
+├─ .agents/                   ← 단일 원본 (Git 추적)
+│  ├─ rules/                  ← 주제별 상세 규칙 (How) · 법령 참고 포함
+│  ├─ skills/                 ← 작업별 실행 절차 (SKILL.md)
+│  ├─ commands/               ← 슬래시 커맨드
+│  └─ agents/                 ← 서브에이전트 정의
+└─ .claude/                   ← .gitignore (PC 로컬 정션만 존재)
+   └─ {rules, skills, commands, agents} ──► ../.agents/{동일 이름}
+
+[3. 서브디렉토리 <subdir>/]  (예: tools/slack-relay/, devices/desktop/)
+├─ AGENTS.md / README.md      ← 해당 폴더·도구에만 해당하는 규칙/실행법
+└─ .agents/skills/            ← 해당 모듈 전용 스킬 (필요 시)
+```
+
 ## silent_sdk 공통 구조
 
 ```mermaid
