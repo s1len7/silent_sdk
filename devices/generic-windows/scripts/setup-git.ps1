@@ -1,11 +1,25 @@
-# Setup MinGit (official minimal Git for Windows, 64-bit) from GitHub
-# releases, then set the global commit identity and defaults. MinGit has
-# the core git commands (clone, pull, push, stash) without Git Bash, the
-# GUI and the credential manager, so it is much smaller than the full
-# installer. Always per-user (%LOCALAPPDATA%\Programs\Git, no admin
-# needed), even in elevated sessions, so borrowed PCs stay clean. An
-# existing Git (any install) is kept as is. Shared by desktop,
-# generic-windows, thinkpad-s2-2g and titan-s260 (Windows 10/11).
+# Setup Git for Windows (64-bit) from the official GitHub releases, then
+# set the global commit identity and defaults.
+#
+# -Edition Full (default): the full Git for Windows distribution including
+# Git Bash (bin\bash.exe), installed per-user from the official PortableGit
+# self-extracting archive. Claude Code and other agent hooks run bash
+# scripts and fail without Git Bash, so machines that run agents need Full.
+# -Edition MinGit: the official minimal MinGit zip. Core git commands only
+# (clone, pull, push, stash), no Git Bash, GUI or credential manager; much
+# smaller, for lite/borrowed-PC setups that only need git itself.
+#
+# Always per-user (%LOCALAPPDATA%\Programs\Git, no admin needed), even in
+# elevated sessions, so borrowed PCs stay clean. An existing install that
+# satisfies the requested edition is kept as is (Full also satisfies a
+# MinGit request; it is never downgraded). A MinGit-only install does not
+# satisfy -Edition Full: Full is installed over it instead of skipping.
+# Shared by desktop (Full), generic-windows (lite: MinGit, standard and
+# complete: Full) and thinkpad-s2-2g (default Full).
+param(
+    [ValidateSet('Full', 'MinGit')]
+    [string]$Edition = 'Full'
+)
 
 $ErrorActionPreference = 'Stop'
 $pathVerifyLib = Join-Path $PSScriptRoot '..\..\_shared\lib-path-verify.ps1'
@@ -21,7 +35,7 @@ $os = Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion'
 foreach ($k in 'Registry::HKEY_CLASSES_ROOT\Directory\shell\git_gui','Registry::HKEY_CLASSES_ROOT\Directory\shell\git_shell','Registry::HKEY_CLASSES_ROOT\Directory\Background\shell\git_gui','Registry::HKEY_CLASSES_ROOT\Directory\Background\shell\git_shell') {
     if (Test-Path $k) { Remove-Item $k -Recurse -Force -ErrorAction SilentlyContinue; Write-Host "Removed Explorer menu: $k" }
 }
-Write-Host "Environment: $($os.ProductName) build $($os.CurrentBuild), admin session: $isElevated, install scope: per-user (MinGit)"
+Write-Host "Environment: $($os.ProductName) build $($os.CurrentBuild), admin session: $isElevated, install scope: per-user, edition: $Edition"
 
 # Global settings (~/.gitconfig of this Windows account only):
 # commit identity with the GitHub noreply address so the real email never lands in commits,
@@ -44,6 +58,20 @@ if (-not $git) {
     $command = Get-Command git -ErrorAction SilentlyContinue
     if ($command) { $git = $command.Source }
 }
+
+# Which edition an existing git.exe belongs to: Full ships bin\bash.exe
+# next to cmd\git.exe, MinGit does not.
+function Get-GitEdition {
+    param([string]$GitExe)
+    if (-not $GitExe) { return $null }
+    $root = Split-Path (Split-Path $GitExe)
+    if (Test-Path (Join-Path $root 'bin\bash.exe')) { 'Full' } else { 'MinGit' }
+}
+$existingEdition = Get-GitEdition $git
+# Full is a superset of MinGit, so it satisfies either request and is
+# never downgraded. MinGit satisfies only a MinGit request.
+$editionSatisfied = ($existingEdition -eq 'Full') -or ($existingEdition -eq $Edition)
+if ($git) { Write-Host "Existing Git: $git ($existingEdition), requested edition: $Edition" }
 
 # Global settings are checked separately from the install: each of the
 # five settings is read back, and only missing or differing ones are set.
@@ -96,12 +124,13 @@ function Add-GitToPath {
     throw "Git is installed but $CmdDir could not be added to PATH"
 }
 
-# Already installed and every setting is in place: Git updates are left to the user.
-# The file alone is not enough to skip; the cmd folder must be on PATH as well.
-if ($git -and -not (Get-PendingConfig)) {
+# Already installed in the requested edition and every setting is in place:
+# Git updates are left to the user. The file alone is not enough to skip;
+# the edition must satisfy the request and cmd must be on PATH as well.
+if ($git -and $editionSatisfied -and -not (Get-PendingConfig)) {
     $cmdDir = Split-Path $git
     if (Test-GitOnPath $cmdDir) {
-        Write-Host "Git is already installed with the global settings and on PATH, skipped: $($gitConfig.Keys -join ', ')"
+        Write-Host "Git ($existingEdition) is already installed with the global settings and on PATH, skipped: $($gitConfig.Keys -join ', ')"
         $global:SetupStepSkipped = $true
         return
     }
@@ -109,23 +138,37 @@ if ($git -and -not (Get-PendingConfig)) {
     return
 }
 
-if ($git) {
+if ($git -and $editionSatisfied) {
     Write-Host 'Git is already installed, only setting the global settings'
 } else {
+    if ($git) {
+        Write-Host "Existing Git is $existingEdition but $Edition was requested, installing $Edition instead of skipping"
+    }
     $release = Invoke-RestMethod https://api.github.com/repos/git-for-windows/git/releases/latest -UseBasicParsing
-    $asset = $release.assets | Where-Object name -match '^MinGit-[\d.]+-64-bit\.zip$' | Select-Object -First 1
-    if (-not $asset) { throw "MinGit asset not found in release $($release.tag_name)" }
-    $zip = "$env:TEMP\$($asset.name)"
+    $pattern = if ($Edition -eq 'Full') { '^PortableGit-[\d.]+-64-bit\.7z\.exe$' } else { '^MinGit-[\d.]+-64-bit\.zip$' }
+    $asset = $release.assets | Where-Object name -match $pattern | Select-Object -First 1
+    if (-not $asset) { throw "$Edition asset not found in release $($release.tag_name)" }
+    $file = "$env:TEMP\$($asset.name)"
     Write-Host "Downloading $($asset.name)"
-    & curl.exe -fL --progress-bar -o $zip $asset.browser_download_url
+    & curl.exe -fL --progress-bar -o $file $asset.browser_download_url
     if ($LASTEXITCODE -ne 0) { throw "Download failed: exit code $LASTEXITCODE" }
     if (-not (Test-Path $installDir)) { New-Item -ItemType Directory -Path $installDir -Force | Out-Null }
-    Expand-Archive -Path $zip -DestinationPath $installDir -Force
+    if ($Edition -eq 'Full') {
+        # PortableGit is a self-extracting 7z archive; -y -gm2 extracts
+        # silently with no dialog, -InstallPath needs doubled backslashes.
+        $installPathArg = '-InstallPath="' + $installDir.Replace('\', '\\') + '"'
+        $proc = Start-Process -FilePath $file -ArgumentList @('-y', '-gm2', $installPathArg) -Wait -PassThru -NoNewWindow
+        if ($proc.ExitCode -ne 0) { throw "PortableGit extract failed: exit code $($proc.ExitCode)" }
+    } else {
+        Expand-Archive -Path $file -DestinationPath $installDir -Force
+    }
     $git = $userGit
-    if (-not (Test-Path $git)) { throw "MinGit not found after extract: $git" }
+    if (-not (Test-Path $git)) { throw "Git not found after install: $git" }
+    $installedEdition = Get-GitEdition $git
+    if ($installedEdition -ne $Edition) { throw "Installed Git edition is $installedEdition, expected $Edition ($git)" }
     if (-not (Test-GitOnPath (Split-Path $git))) { Add-GitToPath (Split-Path $git) }
     $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User')
-    Write-Host "MinGit $($release.tag_name) setup done: $(& $git --version)"
+    Write-Host "Git $Edition $($release.tag_name) setup done: $(& $git --version)"
 }
 
 # Global config goes to this account's home
