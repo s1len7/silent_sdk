@@ -131,7 +131,7 @@ curl -fsSL https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/imac
 
 ### claude code
 
-- Setup: [scripts/setup_claude_code.sh](scripts/setup_claude_code.sh) (공식 네이티브 설치 스크립트로 `~/.local/bin/claude`에 설치, 원본 [../_shared/config/claude-settings.json](../_shared/config/claude-settings.json)의 키와 저장소 경로(`permissions.additionalDirectories`)를 `~/.claude/settings.json`에 넣음, 다른 키는 그대로 둠)
+- Setup: [scripts/setup_claude_code.sh](scripts/setup_claude_code.sh) (공식 네이티브 설치 스크립트로 `~/.local/bin/claude`에 설치, 원본 [../../.claude/settings.json](../../.claude/settings.json)의 키와 저장소 경로(`permissions.additionalDirectories`)를 `~/.claude/settings.json`에 넣음, 다른 키는 그대로 둠)
 - 다시 실행 시: `claude` 명령이 있고 설정과 규칙 블록이 모두 같으면 건너뜀. 설치만 돼 있으면 설정만 적용하고, 규칙 블록이 오래됐으면 블록만 갱신
 - 텔레메트리: 사용 지표와 오류 보고가 기본 켜짐. 원본 설정의 `env`에 `DISABLE_TELEMETRY=1`, `DISABLE_ERROR_REPORTING=1`을 넣어 끔 (사용자 `env` 값은 키 단위로 병합해 유지)
 

@@ -438,7 +438,7 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
 
 #### Claude Code 전역 설정
 
-- Setup: [scripts/setup-claude-settings.ps1](scripts/setup-claude-settings.ps1) (원본 [../_shared/config/claude-settings.json](../_shared/config/claude-settings.json)의 키를 `~\.claude\settings.json`에 넣음, 다른 키는 그대로 둠)
+- Setup: [scripts/setup-claude-settings.ps1](scripts/setup-claude-settings.ps1) (원본 [../../.claude/settings.json](../../.claude/settings.json)의 키를 `~\.claude\settings.json`에 넣음, 다른 키는 그대로 둠)
   - 다시 실행 시: 원본의 키가 모두 같은 값이고 `permissions.additionalDirectories`에 저장소 경로가 있으면 건너뜀
 - 텔레메트리: 사용 지표와 오류 보고가 기본 켜짐. 원본 설정의 `env`에 `DISABLE_TELEMETRY=1`, `DISABLE_ERROR_REPORTING=1`을 넣어 끔 (사용자 `env` 값은 키 단위로 병합해 유지)
 - `settings.json`은 다른 파일을 불러올 수 없으므로 저장소의 원본을 고친 뒤 이 단계를 다시 실행해 반영함
