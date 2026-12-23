@@ -6,6 +6,15 @@
 
 ## silent_sdk 공통 구조
 
+```mermaid
+flowchart TD
+    A[AGENTS.md<br/>공통 규칙 원본] --> C[CLAUDE.md<br/>@./AGENTS.md 참조]
+    A --> G[GEMINI.md<br/>@./AGENTS.md 참조]
+    SK[.agents/skills/<br/>공통 스킬 원본] --> CS[.claude/skills<br/>junction 링크 · git 제외]
+    SK --> O[OpenCode · Kilo · Codex<br/>Gemini CLI 직접 읽기]
+    DA[devices/장비/AGENTS.md] --> DC[장비별 CLAUDE.md / GEMINI.md]
+```
+
 ```text
 silent_sdk/
 ├─ AGENTS.md                  공통 규칙 원본

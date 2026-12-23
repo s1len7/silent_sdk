@@ -5,6 +5,14 @@
 
 ## 1. 역할과 보고선
 
+```mermaid
+flowchart BT
+    W[팀원<br/>Cline · Hermes · Plug and AI · Relay] --> P[부팀장<br/>Pickle_Bot · 취합/검수]
+    P --> M[팀장<br/>Muse_Bot · 초안/desktop 총괄]
+    M --> S[지시자<br/>silent · 승인]
+    S --> D[문서·저장소 반영]
+```
+
 - 지시자: `silent`
 - 관리자: 팀장 `Muse_Bot`, 부팀장 `Pickle_Bot`
 - 팀원: `Cline_Bot`, `Hermes_Bot`, `Plug and AI`
@@ -68,5 +76,5 @@
 ## 관련 문서
 
 - [agent-profiles.md](agent-profiles.md)
-- [handoff-protocol.md](handoff-protocol.md)
+- [agent-handoff-protocol.md](agent-handoff-protocol.md)
 - [pickle-constraints.md](pickle-constraints.md)

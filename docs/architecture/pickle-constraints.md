@@ -63,4 +63,4 @@
 
 - [agent-protocol.md](agent-protocol.md)
 - [agent-profiles.md](agent-profiles.md)
-- [handoff-protocol.md](handoff-protocol.md)
+- [agent-handoff-protocol.md](agent-handoff-protocol.md)

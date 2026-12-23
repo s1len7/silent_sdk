@@ -1,0 +1,58 @@
+# `silent_sdk` 문서 안내 (`docs/`)
+
+`silent_sdk`의 아키텍처·에이전트 협업·셋업·인프라 문서를 한곳에서 찾는 목차입니다.
+
+## 전체 연결 구조
+
+```mermaid
+flowchart LR
+    U[사용자<br/>silent님] --> S[Slack #main-hub]
+    S --> P[Pickle_Bot<br/>부팀장 · 외부/검수]
+    S --> M[Muse_Bot<br/>팀장 · desktop/총괄]
+    S --> R[Relay<br/>slack-relay]
+    R --> OAR[OpenAgentRelay<br/>단일 중계기]
+    OAR --> CLI[Junie · Kilo · Freebuff<br/>Cline · Devin · OpenCode · ...]
+    OAR --> HTTP[OpenAI 호환 API<br/>Vaaya · FreeLLMAPI · LiteLLM]
+    M --> Q[Auto-Resume 큐<br/>SilentAgentAutoResumePoll]
+    Q --> OAR
+```
+
+## 파일명 규칙
+
+| 접두어 | 대상 | 예시 |
+| --- | --- | --- |
+| `agent-*` | 공통 에이전트 규칙·한도·협업 | `agent-free-quota-resets.md`, `agent-auto-resume.md` |
+| `pickle-*` | `Pickle` 전용 제약·폴링 | `pickle-constraints.md`, `pickle-slack-polling.md` |
+| `muse-*` | `Muse` 전용 스케줄러·운용 | `muse-current-scheduler.md` |
+| `setup-*` | 장비 셋업·로그 수집·포맷 | `setup-log-reporting.md`, `setup-log-format.md` |
+| `infra-*` | 네트워크·DDNS 등 기반 인프라 | `infra-ddns.md` |
+
+## 1. 공통 에이전트 (`agent-*`)
+
+- [agent-free-quota-resets.md](architecture/agent-free-quota-resets.md) — 무료 한도·리셋 시각(KST)·예약작업 지원·데이터 학습 약관·`as-is` 우선순위 통합표
+- [agent-auto-resume.md](architecture/agent-auto-resume.md) — 한도 소진·오류 후 자동 작업 재개(Auto-Resume) 알고리즘
+- [agent-profiles.md](architecture/agent-profiles.md) — 에이전트 역할 및 프로필
+- [agent-protocol.md](architecture/agent-protocol.md) — 에이전트 간 협업 규칙
+- [agent-handoff-protocol.md](architecture/agent-handoff-protocol.md) — 작업 인계(Handoff) 규칙
+- [agent-scheduler.md](architecture/agent-scheduler.md) — 공통 스케줄러 설계
+- [agent-workspace-structure.md](architecture/agent-workspace-structure.md) — 워크스페이스 디렉터리 구조
+- [agent-conversation-storage.md](architecture/agent-conversation-storage.md) — 대화 기록 저장 구조
+
+## 2. 특정 에이전트 전용 (`pickle-*` / `muse-*`)
+
+- [pickle-constraints.md](architecture/pickle-constraints.md) — `Pickle` 격리 컨테이너 제약(허용 포트·보안·스케줄)
+- [pickle-slack-polling.md](architecture/pickle-slack-polling.md) — `Pickle` 5분 슬랙 폴링 수도코드
+- [muse-current-scheduler.md](architecture/muse-current-scheduler.md) — `Muse` 현재 스케줄러 구조
+
+## 3. 셋업·인프라 (`setup-*` / `infra-*`)
+
+- [setup-log-reporting.md](architecture/setup-log-reporting.md) — 셋업 실패 로그 자동 수집·전송 설계
+- [setup-log-format.md](architecture/setup-log-format.md) — 로그 포맷 통일안 초안 (보류/킵)
+- [infra-ddns.md](architecture/infra-ddns.md) — DDNS 역할 분담 및 관리 구조
+
+## 4. 진행 목록 및 과거 설계
+
+- [todo.md](todo.md) — 개선 작업 목록
+- [superpowers/specs/2026-11-22-agent-mcp-design.md](superpowers/specs/2026-11-22-agent-mcp-design.md) — 과거 MCP 설계 스펙
+- [superpowers/plans/2026-11-22-agent-mcp.md](superpowers/plans/2026-11-22-agent-mcp.md) — 과거 MCP 구현 계획
+- 관련 저장소 문서: [devices/desktop/README.md](../devices/desktop/README.md) · [tools/open-agent-relay/README.md](../tools/open-agent-relay/README.md)

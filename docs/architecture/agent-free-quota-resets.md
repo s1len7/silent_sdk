@@ -20,7 +20,8 @@
 | **Antigravity CLI (`agy`)** | 주간 한도 (수치 비공개, 작업량 비례) | **계정별 첫 사용 시점부터 7일** (고정 요일·시각 없음) | 계정·모델 그룹 (`Gemini` / `Claude+GPT`) | `agy -p "/usage"` 또는 `--output-format json` (`reset_time` UTC 출력) | [Antigravity Plans](https://antigravity.google/docs/plans/) |
 | **Gemini CLI** | 무료 API 키 기준 **일 250요청 / 분 10요청** (Flash 전용)† | **태평양 자정** (`17:00 KST` 표준시 / `16:00 KST` 서머타임) | Google Cloud 프로젝트별 | `/stats model` 또는 429의 `Access resets at` | [Gemini CLI Quotas](https://google-gemini.github.io/gemini-cli/docs/quota-and-pricing.html) |
 | **Devin (Desktop / CLI)** | 일일 + 주간 소량 쿼터 (수치 비공개) | 캘린더 날짜 기준 **일일 + 주간** (정확한 KST 시각 미공개) | 계정 | Devin Desktop 사용량 미터 / `Settings > Plans` | [Devin Desktop Quotas](https://docs.devin.ai/desktop/accounts/quota), [Self-Serve Plans](https://docs.devin.ai/admin/billing/self-serve) |
-| **Junie Lite** | "실질적 무제한" (수치 비공개, 모델 자체 용량 한도) | **정기 카운트다운/리셋 없음** (상위 모델 용량 한도 도달 시 일시 중단, 폴백 없음) | JetBrains 계정 (API 키 로그인 제외) | `/model` 확인 — 오류 발생 시 일시 대기 | [Junie Lite Docs](https://junie.jetbrains.com/docs/junie-lite.html) |
+| **Junie Lite** | "실질적 무제한" (수치 비공개, 모델 자체 용량 한도, 현재 `OpenAI GPT-6 Luna`) | **정기 카운트다운/리셋 없음** (단, 메인/블로그 `2026-12-31` 문구와 공식 문서 `2026-12-21` 상시 무료 문구 충돌 — 연말 이후 변동 확인 필요) | JetBrains 계정 (API 키 로그인 제외) | `/model` 확인 — 오류 발생 시 일시 대기 | [Junie Lite Docs](https://junie.jetbrains.com/docs/junie-lite.html) |
+| **Vaaya** (`vaaya/free`) | 일 **200,000 토큰** / 분당 30요청 (초대당 +10만, 최대 100만) + TTS 5,000자·STT 30분·임베딩 100만 | **매일 03:30 KST** (`00:00 IST` 자정 리셋) | GitHub 계정 (**가입 90일 이상**) | `vaaya.ai/free-llm-api` 대시보드 / `vaaya status` | [Vaaya Free LLM](https://vaaya.ai/free-llm-api) |
 | **Freebuff** | 광고 기반 **무료 무제한** (세션당 무제한, 모델 속도·접근은 일일 시간 변동) | **매일 로컬 자정** (daily hours 리셋, `00:00 KST`) | Freebuff 계정 | `Freebuff-OWUI` 브리지 / `/usage` | [Freebuff Privacy](https://freebuff.com/privacy-policy) |
 | **Grok Build** | **미확인** (별도 확인 필요) | **미확인** | 계정 / API 키 | 미확인 | `tools/open-agent-relay/README.md` |
 | **Claude Code** | 자체 무료 한도 없음 (업스트림 종속) | 업스트림 기준 (`FreeLLMAPI` / `Codyssey` 등) | 계정 / API 키 | 연결된 프로바이더 대시보드·응답 | `tools/claude-switch/` |
@@ -102,6 +103,7 @@
 | 등급 | 에이전트 / 모델 | 학습·보관 정책 요약 | 출처 |
 | --- | --- | --- | --- |
 | 🟢 **안전 (학습 미사용)** | **`Junie Lite`** | JetBrains 인프라에서만 추론, **모델 학습 미사용**, 제3자 미공유 | [Junie Lite 블로그](https://junie.jetbrains.com/blog/junie-lite/) |
+| 🟢 **안전 (학습 미사용)** | **`Vaaya`** (`vaaya/free`) | 프롬프트 **학습 미사용 + 무보관** (카드 불필요, OpenAI 호환) | [Vaaya Free LLM](https://vaaya.ai/free-llm-api) |
 | 🟢 **비교적 안전** | **`DuckChat` (`duck.ai`)** | 프라이빗 프록시 기반 (비공개·학습 제외 목적) | [Duck.ai](https://duckduckgo.com/duckduckgo-help-pages/duckai/usage-limits) |
 | 🟢 **안전 (모델 한정)** | **`OpenCode`** 중 `DeepSeek V4.1 Flash Free`, `Hy4 flash Free` | 공식 문서상 Zero-Retention / 학습 미사용 | [opencode#68018](https://github.com/anomalyco/opencode/issues/68018) |
 | 🟡 **주의 (조건부)** | **`Cline` 무료 모델** (`2027-01-15` 종료) | 자기 API 키(BYOK)는 미수신. 단, **Cline 계정 제공 무료 모델**은 프롬프트가 텔레메트리·제공사에 전달돼 학습될 수 있다고 명시 | [Cline 약관 분석](https://www.pryv.ai/ai-tools/cline) |

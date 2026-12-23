@@ -39,6 +39,16 @@
 
 ## 보내는 쪽 설계 (generic-windows)
 
+```mermaid
+flowchart LR
+    F[셋업 FAIL 발생] --> M[비밀값 마스킹]
+    M --> Z[로그 묶음 압축<br/>setup.log + *-install.log]
+    Z --> E[AES-256-GCM 암호화<br/>+ NAS 공개키 래핑]
+    E --> H[HTTPS 443 전송<br/>NAS 수신 서버]
+    H -- 성공 --> N[격리 저장 + 텔레그램 알림]
+    H -- 실패 --> Q[로컬 대기열 재시도]
+```
+
 ### 로그 묶음
 
 - FAIL이 있으면 `setup.log`와 `*-install.log`를 한 묶음으로 압축한다.
@@ -133,7 +143,7 @@
 
 ## 관련 문서
 
-- [agent-ddns.md](agent-ddns.md)
+- [infra-ddns.md](infra-ddns.md)
 
 ## 검토 반영 (2026-12-23 Pickle 검토)
 

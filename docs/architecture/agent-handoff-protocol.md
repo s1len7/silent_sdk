@@ -1,4 +1,11 @@
-# Slack 채널 방청소 및 컨텍스트 이관 프로토콜 (`handoff-protocol`)
+# Slack 채널 방청소 및 컨텍스트 이관 프로토콜 (`agent-handoff-protocol`)
+
+```mermaid
+flowchart LR
+    A[1. 기존 채널<br/>스냅샷 .md 생성] --> B[2. git push<br/>docs/architecture/YYYY-MM-DD.md]
+    B --> C[3. 기존 채널 이름 변경<br/>*-archive-YYYYMMDD & 보관]
+    C --> D[4. 동명 새 채널 생성<br/>+ 봇 초대 & Pin 고정]
+```
 
 > **적용 대상**: `#main-hub` 등 멀티 에이전트 협업 채널이 길어져 맥락·비용·가독성을 정리해야 할 때 사용하는 표준 절차입니다.
 > **스냅샷 저장 경로**: `docs/architecture/YYYY-MM-DD.md` (같은 날 2회 이상이면 `YYYY-MM-DD-2.md`)
