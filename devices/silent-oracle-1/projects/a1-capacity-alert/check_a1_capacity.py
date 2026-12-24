@@ -18,6 +18,8 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
+import silent_log
+
 
 DEFAULT_STATE = pathlib.Path.home() / ".a1-capacity-state.json"
 STATE_FIELDS = {
@@ -28,12 +30,8 @@ STATE_FIELDS = {
 }
 
 
-def log(level, message, **fields):
-    timestamp = dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
-    parts = [f"ts={timestamp}", f"level={level}", f'msg={json.dumps(message)}']
-    parts.extend(f"{key}={json.dumps(value) if isinstance(value, (str, bool)) else value}"
-                 for key, value in fields.items())
-    print(" ".join(parts), flush=True)
+silent_log.configure(module="a1-capacity-alert", console=False, file="-")
+log = silent_log.log
 
 
 def read_state(path):

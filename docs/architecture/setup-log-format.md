@@ -131,7 +131,7 @@ YYYY-MM-DD HH:MM:SS.mmm [<app>][<module>] <msg>
 - PowerShell: `lib-log.ps1`을 `devices/_shared/`로 옮겨 bash와 같은 자리에 둔다. 진입점 4개의 경로를 함께 고친다. `Write-Logfmt`에 이스케이프를 넣는다.
 - Python: 표준 라이브러리만 쓰는 작은 `log()`를 도구마다 복사해 넣는다. 패키지 설치는 하지 않는다. 복사본이 규격과 어긋나는지는 골든 테스트로 잡는다.
 - API 이름은 기존 것을 유지한다. bash `logfmt`·`log_step_start`·`log_step_finish`, PowerShell `Write-Logfmt`·`Invoke-Step`·`Write-SetupSummary`, Python `log(level, msg, **fields)`.
-- 배치: 원본을 `tools` 아래 `silent-log` 폴더에 두고 셋업이 직접 참조할지, `devices/_shared/`에 복사본을 두고 해시 대조로 맞출지는 구현 계획에서 정한다. 셋업 진입점마다 상대경로 깊이가 달라 직접 참조가 지저분해질 수 있다.
+- 배치: 원본은 `devices/_shared/`에 둔다 (2026-12-25 결정). 구현이 끝나고 안정화한 뒤 `tools` 아래 `silent-log` 폴더로 옮기는 것을 검토한다.
 
 ## 6. 검증
 
@@ -156,6 +156,6 @@ YYYY-MM-DD HH:MM:SS.mmm [<app>][<module>] <msg>
 - 콘솔 형식의 `[<app>]`은 앱 이름 자리다. 라이브러리는 앱 이름을 설정으로 받고, `silent_sdk`에서는 `silent_sdk`로, 다른 프로그램에서는 그 프로그램 이름으로 찍는다.
 - 라이브러리 코드는 `silent_sdk` 내부 경로·환경변수·전역 상태에 의존하지 않는다. 설정은 앱 이름, 로그 파일 경로, 콘솔 출력 여부, 최소 수준 4가지로 한정한다.
 - 언어마다 파일 하나로 가져다 쓸 수 있게 한다. Python은 `.py` 파일 하나, PowerShell은 `.psm1` 모듈 하나, bash는 `source`할 `.sh` 파일 하나다. 패키지 저장소 배포는 하지 않고, 복사해 넣는 방식(vendoring)을 기본으로 한다. 복사본이 원본과 어긋나는지는 골든 테스트로 잡는다.
-- 원본은 `tools` 아래 `silent-log` 폴더에 둔다. 자체 `README`와 사용 예시, 골든 테스트를 함께 둔다. `silent_sdk` 셋업이 이 원본을 그대로 쓰는 첫 사용처가 된다.
+- 원본은 지금 `devices/_shared/`에 있고, 안정화 뒤 `tools` 아래 `silent-log` 폴더로 옮겨 자체 `README`와 사용 예시, 골든 테스트를 함께 두는 것을 검토한다 (2026-12-25 결정).
 - 필드 규격 중 `result`·`seconds`·요약 키는 셋업용 선택 필드다. 일반 프로그램은 `ts`·`level`·`msg`·`host`·`module`만으로 쓴다.
 - 버전은 `CalVer`를 쓰고, 라이브러리 파일 첫머리에 버전과 원본 주소를 적는다. 복사본을 나중에 봐도 어디서 왔고 얼마나 낡았는지 알 수 있게 한다.

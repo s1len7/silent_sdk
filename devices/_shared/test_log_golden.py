@@ -10,6 +10,7 @@ PowerShell 실행 파일(pwsh 또는 powershell)이 없으면 그쪽 검사는 �
 
 import os
 import shutil
+import sys
 import subprocess
 import unittest
 from pathlib import Path
@@ -20,6 +21,8 @@ HERE = Path(__file__).resolve().parent
 NO_WINDOW = {"creationflags": subprocess.CREATE_NO_WINDOW} if os.name == "nt" else {}
 LIB_SH = HERE / "lib.sh"
 LIB_PS1 = HERE / "lib-log.ps1"
+sys.path.insert(0, str(HERE))
+import silent_log  # noqa: E402
 
 # (입력, 기대 이스케이프 결과)
 CASES = [
@@ -108,6 +111,11 @@ class TestNoSkipInCi(unittest.TestCase):
 
 
 class TestLogfmtEscapeGolden(unittest.TestCase):
+    def test_python(self):
+        for value, expected in CASES:
+            with self.subTest(value=value):
+                self.assertEqual(silent_log.escape(value), expected)
+
     @unittest.skipUnless(BASH_USABLE, "bash에서 lib.sh를 읽을 수 없음")
     def test_bash(self):
         for value, expected in CASES:
@@ -123,6 +131,21 @@ class TestLogfmtEscapeGolden(unittest.TestCase):
 
 class TestLogfmtLine(unittest.TestCase):
     """logfmt 한 줄의 필드 순서와 reason 이스케이프를 검사한다."""
+
+    def test_python_line(self):
+        saved = dict(silent_log._config)
+        self.addCleanup(silent_log._config.update, saved)
+        silent_log.configure(module="setup-wifi", console=False, file="-")
+        import contextlib
+        import io
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            silent_log.log("error", "Step finished", result="FAIL", seconds=31,
+                           reason='no IPv4 "address"')
+        line = out.getvalue().strip()
+        self.assertRegex(line, r"^ts=\S+ level=error msg=\"Step finished\" host=\S+ "
+                               r"module=setup-wifi result=FAIL seconds=31 "
+                               r"reason=\"no IPv4 \\\"address\\\"\"$")
 
     @unittest.skipUnless(BASH_USABLE, "bash에서 lib.sh를 읽을 수 없음")
     def test_bash_line(self):

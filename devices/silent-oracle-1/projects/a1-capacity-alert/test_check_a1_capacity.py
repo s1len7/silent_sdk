@@ -145,7 +145,7 @@ class CapacityAlertTests(unittest.TestCase):
         with contextlib.redirect_stdout(output):
             app.log("warn", "retrying request", retry_in_seconds=1, detail="a b")
         line = output.getvalue().strip()
-        self.assertRegex(line, r'^ts=\S+ level=warn msg="retrying request" retry_in_seconds=1 detail="a b"$')
+        self.assertRegex(line, r'^ts=\S+ level=warn msg="retrying request" host=\S+ module=a1-capacity-alert retry_in_seconds=1 detail="a b"$')
 
     def test_dry_run_does_not_call_network_or_notifier(self):
         api_factory = mock.Mock(side_effect=AssertionError("network call"))
