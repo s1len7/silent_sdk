@@ -21,7 +21,7 @@
 | `skills/` | 추적 | Codex·OpenCode·Kilo·Gemini CLI·Antigravity·Kiro CLI·Junie | Claude Code는 `.claude/skills` 정션, OpenClaw 등은 setup 복사 |
 | `commands/` | 추적 | Claude Code (`.claude/commands` 정션) | 슬래시 커맨드 원본 ([`/audit-docs`](commands/audit-docs.md)) |
 | `agents/` | 추적 | Claude Code (`.claude/agents` 정션) | 서브에이전트 정의 원본 ([`docs-reviewer`](agents/docs-reviewer.md)) |
-| `agent-memory/` | 예약 | Claude Code (`.claude/agent-memory`) | 현재 미사용 |
+| `agent-memory/` | 무시 (`.gitignore`) | Claude Code (`.claude/agent-memory` 정션) | 로컬 전용 (업로드 차단, `.gitkeep`만 유지) |
 | `output-styles/` | 추적 | Claude Code (`.claude/output-styles`) | 출력 스타일 정의 ([`silent-report`](output-styles/silent-report.md)) |
 | `workflows/` | 예약 | Claude Code (`.claude/workflows`) | 현재 미사용 |
 

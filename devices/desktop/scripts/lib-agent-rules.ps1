@@ -39,7 +39,7 @@ $script:AgentRulesHermesHome = if ($env:HERMES_HOME) { $env:HERMES_HOME } else {
 # FolderLinks: optional array of repo subfolder names (under .agents\ or fallback .claude\) to junction into Home (e.g. rules, commands, agents).
 # Existing real folders are left alone with a warning so personal settings are never overwritten.
 $script:AgentRulesTable = @{
-    'Claude Code'     = @{ Name = 'Claude Code'; Home = $script:AgentRulesClaudeHome; File = "$script:AgentRulesClaudeHome\CLAUDE.md"; Import = $true; Links = "$script:AgentRulesClaudeHome\skills"; FolderLinks = @('rules', 'commands', 'agents') }
+    'Claude Code'     = @{ Name = 'Claude Code'; Home = $script:AgentRulesClaudeHome; File = "$script:AgentRulesClaudeHome\CLAUDE.md"; Import = $true; Links = "$script:AgentRulesClaudeHome\skills"; FolderLinks = @('rules', 'commands', 'agents', 'agent-memory') }
     'OpenCode'        = @{ Name = 'OpenCode'; Home = "$env:USERPROFILE\.config\opencode"; File = "$env:USERPROFILE\.config\opencode\AGENTS.md"; Import = $false; Config = "$env:USERPROFILE\.config\opencode\opencode.json"; Links = "$env:USERPROFILE\.config\opencode\skills"; FolderLinks = @('rules', 'commands', 'agents') }
     'Kilo'            = @{ Name = 'Kilo'; Home = "$HOME\.config\kilo"; File = "$HOME\.config\kilo\AGENTS.md"; Import = $false; Links = "$HOME\.config\kilo\skills"; FolderLinks = @('rules', 'commands', 'agents') }
     'OpenClaw'        = @{ Name = 'OpenClaw'; Home = "$HOME\.openclaw"; File = "$HOME\.openclaw\workspace\AGENTS.md"; Import = $false; Skills = "$HOME\.openclaw\skills" }
@@ -163,7 +163,7 @@ function Get-AgentRulesOpenClawWorkspace {
 # Returns $true when any junction was created or replaced.
 function Update-AgentRulesClaudeRepoLink {
     $changed = $false
-    foreach ($folderName in @('skills', 'rules', 'commands', 'agents')) {
+    foreach ($folderName in @('skills', 'rules', 'commands', 'agents', 'agent-memory')) {
         $sourceDir = Join-Path $script:AgentRulesAgentsDir $folderName
         if (-not (Test-Path -LiteralPath $sourceDir)) { continue }
         $linkPath = Join-Path $script:AgentRulesClaudeDir $folderName
