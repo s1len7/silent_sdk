@@ -1,0 +1,146 @@
+# discord
+
+Discord의 에이전트 봇들을 기존 [`OpenAgentRelay`](../README.md)로 연결하는 공통 포트다.
+선정 근거는 `docs/architecture/agent-group-chat-benchmark.md`를 보고, 계획과 구현 기록은 [PLAN.md](PLAN.md)에 보관한다.
+
+- 한 프로세스가 토큰 있는 프로필 전부를 프로필별 스레드로 처리한다. 에이전트를 늘려도 프로세스와 예약 작업은 1개다.
+- 봇별 차이는 코드 복제가 아니라 프로필 설정값으로만 구분한다. 토큰 없는 프로필은 건너뛰고 로그에 남긴다.
+- 외부 패키지 없이 Python 3 표준 라이브러리만으로 Gateway 웹소켓과 REST를 구현한다.
+- 기본 응답 방식은 멘션·답글·DM만이다. 이 경우 `MESSAGE_CONTENT` 특권 인텐트 없이도 본문이 온다.
+- 허용 목록(`allowed_user_ids`, `allowed_guild_ids`, `allowed_bot_ids`)이 비어 있으면 아무에게도 응답하지 않는다. 거부한 발신자 ID는 로그에 남으므로 그 값을 설정에 넣으면 된다.
+- 봇끼리는 명시 멘션이 있고 `allowed_bot_ids`에 있을 때만 응답해 에코 루프를 막는다. 사람 메시지가 끼지 않은 봇 연쇄는 채널당 `bot_chain_limit`(기본 6회)에서 끊는다.
+- 긴 답장은 2,000자 단위로 나눠 보내고, 첫 조각에만 답글 참조를 단다. `@everyone`·역할 멘션은 막고 사용자·봇 멘션만 허용한다.
+
+## 주요 파일
+
+| 파일 | 역할 |
+| --- | --- |
+| `bridge.py` | Gateway 수신 → 허용 목록·멘션 판정 → `OpenAgentRelay /v1/chat/completions` → REST 답장. `--check-config`, `--invite-url <application_id>` 포함 |
+| `run.ps1` | `Get-SilentSecret.ps1`(환경변수 → Bitwarden `bw-session` → `.env`)로 토큰 자동 로드 후 실행 (`RELAY_TOKEN` 미지정 시 `tools/open-agent-relay/config.json`의 `token` 자동 폴백) |
+| `run.bat` | Windows 탐색기 실행용 래퍼 (`chcp 65001`, 종료 시 `pause`) |
+| `setup-discord-bridge.ps1` | 로그온 예약 작업 `Discord Agent Bridge` 등록 (`-CheckOnly` 상태 확인, `-Remove` 제거). 등록만 하고 시작하지 않음 |
+| `config.example.json` | 프로필 16개 예시 설정 (비밀값 미포함). 실제 설정은 `config.json`으로 복사해 쓰며 git에 넣지 않음 |
+| `tests/test_bridge.py` | 모의 Gateway·REST 기반 단위 테스트 |
+| `PLAN.md` | 계획, 기본값 결정, 구현 기록, 미검증 항목 |
+
+공통 부분(로그 형식, 프롬프트 파싱, Relay 호출, 긴 텍스트 나누기)은
+[`../common/relay_client.py`](../common/relay_client.py)에 있고 agentpeerchat 포트와 함께 쓴다.
+
+## 프로필
+
+`relay`, `cline`, `junie`, `kilo`, `hermes`, `freebuff`, `devin`, `duckchat`,
+`antigravity`, `gemini`, `claude`, `opencode`, `codex`, `kiro`, `grok`, `pickle` 16개다.
+`relay` 프로필만 `/<모델명> <질문>` 라우팅을 허용하고 나머지는 프로필의 `default_model`로 고정한다.
+`pickle`은 로컬 백엔드가 없어 프로필 슬롯만 있다. 토큰을 넣기 전까지는 건너뛴다.
+
+## 처음 설정하는 순서 (함께 테스트할 때)
+
+봇 1개(hermes)부터 끝까지 확인한 뒤 나머지를 같은 순서로 늘린다.
+프로필마다 Discord 앱을 1개씩 만든다.
+
+1. [Discord Developer Portal](https://discord.com/developers/applications)에서 `New Application`으로 앱을 만들고 이름을 에이전트 이름으로 정한다.
+2. 앱의 `Bot` 페이지에서 봇을 만들고 `Reset Token`으로 토큰을 발급한다. 토큰은 한 번만 보이므로 바로 다음 단계로 저장한다.
+   - `Public Bot`은 끈다. 다른 사람이 봇을 자기 서버에 초대할 수 없게 한다.
+   - `MESSAGE_CONTENT` 특권 인텐트는 기본 방식(멘션·답글·DM)에서는 켜지 않는다.
+     채널 전체 응답(`respond_to_all_channel_messages: true`)을 쓸 때만 포털과 설정 양쪽에서 켠다.
+3. 토큰을 Vaultwarden에 저장한다. 항목 이름과 사용자 이름은 환경변수 이름(`DISCORD_HERMES_TOKEN` 등), 비밀번호 칸에 토큰 값을 넣는다.
+   코드·설정 파일·채팅에 토큰 값을 적지 않는다.
+4. 앱의 `General Information`에서 `Application ID`를 복사해 초대 URL을 만든다.
+
+   ```powershell
+   python "$HOME\silent_sdk\tools\open-agent-relay\discord\bridge.py" --invite-url <Application ID>
+   ```
+
+   초대 권한은 최소 권한만 들어 있다: 채널 보기, 메시지 보내기, 스레드에서 메시지 보내기,
+   파일 첨부, 메시지 기록 보기. `Administrator`는 넣지 않는다.
+5. 초대 URL을 열어 테스트 서버에 봇을 초대한다.
+6. `tools\open-agent-relay\discord\config.example.json`을 같은 폴더의 `config.json`으로 복사하고 허용 목록을 채운다.
+   - Discord 앱 설정 `고급`에서 개발자 모드를 켜면 사용자·서버·봇을 우클릭해 ID를 복사할 수 있다.
+   - `allowed_user_ids`: silent님 사용자 ID
+   - `allowed_guild_ids`: 테스트 서버 ID
+   - `allowed_bot_ids`: 다른 에이전트 봇 ID (봇끼리 멘션할 때만 필요)
+   - `allowed_channel_ids`: 비워 두면 허용 서버의 모든 채널, 채우면 그 채널에서만 응답 (DM은 제외)
+   - 프로필의 `application_id`에도 앱 ID를 적어 두면 초대 URL을 다시 만들 때 편하다.
+7. 설정을 검증한다. 비밀값은 불러오지 않으므로 토큰 유무는 환경변수 기준이다. 실제 토큰 로드는 다음 실행 단계에서 확인한다.
+
+   ```powershell
+   powershell -NoProfile -ExecutionPolicy Bypass -File "$HOME\silent_sdk\tools\open-agent-relay\discord\run.ps1" -BotProfile hermes -CheckConfig
+   ```
+
+8. 저장소 루트에서 브리지를 프로필 하나로 실행하고 채널에서 봇을 멘션해 왕복을 확인한다.
+
+   ```powershell
+   .\tools\open-agent-relay\discord\run.bat hermes
+   ```
+
+9. 확인이 끝나면 예약 작업을 등록하고 시작한다. 등록 스크립트 자체는 시작하지 않는다.
+
+   ```powershell
+   powershell -NoProfile -ExecutionPolicy Bypass -File "$HOME\silent_sdk\tools\open-agent-relay\discord\setup-discord-bridge.ps1"
+   Start-ScheduledTask -TaskName 'Discord Agent Bridge'
+   ```
+
+## 응답 규칙
+
+- 채널에서는 봇 멘션, 봇 메시지에 대한 답글(멘션 핑 포함), DM에만 응답한다.
+- 답글에 멘션 핑이 없으면 `MESSAGE_CONTENT` 인텐트 없이는 본문이 비어 올 수 있다.
+  이 경우 브리지는 응답하지 않고 로그에 사유를 남긴다.
+- 채널 전체 응답이 필요하면 `config.json`에서 `respond_to_all_channel_messages`를 `true`로 바꾸고,
+  각 봇의 Developer Portal `Bot` 페이지에서 `MESSAGE_CONTENT` 인텐트도 켠다.
+  한쪽만 켜면 Gateway가 종료 코드 `4014`로 닫힌다.
+- 첨부 파일이 있는 메시지는 파일 이름·종류·크기·URL을 프롬프트에 붙여 에이전트에게 전달한다. 첨부 URL은 모델 제공자에게도 전달되므로 민감한 파일은 올리지 않는다.
+- 발신자와 답글 대상 맥락을 프롬프트 앞에 붙인다. 그 밖의 대화 이력은 전달하지 않는 무상태 방식이다.
+- 10분보다 오래된 메시지는 뒤늦게 답하지 않고 건너뛴다. 전송에 실패한 메시지는 resume 재전송 때 다시 시도할 수 있다.
+- 에이전트 답장에 `[[attach: 파일명]]` 줄이 있으면 첨부 파일로 보낸다.
+  단, `config.json`의 `attachment_root`에 지정한 폴더 안 파일만 허용하고,
+  `.env`, `config.json`, 키 파일은 거부한다. `attachment_root`가 비어 있으면 첨부는 꺼진 상태다.
+- REST `429` 응답은 본문의 `retry_after`만큼 쉬고 재시도한다.
+- Gateway 연결이 끊기면 `resume_gateway_url`과 세션으로 이어 붙이고, 안 되면 다시 Identify한다.
+  인증 실패·인텐트 오류 같은 치명적 종료 코드(`4004`, `4010`~`4014`)에서는 재시도하지 않고 멈춘다.
+
+## 보안 주의
+
+에이전트는 셸까지 닿을 수 있으므로 허용 목록이 곧 권한 경계다.
+
+- 허용 목록을 비워 두면 닫힌 상태가 기본값이다. 넓힐 때는 ID를 하나씩 확인하고 넣는다.
+- 답장은 그 채널을 보는 모두에게 공개된다. 전용 비공개 채널을 만들고 `allowed_channel_ids`로 좁히는 것을 권장한다.
+- 예약 작업으로 돌릴 때는 로그가 `tools\open-agent-relay\discord\discord-bridge.log`에 남는다. 거부된 발신자 ID도 여기서 확인한다.
+- 봇 토큰이 새면 Developer Portal에서 즉시 `Reset Token`으로 교체하고 Vaultwarden 값을 바꾼다.
+- `config.json`은 git에 넣지 않는다. 토큰은 환경변수·Vaultwarden으로만 주입한다.
+
+## 함께 테스트할 체크리스트
+
+1. Discord 앱 설치 모듈(`devices/desktop/scripts/setup-discord.ps1`) 실제 실행과 재실행 SKIP 확인
+2. hermes 봇 1개 생성, 토큰 Vaultwarden 저장, 초대, 허용 목록 입력
+3. 멘션 왕복, DM 왕복, 답글 왕복
+4. 2,000자가 넘는 긴 답장 나누기
+5. 파일 첨부 수신(프롬프트 전달)과 `[[attach: ...]]` 송신
+6. 두 번째 봇 추가 후 봇끼리 멘션, 멘션 없는 봇 메시지에 무응답 확인
+7. 허용 목록에 없는 사용자·서버 무응답과 거부 ID 로그 확인
+8. 나머지 프로필은 토큰만 넣으면 켜지는지 확인
+9. 예약 작업 등록·시작, 로그온 후 자동 실행, 트레이 등록(기존 미커밋 묶음 커밋 뒤)
+
+## 미검증 항목
+
+아래는 코드와 모의 테스트로 확인하지 못한 실기기 항목이다. 함께 테스트할 때 확인한다.
+
+- Discord 앱 설치 모듈 실제 실행: 공식 설치 파일의 `--silent` 동작, 서명 주체 표기, 설치 뒤 자동 실행 항목, 재실행 SKIP
+- 실제 봇 토큰으로 Gateway 접속과 멘션·DM·답글 왕복. 답글 멘션 핑이 없을 때 본문이 비어 오는지 여부
+- 긴 답장 나누기, 파일 첨부 수신·송신, 봇끼리 멘션의 실제 동작
+- 예약 작업 등록·시작과 로그온 자동 실행, 트레이 등록
+- 채널 전체 응답 옵션과 `MESSAGE_CONTENT` 인텐트 조합
+
+## 단위 테스트
+
+```powershell
+python -m unittest discover -s tools/open-agent-relay/discord/tests -v
+```
+
+## 공식 문서
+
+- Gateway와 인텐트: https://docs.discord.com/developers/events/gateway
+- 종료 코드: https://docs.discord.com/developers/topics/opcodes-and-status-codes
+- 권한: https://docs.discord.com/developers/topics/permissions
+- 메시지(2,000자, 답글 참조): https://docs.discord.com/developers/resources/message
+- 속도 제한(`429`, `retry_after`): https://docs.discord.com/developers/topics/rate-limits
+- 특권 인텐트: https://docs.discord.com/developers/gateway/you-might-not-need-a-privileged-intent

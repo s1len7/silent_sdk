@@ -1,0 +1,1319 @@
+"""Discord ↔ OpenAgentRelay 브리지.
+
+한 프로세스가 토큰 있는 프로필(봇) 전부를 프로필별 스레드로 처리한다.
+외부 의존성 없이 Python 3 표준 라이브러리만으로 Discord Gateway
+웹소켓(핸드셰이크·프레임·하트비트·재연결·resume)과 REST 전송을 구현한다.
+
+기본 응답 방식은 멘션·답글·DM만이다. 이 경우 MESSAGE_CONTENT 특권
+인텐트 없이도 본문이 온다. 채널 전체 응답을 켤 때만 그 인텐트를
+요청하며, Developer Portal에서도 켜야 한다.
+공식 문서: https://docs.discord.com/developers/events/gateway
+"""
+
+from __future__ import annotations
+
+import argparse
+import base64
+import hashlib
+import json
+import mimetypes
+import os
+from pathlib import Path
+import queue
+import random
+import re
+import socket
+import ssl
+import struct
+import sys
+import threading
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+import uuid
+
+# 공통 모듈(common/relay_client.py)을 같은 저장소 안에서 불러온다
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "common"))
+
+from relay_client import (  # noqa: E402
+    RelayClient,
+    log_line as _common_log_line,
+    parse_prompt,
+    profile_token,
+    relay_token_from_config,
+    split_text,
+)
+
+
+TOOL_NAME = "discord"
+USER_AGENT = "DiscordBot (https://github.com/s1len7/silent_sdk, 0.1.0)"
+DEFAULT_API_BASE = "https://discord.com/api/v10"
+MESSAGE_LIMIT = 2000
+
+# Gateway 인텐트 (공식 문서 Gateway Intents 표)
+INTENT_GUILDS = 1 << 0
+INTENT_GUILD_MESSAGES = 1 << 9
+INTENT_DIRECT_MESSAGES = 1 << 12
+INTENT_MESSAGE_CONTENT = 1 << 15  # 특권 인텐트, 포털에서도 켜야 함
+
+# 초대 권한 (공식 문서 Permissions 표, 최소 권한만. Administrator 금지)
+PERM_VIEW_CHANNEL = 1 << 10
+PERM_SEND_MESSAGES = 1 << 11
+PERM_ATTACH_FILES = 1 << 15
+PERM_READ_MESSAGE_HISTORY = 1 << 16
+PERM_SEND_MESSAGES_IN_THREADS = 1 << 38
+INVITE_PERMISSIONS = (
+    PERM_VIEW_CHANNEL
+    | PERM_SEND_MESSAGES
+    | PERM_ATTACH_FILES
+    | PERM_READ_MESSAGE_HISTORY
+    | PERM_SEND_MESSAGES_IN_THREADS
+)
+
+# 다시 연결해도 소용없는 Gateway 종료 코드 (인증 실패, 잘못된/허용 안 된 인텐트 등)
+FATAL_CLOSE_CODES = {4004, 4010, 4011, 4012, 4013, 4014}
+
+# 답장 첨부로 내보내지 않는 파일 이름·확장자 (비밀값 유출 방지)
+DENIED_ATTACHMENT_NAMES = {".env", "config.json"}
+DENIED_ATTACHMENT_SUFFIXES = {".key", ".pem", ".pfx", ".p12", ".bak"}
+DENIED_ATTACHMENT_WORDS = ("credential", "secret", "token", "password")
+ATTACH_MARKER_RE = re.compile(r"^\[\[attach:\s*(.+?)\s*\]\]\s*$", re.MULTILINE)
+SNOWFLAKE_RE = re.compile(r"^\d{5,25}$")
+
+
+_LOG_FILE: Path | None = None
+
+
+def set_log_file(path: str | Path | None) -> None:
+    """예약 작업 실행에서도 로그가 남도록 파일 로그를 켠다. 5MB 넘으면 한 세대만 보관한다."""
+    global _LOG_FILE
+    if not path:
+        _LOG_FILE = None
+        return
+    _LOG_FILE = Path(path)
+    try:
+        _LOG_FILE.parent.mkdir(parents=True, exist_ok=True)
+        if _LOG_FILE.exists() and _LOG_FILE.stat().st_size > 5 * 1024 * 1024:
+            _LOG_FILE.replace(_LOG_FILE.with_suffix(_LOG_FILE.suffix + ".1"))
+    except OSError:
+        _LOG_FILE = None
+
+
+def log_line(msg: str, *, stream=None) -> None:
+    """공통 콘솔 출력 형식으로 한 줄 출력하고, 켜져 있으면 파일에도 남긴다."""
+    _common_log_line(TOOL_NAME, msg, stream=stream)
+    if _LOG_FILE is not None:
+        from datetime import datetime
+
+        ts = datetime.now().strftime("%Y-%m-%d %H:%M:%S.%f")[:-3]
+        try:
+            with _LOG_FILE.open("a", encoding="utf-8") as handle:
+                handle.write(f"{ts} [silent_sdk][{TOOL_NAME}] {msg}\n")
+        except OSError:
+            pass
+
+
+def gateway_intents(respond_to_all: bool) -> int:
+    """응답 방식에 맞는 인텐트 값을 만든다."""
+    intents = INTENT_GUILDS | INTENT_GUILD_MESSAGES | INTENT_DIRECT_MESSAGES
+    if respond_to_all:
+        intents |= INTENT_MESSAGE_CONTENT
+    return intents
+
+
+def invite_url(application_id: str) -> str:
+    """최소 권한 봇 초대 URL을 만든다."""
+    app_id = str(application_id).strip()
+    if not SNOWFLAKE_RE.match(app_id):
+        raise ValueError(f"Invalid application_id: {application_id!r}")
+    query = urllib.parse.urlencode(
+        {"client_id": app_id, "scope": "bot", "permissions": INVITE_PERMISSIONS}
+    )
+    return f"https://discord.com/oauth2/authorize?{query}"
+
+
+def _id_set(values) -> set[str]:
+    return {str(value).strip() for value in (values or []) if str(value).strip()}
+
+
+# ---------------------------------------------------------------------------
+# 메시지 판정 (순수 함수, 테스트 대상)
+# ---------------------------------------------------------------------------
+
+
+def is_mentioned(message: dict, my_id: str) -> bool:
+    """메시지가 나를 명시 멘션했는지 본다."""
+    if not my_id:
+        return False
+    for mention in message.get("mentions") or []:
+        if str(mention.get("id") or "") == my_id:
+            return True
+    return False
+
+
+def is_reply_to_me(message: dict, my_id: str) -> bool:
+    """메시지가 내 메시지에 대한 답글인지 본다."""
+    referenced = message.get("referenced_message") or {}
+    author = referenced.get("author") or {}
+    return bool(my_id) and str(author.get("id") or "") == my_id
+
+
+def should_handle(message: dict, *, my_id: str, config: "DiscordConfig") -> tuple[bool, str]:
+    """메시지를 처리할지 (여부, 사유)로 반환한다.
+
+    사유는 로그에 남길 짧은 영어 코드다. 거부(reject_*)는 허용 목록에
+    없어서 막은 경우로, 발신자 ID를 로그에 남겨 설정을 쉽게 한다.
+    """
+    author = message.get("author") or {}
+    author_id = str(author.get("id") or "")
+    if not author_id:
+        return False, "skip_no_author"
+    if my_id and author_id == my_id:
+        return False, "skip_self"
+    if message.get("type", 0) not in (0, 19):  # 기본 메시지, 답글만
+        return False, "skip_message_type"
+
+    guild_id = str(message.get("guild_id") or "")
+    is_dm = not guild_id
+    is_bot = bool(author.get("bot")) or bool(message.get("webhook_id"))
+
+    if is_bot:
+        # 봇끼리는 명시 멘션 + 허용 목록에 있을 때만 응답해 에코 루프를 막는다
+        if not is_mentioned(message, my_id):
+            return False, "skip_bot_no_mention"
+        if author_id not in config.allowed_bot_ids:
+            return False, "reject_bot_not_allowed"
+    else:
+        if author_id not in config.allowed_user_ids:
+            return False, "reject_user_not_allowed"
+
+    if not is_dm and guild_id not in config.allowed_guild_ids:
+        return False, "reject_guild_not_allowed"
+    channel_id = str(message.get("channel_id") or "")
+    if not is_dm and config.allowed_channel_ids and channel_id not in config.allowed_channel_ids:
+        return False, "reject_channel_not_allowed"
+
+    if is_dm:
+        return True, "dm"
+    if is_mentioned(message, my_id):
+        return True, "mention"
+    if is_reply_to_me(message, my_id):
+        return True, "reply"
+    if config.respond_to_all_channel_messages and not is_bot:
+        return True, "channel_all"
+    return False, "skip_not_addressed"
+
+
+def strip_my_mentions(content: str, my_id: str) -> str:
+    """본문에서 나를 향한 멘션 표기를 지운다."""
+    if not my_id:
+        return (content or "").strip()
+    text = (content or "").replace(f"<@!{my_id}>", " ").replace(f"<@{my_id}>", " ")
+    return re.sub(r"[ \t]{2,}", " ", text).strip()
+
+
+def attachment_lines(message: dict) -> list[str]:
+    """첨부 파일 정보를 프롬프트에 붙일 줄로 만든다."""
+    lines = []
+    for attachment in message.get("attachments") or []:
+        name = re.sub(r"[\r\n\[\]`]", " ", str(attachment.get("filename") or "file"))[:100]
+        url = str(attachment.get("url") or "")
+        size = attachment.get("size")
+        content_type = str(attachment.get("content_type") or "")
+        detail = ", ".join(
+            part for part in [content_type, f"{size} bytes" if size else ""] if part
+        )
+        lines.append(f"[attachment: {name} ({detail}) {url}]".replace(" ()", ""))
+    return lines
+
+
+def build_prompt(message: dict, *, my_id: str) -> str:
+    """발신자·답글 맥락·본문·첨부 정보를 합쳐 에이전트 프롬프트를 만든다."""
+    text = strip_my_mentions(str(message.get("content") or ""), my_id)
+    author = message.get("author") or {}
+    username = re.sub(r"[\r\n\[\]]", " ", str(author.get("username") or ""))[:50]
+    header = []
+    if username:
+        header.append(f"[sender: {username}]")
+    referenced = message.get("referenced_message") or {}
+    if referenced:
+        ref_author = referenced.get("author") or {}
+        ref_name = re.sub(r"[\r\n\[\]]", " ", str(ref_author.get("username") or ""))[:50]
+        ref_text = strip_my_mentions(str(referenced.get("content") or ""), my_id)[:500]
+        if ref_text:
+            header.append(f"[replying to {ref_name}: {ref_text}]")
+    lines = attachment_lines(message)
+    parts = header + ([text] if text else []) + lines
+    return "\n".join(parts).strip()
+
+
+def extract_attachment(reply_text: str, attachment_root: str, max_bytes: int) -> tuple[str, Path | None, str]:
+    """답장의 [[attach: 경로]] 표시를 실제 첨부 파일로 바꾼다.
+
+    attachment_root가 비어 있으면 첨부는 꺼진 상태다. 루트 밖 경로와
+    비밀값으로 보이는 파일은 거부하고 그 사유를 세 번째 값으로 돌려준다.
+    """
+    match = ATTACH_MARKER_RE.search(reply_text or "")
+    if not match:
+        return reply_text, None, ""
+    cleaned = ATTACH_MARKER_RE.sub("", reply_text).strip()
+    if not attachment_root:
+        return cleaned, None, "attachment_root is not configured"
+    root = Path(attachment_root).expanduser().resolve()
+    candidate = (root / match.group(1).strip()).resolve()
+    if root not in candidate.parents and candidate != root:
+        return cleaned, None, "attachment path is outside attachment_root"
+    relative_parts = candidate.relative_to(root).parts
+    lowered = candidate.name.lower()
+    if (
+        any(part.startswith(".") for part in relative_parts)
+        or lowered in DENIED_ATTACHMENT_NAMES
+        or lowered.startswith((".env", "id_"))
+        or any(word in lowered for word in DENIED_ATTACHMENT_WORDS)
+        or candidate.suffix.lower() in DENIED_ATTACHMENT_SUFFIXES
+    ):
+        return cleaned, None, "attachment file name is denied"
+    if not candidate.is_file():
+        return cleaned, None, "attachment file not found"
+    if candidate.stat().st_size > max_bytes:
+        return cleaned, None, "attachment file is too large"
+    return cleaned, candidate, ""
+
+
+# ---------------------------------------------------------------------------
+# 설정
+# ---------------------------------------------------------------------------
+
+
+class DiscordConfig:
+    """브리지 공통 설정. 프로필별 차이는 profiles 항목으로만 둔다."""
+
+    def __init__(self, raw: dict):
+        self.raw = raw
+        self.api_base = str(raw.get("discord_api_base") or DEFAULT_API_BASE).rstrip("/")
+        self.gateway_url = str(raw.get("gateway_url") or "").strip()
+        self.relay_url = str(raw.get("relay_url") or "http://localhost:14674")
+        self.allowed_user_ids = _id_set(raw.get("allowed_user_ids"))
+        self.allowed_guild_ids = _id_set(raw.get("allowed_guild_ids"))
+        self.allowed_bot_ids = _id_set(raw.get("allowed_bot_ids"))
+        self.allowed_channel_ids = _id_set(raw.get("allowed_channel_ids"))
+        try:
+            self.bot_chain_limit = max(0, int(raw.get("bot_chain_limit", 6)))
+        except (TypeError, ValueError):
+            self.bot_chain_limit = 6
+        self.respond_to_all_channel_messages = bool(
+            raw.get("respond_to_all_channel_messages", False)
+        )
+        self.attachment_root = str(raw.get("attachment_root") or "").strip()
+        try:
+            self.max_attachment_bytes = int(raw.get("max_attachment_bytes") or 10 * 1024 * 1024)
+        except (TypeError, ValueError):
+            self.max_attachment_bytes = 10 * 1024 * 1024
+        self.profiles: dict = raw.get("profiles") or {}
+
+    @property
+    def intents(self) -> int:
+        return gateway_intents(self.respond_to_all_channel_messages)
+
+
+def validate_config(raw: dict) -> tuple[list[str], list[str]]:
+    """설정 오류와 경고를 (errors, warnings)로 반환한다."""
+    errors: list[str] = []
+    warnings: list[str] = []
+    if not isinstance(raw, dict):
+        return ["config root must be a JSON object"], warnings
+    profiles = raw.get("profiles")
+    if not isinstance(profiles, dict) or not profiles:
+        errors.append("profiles must be a non-empty object")
+        profiles = {}
+    for name, prof in profiles.items():
+        if not isinstance(prof, dict):
+            errors.append(f"profile {name}: must be an object")
+            continue
+        if not prof.get("default_model"):
+            errors.append(f"profile {name}: default_model is required")
+        token_env = str(prof.get("token_env") or f"DISCORD_{name.upper()}_TOKEN")
+        if not re.match(r"^[A-Z][A-Z0-9_]*$", token_env):
+            errors.append(f"profile {name}: token_env looks invalid: {token_env}")
+        app_id = str(prof.get("application_id") or "").strip()
+        if app_id and not SNOWFLAKE_RE.match(app_id):
+            errors.append(f"profile {name}: application_id must be a numeric ID")
+    for key in ("allowed_user_ids", "allowed_guild_ids", "allowed_bot_ids", "allowed_channel_ids"):
+        values = raw.get(key) or []
+        if not isinstance(values, list):
+            errors.append(f"{key} must be a list")
+            continue
+        for value in values:
+            if not SNOWFLAKE_RE.match(str(value).strip()):
+                errors.append(f"{key}: not a numeric ID: {value!r}")
+    if not (raw.get("allowed_user_ids") or []):
+        warnings.append(
+            "allowed_user_ids is empty: no human message will be answered "
+            "(rejected sender IDs are logged)"
+        )
+    if not (raw.get("allowed_guild_ids") or []):
+        warnings.append(
+            "allowed_guild_ids is empty: guild messages will be rejected, DM still works"
+        )
+    if raw.get("respond_to_all_channel_messages"):
+        warnings.append(
+            "respond_to_all_channel_messages is on: enable MESSAGE_CONTENT "
+            "in the Developer Portal for every bot, or the gateway closes with 4014"
+        )
+    if not str(raw.get("relay_url") or "").strip():
+        warnings.append("relay_url is empty: default http://localhost:14674 will be used")
+
+    def _is_local(url: str) -> bool:
+        host = urllib.parse.urlparse(url).hostname or ""
+        return host in ("localhost", "127.0.0.1", "::1")
+
+    api_base = str(raw.get("discord_api_base") or DEFAULT_API_BASE)
+    if not (api_base.startswith("https://") or (api_base.startswith("http://") and _is_local(api_base))):
+        errors.append("discord_api_base must be https:// (http only for localhost tests)")
+    gateway_url = str(raw.get("gateway_url") or "").strip()
+    if gateway_url and not (
+        gateway_url.startswith("wss://") or (gateway_url.startswith("ws://") and _is_local(gateway_url))
+    ):
+        errors.append("gateway_url must be wss:// (ws only for localhost tests)")
+    relay_url = str(raw.get("relay_url") or "").strip()
+    if relay_url and not (
+        relay_url.startswith("https://") or (relay_url.startswith("http://") and _is_local(relay_url))
+    ):
+        errors.append("relay_url must be https:// unless it is localhost")
+    token_envs = [
+        str(prof.get("token_env") or f"DISCORD_{name.upper()}_TOKEN")
+        for name, prof in profiles.items()
+        if isinstance(prof, dict)
+    ]
+    duplicates = sorted({env for env in token_envs if token_envs.count(env) > 1})
+    if duplicates:
+        errors.append(f"duplicate token_env across profiles: {', '.join(duplicates)}")
+    attachment_root = str(raw.get("attachment_root") or "").strip()
+    if attachment_root and not Path(attachment_root).expanduser().is_dir():
+        warnings.append(f"attachment_root does not exist: {attachment_root}")
+    return errors, warnings
+
+
+def load_config(config_path: str | Path) -> DiscordConfig:
+    raw = json.loads(Path(config_path).read_text(encoding="utf-8-sig"))
+    errors, _warnings = validate_config(raw)
+    if errors:
+        raise ValueError("Invalid config: " + "; ".join(errors))
+    return DiscordConfig(raw)
+
+
+# ---------------------------------------------------------------------------
+# REST 클라이언트
+# ---------------------------------------------------------------------------
+
+
+class DiscordAPIError(Exception):
+    """Discord REST 오류. 토큰은 담지 않는다."""
+
+    def __init__(self, status: int, detail: str):
+        super().__init__(f"Discord API HTTP {status}: {detail}")
+        self.status = status
+        self.detail = detail
+
+
+class DiscordRestClient:
+    """봇 토큰 하나로 Discord REST를 호출한다. 429는 retry_after만큼 쉰다."""
+
+    def __init__(
+        self,
+        token: str,
+        *,
+        api_base: str = DEFAULT_API_BASE,
+        timeout_sec: int = 30,
+        max_retries: int = 3,
+        sleep=time.sleep,
+    ):
+        self.token = token
+        self.api_base = api_base.rstrip("/")
+        self.timeout_sec = timeout_sec
+        self.max_retries = max_retries
+        self._sleep = sleep
+
+    def _request_once(self, method: str, path: str, *, body=None, raw_body=None, content_type=None):
+        data = raw_body
+        headers = {
+            "Authorization": f"Bot {self.token}",
+            "Accept": "application/json",
+            "User-Agent": USER_AGENT,
+        }
+        if body is not None:
+            data = json.dumps(body, ensure_ascii=False).encode("utf-8")
+            headers["Content-Type"] = "application/json"
+        elif content_type:
+            headers["Content-Type"] = content_type
+        req = urllib.request.Request(
+            f"{self.api_base}{path}", data=data, headers=headers, method=method
+        )
+        with urllib.request.urlopen(req, timeout=self.timeout_sec) as resp:
+            raw = resp.read().decode("utf-8")
+            return resp.status, json.loads(raw) if raw else {}
+
+    def request(
+        self, method: str, path: str, *, body=None, raw_body=None, content_type=None,
+        max_retries: int | None = None,
+    ):
+        """429·5xx·네트워크 오류는 제한 횟수만큼 재시도하고, 그 밖의 오류는 올린다."""
+        retries = self.max_retries if max_retries is None else max_retries
+        attempt = 0
+        while True:
+            attempt += 1
+            try:
+                return self._request_once(
+                    method, path, body=body, raw_body=raw_body, content_type=content_type
+                )
+            except urllib.error.HTTPError as exc:
+                detail = ""
+                try:
+                    detail = exc.read().decode("utf-8", "replace").strip()
+                except OSError:
+                    pass
+                if exc.code == 429 and attempt <= retries:
+                    wait = self._retry_after(detail, exc.headers)
+                    log_line(f"rate limited on {method} {path}, waiting {wait:.2f}s")
+                    self._sleep(wait)
+                    continue
+                if exc.code >= 500 and attempt <= retries:
+                    self._sleep(min(2**attempt, 10))
+                    continue
+                raise DiscordAPIError(exc.code, detail[:300] or str(exc.reason)) from exc
+            except (urllib.error.URLError, OSError):
+                if attempt <= retries:
+                    self._sleep(min(2**attempt, 10))
+                    continue
+                raise
+
+    @staticmethod
+    def _retry_after(detail: str, headers) -> float:
+        try:
+            value = float(json.loads(detail).get("retry_after"))
+            if value >= 0:
+                return min(value, 60.0)
+        except (ValueError, TypeError, AttributeError):
+            pass
+        try:
+            return min(60.0, max(0.0, float(headers.get("Retry-After"))))
+        except (TypeError, ValueError, AttributeError):
+            return 1.0
+
+    def get_gateway_bot(self) -> dict:
+        _, data = self.request("GET", "/gateway/bot")
+        return data
+
+    def send_typing(self, channel_id: str) -> None:
+        # 타이핑 표시는 재시도 없이 한 번만 보내고 실패하면 버린다
+        self.request("POST", f"/channels/{channel_id}/typing", body={}, max_retries=0)
+
+    def send_message(
+        self,
+        channel_id: str,
+        content: str,
+        *,
+        reply_to: str | None = None,
+        attachment_path: Path | None = None,
+        reply_ping: bool = True,
+    ) -> list[dict]:
+        """2,000자 단위로 나눠 보내고 보낸 메시지 목록을 반환한다.
+
+        첫 조각만 답글 참조를 달고, 첨부는 마지막 조각에 붙인다.
+        @everyone·역할 멘션은 막고 사용자·봇 멘션만 허용한다.
+        """
+        chunks = split_text(content, MESSAGE_LIMIT)
+        if not chunks and attachment_path is None:
+            chunks = ["(empty reply)"]
+        if not chunks:
+            chunks = [""]
+        sent: list[dict] = []
+        for index, chunk in enumerate(chunks):
+            payload: dict = {
+                "content": chunk,
+                "allowed_mentions": {"parse": ["users"], "replied_user": reply_ping},
+                # 재시도해도 같은 조각이 두 번 게시되지 않게 멱등 키를 단다
+                "nonce": uuid.uuid4().hex[:25],
+                "enforce_nonce": True,
+            }
+            if index == 0 and reply_to:
+                payload["message_reference"] = {
+                    "message_id": reply_to,
+                    "fail_if_not_exists": False,
+                }
+            attach = attachment_path if index == len(chunks) - 1 else None
+            try:
+                if attach is not None:
+                    _, data = self._send_with_attachment(channel_id, payload, attach)
+                else:
+                    _, data = self.request(
+                        "POST", f"/channels/{channel_id}/messages", body=payload
+                    )
+            except Exception:
+                log_line(
+                    f"send failed at chunk {index + 1}/{len(chunks)} channel={channel_id}",
+                    stream=sys.stderr,
+                )
+                raise
+            sent.append(data)
+        return sent
+
+    def _send_with_attachment(self, channel_id: str, payload: dict, path: Path):
+        boundary = f"silent-sdk-{uuid.uuid4().hex}"
+        mime = mimetypes.guess_type(path.name)[0] or "application/octet-stream"
+        file_bytes = path.read_bytes()
+        parts = [
+            f"--{boundary}\r\n".encode(),
+            b'Content-Disposition: form-data; name="payload_json"\r\n',
+            b"Content-Type: application/json\r\n\r\n",
+            json.dumps(payload, ensure_ascii=False).encode("utf-8"),
+            b"\r\n",
+            f"--{boundary}\r\n".encode(),
+            (
+                'Content-Disposition: form-data; name="files[0]"; '
+                f'filename="{path.name.replace(chr(34), chr(39))}"\r\n'
+            ).encode("utf-8"),
+            f"Content-Type: {mime}\r\n\r\n".encode(),
+            file_bytes,
+            b"\r\n",
+            f"--{boundary}--\r\n".encode(),
+        ]
+        return self.request(
+            "POST",
+            f"/channels/{channel_id}/messages",
+            raw_body=b"".join(parts),
+            content_type=f"multipart/form-data; boundary={boundary}",
+        )
+
+
+# ---------------------------------------------------------------------------
+# 웹소켓 (표준 라이브러리만으로 RFC 6455 클라이언트 최소 구현)
+# ---------------------------------------------------------------------------
+
+_WS_GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
+OP_CONTINUATION = 0x0
+OP_TEXT = 0x1
+OP_BINARY = 0x2
+OP_CLOSE = 0x8
+OP_PING = 0x9
+OP_PONG = 0xA
+
+
+class GatewayClosed(Exception):
+    """Gateway 연결이 닫혔다. code가 종료 코드다."""
+
+    def __init__(self, code: int | None, reason: str = ""):
+        super().__init__(f"gateway closed code={code} {reason}".strip())
+        self.code = code
+        self.reason = reason
+
+
+def encode_frame(opcode: int, payload: bytes, *, mask_key: bytes | None = None) -> bytes:
+    """클라이언트 프레임 하나를 만든다. 클라이언트 프레임은 항상 마스킹한다."""
+    if mask_key is None:
+        mask_key = os.urandom(4)
+    header = bytearray([0x80 | opcode])
+    length = len(payload)
+    if length < 126:
+        header.append(0x80 | length)
+    elif length <= 0xFFFF:
+        header.append(0x80 | 126)
+        header += struct.pack("!H", length)
+    else:
+        header.append(0x80 | 127)
+        header += struct.pack("!Q", length)
+    header += mask_key
+    masked = bytes(byte ^ mask_key[index % 4] for index, byte in enumerate(payload))
+    return bytes(header) + masked
+
+
+def decode_frame_header(first: int, second: int) -> tuple[bool, int, bool, int]:
+    """프레임 앞 2바이트에서 (fin, opcode, masked, length_code)를 뽑는다."""
+    return bool(first & 0x80), first & 0x0F, bool(second & 0x80), second & 0x7F
+
+
+class WebSocketConnection:
+    """소켓 하나를 감싼 웹소켓 연결. 텍스트 메시지 단위로 주고받는다."""
+
+    def __init__(self, sock: socket.socket, buffered):
+        self._sock = sock
+        self._buffered = buffered
+        self._send_lock = threading.Lock()
+        self._closed = False
+
+    @classmethod
+    def connect(cls, url: str, *, timeout_sec: int = 30) -> "WebSocketConnection":
+        parsed = urllib.parse.urlparse(url)
+        if parsed.scheme not in ("ws", "wss"):
+            raise ValueError(f"Unsupported gateway URL scheme: {parsed.scheme}")
+        host = parsed.hostname or ""
+        port = parsed.port or (443 if parsed.scheme == "wss" else 80)
+        path = parsed.path or "/"
+        if parsed.query:
+            path = f"{path}?{parsed.query}"
+        sock = socket.create_connection((host, port), timeout=timeout_sec)
+        try:
+            if parsed.scheme == "wss":
+                context = ssl.create_default_context()
+                sock = context.wrap_socket(sock, server_hostname=host)
+            sock.settimeout(timeout_sec)
+            buffered = sock.makefile("rb")
+            key = base64.b64encode(os.urandom(16)).decode("ascii")
+            request = (
+                f"GET {path} HTTP/1.1\r\n"
+                f"Host: {host}:{port}\r\n"
+                "Upgrade: websocket\r\n"
+                "Connection: Upgrade\r\n"
+                f"Sec-WebSocket-Key: {key}\r\n"
+                "Sec-WebSocket-Version: 13\r\n"
+                f"User-Agent: {USER_AGENT}\r\n"
+                "\r\n"
+            )
+            sock.sendall(request.encode("ascii"))
+            status_line = buffered.readline(8192).decode("iso-8859-1").strip()
+            headers: dict[str, str] = {}
+            while True:
+                line = buffered.readline(8192).decode("iso-8859-1")
+                if line in ("\r\n", "\n", ""):
+                    break
+                name, _, value = line.partition(":")
+                headers[name.strip().lower()] = value.strip()
+            if " 101" not in status_line:
+                raise GatewayClosed(None, f"handshake failed: {status_line}")
+            expected = base64.b64encode(
+                hashlib.sha1((key + _WS_GUID).encode("ascii")).digest()
+            ).decode("ascii")
+            if headers.get("sec-websocket-accept") != expected:
+                raise GatewayClosed(None, "handshake failed: bad Sec-WebSocket-Accept")
+            sock.settimeout(None)
+            return cls(sock, buffered)
+        except BaseException:
+            try:
+                sock.close()
+            except OSError:
+                pass
+            raise
+
+    def set_timeout(self, timeout_sec: float | None) -> None:
+        self._sock.settimeout(timeout_sec)
+
+    def _read_exact(self, count: int) -> bytes:
+        chunks = []
+        remaining = count
+        while remaining > 0:
+            chunk = self._buffered.read(remaining)
+            if not chunk:
+                raise GatewayClosed(None, "connection closed by peer")
+            chunks.append(chunk)
+            remaining -= len(chunk)
+        return b"".join(chunks)
+
+    def send_frame(self, opcode: int, payload: bytes) -> None:
+        frame = encode_frame(opcode, payload)
+        with self._send_lock:
+            self._sock.sendall(frame)
+
+    def send_json(self, payload: dict) -> None:
+        self.send_frame(OP_TEXT, json.dumps(payload, ensure_ascii=False).encode("utf-8"))
+
+    def recv_json(self) -> dict:
+        """텍스트 메시지 하나를 받아 JSON으로 돌려준다. ping에는 pong으로 답한다."""
+        assembled = bytearray()
+        while True:
+            first, second = self._read_exact(2)
+            fin, opcode, masked, length_code = decode_frame_header(first, second)
+            if length_code == 126:
+                length = struct.unpack("!H", self._read_exact(2))[0]
+            elif length_code == 127:
+                length = struct.unpack("!Q", self._read_exact(8))[0]
+            else:
+                length = length_code
+            mask_key = self._read_exact(4) if masked else None
+            payload = self._read_exact(length) if length else b""
+            if mask_key:
+                payload = bytes(
+                    byte ^ mask_key[index % 4] for index, byte in enumerate(payload)
+                )
+            if opcode == OP_PING:
+                self.send_frame(OP_PONG, payload)
+                continue
+            if opcode == OP_PONG:
+                continue
+            if opcode == OP_CLOSE:
+                code = struct.unpack("!H", payload[:2])[0] if len(payload) >= 2 else None
+                reason = payload[2:].decode("utf-8", "replace") if len(payload) > 2 else ""
+                raise GatewayClosed(code, reason)
+            if opcode in (OP_TEXT, OP_BINARY, OP_CONTINUATION):
+                assembled += payload
+                if fin:
+                    return json.loads(bytes(assembled).decode("utf-8"))
+                continue
+            raise GatewayClosed(None, f"unknown websocket opcode {opcode}")
+
+    def close(self, code: int = 4000) -> None:
+        """연결을 닫는다. resume하려면 1000·1001이 아닌 코드를 쓴다."""
+        if self._closed:
+            return
+        self._closed = True
+        try:
+            self.send_frame(OP_CLOSE, struct.pack("!H", code))
+        except OSError:
+            pass
+        try:
+            self._sock.shutdown(socket.SHUT_RDWR)
+        except OSError:
+            pass
+        try:
+            self._sock.close()
+        except OSError:
+            pass
+        try:
+            self._buffered.close()
+        except (OSError, ValueError):
+            pass
+
+
+# ---------------------------------------------------------------------------
+# 프로필 브리지
+# ---------------------------------------------------------------------------
+
+
+class DiscordProfileBridge:
+    """봇 하나(프로필 하나)의 Gateway 연결과 메시지 처리를 맡는다."""
+
+    def __init__(
+        self,
+        *,
+        profile_name: str,
+        profile_cfg: dict,
+        config: DiscordConfig,
+        discord_token: str,
+        relay_token: str,
+        rest: DiscordRestClient | None = None,
+        relay: RelayClient | None = None,
+        sleep=time.sleep,
+    ):
+        self.profile_name = profile_name
+        self.default_model = str(profile_cfg["default_model"])
+        self.allow_slash_model = bool(profile_cfg.get("allow_slash_model", False))
+        self.config = config
+        self.discord_token = discord_token
+        self.rest = rest or DiscordRestClient(discord_token, api_base=config.api_base)
+        self.relay = relay or RelayClient(
+            config.relay_url, relay_token, user_agent=USER_AGENT
+        )
+        self._sleep = sleep
+        self.my_id = ""
+        self.my_username = ""
+        self._session_id = ""
+        self._resume_url = ""
+        self._seq: int | None = None
+        self._gateway_url = config.gateway_url
+        self._seen_message_ids: dict[str, None] = {}
+        self._queue: queue.Queue[dict] = queue.Queue(maxsize=100)
+        self._bot_chain: dict[str, int] = {}
+        self._conn: WebSocketConnection | None = None
+        self._stop = threading.Event()
+
+    def stop(self) -> None:
+        """연결을 닫아 Gateway 루프를 깨우고 종료한다."""
+        self._stop.set()
+        if self._conn is not None:
+            self._conn.close()
+
+    def _note_message(self, message: dict) -> None:
+        """사람 메시지가 끼면 그 채널의 봇 연쇄 카운터를 초기화한다."""
+        author = message.get("author") or {}
+        if not author.get("bot") and not message.get("webhook_id"):
+            self._bot_chain.pop(str(message.get("channel_id") or ""), None)
+
+    def _enqueue(self, message: dict) -> None:
+        """중복을 거르고 상한 있는 큐에 넣는다. 가득 차면 버리고 로그를 남긴다."""
+        self._note_message(message)
+        message_id = str(message.get("id") or "")
+        if message_id and message_id in self._seen_message_ids:
+            return
+        try:
+            self._queue.put_nowait(message)
+        except queue.Full:
+            log_line(
+                f"[{self.profile_name}] queue full, dropping msg={message_id}",
+                stream=sys.stderr,
+            )
+
+    # -- 메시지 처리 -------------------------------------------------------
+
+    def handle_message(self, message: dict) -> bool:
+        """MESSAGE_CREATE 하나를 처리한다. 답장을 보냈으면 True."""
+        message_id = str(message.get("id") or "")
+        channel_id = str(message.get("channel_id") or "")
+        author = message.get("author") or {}
+        author_id = str(author.get("id") or "")
+        if message_id and message_id in self._seen_message_ids:
+            return False
+        if message_id:
+            self._seen_message_ids[message_id] = None
+            while len(self._seen_message_ids) > 1000:
+                self._seen_message_ids.pop(next(iter(self._seen_message_ids)))
+
+        timestamp = str(message.get("timestamp") or "")
+        if timestamp:
+            try:
+                from datetime import datetime, timezone
+
+                sent_at = datetime.fromisoformat(timestamp.replace("Z", "+00:00"))
+                age = (datetime.now(timezone.utc) - sent_at).total_seconds()
+                if age > 600:
+                    log_line(
+                        f"[{self.profile_name}] skip stale msg={message_id} age={int(age)}s"
+                    )
+                    return False
+            except ValueError:
+                pass
+        self._note_message(message)
+        handle, reason = should_handle(message, my_id=self.my_id, config=self.config)
+        if not handle:
+            if reason.startswith("reject_"):
+                log_line(
+                    f"[{self.profile_name}] {reason} author={author_id} "
+                    f"guild={message.get('guild_id') or '-'} channel={channel_id}"
+                )
+            return False
+        if not channel_id:
+            return False
+        is_bot_author = bool(author.get("bot")) or bool(message.get("webhook_id"))
+        if is_bot_author:
+            chain = self._bot_chain.get(channel_id, 0)
+            if chain >= self.config.bot_chain_limit:
+                log_line(
+                    f"[{self.profile_name}] bot chain limit reached channel={channel_id} "
+                    f"limit={self.config.bot_chain_limit}"
+                )
+                return False
+            self._bot_chain[channel_id] = chain + 1
+
+        prompt_text = build_prompt(message, my_id=self.my_id)
+        model, prompt = parse_prompt(
+            prompt_text,
+            default_model=self.default_model,
+            allow_slash_model=self.allow_slash_model,
+        )
+        if not prompt:
+            log_line(
+                f"[{self.profile_name}] empty content msg={message_id} reason={reason}; "
+                "reply with mention ping, or enable respond_to_all_channel_messages "
+                "with MESSAGE_CONTENT in the Developer Portal"
+            )
+            return False
+
+        log_line(
+            f"[{self.profile_name}] handling msg={message_id} author={author_id} "
+            f"reason={reason} model={model}"
+        )
+        typing_stop = threading.Event()
+        typing_thread = threading.Thread(
+            target=self._typing_loop, args=(channel_id, typing_stop), daemon=True
+        )
+        typing_thread.start()
+        try:
+            reply_text = self.relay.call(model, prompt)
+        except Exception as exc:  # Relay 실패는 채널에 짧게 알리고 로그에 남긴다
+            log_line(
+                f"[{self.profile_name}] relay error msg={message_id} "
+                f"{type(exc).__name__}: {exc}",
+                stream=sys.stderr,
+            )
+            reply_text = f"[{self.profile_name}] relay error: {type(exc).__name__}"
+        finally:
+            typing_stop.set()
+
+        cleaned, attachment, attach_error = extract_attachment(
+            reply_text, self.config.attachment_root, self.config.max_attachment_bytes
+        )
+        if attach_error:
+            log_line(f"[{self.profile_name}] attachment skipped: {attach_error}")
+            cleaned = (cleaned + f"\n(attachment skipped: {attach_error})").strip()
+        try:
+            self.rest.send_message(
+                channel_id,
+                cleaned,
+                reply_to=message_id or None,
+                attachment_path=attachment,
+                reply_ping=not is_bot_author,
+            )
+        except Exception as exc:
+            # 전송 실패는 본 것으로 치지 않아 resume 재전송 때 다시 시도할 수 있게 한다
+            self._seen_message_ids.pop(message_id, None)
+            log_line(
+                f"[{self.profile_name}] send error msg={message_id} "
+                f"{type(exc).__name__}: {exc}",
+                stream=sys.stderr,
+            )
+            return False
+        return True
+
+    def _typing_loop(self, channel_id: str, stop: threading.Event) -> None:
+        while not stop.is_set():
+            try:
+                self.rest.send_typing(channel_id)
+            except Exception:
+                pass  # 타이핑 표시는 실패해도 답장 자체를 막지 않는다
+            stop.wait(8)
+
+    def _worker_loop(self) -> None:
+        while not self._stop.is_set():
+            try:
+                message = self._queue.get(timeout=1)
+            except queue.Empty:
+                continue
+            try:
+                self.handle_message(message)
+            except Exception as exc:
+                log_line(
+                    f"[{self.profile_name}] worker error {type(exc).__name__}: {exc}",
+                    stream=sys.stderr,
+                )
+
+    # -- Gateway 연결 ------------------------------------------------------
+
+    def _resolve_gateway_url(self) -> str:
+        if self._gateway_url:
+            base = self._gateway_url
+        else:
+            data = self.rest.get_gateway_bot()
+            base = str(data.get("url") or "")
+            if not base:
+                raise ValueError("GET /gateway/bot returned no url")
+            self._gateway_url = base
+        separator = "&" if "?" in base else "?"
+        if "v=" in base:
+            return base
+        return f"{base}{separator}v=10&encoding=json"
+
+    def _identify_payload(self) -> dict:
+        return {
+            "op": 2,
+            "d": {
+                "token": self.discord_token,
+                "intents": self.config.intents,
+                "properties": {
+                    "os": sys.platform,
+                    "browser": "silent_sdk-discord",
+                    "device": "silent_sdk-discord",
+                },
+            },
+        }
+
+    def _resume_payload(self) -> dict:
+        return {
+            "op": 6,
+            "d": {
+                "token": self.discord_token,
+                "session_id": self._session_id,
+                "seq": self._seq,
+            },
+        }
+
+    def run_forever(self) -> int:
+        """Gateway에 붙어 재연결하며 돈다. 치명적 종료 코드면 1을 반환한다."""
+        worker = threading.Thread(
+            target=self._worker_loop, name=f"{self.profile_name}-worker", daemon=True
+        )
+        worker.start()
+        backoff = 1.0
+        while not self._stop.is_set():
+            try:
+                ready = self._run_connection()
+                if ready:
+                    backoff = 1.0
+            except GatewayClosed as exc:
+                log_line(
+                    f"[{self.profile_name}] gateway closed code={exc.code} {exc.reason}",
+                    stream=sys.stderr,
+                )
+                if exc.code in FATAL_CLOSE_CODES:
+                    log_line(
+                        f"[{self.profile_name}] fatal close code {exc.code}; "
+                        "check token and Developer Portal intents, not retrying",
+                        stream=sys.stderr,
+                    )
+                    self._stop.set()
+                    return 1
+                if exc.code in (1000, 1001):
+                    self._session_id = ""
+                    self._resume_url = ""
+                    self._seq = None
+            except Exception as exc:  # 예상 밖 예외에도 프로필이 조용히 죽지 않게 재연결한다
+                log_line(
+                    f"[{self.profile_name}] gateway error {type(exc).__name__}: {exc}",
+                    stream=sys.stderr,
+                )
+            if self._stop.is_set():
+                break
+            wait = min(backoff, 60.0) * random.uniform(0.5, 1.0)
+            log_line(f"[{self.profile_name}] reconnecting in {wait:.1f}s")
+            self._sleep(wait)
+            backoff = min(backoff * 2, 60.0)
+        return 0
+
+    def _run_connection(self) -> bool:
+        """연결 하나를 끝까지 처리한다. READY·RESUMED를 봤으면 True."""
+        resume = bool(self._session_id and self._resume_url)
+        if resume:
+            base = self._resume_url
+            separator = "&" if "?" in base else "?"
+            url = base if "v=" in base else f"{base}{separator}v=10&encoding=json"
+        else:
+            url = self._resolve_gateway_url()
+        conn = WebSocketConnection.connect(url)
+        self._conn = conn
+        conn.set_timeout(30)  # Hello가 오지 않으면 매달리지 않고 재연결한다
+        heartbeat_stop = threading.Event()
+        ack_state = {"acked": True}
+        saw_ready = False
+        try:
+            hello = conn.recv_json()
+            if hello.get("op") != 10:
+                raise GatewayClosed(None, f"expected Hello, got op={hello.get('op')}")
+            interval_ms = int((hello.get("d") or {}).get("heartbeat_interval") or 41250)
+            heartbeat = threading.Thread(
+                target=self._heartbeat_loop,
+                args=(conn, interval_ms, heartbeat_stop, ack_state),
+                daemon=True,
+            )
+            heartbeat.start()
+            conn.set_timeout(60)  # READY·RESUMED까지 마감 시간을 둔다
+            conn.send_json(self._resume_payload() if resume else self._identify_payload())
+            log_line(
+                f"[{self.profile_name}] gateway {'resume' if resume else 'identify'} "
+                f"intents={self.config.intents}"
+            )
+            while not self._stop.is_set():
+                payload = conn.recv_json()
+                if not isinstance(payload, dict):
+                    raise GatewayClosed(None, "gateway payload is not an object")
+                op = payload.get("op")
+                if payload.get("s") is not None:
+                    self._seq = int(payload["s"])
+                if op == 11:  # Heartbeat ACK
+                    ack_state["acked"] = True
+                    continue
+                if op == 1:  # 서버가 하트비트를 요청함
+                    conn.send_json({"op": 1, "d": self._seq})
+                    continue
+                if op == 7:  # Reconnect: resume으로 다시 붙는다
+                    raise GatewayClosed(4000, "reconnect requested")
+                if op == 9:  # Invalid Session
+                    if payload.get("d"):
+                        raise GatewayClosed(4000, "invalid session, resumable")
+                    self._session_id = ""
+                    self._resume_url = ""
+                    self._seq = None
+                    self._sleep(random.uniform(1, 5))
+                    raise GatewayClosed(4000, "invalid session, re-identify")
+                if op != 0:
+                    continue
+                event = payload.get("t")
+                data = payload.get("d") or {}
+                if event == "READY":
+                    saw_ready = True
+                    conn.set_timeout(None)
+                    user = data.get("user") or {}
+                    self.my_id = str(user.get("id") or "")
+                    self.my_username = str(user.get("username") or "")
+                    self._session_id = str(data.get("session_id") or "")
+                    self._resume_url = str(data.get("resume_gateway_url") or "")
+                    log_line(
+                        f"[{self.profile_name}] ready user={self.my_username} "
+                        f"id={self.my_id} guilds={len(data.get('guilds') or [])}"
+                    )
+                elif event == "RESUMED":
+                    saw_ready = True
+                    conn.set_timeout(None)
+                    log_line(f"[{self.profile_name}] resumed")
+                elif event == "MESSAGE_CREATE":
+                    self._enqueue(data)
+            return saw_ready
+        finally:
+            heartbeat_stop.set()
+            conn.close()
+            if self._conn is conn:
+                self._conn = None
+
+    def _heartbeat_loop(self, conn, interval_ms, stop, ack_state) -> None:
+        interval = max(interval_ms, 1000) / 1000.0
+        if stop.wait(interval * random.uniform(0, 1)):
+            return
+        while not stop.is_set():
+            if not ack_state["acked"]:
+                log_line(
+                    f"[{self.profile_name}] heartbeat ACK missing, closing to resume",
+                    stream=sys.stderr,
+                )
+                conn.close()
+                return
+            ack_state["acked"] = False
+            try:
+                conn.send_json({"op": 1, "d": self._seq})
+            except OSError:
+                conn.close()  # 수신 스레드를 깨워 재연결하게 한다
+                return
+            if stop.wait(interval):
+                return
+
+
+# ---------------------------------------------------------------------------
+# 실행 진입점
+# ---------------------------------------------------------------------------
+
+
+def load_bridges(
+    config: DiscordConfig, relay_token: str, profile_name: str = "all"
+) -> tuple[list[tuple[str, DiscordProfileBridge]], list[str]]:
+    """토큰 있는 프로필 전부로 브리지를 만든다. 토큰 없는 프로필은 건너뛴다."""
+    names = list(config.profiles) if profile_name == "all" else [profile_name]
+    bridges: list[tuple[str, DiscordProfileBridge]] = []
+    skipped: list[str] = []
+    for name in names:
+        if name not in config.profiles:
+            raise ValueError(f"Unknown profile: {name}")
+        prof = config.profiles[name]
+        try:
+            token = profile_token(prof, default_env=f"DISCORD_{name.upper()}_TOKEN")
+        except ValueError:
+            if profile_name != "all":
+                raise
+            skipped.append(name)
+            continue
+        bridges.append(
+            (
+                name,
+                DiscordProfileBridge(
+                    profile_name=name,
+                    profile_cfg=prof,
+                    config=config,
+                    discord_token=token,
+                    relay_token=relay_token,
+                ),
+            )
+        )
+    return bridges, skipped
+
+
+def check_config(config_path: str | Path) -> int:
+    """설정을 검증하고 프로필·토큰 유무·인텐트·권한을 출력한다."""
+    raw = json.loads(Path(config_path).read_text(encoding="utf-8-sig"))
+    errors, warnings = validate_config(raw)
+    log_line(f"config={config_path}")
+    for warning in warnings:
+        log_line(f"warning: {warning}", stream=sys.stderr)
+    if errors:
+        for error in errors:
+            log_line(f"error: {error}", stream=sys.stderr)
+        return 1
+    config = DiscordConfig(raw)
+    log_line(f"relay_url={config.relay_url} api_base={config.api_base}")
+    log_line(
+        f"intents={config.intents} respond_to_all={config.respond_to_all_channel_messages} "
+        f"invite_permissions={INVITE_PERMISSIONS}"
+    )
+    log_line(
+        f"allowed_users={len(config.allowed_user_ids)} "
+        f"allowed_guilds={len(config.allowed_guild_ids)} "
+        f"allowed_bots={len(config.allowed_bot_ids)} "
+        f"allowed_channels={len(config.allowed_channel_ids)} "
+        f"bot_chain_limit={config.bot_chain_limit}"
+    )
+    for name, prof in config.profiles.items():
+        token_env = str(prof.get("token_env") or f"DISCORD_{name.upper()}_TOKEN")
+        present = bool(os.environ.get(token_env, "").strip())
+        app_id = str(prof.get("application_id") or "").strip()
+        log_line(
+            f"profile={name} model={prof.get('default_model')} token_env={token_env} "
+            f"token_present={present} application_id={app_id or '-'}"
+        )
+    log_line("config ok")
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="Discord <-> OpenAgentRelay bridge")
+    parser.add_argument(
+        "--profile",
+        default="all",
+        help="Profile name from config JSON, or 'all' for every profile with a token (default)",
+    )
+    parser.add_argument("--config", default="config.json", help="Path to config JSON")
+    parser.add_argument(
+        "--check-config", action="store_true", help="Validate config and exit"
+    )
+    parser.add_argument(
+        "--log-file",
+        default="",
+        help="Append log lines to this file as well (for scheduled-task runs)",
+    )
+    parser.add_argument(
+        "--invite-url",
+        metavar="APPLICATION_ID",
+        help="Print the least-privilege bot invite URL for an application ID and exit",
+    )
+    args = parser.parse_args(argv)
+
+    if args.invite_url:
+        try:
+            print(invite_url(args.invite_url))
+        except ValueError as exc:
+            log_line(str(exc), stream=sys.stderr)
+            return 1
+        return 0
+    if args.check_config:
+        return check_config(args.config)
+
+    config = load_config(args.config)
+    relay_token = relay_token_from_config(config.raw)
+    bridges, skipped = load_bridges(config, relay_token, args.profile)
+    if skipped:
+        log_line(f"skipped profiles without token: {', '.join(skipped)}")
+    if not bridges:
+        log_line("no profile has a token; nothing to run", stream=sys.stderr)
+        return 1
+    if not config.allowed_user_ids and not config.allowed_bot_ids:
+        log_line(
+            "warning: allowed_user_ids and allowed_bot_ids are empty; "
+            "nobody will be answered, rejected sender IDs are logged",
+            stream=sys.stderr,
+        )
+
+    if args.log_file:
+        set_log_file(args.log_file)
+    names = ", ".join(name for name, _ in bridges)
+    log_line(f"running profiles={names} intents={config.intents}")
+    results: dict[str, int] = {}
+
+    def run_profile(name: str, bridge: DiscordProfileBridge) -> None:
+        results[name] = bridge.run_forever()
+        if results[name] != 0:
+            # 한 프로필이 치명적으로 죽으면 프로세스를 끝내 예약 작업 재시작이 걸리게 한다
+            log_line(f"[{name}] fatal exit, stopping other profiles", stream=sys.stderr)
+            for _, other in bridges:
+                other.stop()
+
+    threads = [
+        threading.Thread(target=run_profile, args=(name, bridge), name=name, daemon=True)
+        for name, bridge in bridges
+    ]
+    for thread in threads:
+        thread.start()
+    try:
+        for thread in threads:
+            thread.join()
+    except KeyboardInterrupt:
+        log_line("stopping")
+        for _, bridge in bridges:
+            bridge.stop()
+    return 1 if any(code != 0 for code in results.values()) else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

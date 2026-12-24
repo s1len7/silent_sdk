@@ -1,0 +1,112 @@
+{
+  "discord_api_base": "https://discord.com/api/v10",
+  "gateway_url": "",
+  "relay_url": "http://localhost:14674",
+  "relay_token_env": "RELAY_TOKEN",
+  "allowed_user_ids": [],
+  "allowed_guild_ids": [],
+  "allowed_bot_ids": [],
+  "allowed_channel_ids": [],
+  "bot_chain_limit": 6,
+  "respond_to_all_channel_messages": false,
+  "attachment_root": "",
+  "max_attachment_bytes": 10485760,
+  "profiles": {
+    "relay": {
+      "token_env": "DISCORD_RELAY_TOKEN",
+      "default_model": "cline",
+      "allow_slash_model": true,
+      "application_id": ""
+    },
+    "cline": {
+      "token_env": "DISCORD_CLINE_TOKEN",
+      "default_model": "cline",
+      "allow_slash_model": false,
+      "application_id": ""
+    },
+    "junie": {
+      "token_env": "DISCORD_JUNIE_TOKEN",
+      "default_model": "junie",
+      "allow_slash_model": false,
+      "application_id": ""
+    },
+    "kilo": {
+      "token_env": "DISCORD_KILO_TOKEN",
+      "default_model": "kilo",
+      "allow_slash_model": false,
+      "application_id": ""
+    },
+    "hermes": {
+      "token_env": "DISCORD_HERMES_TOKEN",
+      "default_model": "hermes",
+      "allow_slash_model": false,
+      "application_id": ""
+    },
+    "freebuff": {
+      "token_env": "DISCORD_FREEBUFF_TOKEN",
+      "default_model": "freebuff",
+      "allow_slash_model": false,
+      "application_id": ""
+    },
+    "devin": {
+      "token_env": "DISCORD_DEVIN_TOKEN",
+      "default_model": "devin",
+      "allow_slash_model": false,
+      "application_id": ""
+    },
+    "duckchat": {
+      "token_env": "DISCORD_DUCKCHAT_TOKEN",
+      "default_model": "duckchat",
+      "allow_slash_model": false,
+      "application_id": ""
+    },
+    "antigravity": {
+      "token_env": "DISCORD_ANTIGRAVITY_TOKEN",
+      "default_model": "antigravity",
+      "allow_slash_model": false,
+      "application_id": ""
+    },
+    "gemini": {
+      "token_env": "DISCORD_GEMINI_TOKEN",
+      "default_model": "gemini",
+      "allow_slash_model": false,
+      "application_id": ""
+    },
+    "claude": {
+      "token_env": "DISCORD_CLAUDE_TOKEN",
+      "default_model": "claude",
+      "allow_slash_model": false,
+      "application_id": ""
+    },
+    "opencode": {
+      "token_env": "DISCORD_OPENCODE_TOKEN",
+      "default_model": "opencode",
+      "allow_slash_model": false,
+      "application_id": ""
+    },
+    "codex": {
+      "token_env": "DISCORD_CODEX_TOKEN",
+      "default_model": "codex",
+      "allow_slash_model": false,
+      "application_id": ""
+    },
+    "kiro": {
+      "token_env": "DISCORD_KIRO_TOKEN",
+      "default_model": "kiro",
+      "allow_slash_model": false,
+      "application_id": ""
+    },
+    "grok": {
+      "token_env": "DISCORD_GROK_TOKEN",
+      "default_model": "grok",
+      "allow_slash_model": false,
+      "application_id": ""
+    },
+    "pickle": {
+      "token_env": "DISCORD_PICKLE_TOKEN",
+      "default_model": "pickle",
+      "allow_slash_model": false,
+      "application_id": ""
+    }
+  }
+}

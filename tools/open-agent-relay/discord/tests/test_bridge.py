@@ -1,0 +1,654 @@
+import base64
+import hashlib
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import json
+import os
+import pathlib
+import socket
+import struct
+import sys
+import tempfile
+import threading
+import time
+import unittest
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from bridge import (  # noqa: E402
+    DiscordConfig,
+    check_config,
+    DiscordProfileBridge,
+    DiscordRestClient,
+    WebSocketConnection,
+    build_prompt,
+    encode_frame,
+    extract_attachment,
+    gateway_intents,
+    invite_url,
+    load_bridges,
+    log_line,
+    set_log_file,
+    should_handle,
+    validate_config,
+)
+sys.path.insert(0, str(ROOT.parent / "common"))
+from relay_client import parse_prompt, split_text  # noqa: E402
+
+
+MY_ID = "111111111111111111"
+USER_ID = "222222222222222222"
+BOT_ID = "333333333333333333"
+GUILD_ID = "444444444444444444"
+
+
+def make_config(**overrides):
+    raw = {
+        "relay_url": "http://127.0.0.1:9",
+        "allowed_user_ids": [USER_ID],
+        "allowed_guild_ids": [GUILD_ID],
+        "allowed_bot_ids": [BOT_ID],
+        "profiles": {
+            "hermes": {"token_env": "TEST_DISCORD_HERMES_TOKEN", "default_model": "hermes"}
+        },
+    }
+    raw.update(overrides)
+    return DiscordConfig(raw)
+
+
+def make_message(**overrides):
+    message = {
+        "id": "555555555555555555",
+        "channel_id": "666666666666666666",
+        "guild_id": GUILD_ID,
+        "type": 0,
+        "content": f"<@{MY_ID}> 안녕",
+        "author": {"id": USER_ID, "username": "silent", "bot": False},
+        "mentions": [{"id": MY_ID}],
+        "attachments": [],
+    }
+    message.update(overrides)
+    return message
+
+
+class TestPureHelpers(unittest.TestCase):
+    def test_intents_without_and_with_message_content(self):
+        self.assertEqual(gateway_intents(False), 4609)
+        self.assertEqual(gateway_intents(True), 4609 + 32768)
+
+    def test_invite_url_least_privilege(self):
+        url = invite_url("123456789012345678")
+        self.assertIn("client_id=123456789012345678", url)
+        self.assertIn("scope=bot", url)
+        self.assertIn("permissions=274878008320", url)
+        self.assertNotIn("administrator", url.lower())
+        with self.assertRaises(ValueError):
+            invite_url("not-a-number")
+
+    def test_split_text_limit_and_words(self):
+        chunks = split_text("가" * 4500, 2000)
+        self.assertTrue(all(len(c) <= 2000 for c in chunks))
+        self.assertEqual("".join(chunks), "가" * 4500)
+        code = "```python\n" + "x = 1\n" * 800 + "```"
+        chunks = split_text(code, 2000)
+        self.assertTrue(all(len(c) <= 2000 for c in chunks))
+        self.assertTrue(all(c.count("```") % 2 == 0 for c in chunks))
+        chunks = split_text(("word " * 600).strip(), 2000)
+        self.assertTrue(all(len(c) <= 2000 for c in chunks))
+        self.assertEqual(split_text("", 2000), [])
+        self.assertEqual(split_text("짧음", 2000), ["짧음"])
+
+    def test_parse_prompt_slash_model(self):
+        self.assertEqual(
+            parse_prompt("/junie 안녕", default_model="cline", allow_slash_model=True),
+            ("junie", "안녕"),
+        )
+        self.assertEqual(
+            parse_prompt("/junie 안녕", default_model="hermes", allow_slash_model=False),
+            ("hermes", "/junie 안녕"),
+        )
+
+    def test_validate_config_errors_and_warnings(self):
+        errors, warnings = validate_config({"profiles": {}})
+        self.assertTrue(errors)
+        errors, warnings = validate_config(
+            {
+                "profiles": {"hermes": {"default_model": "hermes"}},
+                "allowed_user_ids": ["abc"],
+            }
+        )
+        self.assertTrue(any("allowed_user_ids" in e for e in errors))
+        self.assertTrue(any("allowed_guild_ids is empty" in w for w in warnings))
+
+    def test_build_prompt_strips_mention_and_adds_attachments(self):
+        message = make_message(
+            attachments=[
+                {
+                    "filename": "a.png",
+                    "url": "https://cdn.example/a.png",
+                    "size": 123,
+                    "content_type": "image/png",
+                }
+            ]
+        )
+        prompt = build_prompt(message, my_id=MY_ID)
+        self.assertIn("[sender: silent]", prompt)
+        self.assertIn("안녕", prompt)
+        self.assertIn("[attachment: a.png (image/png, 123 bytes)", prompt)
+
+
+class TestShouldHandle(unittest.TestCase):
+    def setUp(self):
+        self.config = make_config()
+
+    def check(self, message, config=None):
+        return should_handle(message, my_id=MY_ID, config=config or self.config)
+
+    def test_mention_dm_and_reply(self):
+        self.assertEqual(self.check(make_message()), (True, "mention"))
+        dm = make_message(guild_id=None, content="안녕", mentions=[])
+        self.assertEqual(self.check(dm), (True, "dm"))
+        reply = make_message(
+            content="이어서",
+            mentions=[],
+            referenced_message={"author": {"id": MY_ID}},
+        )
+        self.assertEqual(self.check(reply), (True, "reply"))
+
+    def test_not_addressed_and_channel_all_option(self):
+        plain = make_message(content="그냥 대화", mentions=[])
+        self.assertEqual(self.check(plain), (False, "skip_not_addressed"))
+        config = make_config(respond_to_all_channel_messages=True)
+        self.assertEqual(self.check(plain, config), (True, "channel_all"))
+
+    def test_allowlist_rejects(self):
+        stranger = make_message(author={"id": "999999999999999999", "bot": False})
+        self.assertEqual(self.check(stranger), (False, "reject_user_not_allowed"))
+        other_guild = make_message(guild_id="888888888888888888")
+        self.assertEqual(self.check(other_guild), (False, "reject_guild_not_allowed"))
+        empty = make_config(allowed_user_ids=[], allowed_guild_ids=[])
+        self.assertEqual(self.check(make_message(), empty), (False, "reject_user_not_allowed"))
+
+    def test_bot_echo_rules(self):
+        bot_plain = make_message(
+            content="봇 대화",
+            mentions=[],
+            author={"id": BOT_ID, "bot": True},
+        )
+        self.assertEqual(self.check(bot_plain), (False, "skip_bot_no_mention"))
+        bot_mention = make_message(author={"id": BOT_ID, "bot": True})
+        self.assertEqual(self.check(bot_mention), (True, "mention"))
+        unknown_bot = make_message(author={"id": "777777777777777777", "bot": True})
+        self.assertEqual(self.check(unknown_bot), (False, "reject_bot_not_allowed"))
+        own = make_message(author={"id": MY_ID, "bot": True})
+        self.assertEqual(self.check(own), (False, "skip_self"))
+
+
+class FakeRelay:
+    def __init__(self, reply="답장"):
+        self.reply = reply
+        self.calls = []
+
+    def call(self, model, prompt):
+        self.calls.append((model, prompt))
+        return self.reply
+
+
+class FakeRest:
+    def __init__(self):
+        self.sent = []
+        self.typing = []
+
+    def send_typing(self, channel_id):
+        self.typing.append(channel_id)
+
+    def send_message(
+        self, channel_id, content, *, reply_to=None, attachment_path=None, reply_ping=True
+    ):
+        self.sent.append((channel_id, content, reply_to, attachment_path))
+        return [{"id": "sent-1"}]
+
+
+class TestHandleMessage(unittest.TestCase):
+    def make_bridge(self, config=None, reply="답장"):
+        rest = FakeRest()
+        relay = FakeRelay(reply)
+        bridge = DiscordProfileBridge(
+            profile_name="hermes",
+            profile_cfg={"default_model": "hermes", "allow_slash_model": False},
+            config=config or make_config(),
+            discord_token="test-token",
+            relay_token="relay-token",
+            rest=rest,
+            relay=relay,
+            sleep=lambda seconds: None,
+        )
+        bridge.my_id = MY_ID
+        return bridge, rest, relay
+
+    def test_mention_round_trip_and_dedup(self):
+        bridge, rest, relay = self.make_bridge()
+        self.assertTrue(bridge.handle_message(make_message()))
+        self.assertEqual(relay.calls[0][0], "hermes")
+        self.assertIn("안녕", relay.calls[0][1])
+        self.assertEqual(rest.sent[0][1], "답장")
+        self.assertEqual(rest.sent[0][2], "555555555555555555")
+        self.assertFalse(bridge.handle_message(make_message()))
+        self.assertEqual(len(relay.calls), 1)
+
+    def test_rejected_sender_never_calls_relay(self):
+        bridge, rest, relay = self.make_bridge()
+        message = make_message(author={"id": "999999999999999999", "bot": False})
+        self.assertFalse(bridge.handle_message(message))
+        self.assertEqual(relay.calls, [])
+        self.assertEqual(rest.sent, [])
+
+    def test_attachment_marker_inside_root(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            outbox = pathlib.Path(tmp)
+            (outbox / "report.txt").write_text("hello", encoding="utf-8")
+            config = make_config(attachment_root=str(outbox))
+            bridge, rest, relay = self.make_bridge(
+                config=config, reply="파일입니다\n[[attach: report.txt]]"
+            )
+            self.assertTrue(bridge.handle_message(make_message()))
+            self.assertEqual(rest.sent[0][1], "파일입니다")
+            self.assertEqual(rest.sent[0][3].name, "report.txt")
+
+    def test_attachment_outside_root_and_denied_name(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            cleaned, path, error = extract_attachment(
+                "x\n[[attach: ../secret.txt]]", tmp, 1024
+            )
+            self.assertIsNone(path)
+            self.assertIn("outside", error)
+            pathlib.Path(tmp, "config.json").write_text("{}", encoding="utf-8")
+            cleaned, path, error = extract_attachment(
+                "x\n[[attach: config.json]]", tmp, 1024
+            )
+            self.assertIsNone(path)
+            self.assertIn("denied", error)
+            cleaned, path, error = extract_attachment("x\n[[attach: a.txt]]", "", 1024)
+            self.assertIsNone(path)
+            self.assertIn("not configured", error)
+
+
+class TestRestClient(unittest.TestCase):
+    def setUp(self):
+        self.requests = []
+        self.fail_first_with_429 = False
+        parent = self
+
+        class Handler(BaseHTTPRequestHandler):
+            def log_message(self, *args):
+                return
+
+            def do_POST(self):
+                length = int(self.headers.get("Content-Length", "0"))
+                body = self.rfile.read(length) if length else b""
+                parent.requests.append((self.path, self.headers.get("Content-Type"), body))
+                if parent.fail_first_with_429 and len(parent.requests) == 1:
+                    payload = json.dumps(
+                        {"message": "rate limited", "retry_after": 0.25, "global": False}
+                    ).encode()
+                    self.send_response(429)
+                    self.send_header("Content-Type", "application/json")
+                    self.send_header("Content-Length", str(len(payload)))
+                    self.end_headers()
+                    self.wfile.write(payload)
+                    return
+                payload = json.dumps({"id": f"m{len(parent.requests)}"}).encode()
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(payload)))
+                self.end_headers()
+                self.wfile.write(payload)
+
+        self.server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+        self.base = f"http://127.0.0.1:{self.server.server_address[1]}"
+
+    def tearDown(self):
+        self.server.shutdown()
+        self.server.server_close()
+
+    def test_send_message_chunks_reply_reference_and_mentions(self):
+        client = DiscordRestClient("tok", api_base=self.base, sleep=lambda s: None)
+        sent = client.send_message("123", "가" * 4500, reply_to="999")
+        self.assertEqual(len(sent), 3)
+        bodies = [json.loads(body) for _path, _ctype, body in self.requests]
+        self.assertTrue(all(len(b["content"]) <= 2000 for b in bodies))
+        self.assertEqual(bodies[0]["message_reference"]["message_id"], "999")
+        self.assertNotIn("message_reference", bodies[1])
+        self.assertEqual(
+            bodies[0]["allowed_mentions"], {"parse": ["users"], "replied_user": True}
+        )
+        self.assertTrue(bodies[0]["enforce_nonce"])
+        self.assertTrue(bodies[0]["nonce"])
+
+    def test_429_waits_retry_after_then_retries(self):
+        self.fail_first_with_429 = True
+        waits = []
+        client = DiscordRestClient("tok", api_base=self.base, sleep=waits.append)
+        client.send_message("123", "안녕")
+        self.assertEqual(waits, [0.25])
+        self.assertEqual(len(self.requests), 2)
+
+    def test_send_with_attachment_multipart(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = pathlib.Path(tmp) / "note.txt"
+            path.write_text("file-body", encoding="utf-8")
+            client = DiscordRestClient("tok", api_base=self.base, sleep=lambda s: None)
+            client.send_message("123", "첨부", reply_to="999", attachment_path=path)
+        _path, content_type, body = self.requests[0]
+        self.assertTrue(content_type.startswith("multipart/form-data; boundary="))
+        self.assertIn(b'name="payload_json"', body)
+        self.assertIn(b'filename="note.txt"', body)
+        self.assertIn(b"file-body", body)
+
+
+class TestFrameCodec(unittest.TestCase):
+    def pair(self):
+        left, right = socket.socketpair()
+        return (
+            WebSocketConnection(left, left.makefile("rb")),
+            WebSocketConnection(right, right.makefile("rb")),
+        )
+
+    def test_json_round_trip_masked(self):
+        left, right = self.pair()
+        left.send_json({"op": 1, "d": 42})
+        self.assertEqual(right.recv_json(), {"op": 1, "d": 42})
+        left.close()
+        right.close()
+
+    def test_large_frame_round_trip(self):
+        left, right = self.pair()
+        payload = {"op": 0, "d": {"text": "가" * 30000}}
+        thread = threading.Thread(target=left.send_json, args=(payload,), daemon=True)
+        thread.start()
+        self.assertEqual(right.recv_json(), payload)
+        thread.join(timeout=5)
+        left.close()
+        right.close()
+
+    def test_fragmented_frame_and_ping_pong(self):
+        left, right = self.pair()
+        data = json.dumps({"op": 0, "d": "hello"}).encode()
+        # fin=0 text 프레임 + fin=1 continuation 프레임을 직접 만든다
+        def frame(fin, opcode, payload):
+            mask = b"\x01\x02\x03\x04"
+            header = bytes([(0x80 if fin else 0) | opcode, 0x80 | len(payload)]) + mask
+            return header + bytes(b ^ mask[i % 4] for i, b in enumerate(payload))
+
+        left._sock.sendall(frame(False, 0x1, data[:5]))
+        left._sock.sendall(encode_frame(0x9, b"ping"))
+        left._sock.sendall(frame(True, 0x0, data[5:]))
+        self.assertEqual(right.recv_json(), {"op": 0, "d": "hello"})
+        # ping에 대한 pong이 돌아온다
+        first, second = left._read_exact(2)
+        self.assertEqual(first & 0x0F, 0xA)
+        mask = left._read_exact(4) if second & 0x80 else None
+        payload = left._read_exact(second & 0x7F)
+        if mask:
+            payload = bytes(b ^ mask[i % 4] for i, b in enumerate(payload))
+        self.assertEqual(payload, b"ping")
+        left.close()
+        right.close()
+
+
+def server_send_frame(conn, opcode, payload):
+    header = bytearray([0x80 | opcode])
+    if len(payload) < 126:
+        header.append(len(payload))
+    elif len(payload) <= 0xFFFF:
+        header.append(126)
+        header += struct.pack("!H", len(payload))
+    else:
+        header.append(127)
+        header += struct.pack("!Q", len(payload))
+    conn.sendall(bytes(header) + payload)
+
+
+def server_read_frame(buffered):
+    first, second = buffered.read(2)
+    opcode = first & 0x0F
+    length = second & 0x7F
+    if length == 126:
+        length = struct.unpack("!H", buffered.read(2))[0]
+    elif length == 127:
+        length = struct.unpack("!Q", buffered.read(8))[0]
+    mask = buffered.read(4) if second & 0x80 else None
+    payload = buffered.read(length) if length else b""
+    if mask:
+        payload = bytes(b ^ mask[i % 4] for i, b in enumerate(payload))
+    return opcode, payload
+
+
+def server_handshake(conn):
+    buffered = conn.makefile("rb")
+    key = ""
+    while True:
+        line = buffered.readline(8192).decode("iso-8859-1")
+        if line in ("\r\n", "\n", ""):
+            break
+        if line.lower().startswith("sec-websocket-key:"):
+            key = line.split(":", 1)[1].strip()
+    accept = base64.b64encode(
+        hashlib.sha1((key + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11").encode()).digest()
+    ).decode()
+    conn.sendall(
+        (
+            "HTTP/1.1 101 Switching Protocols\r\n"
+            "Upgrade: websocket\r\n"
+            "Connection: Upgrade\r\n"
+            f"Sec-WebSocket-Accept: {accept}\r\n\r\n"
+        ).encode()
+    )
+    return buffered
+
+
+class TestGatewayMock(unittest.TestCase):
+    def test_identify_ready_message_resume_then_fatal(self):
+        listener = socket.socket()
+        listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        listener.bind(("127.0.0.1", 0))
+        listener.listen(2)
+        port = listener.getsockname()[1]
+        seen = {}
+
+        def serve():
+            # 첫 연결: Hello -> Identify -> Ready + Message -> 종료
+            conn, _ = listener.accept()
+            buffered = server_handshake(conn)
+            server_send_frame(
+                conn, 0x1, json.dumps({"op": 10, "d": {"heartbeat_interval": 60000}}).encode()
+            )
+            _op, payload = server_read_frame(buffered)
+            seen["identify"] = json.loads(payload)
+            ready = {
+                "op": 0,
+                "t": "READY",
+                "s": 1,
+                "d": {
+                    "user": {"id": MY_ID, "username": "hermes-bot"},
+                    "session_id": "session-1",
+                    "resume_gateway_url": f"ws://127.0.0.1:{port}",
+                    "guilds": [{"id": GUILD_ID}],
+                },
+            }
+            server_send_frame(conn, 0x1, json.dumps(ready).encode())
+            message = {"op": 0, "t": "MESSAGE_CREATE", "s": 2, "d": make_message()}
+            server_send_frame(conn, 0x1, json.dumps(message).encode())
+            time.sleep(0.5)
+            conn.shutdown(socket.SHUT_RDWR)
+            buffered.close()
+            conn.close()
+            # 두 번째 연결: resume 확인 뒤 치명적 코드로 닫는다
+            conn, _ = listener.accept()
+            buffered = server_handshake(conn)
+            server_send_frame(
+                conn, 0x1, json.dumps({"op": 10, "d": {"heartbeat_interval": 60000}}).encode()
+            )
+            _op, payload = server_read_frame(buffered)
+            seen["resume"] = json.loads(payload)
+            server_send_frame(conn, 0x8, struct.pack("!H", 4014) + b"disallowed intents")
+            time.sleep(0.2)
+            conn.shutdown(socket.SHUT_RDWR)
+            buffered.close()
+            conn.close()
+            listener.close()
+
+        threading.Thread(target=serve, daemon=True).start()
+        config = make_config(gateway_url=f"ws://127.0.0.1:{port}")
+        rest = FakeRest()
+        relay = FakeRelay("모의 답장")
+        bridge = DiscordProfileBridge(
+            profile_name="hermes",
+            profile_cfg={"default_model": "hermes"},
+            config=config,
+            discord_token="test-token",
+            relay_token="relay-token",
+            rest=rest,
+            relay=relay,
+            sleep=lambda seconds: None,
+        )
+        result = bridge.run_forever()
+        self.assertEqual(result, 1)  # 4014는 재시도 없이 종료
+        self.assertEqual(seen["identify"]["op"], 2)
+        self.assertEqual(seen["identify"]["d"]["intents"], 4609)
+        self.assertEqual(seen["resume"]["op"], 6)
+        self.assertEqual(seen["resume"]["d"]["session_id"], "session-1")
+        self.assertEqual(seen["resume"]["d"]["seq"], 2)
+        self.assertEqual(relay.calls[0][0], "hermes")
+        self.assertIn("안녕", relay.calls[0][1])
+        self.assertEqual(rest.sent[0][1], "모의 답장")
+
+
+class TestLoadBridges(unittest.TestCase):
+    def test_skips_profiles_without_token(self):
+        config = make_config(
+            profiles={
+                "hermes": {"token_env": "TEST_DISCORD_HERMES_TOKEN", "default_model": "hermes"},
+                "cline": {"token_env": "TEST_DISCORD_CLINE_TOKEN", "default_model": "cline"},
+            }
+        )
+        old = {
+            key: os.environ.get(key)
+            for key in ("TEST_DISCORD_HERMES_TOKEN", "TEST_DISCORD_CLINE_TOKEN")
+        }
+        os.environ["TEST_DISCORD_HERMES_TOKEN"] = "h"
+        os.environ.pop("TEST_DISCORD_CLINE_TOKEN", None)
+        try:
+            bridges, skipped = load_bridges(config, "relay-token", "all")
+        finally:
+            for key, value in old.items():
+                if value is None:
+                    os.environ.pop(key, None)
+                else:
+                    os.environ[key] = value
+        self.assertEqual([name for name, _ in bridges], ["hermes"])
+        self.assertEqual(skipped, ["cline"])
+
+
+if __name__ == "__main__":
+    unittest.main()
+
+
+class TestReviewFixes(unittest.TestCase):
+    def test_channel_allowlist_and_content_only_mention(self):
+        config = make_config(allowed_channel_ids=["777777777777777777"])
+        self.assertEqual(
+            should_handle(make_message(), my_id=MY_ID, config=config),
+            (False, "reject_channel_not_allowed"),
+        )
+        content_only = make_message(mentions=[])
+        self.assertEqual(
+            should_handle(content_only, my_id=MY_ID, config=make_config()),
+            (False, "skip_not_addressed"),
+        )
+
+    def test_url_scheme_validation(self):
+        errors, _warnings = validate_config(
+            {
+                "profiles": {"hermes": {"default_model": "hermes"}},
+                "discord_api_base": "http://example.com/api",
+                "gateway_url": "ws://example.com",
+                "relay_url": "http://example.com",
+            }
+        )
+        self.assertEqual(len(errors), 3)
+
+    def test_check_config_broken_profiles_reports_error(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = pathlib.Path(tmp) / "config.json"
+            path.write_text(json.dumps({"profiles": []}), encoding="utf-8")
+            self.assertEqual(check_config(path), 1)
+
+    def test_attachment_denied_name_variants(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            for name in (".env.local", "id_ed25519", "my-secret.txt", "credentials.json"):
+                pathlib.Path(tmp, name).write_text("x", encoding="utf-8")
+                _cleaned, path, error = extract_attachment(
+                    f"x\n[[attach: {name}]]", tmp, 1024
+                )
+                self.assertIsNone(path, name)
+                self.assertIn("denied", error, name)
+
+    def test_bot_chain_limit_and_human_reset(self):
+        config = make_config(bot_chain_limit=2)
+        rest = FakeRest()
+        relay = FakeRelay("답장")
+        bridge = DiscordProfileBridge(
+            profile_name="hermes",
+            profile_cfg={"default_model": "hermes"},
+            config=config,
+            discord_token="test-token",
+            relay_token="relay-token",
+            rest=rest,
+            relay=relay,
+            sleep=lambda seconds: None,
+        )
+        bridge.my_id = MY_ID
+        for index in range(3):
+            message = make_message(
+                id=f"55555555555555555{index}",
+                author={"id": BOT_ID, "bot": True},
+            )
+            result = bridge.handle_message(message)
+            self.assertEqual(result, index < 2)
+        bridge._note_message(make_message())
+        message = make_message(
+            id="555555555555555559", author={"id": BOT_ID, "bot": True}
+        )
+        self.assertTrue(bridge.handle_message(message))
+
+    def test_stale_message_skipped(self):
+        config = make_config()
+        rest = FakeRest()
+        relay = FakeRelay("답장")
+        bridge = DiscordProfileBridge(
+            profile_name="hermes",
+            profile_cfg={"default_model": "hermes"},
+            config=config,
+            discord_token="test-token",
+            relay_token="relay-token",
+            rest=rest,
+            relay=relay,
+            sleep=lambda seconds: None,
+        )
+        bridge.my_id = MY_ID
+        message = make_message(timestamp="2020-01-01T00:00:00.000000+00:00")
+        self.assertFalse(bridge.handle_message(message))
+        self.assertEqual(relay.calls, [])
+
+    def test_log_file_written(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = pathlib.Path(tmp) / "bridge.log"
+            set_log_file(path)
+            try:
+                log_line("hello log file")
+            finally:
+                set_log_file(None)
+            self.assertIn("hello log file", path.read_text(encoding="utf-8"))

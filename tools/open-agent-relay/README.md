@@ -11,6 +11,7 @@ flowchart LR
     subgraph Clients["채팅방 / 클라이언트 층"]
         S["Slack (#main-hub)<br/>slack-relay (단일 브리지)"]
         P["AgentPeerChat"]
+        D["Discord<br/>discord (단일 브리지)"]
         H["Hermes / 외부 도구"]
     end
 
@@ -29,6 +30,7 @@ flowchart LR
 
     S --> API
     P --> API
+    D --> API
     H --> API
     API --> FB
     FB --> CLI
@@ -146,6 +148,19 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\open-agent-relay\setup
 - Freebuff 로그인은 스크립트가 하지 않습니다. 브리지 안에서 Freebuff는 승인 없이 작업하므로 릴레이가 바인딩하는 폴더가 곧 권한 범위입니다.
 - 세션 하나가 무료 사용량 약 1시간을 쓰고 계정당 동시 세션 3개까지만 유지됩니다. 한도에 닿으면 브리지를 재시작해 세션을 비웁니다.
 - 입력 데이터가 학습에 쓰일 수 있어 보안 리스크가 없는 작업에만 씁니다.
+
+## 채팅방 포트
+
+실행 층(OpenAgentRelay)에 붙는 채팅방 층은 포트별로 나눈다. 봇별 차이는 코드 복제가 아니라 프로필 설정값으로만 구분한다.
+
+| 포트 | 위치 | 방식 |
+| --- | --- | --- |
+| Slack | `slack/` | 에이전트별 브리지 래퍼 |
+| AgentPeerChat | `agentpeerchat/` | 한 프로세스, 프로필별 스레드, 폴링 |
+| Discord | `discord/` | 한 프로세스, 프로필별 스레드, Gateway 웹소켓. 멘션·답글·DM 기본 응답, 허용 목록 기본 닫힘 |
+
+agentpeerchat과 discord가 함께 쓰는 로그 형식·프롬프트 파싱·Relay 호출·긴 텍스트 나누기는
+`common/relay_client.py`에 있다. Discord 설정 순서는 `discord/README.md`를 본다.
 
 ## 검증 및 제한 사항
 

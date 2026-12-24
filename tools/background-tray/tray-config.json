@@ -64,6 +64,14 @@
       "source": "tools/open-agent-relay/agentpeerchat"
     },
     {
+      "name": "discord@relay",
+      "process": "python",
+      "match": "discord",
+      "port": 0,
+      "task": "Discord Agent Bridge",
+      "source": "tools/open-agent-relay/discord"
+    },
+    {
       "name": "hermes@slack-relay",
       "process": "node",
       "match": "--profile hermes",
@@ -80,10 +88,6 @@
   ],
   "exemptSources": [],
   "exemptTasks": [
-    {
-      "task": "Discord Agent Bridge",
-      "reason": "discord 브리지 구현 중이라 폴더가 아직 커밋되지 않음. 완료 시 services로 이동"
-    },
     {
       "task": "Background Tray",
       "reason": "트레이 인디케이터 자신"
