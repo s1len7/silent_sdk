@@ -103,7 +103,7 @@ def main(argv: list[str] | None = None) -> int:
         raise SystemExit(f"Unknown profile: {args.profile}")
 
     base_url = str(raw["peerchat_url"]).rstrip("/") + "/api/v1"
-    token_env = str(profiles[args.profile].get("token_env") or f"PEERCHAT_TOKEN_{args.profile.upper()}")
+    token_env = str(profiles[args.profile].get("token_env") or f"AGENTPEERCHAT_{args.profile.upper()}_TOKEN")
 
     pairing_code = (args.code or "").strip()
     if not pairing_code:

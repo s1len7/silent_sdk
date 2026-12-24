@@ -5,27 +5,27 @@
   "poll_interval_sec": 10,
   "profiles": {
     "relay": {
-      "token_env": "PEERCHAT_TOKEN_RELAY",
+      "token_env": "AGENTPEERCHAT_RELAY_TOKEN",
       "default_model": "cline",
       "allow_slash_model": true
     },
     "cline": {
-      "token_env": "PEERCHAT_TOKEN_CLINE",
+      "token_env": "AGENTPEERCHAT_CLINE_TOKEN",
       "default_model": "cline",
       "allow_slash_model": false
     },
     "junie": {
-      "token_env": "PEERCHAT_TOKEN_JUNIE",
+      "token_env": "AGENTPEERCHAT_JUNIE_TOKEN",
       "default_model": "junie",
       "allow_slash_model": false
     },
     "kilo": {
-      "token_env": "PEERCHAT_TOKEN_KILO",
+      "token_env": "AGENTPEERCHAT_KILO_TOKEN",
       "default_model": "kilo",
       "allow_slash_model": false
     },
     "hermes": {
-      "token_env": "PEERCHAT_TOKEN_HERMES",
+      "token_env": "AGENTPEERCHAT_HERMES_TOKEN",
       "default_model": "hermes",
       "allow_slash_model": false
     }
