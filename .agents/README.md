@@ -19,10 +19,10 @@
 | --- | --- | --- | --- |
 | `rules/` | 추적 | Claude Code (`.claude/rules` 정션) | 타 에이전트는 루트 `AGENTS.md` 포인터로 진입 |
 | `skills/` | 추적 | Codex·OpenCode·Kilo·Gemini CLI·Antigravity·Kiro CLI·Junie | Claude Code는 `.claude/skills` 정션, OpenClaw 등은 setup 복사 |
-| `commands/` | 추적 | Claude Code (`.claude/commands` 정션) | 슬래시 커맨드 원본 |
-| `agents/` | 추적 | Claude Code (`.claude/agents` 정션) | 서브에이전트 정의 원본 |
+| `commands/` | 추적 | Claude Code (`.claude/commands` 정션) | 슬래시 커맨드 원본 ([`/audit-docs`](commands/audit-docs.md)) |
+| `agents/` | 추적 | Claude Code (`.claude/agents` 정션) | 서브에이전트 정의 원본 ([`docs-reviewer`](agents/docs-reviewer.md)) |
 | `agent-memory/` | 예약 | Claude Code (`.claude/agent-memory`) | 현재 미사용 |
-| `output-styles/` | 예약 | Claude Code (`.claude/output-styles`) | 현재 미사용 |
+| `output-styles/` | 추적 | Claude Code (`.claude/output-styles`) | 출력 스타일 정의 ([`silent-report`](output-styles/silent-report.md)) |
 | `workflows/` | 예약 | Claude Code (`.claude/workflows`) | 현재 미사용 |
 
 - `.claude/` 정션 연결, 전역(`~/`) 연동, 에이전트별 읽기·복사 방식의 전체 설계는 [AI 에이전트 워크스페이스 문서 구조](../docs/architecture/agent-workspace-structure.md)를 본다.
