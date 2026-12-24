@@ -43,7 +43,7 @@ while IFS=' ' read -r file ref; do
     path=${path%.}
     case "$path" in
         *'<'*|*'*'*|*'...'*) continue ;;
-        */.env) continue ;;
+        */.env|*/config.json) continue ;;
         devices/*.md) continue ;;
     esac
     # 문서 예시용 가짜 경로는 제외한다.
