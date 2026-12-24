@@ -1,4 +1,4 @@
-# Tray indicator for background services started at logon.
+﻿# Tray indicator for background services started at logon.
 # Hybrid: WMI process events update immediately, polling verifies periodically.
 # Watched services and poll interval live in tray-config.json (pollSeconds,
 # 0 disables polling). The config is re-read on every refresh, so adding a
@@ -166,7 +166,7 @@ function Get-ServiceInfo {
         $dot = if ($alive -and $portOk) { [char]0x25CF } elseif ($alive) { [char]0x25D0 } else { [char]0x25CB }
         $detail = if ($alive) {
             $portText = if ($s.Port -gt 0) { if ($portOk) { "$($s.Port) ok" } else { "$($s.Port) no response" } } else { 'process only' }
-            "$portText, up $(Format-Uptime $proc.CreationDate)"
+            if ($proc) { "$portText, up $(Format-Uptime $proc.CreationDate)" } else { $portText }
         } else {
             "stopped since $($lastExit[$s.Name].ToString('HH:mm'))"
         }
