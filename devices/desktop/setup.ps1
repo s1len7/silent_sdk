@@ -210,6 +210,7 @@ $results += Invoke-Step 'fastsh'       { & "$s\setup-fastsh.ps1" }
 $results += Invoke-Step 'graphify'     { & "$s\setup-graphify.ps1" }
 $results += Invoke-Step 'markitdown'   { & "$s\setup-markitdown.ps1" }
 $results += Invoke-Step 'obsidian'     { & "$s\setup-obsidian.ps1" }
+$results += Invoke-Step 'discord'      { & "$s\setup-discord.ps1" }
 $results += Invoke-Step 'phonebox-server' { & "$s\setup-phonebox-server.ps1" }
 $results += Invoke-Step 'phonebox-nas-tunnel' { & "$s\setup-phonebox-nas-tunnel.ps1" }
 # Win-CodexBar updates the PhoneBox quotas widget after the server setup.

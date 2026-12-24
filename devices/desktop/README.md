@@ -13,7 +13,7 @@
 | 3. 네트워크 · VPN · 원격 제어 | Tailscale, TailRemote, Sunshine, Proton VPN |
 | 4. AI 에이전트 · CLI · 공통 규칙 | OpenCode, Kilo, Gemini, Cline, Hermes, Junie, Claude Code, Codex |
 | 5. 스킬 · 플러그인 · MCP · 자동화 | Humanizer, Superpowers, Context7/Playwright MCP, OpenCLI |
-| 6. 서비스 · 대시보드 · 봇 · API · 알림 | Obsidian, PhoneBox, Slack Hermes, Vaaya, Happy, Codyssey, 텔레그램 |
+| 6. 서비스 · 대시보드 · 봇 · API · 알림 | Obsidian, Discord, PhoneBox, Slack Hermes, Vaaya, Happy, Codyssey, 텔레그램 |
 
 ## 기능
 
@@ -783,7 +783,7 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
 </details>
 
 <details>
-<summary><strong>6. 서비스 · 대시보드 · 봇 · API · 알림 (10개 항목)</strong></summary>
+<summary><strong>6. 서비스 · 대시보드 · 봇 · API · 알림 (11개 항목)</strong></summary>
 
 ### Obsidian
 
@@ -794,6 +794,15 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
 - 스킬 7개: defuddle, json-canvas, knap, obsidian-bases, obsidian-cli, obsidian-headless, obsidian-markdown
 - `obsidian` CLI는 앱이 실행 중일 때만 동작함. obsidian-markdown, obsidian-bases, json-canvas 스킬은 파일 문법 안내라 앱 없이 바로 쓸 수 있음
 - 업데이트: 앱은 자체 업데이트. 스킬은 `~/.agents/skills` 아래 스킬 폴더 중 하나를 지우고 이 단계를 다시 실행
+
+
+### Discord
+
+- Setup: [scripts/setup-discord.ps1](scripts/setup-discord.ps1) (desktop 전용. [Discord](https://discord.com) 앱을 공식 배포 경로(`discord.com`)의 설치 파일로 사용자 단위 설치하고 코드 서명을 확인함. 계정 가입·로그인은 사용자가 함)
+  - 다시 실행 시: `%LOCALAPPDATA%\Discord` 아래 `Discord.exe`가 있고 자동 실행 항목이 없으면 건너뜀. 자동 실행(HKCU Run `Discord`) 항목이 있으면 제거함
+  - 상태만 확인: `setup-discord.ps1 -CheckOnly`는 설치·변경 없이 설치와 자동 실행 상태만 보고함
+- 에이전트 단체채팅 봇 브리지는 [`tools/open-agent-relay/discord/`](../../tools/open-agent-relay/discord/README.md)에 있음. 봇 생성·토큰·초대·허용 목록 설정 순서는 그 README를 봄
+- 업데이트: 앱은 자체 업데이트함
 
 
 ### PhoneBox Server (폰 대시보드 서버)
