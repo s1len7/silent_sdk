@@ -110,9 +110,7 @@
 | `peer*/spclt*` (`EvlrNope, EvlImplHr, Rate, TrgtScope, RndmDsgn`) | 동료/전문가 평가 설정 |
 | `smlrtChckRate, cdCvrgRate, exprcScr, evlScr, evlYn` | 평가 기준 |
 
-| `lcors.sklls` 키(관찰) | 비고 |
-|---|---|
-| `skillNo, skllDesc, dvlpDesc, rstrtCondDesc, tcaseDesc` | 스킬/설명(긴 텍스트 가능) |
+- `lcors.sklls` 키(관찰): `skillNo, skllDesc, dvlpDesc, rstrtCondDesc, tcaseDesc` — 스킬/설명(긴 텍스트 가능)
 
 ### `lcors.uqstns[]` / 학습맵 문항 요약
 관찰 필드: `uqstnNo, uqstnNm, uqstnSqnt, uqstnForceEndYmd, useYn, uqstnResultYn(진행중 등), requireYn, uqstnFildNm, uqstnDivNm, uqstnLearningTm, uqstnDffly`.

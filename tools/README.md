@@ -21,9 +21,7 @@ flowchart LR
 
 ## 2. Slack 브리지
 
-| 도구 | 설명 |
-| --- | --- |
-| `slack-history.ps1` | Slack 채널 기록 조회 스크립트 |
+- `slack-history.ps1` — Slack 채널 기록 조회 스크립트
 
 ## 3. 원격·인프라·보안
 

@@ -78,16 +78,18 @@ ts=2026-12-24T20:06:52+09:00 level=info msg="Step finished" host=silent-desktop 
 ts=2026-12-24T20:06:53+09:00 level=error msg="Setup summary" host=silent-desktop total=12 ok=9 skipped=2 failed=1
 ```
 
-- `ts`: ISO 8601, 시간대 포함. 예: `2026-12-24T20:06:52+09:00`
-- `level`: `debug`·`info`·`warn`·`error` 4개만 쓴다.
-- `msg`: 영어 한 줄. 무엇을 했고 결과가 어떤지 대상 이름·값과 함께 쓴다. 비밀값 금지.
-- `host`: 호스트명. 영문 소문자·숫자·하이픈만 쓴다. Windows `COMPUTERNAME`이 대문자면 소문자로 바꿔 기록한다.
-- `module`: 셋업 단계 이름. 도구 로그는 `module` 대신 도구 이름을 같은 키에 넣는다.
-- `result`: `OK`·`SKIP`·`FAIL`. 세부 종료 코드는 `exit_code=`로 분리한다.
-- `seconds`: 단계 소요 시간, 정수 초. 기존 키를 그대로 쓴다.
-- `reason`: 결과 사유. 없을 때는 키 자체를 생략한다.
-- 요약 키: `total`, `ok`, `skipped`, `failed`.
-- 중첩 데이터가 필요한 필드는 그 필드 하나만 JSON 문자열로 넣는다. 예: `detail="{\"code\":3}"`
+| 필드 | 규칙 |
+| --- | --- |
+| `ts` | ISO 8601, 시간대 포함. 예: `2026-12-24T20:06:52+09:00` |
+| `level` | `debug`·`info`·`warn`·`error` 4개만 쓴다 |
+| `msg` | 영어 한 줄. 무엇을 했고 결과가 어떤지 대상 이름·값과 함께 쓴다. 비밀값 금지 |
+| `host` | 호스트명. 영문 소문자·숫자·하이픈만 쓴다. Windows `COMPUTERNAME`이 대문자면 소문자로 바꿔 기록한다 |
+| `module` | 셋업 단계 이름. 도구 로그는 `module` 대신 도구 이름을 같은 키에 넣는다 |
+| `result` | `OK`·`SKIP`·`FAIL`. 세부 종료 코드는 `exit_code=`로 분리한다 |
+| `seconds` | 단계 소요 시간, 정수 초. 기존 키를 그대로 쓴다 |
+| `reason` | 결과 사유. 없을 때는 키 자체를 생략한다 |
+| 요약 키 | `total`, `ok`, `skipped`, `failed` |
+| 중첩 데이터 | 필요한 필드 하나만 JSON 문자열로 넣는다. 예: `detail="{\"code\":3}"` |
 
 ### 3.1 이스케이프 규칙
 

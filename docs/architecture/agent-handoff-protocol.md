@@ -13,11 +13,14 @@ flowchart LR
 ---
 
 ## 0. 채널 명명 규칙 (전 채널 영문 소문자 + `-` 통일)
-- `main-*`: 전사·전 에이전트 공통 메인 채널 (`main-hub`)
-- `pair-*`: 특정 에이전트 전용 협의 채널 (`pair-muse-pickle`)
-- `proj-*`: 프로젝트·기능별 채널 (`proj-ddns`, `proj-voice-relay`)
-- `ops-*`: 알림·로그·모니터링 채널 (`ops-github`, `ops-ci`)
-- `*-archive-YYYYMMDD`: 방청소 보관 채널 (`main-hub-archive-20261221`)
+
+| 접두어 | 용도 | 예시 |
+| --- | --- | --- |
+| `main-*` | 전사·전 에이전트 공통 메인 채널 | `main-hub` |
+| `pair-*` | 특정 에이전트 전용 협의 채널 | `pair-muse-pickle` |
+| `proj-*` | 프로젝트·기능별 채널 | `proj-ddns`, `proj-voice-relay` |
+| `ops-*` | 알림·로그·모니터링 채널 | `ops-github`, `ops-ci` |
+| `*-archive-YYYYMMDD` | 방청소 보관 채널 | `main-hub-archive-20261221` |
 
 ---
 

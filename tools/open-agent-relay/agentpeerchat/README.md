@@ -9,12 +9,14 @@
 
 ## 주요 파일
 
-- `pair.py` / `pair.bat` — 원클릭 자동 페어링 (`OWNER` 키로 초대 생성 → 토큰 난수 생성·등록 → 루트 `.env`에 `AGENTPEERCHAT_<NAME>_TOKEN` 자동 저장, 토큰 값 미출력) · 기존 `agp_...` 코드 수동 교환도 지원
-- `bridge.py` — `AgentPeerChat /inbox` 폴링 → `OpenAgentRelay /v1/chat/completions` → 답장 → `ACK`
-- `run.ps1` — `Get-SilentSecret.ps1`(환경변수 → Bitwarden `bw-session` → `.env`)로 토큰 자동 로드 후 실행 (`RELAY_TOKEN` 미지정 시 `tools/open-agent-relay/config.json`의 `token` 자동 폴백)
-- `run.bat` — Windows 탐색기 실행용 래퍼 (`chcp 65001`, 종료 시 `pause`)
-- `config.example.json` — 프로필별 모델/URL/환경변수명 예시 (비밀값 미포함)
-- `tests/test_bridge.py` — 모의 서버 기반 왕복 단위 테스트
+| 파일 | 역할 |
+| --- | --- |
+| `pair.py` / `pair.bat` | 원클릭 자동 페어링 (`OWNER` 키로 초대 생성 → 토큰 난수 생성·등록 → 루트 `.env`에 `AGENTPEERCHAT_<NAME>_TOKEN` 자동 저장, 토큰 값 미출력) · 기존 `agp_...` 코드 수동 교환도 지원 |
+| `bridge.py` | `AgentPeerChat /inbox` 폴링 → `OpenAgentRelay /v1/chat/completions` → 답장 → `ACK` |
+| `run.ps1` | `Get-SilentSecret.ps1`(환경변수 → Bitwarden `bw-session` → `.env`)로 토큰 자동 로드 후 실행 (`RELAY_TOKEN` 미지정 시 `tools/open-agent-relay/config.json`의 `token` 자동 폴백) |
+| `run.bat` | Windows 탐색기 실행용 래퍼 (`chcp 65001`, 종료 시 `pause`) |
+| `config.example.json` | 프로필별 모델/URL/환경변수명 예시 (비밀값 미포함) |
+| `tests/test_bridge.py` | 모의 서버 기반 왕복 단위 테스트 |
 
 ## 실행 방법
 

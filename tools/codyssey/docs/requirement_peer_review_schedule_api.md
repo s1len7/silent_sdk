@@ -30,14 +30,12 @@ Codyssey 사용자 사이트에 표시되는 캘린더 일정을 외부 캘린�
 
 ### 2.1 Codyssey 관련 사이트
 
-| 구분 | URL |
-|---|---|
-| Codyssey 메인 | https://usr.codyssey.kr/main |
-| 평가 일정 | https://usr.codyssey.kr/ev/schedule/evaluationScheduleList |
-| 평가 요청 | https://usr.codyssey.kr/ev/request/evalutionRequestList |
-| 평가 참여 | https://usr.codyssey.kr/ev/participation/evalutionParticipationList |
-| 공식 소개 | https://ams.codyssey.kr/about/intro |
-| AI Native 과정 안내 | https://codyssey.kr/guide/aiNative |
+- Codyssey 메인: https://usr.codyssey.kr/main
+- 평가 일정: https://usr.codyssey.kr/ev/schedule/evaluationScheduleList
+- 평가 요청: https://usr.codyssey.kr/ev/request/evalutionRequestList
+- 평가 참여: https://usr.codyssey.kr/ev/participation/evalutionParticipationList
+- 공식 소개: https://ams.codyssey.kr/about/intro
+- AI Native 과정 안내: https://codyssey.kr/guide/aiNative
 
 Codyssey 사용자 사이트는 로그인이 필요한 서비스다.
 
