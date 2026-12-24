@@ -15,6 +15,33 @@
 
 ## 2. 계층 구조
 
+```mermaid
+sequenceDiagram
+    participant U as 사용자 (Slack / Discord / PeerChat)
+    participant Port as 입구 브리지 (slack-relay · agentpeerchat)
+    participant OAR as OpenAgentRelay (정책 · 승인 상태머신)
+    participant ACP as CLI 어댑터 (hermes acp 등)
+
+    U->>Port: 작업 요청
+    Port->>OAR: POST /v1/runs (도구 실행)
+    OAR->>ACP: 실행 시작
+    ACP-->>OAR: 권한 요청 (파일 수정 / 명령 실행)
+    alt policy = allow
+        OAR-->>ACP: 즉시 허용
+    else policy = deny
+        OAR-->>ACP: 즉시 거부
+    else policy = ask
+        OAR->>Port: approval_id 대기 (GET /v1/approvals?status=pending)
+        Port->>U: 승인 카드 표시
+        U->>Port: 허용 / 거부 선택
+        Port->>OAR: POST /v1/approvals/{id} { decision }
+        OAR-->>ACP: 결정 전달 및 작업 재개
+    end
+    ACP-->>OAR: 최종 결과
+    OAR-->>Port: 응답 반환
+    Port-->>U: 완료 보고
+```
+
 ```text
 ┌──────────────────────────────────────┐  ┌──────────────────────────────────────┐
 │ 입구: slack-relay                    │  │ 입구: agentpeerchat                 │
