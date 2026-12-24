@@ -338,6 +338,7 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
 
 - Setup: [scripts/setup-proton-vpn.ps1](scripts/setup-proton-vpn.ps1) (공식 릴리스 노트에서 현재 안정 버전을 읽어 공식 배포 서버의 설치 파일을 코드 서명 확인 후 설치. 설치만 하고 계정 가입·로그인·연결은 사용자가 함)
   - 다시 실행 시: 앱과 `ProtonVPN Service`가 모두 있으면 건너뜀. 서비스만 없으면 설치 파일을 다시 실행해 복구. 관리자 권한이 없으면 사유를 찍고 건너뜀
+  - 자동 실행 제거: 로그인 시 저절로 켜져 연결되지 않도록 HKCU Run의 `Proton VPN` 항목을 매 실행마다 제거함(설치 직후와 이미 설치된 경우 모두). 연결은 사용자가 직접 함
 - 무료 플랜은 데이터 무제한, 기기 1대, 10개국 중 자동 연결. 집 회선에서 막힌 사이트에 접속할 때 사용
 
 
@@ -654,6 +655,15 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
 - 텔레메트리: 플러그인 자체는 텔레메트리가 없음
 - 코드베이스를 분석해 훅·스킬·MCP 서버·서브에이전트·슬래시 명령 자동화를 추천하는 읽기 전용 스킬. Claude Code 전용
 - 사용: Claude Code에서 프로젝트 자동화 추천을 요청
+
+
+### fluent-korean 플러그인
+
+- Setup: [scripts/setup-fluent-korean.ps1](scripts/setup-fluent-korean.ps1) ([fluent-korean](https://github.com/snflkd/fluent-korean) 플러그인을 Claude Code에 설치하고 출력 스타일 `fluent-korean:fluent-korean`을 선택. 마켓플레이스 `snflkd/fluent-korean` 사용)
+  - 다시 실행 시: 플러그인이 설치·활성화돼 있고 `outputStyle`이 맞으면 건너뜀. 어긋난 부분만 복구
+- 텔레메트리: 플러그인 자체는 마크다운·JSON뿐이라 텔레메트리가 없음
+- 코딩 지침을 유지하면서 조사·어미가 붙은 완전한 한국어 문장으로 답하게 하는 출력 스타일. Claude Code 전용
+- 사용: 새 Claude Code 세션부터 자동 적용. 끄려면 `/output-style default`
 
 
 ### Context7 MCP

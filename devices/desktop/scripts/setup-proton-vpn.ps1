@@ -6,6 +6,11 @@
 # elevated once. Already installed skips only when the app entry and the
 # ProtonVPN Service are both present; a missing service is repaired by
 # running the installer again.
+# Autostart is always removed: Proton VPN must not launch and connect on
+# sign-in by itself (it blocked LAN access after a reboot on 2026-12-24).
+# The HKCU Run entry is removed on every run, including the already
+# installed path and right after a fresh install. Connecting stays a
+# manual user step.
 param([switch]$ElevatedRetry)
 
 $ErrorActionPreference = 'Stop'
@@ -33,12 +38,37 @@ function Get-Installed($namePattern) {
     return $null
 }
 
+function Remove-ProtonAutostart {
+    [CmdletBinding(SupportsShouldProcess)]
+    [OutputType([bool])]
+    param()
+    $runKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
+    $entry = Get-ItemProperty -Path $runKey -Name 'Proton VPN' -ErrorAction SilentlyContinue
+    if (-not $entry) {
+        Write-Host 'Proton VPN autostart: no HKCU Run entry'
+        return $false
+    }
+    if (-not $PSCmdlet.ShouldProcess('HKCU Run entry Proton VPN', 'Remove')) {
+        return $false
+    }
+    Remove-ItemProperty -Path $runKey -Name 'Proton VPN'
+    $left = Get-ItemProperty -Path $runKey -Name 'Proton VPN' -ErrorAction SilentlyContinue
+    if ($left) { throw 'Proton VPN HKCU Run entry still present after removal' }
+    Write-Host 'Proton VPN autostart: removed HKCU Run entry'
+    return $true
+}
+
 $app = Get-Installed '^Proton VPN'
 $service = Get-Service -Name 'ProtonVPN Service' -ErrorAction SilentlyContinue
 Write-Host "Proton VPN state: app '$($app.DisplayName) $($app.DisplayVersion)', service '$($service.Status)'"
+$autostartRemoved = Remove-ProtonAutostart
 
 if ($app -and $service) {
-    Skip-Step "Proton VPN $($app.DisplayVersion) is already installed"
+    if ($autostartRemoved) {
+        Write-Host "Proton VPN $($app.DisplayVersion) is already installed; autostart removed"
+    } else {
+        Skip-Step "Proton VPN $($app.DisplayVersion) is already installed"
+    }
     return
 }
 
@@ -100,5 +130,6 @@ $app = Get-Installed '^Proton VPN'
 $service = Get-Service -Name 'ProtonVPN Service' -ErrorAction SilentlyContinue
 if (-not $app) { throw 'Proton VPN not found in installed programs after install' }
 if (-not $service) { throw 'ProtonVPN Service not found after install; connecting will not work' }
+[void](Remove-ProtonAutostart)
 Write-Host "Proton VPN installed: $($app.DisplayName) $($app.DisplayVersion)"
 Write-Host 'Next step (user): start Proton VPN, sign in, and connect'
