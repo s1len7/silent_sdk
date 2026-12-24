@@ -2,6 +2,7 @@
 
 > `silent_sdk` 문서를 작성할 때 복사해 바로 쓸 수 있는 **GitHub 네이티브 렌더링** 문법과 실제 예제 모음이다.
 > PNG 이미지 커밋 대신 텍스트 기반 다이어그램·표·접기 박스를 우선 사용한다.
+> Mermaid 12.3.0 전용 상세 치트시트(`usecase-beta` 포함 14종 · 제한)는 [mermaid-cheatsheet.md](mermaid-cheatsheet.md)를 본다.
 
 ## 빠른 선택 표
 
