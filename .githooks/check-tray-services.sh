@@ -40,6 +40,7 @@ task_names=$(
         grep -hoE -- '-TaskName[[:space:]]+['\''"][^'\''"]+['\''"]' "$f"
     done |
     sed -E 's/^[^=]*=[[:space:]]*//; s/^-TaskName[[:space:]]+//; s/^["'\'']//; s/["'\'']$//' |
+    grep -v '^\$' |
     sort -u
 )
 # 파이프 서브셸에서 fail을 잃지 않게 임시 파일로 받는다.
