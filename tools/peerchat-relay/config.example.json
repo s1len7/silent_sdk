@@ -1,0 +1,33 @@
+{
+  "peerchat_url": "https://<your-subdomain>.<your-account>.workers.dev",
+  "relay_url": "http://localhost:14674",
+  "relay_token_env": "RELAY_TOKEN",
+  "poll_interval_sec": 10,
+  "profiles": {
+    "relay": {
+      "token_env": "PEERCHAT_TOKEN_RELAY",
+      "default_model": "cline",
+      "allow_slash_model": true
+    },
+    "cline": {
+      "token_env": "PEERCHAT_TOKEN_CLINE",
+      "default_model": "cline",
+      "allow_slash_model": false
+    },
+    "junie": {
+      "token_env": "PEERCHAT_TOKEN_JUNIE",
+      "default_model": "junie",
+      "allow_slash_model": false
+    },
+    "kilo": {
+      "token_env": "PEERCHAT_TOKEN_KILO",
+      "default_model": "kilo",
+      "allow_slash_model": false
+    },
+    "hermes": {
+      "token_env": "PEERCHAT_TOKEN_HERMES",
+      "default_model": "hermes",
+      "allow_slash_model": false
+    }
+  }
+}
