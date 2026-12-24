@@ -657,14 +657,13 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
 - 사용: Claude Code에서 프로젝트 자동화 추천을 요청
 
 
-### fluent-korean 플러그인
+### fluent-korean
 
-- Setup: [scripts/setup-fluent-korean.ps1](scripts/setup-fluent-korean.ps1) ([fluent-korean](https://github.com/snflkd/fluent-korean) 플러그인을 Claude Code에 설치하고 출력 스타일 `fluent-korean:fluent-korean`을 선택. 마켓플레이스 `snflkd/fluent-korean` 사용)
-  - 다시 실행 시: 플러그인이 설치·활성화돼 있고 `outputStyle`이 맞으면 건너뜀. 어긋난 부분만 복구
-- 텔레메트리: 플러그인 자체는 마크다운·JSON뿐이라 텔레메트리가 없음
-- 코딩 지침을 유지하면서 조사·어미가 붙은 완전한 한국어 문장으로 답하게 하는 출력 스타일. Claude Code 전용
-- 사용: 새 Claude Code 세션부터 자동 적용. 끄려면 `/output-style default`
-
+- Setup: [scripts/setup-fluent-korean.ps1](scripts/setup-fluent-korean.ps1) ([fluent-korean](https://github.com/snflkd/fluent-korean) 한국어 지침을 설치된 전 에이전트의 전역 지침 파일에 마커 블록으로 적용. 본문 원본과 토글 도구는 [tools/fluent-korean](../../tools/fluent-korean/README.md))
+  - 다시 실행 시: 토글 상태가 기록돼 있으면 건너뜀. 꺼둔 에이전트를 다시 켜지 않음
+- 텔레메트리: 지침 본문뿐이라 텔레메트리가 없음
+- 조사·어미가 붙은 완전한 한국어 문장으로 답하게 하는 지침. Claude Code만이 아니라 설치된 전 에이전트 대상
+- 사용: `tools\fluent-korean\toggle-fluent-korean.ps1 on|off|status`로 켜고 끄기. 새 세션부터 적용
 
 ### Context7 MCP
 

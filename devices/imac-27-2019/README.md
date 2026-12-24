@@ -244,6 +244,14 @@ curl -fsSL https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/imac
 - 코드베이스를 분석해 훅·스킬·MCP 서버·서브에이전트·슬래시 명령 자동화를 추천하는 읽기 전용 스킬. Claude Code 전용
 - 사용: Claude Code에서 프로젝트 자동화 추천을 요청
 
+### fluent korean
+
+- Setup: [scripts/setup_fluent_korean.sh](scripts/setup_fluent_korean.sh) ([fluent-korean](https://github.com/snflkd/fluent-korean) 한국어 지침을 설치된 전 에이전트의 전역 지침 파일에 마커 블록으로 적용. 본문 원본과 토글 도구는 [tools/fluent-korean](../../tools/fluent-korean/README.md))
+- 다시 실행 시: 토글 상태가 기록돼 있으면 건너뜀. 꺼둔 에이전트를 다시 켜지 않음
+- 텔레메트리: 지침 본문뿐이라 텔레메트리가 없음
+- 조사·어미가 붙은 완전한 한국어 문장으로 답하게 하는 지침. Claude Code만이 아니라 설치된 전 에이전트 대상
+- 사용: `tools/fluent-korean/toggle-fluent-korean.sh on|off|status`로 켜고 끄기. 새 세션부터 적용
+
 ### chrome devtools mcp
 
 - Setup: [scripts/setup_chrome_devtools_mcp.sh](scripts/setup_chrome_devtools_mcp.sh) (설치된 AI 에이전트에 Chrome DevTools MCP `chrome-devtools`를 등록. 서버는 `npx -y chrome-devtools-mcp@latest --no-usage-statistics`로 실행되고, 처음 도구를 쓸 때 크롬을 직접 띄움)

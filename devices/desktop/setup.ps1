@@ -196,6 +196,7 @@ $results += Invoke-Step 'anthropic-skills' { & "$s\setup-anthropic-skills.ps1" }
 $results += Invoke-Step 'home-assistant-skills' { & "$s\setup-home-assistant-skills.ps1" }
 $results += Invoke-Step 'arena-skill' { & "$s\setup-arena-skill.ps1" }
 $results += Invoke-Step 'claude-code-setup' { & "$s\setup-claude-code-setup.ps1" }
+$results += Invoke-Step 'fluent-korean' { & "$s\setup-fluent-korean.ps1" }
 $results += Invoke-Step 'context7-mcp'   { & "$s\setup-context7-mcp.ps1" }
 $results += Invoke-Step 'rea'          { & "$s\setup-rea.ps1" }
 $results += Invoke-Step 'chrome-devtools-mcp' { & "$s\setup-chrome-devtools-mcp.ps1" }
