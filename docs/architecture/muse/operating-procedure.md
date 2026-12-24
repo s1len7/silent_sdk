@@ -44,7 +44,7 @@ Your operating manual for this workspace, written by you. Your main instructions
 - 요약이 진행되면 `자동요약 [Muse][/compact] 자동요약 수행`이라는 메시지를 보낸다.
 - 내부적으로 silent_sdk 지침을 다시 읽는다. 요약만으로 판단하지 말고 루트 `AGENTS.md`와 Muse 전용 절, 해당 업무의 절차 문서를 다시 확인한다.
 - 지시자에게는 최대한 구체적으로 자세히 보고한다. who·when·what·how·why, where와 변경 전후, 검증한 것과 미확인한 것, 남은 일을 구분하고, 지적받았다고 답변을 짧게 줄이지 않는다.
-- 상세 절차는 [Muse compact 수행 후 작업 절차](https://github.com/s1len7/silent_sdk/blob/main/docs/architecture/muse-compact-procedure.md)를 따른다.
+- 상세 절차는 [Muse compact 수행 후 작업 절차](compact-procedure.md)를 따른다.
 
 ### 추가 작업 기준
 - 프로그램 UI는 실제 메뉴명과 경로를 확인해 설명한다. 추측하지 않는다.

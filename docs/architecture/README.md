@@ -27,11 +27,11 @@
 | 문서 | 한 줄 요약 |
 | --- | --- |
 | [agent-profiles.md](agent-profiles.md) | AI 에이전트별 특징 및 실전 강점 (AS-IS) |
-| [muse-constraints.md](muse-constraints.md) | Muse 런타임 제약 조건 (AS-IS) |
-| [muse-operating-procedure.md](muse-operating-procedure.md) | Muse 운용 절차 (how) |
-| [muse-agents-md-sync.md](muse-agents-md-sync.md) | Muse 원격 `~/AGENTS.md` 동기화 알고리즘 |
-| [muse-compact-procedure.md](muse-compact-procedure.md) | Muse compact 수행 후 작업 절차 |
-| [muse-current-scheduler.md](muse-current-scheduler.md) | Muse 현재 Slack 확인 스케줄러 스펙 |
+| [muse-constraints.md](muse/constraints.md) | Muse 런타임 제약 조건 (AS-IS) |
+| [muse-operating-procedure.md](muse/operating-procedure.md) | Muse 운용 절차 (how) |
+| [muse-agents-md-sync.md](muse/agents-md-sync.md) | Muse 원격 `~/AGENTS.md` 동기화 알고리즘 |
+| [muse-compact-procedure.md](muse/compact-procedure.md) | Muse compact 수행 후 작업 절차 |
+| [muse-current-scheduler.md](muse/current-scheduler.md) | Muse 현재 Slack 확인 스케줄러 스펙 |
 | [pickle.md](pickle.md) | Pickle 런타임 제약 및 Slack 폴링 구조 |
 
 ## 3. 인프라·워크스페이스·로그 설계

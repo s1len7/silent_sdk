@@ -80,7 +80,7 @@
 | 에이전트 | 자체 예약작업 지원 | 방식·특징 | 조건/한계 | 출처 |
 | --- | --- | --- | --- | --- |
 | **Pickle** | **지원 (내장)** | `scheduled-actions/` (일회성·반복·`check.sh` 조건 실행) | 일일 사용량 소진 중엔 건너뛰고, 04:00 KST 리셋 뒤 다음 실행부터 재개 | 앱 매뉴얼 / `docs/architecture/pickle.md` |
-| **Meta `Muse_Bot`** | **지원 (내장)** | 플랫폼 내장 인터벌/크론 스케줄러 (예: `slack-agent-channel-watch` 5분 간격) | 현재 `muse-current-scheduler.md` 기준 운영 중 | [muse-current-scheduler.md](muse-current-scheduler.md) |
+| **Meta `Muse_Bot`** | **지원 (내장)** | 플랫폼 내장 인터벌/크론 스케줄러 (예: `slack-agent-channel-watch` 5분 간격) | 현재 `muse/current-scheduler.md` 기준 운영 중 | [muse-current-scheduler.md](muse/current-scheduler.md) |
 | **Hermes Agent** | **지원 (내장)** | `/cron` · `hermes cron` · `cronjob_manage` (일회성·반복·외부 웹훅·**no-agent 스크립트 모드**) | 상주 실행 필요, 결과를 채팅/로컬 파일로 전달 가능 | [Hermes cron.md](https://github.com/NousResearch/hermes-agent/blob/main/apps/docs/content/en/user-guide/features/cron.md) |
 | **OpenClaw** | **지원 (내장)** | `openclaw automations` (`openclaw cron` 별칭), 일회성·반복·`--delete-after-run` | 상주 실행 필요, 채팅/웹훅으로 결과 전달 | [OpenClaw Automations](https://docs.openclaw.ai/automation/cron-jobs) |
 | **Claude Code** | **지원 (3종)** | ① 세션 내 `/loop`·`CronCreate` (최소 1분, 30일 만료) ② Desktop 태스크 ③ Cloud 태스크 (최소 1시간) | `/loop`는 세션 열려 있어야 함, Cloud는 PC 꺼져도 동작 | [Claude Code Scheduled Tasks](https://code.claude.com/docs/en/scheduled-tasks) |

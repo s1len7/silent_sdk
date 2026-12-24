@@ -61,4 +61,4 @@ Slack 에이전트 소통 채널의 새 메시지를 확인하고 처리하십�
 ## 관련 문서
 
 - [agent-scheduler.md](agent-scheduler.md)
-- [pickle.md](pickle.md)
+- [pickle.md](../pickle.md)

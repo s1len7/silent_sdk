@@ -25,7 +25,7 @@ flowchart LR
 | --- | --- | --- |
 | `agent-*` | 공통 에이전트 규칙·한도·협업 | `agent-free-quota-resets.md`, `agent-auto-resume.md` |
 | `pickle.md` | `Pickle` 전용 제약·폴링 | `pickle.md` |
-| `muse-*` | `Muse` 전용 스케줄러·운용 | `muse-current-scheduler.md` |
+| `muse-*` | `Muse` 전용 스케줄러·운용 | `muse/current-scheduler.md` |
 | `setup-*` | 장비 셋업·로그 수집·포맷 | `setup-log-reporting.md`, `setup-log-format.md` |
 | `infra-*` | 네트워크·DDNS·역방향 프록시 등 기반 인프라 | `infra-network.md` |
 
@@ -47,11 +47,11 @@ flowchart LR
 ## 2. 특정 에이전트 전용 (`pickle-*` / `muse-*`)
 
 - [pickle.md](architecture/pickle.md) — `Pickle` 격리 컨테이너 제약 및 5분 슬랙 폴링 수도코드
-- [muse-constraints.md](architecture/muse-constraints.md) — `Muse` 런타임 제약(승인·안전 검사·네트워크·스케줄)
-- [muse-current-scheduler.md](architecture/muse-current-scheduler.md) — `Muse` 현재 스케줄러 구조
-- [muse-agents-md-sync.md](architecture/muse-agents-md-sync.md) — `Muse` 원격 에이전트 지침서(AGENTS.md) 동기화 알고리즘
-- [muse-compact-procedure.md](architecture/muse-compact-procedure.md) — `Muse` compact(자동요약) 수행 후 작업 절차
-- [muse-operating-procedure.md](architecture/muse-operating-procedure.md) — `Muse` 전용 절의 how 상세 절차 원문
+- [muse-constraints.md](architecture/muse/constraints.md) — `Muse` 런타임 제약(승인·안전 검사·네트워크·스케줄)
+- [muse-current-scheduler.md](architecture/muse/current-scheduler.md) — `Muse` 현재 스케줄러 구조
+- [muse-agents-md-sync.md](architecture/muse/agents-md-sync.md) — `Muse` 원격 에이전트 지침서(AGENTS.md) 동기화 알고리즘
+- [muse-compact-procedure.md](architecture/muse/compact-procedure.md) — `Muse` compact(자동요약) 수행 후 작업 절차
+- [muse-operating-procedure.md](architecture/muse/operating-procedure.md) — `Muse` 전용 절의 how 상세 절차 원문
 
 ## 3. 셋업·인프라 (`setup-*` / `infra-*`)
 
