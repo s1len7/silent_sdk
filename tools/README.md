@@ -6,7 +6,7 @@
 flowchart LR
     T[tools/] --> A[에이전트·자동화<br/>open-agent-relay · agent-auto-resume<br/>headless-agent · claude-switch · happy]
     T --> I[원격·인프라·보안<br/>pickle-remote-bridge · bw-session<br/>ddns · ssh-key-backup · decrypt-log]
-    T --> D[저장소·문서·앱<br/>silent-update-repository · doctor<br/>m11 · codyssey-* · background-tray]
+    T --> D[저장소·문서·앱<br/>silent-update-repository · doctor<br/>m11 · codyssey · background-tray]
 ```
 
 ## 1. 에이전트·자동화
@@ -45,6 +45,4 @@ flowchart LR
 | [m11](m11/README.md) | Mdir III 감성 터미널 파일 관리자 |
 | [bank-statement-ocr](bank-statement-ocr/README.md) | 은행 거래내역 스캔 로컬 OCR → 엑셀 변환 |
 | [gmail-ci-cleanup](gmail-ci-cleanup/README.md) | Gmail 오래된 CI 실패 알림 정리 Apps Script |
-| [codyssey-cli](codyssey-cli/README.md) | Codyssey Public API 명령줄 도구 |
-| [codyssey-proxy](codyssey-proxy/README.md) | Codyssey 게이트웨이 앞단 통합 프록시 |
-| [codyssey-docs](codyssey-docs/README.md) | Codyssey API 명세 문서 모음 |
+| [codyssey](codyssey/README.md) | Codyssey 도구·문서 모음 (cli · proxy · docs) |

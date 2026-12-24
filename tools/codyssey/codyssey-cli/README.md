@@ -13,7 +13,7 @@ Codyssey Public API(`https://copa.codyssey.kr`)를 쓰는 명령줄 도구
 저장소 루트에서:
 
 ```bash
-pip install -e tools/codyssey-cli
+pip install -e tools/codyssey/codyssey-cli
 codyssey-cli config set-key claude
 codyssey-cli config set-key openai
 ```

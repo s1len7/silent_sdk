@@ -6,7 +6,7 @@ Codyssey 게이트웨이(`https://copa.codyssey.kr`) 앞단의 통합 프록시.
 
 ## 설치
 ```bash
-pip install -e tools/codyssey-proxy
+pip install -e tools/codyssey/codyssey-proxy
 ```
 
 ## 실행

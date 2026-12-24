@@ -39,7 +39,7 @@ if (-not (Test-Path $proxyDir)) { New-Item -ItemType Directory -Path $proxyDir -
 
 # Install the tool (editable from repo)
 $prevEAP = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
-& python -m pip install -e (Join-Path $repo 'tools\codyssey-proxy') --quiet 2>$null | Out-Null
+& python -m pip install -e (Join-Path $repo 'tools\codyssey\codyssey-proxy') --quiet 2>$null | Out-Null
 $pipExit = $LASTEXITCODE
 $ErrorActionPreference = $prevEAP
 if ($pipExit -ne 0) { throw "pip install codyssey-proxy failed (exit $pipExit)" }

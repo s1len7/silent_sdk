@@ -24,8 +24,8 @@ mkdir -p "$proxy_dir"
 
 # Create .env from example if missing
 if [[ ! -f "$env_path" ]]; then
-    if [[ -f "$repo/tools/codyssey-proxy/.env.example" ]]; then
-        cp "$repo/tools/codyssey-proxy/.env.example" "$env_path"
+    if [[ -f "$repo/tools/codyssey/codyssey-proxy/.env.example" ]]; then
+        cp "$repo/tools/codyssey/codyssey-proxy/.env.example" "$env_path"
     else
         cat > "$env_path" <<'EOF'
 CODYSSEY_BASE_URL=https://copa.codyssey.kr
@@ -59,7 +59,7 @@ if ! grep -qE '^[[:space:]]*BIG_MODEL[[:space:]]*=[[:space:]]*claude-opus-4-8[[:
 fi
 
 # Install codyssey-proxy (editable from repo)
-python3 -m pip install -e "$repo/tools/codyssey-proxy" --quiet 2>&1 | tail -5 || true
+python3 -m pip install -e "$repo/tools/codyssey/codyssey-proxy" --quiet 2>&1 | tail -5 || true
 if ! python3 -c "import codyssey_proxy" >/dev/null 2>&1; then
     echo "codyssey-proxy import failed after install" >&2
     exit 1
@@ -129,7 +129,8 @@ EOF
 launchctl unload "$plist" 2>/dev/null || true
 launchctl load "$plist" 2>/dev/null || true
 sleep 4
-if curl -s -o /dev/null -w "%{http_code}" http://localhost:8082/ | grep -q 200; then
+http_code="$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8082/ || true)"
+if [ "$http_code" = "200" ]; then
     echo "Codyssey proxy running on http://localhost:8082"
 else
     echo "Proxy may not have started; check $proxy_dir/proxy.log" >&2

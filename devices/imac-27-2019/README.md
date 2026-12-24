@@ -359,7 +359,7 @@ curl -fsSL https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/imac
   - `~/.codyssey-proxy/.env`가 없으면 예시 파일을 복사하고 건너뜀 (CODYSSEY_OPENAI_API_KEY 채운 뒤 재실행)
   - `CODYSSEY_OPENAI_API_KEY`가 비어 있으면 건너뜀
   - Python 3가 없으면 실패
-  - `tools/codyssey-proxy`를 pip으로 editable 설치, `~/.claude/settings.json`을 프록시 주소(`http://localhost:8082`)와 새 모델 ID(`claude-opus-4-8`, `claude-haiku-4`)로 갱신
+  - `tools/codyssey/codyssey-proxy`를 pip으로 editable 설치, `~/.claude/settings.json`을 프록시 주소(`http://localhost:8082`)와 새 모델 ID(`claude-opus-4-8`, `claude-haiku-4`)로 갱신
   - 기존 `~/.codyssey-proxy/.env`의 `BIG_MODEL`·`SMALL_MODEL`도 새 모델 ID로 맞춤 (키는 그대로 둠)
   - LaunchAgent(`com.silent.codyssey-proxy`) 등록으로 자동 시작, 즉시 실행
   - 재실행 시: 키가 있고 설정이 같으면 LaunchAgent 재로드 후 상태 확인
