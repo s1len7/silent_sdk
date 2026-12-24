@@ -24,6 +24,7 @@
 | `b150m-am2` | ASUS B150M-A/M.2, Proxmox VE 9 + Ubuntu VM 2개 | [b150m-am2/README.md](./b150m-am2/README.md) |
 | `ds218plus` | Synology DS218+ NAS, DSM 7, Container Manager | [ds218plus/README.md](./ds218plus/README.md) |
 | `silent-oracle-1` | Oracle Cloud Always Free VM (1GB, Ubuntu 24.04, 서울) | [silent-oracle-1/README.md](./silent-oracle-1/README.md) |
+| `silent-gcp-1` | Google Cloud Always Free VM (1GB, Ubuntu 24.04, 오리건) | [silent-gcp-1/README.md](./silent-gcp-1/README.md) |
 | `vm-cloudflare` | Cloudflare Workers + D1 서버리스 (AgentPeerChat) | [vm-cloudflare/README.md](./vm-cloudflare/README.md) |
 
 ## macOS · Android · 주변기기 · 공용
