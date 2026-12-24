@@ -12,7 +12,7 @@ if (Test-Path -LiteralPath $heartbeatLib) { . $heartbeatLib }
 function Write-Log {
     param([string]$Message)
     $stamp = Get-Date -Format 'yyyy-MM-dd HH:mm:ss.fff'
-    Write-Host "$stamp [silent_sdk][discord] $Message"
+    Write-Information "$stamp [silent_sdk][discord] $Message" -InformationAction Continue
 }
 
 function Get-DiscordExe {
@@ -76,7 +76,7 @@ else {
 if ($CheckOnly) {
     Write-Log 'check only: nothing was installed or changed'
     if (-not $discordExe) {
-        $global:SetupStepSkipped = $true
+        Set-Variable -Name SetupStepSkipped -Value $true -Scope Global
     }
     return
 }
@@ -88,7 +88,7 @@ if ($discordExe) {
     }
     else {
         Write-Log 'Discord is already installed, skipped'
-        $global:SetupStepSkipped = $true
+        Set-Variable -Name SetupStepSkipped -Value $true -Scope Global
     }
     return
 }
