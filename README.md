@@ -40,7 +40,7 @@ silent_sdk/
 ├─ <a href="config/README.md">config/</a>                   저장소 공통 설정 (ddns.example.json, 비밀값 제외)
 ├─ <a href="docs/README.md">docs/</a>                     설계·계획·에이전트 구조 문서
 │  ├─ architecture/          설계·결정 기록
-│  └─ agent-procedures/      에이전트 절차 문서
+│  └─ <a href="docs/guides/README.md">guides/</a>                작성 가이드·템플릿
 ├─ <a href=".agents/README.md">.agents/</a>                  AI 에이전트 공통 자산 원본
 │  ├─ <a href=".agents/rules/README.md">rules/</a>                 주제별 상세 규칙·절차
 │  ├─ skills/                업무별 실행 절차 (셋업 시 `.claude/skills` 링크 생성)

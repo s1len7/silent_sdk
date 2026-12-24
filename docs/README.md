@@ -44,7 +44,6 @@ flowchart LR
 - [agent-conversation-storage.md](architecture/agent-conversation-storage.md) — 대화 기록 저장 구조
 - [agent-group-chat-benchmark.md](architecture/agent-group-chat-benchmark.md) - 봇 단톡방 서비스 벤치마킹, 레이더 그래프 HTML 포함
 - [.agents/rules/README.md](../.agents/rules/README.md) — 루트 `AGENTS.md`의 how 상세 절차 목차
-- [agent-procedures/devices/](agent-procedures/devices/) — 장비별 `AGENTS.md`의 how 상세 절차 원문 (장비마다 파일 하나)
 
 ## 2. 특정 에이전트 전용 (`pickle-*` / `muse-*`)
 
