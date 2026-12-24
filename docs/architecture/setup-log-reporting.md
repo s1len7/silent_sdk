@@ -85,7 +85,7 @@ flowchart LR
 
 ### HTTPS
 
-- NAS DDNS 이름의 443은 이미 Home Assistant 역방향 프록시가 쓰고 있어 같은 이름을 443으로 또 쓸 수 없다. 같은 이름의 6873 포트에 DSM 역방향 프록시 HTTPS 규칙을 새로 만들어 localhost 수신 서버로 넘긴다.
+- NAS DDNS 이름의 443은 이미 Home Assistant 역방향 프록시가 쓰고 있어 같은 이름을 443으로 또 쓸 수 없다. `inbox.<synology-ddns>.synology.me:6873`에 DSM 역방향 프록시 HTTPS 규칙을 만들어 localhost 수신 서버로 넘긴다.
 - 수신 서버 자체는 localhost에만 묶고, 외부 공개는 DSM HTTPS 프록시가 맡는다.
 
 ### 자동 실행

@@ -11,7 +11,18 @@
 #           send_setup_log.sh --log-dir <폴더> --device <장비> --failed <쉼표 목록>
 set -uo pipefail
 
-log_url='https://s1l3n7.synology.me:6873/api/log'
+# Receive endpoint comes from SILENT_INBOX_URL (env or repo .env); never hardcode the real address.
+log_url="${SILENT_INBOX_URL:-}"
+if [[ -z "$log_url" ]]; then
+    _dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+    while [[ "$_dir" != "/" ]]; do
+        if [[ -f "$_dir/.env" ]]; then
+            log_url="$(sed -n 's/^SILENT_INBOX_URL=//p' "$_dir/.env" | head -1)"
+            [[ -n "$log_url" ]] && break
+        fi
+        _dir="$(dirname "$_dir")"
+    done
+fi
 # 쓰기 전용 토큰: 로그 제출만 가능하고 읽어 올 수는 없음
 log_token='zdXTcDCuZ09cDs_NmJ9pOsVRXL7NE8Wf'
 public_key_pem='-----BEGIN PUBLIC KEY-----
@@ -201,6 +212,7 @@ json_field() {
 
 send_one() {
     local info="$1" code sha resp status
+    [[ -n "$log_url" ]] || { echo "Setup log: SILENT_INBOX_URL not set; bundle stays queued"; return 1; }
     code=$(json_field "$info" receipt); sha=$(json_field "$info" sha256)
     [[ -f "$queue_dir/$code.enc" ]] || { rm -f "$info"; return 0; }
     resp=$(mktemp)

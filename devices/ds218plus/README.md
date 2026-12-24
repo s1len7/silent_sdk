@@ -137,7 +137,7 @@ ssh silent-nas.local 'python3 - list' < devices/ds218plus/scripts/synoproj.py
 
 - 프로젝트: [projects/silent-inbox](projects/silent-inbox/README.md) (NAS `/volume1/homes/silent/silent-inbox/server.py`, localhost 6874 전용, `run.sh` 감시 루프가 죽으면 다시 띄움)
 - 부팅 자동 실행: DSM 작업 스케줄러 부팅 작업 `silent-inbox`
-- 외부 공개: DSM 역방향 프록시 `setup-log-receiver`가 DDNS 이름 6873 HTTPS를 localhost 6874로 넘김 (443은 Home Assistant가 사용 중)
+- 외부 공개: DSM 역방향 프록시 `silent-inbox`가 `inbox.<synology-ddns>.synology.me:6873` HTTPS를 localhost 6874로 넘김 (443은 Home Assistant가 사용 중)
 - 설계: [docs/architecture/setup-log-reporting.md](../../docs/architecture/setup-log-reporting.md)
 - 다시 실행 시: 이미 떠 있으면 `run.sh`가 바로 종료하고, 로그 수신은 격리 폴더에 저장 후 접수 응답을 돌려줌
 - 복호화: NAS `/volume1/homes/silent/silent-inbox/decrypt-log.py <파일.enc> <출력 폴더>` (저장소 원본 [tools/decrypt-log/decrypt-log.py](../../tools/decrypt-log/decrypt-log.py)). HMAC 태그 검증 후 해제하며, 해제 총량 25MB와 파일 100개 상한, `..`와 절대경로 차단을 적용함

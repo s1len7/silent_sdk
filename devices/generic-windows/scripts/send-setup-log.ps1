@@ -23,7 +23,21 @@ param(
 $ErrorActionPreference = 'Stop'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
-$script:LogUrl = 'https://s1l3n7.synology.me:6873/api/log'
+# Receive endpoint comes from SILENT_INBOX_URL (env or repo .env); never hardcode the real address.
+$script:LogUrl = $env:SILENT_INBOX_URL
+if (-not $script:LogUrl) {
+    $dir = $PSScriptRoot
+    while ($dir) {
+        $envFile = Join-Path $dir '.env'
+        if (Test-Path $envFile) {
+            $line = Get-Content $envFile | Where-Object { $_ -match '^SILENT_INBOX_URL=' } | Select-Object -First 1
+            if ($line) { $script:LogUrl = $line -replace '^SILENT_INBOX_URL=', ''; break }
+        }
+        $parent = Split-Path $dir -Parent
+        if ($parent -eq $dir) { break }
+        $dir = $parent
+    }
+}
 # Write-only token: it can submit a log, never read one back.
 $script:LogToken = 'zdXTcDCuZ09cDs_NmJ9pOsVRXL7NE8Wf'
 $script:PublicKeyModulus = '1lNA+kA4BaPBX2xTDs3SJh38gVwF+bcd0G6y6j6TJqualzCVEW9954is/Wh/EysmyEIM8FGbEYf+NpDVZGPat2x1TUJkDQ+SOnaZQixmhEE45bvcCg6aQbKz07bb4VCpeDPKtjTinRRS3LMYTL0O+eOpzB82JznmqUum4+slDZWTIv77wecNQbRZMxcDzXI8CfyY+Xd80nXXIhI5s+HLtMPUQxTlcCN6MTErDdcmOCGpscvc7Rdgie8h/rB0/MG0nPeDQ30PmuJTaL5lO/cZxUqzfYO017RD8qyL1QIgQA0Z4SQ3mDQM9qFudXdI3IFiMNwX8A26ChZsnTGBYP0BoUSIWqEbXcfEPgpp8+q6fVuS212jY7kxe+rb6Igpl8Y7sjsnlj7cdR2n1ZVHc97MVe1U8nym3N20D1iJmc3gB2Fc1ZCAVKvXDg0GtR9suMuzZrXGu319yGGOycpuA033hnuHKXAaymS7ifetDumBG3blKDpbXv54AmsDimRRm1Dn'
@@ -150,6 +164,7 @@ function ConvertTo-LogBundle([string]$SourceDir, [string]$Failed) {
 }
 
 function Send-QueuedLog($InfoFile) {
+    if (-not $script:LogUrl) { Write-Host 'Setup log: SILENT_INBOX_URL not set; bundle stays queued'; return $false }
     $info = [IO.File]::ReadAllText($InfoFile.FullName) | ConvertFrom-Json
     $payloadFile = Join-Path $script:QueueDir "$($info.receipt).enc"
     if (-not (Test-Path $payloadFile)) {

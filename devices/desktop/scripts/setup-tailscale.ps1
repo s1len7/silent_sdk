@@ -15,7 +15,7 @@ New-Item -ItemType Directory -Force $logDir | Out-Null
 $deviceDir = Split-Path $PSScriptRoot
 $envFile = Join-Path $deviceDir '.env'
 $envExample = Join-Path $deviceDir '.env.example'
-$placeholder = 'https://<vaultwarden-example>.duckdns.org'
+$placeholder = 'https://vaultwarden.<synology-ddns>.synology.me'
 
 # Possible locations of the Tailscale CLI on Windows
 $candidatePaths = @(

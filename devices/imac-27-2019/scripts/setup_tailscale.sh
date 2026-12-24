@@ -59,7 +59,7 @@ if [[ -z "$vaultwarden_url" ]]; then
     echo "VAULTWARDEN_URL is empty in $env_file"
     skip_done "Vaultwarden is not configured"
 fi
-if [[ "$vaultwarden_url" == "https://<vaultwarden-example>.duckdns.org" ]]; then
+if [[ "$vaultwarden_url" == "https://vaultwarden.<synology-ddns>.synology.me" ]]; then
     echo "Replace the example VAULTWARDEN_URL in $env_file before connecting Tailscale."
     skip_done "Vaultwarden is not configured"
 fi

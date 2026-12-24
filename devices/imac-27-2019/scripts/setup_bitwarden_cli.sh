@@ -73,7 +73,7 @@ if [[ -z "$server_url" ]]; then
     echo "VAULTWARDEN_URL is empty in $env_file. Set it, then run this step again."
     exit "$SKIP_EXIT"
 fi
-if [[ "$server_url" == "https://<vaultwarden-example>.duckdns.org" ]]; then
+if [[ "$server_url" == "https://vaultwarden.<synology-ddns>.synology.me" ]]; then
     echo "Replace the example VAULTWARDEN_URL in $env_file, then run this step again."
     exit "$SKIP_EXIT"
 fi

@@ -4,7 +4,7 @@
   - 비밀 톡방: PIN 입력이나 단축 주소로 접속해 메시지와 첨부 파일을 주고받음
   - 셋업 로그 수신: silent_sdk 전체 셋업이 실패하면 로그 묶음을 암호화해 자동으로 보냄 (설계: [docs/architecture/setup-log-reporting.md](../../../docs/architecture/setup-log-reporting.md))
 - 실행 위치: NAS `/volume1/homes/silent/silent-inbox/` (Docker 아님, DSM 부팅 작업이 `run.sh`를 실행)
-- 포트: localhost 6874 전용. 외부 공개는 DSM 역방향 프록시 `setup-log-receiver`가 DDNS 이름 6873 HTTPS를 localhost 6874로 넘김 (443은 Home Assistant가 사용 중)
+- 포트: localhost 6874 전용. 외부 공개는 DSM 역방향 프록시 `silent-inbox`가 `inbox.<synology-ddns>.synology.me:6873` HTTPS를 localhost 6874로 넘김 (443은 Home Assistant가 사용 중)
 
 ## 구성 파일
 

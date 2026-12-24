@@ -22,7 +22,7 @@ New-Item -ItemType Directory -Force $logDir | Out-Null
 $deviceDir = Split-Path $PSScriptRoot
 $envFile = Join-Path $deviceDir '.env'
 $envExample = Join-Path $deviceDir '.env.example'
-$placeholder = 'https://<vaultwarden-example>.duckdns.org'
+$placeholder = 'https://vaultwarden.<synology-ddns>.synology.me'
 
 # Per-user install lands in %LOCALAPPDATA%\Programs\Bitwarden; an earlier
 # all-users install lands in %ProgramFiles%\Bitwarden. Either one counts.
