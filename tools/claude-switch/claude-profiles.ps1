@@ -8,6 +8,7 @@
     Then run:
         claude-free [args...]
         claude-codyssey [args...]
+        claude-default [args...]  (settings.json env 게이트웨이 키 제거 후 원본 실행)
     Only process-level environment variables are changed per invocation so both
     modes share ~/.claude (skills, MCP, CLAUDE.md, history) without overwriting
     settings.json or leaving conflicting ANTHROPIC_API_KEY / ANTHROPIC_AUTH_TOKEN.
@@ -105,6 +106,80 @@ function Invoke-ClaudeProfile {
     }
 }
 
+function Restore-ClaudeDefaultSetting {
+    [CmdletBinding()]
+    param(
+        [string]$SettingsPath = (Join-Path $HOME ".claude\settings.json")
+    )
+
+    # 원본 Claude Code로 복구: settings.json env에 박힌 게이트웨이 주소·키를 지운다.
+    # 지우기 전에 같은 폴더에 시각 붙은 백업을 남긴다.
+    if (-not (Test-Path -LiteralPath $SettingsPath)) {
+        Write-Host "[claude-default] settings.json 없음: $SettingsPath" -ForegroundColor Yellow
+        return
+    }
+    $settings = Get-Content -LiteralPath $SettingsPath -Raw -Encoding UTF8 | ConvertFrom-Json
+    if (-not $settings.env) {
+        Write-Host "[claude-default] env 블록 없음, 이미 원본 상태입니다." -ForegroundColor Green
+        return
+    }
+    $removeKeys = @(
+        "ANTHROPIC_BASE_URL",
+        "ANTHROPIC_AUTH_TOKEN",
+        "ANTHROPIC_API_KEY",
+        "ANTHROPIC_MODEL",
+        "ANTHROPIC_SMALL_FAST_MODEL",
+        "CLAUDE_CODE_AUTO_MODE_SERVER"
+    )
+    $present = @($removeKeys | Where-Object { $settings.env.PSObject.Properties.Name -contains $_ })
+    if ($present.Count -eq 0) {
+        Write-Host "[claude-default] 지울 키 없음, 이미 원본 상태입니다." -ForegroundColor Green
+        return
+    }
+    $backupPath = "$SettingsPath.bak-$(Get-Date -Format 'yyyyMMdd-HHmmss')"
+    Copy-Item -LiteralPath $SettingsPath -Destination $backupPath
+    foreach ($k in $present) {
+        $settings.env.PSObject.Properties.Remove($k)
+    }
+    $json = $settings | ConvertTo-Json -Depth 20
+    [System.IO.File]::WriteAllText($SettingsPath, $json, (New-Object System.Text.UTF8Encoding($false)))
+    Write-Host "[claude-default] 원본 복구 완료, 지운 키: $($present -join ', ')" -ForegroundColor Green
+    Write-Host "[claude-default] 백업: $backupPath" -ForegroundColor Green
+}
+
+function Invoke-ClaudeDefault {
+    [CmdletBinding()]
+    param([Parameter(ValueFromRemainingArguments = $true)][string[]]$ClaudeArgs)
+    Restore-ClaudeDefaultSetting
+    $keys = @(
+        "ANTHROPIC_BASE_URL",
+        "ANTHROPIC_AUTH_TOKEN",
+        "ANTHROPIC_API_KEY",
+        "ANTHROPIC_MODEL",
+        "ANTHROPIC_SMALL_FAST_MODEL",
+        "CLAUDE_CODE_AUTO_MODE_SERVER"
+    )
+    $saved = @{}
+    foreach ($k in $keys) {
+        $saved[$k] = [Environment]::GetEnvironmentVariable($k, "Process")
+        Remove-Item "Env:$k" -ErrorAction SilentlyContinue
+    }
+    try {
+        Write-Host "[claude-default] -> api.anthropic.com (원본)" -ForegroundColor Green
+        & claude @ClaudeArgs
+    }
+    finally {
+        foreach ($k in $keys) {
+            if ($null -eq $saved[$k]) {
+                Remove-Item "Env:$k" -ErrorAction SilentlyContinue
+            }
+            else {
+                [Environment]::SetEnvironmentVariable($k, $saved[$k], "Process")
+            }
+        }
+    }
+}
+
 function Invoke-ClaudeFree {
     [CmdletBinding()]
     param([Parameter(ValueFromRemainingArguments = $true)][string[]]$ClaudeArgs)
@@ -119,3 +194,4 @@ function Invoke-ClaudeCodyssey {
 
 Set-Alias -Name claude-free -Value Invoke-ClaudeFree
 Set-Alias -Name claude-codyssey -Value Invoke-ClaudeCodyssey
+Set-Alias -Name claude-default -Value Invoke-ClaudeDefault
