@@ -8,6 +8,15 @@
 
 > 확인된 것만 확정으로 적고, 확인하지 못한 것은 미확인으로 구분합니다. silent님이 정한 운영 규칙은 Muse 자체 제약과 나눠 8절에 적습니다.
 
+### 한눈에 보기 (요약)
+
+| 영역 | 가능 | 제한 / 불가 |
+| --- | --- | --- |
+| 실행 위치·네트워크 | Linux VM(`htch-runtime`), Tailscale로 desktop·NAS SSH | 외부 에이전트에게 내부망 주소 전달 불가, 백그라운드 `raw.githubusercontent.com` 승인 대기 가능 |
+| desktop 실행 | `conhost.exe --headless`, 예약 작업(`Start-ScheduledTask`) | `-WindowStyle Hidden` 단독 창 노출, `-EncodedCommand` Defender 탐지, SSH(High) ≠ 화면(Medium) |
+| 브라우저·음성 | 공개 웹 검색·읽기, 받아쓰기·음성 메모 | 서브에이전트 실시간 브라우저 조작 불가, 상시 음성 대화 불가 |
+| 모델·컨텍스트 | 기본 모델 단일 운영 | 모델 전환 불가, `/compact`는 `silent`님만 실행 가능 |
+
 ---
 
 ## 1. 네트워크 및 포트 제약
