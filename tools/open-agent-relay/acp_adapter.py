@@ -8,9 +8,16 @@ session/request_permission)를 지원하는 CLI를 OpenAgentRelay 공통 승인 
 from __future__ import annotations
 
 import json
+import os
+import subprocess
+import threading
+import time
 import uuid
 
 from approvals import ApprovalStore
+
+
+WINDOWS_CREATE_NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
 
 class AcpProtocolError(Exception):
@@ -119,3 +126,126 @@ class AcpClientSession:
             run_id=effective_run,
         )
         return str(result.get("text") or result.get("stopReason") or "")
+
+
+class AcpSubprocessAdapter:
+    """실제 ACP 서버 프로세스(`hermes acp` 등)를 헤드리스로 기동해 실행하는 어댑터."""
+
+    def __init__(self, command: list[str] | tuple[str, ...], approvals: ApprovalStore, model: str = "hermes"):
+        if not command:
+            raise ValueError("ACP command must be non-empty.")
+        self.command = [str(part) for part in command]
+        self.approvals = approvals
+        self.model = model
+
+    def run_prompt(self, text: str, *, cwd: str = ".", run_id: str | None = None, timeout_sec: float = 300.0) -> str:
+        effective_run = run_id or f"run_{uuid.uuid4().hex[:12]}"
+        popen_kwargs = {
+            "cwd": cwd,
+            "stdin": subprocess.PIPE,
+            "stdout": subprocess.PIPE,
+            "stderr": subprocess.PIPE,
+            "text": True,
+            "encoding": "utf-8",
+            "errors": "replace",
+            "bufsize": 1,
+        }
+        if os.name == "nt" and WINDOWS_CREATE_NO_WINDOW:
+            popen_kwargs["creationflags"] = WINDOWS_CREATE_NO_WINDOW
+        proc = subprocess.Popen(self.command, **popen_kwargs)
+        timer = None
+        if timeout_sec and timeout_sec > 0:
+            timer = threading.Timer(timeout_sec, lambda: proc.poll() is None and proc.kill())
+            timer.daemon = True
+            timer.start()
+        try:
+            assert proc.stdin is not None and proc.stdout is not None
+
+            def send_line(line: str) -> None:
+                proc.stdin.write(line + "\n")
+                proc.stdin.flush()
+
+            def recv_line() -> str:
+                return proc.stdout.readline()
+
+            session = AcpClientSession(
+                send_line=send_line,
+                recv_line=recv_line,
+                approvals=self.approvals,
+                model=self.model,
+            )
+            return session.prompt(text, cwd=cwd, run_id=effective_run)
+        finally:
+            if timer is not None:
+                timer.cancel()
+            try:
+                if proc.stdin:
+                    proc.stdin.close()
+            except OSError:
+                pass
+            if proc.poll() is None:
+                proc.terminate()
+                try:
+                    proc.wait(timeout=3)
+                except subprocess.TimeoutExpired:
+                    proc.kill()
+                    proc.wait(timeout=3)
+
+
+class RunStore:
+    """비동기 실행(`/v1/runs`) 상태 저장소."""
+
+    def __init__(self, approvals: ApprovalStore):
+        self._approvals = approvals
+        self._lock = threading.Lock()
+        self._runs: dict[str, dict] = {}
+
+    def start(self, *, adapter: AcpSubprocessAdapter, model: str, prompt: str, cwd: str = ".") -> dict:
+        run_id = f"run_{uuid.uuid4().hex[:12]}"
+        record = {
+            "run_id": run_id,
+            "model": model,
+            "status": "running",
+            "result": None,
+            "error": None,
+            "created_at": time.time(),
+            "finished_at": None,
+        }
+        with self._lock:
+            self._runs[run_id] = record
+
+        def worker():
+            try:
+                output = adapter.run_prompt(prompt, cwd=cwd, run_id=run_id)
+                with self._lock:
+                    record["status"] = "completed"
+                    record["result"] = output
+                    record["finished_at"] = time.time()
+            except Exception as exc:
+                with self._lock:
+                    record["status"] = "failed"
+                    record["error"] = f"{type(exc).__name__}: {exc}"
+                    record["finished_at"] = time.time()
+
+        threading.Thread(target=worker, daemon=True).start()
+        return self.get(run_id)
+
+    def get(self, run_id: str) -> dict | None:
+        with self._lock:
+            rec = self._runs.get(run_id)
+            if rec is None:
+                return None
+            pending = [
+                item
+                for item in self._approvals.list_approvals(status="pending")
+                if item.get("run_id") == run_id
+            ]
+            status = "waiting_approval" if rec["status"] == "running" and pending else rec["status"]
+            return {
+                "run_id": rec["run_id"],
+                "model": rec["model"],
+                "status": status,
+                "result": rec["result"],
+                "error": rec["error"],
+                "pending_approvals": pending,
+            }

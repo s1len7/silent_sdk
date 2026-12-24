@@ -1632,10 +1632,12 @@ class GenericCliAdapter:
         yield self.complete(request, timeout_seconds)
 
 
-def create_server(config, adapters, usage_logger=None, approval_store=None):
+def create_server(config, adapters, usage_logger=None, approval_store=None, run_store=None):
+    from acp_adapter import AcpSubprocessAdapter, RunStore
     from approvals import ApprovalConflictError, ApprovalStore
 
     active_approvals = approval_store if approval_store is not None else ApprovalStore()
+    active_runs = run_store if run_store is not None else RunStore(active_approvals)
     try:
         bind_address = ipaddress.ip_address(config.host)
     except ValueError as error:
@@ -1744,6 +1746,23 @@ def create_server(config, adapters, usage_logger=None, approval_store=None):
             path = parsed.path
             if path in {"/health", "/v1/health"}:
                 self._send_json(200, self._health_payload())
+                return
+            if path.startswith("/v1/runs/"):
+                if not self._authorized():
+                    self._fail(
+                        RequestFailure(401, "invalid_api_key", "Invalid authentication credentials.", "auth_failure"),
+                        started=started,
+                    )
+                    return
+                run_id = path[len("/v1/runs/"):]
+                if not run_id or "/" in run_id:
+                    self._fail(RequestFailure(404, "not_found", "Run not found."), started=started)
+                    return
+                record = active_runs.get(run_id)
+                if record is None:
+                    self._fail(RequestFailure(404, "not_found", "Run not found."), started=started)
+                    return
+                self._send_json(200, record)
                 return
             if path == "/v1/approvals":
                 if not self._authorized():
@@ -1857,6 +1876,38 @@ def create_server(config, adapters, usage_logger=None, approval_store=None):
             started = time.monotonic()
             model = "unknown"
             path = urllib.parse.urlsplit(self.path).path
+            if path == "/v1/runs":
+                if not self._authorized():
+                    self._fail(
+                        RequestFailure(401, "invalid_api_key", "Invalid authentication credentials.", "auth_failure"),
+                        started=started,
+                    )
+                    return
+                try:
+                    content_length = int(self.headers.get("Content-Length", "0"))
+                    body = json.loads(self.rfile.read(content_length).decode("utf-8")) if content_length > 0 else {}
+                    if not isinstance(body, dict):
+                        raise ValueError("JSON body must be an object.")
+                    run_model = str(body.get("model", "hermes")).strip()
+                    prompt = str(body.get("prompt", "")).strip()
+                    if not prompt:
+                        raise ValueError("prompt is required.")
+                    cwd = str(body.get("cwd", ".")).strip() or "."
+                    command = body.get("command")
+                    if command is None:
+                        route = config.models.get(run_model)
+                        if route is None or not route.command:
+                            raise ValueError("command is required when model is not configured for ACP.")
+                        command = route.command
+                    if not isinstance(command, list) or not command:
+                        raise ValueError("command must be a non-empty list.")
+                    acp = AcpSubprocessAdapter(command=command, approvals=active_approvals, model=run_model)
+                    record = active_runs.start(adapter=acp, model=run_model, prompt=prompt, cwd=cwd)
+                except (UnicodeDecodeError, json.JSONDecodeError, ValueError) as error:
+                    self._fail(RequestFailure(400, "invalid_request", str(error)), started=started)
+                    return
+                self._send_json(202, record)
+                return
             if path.startswith("/v1/approvals/"):
                 if not self._authorized():
                     self._fail(

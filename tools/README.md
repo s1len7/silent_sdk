@@ -5,7 +5,7 @@
 ```mermaid
 flowchart LR
     T[tools/] --> A[에이전트·자동화<br/>open-agent-relay · agent-auto-resume<br/>headless-agent · claude-switch · happy]
-    T --> S[Slack 브리지<br/>slack-relay · slack-common<br/>slack-hermes · slack-duckchat · slack-devin]
+    T --> S[Slack 브리지<br/>slack-relay · slack-common<br/>slack-hermes · slack-duckchat]
     T --> I[원격·인프라·보안<br/>pickle-remote-bridge · bw-session<br/>ddns · ssh-key-backup · decrypt-log]
     T --> D[저장소·문서·앱<br/>silent-update-repository · doctor<br/>m11 · codyssey-* · background-tray]
 ```
@@ -28,7 +28,6 @@ flowchart LR
 | [slack-common](slack-common/README.md) | Slack 브리지 공통 스크립트(허용 사용자·게시 전 검증) |
 | [slack-hermes](slack-hermes/README.md) | Hermes 게이트웨이를 Slack 봇으로 연결 |
 | [slack-duckchat](slack-duckchat/README.md) | duckchat을 Slack 봇으로 연결 |
-| [slack-devin](slack-devin/README.md) | Devin CLI를 Slack 봇으로 연결 |
 | `slack-history.ps1` | Slack 채널 기록 조회 스크립트 |
 
 ## 3. 원격·인프라·보안

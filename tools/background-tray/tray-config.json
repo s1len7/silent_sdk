@@ -81,12 +81,7 @@
       "name": "Slack Hermes Compact"
     }
   ],
-  "exemptSources": [
-    {
-      "source": "tools/slack-devin",
-      "reason": "아직 상시 가동하지 않음. 가동을 시작하면 services로 옮길 것"
-    }
-  ],
+  "exemptSources": [],
   "exemptTasks": [
     {
       "task": "Background Tray",
