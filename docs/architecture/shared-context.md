@@ -60,16 +60,16 @@ flowchart LR
 
 목표:
 - Discord·Slack·AgentPeerChat·네이티브 CLI가 동일한 최근 대화 맥락을 공유하도록,
-  tools/open-agent-relay/bridge-client/shared_context.py 공용 모듈과 단위 테스트를 추가합니다.
+  tools/open-agent-relay/bridge-client/ 아래에 shared_context.py 공용 모듈과 단위 테스트를 추가합니다.
 - 기존 OpenAgentRelay 브리지의 기본 동작(하위 호환)은 깨지 않습니다.
 
 대상 파일:
-1. 신규: tools/open-agent-relay/bridge-client/shared_context.py
+1. 신규: tools/open-agent-relay/bridge-client/ 아래 `shared_context.py`
    - append_message(conversation_id, *, source, channel, author, role, agent, text, base_dir=None)
    - load_recent_context(conversation_id, *, max_turns=20, max_chars=4000, max_msg_chars=500, base_dir=None) -> str
    - 원자적 append (UTF-8, 파일 잠금 또는 단일 write), 비밀값 패턴([A-Za-z0-9_-]{24,} 등 명백한 토큰 접두사 sk-/xoxb-/ghp_/tok_) 마스킹 포함
    - 기본 base_dir은 저장소 루트 tmp/shared-context (git 제외 경로)
-2. 신규: tools/open-agent-relay/tests/test_shared_context.py
+2. 신규: tools/open-agent-relay/tests/ 아래 `test_shared_context.py`
    - append/load 왕복, max_turns/max_chars/max_msg_chars 절단, 비밀값 마스킹, 빈/없는 파일 처리 검증
 3. 수정 (최소 변경): tools/open-agent-relay/bridge-client/relay_client.py
    - 선택적 context_text 인자(기본 None) 지원만 추가하고 기존 호출 시그니처 유지
@@ -82,7 +82,7 @@ flowchart LR
 - OpenAgentRelay /v1/context API(2단계)와 .agents/agent-memory 요약기(3단계)는 이번 범위 밖.
 
 검증 명령:
-python -m unittest tools/open-agent-relay/tests/test_shared_context.py
+python -m unittest discover -s tools/open-agent-relay/tests -p test_shared_context.py
 
 보고 형식:
 - 변경 파일 목록, 테스트 통과 결과, 다음 단계(Discord/AgentPeerChat 브리지 연결 여부) 선택지 1줄.
