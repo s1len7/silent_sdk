@@ -28,15 +28,14 @@ if (-not $RelayConfigPath) {
 $stateDir = Split-Path -Parent $QueuePath
 $logPath = Join-Path $stateDir 'poll.log'
 
+. (Join-Path $PSScriptRoot '..\..\devices\_shared\lib-log.ps1')
+
 function Write-ResumeLog {
     param([string]$Level, [string]$Message, [string]$TaskId = '')
     # 파일 로그는 logfmt 한 줄. 비밀값과 작업 본문은 남기지 않는다.
-    $ts = [DateTimeOffset]::Now.ToString('yyyy-MM-ddTHH:mm:ss.fffzzz')
-    $safe = $Message -replace '"', '\"'
-    $line = 'ts={0} level={1} msg="{2}" module=agent-auto-resume' -f $ts, $Level, $safe
-    if ($TaskId) { $line += ' task_id={0}' -f $TaskId }
-    if (-not (Test-Path $stateDir)) { New-Item -ItemType Directory -Path $stateDir -Force | Out-Null }
-    Add-Content -Path $logPath -Value $line -Encoding UTF8
+    $fields = [ordered]@{ module = 'agent-auto-resume' }
+    if ($TaskId) { $fields['task_id'] = $TaskId }
+    try { Write-LogfmtFile -Path $logPath -Level $Level -Msg $Message -Fields $fields } catch { Write-Verbose "Log write failed: $_" }  # 로그 실패가 본 작업을 죽이지 않는다.
 }
 
 function Save-Queue {

@@ -34,7 +34,7 @@ function Write-LogConsole([string]$Module, [string]$Msg) {
 
 # logfmt 한 줄 병기: 기존 사람이 읽는 줄은 그대로 두고, 기계가 뽑을 수 있는
 # 줄을 함께 남긴다 (grep 'level=' 로 단계 결과와 소요 시간을 추출)
-function Write-Logfmt([string]$Level, [string]$Msg, $Fields) {
+function Format-LogfmtLine([string]$Level, [string]$Msg, $Fields) {
     $ts = Get-Date -Format 'yyyy-MM-ddTHH:mm:sszzz'
     $hostName = "$env:COMPUTERNAME".ToLowerInvariant()
     if (-not $hostName) { $hostName = 'unknown' }
@@ -42,9 +42,23 @@ function Write-Logfmt([string]$Level, [string]$Msg, $Fields) {
     foreach ($key in $Fields.Keys) {
         # 키 형식이 아닌 항목은 파싱을 깨뜨리므로 버린다.
         if ("$key" -notmatch '^[A-Za-z0-9_]+$') { continue }
+        if ($key -in @('ts', 'level', 'msg', 'host')) { continue }
+        if ($null -eq $Fields[$key]) { continue }
         $line += " $key=$(ConvertTo-LogfmtValue "$($Fields[$key])")"
     }
-    Write-Host $line
+    return $line
+}
+
+function Write-Logfmt([string]$Level, [string]$Msg, $Fields) {
+    Write-Host (Format-LogfmtLine -Level $Level -Msg $Msg -Fields $Fields)
+}
+
+# logfmt 한 줄을 파일에 덧붙인다. 폴더가 없으면 만든다.
+function Write-LogfmtFile([string]$Path, [string]$Level, [string]$Msg, $Fields) {
+    $dir = Split-Path -Parent $Path
+    if ($dir -and -not (Test-Path $dir)) { New-Item -ItemType Directory -Path $dir -Force | Out-Null }
+    $fullPath = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Path)
+    [System.IO.File]::AppendAllText($fullPath, (Format-LogfmtLine -Level $Level -Msg $Msg -Fields $Fields) + "`n", (New-Object System.Text.UTF8Encoding($false)))
 }
 
 function Start-SetupLog([string]$Repo, [string]$Platform, [string]$Stamp, [string]$BootstrapLog) {

@@ -7,6 +7,8 @@
 
 $ErrorActionPreference = 'Continue'
 
+. (Join-Path $PSScriptRoot '..\..\_shared\lib-log.ps1')
+
 $sshExe = Join-Path $env:SystemRoot 'System32\OpenSSH\ssh.exe'
 $sshArgs = @(
     '-N',
@@ -23,7 +25,6 @@ $retrySeconds = 5
 
 function Write-TunnelLog {
     param([string]$Message)
-    $stamp = Get-Date -Format 'yyyy-MM-ddTHH:mm:ssK'
     try {
         if (-not (Test-Path -LiteralPath $logDir)) {
             New-Item -ItemType Directory -Path $logDir -Force | Out-Null
@@ -32,7 +33,7 @@ function Write-TunnelLog {
             $tail = Get-Content -LiteralPath $logFile -Tail 200
             Set-Content -LiteralPath $logFile -Value $tail -Encoding UTF8
         }
-        Add-Content -LiteralPath $logFile -Value "ts=$stamp level=info msg=`"$Message`"" -Encoding UTF8
+        Write-LogfmtFile -Path $logFile -Level 'info' -Msg $Message -Fields ([ordered]@{ module = 'phonebox-nas-tunnel' })
     } catch {
         # Logging must never stop the tunnel loop.
         Write-Verbose "Tunnel log write failed: $_"

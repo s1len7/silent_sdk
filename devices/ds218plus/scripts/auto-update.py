@@ -12,6 +12,8 @@ import sys
 import time
 import urllib.request
 
+import silent_log
+
 DOCKER = "/usr/local/bin/docker"
 SYNOWEBAPI = "/usr/syno/bin/synowebapi"
 BASE = "/volume1/docker/auto-update"
@@ -29,12 +31,18 @@ PROJECTS = {
 }
 
 
-def log(msg):
-    line = "time=%s %s" % (time.strftime("%Y-%m-%dT%H:%M:%S%z"), msg)
+silent_log.configure(module="auto-update", console=False)
+
+
+def log(level, msg, **fields):
+    line = silent_log.format_line(level, msg, fields)
     print(line, flush=True)
-    os.makedirs(LOG_DIR, exist_ok=True)
-    with open(os.path.join(LOG_DIR, time.strftime("%Y-%m-%d") + ".log"), "a") as f:
-        f.write(line + "\n")
+    try:
+        os.makedirs(LOG_DIR, exist_ok=True)
+        with open(os.path.join(LOG_DIR, time.strftime("%Y-%m-%d") + ".log"), "a", encoding="utf-8") as f:
+            f.write(line + "\n")
+    except OSError:
+        pass  # 로그 파일 실패가 업데이트를 죽이지 않는다.
 
 
 def run(args, timeout=600):
@@ -66,7 +74,7 @@ def ntfy(title, body):
         )
         urllib.request.urlopen(req, timeout=15)
     except Exception as e:
-        log("level=warn msg=ntfy_failed error=%r" % e)
+        log("warn", "ntfy_failed", error=repr(e))
 
 
 def syno(method, **params):
@@ -90,14 +98,14 @@ def project_id(name):
 def build(name):
     pid = project_id(name)
     if not pid:
-        log("level=error project=%s msg=project_not_found" % name)
+        log("error", "project_not_found", project=name)
         return False
     result = syno("build_stream", id=pid)
     for _ in range(2):
         if result.get("success"):
             break
         # 컨테이너를 다시 만든 빌드는 프로필 생성 때문에 1202로 끝날 수 있음, 기다렸다 재시도
-        log("level=warn project=%s msg=build_retry error=%s" % (name, result.get("error")))
+        log("warn", "build_retry", project=name, error=result.get("error"))
         time.sleep(20)
         result = syno("build_stream", id=pid)
     return bool(result.get("success"))
@@ -160,7 +168,7 @@ def prune_old(state):
     # 지난 실행에서 성공한 업데이트의 옛 이미지를 지움
     for image_id in state.pop("old_images", []):
         r = docker("rmi", image_id)
-        log("msg=prune_old_image id=%s ok=%s" % (image_id[:19], r.returncode == 0))
+        log("info", "prune_old_image", id=image_id[:19], ok=r.returncode == 0)
 
 
 def update_project(name, cfg, dry_run, simulate, state):
@@ -171,27 +179,23 @@ def update_project(name, cfg, dry_run, simulate, state):
             continue
         r = docker("pull", c["ref"], timeout=900)
         if r.returncode != 0:
-            log("level=warn project=%s container=%s msg=pull_retry error=%r"
-                % (name, c["name"], (r.stderr or r.stdout)[-200:]))
+            log("warn", "pull_retry", project=name, container=c["name"], error=repr((r.stderr or r.stdout)[-200:]))
             time.sleep(30)
             r = docker("pull", c["ref"], timeout=900)
         if r.returncode != 0:
-            log("level=error project=%s container=%s msg=pull_failed error=%r"
-                % (name, c["name"], (r.stderr or r.stdout)[-200:]))
+            log("error", "pull_failed", project=name, container=c["name"], error=repr((r.stderr or r.stdout)[-200:]))
             ntfy("NAS auto update failed", "%s: pull failed for %s" % (name, c["ref"]))
             return
         new_id = docker("image", "inspect", "--format", "{{.Id}}", c["ref"]).stdout.strip()
         if new_id != c["image_id"]:
             c["new_id"] = new_id
             changed.append(c)
-            log("project=%s container=%s msg=image_changed old=%s new=%s"
-                % (name, c["name"], c["image_id"][:19], new_id[:19]))
+            log("info", "image_changed", project=name, container=c["name"], old=c["image_id"][:19], new=new_id[:19])
     if not changed:
-        log("project=%s msg=no_update" % name)
+        log("info", "no_update", project=name)
         return
     if dry_run:
-        log("project=%s msg=dry_run_would_build containers=%s"
-            % (name, ",".join(c["name"] for c in changed)))
+        log("info", "dry_run_would_build", project=name, containers=",".join(c["name"] for c in changed))
         return
 
     tag = " [test]" if simulate else ""
@@ -202,18 +206,17 @@ def update_project(name, cfg, dry_run, simulate, state):
         == c.get("new_id", c["image_id"]) for c in changed)
     if on_new and healthy(name, cfg, force_fail=simulate):
         state["old_images"] = [c["image_id"] for c in changed]
-        log("project=%s msg=updated containers=%s"
-            % (name, ",".join(c["name"] for c in changed)))
+        log("info", "updated", project=name, containers=",".join(c["name"] for c in changed))
         ntfy("NAS auto update done" + tag,
              "%s updated: %s" % (name, ", ".join(c["name"] for c in changed)))
         return
 
     # 실패하면 옛 이미지로 태그를 되돌려 다시 빌드
-    log("level=error project=%s msg=update_failed_rolling_back" % name)
+    log("error", "update_failed_rolling_back", project=name)
     for c in changed:
         docker("tag", c["image_id"], c["ref"])
     rolled = build(name) and healthy(name, cfg)
-    log("project=%s msg=rollback_done ok=%s" % (name, rolled))
+    log("info", "rollback_done", project=name, ok=rolled)
     ntfy("NAS auto update failed" + tag,
          "%s update failed, rollback %s" % (name, "ok" if rolled else "FAILED"))
 
@@ -226,7 +229,7 @@ def main():
     try:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except OSError:
-        log("level=warn msg=already_running")
+        log("warn", "already_running")
         return
     state = load_state()
     if not dry_run and not simulate:
