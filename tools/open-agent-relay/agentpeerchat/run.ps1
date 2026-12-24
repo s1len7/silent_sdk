@@ -1,5 +1,5 @@
-param(
-    [string]$BotProfile = 'relay',
+﻿param(
+    [string]$BotProfile = 'all',
     [string]$ConfigPath = 'config.json'
 )
 
@@ -15,21 +15,46 @@ if (-not (Test-Path -LiteralPath $resolvedConfig)) {
     $resolvedConfig = Join-Path $PSScriptRoot 'config.example.json'
 }
 $cfg = Get-Content -LiteralPath $resolvedConfig -Raw -Encoding UTF8 | ConvertFrom-Json
-$profileCfg = $cfg.profiles.$BotProfile
-if (-not $profileCfg) {
-    throw "Unknown profile: $BotProfile"
+
+function Import-ProfileToken {
+    param([string]$Name, $ProfileCfg)
+    $envName = if ($ProfileCfg.token_env) { [string]$ProfileCfg.token_env } else { "AGENTPEERCHAT_$($Name.ToUpper())_TOKEN" }
+    $token = Get-SilentSecret -Name $envName -EnvPath $envFile
+    if (-not $token) {
+        $legacyName = "AgentPeerChat_TOKEN_$($Name.ToUpper())"
+        $token = Get-SilentSecret -Name $legacyName -EnvPath $envFile
+    }
+    if ($token) {
+        Set-Item -Path "Env:$envName" -Value $token
+        return $true
+    }
+    return $false
 }
 
-$pcEnvName = if ($profileCfg.token_env) { [string]$profileCfg.token_env } else { "AGENTPEERCHAT_$($BotProfile.ToUpper())_TOKEN" }
-$pcToken = Get-SilentSecret -Name $pcEnvName -EnvPath $envFile
-if (-not $pcToken) {
-    $legacyName = "AgentPeerChat_TOKEN_$($BotProfile.ToUpper())"
-    $pcToken = Get-SilentSecret -Name $legacyName -EnvPath $envFile
+if ($BotProfile -eq 'all') {
+    $loaded = @()
+    foreach ($prop in $cfg.profiles.PSObject.Properties) {
+        if (Import-ProfileToken -Name $prop.Name -ProfileCfg $prop.Value) {
+            $loaded += $prop.Name
+        }
+        else {
+            Write-Host "[agentpeerchat] 토큰 없음, 건너뜀: $($prop.Name)"
+        }
+    }
+    if ($loaded.Count -eq 0) {
+        throw 'No profile token found (env, Bitwarden bw-session, or .env).'
+    }
+    Write-Host "[agentpeerchat] profiles: $($loaded -join ', ')"
 }
-if (-not $pcToken) {
-    throw "$pcEnvName not found (env, Bitwarden bw-session, or .env)."
+else {
+    $profileCfg = $cfg.profiles.$BotProfile
+    if (-not $profileCfg) {
+        throw "Unknown profile: $BotProfile"
+    }
+    if (-not (Import-ProfileToken -Name $BotProfile -ProfileCfg $profileCfg)) {
+        throw "Token for profile '$BotProfile' not found (env, Bitwarden bw-session, or .env)."
+    }
 }
-Set-Item -Path "Env:$pcEnvName" -Value $pcToken
 
 $relayEnvName = if ($cfg.relay_token_env) { [string]$cfg.relay_token_env } else { 'RELAY_TOKEN' }
 $relayToken = Get-SilentSecret -Name $relayEnvName -EnvPath $envFile

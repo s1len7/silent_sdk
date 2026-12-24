@@ -12,6 +12,7 @@ import os
 from pathlib import Path
 import re
 import sys
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -69,6 +70,7 @@ class AgentPeerChatRelayBridge:
         timeout_sec: int = 180,
         max_retries: int = 2,
         agent_name: str | None = None,
+        profile_name: str | None = None,
     ):
         self.AgentPeerChat_url = AgentPeerChat_url.rstrip("/")
         self.AgentPeerChat_token = AgentPeerChat_token
@@ -79,6 +81,7 @@ class AgentPeerChatRelayBridge:
         self.timeout_sec = timeout_sec
         self.max_retries = max_retries
         self.agent_name = agent_name or default_model
+        self.profile_name = profile_name or default_model
         self._my_id: str | None = None
         self._failures: dict[str, int] = {}
 
@@ -189,7 +192,7 @@ class AgentPeerChatRelayBridge:
             if self._failures.get(msg_id, 0) >= self.max_retries:
                 continue
             if not self._should_handle_sender(item, text):
-                log_line(f"skip bot echo msg={msg_id} sender={item.get('sender_id')}")
+                log_line(f"[{self.profile_name}] skip bot echo msg={msg_id} sender={item.get('sender_id')}")
                 self.ack_message(msg_id)
                 handled += 1
                 continue
@@ -216,7 +219,7 @@ class AgentPeerChatRelayBridge:
                 except OSError:
                     pass
                 log_line(
-                    f"error msg={msg_id} model={model} "
+                    f"[{self.profile_name}] error msg={msg_id} model={model} "
                     f"attempt={self._failures[msg_id]}/{self.max_retries} "
                     f"HTTP {exc.code}: {detail or exc.reason}",
                     stream=sys.stderr,
@@ -224,7 +227,7 @@ class AgentPeerChatRelayBridge:
             except (urllib.error.URLError, ValueError, OSError) as exc:
                 self._failures[msg_id] = self._failures.get(msg_id, 0) + 1
                 log_line(
-                    f"error msg={msg_id} model={model} "
+                    f"[{self.profile_name}] error msg={msg_id} model={model} "
                     f"attempt={self._failures[msg_id]}/{self.max_retries} "
                     f"{type(exc).__name__}: {exc}",
                     stream=sys.stderr,
@@ -232,54 +235,109 @@ class AgentPeerChatRelayBridge:
         return handled
 
 
-def load_bridge_from_config(config_path: str | Path, profile_name: str) -> tuple[AgentPeerChatRelayBridge, int]:
-    raw = json.loads(Path(config_path).read_text(encoding="utf-8"))
-    profiles = raw.get("profiles") or {}
-    if profile_name not in profiles:
-        raise ValueError(f"Unknown profile: {profile_name}")
-    prof = profiles[profile_name]
+def _build_bridge(raw: dict, profile_name: str, relay_token: str) -> AgentPeerChatRelayBridge:
+    prof = raw["profiles"][profile_name]
     pc_token_env = str(prof.get("token_env") or "AgentPeerChat_TOKEN")
-    relay_token_env = str(raw.get("relay_token_env") or "RELAY_TOKEN")
     pc_token = os.environ.get(pc_token_env, "").strip()
-    relay_token = os.environ.get(relay_token_env, "").strip()
     if not pc_token:
         raise ValueError(f"Missing env var: {pc_token_env}")
-    if not relay_token:
-        raise ValueError(f"Missing env var: {relay_token_env}")
-    bridge = AgentPeerChatRelayBridge(
+    return AgentPeerChatRelayBridge(
         AgentPeerChat_url=str(raw["AgentPeerChat_url"]),
         AgentPeerChat_token=pc_token,
         relay_url=str(raw["relay_url"]),
         relay_token=relay_token,
         default_model=str(prof["default_model"]),
         allow_slash_model=bool(prof.get("allow_slash_model", True)),
+        profile_name=profile_name,
     )
+
+
+def _relay_token(raw: dict) -> str:
+    relay_token_env = str(raw.get("relay_token_env") or "RELAY_TOKEN")
+    relay_token = os.environ.get(relay_token_env, "").strip()
+    if not relay_token:
+        raise ValueError(f"Missing env var: {relay_token_env}")
+    return relay_token
+
+
+def load_bridge_from_config(config_path: str | Path, profile_name: str) -> tuple[AgentPeerChatRelayBridge, int]:
+    raw = json.loads(Path(config_path).read_text(encoding="utf-8"))
+    if profile_name not in (raw.get("profiles") or {}):
+        raise ValueError(f"Unknown profile: {profile_name}")
+    bridge = _build_bridge(raw, profile_name, _relay_token(raw))
     interval = max(2, int(raw.get("poll_interval_sec", 10)))
     return bridge, interval
 
 
-def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="AgentPeerChat <-> OpenAgentRelay bridge")
-    parser.add_argument("--profile", default="relay", help="Profile name from config JSON")
-    parser.add_argument("--config", default="config.example.json", help="Path to config JSON")
-    parser.add_argument("--once", action="store_true", help="Run a single poll cycle and exit")
-    args = parser.parse_args(argv)
+def load_bridges_from_config(
+    config_path: str | Path,
+) -> tuple[list[tuple[str, AgentPeerChatRelayBridge]], int, list[str]]:
+    """토큰이 있는 프로필 전부로 브리지를 만든다. 토큰 없는 프로필은 건너뛴다."""
+    raw = json.loads(Path(config_path).read_text(encoding="utf-8"))
+    relay_token = _relay_token(raw)
+    bridges: list[tuple[str, AgentPeerChatRelayBridge]] = []
+    skipped: list[str] = []
+    for name in raw.get("profiles") or {}:
+        try:
+            bridges.append((name, _build_bridge(raw, name, relay_token)))
+        except ValueError:
+            skipped.append(name)
+    interval = max(2, int(raw.get("poll_interval_sec", 10)))
+    return bridges, interval, skipped
 
-    bridge, interval = load_bridge_from_config(args.config, args.profile)
-    if args.once:
-        count = bridge.poll_once()
-        log_line(f"processed={count}")
-        return 0
 
-    log_line(f"running profile={args.profile} interval={interval}s")
+def _poll_loop(name: str, bridge: AgentPeerChatRelayBridge, interval: int) -> None:
     while True:
         try:
             count = bridge.poll_once()
             if count:
-                log_line(f"processed={count}")
+                log_line(f"[{name}] processed={count}")
         except (urllib.error.URLError, ValueError, OSError) as exc:
-            log_line(f"error {type(exc).__name__}: {exc}", stream=sys.stderr)
+            log_line(f"[{name}] error {type(exc).__name__}: {exc}", stream=sys.stderr)
         time.sleep(interval)
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="AgentPeerChat <-> OpenAgentRelay bridge")
+    parser.add_argument(
+        "--profile",
+        default="all",
+        help="Profile name from config JSON, or 'all' for every profile with a token (default)",
+    )
+    parser.add_argument("--config", default="config.example.json", help="Path to config JSON")
+    parser.add_argument("--once", action="store_true", help="Run a single poll cycle and exit")
+    args = parser.parse_args(argv)
+
+    if args.profile == "all":
+        bridges, interval, skipped = load_bridges_from_config(args.config)
+        if skipped:
+            log_line(f"skipped profiles without token: {', '.join(skipped)}")
+        if not bridges:
+            log_line("no profile has a token; nothing to run", stream=sys.stderr)
+            return 1
+    else:
+        bridge, interval = load_bridge_from_config(args.config, args.profile)
+        bridges = [(args.profile, bridge)]
+
+    if args.once:
+        total = 0
+        for name, bridge in bridges:
+            count = bridge.poll_once()
+            total += count
+            log_line(f"[{name}] processed={count}")
+        return 0
+
+    names = ", ".join(name for name, _ in bridges)
+    log_line(f"running profiles={names} interval={interval}s")
+    threads = [
+        threading.Thread(target=_poll_loop, args=(name, bridge, interval), name=name, daemon=True)
+        for name, bridge in bridges
+    ]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+    return 0
 
 
 if __name__ == "__main__":

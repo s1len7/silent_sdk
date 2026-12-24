@@ -55,11 +55,11 @@
       "source": "tools/happy"
     },
     {
-      "name": "hermes@agentpeerchat",
+      "name": "agentpeerchat@relay",
       "process": "python",
       "match": "bridge.py --profile hermes",
       "port": 0,
-      "task": "AgentPeerChat Relay Hermes",
+      "task": "AgentPeerChat Relay",
       "source": "tools/open-agent-relay/agentpeerchat"
     },
     {

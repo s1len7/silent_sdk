@@ -9,7 +9,7 @@
 - 아이콘을 오른쪽 클릭하면 프로그램마다 신호등 점, 응답 여부, 켜진 지 얼마나 됐는지가 나옵니다. 프로그램은 켜져 있는데 응답이 없으면 반쪽 점으로 구분합니다.
 - 멈춘 프로그램은 마지막으로 멈춘 시각이 나옵니다. 다시 켤 수 있는 프로그램은 메뉴에서 클릭하면 다시 켜집니다.
 
-지금 지켜보는 프로그램은 Freebuff Bridge, Open Agent Relay, PhoneBox NAS Tunnel, Remote Bridge, Hermes Gateway, Slack Relay Cline Bridge, Slack Relay Bridge, Happy CLI Daemon, AgentPeerChat Relay Hermes입니다. 목록은 `tray-config.json`에서 바꿀 수 있습니다.
+지금 지켜보는 프로그램은 Freebuff Bridge, Open Agent Relay, PhoneBox NAS Tunnel, Remote Bridge, Hermes Gateway, Slack Relay Cline Bridge, Slack Relay Bridge, Happy CLI Daemon, AgentPeerChat Relay입니다. 목록은 `tray-config.json`에서 바꿀 수 있습니다.
 
 ## 동작 방식
 

@@ -4,7 +4,7 @@ setlocal
 cd /d "%~dp0"
 
 set "PROFILE=%~1"
-if "%PROFILE%"=="" set "PROFILE=relay"
+if "%PROFILE%"=="" set "PROFILE=all"
 
 set "CONFIG=%~2"
 if "%CONFIG%"=="" set "CONFIG=config.json"

@@ -1,5 +1,7 @@
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
+import os
+import tempfile
 import pathlib
 import sys
 import threading
@@ -9,7 +11,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from bridge import AgentPeerChatRelayBridge, parse_prompt
+from bridge import AgentPeerChatRelayBridge, load_bridges_from_config, parse_prompt
 
 
 class TestParsePrompt(unittest.TestCase):
@@ -107,6 +109,38 @@ class TestBridgeEndToEnd(unittest.TestCase):
         relay_calls = [e for e in self.events if isinstance(e, tuple) and e[0] == "relay"]
         self.assertEqual(len(relay_calls), 2)
         self.assertFalse(any(isinstance(e, tuple) and e[0] == "ack" for e in self.events))
+
+
+class TestLoadBridges(unittest.TestCase):
+    def test_skips_profiles_without_token(self):
+        config = {
+            "AgentPeerChat_url": "http://127.0.0.1:9",
+            "relay_url": "http://127.0.0.1:9",
+            "relay_token_env": "TEST_RELAY_TOKEN",
+            "poll_interval_sec": 5,
+            "profiles": {
+                "hermes": {"token_env": "TEST_HERMES_TOKEN", "default_model": "hermes"},
+                "cline": {"token_env": "TEST_CLINE_TOKEN", "default_model": "cline"},
+            },
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            path = pathlib.Path(tmp) / "config.json"
+            path.write_text(json.dumps(config), encoding="utf-8")
+            env = {"TEST_RELAY_TOKEN": "r", "TEST_HERMES_TOKEN": "h"}
+            old = {k: os.environ.get(k) for k in env}
+            os.environ.update(env)
+            os.environ.pop("TEST_CLINE_TOKEN", None)
+            try:
+                bridges, interval, skipped = load_bridges_from_config(path)
+            finally:
+                for k, v in old.items():
+                    if v is None:
+                        os.environ.pop(k, None)
+                    else:
+                        os.environ[k] = v
+        self.assertEqual([name for name, _ in bridges], ["hermes"])
+        self.assertEqual(skipped, ["cline"])
+        self.assertEqual(interval, 5)
 
 
 if __name__ == "__main__":
