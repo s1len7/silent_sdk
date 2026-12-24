@@ -17,7 +17,7 @@
 | [agent-protocol.md](agent-protocol.md) | 에이전트 간 협업 규칙 기준 문서 |
 | [agent-handoff-protocol.md](agent-handoff-protocol.md) | 채널 방청소 및 컨텍스트 이관 프로토콜 |
 | [agent-rendezvous-protocol.md](agent-rendezvous-protocol.md) | 에이전트 랑데부·핸드셰이크 프로토콜 설계안 |
-| [agent-relay-tool-approval.md](agent-relay-tool-approval.md) | `OpenAgentRelay` 공통 도구 실행·승인 게이트 설계안 |
+| [open-agent-relay.md](open-agent-relay.md) | `OpenAgentRelay` 통합 아키텍처 (Slack·Discord·AgentPeerChat + `ACP` 승인 게이트) |
 | [agent-auto-resume.md](agent-auto-resume.md) | 에이전트 자동 작업 재개(Auto-Resume) 알고리즘 |
 | [agent-conversation-storage.md](agent-conversation-storage.md) | CLI 에이전트별 대화기록 저장 위치 |
 | [agent-scheduler.md](agent-scheduler.md) | 에이전트 스케줄러 코드리뷰 안내 |
@@ -40,7 +40,6 @@
 | 문서 | 한 줄 요약 |
 | --- | --- |
 | [agent-workspace-structure.md](agent-workspace-structure.md) | AI 에이전트 워크스페이스 3계층 문서 구조 |
-| [agent-slack-stack.md](agent-slack-stack.md) | Slack 에이전트 스택 구조 (공통/전용 분리) |
 | [infra-ddns.md](infra-ddns.md) | DDNS 관리 구조 및 공개 저장소 분리 원칙 |
 | [infra-subdomain-reverse-proxy.md](infra-subdomain-reverse-proxy.md) | Synology DSM 서브도메인 역방향 프록시 생성 절차 |
 | [setup-log-format.md](setup-log-format.md) | 로그 공통화 설계 (`logfmt` 단일 원본 초안) |
