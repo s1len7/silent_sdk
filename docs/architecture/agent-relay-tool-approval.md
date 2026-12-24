@@ -107,6 +107,10 @@ waiting_approval ──(TTL 만료)───────> expired (기본 300초
 | **래퍼 사전 차단 (폴백)** | CLI가 비대화형 TUI 전용 | 즉시 모든 CLI에 적용 가능 | 세밀한 중간 재개 어려움 |
 
 - 1차 검증 대상: **`Hermes`** (현재 `gateway`가 이미 `security.protected_instruction_files` 승인 흐름을 보유하므로 동작 비교 기준이 명확함)
+  - **`hermes --help` 실측 확인 (2026-12-24)**:
+    - `-z, --oneshot`: 도구·메모리·`AGENTS.md`는 로드되지만 **승인이 자동 우회(`approvals are auto-bypassed`)**된다. 따라서 `ask` 정책을 지키려면 `-z` 대신 아래 네이티브 프로토콜을 써야 한다.
+    - **`hermes acp`**: **ACP(Agent Client Protocol) 서버**로 stdio JSON-RPC 양방향 통신을 네이티브 지원한다 → **1순위 어댑터 경로** (세션 유지 + 도구 승인 일시정지/재개).
+    - 보조 옵션: `hermes serve`(헤드리스 백엔드), `--usage-file PATH`(실패 시에도 JSON 토큰/비용 리포트 기록), `-t TOOLSETS`, `--checkpoints`, `--resume SESSION`.
 - 2차 확장: `Cline` · `Junie` · `Kilo` 어댑터 순차 편입
 
 ## 6. 단계별 적용 계획
