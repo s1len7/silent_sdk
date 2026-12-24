@@ -7,15 +7,16 @@
 #   없으면 <device_dir>/<modules_dir>/<entry>.sh
 # - 실행 후 run_failed(실패 수), run_skipped(SKIP 수)를 남김 (진입점이 재부팅 판단 등에 사용)
 
-# logfmt 한 줄 병기: 기존 사람이 읽는 줄은 그대로 두고 기계가 뽑을 줄을 함께 남김
-logfmt() {
-    local level="$1" msg="$2"; shift 2
-    local ts; ts="$(date +%Y-%m-%dT%H:%M:%S%z)"
-    ts="${ts:0:22}:${ts:22:2}"
-    printf 'ts=%s level=%s msg="%s" host=%s' "$ts" "$level" "$msg" "$(hostname)"
-    local kv; for kv in "$@"; do printf ' %s' "$kv"; done
-    echo
-}
+# 로그 형식 함수는 같은 폴더 lib.sh가 원본이다 (설계: docs/architecture/setup-log-format.md)
+# 라이브러리를 못 찾으면 셋업을 멈추지 않고 콘솔 출력만으로 계속한다.
+# shellcheck source=devices/_shared/lib.sh
+if ! source "$(dirname "${BASH_SOURCE[0]}")/lib.sh" 2>/dev/null; then
+    echo "[warn] log library not found; continuing with console output only" >&2
+    log_console() { printf '[%s] %s\n' "${1:-}" "${2:-}"; }
+    log_step_start() { echo; log_console "${1:-}" "started"; }
+    log_step_finish() { log_console "${1:-}" "${2:-} (${3:-0}s)"; }
+    log_setup_summary() { :; }
+fi
 
 run_modules() {
     local device_dir="$1" modules_dir="$2" width="$3"
@@ -32,9 +33,7 @@ run_modules() {
             name="$entry"
             module="$device_dir/$modules_dir/$entry.sh"
         fi
-        echo
-        echo "=== [$name] started $(date +%H:%M:%S)"
-        logfmt info "Step started" "module=$name"
+        log_step_start "$name"
         start=$SECONDS
         if [[ -f "$module" ]]; then
             bash "$module"
@@ -48,23 +47,23 @@ run_modules() {
             3) result=SKIP; skipped=$((skipped + 1)) ;;
             *) result="FAIL (exit $code)"; failed=$((failed + 1)); failed_names+=("$name") ;;
         esac
-        echo "=== [$name] $result ($((SECONDS - start))s)"
-        local level=info; [[ "$result" == FAIL* ]] && level=error
-        logfmt "$level" "Step finished" "module=$name" "result=${result%% *}" "seconds=$((SECONDS - start))"
-        summary+=("$(printf '%-*s %s' "$width" "$name" "$result")")
+        local seconds=$((SECONDS - start))
+        log_step_finish "$name" "$result" "$seconds"
+        summary+=("$(printf '%-*s %s (%ss)' "$width" "$name" "$result" "$seconds")")
     done
 
     echo
-    echo "=== Summary"
+    log_console setup "summary total=${#summary[@]} ok=$((${#summary[@]} - skipped - failed)) skipped=$skipped failed=$failed"
     printf '%s\n' "${summary[@]}"
     if (( failed )); then
         echo "$failed of ${#summary[@]} modules failed. See the log, then run the setup again (finished modules are skipped)."
     else
         echo "All ${#summary[@]} modules succeeded or were already set up."
     fi
+    # log_dir는 진입점이 설정한다.
+    # shellcheck disable=SC2154
     echo "Log: $log_dir/setup.log"
-    local level=info; (( failed )) && level=error
-    logfmt "$level" "Setup summary" "total=${#summary[@]}" "skipped=$skipped" "failed=$failed"
+    log_setup_summary "${#summary[@]}" "$skipped" "$failed"
 
     # 실패한 모듈이 있으면 로그를 NAS로 자동 전송 (설계: docs/architecture/setup-log-reporting.md)
     if (( failed )); then
@@ -73,6 +72,9 @@ run_modules() {
             --device "$(basename "$device_dir")" --failed "$joined" || true
     fi
 
+    # 진입점이 재부팅 판단 등에 읽는 값이라 여기서 쓰지 않는다.
+    # shellcheck disable=SC2034
     run_failed=$failed
+    # shellcheck disable=SC2034
     run_skipped=$skipped
 }
