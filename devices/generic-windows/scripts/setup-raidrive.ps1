@@ -75,7 +75,7 @@ $arch = switch ($env:PROCESSOR_ARCHITECTURE) {
 }
 $downloadPage = 'https://www.raidrive.com' + '/download'
 Write-Host 'Reading the official download page for the current RaiDrive MSI'
-$page = Invoke-WebRequest -UseBasicParsing $downloadPage -TimeoutSec 60
+$page = Invoke-WebRequest -UseBasicParsing -Uri $downloadPage -TimeoutSec 60
 $pattern = "https://app\.raidrive\.com/download/raidrive\.mount/release/RaiDrive\.Mount_[0-9.]+_$arch\.msi"
 $match = [regex]::Match($page.Content, $pattern)
 if (-not $match.Success) { throw "No $arch MSI link found on the RaiDrive download page" }

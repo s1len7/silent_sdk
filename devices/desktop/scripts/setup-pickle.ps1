@@ -29,7 +29,7 @@ if ($package) {
 # Find the current Windows installer link on the official site. Only links
 # on downloads.pickle.com ending in .msix are accepted.
 Write-Host 'Finding the Pickle Windows installer on pickle.com'
-$page = Invoke-WebRequest -UseBasicParsing 'https://pickle.com' -TimeoutSec 60
+$page = Invoke-WebRequest -UseBasicParsing -Uri 'https://pickle.com' -TimeoutSec 60
 $match = [regex]::Match($page.Content, 'https://downloads\.pickle\.com/[^"''\s<>]+\.msix')
 if (-not $match.Success) {
     throw 'No Pickle .msix link found on https://pickle.com. Download it by hand from the app download menu there'
