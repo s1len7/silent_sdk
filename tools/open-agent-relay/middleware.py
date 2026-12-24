@@ -1632,7 +1632,10 @@ class GenericCliAdapter:
         yield self.complete(request, timeout_seconds)
 
 
-def create_server(config, adapters, usage_logger=None):
+def create_server(config, adapters, usage_logger=None, approval_store=None):
+    from approvals import ApprovalConflictError, ApprovalStore
+
+    active_approvals = approval_store if approval_store is not None else ApprovalStore()
     try:
         bind_address = ipaddress.ip_address(config.host)
     except ValueError as error:
@@ -1737,9 +1740,27 @@ def create_server(config, adapters, usage_logger=None):
 
         def do_GET(self):
             started = time.monotonic()
-            path = urllib.parse.urlsplit(self.path).path
+            parsed = urllib.parse.urlsplit(self.path)
+            path = parsed.path
             if path in {"/health", "/v1/health"}:
                 self._send_json(200, self._health_payload())
+                return
+            if path == "/v1/approvals":
+                if not self._authorized():
+                    self._fail(
+                        RequestFailure(401, "invalid_api_key", "Invalid authentication credentials.", "auth_failure"),
+                        started=started,
+                    )
+                    return
+                query = urllib.parse.parse_qs(parsed.query)
+                status_filter = query.get("status", [None])[0]
+                if status_filter is not None and status_filter not in {"pending", "allowed", "denied", "expired"}:
+                    self._fail(
+                        RequestFailure(400, "invalid_request", "Unsupported approval status filter."),
+                        started=started,
+                    )
+                    return
+                self._send_json(200, {"items": active_approvals.list_approvals(status=status_filter)})
                 return
             if path != "/v1/models":
                 self._fail(RequestFailure(404, "not_found", "Endpoint not found."), started=started)
@@ -1836,6 +1857,39 @@ def create_server(config, adapters, usage_logger=None):
             started = time.monotonic()
             model = "unknown"
             path = urllib.parse.urlsplit(self.path).path
+            if path.startswith("/v1/approvals/"):
+                if not self._authorized():
+                    self._fail(
+                        RequestFailure(401, "invalid_api_key", "Invalid authentication credentials.", "auth_failure"),
+                        started=started,
+                    )
+                    return
+                approval_id = path[len("/v1/approvals/"):]
+                if not approval_id or "/" in approval_id:
+                    self._fail(RequestFailure(404, "not_found", "Approval not found."), started=started)
+                    return
+                try:
+                    content_length = int(self.headers.get("Content-Length", "0"))
+                    body = json.loads(self.rfile.read(content_length).decode("utf-8")) if content_length > 0 else {}
+                    if not isinstance(body, dict):
+                        raise ValueError("JSON body must be an object.")
+                    record = active_approvals.decide(
+                        approval_id,
+                        decision=str(body.get("decision", "")),
+                        scope=str(body.get("scope", "once")),
+                        actor=str(body.get("actor", "owner")),
+                    )
+                except KeyError:
+                    self._fail(RequestFailure(404, "not_found", "Approval not found."), started=started)
+                    return
+                except ApprovalConflictError as error:
+                    self._fail(RequestFailure(409, "approval_conflict", str(error)), started=started)
+                    return
+                except (UnicodeDecodeError, json.JSONDecodeError, ValueError) as error:
+                    self._fail(RequestFailure(400, "invalid_request", str(error)), started=started)
+                    return
+                self._send_json(200, record.to_dict())
+                return
             if path != "/v1/chat/completions":
                 self._fail(RequestFailure(404, "not_found", "Endpoint not found."), started=started)
                 return
