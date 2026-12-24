@@ -43,6 +43,9 @@
 
 | 스킬 | 쓰는 때 |
 | --- | --- |
+| [ci-debug](skills/ci-debug/SKILL.md) | `static-checks` CI 실패 분석 및 `PSScriptAnalyzer`·BOM·ASCII·`baseline` 수정 시 |
+| [discord-bot-ops](skills/discord-bot-ops/SKILL.md) | Discord 봇 초기 연결(`MESSAGE_CONTENT`, 최소 권한 초대, 허용 목록) 및 운영 장애 점검 시 |
+| [doc-refactor](skills/doc-refactor/SKILL.md) | 문서 통합·폴더화·분리(4기준), 계층 정리, 상대 링크 전수 검증 시 |
 | [dotenv-secret](skills/dotenv-secret/SKILL.md) | 스크립트가 `.env` 비밀값을 화면·로그·문서에 남기지 않고 읽어 쓸 때 |
 | [free-model-check](skills/free-model-check/SKILL.md) | 에이전트에 쓸 AI 모델을 고르거나 바꾸기 전에 무료 여부와 도구 호출을 실제 요청으로 시험할 때 |
 | [git-commit-push](skills/git-commit-push/SKILL.md) | silent_sdk나 파생 저장소에서 커밋·푸시를 요청받았을 때 |
