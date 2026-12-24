@@ -9,7 +9,7 @@ $heartbeatLib = Join-Path $PSScriptRoot '..\..\_shared\lib-heartbeat.ps1'
 if (Test-Path -LiteralPath $heartbeatLib) { . $heartbeatLib }
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
-function Write-Log {
+function Write-SetupLog {
     param([string]$Message)
     $stamp = Get-Date -Format 'yyyy-MM-dd HH:mm:ss.fff'
     Write-Information "$stamp [silent_sdk][discord] $Message" -InformationAction Continue
@@ -43,7 +43,7 @@ function Remove-DiscordAutostart {
     param()
     $runKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
     if (-not (Get-DiscordAutostart)) {
-        Write-Log 'autostart: no HKCU Run entry'
+        Write-SetupLog 'autostart: no HKCU Run entry'
         return $false
     }
     if (-not $PSCmdlet.ShouldProcess('HKCU Run entry Discord', 'Remove')) {
@@ -53,7 +53,7 @@ function Remove-DiscordAutostart {
     if (Get-DiscordAutostart) {
         throw 'Discord HKCU Run entry still present after removal'
     }
-    Write-Log 'autostart: removed HKCU Run entry'
+    Write-SetupLog 'autostart: removed HKCU Run entry'
     return $true
 }
 
@@ -61,20 +61,20 @@ $discordExe = Get-DiscordExe
 $autostart = Get-DiscordAutostart
 if ($discordExe) {
     $version = (Get-Item -LiteralPath $discordExe).VersionInfo.FileVersion
-    Write-Log "installed: $discordExe (version $version)"
+    Write-SetupLog "installed: $discordExe (version $version)"
 }
 else {
-    Write-Log "not installed: no Discord.exe under $env:LOCALAPPDATA\Discord"
+    Write-SetupLog "not installed: no Discord.exe under $env:LOCALAPPDATA\Discord"
 }
 if ($autostart) {
-    Write-Log "autostart: HKCU Run entry present"
+    Write-SetupLog "autostart: HKCU Run entry present"
 }
 else {
-    Write-Log 'autostart: no HKCU Run entry'
+    Write-SetupLog 'autostart: no HKCU Run entry'
 }
 
 if ($CheckOnly) {
-    Write-Log 'check only: nothing was installed or changed'
+    Write-SetupLog 'check only: nothing was installed or changed'
     if (-not $discordExe) {
         Set-Variable -Name SetupStepSkipped -Value $true -Scope Global
     }
@@ -84,10 +84,10 @@ if ($CheckOnly) {
 if ($discordExe) {
     $removed = Remove-DiscordAutostart
     if ($removed) {
-        Write-Log 'Discord is already installed; autostart removed'
+        Write-SetupLog 'Discord is already installed; autostart removed'
     }
     else {
-        Write-Log 'Discord is already installed, skipped'
+        Write-SetupLog 'Discord is already installed, skipped'
         Set-Variable -Name SetupStepSkipped -Value $true -Scope Global
     }
     return
@@ -101,7 +101,7 @@ else {
     'https://discord.com/api/download?platform=win'
 }
 $installer = Join-Path $env:TEMP 'DiscordSetup.exe'
-Write-Log "downloading Discord installer from discord.com"
+Write-SetupLog "downloading Discord installer from discord.com"
 & curl.exe -fL --progress-bar -o $installer $downloadUrl
 if ($LASTEXITCODE -ne 0) { throw "Download failed: exit code $LASTEXITCODE" }
 
@@ -109,9 +109,9 @@ $sig = Get-AuthenticodeSignature -LiteralPath $installer
 if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notmatch 'Discord') {
     throw "Installer signature check failed: $($sig.Status) $($sig.SignerCertificate.Subject)"
 }
-Write-Log "installer signature valid: $($sig.SignerCertificate.Subject)"
+Write-SetupLog "installer signature valid: $($sig.SignerCertificate.Subject)"
 
-Write-Log 'installing Discord (per-user, silent)'
+Write-SetupLog 'installing Discord (per-user, silent)'
 if (Get-Command Wait-ProcessWithHeartbeat -ErrorAction SilentlyContinue) {
     $proc = Wait-ProcessWithHeartbeat -FilePath $installer -ArgumentList '--silent' -Label 'installing Discord'
     $exitCode = $proc.ExitCode
@@ -129,5 +129,5 @@ if (-not $discordExe) {
 }
 [void](Remove-DiscordAutostart)
 $version = (Get-Item -LiteralPath $discordExe).VersionInfo.FileVersion
-Write-Log "Discord installed: $discordExe (version $version)"
-Write-Log 'next step (user): start Discord and sign in'
+Write-SetupLog "Discord installed: $discordExe (version $version)"
+Write-SetupLog 'next step (user): start Discord and sign in'

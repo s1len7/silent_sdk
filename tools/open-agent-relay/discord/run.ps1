@@ -10,7 +10,7 @@ param(
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 
-function Write-Log {
+function Write-BridgeLog {
     param([string]$Message)
     $stamp = Get-Date -Format 'yyyy-MM-dd HH:mm:ss.fff'
     Write-Host "$stamp [silent_sdk][discord] $Message"
@@ -31,7 +31,7 @@ if (-not (Test-Path -LiteralPath $resolvedConfig)) {
         throw "Config file not found: $resolvedConfig"
     }
     $resolvedConfig = Join-Path $PSScriptRoot 'config.example.json'
-    Write-Log "config.json not found, using config.example.json (allowlist is empty, nobody is answered)"
+    Write-BridgeLog "config.json not found, using config.example.json (allowlist is empty, nobody is answered)"
 }
 $cfg = Get-Content -LiteralPath $resolvedConfig -Raw -Encoding UTF8 | ConvertFrom-Json
 
@@ -47,7 +47,7 @@ function Import-ProfileToken {
 }
 
 if ($CheckConfig) {
-    Write-Log 'check config only: secrets are not loaded, token presence is env-only'
+    Write-BridgeLog 'check config only: secrets are not loaded, token presence is env-only'
 }
 elseif ($BotProfile -eq 'all') {
     $loaded = @()
@@ -56,13 +56,13 @@ elseif ($BotProfile -eq 'all') {
             $loaded += $prop.Name
         }
         else {
-            Write-Log "no token, skipped: $($prop.Name)"
+            Write-BridgeLog "no token, skipped: $($prop.Name)"
         }
     }
     if ($loaded.Count -eq 0 -and -not $CheckConfig) {
         throw 'No profile token found (env, Bitwarden bw-session, or .env).'
     }
-    Write-Log "profiles: $($loaded -join ', ')"
+    Write-BridgeLog "profiles: $($loaded -join ', ')"
 }
 else {
     $profileCfg = $cfg.profiles.$BotProfile

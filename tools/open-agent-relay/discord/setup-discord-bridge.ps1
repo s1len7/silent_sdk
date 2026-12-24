@@ -10,7 +10,7 @@ param(
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 
-function Write-Log {
+function Write-BridgeLog {
     param([string]$Message)
     $stamp = Get-Date -Format 'yyyy-MM-dd HH:mm:ss.fff'
     Write-Host "$stamp [silent_sdk][discord-bridge] $Message"
@@ -25,29 +25,29 @@ $existing = Get-ScheduledTask -TaskName $discordTaskName -ErrorAction SilentlyCo
 
 if ($CheckOnly) {
     if (-not $existing) {
-        Write-Log "scheduled task '$discordTaskName' is not registered"
+        Write-BridgeLog "scheduled task '$discordTaskName' is not registered"
         $global:SetupStepSkipped = $true
         return
     }
     $action = $existing.Actions | Select-Object -First 1
-    Write-Log "scheduled task '$discordTaskName' state=$($existing.State) execute=$($action.Execute) argument=$($action.Arguments)"
+    Write-BridgeLog "scheduled task '$discordTaskName' state=$($existing.State) execute=$($action.Execute) argument=$($action.Arguments)"
     if ($action.Execute -notlike '*conhost.exe' -or $action.Arguments -ne $expectedArgument) {
-        Write-Log "scheduled task '$discordTaskName' action differs from expected; run setup-discord-bridge.ps1 to update it"
+        Write-BridgeLog "scheduled task '$discordTaskName' action differs from expected; run setup-discord-bridge.ps1 to update it"
     }
     $limit = $existing.Settings.ExecutionTimeLimit
-    Write-Log "scheduled task '$discordTaskName' execution_time_limit=$limit triggers=$(@($existing.Triggers).Count)"
+    Write-BridgeLog "scheduled task '$discordTaskName' execution_time_limit=$limit triggers=$(@($existing.Triggers).Count)"
     if ($limit -ne 'PT0S') {
-        Write-Log "scheduled task '$discordTaskName' has an execution time limit; run setup-discord-bridge.ps1 to remove it"
+        Write-BridgeLog "scheduled task '$discordTaskName' has an execution time limit; run setup-discord-bridge.ps1 to remove it"
     }
     return
 }
 
 if ($Remove) {
     if ($existing -and $existing.State -eq 'Running') {
-        Write-Log "scheduled task '$discordTaskName' is running; stop it first: Stop-ScheduledTask -TaskName '$discordTaskName'"
+        Write-BridgeLog "scheduled task '$discordTaskName' is running; stop it first: Stop-ScheduledTask -TaskName '$discordTaskName'"
     }
     if (-not $existing) {
-        Write-Log "scheduled task '$discordTaskName' is not registered, nothing to remove"
+        Write-BridgeLog "scheduled task '$discordTaskName' is not registered, nothing to remove"
         $global:SetupStepSkipped = $true
         return
     }
@@ -55,7 +55,7 @@ if ($Remove) {
     if (Get-ScheduledTask -TaskName $discordTaskName -ErrorAction SilentlyContinue) {
         throw "Scheduled task '$discordTaskName' still present after removal"
     }
-    Write-Log "scheduled task '$discordTaskName' removed"
+    Write-BridgeLog "scheduled task '$discordTaskName' removed"
     return
 }
 
@@ -66,7 +66,7 @@ $action = New-ScheduledTaskAction -Execute 'conhost.exe' -Argument $expectedArgu
 $trigger = New-ScheduledTaskTrigger -AtLogOn -User $env:USERNAME
 $principal = New-ScheduledTaskPrincipal -UserId $env:USERNAME -LogonType Interactive -RunLevel Limited
 if ($existing -and $existing.State -eq 'Running') {
-    Write-Log "scheduled task '$discordTaskName' is running; the running process keeps the old settings until restarted"
+    Write-BridgeLog "scheduled task '$discordTaskName' is running; the running process keeps the old settings until restarted"
 }
 # 상시 브리지라 실행 시간 제한을 없앤다 (기본값 PT72H면 3일 뒤 종료됨)
 $settings = New-ScheduledTaskSettingsSet -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 1) -ExecutionTimeLimit ([TimeSpan]::Zero) -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
@@ -76,5 +76,5 @@ $registered = Get-ScheduledTask -TaskName $discordTaskName -ErrorAction Silently
 if (-not $registered) {
     throw "Scheduled task '$discordTaskName' not found after registration"
 }
-Write-Log "scheduled task '$discordTaskName' registered (state=$($registered.State), not started)"
-Write-Log 'start it after the live test: Start-ScheduledTask -TaskName ''Discord Agent Bridge'''
+Write-BridgeLog "scheduled task '$discordTaskName' registered (state=$($registered.State), not started)"
+Write-BridgeLog 'start it after the live test: Start-ScheduledTask -TaskName ''Discord Agent Bridge'''

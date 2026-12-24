@@ -9,7 +9,7 @@ $heartbeatLib = Join-Path $PSScriptRoot '..\..\_shared\lib-heartbeat.ps1'
 if (Test-Path -LiteralPath $heartbeatLib) { . $heartbeatLib }
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
-function Write-Log {
+function Write-SetupLog {
     param([string]$Message)
     $stamp = Get-Date -Format 'yyyy-MM-dd HH:mm:ss.fff'
     Write-Information "$stamp [silent_sdk][aside] $Message" -InformationAction Continue
@@ -38,22 +38,22 @@ function Disable-AsideAnalytic {
     & $Cli settings analytics disable
     if ($LASTEXITCODE -ne 0) {
         # Aside가 꺼져 있거나 로그인 전이면 실패할 수 있다. 다음 실행에서 다시 끈다.
-        Write-Log 'analytics (Help improve Aside): could not turn off now, will retry next run'
+        Write-SetupLog 'analytics (Help improve Aside): could not turn off now, will retry next run'
         return
     }
-    Write-Log 'analytics (Help improve Aside): off'
+    Write-SetupLog 'analytics (Help improve Aside): off'
 }
 
 function Add-DuckDuckGoSearchEngine {
     # Aside 기본 검색엔진 목록에 DuckDuckGo가 없어 직접 넣는다.
     # Aside가 켜져 있으면 Web Data 파일이 잠겨 있어 건너뛴다.
     if (Get-Process -Name 'Aside' -ErrorAction SilentlyContinue) {
-        Write-Log 'search engine: Aside is running, DuckDuckGo registration skipped'
+        Write-SetupLog 'search engine: Aside is running, DuckDuckGo registration skipped'
         return
     }
     $webData = Join-Path $env:LOCALAPPDATA 'Aside\User Data\Default\Web Data'
     if (-not (Test-Path -LiteralPath $webData)) {
-        Write-Log 'search engine: no Web Data yet (first run pending), skipped'
+        Write-SetupLog 'search engine: no Web Data yet (first run pending), skipped'
         return
     }
     $python = Get-ChildItem -Path (Join-Path $env:LOCALAPPDATA 'Programs\Python') -Directory -Filter 'Python3*' -ErrorAction SilentlyContinue |
@@ -62,7 +62,7 @@ function Add-DuckDuckGoSearchEngine {
         Where-Object { Test-Path -LiteralPath $_ } |
         Select-Object -First 1
     if (-not $python) {
-        Write-Log 'search engine: python not found, DuckDuckGo registration skipped'
+        Write-SetupLog 'search engine: python not found, DuckDuckGo registration skipped'
         return
     }
     $script = Join-Path $env:TEMP 'aside-duckduckgo.py'
@@ -106,23 +106,23 @@ else:
     $result = & $python $script $webData
     Remove-Item -LiteralPath $script -Force -ErrorAction SilentlyContinue
     if ($LASTEXITCODE -ne 0) { throw "DuckDuckGo registration failed: exit code $LASTEXITCODE" }
-    Write-Log "search engine: DuckDuckGo $result"
+    Write-SetupLog "search engine: DuckDuckGo $result"
 }
 
 $asideExe = Get-AsideExe
 $asideCli = Get-AsideCli
 if ($asideExe) {
     $version = (Get-Item -LiteralPath $asideExe).VersionInfo.FileVersion
-    Write-Log "installed: $asideExe (version $version)"
+    Write-SetupLog "installed: $asideExe (version $version)"
 }
 else {
-    Write-Log 'not installed: no Aside.exe found'
+    Write-SetupLog 'not installed: no Aside.exe found'
 }
 
-if ($asideCli) { Write-Log "cli installed: $asideCli" } else { Write-Log 'cli not installed' }
+if ($asideCli) { Write-SetupLog "cli installed: $asideCli" } else { Write-SetupLog 'cli not installed' }
 
 if ($CheckOnly) {
-    Write-Log 'check only: nothing was installed or changed'
+    Write-SetupLog 'check only: nothing was installed or changed'
     if (-not $asideExe -or -not $asideCli) {
         Set-Variable -Name SetupStepSkipped -Value $true -Scope Global
     }
@@ -131,7 +131,7 @@ if ($CheckOnly) {
 
 if (-not $asideCli) {
     $cliInstaller = Join-Path $env:TEMP 'aside-install.ps1'
-    Write-Log 'downloading Aside CLI installer from releases.aside.com'
+    Write-SetupLog 'downloading Aside CLI installer from releases.aside.com'
     & curl.exe -fsSL -o $cliInstaller 'https://releases.aside.com/install.ps1'
     if ($LASTEXITCODE -ne 0) { throw "CLI installer download failed: exit code $LASTEXITCODE" }
     $cliSig = Get-AuthenticodeSignature -LiteralPath $cliInstaller
@@ -143,14 +143,14 @@ if (-not $asideCli) {
     Remove-Item -LiteralPath $cliInstaller -Force -ErrorAction SilentlyContinue
     $asideCli = Get-AsideCli
     if (-not $asideCli) { throw 'aside.exe CLI not found after install' }
-    Write-Log "cli installed: $asideCli"
+    Write-SetupLog "cli installed: $asideCli"
 }
 
 if ($asideExe) {
     Disable-AsideAnalytic -Cli $asideCli
     Add-DuckDuckGoSearchEngine
     & $asideCli skills install
-    Write-Log 'Aside is already installed, skipped'
+    Write-SetupLog 'Aside is already installed, skipped'
     Set-Variable -Name SetupStepSkipped -Value $true -Scope Global
     return
 }
@@ -158,7 +158,7 @@ if ($asideExe) {
 $arch = if ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64') { 'arm64' } else { 'x64' }
 $downloadUrl = "https://aside.com/api/download/windows?arch=$arch"
 $installer = Join-Path $env:TEMP 'AsideInstaller.exe'
-Write-Log "downloading Aside installer from aside.com ($arch)"
+Write-SetupLog "downloading Aside installer from aside.com ($arch)"
 & curl.exe -fL --progress-bar -o $installer $downloadUrl
 if ($LASTEXITCODE -ne 0) { throw "Download failed: exit code $LASTEXITCODE" }
 
@@ -166,9 +166,9 @@ $sig = Get-AuthenticodeSignature -LiteralPath $installer
 if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notmatch 'AT YOUR SIDE') {
     throw "Installer signature check failed: $($sig.Status) $($sig.SignerCertificate.Subject)"
 }
-Write-Log "installer signature valid: $($sig.SignerCertificate.Subject)"
+Write-SetupLog "installer signature valid: $($sig.SignerCertificate.Subject)"
 
-Write-Log 'installing Aside'
+Write-SetupLog 'installing Aside'
 if (Get-Command Wait-ProcessWithHeartbeat -ErrorAction SilentlyContinue) {
     $proc = Wait-ProcessWithHeartbeat -FilePath $installer -Label 'installing Aside'
     $exitCode = $proc.ExitCode
@@ -191,10 +191,10 @@ function Disable-AsideAnalytic {
     & $Cli settings analytics disable
     if ($LASTEXITCODE -ne 0) {
         # Aside가 꺼져 있거나 로그인 전이면 실패할 수 있다. 다음 실행에서 다시 끈다.
-        Write-Log 'analytics (Help improve Aside): could not turn off now, will retry next run'
+        Write-SetupLog 'analytics (Help improve Aside): could not turn off now, will retry next run'
         return
     }
-    Write-Log 'analytics (Help improve Aside): off'
+    Write-SetupLog 'analytics (Help improve Aside): off'
 }
 
 $asideExe = Get-AsideExe
@@ -203,8 +203,8 @@ if (-not $asideExe) {
     throw 'Aside.exe not found after install'
 }
 $version = (Get-Item -LiteralPath $asideExe).VersionInfo.FileVersion
-Write-Log "Aside installed: $asideExe (version $version)"
+Write-SetupLog "Aside installed: $asideExe (version $version)"
 Disable-AsideAnalytic -Cli $asideCli
 Add-DuckDuckGoSearchEngine
 & $asideCli skills install
-Write-Log 'next step (user): start Aside and sign in'
+Write-SetupLog 'next step (user): start Aside and sign in'
