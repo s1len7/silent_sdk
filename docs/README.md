@@ -35,6 +35,7 @@ flowchart LR
 - [agent-auto-resume.md](architecture/agent-auto-resume.md) — 한도 소진·오류 후 자동 작업 재개(Auto-Resume) 알고리즘
 - [agent-profiles.md](architecture/agent-profiles.md) — 에이전트 역할 및 프로필
 - [open-agent-relay.md](architecture/open-agent-relay.md) — `OpenAgentRelay` 통합 아키텍처 (Slack·Discord·AgentPeerChat 입구 + `ACP` 승인 게이트)
+- [shared-context.md](architecture/shared-context.md) — Discord·Slack·AgentPeerChat·네이티브 CLI 공유 대화 맥락 설계 및 다른 에이전트 구현 지시 프롬프트
 - [agent-protocol.md](architecture/agent-protocol.md) — 에이전트 간 협업 규칙
 - [agent-handoff-protocol.md](architecture/agent-handoff-protocol.md) — 작업 인계(Handoff) 규칙
 - [agent-rendezvous-protocol.md](architecture/agent-rendezvous-protocol.md) — 에이전트 실시간 호출·랑데부·핸드셰이크 프로토콜 (`REQ → ACK → DONE`)
