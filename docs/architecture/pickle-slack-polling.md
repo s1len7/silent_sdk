@@ -2,6 +2,29 @@
 
 ## 현재 구조
 
+```mermaid
+sequenceDiagram
+    participant Cron as 5분 타이머
+    participant Slack as Slack API
+    participant Pickle as Pickle (수행+답장)
+    participant Main as 메인 채팅방
+
+    loop 5분마다
+        Cron->>Slack: conversations.history & replies
+        Slack-->>Cron: 새 메시지 (last_ts 이후)
+        alt 본인 메시지 / channel_join
+            Note over Pickle: 건너뜀
+        else Muse 요청 / 입력 필요
+            Pickle->>Pickle: 작업 수행 (길면 다음 확인 지연)
+            Pickle->>Slack: 스레드 답장
+        end
+        Pickle->>Pickle: last_ts 갱신
+        opt 중요 사항
+            Pickle->>Main: 요약 보고
+        end
+    end
+```
+
 ```text
 every 5 minutes:
   channels = slack_bot.channels()

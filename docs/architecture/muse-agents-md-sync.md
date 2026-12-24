@@ -18,6 +18,31 @@ Muse VM의 `~/AGENTS.md` 앞부분을 이 저장소 루트 `AGENTS.md` 최신본
 
 ## 3. 알고리즘
 
+```mermaid
+sequenceDiagram
+    participant Cron as 5분 폴링 (토큰 0)
+    participant GH as GitHub Raw (AGENTS.md)
+    participant Agent as Muse 에이전트
+    participant Local as VM ~/AGENTS.md
+
+    loop 5분마다 (일 288회)
+        Cron->>GH: GET raw AGENTS.md
+        GH-->>Cron: 파일 본문 + SHA-256
+        alt 해시 동일
+            Note over Cron: 종료 (LLM 토큰 0)
+        else 해시 변경
+            Cron->>Agent: 동기화 깨우기
+            Agent->>Local: 원본 + MUSE-ONLY-RULES 후보 생성 & diff 확인
+            alt 삭제 급증 or 전용 규칙 충돌
+                Agent-->>Agent: 적용 보류 · 즉시 보고
+            else 정상 변경
+                Agent->>Local: 변경 부분만 적용 (diff > 60줄 시 전체) + SHA-256 검증
+                Agent-->>Agent: 변경 요약 누적 (06:30 KST 일괄 보고)
+            end
+        end
+    end
+```
+
 ### 3.1 감지 (5분 폴링)
 
 1. 가벼운 스크립트가 5분마다 `https://raw.githubusercontent.com/s1len7/silent_sdk/main/AGENTS.md`를 받아 내용 해시(SHA-256)를 구한다.
