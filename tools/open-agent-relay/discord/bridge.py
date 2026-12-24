@@ -78,6 +78,7 @@ FATAL_CLOSE_CODES = {4004, 4010, 4011, 4012, 4013, 4014}
 DENIED_ATTACHMENT_NAMES = {".env", "config.json"}
 DENIED_ATTACHMENT_SUFFIXES = {".key", ".pem", ".pfx", ".p12", ".bak"}
 DENIED_ATTACHMENT_WORDS = ("credential", "secret", "token", "password")
+APPROVE_MARKER_RE = re.compile(r"\[\[approve:\s*(.+?)\]\]", re.DOTALL)
 ATTACH_MARKER_RE = re.compile(r"^\[\[attach:\s*(.+?)\s*\]\]\s*$", re.MULTILINE)
 SNOWFLAKE_RE = re.compile(r"^\d{5,25}$")
 
@@ -266,6 +267,14 @@ def build_prompt(message: dict, *, my_id: str, my_role_ids=(), attachment_root: 
         ref_text = strip_my_mentions(str(referenced.get("content") or ""), my_id, my_role_ids)[:500]
         if ref_text:
             header.append(f"[replying to {ref_name}: {ref_text}]")
+    header.append(
+        "[If you need the user's approval before continuing, end your reply "
+        "with [[approve: question]] and Discord will show approve/cancel buttons.]"
+    )
+    header.append(
+        "[Do not create test or scratch files in the repository root. "
+        "Put temporary files under tmp/ and clean them up when done.]"
+    )
     if attachment_root:
         header.append(
             "[To send a file in Discord, save it under "
@@ -274,6 +283,26 @@ def build_prompt(message: dict, *, my_id: str, my_role_ids=(), attachment_root: 
     lines = attachment_lines(message)
     parts = header + ([text] if text else []) + lines
     return "\n".join(parts).strip()
+
+
+def extract_approve(reply_text: str) -> tuple[str, str]:
+    """답장의 [[approve: 질문]] 표시를 승인 질문으로 바꾼다."""
+    match = APPROVE_MARKER_RE.search(reply_text or "")
+    if not match:
+        return reply_text, ""
+    cleaned = APPROVE_MARKER_RE.sub("", reply_text).strip()
+    return cleaned, match.group(1).strip()[:500]
+
+
+def approve_components(approval_id: str) -> list[dict]:
+    """허락/취소 버튼 컴포넌트를 만든다."""
+    return [{
+        "type": 1,
+        "components": [
+            {"type": 2, "style": 3, "label": "허락", "custom_id": f"approve:{approval_id}:yes"},
+            {"type": 2, "style": 4, "label": "취소", "custom_id": f"approve:{approval_id}:no"},
+        ],
+    }]
 
 
 def extract_attachment(reply_text: str, attachment_root: str, max_bytes: int) -> tuple[str, Path | None, str]:
@@ -381,6 +410,12 @@ class DiscordConfig:
             )
         except (TypeError, ValueError):
             self.relay_queue_max_wait_seconds = 600
+        try:
+            self.relay_timeout_seconds = max(
+                30, int(raw.get("relay_timeout_seconds") or 600)
+            )
+        except (TypeError, ValueError):
+            self.relay_timeout_seconds = 600
         try:
             self.relay_queue_poll_seconds = max(
                 1, int(raw.get("relay_queue_poll_seconds") or 5)
@@ -607,6 +642,14 @@ class DiscordRestClient:
         # 타이핑 표시는 재시도 없이 한 번만 보내고 실패하면 버린다
         self.request("POST", f"/channels/{channel_id}/typing", body={}, max_retries=0)
 
+    def interaction_callback(self, interaction_id: str, token: str, content: str) -> None:
+        """버튼 클릭에 임시 메시지로 답한다."""
+        self.request(
+            "POST",
+            f"/interactions/{interaction_id}/{token}/callback",
+            body={"type": 4, "data": {"content": content, "flags": 64}},
+        )
+
     def send_message(
         self,
         channel_id: str,
@@ -615,6 +658,7 @@ class DiscordRestClient:
         reply_to: str | None = None,
         attachment_path: Path | None = None,
         reply_ping: bool = True,
+        components: list[dict] | None = None,
     ) -> list[dict]:
         """2,000자 단위로 나눠 보내고 보낸 메시지 목록을 반환한다.
 
@@ -640,6 +684,8 @@ class DiscordRestClient:
                     "message_id": reply_to,
                     "fail_if_not_exists": False,
                 }
+            if components and index == len(chunks) - 1:
+                payload["components"] = components
             attach = attachment_path if index == len(chunks) - 1 else None
             try:
                 if attach is not None:
@@ -877,6 +923,25 @@ class WebSocketConnection:
 # ---------------------------------------------------------------------------
 
 
+def offline_reply(exc, profile_name, model, message_id=None):
+    """에이전트 미가동으로 보이는 실패는 offline으로 답하고, 나머지는 상세 오류를 남긴다."""
+    text = str(exc)
+    offline = (
+        isinstance(exc, (ConnectionError, TimeoutError))
+        or "HTTP Error 404" in text
+        or "HTTP Error 502" in text
+        or "HTTP Error 503" in text
+        or "urlopen error" in text
+        or "Connection refused" in text
+        or "timed out" in text.lower()
+    )
+    if offline:
+        return f"[{profile_name}] offline (model={model})"
+    detail = text.strip()[:300]
+    suffix = f" (model={model}, msg={message_id})" if message_id else f" (model={model})"
+    return f"[{profile_name}] relay error: {type(exc).__name__}" + (f": {detail}" if detail else "") + suffix
+
+
 class DiscordProfileBridge:
     """봇 하나(프로필 하나)의 Gateway 연결과 메시지 처리를 맡는다."""
 
@@ -900,7 +965,10 @@ class DiscordProfileBridge:
         self.discord_token = discord_token
         self.rest = rest or DiscordRestClient(discord_token, api_base=config.api_base)
         self.relay = relay or RelayClient(
-            config.relay_url, relay_token, user_agent=USER_AGENT
+            config.relay_url,
+            relay_token,
+            timeout_sec=config.relay_timeout_seconds,
+            user_agent=USER_AGENT,
         )
         self._sleep = sleep
         self.my_id = ""
@@ -918,6 +986,7 @@ class DiscordProfileBridge:
         self._state_path = Path(state_path) if state_path else None
         self._watermarks: dict[str, str] = self._load_state()
         self._recent: dict[str, list[dict]] = {}
+        self._pending_approvals: dict[str, dict] = {}
         self._conn: WebSocketConnection | None = None
         self._stop = threading.Event()
 
@@ -1195,12 +1264,24 @@ class DiscordProfileBridge:
                 f"{type(exc).__name__}: {exc}",
                 stream=sys.stderr,
             )
-            reply_text = f"[{self.profile_name}] relay error: {type(exc).__name__}"
+            reply_text = offline_reply(exc, self.profile_name, model, message_id)
         finally:
             typing_stop.set()
 
+        cleaned, approve_question = extract_approve(reply_text)
+        components = None
+        if approve_question:
+            approval_id = uuid.uuid4().hex[:16]
+            self._pending_approvals[approval_id] = {
+                "channel_id": channel_id,
+                "model": model,
+                "question": approve_question,
+                "message_id": message_id,
+            }
+            cleaned = (cleaned + f"\n승인 요청: {approve_question}").strip()
+            components = approve_components(approval_id)
         cleaned, attachment, attach_error = extract_attachment(
-            reply_text, self.config.attachment_root, self.config.max_attachment_bytes
+            cleaned, self.config.attachment_root, self.config.max_attachment_bytes
         )
         if attach_error:
             log_line(f"[{self.profile_name}] attachment skipped: {attach_error}")
@@ -1212,6 +1293,7 @@ class DiscordProfileBridge:
                 reply_to=message_id or None,
                 attachment_path=attachment,
                 reply_ping=not is_bot_author,
+                components=components,
             )
         except Exception as exc:
             # 전송 실패는 본 것으로 치지 않아 resume 재전송 때 다시 시도할 수 있게 한다
@@ -1223,6 +1305,52 @@ class DiscordProfileBridge:
             )
             return False
         return True
+
+    def handle_interaction(self, data: dict) -> None:
+        """승인 버튼 클릭을 받아 에이전트에게 결과를 전달한다."""
+        custom_id = str((data.get("data") or {}).get("custom_id") or "")
+        parts = custom_id.split(":")
+        if len(parts) != 3 or parts[0] != "approve":
+            return
+        approval_id, decision = parts[1], parts[2]
+        member = data.get("member") or {}
+        user = member.get("user") or data.get("user") or {}
+        user_id = str(user.get("id") or "")
+        interaction_id = str(data.get("id") or "")
+        token = str(data.get("token") or "")
+        pending = self._pending_approvals.pop(approval_id, None)
+        if user_id not in self.config.allowed_user_ids:
+            log_line(f"[{self.profile_name}] approval rejected user={user_id}")
+            return
+        if pending is None:
+            if interaction_id and token:
+                self.rest.interaction_callback(interaction_id, token, "이미 처리된 승인 요청입니다.")
+            return
+        approved = decision == "yes"
+        label = "허락" if approved else "취소"
+        log_line(f"[{self.profile_name}] approval {label} id={approval_id} user={user_id}")
+        if interaction_id and token:
+            try:
+                self.rest.interaction_callback(interaction_id, token, f"{label}했습니다.")
+            except Exception as exc:
+                log_line(f"[{self.profile_name}] interaction callback error {type(exc).__name__}: {exc}", stream=sys.stderr)
+        prompt = (
+            f"[Approval result] The user {'approved' if approved else 'rejected'}: "
+            f"{pending['question']}\n"
+            + ("Continue with the approved action." if approved else "Do not do it. Explain what you will do instead.")
+        )
+        try:
+            reply_text = self._relay_call_queued(pending["model"], prompt)
+        except Exception as exc:
+            reply_text = offline_reply(exc, self.profile_name, pending["model"])
+        cleaned, approve_question = extract_approve(reply_text)
+        components = None
+        if approve_question:
+            new_id = uuid.uuid4().hex[:16]
+            self._pending_approvals[new_id] = {**pending, "question": approve_question}
+            cleaned = (cleaned + f"\n승인 요청: {approve_question}").strip()
+            components = approve_components(new_id)
+        self.rest.send_message(pending["channel_id"], cleaned, components=components)
 
     def _typing_loop(self, channel_id: str, stop: threading.Event) -> None:
         while not stop.is_set():
@@ -1421,6 +1549,11 @@ class DiscordProfileBridge:
                     log_line(f"[{self.profile_name}] resumed")
                 elif event == "MESSAGE_CREATE":
                     self._enqueue(data)
+                elif event == "INTERACTION_CREATE":
+                    threading.Thread(
+                        target=self.handle_interaction, args=(data,),
+                        name=f"{self.profile_name}-interaction", daemon=True,
+                    ).start()
             return saw_ready
         finally:
             heartbeat_stop.set()
@@ -1684,10 +1817,9 @@ def main(argv: list[str] | None = None) -> int:
     def run_profile(name: str, bridge: DiscordProfileBridge) -> None:
         results[name] = bridge.run_forever()
         if results[name] != 0:
-            # 한 프로필이 치명적으로 죽으면 프로세스를 끝내 예약 작업 재시작이 걸리게 한다
-            log_line(f"[{name}] fatal exit, stopping other profiles", stream=sys.stderr)
-            for _, other in bridges:
-                other.stop()
+            # 한 프로필이 죽어도 나머지는 계속 돈다. 토큰만 있고 인텐트가
+            # 꺼진 봇 하나 때문에 전체가 멈추면 안 된다.
+            log_line(f"[{name}] fatal exit, other profiles keep running", stream=sys.stderr)
 
     threads = [
         threading.Thread(target=run_profile, args=(name, bridge), name=name, daemon=True)

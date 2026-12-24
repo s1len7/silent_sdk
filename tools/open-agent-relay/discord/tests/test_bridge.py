@@ -24,6 +24,8 @@ from bridge import (  # noqa: E402
     WebSocketConnection,
     build_prompt,
     encode_frame,
+    approve_components,
+    extract_approve,
     extract_attachment,
     gateway_intents,
     invite_url,
@@ -217,13 +219,17 @@ class FakeRest:
         self.sent = []
         self.typing = []
 
+    def interaction_callback(self, interaction_id, token, content):
+        self.callback = content
+
     def send_typing(self, channel_id):
         self.typing.append(channel_id)
 
     def send_message(
-        self, channel_id, content, *, reply_to=None, attachment_path=None, reply_ping=True
+        self, channel_id, content, *, reply_to=None, attachment_path=None, reply_ping=True, components=None
     ):
         self.sent.append((channel_id, content, reply_to, attachment_path))
+        self.components = components
         return [{"id": "sent-1"}]
 
 
@@ -785,3 +791,22 @@ class TestReviewFixes(unittest.TestCase):
             finally:
                 set_log_file(None)
             self.assertIn("hello log file", path.read_text(encoding="utf-8"))
+
+
+class ApproveButtonTests(unittest.TestCase):
+    def test_extract_approve(self):
+        cleaned, question = extract_approve("진행할까요?\n[[approve: 파일 삭제]]")
+        self.assertEqual(cleaned, "진행할까요?")
+        self.assertEqual(question, "파일 삭제")
+
+    def test_no_approve_marker(self):
+        cleaned, question = extract_approve("그냥 답장")
+        self.assertEqual(cleaned, "그냥 답장")
+        self.assertEqual(question, "")
+
+    def test_approve_components(self):
+        components = approve_components("abc123")
+        buttons = components[0]["components"]
+        self.assertEqual([b["label"] for b in buttons], ["허락", "취소"])
+        self.assertEqual(buttons[0]["custom_id"], "approve:abc123:yes")
+        self.assertEqual(buttons[1]["custom_id"], "approve:abc123:no")

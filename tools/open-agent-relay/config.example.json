@@ -2,7 +2,7 @@
   "host": "127.0.0.1",
   "port": 0,
   "token": "",
-  "max_concurrent": 1,
+  "max_concurrent": 5,
   "request_timeout_seconds": 300,
   "usage_log": "usage.log",
   "models": {
@@ -13,7 +13,8 @@
       "allowed_tools": [
         "Read",
         "Glob",
-        "Grep"
+        "Grep",
+        "Bash"
       ]
     },
     "kilo": {
@@ -63,38 +64,37 @@
     },
     "devin": {
       "adapter": "cli",
-      "working_directory": "../..",
-      "enabled": false,
+      "working_directory": "C:\\Users\\<user>\\silent_sdk",
+      "enabled": true,
       "command": [
-        "devin",
+        "C:\\Users\\<user>\\AppData\\Local\\devin\\cli\\bin\\devin.exe",
+        "--permission-mode",
+        "dangerous",
         "-p",
-        "--prompt-file",
-        "{prompt_file}",
-        "--respect-workspace-trust",
-        "false"
+        "{prompt}"
       ],
-      "prompt_mode": "file",
+      "prompt_mode": "arg",
       "output_format": "text"
     },
     "duckchat": {
       "adapter": "cli",
-      "working_directory": "../..",
-      "enabled": false,
+      "working_directory": "C:\\Users\\<user>\\silent_sdk",
+      "enabled": true,
       "command": [
-        "duckchat",
+        "C:\\Users\\<user>\\AppData\\Local\\Programs\\duckchat\\duckchat.exe",
         "--prompt",
-        "-",
-        "--json"
+        "{prompt}"
       ],
-      "prompt_mode": "stdin",
+      "prompt_mode": "arg",
       "output_format": "text"
     },
     "antigravity": {
       "adapter": "cli",
-      "working_directory": "../..",
-      "enabled": false,
+      "working_directory": "C:\\Users\\<user>\\silent_sdk",
+      "enabled": true,
       "command": [
-        "agy",
+        "C:\\Users\\<user>\\AppData\\Local\\agy\\bin\\agy.exe",
+        "--dangerously-skip-permissions",
         "-p",
         "{prompt}"
       ],
@@ -115,11 +115,15 @@
     },
     "claude": {
       "adapter": "cli",
-      "working_directory": "../..",
-      "enabled": false,
+      "working_directory": "C:\\Users\\<user>\\silent_sdk",
+      "enabled": true,
       "command": [
-        "claude",
-        "-p",
+        "powershell",
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        "C:\\Users\\<user>\\silent_sdk\\tools\\claude-switch\\claude-free.ps1",
         "{prompt}"
       ],
       "prompt_mode": "arg",
@@ -127,11 +131,12 @@
     },
     "opencode": {
       "adapter": "cli",
-      "working_directory": "../..",
-      "enabled": false,
+      "working_directory": "C:\\Users\\<user>\\silent_sdk",
+      "enabled": true,
       "command": [
-        "opencode",
+        "C:\\Users\\<user>\\.opencode\\bin\\opencode.exe",
         "run",
+        "--auto",
         "{prompt}"
       ],
       "prompt_mode": "arg",
@@ -151,12 +156,13 @@
     },
     "kiro": {
       "adapter": "cli",
-      "working_directory": "../..",
-      "enabled": false,
+      "working_directory": "C:\\Users\\<user>\\silent_sdk",
+      "enabled": true,
       "command": [
-        "kiro-cli",
+        "C:\\Users\\<user>\\AppData\\Local\\Kiro-Cli\\kiro-cli.exe",
         "chat",
         "--no-interactive",
+        "--trust-all-tools",
         "{prompt}"
       ],
       "prompt_mode": "arg",
@@ -164,10 +170,11 @@
     },
     "grok": {
       "adapter": "cli",
-      "working_directory": "../..",
-      "enabled": false,
+      "working_directory": "C:\\Users\\<user>\\silent_sdk",
+      "enabled": true,
       "command": [
-        "grok",
+        "C:\\Users\\<user>\\.grok\\bin\\grok.exe",
+        "--always-approve",
         "-p",
         "{prompt}"
       ],

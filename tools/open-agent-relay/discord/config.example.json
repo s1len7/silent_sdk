@@ -33,8 +33,7 @@
     "kilo": {
       "token_env": "DISCORD_KILO_TOKEN",
       "default_model": "kilo",
-      "allow_slash_model": false,
-      "application_id": ""
+      "application_id": "1585761667512541206"
     },
     "hermes": {
       "token_env": "DISCORD_HERMES_TOKEN",
@@ -51,20 +50,17 @@
     "devin": {
       "token_env": "DISCORD_DEVIN_TOKEN",
       "default_model": "devin",
-      "allow_slash_model": false,
-      "application_id": ""
+      "application_id": "1585766679483383810"
     },
     "duckchat": {
       "token_env": "DISCORD_DUCKCHAT_TOKEN",
       "default_model": "duckchat",
-      "allow_slash_model": false,
-      "application_id": ""
+      "application_id": "1585777356898041868"
     },
     "antigravity": {
       "token_env": "DISCORD_ANTIGRAVITY_TOKEN",
       "default_model": "antigravity",
-      "allow_slash_model": false,
-      "application_id": ""
+      "application_id": "1585776246024044687"
     },
     "gemini": {
       "token_env": "DISCORD_GEMINI_TOKEN",
@@ -75,14 +71,12 @@
     "claude": {
       "token_env": "DISCORD_CLAUDE_TOKEN",
       "default_model": "claude",
-      "allow_slash_model": false,
-      "application_id": ""
+      "application_id": "1585772121810800712"
     },
     "opencode": {
       "token_env": "DISCORD_OPENCODE_TOKEN",
       "default_model": "opencode",
-      "allow_slash_model": false,
-      "application_id": ""
+      "application_id": "1585766223314944012"
     },
     "codex": {
       "token_env": "DISCORD_CODEX_TOKEN",
@@ -93,20 +87,23 @@
     "kiro": {
       "token_env": "DISCORD_KIRO_TOKEN",
       "default_model": "kiro",
-      "allow_slash_model": false,
-      "application_id": ""
+      "application_id": "1585784628306780284"
     },
     "grok": {
       "token_env": "DISCORD_GROK_TOKEN",
       "default_model": "grok",
-      "allow_slash_model": false,
-      "application_id": ""
+      "application_id": "1585773636697194529"
     },
     "pickle": {
       "token_env": "DISCORD_PICKLE_TOKEN",
       "default_model": "pickle",
       "allow_slash_model": false,
       "application_id": ""
+    },
+    "muse": {
+      "token_env": "DISCORD_MUSE_TOKEN",
+      "default_model": "muse",
+      "application_id": "1585756258915328032"
     }
   },
   "catchup_hours": 24,
@@ -116,5 +113,6 @@
   "contextual_message_chars": 500,
   "contextual_judge_criteria": "",
   "relay_queue_max_wait_seconds": 600,
-  "relay_queue_poll_seconds": 5
+  "relay_queue_poll_seconds": 5,
+  "relay_timeout_seconds": 600
 }

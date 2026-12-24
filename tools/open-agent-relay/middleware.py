@@ -43,7 +43,7 @@ IGNORED_REQUEST_FIELDS = {
 ALLOWED_REQUEST_FIELDS = {"model", "messages", "stream", "tools", "stream_options"} | IGNORED_REQUEST_FIELDS
 ALLOWED_MESSAGE_ROLES = {"system", "developer", "user", "assistant", "tool"}
 JUNIE_READ_ONLY_TOOLS = ("Read", "Glob", "Grep")
-JUNIE_ALLOWED_TOOLS = frozenset(JUNIE_READ_ONLY_TOOLS)
+JUNIE_ALLOWED_TOOLS = frozenset(JUNIE_READ_ONLY_TOOLS + ("Bash",))
 STREAM_KEEPALIVE_SECONDS = 10
 PROJECT_ROOT = Path(__file__).resolve().parent
 JUNIE_BOILERPLATE_REPORT_PATTERN = re.compile(
@@ -115,6 +115,7 @@ class AppConfig:
     max_concurrent: int = 1
     request_timeout_seconds: int = 300
     usage_log: str = "usage.log"
+    config_path: str = ""
 
 
 @dataclasses.dataclass(frozen=True)
@@ -197,7 +198,7 @@ def _project_path(value, description):
     return candidate
 
 
-def _make_config(raw, generated_token):
+def _make_config(raw, generated_token, config_path=""):
     host = raw.get("host", "127.0.0.1")
     if host != "127.0.0.1":
         raise ValueError("Host must be 127.0.0.1.")
@@ -246,7 +247,7 @@ def _make_config(raw, generated_token):
                 or any(not isinstance(tool, str) or tool not in JUNIE_ALLOWED_TOOLS for tool in allowed_tools)
                 or len(allowed_tools) != len(set(allowed_tools))
             ):
-                raise ValueError("A model route may only allow Junie's Read, Glob, and Grep tools.")
+                raise ValueError("A model route may only allow Junie's Read, Glob, Grep, and Bash tools.")
         else:
             if "allowed_tools" in route_raw and route_raw["allowed_tools"] is not None:
                 raise ValueError("Only the junie adapter may configure allowed_tools.")
@@ -344,6 +345,7 @@ def _make_config(raw, generated_token):
         max_concurrent=max_concurrent,
         request_timeout_seconds=timeout,
         usage_log=str(usage_path),
+        config_path=str(config_path),
     )
 
 
@@ -370,7 +372,7 @@ def load_config(config_path):
     if not isinstance(raw, dict):
         raise ValueError("Configuration must be a JSON object.")
     generated_token = not isinstance(raw.get("token"), str) or not raw.get("token")
-    return path, _make_config(raw, generated_token), generated_token
+    return path, _make_config(raw, generated_token, path), generated_token
 
 
 def save_config(path, config):
@@ -616,7 +618,7 @@ class JunieAdapter:
             raise RuntimeError("The Junie model is not enabled in local configuration.")
         allowed_tools = request.route.allowed_tools
         if not allowed_tools or any(tool not in JUNIE_ALLOWED_TOOLS for tool in allowed_tools):
-            raise RuntimeError("Junie tool configuration exceeds the read-only allowlist.")
+            raise RuntimeError("Junie tool configuration exceeds the allowlist.")
 
         command = self._executable_command() + [
             "--input-format=text",
@@ -1643,6 +1645,55 @@ class GenericCliAdapter:
         yield self.complete(request, timeout_seconds)
 
 
+class DynamicSlots:
+    """설정 파일의 max_concurrent를 요청마다 다시 읽는 동시 실행 제한."""
+
+    def __init__(self, limit, config_path=""):
+        self._lock = threading.Lock()
+        self._limit = limit
+        self._active = 0
+        self._config_path = config_path
+        self._mtime = self._stat_mtime()
+
+    def _stat_mtime(self):
+        try:
+            return Path(self._config_path).stat().st_mtime if self._config_path else None
+        except OSError:
+            return None
+
+    def _refresh_limit(self):
+        mtime = self._stat_mtime()
+        if mtime is None or mtime == self._mtime:
+            return
+        self._mtime = mtime
+        try:
+            raw = json.loads(Path(self._config_path).read_text(encoding="utf-8"))
+            value = raw.get("max_concurrent", self._limit)
+        except (OSError, json.JSONDecodeError):
+            return
+        if isinstance(value, int) and not isinstance(value, bool) and value >= 1:
+            self._limit = value
+
+    @property
+    def limit(self):
+        with self._lock:
+            self._refresh_limit()
+            return self._limit
+
+    def acquire(self, blocking=False):
+        with self._lock:
+            self._refresh_limit()
+            if self._active >= self._limit:
+                return False
+            self._active += 1
+            return True
+
+    def release(self):
+        with self._lock:
+            if self._active > 0:
+                self._active -= 1
+
+
 def create_server(config, adapters, usage_logger=None, approval_store=None, run_store=None):
     from acp_adapter import AcpSubprocessAdapter, RunStore
     from approvals import ApprovalConflictError, ApprovalStore
@@ -1663,7 +1714,7 @@ def create_server(config, adapters, usage_logger=None, approval_store=None, run_
         request_queue_size = 16
 
         def __init__(self, address, handler):
-            self.execution_slots = threading.BoundedSemaphore(config.max_concurrent)
+            self.execution_slots = DynamicSlots(config.max_concurrent, config.config_path)
             super().__init__(address, handler)
 
         def process_request(self, request, client_address):
@@ -1748,7 +1799,7 @@ def create_server(config, adapters, usage_logger=None, approval_store=None, run_
                     }
                     for alias, route in sorted(config.models.items())
                 },
-                "max_concurrent": config.max_concurrent,
+                "max_concurrent": self.server.execution_slots.limit,
             }
 
         def do_GET(self):

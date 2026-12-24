@@ -82,6 +82,20 @@ Discord의 에이전트 봇들을 기존 [`OpenAgentRelay`](../README.md)로 연
    Start-ScheduledTask -TaskName 'Discord Agent Bridge'
    ```
 
+## 봇 추가 자동화
+
+붙이는 순서는 junie, cline, freebuff, kilo입니다. 무료 종료가 빠른 것부터입니다.
+
+1. Developer Portal에서 앱을 만들고 Public Bot을 끄고 Message Content Intent를 켭니다.
+2. Reset Token을 누르고 Copy를 누릅니다.
+3. 아래 명령을 실행합니다. 토큰 저장, 프로필 등록, 이름 변경, 초대 링크 생성이 한 번에 됩니다.
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\open-agent-relay\discord\add-bot.ps1 -Name junie -ApplicationId <앱 ID>
+```
+
+4. 초대 링크를 열어 서버를 골라 승인하고, 예약 작업 `Discord Agent Bridge`를 재시작합니다.
+
 ## 응답 규칙
 
 - 채널에서는 봇 멘션, 봇 메시지에 대한 답글(멘션 핑 포함), DM에만 응답한다.
@@ -99,6 +113,19 @@ Discord의 에이전트 봇들을 기존 [`OpenAgentRelay`](../README.md)로 연
 - REST `429` 응답은 본문의 `retry_after`만큼 쉬고 재시도한다.
 - Gateway 연결이 끊기면 `resume_gateway_url`과 세션으로 이어 붙이고, 안 되면 다시 Identify한다.
   인증 실패·인텐트 오류 같은 치명적 종료 코드(`4004`, `4010`~`4014`)에서는 재시도하지 않고 멈춘다.
+
+## 승인 버튼
+
+- 에이전트가 답장 끝에 `[[approve: 질문]]`을 넣으면 브리지가 허락/취소 버튼을 붙입니다.
+- 버튼을 누르면 결과가 에이전트에게 전달돼 이어서 답합니다.
+- 허용 목록 사용자만 누를 수 있습니다.
+- aside 앱 내부 승인은 aside CLI에 승인 명령이 없어 디스코드 버튼으로 대신할 수 없습니다.
+
+## 동시 실행과 큐
+
+릴레이는 한 번에 1개만 처리합니다(`tools/open-agent-relay/config.json`의 `max_concurrent`, 기본 1). 봇이 늘면 답장이 줄을 서서 늦어집니다. 브리지는 릴레이가 바쁘면 오류로 끝내지 않고 `relay_queue_poll_seconds` 간격으로 `relay_queue_max_wait_seconds`까지 기다립니다.
+
+병렬로 돌리려면 `max_concurrent`를 늘리고 릴레이를 재시작합니다. 에이전트 CLI는 서로 다른 프로세스라 병렬이 되지만, 같은 에이전트를 동시에 여러 번 부르면 그쪽 제한에 걸릴 수 있습니다. 2026-12-25 기준 1로 두고 킵 중입니다.
 
 ## 보안 주의
 

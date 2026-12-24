@@ -92,7 +92,13 @@ function Invoke-ClaudeProfile {
             Write-Host "[claude-codyssey] -> $env:ANTHROPIC_BASE_URL ($env:ANTHROPIC_MODEL)" -ForegroundColor Yellow
         }
 
-        & claude @ClaudeArgs
+        Push-Location $repoRoot
+        try {
+            & claude @ClaudeArgs
+        }
+        finally {
+            Pop-Location
+        }
     }
     finally {
         foreach ($k in $keys) {
@@ -166,7 +172,13 @@ function Invoke-ClaudeDefault {
     }
     try {
         Write-Host "[claude-default] -> api.anthropic.com (원본)" -ForegroundColor Green
-        & claude @ClaudeArgs
+        Push-Location $repoRoot
+        try {
+            & claude @ClaudeArgs
+        }
+        finally {
+            Pop-Location
+        }
     }
     finally {
         foreach ($k in $keys) {
