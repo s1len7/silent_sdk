@@ -1,0 +1,10 @@
+# 에이전트 규칙 상세 절차
+
+루트 `AGENTS.md`에는 무엇을 해야 하는지만 적고, 어떻게 해야 하는지는 이 폴더의 주제별 문서에 둡니다. 해당 업무를 수행할 때 필요한 파일만 엽니다.
+
+- [reporting-and-writing.md](reporting-and-writing.md) — 선택지 제시, 업무 진행·보고, 차단 보고, 시험 전송 착수 보고, 역공학·지침서 관리, 글쓰기
+- [git-and-repo.md](git-and-repo.md) — 파생 프로젝트 원칙, 설계 결정 승인 범위, 수정·커밋·푸시·CI·병합, 파일명·`.gitattributes`·`tmp/`, 공개 저장소·CalVer·비밀값, 라이선스·OSS, 부록 다이어그램
+- [legal-reference.md](legal-reference.md) — 국내 법령·판례·자치법규·행정규칙 참고 기준
+- [coding-and-logging.md](coding-and-logging.md) — 가독성·오캄의 면도날, 호스트명 규칙, 주석 언어, Python·PowerShell·Bash·Docker 스타일, 로그·`logfmt`
+- [verification-and-security.md](verification-and-security.md) — 직접 확인·동일 조건 검증, 원인 특정 순서, 재발방지 대책, 좀비 프로세스 방지
+- [device-and-setup.md](device-and-setup.md) — 장비 작업 방식·비방해·VM 경계·폴링 pause, AI 모델 선택, `silent_sdk` 구조·스킬·애드온, 전체 셋업 공통 동작, `README` 형식

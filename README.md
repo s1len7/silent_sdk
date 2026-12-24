@@ -2,14 +2,12 @@
 
 장비별 기본 설정 자동화
 
-개선 작업 목록은 [docs/todo.md](docs/todo.md)에 있습니다.
-
 - 문서 전체 지도: [docs/README.md](docs/README.md)
-- 공통 도구 목차 (21개): [tools/README.md](tools/README.md)
+- 장비 목록: [devices/README.md](devices/README.md)
+- 공통 도구 목차: [tools/README.md](tools/README.md)
 - 에셋 안내: [assets/README.md](assets/README.md)
 - 에이전트 작업 규칙: [AGENTS.md](AGENTS.md)
-
-- 장비 목록: [devices/README.md](devices/README.md)
+- 개선 작업 목록은 [docs/todo.md](docs/todo.md)
 
 ## 구조
 
@@ -37,7 +35,7 @@ silent_sdk/
 │  ├─ <a href="devices/vm-cloudflare/README.md">vm-cloudflare/</a>         Cloudflare Workers + D1 서버리스 (AgentPeerChat)
 │  ├─ _shared/               공용 헬퍼·훅·설정 (lib-heartbeat.ps1, lib-path-verify.ps1, hooks/, config/)
 │  └─ <a href="devices/pi5/README.md">pi5/</a>                   사용 중단 (참고용)
-├─ <a href="tools/README.md">tools/</a>                    장비에 묶이지 않는 도구 (21개)
+├─ <a href="tools/README.md">tools/</a>                    장비에 묶이지 않는 도구
 ├─ <a href="assets/README.md">assets/</a>                   아이콘·리소스
 ├─ .vscode/                  VS Code 워크스페이스 설정 (이 저장소를 열 때만 적용)
 ├─ .agents/skills/           AI 에이전트 공통 스킬 (git 추적, Claude Code는 `.claude/skills` 링크)
@@ -174,4 +172,3 @@ curl -fsSL https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/imac
 | 워크스페이스 설정 JSON | 명령 팔레트(`Ctrl+Shift+P`) → `Preferences: Open Workspace Settings (JSON)` |
 | 사용자 설정 JSON | 명령 팔레트 → `Preferences: Open User Settings (JSON)` |
 | VS Code 기본값 보기 (읽기 전용) | 명령 팔레트 → `Preferences: Open Default Settings (JSON)` |
-

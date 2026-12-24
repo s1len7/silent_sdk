@@ -44,7 +44,8 @@ flowchart LR
 - [agent-workspace-structure.md](architecture/agent-workspace-structure.md) — 워크스페이스 디렉터리 구조
 - [markdown-visual-cheatsheet.md](architecture/markdown-visual-cheatsheet.md) — GitHub Markdown 시각 문법(Mermaid·Alerts·접기·트리·외부 툴 한계) 치트시트
 - [agent-conversation-storage.md](architecture/agent-conversation-storage.md) — 대화 기록 저장 구조
-- [agents-md-how.md](agent-procedures/agents-md-how.md) — 루트 `AGENTS.md`의 how 상세 절차 원문
+- [agent-group-chat-benchmark.md](architecture/agent-group-chat-benchmark.md) - 봇 단톡방 서비스 벤치마킹, 레이더 그래프 HTML 포함
+- [.agents/rules/README.md](../.agents/rules/README.md) — 루트 `AGENTS.md`의 how 상세 절차 목차
 - [agent-procedures/devices/](agent-procedures/devices/) — 장비별 `AGENTS.md`의 how 상세 절차 원문 (장비마다 파일 하나)
 
 ## 2. 특정 에이전트 전용 (`pickle-*` / `muse-*`)
