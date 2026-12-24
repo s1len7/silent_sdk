@@ -30,6 +30,26 @@
         "-fsS",
         "http://localhost:14674/health"
       ]
+    },
+    "test-open-agent-relay": {
+      "description": "OpenAgentRelay 단위 테스트 실행 (읽기 전용)",
+      "cmd": [
+        "python",
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "tools/open-agent-relay/tests"
+      ],
+      "cwd": "."
+    },
+    "hermes-version": {
+      "description": "Hermes CLI 버전 및 ACP 명령 확인",
+      "cmd": [
+        "hermes",
+        "acp",
+        "--help"
+      ]
     }
   }
 }
