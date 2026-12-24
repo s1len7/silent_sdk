@@ -9,11 +9,12 @@ set "CODE=%~2"
 if "%PROFILE%"=="" (
     set /p "PROFILE=Profile name (e.g. junie, cline): "
 )
-if "%CODE%"=="" (
-    set /p "CODE=One-time pairing code (agp_...): "
-)
 
 echo [silent_sdk][peerchat-relay][pair] profile=%PROFILE%
-python pair.py --profile "%PROFILE%" --code "%CODE%"
+if "%CODE%"=="" (
+    python pair.py --profile "%PROFILE%"
+) else (
+    python pair.py --profile "%PROFILE%" --code "%CODE%"
+)
 echo.
 pause
