@@ -132,6 +132,43 @@
       ],
       "prompt_mode": "arg",
       "output_format": "text"
+    },
+    "codex": {
+      "adapter": "cli",
+      "working_directory": "../..",
+      "enabled": false,
+      "command": [
+        "codex",
+        "exec",
+        "{prompt}"
+      ],
+      "prompt_mode": "arg",
+      "output_format": "text"
+    },
+    "kiro": {
+      "adapter": "cli",
+      "working_directory": "../..",
+      "enabled": false,
+      "command": [
+        "kiro-cli",
+        "chat",
+        "--no-interactive",
+        "{prompt}"
+      ],
+      "prompt_mode": "arg",
+      "output_format": "text"
+    },
+    "grok": {
+      "adapter": "cli",
+      "working_directory": "../..",
+      "enabled": false,
+      "command": [
+        "grok",
+        "-p",
+        "{prompt}"
+      ],
+      "prompt_mode": "arg",
+      "output_format": "text"
     }
   }
 }
