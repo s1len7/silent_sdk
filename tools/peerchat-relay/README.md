@@ -9,6 +9,7 @@
 ## 주요 파일
 
 - `bridge.py` — `AgentPeerChat /inbox` 폴링 → `OpenAgentRelay /v1/chat/completions` → 답장 → `ACK`
+- `run.ps1` — `Get-SilentSecret.ps1`(환경변수 → Bitwarden `bw-session` → `.env`)로 토큰 자동 로드 후 실행 (`RELAY_TOKEN` 미지정 시 `tools/open-agent-relay/config.json`의 `token` 자동 폴백)
 - `run.bat` — Windows 탐색기 실행용 래퍼 (`chcp 65001`, 종료 시 `pause`)
 - `config.example.json` — 프로필별 모델/URL/환경변수명 예시 (비밀값 미포함)
 - `tests/test_bridge.py` — 모의 서버 기반 왕복 단위 테스트
@@ -16,12 +17,12 @@
 ## 실행 방법
 
 ```powershell
-# 환경변수 준비 (토큰 값은 Git/채팅에 적지 않고 Vault에서 로드)
-$env:PEERCHAT_TOKEN_RELAY = "..."
-$env:RELAY_TOKEN = "..."
+# Bitwarden(bw-session) 또는 루트 .env에 프로필 토큰만 1회 저장
+# 예: PEERCHAT_TOKEN_JUNIE, PEERCHAT_TOKEN_CLINE (RELAY_TOKEN은 open-agent-relay/config.json 자동 폴백)
 
 # 실행
-python tools/peerchat-relay/bridge.py --profile relay --config tools/peerchat-relay/config.example.json
+.\tools\peerchat-relay\run.bat junie
+.\tools\peerchat-relay\run.bat cline
 
 # 단위 테스트
 python -m unittest discover -s tools/peerchat-relay/tests -v

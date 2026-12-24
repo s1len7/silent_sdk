@@ -8,9 +8,8 @@ if "%PROFILE%"=="" set "PROFILE=relay"
 
 set "CONFIG=%~2"
 if "%CONFIG%"=="" set "CONFIG=config.json"
-if not exist "%CONFIG%" set "CONFIG=config.example.json"
 
 echo [silent_sdk][peerchat-relay] profile=%PROFILE% config=%CONFIG%
-python bridge.py --profile "%PROFILE%" --config "%CONFIG%"
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0run.ps1" -BotProfile "%PROFILE%" -ConfigPath "%CONFIG%"
 echo.
 pause
