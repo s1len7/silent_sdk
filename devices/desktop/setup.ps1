@@ -129,6 +129,7 @@ $results += Invoke-Step 'desktop-icons' { & "$g\setup-desktop-icons.ps1" }
 $results += Invoke-Step 'explorer-startup' { & "$g\setup-explorer-startup.ps1" }
 $results += Invoke-Step 'hidden-files' { & "$g\setup-show-hidden-files.ps1" }
 $results += Invoke-Step 'file-extensions' { & "$g\setup-show-file-extensions.ps1" }
+$results += Invoke-Step 'explorer-terminal-here' { & "$g\setup-explorer-terminal-here.ps1" }
 $results += Invoke-Step 'tray-icons' { & "$s\setup-tray-icons.ps1" }
 $results += Invoke-Step 'chrome'       { & "$s\setup-chrome.ps1" }
 # $results += Invoke-Step 'zoomit'     { & "$s\setup-zoomit.ps1" }  # PowerToys includes ZoomIt
