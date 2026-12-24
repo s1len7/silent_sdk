@@ -12,17 +12,23 @@
 # makes every agent STALE until 'on' runs again.
 # on/off choices are recorded in ~/.silent-sdk/fluent-korean.state so the
 # setup module does not undo them; status always reads the real files.
+[Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidAssignmentToAutomaticVariable', '', Justification = 'lib-agent-rules.ps1 resolves repo paths from the caller PSScriptRoot, so it is pointed at the lib folder while sourcing')]
 param(
     [Parameter(Mandatory = $true)][ValidateSet('on', 'off', 'status')][string]$Action,
     [string]$Agent
 )
 $ErrorActionPreference = 'Stop'
 
-. (Join-Path $PSScriptRoot '..\..\devices\desktop\scripts\lib-agent-rules.ps1')
+$script:FluentDir = $PSScriptRoot
+# lib-agent-rules.ps1 resolves repo paths from $PSScriptRoot, which PowerShell
+# takes from the calling script, so point it at the lib folder while sourcing
+$PSScriptRoot = Join-Path $script:FluentDir '..\..\devices\desktop\scripts'
+. (Join-Path $PSScriptRoot 'lib-agent-rules.ps1')
+$PSScriptRoot = $script:FluentDir
 
 $script:FluentStart = '<!-- silent_sdk:fluent-korean:start -->'
 $script:FluentEnd = '<!-- silent_sdk:fluent-korean:end -->'
-$script:FluentBodyPath = Join-Path $PSScriptRoot 'fluent-korean.md'
+$script:FluentBodyPath = Join-Path $script:FluentDir 'fluent-korean.md'
 $script:FluentStatePath = Join-Path $HOME '.silent-sdk\fluent-korean.state'
 $utf8NoBom = New-Object Text.UTF8Encoding($false)
 
@@ -127,17 +133,18 @@ if ($Agent) {
 }
 
 foreach ($name in $names) {
-    $agent = $script:AgentRulesTable[$name]
-    $state = Get-FluentState $agent $block
+    # Not $agent: that name is the typed [string] parameter above
+    $entry = $script:AgentRulesTable[$name]
+    $state = Get-FluentState $entry $block
     switch ($Action) {
         'status' { Write-Host ("{0,-16} {1}" -f $name, $state) }
         'on' {
             if ($state -eq 'NOT INSTALLED') { Write-Host "$name`: not installed, skipped" }
-            else { Invoke-FluentOn $agent $block }
+            else { Invoke-FluentOn $entry $block }
         }
         'off' {
             if ($state -eq 'NOT INSTALLED') { Write-Host "$name`: not installed, skipped" }
-            else { Invoke-FluentOff $agent }
+            else { Invoke-FluentOff $entry }
         }
     }
 }
