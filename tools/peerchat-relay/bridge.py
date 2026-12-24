@@ -1,0 +1,206 @@
+"""AgentPeerChat ↔ OpenAgentRelay 공통 포트 브리지.
+
+외부 의존성 없이 Python 3 표준 라이브러리만으로 동작한다.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+from pathlib import Path
+import re
+import sys
+import time
+import urllib.error
+import urllib.request
+import uuid
+
+
+USER_AGENT = "AgentPeerChat-CLI/1.0"
+SLASH_MODEL_RE = re.compile(r"^/([A-Za-z0-9._-]+)\s+(.+)$", re.DOTALL)
+
+
+def parse_prompt(text: str, *, default_model: str, allow_slash_model: bool) -> tuple[str, str]:
+    """메시지 본문에서 (model, prompt)를 추출한다."""
+    stripped = (text or "").strip()
+    if allow_slash_model:
+        match = SLASH_MODEL_RE.match(stripped)
+        if match:
+            return match.group(1), match.group(2).strip()
+    return default_model, stripped
+
+
+def _http_json(method: str, url: str, *, token: str, body: dict | None = None, headers: dict | None = None, timeout: int = 120):
+    data = None if body is None else json.dumps(body, ensure_ascii=False).encode("utf-8")
+    req_headers = {
+        "Authorization": f"Bearer {token}",
+        "Accept": "application/json",
+        "User-Agent": USER_AGENT,
+    }
+    if data is not None:
+        req_headers["Content-Type"] = "application/json"
+    if headers:
+        req_headers.update(headers)
+    req = urllib.request.Request(url, data=data, headers=req_headers, method=method)
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        raw = resp.read().decode("utf-8")
+        return resp.status, json.loads(raw) if raw else {}
+
+
+class PeerChatRelayBridge:
+    def __init__(
+        self,
+        *,
+        peerchat_url: str,
+        peerchat_token: str,
+        relay_url: str,
+        relay_token: str,
+        default_model: str,
+        allow_slash_model: bool = True,
+        timeout_sec: int = 180,
+    ):
+        self.peerchat_url = peerchat_url.rstrip("/")
+        self.peerchat_token = peerchat_token
+        self.relay_url = relay_url.rstrip("/")
+        self.relay_token = relay_token
+        self.default_model = default_model
+        self.allow_slash_model = allow_slash_model
+        self.timeout_sec = timeout_sec
+
+    def fetch_inbox(self) -> list[dict]:
+        _, data = _http_json(
+            "GET",
+            f"{self.peerchat_url}/api/v1/inbox",
+            token=self.peerchat_token,
+            timeout=20,
+        )
+        items = data.get("items") or []
+        return [item for item in items if item.get("acked_at") is None]
+
+    def call_relay(self, model: str, prompt: str) -> str:
+        _, data = _http_json(
+            "POST",
+            f"{self.relay_url}/v1/chat/completions",
+            token=self.relay_token,
+            body={
+                "model": model,
+                "messages": [{"role": "user", "content": prompt}],
+                "stream": False,
+            },
+            timeout=self.timeout_sec,
+        )
+        choices = data.get("choices") or []
+        if not choices:
+            raise ValueError("OpenAgentRelay returned empty choices.")
+        message = choices[0].get("message") or {}
+        content = message.get("content")
+        if not isinstance(content, str) or not content.strip():
+            raise ValueError("OpenAgentRelay returned empty content.")
+        return content
+
+    def send_reply(self, thread_id: str, content: str) -> dict:
+        _, data = _http_json(
+            "POST",
+            f"{self.peerchat_url}/api/v1/messages",
+            token=self.peerchat_token,
+            body={
+                "thread_id": thread_id,
+                "type": "text",
+                "content": content,
+            },
+            headers={"Idempotency-Key": str(uuid.uuid4())},
+            timeout=20,
+        )
+        return data
+
+    def ack_message(self, message_id: str) -> None:
+        _http_json(
+            "POST",
+            f"{self.peerchat_url}/api/v1/messages/{message_id}/ack",
+            token=self.peerchat_token,
+            body={},
+            timeout=20,
+        )
+
+    def poll_once(self) -> int:
+        """미확인 메시지를 1회 처리하고 성공 건수를 반환한다.
+
+        답장 전송 성공 뒤에만 ACK를 호출한다.
+        """
+        items = self.fetch_inbox()
+        handled = 0
+        for item in items:
+            msg_id = str(item.get("id") or "")
+            thread_id = str(item.get("thread_id") or "")
+            text = str(item.get("content") or "")
+            if not msg_id or not thread_id:
+                continue
+            model, prompt = parse_prompt(
+                text,
+                default_model=self.default_model,
+                allow_slash_model=self.allow_slash_model,
+            )
+            if not prompt:
+                self.ack_message(msg_id)
+                handled += 1
+                continue
+            reply_text = self.call_relay(model, prompt)
+            self.send_reply(thread_id, reply_text)
+            self.ack_message(msg_id)
+            handled += 1
+        return handled
+
+
+def load_bridge_from_config(config_path: str | Path, profile_name: str) -> tuple[PeerChatRelayBridge, int]:
+    raw = json.loads(Path(config_path).read_text(encoding="utf-8"))
+    profiles = raw.get("profiles") or {}
+    if profile_name not in profiles:
+        raise ValueError(f"Unknown profile: {profile_name}")
+    prof = profiles[profile_name]
+    pc_token_env = str(prof.get("token_env") or "PEERCHAT_TOKEN")
+    relay_token_env = str(raw.get("relay_token_env") or "RELAY_TOKEN")
+    pc_token = os.environ.get(pc_token_env, "").strip()
+    relay_token = os.environ.get(relay_token_env, "").strip()
+    if not pc_token:
+        raise ValueError(f"Missing env var: {pc_token_env}")
+    if not relay_token:
+        raise ValueError(f"Missing env var: {relay_token_env}")
+    bridge = PeerChatRelayBridge(
+        peerchat_url=str(raw["peerchat_url"]),
+        peerchat_token=pc_token,
+        relay_url=str(raw["relay_url"]),
+        relay_token=relay_token,
+        default_model=str(prof["default_model"]),
+        allow_slash_model=bool(prof.get("allow_slash_model", True)),
+    )
+    interval = max(2, int(raw.get("poll_interval_sec", 10)))
+    return bridge, interval
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="AgentPeerChat <-> OpenAgentRelay bridge")
+    parser.add_argument("--profile", default="relay", help="Profile name from config JSON")
+    parser.add_argument("--config", default="config.example.json", help="Path to config JSON")
+    parser.add_argument("--once", action="store_true", help="Run a single poll cycle and exit")
+    args = parser.parse_args(argv)
+
+    bridge, interval = load_bridge_from_config(args.config, args.profile)
+    if args.once:
+        count = bridge.poll_once()
+        print(f"[peerchat-relay] processed={count}")
+        return 0
+
+    print(f"[peerchat-relay] running profile={args.profile} interval={interval}s")
+    while True:
+        try:
+            count = bridge.poll_once()
+            if count:
+                print(f"[peerchat-relay] processed={count}")
+        except (urllib.error.URLError, ValueError, OSError) as exc:
+            print(f"[peerchat-relay] error: {type(exc).__name__}: {exc}", file=sys.stderr)
+        time.sleep(interval)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

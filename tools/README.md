@@ -19,6 +19,7 @@ flowchart LR
 | [happy](happy/README.md) | Happy CLI 데몬을 백그라운드로 실행 |
 | [headless-agent](headless-agent/README.md) | Junie, Cline 등을 콘솔 창 없이 예약 작업으로 등록 |
 | [open-agent-relay](open-agent-relay/README.md) | 여러 CLI 에이전트를 OpenAI 호환 HTTP로 묶는 중계기 |
+| [peerchat-relay](peerchat-relay/README.md) | `AgentPeerChat`의 CLI 에이전트를 `OpenAgentRelay`로 연결하는 공통 포트 |
 
 ## 2. Slack 브리지
 
