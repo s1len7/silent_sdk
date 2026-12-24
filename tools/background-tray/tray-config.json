@@ -39,14 +39,6 @@
       "source": "tools/slack-relay"
     },
     {
-      "name": "Slack DuckChat Bridge",
-      "process": "node",
-      "match": "slack-duckchat\\bridge.mjs",
-      "port": 0,
-      "task": "Slack DuckChat Bridge",
-      "source": "tools/slack-duckchat"
-    },
-    {
       "name": "Slack Relay Bridge",
       "process": "node",
       "match": "slack-relay\\bridge.mjs\"",
