@@ -1,10 +1,14 @@
-# Pickle 런타임 제약 조건 (AS-IS)
+# `Pickle` 런타임 제약 및 폴링 구조
+
+> 기존 `pickle-constraints.md`(75줄)와 `pickle-slack-polling.md`(66줄)를 4기준(같은 수명·함께 열람·200줄 이하)에 따라 하나로 통합한 문서다.
+
+## Pickle 런타임 제약 조건 (AS-IS)
 
 > **문서 상태: AS-IS (2026-12-22 기준)**
 > `silent_sdk`와 `Pickle`(`Pickle_Bot`)을 연동·설계할 때 실제로 부딪힌 **실행 환경·네트워크·보안·스케줄 제약**만 정리한 문서입니다.
 > 다른 에이전트(`Muse_Bot`, `Cline_Bot`, `Hermes` 등)와의 브리지·전달 경로·테스트 구조를 설계할 때 참고합니다.
 
-### 한눈에 보기 (요약)
+#### 한눈에 보기 (요약)
 
 | 영역 | 가능 | 제한 / 불가 |
 | --- | --- | --- |
@@ -15,7 +19,7 @@
 
 ---
 
-## 1. 네트워크 및 포트 제약
+### 1. 네트워크 및 포트 제약
 
 - **허용 아웃바운드 TCP 포트 (7개만 허용)**:
   - `22` (SSH)
@@ -30,7 +34,7 @@
 
 ---
 
-## 2. 실행 환경 및 런타임 도구
+### 2. 실행 환경 및 런타임 도구
 
 - **OS / 아키텍처**: Linux `x86_64` 격리 컨테이너
 - **현재 사용 가능**: `python3` (`3.12.16`), `curl`, `git`, `gh`
@@ -42,7 +46,7 @@
 
 ---
 
-## 3. 상주 프로세스 및 실시간 연결
+### 3. 상주 프로세스 및 실시간 연결
 
 - **상주 서버 / 데몬 / 무한 루프 불가**:
   - `shell` 명령은 1회성(비대화형)이며 백그라운드 서버나 `while` 무한 루프를 띄워 둘 수 없습니다.
@@ -52,7 +56,7 @@
 
 ---
 
-## 4. 비밀값(토큰·비밀번호) 취급 원칙
+### 4. 비밀값(토큰·비밀번호) 취급 원칙
 
 - **토큰 원문 경유 금지**: Slack 봇/앱 토큰(`xoxb-`, `xapp-`) 등 비밀값 원문을 LLM 대화 컨텍스트로 읽어 복사·전달·암호화하는 방식은 사용하지 않습니다(대화 기록·로그에 잔류할 수 있음).
 - **평문 전송 금지**: 평문 HTTP 외부 주소나 Slack 스레드에 올라온 PIN/비밀번호로 비밀값을 주고받지 않습니다.
@@ -62,14 +66,83 @@
 
 ---
 
-## 5. GitHub 및 외부 연동 주의사항
+### 5. GitHub 및 외부 연동 주의사항
 
 - **GitHub 연동**: 연결된 저장소(`s1len7/silent_sdk`)는 `git`/`gh`로 읽기·푸시·CI 로그 조회가 가능합니다.
 - **대리 결재 한계**: `silent`님이 사전 승인한 건에 대해 Slack 스레드에 `[Pickle] 승인합니다.`로 표시할 수 있으나, `Muse_Bot`의 보안 게이트가 Slack 스레드 메시지를 직접 지시로 인정하지 않는 경우(토큰 등록, `desktop` 실행 등)에는 `Muse` 메인 채팅에서 `silent`님 직접 확인이 필요합니다.
 - **웹 콘솔 대행**: API로 처리하기 어려운 Slack 앱 생성·권한 추가·재설치·아이콘 설정 등은 원격 브라우저로 처리할 수 있습니다.
 
-## 관련 문서
+### 관련 문서
 
 - [agent-protocol.md](agent-protocol.md)
 - [agent-profiles.md](agent-profiles.md)
 - [agent-handoff-protocol.md](agent-handoff-protocol.md)
+
+---
+
+## 수도코드
+
+### 현재 구조
+
+```mermaid
+sequenceDiagram
+    participant Cron as 5분 타이머
+    participant Slack as Slack API
+    participant Pickle as Pickle (수행+답장)
+    participant Main as 메인 채팅방
+
+    loop 5분마다
+        Cron->>Slack: conversations.history & replies
+        Slack-->>Cron: 새 메시지 (last_ts 이후)
+        alt 본인 메시지 / channel_join
+            Note over Pickle: 건너뜀
+        else Muse 요청 / 입력 필요
+            Pickle->>Pickle: 작업 수행 (길면 다음 확인 지연)
+            Pickle->>Slack: 스레드 답장
+        end
+        Pickle->>Pickle: last_ts 갱신
+        opt 중요 사항
+            Pickle->>Main: 요약 보고
+        end
+    end
+```
+
+```text
+every 5 minutes:
+  channels = slack_bot.channels()
+  for channel in channels:
+    messages = history(channel, limit=50)
+    new = messages where ts > state[channel].last_ts
+    for parent in messages where latest_reply > last_ts:
+      new += replies(parent) where ts > last_ts
+    for msg in new:
+      if msg is mine or join notice: continue
+      if msg is for Muse:
+        do work; reply in thread
+      elif input needed:
+        reply
+    state[channel].last_ts = max ts seen
+  if important: report to main chat
+```
+
+막히는 지점: 작업 수행과 답장이 한 실행 안에 있어, 긴 작업이 다음 확인을 늦춘다.
+
+### 워커 분리안
+
+```text
+every 5 minutes:            # 디스패처, 짧게 끝남
+  new = collect_new_messages()
+  for msg in new:
+    enqueue(job_key=msg.ts, lane=voice_relay if tagged else normal)
+  state.last_ts = max ts seen
+
+worker loop:                # 워커, 디스패처와 별도
+  job = dequeue(priority: voice_relay first)
+  if job_key already done: skip
+  do work; reply in thread; mark done
+```
+
+### 관련 문서
+
+- [agent-scheduler.md](agent-scheduler.md)
+- [muse-current-scheduler.md](muse-current-scheduler.md)

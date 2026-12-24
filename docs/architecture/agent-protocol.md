@@ -86,4 +86,4 @@ flowchart BT
 
 - [agent-profiles.md](agent-profiles.md)
 - [agent-handoff-protocol.md](agent-handoff-protocol.md)
-- [pickle-constraints.md](pickle-constraints.md)
+- [pickle.md](pickle.md)

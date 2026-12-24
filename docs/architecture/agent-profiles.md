@@ -102,7 +102,7 @@ flowchart TB
 
 - [agent-protocol.md](agent-protocol.md)
 - [agent-handoff-protocol.md](agent-handoff-protocol.md)
-- [pickle-constraints.md](pickle-constraints.md)
+- [pickle.md](pickle.md)
 
 ## 소모 우선순위와 종료 예정
 

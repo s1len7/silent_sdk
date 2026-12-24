@@ -1,7 +1,7 @@
 # 에이전트 자동 작업 재개(Auto-Resume) 알고리즘
 
 - **기준일**: 2026-12-23 (KST)
-- **관련 문서**: [agent-free-quota-resets.md](agent-free-quota-resets.md) · [agent-scheduler.md](agent-scheduler.md) · [pickle-constraints.md](pickle-constraints.md)
+- **관련 문서**: [agent-free-quota-resets.md](agent-free-quota-resets.md) · [agent-scheduler.md](agent-scheduler.md) · [pickle.md](pickle.md)
 - **목적**: 에이전트가 무료 사용량 한도·용량 포화·일시 오류로 멈춘 뒤, **사람이 다시 깨우지 않아도** 리셋 시점 이후에 안전하게 작업을 이어서 끝내는 공용 패턴을 정의한다.
 
 ---
@@ -101,4 +101,4 @@ flowchart TD
 3. **3단계 (`desktop` 통합 워커)**: `Muse_Bot` 또는 Windows 작업 스케줄러가 매 10~15분마다 큐 파일의 `waiting_reset` 항목 중 `now >= resume_after`만 골라 프로브 → 재개.
 
 > **에이전트별 연동 특이사항 (`Pickle` 포함)**
-> - **`Pickle`**은 격리 컨테이너 환경이라 `desktop` 로컬 큐 파일을 직접 읽을 수 없다([pickle-constraints.md](pickle-constraints.md)). 2·3단계 통합 큐에 연동하려면 큐 상태를 **GitHub 또는 Slack**으로 공유해야 하며, 자체 중단 감지는 오류가 채팅에 안 남으므로 "오류 문자열"이 아닌 **마지막 대화 흐름·미답변 지시·`pending` 상태**를 기준으로 판단한다.
+> - **`Pickle`**은 격리 컨테이너 환경이라 `desktop` 로컬 큐 파일을 직접 읽을 수 없다([pickle.md](pickle.md)). 2·3단계 통합 큐에 연동하려면 큐 상태를 **GitHub 또는 Slack**으로 공유해야 하며, 자체 중단 감지는 오류가 채팅에 안 남으므로 "오류 문자열"이 아닌 **마지막 대화 흐름·미답변 지시·`pending` 상태**를 기준으로 판단한다.

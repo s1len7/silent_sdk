@@ -32,8 +32,7 @@
 | [muse-agents-md-sync.md](muse-agents-md-sync.md) | Muse 원격 `~/AGENTS.md` 동기화 알고리즘 |
 | [muse-compact-procedure.md](muse-compact-procedure.md) | Muse compact 수행 후 작업 절차 |
 | [muse-current-scheduler.md](muse-current-scheduler.md) | Muse 현재 Slack 확인 스케줄러 스펙 |
-| [pickle-constraints.md](pickle-constraints.md) | Pickle 런타임 제약 조건 (AS-IS) |
-| [pickle-slack-polling.md](pickle-slack-polling.md) | Pickle Slack 폴링 수도코드 및 현재 구조 |
+| [pickle.md](pickle.md) | Pickle 런타임 제약 및 Slack 폴링 구조 |
 
 ## 3. 인프라·워크스페이스·로그 설계
 

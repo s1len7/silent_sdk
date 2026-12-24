@@ -4,7 +4,7 @@
 
 > **문서 상태: AS-IS (2026-12-23 기준)** `silent_sdk`와 `Muse`를 연동·설계할 때 실제로 부딪힌 **실행 환경·네트워크·보안·스케줄 제약**만 정리한 문서입니다.
 
-> 다른 에이전트(`Pickle_Bot`, `Cline_Bot`, `Hermes` 등)와의 브리지·전달 경로·테스트 구조를 설계할 때 참고합니다. 형식은 [pickle-constraints.md](https://github.com/s1len7/silent_sdk/blob/main/docs/architecture/pickle-constraints.md)와 같게 맞췄습니다.
+> 다른 에이전트(`Pickle_Bot`, `Cline_Bot`, `Hermes` 등)와의 브리지·전달 경로·테스트 구조를 설계할 때 참고합니다. 형식은 [pickle.md](https://github.com/s1len7/silent_sdk/blob/main/docs/architecture/pickle.md)와 같게 맞췄습니다.
 
 > 확인된 것만 확정으로 적고, 확인하지 못한 것은 미확인으로 구분합니다. silent님이 정한 운영 규칙은 Muse 자체 제약과 나눠 8절에 적습니다.
 
@@ -109,5 +109,5 @@
 
 ## 관련 문서
 
-- [pickle-constraints.md](https://github.com/s1len7/silent_sdk/blob/main/docs/architecture/pickle-constraints.md)
+- [pickle.md](https://github.com/s1len7/silent_sdk/blob/main/docs/architecture/pickle.md)
 - [agent-protocol.md](https://github.com/s1len7/silent_sdk/blob/main/docs/architecture/agent-protocol.md)
