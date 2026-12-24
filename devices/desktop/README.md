@@ -13,7 +13,7 @@
 | 3. 네트워크 · VPN · 원격 제어 | Tailscale, TailRemote, Sunshine, Proton VPN |
 | 4. AI 에이전트 · CLI · 공통 규칙 | OpenCode, Kilo, Gemini, Cline, Hermes, Junie, Claude Code, Codex |
 | 5. 스킬 · 플러그인 · MCP · 자동화 | Humanizer, Superpowers, Context7/Playwright MCP, OpenCLI |
-| 6. 서비스 · 대시보드 · 봇 · API · 알림 | Obsidian, Discord, PhoneBox, Slack Hermes, Vaaya, Happy, Codyssey, 텔레그램 |
+| 6. 서비스 · 대시보드 · 봇 · API · 알림 | Obsidian, Discord, Aside, PhoneBox, Slack Hermes, Vaaya, Happy, Codyssey, 텔레그램 |
 
 ## 기능
 
@@ -804,6 +804,15 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
 - 에이전트 단체채팅 봇 브리지는 [`tools/open-agent-relay/discord/`](../../tools/open-agent-relay/discord/README.md)에 있음. 봇 생성·토큰·초대·허용 목록 설정 순서는 그 README를 봄
 - 업데이트: 앱은 자체 업데이트함
 
+
+### Aside
+
+- Setup: [scripts/setup-aside.ps1](scripts/setup-aside.ps1) (desktop 전용. [Aside](https://aside.com) AI 브라우저를 공식 다운로드 API(`aside.com`)의 설치 파일로 설치하고 코드 서명을 확인함. CLI도 함께 설치하고 Aside 개선 돕기(analytics)는 끄며, 기본 목록에 없는 DuckDuckGo 검색엔진을 추가함(Aside가 켜져 있으면 건너뜀). 계정 가입·로그인은 사용자가 함)
+  - 다시 실행 시: `Aside.exe`가 있으면 건너뜀
+  - 상태만 확인: `setup-aside.ps1 -CheckOnly`는 설치·변경 없이 설치 상태만 보고함
+- 브라우저 잡일을 Aside 에이전트에게 넘기면 Muse 토큰 대신 Aside 크레딧을 씀. 무료 플랜은 주 125크레딧이고 작업당 소모는 공식 수치 비공개
+- CLI는 `aside` 명령으로 쓰고, MCP는 `aside mcp`로 연결함. 에이전트용 `aside-browser` 스킬도 함께 설치함
+- 업데이트: 앱은 자체 업데이트함
 
 ### PhoneBox Server (폰 대시보드 서버)
 
