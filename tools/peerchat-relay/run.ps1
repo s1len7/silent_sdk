@@ -20,7 +20,7 @@ if (-not $profileCfg) {
     throw "Unknown profile: $BotProfile"
 }
 
-$pcEnvName = if ($profileCfg.token_env) { [string]$profileCfg.token_env } else { 'PEERCHAT_TOKEN' }
+$pcEnvName = if ($profileCfg.token_env) { [string]$profileCfg.token_env } else { "AGENTPEERCHAT_$($BotProfile.ToUpper())_TOKEN" }
 $pcToken = Get-SilentSecret -Name $pcEnvName -EnvPath $envFile
 if (-not $pcToken) {
     throw "$pcEnvName not found (env, Bitwarden bw-session, or .env)."
