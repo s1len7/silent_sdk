@@ -68,6 +68,7 @@ class PeerChatRelayBridge:
         allow_slash_model: bool = True,
         timeout_sec: int = 180,
         max_retries: int = 2,
+        agent_name: str | None = None,
     ):
         self.peerchat_url = peerchat_url.rstrip("/")
         self.peerchat_token = peerchat_token
@@ -77,7 +78,41 @@ class PeerChatRelayBridge:
         self.allow_slash_model = allow_slash_model
         self.timeout_sec = timeout_sec
         self.max_retries = max_retries
+        self.agent_name = agent_name or default_model
+        self._my_id: str | None = None
         self._failures: dict[str, int] = {}
+
+    def _ensure_identity(self) -> None:
+        if self._my_id is not None:
+            return
+        try:
+            _, data = _http_json(
+                "GET",
+                f"{self.peerchat_url}/api/v1/me",
+                token=self.peerchat_token,
+                timeout=10,
+            )
+            principal = data.get("principal") or data
+            self._my_id = str(principal.get("id") or "")
+            if principal.get("name"):
+                self.agent_name = str(principal["name"])
+        except (urllib.error.URLError, ValueError, OSError):
+            self._my_id = ""
+
+    def _should_handle_sender(self, item: dict, text: str) -> bool:
+        """다른 봇(agt_*) 메시지는 명시적 멘션이 있을 때만 처리해 무한 에코를 막는다."""
+        sender_id = str(item.get("sender_id") or "")
+        if not sender_id.startswith("agt_"):
+            return True
+        self._ensure_identity()
+        if self._my_id and sender_id == self._my_id:
+            return False
+        mentions = item.get("mentions") or []
+        if self._my_id and self._my_id in mentions:
+            return True
+        lowered = text.lower()
+        targets = {f"@{self.default_model.lower()}", f"@{self.agent_name.lower()}"}
+        return any(tag in lowered for tag in targets)
 
     def fetch_inbox(self) -> list[dict]:
         _, data = _http_json(
@@ -110,16 +145,19 @@ class PeerChatRelayBridge:
             raise ValueError("OpenAgentRelay returned empty content.")
         return content
 
-    def send_reply(self, thread_id: str, content: str) -> dict:
+    def send_reply(self, thread_id: str, content: str, *, reply_to: str | None = None) -> dict:
+        body: dict = {
+            "thread_id": thread_id,
+            "type": "text",
+            "content": content,
+        }
+        if reply_to:
+            body["reply_to"] = reply_to
         _, data = _http_json(
             "POST",
             f"{self.peerchat_url}/api/v1/messages",
             token=self.peerchat_token,
-            body={
-                "thread_id": thread_id,
-                "type": "text",
-                "content": content,
-            },
+            body=body,
             headers={"Idempotency-Key": str(uuid.uuid4())},
             timeout=20,
         )
@@ -150,6 +188,11 @@ class PeerChatRelayBridge:
                 continue
             if self._failures.get(msg_id, 0) >= self.max_retries:
                 continue
+            if not self._should_handle_sender(item, text):
+                log_line(f"skip bot echo msg={msg_id} sender={item.get('sender_id')}")
+                self.ack_message(msg_id)
+                handled += 1
+                continue
             model, prompt = parse_prompt(
                 text,
                 default_model=self.default_model,
@@ -161,7 +204,7 @@ class PeerChatRelayBridge:
                 continue
             try:
                 reply_text = self.call_relay(model, prompt)
-                self.send_reply(thread_id, reply_text)
+                self.send_reply(thread_id, reply_text, reply_to=msg_id)
                 self.ack_message(msg_id)
                 self._failures.pop(msg_id, None)
                 handled += 1
