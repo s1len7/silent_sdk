@@ -36,7 +36,7 @@ flowchart TD
 └─ .claude/                   ← .gitignore (PC 로컬 정션만 존재)
    └─ {rules, skills, commands, agents} ──► ../.agents/{동일 이름}
 
-[3. 서브디렉토리 <subdir>/]  (예: tools/slack-relay/, devices/desktop/)
+[3. 서브디렉토리 <subdir>/]  (예: tools/open-agent-relay/slack/, devices/desktop/)
 ├─ AGENTS.md / README.md      ← 해당 폴더·도구에만 해당하는 규칙/실행법
 └─ .agents/skills/            ← 해당 모듈 전용 스킬 (필요 시)
 ```

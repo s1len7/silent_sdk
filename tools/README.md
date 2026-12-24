@@ -18,14 +18,11 @@ flowchart LR
 | [happy](happy/README.md) | Happy CLI 데몬을 백그라운드로 실행 |
 | [headless-agent](headless-agent/README.md) | Junie, Cline 등을 콘솔 창 없이 예약 작업으로 등록 |
 | [open-agent-relay](open-agent-relay/README.md) | 여러 CLI 에이전트를 OpenAI 호환 HTTP로 묶는 중계기 |
-| [peerchat-relay](peerchat-relay/README.md) | `AgentPeerChat`의 CLI 에이전트를 `OpenAgentRelay`로 연결하는 공통 포트 |
 
 ## 2. Slack 브리지
 
 | 도구 | 설명 |
 | --- | --- |
-| [slack-relay](slack-relay/README.md) | OpenAgentRelay 전체 에이전트를 Slack 봇(공용/`--profile`)으로 연결 |
-| [slack-common](slack-common/README.md) | Slack 브리지 공통 스크립트(허용 사용자·게시 전 검증) |
 | `slack-history.ps1` | Slack 채널 기록 조회 스크립트 |
 
 ## 3. 원격·인프라·보안

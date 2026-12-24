@@ -28,7 +28,7 @@
       "match": "--profile cline",
       "port": 0,
       "task": "Slack Relay Cline Bridge",
-      "source": "tools/slack-relay"
+      "source": "tools/open-agent-relay/slack"
     },
     {
       "name": "relay@slack-relay",
@@ -36,7 +36,7 @@
       "match": "slack-relay\\bridge.mjs\"",
       "port": 0,
       "task": "Slack Relay Bridge",
-      "source": "tools/slack-relay"
+      "source": "tools/open-agent-relay/slack"
     },
     {
       "name": "Remote Bridge",
@@ -60,7 +60,7 @@
       "match": "bridge.py --profile hermes",
       "port": 0,
       "task": "PeerChat Relay Hermes",
-      "source": "tools/peerchat-relay"
+      "source": "tools/open-agent-relay/peerchat"
     },
     {
       "name": "hermes@slack-relay",
@@ -68,7 +68,7 @@
       "match": "--profile hermes",
       "port": 0,
       "task": "Slack Relay Hermes Bridge",
-      "source": "tools/slack-relay"
+      "source": "tools/open-agent-relay/slack"
     }
   ],
   "periodicTasks": [

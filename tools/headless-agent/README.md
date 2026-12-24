@@ -19,7 +19,7 @@ Junie, Cline 같은 CLI 에이전트를 예약 작업으로 돌릴 때 자식 �
 스크립트로 등록합니다.
 
 ```powershell
-.\register-agent-task.ps1 -TaskName slack-relay-cline -ScriptPath C:\Users\<user>\silent_sdk\tools\slack-relay\run-cline-bridge.ps1
+.\register-agent-task.ps1 -TaskName slack-relay-cline -ScriptPath C:\Users\<user>\silent_sdk\tools\open-agent-relay\slack\run-cline-bridge.ps1
 ```
 
 기존 작업을 바꿀 때는 주체만 교체합니다.

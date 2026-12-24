@@ -6,7 +6,7 @@ param(
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 
-$repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
+$repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..')).Path
 $envFile = Join-Path $repoRoot '.env'
 . (Join-Path $repoRoot 'tools\bw-session\Get-SilentSecret.ps1')
 

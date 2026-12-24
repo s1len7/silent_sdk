@@ -18,7 +18,7 @@
 ```text
 ┌──────────────────────────────────────┐  ┌──────────────────────────────────────┐
 │ 입구: slack-relay                    │  │ 입구: peerchat-relay                 │
-│ tools/slack-relay/bridge.mjs         │  │ tools/peerchat-relay/bridge.py       │
+│ tools/open-agent-relay/slack/bridge.mjs         │  │ tools/open-agent-relay/peerchat/bridge.py       │
 └──────────────────┬───────────────────┘  └───────────────────┬──────────────────┘
                    └──── POST /v1/chat/completions ────────────┘
                          (승인 API 호출은 현재 코드에서 확인되지 않음)
@@ -64,19 +64,19 @@ Muse · Pickle ── AgentPeerChat 직접 연결 (사용자 확정 · 저장소
 
 | 에이전트 | 상태 | OpenAgentRelay 모델 / 어댑터 예제 | PeerChat 프로필 예제 |
 | --- | --- | --- | --- |
-| Hermes | 구현됨 | `hermes` / `cli` — `tools/open-agent-relay/config.example.json` 48~59행 | `hermes` — `tools/peerchat-relay/config.example.json` 27~30행 |
-| Cline | 구현됨 | `cline` / `cli` — `tools/open-agent-relay/config.example.json` 31~47행 | `cline` — `tools/peerchat-relay/config.example.json` 12~15행 |
-| Junie | 구현됨 | `junie` / `junie` — `tools/open-agent-relay/config.example.json` 9~18행 | `junie` — `tools/peerchat-relay/config.example.json` 17~20행 |
-| Kilo | 구현됨 | `kilo` / `kilo` — `tools/open-agent-relay/config.example.json` 19~24행 | `kilo` — `tools/peerchat-relay/config.example.json` 22~25행 |
-| Freebuff | 구현됨 | `freebuff` / `freebuff` — `tools/open-agent-relay/config.example.json` 25~30행 | `freebuff` — `tools/peerchat-relay/config.example.json` 32~35행 |
-| DuckChat | 구현됨 | `duckchat` / `cli` — `tools/open-agent-relay/config.example.json` 75~86행 | `duckchat` — `tools/peerchat-relay/config.example.json` 42~45행 |
-| OpenCode | 구현됨 | `opencode` / `cli` — `tools/open-agent-relay/config.example.json` 124~134행 | `opencode` — `tools/peerchat-relay/config.example.json` 62~65행 |
-| Codex | 구현됨 | `codex` / `cli` — `tools/open-agent-relay/config.example.json` 136~146행 | `codex` — `tools/peerchat-relay/config.example.json` 67~70행 |
-| Gemini CLI | 구현됨 | `gemini` / `cli` — `tools/open-agent-relay/config.example.json` 100~110행 | `gemini` — `tools/peerchat-relay/config.example.json` 52~55행 |
-| Devin | 구현됨 | `devin` / `cli` — `tools/open-agent-relay/config.example.json` 60~73행 | `devin` — `tools/peerchat-relay/config.example.json` 37~40행 |
-| Grok Build | 구현됨 | `grok` / `cli` — `tools/open-agent-relay/config.example.json` 161~171행 | `grok` — `tools/peerchat-relay/config.example.json` 77~80행 |
-| Kiro | 구현됨 | `kiro` / `cli` — `tools/open-agent-relay/config.example.json` 148~159행 | `kiro` — `tools/peerchat-relay/config.example.json` 72~75행 |
-| Antigravity | 구현됨 | `antigravity` / `cli` — `tools/open-agent-relay/config.example.json` 88~99행 | `antigravity` — `tools/peerchat-relay/config.example.json` 47~50행 |
+| Hermes | 구현됨 | `hermes` / `cli` — `tools/open-agent-relay/config.example.json` 48~59행 | `hermes` — `tools/open-agent-relay/peerchat/config.example.json` 27~30행 |
+| Cline | 구현됨 | `cline` / `cli` — `tools/open-agent-relay/config.example.json` 31~47행 | `cline` — `tools/open-agent-relay/peerchat/config.example.json` 12~15행 |
+| Junie | 구현됨 | `junie` / `junie` — `tools/open-agent-relay/config.example.json` 9~18행 | `junie` — `tools/open-agent-relay/peerchat/config.example.json` 17~20행 |
+| Kilo | 구현됨 | `kilo` / `kilo` — `tools/open-agent-relay/config.example.json` 19~24행 | `kilo` — `tools/open-agent-relay/peerchat/config.example.json` 22~25행 |
+| Freebuff | 구현됨 | `freebuff` / `freebuff` — `tools/open-agent-relay/config.example.json` 25~30행 | `freebuff` — `tools/open-agent-relay/peerchat/config.example.json` 32~35행 |
+| DuckChat | 구현됨 | `duckchat` / `cli` — `tools/open-agent-relay/config.example.json` 75~86행 | `duckchat` — `tools/open-agent-relay/peerchat/config.example.json` 42~45행 |
+| OpenCode | 구현됨 | `opencode` / `cli` — `tools/open-agent-relay/config.example.json` 124~134행 | `opencode` — `tools/open-agent-relay/peerchat/config.example.json` 62~65행 |
+| Codex | 구현됨 | `codex` / `cli` — `tools/open-agent-relay/config.example.json` 136~146행 | `codex` — `tools/open-agent-relay/peerchat/config.example.json` 67~70행 |
+| Gemini CLI | 구현됨 | `gemini` / `cli` — `tools/open-agent-relay/config.example.json` 100~110행 | `gemini` — `tools/open-agent-relay/peerchat/config.example.json` 52~55행 |
+| Devin | 구현됨 | `devin` / `cli` — `tools/open-agent-relay/config.example.json` 60~73행 | `devin` — `tools/open-agent-relay/peerchat/config.example.json` 37~40행 |
+| Grok Build | 구현됨 | `grok` / `cli` — `tools/open-agent-relay/config.example.json` 161~171행 | `grok` — `tools/open-agent-relay/peerchat/config.example.json` 77~80행 |
+| Kiro | 구현됨 | `kiro` / `cli` — `tools/open-agent-relay/config.example.json` 148~159행 | `kiro` — `tools/open-agent-relay/peerchat/config.example.json` 72~75행 |
+| Antigravity | 구현됨 | `antigravity` / `cli` — `tools/open-agent-relay/config.example.json` 88~99행 | `antigravity` — `tools/open-agent-relay/peerchat/config.example.json` 47~50행 |
 
 `구현됨`은 두 예제 설정에 모델 경로와 PeerChat 프로필이 모두 있다는 뜻이다. 모델 경로는 `enabled: false`가 기본값이며, 실제 `config.json`의 활성 상태는 확인하지 않았다. “프로필만 추가하면 됨”이나 “어댑터 구현 필요”로 판정된 항목은 없다. 어댑터 등록은 `tools/open-agent-relay/middleware.py` 2134~2140행을 기준으로 했다.
 
@@ -87,7 +87,7 @@ Muse · Pickle ── AgentPeerChat 직접 연결 (사용자 확정 · 저장소
 - **공통 어댑터:** `GenericCliAdapter`는 설정된 명령 템플릿을 실행하며 입력 전달 방식(`arg`·`file`·`stdin`)과 출력 파싱(`text`·`json_lines_text`)을 공통 처리한다(`tools/open-agent-relay/middleware.py` 1559~1629행). Hermes와 Cline도 각각 텍스트 및 JSON Lines 출력을 설정해 이 공통 경로를 쓰며(`tools/open-agent-relay/config.example.json` 31~59행), DuckChat, OpenCode, Codex, Gemini CLI, Devin, Grok Build, Kiro, Antigravity도 이를 공유한다.
 - **범용 HTTP 어댑터:** `OpenAIHttpAdapter`는 OpenAI 호환 endpoint에 요청하고 SSE 응답을 읽는다(`tools/open-agent-relay/middleware.py` 1397~1479행). 등록된 어댑터지만 위 13개 에이전트 예제 중 이 어댑터를 지정한 모델 경로는 없다.
 - **별도 Hermes ACP 경로:** `/v1/runs`가 `AcpSubprocessAdapter`를 만들고, JSON-RPC 세션 및 `session/request_permission` 요청을 승인 저장소에 연결한다(`tools/open-agent-relay/middleware.py` 1879~1905행, `tools/open-agent-relay/acp_adapter.py` 27~69행, 108~128행, 131~177행). 이는 `main`의 5개 채팅 어댑터 등록과 별개이며, Hermes 예제 모델은 `cli` 경로다. 현재 설정이 자동으로 `hermes acp`를 선택한다고 볼 근거는 없다.
-- **입구 브리지:** `slack-relay`는 Slack 대화와 OpenAgentRelay 호출을, `peerchat-relay`는 AgentPeerChat inbox·답장·ACK와 OpenAgentRelay 호출을 잇는다(`tools/slack-relay/bridge.mjs` 689~704행, 844~860행; `tools/peerchat-relay/bridge.py` 117~146행, 166~209행). 둘은 에이전트 실행 어댑터와 구분한다.
+- **입구 브리지:** `slack-relay`는 Slack 대화와 OpenAgentRelay 호출을, `peerchat-relay`는 AgentPeerChat inbox·답장·ACK와 OpenAgentRelay 호출을 잇는다(`tools/open-agent-relay/slack/bridge.mjs` 689~704행, 844~860행; `tools/open-agent-relay/peerchat/bridge.py` 117~146행, 166~209행). 둘은 에이전트 실행 어댑터와 구분한다.
 - **DuckChat:** 별도 브리지는 확인되지 않았다. 예제 설정에서 `duckchat --prompt - --json` 명령과 `stdin` 전달을 쓰는 공통 `cli` 경로다(`tools/open-agent-relay/config.example.json` 75~86행).
 
 ## 3. 공통 승인 상태머신
@@ -195,10 +195,10 @@ waiting_approval ──(TTL 만료)───────> expired (기본 300초
 - `tools/open-agent-relay/middleware.py`: `/v1/runs`가 모델 설정의 `acp_command`를 우선 쓰게 한다. 없으면 기존 `command`를 쓴다.
 - `tools/open-agent-relay/acp_adapter.py`: 세션 이어받기를 추가한다(8.3).
 - `tools/open-agent-relay/config.example.json`: `hermes` 모델에 `acp_command` 예시를 넣는다. 실제 `config.json`은 desktop에서만 고치고, 토큰 값은 출력·기록하지 않으며, 고치기 전 백업 파일을 만든다.
-- `tools/slack-relay/bridge.mjs`: hermes 프로필만 `/v1/runs` 경로를 쓰고, 승인 버튼 카드와 클릭 처리를 추가한다(8.4). 다른 프로필의 `/v1/chat/completions` 경로는 바꾸지 않는다.
-- `tools/slack-relay/bridge.test.mjs`, `tools/open-agent-relay/tests/test_approvals.py`: 새 동작의 단위 테스트를 추가한다.
-- `tools/slack-relay/run-hermes-bridge.ps1`: `run-cline-bridge.ps1`과 같은 형식으로 만든다. 로그는 `tmp/slack-relay-hermes.log`.
-- `tools/slack-relay/README.md`, `tools/background-tray/tray-config.json`: hermes 프로필 실행 방법과 `hermes@slack-relay` 감시 항목을 등록한다.
+- `tools/open-agent-relay/slack/bridge.mjs`: hermes 프로필만 `/v1/runs` 경로를 쓰고, 승인 버튼 카드와 클릭 처리를 추가한다(8.4). 다른 프로필의 `/v1/chat/completions` 경로는 바꾸지 않는다.
+- `tools/open-agent-relay/slack/bridge.test.mjs`, `tools/open-agent-relay/tests/test_approvals.py`: 새 동작의 단위 테스트를 추가한다.
+- `tools/open-agent-relay/slack/run-hermes-bridge.ps1`: `run-cline-bridge.ps1`과 같은 형식으로 만든다. 로그는 `tmp/slack-relay-hermes.log`.
+- `tools/open-agent-relay/slack/README.md`, `tools/background-tray/tray-config.json`: hermes 프로필 실행 방법과 `hermes@slack-relay` 감시 항목을 등록한다.
 - 범위 밖: `slack-hermes/` 삭제, Hermes 게이트웨이 중지·삭제, 다른 에이전트 전환. 파일럿 검증 통과 뒤 별도 승인으로 진행한다.
 
 ### 8.2 Hermes 설정 형식
@@ -232,7 +232,7 @@ waiting_approval ──(TTL 만료)───────> expired (기본 300초
 
 ### 8.5 검증
 
-1. 단위 테스트: `node --test tools/slack-relay/bridge.test.mjs`와 `python -m pytest tools/open-agent-relay/tests/test_approvals.py`가 통과해야 한다.
+1. 단위 테스트: `node --test tools/open-agent-relay/slack/bridge.test.mjs`와 `python -m pytest tools/open-agent-relay/tests/test_approvals.py`가 통과해야 한다.
 2. 실제 시험 전 착수 보고를 한다. 시험 전송임을 명시하고, 대상 채널과 내용을 먼저 알린다.
 3. 게이트웨이와 같은 봇 토큰을 동시에 쓰면 답이 갈라지므로, 실제 시험 동안만 게이트웨이를 멈추고 hermes 프로필을 띄운다. 시험이 끝나면 원래 상태로 되돌린다.
 4. 통과 기준: `@Hermes_Bot` 멘션에 스레드 답장이 오고, 보호 파일(`AGENTS.md`) 수정 요청에서 승인 카드가 뜨며, 허용하면 수정이 진행되고 거절하면 진행되지 않으며, 같은 스레드 후속 질문에서 앞 맥락을 이어받는다.

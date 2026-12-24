@@ -4,8 +4,13 @@
 개별 에이전트마다 `slack-<에이전트>` 브리지를 복제하지 않고, 기본 봇
 `@Relay`의 `/<모델명> <질문>`으로 `OpenAgentRelay`에 등록된 모든
 CLI·HTTP 에이전트를 호출합니다. 전용 봇이 필요한 에이전트는 프로필로
-붙입니다. 현재 프로필은 Cline 전용 봇
+붙입니다. 현재 가동 프로필은 Cline 전용 봇
 `@Cline_Bot`(`--profile cline`, 기본 모델 `cline` 고정)입니다.
+Junie·Freebuff·OpenCode·Pickle 전용 프로필도 코드상으로 추가돼
+있으나(`run-<이름>-bridge.ps1`), Slack 봇 토큰 발급 전에는
+가동하지 않습니다. Junie·Freebuff는 OpenAgentRelay에 모델이
+등록·활성화돼 있고, OpenCode는 Relay 실제 설정에 아직 없으며,
+Pickle은 로컬 실행 백엔드가 없어 프로필만 있는 상태입니다.
 다중 봇 모드(`--profiles relay,cline`)에서는 한 프로세스가 여러 봇
 토큰을 받아 프로필별로 라우팅합니다. 봇 이름과 기본 모델은 설정값
 (`<프로필>_DEFAULT_MODEL` 등)으로 둡니다.
@@ -33,6 +38,10 @@ Slack (#main-hub)
 | `RELAY_SLACK_APP_TOKEN` | (필수) | 기본 봇 Slack App-Level Token (`xapp-...`, `connections:write`) |
 | `CLINE_SLACK_BOT_TOKEN` | (cline 프로필 필수) | Cline 전용 봇 Bot User OAuth Token |
 | `CLINE_SLACK_APP_TOKEN` | (cline 프로필 필수) | Cline 전용 봇 App-Level Token |
+| `JUNIE_SLACK_BOT_TOKEN` / `JUNIE_SLACK_APP_TOKEN` | (junie 프로필 필수) | Junie 전용 봇 토큰 (미발급) |
+| `FREEBUFF_SLACK_BOT_TOKEN` / `FREEBUFF_SLACK_APP_TOKEN` | (freebuff 프로필 필수) | Freebuff 전용 봇 토큰 (미발급) |
+| `OPENCODE_SLACK_BOT_TOKEN` / `OPENCODE_SLACK_APP_TOKEN` | (opencode 프로필 필수) | OpenCode 전용 봇 토큰 (미발급, Relay 모델 미등록) |
+| `PICKLE_SLACK_BOT_TOKEN` / `PICKLE_SLACK_APP_TOKEN` | (pickle 프로필 필수) | Pickle 전용 봇 토큰 (미발급, 로컬 백엔드 없음) |
 | `OPEN_AGENT_RELAY_URL` | `tools/open-agent-relay/config.json`의 `port`로 조립 | 예: `http://127.0.0.1:14674`. 지정하면 그 값을 우선 |
 | `OPEN_AGENT_RELAY_TOKEN` | `tools/open-agent-relay/config.json`의 `token` | `OpenAgentRelay` Bearer 토큰. 지정하면 그 값을 우선 |
 | `AGENT_SLACK_ALLOWED_CHANNEL` | (필수*) | `auto` 또는 채널 ID 목록 (`RELAY_SLACK_ALLOWED_USERS` 미지정 시 필수, 없으면 fail-closed) |
@@ -48,16 +57,16 @@ Slack (#main-hub)
 
 ```powershell
 # 단위 테스트
-node --test tools/slack-relay/bridge.test.mjs
+node --test tools/open-agent-relay/slack/bridge.test.mjs
 
 # 기본 봇 기동 (환경변수 -> Bitwarden bw-session -> 루트 .env 순서로 시크릿 조회)
-powershell -NoProfile -ExecutionPolicy Bypass -File tools/slack-relay/run.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/open-agent-relay/slack/run.ps1
 
 # Cline 전용 봇 기동
-powershell -NoProfile -ExecutionPolicy Bypass -File tools/slack-relay/run.ps1 -BotProfile cline
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/open-agent-relay/slack/run.ps1 -BotProfile cline
 
 # 다중 봇 모드: 한 프로세스로 기본 봇과 Cline 전용 봇 동시 기동
-powershell -NoProfile -ExecutionPolicy Bypass -File tools/slack-relay/run.ps1 -BotProfiles 'relay,cline'
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/open-agent-relay/slack/run.ps1 -BotProfiles 'relay,cline'
 ```
 
 상시 가동은 로그 래퍼를 예약 작업으로 띄웁니다. 래퍼는 저장소 루트에서
@@ -65,8 +74,12 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools/slack-relay/run.ps1 -B
 
 | 봇 | 래퍼 | 로그 |
 | --- | --- | --- |
-| `@Relay` (기본) | `tools/slack-relay/run-relay-bridge.ps1` | `tmp/slack-relay-bridge.log` |
-| `@Cline_Bot` (cline 프로필) | `tools/slack-relay/run-cline-bridge.ps1` | `tmp/slack-relay-cline.log` |
+| `@Relay` (기본) | `tools/open-agent-relay/slack/run-relay-bridge.ps1` | `tmp/slack-relay-bridge.log` |
+| `@Cline_Bot` (cline 프로필) | `tools/open-agent-relay/slack/run-cline-bridge.ps1` | `tmp/slack-relay-cline.log` |
+| Junie 전용 (junie 프로필, 토큰 미발급) | `tools/open-agent-relay/slack/run-junie-bridge.ps1` | `tmp/slack-relay-junie.log` |
+| Freebuff 전용 (freebuff 프로필, 토큰 미발급) | `tools/open-agent-relay/slack/run-freebuff-bridge.ps1` | `tmp/slack-relay-freebuff.log` |
+| OpenCode 전용 (opencode 프로필, 토큰 미발급·Relay 모델 미등록) | `tools/open-agent-relay/slack/run-opencode-bridge.ps1` | `tmp/slack-relay-opencode.log` |
+| Pickle 전용 (pickle 프로필, 토큰 미발급·로컬 백엔드 없음) | `tools/open-agent-relay/slack/run-pickle-bridge.ps1` | `tmp/slack-relay-pickle.log` |
 
 ## 재설치 절차
 
@@ -120,8 +133,8 @@ Slack 앱 자체(Socket Mode 켜기, 스코프, 채널 초대)는 저장소 밖
 | 작업 이름 | 액션 | 작업 폴더 |
 | --- | --- | --- |
 | `Open Agent Relay` | `pythonw.exe "$HOME\silent_sdk\tools\open-agent-relay\middleware.py" --config "$HOME\silent_sdk\tools\open-agent-relay\config.json"` | `$HOME\silent_sdk\tools\open-agent-relay` |
-| `Slack Relay Bridge` | `conhost.exe --headless powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$HOME\silent_sdk\tools\slack-relay\run-relay-bridge.ps1"` | `$HOME\silent_sdk` |
-| `Slack Relay Cline Bridge` | `conhost.exe --headless powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$HOME\silent_sdk\tools\slack-relay\run-cline-bridge.ps1"` | `$HOME\silent_sdk` |
+| `Slack Relay Bridge` | `conhost.exe --headless powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$HOME\silent_sdk\tools\open-agent-relay\slack\run-relay-bridge.ps1"` | `$HOME\silent_sdk` |
+| `Slack Relay Cline Bridge` | `conhost.exe --headless powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$HOME\silent_sdk\tools\open-agent-relay\slack\run-cline-bridge.ps1"` | `$HOME\silent_sdk` |
 
 설정값은 세 작업 모두 다음으로 맞춥니다. 기본값으로 만들면 실행 시간
 제한 72시간이 걸려 브리지가 3일 뒤 조용히 죽습니다.

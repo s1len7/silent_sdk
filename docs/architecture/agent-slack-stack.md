@@ -27,7 +27,7 @@ Slack에서 여러 CLI 에이전트를 부르는 구조는 공통 부분과 에�
 
 - Slack 채널·멘션: 사람이 에이전트를 부르는 입구입니다. 기본 봇
   `@Relay`의 `/<모델명> <질문>` 형식과, 전용 봇 멘션을 함께 씁니다.
-- 공통 포트 `slack-relay`(`tools/slack-relay/`): Slack Socket Mode
+- 공통 포트 `slack-relay`(`tools/open-agent-relay/slack/`): Slack Socket Mode
   수신, 허용 채널·사용자 검사, 스레드 답글, 오류 답글 형식을 공통으로
   맡습니다. 봇 이름과 기본 모델 같은 봇별 차이는 코드 복제가 아니라
   프로필 설정값으로 구분합니다. 토큰 값은 코드와 문서에 적지 않고
@@ -53,5 +53,5 @@ Slack에서 여러 CLI 에이전트를 부르는 구조는 공통 부분과 에�
 
 - [agent-profiles.md](agent-profiles.md) — 에이전트 역할 및 프로필
 - [agent-protocol.md](agent-protocol.md) — 에이전트 간 협업 규칙
-- [tools/slack-relay/README.md](../../tools/slack-relay/README.md) — 공통 포트 실행·재설치 절차
+- [tools/open-agent-relay/slack/README.md](../../tools/open-agent-relay/slack/README.md) — 공통 포트 실행·재설치 절차
 - [tools/open-agent-relay/README.md](../../tools/open-agent-relay/README.md) — 공통 미들웨어 어댑터 등록
