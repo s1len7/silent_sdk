@@ -203,9 +203,9 @@ waiting_approval ──(TTL 만료)───────> expired (기본 300초
 ## 6. 단계별 적용 계획
 
 1. **스펙 확정 & `OpenAgentRelay` 코어**: 완료. `approvals` 상태 저장소 + `GET /v1/approvals` + `POST /v1/approvals/{id}` + 단위 테스트
-2. **`Hermes` PoC**: 대기. `hermes acp` 경로로 `slack-hermes/`와 동일 시나리오(`AGENTS.md` 1회 승인) 비교 통과
-3. **입구 연결**: 대기. `slack-relay`는 Slack 스레드 하나에 ACP 세션 하나를 묶어 상주 세션 맥락을 유지하고, 승인 요청 시 허용·거절 버튼 카드를 올려 클릭을 `POST /v1/approvals/{id}`로 보낸다. `agentpeerchat`은 텍스트 승인 답장으로 연동한다. ACP가 없는 에이전트는 세션 이어받기를 공통으로 쓰고 승인은 실행 전 차단으로 붙인다.
-4. **레거시 정리**: 실사용 검증 후 `slack-hermes/`, Hermes 게이트웨이, 중복 예약 작업 제거. 그전까지 게이트웨이는 유지한다.
+2. **`Hermes` PoC**: 완료 (2026-12-25 `#main-hub` `HERMES_RELAY_OK` + ACP `AGENTS.md` 승인 카드 실사용 통과).
+3. **입구 연결**: Slack(`slack-relay`) 승인 카드 연동 통과. `agentpeerchat` 텍스트 승인 연동은 후속 검토.
+4. **레거시 정리**: `tools/slack-hermes/` 디렉터리는 `origin/main`에서 이미 삭제 완료. `desktop`의 Hermes 게이트웨이·중복 예약 작업만 별도 정리 대기.
 
 ## 7. 관련 문서
 
