@@ -25,7 +25,7 @@ SLASH_MODEL_RE = re.compile(r"^/([A-Za-z0-9._-]+)\s+(.+)$", re.DOTALL)
 
 def log_line(msg: str, *, stream=None) -> None:
     """공통 콘솔 출력 형식으로 한 줄 출력한다."""
-    ts = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    ts = datetime.now().strftime("%Y-%m-%d %H:%M:%S.%f")[:-3]
     print(f"{ts} [silent_sdk][{TOOL_NAME}] {msg}", file=stream or sys.stdout)
 
 
