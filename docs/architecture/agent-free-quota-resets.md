@@ -88,7 +88,7 @@
 | **Antigravity (`agy`)** | **지원 (앱/플랫폼)** | 공식 요금표에 `scheduled tasks` 포함 | CLI 단독 크론 여부·무료 플랜 제한은 미확인 | [Antigravity Pricing](https://antigravity.google/pricing/) |
 | **Cline CLI** | **미지원 (외부 필요)** | 헤드리스 CLI 호출만 가능 — Windows 작업 스케줄러·크론 등 외부 래퍼로 주기 실행 | 무료 모델 429 시 `Try again in ...` 확인 후 재시도 필요 | `tools/slack-relay/` |
 | **Kilo / OpenCode / Kiro / Gemini CLI / Junie Lite / Devin CLI** | **미지원 (외부 필요)** | 자체 상주 스케줄러 미확인/없음 — `OpenAgentRelay` + Windows 작업 스케줄러·GitHub Actions 등으로 호출 | 외부 스케줄러에서 실행 시 각 에이전트 한도·리셋 시각을 함께 고려해야 함 | - |
-| **DuckChat (`duck.ai`)** | **미지원 (외부 필요)** | 단발 질의/브리지 호출 전용 | 외부 폴링·스케줄러에서 호출 | `tools/slack-duckchat/` |
+| **DuckChat (`duck.ai`)** | **미지원 (외부 필요)** | 단발 질의/브리지 호출 전용 | 외부 폴링·스케줄러에서 호출 | `OpenAgentRelay` (`cli` 어댑터) |
 
 > **정리**: 리셋 후 자동 재개를 맡길 수 있는 축은 **내장 스케줄러가 있는 `Pickle` · `Muse_Bot` · `Hermes` · `OpenClaw`**(또는 Windows 작업 스케줄러)이고, 나머지 CLI 에이전트들은 이들 스케줄러나 `OpenAgentRelay`를 통해 깨우는 구조가 맞다.
 
