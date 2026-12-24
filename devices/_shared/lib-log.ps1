@@ -1,4 +1,4 @@
-﻿# Logging helpers for the Windows setup entry points (devices\desktop\setup.ps1,
+﻿# Logging helpers for the Windows setup entry points: devices\desktop\setup.ps1,
 # devices\generic-windows\setup.ps1, devices\titan-s260\setup.ps1, devices\thinkpad-s2-2g\setup.ps1).
 # Dot-source after the repo is available:
 #   Start-SetupLog     move the bootstrap transcript into <repo>\logs\<platform>-<stamp>\ and write an environment header
@@ -6,12 +6,44 @@
 #                      A step reports "already set up" by setting $global:SetupStepSkipped = $true before returning
 #   Write-SetupSummary print the result table
 
+# 공용 로그 형식 (설계: docs/architecture/setup-log-format.md)
+# 콘솔은 datetime > 앱 > 모듈 > 메시지, 파일 로그는 logfmt 원본 한 줄을 함께 남긴다.
+# 앱 이름은 환경변수 SILENT_LOG_APP으로 바꿔 끼우고, 없으면 silent_sdk다.
+
+# logfmt 값 이스케이프: 비었거나 공백·=·"·\·제어문자가 있으면 큰따옴표로 감싼다.
+# 탭·개행·CR 말고 다른 제어문자는 터미널 이스케이프 오염을 막기 위해 지운다.
+function ConvertTo-LogfmtValue([AllowEmptyString()][string]$Value) {
+    if ($null -eq $Value) { $Value = '' }
+    $v = $Value -replace '[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]', ''
+    if ($v -eq '' -or $v -match '[\s="\\]') {
+        $v = $v.Replace('\', '\\').Replace('"', '\"')
+        $v = $v.Replace("`r", '\r').Replace("`n", '\n').Replace("`t", '\t')
+        return "`"$v`""
+    }
+    return $v
+}
+
+# 콘솔 한 줄: YYYY-MM-DD HH:MM:SS.fff [<app>][<module>] <msg>
+function Write-LogConsole([string]$Module, [string]$Msg) {
+    $app = $env:SILENT_LOG_APP
+    if (-not $app) { $app = 'silent_sdk' }
+    $cleanModule = ($Module -replace '[\r\n]', ' ') -replace '[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]', ''
+    $clean = ($Msg -replace '[\r\n]', ' ') -replace '[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]', ''
+    Write-Host "$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss.fff') [$app][$cleanModule] $clean"
+}
+
 # logfmt 한 줄 병기: 기존 사람이 읽는 줄은 그대로 두고, 기계가 뽑을 수 있는
 # 줄을 함께 남긴다 (grep 'level=' 로 단계 결과와 소요 시간을 추출)
 function Write-Logfmt([string]$Level, [string]$Msg, $Fields) {
     $ts = Get-Date -Format 'yyyy-MM-ddTHH:mm:sszzz'
-    $line = "ts=$ts level=$Level msg=`"$Msg`" host=$env:COMPUTERNAME"
-    foreach ($key in $Fields.Keys) { $line += " $key=$($Fields[$key])" }
+    $hostName = "$env:COMPUTERNAME".ToLowerInvariant()
+    if (-not $hostName) { $hostName = 'unknown' }
+    $line = "ts=$ts level=$Level msg=$(ConvertTo-LogfmtValue $Msg) host=$(ConvertTo-LogfmtValue $hostName)"
+    foreach ($key in $Fields.Keys) {
+        # 키 형식이 아닌 항목은 파싱을 깨뜨리므로 버린다.
+        if ("$key" -notmatch '^[A-Za-z0-9_]+$') { continue }
+        $line += " $key=$(ConvertTo-LogfmtValue "$($Fields[$key])")"
+    }
     Write-Host $line
 }
 
@@ -46,7 +78,7 @@ function Start-SetupLog([string]$Repo, [string]$Platform, [string]$Stamp, [strin
 
 function Invoke-Step([string]$Name, [scriptblock]$Action) {
     Write-Host ''
-    Write-Host "=== [$Name] started $(Get-Date -Format 'HH:mm:ss')"
+    Write-LogConsole -Module $Name -Msg 'started'
     Write-Logfmt -Level 'info' -Msg 'Step started' -Fields ([ordered]@{ module = $Name })
     $timer = [Diagnostics.Stopwatch]::StartNew()
     $result = 'OK'
@@ -64,17 +96,26 @@ function Invoke-Step([string]$Name, [scriptblock]$Action) {
     }
     $timer.Stop()
     $time = $timer.Elapsed.ToString('mm\:ss')
-    Write-Host "=== [$Name] $result ($time)"
+    $seconds = [int]$timer.Elapsed.TotalSeconds
+    if ($message) {
+        Write-LogConsole -Module $Name -Msg "$result (${seconds}s) - $message"
+    } else {
+        Write-LogConsole -Module $Name -Msg "$result (${seconds}s)"
+    }
     $level = if ($result -eq 'FAIL') { 'error' } else { 'info' }
-    Write-Logfmt -Level $level -Msg 'Step finished' -Fields ([ordered]@{ module = $Name; result = $result; seconds = [int]$timer.Elapsed.TotalSeconds })
+    $fields = [ordered]@{ module = $Name; result = $result; seconds = $seconds }
+    if ($message) { $fields['reason'] = $message }
+    Write-Logfmt -Level $level -Msg 'Step finished' -Fields $fields
     [pscustomobject]@{ Step = $Name; Result = $result; Time = $time; Error = $message }
 }
 
 function Write-SetupSummary($Results, [string]$LogDir) {
-    Write-Host ''
-    Write-Host '=== Summary'
-    $Results | Format-Table -AutoSize -Wrap | Out-String -Width 200 | Write-Host
     $failed = @($Results | Where-Object Result -eq 'FAIL').Count
+    $ok = @($Results | Where-Object Result -eq 'OK').Count
+    $skipped = @($Results | Where-Object Result -eq 'SKIP').Count
+    Write-Host ''
+    Write-LogConsole -Module 'setup' -Msg "summary total=$($Results.Count) ok=$ok skipped=$skipped failed=$failed"
+    $Results | Format-Table -AutoSize -Wrap | Out-String -Width 200 | Write-Host
     if ($failed) {
         Write-Host "$failed of $($Results.Count) steps failed. See the logs, then run the setup again (finished steps are skipped)." -ForegroundColor Red
     } else {
@@ -89,8 +130,6 @@ function Write-SetupSummary($Results, [string]$LogDir) {
     } else {
         Write-Host "Host: $env:COMPUTERNAME  IP: (none found)"
     }
-    $ok = @($Results | Where-Object Result -eq 'OK').Count
-    $skipped = @($Results | Where-Object Result -eq 'SKIP').Count
     $level = if ($failed) { 'error' } else { 'info' }
     Write-Logfmt -Level $level -Msg 'Setup summary' -Fields ([ordered]@{ total = $Results.Count; ok = $ok; skipped = $skipped; failed = $failed })
 }

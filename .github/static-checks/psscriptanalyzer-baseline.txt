@@ -12,6 +12,6 @@ devices/desktop/scripts/setup-python.ps1|PSUseSingularNouns|The cmdlet 'Get-Miss
 devices/desktop/scripts/setup-superpowers.ps1|PSUseApprovedVerbs|The cmdlet 'Ensure-SkillSet' uses an unapproved verb.
 devices/desktop/scripts/setup-tailscale.ps1|PSUseDeclaredVarsMoreThanAssignments|The variable 'set' is assigned but never used.
 devices/desktop/scripts/setup-windows-update.ps1|PSUseSingularNouns|The cmdlet 'Write-WorkerMessages' uses a plural noun. A singular noun should be used instead.
-devices/generic-windows/scripts/lib-log.ps1|PSUseShouldProcessForStateChangingFunctions|Function 'Start-SetupLog' has verb that could change system state. Therefore, the function has to support 'ShouldProcess'.
+devices/_shared/lib-log.ps1|PSUseShouldProcessForStateChangingFunctions|Function 'Start-SetupLog' has verb that could change system state. Therefore, the function has to support 'ShouldProcess'.
 devices/titan-s260/scripts/activate-win10-iot.ps1|PSReviewUnusedParameter|The parameter 'NoPause' has been declared but not used.
 devices/titan-s260/scripts/setup-performance.ps1|PSUseShouldProcessForStateChangingFunctions|Function 'Set-Reg' has verb that could change system state. Therefore, the function has to support 'ShouldProcess'.

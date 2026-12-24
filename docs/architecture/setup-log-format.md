@@ -54,7 +54,7 @@
 ## 1. 현재 상태 (2026-12-24 desktop 정본 조사, HEAD `06a6d9f`)
 
 - bash: `devices/_shared/lib.sh`에 `logfmt`, `log_step_start`, `log_step_finish`, `log_summary_line`, `log_setup_summary`가 있다. `devices/_shared/run_modules.sh`는 `lib.sh`를 `source`하지 않고 `logfmt`를 중복 정의한다.
-- PowerShell: `devices/generic-windows/scripts/lib-log.ps1`에 `Write-Logfmt`, `Start-SetupLog`, `Invoke-Step`, `Write-SetupSummary`가 있고 진입점 4개(desktop·generic-windows·thinkpad-s2-2g·titan-s260)가 쓴다. 사람용 transcript와 `logfmt` 줄이 같은 `setup.log`에 섞여 있고, 에이전트는 `level=` 줄만 뽑아 분석한다.
+- PowerShell: `devices/_shared/lib-log.ps1`에 `Write-Logfmt`, `Start-SetupLog`, `Invoke-Step`, `Write-SetupSummary`가 있고 진입점 4개(desktop·generic-windows·thinkpad-s2-2g·titan-s260)가 쓴다. 사람용 transcript와 `logfmt` 줄이 같은 `setup.log`에 섞여 있고, 에이전트는 `level=` 줄만 뽑아 분석한다.
 - Python: `devices/silent-oracle-1/projects/a1-capacity-alert/check_a1_capacity.py`가 자체 `log()`로 `logfmt`를 찍고 `msg`는 `json.dumps`로 감싼다. `tools/bank-statement-ocr`는 표준 `logging`을 쓴다.
 - 그 밖의 도구도 자체 구현이 있다. 예: `tools/agent-auto-resume/poll-worker.ps1`.
 - 이스케이프가 없다. bash·PowerShell 모두 값 안의 `"`·`\`·개행을 처리하지 않아, 공백이나 따옴표가 든 `reason`·오류 문장이 파싱을 깨뜨릴 수 있다.
