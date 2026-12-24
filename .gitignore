@@ -247,8 +247,6 @@ tmp/*
 # macOS Finder
 .DS_Store
 
-tools/slack-hermes/compact-state.json
-tools/slack-hermes/compact-summary.md
 
 # Personal DDNS domain list (contains personal identifiers)
 config/ddns.json

@@ -23,15 +23,7 @@
       "task": "PhoneBox NAS Tunnel"
     },
     {
-      "name": "Hermes Gateway",
-      "process": "python",
-      "match": "hermes_cli.main gateway",
-      "port": 0,
-      "task": "",
-      "source": "tools/slack-hermes"
-    },
-    {
-      "name": "Slack Relay Cline Bridge",
+      "name": "cline@slack-relay",
       "process": "node",
       "match": "--profile cline",
       "port": 0,
@@ -39,7 +31,7 @@
       "source": "tools/slack-relay"
     },
     {
-      "name": "Slack Relay Bridge",
+      "name": "relay@slack-relay",
       "process": "node",
       "match": "slack-relay\\bridge.mjs\"",
       "port": 0,
@@ -61,16 +53,28 @@
       "port": 0,
       "task": "Happy CLI Daemon",
       "source": "tools/happy"
+    },
+    {
+      "name": "hermes@peerchat-relay",
+      "process": "python",
+      "match": "bridge.py --profile hermes",
+      "port": 0,
+      "task": "PeerChat Relay Hermes",
+      "source": "tools/peerchat-relay"
+    },
+    {
+      "name": "hermes@slack-relay",
+      "process": "node",
+      "match": "--profile hermes",
+      "port": 0,
+      "task": "Slack Relay Hermes Bridge",
+      "source": "tools/slack-relay"
     }
   ],
   "periodicTasks": [
     {
       "task": "SilentAgentAutoResumePoll",
       "name": "Agent Auto Resume Poll"
-    },
-    {
-      "task": "Slack Hermes Compact",
-      "name": "Slack Hermes Compact"
     }
   ],
   "exemptSources": [],
@@ -94,14 +98,6 @@
     {
       "task": "silent_sdk-tailremote-launch",
       "reason": "1회성 권한 강등 실행 작업"
-    },
-    {
-      "task": "Slack Hermes Compact",
-      "reason": "시간마다 1회 실행하는 정리 작업"
-    },
-    {
-      "task": "Slack Hermes",
-      "reason": "Hermes Gateway 항목이 같은 게이트웨이를 감시함"
     },
     {
       "task": "silent-sdk-log-retry",

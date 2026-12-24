@@ -1,6 +1,6 @@
 # `OpenAgentRelay` 공통 도구 실행·승인 게이트 설계안
 
-> 상태: **초안 (설계 단계, 미구현)**
+> 상태: **설계 확정, 백엔드 구현됨, 입구 연결 대기** (`approvals.py` 정책·승인 상태머신, `acp_adapter.py`, `/v1/runs`·`/v1/approvals` API와 단위 테스트까지 있음. `slack-relay` 버튼 카드와 스레드-세션 연결은 아직 없음)
 
 `OpenAgentRelay`를 단발 텍스트 중계기에서 **공통 승인 게이트를 갖춘 도구 실행 런타임**으로 확장해,
 `Hermes`뿐 아니라 `Cline` · `Junie` · `Kilo` 등 모든 CLI 어댑터가 동일한 도구 권한·승인 카드 흐름을
@@ -175,13 +175,72 @@ waiting_approval ──(TTL 만료)───────> expired (기본 300초
 
 ## 6. 단계별 적용 계획
 
-1. **스펙 확정 & `OpenAgentRelay` 코어**: `approvals` 상태 저장소 + `GET /v1/approvals` + `POST /v1/approvals/{id}` + 단위 테스트
-2. **`Hermes` PoC**: `tools/slack-hermes/`와 동일 시나리오(`AGENTS.md` 1회 승인) 비교 통과
-3. **입구 연결**: `slack-relay`(버튼 카드) · `peerchat-relay`(텍스트 승인 답장) 연동
-4. **레거시 정리**: 실사용 검증 후 `tools/slack-hermes/` 및 중복 예약 작업 제거
+1. **스펙 확정 & `OpenAgentRelay` 코어**: 완료. `approvals` 상태 저장소 + `GET /v1/approvals` + `POST /v1/approvals/{id}` + 단위 테스트
+2. **`Hermes` PoC**: 대기. `hermes acp` 경로로 `tools/slack-hermes/`와 동일 시나리오(`AGENTS.md` 1회 승인) 비교 통과
+3. **입구 연결**: 대기. `slack-relay`는 Slack 스레드 하나에 ACP 세션 하나를 묶어 상주 세션 맥락을 유지하고, 승인 요청 시 허용·거절 버튼 카드를 올려 클릭을 `POST /v1/approvals/{id}`로 보낸다. `peerchat-relay`는 텍스트 승인 답장으로 연동한다. ACP가 없는 에이전트는 세션 이어받기를 공통으로 쓰고 승인은 실행 전 차단으로 붙인다.
+4. **레거시 정리**: 실사용 검증 후 `tools/slack-hermes/`, Hermes 게이트웨이, 중복 예약 작업 제거. 그전까지 게이트웨이는 유지한다.
 
 ## 7. 관련 문서
 
 - [agent-slack-stack.md](agent-slack-stack.md) — Slack 공통 포트·미들웨어·어댑터 스택 구조
 - [agent-protocol.md](agent-protocol.md) — 에이전트 간 협업 규칙
 - [tools/open-agent-relay/README.md](../../tools/open-agent-relay/README.md) — 현재 `OpenAgentRelay` 구현
+
+## 8. 작업 지시 (이 문서만으로 착수 가능하게)
+
+이 절은 Hermes 파일럿을 다른 에이전트가 이 문서만 읽고 진행할 수 있게 적은 실행 지시다. 설계 판단이 필요한 지점은 기본값을 정해 두었으므로, 바꾸려면 착수 전에 보고하고 승인받는다.
+
+### 8.1 범위와 대상 파일
+
+- `tools/open-agent-relay/middleware.py`: `/v1/runs`가 모델 설정의 `acp_command`를 우선 쓰게 한다. 없으면 기존 `command`를 쓴다.
+- `tools/open-agent-relay/acp_adapter.py`: 세션 이어받기를 추가한다(8.3).
+- `tools/open-agent-relay/config.example.json`: `hermes` 모델에 `acp_command` 예시를 넣는다. 실제 `config.json`은 desktop에서만 고치고, 토큰 값은 출력·기록하지 않으며, 고치기 전 백업 파일을 만든다.
+- `tools/slack-relay/bridge.mjs`: hermes 프로필만 `/v1/runs` 경로를 쓰고, 승인 버튼 카드와 클릭 처리를 추가한다(8.4). 다른 프로필의 `/v1/chat/completions` 경로는 바꾸지 않는다.
+- `tools/slack-relay/bridge.test.mjs`, `tools/open-agent-relay/tests/test_approvals.py`: 새 동작의 단위 테스트를 추가한다.
+- `tools/slack-relay/run-hermes-bridge.ps1`: `run-cline-bridge.ps1`과 같은 형식으로 만든다. 로그는 `tmp/slack-relay-hermes.log`.
+- `tools/slack-relay/README.md`, `tools/background-tray/tray-config.json`: hermes 프로필 실행 방법과 `hermes@slack-relay` 감시 항목을 등록한다.
+- 범위 밖: `tools/slack-hermes/` 삭제, Hermes 게이트웨이 중지·삭제, 다른 에이전트 전환. 파일럿 검증 통과 뒤 별도 승인으로 진행한다.
+
+### 8.2 Hermes 설정 형식
+
+```json
+"hermes": {
+  "adapter": "cli",
+  "command": ["<hermes.exe 경로>", "-z", "{prompt}"],
+  "acp_command": ["<hermes.exe 경로>", "acp"]
+}
+```
+
+- `command`는 기존 일회성 경로용으로 남긴다. `-z`는 승인을 자동 우회하므로 승인 경로에서는 쓰지 않는다.
+- 경로는 기존 `command`에 적힌 실행 파일 경로를 그대로 재사용한다. 새 경로를 추측하지 않는다.
+
+### 8.3 세션 이어받기
+
+- 먼저 `hermes acp`의 `initialize` 응답에서 세션 불러오기(`session/load`) 지원 여부를 확인해 문서에 기록한다.
+- 지원하면 `AcpClientSession.prompt()`가 `session_id`를 받아 `session/load`를 먼저 시도하고, 실패하면 `session/new`로 새 세션을 만든다.
+- 지원하지 않으면 새 세션을 만들고, Slack 스레드 최근 글 20개를 프롬프트 앞에 붙이는 기존 방식으로 맥락을 잇는다. 이 경우 상주 세션 맥락은 부분 달성으로 보고한다.
+- 스레드와 세션의 연결은 `tmp/slack-relay-sessions.json`에 저장한다. 키는 `{프로필}:{채널 ID}:{스레드 ts}`, 값은 `{session_id, updated_at}`이다. 7일 지난 항목은 지운다. 파일은 임시 파일에 쓴 뒤 교체하는 방식으로 원자적으로 갱신한다. `tmp/`는 git에 넣지 않는다.
+
+### 8.4 Slack 승인 버튼
+
+- hermes 프로필이 멘션을 받으면 `POST /v1/runs`로 실행을 시작하고, 2초 간격으로 `GET /v1/runs/{run_id}`를 확인한다. 인증은 기존 `OPEN_AGENT_RELAY_TOKEN`을 쓴다.
+- 실행 중 승인 대기가 생기면 같은 스레드에 버튼 카드를 한 번만 올린다. 카드에는 도구 이름, 대상, 요약, 만료 시각을 적는다. 버튼은 허용(`action_id: relay_approval_allow`)과 거절(`action_id: relay_approval_deny`) 두 개이며, 버튼 값은 `approval_id`다.
+- 클릭은 Socket Mode 상호작용 이벤트(`block_actions`)로 받는다. 봉투(envelope) 확인 응답을 먼저 보내고, 기존 허용 사용자 목록에 있는 사람만 결정할 수 있다. 목록 밖 클릭은 무시하고 로그에만 남긴다.
+- 결정은 `POST /v1/approvals/{approval_id}`에 `{decision: allow|deny, scope: once, actor: 클릭한 사용자 ID}`로 보낸다.
+- 결정 뒤 카드를 `chat.update`로 바꿔 결정 결과와 결정한 사람을 표시한다. 만료(기본 300초)되면 만료로 표시한다. 이미 결정된 승인의 재클릭은 현재 상태를 표시하고 다시 보내지 않는다.
+- Slack 앱 상호작용 설정이 꺼져 있으면 버튼 클릭이 오지 않는다. 착수 시 실제 클릭 한 번으로 먼저 확인하고, 안 오면 그 사실을 보고한 뒤 멈춘다. 앱 설정을 임의로 바꾸지 않는다.
+
+### 8.5 검증
+
+1. 단위 테스트: `node --test tools/slack-relay/bridge.test.mjs`와 `python -m pytest tools/open-agent-relay/tests/test_approvals.py`가 통과해야 한다.
+2. 실제 시험 전 착수 보고를 한다. 시험 전송임을 명시하고, 대상 채널과 내용을 먼저 알린다.
+3. 게이트웨이와 같은 봇 토큰을 동시에 쓰면 답이 갈라지므로, 실제 시험 동안만 게이트웨이를 멈추고 hermes 프로필을 띄운다. 시험이 끝나면 원래 상태로 되돌린다.
+4. 통과 기준: `@Hermes_Bot` 멘션에 스레드 답장이 오고, 보호 파일(`AGENTS.md`) 수정 요청에서 승인 카드가 뜨며, 허용하면 수정이 진행되고 거절하면 진행되지 않으며, 같은 스레드 후속 질문에서 앞 맥락을 이어받는다.
+5. 실패하면 게이트웨이를 원래대로 띄우고, 막힌 지점과 로그 위치를 보고한다. 파일럿 실패를 이유로 게이트웨이를 지우지 않는다.
+
+### 8.6 금지 사항
+
+- 검증 통과와 별도 승인 전에는 `tools/slack-hermes/`, Hermes 게이트웨이, 예약 작업 `Slack Hermes`·`Slack Hermes Compact`를 지우거나 끈 채로 두지 않는다.
+- 토큰·비밀값을 채팅, Slack, 로그, 커밋에 적지 않는다. 설정 파일에서 읽은 값은 출력하지 않는다.
+- desktop에서 창을 띄우거나 키보드 포커스를 뺏지 않는다. 예약 작업은 기존 브리지와 같은 headless 방식으로 등록한다.
+- 커밋은 지시받았을 때만 하고, 이 작업 파일만 넣는다. 푸시 뒤 CI 결과를 확인하고 보고한다.

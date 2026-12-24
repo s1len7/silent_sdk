@@ -78,6 +78,9 @@ class AcpClientSession:
         self._approvals = approvals
         self._model = model
         self._next_id = 1
+        self._chunks: list[str] = []
+        self.last_session_id = ""
+        self.agent_capabilities: dict = {}
 
     def _send(self, payload: dict) -> None:
         self._send_line(json.dumps(payload, ensure_ascii=False))
@@ -91,6 +94,13 @@ class AcpClientSession:
             if not raw:
                 raise AcpProtocolError(f"ACP stream closed while waiting for {method}.")
             msg = json.loads(raw)
+            if msg.get("method") == "session/update":
+                update = (msg.get("params") or {}).get("update") or {}
+                if update.get("sessionUpdate") == "agent_message_chunk":
+                    content = update.get("content") or {}
+                    if content.get("type") == "text" and content.get("text"):
+                        self._chunks.append(str(content["text"]))
+                continue
             if msg.get("method") == "session/request_permission" and "id" in msg:
                 result = handle_permission_request(
                     approvals=self._approvals,
@@ -107,17 +117,19 @@ class AcpClientSession:
 
     def prompt(self, text: str, *, cwd: str = ".", run_id: str | None = None) -> str:
         effective_run = run_id or f"run_{uuid.uuid4().hex[:12]}"
-        self._request(
+        init = self._request(
             "initialize",
             {"protocolVersion": 1, "clientCapabilities": {}},
             run_id=effective_run,
         )
+        self.agent_capabilities = init.get("agentCapabilities") or {}
         session = self._request(
             "session/new",
             {"cwd": cwd, "mcpServers": []},
             run_id=effective_run,
         )
         session_id = session.get("sessionId")
+        self.last_session_id = str(session_id or "")
         if not session_id:
             raise AcpProtocolError("session/new did not return sessionId.")
         result = self._request(
@@ -125,7 +137,7 @@ class AcpClientSession:
             {"sessionId": session_id, "prompt": [{"type": "text", "text": text}]},
             run_id=effective_run,
         )
-        return str(result.get("text") or result.get("stopReason") or "")
+        return "".join(self._chunks) or str(result.get("text") or "")
 
 
 class AcpSubprocessAdapter:

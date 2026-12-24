@@ -406,6 +406,35 @@ export function shouldTriggerProactiveCandidate(
   return keywords.some((kw) => kw && lower.includes(kw));
 }
 
+
+export function buildApprovalBlocks(approval) {
+  return [
+    {
+      type: "section",
+      text: {
+        type: "mrkdwn",
+        text: `*승인 요청*\n도구: \`${approval.tool}\`\n대상: ${approval.target || "-"}\n${approval.summary || ""}\n만료: ${approval.expires_at || "-"}`,
+      },
+    },
+    {
+      type: "actions",
+      elements: [
+        { type: "button", text: { type: "plain_text", text: "허용" }, style: "primary", action_id: "relay_approval_allow", value: approval.id },
+        { type: "button", text: { type: "plain_text", text: "거절" }, style: "danger", action_id: "relay_approval_deny", value: approval.id },
+      ],
+    },
+  ];
+}
+
+export function parseApprovalAction(payload) {
+  if (!payload || payload.type !== "block_actions") return null;
+  const action = (payload.actions || [])[0];
+  if (!action) return null;
+  if (action.action_id === "relay_approval_allow") return { decision: "allow", approvalId: action.value };
+  if (action.action_id === "relay_approval_deny") return { decision: "deny", approvalId: action.value };
+  return null;
+}
+
 class SlackRelayBridge {
   constructor({
     profileName = "relay",
@@ -446,6 +475,7 @@ class SlackRelayBridge {
     this.userCache = new Map();
     this.seenEvents = new Set();
     this.threadQueues = new Map();
+    this.approvalCards = new Map();
     this.proactiveLastAt = new Map();
     this.ws = null;
     this.stopping = false;
@@ -843,11 +873,17 @@ class SlackRelayBridge {
 
       let answer;
       try {
-        const res = await this.relayFetch("/v1/chat/completions", {
-          method: "POST",
-          body: { model: parsed.model, messages, stream: false },
-        });
-        const content = res.choices?.[0]?.message?.content || "";
+        let content;
+        if (this.profileName === "hermes" && parsed.model === "hermes") {
+          const prompt = messages.map((m) => m.content).join("\n\n");
+          content = await this.runHermesViaRuns(event.channel, threadTs, prompt);
+        } else {
+          const res = await this.relayFetch("/v1/chat/completions", {
+            method: "POST",
+            body: { model: parsed.model, messages, stream: false },
+          });
+          content = res.choices?.[0]?.message?.content || "";
+        }
         answer = content ? (this.prefixModel ? `[${parsed.model}] ${content}` : content) : `(빈 응답)`;
       } catch (err) {
         this.log(`Relay error (model=${parsed.model}): ${err.message}`);
@@ -866,6 +902,64 @@ class SlackRelayBridge {
         });
       }
     });
+  }
+
+
+  async postApprovalCard(channel, threadTs, approval) {
+    if (this.approvalCards.has(approval.id)) return;
+    const blocks = buildApprovalBlocks(approval);
+    const res = await this.slackApi("chat.postMessage", {
+      body: { channel, thread_ts: threadTs, text: `승인 요청: ${approval.tool} ${approval.target || ""}`, blocks },
+    });
+    this.approvalCards.set(approval.id, { channel, ts: res.ts });
+  }
+
+  async handleInteractive(payload) {
+    const action = parseApprovalAction(payload);
+    if (!action) return;
+    const userId = payload.user?.id || "";
+    if (this.allowedUsers.size > 0 && !this.allowedUsers.has(userId)) {
+      this.log(`Approval click ignored (user not allowed): ${userId}`);
+      return;
+    }
+    let record;
+    try {
+      record = await this.relayFetch(`/v1/approvals/${action.approvalId}`, {
+        method: "POST",
+        body: { decision: action.decision, scope: "once", actor: userId },
+      });
+    } catch (err) {
+      this.log(`Approval decide failed: ${err.message}`);
+      return;
+    }
+    const card = this.approvalCards.get(action.approvalId);
+    const channel = card?.channel || payload.channel?.id;
+    const ts = card?.ts || payload.message?.ts;
+    if (channel && ts) {
+      const label = record.status === "allowed" ? "허용됨" : record.status === "denied" ? "거절됨" : record.status;
+      await this.slackApi("chat.update", {
+        body: { channel, ts, text: `승인 ${label}: ${record.tool} ${record.target || ""} (결정: <@${userId}>)`, blocks: [] },
+      }).catch((err) => this.log(`chat.update failed: ${err.message}`));
+    }
+  }
+
+  async runHermesViaRuns(channel, threadTs, prompt) {
+    const started = await this.relayFetch("/v1/runs", {
+      method: "POST",
+      body: { model: "hermes", prompt, cwd: process.cwd() },
+    });
+    const runId = started.run_id;
+    const deadline = Date.now() + this.timeoutSec * 1000;
+    while (Date.now() < deadline) {
+      await new Promise((r) => setTimeout(r, 2000));
+      const rec = await this.relayFetch(`/v1/runs/${runId}`);
+      for (const approval of rec.pending_approvals || []) {
+        await this.postApprovalCard(channel, threadTs, approval);
+      }
+      if (rec.status === "completed") return rec.result || "(빈 응답)";
+      if (rec.status === "failed" || rec.status === "error") throw new Error(rec.error || "run failed");
+    }
+    throw new Error("run timed out");
   }
 
   async connectOnce() {
@@ -898,6 +992,11 @@ class SlackRelayBridge {
           ws.close();
           finish();
           return;
+        }
+        if (frame.type === "interactive" && frame.payload) {
+          this.handleInteractive(frame.payload).catch((err) => {
+            this.log(`handleInteractive failed: ${err.message}`);
+          });
         }
         if (frame.type === "events_api" && frame.payload?.event) {
           this.handleEvent(frame.payload.event).catch((err) => {

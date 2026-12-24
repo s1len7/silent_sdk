@@ -97,6 +97,7 @@ class ModelRoute:
     bridge_api_key: str = None
     fallback_models: tuple = ()
     command: tuple = ()
+    acp_command: tuple = ()
     prompt_mode: str = "arg"
     output_format: str = "text"
 
@@ -285,10 +286,15 @@ def _make_config(raw, generated_token):
             if output_format not in {"text", "json_lines_text"}:
                 raise ValueError("The cli adapter output_format must be 'text' or 'json_lines_text'.")
             command = tuple(command_raw)
+            acp_raw = route_raw.get("acp_command")
+            if acp_raw is not None and (not isinstance(acp_raw, list) or not acp_raw or any(not isinstance(x, str) or not x for x in acp_raw)):
+                raise ValueError("acp_command must be a non-empty list of strings.")
+            acp_command = tuple(acp_raw or ())
         else:
             if command_raw is not None or "prompt_mode" in route_raw or "output_format" in route_raw:
                 raise ValueError("Only the cli adapter may configure command, prompt_mode, or output_format.")
             command = ()
+            acp_command = ()
             prompt_mode = "arg"
             output_format = "text"
         fallback_models_raw = route_raw.get("fallback_models", [])
@@ -311,6 +317,7 @@ def _make_config(raw, generated_token):
             bridge_api_key=bridge_api_key,
             fallback_models=tuple(fallback_models_raw),
             command=command,
+            acp_command=acp_command,
             prompt_mode=prompt_mode,
             output_format=output_format,
         )
@@ -1896,9 +1903,10 @@ def create_server(config, adapters, usage_logger=None, approval_store=None, run_
                     command = body.get("command")
                     if command is None:
                         route = config.models.get(run_model)
-                        if route is None or not route.command:
+                        acp_command = getattr(route, "acp_command", ()) if route else ()
+                        if route is None or not (acp_command or route.command):
                             raise ValueError("command is required when model is not configured for ACP.")
-                        command = route.command
+                        command = list(acp_command or route.command)
                     if not isinstance(command, list) or not command:
                         raise ValueError("command must be a non-empty list.")
                     acp = AcpSubprocessAdapter(command=command, approvals=active_approvals, model=run_model)

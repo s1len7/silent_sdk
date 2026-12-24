@@ -14,6 +14,8 @@ import {
   classifyRelayError,
   formatRelayErrorReply,
   sanitizeDebugText,
+  buildApprovalBlocks,
+  parseApprovalAction,
 } from "./bridge.mjs";
 
 test("parseDotEnv parses values and strips quotes", () => {
@@ -203,4 +205,21 @@ test("classifyRelayError and sanitizeDebugText cover http, timeout, tokens", () 
   assert.equal(classifyRelayError(httpErr), "HTTP 오류 (HTTP 500)");
   assert.match(classifyRelayError(Object.assign(new Error("x"), { name: "AbortError" })), /시간 초과/);
   assert.equal(sanitizeDebugText("Bearer abc.def-123 xoxb-111-222"), "Bearer *** ***");
+});
+
+test("buildApprovalBlocks has allow/deny buttons with approval id", () => {
+  const blocks = buildApprovalBlocks({ id: "apr_1", tool: "edit", target: "AGENTS.md", summary: "s", expires_at: "t" });
+  const actions = blocks[1].elements;
+  assert.equal(actions[0].action_id, "relay_approval_allow");
+  assert.equal(actions[0].value, "apr_1");
+  assert.equal(actions[1].action_id, "relay_approval_deny");
+});
+
+test("parseApprovalAction maps block_actions and rejects others", () => {
+  assert.deepEqual(
+    parseApprovalAction({ type: "block_actions", actions: [{ action_id: "relay_approval_allow", value: "apr_1" }] }),
+    { decision: "allow", approvalId: "apr_1" }
+  );
+  assert.equal(parseApprovalAction({ type: "view_submission", actions: [] }), null);
+  assert.equal(parseApprovalAction(null), null);
 });

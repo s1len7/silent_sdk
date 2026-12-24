@@ -814,7 +814,6 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
 
 ### Slack Hermes (Hermes 봇 Slack 연결)
 
-- Setup: [scripts/setup-slack-hermes.ps1](scripts/setup-slack-hermes.ps1) (Hermes 게이트웨이를 Slack Socket Mode로 연결해 `#silent-전체`에서 Hermes 봇이 상시 응답하게 함. 예약 작업 `Slack Hermes`가 `tools/slack-hermes/run.ps1`을 창 없이 실행하고, 토큰은 저장소 루트 `.env`의 `HERMES_SLACK_BOT_TOKEN`·`HERMES_SLACK_APP_TOKEN`에서 읽어 게이트웨이 시작 때 `SLACK_*`로 넘김. 키 이름만 미리 만들고 값은 넣지 않음. 자동 compact 예약 작업 `Slack Hermes Compact`가 매시간 `tools/slack-hermes/compact.ps1 -Auto`를 실행)
   - 다시 실행 시: 예약 작업 설정과 자동 compact 작업, 게이트웨이 실행 상태, `.env` 토큰 키 이름이 모두 맞고 Hermes 로그인 항목이 없으면 건너뜀. Hermes 업데이트가 로그인 항목을 되돌렸으면 백업하고 지움. Hermes 게이트웨이 런처가 없으면 건너뜀
 - 채널에서 `/invite @Hermes_Bot`으로 봇을 초대해야 응답함
 
