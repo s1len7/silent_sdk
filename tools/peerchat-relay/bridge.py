@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import argparse
+from datetime import datetime
 import json
 import os
 from pathlib import Path
@@ -18,7 +19,14 @@ import uuid
 
 
 USER_AGENT = "AgentPeerChat-CLI/1.0"
+TOOL_NAME = "peerchat-relay"
 SLASH_MODEL_RE = re.compile(r"^/([A-Za-z0-9._-]+)\s+(.+)$", re.DOTALL)
+
+
+def log_line(msg: str, *, stream=None) -> None:
+    """공통 콘솔 출력 형식으로 한 줄 출력한다."""
+    ts = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    print(f"{ts} [silent_sdk][{TOOL_NAME}] {msg}", file=stream or sys.stdout)
 
 
 def parse_prompt(text: str, *, default_model: str, allow_slash_model: bool) -> tuple[str, str]:
@@ -164,19 +172,19 @@ class PeerChatRelayBridge:
                     detail = exc.read().decode("utf-8", "replace").strip()[:300]
                 except OSError:
                     pass
-                print(
-                    f"[peerchat-relay] error msg={msg_id} model={model} "
+                log_line(
+                    f"error msg={msg_id} model={model} "
                     f"attempt={self._failures[msg_id]}/{self.max_retries} "
                     f"HTTP {exc.code}: {detail or exc.reason}",
-                    file=sys.stderr,
+                    stream=sys.stderr,
                 )
             except (urllib.error.URLError, ValueError, OSError) as exc:
                 self._failures[msg_id] = self._failures.get(msg_id, 0) + 1
-                print(
-                    f"[peerchat-relay] error msg={msg_id} model={model} "
+                log_line(
+                    f"error msg={msg_id} model={model} "
                     f"attempt={self._failures[msg_id]}/{self.max_retries} "
                     f"{type(exc).__name__}: {exc}",
-                    file=sys.stderr,
+                    stream=sys.stderr,
                 )
         return handled
 
@@ -217,17 +225,17 @@ def main(argv: list[str] | None = None) -> int:
     bridge, interval = load_bridge_from_config(args.config, args.profile)
     if args.once:
         count = bridge.poll_once()
-        print(f"[peerchat-relay] processed={count}")
+        log_line(f"processed={count}")
         return 0
 
-    print(f"[peerchat-relay] running profile={args.profile} interval={interval}s")
+    log_line(f"running profile={args.profile} interval={interval}s")
     while True:
         try:
             count = bridge.poll_once()
             if count:
-                print(f"[peerchat-relay] processed={count}")
+                log_line(f"processed={count}")
         except (urllib.error.URLError, ValueError, OSError) as exc:
-            print(f"[peerchat-relay] error: {type(exc).__name__}: {exc}", file=sys.stderr)
+            log_line(f"error {type(exc).__name__}: {exc}", stream=sys.stderr)
         time.sleep(interval)
 
 
