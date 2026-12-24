@@ -6,3 +6,4 @@
 | --- | --- |
 | [agent-announcement-template.md](agent-announcement-template.md) | 슬랙·디스코드 등 에이전트 협업 채널 공지사항 기본 양식 |
 | [markdown-visual-cheatsheet.md](markdown-visual-cheatsheet.md) | GitHub Markdown 시각 문법(Mermaid·Alerts·접기·트리·외부 툴 한계) 치트시트 |
+| [mermaid-cheatsheet.md](mermaid-cheatsheet.md) | GitHub 자동 렌더링 전용 Mermaid 문법 치트시트 (13종 예제·오류 회피법) |
