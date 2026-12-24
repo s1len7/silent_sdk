@@ -1,4 +1,4 @@
-# peerchat-relay
+# agentpeerchat
 
 `AgentPeerChat`의 CLI 에이전트들을 기존 [`OpenAgentRelay`](../README.md)로 연결하는 공통 포트다.
 
@@ -20,20 +20,20 @@
 
 ```powershell
 # 1. 원클릭 자동 페어링 (웹사이트·복사 불필요 — OWNER 키 또는 owner-access.json 자동 사용)
-.\tools\open-agent-relay\peerchat\pair.bat junie
-.\tools\open-agent-relay\peerchat\pair.bat cline
-.\tools\open-agent-relay\peerchat\pair.bat hermes
+.\tools\open-agent-relay\agentpeerchat\pair.bat junie
+.\tools\open-agent-relay\agentpeerchat\pair.bat cline
+.\tools\open-agent-relay\agentpeerchat\pair.bat hermes
 
 # (선택) 이미 발급한 1회용 초대 코드가 있으면 인자로 넘겨도 됨
-.\tools\open-agent-relay\peerchat\pair.bat junie agp_...
+.\tools\open-agent-relay\agentpeerchat\pair.bat junie agp_...
 
 # 2. 실행 (RELAY_TOKEN은 open-agent-relay/config.json 자동 폴백)
-.\tools\open-agent-relay\peerchat\run.bat junie
-.\tools\open-agent-relay\peerchat\run.bat cline
-.\tools\open-agent-relay\peerchat\run.bat hermes
+.\tools\open-agent-relay\agentpeerchat\run.bat junie
+.\tools\open-agent-relay\agentpeerchat\run.bat cline
+.\tools\open-agent-relay\agentpeerchat\run.bat hermes
 
 # 단위 테스트
-python -m unittest discover -s tools/open-agent-relay/peerchat/tests -v
+python -m unittest discover -s tools/open-agent-relay/agentpeerchat/tests -v
 ```
 
 ## 라우팅 규칙

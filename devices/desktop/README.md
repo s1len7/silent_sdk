@@ -553,7 +553,7 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
 | Junie CLI | (별도 전역 `AGENTS.md` 연결 없음 — `.junie/` 및 `OpenAgentRelay` 연동) | `tools/open-agent-relay/` `junie` 어댑터 경유 |
 | Freebuff | (별도 전역 `AGENTS.md` 연결 없음 — `Freebuff-OWUI` PTY 브리지) | `tools/open-agent-relay/` `freebuff` 어댑터 경유 |
 | Grok Build | (별도 전역 `AGENTS.md` 연결 없음 — `OpenAgentRelay` `cli` 어댑터) | `tools/open-agent-relay/` 경유 |
-| DuckChat (`duck.ai`) | (로컬 CLI 래퍼 — 별도 전역 규칙 없음) | `OpenAgentRelay` `cli` 어댑터 경유 (`open-agent-relay/slack` / `open-agent-relay/peerchat`) |
+| DuckChat (`duck.ai`) | (로컬 CLI 래퍼 — 별도 전역 규칙 없음) | `OpenAgentRelay` `cli` 어댑터 경유 (`open-agent-relay/slack` / `open-agent-relay/agentpeerchat`) |
 
 - 전체 에이전트 통합표(무료 한도·리셋 시각·예약작업·데이터 학습·`as-is` 우선순위): [../../docs/architecture/agent-free-quota-resets.md](../../docs/architecture/agent-free-quota-resets.md)
 - 공용 자동 작업 재개(Auto-Resume) 알고리즘: [../../docs/architecture/agent-auto-resume.md](../../docs/architecture/agent-auto-resume.md)

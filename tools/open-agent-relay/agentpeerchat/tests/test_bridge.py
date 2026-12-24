@@ -9,7 +9,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from bridge import PeerChatRelayBridge, parse_prompt
+from bridge import AgentPeerChatRelayBridge, parse_prompt
 
 
 class TestParsePrompt(unittest.TestCase):
@@ -73,9 +73,9 @@ class TestBridgeEndToEnd(unittest.TestCase):
         self.port = self.server.server_address[1]
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
         url = f"http://127.0.0.1:{self.port}"
-        self.bridge = PeerChatRelayBridge(
-            peerchat_url=url,
-            peerchat_token="pc-tok",
+        self.bridge = AgentPeerChatRelayBridge(
+            AgentPeerChat_url=url,
+            AgentPeerChat_token="pc-tok",
             relay_url=url,
             relay_token="rl-tok",
             default_model="cline",

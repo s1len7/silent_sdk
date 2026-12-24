@@ -22,7 +22,7 @@ import urllib.request
 
 
 USER_AGENT = "AgentPeerChat-CLI/1.0"
-TOOL_NAME = "peerchat-relay"
+TOOL_NAME = "agentpeerchat"
 
 
 def log_line(msg: str) -> None:
@@ -98,7 +98,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--name", default=None, help="Display name when auto-inviting (default: capitalized profile)")
     parser.add_argument("--code", default=None, help="Optional one-time pairing code (agp_...). Omit for auto-invite.")
     parser.add_argument("--owner-key-env", default="AGENTPEERCHAT_OWNER_KEY", help="Env var holding OWNER access key")
-    parser.add_argument("--config", default="config.example.json", help="Path to peerchat-relay config JSON")
+    parser.add_argument("--config", default="config.example.json", help="Path to agentpeerchat config JSON")
     parser.add_argument("--env-file", default=None, help="Target .env path (default: repo root .env)")
     args = parser.parse_args(argv)
 
@@ -110,7 +110,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.profile not in profiles:
         raise SystemExit(f"Unknown profile: {args.profile}")
 
-    base_url = str(raw["peerchat_url"]).rstrip("/") + "/api/v1"
+    base_url = str(raw["AgentPeerChat_url"]).rstrip("/") + "/api/v1"
     token_env = str(profiles[args.profile].get("token_env") or f"AGENTPEERCHAT_{args.profile.upper()}_TOKEN")
 
     pairing_code = (args.code or "").strip()

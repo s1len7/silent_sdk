@@ -26,7 +26,7 @@ if exist "%LOCALAPPDATA%\Programs\Python\Python312\python.exe" (
     )
 )
 
-echo [silent_sdk][peerchat-relay][pair] profile=%PROFILE% python=%PYTHON_CMD%
+echo [silent_sdk][agentpeerchat][pair] profile=%PROFILE% python=%PYTHON_CMD%
 if "%CODE%"=="" (
     %PYTHON_CMD% pair.py --profile "%PROFILE%"
 ) else (

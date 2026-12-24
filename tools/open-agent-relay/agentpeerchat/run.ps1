@@ -23,7 +23,7 @@ if (-not $profileCfg) {
 $pcEnvName = if ($profileCfg.token_env) { [string]$profileCfg.token_env } else { "AGENTPEERCHAT_$($BotProfile.ToUpper())_TOKEN" }
 $pcToken = Get-SilentSecret -Name $pcEnvName -EnvPath $envFile
 if (-not $pcToken) {
-    $legacyName = "PEERCHAT_TOKEN_$($BotProfile.ToUpper())"
+    $legacyName = "AgentPeerChat_TOKEN_$($BotProfile.ToUpper())"
     $pcToken = Get-SilentSecret -Name $legacyName -EnvPath $envFile
 }
 if (-not $pcToken) {

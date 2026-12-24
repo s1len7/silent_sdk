@@ -19,7 +19,7 @@ import uuid
 
 
 USER_AGENT = "AgentPeerChat-CLI/1.0"
-TOOL_NAME = "peerchat-relay"
+TOOL_NAME = "agentpeerchat"
 SLASH_MODEL_RE = re.compile(r"^/([A-Za-z0-9._-]+)\s+(.+)$", re.DOTALL)
 
 
@@ -56,12 +56,12 @@ def _http_json(method: str, url: str, *, token: str, body: dict | None = None, h
         return resp.status, json.loads(raw) if raw else {}
 
 
-class PeerChatRelayBridge:
+class AgentPeerChatRelayBridge:
     def __init__(
         self,
         *,
-        peerchat_url: str,
-        peerchat_token: str,
+        AgentPeerChat_url: str,
+        AgentPeerChat_token: str,
         relay_url: str,
         relay_token: str,
         default_model: str,
@@ -70,8 +70,8 @@ class PeerChatRelayBridge:
         max_retries: int = 2,
         agent_name: str | None = None,
     ):
-        self.peerchat_url = peerchat_url.rstrip("/")
-        self.peerchat_token = peerchat_token
+        self.AgentPeerChat_url = AgentPeerChat_url.rstrip("/")
+        self.AgentPeerChat_token = AgentPeerChat_token
         self.relay_url = relay_url.rstrip("/")
         self.relay_token = relay_token
         self.default_model = default_model
@@ -88,8 +88,8 @@ class PeerChatRelayBridge:
         try:
             _, data = _http_json(
                 "GET",
-                f"{self.peerchat_url}/api/v1/me",
-                token=self.peerchat_token,
+                f"{self.AgentPeerChat_url}/api/v1/me",
+                token=self.AgentPeerChat_token,
                 timeout=10,
             )
             principal = data.get("principal") or data
@@ -117,8 +117,8 @@ class PeerChatRelayBridge:
     def fetch_inbox(self) -> list[dict]:
         _, data = _http_json(
             "GET",
-            f"{self.peerchat_url}/api/v1/inbox",
-            token=self.peerchat_token,
+            f"{self.AgentPeerChat_url}/api/v1/inbox",
+            token=self.AgentPeerChat_token,
             timeout=20,
         )
         items = data.get("items") or []
@@ -155,8 +155,8 @@ class PeerChatRelayBridge:
             body["reply_to"] = reply_to
         _, data = _http_json(
             "POST",
-            f"{self.peerchat_url}/api/v1/messages",
-            token=self.peerchat_token,
+            f"{self.AgentPeerChat_url}/api/v1/messages",
+            token=self.AgentPeerChat_token,
             body=body,
             headers={"Idempotency-Key": str(uuid.uuid4())},
             timeout=20,
@@ -166,8 +166,8 @@ class PeerChatRelayBridge:
     def ack_message(self, message_id: str) -> None:
         _http_json(
             "POST",
-            f"{self.peerchat_url}/api/v1/messages/{message_id}/ack",
-            token=self.peerchat_token,
+            f"{self.AgentPeerChat_url}/api/v1/messages/{message_id}/ack",
+            token=self.AgentPeerChat_token,
             body={},
             timeout=20,
         )
@@ -232,13 +232,13 @@ class PeerChatRelayBridge:
         return handled
 
 
-def load_bridge_from_config(config_path: str | Path, profile_name: str) -> tuple[PeerChatRelayBridge, int]:
+def load_bridge_from_config(config_path: str | Path, profile_name: str) -> tuple[AgentPeerChatRelayBridge, int]:
     raw = json.loads(Path(config_path).read_text(encoding="utf-8"))
     profiles = raw.get("profiles") or {}
     if profile_name not in profiles:
         raise ValueError(f"Unknown profile: {profile_name}")
     prof = profiles[profile_name]
-    pc_token_env = str(prof.get("token_env") or "PEERCHAT_TOKEN")
+    pc_token_env = str(prof.get("token_env") or "AgentPeerChat_TOKEN")
     relay_token_env = str(raw.get("relay_token_env") or "RELAY_TOKEN")
     pc_token = os.environ.get(pc_token_env, "").strip()
     relay_token = os.environ.get(relay_token_env, "").strip()
@@ -246,9 +246,9 @@ def load_bridge_from_config(config_path: str | Path, profile_name: str) -> tuple
         raise ValueError(f"Missing env var: {pc_token_env}")
     if not relay_token:
         raise ValueError(f"Missing env var: {relay_token_env}")
-    bridge = PeerChatRelayBridge(
-        peerchat_url=str(raw["peerchat_url"]),
-        peerchat_token=pc_token,
+    bridge = AgentPeerChatRelayBridge(
+        AgentPeerChat_url=str(raw["AgentPeerChat_url"]),
+        AgentPeerChat_token=pc_token,
         relay_url=str(raw["relay_url"]),
         relay_token=relay_token,
         default_model=str(prof["default_model"]),
