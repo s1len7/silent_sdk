@@ -25,18 +25,17 @@
 | `output-styles/` | 예약 | Claude Code (`.claude/output-styles`) | 현재 미사용 |
 | `workflows/` | 예약 | Claude Code (`.claude/workflows`) | 현재 미사용 |
 
-- `.claude/`는 git에 올리지 않으므로, `devices/desktop/scripts/lib-agent-rules.ps1`이 `.claude/{skills,rules,commands,agents}` → `.agents/{skills,rules,commands,agents}` 정션(junction)을 자동 생성한다.
-- 저장소 밖에서 일하는 에이전트(예: OpenClaw)에는 장비 setup이 그 에이전트의 스킬 폴더로 복사한다.
+- `.claude/` 정션 연결, 전역(`~/`) 연동, 에이전트별 읽기·복사 방식의 전체 설계는 [AI 에이전트 워크스페이스 문서 구조](../docs/architecture/agent-workspace-structure.md)를 본다.
 - 스킬을 쓰는 스크립트는 이 폴더가 없어도 실패하지 않게 만든다.
 
 ## 규칙 목록 (`.agents/rules/`)
 
 | 파일 | 주제 |
 | --- | --- |
-| [communication-and-reporting.md](rules/communication-and-reporting.md) | 소통·호칭·보고 형식·선택지 제시·안전 검사 차단 대응 |
+| [reporting-and-writing.md](rules/reporting-and-writing.md) | 소통·보고 형식·선택지 제시·안전 검사 차단 대응·글쓰기(Humanizer) |
 | [coding-and-logging.md](rules/coding-and-logging.md) | 코드 스타일·주석·UTF-8·`.bat` 래퍼·로그(`logfmt`)·문서화 |
 | [verification-and-security.md](rules/verification-and-security.md) | 검증·진단·보안·비밀값·좀비 프로세스 방지 |
-| [devices-and-infra.md](rules/devices-and-infra.md) | 장비 구성·호스트명·외부 서비스·스케줄러·백그라운드 실행 |
+| [device-and-setup.md](rules/device-and-setup.md) | 장비 작업·AI 모델·저장소 구조·전체 셋업(PS/bash)·`README` 형식 |
 | [git-and-repo.md](rules/git-and-repo.md) | 파생 프로젝트·설계 승인·커밋/푸시/CI·파일명·라이선스·OSS |
 | [legal-reference.md](rules/legal-reference.md) | 국내 법령·판례·자치법규·행정규칙 공식 참고 자료 |
 

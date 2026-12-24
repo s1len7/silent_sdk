@@ -41,39 +41,11 @@ flowchart TD
 └─ .agents/skills/            ← 해당 모듈 전용 스킬 (필요 시)
 ```
 
-## silent_sdk 공통 구조
-
-```mermaid
-flowchart TD
-    A[AGENTS.md<br/>공통 규칙 원본] --> C[CLAUDE.md<br/>@./AGENTS.md 참조]
-    A --> G[GEMINI.md<br/>@./AGENTS.md 참조]
-    SK[.agents/skills/<br/>공통 스킬 원본] --> CS[.claude/skills<br/>junction 링크 · git 제외]
-    SK --> O[OpenCode · Kilo · Codex<br/>Gemini CLI 직접 읽기]
-    DA[devices/장비/AGENTS.md] --> DC[장비별 CLAUDE.md / GEMINI.md]
-```
-
-```text
-silent_sdk/
-├─ AGENTS.md                  공통 규칙 원본
-├─ CLAUDE.md                  @./AGENTS.md 불러오기만 함
-├─ GEMINI.md                  @./AGENTS.md 불러오기만 함
-├─ .agents/skills/<이름>/     공통 스킬 원본 (SKILL.md와 보조 파일)
-├─ devices/<장비>/
-│  ├─ AGENTS.md               장비 전용 규칙 원본
-│  ├─ CLAUDE.md               자기 폴더와 함께 따르는 상위·형제 AGENTS.md 불러오기만 함
-│  └─ GEMINI.md               자기 폴더와 함께 따르는 상위·형제 AGENTS.md 불러오기만 함
-├─ docs/                      설계·계획·에이전트 구조 문서
-└─ .claude/skills             .agents/skills를 가리키는 로컬 링크 (git에 올리지 않음)
-```
-
-- 규칙은 폴더마다 `AGENTS.md`에 쓴다. 하위 폴더 파일을 읽는 시점은
-  에이전트마다 다르므로, 하위 폴더 규칙만으로 공통 규칙을 대신하지 않는다.
-- `CLAUDE.md`와 `GEMINI.md`에는 규칙 본문을 복사하지 않는다. 불러오기만
-  두어 원본이 하나로 유지되게 한다.
-- 스킬 원본은 `.agents/skills/<이름>/SKILL.md`에 둔다. Claude Code는
-  `.agents/`를 읽지 않으므로 `.claude/skills` junction 링크가 따로 필요하다.
-- `.claude/`는 이 저장소에서 git에 올리지 않는다. Claude Code 전용 설정을
-  공유해야 할 일이 생기면 올릴 파일과 이유를 먼저 확인한다.
+- 규칙은 폴더마다 `AGENTS.md`에 쓴다. 하위 폴더 파일을 읽는 시점은 에이전트마다 다르므로, 하위 폴더 규칙만으로 공통 규칙을 대신하지 않는다.
+- `CLAUDE.md`와 `GEMINI.md`에는 규칙 본문을 복사하지 않는다. 불러오기만 두어 원본이 하나로 유지되게 한다.
+- `.claude/`는 이 저장소에서 git에 올리지 않으며, `devices/desktop/scripts/lib-agent-rules.ps1`이 `.claude/{skills,rules,commands,agents}` → `.agents/*` 정션(junction)을 자동 생성한다. Claude Code 전용 설정을 공유해야 할 일이 생기면 올릴 파일과 이유를 먼저 확인한다.
+- 저장소 밖에서 일하는 에이전트(예: OpenClaw)에는 장비 setup이 그 에이전트의 스킬 폴더로 복사한다.
+- 폴더별 추적 여부, 전체 규칙·스킬 카탈로그, 새 스킬 추가 체크리스트는 [.agents/README.md](../../.agents/README.md)를 본다.
 
 ## Claude Code 구조
 
