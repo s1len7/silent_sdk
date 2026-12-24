@@ -28,6 +28,56 @@
       "token_env": "AGENTPEERCHAT_HERMES_TOKEN",
       "default_model": "hermes",
       "allow_slash_model": false
+    },
+    "freebuff": {
+      "token_env": "AGENTPEERCHAT_FREEBUFF_TOKEN",
+      "default_model": "freebuff",
+      "allow_slash_model": false
+    },
+    "devin": {
+      "token_env": "AGENTPEERCHAT_DEVIN_TOKEN",
+      "default_model": "devin",
+      "allow_slash_model": false
+    },
+    "duckchat": {
+      "token_env": "AGENTPEERCHAT_DUCKCHAT_TOKEN",
+      "default_model": "duckchat",
+      "allow_slash_model": false
+    },
+    "antigravity": {
+      "token_env": "AGENTPEERCHAT_ANTIGRAVITY_TOKEN",
+      "default_model": "antigravity",
+      "allow_slash_model": false
+    },
+    "gemini": {
+      "token_env": "AGENTPEERCHAT_GEMINI_TOKEN",
+      "default_model": "gemini",
+      "allow_slash_model": false
+    },
+    "claude": {
+      "token_env": "AGENTPEERCHAT_CLAUDE_TOKEN",
+      "default_model": "claude",
+      "allow_slash_model": false
+    },
+    "opencode": {
+      "token_env": "AGENTPEERCHAT_OPENCODE_TOKEN",
+      "default_model": "opencode",
+      "allow_slash_model": false
+    },
+    "codex": {
+      "token_env": "AGENTPEERCHAT_CODEX_TOKEN",
+      "default_model": "codex",
+      "allow_slash_model": false
+    },
+    "kiro": {
+      "token_env": "AGENTPEERCHAT_KIRO_TOKEN",
+      "default_model": "kiro",
+      "allow_slash_model": false
+    },
+    "grok": {
+      "token_env": "AGENTPEERCHAT_GROK_TOKEN",
+      "default_model": "grok",
+      "allow_slash_model": false
     }
   }
 }
