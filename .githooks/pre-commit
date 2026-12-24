@@ -101,6 +101,8 @@ if [ $# -eq 0 ]; then
         sh .githooks/check-shellcheck.sh $staged_sh || fail=1
     fi
     sh .githooks/check-setup-registration.sh || fail=1
+    # 새 AI 에이전트 설치 스크립트 추가 시 lib-agent-rules.ps1 등록 또는 제외 사유를 요구한다.
+    sh .githooks/check-agent-registration.sh || fail=1
     # 새로 추가된 디렉터리에 README.md가 없으면 커밋을 막는다.
     sh .githooks/check-dir-readme.sh || fail=1
     # 안전 검사 차단 보고 문서에 what·why가 있는지 검사한다.

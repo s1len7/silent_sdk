@@ -68,5 +68,6 @@
 
 - 장비별 자동화는 `devices/<장비>/`에서 동일 구조·이름·형식으로 관리할 것.
 - 설치 스크립트 추가 시 `README`·전체 셋업 단계 목록에 동시 반영 (`.githooks/check-setup-registration.sh` 검사).
+- AI 에이전트 설치 스크립트(`setup-*-cli.ps1`, `setup-*-agent.ps1`) 추가 시 `lib-agent-rules.ps1`(지침서·`skills`·`FolderLinks`) 또는 명시적 제외 사유를 함께 반영 (`.githooks/check-agent-registration.sh` 검사).
 - 셋업은 기능별 모듈·멱등 `SKIP`·부분 실패 시 계속 진행·끝에 `OK`/`SKIP`/`FAIL` 요약. 플랫폼 `README`는 정해진 형식 준수.
 - **언제 열 것**: 장비 셋업·`README` 구조 변경 전에 [.agents/rules/device-and-setup.md](.agents/rules/device-and-setup.md), Windows `setup-*.ps1` 모듈 작성 전에 [ps-setup-module 스킬](.agents/skills/ps-setup-module/SKILL.md)을 열 것.
