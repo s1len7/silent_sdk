@@ -20,7 +20,7 @@
 - 안전 검사·정책 차단 시 주체(`what`), 사유(`why`, 없으면 `"알 수 없음"`), 다음 시도를 함께 보고할 것.
 - 장비 README 수정 시 형식 규칙·타 장비 문서와 대조하고, desktop 한글 파일은 바이트로 쓴 뒤 깨진 줄 0개를 확인할 것.
 - 목록·문서 추가 시 전체 구조를 먼저 읽고, 선택지는 실제 존재 여부를 확인한 뒤 제안할 것.
-- **언제 열 것**: 보고·선택지·상태 변경 계획/승인·시각화·글쓰기 작업 전에 [.agents/rules/reporting-and-writing.md](.agents/rules/reporting-and-writing.md)를 열 것.
+- **언제 열 것**: 보고·선택지·상태 변경 계획/승인·시각화·글쓰기 작업 전에 [.agents/rules/reporting-and-writing.md](.agents/rules/reporting-and-writing.md), 문서 통합·폴더화·분리 리팩토링 전에 [doc-refactor 스킬](.agents/skills/doc-refactor/SKILL.md)을 열 것.
 
 ## 2. 작업 범위·설계·Git·CI
 
@@ -30,7 +30,7 @@
 - `merge`·`pull` 시 무충돌 양쪽 보존은 자동 병합하고 내용 충돌만 확인받을 것.
 - 새 파일·폴더 이름은 영문·숫자·`-`·`_`만, 임시 파일은 `tmp/`에만 두고, 새 저장소·하위 프로젝트는 `.gitattributes`를 먼저 만들 것.
 - 토큰 소비를 최소화할 것 (의무 보고·선택 버튼은 간결하게 유지).
-- **언제 열 것**: 커밋·푸시·브랜치·CI·파일명·파생 프로젝트 작업 전에 [.agents/rules/git-and-repo.md](.agents/rules/git-and-repo.md)를 열 것.
+- **언제 열 것**: 커밋·푸시·브랜치·CI·파일명·파생 프로젝트 작업 전에 [.agents/rules/git-and-repo.md](.agents/rules/git-and-repo.md), 커밋·푸시 실행 시 [git-commit-push 스킬](.agents/skills/git-commit-push/SKILL.md), `static-checks` CI 실패 진단 시 [ci-debug 스킬](.agents/skills/ci-debug/SKILL.md)을 열 것.
 
 ## 3. 설계·구현·문서·로그
 
@@ -41,7 +41,7 @@
 - 파일 로그는 `logfmt` 원본, 수준은 `debug`·`info`·`warn`·`error` 4개만 사용할 것.
 - 한글 리터럴 `.ps1`은 UTF-8 BOM 저장, 한글 인자는 UTF-8 파일로 전달할 것 (`.githooks/pre-commit` 검사).
 - 탐색기 더블클릭용 `.ps1`에는 같은 이름의 `.bat` 래퍼와 마지막 줄 `pause`를 함께 둘 것.
-- **언제 열 것**: 코드·설정·호스트명·주석·로그(`logfmt`)·`.ps1`/`.bat` 수정 전에 [.agents/rules/coding-and-logging.md](.agents/rules/coding-and-logging.md)를 열 것.
+- **언제 열 것**: 코드·설정·호스트명·주석·로그(`logfmt`)·`.ps1`/`.bat` 수정 전에 [.agents/rules/coding-and-logging.md](.agents/rules/coding-and-logging.md), `.env`·비밀값 주입 코드 작성 시 [dotenv-secret 스킬](.agents/skills/dotenv-secret/SKILL.md)을 열 것.
 
 ## 4. 검증·보안·공개 저장소
 
@@ -51,7 +51,7 @@
 - 긴 작업에는 짧은 타임아웃을 걸고, 중단 시 프로세스 트리 종료 후 잔여 0개·잠금 해제까지 두 번 확인할 것. 간격·시각은 딱 떨어지는 값(5분, 15분 등)을 쓸 것.
 - 공개 저장소·로그에 비밀값·개인정보를 절대 넣지 말고, 비밀값은 `.env` 또는 Bitwarden(`Get-SilentSecret.ps1`)으로만 주입할 것.
 - 버전은 `CalVer`, 커밋 작성자는 `silent` noreply 주소(AI 공동 작성자 줄 금지). 외부 자산 라이선스를 확인하고 공식·활발한 OSS를 우선할 것.
-- **언제 열 것**: 국내 법령·규제 검토 시 [.agents/rules/legal-reference.md](.agents/rules/legal-reference.md), 검증·진단·보안·비밀값·OSS 점검 전에 [.agents/rules/verification-and-security.md](.agents/rules/verification-and-security.md)를 열 것.
+- **언제 열 것**: 국내 법령·규제 검토 시 [.agents/rules/legal-reference.md](.agents/rules/legal-reference.md), 검증·진단·보안·비밀값·OSS 점검 전에 [.agents/rules/verification-and-security.md](.agents/rules/verification-and-security.md), 테스트 설계 시 [test-method 스킬](.agents/skills/test-method/SKILL.md), 오픈소스 검토 시 [oss-review 스킬](.agents/skills/oss-review/SKILL.md)을 열 것.
 
 ## 5. 장비 작업·AI 모델
 
@@ -62,7 +62,7 @@
 - **AI 모델·보안**: 무료+도구 호출 필수. 데이터 외부 이용 가능 무료 모델·Junie에는 공개 자료만 맡기고 학습 설정 OFF. 종료일 있는 에이전트부터 소모([프로파일](docs/architecture/agent-profiles.md)). `Muse`/`Pickle` 토큰 소모 인지 시 Slack 폴링 `pause`·재개 예약.
 - **위임·모니터링**: 완료 조건·타임아웃·heartbeat 신호(2분 간격)로 정체 시 중단/재배정. 텔레그램 알림 `[장비][주체] {내용}`. 역공학 전 동봉 문서 먼저 읽기.
 - **팩트체크·후속**: 판단 전 `origin/main`·현재 값·실제 주소 응답 직접 확인(캐시 불신). 이미지는 직접 열어 첨부·설명. 착수 보고 시 실행 증거 제시. 원인 보고 후 다음 계획·선택지 제시, 막히면 대안 시도. 비교 요청은 읽기 전용, 강한 지적 시 원인+방법+규칙 기록, 지시자 지시는 즉시 착수, 시스템 차단 사유 보고, 상대 위치별 주소 제공.
-- **언제 열 것**: 원격 장비 작업·AI 모델 선정 전에 [.agents/rules/device-and-setup.md](.agents/rules/device-and-setup.md), 창·포커스 없는 백그라운드 실행 전에 [windows-headless 스킬](.agents/skills/windows-headless/SKILL.md)을 열 것.
+- **언제 열 것**: 원격 장비 작업·AI 모델 선정 전에 [.agents/rules/device-and-setup.md](.agents/rules/device-and-setup.md), 창·포커스 없는 백그라운드 실행 전에 [windows-headless 스킬](.agents/skills/windows-headless/SKILL.md), 무료 모델 점검 시 [free-model-check 스킬](.agents/skills/free-model-check/SKILL.md), Discord 봇 운영·점검 시 [discord-bot-ops 스킬](.agents/skills/discord-bot-ops/SKILL.md), Home Assistant 작업 시 [home-assistant 스킬](.agents/skills/home-assistant/SKILL.md), OpenClaw 운영 시 [openclaw-ops 스킬](.agents/skills/openclaw-ops/SKILL.md)을 열 것.
 
 ## 6. `silent_sdk` 구조·셋업
 
@@ -71,4 +71,4 @@
 - AI 에이전트 설치 스크립트(`setup-*-cli.ps1`, `setup-*-agent.ps1`) 추가 시 `lib-agent-rules.ps1`(지침서·`skills`·`FolderLinks`) 또는 명시적 제외 사유를 함께 반영 (`.githooks/check-agent-registration.sh` 검사).
 - 모든 설치 스크립트(`setup-*.ps1`, `setup-*.sh`) 추가 시 텔레메트리·분석·데이터 제공/학습·광고 차단 OFF 설정을 기본 포함하고, 불가능하면 `# Telemetry: ...` / `# Ads: ...` 확인 사유를 명시 (`.githooks/check-telemetry-optout.sh` 검사).
 - 셋업은 기능별 모듈·멱등 `SKIP`·부분 실패 시 계속 진행·끝에 `OK`/`SKIP`/`FAIL` 요약. 플랫폼 `README`는 정해진 형식 준수.
-- **언제 열 것**: 장비 셋업·`README` 구조 변경 전에 [.agents/rules/device-and-setup.md](.agents/rules/device-and-setup.md), Windows `setup-*.ps1` 모듈 작성 전에 [ps-setup-module 스킬](.agents/skills/ps-setup-module/SKILL.md)을 열 것.
+- **언제 열 것**: 장비 셋업·`README` 구조 변경 전에 [.agents/rules/device-and-setup.md](.agents/rules/device-and-setup.md), Windows `setup-*.ps1` 모듈 작성 전에 [ps-setup-module 스킬](.agents/skills/ps-setup-module/SKILL.md), 새 스킬 작성 시 [skill-creator 스킬](.agents/skills/skill-creator/SKILL.md)을 열 것.
