@@ -1,6 +1,11 @@
-"""AgentPeerChat 1회용 초대 코드(agp_...)를 에이전트 토큰으로 교환해 .env에 저장한다.
+"""AgentPeerChat 에이전트 원클릭 자동 페어링 스크립트.
 
-원본 토큰 값은 콘솔·로그에 절대 출력하지 않는다.
+두 가지 모드를 지원한다:
+1. --code <agp_...>: 이미 발급된 1회용 초대 코드를 토큰으로 교환해 .env에 저장
+2. 코드 생략(--owner-key-env / owner-access.json): OWNER 키로 POST /api/v1/pairings를
+   호출해 초대를 직접 생성한 뒤, 즉시 토큰으로 교환해 .env에 저장
+
+원본 토큰·OWNER 키 값은 콘솔·로그에 절대 출력하지 않는다.
 """
 
 from __future__ import annotations
@@ -39,10 +44,52 @@ def _upsert_env_value(env_path: Path, key: str, value: str) -> None:
     os.replace(tmp, env_path)
 
 
+def _post_json(url: str, body: dict, *, token: str | None = None) -> dict:
+    headers = {
+        "Content-Type": "application/json",
+        "Accept": "application/json",
+        "User-Agent": USER_AGENT,
+    }
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+    req = urllib.request.Request(
+        url,
+        data=json.dumps(body).encode("utf-8"),
+        headers=headers,
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=20) as resp:
+            return json.loads(resp.read().decode("utf-8"))
+    except urllib.error.HTTPError as exc:
+        detail = exc.read().decode("utf-8", "replace")
+        raise SystemExit(f"Request failed ({exc.code}) at {url}: {detail}")
+
+
+def _resolve_owner_key(owner_key_env: str) -> str:
+    val = os.environ.get(owner_key_env, "").strip()
+    if val:
+        return val
+    # Fallback: desktop local owner-access.json if present
+    owner_file = Path.home() / "oss-audit" / "AgentPeerChat" / ".wrangler" / "owner-access.json"
+    if owner_file.exists():
+        data = json.loads(owner_file.read_text(encoding="utf-8"))
+        for key in ("access_key", "key", "token"):
+            candidate = str(data.get(key) or "").strip()
+            if candidate:
+                return candidate
+    raise SystemExit(
+        f"OWNER key not found. Pass --code <agp_...> or set env {owner_key_env} "
+        f"(checked {owner_file})."
+    )
+
+
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Claim an AgentPeerChat pairing code and save token to .env")
+    parser = argparse.ArgumentParser(description="One-click AgentPeerChat pairing into .env")
     parser.add_argument("--profile", required=True, help="Profile name (e.g. junie, cline, relay)")
-    parser.add_argument("--code", required=True, help="One-time pairing code (agp_...)")
+    parser.add_argument("--name", default=None, help="Display name when auto-inviting (default: capitalized profile)")
+    parser.add_argument("--code", default=None, help="Optional one-time pairing code (agp_...). Omit for auto-invite.")
+    parser.add_argument("--owner-key-env", default="AGENTPEERCHAT_OWNER_KEY", help="Env var holding OWNER access key")
     parser.add_argument("--config", default="config.example.json", help="Path to peerchat-relay config JSON")
     parser.add_argument("--env-file", default=None, help="Target .env path (default: repo root .env)")
     args = parser.parse_args(argv)
@@ -58,26 +105,27 @@ def main(argv: list[str] | None = None) -> int:
     base_url = str(raw["peerchat_url"]).rstrip("/") + "/api/v1"
     token_env = str(profiles[args.profile].get("token_env") or f"PEERCHAT_TOKEN_{args.profile.upper()}")
 
+    pairing_code = (args.code or "").strip()
+    if not pairing_code:
+        owner_key = _resolve_owner_key(args.owner_key_env)
+        display_name = args.name or args.profile.capitalize()
+        invite = _post_json(
+            f"{base_url}/pairings",
+            {"name": display_name, "approval_required": False},
+            token=owner_key,
+        )
+        pairing_code = str((invite.get("pairing") or {}).get("code") or "").strip()
+        if not pairing_code:
+            raise SystemExit("POST /pairings did not return pairing.code.")
+        print(f"[peerchat-relay][pair] auto-invited name={display_name}")
+
     token = "apc_" + secrets.token_hex(32)
     token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
 
-    req = urllib.request.Request(
+    res = _post_json(
         f"{base_url}/pairings/request",
-        data=json.dumps({"code": args.code.strip(), "token_hash": token_hash}).encode("utf-8"),
-        headers={
-            "Content-Type": "application/json",
-            "Accept": "application/json",
-            "User-Agent": USER_AGENT,
-        },
-        method="POST",
+        {"code": pairing_code, "token_hash": token_hash},
     )
-    try:
-        with urllib.request.urlopen(req, timeout=20) as resp:
-            res = json.loads(resp.read().decode("utf-8"))
-    except urllib.error.HTTPError as exc:
-        body = exc.read().decode("utf-8", "replace")
-        raise SystemExit(f"Pairing failed ({exc.code}): {body}")
-
     principal = res.get("principal") or {}
     pairing = res.get("pairing") or {}
     if pairing.get("status") != "approved":
