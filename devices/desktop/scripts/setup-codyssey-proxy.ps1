@@ -70,8 +70,8 @@ $startup = [Environment]::GetFolderPath('Startup')
 $shortcutPath = Join-Path $startup 'Codyssey Proxy.lnk'
 $ws = New-Object -ComObject WScript.Shell
 $sc = $ws.CreateShortcut($shortcutPath)
-$sc.TargetPath = 'powershell.exe'
-$sc.Arguments = "-WindowStyle Hidden -ExecutionPolicy Bypass -File `"$launcher`""
+$sc.TargetPath = 'conhost.exe'
+$sc.Arguments = "--headless powershell.exe -ExecutionPolicy Bypass -File `"$launcher`""
 $sc.WorkingDirectory = $proxyDir
 $sc.Save()
 
@@ -82,7 +82,7 @@ try {
     $running = $t.TcpTestSucceeded
 } catch { $running = $false }
 if (-not $running) {
-    Start-Process powershell.exe -ArgumentList "-WindowStyle Hidden -ExecutionPolicy Bypass -File `"$launcher`"" -WindowStyle Hidden
+    Start-Process conhost.exe -ArgumentList "--headless powershell.exe -ExecutionPolicy Bypass -File `"$launcher`""
     Start-Sleep -Seconds 4
 }
 

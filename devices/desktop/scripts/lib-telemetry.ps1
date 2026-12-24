@@ -115,7 +115,7 @@ function Send-UserEnvChange {
     [IO.File]::WriteAllText($script, "[Environment]::SetEnvironmentVariable('SILENT_SDK_ENV_NOTIFY', '1', 'User')`n[Environment]::SetEnvironmentVariable('SILENT_SDK_ENV_NOTIFY', `$null, 'User')`n",
         (New-Object Text.UTF8Encoding($false)))
     try {
-        & schtasks /create /tn $taskName /tr "powershell -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$script`"" /sc once /st 00:00 /it /f | Out-Null
+        & schtasks /create /tn $taskName /tr "conhost.exe --headless powershell -NoProfile -ExecutionPolicy Bypass -File `"$script`"" /sc once /st 00:00 /it /f | Out-Null
         if ($LASTEXITCODE -ne 0) { throw "schtasks /create failed: exit code $LASTEXITCODE" }
         & schtasks /run /tn $taskName | Out-Null
         if ($LASTEXITCODE -ne 0) { throw "schtasks /run failed: exit code $LASTEXITCODE" }

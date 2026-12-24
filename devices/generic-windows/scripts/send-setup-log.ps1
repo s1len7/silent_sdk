@@ -197,7 +197,7 @@ function Sync-RetryTask {
     if ($PSCommandPath -and $PSCommandPath -ne $selfCopy) {
         Copy-Item $PSCommandPath $selfCopy -Force
     }
-    $action = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument "-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$selfCopy`" -RetryOnly -EnableLogonRetryTask"
+    $action = New-ScheduledTaskAction -Execute 'conhost.exe' -Argument "--headless powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$selfCopy`" -RetryOnly -EnableLogonRetryTask"
     $trigger = New-ScheduledTaskTrigger -AtLogOn
     Register-ScheduledTask -TaskName $script:TaskName -Action $action -Trigger $trigger -Force | Out-Null
 }

@@ -187,7 +187,7 @@ $targetsList | ForEach-Object {
 }
 "@
         Set-Content -Path $wrapper -Value $wrapperContent -Encoding ASCII
-        Start-Process powershell -ArgumentList "-ExecutionPolicy Bypass -File `"$wrapper`"" -WindowStyle Hidden
+        Start-Process conhost.exe -ArgumentList "--headless powershell.exe -ExecutionPolicy Bypass -File `"$wrapper`""
         Write-Host "Cleanup initiated. This window may close." -ForegroundColor Green
         exit 0
     }
