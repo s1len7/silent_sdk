@@ -1611,6 +1611,7 @@ class GenericCliAdapter:
                     errors="replace",
                     timeout=timeout_seconds,
                     shell=False,
+                    creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
                 )
             except subprocess.TimeoutExpired as error:
                 raise TimeoutError(

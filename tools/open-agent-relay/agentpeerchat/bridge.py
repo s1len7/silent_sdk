@@ -6,55 +6,55 @@
 from __future__ import annotations
 
 import argparse
-from datetime import datetime
 import json
-import os
 from pathlib import Path
-import re
 import sys
 import threading
 import time
 import urllib.error
-import urllib.request
 import uuid
+
+# 공통 모듈(common/relay_client.py)을 같은 저장소 안에서 불러온다
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "common"))
+
+from relay_client import (  # noqa: E402
+    RelayClient,
+    http_json,
+    log_line as _common_log_line,
+    parse_prompt,
+    profile_token,
+    relay_token_from_config,
+)
 
 
 USER_AGENT = "AgentPeerChat-CLI/1.0"
 TOOL_NAME = "agentpeerchat"
-SLASH_MODEL_RE = re.compile(r"^/([A-Za-z0-9._-]+)\s+(.+)$", re.DOTALL)
+
+__all__ = [
+    "AgentPeerChatRelayBridge",
+    "load_bridge_from_config",
+    "load_bridges_from_config",
+    "log_line",
+    "main",
+    "parse_prompt",
+]
 
 
 def log_line(msg: str, *, stream=None) -> None:
     """공통 콘솔 출력 형식으로 한 줄 출력한다."""
-    ts = datetime.now().strftime("%Y-%m-%d %H:%M:%S.%f")[:-3]
-    print(f"{ts} [silent_sdk][{TOOL_NAME}] {msg}", file=stream or sys.stdout)
-
-
-def parse_prompt(text: str, *, default_model: str, allow_slash_model: bool) -> tuple[str, str]:
-    """메시지 본문에서 (model, prompt)를 추출한다."""
-    stripped = (text or "").strip()
-    if allow_slash_model:
-        match = SLASH_MODEL_RE.match(stripped)
-        if match:
-            return match.group(1), match.group(2).strip()
-    return default_model, stripped
+    _common_log_line(TOOL_NAME, msg, stream=stream)
 
 
 def _http_json(method: str, url: str, *, token: str, body: dict | None = None, headers: dict | None = None, timeout: int = 120):
-    data = None if body is None else json.dumps(body, ensure_ascii=False).encode("utf-8")
-    req_headers = {
-        "Authorization": f"Bearer {token}",
-        "Accept": "application/json",
-        "User-Agent": USER_AGENT,
-    }
-    if data is not None:
-        req_headers["Content-Type"] = "application/json"
-    if headers:
-        req_headers.update(headers)
-    req = urllib.request.Request(url, data=data, headers=req_headers, method=method)
-    with urllib.request.urlopen(req, timeout=timeout) as resp:
-        raw = resp.read().decode("utf-8")
-        return resp.status, json.loads(raw) if raw else {}
+    return http_json(
+        method,
+        url,
+        token=token,
+        body=body,
+        headers=headers,
+        timeout=timeout,
+        user_agent=USER_AGENT,
+    )
 
 
 class AgentPeerChatRelayBridge:
@@ -128,25 +128,13 @@ class AgentPeerChatRelayBridge:
         return [item for item in items if item.get("acked_at") is None]
 
     def call_relay(self, model: str, prompt: str) -> str:
-        _, data = _http_json(
-            "POST",
-            f"{self.relay_url}/v1/chat/completions",
-            token=self.relay_token,
-            body={
-                "model": model,
-                "messages": [{"role": "user", "content": prompt}],
-                "stream": False,
-            },
-            timeout=self.timeout_sec,
+        client = RelayClient(
+            self.relay_url,
+            self.relay_token,
+            timeout_sec=self.timeout_sec,
+            user_agent=USER_AGENT,
         )
-        choices = data.get("choices") or []
-        if not choices:
-            raise ValueError("OpenAgentRelay returned empty choices.")
-        message = choices[0].get("message") or {}
-        content = message.get("content")
-        if not isinstance(content, str) or not content.strip():
-            raise ValueError("OpenAgentRelay returned empty content.")
-        return content
+        return client.call(model, prompt)
 
     def send_reply(self, thread_id: str, content: str, *, reply_to: str | None = None) -> dict:
         body: dict = {
@@ -237,10 +225,7 @@ class AgentPeerChatRelayBridge:
 
 def _build_bridge(raw: dict, profile_name: str, relay_token: str) -> AgentPeerChatRelayBridge:
     prof = raw["profiles"][profile_name]
-    pc_token_env = str(prof.get("token_env") or "AgentPeerChat_TOKEN")
-    pc_token = os.environ.get(pc_token_env, "").strip()
-    if not pc_token:
-        raise ValueError(f"Missing env var: {pc_token_env}")
+    pc_token = profile_token(prof, default_env="AgentPeerChat_TOKEN")
     return AgentPeerChatRelayBridge(
         AgentPeerChat_url=str(raw["AgentPeerChat_url"]),
         AgentPeerChat_token=pc_token,
@@ -253,11 +238,7 @@ def _build_bridge(raw: dict, profile_name: str, relay_token: str) -> AgentPeerCh
 
 
 def _relay_token(raw: dict) -> str:
-    relay_token_env = str(raw.get("relay_token_env") or "RELAY_TOKEN")
-    relay_token = os.environ.get(relay_token_env, "").strip()
-    if not relay_token:
-        raise ValueError(f"Missing env var: {relay_token_env}")
-    return relay_token
+    return relay_token_from_config(raw)
 
 
 def load_bridge_from_config(config_path: str | Path, profile_name: str) -> tuple[AgentPeerChatRelayBridge, int]:
