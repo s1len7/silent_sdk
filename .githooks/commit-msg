@@ -20,4 +20,17 @@ if LC_ALL=C awk '
     exit 1
 fi
 
+# Commit messages are English-only, except in the silent_sdk repository.
+remote_url=$(git remote get-url origin 2>/dev/null || echo "")
+case "$remote_url" in
+    *silent_sdk*) ;;
+    *)
+        if LC_ALL=C awk '/[\352-\355][\200-\277][\200-\277]/ { bad = 1 } END { exit !bad }' "$msg_file"; then
+            echo "commit message must be English only (Korean allowed only in silent_sdk):" >&2
+            head -n 1 "$msg_file" >&2
+            exit 1
+        fi
+        ;;
+esac
+
 exit 0
