@@ -142,3 +142,45 @@ ssh silent-nas.local 'python3 - list' < devices/ds218plus/scripts/synoproj.py
 - 다시 실행 시: 이미 떠 있으면 `run.sh`가 바로 종료하고, 로그 수신은 격리 폴더에 저장 후 접수 응답을 돌려줌
 - 복호화: NAS `/volume1/homes/silent/silent-inbox/decrypt-log.py <파일.enc> <출력 폴더>` (저장소 원본 [tools/decrypt-log/decrypt-log.py](../../tools/decrypt-log/decrypt-log.py)). HMAC 태그 검증 후 해제하며, 해제 총량 25MB와 파일 100개 상한, `..`와 절대경로 차단을 적용함
 - 보관: 격리 3일, 읽은 로그 30일, 전체 500MB 상한. 상한을 삭제 후에도 넘으면 새 수신을 507로 거부하고 텔레그램으로 1시간에 한 번만 알림
+
+## Container Manager 운영 규칙·API 매뉴얼
+
+### DSM API (`SYNO.Docker.Project`)
+
+- 도우미 스크립트: [scripts/synoproj.py](scripts/synoproj.py) (예: `ssh silent-nas.local 'python3 - list' < scripts/synoproj.py`)
+- 호출: `sudo /usr/syno/bin/synowebapi --exec api=SYNO.Docker.Project method=<동작> version=1 <인자>=<JSON 값>`
+  - 인자 값은 JSON으로 넣음 (문자열도 따옴표 포함, 예: `id='"<프로젝트 ID>"'`)
+  - 결과는 출력 마지막의 JSON(`success`, `error.code`, `data`)으로 판단 (`*_stream` 동작은 진행 로그 뒤에 JSON이 옴)
+- 조회: `list`(인자 없음, `data`가 ID별 프로젝트), `get`(`id`, compose 내용 `content`와 상태 `status`)
+- 생성: `/volume1/docker/<프로젝트>` 폴더를 먼저 만들고 `create`(`name`, `share_path`=`/docker/<프로젝트>`, `content`=compose 내용, `enable_service_portal`=false, `service_portal_name`="", `service_portal_port`=0, `service_portal_protocol`="")
+- 수정: `update`(`id`, `content`) — 폴더의 `compose.yaml`도 함께 바뀜
+- 빌드(컨테이너 다시 만들기·시작): 반드시 `build_stream`(`id`)을 쓸 것
+  - `build`는 컨테이너를 실행하지만 Container Manager의 컨테이너 프로필을 만들지 않아 이후 `start`·`stop`·`restart`가 실패함 (`container ... profile should exist`, 오류 코드 1202)
+  - 기존 프로젝트에 서비스를 새로 넣으면 첫 `build_stream`이 컨테이너는 띄우고 1202로 끝날 수 있음. 이때 `build_stream`을 한 번 더 실행하면 프로필이 만들어짐
+  - `build_stream`은 이미지를 새로 받지 않음 (`docker compose up`과 같음). 이미지 업데이트는 `docker pull` 후 `build_stream`
+- 시작·중지·재시작: `start`, `stop`, `restart`(`id`)
+- 삭제: `delete`(`id`) — 프로젝트·컨테이너와 **그 프로젝트가 쓰던 이미지까지** 지우고, 폴더와 `compose.yaml`은 남김
+- 오류 확인: NAS `/var/log/messages`에서 `synowebapi_SYNO.Docker.Project`로 검색
+
+### Compose 작성·볼륨·포트 규칙
+
+- 이미지는 공식 이미지를 우선 사용하고, 없으면 가장 많이 쓰이는 이미지(예: `linuxserver/*`)를 사용
+- 프로젝트 하나당 `projects/<프로젝트>/` 폴더 하나에 `compose.yaml`과 값이 빈 `.env.example`을 함께 둠
+- 볼륨의 NAS 쪽 경로는 프로젝트 폴더 기준 상대 경로로, 컨테이너 경로에서 맨 앞 `/`만 뺀 것과 같게 함
+  - 예: `./config:/config`, `./app/data:/app/data`, `./etc/letsencrypt:/etc/letsencrypt`
+  - 서비스가 여러 개인 프로젝트는 앞에 서비스 이름 폴더를 붙임 (예: `./postgresql/var/lib/postgresql/data:/var/lib/postgresql/data`), 공용 폴더는 붙이지 않음 (예: authentik의 `./data`)
+  - 파일 하나를 넣을 때도 같은 규칙 (예: `./vector/etc/vector/vector.yaml:/etc/vector/vector.yaml:ro`)
+  - NAS 자체 자원은 절대 경로 유지 (`/var/run/docker.sock`, `/etc/localtime`, `/dev/...`, `/lib/modules`, `/volume1/music` 등)
+- 포트 규칙
+  - 기본 포트를 쓸 수 있으면 기본 포트를 그대로 사용
+  - 기본 포트가 겹치면 먼저 쓰던 서비스가 유지 (`3000`은 사용자 지정으로 `adguardhome`, `grafana`는 `33000:3000`), 나중 서비스는 NAS 쪽 포트를 `3` + 기본 포트로 둠 (예: `33000:3000`, `38080:8080`, `30080:80`)
+  - 그 포트도 쓰이고 있으면 1씩 올림 (예: `ntfy` `30081:80`, `Homepage` `33003:3000`)
+  - 예외: DSM 포트(`22`, `80`, `443`, `5000`, `5001`) 금지, `host` 네트워크 서비스는 기본 포트 유지, 공유기 포트포워딩·외부 기기가 가리키는 포트(`nginx-proxy-manager` `8080`·`8181`·`4443`, `vector` `1514/udp`·`8899`)는 변경 금지
+
+### 이미지 업데이트 (WUD) · Home Assistant 점검
+
+- 이미지 새 버전 확인은 [projects/wud](projects/wud/compose.yaml)로 함
+- 자동 업데이트는 허용 목록 프로젝트만 [scripts/auto-update.py](scripts/auto-update.py)가 수행 (DSM 작업 스케줄러 `container auto update`, 매일 05:10, NAS 배포 위치 `/volume1/docker/auto-update/`). 허용 목록 밖과 멈춘 프로젝트는 건드리지 않음
+- 메이저 버전 업그레이드(예: postgres 16 → 18)와 버전 고정 태그(`authentik`, `forgejo` 등)는 허용 목록에 넣지 않음
+- Home Assistant 설정 검사 명령: `docker exec home-assistant python3 -m homeassistant --script check_config -c /config` (`.storage/` 수정 시 `SYNO.Docker.Container` `stop`·`start`, 인자 `name`)
+- Homepage 상태판 반영: [projects/homepage/app/config/services.yaml](projects/homepage/app/config/services.yaml)을 NAS에 복사한 뒤 `homepage` 프로젝트를 `restart`
