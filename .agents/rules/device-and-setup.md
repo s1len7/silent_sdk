@@ -54,6 +54,12 @@
 
 - **전체 셋업**: 스크립트는 기능별 모듈로 나누고, 재실행 시 완료 항목은 안전하게 `SKIP`(일부 누락 시 빠진 부분만 복구)하며, 하나가 실패해도 계속 진행해 끝에 `OK`/`SKIP`/`FAIL` 요약을 보여줄 것
 - 세부 작성 기준(진입점 나열, 로그 경로, SKIP 판정·권한·PATH·환경 분기)은 [ps-setup-module 스킬](../skills/ps-setup-module/SKILL.md)을 따름
+- **Linux/bash 공통 모듈 규칙**:
+  - 기능 하나당 `scripts/setup_<기능>.sh` 모듈 하나로 만들고, `setup.sh`의 `modules` 목록(와일드카드 금지)과 `README.md`(`### <기능>`, `- Setup:`, `다시 실행 시:`)에 함께 추가
+  - `#!/usr/bin/env bash`, `set -euo pipefail`, 멱등 실행, 대화형 질문 금지(`DEBIAN_FRONTEND=noninteractive`)
+  - root가 필요한 장비는 맨 앞에서 권한을 확인하고 사용자 파일은 `$SUDO_USER` 홈에 만든 뒤 `chown`
+  - `source "$(dirname "$0")/lib.sh"` 후 이미 설정돼 있으면 `skip_done "<메시지>"`(종료 코드 3, 일부만 완료 시 빠진 부분만 처리)
+  - Windows에서 편집한 셸 파일을 복사할 때는 CR(`\r`) 제거
 - **플랫폼 `README` 형식**: `# 장비명` → 제조사·모델명·지원OS·사양표 → `## 기능`(전체 Setup 한 줄 명령, 다시 실행, 로그) → `### 기능` 순서로 작성할 것
   - 기능마다 `- Setup: [스크립트](링크) (요약)` 줄과 `- 다시 실행 시: <건너뛰는 기준>` 줄을 둘 것
   - 구현 이유(실행 순서 이유 등)는 README가 아니라 스크립트 주석에 적고, 모든 코드 블록에 언어를 표시할 것
