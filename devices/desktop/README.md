@@ -856,6 +856,7 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
 - Setup: [scripts/setup-background-tray.ps1](scripts/setup-background-tray.ps1) (로그온 때 자동 시작하는 백그라운드 서비스 상태를 트레이 신호등 점으로 표시. 예약 작업 `Background Tray`가 `tools/background-tray/tray-status.ps1`을 창 없이 실행. 메뉴에 서비스별 포트 응답·실행 시간·마지막 종료 시각이 나오고 멈춘 항목은 클릭해 재시작)
   - 다시 실행 시: 예약 작업 설정과 실행 상태가 모두 있으면 건너뜀
 - 검증 폴링 간격은 `tools/background-tray/tray-config.json`의 `pollSeconds`(기본 60, 0이면 끔)로 바꿈
+- 아이폰 모니터 페이지: 같은 와이파이 아이폰에서 서비스 목록을 보고 켜기/끄기 가능. 트레이 메뉴 `Copy iPhone monitor URL`로 토큰 포함 주소를 복사. 포트 8777, 방화벽은 같은 서브넷만 허용(셋업 모듈이 규칙 추가, 관리자 권한 필요)
 
 ### Codyssey Claude
 

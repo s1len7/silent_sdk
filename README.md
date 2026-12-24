@@ -189,3 +189,10 @@ curl -fsSL https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/imac
 - 정적 검사: push와 pull request마다 [.github/workflows/static-checks.yml](.github/workflows/static-checks.yml)이 bash 문법, 줄바꿈, ShellCheck, PSScriptAnalyzer, docker compose 설정을 검사함. 기존 경고는 `.github/static-checks/`의 베이스라인 파일에 있고, 새로 생긴 경고만 실패함. 경고를 고치면 베이스라인 줄도 같이 지울 것
 - VS Code 워크스페이스 설정: [.vscode/README.md](.vscode/README.md) (이 저장소를 열 때만 적용되고 사용자 설정보다 우선)
 - clone 후 커밋 전 검사를 켜다: `git config core.hooksPath .githooks`
+
+
+## 추구하는 방향
+
+- 지향 분야: AI, 빅데이터, 데이터 분석, 데이터 과학
+- 만드는 방식: 디자인 패턴, 소프트웨어 공학
+- 제약: 무료, 빠른, 경량화, 최소비용
