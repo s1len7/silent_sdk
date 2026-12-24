@@ -330,6 +330,7 @@ $results += Invoke-Step 'desktop-icons' { & "$d\setup-desktop-icons.ps1" }
 $results += Invoke-Step 'explorer-startup' { & "$d\setup-explorer-startup.ps1" }
 $results += Invoke-Step 'hidden-files' { & "$d\setup-show-hidden-files.ps1" }
 $results += Invoke-Step 'file-extensions' { & "$d\setup-show-file-extensions.ps1" }
+$results += Invoke-Step 'explorer-terminal-here' { & "$d\setup-explorer-terminal-here.ps1" }
 $results += Invoke-Step 'git'      { & "$d\setup-git.ps1" -Edition $(if ($Profile -eq 'lite') { 'MinGit' } else { 'Full' }) }
 $results += Invoke-Step 'zed'      { & "$d\setup-zed.ps1" }
 if ($Profile -eq 'lite') {

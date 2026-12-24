@@ -104,6 +104,17 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
   - 다시 실행 시: `HideFileExt`가 0이면 건너뜀
 
 
+### 탐색기에서 PowerShell·명령 프롬프트 열기
+
+- Setup: [../generic-windows/scripts/setup-explorer-terminal-here.ps1](../generic-windows/scripts/setup-explorer-terminal-here.ps1) (폴더·폴더 빈 곳·드라이브 오른쪽 버튼 메뉴에 "여기서 PowerShell 열기"와 "여기서 명령 프롬프트 열기" 추가. 윈도우 10·11 모두 동작. 현재 사용자 HKCU만 변경해 관리자 권한 없이 동작하지만 전체 Setup은 관리자로 실행됨. 탐색기를 재시작하지 않음)
+  - 다시 실행 시: 두 메뉴 6곳이 모두 등록돼 있으면 건너뜀, 한쪽만 있으면 빠진 쪽만 복구
+  - 원복: 아래 명령으로 넣은 키만 제거해 이전 상태로 되돌림
+
+```powershell
+& "$HOME\silent_sdk\devices\generic-windows\scripts\setup-explorer-terminal-here.ps1" -Remove
+```
+
+
 ### 트레이 아이콘
 
 - Setup: [scripts/setup-tray-icons.ps1](scripts/setup-tray-icons.ps1) (블루투스, 하드웨어 안전하게 제거, NVIDIA Container 아이콘 표시. `-All`을 붙이면 가능한 모든 트레이 아이콘 표시)
