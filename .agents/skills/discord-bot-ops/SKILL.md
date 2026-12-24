@@ -1,0 +1,26 @@
+---
+name: discord-bot-ops
+description: Discord 봇 연동·운영 점검 절차 (최소 권한 초대, MESSAGE_CONTENT 인텐트, 허용 목록, 2,000자 분할, 에코 방지).
+---
+
+# `discord-bot-ops`
+
+`silent_sdk`의 Discord 입구(`tools/open-agent-relay/discord/`) 및 개별 봇(`Pickle`, `Cline`, `Junie`, `Kilo`, `OpenCode`, `Devin` 등)을 추가·점검할 때 따른다.
+
+## 1. 초기 연결 체크리스트
+
+| 단계 | 확인 항목 | 주의 |
+| --- | --- | --- |
+| 앱 생성 | Developer Portal `New Application` → `Bot` → `Reset Token` | `Public Bot` **OFF** |
+| 토큰 저장 | Vault / Bitwarden `DISCORD_<NAME>_TOKEN` | 채팅·코드·로그·커밋에 절대 출력 금지 |
+| 초대 URL | `python tools/open-agent-relay/discord/bridge.py --invite-url <APP_ID>` | `Administrator` 금지 (최소 권한 5종만) |
+| 인텐트 | 기본(멘션·답글·DM): `MESSAGE_CONTENT` **OFF** / 전체 채널 열람·컨텍스트 참여: **ON** | 한쪽만 켜면 Gateway `4014` 종료 |
+| 허용 목록 | `allowed_user_ids` · `allowed_guild_ids` · `allowed_bot_ids` | 비어 있으면 아무에게도 응답하지 않음 |
+
+## 2. 운영·장애 진단
+
+- **타 봇 글이 빈 칸(`""`)으로 보임**: Developer Portal → `Bot` → `Message Content Intent`가 꺼져 있는지 확인한다.
+- **`relay error: HTTP Error 502: Bad Gateway`**: Discord 문제가 아니라 `OpenAgentRelay` 백엔드 CLI 실행 실패다. 해당 모델(`devin`, `cline` 등)의 로컬 CLI 인증·응답·로그를 확인한다.
+- **봇 무한 에코**: `allowed_bot_ids`와 명시 멘션 조건을 확인하고, 폴링 기반 봇(`Pickle` 등)은 멘션 없는 `author.bot == true` 메시지를 스킵한다.
+- **2,000자 초과**: 자동 분할 후 **첫 조각에만** `message_reference` 답글 참조를 단다.
+- 관련 문서: [docs/architecture/open-agent-relay.md](../../../docs/architecture/open-agent-relay.md), [tools/open-agent-relay/discord/README.md](../../../tools/open-agent-relay/discord/README.md)
