@@ -183,6 +183,60 @@ class TestApprovalsHttpEndpoints(unittest.TestCase):
         )
         self.assertEqual(status, 409)
 
+    def test_runs_endpoint_with_fake_acp_subprocess_and_approval(self):
+        fake_acp = (
+            "import json, sys\n"
+            "for line in sys.stdin:\n"
+            "    msg = json.loads(line)\n"
+            "    m = msg.get('method')\n"
+            "    if m == 'initialize':\n"
+            "        print(json.dumps({'jsonrpc':'2.0','id':msg['id'],'result':{'protocolVersion':1}}), flush=True)\n"
+            "    elif m == 'session/new':\n"
+            "        print(json.dumps({'jsonrpc':'2.0','id':msg['id'],'result':{'sessionId':'s1'}}), flush=True)\n"
+            "    elif m == 'session/prompt':\n"
+            "        print(json.dumps({'jsonrpc':'2.0','id':50,'method':'session/request_permission',"
+            "'params':{'toolCall':{'kind':'patch','locations':[{'path':'AGENTS.md'}]}}}), flush=True)\n"
+            "        reply = json.loads(sys.stdin.readline())\n"
+            "        opt = reply['result']['outcome']['optionId']\n"
+            "        print(json.dumps({'jsonrpc':'2.0','id':msg['id'],'result':{'text':f'done:{opt}'}}), flush=True)\n"
+            "        break\n"
+        )
+        status, run = self._req(
+            "POST",
+            "/v1/runs",
+            {"model": "hermes", "prompt": "fix AGENTS.md", "command": [sys.executable, "-c", fake_acp]},
+        )
+        self.assertEqual(status, 202)
+        run_id = run["run_id"]
+
+        # Wait until waiting_approval
+        import time
+        pending_id = None
+        for _ in range(100):
+            s, cur = self._req("GET", f"/v1/runs/{run_id}")
+            self.assertEqual(s, 200)
+            if cur["status"] == "waiting_approval" and cur["pending_approvals"]:
+                pending_id = cur["pending_approvals"][0]["id"]
+                break
+            time.sleep(0.02)
+        self.assertIsNotNone(pending_id)
+
+        s, decided = self._req("POST", f"/v1/approvals/{pending_id}", {"decision": "allow", "scope": "once", "actor": "silent"})
+        self.assertEqual(s, 200)
+        self.assertEqual(decided["status"], "allowed")
+
+        # Wait until completed
+        final = None
+        for _ in range(100):
+            s, cur = self._req("GET", f"/v1/runs/{run_id}")
+            self.assertEqual(s, 200)
+            if cur["status"] == "completed":
+                final = cur
+                break
+            time.sleep(0.02)
+        self.assertIsNotNone(final)
+        self.assertEqual(final["result"], "done:allow_once")
+
 
 if __name__ == "__main__":
     unittest.main()
