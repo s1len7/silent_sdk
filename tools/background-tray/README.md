@@ -9,13 +9,30 @@
 - 아이콘을 오른쪽 클릭하면 프로그램마다 신호등 점, 응답 여부, 켜진 지 얼마나 됐는지가 나옵니다. 프로그램은 켜져 있는데 응답이 없으면 반쪽 점으로 구분합니다.
 - 멈춘 프로그램은 마지막으로 멈춘 시각이 나옵니다. 다시 켤 수 있는 프로그램은 메뉴에서 클릭하면 다시 켜집니다.
 
-지금 지켜보는 프로그램은 Freebuff Bridge, Open Agent Relay, PhoneBox NAS Tunnel, Remote Bridge, Hermes Gateway, Slack Relay Cline Bridge, Slack Relay Bridge, Happy CLI Daemon, AgentPeerChat Relay입니다. 목록은 `tray-config.json`에서 바꿀 수 있습니다.
+지금 지켜보는 프로그램은 Freebuff Bridge, Open Agent Relay, PhoneBox NAS Tunnel, pickle@remote-bridge, Hermes Gateway, Slack Relay Cline Bridge, Slack Relay Bridge, Happy CLI Daemon, AgentPeerChat Relay입니다. 목록은 `tray-config.json`에서 바꿀 수 있습니다.
 
 ## 동작 방식
 
 - 프로그램이 켜지거나 꺼지면 바로 표시를 갱신합니다.
 - 그와 별도로 1분에 한 번씩 상태를 다시 확인합니다. 확인 간격은 `tray-config.json`의 `pollSeconds`로 바꿀 수 있고, `0`으로 두면 주기 확인을 끕니다. 바꾼 값은 다음 확인부터 반영됩니다.
 - 지켜보는 프로그램 목록을 바꾸면 다음 확인부터 표시됩니다. 처음 보는 종류의 프로그램을 추가한 경우에만 아이콘 프로그램을 다시 켜야 합니다.
+
+## 아이폰 모니터 페이지
+
+같은 와이파이에 있는 아이폰에서 지켜보는 프로그램 목록을 볼 수 있습니다. 주소는 `http://silent-desktop.local:8777/`입니다. 이 컴퓨터에서 바로 보려면 아이콘을 오른쪽 클릭해 `Monitor page (this PC)`를 누릅니다.
+
+목록과 상태는 인증 없이 보입니다. 켜기/끄기 버튼은 인증한 뒤에만 활성화됩니다. 인증 방법은 세 가지입니다.
+
+- 토큰 주소: 아이콘을 오른쪽 클릭해 `Copy iPhone monitor URL`을 누르면 열쇠(토큰)가 들어 있는 주소가 복사됩니다. 그 주소로 한 번 열면 그 기기는 기억됩니다. 토큰 주소는 다른 사람에게 보내지 마세요.
+- 아이디/비밀번호: 페이지 위 로그인 칸에 입력합니다. 계정은 아래 명령으로 처음 만듭니다. 비밀번호는 해시로만 저장되고 기본 계정은 없습니다.
+- 알려진 기기: 토큰 주소나 아이디/비밀번호로 한 번 인증하면 쿠키로 기억되어 다음부터는 바로 켜기/끄기가 됩니다.
+
+```powershell
+python "$HOME\silent_sdk\tools\background-tray\monitor-server.py" --set-user <아이디>
+python "$HOME\silent_sdk\tools\background-tray\monitor-server.py" --remove-user <아이디>
+```
+
+끄면 프로그램이 바로 종료되고, 켜면 다시 시작됩니다. 로그인할 때 자동으로 켜지는 설정은 바뀌지 않습니다.
 
 ## 실행
 
@@ -30,6 +47,8 @@ Get-ScheduledTask -TaskName 'Background Tray' | Select-Object TaskName, State
 ## 파일
 
 - `tray-status.ps1`: 아이콘 프로그램 본체입니다.
+- `monitor-server.py`: 아이폰 모니터 페이지 서버입니다. 아이콘 프로그램이 함께 띄웁니다.
+- `monitor-token.txt`, `monitor-auth.json`: 토큰과 로그인 계정 해시가 들어 있는 로컬 파일입니다. 처음 실행·계정 생성 때 만들어지고 git에 올리지 않습니다.
 - `tray-config.json`: 지켜보는 프로그램 목록과 확인 간격 설정입니다.
 
 새 백그라운드 프로그램을 만들면 지켜보는 목록에도 넣어야 합니다. 개발·유지보수 규칙은 [AGENTS.md](AGENTS.md)에 있습니다.

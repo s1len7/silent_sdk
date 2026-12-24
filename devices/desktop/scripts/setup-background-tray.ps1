@@ -2,6 +2,9 @@
 # Shows a traffic-light dot in the tray; the menu lists each service with
 # port response, uptime, last stop time, and click-to-restart for stopped ones.
 # Runs tools/background-tray/tray-status.ps1 headless, with no console window.
+# The tray also starts monitor-server.py (port 8777, token required) so a
+# phone on the same Wi-Fi can start/stop the watched services. The inbound
+# firewall rule for it is limited to the local subnet.
 
 $ErrorActionPreference = 'Stop'
 
@@ -10,6 +13,28 @@ $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..')).Path
 $trayScript = Join-Path $repoRoot 'tools\background-tray\tray-status.ps1'
 $configFile = Join-Path $repoRoot 'tools\background-tray\tray-config.json'
 $taskArgs = "--headless powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$trayScript`""
+
+$monitorScript = Join-Path $repoRoot 'tools\background-tray\monitor-server.py'
+$monitorPort = 8777
+$firewallRule = 'Background Tray Monitor (8777)'
+
+function Test-IsAdmin {
+    return ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+}
+
+function Test-MonitorListening {
+    $client = New-Object System.Net.Sockets.TcpClient
+    try {
+        $iar = $client.BeginConnect('127.0.0.1', $monitorPort, $null, $null)
+        if ($iar.AsyncWaitHandle.WaitOne(500)) { $client.EndConnect($iar); return $true }
+        return $false
+    } catch { return $false } finally { $client.Close() }
+}
+
+function Test-FirewallRule {
+    $rule = Get-NetFirewallRule -DisplayName $firewallRule -ErrorAction SilentlyContinue
+    return ($null -ne $rule -and "$($rule.Enabled)" -eq 'True')
+}
 
 function Test-TaskCorrect {
     $task = Get-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue
@@ -30,6 +55,18 @@ function Test-TaskCorrect {
 if (-not (Test-Path -LiteralPath $trayScript -PathType Leaf)) {
     throw "Background tray script is missing: $trayScript"
 }
+if (-not (Test-Path -LiteralPath $monitorScript -PathType Leaf)) {
+    throw "Background tray monitor server is missing: $monitorScript"
+}
+if (-not (Test-FirewallRule)) {
+    if (Test-IsAdmin) {
+        New-NetFirewallRule -DisplayName $firewallRule -Direction Inbound -Action Allow `
+            -Protocol TCP -LocalPort $monitorPort -RemoteAddress LocalSubnet -Profile Any | Out-Null
+        Write-Host "Firewall rule added: $firewallRule (TCP $monitorPort, local subnet only)"
+    } else {
+        Write-Warning "Firewall rule '$firewallRule' is missing and this session is not admin; phone access may be blocked. Re-run setup as admin once."
+    }
+}
 if (-not (Test-Path -LiteralPath $configFile -PathType Leaf)) {
     Set-Content -Path $configFile -Value '{ "pollSeconds": 60 }' -Encoding ASCII
     Write-Host "Tray config created: $configFile"
@@ -39,10 +76,20 @@ $taskCorrect = Test-TaskCorrect
 $task = Get-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue
 $running = ($task -and $task.State -eq 'Running')
 
-if ($taskCorrect -and $running) {
+if ($taskCorrect -and $running -and (Test-MonitorListening)) {
     Write-Host 'Background tray indicator is already running, skipped.'
     $global:SetupStepSkipped = $true
     return
+}
+
+if ($taskCorrect -and $running) {
+    # Tray is up but the monitor server is not (older tray, or it died).
+    # Restart the tray so it launches the server with it.
+    Stop-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue
+    Get-CimInstance Win32_Process |
+        Where-Object { $_.CommandLine -like '*tray-status.ps1*' } |
+        ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+    Start-Sleep -Seconds 2
 }
 
 if (-not $taskCorrect) {
@@ -62,5 +109,12 @@ $task = Get-ScheduledTask -TaskName $taskName
 if ($task.State -ne 'Running') {
     Start-ScheduledTask -TaskName $taskName
     Write-Host "Scheduled task started: $taskName"
+}
+$deadline = (Get-Date).AddSeconds(10)
+while (-not (Test-MonitorListening) -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 500 }
+if (Test-MonitorListening) {
+    Write-Host "Monitor page server is listening on port $monitorPort."
+} else {
+    Write-Warning "Monitor page server is not listening on port $monitorPort (pythonw missing?). Tray menu 'Copy iPhone monitor URL' gives the phone address once it is up."
 }
 Write-Host 'Background tray indicator is up.'

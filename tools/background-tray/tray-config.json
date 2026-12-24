@@ -2,6 +2,29 @@
   "pollSeconds": 60,
   "services": [
     {
+      "name": "Happy CLI Daemon",
+      "process": "node",
+      "match": "happy\\dist\\index.mjs daemon",
+      "port": 0,
+      "task": "Happy CLI Daemon",
+      "source": "tools/happy"
+    },
+    {
+      "name": "pickle@remote-bridge",
+      "process": "python",
+      "match": "pickle-remote-bridge",
+      "port": 8790,
+      "task": "Remote Bridge",
+      "source": "tools/pickle-remote-bridge"
+    },
+    {
+      "name": "PhoneBox NAS Tunnel",
+      "process": "ssh",
+      "match": "8770",
+      "port": 8770,
+      "task": "PhoneBox NAS Tunnel"
+    },
+    {
       "name": "Freebuff Bridge",
       "process": "node",
       "match": "server.ts",
@@ -14,13 +37,6 @@
       "match": "middleware",
       "port": 14674,
       "task": "Open Agent Relay"
-    },
-    {
-      "name": "PhoneBox NAS Tunnel",
-      "process": "ssh",
-      "match": "8770",
-      "port": 8770,
-      "task": "PhoneBox NAS Tunnel"
     },
     {
       "name": "cline@slack-relay",
@@ -38,29 +54,22 @@
       "task": "Slack Relay Bridge",
       "source": "tools/open-agent-relay/slack"
     },
-    {
-      "name": "Remote Bridge",
-      "process": "python",
-      "match": "pickle-remote-bridge",
-      "port": 8790,
-      "task": "Remote Bridge",
-      "source": "tools/pickle-remote-bridge"
-    },
-    {
-      "name": "Happy CLI Daemon",
-      "process": "node",
-      "match": "happy\\dist\\index.mjs daemon",
-      "port": 0,
-      "task": "Happy CLI Daemon",
-      "source": "tools/happy"
-    },
+
     {
       "name": "agentpeerchat@relay",
       "process": "python",
-      "match": "bridge.py --profile hermes",
+      "match": "bridge.py --profile all",
       "port": 0,
       "task": "AgentPeerChat Relay",
       "source": "tools/open-agent-relay/agentpeerchat"
+    },
+    {
+      "name": "discord@relay",
+      "process": "python",
+      "match": "discord",
+      "port": 0,
+      "task": "Discord Agent Bridge",
+      "source": "tools/open-agent-relay/discord"
     },
     {
       "name": "hermes@slack-relay",

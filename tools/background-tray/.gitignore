@@ -1,0 +1,4 @@
+# Monitor page access token, generated locally on first run
+monitor-token.txt
+# Monitor page login accounts (hashed), created locally
+monitor-auth.json

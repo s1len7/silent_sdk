@@ -1,4 +1,4 @@
-﻿# Tray indicator for background services started at logon.
+# Tray indicator for background services started at logon.
 # Hybrid: WMI process events update immediately, polling verifies periodically.
 # Watched services and poll interval live in tray-config.json (pollSeconds,
 # 0 disables polling). The config is re-read on every refresh, so adding a
@@ -10,6 +10,56 @@ Add-Type -AssemblyName System.Management
 
 $scriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 $configPath = Join-Path $scriptDir 'tray-config.json'
+
+# Monitor page server (monitor-server.py): a phone on the same Wi-Fi can
+# see and start/stop the watched services. Started headless with the tray;
+# only the instance this tray started is stopped on exit.
+$script:monitorPort = 8777
+$script:monitorProc = $null
+$monitorScript = Join-Path $scriptDir 'monitor-server.py'
+$monitorTokenPath = Join-Path $scriptDir 'monitor-token.txt'
+
+function Get-MonitorToken {
+    if (Test-Path $monitorTokenPath) {
+        $token = (Get-Content $monitorTokenPath -Raw -Encoding UTF8).Trim()
+        if ($token) { return $token }
+    }
+    $bytes = New-Object byte[] 18
+    [System.Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
+    $token = [Convert]::ToBase64String($bytes).TrimEnd('=').Replace('+', '-').Replace('/', '_')
+    Set-Content -Path $monitorTokenPath -Value $token -Encoding ASCII
+    return $token
+}
+
+function Start-MonitorServer {
+    [CmdletBinding(SupportsShouldProcess)]
+    param()
+    if (-not (Test-Path $monitorScript)) { return }
+    $client = New-Object System.Net.Sockets.TcpClient
+    try {
+        $iar = $client.BeginConnect('127.0.0.1', $script:monitorPort, $null, $null)
+        if ($iar.AsyncWaitHandle.WaitOne(300)) { $client.EndConnect($iar); return }
+    } catch { Write-Verbose $_.Exception.Message } finally { $client.Close() }
+    $pythonw = Get-ChildItem "$env:LOCALAPPDATA\Programs\Python\Python3*\pythonw.exe" -ErrorAction SilentlyContinue |
+        Sort-Object FullName -Descending | Select-Object -First 1
+    if (-not $pythonw) { return }
+    if ($PSCmdlet.ShouldProcess('monitor-server.py', 'Start')) {
+        Get-MonitorToken | Out-Null
+        $script:monitorProc = Start-Process -FilePath $pythonw.FullName `
+            -ArgumentList "`"$monitorScript`" --port $script:monitorPort" `
+            -PassThru
+    }
+}
+
+function Stop-MonitorServer {
+    [CmdletBinding(SupportsShouldProcess)]
+    param()
+    if ($script:monitorProc -and -not $script:monitorProc.HasExited) {
+        if ($PSCmdlet.ShouldProcess('monitor-server.py', 'Stop')) {
+            Stop-Process -Id $script:monitorProc.Id -Force -ErrorAction SilentlyContinue
+        }
+    }
+}
 $lastExit = @{}
 
 # Singleton: one tray indicator per user. A second launch (task restart,
@@ -187,10 +237,17 @@ function Sync-TrayIcon {
         }
     }
     $menu.Items.Add('-') | Out-Null
+    $openMonitor = $menu.Items.Add('Monitor page (this PC)')
+    $openMonitor.Add_Click({ Start-Process "http://127.0.0.1:$script:monitorPort/?t=$(Get-MonitorToken)" })
+    $copyMonitor = $menu.Items.Add('Copy iPhone monitor URL')
+    $copyMonitor.Add_Click({
+        $hostName = $env:COMPUTERNAME.ToLower()
+        [System.Windows.Forms.Clipboard]::SetText("http://$hostName.local:$script:monitorPort/?t=$(Get-MonitorToken)")
+    })
     $r = $menu.Items.Add('Refresh')
     $r.Add_Click({ Sync-TrayIcon })
     $e = $menu.Items.Add('Exit indicator')
-    $e.Add_Click({ $icon.Visible = $false; [System.Windows.Forms.Application]::Exit() })
+    $e.Add_Click({ Stop-MonitorServer; $icon.Visible = $false; [System.Windows.Forms.Application]::Exit() })
 }
 
 Read-ServiceList
@@ -220,8 +277,10 @@ $timer.Add_Tick({
 })
 $timer.Start()
 
+Start-MonitorServer
 Sync-TrayIcon
 [System.Windows.Forms.Application]::Run()
+Stop-MonitorServer
 $timer.Stop(); $timer.Dispose()
 foreach ($w in $watchers) { $w.Stop(); $w.Dispose() }
 $icon.Visible = $false
