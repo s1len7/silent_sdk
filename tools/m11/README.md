@@ -46,7 +46,6 @@ Go + Bubble Tea로 만든다.
 
 ## 설치 (목표)
 
-- `devices/desktop/scripts/setup-m11.ps1` 셋업 모듈로 설치한다
 - 빌드한 `m.exe`를 사용자 PATH에 등록하고, 새 터미널에서 `m`으로 실행되는지 검증한다
 - 설정 파일은 `%APPDATA%\m11\config.toml`에 둔다
 

@@ -63,7 +63,7 @@ def load_dataset(root: str | Path) -> Dataset:
     """루트 디렉토리 아래 해상도별 서브디렉토리를 스캔해 Dataset을 반환.
 
     Args:
-        root: 데이터 루트 경로. 예: data/ 또는 tools/ocr/samples/
+        root: 데이터 루트 경로. 예: data/ 또는 samples/
 
     Returns:
         Dataset: 발견된 모든 페이지 이미지 정보.

@@ -4,7 +4,7 @@
 
 `OpenAgentRelay`를 단발 텍스트 중계기에서 **공통 승인 게이트를 갖춘 도구 실행 런타임**으로 확장해,
 `Hermes`뿐 아니라 `Cline` · `Junie` · `Kilo` 등 모든 CLI 어댑터가 동일한 도구 권한·승인 카드 흐름을
-공유하도록 하는 설계다. 이 구조가 자리 잡으면 `tools/slack-hermes/`(자체 gateway)를 제거하고
+공유하도록 하는 설계다. 이 구조가 자리 잡으면 `slack-hermes/`(자체 gateway)를 제거하고
 `slack-relay` · `peerchat-relay` 단일 스택으로 통합할 수 있다.
 
 ## 1. 목표 (What)
@@ -176,9 +176,9 @@ waiting_approval ──(TTL 만료)───────> expired (기본 300초
 ## 6. 단계별 적용 계획
 
 1. **스펙 확정 & `OpenAgentRelay` 코어**: 완료. `approvals` 상태 저장소 + `GET /v1/approvals` + `POST /v1/approvals/{id}` + 단위 테스트
-2. **`Hermes` PoC**: 대기. `hermes acp` 경로로 `tools/slack-hermes/`와 동일 시나리오(`AGENTS.md` 1회 승인) 비교 통과
+2. **`Hermes` PoC**: 대기. `hermes acp` 경로로 `slack-hermes/`와 동일 시나리오(`AGENTS.md` 1회 승인) 비교 통과
 3. **입구 연결**: 대기. `slack-relay`는 Slack 스레드 하나에 ACP 세션 하나를 묶어 상주 세션 맥락을 유지하고, 승인 요청 시 허용·거절 버튼 카드를 올려 클릭을 `POST /v1/approvals/{id}`로 보낸다. `peerchat-relay`는 텍스트 승인 답장으로 연동한다. ACP가 없는 에이전트는 세션 이어받기를 공통으로 쓰고 승인은 실행 전 차단으로 붙인다.
-4. **레거시 정리**: 실사용 검증 후 `tools/slack-hermes/`, Hermes 게이트웨이, 중복 예약 작업 제거. 그전까지 게이트웨이는 유지한다.
+4. **레거시 정리**: 실사용 검증 후 `slack-hermes/`, Hermes 게이트웨이, 중복 예약 작업 제거. 그전까지 게이트웨이는 유지한다.
 
 ## 7. 관련 문서
 
@@ -199,7 +199,7 @@ waiting_approval ──(TTL 만료)───────> expired (기본 300초
 - `tools/slack-relay/bridge.test.mjs`, `tools/open-agent-relay/tests/test_approvals.py`: 새 동작의 단위 테스트를 추가한다.
 - `tools/slack-relay/run-hermes-bridge.ps1`: `run-cline-bridge.ps1`과 같은 형식으로 만든다. 로그는 `tmp/slack-relay-hermes.log`.
 - `tools/slack-relay/README.md`, `tools/background-tray/tray-config.json`: hermes 프로필 실행 방법과 `hermes@slack-relay` 감시 항목을 등록한다.
-- 범위 밖: `tools/slack-hermes/` 삭제, Hermes 게이트웨이 중지·삭제, 다른 에이전트 전환. 파일럿 검증 통과 뒤 별도 승인으로 진행한다.
+- 범위 밖: `slack-hermes/` 삭제, Hermes 게이트웨이 중지·삭제, 다른 에이전트 전환. 파일럿 검증 통과 뒤 별도 승인으로 진행한다.
 
 ### 8.2 Hermes 설정 형식
 
@@ -240,7 +240,7 @@ waiting_approval ──(TTL 만료)───────> expired (기본 300초
 
 ### 8.6 금지 사항
 
-- 검증 통과와 별도 승인 전에는 `tools/slack-hermes/`, Hermes 게이트웨이, 예약 작업 `Slack Hermes`·`Slack Hermes Compact`를 지우거나 끈 채로 두지 않는다.
+- 검증 통과와 별도 승인 전에는 `slack-hermes/`, Hermes 게이트웨이, 예약 작업 `Slack Hermes`·`Slack Hermes Compact`를 지우거나 끈 채로 두지 않는다.
 - 토큰·비밀값을 채팅, Slack, 로그, 커밋에 적지 않는다. 설정 파일에서 읽은 값은 출력하지 않는다.
 - desktop에서 창을 띄우거나 키보드 포커스를 뺏지 않는다. 예약 작업은 기존 브리지와 같은 headless 방식으로 등록한다.
 - 커밋은 지시받았을 때만 하고, 이 작업 파일만 넣는다. 푸시 뒤 CI 결과를 확인하고 보고한다.
