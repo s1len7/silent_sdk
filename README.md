@@ -15,11 +15,11 @@
 silent_sdk/
 ├─ devices/                  장비별 폴더 (각 폴더에 README.md, AGENTS.md, CLAUDE.md, GEMINI.md, 설치 스크립트)
 │  ├─ <a href="devices/desktop/README.md">desktop/</a>               Windows 데스크탑, Windows 공통 스크립트 (titan-s260·thinkpad-s2-2g도 사용)
-│  ├─ <a href="devices/generic-windows/README.md">generic-windows/</a>       빌려쓰는 Windows PC용 최소 설치 (git·vscode·winget·opencode)
+│  ├─ <a href="devices/generic-windows/README.md">generic-windows/</a>       일반 Windows PC용 최소 설치 (git·vscode·winget·opencode)
 │  ├─ <a href="devices/thinkpad-s2-2g/README.md">thinkpad-s2-2g/</a>        Lenovo ThinkPad S2 2G, Windows 10 Pro
 │  ├─ <a href="devices/titan-s260/README.md">titan-s260/</a>            SAM4S TITAN-S260 POS, Windows 10 IoT LTSC 2021
 │  ├─ <a href="devices/x79-pro/README.md">x79-pro/</a>               X79_PRO V2.21, Windows 11 Pro (전체 설치 없음)
-│  ├─ <a href="devices/generic-ubuntu/README.md">generic-ubuntu/</a>        빌려쓰는 Ubuntu/Debian PC용 최소 설치
+│  ├─ <a href="devices/generic-ubuntu/README.md">generic-ubuntu/</a>        일반 Ubuntu/Debian PC용 최소 설치
 │  ├─ <a href="devices/pi4-display/README.md">pi4-display/</a>           Raspberry Pi 4 (8GB), OS Desktop 64-bit
 │  ├─ <a href="devices/pi4-2gb/README.md">pi4-2gb/</a>               Raspberry Pi 4 (2GB), OS Lite 64-bit
 │  ├─ <a href="devices/byt-t1/README.md">byt-t1/</a>                PEGATRON BYT-T1, Ubuntu Server 24.04 LTS
@@ -31,19 +31,42 @@ silent_sdk/
 │  ├─ <a href="devices/sm-t330/README.md">sm-t330/</a>               Galaxy Tab 4 8.0, PhoneBox 클라이언트 (전체 설치 없음)
 │  ├─ <a href="devices/mi-pad-4/README.md">mi-pad-4/</a>              Xiaomi Mi Pad 4, PhoneBox·Frigate CCTV (전체 설치 없음)
 │  ├─ <a href="devices/silent-oracle-1/README.md">silent-oracle-1/</a>       Oracle Cloud Always Free VM (Ubuntu 24.04, 서울 리전)
-│  ├─ <a href="devices/silent-gcp-1/README.md">silent-gcp-1/</a>             Google Cloud Always Free VM (Ubuntu 24.04, 오리건 리전)
+│  ├─ <a href="devices/silent-gcp-1/README.md">silent-gcp-1/</a>          Google Cloud Always Free VM (Ubuntu 24.04, 오리건 리전)
 │  ├─ <a href="devices/vm-cloudflare/README.md">vm-cloudflare/</a>         Cloudflare Workers + D1 서버리스 (AgentPeerChat)
 │  ├─ _shared/               공용 헬퍼·훅·설정 (lib-heartbeat.ps1, lib-path-verify.ps1, hooks/, config/)
 │  └─ <a href="devices/pi5/README.md">pi5/</a>                   사용 중단 (참고용)
-├─ <a href="tools/README.md">tools/</a>                    장비에 묶이지 않는 도구
-├─ <a href="assets/README.md">assets/</a>                   아이콘·리소스
-├─ .vscode/                  VS Code 워크스페이스 설정 (이 저장소를 열 때만 적용)
-├─ .agents/skills/           AI 에이전트 공통 스킬 (git 추적, Claude Code는 `.claude/skills` 링크)
+├─ <a href="tools/README.md">tools/</a>                    장비에 묶이지 않는 도구 (목차는 tools/README.md)
+├─ <a href="assets/README.md">assets/</a>                   아이콘·리소스 (목차는 assets/README.md)
+├─ <a href="config/README.md">config/</a>                   저장소 공통 설정 (ddns.example.json, 비밀값 제외)
 ├─ <a href="docs/README.md">docs/</a>                     설계·계획·에이전트 구조 문서
+│  ├─ architecture/          설계·결정 기록
+│  └─ agent-procedures/      에이전트 절차 문서
+├─ <a href=".agents/README.md">.agents/</a>                  AI 에이전트 공통 자산 원본
+│  ├─ <a href=".agents/rules/README.md">rules/</a>                 주제별 상세 규칙·절차
+│  ├─ skills/                업무별 실행 절차 (셋업 시 `.claude/skills` 링크 생성)
+│  ├─ agents/                서브에이전트 정의 (빈 자리)
+│  ├─ commands/              슬래시 명령 (빈 자리)
+│  ├─ output-styles/         출력 스타일 (빈 자리)
+│  ├─ workflows/             워크플로 (빈 자리)
+│  ├─ agent-memory/          에이전트 메모리 (빈 자리)
+│  ├─ <a href=".agents/AGENTS.md">AGENTS.md</a>              루트 AGENTS.md를 불러옴
+│  └─ <a href=".agents/README.md">README.md</a>              .agents 구조 안내
+├─ <a href=".claude/README.md">.claude/</a>                  Claude Code 설정 템플릿 (settings.template.json)
+├─ <a href=".clinerules/README.md">.clinerules/</a>              Cline 규칙 연결 파일
+├─ <a href=".githooks/README.md">.githooks/</a>                커밋 전 로컬 자동 검사 훅
+├─ <a href=".github/INDEX.md">.github/</a>                  GitHub Actions·CI 정적 검사 설정
+│  ├─ workflows/             CI 워크플로
+│  └─ static-checks/         정적 검사 설정·기준선
+├─ <a href=".vscode/README.md">.vscode/</a>                  VS Code 워크스페이스 설정 (이 저장소를 열 때만 적용)
 ├─ logs/                     설치 로그 (git에는 올라가지 않음)
+├─ tmp/                      임시 파일
 ├─ <a href="AGENTS.md">AGENTS.md</a>                 작성 원칙 (장비 공통)
 ├─ <a href="CLAUDE.md">CLAUDE.md</a>                 AGENTS.md를 불러옴 (<code>@./AGENTS.md</code>)
-└─ <a href="GEMINI.md">GEMINI.md</a>                 AGENTS.md를 불러옴 (<code>@./AGENTS.md</code>)
+├─ <a href="GEMINI.md">GEMINI.md</a>                 AGENTS.md를 불러옴 (<code>@./AGENTS.md</code>)
+├─ .env.example              환경 변수 예시 (비밀값 제외)
+├─ .gitattributes            줄바꿈 규칙
+├─ .gitignore                git 제외 목록
+└─ <a href="README.md">README.md</a>                 이 문서
 </pre>
 
 
@@ -63,6 +86,9 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
 irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/generic-windows/setup.ps1 | iex
 ```
 
+<details>
+<summary>standard · complete</summary>
+
 #### standard (Tailscale 포함)
 
 ```powershell
@@ -74,6 +100,8 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/generic-win
 ```powershell
 & ([scriptblock]::Create((irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/generic-windows/setup.ps1))) -Profile complete
 ```
+
+</details>
 
 ### ThinkPad S2 2G(2nd Gen) (PowerShell)
 
@@ -147,7 +175,7 @@ curl -fsSL https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/imac
 | `.env` | `.env.example`이 있는 장비·프로젝트 폴더 | API 키, token, 비밀번호 | `.env.example`을 복사해 값을 채움 |
 | `~/.ssh/` | 각 PC 사용자 폴더 | 접속 키, 장비별 접속 설정(`config`), `known_hosts` | 직접 백업 (개인 키 포함) |
 | `~/.bashrc` | Linux 장비 사용자 폴더 | 셸 환경 | Jetson Nano의 CUDA 경로 줄은 setup이 다시 넣음, 그 밖의 수정은 직접 백업 |
-| `.claude/` | 저장소 | Claude Code 로컬 설정 (`settings.local.json`) | 직접 백업 |
+| `~/silent_sdk/.claude/` | 저장소 | Claude Code 로컬 설정 (`settings.local.json`) | 직접 백업 |
 | `~/.openclaw/` | desktop 사용자 폴더 | OpenClaw 설정·대화 기록, 텔레그램 봇 token 파일 | 모델 설정은 setup이 다시 넣음, 텔레그램 연결·token·기록은 직접 백업 |
 | VS Code 사용자 설정 | `%APPDATA%\Code\User\settings.json` | 개인 편집기 설정 | setup은 `telemetry.telemetryLevel`만 넣음, 그 밖의 설정은 직접 백업 또는 VS Code 설정 동기화 |
 
@@ -159,16 +187,5 @@ curl -fsSL https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/imac
 - 작성 원칙: [AGENTS.md](AGENTS.md) 참고 (장비 전용 규칙은 각 `devices/<장비>/AGENTS.md`, CLAUDE.md·GEMINI.md는 AGENTS.md를 불러오기만 함)
 - AI 에이전트 문서 구조: [docs/architecture/agent-workspace-structure.md](docs/architecture/agent-workspace-structure.md) (에이전트 문서 구조와 로딩 방식, Claude Code `.claude/` 구조를 다른 에이전트와 공통으로 쓸 수 있는 범위)
 - 정적 검사: push와 pull request마다 [.github/workflows/static-checks.yml](.github/workflows/static-checks.yml)이 bash 문법, 줄바꿈, ShellCheck, PSScriptAnalyzer, docker compose 설정을 검사함. 기존 경고는 `.github/static-checks/`의 베이스라인 파일에 있고, 새로 생긴 경고만 실패함. 경고를 고치면 베이스라인 줄도 같이 지울 것
-- VS Code 워크스페이스 설정: [.vscode/settings.json](.vscode/settings.json) (이 저장소를 열 때만 적용되고 사용자 설정보다 우선)
-  - 저장할 때 줄 끝 공백 제거, 파일 끝 빈 줄을 하나로 맞춤
-  - 검색에서 `logs/`, `tmp/` 제외 (탐색기에는 보임)
-  - 줄바꿈은 `.gitattributes`, 들여쓰기는 VS Code 기본값(공백 4칸)을 따름
+- VS Code 워크스페이스 설정: [.vscode/README.md](.vscode/README.md) (이 저장소를 열 때만 적용되고 사용자 설정보다 우선)
 - clone 후 커밋 전 검사를 켜다: `git config core.hooksPath .githooks`
-  - 프로그램 전체에 걸리는 설정(예: `telemetry.telemetryLevel`)은 워크스페이스 설정에서 무시되므로 사용자 설정에 둘 것
-
-| 기능 | 단축키 |
-| --- | --- |
-| 설정 화면 (사용자·워크스페이스 탭) | `Ctrl+,` |
-| 워크스페이스 설정 JSON | 명령 팔레트(`Ctrl+Shift+P`) → `Preferences: Open Workspace Settings (JSON)` |
-| 사용자 설정 JSON | 명령 팔레트 → `Preferences: Open User Settings (JSON)` |
-| VS Code 기본값 보기 (읽기 전용) | 명령 팔레트 → `Preferences: Open Default Settings (JSON)` |

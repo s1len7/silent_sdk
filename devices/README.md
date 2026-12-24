@@ -5,14 +5,14 @@
 ## Windows 데스크탑·노트북·특수 장비
 
 - [desktop](./desktop/README.md) — Windows 10 이상 데스크탑
-- [generic-windows](./generic-windows/README.md) — Windows 10 이상 (빌려쓰는 PC용, 최소 설치)
+- [generic-windows](./generic-windows/README.md) — Windows 10 이상 (일반 PC용, 최소 설치)
 - [thinkpad-s2-2g](./thinkpad-s2-2g/README.md) — Lenovo ThinkPad S2 2G(2nd Gen), Windows 10 Pro
 - [titan-s260](./titan-s260/README.md) — SAM4S TITAN-S260 POS, Windows 10 IoT LTSC 2021
 - [x79-pro](./x79-pro/README.md) — X79_PRO V2.21 (Xeon E5-2650), Windows 11 Pro 21H2
 
 ## Linux · SBC · 서버 · 클라우드
 
-- [generic-ubuntu](./generic-ubuntu/README.md) — Ubuntu/Debian 계열 (빌려쓰는 PC용, 최소 설치)
+- [generic-ubuntu](./generic-ubuntu/README.md) — Ubuntu/Debian 계열 (일반 PC용, 최소 설치)
 - [pi4-display](./pi4-display/README.md) — Raspberry Pi 4 (8GB), RPi OS Desktop 64-bit
 - [pi4-2gb](./pi4-2gb/README.md) — Raspberry Pi 4 (2GB), RPi OS **Lite** 64-bit
 - [byt-t1](./byt-t1/README.md) — PEGATRON BYT-T1 (Pentium J2900), Ubuntu Server 24.04

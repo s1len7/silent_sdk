@@ -8,7 +8,7 @@
 
 ## generic-windows 전용
 
-- 대상: Windows 10 이상 임의 장비 (빌려쓰는 PC와 내 장비 모두), Windows PowerShell 5.1
+- 대상: Windows 10 이상 임의 장비 (사용 사례: 빌려 쓰는 PC, 잠깐 쓰는 장비, 저사양 장비의 최소 설치, 내 장비의 최소 설치), Windows PowerShell 5.1
 - 기본은 사용자 범위 설치를 우선하고 도구에 필요한 최소한만 설정할 것. 관리자 권한이 필요한 기능(예: RDP)은 권한이 가능한 장비에서만 적용하고, 불가능하면 실패가 아니라 SKIP으로 끝낼 것 (레지스트리 등 시스템 설정을 건드리기 전에 에디션·권한부터 검사)
 - Windows 공통 스크립트(git/vscode/rdp/winget/nodejs/opencode, 로깅 `lib-log.ps1`)는 `devices/generic-windows/scripts/`에 두고 desktop·titan-s260·thinkpad-s2-2g도 이 파일을 사용 (수정은 사용자 확인 후 진행)
 - Windows 장비 공용 기능 스크립트는 `devices/generic-windows/scripts/setup-<기능>.ps1`에 두고 desktop 등 각 장비 전체 셋업이 호출하는 구조로 할 것. 장비 차이는 매개변수로 분기하고, desktop 전용 기능만 desktop 스크립트에 둘 것

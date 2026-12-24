@@ -1,6 +1,6 @@
 # generic-ubuntu
 
-제조사/모델: 임의 Linux PC (빌려쓰는 PC용)
+제조사/모델: 임의 Linux PC (사용 사례: 빌려 쓰는 PC, 잠깐 쓰는 장비, 저사양 장비의 최소 설치, 내 장비의 최소 설치)
 지원 OS: Ubuntu/Debian 계열
 사양: 최소 사양 (AI 코딩 CLI 설치용)
 
