@@ -1,178 +1,191 @@
 {
- "host": "127.0.0.1",
- "port": 0,
- "token": "",
- "max_concurrent": 1,
- "request_timeout_seconds": 300,
- "usage_log": "usage.log",
- "models": {
-  "junie": {
-   "adapter": "junie",
-   "working_directory": "../..",
-   "enabled": false,
-   "allowed_tools": [
-    "Read",
-    "Glob",
-    "Grep"
-   ]
-  },
-  "kilo": {
-   "adapter": "kilo",
-   "working_directory": "../..",
-   "enabled": false,
-   "model": "kilo-free/kilo-auto/free"
-  },
-  "freebuff": {
-   "adapter": "freebuff",
-   "working_directory": "../..",
-   "enabled": false,
-   "bridge_url": "http://127.0.0.1:7799"
-  },
-  "cline": {
-   "adapter": "cli",
-   "working_directory": "../..",
-   "enabled": false,
-   "command": [
-    "node",
-    "C:\\Users\\<user>\\AppData\\Roaming\\npm\\node_modules\\cline\\bin\\cline",
-    "--json",
-    "--auto-approve",
-    "true",
-    "--cwd",
-    "{cwd}",
-    "{prompt}"
-   ],
-   "prompt_mode": "arg",
-   "output_format": "json_lines_text"
-  },
-  "hermes": {
-   "adapter": "cli",
-   "working_directory": "../..",
-   "enabled": false,
-   "command": [
-    "C:\\Users\\<user>\\AppData\\Local\\hermes\\bin\\hermes.exe",
-    "-z",
-    "{prompt}"
-   ],
-   "prompt_mode": "arg",
-   "output_format": "text",
-   "acp_command": [
-    "C:\\Users\\<user>\\AppData\\Local\\hermes\\bin\\hermes.exe",
-    "acp"
-   ]
-  },
-  "devin": {
-   "adapter": "cli",
-   "working_directory": "../..",
-   "enabled": false,
-   "command": [
-    "devin",
-    "-p",
-    "--prompt-file",
-    "{prompt_file}",
-    "--respect-workspace-trust",
-    "false"
-   ],
-   "prompt_mode": "file",
-   "output_format": "text"
-  },
-  "duckchat": {
-   "adapter": "cli",
-   "working_directory": "../..",
-   "enabled": false,
-   "command": [
-    "duckchat",
-    "--prompt",
-    "-",
-    "--json"
-   ],
-   "prompt_mode": "stdin",
-   "output_format": "text"
-  },
-  "antigravity": {
-   "adapter": "cli",
-   "working_directory": "../..",
-   "enabled": false,
-   "command": [
-    "agy",
-    "-p",
-    "{prompt}"
-   ],
-   "prompt_mode": "arg",
-   "output_format": "text"
-  },
-  "gemini": {
-   "adapter": "cli",
-   "working_directory": "../..",
-   "enabled": false,
-   "command": [
-    "gemini",
-    "-p",
-    "{prompt}"
-   ],
-   "prompt_mode": "arg",
-   "output_format": "text"
-  },
-  "claude": {
-   "adapter": "cli",
-   "working_directory": "../..",
-   "enabled": false,
-   "command": [
-    "claude",
-    "-p",
-    "{prompt}"
-   ],
-   "prompt_mode": "arg",
-   "output_format": "text"
-  },
-  "opencode": {
-   "adapter": "cli",
-   "working_directory": "../..",
-   "enabled": false,
-   "command": [
-    "opencode",
-    "run",
-    "{prompt}"
-   ],
-   "prompt_mode": "arg",
-   "output_format": "text"
-  },
-  "codex": {
-   "adapter": "cli",
-   "working_directory": "../..",
-   "enabled": false,
-   "command": [
-    "codex",
-    "exec",
-    "{prompt}"
-   ],
-   "prompt_mode": "arg",
-   "output_format": "text"
-  },
-  "kiro": {
-   "adapter": "cli",
-   "working_directory": "../..",
-   "enabled": false,
-   "command": [
-    "kiro-cli",
-    "chat",
-    "--no-interactive",
-    "{prompt}"
-   ],
-   "prompt_mode": "arg",
-   "output_format": "text"
-  },
-  "grok": {
-   "adapter": "cli",
-   "working_directory": "../..",
-   "enabled": false,
-   "command": [
-    "grok",
-    "-p",
-    "{prompt}"
-   ],
-   "prompt_mode": "arg",
-   "output_format": "text"
+  "host": "127.0.0.1",
+  "port": 0,
+  "token": "",
+  "max_concurrent": 1,
+  "request_timeout_seconds": 300,
+  "usage_log": "usage.log",
+  "models": {
+    "junie": {
+      "adapter": "junie",
+      "working_directory": "../..",
+      "enabled": false,
+      "allowed_tools": [
+        "Read",
+        "Glob",
+        "Grep"
+      ]
+    },
+    "kilo": {
+      "adapter": "kilo",
+      "working_directory": "../..",
+      "enabled": false,
+      "model": "kilo-free/kilo-auto/free"
+    },
+    "freebuff": {
+      "adapter": "freebuff",
+      "working_directory": "../..",
+      "enabled": false,
+      "bridge_url": "http://127.0.0.1:7799"
+    },
+    "cline": {
+      "adapter": "cli",
+      "working_directory": "../..",
+      "enabled": false,
+      "command": [
+        "node",
+        "C:\\Users\\<user>\\AppData\\Roaming\\npm\\node_modules\\cline\\bin\\cline",
+        "--json",
+        "--auto-approve",
+        "true",
+        "--cwd",
+        "{cwd}",
+        "{prompt}"
+      ],
+      "prompt_mode": "arg",
+      "output_format": "json_lines_text"
+    },
+    "hermes": {
+      "adapter": "cli",
+      "working_directory": "../..",
+      "enabled": false,
+      "command": [
+        "C:\\Users\\<user>\\AppData\\Local\\hermes\\bin\\hermes.exe",
+        "-z",
+        "{prompt}"
+      ],
+      "prompt_mode": "arg",
+      "output_format": "text",
+      "acp_command": [
+        "C:\\Users\\<user>\\AppData\\Local\\hermes\\bin\\hermes.exe",
+        "acp"
+      ]
+    },
+    "devin": {
+      "adapter": "cli",
+      "working_directory": "../..",
+      "enabled": false,
+      "command": [
+        "devin",
+        "-p",
+        "--prompt-file",
+        "{prompt_file}",
+        "--respect-workspace-trust",
+        "false"
+      ],
+      "prompt_mode": "file",
+      "output_format": "text"
+    },
+    "duckchat": {
+      "adapter": "cli",
+      "working_directory": "../..",
+      "enabled": false,
+      "command": [
+        "duckchat",
+        "--prompt",
+        "-",
+        "--json"
+      ],
+      "prompt_mode": "stdin",
+      "output_format": "text"
+    },
+    "antigravity": {
+      "adapter": "cli",
+      "working_directory": "../..",
+      "enabled": false,
+      "command": [
+        "agy",
+        "-p",
+        "{prompt}"
+      ],
+      "prompt_mode": "arg",
+      "output_format": "text"
+    },
+    "gemini": {
+      "adapter": "cli",
+      "working_directory": "../..",
+      "enabled": false,
+      "command": [
+        "gemini",
+        "-p",
+        "{prompt}"
+      ],
+      "prompt_mode": "arg",
+      "output_format": "text"
+    },
+    "claude": {
+      "adapter": "cli",
+      "working_directory": "../..",
+      "enabled": false,
+      "command": [
+        "claude",
+        "-p",
+        "{prompt}"
+      ],
+      "prompt_mode": "arg",
+      "output_format": "text"
+    },
+    "opencode": {
+      "adapter": "cli",
+      "working_directory": "../..",
+      "enabled": false,
+      "command": [
+        "opencode",
+        "run",
+        "{prompt}"
+      ],
+      "prompt_mode": "arg",
+      "output_format": "text"
+    },
+    "codex": {
+      "adapter": "cli",
+      "working_directory": "../..",
+      "enabled": false,
+      "command": [
+        "codex",
+        "exec",
+        "{prompt}"
+      ],
+      "prompt_mode": "arg",
+      "output_format": "text"
+    },
+    "kiro": {
+      "adapter": "cli",
+      "working_directory": "../..",
+      "enabled": false,
+      "command": [
+        "kiro-cli",
+        "chat",
+        "--no-interactive",
+        "{prompt}"
+      ],
+      "prompt_mode": "arg",
+      "output_format": "text"
+    },
+    "grok": {
+      "adapter": "cli",
+      "working_directory": "../..",
+      "enabled": false,
+      "command": [
+        "grok",
+        "-p",
+        "{prompt}"
+      ],
+      "prompt_mode": "arg",
+      "output_format": "text"
+    },
+    "aside": {
+      "adapter": "cli",
+      "working_directory": "C:\\Users\\<user>\\silent_sdk",
+      "enabled": true,
+      "command": [
+        "C:\\Users\\<user>\\AppData\\Local\\Aside\\CLI\\current\\aside.exe",
+        "--agent",
+        "muse",
+        "{prompt}"
+      ],
+      "prompt_mode": "arg",
+      "output_format": "text"
+    }
   }
- }
 }

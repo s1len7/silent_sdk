@@ -6,7 +6,9 @@ Discord의 에이전트 봇들을 기존 [`OpenAgentRelay`](../README.md)로 연
 - 한 프로세스가 토큰 있는 프로필 전부를 프로필별 스레드로 처리한다. 에이전트를 늘려도 프로세스와 예약 작업은 1개다.
 - 봇별 차이는 코드 복제가 아니라 프로필 설정값으로만 구분한다. 토큰 없는 프로필은 건너뛰고 로그에 남긴다.
 - 외부 패키지 없이 Python 3 표준 라이브러리만으로 Gateway 웹소켓과 REST를 구현한다.
-- 기본 응답 방식은 멘션·답글·DM만이다. 이 경우 `MESSAGE_CONTENT` 특권 인텐트 없이도 본문이 온다.
+- 기본 응답 방식은 멘션·답글·DM만이다. 이 경우 `MESSAGE_CONTENT` 특권 인텐트 없이도 본문이 온다. 봇 초대 때 생긴 통합 역할(앱 이름) 멘션도 봇을 부른 것으로 본다.
+- `contextual_participation`(기본 꺼짐)을 켜면 멘션 없는 채널 글도 최근 대화 맥락을 보고 참여할 말인지 판단해 참여한다. 켜려면 Developer Portal에서 `MESSAGE_CONTENT` 인텐트를 켜야 한다. 판단 결과는 로그에 남는다. 최근 대화 개수(`contextual_recent_messages`, 숫자 또는 `"all"`이면 채널 전체 기록을 읽고 판단하므로 기록이 길수록 판단 비용이 커진다), 글자 수 제한(`contextual_history_chars`, `contextual_message_chars`), 판단 기준 문장(`contextual_judge_criteria`, 비우면 기본 기준)은 모두 설정값이다.
+- 채널별 마지막 확인 메시지 ID를 `state-<프로필>.json`에 저장한다. 봇이 오프라인이었던 동안 온 대화는 온라인이 됐을 때 그 지점부터 읽어, 답하지 않은 멘션에 답한다. 상태 파일이 없으면 최근 `catchup_hours`(기본 24시간) 기록에서 답하지 않은 멘션을 찾는다.
 - 허용 목록(`allowed_user_ids`, `allowed_guild_ids`, `allowed_bot_ids`)이 비어 있으면 아무에게도 응답하지 않는다. 거부한 발신자 ID는 로그에 남으므로 그 값을 설정에 넣으면 된다.
 - 봇끼리는 명시 멘션이 있고 `allowed_bot_ids`에 있을 때만 응답해 에코 루프를 막는다. 사람 메시지가 끼지 않은 봇 연쇄는 채널당 `bot_chain_limit`(기본 6회)에서 끊는다.
 - 긴 답장은 2,000자 단위로 나눠 보내고, 첫 조각에만 답글 참조를 단다. `@everyone`·역할 멘션은 막고 사용자·봇 멘션만 허용한다.

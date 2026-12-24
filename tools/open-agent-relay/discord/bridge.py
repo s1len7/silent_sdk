@@ -142,14 +142,19 @@ def _id_set(values) -> set[str]:
 # ---------------------------------------------------------------------------
 
 
-def is_mentioned(message: dict, my_id: str) -> bool:
-    """메시지가 나를 명시 멘션했는지 본다."""
+def is_mentioned(message: dict, my_id: str, my_role_ids=()) -> bool:
+    """메시지가 나를 명시 멘션했는지 본다.
+
+    봇 초대 때 생기는 통합 역할(앱 이름과 같은 역할) 멘션도 나를 부른
+    것으로 본다. 역할 멘션은 mentions가 아니라 mention_roles에 온다.
+    """
     if not my_id:
         return False
     for mention in message.get("mentions") or []:
         if str(mention.get("id") or "") == my_id:
             return True
-    return False
+    role_ids = {str(role_id) for role_id in (my_role_ids or ())}
+    return bool(role_ids & {str(r) for r in (message.get("mention_roles") or [])})
 
 
 def is_reply_to_me(message: dict, my_id: str) -> bool:
@@ -159,7 +164,7 @@ def is_reply_to_me(message: dict, my_id: str) -> bool:
     return bool(my_id) and str(author.get("id") or "") == my_id
 
 
-def should_handle(message: dict, *, my_id: str, config: "DiscordConfig") -> tuple[bool, str]:
+def should_handle(message: dict, *, my_id: str, config: "DiscordConfig", my_role_ids=()) -> tuple[bool, str]:
     """메시지를 처리할지 (여부, 사유)로 반환한다.
 
     사유는 로그에 남길 짧은 영어 코드다. 거부(reject_*)는 허용 목록에
@@ -180,7 +185,7 @@ def should_handle(message: dict, *, my_id: str, config: "DiscordConfig") -> tupl
 
     if is_bot:
         # 봇끼리는 명시 멘션 + 허용 목록에 있을 때만 응답해 에코 루프를 막는다
-        if not is_mentioned(message, my_id):
+        if not is_mentioned(message, my_id, my_role_ids):
             return False, "skip_bot_no_mention"
         if author_id not in config.allowed_bot_ids:
             return False, "reject_bot_not_allowed"
@@ -196,20 +201,38 @@ def should_handle(message: dict, *, my_id: str, config: "DiscordConfig") -> tupl
 
     if is_dm:
         return True, "dm"
-    if is_mentioned(message, my_id):
+    if is_mentioned(message, my_id, my_role_ids):
         return True, "mention"
     if is_reply_to_me(message, my_id):
         return True, "reply"
     if config.respond_to_all_channel_messages and not is_bot:
         return True, "channel_all"
+    if config.contextual_participation and not is_bot:
+        # 다른 사람·봇을 멘션한 글은 그쪽에게 한 말이므로 끼어들지 않는다.
+        others = [
+            str(m.get("id") or "")
+            for m in (message.get("mentions") or [])
+            if str(m.get("id") or "") not in ("", my_id, author_id)
+        ]
+        other_roles = [
+            str(r) for r in (message.get("mention_roles") or [])
+            if str(r) not in {str(x) for x in (my_role_ids or ())}
+        ]
+        if others or other_roles:
+            return False, "skip_addressed_to_other"
+        # 멘션 없는 글은 맥락 판단 후보로 넘긴다. 실제 참여 여부는
+        # handle_message에서 최근 대화 맥락을 보고 결정한다.
+        return True, "contextual"
     return False, "skip_not_addressed"
 
 
-def strip_my_mentions(content: str, my_id: str) -> str:
+def strip_my_mentions(content: str, my_id: str, my_role_ids=()) -> str:
     """본문에서 나를 향한 멘션 표기를 지운다."""
     if not my_id:
         return (content or "").strip()
     text = (content or "").replace(f"<@!{my_id}>", " ").replace(f"<@{my_id}>", " ")
+    for role_id in my_role_ids or ():
+        text = text.replace(f"<@&{role_id}>", " ")
     return re.sub(r"[ \t]{2,}", " ", text).strip()
 
 
@@ -228,9 +251,9 @@ def attachment_lines(message: dict) -> list[str]:
     return lines
 
 
-def build_prompt(message: dict, *, my_id: str) -> str:
+def build_prompt(message: dict, *, my_id: str, my_role_ids=(), attachment_root: str = "") -> str:
     """발신자·답글 맥락·본문·첨부 정보를 합쳐 에이전트 프롬프트를 만든다."""
-    text = strip_my_mentions(str(message.get("content") or ""), my_id)
+    text = strip_my_mentions(str(message.get("content") or ""), my_id, my_role_ids)
     author = message.get("author") or {}
     username = re.sub(r"[\r\n\[\]]", " ", str(author.get("username") or ""))[:50]
     header = []
@@ -240,9 +263,14 @@ def build_prompt(message: dict, *, my_id: str) -> str:
     if referenced:
         ref_author = referenced.get("author") or {}
         ref_name = re.sub(r"[\r\n\[\]]", " ", str(ref_author.get("username") or ""))[:50]
-        ref_text = strip_my_mentions(str(referenced.get("content") or ""), my_id)[:500]
+        ref_text = strip_my_mentions(str(referenced.get("content") or ""), my_id, my_role_ids)[:500]
         if ref_text:
             header.append(f"[replying to {ref_name}: {ref_text}]")
+    if attachment_root:
+        header.append(
+            "[To send a file in Discord, save it under "
+            f"{attachment_root} and include [[attach: filename]] in your reply.]"
+        )
     lines = attachment_lines(message)
     parts = header + ([text] if text else []) + lines
     return "\n".join(parts).strip()
@@ -305,16 +333,68 @@ class DiscordConfig:
         self.respond_to_all_channel_messages = bool(
             raw.get("respond_to_all_channel_messages", False)
         )
+        # 기본값 False: 멘션·답글·DM에만 반응한다. True면 멘션 없는
+        # 채널 글도 맥락상 참여할 말인지 판단해 참여한다.
+        self.contextual_participation = bool(
+            raw.get("contextual_participation", False)
+        )
+        # 맥락 판단 파라미터. 전부 config.json에서 바꿀 수 있다.
+        # 숫자면 최근 N개, "all"이면 채널 전체 기록을 읽고 판단한다(None).
+        recent_raw = raw.get("contextual_recent_messages", 10)
+        if isinstance(recent_raw, str) and recent_raw.strip().lower() == "all":
+            self.contextual_recent_messages = None
+        else:
+            try:
+                self.contextual_recent_messages = max(1, int(recent_raw or 10))
+            except (TypeError, ValueError):
+                self.contextual_recent_messages = 10
+        try:
+            self.contextual_history_chars = max(
+                1, int(raw.get("contextual_history_chars") or 300)
+            )
+        except (TypeError, ValueError):
+            self.contextual_history_chars = 300
+        try:
+            self.contextual_message_chars = max(
+                1, int(raw.get("contextual_message_chars") or 500)
+            )
+        except (TypeError, ValueError):
+            self.contextual_message_chars = 500
+        # 비어 있으면 코드의 기본 판단 기준을 쓴다.
+        self.contextual_judge_criteria = str(
+            raw.get("contextual_judge_criteria") or ""
+        ).strip()
+        try:
+            self.catchup_hours = max(0.0, float(raw.get("catchup_hours", 24)))
+        except (TypeError, ValueError):
+            self.catchup_hours = 24.0
         self.attachment_root = str(raw.get("attachment_root") or "").strip()
         try:
             self.max_attachment_bytes = int(raw.get("max_attachment_bytes") or 10 * 1024 * 1024)
         except (TypeError, ValueError):
             self.max_attachment_bytes = 10 * 1024 * 1024
+        # 릴레이가 다른 에이전트 요청으로 바쁘면(429) 오류로 끝내지 않고
+        # 큐처럼 기다렸다가 다시 시도한다.
+        try:
+            self.relay_queue_max_wait_seconds = max(
+                0, int(raw.get("relay_queue_max_wait_seconds") or 600)
+            )
+        except (TypeError, ValueError):
+            self.relay_queue_max_wait_seconds = 600
+        try:
+            self.relay_queue_poll_seconds = max(
+                1, int(raw.get("relay_queue_poll_seconds") or 5)
+            )
+        except (TypeError, ValueError):
+            self.relay_queue_poll_seconds = 5
+        self.state_dir = str(raw.get("state_dir") or "").strip()
         self.profiles: dict = raw.get("profiles") or {}
 
     @property
     def intents(self) -> int:
-        return gateway_intents(self.respond_to_all_channel_messages)
+        return gateway_intents(
+            self.respond_to_all_channel_messages or self.contextual_participation
+        )
 
 
 def validate_config(raw: dict) -> tuple[list[str], list[str]]:
@@ -356,9 +436,11 @@ def validate_config(raw: dict) -> tuple[list[str], list[str]]:
         warnings.append(
             "allowed_guild_ids is empty: guild messages will be rejected, DM still works"
         )
-    if raw.get("respond_to_all_channel_messages"):
+    if raw.get("respond_to_all_channel_messages") or raw.get(
+        "contextual_participation"
+    ):
         warnings.append(
-            "respond_to_all_channel_messages is on: enable MESSAGE_CONTENT "
+            "channel content reading is on: enable MESSAGE_CONTENT "
             "in the Developer Portal for every bot, or the gateway closes with 4014"
         )
     if not str(raw.get("relay_url") or "").strip():
@@ -500,6 +582,22 @@ class DiscordRestClient:
             return min(60.0, max(0.0, float(headers.get("Retry-After"))))
         except (TypeError, ValueError, AttributeError):
             return 1.0
+
+    def get_my_roles(self, guild_id: str, my_id: str) -> list[str]:
+        """이 서버에서 내 봇 계정이 가진 역할 ID 목록을 가져온다."""
+        _, data = self.request("GET", f"/guilds/{guild_id}/members/{my_id}")
+        return [str(role_id) for role_id in (data.get("roles") or [])]
+
+    def get_guild_channels(self, guild_id: str) -> list[dict]:
+        _, data = self.request("GET", f"/guilds/{guild_id}/channels")
+        return data if isinstance(data, list) else []
+
+    def get_channel_messages(
+        self, channel_id: str, limit: int = 50, after: str | None = None
+    ) -> list[dict]:
+        query = f"limit={limit}" + (f"&after={after}" if after else "")
+        _, data = self.request("GET", f"/channels/{channel_id}/messages?{query}")
+        return data if isinstance(data, list) else []
 
     def get_gateway_bot(self) -> dict:
         _, data = self.request("GET", "/gateway/bot")
@@ -793,6 +891,7 @@ class DiscordProfileBridge:
         rest: DiscordRestClient | None = None,
         relay: RelayClient | None = None,
         sleep=time.sleep,
+        state_path: str | Path | None = None,
     ):
         self.profile_name = profile_name
         self.default_model = str(profile_cfg["default_model"])
@@ -813,8 +912,53 @@ class DiscordProfileBridge:
         self._seen_message_ids: dict[str, None] = {}
         self._queue: queue.Queue[dict] = queue.Queue(maxsize=100)
         self._bot_chain: dict[str, int] = {}
+        self._my_roles: dict[str, set[str]] = {}
+        # 채널별 마지막 확인 메시지 ID. 오프라인 동안 온 대화를
+        # 온라인이 됐을 때 이 지점부터 이어서 파악하기 위한 워터마크다.
+        self._state_path = Path(state_path) if state_path else None
+        self._watermarks: dict[str, str] = self._load_state()
+        self._recent: dict[str, list[dict]] = {}
         self._conn: WebSocketConnection | None = None
         self._stop = threading.Event()
+
+    def _load_state(self) -> dict[str, str]:
+        if not self._state_path or not self._state_path.is_file():
+            return {}
+        try:
+            data = json.loads(self._state_path.read_text(encoding="utf-8"))
+            return {
+                str(channel): str(message_id)
+                for channel, message_id in (data.get("watermarks") or {}).items()
+                if str(message_id).isdigit()
+            }
+        except (OSError, ValueError, AttributeError) as exc:
+            log_line(
+                f"[{self.profile_name}] state load failed {type(exc).__name__}: {exc}",
+                stream=sys.stderr,
+            )
+            return {}
+
+    def _advance_watermark(self, channel_id: str, message_id: str) -> None:
+        if not channel_id or not message_id.isdigit():
+            return
+        current = self._watermarks.get(channel_id, "0")
+        if int(message_id) <= int(current):
+            return
+        self._watermarks[channel_id] = message_id
+        if not self._state_path:
+            return
+        try:
+            tmp = self._state_path.with_suffix(".tmp")
+            tmp.write_text(
+                json.dumps({"watermarks": self._watermarks}, ensure_ascii=False),
+                encoding="utf-8",
+            )
+            tmp.replace(self._state_path)
+        except OSError as exc:
+            log_line(
+                f"[{self.profile_name}] state save failed {type(exc).__name__}: {exc}",
+                stream=sys.stderr,
+            )
 
     def stop(self) -> None:
         """연결을 닫아 Gateway 루프를 깨우고 종료한다."""
@@ -827,6 +971,13 @@ class DiscordProfileBridge:
         author = message.get("author") or {}
         if not author.get("bot") and not message.get("webhook_id"):
             self._bot_chain.pop(str(message.get("channel_id") or ""), None)
+        channel_id = str(message.get("channel_id") or "")
+        if channel_id and message.get("content"):
+            recent = self._recent.setdefault(channel_id, [])
+            recent.append(message)
+            limit = self.config.contextual_recent_messages
+            if limit is not None:
+                del recent[:-limit]
 
     def _enqueue(self, message: dict) -> None:
         """중복을 거르고 상한 있는 큐에 넣는다. 가득 차면 버리고 로그를 남긴다."""
@@ -841,6 +992,115 @@ class DiscordProfileBridge:
                 f"[{self.profile_name}] queue full, dropping msg={message_id}",
                 stream=sys.stderr,
             )
+
+    def _relay_call_queued(self, model: str, prompt: str) -> str:
+        """릴레이가 바쁘면(429) 기다렸다가 다시 시도한다."""
+        waited = 0
+        while True:
+            try:
+                return self.relay.call(model, prompt)
+            except Exception as exc:
+                busy = getattr(exc, "code", None) == 429 or "429" in str(exc)
+                if not busy or waited >= self.config.relay_queue_max_wait_seconds:
+                    raise
+                log_line(
+                    f"[{self.profile_name}] relay busy, queued "
+                    f"waited={waited}s"
+                )
+                self._sleep(self.config.relay_queue_poll_seconds)
+                waited += self.config.relay_queue_poll_seconds
+
+    def _should_join_contextually(self, message: dict) -> bool:
+        """멘션 없는 글에 맥락상 참여할지 판단한다.
+
+        내 이름이 글에 있으면 바로 참여하고, 아니면 최근 대화 맥락을
+        에이전트에게 보여 주고 참여 여부만 YES/NO로 묻는다.
+        """
+        content = str(message.get("content") or "")
+        names = {self.profile_name.lower(), self.my_username.lower()}
+        lowered = content.lower()
+        if any(name and name in lowered for name in names):
+            return True
+        # 다른 에이전트 이름을 부른 글이면 그쪽 차례다.
+        other_names = {
+            str(name).lower()
+            for name in (self.config.profiles or {})
+            if str(name).lower() not in names
+        }
+        if any(name and name in lowered for name in other_names):
+            return False
+        channel_id = str(message.get("channel_id") or "")
+        if len(self._recent.get(channel_id, [])) < 2 and channel_id:
+            try:
+                for item in reversed(
+                    self.rest.get_channel_messages(
+                        channel_id, limit=self.config.contextual_recent_messages
+                    )
+                ):
+                    seeded = dict(item)
+                    seeded.setdefault("channel_id", channel_id)
+                    self._note_message(seeded)
+            except Exception:
+                pass
+        history = []
+        history_limit = max(0, self.config.contextual_recent_messages - 1)
+        recent_items = self._recent.get(channel_id, [])
+        for item in recent_items[-history_limit:] if history_limit else []:
+            if str(item.get("id") or "") == str(message.get("id") or ""):
+                continue
+            author = (item.get("author") or {}).get("username") or "?"
+            history.append(
+                f"{author}: "
+                f"{str(item.get('content') or '')[: self.config.contextual_history_chars]}"
+            )
+        author = (message.get("author") or {}).get("username") or "?"
+        criteria = self.config.contextual_judge_criteria or (
+            "Join if the latest message is addressed to the agent, asks a "
+            "question nobody else is named to answer, continues a topic the "
+            "agent was part of, or clearly needs the agent's input. "
+            "When unsure and the latest message is a question, join. "
+            "Do not join statements that are clearly casual chat between "
+            "humans with no question for the agent."
+        )
+        judge_prompt = (
+            "You are deciding whether an AI agent named "
+            f"{self.profile_name} should join a group chat conversation. "
+            f"{criteria} "
+            "Reply with exactly YES or NO.\n\n"
+            "Recent conversation:\n" + "\n".join(history or ["(none)"]) +
+            f"\n\nLatest message:\n{author}: "
+            f"{content[: self.config.contextual_message_chars]}"
+        )
+        try:
+            verdict = self._relay_call_queued(self.default_model, judge_prompt)
+        except Exception as exc:
+            log_line(
+                f"[{self.profile_name}] contextual judge error "
+                f"{type(exc).__name__}: {exc}",
+                stream=sys.stderr,
+            )
+            return False
+        log_line(
+            f"[{self.profile_name}] contextual verdict={verdict.strip()[:80]!r}"
+        )
+        return "YES" in verdict.strip().upper()[:20]
+
+    def _role_ids_for(self, message: dict) -> set[str]:
+        """역할 멘션이 있을 때만 내 역할 목록을 가져와 서버별로 캐시한다."""
+        guild_id = str(message.get("guild_id") or "")
+        if not guild_id or not message.get("mention_roles") or not self.my_id:
+            return set()
+        if guild_id not in self._my_roles:
+            try:
+                self._my_roles[guild_id] = set(self.rest.get_my_roles(guild_id, self.my_id))
+            except Exception as exc:  # 역할 조회 실패 시 사용자 멘션만으로 판정한다
+                log_line(
+                    f"[{self.profile_name}] role lookup failed guild={guild_id} "
+                    f"{type(exc).__name__}: {exc}",
+                    stream=sys.stderr,
+                )
+                return set()
+        return self._my_roles[guild_id]
 
     # -- 메시지 처리 -------------------------------------------------------
 
@@ -864,7 +1124,7 @@ class DiscordProfileBridge:
 
                 sent_at = datetime.fromisoformat(timestamp.replace("Z", "+00:00"))
                 age = (datetime.now(timezone.utc) - sent_at).total_seconds()
-                if age > 600:
+                if age > 600 and not message.get("_catchup"):
                     log_line(
                         f"[{self.profile_name}] skip stale msg={message_id} age={int(age)}s"
                     )
@@ -872,7 +1132,10 @@ class DiscordProfileBridge:
             except ValueError:
                 pass
         self._note_message(message)
-        handle, reason = should_handle(message, my_id=self.my_id, config=self.config)
+        my_role_ids = self._role_ids_for(message)
+        handle, reason = should_handle(
+            message, my_id=self.my_id, config=self.config, my_role_ids=my_role_ids
+        )
         if not handle:
             if reason.startswith("reject_"):
                 log_line(
@@ -893,7 +1156,15 @@ class DiscordProfileBridge:
                 return False
             self._bot_chain[channel_id] = chain + 1
 
-        prompt_text = build_prompt(message, my_id=self.my_id)
+        if reason == "contextual" and not self._should_join_contextually(message):
+            log_line(
+                f"[{self.profile_name}] contextual skip msg={message_id}"
+            )
+            return False
+        prompt_text = build_prompt(
+            message, my_id=self.my_id, my_role_ids=my_role_ids,
+            attachment_root=self.config.attachment_root,
+        )
         model, prompt = parse_prompt(
             prompt_text,
             default_model=self.default_model,
@@ -917,7 +1188,7 @@ class DiscordProfileBridge:
         )
         typing_thread.start()
         try:
-            reply_text = self.relay.call(model, prompt)
+            reply_text = self._relay_call_queued(model, prompt)
         except Exception as exc:  # Relay 실패는 채널에 짧게 알리고 로그에 남긴다
             log_line(
                 f"[{self.profile_name}] relay error msg={message_id} "
@@ -969,6 +1240,10 @@ class DiscordProfileBridge:
                 continue
             try:
                 self.handle_message(message)
+                self._advance_watermark(
+                    str(message.get("channel_id") or ""),
+                    str(message.get("id") or ""),
+                )
             except Exception as exc:
                 log_line(
                     f"[{self.profile_name}] worker error {type(exc).__name__}: {exc}",
@@ -1128,6 +1403,18 @@ class DiscordProfileBridge:
                         f"[{self.profile_name}] ready user={self.my_username} "
                         f"id={self.my_id} guilds={len(data.get('guilds') or [])}"
                     )
+                    if self.config.catchup_hours > 0:
+                        guild_ids = [
+                            str(g.get("id") or "")
+                            for g in (data.get("guilds") or [])
+                            if str(g.get("id") or "") in self.config.allowed_guild_ids
+                        ]
+                        threading.Thread(
+                            target=self._catch_up,
+                            args=(guild_ids,),
+                            name=f"{self.profile_name}-catchup",
+                            daemon=True,
+                        ).start()
                 elif event == "RESUMED":
                     saw_ready = True
                     conn.set_timeout(None)
@@ -1140,6 +1427,102 @@ class DiscordProfileBridge:
             conn.close()
             if self._conn is conn:
                 self._conn = None
+
+    def _catch_up(self, guild_ids: list[str]) -> None:
+        """꺼져 있는 동안 온 멘션을 채널 기록에서 찾아 답한다.
+
+        Gateway는 실시간 이벤트만 주므로, 시작할 때 허용 서버의 텍스트
+        채널 최근 메시지를 읽어 아직 답하지 않은 멘션만 큐에 넣는다.
+        이미 답한 메시지는 내 답글 참조로 가려낸다.
+        """
+        from datetime import datetime, timezone
+
+        queued = 0
+        for guild_id in guild_ids:
+            try:
+                channels = self.rest.get_guild_channels(guild_id)
+            except Exception as exc:
+                log_line(
+                    f"[{self.profile_name}] catchup channel lookup failed "
+                    f"guild={guild_id} {type(exc).__name__}: {exc}",
+                    stream=sys.stderr,
+                )
+                continue
+            for channel in channels:
+                if channel.get("type") not in (0, 5):  # 텍스트·공지 채널만
+                    continue
+                channel_id = str(channel.get("id") or "")
+                if (
+                    self.config.allowed_channel_ids
+                    and channel_id not in self.config.allowed_channel_ids
+                ):
+                    continue
+                watermark = self._watermarks.get(channel_id)
+                try:
+                    if watermark:
+                        messages = []
+                        after = watermark
+                        while True:
+                            batch = self.rest.get_channel_messages(
+                                channel_id, limit=100, after=after
+                            )
+                            if not batch:
+                                break
+                            # after 조회는 오래된 순이 아닐 수 있어 ID로 정렬한다
+                            batch.sort(key=lambda m: int(m.get("id") or 0))
+                            messages.extend(batch)
+                            after = str(batch[-1].get("id") or after)
+                            if len(batch) < 100:
+                                break
+                    else:
+                        messages = self.rest.get_channel_messages(channel_id, limit=50)
+                except Exception as exc:
+                    log_line(
+                        f"[{self.profile_name}] catchup message lookup failed "
+                        f"channel={channel_id} {type(exc).__name__}: {exc}",
+                        stream=sys.stderr,
+                    )
+                    continue
+                answered = {
+                    str((m.get("message_reference") or {}).get("message_id") or "")
+                    for m in messages
+                    if str((m.get("author") or {}).get("id") or "") == self.my_id
+                }
+                for message in reversed(messages):  # 오래된 것부터 답한다
+                    # 맥락 판단용 최근 대화 버퍼를 기록으로 채운다
+                    seeded = dict(message)
+                    seeded.setdefault("channel_id", channel_id)
+                    self._note_message(seeded)
+                    message_id = str(message.get("id") or "")
+                    if not message_id or message_id in answered:
+                        continue
+                    if message_id in self._seen_message_ids:
+                        continue
+                    timestamp = str(message.get("timestamp") or "")
+                    try:
+                        sent_at = datetime.fromisoformat(
+                            timestamp.replace("Z", "+00:00")
+                        )
+                        age = (datetime.now(timezone.utc) - sent_at).total_seconds()
+                    except ValueError:
+                        continue
+                    if not watermark and age > self.config.catchup_hours * 3600:
+                        continue
+                    message = dict(message)
+                    message.setdefault("guild_id", guild_id)
+                    handle, _reason = should_handle(
+                        message,
+                        my_id=self.my_id,
+                        config=self.config,
+                        my_role_ids=self._role_ids_for(message),
+                    )
+                    if not handle:
+                        continue
+                    message["_catchup"] = True
+                    self._enqueue(message)
+                    queued += 1
+        if queued:
+            log_line(f"[{self.profile_name}] catchup queued {queued} missed mention(s)")
 
     def _heartbeat_loop(self, conn, interval_ms, stop, ack_state) -> None:
         interval = max(interval_ms, 1000) / 1000.0
@@ -1195,6 +1578,11 @@ def load_bridges(
                     config=config,
                     discord_token=token,
                     relay_token=relay_token,
+                    state_path=(
+                        Path(config.state_dir) / f"state-{name}.json"
+                        if config.state_dir
+                        else None
+                    ),
                 ),
             )
         )
@@ -1271,6 +1659,8 @@ def main(argv: list[str] | None = None) -> int:
         return check_config(args.config)
 
     config = load_config(args.config)
+    if not config.state_dir:
+        config.state_dir = str(Path(args.config).resolve().parent)
     relay_token = relay_token_from_config(config.raw)
     bridges, skipped = load_bridges(config, relay_token, args.profile)
     if skipped:

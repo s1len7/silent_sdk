@@ -108,5 +108,13 @@
       "allow_slash_model": false,
       "application_id": ""
     }
-  }
+  },
+  "catchup_hours": 24,
+  "contextual_participation": false,
+  "contextual_recent_messages": 10,
+  "contextual_history_chars": 300,
+  "contextual_message_chars": 500,
+  "contextual_judge_criteria": "",
+  "relay_queue_max_wait_seconds": 600,
+  "relay_queue_poll_seconds": 5
 }

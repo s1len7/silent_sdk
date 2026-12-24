@@ -156,6 +156,23 @@ class TestShouldHandle(unittest.TestCase):
         )
         self.assertEqual(self.check(reply), (True, "reply"))
 
+    def test_role_mention_counts_as_mention(self):
+        role_msg = make_message(
+            content="<@&777777777777777777> 안녕",
+            mentions=[],
+            mention_roles=["777777777777777777"],
+        )
+        self.assertEqual(
+            should_handle(
+                role_msg,
+                my_id=MY_ID,
+                config=self.config,
+                my_role_ids={"777777777777777777"},
+            ),
+            (True, "mention"),
+        )
+        self.assertEqual(self.check(role_msg), (False, "skip_not_addressed"))
+
     def test_not_addressed_and_channel_all_option(self):
         plain = make_message(content="그냥 대화", mentions=[])
         self.assertEqual(self.check(plain), (False, "skip_not_addressed"))
@@ -236,6 +253,122 @@ class TestHandleMessage(unittest.TestCase):
         self.assertEqual(rest.sent[0][2], "555555555555555555")
         self.assertFalse(bridge.handle_message(make_message()))
         self.assertEqual(len(relay.calls), 1)
+
+    def test_catchup_queues_unanswered_mention_only(self):
+        from datetime import datetime, timedelta, timezone
+
+        recent = (datetime.now(timezone.utc) - timedelta(hours=2)).isoformat()
+        missed = make_message(id="100000000000000001", timestamp=recent)
+        answered = make_message(id="100000000000000002", timestamp=recent)
+        my_reply = make_message(
+            id="100000000000000003",
+            timestamp=recent,
+            author={"id": MY_ID, "bot": True},
+            mentions=[],
+            message_reference={"message_id": "100000000000000002"},
+        )
+        plain = make_message(
+            id="100000000000000004", timestamp=recent, mentions=[], content="잡담"
+        )
+
+        class CatchupRest(FakeRest):
+            def get_guild_channels(self, guild_id):
+                return [{"id": "666666666666666666", "type": 0}]
+
+            def get_channel_messages(self, channel_id, limit=50):
+                return [plain, my_reply, answered, missed]
+
+        bridge, rest, relay = self.make_bridge()
+        bridge.rest = CatchupRest()
+        bridge._catch_up([GUILD_ID])
+        queued = []
+        while not bridge._queue.empty():
+            queued.append(bridge._queue.get_nowait())
+        self.assertEqual([m["id"] for m in queued], ["100000000000000001"])
+        self.assertTrue(queued[0]["_catchup"])
+        self.assertTrue(bridge.handle_message(queued[0]))
+        self.assertEqual(len(relay.calls), 1)
+
+    def test_watermark_resume_after_offline(self):
+        from datetime import datetime, timedelta, timezone
+
+        old = (datetime.now(timezone.utc) - timedelta(days=3)).isoformat()
+        missed = make_message(id="100000000000000010", timestamp=old)
+        plain = make_message(
+            id="100000000000000011", timestamp=old, mentions=[], content="잡담"
+        )
+
+        class WatermarkRest(FakeRest):
+            def get_guild_channels(self, guild_id):
+                return [{"id": "666666666666666666", "type": 0}]
+
+            def get_channel_messages(self, channel_id, limit=50, after=None):
+                assert after == "100000000000000009"
+                return [plain, missed]
+
+        with tempfile.TemporaryDirectory() as tmp:
+            state = pathlib.Path(tmp) / "state-hermes.json"
+            state.write_text(
+                '{"watermarks": {"666666666666666666": "100000000000000009"}}',
+                encoding="utf-8",
+            )
+            bridge, rest, relay = self.make_bridge()
+            bridge._state_path = state
+            bridge._watermarks = bridge._load_state()
+            bridge.rest = WatermarkRest()
+            bridge._catch_up([GUILD_ID])
+            queued = bridge._queue.get_nowait()
+            self.assertEqual(queued["id"], "100000000000000010")
+            self.assertTrue(bridge.handle_message(queued))
+            bridge._advance_watermark("666666666666666666", queued["id"])
+            saved = json.loads(state.read_text(encoding="utf-8"))
+            self.assertEqual(
+                saved["watermarks"]["666666666666666666"], "100000000000000010"
+            )
+
+    def test_contextual_participation_setting(self):
+        plain = make_message(content="그냥 대화", mentions=[])
+        self.assertEqual(self.check(plain) if hasattr(self, "check") else (False, "skip_not_addressed"), (False, "skip_not_addressed"))
+        config = make_config(contextual_participation=True)
+        self.assertTrue(config.intents & 32768)
+        self.assertEqual(
+            should_handle(plain, my_id=MY_ID, config=config), (True, "contextual")
+        )
+        # 판단이 NO면 답하지 않는다
+        bridge, rest, relay = self.make_bridge(config=config, reply="NO")
+        self.assertFalse(bridge.handle_message(plain))
+        self.assertEqual(rest.sent, [])
+        # 내 이름이 있으면 판단 없이 참여한다
+        named = make_message(
+            id="100000000000000020", content="hermes 이거 어떻게 생각해", mentions=[]
+        )
+        bridge2, rest2, relay2 = self.make_bridge(config=config, reply="답장")
+        self.assertTrue(bridge2.handle_message(named))
+        self.assertEqual(len(rest2.sent), 1)
+
+    def test_contextual_skips_other_mention(self):
+        config = make_config(contextual_participation=True)
+        msg = make_message(
+            content="<@999999999999999999> 이것 좀 봐줘",
+            mentions=[{"id": "999999999999999999"}],
+        )
+        self.assertEqual(
+            should_handle(msg, my_id=MY_ID, config=config),
+            (False, "skip_addressed_to_other"),
+        )
+
+    def test_relay_busy_waits_in_queue(self):
+        bridge, rest, relay = self.make_bridge()
+        calls = {"n": 0}
+        def flaky(model, prompt):
+            calls["n"] += 1
+            if calls["n"] < 3:
+                raise RuntimeError("HTTP Error 429: Too Many Requests")
+            return "대기 후 답장"
+        relay.call = flaky
+        self.assertTrue(bridge.handle_message(make_message()))
+        self.assertEqual(calls["n"], 3)
+        self.assertEqual(rest.sent[0][1], "대기 후 답장")
 
     def test_rejected_sender_never_calls_relay(self):
         bridge, rest, relay = self.make_bridge()

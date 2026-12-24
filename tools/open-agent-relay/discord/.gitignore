@@ -1,3 +1,5 @@
 config.json
 *.log
 *.log.1
+state-*.json
+attachments/
