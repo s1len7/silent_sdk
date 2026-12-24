@@ -14,7 +14,7 @@
 - 제어는 저장소를 받은 PC에서 ssh(키 인증)로 NAS에 접속해 실행할 것
   - 비밀번호를 묻는 대화형 입력 없이 실행되게 할 것 (ssh `BatchMode=yes`)
 - 프로젝트의 생성·수정·빌드·시작·중지·삭제는 `docker compose`가 아니라 Container Manager가 쓰는 DSM API(`SYNO.Docker.Project`)로 할 것
-  - 도우미 스크립트 [scripts/synoproj.py](../../../devices/ds218plus/scripts/synoproj.py)를 쓸 것 (예: `ssh silent-nas.local 'python3 - list' < scripts/synoproj.py`)
+  - 도우미 스크립트 [scripts/synoproj.py](scripts/synoproj.py)를 쓸 것 (예: `ssh silent-nas.local 'python3 - list' < scripts/synoproj.py`)
   - 호출: `sudo /usr/syno/bin/synowebapi --exec api=SYNO.Docker.Project method=<동작> version=1 <인자>=<JSON 값>`
     - 인자 값은 JSON으로 넣음 (문자열도 따옴표 포함, 예: `id='"<프로젝트 ID>"'`)
     - 결과는 출력 마지막의 JSON(`success`, `error.code`, `data`)으로 판단할 것 (`*_stream` 동작은 진행 로그 뒤에 JSON이 옴)
@@ -45,10 +45,10 @@
     - 예외: DSM이 쓰는 포트(22, 80, 443, 5000, 5001)는 쓰지 않음, host 네트워크 서비스는 기본 포트를 그대로 씀, 공유기 포트포워딩이나 외부 기기가 가리키는 포트(nginx-proxy-manager 8080·8181·4443, vector 1514/udp·8899)는 바꾸지 않음
   - 비밀번호·토큰은 compose에 직접 쓰지 말고 프로젝트 폴더의 `.env`에 두고 `${변수}`로 읽을 것 (저장소에는 값이 빈 `.env.example`만 둠)
 - 프로젝트를 추가·삭제하거나 포트를 바꾸면 아래도 함께 고칠 것
-  - Homepage 상태판: [projects/homepage/app/config/services.yaml](../../../devices/ds218plus/projects/homepage/app/config/services.yaml) (NAS에 복사한 뒤 homepage 프로젝트를 `restart`해야 처음 그려지는 화면까지 바뀜)
+  - Homepage 상태판: [projects/homepage/app/config/services.yaml](projects/homepage/app/config/services.yaml) (NAS에 복사한 뒤 homepage 프로젝트를 `restart`해야 처음 그려지는 화면까지 바뀜)
   - README의 프로젝트 목록 표
-- 이미지 새 버전 확인은 WUD 프로젝트([projects/wud](../../../devices/ds218plus/projects/wud/compose.yaml))로 함
-  - 자동 업데이트는 허용 목록에 든 프로젝트만 [auto-update.py](../../../devices/ds218plus/scripts/auto-update.py)가 함 (DSM 작업 스케줄러 `container auto update`, 매일 05:10, NAS 배포 위치 `/volume1/docker/auto-update/`). 허용 목록 밖 프로젝트와 멈춘 프로젝트는 건드리지 않음
+- 이미지 새 버전 확인은 WUD 프로젝트([projects/wud](projects/wud/compose.yaml))로 함
+  - 자동 업데이트는 허용 목록에 든 프로젝트만 [auto-update.py](scripts/auto-update.py)가 함 (DSM 작업 스케줄러 `container auto update`, 매일 05:10, NAS 배포 위치 `/volume1/docker/auto-update/`). 허용 목록 밖 프로젝트와 멈춘 프로젝트는 건드리지 않음
   - 메이저 버전이 바뀌는 업데이트(예: postgres 16 → 18)는 데이터 마이그레이션이 필요하므로 그대로 올리지 말 것. 버전이 고정된 태그(authentik, forgejo 등)는 허용 목록에 넣지 않음
 - Home Assistant 설정을 고칠 때
   - 먼저 저장소 스킬 `.agents/skills/home-assistant/SKILL.md`와 서드파티 스킬 `home-assistant-best-practices`를 읽을 것
