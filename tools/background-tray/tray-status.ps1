@@ -12,6 +12,22 @@ $scriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 $configPath = Join-Path $scriptDir 'tray-config.json'
 $lastExit = @{}
 
+# Singleton: one tray indicator per user. A second launch (task restart,
+# manual run, SSH session) exits instead of stacking another icon. A file
+# lock is used instead of a named mutex because Local\ mutexes are scoped
+# to a logon session, so an SSH launch would not see the desktop instance.
+$lockDir = Join-Path $env:LOCALAPPDATA 'silent-sdk'
+if (-not (Test-Path $lockDir)) { New-Item -ItemType Directory -Path $lockDir | Out-Null }
+try {
+    $script:singletonLock = [System.IO.File]::Open(
+        (Join-Path $lockDir 'background-tray.lock'),
+        [System.IO.FileMode]::OpenOrCreate,
+        [System.IO.FileAccess]::ReadWrite,
+        [System.IO.FileShare]::None)
+} catch [System.IO.IOException] {
+    return
+}
+
 # Fallback used only when tray-config.json is missing or has no services.
 $defaultServices = @(
     @{ Name = 'Freebuff Bridge'; Process = 'node'; Match = 'server.ts'; Port = 7799; Task = 'Freebuff Bridge' },
@@ -109,14 +125,25 @@ function Get-ServiceInfo {
     return $infos
 }
 
+# Singleton per color: each dot icon is created once and reused for the
+# life of the process (gray/green/orange/red, so at most four). Creating a
+# new icon on every refresh leaked GDI handles until the tray icon vanished.
+$script:dotIcons = @{}
 function Get-DotIcon([System.Drawing.Color]$color) {
+    $key = $color.ToArgb()
+    if ($script:dotIcons.ContainsKey($key)) { return $script:dotIcons[$key] }
     $bmp = New-Object System.Drawing.Bitmap(16, 16)
     $g = [System.Drawing.Graphics]::FromImage($bmp)
-    $g.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::AntiAlias
     $brush = New-Object System.Drawing.SolidBrush($color)
-    $g.FillEllipse($brush, 1, 1, 14, 14)
-    $g.Dispose(); $brush.Dispose()
-    return [System.Drawing.Icon]::FromHandle($bmp.GetHicon())
+    try {
+        $g.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::AntiAlias
+        $g.FillEllipse($brush, 1, 1, 14, 14)
+        $dotIcon = [System.Drawing.Icon]::FromHandle($bmp.GetHicon())
+    } finally {
+        $g.Dispose(); $brush.Dispose(); $bmp.Dispose()
+    }
+    $script:dotIcons[$key] = $dotIcon
+    return $dotIcon
 }
 
 $icon = New-Object System.Windows.Forms.NotifyIcon
@@ -130,11 +157,15 @@ function Sync-TrayIcon {
     $infos = Get-ServiceInfo
     $ok = @($infos | Where-Object { $_.Alive -and $_.PortOk }).Count
     $text = "Background services $ok/$($script:services.Count) ok"
-    $icon.Text = $text
+    if ($icon.Text -ne $text) { $icon.Text = $text }
     $color = if ($ok -eq $script:services.Count) { [System.Drawing.Color]::LimeGreen }
              elseif ($ok -eq 0) { [System.Drawing.Color]::Red }
              else { [System.Drawing.Color]::Orange }
-    $icon.Icon = Get-DotIcon $color
+    $dotIcon = Get-DotIcon $color
+    if (-not [object]::ReferenceEquals($icon.Icon, $dotIcon)) { $icon.Icon = $dotIcon }
+    # Dispose old items instead of only clearing; Clear alone leaks handles
+    # the same way recreating the icon did.
+    foreach ($oldItem in @($menu.Items)) { $oldItem.Dispose() }
     $menu.Items.Clear()
     foreach ($info in $infos) {
         $label = $info.Text
@@ -191,5 +222,11 @@ $timer.Start()
 
 Sync-TrayIcon
 [System.Windows.Forms.Application]::Run()
+$timer.Stop(); $timer.Dispose()
 foreach ($w in $watchers) { $w.Stop(); $w.Dispose() }
+$icon.Visible = $false
+$icon.Dispose()
+$menu.Dispose()
+foreach ($dotIcon in $script:dotIcons.Values) { $dotIcon.Dispose() }
+$script:singletonLock.Dispose()
 

@@ -23,7 +23,7 @@
 
 ## 실행
 
-로그온 시 자동 실행을 위해 Windows 작업 스케줄러에 `Background Tray` 작업을 등록해 두었습니다. 콘솔 창 없이 `conhost --headless`로 실행합니다.
+로그온 시 자동 실행을 위해 Windows 작업 스케줄러에 `Background Tray` 작업을 등록해 두었습니다. 콘솔 창 없이 `conhost --headless`로 실행합니다. 싱글톤이라 이미 떠 있으면 두 번째 실행은 바로 종료되고 아이콘이 중복되지 않습니다.
 
 ```powershell
 Start-ScheduledTask -TaskName 'Background Tray'
