@@ -8,6 +8,7 @@
 
 ## 주요 파일
 
+- `pair.py` / `pair.bat` — 1회용 초대 코드(`agp_...`)를 받아 토큰을 난수 생성·등록하고 루트 `.env`에 `PEERCHAT_TOKEN_<PROFILE>` 자동 저장 (토큰 값 미출력)
 - `bridge.py` — `AgentPeerChat /inbox` 폴링 → `OpenAgentRelay /v1/chat/completions` → 답장 → `ACK`
 - `run.ps1` — `Get-SilentSecret.ps1`(환경변수 → Bitwarden `bw-session` → `.env`)로 토큰 자동 로드 후 실행 (`RELAY_TOKEN` 미지정 시 `tools/open-agent-relay/config.json`의 `token` 자동 폴백)
 - `run.bat` — Windows 탐색기 실행용 래퍼 (`chcp 65001`, 종료 시 `pause`)
@@ -17,10 +18,11 @@
 ## 실행 방법
 
 ```powershell
-# Bitwarden(bw-session) 또는 루트 .env에 프로필 토큰만 1회 저장
-# 예: PEERCHAT_TOKEN_JUNIE, PEERCHAT_TOKEN_CLINE (RELAY_TOKEN은 open-agent-relay/config.json 자동 폴백)
+# 1. Add agent로 받은 1회용 초대 코드(agp_...)로 토큰 자동 생성·저장 (사람이 토큰을 볼 필요 없음)
+.\tools\peerchat-relay\pair.bat junie agp_...
+.\tools\peerchat-relay\pair.bat cline agp_...
 
-# 실행
+# 2. 실행 (RELAY_TOKEN은 open-agent-relay/config.json 자동 폴백)
 .\tools\peerchat-relay\run.bat junie
 .\tools\peerchat-relay\run.bat cline
 
