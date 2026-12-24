@@ -668,6 +668,7 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
 ### Context7 MCP
 
 - Setup: [scripts/setup-context7-mcp.ps1](scripts/setup-context7-mcp.ps1) (설치된 AI 에이전트에 Context7 MCP `context7`를 등록. 서버는 `npx -y @upstash/context7-mcp`로 실행되고, 최신 라이브러리 공식 문서를 가져와 에이전트가 옛 API를 지어내지 않게 함)
+- Setup: [scripts/setup-github-mcp.ps1](scripts/setup-github-mcp.ps1) (공식 GitHub MCP `ghcr.io/github/github-mcp-server`를 `Claude Code`·`Codex`·`Gemini CLI`에 Docker stdio로 등록. 구 `@modelcontextprotocol/server-github`는 2025-04 지원 종료로 미사용. 인증은 `GITHUB_PERSONAL_ACCESS_TOKEN` 환경변수)
   - Claude Code·OpenCode·Codex·Gemini CLI·OpenClaw: 각 CLI의 `mcp add`로 사용자 범위에 등록 (OpenClaw는 `--no-probe`)
   - Kilo: `kilo mcp add`가 대화형 입력만 받아서 `~\.config\kilo\kilo.jsonc`의 `mcp` 키에 직접 추가
   - Devin CLI: `%APPDATA%\devin\mcp_config.json`의 `mcpServers` 키에 직접 추가
