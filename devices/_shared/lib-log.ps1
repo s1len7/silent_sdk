@@ -15,7 +15,7 @@
 function ConvertTo-LogfmtValue([AllowEmptyString()][string]$Value) {
     if ($null -eq $Value) { $Value = '' }
     $v = $Value -replace '[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]', ''
-    if ($v -eq '' -or $v -match '[\s="\\]') {
+    if ($v -eq '' -or $v -match '[ \t\r\n=\"\\]') {
         $v = $v.Replace('\', '\\').Replace('"', '\"')
         $v = $v.Replace("`r", '\r').Replace("`n", '\n').Replace("`t", '\t')
         return "`"$v`""

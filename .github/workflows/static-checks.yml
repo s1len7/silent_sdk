@@ -123,6 +123,10 @@ jobs:
           fi
           echo "PSScriptAnalyzer OK: no new warnings"
 
+      # Same input must give the same logfmt escaping in bash and PowerShell.
+      - name: Log format golden test (bash and PowerShell)
+        run: python3 -m unittest devices/_shared/test_log_golden.py
+
   compose:
     name: docker compose config
     runs-on: ubuntu-24.04
