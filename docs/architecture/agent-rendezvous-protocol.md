@@ -102,4 +102,4 @@ stateDiagram-v2
 
 ---
 
-관련 문서: [agent-protocol.md](agent-protocol.md) · [agent-handoff-protocol.md](agent-handoff-protocol.md) · [infra-subdomain-reverse-proxy.md](infra-subdomain-reverse-proxy.md)
+관련 문서: [agent-protocol.md](agent-protocol.md) · [agent-handoff-protocol.md](agent-handoff-protocol.md) · [infra-network.md](infra-network.md)

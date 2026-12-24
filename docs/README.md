@@ -27,7 +27,7 @@ flowchart LR
 | `pickle-*` | `Pickle` 전용 제약·폴링 | `pickle-constraints.md`, `pickle-slack-polling.md` |
 | `muse-*` | `Muse` 전용 스케줄러·운용 | `muse-current-scheduler.md` |
 | `setup-*` | 장비 셋업·로그 수집·포맷 | `setup-log-reporting.md`, `setup-log-format.md` |
-| `infra-*` | 네트워크·DDNS 등 기반 인프라 | `infra-ddns.md` |
+| `infra-*` | 네트워크·DDNS·역방향 프록시 등 기반 인프라 | `infra-network.md` |
 
 ## 1. 공통 에이전트 (`agent-*`)
 
@@ -58,8 +58,7 @@ flowchart LR
 
 - [setup-log-reporting.md](architecture/setup-log-reporting.md) — 셋업 실패 로그 자동 수집·전송 설계
 - [setup-log-format.md](architecture/setup-log-format.md) — 로그 공통화 설계 초안 (logfmt 원본 + 사람용 변환 표시)
-- [infra-ddns.md](architecture/infra-ddns.md) — DDNS 역할 분담 및 관리 구조
-- [infra-subdomain-reverse-proxy.md](architecture/infra-subdomain-reverse-proxy.md) — Synology DSM 서브도메인 역방향 프록시·SSL 인증서 설정 절차
+- [infra-network.md](architecture/infra-network.md) — DDNS 역할 분담·관리 구조 및 Synology DSM 서브도메인 역방향 프록시·SSL 인증서 설정 절차
 
 ## 4. 가이드·템플릿 (`docs/guides/`)
 

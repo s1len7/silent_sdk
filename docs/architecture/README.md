@@ -40,8 +40,7 @@
 | 문서 | 한 줄 요약 |
 | --- | --- |
 | [agent-workspace-structure.md](agent-workspace-structure.md) | AI 에이전트 워크스페이스 3계층 문서 구조 |
-| [infra-ddns.md](infra-ddns.md) | DDNS 관리 구조 및 공개 저장소 분리 원칙 |
-| [infra-subdomain-reverse-proxy.md](infra-subdomain-reverse-proxy.md) | Synology DSM 서브도메인 역방향 프록시 생성 절차 |
+| [infra-network.md](infra-network.md) | DDNS 관리 구조 및 Synology DSM 서브도메인 역방향 프록시·SSL 설정 절차 |
 | [setup-log-format.md](setup-log-format.md) | 로그 공통화 설계 (`logfmt` 단일 원본 초안) |
 | [setup-log-reporting.md](setup-log-reporting.md) | 셋업 실패 로그 자동 전송 설계 |
 

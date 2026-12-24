@@ -144,7 +144,7 @@ flowchart LR
 
 ## 관련 문서
 
-- [infra-ddns.md](infra-ddns.md)
+- [infra-network.md](infra-network.md)
 
 ## 검토 반영 (2026-12-23 Pickle 검토)
 

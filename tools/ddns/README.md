@@ -7,4 +7,4 @@ DDNS 기록을 조회·관리하는 Node.js 스크립트와 단위 테스트를 
 - `manage-ddns.mjs` — DDNS 관리 스크립트
 - `manage-ddns.test.mjs` — 단위 테스트 (`node --test`)
 
-관련 문서: [docs/architecture/infra-ddns.md](../../docs/architecture/infra-ddns.md)
+관련 문서: [docs/architecture/infra-network.md](../../docs/architecture/infra-network.md)
