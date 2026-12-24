@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 import argparse
+from datetime import datetime
 import hashlib
 import json
 import os
@@ -21,6 +22,13 @@ import urllib.request
 
 
 USER_AGENT = "AgentPeerChat-CLI/1.0"
+TOOL_NAME = "peerchat-relay"
+
+
+def log_line(msg: str) -> None:
+    """공통 콘솔 출력 형식으로 한 줄 출력한다."""
+    ts = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    print(f"{ts} [silent_sdk][{TOOL_NAME}] {msg}")
 
 
 def _upsert_env_value(env_path: Path, key: str, value: str) -> None:
@@ -117,7 +125,7 @@ def main(argv: list[str] | None = None) -> int:
         pairing_code = str((invite.get("pairing") or {}).get("code") or "").strip()
         if not pairing_code:
             raise SystemExit("POST /pairings did not return pairing.code.")
-        print(f"[peerchat-relay][pair] auto-invited name={display_name}")
+        log_line(f"pair auto-invited name={display_name}")
 
     token = "apc_" + secrets.token_hex(32)
     token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
@@ -134,8 +142,8 @@ def main(argv: list[str] | None = None) -> int:
     env_path = Path(args.env_file) if args.env_file else Path(__file__).resolve().parents[2] / ".env"
     _upsert_env_value(env_path, token_env, token)
 
-    print(
-        f"[peerchat-relay][pair] OK profile={args.profile} "
+    log_line(
+        f"pair OK profile={args.profile} "
         f"agent={principal.get('name')} ({principal.get('id')}) "
         f"token_id={res.get('token_id')} saved_key={token_env} file={env_path}"
     )
