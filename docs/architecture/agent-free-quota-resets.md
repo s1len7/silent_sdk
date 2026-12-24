@@ -86,7 +86,7 @@
 | **Claude Code** | **지원 (3종)** | ① 세션 내 `/loop`·`CronCreate` (최소 1분, 30일 만료) ② Desktop 태스크 ③ Cloud 태스크 (최소 1시간) | `/loop`는 세션 열려 있어야 함, Cloud는 PC 꺼져도 동작 | [Claude Code Scheduled Tasks](https://code.claude.com/docs/en/scheduled-tasks) |
 | **Codex** | **부분 지원** | ChatGPT 데스크톱 앱에서 예약 작업 관리 (CLI 자체 스케줄러 없음) | 로컬 작업은 PC 켜짐 + ChatGPT 데스크톱 앱 실행 유지 필요 | [Everpod 비교(2026-11)](https://everpod.ai/guides/hermes-agent-alternatives) |
 | **Antigravity (`agy`)** | **지원 (앱/플랫폼)** | 공식 요금표에 `scheduled tasks` 포함 | CLI 단독 크론 여부·무료 플랜 제한은 미확인 | [Antigravity Pricing](https://antigravity.google/pricing/) |
-| **Cline CLI** | **미지원 (외부 필요)** | 헤드리스 CLI 호출만 가능 — Windows 작업 스케줄러·크론 등 외부 래퍼로 주기 실행 | 무료 모델 429 시 `Try again in ...` 확인 후 재시도 필요 | `tools/slack-cline/` |
+| **Cline CLI** | **미지원 (외부 필요)** | 헤드리스 CLI 호출만 가능 — Windows 작업 스케줄러·크론 등 외부 래퍼로 주기 실행 | 무료 모델 429 시 `Try again in ...` 확인 후 재시도 필요 | `tools/slack-relay/` |
 | **Kilo / OpenCode / Kiro / Gemini CLI / Junie Lite / Devin CLI** | **미지원 (외부 필요)** | 자체 상주 스케줄러 미확인/없음 — `OpenAgentRelay` + Windows 작업 스케줄러·GitHub Actions 등으로 호출 | 외부 스케줄러에서 실행 시 각 에이전트 한도·리셋 시각을 함께 고려해야 함 | - |
 | **DuckChat (`duck.ai`)** | **미지원 (외부 필요)** | 단발 질의/브리지 호출 전용 | 외부 폴링·스케줄러에서 호출 | `tools/slack-duckchat/` |
 
