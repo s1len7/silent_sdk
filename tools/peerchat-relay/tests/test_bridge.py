@@ -101,8 +101,11 @@ class TestBridgeEndToEnd(unittest.TestCase):
 
     def test_relay_failure_does_not_ack(self):
         self.relay_should_fail = True
-        with self.assertRaises(Exception):
-            self.bridge.poll_once()
+        self.assertEqual(self.bridge.poll_once(), 0)
+        self.assertEqual(self.bridge.poll_once(), 0)
+        self.assertEqual(self.bridge.poll_once(), 0)
+        relay_calls = [e for e in self.events if isinstance(e, tuple) and e[0] == "relay"]
+        self.assertEqual(len(relay_calls), 2)
         self.assertFalse(any(isinstance(e, tuple) and e[0] == "ack" for e in self.events))
 
 

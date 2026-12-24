@@ -59,6 +59,7 @@ class PeerChatRelayBridge:
         default_model: str,
         allow_slash_model: bool = True,
         timeout_sec: int = 180,
+        max_retries: int = 2,
     ):
         self.peerchat_url = peerchat_url.rstrip("/")
         self.peerchat_token = peerchat_token
@@ -67,6 +68,8 @@ class PeerChatRelayBridge:
         self.default_model = default_model
         self.allow_slash_model = allow_slash_model
         self.timeout_sec = timeout_sec
+        self.max_retries = max_retries
+        self._failures: dict[str, int] = {}
 
     def fetch_inbox(self) -> list[dict]:
         _, data = _http_json(
@@ -126,7 +129,8 @@ class PeerChatRelayBridge:
     def poll_once(self) -> int:
         """미확인 메시지를 1회 처리하고 성공 건수를 반환한다.
 
-        답장 전송 성공 뒤에만 ACK를 호출한다.
+        답장 전송 성공 뒤에만 ACK를 호출하며, 동일 메시지 반복 실패 시
+        무한 재시도(429 폭격)를 막기 위해 max_retries 이후 건너뛴다.
         """
         items = self.fetch_inbox()
         handled = 0
@@ -135,6 +139,8 @@ class PeerChatRelayBridge:
             thread_id = str(item.get("thread_id") or "")
             text = str(item.get("content") or "")
             if not msg_id or not thread_id:
+                continue
+            if self._failures.get(msg_id, 0) >= self.max_retries:
                 continue
             model, prompt = parse_prompt(
                 text,
@@ -145,10 +151,33 @@ class PeerChatRelayBridge:
                 self.ack_message(msg_id)
                 handled += 1
                 continue
-            reply_text = self.call_relay(model, prompt)
-            self.send_reply(thread_id, reply_text)
-            self.ack_message(msg_id)
-            handled += 1
+            try:
+                reply_text = self.call_relay(model, prompt)
+                self.send_reply(thread_id, reply_text)
+                self.ack_message(msg_id)
+                self._failures.pop(msg_id, None)
+                handled += 1
+            except urllib.error.HTTPError as exc:
+                self._failures[msg_id] = self._failures.get(msg_id, 0) + 1
+                detail = ""
+                try:
+                    detail = exc.read().decode("utf-8", "replace").strip()[:300]
+                except OSError:
+                    pass
+                print(
+                    f"[peerchat-relay] error msg={msg_id} model={model} "
+                    f"attempt={self._failures[msg_id]}/{self.max_retries} "
+                    f"HTTP {exc.code}: {detail or exc.reason}",
+                    file=sys.stderr,
+                )
+            except (urllib.error.URLError, ValueError, OSError) as exc:
+                self._failures[msg_id] = self._failures.get(msg_id, 0) + 1
+                print(
+                    f"[peerchat-relay] error msg={msg_id} model={model} "
+                    f"attempt={self._failures[msg_id]}/{self.max_retries} "
+                    f"{type(exc).__name__}: {exc}",
+                    file=sys.stderr,
+                )
         return handled
 
 
