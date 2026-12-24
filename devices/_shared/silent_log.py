@@ -1,7 +1,7 @@
 """silent_sdk 공통 로그 라이브러리 (Python).
 
 원본: https://github.com/s1len7/silent_sdk/blob/main/devices/_shared/silent_log.py
-버전: 2026.12.25
+버전: 2026.12.25.1
 다른 프로그램에서는 이 파일 하나를 복사해 쓴다. 규격은
 docs/architecture/setup-log-format.md를 따른다: 파일 원본은 logfmt 한 줄,
 콘솔은 `YYYY-MM-DD HH:MM:SS.mmm [<app>][<module>] <msg>` 형식이다.
@@ -62,11 +62,12 @@ def _timestamp():
     return dt.datetime.now().astimezone().isoformat(timespec="seconds")
 
 
-def format_line(level, msg, fields=None):
+def format_line(level, msg, fields=None, module=None):
     """logfmt 한 줄을 만든다. 필드 순서는 ts·level·msg·host·module 뒤 선택 필드다."""
     parts = [f"ts={_timestamp()}", f"level={level}", f"msg={escape(msg)}",
              f"host={escape(socket.gethostname().lower() or 'unknown')}"]
-    module = _config["module"]
+    if module is None:
+        module = _config["module"]
     if module:
         parts.append(f"module={escape(module)}")
     for key, value in (fields or {}).items():
@@ -97,3 +98,27 @@ def log(level, msg, **fields):
                 fh.write(format_line(level, msg, fields) + "\n")
         except OSError:
             pass  # 로그 파일 실패가 본 작업을 죽이지 않는다.
+
+
+
+class LogfmtFormatter:
+    """표준 logging 레코드를 logfmt 한 줄로 바꾸는 포매터.
+
+    logging.Formatter 자리에 넣어 쓴다. 모듈 이름은 logger 이름의
+    마지막 조각을 쓰고, 예외 정보는 error 필드로 남긴다.
+    """
+
+    def format(self, record):
+        if record.levelno >= 40:
+            level = "error"
+        elif record.levelno >= 30:
+            level = "warn"
+        elif record.levelno >= 20:
+            level = "info"
+        else:
+            level = "debug"
+        fields = {}
+        if record.exc_info and record.exc_info[1] is not None:
+            fields["error"] = f"{type(record.exc_info[1]).__name__}: {record.exc_info[1]}"
+        module = record.name.rsplit(".", 1)[-1]
+        return format_line(level, record.getMessage(), fields, module=module)

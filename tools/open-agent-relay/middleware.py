@@ -25,6 +25,10 @@ from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+import silent_log
+
+silent_log.configure(module="open-agent-relay")
+
 
 MAX_REQUEST_BYTES = 1_048_576
 MODEL_NAME_PATTERN = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
@@ -167,11 +171,10 @@ class UsageLogger:
         self._lock = threading.Lock()
 
     def record(self, model, duration_ms, result):
-        timestamp = datetime.now(timezone.utc).isoformat(timespec="milliseconds")
-        line = (
-            f'ts={timestamp} level=info msg="Request completed" '
-            f"model={model} duration_ms={duration_ms} result={result}\n"
-        )
+        line = silent_log.format_line(
+            "info", "Request completed",
+            {"model": model, "duration_ms": duration_ms, "result": result},
+        ) + "\n"
         try:
             with self._lock:
                 with self.path.open("a", encoding="utf-8", newline="\n") as log_file:

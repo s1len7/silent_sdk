@@ -39,6 +39,7 @@ from .pdf_input import render_pdf, text_layer_cell
 from .preprocess import load_image, preprocess
 from .progress import progress
 from .verify import detect_duplicate_rows, verify_balance_row, verify_date_order
+from . import silent_log
 
 logger = logging.getLogger(__name__)
 
@@ -1274,10 +1275,10 @@ def main() -> None:
     args = parser.parse_args()
 
     logging.addLevelName(logging.WARNING, "WARN")
-    logging.basicConfig(
-        level=logging.INFO,
-        format="%(asctime)s %(levelname)s %(name)s: %(message)s",
-    )
+    silent_log.configure(module="bank-statement-ocr", console=False)
+    handler = logging.StreamHandler()
+    handler.setFormatter(silent_log.LogfmtFormatter())
+    logging.basicConfig(level=logging.INFO, handlers=[handler])
     if args.diagnose:
         result = run_pipeline(
             input_path=args.input,
