@@ -4,31 +4,33 @@
 > Markdown 전체 시각 문법(Alerts · `<details>` · `<pre>` 트리 · 수식)은 [markdown-visual-cheatsheet.md](markdown-visual-cheatsheet.md)를 본다.
 
 > [!NOTE]
-> GitHub은 **기본 내장 Mermaid 렌더러**를 사용한다. 현재 GitHub이 사용 중인 Mermaid 버전은 아래 블록을 문서나 미리보기에 붙여 넣어 확인할 수 있다.
+> GitHub은 **기본 내장 Mermaid 렌더러**를 사용한다 (2026-12 외부 실측 기준 **v12.3.0**). 현재 GitHub이 사용 중인 정확한 Mermaid 버전은 아래 블록을 문서나 미리보기에 붙여 넣어 확인할 수 있다.
 > ```mermaid
 > info
 > ```
 > 공식 안내: [GitHub Docs — Creating diagrams](https://docs.github.com/en/get-started/writing-on-github/working-with-advanced-formatting/creating-diagrams)
+> 버전·제한 참고: [Mermaid on GitHub (2026-12)](https://simplify-software.org/blog/mermaid-github)
 
 ---
 
 ## 빠른 선택 표
 
-| 목적 | 다이어그램 타입 | GitHub 자동 렌더링 |
+| 목적 | 다이어그램 타입 | GitHub 자동 렌더링 (12.3.0) |
 | --- | --- | --- |
 | 흐름 · 아키텍처 · 분기 | `flowchart` | 안정 지원 |
 | 호출 · 메시지 순서 | `sequenceDiagram` | 안정 지원 |
 | 상태 전이 | `stateDiagram-v2` | 안정 지원 |
 | 클래스 · 모듈 구조 | `classDiagram` | 안정 지원 |
 | DB · 데이터 관계 | `erDiagram` | 안정 지원 |
+| **유스케이스 (UML)** | **`usecase-beta`** | **지원 (v12.0+, v13은 `usecase`)** |
 | 일정 · 로드맵 | `gantt` | 안정 지원 |
 | 비율 차트 | `pie` | 안정 지원 |
 | Git 브랜치 · 머지 흐름 | `gitGraph` | 안정 지원 |
-| 아이디어 · 계층 정리 | `mindmap` | 지원 (버전에 따라 세부 옵션 차이 가능) |
-| 시점 · 변경 이력 | `timeline` | 지원 (버전에 따라 세부 옵션 차이 가능) |
-| 우선순위 4사분면 | `quadrantChart` | 지원 |
+| 아이디어 · 계층 정리 | `mindmap` | 안정 지원 |
+| 시점 · 변경 이력 | `timeline` | 안정 지원 |
+| 우선순위 4사분면 | `quadrantChart` | 안정 지원 |
 | 사용자 경험 흐름 | `journey` | 안정 지원 |
-| 막대 · 꺾은선 차트 | `xychart-beta` | 주의 (`info`로 버전 확인 후 사용) |
+| 막대 · 꺾은선 차트 | `xychart-beta` | 지원 (`info`로 버전 확인 후 사용) |
 
 ---
 
@@ -319,11 +321,72 @@ xychart-beta
 
 ---
 
+## 14. 유스케이스 다이어그램 (`usecase-beta`)
+
+> [!IMPORTANT]
+> Mermaid **v12.0.0+**에서 추가된 문법이다. GitHub(v12.3.0)에서는 **`usecase-beta`**를 사용한다 (`usecase` 단독 키워드는 v13 정식 도입).
+> 각 구문은 **한 줄에 하나씩** 쓰고, 세미콜론(`;`)으로 이어 붙이지 않는다.
+
+```mermaid
+usecase-beta
+direction LR
+actor U("silent님")
+actor M("Muse")
+
+systemBoundary sd["silent_sdk"]
+    Chat("Discord #일반 대화")
+    Approve("도구 승인")
+    Audit[로그 점검]
+    Alert("오류 알림")
+end
+
+U --> Chat
+Chat ..> : include Approve
+Alert ..> : extend Chat
+M --> Audit
+```
+
+- `actor ID("표시명")`: 액터 (생략 시 타원형 유스케이스로 처리되므로 반드시 명시)
+- `ID("이름")`: 타원형 유스케이스, `ID[이름]`: 사각형 유스케이스
+- `..> : include`, `..> : extend`, `--|>`: UML 포함 · 확장 · 일반화
+- 공식 문서: [Mermaid — Use case diagrams](https://mermaid.js.org/syntax/usecase)
+
+---
+
+## 15. GitHub Mermaid 12.3.0 추가 지원 범위 & 제한
+
+### 15-1. 추가 다이어그램 타입 (2026-12 외부 실측 기준)
+
+기본형 기준으로 GitHub v12.3.0에서 렌더링되는 Mermaid 12 / beta 타입들:
+- `agentflow-beta` (v12 신규)
+- `architecture-beta` (내장 아이콘 `cloud` · `database` · `disk` · `server`만 지원)
+- `radar-beta` · `treemap-beta` · `venn-beta`
+- `ishikawa-beta` · `cynefin-beta` · `railroad-beta` · `treeview-beta` · `wardley-beta` · `swimlane-beta` · `eventmodeling-beta`
+
+### 15-2. 기능별 지원 여부 & 하드 제한
+
+| 항목 | GitHub 12.3.0 상태 |
+| --- | --- |
+| 테마 (`theme: forest` / `base` + `themeVariables`) · 다크 모드 | 지원 |
+| 레이아웃 `layout: elk` · `look: handDrawn` | 지원 |
+| 새 노드 모양 `A@{ shape: cyl }` | 지원 (`A`와 `@{` 사이 **공백 금지**) |
+| HTML 태그(`<b>`, `<i>`) · Markdown 문자열 ``"`**bold**`"`` | 지원 |
+| `click B "https://..."` 링크 | 지원 |
+| 외부 아이콘팩 (`logos:aws-lambda`, Font Awesome `fa:fa-user`) | **미지원** (물음표 또는 텍스트만 표시) |
+| 다이어그램 내부 수식 (`A["$$x^2$$"]`) | **미지원** (빈 상자로 표시) |
+| 최대 텍스트 길이 | **50,000자** (`Maximum text size in diagram exceeded`) |
+| 최대 엣지(링크) 수 | **500개** (설정으로 늘릴 수 없음) |
+| 에러 메시지 줄 번호 | 실제 코드블록 줄 번호보다 **+2 크게** 표시됨 |
+
+---
+
 ## GitHub에서 자주 깨지는 실수 & 회피법
 
 | 증상 | 원인 | 해결 |
 | --- | --- | --- |
 | `Parse error` | 노드 텍스트에 `( )`, `[ ]`, `:`, `/` 포함 | 텍스트를 큰따옴표로 감싼다: `A["예시 (v1)"]` |
+| `usecase` 키워드 실패 | v12에서는 `usecase-beta`만 인식 | `usecase-beta`로 교체 |
+| `A @{ shape: cyl }` 에러 | 12.3.0에서는 `@{` 앞 공백 불허 | `A@{ shape: cyl }`로 붙여 씀 |
 | 꺾쇠 텍스트가 사라짐 | `<subdir>` 등이 HTML 태그로 해석됨 | `&lt;subdir&gt;`로 이스케이프 |
 | `end` 노드 에러 | `end`는 예약어 | `END_NODE["end"]`처럼 ID를 바꿈 |
 | 줄바꿈 안 됨 | `\n`이 그대로 보임 | `<br/>` 사용 |
