@@ -55,9 +55,9 @@
 | [agent-free-quota-resets.md](agent-free-quota-resets.md) | 에이전트별 무료 사용량 한도·리셋 시간 정리 |
 | [token-usage.md](token-usage.md) | 토큰 사용량 최소화 판단 기준 |
 
-## 5. 가이드·템플릿 (향후 이동 검토 후보)
+## 5. 가이드·템플릿 (이동 완료)
 
-| 문서 | 한 줄 요약 |
-| --- | --- |
-| [agent-announcement-template.md](agent-announcement-template.md) | 채널 공지사항 기본 템플릿 |
-| [markdown-visual-cheatsheet.md](markdown-visual-cheatsheet.md) | GitHub Markdown 시각 문법 치트시트 |
+아키텍처 문서가 아닌 실무 가이드·템플릿은 [`docs/guides/`](../guides/README.md)로 분리했다.
+
+- [agent-announcement-template.md](../guides/agent-announcement-template.md) — 채널 공지사항 기본 템플릿
+- [markdown-visual-cheatsheet.md](../guides/markdown-visual-cheatsheet.md) — GitHub Markdown 시각 문법 치트시트
