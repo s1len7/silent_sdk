@@ -23,6 +23,10 @@ if (-not $profileCfg) {
 $pcEnvName = if ($profileCfg.token_env) { [string]$profileCfg.token_env } else { "AGENTPEERCHAT_$($BotProfile.ToUpper())_TOKEN" }
 $pcToken = Get-SilentSecret -Name $pcEnvName -EnvPath $envFile
 if (-not $pcToken) {
+    $legacyName = "PEERCHAT_TOKEN_$($BotProfile.ToUpper())"
+    $pcToken = Get-SilentSecret -Name $legacyName -EnvPath $envFile
+}
+if (-not $pcToken) {
     throw "$pcEnvName not found (env, Bitwarden bw-session, or .env)."
 }
 Set-Item -Path "Env:$pcEnvName" -Value $pcToken
@@ -44,11 +48,24 @@ if (-not $relayToken) {
 Set-Item -Path "Env:$relayEnvName" -Value $relayToken
 
 Set-Location $PSScriptRoot
-$python = (Get-Command python -ErrorAction SilentlyContinue).Source
-if (-not $python) {
-    $python = Join-Path $env:LOCALAPPDATA 'Programs\Python\Python312\python.exe'
+$python = $null
+foreach ($cand in @(
+    (Join-Path $env:LOCALAPPDATA 'Programs\Python\Python312\python.exe'),
+    (Join-Path $env:LOCALAPPDATA 'Programs\Python\Python313\python.exe'),
+    (Join-Path $env:LOCALAPPDATA 'Programs\Python\Python311\python.exe')
+)) {
+    if (Test-Path -LiteralPath $cand) {
+        $python = $cand
+        break
+    }
 }
-if (-not (Test-Path -LiteralPath $python)) {
-    throw 'Python executable not found (PATH or LOCALAPPDATA).'
+if (-not $python) {
+    $cmd = Get-Command python -ErrorAction SilentlyContinue
+    if ($cmd -and $cmd.Source -notlike '*WindowsApps*') {
+        $python = $cmd.Source
+    }
+}
+if (-not $python) {
+    throw 'Python executable not found (checked Python312/313/311 and non-Store PATH).'
 }
 & $python bridge.py --profile $BotProfile --config $resolvedConfig
