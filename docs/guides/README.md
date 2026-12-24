@@ -1,0 +1,8 @@
+# docs/guides
+
+아키텍처 규격이 아니라 문서 작성·공지·표현을 위한 실무 가이드와 템플릿을 보관하는 폴더다.
+
+| 문서 | 한 줄 요약 |
+| --- | --- |
+| [agent-announcement-template.md](agent-announcement-template.md) | 슬랙·디스코드 등 에이전트 협업 채널 공지사항 기본 양식 |
+| [markdown-visual-cheatsheet.md](markdown-visual-cheatsheet.md) | GitHub Markdown 시각 문법(Mermaid·Alerts·접기·트리·외부 툴 한계) 치트시트 |

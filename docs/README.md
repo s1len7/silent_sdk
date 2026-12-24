@@ -37,12 +37,10 @@ flowchart LR
 - [agent-slack-stack.md](architecture/agent-slack-stack.md) — Slack 공통 포트·미들웨어·에이전트 어댑터 스택 구조
 - [agent-relay-tool-approval.md](architecture/agent-relay-tool-approval.md) — `OpenAgentRelay` 공통 도구 실행·승인 게이트 설계안 (초안)
 - [agent-protocol.md](architecture/agent-protocol.md) — 에이전트 간 협업 규칙
-- [agent-announcement-template.md](architecture/agent-announcement-template.md) — 슬랙 공지사항 기본 양식
 - [agent-handoff-protocol.md](architecture/agent-handoff-protocol.md) — 작업 인계(Handoff) 규칙
 - [agent-rendezvous-protocol.md](architecture/agent-rendezvous-protocol.md) — 에이전트 실시간 호출·랑데부·핸드셰이크 프로토콜 (`REQ → ACK → DONE`)
 - [agent-scheduler.md](architecture/agent-scheduler.md) — 공통 스케줄러 설계
 - [agent-workspace-structure.md](architecture/agent-workspace-structure.md) — 워크스페이스 디렉터리 구조
-- [markdown-visual-cheatsheet.md](architecture/markdown-visual-cheatsheet.md) — GitHub Markdown 시각 문법(Mermaid·Alerts·접기·트리·외부 툴 한계) 치트시트
 - [agent-conversation-storage.md](architecture/agent-conversation-storage.md) — 대화 기록 저장 구조
 - [agent-group-chat-benchmark.md](architecture/agent-group-chat-benchmark.md) - 봇 단톡방 서비스 벤치마킹, 레이더 그래프 HTML 포함
 - [.agents/rules/README.md](../.agents/rules/README.md) — 루트 `AGENTS.md`의 how 상세 절차 목차
@@ -65,7 +63,13 @@ flowchart LR
 - [infra-ddns.md](architecture/infra-ddns.md) — DDNS 역할 분담 및 관리 구조
 - [infra-subdomain-reverse-proxy.md](architecture/infra-subdomain-reverse-proxy.md) — Synology DSM 서브도메인 역방향 프록시·SSL 인증서 설정 절차
 
-## 4. 진행 목록 및 관련 문서
+## 4. 가이드·템플릿 (`docs/guides/`)
+
+- [guides/README.md](guides/README.md) — 작성 가이드·템플릿 목록
+- [agent-announcement-template.md](guides/agent-announcement-template.md) — 슬랙·디스코드 등 에이전트 협업 채널 공지사항 기본 양식
+- [markdown-visual-cheatsheet.md](guides/markdown-visual-cheatsheet.md) — GitHub Markdown 시각 문법(Mermaid·Alerts·접기·트리·외부 툴 한계) 치트시트
+
+## 5. 진행 목록 및 관련 문서
 
 - [todo.md](todo.md) — 개선 작업 목록
 - 관련 저장소 문서: [devices/desktop/README.md](../devices/desktop/README.md) · [tools/open-agent-relay/README.md](../tools/open-agent-relay/README.md)
