@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """로그 공통화 골든 테스트.
 
-같은 입력에 bash(lib.sh)와 PowerShell(lib-log.ps1)이 똑같은 logfmt
+같은 입력에 bash(silent-log.sh)와 PowerShell(silent-log.ps1)이 똑같은 logfmt
 이스케이프 결과를 내는지 검사한다. 설계: docs/architecture/setup-log-format.md
 
-실행: python -m unittest devices/_shared/test_log_golden.py
+실행: python -m unittest tools/silent-log/test_log_golden.py
 PowerShell 실행 파일(pwsh 또는 powershell)이 없으면 그쪽 검사는 건너뛴다.
 """
 
@@ -19,8 +19,8 @@ HERE = Path(__file__).resolve().parent
 
 # Windows에서 자식 콘솔 창이 뜨지 않게 한다.
 NO_WINDOW = {"creationflags": subprocess.CREATE_NO_WINDOW} if os.name == "nt" else {}
-LIB_SH = HERE / "lib.sh"
-LIB_PS1 = HERE / "lib-log.ps1"
+LIB_SH = HERE / "silent-log.sh"
+LIB_PS1 = HERE / "silent-log.ps1"
 sys.path.insert(0, str(HERE))
 import silent_log  # noqa: E402
 
@@ -116,7 +116,7 @@ class TestLogfmtEscapeGolden(unittest.TestCase):
             with self.subTest(value=value):
                 self.assertEqual(silent_log.escape(value), expected)
 
-    @unittest.skipUnless(BASH_USABLE, "bash에서 lib.sh를 읽을 수 없음")
+    @unittest.skipUnless(BASH_USABLE, "bash에서 silent-log.sh를 읽을 수 없음")
     def test_bash(self):
         for value, expected in CASES:
             with self.subTest(value=value):
@@ -147,7 +147,7 @@ class TestLogfmtLine(unittest.TestCase):
                                r"module=setup-wifi result=FAIL seconds=31 "
                                r"reason=\"no IPv4 \\\"address\\\"\"$")
 
-    @unittest.skipUnless(BASH_USABLE, "bash에서 lib.sh를 읽을 수 없음")
+    @unittest.skipUnless(BASH_USABLE, "bash에서 silent-log.sh를 읽을 수 없음")
     def test_bash_line(self):
         out = subprocess.run(
             ["bash", "-c",

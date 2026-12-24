@@ -28,7 +28,7 @@ if (-not $RelayConfigPath) {
 $stateDir = Split-Path -Parent $QueuePath
 $logPath = Join-Path $stateDir 'poll.log'
 
-. (Join-Path $PSScriptRoot '..\..\devices\_shared\lib-log.ps1')
+. (Join-Path $PSScriptRoot '..\silent-log\silent-log.ps1')
 
 function Write-ResumeLog {
     param([string]$Level, [string]$Message, [string]$TaskId = '')

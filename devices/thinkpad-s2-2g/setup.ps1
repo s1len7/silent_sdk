@@ -98,7 +98,7 @@ try {
     }
 } catch {
     Write-Host "ERROR: getting the repo failed: $($_.Exception.Message)" -ForegroundColor Red
-    if (-not (Test-Path "$dir\devices\_shared\lib-log.ps1")) {
+    if (-not (Test-Path "$dir\tools\silent-log\silent-log.ps1")) {
         Stop-Transcript | Out-Null
         Read-Host "Setup aborted. Log: $bootstrapLog. Press Enter to exit"
         exit 1
@@ -106,7 +106,7 @@ try {
     Write-Warning "Continuing with the existing files in $dir"
 }
 
-. "$dir\devices\_shared\lib-log.ps1"
+. "$dir\tools\silent-log\silent-log.ps1"
 $logDir = Start-SetupLog $dir 'thinkpad-s2-2g' $stamp $bootstrapLog
 # Flush any setup log bundle queued by an earlier failed run
 & "$dir\devices\generic-windows\scripts\send-setup-log.ps1" -RetryOnly

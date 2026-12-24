@@ -7,7 +7,7 @@
 
 $ErrorActionPreference = 'Continue'
 
-. (Join-Path $PSScriptRoot '..\..\_shared\lib-log.ps1')
+. (Join-Path $PSScriptRoot '..\..\..\tools\silent-log\silent-log.ps1')
 
 $sshExe = Join-Path $env:SystemRoot 'System32\OpenSSH\ssh.exe'
 $sshArgs = @(

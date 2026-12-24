@@ -79,7 +79,7 @@ jobs:
 
       # Same input must give the same logfmt escaping in bash and PowerShell.
       - name: Log format golden test (bash and PowerShell)
-        run: python3 -m unittest devices/_shared/test_log_golden.py
+        run: python3 -m unittest tools/silent-log/test_log_golden.py
 
       # Pinned because rule messages are part of the baseline fingerprint.
       # Parse errors always fail. Existing warnings live in the baseline

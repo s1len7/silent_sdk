@@ -53,8 +53,8 @@
 
 ## 1. 현재 상태 (2026-12-24 desktop 정본 조사, HEAD `06a6d9f`)
 
-- bash: `devices/_shared/lib.sh`에 `logfmt`, `log_step_start`, `log_step_finish`, `log_summary_line`, `log_setup_summary`가 있다. `devices/_shared/run_modules.sh`는 `lib.sh`를 `source`하지 않고 `logfmt`를 중복 정의한다.
-- PowerShell: `devices/_shared/lib-log.ps1`에 `Write-Logfmt`, `Start-SetupLog`, `Invoke-Step`, `Write-SetupSummary`가 있고 진입점 4개(desktop·generic-windows·thinkpad-s2-2g·titan-s260)가 쓴다. 사람용 transcript와 `logfmt` 줄이 같은 `setup.log`에 섞여 있고, 에이전트는 `level=` 줄만 뽑아 분석한다.
+- bash: `tools/silent-log/silent-log.sh`에 `logfmt`, `log_step_start`, `log_step_finish`, `log_summary_line`, `log_setup_summary`가 있다. `devices/_shared/run_modules.sh`는 `lib.sh`를 `source`하지 않고 `logfmt`를 중복 정의한다.
+- PowerShell: `tools/silent-log/silent-log.ps1`에 `Write-Logfmt`, `Start-SetupLog`, `Invoke-Step`, `Write-SetupSummary`가 있고 진입점 4개(desktop·generic-windows·thinkpad-s2-2g·titan-s260)가 쓴다. 사람용 transcript와 `logfmt` 줄이 같은 `setup.log`에 섞여 있고, 에이전트는 `level=` 줄만 뽑아 분석한다.
 - Python: `devices/silent-oracle-1/projects/a1-capacity-alert/check_a1_capacity.py`가 자체 `log()`로 `logfmt`를 찍고 `msg`는 `json.dumps`로 감싼다. `tools/bank-statement-ocr`는 표준 `logging`을 쓴다.
 - 그 밖의 도구도 자체 구현이 있다. 예: `tools/agent-auto-resume/poll-worker.ps1`.
 - 이스케이프가 없다. bash·PowerShell 모두 값 안의 `"`·`\`·개행을 처리하지 않아, 공백이나 따옴표가 든 `reason`·오류 문장이 파싱을 깨뜨릴 수 있다.
@@ -127,11 +127,11 @@ YYYY-MM-DD HH:MM:SS.mmm [<app>][<module>] <msg>
 
 ## 5. 언어별 구현
 
-- bash: `devices/_shared/lib.sh`가 원본이다. `logfmt_escape()`를 추가하고, `run_modules.sh`의 중복 `logfmt`를 지워 `lib.sh`를 `source`하게 한다. 밀리초는 GNU `date`의 `%3N`을 쓰되, macOS 기본 `date`는 이를 지원하지 않으므로 그 경우 `.000`으로 채우는 분기를 둔다.
-- PowerShell: `lib-log.ps1`을 `devices/_shared/`로 옮겨 bash와 같은 자리에 둔다. 진입점 4개의 경로를 함께 고친다. `Write-Logfmt`에 이스케이프를 넣는다.
+- bash: `tools/silent-log/silent-log.sh`가 원본이다. `logfmt_escape()`를 추가하고, `run_modules.sh`의 중복 `logfmt`를 지워 `silent-log.sh`를 `source`하게 한다. 밀리초는 GNU `date`의 `%3N`을 쓰되, macOS 기본 `date`는 이를 지원하지 않으므로 그 경우 `.000`으로 채우는 분기를 둔다.
+- PowerShell: `tools/silent-log/silent-log.ps1`이 원본이다. 진입점 4개가 이 경로를 참조한다. `Write-Logfmt`에 이스케이프를 넣는다.
 - Python: 표준 라이브러리만 쓰는 작은 `log()`를 도구마다 복사해 넣는다. 패키지 설치는 하지 않는다. 복사본이 규격과 어긋나는지는 골든 테스트로 잡는다.
 - API 이름은 기존 것을 유지한다. bash `logfmt`·`log_step_start`·`log_step_finish`, PowerShell `Write-Logfmt`·`Invoke-Step`·`Write-SetupSummary`, Python `log(level, msg, **fields)`.
-- 배치: 원본은 `devices/_shared/`에 둔다 (2026-12-25 결정). 구현이 끝나고 안정화한 뒤 `tools` 아래 `silent-log` 폴더로 옮기는 것을 검토한다.
+- 배치: 원본은 `tools/silent-log/`에 둔다 (2026-12-25 이동). 파일 이름은 `silent-log.sh`, `silent-log.ps1`, `silent_log.py`다.
 
 ## 6. 검증
 
@@ -142,7 +142,7 @@ YYYY-MM-DD HH:MM:SS.mmm [<app>][<module>] <msg>
 ## 7. 적용 순서
 
 1. bash `logfmt_escape()` 추가, `run_modules.sh` 중복 제거.
-2. PowerShell `Write-Logfmt` 이스케이프 추가, `lib-log.ps1`을 `devices/_shared/`로 이동.
+2. PowerShell `Write-Logfmt` 이스케이프 추가.
 3. 골든 테스트 추가.
 4. Python 복사본(a1-capacity-alert부터)을 규격에 맞춤.
 5. 개별 모듈은 리팩토링·버그 수정 시점에 경계 로그만 점진적으로 이전. 모듈 내부 출력 125개 파일은 건드리지 않는다.
@@ -156,6 +156,6 @@ YYYY-MM-DD HH:MM:SS.mmm [<app>][<module>] <msg>
 - 콘솔 형식의 `[<app>]`은 앱 이름 자리다. 라이브러리는 앱 이름을 설정으로 받고, `silent_sdk`에서는 `silent_sdk`로, 다른 프로그램에서는 그 프로그램 이름으로 찍는다.
 - 라이브러리 코드는 `silent_sdk` 내부 경로·환경변수·전역 상태에 의존하지 않는다. 설정은 앱 이름, 로그 파일 경로, 콘솔 출력 여부, 최소 수준 4가지로 한정한다.
 - 언어마다 파일 하나로 가져다 쓸 수 있게 한다. Python은 `.py` 파일 하나, PowerShell은 `.psm1` 모듈 하나, bash는 `source`할 `.sh` 파일 하나다. 패키지 저장소 배포는 하지 않고, 복사해 넣는 방식(vendoring)을 기본으로 한다. 복사본이 원본과 어긋나는지는 골든 테스트로 잡는다.
-- 원본은 지금 `devices/_shared/`에 있고, 안정화 뒤 `tools` 아래 `silent-log` 폴더로 옮겨 자체 `README`와 사용 예시, 골든 테스트를 함께 두는 것을 검토한다 (2026-12-25 결정).
+- 원본은 `tools/silent-log/`에 있고 자체 `README`와 골든 테스트를 함께 둔다 (2026-12-25 이동).
 - 필드 규격 중 `result`·`seconds`·요약 키는 셋업용 선택 필드다. 일반 프로그램은 `ts`·`level`·`msg`·`host`·`module`만으로 쓴다.
 - 버전은 `CalVer`를 쓰고, 라이브러리 파일 첫머리에 버전과 원본 주소를 적는다. 복사본을 나중에 봐도 어디서 왔고 얼마나 낡았는지 알 수 있게 한다.

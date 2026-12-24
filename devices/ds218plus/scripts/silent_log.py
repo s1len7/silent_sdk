@@ -1,6 +1,6 @@
 """silent_sdk 공통 로그 라이브러리 (Python).
 
-원본: https://github.com/s1len7/silent_sdk/blob/main/devices/_shared/silent_log.py
+원본: https://github.com/s1len7/silent_sdk/blob/main/tools/silent-log/silent_log.py
 버전: 2026.12.25
 다른 프로그램에서는 이 파일 하나를 복사해 쓴다. 규격은
 docs/architecture/setup-log-format.md를 따른다: 파일 원본은 logfmt 한 줄,
