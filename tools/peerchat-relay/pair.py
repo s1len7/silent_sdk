@@ -27,7 +27,7 @@ TOOL_NAME = "peerchat-relay"
 
 def log_line(msg: str) -> None:
     """공통 콘솔 출력 형식으로 한 줄 출력한다."""
-    ts = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    ts = datetime.now().strftime("%Y-%m-%d %H:%M:%S.%f")[:-3]
     print(f"{ts} [silent_sdk][{TOOL_NAME}] {msg}")
 
 

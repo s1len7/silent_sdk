@@ -46,6 +46,6 @@
   - 같은 의미에는 어느 로그에서나 같은 키 이름을 쓸 것
   - 원본 파일 로그는 logfmt 그대로 두고, 사람이 읽는 표시(`2026-12-23 17:14:08.380 [info] {{msg}}`)는 뷰어·분석기가 변환해 보여 줄 것
   - 콘솔 출력은 다음 한 줄 형식을 기본으로 쓸 것:
-    - **`YYYY-MM-DD HH:MM:SS [silent_sdk][<tool_name>] <msg>`** (로컬 시간, 영문 메시지, 비밀값 금지)
-    - 예: `2026-12-24 10:02:15 [silent_sdk][peerchat-relay] running profile=cline interval=10s`
+    - **`YYYY-MM-DD HH:MM:SS.mmm [silent_sdk][<tool_name>] <msg>`** (로컬 시간, 밀리초 3자리, 영문 메시지, 비밀값 금지)
+    - 예: `2026-12-24 10:02:15.342 [silent_sdk][peerchat-relay] running profile=cline interval=10s`
   - 이미 있는 로그(예: `setup.log`) 형식은 사용자 확인 없이 바꾸지 않음
