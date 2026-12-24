@@ -45,17 +45,17 @@ $script:AgentRulesTable = @{
     'OpenClaw'        = @{ Name = 'OpenClaw'; Home = "$HOME\.openclaw"; File = "$HOME\.openclaw\workspace\AGENTS.md"; Import = $false; Skills = "$HOME\.openclaw\skills" }
     'Codex'           = @{ Name = 'Codex'; Home = "$HOME\.codex"; File = "$HOME\.codex\AGENTS.md"; Import = $false; Links = "$HOME\.codex\skills"; FolderLinks = @('rules', 'commands', 'agents') }
     'Gemini CLI'      = @{ Name = 'Gemini CLI'; Home = "$HOME\.gemini"; File = "$HOME\.gemini\GEMINI.md"; Import = $false; Links = "$HOME\.gemini\skills"; FolderLinks = @('rules', 'commands', 'agents') }
-    # Cline CLI reads its global rules from ~\.agents\AGENTS.md
-    'Cline CLI'       = @{ Name = 'Cline CLI'; Home = "$HOME\.cline"; File = "$HOME\.agents\AGENTS.md"; Import = $false; FolderLinks = @('rules', 'commands', 'agents') }
-    # Antigravity CLI reads its global rules from ~\.gemini\AGENTS.md
-    'Antigravity CLI' = @{ Name = 'Antigravity CLI'; Home = "$HOME\.gemini\antigravity-cli"; File = "$HOME\.gemini\AGENTS.md"; Import = $false; FolderLinks = @('rules', 'commands', 'agents') }
-    'Hermes Agent'    = @{ Name = 'Hermes Agent'; Home = $script:AgentRulesHermesHome; File = "$script:AgentRulesHermesHome\SOUL.md"; Import = $false }
-    # Kiro CLI reads global steering from ~/.kiro/steering/AGENTS.md (always included)
-    'Kiro CLI'        = @{ Name = 'Kiro CLI'; Home = "$HOME\.kiro"; File = "$HOME\.kiro\steering\AGENTS.md"; Import = $false; FolderLinks = @('rules', 'commands', 'agents') }
-    # Devin CLI reads global rules from %APPDATA%\devin\AGENTS.md on Windows
-    'Devin CLI'       = @{ Name = 'Devin CLI'; Home = "$env:APPDATA\devin"; File = "$env:APPDATA\devin\AGENTS.md"; Import = $false; FolderLinks = @('rules', 'commands', 'agents') }
-    # Grok Build CLI reads global rules from ~/.grok/AGENTS.md
-    'Grok Build CLI'  = @{ Name = 'Grok Build CLI'; Home = "$HOME\.grok"; File = "$HOME\.grok\AGENTS.md"; Import = $false; FolderLinks = @('rules', 'commands', 'agents') }
+    # Cline CLI reads its global rules from ~\.agents\AGENTS.md and skills from ~\.cline\skills
+    'Cline CLI'       = @{ Name = 'Cline CLI'; Home = "$HOME\.cline"; File = "$HOME\.agents\AGENTS.md"; Import = $false; Links = "$HOME\.cline\skills"; FolderLinks = @('rules', 'commands', 'agents') }
+    # Antigravity CLI reads its global rules from ~\.gemini\AGENTS.md and skills from ~\.gemini\antigravity-cli\skills
+    'Antigravity CLI' = @{ Name = 'Antigravity CLI'; Home = "$HOME\.gemini\antigravity-cli"; File = "$HOME\.gemini\AGENTS.md"; Import = $false; Links = "$HOME\.gemini\antigravity-cli\skills"; FolderLinks = @('rules', 'commands', 'agents') }
+    'Hermes Agent'    = @{ Name = 'Hermes Agent'; Home = $script:AgentRulesHermesHome; File = "$script:AgentRulesHermesHome\SOUL.md"; Import = $false; Links = "$script:AgentRulesHermesHome\skills" }
+    # Kiro CLI reads global steering from ~/.kiro/steering/AGENTS.md and skills from ~/.kiro/skills
+    'Kiro CLI'        = @{ Name = 'Kiro CLI'; Home = "$HOME\.kiro"; File = "$HOME\.kiro\steering\AGENTS.md"; Import = $false; Links = "$HOME\.kiro\skills"; FolderLinks = @('rules', 'commands', 'agents') }
+    # Devin CLI reads global rules from %APPDATA%\devin\AGENTS.md and skills from %APPDATA%\devin\skills on Windows
+    'Devin CLI'       = @{ Name = 'Devin CLI'; Home = "$env:APPDATA\devin"; File = "$env:APPDATA\devin\AGENTS.md"; Import = $false; Links = "$env:APPDATA\devin\skills"; FolderLinks = @('rules', 'commands', 'agents') }
+    # Grok Build CLI reads global rules from ~/.grok/AGENTS.md and skills from ~/.grok/skills
+    'Grok Build CLI'  = @{ Name = 'Grok Build CLI'; Home = "$HOME\.grok"; File = "$HOME\.grok\AGENTS.md"; Import = $false; Links = "$HOME\.grok\skills"; FolderLinks = @('rules', 'commands', 'agents') }
     # Junie CLI stores config under ~/.junie/
     'Junie CLI'       = @{ Name = 'Junie CLI'; Home = "$HOME\.junie"; File = "$HOME\.junie\AGENTS.md"; Import = $false; Links = "$HOME\.junie\skills"; FolderLinks = @('rules', 'commands', 'agents') }
 }

@@ -1,0 +1,84 @@
+# Register the official GitHub MCP server (github) with AI agents on this PC.
+# Uses the official Docker image ghcr.io/github/github-mcp-server
+# (note: npm @modelcontextprotocol/server-github is deprecated since April 2025).
+# Auth: reads GITHUB_PERSONAL_ACCESS_TOKEN from environment (never hardcoded or printed).
+# Docs: https://github.com/github/github-mcp-server
+# Telemetry: none (local stdio Docker container; no analytics/tracking flag).
+# Ads: none (official open-source server, no advertising).
+
+$ErrorActionPreference = 'Stop'
+[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+
+. (Join-Path $PSScriptRoot 'lib-agent-detect.ps1')
+. (Join-Path $PSScriptRoot 'lib-addon.ps1')
+
+$serverName = 'github'
+$dockerImage = 'ghcr.io/github/github-mcp-server'
+$mcpCommand = @('docker', 'run', '-i', '--rm', '-e', 'GITHUB_PERSONAL_ACCESS_TOKEN', $dockerImage)
+
+$docker = Get-CommandPath 'docker'
+if (-not $docker) {
+    Write-Output 'SKIP: docker not found (install Docker Desktop or use gh CLI instead)'
+    exit 0
+}
+
+$script:didWork = $false
+$failures = @()
+
+function Test-GithubMcpListed {
+    param([string]$File, [string]$ConfigPath)
+    if ($ConfigPath) {
+        return ((Test-Path $ConfigPath) -and ([IO.File]::ReadAllText($ConfigPath).IndexOf(('"' + $serverName + '"'), [StringComparison]::Ordinal) -ge 0))
+    }
+    $result = Invoke-Captured $File @('mcp', 'list')
+    $text = "$($result.Out)`n$($result.Err)"
+    return ($text.IndexOf($serverName, [StringComparison]::Ordinal) -ge 0)
+}
+
+function Register-GithubMcp {
+    param([string]$Label, [string]$File, [string[]]$Arguments, [string]$ConfigPath)
+    if (Test-GithubMcpListed $File $ConfigPath) {
+        Write-Host "$Label`: $serverName MCP is already registered"
+        return
+    }
+    $code = Invoke-Logged $File $Arguments
+    Assert-ExitCode $code "$Label mcp add"
+    if (-not (Test-GithubMcpListed $File $ConfigPath)) { throw "$serverName was not listed after adding it" }
+    $script:didWork = $true
+    Write-Host "$Label`: registered the $serverName MCP server"
+}
+
+$claude = Get-CommandPath 'claude'
+if ($claude) {
+    try {
+        Register-GithubMcp 'Claude Code' $claude (@('mcp', 'add', '--scope', 'user', $serverName, '-e', 'GITHUB_PERSONAL_ACCESS_TOKEN', '--') + $mcpCommand) ''
+    } catch {
+        $failures += "Claude Code: $($_.Exception.Message)"
+    }
+}
+
+$codex = Get-CommandPath 'codex'
+if ($codex) {
+    try {
+        Register-GithubMcp 'Codex' $codex (@('mcp', 'add', $serverName, '--env', 'GITHUB_PERSONAL_ACCESS_TOKEN', '--') + $mcpCommand) ''
+    } catch {
+        $failures += "Codex: $($_.Exception.Message)"
+    }
+}
+
+$gemini = Get-CommandPath 'gemini'
+if ($gemini) {
+    try {
+        Register-GithubMcp 'Gemini CLI' $gemini (@('mcp', 'add', '--scope', 'user', '-e', 'GITHUB_PERSONAL_ACCESS_TOKEN', $serverName) + $mcpCommand) "$HOME\.gemini\settings.json"
+    } catch {
+        $failures += "Gemini CLI: $($_.Exception.Message)"
+    }
+}
+
+if ($failures.Count -gt 0) {
+    throw ("GitHub MCP registration failed: " + ($failures -join '; '))
+}
+
+if (-not $script:didWork) {
+    Write-Output 'SKIP: github MCP already registered or no supported CLI detected'
+}
