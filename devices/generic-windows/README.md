@@ -87,7 +87,7 @@ complete (standard + VS Code 확장):
 ### git
 - Setup: [scripts/setup-git.ps1](scripts/setup-git.ps1) (`-Edition` 파라미터로 설치 형태를 고름. 기본값 `Full`은 Git Bash 포함 정식판(PortableGit)을, `MinGit`은 Git Bash·GUI·자격 증명 관리자 없는 핵심 명령만 있는 최소판을 공식 릴리스에서 per-user 설치. generic-windows는 lite 프로필에서 `MinGit`, standard·complete 프로필에서 `Full`로 실행하고, desktop은 `Full`로 실행. 탐색기 오른쪽 버튼 메뉴 제거. Windows 공통 스크립트, desktop·titan-s260·thinkpad-s2-2g도 사용)
 - 다시 실행 시: 요청한 형태를 만족하는 Git이 설치돼 있고 아래 전역 설정이 모두 같으면 건너뜀. `Full` 요청에 MinGit만 있으면 건너뛰지 않고 정식판을 그 위에 설치해 교체함. `MinGit` 요청에 정식판이 있으면 그대로 인정하고 낮추지 않음. 설치만 돼 있으면 빠진 설정만 적용
-- 전역 설정: `user.name`, `user.email`(GitHub noreply 주소로 비식별화), `init.defaultBranch=main`(새 저장소 첫 브랜치), `fetch.prune=true`(원격에서 지운 브랜치 정리), `pull.rebase=false`(pull은 merge로 합침)
+- 전역 설정: `user.name`, `user.email`(GitHub noreply 주소로 비식별화), `init.defaultBranch=main`(새 저장소 첫 브랜치), `fetch.prune=true`(원격에서 지운 브랜치 정리), `pull.rebase=true` · `rebase.autoStash=true`(pull 시 직선 이력 유지 · 미커밋 수정 자동 보관/복원)
 
 ### zed
 - Setup: [scripts/setup-zed.ps1](scripts/setup-zed.ps1) (공식 GitHub 릴리스 설치 파일로 per-user 설치, 관리자 권한 불필요. 가벼운 편집기라 lite 프로필의 기본 편집기이며, 에이전트 패널에서 ACP로 Claude·Codex·OpenCode 등을 붙여 쓸 수 있음. 사용자 설정 `%APPDATA%\Zed\settings.json`에 텔레메트리 끄기를 넣음)

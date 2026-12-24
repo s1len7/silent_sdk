@@ -19,7 +19,7 @@ curl -fsSL https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/gene
 ### git
 - Setup: [scripts/setup_git.sh](scripts/setup_git.sh) (사용자 범위 위주 설정)
 - 다시 실행 시: Git이 설치돼 있고 아래 전역 설정이 모두 같으면 건너뜀. 설치만 돼 있으면 빠진 설정만 적용
-- 전역 설정: `user.name`, `user.email`(GitHub noreply 주소로 비식별화), `init.defaultBranch=main`(새 저장소 첫 브랜치), `fetch.prune=true`(원격에서 지운 브랜치 정리), `pull.rebase=false`(pull은 merge로 합침)
+- 전역 설정: `user.name`, `user.email`(GitHub noreply 주소로 비식별화), `init.defaultBranch=main`(새 저장소 첫 브랜치), `fetch.prune=true`(원격에서 지운 브랜치 정리), `pull.rebase=true` · `rebase.autoStash=true`(pull 시 직선 이력 유지 · 미커밋 수정 자동 보관/복원)
 
 ### vscode
 - Setup: [scripts/setup_vscode.sh](scripts/setup_vscode.sh) (가능하면 사용자 단위로 설치)

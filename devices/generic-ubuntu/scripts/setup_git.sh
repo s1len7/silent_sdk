@@ -5,13 +5,14 @@ source "$(dirname "$0")/lib.sh"
 # 전역 설정 (이 계정의 ~/.gitconfig에만 저장)
 # 커밋 작성자는 GitHub noreply 주소로 실제 이메일이 커밋에 들어가지 않게 함,
 # 새 저장소 첫 브랜치는 GitHub 기본값 main, fetch 때 원격에서 지운 브랜치 정리,
-# pull은 rebase 대신 merge (AGENTS.md의 pull 또는 fetch 후 merge, Ubuntu에는 기본값이 없음)
+# pull은 rebase + autoStash (VS Code Pull/Sync 및 CLI에서 직선 이력 유지 · 미커밋 수정 자동 보관/복원)
 GIT_CONFIG=(
     'user.name=silent'
     'user.email=20176737+s1len7@users.noreply.github.com'
     'init.defaultBranch=main'
     'fetch.prune=true'
-    'pull.rebase=false'
+    'pull.rebase=true'
+    'rebase.autoStash=true'
 )
 
 # 빠졌거나 값이 다른 설정 키를 한 줄에 하나씩 출력

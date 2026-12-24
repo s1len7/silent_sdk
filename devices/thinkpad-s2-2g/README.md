@@ -146,7 +146,7 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/thinkpad-s2
 
 - Setup: [generic-windows/scripts/setup-git.ps1](../generic-windows/scripts/setup-git.ps1) (기본값 `-Edition Full`로 Git Bash 포함 정식판을 per-user 설치, 탐색기 오른쪽 버튼 메뉴 제거. MinGit만 있으면 정식판으로 교체하고, 정식판이 있으면 그대로 인정)
   - 다시 실행 시: Git이 설치돼 있고 아래 전역 설정이 모두 같으면 건너뜀. 설치만 돼 있으면 빠진 설정만 적용
-  - 전역 설정: `user.name`, `user.email`(GitHub noreply 주소로 비식별화), `init.defaultBranch=main`(새 저장소 첫 브랜치), `fetch.prune=true`(원격에서 지운 브랜치 정리), `pull.rebase=false`(pull은 merge로 합침)
+  - 전역 설정: `user.name`, `user.email`(GitHub noreply 주소로 비식별화), `init.defaultBranch=main`(새 저장소 첫 브랜치), `fetch.prune=true`(원격에서 지운 브랜치 정리), `pull.rebase=true` · `rebase.autoStash=true`(pull 시 직선 이력 유지 · 미커밋 수정 자동 보관/복원)
 
 
 ### Python

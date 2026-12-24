@@ -40,13 +40,14 @@ Write-Host "Environment: $($os.ProductName) build $($os.CurrentBuild), admin ses
 # Global settings (~/.gitconfig of this Windows account only):
 # commit identity with the GitHub noreply address so the real email never lands in commits,
 # 'main' as the first branch of new repos (GitHub default), remote-deleted branches pruned on fetch,
-# and pull merging instead of rebasing (AGENTS.md: pull, or fetch then merge)
+# and pull rebasing with autostash so VS Code Pull/Sync stays linear and handles uncommitted edits cleanly
 $gitConfig = [ordered]@{
     'user.name'          = 'silent'
     'user.email'         = '20176737+s1len7@users.noreply.github.com'
     'init.defaultBranch' = 'main'
     'fetch.prune'        = 'true'
-    'pull.rebase'        = 'false'
+    'pull.rebase'        = 'true'
+    'rebase.autoStash'   = 'true'
 }
 $installDir = "$env:LOCALAPPDATA\Programs\Git"
 $userGit  = "$installDir\cmd\git.exe"
@@ -74,7 +75,7 @@ $editionSatisfied = ($existingEdition -eq 'Full') -or ($existingEdition -eq $Edi
 if ($git) { Write-Host "Existing Git: $git ($existingEdition), requested edition: $Edition" }
 
 # Global settings are checked separately from the install: each of the
-# five settings is read back, and only missing or differing ones are set.
+# configured settings is read back, and only missing or differing ones are set.
 function Get-PendingConfig {
     @($gitConfig.Keys | Where-Object { (& $git config --global $_) -ne $gitConfig[$_] })
 }

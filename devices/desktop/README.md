@@ -205,7 +205,7 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
 
 - Setup: [../generic-windows/scripts/setup-git.ps1](../generic-windows/scripts/setup-git.ps1) (Windows 공통 스크립트, `-Edition Full`로 Git Bash 포함 정식판 최신 64-bit를 per-user 무인 설치. Claude Code 등 에이전트 훅이 Git Bash를 요구하므로 desktop은 MinGit이 아니라 정식판)
   - 다시 실행 시: 정식판 Git이 설치돼 있고 아래 전역 설정이 모두 같으면 건너뜀. MinGit만 있으면 건너뛰지 않고 정식판으로 교체함. 설치만 돼 있으면 빠진 설정만 적용
-  - 전역 설정: `user.name`, `user.email`(GitHub noreply 주소로 비식별화), `init.defaultBranch=main`(새 저장소 첫 브랜치), `fetch.prune=true`(원격에서 지운 브랜치 정리), `pull.rebase=false`(pull은 merge로 합침)
+  - 전역 설정: `user.name`, `user.email`(GitHub noreply 주소로 비식별화), `init.defaultBranch=main`(새 저장소 첫 브랜치), `fetch.prune=true`(원격에서 지운 브랜치 정리), `pull.rebase=true` · `rebase.autoStash=true`(pull 시 직선 이력 유지 · 미커밋 수정 자동 보관/복원)
 
 
 ### Python

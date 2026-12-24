@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Git 전역 커밋 작성자 설정 (이 계정의 ~/.gitconfig에만 저장)
-# 실제 이메일이 커밋에 들어가지 않게 GitHub noreply 주소를 씀
+# Git 전역 설정 (이 계정의 ~/.gitconfig에만 저장)
+# 실제 이메일이 커밋에 들어가지 않게 GitHub noreply 주소를 쓰고,
+# pull은 rebase + autoStash로 직선 이력 유지 및 미커밋 수정 자동 보관/복원
 # Git은 이미 설치돼 있다고 보고 설치하지 않음 (없으면 Xcode Command Line Tools 설치를 안내하고 실패)
 set -euo pipefail
 source "$(dirname "$0")/lib.sh"
@@ -8,6 +9,8 @@ source "$(dirname "$0")/lib.sh"
 GIT_CONFIG=(
     'user.name=silent'
     'user.email=20176737+s1len7@users.noreply.github.com'
+    'pull.rebase=true'
+    'rebase.autoStash=true'
 )
 
 # macOS의 /usr/bin/git은 Command Line Tools가 없으면 설치 창만 띄우므로 실제 실행으로 확인
@@ -28,7 +31,7 @@ pending_config() {
 
 pending="$(pending_config)"
 if [[ -z "$pending" ]]; then
-    skip_done "Git user.name and user.email are already set"
+    skip_done "Git global settings are already set"
 fi
 
 while IFS= read -r entry; do
