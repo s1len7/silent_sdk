@@ -1,6 +1,10 @@
 # AI 에이전트 지침서
 
-> 이 문서는 `silent_sdk`와 파생 프로젝트의 최상위 규칙이다. **무엇을 지켜야 하는지(What)**만 적고, **상세 절차(How)**는 `.agents/rules/*.md`와 `.agents/skills/*/SKILL.md`에 둔다. 충돌 시 이 문서를 우선하고 충돌 내용을 보고한다.
+> 이 문서는 `silent_sdk`와 파생 프로젝트의 최상위 규칙이다. 충돌 시 이 문서를 우선하고 충돌 내용을 보고한다.
+> - **`AGENTS.md` (What · 경계)**: 항상 적용되는 판단 기준·금지·승인 경계와 문서 라우팅(언제 어느 문서를 열지)
+> - **`.agents/rules/*.md` (How · 기준)**: 영역이 정해진 뒤의 상세 기준·형식·예외
+> - **`.agents/skills/*/SKILL.md` (How · 순서)**: 특정 업무의 시작부터 검증까지의 실행 순서
+> - **`docs/architecture/*.md` (Why · 구조)**: 설계 결정의 이유(Why), 시스템 구조, 프로토콜 규격
 
 ## 1. 응답·보고·실행 경계
 
@@ -16,7 +20,7 @@
 - 안전 검사·정책 차단 시 주체(`what`), 사유(`why`, 없으면 `"알 수 없음"`), 다음 시도를 함께 보고할 것.
 - 장비 README 수정 시 형식 규칙·타 장비 문서와 대조하고, desktop 한글 파일은 바이트로 쓴 뒤 깨진 줄 0개를 확인할 것.
 - 목록·문서 추가 시 전체 구조를 먼저 읽고, 선택지는 실제 존재 여부를 확인한 뒤 제안할 것.
-- 상세 절차·계획/승인 규칙·보고 템플릿: [.agents/rules/reporting-and-writing.md](.agents/rules/reporting-and-writing.md)
+- **언제 열 것**: 보고·선택지·상태 변경 계획/승인·시각화·글쓰기 작업 전에 [.agents/rules/reporting-and-writing.md](.agents/rules/reporting-and-writing.md)를 열 것.
 
 ## 2. 작업 범위·설계·Git·CI
 
@@ -26,7 +30,7 @@
 - `merge`·`pull` 시 무충돌 양쪽 보존은 자동 병합하고 내용 충돌만 확인받을 것.
 - 새 파일·폴더 이름은 영문·숫자·`-`·`_`만, 임시 파일은 `tmp/`에만 두고, 새 저장소·하위 프로젝트는 `.gitattributes`를 먼저 만들 것.
 - 토큰 소비를 최소화할 것 (의무 보고·선택 버튼은 간결하게 유지).
-- 상세 절차: [.agents/rules/git-and-repo.md](.agents/rules/git-and-repo.md)
+- **언제 열 것**: 커밋·푸시·브랜치·CI·파일명·파생 프로젝트 작업 전에 [.agents/rules/git-and-repo.md](.agents/rules/git-and-repo.md)를 열 것.
 
 ## 3. 설계·구현·문서·로그
 
@@ -37,7 +41,7 @@
 - 파일 로그는 `logfmt` 원본, 수준은 `debug`·`info`·`warn`·`error` 4개만 사용할 것.
 - 한글 리터럴 `.ps1`은 UTF-8 BOM 저장, 한글 인자는 UTF-8 파일로 전달할 것 (`.githooks/pre-commit` 검사).
 - 탐색기 더블클릭용 `.ps1`에는 같은 이름의 `.bat` 래퍼와 마지막 줄 `pause`를 함께 둘 것.
-- 상세 절차: [.agents/rules/coding-and-logging.md](.agents/rules/coding-and-logging.md)
+- **언제 열 것**: 코드·설정·호스트명·주석·로그(`logfmt`)·`.ps1`/`.bat` 수정 전에 [.agents/rules/coding-and-logging.md](.agents/rules/coding-and-logging.md)를 열 것.
 
 ## 4. 검증·보안·공개 저장소
 
@@ -47,7 +51,7 @@
 - 긴 작업에는 짧은 타임아웃을 걸고, 중단 시 프로세스 트리 종료 후 잔여 0개·잠금 해제까지 두 번 확인할 것. 간격·시각은 딱 떨어지는 값(5분, 15분 등)을 쓸 것.
 - 공개 저장소·로그에 비밀값·개인정보를 절대 넣지 말고, 비밀값은 `.env` 또는 Bitwarden(`Get-SilentSecret.ps1`)으로만 주입할 것.
 - 버전은 `CalVer`, 커밋 작성자는 `silent` noreply 주소(AI 공동 작성자 줄 금지). 외부 자산 라이선스를 확인하고 공식·활발한 OSS를 우선할 것.
-- 법령·규제 참고: [.agents/rules/legal-reference.md](.agents/rules/legal-reference.md) · 상세 절차: [.agents/rules/verification-and-security.md](.agents/rules/verification-and-security.md)
+- **언제 열 것**: 국내 법령·규제 검토 시 [.agents/rules/legal-reference.md](.agents/rules/legal-reference.md), 검증·진단·보안·비밀값·OSS 점검 전에 [.agents/rules/verification-and-security.md](.agents/rules/verification-and-security.md)를 열 것.
 
 ## 5. 장비 작업·AI 모델
 
@@ -58,14 +62,14 @@
 - **AI 모델·보안**: 무료+도구 호출 필수. 데이터 외부 이용 가능 무료 모델·Junie에는 공개 자료만 맡기고 학습 설정 OFF. 종료일 있는 에이전트부터 소모([프로파일](docs/architecture/agent-profiles.md)). `Muse`/`Pickle` 토큰 소모 인지 시 Slack 폴링 `pause`·재개 예약.
 - **위임·모니터링**: 완료 조건·타임아웃·heartbeat 신호(2분 간격)로 정체 시 중단/재배정. 텔레그램 알림 `[장비][주체] {내용}`. 역공학 전 동봉 문서 먼저 읽기.
 - **팩트체크·후속**: 판단 전 `origin/main`·현재 값·실제 주소 응답 직접 확인(캐시 불신). 이미지는 직접 열어 첨부·설명. 착수 보고 시 실행 증거 제시. 원인 보고 후 다음 계획·선택지 제시, 막히면 대안 시도. 비교 요청은 읽기 전용, 강한 지적 시 원인+방법+규칙 기록, 지시자 지시는 즉시 착수, 시스템 차단 사유 보고, 상대 위치별 주소 제공.
-- 상세 절차: [.agents/rules/device-and-setup.md](.agents/rules/device-and-setup.md), [windows-headless 스킬](.agents/skills/windows-headless/SKILL.md)
+- **언제 열 것**: 원격 장비 작업·AI 모델 선정 전에 [.agents/rules/device-and-setup.md](.agents/rules/device-and-setup.md), 창·포커스 없는 백그라운드 실행 전에 [windows-headless 스킬](.agents/skills/windows-headless/SKILL.md)을 열 것.
 
 ## 6. `silent_sdk` 구조·셋업
 
 - 장비별 자동화는 `devices/<장비>/`에서 동일 구조·이름·형식으로 관리할 것.
 - 설치 스크립트 추가 시 `README`·전체 셋업 단계 목록에 동시 반영 (`.githooks/check-setup-registration.sh` 검사).
 - 셋업은 기능별 모듈·멱등 `SKIP`·부분 실패 시 계속 진행·끝에 `OK`/`SKIP`/`FAIL` 요약. 플랫폼 `README`는 정해진 형식 준수.
-- 상세 절차: [.agents/rules/device-and-setup.md](.agents/rules/device-and-setup.md), [ps-setup-module 스킬](.agents/skills/ps-setup-module/SKILL.md)
+- **언제 열 것**: 장비 셋업·`README` 구조 변경 전에 [.agents/rules/device-and-setup.md](.agents/rules/device-and-setup.md), Windows `setup-*.ps1` 모듈 작성 전에 [ps-setup-module 스킬](.agents/skills/ps-setup-module/SKILL.md)을 열 것.
 
 <!-- imported from ~/CLAUDE.md -->
 # graphify
