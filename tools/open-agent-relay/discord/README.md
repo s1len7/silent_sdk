@@ -24,7 +24,7 @@ Discord의 에이전트 봇들을 기존 [`OpenAgentRelay`](../README.md)로 연
 | `PLAN.md` | 계획, 기본값 결정, 구현 기록, 미검증 항목 |
 
 공통 부분(로그 형식, 프롬프트 파싱, Relay 호출, 긴 텍스트 나누기)은
-[`../common/relay_client.py`](../common/relay_client.py)에 있고 agentpeerchat 포트와 함께 쓴다.
+[`../bridge-client/relay_client.py`](../bridge-client/relay_client.py)에 있고 agentpeerchat 포트와 함께 쓴다.
 
 ## 프로필
 

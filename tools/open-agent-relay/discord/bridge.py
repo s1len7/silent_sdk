@@ -33,12 +33,12 @@ import urllib.parse
 import urllib.request
 import uuid
 
-# 공통 모듈(common/relay_client.py)을 같은 저장소 안에서 불러온다
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "common"))
+# 공통 모듈(bridge-client/relay_client.py)을 같은 저장소 안에서 불러온다
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "bridge-client"))
 
 from relay_client import (  # noqa: E402
     RelayClient,
-    log_line as _common_log_line,
+    log_line as _client_log_line,
     parse_prompt,
     profile_token,
     relay_token_from_config,
@@ -102,7 +102,7 @@ def set_log_file(path: str | Path | None) -> None:
 
 def log_line(msg: str, *, stream=None) -> None:
     """공통 콘솔 출력 형식으로 한 줄 출력하고, 켜져 있으면 파일에도 남긴다."""
-    _common_log_line(TOOL_NAME, msg, stream=stream)
+    _client_log_line(TOOL_NAME, msg, stream=stream)
     if _LOG_FILE is not None:
         from datetime import datetime
 

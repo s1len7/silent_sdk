@@ -33,7 +33,7 @@ from bridge import (  # noqa: E402
     should_handle,
     validate_config,
 )
-sys.path.insert(0, str(ROOT.parent / "common"))
+sys.path.insert(0, str(ROOT.parent / "bridge-client"))
 from relay_client import parse_prompt, split_text  # noqa: E402
 
 

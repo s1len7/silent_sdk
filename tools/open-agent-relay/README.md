@@ -160,7 +160,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\open-agent-relay\setup
 | Discord | `discord/` | 한 프로세스, 프로필별 스레드, Gateway 웹소켓. 멘션·답글·DM 기본 응답, 허용 목록 기본 닫힘 |
 
 agentpeerchat과 discord가 함께 쓰는 로그 형식·프롬프트 파싱·Relay 호출·긴 텍스트 나누기는
-`common/relay_client.py`에 있다. Discord 설정 순서는 `discord/README.md`를 본다.
+`bridge-client/relay_client.py`에 있다. Discord 설정 순서는 `discord/README.md`를 본다.
 
 ## 검증 및 제한 사항
 

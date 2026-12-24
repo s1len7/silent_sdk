@@ -39,11 +39,11 @@
 
 ### 1. 공통화
 
-- `tools/open-agent-relay/common/relay_client.py` 신규: 로그 형식, 프롬프트 파싱,
+- `tools/open-agent-relay/bridge-client/relay_client.py` 신규: 로그 형식, 프롬프트 파싱,
   Relay 호출, 긴 텍스트 나누기, 토큰 환경변수 읽기. agentpeerchat과 discord가 같이 쓴다.
 - `tools/open-agent-relay/agentpeerchat/bridge.py`가 공통 모듈을 쓰게 고쳤다.
   기존 공개 이름과 동작(답장 성공 뒤 ACK, 반복 실패 상한)은 그대로다.
-- `tools/open-agent-relay/common/README.md`에 공통 모듈을 등록했다.
+- `tools/open-agent-relay/bridge-client/README.md`에 공통 모듈을 등록했다.
 
 ### 2. Discord 브리지 `tools/open-agent-relay/discord/`
 

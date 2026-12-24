@@ -14,13 +14,13 @@ import time
 import urllib.error
 import uuid
 
-# 공통 모듈(common/relay_client.py)을 같은 저장소 안에서 불러온다
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "common"))
+# 공통 모듈(bridge-client/relay_client.py)을 같은 저장소 안에서 불러온다
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "bridge-client"))
 
 from relay_client import (  # noqa: E402
     RelayClient,
     http_json,
-    log_line as _common_log_line,
+    log_line as _client_log_line,
     parse_prompt,
     profile_token,
     relay_token_from_config,
@@ -42,7 +42,7 @@ __all__ = [
 
 def log_line(msg: str, *, stream=None) -> None:
     """공통 콘솔 출력 형식으로 한 줄 출력한다."""
-    _common_log_line(TOOL_NAME, msg, stream=stream)
+    _client_log_line(TOOL_NAME, msg, stream=stream)
 
 
 def _http_json(method: str, url: str, *, token: str, body: dict | None = None, headers: dict | None = None, timeout: int = 120):
