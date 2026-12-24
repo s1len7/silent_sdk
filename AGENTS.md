@@ -35,6 +35,7 @@
 - 장비 호스트 이름은 영문 소문자·숫자·하이픈(`-`)만 쓸 것.
 - 주석은 한글로, 로그와 콘솔 출력은 영어로 쓸 것 (장비 `AGENTS.md` 예외 우선).
 - 파일 로그는 `logfmt` 원본으로 저장하고 수준은 `debug`·`info`·`warn`·`error` 4개만 쓸 것.
+- 한글 리터럴이 든 `.ps1`은 UTF-8 BOM으로 저장하고, 한글 인자는 UTF-8 파일로 넘길 것 (BOM 없는 `.ps1`의 한글은 PowerShell 5.1이 ANSI로 읽어 깨짐. `.githooks/pre-commit`이 검사).
 - 언어별 표준 스타일 가이드를 준수하고, 탐색기 더블클릭용 `.ps1`에는 같은 이름의 `.bat` 래퍼와 마지막 줄 `pause`를 함께 둘 것.
 - 상세 절차(호스트명 규칙 예시·Python·Docker·`logfmt`): [.agents/rules/coding-and-logging.md](.agents/rules/coding-and-logging.md)
 
