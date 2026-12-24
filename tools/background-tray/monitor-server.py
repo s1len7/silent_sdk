@@ -247,10 +247,61 @@ def build_status(config_path, force=False):
             "taskState": tasks.get(svc["task"], "") if svc["task"] else "",
             "pids": [m["pid"] for m in matches],
         })
-    data = {"services": out, "at": int(time.time())}
+    data = {"services": out, "overview": overview(), "at": int(time.time())}
     with _lock:
         _cache["at"] = now
         _cache["data"] = data
+    return data
+
+
+_overview = {"at": 0.0, "data": {"tasks": [], "processes": []}, "refreshing": False}
+
+
+def refresh_overview():
+    # Root-path scheduled tasks plus agent-related processes, one PS call.
+    script = (
+        "$tasks=@(Get-ScheduledTask | Where-Object { $_.TaskPath -eq '\\' } |"
+        "ForEach-Object { $info=$_ | Get-ScheduledTaskInfo -ErrorAction SilentlyContinue;"
+        "@{name=$_.TaskName;state=[string]$_.State;"
+        "last=if($info -and $info.LastRunTime){$info.LastRunTime.ToString('MM-dd HH:mm')}else{''}} });"
+        "$kw='silent_sdk|open-agent-relay|junie|cline|aside|hermes|freebuff|kilo|opencode|devin|dosbox';"
+        "$procs=@(Get-CimInstance Win32_Process -ErrorAction SilentlyContinue |"
+        "Where-Object { $_.CommandLine -match $kw } |"
+        "ForEach-Object { @{name=$_.Name;pid=$_.ProcessId;"
+        "mem=[math]::Round($_.WorkingSetSize/1MB)} });"
+        "@{tasks=$tasks;processes=$procs}|ConvertTo-Json -Depth 4 -Compress")
+    data = json.loads(run_ps(script, timeout=30) or "{}")
+    for key in ("tasks", "processes"):
+        if isinstance(data.get(key), dict):
+            data[key] = [data[key]]
+        data[key] = data.get(key) or []
+    data["tasks"].sort(key=lambda t: (t["state"] != "Running", t["name"]))
+    data["processes"].sort(key=lambda x: -x["mem"])
+    return data
+
+
+def overview():
+    now = time.monotonic()
+    with _lock:
+        stale = now - _overview["at"] > 30
+        spawn = stale and not _overview["refreshing"]
+        if spawn:
+            _overview["refreshing"] = True
+        data = _overview["data"]
+    if spawn:
+        def work():
+            try:
+                fresh = refresh_overview()
+                with _lock:
+                    _overview["data"] = fresh
+                    _overview["at"] = time.monotonic()
+            except Exception:
+                with _lock:
+                    _overview["at"] = time.monotonic()
+            finally:
+                with _lock:
+                    _overview["refreshing"] = False
+        threading.Thread(target=work, daemon=True).start()
     return data
 
 
@@ -417,6 +468,8 @@ color:inherit}
 <button id="tokenBtn">토큰으로 인증</button>
 </div>
 <div id="list">불러오는 중…</div><div id="msg"></div>
+<h1>예약 작업</h1><div id="tasks">불러오는 중…</div>
+<h1>에이전트 프로세스</h1><div id="procs">불러오는 중…</div>
 <script>
 const t=new URLSearchParams(location.search).get('t')||'';
 const list=document.getElementById('list'),msg=document.getElementById('msg');
@@ -470,6 +523,31 @@ async function refresh(){
         act(s.name,s.alive?'stop':'start');};
       row.append(dot,name,btn);list.appendChild(row);
     }
+
+    const ov=d.overview||{tasks:[],processes:[]};
+    const tasksEl=document.getElementById('tasks');tasksEl.innerHTML='';
+    for(const tk of ov.tasks){
+      const row=document.createElement('div');row.className='row';
+      const dot=document.createElement('span');
+      dot.className='dot '+(tk.state==='Running'?'on':tk.state==='Ready'?'half':'off');
+      const name=document.createElement('span');name.className='name';
+      name.textContent=tk.name;
+      const sub=document.createElement('div');sub.className='sub';
+      sub.textContent=tk.state+(tk.last?' · 마지막 '+tk.last:'');
+      name.appendChild(sub);row.append(dot,name);tasksEl.appendChild(row);
+    }
+    if(!ov.tasks.length)tasksEl.textContent='없음';
+    const procsEl=document.getElementById('procs');procsEl.innerHTML='';
+    for(const pr of ov.processes){
+      const row=document.createElement('div');row.className='row';
+      const dot=document.createElement('span');dot.className='dot on';
+      const name=document.createElement('span');name.className='name';
+      name.textContent=pr.name;
+      const sub=document.createElement('div');sub.className='sub';
+      sub.textContent='PID '+pr.pid+' · '+pr.mem+'MB';
+      name.appendChild(sub);row.append(dot,name);procsEl.appendChild(row);
+    }
+    if(!ov.processes.length)procsEl.textContent='없음';
   }catch(e){list.textContent='연결 실패';}
 }
 refresh();setInterval(()=>{if(!document.hidden)refresh();},5000);

@@ -54,7 +54,6 @@
       "task": "Slack Relay Bridge",
       "source": "tools/open-agent-relay/slack"
     },
-
     {
       "name": "agentpeerchat@relay",
       "process": "python",
@@ -70,14 +69,6 @@
       "port": 0,
       "task": "Discord Agent Bridge",
       "source": "tools/open-agent-relay/discord"
-    },
-    {
-      "name": "hermes@slack-relay",
-      "process": "node",
-      "match": "--profile hermes",
-      "port": 0,
-      "task": "Slack Relay Hermes Bridge",
-      "source": "tools/open-agent-relay/slack"
     }
   ],
   "periodicTasks": [
