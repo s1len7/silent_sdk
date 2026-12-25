@@ -18,9 +18,16 @@ claude-codyssey    # Codyssey (ANTHROPIC_API_KEY, claude-opus-4-8 / claude-haiku
 claude-default     # 원본 복구 후 실행 (settings.json env 게이트웨이 키 제거)
 ```
 
-탐색기에서 더블클릭할 때는 같은 폴더의 `run-claude-freellmapi.bat`, `run-claude-codyssey.bat`, `run-claude-default.bat`를 씁니다.
-- **`run-claude-freellmapi.bat`**: `~/silent_sdk/.claude/settings.json`의 `env`에 FreeLLMAPI URL·토큰(`ANTHROPIC_BASE_URL`, `ANTHROPIC_AUTH_TOKEN`, `CLAUDE_CODE_AUTO_MODE_SERVER=0`)을 기록하고, 충돌하는 `ANTHROPIC_API_KEY`·모델 키를 제거합니다(기존 파일은 `settings.json.bak-<시각>`으로 백업, `.claude/.gitignore`로 커밋 차단).
-- **`claude-free`**: `settings.json`을 건드리지 않고 실행 동안만 프로세스 환경변수로 실행합니다.
+탐색기에서 더블클릭할 때는 목적에 따라 아래 배치 파일을 씁니다.
+
+| 모드 | 설정만 변경 (`~/silent_sdk/.claude/settings.json`) | 프로세스 실행 (환경변수 전환) |
+| --- | --- | --- |
+| FreeLLMAPI | `set-claude-freellmapi.bat` | `run-claude-freellmapi.bat` |
+| Codyssey | `set-claude-codyssey.bat` | `run-claude-codyssey.bat` |
+| Default (원본) | `set-claude-default.bat` | `run-claude-default.bat` |
+
+- `set-claude-*.bat`는 기존 파일이 있으면 `settings.json.bak-<시각>`으로 백업하고 `env` 키만 교체·제거합니다(`.claude/.gitignore`로 커밋 차단).
+- `run-claude-*.bat`는 `settings.json`을 덮어쓰지 않고 해당 실행 프로세스에만 환경변수를 넣어 실행합니다(`run-claude-default.bat`는 복구 후 실행).
 
 ## 환경변수 / 시크릿
 

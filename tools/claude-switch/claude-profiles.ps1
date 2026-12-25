@@ -100,6 +100,100 @@ function Set-ClaudeFreeSetting {
     Write-Host "[claude-free] CLAUDE_CODE_AUTO_MODE_SERVER = 0 (removed ANTHROPIC_API_KEY/MODEL overrides)" -ForegroundColor Cyan
 }
 
+function Resolve-CodysseyConfig {
+    param([Parameter(Mandatory = $true)][string]$RepoRoot)
+
+    $secretLoader = Join-Path $RepoRoot "tools\bw-session\Get-SilentSecret.ps1"
+    if (Test-Path $secretLoader) {
+        . $secretLoader
+    }
+
+    $baseUrl = if ($env:CODYSSEY_BASE_URL) { $env:CODYSSEY_BASE_URL } else { "https://copa.codyssey.kr" }
+    $apiKey = $env:CODYSSEY_API_KEY
+    if (-not $apiKey -and (Get-Command Get-SilentSecret -ErrorAction SilentlyContinue)) {
+        $apiKey = Get-SilentSecret -Name "CODYSSEY_API_KEY"
+    }
+    if (-not $apiKey) {
+        foreach ($candidate in @(
+            (Join-Path $RepoRoot ".claude\settings.json"),
+            (Join-Path $HOME ".claude\settings.json")
+        )) {
+            if (Test-Path $candidate) {
+                $settings = Get-Content $candidate -Raw -Encoding UTF8 | ConvertFrom-Json
+                if ($settings.env -and $settings.env.ANTHROPIC_API_KEY) {
+                    $apiKey = $settings.env.ANTHROPIC_API_KEY
+                    break
+                }
+            }
+        }
+    }
+    if (-not $apiKey) {
+        throw "CODYSSEY_API_KEY is not set (env, Bitwarden, .env, or settings.json)."
+    }
+
+    return @{
+        BaseUrl        = $baseUrl.TrimEnd("/")
+        ApiKey         = $apiKey
+        Model          = if ($env:CODYSSEY_MODEL) { $env:CODYSSEY_MODEL } else { "claude-opus-4-8" }
+        SmallFastModel = if ($env:CODYSSEY_SMALL_FAST_MODEL) { $env:CODYSSEY_SMALL_FAST_MODEL } else { "claude-haiku-4" }
+    }
+}
+
+function Set-ClaudeCodysseySetting {
+    [CmdletBinding(SupportsShouldProcess)]
+    param(
+        [string]$SettingsPath
+    )
+
+    $repoRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
+    if (-not $SettingsPath) {
+        $SettingsPath = Join-Path $repoRoot ".claude\settings.json"
+    }
+
+    if (-not $PSCmdlet.ShouldProcess($SettingsPath, "Update env for Codyssey")) {
+        return
+    }
+
+    $cfg = Resolve-CodysseyConfig -RepoRoot $repoRoot
+    $settingsDir = Split-Path -Parent $SettingsPath
+    if (-not (Test-Path -LiteralPath $settingsDir)) {
+        New-Item -ItemType Directory -Path $settingsDir -Force | Out-Null
+    }
+
+    if (Test-Path -LiteralPath $SettingsPath) {
+        $backupPath = "$SettingsPath.bak-$(Get-Date -Format 'yyyyMMdd-HHmmss')"
+        Copy-Item -LiteralPath $SettingsPath -Destination $backupPath
+        $settings = Get-Content -LiteralPath $SettingsPath -Raw -Encoding UTF8 | ConvertFrom-Json
+        Write-Host "[claude-codyssey] backup: $backupPath" -ForegroundColor DarkGray
+    }
+    else {
+        $settings = [PSCustomObject]@{}
+    }
+
+    if (-not $settings.PSObject.Properties["env"] -or $null -eq $settings.env) {
+        $settings | Add-Member -NotePropertyName "env" -NotePropertyValue ([PSCustomObject]@{}) -Force
+    }
+
+    foreach ($k in @("ANTHROPIC_AUTH_TOKEN", "CLAUDE_CODE_AUTO_MODE_SERVER")) {
+        if ($settings.env.PSObject.Properties.Name -contains $k) {
+            $settings.env.PSObject.Properties.Remove($k)
+        }
+    }
+
+    $settings.env | Add-Member -NotePropertyName "ANTHROPIC_BASE_URL" -NotePropertyValue $cfg.BaseUrl -Force
+    $settings.env | Add-Member -NotePropertyName "ANTHROPIC_API_KEY" -NotePropertyValue $cfg.ApiKey -Force
+    $settings.env | Add-Member -NotePropertyName "ANTHROPIC_MODEL" -NotePropertyValue $cfg.Model -Force
+    $settings.env | Add-Member -NotePropertyName "ANTHROPIC_SMALL_FAST_MODEL" -NotePropertyValue $cfg.SmallFastModel -Force
+
+    $json = $settings | ConvertTo-Json -Depth 20
+    [System.IO.File]::WriteAllText($SettingsPath, $json, (New-Object System.Text.UTF8Encoding($false)))
+
+    Write-Host "[claude-codyssey] settings updated: $SettingsPath" -ForegroundColor Yellow
+    Write-Host "[claude-codyssey] ANTHROPIC_BASE_URL = $($cfg.BaseUrl)" -ForegroundColor Yellow
+    Write-Host "[claude-codyssey] ANTHROPIC_API_KEY = (set from env/bw/.env/settings, length=$($cfg.ApiKey.Length))" -ForegroundColor Yellow
+    Write-Host "[claude-codyssey] ANTHROPIC_MODEL = $($cfg.Model) / $($cfg.SmallFastModel)" -ForegroundColor Yellow
+}
+
 function Invoke-ClaudeProfile {
     [CmdletBinding()]
     param(
@@ -140,27 +234,11 @@ function Invoke-ClaudeProfile {
             Write-Host "[claude-free] -> $env:ANTHROPIC_BASE_URL" -ForegroundColor Cyan
         }
         else {
-            $baseUrl = if ($env:CODYSSEY_BASE_URL) { $env:CODYSSEY_BASE_URL } else { "https://copa.codyssey.kr" }
-            $apiKey = $env:CODYSSEY_API_KEY
-            if (-not $apiKey -and (Get-Command Get-SilentSecret -ErrorAction SilentlyContinue)) {
-                $apiKey = Get-SilentSecret -Name "CODYSSEY_API_KEY"
-            }
-            if (-not $apiKey) {
-                $settingsPath = Join-Path $HOME ".claude\settings.json"
-                if (Test-Path $settingsPath) {
-                    $settings = Get-Content $settingsPath -Raw | ConvertFrom-Json
-                    if ($settings.env -and $settings.env.ANTHROPIC_API_KEY) {
-                        $apiKey = $settings.env.ANTHROPIC_API_KEY
-                    }
-                }
-            }
-            if (-not $apiKey) {
-                throw "CODYSSEY_API_KEY is not set (env, Bitwarden, .env, or ~/.claude/settings.json)."
-            }
-            $env:ANTHROPIC_BASE_URL = $baseUrl.TrimEnd("/")
-            $env:ANTHROPIC_API_KEY = $apiKey
-            $env:ANTHROPIC_MODEL = if ($env:CODYSSEY_MODEL) { $env:CODYSSEY_MODEL } else { "claude-opus-4-8" }
-            $env:ANTHROPIC_SMALL_FAST_MODEL = if ($env:CODYSSEY_SMALL_FAST_MODEL) { $env:CODYSSEY_SMALL_FAST_MODEL } else { "claude-haiku-4" }
+            $cfg = Resolve-CodysseyConfig -RepoRoot $repoRoot
+            $env:ANTHROPIC_BASE_URL = $cfg.BaseUrl
+            $env:ANTHROPIC_API_KEY = $cfg.ApiKey
+            $env:ANTHROPIC_MODEL = $cfg.Model
+            $env:ANTHROPIC_SMALL_FAST_MODEL = $cfg.SmallFastModel
             Write-Host "[claude-codyssey] -> $env:ANTHROPIC_BASE_URL ($env:ANTHROPIC_MODEL)" -ForegroundColor Yellow
         }
 
@@ -185,15 +263,23 @@ function Invoke-ClaudeProfile {
 }
 
 function Restore-ClaudeDefaultSetting {
-    [CmdletBinding()]
+    [CmdletBinding(SupportsShouldProcess)]
     param(
-        [string]$SettingsPath = (Join-Path $HOME ".claude\settings.json")
+        [string]$SettingsPath
     )
+
+    $repoRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
+    if (-not $SettingsPath) {
+        $SettingsPath = Join-Path $repoRoot ".claude\settings.json"
+    }
 
     # 원본 Claude Code로 복구: settings.json env에 박힌 게이트웨이 주소·키를 지운다.
     # 지우기 전에 같은 폴더에 시각 붙은 백업을 남긴다.
     if (-not (Test-Path -LiteralPath $SettingsPath)) {
         Write-Host "[claude-default] settings.json 없음: $SettingsPath" -ForegroundColor Yellow
+        return
+    }
+    if (-not $PSCmdlet.ShouldProcess($SettingsPath, "Remove gateway keys from env")) {
         return
     }
     $settings = Get-Content -LiteralPath $SettingsPath -Raw -Encoding UTF8 | ConvertFrom-Json
