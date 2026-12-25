@@ -2,8 +2,28 @@
 
 > **단일 정본 (Single Source of Truth)**: 직책(`지시자` · `팀장` · `부팀장` · `팀원`)과 현재 담당 에이전트 매핑은 **이 문서 한 곳에만** 적는다.
 > 다른 문서·규칙·스킬에서는 담당자 이름을 직책에 하드코딩하지 않고 직책명만 쓰며, 조직 개편 시 이 문서의 **2층 매핑 표와 Mermaid 노드**만 수정한다.
-> - 다중 에이전트 보고·취합 절차: [.agents/skills/org-reporting/SKILL.md](../../.agents/skills/org-reporting/SKILL.md)
-> - 에이전트별 기술 특징·한계: [agent-profiles.md](agent-profiles.md)
+
+## 한눈에 보는 조직 운영 흐름
+
+| 단계 | 무엇을 하나 | 볼 문서 |
+| --- | --- | --- |
+| 1. 원칙·경계 | 교차검증 보고 의무, `~/silent_sdk` 기본 실행, **표준 소통 채널** | [AGENTS.md](../../AGENTS.md) |
+| 2. 직책·채널 | 누가 `팀장`·`부팀장`·`팀원`인지, 어느 채널에서 논의하는지 | **이 문서** (`org-chart.md`) |
+| 3. 팀원 실행 | 호출·스레드 맥락, 브랜치 격리, UTF-8·보안, `tmp/reports/` | [team-member-guide.md](../../.agents/rules/team-member-guide.md) |
+| 4. 취합·보고 | `3.1 팀원 → 3.2 부팀장 → 3.3 팀장 → 지시자` 순서·수도코드 | [org-reporting/SKILL.md](../../.agents/skills/org-reporting/SKILL.md) |
+| 5. 작성 양식 | 서면 파일용 · 채팅 응답용 · 채널 공지용(`[공지]`) | [agent-report-template.md](../guides/agent-report-template.md) |
+
+## 표준 소통 채널
+
+`"누구와 논의해 줘"`처럼 채널을 지정하지 않은 에이전트 간 협의·보고는 **항상 1순위(Discord `#일반`)**에서 진행한다.
+
+| 우선순위 | 채널 | 용도 |
+| --- | --- | --- |
+| **1순위 (표준)** | **Discord `#일반`** | 기본 에이전트 협업·논의·보고 채널 (별도 지정 없으면 무조건 사용) |
+| 2순위 | Slack `#main-hub` | Discord 미연동·장애 시, 또는 Slack 전용 봇(`Plug and AI`) 호출 시 |
+| 3순위 | `AgentPeerChat` | 외부/테스트 연동 확인 등 명시적 요청 시 |
+
+> 다른 채널이 필요할 때는 **지시자가 채널을 명시한 경우** 또는 **1순위 장애·대상 미연동 시**에만 내려가며, 전환 사유를 함께 남긴다.
 
 ## 조직도 (1층 직책 / 2층 현재 발령)
 
