@@ -31,7 +31,7 @@
 - 커밋·푸시는 지시 시에만 기능별로 분리해 수행하고, 스테이징 목록 대조 및 푸시 후 CI 확인(신규/기존 실패 구분)까지 마칠 것. 커밋 메시지는 영어만 허용 (`.githooks/commit-msg` 검사).
 - `merge`·`pull` 시 무충돌 양쪽 보존은 자동 병합하고 내용 충돌만 확인받을 것.
 - 새 파일·폴더 이름은 영문·숫자·`-`·`_`만, 임시 파일은 `tmp/`에만 두고, 새 저장소·하위 프로젝트는 `.gitattributes`를 먼저 만들 것.
-- 토큰 소비를 최소화할 것 (의무 보고·선택 버튼은 간결하게 유지).
+- **토큰 소모 최소화**: 모든 에이전트는 항상 토큰 소모량을 최소화하는 방향으로 업무를 진행할 것 (왕복 핑퐁 대신 요청·답변을 한 번에 묶기, 필요한 파일·구간만 읽기, 보고·선택지는 간결하게 유지).
 - **언제 열 것**: 커밋·푸시·브랜치·CI·파일명·파생 프로젝트 작업 전에 [.agents/rules/git-and-repo.md](.agents/rules/git-and-repo.md), 커밋·푸시 실행 시 [git-commit-push 스킬](.agents/skills/git-commit-push/SKILL.md), `static-checks` CI 실패 진단 시 [ci-debug 스킬](.agents/skills/ci-debug/SKILL.md)을 열 것.
 
 ## 3. 설계·구현·문서·로그

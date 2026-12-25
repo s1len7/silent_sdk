@@ -20,6 +20,7 @@
 
 ## 3. 보고·중간산출물
 
+- **토큰 소모 최소화**: 에이전트 간 협업·UI 호출·채팅 왕복 시 여러 번 쪼개 묻지 말고 요청과 답변을 가능한 **1왕복에 묶어** 전달한다. 긴 상세 내역은 `tmp/reports/` 파일로 빼고 채팅에는 핵심 요약과 경로만 남긴다.
 - 보고는 `[착수보고]`·`[중간보고]`·`[최종보고]` 형식과 `who·when·what·how·why`, 확인/미확인 구분, 근거(파일·줄 번호·출력)를 갖춘다 (양식: [agent-report-template.md](../../docs/guides/agent-report-template.md)).
 - 보고용 중간산출물·초안·긴 로그는 `tmp/reports/YYYY-MM-DD-<주제>-<에이전트>.md`에만 저장하고(git 미추적), 최종 보고 완료 후 정리한다.
 - 다중 에이전트 협업 보고의 취합·교차검증 순서는 [org-reporting 스킬](../skills/org-reporting/SKILL.md)을 따른다.
