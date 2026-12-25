@@ -451,6 +451,13 @@ def validate_config(raw: dict) -> tuple[list[str], list[str]]:
         app_id = str(prof.get("application_id") or "").strip()
         if app_id and not SNOWFLAKE_RE.match(app_id):
             errors.append(f"profile {name}: application_id must be a numeric ID")
+        delivery = str(prof.get("delivery") or "realtime").strip().lower()
+        if delivery not in ("realtime", "poll"):
+            errors.append(f"profile {name}: delivery must be 'realtime' or 'poll'")
+        if "poll_grace_seconds" in prof:
+            grace = prof.get("poll_grace_seconds")
+            if isinstance(grace, bool) or not isinstance(grace, (int, float)) or grace < 0:
+                errors.append(f"profile {name}: poll_grace_seconds must be a non-negative number")
     for key in ("allowed_user_ids", "allowed_guild_ids", "allowed_bot_ids", "allowed_channel_ids"):
         values = raw.get(key) or []
         if not isinstance(values, list):
@@ -958,6 +965,9 @@ class DiscordProfileBridge:
         self.profile_name = profile_name
         self.default_model = str(profile_cfg["default_model"])
         self.allow_slash_model = bool(profile_cfg.get("allow_slash_model", False))
+        self.delivery = str(profile_cfg.get("delivery") or "realtime").strip().lower()
+        raw_grace = profile_cfg.get("poll_grace_seconds", 600)
+        self.poll_grace_seconds = float(raw_grace) if isinstance(raw_grace, (int, float)) and not isinstance(raw_grace, bool) else 600.0
         self.config = config
         self.discord_token = discord_token
         self.rest = rest or DiscordRestClient(discord_token, api_base=config.api_base)
@@ -1045,6 +1055,47 @@ class DiscordProfileBridge:
             limit = self.config.contextual_recent_messages
             if limit is not None:
                 del recent[:-limit]
+
+    def _has_bot_replied(self, channel_id: str, message_id: str) -> bool:
+        try:
+            recent = self.rest.get_channel_messages(channel_id, limit=50, after=message_id)
+        except Exception as exc:
+            log_line(
+                f"[{self.profile_name}] poll grace check failed msg={message_id}: {exc}",
+                stream=sys.stderr,
+            )
+            return False
+        for item in recent or []:
+            if not isinstance(item, dict):
+                continue
+            author = item.get("author") or {}
+            if str(author.get("id") or "") == str(self.my_id):
+                return True
+        return False
+
+    def _schedule_poll_offline_check(self, channel_id: str, message_id: str, reply_text: str) -> None:
+        def _wait_and_notify() -> None:
+            if self._stop.wait(self.poll_grace_seconds):
+                return
+            if self._has_bot_replied(channel_id, message_id):
+                log_line(
+                    f"[{self.profile_name}] poll reply arrived within grace window msg={message_id}"
+                )
+                return
+            self._set_presence('dnd')
+            try:
+                self.rest.send_message(channel_id, reply_text, reply_to=message_id)
+            except Exception as exc:
+                log_line(
+                    f"[{self.profile_name}] poll deferred offline send failed msg={message_id}: {exc}",
+                    stream=sys.stderr,
+                )
+
+        threading.Thread(
+            target=_wait_and_notify,
+            name=f"{self.profile_name}-poll-grace-{message_id}",
+            daemon=True,
+        ).start()
 
     def _set_presence(self, status: str) -> None:
         """초록 online, 노랑 idle(작업 중), 빨강 dnd(백엔드 오프라인)."""
@@ -1278,6 +1329,13 @@ class DiscordProfileBridge:
                 stream=sys.stderr,
             )
             reply_text = offline_reply(exc, self.profile_name, model, message_id)
+            if self.delivery == "poll" and "offline" in reply_text:
+                log_line(
+                    f"[{self.profile_name}] poll delivery deferred offline reply "
+                    f"msg={message_id} grace={self.poll_grace_seconds}s"
+                )
+                self._schedule_poll_offline_check(channel_id, message_id, reply_text)
+                return True
             self._set_presence('dnd' if 'offline' in reply_text else 'online')
         finally:
             typing_stop.set()

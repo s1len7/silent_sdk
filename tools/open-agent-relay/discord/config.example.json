@@ -98,12 +98,16 @@
       "token_env": "DISCORD_PICKLE_TOKEN",
       "default_model": "pickle",
       "allow_slash_model": false,
-      "application_id": ""
+      "application_id": "1585735255921397812",
+      "delivery": "poll",
+      "poll_grace_seconds": 600
     },
     "muse": {
       "token_env": "DISCORD_MUSE_TOKEN",
       "default_model": "muse",
-      "application_id": "1585756258915328032"
+      "application_id": "1585756258915328032",
+      "delivery": "poll",
+      "poll_grace_seconds": 600
     }
   },
   "catchup_hours": 24,
