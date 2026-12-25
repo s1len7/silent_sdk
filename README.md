@@ -44,11 +44,11 @@ silent_sdk/
 ├─ <a href=".agents/README.md">.agents/</a>                  AI 에이전트 공통 자산 원본
 │  ├─ <a href=".agents/rules/README.md">rules/</a>                 주제별 상세 규칙·절차
 │  ├─ skills/                업무별 실행 절차 (셋업 시 `.claude/skills` 링크 생성)
-│  ├─ agents/                서브에이전트 정의 (빈 자리)
-│  ├─ commands/              슬래시 명령 (빈 자리)
-│  ├─ output-styles/         출력 스타일 (빈 자리)
+│  ├─ agents/                서브에이전트 정의 (docs-reviewer.md)
+│  ├─ commands/              슬래시 명령 (audit-docs.md)
+│  ├─ output-styles/         출력 스타일 (silent-report.md)
 │  ├─ workflows/             워크플로 (빈 자리)
-│  ├─ agent-memory/          에이전트 메모리 (빈 자리)
+│  ├─ agent-memory/          에이전트 메모리 (로컬 전용, .gitignore)
 │  ├─ <a href=".agents/AGENTS.md">AGENTS.md</a>              루트 AGENTS.md를 불러옴
 │  └─ <a href=".agents/README.md">README.md</a>              .agents 구조 안내
 ├─ <a href=".claude/README.md">.claude/</a>                  Claude Code 설정 템플릿 (settings.template.json)
