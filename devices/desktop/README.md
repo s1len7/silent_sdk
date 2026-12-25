@@ -913,6 +913,17 @@ irm https://reasonmachines.com/network/install.ps1 | iex
   - compose 관리가 아닌 기존 `omniroute` 컨테이너가 있으면 볼륨 데이터를 유지한 채 제거하고 compose로 다시 만듦. 다른 볼륨을 쓰고 있으면 중단
   - 텔레메트리 opt-out 설정은 컨테이너 환경변수와 문서에서 찾지 못했고 대시보드 설정은 미확인 (2026-12-25)
   - provider 추가 연결은 대시보드나 관리 API로 따로 함 (본계정 OAuth는 약관 위험을 보고 결정)
+
+### OpenUltron
+
+- 전체 셋업 마지막 단계로 실행됨. 음성 비서이며 두뇌는 위 OmniRoute의 Vaaya 모델을 씀
+- Setup: [scripts/setup-openultron.ps1](scripts/setup-openultron.ps1) ([OpenUltron](https://github.com/codeWithNitish01/OpenUltron)을 `%USERPROFILE%\OpenUltron`에 받고 검증한 커밋으로 고정, `uv sync`와 frontend `npm install`까지 재현)
+  - git·uv·node·npx가 없으면 건너뜀 (앞 단계 먼저 실행)
+  - 두뇌 연결 설정은 `%USERPROFILE%\.openjarvis\cloud-keys.env`에 보장함 (provider·주소·모델 고정값, API 키는 기존 값 유지하고 비어 있으면 OmniRoute 발급 키로 채움)
+  - 서버 예약 작업 `OpenUltron Server`는 트리거 없이 등록만 함. 자동 시작은 기본 꺼짐이며 수동으로 시작하거나 `Start Ultron.cmd`로 orb·트레이 앱을 켬
+  - 셋업이 서버를 켜거나 끄지 않음. 주소는 `http://127.0.0.1:8000`으로 desktop 안에서만 열림
+  - 텔레메트리 upstream 전송은 꺼져 있고 로컬 기록만 남음
+  - 기존 시험 설치(`silent_sdk\tmp\OpenUltron`, 예약 작업 `OpenUltron Test Server`)는 모듈이 건드리지 않음. 새 설치로 옮길 때 수동으로 정리
 ### 텔레그램 알림
 
 - Setup: [scripts/notify-telegram.ps1](scripts/notify-telegram.ps1) (알림 전용 봇으로 메시지 전송, 설치 없이 바로 실행)
@@ -955,4 +966,6 @@ irm https://reasonmachines.com/network/install.ps1 | iex
 - `devices\desktop\.env` (전체 Setup 기준 `C:\silent_sdk\devices\desktop\.env`): Vaultwarden 서버 주소 `VAULTWARDEN_URL` ([.env.example](.env.example) 참고). API 키와 원격 OpenClaw Gateway 설정은 Vaultwarden 항목으로 관리
   - git에 올라가지 않으므로 직접 백업하고, 위와 같이 암호화된 위치에만 둘 것
 - `devices\desktop\docker\omniroute\.env`: OmniRoute 비밀값과 발급한 API 키. `STORAGE_ENCRYPTION_KEY`가 볼륨 데이터와 묶여 있어 볼륨 백업과 함께 보관할 것
+  - git에 올라가지 않으므로 직접 백업하고, 암호화된 위치에만 둘 것
+- `%USERPROFILE%\.openjarvis\cloud-keys.env`: OpenUltron 두뇌 연결 설정과 API 키. 셋업 모듈이 provider·주소·모델은 다시 보장하지만 API 키는 OmniRoute 발급 키가 없으면 직접 채워야 함
   - git에 올라가지 않으므로 직접 백업하고, 암호화된 위치에만 둘 것

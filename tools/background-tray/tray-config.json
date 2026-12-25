@@ -96,6 +96,10 @@
       "reason": "셋업 실패 로그 재전송용 임시 작업이며 기본 OFF"
     },
     {
+      "task": "OpenUltron Server",
+      "reason": "자동 시작 기본 꺼짐인 수동 실행 작업이라 상시 서비스 감시 대상이 아님"
+    },
+    {
       "task": "SilentAgentAutoResumePoll",
       "reason": "주기 실행되는 자동 재개 폴링 작업이라 상시 서비스 감시 대상이 아님"
     }
