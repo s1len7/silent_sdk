@@ -148,6 +148,14 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\open-agent-relay\disco
 - 봇 토큰이 새면 Developer Portal에서 즉시 `Reset Token`으로 교체하고 Vaultwarden 값을 바꾼다.
 - `config.json`은 git에 넣지 않는다. 토큰은 환경변수·Vaultwarden으로만 주입한다.
 
+## 세션과 문맥 주입의 한계
+
+- 자체 세션으로 대화를 이어받는 봇은 `muse`와 `pickle`뿐이다. 둘은 릴레이를 거치지 않고 직접 Discord에 붙으므로, 아래 문맥 주입이 닿지 않는다.
+- 나머지 릴레이 봇은 Discord 멘션 경로에서 매번 새 세션이다. `junie`와 `kilo` 어댑터에는 대화 이력 해시로 이전 세션을 재개하는 장치가 있지만, 클라이언트가 전체 이력을 보낼 때만 동작한다. 브리지는 지금 글 하나만 보내므로 재개가 일어나지 않는다.
+- `hermes`는 ACP 어댑터가 호출마다 `session/new`로 새 세션을 만든다.
+- 그래서 문맥 주입(기준 글 앞 7개, 뒤 3개)은 세션 부재의 차선책이다. 개수를 늘리면 토큰 비용과 다른 봇 답장에 끌려가는 오염이 같이 는다.
+- 문맥 개수는 전역 설정 하나뿐이라 프로필별로 끄거나 다르게 줄 수 없다. 세션 있는 봇을 브리지로 붙이게 되면 프로필별 override가 필요하다.
+
 ## 함께 테스트할 체크리스트
 
 1. Discord 앱 설치 모듈(`devices/desktop/scripts/setup-discord.ps1`) 실제 실행과 재실행 SKIP 확인
