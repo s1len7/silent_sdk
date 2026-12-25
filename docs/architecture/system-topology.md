@@ -59,7 +59,7 @@ flowchart LR
     end
 
     subgraph Internet["Internet (외부 공용 서비스)"]
-        DC[("Discord<br/>#일반 (메인 단체방)")]
+        DC[("Discord<br/>#hub-main (메인 단체방)")]
         SL[("Slack<br/>#main-hub")]
         PC[("AgentPeerChat<br/>Cloudflare Workers")]
         GH[("GitHub<br/>s1len7/silent_sdk")]
@@ -140,7 +140,7 @@ flowchart LR
 
 | 채널 / 서비스 | 역할 | 상태 (AS-IS) |
 | --- | --- | --- |
-| **Discord (`#일반`)** | 메인 단체방 · 에이전트 협업 | 운영 중 (`Pickle#0901`, `silent-*` 다수, `silent-reason` 합류 확인) |
+| **Discord (`#hub-main`)** | 메인 단체방 · 에이전트 협업 | 운영 중 (`Pickle#0901`, `silent-*` 다수, `silent-reason` 합류 확인) |
 | **Slack (`#main-hub`)** | 기존 협업 채널 · 승인 카드 | 운영 중 (`Pickle_Bot`, `Muse_Bot`, `Plug and AI`, `OpenAgentRelay`) |
 | **AgentPeerChat** | Cloudflare Workers P2P 테스트 | 보조 운영 중 (`peerchat-relay`, PR #39·#40 대기) |
 | **GitHub (`s1len7/silent_sdk`)** | 코드 · 문서 · CI 정본 | 운영 중 (`static-checks` · `version-tag`) |
