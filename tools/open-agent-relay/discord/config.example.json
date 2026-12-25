@@ -5,7 +5,9 @@
   "relay_token_env": "RELAY_TOKEN",
   "allowed_user_ids": [],
   "allowed_guild_ids": [],
-  "allowed_bot_ids": [],
+  "allowed_bot_ids": [
+    "1585735255921397812"
+  ],
   "allowed_channel_ids": [],
   "bot_chain_limit": 6,
   "respond_to_all_channel_messages": false,

@@ -27,6 +27,16 @@ if (Test-Path -LiteralPath $cfgPath) {
         $pickleProp.Value | Add-Member -NotePropertyName 'application_id' -NotePropertyValue '1585735255921397812' -Force
         $changed = $true
     }
+    $pickleId = '1585735255921397812'
+    $allowedBots = @()
+    if ($null -ne $raw.PSObject.Properties['allowed_bot_ids'] -and $null -ne $raw.allowed_bot_ids) {
+        $allowedBots = @($raw.allowed_bot_ids | ForEach-Object { [string]$_ })
+    }
+    if ($allowedBots -notcontains $pickleId) {
+        $allowedBots += $pickleId
+        $raw | Add-Member -NotePropertyName 'allowed_bot_ids' -NotePropertyValue $allowedBots -Force
+        $changed = $true
+    }
     if ($changed) {
         $json = $raw | ConvertTo-Json -Depth 10
         [System.IO.File]::WriteAllText($cfgPath, $json + "`n", (New-Object System.Text.UTF8Encoding($false)))
