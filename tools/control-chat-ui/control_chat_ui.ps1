@@ -1,0 +1,300 @@
+﻿<#
+Generic Windows Desktop Chat App UI Automation worker.
+Reads an app profile JSON (e.g. profiles/pickle.json, profiles/muse.json,
+profiles/chatgpt.json, profiles/claude.json) and performs status/inspect/read/send
+in the interactive user session (Session 1) via Scheduled Task.
+#>
+param([Parameter(Mandatory = $true)][string]$RequestFile)
+
+$ErrorActionPreference = "Continue"
+
+# Load silent-log if available (fallback to plain console write)
+if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+    $silentLogPath = if ($PSScriptRoot) { Join-Path $PSScriptRoot '..\silent-log\silent-log.ps1' }
+    if ($silentLogPath -and (Test-Path -LiteralPath $silentLogPath)) { . $silentLogPath }
+    if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+        function Write-LogConsole([string]$Module, [string]$Msg) { Write-Host "[$Module] $Msg" }
+    }
+}
+
+$req = Get-Content -LiteralPath $RequestFile -Raw -Encoding UTF8 | ConvertFrom-Json
+$profileData = $req.profile
+$result = @{
+    ok = $false
+    action = $req.action
+    profile = if ($profileData) { $profileData.name } else { "" }
+}
+
+function Save-Result {
+    $result | ConvertTo-Json -Depth 6 | Out-File -LiteralPath $req.result_file -Encoding utf8
+}
+
+Add-Type -AssemblyName UIAutomationClient
+Add-Type -AssemblyName UIAutomationTypes
+Add-Type -AssemblyName System.Windows.Forms
+Add-Type @"
+using System;
+using System.Runtime.InteropServices;
+public class ChatUiWin32 {
+  [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);
+  [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
+  [DllImport("user32.dll")] public static extern bool SetCursorPos(int X, int Y);
+  [DllImport("user32.dll")] public static extern void mouse_event(uint dwFlags, uint dx, uint dy, uint dwData, UIntPtr dwExtraInfo);
+}
+"@
+
+function Get-AppPackageInfo($prof) {
+    if (-not $prof.package_name) { return $null }
+    return Get-AppxPackage -Name $prof.package_name -ErrorAction SilentlyContinue | Select-Object -First 1
+}
+
+function Find-AppWindow($prof) {
+    $pkg = Get-AppPackageInfo $prof
+    $pkgInstall = if ($pkg) { $pkg.InstallLocation } else { $null }
+    $exactNames = @()
+    if ($prof.process_names) { $exactNames = @($prof.process_names) }
+    $procRegex = if ($prof.process_name_regex) { [string]$prof.process_name_regex } else { "" }
+    $titleRegex = if ($prof.window_title_regex) { [string]$prof.window_title_regex } else { "" }
+
+    $procs = @(Get-Process -ErrorAction SilentlyContinue | Where-Object {
+        if ($_.MainWindowHandle -eq 0) { return $false }
+        if ($exactNames -contains $_.ProcessName) { return $true }
+        if ($procRegex -and $_.ProcessName -match $procRegex) { return $true }
+        if ($pkgInstall -and $_.Path -and $_.Path.StartsWith($pkgInstall, [StringComparison]::OrdinalIgnoreCase)) { return $true }
+        if ($titleRegex -and $_.MainWindowTitle -match $titleRegex) { return $true }
+        return $false
+    })
+
+    $proc = $procs | Select-Object -First 1
+    if (-not $proc -and $prof.launch_uri) {
+        Start-Process ([string]$prof.launch_uri)
+        for ($i = 0; $i -lt 20; $i++) {
+            Start-Sleep -Milliseconds 500
+            $proc = Get-Process -ErrorAction SilentlyContinue | Where-Object {
+                $_.MainWindowHandle -ne 0 -and (
+                    ($exactNames -contains $_.ProcessName) -or
+                    ($procRegex -and $_.ProcessName -match $procRegex) -or
+                    ($titleRegex -and $_.MainWindowTitle -match $titleRegex)
+                )
+            } | Select-Object -First 1
+            if ($proc) { break }
+        }
+    }
+
+    if (-not $proc) { return @{ pkg = $pkg; proc = $null; win = $null } }
+    $root = [System.Windows.Automation.AutomationElement]::RootElement
+    $cond = New-Object System.Windows.Automation.PropertyCondition(
+        [System.Windows.Automation.AutomationElement]::ProcessIdProperty, $proc.Id)
+    $win = $root.FindFirst([System.Windows.Automation.TreeScope]::Children, $cond)
+    return @{ pkg = $pkg; proc = $proc; win = $win }
+}
+
+function Get-ElementList($win) {
+    return $win.FindAll([System.Windows.Automation.TreeScope]::Descendants,
+        [System.Windows.Automation.Condition]::TrueCondition)
+}
+
+function Test-QuotaLimited($elements, $prof) {
+    $pat = if ($prof.quota_pattern) { [string]$prof.quota_pattern } else { "" }
+    if (-not $pat) { return $false }
+    foreach ($el in $elements) {
+        if ($el.Current.Name -match $pat) { return $true }
+    }
+    return $false
+}
+
+function Find-InputElement($elements, $prof) {
+    $inCfg = $prof.input
+    $allowedTypes = if ($inCfg -and $inCfg.control_types) { @($inCfg.control_types) } else { @("ControlType.Edit") }
+    $aidRegex = if ($inCfg -and $inCfg.automation_id_regex) { [string]$inCfg.automation_id_regex } else { "" }
+    $reqFocusDoc = ($inCfg -and $inCfg.require_focusable_for_document)
+
+    $candidates = @($elements | Where-Object {
+        if (-not $_.Current.IsEnabled) { return $false }
+        $ct = $_.Current.ControlType.ProgrammaticName
+        if ($allowedTypes -notcontains $ct) { return $false }
+        if ($reqFocusDoc -and $ct -eq "ControlType.Document" -and -not $_.Current.IsKeyboardFocusable) { return $false }
+        if ($aidRegex -and $_.Current.AutomationId -notmatch $aidRegex) { return $false }
+        return $true
+    })
+    if ($candidates.Count -eq 0) { return $null }
+    if ($inCfg -and $inCfg.prefer_bottom) {
+        return $candidates | Sort-Object { $_.Current.BoundingRectangle.Top } -Descending | Select-Object -First 1
+    }
+    return $candidates | Select-Object -First 1
+}
+
+function Find-SendButton($elements, $prof, $inputEl) {
+    $btnCfg = $prof.send_button
+    $aidRegex = if ($btnCfg -and $btnCfg.automation_id_regex) { [string]$btnCfg.automation_id_regex } else { "" }
+    $nameRegex = if ($btnCfg -and $btnCfg.name_regex) { [string]$btnCfg.name_regex } else { "" }
+
+    $buttons = @($elements | Where-Object {
+        if ($_.Current.ControlType.ProgrammaticName -ne "ControlType.Button") { return $false }
+        $matchAid = ($aidRegex -and $_.Current.AutomationId -match $aidRegex)
+        $matchName = ($nameRegex -and $_.Current.Name -match $nameRegex)
+        return ($matchAid -or $matchName)
+    })
+    if ($buttons.Count -eq 1) { return $buttons[0] }
+    if ($buttons.Count -gt 1 -and $inputEl) {
+        $iy = $inputEl.Current.BoundingRectangle.Top
+        return $buttons | Sort-Object { [Math]::Abs($_.Current.BoundingRectangle.Top - $iy) } | Select-Object -First 1
+    }
+    if ($buttons.Count -gt 1) { return $buttons | Select-Object -Last 1 }
+    return $null
+}
+
+function Get-TextRows($elements, $prof) {
+    $rowCfg = $prof.chat_row
+    $clsList = if ($rowCfg -and $rowCfg.class_names) { @($rowCfg.class_names) } else { @() }
+    $typeList = if ($rowCfg -and $rowCfg.control_types) { @($rowCfg.control_types) } else { @() }
+
+    $rows = @($elements | Where-Object {
+        $nm = $_.Current.Name
+        if (-not $nm -or $nm.Trim().Length -eq 0) { return $false }
+        $ct = $_.Current.ControlType.ProgrammaticName
+        $matchCls = ($clsList.Count -gt 0 -and $clsList -contains $_.Current.ClassName)
+        $matchType = ($typeList.Count -gt 0 -and $typeList -contains $ct)
+        return ($matchCls -or $matchType)
+    } | ForEach-Object { $_.Current.Name.Trim() })
+    return $rows
+}
+
+function Invoke-ElementClick($el) {
+    $r = $el.Current.BoundingRectangle
+    [ChatUiWin32]::SetCursorPos([int]($r.X + $r.Width / 2), [int]($r.Y + $r.Height / 2)) | Out-Null
+    [ChatUiWin32]::mouse_event(0x0002, 0, 0, 0, [UIntPtr]::Zero)
+    [ChatUiWin32]::mouse_event(0x0004, 0, 0, 0, [UIntPtr]::Zero)
+}
+
+try {
+    if (-not $profileData) {
+        $result.error = "missing profile"
+        Save-Result; exit 0
+    }
+    $ctx = Find-AppWindow $profileData
+    $pkg = $ctx.pkg
+    $result.installed = ($null -ne $pkg)
+    if ($pkg) { $result.package_name = $pkg.PackageFullName }
+
+    if (-not $ctx.proc -or -not $ctx.win) {
+        $result.running = $false
+        if ($req.action -eq "status") {
+            $result.ok = $true
+            $result.can_send = $false
+            $result.reason = "window not running"
+        }
+        else {
+            $result.error = "window not found"
+        }
+        Save-Result; exit 0
+    }
+
+    $proc = $ctx.proc
+    $win = $ctx.win
+    $elements = Get-ElementList $win
+    $quota = Test-QuotaLimited $elements $profileData
+    $inputEl = Find-InputElement $elements $profileData
+    $sendBtn = Find-SendButton $elements $profileData $inputEl
+
+    $result.running = $true
+    $result.process_name = $proc.ProcessName
+    $result.pid = $proc.Id
+    $result.window_title = $proc.MainWindowTitle
+    $result.element_count = $elements.Count
+    $result.quota_limited = $quota
+    $result.has_input = ($null -ne $inputEl)
+    $result.has_send_button = ($null -ne $sendBtn)
+    $result.send_button_enabled = ($null -ne $sendBtn -and $sendBtn.Current.IsEnabled)
+
+    if ($req.action -eq "status") {
+        $result.ok = $true
+        $result.can_send = ((-not $quota) -and ($null -ne $inputEl))
+    }
+    elseif ($req.action -eq "inspect") {
+        $limit = if ($req.limit) { [Math]::Min([Math]::Max([int]$req.limit, 1), 150) } else { 60 }
+        $items = @()
+        foreach ($el in $elements) {
+            if ($items.Count -ge $limit) { break }
+            $ct = $el.Current.ControlType.ProgrammaticName
+            $aid = $el.Current.AutomationId
+            $cls = $el.Current.ClassName
+            $nm = $el.Current.Name
+            if ($ct -in @("ControlType.Edit", "ControlType.Button", "ControlType.Document", "ControlType.ListItem", "ControlType.Text") -or $aid) {
+                $shortName = if ($nm) {
+                    $clean = ($nm -replace '\s+', ' ').Trim()
+                    if ($clean.Length -gt 60) { $clean.Substring(0, 60) + "..." } else { $clean }
+                } else { "" }
+                $items += @{
+                    type = $ct -replace '^ControlType\.', ''
+                    id = $aid
+                    class = $cls
+                    name = $shortName
+                    enabled = $el.Current.IsEnabled
+                }
+            }
+        }
+        $result.items = $items
+        $result.ok = $true
+    }
+    elseif ($req.action -eq "read") {
+        $count = if ($req.count) { [Math]::Min([Math]::Max([int]$req.count, 1), 50) } else { 10 }
+        $rows = @(Get-TextRows $elements $profileData)
+        $result.messages = @($rows | Select-Object -Last $count)
+        $result.ok = $true
+    }
+    elseif ($req.action -eq "send") {
+        if ($quota) {
+            $result.error = "quota_limited"
+            Save-Result; exit 0
+        }
+        if (-not $req.text -or -not $req.text.Trim()) {
+            $result.error = "text is empty"
+            Save-Result; exit 0
+        }
+        if (-not $inputEl) {
+            $result.error = "input element not found (run inspect first)"
+            Save-Result; exit 0
+        }
+        [ChatUiWin32]::ShowWindow($proc.MainWindowHandle, 9) | Out-Null
+        [ChatUiWin32]::SetForegroundWindow($proc.MainWindowHandle) | Out-Null
+        Start-Sleep -Milliseconds 600
+        Invoke-ElementClick $inputEl
+        Start-Sleep -Milliseconds 400
+        Set-Clipboard -Value $req.text
+        [System.Windows.Forms.SendKeys]::SendWait("^v")
+        Start-Sleep -Milliseconds 600
+        $elements = Get-ElementList $win
+        $sendBtn = Find-SendButton $elements $profileData $inputEl
+        if ($sendBtn -and $sendBtn.Current.IsEnabled) {
+            Invoke-ElementClick $sendBtn
+        }
+        elseif (-not $sendBtn) {
+            [System.Windows.Forms.SendKeys]::SendWait("{ENTER}")
+        }
+        else {
+            [System.Windows.Forms.SendKeys]::SendWait("^a{DELETE}")
+            $result.error = "send button disabled"
+            Save-Result; exit 0
+        }
+        $waitSec = if ($profileData.send_wait_seconds) { [int]$profileData.send_wait_seconds } else { 3 }
+        Start-Sleep -Seconds $waitSec
+        $elements = Get-ElementList $win
+        $prefix = $req.text.Trim().Substring(0, [Math]::Min(30, $req.text.Trim().Length))
+        $found = $false
+        foreach ($row in (Get-TextRows $elements $profileData)) {
+            if ($row -like "*$prefix*") { $found = $true; break }
+        }
+        $result.sent = $found
+        $result.ok = $found
+        if (-not $found) { $result.error = "message not verified in chat" }
+    }
+    else {
+        $result.error = "unknown action: $($req.action)"
+    }
+}
+catch {
+    Write-LogConsole 'control-chat-ui' "error: $($_.Exception.Message)"
+    $result.error = $_.Exception.Message
+}
+Save-Result

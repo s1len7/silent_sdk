@@ -1,0 +1,48 @@
+"""Unit tests for control-chat-ui profile loading and MCP/CLI routing."""
+
+import importlib.util
+import sys
+import unittest
+from pathlib import Path
+
+SERVER_PATH = Path(__file__).resolve().parents[1] / "server.py"
+SPEC = importlib.util.spec_from_file_location("control_chat_ui_server", SERVER_PATH)
+SERVER = importlib.util.module_from_spec(SPEC)
+assert SPEC and SPEC.loader
+SPEC.loader.exec_module(SERVER)
+
+
+class ControlChatUiTests(unittest.TestCase):
+    def test_list_profiles_contains_pickle_and_muse(self) -> None:
+        profiles = SERVER.list_profiles()
+        self.assertIn("pickle", profiles)
+        self.assertIn("muse", profiles)
+
+    def test_load_profile_valid(self) -> None:
+        pickle_prof = SERVER.load_profile("pickle")
+        muse_prof = SERVER.load_profile("muse")
+        self.assertEqual(pickle_prof["package_name"], "Pickle.Desktop")
+        self.assertEqual(muse_prof["package_name"], "Facebook.Muse")
+
+    def test_load_profile_rejects_traversal(self) -> None:
+        with self.assertRaises(ValueError):
+            SERVER.load_profile("../pickle")
+
+    def test_load_profile_missing(self) -> None:
+        with self.assertRaises(FileNotFoundError):
+            SERVER.load_profile("does-not-exist")
+
+    def test_mcp_tools_list(self) -> None:
+        resp = SERVER.handle({"jsonrpc": "2.0", "id": 1, "method": "tools/list"})
+        assert resp is not None
+        names = [t["name"] for t in resp["result"]["tools"]]
+        self.assertEqual(names, ["chat_status", "chat_inspect", "chat_read", "chat_send"])
+
+    def test_call_tool_requires_profile(self) -> None:
+        res = SERVER.call_tool("chat_status", {})
+        self.assertFalse(res["ok"])
+        self.assertIn("profile", res["error"])
+
+
+if __name__ == "__main__":
+    unittest.main()

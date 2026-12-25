@@ -1,0 +1,23 @@
+{
+  "name": "pickle",
+  "display_name": "Pickle Desktop",
+  "package_name": "Pickle.Desktop",
+  "launch_uri": "shell:AppsFolder\\Pickle.Desktop_kjx22g8qze1fg!Main",
+  "process_names": ["PickleWindows"],
+  "window_title_regex": "",
+  "input": {
+    "control_types": ["ControlType.Edit"],
+    "automation_id_regex": "",
+    "prefer_bottom": true
+  },
+  "send_button": {
+    "automation_id_regex": "^trailing$",
+    "name_regex": ""
+  },
+  "chat_row": {
+    "class_names": ["chat_row"],
+    "control_types": []
+  },
+  "quota_pattern": "사용량 한도에 도달",
+  "send_wait_seconds": 5
+}

@@ -1,0 +1,25 @@
+{
+  "name": "muse",
+  "display_name": "Muse Desktop",
+  "package_name": "Facebook.Muse",
+  "launch_uri": "",
+  "process_names": [],
+  "process_name_regex": "^Muse",
+  "window_title_regex": "^Muse(\\s|$|-)",
+  "input": {
+    "control_types": ["ControlType.Edit", "ControlType.Document"],
+    "automation_id_regex": "",
+    "require_focusable_for_document": true,
+    "prefer_bottom": true
+  },
+  "send_button": {
+    "automation_id_regex": "(?i)(send|submit|trailing)",
+    "name_regex": "(?i)^(send|전송|보내기)"
+  },
+  "chat_row": {
+    "class_names": ["chat_row"],
+    "control_types": ["ControlType.Text", "ControlType.ListItem"]
+  },
+  "quota_pattern": "",
+  "send_wait_seconds": 3
+}
