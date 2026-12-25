@@ -55,13 +55,42 @@ def append_audit(log_path: Path | None, entry: dict[str, Any]) -> None:
         pass
 
 
-def make_handler(config: dict[str, Any], token: str, audit_path: Path | None):
-    actions: dict[str, dict[str, Any]] = config["actions"]
-    timeout_sec = int(config.get("timeout_sec", 30))
-    max_output_bytes = int(config.get("max_output_bytes", 16384))
+def make_handler(
+    config: dict[str, Any],
+    token: str,
+    audit_path: Path | None,
+    config_path: Path | None = None,
+):
+    state: dict[str, Any] = {
+        "config": config,
+        "actions": config["actions"],
+        "timeout_sec": int(config.get("timeout_sec", 30)),
+        "max_output_bytes": int(config.get("max_output_bytes", 16384)),
+        "mtime": config_path.stat().st_mtime if (config_path and config_path.exists()) else None,
+    }
+
+    def _reload_if_changed() -> None:
+        if not config_path or not config_path.exists():
+            return
+        try:
+            mtime = config_path.stat().st_mtime
+            if state["mtime"] == mtime:
+                return
+            fresh = load_config(config_path)
+            state["config"] = fresh
+            state["actions"] = fresh["actions"]
+            state["timeout_sec"] = int(fresh.get("timeout_sec", 30))
+            state["max_output_bytes"] = int(fresh.get("max_output_bytes", 16384))
+            state["mtime"] = mtime
+            silent_log.log("info", f"config reloaded ({len(fresh['actions'])} actions)")
+        except Exception as err:
+            silent_log.log("warn", f"config reload skipped: {err}")
 
     def _execute_action(action_name: str, client_ip: str) -> tuple[int, dict[str, Any]]:
-        spec = actions[action_name]
+        _reload_if_changed()
+        spec = state["actions"][action_name]
+        timeout_sec = state["timeout_sec"]
+        max_output_bytes = state["max_output_bytes"]
         cmd = list(spec["cmd"])
         cwd = spec.get("cwd") or None
         start = time.monotonic()
@@ -119,7 +148,7 @@ def make_handler(config: dict[str, Any], token: str, audit_path: Path | None):
         return action_name.replace("-", "_")
 
     def _mcp_action_map() -> dict[str, str]:
-        return {_mcp_tool_name(name): name for name in actions}
+        return {_mcp_tool_name(name): name for name in state["actions"]}
 
     def _handle_mcp(handler_self: BaseHTTPRequestHandler, req: dict[str, Any]) -> None:
         method = req.get("method")
@@ -169,8 +198,9 @@ def make_handler(config: dict[str, Any], token: str, audit_path: Path | None):
             return
 
         if method == "tools/list":
+            _reload_if_changed()
             tools = []
-            for action_name, spec in sorted(actions.items()):
+            for action_name, spec in sorted(state["actions"].items()):
                 tools.append(
                     {
                         "name": _mcp_tool_name(action_name),
@@ -186,6 +216,7 @@ def make_handler(config: dict[str, Any], token: str, audit_path: Path | None):
             return
 
         if method == "tools/call":
+            _reload_if_changed()
             params = req.get("params") if isinstance(req.get("params"), dict) else {}
             tool_name = params.get("name")
             action_map = _mcp_action_map()
@@ -234,9 +265,10 @@ def make_handler(config: dict[str, Any], token: str, audit_path: Path | None):
         def do_GET(self) -> None:  # noqa: N802
             route = urlsplit(self.path).path
             if route == "/health":
+                _reload_if_changed()
                 self._send_json(
                     200,
-                    {"ok": True, "actions": sorted(actions.keys()), "mcp": True},
+                    {"ok": True, "actions": sorted(state["actions"].keys()), "mcp": True},
                 )
                 return
             self._send_json(404, {"ok": False, "error": "not_found"})
@@ -283,8 +315,9 @@ def make_handler(config: dict[str, Any], token: str, audit_path: Path | None):
                 _handle_mcp(self, req)
                 return
 
+            _reload_if_changed()
             action_name = req.get("action")
-            if not isinstance(action_name, str) or action_name not in actions:
+            if not isinstance(action_name, str) or action_name not in state["actions"]:
                 append_audit(
                     audit_path,
                     {
@@ -323,7 +356,7 @@ def main() -> int:
         # Prevent multiple server.py instances from binding the same port on Windows.
         allow_reuse_address = False
 
-    server = ExclusiveHTTPServer((host, port), make_handler(config, token, audit_path))
+    server = ExclusiveHTTPServer((host, port), make_handler(config, token, audit_path, cfg_path))
     silent_log.log("info", f"listening on http://{host}:{port} (actions={len(config['actions'])}, mcp=enabled)")
     try:
         server.serve_forever()
