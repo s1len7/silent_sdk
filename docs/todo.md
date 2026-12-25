@@ -21,3 +21,33 @@ silent_sdk 개선 작업 목록입니다. 끝나면 항목을 지웁니다.
 - .agents/rules/*.md: 영역이 정해진 뒤의 `상세` 기준·형식·예외입니다.
 - .agents/skills/*/SKILL.md: 특정 업무의 시작부터 검증까지 `순서`입니다.
 ```
+
+## 추가기능
+
+- [ ] 로컬 CLI 에이전트에 Context7, Github MCP 설치 기능 추가하기
+- [ ] Muse, Pickle 아키텍처 다이어그램 문서화
+- [ ] desktop Aside 셋업기능 추가
+- [ ] docs/architecture/agent-profiles.md에 Aside 반영
+
+- [ ] desktop 안드로이드 마이크 테스트 https://github.com/teamclouday/AndroidMic
+
+- [ ] desktop Omniroute 테스트
+- [ ] desktop Omniroute 셋업기능 추가
+
+- [ ] desktop openultron 테스트
+- [ ] desktop openultron 셋업기능 추가
+
+- [ ] desktop vercel 테스트
+- [ ] desktop supabase 테스트
+- [ ] desktop figma 테스트
+- [ ] desktop lovable 테스트
+
+- 에이전트간 정보 공유 방법 설계
+  - 예. 각 에이전트들이 가진 커넥터들 비교 -> 공통 커넥터 발견 -> 커넥터로 소통창구로 사용
+
+- [ ] open-agent-relay 이름 변경: agent-bridge
+
+
+- [ ] desktop Omniroute 셋업기능 추가
+- [ ] desktop openultron 셋업기능 추가
+- [ ] tools/open-agent-relay 이름 변경: tools/agent-bridge
