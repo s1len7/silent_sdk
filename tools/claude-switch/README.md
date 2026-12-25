@@ -19,6 +19,8 @@ claude-default     # 원본 복구 후 실행 (settings.json env 게이트웨이
 ```
 
 탐색기에서 더블클릭할 때는 같은 폴더의 `run-free.bat`, `run-codyssey.bat`, `run-default.bat`를 씁니다.
+- **`run-free.bat`**: `~/silent_sdk/.claude/settings.json`의 `env`에 FreeLLMAPI URL·토큰(`ANTHROPIC_BASE_URL`, `ANTHROPIC_AUTH_TOKEN`, `CLAUDE_CODE_AUTO_MODE_SERVER=0`)을 기록하고, 충돌하는 `ANTHROPIC_API_KEY`·모델 키를 제거합니다(기존 파일은 `settings.json.bak-<시각>`으로 백업, `.claude/.gitignore`로 커밋 차단).
+- **`claude-free`**: `settings.json`을 건드리지 않고 실행 동안만 프로세스 환경변수로 실행합니다.
 
 ## 환경변수 / 시크릿
 

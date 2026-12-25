@@ -14,6 +14,88 @@
     settings.json or leaving conflicting ANTHROPIC_API_KEY / ANTHROPIC_AUTH_TOKEN.
 #>
 
+function Resolve-FreeLlmConfig {
+    param([Parameter(Mandatory = $true)][string]$RepoRoot)
+
+    $secretLoader = Join-Path $RepoRoot "tools\bw-session\Get-SilentSecret.ps1"
+    if (Test-Path $secretLoader) {
+        . $secretLoader
+    }
+
+    $baseUrl = "$env:FREELLMAPI_BASE_URL".Trim()
+    if (-not $baseUrl -and (Get-Command Get-SilentDotEnvMap -ErrorAction SilentlyContinue)) {
+        $dotEnv = Get-SilentDotEnvMap -Path (Join-Path $RepoRoot ".env")
+        if ($dotEnv.ContainsKey("FREELLMAPI_BASE_URL")) { $baseUrl = $dotEnv["FREELLMAPI_BASE_URL"] }
+    }
+    if (-not $baseUrl) {
+        throw "FREELLMAPI_BASE_URL is not set. Add it to env or root .env (e.g. http://silent-nas.local:3001)."
+    }
+
+    $token = $env:FREELLMAPI_AUTH_TOKEN
+    if (-not $token -and (Get-Command Get-SilentSecret -ErrorAction SilentlyContinue)) {
+        $token = Get-SilentSecret -Name "FREELLMAPI_AUTH_TOKEN"
+    }
+    if (-not $token) {
+        throw "FREELLMAPI_AUTH_TOKEN is not set. Add it to env, Bitwarden, or root .env."
+    }
+
+    return @{
+        BaseUrl = $baseUrl.TrimEnd("/")
+        Token   = $token
+    }
+}
+
+function Set-ClaudeFreeSetting {
+    [CmdletBinding()]
+    param(
+        [string]$SettingsPath
+    )
+
+    $repoRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
+    if (-not $SettingsPath) {
+        $SettingsPath = Join-Path $repoRoot ".claude\settings.json"
+    }
+
+    $cfg = Resolve-FreeLlmConfig -RepoRoot $repoRoot
+    $settingsDir = Split-Path -Parent $SettingsPath
+    if (-not (Test-Path -LiteralPath $settingsDir)) {
+        New-Item -ItemType Directory -Path $settingsDir -Force | Out-Null
+    }
+
+    if (Test-Path -LiteralPath $SettingsPath) {
+        $backupPath = "$SettingsPath.bak-$(Get-Date -Format 'yyyyMMdd-HHmmss')"
+        Copy-Item -LiteralPath $SettingsPath -Destination $backupPath
+        $settings = Get-Content -LiteralPath $SettingsPath -Raw -Encoding UTF8 | ConvertFrom-Json
+        Write-Host "[claude-free] backup: $backupPath" -ForegroundColor DarkGray
+    }
+    else {
+        $settings = [PSCustomObject]@{}
+    }
+
+    if (-not $settings.PSObject.Properties["env"] -or $null -eq $settings.env) {
+        $settings | Add-Member -NotePropertyName "env" -NotePropertyValue ([PSCustomObject]@{}) -Force
+    }
+
+    $removeKeys = @("ANTHROPIC_API_KEY", "ANTHROPIC_MODEL", "ANTHROPIC_SMALL_FAST_MODEL")
+    foreach ($k in $removeKeys) {
+        if ($settings.env.PSObject.Properties.Name -contains $k) {
+            $settings.env.PSObject.Properties.Remove($k)
+        }
+    }
+
+    $settings.env | Add-Member -NotePropertyName "ANTHROPIC_BASE_URL" -NotePropertyValue $cfg.BaseUrl -Force
+    $settings.env | Add-Member -NotePropertyName "ANTHROPIC_AUTH_TOKEN" -NotePropertyValue $cfg.Token -Force
+    $settings.env | Add-Member -NotePropertyName "CLAUDE_CODE_AUTO_MODE_SERVER" -NotePropertyValue "0" -Force
+
+    $json = $settings | ConvertTo-Json -Depth 20
+    [System.IO.File]::WriteAllText($SettingsPath, $json, (New-Object System.Text.UTF8Encoding($false)))
+
+    Write-Host "[claude-free] settings updated: $SettingsPath" -ForegroundColor Cyan
+    Write-Host "[claude-free] ANTHROPIC_BASE_URL = $($cfg.BaseUrl)" -ForegroundColor Cyan
+    Write-Host "[claude-free] ANTHROPIC_AUTH_TOKEN = (set from env/bw/.env, length=$($cfg.Token.Length))" -ForegroundColor Cyan
+    Write-Host "[claude-free] CLAUDE_CODE_AUTO_MODE_SERVER = 0 (removed ANTHROPIC_API_KEY/MODEL overrides)" -ForegroundColor Cyan
+}
+
 function Invoke-ClaudeProfile {
     [CmdletBinding()]
     param(
@@ -47,23 +129,9 @@ function Invoke-ClaudeProfile {
         }
 
         if ($ProfileName -eq "free") {
-            $baseUrl = "$env:FREELLMAPI_BASE_URL".Trim()
-            if (-not $baseUrl -and (Get-Command Get-SilentDotEnvMap -ErrorAction SilentlyContinue)) {
-                $dotEnv = Get-SilentDotEnvMap -Path (Join-Path $repoRoot ".env")
-                if ($dotEnv.ContainsKey("FREELLMAPI_BASE_URL")) { $baseUrl = $dotEnv["FREELLMAPI_BASE_URL"] }
-            }
-            if (-not $baseUrl) {
-                throw "FREELLMAPI_BASE_URL is not set. Add it to env or root .env (e.g. http://silent-nas.local:3001)."
-            }
-            $token = $env:FREELLMAPI_AUTH_TOKEN
-            if (-not $token -and (Get-Command Get-SilentSecret -ErrorAction SilentlyContinue)) {
-                $token = Get-SilentSecret -Name "FREELLMAPI_AUTH_TOKEN"
-            }
-            if (-not $token) {
-                throw "FREELLMAPI_AUTH_TOKEN is not set. Add it to env, Bitwarden, or root .env."
-            }
-            $env:ANTHROPIC_BASE_URL = $baseUrl.TrimEnd("/")
-            $env:ANTHROPIC_AUTH_TOKEN = $token
+            $cfg = Resolve-FreeLlmConfig -RepoRoot $repoRoot
+            $env:ANTHROPIC_BASE_URL = $cfg.BaseUrl
+            $env:ANTHROPIC_AUTH_TOKEN = $cfg.Token
             $env:CLAUDE_CODE_AUTO_MODE_SERVER = "0"
             Write-Host "[claude-free] -> $env:ANTHROPIC_BASE_URL" -ForegroundColor Cyan
         }
