@@ -14,6 +14,7 @@ param(
     [switch]$Start
 )
 $ErrorActionPreference = 'Stop'
+. (Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) 'tools\silent-log\silent-log.ps1')
 if ($PSCmdlet.ParameterSetName -eq 'Script') {
     if (-not (Test-Path $ScriptPath)) { throw "script not found: $ScriptPath" }
     $argument = "--headless powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$ScriptPath`""
@@ -27,5 +28,5 @@ $principal = New-ScheduledTaskPrincipal -UserId $env:USERNAME -LogonType S4U -Ru
 Register-ScheduledTask -TaskName $TaskName -Action $action -Principal $principal -Force | Out-Null
 $task = Get-ScheduledTask -TaskName $TaskName
 if ($task.Principal.LogonType -ne 'S4U') { throw "LogonType is $($task.Principal.LogonType), expected S4U" }
-Write-Output "registered $TaskName LogonType=S4U"
-if ($Start) { Start-ScheduledTask -TaskName $TaskName; Write-Output "started $TaskName" }
+Write-LogConsole 'headless-agent' "registered $TaskName LogonType=S4U"
+if ($Start) { Start-ScheduledTask -TaskName $TaskName; Write-LogConsole 'headless-agent' "started $TaskName" }
