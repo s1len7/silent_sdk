@@ -842,6 +842,119 @@ class TestPresence(unittest.TestCase):
         self.assertFalse(bridge._check_backend())
         self.assertEqual(bridge._desired_presence(), "dnd")
 
+    def test_offline_failure_holds_red_despite_health_check(self):
+        from datetime import datetime, timedelta, timezone
+
+        bridge, _rest, _relay = self.make_bridge(
+            {"default_model": "grok", "backend_unavailable_hold_seconds": 1800}
+        )
+        bridge._fetch_relay_health = lambda: {
+            "models": {"grok": {"enabled": True, "registered": True}}
+        }
+        # 실제 호출이 offline으로 실패하면 /health가 정상이어도 빨강이 유지된다.
+        bridge._record_backend_failure(True)
+        self.assertFalse(bridge._check_backend())
+        self.assertEqual(bridge._desired_presence(), "dnd")
+        # 유예가 끝나면 주기 확인으로 초록에 복귀한다.
+        bridge._backend_hold_until = datetime.now(timezone.utc) - timedelta(seconds=1)
+        self.assertTrue(bridge._check_backend())
+        self.assertEqual(bridge._desired_presence(), "online")
+
+    def test_backend_success_clears_hold(self):
+        bridge, _rest, _relay = self.make_bridge(
+            {"default_model": "grok", "backend_unavailable_hold_seconds": 1800}
+        )
+        bridge._record_backend_failure(True)
+        self.assertTrue(bridge._backend_hold_active())
+        bridge._record_backend_success()
+        self.assertFalse(bridge._backend_hold_active())
+        self.assertEqual(bridge._desired_presence(), "online")
+
+    def test_hold_zero_keeps_old_behavior(self):
+        bridge, _rest, _relay = self.make_bridge(
+            {"default_model": "grok", "backend_unavailable_hold_seconds": 0}
+        )
+        bridge._fetch_relay_health = lambda: {
+            "models": {"grok": {"enabled": True, "registered": True}}
+        }
+        bridge._record_backend_failure(True)
+        self.assertFalse(bridge._backend_hold_active())
+        self.assertTrue(bridge._check_backend())
+        self.assertEqual(bridge._desired_presence(), "online")
+
+    def test_backend_hold_validation(self):
+        errors, _warnings = validate_config(
+            {
+                "profiles": {
+                    "grok": {
+                        "default_model": "grok",
+                        "backend_unavailable_hold_seconds": -1,
+                    }
+                }
+            }
+        )
+        self.assertTrue(
+            any("backend_unavailable_hold_seconds" in e for e in errors)
+        )
+
+    def test_mention_502_holds_red_and_skips_contextual(self):
+        bridge, rest, relay = self.make_bridge(
+            {"default_model": "grok", "backend_unavailable_hold_seconds": 1800},
+            config=make_config(contextual_participation=True),
+        )
+        bridge._fetch_relay_health = lambda: {
+            "models": {"grok": {"enabled": True, "registered": True}}
+        }
+
+        def fail(model, prompt):
+            relay.calls.append((model, prompt))
+            raise ConnectionError("HTTP Error 502: Bad Gateway")
+
+        relay.call = fail
+        self.assertTrue(bridge.handle_message(make_message()))
+        self.assertIn("[pickle] offline", rest.sent[0][1])
+        self.assertEqual(bridge._desired_presence(), "dnd")
+        # 주기 확인이 초록으로 되돌리지 않는다.
+        self.assertFalse(bridge._check_backend())
+        self.assertEqual(bridge._desired_presence(), "dnd")
+        # 유예 중 맥락 참여는 릴레이를 부르지 않고 건너뛴다.
+        calls_before = len(relay.calls)
+        self.assertFalse(
+            bridge.handle_message(
+                make_message(
+                    id="555555555555555556",
+                    content="그냥 잡담",
+                    mentions=[],
+                )
+            )
+        )
+        self.assertEqual(len(relay.calls), calls_before)
+
+    def test_non_offline_failure_keeps_existing_presence(self):
+        bridge, _rest, _relay = self.make_bridge(
+            {"default_model": "grok", "backend_unavailable_hold_seconds": 1800}
+        )
+        bridge._backend_available = False  # /health에서 모델 미등록인 상태
+        bridge._record_backend_failure(False)
+        self.assertEqual(bridge._desired_presence(), "dnd")
+        bridge._backend_available = True
+        bridge._record_backend_failure(False)
+        self.assertEqual(bridge._desired_presence(), "online")
+
+    def test_contextual_gate_sees_hold_even_if_available_flag_true(self):
+        bridge, _rest, relay = self.make_bridge(
+            {"default_model": "grok", "backend_unavailable_hold_seconds": 1800},
+            config=make_config(contextual_participation=True),
+        )
+        bridge._record_backend_failure(True)
+        bridge._backend_available = True  # 경합으로 플래그만 덮인 상태
+        self.assertFalse(
+            bridge.handle_message(
+                make_message(content="그냥 잡담", mentions=[])
+            )
+        )
+        self.assertEqual(relay.calls, [])
+
     def test_model_available_fallback(self):
         models = {
             "main": {

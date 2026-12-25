@@ -92,7 +92,8 @@
     "grok": {
       "token_env": "DISCORD_GROK_TOKEN",
       "default_model": "grok",
-      "application_id": "1585773636697194529"
+      "application_id": "1585773636697194529",
+      "backend_unavailable_hold_seconds": 1800
     },
     "pickle": {
       "token_env": "DISCORD_PICKLE_TOKEN",

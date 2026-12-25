@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import argparse
 import base64
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import hashlib
 import json
 import math
@@ -546,6 +546,19 @@ def validate_config(raw: dict) -> tuple[list[str], list[str]]:
             grace = prof.get("poll_grace_seconds")
             if isinstance(grace, bool) or not isinstance(grace, (int, float)) or grace < 0:
                 errors.append(f"profile {name}: poll_grace_seconds must be a non-negative number")
+        if "backend_unavailable_hold_seconds" in prof:
+            hold = prof.get("backend_unavailable_hold_seconds")
+            if (
+                isinstance(hold, bool)
+                or not isinstance(hold, (int, float))
+                or not math.isfinite(hold)
+                or hold < 0
+                or hold > 86400
+            ):
+                errors.append(
+                    f"profile {name}: backend_unavailable_hold_seconds "
+                    "must be a number between 0 and 86400"
+                )
         if "disabled_until" in prof and prof.get("disabled_until") not in ("", None):
             try:
                 until = parse_disabled_until(prof.get("disabled_until"))
@@ -1089,6 +1102,16 @@ class DiscordProfileBridge:
         self.disabled_until = parse_disabled_until(profile_cfg.get("disabled_until"))
         raw_grace = profile_cfg.get("poll_grace_seconds", 600)
         self.poll_grace_seconds = float(raw_grace) if isinstance(raw_grace, (int, float)) and not isinstance(raw_grace, bool) else 600.0
+        # 실제 호출이 offline으로 실패한 뒤 빨강을 유지하는 시간. 0이면 기존 동작.
+        raw_hold = profile_cfg.get("backend_unavailable_hold_seconds", 1800)
+        self.backend_unavailable_hold_seconds = (
+            min(86400.0, float(raw_hold))
+            if isinstance(raw_hold, (int, float))
+            and not isinstance(raw_hold, bool)
+            and math.isfinite(raw_hold)
+            and raw_hold >= 0
+            else 1800.0
+        )
         self.config = config
         self.discord_token = discord_token
         self.rest = rest or DiscordRestClient(discord_token, api_base=config.api_base)
@@ -1120,6 +1143,7 @@ class DiscordProfileBridge:
         # poll 프로필은 릴레이 모델이 없는 외부 에이전트라 disabled_until만으로
         # 판정하고, realtime 프로필은 릴레이 /health 확인 전까지 미정(None)이다.
         self._backend_available: bool | None = True if self.delivery == "poll" else None
+        self._backend_hold_until: datetime | None = None
         self._presence_lock = threading.RLock()
         self._presence_send_lock = threading.Lock()
         self._presence_seq = 0
@@ -1242,7 +1266,11 @@ class DiscordProfileBridge:
 
     def _desired_presence(self) -> str:
         """초록 online(대기), 노랑 idle(작업 중), 빨강 dnd(답할 수 없음)."""
-        if self._is_disabled() or self._backend_available is not True:
+        if (
+            self._is_disabled()
+            or self._backend_hold_active()
+            or self._backend_available is not True
+        ):
             return "dnd"
         if self._busy_count > 0:
             return "idle"
@@ -1281,6 +1309,29 @@ class DiscordProfileBridge:
         with self._presence_lock:
             self._backend_available = available
 
+    def _backend_hold_active(self, now: datetime | None = None) -> bool:
+        until = self._backend_hold_until
+        return bool(until and (now or datetime.now(timezone.utc)) < until)
+
+    def _record_backend_success(self) -> None:
+        with self._presence_lock:
+            self._backend_hold_until = None
+            self._backend_available = True
+
+    def _record_backend_failure(self, offline: bool) -> None:
+        # 등록 여부로 알 수 없는 고장(인증 만료·사용량 소진 등)은 실제 호출이
+        # 실패해야 드러난다. 그 판정을 유예 시간 동안 유지해 주기 확인(/health)이
+        # 초록으로 되돌리지 않게 한다. 멘션 호출 자체는 유예 중에도 시도된다.
+        with self._presence_lock:
+            if offline and self.backend_unavailable_hold_seconds > 0:
+                self._backend_hold_until = datetime.now(timezone.utc) + timedelta(
+                    seconds=self.backend_unavailable_hold_seconds
+                )
+            # 성공했을 때만 유예가 풀린다. offline이 아닌 실패는 기존 판정을
+            # 건드리지 않고, 유예 중이면 빨강을 유지한다.
+            if offline or self._backend_hold_active():
+                self._backend_available = False
+
     def _busy_start(self) -> None:
         with self._presence_lock:
             self._busy_count += 1
@@ -1316,6 +1367,16 @@ class DiscordProfileBridge:
             self._refresh_presence()
             return not self._is_disabled() and self._backend_available is not False
         else:
+            with self._presence_lock:
+                if self._backend_hold_active():
+                    self._backend_available = False
+                    hold_active = True
+                else:
+                    self._backend_hold_until = None
+                    hold_active = False
+            if hold_active:
+                self._refresh_presence()
+                return False
             try:
                 health = self._fetch_relay_health()
                 available = model_available(
@@ -1329,6 +1390,13 @@ class DiscordProfileBridge:
                         stream=sys.stderr,
                     )
                 available = False
+            with self._presence_lock:
+                if self._backend_hold_active():
+                    # 조회 중에 실제 호출이 실패해 유예가 잡혔으면 덮지 않는다.
+                    available = False
+                self._backend_available = available
+            self._refresh_presence()
+            return available
         self._set_backend_available(available)
         self._refresh_presence()
         return available
@@ -1344,11 +1412,11 @@ class DiscordProfileBridge:
                     stream=sys.stderr,
                 )
             wait = float(self.config.presence_check_seconds)
-            until = self.disabled_until
-            if until and datetime.now(timezone.utc) < until:
-                # 충전 시점에 바로 풀리도록 그때까지만 기다린다.
-                remaining = (until - datetime.now(timezone.utc)).total_seconds()
-                wait = min(wait, max(1.0, remaining))
+            for until in (self.disabled_until, self._backend_hold_until):
+                if until and datetime.now(timezone.utc) < until:
+                    # 충전·유예 만료 시점에 바로 풀리도록 그때까지만 기다린다.
+                    remaining = (until - datetime.now(timezone.utc)).total_seconds()
+                    wait = min(wait, max(1.0, remaining))
             if self._stop.wait(wait):
                 return
 
@@ -1487,7 +1555,10 @@ class DiscordProfileBridge:
                 f"{type(exc).__name__}: {exc}",
                 stream=sys.stderr,
             )
+            reply_text = offline_reply(exc, self.profile_name, self.default_model)
+            self._record_backend_failure("offline" in reply_text)
             return False
+        self._record_backend_success()
         log_line(
             f"[{self.profile_name}] contextual verdict={verdict.strip()[:80]!r}"
         )
@@ -1594,7 +1665,9 @@ class DiscordProfileBridge:
                 )
                 return False
             return True
-        if reason == "contextual" and self._backend_available is False:
+        if reason == "contextual" and (
+            self._backend_available is False or self._backend_hold_active()
+        ):
             return False
         if reason == "contextual":
             self._busy_start()
@@ -1639,7 +1712,7 @@ class DiscordProfileBridge:
         try:
             reply_text = self._relay_call_queued(model, prompt)
             if model == self.default_model:
-                self._set_backend_available(True)
+                self._record_backend_success()
         except Exception as exc:  # Relay 실패는 채널에 짧게 알리고 로그에 남긴다
             log_line(
                 f"[{self.profile_name}] relay error msg={message_id} "
@@ -1660,7 +1733,7 @@ class DiscordProfileBridge:
                     raise
                 return True
             if model == self.default_model:
-                self._set_backend_available("offline" not in reply_text)
+                self._record_backend_failure("offline" in reply_text)
         finally:
             typing_stop.set()
 
@@ -1757,11 +1830,11 @@ class DiscordProfileBridge:
         try:
             reply_text = self._relay_call_queued(pending["model"], prompt)
             if pending["model"] == self.default_model:
-                self._set_backend_available(True)
+                self._record_backend_success()
         except Exception as exc:
             reply_text = offline_reply(exc, self.profile_name, pending["model"])
             if pending["model"] == self.default_model:
-                self._set_backend_available("offline" not in reply_text)
+                self._record_backend_failure("offline" in reply_text)
         try:
             cleaned, approve_question = extract_approve(reply_text)
             components = None
