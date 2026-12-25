@@ -52,6 +52,7 @@
 | [free-model-check](skills/free-model-check/SKILL.md) | 에이전트에 쓸 AI 모델을 고르거나 바꾸기 전에 무료 여부와 도구 호출을 실제 요청으로 시험할 때 | 자체 작성 |
 | [git-commit-push](skills/git-commit-push/SKILL.md) | silent_sdk나 파생 저장소에서 커밋·푸시를 요청받았을 때 | 자체 작성 |
 | [openclaw-ops](skills/openclaw-ops/SKILL.md) | 로컬 OpenClaw Gateway(desktop)를 점검·운영할 때 | 자체 작성 |
+| [org-reporting](skills/org-reporting/SKILL.md) | 다중 에이전트 보고를 팀원 → 부팀장 → 팀장 순으로 취합·교차검증할 때 | 자체 작성 |
 | [oss-review](skills/oss-review/SKILL.md) | 오픈소스를 새로 고르거나, 이미 쓰는 것을 설치·업데이트·제거하기 전 | 자체 작성 |
 | [ps-setup-module](skills/ps-setup-module/SKILL.md) | Windows setup 모듈(`setup-<기능>.ps1`)을 새로 만들거나 고칠 때 | 자체 작성 |
 | [test-method](skills/test-method/SKILL.md) | 시험·진단·원인 찾기를 할 때 | 자체 작성 |

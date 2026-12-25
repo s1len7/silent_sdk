@@ -20,7 +20,7 @@
 - 안전 검사·정책 차단 시 주체(`what`), 사유(`why`, 없으면 `"알 수 없음"`), 다음 시도를 함께 보고할 것.
 - 장비 README 수정 시 형식 규칙·타 장비 문서와 대조하고, desktop 한글 파일은 바이트로 쓴 뒤 깨진 줄 0개를 확인할 것.
 - 목록·문서 추가 시 전체 구조를 먼저 읽고, 선택지는 실제 존재 여부를 확인한 뒤 제안할 것.
-- **언제 열 것**: 보고·선택지·상태 변경 계획/승인·시각화·글쓰기 작업 전에 [.agents/rules/reporting-and-writing.md](.agents/rules/reporting-and-writing.md), 문서 통합·폴더화·분리 리팩토링 전에 [doc-refactor 스킬](.agents/skills/doc-refactor/SKILL.md)을 열 것.
+- **언제 열 것**: 보고·선택지·상태 변경 계획/승인·시각화·글쓰기 작업 전에 [.agents/rules/reporting-and-writing.md](.agents/rules/reporting-and-writing.md), 다중 에이전트 보고 취합·교차검증 시 [org-reporting 스킬](.agents/skills/org-reporting/SKILL.md), 문서 통합·폴더화·분리 리팩토링 전에 [doc-refactor 스킬](.agents/skills/doc-refactor/SKILL.md)을 열 것.
 
 ## 2. 작업 범위·설계·Git·CI
 
@@ -58,7 +58,7 @@
 ## 5. 장비 작업·AI 모델
 
 - **비방해 실행**: 사용자가 장비를 쓸 때는 화면·창·키보드 포커스를 뺏지 않고 보이지 않게 실행할 것 (위임 지시 필수 항목).
-- **원격·장비**: 정본은 `~\silent_sdk`@desktop (수정 후 `git status` 확인). 내부망 우선(실패 시 Tailscale). SSH 설치 후 새 세션 PATH 확인, 명령 진단(설치 → PATH → 권한), 설정 API UTF-8 검증, 테스트 산출물 청소.
+- **원격·장비**: 정본은 `~\silent_sdk`@desktop (수정 후 `git status` 확인). 팀원(CLI 에이전트)은 기본으로 `~/silent_sdk`에서 실행하고 불가·예외 시 사유를 보고할 것. 내부망 우선(실패 시 Tailscale). SSH 설치 후 새 세션 PATH 확인, 명령 진단(설치 → PATH → 권한), 설정 API UTF-8 검증, 테스트 산출물 청소.
 - **경로·위치**: 장비+경로 함께 표기(길면 `...` 축약). 메뉴 위치 안내 시 접근 순서와 클릭 링크 함께 제공.
 - **설치·문서**: 공식 배포·기존 공통 모듈 패턴 준수(장비별 분기 금지). 사용자 커스텀 기본값 반영 검토. 다이어그램·표는 원본 그대로 저장, 이동 시 `add+remove` 동시 수행. 지침서 임계치(루트 30,000자/기타 20,000자) 경고, 원본·동기화본 동시 갱신, 스킬 작성 전 타 에이전트 검토.
 - **AI 모델·보안**: 무료+도구 호출 필수. 데이터 외부 이용 가능 무료 모델·Junie에는 공개 자료만 맡기고 학습 설정 OFF. 종료일 있는 에이전트부터 소모([프로파일](docs/architecture/agent-profiles.md)). `Muse`/`Pickle` 토큰 소모 인지 시 Slack 폴링 `pause`·재개 예약.
