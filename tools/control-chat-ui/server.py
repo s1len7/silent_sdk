@@ -224,7 +224,7 @@ def handle(request: dict, default_profile: str = "") -> dict | None:
             "jsonrpc": "2.0",
             "id": req_id,
             "result": {
-                "content": [{"type": "text", "text": json.dumps(result, ensure_ascii=False)}],
+                "content": [{"type": "text", "text": json.dumps(result, ensure_ascii=True)}],
                 "isError": not result.get("ok", False),
             },
         }
@@ -248,14 +248,14 @@ def run_cli(argv: list[str]) -> int:
 
     if args.action == "profiles":
         out = {"ok": True, "profiles": list_profiles()}
-        sys.stdout.write(json.dumps(out, ensure_ascii=False) + "\n")
+        sys.stdout.write(json.dumps(out, ensure_ascii=True) + "\n")
         return 0
 
     result = call_tool(
         f"chat_{args.action}",
         {"profile": args.profile, "count": args.count, "limit": args.limit, "text": args.text},
     )
-    sys.stdout.write(json.dumps(result, ensure_ascii=False) + "\n")
+    sys.stdout.write(json.dumps(result, ensure_ascii=True) + "\n")
     sys.stdout.flush()
     return 0 if result.get("ok", False) else 1
 
@@ -278,7 +278,7 @@ def main() -> None:
             continue
         response = handle(request, default_profile=args.profile)
         if response is not None:
-            sys.stdout.write(json.dumps(response, ensure_ascii=False) + "\n")
+            sys.stdout.write(json.dumps(response, ensure_ascii=True) + "\n")
             sys.stdout.flush()
 
 

@@ -6,8 +6,10 @@
   "process_names": [],
   "process_name_regex": "^Muse",
   "window_title_regex": "^Muse(\\s|$|-)",
+  "webview2": true,
+  "send_mode": "uia_patterns",
   "input": {
-    "control_types": ["ControlType.Edit", "ControlType.Document"],
+    "control_types": ["ControlType.Edit"],
     "automation_id_regex": "",
     "require_focusable_for_document": true,
     "prefer_bottom": true
@@ -17,8 +19,10 @@
     "name_regex": "(?i)^(send|전송|보내기)"
   },
   "chat_row": {
-    "class_names": ["chat_row"],
-    "control_types": ["ControlType.Text", "ControlType.ListItem"]
+    "class_names": [],
+    "control_types": [],
+    "name_regex": "^(사용자|어시스턴트) 메시지: ",
+    "strip_prefix_regex": "^(사용자|어시스턴트) 메시지:\\s*"
   },
   "quota_pattern": "",
   "send_wait_seconds": 3

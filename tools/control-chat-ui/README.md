@@ -7,7 +7,7 @@ Windows 데스크톱 채팅 앱(`Pickle`, `Muse`, `ChatGPT`, `Claude` 등)을 **
 | 프로필 | 대상 앱 | 비고 |
 | --- | --- | --- |
 | `pickle` | `Pickle.Desktop` MSIX (`PickleWindows`) | 기존 `control-pickle-ui` 셀렉터 이관 |
-| `muse` | `Facebook.Muse` MSIX | 실기기 `inspect`로 셀렉터 검증 가능 |
+| `muse` | `Facebook.Muse` MSIX (`Muse.Root`, WebView2) | `webview2` 자식 프로세스 렌더 호스트 UIA + `uia_patterns` 비포커스 전송 |
 
 새 앱(예: `chatgpt.json`, `claude.json`)을 추가할 때는 `profiles/<이름>.json` 파일 1개만 만들면 된다.
 
@@ -46,6 +46,8 @@ python tools/control-chat-ui/server.py --cli send --profile muse --text "hello"
 
 ## 주의
 
-- 현재 기본 동작은 창을 앞으로 가져와 포커스하고 클립보드를 덮는 방식이다 (`ShowWindow(hWnd, 9)` + `SetForegroundWindow` + `SendKeys`). 사용자가 `desktop`을 쓰는 중에는 `chat_send`를 호출하지 않는다.
-- **향후 비포커스 대안(참고)**: 최소화 해제는 `ShowWindow(hWnd, 4)`(`SW_SHOWNOACTIVATE`)로 포커스 없이 시도할 수 있고, 전송도 대상 앱이 UIA `ValuePattern.SetValue`·`InvokePattern.Invoke`를 지원하면 포커스·클립보드 없이 처리할 수 있다 (앱별 지원 여부는 `inspect` 실측 필요).
+- **기본 전송 경로(`send_mode` 미지정 프로필)**: 창을 앞으로 가져와 포커스하고 클립보드를 덮는 방식이다 (`ShowWindow(hWnd, 9)` + `SetForegroundWindow` + `SendKeys`). 사용자가 `desktop`을 쓰는 중에는 이 경로를 쓰는 `chat_send`를 호출하지 않는다.
+- **비포커스 대안**: 최소화 해제는 `ShowWindow(hWnd, 4)`(`SW_SHOWNOACTIVATE`)로 포커스 없이 시도할 수 있고, 프로필에 `"send_mode": "uia_patterns"`를 두면 `ValuePattern.SetValue`·`InvokePattern.Invoke`로 포커스·클립보드 없이 전송한다 (`muse` 적용, 앱별 지원 여부는 `inspect` 실측 필요).
+- **WebView2(Composition) 앱**: `profiles/<이름>.json`에 `"webview2": true`를 두면 앱의 자식 `msedgewebview2.exe` 프로세스가 소유한 숨은 `Chrome_RenderWidgetHostHWND`를 찾아 `WM_GETOBJECT`로 UIA 트리를 읽는다. `--force-renderer-accessibility`나 `--remote-debugging-port`(CDP)는 필요 없다.
+- **비포커스 전송(`send_mode: "uia_patterns"`)**: 입력란 `ValuePattern.SetValue`와 전송 버튼 `InvokePattern.Invoke`로 창 포커스·클립보드·마우스 좌표를 쓰지 않고 전송한다 (`muse` 프로필 적용). 채팅 행은 `chat_row.name_regex`로 고르고 `strip_prefix_regex`로 화자 접두사를 뺄 수 있다. 기존 프로필은 기본 포커스·클립보드 경로를 유지한다.
 - 앱 업데이트로 UIA 구조가 바뀔 수 있으므로, 전송 실패 시 `inspect`로 실제 컨트롤을 확인한 뒤 해당 `profiles/<이름>.json`만 수정한다.

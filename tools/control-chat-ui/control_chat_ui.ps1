@@ -38,17 +38,36 @@ using System.Collections.Generic;
 using System.Runtime.InteropServices;
 public class ChatUiWin32 {
   public delegate bool EnumChildProc(IntPtr hWnd, IntPtr lParam);
+  public delegate bool EnumWindowsProc(IntPtr hWnd, IntPtr lParam);
   [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);
   [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
   [DllImport("user32.dll")] public static extern bool SetCursorPos(int X, int Y);
   [DllImport("user32.dll")] public static extern void mouse_event(uint dwFlags, uint dx, uint dy, uint dwData, UIntPtr dwExtraInfo);
   [DllImport("user32.dll")] public static extern bool EnumChildWindows(IntPtr hWndParent, EnumChildProc lpEnumFunc, IntPtr lParam);
+  [DllImport("user32.dll")] public static extern bool EnumWindows(EnumWindowsProc lpEnumFunc, IntPtr lParam);
   [DllImport("user32.dll", CharSet = CharSet.Auto)] public static extern int GetClassName(IntPtr hWnd, System.Text.StringBuilder lpClassName, int nMaxCount);
   [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint lpdwProcessId);
   [DllImport("user32.dll")] public static extern IntPtr SendMessageTimeout(IntPtr hWnd, uint Msg, IntPtr wParam, IntPtr lParam, uint fuFlags, uint uTimeout, out IntPtr lpdwResult);
   public static List<IntPtr> GetChildHwnds(IntPtr parent) {
     var list = new List<IntPtr>();
     EnumChildWindows(parent, (h, l) => { list.Add(h); return true; }, IntPtr.Zero);
+    return list;
+  }
+  public static List<IntPtr> GetRenderHostsByPid(uint pid) {
+    var list = new List<IntPtr>();
+    EnumWindows((h, l) => {
+      uint p;
+      GetWindowThreadProcessId(h, out p);
+      if (p != pid) { return true; }
+      if (GetClass(h) == "Chrome_RenderWidgetHostHWND") { list.Add(h); }
+      EnumChildWindows(h, (c, cl) => {
+        uint cp;
+        GetWindowThreadProcessId(c, out cp);
+        if (cp == pid && GetClass(c) == "Chrome_RenderWidgetHostHWND") { list.Add(c); }
+        return true;
+      }, IntPtr.Zero);
+      return true;
+    }, IntPtr.Zero);
     return list;
   }
   public static string GetClass(IntPtr hWnd) {
@@ -105,7 +124,7 @@ function Find-AppWindow($prof) {
     return @{ pkg = $pkg; proc = $proc; win = $win }
 }
 
-function Get-ElementList($win, $rootHwnd = [IntPtr]::Zero) {
+function Get-ElementList($win, $rootHwnd = [IntPtr]::Zero, $prof = $null) {
     $seen = New-Object 'System.Collections.Generic.HashSet[string]'
     $out = New-Object 'System.Collections.Generic.List[System.Windows.Automation.AutomationElement]'
     $script:lastChildInfo = @()
@@ -144,6 +163,30 @@ function Get-ElementList($win, $rootHwnd = [IntPtr]::Zero) {
                     Add-Tree $childEl
                 } catch {
                     Write-Verbose "WebView2 child HWND read skipped: $($_.Exception.Message)"
+                }
+            }
+        }
+    }
+
+    # Composition-hosted WebView2 keeps its render host in a hidden msedgewebview2 child process window tree
+    if ($prof -and $prof.webview2) {
+        $appPid = 0
+        try { $appPid = [int]$win.Current.ProcessId } catch { $appPid = 0 }
+        if ($appPid -gt 0) {
+            $webProcs = @(Get-CimInstance Win32_Process -Filter "Name='msedgewebview2.exe'" -ErrorAction SilentlyContinue |
+                Where-Object { $_.ParentProcessId -eq $appPid })
+            foreach ($wp in $webProcs) {
+                foreach ($rh in [ChatUiWin32]::GetRenderHostsByPid([uint32]$wp.ProcessId)) {
+                    $resPtr = [IntPtr]::Zero
+                    [ChatUiWin32]::SendMessageTimeout($rh, 0x003D, [IntPtr]::Zero, [IntPtr](-4), 2, 1000, [ref]$resPtr) | Out-Null
+                    try {
+                        $webEl = [System.Windows.Automation.AutomationElement]::FromHandle($rh)
+                        Add-Tree $webEl
+                        $tag = "WebView2(pid=$($wp.ProcessId))"
+                        if ($script:lastChildInfo -notcontains $tag) { $script:lastChildInfo += $tag }
+                    } catch {
+                        Write-Verbose "WebView2 host HWND read skipped: $($_.Exception.Message)"
+                    }
                 }
             }
         }
@@ -205,6 +248,8 @@ function Get-TextRowList($elements, $prof) {
     $rowCfg = $prof.chat_row
     $clsList = if ($rowCfg -and $rowCfg.class_names) { @($rowCfg.class_names) } else { @() }
     $typeList = if ($rowCfg -and $rowCfg.control_types) { @($rowCfg.control_types) } else { @() }
+    $nameRegex = if ($rowCfg -and $rowCfg.name_regex) { [string]$rowCfg.name_regex } else { "" }
+    $stripRegex = if ($rowCfg -and $rowCfg.strip_prefix_regex) { [string]$rowCfg.strip_prefix_regex } else { "" }
 
     $rows = @($elements | Where-Object {
         $nm = $_.Current.Name
@@ -212,8 +257,13 @@ function Get-TextRowList($elements, $prof) {
         $ct = $_.Current.ControlType.ProgrammaticName
         $matchCls = ($clsList.Count -gt 0 -and $clsList -contains $_.Current.ClassName)
         $matchType = ($typeList.Count -gt 0 -and $typeList -contains $ct)
-        return ($matchCls -or $matchType)
-    } | ForEach-Object { $_.Current.Name.Trim() })
+        $matchName = ($nameRegex -and $nm -match $nameRegex)
+        return ($matchCls -or $matchType -or $matchName)
+    } | ForEach-Object {
+        $row = $_.Current.Name.Trim()
+        if ($stripRegex) { $row = ($row -replace $stripRegex, '').Trim() }
+        $row
+    })
     return $rows
 }
 
@@ -249,10 +299,10 @@ try {
 
     $proc = $ctx.proc
     $win = $ctx.win
-    $elements = Get-ElementList $win $proc.MainWindowHandle
+    $elements = Get-ElementList -win $win -rootHwnd $proc.MainWindowHandle -prof $profileData
     $quota = Test-QuotaLimited $elements $profileData
     $inputEl = Find-InputElement $elements $profileData
-    $sendBtn = Find-SendButton $elements $profileData $inputEl
+    $sendBtn = Find-SendButton -elements $elements -prof $profileData -inputEl $inputEl
 
     $result.running = $true
     $result.process_name = $proc.ProcessName
@@ -314,30 +364,72 @@ try {
             $result.error = "input element not found (run inspect first)"
             Save-Result; exit 0
         }
-        [ChatUiWin32]::ShowWindow($proc.MainWindowHandle, 9) | Out-Null
-        [ChatUiWin32]::SetForegroundWindow($proc.MainWindowHandle) | Out-Null
-        Start-Sleep -Milliseconds 600
-        Invoke-ElementClick $inputEl
-        Start-Sleep -Milliseconds 400
-        Set-Clipboard -Value $req.text
-        [System.Windows.Forms.SendKeys]::SendWait("^v")
-        Start-Sleep -Milliseconds 600
-        $elements = Get-ElementList $win $proc.MainWindowHandle
-        $sendBtn = Find-SendButton $elements $profileData $inputEl
-        if ($sendBtn -and $sendBtn.Current.IsEnabled) {
-            Invoke-ElementClick $sendBtn
-        }
-        elseif (-not $sendBtn) {
-            [System.Windows.Forms.SendKeys]::SendWait("{ENTER}")
+        if ($profileData.send_mode -eq "uia_patterns") {
+            $vp = $null
+            if (-not $inputEl.TryGetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern, [ref]$vp) -or $vp.Current.IsReadOnly) {
+                $result.error = "input ValuePattern unavailable"
+                Save-Result; exit 0
+            }
+            $vp.SetValue($req.text)
+            $sendBtn = $null
+            $ready = $false
+            for ($i = 0; $i -lt 24; $i++) {
+                Start-Sleep -Milliseconds 250
+                $elements = Get-ElementList -win $win -rootHwnd $proc.MainWindowHandle -prof $profileData
+                $inputEl = Find-InputElement $elements $profileData
+                $sendBtn = Find-SendButton -elements $elements -prof $profileData -inputEl $inputEl
+                $curVal = ""
+                $vpNow = $null
+                if ($inputEl -and $inputEl.TryGetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern, [ref]$vpNow)) {
+                    $curVal = [string]$vpNow.Current.Value
+                }
+                if ($curVal -eq $req.text -and $sendBtn -and $sendBtn.Current.IsEnabled) { $ready = $true; break }
+            }
+            $invoked = $false
+            if ($ready) {
+                $inv = $null
+                if ($sendBtn.TryGetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern, [ref]$inv)) {
+                    $inv.Invoke()
+                    $invoked = $true
+                }
+            }
+            if (-not $invoked) {
+                if ($inputEl) {
+                    $vpClear = $null
+                    if ($inputEl.TryGetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern, [ref]$vpClear)) {
+                        try { $vpClear.SetValue("") } catch { Write-Verbose "clear failed: $($_.Exception.Message)" }
+                    }
+                }
+                $result.error = if ($ready) { "send button not invokable" } else { "send button not enabled" }
+                Save-Result; exit 0
+            }
         }
         else {
-            [System.Windows.Forms.SendKeys]::SendWait("^a{DELETE}")
-            $result.error = "send button disabled"
-            Save-Result; exit 0
+            [ChatUiWin32]::ShowWindow($proc.MainWindowHandle, 9) | Out-Null
+            [ChatUiWin32]::SetForegroundWindow($proc.MainWindowHandle) | Out-Null
+            Start-Sleep -Milliseconds 600
+            Invoke-ElementClick $inputEl
+            Start-Sleep -Milliseconds 400
+            Set-Clipboard -Value $req.text
+            [System.Windows.Forms.SendKeys]::SendWait("^v")
+            Start-Sleep -Milliseconds 600
+            $elements = Get-ElementList -win $win -rootHwnd $proc.MainWindowHandle -prof $profileData
+            $sendBtn = Find-SendButton -elements $elements -prof $profileData -inputEl $inputEl
+            if ($sendBtn -and $sendBtn.Current.IsEnabled) {
+                Invoke-ElementClick $sendBtn
+            }
+            elseif (-not $sendBtn) {
+                [System.Windows.Forms.SendKeys]::SendWait("{ENTER}")
+            }
+            else {
+                [System.Windows.Forms.SendKeys]::SendWait("^a{DELETE}")
+                $result.error = "send button disabled"
+                Save-Result; exit 0
+            }
         }
         $waitSec = if ($profileData.send_wait_seconds) { [int]$profileData.send_wait_seconds } else { 3 }
         Start-Sleep -Seconds $waitSec
-        $elements = Get-ElementList $win $proc.MainWindowHandle
+        $elements = Get-ElementList -win $win -rootHwnd $proc.MainWindowHandle -prof $profileData
         $prefix = $req.text.Trim().Substring(0, [Math]::Min(30, $req.text.Trim().Length))
         $found = $false
         foreach ($row in (Get-TextRowList $elements $profileData)) {

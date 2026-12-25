@@ -1,6 +1,7 @@
 """Unit tests for control-chat-ui profile loading and MCP/CLI routing."""
 
 import importlib.util
+import re
 import sys
 import unittest
 from pathlib import Path
@@ -42,6 +43,25 @@ class ControlChatUiTests(unittest.TestCase):
         res = SERVER.call_tool("chat_status", {})
         self.assertFalse(res["ok"])
         self.assertIn("profile", res["error"])
+
+    def test_muse_profile_webview2_selectors(self) -> None:
+        muse_prof = SERVER.load_profile("muse")
+        self.assertTrue(muse_prof.get("webview2"))
+        self.assertEqual(muse_prof.get("send_mode"), "uia_patterns")
+        row_cfg = muse_prof["chat_row"]
+        name_re = re.compile(row_cfg["name_regex"])
+        strip_re = re.compile(row_cfg["strip_prefix_regex"])
+        for role in ("사용자", "어시스턴트"):
+            name = f"{role} 메시지: hello"
+            self.assertTrue(name_re.search(name))
+            self.assertEqual(strip_re.sub("", name).strip(), "hello")
+        self.assertFalse(name_re.search("검색"))
+        self.assertTrue(re.search(muse_prof["send_button"]["name_regex"], "보내기"))
+
+    def test_pickle_profile_keeps_legacy_send_path(self) -> None:
+        pickle_prof = SERVER.load_profile("pickle")
+        self.assertNotIn("webview2", pickle_prof)
+        self.assertNotIn("send_mode", pickle_prof)
 
 
 if __name__ == "__main__":
