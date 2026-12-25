@@ -17,10 +17,17 @@ import os
 import secrets
 import socket
 import subprocess
+import sys
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 from urllib.parse import parse_qs, urlparse
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "silent-log"))
+import silent_log  # noqa: E402
+
+silent_log.configure(module="background-tray", file="")
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PROTECTED_TASKS = {"Background Tray"}
@@ -711,13 +718,16 @@ def main():
     if args.set_user:
         password = getpass.getpass("Password for %s: " % args.set_user)
         if not password or password != getpass.getpass("Again: "):
-            raise SystemExit("passwords do not match")
+            silent_log.log("error", "passwords do not match")
+            raise SystemExit(1)
         set_user(args.auth_file, args.set_user, password)
-        print("user saved:", args.set_user)
+        silent_log.log("info", f"user saved: {args.set_user}")
         return
     if args.remove_user:
-        print("removed:" if remove_user(args.auth_file, args.remove_user)
-              else "no such user:", args.remove_user)
+        if remove_user(args.auth_file, args.remove_user):
+            silent_log.log("info", f"user removed: {args.remove_user}")
+        else:
+            silent_log.log("warn", f"no such user: {args.remove_user}")
         return
     token = load_token(args.token_file)
     try:
@@ -727,6 +737,7 @@ def main():
     server = ThreadingHTTPServer(("0.0.0.0", args.port),
                                  make_handler(args.config, token, args.auth_file))
     server.daemon_threads = True
+    silent_log.log("info", f"listening on http://0.0.0.0:{args.port}")
     server.serve_forever()
 
 

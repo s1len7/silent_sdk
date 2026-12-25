@@ -19,7 +19,7 @@ README는 비개발자 표현으로 쓰고, 기술적인 내용은 이 문서에
 
 ## 모니터 페이지 서버
 
-- `monitor-server.py`는 Python 표준 라이브러리만 쓰는 단일 파일입니다. `tray-status.ps1`이 `pythonw.exe`로 헤드리스로 함께 띄우고, 트레이 종료 시 자신이 띄운 서버만 종료합니다. 이미 포트가 응답하면 새로 띄우지 않습니다.
+- `monitor-server.py`는 Python 표준 라이브러리와 `tools/silent-log/silent_log.py`만 쓰는 단일 파일입니다. 콘솔 로그는 `silent_log.py`(module `background-tray`, 파일 기록 끔)로 남기고, `tray-status.ps1`은 `tools/silent-log/silent-log.ps1`의 `Write-LogConsole`(module `background-tray`)을 씁니다. `tray-status.ps1`이 `pythonw.exe`로 헤드리스로 함께 띄우고, 트레이 종료 시 자신이 띄운 서버만 종료합니다. 이미 포트가 응답하면 새로 띄우지 않습니다.
 - 포트 8777, `0.0.0.0` 바인딩입니다. 방화벽 규칙 `Background Tray Monitor (8777)`은 셋업 모듈이 만들고 같은 서브넷(LocalSubnet)에서만 허용합니다. 관리자 권한이 없으면 셋업이 경고만 하고 넘어갑니다.
 - 모든 요청에 `?t=` 토큰이 필요합니다. 토큰은 `monitor-token.txt`(gitignore)에 처음 실행 때 생성되고, 트레이 메뉴의 URL 복사·열기가 이 파일을 읽습니다. 토큰 값을 문서·커밋·채팅에 넣지 않습니다.
 - 상태 판정은 트레이와 같습니다. `tray-config.json`의 `process`+`match`로 프로세스를 찾고, 포트가 있으면 응답까지 확인합니다. 상태 조회는 Win32 API(ctypes)로 프로세스 명령줄을 직접 읽어 수십 ms 안에 끝나고 1초 캐시합니다. 예약 작업 상태만 PowerShell로 15초마다 배경 갱신합니다.

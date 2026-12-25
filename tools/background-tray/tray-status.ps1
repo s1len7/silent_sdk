@@ -9,6 +9,8 @@ Add-Type -AssemblyName System.Drawing
 Add-Type -AssemblyName System.Management
 
 $scriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
+$repoRoot = Split-Path -Parent (Split-Path -Parent $scriptDir)
+. (Join-Path $repoRoot 'tools\silent-log\silent-log.ps1')
 $configPath = Join-Path $scriptDir 'tray-config.json'
 
 # Monitor page server (monitor-server.py): a phone on the same Wi-Fi can
@@ -42,12 +44,16 @@ function Start-MonitorServer {
     } catch { Write-Verbose $_.Exception.Message } finally { $client.Close() }
     $pythonw = Get-ChildItem "$env:LOCALAPPDATA\Programs\Python\Python3*\pythonw.exe" -ErrorAction SilentlyContinue |
         Sort-Object FullName -Descending | Select-Object -First 1
-    if (-not $pythonw) { return }
+    if (-not $pythonw) {
+        Write-LogConsole 'background-tray' 'WARN pythonw.exe not found, monitor server skipped'
+        return
+    }
     if ($PSCmdlet.ShouldProcess('monitor-server.py', 'Start')) {
         Get-MonitorToken | Out-Null
         $script:monitorProc = Start-Process -FilePath $pythonw.FullName `
             -ArgumentList "`"$monitorScript`" --port $script:monitorPort" `
             -PassThru
+        Write-LogConsole 'background-tray' "monitor server started pid=$($script:monitorProc.Id) port=$script:monitorPort"
     }
 }
 
@@ -57,6 +63,7 @@ function Stop-MonitorServer {
     if ($script:monitorProc -and -not $script:monitorProc.HasExited) {
         if ($PSCmdlet.ShouldProcess('monitor-server.py', 'Stop')) {
             Stop-Process -Id $script:monitorProc.Id -Force -ErrorAction SilentlyContinue
+            Write-LogConsole 'background-tray' "monitor server stopped pid=$($script:monitorProc.Id)"
         }
     }
 }
@@ -75,6 +82,7 @@ try {
         [System.IO.FileAccess]::ReadWrite,
         [System.IO.FileShare]::None)
 } catch [System.IO.IOException] {
+    Write-LogConsole 'background-tray' 'another tray instance is running, exiting'
     return
 }
 
@@ -294,6 +302,7 @@ $timer.Start()
 
 Start-MonitorServer
 Sync-TrayIcon
+Write-LogConsole 'background-tray' "tray started services=$($script:services.Count) monitor_port=$script:monitorPort"
 [System.Windows.Forms.Application]::Run()
 Stop-MonitorServer
 $timer.Stop(); $timer.Dispose()
@@ -303,4 +312,5 @@ $icon.Dispose()
 $menu.Dispose()
 foreach ($dotIcon in $script:dotIcons.Values) { $dotIcon.Dispose() }
 $script:singletonLock.Dispose()
+Write-LogConsole 'background-tray' 'tray stopped'
 
