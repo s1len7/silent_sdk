@@ -11,6 +11,13 @@ import random
 from threading import Thread
 from queue import Queue
 
+# silent_log.py 복사본이 같은 폴더에 없으면 기존 print 출력으로 계속한다.
+try:
+    import silent_log
+    silent_log.configure(module="ezville", file="")
+except ImportError:
+    silent_log = None
+
 # DEVICE 별 패킷 정보
 RS485_DEVICE = {
     'light': {
@@ -152,6 +159,17 @@ ACK_HEADER = {
 
 # LOG 메시지
 def log(string):
+    if silent_log is not None:
+        # [INFO] 같은 수준 접두사는 silent_log 수준으로 바꾸고, 나머지는 info로 남긴다.
+        level, msg = "info", string
+        for prefix, name in (("[ERROR] ", "error"), ("[WARNING] ", "warn"),
+                             ("[DEBUG] ", "debug"), ("[INFO] ", "info"),
+                             ("INFO: ", "info")):
+            if string.startswith(prefix):
+                level, msg = name, string[len(prefix):]
+                break
+        silent_log.log(level, msg)
+        return
     date = time.strftime('%Y-%m-%d %p %I:%M:%S', time.localtime(time.time()))
     print('[{}] {}'.format(date, string))
     return

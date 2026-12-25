@@ -3,6 +3,15 @@
 # Tailscale 대역(100.64.0.0/10)과 localhost는 차단 대상에서 제외해 자기 접속이 잠기지 않게 한다.
 set -eu
 
+# 로그 형식 함수(log_console)는 tools/silent-log/silent-log.sh가 원본이다.
+# 라이브러리를 못 찾으면(파일만 복사해 배포·curl 실행 등) 기존 echo와 같은 출력으로 계속한다.
+if ! declare -F log_console >/dev/null 2>&1; then
+    # shellcheck source=/dev/null
+    if ! source "$(dirname "${BASH_SOURCE[0]:-$0}")/../../../tools/silent-log/silent-log.sh" 2>/dev/null; then
+        log_console() { printf '%s\n' "${2:-}"; }
+    fi
+fi
+
 JAIL_LOCAL=/etc/fail2ban/jail.local
 read -r -d '' WANTED <<'JAIL' || true
 [DEFAULT]
@@ -19,7 +28,7 @@ JAIL
 if command -v fail2ban-client >/dev/null 2>&1 \
   && [ -f "$JAIL_LOCAL" ] && [ "$(cat "$JAIL_LOCAL")" = "$WANTED" ] \
   && systemctl is-active --quiet fail2ban; then
-  echo "SKIP fail2ban already installed and configured"
+  log_console 'setup-fail2ban' "SKIP fail2ban already installed and configured"
   exit 0
 fi
 
@@ -36,4 +45,4 @@ for _ in $(seq 1 15); do
   sleep 1
 done
 sudo fail2ban-client status sshd
-echo "OK fail2ban installed"
+log_console 'setup-fail2ban' "OK fail2ban installed"

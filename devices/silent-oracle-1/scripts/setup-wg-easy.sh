@@ -3,6 +3,16 @@
 # 관리자 비밀번호는 VM ~/wg-easy/admin-password.txt(권한 600)에만 두고 저장소에 넣지 않는다.
 # Oracle 보안 목록에서 UDP 51820을 여는 것은 콘솔에서 따로 해야 한다.
 set -eu
+
+# 로그 형식 함수(log_console)는 tools/silent-log/silent-log.sh가 원본이다.
+# 라이브러리를 못 찾으면(파일만 복사해 배포·curl 실행 등) 기존 echo와 같은 출력으로 계속한다.
+if ! declare -F log_console >/dev/null 2>&1; then
+    # shellcheck source=/dev/null
+    if ! source "$(dirname "${BASH_SOURCE[0]:-$0}")/../../../tools/silent-log/silent-log.sh" 2>/dev/null; then
+        log_console() { printf '%s\n' "${2:-}"; }
+    fi
+fi
+
 mkdir -p ~/wg-easy
 if [ ! -f ~/wg-easy/admin-password.txt ]; then
   head -c 18 /dev/urandom | base64 | tr -d '/+=' > ~/wg-easy/admin-password.txt
@@ -43,4 +53,4 @@ services:
 EOF2
 chmod 600 ~/wg-easy/compose.yaml
 cd ~/wg-easy && sudo docker compose up -d
-echo "wg-easy UI: http://$TSIP:51821/ (tailscale only)"
+log_console 'setup-wg-easy' "wg-easy UI: http://$TSIP:51821/ (tailscale only)"

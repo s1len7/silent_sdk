@@ -2,6 +2,16 @@
 # 사용률이 기준 미만으로 떨어지면 텔레그램으로 알린다 (Oracle 유휴 회수 방지 감시).
 # 토큰과 채팅 ID는 VM ~/.telegram-notify 파일(권한 600)에만 둔다. 형식: TOKEN=... / CHAT_ID=...
 set -eu
+
+# 로그 형식 함수(log_console)는 tools/silent-log/silent-log.sh가 원본이다.
+# 라이브러리를 못 찾으면(파일만 복사해 배포·curl 실행 등) 기존 echo와 같은 출력으로 계속한다.
+if ! declare -F log_console >/dev/null 2>&1; then
+    # shellcheck source=/dev/null
+    if ! source "$(dirname "${BASH_SOURCE[0]:-$0}")/../../../tools/silent-log/silent-log.sh" 2>/dev/null; then
+        log_console() { printf '%s\n' "${2:-}"; }
+    fi
+fi
+
 cat > ~/low-usage-alert.sh <<'EOF'
 #!/bin/bash
 # CPU와 메모리 사용률이 둘 다 기준(기본 20%) 미만이면 하루 한 번 텔레그램으로 알린다.
@@ -42,9 +52,9 @@ EOF
 chmod +x ~/low-usage-alert.sh
 # 1시간마다 실행하는 크론 등록 (이미 있으면 건너뜀)
 if crontab -l 2>/dev/null | grep -q 'low-usage-alert.sh'; then
-  echo "cron already registered"
+  log_console 'setup-low-usage-alert' "cron already registered"
 else
   (crontab -l 2>/dev/null; echo '0 * * * * ~/low-usage-alert.sh >> ~/low-usage-alert.log 2>&1') | crontab -
-  echo "cron registered: hourly"
+  log_console 'setup-low-usage-alert' "cron registered: hourly"
 fi
 ~/low-usage-alert.sh

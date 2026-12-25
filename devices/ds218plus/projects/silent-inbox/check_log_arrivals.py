@@ -10,6 +10,20 @@ import subprocess
 import sys
 from pathlib import Path
 
+# silent_log.py 복사본이 같은 폴더에 없으면 기존 print 출력으로 계속한다.
+try:
+    import silent_log
+    silent_log.configure(module="check_log_arrivals", file="")
+except ImportError:
+    silent_log = None
+
+
+def log(level, msg):
+    if silent_log is not None:
+        silent_log.log(level, msg)
+    else:
+        print(msg)
+
 BASE = Path(__file__).resolve().parent
 SEEN = BASE / "seen-arrivals.json"
 SSH_NAS = Path.home() / "workspace/nas/ssh_nas.sh"
@@ -34,7 +48,7 @@ def main():
     seen.update(a.get("receipt") for a in arrivals)
     SEEN.write_text(json.dumps(sorted(seen)))
     if "--seed" in sys.argv:
-        print(f"seeded={len(arrivals)}")
+        log("info", f"seeded={len(arrivals)}")
         return
     for item in new:
         print(json.dumps(item, ensure_ascii=False))

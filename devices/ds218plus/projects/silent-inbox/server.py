@@ -13,6 +13,20 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
+# silent_log.py 복사본이 같은 폴더에 없으면 기존 print 출력으로 계속한다.
+try:
+    import silent_log
+    silent_log.configure(module="server", file="")
+except ImportError:
+    silent_log = None
+
+
+def log(level, msg):
+    if silent_log is not None:
+        silent_log.log(level, msg)
+    else:
+        print(msg, flush=True)
+
 BASE = Path(__file__).resolve().parent
 DATA = BASE / "messages.jsonl"
 UPLOADS = BASE / "uploads"
@@ -73,7 +87,7 @@ def gc_logs():
             total -= size
             removed += 1
     if removed:
-        print(f"gc removed={removed} total_bytes={total}", flush=True)
+        log("info", f"gc removed={removed} total_bytes={total}")
     return removed
 
 
@@ -83,7 +97,7 @@ def gc_loop():
         try:
             gc_logs()
         except Exception as exc:
-            print(f"gc failed: {exc}", flush=True)
+            log("error", f"gc failed: {exc}")
 
 
 def notify_telegram(text):
@@ -105,7 +119,7 @@ def notify_telegram(text):
     try:
         urllib.request.urlopen(req, timeout=10).read()
     except Exception as exc:
-        print(f"telegram notify failed: {exc}", flush=True)
+        log("error", f"telegram notify failed: {exc}")
 
 
 ARRIVALS = LOGS / "arrivals.jsonl"  # assistant 자동 알림용 도착 기록(메타만, 로그 본문 아님)
@@ -480,7 +494,7 @@ class Handler(BaseHTTPRequestHandler):
                 try:
                     gc_logs()
                 except Exception as exc:
-                    print(f"gc failed: {exc}", flush=True)
+                    log("error", f"gc failed: {exc}")
                 total = sum(f.stat().st_size for state in LOG_STATES
                             for f in (LOGS / state).glob("*.enc"))
                 if total + len(body) > LOG_TOTAL_MAX_BYTES:
@@ -512,7 +526,7 @@ class Handler(BaseHTTPRequestHandler):
                 try:
                     gc_logs()
                 except Exception as exc:
-                    print(f"gc failed: {exc}", flush=True)
+                    log("error", f"gc failed: {exc}")
                 return self.reply(200, json.dumps({"saved": saved, "receipt": code, "sha256": digest}))
         if not self.authorized(query):
             return self.reply(403, "forbidden", "text/plain")
@@ -544,8 +558,8 @@ if __name__ == "__main__":
     try:
         gc_logs()
     except Exception as exc:
-        print(f"gc failed: {exc}", flush=True)
+        log("error", f"gc failed: {exc}")
     threading.Thread(target=gc_loop, daemon=True).start()
     threading.Thread(target=flush_log_notify, daemon=True).start()
-    print(f"listening on {host}:{port} token_len={len(TOKEN)}", flush=True)
+    log("info", f"listening on {host}:{port} token_len={len(TOKEN)}")
     ThreadingHTTPServer((host, port), Handler).serve_forever()

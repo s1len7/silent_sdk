@@ -9,6 +9,20 @@ import subprocess
 import sys
 import time
 
+# silent_log.py 복사본이 같은 폴더에 없으면 기존 print 출력으로 계속한다.
+try:
+    import silent_log
+    silent_log.configure(module="synoproj", file="")
+except ImportError:
+    silent_log = None
+
+
+def log(level, msg):
+    if silent_log is not None:
+        silent_log.log(level, msg)
+    else:
+        print(msg)
+
 SYNOWEBAPI = "/usr/syno/bin/synowebapi"
 
 
@@ -86,8 +100,9 @@ def main():
     # 상태가 반영될 시간을 잠깐 기다림
     time.sleep(4)
     current = state(pid) if pid and method != "delete" else None
-    print(f"{name} {method}: success={result.get('success')} "
-          f"error={result.get('error')} -> {current}")
+    log("info" if result.get("success") else "error",
+        f"{name} {method}: success={result.get('success')} "
+        f"error={result.get('error')} -> {current}")
     if not result.get("success") or method.endswith("_stream"):
         print(out[-2000:])
     if not result.get("success"):
