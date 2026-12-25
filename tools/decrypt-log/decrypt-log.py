@@ -25,6 +25,24 @@ from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import padding
 from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
 
+# NAS 단독 배포본에는 tools/silent-log가 없을 수 있어, 없으면 stderr 출력으로 계속한다.
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "silent-log"))
+try:
+    import silent_log  # noqa: E402
+    silent_log.configure(module="decrypt-log", file="")
+except ImportError:
+    silent_log = None
+
+
+def log(level: str, msg: str) -> None:
+    """경고·오류를 silent-log 콘솔 형식으로 남긴다. 라이브러리가 없으면 stderr로 출력한다."""
+    if silent_log is not None:
+        silent_log.log(level, msg)
+    else:
+        prefix = "warning: " if level == "warn" else ""
+        print(prefix + msg, file=sys.stderr)
+
+
 MAX_FILES = 100
 MAX_TOTAL_BYTES = 25 * 1024 * 1024
 DEFAULT_KEY = Path(__file__).resolve().parent / "log-private.pem"
@@ -58,8 +76,7 @@ def decrypt(payload: bytes, key_path: Path) -> bytes:
         if not hmac.compare_digest(tag, expected):
             raise ValueError("MAC verification failed: bundle tampered or corrupt")
     else:
-        print("warning: legacy payload without MAC, integrity not verified",
-              file=sys.stderr)
+        log("warn", "legacy payload without MAC, integrity not verified")
     decryptor = Cipher(algorithms.AES(aes_key), modes.CBC(iv)).decryptor()
     plain = decryptor.update(cipher) + decryptor.finalize()
     pad = plain[-1]
@@ -116,5 +133,5 @@ if __name__ == "__main__":
     try:
         sys.exit(main())
     except Exception as exc:
-        print(f"decrypt failed: {exc}", file=sys.stderr)
+        log("error", f"decrypt failed: {exc}")
         sys.exit(1)
