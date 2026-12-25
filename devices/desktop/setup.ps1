@@ -225,8 +225,8 @@ $results += Invoke-Step 'vaaya-cli' { & "$s\setup-vaaya-cli.ps1" }
 # After the proxy: point Claude Code directly at the Codyssey API (overrides the proxy settings)
 $results += Invoke-Step 'codyssey-claude'    { & "$s\setup-codyssey-claude.ps1" }
 # $results += Invoke-Step 'freellm-api'    { & "$s\setup-freellm-api.ps1" }
-# OmniRoute is manual-only until provider connection is decided
-# $results += Invoke-Step 'omniroute'      { & "$s\setup-omniroute.ps1" }
+# OmniRoute last: local OpenAI-compatible router (Vaaya provider connected and verified)
+$results += Invoke-Step 'omniroute'      { & "$s\setup-omniroute.ps1" }
 
 Write-SetupSummary $results $logDir
 Stop-Transcript | Out-Null

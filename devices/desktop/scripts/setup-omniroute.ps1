@@ -1,4 +1,4 @@
-﻿# OmniRoute를 Docker Compose로 실행한다. 전체 셋업에서는 비활성화(주석) 상태이며 수동 실행 전용이다.
+﻿# OmniRoute를 Docker Compose로 실행한다. 전체 셋업(setup.ps1) 마지막 단계이며 단독 실행도 된다.
 # Telemetry(텔레메트리): 컨테이너 환경변수와 문서에서 opt-out 설정을 찾지 못함 (2026-12-25 확인).
 # 요청 텔레메트리는 로컬 지표로 보이나 대시보드 설정은 미확인이다.
 
@@ -36,9 +36,11 @@ if ($infoExit -ne 0) {
     return
 }
 
-# 실제 비밀값 파일이 없거나 자리표시자가 남아 있으면 중단한다. 값은 출력하지 않는다.
+# 실제 비밀값 파일이 없거나 자리표시자가 남아 있으면 건너뛴다. 비밀값은 만들지 않고 값도 출력하지 않는다.
 if (-not (Test-Path -LiteralPath $envPath)) {
-    throw ".env not found: $envPath (copy .env.example to .env and fill in real values)"
+    Write-LogConsole $module ".env not found, skipped: $envPath (copy .env.example to .env and fill in real values)"
+    $global:SetupStepSkipped = $true
+    return
 }
 $envValues = @{}
 foreach ($line in Get-Content -LiteralPath $envPath) {
@@ -48,7 +50,9 @@ $missingKeys = @($requiredKeys | Where-Object {
     -not $envValues.ContainsKey($_) -or [string]::IsNullOrWhiteSpace($envValues[$_]) -or $envValues[$_] -like 'change-me*'
 })
 if ($missingKeys.Count -gt 0) {
-    throw ".env is missing required values: $($missingKeys -join ', ')"
+    Write-LogConsole $module ".env is missing required values, skipped: $($missingKeys -join ', ')"
+    $global:SetupStepSkipped = $true
+    return
 }
 if ($envValues['REQUIRE_API_KEY'] -ne 'true') {
     throw 'REQUIRE_API_KEY must be true'

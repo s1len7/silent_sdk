@@ -902,16 +902,17 @@ irm https://reasonmachines.com/network/install.ps1 | iex
 
 ### OmniRoute
 
-- 전체 셋업에서 비활성화됨. provider 연결 결정 전까지 수동 실행 전용
+- 전체 셋업 마지막 단계로 실행됨. provider는 Vaaya로 연결·검증됨 (2026-12-25)
 - Setup: [scripts/setup-omniroute.ps1](scripts/setup-omniroute.ps1) (OmniRoute Docker Compose 실행, `devices/desktop/docker/omniroute`에 저장)
   - Docker Desktop이 없거나 엔진에 닿지 못하면 건너뜀 (setup-docker 먼저 실행)
+  - `.env`가 없거나 필수값이 비어 있으면 빠진 키 이름만 로그에 남기고 건너뜀. 비밀값은 만들지 않음
   - 실제 비밀값은 `devices/desktop/docker/omniroute/.env`에 두고 git에 올리지 않음 ([.env.example](docker/omniroute/.env.example) 참고). `STORAGE_ENCRYPTION_KEY`를 바꾸면 기존 볼륨 데이터를 못 읽음
   - 이미지는 digest로 고정함. 갱신할 때는 `docker-compose.yml`의 digest를 바꾸고 다시 실행
   - 주소는 `http://127.0.0.1:20128`로 desktop 안에서만 열림. `REQUIRE_API_KEY=true`가 아니면 중단
   - 다시 실행 시: 컨테이너가 healthy이고 이미지와 포트 바인딩이 같으면 건너뜀. 중지돼 있으면 다시 기동
   - compose 관리가 아닌 기존 `omniroute` 컨테이너가 있으면 볼륨 데이터를 유지한 채 제거하고 compose로 다시 만듦. 다른 볼륨을 쓰고 있으면 중단
   - 텔레메트리 opt-out 설정은 컨테이너 환경변수와 문서에서 찾지 못했고 대시보드 설정은 미확인 (2026-12-25)
-  - 설치 후 수동 작업: 대시보드에서 provider 연결 (본계정 OAuth는 약관 위험을 보고 결정)
+  - provider 추가 연결은 대시보드나 관리 API로 따로 함 (본계정 OAuth는 약관 위험을 보고 결정)
 ### 텔레그램 알림
 
 - Setup: [scripts/notify-telegram.ps1](scripts/notify-telegram.ps1) (알림 전용 봇으로 메시지 전송, 설치 없이 바로 실행)
