@@ -120,7 +120,9 @@ function Get-ElementList($win, $rootHwnd = [IntPtr]::Zero) {
                 if ($rid -and -not $seen.Add($rid)) { continue }
                 $out.Add($el)
             }
-        } catch {}
+        } catch {
+            Write-Verbose "UIA tree read skipped: $($_.Exception.Message)"
+        }
     }
 
     Add-Tree $win
@@ -140,7 +142,9 @@ function Get-ElementList($win, $rootHwnd = [IntPtr]::Zero) {
                 try {
                     $childEl = [System.Windows.Automation.AutomationElement]::FromHandle($ch)
                     Add-Tree $childEl
-                } catch {}
+                } catch {
+                    Write-Verbose "WebView2 child HWND read skipped: $($_.Exception.Message)"
+                }
             }
         }
     }
@@ -197,7 +201,7 @@ function Find-SendButton($elements, $prof, $inputEl) {
     return $null
 }
 
-function Get-TextRows($elements, $prof) {
+function Get-TextRowList($elements, $prof) {
     $rowCfg = $prof.chat_row
     $clsList = if ($rowCfg -and $rowCfg.class_names) { @($rowCfg.class_names) } else { @() }
     $typeList = if ($rowCfg -and $rowCfg.control_types) { @($rowCfg.control_types) } else { @() }
@@ -293,7 +297,7 @@ try {
     }
     elseif ($req.action -eq "read") {
         $count = if ($req.count) { [Math]::Min([Math]::Max([int]$req.count, 1), 50) } else { 10 }
-        $rows = @(Get-TextRows $elements $profileData)
+        $rows = @(Get-TextRowList $elements $profileData)
         $result.messages = @($rows | Select-Object -Last $count)
         $result.ok = $true
     }
@@ -336,7 +340,7 @@ try {
         $elements = Get-ElementList $win $proc.MainWindowHandle
         $prefix = $req.text.Trim().Substring(0, [Math]::Min(30, $req.text.Trim().Length))
         $found = $false
-        foreach ($row in (Get-TextRows $elements $profileData)) {
+        foreach ($row in (Get-TextRowList $elements $profileData)) {
             if ($row -like "*$prefix*") { $found = $true; break }
         }
         $result.sent = $found
