@@ -20,7 +20,7 @@
 
 ## 3. 보고·중간산출물
 
-- 보고는 `[착수보고]`·`[중간보고]`·`[최종보고]` 형식과 `who·when·what·how·why`, 확인/미확인 구분, 근거(파일·줄 번호·출력)를 갖춘다.
+- 보고는 `[착수보고]`·`[중간보고]`·`[최종보고]` 형식과 `who·when·what·how·why`, 확인/미확인 구분, 근거(파일·줄 번호·출력)를 갖춘다 (양식: [agent-report-template.md](../../docs/guides/agent-report-template.md)).
 - 보고용 중간산출물·초안·긴 로그는 `tmp/reports/YYYY-MM-DD-<주제>-<에이전트>.md`에만 저장하고(git 미추적), 최종 보고 완료 후 정리한다.
 - 다중 에이전트 협업 보고의 취합·교차검증 순서는 [org-reporting 스킬](../skills/org-reporting/SKILL.md)을 따른다.
 
