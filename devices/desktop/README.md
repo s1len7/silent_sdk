@@ -524,6 +524,13 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
 - 첫 실행 때 시작 메뉴에서 ChatGPT를 열어 로그인함
 
 
+### Claude (공식 앱)
+
+- Setup: [scripts/setup-claude.ps1](scripts/setup-claude.ps1) (Anthropic이 winget에 올린 `Anthropic.Claude` 패키지를 사용자 단위로 설치. Claude Code CLI와는 다른 앱임)
+  - 다시 실행 시: `%LOCALAPPDATA%\AnthropicClaude\Claude.exe`가 있으면 건너뜀
+- 텔레메트리·데이터: 로컬에서 끌 설정은 확인하지 못함. 모델 학습 사용은 계정 설정이라 이 단계에서 바꾸지 않음
+- 첫 실행 때 시작 메뉴에서 Claude를 열어 로그인함
+
 ### Muse (Meta 공식 앱)
 
 - Setup: [scripts/setup-muse.ps1](scripts/setup-muse.ps1) (Microsoft Store의 `Muse from Meta`를 winget으로 설치, 스토어 ID `9PPFK9B2FP5M`. 공식 배포 경로는 스토어뿐이며 다른 사이트의 설치 파일은 쓰지 않음)

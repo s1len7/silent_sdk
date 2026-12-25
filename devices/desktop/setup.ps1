@@ -183,6 +183,7 @@ $results += Invoke-Step 'chatgpt'      { & "$s\setup-chatgpt.ps1" }
 $results += Invoke-Step 'openclaw-remote' { & "$s\setup-openclaw-remote.ps1" }
 $results += Invoke-Step 'claude-code'  { & "$s\setup-claude-code.ps1" }
 $results += Invoke-Step 'claude-settings' { & "$s\setup-claude-settings.ps1" }
+$results += Invoke-Step 'claude'       { & "$s\setup-claude.ps1" }
 $results += Invoke-Step 'muse'         { & "$s\setup-muse.ps1" }
 $results += Invoke-Step 'muse-cli'     { & "$s\setup-muse-cli.ps1" }
 $results += Invoke-Step 'pickle'       { & "$s\setup-pickle.ps1" }
