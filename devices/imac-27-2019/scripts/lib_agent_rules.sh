@@ -20,6 +20,19 @@
 # agent_rules_apply의 결과: 성공 0, 실패 1(사유는 stderr). 적용 중 바뀐 게 있으면
 # agent_rules_changed가 1, 이미 최신이면 0. 호출자는 1이면 단계를 성공으로,
 # 0이면 설치가 이미 돼 있을 때 SKIP(종료 코드 3)으로 끝낼 수 있음.
+# silent-log 공통 로그(log_console). 못 찾으면 기존 echo와 같은 출력으로 폴백해 셋업이 멈추지 않음
+if ! declare -F log_console >/dev/null 2>&1; then
+    _silent_log_src="${BASH_SOURCE[0]:-}"
+    if [[ -n "$_silent_log_src" && -f "$(dirname "$_silent_log_src")/../../../tools/silent-log/silent-log.sh" ]]; then
+        # shellcheck disable=SC1091
+        source "$(dirname "$_silent_log_src")/../../../tools/silent-log/silent-log.sh" 2>/dev/null || true
+    fi
+    if ! declare -F log_console >/dev/null 2>&1; then
+        log_console() { printf '%s\n' "${2:-}"; }
+    fi
+    unset _silent_log_src
+fi
+
 agent_rules_source_file="${BASH_SOURCE[0]:-$0}"
 agent_rules_dir="$(cd "$(dirname "$agent_rules_source_file")" && pwd)"
 agent_rules_repo="$(cd "$agent_rules_dir/../../.." && pwd)"
@@ -58,7 +71,7 @@ agent_rules_check_markers() {
     starts="$(grep -c -Fx "$agent_rules_block_start" "$1" || true)"
     ends="$(grep -c -Fx "$agent_rules_block_end" "$1" || true)"
     if [[ "$starts" != "$ends" ]]; then
-        echo "Unbalanced silent_sdk rules markers in $1 ($starts start, $ends end), fix the file first" >&2
+        log_console 'lib_agent_rules' "Unbalanced silent_sdk rules markers in $1 ($starts start, $ends end), fix the file first" >&2
         return 1
     fi
 }
@@ -136,7 +149,7 @@ agent_rules_update_file() {
 agent_rules_apply_one() {
     local name="$1" command_name="$2" file="$3" import="$4"
     if ! command -v "$command_name" >/dev/null 2>&1; then
-        echo "$name is not installed ($command_name not found), cannot apply the silent_sdk rules" >&2
+        log_console 'lib_agent_rules' "$name is not installed ($command_name not found), cannot apply the silent_sdk rules" >&2
         return 1
     fi
     agent_rules_changed=0
@@ -144,11 +157,11 @@ agent_rules_apply_one() {
         agent_rules_check_markers "$file" || return 1
     fi
     if agent_rules_file_done "$file" "$import"; then
-        echo "$name: $file already refers to the rules"
+        log_console 'lib_agent_rules' "$name: $file already refers to the rules"
     else
         agent_rules_update_file "$file" "$import" || return 1
         agent_rules_changed=1
-        echo "$name: added the rules reference to $file"
+        log_console 'lib_agent_rules' "$name: added the rules reference to $file"
     fi
 }
 
@@ -157,11 +170,11 @@ agent_rules_opencode_config_done() {
     local config_file="$1"
     [[ -s "$config_file" ]] || return 1
     if ! jq -e 'type == "object"' "$config_file" >/dev/null 2>&1; then
-        echo "Invalid JSON in $config_file, fix or remove it" >&2
+        log_console 'lib_agent_rules' "Invalid JSON in $config_file, fix or remove it" >&2
         return 2
     fi
     if ! jq -e '(.instructions // []) | type == "array"' "$config_file" >/dev/null 2>&1; then
-        echo "Invalid \"instructions\" in $config_file (not an array), fix or remove it" >&2
+        log_console 'lib_agent_rules' "Invalid \"instructions\" in $config_file (not an array), fix or remove it" >&2
         return 2
     fi
     if jq -e --arg path "$agent_rules_path" '(.instructions // []) | index($path) != null' \
@@ -174,18 +187,18 @@ agent_rules_opencode_config_done() {
 agent_rules_apply_opencode_config() {
     local config_file="$HOME/.config/opencode/opencode.json" config tmp_file status
     if ! command -v opencode >/dev/null 2>&1; then
-        echo "OpenCode is not installed (opencode not found), cannot apply the silent_sdk rules" >&2
+        log_console 'lib_agent_rules' "OpenCode is not installed (opencode not found), cannot apply the silent_sdk rules" >&2
         return 1
     fi
     # jq는 macOS 15부터 기본 포함 (/usr/bin/jq)
     if ! command -v jq >/dev/null 2>&1; then
-        echo "jq not found. macOS 15 or later includes /usr/bin/jq" >&2
+        log_console 'lib_agent_rules' "jq not found. macOS 15 or later includes /usr/bin/jq" >&2
         return 1
     fi
     agent_rules_opencode_config_done "$config_file"
     status=$?
     if (( status == 0 )); then
-        echo "OpenCode: $config_file already lists the rules in \"instructions\""
+        log_console 'lib_agent_rules' "OpenCode: $config_file already lists the rules in \"instructions\""
         return 0
     fi
     if (( status != 1 )); then
@@ -202,12 +215,12 @@ agent_rules_apply_opencode_config() {
     if ! jq --arg path "$agent_rules_path" '.instructions = ((.instructions // []) + [$path])' \
         <<<"$config" > "$tmp_file"; then
         rm -f "$tmp_file"
-        echo "Failed to add the rules to the \"instructions\" in $config_file" >&2
+        log_console 'lib_agent_rules' "Failed to add the rules to the \"instructions\" in $config_file" >&2
         return 1
     fi
     mv "$tmp_file" "$config_file" || { rm -f "$tmp_file"; return 1; }
     agent_rules_changed=1
-    echo "OpenCode: added the rules to the \"instructions\" in $config_file"
+    log_console 'lib_agent_rules' "OpenCode: added the rules to the \"instructions\" in $config_file"
 }
 
 # 사용법: agent_rules_apply <키> (키 표는 파일 상단 주석 참고)
@@ -243,7 +256,7 @@ agent_rules_apply() {
             agent_rules_apply_one 'Kiro CLI' kiro-cli "$HOME/.kiro/steering/AGENTS.md" 0
             ;;
         *)
-            echo "Unknown agent for the silent_sdk rules: $1" >&2
+            log_console 'lib_agent_rules' "Unknown agent for the silent_sdk rules: $1" >&2
             return 1
             ;;
     esac

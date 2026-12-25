@@ -6,6 +6,19 @@
 # 사용법: sudo 없이 실행 (macOS 기본 bash 3.2에서도 동작하게 작성)
 #   curl -fsSL https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/imac-27-2019/setup.sh | bash
 set -uo pipefail
+# silent-log 공통 로그(log_console). 못 찾으면 기존 echo와 같은 출력으로 폴백해 셋업이 멈추지 않음
+if ! declare -F log_console >/dev/null 2>&1; then
+    _silent_log_src="${BASH_SOURCE[0]:-}"
+    if [[ -n "$_silent_log_src" && -f "$(dirname "$_silent_log_src")/../../tools/silent-log/silent-log.sh" ]]; then
+        # shellcheck disable=SC1091
+        source "$(dirname "$_silent_log_src")/../../tools/silent-log/silent-log.sh" 2>/dev/null || true
+    fi
+    if ! declare -F log_console >/dev/null 2>&1; then
+        log_console() { printf '%s\n' "${2:-}"; }
+    fi
+    unset _silent_log_src
+fi
+
 
 # 파일 없이(curl | bash) 실행된 경우: 저장소를 ~/silent_sdk에 받은 뒤(이미 받았으면 git pull),
 # 받은 setup.sh로 다시 실행 (저장소 안의 파일을 직접 실행할 때는 이 부분을 지나지 않음)
@@ -13,22 +26,22 @@ if [[ ! -f "${BASH_SOURCE[0]:-}" ]]; then
     install_dir="$HOME/silent_sdk"
     # macOS의 /usr/bin/git은 Command Line Tools가 없으면 설치 창만 띄우므로 실제 실행으로 확인
     if ! git --version >/dev/null 2>&1; then
-        echo "git not found. Run 'xcode-select --install', then run this command again" >&2
+        log_console 'setup' "git not found. Run 'xcode-select --install', then run this command again" >&2
         exit 1
     fi
     if [[ -d "$install_dir/.git" ]]; then
-        echo "Updating the repository in $install_dir"
+        log_console 'setup' "Updating the repository in $install_dir"
         if ! git -C "$install_dir" pull --ff-only; then
-            echo "git pull failed. Continuing with the existing files in $install_dir" >&2
+            log_console 'setup' "git pull failed. Continuing with the existing files in $install_dir" >&2
         fi
     elif [[ -e "$install_dir" ]]; then
         # git 저장소가 아닌 같은 이름의 폴더는 지우지 않고 멈춤
-        echo "$install_dir exists but is not a git repository. Move or remove it, then run this command again" >&2
+        log_console 'setup' "$install_dir exists but is not a git repository. Move or remove it, then run this command again" >&2
         exit 1
     else
-        echo "Cloning the repository to $install_dir"
+        log_console 'setup' "Cloning the repository to $install_dir"
         if ! git clone https://github.com/s1len7/silent_sdk.git "$install_dir"; then
-            echo "Failed to clone the repository" >&2
+            log_console 'setup' "Failed to clone the repository" >&2
             exit 1
         fi
     fi
@@ -112,22 +125,22 @@ run_modules "$device_dir" scripts 24 "${modules[@]}"
 # - 모든 모듈이 OK(exit 0)였으면 묻지 않고 자동 재부팅
 # - FAIL 또는 SKIP이 하나라도 있으면 재부팅 여부를 물음 (인터랙티브) / 안내만 출력 (비대화형)
 if (( run_failed == 0 && run_skipped == 0 )); then
-    echo "All modules succeeded. Rebooting to apply changes..."
-    osascript -e 'tell application "System Events" to restart' 2>/dev/null || echo "Reboot failed. Please reboot manually."
+    log_console 'setup' "All modules succeeded. Rebooting to apply changes..."
+    osascript -e 'tell application "System Events" to restart' 2>/dev/null || log_console 'setup' "Reboot failed. Please reboot manually."
 else
     if [[ -t 0 && -t 1 ]]; then
         read -r -p "Some modules failed or were skipped. Reboot now? [y/N] " reboot_answer || reboot_answer=""
         case "$reboot_answer" in
             [yY]|[yY][eE][sS])
-                echo "Rebooting..."
-                osascript -e 'tell application "System Events" to restart' 2>/dev/null || echo "Reboot failed. Please reboot manually."
+                log_console 'setup' "Rebooting..."
+                osascript -e 'tell application "System Events" to restart' 2>/dev/null || log_console 'setup' "Reboot failed. Please reboot manually."
                 ;;
             *)
-                echo "Skipped reboot. Reboot manually to apply changes that need it (scroll direction, input sources, etc.)."
+                log_console 'setup' "Skipped reboot. Reboot manually to apply changes that need it (scroll direction, input sources, etc.)."
                 ;;
         esac
     else
-        echo "Non-interactive session: some modules failed or were skipped. Reboot manually to apply changes that need it."
+        log_console 'setup' "Non-interactive session: some modules failed or were skipped. Reboot manually to apply changes that need it."
     fi
 fi
 

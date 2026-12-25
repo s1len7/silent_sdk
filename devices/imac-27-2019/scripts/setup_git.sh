@@ -4,6 +4,19 @@
 # pull은 rebase + autoStash로 직선 이력 유지 및 미커밋 수정 자동 보관/복원
 # Git은 이미 설치돼 있다고 보고 설치하지 않음 (없으면 Xcode Command Line Tools 설치를 안내하고 실패)
 set -euo pipefail
+# silent-log 공통 로그(log_console). 못 찾으면 기존 echo와 같은 출력으로 폴백해 셋업이 멈추지 않음
+if ! declare -F log_console >/dev/null 2>&1; then
+    _silent_log_src="${BASH_SOURCE[0]:-}"
+    if [[ -n "$_silent_log_src" && -f "$(dirname "$_silent_log_src")/../../../tools/silent-log/silent-log.sh" ]]; then
+        # shellcheck disable=SC1091
+        source "$(dirname "$_silent_log_src")/../../../tools/silent-log/silent-log.sh" 2>/dev/null || true
+    fi
+    if ! declare -F log_console >/dev/null 2>&1; then
+        log_console() { printf '%s\n' "${2:-}"; }
+    fi
+    unset _silent_log_src
+fi
+
 source "$(dirname "$0")/lib.sh"
 
 GIT_CONFIG=(
@@ -15,7 +28,7 @@ GIT_CONFIG=(
 
 # macOS의 /usr/bin/git은 Command Line Tools가 없으면 설치 창만 띄우므로 실제 실행으로 확인
 if ! git --version >/dev/null 2>&1; then
-    echo "git not found. Run 'xcode-select --install', then run this setup again" >&2
+    log_console 'setup_git' "git not found. Run 'xcode-select --install', then run this setup again" >&2
     exit 1
 fi
 
@@ -36,5 +49,5 @@ fi
 
 while IFS= read -r entry; do
     git config --global "${entry%%=*}" "${entry#*=}"
-    echo "Git global setting ${entry%%=*} = ${entry#*=}"
+    log_console 'setup_git' "Git global setting ${entry%%=*} = ${entry#*=}"
 done <<<"$pending"

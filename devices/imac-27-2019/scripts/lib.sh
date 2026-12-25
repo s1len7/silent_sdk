@@ -1,10 +1,23 @@
 #!/usr/bin/env bash
 # imac-27-2019 모듈 공통 함수 (macOS 기본 bash 3.2에서도 동작하게 작성)
+# silent-log 공통 로그(log_console). 못 찾으면 기존 echo와 같은 출력으로 폴백해 셋업이 멈추지 않음
+if ! declare -F log_console >/dev/null 2>&1; then
+    _silent_log_src="${BASH_SOURCE[0]:-}"
+    if [[ -n "$_silent_log_src" && -f "$(dirname "$_silent_log_src")/../../../tools/silent-log/silent-log.sh" ]]; then
+        # shellcheck disable=SC1091
+        source "$(dirname "$_silent_log_src")/../../../tools/silent-log/silent-log.sh" 2>/dev/null || true
+    fi
+    if ! declare -F log_console >/dev/null 2>&1; then
+        log_console() { printf '%s\n' "${2:-}"; }
+    fi
+    unset _silent_log_src
+fi
+
 SKIP_EXIT=3
 
 # 이미 설정돼 있음을 알리고 종료 코드 3(SKIP)으로 끝냄
 skip_done() {
-    echo "$1, skipped"
+    log_console 'lib' "$1, skipped"
     exit "$SKIP_EXIT"
 }
 
@@ -17,19 +30,19 @@ NODE_DIR="$HOME/.local/node"
 npm_global_install() {
     local package="$1" command_name="$2"
     if [[ ! -x "$NODE_DIR/bin/npm" ]]; then
-        echo "Node.js not found in $NODE_DIR. Run scripts/setup_nodejs.sh first" >&2
+        log_console 'lib' "Node.js not found in $NODE_DIR. Run scripts/setup_nodejs.sh first" >&2
         return 1
     fi
     # npm이 실행하는 설치 스크립트도 이 Node.js를 쓰게 함
     PATH="$NODE_DIR/bin:$PATH" "$NODE_DIR/bin/npm" install -g --prefix "$NODE_DIR" \
         --allow-scripts="${package%@*}" "$package" --loglevel error
     if [[ ! -x "$NODE_DIR/bin/$command_name" ]]; then
-        echo "$command_name not found after install: $NODE_DIR/bin/$command_name" >&2
+        log_console 'lib' "$command_name not found after install: $NODE_DIR/bin/$command_name" >&2
         return 1
     fi
     mkdir -p "$LOCAL_BIN"
     ln -sf "$NODE_DIR/bin/$command_name" "$LOCAL_BIN/$command_name"
-    echo "Installed $package: $LOCAL_BIN/$command_name -> $NODE_DIR/bin/$command_name"
+    log_console 'lib' "Installed $package: $LOCAL_BIN/$command_name -> $NODE_DIR/bin/$command_name"
 }
 
 # 텔레메트리 끄기 공통 함수: 각 모듈이 공식 opt-out(설정 파일 값, 셸 환경 변수)을
@@ -43,12 +56,12 @@ json_set_values() {
     local file="$1" values="$2" current='{}' merged tmp_file
     json_config_changed=0
     if ! command -v jq >/dev/null 2>&1; then
-        echo "jq not found. macOS 15 or later includes /usr/bin/jq" >&2
+        log_console 'lib' "jq not found. macOS 15 or later includes /usr/bin/jq" >&2
         return 1
     fi
     if [[ -s "$file" ]]; then
         if ! current="$(jq -e 'if type == "object" then . else error("not an object") end' "$file")"; then
-            echo "Invalid JSON in $file, fix or remove it" >&2
+            log_console 'lib' "Invalid JSON in $file, fix or remove it" >&2
             return 1
         fi
     fi
@@ -61,7 +74,7 @@ json_set_values() {
     jq . <<<"$merged" > "$tmp_file"
     mv "$tmp_file" "$file"
     json_config_changed=1
-    echo "Telemetry off: $values in $file"
+    log_console 'lib' "Telemetry off: $values in $file"
 }
 
 # TOML 파일의 한 섹션 값만 바꿈 (나머지 내용은 그대로 둠).
@@ -101,7 +114,7 @@ toml_set_value() {
     fi
     mv "$tmp_file" "$file"
     toml_config_changed=1
-    echo "Telemetry off: [$section] $key = $value in $file"
+    log_console 'lib' "Telemetry off: [$section] $key = $value in $file"
 }
 
 # ~/.zshrc에 export 줄을 맞춤 (같은 이름의 옛 줄은 지움, 새 터미널부터 적용).
@@ -124,7 +137,7 @@ set_shell_env() {
     fi
     printf '%s\n' "$line" >> "$profile"
     shell_env_changed=1
-    echo "Telemetry off: export $name=$value in $profile (applies to new terminals)"
+    log_console 'lib' "Telemetry off: export $name=$value in $profile (applies to new terminals)"
 }
 
 # 에이전트 감지: 설정 폴더가 아니라 실행 파일 존재로 설치 여부를 판단함.
@@ -174,8 +187,8 @@ warn_agent_skipped() {
     local label="$1" name="$2" home_dir
     home_dir="$(agent_config_home "$name")"
     if [[ -n "$home_dir" && -d "$home_dir" ]]; then
-        echo "Warning: $label config exists ($home_dir) but the $name command was not found, registration skipped" >&2
+        log_console 'lib' "Warning: $label config exists ($home_dir) but the $name command was not found, registration skipped" >&2
     else
-        echo "$label is not installed, registration skipped"
+        log_console 'lib' "$label is not installed, registration skipped"
     fi
 }

@@ -8,6 +8,19 @@
 # - 텔레메트리: MarkItDown 자체에는 없음. 의존성 magika가 쓰는 ONNX Runtime 텔레메트리가
 #   기본으로 켜져 있어 ORT_DISABLE_TELEMETRY=1을 ~/.zshrc에 넣어 끔
 set -euo pipefail
+# silent-log 공통 로그(log_console). 못 찾으면 기존 echo와 같은 출력으로 폴백해 셋업이 멈추지 않음
+if ! declare -F log_console >/dev/null 2>&1; then
+    _silent_log_src="${BASH_SOURCE[0]:-}"
+    if [[ -n "$_silent_log_src" && -f "$(dirname "$_silent_log_src")/../../../tools/silent-log/silent-log.sh" ]]; then
+        # shellcheck disable=SC1091
+        source "$(dirname "$_silent_log_src")/../../../tools/silent-log/silent-log.sh" 2>/dev/null || true
+    fi
+    if ! declare -F log_console >/dev/null 2>&1; then
+        log_console() { printf '%s\n' "${2:-}"; }
+    fi
+    unset _silent_log_src
+fi
+
 source "$(dirname "$0")/lib.sh"
 
 markitdown_version="0.1.10"
@@ -37,32 +50,32 @@ path_ok=0
 grep -q '.local/bin' "$HOME/.zshrc" 2>/dev/null && path_ok=1
 
 if [[ "$installed_version" == "$markitdown_version" && "$shell_env_changed" == "0" && "$extras_ok" == "1" && "$env_ok" == "1" && "$path_ok" == "1" ]]; then
-    echo "MarkItDown $markitdown_version is already installed, skipped"
+    log_console 'setup_markitdown' "MarkItDown $markitdown_version is already installed, skipped"
     exit 3
 fi
 
 if [[ "$installed_version" != "$markitdown_version" || "$extras_ok" != "1" ]]; then
     if ! command -v uv >/dev/null 2>&1; then
-        echo "Installing uv (official installer, ~/.local/bin)"
+        log_console 'setup_markitdown' "Installing uv (official installer, ~/.local/bin)"
         curl -LsSf https://astral.sh/uv/install.sh | sh
         if ! command -v uv >/dev/null 2>&1; then
-            echo "uv not found after install: $LOCAL_BIN/uv" >&2
+            log_console 'setup_markitdown' "uv not found after install: $LOCAL_BIN/uv" >&2
             exit 1
         fi
     fi
-    echo "Installing MarkItDown $markitdown_version (uv tool, $markitdown_package)"
+    log_console 'setup_markitdown' "Installing MarkItDown $markitdown_version (uv tool, $markitdown_package)"
     uv tool install --force "$markitdown_package"
     if ! command -v markitdown >/dev/null 2>&1; then
-        echo "markitdown not found after install: $LOCAL_BIN/markitdown" >&2
+        log_console 'setup_markitdown' "markitdown not found after install: $LOCAL_BIN/markitdown" >&2
         exit 1
     fi
     installed_version="$(markitdown --version 2>/dev/null | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -1 || true)"
     if [[ "$installed_version" != "$markitdown_version" || "$extras_ok" != "1" ]]; then
-        echo "markitdown version is '$installed_version', expected $markitdown_version" >&2
+        log_console 'setup_markitdown' "markitdown version is '$installed_version', expected $markitdown_version" >&2
         exit 1
     fi
 fi
 
-echo "MarkItDown $installed_version setup done"
+log_console 'setup_markitdown' "MarkItDown $installed_version setup done"
 echo "Use: markitdown <document> -o <output.md>, then give the Markdown to the agent"
 echo "Note: scanned PDFs and image/graph-heavy documents still need the original checked"

@@ -11,6 +11,19 @@
 #   PreToolUse 훅(_shared/hooks/claude-guard.py)을 ~/.claude/hooks에 복사해 등록함
 # - 둘 다 돼 있고 규칙 블록까지 최신이면 SKIP, 하나만 돼 있으면 빠진 것만 처리
 set -euo pipefail
+# silent-log 공통 로그(log_console). 못 찾으면 기존 echo와 같은 출력으로 폴백해 셋업이 멈추지 않음
+if ! declare -F log_console >/dev/null 2>&1; then
+    _silent_log_src="${BASH_SOURCE[0]:-}"
+    if [[ -n "$_silent_log_src" && -f "$(dirname "$_silent_log_src")/../../../tools/silent-log/silent-log.sh" ]]; then
+        # shellcheck disable=SC1091
+        source "$(dirname "$_silent_log_src")/../../../tools/silent-log/silent-log.sh" 2>/dev/null || true
+    fi
+    if ! declare -F log_console >/dev/null 2>&1; then
+        log_console() { printf '%s\n' "${2:-}"; }
+    fi
+    unset _silent_log_src
+fi
+
 source "$(dirname "$0")/lib.sh"
 source "$(dirname "$0")/lib_agent_rules.sh"
 
@@ -23,11 +36,11 @@ native_bin="$HOME/.local/bin"
 
 # jq는 macOS 15부터 기본 포함 (/usr/bin/jq)
 if ! command -v jq >/dev/null 2>&1; then
-    echo "jq not found. macOS 15 or later includes /usr/bin/jq" >&2
+    log_console 'setup_claude_code' "jq not found. macOS 15 or later includes /usr/bin/jq" >&2
     exit 1
 fi
 if ! jq -e 'type == "object"' "$source_path" >/dev/null; then
-    echo "Invalid settings source: $source_path" >&2
+    log_console 'setup_claude_code' "Invalid settings source: $source_path" >&2
     exit 1
 fi
 
@@ -41,7 +54,7 @@ command -v claude >/dev/null 2>&1 && installed=1
 current='{}'
 if [[ -s "$settings_path" ]]; then
     if ! current="$(jq -e 'if type == "object" then . else error("not an object") end' "$settings_path")"; then
-        echo "Invalid JSON in $settings_path, fix or remove it" >&2
+        log_console 'setup_claude_code' "Invalid JSON in $settings_path, fix or remove it" >&2
         exit 1
     fi
 fi
@@ -55,7 +68,7 @@ guard_changed=0
 if [[ ! -f "$guard_path" ]] || ! cmp -s "$guard_source" "$guard_path"; then
     mkdir -p "$guard_dir"
     cp "$guard_source" "$guard_path"
-    echo "Claude Code: installed guard hook $guard_path"
+    log_console 'setup_claude_code' "Claude Code: installed guard hook $guard_path"
     guard_changed=1
 fi
 guard_command="python3 \"$guard_path\""
@@ -101,13 +114,13 @@ if (( installed && settings_done )); then
 fi
 
 if (( ! installed )); then
-    echo "Installing Claude Code with the official native installer"
+    log_console 'setup_claude_code' "Installing Claude Code with the official native installer"
     curl -fsSL https://claude.ai/install.sh | bash
     if ! command -v claude >/dev/null 2>&1; then
-        echo "claude not found after install" >&2
+        log_console 'setup_claude_code' "claude not found after install" >&2
         exit 1
     fi
-    echo "Claude Code installed: $(command -v claude) ($(claude --version 2>/dev/null || echo 'version unknown'))"
+    log_console 'setup_claude_code' "Claude Code installed: $(command -v claude) ($(claude --version 2>/dev/null || echo 'version unknown'))"
 fi
 
 if (( ! settings_done )); then
@@ -116,14 +129,14 @@ if (( ! settings_done )); then
     tmp_file="$(mktemp "$settings_dir/settings.json.XXXXXX")"
     jq . <<<"$merged" > "$tmp_file"
     mv "$tmp_file" "$settings_path"
-    echo "Claude Code settings updated: $settings_path (keys: $(jq -r 'keys | join(", ")' "$source_path"), permissions.additionalDirectories)"
+    log_console 'setup_claude_code' "Claude Code settings updated: $settings_path (keys: $(jq -r 'keys | join(", ")' "$source_path"), permissions.additionalDirectories)"
 fi
 
 # 설치와 설정이 끝난 뒤에만 규칙을 적용함 (설치 실패 시 규칙 파일만 남지 않게)
 rules_status=0
 agent_rules_apply claude || rules_status=$?
 if (( rules_status != 0 )); then
-    echo "Failed to apply the silent_sdk rules to Claude Code. See the message above" >&2
+    log_console 'setup_claude_code' "Failed to apply the silent_sdk rules to Claude Code. See the message above" >&2
     exit 1
 fi
 if (( already_done && agent_rules_changed == 0 )); then
@@ -134,7 +147,7 @@ fi
 case ":$original_path:" in
     *":$native_bin:"*) ;;
     *)
-        echo "$native_bin is not on PATH. Add this line to ~/.zshrc, then open a new terminal:"
+        log_console 'setup_claude_code' "$native_bin is not on PATH. Add this line to ~/.zshrc, then open a new terminal:"
         echo "  export PATH=\"\$HOME/.local/bin:\$PATH\""
         ;;
 esac

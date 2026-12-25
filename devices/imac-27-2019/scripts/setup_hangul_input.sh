@@ -7,10 +7,23 @@
 # 이미 있는 입력 소스(ABC 등)는 그대로 두고 빠진 항목만 추가함
 # 입력 메뉴가 이전 목록을 캐시하므로 TextInputMenuAgent를 다시 시작해 바로 반영되게 함
 set -euo pipefail
+# silent-log 공통 로그(log_console). 못 찾으면 기존 echo와 같은 출력으로 폴백해 셋업이 멈추지 않음
+if ! declare -F log_console >/dev/null 2>&1; then
+    _silent_log_src="${BASH_SOURCE[0]:-}"
+    if [[ -n "$_silent_log_src" && -f "$(dirname "$_silent_log_src")/../../../tools/silent-log/silent-log.sh" ]]; then
+        # shellcheck disable=SC1091
+        source "$(dirname "$_silent_log_src")/../../../tools/silent-log/silent-log.sh" 2>/dev/null || true
+    fi
+    if ! declare -F log_console >/dev/null 2>&1; then
+        log_console() { printf '%s\n' "${2:-}"; }
+    fi
+    unset _silent_log_src
+fi
+
 source "$(dirname "$0")/lib.sh"
 
 if ! command -v jq >/dev/null 2>&1; then
-    echo "jq not found. Install jq, then run this step again" >&2
+    log_console 'setup_hangul_input' "jq not found. Install jq, then run this step again" >&2
     exit 1
 fi
 
@@ -63,5 +76,5 @@ if [[ "$has_method" != true ]]; then
 fi
 # 입력 메뉴를 다시 띄워 새 입력 소스가 바로 보이게 함 (macOS가 자동으로 다시 실행함)
 killall TextInputMenuAgent 2>/dev/null || true
-echo "$name input source added. Use the input menu in the menu bar to switch to it"
+log_console 'setup_hangul_input' "$name input source added. Use the input menu in the menu bar to switch to it"
 echo "If it does not appear, log out and log in again"

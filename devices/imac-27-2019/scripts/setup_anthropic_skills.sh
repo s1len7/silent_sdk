@@ -8,6 +8,19 @@
 # Docs: https://github.com/anthropics/skills
 #       https://github.com/DietrichGebert/ponytail
 set -euo pipefail
+# silent-log 공통 로그(log_console). 못 찾으면 기존 echo와 같은 출력으로 폴백해 셋업이 멈추지 않음
+if ! declare -F log_console >/dev/null 2>&1; then
+    _silent_log_src="${BASH_SOURCE[0]:-}"
+    if [[ -n "$_silent_log_src" && -f "$(dirname "$_silent_log_src")/../../../tools/silent-log/silent-log.sh" ]]; then
+        # shellcheck disable=SC1091
+        source "$(dirname "$_silent_log_src")/../../../tools/silent-log/silent-log.sh" 2>/dev/null || true
+    fi
+    if ! declare -F log_console >/dev/null 2>&1; then
+        log_console() { printf '%s\n' "${2:-}"; }
+    fi
+    unset _silent_log_src
+fi
+
 source "$(dirname "$0")/lib.sh"
 
 PATH="$LOCAL_BIN:$PATH"
@@ -86,9 +99,9 @@ install_skill_set() {
     for skill in "$@"; do
         args+=(--skill "$skill")
     done
-    echo "Installing $source skills for $agent"
+    log_console 'setup_anthropic_skills' "Installing $source skills for $agent"
     if ! npx --yes skills@latest add "$source" -g -a "$agent" -y "${args[@]}"; then
-        echo "npx skills add $source for $agent failed" >&2
+        log_console 'setup_anthropic_skills' "npx skills add $source for $agent failed" >&2
         return 1
     fi
     did_work=1
@@ -97,7 +110,7 @@ install_skill_set() {
 ensure_anthropic_skills() {
     local agent="$1" label="$2"
     if skills_present "$agents_skills" "${anthropic_skills[@]}"; then
-        echo "$label: Anthropic skills are already installed"
+        log_console 'setup_anthropic_skills' "$label: Anthropic skills are already installed"
         return 0
     fi
     if ! ensure_npx; then
@@ -111,18 +124,18 @@ ensure_anthropic_skills() {
         record_failure "$label: Anthropic skills were not all found in $agents_skills"
         return 1
     fi
-    echo "$label: installed Anthropic skills"
+    log_console 'setup_anthropic_skills' "$label: installed Anthropic skills"
 }
 
 claude_plugin_ids() {
     local out
     if ! out="$("$claude_bin" plugin list --json 2>/dev/null)"; then
-        echo "claude plugin list --json failed" >&2
+        log_console 'setup_anthropic_skills' "claude plugin list --json failed" >&2
         return 2
     fi
     [[ -n "$out" ]] || return 0
     if ! printf '%s\n' "$out" | jq -r '.[]? | .id // empty'; then
-        echo "Could not parse claude plugin list --json" >&2
+        log_console 'setup_anthropic_skills' "Could not parse claude plugin list --json" >&2
         return 2
     fi
 }
@@ -138,7 +151,7 @@ claude_plugin_installed() {
 install_claude_plugin() {
     local id="$1" marketplace="$2" status
     if claude_plugin_installed "$id"; then
-        echo "Claude Code: plugin $id is already installed"
+        log_console 'setup_anthropic_skills' "Claude Code: plugin $id is already installed"
         return 0
     else
         status=$?
@@ -161,7 +174,7 @@ install_claude_plugin() {
         return 1
     fi
     did_work=1
-    echo "Claude Code: installed plugin $id"
+    log_console 'setup_anthropic_skills' "Claude Code: installed plugin $id"
 }
 
 # Claude Code는 공식 플러그인으로 설치하므로 npx skills가 필요 없음
@@ -170,7 +183,7 @@ claude_bin=""
 install_claude_plugins() {
     if ! claude_bin="$(agent_exe_path claude)"; then
         if [[ -d "$HOME/.claude" ]]; then
-            echo "Claude Code config exists but the claude command was not found, skipped" >&2
+            log_console 'setup_anthropic_skills' "Claude Code config exists but the claude command was not found, skipped" >&2
         else
             warn_agent_skipped "Claude Code" claude
         fi
@@ -190,7 +203,7 @@ opencode_bin=""
 install_opencode() {
     if ! opencode_bin="$(agent_exe_path opencode)"; then
         if [[ -d "$HOME/.config/opencode" ]]; then
-            echo "OpenCode config exists but the opencode command was not found, skipped" >&2
+            log_console 'setup_anthropic_skills' "OpenCode config exists but the opencode command was not found, skipped" >&2
         else
             warn_agent_skipped "OpenCode" opencode
         fi
@@ -214,7 +227,7 @@ install_kilo() {
 }
 
 if ! command -v jq >/dev/null 2>&1; then
-    echo "jq not found. macOS 15 or later includes /usr/bin/jq" >&2
+    log_console 'setup_anthropic_skills' "jq not found. macOS 15 or later includes /usr/bin/jq" >&2
     exit 1
 fi
 
@@ -223,11 +236,11 @@ install_opencode || true
 install_kilo || true
 
 if [[ -n "$failures" ]]; then
-    echo "Anthropic skills setup failed:" >&2
+    log_console 'setup_anthropic_skills' "Anthropic skills setup failed:" >&2
     printf '%s' "$failures" >&2
     exit 1
 fi
 if (( ! did_work )); then
     skip_done "Anthropic skills is already set up"
 fi
-echo "Anthropic skills setup done"
+log_console 'setup_anthropic_skills' "Anthropic skills setup done"

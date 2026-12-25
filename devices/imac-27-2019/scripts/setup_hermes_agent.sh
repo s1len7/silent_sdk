@@ -8,6 +8,19 @@
 #   telemetry.shared_metrics.enabled/send = false와 offer_version = 2를 미리 넣어 묻지 않고 수집·전송도 끔
 # Docs: https://hermesagent.com
 set -euo pipefail
+# silent-log 공통 로그(log_console). 못 찾으면 기존 echo와 같은 출력으로 폴백해 셋업이 멈추지 않음
+if ! declare -F log_console >/dev/null 2>&1; then
+    _silent_log_src="${BASH_SOURCE[0]:-}"
+    if [[ -n "$_silent_log_src" && -f "$(dirname "$_silent_log_src")/../../../tools/silent-log/silent-log.sh" ]]; then
+        # shellcheck disable=SC1091
+        source "$(dirname "$_silent_log_src")/../../../tools/silent-log/silent-log.sh" 2>/dev/null || true
+    fi
+    if ! declare -F log_console >/dev/null 2>&1; then
+        log_console() { printf '%s\n' "${2:-}"; }
+    fi
+    unset _silent_log_src
+fi
+
 source "$(dirname "$0")/lib.sh"
 
 PATH="$LOCAL_BIN:$PATH"
@@ -16,7 +29,7 @@ already_installed=0
 if command -v hermes >/dev/null 2>&1; then
     already_installed=1
 else
-    echo "Installing Hermes Agent (official installer, non-interactive)"
+    log_console 'setup_hermes_agent' "Installing Hermes Agent (official installer, non-interactive)"
     installer="$(mktemp)"
     trap 'rm -f "$installer"' EXIT
     curl -fsSL https://hermesagent.com/install.sh -o "$installer"
@@ -24,7 +37,7 @@ else
 fi
 
 if ! command -v hermes >/dev/null 2>&1; then
-    echo "hermes not found after install (expected in $LOCAL_BIN)" >&2
+    log_console 'setup_hermes_agent' "hermes not found after install (expected in $LOCAL_BIN)" >&2
     exit 1
 fi
 
@@ -36,7 +49,7 @@ if ! awk '/^telemetry:/ { t = 1; next } /^[^ \t]/ { t = 0; s = 0 } t && /^  shar
     hermes config set telemetry.shared_metrics.send false >/dev/null
     # offer_version이 없으면 Hermes가 옛 답으로 보고 한 번 더 물음
     hermes config set telemetry.shared_metrics.offer_version 2 --force >/dev/null
-    echo "Telemetry off: Hermes shared metrics disabled (telemetry.shared_metrics.enabled/send = false, offer_version = 2)"
+    log_console 'setup_hermes_agent' "Telemetry off: Hermes shared metrics disabled (telemetry.shared_metrics.enabled/send = false, offer_version = 2)"
     telemetry_changed=1
 fi
 
@@ -44,5 +57,5 @@ if (( already_installed && ! telemetry_changed )); then
     skip_done "Hermes Agent is already installed ($(command -v hermes))"
 fi
 hermes --version
-echo "Hermes Agent setup done: run 'hermes setup' once to connect a model, then 'hermes' in a project folder"
+log_console 'setup_hermes_agent' "Hermes Agent setup done: run 'hermes setup' once to connect a model, then 'hermes' in a project folder"
 echo "Update: hermes update"

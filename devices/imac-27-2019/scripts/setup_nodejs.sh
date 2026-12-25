@@ -3,6 +3,19 @@
 # nodejs.org 공식 압축 파일을 받아 SHA-256을 확인한 뒤 풀고, node·npm·npx를 ~/.local/bin에 링크
 # 셸 프로필은 고치지 않음 (~/.local/bin이 PATH에 없으면 추가할 줄만 안내)
 set -euo pipefail
+# silent-log 공통 로그(log_console). 못 찾으면 기존 echo와 같은 출력으로 폴백해 셋업이 멈추지 않음
+if ! declare -F log_console >/dev/null 2>&1; then
+    _silent_log_src="${BASH_SOURCE[0]:-}"
+    if [[ -n "$_silent_log_src" && -f "$(dirname "$_silent_log_src")/../../../tools/silent-log/silent-log.sh" ]]; then
+        # shellcheck disable=SC1091
+        source "$(dirname "$_silent_log_src")/../../../tools/silent-log/silent-log.sh" 2>/dev/null || true
+    fi
+    if ! declare -F log_console >/dev/null 2>&1; then
+        log_console() { printf '%s\n' "${2:-}"; }
+    fi
+    unset _silent_log_src
+fi
+
 source "$(dirname "$0")/lib.sh"
 
 # 이보다 오래된 설치는 새로 받음 (npx skills가 Node.js 22.20 이상을 요구)
@@ -45,19 +58,19 @@ if [[ -n "$installed_version" ]] && version_at_least "$installed_version" "$min_
         skip_done "Node.js $installed_version is already installed in $NODE_DIR"
     fi
     link_commands
-    echo "Node.js $installed_version is installed, linked node, npm and npx into $LOCAL_BIN"
+    log_console 'setup_nodejs' "Node.js $installed_version is installed, linked node, npm and npx into $LOCAL_BIN"
     exit 0
 fi
 
 case "$(uname -m)" in
     x86_64) arch=x64 ;;
     arm64) arch=arm64 ;;
-    *) echo "Unsupported CPU: $(uname -m)" >&2; exit 1 ;;
+    *) log_console 'setup_nodejs' "Unsupported CPU: $(uname -m)" >&2; exit 1 ;;
 esac
 
 version="$(curl -fsSL "$dist_url/index.json" | jq -r '[.[] | select(.lts)][0].version')"
 if [[ -z "$version" || "$version" == null ]]; then
-    echo "Failed to find the latest Node.js LTS version from $dist_url/index.json" >&2
+    log_console 'setup_nodejs' "Failed to find the latest Node.js LTS version from $dist_url/index.json" >&2
     exit 1
 fi
 file="node-$version-darwin-$arch.tar.gz"
@@ -65,12 +78,12 @@ file="node-$version-darwin-$arch.tar.gz"
 work_dir="$(mktemp -d)"
 trap 'rm -rf "$work_dir"' EXIT
 
-echo "Downloading Node.js $version ($file)"
+log_console 'setup_nodejs' "Downloading Node.js $version ($file)"
 curl -fsSL "$dist_url/$version/$file" -o "$work_dir/$file"
 expected="$(curl -fsSL "$dist_url/$version/SHASUMS256.txt" | awk -v f="$file" '$2 == f { print $1 }')"
 actual="$(shasum -a 256 "$work_dir/$file" | awk '{ print $1 }')"
 if [[ -z "$expected" || "$expected" != "$actual" ]]; then
-    echo "SHA-256 check failed for $file" >&2
+    log_console 'setup_nodejs' "SHA-256 check failed for $file" >&2
     exit 1
 fi
 
@@ -80,12 +93,12 @@ mkdir -p "$(dirname "$NODE_DIR")"
 rm -rf "$NODE_DIR"
 mv "$work_dir/node-$version-darwin-$arch" "$NODE_DIR"
 link_commands
-echo "Node.js installed: $NODE_DIR ($("$NODE_DIR/bin/node" --version)), linked node, npm and npx into $LOCAL_BIN"
+log_console 'setup_nodejs' "Node.js installed: $NODE_DIR ($("$NODE_DIR/bin/node" --version)), linked node, npm and npx into $LOCAL_BIN"
 
 case ":$PATH:" in
     *":$LOCAL_BIN:"*) ;;
     *)
-        echo "$LOCAL_BIN is not on PATH. Add this line to ~/.zshrc, then open a new terminal:"
+        log_console 'setup_nodejs' "$LOCAL_BIN is not on PATH. Add this line to ~/.zshrc, then open a new terminal:"
         echo "  export PATH=\"\$HOME/.local/bin:\$PATH\""
         ;;
 esac

@@ -7,6 +7,19 @@
 # - 이미 설치돼 있으면 설치는 건너뛰고 규칙 블록만 검사·갱신함
 # Docs: https://antigravity.google/docs/getting-started/
 set -euo pipefail
+# silent-log 공통 로그(log_console). 못 찾으면 기존 echo와 같은 출력으로 폴백해 셋업이 멈추지 않음
+if ! declare -F log_console >/dev/null 2>&1; then
+    _silent_log_src="${BASH_SOURCE[0]:-}"
+    if [[ -n "$_silent_log_src" && -f "$(dirname "$_silent_log_src")/../../../tools/silent-log/silent-log.sh" ]]; then
+        # shellcheck disable=SC1091
+        source "$(dirname "$_silent_log_src")/../../../tools/silent-log/silent-log.sh" 2>/dev/null || true
+    fi
+    if ! declare -F log_console >/dev/null 2>&1; then
+        log_console() { printf '%s\n' "${2:-}"; }
+    fi
+    unset _silent_log_src
+fi
+
 source "$(dirname "$0")/lib.sh"
 source "$(dirname "$0")/lib_agent_rules.sh"
 
@@ -20,12 +33,12 @@ else
     manifest_base='https://antigravity-cli-auto-updater-974169037036.us-central1.run.app'
     case "$(uname -s)" in
         Darwin) os='darwin' ;;
-        *) echo "Unsupported operating system: $(uname -s)" >&2; exit 1 ;;
+        *) log_console 'setup_antigravity_cli' "Unsupported operating system: $(uname -s)" >&2; exit 1 ;;
     esac
     case "$(uname -m)" in
         x86_64|amd64) arch='amd64' ;;
         arm64|aarch64) arch='arm64' ;;
-        *) echo "Unsupported architecture: $(uname -m)" >&2; exit 1 ;;
+        *) log_console 'setup_antigravity_cli' "Unsupported architecture: $(uname -m)" >&2; exit 1 ;;
     esac
 
     manifest="$(curl -fsSL "$manifest_base/manifests/${os}_${arch}.json")"
@@ -37,19 +50,19 @@ else
     url="$(json_value "$manifest" url)"
     sha512="$(json_value "$manifest" sha512)"
     if [[ -z "$url" || -z "$sha512" ]]; then
-        echo "Failed to parse the release manifest from $manifest_base" >&2
+        log_console 'setup_antigravity_cli' "Failed to parse the release manifest from $manifest_base" >&2
         exit 1
     fi
 
     tmp_dir="$(mktemp -d "${TMPDIR:-/tmp}/antigravity.XXXXXX")"
     trap 'rm -rf "$tmp_dir"' EXIT
     payload="$tmp_dir/download"
-    echo "Downloading Antigravity CLI $version"
+    log_console 'setup_antigravity_cli' "Downloading Antigravity CLI $version"
     curl -fsSL "$url" -o "$payload"
 
     actual="$(shasum -a 512 "$payload" | cut -d' ' -f1)"
     if [[ "$actual" != "$sha512" ]]; then
-        echo "Checksum verification failed for $url" >&2
+        log_console 'setup_antigravity_cli' "Checksum verification failed for $url" >&2
         exit 1
     fi
 
@@ -70,7 +83,7 @@ else
 
     # PATH는 setup_shell_path가, 별칭은 쓰지 않으므로 셸 프로필은 수정하지 않음
     "$LOCAL_BIN/agy" install --skip-path --skip-aliases \
-        || echo "Warning: agy install did not finish (the binary is installed)" >&2
+        || log_console 'setup_antigravity_cli' "Warning: agy install did not finish (the binary is installed)" >&2
 
     agy --version
 fi
@@ -84,10 +97,10 @@ telemetry_changed=$json_config_changed
 rules_status=0
 agent_rules_apply antigravity || rules_status=$?
 if (( rules_status != 0 )); then
-    echo "Failed to apply the silent_sdk rules to Antigravity CLI. See the message above" >&2
+    log_console 'setup_antigravity_cli' "Failed to apply the silent_sdk rules to Antigravity CLI. See the message above" >&2
     exit 1
 fi
 if (( already_installed && agent_rules_changed == 0 && telemetry_changed == 0 )); then
     skip_done "Antigravity CLI is already installed ($(command -v agy)) and the rules are already applied"
 fi
-echo "Antigravity CLI setup done: run 'agy' in a new terminal"
+log_console 'setup_antigravity_cli' "Antigravity CLI setup done: run 'agy' in a new terminal"

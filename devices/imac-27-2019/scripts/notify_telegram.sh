@@ -7,6 +7,19 @@
 # 메시지 형식: [<호스트>][<에이전트>] <내용>, 4096자를 넘으면 자른다.
 # 전송에 실패해도 경고만 남기고 종료 코드 0을 돌려준다 (알림이 작업을 막지 않게).
 set -uo pipefail
+# silent-log 공통 로그(log_console). 못 찾으면 기존 echo와 같은 출력으로 폴백해 셋업이 멈추지 않음
+if ! declare -F log_console >/dev/null 2>&1; then
+    _silent_log_src="${BASH_SOURCE[0]:-}"
+    if [[ -n "$_silent_log_src" && -f "$(dirname "$_silent_log_src")/../../../tools/silent-log/silent-log.sh" ]]; then
+        # shellcheck disable=SC1091
+        source "$(dirname "$_silent_log_src")/../../../tools/silent-log/silent-log.sh" 2>/dev/null || true
+    fi
+    if ! declare -F log_console >/dev/null 2>&1; then
+        log_console() { printf '%s\n' "${2:-}"; }
+    fi
+    unset _silent_log_src
+fi
+
 
 script_dir="$(cd "$(dirname "$0")" && pwd)"
 device_dir="$(cd "$script_dir/.." && pwd)"
@@ -42,11 +55,11 @@ if [[ -z "$chat_id" ]]; then
 fi
 
 if [[ -z "$token" || -z "$chat_id" ]]; then
-    echo "TELEGRAM_NOTIFY_BOT_TOKEN or TELEGRAM_NOTIFY_CHAT_ID is empty in $env_file, notification skipped" >&2
+    log_console 'notify_telegram' "TELEGRAM_NOTIFY_BOT_TOKEN or TELEGRAM_NOTIFY_CHAT_ID is empty in $env_file, notification skipped" >&2
     exit 0
 fi
 if [[ ! "$chat_id" =~ ^-?[0-9]+$ ]]; then
-    echo "TELEGRAM_NOTIFY_CHAT_ID must be a number, notification skipped" >&2
+    log_console 'notify_telegram' "TELEGRAM_NOTIFY_CHAT_ID must be a number, notification skipped" >&2
     exit 0
 fi
 
@@ -73,11 +86,11 @@ response="$(curl -4 -sS -m 30 -X POST "https://api.telegram.org/bot${token}/send
     -H 'Content-Type: application/json; charset=utf-8' --data-binary @"$payload_file" 2>&1)"
 curl_status=$?
 if (( curl_status != 0 )); then
-    echo "Notification failed: curl exit $curl_status" >&2
+    log_console 'notify_telegram' "Notification failed: curl exit $curl_status" >&2
     exit 0
 fi
 if [[ "$response" != *'"ok":true'* ]]; then
-    echo "Notification failed: $response" >&2
+    log_console 'notify_telegram' "Notification failed: $response" >&2
     exit 0
 fi
-echo "Notification sent"
+log_console 'notify_telegram' "Notification sent"

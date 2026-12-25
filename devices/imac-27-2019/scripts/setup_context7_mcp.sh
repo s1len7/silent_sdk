@@ -7,6 +7,19 @@
 # - 서버는 npx -y @upstash/context7-mcp로 실행되므로 npx(Node.js)가 필요 (setup_nodejs)
 # Docs: https://github.com/upstash/context7
 set -euo pipefail
+# silent-log 공통 로그(log_console). 못 찾으면 기존 echo와 같은 출력으로 폴백해 셋업이 멈추지 않음
+if ! declare -F log_console >/dev/null 2>&1; then
+    _silent_log_src="${BASH_SOURCE[0]:-}"
+    if [[ -n "$_silent_log_src" && -f "$(dirname "$_silent_log_src")/../../../tools/silent-log/silent-log.sh" ]]; then
+        # shellcheck disable=SC1091
+        source "$(dirname "$_silent_log_src")/../../../tools/silent-log/silent-log.sh" 2>/dev/null || true
+    fi
+    if ! declare -F log_console >/dev/null 2>&1; then
+        log_console() { printf '%s\n' "${2:-}"; }
+    fi
+    unset _silent_log_src
+fi
+
 source "$(dirname "$0")/lib.sh"
 
 PATH="$LOCAL_BIN:$PATH"
@@ -42,7 +55,7 @@ register_mcp() {
     local label="$1" bin="$2" config="${3:-}"
     shift 3
     if mcp_listed "$bin" "$config"; then
-        echo "$label: $server_name MCP is already registered"
+        log_console 'setup_context7_mcp' "$label: $server_name MCP is already registered"
         return 0
     fi
     if ! "$bin" "$@"; then
@@ -54,7 +67,7 @@ register_mcp() {
         return 1
     fi
     did_work=1
-    echo "$label: registered the $server_name MCP server"
+    log_console 'setup_context7_mcp' "$label: registered the $server_name MCP server"
 }
 
 install_claude() {
@@ -136,7 +149,7 @@ install_kilo() {
         return 0
     fi
     if mcp_listed "$bin" "$kilo_config"; then
-        echo "Kilo: $server_name MCP is already registered"
+        log_console 'setup_context7_mcp' "Kilo: $server_name MCP is already registered"
         return 0
     fi
     if ! add_kilo_config; then
@@ -147,15 +160,15 @@ install_kilo() {
         return 1
     fi
     did_work=1
-    echo "Kilo: registered the $server_name MCP server"
+    log_console 'setup_context7_mcp' "Kilo: registered the $server_name MCP server"
 }
 
 if ! command -v npx >/dev/null 2>&1; then
-    echo "npx not found. Run setup_nodejs.sh first" >&2
+    log_console 'setup_context7_mcp' "npx not found. Run setup_nodejs.sh first" >&2
     exit 1
 fi
 if ! command -v jq >/dev/null 2>&1; then
-    echo "jq not found. macOS 15 or later includes /usr/bin/jq" >&2
+    log_console 'setup_context7_mcp' "jq not found. macOS 15 or later includes /usr/bin/jq" >&2
     exit 1
 fi
 
@@ -166,12 +179,12 @@ install_gemini || true
 install_kilo || true
 
 if [[ -n "$failures" ]]; then
-    echo "Agent MCP setup failed:" >&2
+    log_console 'setup_context7_mcp' "Agent MCP setup failed:" >&2
     printf '%s' "$failures" >&2
     exit 1
 fi
 if (( ! did_work )); then
     skip_done "Context7 MCP is already registered for the installed agents"
 fi
-echo "Agent MCP setup done"
+log_console 'setup_context7_mcp' "Agent MCP setup done"
 

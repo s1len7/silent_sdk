@@ -6,6 +6,19 @@
 # - Node.js가 먼저 설치돼 있어야 함 (setup_nodejs)
 # Docs: https://kilo.ai/docs/code-with-ai/platforms/cli
 set -euo pipefail
+# silent-log 공통 로그(log_console). 못 찾으면 기존 echo와 같은 출력으로 폴백해 셋업이 멈추지 않음
+if ! declare -F log_console >/dev/null 2>&1; then
+    _silent_log_src="${BASH_SOURCE[0]:-}"
+    if [[ -n "$_silent_log_src" && -f "$(dirname "$_silent_log_src")/../../../tools/silent-log/silent-log.sh" ]]; then
+        # shellcheck disable=SC1091
+        source "$(dirname "$_silent_log_src")/../../../tools/silent-log/silent-log.sh" 2>/dev/null || true
+    fi
+    if ! declare -F log_console >/dev/null 2>&1; then
+        log_console() { printf '%s\n' "${2:-}"; }
+    fi
+    unset _silent_log_src
+fi
+
 source "$(dirname "$0")/lib.sh"
 source "$(dirname "$0")/lib_agent_rules.sh"
 
@@ -15,7 +28,7 @@ already_installed=0
 if command -v kilo >/dev/null 2>&1; then
     already_installed=1
 else
-    echo "Installing the Kilo Code CLI (npm, latest)"
+    log_console 'setup_kilo_cli' "Installing the Kilo Code CLI (npm, latest)"
     npm_global_install @kilocode/cli@latest kilo
     kilo --version
 fi
@@ -29,10 +42,10 @@ telemetry_changed=$shell_env_changed
 rules_status=0
 agent_rules_apply kilo || rules_status=$?
 if (( rules_status != 0 )); then
-    echo "Failed to apply the silent_sdk rules to Kilo Code CLI. See the message above" >&2
+    log_console 'setup_kilo_cli' "Failed to apply the silent_sdk rules to Kilo Code CLI. See the message above" >&2
     exit 1
 fi
 if (( already_installed && agent_rules_changed == 0 && telemetry_changed == 0 )); then
     skip_done "Kilo Code CLI is already installed ($(command -v kilo)) and the rules are already applied"
 fi
-echo "Kilo Code CLI setup done: run 'kilo' in a new terminal. Use /connect on first run"
+log_console 'setup_kilo_cli' "Kilo Code CLI setup done: run 'kilo' in a new terminal. Use /connect on first run"

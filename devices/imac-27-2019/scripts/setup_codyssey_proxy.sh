@@ -5,6 +5,19 @@
 # - updates ~/.claude/settings.json to point Claude Code at http://localhost:8082
 # - registers a LaunchAgent for auto-start and starts it now
 set -euo pipefail
+# silent-log 공통 로그(log_console). 못 찾으면 기존 echo와 같은 출력으로 폴백해 셋업이 멈추지 않음
+if ! declare -F log_console >/dev/null 2>&1; then
+    _silent_log_src="${BASH_SOURCE[0]:-}"
+    if [[ -n "$_silent_log_src" && -f "$(dirname "$_silent_log_src")/../../../tools/silent-log/silent-log.sh" ]]; then
+        # shellcheck disable=SC1091
+        source "$(dirname "$_silent_log_src")/../../../tools/silent-log/silent-log.sh" 2>/dev/null || true
+    fi
+    if ! declare -F log_console >/dev/null 2>&1; then
+        log_console() { printf '%s\n' "${2:-}"; }
+    fi
+    unset _silent_log_src
+fi
+
 source "$(dirname "$0")/lib.sh"
 
 script_dir="$(cd "$(dirname "$0")" && pwd)"
@@ -16,7 +29,7 @@ settings_path="$settings_dir/settings.json"
 
 # Python 3
 if ! command -v python3 >/dev/null 2>&1; then
-    echo "python3 not found, skipped. Install Python 3 first." >&2
+    log_console 'setup_codyssey_proxy' "python3 not found, skipped. Install Python 3 first." >&2
     exit 1
 fi
 
@@ -36,13 +49,13 @@ PROXY_HOST=localhost
 PROXY_PORT=8082
 EOF
     fi
-    echo "Created $env_path. Fill in OPENAI_API_KEY, then run this step again." >&2
+    log_console 'setup_codyssey_proxy' "Created $env_path. Fill in OPENAI_API_KEY, then run this step again." >&2
     exit "$SKIP_EXIT"
 fi
 
 # Check key present
 if ! grep -qE '^[[:space:]]*CODYSSEY_OPENAI_API_KEY[[:space:]]*=[[:space:]]*[^[:space:]]+' "$env_path"; then
-    echo "CODYSSEY_OPENAI_API_KEY is empty in $env_path. Fill it in and run again." >&2
+    log_console 'setup_codyssey_proxy' "CODYSSEY_OPENAI_API_KEY is empty in $env_path. Fill it in and run again." >&2
     exit "$SKIP_EXIT"
 fi
 
@@ -61,20 +74,20 @@ fi
 # Install codyssey-proxy (editable from repo)
 python3 -m pip install -e "$repo/tools/codyssey/codyssey-proxy" --quiet 2>&1 | tail -5 || true
 if ! python3 -c "import codyssey_proxy" >/dev/null 2>&1; then
-    echo "codyssey-proxy import failed after install" >&2
+    log_console 'setup_codyssey_proxy' "codyssey-proxy import failed after install" >&2
     exit 1
 fi
 
 # Update Claude Code settings via jq
 if ! command -v jq >/dev/null 2>&1; then
-    echo "jq not found. macOS 15+ includes /usr/bin/jq." >&2
+    log_console 'setup_codyssey_proxy' "jq not found. macOS 15+ includes /usr/bin/jq." >&2
     exit 1
 fi
 mkdir -p "$settings_dir"
 current='{}'
 if [[ -s "$settings_path" ]]; then
     if ! current="$(jq -e 'if type == "object" then . else error("not an object") end' "$settings_path")"; then
-        echo "Invalid JSON in $settings_path" >&2
+        log_console 'setup_codyssey_proxy' "Invalid JSON in $settings_path" >&2
         exit 1
     fi
 fi
@@ -95,7 +108,7 @@ merged="$(jq --arg repo "$repo" '
 tmp_file="$(mktemp "$settings_dir/settings.json.XXXXXX")"
 jq . <<<"$merged" > "$tmp_file"
 mv "$tmp_file" "$settings_path"
-echo "Claude Code settings updated: $settings_path"
+log_console 'setup_codyssey_proxy' "Claude Code settings updated: $settings_path"
 
 # LaunchAgent for auto-start
 plist="$HOME/Library/LaunchAgents/com.silent.codyssey-proxy.plist"
@@ -131,7 +144,7 @@ launchctl load "$plist" 2>/dev/null || true
 sleep 4
 http_code="$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8082/ || true)"
 if [ "$http_code" = "200" ]; then
-    echo "Codyssey proxy running on http://localhost:8082"
+    log_console 'setup_codyssey_proxy' "Codyssey proxy running on http://localhost:8082"
 else
-    echo "Proxy may not have started; check $proxy_dir/proxy.log" >&2
+    log_console 'setup_codyssey_proxy' "Proxy may not have started; check $proxy_dir/proxy.log" >&2
 fi

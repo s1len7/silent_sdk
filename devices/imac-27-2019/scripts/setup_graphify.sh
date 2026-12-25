@@ -7,6 +7,19 @@
 # - 텔레메트리: 없음 (추적·분석 없음). 로컬 질의 로그(~/.cache/graphify-queries.log)는
 #   GRAPHIFY_QUERY_LOG_DISABLE=1을 ~/.zshrc에 넣어 끔
 set -euo pipefail
+# silent-log 공통 로그(log_console). 못 찾으면 기존 echo와 같은 출력으로 폴백해 셋업이 멈추지 않음
+if ! declare -F log_console >/dev/null 2>&1; then
+    _silent_log_src="${BASH_SOURCE[0]:-}"
+    if [[ -n "$_silent_log_src" && -f "$(dirname "$_silent_log_src")/../../../tools/silent-log/silent-log.sh" ]]; then
+        # shellcheck disable=SC1091
+        source "$(dirname "$_silent_log_src")/../../../tools/silent-log/silent-log.sh" 2>/dev/null || true
+    fi
+    if ! declare -F log_console >/dev/null 2>&1; then
+        log_console() { printf '%s\n' "${2:-}"; }
+    fi
+    unset _silent_log_src
+fi
+
 source "$(dirname "$0")/lib.sh"
 
 PATH="$LOCAL_BIN:$PATH"
@@ -15,17 +28,17 @@ set_shell_env GRAPHIFY_QUERY_LOG_DISABLE 1
 
 if ! command -v graphify >/dev/null 2>&1; then
     if ! command -v uv >/dev/null 2>&1; then
-        echo "Installing uv (official installer, ~/.local/bin)"
+        log_console 'setup_graphify' "Installing uv (official installer, ~/.local/bin)"
         curl -LsSf https://astral.sh/uv/install.sh | sh
         if ! command -v uv >/dev/null 2>&1; then
-            echo "uv not found after install: $LOCAL_BIN/uv" >&2
+            log_console 'setup_graphify' "uv not found after install: $LOCAL_BIN/uv" >&2
             exit 1
         fi
     fi
-    echo "Installing graphify (uv tool, PyPI graphifyy)"
+    log_console 'setup_graphify' "Installing graphify (uv tool, PyPI graphifyy)"
     uv tool install --force graphifyy
     if ! command -v graphify >/dev/null 2>&1; then
-        echo "graphify not found after install: $LOCAL_BIN/graphify" >&2
+        log_console 'setup_graphify' "graphify not found after install: $LOCAL_BIN/graphify" >&2
         exit 1
     fi
 fi
@@ -58,19 +71,19 @@ do
         installed=1
     fi
     if (( installed )); then
-        echo "Registering the graphify skill: $platform"
+        log_console 'setup_graphify' "Registering the graphify skill: $platform"
         graphify install --platform "$platform"
         registered="$registered $platform"
     elif [[ -n "$exe" && -d "$dir" ]]; then
-        echo "Warning: graphify: $platform config exists ($dir) but the $exe command was not found, registration skipped" >&2
+        log_console 'setup_graphify' "Warning: graphify: $platform config exists ($dir) but the $exe command was not found, registration skipped" >&2
     else
-        echo "graphify: $platform is not installed, registration skipped"
+        log_console 'setup_graphify' "graphify: $platform is not installed, registration skipped"
     fi
 done
 if [[ -z "$registered" ]]; then
-    echo "No agent executable found. Run the agent steps first" >&2
+    log_console 'setup_graphify' "No agent executable found. Run the agent steps first" >&2
     exit 1
 fi
-echo "graphify setup done (skill:$registered)"
+log_console 'setup_graphify' "graphify setup done (skill:$registered)"
 echo "Update: uv tool upgrade graphifyy, then rerun this step to refresh the skill"
 echo "Use: graphify update <project folder>, then open graphify-out/graph.html"

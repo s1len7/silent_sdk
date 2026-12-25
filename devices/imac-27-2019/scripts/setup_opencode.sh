@@ -9,6 +9,19 @@
 # - 설치·기본 모델·대체 모델과 규칙 블록까지 모두 최신일 때만 SKIP
 # Docs: https://opencode.ai/docs/
 set -euo pipefail
+# silent-log 공통 로그(log_console). 못 찾으면 기존 echo와 같은 출력으로 폴백해 셋업이 멈추지 않음
+if ! declare -F log_console >/dev/null 2>&1; then
+    _silent_log_src="${BASH_SOURCE[0]:-}"
+    if [[ -n "$_silent_log_src" && -f "$(dirname "$_silent_log_src")/../../../tools/silent-log/silent-log.sh" ]]; then
+        # shellcheck disable=SC1091
+        source "$(dirname "$_silent_log_src")/../../../tools/silent-log/silent-log.sh" 2>/dev/null || true
+    fi
+    if ! declare -F log_console >/dev/null 2>&1; then
+        log_console() { printf '%s\n' "${2:-}"; }
+    fi
+    unset _silent_log_src
+fi
+
 source "$(dirname "$0")/lib.sh"
 source "$(dirname "$0")/lib_agent_rules.sh"
 
@@ -24,7 +37,7 @@ fallback_models='["opencode/mimo-v2.6-flash-free", "opencode/nemotron-3.5-super-
 read_json() {
     if [[ -s "$1" ]]; then
         if ! jq -e 'if type == "object" then . else error("not an object") end' "$1"; then
-            echo "Invalid JSON in $1, fix or remove it" >&2
+            log_console 'setup_opencode' "Invalid JSON in $1, fix or remove it" >&2
             return 1
         fi
     else
@@ -69,7 +82,7 @@ if (( installed && config_done && fallback_done )); then
 fi
 
 if (( ! installed )); then
-    echo "Installing OpenCode v2 (official install script)"
+    log_console 'setup_opencode' "Installing OpenCode v2 (official install script)"
     curl -fsSL https://opencode.ai/v2/install | bash
     mkdir -p "$LOCAL_BIN"
     ln -sf "$HOME/.opencode/bin/opencode" "$LOCAL_BIN/opencode"
@@ -78,21 +91,21 @@ fi
 
 if (( ! config_done )); then
     write_json "$config_file" "$new_config"
-    echo "OpenCode default model set to $model with the $plugin plugin: $config_file"
+    log_console 'setup_opencode' "OpenCode default model set to $model with the $plugin plugin: $config_file"
 fi
 if (( ! fallback_done )); then
     write_json "$fallback_file" "$new_fallback"
-    echo "OpenCode fallback models set to $(jq -r '.fallback_models | join(", ")' "$fallback_file"): $fallback_file"
+    log_console 'setup_opencode' "OpenCode fallback models set to $(jq -r '.fallback_models | join(", ")' "$fallback_file"): $fallback_file"
 fi
 # 설치와 설정이 끝난 뒤에만 규칙을 적용함 (설치 실패 시 규칙 파일만 남지 않게)
 rules_status=0
 agent_rules_changed=0
 agent_rules_apply opencode || rules_status=$?
 if (( rules_status != 0 )); then
-    echo "Failed to apply the silent_sdk rules to OpenCode. See the message above" >&2
+    log_console 'setup_opencode' "Failed to apply the silent_sdk rules to OpenCode. See the message above" >&2
     exit 1
 fi
 if (( already_done && agent_rules_changed == 0 )); then
     skip_done "OpenCode v2 is installed ($HOME/.opencode/bin/opencode) with the default model $model and the rules are already applied"
 fi
-echo "OpenCode setup done: run 'opencode' in a new terminal"
+log_console 'setup_opencode' "OpenCode setup done: run 'opencode' in a new terminal"

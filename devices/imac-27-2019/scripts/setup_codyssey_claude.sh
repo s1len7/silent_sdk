@@ -5,6 +5,19 @@
 # - 키가 없거나 <virtual-key> 같은 자리표시자면 브라우저에 마스킹 입력창을 띄워 받아 저장
 # - 기존 settings.json의 다른 키는 그대로 둠
 set -euo pipefail
+# silent-log 공통 로그(log_console). 못 찾으면 기존 echo와 같은 출력으로 폴백해 셋업이 멈추지 않음
+if ! declare -F log_console >/dev/null 2>&1; then
+    _silent_log_src="${BASH_SOURCE[0]:-}"
+    if [[ -n "$_silent_log_src" && -f "$(dirname "$_silent_log_src")/../../../tools/silent-log/silent-log.sh" ]]; then
+        # shellcheck disable=SC1091
+        source "$(dirname "$_silent_log_src")/../../../tools/silent-log/silent-log.sh" 2>/dev/null || true
+    fi
+    if ! declare -F log_console >/dev/null 2>&1; then
+        log_console() { printf '%s\n' "${2:-}"; }
+    fi
+    unset _silent_log_src
+fi
+
 source "$(dirname "$0")/lib.sh"
 
 settings_dir="$HOME/.claude"
@@ -15,7 +28,7 @@ small_model="claude-haiku-4"
 
 # jq는 macOS 15부터 기본 포함 (/usr/bin/jq)
 if ! command -v jq >/dev/null 2>&1; then
-    echo "jq not found. macOS 15 or later includes /usr/bin/jq" >&2
+    log_console 'setup_codyssey_claude' "jq not found. macOS 15 or later includes /usr/bin/jq" >&2
     exit 1
 fi
 
@@ -23,12 +36,12 @@ fi
 current='{}'
 if [[ -s "$settings_path" ]]; then
     if ! current="$(jq -e 'if type == "object" then . else error("not an object") end' "$settings_path")"; then
-        echo "Invalid JSON in $settings_path, fix or remove it" >&2
+        log_console 'setup_codyssey_claude' "Invalid JSON in $settings_path, fix or remove it" >&2
         exit 1
     fi
 fi
 if ! jq -e '(.env // {}) | type == "object"' <<<"$current" >/dev/null; then
-    echo "Invalid env in $settings_path: .env must be an object" >&2
+    log_console 'setup_codyssey_claude' "Invalid env in $settings_path: .env must be an object" >&2
     exit 1
 fi
 
@@ -48,14 +61,14 @@ if (( has_key )); then
         curl -s -o /dev/null -w '%{http_code}' --max-time 10 -H @- "$base_url/v1/models" 2>/dev/null || true)"
     case "$status" in
         200)
-            echo "Existing API key is valid for $base_url"
+            log_console 'setup_codyssey_claude' "Existing API key is valid for $base_url"
             ;;
         401|403)
-            echo "Existing API key is not valid for $base_url, entering a new key" >&2
+            log_console 'setup_codyssey_claude' "Existing API key is not valid for $base_url, entering a new key" >&2
             need_prompt=1
             ;;
         *)
-            echo "Could not verify the existing API key (HTTP ${status:-unknown}), keeping it" >&2
+            log_console 'setup_codyssey_claude' "Could not verify the existing API key (HTTP ${status:-unknown}), keeping it" >&2
             ;;
     esac
 else
@@ -79,13 +92,13 @@ if (( ! need_prompt )); then
     tmp_file="$(mktemp "$settings_dir/settings.json.XXXXXX")"
     jq . <<<"$merged" > "$tmp_file"
     mv "$tmp_file" "$settings_path"
-    echo "Claude Code Codyssey settings updated: $settings_path"
+    log_console 'setup_codyssey_claude' "Claude Code Codyssey settings updated: $settings_path"
     exit 0
 fi
 
 # 키가 없거나 무효: 브라우저 입력창으로 받아 저장 (python3는 macOS Command Line Tools에 포함)
 if ! command -v python3 >/dev/null 2>&1; then
-    echo "python3 not found. Run 'xcode-select --install', then run this step again" >&2
+    log_console 'setup_codyssey_claude' "python3 not found. Run 'xcode-select --install', then run this step again" >&2
     exit 1
 fi
 
@@ -406,11 +419,11 @@ for _ in $(seq 1 50); do
     sleep 0.1
 done
 if [[ -z "$port" ]]; then
-    echo "Failed to start the API key input page" >&2
+    log_console 'setup_codyssey_claude' "Failed to start the API key input page" >&2
     exit 1
 fi
 
-echo "Opening the API key input page in your browser: http://localhost:$port/"
+log_console 'setup_codyssey_claude' "Opening the API key input page in your browser: http://localhost:$port/"
 open "http://localhost:$port/"
 
 # 키가 저장되거나 건너뛰기가 선택되면 서버가 완료 표시 파일을 만듦 (최대 5분 대기)
@@ -423,16 +436,16 @@ for _ in $(seq 1 300); do
     sleep 1
 done
 if (( ! saved )); then
-    echo "Timed out waiting for a valid API key. Run this step again." >&2
+    log_console 'setup_codyssey_claude' "Timed out waiting for a valid API key. Run this step again." >&2
     exit 1
 fi
 if [[ "$(cat "$done_file" 2>/dev/null || true)" == "skip" ]]; then
-    echo "Skipped API key entry. Run this step again later to add the API key"
+    log_console 'setup_codyssey_claude' "Skipped API key entry. Run this step again later to add the API key"
     exit "$SKIP_EXIT"
 fi
 if ! jq -e '(.env.ANTHROPIC_API_KEY // "") | if type == "string" then (length > 0 and (test("[<>]") | not)) else false end' "$settings_path" >/dev/null 2>&1; then
-    echo "API key was not saved correctly. Run this step again." >&2
+    log_console 'setup_codyssey_claude' "API key was not saved correctly. Run this step again." >&2
     exit 1
 fi
 
-echo "Claude Code Codyssey settings saved: $settings_path"
+log_console 'setup_codyssey_claude' "Claude Code Codyssey settings saved: $settings_path"

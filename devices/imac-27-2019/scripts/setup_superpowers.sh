@@ -9,6 +9,19 @@
 # Docs: https://github.com/obra/superpowers
 #       https://github.com/DietrichGebert/ponytail
 set -euo pipefail
+# silent-log 공통 로그(log_console). 못 찾으면 기존 echo와 같은 출력으로 폴백해 셋업이 멈추지 않음
+if ! declare -F log_console >/dev/null 2>&1; then
+    _silent_log_src="${BASH_SOURCE[0]:-}"
+    if [[ -n "$_silent_log_src" && -f "$(dirname "$_silent_log_src")/../../../tools/silent-log/silent-log.sh" ]]; then
+        # shellcheck disable=SC1091
+        source "$(dirname "$_silent_log_src")/../../../tools/silent-log/silent-log.sh" 2>/dev/null || true
+    fi
+    if ! declare -F log_console >/dev/null 2>&1; then
+        log_console() { printf '%s\n' "${2:-}"; }
+    fi
+    unset _silent_log_src
+fi
+
 source "$(dirname "$0")/lib.sh"
 
 PATH="$LOCAL_BIN:$PATH"
@@ -90,9 +103,9 @@ install_skill_set() {
     for skill in "$@"; do
         args+=(--skill "$skill")
     done
-    echo "Installing $source skills for $agent"
+    log_console 'setup_superpowers' "Installing $source skills for $agent"
     if ! npx --yes skills@latest add "$source" -g -a "$agent" -y "${args[@]}"; then
-        echo "npx skills add $source for $agent failed" >&2
+        log_console 'setup_superpowers' "npx skills add $source for $agent failed" >&2
         return 1
     fi
     did_work=1
@@ -101,12 +114,12 @@ install_skill_set() {
 claude_plugin_ids() {
     local out
     if ! out="$("$claude_bin" plugin list --json 2>/dev/null)"; then
-        echo "claude plugin list --json failed" >&2
+        log_console 'setup_superpowers' "claude plugin list --json failed" >&2
         return 2
     fi
     [[ -n "$out" ]] || return 0
     if ! printf '%s\n' "$out" | jq -r '.[]? | .id // empty'; then
-        echo "Could not parse claude plugin list --json" >&2
+        log_console 'setup_superpowers' "Could not parse claude plugin list --json" >&2
         return 2
     fi
 }
@@ -122,7 +135,7 @@ claude_plugin_installed() {
 install_claude_plugin() {
     local id="$1" marketplace="$2" status
     if claude_plugin_installed "$id"; then
-        echo "Claude Code: plugin $id is already installed"
+        log_console 'setup_superpowers' "Claude Code: plugin $id is already installed"
         return 0
     else
         status=$?
@@ -145,7 +158,7 @@ install_claude_plugin() {
         return 1
     fi
     did_work=1
-    echo "Claude Code: installed plugin $id"
+    log_console 'setup_superpowers' "Claude Code: installed plugin $id"
 }
 
 opencode_has_plugin() {
@@ -164,7 +177,7 @@ add_opencode_v1_plugin() {
     local entry="$1" current new tmp
     if [[ -s "$opencode_config" ]]; then
         if ! current="$(jq -e 'if type == "object" then . else error("not an object") end' "$opencode_config")"; then
-            echo "Invalid JSON in $opencode_config, fix or remove it" >&2
+            log_console 'setup_superpowers' "Invalid JSON in $opencode_config, fix or remove it" >&2
             return 1
         fi
     else
@@ -179,7 +192,7 @@ add_opencode_v1_plugin() {
             end
         ) + [$e]
     ' <<<"$current")"; then
-        echo "Could not update $opencode_config" >&2
+        log_console 'setup_superpowers' "Could not update $opencode_config" >&2
         return 1
     fi
     mkdir -p "$(dirname "$opencode_config")"
@@ -199,7 +212,7 @@ add_opencode_v1_plugin() {
 install_opencode_plugin() {
     local entry="$1" needle="$2"
     if opencode_has_plugin "$needle"; then
-        echo "OpenCode: plugin $entry is already installed"
+        log_console 'setup_superpowers' "OpenCode: plugin $entry is already installed"
         return 0
     fi
     if (( opencode_major >= 2 )); then
@@ -222,7 +235,7 @@ install_opencode_plugin() {
         return 1
     fi
     did_work=1
-    echo "OpenCode: installed plugin $entry"
+    log_console 'setup_superpowers' "OpenCode: installed plugin $entry"
 }
 
 # Claude Code는 공식 플러그인으로 설치하므로 npx skills가 필요 없음
@@ -231,7 +244,7 @@ claude_bin=""
 install_claude_plugins() {
     if ! claude_bin="$(agent_exe_path claude)"; then
         if [[ -d "$HOME/.claude" ]]; then
-            echo "Claude Code config exists but the claude command was not found, skipped" >&2
+            log_console 'setup_superpowers' "Claude Code config exists but the claude command was not found, skipped" >&2
         else
             warn_agent_skipped "Claude Code" claude
         fi
@@ -251,7 +264,7 @@ opencode_major=1
 install_opencode() {
     if ! opencode_bin="$(agent_exe_path opencode)"; then
         if [[ -d "$HOME/.config/opencode" ]]; then
-            echo "OpenCode config exists but the opencode command was not found, skipped" >&2
+            log_console 'setup_superpowers' "OpenCode config exists but the opencode command was not found, skipped" >&2
         else
             warn_agent_skipped "OpenCode" opencode
         fi
@@ -266,7 +279,7 @@ install_opencode() {
     esac
     opencode_major="$major"
     if (( opencode_major < 2 )); then
-        echo "OpenCode V1 detected; plugins use the plugin array in $opencode_config"
+        log_console 'setup_superpowers' "OpenCode V1 detected; plugins use the plugin array in $opencode_config"
     fi
     install_opencode_plugin \
         'superpowers@git+https://github.com/obra/superpowers.git' \
@@ -285,7 +298,7 @@ install_kilo() {
         return 0
     fi
     if skills_present "$agents_skills" "${superpowers_skills[@]}"; then
-        echo "Kilo: Superpowers skills are already installed"
+        log_console 'setup_superpowers' "Kilo: Superpowers skills are already installed"
     elif ! ensure_npx; then
         :
     elif ! install_skill_set kilo "obra/superpowers" "${superpowers_skills[@]}"; then
@@ -293,12 +306,12 @@ install_kilo() {
     elif ! skills_present "$agents_skills" "${superpowers_skills[@]}"; then
         record_failure "Kilo: Superpowers skills were not all found in $agents_skills"
     else
-        echo "Kilo: installed Superpowers skills"
+        log_console 'setup_superpowers' "Kilo: installed Superpowers skills"
     fi
 }
 
 if ! command -v jq >/dev/null 2>&1; then
-    echo "jq not found. macOS 15 or later includes /usr/bin/jq" >&2
+    log_console 'setup_superpowers' "jq not found. macOS 15 or later includes /usr/bin/jq" >&2
     exit 1
 fi
 
@@ -307,11 +320,11 @@ install_opencode || true
 install_kilo || true
 
 if [[ -n "$failures" ]]; then
-    echo "Superpowers setup failed:" >&2
+    log_console 'setup_superpowers' "Superpowers setup failed:" >&2
     printf '%s' "$failures" >&2
     exit 1
 fi
 if (( ! did_work )); then
     skip_done "Superpowers is already set up"
 fi
-echo "Superpowers setup done"
+log_console 'setup_superpowers' "Superpowers setup done"

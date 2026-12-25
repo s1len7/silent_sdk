@@ -4,6 +4,19 @@
 # --remove를 주면 Mail, TV, Music, Games만 제거함
 # 이미 있으면 마지막 네 항목이 되도록 순서를 맞추고, Dock이 바뀐 항목을 읽도록 다시 시작해 바로 보이게 함
 set -euo pipefail
+# silent-log 공통 로그(log_console). 못 찾으면 기존 echo와 같은 출력으로 폴백해 셋업이 멈추지 않음
+if ! declare -F log_console >/dev/null 2>&1; then
+    _silent_log_src="${BASH_SOURCE[0]:-}"
+    if [[ -n "$_silent_log_src" && -f "$(dirname "$_silent_log_src")/../../../tools/silent-log/silent-log.sh" ]]; then
+        # shellcheck disable=SC1091
+        source "$(dirname "$_silent_log_src")/../../../tools/silent-log/silent-log.sh" 2>/dev/null || true
+    fi
+    if ! declare -F log_console >/dev/null 2>&1; then
+        log_console() { printf '%s\n' "${2:-}"; }
+    fi
+    unset _silent_log_src
+fi
+
 source "$(dirname "$0")/lib.sh"
 
 mode=add
@@ -104,14 +117,14 @@ if [[ $status -eq 3 ]]; then
     fi
     skip_done "Chrome, Terminal, Visual Studio Code and Discord are already in the Dock in that order, and Mail, TV, Music and Games are removed"
 elif [[ $status -ne 0 ]]; then
-    echo "Failed to prepare the Dock items" >&2
+    log_console 'setup_dock_apps' "Failed to prepare the Dock items" >&2
     exit 1
 fi
 
 defaults write com.apple.dock persistent-apps "$apps_xml"
 killall Dock 2>/dev/null || true
 if [[ "$mode" == remove ]]; then
-    echo "Mail, TV, Music and Games removed from the Dock"
+    log_console 'setup_dock_apps' "Mail, TV, Music and Games removed from the Dock"
 else
-    echo "Chrome, Terminal, Visual Studio Code and Discord added to the Dock in that order, Mail, TV, Music and Games removed"
+    log_console 'setup_dock_apps' "Chrome, Terminal, Visual Studio Code and Discord added to the Dock in that order, Mail, TV, Music and Games removed"
 fi

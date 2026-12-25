@@ -9,6 +9,19 @@
 # - 텔레메트리: Reason CLI가 일일 사용량 집계를 기본으로 보고함. DO_NOT_TRACK=1을
 #   ~/.zshrc에 넣어 집계가 로컬에만 남게 함
 set -euo pipefail
+# silent-log 공통 로그(log_console). 못 찾으면 기존 echo와 같은 출력으로 폴백해 셋업이 멈추지 않음
+if ! declare -F log_console >/dev/null 2>&1; then
+    _silent_log_src="${BASH_SOURCE[0]:-}"
+    if [[ -n "$_silent_log_src" && -f "$(dirname "$_silent_log_src")/../../../tools/silent-log/silent-log.sh" ]]; then
+        # shellcheck disable=SC1091
+        source "$(dirname "$_silent_log_src")/../../../tools/silent-log/silent-log.sh" 2>/dev/null || true
+    fi
+    if ! declare -F log_console >/dev/null 2>&1; then
+        log_console() { printf '%s\n' "${2:-}"; }
+    fi
+    unset _silent_log_src
+fi
+
 source "$(dirname "$0")/lib.sh"
 
 PATH="$LOCAL_BIN:$PATH"
@@ -44,7 +57,7 @@ register_mcp() {
     local label="$1" bin="$2"
     shift 2
     if mcp_listed "$bin"; then
-        echo "$label: reason-network MCP is already registered"
+        log_console 'setup_reason_network' "$label: reason-network MCP is already registered"
         return 0
     fi
     if ! "$bin" "$@"; then
@@ -56,7 +69,7 @@ register_mcp() {
         return 1
     fi
     did_work=1
-    echo "$label: registered the reason-network MCP server"
+    log_console 'setup_reason_network' "$label: registered the reason-network MCP server"
 }
 
 install_claude() {
@@ -67,7 +80,7 @@ install_claude() {
     fi
     # Reason CLI가 이미 등록했을 수 있으므로 mcp list로 확인
     if mcp_listed "$bin"; then
-        echo "Claude Code: reason-network MCP is already registered"
+        log_console 'setup_reason_network' "Claude Code: reason-network MCP is already registered"
         return 0
     fi
     # mcp add로 등록 (Claude Code는 mcp add 지원)
@@ -148,7 +161,7 @@ install_kilo() {
         return 0
     fi
     if mcp_listed "$bin"; then
-        echo "Kilo: reason-network MCP is already registered"
+        log_console 'setup_reason_network' "Kilo: reason-network MCP is already registered"
         return 0
     fi
     if ! add_kilo_config; then
@@ -159,7 +172,7 @@ install_kilo() {
         return 1
     fi
     did_work=1
-    echo "Kilo: registered the reason-network MCP server"
+    log_console 'setup_reason_network' "Kilo: registered the reason-network MCP server"
 }
 
 # Cline CLI는 ~/.cline/data/settings/cline_mcp_settings.json에 mcpServers 키로 추가
@@ -180,7 +193,7 @@ install_cline() {
         fi
         # 이미 등록돼 있으면 건너뜀
         if echo "$current" | jq -e '.mcpServers["reason-network"]' >/dev/null 2>&1; then
-            echo "Cline CLI: reason-network MCP is already registered"
+            log_console 'setup_reason_network' "Cline CLI: reason-network MCP is already registered"
             return 0
         fi
     else
@@ -209,7 +222,7 @@ install_cline() {
         return 1
     fi
     did_work=1
-    echo "Cline CLI: registered the reason-network MCP server"
+    log_console 'setup_reason_network' "Cline CLI: registered the reason-network MCP server"
 }
 
 # Antigravity CLI (agy)는 MCP 설정이 ~/.gemini/AGENTS.md에 있거나 자체 설정이 있을 수 있음
@@ -219,7 +232,7 @@ install_antigravity() {
         warn_agent_skipped "Antigravity CLI" agy
         return 0
     fi
-    echo "Antigravity CLI: MCP registration not supported yet, skipped"
+    log_console 'setup_reason_network' "Antigravity CLI: MCP registration not supported yet, skipped"
     return 0
 }
 
@@ -237,20 +250,20 @@ install_reason_cli() {
         fi
     fi
 
-    echo "Installing Reason CLI and joining Reason Network (browser sign-in may open)"
+    log_console 'setup_reason_network' "Installing Reason CLI and joining Reason Network (browser sign-in may open)"
 
     # macOS용 공식 설치 명령 (desktop의 https://reasonmachines.com/network/install.ps1 실행과 같은 구조)
     local install_log
     install_log="$(mktemp "${TMPDIR:-/tmp}/reason-network-install.XXXXXX.log")"
     if ! curl -fsSL https://reasonmachines.com/install.sh | bash -s -- network > "$install_log" 2>&1; then
-        echo "Reason Network setup failed (log: $install_log)" >&2
+        log_console 'setup_reason_network' "Reason Network setup failed (log: $install_log)" >&2
         cat "$install_log" >&2
         return 1
     fi
 
     # 설치 후 실행 파일 확인
     if [[ ! -x "$reason_exe" ]]; then
-        echo "Reason CLI not found after install: $reason_exe (log: $install_log)" >&2
+        log_console 'setup_reason_network' "Reason CLI not found after install: $reason_exe (log: $install_log)" >&2
         cat "$install_log" >&2
         return 1
     fi
@@ -261,7 +274,7 @@ install_reason_cli() {
     fi
 
     did_work=1
-    echo "Reason CLI installed: $reason_exe"
+    log_console 'setup_reason_network' "Reason CLI installed: $reason_exe"
     return 0
 }
 
@@ -294,7 +307,7 @@ if (( engine_missing == 0 )); then
 fi
 
 if [[ -n "$failures" ]]; then
-    echo "Agent MCP setup failed:" >&2
+    log_console 'setup_reason_network' "Agent MCP setup failed:" >&2
     printf '%s' "$failures" >&2
     exit 1
 fi
@@ -303,5 +316,5 @@ if (( ! did_work )); then
     skip_done "Reason Network is already set up and registered for the installed agents"
 fi
 
-echo "Reason Network setup done: $reason_exe"
+log_console 'setup_reason_network' "Reason Network setup done: $reason_exe"
 echo "Run 'reason network who' to see the team. Use 'reason network invite' to share the join line."

@@ -5,6 +5,19 @@
 # macOS가 공개하지 않은 CoreDisplay 함수를 쓰며 관리자 권한은 필요 없음
 # 외장 디스플레이는 대상이 아님 (내장 디스플레이가 주 디스플레이일 때 적용됨)
 set -euo pipefail
+# silent-log 공통 로그(log_console). 못 찾으면 기존 echo와 같은 출력으로 폴백해 셋업이 멈추지 않음
+if ! declare -F log_console >/dev/null 2>&1; then
+    _silent_log_src="${BASH_SOURCE[0]:-}"
+    if [[ -n "$_silent_log_src" && -f "$(dirname "$_silent_log_src")/../../../tools/silent-log/silent-log.sh" ]]; then
+        # shellcheck disable=SC1091
+        source "$(dirname "$_silent_log_src")/../../../tools/silent-log/silent-log.sh" 2>/dev/null || true
+    fi
+    if ! declare -F log_console >/dev/null 2>&1; then
+        log_console() { printf '%s\n' "${2:-}"; }
+    fi
+    unset _silent_log_src
+fi
+
 source "$(dirname "$0")/lib.sh"
 
 support_dir="$HOME/Library/Application Support/silent_sdk/imac-27-2019"
@@ -95,7 +108,7 @@ launchctl load "$plist" 2>/dev/null || true
 # launchctl list | grep -q는 출력이 파이프 버퍼를 넘으면 grep의 조기 종료로 SIGPIPE(141)가 나고
 # set -o pipefail 때문에 정상 로드도 실패로 보임 → GUI 도메인에서 직접 확인
 if ! launchctl print "gui/$(id -u)/$label" >/dev/null 2>&1; then
-    echo "Failed to load $label" >&2
+    log_console 'setup_display_brightness_max' "Failed to load $label" >&2
     exit 1
 fi
 
@@ -106,7 +119,7 @@ status=$?
 set -e
 
 case $status in
-    0) echo "Display brightness set to maximum and kept at login by $label" ;;
+    0) log_console 'setup_display_brightness_max' "Display brightness set to maximum and kept at login by $label" ;;
     3) skip_done "Display brightness is already at maximum" ;;
     *) exit "$status" ;;
 esac
