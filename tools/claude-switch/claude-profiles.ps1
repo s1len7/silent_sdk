@@ -46,7 +46,7 @@ function Resolve-FreeLlmConfig {
 }
 
 function Set-ClaudeFreeSetting {
-    [CmdletBinding()]
+    [CmdletBinding(SupportsShouldProcess)]
     param(
         [string]$SettingsPath
     )
@@ -54,6 +54,10 @@ function Set-ClaudeFreeSetting {
     $repoRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
     if (-not $SettingsPath) {
         $SettingsPath = Join-Path $repoRoot ".claude\settings.json"
+    }
+
+    if (-not $PSCmdlet.ShouldProcess($SettingsPath, "Update env for FreeLLMAPI")) {
+        return
     }
 
     $cfg = Resolve-FreeLlmConfig -RepoRoot $repoRoot
