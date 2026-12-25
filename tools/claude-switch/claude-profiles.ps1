@@ -14,6 +14,21 @@
     settings.json or leaving conflicting ANTHROPIC_API_KEY / ANTHROPIC_AUTH_TOKEN.
 #>
 
+$script:ClaudeSwitchRepoRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
+$script:SilentLogPath = Join-Path $script:ClaudeSwitchRepoRoot "tools\silent-log\silent-log.ps1"
+if (Test-Path -LiteralPath $script:SilentLogPath) {
+    . $script:SilentLogPath
+}
+else {
+    function Write-LogConsole([string]$Module, [string]$Msg) {
+        Write-Host "$(Get-Date -Format 'yyyy-MM-dd HH:MM:ss.fff') [silent_sdk][$Module] $Msg"
+    }
+}
+
+function Write-ClaudeSwitchLog([string]$Module, [string]$Msg) {
+    Write-LogConsole -Module $Module -Msg $Msg
+}
+
 function Resolve-FreeLlmConfig {
     param([Parameter(Mandatory = $true)][string]$RepoRoot)
 
@@ -70,7 +85,7 @@ function Set-ClaudeFreeSetting {
         $backupPath = "$SettingsPath.bak-$(Get-Date -Format 'yyyyMMdd-HHmmss')"
         Copy-Item -LiteralPath $SettingsPath -Destination $backupPath
         $settings = Get-Content -LiteralPath $SettingsPath -Raw -Encoding UTF8 | ConvertFrom-Json
-        Write-Host "[claude-free] backup: $backupPath" -ForegroundColor DarkGray
+        Write-ClaudeSwitchLog -Module "claude-free" -Msg "backup: $backupPath"
     }
     else {
         $settings = [PSCustomObject]@{}
@@ -94,10 +109,10 @@ function Set-ClaudeFreeSetting {
     $json = $settings | ConvertTo-Json -Depth 20
     [System.IO.File]::WriteAllText($SettingsPath, $json, (New-Object System.Text.UTF8Encoding($false)))
 
-    Write-Host "[claude-free] settings updated: $SettingsPath" -ForegroundColor Cyan
-    Write-Host "[claude-free] ANTHROPIC_BASE_URL = $($cfg.BaseUrl)" -ForegroundColor Cyan
-    Write-Host "[claude-free] ANTHROPIC_AUTH_TOKEN = (set from env/bw/.env, length=$($cfg.Token.Length))" -ForegroundColor Cyan
-    Write-Host "[claude-free] CLAUDE_CODE_AUTO_MODE_SERVER = 0 (removed ANTHROPIC_API_KEY/MODEL overrides)" -ForegroundColor Cyan
+    Write-ClaudeSwitchLog -Module "claude-free" -Msg "settings updated: $SettingsPath"
+    Write-ClaudeSwitchLog -Module "claude-free" -Msg "ANTHROPIC_BASE_URL = $($cfg.BaseUrl)"
+    Write-ClaudeSwitchLog -Module "claude-free" -Msg "ANTHROPIC_AUTH_TOKEN = (set from env/bw/.env, length=$($cfg.Token.Length))"
+    Write-ClaudeSwitchLog -Module "claude-free" -Msg "CLAUDE_CODE_AUTO_MODE_SERVER = 0 (removed ANTHROPIC_API_KEY/MODEL overrides)"
 }
 
 function Resolve-CodysseyConfig {
@@ -164,7 +179,7 @@ function Set-ClaudeCodysseySetting {
         $backupPath = "$SettingsPath.bak-$(Get-Date -Format 'yyyyMMdd-HHmmss')"
         Copy-Item -LiteralPath $SettingsPath -Destination $backupPath
         $settings = Get-Content -LiteralPath $SettingsPath -Raw -Encoding UTF8 | ConvertFrom-Json
-        Write-Host "[claude-codyssey] backup: $backupPath" -ForegroundColor DarkGray
+        Write-ClaudeSwitchLog -Module "claude-codyssey" -Msg "backup: $backupPath"
     }
     else {
         $settings = [PSCustomObject]@{}
@@ -188,10 +203,10 @@ function Set-ClaudeCodysseySetting {
     $json = $settings | ConvertTo-Json -Depth 20
     [System.IO.File]::WriteAllText($SettingsPath, $json, (New-Object System.Text.UTF8Encoding($false)))
 
-    Write-Host "[claude-codyssey] settings updated: $SettingsPath" -ForegroundColor Yellow
-    Write-Host "[claude-codyssey] ANTHROPIC_BASE_URL = $($cfg.BaseUrl)" -ForegroundColor Yellow
-    Write-Host "[claude-codyssey] ANTHROPIC_API_KEY = (set from env/bw/.env/settings, length=$($cfg.ApiKey.Length))" -ForegroundColor Yellow
-    Write-Host "[claude-codyssey] ANTHROPIC_MODEL = $($cfg.Model) / $($cfg.SmallFastModel)" -ForegroundColor Yellow
+    Write-ClaudeSwitchLog -Module "claude-codyssey" -Msg "settings updated: $SettingsPath"
+    Write-ClaudeSwitchLog -Module "claude-codyssey" -Msg "ANTHROPIC_BASE_URL = $($cfg.BaseUrl)"
+    Write-ClaudeSwitchLog -Module "claude-codyssey" -Msg "ANTHROPIC_API_KEY = (set from env/bw/.env/settings, length=$($cfg.ApiKey.Length))"
+    Write-ClaudeSwitchLog -Module "claude-codyssey" -Msg "ANTHROPIC_MODEL = $($cfg.Model) / $($cfg.SmallFastModel)"
 }
 
 function Invoke-ClaudeProfile {
@@ -231,7 +246,7 @@ function Invoke-ClaudeProfile {
             $env:ANTHROPIC_BASE_URL = $cfg.BaseUrl
             $env:ANTHROPIC_AUTH_TOKEN = $cfg.Token
             $env:CLAUDE_CODE_AUTO_MODE_SERVER = "0"
-            Write-Host "[claude-free] -> $env:ANTHROPIC_BASE_URL" -ForegroundColor Cyan
+            Write-ClaudeSwitchLog -Module "claude-free" -Msg "-> $env:ANTHROPIC_BASE_URL"
         }
         else {
             $cfg = Resolve-CodysseyConfig -RepoRoot $repoRoot
@@ -239,7 +254,7 @@ function Invoke-ClaudeProfile {
             $env:ANTHROPIC_API_KEY = $cfg.ApiKey
             $env:ANTHROPIC_MODEL = $cfg.Model
             $env:ANTHROPIC_SMALL_FAST_MODEL = $cfg.SmallFastModel
-            Write-Host "[claude-codyssey] -> $env:ANTHROPIC_BASE_URL ($env:ANTHROPIC_MODEL)" -ForegroundColor Yellow
+            Write-ClaudeSwitchLog -Module "claude-codyssey" -Msg "-> $env:ANTHROPIC_BASE_URL ($env:ANTHROPIC_MODEL)"
         }
 
         Push-Location $repoRoot
@@ -276,7 +291,7 @@ function Restore-ClaudeDefaultSetting {
     # 원본 Claude Code로 복구: settings.json env에 박힌 게이트웨이 주소·키를 지운다.
     # 지우기 전에 같은 폴더에 시각 붙은 백업을 남긴다.
     if (-not (Test-Path -LiteralPath $SettingsPath)) {
-        Write-Host "[claude-default] settings.json 없음: $SettingsPath" -ForegroundColor Yellow
+        Write-ClaudeSwitchLog -Module "claude-default" -Msg "settings.json 없음: $SettingsPath"
         return
     }
     if (-not $PSCmdlet.ShouldProcess($SettingsPath, "Remove gateway keys from env")) {
@@ -284,7 +299,7 @@ function Restore-ClaudeDefaultSetting {
     }
     $settings = Get-Content -LiteralPath $SettingsPath -Raw -Encoding UTF8 | ConvertFrom-Json
     if (-not $settings.env) {
-        Write-Host "[claude-default] env 블록 없음, 이미 원본 상태입니다." -ForegroundColor Green
+        Write-ClaudeSwitchLog -Module "claude-default" -Msg "env 블록 없음, 이미 원본 상태입니다."
         return
     }
     $removeKeys = @(
@@ -297,7 +312,7 @@ function Restore-ClaudeDefaultSetting {
     )
     $present = @($removeKeys | Where-Object { $settings.env.PSObject.Properties.Name -contains $_ })
     if ($present.Count -eq 0) {
-        Write-Host "[claude-default] 지울 키 없음, 이미 원본 상태입니다." -ForegroundColor Green
+        Write-ClaudeSwitchLog -Module "claude-default" -Msg "지울 키 없음, 이미 원본 상태입니다."
         return
     }
     $backupPath = "$SettingsPath.bak-$(Get-Date -Format 'yyyyMMdd-HHmmss')"
@@ -307,8 +322,8 @@ function Restore-ClaudeDefaultSetting {
     }
     $json = $settings | ConvertTo-Json -Depth 20
     [System.IO.File]::WriteAllText($SettingsPath, $json, (New-Object System.Text.UTF8Encoding($false)))
-    Write-Host "[claude-default] 원본 복구 완료, 지운 키: $($present -join ', ')" -ForegroundColor Green
-    Write-Host "[claude-default] 백업: $backupPath" -ForegroundColor Green
+    Write-ClaudeSwitchLog -Module "claude-default" -Msg "원본 복구 완료, 지운 키: $($present -join ', ')"
+    Write-ClaudeSwitchLog -Module "claude-default" -Msg "백업: $backupPath"
 }
 
 function Invoke-ClaudeDefault {
@@ -329,7 +344,7 @@ function Invoke-ClaudeDefault {
         Remove-Item "Env:$k" -ErrorAction SilentlyContinue
     }
     try {
-        Write-Host "[claude-default] -> api.anthropic.com (원본)" -ForegroundColor Green
+        Write-ClaudeSwitchLog -Module "claude-default" -Msg "-> api.anthropic.com (원본)"
         Push-Location $repoRoot
         try {
             & claude @ClaudeArgs
