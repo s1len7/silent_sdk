@@ -78,7 +78,13 @@ silent_sdk/
 irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/setup.ps1 | iex
 ```
 
-### generic-windows (PowerShell)
+### generic-windows (PowerShell·명령 프롬프트)
+
+#### core (명령 프롬프트, PowerShell이 열리지 않는 장비용)
+
+```bat
+curl.exe -fL -o "%TEMP%\silent-sdk-generic-windows-setup.cmd" https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/generic-windows/setup.cmd && "%TEMP%\silent-sdk-generic-windows-setup.cmd"
+```
 
 #### lite (기본)
 

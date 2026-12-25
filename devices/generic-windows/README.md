@@ -6,9 +6,17 @@
 
 ## 기능
 
-- Setup: [setup.ps1](setup.ps1) (전체 모듈 실행)
+- Setup: [setup.cmd](setup.cmd) (core, 명령 프롬프트 전용), [setup.ps1](setup.ps1) (lite·standard·complete 전체 모듈 실행)
 - 다시 실행 시: 이미 설정된 모듈은 건너뛰고, 실패/누락된 부분만 진행
 - 로그: `logs/generic-windows-<yyyyMMdd-HHmmss>/` (`setup.log`, `*-install.log`). 실패한 단계가 있으면 자동으로, 없으면 전송할지 물어보고 동의하면 로그 묶음(setup.log와 설치 로그, 비밀값 가리기 후 암호화)을 NAS 수신 전용 HTTPS 엔드포인트로 자동 전송해 디버깅에 씀 ([scripts/send-setup-log.ps1](scripts/send-setup-log.ps1)). 전송이 안 되면 사용자 폴더 대기열(최대 10건, 7일)에 남고 다음 실행 때 재전송하며, 로그인 시 재전송 예약 작업은 기본으로 만들지 않고 `send-setup-log.ps1 -EnableLogonRetryTask` 선택 옵션으로만 켤 수 있으며, NAS 접수 응답을 확인한 뒤에만 대기열에서 지움. 화면에 표시되는 접수 코드를 알려 주면 해당 로그를 골라 읽을 수 있음 (쓰기 전용 토큰이라 보낸 로그를 읽을 수는 없음)
+
+core (lite 아래 단계. PowerShell이 열리지 않는 장비용으로 명령 프롬프트에서만 실행. MinGit·Zed·OpenCode·DuckChat·탐색기 설정만 설치하고, Zed에는 OpenCode 에이전트 등록과 cmd 터미널 지정을 넣음. RDP·OpenSSH·UPnP·시간 동기화·절전·Tailscale·RaiDrive·한국어·VS Code 제외. 관리자 권한 불필요, 전부 per-user 설치. JSON 설정 병합용으로 고정 버전 jq를 임시 폴더에 받아 스크립트에 고정한 SHA-256과 대조 후 쓰고 지움. Git 전역 신원 설정과 탐색기 Git 메뉴 제거, 탐색기 설정 변경 시 탐색기 1회 재시작을 포함. DuckChat은 Chrome/Chromium 115 이상이 필요하고 Duck.ai 약관은 설정에 사전 수락으로 넣음. 64비트 Windows 10 이상 전용):
+
+```bat
+curl.exe -fL -o "%TEMP%\silent-sdk-generic-windows-setup.cmd" https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/generic-windows/setup.cmd && "%TEMP%\silent-sdk-generic-windows-setup.cmd"
+```
+
+확인만 하려면 내려받은 파일에 `/dryrun`을 붙여 실행합니다. `/dryrun`은 설정을 바꾸지 않습니다. core는 저장소를 복제하지 않고 로그 자동 전송도 하지 않으며, OpenCode의 Gemini 키와 에이전트 규칙은 넣지 않습니다. JSON 설정을 바꿀 때는 원본을 같은 폴더에 `.silent-sdk-bak` 파일로 남깁니다.
 
 lite (기본값, Zed 편집기. Tailscale·RaiDrive·한국어·VS Code 제외):
 
@@ -90,7 +98,7 @@ complete (standard + VS Code 확장):
 - 전역 설정: `user.name`, `user.email`(GitHub noreply 주소로 비식별화), `init.defaultBranch=main`(새 저장소 첫 브랜치), `fetch.prune=true`(원격에서 지운 브랜치 정리), `pull.rebase=true` · `rebase.autoStash=true`(pull 시 직선 이력 유지 · 미커밋 수정 자동 보관/복원)
 
 ### zed
-- Setup: [scripts/setup-zed.ps1](scripts/setup-zed.ps1) (공식 GitHub 릴리스 설치 파일로 per-user 설치, 관리자 권한 불필요. 가벼운 편집기라 lite 프로필의 기본 편집기이며, 에이전트 패널에서 ACP로 Claude·Codex·OpenCode 등을 붙여 쓸 수 있음. 사용자 설정 `%APPDATA%\Zed\settings.json`에 텔레메트리 끄기를 넣음)
+- Setup: [scripts/setup-zed.ps1](scripts/setup-zed.ps1) (공식 GitHub 릴리스 설치 파일로 per-user 설치, 관리자 권한 불필요. 가벼운 편집기라 lite 프로필의 기본 편집기이며, 에이전트 패널에서 ACP로 Claude·Codex·OpenCode 등을 붙여 쓸 수 있음. 사용자 설정 `%APPDATA%\Zed\settings.json`에 텔레메트리 끄기를 넣음. core의 [setup.cmd](setup.cmd)는 여기에 OpenCode 에이전트 등록과 cmd 터미널 지정까지 넣음)
 - 다시 실행 시: Zed가 설치돼 있고 텔레메트리가 꺼져 있으면 건너뜀
 
 ### vscode
@@ -112,7 +120,7 @@ complete (standard + VS Code 확장):
 ### duckchat
 - Setup: [scripts/setup-duckchat.ps1](scripts/setup-duckchat.ps1) ([duckduckgo-chat-cli](https://github.com/benoitpetit/duckduckgo-chat-cli) 공식 GitHub 릴리스 실행 파일을 SHA-256 대조 후 `%LOCALAPPDATA%\Programs\duckchat\duckchat.exe`에 per-user 설치하고 User PATH에 등록. 관리자 권한 불필요. Chrome/Chromium 115 이상 필요)
 - 다시 실행 시: 실행 파일이 있고 PATH에 등록돼 있으면 건너뜀. PATH만 빠졌으면 PATH만 복구
-- 첫 실행 때 Duck.ai 약관 수락은 직접 해야 함. 대시보드는 비밀번호를 설정하기 전에는 무인증이므로 쓰기 전에 비밀번호를 정할 것
+- Duck.ai 약관은 설정에 사전 수락으로 넣음. 대시보드는 비밀번호를 설정하기 전에는 무인증이므로 쓰기 전에 비밀번호를 정할 것
 
 
 ## 반납 전 정리 (Cleanup)
