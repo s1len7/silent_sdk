@@ -157,15 +157,28 @@ function Format-Uptime($start) {
 function Get-ServiceInfo {
     $infos = @()
     foreach ($s in $script:services) {
-        $proc = Get-CimInstance Win32_Process -Filter "Name='$($s.Process).exe'" -ErrorAction SilentlyContinue |
-            Where-Object { $_.CommandLine -like "*$($s.Match)*" } | Select-Object -First 1
-        $alive = [bool]$proc
-        $portOk = if ($alive) { Test-Port $s.Port } else { $false }
+        $procNames = if ($s.Process -in @('python', 'pythonw')) { @('python.exe', 'pythonw.exe') } else { @("$($s.Process).exe") }
+        $filter = ($procNames | ForEach-Object { "Name='$_'" }) -join ' OR '
+        $needle = $s.Match.ToLowerInvariant()
+        $proc = Get-CimInstance Win32_Process -Filter $filter -ErrorAction SilentlyContinue |
+            Where-Object {
+                $cmd = ([string]$_.CommandLine).ToLowerInvariant()
+                $cmd -and $cmd -notlike '*monitor-server.py*' -and $cmd -notlike '*tray-status.ps1*' -and $cmd.Contains($needle)
+            } | Select-Object -First 1
+
+        # Port-first liveness: processes in another session/privilege may hide CommandLine,
+        # so an open listening port proves the service is alive even without a process match.
+        $hasPort = ($s.Port -gt 0)
+        $portOk = if ($hasPort) { Test-Port $s.Port } else { $true }
+        $alive = if ($hasPort) { $portOk -or [bool]$proc } else { [bool]$proc }
+
         if (-not $alive -and -not $lastExit.ContainsKey($s.Name)) { $lastExit[$s.Name] = Get-Date }
         if ($alive) { $lastExit.Remove($s.Name) }
         $dot = if ($alive -and $portOk) { [char]0x25CF } elseif ($alive) { [char]0x25D0 } else { [char]0x25CB }
         $detail = if ($alive) {
-            $portText = if ($s.Port -gt 0) { if ($portOk) { "$($s.Port) ok" } else { "$($s.Port) no response" } } else { 'process only' }
+            $portText = if ($hasPort) {
+                if ($portOk) { "$($s.Port) ok" } else { "$($s.Port) no response" }
+            } else { 'process only' }
             if ($proc) { "$portText, up $(Format-Uptime $proc.CreationDate)" } else { $portText }
         } else {
             "stopped since $($lastExit[$s.Name].ToString('HH:mm'))"
@@ -251,7 +264,9 @@ function Sync-TrayIcon {
 }
 
 Read-ServiceList
-$processNames = @($script:services | ForEach-Object { $_.Process } | Select-Object -Unique)
+$processNames = @($script:services | ForEach-Object {
+    if ($_.Process -in @('python', 'pythonw')) { 'python', 'pythonw' } else { $_.Process }
+} | Select-Object -Unique)
 $names = ($processNames | ForEach-Object { "TargetInstance.Name = '$_.exe'" }) -join ' OR '
 $watchers = @()
 foreach ($evt in '__InstanceCreationEvent', '__InstanceDeletionEvent') {

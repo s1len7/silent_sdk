@@ -41,7 +41,7 @@
     {
       "name": "slack@open-agent-relay",
       "process": "node",
-      "match": "slack-relay\\bridge.mjs\"",
+      "match": "slack-relay\\bridge.mjs",
       "port": 0,
       "task": "Slack Relay Bridge",
       "source": "tools/open-agent-relay/slack"

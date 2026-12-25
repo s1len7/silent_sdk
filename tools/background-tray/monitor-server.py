@@ -11,7 +11,6 @@ import getpass
 import hashlib
 import ctypes
 import ctypes.wintypes as wt
-import fnmatch
 import hmac
 import json
 import os
@@ -29,7 +28,7 @@ CACHE_SECONDS = 1.0
 COOKIE_NAME = "tray_monitor_auth"
 COOKIE_DAYS = 180
 PBKDF2_ROUNDS = 200_000
-TASK_CACHE_SECONDS = 15.0
+TASK_CACHE_SECONDS = 5.0
 _cache = {"at": 0.0, "data": None}
 _tasks = {"at": 0.0, "data": {}, "refreshing": False}
 _lock = threading.Lock()
@@ -67,13 +66,25 @@ def load_config(path):
     return services
 
 
+def expand_proc_names(names):
+    expanded = set()
+    for n in names:
+        low = n.lower()
+        if low in ("python", "pythonw"):
+            expanded.add("python.exe")
+            expanded.add("pythonw.exe")
+        elif low:
+            expanded.add(low + ".exe")
+    return expanded
+
+
 def list_processes(names):
     """Process list with command lines via Win32 API (ctypes, no subprocess).
 
     Returns [{pid, name, cmd}] for the given exe base names (no .exe).
     Raises OSError on failure so the caller can fall back to PowerShell.
     """
-    wanted = {n.lower() + ".exe" for n in names}
+    wanted = expand_proc_names(names)
 
     class PROCESSENTRY32W(ctypes.Structure):
         _fields_ = [("dwSize", wt.DWORD), ("cntUsage", wt.DWORD),
@@ -179,7 +190,7 @@ def task_states(services):
 
 def query_system(services):
     """One PowerShell call: processes for the watched names + task states."""
-    proc_names = sorted({s["process"] for s in services if s["process"]})
+    proc_names = sorted({n[:-4] for n in expand_proc_names(s["process"] for s in services if s["process"])})
     task_names = sorted({s["task"] for s in services if s["task"]})
     filt = " OR ".join("Name=%s" % ps_quote(n + ".exe") for n in proc_names)
     tasks_ps = ",".join(ps_quote(t) for t in task_names)
@@ -210,15 +221,16 @@ def port_ok(port):
 
 
 def find_matches(svc, procs):
-    pattern = "*" + svc["match"].lower() + "*"
+    needle = svc["match"].lower()
+    allowed_exes = expand_proc_names([svc["process"]]) if svc["process"] else set()
     found = []
     for proc in procs:
-        if proc.get("name", "").lower() != (svc["process"] + ".exe").lower():
+        if allowed_exes and proc.get("name", "").lower() not in allowed_exes:
             continue
         cmd = (proc.get("cmd") or "").lower()
-        if "monitor-server.py" in cmd or "tray-status.ps1" in cmd:
+        if not cmd or "monitor-server.py" in cmd or "tray-status.ps1" in cmd:
             continue
-        if fnmatch.fnmatchcase(cmd, pattern):
+        if needle in cmd:
             found.append(proc)
     return found
 
@@ -237,12 +249,15 @@ def build_status(config_path, force=False):
     out = []
     for svc in services:
         matches = find_matches(svc, procs)
-        alive = bool(matches)
+        # Port-first liveness: another session/privilege process may hide CommandLine.
+        has_port = svc["port"] > 0
+        port_ready = port_ok(svc["port"]) if has_port else True
+        alive = (port_ready or bool(matches)) if has_port else bool(matches)
         out.append({
             "name": svc["name"],
             "alive": alive,
             "port": svc["port"],
-            "portOk": port_ok(svc["port"]) if alive else False,
+            "portOk": port_ready if alive else False,
             "task": svc["task"],
             "taskState": tasks.get(svc["task"], "") if svc["task"] else "",
             "pids": [m["pid"] for m in matches],
@@ -283,7 +298,7 @@ def refresh_overview():
 def overview():
     now = time.monotonic()
     with _lock:
-        stale = now - _overview["at"] > 30
+        stale = now - _overview["at"] > 10
         spawn = stale and not _overview["refreshing"]
         if spawn:
             _overview["refreshing"] = True
