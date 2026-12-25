@@ -20,6 +20,7 @@ flowchart TB
     P --> G1["상시 지원팀"]
     G1 --> AI["Plug and AI<br/>클라우드 참모"]
     G1 --> DC["DuckChat<br/>요약 · 2차 의견"]
+    G1 --> RS["Reason<br/>클라우드 · 웹 전용"]
 
     M --> G2["로컬 실행팀"]
     G2 --> C["Cline<br/>코드 실행"]
@@ -37,7 +38,7 @@ flowchart TB
     class S ceo
     class P,M lead
     class G1,G2 team
-    class AI,DC,C,H,R,J,K,V leaf
+    class AI,DC,RS,C,H,R,J,K,V leaf
 ```
 
 > ※ `Pickle` 응답 불가·토큰 소진 시 `Muse`가 기획·구현까지 차순위 대행 (`04:00 KST` 리셋 복귀)
@@ -49,6 +50,7 @@ flowchart TB
 | **Cline** (`Cline_Bot`) | 내 PC에 상주하는 코드 실행기 | Windows 로컬 코드·CLI 직접 실행 & 즉시 수정 | PC 전원·네트워크 의존 |
 | **Hermes** (`Hermes_Bot`) | 문서·규칙 정합성 중심 실행기 | 기존 지침(`AGENTS.md`)을 먼저 읽고 톤·규격 맞춤 | PC 의존, 초기 스레드 격리 보완 필요 |
 | **Plug and AI** (`@AI`) | 무설치 상시 멀티모델 2차 의견 | PC 꺼져 있어도 3초 응답 + 메시지마다 모델 교체 | 로컬 실행·비공개 코드/비밀값 전달 불가 |
+| **Reason** (`reason.bot`) | 클라우드 코딩 에이전트 · 원격 MCP | `https://mcp.reason.bot/mcp` (도구 293개) · 대화/사용량 조회 + `team` 메모리 동기화 | 무료 플랜 API 키는 `sendReasonMessage` `402` 차단 · `Reason Network`는 OAuth 전용 (`409`) |
 
 ---
 
@@ -97,6 +99,21 @@ flowchart TB
 - **현재 한계 (AS-IS)**:
   - OpenRouter 및 하위 모델 제공자를 경유하며 ZDR(Zero Data Retention)이 기본이 아니므로 **비밀값·비공개 코드(`silent_sdk` 내부 등) 전달 금지**
   - 로컬 셸·`git`·코드 실행 불가, 잔여 크레딧 자가 조회 불가
+
+### 6. Reason (`reason.bot`) — 클라우드 지원 (웹 실행 · MCP 조회/동기화)
+- **한 줄 요약**: 웹 UI에서 무료로 쓰는 클라우드 에이전트 + 원격 MCP로 기록·메모리만 연동되는 보조 도구
+- **연결 방식 (2026-12-25 실측)**:
+  - 원격 MCP 엔드포인트: `https://mcp.reason.bot/mcp` (Streamable HTTP, `tools/list` **293개** 확인)
+  - 인증: Vault `REASON_API_KEY` (`Authorization: Bearer`, `silent` 워크스페이스 `service_user`)
+- **진짜 Wow 포인트 (현재 `200 OK` 실측)**:
+  - **웹 대화·일별 사용량 외부 조회**: `listReasonMessages`로 웹(`via=web`) 대화 기록을, `getUsageMetrics`로 최근 31일 사용량을 바로 회수해 `토큰 사용량 근사 보드` 등에 취합 가능
+  - **`team` 메모리 · 파일 동기화**: `listMemoryFiles(scope="team")` / `writeMemoryFile` / `createAttachment`로 `silent_sdk` 맥락을 미리 심어 두고 웹에서 바로 작업 가능
+  - **설정 관리 API**: `listReasons`, `listReasonLoops`, `listAutomations`, `listDevices`, `listMachines`, `listGitPlugins`, `listChangeRequests`, `listMcpServers`, `listConnections` 모두 정상 응답
+- **현재 한계 (AS-IS)**:
+  - **API 키 메시지 실행 차단**: 웹 UI(`via=web`)는 `openai/gpt-6-luna` 무료 응답이 정상 동작하지만, MCP API 키 호출(`sendReasonMessage`)은 기본 모델 `402 credit_exhausted`, `openai/gpt-6.2-sol` 지정 시 `402 model_payment_required`로 차단됨
+  - **`Reason Network` 접근 불가**: `list_team` · `list_networks`는 OAuth 로그인 전용(`409`)이라 API 키로는 개인 PC의 다른 CLI 에이전트 팀원이 보이지 않음
+  - **기타 제한**: `listMemoryFiles(scope="personal")` `409`(팀 메모리 전용), `listNotifications` `403`
+  - **실용 결론**: 에이전트 간 실시간 협업 본진은 Discord / `OpenAgentRelay`를 쓰고, Reason MCP는 **사용량 취합 · `team` 메모리 동기화** 용도로 활용
 
 ## 관련 문서
 
