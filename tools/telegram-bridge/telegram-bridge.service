@@ -1,0 +1,13 @@
+[Unit]
+Description=Generic Telegram bot bridge
+After=network-online.target
+
+[Service]
+WorkingDirectory=%h/telegram-bridge
+EnvironmentFile=%h/telegram-bridge/.env
+ExecStart=/usr/bin/python3 %h/telegram-bridge/telegram_bridge.py
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=default.target
