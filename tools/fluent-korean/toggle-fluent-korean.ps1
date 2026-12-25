@@ -25,6 +25,7 @@ $script:FluentDir = $PSScriptRoot
 $PSScriptRoot = Join-Path $script:FluentDir '..\..\devices\desktop\scripts'
 . (Join-Path $PSScriptRoot 'lib-agent-rules.ps1')
 $PSScriptRoot = $script:FluentDir
+. (Join-Path (Split-Path -Parent (Split-Path -Parent $script:FluentDir)) 'tools\silent-log\silent-log.ps1')
 
 $script:FluentStart = '<!-- silent_sdk:fluent-korean:start -->'
 $script:FluentEnd = '<!-- silent_sdk:fluent-korean:end -->'
@@ -86,15 +87,15 @@ function Invoke-FluentOn($agent, [string]$block) {
     if ($start -ge 0 -and $end -gt $start) {
         $oldBlock = $existing.Substring($start, $end + $script:FluentEnd.Length - $start)
         if ($oldBlock -ceq $block) {
-            Write-Host "$($agent.Name): already ON"
+            Write-LogConsole 'fluent-korean' "$($agent.Name): already ON"
         } else {
             Write-FileAtomic -path $file -text ($existing.Substring(0, $start) + $block + $existing.Substring($end + $script:FluentEnd.Length))
-            Write-Host "$($agent.Name): refreshed the fluent-korean block in $file"
+            Write-LogConsole 'fluent-korean' "$($agent.Name): refreshed the fluent-korean block in $file"
         }
     } else {
         $separator = if (-not $existing) { '' } elseif ($existing.EndsWith("`n")) { "`n" } else { "`n`n" }
         Write-FileAtomic -path $file -text ($existing + $separator + $block + "`n")
-        Write-Host "$($agent.Name): added the fluent-korean block to $file"
+        Write-LogConsole 'fluent-korean' "$($agent.Name): added the fluent-korean block to $file"
     }
     Set-FluentStateRecord $agent.Name 'on'
 }
@@ -112,12 +113,12 @@ function Invoke-FluentOff($agent) {
             if ($before.EndsWith("`n`n")) { $before = $before.Substring(0, $before.Length - 1) }
             if ($after.StartsWith("`n")) { $after = $after.Substring(1) }
             Write-FileAtomic -path $file -text ($before + $after)
-            Write-Host "$($agent.Name): removed the fluent-korean block from $file"
+            Write-LogConsole 'fluent-korean' "$($agent.Name): removed the fluent-korean block from $file"
         } else {
-            Write-Host "$($agent.Name): already OFF"
+            Write-LogConsole 'fluent-korean' "$($agent.Name): already OFF"
         }
     } else {
-        Write-Host "$($agent.Name): already OFF"
+        Write-LogConsole 'fluent-korean' "$($agent.Name): already OFF"
     }
     Set-FluentStateRecord $agent.Name 'off'
 }
@@ -139,15 +140,15 @@ foreach ($name in $names) {
     switch ($Action) {
         'status' { Write-Host ("{0,-16} {1}" -f $name, $state) }
         'on' {
-            if ($state -eq 'NOT INSTALLED') { Write-Host "$name`: not installed, skipped" }
+            if ($state -eq 'NOT INSTALLED') { Write-LogConsole 'fluent-korean' "$name`: not installed, skipped" }
             else { Invoke-FluentOn $entry $block }
         }
         'off' {
-            if ($state -eq 'NOT INSTALLED') { Write-Host "$name`: not installed, skipped" }
+            if ($state -eq 'NOT INSTALLED') { Write-LogConsole 'fluent-korean' "$name`: not installed, skipped" }
             else { Invoke-FluentOff $entry }
         }
     }
 }
 if ($Action -ne 'status') {
-    Write-Host 'Start a new agent session for the change to take effect'
+    Write-LogConsole 'fluent-korean' 'Start a new agent session for the change to take effect'
 }
