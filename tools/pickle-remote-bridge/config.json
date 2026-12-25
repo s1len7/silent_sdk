@@ -113,6 +113,85 @@
         "-Command",
         "(New-Object -ComObject WScript.Shell).Popup('Hello from Pickle MCP! (silent-desktop connected)', 10, 'Pickle MCP', 64) | Out-Null; Write-Output 'POPUP_OK'"
       ]
+    },
+    "muse-status": {
+      "description": "Facebook.Muse Windows 앱 설치·실행·전송 가능 여부 확인",
+      "cmd": [
+        "python",
+        "tools/control-chat-ui/server.py",
+        "--cli",
+        "status",
+        "--profile",
+        "muse"
+      ],
+      "cwd": "../..",
+      "timeout_sec": 60
+    },
+    "muse-inspect": {
+      "description": "Muse Windows 창 UIA 컨트롤 요약 조회 (셀렉터 검증용)",
+      "cmd": [
+        "python",
+        "tools/control-chat-ui/server.py",
+        "--cli",
+        "inspect",
+        "--profile",
+        "muse"
+      ],
+      "cwd": "../..",
+      "timeout_sec": 60,
+      "args": {
+        "limit": {
+          "type": "integer",
+          "flag": "--limit",
+          "min": 1,
+          "max": 150,
+          "description": "Maximum UIA elements to return (1-150, default 60)"
+        }
+      }
+    },
+    "muse-read": {
+      "description": "Muse Windows 창 최근 채팅 텍스트 행 읽기",
+      "cmd": [
+        "python",
+        "tools/control-chat-ui/server.py",
+        "--cli",
+        "read",
+        "--profile",
+        "muse"
+      ],
+      "cwd": "../..",
+      "timeout_sec": 60,
+      "args": {
+        "count": {
+          "type": "integer",
+          "flag": "--count",
+          "min": 1,
+          "max": 50,
+          "description": "Number of recent text rows to return (1-50, default 10)"
+        }
+      }
+    },
+    "muse-send": {
+      "description": "Muse Windows 창에 메시지 전송 (포커스·클립보드 사용, 사용자 미사용 시에만 호출)",
+      "cmd": [
+        "python",
+        "tools/control-chat-ui/server.py",
+        "--cli",
+        "send",
+        "--profile",
+        "muse"
+      ],
+      "cwd": "../..",
+      "timeout_sec": 90,
+      "args": {
+        "text": {
+          "type": "string",
+          "flag": "--text",
+          "required": true,
+          "max_length": 4000,
+          "description": "Message text to send to the Muse desktop window"
+        }
+      }
     }
   }
 }

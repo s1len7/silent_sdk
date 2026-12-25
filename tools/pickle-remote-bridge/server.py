@@ -93,12 +93,87 @@ def make_handler(
         except Exception as err:
             silent_log.log("warn", f"config reload skipped: {err}")
 
-    def _execute_action(action_name: str, client_ip: str) -> tuple[int, dict[str, Any]]:
+    def _build_input_schema(spec: dict[str, Any]) -> dict[str, Any]:
+        arg_defs = spec.get("args")
+        if not isinstance(arg_defs, dict) or not arg_defs:
+            return {"type": "object", "properties": {}, "additionalProperties": False}
+        props: dict[str, Any] = {}
+        required: list[str] = []
+        for key, meta in arg_defs.items():
+            if not isinstance(meta, dict):
+                continue
+            prop: dict[str, Any] = {"type": str(meta.get("type", "string"))}
+            if meta.get("description"):
+                prop["description"] = str(meta["description"])
+            props[key] = prop
+            if meta.get("required"):
+                required.append(key)
+        schema: dict[str, Any] = {
+            "type": "object",
+            "properties": props,
+            "additionalProperties": False,
+        }
+        if required:
+            schema["required"] = required
+        return schema
+
+    def _build_arg_list(spec: dict[str, Any], arguments: dict[str, Any] | None) -> tuple[list[str], str | None]:
+        arg_defs = spec.get("args")
+        if not isinstance(arg_defs, dict) or not arg_defs:
+            return [], None
+        args_in = arguments if isinstance(arguments, dict) else {}
+        unknown = [k for k in args_in if k not in arg_defs]
+        if unknown:
+            return [], f"unknown_arguments: {', '.join(sorted(unknown))}"
+        extra: list[str] = []
+        for key, meta in arg_defs.items():
+            if not isinstance(meta, dict):
+                continue
+            flag = meta.get("flag")
+            if not isinstance(flag, str) or not flag.startswith("--"):
+                return [], f"invalid_arg_config: {key}"
+            if key not in args_in or args_in[key] is None:
+                if meta.get("required"):
+                    return [], f"missing_required_argument: {key}"
+                continue
+            val = args_in[key]
+            expected_type = str(meta.get("type", "string"))
+            if expected_type == "string":
+                if not isinstance(val, str):
+                    return [], f"invalid_type: {key} must be string"
+                max_len = int(meta.get("max_length", 4000))
+                if len(val) > max_len:
+                    return [], f"too_long: {key} exceeds {max_len} chars"
+                if meta.get("required") and not val.strip():
+                    return [], f"empty_argument: {key}"
+                extra.extend([flag, val])
+            elif expected_type == "integer":
+                if isinstance(val, bool) or not isinstance(val, int):
+                    return [], f"invalid_type: {key} must be integer"
+                min_v = meta.get("min")
+                max_v = meta.get("max")
+                if min_v is not None and val < int(min_v):
+                    return [], f"out_of_range: {key} < {min_v}"
+                if max_v is not None and val > int(max_v):
+                    return [], f"out_of_range: {key} > {max_v}"
+                extra.extend([flag, str(val)])
+            else:
+                return [], f"unsupported_arg_type: {key}"
+        return extra, None
+
+    def _execute_action(
+        action_name: str,
+        client_ip: str,
+        arguments: dict[str, Any] | None = None,
+    ) -> tuple[int, dict[str, Any]]:
         _reload_if_changed()
         spec = state["actions"][action_name]
         timeout_sec = state["timeout_sec"]
         max_output_bytes = state["max_output_bytes"]
-        cmd = list(spec["cmd"])
+        extra_args, arg_err = _build_arg_list(spec, arguments)
+        if arg_err is not None:
+            return 400, {"ok": False, "action": action_name, "error": arg_err}
+        cmd = list(spec["cmd"]) + extra_args
         cwd = spec.get("cwd") or None
         start = time.monotonic()
 
@@ -212,11 +287,7 @@ def make_handler(
                     {
                         "name": _mcp_tool_name(action_name),
                         "description": str(spec.get("description") or f"Run allowlisted action '{action_name}'"),
-                        "inputSchema": {
-                            "type": "object",
-                            "properties": {},
-                            "additionalProperties": False,
-                        },
+                        "inputSchema": _build_input_schema(spec),
                     }
                 )
             tools.extend(chat_session.CHAT_TOOLS)
@@ -253,7 +324,8 @@ def make_handler(
                 send_rpc_err(-32602, f"Unknown tool: {tool_name}")
                 return
             action_name = action_map[tool_name]
-            status_code, payload = _execute_action(action_name, handler_self._client_ip())
+            arguments = params.get("arguments") if isinstance(params.get("arguments"), dict) else {}
+            status_code, payload = _execute_action(action_name, handler_self._client_ip(), arguments)
             is_err = (status_code != 200) or (not payload.get("ok", False))
             send_rpc(
                 {
