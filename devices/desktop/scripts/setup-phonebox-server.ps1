@@ -4,6 +4,16 @@
 # This module also keeps the LAN firewall rule and the 8765-8766 port reservation that the
 # official installer does not set up. Phone pairing is not done here (-NoPhone).
 
+# Status lines go through silent-log (loaded by the setup entry point; load
+# it here when run alone, plain Write-Host fallback when it is missing)
+if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+    $silentLogPath = if ($PSScriptRoot) { Join-Path $PSScriptRoot '..\..\..\tools\silent-log\silent-log.ps1' }
+    if ($silentLogPath -and (Test-Path -LiteralPath $silentLogPath)) { . $silentLogPath }
+    if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+        function Write-LogConsole([string]$Module, [string]$Msg) { Write-Host $Msg }
+    }
+}
+
 $ErrorActionPreference = 'Stop'
 [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 
@@ -28,7 +38,7 @@ function Enable-Lan {
     $updated = [regex]::Replace($content, $pattern, '${prefix}true', 1)
     [IO.File]::WriteAllText($config, $updated, (New-Object Text.UTF8Encoding($false)))
     if (-not (Test-LanEnabled)) { throw 'PhoneBox lan.enabled could not be enabled' }
-    Write-Host 'PhoneBox LAN enabled in config.json'
+    Write-LogConsole 'setup-phonebox-server' 'PhoneBox LAN enabled in config.json'
 }
 
 
@@ -70,7 +80,7 @@ function Repair-Config {
     })
     [IO.File]::WriteAllText($config, $content, (New-Object Text.UTF8Encoding($false)))
     if (-not (Test-ConfigGuaranteed)) { throw 'PhoneBox config guarantee could not be applied' }
-    Write-Host 'PhoneBox config guaranteed: weather, ping, nous provider'
+    Write-LogConsole 'setup-phonebox-server' 'PhoneBox config guaranteed: weather, ping, nous provider'
 }
 
 
@@ -107,7 +117,7 @@ function Import-BackupConfig {
         [IO.File]::WriteAllText($config, $json, (New-Object Text.UTF8Encoding($false)))
     }
     if (-not (Test-BackupApplied)) { throw 'PhoneBox backup config could not be applied' }
-    Write-Host 'PhoneBox config applied from silent_sdk backup'
+    Write-LogConsole 'setup-phonebox-server' 'PhoneBox config applied from silent_sdk backup'
 }
 
 function Stop-Agent {
@@ -157,7 +167,7 @@ $configGuaranteed = Test-ConfigGuaranteed
 $backupApplied = Test-BackupApplied
 
 if ($installed -and $fw -and $reserved -and $lanEnabled -and $configGuaranteed -and $backupApplied) {
-    Write-Host "PhoneBox is already installed, skipped: $exe"
+    Write-LogConsole 'setup-phonebox-server' "PhoneBox is already installed, skipped: $exe"
     $global:SetupStepSkipped = $true
     return
 }
@@ -198,7 +208,7 @@ try {
         Unregister-ScheduledTask -TaskName $taskName -Confirm:$false -ErrorAction SilentlyContinue
     }
     if (-not (Test-Path $exe)) { throw "PhoneBox installer finished but $exe is missing. Log: $installLog" }
-    Write-Host "PhoneBox installed by the official installer. Log: $installLog"
+    Write-LogConsole 'setup-phonebox-server' "PhoneBox installed by the official installer. Log: $installLog"
 }
 
 $needsRestart = (-not (Test-LanEnabled)) -or (-not (Test-ConfigGuaranteed)) -or (-not (Test-BackupApplied)) -or (-not $reserved)
@@ -211,7 +221,7 @@ if (-not (Test-ConfigGuaranteed)) { Repair-Config }
 if (-not $fw) {
     New-NetFirewallRule -DisplayName $fwName -Direction Inbound -Action Allow -Protocol TCP `
         -LocalPort 8766 -RemoteAddress LocalSubnet -Profile Private, Public | Out-Null
-    Write-Host "Firewall rule added: $fwName (TCP 8766, LocalSubnet)"
+    Write-LogConsole 'setup-phonebox-server' "Firewall rule added: $fwName (TCP 8766, LocalSubnet)"
 }
 
 if (-not $reserved) {
@@ -219,10 +229,10 @@ if (-not $reserved) {
     if ($LASTEXITCODE -ne 0) {
         Write-Warning 'Could not reserve ports 8765-8766. PhoneBox can still start, but Windows may hand the ports to another program after a reboot.'
     } else {
-        Write-Host 'Ports 8765-8766 reserved.'
+        Write-LogConsole 'setup-phonebox-server' 'Ports 8765-8766 reserved.'
     }
 }
 
 if ($needsRestart) { Start-Agent }
 
-Write-Host 'PhoneBox setup done. Pair phones from the settings page: http://localhost:8765'
+Write-LogConsole 'setup-phonebox-server' 'PhoneBox setup done. Pair phones from the settings page: http://localhost:8765'

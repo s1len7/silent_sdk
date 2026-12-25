@@ -2,6 +2,16 @@
 # Full setup: install and autostart only, pairing is skipped.
 # Pair later with: setup-happy-cli.ps1 -PairOnly
 param([switch]$PairOnly)
+# Status lines go through silent-log (loaded by the setup entry point; load
+# it here when run alone, plain Write-Host fallback when it is missing)
+if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+    $silentLogPath = if ($PSScriptRoot) { Join-Path $PSScriptRoot '..\..\..\tools\silent-log\silent-log.ps1' }
+    if ($silentLogPath -and (Test-Path -LiteralPath $silentLogPath)) { . $silentLogPath }
+    if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+        function Write-LogConsole([string]$Module, [string]$Msg) { Write-Host $Msg }
+    }
+}
+
 $ErrorActionPreference = 'Stop'
 
 function Test-HappyPaired {
@@ -11,7 +21,7 @@ function Test-HappyPaired {
 
 if ($PairOnly) {
     if (Test-HappyPaired) {
-        Write-Host 'Happy CLI is already paired'
+        Write-LogConsole 'setup-happy-cli' 'Happy CLI is already paired'
         return
     }
     $repo = Resolve-Path (Join-Path $PSScriptRoot '..\..\..')
@@ -34,9 +44,9 @@ $existing = Get-Command happy -ErrorAction SilentlyContinue
 if (-not $existing) {
     npm install -g happy-coder --ignore-scripts=false
     if (-not (Get-Command happy -ErrorAction SilentlyContinue)) { throw 'happy command not found after install' }
-    Write-Host 'Happy CLI installed'
+    Write-LogConsole 'setup-happy-cli' 'Happy CLI installed'
 } else {
-    Write-Host 'Happy CLI is already installed'
+    Write-LogConsole 'setup-happy-cli' 'Happy CLI is already installed'
 }
 
 # Autostart daemon at logon with FreeLLMAPI environment
@@ -47,12 +57,12 @@ if (-not (Get-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue)) 
     $action = New-ScheduledTaskAction -Execute 'conhost.exe' -Argument "--headless powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$launcher`""
     $trigger = New-ScheduledTaskTrigger -AtLogOn
     Register-ScheduledTask -TaskName $taskName -Action $action -Trigger $trigger -Force | Out-Null
-    Write-Host 'Happy CLI autostart registered'
+    Write-LogConsole 'setup-happy-cli' 'Happy CLI autostart registered'
 }
 
 if (Test-HappyPaired) {
-    Write-Host 'Happy CLI pairing: already paired'
+    Write-LogConsole 'setup-happy-cli' 'Happy CLI pairing: already paired'
 } else {
-    Write-Host 'Happy CLI pairing: skipped in full setup. Run setup-happy-cli.ps1 -PairOnly to pair'
+    Write-LogConsole 'setup-happy-cli' 'Happy CLI pairing: skipped in full setup. Run setup-happy-cli.ps1 -PairOnly to pair'
     $global:SetupStepSkipped = $true
 }

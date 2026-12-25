@@ -4,6 +4,16 @@
 
 param([switch]$All)
 
+# Status lines go through silent-log (loaded by the setup entry point; load
+# it here when run alone, plain Write-Host fallback when it is missing)
+if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+    $silentLogPath = if ($PSScriptRoot) { Join-Path $PSScriptRoot '..\..\..\tools\silent-log\silent-log.ps1' }
+    if ($silentLogPath -and (Test-Path -LiteralPath $silentLogPath)) { . $silentLogPath }
+    if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+        function Write-LogConsole([string]$Module, [string]$Msg) { Write-Host $Msg }
+    }
+}
+
 $ErrorActionPreference = 'Stop'
 
 $changed = $false
@@ -36,12 +46,12 @@ foreach ($iconKey in @(Get-ChildItem 'HKCU:\Control Panel\NotifyIconSettings' -E
 }
 
 if (-not $changed) {
-    Write-Host 'Tray icons are already shown, skipped'
+    Write-LogConsole 'setup-tray-icons' 'Tray icons are already shown, skipped'
     $global:SetupStepSkipped = $true
     return
 }
 if ($All) {
-    Write-Host 'Tray icons shown: all'
+    Write-LogConsole 'setup-tray-icons' 'Tray icons shown: all'
 } else {
-    Write-Host 'Tray icons shown: Bluetooth, Safely Remove Hardware, NVIDIA Container'
+    Write-LogConsole 'setup-tray-icons' 'Tray icons shown: Bluetooth, Safely Remove Hardware, NVIDIA Container'
 }

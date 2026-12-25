@@ -7,6 +7,16 @@
 # the child exit code, so Task Scheduler restart-on-failure never fires
 # and the wrapper restarts ssh itself whenever it exits.
 
+# Status lines go through silent-log (loaded by the setup entry point; load
+# it here when run alone, plain Write-Host fallback when it is missing)
+if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+    $silentLogPath = if ($PSScriptRoot) { Join-Path $PSScriptRoot '..\..\..\tools\silent-log\silent-log.ps1' }
+    if ($silentLogPath -and (Test-Path -LiteralPath $silentLogPath)) { . $silentLogPath }
+    if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+        function Write-LogConsole([string]$Module, [string]$Msg) { Write-Host $Msg }
+    }
+}
+
 $ErrorActionPreference = 'Stop'
 
 $taskName = 'PhoneBox NAS Tunnel'
@@ -91,7 +101,7 @@ $task = Get-TunnelTask
 $running = ($task -and $task.State -eq 'Running')
 
 if ($taskCorrect -and $running -and (Test-TunnelListening) -and (Test-TunnelHttp)) {
-    Write-Host 'PhoneBox NAS tunnel is already running, skipped: http://localhost:8770'
+    Write-LogConsole 'setup-phonebox-nas-tunnel' 'PhoneBox NAS tunnel is already running, skipped: http://localhost:8770'
     $global:SetupStepSkipped = $true
     return
 }
@@ -123,14 +133,14 @@ if (-not $taskCorrect) {
         -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable
     Register-ScheduledTask -TaskName $taskName -Action $action -Trigger $trigger `
         -Principal $principal -Settings $settings -Force | Out-Null
-    Write-Host "Scheduled task registered: $taskName (at logon, wrapper reconnects ssh on exit)"
+    Write-LogConsole 'setup-phonebox-nas-tunnel' "Scheduled task registered: $taskName (at logon, wrapper reconnects ssh on exit)"
     if (-not (Test-TaskCorrect)) { throw "Scheduled task $taskName was registered but does not match the expected settings." }
 }
 
 $task = Get-TunnelTask
 if ($task.State -ne 'Running') {
     Start-ScheduledTask -TaskName $taskName
-    Write-Host "Scheduled task started: $taskName"
+    Write-LogConsole 'setup-phonebox-nas-tunnel' "Scheduled task started: $taskName"
 }
 
 if (-not (Wait-Tunnel)) {
@@ -138,4 +148,4 @@ if (-not (Wait-Tunnel)) {
     throw "PhoneBox NAS tunnel did not answer at http://localhost:8770 within 60 seconds. Task state: $state. Check that the NAS is reachable as silent_nas and its PhoneBox listens on 8770."
 }
 
-Write-Host 'PhoneBox NAS tunnel is up: http://localhost:8770'
+Write-LogConsole 'setup-phonebox-nas-tunnel' 'PhoneBox NAS tunnel is up: http://localhost:8770'

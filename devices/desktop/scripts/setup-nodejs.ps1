@@ -8,12 +8,22 @@
 # 사용자 범위로 설치한 장비를 관리자 세션으로 다시 실행해도 건너뜀.
 # 문서: https://nodejs.org/
 
+# Status lines go through silent-log (loaded by the setup entry point; load
+# it here when run alone, plain Write-Host fallback when it is missing)
+if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+    $silentLogPath = if ($PSScriptRoot) { Join-Path $PSScriptRoot '..\..\..\tools\silent-log\silent-log.ps1' }
+    if ($silentLogPath -and (Test-Path -LiteralPath $silentLogPath)) { . $silentLogPath }
+    if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+        function Write-LogConsole([string]$Module, [string]$Msg) { Write-Host $Msg }
+    }
+}
+
 $ErrorActionPreference = 'Stop'
 $heartbeatLib = Join-Path $PSScriptRoot '..\..\_shared\lib-heartbeat.ps1'
 if (Test-Path -LiteralPath $heartbeatLib) { . $heartbeatLib }
 $pathVerifyLib = Join-Path $PSScriptRoot '..\..\_shared\lib-path-verify.ps1'
 if (Test-Path -LiteralPath $pathVerifyLib) { . $pathVerifyLib }
-else { function Test-FreshCommandPath([string]$Command) { Write-Host "PATH verification skipped: $pathVerifyLib not found" } }
+else { function Test-FreshCommandPath([string]$Command) { Write-LogConsole 'setup-nodejs' "PATH verification skipped: $pathVerifyLib not found" } }
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
 # 설치 로그는 전체 셋업 로그 폴더에 남기고, 단독 실행이면 TEMP에 남김
@@ -83,7 +93,7 @@ function Add-PathEntry {
     } catch {
         throw "Could not add $Dir to the $Scope PATH: $($_.Exception.Message)"
     }
-    Write-Host "Added $Dir to the $Scope PATH (open a new terminal to use it)"
+    Write-LogConsole 'setup-nodejs' "Added $Dir to the $Scope PATH (open a new terminal to use it)"
     return $true
 }
 
@@ -130,11 +140,11 @@ foreach ($dir in $candidates) {
 if ($existingDir) {
     Add-SessionPath -Dir $existingDir
     if (-not (Repair-NodePath -Dir $existingDir)) {
-        Write-Host "Node.js $version is already installed, skipped: $existingDir"
+        Write-LogConsole 'setup-nodejs' "Node.js $version is already installed, skipped: $existingDir"
         $global:SetupStepSkipped = $true
         return
     }
-    Write-Host "Node.js $version is already installed; PATH repaired: $existingDir"
+    Write-LogConsole 'setup-nodejs' "Node.js $version is already installed; PATH repaired: $existingDir"
     return
 }
 
@@ -152,11 +162,11 @@ if (-not $release) { throw "no Node.js LTS release with $fileKind found" }
 
 if ($UserScope) {
     # 사용자 범위 zip 설치 (MSI 설치 프로그램은 관리자 권한이 필요함)
-    Write-Host "Node.js $($release.version): user-level zip install ($installDir)"
+    Write-LogConsole 'setup-nodejs' "Node.js $($release.version): user-level zip install ($installDir)"
     $url = "https://nodejs.org/dist/$($release.version)/node-$($release.version)-win-x64.zip"
     $zip = "$env:TEMP\node-$($release.version)-win-x64.zip"
     $extract = "$env:TEMP\node-extract"
-    Write-Host "Downloading $(Split-Path $zip -Leaf)"
+    Write-LogConsole 'setup-nodejs' "Downloading $(Split-Path $zip -Leaf)"
     & curl.exe -fL --progress-bar -o $zip $url
     if ($LASTEXITCODE -ne 0) { throw "Download failed: exit code $LASTEXITCODE" }
     Remove-Item $extract -Recurse -Force -ErrorAction SilentlyContinue
@@ -171,11 +181,11 @@ if ($UserScope) {
     # 시스템 전체 MSI 설치. 공식 배포 방식이라 winget을 거치지 않음
     $url = "https://nodejs.org/dist/$($release.version)/node-$($release.version)-x64.msi"
     $msi = "$env:TEMP\node-$($release.version)-x64.msi"
-    Write-Host "Downloading $(Split-Path $msi -Leaf) for machine-wide install ($installDir)"
+    Write-LogConsole 'setup-nodejs' "Downloading $(Split-Path $msi -Leaf) for machine-wide install ($installDir)"
     & curl.exe -fL --progress-bar -o $msi $url
     if ($LASTEXITCODE -ne 0) { throw "Download failed: exit code $LASTEXITCODE" }
     $installLog = Join-Path $logDir 'nodejs-install.log'
-    Write-Host "Installing Node.js $($release.version) silently with msiexec (log: $installLog)"
+    Write-LogConsole 'setup-nodejs' "Installing Node.js $($release.version) silently with msiexec (log: $installLog)"
     $p = Wait-ProcessWithHeartbeat -FilePath 'msiexec.exe' -ArgumentList "/i `"$msi`" /qn /norestart /l*v `"$installLog`"" -Label 'installing Node.js'
     # 3010: 설치는 됐고 재시작이 필요함. 재시작 없이 계속 진행함
     if ($p.ExitCode -eq 3010) {
@@ -195,4 +205,4 @@ foreach ($name in 'npm.cmd', 'npx.cmd') {
 $npmVersion = ((& "$installDir\npm.cmd" --version) -join '').Trim()
 if ($LASTEXITCODE -ne 0 -or -not $npmVersion) { throw 'npm --version failed after install' }
 [void](Repair-NodePath -Dir $installDir)
-Write-Host "Node.js $version setup done: $installDir (npm $npmVersion; open a new terminal to use node/npm)"
+Write-LogConsole 'setup-nodejs' "Node.js $version setup done: $installDir (npm $npmVersion; open a new terminal to use node/npm)"

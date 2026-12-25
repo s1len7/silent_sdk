@@ -4,6 +4,16 @@
 # Installs Tailscale from the official MSI when it is missing.
 # Docs: https://tailscale.com/kb/
 
+# Status lines go through silent-log (loaded by the setup entry point; load
+# it here when run alone, plain Write-Host fallback when it is missing)
+if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+    $silentLogPath = if ($PSScriptRoot) { Join-Path $PSScriptRoot '..\..\..\tools\silent-log\silent-log.ps1' }
+    if ($silentLogPath -and (Test-Path -LiteralPath $silentLogPath)) { . $silentLogPath }
+    if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+        function Write-LogConsole([string]$Module, [string]$Msg) { Write-Host $Msg }
+    }
+}
+
 $ErrorActionPreference = 'Stop'
 $heartbeatLib = Join-Path $PSScriptRoot '..\..\_shared\lib-heartbeat.ps1'
 if (Test-Path -LiteralPath $heartbeatLib) { . $heartbeatLib }
@@ -30,14 +40,14 @@ foreach ($p in $candidatePaths) { if (Test-Path $p) { $tailscaleExe = $p; break 
 # a partial install (exe without the service) the same way
 $tailscaleService = Get-Service -Name 'Tailscale' -ErrorAction SilentlyContinue
 if (-not $tailscaleExe -or -not $tailscaleService) {
-    Write-Host 'Tailscale is not installed. Installing the official MSI'
+    Write-LogConsole 'setup-tailscale' 'Tailscale is not installed. Installing the official MSI'
     $installLog = Join-Path $logDir 'tailscale-install.log'
     Remove-Item $installLog -Force -ErrorAction SilentlyContinue
     $msi = "$env:TEMP\tailscale-setup-latest-amd64.msi"
-    Write-Host "Downloading $(Split-Path $msi -Leaf)"
+    Write-LogConsole 'setup-tailscale' "Downloading $(Split-Path $msi -Leaf)"
     & curl.exe -fL --progress-bar -o $msi 'https://pkgs.tailscale.com/stable/tailscale-setup-latest-amd64.msi'
     if ($LASTEXITCODE -ne 0) { throw "Download failed: exit code $LASTEXITCODE" }
-    Write-Host 'Installing Tailscale (MSI, silent)'
+    Write-LogConsole 'setup-tailscale' 'Installing Tailscale (MSI, silent)'
     $proc = Wait-ProcessWithHeartbeat -FilePath 'msiexec.exe' -ArgumentList @('/i', "`"$msi`"", '/quiet', '/norestart', '/log', "`"$installLog`"") -Label 'installing Tailscale'
     if ($proc.ExitCode -ne 0 -and $proc.ExitCode -ne 3010) {
         throw "Tailscale MSI install failed: exit code $($proc.ExitCode) (log: $installLog)"
@@ -51,7 +61,7 @@ $statusRaw = & $tailscaleExe status --json 2>$null
 if ($LASTEXITCODE -eq 0) {
     $parsed = $statusRaw | ConvertFrom-Json -ErrorAction SilentlyContinue
     if ($parsed -and $parsed.BackendState -eq 'Running') {
-        Write-Host 'Tailscale is already connected, skipped'
+        Write-LogConsole 'setup-tailscale' 'Tailscale is already connected, skipped'
         $global:SetupStepSkipped = $true
         return
     }
@@ -59,7 +69,7 @@ if ($LASTEXITCODE -eq 0) {
 
 # Login requires an interactive terminal (the user may need to confirm in the Tailscale app)
 if ([Console]::IsInputRedirected -or [Console]::IsOutputRedirected) {
-    Write-Host 'Tailscale login requires an interactive terminal.'
+    Write-LogConsole 'setup-tailscale' 'Tailscale login requires an interactive terminal.'
     $global:SetupStepSkipped = $true
     return
 }
@@ -74,7 +84,7 @@ function Get-BwPath {
 }
 $bwPath = Get-BwPath
 if (-not $bwPath) {
-    Write-Host 'Bitwarden CLI is not installed. Run setup-bitwarden-cli.ps1 first.'
+    Write-LogConsole 'setup-tailscale' 'Bitwarden CLI is not installed. Run setup-bitwarden-cli.ps1 first.'
     $global:SetupStepSkipped = $true
     return
 }
@@ -88,7 +98,7 @@ function Get-LastLine([string]$Text) {
 # Read VAULTWARDEN_URL from .env (create it from the example on first run)
 if (-not (Test-Path $envFile)) {
     Copy-Item $envExample $envFile
-    Write-Host "Created $envFile. Replace the example VAULTWARDEN_URL, then run this step again."
+    Write-LogConsole 'setup-tailscale' "Created $envFile. Replace the example VAULTWARDEN_URL, then run this step again."
     $global:SetupStepSkipped = $true
     return
 }
@@ -100,12 +110,12 @@ foreach ($line in Get-Content $envFile) {
 }
 $serverUrl = $values['VAULTWARDEN_URL']
 if (-not $serverUrl) {
-    Write-Host "VAULTWARDEN_URL is empty in $envFile. Add the Vaultwarden URL and run this step again."
+    Write-LogConsole 'setup-tailscale' "VAULTWARDEN_URL is empty in $envFile. Add the Vaultwarden URL and run this step again."
     $global:SetupStepSkipped = $true
     return
 }
 if ($serverUrl -eq $placeholder) {
-    Write-Host "Replace the example VAULTWARDEN_URL in $envFile before connecting Tailscale."
+    Write-LogConsole 'setup-tailscale' "Replace the example VAULTWARDEN_URL in $envFile before connecting Tailscale."
     $global:SetupStepSkipped = $true
     return
 }
@@ -115,7 +125,7 @@ $serverUrl = $serverUrl.TrimEnd('/')
 # Configure the Bitwarden CLI server when needed
 $current = & $bwPath config server 2>$null
 if ((Get-LastLine $current) -ne $serverUrl) {
-    Write-Host 'Configuring the Bitwarden CLI server'
+    Write-LogConsole 'setup-tailscale' 'Configuring the Bitwarden CLI server'
     $null = & $bwPath config server $serverUrl 2>$null
     if ($LASTEXITCODE -ne 0) { throw "bw config server failed: exit code $LASTEXITCODE" }
     $current = & $bwPath config server 2>$null
@@ -133,7 +143,7 @@ if ($statusRaw -match '"status"\s*:\s*"([^"]+)"') { $bwState = $Matches[1] }
 if ($bwState -eq 'locked') {
     $password = Read-Host -AsSecureString 'Bitwarden master password'
     if (-not $password) {
-        Write-Host 'Bitwarden master password was not entered.'
+        Write-LogConsole 'setup-tailscale' 'Bitwarden master password was not entered.'
         $global:SetupStepSkipped = $true
         return
     }
@@ -146,12 +156,12 @@ if ($bwState -eq 'locked') {
         $env:BW_PASSWORD = ''
     }
     if ($LASTEXITCODE -ne 0 -or -not $bwSession) {
-        Write-Host 'Failed to unlock the Vaultwarden account.' -ForegroundColor Red
+        Write-LogConsole 'setup-tailscale' 'Failed to unlock the Vaultwarden account.'
         $global:SetupStepSkipped = $true
         return
     }
 } elseif ($bwState -eq 'unauthenticated') {
-    Write-Host 'Bitwarden is not authenticated. Run "bw login" first, then run this step again.'
+    Write-LogConsole 'setup-tailscale' 'Bitwarden is not authenticated. Run "bw login" first, then run this step again.'
     $global:SetupStepSkipped = $true
     return
 }
@@ -164,13 +174,13 @@ try {
     $env:BW_SESSION = ''
 }
 if ($LASTEXITCODE -ne 0 -or -not $authKey) {
-    Write-Host 'Could not read the Tailscale Auth Key item from Vaultwarden.' -ForegroundColor Red
+    Write-LogConsole 'setup-tailscale' 'Could not read the Tailscale Auth Key item from Vaultwarden.'
     $global:SetupStepSkipped = $true
     return
 }
 $authKey = $authKey.Trim()
 if (-not $authKey) {
-    Write-Host 'The Tailscale Auth Key item is empty in Vaultwarden.' -ForegroundColor Red
+    Write-LogConsole 'setup-tailscale' 'The Tailscale Auth Key item is empty in Vaultwarden.'
     $global:SetupStepSkipped = $true
     return
 }
@@ -186,19 +196,19 @@ try {
     $acl.AddAccessRule((New-Object System.Security.AccessControl.FileSystemAccessRule($user, 'Read,Write', 'Allow')))
     (Get-Item $authKeyFile).SetAccessControl($acl)
 
-    Write-Host 'Connecting Tailscale with the one-off key from Vaultwarden'
+    Write-LogConsole 'setup-tailscale' 'Connecting Tailscale with the one-off key from Vaultwarden'
     & $tailscaleExe "up" "--authkey=file:$authKeyFile" >$null 2>$null
     if ($LASTEXITCODE -ne 0) {
-        Write-Host 'Tailscale login failed. Check the Tailscale app and one-off key.' -ForegroundColor Red
+        Write-LogConsole 'setup-tailscale' 'Tailscale login failed. Check the Tailscale app and one-off key.'
         throw 'Tailscale login failed'
     }
     $statusRaw = & $tailscaleExe status --json 2>$null
     $parsed = $statusRaw | ConvertFrom-Json -ErrorAction SilentlyContinue
     if (-not $parsed -or $parsed.BackendState -ne 'Running') {
-        Write-Host 'Tailscale is not connected after login.' -ForegroundColor Red
+        Write-LogConsole 'setup-tailscale' 'Tailscale is not connected after login.'
         throw 'Tailscale is not connected after login'
     }
-    Write-Host 'Tailscale is connected. The temporary auth key file will be removed.'
+    Write-LogConsole 'setup-tailscale' 'Tailscale is connected. The temporary auth key file will be removed.'
 } finally {
     $authKey = ''
     if ($authKeyFile -and (Test-Path $authKeyFile)) { Remove-Item $authKeyFile -Force }

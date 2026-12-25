@@ -12,6 +12,16 @@
 # Docs: https://bitwarden.com/help/ssh-agent/
 #       https://bitwarden.com/help/configure-clients-selfhost/
 
+# Status lines go through silent-log (loaded by the setup entry point; load
+# it here when run alone, plain Write-Host fallback when it is missing)
+if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+    $silentLogPath = if ($PSScriptRoot) { Join-Path $PSScriptRoot '..\..\..\tools\silent-log\silent-log.ps1' }
+    if ($silentLogPath -and (Test-Path -LiteralPath $silentLogPath)) { . $silentLogPath }
+    if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+        function Write-LogConsole([string]$Module, [string]$Msg) { Write-Host $Msg }
+    }
+}
+
 $ErrorActionPreference = 'Stop'
 $heartbeatLib = Join-Path $PSScriptRoot '..\..\_shared\lib-heartbeat.ps1'
 if (Test-Path -LiteralPath $heartbeatLib) { . $heartbeatLib }
@@ -79,25 +89,25 @@ $server = Get-VaultwardenUrl
 $serverConfigured = $server.Url -and ((Get-ConfiguredServer) -eq $server.Url)
 
 if ($appExe -and $serviceDisabled -and $serverConfigured) {
-    Write-Host "Bitwarden desktop app is already installed, connected to Vaultwarden, and the OpenSSH agent service is disabled, skipped: $appExe"
+    Write-LogConsole 'setup-bitwarden' "Bitwarden desktop app is already installed, connected to Vaultwarden, and the OpenSSH agent service is disabled, skipped: $appExe"
     $global:SetupStepSkipped = $true
     return
 }
 
 $installedNow = $false
 if ($appExe) {
-    Write-Host "Bitwarden desktop app is already installed, skipped: $appExe"
+    Write-LogConsole 'setup-bitwarden' "Bitwarden desktop app is already installed, skipped: $appExe"
 } else {
     # Official web installer: a small exe that downloads the app package
     # during setup, so the machine needs internet while it runs.
     $installer = Join-Path $env:TEMP 'Bitwarden-Installer.exe'
     $downloadUrl = 'https://bitwarden.com/download/?app=desktop&platform=windows'
-    Write-Host 'Downloading the Bitwarden desktop installer'
+    Write-LogConsole 'setup-bitwarden' 'Downloading the Bitwarden desktop installer'
     & curl.exe -fL --progress-bar -o $installer $downloadUrl
     if ($LASTEXITCODE -ne 0) { throw "Downloading the Bitwarden installer failed: exit code $LASTEXITCODE" }
     # NSIS installer: /S is the silent switch, /currentuser keeps it per-user
     $installLog = Join-Path $logDir 'bitwarden-install.log'
-    Write-Host 'Installing the Bitwarden desktop app (per-user, silent)'
+    Write-LogConsole 'setup-bitwarden' 'Installing the Bitwarden desktop app (per-user, silent)'
     $proc = Wait-ProcessWithHeartbeat -FilePath $installer -ArgumentList @('/currentuser', '/S') -Label 'installing Bitwarden'
     "installer=$installer url=$downloadUrl exit_code=$($proc.ExitCode)" |
         Out-File -FilePath $installLog -Encoding utf8
@@ -109,10 +119,10 @@ if ($appExe) {
 }
 $version = (Get-Item $appExe).VersionInfo.FileVersion
 if (-not $version) { throw "Could not read the Bitwarden version from $appExe" }
-Write-Host "Bitwarden desktop app $version`: $appExe"
+Write-LogConsole 'setup-bitwarden' "Bitwarden desktop app $version`: $appExe"
 
 if (-not $serviceDisabled) {
-    Write-Host 'Disabling the Windows OpenSSH Authentication Agent service (Bitwarden serves the agent pipe)'
+    Write-LogConsole 'setup-bitwarden' 'Disabling the Windows OpenSSH Authentication Agent service (Bitwarden serves the agent pipe)'
     if ($agentService.Status -eq 'Running') { Stop-Service -Name 'ssh-agent' -Force }
     Set-Service -Name 'ssh-agent' -StartupType Disabled
     $agentService = Get-Service -Name 'ssh-agent'
@@ -129,13 +139,13 @@ if (-not $server.Url) {
     return
 }
 if ($serverConfigured) {
-    Write-Host 'Bitwarden desktop app is already connected to Vaultwarden'
+    Write-LogConsole 'setup-bitwarden' 'Bitwarden desktop app is already connected to Vaultwarden'
 } elseif (Get-Process -Name 'Bitwarden' -ErrorAction SilentlyContinue) {
-    Write-Host 'Bitwarden desktop app is running. Close it and run this step again to set the Vaultwarden server.'
+    Write-LogConsole 'setup-bitwarden' 'Bitwarden desktop app is running. Close it and run this step again to set the Vaultwarden server.'
     if (-not $installedNow) { $global:SetupStepSkipped = $true }
     return
 } else {
-    Write-Host 'Configuring the Bitwarden desktop app server'
+    Write-LogConsole 'setup-bitwarden' 'Configuring the Bitwarden desktop app server'
     New-Item -ItemType Directory -Force (Split-Path $dataFile) | Out-Null
     if (Test-Path $dataFile) {
         $data = Get-Content -LiteralPath $dataFile -Raw -Encoding UTF8 | ConvertFrom-Json
@@ -152,8 +162,8 @@ if ($serverConfigured) {
     if ((Get-ConfiguredServer) -ne $server.Url) {
         throw 'Bitwarden desktop app server configuration did not match VAULTWARDEN_URL'
     }
-    Write-Host 'Bitwarden desktop app is connected to Vaultwarden'
+    Write-LogConsole 'setup-bitwarden' 'Bitwarden desktop app is connected to Vaultwarden'
 }
 
-Write-Host "Bitwarden desktop app $version setup done"
+Write-LogConsole 'setup-bitwarden' "Bitwarden desktop app $version setup done"
 Write-Host 'On first run: log in, then turn on Settings > App settings > Enable SSH agent'

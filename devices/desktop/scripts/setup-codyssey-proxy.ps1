@@ -4,6 +4,16 @@
 # registers an auto-start entry, and points Claude Code (~/.claude/settings.json) at the proxy.
 # Claude Code must be installed (~/.claude exists) for the settings update; proxy still installs otherwise.
 
+# Status lines go through silent-log (loaded by the setup entry point; load
+# it here when run alone, plain Write-Host fallback when it is missing)
+if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+    $silentLogPath = if ($PSScriptRoot) { Join-Path $PSScriptRoot '..\..\..\tools\silent-log\silent-log.ps1' }
+    if ($silentLogPath -and (Test-Path -LiteralPath $silentLogPath)) { . $silentLogPath }
+    if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+        function Write-LogConsole([string]$Module, [string]$Msg) { Write-Host $Msg }
+    }
+}
+
 $ErrorActionPreference = 'Stop'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
@@ -29,7 +39,7 @@ if (-not $openaiKey) {
 # Python must be available (run setup-python.ps1 first)
 $python = Get-Command python -ErrorAction SilentlyContinue
 if (-not $python) {
-    Write-Host "python not found, skipped. Run setup-python first."
+    Write-LogConsole 'setup-codyssey-proxy' "python not found, skipped. Run setup-python first."
     $global:SetupStepSkipped = $true
     return
 }
@@ -110,9 +120,9 @@ if (Test-Path $claudeHome) {
     $envObj.Value | Add-Member -NotePropertyName ANTHROPIC_DEFAULT_HAIKU_MODEL -NotePropertyValue 'claude-haiku-4' -Force
     $envObj.Value | Add-Member -NotePropertyName ANTHROPIC_DEFAULT_OPUS_MODEL -NotePropertyValue 'claude-opus-4-8' -Force
     [IO.File]::WriteAllText($settingsPath, ($settings | ConvertTo-Json -Depth 20), (New-Object Text.UTF8Encoding($false)))
-    Write-Host "Claude Code settings updated to use the local proxy."
+    Write-LogConsole 'setup-codyssey-proxy' "Claude Code settings updated to use the local proxy."
 } else {
-    Write-Host "Claude Code not installed ($claudeHome not found); settings not updated. Run setup-claude-settings after installing Claude Code."
+    Write-LogConsole 'setup-codyssey-proxy' "Claude Code not installed ($claudeHome not found); settings not updated. Run setup-claude-settings after installing Claude Code."
 }
 
-Write-Host "Codyssey proxy installed and running on http://localhost:8082"
+Write-LogConsole 'setup-codyssey-proxy' "Codyssey proxy installed and running on http://localhost:8082"

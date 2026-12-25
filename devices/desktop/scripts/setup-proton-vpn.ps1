@@ -13,13 +13,23 @@
 # manual user step.
 param([switch]$ElevatedRetry)
 
+# Status lines go through silent-log (loaded by the setup entry point; load
+# it here when run alone, plain Write-Host fallback when it is missing)
+if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+    $silentLogPath = if ($PSScriptRoot) { Join-Path $PSScriptRoot '..\..\..\tools\silent-log\silent-log.ps1' }
+    if ($silentLogPath -and (Test-Path -LiteralPath $silentLogPath)) { . $silentLogPath }
+    if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+        function Write-LogConsole([string]$Module, [string]$Msg) { Write-Host $Msg }
+    }
+}
+
 $ErrorActionPreference = 'Stop'
 $heartbeatLib = Join-Path $PSScriptRoot '..\..\_shared\lib-heartbeat.ps1'
 if (Test-Path -LiteralPath $heartbeatLib) { . $heartbeatLib }
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
 function Skip-Step($reason) {
-    Write-Host "Proton VPN setup skipped: $reason"
+    Write-LogConsole 'setup-proton-vpn' "Proton VPN setup skipped: $reason"
     $global:SetupStepSkipped = $true
 }
 
@@ -45,7 +55,7 @@ function Remove-ProtonAutostart {
     $runKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
     $entry = Get-ItemProperty -Path $runKey -Name 'Proton VPN' -ErrorAction SilentlyContinue
     if (-not $entry) {
-        Write-Host 'Proton VPN autostart: no HKCU Run entry'
+        Write-LogConsole 'setup-proton-vpn' 'Proton VPN autostart: no HKCU Run entry'
         return $false
     }
     if (-not $PSCmdlet.ShouldProcess('HKCU Run entry Proton VPN', 'Remove')) {
@@ -54,18 +64,18 @@ function Remove-ProtonAutostart {
     Remove-ItemProperty -Path $runKey -Name 'Proton VPN'
     $left = Get-ItemProperty -Path $runKey -Name 'Proton VPN' -ErrorAction SilentlyContinue
     if ($left) { throw 'Proton VPN HKCU Run entry still present after removal' }
-    Write-Host 'Proton VPN autostart: removed HKCU Run entry'
+    Write-LogConsole 'setup-proton-vpn' 'Proton VPN autostart: removed HKCU Run entry'
     return $true
 }
 
 $app = Get-Installed '^Proton VPN'
 $service = Get-Service -Name 'ProtonVPN Service' -ErrorAction SilentlyContinue
-Write-Host "Proton VPN state: app '$($app.DisplayName) $($app.DisplayVersion)', service '$($service.Status)'"
+Write-LogConsole 'setup-proton-vpn' "Proton VPN state: app '$($app.DisplayName) $($app.DisplayVersion)', service '$($service.Status)'"
 $autostartRemoved = Remove-ProtonAutostart
 
 if ($app -and $service) {
     if ($autostartRemoved) {
-        Write-Host "Proton VPN $($app.DisplayVersion) is already installed; autostart removed"
+        Write-LogConsole 'setup-proton-vpn' "Proton VPN $($app.DisplayVersion) is already installed; autostart removed"
     } else {
         Skip-Step "Proton VPN $($app.DisplayVersion) is already installed"
     }
@@ -81,7 +91,7 @@ if (-not $isElevated) {
         Skip-Step "no admin rights for $($identity.Name); the VPN driver needs an administrator install"
         return
     }
-    Write-Host 'Proton VPN setup needs admin rights, relaunching elevated (UAC prompt)'
+    Write-LogConsole 'setup-proton-vpn' 'Proton VPN setup needs admin rights, relaunching elevated (UAC prompt)'
     try {
         $proc = Start-Process powershell -Verb RunAs -Wait -PassThru -ArgumentList @(
             '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$PSCommandPath`"", '-ElevatedRetry')
@@ -90,7 +100,7 @@ if (-not $isElevated) {
         return
     }
     if ($proc.ExitCode -ne 0) { throw "Elevated Proton VPN setup failed: exit code $($proc.ExitCode)" }
-    Write-Host 'Proton VPN setup done in the elevated window'
+    Write-LogConsole 'setup-proton-vpn' 'Proton VPN setup done in the elevated window'
     return
 }
 
@@ -103,7 +113,7 @@ $arch = switch ($env:PROCESSOR_ARCHITECTURE) {
     'ARM64' { 'arm64' }
     default { throw "Unsupported architecture: $env:PROCESSOR_ARCHITECTURE" }
 }
-Write-Host 'Reading the official release notes for the current Proton VPN version'
+Write-LogConsole 'setup-proton-vpn' 'Reading the official release notes for the current Proton VPN version'
 $page = Invoke-WebRequest -UseBasicParsing -Uri 'https://protonvpn.com/support/release-notes-windows' -TimeoutSec 60
 $match = [regex]::Match($page.Content,
     'Latest stable release.{0,2000}?Version\s*([0-9]+\.[0-9]+\.[0-9]+)', 'Singleline')
@@ -111,7 +121,7 @@ if (-not $match.Success) { throw 'No stable version found on the Proton VPN rele
 $version = $match.Groups[1].Value
 $exeUrl = "https://vpn.protondownload.com/download/ProtonVPN_v${version}_$arch.exe"
 $exe = Join-Path $env:TEMP (Split-Path $exeUrl -Leaf)
-Write-Host "Downloading $(Split-Path $exe -Leaf)"
+Write-LogConsole 'setup-proton-vpn' "Downloading $(Split-Path $exe -Leaf)"
 & curl.exe -fL --progress-bar -o $exe $exeUrl
 if ($LASTEXITCODE -ne 0) { throw "Download failed: exit code $LASTEXITCODE" }
 
@@ -119,9 +129,9 @@ $sig = Get-AuthenticodeSignature $exe
 if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notmatch 'Proton AG') {
     throw "Installer signature check failed: $($sig.Status) $($sig.SignerCertificate.Subject)"
 }
-Write-Host "Installer signature valid: $($sig.SignerCertificate.Subject)"
+Write-LogConsole 'setup-proton-vpn' "Installer signature valid: $($sig.SignerCertificate.Subject)"
 
-Write-Host 'Installing Proton VPN (silent; driver and service included, usually under 1 minute)'
+Write-LogConsole 'setup-proton-vpn' 'Installing Proton VPN (silent; driver and service included, usually under 1 minute)'
 $p = Wait-ProcessWithHeartbeat -FilePath $exe -ArgumentList @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/SP-') -Label 'installing Proton VPN'
 if ($p.ExitCode -ne 0) { throw "Proton VPN install failed: exit code $($p.ExitCode)" }
 Remove-Item $exe -Force -ErrorAction SilentlyContinue
@@ -131,5 +141,5 @@ $service = Get-Service -Name 'ProtonVPN Service' -ErrorAction SilentlyContinue
 if (-not $app) { throw 'Proton VPN not found in installed programs after install' }
 if (-not $service) { throw 'ProtonVPN Service not found after install; connecting will not work' }
 [void](Remove-ProtonAutostart)
-Write-Host "Proton VPN installed: $($app.DisplayName) $($app.DisplayVersion)"
+Write-LogConsole 'setup-proton-vpn' "Proton VPN installed: $($app.DisplayName) $($app.DisplayVersion)"
 Write-Host 'Next step (user): start Proton VPN, sign in, and connect'

@@ -8,6 +8,16 @@
 # Telemetry/data: no local opt-out switch was found, so nothing is changed
 # here. Account and data settings live inside the app.
 
+# Status lines go through silent-log (loaded by the setup entry point; load
+# it here when run alone, plain Write-Host fallback when it is missing)
+if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+    $silentLogPath = if ($PSScriptRoot) { Join-Path $PSScriptRoot '..\..\..\tools\silent-log\silent-log.ps1' }
+    if ($silentLogPath -and (Test-Path -LiteralPath $silentLogPath)) { . $silentLogPath }
+    if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+        function Write-LogConsole([string]$Module, [string]$Msg) { Write-Host $Msg }
+    }
+}
+
 $ErrorActionPreference = 'Stop'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
@@ -21,14 +31,14 @@ function Get-PicklePackage {
 
 $package = Get-PicklePackage
 if ($package) {
-    Write-Host "Pickle is already installed, skipped: $($package.PackageFullName)"
+    Write-LogConsole 'setup-pickle' "Pickle is already installed, skipped: $($package.PackageFullName)"
     $global:SetupStepSkipped = $true
     return
 }
 
 # Find the current Windows installer link on the official site. Only links
 # on downloads.pickle.com ending in .msix are accepted.
-Write-Host 'Finding the Pickle Windows installer on pickle.com'
+Write-LogConsole 'setup-pickle' 'Finding the Pickle Windows installer on pickle.com'
 $page = Invoke-WebRequest -UseBasicParsing -Uri 'https://pickle.com' -TimeoutSec 60
 $match = [regex]::Match($page.Content, 'https://downloads\.pickle\.com/[^"''\s<>]+\.msix')
 if (-not $match.Success) {
@@ -36,12 +46,12 @@ if (-not $match.Success) {
 }
 $downloadUrl = $match.Value
 $msix = Join-Path $env:TEMP (Split-Path $downloadUrl -Leaf)
-Write-Host "Downloading $downloadUrl"
+Write-LogConsole 'setup-pickle' "Downloading $downloadUrl"
 & curl.exe -fL --progress-bar -o $msix $downloadUrl
 if ($LASTEXITCODE -ne 0) { throw "Downloading Pickle failed: exit code $LASTEXITCODE" }
 
 $installLog = Join-Path $logDir 'pickle-install.log'
-Write-Host 'Installing Pickle (Add-AppxPackage)'
+Write-LogConsole 'setup-pickle' 'Installing Pickle (Add-AppxPackage)'
 try {
     Add-AppxPackage -Path $msix -ErrorAction Stop
     "installer=$msix url=$downloadUrl exit_code=0" | Out-File -FilePath $installLog -Encoding utf8
@@ -55,5 +65,5 @@ if (-not $package) { throw "Pickle package Pickle.Desktop not found after instal
 if ($package.Publisher -notmatch 'Pickle, Inc\.') {
     throw "Pickle publisher is not Pickle, Inc.: $($package.Publisher)"
 }
-Write-Host "Pickle setup done: $($package.PackageFullName)"
+Write-LogConsole 'setup-pickle' "Pickle setup done: $($package.PackageFullName)"
 Write-Host 'On first run: open Pickle from the Start menu and sign in'

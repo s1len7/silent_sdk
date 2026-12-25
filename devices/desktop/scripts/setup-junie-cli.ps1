@@ -10,10 +10,20 @@
 # collection for non-commercial licenses is a separate JetBrains account/IDE
 # setting (Settings > Data Sharing) with no CLI switch.
 
+# Status lines go through silent-log (loaded by the setup entry point; load
+# it here when run alone, plain Write-Host fallback when it is missing)
+if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+    $silentLogPath = if ($PSScriptRoot) { Join-Path $PSScriptRoot '..\..\..\tools\silent-log\silent-log.ps1' }
+    if ($silentLogPath -and (Test-Path -LiteralPath $silentLogPath)) { . $silentLogPath }
+    if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+        function Write-LogConsole([string]$Module, [string]$Msg) { Write-Host $Msg }
+    }
+}
+
 $ErrorActionPreference = 'Stop'
 $pathVerifyLib = Join-Path $PSScriptRoot '..\..\_shared\lib-path-verify.ps1'
 if (Test-Path -LiteralPath $pathVerifyLib) { . $pathVerifyLib }
-else { function Test-FreshCommandPath([string]$Command) { Write-Host "PATH verification skipped: $pathVerifyLib not found" } }
+else { function Test-FreshCommandPath([string]$Command) { Write-LogConsole 'setup-junie-cli' "PATH verification skipped: $pathVerifyLib not found" } }
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
 $logDir = if ($env:SILENT_SDK_LOG_DIR) { $env:SILENT_SDK_LOG_DIR } else { $env:TEMP }
@@ -40,7 +50,7 @@ function Add-JunieBinToUserPath {
         if ($userPath -and -not $userPath.EndsWith(';')) { $userPath = "$userPath;" }
         [Environment]::SetEnvironmentVariable('Path', "$userPath$junieBin", 'User')
         Test-FreshCommandPath 'junie'
-        Write-Host "Added $junieBin to the user PATH"
+        Write-LogConsole 'setup-junie-cli' "Added $junieBin to the user PATH"
     }
 }
 
@@ -59,7 +69,7 @@ $userPathHasBin = (([Environment]::GetEnvironmentVariable('Path', 'User') -split
 
 # Already installed and the user PATH has the folder
 if ($juniePath -and $userPathHasBin) {
-    Write-Host "Junie CLI is already installed, skipped: $juniePath"
+    Write-LogConsole 'setup-junie-cli' "Junie CLI is already installed, skipped: $juniePath"
     if (-not $telemetryChanged) { $global:SetupStepSkipped = $true }
     Test-FreshCommandPath 'junie'
     return
@@ -69,12 +79,12 @@ if ($juniePath -and $userPathHasBin) {
 if ($juniePath -and -not $userPathHasBin) {
     Add-JunieBinToUserPath
     $version = Test-JunieVersion $juniePath
-    Write-Host "Junie CLI setup done: $version ($juniePath)"
+    Write-LogConsole 'setup-junie-cli' "Junie CLI setup done: $version ($juniePath)"
     Write-Host "Run 'junie' in a new terminal"
     return
 }
 
-Write-Host 'Installing Junie CLI (official installer)'
+Write-LogConsole 'setup-junie-cli' 'Installing Junie CLI (official installer)'
 $installer = Join-Path $env:TEMP 'junie-install.ps1'
 Invoke-WebRequest 'https://junie.jetbrains.com/install.ps1' -OutFile $installer -UseBasicParsing
 $installLog = Join-Path $logDir 'junie-cli-install.log'
@@ -98,6 +108,6 @@ if (-not $juniePath) { throw "junie not found after install (expected in $junieB
 Add-JunieBinToUserPath
 $version = Test-JunieVersion $juniePath
 
-Write-Host "Junie CLI setup done: $version ($juniePath)"
+Write-LogConsole 'setup-junie-cli' "Junie CLI setup done: $version ($juniePath)"
 Write-Host "Sign in with a JetBrains Account on first use, then run 'junie' in a new terminal in a project folder"
 Write-Host 'Update: junie update'

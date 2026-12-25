@@ -4,6 +4,16 @@
 # The installer creates firewall allow rules for any remote address, so this module narrows
 # them to LocalSubnet plus the tailnet ranges. The lock-screen helper service stays off.
 
+# Status lines go through silent-log (loaded by the setup entry point; load
+# it here when run alone, plain Write-Host fallback when it is missing)
+if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+    $silentLogPath = if ($PSScriptRoot) { Join-Path $PSScriptRoot '..\..\..\tools\silent-log\silent-log.ps1' }
+    if ($silentLogPath -and (Test-Path -LiteralPath $silentLogPath)) { . $silentLogPath }
+    if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+        function Write-LogConsole([string]$Module, [string]$Msg) { Write-Host $Msg }
+    }
+}
+
 $ErrorActionPreference = 'Stop'
 [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 
@@ -38,7 +48,7 @@ $ready = $status -match 'Status:\s+Ready'
 $direct = $status -match 'Direct:\s+enabled'
 
 if ($installed -and $ready -and $direct -and (Test-FirewallScoped) -and (Test-Autostart)) {
-    Write-Host "TailRemote is already installed and ready, skipped: $exe"
+    Write-LogConsole 'setup-tailremote' "TailRemote is already installed and ready, skipped: $exe"
     $global:SetupStepSkipped = $true
     return
 }
@@ -51,7 +61,7 @@ if (-not $installed) {
     $sums = $release.assets | Where-Object { $_.name -eq 'SHA256SUMS.txt' } | Select-Object -First 1
     if (-not $asset -or -not $sums) { throw "TailRemote release $($release.tag_name) has no Windows installer or SHA256SUMS.txt." }
     $setupExe = Join-Path $env:TEMP $asset.name
-    Write-Host "Downloading $(Split-Path $setupExe -Leaf)"
+    Write-LogConsole 'setup-tailremote' "Downloading $(Split-Path $setupExe -Leaf)"
     & curl.exe -fL --progress-bar -o $setupExe $asset.browser_download_url
     if ($LASTEXITCODE -ne 0) { throw "Download failed: exit code $LASTEXITCODE" }
     $sumsContent = (Invoke-WebRequest $sums.browser_download_url -UseBasicParsing).Content
@@ -79,7 +89,7 @@ if (-not $installed) {
         throw "TailRemote installer failed with exit code $($proc.ExitCode). Log: $installLog"
     }
     if (-not (Test-Path $exe)) { throw "TailRemote installer finished but $exe is missing. Log: $installLog" }
-    Write-Host "TailRemote $($release.tag_name) installed. Log: $installLog"
+    Write-LogConsole 'setup-tailremote' "TailRemote $($release.tag_name) installed. Log: $installLog"
 }
 
 # Narrow the installer's any-address firewall rules to LAN plus tailnet.
@@ -92,11 +102,11 @@ foreach ($proto in 'TCP', 'UDP') {
             -Program $exe -RemoteAddress $fwScope -Profile Any | Out-Null
     }
 }
-Write-Host 'Firewall rules scoped to LocalSubnet and tailnet ranges.'
+Write-LogConsole 'setup-tailremote' 'Firewall rules scoped to LocalSubnet and tailnet ranges.'
 
 if (-not (Test-Autostart)) {
     Set-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -Name 'TailRemote' -Value "`"$exe`" --tray"
-    Write-Host 'Autostart registered in the user Run key.'
+    Write-LogConsole 'setup-tailremote' 'Autostart registered in the user Run key.'
 }
 
 # The host must run in the interactive session to capture the screen. An instance started
@@ -125,7 +135,7 @@ if (-not $hostProc) {
         Unregister-ScheduledTask -TaskName $taskName -Confirm:$false -ErrorAction SilentlyContinue
     }
     if ($status -notmatch 'Status:\s+Ready') { throw 'TailRemote host did not become Ready in the interactive session.' }
-    Write-Host 'TailRemote host started in the interactive session.'
+    Write-LogConsole 'setup-tailremote' 'TailRemote host started in the interactive session.'
 }
 
 $status = Get-HostStatus
@@ -137,4 +147,4 @@ if ($status -notmatch 'Direct:\s+enabled') {
 }
 
 $url = ([regex]::Match($status, 'URL:\s+(\S+)')).Groups[1].Value
-Write-Host "TailRemote setup done. Tailscale URL: $url (LAN share URL with passcode is in the TailRemote window.)"
+Write-LogConsole 'setup-tailremote' "TailRemote setup done. Tailscale URL: $url (LAN share URL with passcode is in the TailRemote window.)"

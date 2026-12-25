@@ -4,6 +4,16 @@
 # Docs: https://www.npmjs.com/package/vaaya-cli
 # Free LLM API (200k tokens/day, reset 00:00 IST / 03:30 KST, no training): https://vaaya.ai/free-llm-api
 
+# Status lines go through silent-log (loaded by the setup entry point; load
+# it here when run alone, plain Write-Host fallback when it is missing)
+if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+    $silentLogPath = if ($PSScriptRoot) { Join-Path $PSScriptRoot '..\..\..\tools\silent-log\silent-log.ps1' }
+    if ($silentLogPath -and (Test-Path -LiteralPath $silentLogPath)) { . $silentLogPath }
+    if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+        function Write-LogConsole([string]$Module, [string]$Msg) { Write-Host $Msg }
+    }
+}
+
 $ErrorActionPreference = 'Stop'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
@@ -26,7 +36,7 @@ function Get-VaayaPath {
 
 $vaayaPath = Get-VaayaPath
 if ($vaayaPath) {
-    Write-Host "Vaaya CLI is already installed, skipped: $vaayaPath"
+    Write-LogConsole 'setup-vaaya-cli' "Vaaya CLI is already installed, skipped: $vaayaPath"
     $global:SetupStepSkipped = $true
     return
 }
@@ -36,7 +46,7 @@ if (-not $npm) {
     throw 'npm not found. Run setup-nodejs.ps1 first to install Node.js'
 }
 
-Write-Host 'Installing the Vaaya CLI (npm vaaya-cli@latest)'
+Write-LogConsole 'setup-vaaya-cli' 'Installing the Vaaya CLI (npm vaaya-cli@latest)'
 $installLog = Join-Path $logDir 'vaaya-cli-install.log'
 $previous = $ErrorActionPreference
 $ErrorActionPreference = 'Continue'
@@ -53,6 +63,6 @@ $version = ((& $vaayaPath --version) -join '').Trim()
 if ($LASTEXITCODE -ne 0) { throw "vaaya --version failed: exit code $LASTEXITCODE" }
 if (-not $version) { throw 'vaaya --version returned no version. Reinstall vaaya-cli' }
 
-Write-Host "Vaaya CLI $version setup done: $vaayaPath"
+Write-LogConsole 'setup-vaaya-cli' "Vaaya CLI $version setup done: $vaayaPath"
 Write-Host "Update: npm i -g vaaya-cli@latest"
 Write-Host "First run: 'vaaya status' or set VAAYA_FREELLM_API_KEY (free key: https://vaaya.ai/free-llm-api/key)"

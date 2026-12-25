@@ -1,12 +1,22 @@
 ﻿# Setup the latest Cursor IDE (official per-user installer). Run as admin is not required.
 # Flow: read the newest Windows x64 user build from the download page -> silent Inno Setup install -> verify Cursor.exe
 
+# Status lines go through silent-log (loaded by the setup entry point; load
+# it here when run alone, plain Write-Host fallback when it is missing)
+if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+    $silentLogPath = if ($PSScriptRoot) { Join-Path $PSScriptRoot '..\..\..\tools\silent-log\silent-log.ps1' }
+    if ($silentLogPath -and (Test-Path -LiteralPath $silentLogPath)) { . $silentLogPath }
+    if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+        function Write-LogConsole([string]$Module, [string]$Msg) { Write-Host $Msg }
+    }
+}
+
 $ErrorActionPreference = 'Stop'
 $heartbeatLib = Join-Path $PSScriptRoot '..\..\_shared\lib-heartbeat.ps1'
 if (Test-Path -LiteralPath $heartbeatLib) { . $heartbeatLib }
 $pathVerifyLib = Join-Path $PSScriptRoot '..\..\_shared\lib-path-verify.ps1'
 if (Test-Path -LiteralPath $pathVerifyLib) { . $pathVerifyLib }
-else { function Test-FreshCommandPath([string]$Command) { Write-Host "PATH verification skipped: $pathVerifyLib not found" } }
+else { function Test-FreshCommandPath([string]$Command) { Write-LogConsole 'setup-cursor' "PATH verification skipped: $pathVerifyLib not found" } }
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
 # Installer log goes to the setup log folder (TEMP when run alone); Inno Setup writes it with /LOG
@@ -20,7 +30,7 @@ if (Test-Path $cursor) {
     $onPath = ([Environment]::GetEnvironmentVariable('Path', 'User') -split ';' |
         ForEach-Object { $_.Trim().TrimEnd('\') }) -contains $binDir.TrimEnd('\')
     if ($onPath -or -not (Test-Path $binDir)) {
-        Write-Host "Cursor is already installed, skipped: $cursor"
+        Write-LogConsole 'setup-cursor' "Cursor is already installed, skipped: $cursor"
         $global:SetupStepSkipped = $true
         return
     }
@@ -28,7 +38,7 @@ if (Test-Path $cursor) {
     if ($path -and -not $path.EndsWith(';')) { $path = "$path;" }
     [Environment]::SetEnvironmentVariable('Path', "$path$binDir", 'User')
     Test-FreshCommandPath 'cursor'
-    Write-Host "Cursor is installed; added $binDir to the User PATH (open a new terminal to use cursor)"
+    Write-LogConsole 'setup-cursor' "Cursor is installed; added $binDir to the User PATH (open a new terminal to use cursor)"
     return
 }
 
@@ -39,7 +49,7 @@ $version = ([regex]::Match($page.Content, 'win32-x64-user/cursor/([0-9.]+)')).Gr
 if (-not $version) { throw 'Could not find the Cursor download link on https://cursor.com/download' }
 $url = "https://api2.cursor.sh/updates/download/golden/win32-x64-user/cursor/$version"
 $exe = "$env:TEMP\CursorUserSetup-x64.exe"
-Write-Host "Downloading $(Split-Path $exe -Leaf)"
+Write-LogConsole 'setup-cursor' "Downloading $(Split-Path $exe -Leaf)"
 & curl.exe -fL --progress-bar -o $exe $url
 if ($LASTEXITCODE -ne 0) { throw "Download failed: exit code $LASTEXITCODE" }
 
@@ -47,4 +57,4 @@ if ($LASTEXITCODE -ne 0) { throw "Download failed: exit code $LASTEXITCODE" }
 $p = Wait-ProcessWithHeartbeat -FilePath $exe -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG=`"$logDir\cursor-install.log`"" -Label 'installing Cursor'
 if ($p.ExitCode -notin 0, 3010) { throw "Cursor installer failed: exit code $($p.ExitCode)" }
 if (-not (Test-Path $cursor)) { throw "Cursor.exe not found after install: $cursor" }
-Write-Host "Cursor $version setup done: $cursor"
+Write-LogConsole 'setup-cursor' "Cursor $version setup done: $cursor"

@@ -6,6 +6,16 @@
 # Telemetry: none (local stdio Docker container; no analytics/tracking flag).
 # Ads: none (official open-source server, no advertising).
 
+# Status lines go through silent-log (loaded by the setup entry point; load
+# it here when run alone, plain Write-Host fallback when it is missing)
+if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+    $silentLogPath = if ($PSScriptRoot) { Join-Path $PSScriptRoot '..\..\..\tools\silent-log\silent-log.ps1' }
+    if ($silentLogPath -and (Test-Path -LiteralPath $silentLogPath)) { . $silentLogPath }
+    if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+        function Write-LogConsole([string]$Module, [string]$Msg) { Write-Host $Msg }
+    }
+}
+
 $ErrorActionPreference = 'Stop'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
@@ -38,14 +48,14 @@ function Test-GithubMcpListed {
 function Register-GithubMcp {
     param([string]$Label, [string]$File, [string[]]$Arguments, [string]$ConfigPath)
     if (Test-GithubMcpListed $File $ConfigPath) {
-        Write-Host "$Label`: $serverName MCP is already registered"
+        Write-LogConsole 'setup-github-mcp' "$Label`: $serverName MCP is already registered"
         return
     }
     $code = Invoke-Logged $File $Arguments
     Assert-ExitCode $code "$Label mcp add"
     if (-not (Test-GithubMcpListed $File $ConfigPath)) { throw "$serverName was not listed after adding it" }
     $script:didWork = $true
-    Write-Host "$Label`: registered the $serverName MCP server"
+    Write-LogConsole 'setup-github-mcp' "$Label`: registered the $serverName MCP server"
 }
 
 $claude = Get-CommandPath 'claude'

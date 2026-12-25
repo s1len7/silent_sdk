@@ -6,6 +6,16 @@
 # PATH for new processes (claude.exe lives in ~/.local/bin, off PATH).
 # The canonical add-on target table is in devices/desktop/AGENTS.md.
 
+# Status lines go through silent-log (loaded by the setup entry point; load
+# it here when run alone, plain Write-Host fallback when it is missing)
+if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+    $silentLogPath = if ($PSScriptRoot) { Join-Path $PSScriptRoot '..\..\..\tools\silent-log\silent-log.ps1' }
+    if ($silentLogPath -and (Test-Path -LiteralPath $silentLogPath)) { . $silentLogPath }
+    if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+        function Write-LogConsole([string]$Module, [string]$Msg) { Write-Host $Msg }
+    }
+}
+
 $script:AgentKnownPaths = @{
     'claude'   = @("$HOME\.local\bin\claude.exe")
     'opencode' = @("$env:APPDATA\npm\opencode.cmd")
@@ -60,6 +70,6 @@ function Write-AgentSkipWarning {
         Write-Warning "$Label config exists ($homeDir) but the $Name command was not found, registration skipped"
         return $true
     }
-    Write-Host "$Label is not installed (no $Name command), registration skipped"
+    Write-LogConsole 'lib-agent-detect' "$Label is not installed (no $Name command), registration skipped"
     return $false
 }

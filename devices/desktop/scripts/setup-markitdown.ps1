@@ -9,10 +9,20 @@
 # Runtime, whose telemetry is on by default, so the ORT_DISABLE_TELEMETRY
 # user environment variable is set to 1 here and checked on reruns.
 
+# Status lines go through silent-log (loaded by the setup entry point; load
+# it here when run alone, plain Write-Host fallback when it is missing)
+if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+    $silentLogPath = if ($PSScriptRoot) { Join-Path $PSScriptRoot '..\..\..\tools\silent-log\silent-log.ps1' }
+    if ($silentLogPath -and (Test-Path -LiteralPath $silentLogPath)) { . $silentLogPath }
+    if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+        function Write-LogConsole([string]$Module, [string]$Msg) { Write-Host $Msg }
+    }
+}
+
 $ErrorActionPreference = 'Stop'
 $pathVerifyLib = Join-Path $PSScriptRoot '..\..\_shared\lib-path-verify.ps1'
 if (Test-Path -LiteralPath $pathVerifyLib) { . $pathVerifyLib }
-else { function Test-FreshCommandPath([string]$Command) { Write-Host "PATH verification skipped: $pathVerifyLib not found" } }
+else { function Test-FreshCommandPath([string]$Command) { Write-LogConsole 'setup-markitdown' "PATH verification skipped: $pathVerifyLib not found" } }
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
 $markitdownVersion = '0.1.10'
@@ -49,7 +59,7 @@ $pathChanged = $false
 if (($userPath -split ';') -notcontains $toolBin) {
     [Environment]::SetEnvironmentVariable('Path', "$toolBin;$userPath", 'User')
     Test-FreshCommandPath 'markitdown'
-    Write-Host "Added $toolBin to the user PATH (applies to new terminals)"
+    Write-LogConsole 'setup-markitdown' "Added $toolBin to the user PATH (applies to new terminals)"
     $pathChanged = $true
 }
 
@@ -65,7 +75,7 @@ $extrasOk = $extrasPresent -notcontains $false
 $markitdownPath = (Get-Command markitdown.exe -ErrorAction SilentlyContinue).Source
 $installedVersion = Get-MarkItDownVersion $markitdownPath
 if ($markitdownPath -and $installedVersion -eq $markitdownVersion -and $extrasOk -and -not $envChanged -and -not $pathChanged) {
-    Write-Host "MarkItDown $markitdownVersion is already installed, skipped: $markitdownPath"
+    Write-LogConsole 'setup-markitdown' "MarkItDown $markitdownVersion is already installed, skipped: $markitdownPath"
     $global:SetupStepSkipped = $true
     Test-FreshCommandPath 'markitdown'
     return
@@ -79,7 +89,7 @@ if (-not $markitdownPath -or $installedVersion -ne $markitdownVersion -or -not $
         # adds that folder to the user PATH (new terminals only; already
         # running programs keep the old PATH until they restart).
         # Docs: https://docs.astral.sh/uv/getting-started/installation/
-        Write-Host 'Installing uv (official standalone installer, ~/.local/bin)'
+        Write-LogConsole 'setup-markitdown' 'Installing uv (official standalone installer, ~/.local/bin)'
         $uvLog = Join-Path $logDir 'uv-install.log'
         $installer = Join-Path $env:TEMP 'uv-install.ps1'
         & curl.exe -fL --progress-bar -o $installer 'https://astral.sh/uv/install.ps1'
@@ -102,10 +112,10 @@ if (-not $markitdownPath -or $installedVersion -ne $markitdownVersion -or -not $
         if (($userPath -split ';') -notcontains $toolBin) {
             [Environment]::SetEnvironmentVariable('Path', "$toolBin;$userPath", 'User')
             Test-FreshCommandPath 'markitdown'
-            Write-Host "Added $toolBin to the user PATH (applies to new terminals)"
+            Write-LogConsole 'setup-markitdown' "Added $toolBin to the user PATH (applies to new terminals)"
         }
     }
-    Write-Host "Installing MarkItDown $markitdownVersion (uv tool, $markitdownPackage)"
+    Write-LogConsole 'setup-markitdown' "Installing MarkItDown $markitdownVersion (uv tool, $markitdownPackage)"
     $installLog = Join-Path $logDir 'markitdown-install.log'
     $code = Invoke-Logged $uv @('tool', 'install', '--force', $markitdownPackage) $installLog
     if ($code -ne 0) { throw "uv tool install $markitdownPackage failed: exit code $code (log: $installLog)" }
@@ -117,9 +127,9 @@ if (-not $markitdownPath -or $installedVersion -ne $markitdownVersion -or -not $
     }
 }
 
-Write-Host "MarkItDown $installedVersion setup done: $markitdownPath"
+Write-LogConsole 'setup-markitdown' "MarkItDown $installedVersion setup done: $markitdownPath"
 Write-Host 'Use: markitdown <document> -o <output.md>, then give the Markdown to the agent'
 Write-Host 'Note: scanned PDFs and image/graph-heavy documents still need the original checked'
 if ($envChanged) {
-    Write-Host 'ORT_DISABLE_TELEMETRY was set for new terminals; already running programs keep the old value until they restart'
+    Write-LogConsole 'setup-markitdown' 'ORT_DISABLE_TELEMETRY was set for new terminals; already running programs keep the old value until they restart'
 }

@@ -3,6 +3,16 @@
 # Autologon stores the password encrypted as an LSA secret, not as plain text in the registry.
 # Asks for the password; skips when there is no console to ask or when the password is left empty.
 
+# Status lines go through silent-log (loaded by the setup entry point; load
+# it here when run alone, plain Write-Host fallback when it is missing)
+if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+    $silentLogPath = if ($PSScriptRoot) { Join-Path $PSScriptRoot '..\..\..\tools\silent-log\silent-log.ps1' }
+    if ($silentLogPath -and (Test-Path -LiteralPath $silentLogPath)) { . $silentLogPath }
+    if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+        function Write-LogConsole([string]$Module, [string]$Msg) { Write-Host $Msg }
+    }
+}
+
 $ErrorActionPreference = 'Stop'
 
 $winlogon = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon'
@@ -20,7 +30,7 @@ $domain, $user = $account -split '\\', 2
 # Already enabled for this account
 $current = Get-ItemProperty $winlogon -ErrorAction SilentlyContinue
 if ($current.AutoAdminLogon -eq '1' -and $current.DefaultUserName -eq $user -and $current.DefaultDomainName -eq $domain) {
-    Write-Host "Autologon is already enabled for $account, skipped"
+    Write-LogConsole 'setup-autologon' "Autologon is already enabled for $account, skipped"
     $global:SetupStepSkipped = $true
     return
 }
@@ -35,7 +45,7 @@ if ($domain -ne $env:COMPUTERNAME -or -not $localUser -or $localUser.PrincipalSo
 
 # Empty-password account logs on without autologon; do not prompt on reruns
 if (-not $localUser.PasswordRequired) {
-    Write-Host "Account has no password, autologon skipped"
+    Write-LogConsole 'setup-autologon' "Account has no password, autologon skipped"
     $global:SetupStepSkipped = $true
     return
 }
@@ -61,13 +71,13 @@ for ($i = 1; $i -le 3; $i++) {
     finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($bstr) }
 
     if (-not $plain) {
-        Write-Host "No password entered, autologon skipped"
+        Write-LogConsole 'setup-autologon' "No password entered, autologon skipped"
         $context.Dispose()
         $global:SetupStepSkipped = $true
         return
     }
     if ($context.ValidateCredentials($user, $plain)) { $password = $plain; break }
-    Write-Host "Wrong password ($i/3)"
+    Write-LogConsole 'setup-autologon' "Wrong password ($i/3)"
 }
 $context.Dispose()
 if (-not $password) { throw "Wrong password 3 times, autologon not set" }
@@ -86,4 +96,4 @@ $result = Get-ItemProperty $winlogon
 if ($result.AutoAdminLogon -ne '1' -or $result.DefaultUserName -ne $user) {
     throw "Autologon was not enabled (AutoAdminLogon=$($result.AutoAdminLogon), DefaultUserName=$($result.DefaultUserName))"
 }
-Write-Host "Autologon enabled for $account (applies from the next boot; hold Shift at boot to bypass)"
+Write-LogConsole 'setup-autologon' "Autologon enabled for $account (applies from the next boot; hold Shift at boot to bypass)"

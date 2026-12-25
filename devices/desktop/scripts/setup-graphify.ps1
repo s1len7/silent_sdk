@@ -7,10 +7,20 @@
 # (~/.cache/graphify-queries.log) is turned off with the
 # GRAPHIFY_QUERY_LOG_DISABLE user environment variable.
 
+# Status lines go through silent-log (loaded by the setup entry point; load
+# it here when run alone, plain Write-Host fallback when it is missing)
+if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+    $silentLogPath = if ($PSScriptRoot) { Join-Path $PSScriptRoot '..\..\..\tools\silent-log\silent-log.ps1' }
+    if ($silentLogPath -and (Test-Path -LiteralPath $silentLogPath)) { . $silentLogPath }
+    if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+        function Write-LogConsole([string]$Module, [string]$Msg) { Write-Host $Msg }
+    }
+}
+
 $ErrorActionPreference = 'Stop'
 $pathVerifyLib = Join-Path $PSScriptRoot '..\..\_shared\lib-path-verify.ps1'
 if (Test-Path -LiteralPath $pathVerifyLib) { . $pathVerifyLib }
-else { function Test-FreshCommandPath([string]$Command) { Write-Host "PATH verification skipped: $pathVerifyLib not found" } }
+else { function Test-FreshCommandPath([string]$Command) { Write-LogConsole 'setup-graphify' "PATH verification skipped: $pathVerifyLib not found" } }
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
 $logDir = if ($env:SILENT_SDK_LOG_DIR) { $env:SILENT_SDK_LOG_DIR } else { $env:TEMP }
@@ -35,7 +45,7 @@ $toolBin = "$env:USERPROFILE\.local\bin"
 if (($userPath -split ';') -notcontains $toolBin) {
     [Environment]::SetEnvironmentVariable('Path', "$toolBin;$userPath", 'User')
     Test-FreshCommandPath 'graphify'
-    Write-Host "Added $toolBin to the user PATH (applies to new terminals; already running programs keep the old PATH until they restart)"
+    Write-LogConsole 'setup-graphify' "Added $toolBin to the user PATH (applies to new terminals; already running programs keep the old PATH until they restart)"
 }
 
 $graphifyPath = (Get-Command graphify.exe -ErrorAction SilentlyContinue).Source
@@ -47,7 +57,7 @@ if (-not $graphifyPath) {
         # adds that folder to the user PATH (new terminals only; already
         # running programs keep the old PATH until they restart).
         # Docs: https://docs.astral.sh/uv/getting-started/installation/
-        Write-Host 'Installing uv (official standalone installer, ~/.local/bin)'
+        Write-LogConsole 'setup-graphify' 'Installing uv (official standalone installer, ~/.local/bin)'
         $uvLog = Join-Path $logDir 'uv-install.log'
         $installer = Join-Path $env:TEMP 'uv-install.ps1'
         & curl.exe -fL --progress-bar -o $installer 'https://astral.sh/uv/install.ps1'
@@ -70,10 +80,10 @@ if (-not $graphifyPath) {
         if (($userPath -split ';') -notcontains $toolBin) {
             [Environment]::SetEnvironmentVariable('Path', "$toolBin;$userPath", 'User')
             Test-FreshCommandPath 'graphify'
-            Write-Host "Added $toolBin to the user PATH (applies to new terminals)"
+            Write-LogConsole 'setup-graphify' "Added $toolBin to the user PATH (applies to new terminals)"
         }
     }
-    Write-Host 'Installing graphify (uv tool, PyPI graphifyy)'
+    Write-LogConsole 'setup-graphify' 'Installing graphify (uv tool, PyPI graphifyy)'
     $installLog = Join-Path $logDir 'graphify-install.log'
     $code = Invoke-Logged $uv @('tool', 'install', '--force', 'graphifyy') $installLog
     if ($code -ne 0) { throw "uv tool install graphifyy failed: exit code $code (log: $installLog)" }
@@ -110,17 +120,17 @@ foreach ($platform in $platforms) {
         if ($platform.Exe -and (Test-Path $platform.Dir)) {
             Write-Warning "graphify: $($platform.Name) config exists ($($platform.Dir)) but the $($platform.Exe) command was not found, registration skipped"
         } else {
-            Write-Host "graphify: $($platform.Name) is not installed, registration skipped"
+            Write-LogConsole 'setup-graphify' "graphify: $($platform.Name) is not installed, registration skipped"
         }
         continue
     }
-    Write-Host "Registering the graphify skill: $($platform.Name)"
+    Write-LogConsole 'setup-graphify' "Registering the graphify skill: $($platform.Name)"
     $code = Invoke-Logged $graphifyPath @('install', '--platform', $platform.Name) $setupLog
     if ($code -ne 0) { throw "graphify install --platform $($platform.Name) failed: exit code $code (log: $setupLog)" }
     $registered += $platform.Name
 }
 if (-not $registered) { throw 'No agent executable found. Run the agent steps first' }
 
-Write-Host "$version setup done: $graphifyPath (skill: $($registered -join ', '))"
+Write-LogConsole 'setup-graphify' "$version setup done: $graphifyPath (skill: $($registered -join ', '))"
 Write-Host "Update: uv tool upgrade graphifyy, then rerun this step to refresh the skill"
 Write-Host "Use: graphify update <project folder>, then open graphify-out\graph.html"

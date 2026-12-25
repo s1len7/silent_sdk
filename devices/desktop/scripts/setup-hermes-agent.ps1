@@ -9,10 +9,20 @@
 # set here so the prompt never appears and nothing is collected or sent.
 # Without offer_version, Hermes treats an off answer as pre-fix and asks once more.
 
+# Status lines go through silent-log (loaded by the setup entry point; load
+# it here when run alone, plain Write-Host fallback when it is missing)
+if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+    $silentLogPath = if ($PSScriptRoot) { Join-Path $PSScriptRoot '..\..\..\tools\silent-log\silent-log.ps1' }
+    if ($silentLogPath -and (Test-Path -LiteralPath $silentLogPath)) { . $silentLogPath }
+    if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+        function Write-LogConsole([string]$Module, [string]$Msg) { Write-Host $Msg }
+    }
+}
+
 $ErrorActionPreference = 'Stop'
 $pathVerifyLib = Join-Path $PSScriptRoot '..\..\_shared\lib-path-verify.ps1'
 if (Test-Path -LiteralPath $pathVerifyLib) { . $pathVerifyLib }
-else { function Test-FreshCommandPath([string]$Command) { Write-Host "PATH verification skipped: $pathVerifyLib not found" } }
+else { function Test-FreshCommandPath([string]$Command) { Write-LogConsole 'setup-hermes-agent' "PATH verification skipped: $pathVerifyLib not found" } }
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
 $logDir = if ($env:SILENT_SDK_LOG_DIR) { $env:SILENT_SDK_LOG_DIR } else { $env:TEMP }
@@ -39,7 +49,7 @@ function Add-HermesBinToUserPath {
         if ($userPath -and -not $userPath.EndsWith(';')) { $userPath = "$userPath;" }
         [Environment]::SetEnvironmentVariable('Path', "$userPath$hermesBin", 'User')
         Test-FreshCommandPath 'hermes'
-        Write-Host "Added $hermesBin to the user PATH"
+        Write-LogConsole 'setup-hermes-agent' "Added $hermesBin to the user PATH"
     }
 }
 
@@ -54,7 +64,7 @@ function Grant-HermesUserAccess {
         if (-not $hasAccess) {
             & icacls $file.FullName /grant "$env:USERNAME`:F" /Q | Out-Null
             if ($LASTEXITCODE -ne 0) { throw "Failed to grant $env:USERNAME access to $($file.FullName). Rerun this step as admin" }
-            Write-Host "Granted $env:USERNAME access to $($file.FullName)"
+            Write-LogConsole 'setup-hermes-agent' "Granted $env:USERNAME access to $($file.FullName)"
             $changed = $true
         }
     }
@@ -93,7 +103,7 @@ function Set-HermesTelemetryOff([string]$hermesPath) {
     # check reads it from the raw config; without it the prompt reappears once
     & $hermesPath config set telemetry.shared_metrics.offer_version 2 --force | Out-Null
     if ($LASTEXITCODE -ne 0) { throw "hermes config set telemetry.shared_metrics.offer_version 2 failed: exit code $LASTEXITCODE" }
-    Write-Host 'Telemetry off: Hermes shared metrics disabled (telemetry.shared_metrics.enabled/send = false, offer_version = 2)'
+    Write-LogConsole 'setup-hermes-agent' 'Telemetry off: Hermes shared metrics disabled (telemetry.shared_metrics.enabled/send = false, offer_version = 2)'
     return $true
 }
 
@@ -115,7 +125,7 @@ function Sync-HermesFreeModel([string]$hermesPath) {
         if ($LASTEXITCODE -eq 0) { break }
     }
     if ($LASTEXITCODE -ne 0) { throw "hermes config set model.default failed: exit code $LASTEXITCODE" }
-    Write-Host "Free model set: model.default = $candidate"
+    Write-LogConsole 'setup-hermes-agent' "Free model set: model.default = $candidate"
     return $true
 }
 function Test-HermesVersion([string]$hermesPath) {
@@ -133,7 +143,7 @@ $accessChanged = if ($hermesPath) { Grant-HermesUserAccess } else { $false }
 
 # Already installed, the user PATH has the folder and the user can run it
 if ($hermesPath -and $userPathHasBin -and -not $accessChanged) {
-    Write-Host "Hermes Agent is already installed, skipped: $hermesPath"
+    Write-LogConsole 'setup-hermes-agent' "Hermes Agent is already installed, skipped: $hermesPath"
     $rulesChanged = Invoke-AgentRules 'Hermes Agent'
     if (-not $telemetryChanged -and -not $modelChanged -and -not $rulesChanged) { $global:SetupStepSkipped = $true }
     Test-FreshCommandPath 'hermes'
@@ -144,13 +154,13 @@ if ($hermesPath -and $userPathHasBin -and -not $accessChanged) {
 if ($hermesPath -and (-not $userPathHasBin -or $accessChanged)) {
     Add-HermesBinToUserPath
     $version = Test-HermesVersion $hermesPath
-    Write-Host "Hermes Agent setup done: $version ($hermesPath)"
+    Write-LogConsole 'setup-hermes-agent' "Hermes Agent setup done: $version ($hermesPath)"
     Write-Host "Run 'hermes' in a new terminal"
     [void](Invoke-AgentRules 'Hermes Agent')
     return
 }
 
-Write-Host 'Installing Hermes Agent (official installer, non-interactive)'
+Write-LogConsole 'setup-hermes-agent' 'Installing Hermes Agent (official installer, non-interactive)'
 $installer = Join-Path $env:TEMP 'hermes-install.ps1'
 Invoke-WebRequest 'https://hermesagent.com/install.ps1' -OutFile $installer -UseBasicParsing
 $installLog = Join-Path $logDir 'hermes-agent-install.log'
@@ -174,7 +184,7 @@ Add-HermesBinToUserPath
 [void](Set-HermesTelemetryOff $hermesPath)
 $version = Test-HermesVersion $hermesPath
 
-Write-Host "Hermes Agent setup done: $version ($hermesPath)"
+Write-LogConsole 'setup-hermes-agent' "Hermes Agent setup done: $version ($hermesPath)"
 Write-Host "Run 'hermes setup' once to connect a model, then 'hermes' in a new terminal in a project folder"
 Write-Host 'Update: hermes update'
 [void](Invoke-AgentRules 'Hermes Agent')

@@ -13,6 +13,16 @@
 # __CLAUDE_GUARD_COMMAND__ placeholder in the source is replaced with the
 # installed path. Other user hooks are kept.
 
+# Status lines go through silent-log (loaded by the setup entry point; load
+# it here when run alone, plain Write-Host fallback when it is missing)
+if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+    $silentLogPath = if ($PSScriptRoot) { Join-Path $PSScriptRoot '..\..\..\tools\silent-log\silent-log.ps1' }
+    if ($silentLogPath -and (Test-Path -LiteralPath $silentLogPath)) { . $silentLogPath }
+    if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+        function Write-LogConsole([string]$Module, [string]$Msg) { Write-Host $Msg }
+    }
+}
+
 $ErrorActionPreference = 'Stop'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
@@ -33,14 +43,14 @@ $claudeItems = if (Test-Path $claudeHome) { @(Get-ChildItem $claudeHome -Force) 
 if (-not $claudeItems) {
     New-Item -ItemType Directory -Force $claudeHome | Out-Null
     [IO.File]::WriteAllText((Join-Path $claudeHome 'CLAUDE.md'), "@$repoClaudeMd`n", (New-Object Text.UTF8Encoding($false)))
-    Write-Host "Claude Code: created $claudeHome\CLAUDE.md importing $repoClaudeMd"
+    Write-LogConsole 'setup-claude-settings' "Claude Code: created $claudeHome\CLAUDE.md importing $repoClaudeMd"
     $template = Join-Path ($repoPath -replace '/','\') '.claude\settings.template.json'
     if (Test-Path $template) { Copy-Item $template (Join-Path $claudeHome 'settings.json') -Force }
 } else {
     Write-Host "Claude Code: global settings already exist in $claudeHome. Choose which settings to import into silent_sdk/.claude/."
     $zipPath = Join-Path $env:TEMP ("claude-home-" + (Get-Date -Format 'yyyyMMdd-HHmmss') + '.zip')
     Compress-Archive -Path (Join-Path $claudeHome '*') -DestinationPath $zipPath -Force
-    Write-Host "Claude Code: zipped current global settings to $zipPath for silent-inbox"
+    Write-LogConsole 'setup-claude-settings' "Claude Code: zipped current global settings to $zipPath for silent-inbox"
     $sendLog = Join-Path $PSScriptRoot '..\..\generic-windows\scripts\send-setup-log.ps1'
     if (Test-Path $sendLog) { & $sendLog -BundlePath $zipPath }
 }
@@ -61,7 +71,7 @@ if (-not (Test-Path $guardPath) -or
     (Get-FileHash $guardSource).Hash -ne (Get-FileHash $guardPath).Hash) {
     New-Item -ItemType Directory -Force $guardDir | Out-Null
     Copy-Item $guardSource $guardPath -Force
-    Write-Host "Claude Code: installed guard hook $guardPath"
+    Write-LogConsole 'setup-claude-settings' "Claude Code: installed guard hook $guardPath"
     $guardChanged = $true
 }
 $python = (Get-Command py.exe -ErrorAction SilentlyContinue).Source
@@ -179,7 +189,7 @@ $directories = if ($permissions -and $permissions.Value.PSObject.Properties['add
 $needsDirectory = -not ($directories | Where-Object { $_.Replace('\', '/').TrimEnd('/') -eq $repoPath })
 
 if (-not $pending -and -not $needsDirectory -and -not $guardChanged) {
-    Write-Host "Claude Code settings are already set, skipped: $(@($source.PSObject.Properties.Name) -join ', '), additionalDirectories"
+    Write-LogConsole 'setup-claude-settings' "Claude Code settings are already set, skipped: $(@($source.PSObject.Properties.Name) -join ', '), additionalDirectories"
     if (-not (Invoke-AgentRules 'Claude Code')) { $global:SetupStepSkipped = $true }
     return
 }
@@ -199,19 +209,19 @@ foreach ($name in $pending) {
         elseif ($name -eq 'hooks') { $mergedHooks }
         else { $source.$name }
     $settings | Add-Member -NotePropertyName $name -NotePropertyValue $value -Force
-    Write-Host "Claude Code: set $name"
+    Write-LogConsole 'setup-claude-settings' "Claude Code: set $name"
 }
 if ($needsDirectory) {
     if (-not $permissions) {
         $settings | Add-Member -NotePropertyName permissions -NotePropertyValue ([pscustomobject]@{})
     }
     $settings.permissions | Add-Member -NotePropertyName additionalDirectories -NotePropertyValue (@($directories) + $repoPath) -Force
-    Write-Host "Claude Code: added $repoPath to permissions.additionalDirectories"
+    Write-LogConsole 'setup-claude-settings' "Claude Code: added $repoPath to permissions.additionalDirectories"
 }
 
 # UTF-8 without BOM; Claude Code reformats the file when it saves its own settings
 [IO.File]::WriteAllText($settingsPath, ($settings | ConvertTo-Json -Depth 20), (New-Object Text.UTF8Encoding($false)))
-Write-Host "Claude Code settings updated: $settingsPath"
+Write-LogConsole 'setup-claude-settings' "Claude Code settings updated: $settingsPath"
 [void](Invoke-AgentRules 'Claude Code')
 
 # FreeLLMAPI connection: URL from .env, token from Vaultwarden, into ~/.claude/settings.json
@@ -235,4 +245,4 @@ if (-not $homeObj.PSObject.Properties['env']) { $homeObj | Add-Member -NotePrope
 $homeObj.env | Add-Member -NotePropertyName ANTHROPIC_BASE_URL -NotePropertyValue $baseUrl -Force
 $homeObj.env | Add-Member -NotePropertyName ANTHROPIC_AUTH_TOKEN -NotePropertyValue $token -Force
 [IO.File]::WriteAllText($settingsPath, ($homeObj | ConvertTo-Json -Depth 20), (New-Object Text.UTF8Encoding($false)))
-Write-Host "Claude Code: FreeLLMAPI connected in $settingsPath"
+Write-LogConsole 'setup-claude-settings' "Claude Code: FreeLLMAPI connected in $settingsPath"

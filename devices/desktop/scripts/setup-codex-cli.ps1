@@ -5,8 +5,19 @@
 # Docs: https://github.com/openai/codex
 # Telemetry: usage analytics is on by default; [analytics] enabled = false in
 # ~/.codex/config.toml turns it off (official opt-out).
-# Telemetry: usage analytics is on by default; [analytics] enabled = false in
-# ~/.codex/config.toml turns it off (official opt-out).
+# Defaults: approval_policy = "on-request" and sandbox_mode = "workspace-write"
+# (top-level keys), [windows] sandbox = "elevated". Model stays on the Codex
+# default. Existing different values are overwritten; reruns skip when all match.
+
+# Status lines go through silent-log (loaded by the setup entry point; load
+# it here when run alone, plain Write-Host fallback when it is missing)
+if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+    $silentLogPath = if ($PSScriptRoot) { Join-Path $PSScriptRoot '..\..\..\tools\silent-log\silent-log.ps1' }
+    if ($silentLogPath -and (Test-Path -LiteralPath $silentLogPath)) { . $silentLogPath }
+    if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+        function Write-LogConsole([string]$Module, [string]$Msg) { Write-Host $Msg }
+    }
+}
 
 $ErrorActionPreference = 'Stop'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
@@ -31,13 +42,50 @@ function Get-CodexPath {
     return $null
 }
 
+
+# Set a top-level (section-less) key in config.toml, before the first [section].
+function Set-CodexTopLevelValue {
+    param([string]$Path, [string]$Key, [string]$Value)
+    $lines = @()
+    if (Test-Path $Path) { $lines = @([IO.File]::ReadAllLines($Path)) }
+    $newLine = "$Key = $Value"
+    $keyIndex = -1
+    $firstSection = $lines.Count
+    for ($i = 0; $i -lt $lines.Count; $i++) {
+        if ($lines[$i] -match '^\s*\[') { $firstSection = $i; break }
+        if ($lines[$i] -match "^\s*$Key\s*=") { $keyIndex = $i }
+    }
+    if ($keyIndex -ge 0 -and $lines[$keyIndex].Trim() -eq $newLine) { return $false }
+    if ($keyIndex -ge 0) {
+        $lines[$keyIndex] = $newLine
+    } elseif ($firstSection -eq 0) {
+        $lines = @($newLine) + $lines
+    } else {
+        $lines = @($lines[0..($firstSection - 1)]) + $newLine + @($lines[$firstSection..($lines.Count - 1)])
+    }
+    New-Item -ItemType Directory -Force (Split-Path $Path) | Out-Null
+    [IO.File]::WriteAllText($Path, (($lines -join "`n") + "`n"), (New-Object Text.UTF8Encoding($false)))
+    Write-LogConsole 'setup-codex-cli' "Codex default set: $newLine in $Path"
+    return $true
+}
+
+function Set-CodexDefaults {
+    $config = Join-Path $HOME '.codex\config.toml'
+    $changed = $false
+    if (Set-CodexTopLevelValue $config 'approval_policy' '"on-request"') { $changed = $true }
+    if (Set-CodexTopLevelValue $config 'sandbox_mode' '"workspace-write"') { $changed = $true }
+    if (Set-TomlConfigValue $config 'windows' 'sandbox' '"elevated"') { $changed = $true }
+    return $changed
+}
+
 $telemetryChanged = Set-TomlConfigValue (Join-Path $HOME '.codex\config.toml') 'analytics' 'enabled' 'false'
+$defaultsChanged = Set-CodexDefaults
 
 $codexPath = Get-CodexPath
 if ($codexPath) {
-    Write-Host "Codex CLI is already installed, skipped: $codexPath"
+    Write-LogConsole 'setup-codex-cli' "Codex CLI is already installed, skipped: $codexPath"
     $rulesChanged = Invoke-AgentRules 'Codex'
-    if (-not $telemetryChanged -and -not $rulesChanged) { $global:SetupStepSkipped = $true }
+    if (-not $telemetryChanged -and -not $defaultsChanged -and -not $rulesChanged) { $global:SetupStepSkipped = $true }
     return
 }
 
@@ -46,7 +94,7 @@ if (-not $npm) {
     throw 'npm not found. Run setup-nodejs.ps1 first to install Node.js'
 }
 
-Write-Host 'Installing the Codex CLI (npm @openai/codex)'
+Write-LogConsole 'setup-codex-cli' 'Installing the Codex CLI (npm @openai/codex)'
 $installLog = Join-Path $logDir 'codex-cli-install.log'
 $previous = $ErrorActionPreference
 $ErrorActionPreference = 'Continue'
@@ -63,7 +111,7 @@ $version = ((& $codexPath --version) -join '').Trim()
 if ($LASTEXITCODE -ne 0) { throw "codex --version failed: exit code $LASTEXITCODE" }
 if (-not $version) { throw 'codex --version returned no version. Reinstall @openai/codex' }
 
-Write-Host "Codex CLI $version setup done: $codexPath"
+Write-LogConsole 'setup-codex-cli' "Codex CLI $version setup done: $codexPath"
 Write-Host "Update: npm i -g @openai/codex@latest"
 Write-Host "Run 'codex' in a new terminal (sign in with your OpenAI account on first run)"
 [void](Invoke-AgentRules 'Codex')

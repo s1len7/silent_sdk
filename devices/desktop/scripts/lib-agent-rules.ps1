@@ -15,6 +15,16 @@
 # (default %LOCALAPPDATA%\hermes) on every run.
 
 # Repo root AGENTS.md (this file is in <repo>\devices\desktop\scripts), forward slashes so every agent reads it as a path
+# Status lines go through silent-log (loaded by the setup entry point; load
+# it here when run alone, plain Write-Host fallback when it is missing)
+if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+    $silentLogPath = if ($PSScriptRoot) { Join-Path $PSScriptRoot '..\..\..\tools\silent-log\silent-log.ps1' }
+    if ($silentLogPath -and (Test-Path -LiteralPath $silentLogPath)) { . $silentLogPath }
+    if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+        function Write-LogConsole([string]$Module, [string]$Msg) { Write-Host $Msg }
+    }
+}
+
 $script:AgentRulesPath = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..\AGENTS.md')).Path.Replace('\', '/')
 $script:AgentRulesAgentsDir = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..\..\.agents'))
 $script:AgentRulesSkillsSource = [IO.Path]::GetFullPath((Join-Path $script:AgentRulesAgentsDir 'skills'))
@@ -182,7 +192,7 @@ function Update-AgentRulesClaudeRepoLink {
         }
         New-Item -ItemType Directory -Force -Path $script:AgentRulesClaudeDir | Out-Null
         New-Item -ItemType Junction -Path $linkPath -Target $sourceDir | Out-Null
-        Write-Host "Claude Code: linked $linkPath to $sourceDir"
+        Write-LogConsole 'lib-agent-rules' "Claude Code: linked $linkPath to $sourceDir"
         $changed = $true
     }
     $changed
@@ -195,7 +205,7 @@ function Invoke-AgentRules([string]$Name) {
     $agent = $script:AgentRulesTable[$Name]
     if (-not $agent) { throw "lib-agent-rules.ps1: unknown agent '$Name' (add it to the agent table in lib-agent-rules.ps1)" }
     if (-not (Test-Path $agent.Home)) {
-        Write-Host "$Name is not installed ($($agent.Home) not found), skipped. Run this step again after installing it."
+        Write-LogConsole 'lib-agent-rules' "$Name is not installed ($($agent.Home) not found), skipped. Run this step again after installing it."
         return $false
     }
     if ($Name -eq 'OpenClaw') { $agent.File = Join-Path (Get-AgentRulesOpenClawWorkspace) 'AGENTS.md' }
@@ -213,11 +223,11 @@ function Invoke-AgentRules([string]$Name) {
     if ($start -ge 0 -and $end -gt $start) {
         $oldBlock = $existing.Substring($start, $end + $script:AgentRulesEnd.Length - $start)
         if ($oldBlock -ceq $block) {
-            Write-Host "$Name`: $($agent.File) already refers to the rules"
+            Write-LogConsole 'lib-agent-rules' "$Name`: $($agent.File) already refers to the rules"
         } else {
             $newText = $existing.Substring(0, $start) + $block + $existing.Substring($end + $script:AgentRulesEnd.Length)
             [IO.File]::WriteAllText($agent.File, $newText, $utf8NoBom)
-            Write-Host "$Name`: updated the rules block in $($agent.File)"
+            Write-LogConsole 'lib-agent-rules' "$Name`: updated the rules block in $($agent.File)"
             $changed = $true
         }
     } else {
@@ -225,7 +235,7 @@ function Invoke-AgentRules([string]$Name) {
         # Keep the existing content and add the block at the end, separated by a blank line
         $separator = if (-not $existing) { '' } elseif ($existing.EndsWith("`n")) { "`n" } else { "`n`n" }
         [IO.File]::WriteAllText($agent.File, $existing + $separator + $block + "`n", $utf8NoBom)
-        Write-Host "$Name`: added the rules reference to $($agent.File)"
+        Write-LogConsole 'lib-agent-rules' "$Name`: added the rules reference to $($agent.File)"
         $changed = $true
     }
 
@@ -236,7 +246,7 @@ function Invoke-AgentRules([string]$Name) {
         $instructions = @(@($config.instructions) | Where-Object { $_ }) + $script:AgentRulesPath
         $config | Add-Member -NotePropertyName instructions -NotePropertyValue $instructions -Force
         [IO.File]::WriteAllText($agent.Config, ($config | ConvertTo-Json -Depth 20), $utf8NoBom)
-        Write-Host "$Name`: added the rules to the instructions in $($agent.Config)"
+        Write-LogConsole 'lib-agent-rules' "$Name`: added the rules to the instructions in $($agent.Config)"
         $changed = $true
     }
 
@@ -257,20 +267,20 @@ function Invoke-AgentRules([string]$Name) {
         }
         [IO.File]::WriteAllText((Join-Path $target $script:AgentRulesMarker),
             "Copied by silent_sdk devices/desktop/scripts/lib-agent-rules.ps1 from .agents/skills/$skill. Local edits are overwritten.`n", $utf8NoBom)
-        Write-Host "$Name`: skill $skill is current in $target"
+        Write-LogConsole 'lib-agent-rules' "$Name`: skill $skill is current in $target"
         $changed = $true
     }
 
     foreach ($skill in Get-AgentRulesRetiredSkill $agent) {
         Remove-Item (Join-Path $agent.Skills $skill) -Recurse -Force
-        Write-Host "$Name`: removed skill $skill (no longer shared)"
+        Write-LogConsole 'lib-agent-rules' "$Name`: removed skill $skill (no longer shared)"
         $changed = $true
     }
 
     # Deleting a junction removes only the link, never the repo skill it points to
     foreach ($skill in Get-AgentRulesStaleLink $agent) {
         (Get-Item -LiteralPath (Join-Path $agent.Links $skill) -Force).Delete()
-        Write-Host "$Name`: removed the link to skill $skill (no longer in the repo)"
+        Write-LogConsole 'lib-agent-rules' "$Name`: removed the link to skill $skill (no longer in the repo)"
         $changed = $true
     }
     foreach ($skill in Get-AgentRulesMissingLink $agent) {
@@ -284,7 +294,7 @@ function Invoke-AgentRules([string]$Name) {
         if ($existing) { $existing.Delete() }
         New-Item -ItemType Directory -Force $agent.Links | Out-Null
         New-Item -ItemType Junction -Path $link -Target (Join-Path $script:AgentRulesSkillsSource $skill) | Out-Null
-        Write-Host "$Name`: linked skill $skill in $($agent.Links)"
+        Write-LogConsole 'lib-agent-rules' "$Name`: linked skill $skill in $($agent.Links)"
         $changed = $true
     }
 
@@ -307,7 +317,7 @@ function Invoke-AgentRules([string]$Name) {
         }
         New-Item -ItemType Directory -Force -Path $agent.Home | Out-Null
         New-Item -ItemType Junction -Path $link -Target $sourceDir | Out-Null
-        Write-Host "$Name`: linked folder $link to $sourceDir"
+        Write-LogConsole 'lib-agent-rules' "$Name`: linked folder $link to $sourceDir"
         $changed = $true
     }
 

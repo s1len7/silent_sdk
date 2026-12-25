@@ -4,6 +4,16 @@
 # Same process as devices/imac-27-2019/scripts/setup_find_skills.sh.
 # Docs: https://github.com/vercel-labs/skills
 
+# Status lines go through silent-log (loaded by the setup entry point; load
+# it here when run alone, plain Write-Host fallback when it is missing)
+if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+    $silentLogPath = if ($PSScriptRoot) { Join-Path $PSScriptRoot '..\..\..\tools\silent-log\silent-log.ps1' }
+    if ($silentLogPath -and (Test-Path -LiteralPath $silentLogPath)) { . $silentLogPath }
+    if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+        function Write-LogConsole([string]$Module, [string]$Msg) { Write-Host $Msg }
+    }
+}
+
 $ErrorActionPreference = 'Stop'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
@@ -18,7 +28,7 @@ $skillDir = Join-Path $HOME '.agents\skills\find-skills'
 $skillFile = Join-Path $skillDir 'SKILL.md'
 
 if (Test-Path $skillFile) {
-    Write-Host "find-skills skill is already installed, skipped: $skillFile"
+    Write-LogConsole 'setup-find-skills' "find-skills skill is already installed, skipped: $skillFile"
     $global:SetupStepSkipped = $true
     return
 }
@@ -28,7 +38,7 @@ if (-not $npx) {
     throw 'npx not found. Run setup-nodejs.ps1 first to install Node.js'
 }
 
-Write-Host 'Installing the find-skills skill (npx skills add vercel-labs/skills --skill find-skills -g)'
+Write-LogConsole 'setup-find-skills' 'Installing the find-skills skill (npx skills add vercel-labs/skills --skill find-skills -g)'
 $installLog = Join-Path $logDir 'find-skills-install.log'
 $previous = $ErrorActionPreference
 $ErrorActionPreference = 'Continue'
@@ -43,5 +53,5 @@ if (-not (Test-Path $skillFile)) {
     throw "find-skills skill is not installed after running npx skills (expected: $skillFile)"
 }
 
-Write-Host "find-skills skill installed: $skillFile"
+Write-LogConsole 'setup-find-skills' "find-skills skill installed: $skillFile"
 Write-Host "Ask an agent to find a skill for a task. Restart the agent if it was already running"

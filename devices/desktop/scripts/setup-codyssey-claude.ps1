@@ -4,6 +4,16 @@
 # A new key is validated before saving. Other settings keys are kept.
 # Skips when Claude Code is not installed (~/.claude missing).
 
+# Status lines go through silent-log (loaded by the setup entry point; load
+# it here when run alone, plain Write-Host fallback when it is missing)
+if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+    $silentLogPath = if ($PSScriptRoot) { Join-Path $PSScriptRoot '..\..\..\tools\silent-log\silent-log.ps1' }
+    if ($silentLogPath -and (Test-Path -LiteralPath $silentLogPath)) { . $silentLogPath }
+    if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+        function Write-LogConsole([string]$Module, [string]$Msg) { Write-Host $Msg }
+    }
+}
+
 $ErrorActionPreference = 'Stop'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
@@ -17,7 +27,7 @@ $defaultSonnet = 'claude-sonnet-4-5'
 $defaultHaiku = 'claude-haiku-4'
 
 if (-not (Test-Path $claudeHome)) {
-    Write-Host "Claude Code is not installed ($claudeHome not found), skipped. Run this step again after installing it."
+    Write-LogConsole 'setup-codyssey-claude' "Claude Code is not installed ($claudeHome not found), skipped. Run this step again after installing it."
     $global:SetupStepSkipped = $true
     return
 }
@@ -53,15 +63,15 @@ $needPrompt = $false
 if ($hasKey) {
     $status = Test-ApiKey $apiKey
     if ($status -eq 200) {
-        Write-Host "Existing API key is valid for $baseUrl"
+        Write-LogConsole 'setup-codyssey-claude' "Existing API key is valid for $baseUrl"
     } elseif ($status -eq 401 -or $status -eq 403) {
-        Write-Host "Existing API key is not valid for $baseUrl, entering a new key"
+        Write-LogConsole 'setup-codyssey-claude' "Existing API key is not valid for $baseUrl, entering a new key"
         $needPrompt = $true
     } else {
         if ($status) {
-            Write-Host "Could not verify the existing API key (HTTP $status), keeping it"
+            Write-LogConsole 'setup-codyssey-claude' "Could not verify the existing API key (HTTP $status), keeping it"
         } else {
-            Write-Host 'Could not verify the existing API key (network error), keeping it'
+            Write-LogConsole 'setup-codyssey-claude' 'Could not verify the existing API key (network error), keeping it'
         }
     }
 } else {
@@ -73,14 +83,14 @@ if ($needPrompt) {
         try {
             $secure = Read-Host 'Paste the Codyssey Anthropic API key (Enter to skip)' -AsSecureString
         } catch {
-            Write-Host 'No interactive terminal, skipped'
+            Write-LogConsole 'setup-codyssey-claude' 'No interactive terminal, skipped'
             $global:SetupStepSkipped = $true
             return
         }
         $bstr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secure)
         try { $newKey = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($bstr) } finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($bstr) }
         if (-not $newKey) {
-            Write-Host 'No API key entered, skipped'
+            Write-LogConsole 'setup-codyssey-claude' 'No API key entered, skipped'
             $global:SetupStepSkipped = $true
             return
         }
@@ -90,9 +100,9 @@ if ($needPrompt) {
             break
         }
         if ($status -eq 401 -or $status -eq 403) {
-            Write-Host 'The API key is not valid, try again.'
+            Write-LogConsole 'setup-codyssey-claude' 'The API key is not valid, try again.'
         } else {
-            Write-Host 'Could not verify the API key (network), try again or press Ctrl+C.'
+            Write-LogConsole 'setup-codyssey-claude' 'Could not verify the API key (network), try again or press Ctrl+C.'
         }
     }
 }
@@ -115,15 +125,15 @@ foreach ($name in $desired.Keys) {
     }
 }
 if (-not $changes) {
-    Write-Host "Claude Code Codyssey settings are already set, skipped: $settingsPath"
+    Write-LogConsole 'setup-codyssey-claude' "Claude Code Codyssey settings are already set, skipped: $settingsPath"
     $global:SetupStepSkipped = $true
     return
 }
 foreach ($name in $changes) {
     $envObj.Value | Add-Member -NotePropertyName $name -NotePropertyValue $desired[$name] -Force
-    Write-Host "Claude Code: set $name"
+    Write-LogConsole 'setup-codyssey-claude' "Claude Code: set $name"
 }
 
 # UTF-8 without BOM; Claude Code reformats the file when it saves its own settings
 [IO.File]::WriteAllText($settingsPath, ($settings | ConvertTo-Json -Depth 20), (New-Object Text.UTF8Encoding($false)))
-Write-Host "Claude Code Codyssey settings updated: $settingsPath"
+Write-LogConsole 'setup-codyssey-claude' "Claude Code Codyssey settings updated: $settingsPath"

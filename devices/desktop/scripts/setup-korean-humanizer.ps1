@@ -4,6 +4,16 @@
 # Same process as devices/imac-27-2019/scripts/setup_korean_humanizer.sh.
 # Docs: https://github.com/NomaDamas/k-skill
 
+# Status lines go through silent-log (loaded by the setup entry point; load
+# it here when run alone, plain Write-Host fallback when it is missing)
+if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+    $silentLogPath = if ($PSScriptRoot) { Join-Path $PSScriptRoot '..\..\..\tools\silent-log\silent-log.ps1' }
+    if ($silentLogPath -and (Test-Path -LiteralPath $silentLogPath)) { . $silentLogPath }
+    if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+        function Write-LogConsole([string]$Module, [string]$Msg) { Write-Host $Msg }
+    }
+}
+
 $ErrorActionPreference = 'Stop'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
@@ -18,7 +28,7 @@ $skillDir = Join-Path $HOME '.agents\skills\korean-humanizer'
 $skillFile = Join-Path $skillDir 'SKILL.md'
 
 if (Test-Path $skillFile) {
-    Write-Host "korean-humanizer skill is already installed, skipped: $skillFile"
+    Write-LogConsole 'setup-korean-humanizer' "korean-humanizer skill is already installed, skipped: $skillFile"
     $global:SetupStepSkipped = $true
     return
 }
@@ -28,7 +38,7 @@ if (-not $npx) {
     throw 'npx not found. Run setup-nodejs.ps1 first to install Node.js'
 }
 
-Write-Host 'Installing the korean-humanizer skill (npx skills add NomaDamas/k-skill --skill korean-humanizer -g)'
+Write-LogConsole 'setup-korean-humanizer' 'Installing the korean-humanizer skill (npx skills add NomaDamas/k-skill --skill korean-humanizer -g)'
 $installLog = Join-Path $logDir 'korean-humanizer-install.log'
 $previous = $ErrorActionPreference
 $ErrorActionPreference = 'Continue'
@@ -43,5 +53,5 @@ if (-not (Test-Path $skillFile)) {
     throw "korean-humanizer skill is not installed after running npx skills (expected: $skillFile)"
 }
 
-Write-Host "korean-humanizer skill installed: $skillFile"
+Write-LogConsole 'setup-korean-humanizer' "korean-humanizer skill installed: $skillFile"
 Write-Host "Use /korean-humanizer in Claude Code or OpenCode. Restart the agent if it was already running"

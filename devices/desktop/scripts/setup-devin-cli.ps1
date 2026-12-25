@@ -13,10 +13,20 @@
 # turned off here. Do not use Devin on private code with a free account.
 # Attribution is turned off so commits and PRs get no Devin co-author line.
 
+# Status lines go through silent-log (loaded by the setup entry point; load
+# it here when run alone, plain Write-Host fallback when it is missing)
+if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+    $silentLogPath = if ($PSScriptRoot) { Join-Path $PSScriptRoot '..\..\..\tools\silent-log\silent-log.ps1' }
+    if ($silentLogPath -and (Test-Path -LiteralPath $silentLogPath)) { . $silentLogPath }
+    if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+        function Write-LogConsole([string]$Module, [string]$Msg) { Write-Host $Msg }
+    }
+}
+
 $ErrorActionPreference = 'Stop'
 $pathVerifyLib = Join-Path $PSScriptRoot '..\..\_shared\lib-path-verify.ps1'
 if (Test-Path -LiteralPath $pathVerifyLib) { . $pathVerifyLib }
-else { function Test-FreshCommandPath([string]$Command) { Write-Host "PATH verification skipped: $pathVerifyLib not found" } }
+else { function Test-FreshCommandPath([string]$Command) { Write-LogConsole 'setup-devin-cli' "PATH verification skipped: $pathVerifyLib not found" } }
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
 $logDir = if ($env:SILENT_SDK_LOG_DIR) { $env:SILENT_SDK_LOG_DIR } else { $env:TEMP }
@@ -43,7 +53,7 @@ function Add-DevinBinToUserPath {
         if ($userPath -and -not $userPath.EndsWith(';')) { $userPath = "$userPath;" }
         [Environment]::SetEnvironmentVariable('Path', "$userPath$devinBin", 'User')
         Test-FreshCommandPath 'devin'
-        Write-Host "Added $devinBin to the user PATH"
+        Write-LogConsole 'setup-devin-cli' "Added $devinBin to the user PATH"
         Write-Host 'Already running programs keep the old PATH until they restart'
     }
 }
@@ -70,7 +80,7 @@ $userPathHasBin = (([Environment]::GetEnvironmentVariable('Path', 'User') -split
 # Already installed and the user PATH has the folder
 if ($devinPath -and $userPathHasBin) {
     $version = Test-DevinVersion $devinPath
-    Write-Host "Devin CLI is already installed, skipped: $version ($devinPath)"
+    Write-LogConsole 'setup-devin-cli' "Devin CLI is already installed, skipped: $version ($devinPath)"
     $rulesChanged = Invoke-AgentRules 'Devin CLI'
     if (-not $telemetryChanged -and -not $rulesChanged) { $global:SetupStepSkipped = $true }
     Test-FreshCommandPath 'devin'
@@ -81,13 +91,13 @@ if ($devinPath -and $userPathHasBin) {
 if ($devinPath -and -not $userPathHasBin) {
     Add-DevinBinToUserPath
     $version = Test-DevinVersion $devinPath
-    Write-Host "Devin CLI setup done: $version ($devinPath)"
+    Write-LogConsole 'setup-devin-cli' "Devin CLI setup done: $version ($devinPath)"
     Write-Host "Sign in with 'devin auth login' on first use, then run 'devin' in a new terminal"
     [void](Invoke-AgentRules 'Devin CLI')
     return
 }
 
-Write-Host 'Installing Devin CLI (official installer)'
+Write-LogConsole 'setup-devin-cli' 'Installing Devin CLI (official installer)'
 $installer = Join-Path $env:TEMP 'devin-cli-install.ps1'
 Invoke-WebRequest 'https://static.devin.ai/cli/setup.ps1' -OutFile $installer -UseBasicParsing
 # The official installer ends by running the interactive 'devin setup' login
@@ -120,7 +130,7 @@ if (-not $devinPath) { throw "devin not found after install (expected in $devinB
 Add-DevinBinToUserPath
 $version = Test-DevinVersion $devinPath
 
-Write-Host "Devin CLI setup done: $version ($devinPath)"
+Write-LogConsole 'setup-devin-cli' "Devin CLI setup done: $version ($devinPath)"
 Write-Host "Sign in with 'devin auth login' on first use, then run 'devin' in a new terminal in a project folder"
 Write-Host 'Free tier: limited quota, and training cannot be turned off. Do not use it on private code'
 Write-Host 'Update: re-run this step'

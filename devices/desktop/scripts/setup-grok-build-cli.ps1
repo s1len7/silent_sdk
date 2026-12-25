@@ -14,10 +14,20 @@
 # sharing; the account-level "Improve the model" setting (grok.com
 # Settings, Data) must also be off and can only be checked after sign-in.
 
+# Status lines go through silent-log (loaded by the setup entry point; load
+# it here when run alone, plain Write-Host fallback when it is missing)
+if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+    $silentLogPath = if ($PSScriptRoot) { Join-Path $PSScriptRoot '..\..\..\tools\silent-log\silent-log.ps1' }
+    if ($silentLogPath -and (Test-Path -LiteralPath $silentLogPath)) { . $silentLogPath }
+    if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+        function Write-LogConsole([string]$Module, [string]$Msg) { Write-Host $Msg }
+    }
+}
+
 $ErrorActionPreference = 'Stop'
 $pathVerifyLib = Join-Path $PSScriptRoot '..\..\_shared\lib-path-verify.ps1'
 if (Test-Path -LiteralPath $pathVerifyLib) { . $pathVerifyLib }
-else { function Test-FreshCommandPath([string]$Command) { Write-Host "PATH verification skipped: $pathVerifyLib not found" } }
+else { function Test-FreshCommandPath([string]$Command) { Write-LogConsole 'setup-grok-build-cli' "PATH verification skipped: $pathVerifyLib not found" } }
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
 $logDir = if ($env:SILENT_SDK_LOG_DIR) { $env:SILENT_SDK_LOG_DIR } else { $env:TEMP }
@@ -44,7 +54,7 @@ function Add-GrokBinToUserPath {
         if ($userPath -and -not $userPath.EndsWith(';')) { $userPath = "$userPath;" }
         [Environment]::SetEnvironmentVariable('Path', "$userPath$grokBin", 'User')
         Test-FreshCommandPath 'grok'
-        Write-Host "Added $grokBin to the user PATH"
+        Write-LogConsole 'setup-grok-build-cli' "Added $grokBin to the user PATH"
         Write-Host 'Already running programs keep the old PATH until they restart'
     }
     # The installer writes the PATH to the registry itself; from an SSH
@@ -77,7 +87,7 @@ $userPathHasBin = (([Environment]::GetEnvironmentVariable('Path', 'User') -split
 # Already installed and the user PATH has the folder
 if ($grokPath -and $userPathHasBin) {
     $version = Test-GrokVersion $grokPath
-    Write-Host "Grok Build CLI is already installed, skipped: $version ($grokPath)"
+    Write-LogConsole 'setup-grok-build-cli' "Grok Build CLI is already installed, skipped: $version ($grokPath)"
     $telemetryChanged = Disable-GrokTelemetry
     $rulesChanged = Invoke-AgentRules 'Grok Build CLI'
     if (-not $telemetryChanged -and -not $rulesChanged) { $global:SetupStepSkipped = $true }
@@ -90,13 +100,13 @@ if ($grokPath -and -not $userPathHasBin) {
     Add-GrokBinToUserPath
     $version = Test-GrokVersion $grokPath
     [void](Disable-GrokTelemetry)
-    Write-Host "Grok Build CLI setup done: $version ($grokPath)"
+    Write-LogConsole 'setup-grok-build-cli' "Grok Build CLI setup done: $version ($grokPath)"
     Write-Host "Sign in by running 'grok' in a new terminal in a project folder"
     [void](Invoke-AgentRules 'Grok Build CLI')
     return
 }
 
-Write-Host 'Installing Grok Build CLI (official installer)'
+Write-LogConsole 'setup-grok-build-cli' 'Installing Grok Build CLI (official installer)'
 $installer = Join-Path $env:TEMP 'grok-build-cli-install.ps1'
 Invoke-WebRequest 'https://x.ai/cli/unified/install.ps1' -OutFile $installer -UseBasicParsing
 $installLog = Join-Path $logDir 'grok-build-cli-install.log'
@@ -119,7 +129,7 @@ Add-GrokBinToUserPath
 $version = Test-GrokVersion $grokPath
 [void](Disable-GrokTelemetry)
 
-Write-Host "Grok Build CLI setup done: $version ($grokPath)"
+Write-LogConsole 'setup-grok-build-cli' "Grok Build CLI setup done: $version ($grokPath)"
 Write-Host "Sign in by running 'grok' in a new terminal in a project folder, then run '/privacy' and keep coding-data sharing off"
 Write-Host 'Also turn off "Improve the model" in grok.com Settings, Data after sign-in'
 Write-Host 'Free tier: limited quota, amount not published'

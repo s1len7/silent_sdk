@@ -5,6 +5,16 @@
 # through the skills CLI.
 # Docs: https://github.com/obra/superpowers
 
+# Status lines go through silent-log (loaded by the setup entry point; load
+# it here when run alone, plain Write-Host fallback when it is missing)
+if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+    $silentLogPath = if ($PSScriptRoot) { Join-Path $PSScriptRoot '..\..\..\tools\silent-log\silent-log.ps1' }
+    if ($silentLogPath -and (Test-Path -LiteralPath $silentLogPath)) { . $silentLogPath }
+    if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+        function Write-LogConsole([string]$Module, [string]$Msg) { Write-Host $Msg }
+    }
+}
+
 $ErrorActionPreference = 'Stop'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
@@ -110,7 +120,7 @@ function Get-ClaudePluginId {
 function Install-ClaudePlugin {
     param([string]$Claude, [string]$Id, [string]$Marketplace)
     if (@(Get-ClaudePluginId $Claude) -contains $Id) {
-        Write-Host "Claude Code: plugin $Id is already installed"
+        Write-LogConsole 'setup-superpowers' "Claude Code: plugin $Id is already installed"
         return
     }
     $code = Invoke-Logged $Claude @('plugin', 'marketplace', 'add', $Marketplace)
@@ -122,7 +132,7 @@ function Install-ClaudePlugin {
         throw "plugin $Id was not listed after install"
     }
     $script:didWork = $true
-    Write-Host "Claude Code: installed plugin $Id"
+    Write-LogConsole 'setup-superpowers' "Claude Code: installed plugin $Id"
 }
 
 function Install-OpenCodePlugin {
@@ -140,7 +150,7 @@ function Install-OpenCodePlugin {
         Add-PluginEntry $configPath 'plugin' $Entry
     }
     $script:didWork = $true
-    Write-Host "OpenCode: installed plugin $Entry"
+    Write-LogConsole 'setup-superpowers' "OpenCode: installed plugin $Entry"
 }
 
 function Install-SkillSet {
@@ -155,7 +165,7 @@ function Install-SkillSet {
 function Ensure-SkillSet {
     param([string]$Label, [string]$Dir, [string]$Agent, [string]$Source, [string]$SetName, [string[]]$Names)
     if (Test-SkillSet $Dir $Names) {
-        Write-Host "$Label`: $SetName skills are already installed"
+        Write-LogConsole 'setup-superpowers' "$Label`: $SetName skills are already installed"
         return
     }
     if (-not $npx) {
@@ -169,7 +179,7 @@ function Ensure-SkillSet {
         if (-not (Test-SkillSet $Dir $Names)) {
             throw "$SetName skills were not all found in $Dir"
         }
-        Write-Host "$Label`: installed $SetName skills"
+        Write-LogConsole 'setup-superpowers' "$Label`: installed $SetName skills"
     } catch {
         $script:failures += "$Label`: $($_.Exception.Message)"
     }
@@ -195,7 +205,7 @@ if ((Test-Path $claudeHome) -or (Get-AgentExePath 'claude')) {
         }
     }
 } else {
-    Write-Host "Claude Code is not installed (no command or config folder), registration skipped"
+    Write-LogConsole 'setup-superpowers' "Claude Code is not installed (no command or config folder), registration skipped"
 }
 
 # OpenCode: Superpowers as a plugin
@@ -210,7 +220,7 @@ if ((Test-Path $openCodeHome) -or (Get-AgentExePath 'opencode')) {
             @{ Entry = 'superpowers@git+https://github.com/obra/superpowers.git'; Pattern = '^superpowers(@|$)' }
         )) {
             if (Test-PluginEntry $configPaths $configKeys $plugin.Pattern) {
-                Write-Host "OpenCode: plugin $($plugin.Entry) is already configured"
+                Write-LogConsole 'setup-superpowers' "OpenCode: plugin $($plugin.Entry) is already configured"
                 continue
             }
             try {
@@ -224,14 +234,14 @@ if ((Test-Path $openCodeHome) -or (Get-AgentExePath 'opencode')) {
         }
     }
 } else {
-    Write-Host "OpenCode is not installed (no command or config folder), registration skipped"
+    Write-LogConsole 'setup-superpowers' "OpenCode is not installed (no command or config folder), registration skipped"
 }
 
 # Kilo: Superpowers has no Kilo plugin, so its skills go through the skills CLI
 if ((Test-Path $kiloHome) -or (Get-AgentExePath 'kilo')) {
     Ensure-SkillSet 'Kilo' $agentsSkills 'kilo' 'obra/superpowers' 'Superpowers' $superpowersSkills
 } else {
-    Write-Host "Kilo is not installed (no command or config folder), registration skipped"
+    Write-LogConsole 'setup-superpowers' "Kilo is not installed (no command or config folder), registration skipped"
 }
 
 # Devin CLI: no plugin. It reads the shared ~\.agents\skills folder, so the skills go there;
@@ -245,22 +255,22 @@ if ((Test-Path $devinHome) -or (Get-AgentExePath 'devin')) {
         $failures += 'Devin CLI: devin command not found. Run setup-devin-cli.ps1 first'
     }
 } else {
-    Write-Host "Devin CLI is not installed (no command or config folder), registration skipped"
+    Write-LogConsole 'setup-superpowers' "Devin CLI is not installed (no command or config folder), registration skipped"
 }
 
 # OpenClaw: Superpowers has no OpenClaw plugin, so its skills go through the skills CLI
 if ((Test-Path $openClawHome) -or (Get-AgentExePath 'openclaw')) {
     Ensure-SkillSet 'OpenClaw' $openClawSkills 'openclaw' 'obra/superpowers' 'Superpowers' $superpowersSkills
 } else {
-    Write-Host "OpenClaw is not installed (no command or config folder), registration skipped"
+    Write-LogConsole 'setup-superpowers' "OpenClaw is not installed (no command or config folder), registration skipped"
 }
 
 if ($failures) {
     throw ($failures -join '; ')
 }
 if (-not $script:didWork) {
-    Write-Host 'Superpowers is already set up, skipped'
+    Write-LogConsole 'setup-superpowers' 'Superpowers is already set up, skipped'
     $global:SetupStepSkipped = $true
     return
 }
-Write-Host "Superpowers setup done (log: $installLog)"
+Write-LogConsole 'setup-superpowers' "Superpowers setup done (log: $installLog)"

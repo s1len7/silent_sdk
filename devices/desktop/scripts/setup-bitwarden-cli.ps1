@@ -7,12 +7,22 @@
 # The master password and session key are never read or stored here.
 # Docs: https://bitwarden.com/help/cli/
 
+# Status lines go through silent-log (loaded by the setup entry point; load
+# it here when run alone, plain Write-Host fallback when it is missing)
+if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+    $silentLogPath = if ($PSScriptRoot) { Join-Path $PSScriptRoot '..\..\..\tools\silent-log\silent-log.ps1' }
+    if ($silentLogPath -and (Test-Path -LiteralPath $silentLogPath)) { . $silentLogPath }
+    if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+        function Write-LogConsole([string]$Module, [string]$Msg) { Write-Host $Msg }
+    }
+}
+
 $ErrorActionPreference = 'Stop'
 $heartbeatLib = Join-Path $PSScriptRoot '..\..\_shared\lib-heartbeat.ps1'
 if (Test-Path -LiteralPath $heartbeatLib) { . $heartbeatLib }
 $pathVerifyLib = Join-Path $PSScriptRoot '..\..\_shared\lib-path-verify.ps1'
 if (Test-Path -LiteralPath $pathVerifyLib) { . $pathVerifyLib }
-else { function Test-FreshCommandPath([string]$Command) { Write-Host "PATH verification skipped: $pathVerifyLib not found" } }
+else { function Test-FreshCommandPath([string]$Command) { Write-LogConsole 'setup-bitwarden-cli' "PATH verification skipped: $pathVerifyLib not found" } }
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
 $logDir = if ($env:SILENT_SDK_LOG_DIR) { $env:SILENT_SDK_LOG_DIR } else { $env:TEMP }
@@ -60,7 +70,7 @@ if (-not (Test-Path $bwPath)) {
     if ($arch -ne 'AMD64') {
         throw "The official native Bitwarden CLI is Windows x64 only, found $arch. On arm64 the official docs say to install with npm instead"
     }
-    Write-Host 'Installing the Bitwarden CLI (official native executable, ~/.local/bin)'
+    Write-LogConsole 'setup-bitwarden-cli' 'Installing the Bitwarden CLI (official native executable, ~/.local/bin)'
     $installLog = Join-Path $logDir 'bitwarden-cli-install.log'
     $zip = Join-Path $env:TEMP 'bitwarden-cli.zip'
     $extractDir = Join-Path $env:TEMP 'bitwarden-cli-extract'
@@ -89,7 +99,7 @@ $userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
 if (($userPath -split ';') -notcontains $binDir) {
     [Environment]::SetEnvironmentVariable('Path', "$binDir;$userPath", 'User')
     Test-FreshCommandPath 'bw'
-    Write-Host "Added $binDir to the user PATH (applies to new terminals; already running programs keep the old PATH until they restart)"
+    Write-LogConsole 'setup-bitwarden-cli' "Added $binDir to the user PATH (applies to new terminals; already running programs keep the old PATH until they restart)"
     $pathChanged = $true
     $userPath = "$binDir;$userPath"
 }
@@ -113,7 +123,7 @@ if (-not $version) { throw 'bw --version returned no version. Delete bw.exe and 
 # 2. Read VAULTWARDEN_URL from .env (create it from the example on first run)
 if (-not (Test-Path $envFile)) {
     Copy-Item $envExample $envFile
-    Write-Host "Created $envFile. Replace the example VAULTWARDEN_URL, then run this step again."
+    Write-LogConsole 'setup-bitwarden-cli' "Created $envFile. Replace the example VAULTWARDEN_URL, then run this step again."
     $global:SetupStepSkipped = $true
     Test-FreshCommandPath 'bw'
     return
@@ -126,13 +136,13 @@ foreach ($line in Get-Content $envFile) {
 }
 $serverUrl = $values['VAULTWARDEN_URL']
 if (-not $serverUrl) {
-    Write-Host "VAULTWARDEN_URL is empty in $envFile. Add the Vaultwarden URL and run this step again."
+    Write-LogConsole 'setup-bitwarden-cli' "VAULTWARDEN_URL is empty in $envFile. Add the Vaultwarden URL and run this step again."
     $global:SetupStepSkipped = $true
     Test-FreshCommandPath 'bw'
     return
 }
 if ($serverUrl -eq $placeholder) {
-    Write-Host "Replace the example VAULTWARDEN_URL in $envFile, then run this step again."
+    Write-LogConsole 'setup-bitwarden-cli' "Replace the example VAULTWARDEN_URL in $envFile, then run this step again."
     $global:SetupStepSkipped = $true
     Test-FreshCommandPath 'bw'
     return
@@ -146,14 +156,14 @@ $current = Invoke-Bw -Arguments 'config', 'server'
 if ($current.ExitCode -ne 0) { throw "bw config server failed: exit code $($current.ExitCode)" }
 if ((Get-LastLine $current.Output) -eq $serverUrl) {
     if (-not $installedNow -and -not $pathChanged) {
-        Write-Host "Bitwarden CLI $version is connected to Vaultwarden, skipped"
+        Write-LogConsole 'setup-bitwarden-cli' "Bitwarden CLI $version is connected to Vaultwarden, skipped"
         $global:SetupStepSkipped = $true
     } else {
-        Write-Host "Bitwarden CLI $version is connected to Vaultwarden"
+        Write-LogConsole 'setup-bitwarden-cli' "Bitwarden CLI $version is connected to Vaultwarden"
     }
     return
 }
-Write-Host 'Configuring the Bitwarden CLI server'
+Write-LogConsole 'setup-bitwarden-cli' 'Configuring the Bitwarden CLI server'
 $set = Invoke-Bw -Arguments 'config', 'server', $serverUrl
 if ($set.ExitCode -ne 0) { throw "bw config server failed: exit code $($set.ExitCode)" }
 $current = Invoke-Bw -Arguments 'config', 'server'
@@ -161,4 +171,4 @@ if ($current.ExitCode -ne 0) { throw "bw config server failed: exit code $($curr
 if ((Get-LastLine $current.Output) -ne $serverUrl) {
     throw 'Bitwarden CLI server configuration did not match VAULTWARDEN_URL'
 }
-Write-Host "Bitwarden CLI $version is connected to Vaultwarden"
+Write-LogConsole 'setup-bitwarden-cli' "Bitwarden CLI $version is connected to Vaultwarden"

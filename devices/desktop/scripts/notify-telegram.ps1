@@ -18,6 +18,16 @@ param(
     [Parameter(Position = 2)][string]$HostName = $env:COMPUTERNAME
 )
 
+# Status lines go through silent-log (loaded by the setup entry point; load
+# it here when run alone, plain Write-Host fallback when it is missing)
+if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+    $silentLogPath = if ($PSScriptRoot) { Join-Path $PSScriptRoot '..\..\..\tools\silent-log\silent-log.ps1' }
+    if ($silentLogPath -and (Test-Path -LiteralPath $silentLogPath)) { . $silentLogPath }
+    if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+        function Write-LogConsole([string]$Module, [string]$Msg) { Write-Host $Msg }
+    }
+}
+
 $ErrorActionPreference = 'Stop'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
@@ -56,7 +66,7 @@ try {
     $response = Invoke-RestMethod -Uri "https://api.telegram.org/bot$token/sendMessage" -Method Post `
         -ContentType 'application/json; charset=utf-8' -Body $bytes -TimeoutSec 30
     if (-not $response.ok) { throw 'Telegram returned ok=false' }
-    Write-Host "Notification sent (message_id $($response.result.message_id))"
+    Write-LogConsole 'notify-telegram' "Notification sent (message_id $($response.result.message_id))"
 } catch {
     Write-Warning "Notification failed: $($_.Exception.Message)"
 }

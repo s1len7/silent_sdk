@@ -6,6 +6,16 @@
 # Telemetry: anonymous usage statistics are on by default;
 # privacy.usageStatisticsEnabled = false in ~/.gemini/settings.json turns them off.
 
+# Status lines go through silent-log (loaded by the setup entry point; load
+# it here when run alone, plain Write-Host fallback when it is missing)
+if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+    $silentLogPath = if ($PSScriptRoot) { Join-Path $PSScriptRoot '..\..\..\tools\silent-log\silent-log.ps1' }
+    if ($silentLogPath -and (Test-Path -LiteralPath $silentLogPath)) { . $silentLogPath }
+    if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+        function Write-LogConsole([string]$Module, [string]$Msg) { Write-Host $Msg }
+    }
+}
+
 $ErrorActionPreference = 'Stop'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
@@ -36,7 +46,7 @@ $telemetryChanged = Set-JsonConfigValue (Join-Path $HOME '.gemini\settings.json'
 
 $geminiPath = Get-GeminiPath
 if ($geminiPath) {
-    Write-Host "Gemini CLI is already installed, skipped: $geminiPath"
+    Write-LogConsole 'setup-gemini-cli' "Gemini CLI is already installed, skipped: $geminiPath"
     $rulesChanged = Invoke-AgentRules 'Gemini CLI'
     if (-not $telemetryChanged -and -not $rulesChanged) { $global:SetupStepSkipped = $true }
     return
@@ -47,7 +57,7 @@ if (-not $npm) {
     throw 'npm not found. Run setup-nodejs.ps1 first to install Node.js'
 }
 
-Write-Host 'Installing the Gemini CLI (npm @google/gemini-cli)'
+Write-LogConsole 'setup-gemini-cli' 'Installing the Gemini CLI (npm @google/gemini-cli)'
 $installLog = Join-Path $logDir 'gemini-cli-install.log'
 $previous = $ErrorActionPreference
 $ErrorActionPreference = 'Continue'
@@ -64,7 +74,7 @@ $version = ((& $geminiPath --version) -join '').Trim()
 if ($LASTEXITCODE -ne 0) { throw "gemini --version failed: exit code $LASTEXITCODE" }
 if (-not $version) { throw 'gemini --version returned no version. Reinstall @google/gemini-cli' }
 
-Write-Host "Gemini CLI $version setup done: $geminiPath"
+Write-LogConsole 'setup-gemini-cli' "Gemini CLI $version setup done: $geminiPath"
 Write-Host "Update: npm i -g --allow-scripts=@google/gemini-cli @google/gemini-cli@latest"
 Write-Host "Run 'gemini' in a new terminal"
 [void](Invoke-AgentRules 'Gemini CLI')

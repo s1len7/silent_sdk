@@ -6,6 +6,16 @@
 # Telemetry: none outbound in source; metrics stay in a local ledger and the
 # dashboard binds 127.0.0.1 only. Run after the agents are installed.
 
+# Status lines go through silent-log (loaded by the setup entry point; load
+# it here when run alone, plain Write-Host fallback when it is missing)
+if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+    $silentLogPath = if ($PSScriptRoot) { Join-Path $PSScriptRoot '..\..\..\tools\silent-log\silent-log.ps1' }
+    if ($silentLogPath -and (Test-Path -LiteralPath $silentLogPath)) { . $silentLogPath }
+    if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+        function Write-LogConsole([string]$Module, [string]$Msg) { Write-Host $Msg }
+    }
+}
+
 $ErrorActionPreference = 'Stop'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
@@ -39,8 +49,8 @@ New-Item -ItemType Directory -Force $tmpDir | Out-Null
 $exePath = Join-Path $tmpDir 'fastsh-windows-x86_64.exe'
 $sumsPath = Join-Path $tmpDir 'SHA256SUMS.txt'
 
-Write-Host 'Downloading fastsh (latest release)'
-Write-Host "Downloading $(Split-Path $exePath -Leaf)"
+Write-LogConsole 'setup-fastsh' 'Downloading fastsh (latest release)'
+Write-LogConsole 'setup-fastsh' "Downloading $(Split-Path $exePath -Leaf)"
 & curl.exe -fL --progress-bar -o $exePath "$releaseBase/fastsh-windows-x86_64.exe"
 if ($LASTEXITCODE -ne 0) { throw "Download failed: exit code $LASTEXITCODE" }
 Invoke-WebRequest "$releaseBase/SHA256SUMS.txt" -OutFile $sumsPath -UseBasicParsing
@@ -52,13 +62,13 @@ foreach ($line in Get-Content $sumsPath) {
 if (-not $expected) { throw 'fastsh-windows-x86_64.exe entry not found in SHA256SUMS.txt' }
 $actual = (Get-FileHash $exePath -Algorithm SHA256).Hash.ToLower()
 if ($actual -ne $expected) { throw "SHA256 mismatch: expected $expected, got $actual" }
-Write-Host 'SHA256 verified'
+Write-LogConsole 'setup-fastsh' 'SHA256 verified'
 
 if ((Test-Path $installedExe) -and ((Get-FileHash $installedExe -Algorithm SHA256).Hash.ToLower() -eq $actual)) {
-    Write-Host "fastsh binary already installed: $installedExe"
+    Write-LogConsole 'setup-fastsh' "fastsh binary already installed: $installedExe"
 }
 
-Write-Host "Registering fastsh MCP with: $($only -join ', ')"
+Write-LogConsole 'setup-fastsh' "Registering fastsh MCP with: $($only -join ', ')"
 $setupLog = Join-Path $logDir 'fastsh-install.log'
 $previous = $ErrorActionPreference
 $ErrorActionPreference = 'Continue'
@@ -75,5 +85,5 @@ if ($code -ne 0) { throw "fastsh install failed: exit code $code (log: $setupLog
 if (-not (Test-Path $installedExe)) { throw "fastsh.exe not found after install: $installedExe" }
 
 $version = ((& $installedExe --version) -join '').Trim()
-Write-Host "fastsh setup done: $version ($installedExe)"
+Write-LogConsole 'setup-fastsh' "fastsh setup done: $version ($installedExe)"
 Write-Host 'Restart the agents to load the fastsh MCP server'

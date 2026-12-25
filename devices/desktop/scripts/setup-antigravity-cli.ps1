@@ -6,10 +6,20 @@
 # enableTelemetry = false in ~/.gemini/antigravity-cli/settings.json turns it off
 # locally. The account-level choice can still apply, so also check /config.
 
+# Status lines go through silent-log (loaded by the setup entry point; load
+# it here when run alone, plain Write-Host fallback when it is missing)
+if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+    $silentLogPath = if ($PSScriptRoot) { Join-Path $PSScriptRoot '..\..\..\tools\silent-log\silent-log.ps1' }
+    if ($silentLogPath -and (Test-Path -LiteralPath $silentLogPath)) { . $silentLogPath }
+    if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+        function Write-LogConsole([string]$Module, [string]$Msg) { Write-Host $Msg }
+    }
+}
+
 $ErrorActionPreference = 'Stop'
 $pathVerifyLib = Join-Path $PSScriptRoot '..\..\_shared\lib-path-verify.ps1'
 if (Test-Path -LiteralPath $pathVerifyLib) { . $pathVerifyLib }
-else { function Test-FreshCommandPath([string]$Command) { Write-Host "PATH verification skipped: $pathVerifyLib not found" } }
+else { function Test-FreshCommandPath([string]$Command) { Write-LogConsole 'setup-antigravity-cli' "PATH verification skipped: $pathVerifyLib not found" } }
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
 $logDir = if ($env:SILENT_SDK_LOG_DIR) { $env:SILENT_SDK_LOG_DIR } else { $env:TEMP }
@@ -40,7 +50,7 @@ $userPathHasBin = (($userPath -split ';') -contains $binDir)
 
 # Already installed and the user PATH has the folder
 if ($agyPath -and $userPathHasBin) {
-    Write-Host "Antigravity CLI is already installed, skipped: $agyPath"
+    Write-LogConsole 'setup-antigravity-cli' "Antigravity CLI is already installed, skipped: $agyPath"
     $rulesChanged = Invoke-AgentRules 'Antigravity CLI'
     if (-not $telemetryChanged -and -not $rulesChanged) { $global:SetupStepSkipped = $true }
     Test-FreshCommandPath 'agy'
@@ -52,23 +62,23 @@ if ($agyPath -and -not $userPathHasBin) {
     if ($userPath -and -not $userPath.EndsWith(';')) { $userPath = "$userPath;" }
     [Environment]::SetEnvironmentVariable('Path', "$userPath$binDir", 'User')
     Test-FreshCommandPath 'agy'
-    Write-Host "Added $binDir to the user PATH"
+    Write-LogConsole 'setup-antigravity-cli' "Added $binDir to the user PATH"
     $version = ((& $agyPath --version) -join '').Trim()
     if ($LASTEXITCODE -ne 0) { throw "agy --version failed: exit code $LASTEXITCODE" }
     if (-not $version) { throw 'agy --version returned no version. Reinstall the Antigravity CLI' }
-    Write-Host "Antigravity CLI $version setup done: $agyPath"
+    Write-LogConsole 'setup-antigravity-cli' "Antigravity CLI $version setup done: $agyPath"
     Write-Host 'Update: the CLI updates itself in the background (or rerun this step after deleting the binary)'
     Write-Host "Run 'agy' in a new terminal"
     [void](Invoke-AgentRules 'Antigravity CLI')
     return
 }
 
-Write-Host 'Downloading the Antigravity CLI installer'
+Write-LogConsole 'setup-antigravity-cli' 'Downloading the Antigravity CLI installer'
 $installer = "$env:TEMP\antigravity-cli-install.ps1"
 Invoke-WebRequest 'https://antigravity.google/cli/install.ps1' -OutFile $installer -UseBasicParsing
 
 # Run in a child process: the installer calls exit on failure, which would end this setup step early
-Write-Host 'Installing the Antigravity CLI (official installer, latest)'
+Write-LogConsole 'setup-antigravity-cli' 'Installing the Antigravity CLI (official installer, latest)'
 $installLog = Join-Path $logDir 'antigravity-cli-install.log'
 $previous = $ErrorActionPreference
 $ErrorActionPreference = 'Continue'
@@ -88,13 +98,13 @@ if (($userPath -split ';') -notcontains $binDir) {
     if ($userPath -and -not $userPath.EndsWith(';')) { $userPath = "$userPath;" }
     [Environment]::SetEnvironmentVariable('Path', "$userPath$binDir", 'User')
     Test-FreshCommandPath 'agy'
-    Write-Host "Added $binDir to the user PATH"
+    Write-LogConsole 'setup-antigravity-cli' "Added $binDir to the user PATH"
 }
 $version = ((& $agyPath --version) -join '').Trim()
 if ($LASTEXITCODE -ne 0) { throw "agy --version failed: exit code $LASTEXITCODE" }
 if (-not $version) { throw 'agy --version returned no version. Reinstall the Antigravity CLI' }
 
-Write-Host "Antigravity CLI $version setup done: $agyPath"
+Write-LogConsole 'setup-antigravity-cli' "Antigravity CLI $version setup done: $agyPath"
 Write-Host 'Update: the CLI updates itself in the background (or rerun this step after deleting the binary)'
 Write-Host "Run 'agy' in a new terminal"
 [void](Invoke-AgentRules 'Antigravity CLI')

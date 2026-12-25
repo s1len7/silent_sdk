@@ -7,10 +7,20 @@
 # Telemetry: the Reason CLI reports daily usage aggregates by default;
 # DO_NOT_TRACK=1 (user environment variable) keeps the aggregates local.
 
+# Status lines go through silent-log (loaded by the setup entry point; load
+# it here when run alone, plain Write-Host fallback when it is missing)
+if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+    $silentLogPath = if ($PSScriptRoot) { Join-Path $PSScriptRoot '..\..\..\tools\silent-log\silent-log.ps1' }
+    if ($silentLogPath -and (Test-Path -LiteralPath $silentLogPath)) { . $silentLogPath }
+    if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+        function Write-LogConsole([string]$Module, [string]$Msg) { Write-Host $Msg }
+    }
+}
+
 $ErrorActionPreference = 'Stop'
 $pathVerifyLib = Join-Path $PSScriptRoot '..\..\_shared\lib-path-verify.ps1'
 if (Test-Path -LiteralPath $pathVerifyLib) { . $pathVerifyLib }
-else { function Test-FreshCommandPath([string]$Command) { Write-Host "PATH verification skipped: $pathVerifyLib not found" } }
+else { function Test-FreshCommandPath([string]$Command) { Write-LogConsole 'setup-reason-network' "PATH verification skipped: $pathVerifyLib not found" } }
 [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 
 $logDir = if ($env:SILENT_SDK_LOG_DIR) { $env:SILENT_SDK_LOG_DIR } else { $env:TEMP }
@@ -40,7 +50,7 @@ function Add-ReasonDirToUserPath {
     if ($userPath -and -not $userPath.EndsWith(';')) { $userPath = "$userPath;" }
     [Environment]::SetEnvironmentVariable('Path', "$userPath$reasonDir", 'User')
     Test-FreshCommandPath 'reason'
-    Write-Host "Added $reasonDir to the user PATH"
+    Write-LogConsole 'setup-reason-network' "Added $reasonDir to the user PATH"
     return $true
 }
 
@@ -210,7 +220,7 @@ $needSetup = -not ((Test-Path -LiteralPath $reasonExe) -and (Test-Path -LiteralP
 if ($needSetup) {
     New-Item -ItemType Directory -Force $reasonDir | Out-Null
 
-    Write-Host 'Installing Reason and joining Reason Network (browser sign-in may open)'
+    Write-LogConsole 'setup-reason-network' 'Installing Reason and joining Reason Network (browser sign-in may open)'
 
     $installLog = Join-Path $logDir 'reason-network-install.log'
     $previous = $ErrorActionPreference
@@ -251,10 +261,10 @@ if (-not (Test-Path -LiteralPath $engineExe)) {
         )
         try {
             if (Add-JsonMcpServer -path $kiloConfig -objectName 'mcp' -name 'reason-network' -properties $kiloProperties) {
-                Write-Host "Registered Reason Network MCP in Kilo Code: $kiloConfig"
+                Write-LogConsole 'setup-reason-network' "Registered Reason Network MCP in Kilo Code: $kiloConfig"
                 $changed = $true
             } else {
-                Write-Host "Kilo Code already has the Reason Network MCP, skipped: $kiloConfig"
+                Write-LogConsole 'setup-reason-network' "Kilo Code already has the Reason Network MCP, skipped: $kiloConfig"
             }
         } catch {
             Write-Warning "Kilo MCP registration skipped: $($_.Exception.Message)"
@@ -274,10 +284,10 @@ if (-not (Test-Path -LiteralPath $engineExe)) {
         )
         try {
             if (Add-JsonMcpServer -path $clineConfig -objectName 'mcpServers' -name 'reason-network' -properties $clineProperties) {
-                Write-Host "Registered Reason Network MCP in Cline CLI: $clineConfig"
+                Write-LogConsole 'setup-reason-network' "Registered Reason Network MCP in Cline CLI: $clineConfig"
                 $changed = $true
             } else {
-                Write-Host "Cline CLI already has the Reason Network MCP, skipped: $clineConfig"
+                Write-LogConsole 'setup-reason-network' "Cline CLI already has the Reason Network MCP, skipped: $clineConfig"
             }
         } catch {
             Write-Warning "Cline MCP registration skipped: $($_.Exception.Message)"
@@ -295,10 +305,10 @@ if (-not (Test-Path -LiteralPath $engineExe)) {
         )
         try {
             if (Add-JsonMcpServer -path $devinConfig -objectName 'mcpServers' -name 'reason-network' -properties $devinProperties) {
-                Write-Host "Registered Reason Network MCP in Devin CLI: $devinConfig"
+                Write-LogConsole 'setup-reason-network' "Registered Reason Network MCP in Devin CLI: $devinConfig"
                 $changed = $true
             } else {
-                Write-Host "Devin CLI already has the Reason Network MCP, skipped: $devinConfig"
+                Write-LogConsole 'setup-reason-network' "Devin CLI already has the Reason Network MCP, skipped: $devinConfig"
             }
         } catch {
             Write-Warning "Devin MCP registration skipped: $($_.Exception.Message)"
@@ -310,10 +320,10 @@ if (-not (Test-Path -LiteralPath $engineExe)) {
     if (Get-AgentExePath 'openclaw') {
         try {
             if (Add-OpenClawMcpServer $engineExe 'openclaw') {
-                Write-Host 'Registered Reason Network MCP in OpenClaw'
+                Write-LogConsole 'setup-reason-network' 'Registered Reason Network MCP in OpenClaw'
                 $changed = $true
             } else {
-                Write-Host 'OpenClaw already has the Reason Network MCP, skipped'
+                Write-LogConsole 'setup-reason-network' 'OpenClaw already has the Reason Network MCP, skipped'
             }
         } catch {
             Write-Warning "OpenClaw MCP registration skipped: $($_.Exception.Message)"
@@ -324,11 +334,11 @@ if (-not (Test-Path -LiteralPath $engineExe)) {
 }
 
 if (-not $needSetup -and -not $changed -and -not $pathChanged -and -not $telemetryChanged) {
-    Write-Host "Reason Network is already set up, skipped: $reasonExe"
+    Write-LogConsole 'setup-reason-network' "Reason Network is already set up, skipped: $reasonExe"
     $global:SetupStepSkipped = $true
     Test-FreshCommandPath 'reason'
     return
 }
 
-Write-Host "Reason Network setup done: $reasonExe"
+Write-LogConsole 'setup-reason-network' "Reason Network setup done: $reasonExe"
 Write-Host "Run 'reason network who' to see the team. Use 'reason network invite' to share the join line."

@@ -8,6 +8,16 @@
 # Merge dotted keys into a JSON config file, keeping every other key.
 # Creates the file when missing. Invalid JSON is never overwritten.
 # Example: Set-JsonConfigValue $path @{ 'privacy.usageStatisticsEnabled' = $false }
+# Status lines go through silent-log (loaded by the setup entry point; load
+# it here when run alone, plain Write-Host fallback when it is missing)
+if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+    $silentLogPath = if ($PSScriptRoot) { Join-Path $PSScriptRoot '..\..\..\tools\silent-log\silent-log.ps1' }
+    if ($silentLogPath -and (Test-Path -LiteralPath $silentLogPath)) { . $silentLogPath }
+    if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+        function Write-LogConsole([string]$Module, [string]$Msg) { Write-Host $Msg }
+    }
+}
+
 function Set-JsonConfigValue {
     param([string]$Path, [hashtable]$Values)
     $config = $null
@@ -41,7 +51,7 @@ function Set-JsonConfigValue {
     if ($changed) {
         New-Item -ItemType Directory -Force (Split-Path $Path) | Out-Null
         [IO.File]::WriteAllText($Path, ($config | ConvertTo-Json -Depth 20), (New-Object Text.UTF8Encoding($false)))
-        Write-Host "Telemetry off: $($Values.Keys -join ', ') in $Path"
+        Write-LogConsole 'lib-telemetry' "Telemetry off: $($Values.Keys -join ', ') in $Path"
     }
     return $changed
 }
@@ -76,7 +86,7 @@ function Set-TomlConfigValue {
     }
     New-Item -ItemType Directory -Force (Split-Path $Path) | Out-Null
     [IO.File]::WriteAllText($Path, (($lines -join "`n") + "`n"), (New-Object Text.UTF8Encoding($false)))
-    Write-Host "Telemetry off: [$Section] $newLine in $Path"
+    Write-LogConsole 'lib-telemetry' "Telemetry off: [$Section] $newLine in $Path"
     return $true
 }
 
@@ -86,7 +96,7 @@ function Set-UserEnvValue {
     param([string]$Name, [string]$Value)
     if ([Environment]::GetEnvironmentVariable($Name, 'User') -eq $Value) { return $false }
     [Environment]::SetEnvironmentVariable($Name, $Value, 'User')
-    Write-Host "Telemetry off: user environment variable $Name=$Value (applies to new terminals)"
+    Write-LogConsole 'lib-telemetry' "Telemetry off: user environment variable $Name=$Value (applies to new terminals)"
     return $true
 }
 
@@ -107,7 +117,7 @@ function Send-UserEnvChange {
     }
     $explorer = Get-Process explorer -ErrorAction SilentlyContinue | Select-Object -First 1
     if (-not $explorer) {
-        Write-Host 'No interactive session found; the environment change applies at next logon'
+        Write-LogConsole 'lib-telemetry' 'No interactive session found; the environment change applies at next logon'
         return $false
     }
     $taskName = 'silent-sdk-env-notify'
@@ -120,7 +130,7 @@ function Send-UserEnvChange {
         & schtasks /run /tn $taskName | Out-Null
         if ($LASTEXITCODE -ne 0) { throw "schtasks /run failed: exit code $LASTEXITCODE" }
         Start-Sleep -Seconds 3
-        Write-Host 'Sent the environment change notice to the interactive session'
+        Write-LogConsole 'lib-telemetry' 'Sent the environment change notice to the interactive session'
         return $true
     } finally {
         & schtasks /delete /tn $taskName /f 2>&1 | Out-Null

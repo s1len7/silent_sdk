@@ -6,6 +6,16 @@
 # (agent-browser@agent-browser from vercel-labs/agent-browser).
 # Docs: https://github.com/vercel-labs/agent-browser
 
+# Status lines go through silent-log (loaded by the setup entry point; load
+# it here when run alone, plain Write-Host fallback when it is missing)
+if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+    $silentLogPath = if ($PSScriptRoot) { Join-Path $PSScriptRoot '..\..\..\tools\silent-log\silent-log.ps1' }
+    if ($silentLogPath -and (Test-Path -LiteralPath $silentLogPath)) { . $silentLogPath }
+    if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+        function Write-LogConsole([string]$Module, [string]$Msg) { Write-Host $Msg }
+    }
+}
+
 $ErrorActionPreference = 'Stop'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
@@ -50,13 +60,13 @@ $agentBrowserPath = Get-AgentBrowserPath
 
 # 1. CLI (npm global)
 if ($agentBrowserPath) {
-    Write-Host "agent-browser is already installed: $agentBrowserPath"
+    Write-LogConsole 'setup-agent-browser' "agent-browser is already installed: $agentBrowserPath"
 } else {
     $npm = (Get-Command npm.cmd -ErrorAction SilentlyContinue).Source
     if (-not $npm) {
         throw 'npm not found. Run setup-nodejs.ps1 first to install Node.js'
     }
-    Write-Host 'Installing agent-browser (npm)'
+    Write-LogConsole 'setup-agent-browser' 'Installing agent-browser (npm)'
     $code = Invoke-Logged $npm @('install', '-g', 'agent-browser@latest', '--loglevel', 'error', '--logs-dir', $logDir) 'agent-browser-install.log'
     if ($code -ne 0) { throw "npm install agent-browser failed: exit code $code" }
     $agentBrowserPath = Get-AgentBrowserPath
@@ -69,7 +79,7 @@ if ($LASTEXITCODE -ne 0) { throw "agent-browser --version failed: exit code $LAS
 if (-not $version) { throw 'agent-browser --version returned no version. Reinstall agent-browser' }
 
 # 2. Chrome for Testing download (no-op when already downloaded)
-Write-Host 'Checking the agent-browser Chrome download'
+Write-LogConsole 'setup-agent-browser' 'Checking the agent-browser Chrome download'
 $code = Invoke-Logged $agentBrowserPath @('install') 'agent-browser-chrome-install.log'
 if ($code -ne 0) { throw "agent-browser install failed: exit code $code" }
 
@@ -85,13 +95,13 @@ foreach ($target in $skillTargets) {
         continue
     }
     if (Test-Path $target.SkillFile) {
-        Write-Host "agent-browser skill for $($target.Agent) is already installed"
+        Write-LogConsole 'setup-agent-browser' "agent-browser skill for $($target.Agent) is already installed"
         continue
     }
     if (-not $npx) {
         throw 'npx not found. Run setup-nodejs.ps1 first to install Node.js'
     }
-    Write-Host "Installing the agent-browser skill for $($target.Agent)"
+    Write-LogConsole 'setup-agent-browser' "Installing the agent-browser skill for $($target.Agent)"
     $code = Invoke-Logged $npx @('--yes', 'skills@latest', 'add', 'vercel-labs/agent-browser', '-g', '-a', $target.Agent, '-y') "agent-browser-skill-$($target.Agent).log"
     if ($code -ne 0) { throw "npx skills add vercel-labs/agent-browser for $($target.Agent) failed: exit code $code" }
     if (-not (Test-Path $target.SkillFile)) {
@@ -114,9 +124,9 @@ if ((Test-Path "$HOME\.claude") -or (Get-AgentExePath 'claude')) {
             $installed = @(($listJson | ConvertFrom-Json) | ForEach-Object { "$($_.id)" })
         }
         if ($installed -contains $pluginId) {
-            Write-Host "Claude Code: plugin $pluginId is already installed"
+            Write-LogConsole 'setup-agent-browser' "Claude Code: plugin $pluginId is already installed"
         } else {
-            Write-Host "Installing the Claude Code plugin $pluginId"
+            Write-LogConsole 'setup-agent-browser' "Installing the Claude Code plugin $pluginId"
             $code = Invoke-Logged $claude @('plugin', 'marketplace', 'add', 'vercel-labs/agent-browser') 'agent-browser-claude-marketplace.log'
             if ($code -ne 0) { throw "claude plugin marketplace add vercel-labs/agent-browser failed: exit code $code" }
             # -y is needed because setup runs without a TTY when a plugin declares an install command
@@ -126,14 +136,14 @@ if ((Test-Path "$HOME\.claude") -or (Get-AgentExePath 'claude')) {
         }
     }
 } else {
-    Write-Host "Claude Code is not installed (no claude command or config folder), registration skipped"
+    Write-LogConsole 'setup-agent-browser' "Claude Code is not installed (no claude command or config folder), registration skipped"
 }
 
 if (-not $didWork) {
-    Write-Host "agent-browser $version is already set up, skipped: $agentBrowserPath"
+    Write-LogConsole 'setup-agent-browser' "agent-browser $version is already set up, skipped: $agentBrowserPath"
     $global:SetupStepSkipped = $true
     return
 }
 
-Write-Host "agent-browser $version setup done: $agentBrowserPath"
+Write-LogConsole 'setup-agent-browser' "agent-browser $version setup done: $agentBrowserPath"
 Write-Host 'Update: npm i -g agent-browser@latest, then agent-browser install'

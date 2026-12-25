@@ -4,6 +4,16 @@
 # managers; OpenClaw uses ClawHub.
 # Docs: https://github.com/DietrichGebert/ponytail
 
+# Status lines go through silent-log (loaded by the setup entry point; load
+# it here when run alone, plain Write-Host fallback when it is missing)
+if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+    $silentLogPath = if ($PSScriptRoot) { Join-Path $PSScriptRoot '..\..\..\tools\silent-log\silent-log.ps1' }
+    if ($silentLogPath -and (Test-Path -LiteralPath $silentLogPath)) { . $silentLogPath }
+    if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+        function Write-LogConsole([string]$Module, [string]$Msg) { Write-Host $Msg }
+    }
+}
+
 $ErrorActionPreference = 'Stop'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
@@ -98,7 +108,7 @@ function Get-ClaudePluginId {
 function Install-ClaudePlugin {
     param([string]$Claude, [string]$Id, [string]$Marketplace)
     if (@(Get-ClaudePluginId $Claude) -contains $Id) {
-        Write-Host "Claude Code: plugin $Id is already installed"
+        Write-LogConsole 'setup-ponytail' "Claude Code: plugin $Id is already installed"
         return
     }
     $code = Invoke-Logged $Claude @('plugin', 'marketplace', 'add', $Marketplace)
@@ -110,7 +120,7 @@ function Install-ClaudePlugin {
         throw "plugin $Id was not listed after install"
     }
     $script:didWork = $true
-    Write-Host "Claude Code: installed plugin $Id"
+    Write-LogConsole 'setup-ponytail' "Claude Code: installed plugin $Id"
 }
 
 function Install-OpenCodePlugin {
@@ -128,7 +138,7 @@ function Install-OpenCodePlugin {
         Add-PluginEntry $configPath 'plugin' $Entry
     }
     $script:didWork = $true
-    Write-Host "OpenCode: installed plugin $Entry"
+    Write-LogConsole 'setup-ponytail' "OpenCode: installed plugin $Entry"
 }
 
 function Install-ClawHub {
@@ -150,7 +160,7 @@ function Install-ClawHubSkill {
     $slug = "@$ponytailOwner/$Name"
     $skillDir = Join-Path $openClawSkills "@$ponytailOwner\$Name"
     if (Test-Path (Join-Path $skillDir 'SKILL.md')) {
-        Write-Host "OpenClaw: skill $slug is already installed"
+        Write-LogConsole 'setup-ponytail' "OpenClaw: skill $slug is already installed"
         return
     }
     $code = Invoke-Logged $ClawHub @('install', $slug, '--workdir', $openClawHome, '--dir', 'skills', '--no-input')
@@ -159,7 +169,7 @@ function Install-ClawHubSkill {
         throw "$slug was not found after install: $skillDir"
     }
     $script:didWork = $true
-    Write-Host "OpenClaw: installed skill $slug"
+    Write-LogConsole 'setup-ponytail' "OpenClaw: installed skill $slug"
 }
 
 # Claude Code: install the Ponytail plugin at user scope
@@ -180,7 +190,7 @@ if ((Test-Path $claudeHome) -or (Get-AgentExePath 'claude')) {
         }
     }
 } else {
-    Write-Host "Claude Code is not installed (no command or config folder), registration skipped"
+    Write-LogConsole 'setup-ponytail' "Claude Code is not installed (no command or config folder), registration skipped"
 }
 
 # OpenCode: Ponytail as a plugin
@@ -195,7 +205,7 @@ if ((Test-Path $openCodeHome) -or (Get-AgentExePath 'opencode')) {
             @{ Entry = '@dietrichgebert/ponytail'; Pattern = '^@dietrichgebert/ponytail(@|$)' }
         )) {
             if (Test-PluginEntry $configPaths $configKeys $plugin.Pattern) {
-                Write-Host "OpenCode: plugin $($plugin.Entry) is already configured"
+                Write-LogConsole 'setup-ponytail' "OpenCode: plugin $($plugin.Entry) is already configured"
                 continue
             }
             try {
@@ -209,7 +219,7 @@ if ((Test-Path $openCodeHome) -or (Get-AgentExePath 'opencode')) {
         }
     }
 } else {
-    Write-Host "OpenCode is not installed (no command or config folder), registration skipped"
+    Write-LogConsole 'setup-ponytail' "OpenCode is not installed (no command or config folder), registration skipped"
 }
 
 # Kilo: Ponytail as a plugin
@@ -222,7 +232,7 @@ if ((Test-Path $kiloHome) -or (Get-AgentExePath 'kilo')) {
     )
     $ponytailPattern = '^@dietrichgebert/ponytail(@|$)'
     if (Test-PluginEntry $kiloConfigs @('plugin') $ponytailPattern) {
-        Write-Host 'Kilo: plugin @dietrichgebert/ponytail is already configured'
+        Write-LogConsole 'setup-ponytail' 'Kilo: plugin @dietrichgebert/ponytail is already configured'
     } elseif (-not $kilo) {
         $failures += 'Kilo: kilo command not found. Run setup-kilo-cli.ps1 first'
     } else {
@@ -233,20 +243,20 @@ if ((Test-Path $kiloHome) -or (Get-AgentExePath 'kilo')) {
                 throw 'ponytail was not found in the config after install'
             }
             $script:didWork = $true
-            Write-Host 'Kilo: installed plugin @dietrichgebert/ponytail'
+            Write-LogConsole 'setup-ponytail' 'Kilo: installed plugin @dietrichgebert/ponytail'
         } catch {
             $failures += "Kilo: $($_.Exception.Message)"
         }
     }
 } else {
-    Write-Host "Kilo is not installed (no command or config folder), registration skipped"
+    Write-LogConsole 'setup-ponytail' "Kilo is not installed (no command or config folder), registration skipped"
 }
 
 # OpenClaw: Ponytail from ClawHub
 if ((Test-Path $openClawHome) -or (Get-AgentExePath 'openclaw')) {
     $missingPonytail = @($ponytailSkills | Where-Object { -not (Test-Path (Join-Path $openClawSkills "@$ponytailOwner\$_\SKILL.md")) })
     if (-not $missingPonytail) {
-        Write-Host 'OpenClaw: Ponytail skills are already installed'
+        Write-LogConsole 'setup-ponytail' 'OpenClaw: Ponytail skills are already installed'
     } else {
         try {
             $clawhub = Install-ClawHub
@@ -259,15 +269,15 @@ if ((Test-Path $openClawHome) -or (Get-AgentExePath 'openclaw')) {
         }
     }
 } else {
-    Write-Host "OpenClaw is not installed (no command or config folder), registration skipped"
+    Write-LogConsole 'setup-ponytail' "OpenClaw is not installed (no command or config folder), registration skipped"
 }
 
 if ($failures) {
     throw ($failures -join '; ')
 }
 if (-not $script:didWork) {
-    Write-Host 'Ponytail is already set up, skipped'
+    Write-LogConsole 'setup-ponytail' 'Ponytail is already set up, skipped'
     $global:SetupStepSkipped = $true
     return
 }
-Write-Host "Ponytail setup done (log: $installLog)"
+Write-LogConsole 'setup-ponytail' "Ponytail setup done (log: $installLog)"

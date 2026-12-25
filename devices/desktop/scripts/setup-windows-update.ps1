@@ -6,6 +6,16 @@
 # Windows Update COM objects stay on that one thread. This thread only reports: a progress bar,
 # "[i/N]" lines and a heartbeat line every minute (also written to the setup log).
 
+# Status lines go through silent-log (loaded by the setup entry point; load
+# it here when run alone, plain Write-Host fallback when it is missing)
+if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+    $silentLogPath = if ($PSScriptRoot) { Join-Path $PSScriptRoot '..\..\..\tools\silent-log\silent-log.ps1' }
+    if ($silentLogPath -and (Test-Path -LiteralPath $silentLogPath)) { . $silentLogPath }
+    if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+        function Write-LogConsole([string]$Module, [string]$Msg) { Write-Host $Msg }
+    }
+}
+
 $ErrorActionPreference = 'Stop'
 
 $heartbeatSeconds = 60
@@ -93,7 +103,7 @@ $ps = [powershell]::Create().AddScript($worker).AddArgument($state)
 $handle = $ps.BeginInvoke()
 $start = Get-Date
 $lastBeat = $start
-Write-Host 'Searching for updates (software and drivers)...'
+Write-LogConsole 'setup-windows-update' 'Searching for updates (software and drivers)...'
 
 # Report until the worker finishes
 function Write-WorkerMessages {
@@ -131,7 +141,7 @@ try {
 }
 
 if ($state.UpToDate) {
-    Write-Host 'Windows is up to date, skipped'
+    Write-LogConsole 'setup-windows-update' 'Windows is up to date, skipped'
     $global:SetupStepSkipped = $true
     return
 }
@@ -139,4 +149,4 @@ if ($state.Reboot) {
     Write-Warning 'Reboot required to finish the updates. Reboot, then run the setup again to install any remaining updates.'
 }
 if ($state.Failed) { throw "$($state.Failed) of $($state.Total) updates failed to install" }
-Write-Host "Windows updates installed: $($state.Total)"
+Write-LogConsole 'setup-windows-update' "Windows updates installed: $($state.Total)"

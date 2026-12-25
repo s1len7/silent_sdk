@@ -14,6 +14,16 @@
 # it. Plugin install, gateway install and gateway restart therefore run
 # de-elevated through a limited scheduled task, like setup-phonebox-server.ps1.
 
+# Status lines go through silent-log (loaded by the setup entry point; load
+# it here when run alone, plain Write-Host fallback when it is missing)
+if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+    $silentLogPath = if ($PSScriptRoot) { Join-Path $PSScriptRoot '..\..\..\tools\silent-log\silent-log.ps1' }
+    if ($silentLogPath -and (Test-Path -LiteralPath $silentLogPath)) { . $silentLogPath }
+    if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+        function Write-LogConsole([string]$Module, [string]$Msg) { Write-Host $Msg }
+    }
+}
+
 $ErrorActionPreference = 'Stop'
 [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 
@@ -125,7 +135,7 @@ if ($gateway.Listening -and $gateway.SessionId -eq 0) {
 
 if ($configOk -and $config.HasPassword -and $firewall.Ours -and $firewall.Broad.Count -eq 0 -and
     $pluginOk -and $autostartOk -and $gatewayOk -and $loginOk) {
-    Write-Host "Hermes Mobile is already set up, skipped: $publicUrl"
+    Write-LogConsole 'setup-hermes-mobile' "Hermes Mobile is already set up, skipped: $publicUrl"
     $global:SetupStepSkipped = $true
     return
 }
@@ -137,7 +147,7 @@ if (-not $configOk) {
         & $hermesExe config set $pair[0] $pair[1] | Out-Null
         if ($LASTEXITCODE -ne 0) { throw "hermes config set $($pair[0]) failed: exit code $LASTEXITCODE" }
     }
-    Write-Host "Hermes Webapp bound to the LAN: host=$lanIp public_url=$publicUrl"
+    Write-LogConsole 'setup-hermes-mobile' "Hermes Webapp bound to the LAN: host=$lanIp public_url=$publicUrl"
     $restartNeeded = $true
 }
 
@@ -165,7 +175,7 @@ if (-not $config.HasPassword) {
             $plainFirst = $null
             $plainSecond = $null
         }
-        Write-Host 'Hermes Webapp password set. Store it in Vaultwarden.'
+        Write-LogConsole 'setup-hermes-mobile' 'Hermes Webapp password set. Store it in Vaultwarden.'
         $restartNeeded = $true
     } else {
         Write-Warning "No Hermes Webapp password is set and there is no terminal to prompt on. Run 'hermes webapp password --username $env:USERNAME' in a desktop terminal, then run this step again."
@@ -176,11 +186,11 @@ if (-not $config.HasPassword) {
 if (-not $firewall.Ours) {
     New-NetFirewallRule -DisplayName $fwName -Direction Inbound -Action Allow -Protocol TCP `
         -LocalPort $port -RemoteAddress LocalSubnet -Profile Private, Public | Out-Null
-    Write-Host "Firewall rule added: $fwName (TCP $port, LocalSubnet)"
+    Write-LogConsole 'setup-hermes-mobile' "Firewall rule added: $fwName (TCP $port, LocalSubnet)"
 }
 foreach ($rule in $firewall.Broad) {
     Remove-NetFirewallRule -Name $rule.Name
-    Write-Host "Removed broad firewall rule for TCP ${port}: $($rule.DisplayName) (any remote address)"
+    Write-LogConsole 'setup-hermes-mobile' "Removed broad firewall rule for TCP ${port}: $($rule.DisplayName) (any remote address)"
 }
 
 if (-not $pluginOk -or -not $autostartOk -or -not $gatewayOk -or $restartNeeded) {
@@ -231,7 +241,7 @@ try {
         Unregister-ScheduledTask -TaskName $taskName -Confirm:$false -ErrorAction SilentlyContinue
         Remove-Item $wrapper -ErrorAction SilentlyContinue
     }
-    Write-Host "Hermes gateway set up in the interactive session. Log: $installLog"
+    Write-LogConsole 'setup-hermes-mobile' "Hermes gateway set up in the interactive session. Log: $installLog"
 }
 
 $deadline = (Get-Date).AddSeconds(60)
@@ -245,7 +255,7 @@ if (-not $loginOk) {
     throw "Hermes Mobile verification failed: gateway listening=$($gateway.Listening) session=$($gateway.SessionId), login page did not answer for both $lanIp and $hostName."
 }
 
-Write-Host "Hermes Mobile setup done. In the app choose 'Connect to a Self-Hosted Server' and enter $publicUrl"
+Write-LogConsole 'setup-hermes-mobile' "Hermes Mobile setup done. In the app choose 'Connect to a Self-Hosted Server' and enter $publicUrl"
 if ($passwordIncomplete) {
     Write-Warning 'Hermes Mobile sign-in password is still not set; the app cannot sign in until it is.'
 }

@@ -10,6 +10,16 @@
 # shows a notice. MUSE_NO_UPDATE_CHECK=1 silences that check, so the user
 # environment variable is set here and checked on reruns.
 
+# Status lines go through silent-log (loaded by the setup entry point; load
+# it here when run alone, plain Write-Host fallback when it is missing)
+if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+    $silentLogPath = if ($PSScriptRoot) { Join-Path $PSScriptRoot '..\..\..\tools\silent-log\silent-log.ps1' }
+    if ($silentLogPath -and (Test-Path -LiteralPath $silentLogPath)) { . $silentLogPath }
+    if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+        function Write-LogConsole([string]$Module, [string]$Msg) { Write-Host $Msg }
+    }
+}
+
 $ErrorActionPreference = 'Stop'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
@@ -38,13 +48,13 @@ $museCliPath = Get-MuseCliPath
 if ($museCliPath -and (Test-Path $skillFile) -and -not $envChanged) {
     $version = ((& $museCliPath --version) -join '').Trim()
     if ($LASTEXITCODE -eq 0 -and $version) {
-        Write-Host "muse-cli is already installed, skipped: $version ($museCliPath)"
+        Write-LogConsole 'setup-muse-cli' "muse-cli is already installed, skipped: $version ($museCliPath)"
         $global:SetupStepSkipped = $true
         return
     }
 }
 
-Write-Host 'Installing muse-cli (upstream installer, no launch)'
+Write-LogConsole 'setup-muse-cli' 'Installing muse-cli (upstream installer, no launch)'
 $installer = Join-Path $env:TEMP 'muse-cli-install.ps1'
 & curl.exe -fL --progress-bar -o $installer 'https://raw.githubusercontent.com/nikships/muse-cli/main/install.ps1'
 if ($LASTEXITCODE -ne 0) { throw "Downloading the muse-cli installer failed: exit code $LASTEXITCODE" }
@@ -68,6 +78,6 @@ $version = ((& $museCliPath --version) -join '').Trim()
 if ($LASTEXITCODE -ne 0 -or -not $version) { throw "muse-cli --version failed (log: $installLog)" }
 if (-not (Test-Path $skillFile)) { throw "muse-cli skill not found after install (expected: $skillFile, log: $installLog)" }
 
-Write-Host "muse-cli setup done: $version ($museCliPath)"
+Write-LogConsole 'setup-muse-cli' "muse-cli setup done: $version ($museCliPath)"
 Write-Host "Log in once by hand: muse-cli auth export, then muse-cli status"
 Write-Host 'Update: muse-cli update'

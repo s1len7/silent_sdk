@@ -4,6 +4,16 @@
 # marketplace. OpenCode, Kilo, Devin CLI and OpenClaw get the same skills through the skills CLI.
 # Docs: https://github.com/anthropics/skills
 
+# Status lines go through silent-log (loaded by the setup entry point; load
+# it here when run alone, plain Write-Host fallback when it is missing)
+if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+    $silentLogPath = if ($PSScriptRoot) { Join-Path $PSScriptRoot '..\..\..\tools\silent-log\silent-log.ps1' }
+    if ($silentLogPath -and (Test-Path -LiteralPath $silentLogPath)) { . $silentLogPath }
+    if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+        function Write-LogConsole([string]$Module, [string]$Msg) { Write-Host $Msg }
+    }
+}
+
 $ErrorActionPreference = 'Stop'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
@@ -67,7 +77,7 @@ function Get-ClaudePluginId {
 function Install-ClaudePlugin {
     param([string]$Claude, [string]$Id, [string]$Marketplace)
     if (@(Get-ClaudePluginId $Claude) -contains $Id) {
-        Write-Host "Claude Code: plugin $Id is already installed"
+        Write-LogConsole 'setup-anthropic-skills' "Claude Code: plugin $Id is already installed"
         return
     }
     $code = Invoke-Logged $Claude @('plugin', 'marketplace', 'add', $Marketplace)
@@ -79,7 +89,7 @@ function Install-ClaudePlugin {
         throw "plugin $Id was not listed after install"
     }
     $script:didWork = $true
-    Write-Host "Claude Code: installed plugin $Id"
+    Write-LogConsole 'setup-anthropic-skills' "Claude Code: installed plugin $Id"
 }
 
 function Install-SkillSet {
@@ -94,7 +104,7 @@ function Install-SkillSet {
 function Ensure-SkillSet {
     param([string]$Label, [string]$Dir, [string]$Agent, [string]$Source, [string]$SetName, [string[]]$Names)
     if (Test-SkillSet $Dir $Names) {
-        Write-Host "$Label`: $SetName skills are already installed"
+        Write-LogConsole 'setup-anthropic-skills' "$Label`: $SetName skills are already installed"
         return
     }
     if (-not $npx) {
@@ -108,7 +118,7 @@ function Ensure-SkillSet {
         if (-not (Test-SkillSet $Dir $Names)) {
             throw "$SetName skills were not all found in $Dir"
         }
-        Write-Host "$Label`: installed $SetName skills"
+        Write-LogConsole 'setup-anthropic-skills' "$Label`: installed $SetName skills"
     } catch {
         $script:failures += "$Label`: $($_.Exception.Message)"
     }
@@ -135,21 +145,21 @@ if ((Test-Path $claudeHome) -or (Get-AgentExePath 'claude')) {
         }
     }
 } else {
-    Write-Host "Claude Code is not installed (no command or config folder), registration skipped"
+    Write-LogConsole 'setup-anthropic-skills' "Claude Code is not installed (no command or config folder), registration skipped"
 }
 
 # OpenCode: Anthropic document and example skills through the skills CLI
 if ((Test-Path $openCodeHome) -or (Get-AgentExePath 'opencode')) {
     Ensure-SkillSet 'OpenCode' $agentsSkills 'opencode' 'anthropics/skills' 'Anthropic' $anthropicSkills
 } else {
-    Write-Host "OpenCode is not installed (no command or config folder), registration skipped"
+    Write-LogConsole 'setup-anthropic-skills' "OpenCode is not installed (no command or config folder), registration skipped"
 }
 
 # Kilo: Anthropic document and example skills through the skills CLI
 if ((Test-Path $kiloHome) -or (Get-AgentExePath 'kilo')) {
     Ensure-SkillSet 'Kilo' $agentsSkills 'kilo' 'anthropics/skills' 'Anthropic' $anthropicSkills
 } else {
-    Write-Host "Kilo is not installed (no command or config folder), registration skipped"
+    Write-LogConsole 'setup-anthropic-skills' "Kilo is not installed (no command or config folder), registration skipped"
 }
 
 # Devin CLI: no plugin. It reads the shared ~\.agents\skills folder, so the skills go there;
@@ -163,22 +173,22 @@ if ((Test-Path $devinHome) -or (Get-AgentExePath 'devin')) {
         $failures += 'Devin CLI: devin command not found. Run setup-devin-cli.ps1 first'
     }
 } else {
-    Write-Host "Devin CLI is not installed (no command or config folder), registration skipped"
+    Write-LogConsole 'setup-anthropic-skills' "Devin CLI is not installed (no command or config folder), registration skipped"
 }
 
 # OpenClaw: Anthropic document and example skills through the skills CLI
 if ((Test-Path $openClawHome) -or (Get-AgentExePath 'openclaw')) {
     Ensure-SkillSet 'OpenClaw' $openClawSkills 'openclaw' 'anthropics/skills' 'Anthropic' $anthropicSkills
 } else {
-    Write-Host "OpenClaw is not installed (no command or config folder), registration skipped"
+    Write-LogConsole 'setup-anthropic-skills' "OpenClaw is not installed (no command or config folder), registration skipped"
 }
 
 if ($failures) {
     throw ($failures -join '; ')
 }
 if (-not $script:didWork) {
-    Write-Host 'Anthropic skills is already set up, skipped'
+    Write-LogConsole 'setup-anthropic-skills' 'Anthropic skills is already set up, skipped'
     $global:SetupStepSkipped = $true
     return
 }
-Write-Host "Anthropic skills setup done (log: $installLog)"
+Write-LogConsole 'setup-anthropic-skills' "Anthropic skills setup done (log: $installLog)"

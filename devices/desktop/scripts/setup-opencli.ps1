@@ -5,6 +5,16 @@
 # %APPDATA%\npm\opencli.cmd running the app's bundled node and CLI entry, so app updates carry over.
 # Docs: https://github.com/jackwener/OpenCLI#quick-start
 
+# Status lines go through silent-log (loaded by the setup entry point; load
+# it here when run alone, plain Write-Host fallback when it is missing)
+if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+    $silentLogPath = if ($PSScriptRoot) { Join-Path $PSScriptRoot '..\..\..\tools\silent-log\silent-log.ps1' }
+    if ($silentLogPath -and (Test-Path -LiteralPath $silentLogPath)) { . $silentLogPath }
+    if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+        function Write-LogConsole([string]$Module, [string]$Msg) { Write-Host $Msg }
+    }
+}
+
 $ErrorActionPreference = 'Stop'
 $heartbeatLib = Join-Path $PSScriptRoot '..\..\_shared\lib-heartbeat.ps1'
 if (Test-Path -LiteralPath $heartbeatLib) { . $heartbeatLib }
@@ -31,13 +41,13 @@ $opencliBrowserSkillDir = Join-Path $HOME '.agents\skills\opencli-browser'
 $opencliBrowserSkillFile = Join-Path $opencliBrowserSkillDir 'SKILL.md'
 
 if (Test-Path $opencliBrowserSkillFile) {
-    Write-Host 'opencli-browser skill is already installed, skipped.'
+    Write-LogConsole 'setup-opencli' 'opencli-browser skill is already installed, skipped.'
 } else {
     Write-Warning "opencli-browser skill is not installed at $opencliBrowserSkillFile. Install it with 'opencli skills add opencli-browser' or via OpenCLIApp."
 }
 
 if (Test-Command) {
-    Write-Host 'OpenCLI is already set up (opencli command found), skipped. Updates: OpenCLIApp tray menu'
+    Write-LogConsole 'setup-opencli' 'OpenCLI is already set up (opencli command found), skipped. Updates: OpenCLIApp tray menu'
     Write-ExtensionHint
     $global:SetupStepSkipped = $true
     return
@@ -49,8 +59,8 @@ if (-not (Test-Path $appExe)) {
     $url = $manifest.platforms.'windows-x86_64'.url
     if (-not $url) { throw "No Windows installer in $manifestUrl" }
     $exe = "$env:TEMP\OpenCLIApp-setup.exe"
-    Write-Host "[1/2] Installing OpenCLIApp $($manifest.version)"
-    Write-Host "Downloading $(Split-Path $exe -Leaf)"
+    Write-LogConsole 'setup-opencli' "[1/2] Installing OpenCLIApp $($manifest.version)"
+    Write-LogConsole 'setup-opencli' "Downloading $(Split-Path $exe -Leaf)"
     & curl.exe -fL --progress-bar -o $exe $url
     if ($LASTEXITCODE -ne 0) { throw "Download failed: exit code $LASTEXITCODE" }
     $p = Wait-ProcessWithHeartbeat -FilePath $exe -ArgumentList '/S' -Label 'installing OpenCLI'
@@ -68,9 +78,9 @@ $shimDir = "$env:APPDATA\npm"
 New-Item -ItemType Directory -Force $shimDir | Out-Null
 $shim = Join-Path $shimDir 'opencli.cmd'
 Set-Content $shim "@echo off`r`n`"$nodeExe`" `"$cliMain`" %*" -Encoding ASCII
-Write-Host "[2/2] opencli command shim written: $shim"
+Write-LogConsole 'setup-opencli' "[2/2] opencli command shim written: $shim"
 if (($env:Path -split ';') -notcontains $shimDir) { $env:Path = "$shimDir;$env:Path" }
 & $shim --version
 if ($LASTEXITCODE -ne 0) { throw "opencli shim failed: exit code $LASTEXITCODE" }
 Write-ExtensionHint
-Write-Host 'OpenCLI setup done'
+Write-LogConsole 'setup-opencli' 'OpenCLI setup done'

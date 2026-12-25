@@ -8,6 +8,16 @@
 # Telemetry: the Obsidian app collects none. The npx skills installer sends
 # anonymous usage data by default, so it is turned off below.
 
+# Status lines go through silent-log (loaded by the setup entry point; load
+# it here when run alone, plain Write-Host fallback when it is missing)
+if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+    $silentLogPath = if ($PSScriptRoot) { Join-Path $PSScriptRoot '..\..\..\tools\silent-log\silent-log.ps1' }
+    if ($silentLogPath -and (Test-Path -LiteralPath $silentLogPath)) { . $silentLogPath }
+    if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+        function Write-LogConsole([string]$Module, [string]$Msg) { Write-Host $Msg }
+    }
+}
+
 $ErrorActionPreference = 'Stop'
 $heartbeatLib = Join-Path $PSScriptRoot '..\..\_shared\lib-heartbeat.ps1'
 if (Test-Path -LiteralPath $heartbeatLib) { . $heartbeatLib }
@@ -26,13 +36,13 @@ $obsidianExe = "$env:LOCALAPPDATA\Programs\Obsidian\Obsidian.exe"
 $skills = @('defuddle', 'json-canvas', 'knap', 'obsidian-bases', 'obsidian-cli', 'obsidian-headless', 'obsidian-markdown')
 $skillsInstalled = -not ($skills | Where-Object { -not (Test-Path (Join-Path $HOME ".agents\skills\$_\SKILL.md")) })
 if ((Test-Path $obsidianExe) -and $skillsInstalled) {
-    Write-Host "Obsidian and obsidian-skills are already installed, skipped: $obsidianExe"
+    Write-LogConsole 'setup-obsidian' "Obsidian and obsidian-skills are already installed, skipped: $obsidianExe"
     $global:SetupStepSkipped = $true
     return
 }
 
 if (Test-Path $obsidianExe) {
-    Write-Host "Obsidian is already installed, skipped: $obsidianExe"
+    Write-LogConsole 'setup-obsidian' "Obsidian is already installed, skipped: $obsidianExe"
 } else {
     # Per-user installer asset of the latest release (not the -allusers one);
     # the plain Obsidian-<version>.exe is x64, ARM64 has an -arm64 suffix
@@ -41,13 +51,13 @@ if (Test-Path $obsidianExe) {
     $asset = $release.assets | Where-Object name -match $pattern | Select-Object -First 1
     if (-not $asset) { throw "No per-user Windows installer in Obsidian release $($release.tag_name) (pattern: $pattern)" }
     $exe = "$env:TEMP\$($asset.name)"
-    Write-Host "Downloading $($asset.name) (Obsidian $($release.tag_name))"
+    Write-LogConsole 'setup-obsidian' "Downloading $($asset.name) (Obsidian $($release.tag_name))"
     & curl.exe -fL --progress-bar -o $exe $asset.browser_download_url
     if ($LASTEXITCODE -ne 0) { throw "Download failed: exit code $LASTEXITCODE" }
     # NSIS installer: /S is the silent switch and it has no log option, so
     # the install log only records what was run and how it ended
     $installLog = Join-Path $logDir 'obsidian-install.log'
-    Write-Host "Installing Obsidian $($release.tag_name) (per-user, silent)"
+    Write-LogConsole 'setup-obsidian' "Installing Obsidian $($release.tag_name) (per-user, silent)"
     $proc = Wait-ProcessWithHeartbeat -FilePath $exe -ArgumentList '/S' -Label 'installing Obsidian'
     "installer=$exe url=$($asset.browser_download_url) exit_code=$($proc.ExitCode)" |
         Out-File -FilePath $installLog -Encoding utf8
@@ -56,13 +66,13 @@ if (Test-Path $obsidianExe) {
 }
 $version = (Get-Item $obsidianExe).VersionInfo.FileVersion
 if (-not $version) { throw "Could not read the Obsidian version from $obsidianExe" }
-Write-Host "Obsidian $version`: $obsidianExe"
+Write-LogConsole 'setup-obsidian' "Obsidian $version`: $obsidianExe"
 
 # obsidian-skills: 7 skills teaching agents the Obsidian file formats and CLI.
 # Installed only when a skill is missing; delete one skill folder under
 # ~/.agents/skills and rerun this step to refresh them all.
 if ($skillsInstalled) {
-    Write-Host "Obsidian $version setup done (skills already installed: $($skills -join ', '))"
+    Write-LogConsole 'setup-obsidian' "Obsidian $version setup done (skills already installed: $($skills -join ', '))"
     Write-Host 'Create a vault by hand on first run. The obsidian CLI only works while the app is running'
     return
 }
@@ -70,7 +80,7 @@ $npx = (Get-Command npx.cmd -ErrorAction SilentlyContinue).Source
 if (-not $npx) {
     throw 'npx not found. Run setup-nodejs.ps1 first to install Node.js'
 }
-Write-Host 'Installing obsidian-skills (npx skills add obsidianmd/obsidian-skills -g)'
+Write-LogConsole 'setup-obsidian' 'Installing obsidian-skills (npx skills add obsidianmd/obsidian-skills -g)'
 $skillsLog = Join-Path $logDir 'obsidian-skills-install.log'
 $code = Invoke-Logged $npx @('--yes', 'skills', 'add', 'obsidianmd/obsidian-skills', '-g', '-a', '*', '-y') $skillsLog
 if ($code -ne 0) { throw "npx skills add obsidianmd/obsidian-skills failed: exit code $code (log: $skillsLog)" }
@@ -82,5 +92,5 @@ foreach ($skill in $skills) {
     }
 }
 
-Write-Host "Obsidian $version setup done (skills: $($skills -join ', '))"
+Write-LogConsole 'setup-obsidian' "Obsidian $version setup done (skills: $($skills -join ', '))"
 Write-Host 'Create a vault by hand on first run. The obsidian CLI only works while the app is running'

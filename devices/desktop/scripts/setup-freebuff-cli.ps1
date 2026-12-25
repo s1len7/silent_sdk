@@ -4,6 +4,16 @@
 # Telemetry: prompts, usage data and ad signals are collected and there is no
 # official opt-out setting, so nothing can be turned off here.
 
+# Status lines go through silent-log (loaded by the setup entry point; load
+# it here when run alone, plain Write-Host fallback when it is missing)
+if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+    $silentLogPath = if ($PSScriptRoot) { Join-Path $PSScriptRoot '..\..\..\tools\silent-log\silent-log.ps1' }
+    if ($silentLogPath -and (Test-Path -LiteralPath $silentLogPath)) { . $silentLogPath }
+    if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+        function Write-LogConsole([string]$Module, [string]$Msg) { Write-Host $Msg }
+    }
+}
+
 $ErrorActionPreference = 'Stop'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
@@ -27,7 +37,7 @@ function Get-FreebuffPath {
 
 $freebuffPath = Get-FreebuffPath
 if ($freebuffPath) {
-    Write-Host "Freebuff CLI is already installed, skipped: $freebuffPath"
+    Write-LogConsole 'setup-freebuff-cli' "Freebuff CLI is already installed, skipped: $freebuffPath"
     $global:SetupStepSkipped = $true
     return
 }
@@ -37,7 +47,7 @@ if (-not $npm) {
     throw 'npm not found. Run setup-nodejs.ps1 first to install Node.js'
 }
 
-Write-Host 'Installing the Freebuff CLI (npm freebuff)'
+Write-LogConsole 'setup-freebuff-cli' 'Installing the Freebuff CLI (npm freebuff)'
 $installLog = Join-Path $logDir 'freebuff-cli-install.log'
 $previous = $ErrorActionPreference
 $ErrorActionPreference = 'Continue'
@@ -54,6 +64,6 @@ $version = ((& $freebuffPath --version) -join '').Trim()
 if ($LASTEXITCODE -ne 0) { throw "freebuff --version failed: exit code $LASTEXITCODE" }
 if (-not $version) { throw 'freebuff --version returned no version. Reinstall freebuff' }
 
-Write-Host "Freebuff CLI $version setup done: $freebuffPath"
+Write-LogConsole 'setup-freebuff-cli' "Freebuff CLI $version setup done: $freebuffPath"
 Write-Host "Update: npm i -g freebuff@latest"
 Write-Host "Run 'freebuff login' once, then 'freebuff' in a project folder"

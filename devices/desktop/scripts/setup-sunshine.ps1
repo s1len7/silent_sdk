@@ -6,6 +6,16 @@
 # Sunshine admin account creation and phone pairing stay user steps; no
 # credential or pairing data is stored here.
 param([switch]$ElevatedRetry)
+# Status lines go through silent-log (loaded by the setup entry point; load
+# it here when run alone, plain Write-Host fallback when it is missing)
+if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+    $silentLogPath = if ($PSScriptRoot) { Join-Path $PSScriptRoot '..\..\..\tools\silent-log\silent-log.ps1' }
+    if ($silentLogPath -and (Test-Path -LiteralPath $silentLogPath)) { . $silentLogPath }
+    if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+        function Write-LogConsole([string]$Module, [string]$Msg) { Write-Host $Msg }
+    }
+}
+
 $ErrorActionPreference = 'Stop'
 $heartbeatLib = Join-Path $PSScriptRoot '..\..\_shared\lib-heartbeat.ps1'
 if (Test-Path -LiteralPath $heartbeatLib) { . $heartbeatLib }
@@ -20,7 +30,7 @@ $targetHeight = 768
 $wantedResolutions = @(@(1280, 720), @(960, 540), @(768, 432), @(640, 360), @(640, 480), @(320, 240), @(520, 240), @(768, 354))
 $fwScope = @('LocalSubnet', '100.64.0.0/10', 'fd7a:115c:a1e0::/48')
 function Skip-Step($reason) {
-    Write-Host "Sunshine setup skipped: $reason"
+    Write-LogConsole 'setup-sunshine' "Sunshine setup skipped: $reason"
     $global:SetupStepSkipped = $true
 }
 
@@ -159,7 +169,7 @@ function Get-State {
 $state = Get-State
 $checks = @('SunshineExe','Service','VddDevice','VddSettings','DisplayMode','StreamAudioOff','UpdateCheckOff','OutputName','Firewall','Port')
 $missing = @($checks | Where-Object { -not $state[$_] })
-Write-Host "Sunshine state: missing $($missing -join ', ')"
+Write-LogConsole 'setup-sunshine' "Sunshine state: missing $($missing -join ', ')"
 if ($missing.Count -eq 0) {
     Skip-Step "Sunshine and the virtual display are already configured ($($state.Display.Gdi) ${targetWidth}x${targetHeight} portrait, stream audio off)"
     return
@@ -179,7 +189,7 @@ if (-not $isElevated) {
         Skip-Step "no admin rights for $($identity.Name); Sunshine and the virtual display driver need an administrator install"
         return
     }
-    Write-Host 'Sunshine setup needs admin rights, relaunching elevated (UAC prompt)'
+    Write-LogConsole 'setup-sunshine' 'Sunshine setup needs admin rights, relaunching elevated (UAC prompt)'
     try {
         $proc = Start-Process powershell -Verb RunAs -Wait -PassThru -ArgumentList @(
             '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$PSCommandPath`"", '-ElevatedRetry')
@@ -188,7 +198,7 @@ if (-not $isElevated) {
         return
     }
     if ($proc.ExitCode -ne 0) { throw "Elevated Sunshine setup failed: exit code $($proc.ExitCode)" }
-    Write-Host 'Sunshine setup done in the elevated window'
+    Write-LogConsole 'setup-sunshine' 'Sunshine setup done in the elevated window'
     return
 }
 
@@ -201,14 +211,14 @@ function Get-ReleaseAsset($repo, $namePattern) {
 
 function Save-VerifiedAsset($asset) {
     $path = Join-Path $env:TEMP $asset.name
-    Write-Host "Downloading $($asset.name)"
+    Write-LogConsole 'setup-sunshine' "Downloading $($asset.name)"
     & curl.exe -fL --progress-bar -o $path $asset.browser_download_url
     if ($LASTEXITCODE -ne 0) { throw "Download failed: $($asset.name) exit code $LASTEXITCODE" }
     if ($asset.digest -notmatch '^sha256:([0-9a-f]+)$') { throw "No SHA-256 digest published for $($asset.name); refusing unverified install" }
     if ($asset.digest -match '^sha256:([0-9a-f]+)$') {
         $hash = (Get-FileHash $path -Algorithm SHA256).Hash.ToLower()
         if ($hash -ne $Matches[1]) { throw "SHA-256 mismatch for $($asset.name): $hash" }
-        Write-Host "SHA-256 verified: $($asset.name)"
+        Write-LogConsole 'setup-sunshine' "SHA-256 verified: $($asset.name)"
     }
     return $path
 }
@@ -220,7 +230,7 @@ if (-not $state.SunshineExe -or -not (Get-Service -Name 'SunshineService' -Error
     if ($proc.ExitCode -notin 0, 3010) { throw "Sunshine installer failed with exit code $($proc.ExitCode)" }
     if ($proc.ExitCode -eq 3010) { Write-Warning 'Sunshine installer asks for a reboot; continuing, a reboot may be needed before the service starts' }
     if (-not (Test-Path $sunshineExe)) { throw "Sunshine installer finished but $sunshineExe is missing" }
-    Write-Host "Sunshine $($found.Release.tag_name) installed"
+    Write-LogConsole 'setup-sunshine' "Sunshine $($found.Release.tag_name) installed"
 }
 
 $existingVdd = Get-PnpDevice -Class Display -FriendlyName 'Virtual Display Driver' -ErrorAction SilentlyContinue | Select-Object -First 1
@@ -283,7 +293,7 @@ public class SdkRootDevice {
             Select-Object -First 1
     } while ((-not $vddDev -or $vddDev.Status -ne 'OK') -and (Get-Date) -lt $deadline)
     if (-not $vddDev -or $vddDev.Status -ne 'OK') { throw 'Virtual Display Driver device did not become OK after install' }
-    Write-Host "Virtual Display Driver $($found.Release.tag_name) installed"
+    Write-LogConsole 'setup-sunshine' "Virtual Display Driver $($found.Release.tag_name) installed"
 }
 
 if (-not (Get-VddSettingsOk)) {
@@ -292,7 +302,7 @@ if (-not (Get-VddSettingsOk)) {
         $zip = Save-VerifiedAsset $found.Asset
         if (-not (Test-Path $vddDir)) { New-Item -ItemType Directory -Path $vddDir -Force | Out-Null }
         Expand-Archive $zip -DestinationPath $vddDir -Force
-        Write-Host 'Restored default vdd_settings.xml from the driver package'
+        Write-LogConsole 'setup-sunshine' 'Restored default vdd_settings.xml from the driver package'
     }
     [xml]$x = Get-Content $vddSettings
     $x.vdd_settings.monitors.count = '1'
@@ -314,7 +324,7 @@ if (-not (Get-VddSettingsOk)) {
         & pnputil.exe /restart-device $vddDev.InstanceId | Write-Host
         Start-Sleep -Seconds 5
     }
-    Write-Host 'Virtual display resolutions updated (1280x720, 960x540, 768x432 added for portrait use)'
+    Write-LogConsole 'setup-sunshine' 'Virtual display resolutions updated (1280x720, 960x540, 768x432 added for portrait use)'
 }
 
 $disp = Get-VddDisplay
@@ -333,7 +343,7 @@ if (-not $disp.HasMode -or $disp.Width -ne $targetWidth -or $disp.Height -ne $ta
     elseif ($r -ne 0) { throw "Setting virtual display to ${targetWidth}x${targetHeight} portrait failed: $r" }
     Start-Sleep -Seconds 2
     $disp = Get-VddDisplay
-    Write-Host "Virtual display set to ${targetWidth}x${targetHeight} portrait on $($disp.Gdi)"
+    Write-LogConsole 'setup-sunshine' "Virtual display set to ${targetWidth}x${targetHeight} portrait on $($disp.Gdi)"
 }
 
 if (-not (Test-FirewallScoped)) {
@@ -349,7 +359,7 @@ if (-not (Test-FirewallScoped)) {
             $rule | Get-NetFirewallApplicationFilter | Set-NetFirewallApplicationFilter -Program $sunshineExe
         }
     }
-    Write-Host 'Sunshine firewall rules scoped to LocalSubnet and tailnet ranges'
+    Write-LogConsole 'setup-sunshine' 'Sunshine firewall rules scoped to LocalSubnet and tailnet ranges'
 }
 
 $confChanged = $false
@@ -362,7 +372,7 @@ $dispNow = Get-VddDisplay
 $knownDeviceId = if ($dispNow) { Get-SunshineDeviceId $dispNow.Gdi } else { $null }
 if ($confChanged -or $svc.Status -ne 'Running' -or -not $knownDeviceId) {
     Restart-Service -Name 'SunshineService' -Force
-    Write-Host 'Sunshine service restarted to apply configuration'
+    Write-LogConsole 'setup-sunshine' 'Sunshine service restarted to apply configuration'
 }
 
 # The capture target is the virtual display device_id from the Sunshine
@@ -379,7 +389,7 @@ if (-not $deviceId) { throw "Sunshine log has no device_id for $($disp.Gdi); che
 if ((Get-ConfValue 'output_name') -ne $deviceId) {
     Write-ConfValue 'output_name' $deviceId
     Restart-Service -Name 'SunshineService' -Force
-    Write-Host "Sunshine capture target set to the virtual display ($($disp.Gdi))"
+    Write-LogConsole 'setup-sunshine' "Sunshine capture target set to the virtual display ($($disp.Gdi))"
     $deadline = (Get-Date).AddSeconds(90)
     do {
         Start-Sleep -Seconds 3
@@ -394,4 +404,4 @@ if ($missing.Count -gt 0) {
     throw "Sunshine setup incomplete, still missing: $($missing -join ', ')"
 }
 
-Write-Host "Sunshine setup done: virtual display $($state.Display.Gdi) ${targetWidth}x${targetHeight} portrait, stream audio off, capture target pinned, firewall scoped. Create the admin account and pair the phone at https://localhost:47990"
+Write-LogConsole 'setup-sunshine' "Sunshine setup done: virtual display $($state.Display.Gdi) ${targetWidth}x${targetHeight} portrait, stream audio off, capture target pinned, firewall scoped. Create the admin account and pair the phone at https://localhost:47990"

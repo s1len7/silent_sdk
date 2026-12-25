@@ -2,6 +2,16 @@
 # Installs the newest patch of $minor that still ships a Windows installer
 # (security-only releases are source-only on python.org).
 
+# Status lines go through silent-log (loaded by the setup entry point; load
+# it here when run alone, plain Write-Host fallback when it is missing)
+if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+    $silentLogPath = if ($PSScriptRoot) { Join-Path $PSScriptRoot '..\..\..\tools\silent-log\silent-log.ps1' }
+    if ($silentLogPath -and (Test-Path -LiteralPath $silentLogPath)) { . $silentLogPath }
+    if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+        function Write-LogConsole([string]$Module, [string]$Msg) { Write-Host $Msg }
+    }
+}
+
 $ErrorActionPreference = 'Stop'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
@@ -32,11 +42,11 @@ if (Test-Path $python) {
         if (-not $launcher) {
             Write-Warning "Python $minor is installed but the py launcher is missing; run it by full path: $python"
         }
-        Write-Host "Python $minor and all packages are already installed, skipped: $dir"
+        Write-LogConsole 'setup-python' "Python $minor and all packages are already installed, skipped: $dir"
         $global:SetupStepSkipped = $true
         return
     }
-    Write-Host "Python $minor is already installed, installing missing packages: $($missing -join ', ')"
+    Write-LogConsole 'setup-python' "Python $minor is already installed, installing missing packages: $($missing -join ', ')"
 } else {
     $base = 'https://www.python.org/ftp/python'
     $html = (Invoke-WebRequest "$base/" -UseBasicParsing).Content
@@ -57,16 +67,16 @@ if (Test-Path $python) {
     if (-not $version) { throw "No Windows installer found for Python $minor" }
 
     $exe = "$env:TEMP\python-$version-amd64.exe"
-    Write-Host "Downloading $(Split-Path $exe -Leaf)"
+    Write-LogConsole 'setup-python' "Downloading $(Split-Path $exe -Leaf)"
     & curl.exe -fL --progress-bar -o $exe "$base/$version/python-$version-amd64.exe"
     if ($LASTEXITCODE -ne 0) { throw "Download failed: exit code $LASTEXITCODE" }
 
     $installArgs = "/quiet InstallAllUsers=0 InstallLauncherAllUsers=0 TargetDir=`"$dir`" PrependPath=0 AppendPath=0 Include_test=0 /log `"$logDir\python-install.log`""
     $p = Start-Process $exe -ArgumentList $installArgs -Wait -PassThru
     if ($p.ExitCode -notin 0, 3010) { throw "Python installer failed: exit code $($p.ExitCode)" }
-    Write-Host "Python $version setup done: $dir (not in PATH, run with: py -$minor)"
+    Write-LogConsole 'setup-python' "Python $version setup done: $dir (not in PATH, run with: py -$minor)"
 }
 
 & $python -m pip install --disable-pip-version-check --log "$logDir\pip-install.log" @packages
 if ($LASTEXITCODE -ne 0) { throw "pip install failed: exit code $LASTEXITCODE" }
-Write-Host "Python packages installed: $($packages -join ', ')"
+Write-LogConsole 'setup-python' "Python packages installed: $($packages -join ', ')"

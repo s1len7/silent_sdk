@@ -4,6 +4,16 @@
 # so the VS Code remote extensions are not known to work here.
 # Under the elevated setup the extensions still go to the same user's profile (%USERPROFILE%\.cursor\extensions).
 
+# Status lines go through silent-log (loaded by the setup entry point; load
+# it here when run alone, plain Write-Host fallback when it is missing)
+if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+    $silentLogPath = if ($PSScriptRoot) { Join-Path $PSScriptRoot '..\..\..\tools\silent-log\silent-log.ps1' }
+    if ($silentLogPath -and (Test-Path -LiteralPath $silentLogPath)) { . $silentLogPath }
+    if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+        function Write-LogConsole([string]$Module, [string]$Msg) { Write-Host $Msg }
+    }
+}
+
 $ErrorActionPreference = 'Stop'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
@@ -25,17 +35,17 @@ function Invoke-Cursor($arguments) {
 $installed = @(Invoke-Cursor '--list-extensions')
 $missing = @($extensions | Where-Object { $installed -notcontains $_ })
 if (-not $missing) {
-    Write-Host "Cursor extensions are already installed, skipped: $($extensions -join ', ')"
+    Write-LogConsole 'setup-cursor-extensions' "Cursor extensions are already installed, skipped: $($extensions -join ', ')"
     $global:SetupStepSkipped = $true
     return
 }
 
 foreach ($extension in $missing) {
-    Write-Host "Installing Cursor extension $extension"
+    Write-LogConsole 'setup-cursor-extensions' "Installing Cursor extension $extension"
     Invoke-Cursor "--install-extension $extension" | Out-Null
 }
 
 $installed = @(Invoke-Cursor '--list-extensions')
 $failed = @($extensions | Where-Object { $installed -notcontains $_ })
 if ($failed) { throw "Cursor extensions not found after install: $($failed -join ', ')" }
-Write-Host "Cursor extensions setup done: $($extensions -join ', ')"
+Write-LogConsole 'setup-cursor-extensions' "Cursor extensions setup done: $($extensions -join ', ')"

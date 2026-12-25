@@ -4,6 +4,16 @@
 # analysis) is not installed here; JS/Electron and .NET analysis work without it.
 # Docs: https://github.com/morluto/rea
 
+# Status lines go through silent-log (loaded by the setup entry point; load
+# it here when run alone, plain Write-Host fallback when it is missing)
+if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+    $silentLogPath = if ($PSScriptRoot) { Join-Path $PSScriptRoot '..\..\..\tools\silent-log\silent-log.ps1' }
+    if ($silentLogPath -and (Test-Path -LiteralPath $silentLogPath)) { . $silentLogPath }
+    if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+        function Write-LogConsole([string]$Module, [string]$Msg) { Write-Host $Msg }
+    }
+}
+
 $ErrorActionPreference = 'Stop'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
@@ -32,7 +42,7 @@ if (-not $reaPath) {
     if (-not $npm) {
         throw 'npm not found. Run setup-nodejs.ps1 first to install Node.js'
     }
-    Write-Host 'Installing REA (npm rea-agents)'
+    Write-LogConsole 'setup-rea' 'Installing REA (npm rea-agents)'
     $installLog = Join-Path $logDir 'rea-install.log'
     $code = Invoke-Logged $npm @('install', '-g', 'rea-agents@latest', '--loglevel', 'error', '--logs-dir', $logDir) $installLog
     if ($code -ne 0) { throw "npm install rea-agents failed: exit code $code (log: $installLog)" }
@@ -46,11 +56,11 @@ if (-not $version) { throw 'rea --version returned no version. Reinstall rea-age
 
 # Register the MCP server and skill with every detected agent. Rerunning is safe:
 # REA backs up existing config and keeps the registration pinned to this version.
-Write-Host "Registering the REA MCP server with the detected agents (REA $version)"
+Write-LogConsole 'setup-rea' "Registering the REA MCP server with the detected agents (REA $version)"
 $setupLog = Join-Path $logDir 'rea-setup.log'
 $code = Invoke-Logged $reaPath @('setup', '--yes', '--all-detected') $setupLog
 if ($code -ne 0) { throw "rea setup failed: exit code $code (log: $setupLog)" }
 
-Write-Host "REA $version setup done: $reaPath"
+Write-LogConsole 'setup-rea' "REA $version setup done: $reaPath"
 Write-Host "Update: rea update, then rerun this step to refresh the registrations"
 Write-Host "Restart the agents to load the REA MCP server"

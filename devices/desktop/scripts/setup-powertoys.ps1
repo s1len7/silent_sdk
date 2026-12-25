@@ -1,5 +1,15 @@
 ﻿# Setup the latest PowerToys (machine-wide x64) from GitHub releases. Run as admin.
 
+# Status lines go through silent-log (loaded by the setup entry point; load
+# it here when run alone, plain Write-Host fallback when it is missing)
+if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+    $silentLogPath = if ($PSScriptRoot) { Join-Path $PSScriptRoot '..\..\..\tools\silent-log\silent-log.ps1' }
+    if ($silentLogPath -and (Test-Path -LiteralPath $silentLogPath)) { . $silentLogPath }
+    if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+        function Write-LogConsole([string]$Module, [string]$Msg) { Write-Host $Msg }
+    }
+}
+
 $ErrorActionPreference = 'Stop'
 $heartbeatLib = Join-Path $PSScriptRoot '..\..\_shared\lib-heartbeat.ps1'
 if (Test-Path -LiteralPath $heartbeatLib) { . $heartbeatLib }
@@ -21,7 +31,7 @@ $configured = $values.DoNotShowWhatsNewAfterUpdates -eq 1 -and $values.Configure
     (Test-Path "$ptData\oobe_settings.json")
 if ($installed -and $configured) {
     # PowerToys keeps itself up to date
-    Write-Host 'PowerToys is already installed and configured, skipped'
+    Write-LogConsole 'setup-powertoys' 'PowerToys is already installed and configured, skipped'
     $global:SetupStepSkipped = $true
     return
 }
@@ -36,17 +46,17 @@ New-Item -ItemType Directory -Force $ptData | Out-Null
 Set-Content "$ptData\oobe_settings.json" '{"openedAtFirstLaunch":true}' -Encoding Ascii
 
 if ($installed) {
-    Write-Host 'PowerToys is already installed, settings applied'
+    Write-LogConsole 'setup-powertoys' 'PowerToys is already installed, settings applied'
     return
 }
 
 $release = Invoke-RestMethod https://api.github.com/repos/microsoft/PowerToys/releases/latest -UseBasicParsing
 $asset = $release.assets | Where-Object name -match '^PowerToysSetup-[\d.]+-x64\.exe$' | Select-Object -First 1
 $exe = "$env:TEMP\$($asset.name)"
-Write-Host "Downloading $(Split-Path $exe -Leaf)"
+Write-LogConsole 'setup-powertoys' "Downloading $(Split-Path $exe -Leaf)"
 & curl.exe -fL --progress-bar -o $exe $asset.browser_download_url
 if ($LASTEXITCODE -ne 0) { throw "Download failed: exit code $LASTEXITCODE" }
 
 $p = Wait-ProcessWithHeartbeat -FilePath $exe -ArgumentList "/quiet /norestart /log `"$logDir\powertoys-install.log`"" -Label 'installing PowerToys'
 if ($p.ExitCode -notin 0, 3010) { throw "PowerToys installer failed: exit code $($p.ExitCode)" }
-Write-Host "PowerToys $($release.tag_name) setup done"
+Write-LogConsole 'setup-powertoys' "PowerToys $($release.tag_name) setup done"

@@ -4,6 +4,16 @@
 # Run as admin after Claude Code is installed.
 # Docs: https://github.com/anthropics/claude-plugins-official/tree/main/plugins/claude-code-setup
 
+# Status lines go through silent-log (loaded by the setup entry point; load
+# it here when run alone, plain Write-Host fallback when it is missing)
+if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+    $silentLogPath = if ($PSScriptRoot) { Join-Path $PSScriptRoot '..\..\..\tools\silent-log\silent-log.ps1' }
+    if ($silentLogPath -and (Test-Path -LiteralPath $silentLogPath)) { . $silentLogPath }
+    if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+        function Write-LogConsole([string]$Module, [string]$Msg) { Write-Host $Msg }
+    }
+}
+
 $ErrorActionPreference = 'Stop'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
@@ -37,7 +47,7 @@ function Test-PluginInstalled {
 
 $claudeHome = Join-Path $HOME '.claude'
 if (-not (Test-Path $claudeHome) -and -not (Get-AgentExePath 'claude')) {
-    Write-Host "Claude Code is not installed (no command or config folder), registration skipped"
+    Write-LogConsole 'setup-claude-code-setup' "Claude Code is not installed (no command or config folder), registration skipped"
     $global:SetupStepSkipped = $true
     return
 }
@@ -45,12 +55,12 @@ $claude = Get-ClaudePath
 if (-not $claude) { throw 'claude command not found. Run the Claude Code setup step first' }
 
 if (Test-PluginInstalled $claude) {
-    Write-Host "Claude Code Setup plugin is already installed, skipped: $pluginId"
+    Write-LogConsole 'setup-claude-code-setup' "Claude Code Setup plugin is already installed, skipped: $pluginId"
     $global:SetupStepSkipped = $true
     return
 }
 
-Write-Host "Installing the Claude Code Setup plugin ($pluginId)"
+Write-LogConsole 'setup-claude-code-setup' "Installing the Claude Code Setup plugin ($pluginId)"
 $code = Invoke-Logged $claude @('plugin', 'marketplace', 'add', $marketplace)
 if ($code -ne 0) { throw "claude plugin marketplace add $marketplace failed: exit code $code (log: $installLog)" }
 # -y is needed because setup runs without a TTY when a plugin declares an install command
@@ -59,5 +69,5 @@ if ($code -ne 0) { throw "claude plugin install $pluginId failed: exit code $cod
 if (-not (Test-PluginInstalled $claude)) {
     throw "$pluginId was not listed after installing it (log: $installLog)"
 }
-Write-Host "Claude Code Setup plugin installed: $pluginId"
+Write-LogConsole 'setup-claude-code-setup' "Claude Code Setup plugin installed: $pluginId"
 Write-Host 'Ask Claude Code to recommend automations for a project. Restart Claude Code if it was already running'

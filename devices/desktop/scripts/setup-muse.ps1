@@ -8,6 +8,16 @@
 # an account setting (Muse Settings > Data controls > Help improve our AI
 # models), so it is not changed here.
 
+# Status lines go through silent-log (loaded by the setup entry point; load
+# it here when run alone, plain Write-Host fallback when it is missing)
+if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+    $silentLogPath = if ($PSScriptRoot) { Join-Path $PSScriptRoot '..\..\..\tools\silent-log\silent-log.ps1' }
+    if ($silentLogPath -and (Test-Path -LiteralPath $silentLogPath)) { . $silentLogPath }
+    if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+        function Write-LogConsole([string]$Module, [string]$Msg) { Write-Host $Msg }
+    }
+}
+
 $ErrorActionPreference = 'Stop'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
@@ -21,7 +31,7 @@ function Get-MusePackage {
 
 $package = Get-MusePackage
 if ($package) {
-    Write-Host "Muse is already installed, skipped: $($package.PackageFullName)"
+    Write-LogConsole 'setup-muse' "Muse is already installed, skipped: $($package.PackageFullName)"
     $global:SetupStepSkipped = $true
     return
 }
@@ -31,7 +41,7 @@ if (-not $winget) {
     throw 'winget not found. Run the winget step first'
 }
 
-Write-Host 'Installing Muse from Meta (Microsoft Store 9PPFK9B2FP5M)'
+Write-LogConsole 'setup-muse' 'Installing Muse from Meta (Microsoft Store 9PPFK9B2FP5M)'
 $installLog = Join-Path $logDir 'muse-install.log'
 $previous = $ErrorActionPreference
 $ErrorActionPreference = 'Continue'
@@ -45,5 +55,5 @@ if ($LASTEXITCODE -ne 0) { throw "winget install Muse failed: exit code $LASTEXI
 
 $package = Get-MusePackage
 if (-not $package) { throw "Muse package Facebook.Muse not found after install (log: $installLog)" }
-Write-Host "Muse setup done: $($package.PackageFullName)"
+Write-LogConsole 'setup-muse' "Muse setup done: $($package.PackageFullName)"
 Write-Host 'On first run: open Muse from the Start menu and sign in'

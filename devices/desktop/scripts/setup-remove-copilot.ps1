@@ -1,6 +1,16 @@
 # Remove Microsoft Copilot app and turn off legacy Windows Copilot. Run as admin.
 # Covers Windows 10 and 11: remove Microsoft.Copilot package for all users, then set taskbar button and legacy policy per user.
 
+# Status lines go through silent-log (loaded by the setup entry point; load
+# it here when run alone, plain Write-Host fallback when it is missing)
+if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+    $silentLogPath = if ($PSScriptRoot) { Join-Path $PSScriptRoot '..\..\..\tools\silent-log\silent-log.ps1' }
+    if ($silentLogPath -and (Test-Path -LiteralPath $silentLogPath)) { . $silentLogPath }
+    if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+        function Write-LogConsole([string]$Module, [string]$Msg) { Write-Host $Msg }
+    }
+}
+
 $ErrorActionPreference = 'Stop'
 
 $pkgName = 'Microsoft.Copilot'
@@ -15,7 +25,7 @@ $buttonHidden = ($showButton -is [int]) -and ($showButton -eq 0)
 $policyOff = ($turnOff -is [int]) -and ($turnOff -eq 1)
 
 if (-not $installed -and -not $provisioned -and $buttonHidden -and $policyOff) {
-    Write-Host 'Copilot is not installed and is already disabled, skipped'
+    Write-LogConsole 'setup-remove-copilot' 'Copilot is not installed and is already disabled, skipped'
     $global:SetupStepSkipped = $true
     return
 }
@@ -38,4 +48,4 @@ if (-not $policyOff) {
     }
     New-ItemProperty -LiteralPath $policyKey -Name 'TurnOffWindowsCopilot' -Value 1 -PropertyType DWord -Force | Out-Null
 }
-Write-Host 'Copilot removed and disabled'
+Write-LogConsole 'setup-remove-copilot' 'Copilot removed and disabled'

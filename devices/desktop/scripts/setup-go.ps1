@@ -5,10 +5,20 @@
 # 어느 범위로든 이미 설치돼 있으면 중복 설치하지 않고 PATH만 점검·보완함.
 # 문서: https://go.dev/dl/
 
+# Status lines go through silent-log (loaded by the setup entry point; load
+# it here when run alone, plain Write-Host fallback when it is missing)
+if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+    $silentLogPath = if ($PSScriptRoot) { Join-Path $PSScriptRoot '..\..\..\tools\silent-log\silent-log.ps1' }
+    if ($silentLogPath -and (Test-Path -LiteralPath $silentLogPath)) { . $silentLogPath }
+    if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+        function Write-LogConsole([string]$Module, [string]$Msg) { Write-Host $Msg }
+    }
+}
+
 $ErrorActionPreference = 'Stop'
 $pathVerifyLib = Join-Path $PSScriptRoot '..\..\_shared\lib-path-verify.ps1'
 if (Test-Path -LiteralPath $pathVerifyLib) { . $pathVerifyLib }
-else { function Test-FreshCommandPath([string]$Command) { Write-Host "PATH verification skipped: $pathVerifyLib not found" } }
+else { function Test-FreshCommandPath([string]$Command) { Write-LogConsole 'setup-go' "PATH verification skipped: $pathVerifyLib not found" } }
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
 $logDir = if ($env:SILENT_SDK_LOG_DIR) { $env:SILENT_SDK_LOG_DIR } else { $env:TEMP }
@@ -58,7 +68,7 @@ function Add-PathEntry {
     } catch {
         throw "Could not add $Dir to the $Scope PATH: $($_.Exception.Message)"
     }
-    Write-Host "Added $Dir to the $Scope PATH (open a new terminal to use it)"
+    Write-LogConsole 'setup-go' "Added $Dir to the $Scope PATH (open a new terminal to use it)"
     return $true
 }
 
@@ -85,11 +95,11 @@ foreach ($dir in $candidates) {
     if ($found -and $found -ge $minVersion) {
         Add-SessionPath -Dir (Join-Path $dir 'bin')
         if (-not (Repair-GoPath -Dir $dir)) {
-            Write-Host "Go $found is already installed, skipped: $dir"
+            Write-LogConsole 'setup-go' "Go $found is already installed, skipped: $dir"
             $global:SetupStepSkipped = $true
             return
         }
-        Write-Host "Go $found is already installed; PATH repaired: $dir"
+        Write-LogConsole 'setup-go' "Go $found is already installed; PATH repaired: $dir"
         return
     }
 }
@@ -104,14 +114,14 @@ if (-not $file) { throw "No windows/amd64 $targetKind found for $($stable.versio
 
 $url = "https://go.dev/dl/$($file.filename)"
 $downloadPath = Join-Path $env:TEMP $file.filename
-Write-Host "Downloading $($file.filename) from $url"
+Write-LogConsole 'setup-go' "Downloading $($file.filename) from $url"
 & curl.exe -fL --progress-bar -o $downloadPath $url
 if ($LASTEXITCODE -ne 0) { throw "Download failed: exit code $LASTEXITCODE" }
 
 if ($UserScope) {
     $extract = Join-Path $env:TEMP 'go-extract'
     Remove-Item $extract -Recurse -Force -ErrorAction SilentlyContinue
-    Write-Host "Extracting $($file.filename)..."
+    Write-LogConsole 'setup-go' "Extracting $($file.filename)..."
     $sw = [Diagnostics.Stopwatch]::StartNew()
     $job = Start-Job -ScriptBlock { Expand-Archive -LiteralPath $using:downloadPath -DestinationPath $using:extract -Force }
     while ($job.State -eq 'Running') {
@@ -120,7 +130,7 @@ if ($UserScope) {
     }
     Receive-Job $job -ErrorAction Stop | Out-Null
     Remove-Job $job -Force
-    Write-Host ("  extracted in {0}s" -f [int]$sw.Elapsed.TotalSeconds)
+    Write-LogConsole 'setup-go' ("  extracted in {0}s" -f [int]$sw.Elapsed.TotalSeconds)
     $inner = Join-Path $extract 'go'
     if (-not (Test-Path -LiteralPath (Join-Path $inner 'bin\go.exe'))) { throw "go.exe not found in $downloadPath" }
     Remove-Item $installDir -Recurse -Force -ErrorAction SilentlyContinue
@@ -129,14 +139,14 @@ if ($UserScope) {
     Remove-Item $extract, $downloadPath -Recurse -Force -ErrorAction SilentlyContinue
 } else {
     $installLog = Join-Path $logDir 'go-install.log'
-    Write-Host "Installing $($stable.version) silently with msiexec (log: $installLog)"
+    Write-LogConsole 'setup-go' "Installing $($stable.version) silently with msiexec (log: $installLog)"
     $sw = [Diagnostics.Stopwatch]::StartNew()
     $p = Start-Process msiexec.exe -ArgumentList "/i `"$downloadPath`" /qn /norestart /l*v `"$installLog`"" -PassThru
     while (-not $p.HasExited) {
         Start-Sleep -Seconds 5
         Write-Host ("  still installing... ({0}s elapsed)" -f [int]$sw.Elapsed.TotalSeconds)
     }
-    Write-Host ("  installer exited ({0}) in {1}s" -f $p.ExitCode, [int]$sw.Elapsed.TotalSeconds)
+    Write-LogConsole 'setup-go' ("  installer exited ({0}) in {1}s" -f $p.ExitCode, [int]$sw.Elapsed.TotalSeconds)
     if ($p.ExitCode -eq 3010) {
         Write-Warning 'Go installer requested a restart (exit code 3010); continuing without restart'
     } elseif ($p.ExitCode -ne 0) {
@@ -150,4 +160,4 @@ if (-not $installedVersion) { throw "go.exe not found or not runnable after inst
 if ($installedVersion -lt $minVersion) { throw "Go $minVersion or newer is required, found $installedVersion" }
 Add-SessionPath -Dir (Join-Path $installDir 'bin')
 [void](Repair-GoPath -Dir $installDir)
-Write-Host "Go $installedVersion setup done: $installDir (open a new terminal to use go)"
+Write-LogConsole 'setup-go' "Go $installedVersion setup done: $installDir (open a new terminal to use go)"

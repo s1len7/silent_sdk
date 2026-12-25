@@ -2,6 +2,16 @@
 # Run as admin after Junie CLI is installed.
 # Docs: https://github.com/Jakeschincariol/arena-skill
 
+# Status lines go through silent-log (loaded by the setup entry point; load
+# it here when run alone, plain Write-Host fallback when it is missing)
+if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+    $silentLogPath = if ($PSScriptRoot) { Join-Path $PSScriptRoot '..\..\..\tools\silent-log\silent-log.ps1' }
+    if ($silentLogPath -and (Test-Path -LiteralPath $silentLogPath)) { . $silentLogPath }
+    if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+        function Write-LogConsole([string]$Module, [string]$Msg) { Write-Host $Msg }
+    }
+}
+
 $ErrorActionPreference = 'Stop'
 $heartbeatLib = Join-Path $PSScriptRoot '..\..\_shared\lib-heartbeat.ps1'
 if (Test-Path -LiteralPath $heartbeatLib) { . $heartbeatLib }
@@ -20,7 +30,7 @@ $skillDir = Join-Path $HOME '.junie\skills\arena'
 $skillFiles = @('SKILL.md', 'bracket.py', 'rubric.md', 'strategies.json', 'LICENSE')
 $missingFiles = @($skillFiles | Where-Object { -not (Test-Path -LiteralPath (Join-Path $skillDir $_)) })
 if (-not $missingFiles) {
-    Write-Host "Arena skill is already installed for Junie, skipped: $skillDir"
+    Write-LogConsole 'setup-arena-skill' "Arena skill is already installed for Junie, skipped: $skillDir"
     $global:SetupStepSkipped = $true
     return
 }
@@ -29,7 +39,7 @@ $tempDir = Join-Path $env:TEMP "arena-skill-$([guid]::NewGuid().ToString('N'))"
 New-Item -ItemType Directory -Force $tempDir | Out-Null
 try {
     $archive = Join-Path $tempDir 'arena-skill.zip'
-    Write-Host "Downloading $(Split-Path $archive -Leaf)"
+    Write-LogConsole 'setup-arena-skill' "Downloading $(Split-Path $archive -Leaf)"
     & curl.exe -fL --progress-bar -o $archive 'https://github.com/Jakeschincariol/arena-skill/archive/refs/heads/main.zip'
     if ($LASTEXITCODE -ne 0) { throw "Download failed: exit code $LASTEXITCODE" }
     Expand-ArchiveWithHeartbeat -LiteralPath $archive -DestinationPath $tempDir -Force
@@ -58,5 +68,5 @@ try {
     Remove-Item -LiteralPath $tempDir -Recurse -Force -ErrorAction SilentlyContinue
 }
 
-Write-Host "Arena skill registered for Junie: $skillDir"
+Write-LogConsole 'setup-arena-skill' "Arena skill registered for Junie: $skillDir"
 Write-Host 'Restart Junie and run /skills to confirm discovery; do not run /arena without reviewing its call count first'

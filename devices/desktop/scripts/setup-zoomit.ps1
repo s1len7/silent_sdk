@@ -1,5 +1,15 @@
 ﻿# Setup ZoomIt (Sysinternals) to Program Files and add a Start Menu shortcut. Run as admin.
 
+# Status lines go through silent-log (loaded by the setup entry point; load
+# it here when run alone, plain Write-Host fallback when it is missing)
+if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+    $silentLogPath = if ($PSScriptRoot) { Join-Path $PSScriptRoot '..\..\..\tools\silent-log\silent-log.ps1' }
+    if ($silentLogPath -and (Test-Path -LiteralPath $silentLogPath)) { . $silentLogPath }
+    if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+        function Write-LogConsole([string]$Module, [string]$Msg) { Write-Host $Msg }
+    }
+}
+
 $ErrorActionPreference = 'Stop'
 $heartbeatLib = Join-Path $PSScriptRoot '..\..\_shared\lib-heartbeat.ps1'
 if (Test-Path -LiteralPath $heartbeatLib) { . $heartbeatLib }
@@ -9,13 +19,13 @@ $dest = "$env:ProgramFiles\ZoomIt"
 $lnkPath = "$env:ProgramData\Microsoft\Windows\Start Menu\Programs\ZoomIt.lnk"
 
 if ((Test-Path "$dest\ZoomIt64.exe") -and (Test-Path $lnkPath)) {
-    Write-Host "ZoomIt is already installed, skipped: $dest"
+    Write-LogConsole 'setup-zoomit' "ZoomIt is already installed, skipped: $dest"
     $global:SetupStepSkipped = $true
     return
 }
 
 $zip  = "$env:TEMP\ZoomIt.zip"
-Write-Host "Downloading $(Split-Path $zip -Leaf)"
+Write-LogConsole 'setup-zoomit' "Downloading $(Split-Path $zip -Leaf)"
 & curl.exe -fL --progress-bar -o $zip 'https://download.sysinternals.com/files/ZoomIt.zip'
 if ($LASTEXITCODE -ne 0) { throw "Download failed: exit code $LASTEXITCODE" }
 Expand-ArchiveWithHeartbeat -LiteralPath $zip -DestinationPath $dest -Force
@@ -23,4 +33,4 @@ Expand-ArchiveWithHeartbeat -LiteralPath $zip -DestinationPath $dest -Force
 $lnk = (New-Object -ComObject WScript.Shell).CreateShortcut($lnkPath)
 $lnk.TargetPath = "$dest\ZoomIt64.exe"
 $lnk.Save()
-Write-Host "ZoomIt setup done: $dest"
+Write-LogConsole 'setup-zoomit' "ZoomIt setup done: $dest"

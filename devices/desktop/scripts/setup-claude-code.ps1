@@ -2,10 +2,20 @@
 # No Node.js or npm is needed. No account or API key is configured here; sign in on first run.
 # Docs: https://docs.anthropic.com/en/docs/claude-code
 
+# Status lines go through silent-log (loaded by the setup entry point; load
+# it here when run alone, plain Write-Host fallback when it is missing)
+if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+    $silentLogPath = if ($PSScriptRoot) { Join-Path $PSScriptRoot '..\..\..\tools\silent-log\silent-log.ps1' }
+    if ($silentLogPath -and (Test-Path -LiteralPath $silentLogPath)) { . $silentLogPath }
+    if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+        function Write-LogConsole([string]$Module, [string]$Msg) { Write-Host $Msg }
+    }
+}
+
 $ErrorActionPreference = 'Stop'
 $pathVerifyLib = Join-Path $PSScriptRoot '..\..\_shared\lib-path-verify.ps1'
 if (Test-Path -LiteralPath $pathVerifyLib) { . $pathVerifyLib }
-else { function Test-FreshCommandPath([string]$Command) { Write-Host "PATH verification skipped: $pathVerifyLib not found" } }
+else { function Test-FreshCommandPath([string]$Command) { Write-LogConsole 'setup-claude-code' "PATH verification skipped: $pathVerifyLib not found" } }
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
 $logDir = if ($env:SILENT_SDK_LOG_DIR) { $env:SILENT_SDK_LOG_DIR } else { $env:TEMP }
@@ -35,11 +45,11 @@ if ((Test-Path $claudeExe) -and -not (Test-NativeClaude)) {
     $dirs = @($userPath -split ';' | Where-Object { $_ -and $_ -ne $binDir })
     [Environment]::SetEnvironmentVariable('Path', (@($binDir) + $dirs) -join ';', 'User')
     Test-FreshCommandPath 'claude'
-    Write-Host "Moved $binDir to the front of the user PATH (open a new terminal to use it)"
+    Write-LogConsole 'setup-claude-code' "Moved $binDir to the front of the user PATH (open a new terminal to use it)"
 }
 
 if (Test-NativeClaude) {
-    Write-Host "Claude Code (native) is already installed, skipped: $claudeExe"
+    Write-LogConsole 'setup-claude-code' "Claude Code (native) is already installed, skipped: $claudeExe"
     $global:SetupStepSkipped = $true
     Test-FreshCommandPath 'claude'
     return
@@ -48,11 +58,11 @@ if (Test-NativeClaude) {
 $installLog = Join-Path $logDir 'claude-code-install.log'
 $installer = Join-Path $logDir 'claude-code-install.ps1'
 $stopwatch = [Diagnostics.Stopwatch]::StartNew()
-Write-Host 'Downloading the official Claude Code installer (https://claude.ai/install.ps1)'
+Write-LogConsole 'setup-claude-code' 'Downloading the official Claude Code installer (https://claude.ai/install.ps1)'
 & curl.exe -fL --progress-bar -o $installer 'https://claude.ai/install.ps1'
 if ($LASTEXITCODE -ne 0) { throw "Downloading the Claude Code installer failed: exit code $LASTEXITCODE" }
 
-Write-Host 'Installing Claude Code (official native installer; no progress is shown while it downloads)'
+Write-LogConsole 'setup-claude-code' 'Installing Claude Code (official native installer; no progress is shown while it downloads)'
 # Child process: the installer calls exit on failure, which must not end the whole setup.
 $previous = $ErrorActionPreference
 $ErrorActionPreference = 'Continue'
@@ -70,7 +80,7 @@ if (-not (Test-NativeClaude)) {
     $dirs = @($userPath -split ';' | Where-Object { $_ -and $_ -ne $binDir })
     [Environment]::SetEnvironmentVariable('Path', (@($binDir) + $dirs) -join ';', 'User')
     Test-FreshCommandPath 'claude'
-    Write-Host "Moved $binDir to the front of the user PATH (open a new terminal to use it)"
+    Write-LogConsole 'setup-claude-code' "Moved $binDir to the front of the user PATH (open a new terminal to use it)"
 }
 if (-not (Test-NativeClaude)) { throw "claude.exe does not run after install: $claudeExe (log: $installLog)" }
-Write-Host ("Claude Code setup done in {0:n1}s: {1} (log: {2})" -f $stopwatch.Elapsed.TotalSeconds, $claudeExe, $installLog)
+Write-LogConsole 'setup-claude-code' ("Claude Code setup done in {0:n1}s: {1} (log: {2})" -f $stopwatch.Elapsed.TotalSeconds, $claudeExe, $installLog)

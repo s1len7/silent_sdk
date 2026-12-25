@@ -1,6 +1,16 @@
 ﻿# Install Win-CodexBar from official GitHub releases and connect its Nous quota sources.
 # Run as admin. Install the app -> set Hermes home -> update existing PhoneBox quota widgets.
 
+# Status lines go through silent-log (loaded by the setup entry point; load
+# it here when run alone, plain Write-Host fallback when it is missing)
+if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+    $silentLogPath = if ($PSScriptRoot) { Join-Path $PSScriptRoot '..\..\..\tools\silent-log\silent-log.ps1' }
+    if ($silentLogPath -and (Test-Path -LiteralPath $silentLogPath)) { . $silentLogPath }
+    if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+        function Write-LogConsole([string]$Module, [string]$Msg) { Write-Host $Msg }
+    }
+}
+
 $ErrorActionPreference = 'Stop'
 $heartbeatLib = Join-Path $PSScriptRoot '..\..\_shared\lib-heartbeat.ps1'
 if (Test-Path -LiteralPath $heartbeatLib) { . $heartbeatLib }
@@ -96,7 +106,7 @@ function Add-NousToPhoneBoxQuotaProvider {
     }
     [IO.File]::WriteAllText($backupPath, ($backup | ConvertTo-Json -Depth 20), (New-Object Text.UTF8Encoding($false)))
     [IO.File]::WriteAllText($Path, ($state.Config | ConvertTo-Json -Depth 100), (New-Object Text.UTF8Encoding($false)))
-    Write-Host "PhoneBox AI quotas providers updated. Provider-list backup: $backupPath"
+    Write-LogConsole 'setup-win-codexbar' "PhoneBox AI quotas providers updated. Provider-list backup: $backupPath"
     return $true
 }
 
@@ -123,14 +133,14 @@ $userHermesHome = [Environment]::GetEnvironmentVariable('HERMES_HOME', 'User')
 $hermesConfigured = $userHermesHome -eq $hermesHome
 
 if ($installed -and $nousEnabled -and $hermesConfigured -and $phoneBoxState.Configured) {
-    Write-Host "Win-CodexBar and Nous PhoneBox setup are already configured, skipped: $codexBarExe"
+    Write-LogConsole 'setup-win-codexbar' "Win-CodexBar and Nous PhoneBox setup are already configured, skipped: $codexBarExe"
     $global:SetupStepSkipped = $true
     return
 }
 
 if (-not $installed) {
     New-Item -ItemType Directory -Force $logDir | Out-Null
-    Write-Host 'Checking the latest Win-CodexBar release on GitHub'
+    Write-LogConsole 'setup-win-codexbar' 'Checking the latest Win-CodexBar release on GitHub'
     $release = Invoke-RestMethod 'https://api.github.com/repos/nesszer/Win-CodexBar/releases/latest' -UseBasicParsing
     $asset = $release.assets | Where-Object name -match '^CodexBar-[\d.]+-Setup\.exe$' | Select-Object -First 1
     if (-not $asset) { throw 'Win-CodexBar setup installer was not found in the latest GitHub release' }
@@ -153,8 +163,8 @@ if (-not $installed) {
     }
 
     $installer = Join-Path $env:TEMP $asset.name
-    Write-Host "Downloading Win-CodexBar $($release.tag_name) from the official release"
-    Write-Host "Downloading $(Split-Path $installer -Leaf)"
+    Write-LogConsole 'setup-win-codexbar' "Downloading Win-CodexBar $($release.tag_name) from the official release"
+    Write-LogConsole 'setup-win-codexbar' "Downloading $(Split-Path $installer -Leaf)"
     & curl.exe -fL --progress-bar -o $installer $asset.browser_download_url
     if ($LASTEXITCODE -ne 0) { throw "Download failed: exit code $LASTEXITCODE" }
     $actualHash = (Get-FileHash -LiteralPath $installer -Algorithm SHA256).Hash
@@ -165,7 +175,7 @@ if (-not $installed) {
     $process = Wait-ProcessWithHeartbeat -FilePath $installer -ArgumentList $arguments -Label 'installing Win-CodexBar'
     if ($process.ExitCode -notin 0, 3010) { throw "Win-CodexBar installer failed: exit code $($process.ExitCode) (log: $installLog)" }
     if (-not (Test-Path -LiteralPath $codexBarExe -PathType Leaf)) { throw "Win-CodexBar was not found after install: $codexBarExe (log: $installLog)" }
-    Write-Host "Win-CodexBar $($release.tag_name) installed: $codexBarExe"
+    Write-LogConsole 'setup-win-codexbar' "Win-CodexBar $($release.tag_name) installed: $codexBarExe"
 }
 
 if ($installed -and -not $nousEnabled) {
@@ -178,16 +188,16 @@ if ($installed -and -not $nousEnabled) {
         $ErrorActionPreference = $previous
     }
     if ($enableExit -ne 0) { throw "Enabling the nous provider in Win-CodexBar failed: exit code $enableExit ($($enableOutput -join ' '))" }
-    Write-Host 'Enabled the nous provider in Win-CodexBar'
+    Write-LogConsole 'setup-win-codexbar' 'Enabled the nous provider in Win-CodexBar'
 }
 
 if (-not $hermesConfigured) {
     [Environment]::SetEnvironmentVariable('HERMES_HOME', $hermesHome, 'User')
-    Write-Host "Set user environment variable HERMES_HOME to $hermesHome (new terminals only)"
+    Write-LogConsole 'setup-win-codexbar' "Set user environment variable HERMES_HOME to $hermesHome (new terminals only)"
 }
 
 if (-not $phoneBoxState.Configured) {
     [void](Add-NousToPhoneBoxQuotaProvider $phoneBoxConfig)
 }
 
-Write-Host 'Win-CodexBar and Nous PhoneBox setup done'
+Write-LogConsole 'setup-win-codexbar' 'Win-CodexBar and Nous PhoneBox setup done'

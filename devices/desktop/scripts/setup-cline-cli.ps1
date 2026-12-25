@@ -6,6 +6,16 @@
 # Telemetry: error and usage reporting is on by default; telemetryOptOut = true
 # in ~/.cline/data/settings/global-settings.json turns it off.
 
+# Status lines go through silent-log (loaded by the setup entry point; load
+# it here when run alone, plain Write-Host fallback when it is missing)
+if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+    $silentLogPath = if ($PSScriptRoot) { Join-Path $PSScriptRoot '..\..\..\tools\silent-log\silent-log.ps1' }
+    if ($silentLogPath -and (Test-Path -LiteralPath $silentLogPath)) { . $silentLogPath }
+    if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+        function Write-LogConsole([string]$Module, [string]$Msg) { Write-Host $Msg }
+    }
+}
+
 $ErrorActionPreference = 'Stop'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
@@ -37,7 +47,7 @@ if ($telemetryChanged) { Write-Host 'Restart Cline (or run cline hub stop) for t
 
 $clinePath = Get-ClinePath
 if ($clinePath) {
-    Write-Host "Cline CLI is already installed, skipped: $clinePath"
+    Write-LogConsole 'setup-cline-cli' "Cline CLI is already installed, skipped: $clinePath"
     $rulesChanged = Invoke-AgentRules 'Cline CLI'
     if (-not $telemetryChanged -and -not $rulesChanged) { $global:SetupStepSkipped = $true }
     return
@@ -48,7 +58,7 @@ if (-not $npm) {
     throw 'npm not found. Run setup-nodejs.ps1 first to install Node.js'
 }
 
-Write-Host 'Installing the Cline CLI (npm cline)'
+Write-LogConsole 'setup-cline-cli' 'Installing the Cline CLI (npm cline)'
 $installLog = Join-Path $logDir 'cline-cli-install.log'
 $previous = $ErrorActionPreference
 $ErrorActionPreference = 'Continue'
@@ -65,7 +75,7 @@ $version = ((& $clinePath --version) -join '').Trim()
 if ($LASTEXITCODE -ne 0) { throw "cline --version failed: exit code $LASTEXITCODE" }
 if (-not $version) { throw 'cline --version returned no version. Reinstall cline' }
 
-Write-Host "Cline CLI $version setup done: $clinePath"
+Write-LogConsole 'setup-cline-cli' "Cline CLI $version setup done: $clinePath"
 Write-Host "Update: npm i -g --allow-scripts=cline cline@latest"
 Write-Host "Run 'cline' in a new terminal"
 [void](Invoke-AgentRules 'Cline CLI')

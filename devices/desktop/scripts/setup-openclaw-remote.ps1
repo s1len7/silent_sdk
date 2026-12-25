@@ -17,6 +17,16 @@
 [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingPositionalParameters', '', Justification = 'OpenClaw CLI arguments are passed through as remaining arguments')]
 param()
 
+# Status lines go through silent-log (loaded by the setup entry point; load
+# it here when run alone, plain Write-Host fallback when it is missing)
+if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+    $silentLogPath = if ($PSScriptRoot) { Join-Path $PSScriptRoot '..\..\..\tools\silent-log\silent-log.ps1' }
+    if ($silentLogPath -and (Test-Path -LiteralPath $silentLogPath)) { . $silentLogPath }
+    if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+        function Write-LogConsole([string]$Module, [string]$Msg) { Write-Host $Msg }
+    }
+}
+
 $ErrorActionPreference = 'Stop'
 $heartbeatLib = Join-Path $PSScriptRoot '..\..\_shared\lib-heartbeat.ps1'
 if (Test-Path -LiteralPath $heartbeatLib) { . $heartbeatLib }
@@ -108,25 +118,25 @@ $data = if (Test-Path $gatewaysFile) { Get-Content $gatewaysFile -Raw | ConvertF
 $gateway = if ($data) { Get-RemoteGateway $data } else { $null }
 if ($installed -and $settingsOk -and $gateway -and $data.activeId -eq $gateway.id -and $gateway.sharedGatewayToken -eq $token -and
     (Test-Paired (Get-TrayDeviceId $gateway))) {
-    Write-Host 'OpenClaw Companion is already installed and paired with the configured Gateway, skipped'
+    Write-LogConsole 'setup-openclaw-remote' 'OpenClaw Companion is already installed and paired with the configured Gateway, skipped'
     $global:SetupStepSkipped = $true
     return
 }
 
 # 1. Check ssh access to the Gateway host first, so the app is not changed when approval cannot work
-Write-Host '[1/4] Checking ssh access to the configured Gateway host'
+Write-LogConsole 'setup-openclaw-remote' '[1/4] Checking ssh access to the configured Gateway host'
 Get-RemoteJson devices list | Out-Null
 
 # 2. Install the tray app
 if (-not $installed) {
-    Write-Host "[2/4] Installing OpenClaw Companion"
+    Write-LogConsole 'setup-openclaw-remote' "[2/4] Installing OpenClaw Companion"
     # Official per-user Inno Setup installer from the openclaw-windows-node
     # GitHub releases (latest stable); no admin rights needed for the app
     $arch = if ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64') { 'arm64' } else { 'x64' }
     $installer = "OpenClawCompanion-Setup-$arch.exe"
     $exe = "$env:TEMP\$installer"
     $downloadUrl = "https://github.com/openclaw/openclaw-windows-node/releases/latest/download/$installer"
-    Write-Host "Downloading $installer"
+    Write-LogConsole 'setup-openclaw-remote' "Downloading $installer"
     & curl.exe -fL --progress-bar -o $exe $downloadUrl
     if ($LASTEXITCODE -ne 0) { throw "Download failed: exit code $LASTEXITCODE" }
     $installLog = Join-Path $logDir 'openclaw-companion-install.log'
@@ -136,7 +146,7 @@ if (-not $installed) {
 }
 
 # 3. Write the remote connection (the app rewrites gateways.json, so it is stopped first)
-Write-Host '[3/4] Connecting OpenClaw Companion to the configured Gateway'
+Write-LogConsole 'setup-openclaw-remote' '[3/4] Connecting OpenClaw Companion to the configured Gateway'
 Get-Process $trayProcess -ErrorAction SilentlyContinue | Stop-Process -Force
 Start-Sleep -Seconds 2
 if (-not $data) {
@@ -168,7 +178,7 @@ $settings | Add-Member -NotePropertyName EnableManagedLocalGatewayAutoRepair -No
 Start-Process explorer.exe $trayExe
 
 # 4. Approve the app's own pairing requests on the Gateway host: operator (device) first, then node
-Write-Host "[4/4] Approving the pairing requests of OpenClaw Companion on the configured Gateway (waiting up to $waitSeconds s)"
+Write-LogConsole 'setup-openclaw-remote' "[4/4] Approving the pairing requests of OpenClaw Companion on the configured Gateway (waiting up to $waitSeconds s)"
 $deadline = (Get-Date).AddSeconds($waitSeconds)
 $deviceId = $null
 while (-not ($deviceId = Get-TrayDeviceId $gateway) -and (Get-Date) -lt $deadline) { Start-Sleep -Seconds 2 }
@@ -189,4 +199,4 @@ while (-not (Test-Paired $deviceId) -and (Get-Date) -lt $deadline) {
 if (-not (Test-Paired $deviceId)) {
     throw "OpenClaw Companion was not paired within $waitSeconds s (approved: $($approved -join ', ')). Run this step again"
 }
-Write-Host "OpenClaw Companion paired with the configured Gateway (device $deviceId)"
+Write-LogConsole 'setup-openclaw-remote' "OpenClaw Companion paired with the configured Gateway (device $deviceId)"

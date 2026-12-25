@@ -6,6 +6,16 @@
 # phone on the same Wi-Fi can start/stop the watched services. The inbound
 # firewall rule for it is limited to the local subnet.
 
+# Status lines go through silent-log (loaded by the setup entry point; load
+# it here when run alone, plain Write-Host fallback when it is missing)
+if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+    $silentLogPath = if ($PSScriptRoot) { Join-Path $PSScriptRoot '..\..\..\tools\silent-log\silent-log.ps1' }
+    if ($silentLogPath -and (Test-Path -LiteralPath $silentLogPath)) { . $silentLogPath }
+    if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+        function Write-LogConsole([string]$Module, [string]$Msg) { Write-Host $Msg }
+    }
+}
+
 $ErrorActionPreference = 'Stop'
 
 $taskName = 'Background Tray'
@@ -62,14 +72,14 @@ if (-not (Test-FirewallRule)) {
     if (Test-IsAdmin) {
         New-NetFirewallRule -DisplayName $firewallRule -Direction Inbound -Action Allow `
             -Protocol TCP -LocalPort $monitorPort -RemoteAddress LocalSubnet -Profile Any | Out-Null
-        Write-Host "Firewall rule added: $firewallRule (TCP $monitorPort, local subnet only)"
+        Write-LogConsole 'setup-background-tray' "Firewall rule added: $firewallRule (TCP $monitorPort, local subnet only)"
     } else {
         Write-Warning "Firewall rule '$firewallRule' is missing and this session is not admin; phone access may be blocked. Re-run setup as admin once."
     }
 }
 if (-not (Test-Path -LiteralPath $configFile -PathType Leaf)) {
     Set-Content -Path $configFile -Value '{ "pollSeconds": 60 }' -Encoding ASCII
-    Write-Host "Tray config created: $configFile"
+    Write-LogConsole 'setup-background-tray' "Tray config created: $configFile"
 }
 
 $taskCorrect = Test-TaskCorrect
@@ -77,7 +87,7 @@ $task = Get-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue
 $running = ($task -and $task.State -eq 'Running')
 
 if ($taskCorrect -and $running -and (Test-MonitorListening)) {
-    Write-Host 'Background tray indicator is already running, skipped.'
+    Write-LogConsole 'setup-background-tray' 'Background tray indicator is already running, skipped.'
     $global:SetupStepSkipped = $true
     return
 }
@@ -101,20 +111,20 @@ if (-not $taskCorrect) {
         -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable
     Register-ScheduledTask -TaskName $taskName -Action $action -Trigger $trigger `
         -Principal $principal -Settings $settings -Force | Out-Null
-    Write-Host "Scheduled task registered: $taskName (at logon, headless, restart on failure)"
+    Write-LogConsole 'setup-background-tray' "Scheduled task registered: $taskName (at logon, headless, restart on failure)"
     if (-not (Test-TaskCorrect)) { throw "Scheduled task $taskName was registered but does not match the expected settings." }
 }
 
 $task = Get-ScheduledTask -TaskName $taskName
 if ($task.State -ne 'Running') {
     Start-ScheduledTask -TaskName $taskName
-    Write-Host "Scheduled task started: $taskName"
+    Write-LogConsole 'setup-background-tray' "Scheduled task started: $taskName"
 }
 $deadline = (Get-Date).AddSeconds(10)
 while (-not (Test-MonitorListening) -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 500 }
 if (Test-MonitorListening) {
-    Write-Host "Monitor page server is listening on port $monitorPort."
+    Write-LogConsole 'setup-background-tray' "Monitor page server is listening on port $monitorPort."
 } else {
     Write-Warning "Monitor page server is not listening on port $monitorPort (pythonw missing?). Tray menu 'Copy iPhone monitor URL' gives the phone address once it is up."
 }
-Write-Host 'Background tray indicator is up.'
+Write-LogConsole 'setup-background-tray' 'Background tray indicator is up.'

@@ -1,6 +1,16 @@
 ﻿# Sunshine 세로 확장 모니터에서 폰 페이지가 기본으로 뜨는 Chrome 전용 프로필과 바탕화면 바로가기를 만든다.
 # 기존 Chrome 프로필은 건드리지 않는다. 실행 옵션으로 Android user agent를 고정한다.
 
+# Status lines go through silent-log (loaded by the setup entry point; load
+# it here when run alone, plain Write-Host fallback when it is missing)
+if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+    $silentLogPath = if ($PSScriptRoot) { Join-Path $PSScriptRoot '..\..\..\tools\silent-log\silent-log.ps1' }
+    if ($silentLogPath -and (Test-Path -LiteralPath $silentLogPath)) { . $silentLogPath }
+    if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+        function Write-LogConsole([string]$Module, [string]$Msg) { Write-Host $Msg }
+    }
+}
+
 $ErrorActionPreference = 'Stop'
 
 $profileDir = Join-Path $env:LOCALAPPDATA 'ChromeMobileSunshine'
@@ -40,14 +50,14 @@ function Test-ShortcutMatch {
 
 # 다시 실행 시: 전용 프로필 폴더와 바로가기가 모두 같으면 건너뜀
 if ((Test-Path -LiteralPath $profileDir) -and (Test-ShortcutMatch (Get-ShortcutState))) {
-    Write-Host "Chrome mobile profile for Sunshine already set up, skipped: $shortcutPath"
+    Write-LogConsole 'setup-sunshine-chrome-mobile' "Chrome mobile profile for Sunshine already set up, skipped: $shortcutPath"
     $global:SetupStepSkipped = $true
     return
 }
 
 if (-not (Test-Path -LiteralPath $profileDir)) {
     New-Item -ItemType Directory -Path $profileDir | Out-Null
-    Write-Host "Created profile folder: $profileDir"
+    Write-LogConsole 'setup-sunshine-chrome-mobile' "Created profile folder: $profileDir"
 }
 
 $shell = New-Object -ComObject WScript.Shell
@@ -57,7 +67,7 @@ $shortcut.Arguments = $arguments
 $shortcut.WorkingDirectory = $profileDir
 $shortcut.Description = 'Chrome mobile page for Sunshine portrait monitor'
 $shortcut.Save()
-Write-Host "Created shortcut: $shortcutPath"
+Write-LogConsole 'setup-sunshine-chrome-mobile' "Created shortcut: $shortcutPath"
 
 # 만든 뒤 다시 읽어 검증한다. 검사 항목이 비면 통과가 아니다.
 $checks = @(
@@ -68,4 +78,4 @@ $failed = @($checks | Where-Object { -not $_.Ok })
 if ($checks.Count -eq 0 -or $failed.Count -gt 0) {
     throw "Verification failed: $($failed.Name -join ', ')"
 }
-Write-Host 'Chrome mobile profile for Sunshine setup done'
+Write-LogConsole 'setup-sunshine-chrome-mobile' 'Chrome mobile profile for Sunshine setup done'
