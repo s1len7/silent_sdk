@@ -7,7 +7,7 @@ Discord의 에이전트 봇들을 기존 [`OpenAgentRelay`](../README.md)로 연
 - 봇별 차이는 코드 복제가 아니라 프로필 설정값으로만 구분한다. 토큰 없는 프로필은 건너뛰고 로그에 남긴다.
 - 외부 패키지 없이 Python 3 표준 라이브러리만으로 Gateway 웹소켓과 REST를 구현한다.
 - 기본 응답 방식은 멘션·답글·DM만이다. 이 경우 `MESSAGE_CONTENT` 특권 인텐트 없이도 본문이 온다. 봇 초대 때 생긴 통합 역할(앱 이름) 멘션도 봇을 부른 것으로 본다.
-- `contextual_participation`(기본 꺼짐)을 켜면 멘션 없는 채널 글도 최근 대화 맥락을 보고 참여할 말인지 판단해 참여한다. 켜려면 Developer Portal에서 `MESSAGE_CONTENT` 인텐트를 켜야 한다. 판단 결과는 로그에 남는다. 최근 대화 개수(`contextual_recent_messages`, 숫자 또는 `"all"`이면 채널 전체 기록을 읽고 판단하므로 기록이 길수록 판단 비용이 커진다), 글자 수 제한(`contextual_history_chars`, `contextual_message_chars`), 판단 기준 문장(`contextual_judge_criteria`, 비우면 기본 기준)은 모두 설정값이다.
+- `contextual_participation`(기본 꺼짐)을 켜면 멘션 없는 채널 글도 최근 대화 맥락을 보고 참여할 말인지 판단해 참여한다. 켜려면 Developer Portal에서 `MESSAGE_CONTENT` 인텐트를 켜야 한다. 판단 결과는 로그에 남는다. 최근 대화 개수(`contextual_recent_messages`, 숫자 또는 `"all"`이면 채널 전체 기록을 읽고 판단하므로 기록이 길수록 판단 비용이 커진다), 글자 수 제한(`contextual_history_chars`, `contextual_message_chars`), 판단 기준 문장(`contextual_judge_criteria`, 비우면 기본 기준)은 모두 설정값이다. 프로필에 `contextual_participation`을 적으면 그 프로필만 전역 설정을 덮는다. `muse`처럼 외부에서 직접 읽고 답하는 poll 프로필은 꺼 두어, 멘션 없는 글이 넘어가 offline 안내가 뜨는 일을 막는다.
 - 프롬프트 문맥 주입: 기준 글(답장 대상 글, 없으면 멘션 글) 앞 `prompt_context_before`(기본 7)개와 뒤 `prompt_context_after`(기본 3)개를 `[context]` 블록으로 프롬프트에 넣는다. 글당 길이는 `prompt_context_chars`(기본 300). 둘 다 0이면 끈다.
 - 채널별 마지막 확인 메시지 ID를 `state-<프로필>.json`에 저장한다. 봇이 오프라인이었던 동안 온 대화는 온라인이 됐을 때 그 지점부터 읽어, 답하지 않은 멘션에 답한다. 상태 파일이 없으면 최근 `catchup_hours`(기본 24시간) 기록에서 답하지 않은 멘션을 찾는다.
 - 허용 목록(`allowed_user_ids`, `allowed_guild_ids`, `allowed_bot_ids`)이 비어 있으면 아무에게도 응답하지 않는다. 거부한 발신자 ID는 로그에 남으므로 그 값을 설정에 넣으면 된다.
@@ -154,7 +154,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\open-agent-relay\disco
 - 나머지 릴레이 봇은 Discord 멘션 경로에서 매번 새 세션이다. `junie`와 `kilo` 어댑터에는 대화 이력 해시로 이전 세션을 재개하는 장치가 있지만, 클라이언트가 전체 이력을 보낼 때만 동작한다. 브리지는 지금 글 하나만 보내므로 재개가 일어나지 않는다.
 - `hermes`는 ACP 어댑터가 호출마다 `session/new`로 새 세션을 만든다.
 - 그래서 문맥 주입(기준 글 앞 7개, 뒤 3개)은 세션 부재의 차선책이다. 개수를 늘리면 토큰 비용과 다른 봇 답장에 끌려가는 오염이 같이 는다.
-- 문맥 개수는 전역 설정 하나뿐이라 프로필별로 끄거나 다르게 줄 수 없다. 세션 있는 봇을 브리지로 붙이게 되면 프로필별 override가 필요하다.
+- 문맥 주입 개수는 전역 설정 하나뿐이라 프로필별로 다르게 줄 수 없다. 맥락 참여 여부(`contextual_participation`)는 프로필별로 덮을 수 있다.
 
 ## 함께 테스트할 체크리스트
 

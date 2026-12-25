@@ -109,6 +109,7 @@
       "application_id": "1585756258915328032",
       "delivery": "poll",
       "poll_grace_seconds": 600,
+      "contextual_participation": false,
       "disabled_until": ""
     },
     "reason": {

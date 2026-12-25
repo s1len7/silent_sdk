@@ -166,7 +166,7 @@ def is_reply_to_me(message: dict, my_id: str) -> bool:
     return bool(my_id) and str(author.get("id") or "") == my_id
 
 
-def should_handle(message: dict, *, my_id: str, config: "DiscordConfig", my_role_ids=()) -> tuple[bool, str]:
+def should_handle(message: dict, *, my_id: str, config: "DiscordConfig", my_role_ids=(), contextual_participation: bool | None = None) -> tuple[bool, str]:
     """메시지를 처리할지 (여부, 사유)로 반환한다.
 
     사유는 로그에 남길 짧은 영어 코드다. 거부(reject_*)는 허용 목록에
@@ -209,7 +209,10 @@ def should_handle(message: dict, *, my_id: str, config: "DiscordConfig", my_role
         return True, "reply"
     if config.respond_to_all_channel_messages and not is_bot:
         return True, "channel_all"
-    if config.contextual_participation and not is_bot:
+    # 프로필 설정이 있으면 전역 설정을 덮는다. poll 프로필처럼 외부에서
+    # 직접 읽고 답하는 봇은 멘션 없는 글을 넘기지 않게 끌 수 있다.
+    contextual = config.contextual_participation if contextual_participation is None else contextual_participation
+    if contextual and not is_bot:
         # 다른 사람·봇을 멘션한 글은 그쪽에게 한 말이므로 끼어들지 않는다.
         others = [
             str(m.get("id") or "")
@@ -475,8 +478,15 @@ class DiscordConfig:
 
     @property
     def intents(self) -> int:
+        # 프로필 override로 맥락 참여를 켠 봇도 본문 인텐트가 필요하다.
+        profile_contextual = any(
+            isinstance(prof, dict) and prof.get("contextual_participation") is True
+            for prof in self.profiles.values()
+        )
         return gateway_intents(
-            self.respond_to_all_channel_messages or self.contextual_participation
+            self.respond_to_all_channel_messages
+            or self.contextual_participation
+            or profile_contextual
         )
 
 
@@ -528,6 +538,10 @@ def validate_config(raw: dict) -> tuple[list[str], list[str]]:
         delivery = str(prof.get("delivery") or "realtime").strip().lower()
         if delivery not in ("realtime", "poll"):
             errors.append(f"profile {name}: delivery must be 'realtime' or 'poll'")
+        if "contextual_participation" in prof and not isinstance(
+            prof.get("contextual_participation"), bool
+        ):
+            errors.append(f"profile {name}: contextual_participation must be true or false")
         if "poll_grace_seconds" in prof:
             grace = prof.get("poll_grace_seconds")
             if isinstance(grace, bool) or not isinstance(grace, (int, float)) or grace < 0:
@@ -1068,6 +1082,9 @@ class DiscordProfileBridge:
         self.default_model = str(profile_cfg["default_model"])
         self.allow_slash_model = bool(profile_cfg.get("allow_slash_model", False))
         self.delivery = str(profile_cfg.get("delivery") or "realtime").strip().lower()
+        # 프로필별 맥락 참여 override. 없으면 전역 설정을 따른다.
+        profile_contextual = profile_cfg.get("contextual_participation")
+        self.contextual_participation = profile_contextual if isinstance(profile_contextual, bool) else None
         # 토큰 소진 등으로 답할 수 없는 기간. 지나면 자동으로 풀린다.
         self.disabled_until = parse_disabled_until(profile_cfg.get("disabled_until"))
         raw_grace = profile_cfg.get("poll_grace_seconds", 600)
@@ -1524,7 +1541,11 @@ class DiscordProfileBridge:
         self._note_message(message)
         my_role_ids = self._role_ids_for(message)
         handle, reason = should_handle(
-            message, my_id=self.my_id, config=self.config, my_role_ids=my_role_ids
+            message,
+            my_id=self.my_id,
+            config=self.config,
+            my_role_ids=my_role_ids,
+            contextual_participation=self.contextual_participation,
         )
         if not handle:
             if reason.startswith("reject_"):
@@ -2066,6 +2087,7 @@ class DiscordProfileBridge:
                         my_id=self.my_id,
                         config=self.config,
                         my_role_ids=self._role_ids_for(message),
+                        contextual_participation=self.contextual_participation,
                     )
                     if not handle:
                         continue

@@ -355,6 +355,50 @@ class TestHandleMessage(unittest.TestCase):
         self.assertTrue(bridge2.handle_message(named))
         self.assertEqual(len(rest2.sent), 1)
 
+    def test_contextual_participation_profile_override(self):
+        # 전역이 켜져 있어도 프로필에서 끄면 멘션 없는 글은 넘기지 않는다.
+        config = make_config(contextual_participation=True)
+        plain = make_message(content="그냥 대화", mentions=[])
+        self.assertEqual(
+            should_handle(
+                plain, my_id=MY_ID, config=config, contextual_participation=False
+            ),
+            (False, "skip_not_addressed"),
+        )
+        # 전역이 꺼져 있어도 프로필에서 켜면 맥락 후보가 된다.
+        config_off = make_config(contextual_participation=False)
+        self.assertEqual(
+            should_handle(
+                plain, my_id=MY_ID, config=config_off, contextual_participation=True
+            ),
+            (True, "contextual"),
+        )
+
+    def test_contextual_profile_override_reaches_bridge(self):
+        # 프로필 설정이 브리지 판정까지 닿는지 확인한다.
+        config = make_config(contextual_participation=True)
+        rest = FakeRest()
+        relay = FakeRelay("답장")
+        bridge = DiscordProfileBridge(
+            profile_name="muse",
+            profile_cfg={
+                "default_model": "muse",
+                "delivery": "poll",
+                "contextual_participation": False,
+            },
+            config=config,
+            discord_token="test-token",
+            relay_token="test-relay-token",
+            rest=rest,
+            relay=relay,
+            sleep=lambda seconds: None,
+        )
+        bridge.my_id = MY_ID
+        plain = make_message(content="그냥 대화", mentions=[])
+        self.assertFalse(bridge.handle_message(plain))
+        self.assertEqual(relay.calls, [])
+        self.assertEqual(rest.sent, [])
+
     def test_contextual_skips_other_mention(self):
         config = make_config(contextual_participation=True)
         msg = make_message(
