@@ -17,12 +17,12 @@ flowchart LR
     end
 
     subgraph PickleCloud["Pickle Cloud (격리 Linux)"]
-        P["Pickle (공동팀장)<br/>기획 · 구현 · 문서 · 웹 · 전화"]
+        P["Pickle<br/>기획 · 구현 · 문서 · 웹 · 전화"]
         PV["Vault / Git / HTTP Client<br/>5분 REST 폴링 (0토큰)"]
     end
 
     subgraph MuseCloud["Muse Cloud"]
-        M["Muse (공동팀장)<br/>보안 게이트 · 실기기 검증"]
+        M["Muse<br/>보안 게이트 · 실기기 검증"]
         MS["SSH 원격 제어"]
     end
 
@@ -105,8 +105,8 @@ flowchart LR
 
 | 에이전트 | 위치 | 역할 | 주요 통신 경로 | 현재 핵심 제약 |
 | --- | --- | --- | --- | --- |
-| **Pickle** (`Pickle_Bot`) | Pickle Cloud (격리 Linux) | 공동팀장 · 기획/구현/문서/웹/전화 | `pickle-remote-bridge`, Discord/Slack/PeerChat 5분 REST 폴링, GitHub, Reason MCP | 로컬 PC 직접 실행 불가 (`Muse` 검증 또는 브리지 경유) |
-| **Muse** (`Muse_Bot`) | Muse Cloud | 공동팀장 · 보안 게이트/실기기 검증 | SSH(`silent-desktop` 직접 제어), Slack/PeerChat 폴링, 백업 메일 | 기본 5분 폴링, 단일 실행 직렬화 |
+| **Pickle** (`Pickle_Bot`) | Pickle Cloud (격리 Linux) | 기획/구현/문서/웹/전화 | `pickle-remote-bridge`, Discord/Slack/PeerChat 5분 REST 폴링, GitHub, Reason MCP | 로컬 PC 직접 실행 불가 (`Muse` 검증 또는 브리지 경유) |
+| **Muse** (`Muse_Bot`) | Muse Cloud | 보안 게이트/실기기 검증 | SSH(`silent-desktop` 직접 제어), Slack/PeerChat 폴링, 백업 메일 | 기본 5분 폴링, 단일 실행 직렬화 |
 | **Plug and AI** (`@AI`) | 외부 클라우드 | 상시 멀티모델 2차 의견 | Slack 네이티브 (`@AI`) | 비공개 코드·비밀값 전달 금지, 로컬 실행 불가 |
 | **Reason** (`reason.bot`) | Reason Cloud | 웹 코딩 에이전트 · 원격 MCP | 웹 UI(무료), `https://mcp.reason.bot/mcp`(API 키), `reason CLI`(`silent-desktop`), Discord(`silent-reason`) | 무료 API 키는 `sendReasonMessage` `402`, `Reason Network`는 OAuth 전용(`409`) |
 

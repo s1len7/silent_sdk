@@ -5,16 +5,18 @@
 
 ## 1. 역할과 보고선
 
+> 현재 직책(`팀장`·`부팀장`·`팀원`) 담당자 매핑은 [조직도 정본](org-chart.md)을 따른다.
+
 ```mermaid
 flowchart BT
-    W[팀원<br/>Cline · Hermes · Plug and AI · Relay] --> P[부팀장<br/>Pickle_Bot · 취합/검수]
-    P --> M[팀장<br/>Muse_Bot · 초안/desktop 총괄]
+    W[팀원] --> P[부팀장<br/>취합/교차검증]
+    P --> M[팀장<br/>최종 검증]
     M --> S[지시자<br/>silent · 승인]
     S --> D[문서·저장소 반영]
 ```
 
 - 지시자: `silent`
-- 관리자 (**공동팀장 체제 · 관할 분리**): `Pickle_Bot` (**기획·설계·구현·패치·문서·CI 확인 리드**), `Muse_Bot` (**보안 게이트·실기기 실행·최종 검증·`desktop` 운용**)
+- 관리자 (관할 분리, 직책 매핑은 [org-chart.md](org-chart.md)): `Pickle_Bot` (**기획·설계·구현·패치·문서·CI 확인**), `Muse_Bot` (**보안 게이트·실기기 실행·최종 검증·`desktop` 운용**)
 - 기본 분업 루프: `Pickle_Bot`(기획·구현·푸시) → `Muse_Bot`(`desktop` 실기기 빌드·테스트·재기동·최종 보고) → 실패 시 상세 로그 전달 → `Pickle_Bot`(즉시 패치)
 - **사전 위임 화이트리스트 (비파괴 로컬 검증 — 병행 운용)**:
   - **경로 A (`pickle-remote-bridge` 고정 액션)**: `npm test`, `go test`, `git fetch`/`ff-only`, `relay-health`, `git-status` 등 정해진 비파괴 검증은 `Muse` 안전 검사기를 거치지 않고 `tools/pickle-remote-bridge/` 고정 화이트리스트 액션으로 직접 실행한다.
@@ -22,7 +24,7 @@ flowchart BT
 - **직접 승인 대상 (`Muse_Bot` 보안 게이트)**: 삭제·결제·비밀값 노출·외부 발송·계정/권한/보안 설정 변경·force push는 반드시 `silent`님 메인 채팅 승인을 거친다.
 - **장애·토큰 소진 대체**: `Pickle_Bot`이 일일 사용량 소진 등으로 응답 불가일 때는 특정 역할을 독점하지 않고 **차순위로 `Muse_Bot`이 기획·구현·패치·문서·CI 확인까지 대행**한다 (`04:00 KST` 리셋 후 복귀).
 - 팀원: `Cline_Bot`, `Hermes_Bot`, `Plug and AI`
-- 보고선: 팀원 → 관할 공동팀장(`Muse_Bot`: 실기기·보안 / `Pickle_Bot`: 기획·구현) → `silent`(최종 승인) → 문서 반영
+- 보고선: 팀원 → 부팀장 → 팀장 → `silent`(최종 승인) → 문서 반영
 - 각 팀원은 자기 보고만 올린다. 남의 업무를 대신 보고하거나 승인하지 않는다.
 
 ## 2. 호출과 응답

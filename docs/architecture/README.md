@@ -14,6 +14,7 @@
 
 | 문서 | 한 줄 요약 |
 | --- | --- |
+| [org-chart.md](org-chart.md) | AI 에이전트 조직도 및 직책-담당 매핑 정본 (단일 출처) |
 | [agent-protocol.md](agent-protocol.md) | 에이전트 간 협업 규칙 기준 문서 |
 | [agent-handoff-protocol.md](agent-handoff-protocol.md) | 채널 방청소 및 컨텍스트 이관 프로토콜 |
 | [shared-context.md](shared-context.md) | 에이전트 공유 대화 맥락(`shared-context`) 설계 및 구현 지시 프롬프트 |
