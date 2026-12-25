@@ -7,21 +7,30 @@
 # 사용법: sudo bash vm/ubuntu-server/scripts/setup_openclaw.sh
 set -euo pipefail
 
+# 로그 형식 함수(log_console)는 tools/silent-log/silent-log.sh가 원본이다.
+# 라이브러리를 못 찾으면(파일만 복사해 배포·curl 실행 등) 기존 echo와 같은 출력으로 계속한다.
+if ! declare -F log_console >/dev/null 2>&1; then
+    # shellcheck source=/dev/null
+    if ! source "$(dirname "${BASH_SOURCE[0]:-$0}")/../../../../../tools/silent-log/silent-log.sh" 2>/dev/null; then
+        log_console() { printf '%s\n' "${2:-}"; }
+    fi
+fi
+
 if [[ $EUID -ne 0 ]]; then
-    echo "Root privileges required. Run with sudo: sudo bash $0" >&2
+    log_console 'setup_openclaw' "Root privileges required. Run with sudo: sudo bash $0" >&2
     exit 1
 fi
 
 source "$(dirname "$0")/lib.sh"
 
 if command -v pveversion >/dev/null; then
-    echo "This is the Proxmox host. Run this script inside the Ubuntu VM." >&2
+    log_console 'setup_openclaw' "This is the Proxmox host. Run this script inside the Ubuntu VM." >&2
     exit 1
 fi
 
 user_name="${SUDO_USER:-}"
 if [[ -z "$user_name" || "$user_name" == root ]]; then
-    echo "Run with sudo from the user account that will run OpenClaw (not as root)." >&2
+    log_console 'setup_openclaw' "Run with sudo from the user account that will run OpenClaw (not as root)." >&2
     exit 1
 fi
 
@@ -43,13 +52,13 @@ export DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a
 
 if ! openclaw_installed; then
     # 1. 공식 스크립트가 sudo로 설치하려는 패키지를 미리 설치
-    echo "[1/4] Installing git and build tools"
+    log_console 'setup_openclaw' "[1/4] Installing git and build tools"
     apt-get update
     apt-get install -y "${build_pkgs[@]}"
 
     # 2. Node.js: NodeSource 저장소의 최신 24.x로 설치·업데이트
     #    요구 버전은 공식 스크립트가 바뀔 때마다 올라가므로 여기서 비교하지 않고 공식 스크립트의 검사에 맡김
-    echo "[2/4] Installing Node.js $node_major"
+    log_console 'setup_openclaw' "[2/4] Installing Node.js $node_major"
     if ! compgen -G "/etc/apt/sources.list.d/nodesource*" >/dev/null; then
         nodesource="$(mktemp)"
         curl -fsSL "https://deb.nodesource.com/setup_${node_major}.x" -o "$nodesource"
@@ -57,10 +66,10 @@ if ! openclaw_installed; then
         rm -f "$nodesource"
     fi
     apt-get install -y nodejs
-    echo "Node.js $(node -v)"
+    log_console 'setup_openclaw' "Node.js $(node -v)"
 
     # 3. 공식 설치 스크립트를 사용자 권한으로 실행 (온보딩은 건너뜀)
-    echo "[3/4] Running the official OpenClaw installer as $user_name"
+    log_console 'setup_openclaw' "[3/4] Running the official OpenClaw installer as $user_name"
     installer="$(mktemp)"
     curl -fsSL --proto '=https' --tlsv1.2 https://openclaw.ai/install.sh -o "$installer"
     chmod 644 "$installer"
@@ -68,13 +77,13 @@ if ! openclaw_installed; then
     rm -f "$installer"
 
     if ! openclaw_installed; then
-        echo "openclaw command not found for $user_name after install." >&2
+        log_console 'setup_openclaw' "openclaw command not found for $user_name after install." >&2
         exit 1
     fi
 fi
 
 # 4. Gateway는 사용자 systemd 서비스라서, 로그인하지 않아도 부팅 시 실행되도록 linger를 켬
-echo "[4/4] Enabling systemd linger for $user_name"
+log_console 'setup_openclaw' "[4/4] Enabling systemd linger for $user_name"
 loginctl enable-linger "$user_name"
 
-echo "OpenClaw installed. Next, as $user_name, run: openclaw onboard --install-daemon"
+log_console 'setup_openclaw' "OpenClaw installed. Next, as $user_name, run: openclaw onboard --install-daemon"

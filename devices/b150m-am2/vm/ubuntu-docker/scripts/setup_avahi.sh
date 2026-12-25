@@ -4,15 +4,24 @@
 # 사용법: sudo bash vm/ubuntu-docker/scripts/setup_avahi.sh
 set -euo pipefail
 
+# 로그 형식 함수(log_console)는 tools/silent-log/silent-log.sh가 원본이다.
+# 라이브러리를 못 찾으면(파일만 복사해 배포·curl 실행 등) 기존 echo와 같은 출력으로 계속한다.
+if ! declare -F log_console >/dev/null 2>&1; then
+    # shellcheck source=/dev/null
+    if ! source "$(dirname "${BASH_SOURCE[0]:-$0}")/../../../../../tools/silent-log/silent-log.sh" 2>/dev/null; then
+        log_console() { printf '%s\n' "${2:-}"; }
+    fi
+fi
+
 if [[ $EUID -ne 0 ]]; then
-    echo "Root privileges required. Run with sudo: sudo bash $0" >&2
+    log_console 'setup_avahi' "Root privileges required. Run with sudo: sudo bash $0" >&2
     exit 1
 fi
 
 source "$(dirname "$0")/lib.sh"
 
 if command -v pveversion >/dev/null; then
-    echo "This is the Proxmox host. Run this script inside the Docker VM." >&2
+    log_console 'setup_avahi' "This is the Proxmox host. Run this script inside the Docker VM." >&2
     exit 1
 fi
 
@@ -24,14 +33,14 @@ if pkgs_installed avahi-daemon \
 fi
 
 if ! pkgs_installed avahi-daemon; then
-    echo "Installing avahi-daemon"
+    log_console 'setup_avahi' "Installing avahi-daemon"
     apt-get update
     DEBIAN_FRONTEND=noninteractive apt-get install -y avahi-daemon
 fi
 systemctl enable --now avahi-daemon
 
 if ! systemctl is-active --quiet avahi-daemon; then
-    echo "avahi-daemon is not running. Check: journalctl -u avahi-daemon" >&2
+    log_console 'setup_avahi' "avahi-daemon is not running. Check: journalctl -u avahi-daemon" >&2
     exit 1
 fi
-echo "Avahi is running. This VM is reachable as $(hostname).local"
+log_console 'setup_avahi' "Avahi is running. This VM is reachable as $(hostname).local"

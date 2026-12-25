@@ -8,6 +8,15 @@
 # Cleanup: bash setup.sh --cleanup [--dry-run] [--force]
 set -uo pipefail
 
+# 로그 형식 함수(log_console)는 tools/silent-log/silent-log.sh가 원본이다.
+# 라이브러리를 못 찾으면(파일만 복사해 배포·curl 실행 등) 기존 echo와 같은 출력으로 계속한다.
+if ! declare -F log_console >/dev/null 2>&1; then
+    # shellcheck source=/dev/null
+    if ! source "$(dirname "${BASH_SOURCE[0]:-$0}")/../../tools/silent-log/silent-log.sh" 2>/dev/null; then
+        log_console() { printf '%s\n' "${2:-}"; }
+    fi
+fi
+
 CLEANUP=0
 DRYRUN=0
 FORCE=0
@@ -53,25 +62,25 @@ if [[ ! -f "${BASH_SOURCE[0]:-}" ]]; then
     }
 
     if ! command -v git >/dev/null; then
-        echo "Installing git"
+        log_console 'setup' "Installing git"
         if ! { run_root apt-get update && DEBIAN_FRONTEND=noninteractive run_root apt-get install -y git; }; then
-            echo "Failed to install git" >&2
+            log_console 'setup' "Failed to install git" >&2
             exit 1
         fi
     fi
 
     if [[ -d "$install_dir/.git" ]]; then
-        echo "Updating the repository in $install_dir"
+        log_console 'setup' "Updating the repository in $install_dir"
         if ! git -C "$install_dir" pull --ff-only; then
-            echo "git pull failed. Continuing with the existing files in $install_dir" >&2
+            log_console 'setup' "git pull failed. Continuing with the existing files in $install_dir" >&2
         fi
     else
         # 새로 clone한 뒤 교체: 예전에 압축 파일로 받은 폴더도 git clone으로 바뀜
         new_dir="$(mktemp -d)"
-        echo "Cloning the repository to $install_dir"
+        log_console 'setup' "Cloning the repository to $install_dir"
         if ! git clone https://github.com/s1len7/silent_sdk.git "$new_dir"; then
             rm -rf "$new_dir"
-            echo "Failed to clone the repository" >&2
+            log_console 'setup' "Failed to clone the repository" >&2
             exit 1
         fi
         # git에 없는 .env(설정)와 logs(이전 실행 기록)는 이전 폴더에서 옮겨 옴
@@ -99,8 +108,8 @@ fi
 
 # Cleanup logic when running from repo
 if [[ $CLEANUP -eq 1 ]]; then
-    echo "Cleanup mode: removing silent_sdk repository and related personal info"
-    echo "Installed programs will NOT be removed."
+    log_console 'setup' "Cleanup mode: removing silent_sdk repository and related personal info"
+    log_console 'setup' "Installed programs will NOT be removed."
     echo ""
     
     device_dir_check="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -206,29 +215,29 @@ if [[ $CLEANUP -eq 1 ]]; then
     running="$(running_browsers)"
 
     if [[ ${#targets[@]} -eq 0 && ${#browser_targets[@]} -eq 0 ]]; then
-        echo "No silent_sdk related files or browser login data found to clean up."
+        log_console 'setup' "No silent_sdk related files or browser login data found to clean up."
         exit 0
     fi
 
     echo "Targets to remove:"
     for t in "${targets[@]}" "${browser_targets[@]}"; do echo "  $t"; done
     echo ""
-    [[ -n "$running" ]] && echo "Browsers to close (running): ${running//$'\n'/ }" && echo ""
+    [[ -n "$running" ]] && log_console 'setup' "Browsers to close (running): ${running//$'\n'/ }" && echo ""
 
     if [[ $DRYRUN -eq 1 ]]; then
-        echo "DryRun: no changes made."
+        log_console 'setup' "DryRun: no changes made."
         exit 0
     fi
 
     if [[ $FORCE -ne 1 ]]; then
         read -r -p "Are you sure you want to delete these? This cannot be undone. (y/N): " resp
-        [[ "$resp" != "y" && "$resp" != "Y" ]] && echo "Cancelled." && exit 0
+        [[ "$resp" != "y" && "$resp" != "Y" ]] && log_console 'setup' "Cancelled." && exit 0
     fi
 
     # 브라우저가 켜져 있으면 종료할 때 메모리의 쿠키·세션을 다시 저장하므로 먼저 종료
     running="$(running_browsers)"
     if [[ -n "$running" ]]; then
-        echo "Closing browsers: ${running//$'\n'/ }"
+        log_console 'setup' "Closing browsers: ${running//$'\n'/ }"
         for p in $running; do pkill -u "$browser_user" -x "$p"; done
         # 정상 종료를 최대 5초 기다린 뒤, 남아 있으면 강제 종료
         for _ in {1..10}; do
@@ -241,7 +250,7 @@ if [[ $CLEANUP -eq 1 ]]; then
     # 브라우저 파일은 저장소 밖에 있으므로 바로 지움 (종료하며 새로 생긴 파일까지 다시 찾음)
     collect_browser_targets
     for t in "${browser_targets[@]}"; do
-        if rm -rf -- "$t"; then echo "Removed: $t"; else echo "Failed to remove: $t"; fi
+        if rm -rf -- "$t"; then log_console 'setup' "Removed: $t"; else log_console 'setup' "Failed to remove: $t"; fi
     done
 
     script_path="${BASH_SOURCE[0]}"
@@ -256,16 +265,16 @@ if [[ $CLEANUP -eq 1 ]]; then
         } > "$wrapper"
         chmod +x "$wrapper"
         nohup bash "$wrapper" >/dev/null 2>&1 &
-        echo "Cleanup initiated. This window may close."
+        log_console 'setup' "Cleanup initiated. This window may close."
         exit 0
     fi
     
     for t in "${targets[@]}"; do
         if [[ -e "$t" ]]; then
-            rm -rf -- "$t" && echo "Removed: $t" || echo "Failed to remove: $t"
+            rm -rf -- "$t" && log_console 'setup' "Removed: $t" || log_console 'setup' "Failed to remove: $t"
         fi
     done
-    echo "Cleanup complete."
+    log_console 'setup' "Cleanup complete."
     exit 0
 fi
 

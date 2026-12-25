@@ -6,15 +6,24 @@
 # 사용법: bash scripts/host/setup_pve_repo.sh
 set -euo pipefail
 
+# 로그 형식 함수(log_console)는 tools/silent-log/silent-log.sh가 원본이다.
+# 라이브러리를 못 찾으면(파일만 복사해 배포·curl 실행 등) 기존 echo와 같은 출력으로 계속한다.
+if ! declare -F log_console >/dev/null 2>&1; then
+    # shellcheck source=/dev/null
+    if ! source "$(dirname "${BASH_SOURCE[0]:-$0}")/../../../../tools/silent-log/silent-log.sh" 2>/dev/null; then
+        log_console() { printf '%s\n' "${2:-}"; }
+    fi
+fi
+
 if [[ $EUID -ne 0 ]]; then
-    echo "Root privileges required. Run as root: bash $0" >&2
+    log_console 'setup_pve_repo' "Root privileges required. Run as root: bash $0" >&2
     exit 1
 fi
 
 source "$(dirname "$0")/../lib.sh"
 
 if ! command -v pveversion >/dev/null; then
-    echo "Not a Proxmox host. Run this script on the Proxmox host." >&2
+    log_console 'setup_pve_repo' "Not a Proxmox host. Run this script on the Proxmox host." >&2
     exit 1
 fi
 
@@ -43,15 +52,15 @@ if [[ -z "$(enabled_enterprise_files)" ]] && no_subscription_added; then
 fi
 
 # 1. enterprise 저장소 끄기 (각 항목의 Types 줄 다음에 Enabled: no 추가)
-echo "[1/3] Disabling enterprise repositories"
+log_console 'setup_pve_repo' "[1/3] Disabling enterprise repositories"
 while read -r f; do
     [[ -n "$f" ]] || continue
     sed -i '/^Types:/a Enabled: no' "$f"
-    echo "Disabled: $f"
+    log_console 'setup_pve_repo' "Disabled: $f"
 done <<< "$(enabled_enterprise_files)"
 
 # 2. no-subscription 저장소 추가 (공식 문서의 내용과 같음)
-echo "[2/3] Adding the no-subscription repository"
+log_console 'setup_pve_repo' "[2/3] Adding the no-subscription repository"
 if ! no_subscription_added; then
     # 파일이 이미 있으면 빈 줄로 항목을 구분해 뒤에 추가
     [[ -s "$no_sub_file" ]] && echo >> "$no_sub_file"
@@ -62,17 +71,17 @@ Suites: $codename
 Components: pve-no-subscription
 Signed-By: /usr/share/keyrings/proxmox-archive-keyring.gpg
 EOF
-    echo "Added: $no_sub_file"
+    log_console 'setup_pve_repo' "Added: $no_sub_file"
 fi
 
 # 3. 패키지 목록 갱신, 최신 패치 적용 (Proxmox는 upgrade가 아니라 full-upgrade를 사용)
-echo "[3/3] Updating packages"
+log_console 'setup_pve_repo' "[3/3] Updating packages"
 export DEBIAN_FRONTEND=noninteractive
 apt-get update
 apt-get -y -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold full-upgrade
 
 latest_kernel="$(find /boot -maxdepth 1 -name 'vmlinuz-*' -printf '%f\n' | sed 's/^vmlinuz-//' | sort -V | tail -1)"
 if [[ -n "$latest_kernel" && "$latest_kernel" != "$(uname -r)" ]]; then
-    echo "New kernel $latest_kernel installed (running $(uname -r)). Reboot to apply."
+    log_console 'setup_pve_repo' "New kernel $latest_kernel installed (running $(uname -r)). Reboot to apply."
 fi
-echo "Proxmox repositories set up and packages updated."
+log_console 'setup_pve_repo' "Proxmox repositories set up and packages updated."

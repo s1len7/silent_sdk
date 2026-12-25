@@ -8,6 +8,15 @@
 # 전송에 실패해도 경고만 남기고 종료 코드 0을 돌려준다 (알림이 작업을 막지 않게).
 set -uo pipefail
 
+# 로그 형식 함수(log_console)는 tools/silent-log/silent-log.sh가 원본이다.
+# 라이브러리를 못 찾으면(파일만 복사해 배포·curl 실행 등) 기존 echo와 같은 출력으로 계속한다.
+if ! declare -F log_console >/dev/null 2>&1; then
+    # shellcheck source=/dev/null
+    if ! source "$(dirname "${BASH_SOURCE[0]:-$0}")/../../../tools/silent-log/silent-log.sh" 2>/dev/null; then
+        log_console() { printf '%s\n' "${2:-}"; }
+    fi
+fi
+
 script_dir="$(cd "$(dirname "$0")" && pwd)"
 device_dir="$(cd "$script_dir/.." && pwd)"
 env_file="$device_dir/.env"
@@ -42,11 +51,11 @@ if [[ -z "$chat_id" ]]; then
 fi
 
 if [[ -z "$token" || -z "$chat_id" ]]; then
-    echo "TELEGRAM_NOTIFY_BOT_TOKEN or TELEGRAM_NOTIFY_CHAT_ID is empty in $env_file, notification skipped" >&2
+    log_console 'notify_telegram' "TELEGRAM_NOTIFY_BOT_TOKEN or TELEGRAM_NOTIFY_CHAT_ID is empty in $env_file, notification skipped" >&2
     exit 0
 fi
 if [[ ! "$chat_id" =~ ^-?[0-9]+$ ]]; then
-    echo "TELEGRAM_NOTIFY_CHAT_ID must be a number, notification skipped" >&2
+    log_console 'notify_telegram' "TELEGRAM_NOTIFY_CHAT_ID must be a number, notification skipped" >&2
     exit 0
 fi
 
@@ -73,11 +82,11 @@ response="$(curl -4 -sS -m 30 -X POST "https://api.telegram.org/bot${token}/send
     -H 'Content-Type: application/json; charset=utf-8' --data-binary @"$payload_file" 2>&1)"
 curl_status=$?
 if (( curl_status != 0 )); then
-    echo "Notification failed: curl exit $curl_status" >&2
+    log_console 'notify_telegram' "Notification failed: curl exit $curl_status" >&2
     exit 0
 fi
 if [[ "$response" != *'"ok":true'* ]]; then
-    echo "Notification failed: $response" >&2
+    log_console 'notify_telegram' "Notification failed: $response" >&2
     exit 0
 fi
-echo "Notification sent"
+log_console 'notify_telegram' "Notification sent"

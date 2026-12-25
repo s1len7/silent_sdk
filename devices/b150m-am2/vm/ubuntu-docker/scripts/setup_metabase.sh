@@ -5,20 +5,29 @@
 # 사용법: sudo bash vm/ubuntu-docker/scripts/setup_metabase.sh
 set -euo pipefail
 
+# 로그 형식 함수(log_console)는 tools/silent-log/silent-log.sh가 원본이다.
+# 라이브러리를 못 찾으면(파일만 복사해 배포·curl 실행 등) 기존 echo와 같은 출력으로 계속한다.
+if ! declare -F log_console >/dev/null 2>&1; then
+    # shellcheck source=/dev/null
+    if ! source "$(dirname "${BASH_SOURCE[0]:-$0}")/../../../../../tools/silent-log/silent-log.sh" 2>/dev/null; then
+        log_console() { printf '%s\n' "${2:-}"; }
+    fi
+fi
+
 if [[ $EUID -ne 0 ]]; then
-    echo "Root privileges required. Run with sudo: sudo bash $0" >&2
+    log_console 'setup_metabase' "Root privileges required. Run with sudo: sudo bash $0" >&2
     exit 1
 fi
 
 source "$(dirname "$0")/lib.sh"
 
 if command -v pveversion >/dev/null; then
-    echo "This is the Proxmox host. Run this script inside the Docker VM." >&2
+    log_console 'setup_metabase' "This is the Proxmox host. Run this script inside the Docker VM." >&2
     exit 1
 fi
 
 if ! command -v docker >/dev/null || ! docker compose version >/dev/null 2>&1; then
-    echo "Docker with the compose plugin is required. Run setup_docker.sh first." >&2
+    log_console 'setup_metabase' "Docker with the compose plugin is required. Run setup_docker.sh first." >&2
     exit 1
 fi
 
@@ -39,17 +48,17 @@ fi
 mkdir -p "$project_dir/metabase-data"
 printf '%s\n' "$wanted" > "$compose_file"
 
-echo "Starting Metabase ($compose_file)"
+log_console 'setup_metabase' "Starting Metabase ($compose_file)"
 docker compose -f "$compose_file" up -d
 
 # 첫 시작은 DB 준비에 1~2분 걸리므로 상태 확인 주소가 ok를 줄 때까지 기다림
-echo "Waiting for Metabase to become healthy (up to 5 minutes)"
+log_console 'setup_metabase' "Waiting for Metabase to become healthy (up to 5 minutes)"
 for _ in $(seq 60); do
     if curl -fsS "$health_url" 2>/dev/null | grep -q '"ok"'; then
-        echo "Metabase is running: http://$(hostname).local:3000"
+        log_console 'setup_metabase' "Metabase is running: http://$(hostname).local:3000"
         exit 0
     fi
     sleep 5
 done
-echo "Metabase did not become healthy within 5 minutes. Check: docker logs metabase" >&2
+log_console 'setup_metabase' "Metabase did not become healthy within 5 minutes. Check: docker logs metabase" >&2
 exit 1

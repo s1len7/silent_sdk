@@ -5,15 +5,24 @@
 # 사용법: sudo bash vm/ubuntu-docker/scripts/setup_docker.sh
 set -euo pipefail
 
+# 로그 형식 함수(log_console)는 tools/silent-log/silent-log.sh가 원본이다.
+# 라이브러리를 못 찾으면(파일만 복사해 배포·curl 실행 등) 기존 echo와 같은 출력으로 계속한다.
+if ! declare -F log_console >/dev/null 2>&1; then
+    # shellcheck source=/dev/null
+    if ! source "$(dirname "${BASH_SOURCE[0]:-$0}")/../../../../../tools/silent-log/silent-log.sh" 2>/dev/null; then
+        log_console() { printf '%s\n' "${2:-}"; }
+    fi
+fi
+
 if [[ $EUID -ne 0 ]]; then
-    echo "Root privileges required. Run with sudo: sudo bash $0" >&2
+    log_console 'setup_docker' "Root privileges required. Run with sudo: sudo bash $0" >&2
     exit 1
 fi
 
 source "$(dirname "$0")/lib.sh"
 
 if command -v pveversion >/dev/null; then
-    echo "This is the Proxmox host. Run this script inside the Docker VM." >&2
+    log_console 'setup_docker' "This is the Proxmox host. Run this script inside the Docker VM." >&2
     exit 1
 fi
 
@@ -30,7 +39,7 @@ fi
 
 # 1. Docker 공식 저장소 등록 (공식 문서와 같은 방식)
 if [[ ! -s "$keyring" || ! -f "$source_file" ]]; then
-    echo "Adding the Docker apt repository"
+    log_console 'setup_docker' "Adding the Docker apt repository"
     apt-get update
     DEBIAN_FRONTEND=noninteractive apt-get install -y ca-certificates curl
     install -m 0755 -d /etc/apt/keyrings
@@ -47,14 +56,14 @@ EOF
 fi
 
 # 2. Docker Engine과 compose 플러그인 설치
-echo "Installing ${docker_pkgs[*]}"
+log_console 'setup_docker' "Installing ${docker_pkgs[*]}"
 apt-get update
 DEBIAN_FRONTEND=noninteractive apt-get install -y "${docker_pkgs[@]}"
 systemctl enable --now docker
 
 if ! docker run --rm hello-world >/dev/null; then
-    echo "Docker is installed but the hello-world test failed. Check: journalctl -u docker" >&2
+    log_console 'setup_docker' "Docker is installed but the hello-world test failed. Check: journalctl -u docker" >&2
     exit 1
 fi
 docker image rm hello-world >/dev/null 2>&1 || true
-echo "Docker is ready: $(docker --version), $(docker compose version)"
+log_console 'setup_docker' "Docker is ready: $(docker --version), $(docker compose version)"

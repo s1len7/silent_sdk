@@ -9,13 +9,22 @@
 #   처럼 파일 없이 실행하면 git을 설치하고 저장소를 ~/silent_sdk에 받은 뒤 그 안의 setup_vm.sh를 실행함
 set -uo pipefail
 
+# 로그 형식 함수(log_console)는 tools/silent-log/silent-log.sh가 원본이다.
+# 라이브러리를 못 찾으면(파일만 복사해 배포·curl 실행 등) 기존 echo와 같은 출력으로 계속한다.
+if ! declare -F log_console >/dev/null 2>&1; then
+    # shellcheck source=/dev/null
+    if ! source "$(dirname "${BASH_SOURCE[0]:-$0}")/../../../../tools/silent-log/silent-log.sh" 2>/dev/null; then
+        log_console() { printf '%s\n' "${2:-}"; }
+    fi
+fi
+
 if [[ $EUID -ne 0 ]]; then
-    echo "Root privileges required. Run with sudo: sudo bash $0" >&2
+    log_console 'setup_vm' "Root privileges required. Run with sudo: sudo bash $0" >&2
     exit 1
 fi
 
 if command -v pveversion >/dev/null; then
-    echo "This is the Proxmox host. Run setup_host.sh on the host, and this script inside the Ubuntu VM." >&2
+    log_console 'setup_vm' "This is the Proxmox host. Run setup_host.sh on the host, and this script inside the Ubuntu VM." >&2
     exit 1
 fi
 
@@ -35,25 +44,25 @@ if [[ ! -f "${BASH_SOURCE[0]:-}" ]]; then
     }
 
     if ! command -v git >/dev/null; then
-        echo "Installing git"
+        log_console 'setup_vm' "Installing git"
         if ! { run_root apt-get update && DEBIAN_FRONTEND=noninteractive run_root apt-get install -y git; }; then
-            echo "Failed to install git" >&2
+            log_console 'setup_vm' "Failed to install git" >&2
             exit 1
         fi
     fi
 
     if [[ -d "$install_dir/.git" ]]; then
-        echo "Updating the repository in $install_dir"
+        log_console 'setup_vm' "Updating the repository in $install_dir"
         if ! git -C "$install_dir" pull --ff-only; then
-            echo "git pull failed. Continuing with the existing files in $install_dir" >&2
+            log_console 'setup_vm' "git pull failed. Continuing with the existing files in $install_dir" >&2
         fi
     else
         # 새로 clone한 뒤 교체: 예전에 압축 파일로 받은 폴더도 git clone으로 바뀜
         new_dir="$(mktemp -d)"
-        echo "Cloning the repository to $install_dir"
+        log_console 'setup_vm' "Cloning the repository to $install_dir"
         if ! git clone https://github.com/s1len7/silent_sdk.git "$new_dir"; then
             rm -rf "$new_dir"
-            echo "Failed to clone the repository" >&2
+            log_console 'setup_vm' "Failed to clone the repository" >&2
             exit 1
         fi
         # git에 없는 .env(설정)와 logs(이전 실행 기록)는 이전 폴더에서 옮겨 옴

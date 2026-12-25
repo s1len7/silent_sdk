@@ -7,21 +7,30 @@
 # 사용법: sudo bash vm/ubuntu-server/scripts/setup_openclaw_telegram.sh
 set -euo pipefail
 
+# 로그 형식 함수(log_console)는 tools/silent-log/silent-log.sh가 원본이다.
+# 라이브러리를 못 찾으면(파일만 복사해 배포·curl 실행 등) 기존 echo와 같은 출력으로 계속한다.
+if ! declare -F log_console >/dev/null 2>&1; then
+    # shellcheck source=/dev/null
+    if ! source "$(dirname "${BASH_SOURCE[0]:-$0}")/../../../../../tools/silent-log/silent-log.sh" 2>/dev/null; then
+        log_console() { printf '%s\n' "${2:-}"; }
+    fi
+fi
+
 if [[ $EUID -ne 0 ]]; then
-    echo "Root privileges required. Run with sudo: sudo bash $0" >&2
+    log_console 'setup_openclaw_telegram' "Root privileges required. Run with sudo: sudo bash $0" >&2
     exit 1
 fi
 
 source "$(dirname "$0")/lib.sh"
 
 if command -v pveversion >/dev/null; then
-    echo "This is the Proxmox host. Run this script inside the Ubuntu VM." >&2
+    log_console 'setup_openclaw_telegram' "This is the Proxmox host. Run this script inside the Ubuntu VM." >&2
     exit 1
 fi
 
 user_name="${SUDO_USER:-}"
 if [[ -z "$user_name" || "$user_name" == root ]]; then
-    echo "Run with sudo from the user account that runs OpenClaw (not as root)." >&2
+    log_console 'setup_openclaw_telegram' "Run with sudo from the user account that runs OpenClaw (not as root)." >&2
     exit 1
 fi
 
@@ -38,7 +47,7 @@ allow_from="${TELEGRAM_ALLOW_FROM:-}"
 if [[ -z "$bot_token" || -z "$allow_from" ]]; then
     skip_done "TELEGRAM_BOT_TOKEN or TELEGRAM_ALLOW_FROM is empty in $env_file"
 fi
-[[ "$allow_from" =~ ^[0-9]+$ ]] || { echo "TELEGRAM_ALLOW_FROM must be a numeric Telegram user ID: $allow_from" >&2; exit 1; }
+[[ "$allow_from" =~ ^[0-9]+$ ]] || { log_console 'setup_openclaw_telegram' "TELEGRAM_ALLOW_FROM must be a numeric Telegram user ID: $allow_from" >&2; exit 1; }
 
 user_home="$(getent passwd "$user_name" | cut -d: -f6)"
 token_file="$user_home/.openclaw/telegram-bot-token"
@@ -54,7 +63,7 @@ config_get() {
 }
 
 if ! as_user 'command -v openclaw' >/dev/null 2>&1 || [[ ! -f "$user_home/.config/systemd/user/openclaw-gateway.service" ]]; then
-    echo "OpenClaw gateway is not set up for $user_name. Run setup_openclaw.sh and setup_openclaw_onboard.sh first." >&2
+    log_console 'setup_openclaw_telegram' "OpenClaw gateway is not set up for $user_name. Run setup_openclaw.sh and setup_openclaw_onboard.sh first." >&2
     exit 1
 fi
 
@@ -73,12 +82,12 @@ fi
 
 # 1. 봇 토큰 파일 (사용자만 읽기)
 if ! token_ready; then
-    echo "[1/3] Writing the bot token to $token_file"
+    log_console 'setup_openclaw_telegram' "[1/3] Writing the bot token to $token_file"
     printf '%s' "$bot_token" | install -m 600 -o "$user_name" -g "$(id -gn "$user_name")" /dev/stdin "$token_file"
 fi
 
 # 2. 채널 설정 (allowlist는 allowFrom이 비어 있으면 검증에서 거부되므로 allowFrom을 먼저 넣음, 재시작 없이 적용됨)
-echo "[2/3] Configuring the Telegram channel (allowlist: $allow_from, groups disabled)"
+log_console 'setup_openclaw_telegram' "[2/3] Configuring the Telegram channel (allowlist: $allow_from, groups disabled)"
 as_user "openclaw config set channels.telegram.tokenFile $token_file"
 as_user "openclaw config set channels.telegram.allowFrom '[\"$allow_from\"]'"
 as_user 'openclaw config set channels.telegram.dmPolicy allowlist'
@@ -86,15 +95,15 @@ as_user 'openclaw config set channels.telegram.groupPolicy disabled'
 as_user 'openclaw config set channels.telegram.enabled true'
 
 # 3. 채널이 연결될 때까지 최대 60초 대기
-echo "[3/3] Waiting for the Telegram channel to connect"
+log_console 'setup_openclaw_telegram' "[3/3] Waiting for the Telegram channel to connect"
 for _ in {1..30}; do
     status="$(as_user 'openclaw channels status 2>/dev/null' | grep -i '^- Telegram' || true)"
     [[ "$status" == *running* && "$status" == *connected* ]] && break
     sleep 2
 done
 if [[ "$status" != *running* || "$status" != *connected* ]]; then
-    echo "Telegram channel did not connect: ${status:-no status}. Check: openclaw channels logs" >&2
+    log_console 'setup_openclaw_telegram' "Telegram channel did not connect: ${status:-no status}. Check: openclaw channels logs" >&2
     exit 1
 fi
 
-echo "Telegram channel connected: $status"
+log_console 'setup_openclaw_telegram' "Telegram channel connected: $status"

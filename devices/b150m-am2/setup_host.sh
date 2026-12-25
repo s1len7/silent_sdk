@@ -9,13 +9,22 @@
 #   (저장소 설정 전에는 apt-get update가 실패해 git을 설치할 수 없으므로 저장소 설정 모듈을 먼저 실행함)
 set -uo pipefail
 
+# 로그 형식 함수(log_console)는 tools/silent-log/silent-log.sh가 원본이다.
+# 라이브러리를 못 찾으면(파일만 복사해 배포·curl 실행 등) 기존 echo와 같은 출력으로 계속한다.
+if ! declare -F log_console >/dev/null 2>&1; then
+    # shellcheck source=/dev/null
+    if ! source "$(dirname "${BASH_SOURCE[0]:-$0}")/../../tools/silent-log/silent-log.sh" 2>/dev/null; then
+        log_console() { printf '%s\n' "${2:-}"; }
+    fi
+fi
+
 if [[ $EUID -ne 0 ]]; then
-    echo "Root privileges required. Run as root: bash $0" >&2
+    log_console 'setup_host' "Root privileges required. Run as root: bash $0" >&2
     exit 1
 fi
 
 if ! command -v pveversion >/dev/null; then
-    echo "Not a Proxmox host. In a VM, run vm/<VM name>/setup_vm.sh instead." >&2
+    log_console 'setup_host' "Not a Proxmox host. In a VM, run vm/<VM name>/setup_vm.sh instead." >&2
     exit 1
 fi
 
@@ -32,7 +41,7 @@ if [[ ! -f "${BASH_SOURCE[0]:-}" ]]; then
         if ! curl -fsSL "$raw_url/lib.sh" -o "$module_dir/lib.sh" \
             || ! curl -fsSL "$raw_url/host/setup_pve_repo.sh" -o "$module_dir/host/setup_pve_repo.sh"; then
             rm -rf "$module_dir"
-            echo "Failed to download the repository setup module" >&2
+            log_console 'setup_host' "Failed to download the repository setup module" >&2
             exit 1
         fi
         bash "$module_dir/host/setup_pve_repo.sh"
@@ -40,28 +49,28 @@ if [[ ! -f "${BASH_SOURCE[0]:-}" ]]; then
         rm -rf "$module_dir"
         # 3: 이미 설정돼 있음 (SKIP)
         if (( code != 0 && code != 3 )); then
-            echo "Repository setup failed (exit $code)" >&2
+            log_console 'setup_host' "Repository setup failed (exit $code)" >&2
             exit 1
         fi
-        echo "Installing git"
+        log_console 'setup_host' "Installing git"
         if ! { apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y git; }; then
-            echo "Failed to install git" >&2
+            log_console 'setup_host' "Failed to install git" >&2
             exit 1
         fi
     fi
 
     if [[ -d "$install_dir/.git" ]]; then
-        echo "Updating the repository in $install_dir"
+        log_console 'setup_host' "Updating the repository in $install_dir"
         if ! git -C "$install_dir" pull --ff-only; then
-            echo "git pull failed. Continuing with the existing files in $install_dir" >&2
+            log_console 'setup_host' "git pull failed. Continuing with the existing files in $install_dir" >&2
         fi
     else
         # 새로 clone한 뒤 교체: 예전에 압축 파일로 받은 폴더도 git clone으로 바뀜
         new_dir="$(mktemp -d)"
-        echo "Cloning the repository to $install_dir"
+        log_console 'setup_host' "Cloning the repository to $install_dir"
         if ! git clone https://github.com/s1len7/silent_sdk.git "$new_dir"; then
             rm -rf "$new_dir"
-            echo "Failed to clone the repository" >&2
+            log_console 'setup_host' "Failed to clone the repository" >&2
             exit 1
         fi
         # git에 없는 .env(설정)와 logs(이전 실행 기록)는 이전 폴더에서 옮겨 옴
