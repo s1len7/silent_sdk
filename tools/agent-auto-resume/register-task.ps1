@@ -14,6 +14,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+. (Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) 'tools\silent-log\silent-log.ps1')
 
 $workerPath = Join-Path $PSScriptRoot 'poll-worker.ps1'
 if (-not (Test-Path $workerPath)) { throw "poll-worker.ps1 not found: $workerPath" }
@@ -39,6 +40,6 @@ $principal = New-ScheduledTaskPrincipal -UserId $env:USERNAME -LogonType Interac
 Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger $trigger `
     -Settings $settings -Principal $principal -Force | Out-Null
 
-Write-Output ('Registered scheduled task {0} every {1} minutes' -f $TaskName, $IntervalMinutes)
-Write-Output ('Queue: {0}' -f $QueuePath)
-Write-Output ('Worker: {0}' -f $workerPath)
+Write-LogConsole 'agent-auto-resume' ('registered scheduled task {0} every {1} minutes' -f $TaskName, $IntervalMinutes)
+Write-LogConsole 'agent-auto-resume' ('queue: {0}' -f $QueuePath)
+Write-LogConsole 'agent-auto-resume' ('worker: {0}' -f $workerPath)

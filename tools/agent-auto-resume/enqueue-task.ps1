@@ -26,6 +26,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+. (Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) 'tools\silent-log\silent-log.ps1')
 
 if ($TaskId -notmatch '^[A-Za-z0-9._-]+$') {
     throw "Invalid TaskId '$TaskId'. Use only letters, digits, dot, underscore, or hyphen."
@@ -72,7 +73,7 @@ try {
         }
     }
     if ($existingIdx -ge 0 -and -not $Force) {
-        Write-Output ('SKIPPED: task_id={0} already exists (use -Force to replace)' -f $TaskId)
+        Write-LogConsole 'agent-auto-resume' ('SKIPPED: task_id={0} already exists (use -Force to replace)' -f $TaskId)
         exit 0
     }
 
@@ -107,7 +108,7 @@ try {
     [System.IO.File]::WriteAllText($tmp, $json, (New-Object System.Text.UTF8Encoding($false)))
     Move-Item -Path $tmp -Destination $QueuePath -Force
 
-    Write-Output ('ENQUEUED: task_id={0} agent={1} resume_after={2}' -f $TaskId, $Agent, $ResumeAfter)
+    Write-LogConsole 'agent-auto-resume' ('ENQUEUED: task_id={0} agent={1} resume_after={2}' -f $TaskId, $Agent, $ResumeAfter)
 } finally {
     $mutex.ReleaseMutex()
     $mutex.Dispose()
