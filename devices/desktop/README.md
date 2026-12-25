@@ -747,7 +747,12 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
 <!--  -->
 ### Reason Network
 
-- Setup: [scripts/setup-reason-network.ps1](scripts/setup-reason-network.ps1) (Reason CLI를 사용자 단위로 설치하고 `reason network`를 실행해 브라우저에서 로그인·네트워크 생성/참여. 설치된 에이전트에 Reason Network MCP를 등록)
+- Setup: [scripts/setup-reason-network.ps1](scripts/setup-reason-network.ps1) (공식 설치 스크립트 [install.ps1](https://reasonmachines.com/network/install.ps1), [공식 문서](https://docs.reason.bot/docs/network). Reason CLI를 사용자 단위로 설치하고 `reason network`를 실행해 브라우저에서 로그인·네트워크 생성/참여. 설치된 에이전트에 Reason Network MCP를 등록)
+
+```powershell
+irm https://reasonmachines.com/network/install.ps1 | iex
+```
+- 원격 MCP 전환 시험 (2026-12-25): desktop 에이전트가 desktop 데몬 대신 oracle을 거쳐 붙도록 opencode 등록을 원격 MCP(`https://mcp.reason.bot/mcp`)로 바꿔 OAuth 로그인까지 마쳤으나, opencode v2.6.6이 도구 목록 응답 형식(`resultType` 누락)을 거부해 연결 실패. 로컬 등록으로 되돌린 뒤에도 같은 오류가 나와, 원격·로컬 모두 opencode 쪽 프로토콜 호환 문제로 보임. 설정은 시험 전 백업으로 복원함
   - Reason CLI가 직접 등록하는 에이전트: Claude Code, Codex, Cursor, Gemini CLI, Copilot CLI, OpenCode, Pi
   - 이 스크립트가 등록하는 에이전트: Kilo Code(`~\.config\kilo\kilo.jsonc`의 `mcp`), Cline CLI(`~\.cline\data\settings\cline_mcp_settings.json`의 `mcpServers`), Devin CLI(`%APPDATA%\devin\mcp_config.json`의 `mcpServers`), OpenClaw(`openclaw mcp add`로 `~\.openclaw\openclaw.json`의 `mcp.servers`). 설치되지 않은 에이전트는 건너뜀
   - 다시 실행 시: 설치·로그인은 `reason.exe`가 있고 `~\.reason\network`가 있으며 계정이 로그인 상태면 건너뜀 (`reason logout` 후에는 재실행됨). 사용자 PATH에 `Reason\bin`이 빠졌으면 그 부분도 고치고, 에이전트 MCP 등록은 매번 확인해 빠진 항목만 추가하고, `REASON_NETWORK_AGENT`가 없는 예전 항목은 갱신함

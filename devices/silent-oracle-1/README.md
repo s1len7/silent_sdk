@@ -129,6 +129,24 @@ ssh -i "$env:USERPROFILE\.ssh\oracle-vm.key" ubuntu@<공인 IP>
 - Setup: 없음 (수동 설정, 모듈 미작성)
 - 다시 실행 시: 해당 없음
 
+### Reason Network
+
+- 상태: 설치·가입 완료 (2026-12-25, Reason 0.2.1225). `reason network who`에서 이 VM이 `silent-oracle-1` 멤버로 온라인 확인
+- 목적: 상시 온라인 앵커. desktop이 꺼져 있어도 Muse의 Reason 발송 출구와 새 장비 가입 경로가 유지되게 함
+- 방식: 서버를 여는 것이 아니라 이 VM을 기존 `silent` 네트워크 멤버로 가입시키는 것. 데몬이 상주함
+- Setup: 없음 (설치 모듈 미작성, 2026-12-25 수동 설치). 진행 순서 기록
+  - 1. 공식 설치 스크립트([install.sh](https://reasonmachines.com/install.sh), [공식 문서](https://docs.reason.bot/docs/network))로 Reason CLI 설치 (`~/.local/bin/reason`, PATH는 `~/.bashrc`에 추가됨). 아무 디렉토리에서 실행 가능
+
+```bash
+curl -fsSL https://reasonmachines.com/install.sh | bash -s -- network
+```
+
+  - 2. desktop에서 발급한 기존 네트워크 초대 링크로 가입. 로그인 링크는 silent님이 직접 눌러 승인함
+  - 3. `reason network who`로 이 VM이 온라인 멤버로 보이는지 확인 (완료)
+  - 4. desktop을 끈 상태에서도 Muse 발송이 되는지 확인 (미확인)
+- 초대 링크와 로그인 코드는 저장소와 채팅에 넣지 않음. 필요하면 desktop에서 `reason network invite`로 다시 발급함
+- 데몬 상주 메모리 약 11MB (2026-12-25 실측, RSS). RAM 1GB에서 부담 없음
+
 ## 참고
 
 ### 외부 접속 확인
