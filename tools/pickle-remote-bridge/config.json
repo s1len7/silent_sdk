@@ -85,6 +85,18 @@
       ],
       "cwd": "../.."
     },
+    "discord-restart": {
+      "description": "Discord config.json poll 설정 반영 및 브리지 재시작",
+      "cmd": [
+        "powershell",
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        "tools/open-agent-relay/discord/restart-with-poll.ps1"
+      ],
+      "cwd": "../.."
+    },
     "hermes-version": {
       "description": "Hermes CLI 버전 및 ACP 명령 확인",
       "cmd": [
