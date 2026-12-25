@@ -12,11 +12,24 @@ if (-not $token) {
 $env:REMOTE_BRIDGE_TOKEN = $token
 
 Set-Location $PSScriptRoot
-$python = (Get-Command python -ErrorAction SilentlyContinue).Source
+$candidates = @(
+    (Join-Path $env:LOCALAPPDATA 'Programs\Python\Python312\python.exe'),
+    (Join-Path $env:LOCALAPPDATA 'Programs\Python\Python313\python.exe'),
+    (Join-Path $env:LOCALAPPDATA 'Programs\Python\Python311\python.exe')
+)
+$python = $candidates | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
 if (-not $python) {
-    $python = Join-Path $env:LOCALAPPDATA 'Programs\Python\Python312\python.exe'
+    $cmd = Get-Command python -ErrorAction SilentlyContinue
+    if ($cmd -and $cmd.Source -notlike '*\WindowsApps\*') {
+        $python = $cmd.Source
+    }
 }
-if (-not (Test-Path -LiteralPath $python)) {
-    throw 'Python executable not found (PATH or LOCALAPPDATA).'
+if (-not $python) {
+    $pyLauncher = Get-Command py -ErrorAction SilentlyContinue
+    if ($pyLauncher) {
+        & $pyLauncher.Source -3 server.py
+        exit $LASTEXITCODE
+    }
+    throw 'Real Python executable not found (checked LOCALAPPDATA Python311-313, PATH non-WindowsApps, and py -3).'
 }
 & $python server.py
