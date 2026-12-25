@@ -18,7 +18,7 @@ claude-codyssey    # Codyssey (ANTHROPIC_API_KEY, claude-opus-4-8 / claude-haiku
 claude-default     # 원본 복구 후 실행 (settings.json env 게이트웨이 키 제거)
 ```
 
-탐색기에서 더블클릭할 때는 같은 폴더의 `run-claude-freellmapi.bat`, `run-codyssey.bat`, `run-default.bat`를 씁니다.
+탐색기에서 더블클릭할 때는 같은 폴더의 `run-claude-freellmapi.bat`, `run-claude-codyssey.bat`, `run-claude-default.bat`를 씁니다.
 - **`run-claude-freellmapi.bat`**: `~/silent_sdk/.claude/settings.json`의 `env`에 FreeLLMAPI URL·토큰(`ANTHROPIC_BASE_URL`, `ANTHROPIC_AUTH_TOKEN`, `CLAUDE_CODE_AUTO_MODE_SERVER=0`)을 기록하고, 충돌하는 `ANTHROPIC_API_KEY`·모델 키를 제거합니다(기존 파일은 `settings.json.bak-<시각>`으로 백업, `.claude/.gitignore`로 커밋 차단).
 - **`claude-free`**: `settings.json`을 건드리지 않고 실행 동안만 프로세스 환경변수로 실행합니다.
 
@@ -32,4 +32,4 @@ claude-default     # 원본 복구 후 실행 (settings.json env 게이트웨이
 ## 주의
 
 - `FreeLLMAPI`는 `ANTHROPIC_API_KEY`가 남아 있으면 기동을 거부하므로, `claude-free`가 실행 동안 해당 변수를 제거했다가 종료 후 복원합니다.
-- 기존 `settings.json`의 `env` 블록에 URL·키가 남아 있으면 지워 두는 것이 가장 안전합니다. `claude-default`(`run-default.bat`)가 백업(`settings.json.bak-<시각>`)을 남기고 `ANTHROPIC_BASE_URL`, `ANTHROPIC_AUTH_TOKEN`, `ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL`, `ANTHROPIC_SMALL_FAST_MODEL`, `CLAUDE_CODE_AUTO_MODE_SERVER`를 지워 원본으로 복구합니다. 텔레메트리 끄기 등 나머지 설정은 유지합니다.
+- 기존 `settings.json`의 `env` 블록에 URL·키가 남아 있으면 지워 두는 것이 가장 안전합니다. `claude-default`(`run-claude-default.bat`)가 백업(`settings.json.bak-<시각>`)을 남기고 `ANTHROPIC_BASE_URL`, `ANTHROPIC_AUTH_TOKEN`, `ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL`, `ANTHROPIC_SMALL_FAST_MODEL`, `CLAUDE_CODE_AUTO_MODE_SERVER`를 지워 원본으로 복구합니다. 텔레메트리 끄기 등 나머지 설정은 유지합니다.
