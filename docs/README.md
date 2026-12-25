@@ -63,7 +63,7 @@ flowchart LR
 ## 4. 가이드·템플릿 (`docs/guides/`)
 
 - [guides/README.md](guides/README.md) — 작성 가이드·템플릿 목록
-- [agent-announcement-template.md](guides/agent-announcement-template.md) — 슬랙·디스코드 등 에이전트 협업 채널 공지사항 기본 양식
+- [agent-report-template.md](guides/agent-report-template.md) — AI 에이전트 보고서 · 채널 공지 양식 (서면 · 채팅 · `[공지]`)
 - [markdown-visual-cheatsheet.md](guides/markdown-visual-cheatsheet.md) — GitHub Markdown 시각 문법(Mermaid·Alerts·접기·트리·외부 툴 한계) 치트시트
 - [mermaid-cheatsheet.md](guides/mermaid-cheatsheet.md) — GitHub 자동 렌더링 전용 Mermaid 치트시트 (12.3.0 기준, `usecase-beta` 포함 14종 예제·제한·회피법)
 

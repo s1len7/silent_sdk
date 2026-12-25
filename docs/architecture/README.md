@@ -59,6 +59,6 @@
 
 아키텍처 문서가 아닌 실무 가이드·템플릿은 [`docs/guides/`](../guides/README.md)로 분리했다.
 
-- [agent-announcement-template.md](../guides/agent-announcement-template.md) — 채널 공지사항 기본 템플릿
+- [agent-report-template.md](../guides/agent-report-template.md) — AI 에이전트 보고서 · 채널 공지 양식 (서면 · 채팅 · `[공지]`)
 - [markdown-visual-cheatsheet.md](../guides/markdown-visual-cheatsheet.md) — GitHub Markdown 시각 문법 치트시트
 - [mermaid-cheatsheet.md](../guides/mermaid-cheatsheet.md) — GitHub 자동 렌더링 전용 Mermaid 치트시트 (12.3.0 기준, `usecase-beta` 포함)
