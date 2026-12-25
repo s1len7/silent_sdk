@@ -15,6 +15,7 @@ $ErrorActionPreference = 'Stop'
 $InformationPreference = 'Continue'
 $script:EnvPath = $EnvPath
 $script:SlackApiBase = 'https://slack.com/api'
+. (Join-Path (Resolve-Path (Join-Path $PSScriptRoot '..\..\..')).Path 'tools\silent-log\silent-log.ps1')
 . (Join-Path (Resolve-Path (Join-Path $PSScriptRoot '..\bw-session')).Path 'Get-SilentSecret.ps1')
 
 function Get-HermesBotToken {
@@ -93,7 +94,7 @@ function Get-SelfId {
 # ---- main ----
 $envOverride = Get-EnvAllowedUser
 if ($envOverride) {
-    Write-Information ("Get-SlackAllowedUsers: allowed users loaded (source=override, users=" + ($envOverride.Split(',').Count) + ")")
+    Write-LogConsole 'slack-allowed-users' ("allowed users loaded (source=override, users=" + ($envOverride.Split(',').Count) + ")")
     $envOverride
     exit 0
 }
@@ -111,7 +112,7 @@ $targetChannels = @()
 $channelSource = 'explicit'
 if ($channelSpec -ieq 'auto') {
     $channelSource = 'auto'
-    Write-Information "Get-SlackAllowedUsers: auto-discovering bot member channels via Slack API"
+    Write-LogConsole 'slack-allowed-users' 'auto-discovering bot member channels via Slack API'
     $targetChannels = @(Get-BotMemberChannelId -Token $token)
     if ($targetChannels.Count -eq 0) { throw "Get-SlackAllowedUsers: AGENT_SLACK_ALLOWED_CHANNEL=auto found 0 member channels (fail closed)" }
 } else {
@@ -124,7 +125,7 @@ if ($channelSpec -ieq 'auto') {
     }
 }
 
-Write-Information ("Get-SlackAllowedUsers: looking up channel members via Slack API (source=" + $channelSource + ", channels=" + ($targetChannels -join ',') + ")")
+Write-LogConsole 'slack-allowed-users' ("looking up channel members via Slack API (source=" + $channelSource + ", channels=" + ($targetChannels -join ',') + ")")
 $memberIds = @()
 foreach ($chId in $targetChannels) {
     $membersResp = Invoke-SlackApiGet -Path ("conversations.members?channel=" + $chId) -Token $token
@@ -143,5 +144,5 @@ foreach ($id in $memberIds) {
 if ($allowed.Count -eq 0) { throw "Get-SlackAllowedUsers: no allowed users found for channel(s) $($targetChannels -join ',') (A-rule: bots + owner/admin only)" }
 
 $result = ($allowed -join ',')
-Write-Information ("Get-SlackAllowedUsers: " + $allowed.Count + " allowed user(s)")
+Write-LogConsole 'slack-allowed-users' ("" + $allowed.Count + " allowed user(s)")
 $result

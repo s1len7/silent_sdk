@@ -10,6 +10,8 @@
 
 $ErrorActionPreference = 'Stop'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+$repoRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
+. (Join-Path $repoRoot 'tools\silent-log\silent-log.ps1')
 
 $bridgeDir = Join-Path $env:USERPROFILE 'Freebuff-OWUI'
 $relayDir = Join-Path $env:USERPROFILE 'silent_sdk\tools\open-agent-relay'
@@ -29,7 +31,7 @@ try {
 } catch { $healthy = $false }
 
 if ($installed -and $modulesReady -and $task -and $healthy) {
-    Write-Host 'Freebuff bridge is already installed and healthy, skipped'
+    Write-LogConsole 'freebuff-bridge' 'already installed and healthy, skipped'
     $global:SetupStepSkipped = $true
     return
 }
@@ -37,7 +39,7 @@ if ($installed -and $modulesReady -and $task -and $healthy) {
 if (-not $installed) {
     $git = (Get-Command git.exe -ErrorAction SilentlyContinue).Source
     if (-not $git) { throw 'git not found. Run the git setup step first' }
-    Write-Host 'Cloning Freebuff-OWUI'
+    Write-LogConsole 'freebuff-bridge' 'cloning Freebuff-OWUI'
     & $git clone https://github.com/tgvdufuture/Freebuff-OWUI.git $bridgeDir
     if ($LASTEXITCODE -ne 0) { throw "git clone failed: exit code $LASTEXITCODE" }
 }
@@ -45,7 +47,7 @@ if (-not $installed) {
 if (-not $modulesReady) {
     $npm = (Get-Command npm.cmd -ErrorAction SilentlyContinue).Source
     if (-not $npm) { throw 'npm not found. Run setup-nodejs.ps1 first to install Node.js' }
-    Write-Host 'Installing Freebuff-OWUI dependencies'
+    Write-LogConsole 'freebuff-bridge' 'installing Freebuff-OWUI dependencies'
     Push-Location $bridgeDir
     try {
         & $npm install --loglevel error
@@ -64,12 +66,12 @@ $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoi
     -ExecutionTimeLimit (New-TimeSpan -Hours 0) -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 1)
 Register-ScheduledTask -TaskName $taskName -Action $action -Trigger $trigger `
     -Principal $principal -Settings $settings -Force | Out-Null
-Write-Host "Registered logon task: $taskName"
+Write-LogConsole 'freebuff-bridge' "registered logon task: $taskName"
 
 # Session 0 (SSH) cannot start the interactive task usefully; the bridge
 # also cannot read the keychain token there. Start only in a desktop session.
 if ([Diagnostics.Process]::GetCurrentProcess().SessionId -eq 0) {
-    Write-Host 'Session 0: bridge task registered but not started. It starts at next logon'
+    Write-LogConsole 'freebuff-bridge' 'session 0: bridge task registered but not started (starts at next logon)'
     return
 }
 if (-not $healthy) {
@@ -80,4 +82,4 @@ if (-not $healthy) {
     } catch { $healthy = $false }
     if (-not $healthy) { throw 'Freebuff bridge did not answer /health after start' }
 }
-Write-Host 'Freebuff bridge setup done: http://127.0.0.1:7799'
+Write-LogConsole 'freebuff-bridge' 'setup done: http://127.0.0.1:7799'

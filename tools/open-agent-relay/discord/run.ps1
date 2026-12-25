@@ -10,15 +10,15 @@ param(
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 
-function Write-BridgeLog {
-    param([string]$Message)
-    $stamp = Get-Date -Format 'yyyy-MM-dd HH:mm:ss.fff'
-    Write-Host "$stamp [silent_sdk][discord] $Message"
-}
-
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..')).Path
 $envFile = Join-Path $repoRoot '.env'
+. (Join-Path $repoRoot 'tools\silent-log\silent-log.ps1')
 . (Join-Path $repoRoot 'tools\bw-session\Get-SilentSecret.ps1')
+
+function Write-BridgeLog {
+    param([string]$Message)
+    Write-LogConsole 'discord' $Message
+}
 
 $resolvedConfig = if ([System.IO.Path]::IsPathRooted($ConfigPath)) {
     $ConfigPath

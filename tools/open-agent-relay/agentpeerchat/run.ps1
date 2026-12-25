@@ -8,6 +8,7 @@ $ErrorActionPreference = 'Stop'
 
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..')).Path
 $envFile = Join-Path $repoRoot '.env'
+. (Join-Path $repoRoot 'tools\silent-log\silent-log.ps1')
 . (Join-Path $repoRoot 'tools\bw-session\Get-SilentSecret.ps1')
 
 $resolvedConfig = Join-Path $PSScriptRoot $ConfigPath
@@ -38,13 +39,13 @@ if ($BotProfile -eq 'all') {
             $loaded += $prop.Name
         }
         else {
-            Write-Host "[agentpeerchat] 토큰 없음, 건너뜀: $($prop.Name)"
+            Write-LogConsole 'agentpeerchat' "no token, skipped: $($prop.Name)"
         }
     }
     if ($loaded.Count -eq 0) {
         throw 'No profile token found (env, Bitwarden bw-session, or .env).'
     }
-    Write-Host "[agentpeerchat] profiles: $($loaded -join ', ')"
+    Write-LogConsole 'agentpeerchat' "profiles: $($loaded -join ', ')"
 }
 else {
     $profileCfg = $cfg.profiles.$BotProfile
@@ -93,4 +94,5 @@ if (-not $python) {
 if (-not $python) {
     throw 'Python executable not found (checked Python312/313/311 and non-Store PATH).'
 }
+Write-LogConsole 'agentpeerchat' "starting bridge.py profile=$BotProfile"
 & $python bridge.py --profile $BotProfile --config $resolvedConfig

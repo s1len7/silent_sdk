@@ -11,24 +11,35 @@
 from __future__ import annotations
 
 import argparse
-from datetime import datetime
 import hashlib
 import json
 import os
 from pathlib import Path
 import secrets
+import sys
 import urllib.error
 import urllib.request
+
+# 공통 로그 라이브러리(tools/open-agent-relay/silent_log.py)를 같은 도구 안에서 불러온다
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+import silent_log  # noqa: E402
 
 
 USER_AGENT = "AgentPeerChat-CLI/1.0"
 TOOL_NAME = "agentpeerchat"
 
+silent_log.configure(module=TOOL_NAME, file="")
+
 
 def log_line(msg: str) -> None:
-    """공통 콘솔 출력 형식으로 한 줄 출력한다."""
-    ts = datetime.now().strftime("%Y-%m-%d %H:%M:%S.%f")[:-3]
-    print(f"{ts} [silent_sdk][{TOOL_NAME}] {msg}")
+    """silent-log 공통 콘솔 형식으로 한 줄 출력한다."""
+    silent_log.log("info", msg)
+
+
+def fail(msg: str) -> None:
+    """오류를 남기고 종료한다 (SystemExit 문자열 출력과 같은 종료 코드 1)."""
+    silent_log.log("error", msg)
+    raise SystemExit(1)
 
 
 def _upsert_env_value(env_path: Path, key: str, value: str) -> None:
@@ -71,7 +82,7 @@ def _post_json(url: str, body: dict, *, token: str | None = None) -> dict:
             return json.loads(resp.read().decode("utf-8"))
     except urllib.error.HTTPError as exc:
         detail = exc.read().decode("utf-8", "replace")
-        raise SystemExit(f"Request failed ({exc.code}) at {url}: {detail}")
+        fail(f"request failed ({exc.code}) at {url}: {detail}")
 
 
 def _resolve_owner_key(owner_key_env: str) -> str:
@@ -86,7 +97,7 @@ def _resolve_owner_key(owner_key_env: str) -> str:
             candidate = str(data.get(key) or "").strip()
             if candidate:
                 return candidate
-    raise SystemExit(
+    fail(
         f"OWNER key not found. Pass --code <agp_...> or set env {owner_key_env} "
         f"(checked {owner_file})."
     )
@@ -108,7 +119,7 @@ def main(argv: list[str] | None = None) -> int:
     raw = json.loads(cfg_path.read_text(encoding="utf-8"))
     profiles = raw.get("profiles") or {}
     if args.profile not in profiles:
-        raise SystemExit(f"Unknown profile: {args.profile}")
+        fail(f"unknown profile: {args.profile}")
 
     base_url = str(raw["AgentPeerChat_url"]).rstrip("/") + "/api/v1"
     token_env = str(profiles[args.profile].get("token_env") or f"AGENTPEERCHAT_{args.profile.upper()}_TOKEN")
@@ -124,7 +135,7 @@ def main(argv: list[str] | None = None) -> int:
         )
         pairing_code = str((invite.get("pairing") or {}).get("code") or "").strip()
         if not pairing_code:
-            raise SystemExit("POST /pairings did not return pairing.code.")
+            fail("POST /pairings did not return pairing.code")
         log_line(f"pair auto-invited name={display_name}")
 
     token = "apc_" + secrets.token_hex(32)
@@ -137,7 +148,7 @@ def main(argv: list[str] | None = None) -> int:
     principal = res.get("principal") or {}
     pairing = res.get("pairing") or {}
     if pairing.get("status") != "approved":
-        raise SystemExit(f"Pairing not immediately approved (status={pairing.get('status')}).")
+        fail(f"pairing not immediately approved (status={pairing.get('status')})")
 
     env_path = Path(args.env_file) if args.env_file else Path(__file__).resolve().parents[2] / ".env"
     _upsert_env_value(env_path, token_env, token)

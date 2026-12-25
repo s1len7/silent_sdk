@@ -4,11 +4,18 @@ import argparse
 import json
 import os
 import pathlib
+import sys
 import urllib.error
 import urllib.request
 
 BASE = pathlib.Path(__file__).resolve().parent
 PERMISSIONS = 274878008320
+
+# 공통 로그 라이브러리(tools/open-agent-relay/silent_log.py)를 같은 도구 안에서 불러온다
+sys.path.insert(0, str(BASE.parent))
+import silent_log  # noqa: E402
+
+silent_log.configure(module="discord", file="")
 
 
 def invite_url(application_id: str) -> str:
@@ -33,7 +40,7 @@ def add_profile(name: str, application_id: str) -> None:
             json.dumps(config, ensure_ascii=False, indent=2) + "\n",
             encoding="utf-8",
         )
-        print(f"profile added: {filename}")
+        silent_log.log("info", f"profile added: {filename}")
 
 
 def rename_bot(name: str, token: str) -> None:
@@ -51,9 +58,9 @@ def rename_bot(name: str, token: str) -> None:
     try:
         with urllib.request.urlopen(request, timeout=30) as response:
             me = json.load(response)
-        print(f"renamed: {me['username']}")
+        silent_log.log("info", f"renamed: {me['username']}")
     except urllib.error.HTTPError as exc:
-        print(f"rename failed: {exc.code} {exc.read().decode()[:200]}")
+        silent_log.log("error", f"rename failed: {exc.code} {exc.read().decode()[:200]}")
 
 
 def main() -> None:

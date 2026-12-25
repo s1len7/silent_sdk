@@ -13,7 +13,6 @@ import shutil
 import socket
 import signal
 import subprocess
-import sys
 import tempfile
 import threading
 import time
@@ -185,12 +184,7 @@ class UsageLogger:
                 with self.path.open("a", encoding="utf-8", newline="\n") as log_file:
                     log_file.write(line)
         except OSError:
-            _console_print("Usage log write failed.", sys.stderr)
-
-
-def _console_print(message, stream):
-    if stream is not None:
-        print(message, file=stream)
+            silent_log.log("error", "usage log write failed")
 
 
 def _project_path(value, description):
@@ -1136,17 +1130,14 @@ class KiloAdapter(FallbackTracker):
                     except TimeoutError:
                         raise
                     except Exception as fallback_error:
-                        print(
-                            f"kilo serve fallback failed, falling back to CLI: {fallback_error}",
-                            file=sys.stderr,
-                        )
+                        silent_log.log("error", f"kilo serve fallback failed, falling back to CLI: {fallback_error}")
                         answer = self._cli_complete(
                             request, timeout_seconds, KILO_DEFAULT_MODEL
                         )
                         self._mark_fallback(request)
                         return answer
                 # serve 경로가 실패하면 원인을 남기고 CLI 실행으로 폴백한다.
-                print(f"kilo serve failed, falling back to CLI: {error}", file=sys.stderr)
+                silent_log.log("warn", f"kilo serve failed, falling back to CLI: {error}")
         try:
             return self._cli_complete(request, timeout_seconds)
         except RuntimeError as error:
@@ -1179,10 +1170,7 @@ class KiloAdapter(FallbackTracker):
                     if yielded:
                         raise  # 일부를 보낸 뒤 폴백하면 답이 중복된다.
                     if is_fallback:
-                        print(
-                            f"kilo serve fallback failed, falling back to CLI: {error}",
-                            file=sys.stderr,
-                        )
+                        silent_log.log("error", f"kilo serve fallback failed, falling back to CLI: {error}")
                         chunks = self._cli_stream_chunks(
                             request, timeout_seconds, KILO_DEFAULT_MODEL
                         )
@@ -1190,10 +1178,7 @@ class KiloAdapter(FallbackTracker):
                         yield from chunks
                         return
                     if not (can_fallback and _is_model_missing_error(error)):
-                        print(
-                            f"kilo serve failed, falling back to CLI: {error}",
-                            file=sys.stderr,
-                        )
+                        silent_log.log("warn", f"kilo serve failed, falling back to CLI: {error}")
                         break
                     # 모델 없음이면 다음 시도에서 기본 무료 모델로 재시도한다.
         try:
@@ -1325,7 +1310,7 @@ class FreebuffAdapter(FallbackTracker):
             try:
                 self._bind(request.route, chat_id, timeout_seconds)
             except (urllib.error.URLError, OSError) as error:
-                print(f"freebuff bridge unreachable: {error}", file=sys.stderr)
+                silent_log.log("error", f"freebuff bridge unreachable: {error}")
                 raise RuntimeError("Freebuff bridge is unreachable.") from error
         try:
             return chat_id, self._post(
@@ -1343,7 +1328,7 @@ class FreebuffAdapter(FallbackTracker):
                 request.route, chat_id, self._body(request, stream, model), timeout_seconds
             )
         except (urllib.error.URLError, OSError) as error:
-            print(f"freebuff bridge unreachable: {error}", file=sys.stderr)
+            silent_log.log("error", f"freebuff bridge unreachable: {error}")
             raise RuntimeError("Freebuff bridge is unreachable.") from error
 
     def _open_with_fallback(self, request, stream, timeout_seconds):
@@ -2087,7 +2072,7 @@ def create_server(config, adapters, usage_logger=None, approval_store=None, run_
                     continue
 
             if content is None:
-                _console_print(f"Agent request failed: {type(last_error).__name__}", sys.stderr)
+                silent_log.log("error", f"agent request failed: {type(last_error).__name__}")
                 self._fail(
                     RequestFailure(502, "agent_error", "The agent request failed.", "agent_failure"),
                     request.model,
@@ -2208,7 +2193,7 @@ def main():
             usage_logger=UsageLogger(config.usage_log),
         )
     except (OSError, RuntimeError, ValueError) as error:
-        _console_print(f"Configuration error: {error}", sys.stderr)
+        silent_log.log("error", f"configuration error: {error}")
         return 1
 
     config = dataclasses.replace(config, port=server.server_port)
@@ -2216,20 +2201,20 @@ def main():
         save_config(config_path, config)
     except OSError:
         server.server_close()
-        _console_print("Could not save the local configuration.", sys.stderr)
+        silent_log.log("error", "could not save the local configuration")
         return 1
 
     if generated_token:
-        _console_print("Generated a bearer token and saved it in the local config file.", sys.stdout)
-    _console_print(f"Listening on {config.host}:{config.port}.", sys.stdout)
-    _console_print(
-        "Junie tools allowed: Read, Glob, Grep; the non-interactive terminal tool remains enabled.",
-        sys.stdout,
+        silent_log.log("info", "generated a bearer token and saved it in the local config file")
+    silent_log.log("info", f"listening on {config.host}:{config.port}")
+    silent_log.log(
+        "info",
+        "junie tools allowed: Read, Glob, Grep; the non-interactive terminal tool remains enabled.",
     )
     try:
         server.serve_forever()
     except KeyboardInterrupt:
-        _console_print("Server stopped.", sys.stdout)
+        silent_log.log("info", "server stopped")
     finally:
         server.server_close()
     return 0

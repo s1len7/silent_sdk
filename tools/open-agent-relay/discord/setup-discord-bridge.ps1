@@ -9,11 +9,12 @@ param(
 
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+$repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..')).Path
+. (Join-Path $repoRoot 'tools\silent-log\silent-log.ps1')
 
 function Write-BridgeLog {
     param([string]$Message)
-    $stamp = Get-Date -Format 'yyyy-MM-dd HH:mm:ss.fff'
-    Write-Host "$stamp [silent_sdk][discord-bridge] $Message"
+    Write-LogConsole 'discord-bridge' $Message
 }
 
 $discordTaskName = 'Discord Agent Bridge'

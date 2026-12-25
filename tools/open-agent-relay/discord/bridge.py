@@ -33,9 +33,11 @@ import urllib.parse
 import urllib.request
 import uuid
 
-# 공통 모듈(bridge-client/relay_client.py)을 같은 저장소 안에서 불러온다
+# 공통 모듈(bridge-client/relay_client.py)과 공통 로그(silent_log.py)를 같은 도구 안에서 불러온다
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "bridge-client"))
 
+import silent_log  # noqa: E402
 from relay_client import (  # noqa: E402
     RelayClient,
     log_line as _client_log_line,
@@ -87,10 +89,11 @@ _LOG_FILE: Path | None = None
 
 
 def set_log_file(path: str | Path | None) -> None:
-    """예약 작업 실행에서도 로그가 남도록 파일 로그를 켠다. 5MB 넘으면 한 세대만 보관한다."""
+    """예약 작업 실행에서도 로그가 남도록 파일 로그(logfmt)를 켠다. 5MB 넘으면 한 세대만 보관한다."""
     global _LOG_FILE
     if not path:
         _LOG_FILE = None
+        silent_log.configure(file="")
         return
     _LOG_FILE = Path(path)
     try:
@@ -99,20 +102,14 @@ def set_log_file(path: str | Path | None) -> None:
             _LOG_FILE.replace(_LOG_FILE.with_suffix(_LOG_FILE.suffix + ".1"))
     except OSError:
         _LOG_FILE = None
+        silent_log.configure(file="")
+        return
+    silent_log.configure(file=str(_LOG_FILE))
 
 
 def log_line(msg: str, *, stream=None) -> None:
     """공통 콘솔 출력 형식으로 한 줄 출력하고, 켜져 있으면 파일에도 남긴다."""
     _client_log_line(TOOL_NAME, msg, stream=stream)
-    if _LOG_FILE is not None:
-        from datetime import datetime
-
-        ts = datetime.now().strftime("%Y-%m-%d %H:%M:%S.%f")[:-3]
-        try:
-            with _LOG_FILE.open("a", encoding="utf-8") as handle:
-                handle.write(f"{ts} [silent_sdk][{TOOL_NAME}] {msg}\n")
-        except OSError:
-            pass
 
 
 def gateway_intents(respond_to_all: bool) -> int:

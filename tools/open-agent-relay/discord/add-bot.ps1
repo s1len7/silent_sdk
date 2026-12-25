@@ -9,6 +9,7 @@ param(
 $ErrorActionPreference = 'Continue'
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..')).Path
+. (Join-Path $root 'tools\silent-log\silent-log.ps1')
 $tokenEnv = "DISCORD_$($Name.ToUpper())_TOKEN"
 
 & (Join-Path $root 'tools\bw-session\set-secret-from-clipboard.ps1') -Name $tokenEnv
@@ -22,4 +23,4 @@ try {
 } finally {
     Remove-Item Env:DISCORD_BOT_TOKEN_TMP -ErrorAction SilentlyContinue
 }
-Write-Output 'next: open the invite link, approve, then restart the Discord Agent Bridge task'
+Write-LogConsole 'discord' 'next: open the invite link, approve, then restart the Discord Agent Bridge task'

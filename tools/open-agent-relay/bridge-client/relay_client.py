@@ -6,21 +6,25 @@
 
 from __future__ import annotations
 
-from datetime import datetime
 import json
 import os
+from pathlib import Path
 import re
 import sys
 import urllib.request
+
+# 공통 로그 라이브러리(tools/open-agent-relay/silent_log.py)를 같은 도구 안에서 불러온다
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+import silent_log  # noqa: E402
 
 
 SLASH_MODEL_RE = re.compile(r"^/([A-Za-z0-9._-]+)\s+(.+)$", re.DOTALL)
 
 
 def log_line(tool_name: str, msg: str, *, stream=None) -> None:
-    """공통 콘솔 출력 형식으로 한 줄 출력한다."""
-    ts = datetime.now().strftime("%Y-%m-%d %H:%M:%S.%f")[:-3]
-    print(f"{ts} [silent_sdk][{tool_name}] {msg}", file=stream or sys.stdout, flush=True)
+    """silent-log 공통 콘솔 형식으로 한 줄 출력한다. stderr로 요청하면 error 수준으로 남긴다."""
+    silent_log.configure(module=tool_name)
+    silent_log.log("error" if stream is sys.stderr else "info", msg)
 
 
 def parse_prompt(text: str, *, default_model: str, allow_slash_model: bool) -> tuple[str, str]:
