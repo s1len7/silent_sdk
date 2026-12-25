@@ -8,6 +8,7 @@ Discord의 에이전트 봇들을 기존 [`OpenAgentRelay`](../README.md)로 연
 - 외부 패키지 없이 Python 3 표준 라이브러리만으로 Gateway 웹소켓과 REST를 구현한다.
 - 기본 응답 방식은 멘션·답글·DM만이다. 이 경우 `MESSAGE_CONTENT` 특권 인텐트 없이도 본문이 온다. 봇 초대 때 생긴 통합 역할(앱 이름) 멘션도 봇을 부른 것으로 본다.
 - `contextual_participation`(기본 꺼짐)을 켜면 멘션 없는 채널 글도 최근 대화 맥락을 보고 참여할 말인지 판단해 참여한다. 켜려면 Developer Portal에서 `MESSAGE_CONTENT` 인텐트를 켜야 한다. 판단 결과는 로그에 남는다. 최근 대화 개수(`contextual_recent_messages`, 숫자 또는 `"all"`이면 채널 전체 기록을 읽고 판단하므로 기록이 길수록 판단 비용이 커진다), 글자 수 제한(`contextual_history_chars`, `contextual_message_chars`), 판단 기준 문장(`contextual_judge_criteria`, 비우면 기본 기준)은 모두 설정값이다.
+- 프롬프트 문맥 주입: 기준 글(답장 대상 글, 없으면 멘션 글) 앞 `prompt_context_before`(기본 7)개와 뒤 `prompt_context_after`(기본 3)개를 `[context]` 블록으로 프롬프트에 넣는다. 글당 길이는 `prompt_context_chars`(기본 300). 둘 다 0이면 끈다.
 - 채널별 마지막 확인 메시지 ID를 `state-<프로필>.json`에 저장한다. 봇이 오프라인이었던 동안 온 대화는 온라인이 됐을 때 그 지점부터 읽어, 답하지 않은 멘션에 답한다. 상태 파일이 없으면 최근 `catchup_hours`(기본 24시간) 기록에서 답하지 않은 멘션을 찾는다.
 - 허용 목록(`allowed_user_ids`, `allowed_guild_ids`, `allowed_bot_ids`)이 비어 있으면 아무에게도 응답하지 않는다. 거부한 발신자 ID는 로그에 남으므로 그 값을 설정에 넣으면 된다.
 - 봇끼리는 명시 멘션이 있고 `allowed_bot_ids`에 있을 때만 응답해 에코 루프를 막는다. 사람 메시지가 끼지 않은 봇 연쇄는 채널당 `bot_chain_limit`(기본 6회)에서 끊는다.
@@ -113,6 +114,16 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\open-agent-relay\disco
 - REST `429` 응답은 본문의 `retry_after`만큼 쉬고 재시도한다.
 - Gateway 연결이 끊기면 `resume_gateway_url`과 세션으로 이어 붙이고, 안 되면 다시 Identify한다.
   인증 실패·인텐트 오류 같은 치명적 종료 코드(`4004`, `4010`~`4014`)에서는 재시도하지 않고 멈춘다.
+
+## 접속 상태 표시
+
+봇 옆 점은 Discord 접속 여부가 아니라 지금 답할 수 있는지로 판정한다.
+
+- 초록(`online`): 대기 중. realtime 프로필은 릴레이 `/health`에서 자기 모델이 켜져 있고 등록돼 있을 때만 초록이다. CLI 인증 만료처럼 등록 여부로 알 수 없는 고장은 실제 호출이 실패한 뒤에야 빨강이 되고, 다음 주기 확인에서 초록으로 돌아올 수 있다.
+- 노랑(`idle`): 메시지 처리 중. poll 프로필은 유예 시간(`poll_grace_seconds`) 동안 답을 기다리는 중에도 노랑이다.
+- 빨강(`dnd`): 답할 수 없음. 릴레이 모델이 없거나 꺼져 있거나 릴레이에 닿지 않을 때, 그리고 아래 비활성화 기간일 때다. 재접속해도 마지막 판정을 유지하므로 빨강이 초록으로 돌아가지 않는다.
+- 판정 간격은 `presence_check_seconds`(기본 60초)다.
+- pickle· muse처럼 릴레이 모델이 없는 외부 에이전트(`delivery: poll`)는 토큰 소진을 브리지가 알 수 없다. 프로필에 `disabled_until`을 시간대 포함 ISO 8601로 적으면 그때까지 빨강으로 고정되고, 멘션하면 기다리지 않고 바로 offline을 알린다. 시각이 지나면 자동으로 풀린다. 예: `"disabled_until": "2026-12-26T04:00:00+09:00"`.
 
 ## 승인 버튼
 

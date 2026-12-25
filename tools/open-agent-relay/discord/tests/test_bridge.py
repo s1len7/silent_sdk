@@ -27,10 +27,13 @@ from bridge import (  # noqa: E402
     approve_components,
     extract_approve,
     extract_attachment,
+    format_context,
     gateway_intents,
     invite_url,
     load_bridges,
     log_line,
+    model_available,
+    parse_disabled_until,
     set_log_file,
     should_handle,
     validate_config,
@@ -691,6 +694,158 @@ class TestLoadBridges(unittest.TestCase):
         self.assertEqual(skipped, ["cline"])
 
 
+class FakeConn:
+    def __init__(self):
+        self.sent = []
+
+    def send_json(self, payload):
+        self.sent.append(payload)
+
+
+class TestPresence(unittest.TestCase):
+    def make_bridge(self, profile_cfg, config=None, reply="답장"):
+        rest = FakeRest()
+        relay = FakeRelay(reply)
+        bridge = DiscordProfileBridge(
+            profile_name="pickle",
+            profile_cfg=profile_cfg,
+            config=config or make_config(),
+            discord_token="discord-token",
+            relay_token="relay-token",
+            rest=rest,
+            relay=relay,
+            sleep=lambda seconds: None,
+        )
+        bridge.my_id = MY_ID
+        return bridge, rest, relay
+
+    def test_disabled_poll_profile_is_red_and_replies_offline_at_once(self):
+        from datetime import datetime, timedelta, timezone
+
+        until = (datetime.now(timezone.utc) + timedelta(hours=5)).isoformat()
+        bridge, rest, relay = self.make_bridge(
+            {
+                "default_model": "pickle",
+                "delivery": "poll",
+                "poll_grace_seconds": 600,
+                "disabled_until": until,
+            }
+        )
+        self.assertEqual(bridge._desired_presence(), "dnd")
+        self.assertEqual(
+            bridge._identify_payload()["d"]["presence"]["status"], "dnd"
+        )
+        # 재접속(RESUMED) 뒤에도 마지막 판정을 유지한다.
+        conn = FakeConn()
+        bridge._conn = conn
+        bridge._refresh_presence(force=True)
+        self.assertEqual(conn.sent, [])  # READY/RESUMED 전에는 op 3을 보내지 않는다
+        bridge._presence_ready = True
+        bridge._refresh_presence(force=True)
+        self.assertEqual(conn.sent[-1]["d"]["status"], "dnd")
+        # 멘션하면 10분 기다리지 않고 바로 offline을 알리고 릴레이는 부르지 않는다.
+        self.assertTrue(bridge.handle_message(make_message()))
+        self.assertEqual(relay.calls, [])
+        self.assertIn("[pickle] offline", rest.sent[0][1])
+        self.assertIn("disabled_until=", rest.sent[0][1])
+
+    def test_expired_disabled_until_is_green_again(self):
+        from datetime import datetime, timedelta, timezone
+
+        until = (datetime.now(timezone.utc) - timedelta(minutes=1)).isoformat()
+        bridge, _rest, _relay = self.make_bridge(
+            {"default_model": "pickle", "delivery": "poll", "disabled_until": until}
+        )
+        self.assertFalse(bridge._is_disabled())
+        self.assertEqual(bridge._desired_presence(), "online")
+
+    def test_poll_failure_stays_red_until_disabled_until_passes(self):
+        from datetime import datetime, timedelta, timezone
+
+        bridge, _rest, _relay = self.make_bridge(
+            {"default_model": "pickle", "delivery": "poll"}
+        )
+        bridge._backend_available = False  # 유예 시간 안에 답이 없었던 상태
+        self.assertFalse(bridge._check_backend())
+        self.assertEqual(bridge._desired_presence(), "dnd")
+        # 충전 시점을 적어 두면 그 시각이 지난 뒤 한 번은 초록으로 돌아온다.
+        bridge.disabled_until = datetime.now(timezone.utc) - timedelta(minutes=1)
+        self.assertTrue(bridge._check_backend())
+        self.assertEqual(bridge._desired_presence(), "online")
+        # 그 뒤 다시 답이 없으면 빨강이 유지된다.
+        bridge._backend_available = False
+        self.assertFalse(bridge._check_backend())
+        self.assertEqual(bridge._desired_presence(), "dnd")
+
+    def test_realtime_presence_follows_relay_health(self):
+        bridge, _rest, _relay = self.make_bridge({"default_model": "hermes"})
+        bridge._fetch_relay_health = lambda: {"models": {}}
+        self.assertFalse(bridge._check_backend())
+        self.assertEqual(bridge._desired_presence(), "dnd")
+        self.assertEqual(
+            bridge._identify_payload()["d"]["presence"]["status"], "dnd"
+        )
+        bridge._fetch_relay_health = lambda: {
+            "models": {"hermes": {"enabled": True, "registered": True}}
+        }
+        self.assertTrue(bridge._check_backend())
+        self.assertEqual(bridge._desired_presence(), "online")
+
+        def boom():
+            raise ConnectionError("relay down")
+
+        bridge._fetch_relay_health = boom
+        self.assertFalse(bridge._check_backend())
+        self.assertEqual(bridge._desired_presence(), "dnd")
+
+    def test_model_available_fallback(self):
+        models = {
+            "main": {
+                "enabled": True,
+                "registered": False,
+                "fallback_models": ["sub"],
+            },
+            "sub": {"enabled": True, "registered": True},
+            "off": {"enabled": False, "registered": True},
+        }
+        self.assertFalse(model_available(models, "main"))  # fallback만으로는 답할 수 없다
+        self.assertFalse(model_available(models, "off"))
+        self.assertFalse(model_available(models, "missing"))
+
+    def test_disabled_until_validation(self):
+        self.assertIsNone(parse_disabled_until(""))
+        with self.assertRaises(ValueError):
+            parse_disabled_until("2026-12-26T04:00:00")  # 시간대 없음
+        errors, _warnings = validate_config(
+            {
+                "profiles": {
+                    "pickle": {
+                        "default_model": "pickle",
+                        "disabled_until": "내일 새벽",
+                    }
+                },
+                "presence_check_seconds": 1,
+            }
+        )
+        self.assertTrue(any("disabled_until" in e for e in errors))
+        self.assertTrue(any("presence_check_seconds" in e for e in errors))
+
+    def test_busy_is_yellow_and_success_returns_green(self):
+        bridge, _rest, relay = self.make_bridge({"default_model": "hermes"})
+        seen = []
+        bridge._backend_available = True
+        original_call = relay.call
+
+        def call(model, prompt):
+            seen.append(bridge._desired_presence())
+            return original_call(model, prompt)
+
+        relay.call = call
+        self.assertTrue(bridge.handle_message(make_message()))
+        self.assertEqual(seen, ["idle"])
+        self.assertEqual(bridge._desired_presence(), "online")
+
+
 if __name__ == "__main__":
     unittest.main()
 
@@ -810,3 +965,35 @@ class ApproveButtonTests(unittest.TestCase):
         self.assertEqual([b["label"] for b in buttons], ["허락", "취소"])
         self.assertEqual(buttons[0]["custom_id"], "approve:abc123:yes")
         self.assertEqual(buttons[1]["custom_id"], "approve:abc123:no")
+
+
+class TestPromptContext(unittest.TestCase):
+    def _msg(self, mid, name, text, author_id="1"):
+        return {"id": str(mid), "content": text,
+                "author": {"id": author_id, "username": name}}
+
+    def test_format_context_marks_anchor_and_self(self):
+        lines = format_context(
+            [self._msg(1, "alice", "before one")],
+            self._msg(2, "bob", "anchor text"),
+            [self._msg(3, "duckchat", "after one", author_id="99")],
+            chars=300, my_id="99",
+        )
+        self.assertIn("alice: before one", lines)
+        self.assertIn(">>> bob: anchor text", lines)
+        self.assertIn("duckchat (you): after one", lines)
+
+    def test_format_context_empty(self):
+        self.assertEqual(format_context([], None, [], chars=300), [])
+
+    def test_config_defaults_7_3(self):
+        config = DiscordConfig({})
+        self.assertEqual(config.prompt_context_before, 7)
+        self.assertEqual(config.prompt_context_after, 3)
+
+    def test_build_prompt_includes_context(self):
+        message = self._msg(2, "bob", "hello")
+        prompt = build_prompt(message, my_id="99",
+                              context_lines=["[context]", "alice: hi", "[/context]"])
+        self.assertIn("alice: hi", prompt)
+        self.assertLess(prompt.index("alice: hi"), prompt.index("hello"))

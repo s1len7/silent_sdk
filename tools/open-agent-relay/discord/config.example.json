@@ -100,14 +100,16 @@
       "allow_slash_model": false,
       "application_id": "1585735255921397812",
       "delivery": "poll",
-      "poll_grace_seconds": 600
+      "poll_grace_seconds": 600,
+      "disabled_until": ""
     },
     "muse": {
       "token_env": "DISCORD_MUSE_TOKEN",
       "default_model": "muse",
       "application_id": "1585756258915328032",
       "delivery": "poll",
-      "poll_grace_seconds": 600
+      "poll_grace_seconds": 600,
+      "disabled_until": ""
     },
     "reason": {
       "token_env": "DISCORD_REASON_TOKEN",
@@ -121,11 +123,15 @@
   "contextual_history_chars": 300,
   "contextual_message_chars": 500,
   "contextual_judge_criteria": "",
+  "prompt_context_before": 7,
+  "prompt_context_after": 3,
+  "prompt_context_chars": 300,
   "relay_queue_max_wait_seconds": 600,
   "relay_queue_poll_seconds": 5,
   "relay_timeout_seconds": 600,
   "offline_wait_profiles": [
     "muse",
     "pickle"
-  ]
+  ],
+  "presence_check_seconds": 60
 }

@@ -14,8 +14,10 @@ from __future__ import annotations
 
 import argparse
 import base64
+from datetime import datetime, timezone
 import hashlib
 import json
+import math
 import mimetypes
 import os
 from pathlib import Path
@@ -105,7 +107,6 @@ def log_line(msg: str, *, stream=None) -> None:
     """공통 콘솔 출력 형식으로 한 줄 출력하고, 켜져 있으면 파일에도 남긴다."""
     _client_log_line(TOOL_NAME, msg, stream=stream)
     if _LOG_FILE is not None:
-        from datetime import datetime
 
         ts = datetime.now().strftime("%Y-%m-%d %H:%M:%S.%f")[:-3]
         try:
@@ -252,7 +253,27 @@ def attachment_lines(message: dict) -> list[str]:
     return lines
 
 
-def build_prompt(message: dict, *, my_id: str, my_role_ids=(), attachment_root: str = "") -> str:
+
+def format_context(before_msgs, anchor_msg, after_msgs, *, chars: int, my_id: str = "") -> list[str]:
+    """기준 글 앞/뒤 글을 프롬프트 문맥 블록 줄로 만든다. 기준 글은 >>> 표시."""
+    def line(msg, marker=""):
+        author = msg.get("author") or {}
+        name = re.sub(r"[\r\n\[\]]", " ", str(author.get("username") or "?"))[:50]
+        if my_id and str(author.get("id") or "") == my_id:
+            name += " (you)"
+        text = re.sub(r"\s+", " ", str(msg.get("content") or "")).strip()[:chars]
+        return f"{marker}{name}: {text}" if text else f"{marker}{name}: (no text)"
+
+    rows = [line(m) for m in before_msgs]
+    if anchor_msg:
+        rows.append(line(anchor_msg, marker=">>> "))
+    rows += [line(m) for m in after_msgs]
+    if not rows:
+        return []
+    return ["[context around the mentioned message, oldest first]"] + rows + ["[/context]"]
+
+
+def build_prompt(message: dict, *, my_id: str, my_role_ids=(), attachment_root: str = "", context_lines=()) -> str:
     """발신자·답글 맥락·본문·첨부 정보를 합쳐 에이전트 프롬프트를 만든다."""
     text = strip_my_mentions(str(message.get("content") or ""), my_id, my_role_ids)
     author = message.get("author") or {}
@@ -281,7 +302,7 @@ def build_prompt(message: dict, *, my_id: str, my_role_ids=(), attachment_root: 
             f"{attachment_root} and include [[attach: filename]] in your reply.]"
         )
     lines = attachment_lines(message)
-    parts = header + ([text] if text else []) + lines
+    parts = header + list(context_lines) + ([text] if text else []) + lines
     return "\n".join(parts).strip()
 
 
@@ -390,6 +411,25 @@ class DiscordConfig:
         except (TypeError, ValueError):
             self.contextual_message_chars = 500
         # 비어 있으면 코드의 기본 판단 기준을 쓴다.
+        # 프롬프트 문맥 주입: 기준 글(답장 대상 또는 멘션 글) 앞/뒤 개수.
+        try:
+            self.prompt_context_before = min(
+                50, max(0, int(raw.get("prompt_context_before", 7)))
+            )
+        except (TypeError, ValueError):
+            self.prompt_context_before = 7
+        try:
+            self.prompt_context_after = min(
+                50, max(0, int(raw.get("prompt_context_after", 3)))
+            )
+        except (TypeError, ValueError):
+            self.prompt_context_after = 3
+        try:
+            self.prompt_context_chars = max(
+                1, int(raw.get("prompt_context_chars") or 300)
+            )
+        except (TypeError, ValueError):
+            self.prompt_context_chars = 300
         self.contextual_judge_criteria = str(
             raw.get("contextual_judge_criteria") or ""
         ).strip()
@@ -423,6 +463,13 @@ class DiscordConfig:
         except (TypeError, ValueError):
             self.relay_queue_poll_seconds = 5
         self.offline_wait_profiles = raw.get("offline_wait_profiles") or []
+        # 접속 상태(초록·노랑·빨강)를 백엔드 기준으로 다시 판정하는 간격.
+        try:
+            self.presence_check_seconds = min(
+                86400, max(5, int(raw.get("presence_check_seconds") or 60))
+            )
+        except (TypeError, ValueError, OverflowError):
+            self.presence_check_seconds = 60
         self.state_dir = str(raw.get("state_dir") or "").strip()
         self.profiles: dict = raw.get("profiles") or {}
 
@@ -431,6 +478,29 @@ class DiscordConfig:
         return gateway_intents(
             self.respond_to_all_channel_messages or self.contextual_participation
         )
+
+
+def parse_disabled_until(value) -> datetime | None:
+    """프로필 disabled_until(ISO 8601, 시간대 포함)을 읽는다. 비면 None."""
+    text = str(value or "").strip()
+    if not text:
+        return None
+    parsed = datetime.fromisoformat(text.replace("Z", "+00:00"))
+    if parsed.tzinfo is None:
+        raise ValueError("disabled_until must include a timezone")
+    return parsed
+
+
+def model_available(models: dict, model: str) -> bool:
+    """릴레이 /health의 models 표에서 모델이 답할 수 있는지 판정한다.
+
+    fallback 모델은 주 어댑터가 있을 때 호출이 실패한 경우에만 쓰이므로
+    주 모델이 등록돼 있지 않으면 fallback이 살아 있어도 답할 수 없다.
+    """
+    route = models.get(model) if isinstance(models, dict) else None
+    return bool(
+        isinstance(route, dict) and route.get("enabled") and route.get("registered")
+    )
 
 
 def validate_config(raw: dict) -> tuple[list[str], list[str]]:
@@ -462,6 +532,29 @@ def validate_config(raw: dict) -> tuple[list[str], list[str]]:
             grace = prof.get("poll_grace_seconds")
             if isinstance(grace, bool) or not isinstance(grace, (int, float)) or grace < 0:
                 errors.append(f"profile {name}: poll_grace_seconds must be a non-negative number")
+        if "disabled_until" in prof and prof.get("disabled_until") not in ("", None):
+            try:
+                until = parse_disabled_until(prof.get("disabled_until"))
+            except (TypeError, ValueError):
+                errors.append(
+                    f"profile {name}: disabled_until must be ISO 8601 with timezone"
+                )
+            else:
+                if until and until < datetime.now(timezone.utc):
+                    warnings.append(
+                        f"profile {name}: disabled_until is in the past: "
+                        f"{prof.get('disabled_until')}"
+                    )
+    if "presence_check_seconds" in raw:
+        interval = raw.get("presence_check_seconds")
+        if (
+            isinstance(interval, bool)
+            or not isinstance(interval, (int, float))
+            or not math.isfinite(interval)
+            or interval < 5
+            or interval > 86400
+        ):
+            errors.append("presence_check_seconds must be a finite number between 5 and 86400")
     for key in ("allowed_user_ids", "allowed_guild_ids", "allowed_bot_ids", "allowed_channel_ids"):
         values = raw.get(key) or []
         if not isinstance(values, list):
@@ -636,9 +729,14 @@ class DiscordRestClient:
         return data if isinstance(data, list) else []
 
     def get_channel_messages(
-        self, channel_id: str, limit: int = 50, after: str | None = None
+        self, channel_id: str, limit: int = 50,
+        after: str | None = None, before: str | None = None,
     ) -> list[dict]:
-        query = f"limit={limit}" + (f"&after={after}" if after else "")
+        query = f"limit={limit}"
+        if after:
+            query += f"&after={after}"
+        elif before:
+            query += f"&before={before}"
         _, data = self.request("GET", f"/channels/{channel_id}/messages?{query}")
         return data if isinstance(data, list) else []
 
@@ -970,6 +1068,8 @@ class DiscordProfileBridge:
         self.default_model = str(profile_cfg["default_model"])
         self.allow_slash_model = bool(profile_cfg.get("allow_slash_model", False))
         self.delivery = str(profile_cfg.get("delivery") or "realtime").strip().lower()
+        # 토큰 소진 등으로 답할 수 없는 기간. 지나면 자동으로 풀린다.
+        self.disabled_until = parse_disabled_until(profile_cfg.get("disabled_until"))
         raw_grace = profile_cfg.get("poll_grace_seconds", 600)
         self.poll_grace_seconds = float(raw_grace) if isinstance(raw_grace, (int, float)) and not isinstance(raw_grace, bool) else 600.0
         self.config = config
@@ -999,7 +1099,15 @@ class DiscordProfileBridge:
         self._recent: dict[str, list[dict]] = {}
         self._pending_approvals: dict[str, dict] = {}
         self._conn: WebSocketConnection | None = None
-        self._presence_status = 'online'
+        self._busy_count = 0
+        # poll 프로필은 릴레이 모델이 없는 외부 에이전트라 disabled_until만으로
+        # 판정하고, realtime 프로필은 릴레이 /health 확인 전까지 미정(None)이다.
+        self._backend_available: bool | None = True if self.delivery == "poll" else None
+        self._presence_lock = threading.RLock()
+        self._presence_send_lock = threading.Lock()
+        self._presence_seq = 0
+        self._presence_ready = False
+        self._presence_status = self._desired_presence()
         self._stop = threading.Event()
 
     def _load_state(self) -> dict[str, str]:
@@ -1073,27 +1181,37 @@ class DiscordProfileBridge:
             if not isinstance(item, dict):
                 continue
             author = item.get("author") or {}
-            if str(author.get("id") or "") == str(self.my_id):
+            if str(author.get("id") or "") == str(self.my_id) and not str(
+                item.get("content") or ""
+            ).startswith(f"[{self.profile_name}] offline"):
                 return True
         return False
 
     def _schedule_poll_offline_check(self, channel_id: str, message_id: str, reply_text: str) -> None:
         def _wait_and_notify() -> None:
-            if self._stop.wait(self.poll_grace_seconds):
-                return
-            if self._has_bot_replied(channel_id, message_id):
-                log_line(
-                    f"[{self.profile_name}] poll reply arrived within grace window msg={message_id}"
-                )
-                return
-            self._set_presence('dnd')
             try:
-                self.rest.send_message(channel_id, reply_text, reply_to=message_id)
-            except Exception as exc:
-                log_line(
-                    f"[{self.profile_name}] poll deferred offline send failed msg={message_id}: {exc}",
-                    stream=sys.stderr,
-                )
+                if self._stop.wait(self.poll_grace_seconds):
+                    return
+                if self._has_bot_replied(channel_id, message_id):
+                    log_line(
+                        f"[{self.profile_name}] poll reply arrived within grace window msg={message_id}"
+                    )
+                    with self._presence_lock:
+                        self.disabled_until = None
+                    self._set_backend_available(True)
+                    return
+                with self._presence_lock:
+                    self.disabled_until = None
+                self._set_backend_available(False)
+                try:
+                    self.rest.send_message(channel_id, reply_text, reply_to=message_id)
+                except Exception as exc:
+                    log_line(
+                        f"[{self.profile_name}] poll deferred offline send failed msg={message_id}: {exc}",
+                        stream=sys.stderr,
+                    )
+            finally:
+                self._busy_end()
 
         threading.Thread(
             target=_wait_and_notify,
@@ -1101,18 +1219,121 @@ class DiscordProfileBridge:
             daemon=True,
         ).start()
 
-    def _set_presence(self, status: str) -> None:
-        """초록 online, 노랑 idle(작업 중), 빨강 dnd(백엔드 오프라인)."""
-        if status == self._presence_status and status != 'online':
-            return
-        self._presence_status = status
-        conn = self._conn
+    def _is_disabled(self, now: datetime | None = None) -> bool:
+        until = self.disabled_until
+        return bool(until and (now or datetime.now(timezone.utc)) < until)
+
+    def _desired_presence(self) -> str:
+        """초록 online(대기), 노랑 idle(작업 중), 빨강 dnd(답할 수 없음)."""
+        if self._is_disabled() or self._backend_available is not True:
+            return "dnd"
+        if self._busy_count > 0:
+            return "idle"
+        return "online"
+
+    def _refresh_presence(self, *, force: bool = False) -> None:
+        with self._presence_lock:
+            status = self._desired_presence()
+            if status == self._presence_status and not force:
+                return
+            self._presence_status = status
+            self._presence_seq += 1
+            seq = self._presence_seq
+            conn = self._conn if self._presence_ready else None
+            backend = self._backend_available
+            until = self.disabled_until
+        log_line(
+            f"[{self.profile_name}] presence={status} "
+            f"backend_available={backend} "
+            f"disabled_until={until.isoformat() if until else '-'}"
+        )
         if conn is None:
             return
-        try:
-            conn.send_json({"op": 3, "d": {"status": status, "since": None, "activities": [], "afk": False}})
-        except Exception:
-            pass
+        # 전송이 막혀도 상태 잠금을 쥐지 않는다. 캡처한 연결 객체에만 보내므로
+        # 재연결된 새 연결의 Identify 전에 op 3이 나가지 않고, 세대 번호가
+        # 뒤진 전송은 버려 최종 상태가 마지막 판정과 어긋나지 않는다.
+        with self._presence_send_lock:
+            if seq != self._presence_seq:
+                return
+            try:
+                conn.send_json({"op": 3, "d": {"status": status, "since": None, "activities": [], "afk": False}})
+            except Exception:
+                pass
+
+    def _set_backend_available(self, available: bool) -> None:
+        with self._presence_lock:
+            self._backend_available = available
+
+    def _busy_start(self) -> None:
+        with self._presence_lock:
+            self._busy_count += 1
+        self._refresh_presence()
+
+    def _busy_end(self) -> None:
+        with self._presence_lock:
+            self._busy_count = max(0, self._busy_count - 1)
+        self._refresh_presence()
+
+    def _fetch_relay_health(self) -> dict:
+        request = urllib.request.Request(
+            f"{self.config.relay_url.rstrip('/')}/health",
+            headers={"Accept": "application/json", "User-Agent": USER_AGENT},
+        )
+        with urllib.request.urlopen(request, timeout=5) as response:
+            return json.loads(response.read().decode("utf-8"))
+
+    def _check_backend(self) -> bool:
+        """백엔드가 지금 답할 수 있는지 확인해 접속 상태에 반영한다."""
+        if self.delivery == "poll":
+            # 외부 에이전트는 릴레이에 모델이 없어 disabled_until과 마지막
+            # 답장 성공 여부로만 판정한다. 유예 시간 안에 답이 없어 빨강이
+            # 된 뒤에는 주기 확인이 임의로 초록으로 되돌리지 않는다.
+            until = self.disabled_until
+            if until and not self._is_disabled() and self._busy_count == 0:
+                # 충전 시점이 지났으니 한 번은 다시 답할 수 있는 것으로 본다.
+                # 유예 확인이 진행 중이면 그 판정을 먼저 받는다.
+                with self._presence_lock:
+                    if self.disabled_until is until:
+                        self.disabled_until = None
+                self._set_backend_available(True)
+            self._refresh_presence()
+            return not self._is_disabled() and self._backend_available is not False
+        else:
+            try:
+                health = self._fetch_relay_health()
+                available = model_available(
+                    health.get("models") or {}, self.default_model
+                )
+            except Exception as exc:
+                if self._backend_available is not False:
+                    log_line(
+                        f"[{self.profile_name}] relay health check failed "
+                        f"{type(exc).__name__}: {exc}",
+                        stream=sys.stderr,
+                    )
+                available = False
+        self._set_backend_available(available)
+        self._refresh_presence()
+        return available
+
+    def _presence_loop(self) -> None:
+        while not self._stop.is_set():
+            try:
+                self._check_backend()
+            except Exception as exc:
+                log_line(
+                    f"[{self.profile_name}] presence check failed "
+                    f"{type(exc).__name__}: {exc}",
+                    stream=sys.stderr,
+                )
+            wait = float(self.config.presence_check_seconds)
+            until = self.disabled_until
+            if until and datetime.now(timezone.utc) < until:
+                # 충전 시점에 바로 풀리도록 그때까지만 기다린다.
+                remaining = (until - datetime.now(timezone.utc)).total_seconds()
+                wait = min(wait, max(1.0, remaining))
+            if self._stop.wait(wait):
+                return
 
     def _enqueue(self, message: dict) -> None:
         """중복을 거르고 상한 있는 큐에 넣는다. 가득 차면 버리고 로그를 남긴다."""
@@ -1144,6 +1365,41 @@ class DiscordProfileBridge:
                 )
                 self._sleep(self.config.relay_queue_poll_seconds)
                 waited += self.config.relay_queue_poll_seconds
+
+    def _prompt_context_lines(self, message: dict) -> list[str]:
+        """기준 글 앞 prompt_context_before개, 뒤 prompt_context_after개를 가져온다."""
+        before_n = self.config.prompt_context_before
+        after_n = self.config.prompt_context_after
+        if before_n == 0 and after_n == 0:
+            return []
+        channel_id = str(message.get("channel_id") or "")
+        referenced = message.get("referenced_message") or {}
+        anchor = referenced if referenced.get("id") else message
+        anchor_id = str(anchor.get("id") or "")
+        if not channel_id or not anchor_id:
+            return []
+        try:
+            before_msgs = (
+                self.rest.get_channel_messages(channel_id, limit=before_n, before=anchor_id)
+                if before_n else []
+            )
+            after_msgs = (
+                self.rest.get_channel_messages(channel_id, limit=after_n, after=anchor_id)
+                if after_n else []
+            )
+        except Exception as exc:
+            log_line(
+                f"[{self.profile_name}] context fetch error {type(exc).__name__}: {exc}",
+                stream=sys.stderr,
+            )
+            return []
+        # Discord는 최신순으로 돌려주므로 시간순으로 뒤집는다.
+        before_msgs = sorted(before_msgs or [], key=lambda m: int(m.get("id") or 0))
+        after_msgs = sorted(after_msgs or [], key=lambda m: int(m.get("id") or 0))
+        return format_context(
+            before_msgs, anchor, after_msgs,
+            chars=self.config.prompt_context_chars, my_id=self.my_id,
+        )
 
     def _should_join_contextually(self, message: dict) -> bool:
         """멘션 없는 글에 맥락상 참여할지 판단한다.
@@ -1255,7 +1511,6 @@ class DiscordProfileBridge:
         timestamp = str(message.get("timestamp") or "")
         if timestamp:
             try:
-                from datetime import datetime, timezone
 
                 sent_at = datetime.fromisoformat(timestamp.replace("Z", "+00:00"))
                 age = (datetime.now(timezone.utc) - sent_at).total_seconds()
@@ -1291,14 +1546,51 @@ class DiscordProfileBridge:
                 return False
             self._bot_chain[channel_id] = chain + 1
 
-        if reason == "contextual" and not self._should_join_contextually(message):
+        disabled_until = self.disabled_until
+        if disabled_until and datetime.now(timezone.utc) < disabled_until:
+            self._refresh_presence()
+            if reason == "contextual":
+                return False
+            until = disabled_until.astimezone().strftime("%Y-%m-%d %H:%M %Z")
             log_line(
-                f"[{self.profile_name}] contextual skip msg={message_id}"
+                f"[{self.profile_name}] disabled until {until}, "
+                f"offline reply msg={message_id}"
             )
+            try:
+                self.rest.send_message(
+                    channel_id,
+                    f"[{self.profile_name}] offline "
+                    f"(model={self.default_model}, disabled_until={until})",
+                    reply_to=message_id or None,
+                    reply_ping=not is_bot_author,
+                )
+            except Exception as exc:
+                self._seen_message_ids.pop(message_id, None)
+                log_line(
+                    f"[{self.profile_name}] send error msg={message_id} "
+                    f"{type(exc).__name__}: {exc}",
+                    stream=sys.stderr,
+                )
+                return False
+            return True
+        if reason == "contextual" and self._backend_available is False:
             return False
+        if reason == "contextual":
+            self._busy_start()
+            try:
+                join = self._should_join_contextually(message)
+            finally:
+                self._busy_end()
+            if not join:
+                log_line(
+                    f"[{self.profile_name}] contextual skip msg={message_id}"
+                )
+                return False
+        context_lines = self._prompt_context_lines(message)
         prompt_text = build_prompt(
             message, my_id=self.my_id, my_role_ids=my_role_ids,
             attachment_root=self.config.attachment_root,
+            context_lines=context_lines,
         )
         model, prompt = parse_prompt(
             prompt_text,
@@ -1322,10 +1614,11 @@ class DiscordProfileBridge:
             target=self._typing_loop, args=(channel_id, typing_stop), daemon=True
         )
         typing_thread.start()
-        self._set_presence('idle')
+        self._busy_start()
         try:
             reply_text = self._relay_call_queued(model, prompt)
-            self._set_presence('online')
+            if model == self.default_model:
+                self._set_backend_available(True)
         except Exception as exc:  # Relay 실패는 채널에 짧게 알리고 로그에 남긴다
             log_line(
                 f"[{self.profile_name}] relay error msg={message_id} "
@@ -1338,49 +1631,61 @@ class DiscordProfileBridge:
                     f"[{self.profile_name}] poll delivery deferred offline reply "
                     f"msg={message_id} grace={self.poll_grace_seconds}s"
                 )
-                self._schedule_poll_offline_check(channel_id, message_id, reply_text)
+                # 작업 중(노랑) 표시는 유예 확인이 끝날 때 그쪽에서 내린다.
+                try:
+                    self._schedule_poll_offline_check(channel_id, message_id, reply_text)
+                except Exception:
+                    self._busy_end()
+                    raise
                 return True
-            self._set_presence('dnd' if 'offline' in reply_text else 'online')
+            if model == self.default_model:
+                self._set_backend_available("offline" not in reply_text)
         finally:
             typing_stop.set()
 
-        cleaned, approve_question = extract_approve(reply_text)
-        components = None
-        if approve_question:
-            approval_id = uuid.uuid4().hex[:16]
-            self._pending_approvals[approval_id] = {
-                "channel_id": channel_id,
-                "model": model,
-                "question": approve_question,
-                "message_id": message_id,
-            }
-            cleaned = (cleaned + f"\n승인 요청: {approve_question}").strip()
-            components = approve_components(approval_id)
-        cleaned, attachment, attach_error = extract_attachment(
-            cleaned, self.config.attachment_root, self.config.max_attachment_bytes
-        )
-        if attach_error:
-            log_line(f"[{self.profile_name}] attachment skipped: {attach_error}")
-            cleaned = (cleaned + f"\n(attachment skipped: {attach_error})").strip()
         try:
-            self.rest.send_message(
-                channel_id,
-                cleaned,
-                reply_to=message_id or None,
-                attachment_path=attachment,
-                reply_ping=not is_bot_author,
-                components=components,
-            )
-        except Exception as exc:
-            # 전송 실패는 본 것으로 치지 않아 resume 재전송 때 다시 시도할 수 있게 한다
-            self._seen_message_ids.pop(message_id, None)
-            log_line(
-                f"[{self.profile_name}] send error msg={message_id} "
-                f"{type(exc).__name__}: {exc}",
-                stream=sys.stderr,
-            )
-            return False
-        return True
+            cleaned, approve_question = extract_approve(reply_text)
+            components = None
+            if approve_question:
+                approval_id = uuid.uuid4().hex[:16]
+                self._pending_approvals[approval_id] = {
+                    "channel_id": channel_id,
+                    "model": model,
+                    "question": approve_question,
+                    "message_id": message_id,
+                }
+                cleaned = (cleaned + f"\n승인 요청: {approve_question}").strip()
+                components = approve_components(approval_id)
+            try:
+                cleaned, attachment, attach_error = extract_attachment(
+                    cleaned, self.config.attachment_root, self.config.max_attachment_bytes
+                )
+            except (OSError, ValueError) as exc:
+                attachment, attach_error = None, f"attachment check failed: {exc}"
+            if attach_error:
+                log_line(f"[{self.profile_name}] attachment skipped: {attach_error}")
+                cleaned = (cleaned + f"\n(attachment skipped: {attach_error})").strip()
+            try:
+                self.rest.send_message(
+                    channel_id,
+                    cleaned,
+                    reply_to=message_id or None,
+                    attachment_path=attachment,
+                    reply_ping=not is_bot_author,
+                    components=components,
+                )
+            except Exception as exc:
+                # 전송 실패는 본 것으로 치지 않아 resume 재전송 때 다시 시도할 수 있게 한다
+                self._seen_message_ids.pop(message_id, None)
+                log_line(
+                    f"[{self.profile_name}] send error msg={message_id} "
+                    f"{type(exc).__name__}: {exc}",
+                    stream=sys.stderr,
+                )
+                return False
+            return True
+        finally:
+            self._busy_end()
 
     def handle_interaction(self, data: dict) -> None:
         """승인 버튼 클릭을 받아 에이전트에게 결과를 전달한다."""
@@ -1402,6 +1707,18 @@ class DiscordProfileBridge:
             if interaction_id and token:
                 self.rest.interaction_callback(interaction_id, token, "이미 처리된 승인 요청입니다.")
             return
+        if self._is_disabled():
+            until = self.disabled_until
+            until_text = (
+                until.astimezone().strftime("%Y-%m-%d %H:%M %Z") if until else "-"
+            )
+            self._refresh_presence()
+            self.rest.send_message(
+                pending["channel_id"],
+                f"[{self.profile_name}] offline "
+                f"(model={pending['model']}, disabled_until={until_text})",
+            )
+            return
         approved = decision == "yes"
         label = "허락" if approved else "취소"
         log_line(f"[{self.profile_name}] approval {label} id={approval_id} user={user_id}")
@@ -1415,18 +1732,26 @@ class DiscordProfileBridge:
             f"{pending['question']}\n"
             + ("Continue with the approved action." if approved else "Do not do it. Explain what you will do instead.")
         )
+        self._busy_start()
         try:
             reply_text = self._relay_call_queued(pending["model"], prompt)
+            if pending["model"] == self.default_model:
+                self._set_backend_available(True)
         except Exception as exc:
             reply_text = offline_reply(exc, self.profile_name, pending["model"])
-        cleaned, approve_question = extract_approve(reply_text)
-        components = None
-        if approve_question:
-            new_id = uuid.uuid4().hex[:16]
-            self._pending_approvals[new_id] = {**pending, "question": approve_question}
-            cleaned = (cleaned + f"\n승인 요청: {approve_question}").strip()
-            components = approve_components(new_id)
-        self.rest.send_message(pending["channel_id"], cleaned, components=components)
+            if pending["model"] == self.default_model:
+                self._set_backend_available("offline" not in reply_text)
+        try:
+            cleaned, approve_question = extract_approve(reply_text)
+            components = None
+            if approve_question:
+                new_id = uuid.uuid4().hex[:16]
+                self._pending_approvals[new_id] = {**pending, "question": approve_question}
+                cleaned = (cleaned + f"\n승인 요청: {approve_question}").strip()
+                components = approve_components(new_id)
+            self.rest.send_message(pending["channel_id"], cleaned, components=components)
+        finally:
+            self._busy_end()
 
     def _typing_loop(self, channel_id: str, stop: threading.Event) -> None:
         while not stop.is_set():
@@ -1481,7 +1806,12 @@ class DiscordProfileBridge:
                     "browser": "silent_sdk-discord",
                     "device": "silent_sdk-discord",
                 },
-                "presence": {"status": "online", "since": None, "activities": [], "afk": False},
+                "presence": {
+                    "status": self._desired_presence(),
+                    "since": None,
+                    "activities": [],
+                    "afk": False,
+                },
             },
         }
 
@@ -1501,6 +1831,11 @@ class DiscordProfileBridge:
             target=self._worker_loop, name=f"{self.profile_name}-worker", daemon=True
         )
         worker.start()
+        threading.Thread(
+            target=self._presence_loop,
+            name=f"{self.profile_name}-presence",
+            daemon=True,
+        ).start()
         backoff = 1.0
         while not self._stop.is_set():
             try:
@@ -1548,6 +1883,7 @@ class DiscordProfileBridge:
             url = self._resolve_gateway_url()
         conn = WebSocketConnection.connect(url)
         self._conn = conn
+        self._presence_ready = False
         conn.set_timeout(30)  # Hello가 오지 않으면 매달리지 않고 재연결한다
         heartbeat_stop = threading.Event()
         ack_state = {"acked": True}
@@ -1608,6 +1944,8 @@ class DiscordProfileBridge:
                         f"[{self.profile_name}] ready user={self.my_username} "
                         f"id={self.my_id} guilds={len(data.get('guilds') or [])}"
                     )
+                    self._presence_ready = True
+                    self._refresh_presence(force=True)
                     if self.config.catchup_hours > 0:
                         guild_ids = [
                             str(g.get("id") or "")
@@ -1623,7 +1961,9 @@ class DiscordProfileBridge:
                 elif event == "RESUMED":
                     saw_ready = True
                     conn.set_timeout(None)
-                    conn.send_json({"op": 3, "d": {"status": "online", "since": None, "activities": [], "afk": False}})
+                    # 재접속했다고 백엔드가 살아난 것은 아니다. 마지막 판정을 유지한다.
+                    self._presence_ready = True
+                    self._refresh_presence(force=True)
                     log_line(f"[{self.profile_name}] resumed")
                 elif event == "MESSAGE_CREATE":
                     self._enqueue(data)
@@ -1638,6 +1978,7 @@ class DiscordProfileBridge:
             conn.close()
             if self._conn is conn:
                 self._conn = None
+                self._presence_ready = False
 
     def _catch_up(self, guild_ids: list[str]) -> None:
         """꺼져 있는 동안 온 멘션을 채널 기록에서 찾아 답한다.
@@ -1646,7 +1987,6 @@ class DiscordProfileBridge:
         채널 최근 메시지를 읽어 아직 답하지 않은 멘션만 큐에 넣는다.
         이미 답한 메시지는 내 답글 참조로 가려낸다.
         """
-        from datetime import datetime, timezone
 
         queued = 0
         for guild_id in guild_ids:
