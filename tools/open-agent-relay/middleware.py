@@ -46,6 +46,17 @@ JUNIE_READ_ONLY_TOOLS = ("Read", "Glob", "Grep")
 JUNIE_ALLOWED_TOOLS = frozenset(JUNIE_READ_ONLY_TOOLS + ("Bash",))
 STREAM_KEEPALIVE_SECONDS = 10
 PROJECT_ROOT = Path(__file__).resolve().parent
+
+
+def expand_path(value: str) -> str:
+    expanded = re.sub(
+        r"%([A-Za-z_][A-Za-z0-9_]*)%",
+        lambda m: os.environ.get(m.group(1), m.group(0)),
+        value,
+    )
+    return os.path.expandvars(os.path.expanduser(expanded))
+
+
 JUNIE_BOILERPLATE_REPORT_PATTERN = re.compile(
     r"(?:\r?\n)+### Changes[ \t]*\r?\n(?P<changes>[\s\S]*?)"
     r"(?:\r?\n)+### Verification[ \t]*\r?\n(?P<verification>[\s\S]*)\Z",
@@ -228,7 +239,7 @@ def _make_config(raw, generated_token, config_path=""):
             raise ValueError("A model route needs an adapter name.")
         if not isinstance(working_directory, str) or not working_directory:
             raise ValueError("A model route needs a working directory.")
-        working_path = Path(os.path.expandvars(working_directory))
+        working_path = Path(expand_path(working_directory))
         if not working_path.is_absolute():
             working_path = PROJECT_ROOT / working_path
         if not working_path.is_dir():
@@ -289,11 +300,11 @@ def _make_config(raw, generated_token, config_path=""):
                 raise ValueError("The cli adapter prompt_mode must be 'arg', 'file', or 'stdin'.")
             if output_format not in {"text", "json_lines_text"}:
                 raise ValueError("The cli adapter output_format must be 'text' or 'json_lines_text'.")
-            command = tuple(command_raw)
+            command = tuple(expand_path(part) for part in command_raw)
             acp_raw = route_raw.get("acp_command")
             if acp_raw is not None and (not isinstance(acp_raw, list) or not acp_raw or any(not isinstance(x, str) or not x for x in acp_raw)):
                 raise ValueError("acp_command must be a non-empty list of strings.")
-            acp_command = tuple(acp_raw or ())
+            acp_command = tuple(expand_path(part) for part in (acp_raw or ()))
         else:
             if command_raw is not None or "prompt_mode" in route_raw or "output_format" in route_raw:
                 raise ValueError("Only the cli adapter may configure command, prompt_mode, or output_format.")
@@ -676,7 +687,7 @@ class JunieAdapter:
         except UnicodeDecodeError:
             encoding = locale.getpreferredencoding(False)
             if encoding.lower().replace("-", "") in {"utf8", "utf8sig"}:
-                raise
+                return output.decode("cp949")
             return output.decode(encoding)
 
     @staticmethod
