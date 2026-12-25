@@ -73,6 +73,18 @@
       ],
       "cwd": "../.."
     },
+    "test-discord": {
+      "description": "Discord 브리지 단위 테스트 실행 (읽기 전용)",
+      "cmd": [
+        "python",
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "tools/open-agent-relay/discord/tests"
+      ],
+      "cwd": "../.."
+    },
     "hermes-version": {
       "description": "Hermes CLI 버전 및 ACP 명령 확인",
       "cmd": [
