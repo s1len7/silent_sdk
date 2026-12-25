@@ -1,6 +1,7 @@
 ﻿# Aside AI 브라우저 설치 (desktop 전용).
 # 공식 다운로드 API에서 설치 파일을 받아 코드 서명을 확인한 뒤 설치한다.
 # CLI도 함께 설치하고 Aside 개선 돕기(analytics)는 끈다. 계정 가입·로그인은 하지 않는다.
+# silent_sdk 저장소를 Aside Project 작업 공간으로 등록한다(Aside 종료 상태에서만).
 #   -CheckOnly : 설치하지 않고 설치 상태만 보고한다
 param([switch]$CheckOnly)
 
@@ -109,6 +110,61 @@ else:
     Write-SetupLog "search engine: DuckDuckGo $result"
 }
 
+
+function Add-AsideProjectWorkspace {
+    # silent_sdk 저장소를 Aside Project 작업 공간으로 등록해, Aside 작업이
+    # 저장소를 읽을 때 허용 경로 밖이라는 권한 오류로 막히지 않게 한다.
+    # Aside 공식 CLI·API에는 Project 생성이나 허용 폴더 추가가 없어
+    # state.db의 projects 표에 직접 넣는다. CLI 호출이 Aside를 다시 띄우므로
+    # 이 등록은 analytics 끄기보다 먼저 실행한다. Aside가 켜져 있으면 DB가
+    # 사용 중이라 건너뛰고 다음 실행에서 다시 시도한다.
+    if (Get-Process -Name 'Aside' -ErrorAction SilentlyContinue) {
+        Write-SetupLog 'project workspace: Aside is running, silent_sdk registration skipped'
+        return
+    }
+    $stateDb = Join-Path $env:USERPROFILE '.aside\u\0\state.db'
+    if (-not (Test-Path -LiteralPath $stateDb)) {
+        Write-SetupLog 'project workspace: no state.db yet (first run pending), skipped'
+        return
+    }
+    $workspace = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..\..\..')).Path
+    $python = Get-ChildItem -Path (Join-Path $env:LOCALAPPDATA 'Programs\Python') -Directory -Filter 'Python3*' -ErrorAction SilentlyContinue |
+        Sort-Object Name -Descending |
+        ForEach-Object { Join-Path $_.FullName 'python.exe' } |
+        Where-Object { Test-Path -LiteralPath $_ } |
+        Select-Object -First 1
+    if (-not $python) {
+        Write-SetupLog 'project workspace: python not found, silent_sdk registration skipped'
+        return
+    }
+    $script = Join-Path $env:TEMP 'aside-project-workspace.py'
+    @'
+import sqlite3
+import sys
+import uuid
+
+path, workspace = sys.argv[1], sys.argv[2]
+conn = sqlite3.connect(path)
+found = conn.execute(
+    "select count(*) from projects where workspace_path = ? and archived_at is null",
+    (workspace,),
+).fetchone()[0]
+if found:
+    print('already')
+else:
+    conn.execute(
+        "insert into projects (id, name, workspace_path) values (?, ?, ?)",
+        (str(uuid.uuid4()), 'silent_sdk', workspace),
+    )
+    conn.commit()
+    print('added')
+'@ | Set-Content -LiteralPath $script -Encoding utf8
+    $result = & $python $script $stateDb $workspace
+    Remove-Item -LiteralPath $script -Force -ErrorAction SilentlyContinue
+    if ($LASTEXITCODE -ne 0) { throw "Aside project workspace registration failed: exit code $LASTEXITCODE" }
+    Write-SetupLog "project workspace: silent_sdk $result"
+}
+
 $asideExe = Get-AsideExe
 $asideCli = Get-AsideCli
 if ($asideExe) {
@@ -147,8 +203,9 @@ if (-not $asideCli) {
 }
 
 if ($asideExe) {
-    Disable-AsideAnalytic -Cli $asideCli
     Add-DuckDuckGoSearchEngine
+    Add-AsideProjectWorkspace
+    Disable-AsideAnalytic -Cli $asideCli
     & $asideCli skills install
     Write-SetupLog 'Aside is already installed, skipped'
     Set-Variable -Name SetupStepSkipped -Value $true -Scope Global
@@ -204,7 +261,8 @@ if (-not $asideExe) {
 }
 $version = (Get-Item -LiteralPath $asideExe).VersionInfo.FileVersion
 Write-SetupLog "Aside installed: $asideExe (version $version)"
-Disable-AsideAnalytic -Cli $asideCli
 Add-DuckDuckGoSearchEngine
+Add-AsideProjectWorkspace
+Disable-AsideAnalytic -Cli $asideCli
 & $asideCli skills install
 Write-SetupLog 'next step (user): start Aside and sign in'
