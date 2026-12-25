@@ -30,8 +30,8 @@ DEFAULTS = {
     "relay_url": "http://localhost:14674",
     "model": "duckchat",
     "agent_name": "duckchat",
-    "mcp_exe": r"%USERPROFILE%\.reason\bin\reason-network.exe",
-    "working_directory": r"%USERPROFILE%\silent_sdk",
+    "mcp_exe": "~/.reason/bin/reason-network.exe",
+    "working_directory": "~/silent_sdk",
     "wait_secs": 25,
     "relay_timeout_seconds": 600,
 }
