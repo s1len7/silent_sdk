@@ -262,7 +262,7 @@ mindmap
 timeline
     title 주요 전환 이력
     2026-12-21 : Slack 에이전트 팀 구성
-    2026-12-23 : 공동팀장 체제 · slack-relay 통합
+    2026-12-23 : slack-relay 통합 · 다중 봇 전환
     2026-12-24 : AgentPeerChat · peerchat-relay 연동
     2026-12-25 : Discord #일반 실연동 · 문서 리팩토링
 ```
