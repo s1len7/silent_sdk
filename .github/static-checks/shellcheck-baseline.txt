@@ -3,6 +3,10 @@ devices/_shared/run_modules.sh|SC2034|run_failed appears unused. Verify use (or 
 devices/_shared/run_modules.sh|SC2034|run_skipped appears unused. Verify use (or export if used externally).
 devices/_shared/run_modules.sh|SC2154|log_dir is referenced but not assigned.
 devices/b150m-am2/vm/ubuntu-docker/scripts/setup_metabase.sh|SC2337|In pipefail mode, the exit code of grep -q/-m/-L is subject to a race. Use a non-pipe input like '< <(cmd)' or '<<<' instead.
+devices/ds218plus/projects/wallpad-ezville/upstream/wallpad/run.sh|SC2010|Don't use ls | grep. Use a glob or a for loop with a condition to allow non-alphanumeric filenames.
+devices/ds218plus/projects/wallpad-ezville/upstream/wallpad/run.sh|SC2027|The surrounding quotes actually unquote this. Remove or escape them.
+devices/ds218plus/projects/wallpad-ezville/upstream/wallpad/run.sh|SC2027|The surrounding quotes actually unquote this. Remove or escape them.
+devices/ds218plus/projects/wallpad-ezville/upstream/wallpad/run.sh|SC2034|LS_RESULT appears unused. Verify use (or export if used externally).
 devices/generic-ubuntu/scripts/setup_korean_input.sh|SC2337|In pipefail mode, the exit code of grep -q/-m/-L is subject to a race. Use a non-pipe input like '< <(cmd)' or '<<<' instead.
 devices/generic-ubuntu/scripts/setup_korean_input.sh|SC2337|In pipefail mode, the exit code of grep -q/-m/-L is subject to a race. Use a non-pipe input like '< <(cmd)' or '<<<' instead.
 devices/generic-ubuntu/setup.sh|SC2046|Quote this to prevent word splitting.
