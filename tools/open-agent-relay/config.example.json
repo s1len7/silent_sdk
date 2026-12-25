@@ -123,7 +123,7 @@
         "-ExecutionPolicy",
         "Bypass",
         "-File",
-        "C:\\Users\\<user>\\silent_sdk\\tools\\claude-switch\\claude-free.ps1",
+        "C:\\Users\\<user>\\silent_sdk\\tools\\claude-switch\\claude-freellmapi.ps1",
         "{prompt}"
       ],
       "prompt_mode": "arg",

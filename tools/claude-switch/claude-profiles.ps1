@@ -6,7 +6,7 @@
     Dot-source this script from your PowerShell $PROFILE:
         . "C:\path\to\silent_sdk\tools\claude-switch\claude-profiles.ps1"
     Then run:
-        claude-free [args...]
+        claude-freellmapi [args...]
         claude-codyssey [args...]
         claude-default [args...]  (settings.json env 게이트웨이 키 제거 후 원본 실행)
     Only process-level environment variables are changed per invocation so both
@@ -60,7 +60,7 @@ function Resolve-FreeLlmConfig {
     }
 }
 
-function Set-ClaudeFreeSetting {
+function Set-ClaudeFreellmapiSetting {
     [CmdletBinding(SupportsShouldProcess)]
     param(
         [string]$SettingsPath
@@ -85,7 +85,7 @@ function Set-ClaudeFreeSetting {
         $backupPath = "$SettingsPath.bak-$(Get-Date -Format 'yyyyMMdd-HHmmss')"
         Copy-Item -LiteralPath $SettingsPath -Destination $backupPath
         $settings = Get-Content -LiteralPath $SettingsPath -Raw -Encoding UTF8 | ConvertFrom-Json
-        Write-ClaudeSwitchLog -Module "claude-free" -Msg "backup: $backupPath"
+        Write-ClaudeSwitchLog -Module "claude-freellmapi" -Msg "backup: $backupPath"
     }
     else {
         $settings = [PSCustomObject]@{}
@@ -109,10 +109,10 @@ function Set-ClaudeFreeSetting {
     $json = $settings | ConvertTo-Json -Depth 20
     [System.IO.File]::WriteAllText($SettingsPath, $json, (New-Object System.Text.UTF8Encoding($false)))
 
-    Write-ClaudeSwitchLog -Module "claude-free" -Msg "settings updated: $SettingsPath"
-    Write-ClaudeSwitchLog -Module "claude-free" -Msg "ANTHROPIC_BASE_URL = $($cfg.BaseUrl)"
-    Write-ClaudeSwitchLog -Module "claude-free" -Msg "ANTHROPIC_AUTH_TOKEN = (set from env/bw/.env, length=$($cfg.Token.Length))"
-    Write-ClaudeSwitchLog -Module "claude-free" -Msg "CLAUDE_CODE_AUTO_MODE_SERVER = 0 (removed ANTHROPIC_API_KEY/MODEL overrides)"
+    Write-ClaudeSwitchLog -Module "claude-freellmapi" -Msg "settings updated: $SettingsPath"
+    Write-ClaudeSwitchLog -Module "claude-freellmapi" -Msg "ANTHROPIC_BASE_URL = $($cfg.BaseUrl)"
+    Write-ClaudeSwitchLog -Module "claude-freellmapi" -Msg "ANTHROPIC_AUTH_TOKEN = (set from env/bw/.env, length=$($cfg.Token.Length))"
+    Write-ClaudeSwitchLog -Module "claude-freellmapi" -Msg "CLAUDE_CODE_AUTO_MODE_SERVER = 0 (removed ANTHROPIC_API_KEY/MODEL overrides)"
 }
 
 function Resolve-CodysseyConfig {
@@ -246,7 +246,7 @@ function Invoke-ClaudeProfile {
             $env:ANTHROPIC_BASE_URL = $cfg.BaseUrl
             $env:ANTHROPIC_AUTH_TOKEN = $cfg.Token
             $env:CLAUDE_CODE_AUTO_MODE_SERVER = "0"
-            Write-ClaudeSwitchLog -Module "claude-free" -Msg "-> $env:ANTHROPIC_BASE_URL"
+            Write-ClaudeSwitchLog -Module "claude-freellmapi" -Msg "-> $env:ANTHROPIC_BASE_URL"
         }
         else {
             $cfg = Resolve-CodysseyConfig -RepoRoot $repoRoot
@@ -365,7 +365,7 @@ function Invoke-ClaudeDefault {
     }
 }
 
-function Invoke-ClaudeFree {
+function Invoke-ClaudeFreellmapi {
     [CmdletBinding()]
     param([Parameter(ValueFromRemainingArguments = $true)][string[]]$ClaudeArgs)
     Invoke-ClaudeProfile -ProfileName "free" -ClaudeArgs $ClaudeArgs
@@ -377,6 +377,6 @@ function Invoke-ClaudeCodyssey {
     Invoke-ClaudeProfile -ProfileName "codyssey" -ClaudeArgs $ClaudeArgs
 }
 
-Set-Alias -Name claude-free -Value Invoke-ClaudeFree
+Set-Alias -Name claude-freellmapi -Value Invoke-ClaudeFreellmapi
 Set-Alias -Name claude-codyssey -Value Invoke-ClaudeCodyssey
 Set-Alias -Name claude-default -Value Invoke-ClaudeDefault

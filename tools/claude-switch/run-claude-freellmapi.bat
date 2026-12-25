@@ -1,6 +1,6 @@
 @echo off
 chcp 65001 >nul
 title Claude Code (FreeLLMAPI)
-powershell -NoProfile -ExecutionPolicy Bypass -Command ". '%~dp0claude-profiles.ps1'; Invoke-ClaudeFree"
+powershell -NoProfile -ExecutionPolicy Bypass -Command ". '%~dp0claude-profiles.ps1'; Invoke-ClaudeFreellmapi"
 echo.
 pause
