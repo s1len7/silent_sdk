@@ -28,6 +28,7 @@ flowchart LR
 | 도구 | 설명 |
 | --- | --- |
 | [pickle-remote-bridge](pickle-remote-bridge/README.md) | 허용된 액션만 HTTPS로 원격 실행하는 경량 브리지 서버 |
+| [control-pickle-ui](control-pickle-ui/README.md) | 피클 Windows 앱을 UI 자동화로 읽고 메시지를 보내는 MCP 서버 |
 | [bw-session](bw-session/README.md) | Bitwarden CLI 볼트 세션 유지 및 공용 비밀 조회 |
 | [ddns](ddns/README.md) | DDNS 기록 관리 스크립트 |
 | [ssh-key-backup](ssh-key-backup/README.md) | SSH 개인키 Vaultwarden 백업 |
