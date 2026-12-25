@@ -55,9 +55,9 @@ Write-LogConsole 'discord' "stopped_count=$stopped"
 
 $runScript = Join-Path $discordDir 'run.ps1'
 $logPath = Join-Path $discordDir 'bridge.log'
-$started = Start-Process -FilePath 'powershell.exe' -ArgumentList @(
-    '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $runScript, '-LogPath', $logPath
-) -WorkingDirectory $discordDir -WindowStyle Hidden -PassThru
+$started = Start-Process -FilePath 'conhost.exe' -ArgumentList @(
+    '--headless', 'powershell.exe', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $runScript, '-LogPath', $logPath
+) -WorkingDirectory $discordDir -PassThru
 Start-Sleep -Seconds 2
 $alive = -not $started.HasExited
 Write-LogConsole 'discord' "started pid=$($started.Id) alive=$alive"
