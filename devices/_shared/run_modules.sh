@@ -70,6 +70,14 @@ run_modules() {
         local joined; joined=$(IFS=,; echo "${failed_names[*]}")
         bash "$shared_dir/send_setup_log.sh" --log-dir "$log_dir" \
             --device "$(basename "$device_dir")" --failed "$joined" || true
+    elif [[ -t 0 ]]; then
+        # No failures: ask before sending the log bundle (default no).
+        local answer=""
+        read -r -p "Send the setup log? (y/N) " answer || answer=""
+        if [[ "$answer" == [yY]* ]]; then
+            bash "$shared_dir/send_setup_log.sh" --log-dir "$log_dir" \
+                --device "$(basename "$device_dir")" --failed "" || true
+        fi
     fi
 
     # 진입점이 재부팅 판단 등에 읽는 값이라 여기서 쓰지 않는다.

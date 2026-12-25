@@ -367,6 +367,12 @@ if ($failedCount -gt 0) {
     # See docs/architecture/setup-log-reporting.md
     $failedSteps = @($results | Where-Object Result -eq 'FAIL' | ForEach-Object { $_.Step }) -join ','
     & "$d\send-setup-log.ps1" -LogDir $logDir -FailedSteps $failedSteps
+} elseif ([Environment]::UserInteractive -and -not [Console]::IsInputRedirected) {
+    # No failures: ask before sending the log bundle (default no).
+    $answer = Read-Host 'Send the setup log? (y/N)'
+    if ($answer -match '^[yY]') {
+        & "$d\send-setup-log.ps1" -LogDir $logDir -FailedSteps ''
+    }
 }
 $exitCode = if ($failedCount) { 1 } else { 0 }
 # Under irm | iex, exit would close the window, so pause with Read-Host when

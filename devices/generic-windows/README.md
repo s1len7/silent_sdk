@@ -8,7 +8,7 @@
 
 - Setup: [setup.ps1](setup.ps1) (전체 모듈 실행)
 - 다시 실행 시: 이미 설정된 모듈은 건너뛰고, 실패/누락된 부분만 진행
-- 로그: `logs/generic-windows-<yyyyMMdd-HHmmss>/` (`setup.log`, `*-install.log`). 실패한 단계가 있으면 로그 묶음(setup.log와 설치 로그, 비밀값 가리기 후 암호화)을 NAS 수신 전용 HTTPS 엔드포인트로 자동 전송해 디버깅에 씀 ([scripts/send-setup-log.ps1](scripts/send-setup-log.ps1)). 전송이 안 되면 사용자 폴더 대기열(최대 10건, 7일)에 남고 다음 실행 때 재전송하며, 로그인 시 재전송 예약 작업은 기본으로 만들지 않고 `send-setup-log.ps1 -EnableLogonRetryTask` 선택 옵션으로만 켤 수 있으며, NAS 접수 응답을 확인한 뒤에만 대기열에서 지움. 화면에 표시되는 접수 코드를 알려 주면 해당 로그를 골라 읽을 수 있음 (쓰기 전용 토큰이라 보낸 로그를 읽을 수는 없음)
+- 로그: `logs/generic-windows-<yyyyMMdd-HHmmss>/` (`setup.log`, `*-install.log`). 실패한 단계가 있으면 자동으로, 없으면 전송할지 물어보고 동의하면 로그 묶음(setup.log와 설치 로그, 비밀값 가리기 후 암호화)을 NAS 수신 전용 HTTPS 엔드포인트로 자동 전송해 디버깅에 씀 ([scripts/send-setup-log.ps1](scripts/send-setup-log.ps1)). 전송이 안 되면 사용자 폴더 대기열(최대 10건, 7일)에 남고 다음 실행 때 재전송하며, 로그인 시 재전송 예약 작업은 기본으로 만들지 않고 `send-setup-log.ps1 -EnableLogonRetryTask` 선택 옵션으로만 켤 수 있으며, NAS 접수 응답을 확인한 뒤에만 대기열에서 지움. 화면에 표시되는 접수 코드를 알려 주면 해당 로그를 골라 읽을 수 있음 (쓰기 전용 토큰이라 보낸 로그를 읽을 수는 없음)
 
 lite (기본값, Zed 편집기. Tailscale·RaiDrive·한국어·VS Code 제외):
 
