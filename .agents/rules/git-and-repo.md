@@ -52,6 +52,7 @@
   - 이런 값은 `.env`(git 무시) 또는 Bitwarden(`tools/bw-session/Get-SilentSecret.ps1`)에 두고, 값이 빈 `.env.example`과 사용법을 함께 둘 것
   - 로그 파일, 콘솔 출력, 에러 메시지에 비밀값을 남기지 말 것 (`.env` 값이나 `set`·`env` 전체를 로그로 덤프하지 않기)
 - 커밋 작성자는 `silent <20176737+s1len7@users.noreply.github.com>`을 쓰고, 실제 이메일이 커밋에 들어가지 않게 할 것
+- 커밋 메시지는 영어만 허용할 것 (`silent_sdk` 포함, `.githooks/commit-msg` 검사)
 - 커밋 메시지와 PR에 `Co-Authored-By: Claude` 같은 AI 공동 작성자 줄을 넣지 말 것
 
 ## 6. 오픈소스·라이선스
