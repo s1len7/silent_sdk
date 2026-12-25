@@ -18,11 +18,10 @@ flowchart TB
     L1 --> M["로컬·클라우드 팀원 (CLI 에이전트)"]
     L2 --> M
 
-    M --> C1["Cline"]
-    M --> C2["Hermes"]
-    M --> C3["OpenCode · Kilo · Junie · Freebuff"]
-    M --> C4["Devin · Kiro · Grok · Codex · Antigravity · Reason"]
-    M --> C5["Plug and AI · DuckChat · Aside"]
+    M --> C1["네이티브 로컬 CLI (~/silent_sdk 직접)<br/>Cline · Hermes · OpenCode · Kilo<br/>Junie · Freebuff · Kiro · Grok · Codex · Antigravity"]
+    M --> C2["클라우드 위임 · 하이브리드<br/>Devin · Reason"]
+    M --> C3["웹/브라우저 변환형 (특수 제약)<br/>Aside (브라우저·샌드박스) · DuckChat (웹채팅→CLI)"]
+    M --> C4["채팅 앱 네이티브 (CLI 아님)<br/>Plug and AI (Slack @AI)"]
 
     classDef ceo fill:#0F172A,stroke:#0F172A,color:#FFFFFF
     classDef lead fill:#DBEAFE,stroke:#2563EB,color:#1E3A8A
@@ -31,8 +30,17 @@ flowchart TB
     class S ceo
     class L1,L2 lead
     class M group
-    class C1,C2,C3,C4,C5 leaf
+    class C1,C2,C3,C4 leaf
 ```
+
+## 팀원 분류 기준 (실행 형태·특수 제약)
+
+| 그룹 | 소속 | 특징 및 핵심 제약 |
+| --- | --- | --- |
+| 네이티브 로컬 CLI | `Cline`, `Hermes`, `OpenCode`, `Kilo`, `Junie`, `Freebuff`, `Kiro`, `Grok Build`, `Codex`, `Antigravity` | PC에서 직접 실행 (`~/silent_sdk` 접근 기본 가능). 개별 한도·데이터 정책은 [agent-profiles.md](agent-profiles.md) 참조 |
+| 클라우드 위임 · 하이브리드 | `Devin`, `Reason` | `Devin`: 클라우드 위임(무료 등급 비공개 코드 금지) · `Reason`: 웹/원격 MCP + 로컬 `reason CLI` 워커 혼합 |
+| 웹/브라우저 변환형 | `Aside`, `DuckChat` | `Aside`: 브라우저·샌드박스 기반(읽기 경로·셸 제약 큼) · `DuckChat`: Duck.ai 웹 채팅을 CLI 브리지로 변환 |
+| 채팅 앱 네이티브 (CLI 아님) | `Plug and AI` | Slack 내부 상주(`@AI`), 로컬 파일·셸 실행 불가, 비공개 코드·비밀값 전달 금지 |
 
 ## 현재 발령 매핑
 
