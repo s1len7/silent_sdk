@@ -46,5 +46,6 @@ python tools/control-chat-ui/server.py --cli send --profile muse --text "hello"
 
 ## 주의
 
-- `chat_send`는 창을 앞으로 가져오고 클립보드를 덮는다. 사용자가 `desktop`을 쓰는 중에는 호출하지 않는다.
+- 현재 기본 동작은 창을 앞으로 가져와 포커스하고 클립보드를 덮는 방식이다 (`ShowWindow(hWnd, 9)` + `SetForegroundWindow` + `SendKeys`). 사용자가 `desktop`을 쓰는 중에는 `chat_send`를 호출하지 않는다.
+- **향후 비포커스 대안(참고)**: 최소화 해제는 `ShowWindow(hWnd, 4)`(`SW_SHOWNOACTIVATE`)로 포커스 없이 시도할 수 있고, 전송도 대상 앱이 UIA `ValuePattern.SetValue`·`InvokePattern.Invoke`를 지원하면 포커스·클립보드 없이 처리할 수 있다 (앱별 지원 여부는 `inspect` 실측 필요).
 - 앱 업데이트로 UIA 구조가 바뀔 수 있으므로, 전송 실패 시 `inspect`로 실제 컨트롤을 확인한 뒤 해당 `profiles/<이름>.json`만 수정한다.
