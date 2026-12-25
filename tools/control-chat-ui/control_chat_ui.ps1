@@ -34,12 +34,28 @@ Add-Type -AssemblyName UIAutomationTypes
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type @"
 using System;
+using System.Collections.Generic;
 using System.Runtime.InteropServices;
 public class ChatUiWin32 {
+  public delegate bool EnumChildProc(IntPtr hWnd, IntPtr lParam);
   [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);
   [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
   [DllImport("user32.dll")] public static extern bool SetCursorPos(int X, int Y);
   [DllImport("user32.dll")] public static extern void mouse_event(uint dwFlags, uint dx, uint dy, uint dwData, UIntPtr dwExtraInfo);
+  [DllImport("user32.dll")] public static extern bool EnumChildWindows(IntPtr hWndParent, EnumChildProc lpEnumFunc, IntPtr lParam);
+  [DllImport("user32.dll", CharSet = CharSet.Auto)] public static extern int GetClassName(IntPtr hWnd, System.Text.StringBuilder lpClassName, int nMaxCount);
+  [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint lpdwProcessId);
+  [DllImport("user32.dll")] public static extern IntPtr SendMessageTimeout(IntPtr hWnd, uint Msg, IntPtr wParam, IntPtr lParam, uint fuFlags, uint uTimeout, out IntPtr lpdwResult);
+  public static List<IntPtr> GetChildHwnds(IntPtr parent) {
+    var list = new List<IntPtr>();
+    EnumChildWindows(parent, (h, l) => { list.Add(h); return true; }, IntPtr.Zero);
+    return list;
+  }
+  public static string GetClass(IntPtr hWnd) {
+    var sb = new System.Text.StringBuilder(256);
+    GetClassName(hWnd, sb, sb.Capacity);
+    return sb.ToString();
+  }
 }
 "@
 
@@ -89,9 +105,46 @@ function Find-AppWindow($prof) {
     return @{ pkg = $pkg; proc = $proc; win = $win }
 }
 
-function Get-ElementList($win) {
-    return $win.FindAll([System.Windows.Automation.TreeScope]::Descendants,
-        [System.Windows.Automation.Condition]::TrueCondition)
+function Get-ElementList($win, $rootHwnd = [IntPtr]::Zero) {
+    $seen = New-Object 'System.Collections.Generic.HashSet[string]'
+    $out = New-Object 'System.Collections.Generic.List[System.Windows.Automation.AutomationElement]'
+    $script:lastChildInfo = @()
+
+    function Add-Tree($container) {
+        if (-not $container) { return }
+        try {
+            $all = $container.FindAll([System.Windows.Automation.TreeScope]::Descendants,
+                [System.Windows.Automation.Condition]::TrueCondition)
+            foreach ($el in $all) {
+                $rid = try { ($el.GetRuntimeId() -join '.') } catch { "" }
+                if ($rid -and -not $seen.Add($rid)) { continue }
+                $out.Add($el)
+            }
+        } catch {}
+    }
+
+    Add-Tree $win
+
+    # WebView2 / Chromium apps host DOM inside child HWNDs owned by msedgewebview2.exe
+    if ($rootHwnd -ne [IntPtr]::Zero) {
+        $children = [ChatUiWin32]::GetChildHwnds($rootHwnd)
+        foreach ($ch in $children) {
+            $cls = [ChatUiWin32]::GetClass($ch)
+            [uint32]$cpid = 0
+            [ChatUiWin32]::GetWindowThreadProcessId($ch, [ref]$cpid) | Out-Null
+            if ($cls -match 'Chrome_RenderWidgetHostHWND|Chrome_WidgetWin|WebView') {
+                $script:lastChildInfo += "$cls(pid=$cpid)"
+                # Nudge Chromium accessibility tree if dormant (WM_GETOBJECT = 0x003D)
+                $resPtr = [IntPtr]::Zero
+                [ChatUiWin32]::SendMessageTimeout($ch, 0x003D, [IntPtr]::Zero, [IntPtr](-4), 2, 1000, [ref]$resPtr) | Out-Null
+                try {
+                    $childEl = [System.Windows.Automation.AutomationElement]::FromHandle($ch)
+                    Add-Tree $childEl
+                } catch {}
+            }
+        }
+    }
+    return $out
 }
 
 function Test-QuotaLimited($elements, $prof) {
@@ -192,7 +245,7 @@ try {
 
     $proc = $ctx.proc
     $win = $ctx.win
-    $elements = Get-ElementList $win
+    $elements = Get-ElementList $win $proc.MainWindowHandle
     $quota = Test-QuotaLimited $elements $profileData
     $inputEl = Find-InputElement $elements $profileData
     $sendBtn = Find-SendButton $elements $profileData $inputEl
@@ -202,6 +255,7 @@ try {
     $result.pid = $proc.Id
     $result.window_title = $proc.MainWindowTitle
     $result.element_count = $elements.Count
+    $result.child_windows = @($script:lastChildInfo)
     $result.quota_limited = $quota
     $result.has_input = ($null -ne $inputEl)
     $result.has_send_button = ($null -ne $sendBtn)
@@ -264,7 +318,7 @@ try {
         Set-Clipboard -Value $req.text
         [System.Windows.Forms.SendKeys]::SendWait("^v")
         Start-Sleep -Milliseconds 600
-        $elements = Get-ElementList $win
+        $elements = Get-ElementList $win $proc.MainWindowHandle
         $sendBtn = Find-SendButton $elements $profileData $inputEl
         if ($sendBtn -and $sendBtn.Current.IsEnabled) {
             Invoke-ElementClick $sendBtn
@@ -279,7 +333,7 @@ try {
         }
         $waitSec = if ($profileData.send_wait_seconds) { [int]$profileData.send_wait_seconds } else { 3 }
         Start-Sleep -Seconds $waitSec
-        $elements = Get-ElementList $win
+        $elements = Get-ElementList $win $proc.MainWindowHandle
         $prefix = $req.text.Trim().Substring(0, [Math]::Min(30, $req.text.Trim().Length))
         $found = $false
         foreach ($row in (Get-TextRows $elements $profileData)) {
