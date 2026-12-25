@@ -1,0 +1,63 @@
+# Patch poll delivery fields in config.json (without printing secrets) and restart the Discord bridge.
+$ErrorActionPreference = 'Stop'
+$discordDir = $PSScriptRoot
+$repoRoot = (Resolve-Path (Join-Path $discordDir '..\..\..')).Path
+. (Join-Path $repoRoot 'tools\silent-log\silent-log.ps1')
+
+$cfgPath = Join-Path $discordDir 'config.json'
+if (Test-Path -LiteralPath $cfgPath) {
+    $raw = Get-Content -LiteralPath $cfgPath -Raw -Encoding UTF8 | ConvertFrom-Json
+    $changed = $false
+    foreach ($name in @('pickle', 'muse')) {
+        $prop = $raw.profiles.PSObject.Properties[$name]
+        if ($null -ne $prop) {
+            $p = $prop.Value
+            if ($p.delivery -ne 'poll') {
+                $p | Add-Member -NotePropertyName 'delivery' -NotePropertyValue 'poll' -Force
+                $changed = $true
+            }
+            if ($p.poll_grace_seconds -ne 600) {
+                $p | Add-Member -NotePropertyName 'poll_grace_seconds' -NotePropertyValue 600 -Force
+                $changed = $true
+            }
+        }
+    }
+    $pickleProp = $raw.profiles.PSObject.Properties['pickle']
+    if ($null -ne $pickleProp -and [string]::IsNullOrWhiteSpace([string]$pickleProp.Value.application_id)) {
+        $pickleProp.Value | Add-Member -NotePropertyName 'application_id' -NotePropertyValue '1585735255921397812' -Force
+        $changed = $true
+    }
+    if ($changed) {
+        $json = $raw | ConvertTo-Json -Depth 10
+        [System.IO.File]::WriteAllText($cfgPath, $json + "`n", (New-Object System.Text.UTF8Encoding($false)))
+        Write-LogConsole 'discord' 'config.json updated: pickle/muse set to delivery=poll poll_grace_seconds=600'
+    } else {
+        Write-LogConsole 'discord' 'config.json already has delivery=poll poll_grace_seconds=600'
+    }
+} else {
+    Write-LogConsole 'discord' 'config.json not found; skipping config patch'
+}
+
+$procs = Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object {
+    $_.CommandLine -and ($_.CommandLine -match 'open-agent-relay[\\/]+discord[\\/]+bridge\.py')
+}
+$stopped = 0
+foreach ($proc in $procs) {
+    try {
+        Stop-Process -Id $proc.ProcessId -Force -ErrorAction Stop
+        $stopped++
+        Write-LogConsole 'discord' "stopped bridge pid=$($proc.ProcessId)"
+    } catch {
+        Write-LogConsole 'discord' "could not stop pid=$($proc.ProcessId): $($_.Exception.Message)"
+    }
+}
+Write-LogConsole 'discord' "stopped_count=$stopped"
+
+$runScript = Join-Path $discordDir 'run.ps1'
+$logPath = Join-Path $discordDir 'bridge.log'
+$started = Start-Process -FilePath 'powershell.exe' -ArgumentList @(
+    '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $runScript, '-LogPath', $logPath
+) -WorkingDirectory $discordDir -WindowStyle Hidden -PassThru
+Start-Sleep -Seconds 2
+$alive = -not $started.HasExited
+Write-LogConsole 'discord' "started pid=$($started.Id) alive=$alive"
