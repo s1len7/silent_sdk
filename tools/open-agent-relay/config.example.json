@@ -193,6 +193,21 @@
       ],
       "prompt_mode": "arg",
       "output_format": "text"
+    },
+    "reason": {
+      "adapter": "cli",
+      "working_directory": "%USERPROFILE%\\silent_sdk",
+      "enabled": true,
+      "command": [
+        "%LOCALAPPDATA%\\Reason\\bin\\reason.exe",
+        "network",
+        "hyeong-il/claude4reason",
+        "{prompt}",
+        "--timeout",
+        "300"
+      ],
+      "prompt_mode": "arg",
+      "output_format": "text"
     }
   }
 }

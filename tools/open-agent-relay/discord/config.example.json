@@ -108,6 +108,11 @@
       "application_id": "1585756258915328032",
       "delivery": "poll",
       "poll_grace_seconds": 600
+    },
+    "reason": {
+      "token_env": "DISCORD_REASON_TOKEN",
+      "default_model": "reason",
+      "application_id": "1585840904885895289"
     }
   },
   "catchup_hours": 24,
@@ -118,5 +123,9 @@
   "contextual_judge_criteria": "",
   "relay_queue_max_wait_seconds": 600,
   "relay_queue_poll_seconds": 5,
-  "relay_timeout_seconds": 600
+  "relay_timeout_seconds": 600,
+  "offline_wait_profiles": [
+    "muse",
+    "pickle"
+  ]
 }

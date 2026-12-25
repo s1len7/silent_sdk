@@ -13,6 +13,7 @@ import shutil
 import socket
 import signal
 import subprocess
+import sys
 import tempfile
 import threading
 import time
@@ -45,10 +46,6 @@ JUNIE_READ_ONLY_TOOLS = ("Read", "Glob", "Grep")
 JUNIE_ALLOWED_TOOLS = frozenset(JUNIE_READ_ONLY_TOOLS + ("Bash",))
 STREAM_KEEPALIVE_SECONDS = 10
 PROJECT_ROOT = Path(__file__).resolve().parent
-
-
-def expand_path(value: str) -> str:
-    return os.path.expandvars(os.path.expanduser(value))
 JUNIE_BOILERPLATE_REPORT_PATTERN = re.compile(
     r"(?:\r?\n)+### Changes[ \t]*\r?\n(?P<changes>[\s\S]*?)"
     r"(?:\r?\n)+### Verification[ \t]*\r?\n(?P<verification>[\s\S]*)\Z",
@@ -184,7 +181,12 @@ class UsageLogger:
                 with self.path.open("a", encoding="utf-8", newline="\n") as log_file:
                     log_file.write(line)
         except OSError:
-            silent_log.log("error", "usage log write failed")
+            _console_print("Usage log write failed.", sys.stderr)
+
+
+def _console_print(message, stream):
+    if stream is not None:
+        print(message, file=stream)
 
 
 def _project_path(value, description):
@@ -226,7 +228,7 @@ def _make_config(raw, generated_token, config_path=""):
             raise ValueError("A model route needs an adapter name.")
         if not isinstance(working_directory, str) or not working_directory:
             raise ValueError("A model route needs a working directory.")
-        working_path = Path(expand_path(working_directory))
+        working_path = Path(os.path.expandvars(working_directory))
         if not working_path.is_absolute():
             working_path = PROJECT_ROOT / working_path
         if not working_path.is_dir():
@@ -287,11 +289,11 @@ def _make_config(raw, generated_token, config_path=""):
                 raise ValueError("The cli adapter prompt_mode must be 'arg', 'file', or 'stdin'.")
             if output_format not in {"text", "json_lines_text"}:
                 raise ValueError("The cli adapter output_format must be 'text' or 'json_lines_text'.")
-            command = tuple(expand_path(part) for part in command_raw)
+            command = tuple(command_raw)
             acp_raw = route_raw.get("acp_command")
             if acp_raw is not None and (not isinstance(acp_raw, list) or not acp_raw or any(not isinstance(x, str) or not x for x in acp_raw)):
                 raise ValueError("acp_command must be a non-empty list of strings.")
-            acp_command = tuple(expand_path(part) for part in (acp_raw or ()))
+            acp_command = tuple(acp_raw or ())
         else:
             if command_raw is not None or "prompt_mode" in route_raw or "output_format" in route_raw:
                 raise ValueError("Only the cli adapter may configure command, prompt_mode, or output_format.")
@@ -1130,14 +1132,17 @@ class KiloAdapter(FallbackTracker):
                     except TimeoutError:
                         raise
                     except Exception as fallback_error:
-                        silent_log.log("error", f"kilo serve fallback failed, falling back to CLI: {fallback_error}")
+                        print(
+                            f"kilo serve fallback failed, falling back to CLI: {fallback_error}",
+                            file=sys.stderr,
+                        )
                         answer = self._cli_complete(
                             request, timeout_seconds, KILO_DEFAULT_MODEL
                         )
                         self._mark_fallback(request)
                         return answer
                 # serve 경로가 실패하면 원인을 남기고 CLI 실행으로 폴백한다.
-                silent_log.log("warn", f"kilo serve failed, falling back to CLI: {error}")
+                print(f"kilo serve failed, falling back to CLI: {error}", file=sys.stderr)
         try:
             return self._cli_complete(request, timeout_seconds)
         except RuntimeError as error:
@@ -1170,7 +1175,10 @@ class KiloAdapter(FallbackTracker):
                     if yielded:
                         raise  # 일부를 보낸 뒤 폴백하면 답이 중복된다.
                     if is_fallback:
-                        silent_log.log("error", f"kilo serve fallback failed, falling back to CLI: {error}")
+                        print(
+                            f"kilo serve fallback failed, falling back to CLI: {error}",
+                            file=sys.stderr,
+                        )
                         chunks = self._cli_stream_chunks(
                             request, timeout_seconds, KILO_DEFAULT_MODEL
                         )
@@ -1178,7 +1186,10 @@ class KiloAdapter(FallbackTracker):
                         yield from chunks
                         return
                     if not (can_fallback and _is_model_missing_error(error)):
-                        silent_log.log("warn", f"kilo serve failed, falling back to CLI: {error}")
+                        print(
+                            f"kilo serve failed, falling back to CLI: {error}",
+                            file=sys.stderr,
+                        )
                         break
                     # 모델 없음이면 다음 시도에서 기본 무료 모델로 재시도한다.
         try:
@@ -1310,7 +1321,7 @@ class FreebuffAdapter(FallbackTracker):
             try:
                 self._bind(request.route, chat_id, timeout_seconds)
             except (urllib.error.URLError, OSError) as error:
-                silent_log.log("error", f"freebuff bridge unreachable: {error}")
+                print(f"freebuff bridge unreachable: {error}", file=sys.stderr)
                 raise RuntimeError("Freebuff bridge is unreachable.") from error
         try:
             return chat_id, self._post(
@@ -1328,14 +1339,14 @@ class FreebuffAdapter(FallbackTracker):
                 request.route, chat_id, self._body(request, stream, model), timeout_seconds
             )
         except (urllib.error.URLError, OSError) as error:
-            silent_log.log("error", f"freebuff bridge unreachable: {error}")
+            print(f"freebuff bridge unreachable: {error}", file=sys.stderr)
             raise RuntimeError("Freebuff bridge is unreachable.") from error
 
     def _open_with_fallback(self, request, stream, timeout_seconds):
         try:
             return self._open_chat(request, stream, timeout_seconds)
         except RuntimeError as error:
-            if not _is_model_missing_error(error):
+            if not (_is_model_missing_error(error) or "429" in str(error) or "refused" in str(error).lower()):
                 raise
             configured = request.route.model or FREEBUFF_DEFAULT_MODEL
             fallback = self._fallback_model(
@@ -1570,7 +1581,7 @@ class GenericCliAdapter:
         }
         cmd = []
         for part in route.command:
-            rendered = part
+            rendered = os.path.expandvars(part)
             for key, value in substitutions.items():
                 rendered = rendered.replace("{" + key + "}", value)
             cmd.append(rendered)
@@ -1597,7 +1608,7 @@ class GenericCliAdapter:
                 completed = subprocess.run(
                     cmd,
                     input=stdin_data,
-                    cwd=route.working_directory,
+                    cwd=os.path.expandvars(route.working_directory),
                     env=env,
                     capture_output=True,
                     text=True,
@@ -2022,7 +2033,7 @@ def create_server(config, adapters, usage_logger=None, approval_store=None, run_
                         "The configured agent adapter is unavailable.",
                         "adapter_unavailable",
                     )
-                if not Path(route.working_directory).is_dir():
+                if not Path(os.path.expandvars(route.working_directory)).is_dir():
                     raise RequestFailure(
                         503,
                         "working_directory_unavailable",
@@ -2046,7 +2057,7 @@ def create_server(config, adapters, usage_logger=None, approval_store=None, run_
                 if fb_route is None or not fb_route.enabled:
                     continue
                 fb_adapter = adapters.get(fb_route.adapter)
-                if fb_adapter is None or not Path(fb_route.working_directory).is_dir():
+                if fb_adapter is None or not Path(os.path.expandvars(fb_route.working_directory)).is_dir():
                     continue
                 candidates.append((fb_alias, fb_adapter, ChatRequest(fb_alias, request.messages, fb_route)))
 
@@ -2072,7 +2083,7 @@ def create_server(config, adapters, usage_logger=None, approval_store=None, run_
                     continue
 
             if content is None:
-                silent_log.log("error", f"agent request failed: {type(last_error).__name__}")
+                _console_print(f"Agent request failed: {type(last_error).__name__}", sys.stderr)
                 self._fail(
                     RequestFailure(502, "agent_error", "The agent request failed.", "agent_failure"),
                     request.model,
@@ -2193,7 +2204,7 @@ def main():
             usage_logger=UsageLogger(config.usage_log),
         )
     except (OSError, RuntimeError, ValueError) as error:
-        silent_log.log("error", f"configuration error: {error}")
+        _console_print(f"Configuration error: {error}", sys.stderr)
         return 1
 
     config = dataclasses.replace(config, port=server.server_port)
@@ -2201,20 +2212,20 @@ def main():
         save_config(config_path, config)
     except OSError:
         server.server_close()
-        silent_log.log("error", "could not save the local configuration")
+        _console_print("Could not save the local configuration.", sys.stderr)
         return 1
 
     if generated_token:
-        silent_log.log("info", "generated a bearer token and saved it in the local config file")
-    silent_log.log("info", f"listening on {config.host}:{config.port}")
-    silent_log.log(
-        "info",
-        "junie tools allowed: Read, Glob, Grep; the non-interactive terminal tool remains enabled.",
+        _console_print("Generated a bearer token and saved it in the local config file.", sys.stdout)
+    _console_print(f"Listening on {config.host}:{config.port}.", sys.stdout)
+    _console_print(
+        "Junie tools allowed: Read, Glob, Grep; the non-interactive terminal tool remains enabled.",
+        sys.stdout,
     )
     try:
         server.serve_forever()
     except KeyboardInterrupt:
-        silent_log.log("info", "server stopped")
+        _console_print("Server stopped.", sys.stdout)
     finally:
         server.server_close()
     return 0
