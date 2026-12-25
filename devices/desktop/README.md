@@ -13,7 +13,7 @@
 | 3. 네트워크 · VPN · 원격 제어 | Tailscale, TailRemote, Sunshine, Proton VPN |
 | 4. AI 에이전트 · CLI · 공통 규칙 | OpenCode, Kilo, Gemini, Cline, Hermes, Junie, Claude Code, Codex |
 | 5. 스킬 · 플러그인 · MCP · 자동화 | Humanizer, Superpowers, Context7/Playwright MCP, OpenCLI |
-| 6. 서비스 · 대시보드 · 봇 · API · 알림 | Obsidian, Discord, Aside, PhoneBox, Slack Hermes, Vaaya, Happy, Codyssey, 텔레그램 |
+| 6. 서비스 · 대시보드 · 봇 · API · 알림 | Obsidian, Discord, Aside, PhoneBox, Slack Hermes, Vaaya, Happy, Codyssey, OmniRoute, 텔레그램 |
 
 ## 기능
 
@@ -794,7 +794,7 @@ irm https://reasonmachines.com/network/install.ps1 | iex
 </details>
 
 <details>
-<summary><strong>6. 서비스 · 대시보드 · 봇 · API · 알림 (11개 항목)</strong></summary>
+<summary><strong>6. 서비스 · 대시보드 · 봇 · API · 알림 (12개 항목)</strong></summary>
 
 ### Obsidian
 
@@ -900,6 +900,18 @@ irm https://reasonmachines.com/network/install.ps1 | iex
   - 설치 후 수동 작업: 첫 계정 생성, 프로바이더 키 추가, 통합 키 복사, `FREELLMAPI_API_KEY` 설정, `npx freellmapi setup-claude --url http://localhost:3001 --dry-run` 확인 후 적용
 -->
 
+### OmniRoute
+
+- 전체 셋업에서 비활성화됨. provider 연결 결정 전까지 수동 실행 전용
+- Setup: [scripts/setup-omniroute.ps1](scripts/setup-omniroute.ps1) (OmniRoute Docker Compose 실행, `devices/desktop/docker/omniroute`에 저장)
+  - Docker Desktop이 없거나 엔진에 닿지 못하면 건너뜀 (setup-docker 먼저 실행)
+  - 실제 비밀값은 `devices/desktop/docker/omniroute/.env`에 두고 git에 올리지 않음 ([.env.example](docker/omniroute/.env.example) 참고). `STORAGE_ENCRYPTION_KEY`를 바꾸면 기존 볼륨 데이터를 못 읽음
+  - 이미지는 digest로 고정함. 갱신할 때는 `docker-compose.yml`의 digest를 바꾸고 다시 실행
+  - 주소는 `http://127.0.0.1:20128`로 desktop 안에서만 열림. `REQUIRE_API_KEY=true`가 아니면 중단
+  - 다시 실행 시: 컨테이너가 healthy이고 이미지와 포트 바인딩이 같으면 건너뜀. 중지돼 있으면 다시 기동
+  - compose 관리가 아닌 기존 `omniroute` 컨테이너가 있으면 볼륨 데이터를 유지한 채 제거하고 compose로 다시 만듦. 다른 볼륨을 쓰고 있으면 중단
+  - 텔레메트리 opt-out 설정은 컨테이너 환경변수와 문서에서 찾지 못했고 대시보드 설정은 미확인 (2026-12-25)
+  - 설치 후 수동 작업: 대시보드에서 provider 연결 (본계정 OAuth는 약관 위험을 보고 결정)
 ### 텔레그램 알림
 
 - Setup: [scripts/notify-telegram.ps1](scripts/notify-telegram.ps1) (알림 전용 봇으로 메시지 전송, 설치 없이 바로 실행)
@@ -941,3 +953,5 @@ irm https://reasonmachines.com/network/install.ps1 | iex
   - 개인 키가 들어 있으므로 암호화된 위치에만 백업하고, 이 저장소에는 올리지 말 것
 - `devices\desktop\.env` (전체 Setup 기준 `C:\silent_sdk\devices\desktop\.env`): Vaultwarden 서버 주소 `VAULTWARDEN_URL` ([.env.example](.env.example) 참고). API 키와 원격 OpenClaw Gateway 설정은 Vaultwarden 항목으로 관리
   - git에 올라가지 않으므로 직접 백업하고, 위와 같이 암호화된 위치에만 둘 것
+- `devices\desktop\docker\omniroute\.env`: OmniRoute 비밀값과 발급한 API 키. `STORAGE_ENCRYPTION_KEY`가 볼륨 데이터와 묶여 있어 볼륨 백업과 함께 보관할 것
+  - git에 올라가지 않으므로 직접 백업하고, 암호화된 위치에만 둘 것

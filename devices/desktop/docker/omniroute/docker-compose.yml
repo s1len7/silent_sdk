@@ -1,0 +1,34 @@
+name: omniroute
+
+services:
+  omniroute:
+    # Digest 고정: 자동 갱신으로 암호화 키와 묶인 데이터가 깨지지 않게 한다.
+    # 갱신할 때는 새 digest로 바꾸고 재실행한다.
+    image: cheaperinference/omniroute@sha256:8ec985a2da33731839d8c19810cc19736aee9907ef3869800e167918c090aded
+    container_name: omniroute
+    env_file:
+      - .env
+    environment:
+      # 참조용으로 .env에 적어 둔 발급 키는 컨테이너에 넣지 않는다.
+      OMNIROUTE_API_KEY: ""
+    ports:
+      - "127.0.0.1:20128:20128"
+    volumes:
+      - omniroute-data:/app/data
+    restart: unless-stopped
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:20128/').then((res) => { if (!res.ok) process.exit(1); }).catch(() => process.exit(1));"
+        ]
+      interval: 30s
+      timeout: 5s
+      start_period: 15s
+      retries: 3
+
+volumes:
+  omniroute-data:
+    external: true
