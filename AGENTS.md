@@ -20,7 +20,7 @@
 - 안전 검사·정책 차단 시 주체(`what`), 사유(`why`, 없으면 `"알 수 없음"`), 다음 시도를 함께 보고할 것.
 - 장비 README 수정 시 형식 규칙·타 장비 문서와 대조하고, desktop 한글 파일은 바이트로 쓴 뒤 깨진 줄 0개를 확인할 것.
 - 목록·문서 추가 시 전체 구조를 먼저 읽고, 선택지는 실제 존재 여부를 확인한 뒤 제안할 것.
-- **언제 열 것**: 보고·선택지·상태 변경 계획/승인·시각화·글쓰기 작업 전에 [.agents/rules/reporting-and-writing.md](.agents/rules/reporting-and-writing.md), 다중 에이전트 보고 취합·교차검증 시 [org-reporting 스킬](.agents/skills/org-reporting/SKILL.md), 문서 통합·폴더화·분리 리팩토링 전에 [doc-refactor 스킬](.agents/skills/doc-refactor/SKILL.md)을 열 것.
+- **언제 열 것**: 보고·선택지·상태 변경 계획/승인·시각화·글쓰기 작업 전에 [.agents/rules/reporting-and-writing.md](.agents/rules/reporting-and-writing.md), CLI 팀원 협업·응답·브랜치 격리 시 [.agents/rules/team-member-guide.md](.agents/rules/team-member-guide.md), 다중 에이전트 보고 취합·교차검증 시 [org-reporting 스킬](.agents/skills/org-reporting/SKILL.md), 문서 통합·폴더화·분리 리팩토링 전에 [doc-refactor 스킬](.agents/skills/doc-refactor/SKILL.md)을 열 것.
 
 ## 2. 작업 범위·설계·Git·CI
 

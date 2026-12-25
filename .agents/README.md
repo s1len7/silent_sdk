@@ -33,6 +33,7 @@
 | 파일 | 주제 |
 | --- | --- |
 | [reporting-and-writing.md](rules/reporting-and-writing.md) | 소통·보고 형식·선택지 제시·안전 검사 차단 대응·글쓰기(Humanizer) |
+| [team-member-guide.md](rules/team-member-guide.md) | 전 CLI 팀원 공용 업무지침 (내부 코드 경계·호출/스레드·브랜치 격리·UTF-8·보안) |
 | [coding-and-logging.md](rules/coding-and-logging.md) | 코드 스타일·주석·UTF-8·`.bat` 래퍼·로그(`logfmt`)·문서화 |
 | [verification-and-security.md](rules/verification-and-security.md) | 검증·진단·보안·비밀값·좀비 프로세스 방지 |
 | [device-and-setup.md](rules/device-and-setup.md) | 장비 작업·AI 모델·저장소 구조·전체 셋업(PS/bash)·`README` 형식 |

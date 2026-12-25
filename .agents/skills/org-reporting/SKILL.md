@@ -5,7 +5,7 @@ description: 여러 AI 에이전트가 참여하는 점검·조사·구현 업�
 
 # 조직 보고 및 취합 절차 (`org-reporting`)
 
-> 이 문서는 실행 순서(`How · 순서`)를 다룬다. 기본 경계(`What`)는 루트 [AGENTS.md](../../../AGENTS.md), 보고 형식·실행 경로·중간산출물 기준(`How · 기준`)은 [.agents/rules/reporting-and-writing.md](../../rules/reporting-and-writing.md), **직책-담당 에이전트 매핑 정본**은 [docs/architecture/org-chart.md](../../../docs/architecture/org-chart.md)를 따른다.
+> 이 문서는 실행 순서(`How · 순서`)를 다룬다. 기본 경계(`What`)는 루트 [AGENTS.md](../../../AGENTS.md), 보고 형식·실행 경로·중간산출물 기준(`How · 기준`)은 [.agents/rules/reporting-and-writing.md](../../rules/reporting-and-writing.md), CLI 팀원 공용 업무지침은 [.agents/rules/team-member-guide.md](../../rules/team-member-guide.md), **직책-담당 에이전트 매핑 정본**은 [docs/architecture/org-chart.md](../../../docs/architecture/org-chart.md)를 따른다.
 
 ## 1. 보고 흐름 (시퀀스)
 
