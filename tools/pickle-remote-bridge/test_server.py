@@ -25,7 +25,12 @@ class RemoteBridgeTests(unittest.TestCase):
         }
         self.server = ThreadingHTTPServer(
             ("127.0.0.1", 0),
-            make_handler(config, self.token, self.audit_path),
+            make_handler(
+                config,
+                self.token,
+                self.audit_path,
+                chat_state_path=Path(self.tmpdir.name) / "chat_session.json",
+            ),
         )
         self.port = self.server.server_address[1]
         self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
@@ -95,6 +100,41 @@ class RemoteBridgeTests(unittest.TestCase):
         lines = self.audit_path.read_text(encoding="utf-8").splitlines()
         self.assertEqual(len(lines), 1)
 
+
+    def test_mcp_lists_chat_tools_and_rejects_unknown_session(self) -> None:
+        code, data = self._request(
+            "POST",
+            "/mcp",
+            {"jsonrpc": "2.0", "id": 1, "method": "tools/list", "params": {}},
+            token=self.token,
+        )
+        self.assertEqual(code, 200)
+        names = [tool["name"] for tool in data["result"]["tools"]]
+        for name in (
+            "pickle_chat_open",
+            "pickle_chat_send",
+            "pickle_chat_read",
+            "pickle_chat_close",
+        ):
+            self.assertIn(name, names)
+
+        code2, data2 = self._request(
+            "POST",
+            "/mcp",
+            {
+                "jsonrpc": "2.0",
+                "id": 2,
+                "method": "tools/call",
+                "params": {
+                    "name": "pickle_chat_read",
+                    "arguments": {"session_id": "no-such-session"},
+                },
+            },
+            token=self.token,
+        )
+        self.assertEqual(code2, 200)
+        self.assertTrue(data2["result"]["isError"])
+        self.assertEqual(data2["result"]["structuredContent"]["error"], "session_not_found")
 
 if __name__ == "__main__":
     unittest.main()

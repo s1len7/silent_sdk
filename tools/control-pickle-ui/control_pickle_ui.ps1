@@ -2,13 +2,13 @@
 피클 Windows 앱 UI 자동화 워커.
 사용자 세션(세션 1)에서 예약 작업으로 실행되며, 요청 JSON을 읽어 결과 JSON을 쓴다.
 직접 실행: powershell -File pickle_ui.ps1 -RequestFile <요청.json>
-요청: {"action":"status"|"read"|"send","text":"...","count":10,"result_file":"..."}
+요청: {"action":"status"|"read"|"send","text":"...","count":10,"result_file":"...","request_id":"..."} (request_id는 결과에 그대로 돌려준다)
 #>
 param([Parameter(Mandatory = $true)][string]$RequestFile)
 
 $ErrorActionPreference = "Continue"
 $req = Get-Content $RequestFile -Raw -Encoding UTF8 | ConvertFrom-Json
-$result = @{ ok = $false; action = $req.action }
+$result = @{ ok = $false; action = $req.action; request_id = $req.request_id }
 
 function Save-Result {
     $result | ConvertTo-Json -Depth 5 | Out-File $req.result_file -Encoding utf8
@@ -106,6 +106,14 @@ try {
         }
         Invoke-ElementClick $edit
         Start-Sleep -Milliseconds 500
+        $valuePattern = $null
+        if ($edit.TryGetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern, [ref]$valuePattern)) {
+            $draft = $valuePattern.Current.Value
+            if ($draft -and $draft.Trim()) {
+                $result.error = "input_not_empty"
+                Save-Result; exit 0
+            }
+        }
         Set-Clipboard -Value $req.text
         [System.Windows.Forms.SendKeys]::SendWait("^v")
         Start-Sleep -Milliseconds 800
@@ -123,7 +131,7 @@ try {
         $prefix = $req.text.Substring(0, [Math]::Min(30, $req.text.Length))
         $found = $false
         foreach ($el in $elements) {
-            if ($el.Current.ClassName -eq "chat_row" -and $el.Current.Name -like "*$prefix*") {
+            if ($el.Current.ClassName -eq "chat_row" -and $el.Current.Name.Contains($prefix)) {
                 $found = $true
             }
         }

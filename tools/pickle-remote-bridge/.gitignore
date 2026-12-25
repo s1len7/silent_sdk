@@ -1,1 +1,4 @@
 audit.jsonl
+chat_session.json
+chat_worker.log
+chat_session.json.tmp

@@ -24,6 +24,9 @@ import silent_log  # noqa: E402
 
 silent_log.configure(module="pickle-remote-bridge", file="")
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import chat_session  # noqa: E402
+
 
 def load_config(path: Path) -> dict[str, Any]:
     data = json.loads(path.read_text(encoding="utf-8"))
@@ -60,7 +63,11 @@ def make_handler(
     token: str,
     audit_path: Path | None,
     config_path: Path | None = None,
+    chat_state_path: Path | None = None,
 ):
+    chat_manager = chat_session.ChatSessionManager(
+        state_path=chat_state_path or chat_session.DEFAULT_STATE_PATH
+    )
     state: dict[str, Any] = {
         "config": config,
         "actions": config["actions"],
@@ -212,6 +219,7 @@ def make_handler(
                         },
                     }
                 )
+            tools.extend(chat_session.CHAT_TOOLS)
             send_rpc({"tools": tools})
             return
 
@@ -219,6 +227,27 @@ def make_handler(
             _reload_if_changed()
             params = req.get("params") if isinstance(req.get("params"), dict) else {}
             tool_name = params.get("name")
+            if isinstance(tool_name, str) and tool_name in chat_session.CHAT_TOOL_NAMES:
+                arguments = params.get("arguments") if isinstance(params.get("arguments"), dict) else {}
+                payload = chat_manager.call_tool(tool_name, arguments)
+                append_audit(
+                    audit_path,
+                    {
+                        "ts": time.time(),
+                        "event": "chat",
+                        "tool": tool_name,
+                        "ok": bool(payload.get("ok")),
+                        "client_ip": handler_self._client_ip(),
+                    },
+                )
+                send_rpc(
+                    {
+                        "content": [{"type": "text", "text": json.dumps(payload, ensure_ascii=False)}],
+                        "structuredContent": payload,
+                        "isError": not payload.get("ok", False),
+                    }
+                )
+                return
             action_map = _mcp_action_map()
             if not isinstance(tool_name, str) or tool_name not in action_map:
                 send_rpc_err(-32602, f"Unknown tool: {tool_name}")
