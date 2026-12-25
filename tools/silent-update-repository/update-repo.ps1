@@ -14,45 +14,46 @@ if ($RepoRoot -and (Test-Path -LiteralPath $RepoRoot)) {
     $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 }
 Set-Location -LiteralPath $repoRoot
+. (Join-Path $repoRoot 'tools\silent-log\silent-log.ps1')
 
-Write-Host "[silent_sdk][update-repository] Repo: $repoRoot"
-Write-Host "[silent_sdk][update-repository] Fetching $Remote/$Branch ..."
+Write-LogConsole 'update-repository' "Repo: $repoRoot"
+Write-LogConsole 'update-repository' "Fetching $Remote/$Branch ..."
 & git fetch $Remote $Branch
 if ($LASTEXITCODE -ne 0) {
-    Write-Host '[silent_sdk][update-repository] git fetch failed. Check network or credentials.' -ForegroundColor Red
+    Write-LogConsole 'update-repository' 'git fetch failed. Check network or credentials.'
     exit 1
 }
 
 $localHead = (& git rev-parse HEAD).Trim()
 $remoteHead = (& git rev-parse "$Remote/$Branch").Trim()
 if ($localHead -eq $remoteHead) {
-    Write-Host "[silent_sdk][update-repository] Already up to date ($($localHead.Substring(0, 7)))." -ForegroundColor Green
+    Write-LogConsole 'update-repository' "Already up to date ($($localHead.Substring(0, 7)))."
     exit 0
 }
 
-Write-Host "[silent_sdk][update-repository] Attempting safe fast-forward pull ..."
+Write-LogConsole 'update-repository' "Attempting safe fast-forward pull ..."
 & git pull --ff-only $Remote $Branch
 if ($LASTEXITCODE -eq 0) {
     $newHead = (& git rev-parse --short HEAD).Trim()
-    Write-Host "[silent_sdk][update-repository] Updated cleanly to $newHead." -ForegroundColor Green
+    Write-LogConsole 'update-repository' "Updated cleanly to $newHead."
     exit 0
 }
 
 $trackedDirty = (& git status --porcelain --untracked-files=no)
 if (-not $trackedDirty) {
-    Write-Host "[silent_sdk][update-repository] Trying safe automatic rebase (no tracked local edits) ..." -ForegroundColor Cyan
+    Write-LogConsole 'update-repository' "Trying safe automatic rebase (no tracked local edits) ..."
     & git pull --rebase $Remote $Branch
     if ($LASTEXITCODE -eq 0) {
         $newHead = (& git rev-parse --short HEAD).Trim()
-        Write-Host "[silent_sdk][update-repository] Rebased cleanly onto $Remote/$Branch ($newHead)." -ForegroundColor Green
+        Write-LogConsole 'update-repository' "Rebased cleanly onto $Remote/$Branch ($newHead)."
         exit 0
     }
-    Write-Host "[silent_sdk][update-repository] Automatic rebase hit a conflict; aborting safely ..." -ForegroundColor Yellow
+    Write-LogConsole 'update-repository' "Automatic rebase hit a conflict; aborting safely ..."
     & git rebase --abort | Out-Null
 }
 
 Write-Host ''
-Write-Host '[silent_sdk][update-repository] Fast-forward was not possible (local changes or diverged history).' -ForegroundColor Yellow
+Write-LogConsole 'update-repository' 'Fast-forward was not possible (local changes or diverged history).'
 Write-Host 'Modified / untracked files:' -ForegroundColor Cyan
 & git status --short
 Write-Host ''
@@ -66,21 +67,21 @@ $choice = Read-Host 'Select [1-4]'
 switch ($choice.Trim()) {
     '1' {
         $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
-        Write-Host "[silent_sdk][update-repository] Stashing local changes (update-repo-$stamp) ..."
+        Write-LogConsole 'update-repository' "Stashing local changes (update-repo-$stamp) ..."
         & git stash push -u -m "update-repo-$stamp"
         if ($LASTEXITCODE -ne 0) { exit 1 }
         & git pull --ff-only $Remote $Branch
         if ($LASTEXITCODE -ne 0) {
-            Write-Host '[silent_sdk][update-repository] pull --ff-only still failed. Changes remain safely in git stash.' -ForegroundColor Red
+            Write-LogConsole 'update-repository' 'pull --ff-only still failed. Changes remain safely in git stash.'
             exit 1
         }
-        Write-Host '[silent_sdk][update-repository] Restoring stashed changes ...'
+        Write-LogConsole 'update-repository' 'Restoring stashed changes ...'
         & git stash pop
         if ($LASTEXITCODE -ne 0) {
-            Write-Host '[silent_sdk][update-repository] Merge conflict during stash pop. Resolve conflicts manually or rerun and choose [2].' -ForegroundColor Yellow
+            Write-LogConsole 'update-repository' 'Merge conflict during stash pop. Resolve conflicts manually or rerun and choose [2].'
             exit 1
         }
-        Write-Host '[silent_sdk][update-repository] Updated and local changes reapplied.' -ForegroundColor Green
+        Write-LogConsole 'update-repository' 'Updated and local changes reapplied.'
     }
     '2' {
         $agent = $null
@@ -91,11 +92,11 @@ switch ($choice.Trim()) {
             }
         }
         if (-not $agent) {
-            Write-Host '[silent_sdk][update-repository] No local agent CLI found (checked: junie, claude, cline).' -ForegroundColor Red
+            Write-LogConsole 'update-repository' 'No local agent CLI found (checked: junie, claude, cline).'
             exit 1
         }
         $prompt = "Safely sync this repository with $Remote/$Branch while preserving local edits. Inspect git status and git log --oneline -5 before changing anything. Do not force-push or discard local work."
-        Write-Host "[silent_sdk][update-repository] Handing off to '$agent' ..." -ForegroundColor Cyan
+        Write-LogConsole 'update-repository' "Handing off to '$agent' ..."
         if ($agent -eq 'junie') {
             & junie -p $prompt
         } elseif ($agent -eq 'claude') {
@@ -105,12 +106,12 @@ switch ($choice.Trim()) {
         }
     }
     '3' {
-        Write-Host "[silent_sdk][update-repository] Commits on $Remote/$Branch not in HEAD:" -ForegroundColor Cyan
+        Write-LogConsole 'update-repository' "Commits on $Remote/$Branch not in HEAD:"
         & git --no-pager log --oneline "HEAD..$Remote/$Branch"
-        Write-Host "[silent_sdk][update-repository] Local commits not on ${Remote}/${Branch}:" -ForegroundColor Cyan
+        Write-LogConsole 'update-repository' "Local commits not on ${Remote}/${Branch}:"
         & git --no-pager log --oneline "$Remote/${Branch}..HEAD"
     }
     default {
-        Write-Host '[silent_sdk][update-repository] Cancelled. No changes made.'
+        Write-LogConsole 'update-repository' 'Cancelled. No changes made.'
     }
 }
