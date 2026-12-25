@@ -1,5 +1,6 @@
 ﻿$ErrorActionPreference = "Stop"
 Add-Type -AssemblyName System.Drawing
+. (Join-Path (Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $PSScriptRoot))) 'tools\silent-log\silent-log.ps1')
 
 $base = "$env:USERPROFILE\silent_sdk\tmp\real_200dpi"
 
@@ -98,7 +99,7 @@ function Measure-Tilt {
 
 $folders = Get-ChildItem $base | Sort-Object Name
 foreach ($folder in $folders) {
-    Write-Host ("=== Folder: " + $folder.Name + " ===")
+    Write-LogConsole 'bank-statement-ocr' ("=== Folder: " + $folder.Name + " ===")
     $files = Get-ChildItem $folder.FullName -Filter *.jpg | Sort-Object Name
     foreach ($file in $files) {
         try {
@@ -107,12 +108,12 @@ foreach ($folder in $folders) {
             $grid = Find-GridLine $bmp
             $tilt = Measure-Tilt $bmp
 
-            Write-Host ("  {0}: {1}x{2}, darkRatio={3:P2}, gridCols={4}, gridRows={5}, tilt={6} deg" -f `
+            Write-LogConsole 'bank-statement-ocr' ("  {0}: {1}x{2}, darkRatio={3:P2}, gridCols={4}, gridRows={5}, tilt={6} deg" -f `
                 $file.Name, $bmp.Width, $bmp.Height, $darkRatio, $grid.colCount, $grid.rowCount, $tilt.angle)
 
             $bmp.Dispose()
         } catch {
-            Write-Host ("  ERROR " + $file.Name + ": " + $_.Exception.Message)
+            Write-LogConsole 'bank-statement-ocr' ("  ERROR " + $file.Name + ": " + $_.Exception.Message)
         }
     }
     Write-Host ""

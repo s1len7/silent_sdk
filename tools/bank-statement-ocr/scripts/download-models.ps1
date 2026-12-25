@@ -14,6 +14,7 @@ $scriptDir = Split-Path -Parent $MyInvocation.MyCommand.Definition
 $projectRoot = Join-Path $scriptDir ".."
 $outputDir = Join-Path $projectRoot $OutputDir
 $tessdataDir = Join-Path $outputDir "tessdata"
+. (Join-Path (Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $scriptDir))) 'tools\silent-log\silent-log.ps1')
 
 if (-not (Test-Path $outputDir)) {
     New-Item -ItemType Directory -Path $outputDir | Out-Null
@@ -60,18 +61,18 @@ foreach ($m in $models) {
         if ($m.sha256) {
             $actual = (Get-FileHash $m.out -Algorithm SHA256).Hash
             if ($actual -eq $m.sha256) {
-                Write-Host "SKIP (verified): $name"
+                Write-LogConsole 'bank-statement-ocr' "SKIP (verified): $name"
                 continue
             }
             Write-Warning "SHA256 mismatch, re-downloading: $name"
             Remove-Item $m.out -Force
         } else {
-            Write-Host "SKIP (exists): $name"
+            Write-LogConsole 'bank-statement-ocr' "SKIP (exists): $name"
             continue
         }
     }
 
-    Write-Host "Downloading: $name"
+    Write-LogConsole 'bank-statement-ocr' "downloading: $name"
     Invoke-WebRequest -Uri $m.url -OutFile $m.out
 
     if ($m.sha256) {
@@ -79,10 +80,10 @@ foreach ($m in $models) {
         if ($actual -ne $m.sha256) {
             throw "SHA256 mismatch for ${name}: expected=$($m.sha256) actual=$actual"
         }
-        Write-Host "Verified SHA256: $name"
+        Write-LogConsole 'bank-statement-ocr' "verified SHA256: $name"
     } else {
-        Write-Host "Downloaded: $name"
+        Write-LogConsole 'bank-statement-ocr' "downloaded: $name"
     }
 }
 
-Write-Host "All models downloaded to: $outputDir"
+Write-LogConsole 'bank-statement-ocr' "all models downloaded to: $outputDir"

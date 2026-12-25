@@ -2,6 +2,7 @@
 # 실제 거래내역 없이 규칙(이중 OCR, 검산, 검수필요)을 시험하기 위한 가짜 5장과 정답을 만든다.
 $ErrorActionPreference = "Stop"
 Add-Type -AssemblyName System.Drawing
+. (Join-Path (Split-Path -Parent (Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)))) 'tools\silent-log\silent-log.ps1')
 
 $projectRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
 $repoRoot = Split-Path -Parent (Split-Path -Parent $projectRoot)
@@ -297,7 +298,7 @@ foreach ($pg in $pages) {
     $pageNum = $pg.page.ToString("D4")
     $outPath = Join-Path $outputRoot "$($res.name)\$accountFolder\$accountFolder-$pageNum.jpg"
     Write-Page -OutputPath $outPath -Page $pg -Width $res.width -Height $res.height
-    Write-Host "생성: $outPath"
+    Write-LogConsole 'bank-statement-ocr' "generated: $outPath"
 
     $pageAnswerRows = @()
     $r = 0
@@ -339,7 +340,7 @@ $answer = @{
 }
 $answerPath = Join-Path $answerRoot "$accountFolder-answer.json"
 $answer | ConvertTo-Json -Depth 10 | Set-Content -Path $answerPath -Encoding UTF8
-Write-Host "정답 파일: $answerPath"
+Write-LogConsole 'bank-statement-ocr' "answer file: $answerPath"
 
 $csvPath = Join-Path $answerRoot "$accountFolder-answer.csv"
 $lines = @("페이지,행,거래일자,적요,입금,출금,잔액,거래점")
@@ -351,5 +352,5 @@ foreach ($pg in $answerPages) {
     }
 }
 $lines | Set-Content -Path $csvPath -Encoding UTF8
-Write-Host "CSV 정답: $csvPath"
-Write-Host "`n=== 생성 완료 ==="
+Write-LogConsole 'bank-statement-ocr' "answer csv: $csvPath"
+Write-LogConsole 'bank-statement-ocr' 'fake samples generation done'
