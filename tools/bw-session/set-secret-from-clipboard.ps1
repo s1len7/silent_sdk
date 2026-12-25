@@ -20,7 +20,7 @@ trap {
 }
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
 
-. 'C:\Users\<user>\silent_sdk\tools\bw-session\bw-session.ps1'
+. "$env:USERPROFILE\silent_sdk\tools\bw-session\bw-session.ps1"
 Get-BwSession | Out-Null
 if (-not $env:BW_SESSION) { throw 'bw session unavailable' }
 
@@ -86,7 +86,7 @@ try {
 catch {
     # 플랜 B: bw 쓰기가 막히면 저장소 루트 .env에 저장한다 (Get-SilentSecret 폴백 경로).
     Write-Step "bw write failed, falling back to .env"
-    $envPath = 'C:\Users\<user>\silent_sdk\.env'
+    $envPath = "$env:USERPROFILE\silent_sdk\.env"
     $lines = @()
     if (Test-Path $envPath) { $lines = @(Get-Content $envPath -Encoding UTF8) }
     $script:replaced = $false

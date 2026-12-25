@@ -1505,3 +1505,15 @@ class ExtractJsonLinesTextTests(unittest.TestCase):
     def test_submission_meta_prefix_stripped_when_no_content_text(self):
         ndjson = json.dumps({"type": "run_result", "text": "Submission recorded (verified): 요약만 있음"}, ensure_ascii=False)
         self.assertEqual(middleware._extract_json_lines_text(ndjson), "요약만 있음")
+
+
+class ExpandPathTests(unittest.TestCase):
+    def test_windows_env_vars(self):
+        with patch.dict(os.environ, {"USERPROFILE": r"C:\Users\tester", "LOCALAPPDATA": r"C:\Users\tester\AppData\Local", "APPDATA": r"C:\Users\tester\AppData\Roaming"}):
+            self.assertEqual(middleware.expand_path(r"%USERPROFILE%\silent_sdk"), r"C:\Users\tester\silent_sdk")
+            self.assertEqual(middleware.expand_path(r"%LOCALAPPDATA%\hermes\bin\hermes.exe"), r"C:\Users\tester\AppData\Local\hermes\bin\hermes.exe")
+            self.assertEqual(middleware.expand_path(r"%APPDATA%\npm\cline"), r"C:\Users\tester\AppData\Roaming\npm\cline")
+
+    def test_tilde_and_relative(self):
+        self.assertEqual(middleware.expand_path("~/silent_sdk"), os.path.expanduser("~/silent_sdk"))
+        self.assertEqual(middleware.expand_path("../.."), "../..")

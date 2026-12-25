@@ -3,7 +3,7 @@
 # 부모 콘솔만 숨겨지고, 에이전트가 도구 실행마다 만드는 자식 콘솔이
 # 대화형 세션(세션 1)에 창으로 떴다 사라진다.
 # 사용법:
-#   .\register-agent-task.ps1 -TaskName m11-junie-x -CommandLine 'junie --task "..." > tmp\x.log 2>&1' -WorkingDirectory C:\Users\<user>\silent_sdk
+#   .\register-agent-task.ps1 -TaskName m11-junie-x -CommandLine 'junie --task "..." > tmp\x.log 2>&1' -WorkingDirectory $env:USERPROFILE\silent_sdk
 #   .\register-agent-task.ps1 -TaskName tmp-x -ScriptPath C:\path\run.ps1
 [CmdletBinding(DefaultParameterSetName = 'Command')]
 param(

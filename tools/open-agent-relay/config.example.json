@@ -35,7 +35,7 @@
       "enabled": false,
       "command": [
         "node",
-        "C:\\Users\\<user>\\AppData\\Roaming\\npm\\node_modules\\cline\\bin\\cline",
+        "%APPDATA%\\npm\\node_modules\\cline\\bin\\cline",
         "--json",
         "--auto-approve",
         "true",
@@ -51,23 +51,23 @@
       "working_directory": "../..",
       "enabled": false,
       "command": [
-        "C:\\Users\\<user>\\AppData\\Local\\hermes\\bin\\hermes.exe",
+        "%LOCALAPPDATA%\\hermes\\bin\\hermes.exe",
         "-z",
         "{prompt}"
       ],
       "prompt_mode": "arg",
       "output_format": "text",
       "acp_command": [
-        "C:\\Users\\<user>\\AppData\\Local\\hermes\\bin\\hermes.exe",
+        "%LOCALAPPDATA%\\hermes\\bin\\hermes.exe",
         "acp"
       ]
     },
     "devin": {
       "adapter": "cli",
-      "working_directory": "C:\\Users\\<user>\\silent_sdk",
+      "working_directory": "../..",
       "enabled": true,
       "command": [
-        "C:\\Users\\<user>\\AppData\\Local\\devin\\cli\\bin\\devin.exe",
+        "%LOCALAPPDATA%\\devin\\cli\\bin\\devin.exe",
         "--permission-mode",
         "dangerous",
         "-p",
@@ -78,10 +78,10 @@
     },
     "duckchat": {
       "adapter": "cli",
-      "working_directory": "C:\\Users\\<user>\\silent_sdk",
+      "working_directory": "../..",
       "enabled": true,
       "command": [
-        "C:\\Users\\<user>\\AppData\\Local\\Programs\\duckchat\\duckchat.exe",
+        "%LOCALAPPDATA%\\Programs\\duckchat\\duckchat.exe",
         "--prompt",
         "{prompt}"
       ],
@@ -90,10 +90,10 @@
     },
     "antigravity": {
       "adapter": "cli",
-      "working_directory": "C:\\Users\\<user>\\silent_sdk",
+      "working_directory": "../..",
       "enabled": true,
       "command": [
-        "C:\\Users\\<user>\\AppData\\Local\\agy\\bin\\agy.exe",
+        "%LOCALAPPDATA%\\agy\\bin\\agy.exe",
         "--dangerously-skip-permissions",
         "-p",
         "{prompt}"
@@ -115,7 +115,7 @@
     },
     "claude": {
       "adapter": "cli",
-      "working_directory": "C:\\Users\\<user>\\silent_sdk",
+      "working_directory": "../..",
       "enabled": true,
       "command": [
         "powershell",
@@ -123,7 +123,7 @@
         "-ExecutionPolicy",
         "Bypass",
         "-File",
-        "C:\\Users\\<user>\\silent_sdk\\tools\\claude-switch\\claude-freellmapi.ps1",
+        "%USERPROFILE%\\silent_sdk\\tools\\claude-switch\\claude-freellmapi.ps1",
         "{prompt}"
       ],
       "prompt_mode": "arg",
@@ -131,10 +131,10 @@
     },
     "opencode": {
       "adapter": "cli",
-      "working_directory": "C:\\Users\\<user>\\silent_sdk",
+      "working_directory": "../..",
       "enabled": true,
       "command": [
-        "C:\\Users\\<user>\\.opencode\\bin\\opencode.exe",
+        "%USERPROFILE%\\.opencode\\bin\\opencode.exe",
         "run",
         "--auto",
         "{prompt}"
@@ -156,10 +156,10 @@
     },
     "kiro": {
       "adapter": "cli",
-      "working_directory": "C:\\Users\\<user>\\silent_sdk",
+      "working_directory": "../..",
       "enabled": true,
       "command": [
-        "C:\\Users\\<user>\\AppData\\Local\\Kiro-Cli\\kiro-cli.exe",
+        "%LOCALAPPDATA%\\Kiro-Cli\\kiro-cli.exe",
         "chat",
         "--no-interactive",
         "--trust-all-tools",
@@ -170,10 +170,10 @@
     },
     "grok": {
       "adapter": "cli",
-      "working_directory": "C:\\Users\\<user>\\silent_sdk",
+      "working_directory": "../..",
       "enabled": true,
       "command": [
-        "C:\\Users\\<user>\\.grok\\bin\\grok.exe",
+        "%USERPROFILE%\\.grok\\bin\\grok.exe",
         "--always-approve",
         "-p",
         "{prompt}"
@@ -183,10 +183,10 @@
     },
     "aside": {
       "adapter": "cli",
-      "working_directory": "C:\\Users\\<user>\\silent_sdk",
+      "working_directory": "../..",
       "enabled": true,
       "command": [
-        "C:\\Users\\<user>\\AppData\\Local\\Aside\\CLI\\current\\aside.exe",
+        "%LOCALAPPDATA%\\Aside\\CLI\\current\\aside.exe",
         "--agent",
         "muse",
         "{prompt}"

@@ -69,7 +69,7 @@ tools/bank-statement-ocr/
 실제 PDF 변환 명령 (desktop, 300dpi 기본):
 
 ```powershell
-cd C:\Users\<user>\silent_sdk\tools\bank-statement-ocr
+cd %USERPROFILE%\silent_sdk\tools\bank-statement-ocr
 .\.venv\Scripts\bank-statement-ocr.exe --input "D:\은행\거래내역.pdf" --output "D:\은행\거래내역.xlsx"
 ```
 
@@ -82,8 +82,8 @@ cd C:\Users\<user>\silent_sdk\tools\bank-statement-ocr
 가짜 샘플로 다시 시험할 때:
 
 ```powershell
-.\.venv\Scripts\python.exe -m bank_statement_ocr.main --input C:\Users\<user>\silent_sdk\tmp\fake_dataset --output C:\Users\<user>\silent_sdk\tmp\fake_output.xlsx --dpi 200
-.\.venv\Scripts\python.exe evaluate_fake.py --output C:\Users\<user>\silent_sdk\tmp\fake_output.xlsx --answers C:\Users\<user>\silent_sdk\tmp\fake_answers\fake-account-answer.json
+.\.venv\Scripts\python.exe -m bank_statement_ocr.main --input %USERPROFILE%\silent_sdk\tmp\fake_dataset --output %USERPROFILE%\silent_sdk\tmp\fake_output.xlsx --dpi 200
+.\.venv\Scripts\python.exe evaluate_fake.py --output %USERPROFILE%\silent_sdk\tmp\fake_output.xlsx --answers %USERPROFILE%\silent_sdk\tmp\fake_answers\fake-account-answer.json
 ```
 
 선택형 EasyOCR 엔진을 추가할 때:

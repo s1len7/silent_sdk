@@ -17,7 +17,7 @@ license: Apache-2.0
 - 대화에서 먼저 추출한다. 스킬이 가능하게 할 일, 트리거 시점, 기대 결과,
   사용자가 이미 한 교정을 확인하고, 부족한 필수 정보만 묻는다.
 - 쓰기 전에 대상을 확정한다. 위치가 곧 어느 에이전트에게 설치되는지를 정한다.
-  - silent_sdk 공유 스킬: desktop `C:\Users\<user>\silent_sdk\.agents\skills\<이름>\SKILL.md`.
+  - silent_sdk 공유 스킬: desktop `%USERPROFILE%\silent_sdk\.agents\skills\<이름>\SKILL.md`.
     desktop 복사본이 정본이고, 이 위치는 OpenCode, Codex, Gemini CLI가 직접
     읽고 Claude Code가 junction으로 읽으므로 여기에 넣으면 모두에게 한꺼번에
     설치된다. 저장소 AGENTS.md를 따르고 본문은 한글로 쓴다.
