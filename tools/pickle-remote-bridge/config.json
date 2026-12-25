@@ -80,6 +80,15 @@
         "acp",
         "--help"
       ]
+    },
+    "ping-popup": {
+      "description": "Windows 기본 팝업 알림 띄우기 (10초 후 자동 닫힘)",
+      "cmd": [
+        "powershell",
+        "-NoProfile",
+        "-Command",
+        "(New-Object -ComObject WScript.Shell).Popup('Hello from Pickle MCP! (silent-desktop connected)', 10, 'Pickle MCP', 64) | Out-Null; Write-Output 'POPUP_OK'"
+      ]
     }
   }
 }
