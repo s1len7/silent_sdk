@@ -5,6 +5,20 @@ from signal import pause
 
 from gpiozero import DigitalInputDevice
 
+# silent_log.py 복사본이 같은 폴더에 없으면 기존 print 출력으로 계속한다.
+try:
+    import silent_log
+    silent_log.configure(module="auto_rotate", file="")
+except ImportError:
+    silent_log = None
+
+
+def log(level, msg):
+    if silent_log is not None:
+        silent_log.log(level, msg)
+    else:
+        print(msg)
+
 
 OUTPUT_NAME = "DSI-1"
 ROTATION_SENSOR_BCM_GPIO = 17
@@ -59,9 +73,7 @@ def set_rotation(target_transform: str) -> None:
     current_transform = get_current_transform()
 
     if current_transform == target_transform:
-        print(
-            f"{OUTPUT_NAME} 이미 {target_transform} 상태"
-        )
+        log("info", f"{OUTPUT_NAME} 이미 {target_transform} 상태")
         return
 
     subprocess.run(
@@ -97,9 +109,10 @@ def set_rotation(target_transform: str) -> None:
     except Exception:
         pass
 
-    print(
+    log(
+        "info",
         f"{OUTPUT_NAME}: "
-        f"{current_transform} -> {target_transform}"
+        f"{current_transform} -> {target_transform}",
     )
 
 
@@ -115,9 +128,10 @@ def update_rotation() -> None:
         target = "normal"
         degree = 0
 
-    print(
+    log(
+        "info",
         f"Sensor={sensor_value}, "
-        f"Rotation={degree} degree"
+        f"Rotation={degree} degree",
     )
 
     set_rotation(target)
@@ -128,15 +142,14 @@ sensor.when_deactivated = update_rotation
 
 
 if __name__ == "__main__":
-    print(
+    log(
+        "info",
         "Rotation sensor started "
-        f"(BCM GPIO{ROTATION_SENSOR_BCM_GPIO})"
+        f"(BCM GPIO{ROTATION_SENSOR_BCM_GPIO})",
     )
 
     if not is_target_display():
-        print(
-            "지원하지 않는 디스플레이"
-        )
+        log("error", "지원하지 않는 디스플레이")
         exit(1)
 
     update_rotation()

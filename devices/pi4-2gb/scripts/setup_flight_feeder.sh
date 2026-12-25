@@ -5,8 +5,19 @@
 # 사용법: sudo bash scripts/setup_flight_feeder.sh
 set -euo pipefail
 
+# 로그 형식 함수는 tools/silent-log/silent-log.sh가 원본이다. 못 찾으면 기존 echo와 같은 출력으로 계속한다.
+if ! declare -F log_console >/dev/null 2>&1; then
+    _silent_log="$(dirname "${BASH_SOURCE[0]:-}")/../../../tools/silent-log/silent-log.sh"
+    if [[ -f "${BASH_SOURCE[0]:-}" && -f "$_silent_log" ]]; then
+        # shellcheck source=/dev/null
+        source "$_silent_log" 2>/dev/null || true
+    fi
+    unset _silent_log
+    declare -F log_console >/dev/null 2>&1 || log_console() { printf '%s\n' "${2:-}"; }
+fi
+
 if [[ $EUID -ne 0 ]]; then
-    echo "Root privileges required. Run with sudo: sudo bash $0" >&2
+    log_console 'setup_flight_feeder' "Root privileges required. Run with sudo: sudo bash $0" >&2
     exit 1
 fi
 
@@ -26,8 +37,8 @@ declare -A key_vars=(
 )
 
 skip() {
-    echo "WARNING: $1, flight feeder skipped." >&2
-    echo "Fill in $env_file (see README), then rerun this script." >&2
+    log_console 'setup_flight_feeder' "WARNING: $1, flight feeder skipped." >&2
+    log_console 'setup_flight_feeder' "Fill in $env_file (see README), then rerun this script." >&2
     exit "$SKIP_EXIT"
 }
 
@@ -38,7 +49,7 @@ valid_number() {
 }
 
 if ! command -v docker >/dev/null; then
-    echo "Docker not found. Run scripts/setup_docker.sh first." >&2
+    log_console 'setup_flight_feeder' "Docker not found. Run scripts/setup_docker.sh first." >&2
     exit 1
 fi
 
@@ -71,7 +82,7 @@ for s in "${feeders[@]}"; do
     fi
 done
 if (( ${#missing[@]} )); then
-    echo "WARNING: no key for ${missing[*]} in .env, those feeders are not started (see README for how to get the keys)." >&2
+    log_console 'setup_flight_feeder' "WARNING: no key for ${missing[*]} in .env, those feeders are not started (see README for how to get the keys)." >&2
 fi
 
 # 실행할 서비스가 모두 실행 중이면 건너뜀
@@ -86,5 +97,5 @@ fi
 
 docker compose -f "$compose" up -d "${services[@]}"
 
-echo "Flight feeder started: ${services[*]}"
-echo "Map: http://$(hostname -I | awk '{print $1}'):8080"
+log_console 'setup_flight_feeder' "Flight feeder started: ${services[*]}"
+log_console 'setup_flight_feeder' "Map: http://$(hostname -I | awk '{print $1}'):8080"

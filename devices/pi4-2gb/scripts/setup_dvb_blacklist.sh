@@ -5,8 +5,19 @@
 # 사용법: sudo bash scripts/setup_dvb_blacklist.sh
 set -euo pipefail
 
+# 로그 형식 함수는 tools/silent-log/silent-log.sh가 원본이다. 못 찾으면 기존 echo와 같은 출력으로 계속한다.
+if ! declare -F log_console >/dev/null 2>&1; then
+    _silent_log="$(dirname "${BASH_SOURCE[0]:-}")/../../../tools/silent-log/silent-log.sh"
+    if [[ -f "${BASH_SOURCE[0]:-}" && -f "$_silent_log" ]]; then
+        # shellcheck source=/dev/null
+        source "$_silent_log" 2>/dev/null || true
+    fi
+    unset _silent_log
+    declare -F log_console >/dev/null 2>&1 || log_console() { printf '%s\n' "${2:-}"; }
+fi
+
 if [[ $EUID -ne 0 ]]; then
-    echo "Root privileges required. Run with sudo: sudo bash $0" >&2
+    log_console 'setup_dvb_blacklist' "Root privileges required. Run with sudo: sudo bash $0" >&2
     exit 1
 fi
 
@@ -28,25 +39,25 @@ if [[ -f "$conf" && "$(cat "$conf")" == "$content" ]]; then
 fi
 
 # 1. 차단 설정 파일 작성
-echo "[1/3] Writing $conf"
+log_console 'setup_dvb_blacklist' "[1/3] Writing $conf"
 echo "$content" > "$conf"
 
 # 2. 이미 로드된 드라이버 내리기 (사용 중이면 실패하므로 재부팅 안내)
-echo "[2/3] Unloading DVB drivers"
+log_console 'setup_dvb_blacklist' "[2/3] Unloading DVB drivers"
 for m in "${modules[@]}"; do
     modprobe -r "$m" 2>/dev/null || true
 done
 loaded="$(lsmod | awk 'NR > 1 { print $1 }' | grep -xF -f <(printf '%s\n' "${modules[@]}") || true)"
 
 # 3. 모듈 의존성 정보와 부팅 이미지(initramfs) 갱신, initramfs는 일부 시스템에만 필요하므로 실패해도 진행
-echo "[3/3] Updating module dependencies and initramfs"
+log_console 'setup_dvb_blacklist' "[3/3] Updating module dependencies and initramfs"
 depmod -a
 if ! update-initramfs -u; then
-    echo "WARNING: update-initramfs failed, continuing (only needed on some systems)" >&2
+    log_console 'setup_dvb_blacklist' "WARNING: update-initramfs failed, continuing (only needed on some systems)" >&2
 fi
 
 if [[ -n "$loaded" ]]; then
-    echo "Some DVB drivers are still loaded ($(echo "$loaded" | paste -sd ' ')). Reboot to apply."
+    log_console 'setup_dvb_blacklist' "Some DVB drivers are still loaded ($(echo "$loaded" | paste -sd ' ')). Reboot to apply."
 else
-    echo "DVB drivers blacklisted."
+    log_console 'setup_dvb_blacklist' "DVB drivers blacklisted."
 fi

@@ -5,8 +5,19 @@
 # 사용법: sudo bash scripts/setup_tailscale.sh
 set -euo pipefail
 
+# 로그 형식 함수는 tools/silent-log/silent-log.sh가 원본이다. 못 찾으면 기존 echo와 같은 출력으로 계속한다.
+if ! declare -F log_console >/dev/null 2>&1; then
+    _silent_log="$(dirname "${BASH_SOURCE[0]:-}")/../../../tools/silent-log/silent-log.sh"
+    if [[ -f "${BASH_SOURCE[0]:-}" && -f "$_silent_log" ]]; then
+        # shellcheck source=/dev/null
+        source "$_silent_log" 2>/dev/null || true
+    fi
+    unset _silent_log
+    declare -F log_console >/dev/null 2>&1 || log_console() { printf '%s\n' "${2:-}"; }
+fi
+
 if [[ $EUID -ne 0 ]]; then
-    echo "Root privileges required. Run with sudo: sudo bash $0" >&2
+    log_console 'setup_tailscale' "Root privileges required. Run with sudo: sudo bash $0" >&2
     exit 1
 fi
 
@@ -26,15 +37,15 @@ fi
 
 # 1. 공식 저장소 등록 후 설치 (이후 업데이트도 apt로 받음)
 if pkgs_installed tailscale; then
-    echo "[1/3] tailscale is already installed"
+    log_console 'setup_tailscale' "[1/3] tailscale is already installed"
 else
     codename="$(. /etc/os-release && echo "${VERSION_CODENAME:-}")"
     if [[ -z "$codename" ]]; then
-        echo "VERSION_CODENAME not found in /etc/os-release" >&2
+        log_console 'setup_tailscale' "VERSION_CODENAME not found in /etc/os-release" >&2
         exit 1
     fi
     repo_url="https://pkgs.tailscale.com/stable/debian/$codename"
-    echo "[1/3] Adding the Tailscale repository ($repo_url) and installing tailscale"
+    log_console 'setup_tailscale' "[1/3] Adding the Tailscale repository ($repo_url) and installing tailscale"
     curl -fsSL "$repo_url.noarmor.gpg" -o "$keyring"
     curl -fsSL "$repo_url.tailscale-keyring.list" -o "$sources_list"
     apt-get update
@@ -43,15 +54,15 @@ fi
 
 # 2. 부팅 시 실행되게 서비스 켜기
 if systemctl is-enabled --quiet tailscaled && systemctl is-active --quiet tailscaled; then
-    echo "[2/3] tailscaled is already enabled and running"
+    log_console 'setup_tailscale' "[2/3] tailscaled is already enabled and running"
 else
-    echo "[2/3] Enabling and starting tailscaled"
+    log_console 'setup_tailscale' "[2/3] Enabling and starting tailscaled"
     systemctl enable --now tailscaled
 fi
 
 # 3. 로그인
 if logged_in; then
-    echo "[3/3] Tailscale is already logged in"
+    log_console 'setup_tailscale' "[3/3] Tailscale is already logged in"
 else
     # .env는 source하지 않고 TS_AUTHKEY 줄만 읽음 (따옴표·CR 제거)
     auth_key=""
@@ -60,25 +71,25 @@ else
     fi
 
     if [[ -n "$auth_key" ]]; then
-        echo "[3/3] Logging in to Tailscale with TS_AUTHKEY from $env_file"
+        log_console 'setup_tailscale' "[3/3] Logging in to Tailscale with TS_AUTHKEY from $env_file"
         # 키가 명령줄(ps)에 보이지 않게 파일로 넘김
         key_file="$(mktemp)"
         trap 'rm -f "$key_file"' EXIT
         printf '%s' "$auth_key" >"$key_file"
         tailscale up --auth-key="file:$key_file"
     elif [[ -t 0 ]]; then
-        echo "[3/3] Logging in to Tailscale: open the URL below in a browser"
+        log_console 'setup_tailscale' "[3/3] Logging in to Tailscale: open the URL below in a browser"
         tailscale up
     else
-        echo "[3/3] No TS_AUTHKEY in $env_file and no terminal, login skipped"
-        echo "Log in later with: sudo tailscale up"
+        log_console 'setup_tailscale' "[3/3] No TS_AUTHKEY in $env_file and no terminal, login skipped"
+        log_console 'setup_tailscale' "Log in later with: sudo tailscale up"
         exit "$SKIP_EXIT"
     fi
 
     if ! logged_in; then
-        echo "Tailscale is not logged in after tailscale up" >&2
+        log_console 'setup_tailscale' "Tailscale is not logged in after tailscale up" >&2
         exit 1
     fi
 fi
 
-echo "Tailscale is up: $(tailscale ip -4 2>/dev/null | head -n 1) ($(hostname))"
+log_console 'setup_tailscale' "Tailscale is up: $(tailscale ip -4 2>/dev/null | head -n 1) ($(hostname))"

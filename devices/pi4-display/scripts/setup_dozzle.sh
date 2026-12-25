@@ -4,8 +4,19 @@
 # 사용법: sudo bash scripts/setup_dozzle.sh
 set -euo pipefail
 
+# 로그 형식 함수는 tools/silent-log/silent-log.sh가 원본이다. 못 찾으면 기존 echo와 같은 출력으로 계속한다.
+if ! declare -F log_console >/dev/null 2>&1; then
+    _silent_log="$(dirname "${BASH_SOURCE[0]:-}")/../../../tools/silent-log/silent-log.sh"
+    if [[ -f "${BASH_SOURCE[0]:-}" && -f "$_silent_log" ]]; then
+        # shellcheck source=/dev/null
+        source "$_silent_log" 2>/dev/null || true
+    fi
+    unset _silent_log
+    declare -F log_console >/dev/null 2>&1 || log_console() { printf '%s\n' "${2:-}"; }
+fi
+
 if [[ $EUID -ne 0 ]]; then
-    echo "Root privileges required. Run with sudo: sudo bash $0" >&2
+    log_console 'setup_dozzle' "Root privileges required. Run with sudo: sudo bash $0" >&2
     exit 1
 fi
 
@@ -25,7 +36,7 @@ if compose_running "$compose"; then
     if [[ "$data_mount" == "bind:$data_dir" ]]; then
         skip_done "dozzle is already running with $data_dir mounted"
     fi
-    echo "dozzle /data mount is $data_mount, recreating container to apply $data_dir"
+    log_console 'setup_dozzle' "dozzle /data mount is $data_mount, recreating container to apply $data_dir"
 fi
 
 # dozzle 컨테이너가 root로 /data에 파일을 만들므로, 저장소 폴더 소유자는 사용자로 맞춤
@@ -34,4 +45,4 @@ chown -R "$user_name:" "$data_dir"
 
 docker compose -f "$compose" up -d
 
-echo "dozzle started on port 38080"
+log_console 'setup_dozzle' "dozzle started on port 38080"

@@ -9,8 +9,19 @@
 # 사용법: sudo bash scripts/setup_boot_beep.sh
 set -euo pipefail
 
+# 로그 형식 함수는 tools/silent-log/silent-log.sh가 원본이다. 못 찾으면 기존 echo와 같은 출력으로 계속한다.
+if ! declare -F log_console >/dev/null 2>&1; then
+    _silent_log="$(dirname "${BASH_SOURCE[0]:-}")/../../../tools/silent-log/silent-log.sh"
+    if [[ -f "${BASH_SOURCE[0]:-}" && -f "$_silent_log" ]]; then
+        # shellcheck source=/dev/null
+        source "$_silent_log" 2>/dev/null || true
+    fi
+    unset _silent_log
+    declare -F log_console >/dev/null 2>&1 || log_console() { printf '%s\n' "${2:-}"; }
+fi
+
 if [[ $EUID -ne 0 ]]; then
-    echo "Root privileges required. Run with sudo: sudo bash $0" >&2
+    log_console 'setup_boot_beep' "Root privileges required. Run with sudo: sudo bash $0" >&2
     exit 1
 fi
 
@@ -96,11 +107,11 @@ fi
 
 # 부저용 pinctrl은 필수, 사운드용 aplay는 없으면 부저로만 울림
 if ! command -v pinctrl >/dev/null 2>&1; then
-    echo "pinctrl not found. Install with: sudo apt install raspi-utils" >&2
+    log_console 'setup_boot_beep' "pinctrl not found. Install with: sudo apt install raspi-utils" >&2
     exit 1
 fi
 if ! command -v aplay >/dev/null 2>&1; then
-    echo "aplay not found, the beep will use the buzzer only (install alsa-utils for sound)" >&2
+    log_console 'setup_boot_beep' "aplay not found, the beep will use the buzzer only (install alsa-utils for sound)" >&2
 fi
 
 # 0.25초 880Hz 비프음 (앞뒤를 짧게 줄여 딸깍 소리를 막음)
@@ -126,7 +137,7 @@ with wave.open(sys.argv[1], "wb") as out:
     out.setframerate(rate)
     out.writeframes(bytes(frames))
 EOF
-    echo "Beep sound created: $sound_file"
+    log_console 'setup_boot_beep' "Beep sound created: $sound_file"
 fi
 
 # 사용자가 바꾼 설정은 덮어쓰지 않음
@@ -136,7 +147,7 @@ if [[ ! -f "$default_file" ]]; then
 # 3.5mm 단자에 스피커를 연결했으면 yes (꽂혔는지 알 수 없어 기본은 no, Pi 5에는 단자 없음)
 BOOT_BEEP_ANALOG=no
 EOF
-    echo "Settings created: $default_file"
+    log_console 'setup_boot_beep' "Settings created: $default_file"
 fi
 
 printf '%s\n' "$runner" > "$runner_file"
@@ -144,7 +155,7 @@ chmod 755 "$runner_file"
 printf '%s\n' "$unit" > "$unit_file"
 systemctl daemon-reload
 systemctl enable boot-beep.service
-echo "boot-beep.service enabled"
+log_console 'setup_boot_beep' "boot-beep.service enabled"
 
 # 설치 확인용으로 한 번 울림 (부팅 때 어느 쪽으로 울렸는지는 journalctl -u boot-beep에 남음)
 "$runner_file"

@@ -6,6 +6,20 @@ from pathlib import Path
 from gi.repository import Gio, GLib
 from gpiozero import DigitalInputDevice
 
+# silent_log.py 복사본이 같은 폴더에 없으면 기존 print 출력으로 계속한다.
+try:
+    import silent_log
+    silent_log.configure(module="auto_rotate", file="")
+except ImportError:
+    silent_log = None
+
+
+def log(level, msg):
+    if silent_log is not None:
+        silent_log.log(level, msg)
+    else:
+        print(msg)
+
 
 OUTPUT_NAME = "DSI-1"
 ROTATION_SENSOR_BCM_GPIO = 17
@@ -79,9 +93,10 @@ def ensure_touch_mapping() -> None:
 
     # 다른 touch 설정이 이미 있으면 덮어쓰지 않음
     if "<touch" in config:
-        print(
+        log(
+            "warn",
             f"WARNING: <touch> already exists in {RC_XML}. "
-            f'Add mapToOutput="{OUTPUT_NAME}" manually.'
+            f'Add mapToOutput="{OUTPUT_NAME}" manually.',
         )
         return
 
@@ -99,7 +114,7 @@ def ensure_touch_mapping() -> None:
     # labwc에 설정 다시 읽도록 요청
     subprocess.run(["labwc", "--reconfigure"], check=False)
 
-    print(f"Touch mapped to {OUTPUT_NAME} in {RC_XML}")
+    log("info", f"Touch mapped to {OUTPUT_NAME} in {RC_XML}")
 
 
 def get_current_transform() -> str:
@@ -129,9 +144,7 @@ def set_rotation(target_transform: str) -> None:
     current_transform = get_current_transform()
 
     if current_transform == target_transform:
-        print(
-            f"{OUTPUT_NAME} already {target_transform}"
-        )
+        log("info", f"{OUTPUT_NAME} already {target_transform}")
         return
 
     subprocess.run(
@@ -145,9 +158,10 @@ def set_rotation(target_transform: str) -> None:
         check=True,
     )
 
-    print(
+    log(
+        "info",
         f"{OUTPUT_NAME}: "
-        f"{current_transform} -> {target_transform}"
+        f"{current_transform} -> {target_transform}",
     )
 
 
@@ -163,9 +177,10 @@ def update_rotation() -> None:
         target = "normal"
         degree = 0
 
-    print(
+    log(
+        "info",
         f"Sensor={sensor_value}, "
-        f"Rotation={degree} degree"
+        f"Rotation={degree} degree",
     )
 
     set_rotation(target)
@@ -223,7 +238,7 @@ def start_tray() -> None:
             -1,
             None,
         )
-        print("Tray icon registered")
+        log("info", "Tray icon registered")
 
     Gio.bus_watch_name_on_connection(
         bus,
@@ -239,15 +254,14 @@ sensor.when_deactivated = update_rotation
 
 
 if __name__ == "__main__":
-    print(
+    log(
+        "info",
         "Rotation sensor started "
-        f"(BCM GPIO{ROTATION_SENSOR_BCM_GPIO})"
+        f"(BCM GPIO{ROTATION_SENSOR_BCM_GPIO})",
     )
 
     if not is_target_display():
-        print(
-            "Unsupported display"
-        )
+        log("error", "Unsupported display")
         exit(1)
 
     ensure_touch_mapping()

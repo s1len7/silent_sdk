@@ -5,8 +5,19 @@
 # 사용법: sudo bash scripts/setup_docker.sh
 set -euo pipefail
 
+# 로그 형식 함수는 tools/silent-log/silent-log.sh가 원본이다. 못 찾으면 기존 echo와 같은 출력으로 계속한다.
+if ! declare -F log_console >/dev/null 2>&1; then
+    _silent_log="$(dirname "${BASH_SOURCE[0]:-}")/../../../tools/silent-log/silent-log.sh"
+    if [[ -f "${BASH_SOURCE[0]:-}" && -f "$_silent_log" ]]; then
+        # shellcheck source=/dev/null
+        source "$_silent_log" 2>/dev/null || true
+    fi
+    unset _silent_log
+    declare -F log_console >/dev/null 2>&1 || log_console() { printf '%s\n' "${2:-}"; }
+fi
+
 if [[ $EUID -ne 0 ]]; then
-    echo "Root privileges required. Run with sudo: sudo bash $0" >&2
+    log_console 'setup_docker' "Root privileges required. Run with sudo: sudo bash $0" >&2
     exit 1
 fi
 
@@ -60,12 +71,12 @@ fi
 
 # 1. Docker 공식 저장소 등록 (공식 문서와 같은 방식)
 if repo_ready; then
-    echo "[1/5] Docker apt repository is already registered"
+    log_console 'setup_docker' "[1/5] Docker apt repository is already registered"
 elif [[ -z "$codename" ]]; then
-    echo "VERSION_CODENAME not found in /etc/os-release" >&2
+    log_console 'setup_docker' "VERSION_CODENAME not found in /etc/os-release" >&2
     exit 1
 else
-    echo "[1/5] Adding the Docker apt repository (debian $codename $arch)"
+    log_console 'setup_docker' "[1/5] Adding the Docker apt repository (debian $codename $arch)"
     apt-get update
     DEBIAN_FRONTEND=noninteractive apt-get install -y ca-certificates curl
     install -m 0755 -d /etc/apt/keyrings
@@ -84,16 +95,16 @@ fi
 #    /var/lib/docker의 이미지·컨테이너·볼륨은 지워지지 않지만, 전환 중 실행 중인 컨테이너는 멈춤
 #    (restart 정책이 있는 컨테이너는 Docker가 다시 시작될 때 함께 다시 시작됨)
 if pkgs_installed "${docker_pkgs[@]}" && ((${#installed_conflicts[@]} == 0)); then
-    echo "[2/5] Docker packages are already installed"
+    log_console 'setup_docker' "[2/5] Docker packages are already installed"
 else
     if ((${#installed_conflicts[@]} > 0)); then
-        echo "[2/5] Removing conflicting distro packages: ${installed_conflicts[*]}"
+        log_console 'setup_docker' "[2/5] Removing conflicting distro packages: ${installed_conflicts[*]}"
         DEBIAN_FRONTEND=noninteractive apt-get remove -y "${installed_conflicts[@]}"
     fi
     if pkgs_installed "${docker_pkgs[@]}"; then
-        echo "[2/5] Docker packages are already installed"
+        log_console 'setup_docker' "[2/5] Docker packages are already installed"
     else
-        echo "[2/5] Installing ${docker_pkgs[*]}"
+        log_console 'setup_docker' "[2/5] Installing ${docker_pkgs[*]}"
         apt-get update
         DEBIAN_FRONTEND=noninteractive apt-get install -y "${docker_pkgs[@]}"
     fi
@@ -101,27 +112,27 @@ fi
 
 # 3. 서비스 켜기와 docker 그룹 추가 (sudo 없이 docker 명령 사용, 다시 로그인 후 적용)
 if systemctl is-enabled --quiet docker && systemctl is-active --quiet docker; then
-    echo "[3/5] docker service is already enabled and running"
+    log_console 'setup_docker' "[3/5] docker service is already enabled and running"
 else
-    echo "[3/5] Enabling and starting the docker service"
+    log_console 'setup_docker' "[3/5] Enabling and starting the docker service"
     systemctl enable --now docker
 fi
 if in_docker_group; then
-    echo "[3/5] $user_name is already in the docker group"
+    log_console 'setup_docker' "[3/5] $user_name is already in the docker group"
 else
-    echo "[3/5] Adding $user_name to the docker group"
+    log_console 'setup_docker' "[3/5] Adding $user_name to the docker group"
     usermod -aG docker "$user_name"
 fi
 
 # 4. 동작 테스트
-echo "[4/5] Running hello-world test"
+log_console 'setup_docker' "[4/5] Running hello-world test"
 docker run --rm hello-world
 
 # 5. Portainer Agent 실행 (같은 버전이 이미 실행 중이면 그대로 둠)
 if portainer_running; then
-    echo "[5/5] Portainer Agent is already running ($portainer_image)"
+    log_console 'setup_docker' "[5/5] Portainer Agent is already running ($portainer_image)"
 else
-    echo "[5/5] Starting Portainer Agent on port 9001"
+    log_console 'setup_docker' "[5/5] Starting Portainer Agent on port 9001"
     docker rm -f portainer_agent >/dev/null 2>&1 || true
     docker run -d \
       -p 9001:9001 \
@@ -133,5 +144,5 @@ else
       "$portainer_image"
 fi
 
-echo "Docker installed: $(docker --version), $(docker compose version)"
-echo "Log out and back in to use docker without sudo."
+log_console 'setup_docker' "Docker installed: $(docker --version), $(docker compose version)"
+log_console 'setup_docker' "Log out and back in to use docker without sudo."

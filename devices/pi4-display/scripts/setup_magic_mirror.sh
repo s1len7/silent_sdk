@@ -4,8 +4,19 @@
 # 사용법: sudo bash scripts/setup_magic_mirror.sh
 set -euo pipefail
 
+# 로그 형식 함수는 tools/silent-log/silent-log.sh가 원본이다. 못 찾으면 기존 echo와 같은 출력으로 계속한다.
+if ! declare -F log_console >/dev/null 2>&1; then
+    _silent_log="$(dirname "${BASH_SOURCE[0]:-}")/../../../tools/silent-log/silent-log.sh"
+    if [[ -f "${BASH_SOURCE[0]:-}" && -f "$_silent_log" ]]; then
+        # shellcheck source=/dev/null
+        source "$_silent_log" 2>/dev/null || true
+    fi
+    unset _silent_log
+    declare -F log_console >/dev/null 2>&1 || log_console() { printf '%s\n' "${2:-}"; }
+fi
+
 if [[ $EUID -ne 0 ]]; then
-    echo "Root privileges required. Run with sudo: sudo bash $0" >&2
+    log_console 'setup_magic_mirror' "Root privileges required. Run with sudo: sudo bash $0" >&2
     exit 1
 fi
 
@@ -22,8 +33,8 @@ if [[ -f "$env_file" ]] && [[ -f "$power_rule" ]] && compose_running "$compose";
 fi
 
 skip() {
-    echo "WARNING: $1, Magic Mirror skipped." >&2
-    echo "Run: cp $env_file.example $env_file, fill in MM_LAT and MM_LON, then rerun this script." >&2
+    log_console 'setup_magic_mirror' "WARNING: $1, Magic Mirror skipped." >&2
+    log_console 'setup_magic_mirror' "Run: cp $env_file.example $env_file, fill in MM_LAT and MM_LON, then rerun this script." >&2
     exit "$SKIP_EXIT"
 }
 
@@ -36,7 +47,7 @@ read_coord() {
             echo "$value"
             return
         fi
-        echo "Invalid $name: $value" >&2
+        log_console 'setup_magic_mirror' "Invalid $name: $value" >&2
     done
 }
 
@@ -48,7 +59,7 @@ estimate_location() {
     lat="${loc%,*}"
     lon="${loc#*,}"
     city="$(curl -fsS --max-time 10 https://ipinfo.io/city || true)"
-    echo "Estimated location: $lat, $lon ($city)"
+    log_console 'setup_magic_mirror' "Estimated location: $lat, $lon ($city)"
 }
 
 # 날씨 위치(MM_LAT, MM_LON)는 저장소에 없으므로 .env가 있어야 함
@@ -65,7 +76,7 @@ if [[ ! -f "$env_file" ]]; then
             read -r -p "Choose [1-3, default 1]: " choice
             choice="${choice:-1}"
             [[ "$choice" =~ ^[123]$ ]] && break
-            echo "Invalid choice: $choice" >&2
+            log_console 'setup_magic_mirror' "Invalid choice: $choice" >&2
         done
     fi
 
@@ -73,7 +84,7 @@ if [[ ! -f "$env_file" ]]; then
         1)
             if ! estimate_location; then
                 [[ -t 0 ]] || skip "location estimate from IP failed"
-                echo "Location estimate from IP failed, enter coordinates instead." >&2
+                log_console 'setup_magic_mirror' "Location estimate from IP failed, enter coordinates instead." >&2
                 choice=2
             fi
             ;;
@@ -89,7 +100,7 @@ if [[ ! -f "$env_file" ]]; then
     printf 'MM_LAT=%s\nMM_LON=%s\n' "$lat" "$lon" > "$env_file"
     # sudo로 실행해도 저장소 소유자가 편집할 수 있게 함
     chown "${SUDO_USER:-root}:" "$env_file"
-    echo "Created $env_file"
+    log_console 'setup_magic_mirror' "Created $env_file"
 fi
 
 # 웹 리모컨(MMM-Remote-Control)의 전원 끄기·재부팅은 컨테이너 안에서 systemctl poweroff/reboot으로 호스트 logind에 요청함
@@ -113,8 +124,8 @@ polkit.addRule(function (action, subject) {
 });
 EOF
 chmod 644 "$power_rule"
-echo "Installed polkit rule: $power_rule (power off/reboot for $user)"
+log_console 'setup_magic_mirror' "Installed polkit rule: $power_rule (power off/reboot for $user)"
 
 docker compose -f "$repo/docker/magic_mirror/docker-compose.yml" up -d
 
-echo "Magic Mirror and MMPM started (MMPM on port 7890)"
+log_console 'setup_magic_mirror' "Magic Mirror and MMPM started (MMPM on port 7890)"

@@ -5,8 +5,19 @@
 # 라즈베리파이 공통 모듈 (pi4-display, pi4-2gb, pi5에서 사용)
 set -euo pipefail
 
+# 로그 형식 함수는 tools/silent-log/silent-log.sh가 원본이다. 못 찾으면 기존 echo와 같은 출력으로 계속한다.
+if ! declare -F log_console >/dev/null 2>&1; then
+    _silent_log="$(dirname "${BASH_SOURCE[0]:-}")/../../../tools/silent-log/silent-log.sh"
+    if [[ -f "${BASH_SOURCE[0]:-}" && -f "$_silent_log" ]]; then
+        # shellcheck source=/dev/null
+        source "$_silent_log" 2>/dev/null || true
+    fi
+    unset _silent_log
+    declare -F log_console >/dev/null 2>&1 || log_console() { printf '%s\n' "${2:-}"; }
+fi
+
 if [[ $EUID -ne 0 ]]; then
-    echo "Root privileges required. Run with sudo: sudo bash $0" >&2
+    log_console 'cleanup' "Root privileges required. Run with sudo: sudo bash $0" >&2
     exit 1
 fi
 
@@ -21,7 +32,7 @@ for arg in "$@"; do
             exit 0
             ;;
         *)
-            echo "Unknown argument: $arg" >&2
+            log_console 'cleanup' "Unknown argument: $arg" >&2
             exit 1
             ;;
     esac
@@ -32,12 +43,12 @@ repo="$(cd "$script_dir/../../.." && pwd)"
 user="${SUDO_USER:-$(id -un)}"
 user_home="$(getent passwd "$user" | cut -d: -f6)"
 if [[ -z "$user_home" || ! -d "$user_home" ]]; then
-    echo "Home directory not found for user $user" >&2
+    log_console 'cleanup' "Home directory not found for user $user" >&2
     exit 1
 fi
 
-echo "Cleanup mode: removing the silent_sdk repository and related personal info"
-echo "Installed programs and Docker containers will NOT be removed."
+log_console 'cleanup' "Cleanup mode: removing the silent_sdk repository and related personal info"
+log_console 'cleanup' "Installed programs and Docker containers will NOT be removed."
 echo ""
 
 targets=()
@@ -133,7 +144,7 @@ collect_browser_targets
 running="$(running_browsers)"
 
 if [[ ${#targets[@]} -eq 0 && ${#browser_targets[@]} -eq 0 ]]; then
-    echo "No silent_sdk related files or browser login data found to clean up."
+    log_console 'cleanup' "No silent_sdk related files or browser login data found to clean up."
     exit 0
 fi
 
@@ -143,23 +154,23 @@ for t in "${targets[@]}" "${browser_targets[@]}"; do
 done
 echo ""
 if [[ -n "$running" ]]; then
-    echo "Browsers to close (running): ${running//$'\n'/ }"
+    log_console 'cleanup' "Browsers to close (running): ${running//$'\n'/ }"
     echo ""
 fi
 
 if (( dry_run )); then
-    echo "DryRun: no changes made."
+    log_console 'cleanup' "DryRun: no changes made."
     exit 0
 fi
 
 if (( ! force )); then
     if [[ ! -t 0 ]]; then
-        echo "No terminal for confirmation. Run with --force to delete without confirmation." >&2
+        log_console 'cleanup' "No terminal for confirmation. Run with --force to delete without confirmation." >&2
         exit 1
     fi
     read -r -p "Are you sure you want to delete these? This cannot be undone. (y/N): " resp
     if [[ "$resp" != "y" && "$resp" != "Y" ]]; then
-        echo "Cancelled."
+        log_console 'cleanup' "Cancelled."
         exit 0
     fi
 fi
@@ -167,7 +178,7 @@ fi
 # 브라우저가 켜져 있으면 종료할 때 메모리의 쿠키·세션을 다시 저장하므로 먼저 종료
 running="$(running_browsers)"
 if [[ -n "$running" ]]; then
-    echo "Closing browsers: ${running//$'\n'/ }"
+    log_console 'cleanup' "Closing browsers: ${running//$'\n'/ }"
     while IFS= read -r p; do
         [[ -n "$p" ]] && pkill -u "$browser_user" -x "$p" || true
     done <<< "$running"
@@ -185,9 +196,9 @@ fi
 collect_browser_targets
 for t in "${browser_targets[@]}"; do
     if rm -rf -- "$t"; then
-        echo "Removed: $t"
+        log_console 'cleanup' "Removed: $t"
     else
-        echo "Failed to remove: $t" >&2
+        log_console 'cleanup' "Failed to remove: $t" >&2
     fi
 done
 
@@ -204,17 +215,17 @@ if [[ "$script_dir" == "$repo"/* ]]; then
     } > "$wrapper"
     chmod +x "$wrapper"
     nohup bash "$wrapper" >/dev/null 2>&1 &
-    echo "Cleanup initiated. This window may close."
+    log_console 'cleanup' "Cleanup initiated. This window may close."
     exit 0
 fi
 
 for t in "${targets[@]}"; do
     if [[ -e "$t" || -L "$t" ]]; then
         if rm -rf -- "$t"; then
-            echo "Removed: $t"
+            log_console 'cleanup' "Removed: $t"
         else
-            echo "Failed to remove: $t" >&2
+            log_console 'cleanup' "Failed to remove: $t" >&2
         fi
     fi
 done
-echo "Cleanup complete."
+log_console 'cleanup' "Cleanup complete."

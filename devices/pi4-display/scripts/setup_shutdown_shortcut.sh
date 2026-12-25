@@ -9,8 +9,19 @@
 # 사용법: sudo bash scripts/setup_shutdown_shortcut.sh
 set -euo pipefail
 
+# 로그 형식 함수는 tools/silent-log/silent-log.sh가 원본이다. 못 찾으면 기존 echo와 같은 출력으로 계속한다.
+if ! declare -F log_console >/dev/null 2>&1; then
+    _silent_log="$(dirname "${BASH_SOURCE[0]:-}")/../../../tools/silent-log/silent-log.sh"
+    if [[ -f "${BASH_SOURCE[0]:-}" && -f "$_silent_log" ]]; then
+        # shellcheck source=/dev/null
+        source "$_silent_log" 2>/dev/null || true
+    fi
+    unset _silent_log
+    declare -F log_console >/dev/null 2>&1 || log_console() { printf '%s\n' "${2:-}"; }
+fi
+
 if [[ $EUID -ne 0 ]]; then
-    echo "Root privileges required. Run with sudo: sudo bash $0" >&2
+    log_console 'setup_shutdown_shortcut' "Root privileges required. Run with sudo: sudo bash $0" >&2
     exit 1
 fi
 
@@ -60,7 +71,7 @@ fi
 
 # pishutdown이 설치돼 있지 않으면 설치 (Trixie의 Shutdown 메뉴가 쓰는 프로그램)
 if ! pkgs_installed pishutdown; then
-    echo "Installing pishutdown"
+    log_console 'setup_shutdown_shortcut' "Installing pishutdown"
     apt-get update
     DEBIAN_FRONTEND=noninteractive apt-get install -y pishutdown
 fi
@@ -68,7 +79,7 @@ fi
 # 시스템 어디에도 .desktop 파일이 없으면 사용자 applications에 새로 만듦
 # (pishutdown 패키지의 pishutdown.desktop을 기반으로 이름만 Shutdown으로 바꿈)
 if ! find_desktop >/dev/null; then
-    echo "Creating $user_apps/$desktop_id"
+    log_console 'setup_shutdown_shortcut' "Creating $user_apps/$desktop_id"
     # ~/.local 등 중간 폴더가 root 소유로 만들어지지 않게 사용자 권한으로 폴더를 만듦
     sudo -u "$user_name" mkdir -p "$user_apps"
     cat > "$user_apps/$desktop_id" <<EOF
@@ -88,7 +99,7 @@ sudo -u "$user_name" mkdir -p "$(dirname "$panel_ini")"
 if [[ ! -f "$panel_ini" ]]; then
     # 사용자 파일이 없으면 시스템 기본 파일에서 시작 (toggle_rotate의 labwc rc.xml와 같은 방식)
     if [[ -f "$system_ini" ]]; then
-        echo "Starting $panel_ini from $system_ini"
+        log_console 'setup_shutdown_shortcut' "Starting $panel_ini from $system_ini"
         tr -d '\r' < "$system_ini" > "$panel_ini"
     else
         printf '[panel]\n' > "$panel_ini"
@@ -122,6 +133,6 @@ if [[ -d "$user_apps" ]]; then
     chown -R "$user_name:" "$user_apps"
 fi
 
-echo "Added $entry to panel launchers in $panel_ini"
-echo "The shutdown icon opens the same Shutdown Options window as the Raspberry Pi menu Shutdown."
-echo "If the icon does not appear, log in again to refresh the panel."
+log_console 'setup_shutdown_shortcut' "Added $entry to panel launchers in $panel_ini"
+log_console 'setup_shutdown_shortcut' "The shutdown icon opens the same Shutdown Options window as the Raspberry Pi menu Shutdown."
+log_console 'setup_shutdown_shortcut' "If the icon does not appear, log in again to refresh the panel."

@@ -3,8 +3,19 @@
 # 사용법: sudo bash scripts/setup_sftp.sh
 set -euo pipefail
 
+# 로그 형식 함수는 tools/silent-log/silent-log.sh가 원본이다. 못 찾으면 기존 echo와 같은 출력으로 계속한다.
+if ! declare -F log_console >/dev/null 2>&1; then
+    _silent_log="$(dirname "${BASH_SOURCE[0]:-}")/../../../tools/silent-log/silent-log.sh"
+    if [[ -f "${BASH_SOURCE[0]:-}" && -f "$_silent_log" ]]; then
+        # shellcheck source=/dev/null
+        source "$_silent_log" 2>/dev/null || true
+    fi
+    unset _silent_log
+    declare -F log_console >/dev/null 2>&1 || log_console() { printf '%s\n' "${2:-}"; }
+fi
+
 if [[ $EUID -ne 0 ]]; then
-    echo "Root privileges required. Run with sudo: sudo bash $0" >&2
+    log_console 'setup_sftp' "Root privileges required. Run with sudo: sudo bash $0" >&2
     exit 1
 fi
 
@@ -16,20 +27,20 @@ if systemctl is-enabled --quiet ssh 2>/dev/null && systemctl is-active --quiet s
 fi
 
 # 1. raspi-config 비대화형 모드로 SSH 활성화 (0 = enable)
-echo "[1/3] Enabling SSH via raspi-config"
+log_console 'setup_sftp' "[1/3] Enabling SSH via raspi-config"
 raspi-config nonint do_ssh 0
 
 # 2. 서비스 등록 및 시작
-echo "[2/3] Enabling and starting ssh service"
+log_console 'setup_sftp' "[2/3] Enabling and starting ssh service"
 systemctl enable ssh
 systemctl start ssh
 
 # 3. 상태 확인 및 접속 정보 출력
-echo "[3/3] Checking status"
+log_console 'setup_sftp' "[3/3] Checking status"
 if systemctl is-active --quiet ssh; then
-    echo "ssh service is running"
+    log_console 'setup_sftp' "ssh service is running"
 else
-    echo "Failed to start ssh service" >&2
+    log_console 'setup_sftp' "Failed to start ssh service" >&2
     systemctl status ssh --no-pager >&2 || true
     exit 1
 fi

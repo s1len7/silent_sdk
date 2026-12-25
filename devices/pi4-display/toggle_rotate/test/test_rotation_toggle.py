@@ -2,6 +2,20 @@ import json
 import subprocess
 import sys
 
+# silent_log.py 복사본이 같은 폴더에 없으면 기존 print 출력으로 계속한다.
+try:
+    import silent_log
+    silent_log.configure(module="test_rotation_toggle", file="")
+except ImportError:
+    silent_log = None
+
+
+def log(level, msg):
+    if silent_log is not None:
+        silent_log.log(level, msg)
+    else:
+        print(msg)
+
 STATE_FILE = "/tmp/dsi1_rotate_state.txt"
 OUTPUT_NAME = "DSI-1"
 
@@ -66,7 +80,7 @@ def main() -> None:
         target = "normal"
 
     set_rotation(target)
-    print(f"{OUTPUT_NAME} 상태 변경 완료: {current_transform} -> {target}")
+    log("info", f"{OUTPUT_NAME} 상태 변경 완료: {current_transform} -> {target}")
 
 
 if __name__ == "__main__":

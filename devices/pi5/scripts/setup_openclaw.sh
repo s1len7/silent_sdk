@@ -8,8 +8,19 @@
 # 사용법: sudo bash scripts/setup_openclaw.sh
 set -euo pipefail
 
+# 로그 형식 함수는 tools/silent-log/silent-log.sh가 원본이다. 못 찾으면 기존 echo와 같은 출력으로 계속한다.
+if ! declare -F log_console >/dev/null 2>&1; then
+    _silent_log="$(dirname "${BASH_SOURCE[0]:-}")/../../../tools/silent-log/silent-log.sh"
+    if [[ -f "${BASH_SOURCE[0]:-}" && -f "$_silent_log" ]]; then
+        # shellcheck source=/dev/null
+        source "$_silent_log" 2>/dev/null || true
+    fi
+    unset _silent_log
+    declare -F log_console >/dev/null 2>&1 || log_console() { printf '%s\n' "${2:-}"; }
+fi
+
 if [[ $EUID -ne 0 ]]; then
-    echo "Root privileges required. Run with sudo: sudo bash $0" >&2
+    log_console 'setup_openclaw' "Root privileges required. Run with sudo: sudo bash $0" >&2
     exit 1
 fi
 
@@ -25,7 +36,7 @@ free_model=openrouter/openrouter/free
 node_id=1000
 
 if ! command -v docker >/dev/null; then
-    echo "docker not found. Run setup_docker.sh first." >&2
+    log_console 'setup_openclaw' "docker not found. Run setup_docker.sh first." >&2
     exit 1
 fi
 
@@ -64,7 +75,7 @@ wait_healthy() {
         [[ "$status" == healthy ]] && return 0
         sleep 5
     done
-    echo "OpenClaw gateway did not become healthy (status: ${status:-none})" >&2
+    log_console 'setup_openclaw' "OpenClaw gateway did not become healthy (status: ${status:-none})" >&2
     docker compose -f "$compose" logs --tail 20 openclaw >&2 || true
     return 1
 }
@@ -75,49 +86,49 @@ if [[ -f "$config" ]] && compose_running "$compose" && model_ready && key_ready 
 fi
 
 # 1. 데이터 폴더 (컨테이너 사용자 node가 쓸 수 있게 소유자를 맞춤)
-echo "[1/5] Preparing $data_dir"
+log_console 'setup_openclaw' "[1/5] Preparing $data_dir"
 mkdir -p "$data_dir"
 chown -R "$node_id:$node_id" "$data_dir"
 
 # 2. 공식 onboard (비대화형): Gateway는 랜 공개 + token 인증, 채널·스킬은 나중에 사용자가 설정
 #    Gateway가 아직 없으므로 일회용 컨테이너로 실행하고, 서비스 설치·상태 확인은 하지 않음
 if [[ ! -f "$config" ]]; then
-    echo "[2/5] Running openclaw onboard (lan + token)"
+    log_console 'setup_openclaw' "[2/5] Running openclaw onboard (lan + token)"
     docker compose -f "$compose" down
     docker compose -f "$compose" run --rm --no-deps -T openclaw node openclaw.mjs onboard \
         --non-interactive --accept-risk --mode local --flow quickstart \
         --auth-choice skip --gateway-bind lan --gateway-auth token --no-install-daemon --skip-health \
         --skip-channels --skip-skills --skip-search --skip-ui --suppress-gateway-token-output
     if [[ ! -f "$config" ]]; then
-        echo "Onboarding did not create $config" >&2
+        log_console 'setup_openclaw' "Onboarding did not create $config" >&2
         exit 1
     fi
 fi
 
 # 3. Gateway 실행
-echo "[3/5] Starting OpenClaw gateway"
+log_console 'setup_openclaw' "[3/5] Starting OpenClaw gateway"
 docker compose -f "$compose" up -d
 wait_healthy
 
 # 4. 기본 모델을 OpenRouter 무료 라우터로 설정
 restart_needed=false
 if ! model_ready; then
-    echo "[4/5] Setting the default model to $free_model"
+    log_console 'setup_openclaw' "[4/5] Setting the default model to $free_model"
     oc models set "$free_model"
 fi
 
 # 5. API 키 등록 (명령줄 인자로 넘기면 ps에 보이므로 표준 입력으로 넘김)
 if [[ -z "$api_key" ]]; then
-    echo "[5/5] OPENROUTER_API_KEY is empty in $env_file. Add the key and run this script again."
+    log_console 'setup_openclaw' "[5/5] OPENROUTER_API_KEY is empty in $env_file. Add the key and run this script again."
 elif ! key_ready; then
-    echo "[5/5] Saving the OpenRouter API key"
+    log_console 'setup_openclaw' "[5/5] Saving the OpenRouter API key"
     printf '%s\n' "$api_key" | oc models auth paste-api-key --provider openrouter
     restart_needed=true
 fi
 if [[ -z "$gemini_key" ]]; then
-    echo "[5/5] GEMINI_API_KEY is empty in $env_file. Add the key and run this script again to use Gemini."
+    log_console 'setup_openclaw' "[5/5] GEMINI_API_KEY is empty in $env_file. Add the key and run this script again to use Gemini."
 elif ! gemini_ready; then
-    echo "[5/5] Saving the Gemini API key"
+    log_console 'setup_openclaw' "[5/5] Saving the Gemini API key"
     printf '%s\n' "$gemini_key" | oc models auth paste-api-key --provider google
     restart_needed=true
 fi
@@ -127,4 +138,4 @@ if [[ "$restart_needed" == true ]]; then
     wait_healthy
 fi
 
-echo "OpenClaw gateway is running: ws://$(hostname).local:18789 (lan, token auth)"
+log_console 'setup_openclaw' "OpenClaw gateway is running: ws://$(hostname).local:18789 (lan, token auth)"

@@ -5,8 +5,19 @@
 # 사용법: sudo bash scripts/setup_opencode.sh
 set -euo pipefail
 
+# 로그 형식 함수는 tools/silent-log/silent-log.sh가 원본이다. 못 찾으면 기존 echo와 같은 출력으로 계속한다.
+if ! declare -F log_console >/dev/null 2>&1; then
+    _silent_log="$(dirname "${BASH_SOURCE[0]:-}")/../../../tools/silent-log/silent-log.sh"
+    if [[ -f "${BASH_SOURCE[0]:-}" && -f "$_silent_log" ]]; then
+        # shellcheck source=/dev/null
+        source "$_silent_log" 2>/dev/null || true
+    fi
+    unset _silent_log
+    declare -F log_console >/dev/null 2>&1 || log_console() { printf '%s\n' "${2:-}"; }
+fi
+
 if [[ $EUID -ne 0 ]]; then
-    echo "Root privileges required. Run with sudo: sudo bash $0" >&2
+    log_console 'setup_opencode' "Root privileges required. Run with sudo: sudo bash $0" >&2
     exit 1
 fi
 
@@ -16,7 +27,7 @@ source "$(dirname "$0")/lib.sh"
 user="${SUDO_USER:-root}"
 user_home="$(getent passwd "$user" | cut -d: -f6)"
 if [[ -z "$user_home" || ! -d "$user_home" ]]; then
-    echo "Home directory not found for user $user" >&2
+    log_console 'setup_opencode' "Home directory not found for user $user" >&2
     exit 1
 fi
 prefix="$user_home/.local"
@@ -29,15 +40,15 @@ if [[ -x "$opencode_bin" ]] && [[ "$(sudo -u "$user" -H "$opencode_bin" --versio
 fi
 
 # 공식 설치 스크립트: 사용자 권한으로 설치해 파일이 사용자 소유가 되게 함
-echo "Installing OpenCode v2 (official install script) for $user"
+log_console 'setup_opencode' "Installing OpenCode v2 (official install script) for $user"
 sudo -u "$user" -H bash -c 'curl -fsSL https://opencode.ai/v2/install | bash'
 sudo -u "$user" -H mkdir -p "$prefix/bin"
 sudo -u "$user" -H ln -sf "$opencode_bin" "$link_bin"
 
 if ! version="$(sudo -u "$user" -H "$opencode_bin" --version 2>/dev/null)"; then
-    echo "OpenCode CLI does not run after install: $opencode_bin" >&2
+    log_console 'setup_opencode' "OpenCode CLI does not run after install: $opencode_bin" >&2
     exit 1
 fi
 
-echo "OpenCode $version installed at $opencode_bin (linked as $link_bin)"
-echo "Run 'opencode' in a new terminal (log out and back in if the command is not found)."
+log_console 'setup_opencode' "OpenCode $version installed at $opencode_bin (linked as $link_bin)"
+log_console 'setup_opencode' "Run 'opencode' in a new terminal (log out and back in if the command is not found)."

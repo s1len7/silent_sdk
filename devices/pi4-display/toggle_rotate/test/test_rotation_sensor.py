@@ -1,6 +1,20 @@
 from gpiozero import DigitalInputDevice
 from signal import pause
 
+# silent_log.py 복사본이 같은 폴더에 없으면 기존 print 출력으로 계속한다.
+try:
+    import silent_log
+    silent_log.configure(module="test_rotation_sensor", file="")
+except ImportError:
+    silent_log = None
+
+
+def log(level, msg):
+    if silent_log is not None:
+        silent_log.log(level, msg)
+    else:
+        print(msg)
+
 
 SENSOR_PIN = 17  # BCM GPIO17 = 물리 핀 11번
 # SENSOR_PIN = 3  # BCM GPIO17 = 물리 핀 5번
@@ -16,13 +30,13 @@ def sensor_changed():
     value = sensor.value
 
     if value:
-        print("Sensor value: 1 -> Rotation: 180 degree")
+        log("info", "Sensor value: 1 -> Rotation: 180 degree")
     else:
-        print("Sensor value: 0 -> Rotation: 0 degree")
+        log("info", "Sensor value: 0 -> Rotation: 0 degree")
 
 
 sensor.when_activated = sensor_changed
 sensor.when_deactivated = sensor_changed
 
-print("Rotation sensor test started")
+log("info", "Rotation sensor test started")
 pause()

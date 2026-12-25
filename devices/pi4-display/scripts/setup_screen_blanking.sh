@@ -5,11 +5,22 @@
 # 사용법: sudo bash scripts/setup_screen_blanking.sh
 set -euo pipefail
 
+# 로그 형식 함수는 tools/silent-log/silent-log.sh가 원본이다. 못 찾으면 기존 echo와 같은 출력으로 계속한다.
+if ! declare -F log_console >/dev/null 2>&1; then
+    _silent_log="$(dirname "${BASH_SOURCE[0]:-}")/../../../tools/silent-log/silent-log.sh"
+    if [[ -f "${BASH_SOURCE[0]:-}" && -f "$_silent_log" ]]; then
+        # shellcheck source=/dev/null
+        source "$_silent_log" 2>/dev/null || true
+    fi
+    unset _silent_log
+    declare -F log_console >/dev/null 2>&1 || log_console() { printf '%s\n' "${2:-}"; }
+fi
+
 # 화면이 꺼지기까지 입력 없는 시간(초)
 timeout=5
 
 if [[ $EUID -ne 0 ]]; then
-    echo "Root privileges required. Run with sudo: sudo bash $0" >&2
+    log_console 'setup_screen_blanking' "Root privileges required. Run with sudo: sudo bash $0" >&2
     exit 1
 fi
 
@@ -37,5 +48,5 @@ echo "$line" >> "$autostart"
 chmod +x "$autostart"
 chown -R "$user_name:" "$user_home/.config/labwc"
 
-echo "Screen blanking set to ${timeout}s in $autostart"
-echo "Reboot or log in again to apply."
+log_console 'setup_screen_blanking' "Screen blanking set to ${timeout}s in $autostart"
+log_console 'setup_screen_blanking' "Reboot or log in again to apply."
