@@ -71,7 +71,7 @@
         "-s",
         "tools/open-agent-relay/tests"
       ],
-      "cwd": "."
+      "cwd": "../.."
     },
     "hermes-version": {
       "description": "Hermes CLI 버전 및 ACP 명령 확인",
