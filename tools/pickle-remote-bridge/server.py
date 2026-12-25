@@ -13,6 +13,7 @@ import os
 import subprocess
 import sys
 import time
+import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
@@ -54,6 +55,152 @@ def make_handler(config: dict[str, Any], token: str, audit_path: Path | None):
     timeout_sec = int(config.get("timeout_sec", 30))
     max_output_bytes = int(config.get("max_output_bytes", 16384))
 
+    def _execute_action(action_name: str, client_ip: str) -> tuple[int, dict[str, Any]]:
+        spec = actions[action_name]
+        cmd = list(spec["cmd"])
+        cwd = spec.get("cwd") or None
+        start = time.monotonic()
+
+        try:
+            run_kwargs: dict[str, Any] = {}
+            if os.name == "nt":
+                run_kwargs["creationflags"] = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+            proc = subprocess.run(  # noqa: S603
+                cmd,
+                cwd=cwd,
+                shell=False,
+                capture_output=True,
+                text=True,
+                timeout=int(spec.get("timeout_sec", timeout_sec)),
+                check=False,
+                **run_kwargs,
+            )
+            elapsed_ms = int((time.monotonic() - start) * 1000)
+            result = {
+                "ok": proc.returncode == 0,
+                "action": action_name,
+                "exit_code": proc.returncode,
+                "elapsed_ms": elapsed_ms,
+                "stdout": _truncate(proc.stdout or "", max_output_bytes),
+                "stderr": _truncate(proc.stderr or "", max_output_bytes),
+            }
+            append_audit(
+                audit_path,
+                {
+                    "ts": time.time(),
+                    "event": "run",
+                    "action": action_name,
+                    "exit_code": proc.returncode,
+                    "elapsed_ms": elapsed_ms,
+                    "client_ip": client_ip,
+                },
+            )
+            return 200, result
+        except subprocess.TimeoutExpired:
+            elapsed_ms = int((time.monotonic() - start) * 1000)
+            append_audit(
+                audit_path,
+                {
+                    "ts": time.time(),
+                    "event": "timeout",
+                    "action": action_name,
+                    "elapsed_ms": elapsed_ms,
+                    "client_ip": client_ip,
+                },
+            )
+            return 504, {"ok": False, "action": action_name, "error": "timeout", "elapsed_ms": elapsed_ms}
+
+    def _mcp_tool_name(action_name: str) -> str:
+        return action_name.replace("-", "_")
+
+    def _mcp_action_map() -> dict[str, str]:
+        return {_mcp_tool_name(name): name for name in actions}
+
+    def _handle_mcp(handler_self: BaseHTTPRequestHandler, req: dict[str, Any]) -> None:
+        method = req.get("method")
+        req_id = req.get("id")
+        session_id = handler_self.headers.get("Mcp-Session-Id") or str(uuid.uuid4())
+
+        def send_rpc(result_obj: dict[str, Any]) -> None:
+            body = json.dumps({"jsonrpc": "2.0", "id": req_id, "result": result_obj}, ensure_ascii=False).encode("utf-8")
+            handler_self.send_response(200)
+            handler_self.send_header("Content-Type", "application/json; charset=utf-8")
+            handler_self.send_header("Mcp-Session-Id", session_id)
+            handler_self.send_header("Content-Length", str(len(body)))
+            handler_self.end_headers()
+            handler_self.wfile.write(body)
+
+        def send_rpc_err(code: int, message: str) -> None:
+            body = json.dumps(
+                {"jsonrpc": "2.0", "id": req_id, "error": {"code": code, "message": message}},
+                ensure_ascii=False,
+            ).encode("utf-8")
+            handler_self.send_response(200)
+            handler_self.send_header("Content-Type", "application/json; charset=utf-8")
+            handler_self.send_header("Mcp-Session-Id", session_id)
+            handler_self.send_header("Content-Length", str(len(body)))
+            handler_self.end_headers()
+            handler_self.wfile.write(body)
+
+        if method == "notifications/initialized":
+            handler_self.send_response(202)
+            handler_self.send_header("Mcp-Session-Id", session_id)
+            handler_self.send_header("Content-Length", "0")
+            handler_self.end_headers()
+            return
+
+        if method == "initialize":
+            send_rpc(
+                {
+                    "protocolVersion": "2025-03-26",
+                    "capabilities": {"tools": {}},
+                    "serverInfo": {
+                        "name": "pickle-remote-bridge",
+                        "version": "1.0.0",
+                    },
+                    "instructions": "Allowlisted desktop actions exposed over MCP Streamable HTTP.",
+                }
+            )
+            return
+
+        if method == "tools/list":
+            tools = []
+            for action_name, spec in sorted(actions.items()):
+                tools.append(
+                    {
+                        "name": _mcp_tool_name(action_name),
+                        "description": str(spec.get("description") or f"Run allowlisted action '{action_name}'"),
+                        "inputSchema": {
+                            "type": "object",
+                            "properties": {},
+                            "additionalProperties": False,
+                        },
+                    }
+                )
+            send_rpc({"tools": tools})
+            return
+
+        if method == "tools/call":
+            params = req.get("params") if isinstance(req.get("params"), dict) else {}
+            tool_name = params.get("name")
+            action_map = _mcp_action_map()
+            if not isinstance(tool_name, str) or tool_name not in action_map:
+                send_rpc_err(-32602, f"Unknown tool: {tool_name}")
+                return
+            action_name = action_map[tool_name]
+            status_code, payload = _execute_action(action_name, handler_self._client_ip())
+            is_err = (status_code != 200) or (not payload.get("ok", False))
+            send_rpc(
+                {
+                    "content": [{"type": "text", "text": json.dumps(payload, ensure_ascii=False)}],
+                    "structuredContent": payload,
+                    "isError": is_err,
+                }
+            )
+            return
+
+        send_rpc_err(-32601, f"Method not found: {method}")
+
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, format: str, *args: Any) -> None:  # noqa: A002
             return
@@ -84,14 +231,23 @@ def make_handler(config: dict[str, Any], token: str, audit_path: Path | None):
             if route == "/health":
                 self._send_json(
                     200,
-                    {"ok": True, "actions": sorted(actions.keys())},
+                    {"ok": True, "actions": sorted(actions.keys()), "mcp": True},
                 )
+                return
+            self._send_json(404, {"ok": False, "error": "not_found"})
+
+        def do_DELETE(self) -> None:  # noqa: N802
+            route = urlsplit(self.path).path
+            if route == "/mcp":
+                self.send_response(204)
+                self.send_header("Content-Length", "0")
+                self.end_headers()
                 return
             self._send_json(404, {"ok": False, "error": "not_found"})
 
         def do_POST(self) -> None:  # noqa: N802
             route = urlsplit(self.path).path
-            if route != "/run":
+            if route not in ("/run", "/mcp"):
                 self._send_json(404, {"ok": False, "error": "not_found"})
                 return
             if not self._check_auth():
@@ -118,6 +274,10 @@ def make_handler(config: dict[str, Any], token: str, audit_path: Path | None):
                 self._send_json(400, {"ok": False, "error": "invalid_json"})
                 return
 
+            if route == "/mcp":
+                _handle_mcp(self, req)
+                return
+
             action_name = req.get("action")
             if not isinstance(action_name, str) or action_name not in actions:
                 append_audit(
@@ -132,61 +292,8 @@ def make_handler(config: dict[str, Any], token: str, audit_path: Path | None):
                 self._send_json(403, {"ok": False, "error": "action_not_allowed"})
                 return
 
-            spec = actions[action_name]
-            cmd = list(spec["cmd"])
-            cwd = spec.get("cwd") or None
-            start = time.monotonic()
-
-            try:
-                run_kwargs: dict[str, Any] = {}
-                if os.name == "nt":
-                    run_kwargs["creationflags"] = getattr(subprocess, "CREATE_NO_WINDOW", 0)
-                proc = subprocess.run(  # noqa: S603
-                    cmd,
-                    cwd=cwd,
-                    shell=False,
-                    capture_output=True,
-                    text=True,
-                    timeout=int(spec.get("timeout_sec", timeout_sec)),
-                    check=False,
-                    **run_kwargs,
-                )
-                elapsed_ms = int((time.monotonic() - start) * 1000)
-                result = {
-                    "ok": proc.returncode == 0,
-                    "action": action_name,
-                    "exit_code": proc.returncode,
-                    "elapsed_ms": elapsed_ms,
-                    "stdout": _truncate(proc.stdout or "", max_output_bytes),
-                    "stderr": _truncate(proc.stderr or "", max_output_bytes),
-                }
-                append_audit(
-                    audit_path,
-                    {
-                        "ts": time.time(),
-                        "event": "run",
-                        "action": action_name,
-                        "exit_code": proc.returncode,
-                        "elapsed_ms": elapsed_ms,
-                        "client_ip": self._client_ip(),
-                    },
-                )
-                self._send_json(200, result)
-            except subprocess.TimeoutExpired:
-                elapsed_ms = int((time.monotonic() - start) * 1000)
-                append_audit(
-                    audit_path,
-                    {
-                        "ts": time.time(),
-                        "event": "timeout",
-                        "action": action_name,
-                        "elapsed_ms": elapsed_ms,
-                    },
-                )
-                self._send_json(
-                    504,
-                    {"ok": False, "action": action_name, "error": "timeout", "elapsed_ms": elapsed_ms},
-                )
+            status_code, result = _execute_action(action_name, self._client_ip())
+            self._send_json(status_code, result)
 
     return Handler
 

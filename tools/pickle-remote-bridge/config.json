@@ -23,6 +23,36 @@
       ],
       "cwd": "."
     },
+    "git-pull": {
+      "description": "silent_sdk main 최신화 (rebase + autostash)",
+      "cmd": [
+        "git",
+        "pull",
+        "--rebase",
+        "--autostash",
+        "origin",
+        "main"
+      ],
+      "cwd": "."
+    },
+    "discord-status": {
+      "description": "실행 중인 Discord 브리지 프로세스 확인",
+      "cmd": [
+        "powershell",
+        "-NoProfile",
+        "-Command",
+        "Get-CimInstance Win32_Process -Filter \"Name='python.exe' OR Name='pythonw.exe'\" | Where-Object { $_.CommandLine -like '*discord*bridge.py*' } | Select-Object ProcessId, Name, CommandLine"
+      ]
+    },
+    "peerchat-status": {
+      "description": "실행 중인 peerchat-relay 프로세스 확인",
+      "cmd": [
+        "powershell",
+        "-NoProfile",
+        "-Command",
+        "Get-CimInstance Win32_Process -Filter \"Name='python.exe' OR Name='pythonw.exe'\" | Where-Object { $_.CommandLine -like '*peerchat-relay*bridge.py*' } | Select-Object ProcessId, Name, CommandLine"
+      ]
+    },
     "relay-health": {
       "description": "로컬 OpenAgentRelay 헬스 체크",
       "cmd": [
