@@ -8,10 +8,14 @@ param(
 
 $ErrorActionPreference = 'Continue'
 $script:LogFile = $LogFile
+$script:RepoRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
+. (Join-Path $script:RepoRoot 'tools\silent-log\silent-log.ps1')
 function Write-Step {
     param([string]$Message)
-    Write-Output $Message
-    if ($script:LogFile) { $Message | Out-File $script:LogFile -Append -Encoding UTF8 }
+    Write-LogConsole 'bw-session' $Message
+    if ($script:LogFile) {
+        try { Write-LogfmtFile -Path $script:LogFile -Level 'info' -Msg $Message -Fields ([ordered]@{ module = 'bw-session' }) } catch { Write-Verbose "Log write failed: $_" }
+    }
 }
 trap {
     $msg = $_.Exception.Message -replace 'https?://\S+', '[url]'
