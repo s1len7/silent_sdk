@@ -373,7 +373,7 @@ class MiddlewareTests(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertEqual(content_type, "text/event-stream; charset=utf-8")
         self.assertIn('"delta":{"role":"assistant"}', stream_text)
-        self.assertIn('"delta":{"reasoning_content":"Junie 작업 중..."}', stream_text)
+        self.assertIn('"delta":{"reasoning_content":"junie 작업 중..."}', stream_text)
         self.assertIn('"delta":{"content":"Hello"}', stream_text)
         self.assertIn('"delta":{"content":" from fake adapter"}', stream_text)
         content_deltas = [
@@ -381,7 +381,7 @@ class MiddlewareTests(unittest.TestCase):
             for line in stream_text.splitlines()
             if line.startswith("data: {")
         ]
-        self.assertNotIn("Junie 작업 중...", "".join(content_deltas))
+        self.assertNotIn("junie 작업 중...", "".join(content_deltas))
         self.assertTrue(stream_text.endswith("data: [DONE]\n\n"))
         self.assertEqual(len(self.adapter.requests), 1)
 
@@ -410,12 +410,12 @@ class MiddlewareTests(unittest.TestCase):
         keepalives = [
             event
             for event in events
-            if event["choices"][0]["delta"] == {"reasoning_content": "Junie 작업 중..."}
+            if event["choices"][0]["delta"] == {"reasoning_content": "junie 작업 중..."}
         ]
         self.assertEqual(status, 200)
         self.assertEqual(
             events[1]["choices"][0]["delta"],
-            {"reasoning_content": "Junie 작업 중..."},
+            {"reasoning_content": "junie 작업 중..."},
         )
         self.assertGreaterEqual(len(keepalives), 1)
         self.assertTrue(all(event["object"] == "chat.completion.chunk" for event in keepalives))
@@ -445,7 +445,7 @@ class MiddlewareTests(unittest.TestCase):
             },
         }
 
-        with self.assertRaisesRegex(ValueError, "Read, Glob, and Grep"):
+        with self.assertRaisesRegex(ValueError, "Read, Glob, Grep, and Bash"):
             _make_config(raw_config, generated_token=False)
 
     def test_junie_adapter_rejects_empty_allowlist_before_process_launch(self):

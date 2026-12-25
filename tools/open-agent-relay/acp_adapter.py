@@ -190,11 +190,12 @@ class AcpSubprocessAdapter:
         finally:
             if timer is not None:
                 timer.cancel()
-            try:
-                if proc.stdin:
-                    proc.stdin.close()
-            except OSError:
-                pass
+            for stream in (proc.stdin, proc.stdout, proc.stderr):
+                try:
+                    if stream:
+                        stream.close()
+                except OSError:
+                    pass
             if proc.poll() is None:
                 proc.terminate()
                 try:
