@@ -3,21 +3,32 @@
 # users); unelevated sessions get the per-user install (%LOCALAPPDATA%, no admin
 # needed), so borrowed PCs without admin rights still work.
 
+# silent-log: status lines go through Write-LogConsole; fall back to plain
+# Write-Host output when the helper is not available (standalone copy).
+if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+    $silentLog = if ($PSScriptRoot) { Join-Path $PSScriptRoot '..\..\..\tools\silent-log\silent-log.ps1' }
+    if ($silentLog -and (Test-Path -LiteralPath $silentLog)) { . $silentLog }
+    if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+        function Write-LogConsole([string]$Module, [string]$Msg) { Write-Host $Msg }
+    }
+    Remove-Variable silentLog -ErrorAction SilentlyContinue
+}
+
 $ErrorActionPreference = 'Stop'
 $pathVerifyLib = Join-Path $PSScriptRoot '..\..\_shared\lib-path-verify.ps1'
 if (Test-Path -LiteralPath $pathVerifyLib) { . $pathVerifyLib }
-else { function Test-FreshCommandPath([string]$Command) { Write-Host "PATH verification skipped: $pathVerifyLib not found" } }
+else { function Test-FreshCommandPath([string]$Command) { Write-LogConsole 'setup-vscode' "PATH verification skipped: $pathVerifyLib not found" } }
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
 # Installer logs go to the setup log folder (TEMP when run alone)
 $logDir = if ($env:SILENT_SDK_LOG_DIR) { $env:SILENT_SDK_LOG_DIR } else { $env:TEMP }
-Write-Host 'Checking VS Code installation...'
+Write-LogConsole 'setup-vscode' 'Checking VS Code installation...'
 
 
 # Remove Explorer context menu entries (Open with Code). -LiteralPath is required:
 # the * key is a real registry key name, and wildcard expansion hangs for minutes.
 foreach ($k in 'Registry::HKEY_CLASSES_ROOT\*\shell\VSCode','Registry::HKEY_CLASSES_ROOT\Directory\shell\VSCode','Registry::HKEY_CLASSES_ROOT\Directory\Background\shell\VSCode') {
-    if (Test-Path -LiteralPath $k) { Remove-Item -LiteralPath $k -Recurse -Force -ErrorAction SilentlyContinue; Write-Host "Removed Explorer menu: $k" }
+    if (Test-Path -LiteralPath $k) { Remove-Item -LiteralPath $k -Recurse -Force -ErrorAction SilentlyContinue; Write-LogConsole 'setup-vscode' "Removed Explorer menu: $k" }
 }
 # Already installed (system or per-user install): VS Code keeps itself up to date.
 # The file alone is not enough to skip; the bin folder must be on PATH as well,
@@ -31,7 +42,7 @@ if ($code) {
             ForEach-Object { $_.Trim().TrimEnd('\') }) -contains $binDir.TrimEnd('\')
     }
     if ($onPath) {
-        Write-Host "VS Code is already installed and on PATH, skipped: $code"
+        Write-LogConsole 'setup-vscode' "VS Code is already installed and on PATH, skipped: $code"
         $global:SetupStepSkipped = $true
         return
     }
@@ -41,7 +52,7 @@ if ($code) {
         if ($path -and -not $path.EndsWith(';')) { $path = "$path;" }
         [Environment]::SetEnvironmentVariable('Path', "$path$binDir", $scope)
         Test-FreshCommandPath 'code'
-        Write-Host "VS Code is installed; added $binDir to the $scope PATH (open a new terminal to use code)"
+        Write-LogConsole 'setup-vscode' "VS Code is installed; added $binDir to the $scope PATH (open a new terminal to use code)"
         return
     } catch {
         Write-Warning "VS Code is installed but $binDir could not be added to the $scope PATH: $($_.Exception.Message)"
@@ -56,13 +67,13 @@ $url = 'https://update.code.visualstudio.com/latest/win32-x64-user/stable'  # al
 $exe = "$env:TEMP\VSCodeSetup-x64.exe"
 $expected = "$env:LOCALAPPDATA\Programs\Microsoft VS Code\Code.exe"  # always per-user
 $scope = 'per-user'
-Write-Host "Downloading $(Split-Path $exe -Leaf) for $scope install"
+Write-LogConsole 'setup-vscode' "Downloading $(Split-Path $exe -Leaf) for $scope install"
 & curl.exe -fL --progress-bar --connect-timeout 30 --max-time 600 -o $exe $url
 if ($LASTEXITCODE -ne 0) { throw "Download failed: exit code $LASTEXITCODE" }
 
 # Tasks: no launch after install, add to PATH, Explorer "Open with Code", file associations
 $tasks = '!runcode,addtopath,!addcontextmenufiles,!addcontextmenufolders,associatewithfiles'
-Write-Host 'Installing VS Code (per-user, usually under 2 minutes)...'
+Write-LogConsole 'setup-vscode' 'Installing VS Code (per-user, usually under 2 minutes)...'
 $p = Start-Process $exe -ArgumentList "/VERYSILENT /NORESTART /SUPPRESSMSGBOXES /MERGETASKS=$tasks /LOG=`"$logDir\vscode-install.log`"" -PassThru
 $waited = 0
 while (-not $p.WaitForExit(15000)) {
@@ -78,4 +89,4 @@ if (-not (Test-Path $expected)) { throw "Code.exe not found after install: $expe
 foreach ($k in 'Registry::HKEY_CLASSES_ROOT\*\shell\VSCode','Registry::HKEY_CLASSES_ROOT\Directory\shell\VSCode','Registry::HKEY_CLASSES_ROOT\Directory\Background\shell\VSCode') {
     if (Test-Path -LiteralPath $k) { Remove-Item -LiteralPath $k -Recurse -Force -ErrorAction SilentlyContinue }
 }
-Write-Host "VS Code setup done ($scope): $expected"
+Write-LogConsole 'setup-vscode' "VS Code setup done ($scope): $expected"

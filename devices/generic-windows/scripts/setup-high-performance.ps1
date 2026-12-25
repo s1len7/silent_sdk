@@ -3,6 +3,17 @@
 # Revert with: powercfg /setactive 381b4222-f694-41f0-9685-ff5bb260df2e (Balanced)
 # Windows 10 only (all editions/builds, incl. IoT LTSC); Windows 11 skips.
 
+# silent-log: status lines go through Write-LogConsole; fall back to plain
+# Write-Host output when the helper is not available (standalone copy).
+if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+    $silentLog = if ($PSScriptRoot) { Join-Path $PSScriptRoot '..\..\..\tools\silent-log\silent-log.ps1' }
+    if ($silentLog -and (Test-Path -LiteralPath $silentLog)) { . $silentLog }
+    if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+        function Write-LogConsole([string]$Module, [string]$Msg) { Write-Host $Msg }
+    }
+    Remove-Variable silentLog -ErrorAction SilentlyContinue
+}
+
 $ErrorActionPreference = 'Stop'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
@@ -17,7 +28,7 @@ function Test-Windows10 {
 
 if (-not (Test-Windows10)) {
     $os = Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion' -Name 'ProductName' -ErrorAction SilentlyContinue
-    Write-Host "Skipping: Windows 10 only ($($os.ProductName)); Windows 11 is not configured by this step"
+    Write-LogConsole 'setup-high-performance' "Skipping: Windows 10 only ($($os.ProductName)); Windows 11 is not configured by this step"
     $global:SetupStepSkipped = $true
     return
 }
@@ -48,7 +59,7 @@ function Get-ActiveSchemeGuid {
 $active = Invoke-Powercfg @('/getactivescheme')
 $activeGuid = Get-ActiveSchemeGuid $active
 if ($activeGuid -eq $highPerformanceGuid) {
-    Write-Host 'High performance power plan is already active, skipped'
+    Write-LogConsole 'setup-high-performance' 'High performance power plan is already active, skipped'
     $global:SetupStepSkipped = $true
     return
 }
@@ -59,4 +70,4 @@ if ($set.ExitCode -ne 0) { throw "powercfg /setactive failed: exit code $($set.E
 $after = Invoke-Powercfg @('/getactivescheme')
 $afterGuid = Get-ActiveSchemeGuid $after
 if ($afterGuid -ne $highPerformanceGuid) { throw "High performance plan is not active (active: $afterGuid)" }
-Write-Host "High performance plan activated (previous: $activeGuid)"
+Write-LogConsole 'setup-high-performance' "High performance plan activated (previous: $activeGuid)"

@@ -2,6 +2,17 @@
 # Provisions the GitHub release bundle machine-wide together with its license file. Installing the bundle
 # without the license makes winget fail to start with "No applicable app licenses found".
 
+# silent-log: status lines go through Write-LogConsole; fall back to plain
+# Write-Host output when the helper is not available (standalone copy).
+if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+    $silentLog = if ($PSScriptRoot) { Join-Path $PSScriptRoot '..\..\..\tools\silent-log\silent-log.ps1' }
+    if ($silentLog -and (Test-Path -LiteralPath $silentLog)) { . $silentLog }
+    if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+        function Write-LogConsole([string]$Module, [string]$Msg) { Write-Host $Msg }
+    }
+    Remove-Variable silentLog -ErrorAction SilentlyContinue
+}
+
 $ErrorActionPreference = 'Stop'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
@@ -25,14 +36,14 @@ function Get-WinGetVersion {
         $version = & $winget --version
         if ($LASTEXITCODE -eq 0) { return $version }
     } catch {
-        Write-Host "winget does not start: $($_.Exception.Message)"
+        Write-LogConsole 'setup-winget' "winget does not start: $($_.Exception.Message)"
     }
     return $null
 }
 
 $version = Get-WinGetVersion
 if ($version) {
-    Write-Host "WinGet $version is already installed, skipped"
+    Write-LogConsole 'setup-winget' "WinGet $version is already installed, skipped"
     $global:SetupStepSkipped = $true
     return
 }
@@ -48,8 +59,8 @@ foreach ($pattern in '*.msixbundle', 'DesktopAppInstaller_Dependencies.zip', '*_
 $tmp = "$env:TEMP\winget-setup"
 New-Item -ItemType Directory -Force $tmp | Out-Null
 foreach ($a in $asset.Values) {
-    Write-Host "Downloading $($a.name)"
-    Write-Host "Downloading $(Split-Path "$tmp\$($a.name)" -Leaf)"
+    Write-LogConsole 'setup-winget' "Downloading $($a.name)"
+    Write-LogConsole 'setup-winget' "Downloading $(Split-Path "$tmp\$($a.name)" -Leaf)"
     & curl.exe -fL --progress-bar -o "$tmp\$($a.name)" $a.browser_download_url
     if ($LASTEXITCODE -ne 0) { throw "Download failed: exit code $LASTEXITCODE" }
 }
@@ -65,4 +76,4 @@ Add-AppxPackage -RegisterByFamilyName -MainPackage $family
 
 $version = Get-WinGetVersion
 if (-not $version) { throw "WinGet still does not start after provisioning $($release.tag_name)" }
-Write-Host "WinGet $version setup done: $(Get-WinGetPath)"
+Write-LogConsole 'setup-winget' "WinGet $version setup done: $(Get-WinGetPath)"

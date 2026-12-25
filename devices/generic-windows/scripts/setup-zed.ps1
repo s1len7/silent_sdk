@@ -2,6 +2,18 @@
 # OpenCode attach over ACP) from the official GitHub release installer.
 # Per-user Inno Setup, no admin rights needed. Telemetry is turned off in
 # the user settings; signing in and adding agents stay user steps.
+
+# silent-log: status lines go through Write-LogConsole; fall back to plain
+# Write-Host output when the helper is not available (standalone copy).
+if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+    $silentLog = if ($PSScriptRoot) { Join-Path $PSScriptRoot '..\..\..\tools\silent-log\silent-log.ps1' }
+    if ($silentLog -and (Test-Path -LiteralPath $silentLog)) { . $silentLog }
+    if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+        function Write-LogConsole([string]$Module, [string]$Msg) { Write-Host $Msg }
+    }
+    Remove-Variable silentLog -ErrorAction SilentlyContinue
+}
+
 $ErrorActionPreference = 'Stop'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
@@ -9,7 +21,7 @@ $zedExe = Join-Path $env:LOCALAPPDATA 'Programs\Zed\Zed.exe'
 $settingsFile = Join-Path $env:APPDATA 'Zed\settings.json'
 
 function Skip-Step($reason) {
-    Write-Host "Zed setup skipped: $reason"
+    Write-LogConsole 'setup-zed' "Zed setup skipped: $reason"
     $global:SetupStepSkipped = $true
 }
 
@@ -40,7 +52,7 @@ function Sync-TelemetryOff {
     }
     $json = $settings | ConvertTo-Json -Depth 10
     [IO.File]::WriteAllText($settingsFile, $json, (New-Object Text.UTF8Encoding($false)))
-    Write-Host "Zed telemetry turned off in $settingsFile"
+    Write-LogConsole 'setup-zed' "Zed telemetry turned off in $settingsFile"
 }
 
 if ((Test-Path -LiteralPath $zedExe -PathType Leaf) -and (Test-TelemetryOff)) {
@@ -54,16 +66,16 @@ if (-not (Test-Path -LiteralPath $zedExe -PathType Leaf)) {
         'ARM64' { 'aarch64' }
         default { throw "Unsupported architecture: $env:PROCESSOR_ARCHITECTURE" }
     }
-    Write-Host 'Reading the latest Zed release from GitHub'
+    Write-LogConsole 'setup-zed' 'Reading the latest Zed release from GitHub'
     $release = Invoke-RestMethod 'https://api.github.com/repos/zed-industries/zed/releases/latest' -UseBasicParsing -TimeoutSec 30
     $asset = $release.assets | Where-Object { $_.name -eq "Zed-$arch.exe" } | Select-Object -First 1
     if (-not $asset) { throw "Zed-$arch.exe not found in Zed release $($release.tag_name)" }
     $installer = Join-Path $env:TEMP $asset.name
-    Write-Host "Downloading $($asset.name) ($($release.tag_name), $([math]::Round($asset.size / 1MB)) MB)"
+    Write-LogConsole 'setup-zed' "Downloading $($asset.name) ($($release.tag_name), $([math]::Round($asset.size / 1MB)) MB)"
     & curl.exe -fL --progress-bar -o $installer $asset.browser_download_url
     if ($LASTEXITCODE -ne 0) { throw "Download failed: exit code $LASTEXITCODE" }
 
-    Write-Host 'Installing Zed (silent, per-user; usually under a minute)'
+    Write-LogConsole 'setup-zed' 'Installing Zed (silent, per-user; usually under a minute)'
     $started = Get-Date
     $p = Start-Process $installer -ArgumentList @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART') -Wait -PassThru
     $elapsed = [math]::Round(((Get-Date) - $started).TotalSeconds)
@@ -72,8 +84,8 @@ if (-not (Test-Path -LiteralPath $zedExe -PathType Leaf)) {
     if (-not (Test-Path -LiteralPath $zedExe -PathType Leaf)) {
         throw "Zed not found at $zedExe after install"
     }
-    Write-Host "Zed installed in ${elapsed}s: $zedExe"
+    Write-LogConsole 'setup-zed' "Zed installed in ${elapsed}s: $zedExe"
 }
 
 if (-not (Test-TelemetryOff)) { Sync-TelemetryOff }
-Write-Host 'Next step (user): start Zed and add agents from the ACP registry in the agent panel'
+Write-LogConsole 'setup-zed' 'Next step (user): start Zed and add agents from the ACP registry in the agent panel'

@@ -4,6 +4,18 @@
 # Per-user install, no admin rights needed. Accepting the Duck.ai terms on
 # first interactive run are pre-accepted in the config; setting a dashboard
 # password stays a user step.
+
+# silent-log: status lines go through Write-LogConsole; fall back to plain
+# Write-Host output when the helper is not available (standalone copy).
+if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+    $silentLog = if ($PSScriptRoot) { Join-Path $PSScriptRoot '..\..\..\tools\silent-log\silent-log.ps1' }
+    if ($silentLog -and (Test-Path -LiteralPath $silentLog)) { . $silentLog }
+    if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+        function Write-LogConsole([string]$Module, [string]$Msg) { Write-Host $Msg }
+    }
+    Remove-Variable silentLog -ErrorAction SilentlyContinue
+}
+
 $ErrorActionPreference = 'Stop'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
@@ -11,7 +23,7 @@ $installDir = Join-Path $env:LOCALAPPDATA 'Programs\duckchat'
 $duckExe = Join-Path $installDir 'duckchat.exe'
 
 function Skip-Step($reason) {
-    Write-Host "duckchat setup skipped: $reason"
+    Write-LogConsole 'setup-duckchat' "duckchat setup skipped: $reason"
     $global:SetupStepSkipped = $true
 }
 
@@ -26,14 +38,14 @@ function Sync-UserPath {
     $userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
     $newPath = if ($userPath) { "$userPath;$installDir" } else { $installDir }
     [Environment]::SetEnvironmentVariable('Path', $newPath, 'User')
-    Write-Host "Added to user PATH: $installDir"
-    Write-Host 'PATH change does not reach already running programs; open a new terminal, and restart the parent program if the terminal was opened inside one.'
+    Write-LogConsole 'setup-duckchat' "Added to user PATH: $installDir"
+    Write-LogConsole 'setup-duckchat' 'PATH change does not reach already running programs; open a new terminal, and restart the parent program if the terminal was opened inside one.'
 }
 
 
 $pathVerifyLib = Join-Path $PSScriptRoot '..\..\_shared\lib-path-verify.ps1'
 if (Test-Path -LiteralPath $pathVerifyLib) { . $pathVerifyLib }
-else { function Test-FreshCommandPath([string]$Command) { Write-Host "PATH verification skipped: $pathVerifyLib not found" } }
+else { function Test-FreshCommandPath([string]$Command) { Write-LogConsole 'setup-duckchat' "PATH verification skipped: $pathVerifyLib not found" } }
 
 
 function Sync-TermsAccepted {
@@ -55,7 +67,7 @@ function Sync-TermsAccepted {
     }
     $json = $config | ConvertTo-Json -Depth 10
     [IO.File]::WriteAllText($configFile, $json, (New-Object Text.UTF8Encoding($false)))
-    Write-Host "Duck.ai terms pre-accepted in $configFile"
+    Write-LogConsole 'setup-duckchat' "Duck.ai terms pre-accepted in $configFile"
 }
 
 if ((Test-Path -LiteralPath $duckExe -PathType Leaf) -and (Test-UserPath)) {
@@ -71,7 +83,7 @@ if (-not (Test-Path -LiteralPath $duckExe -PathType Leaf)) {
         'ARM64' { 'arm64' }
         default { throw "Unsupported architecture: $env:PROCESSOR_ARCHITECTURE" }
     }
-    Write-Host 'Reading the latest duckduckgo-chat-cli release from GitHub'
+    Write-LogConsole 'setup-duckchat' 'Reading the latest duckduckgo-chat-cli release from GitHub'
     $release = Invoke-RestMethod 'https://api.github.com/repos/benoitpetit/duckduckgo-chat-cli/releases/latest' -UseBasicParsing -TimeoutSec 30
     $assetName = "duckduckgo-chat-cli_$($release.tag_name)_windows_$arch.exe"
     $asset = $release.assets | Where-Object { $_.name -eq $assetName } | Select-Object -First 1
@@ -81,7 +93,7 @@ if (-not (Test-Path -LiteralPath $duckExe -PathType Leaf)) {
 
     $download = Join-Path $env:TEMP $assetName
     $hashFile = "$download.sha256"
-    Write-Host "Downloading $assetName ($($release.tag_name), $([math]::Round($asset.size / 1MB)) MB)"
+    Write-LogConsole 'setup-duckchat' "Downloading $assetName ($($release.tag_name), $([math]::Round($asset.size / 1MB)) MB)"
     & curl.exe -fL --progress-bar -o $download $asset.browser_download_url
     if ($LASTEXITCODE -ne 0) { throw "Download failed: exit code $LASTEXITCODE" }
     & curl.exe -fsSL -o $hashFile $hashAsset.browser_download_url
@@ -93,15 +105,15 @@ if (-not (Test-Path -LiteralPath $duckExe -PathType Leaf)) {
         Remove-Item $download, $hashFile -Force -ErrorAction SilentlyContinue
         throw "SHA-256 mismatch for $assetName; not installing"
     }
-    Write-Host 'SHA-256 verified'
+    Write-LogConsole 'setup-duckchat' 'SHA-256 verified'
 
     New-Item -ItemType Directory -Force $installDir | Out-Null
     Move-Item -LiteralPath $download -Destination $duckExe -Force
     Remove-Item $hashFile -Force -ErrorAction SilentlyContinue
-    Write-Host "duckchat installed: $duckExe"
+    Write-LogConsole 'setup-duckchat' "duckchat installed: $duckExe"
 }
 
 Sync-UserPath
 Sync-TermsAccepted
 Test-FreshCommandPath 'duckchat'
-Write-Host 'Next step (user): set a dashboard password before using the dashboard'
+Write-LogConsole 'setup-duckchat' 'Next step (user): set a dashboard password before using the dashboard'

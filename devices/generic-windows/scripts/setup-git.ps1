@@ -21,10 +21,22 @@ param(
     [string]$Edition = 'Full'
 )
 
+# silent-log: status lines go through Write-LogConsole; fall back to plain
+# Write-Host output when the helper is not available (standalone copy).
+if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+    $silentLog = if ($PSScriptRoot) { Join-Path $PSScriptRoot '..\..\..\tools\silent-log\silent-log.ps1' }
+    if ($silentLog -and (Test-Path -LiteralPath $silentLog)) { . $silentLog }
+    if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+        function Write-LogConsole([string]$Module, [string]$Msg) { Write-Host $Msg }
+    }
+    Remove-Variable silentLog -ErrorAction SilentlyContinue
+}
+
+
 $ErrorActionPreference = 'Stop'
 $pathVerifyLib = Join-Path $PSScriptRoot '..\..\_shared\lib-path-verify.ps1'
 if (Test-Path -LiteralPath $pathVerifyLib) { . $pathVerifyLib }
-else { function Test-FreshCommandPath([string]$Command) { Write-Host "PATH verification skipped: $pathVerifyLib not found" } }
+else { function Test-FreshCommandPath([string]$Command) { Write-LogConsole 'setup-git' "PATH verification skipped: $pathVerifyLib not found" } }
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
 $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
@@ -33,9 +45,9 @@ $os = Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion'
 
 # Remove Explorer context menu entries (Git GUI / Git Bash Here)
 foreach ($k in 'Registry::HKEY_CLASSES_ROOT\Directory\shell\git_gui','Registry::HKEY_CLASSES_ROOT\Directory\shell\git_shell','Registry::HKEY_CLASSES_ROOT\Directory\Background\shell\git_gui','Registry::HKEY_CLASSES_ROOT\Directory\Background\shell\git_shell') {
-    if (Test-Path $k) { Remove-Item $k -Recurse -Force -ErrorAction SilentlyContinue; Write-Host "Removed Explorer menu: $k" }
+    if (Test-Path $k) { Remove-Item $k -Recurse -Force -ErrorAction SilentlyContinue; Write-LogConsole 'setup-git' "Removed Explorer menu: $k" }
 }
-Write-Host "Environment: $($os.ProductName) build $($os.CurrentBuild), admin session: $isElevated, install scope: per-user, edition: $Edition"
+Write-LogConsole 'setup-git' "Environment: $($os.ProductName) build $($os.CurrentBuild), admin session: $isElevated, install scope: per-user, edition: $Edition"
 
 # Global settings (~/.gitconfig of this Windows account only):
 # commit identity with the GitHub noreply address so the real email never lands in commits,
@@ -72,7 +84,7 @@ $existingEdition = Get-GitEdition $git
 # Full is a superset of MinGit, so it satisfies either request and is
 # never downgraded. MinGit satisfies only a MinGit request.
 $editionSatisfied = ($existingEdition -eq 'Full') -or ($existingEdition -eq $Edition)
-if ($git) { Write-Host "Existing Git: $git ($existingEdition), requested edition: $Edition" }
+if ($git) { Write-LogConsole 'setup-git' "Existing Git: $git ($existingEdition), requested edition: $Edition" }
 
 # Global settings are checked separately from the install: each of the
 # configured settings is read back, and only missing or differing ones are set.
@@ -85,16 +97,16 @@ function Set-GlobalConfig {
     param()
     $pending = Get-PendingConfig
     if (-not $pending) {
-        Write-Host 'Git global settings already set, nothing to apply'
+        Write-LogConsole 'setup-git' 'Git global settings already set, nothing to apply'
         return
     }
     if (-not $PSCmdlet.ShouldProcess('git global config', 'Apply pending settings')) { return }
     foreach ($key in $pending) {
         & $git config --global $key $gitConfig[$key]
         if ($LASTEXITCODE -ne 0) { throw "git config $key failed: exit code $LASTEXITCODE" }
-        Write-Host "Git global setting $key = $($gitConfig[$key])"
+        Write-LogConsole 'setup-git' "Git global setting $key = $($gitConfig[$key])"
     }
-    Write-Host 'Git global settings are set'
+    Write-LogConsole 'setup-git' 'Git global settings are set'
 }
 
 function Test-GitOnPath {
@@ -116,7 +128,7 @@ function Add-GitToPath {
             if ($path -and -not $path.EndsWith(';')) { $path = "$path;" }
             [Environment]::SetEnvironmentVariable('Path', "$path$CmdDir", $scope)
             Test-FreshCommandPath 'git'
-            Write-Host "Added $CmdDir to the $scope PATH (open a new terminal to use git)"
+            Write-LogConsole 'setup-git' "Added $CmdDir to the $scope PATH (open a new terminal to use git)"
             return
         } catch {
             Write-Warning "$CmdDir could not be added to the $scope PATH: $($_.Exception.Message)"
@@ -131,7 +143,7 @@ function Add-GitToPath {
 if ($git -and $editionSatisfied -and -not (Get-PendingConfig)) {
     $cmdDir = Split-Path $git
     if (Test-GitOnPath $cmdDir) {
-        Write-Host "Git ($existingEdition) is already installed with the global settings and on PATH, skipped: $($gitConfig.Keys -join ', ')"
+        Write-LogConsole 'setup-git' "Git ($existingEdition) is already installed with the global settings and on PATH, skipped: $($gitConfig.Keys -join ', ')"
         $global:SetupStepSkipped = $true
         return
     }
@@ -140,17 +152,17 @@ if ($git -and $editionSatisfied -and -not (Get-PendingConfig)) {
 }
 
 if ($git -and $editionSatisfied) {
-    Write-Host 'Git is already installed, only setting the global settings'
+    Write-LogConsole 'setup-git' 'Git is already installed, only setting the global settings'
 } else {
     if ($git) {
-        Write-Host "Existing Git is $existingEdition but $Edition was requested, installing $Edition instead of skipping"
+        Write-LogConsole 'setup-git' "Existing Git is $existingEdition but $Edition was requested, installing $Edition instead of skipping"
     }
     $release = Invoke-RestMethod https://api.github.com/repos/git-for-windows/git/releases/latest -UseBasicParsing
     $pattern = if ($Edition -eq 'Full') { '^PortableGit-[\d.]+-64-bit\.7z\.exe$' } else { '^MinGit-[\d.]+-64-bit\.zip$' }
     $asset = $release.assets | Where-Object name -match $pattern | Select-Object -First 1
     if (-not $asset) { throw "$Edition asset not found in release $($release.tag_name)" }
     $file = "$env:TEMP\$($asset.name)"
-    Write-Host "Downloading $($asset.name)"
+    Write-LogConsole 'setup-git' "Downloading $($asset.name)"
     & curl.exe -fL --progress-bar -o $file $asset.browser_download_url
     if ($LASTEXITCODE -ne 0) { throw "Download failed: exit code $LASTEXITCODE" }
     if (-not (Test-Path $installDir)) { New-Item -ItemType Directory -Path $installDir -Force | Out-Null }
@@ -168,7 +180,7 @@ if ($git -and $editionSatisfied) {
     if ($installedEdition -ne $Edition) { throw "Installed Git edition is $installedEdition, expected $Edition ($git)" }
     if (-not (Test-GitOnPath (Split-Path $git))) { Add-GitToPath (Split-Path $git) }
     $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User')
-    Write-Host "Git $Edition $($release.tag_name) setup done: $(& $git --version)"
+    Write-LogConsole 'setup-git' "Git $Edition $($release.tag_name) setup done: $(& $git --version)"
 }
 
 # Global config goes to this account's home

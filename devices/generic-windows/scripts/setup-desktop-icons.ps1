@@ -3,9 +3,20 @@
 # settings apply to the account running this script.
 # Same setting as Settings > Personalization > Themes > Desktop icon settings. Refresh the desktop (F5) or sign in again to see them.
 
+# silent-log: status lines go through Write-LogConsole; fall back to plain
+# Write-Host output when the helper is not available (standalone copy).
+if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+    $silentLog = if ($PSScriptRoot) { Join-Path $PSScriptRoot '..\..\..\tools\silent-log\silent-log.ps1' }
+    if ($silentLog -and (Test-Path -LiteralPath $silentLog)) { . $silentLog }
+    if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+        function Write-LogConsole([string]$Module, [string]$Msg) { Write-Host $Msg }
+    }
+    Remove-Variable silentLog -ErrorAction SilentlyContinue
+}
+
 $ErrorActionPreference = 'Stop'
 $os = Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion'
-Write-Host "Environment: $($os.ProductName) build $($os.CurrentBuild), user: $env:USERNAME"
+Write-LogConsole 'setup-desktop-icons' "Environment: $($os.ProductName) build $($os.CurrentBuild), user: $env:USERNAME"
 
 # Desktop icon CLSIDs; value 0 under HideDesktopIcons\NewStartPanel means "show"
 $icons = [ordered]@{
@@ -20,7 +31,7 @@ $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\HideDesktopIcon
 $current = Get-ItemProperty $key -ErrorAction SilentlyContinue
 $hidden = @($icons.Keys | Where-Object { $current.($icons[$_]) -ne 0 })
 if (-not $hidden) {
-    Write-Host 'Desktop icons are already shown, skipped'
+    Write-LogConsole 'setup-desktop-icons' 'Desktop icons are already shown, skipped'
     $global:SetupStepSkipped = $true
     return
 }
@@ -28,6 +39,6 @@ if (-not $hidden) {
 if (-not (Test-Path $key)) { New-Item $key -Force | Out-Null }
 foreach ($name in $hidden) {
     Set-ItemProperty $key $icons[$name] 0 -Type DWord
-    Write-Host "Desktop icon shown: $name"
+    Write-LogConsole 'setup-desktop-icons' "Desktop icon shown: $name"
 }
-Write-Host 'Refresh the desktop (F5) or sign in again to see the icons'
+Write-LogConsole 'setup-desktop-icons' 'Refresh the desktop (F5) or sign in again to see the icons'

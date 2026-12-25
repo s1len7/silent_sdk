@@ -8,9 +8,21 @@
 
 param([switch]$Remove)
 
+# silent-log: status lines go through Write-LogConsole; fall back to plain
+# Write-Host output when the helper is not available (standalone copy).
+if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+    $silentLog = if ($PSScriptRoot) { Join-Path $PSScriptRoot '..\..\..\tools\silent-log\silent-log.ps1' }
+    if ($silentLog -and (Test-Path -LiteralPath $silentLog)) { . $silentLog }
+    if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+        function Write-LogConsole([string]$Module, [string]$Msg) { Write-Host $Msg }
+    }
+    Remove-Variable silentLog -ErrorAction SilentlyContinue
+}
+
+
 $ErrorActionPreference = 'Stop'
 $os = Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion'
-Write-Host "Environment: $($os.ProductName) build $($os.CurrentBuild), user: $env:USERNAME"
+Write-LogConsole 'setup-explorer-terminal-here' "Environment: $($os.ProductName) build $($os.CurrentBuild), user: $env:USERNAME"
 
 $shells = @(
     @{ KeyName = 'PowerShellHere';    MenuName = '여기서 PowerShell 열기';    Icon = 'powershell.exe'
@@ -46,17 +58,17 @@ if ($Remove) {
     foreach ($t in $targets) {
         if (Test-Path $t.Key) {
             $oldCommand = Get-CurrentValue "$($t.Key)\command" ''
-            Write-Host "Removing $($t.Key) (was: $oldCommand)"
+            Write-LogConsole 'setup-explorer-terminal-here' "Removing $($t.Key) (was: $oldCommand)"
             Remove-Item $t.Key -Recurse -Force
             $removed++
         }
     }
     if ($removed -eq 0) {
-        Write-Host 'Terminal here menus are not present, skipped'
+        Write-LogConsole 'setup-explorer-terminal-here' 'Terminal here menus are not present, skipped'
         $global:SetupStepSkipped = $true
         return
     }
-    Write-Host "Terminal here menus removed ($removed keys)"
+    Write-LogConsole 'setup-explorer-terminal-here' "Terminal here menus removed ($removed keys)"
     return
 }
 
@@ -67,13 +79,13 @@ foreach ($t in $targets) {
     $command = Get-CurrentValue "$($t.Key)\command" ''
     if ($name -eq $t.MenuName -and $iconValue -eq $t.Icon -and $command -eq $t.Command) { continue }
     if ($null -ne $name -or $null -ne $command) {
-        Write-Host "Existing different value at $($t.Key): name='$name' command='$command' (will overwrite)"
+        Write-LogConsole 'setup-explorer-terminal-here' "Existing different value at $($t.Key): name='$name' command='$command' (will overwrite)"
     }
     $pending += $t
 }
 
 if ($pending.Count -eq 0) {
-    Write-Host 'Terminal here menus are already registered, skipped'
+    Write-LogConsole 'setup-explorer-terminal-here' 'Terminal here menus are already registered, skipped'
     $global:SetupStepSkipped = $true
     return
 }
@@ -83,6 +95,6 @@ foreach ($t in $pending) {
     Set-ItemProperty -Path $t.Key -Name '(default)' -Value $t.MenuName
     Set-ItemProperty -Path $t.Key -Name 'Icon' -Value $t.Icon
     Set-ItemProperty -Path "$($t.Key)\command" -Name '(default)' -Value $t.Command
-    Write-Host "Registered $($t.Key)"
+    Write-LogConsole 'setup-explorer-terminal-here' "Registered $($t.Key)"
 }
-Write-Host 'Terminal here menus registered (PowerShell and Command Prompt; folder, folder background, drive)'
+Write-LogConsole 'setup-explorer-terminal-here' 'Terminal here menus registered (PowerShell and Command Prompt; folder, folder background, drive)'

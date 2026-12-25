@@ -1,6 +1,17 @@
 # Install the VS Code extensions for the current user. Run after setup-vscode.ps1.
 # Under the elevated setup the extensions still go to the same user's profile (%USERPROFILE%\.vscode\extensions).
 
+# silent-log: status lines go through Write-LogConsole; fall back to plain
+# Write-Host output when the helper is not available (standalone copy).
+if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+    $silentLog = if ($PSScriptRoot) { Join-Path $PSScriptRoot '..\..\..\tools\silent-log\silent-log.ps1' }
+    if ($silentLog -and (Test-Path -LiteralPath $silentLog)) { . $silentLog }
+    if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+        function Write-LogConsole([string]$Module, [string]$Msg) { Write-Host $Msg }
+    }
+    Remove-Variable silentLog -ErrorAction SilentlyContinue
+}
+
 $ErrorActionPreference = 'Stop'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
@@ -76,7 +87,7 @@ function Invoke-Code($arguments) {
 $installed = @(Invoke-Code '--list-extensions' | ForEach-Object { $_.Trim().ToLowerInvariant() })
 $missing = @($extensions | Where-Object { $installed -notcontains $_ })
 if (-not $missing) {
-    Write-Host "VS Code extensions are already installed, skipped: $($extensions.Count) extensions"
+    Write-LogConsole 'setup-vscode-extensions' "VS Code extensions are already installed, skipped: $($extensions.Count) extensions"
     $global:SetupStepSkipped = $true
     return
 }
@@ -84,7 +95,7 @@ if (-not $missing) {
 # Install what is missing and keep going, so one bad extension does not block the rest
 $failed = @()
 foreach ($extension in $missing) {
-    Write-Host "Installing VS Code extension $extension"
+    Write-LogConsole 'setup-vscode-extensions' "Installing VS Code extension $extension"
     try {
         Invoke-Code "--install-extension $extension" | Out-Null
     } catch {
@@ -96,4 +107,4 @@ foreach ($extension in $missing) {
 $installed = @(Invoke-Code '--list-extensions' | ForEach-Object { $_.Trim().ToLowerInvariant() })
 $failed += @($extensions | Where-Object { $installed -notcontains $_ -and $failed -notcontains $_ })
 if ($failed) { throw "VS Code extensions not installed: $($failed -join ', ')" }
-Write-Host "VS Code extensions setup done: $($extensions.Count) extensions"
+Write-LogConsole 'setup-vscode-extensions' "VS Code extensions setup done: $($extensions.Count) extensions"

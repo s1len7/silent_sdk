@@ -3,6 +3,17 @@
 # (changing the service/registry and w32tm /resync require local Administrators).
 # Shared by desktop, generic-windows, thinkpad-s2-2g and titan-s260 (Windows 10/11).
 
+# silent-log: status lines go through Write-LogConsole; fall back to plain
+# Write-Host output when the helper is not available (standalone copy).
+if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+    $silentLog = if ($PSScriptRoot) { Join-Path $PSScriptRoot '..\..\..\tools\silent-log\silent-log.ps1' }
+    if ($silentLog -and (Test-Path -LiteralPath $silentLog)) { . $silentLog }
+    if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+        function Write-LogConsole([string]$Module, [string]$Msg) { Write-Host $Msg }
+    }
+    Remove-Variable silentLog -ErrorAction SilentlyContinue
+}
+
 $ErrorActionPreference = 'Stop'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
@@ -14,7 +25,7 @@ $clientKey = "$base\TimeProviders\NtpClient"
 $isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole(
     [Security.Principal.WindowsBuiltInRole]::Administrator)
 $os = Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion'
-Write-Host "Environment: $($os.ProductName) build $($os.CurrentBuild), admin session: $isAdmin"
+Write-LogConsole 'setup-time-sync' "Environment: $($os.ProductName) build $($os.CurrentBuild), admin session: $isAdmin"
 
 function Get-TimeSyncState {
     $svc = Get-Service $svcName -ErrorAction SilentlyContinue
@@ -53,7 +64,7 @@ $configured = $state.Service -and $state.Service.Status -eq 'Running' -and $stat
 if (-not $isAdmin) {
     Show-TimeSyncState $state
     if ($configured -and $state.Recent) {
-        Write-Host 'Time is already synchronized with internet time, skipped (administrator rights are not needed for this check)'
+        Write-LogConsole 'setup-time-sync' 'Time is already synchronized with internet time, skipped (administrator rights are not needed for this check)'
     } else {
         Write-Warning 'Time sync is not fully configured or not synced recently; administrator rights are required to change settings and resync'
     }
@@ -62,7 +73,7 @@ if (-not $isAdmin) {
 }
 
 if ($configured -and $state.Recent) {
-    Write-Host "Time is already synchronized with $($state.NtpServer) (last sync: $($state.LastSync.ToString('yyyy-MM-dd HH:mm:ss'))), skipped"
+    Write-LogConsole 'setup-time-sync' "Time is already synchronized with $($state.NtpServer) (last sync: $($state.LastSync.ToString('yyyy-MM-dd HH:mm:ss'))), skipped"
     $global:SetupStepSkipped = $true
     return
 }
@@ -98,7 +109,7 @@ if ($state.InputProvider -ne 1) {
 
 if ($changed) {
     Restart-Service $svcName -Force
-    Write-Host 'Windows Time settings updated'
+    Write-LogConsole 'setup-time-sync' 'Windows Time settings updated'
 } elseif ((Get-Service $svcName).Status -ne 'Running') {
     Start-Service $svcName
 }

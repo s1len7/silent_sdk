@@ -6,10 +6,21 @@
 # The free opencode/* models need no login. No Node.js/npm needed.
 # Docs: https://opencode.ai/docs/
 
+# silent-log: status lines go through Write-LogConsole; fall back to plain
+# Write-Host output when the helper is not available (standalone copy).
+if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+    $silentLog = if ($PSScriptRoot) { Join-Path $PSScriptRoot '..\..\..\tools\silent-log\silent-log.ps1' }
+    if ($silentLog -and (Test-Path -LiteralPath $silentLog)) { . $silentLog }
+    if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+        function Write-LogConsole([string]$Module, [string]$Msg) { Write-Host $Msg }
+    }
+    Remove-Variable silentLog -ErrorAction SilentlyContinue
+}
+
 $ErrorActionPreference = 'Stop'
 $pathVerifyLib = Join-Path $PSScriptRoot '..\..\_shared\lib-path-verify.ps1'
 if (Test-Path -LiteralPath $pathVerifyLib) { . $pathVerifyLib }
-else { function Test-FreshCommandPath([string]$Command) { Write-Host "PATH verification skipped: $pathVerifyLib not found" } }
+else { function Test-FreshCommandPath([string]$Command) { Write-LogConsole 'setup-opencode' "PATH verification skipped: $pathVerifyLib not found" } }
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
 $configDir = "$env:USERPROFILE\.config\opencode"
@@ -81,7 +92,7 @@ function Test-Key {
 }
 
 if ((Test-Cli) -and (Test-PathEntry) -and (Test-Config) -and (Test-Fallback) -and (Test-Key)) {
-    Write-Host 'OpenCode is already set up, skipped'
+    Write-LogConsole 'setup-opencode' 'OpenCode is already set up, skipped'
     if (-not (Invoke-AgentRules 'OpenCode')) { $global:SetupStepSkipped = $true }
     Test-FreshCommandPath 'opencode'
     return
@@ -92,25 +103,25 @@ if (-not (Test-Cli)) {
     $arch = if ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64') { 'arm64' } else { 'x64' }
     $url = "https://opencode.ai/update/api/latest/cli/opencode/opencode-windows-$arch.zip"
     $zip = Join-Path $env:TEMP "opencode-windows-$arch.zip"
-    Write-Host "[1/4] Downloading OpenCode v2 ($url)"
+    Write-LogConsole 'setup-opencode' "[1/4] Downloading OpenCode v2 ($url)"
     & curl.exe --progress-bar -L -o $zip $url
     if ($LASTEXITCODE -ne 0) { throw "OpenCode download failed: exit code $LASTEXITCODE" }
     New-Item -ItemType Directory -Force $installDir | Out-Null
     Expand-Archive $zip $installDir -Force
     Remove-Item $zip -Force -ErrorAction SilentlyContinue
     if (-not (Test-Cli)) { throw "opencode v2 not found after install: $exe" }
-    Write-Host "[2/4] Installed $(& $exe --version) to $exe"
+    Write-LogConsole 'setup-opencode' "[2/4] Installed $(& $exe --version) to $exe"
 }
 if (-not (Test-PathEntry)) {
     $userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
     [Environment]::SetEnvironmentVariable('Path', "$installDir;$userPath", 'User')
     Test-FreshCommandPath 'opencode'
-    Write-Host "Added $installDir to the User PATH (open a new terminal to use it)"
+    Write-LogConsole 'setup-opencode' "Added $installDir to the User PATH (open a new terminal to use it)"
 }
 
 # 3. Default model and fallback plugin; other keys in an existing config are kept
 if (-not (Test-Config)) {
-    Write-Host "[3/4] Setting the default model to $model with the $plugin plugin ($configFile)"
+    Write-LogConsole 'setup-opencode' "[3/4] Setting the default model to $model with the $plugin plugin ($configFile)"
     $config = Read-JsonFile $configFile
     if (-not $config) { $config = [pscustomobject]@{ '$schema' = 'https://opencode.ai/config.json' } }
     $config | Add-Member -NotePropertyName model -NotePropertyValue $model -Force
@@ -125,7 +136,7 @@ if (-not (Test-Config)) {
 
 # 4. Global fallback chain read by the plugin; other keys in an existing file are kept
 if (-not (Test-Fallback)) {
-    Write-Host "[4/4] Setting the fallback models to $($fallbackModels -join ', ') ($fallbackFile)"
+    Write-LogConsole 'setup-opencode' "[4/4] Setting the fallback models to $($fallbackModels -join ', ') ($fallbackFile)"
     $fallback = Read-JsonFile $fallbackFile
     if (-not $fallback) { $fallback = [pscustomobject]@{} }
     $fallback | Add-Member -NotePropertyName fallback_models -NotePropertyValue $fallbackModels -Force
@@ -135,12 +146,12 @@ if (-not (Test-Fallback)) {
 # Gemini API key: v2 reads GEMINI_API_KEY from the environment (the v1
 # auth.json entry alone does not enable the google provider in v2)
 if (-not $apiKey) {
-    Write-Host 'Gemini API key is unavailable from Vaultwarden; free OpenCode models remain available.'
+    Write-LogConsole 'setup-opencode' 'Gemini API key is unavailable from Vaultwarden; free OpenCode models remain available.'
 } elseif (-not (Test-Key)) {
     [Environment]::SetEnvironmentVariable('GEMINI_API_KEY', $apiKey, 'User')
     $env:GEMINI_API_KEY = $apiKey
-    Write-Host 'Saved GEMINI_API_KEY to the User environment variables (open a new terminal to use it)'
+    Write-LogConsole 'setup-opencode' 'Saved GEMINI_API_KEY to the User environment variables (open a new terminal to use it)'
 }
 
-Write-Host "OpenCode setup done: run 'opencode' in a new terminal (default model $model)"
+Write-LogConsole 'setup-opencode' "OpenCode setup done: run 'opencode' in a new terminal (default model $model)"
 [void](Invoke-AgentRules 'OpenCode')

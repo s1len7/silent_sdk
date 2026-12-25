@@ -5,10 +5,22 @@
 # relaunches this script elevated once.
 param([switch]$ElevatedRetry)
 
+# silent-log: status lines go through Write-LogConsole; fall back to plain
+# Write-Host output when the helper is not available (standalone copy).
+if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+    $silentLog = if ($PSScriptRoot) { Join-Path $PSScriptRoot '..\..\..\tools\silent-log\silent-log.ps1' }
+    if ($silentLog -and (Test-Path -LiteralPath $silentLog)) { . $silentLog }
+    if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+        function Write-LogConsole([string]$Module, [string]$Msg) { Write-Host $Msg }
+    }
+    Remove-Variable silentLog -ErrorAction SilentlyContinue
+}
+
+
 $ErrorActionPreference = 'Stop'
 
 function Skip-Step($reason) {
-    Write-Host "Remote Desktop setup skipped: $reason"
+    Write-LogConsole 'setup-rdp' "Remote Desktop setup skipped: $reason"
     $global:SetupStepSkipped = $true
 }
 
@@ -26,13 +38,13 @@ if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administra
         $admins = Get-LocalGroupMember -SID 'S-1-5-32-544' -ErrorAction Stop
         $canElevate = [bool]($admins | Where-Object { $_.Name -eq $identity.Name })
     } catch {
-        Write-Host "Could not list Administrators group: $($_.Exception.Message)"
+        Write-LogConsole 'setup-rdp' "Could not list Administrators group: $($_.Exception.Message)"
     }
     if (-not $canElevate -or $ElevatedRetry) {
         Skip-Step "no admin rights for $($identity.Name)"
         return
     }
-    Write-Host 'Remote Desktop setup needs admin rights, relaunching elevated (UAC prompt)'
+    Write-LogConsole 'setup-rdp' 'Remote Desktop setup needs admin rights, relaunching elevated (UAC prompt)'
     try {
         $proc = Start-Process powershell -Verb RunAs -Wait -PassThru -ArgumentList @(
             '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$PSCommandPath`"", '-ElevatedRetry')
@@ -41,7 +53,7 @@ if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administra
         return
     }
     if ($proc.ExitCode -ne 0) { throw "Elevated Remote Desktop setup failed: exit code $($proc.ExitCode)" }
-    Write-Host 'Remote Desktop setup done in the elevated window'
+    Write-LogConsole 'setup-rdp' 'Remote Desktop setup done in the elevated window'
     return
 }
 
@@ -61,4 +73,4 @@ Set-ItemProperty "$ts\WinStations\RDP-Tcp" UserAuthentication 1 -Type DWord
 # Built-in "Remote Desktop" rule group; the resource ID works on any display language
 Enable-NetFirewallRule -Group $group
 Start-Service TermService -ErrorAction SilentlyContinue
-Write-Host 'Remote Desktop enabled (port 3389)'
+Write-LogConsole 'setup-rdp' 'Remote Desktop enabled (port 3389)'

@@ -9,13 +9,24 @@
 # Already Korean display + input ends as SKIP; a needed pack without admin
 # rights is reported and skipped after the input part is applied.
 
+# silent-log: status lines go through Write-LogConsole; fall back to plain
+# Write-Host output when the helper is not available (standalone copy).
+if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+    $silentLog = if ($PSScriptRoot) { Join-Path $PSScriptRoot '..\..\..\tools\silent-log\silent-log.ps1' }
+    if ($silentLog -and (Test-Path -LiteralPath $silentLog)) { . $silentLog }
+    if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+        function Write-LogConsole([string]$Module, [string]$Msg) { Write-Host $Msg }
+    }
+    Remove-Variable silentLog -ErrorAction SilentlyContinue
+}
+
 $ErrorActionPreference = 'Stop'
 $koreanTag = 'ko-KR'
 # Microsoft Korean IME input method tip (LCID 0412)
 $koreanTip = '0412:{A028AE76-01B1-46C2-99C4-ACD9858AE02F}{B5FE1F02-D5F2-4445-9C03-C568F23C99A1}'
 
 function Skip-Step($reason) {
-    Write-Host "Korean language setup skipped: $reason"
+    Write-LogConsole 'setup-korean-language' "Korean language setup skipped: $reason"
     $global:SetupStepSkipped = $true
 }
 
@@ -53,7 +64,7 @@ function Invoke-WithHeartbeat {
         [Parameter(Mandatory)][scriptblock]$ScriptBlock,
         [int]$TimeoutMinutes = 60
     )
-    Write-Host "$Label (download from Windows Update, typically 5-15 minutes)"
+    Write-LogConsole 'setup-korean-language' "$Label (download from Windows Update, typically 5-15 minutes)"
     $job = Start-Job -ScriptBlock $ScriptBlock
     $watch = [System.Diagnostics.Stopwatch]::StartNew()
     try {
@@ -76,15 +87,15 @@ function Invoke-WithHeartbeat {
         Remove-Job $job -Force -ErrorAction SilentlyContinue
         $watch.Stop()
     }
-    Write-Host ("{0} done in {1:mm\:ss}" -f $Label, $watch.Elapsed)
+    Write-LogConsole 'setup-korean-language' ("{0} done in {1:mm\:ss}" -f $Label, $watch.Elapsed)
 }
 
 $os = Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion'
 $isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole(
     [Security.Principal.WindowsBuiltInRole]::Administrator)
 $state = Get-LanguageState
-Write-Host "Environment: $($os.ProductName) build $($os.CurrentBuild) edition $($os.EditionID), admin session: $isAdmin"
-Write-Host "Language state: UI culture $([System.Globalization.CultureInfo]::CurrentUICulture.Name), override '$($state.Override)', user languages [$($state.Tags -join ', ')], Korean pack installed: $($state.MuiInstalled)"
+Write-LogConsole 'setup-korean-language' "Environment: $($os.ProductName) build $($os.CurrentBuild) edition $($os.EditionID), admin session: $isAdmin"
+Write-LogConsole 'setup-korean-language' "Language state: UI culture $([System.Globalization.CultureInfo]::CurrentUICulture.Name), override '$($state.Override)', user languages [$($state.Tags -join ', ')], Korean pack installed: $($state.MuiInstalled)"
 
 if ($state.DisplayDone -and $state.InputDone) {
     Skip-Step 'display language and input are already Korean'
@@ -108,7 +119,7 @@ if (-not $state.InputDone) {
         $list.Add($koreanTag)
     }
     Set-WinUserLanguageList $list -Force
-    Write-Host 'Korean added to the user language list (input)'
+    Write-LogConsole 'setup-korean-language' 'Korean added to the user language list (input)'
     $state = Get-LanguageState
 }
 
@@ -134,11 +145,11 @@ if (-not $state.MuiInstalled -and -not $singleLanguage) {
 
 if ($state.MuiInstalled -and -not $state.DisplayDone) {
     Set-WinUILanguageOverride -Language $koreanTag
-    Write-Host 'Display language set to Korean (sign out and sign in to apply)'
+    Write-LogConsole 'setup-korean-language' 'Display language set to Korean (sign out and sign in to apply)'
     $state = Get-LanguageState
 }
 
-Write-Host "Language state after setup: override '$($state.Override)', user languages [$($state.Tags -join ', ')], Korean pack installed: $($state.MuiInstalled)"
+Write-LogConsole 'setup-korean-language' "Language state after setup: override '$($state.Override)', user languages [$($state.Tags -join ', ')], Korean pack installed: $($state.MuiInstalled)"
 if (-not $state.InputDone) {
     throw 'Korean input was not added to the user language list'
 }
@@ -155,4 +166,4 @@ if (-not $state.DisplayDone) {
     }
     throw 'Display language did not reach the target state'
 }
-Write-Host 'Korean language setup done (sign out and sign in if the display language changed)'
+Write-LogConsole 'setup-korean-language' 'Korean language setup done (sign out and sign in if the display language changed)'

@@ -12,6 +12,18 @@
 # an admin account running unelevated (UAC) relaunches this script elevated once.
 param([switch]$ElevatedRetry, [switch]$Cleanup, [switch]$CreateAgentAccount)
 
+# silent-log: status lines go through Write-LogConsole; fall back to plain
+# Write-Host output when the helper is not available (standalone copy).
+if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+    $silentLog = if ($PSScriptRoot) { Join-Path $PSScriptRoot '..\..\..\tools\silent-log\silent-log.ps1' }
+    if ($silentLog -and (Test-Path -LiteralPath $silentLog)) { . $silentLog }
+    if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+        function Write-LogConsole([string]$Module, [string]$Msg) { Write-Host $Msg }
+    }
+    Remove-Variable silentLog -ErrorAction SilentlyContinue
+}
+
+
 $ErrorActionPreference = 'Stop'
 $githubUser = 's1len7'
 $keyTag = "github:$githubUser"
@@ -20,7 +32,7 @@ $agentKey = 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIL3JsWE/bDiAHf2pqjEGLllRhq6gbC1
 $keysFile = "$env:ProgramData\ssh\administrators_authorized_keys"
 
 function Skip-Step($reason) {
-    Write-Host "OpenSSH server setup skipped: $reason"
+    Write-LogConsole 'setup-openssh-server' "OpenSSH server setup skipped: $reason"
     $global:SetupStepSkipped = $true
 }
 
@@ -32,13 +44,13 @@ if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administra
         $admins = Get-LocalGroupMember -SID 'S-1-5-32-544' -ErrorAction Stop
         $canElevate = [bool]($admins | Where-Object { $_.Name -eq $identity.Name })
     } catch {
-        Write-Host "Could not list Administrators group: $($_.Exception.Message)"
+        Write-LogConsole 'setup-openssh-server' "Could not list Administrators group: $($_.Exception.Message)"
     }
     if (-not $canElevate -or $ElevatedRetry) {
         Skip-Step "no admin rights for $($identity.Name)"
         return
     }
-    Write-Host 'OpenSSH server setup needs admin rights, relaunching elevated (UAC prompt)'
+    Write-LogConsole 'setup-openssh-server' 'OpenSSH server setup needs admin rights, relaunching elevated (UAC prompt)'
     $argList = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$PSCommandPath`"", '-ElevatedRetry')
     if ($Cleanup) { $argList += '-Cleanup' }
     if ($CreateAgentAccount) { $argList += '-CreateAgentAccount' }
@@ -49,7 +61,7 @@ if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administra
         return
     }
     if ($proc.ExitCode -ne 0) { throw "Elevated OpenSSH server setup failed: exit code $($proc.ExitCode)" }
-    Write-Host 'OpenSSH server setup done in the elevated window'
+    Write-LogConsole 'setup-openssh-server' 'OpenSSH server setup done in the elevated window'
     return
 }
 
@@ -82,14 +94,14 @@ function Write-KeyFile($lines) {
 if ($Cleanup) {
     $kept = @(Read-KeyFile | Where-Object { $_ -notmatch "\s($([regex]::Escape($keyTag))|$([regex]::Escape($agentKeyTag)))\s*$" })
     if ($kept.Count -eq @(Read-KeyFile).Count) {
-        Write-Host "No imported keys to remove from $keysFile"
+        Write-LogConsole 'setup-openssh-server' "No imported keys to remove from $keysFile"
     } else {
         Write-KeyFile $kept
-        Write-Host "Removed imported keys ($keyTag, $agentKeyTag) from $keysFile"
+        Write-LogConsole 'setup-openssh-server' "Removed imported keys ($keyTag, $agentKeyTag) from $keysFile"
     }
     if (Get-LocalUser -Name 'agent' -ErrorAction SilentlyContinue) {
         Remove-LocalUser -Name 'agent'
-        Write-Host "Removed temporary local account agent"
+        Write-LogConsole 'setup-openssh-server' "Removed temporary local account agent"
     }
     return
 }
@@ -98,7 +110,7 @@ if ($Cleanup) {
 $fetched = $null
 try {
     [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-    Write-Host "Fetching public keys from https://github.com/$githubUser.keys"
+    Write-LogConsole 'setup-openssh-server' "Fetching public keys from https://github.com/$githubUser.keys"
     $raw = Invoke-RestMethod "https://github.com/$githubUser.keys" -UseBasicParsing -TimeoutSec 15
     $fetched = @($raw -split "`r?`n" | Where-Object { $_ -match '^ssh-ed25519\s+\S+' } |
         ForEach-Object { (($_ -split '\s+')[0..1] -join ' ') + " $keyTag" })
@@ -157,10 +169,10 @@ if ($CreateAgentAccount -and -not $agentOk) {
         foreach ($c in [Convert]::ToBase64String($bytes).ToCharArray()) { $password.AppendChar($c) }
         New-LocalUser -Name 'agent' -Password $password -PasswordNeverExpires `
             -Description 'Temporary silent_sdk setup account' | Out-Null
-        Write-Host 'Created temporary local account agent'
+        Write-LogConsole 'setup-openssh-server' 'Created temporary local account agent'
     }
     Add-LocalGroupMember -SID 'S-1-5-32-544' -Member 'agent' -ErrorAction SilentlyContinue
-    Write-Host 'Local account agent is in Administrators'
+    Write-LogConsole 'setup-openssh-server' 'Local account agent is in Administrators'
 }
 
 if (-not $sshdExe -or -not $service) {
@@ -176,7 +188,7 @@ if (-not $sshdExe -or -not $service) {
     $nestedDir = Join-Path $installDir "OpenSSH-$arch"
     if (-not (Test-Path (Join-Path $installDir 'sshd.exe')) -and
         (Test-Path (Join-Path $nestedDir 'sshd.exe'))) {
-        Write-Host "Reusing leftover $nestedDir from a previous failed run"
+        Write-LogConsole 'setup-openssh-server' "Reusing leftover $nestedDir from a previous failed run"
         Get-ChildItem -Force $nestedDir | Move-Item -Destination $installDir -Force
         Remove-Item $nestedDir -Recurse -Force -ErrorAction SilentlyContinue
     }
@@ -186,7 +198,7 @@ if (-not $sshdExe -or -not $service) {
     if (-not $asset) { throw "OpenSSH-$arch.zip not found in Win32-OpenSSH release $($release.tag_name)" }
     if (-not (Test-Path (Join-Path $installDir 'sshd.exe'))) {
         $zip = Join-Path $env:TEMP $asset.name
-        Write-Host "Downloading $($asset.name) ($($release.tag_name)) from $($asset.browser_download_url)"
+        Write-LogConsole 'setup-openssh-server' "Downloading $($asset.name) ($($release.tag_name)) from $($asset.browser_download_url)"
         & curl.exe --progress-bar -L -o $zip $asset.browser_download_url
         if ($LASTEXITCODE -ne 0) { throw "curl failed downloading $($asset.name): exit code $LASTEXITCODE" }
         # Extract to staging first: the payload sits in the nested
@@ -223,7 +235,7 @@ if (-not $sshdExe -or -not $service) {
     & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $installDir 'install-sshd.ps1')
     if ($LASTEXITCODE -ne 0) { throw "install-sshd.ps1 failed: exit code $LASTEXITCODE" }
     $sshdExe = Join-Path $installDir 'sshd.exe'
-    Write-Host "OpenSSH server installed from official zip: $sshdExe"
+    Write-LogConsole 'setup-openssh-server' "OpenSSH server installed from official zip: $sshdExe"
 }
 
 if ($false) {
@@ -232,12 +244,12 @@ if ($false) {
     # a real machine, so the official zip above replaced it. Delete this
     # block once the zip path is proven on a fresh machine.
     if ($capability.State -ne 'Installed') {
-        Write-Host "Installing OpenSSH server capability $($capability.Name) (downloads from Windows Update, can take several minutes)"
+        Write-LogConsole 'setup-openssh-server' "Installing OpenSSH server capability $($capability.Name) (downloads from Windows Update, can take several minutes)"
         $installStart = Get-Date
         # No Out-Null: Add-WindowsCapability shows its own progress bar, like the
         # curl --progress-bar downloads in the other setup modules
         Add-WindowsCapability -Online -Name $capability.Name | Out-Host
-        Write-Host "OpenSSH server capability installed in $([int]((Get-Date) - $installStart).TotalSeconds)s"
+        Write-LogConsole 'setup-openssh-server' "OpenSSH server capability installed in $([int]((Get-Date) - $installStart).TotalSeconds)s"
     }
 }
 
@@ -262,10 +274,10 @@ if (-not $shellOk) {
 if ($null -ne $fetched -and (-not $keysOk -or -not $aclOk)) {
     $kept = @($existing | Where-Object { $_ -notmatch "\s($([regex]::Escape($keyTag))|$([regex]::Escape($agentKeyTag)))\s*$" })
     Write-KeyFile @($kept + $fetched)
-    Write-Host "Registered $($fetched.Count) Ed25519 key(s) (GitHub $githubUser + $agentKeyTag)"
+    Write-LogConsole 'setup-openssh-server' "Registered $($fetched.Count) Ed25519 key(s) (GitHub $githubUser + $agentKeyTag)"
 }
 
 $addresses = @(Get-NetIPAddress -AddressFamily IPv4 -ErrorAction SilentlyContinue |
     Where-Object { $_.IPAddress -notlike '127.*' -and $_.IPAddress -notlike '169.254.*' } |
     Select-Object -ExpandProperty IPAddress)
-Write-Host "OpenSSH server enabled (port 22): host=$env:COMPUTERNAME user=$($identity.Name) address=$($addresses -join ',')"
+Write-LogConsole 'setup-openssh-server' "OpenSSH server enabled (port 22): host=$env:COMPUTERNAME user=$($identity.Name) address=$($addresses -join ',')"

@@ -5,6 +5,17 @@
 # The previous values are logged; no backup is kept.
 # Windows 10 only (all editions/builds, incl. IoT LTSC); Windows 11 skips.
 
+# silent-log: status lines go through Write-LogConsole; fall back to plain
+# Write-Host output when the helper is not available (standalone copy).
+if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+    $silentLog = if ($PSScriptRoot) { Join-Path $PSScriptRoot '..\..\..\tools\silent-log\silent-log.ps1' }
+    if ($silentLog -and (Test-Path -LiteralPath $silentLog)) { . $silentLog }
+    if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+        function Write-LogConsole([string]$Module, [string]$Msg) { Write-Host $Msg }
+    }
+    Remove-Variable silentLog -ErrorAction SilentlyContinue
+}
+
 $ErrorActionPreference = 'Stop'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
@@ -19,7 +30,7 @@ function Test-Windows10 {
 
 if (-not (Test-Windows10)) {
     $os = Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion' -Name 'ProductName' -ErrorAction SilentlyContinue
-    Write-Host "Skipping: Windows 10 only ($($os.ProductName)); Windows 11 is not configured by this step"
+    Write-LogConsole 'setup-visual-effects' "Skipping: Windows 10 only ($($os.ProductName)); Windows 11 is not configured by this step"
     $global:SetupStepSkipped = $true
     return
 }
@@ -52,7 +63,7 @@ $desktop = Get-ItemProperty $desktopKey -ErrorAction SilentlyContinue
 $previousMask = $desktop.$maskValueName
 
 if ($previousSetting -eq 2 -and (Test-Mask $previousMask $bestPerformanceMask)) {
-    Write-Host 'Visual effects are already set to best performance, skipped'
+    Write-LogConsole 'setup-visual-effects' 'Visual effects are already set to best performance, skipped'
     $global:SetupStepSkipped = $true
     return
 }
@@ -61,5 +72,5 @@ if (-not (Test-Path $visualEffectsKey)) { New-Item -Path $visualEffectsKey -Forc
 if (-not (Test-Path $desktopKey)) { New-Item -Path $desktopKey -Force | Out-Null }
 Set-ItemProperty -Path $visualEffectsKey -Name 'VisualFXSetting' -Value 2 -Type DWord
 Set-ItemProperty -Path $desktopKey -Name $maskValueName -Value $bestPerformanceMask -Type Binary
-Write-Host "Visual effects set to best performance (previous VisualFXSetting: $previousSetting, previous mask: $(Format-Mask $previousMask))"
-Write-Host 'Sign out, sign back in, or reboot for all effects to apply'
+Write-LogConsole 'setup-visual-effects' "Visual effects set to best performance (previous VisualFXSetting: $previousSetting, previous mask: $(Format-Mask $previousMask))"
+Write-LogConsole 'setup-visual-effects' 'Sign out, sign back in, or reboot for all effects to apply'
