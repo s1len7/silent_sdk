@@ -19,6 +19,11 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "silent-log"))
+import silent_log  # noqa: E402
+
+silent_log.configure(module="pickle-remote-bridge", file="")
+
 
 def load_config(path: Path) -> dict[str, Any]:
     data = json.loads(path.read_text(encoding="utf-8"))
@@ -301,13 +306,13 @@ def make_handler(config: dict[str, Any], token: str, audit_path: Path | None):
 def main() -> int:
     cfg_path = Path(os.environ.get("REMOTE_BRIDGE_CONFIG", "config.json"))
     if not cfg_path.exists():
-        print(f"ERROR: config file not found: {cfg_path}", file=sys.stderr)
+        silent_log.log("error", f"config file not found: {cfg_path}")
         return 1
     config = load_config(cfg_path)
     token_env = config.get("token_env", "REMOTE_BRIDGE_TOKEN")
     token = os.environ.get(token_env, "").strip()
     if not token:
-        print(f"ERROR: {token_env} is not set (fail closed).", file=sys.stderr)
+        silent_log.log("error", f"{token_env} is not set (fail closed).")
         return 1
 
     host = str(config.get("host", "127.0.0.1"))
@@ -319,7 +324,7 @@ def main() -> int:
         allow_reuse_address = False
 
     server = ExclusiveHTTPServer((host, port), make_handler(config, token, audit_path))
-    print(f"pickle-remote-bridge listening on http://{host}:{port} (actions={len(config['actions'])})", flush=True)
+    silent_log.log("info", f"listening on http://{host}:{port} (actions={len(config['actions'])}, mcp=enabled)")
     try:
         server.serve_forever()
     except KeyboardInterrupt:
