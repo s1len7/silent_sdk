@@ -988,6 +988,7 @@ class DiscordProfileBridge:
         self._recent: dict[str, list[dict]] = {}
         self._pending_approvals: dict[str, dict] = {}
         self._conn: WebSocketConnection | None = None
+        self._presence_status = 'online'
         self._stop = threading.Event()
 
     def _load_state(self) -> dict[str, str]:
@@ -1047,6 +1048,19 @@ class DiscordProfileBridge:
             limit = self.config.contextual_recent_messages
             if limit is not None:
                 del recent[:-limit]
+
+    def _set_presence(self, status: str) -> None:
+        """초록 online, 노랑 idle(작업 중), 빨강 dnd(백엔드 오프라인)."""
+        if status == self._presence_status and status != 'online':
+            return
+        self._presence_status = status
+        conn = self._conn
+        if conn is None:
+            return
+        try:
+            conn.send_json({"op": 3, "d": {"status": status, "since": None, "activities": [], "afk": False}})
+        except Exception:
+            pass
 
     def _enqueue(self, message: dict) -> None:
         """중복을 거르고 상한 있는 큐에 넣는다. 가득 차면 버리고 로그를 남긴다."""
@@ -1256,8 +1270,10 @@ class DiscordProfileBridge:
             target=self._typing_loop, args=(channel_id, typing_stop), daemon=True
         )
         typing_thread.start()
+        self._set_presence('idle')
         try:
             reply_text = self._relay_call_queued(model, prompt)
+            self._set_presence('online')
         except Exception as exc:  # Relay 실패는 채널에 짧게 알리고 로그에 남긴다
             log_line(
                 f"[{self.profile_name}] relay error msg={message_id} "
@@ -1265,6 +1281,7 @@ class DiscordProfileBridge:
                 stream=sys.stderr,
             )
             reply_text = offline_reply(exc, self.profile_name, model, message_id)
+            self._set_presence('dnd' if 'offline' in reply_text else 'online')
         finally:
             typing_stop.set()
 
@@ -1405,6 +1422,7 @@ class DiscordProfileBridge:
                     "browser": "silent_sdk-discord",
                     "device": "silent_sdk-discord",
                 },
+                "presence": {"status": "online", "since": None, "activities": [], "afk": False},
             },
         }
 
@@ -1546,6 +1564,7 @@ class DiscordProfileBridge:
                 elif event == "RESUMED":
                     saw_ready = True
                     conn.set_timeout(None)
+                    conn.send_json({"op": 3, "d": {"status": "online", "since": None, "activities": [], "afk": False}})
                     log_line(f"[{self.profile_name}] resumed")
                 elif event == "MESSAGE_CREATE":
                     self._enqueue(data)

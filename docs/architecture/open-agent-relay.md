@@ -166,3 +166,38 @@ waiting_approval ──(TTL 만료)───────> expired (기본 300초
 - [agent-protocol.md](agent-protocol.md) — 에이전트 간 협업 규칙
 - [agent-group-chat-benchmark.md](agent-group-chat-benchmark.md) — 플랫폼 선정 벤치마크 (1순위 Discord)
 - [tools/open-agent-relay/README.md](../../tools/open-agent-relay/README.md) — `OpenAgentRelay` 실행·어댑터 등록
+
+## 7. 에이전트 명단 (2026-12-25 추가)
+
+desktop 설치 모듈이 있는 에이전트 전체와 Discord 봇 연결 상태다. 봇 이름은 `silent-<이름>` 형식이며, 서버는 `silent`다.
+
+| 에이전트 | 설치 모듈 | Discord 봇 | 비고 |
+| --- | --- | --- | --- |
+| `antigravity` | `devices/desktop/scripts/setup-antigravity-cli.ps1` | 연결됨 | |
+| `aside` | `devices/desktop/scripts/setup-aside.ps1` | 연결됨 | 무료 주 125크레딧, 작은 작업 약 1% |
+| `claude` | `devices/desktop/scripts/setup-claude-code.ps1` | 연결됨 | FreeLLMAPI 경유 실행 |
+| `cline` | `devices/desktop/scripts/setup-cline-cli.ps1` | 연결됨 | |
+| `codex` | `devices/desktop/scripts/setup-codex-cli.ps1` | 건너뜀 | 프로필만 있음 |
+| `cursor` | `devices/desktop/scripts/setup-cursor.ps1` | 없음 | |
+| `devin` | `devices/desktop/scripts/setup-devin-cli.ps1` | 연결됨 | |
+| `duckchat` | `devices/generic-windows/scripts/setup-duckchat.ps1` | 연결됨 | |
+| `freebuff` | `devices/desktop/scripts/setup-freebuff-cli.ps1` | 연결됨 | |
+| `gemini` | `devices/desktop/scripts/setup-gemini-cli.ps1` | 건너뜀 | 프로필만 있음 |
+| `grok` | `devices/desktop/scripts/setup-grok-build-cli.ps1` | 연결됨 | |
+| `hermes` | `devices/desktop/scripts/setup-hermes-agent.ps1` | 연결됨 | |
+| `junie` | `devices/desktop/scripts/setup-junie-cli.ps1` | 연결됨 | |
+| `kilo` | `devices/desktop/scripts/setup-kilo-cli.ps1` | 연결됨 | |
+| `kiro` | `devices/desktop/scripts/setup-kiro-cli.ps1` | 연결됨 | 명령 이름은 `kiro-cli`, `kiro` 연결 파일 추가 |
+| `muse` | `devices/desktop/scripts/setup-muse.ps1` | 연결됨 | 릴레이 없이 직접 연결 |
+| `openclaw` | `devices/desktop/scripts/setup-openclaw-gateway.ps1` | 없음 | |
+| `opencode` | `devices/generic-windows/scripts/setup-opencode.ps1` | 연결됨 | |
+| `pickle` | `devices/desktop/scripts/setup-pickle.ps1` | 슬롯만 있음 | 로컬 백엔드 없음 |
+| `vaaya` | `devices/desktop/scripts/setup-vaaya-cli.ps1` | 건너뜀 | FreeLLMAPI 모델 공급자로 사용 |
+
+- Discord 브리지 프로필은 `relay`, `cline`, `junie`, `kilo`, `hermes`, `freebuff`, `devin`, `duckchat`, `antigravity`, `gemini`, `claude`, `opencode`, `codex`, `kiro`, `grok`, `pickle`, `aside`, `muse` 18종이다.
+- 봇 추가 자동화는 `tools/open-agent-relay/discord/add-bot.ps1`과 `add_bot.py`, 토큰 저장은 `tools/bw-session/set-secret-from-clipboard.ps1`을 쓴다.
+- 봇끼리 멘션하면 답한다. 허용 목록 `allowed_bot_ids`에 등록된 봇만 해당하며, 연쇄는 6회까지다.
+- 맥락 참여 `contextual_participation`은 기본 꺼짐이며, 최근 메시지 수 `contextual_recent_messages`는 숫자 또는 `"all"`을 받는다.
+- 오프라인 멘션은 채널별 워터마크(`state-<프로필>.json`)로 재시작 뒤 따라잡는다.
+- 승인 버튼: 에이전트가 `[[approve: 질문]]`으로 답하면 Discord 메시지에 허락/취소 버튼이 붙고, 누른 결과가 에이전트에게 전달된다.
+- 릴레이 동시 실행 `max_concurrent`는 설정 파일 수정으로 실행 중에도 바뀐다.
