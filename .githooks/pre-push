@@ -8,4 +8,28 @@ if ! sh .githooks/pre-commit --all; then
     echo "push blocked: full check failed above; fix it or bypass once with git push --no-verify" >&2
     exit 1
 fi
+# CI PSScriptAnalyzer·ShellCheck를 푸시할 커밋에서 바뀐 파일에만 같은 기준으로
+# 돌린다. 전체 파일 검사는 수 분 걸리고 CI 전용 잡과 중복되므로 바뀐 파일만 본다.
+# pre-commit 스테이징 검사를 우회한 커밋도 여기서 걸린다.
+if git rev-parse --verify -q origin/main >/dev/null; then
+    base=$(git merge-base HEAD origin/main)
+    changed_ps1=$(git diff --name-only --diff-filter=ACM "$base" HEAD -- '*.ps1')
+    if [ -n "$changed_ps1" ]; then
+        if command -v powershell.exe >/dev/null 2>&1; then
+            # shellcheck disable=SC2086
+            powershell.exe -NoProfile -ExecutionPolicy Bypass -File .githooks/check-psscriptanalyzer.ps1 $changed_ps1 || exit 1
+        elif command -v pwsh >/dev/null 2>&1; then
+            # shellcheck disable=SC2086
+            pwsh -NoProfile -File .githooks/check-psscriptanalyzer.ps1 $changed_ps1 || exit 1
+        else
+            echo "PowerShell not found; cannot run PSScriptAnalyzer check" >&2
+            exit 1
+        fi
+    fi
+    changed_sh=$(git diff --name-only --diff-filter=ACM "$base" HEAD -- '*.sh' ':(exclude)*/upstream/*')
+    if [ -n "$changed_sh" ]; then
+        # shellcheck disable=SC2086
+        sh .githooks/check-shellcheck.sh $changed_sh || exit 1
+    fi
+fi
 exit 0
