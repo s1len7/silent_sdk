@@ -1,6 +1,17 @@
 # Laptop power settings for when it runs plugged in (AC): closing the lid does nothing,
 # and it never sleeps or hibernates. Battery (DC) settings keep the Windows defaults. Run as admin.
 
+# silent-log: status lines go through Write-LogConsole; fall back to plain
+# Write-Host output when the helper is not available (standalone copy).
+if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+    $silentLog = if ($PSScriptRoot) { Join-Path $PSScriptRoot '..\..\..\tools\silent-log\silent-log.ps1' }
+    if ($silentLog -and (Test-Path -LiteralPath $silentLog)) { . $silentLog }
+    if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+        function Write-LogConsole([string]$Module, [string]$Msg) { Write-Host $Msg }
+    }
+    Remove-Variable silentLog -ErrorAction SilentlyContinue
+}
+
 $ErrorActionPreference = 'Stop'
 
 # Power setting GUIDs (powercfg /aliases)
@@ -22,7 +33,7 @@ function Get-AcValue($s) {
 
 $missing = @($settings | Where-Object { (Get-AcValue $_) -ne $_.Value })
 if (-not $missing) {
-    Write-Host 'Power settings are already applied, skipped'
+    Write-LogConsole 'setup-power' 'Power settings are already applied, skipped'
     $global:SetupStepSkipped = $true
     return
 }
@@ -30,9 +41,9 @@ if (-not $missing) {
 foreach ($s in $missing) {
     powercfg /setacvalueindex SCHEME_CURRENT $s.Sub $s.Setting $s.Value
     if ($LASTEXITCODE -ne 0) { throw "powercfg failed for $($s.Name): exit code $LASTEXITCODE" }
-    Write-Host "$($s.Name) on AC set to $($s.Value)"
+    Write-LogConsole 'setup-power' "$($s.Name) on AC set to $($s.Value)"
 }
 # Re-apply the active plan so the new values take effect now
 powercfg /setactive SCHEME_CURRENT
 if ($LASTEXITCODE -ne 0) { throw "powercfg /setactive failed: exit code $LASTEXITCODE" }
-Write-Host 'Power settings applied'
+Write-LogConsole 'setup-power' 'Power settings applied'

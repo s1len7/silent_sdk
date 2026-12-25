@@ -13,6 +13,20 @@ import os
 import re
 import sys
 
+# silent_log.py 복사본이 같은 폴더에 없으면 기존 print 출력으로 계속한다.
+try:
+    import silent_log
+    silent_log.configure(module="claude-guard", file="")
+except ImportError:
+    silent_log = None
+
+
+def log(level, msg):
+    if silent_log is not None:
+        silent_log.log(level, msg)
+    else:
+        print(msg, file=sys.stderr)
+
 # Recursive force delete aimed at a root, home or wildcard itself.
 # Subpaths such as /tmp/x or ~/Documents are ask, not deny.
 RM_DENY = re.compile(
@@ -101,7 +115,7 @@ def main():
         if not isinstance(tool_input, dict):
             raise ValueError("tool_input is not an object")
     except Exception as error:
-        print(f"claude-guard: unreadable hook input: {error}", file=sys.stderr)
+        log("error", f"claude-guard: unreadable hook input: {error}")
         return 2
     if tool in ("Bash", "PowerShell"):
         command = tool_input.get("command", "")

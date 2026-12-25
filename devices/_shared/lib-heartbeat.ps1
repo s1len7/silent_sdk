@@ -1,5 +1,16 @@
 ﻿# 공용 하트비트 헬퍼 (오래 걸리는 설치·압축 해제 중 멈춤 여부 확인용)
 
+# silent-log: status lines go through Write-LogConsole; fall back to plain
+# Write-Host output when the helper is not available (standalone copy).
+if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+    $silentLog = if ($PSScriptRoot) { Join-Path $PSScriptRoot '..\..\tools\silent-log\silent-log.ps1' }
+    if ($silentLog -and (Test-Path -LiteralPath $silentLog)) { . $silentLog }
+    if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+        function Write-LogConsole([string]$Module, [string]$Msg) { Write-Host $Msg }
+    }
+    Remove-Variable silentLog -ErrorAction SilentlyContinue
+}
+
 function Wait-ProcessWithHeartbeat {
     [CmdletBinding()]
     param(
@@ -29,7 +40,7 @@ function Wait-ProcessWithHeartbeat {
         Start-Sleep -Seconds $IntervalSeconds
         Write-Host ("  still {0}... ({1}s elapsed)" -f $Label, [int]$sw.Elapsed.TotalSeconds)
     }
-    Write-Host ("  {0} exited ({1}) in {2}s" -f $Label, $proc.ExitCode, [int]$sw.Elapsed.TotalSeconds)
+    Write-LogConsole 'lib-heartbeat' ("  {0} exited ({1}) in {2}s" -f $Label, $proc.ExitCode, [int]$sw.Elapsed.TotalSeconds)
     return $proc
 }
 
@@ -50,7 +61,7 @@ function Expand-ArchiveWithHeartbeat {
     )
 
     $label = Split-Path -Leaf $LiteralPath
-    Write-Host "Extracting $label..."
+    Write-LogConsole 'lib-heartbeat' "Extracting $label..."
     $sw = [Diagnostics.Stopwatch]::StartNew()
     $forceFlag = [bool]$Force
     $destPath = $DestinationPath
@@ -71,5 +82,5 @@ function Expand-ArchiveWithHeartbeat {
     } finally {
         Remove-Job -Job $job -Force -ErrorAction SilentlyContinue
     }
-    Write-Host ("  extracted {0} in {1}s" -f $label, [int]$sw.Elapsed.TotalSeconds)
+    Write-LogConsole 'lib-heartbeat' ("  extracted {0} in {1}s" -f $label, [int]$sw.Elapsed.TotalSeconds)
 }

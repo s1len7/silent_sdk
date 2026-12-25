@@ -16,6 +16,18 @@ param(
     [switch]$NoPause  # Skip the exit prompt when called from the full setup
 )
 
+# silent-log: status lines go through Write-LogConsole; fall back to plain
+# Write-Host output when the helper is not available (standalone copy).
+if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+    $silentLog = if ($PSScriptRoot) { Join-Path $PSScriptRoot '..\..\..\tools\silent-log\silent-log.ps1' }
+    if ($silentLog -and (Test-Path -LiteralPath $silentLog)) { . $silentLog }
+    if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+        function Write-LogConsole([string]$Module, [string]$Msg) { Write-Host $Msg }
+    }
+    Remove-Variable silentLog -ErrorAction SilentlyContinue
+}
+
+
 $ErrorActionPreference = 'Stop'
 
 function Wait-Exit {
@@ -39,11 +51,11 @@ function Get-ActivationStatus {
 }
 
 $os = Get-CimInstance Win32_OperatingSystem
-Write-Host "OS: $($os.Caption) ($($os.Version))"
+Write-LogConsole 'activate-win10-iot' "OS: $($os.Caption) ($($os.Version))"
 
 $status = Get-ActivationStatus
 if ($status -and $status.LicenseStatus -eq 1) {
-    Write-Host "Already activated. ($($status.Name), key ends with $($status.PartialProductKey))" -ForegroundColor Green
+    Write-LogConsole 'activate-win10-iot' "Already activated. ($($status.Name), key ends with $($status.PartialProductKey))"
     $global:SetupStepSkipped = $true
     Wait-Exit
     exit 0
@@ -52,30 +64,30 @@ if ($status -and $status.LicenseStatus -eq 1) {
 if (-not $ProductKey) {
     $ProductKey = (Get-CimInstance SoftwareLicensingService).OA3xOriginalProductKey
     if ($ProductKey) {
-        Write-Host 'Found the OEM product key embedded in the firmware.'
+        Write-LogConsole 'activate-win10-iot' 'Found the OEM product key embedded in the firmware.'
     } else {
         $ProductKey = Read-Host 'No key embedded in the firmware. Enter a product key (XXXXX-XXXXX-XXXXX-XXXXX-XXXXX)'
     }
 }
 
 if ($ProductKey -notmatch '^[A-Z0-9]{5}(-[A-Z0-9]{5}){4}$') {
-    Write-Host "Invalid product key format: $ProductKey" -ForegroundColor Red
+    Write-LogConsole 'activate-win10-iot' "Invalid product key format: $ProductKey"
     Wait-Exit
     exit 1
 }
 
-Write-Host 'Installing product key...'
+Write-LogConsole 'activate-win10-iot' 'Installing product key...'
 cscript.exe //nologo $slmgr /ipk $ProductKey
 
-Write-Host 'Activating online...'
+Write-LogConsole 'activate-win10-iot' 'Activating online...'
 cscript.exe //nologo $slmgr /ato
 
 $status = Get-ActivationStatus
 if ($status -and $status.LicenseStatus -eq 1) {
-    Write-Host "Activation completed ($($status.Name))" -ForegroundColor Green
+    Write-LogConsole 'activate-win10-iot' "Activation completed ($($status.Name))"
     $code = 0
 } else {
-    Write-Host 'Activation failed. Check the internet connection and the product key. Details: slmgr /dlv' -ForegroundColor Red
+    Write-LogConsole 'activate-win10-iot' 'Activation failed. Check the internet connection and the product key. Details: slmgr /dlv'
     $code = 1
 }
 

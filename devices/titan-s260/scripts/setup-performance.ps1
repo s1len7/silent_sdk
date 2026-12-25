@@ -1,12 +1,23 @@
 # Setup low-spec performance tweaks for Windows 10. Run as admin. Sign out/reboot to apply visual changes.
 
+# silent-log: status lines go through Write-LogConsole; fall back to plain
+# Write-Host output when the helper is not available (standalone copy).
+if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+    $silentLog = if ($PSScriptRoot) { Join-Path $PSScriptRoot '..\..\..\tools\silent-log\silent-log.ps1' }
+    if ($silentLog -and (Test-Path -LiteralPath $silentLog)) { . $silentLog }
+    if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+        function Write-LogConsole([string]$Module, [string]$Msg) { Write-Host $Msg }
+    }
+    Remove-Variable silentLog -ErrorAction SilentlyContinue
+}
+
 $ErrorActionPreference = 'Stop'
 
 function Disable-ServiceNow($name) {
     if (Get-Service $name -ErrorAction SilentlyContinue) {
         Stop-Service $name -Force -ErrorAction SilentlyContinue
         Set-Service $name -StartupType Disabled
-        Write-Host "Service disabled: $name"
+        Write-LogConsole 'setup-performance' "Service disabled: $name"
     }
 }
 
@@ -27,7 +38,7 @@ $done = (Get-RegValue 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\
     ((powercfg /getactivescheme) -match '8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c') -and
     (Get-RegValue 'HKLM:\SYSTEM\CurrentControlSet\Control\Power' HibernateEnabled) -eq 0
 if ($done) {
-    Write-Host 'Performance tweaks are already applied, skipped'
+    Write-LogConsole 'setup-performance' 'Performance tweaks are already applied, skipped'
     $global:SetupStepSkipped = $true
     return
 }
@@ -40,7 +51,7 @@ Set-Reg 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced' Task
 Set-Reg 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize' EnableTransparency 0
 Set-Reg 'HKCU:\Control Panel\Desktop' Wallpaper '' String
 Set-Reg 'HKCU:\Control Panel\Colors' Background '0 0 0' String
-Write-Host 'Visual effects set to best performance'
+Write-LogConsole 'setup-performance' 'Visual effects set to best performance'
 
 # 2. Windows Search indexing
 Disable-ServiceNow WSearch
@@ -59,8 +70,8 @@ powercfg /change standby-timeout-ac 0
 powercfg /change hibernate-timeout-ac 0
 powercfg /setacvalueindex SCHEME_CURRENT 2a737441-1930-4402-8d77-b2bebba308a3 48e6b7a6-50f5-4782-a5d4-53bb8f07e226 0
 powercfg /setactive SCHEME_CURRENT
-Write-Host 'Power plan set to High performance'
+Write-LogConsole 'setup-performance' 'Power plan set to High performance'
 
 # 6. Hibernation off (removes hiberfil.sys)
 powercfg /hibernate off
-Write-Host 'Hibernation disabled'
+Write-LogConsole 'setup-performance' 'Hibernation disabled'
