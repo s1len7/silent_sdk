@@ -46,6 +46,7 @@
 | --- | --- | --- |
 | [skill-creator](skills/skill-creator/SKILL.md) | 새 스킬을 만들거나 기존 스킬을 크게 고칠 때 | [anthropics/skills](https://github.com/anthropics/skills) (`skills/skill-creator`, Apache-2.0) |
 | [home-assistant](skills/home-assistant/SKILL.md) | NAS(ds218plus)의 Home Assistant를 점검·수정할 때 | 자체 작성 (참고: [homeassistant-ai/skills](https://github.com/homeassistant-ai/skills)) |
+| [channel-ops](skills/channel-ops/SKILL.md) | Discord·Slack 채널 일일 백업·아카이브(삭제 금지)·새 채널 생성 자동화 시 | 자체 작성 |
 | [ci-debug](skills/ci-debug/SKILL.md) | `static-checks` CI 실패 분석 및 `PSScriptAnalyzer`·BOM·ASCII·`baseline` 수정 시 | 자체 작성 |
 | [discord-bot-ops](skills/discord-bot-ops/SKILL.md) | Discord 봇 초기 연결(`MESSAGE_CONTENT`, 최소 권한 초대, 허용 목록) 및 운영 장애 점검 시 | 자체 작성 |
 | [doc-refactor](skills/doc-refactor/SKILL.md) | 문서 통합·폴더화·분리(4기준), 계층 정리, 상대 링크 전수 검증 시 | 자체 작성 |
