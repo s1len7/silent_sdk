@@ -1,4 +1,5 @@
 ﻿# Setup the latest PowerToys (machine-wide x64) from GitHub releases. Run as admin.
+# Telemetry: PowerToys telemetry follows the Windows diagnostic data setting; no separate module switch.
 
 # Status lines go through silent-log (loaded by the setup entry point; load
 # it here when run alone, plain Write-Host fallback when it is missing)

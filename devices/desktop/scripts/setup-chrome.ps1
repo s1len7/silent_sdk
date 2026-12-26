@@ -1,4 +1,5 @@
 ﻿# Setup the latest Google Chrome (enterprise 64-bit MSI, machine-wide). Run as admin.
+# Telemetry: Chrome usage statistics are per-profile settings with no machine-wide off switch in this module; not changed here.
 
 # Status lines go through silent-log (loaded by the setup entry point; load
 # it here when run alone, plain Write-Host fallback when it is missing)

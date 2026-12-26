@@ -36,14 +36,5 @@ if (-not (Test-Path $key)) { New-Item -Path $key -Force | Out-Null }
 Set-ItemProperty -Path $key -Name $hideFileEx -Value 0 -Type DWord
 Write-LogConsole 'setup-show-hidden-files' "Hidden files and folders shown (previous: $previous)"
 
-if (Get-Process explorer -ErrorAction SilentlyContinue) {
-    try {
-        Stop-Process -Name explorer -Force -ErrorAction Stop
-        Start-Process explorer.exe
-        Write-LogConsole 'setup-show-hidden-files' 'Explorer restarted'
-    } catch {
-        Write-Warning "Could not restart Explorer: $($_.Exception.Message)"
-    }
-} else {
-    Write-LogConsole 'setup-show-hidden-files' 'Explorer is not running in this session; the setting applies at next sign-in'
-}
+. (Join-Path $PSScriptRoot '..\_shared\lib-explorer.ps1')
+Restart-Explorer -Module 'setup-show-hidden-files'

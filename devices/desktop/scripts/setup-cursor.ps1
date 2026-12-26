@@ -1,4 +1,5 @@
 ﻿# Setup the latest Cursor IDE (official per-user installer). Run as admin is not required.
+# Telemetry: Cursor telemetry is an in-app account setting with no installer switch; not changed here.
 # Flow: read the newest Windows x64 user build from the download page -> silent Inno Setup install -> verify Cursor.exe
 
 # Status lines go through silent-log (loaded by the setup entry point; load

@@ -40,9 +40,10 @@ function Disable-AsideAnalytic {
     if ($LASTEXITCODE -ne 0) {
         # Aside가 꺼져 있거나 로그인 전이면 실패할 수 있다. 다음 실행에서 다시 끈다.
         Write-SetupLog 'analytics (Help improve Aside): could not turn off now, will retry next run'
-        return
+        return $false
     }
     Write-SetupLog 'analytics (Help improve Aside): off'
+    return $true
 }
 
 function Add-DuckDuckGoSearchEngine {
@@ -205,10 +206,19 @@ if (-not $asideCli) {
 if ($asideExe) {
     Add-DuckDuckGoSearchEngine
     Add-AsideProjectWorkspace
-    Disable-AsideAnalytic -Cli $asideCli
+    $analyticsOff = Disable-AsideAnalytic -Cli $asideCli
     & $asideCli skills install
-    Write-SetupLog 'Aside is already installed, skipped'
-    Set-Variable -Name SetupStepSkipped -Value $true -Scope Global
+    $skillsOk = ($LASTEXITCODE -eq 0)
+    if (-not $skillsOk) {
+        Write-SetupLog "skills install failed: exit code $LASTEXITCODE, will retry next run"
+    }
+    if ($analyticsOff -and $skillsOk) {
+        Write-SetupLog 'Aside is already installed, skipped'
+        Set-Variable -Name SetupStepSkipped -Value $true -Scope Global
+    }
+    else {
+        Write-SetupLog 'Aside is installed but some settings are pending, not skipped'
+    }
     return
 }
 

@@ -53,7 +53,10 @@ if (-not $existing) {
 $taskName = 'Happy CLI Daemon'
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..')).Path
 $launcher = Join-Path $repo 'tools\happy\run-happy-daemon.ps1'
-if (-not (Get-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue)) {
+$task = Get-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue
+$taskAction = if ($task) { $task.Actions | Select-Object -First 1 }
+$taskOk = $task -and $taskAction.Execute -match 'conhost' -and $taskAction.Arguments -like "*$launcher*"
+if (-not $taskOk) {
     $action = New-ScheduledTaskAction -Execute 'conhost.exe' -Argument "--headless powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$launcher`""
     $trigger = New-ScheduledTaskTrigger -AtLogOn
     Register-ScheduledTask -TaskName $taskName -Action $action -Trigger $trigger -Force | Out-Null
@@ -62,7 +65,7 @@ if (-not (Get-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue)) 
 
 if (Test-HappyPaired) {
     Write-LogConsole 'setup-happy-cli' 'Happy CLI pairing: already paired'
+    if ($existing -and $taskOk) { $global:SetupStepSkipped = $true }
 } else {
     Write-LogConsole 'setup-happy-cli' 'Happy CLI pairing: skipped in full setup. Run setup-happy-cli.ps1 -PairOnly to pair'
-    $global:SetupStepSkipped = $true
 }

@@ -27,7 +27,9 @@ $python = "$dir\python.exe"
 
 # Packages from $packages that pip does not list as installed (compared like pip: case and _/- insensitive)
 function Get-MissingPackages {
-    $installed = & $python -m pip list --format=freeze --disable-pip-version-check |
+    $freeze = & $python -m pip list --format=freeze --disable-pip-version-check
+    if ($LASTEXITCODE -ne 0) { throw "pip list failed: exit code $LASTEXITCODE" }
+    $installed = $freeze |
         ForEach-Object { ($_ -split '==')[0].ToLower().Replace('_', '-') }
     @($packages | Where-Object { $installed -notcontains $_.ToLower() })
 }
@@ -77,6 +79,7 @@ if (Test-Path $python) {
     Write-LogConsole 'setup-python' "Python $version setup done: $dir (not in PATH, run with: py -$minor)"
 }
 
-& $python -m pip install --disable-pip-version-check --log "$logDir\pip-install.log" @packages
+$toInstall = if ($missing) { $missing } else { $packages }
+& $python -m pip install --disable-pip-version-check --log "$logDir\pip-install.log" @toInstall
 if ($LASTEXITCODE -ne 0) { throw "pip install failed: exit code $LASTEXITCODE" }
-Write-LogConsole 'setup-python' "Python packages installed: $($packages -join ', ')"
+Write-LogConsole 'setup-python' "Python packages installed: $($toInstall -join ', ')"
