@@ -180,6 +180,15 @@ function Get-ServiceInfo {
         $portOk = if ($hasPort) { Test-Port $s.Port } else { $true }
         $alive = if ($hasPort) { $portOk -or [bool]$proc } else { [bool]$proc }
 
+        # A dead service whose task is disabled was turned off on purpose;
+        # it must not count as a failure in the tray total.
+        $expectedOff = $false
+        if (-not $alive -and $s.Task) {
+            try {
+                $task = Get-ScheduledTask -TaskName $s.Task -ErrorAction Stop
+                $expectedOff = -not $task.Settings.Enabled
+            } catch { Write-Verbose $_.Exception.Message }
+        }
         if (-not $alive -and -not $lastExit.ContainsKey($s.Name)) { $lastExit[$s.Name] = Get-Date }
         if ($alive) { $lastExit.Remove($s.Name) }
         $dot = if ($alive -and $portOk) { [char]0x25CF } elseif ($alive) { [char]0x25D0 } else { [char]0x25CB }
@@ -188,10 +197,12 @@ function Get-ServiceInfo {
                 if ($portOk) { "$($s.Port) ok" } else { "$($s.Port) no response" }
             } else { 'process only' }
             if ($proc) { "$portText, up $(Format-Uptime $proc.CreationDate)" } else { $portText }
+        } elseif ($expectedOff) {
+            'off (task disabled)'
         } else {
             "stopped since $($lastExit[$s.Name].ToString('HH:mm'))"
         }
-        $infos += @{ Service = $s; Alive = $alive; PortOk = $portOk; Text = "$dot $($s.Name) - $detail" }
+        $infos += @{ Service = $s; Alive = $alive; PortOk = $portOk; ExpectedOff = $expectedOff; Text = "$dot $($s.Name) - $detail" }
     }
     return $infos
 }
@@ -226,10 +237,11 @@ $icon.ContextMenuStrip = $menu
 function Sync-TrayIcon {
     Read-ServiceList
     $infos = Get-ServiceInfo
-    $ok = @($infos | Where-Object { $_.Alive -and $_.PortOk }).Count
-    $text = "Background services $ok/$($script:services.Count) ok"
+    $counted = @($infos | Where-Object { -not $_.ExpectedOff })
+    $ok = @($counted | Where-Object { $_.Alive -and $_.PortOk }).Count
+    $text = "Background services $ok/$($counted.Count) ok"
     if ($icon.Text -ne $text) { $icon.Text = $text }
-    $color = if ($ok -eq $script:services.Count) { [System.Drawing.Color]::LimeGreen }
+    $color = if ($ok -eq $counted.Count) { [System.Drawing.Color]::LimeGreen }
              elseif ($ok -eq 0) { [System.Drawing.Color]::Red }
              else { [System.Drawing.Color]::Orange }
     $dotIcon = Get-DotIcon $color
@@ -244,7 +256,16 @@ function Sync-TrayIcon {
         $item = $menu.Items.Add($label)
         if (-not $info.Alive -and $info.Service.Task) {
             $taskName = $info.Service.Task
-            $item.Add_Click({ Start-ScheduledTask -TaskName $taskName; Start-Sleep 3; Sync-TrayIcon }.GetNewClosure())
+            $item.Add_Click({
+                # Mirror monitor-server.py: enable a disabled task only for
+                # this start, then restore the disabled state.
+                $t = Get-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue
+                $wasDisabled = $t -and -not $t.Settings.Enabled
+                if ($wasDisabled) { Enable-ScheduledTask -TaskName $taskName | Out-Null }
+                try { Start-ScheduledTask -TaskName $taskName }
+                finally { if ($wasDisabled) { Disable-ScheduledTask -TaskName $taskName | Out-Null } }
+                Start-Sleep 3; Sync-TrayIcon
+            }.GetNewClosure())
         } else {
             $item.Enabled = $false
         }

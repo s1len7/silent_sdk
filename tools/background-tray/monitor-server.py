@@ -267,6 +267,7 @@ def build_status(config_path, force=False):
             "portOk": port_ready if alive else False,
             "task": svc["task"],
             "taskState": tasks.get(svc["task"], "") if svc["task"] else "",
+            "expectedOff": (not alive and tasks.get(svc["task"]) == "Disabled"),
             "pids": [m["pid"] for m in matches],
         })
     data = {"services": out, "overview": overview(), "at": int(time.time())}
@@ -533,7 +534,7 @@ async function refresh(){
       const name=document.createElement('span');name.className='name';
       name.textContent=s.name;
       const sub=document.createElement('div');sub.className='sub';
-      sub.textContent=(s.alive?'켜짐':'꺼짐')+
+      sub.textContent=(s.alive?'켜짐':(s.expectedOff?'꺼짐(의도적)':'꺼짐'))+
         (s.port?' · 포트 '+s.port+(s.alive?(s.portOk?' 응답':' 무응답'):''):'')+
         (s.taskState?' · 작업 '+s.taskState:'');
       name.appendChild(sub);

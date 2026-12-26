@@ -22,6 +22,17 @@ foreach ($dir in "$env:ProgramFiles\nodejs", "$env:APPDATA\npm") {
     if (($env:Path -split ';') -notcontains $dir) { $env:Path = "$dir;$env:Path" }
 }
 
+# A disabled task means the user turned the bridge off on purpose
+# (2026-12-24). Setup must not resurrect it: re-registering would restore
+# the enabled logon trigger and the next boot would start it again.
+# Re-enable the task manually to bring the bridge back.
+$existingTask = Get-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue
+if ($existingTask -and -not $existingTask.Settings.Enabled) {
+    Write-LogConsole 'freebuff-bridge' 'task disabled by user, skipped (bridge intentionally off)'
+    $global:SetupStepSkipped = $true
+    return
+}
+
 $installed = Test-Path (Join-Path $bridgeDir 'src\server.ts')
 $modulesReady = Test-Path (Join-Path $bridgeDir 'node_modules')
 $task = Get-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue
