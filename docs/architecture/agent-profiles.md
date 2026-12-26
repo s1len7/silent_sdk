@@ -185,3 +185,67 @@ flowchart TB
 - **지원 확인 라이프사이클 훅 5종 (`hooks`)**: `SessionStart`, `BeforeAgent`, `AfterTool`, `AfterAgent`, `SessionEnd`
 - **경로 주의**: 로컬 설정에는 절대경로가 들어가므로 문서·예시에서는 `$env:USERPROFILE` / `~` 기준으로 작성한다.
 
+### 에이전트별 커넥터 매트릭스 (2026-12-26 실측)
+
+`silent-desktop` 로컬 CLI(`--version`·`--help`·`mcp list`·설정 파일), 저장소 문서·브리지 로그, 공식 문서를 교차검증한 결과입니다. 확인하지 못한 항목은 추측하지 않고 `미확인`으로 유지합니다.
+
+- `지원(연동됨)`: 공식/네이티브 기능을 지원하며 현재 `silent_sdk` 환경에 실제 연결됨
+- `지원(미연동)`: 공식/네이티브 기능(공식 확장·플러그인·파트너 커넥터·동반 게이트웨이 포함)을 지원하나 현재 환경에 미연결
+- `브리지 경유`: 에이전트 자체 네이티브 연동이 아닌 `OpenAgentRelay`(Discord/Slack 브리지), 5분 폴링, 또는 외부 MCP 서버 경유로 연결됨
+- `미지원`: 공식 문서 또는 CLI 실측에서 명시적으로 미지원이 확인됨
+- `미확인`: 공식 문서·CLI `--help`·저장소 실측으로 확인되지 않음
+
+| 에이전트 | MCP | Webhook | Discord | Slack | Telegram | GitHub | Notion | GDrive/Docs | Gmail |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Pickle | 미확인 | 미지원 | 브리지 경유 | 브리지 경유 | 미확인 | 지원(연동됨) | 미확인 | 미확인 | 미확인 |
+| Muse | 지원(미연동) | 미확인 | 브리지 경유 | 브리지 경유 | 미확인 | 지원(미연동) | 지원(미연동) | 지원(미연동) | 지원(미연동) |
+| Reason | 지원(연동됨) | 미확인 | 브리지 경유 | 지원(미연동) | 미확인 | 지원(연동됨) | 미확인 | 미확인 | 미확인 |
+| Claude Code | 지원(연동됨) | 지원(미연동) | 브리지 경유 | 지원(미연동) | 지원(미연동) | 지원(미연동) | 지원(미연동) | 지원(미연동) | 지원(미연동) |
+| OpenCode | 지원(연동됨) | 미지원 | 브리지 경유 | 브리지 경유 | 미확인 | 미확인 | 미확인 | 미확인 | 미확인 |
+| Codex | 지원(연동됨) | 미확인 | 미확인 | 지원(미연동) | 미확인 | 지원(미연동) | 미확인 | 미확인 | 미확인 |
+| Gemini CLI | 지원(연동됨) | 미지원 | 미확인 | 미확인 | 미확인 | 지원(미연동) | 브리지 경유 | 지원(미연동) | 지원(미연동) |
+| Kilo | 지원(연동됨) | 지원(미연동) | 브리지 경유 | 브리지 경유 | 미확인 | 미확인 | 미확인 | 미확인 | 미확인 |
+| Devin CLI | 지원(연동됨) | 지원(미연동) | 브리지 경유 | 지원(미연동) | 미확인 | 지원(미연동) | 지원(미연동) | 브리지 경유 | 미확인 |
+| OpenClaw | 지원(미연동) | 지원(미연동) | 지원(미연동) | 지원(미연동) | 지원(연동됨) | 지원(미연동) | 지원(미연동) | 브리지 경유 | 지원(미연동) |
+| Cline | 지원(연동됨) | 지원(미연동) | 브리지 경유 | 브리지 경유 | 지원(미연동) | 미확인 | 미확인 | 미확인 | 미확인 |
+| Hermes | 지원(연동됨) | 지원(미연동) | 브리지 경유 | 브리지 경유 | 지원(미연동) | 지원(미연동) | 지원(미연동) | 미확인 | 미확인 |
+| Junie | 지원(연동됨) | 미확인 | 브리지 경유 | 브리지 경유 | 미확인 | 지원(미연동) | 미확인 | 미확인 | 미확인 |
+| Kiro | 지원(연동됨) | 지원(미연동) | 브리지 경유 | 브리지 경유 | 지원(미연동) | 지원(미연동) | 브리지 경유 | 미확인 | 브리지 경유 |
+| Antigravity | 지원(연동됨) | 미확인 | 브리지 경유 | 브리지 경유 | 미확인 | 지원(미연동) | 브리지 경유 | 지원(미연동) | 지원(미연동) |
+| Freebuff | 지원(미연동) | 미확인 | 브리지 경유 | 브리지 경유 | 미확인 | 미확인 | 미확인 | 미확인 | 미확인 |
+| Grok Build | 지원(연동됨) | 지원(미연동) | 브리지 경유 | 지원(미연동) | 미확인 | 지원(미연동) | 지원(미연동) | 미확인 | 미확인 |
+
+> - `OpenAgentRelay` Discord 브리지(`tools/open-agent-relay/discord/discord-bridge.log`, 2026-12-26 09:31 KST) 기준으로 17종 중 14종이 `ready`(`guilds=1`) 상태입니다. `Codex`는 `guilds=0`(로그인 완료, 서버 미초대), `Gemini CLI`와 `OpenClaw`는 브리지 `ready` 목록에 없습니다.
+> - `OpenAgentRelay` Slack 브리지는 전용 봇 `@Cline_Bot`(`cline`)과 통합 `@Relay /<모델명>` 경로를 제공하며, `Pickle`과 `Muse`는 5분 폴링으로 연동 중입니다.
+
+#### 우선 확인 7종 `MCP` · `Webhook` 실측 요약
+
+| 에이전트 | CLI 버전 (`desktop`) | `MCP` 실측 근거 | `Webhook` 실측 및 공식 근거 |
+| --- | --- | --- | --- |
+| Cline | `3.0.77` | `cline mcp --help` 확인, `~/.cline/data/settings/cline_mcp_settings.json`에 `rea`, `reason-network` 등록됨 | 범용 `cline connect webhook`은 `unknown connect adapter "webhook"` 반환. 다만 `cline connect slack`/`discord`가 내장 웹훅 리스닝(`--base-url`, `--signing-secret`, `--host`, `--port`) 지원 |
+| Hermes | `v1.1.1` | `hermes mcp list`에서 `rea`, `fastsh`가 `enabled` 상태로 확인됨 | `hermes webhook --help` (`subscribe`, `list`, `remove`, `test`, `pending`, `flush`) 네이티브 지원. 로컬 `config.yaml`은 주석 처리 상태(미연동) |
+| Junie | `26.12.2` | `--help`의 `--mcp-location` 확인, `~/.junie/mcp/mcp.json`에 `rea`, `context7`, `fastsh`, `playwright` 등록됨 | GitHub Actions 및 GitLab CI 트리거는 지원하나, CLI 범용 인바운드 웹훅 수신기 공식 문서는 미확인(`Hooks`는 로컬 라이프사이클 훅) |
+| Kiro | `3.14.0` | `kiro-cli mcp list`에서 `rea` 등록 확인 (`~/.kiro/settings/mcp.json`) | `kiro-cli` 자체는 로컬 `hooks` 기반. 공식 동반 도구 `Kiro Crew`(`kiro-cli crew`)가 인바운드 HTTP `/api/hooks/agent` 지원(미설치·미연동) |
+| Antigravity | `1.6.4` | `agy mcp list`에서 `fastsh`, `rea`, `reason-network`가 `enabled` 상태로 확인됨 | 공식 문서상 범용 인바운드 웹훅 엔드포인트 미확인 (플러그인·MCP·외부 사이드카 경유 방식만 확인) |
+| Freebuff | `0.2.39` | `freebuff --help`에 `--trust-agents`(`.agents`·`mcp.json` 로드) 확인. 저장소와 홈에 `mcp.json` 미등록(`지원(미연동)`) | 공식 CLI `--help`와 `freebuff.com` 문서에서 네이티브 인바운드 웹훅 지원 미확인 |
+| Grok Build | `2.0.25` | `grok mcp list`에서 `rea`, `reason-network` 등록 확인 | `docs.grok.com/build` 공식 문서상 대시보드 Webhook Trigger 및 `@grok/agent-sdk/channels` 지원(클라우드·SDK 기능, 로컬 미연동) |
+
+#### 에이전트별 출처 URL 및 주의사항
+
+- **Pickle**: 격리 Linux 환경으로 인바운드 웹훅 포트 불가([pickle.md](pickle.md)), GitHub `git`/`gh` 연동됨 (`https://pickle.com`)
+- **Muse**: 기본·파트너 커넥터 및 커스텀 MCP 정보는 다수 2차 자료 기반이며 `meta.ai` 공식 문서 1차 대조 필요 (`https://apps.microsoft.com/detail/9ppfk9b2fp5m`)
+- **Reason**: 원격 MCP `https://mcp.reason.bot/mcp` (293 도구 `200 OK`, `sendReasonMessage` `402`), `listGitPlugins`/`listChangeRequests` `200 OK`, Slack 웹앱 연동 지원 (`https://reasonmachines.com/docs`)
+- **Claude Code**: MCP 5종 연동, Channels(Telegram/Discord/Webhook 연구 프리뷰) 및 Slack/GitHub/Notion/Gmail/GDrive 공식 커넥터·플러그인 지원 (`https://code.claude.com/docs`)
+- **OpenCode**: MCP 6종 `connected`, 공식 네이티브 서버사이드 인바운드 웹훅 미지원 (`https://opencode.ai/docs`)
+- **Codex**: MCP 6종 `enabled`, GitHub·Slack 공식 클라우드 위임/플러그인 지원 (`https://developers.openai.com/codex`)
+- **Gemini CLI**: MCP 2종 `Connected`, 네이티브 웹훅·채팅 채널 미지원(Hooks만 제공), 공식 Workspace(`gmail`/`drive`)·GitHub 확장 지원 (`https://geminicli.com/docs`)
+- **Kilo**: MCP 2종 `connected`, Kilo Cloud Agents 대시보드 네이티브 Webhook Trigger 지원 (`https://kilo.ai/docs`)
+- **Devin CLI**: MCP 5종 확인, Automations(커스텀 웹훅/GitHub/Slack 트리거) 및 GitHub·Slack·Notion 공식 연동 지원 (`https://docs.devin.ai/cli`)
+- **OpenClaw**: `desktop` 미설치로 NAS/VM 컨테이너 실시간 상태는 미확인, `Telegram`은 `setup_openclaw_telegram.sh` 기준으로 `지원(연동됨)` 표기 (`https://docs.openclaw.ai/`)
+- **Cline**: MCP 2종 연동, `cline connect`로 Discord/Slack(웹훅 모드 포함)/Telegram 네이티브 지원 (`https://docs.cline.bot`)
+- **Hermes**: MCP 2종 연동, `hermes webhook`·`hermes gateway` 네이티브 지원, 로컬 `channel_directory.json`은 `platforms: {}` (`https://github.com/NousResearch/hermes-agent`)
+- **Junie**: MCP 4종 연동, 공식 `JetBrains/junie-github-action` 지원 (`https://junie.jetbrains.com/docs/junie-cli.html`)
+- **Kiro**: MCP 1종 연동, `Kiro Crew`의 Slack/Discord/Telegram·`/api/hooks/agent` 지원, `Corsair` MCP 경유로 Notion/Gmail 지원 (`https://kiro.dev/docs/cli/setup/`)
+- **Antigravity**: MCP 3종 연동, 공식 Marketplace에 Google Drive/Gmail/GitHub 플러그인 안내 (`https://antigravity.google/docs/plugins`)
+- **Freebuff**: `--trust-agents`로 `.agents/mcp.json` 지원(로컬 미등록), `docs.freebuff.page` 질의의 무관한 검색 결과(`hostwebhook.com`)는 배제 (`https://freebuff.com`)
+- **Grok Build**: MCP 2종 연동, 공식 Webhook Trigger·`@grok/agent-sdk/channels`·Slack/GitHub/Notion(Beta) 연동 지원 (`https://docs.grok.com/build/overview`)
