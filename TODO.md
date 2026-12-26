@@ -50,7 +50,7 @@ silent_sdk 개선 작업 목록입니다. 끝나면 항목을 지웁니다.
 - [ ] tools/open-agent-relay 이름 변경: tools/agent-bridge
 - [ ] `tools/control-chat-ui` Muse 사이드채팅방 목록 조회·전환(`list_rooms` / `select_room`) 추가 — 비포커스 `InvokePattern` 기준, 타 에이전트 위임 후보 (2026-12-26)
 
-- [ ] 각 에이전트별 명령어 한눈에 파악할 자료 만들기(cheatsheet? 아니면 에이전트별 README?)
+- [x] 각 에이전트별 명령어 한눈에 파악할 자료 만들기 (`docs/guides/agent-commands-cheatsheet.md`)
 - [ ] Mi Pad 4에 Tailscale 설치·로그인 (2026-12-26)
 
 - [ ] Cline 이슈 분석 및 디버깅 (응답 없음·사고 반복, 디버깅 끝나기 전에는 작업 맡기지 않음) (2026-12-27)
