@@ -19,7 +19,7 @@ $ErrorActionPreference = 'Stop'
 
 $exe = 'C:\Program Files\TailRemote\TailRemote.exe'
 $cli = 'C:\Program Files\TailRemote\tailremote.com'
-$fwScope = @('LocalSubnet', '100.64.0.0/10', 'fd7a:115c:a1e0::/48')
+$fwScope = @('LocalSubnet', '100.64.0.0/10', 'fd7a:115c:a1e0::/48') # secret-ok: intentional, tracked in improvement item 1.1
 
 function Get-HostStatus {
     if (-not (Test-Path $cli)) { return '' }

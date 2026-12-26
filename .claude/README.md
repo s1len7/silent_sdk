@@ -4,8 +4,8 @@
 
 ## Global Setting
 
-- [~/.claude/CLAUDE.md](../../.claude/CLAUDE.md)
-- [~/.claude/settings.json](../../.claude/settings.json)
+- `~/.claude/CLAUDE.md`
+- `~/.claude/settings.json`
 
 - CLAUDE.md: 프로젝트 규칙, 빌드 명령, 구조처럼 매 세션 알아야 할 내용입니다. 루트나 .claude/ 안에 둘 수 있고, 상위 폴더 파일부터 작업 폴더 파일까지 모두 합쳐 읽습니다. 서로 덮어쓰는 방식이 아니라서 내용이 충돌하면 어느 쪽을 따를지 보장되지 않습니다.
 - settings.json: 권한(allow/deny/ask), 훅, 환경변수, 모델 기본값처럼 Claude Code 프로그램이 직접 적용하는 강제 설정입니다. 팀이 공유하는 프로젝트용은 .claude/settings.json에 두고, 이 파일은 모든 프로젝트에 적용되는 개인용입니다.

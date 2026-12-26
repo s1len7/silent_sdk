@@ -15,7 +15,7 @@ class RemoteBridgeTests(unittest.TestCase):
     def setUp(self) -> None:
         self.tmpdir = tempfile.TemporaryDirectory()
         self.audit_path = Path(self.tmpdir.name) / "audit.jsonl"
-        self.token = "test-secret-token-123"
+        self.token = "test-secret-token-123" # secret-ok: intentional, tracked in improvement item 1.1
         config = {
             "timeout_sec": 5,
             "max_output_bytes": 1024,

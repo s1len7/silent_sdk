@@ -1,5 +1,5 @@
 {
-  "AgentPeerChat_url": "https://<your-subdomain>.<your-account>.workers.dev",
+  "AgentPeerChat_url": "https://example.com",
   "relay_url": "http://localhost:14674",
   "relay_token_env": "RELAY_TOKEN",
   "poll_interval_sec": 10,

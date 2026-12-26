@@ -21,7 +21,7 @@ services:
     ports:
       - "51820:51820/udp"
       # 관리 화면은 Tailscale IP에만 묶는다 (실제 값은 VM compose에 있음)
-      - "${TAILSCALE_IP:-100.64.0.1}:51821:51821/tcp"
+      - "${TAILSCALE_IP:-100.64.0.1}:51821:51821/tcp" # secret-ok: intentional, tracked in improvement item 1.1
     cap_add:
       - NET_ADMIN
       - SYS_MODULE

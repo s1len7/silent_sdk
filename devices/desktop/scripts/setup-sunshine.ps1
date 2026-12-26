@@ -28,7 +28,7 @@ $vddSettings = Join-Path $vddDir 'vdd_settings.xml'
 $targetWidth = 354
 $targetHeight = 768
 $wantedResolutions = @(@(1280, 720), @(960, 540), @(768, 432), @(640, 360), @(640, 480), @(320, 240), @(520, 240), @(768, 354))
-$fwScope = @('LocalSubnet', '100.64.0.0/10', 'fd7a:115c:a1e0::/48')
+$fwScope = @('LocalSubnet', '100.64.0.0/10', 'fd7a:115c:a1e0::/48') # secret-ok: intentional, tracked in improvement item 1.1
 function Skip-Step($reason) {
     Write-LogConsole 'setup-sunshine' "Sunshine setup skipped: $reason"
     $global:SetupStepSkipped = $true
