@@ -42,6 +42,8 @@ function Resolve-FreeLlmConfig {
         $dotEnv = Get-SilentDotEnvMap -Path (Join-Path $RepoRoot ".env")
         if ($dotEnv.ContainsKey("FREELLMAPI_BASE_URL")) { $baseUrl = $dotEnv["FREELLMAPI_BASE_URL"] }
     }
+    . (Join-Path $RepoRoot "devices\_shared\lib-sdk-prefix.ps1")
+    if ($baseUrl.Contains("<synology>")) { $baseUrl = $baseUrl.Replace("<synology>", (Get-SdkPrefix $RepoRoot)) }
     if (-not $baseUrl) {
         throw "FREELLMAPI_BASE_URL is not set. Add it to env or root .env (e.g. http://silent-nas.local:3001)."
     }

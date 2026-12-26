@@ -30,6 +30,10 @@ if ($PairOnly) {
         foreach ($line in Get-Content $envFile) {
             if ($line -match '^FREELLMAPI_BASE_URL=(.+)$') { $env:ANTHROPIC_BASE_URL = $Matches[1].Trim() }
         }
+        . (Join-Path $repo 'devices\_shared\lib-sdk-prefix.ps1')
+        if ($env:ANTHROPIC_BASE_URL -and $env:ANTHROPIC_BASE_URL.Contains('<synology>')) {
+            $env:ANTHROPIC_BASE_URL = $env:ANTHROPIC_BASE_URL.Replace('<synology>', (Get-SdkPrefix $repo.Path))
+        }
     }
     $getSecret = Join-Path $repo 'tools\bw-session\Get-SilentSecret.ps1'
     if (Test-Path $getSecret) {

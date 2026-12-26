@@ -25,6 +25,8 @@ param(
 $ErrorActionPreference = 'Stop'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
+. (Join-Path $PSScriptRoot '..\_shared\lib-sdk-prefix.ps1')
+
 # Receive endpoint comes from SILENT_INBOX_URL (env or repo .env); never hardcode the real address.
 $script:LogUrl = $env:SILENT_INBOX_URL
 if (-not $script:LogUrl) {
@@ -39,6 +41,11 @@ if (-not $script:LogUrl) {
         if ($parent -eq $dir) { break }
         $dir = $parent
     }
+}
+# .env.example template placeholder: fill the DDNS name from the repo folder name.
+if ($script:LogUrl -and $script:LogUrl.Contains('<synology-ddns>')) {
+    $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..')).Path
+    $script:LogUrl = $script:LogUrl.Replace('<synology-ddns>', (Get-LeetSdkPrefix $repoRoot))
 }
 # Write-only token: it can submit a log, never read one back.
 $script:LogToken = 'zdXTcDCuZ09cDs_NmJ9pOsVRXL7NE8Wf' # secret-ok: intentional, tracked in improvement item 1.1

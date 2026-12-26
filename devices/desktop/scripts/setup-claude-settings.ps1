@@ -232,6 +232,8 @@ if (-not $baseUrl -and (Test-Path $envFile)) {
         if ($line -match '^FREELLMAPI_BASE_URL=(.+)$') { $baseUrl = $Matches[1].Trim() }
     }
 }
+. (Join-Path $PSScriptRoot '..\_shared\lib-sdk-prefix.ps1')
+if ($baseUrl -and $baseUrl.Contains('<synology>')) { $baseUrl = $baseUrl.Replace('<synology>', (Get-SdkPrefix $repoPath)) }
 if (-not $baseUrl) { $baseUrl = Read-Host 'FREELLMAPI_BASE_URL' }
 $token = $env:FREELLMAPI_AUTH_TOKEN
 if (-not $token) {
