@@ -1,7 +1,14 @@
-# Set up automatic logon for the currently signed-in local account with Sysinternals Autologon. Run as admin.
-# Needs Sysinternals Suite (setup-sysinternals.ps1) installed first.
+﻿# Set up automatic logon for the currently signed-in account with Sysinternals Autologon. Run as admin.
+# Local accounts: the password is asked in the console and verified before
+# Autologon runs. Microsoft accounts: the Autologon window is opened in the
+# interactive session and the user types the password there (verified on
+# samsung-550xda, 2026-12-27). This module never stores the password.
 # Autologon stores the password encrypted as an LSA secret, not as plain text in the registry.
-# Asks for the password; skips when there is no console to ask or when the password is left empty.
+# Uses Sysinternals Suite when installed; otherwise downloads the official
+# Autologon zip and checks its signature.
+# Telemetry: Autologon is a single-purpose Microsoft tool with no
+# telemetry or data-sharing setting to turn off.
+# Ads: Autologon shows no ads, so there are no ads to turn off.
 
 # Status lines go through silent-log (loaded by the setup entry point; load
 # it here when run alone, plain Write-Host fallback when it is missing)
@@ -27,19 +34,43 @@ $account = (Get-CimInstance Win32_ComputerSystem).UserName
 if (-not $account) { $account = "$env:USERDOMAIN\$env:USERNAME" }
 $domain, $user = $account -split '\\', 2
 
-# Already enabled for this account
+$localUser = Get-LocalUser -Name $user -ErrorAction SilentlyContinue
+$isLocal = ($domain -eq $env:COMPUTERNAME -and $localUser -and $localUser.PrincipalSource -eq 'Local')
+
+# Already enabled for this account (Microsoft accounts store a different
+# DefaultUserName form, so any enabled state counts for them)
 $current = Get-ItemProperty $winlogon -ErrorAction SilentlyContinue
-if ($current.AutoAdminLogon -eq '1' -and $current.DefaultUserName -eq $user -and $current.DefaultDomainName -eq $domain) {
+if ($current.AutoAdminLogon -eq '1' -and (-not $isLocal -or ($current.DefaultUserName -eq $user -and $current.DefaultDomainName -eq $domain))) {
     Write-LogConsole 'setup-autologon' "Autologon is already enabled for $account, skipped"
     $global:SetupStepSkipped = $true
     return
 }
 
-# Only local accounts: the password check below and Autologon need the local account password
-$localUser = Get-LocalUser -Name $user -ErrorAction SilentlyContinue
-if ($domain -ne $env:COMPUTERNAME -or -not $localUser -or $localUser.PrincipalSource -ne 'Local') {
-    Write-Warning "Autologon setup supports local accounts only: $account. Skipped."
-    $global:SetupStepSkipped = $true
+# Local accounts take the console path below. Anything else (Microsoft
+# account) takes the Autologon window path: the password is typed there.
+$exeName = if ([Environment]::Is64BitOperatingSystem) { 'Autologon64.exe' } else { 'Autologon.exe' }
+$exe = Join-Path "$env:ProgramFiles\Sysinternals" $exeName
+if (-not (Test-Path $exe)) {
+    $exe = Join-Path $HOME "Desktop\$exeName"
+    if (-not (Test-Path $exe)) {
+        $zip = Join-Path $env:TEMP 'AutoLogon.zip'
+        Invoke-WebRequest 'https://download.sysinternals.com/files/AutoLogon.zip' -OutFile $zip
+        $dir = Join-Path $env:TEMP 'AutoLogon'
+        Expand-Archive $zip -DestinationPath $dir -Force
+        Copy-Item (Join-Path $dir $exeName) $exe -Force
+    }
+    $signature = (Get-AuthenticodeSignature $exe).Status
+    if ($signature -ne 'Valid') { throw "Autologon signature is not valid: $signature" }
+}
+
+if (-not $isLocal) {
+    # Open the window in the interactive session; over SSH there is none,
+    # so a one-off scheduled task in the logon session does the launch.
+    $action = New-ScheduledTaskAction -Execute $exe
+    $principal = New-ScheduledTaskPrincipal -UserId $env:USERNAME -LogonType Interactive -RunLevel Highest
+    Register-ScheduledTask -TaskName 'silent-run-autologon' -Action $action -Principal $principal -Force | Out-Null
+    Start-ScheduledTask -TaskName 'silent-run-autologon'
+    Write-LogConsole 'setup-autologon' 'Autologon window opened; enter the password and click Enable'
     return
 }
 
@@ -55,10 +86,6 @@ if (-not [Environment]::UserInteractive) {
     $global:SetupStepSkipped = $true
     return
 }
-
-$exe = if ([Environment]::Is64BitOperatingSystem) { 'Autologon64.exe' } else { 'Autologon.exe' }
-$exe = Join-Path "$env:ProgramFiles\Sysinternals" $exe
-if (-not (Test-Path $exe)) { throw "Autologon not found: $exe (run setup-sysinternals.ps1 first)" }
 
 # Autologon does not verify the password, so check it here to avoid a failing logon at boot
 Add-Type -AssemblyName System.DirectoryServices.AccountManagement

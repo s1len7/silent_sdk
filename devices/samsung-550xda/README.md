@@ -21,7 +21,7 @@
 irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/samsung-550xda/setup.ps1 | iex
 ```
 
-- 전체 셋업 구성: generic-windows lite 프로필 + Tailscale + Node.js + Kilo + Wake-on-LAN + 최적화. OpenCode는 lite 프로필에 포함됨
+- 전체 셋업 구성: generic-windows lite 프로필 + Tailscale + Node.js + Kilo + Wake-on-LAN + 최적화 + 자동로그인. OpenCode는 lite 프로필에 포함됨
 - 다시 실행 시: 이미 설정된 단계는 건너뛰고, 실패했거나 안 된 단계만 다시 진행함
 - SSH: Windows 내장 OpenSSH 사용 (zip 설치본은 이 장비에서 접속이 끊겨 교체함)
 - 공통 스크립트(`generic-windows/scripts/`)의 자세한 설명은 [generic-windows README](../generic-windows/README.md) 참고
@@ -51,3 +51,8 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/samsung-550
 
 - Setup: [generic-windows/scripts/setup-optimization.ps1](../generic-windows/scripts/setup-optimization.ps1) (공통 모듈, lite 프로필에는 없고 이 장비만 호출. 절전 끄기(공통 setup-power 모듈 재사용), 잠금화면 위젯·광고·제안 끄기, 시각 효과 최고 성능과 고성능 전원 계획 적용)
   - 다시 실행 시: 설정이 모두 적용돼 있으면 건너뜀
+
+### autologon
+
+- Setup: [generic-windows/scripts/setup-autologon.ps1](../generic-windows/scripts/setup-autologon.ps1) (공통 모듈, lite 프로필에는 없고 이 장비만 호출. 재부팅 후 자동로그인, Microsoft 계정으로 검증됨 2026-12-27. 비밀번호는 사용자가 Autologon 창에서 직접 입력)
+  - 다시 실행 시: 자동로그인이 이미 켜져 있으면 건너뜀

@@ -1,5 +1,5 @@
 # samsung-550xda full setup: generic-windows lite profile, then Tailscale,
-# Node.js + Kilo Code CLI, Wake-on-LAN and optimization (none in lite).
+# Node.js + Kilo Code CLI, Wake-on-LAN, optimization and autologon.
 # OpenCode is part of the lite profile, so it is not run again here.
 #   irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/samsung-550xda/setup.ps1 | iex
 # ASCII-only so it works both via `irm | iex` and `-File` on Windows PowerShell 5.1.
@@ -55,4 +55,12 @@ foreach ($step in 'setup-high-performance.ps1', 'setup-power.ps1', 'setup-optimi
     & $stepPath
 }
 
-Write-Host 'samsung-550xda setup done: generic-windows lite + Tailscale + Node.js + Kilo + Wake-on-LAN + optimization (OpenCode included in lite).'
+# Step 6: autologon after reboot (Microsoft account works). The module
+# opens the Autologon window; the password is typed there by the user.
+$autologonSetup = "$HOME\silent_sdk\devices\generic-windows\scripts\setup-autologon.ps1"
+if (-not (Test-Path $autologonSetup)) {
+    throw "setup-autologon.ps1 not found: $autologonSetup"
+}
+& $autologonSetup
+
+Write-Host 'samsung-550xda setup done: generic-windows lite + Tailscale + Node.js + Kilo + Wake-on-LAN + optimization + autologon (OpenCode included in lite).'

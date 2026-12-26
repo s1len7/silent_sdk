@@ -138,6 +138,10 @@ complete (standard + VS Code 확장):
 - Setup: [scripts/setup-optimization.ps1](scripts/setup-optimization.ps1) (Windows 공통 스크립트, desktop·samsung-550xda도 사용. 잠금화면 위젯·팁, 시작·설정 제안과 광고, 자동 설치 제안 앱, 뉴스 피드, 검색창 웹 검색, Copilot, 광고 ID, Game DVR, 투명 효과를 끔. 현재 사용자 설정만 바꾸고 관리자 권한 불필요. 프로필 단계는 아니고 쓰는 장비가 직접 호출)
 - 다시 실행 시: 설정이 모두 적용돼 있으면 건너뜀
 
+### autologon
+- Setup: [scripts/setup-autologon.ps1](scripts/setup-autologon.ps1) (Windows 공통 스크립트, desktop·samsung-550xda도 사용. Sysinternals Autologon으로 재부팅 후 자동로그인, Microsoft 계정도 됨. 비밀번호는 암호화 저장소에 들어가고 사용자가 직접 입력. 프로필 단계는 아니고 쓰는 장비가 직접 호출)
+- 다시 실행 시: 자동로그인이 이미 켜져 있으면 건너뜀
+
 
 ## 반납 전 정리 (Cleanup)
 
