@@ -61,6 +61,8 @@ if (-not (Test-Path (Join-Path $installDir '.git'))) {
         Write-LogConsole $module "OpenUltron HEAD $head differs from pinned $pinnedCommit; checking out"
         git -C $installDir fetch --quiet origin
         if ($LASTEXITCODE -ne 0) { throw "git fetch failed: exit code $LASTEXITCODE" }
+        # GPU 패치가 바꾼 파일은 checkout 충돌을 막기 위해 되돌린다 (아래 3.5절이 다시 적용).
+        git -C $installDir checkout --quiet -- src/ultron/ultron_desktop.py
         git -C $installDir checkout --quiet $pinnedCommit
         if ($LASTEXITCODE -ne 0) { throw "git checkout $pinnedCommit failed: exit code $LASTEXITCODE" }
         $changed = $true
@@ -95,6 +97,113 @@ if ($depsStale -or -not (Test-Path (Join-Path $installDir 'frontend\node_modules
         npx -y npm@11.19.0 install
         if ($LASTEXITCODE -ne 0) { throw "npm install failed: exit code $LASTEXITCODE" }
     } finally { Pop-Location }
+    $changed = $true
+}
+
+# 3.5 음성 인식 GPU: NVIDIA GPU가 있으면 cublas를 venv에 넣고, desktop 앱 음성 인식을
+#    GPU 우선(시험 전사 실패 시 CPU 자동 복귀)으로 패치한다. 웨이크워드는 상시 대기라 CPU로 둔다.
+#    실측(2026-12-26, GTX 1060): 4.61초 음성 base.en 전사 CPU 0.763초에서 GPU 0.220초.
+$cublasDll = Join-Path $installDir '.venv\Lib\site-packages\nvidia\cublas\bin\cublas64_12.dll'
+if ((Get-Command nvidia-smi -ErrorAction SilentlyContinue) -and -not (Test-Path $cublasDll)) {
+    Write-LogConsole $module 'Installing nvidia-cublas-cu12 for GPU speech recognition (about 600MB download)'
+    uv pip install --python $venvPython 'nvidia-cublas-cu12==12.9.2.10'
+    if ($LASTEXITCODE -ne 0) {
+        Write-LogConsole $module "nvidia-cublas-cu12 install failed (exit $LASTEXITCODE); speech recognition stays on CPU"
+    }
+    $changed = $true
+}
+$patchScript = @'
+import sys
+from pathlib import Path
+
+path = Path(sys.argv[1]) / "src" / "ultron" / "ultron_desktop.py"
+text = path.read_text(encoding="utf-8").replace("\r\n", "\n")
+if "silent_sdk patch v2" in text:
+    print("already")
+    raise SystemExit(0)
+helper_lines = [
+    "",
+    "",
+    "def _stt_device() -> str:",
+    '    """GPU STT when CUDA + cublas are present, else CPU (silent_sdk patch v2)."""',
+    "    try:",
+    "        import ctranslate2",
+    "        import site",
+    "",
+    "        if ctranslate2.get_cuda_device_count() >= 1:",
+    "            for base in site.getsitepackages():",
+    '                dll_dir = os.path.join(base, "nvidia", "cublas", "bin")',
+    '                if os.path.isfile(os.path.join(dll_dir, "cublas64_12.dll")) and os.path.isfile(',
+    '                    os.path.join(dll_dir, "cublasLt64_12.dll")',
+    "                ):",
+    '                    globals().setdefault("_stt_dll_dirs", []).append(',
+    "                        os.add_dll_directory(dll_dir)",
+    "                    )",
+    '                    if dll_dir not in os.environ.get("PATH", ""):',
+    '                        os.environ["PATH"] = dll_dir + os.pathsep + os.environ.get("PATH", "")',
+    '                    log.info("STT device: cuda")',
+    '                    return "cuda"',
+    "    except Exception:",
+    '        log.exception("STT GPU check failed; using CPU")',
+    '    log.info("STT device: cpu")',
+    '    return "cpu"',
+    "",
+    "",
+    "def _make_stt():",
+    '    """Build the STT model, proving GPU encode works before trusting it."""',
+    "    from faster_whisper import WhisperModel",
+    "",
+    '    name = os.environ.get("ULTRON_DESKTOP_STT", "base.en")',
+    "    device = _stt_device()",
+    '    model = WhisperModel(name, device=device, compute_type="int8")',
+    '    if device == "cuda":',
+    "        try:",
+    "            segs, _ = model.transcribe(",
+    "                np.zeros(8000, dtype=np.float32),",
+    '                language="en",',
+    "                beam_size=1,",
+    "                without_timestamps=True,",
+    "            )",
+    "            list(segs)",
+    "        except Exception:",
+    '            log.exception("GPU STT test failed; falling back to CPU")',
+    '            return WhisperModel(name, device="cpu", compute_type="int8")',
+    "    return model",
+    "",
+]
+helper = "\n".join(helper_lines) + "\n"
+assert text.count("\nclass Ears:\n") == 1, "Ears anchor not found"
+if "_stt_device" in text:
+    # v1 패치 업그레이드: 헬퍼 본문은 그대로 두고 _make_stt만 더한다.
+    make_lines = helper_lines[helper_lines.index("def _make_stt():") - 2:]
+    text = text.replace(
+        "(silent_sdk patch)", "(silent_sdk patch v2)"
+    ).replace("\nclass Ears:\n", "\n".join(make_lines) + "\n\nclass Ears:\n")
+else:
+    text = text.replace("\nclass Ears:\n", helper + "\nclass Ears:\n")
+for device in ('"cpu"', "_stt_device()"):
+    old_lines = [
+        "        stt = WhisperModel(",
+        '            os.environ.get("ULTRON_DESKTOP_STT", "base.en"),',
+        "            device=" + device + ",",
+        '            compute_type="int8",',
+        "        )",
+    ]
+    old = "\n".join(old_lines)
+    if text.count(old) == 1:
+        text = text.replace(old, "        stt = _make_stt()")
+        break
+else:
+    raise AssertionError("stt anchor not found")
+path.write_text(text, encoding="utf-8", newline="")
+print("patched")
+'@
+$patchResult = $patchScript | & $venvPython - $installDir
+if ($LASTEXITCODE -ne 0) {
+    Write-LogConsole $module 'GPU speech recognition patch failed; speech recognition stays on CPU'
+    $changed = $true
+} elseif ($patchResult -contains 'patched') {
+    Write-LogConsole $module 'GPU speech recognition patch applied to ultron_desktop.py (restart the Ultron app to apply)'
     $changed = $true
 }
 
