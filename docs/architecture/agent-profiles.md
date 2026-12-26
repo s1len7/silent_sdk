@@ -215,7 +215,7 @@ flowchart TB
 | Freebuff | 지원(미연동) | 미확인 | 브리지 경유 | 브리지 경유 | 미확인 | 미확인 | 미확인 | 미확인 | 미확인 |
 | Grok Build | 지원(연동됨) | 지원(미연동) | 브리지 경유 | 지원(미연동) | 미확인 | 지원(미연동) | 지원(미연동) | 미확인 | 미확인 |
 
-> - `OpenAgentRelay` Discord 브리지(`tools/open-agent-relay/discord/discord-bridge.log`, 2026-12-26 09:31 KST) 기준으로 17종 중 14종이 `ready`(`guilds=1`) 상태입니다. `Codex`는 `guilds=0`(로그인 완료, 서버 미초대), `Gemini CLI`와 `OpenClaw`는 브리지 `ready` 목록에 없습니다.
+> - `OpenAgentRelay` Discord 브리지(2026-12-26 09:31 KST 로그 기준) 기준으로 17종 중 14종이 `ready`(`guilds=1`) 상태입니다. `Codex`는 `guilds=0`(로그인 완료, 서버 미초대), `Gemini CLI`와 `OpenClaw`는 브리지 `ready` 목록에 없습니다.
 > - `OpenAgentRelay` Slack 브리지는 전용 봇 `@Cline_Bot`(`cline`)과 통합 `@Relay /<모델명>` 경로를 제공하며, `Pickle`과 `Muse`는 5분 폴링으로 연동 중입니다.
 
 #### 우선 확인 7종 `MCP` · `Webhook` 실측 요약
