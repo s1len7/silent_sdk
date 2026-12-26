@@ -1,6 +1,7 @@
 # samsung-550xda full setup: generic-windows lite profile, then Tailscale,
-# Node.js + Kilo Code CLI, Wake-on-LAN, optimization, autologon and
-# Reason Network (Kilo joins the team).
+# Node.js + Kilo Code CLI, Wake-on-LAN, optimization, autologon,
+# Reason Network (Kilo joins the team) and the TailRemote remote
+# desktop host.
 # OpenCode is part of the lite profile, so it is not run again here.
 #   irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/samsung-550xda/setup.ps1 | iex
 # ASCII-only so it works both via `irm | iex` and `-File` on Windows PowerShell 5.1.
@@ -72,4 +73,13 @@ if (-not (Test-Path $reasonSetup)) {
 }
 & $reasonSetup
 
-Write-Host 'samsung-550xda setup done: generic-windows lite + Tailscale + Node.js + Kilo + Wake-on-LAN + optimization + autologon + Reason Network (OpenCode included in lite).'
+# Step 8: TailRemote remote desktop host (browser access over Tailscale
+# Serve 7443 and the LAN Direct Network listener 7444). Needs admin
+# rights; the shared module elevates once or skips without them.
+$tailremoteSetup = "$HOME\silent_sdk\devices\generic-windows\scripts\setup-tailremote.ps1"
+if (-not (Test-Path $tailremoteSetup)) {
+    throw "setup-tailremote.ps1 not found: $tailremoteSetup"
+}
+& $tailremoteSetup
+
+Write-Host 'samsung-550xda setup done: generic-windows lite + Tailscale + Node.js + Kilo + Wake-on-LAN + optimization + autologon + Reason Network + TailRemote (OpenCode included in lite).'

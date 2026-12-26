@@ -169,7 +169,7 @@ $results += Invoke-Step 'bitwarden-cli' { & "$s\setup-bitwarden-cli.ps1" }
 $results += Invoke-Step 'bitwarden'     { & "$s\setup-bitwarden.ps1" }
 # Tailscale uses the one-off auth key from Vaultwarden
 $results += Invoke-Step 'tailscale'    { & "$s\setup-tailscale.ps1" }
-$results += Invoke-Step 'tailremote'     { & "$s\setup-tailremote.ps1" }
+$results += Invoke-Step 'tailremote'     { & "$g\setup-tailremote.ps1" }
 $results += Invoke-Step 'sunshine'       { & "$s\setup-sunshine.ps1" }
 $results += Invoke-Step 'sunshine-chrome-mobile' { & "$s\setup-sunshine-chrome-mobile.ps1" }
 $results += Invoke-Step 'proton-vpn'     { & "$s\setup-proton-vpn.ps1" }

@@ -1,8 +1,14 @@
-# Setup TailRemote (LewisOrton/tailremote) remote desktop host on this PC. Run as admin.
+# Setup TailRemote (LewisOrton/tailremote) remote desktop host. Shared Windows module:
+# desktop and samsung-550xda call it directly; it is not a generic-windows profile step.
 # Both access paths are enabled: Tailscale Serve HTTPS 7443 (tailnet only, set up by the
 # host itself) and Direct Network LAN listener 7444 (passcode in the share URL).
 # The installer creates firewall allow rules for any remote address, so this module narrows
 # them to LocalSubnet plus the tailnet ranges. The lock-screen helper service stays off.
+# Telemetry: none found in the host on inspection (2026-12-16); no opt-out setting to apply.
+# Installing to Program Files and narrowing firewall rules need admin rights: an admin
+# account running unelevated relaunches this script elevated once (UAC prompt), and an
+# account without admin rights ends as SKIP instead of failing the whole setup.
+param([switch]$ElevatedRetry)
 
 # Status lines go through silent-log (loaded by the setup entry point; load
 # it here when run alone, plain Write-Host fallback when it is missing)
@@ -33,6 +39,7 @@ function Test-FirewallScoped {
         $remote = @($rule | Get-NetFirewallAddressFilter | ForEach-Object { $_.RemoteAddress })
         if ($remote -contains 'Any') { return $false }
         if ($remote -notcontains 'LocalSubnet') { return $false }
+        if (-not ($remote | Where-Object { $_ -like '100.64.*' })) { return $false }
     }
     return $true
 }
@@ -44,12 +51,47 @@ function Test-Autostart {
 
 $installed = (Test-Path $exe) -and (Test-Path $cli)
 $status = if ($installed) { Get-HostStatus } else { '' }
-$ready = $status -match 'Status:\s+Ready'
+$ready = ($status -match 'Status:\s+Ready') -and
+    [bool](Get-Process TailRemote -ErrorAction SilentlyContinue | Where-Object { $_.SessionId -ne 0 })
 $direct = $status -match 'Direct:\s+enabled'
 
 if ($installed -and $ready -and $direct -and (Test-FirewallScoped) -and (Test-Autostart)) {
     Write-LogConsole 'setup-tailremote' "TailRemote is already installed and ready, skipped: $exe"
     $global:SetupStepSkipped = $true
+    return
+}
+
+# Anything left to do needs admin rights (Program Files install, firewall rules).
+$identity = [Security.Principal.WindowsIdentity]::GetCurrent()
+$principal = New-Object Security.Principal.WindowsPrincipal($identity)
+if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
+    # Admin account or not, by token group SID: name matching breaks on
+    # Microsoft-account name forms (same check as devices/desktop/setup.ps1).
+    $canElevate = [bool]($identity.Groups | Where-Object { $_.Value -eq 'S-1-5-32-544' })
+    if ($ElevatedRetry) {
+        throw "TailRemote setup still has no admin rights after elevation for $($identity.Name)"
+    }
+    if (-not $canElevate) {
+        Write-LogConsole 'setup-tailremote' "TailRemote setup skipped: no admin rights for $($identity.Name)"
+        $global:SetupStepSkipped = $true
+        return
+    }
+    if (-not $PSCommandPath) {
+        Write-LogConsole 'setup-tailremote' 'TailRemote setup skipped: needs admin rights but was not run from a script file, so it cannot relaunch elevated'
+        $global:SetupStepSkipped = $true
+        return
+    }
+    Write-LogConsole 'setup-tailremote' 'TailRemote setup needs admin rights, relaunching elevated (UAC prompt)'
+    try {
+        $proc = Start-Process powershell -Verb RunAs -Wait -PassThru -ArgumentList @(
+            '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$PSCommandPath`"", '-ElevatedRetry')
+    } catch {
+        Write-LogConsole 'setup-tailremote' "TailRemote setup skipped: elevation was declined or failed: $($_.Exception.Message)"
+        $global:SetupStepSkipped = $true
+        return
+    }
+    if ($proc.ExitCode -ne 0) { throw "Elevated TailRemote setup failed: exit code $($proc.ExitCode)" }
+    Write-LogConsole 'setup-tailremote' 'TailRemote setup done in the elevated window'
     return
 }
 
