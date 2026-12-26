@@ -204,6 +204,13 @@ flowchart TB
 | OpenCode | 지원(연동됨) | 미지원 | 브리지 경유 | 브리지 경유 | 미확인 | 미확인 | 미확인 | 미확인 | 미확인 |
 | Codex | 지원(연동됨) | 미확인 | 미확인 | 지원(미연동) | 미확인 | 지원(미연동) | 미확인 | 미확인 | 미확인 |
 | Gemini CLI | 지원(연동됨) | 미지원 | 미확인 | 미확인 | 미확인 | 지원(미연동) | 브리지 경유 | 지원(미연동) | 지원(미연동) |
+| Hermes | 분당 50요청, 분당 50만 토큰 (총량 제한 없음) | 분 단위 | 없음 | Nous Portal 계정 |
+| Pickle | 토큰 충전 | 매일 04:00 KST | 없음 | 운용 기록 |
+| Muse | 구독 사용량 (수치 미공개) | 미공개 | 없음 | Muse 구독 |
+| DuckChat | Duck.ai 무료 모델 | 일간 한도 (수치 미공개) | 없음 | duck.ai |
+| Plug and AI | Slack 멀티모델 (무료 모델 포함) | 미공개 | 없음 | Slack 앱 |
+| Reason | 클라우드 에이전트 (무료 플랜) | 미공개 | 없음 | reason.bot |
+| Aside | 주간 크레딧 (작업 1건 약 1%) | 주간 | 없음 | Aside 앱 |
 | Kilo | 지원(연동됨) | 지원(미연동) | 브리지 경유 | 브리지 경유 | 미확인 | 미확인 | 미확인 | 미확인 | 미확인 |
 | Devin CLI | 지원(연동됨) | 지원(미연동) | 브리지 경유 | 지원(미연동) | 미확인 | 지원(미연동) | 지원(미연동) | 브리지 경유 | 미확인 |
 | OpenClaw | 지원(미연동) | 지원(미연동) | 지원(미연동) | 지원(미연동) | 지원(연동됨) | 지원(미연동) | 지원(미연동) | 브리지 경유 | 지원(미연동) |
@@ -249,3 +256,68 @@ flowchart TB
 - **Antigravity**: MCP 3종 연동, 공식 Marketplace에 Google Drive/Gmail/GitHub 플러그인 안내 (`https://antigravity.google/docs/plugins`)
 - **Freebuff**: `--trust-agents`로 `.agents/mcp.json` 지원(로컬 미등록), `docs.freebuff.page` 질의의 무관한 검색 결과(`hostwebhook.com`)는 배제 (`https://freebuff.com`)
 - **Grok Build**: MCP 2종 연동, 공식 Webhook Trigger·`@grok/agent-sdk/channels`·Slack/GitHub/Notion(Beta) 연동 지원 (`https://docs.grok.com/build/overview`)
+
+## 오프라인 상태 인지 한계 (2026-12-27)
+
+- 사용량 초과 시 에이전트 백엔드는 502 오류만 돌려준다. 사유가 사용량인지 다른 오류인지는 응답에 없다.
+- 그래서 `offline_reason: quota`는 프로필 설정에 사람이 적어 둔 값이며 자동 판정이 아니다.
+- 오프라인 판정은 백엔드 응답 실패 지속으로 하며, 복구 확인 호출로 해제한다.
+
+## 사용량 충전 시점 (2026-12-27 공식 문서 확인)
+
+추천순 정렬. 기준은 충전 주기가 짧을수록, 사용량이 클수록, 종료일이 멀수록 앞이다. 종료 예정인 것은 소모 우선으로 따로 본다.
+
+| 에이전트 | 무료 사용량 | 충전 주기 | 무료 종료일 | 출처 |
+|---|---|---|---|---|
+| Hermes | 분당 50요청, 분당 50만 토큰 (총량 제한 없음) | 분 단위 | 없음 | Nous Portal 계정 |
+| Kilo Code | 시간당 200요청(IP 기준) | 시간 단위 | 없음 | [kilo.ai](https://kilo.ai/docs/gateway/usage-and-billing) |
+| Freebuff | 하루 30시간(모델별 배수) | 매일 00:00 현지 시간, 이월 없음 | 없음 | [요금제 페이지](https://freebuff.com/plans) |
+| Pickle | 토큰 충전 | 매일 04:00 KST | 없음 | 운용 기록 |
+| DuckChat | Duck.ai 무료 모델 | 일간 한도 (수치 미공개) | 없음 | duck.ai |
+| Devin | 미공개 | 일간·주간, 달력 날짜 기준 (시각·시간대 미공개) | 없음 | [docs.devin.ai](https://docs.devin.ai/desktop/accounts/quota) |
+| Aside | 주간 크레딧 (작업 1건 약 1%) | 주간 | 없음 | Aside 앱 |
+| Antigravity Free | 미공개 | 주 1회 (요일·시각 미공개) | 없음 | [요금제 문서](https://antigravity.google/docs/plans/) |
+| Grok Build | 미공개 | 주간(무료 주기 미공개) | 없음 | [grok.com](https://grok.com/help/models-and-usage/usage-limits) |
+| Kiro | 월 50크레딧 | 매월 1일 00:00 UTC (KST 09:00) | 없음 | [kiro.dev/faq](https://kiro.dev/faq/) |
+| Plug and AI | Slack 멀티모델 (무료 모델 포함) | 미공개 | 없음 | Slack 앱 |
+| Reason | 클라우드 에이전트 (무료 플랜) | 미공개 | 없음 | reason.bot |
+| Muse | 구독 사용량 (수치 미공개) | 미공개 | 없음 | Muse 구독 |
+| Codex (ChatGPT) | 미공개 | 미공개 | 없음 | [help.openai.com](https://help.openai.com/en/articles/11369540-using-codex-with-your-chatgpt-plan) |
+| OpenCode 무료 모델 | 미공개 | 미공개 | 모델별 한시 무료 | [Console 모델 문서](https://opencode.ai/docs/console/models) |
+| Junie Lite | 미공개. 정상 사용 기준 사실상 무제한 | 미공개 | 문서상 상시 무료, 제품 페이지 2026-12-31까지 | [Junie Lite 문서](https://junie.jetbrains.com/docs/junie-lite.html) |
+| Cline 무료 모델 | 미공개 | 미공개 | 2027-01-15 종료 | [무료 모델 문서](https://docs.cline.bot/getting-started/free-models) |
+| Claude Code | 무료 플랜 미포함 | 해당 없음 | 없음 | [support.claude.com](https://support.claude.com/en/articles/8114491-get-started-with-claude) |
+| Gemini CLI | 일 1,000요청(개인 계정) | 일간 | 2026-06-18 개인 계정 종료 | [developers.google.com](https://developers.google.com/gemini-code-assist/docs/deprecations) |
+
+### 추천순 (충전 주기·사용량·종료일 기준, 2026-12-27)
+
+기준: 충전 주기가 짧을수록, 사용량이 클수록, 종료일이 멀수록 앞이다. 종료 예정인 것은 소모 우선으로 따로 본다.
+
+1. Hermes: 분당 50요청, 총량 제한 없음, 상시 무료
+2. Freebuff: 매일 자정 충전, 하루 30시간, 상시 무료
+3. Kilo Code: 시간당 200요청, 상시 무료
+4. Devin: 일간+주간 충전, 상시 무료
+5. Antigravity: 주 1회 충전, 상시 무료
+6. Kiro: 매월 50크레딧, 상시 무료
+7. Junie: 사실상 무제한, 2026-12-31 종료 예정이라 소모 우선
+8. Cline: 2027-01-15 종료 예정이라 소모 우선
+9. OpenCode: 한시 무료 모델, 주기 미공개
+10. Grok: 주간, 사용량 미공개
+11. Codex: 사용량·주기 미공개
+
+### 참고 링크
+
+| 에이전트 | 공식 사이트 | GitHub |
+|---|---|---|
+| Junie | [junie.jetbrains.com](https://junie.jetbrains.com/) | 없음 |
+| Cline | [cline.bot](https://cline.bot/) | [cline/cline](https://github.com/cline/cline) |
+| Freebuff | [freebuff.com](https://freebuff.com/) | 없음 |
+| OpenCode | [opencode.ai](https://opencode.ai/) | [anomalyco/opencode](https://github.com/anomalyco/opencode) |
+| Antigravity | [antigravity.google](https://antigravity.google/) | 없음 |
+| Kiro | [kiro.dev](https://kiro.dev/) | 없음 |
+| Devin | [devin.ai](https://devin.ai/) | 없음 |
+| Kilo Code | [kilo.ai](https://kilo.ai/) | [Kilo-Org/kilocode](https://github.com/Kilo-Org/kilocode) |
+| Grok Build | [grok.com](https://grok.com/) | 없음 |
+| Codex | [openai.com/codex](https://openai.com/codex/) | [openai/codex](https://github.com/openai/codex) |
+| Claude Code | [claude.com/product/claude-code](https://claude.com/product/claude-code) | [anthropics/claude-code](https://github.com/anthropics/claude-code) |
+| Gemini CLI | [geminicli.com](https://geminicli.com/) | [google-gemini/gemini-cli](https://github.com/google-gemini/gemini-cli) |
