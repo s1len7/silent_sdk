@@ -438,6 +438,15 @@ try {
             Save-Result; exit 0
         }
         if ($profileData.send_mode -eq "uia_patterns") {
+            # Minimized WebView2 drops UIA Invoke; restore without activating so the user's window keeps focus
+            [ChatUiWin32]::ShowWindow($proc.MainWindowHandle, 4) | Out-Null
+            Start-Sleep -Milliseconds 300
+            $elements = Get-ElementList -win $win -rootHwnd $proc.MainWindowHandle -prof $profileData
+            $inputEl = Find-InputElement $elements $profileData
+            if (-not $inputEl) {
+                $result.error = "input element not found (run inspect first)"
+                Save-Result; exit 0
+            }
             $vp = $null
             if (-not $inputEl.TryGetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern, [ref]$vp) -or $vp.Current.IsReadOnly) {
                 $result.error = "input ValuePattern unavailable"
@@ -446,6 +455,8 @@ try {
             $originalValue = [string]$vp.Current.Value
             $hasDraft = -not [string]::IsNullOrWhiteSpace($originalValue)
             $normReq = ($req.text -replace "\r\n?", "`n").Trim()
+            # WebView2 UIA는 SetValue가 한 호출 늦게 반영되므로 두 번 호출해 즉시 반영한다
+            $vp.SetValue($req.text)
             $vp.SetValue($req.text)
             $sendBtn = $null
             $ready = $false
@@ -465,18 +476,25 @@ try {
                 $normCur = ($curVal -replace "\r\n?", "`n").Trim()
                 $valueMatched = ($normCur -eq $normReq)
                 if ($valueMatched -and $sendBtn -and $sendBtn.Current.IsEnabled) { $ready = $true; break }
-                # Existing draft or React state can swallow SetValue; retry once from empty and restore on failure
+                # Existing draft or React state can swallow SetValue; reapply twice once and restore on failure
                 if (-not $valueMatched -and -not $retried -and $i -ge 3 -and $inputEl) {
                     $vpRetry = $null
                     if ($inputEl.TryGetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern, [ref]$vpRetry) -and -not $vpRetry.Current.IsReadOnly) {
-                        $vpRetry.SetValue("")
-                        Start-Sleep -Milliseconds 150
+                        $vpRetry.SetValue($req.text)
                         $vpRetry.SetValue($req.text)
                         $retried = $true
                     }
                 }
             }
             $invoked = $false
+            if ($ready) {
+                # Chromium replaces DOM nodes on re-render; settle and re-resolve the button before invoking
+                Start-Sleep -Milliseconds 200
+                $elements = Get-ElementList -win $win -rootHwnd $proc.MainWindowHandle -prof $profileData
+                $inputEl = Find-InputElement $elements $profileData
+                $sendBtn = Find-SendButton -elements $elements -prof $profileData -inputEl $inputEl
+                $ready = ($null -ne $sendBtn -and $sendBtn.Current.IsEnabled)
+            }
             if ($ready) {
                 $inv = $null
                 if ($sendBtn.TryGetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern, [ref]$inv)) {
@@ -489,7 +507,7 @@ try {
                 $result.input_value_length = $curVal.Length
                 $result.expected_text_length = $req.text.Length
                 $result.draft_present = $hasDraft
-                $result.retried_from_empty = $retried
+                $result.retried_setvalue = $retried
                 $vpRestore = $vp
                 if ($inputEl) {
                     $vpRestoreNow = $null
@@ -499,8 +517,14 @@ try {
                 }
                 if ($vpRestore) {
                     try {
-                        if ($hasDraft) { $vpRestore.SetValue($originalValue) }
-                        elseif (-not $valueMatched) { $vpRestore.SetValue("") }
+                        if ($hasDraft) {
+                            $vpRestore.SetValue($originalValue)
+                            $vpRestore.SetValue($originalValue)
+                        }
+                        elseif (-not $valueMatched) {
+                            $vpRestore.SetValue("")
+                            $vpRestore.SetValue("")
+                        }
                     } catch {
                         Write-Verbose "restore failed: $($_.Exception.Message)"
                     }

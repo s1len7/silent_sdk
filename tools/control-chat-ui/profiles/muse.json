@@ -16,7 +16,7 @@
   },
   "send_button": {
     "automation_id_regex": "(?i)(send|submit|trailing)",
-    "name_regex": "(?i)^(send|전송|보내기)"
+    "name_regex": "(?i)^(send|전송|보내기)$"
   },
   "chat_row": {
     "class_names": [],

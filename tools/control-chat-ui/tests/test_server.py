@@ -56,7 +56,9 @@ class ControlChatUiTests(unittest.TestCase):
             self.assertTrue(name_re.search(name))
             self.assertEqual(strip_re.sub("", name).strip(), "hello")
         self.assertFalse(name_re.search("검색"))
-        self.assertTrue(re.search(muse_prof["send_button"]["name_regex"], "보내기"))
+        send_re = muse_prof["send_button"]["name_regex"]
+        self.assertTrue(re.search(send_re, "보내기"))
+        self.assertFalse(re.search(send_re, "Send message via subagent Launched subagent"))
 
     def test_muse_profile_group_rules_match_bubbles(self) -> None:
         rules = SERVER.load_profile("muse")["chat_row"].get("group_rules", [])
@@ -81,7 +83,11 @@ class ControlChatUiTests(unittest.TestCase):
             "send button not invokable",
             "$originalValue = [string]$vp.Current.Value",
             "$vpRestore.SetValue($originalValue)",
-            "retried_from_empty",
+            "retried_setvalue",
+            "$vp.SetValue($req.text)\n            $vp.SetValue($req.text)",
+            "$vpRestore.SetValue($originalValue)\n                            $vpRestore.SetValue($originalValue)",
+            "Chromium replaces DOM nodes on re-render; settle and re-resolve the button before invoking",
+            "Minimized WebView2 drops UIA Invoke; restore without activating so the user's window keeps focus",
         ):
             self.assertIn(text, worker)
 
