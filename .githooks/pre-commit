@@ -141,6 +141,7 @@ if [ $# -eq 0 ]; then
     sh .githooks/check-references.sh || fail=1
     # 비밀값처럼 보이는 리터럴과 깨진 마크다운 링크를 막는다.
     sh .githooks/check-secrets.sh || fail=1
+    sh .githooks/check-private-files.sh || fail=1
     staged_md_links=$(git diff --cached --name-only --diff-filter=ACM -- '*.md')
     if [ -n "$staged_md_links" ]; then
         # shellcheck disable=SC2086
@@ -175,6 +176,7 @@ elif [ "$1" = "--all" ]; then
     # shellcheck disable=SC2046
     sh .githooks/check-path-verify.sh $(git ls-files -- '*.ps1') || fail=1
     sh .githooks/check-secrets.sh --all || fail=1
+    sh .githooks/check-private-files.sh --all || fail=1
     sh .githooks/check-links.sh || fail=1
 else
     # 지정한 파일만 검사한다. 바이너리 파일은 건너뛴다.
