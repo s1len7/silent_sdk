@@ -140,10 +140,10 @@ function Write-SetupSummary($Results, [string]$LogDir) {
         Where-Object { $_.IPAddress -notlike '169.254.*' -and $_.IPAddress -ne '127.0.0.1' } |
         ForEach-Object IPAddress)
     if ($ips.Count) {
-        Write-Host "Host: $env:COMPUTERNAME  IP: $($ips -join ', ')"
+        Write-Host "Host: $env:COMPUTERNAME  User: $env:USERNAME  IP: $($ips -join ', ')"
     } else {
-        Write-Host "Host: $env:COMPUTERNAME  IP: (none found)"
+        Write-Host "Host: $env:COMPUTERNAME  User: $env:USERNAME  IP: (none found)"
     }
     $level = if ($failed) { 'error' } else { 'info' }
-    Write-Logfmt -Level $level -Msg 'Setup summary' -Fields ([ordered]@{ total = $Results.Count; ok = $ok; skipped = $skipped; failed = $failed })
+    Write-Logfmt -Level $level -Msg 'Setup summary' -Fields ([ordered]@{ total = $Results.Count; ok = $ok; skipped = $skipped; failed = $failed; user = $env:USERNAME })
 }
