@@ -45,7 +45,7 @@
 - 파일 로그는 `logfmt` 원본, 수준은 `debug`·`info`·`warn`·`error` 4개만 사용할 것.
 - 한글 리터럴 `.ps1`은 UTF-8 BOM 저장, 한글 인자는 UTF-8 파일로 전달할 것 (`.githooks/pre-commit` 검사).
 - 탐색기 더블클릭용 `.ps1`에는 같은 이름의 `.bat` 래퍼와 마지막 줄 `pause`를 함께 둘 것.
-- **언제 열 것**: 코드·설정·호스트명·주석·로그(`logfmt`)·`.ps1`/`.bat` 수정 전에 [.agents/rules/coding-and-logging.md](.agents/rules/coding-and-logging.md), `.env`·비밀값 주입 코드 작성 시 [dotenv-secret 스킬](.agents/skills/dotenv-secret/SKILL.md)을 열 것.
+- **언제 열 것**: 코드·설정·호스트명·주석·로그(`logfmt`)·`.ps1`/`.bat` 수정 전에 [.agents/rules/coding-and-logging.md](.agents/rules/coding-and-logging.md), 새 설정·상태 파일(`config.json`·`state.json`) 생성 시 [config-hygiene 스킬](.agents/skills/config-hygiene/SKILL.md), `.env`·비밀값 주입 코드 작성 시 [dotenv-secret 스킬](.agents/skills/dotenv-secret/SKILL.md)을 열 것.
 
 ## 4. 검증·보안·공개 저장소
 
