@@ -13,6 +13,9 @@ type OriginalConfig struct {
 	ExecExtensions []string // 0x0584 개수 뒤 4바이트 레코드
 	ExecCommands   []string // 0x064D부터 명령 문자열 풀
 	ProgramStrings []string // 0x07C0부터 프로그램 문자열
+	Colors         [14]byte // 0x0259부터 두 바이트 간격 색상 칸 열네 개
+	PaletteEnabled bool     // 0x0030 팔레트 사용 플래그
+	Palette        [16][3]byte // 파일 끝 48바이트 RGB 표, 없으면 0
 }
 
 // ReadOriginal은 원본 M.CFG를 읽는다. 파일이 없거나 형식이 다르면 오류를 낸다.
@@ -45,6 +48,15 @@ func ParseOriginal(data []byte) (OriginalConfig, error) {
 	}
 	out.ExecCommands = splitStrings(data[0x064D:0x07A0])
 	out.ProgramStrings = splitStrings(data[0x07C0:])
+	for i := 0; i < 14; i++ {
+		out.Colors[i] = data[0x0259+i*2]
+	}
+	out.PaletteEnabled = data[0x0030] != 0
+	if out.PaletteEnabled && len(data) >= 0x0AA9 {
+		for i := 0; i < 16; i++ {
+			copy(out.Palette[i][:], data[0x0A79+i*3:0x0A79+i*3+3])
+		}
+	}
 	return out, nil
 }
 
