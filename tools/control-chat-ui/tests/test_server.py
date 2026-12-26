@@ -72,6 +72,19 @@ class ControlChatUiTests(unittest.TestCase):
         self.assertTrue(re.search(assistant["exclude_text_regex"], "209.8k in / 9 out"))
         self.assertFalse(re.search(assistant["exclude_text_regex"], "OK"))
 
+    def test_uia_patterns_send_has_distinct_errors_and_draft_restore(self) -> None:
+        worker = (SERVER_PATH.parent / "control_chat_ui.ps1").read_text(encoding="utf-8-sig")
+        for text in (
+            "input value mismatch",
+            "send button missing",
+            "send button not enabled",
+            "send button not invokable",
+            "$originalValue = [string]$vp.Current.Value",
+            "$vpRestore.SetValue($originalValue)",
+            "retried_from_empty",
+        ):
+            self.assertIn(text, worker)
+
     def test_pickle_profile_keeps_legacy_send_path(self) -> None:
         pickle_prof = SERVER.load_profile("pickle")
         self.assertNotIn("webview2", pickle_prof)

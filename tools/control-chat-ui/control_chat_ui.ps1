@@ -443,9 +443,15 @@ try {
                 $result.error = "input ValuePattern unavailable"
                 Save-Result; exit 0
             }
+            $originalValue = [string]$vp.Current.Value
+            $hasDraft = -not [string]::IsNullOrWhiteSpace($originalValue)
+            $normReq = ($req.text -replace "\r\n?", "`n").Trim()
             $vp.SetValue($req.text)
             $sendBtn = $null
             $ready = $false
+            $curVal = ""
+            $valueMatched = $false
+            $retried = $false
             for ($i = 0; $i -lt 24; $i++) {
                 Start-Sleep -Milliseconds 250
                 $elements = Get-ElementList -win $win -rootHwnd $proc.MainWindowHandle -prof $profileData
@@ -456,9 +462,19 @@ try {
                 if ($inputEl -and $inputEl.TryGetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern, [ref]$vpNow)) {
                     $curVal = [string]$vpNow.Current.Value
                 }
-                $normCur = ($curVal -replace "`r`n", "`n").Trim()
-                $normReq = ($req.text -replace "`r`n", "`n").Trim()
-                if ($normCur -eq $normReq -and $sendBtn -and $sendBtn.Current.IsEnabled) { $ready = $true; break }
+                $normCur = ($curVal -replace "\r\n?", "`n").Trim()
+                $valueMatched = ($normCur -eq $normReq)
+                if ($valueMatched -and $sendBtn -and $sendBtn.Current.IsEnabled) { $ready = $true; break }
+                # Existing draft or React state can swallow SetValue; retry once from empty and restore on failure
+                if (-not $valueMatched -and -not $retried -and $i -ge 3 -and $inputEl) {
+                    $vpRetry = $null
+                    if ($inputEl.TryGetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern, [ref]$vpRetry) -and -not $vpRetry.Current.IsReadOnly) {
+                        $vpRetry.SetValue("")
+                        Start-Sleep -Milliseconds 150
+                        $vpRetry.SetValue($req.text)
+                        $retried = $true
+                    }
+                }
             }
             $invoked = $false
             if ($ready) {
@@ -469,13 +485,30 @@ try {
                 }
             }
             if (-not $invoked) {
+                $result.input_value_matched = $valueMatched
+                $result.input_value_length = $curVal.Length
+                $result.expected_text_length = $req.text.Length
+                $result.draft_present = $hasDraft
+                $result.retried_from_empty = $retried
+                $vpRestore = $vp
                 if ($inputEl) {
-                    $vpClear = $null
-                    if ($inputEl.TryGetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern, [ref]$vpClear)) {
-                        try { $vpClear.SetValue("") } catch { Write-Verbose "clear failed: $($_.Exception.Message)" }
+                    $vpRestoreNow = $null
+                    if ($inputEl.TryGetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern, [ref]$vpRestoreNow)) {
+                        $vpRestore = $vpRestoreNow
                     }
                 }
-                $result.error = if ($ready) { "send button not invokable" } else { "send button not enabled" }
+                if ($vpRestore) {
+                    try {
+                        if ($hasDraft) { $vpRestore.SetValue($originalValue) }
+                        elseif (-not $valueMatched) { $vpRestore.SetValue("") }
+                    } catch {
+                        Write-Verbose "restore failed: $($_.Exception.Message)"
+                    }
+                }
+                if ($ready) { $result.error = "send button not invokable" }
+                elseif (-not $valueMatched) { $result.error = "input value mismatch" }
+                elseif (-not $sendBtn) { $result.error = "send button missing" }
+                else { $result.error = "send button not enabled" }
                 Save-Result; exit 0
             }
         }
