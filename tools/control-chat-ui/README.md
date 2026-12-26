@@ -1,6 +1,6 @@
 # control-chat-ui
 
-Windows 데스크톱 채팅 앱(`Pickle`, `Muse`, `ChatGPT`, `Claude` 등)을 **전송 방식(`backends/`) × 앱 설정(`profiles/`)**으로 분리해 붙이는 공통 UI 자동화(UIA) MCP 서버 및 CLI다. 기존 `tools/control-pickle-ui/` 중복 폴더는 이쪽으로 통합·제거됐다.
+Windows 데스크톱 채팅 앱(`Pickle`, `Muse`, `ChatGPT`, `Claude` 등)을 **전송 방식(`backends/`) × 앱 설정(`profiles/`)**으로 분리해 붙이는 공통 UI 자동화(UIA) MCP 서버 및 CLI다. 새 앱은 `profiles/<이름>.json` 1개만 추가하면 된다.
 
 ## 구조
 
@@ -13,7 +13,7 @@ Windows 데스크톱 채팅 앱(`Pickle`, `Muse`, `ChatGPT`, `Claude` 등)을 **
 
 | 프로필 | 대상 앱 | 비고 |
 | --- | --- | --- |
-| `pickle` | `Pickle.Desktop` MSIX (`PickleWindows`) | 기존 `control-pickle-ui` 셀렉터 이관 |
+| `pickle` | `Pickle.Desktop` MSIX (`PickleWindows`) | Pickle 셀렉터 (포커스+클립보드 레거시 백엔드) |
 | `muse` | `Facebook.Muse` MSIX (`Muse.Root`, WebView2) | `webview2` 자식 프로세스 렌더 호스트 UIA + `uia_patterns` 비포커스 전송 |
 
 새 앱(예: `chatgpt.json`, `claude.json`)을 추가할 때는 `profiles/<이름>.json` 파일 1개만 만들면 된다.
@@ -58,3 +58,4 @@ python tools/control-chat-ui/server.py --cli send --profile muse --text "hello"
 - **WebView2(Composition) 앱**: `profiles/<이름>.json`에 `"webview2": true`를 두면 앱의 자식 `msedgewebview2.exe` 프로세스가 소유한 숨은 `Chrome_RenderWidgetHostHWND`를 찾아 `WM_GETOBJECT`로 UIA 트리를 읽는다. `--force-renderer-accessibility`나 `--remote-debugging-port`(CDP)는 필요 없다.
 - **비포커스 전송(`send_mode: "uia_patterns"`)**: 입력란 `ValuePattern.SetValue`와 전송 버튼 `InvokePattern.Invoke`로 창 포커스·클립보드·마우스 좌표를 쓰지 않고 전송한다 (`muse` 프로필 적용). WebView2 UIA는 `SetValue` 한 호출이 한 박자 늦게 반영되므로 입력·복원 모두 같은 값을 두 번 호출해 반영하고, 입력 직후 재렌더로 DOM 노드가 교체될 수 있어 전송 버튼을 `Invoke` 직전에 한 번 더 조회한다. 전송 준비 실패는 `input value mismatch`·`send button missing`·`send button not enabled`·`send button not invokable`로 구분해 반환하고, 기존 초안이 있으면 실패 후 원래 값으로 복원한다. 채팅 행은 `chat_row.name_regex`로 고르고 `strip_prefix_regex`로 화자 접두사를 뺄 수 있다. 접두사 없는 최신 말풍선·구성 요소 메시지는 `chat_row.group_rules`의 `class_regex`(선택: `require_button_name_regex`로 메시지 그룹 확인, `exclude_text_regex`로 라벨·토큰 표시 제외)로 읽는다. 기존 프로필은 기본 포커스·클립보드 경로를 유지한다.
 - 앱 업데이트로 UIA 구조가 바뀔 수 있으므로, 전송 실패 시 `inspect`로 실제 컨트롤을 확인한 뒤 해당 `profiles/<이름>.json`만 수정한다.
+- **전송 진단(`diagnostics`)**: `chat_send` 결과에 단계별 진단 배열이 함께 온다 (창·입력란·버튼 발견, 패턴 목록, 포그라운드·포커스, 붙여넣기 후 입력란 일치, 전송 동작, 검증 결과, 클립보드 복원). 본문은 남기지 않고 길이·해시만 기록한다. 레거시 경로는 창을 포그라운드로 못 가져오면 붙여넣기 전에 중단하고, 붙여넣기가 입력란에 닿지 않으면 전송 버튼을 누르지 않고 중단한다. `Pickle` 입력란(`RichEditBox`)은 `Text`·`ScrollItem` 패턴만 있어 비포커스 전송이 불가능하고 레거시 경로만 쓸 수 있다 (2026-12-27 실측).

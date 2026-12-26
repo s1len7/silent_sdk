@@ -184,7 +184,7 @@
       }
     },
     "muse-send": {
-      "description": "Muse Windows 창에 메시지 전송 (포커스·클립보드 사용, 사용자 미사용 시에만 호출)",
+      "description": "Muse Windows 창에 메시지 전송 (비포커스 UIA 전송, 사용자 미사용 시에만 호출)",
       "cmd": [
         "python",
         "tools/control-chat-ui/server.py",

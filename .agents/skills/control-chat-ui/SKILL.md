@@ -1,0 +1,28 @@
+---
+name: control-chat-ui
+description: Windows 데스크톱 채팅 앱(Pickle·Muse 등)의 프로필별 UI 자동화 MCP(chat_status·chat_inspect·chat_read·chat_send)로 읽고 메시지를 보내는 절차. 앱으로 직접 지시하거나 대화·한도 상태를 확인할 때 사용.
+---
+
+# `control-chat-ui`
+
+`tools/control-chat-ui/`는 앱별 셀렉터·규칙을 `profiles/<이름>.json`에 두고, 전송 방식은 `backends/`와 프로필의 `send_mode`로 나누는 공통 워커다. Pickle은 `profiles/pickle.json`(포커스+클립보드 레거시), Muse는 `profiles/muse.json`(비포커스 UIA 패턴)을 쓴다. 평소 소통은 Slack·Discord 통로를 우선하고, 앱으로 직접 지시해야 할 때만 이 도구의 MCP를 쓴다.
+
+## 1. 순서
+
+1. `chat_status`로 프로필의 한도·입력란·전송 버튼 상태를 확인한다. `can_send=false`면 보내지 않는다. 한도는 매일 04:00 KST에 충전되므로, 급하지 않으면 충전 뒤로 미루고 그 사실을 보고한다.
+2. 보내기 전에 `chat_read`로 최근 대화 맥락을 확인한다. 같은 지시가 이미 가 있으면 중복 전송하지 않는다.
+3. `chat_send`로 보내고 결과 `sent=true`인지 확인한다. 실패하면 워커가 입력란 초안을 복원하므로 재시도는 1회만 하고, 그래도 안 되면 `chat_inspect`로 실제 컨트롤을 확인한 뒤 해당 프로필만 고친다. 검증 결과가 false여도 앱이 늦게 렌더할 수 있으므로 `chat_read`로 문구를 확인해 판단하되, 입력란에 같은 문구가 남아 있으면 전송으로 보지 않는다.
+4. 답을 기다릴 때는 `chat_read`를 간격을 두고 확인한다. 무한 폴링하지 않는다.
+
+## 2. 프로필별 주의
+
+- `pickle`: `send_mode`를 지정하지 않은 레거시 경로라 창 포커스·클립보드를 건드린다. 사용자가 desktop을 쓰는 중에는 호출하지 않는다. 입력란이 없으면 `input element not found`로 중단되므로, 앱이 채팅 화면이 아니면 보내지 말고 화면 위치를 먼저 확인한다.
+- `muse`: `send_mode: uia_patterns`라 포커스·클립보드 없이 `ValuePattern`·`InvokePattern`으로 보낸다. 최소화 상태는 `ShowWindow(hWnd, 4)`로 복원한 뒤 전송한다.
+- 새 앱은 `profiles/<이름>.json` 1개만 추가한다. 앱 업데이트로 UIA 구조가 바뀌면 `chat_inspect`로 확인 후 해당 프로필만 수정한다.
+
+## 3. 금지·주의
+
+- 사용자가 desktop을 쓰는 중에는 호출하지 않는다. Pickle 레거시 경로는 특히 포커스와 클립보드를 바꾼다.
+- 한도 소진 상태에서 반복 전송을 시도하지 않는다.
+- 비밀값·개인정보를 앱 메시지에 넣지 않는다.
+- 전송 성공이 검증되지 않은 상태에서는 보냈다고 단정하지 말고 `sent` 값을 근거로 보고한다.

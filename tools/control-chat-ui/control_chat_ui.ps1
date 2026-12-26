@@ -26,7 +26,70 @@ $result = @{
 }
 
 function Save-Result {
-    $result | ConvertTo-Json -Depth 6 | Out-File -LiteralPath $req.result_file -Encoding utf8
+    $result | ConvertTo-Json -Depth 8 | Out-File -LiteralPath $req.result_file -Encoding utf8
+}
+
+# 진단 로깅: 전송 단계별 결과를 result.diagnostics와 콘솔 logfmt 줄로 남긴다.
+# 메시지 본문은 남기지 않고 길이와 앞부분 해시만 기록한다.
+$script:diagStart = Get-Date
+$script:diagnostics = New-Object 'System.Collections.Generic.List[object]'
+function Add-Diag([string]$Step, $Fields = @{}) {
+    $entry = [ordered]@{ step = $Step; elapsed_ms = [int]((Get-Date) - $script:diagStart).TotalMilliseconds }
+    $parts = @("step=$Step")
+    foreach ($k in $Fields.Keys) {
+        $entry[$k] = $Fields[$k]
+        $parts += "$k=$($Fields[$k])"
+    }
+    $script:diagnostics.Add($entry)
+    $result.diagnostics = $script:diagnostics.ToArray()
+    Write-LogConsole 'control-chat-ui' ("diag " + ($parts -join ' '))
+}
+function Get-TextHash([string]$Text) {
+    if (-not $Text) { return '' }
+    $sha = [System.Security.Cryptography.SHA256]::Create()
+    try {
+        $bytes = $sha.ComputeHash([System.Text.Encoding]::UTF8.GetBytes($Text))
+        return ([System.BitConverter]::ToString($bytes) -replace '-', '').Substring(0, 8).ToLowerInvariant()
+    } finally { $sha.Dispose() }
+}
+function Get-PatternNameList($el) {
+    if (-not $el) { return '' }
+    try {
+        $names = @($el.GetSupportedPatterns() | ForEach-Object { $_.ProgrammaticName -replace 'PatternIdentifiers\.Pattern$','' -replace 'Pattern$','' })
+        return ($names -join ',')
+    } catch { return '' }
+}
+function Get-InputTextInfo($el) {
+    if (-not $el) { return @{ text = ''; source = 'none' } }
+    $vp = $null
+    try {
+        if ($el.TryGetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern, [ref]$vp)) {
+            return @{ text = [string]$vp.Current.Value; source = 'ValuePattern' }
+        }
+    } catch { $null = $_ }
+    $tp = $null
+    try {
+        if ($el.TryGetCurrentPattern([System.Windows.Automation.TextPattern]::Pattern, [ref]$tp)) {
+            return @{ text = [string]$tp.DocumentRange.GetText(-1); source = 'TextPattern' }
+        }
+    } catch { $null = $_ }
+    return @{ text = ''; source = 'none' }
+}
+$script:clipboardSaved = $false
+$script:clipboardOriginal = $null
+function Restore-Clipboard {
+    if (-not $script:clipboardSaved) { return }
+    try {
+        if ($null -ne $script:clipboardOriginal -and $script:clipboardOriginal.Length -gt 0) {
+            Set-Clipboard -Value $script:clipboardOriginal
+        } else {
+            [System.Windows.Forms.Clipboard]::Clear()
+        }
+        Add-Diag 'clipboard_restored' @{ original_len = $(if ($script:clipboardOriginal) { $script:clipboardOriginal.Length } else { 0 }) }
+    } catch {
+        Add-Diag 'clipboard_restore_failed' @{ error = $_.Exception.Message }
+    }
+    $script:clipboardSaved = $false
 }
 
 Add-Type -AssemblyName UIAutomationClient
@@ -40,6 +103,25 @@ public class ChatUiWin32 {
   public delegate bool EnumChildProc(IntPtr hWnd, IntPtr lParam);
   public delegate bool EnumWindowsProc(IntPtr hWnd, IntPtr lParam);
   [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);
+  [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+  [DllImport("user32.dll")] public static extern bool BringWindowToTop(IntPtr hWnd);
+  [DllImport("user32.dll")] public static extern bool AttachThreadInput(uint idAttach, uint idAttachTo, bool fAttach);
+  [DllImport("kernel32.dll")] public static extern uint GetCurrentThreadId();
+  public static bool ForceForeground(IntPtr hWnd) {
+    if (GetForegroundWindow() == hWnd) return true;
+    uint fgPid; uint fgThread = GetWindowThreadProcessId(GetForegroundWindow(), out fgPid);
+    uint curThread = GetCurrentThreadId();
+    bool attached = false;
+    try {
+      if (fgThread != 0 && fgThread != curThread) attached = AttachThreadInput(curThread, fgThread, true);
+      ShowWindow(hWnd, 9);
+      BringWindowToTop(hWnd);
+      SetForegroundWindow(hWnd);
+    } finally {
+      if (attached) AttachThreadInput(curThread, fgThread, false);
+    }
+    return GetForegroundWindow() == hWnd;
+  }
   [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
   [DllImport("user32.dll")] public static extern bool SetCursorPos(int X, int Y);
   [DllImport("user32.dll")] public static extern void mouse_event(uint dwFlags, uint dx, uint dy, uint dwData, UIntPtr dwExtraInfo);
@@ -388,6 +470,33 @@ try {
     $result.has_send_button = ($null -ne $sendBtn)
     $result.send_button_enabled = ($null -ne $sendBtn -and $sendBtn.Current.IsEnabled)
 
+    if ($req.action -eq "send") {
+        Add-Diag 'window_found' @{ pid = $proc.Id; elements = $elements.Count; quota_limited = $quota }
+        if ($inputEl) {
+            $ir = $inputEl.Current.BoundingRectangle
+            Add-Diag 'input_found' @{
+                type = $inputEl.Current.ControlType.ProgrammaticName
+                class = $inputEl.Current.ClassName
+                automation_id = $inputEl.Current.AutomationId
+                patterns = (Get-PatternNameList $inputEl)
+                focusable = $inputEl.Current.IsKeyboardFocusable
+                has_focus = $inputEl.Current.HasKeyboardFocus
+                rect = "$([int]$ir.X),$([int]$ir.Y),$([int]$ir.Width)x$([int]$ir.Height)"
+            }
+        } else {
+            Add-Diag 'input_missing' @{}
+        }
+        if ($sendBtn) {
+            Add-Diag 'send_button_found' @{
+                automation_id = $sendBtn.Current.AutomationId
+                enabled = $sendBtn.Current.IsEnabled
+                patterns = (Get-PatternNameList $sendBtn)
+            }
+        } else {
+            Add-Diag 'send_button_missing' @{}
+        }
+    }
+
     if ($req.action -eq "status") {
         $result.ok = $true
         $result.can_send = ((-not $quota) -and ($null -ne $inputEl))
@@ -437,6 +546,8 @@ try {
             $result.error = "input element not found (run inspect first)"
             Save-Result; exit 0
         }
+        $sendMode = if ($profileData.send_mode) { [string]$profileData.send_mode } else { "legacy_focus" }
+        Add-Diag 'send_start' @{ mode = $sendMode; text_len = $req.text.Length; text_hash = (Get-TextHash $req.text) }
         if ($profileData.send_mode -eq "uia_patterns") {
             # Minimized WebView2 drops UIA Invoke; restore without activating so the user's window keeps focus
             [ChatUiWin32]::ShowWindow($proc.MainWindowHandle, 4) | Out-Null
@@ -448,7 +559,9 @@ try {
                 Save-Result; exit 0
             }
             $vp = $null
-            if (-not $inputEl.TryGetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern, [ref]$vp) -or $vp.Current.IsReadOnly) {
+            $vpOk = $inputEl.TryGetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern, [ref]$vp)
+            Add-Diag 'uia_valuepattern_check' @{ available = [bool]$vpOk; readonly = $(if ($vpOk) { $vp.Current.IsReadOnly } else { '' }); patterns = (Get-PatternNameList $inputEl) }
+            if (-not $vpOk -or $vp.Current.IsReadOnly) {
                 $result.error = "input ValuePattern unavailable"
                 Save-Result; exit 0
             }
@@ -486,6 +599,7 @@ try {
                     }
                 }
             }
+            Add-Diag 'uia_setvalue_done' @{ value_matched = $valueMatched; input_len = $curVal.Length; ready = $ready; retried = $retried }
             $invoked = $false
             if ($ready) {
                 # Chromium replaces DOM nodes on re-render; settle and re-resolve the button before invoking
@@ -502,6 +616,7 @@ try {
                     $invoked = $true
                 }
             }
+            Add-Diag 'uia_invoke_done' @{ invoked = $invoked; ready = $ready }
             if (-not $invoked) {
                 $result.input_value_matched = $valueMatched
                 $result.input_value_length = $curVal.Length
@@ -537,41 +652,145 @@ try {
             }
         }
         else {
-            [ChatUiWin32]::ShowWindow($proc.MainWindowHandle, 9) | Out-Null
-            [ChatUiWin32]::SetForegroundWindow($proc.MainWindowHandle) | Out-Null
+            $script:clipboardOriginal = Get-Clipboard -Raw -ErrorAction SilentlyContinue
+            $script:clipboardSaved = $true
+            Add-Diag 'clipboard_saved' @{ original_len = $(if ($script:clipboardOriginal) { $script:clipboardOriginal.Length } else { 0 }) }
+            $beforeInfo = Get-InputTextInfo $inputEl
+            Add-Diag 'input_before' @{ len = $beforeInfo.text.Length; source = $beforeInfo.source; hash = (Get-TextHash $beforeInfo.text) }
+            $fgOk = [ChatUiWin32]::ForceForeground($proc.MainWindowHandle)
             Start-Sleep -Milliseconds 600
+            $isFg = ([ChatUiWin32]::GetForegroundWindow() -eq $proc.MainWindowHandle)
+            Add-Diag 'focus_window' @{ set_foreground = $fgOk; is_foreground = $isFg }
+            if (-not $isFg) {
+                # 포그라운드가 아니면 SendKeys가 다른 앱으로 가므로 붙여넣기 전에 중단한다.
+                Restore-Clipboard
+                $result.error = "window could not be brought to foreground"
+                Save-Result; exit 0
+            }
             Invoke-ElementClick $inputEl
             Start-Sleep -Milliseconds 400
+            $elements = Get-ElementList -win $win -rootHwnd $proc.MainWindowHandle -prof $profileData
+            $inputAfterClick = Find-InputElement $elements $profileData
+            if ($inputAfterClick) { $inputEl = $inputAfterClick }
+            Add-Diag 'focus_input' @{ has_focus = $(if ($inputEl) { $inputEl.Current.HasKeyboardFocus } else { '' }) }
             Set-Clipboard -Value $req.text
             [System.Windows.Forms.SendKeys]::SendWait("^v")
             Start-Sleep -Milliseconds 600
             $elements = Get-ElementList -win $win -rootHwnd $proc.MainWindowHandle -prof $profileData
+            $inputAfterPaste = Find-InputElement $elements $profileData
+            if ($inputAfterPaste) { $inputEl = $inputAfterPaste }
+            $pasteInfo = Get-InputTextInfo $inputEl
+            $normPaste = ($pasteInfo.text -replace '\s+', ' ').Trim()
+            $normReqText = ($req.text -replace '\s+', ' ').Trim()
+            Add-Diag 'paste_done' @{
+                input_len = $pasteInfo.text.Length
+                source = $pasteInfo.source
+                hash = (Get-TextHash $pasteInfo.text)
+                matches_request = ($normPaste -eq $normReqText)
+                contains_request = ($normPaste.Contains($normReqText))
+                has_focus = $(if ($inputEl) { $inputEl.Current.HasKeyboardFocus } else { '' })
+            }
+            if (-not $normPaste.Contains($normReqText)) {
+                Start-Sleep -Milliseconds 600
+                $elements = Get-ElementList -win $win -rootHwnd $proc.MainWindowHandle -prof $profileData
+                $inputAfterPaste = Find-InputElement $elements $profileData
+                if ($inputAfterPaste) { $inputEl = $inputAfterPaste }
+                $pasteInfo = Get-InputTextInfo $inputEl
+                $normPaste = ($pasteInfo.text -replace '\s+', ' ').Trim()
+                Add-Diag 'paste_recheck' @{ input_len = $pasteInfo.text.Length; source = $pasteInfo.source; contains_request = $normPaste.Contains($normReqText) }
+            }
+            if (-not $normPaste.Contains($normReqText)) {
+                Restore-Clipboard
+                $result.error = "paste did not reach input"
+                Save-Result; exit 0
+            }
             $sendBtn = Find-SendButton -elements $elements -prof $profileData -inputEl $inputEl
+            Add-Diag 'send_button_before_click' @{
+                found = ($null -ne $sendBtn)
+                enabled = $(if ($sendBtn) { $sendBtn.Current.IsEnabled } else { '' })
+                automation_id = $(if ($sendBtn) { $sendBtn.Current.AutomationId } else { '' })
+                patterns = (Get-PatternNameList $sendBtn)
+            }
             if ($sendBtn -and $sendBtn.Current.IsEnabled) {
                 Invoke-ElementClick $sendBtn
+                Add-Diag 'send_action' @{ method = 'button_click' }
             }
             elseif (-not $sendBtn) {
                 [System.Windows.Forms.SendKeys]::SendWait("{ENTER}")
+                Add-Diag 'send_action' @{ method = 'enter_key' }
             }
             else {
                 [System.Windows.Forms.SendKeys]::SendWait("^a{DELETE}")
+                Add-Diag 'send_action' @{ method = 'aborted_button_disabled' }
+                Restore-Clipboard
                 $result.error = "send button disabled"
                 Save-Result; exit 0
             }
         }
         $waitSec = if ($profileData.send_wait_seconds) { [int]$profileData.send_wait_seconds } else { 3 }
-        Start-Sleep -Seconds $waitSec
-        $elements = Get-ElementList -win $win -rootHwnd $proc.MainWindowHandle -prof $profileData
         $prefix = $req.text.Trim().Substring(0, [Math]::Min(30, $req.text.Trim().Length))
         $normPrefix = ($prefix -replace '\s+', ' ')
+        # 전송 후 한 번만 확인하면 렌더 지연으로 실패하므로, waitSec+10초까지 1초 간격으로 확인한다.
+        $deadline = (Get-Date).AddSeconds([Math]::Max($waitSec, 12) + 10)
+        Add-Diag 'verify_start' @{ deadline_sec = ([Math]::Max($waitSec, 12) + 10) }
         $found = $false
-        foreach ($row in (Get-TextRowList $elements $profileData)) {
-            $normRow = ([string]$row -replace '\s+', ' ')
-            if ($normRow.IndexOf($normPrefix, [System.StringComparison]::Ordinal) -ge 0) { $found = $true; break }
+        $lastRowFound = $false
+        $lastDraft = $false
+        $lastInputInfo = @{ text = ''; source = 'none' }
+        $lastRowCount = 0
+        $polls = 0
+        while ((Get-Date) -lt $deadline) {
+            Start-Sleep -Seconds 1
+            $polls++
+            $elements = Get-ElementList -win $win -rootHwnd $proc.MainWindowHandle -prof $profileData
+            $rowsNow = @(Get-TextRowList $elements $profileData)
+            $lastRowCount = $rowsNow.Count
+            $rowFound = $false
+            foreach ($row in $rowsNow) {
+                $normRow = ([string]$row -replace '\s+', ' ')
+                if ($normRow.IndexOf($normPrefix, [System.StringComparison]::Ordinal) -ge 0) { $rowFound = $true; break }
+            }
+            # 입력란 초안이 행으로 잡히는 경우를 막기 위해, 전송 후에도 같은 문구가 남아 있으면 아직 전송으로 보지 않는다.
+            # ValuePattern이 없는 앱(Pickle)은 TextPattern으로 읽는다.
+            $inputNow = Find-InputElement $elements $profileData
+            $lastInputInfo = Get-InputTextInfo $inputNow
+            $draft = (($lastInputInfo.text -replace '\s+', ' ').IndexOf($normPrefix, [System.StringComparison]::Ordinal) -ge 0)
+            $lastRowFound = $rowFound
+            $lastDraft = $draft
+            $found = ($rowFound -and -not $draft)
+            if ($found) { break }
+        }
+        Add-Diag 'verify_done' @{
+            found = $found
+            row_found = $lastRowFound
+            draft_present = $lastDraft
+            input_len = $lastInputInfo.text.Length
+            input_source = $lastInputInfo.source
+            rows = $lastRowCount
+            polls = $polls
         }
         $result.sent = $found
         $result.ok = $found
-        if (-not $found) { $result.error = "message not verified in chat" }
+        if (-not $found) {
+            $result.error = if ($lastRowFound -and $lastDraft) { "message still in input draft" } else { "message not verified in chat" }
+            # 남은 초안이 이번 요청 문구와 정확히 같을 때만 정리한다 (사용자 초안 보호).
+            $normInput = ($lastInputInfo.text -replace '\s+', ' ').Trim()
+            $normReqFull = ($req.text -replace '\s+', ' ').Trim()
+            if ($sendMode -ne "uia_patterns" -and $normInput -eq $normReqFull) {
+                $elements = Get-ElementList -win $win -rootHwnd $proc.MainWindowHandle -prof $profileData
+                $inputCleanup = Find-InputElement $elements $profileData
+                if ($inputCleanup) {
+                    Invoke-ElementClick $inputCleanup
+                    Start-Sleep -Milliseconds 300
+                    [System.Windows.Forms.SendKeys]::SendWait("^a{DELETE}")
+                    Start-Sleep -Milliseconds 300
+                    $elements = Get-ElementList -win $win -rootHwnd $proc.MainWindowHandle -prof $profileData
+                    $afterInfo = Get-InputTextInfo (Find-InputElement $elements $profileData)
+                    Add-Diag 'draft_cleanup' @{ input_len_after = $afterInfo.text.Length; source = $afterInfo.source }
+                }
+            }
+        }
+        Restore-Clipboard
     }
     else {
         $result.error = "unknown action: $($req.action)"
@@ -579,6 +798,8 @@ try {
 }
 catch {
     Write-LogConsole 'control-chat-ui' "error: $($_.Exception.Message)"
+    try { Add-Diag 'exception' @{ error = $_.Exception.Message; line = $_.InvocationInfo.ScriptLineNumber } } catch { $null = $_ }
+    Restore-Clipboard
     $result.error = $_.Exception.Message
 }
 Save-Result
