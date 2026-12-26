@@ -5,5 +5,4 @@
 | 문서 | 한 줄 요약 |
 | --- | --- |
 | [agent-report-template.md](agent-report-template.md) | AI 에이전트 보고서 · 채널 공지 양식 (서면용 · 채팅 응답용 · `[공지]`) |
-| [markdown-visual-cheatsheet.md](markdown-visual-cheatsheet.md) | GitHub Markdown 시각 문법(Mermaid·Alerts·접기·트리·외부 툴 한계) 치트시트 |
-| [mermaid-cheatsheet.md](mermaid-cheatsheet.md) | GitHub 자동 렌더링 전용 Mermaid 치트시트 (12.3.0 기준, `usecase-beta` 포함 14종 예제·제한·회피법) |
+| [visual-cheatsheet.md](visual-cheatsheet.md) | GitHub 문서 시각화 치트시트 (`plain markdown` · `mermaid` 12.3.0 14종 · `SVG`) |
