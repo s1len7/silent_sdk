@@ -62,7 +62,7 @@ if (-not (Test-Path (Join-Path $installDir '.git'))) {
         git -C $installDir fetch --quiet origin
         if ($LASTEXITCODE -ne 0) { throw "git fetch failed: exit code $LASTEXITCODE" }
         # GPU 패치가 바꾼 파일은 checkout 충돌을 막기 위해 되돌린다 (아래 3.5절이 다시 적용).
-        git -C $installDir checkout --quiet -- src/ultron/ultron_desktop.py
+        git -C $installDir checkout --quiet -- src/ultron/ultron_desktop.py src/ultron/ultron_voice.py src/ultron/voice_id.py src/ultron/server/ultron_brain.py frontend/src/pages/UltronPage.tsx
         git -C $installDir checkout --quiet $pinnedCommit
         if ($LASTEXITCODE -ne 0) { throw "git checkout $pinnedCommit failed: exit code $LASTEXITCODE" }
         $changed = $true
@@ -118,14 +118,14 @@ from pathlib import Path
 
 path = Path(sys.argv[1]) / "src" / "ultron" / "ultron_desktop.py"
 text = path.read_text(encoding="utf-8").replace("\r\n", "\n")
-if "silent_sdk patch v17" in text:
+if "silent_sdk patch v18" in text:
     print("already")
     raise SystemExit(0)
 helper_lines = [
     "",
     "",
     "def _stt_device() -> str:",
-    '    """GPU STT when CUDA + cublas are present, else CPU (silent_sdk patch v17)."""',
+    '    """GPU STT when CUDA + cublas are present, else CPU (silent_sdk patch v18)."""',
     "    try:",
     "        import ctranslate2",
     "        import site",
@@ -181,22 +181,23 @@ if "_stt_device" in text:
         else []
     )
     text = (
-        text.replace("(silent_sdk patch v16)", "(silent_sdk patch v17)")
-    .replace("(silent_sdk patch v15)", "(silent_sdk patch v17)")
-    .replace("(silent_sdk patch v14)", "(silent_sdk patch v17)")
-    .replace("(silent_sdk patch v13)", "(silent_sdk patch v17)")
-    .replace("(silent_sdk patch v12)", "(silent_sdk patch v17)")
-    .replace("(silent_sdk patch v11)", "(silent_sdk patch v17)")
-    .replace("(silent_sdk patch v10)", "(silent_sdk patch v17)")
-    .replace("(silent_sdk patch v2)", "(silent_sdk patch v17)")
-        .replace("(silent_sdk patch v3)", "(silent_sdk patch v17)")
-        .replace("(silent_sdk patch v4)", "(silent_sdk patch v17)")
-        .replace("(silent_sdk patch v5)", "(silent_sdk patch v17)")
-        .replace("(silent_sdk patch v6)", "(silent_sdk patch v17)")
-        .replace("(silent_sdk patch v7)", "(silent_sdk patch v17)")
-        .replace("(silent_sdk patch v8)", "(silent_sdk patch v17)")
-        .replace("(silent_sdk patch v9)", "(silent_sdk patch v17)")
-        .replace("(silent_sdk patch)", "(silent_sdk patch v17)")
+        text.replace("(silent_sdk patch v17)", "(silent_sdk patch v18)")
+    .replace("(silent_sdk patch v16)", "(silent_sdk patch v18)")
+    .replace("(silent_sdk patch v15)", "(silent_sdk patch v18)")
+    .replace("(silent_sdk patch v14)", "(silent_sdk patch v18)")
+    .replace("(silent_sdk patch v13)", "(silent_sdk patch v18)")
+    .replace("(silent_sdk patch v12)", "(silent_sdk patch v18)")
+    .replace("(silent_sdk patch v11)", "(silent_sdk patch v18)")
+    .replace("(silent_sdk patch v10)", "(silent_sdk patch v18)")
+    .replace("(silent_sdk patch v2)", "(silent_sdk patch v18)")
+        .replace("(silent_sdk patch v3)", "(silent_sdk patch v18)")
+        .replace("(silent_sdk patch v4)", "(silent_sdk patch v18)")
+        .replace("(silent_sdk patch v5)", "(silent_sdk patch v18)")
+        .replace("(silent_sdk patch v6)", "(silent_sdk patch v18)")
+        .replace("(silent_sdk patch v7)", "(silent_sdk patch v18)")
+        .replace("(silent_sdk patch v8)", "(silent_sdk patch v18)")
+        .replace("(silent_sdk patch v9)", "(silent_sdk patch v18)")
+        .replace("(silent_sdk patch)", "(silent_sdk patch v18)")
         .replace("\nclass Ears:\n", "\n".join(make_lines) + "\n\nclass Ears:\n")
     )
 else:
@@ -220,7 +221,7 @@ for device, model_name in combos:
         break
 else:
     assert "stt = _make_stt()" in text, "stt anchor not found"
-# \ud55c\uad6d\uc5b4 \uc6e8\uc774\ud06c\uc6cc\ub4dc\u00b7\uc778\uc2dd\u00b7\uc74c\uc131 (silent_sdk patch v17)
+# \ud55c\uad6d\uc5b4 \uc6e8\uc774\ud06c\uc6cc\ub4dc\u00b7\uc778\uc2dd\u00b7\uc74c\uc131 (silent_sdk patch v18)
 ko_pairs = [
     ('+ _ULTRON + r"\\b\\W*"', '+ _ULTRON + r"(?:s|\uc544|\uc57c|\uc774|\uc740|\ub294)?\\W*"'),
     ('r"\\b" + _ULTRON + r"\\b"', '_ULTRON'),
@@ -253,7 +254,7 @@ for old, new in ko_pairs:
     assert old in text, "ko anchor not found: " + old
     text = text.replace(old, new)
 
-# HUD frontend + server voice Korean (silent_sdk patch v17)
+# HUD frontend + server voice Korean (silent_sdk patch v18)
 root = Path(sys.argv[1])
 hud_path = root / "frontend" / "src" / "pages" / "UltronPage.tsx"
 hud = hud_path.read_text(encoding="utf-8").replace("\r\n", "\n")
@@ -291,6 +292,16 @@ hud_pairs = [
     ('<option value="ko-KR">\ud55c\uad6d\uc5b4</option>', '<option value="ko-KR">Korean</option>'),
     ("{settings.engine === 'browser' ? (",
      "{settings.engine === 'ultron' ? (\n              <label>\n                Voice\n                <select value=\"ko-KR-InJoonNeural\" disabled>\n                  <option value=\"ko-KR-InJoonNeural\">InJoon \u2014 Korean male</option>\n                </select>\n              </label>\n            ) : settings.engine === 'browser' ? ("),
+    ("kokoroVoice: string;", "kokoroVoice: string;\n  ultronVoice: string;"),
+    ("kokoroVoice: 'bm_george',", "kokoroVoice: 'bm_george',\n  ultronVoice: 'ko-KR-InJoonNeural',"),
+    ("async function ultronSpeech(text: string, signal?: AbortSignal): Promise<Blob> {",
+     "async function ultronSpeech(text: string, signal?: AbortSignal, voice?: string): Promise<Blob> {"),
+    ("body: JSON.stringify({ text: text.slice(0, 1500) }),",
+     "body: JSON.stringify({ text: text.slice(0, 1500), voice }),"),
+    ("ultronSpeech(clean, abort.signal)", "ultronSpeech(clean, abort.signal, s.ultronVoice)"),
+    ("ultronSpeech(part)", "ultronSpeech(part, undefined, s.ultronVoice)"),
+    ('<select value="ko-KR-InJoonNeural" disabled>\n                  <option value="ko-KR-InJoonNeural">InJoon \u2014 Korean male</option>\n                </select>',
+     '<select value={settings.ultronVoice} onChange={(e) => update({ ultronVoice: e.target.value })}>\n                  <option value="ko-KR-InJoonNeural">InJoon \u2014 Korean male</option>\n                  <option value="ko-KR-HyunsuMultilingualNeural">Hyunsu \u2014 Korean male</option>\n                  <option value="ko-KR-SunHiNeural">SunHi \u2014 Korean female</option>\n                </select>'),
     ("orb: 'neural',", "orb: 'classic',"),
     ("if (saved.orb !== 'neural' && saved.orb !== 'classic') delete saved.orb;",
      "saved.orb = 'classic';"),
@@ -353,6 +364,19 @@ for old, new in vid_pairs:
     vid = vid.replace(old, new)
 vid_path.write_text(vid, encoding="utf-8", newline="")
 
+brain_path = root / "src" / "ultron" / "server" / "ultron_brain.py"
+brain = brain_path.read_text(encoding="utf-8").replace("\r\n", "\n")
+for old, new in [
+    ("class _SpeakRequest(BaseModel):\n    text: str = Field(max_length=1500)",
+     "class _SpeakRequest(BaseModel):\n    text: str = Field(max_length=1500)\n    voice: str | None = None"),
+    ("audio, sr = ultron_voice.synth(req.text)",
+     "allowed = {\"ko-KR-InJoonNeural\", \"ko-KR-HyunsuMultilingualNeural\", \"ko-KR-SunHiNeural\"}\n        audio, sr = ultron_voice.synth(req.text, req.voice if req.voice in allowed else None)"),
+]:
+    if new in brain:
+        continue
+    assert old in brain, "brain anchor not found: " + old[:40]
+    brain = brain.replace(old, new, 1)
+brain_path.write_text(brain, encoding="utf-8", newline="")
 path.write_text(text, encoding="utf-8", newline="")
 print("patched")
 '@
