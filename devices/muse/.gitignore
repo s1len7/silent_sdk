@@ -1,0 +1,3 @@
+# Ignore all files in the home and opt directories for temporary storage of user data and application state.
+home/
+opt/
