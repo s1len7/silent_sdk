@@ -30,6 +30,7 @@
 | --- | --- |
 | [agent-profiles.md](agent-profiles.md) | AI 에이전트별 특징 및 실전 강점 (AS-IS) |
 | [system-topology.md](system-topology.md) | 전체 시스템 구성도 — 전 에이전트 실행 경계·연결 아키텍처 (AS-IS) |
+| [interface-map.md](interface-map.md) | 4계층 연결 인터페이스 맵 초안 (`사용자 → 단말·홈 → 내 클라우드 장비 → 클라우드 AI`) |
 | [muse-constraints.md](muse/constraints.md) | Muse 런타임 제약 조건 (AS-IS) |
 | [muse-operating-procedure.md](muse/operating-procedure.md) | Muse 운용 절차 (how) |
 | [muse-agents-md-sync.md](muse/agents-md-sync.md) | Muse 원격 `~/AGENTS.md` 동기화 알고리즘 |
