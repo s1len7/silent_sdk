@@ -1,0 +1,14 @@
+name: 기능 요청
+description: 새로 필요한 기능을 제안해 주십시오.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: 무엇이 필요합니까?
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: 왜 필요합니까?

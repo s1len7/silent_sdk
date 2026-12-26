@@ -1,0 +1,21 @@
+name: 버그 신고
+description: 동작하지 않는 것을 알려 주십시오.
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: 무슨 일이 있었습니까?
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 어떻게 되어야 합니까?
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: 장비와 환경
+      placeholder: 예) desktop, Windows 11
