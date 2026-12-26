@@ -244,27 +244,100 @@ function Find-SendButton($elements, $prof, $inputEl) {
     return $null
 }
 
+function Test-RowGroupButton($groupEl, $pattern) {
+    if (-not $pattern) { return $true }
+    $cond = New-Object System.Windows.Automation.PropertyCondition(
+        [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
+        [System.Windows.Automation.ControlType]::Button)
+    try {
+        $buttons = $groupEl.FindAll([System.Windows.Automation.TreeScope]::Descendants, $cond)
+        foreach ($b in $buttons) {
+            if ($b.Current.Name -match $pattern) { return $true }
+        }
+    } catch {
+        Write-Verbose "row group button check skipped: $($_.Exception.Message)"
+    }
+    return $false
+}
+
+function Get-RowGroupText($groupEl, $rule) {
+    $excludeRegex = if ($rule.exclude_text_regex) { [string]$rule.exclude_text_regex } else { "" }
+    $parts = New-Object 'System.Collections.Generic.List[string]'
+    $walker = [System.Windows.Automation.TreeWalker]::ControlViewWalker
+
+    function Add-TextPart($node) {
+        if (-not $node) { return }
+        $ct = $node.Current.ControlType.ProgrammaticName
+        $nm = $node.Current.Name
+        $clean = if ($nm) { $nm.Trim() } else { "" }
+        if ($ct -eq "ControlType.ListItem" -and $clean) {
+            if (-not $excludeRegex -or $clean -notmatch $excludeRegex) {
+                $parts.Add("`n" + $clean + "`n")
+            }
+            return
+        }
+        if ($ct -eq "ControlType.Text" -and $clean) {
+            if (-not $excludeRegex -or $clean -notmatch $excludeRegex) {
+                $parts.Add($nm)
+            }
+            return
+        }
+        if ($ct -in @("ControlType.Button", "ControlType.Image", "ControlType.Hyperlink")) {
+            return
+        }
+        $child = $null
+        try { $child = $walker.GetFirstChild($node) } catch { $child = $null }
+        while ($child) {
+            Add-TextPart $child
+            try { $child = $walker.GetNextSibling($child) } catch { $child = $null }
+        }
+    }
+
+    Add-TextPart $groupEl
+    return ($parts -join "").Trim()
+}
+
 function Get-TextRowList($elements, $prof) {
     $rowCfg = $prof.chat_row
     $clsList = if ($rowCfg -and $rowCfg.class_names) { @($rowCfg.class_names) } else { @() }
     $typeList = if ($rowCfg -and $rowCfg.control_types) { @($rowCfg.control_types) } else { @() }
     $nameRegex = if ($rowCfg -and $rowCfg.name_regex) { [string]$rowCfg.name_regex } else { "" }
     $stripRegex = if ($rowCfg -and $rowCfg.strip_prefix_regex) { [string]$rowCfg.strip_prefix_regex } else { "" }
+    $groupRules = if ($rowCfg -and $rowCfg.group_rules) { @($rowCfg.group_rules) } else { @() }
 
-    $rows = @($elements | Where-Object {
-        $nm = $_.Current.Name
-        if (-not $nm -or $nm.Trim().Length -eq 0) { return $false }
-        $ct = $_.Current.ControlType.ProgrammaticName
-        $matchCls = ($clsList.Count -gt 0 -and $clsList -contains $_.Current.ClassName)
-        $matchType = ($typeList.Count -gt 0 -and $typeList -contains $ct)
-        $matchName = ($nameRegex -and $nm -match $nameRegex)
-        return ($matchCls -or $matchType -or $matchName)
-    } | ForEach-Object {
-        $row = $_.Current.Name.Trim()
-        if ($stripRegex) { $row = ($row -replace $stripRegex, '').Trim() }
-        $row
-    })
-    return $rows
+    $rows = New-Object 'System.Collections.Generic.List[string]'
+    foreach ($el in $elements) {
+        $nm = $el.Current.Name
+        $ct = $el.Current.ControlType.ProgrammaticName
+        $row = $null
+        if ($nm -and $nm.Trim().Length -gt 0) {
+            $matchCls = ($clsList.Count -gt 0 -and $clsList -contains $el.Current.ClassName)
+            $matchType = ($typeList.Count -gt 0 -and $typeList -contains $ct)
+            $matchName = ($nameRegex -and $nm -match $nameRegex)
+            if ($matchCls -or $matchType -or $matchName) {
+                $row = $nm.Trim()
+                if ($stripRegex) { $row = ($row -replace $stripRegex, '').Trim() }
+            }
+        }
+        if ($row) {
+            $rows.Add($row)
+            continue
+        }
+        if ($groupRules.Count -gt 0) {
+            $cls = $el.Current.ClassName
+            if (-not $cls) { continue }
+            foreach ($rule in $groupRules) {
+                $classRegex = if ($rule.class_regex) { [string]$rule.class_regex } else { "" }
+                if (-not $classRegex -or $cls -notmatch $classRegex) { continue }
+                $btnRegex = if ($rule.require_button_name_regex) { [string]$rule.require_button_name_regex } else { "" }
+                if ($btnRegex -and -not (Test-RowGroupButton $el $btnRegex)) { continue }
+                $text = Get-RowGroupText $el $rule
+                if ($text) { $rows.Add($text) }
+                break
+            }
+        }
+    }
+    return @($rows)
 }
 
 function Invoke-ElementClick($el) {
@@ -433,9 +506,11 @@ try {
         Start-Sleep -Seconds $waitSec
         $elements = Get-ElementList -win $win -rootHwnd $proc.MainWindowHandle -prof $profileData
         $prefix = $req.text.Trim().Substring(0, [Math]::Min(30, $req.text.Trim().Length))
+        $normPrefix = ($prefix -replace '\s+', ' ')
         $found = $false
         foreach ($row in (Get-TextRowList $elements $profileData)) {
-            if ($row -like "*$prefix*") { $found = $true; break }
+            $normRow = ([string]$row -replace '\s+', ' ')
+            if ($normRow.IndexOf($normPrefix, [System.StringComparison]::Ordinal) -ge 0) { $found = $true; break }
         }
         $result.sent = $found
         $result.ok = $found

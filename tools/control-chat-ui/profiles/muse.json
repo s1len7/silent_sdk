@@ -22,7 +22,18 @@
     "class_names": [],
     "control_types": [],
     "name_regex": "^(사용자|어시스턴트) 메시지: ",
-    "strip_prefix_regex": "^(사용자|어시스턴트) 메시지:\\s*"
+    "strip_prefix_regex": "^(사용자|어시스턴트) 메시지:\\s*",
+    "group_rules": [
+      {
+        "class_regex": "^hatch-chat-groupable-bubble(?:\\s|$)",
+        "exclude_text_regex": "^나:$"
+      },
+      {
+        "class_regex": "^flex flex-col$",
+        "require_button_name_regex": "^(공감하기|응답 복사|답장하기)$",
+        "exclude_text_regex": "^(?:\\d+(?:\\.\\d+)?k? in / \\d+ out)$"
+      }
+    ]
   },
   "quota_pattern": "",
   "send_wait_seconds": 3

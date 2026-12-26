@@ -58,6 +58,20 @@ class ControlChatUiTests(unittest.TestCase):
         self.assertFalse(name_re.search("검색"))
         self.assertTrue(re.search(muse_prof["send_button"]["name_regex"], "보내기"))
 
+    def test_muse_profile_group_rules_match_bubbles(self) -> None:
+        rules = SERVER.load_profile("muse")["chat_row"].get("group_rules", [])
+        self.assertGreaterEqual(len(rules), 2)
+        bubble_cls = "hatch-chat-groupable-bubble min-h-[44px] rounded-2xl"
+        assistant_cls = "flex flex-col"
+        bubble = next(r for r in rules if re.search(r["class_regex"], bubble_cls))
+        assistant = next(r for r in rules if re.search(r["class_regex"], assistant_cls))
+        self.assertTrue(re.search(bubble["exclude_text_regex"], "나:"))
+        self.assertFalse(re.search(bubble["class_regex"], "touch:opacity-100 ms-2 flex"))
+        self.assertTrue(re.search(assistant["require_button_name_regex"], "공감하기"))
+        self.assertFalse(re.search(assistant["require_button_name_regex"], "검색"))
+        self.assertTrue(re.search(assistant["exclude_text_regex"], "209.8k in / 9 out"))
+        self.assertFalse(re.search(assistant["exclude_text_regex"], "OK"))
+
     def test_pickle_profile_keeps_legacy_send_path(self) -> None:
         pickle_prof = SERVER.load_profile("pickle")
         self.assertNotIn("webview2", pickle_prof)
