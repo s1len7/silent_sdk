@@ -105,6 +105,8 @@ if [ $# -eq 0 ]; then
     sh .githooks/check-agent-registration.sh || fail=1
     # 새 설치 스크립트 추가 시 텔레메트리/분석 OFF 설정 또는 확인 주석을 요구한다.
     sh .githooks/check-telemetry-optout.sh || fail=1
+    # *.example.* 파일에 실제 도메인·URL·경로·숫자 ID가 들어가는 것을 막는다.
+    sh .githooks/check-example-secrets.sh || fail=1
     # 새로 추가된 디렉터리에 README.md가 없으면 커밋을 막는다.
     sh .githooks/check-dir-readme.sh || fail=1
     # 안전 검사 차단 보고 문서에 what·why가 있는지 검사한다.
@@ -165,6 +167,7 @@ else
         sh .githooks/check-headless.sh "$f" || fail=1
         sh .githooks/check-path-verify.sh "$f" || fail=1
         sh .githooks/check-safety-report.sh "$f" || fail=1
+        sh .githooks/check-example-secrets.sh "$f" || fail=1
         grep -Iq . "$f" 2>/dev/null || continue
         { printf '+++ b/%s\n' "$f"; sed 's/^/+/' "$f"; } | check_added_lines || fail=1
         case "$f" in
