@@ -177,3 +177,11 @@ flowchart TB
 | Antigravity | 로컬 별도 | 미확인 | 로컬 셸/파일 실행 | Google 계정 기반 | `~/.gemini/AGENTS.md` + `skills`·`rules`·`commands`·`agents` 정션 |
 | Freebuff | 로컬 별도 | 미확인 | 로컬 셸/파일 실행 (공개 자료만) | 광고 기반 상시 무료 (계정당 활성 세션 3개 한도) | 미적용 (`lib-agent-rules.ps1` 미등록) |
 | OpenClaw | 로컬/NAS 게이트웨이 별도 | 텔레그램 원격 조작 (NAS Gateway 연결) | NAS/원격 게이트웨이 경유 | 무료 모델 운용 | `workspace/AGENTS.md` + `skills` 복사본 동기화 |
+
+## Gemini CLI 설정 실측 (`~/.gemini/settings.json`)
+
+- **확인 기준**: `2026-12-26` 사용자 `desktop` 설정 파일 (`privacy.usageStatisticsEnabled: false` 이미 `setup-gemini-cli.ps1`에서 관리 중)
+- **등록 확인 MCP 4종 (`mcpServers`)**: `context7`, `playwright`, `rea`, `reason-network` (`timeout: 660000`, `trust: true`)
+- **지원 확인 라이프사이클 훅 5종 (`hooks`)**: `SessionStart`, `BeforeAgent`, `AfterTool`, `AfterAgent`, `SessionEnd`
+- **경로 주의**: 로컬 설정에는 절대경로가 들어가므로 문서·예시에서는 `$env:USERPROFILE` / `~` 기준으로 작성한다.
+
