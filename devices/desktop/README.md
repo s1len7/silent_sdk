@@ -933,7 +933,7 @@ irm https://reasonmachines.com/network/install.ps1 | iex
 ### OpenUltron
 
 - 전체 셋업 마지막 단계로 실행됨. 음성 비서이며 두뇌는 위 OmniRoute의 Vaaya 모델을 씀
-- 음성 처리 장치 (2026-12-26 실측): 웨이크워드(`tiny.en`)는 상시 대기라 CPU int8로 두고, 음성 인식(`base.en`)은 셋업이 NVIDIA GPU가 있을 때 `nvidia-cublas-cu12`(약 600MB)를 넣어 GPU 우선으로 패치함 (안 되면 CPU 자동 복귀). GTX 1060에서 4.61초 음성 전사 CPU 0.763초에서 GPU 0.220초로 약 3.5배 빨랐고 인식 결과는 동일했음. 음성 합성은 Edge 온라인 음성 또는 Windows 기본 음성이라 로컬 GPU를 쓰지 않음
+- 음성 처리 장치 (2026-12-26 실측): 한국어 패치 적용. 웨이크워드는 다국어 `tiny` CPU int8로 "울트론"을 감지하고, 음성 인식은 다국어 `base`를 GPU 우선으로 패치함 (셋업이 NVIDIA GPU가 있을 때 `nvidia-cublas-cu12` 약 600MB 설치, 시험 전사 실패 시 CPU 자동 복귀). GTX 1060에서 4.61초 음성 전사 CPU 0.763초에서 GPU 0.220초로 약 3.5배 빨랐음. 합성 한국어 문장 시험에서 웨이크워드 감지와 인식("울트롬, 오늘 날씨 어때? 계산기 열어줘.", GPU 0.284초)을 확인함. 음성 합성은 Edge 한국어 음성 `ko-KR-InJoonNeural`이라 로컬 GPU를 쓰지 않음
 - Setup: [scripts/setup-openultron.ps1](scripts/setup-openultron.ps1) ([OpenUltron](https://github.com/codeWithNitish01/OpenUltron)을 `%USERPROFILE%\OpenUltron`에 받고 검증한 커밋으로 고정, `uv sync`와 frontend `npm install`까지 재현)
   - git·uv·node·npx가 없으면 건너뜀 (앞 단계 먼저 실행)
   - 두뇌 연결 설정은 `%USERPROFILE%\.openjarvis\cloud-keys.env`에 보장함 (provider·주소·모델 고정값, API 키는 기존 값 유지하고 비어 있으면 OmniRoute 발급 키로 채움)

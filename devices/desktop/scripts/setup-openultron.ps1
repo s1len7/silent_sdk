@@ -100,7 +100,7 @@ if ($depsStale -or -not (Test-Path (Join-Path $installDir 'frontend\node_modules
     $changed = $true
 }
 
-# 3.5 음성 인식 GPU: NVIDIA GPU가 있으면 cublas를 venv에 넣고, desktop 앱 음성 인식을
+# 3.5 음성 인식 GPU·한국어: 웨이크워드·인식·음성을 한국어로 바꾸고, NVIDIA GPU가 있으면 cublas를 venv에 넣고, desktop 앱 음성 인식을
 #    GPU 우선(시험 전사 실패 시 CPU 자동 복귀)으로 패치한다. 웨이크워드는 상시 대기라 CPU로 둔다.
 #    실측(2026-12-26, GTX 1060): 4.61초 음성 base.en 전사 CPU 0.763초에서 GPU 0.220초.
 $cublasDll = Join-Path $installDir '.venv\Lib\site-packages\nvidia\cublas\bin\cublas64_12.dll'
@@ -118,14 +118,14 @@ from pathlib import Path
 
 path = Path(sys.argv[1]) / "src" / "ultron" / "ultron_desktop.py"
 text = path.read_text(encoding="utf-8").replace("\r\n", "\n")
-if "silent_sdk patch v2" in text:
+if "silent_sdk patch v10" in text:
     print("already")
     raise SystemExit(0)
 helper_lines = [
     "",
     "",
     "def _stt_device() -> str:",
-    '    """GPU STT when CUDA + cublas are present, else CPU (silent_sdk patch v2)."""',
+    '    """GPU STT when CUDA + cublas are present, else CPU (silent_sdk patch v10)."""',
     "    try:",
     "        import ctranslate2",
     "        import site",
@@ -153,7 +153,7 @@ helper_lines = [
     '    """Build the STT model, proving GPU encode works before trusting it."""',
     "    from faster_whisper import WhisperModel",
     "",
-    '    name = os.environ.get("ULTRON_DESKTOP_STT", "base.en")',
+    '    name = os.environ.get("ULTRON_DESKTOP_STT", "base")',
     "    device = _stt_device()",
     '    model = WhisperModel(name, device=device, compute_type="int8")',
     '    if device == "cuda":',
@@ -174,17 +174,35 @@ helper_lines = [
 helper = "\n".join(helper_lines) + "\n"
 assert text.count("\nclass Ears:\n") == 1, "Ears anchor not found"
 if "_stt_device" in text:
-    # v1 패치 업그레이드: 헬퍼 본문은 그대로 두고 _make_stt만 더한다.
-    make_lines = helper_lines[helper_lines.index("def _make_stt():") - 2:]
-    text = text.replace(
-        "(silent_sdk patch)", "(silent_sdk patch v2)"
-    ).replace("\nclass Ears:\n", "\n".join(make_lines) + "\n\nclass Ears:\n")
+    # v1 \ud328\uce58 \uc5c5\uadf8\ub808\uc774\ub4dc: \ud5ec\ud37c \ubcf8\ubb38\uc740 \uadf8\ub300\ub85c \ub450\uace0 _make_stt\ub9cc \ub354\ud55c\ub2e4.
+    make_lines = (
+        helper_lines[helper_lines.index("def _make_stt():") - 2:]
+        if "def _make_stt" not in text
+        else []
+    )
+    text = (
+        text.replace("(silent_sdk patch v2)", "(silent_sdk patch v10)")
+        .replace("(silent_sdk patch v3)", "(silent_sdk patch v10)")
+        .replace("(silent_sdk patch v4)", "(silent_sdk patch v10)")
+        .replace("(silent_sdk patch v5)", "(silent_sdk patch v10)")
+        .replace("(silent_sdk patch v6)", "(silent_sdk patch v10)")
+        .replace("(silent_sdk patch v7)", "(silent_sdk patch v10)")
+        .replace("(silent_sdk patch v8)", "(silent_sdk patch v10)")
+        .replace("(silent_sdk patch v9)", "(silent_sdk patch v10)")
+        .replace("(silent_sdk patch)", "(silent_sdk patch v10)")
+        .replace("\nclass Ears:\n", "\n".join(make_lines) + "\n\nclass Ears:\n")
+    )
 else:
     text = text.replace("\nclass Ears:\n", helper + "\nclass Ears:\n")
-for device in ('"cpu"', "_stt_device()"):
+combos = (
+    [(d, m) for d in ('"cpu"', "_stt_device()") for m in ("base.en", "base")]
+    if "stt = _make_stt()" not in text
+    else []
+)
+for device, model_name in combos:
     old_lines = [
         "        stt = WhisperModel(",
-        '            os.environ.get("ULTRON_DESKTOP_STT", "base.en"),',
+        '            os.environ.get("ULTRON_DESKTOP_STT", "' + model_name + '"),',
         "            device=" + device + ",",
         '            compute_type="int8",',
         "        )",
@@ -194,7 +212,114 @@ for device in ('"cpu"', "_stt_device()"):
         text = text.replace(old, "        stt = _make_stt()")
         break
 else:
-    raise AssertionError("stt anchor not found")
+    assert "stt = _make_stt()" in text, "stt anchor not found"
+# \ud55c\uad6d\uc5b4 \uc6e8\uc774\ud06c\uc6cc\ub4dc\u00b7\uc778\uc2dd\u00b7\uc74c\uc131 (silent_sdk patch v10)
+ko_pairs = [
+    ('+ _ULTRON + r"\\b\\W*"', '+ _ULTRON + r"(?:s|\uc544|\uc57c|\uc774|\uc740|\ub294)?\\W*"'),
+    ('r"\\b" + _ULTRON + r"\\b"', '_ULTRON'),
+    ('\\b\\W*$"', '(?:\\s*\ud574(?:\uc918)?|\ud574\uc918|\uc918|\uc694)?\\W*$"'),
+    ('s["voice"] in ("", "en-GB-RyanNeural")', 's["voice"] == "en-GB-RyanNeural"'),
+
+
+
+
+    ('"ULTRON_DESKTOP_STT", "base.en"', '"ULTRON_DESKTOP_STT", "base"'),
+    ("old ron|ultr\u00f3n)", "old ron|ultr\u00f3n|\uc6b8\ud2b8\ub860|\uc6b8\ud2b8\ub7f0|\uc6b8\ud2b8\ub871|\uc62c\ud2b8\ub860)"),
+    ("(hey|hi|he|okay|ok)?", "(hey|hi|he|okay|ok|\ud5e4\uc774|\ud558\uc774|\uc624\ucf00\uc774)?"),
+    ('WhisperModel("tiny.en"', 'WhisperModel("tiny"'),
+    ('language="en",', 'language="ko",'),
+    ('hotwords="Ultron"', 'hotwords="\uc6b8\ud2b8\ub860"'),
+    ('or "en"', 'or "ko"'),
+    ('"voice": "",  # "" = Ultron voice', '"voice": "ko-KR-InJoonNeural",'),
+    ('s["voice"] == "en-GB-RyanNeural"', 's["voice"] == "en-GB-RyanNeural"'),
+    ('s["voice"] = ""', 's["voice"] = "ko-KR-InJoonNeural"'),
+    ('"Yes, sir?"', '"\ub124, \ub9d0\uc500\ud558\uc138\uc694."'),
+    ("ruko|bas|chup)", "ruko|bas|chup|\uadf8\ub9cc|\uba48\ucdb0|\uc870\uc6a9\ud788|\ucde8\uc18c)"),
+    ("thank you|thanks for watching|you|bye|",
+     "thank you|thanks for watching|you|bye|\uac10\uc0ac\ud569\ub2c8\ub2e4|\uc2dc\uccad\ud574 \uc8fc\uc154\uc11c \uac10\uc0ac\ud569\ub2c8\ub2e4|"),
+    ('_STT_HINTS = "Ultron, bug bounty, recon, scope, findings, Telegram, Gmail, calendar, reminder, YouTube, Chrome."',
+     '_STT_HINTS = "\uc6b8\ud2b8\ub860, \uce98\ub9b0\ub354, \ub9ac\ub9c8\uc778\ub354, \uc720\ud29c\ube0c, \ud06c\ub86c, \ud154\ub808\uadf8\ub7a8, \uc9c0\uba54\uc77c."'),
+]
+for old, new in ko_pairs:
+    if old not in text and new in text:
+        continue
+    assert old in text, "ko anchor not found: " + old
+    text = text.replace(old, new)
+
+# HUD frontend + server voice Korean (silent_sdk patch v10)
+root = Path(sys.argv[1])
+hud_path = root / "frontend" / "src" / "pages" / "UltronPage.tsx"
+hud = hud_path.read_text(encoding="utf-8").replace("\r\n", "\n")
+hud_pairs = [
+    ("lang: 'en-IN' | 'en-GB' | 'en-US' | 'hi-IN' | 'pt-BR';",
+     "lang: 'ko-KR' | 'en-IN' | 'en-GB' | 'en-US' | 'hi-IN' | 'pt-BR';"),
+    ("lang: 'en-IN',", "lang: 'ko-KR',"),
+    ("if (saved.ultron !== 2) Object.assign(saved, { ultron: 2, engine: 'ultron', accent: 'ultron' });",
+     "if (saved.ultron !== 2) Object.assign(saved, { ultron: 2, engine: 'ultron', accent: 'ultron' });\n"
+     "    if (saved.ultron !== 4) Object.assign(saved, { ultron: 4, lang: 'ko-KR', engine: 'ultron' });"),
+    ("if (saved.ultron !== 3) Object.assign(saved, { ultron: 3, lang: 'ko-KR' });",
+     "if (saved.ultron !== 4) Object.assign(saved, { ultron: 4, lang: 'ko-KR', engine: 'ultron' });"),
+    ("s.lang === 'pt-BR'",
+     "s.lang === 'ko-KR'\n"
+     "      ? 'Always reply in Korean, whatever language the request is in. Keep English tech words in Latin letters.'\n"
+     "      : s.lang === 'pt-BR'"),
+    ("${s.lang === 'hi-IN' ? language :",
+     "${s.lang === 'hi-IN' || s.lang === 'ko-KR' ? language :"),
+    ("ultra on|\uc6b8\ud2b8\ub860|\uc6b8\ud2b8\ub7f0|\uc6b8\ud2b8\ub871)/i;",
+     "ultra on|\uc6b8\ud2b8\ub860|\uc6b8\ud2b8\ub7f0|\uc6b8\ud2b8\ub871|\uc6d4\ud2b8\ub860|\uc6b8\ud2b8\ub86c)/i;"),
+    (r"const WAKE = /\b(ultron|ultrons|ultran|altron|alltron|all tron|ul tron|ultra on)\b/i;",
+     "const WAKE = /(ultron|ultrons|ultran|altron|alltron|all tron|ul tron|ultra on|"
+     "\uc6b8\ud2b8\ub860|\uc6b8\ud2b8\ub7f0|\uc6b8\ud2b8\ub871|\uc6d4\ud2b8\ub860|\uc6b8\ud2b8\ub86c)/i;"),
+    ("(stop|wait|hold on|enough|shut up|quiet|ruko|bas|chup|"
+     "\uadf8\ub9cc|\uba48\ucdb0|\uc870\uc6a9\ud788|\ucde8\uc18c)(\ud574\uc918|\ud574|\uc918)?\\b",
+     "(stop|wait|hold on|enough|shut up|quiet|ruko|bas|chup|"
+     "\uadf8\ub9cc|\uba48\ucdb0|\uc870\uc6a9\ud788|\ucde8\uc18c)(\ud574\uc918|\ud574|\uc918)?(?![a-z])"),
+    ("(stop|wait|hold on|enough|shut up|quiet|ruko|bas|chup)\\b",
+     "(stop|wait|hold on|enough|shut up|quiet|ruko|bas|chup|"
+     "\uadf8\ub9cc|\uba48\ucdb0|\uc870\uc6a9\ud788|\ucde8\uc18c)(\ud574\uc918|\ud574|\uc918)?(?![a-z])"),
+    ("|| 'Yes?'", "|| '\\ub124?'"),
+    ('<option value="en-IN">English (India)</option>',
+     '<option value="ko-KR">\ud55c\uad6d\uc5b4</option>\n'
+     '                <option value="en-IN">English (India)</option>'),
+    ("const hindi = /[\\u0900-\\u097f]/.test(text);",
+     "const hindi = /[\\u0900-\\u097f]/.test(text);\n"
+     "        const korean = /[\\uac00-\\ud7a3]/.test(text);"),
+    ("speakNative(text, hindi ? 'hi-IN' : s.lang)",
+     "speakNative(text, hindi ? 'hi-IN' : korean ? 'ko-KR' : s.lang)"),
+    ("const v = hindi ? speechSynthesis.getVoices().find((x) => x.lang === 'hi-IN') : pickBrowserVoice(s.browserVoice);",
+     "const v = hindi ? speechSynthesis.getVoices().find((x) => x.lang === 'hi-IN') "
+     ": korean ? speechSynthesis.getVoices().find((x) => x.lang.startsWith('ko')) "
+     ": pickBrowserVoice(s.browserVoice);"),
+    ("if (hindi) u.lang = 'hi-IN';",
+     "if (hindi) u.lang = 'hi-IN';\n        if (korean) u.lang = 'ko-KR';"),
+]
+for old, new in hud_pairs:
+    if new in hud:
+        continue
+    assert old in hud, "hud anchor not found: " + old[:60]
+    hud = hud.replace(old, new)
+hud_path.write_text(hud, encoding="utf-8", newline="")
+voice_path = root / "src" / "ultron" / "ultron_voice.py"
+voice = voice_path.read_text(encoding="utf-8").replace("\r\n", "\n")
+voice = voice.replace('"en-US-ChristopherNeural"', '"ko-KR-InJoonNeural"')
+voice_path.write_text(voice, encoding="utf-8", newline="")
+vid_path = root / "src" / "ultron" / "voice_id.py"
+vid = vid_path.read_text(encoding="utf-8").replace("\r\n", "\n")
+vid_pairs = [
+    ('"Ultron, what\'s the weather like today?"',
+     '"\uc6b8\ud2b8\ub860, \uc624\ub298 \ub0a0\uc528 \uc5b4\ub54c?"'),
+    ('"Ultron, open my email and read the latest message."',
+     '"\uc6b8\ud2b8\ub860, \uc774\uba54\uc77c \uc5f4\uace0 \ucd5c\uc2e0 \uba54\uc77c \uc77d\uc5b4\uc918."'),
+    ('"Ultron, set a timer for ten minutes and remind me to stretch."',
+     '"\uc6b8\ud2b8\ub860, \uc2ed \ubd84 \ud0c0\uc774\uba38 \ub9de\ucd94\uace0 \uc2a4\ud2b8\ub808\uce6d\ud558\ub77c\uace0 \uc54c\ub824\uc918."'),
+]
+for old, new in vid_pairs:
+    if new in vid:
+        continue
+    assert old in vid, "voice_id anchor not found: " + old[:40]
+    vid = vid.replace(old, new)
+vid_path.write_text(vid, encoding="utf-8", newline="")
+
 path.write_text(text, encoding="utf-8", newline="")
 print("patched")
 '@
@@ -205,6 +330,11 @@ if ($LASTEXITCODE -ne 0) {
 } elseif ($patchResult -contains 'patched') {
     Write-LogConsole $module 'GPU speech recognition patch applied to ultron_desktop.py (restart the Ultron app to apply)'
     $changed = $true
+}
+# 한국어 다국어 모델(tiny·base)을 셋업 단계에서 확보한다. 캐시에 있으면 빠르다.
+& $venvPython -c "from huggingface_hub import snapshot_download; [snapshot_download('Systran/faster-whisper-' + m) for m in ('tiny', 'base')]"
+if ($LASTEXITCODE -ne 0) {
+    Write-LogConsole $module 'Whisper model download failed; the app will retry on first start'
 }
 
 # 4. 두뇌 연결 설정 보장: provider·주소·모델은 고정값으로 맞추고, API 키는 기존 값을
