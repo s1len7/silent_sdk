@@ -45,9 +45,6 @@ silent_sdk 개선 작업 목록입니다. 끝나면 항목을 지웁니다.
 - 에이전트간 정보 공유 방법 설계
   - 예. 각 에이전트들이 가진 커넥터들 비교 -> 공통 커넥터 발견 -> 커넥터로 소통창구로 사용
 
-- [ ] open-agent-relay 이름 변경: agent-bridge
-
-
 - [x] desktop Omniroute 셋업기능 추가 (setup-omniroute.ps1, 전체 셋업 마지막 단계 활성화)
 - [x] desktop openultron 셋업기능 추가 (setup-openultron.ps1)
 - [ ] tools/open-agent-relay 이름 변경: tools/agent-bridge

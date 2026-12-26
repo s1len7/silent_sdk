@@ -917,7 +917,7 @@ irm https://reasonmachines.com/network/install.ps1 | iex
 
 - 전체 셋업에서 비활성화됨. FreeLLMAPI는 NAS에서 운영함
 
-- Setup: [scripts/setup-freellm-api.ps1](scripts/setup-freellm-api.ps1) (FreeLLM API Docker Compose 설치, `devices/desktop/docker/freellmapi`에 저장)
+- Setup: 삭제된 `setup-freellm-api.ps1` (FreeLLM API Docker Compose 설치, `devices/desktop/docker/freellmapi`에 저장)
   - Docker Desktop이 없으면 건너뜀 (setup-docker 먼저 실행)
   - 저장소를 clone/update하고 `.env`에 `ENCRYPTION_KEY`를 생성 (값은 출력하지 않음)
   - `docker compose up -d`로 컨테이너 실행 후 `http://localhost:3001/api/ping` 준비 대기

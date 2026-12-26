@@ -55,7 +55,7 @@ flowchart TB
 ### 2.2 Discord (`tools/open-agent-relay/discord/`)
 
 - 외부 패키지 없이 Python 3 표준 라이브러리만으로 Gateway 웹소켓과 REST를 구현한다.
-- 한 프로세스가 토큰이 있는 모든 프로필(`relay`, `cline`, `junie`, `kilo`, `hermes`, `freebuff`, `devin`, `duckchat`, `antigravity`, `gemini`, `claude`, `opencode`, `codex`, `kiro`, `grok`, `pickle` 16종)을 스레드별로 처리한다.
+- 한 프로세스가 토큰이 있는 모든 프로필(`relay`, `cline`, `junie`, `kilo`, `hermes`, `freebuff`, `devin`, `duckchat`, `antigravity`, `gemini`, `claude`, `opencode`, `codex`, `kiro`, `grok`, `pickle`, `muse`, `reason` 18종)을 스레드별로 처리한다.
 - 기본 방식(멘션·답글·DM)에서는 `MESSAGE_CONTENT` 특권 인텐트가 필요 없으며, `allowed_user_ids`·`allowed_guild_ids`·`allowed_bot_ids`가 비어 있으면 아무에게도 응답하지 않는다.
 - `Pickle`은 로컬 백엔드가 없는 슬롯으로, `DISCORD_PICKLE_TOKEN`을 Vault에 저장하고 REST 폴링으로 연동한다.
 - 설정·초대·실행 절차: [tools/open-agent-relay/discord/README.md](../../tools/open-agent-relay/discord/README.md)
@@ -194,7 +194,7 @@ desktop 설치 모듈이 있는 에이전트 전체와 Discord 봇 연결 상태
 | `pickle` | `devices/desktop/scripts/setup-pickle.ps1` | 슬롯만 있음 | 로컬 백엔드 없음 |
 | `vaaya` | `devices/desktop/scripts/setup-vaaya-cli.ps1` | 건너뜀 | FreeLLMAPI 모델 공급자로 사용 |
 
-- Discord 브리지 프로필은 `relay`, `cline`, `junie`, `kilo`, `hermes`, `freebuff`, `devin`, `duckchat`, `antigravity`, `gemini`, `claude`, `opencode`, `codex`, `kiro`, `grok`, `pickle`, `aside`, `muse` 18종이다.
+- Discord 브리지 프로필은 `relay`, `cline`, `junie`, `kilo`, `hermes`, `freebuff`, `devin`, `duckchat`, `antigravity`, `gemini`, `claude`, `opencode`, `codex`, `kiro`, `grok`, `pickle`, `muse`, `reason` 18종이다.
 - 봇 추가 자동화는 `tools/open-agent-relay/discord/add-bot.ps1`과 `add_bot.py`, 토큰 저장은 `tools/bw-session/set-secret-from-clipboard.ps1`을 쓴다.
 - 봇끼리 멘션하면 답한다. 허용 목록 `allowed_bot_ids`에 등록된 봇만 해당하며, 연쇄는 6회까지다.
 - 맥락 참여 `contextual_participation`은 기본 꺼짐이며, 최근 메시지 수 `contextual_recent_messages`는 숫자 또는 `"all"`을 받는다.
