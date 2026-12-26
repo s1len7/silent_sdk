@@ -1,4 +1,5 @@
 {
+  "$schema": "https://app.kilo.ai/config.json",
   "default_agent": "code",
   "model": "kilo-auto/free",
   "small_model": "kilo-auto/free",
