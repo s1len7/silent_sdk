@@ -59,6 +59,7 @@
 | [oss-review](skills/oss-review/SKILL.md) | 오픈소스를 새로 고르거나, 이미 쓰는 것을 설치·업데이트·제거하기 전 | 자체 작성 |
 | [ps-setup-module](skills/ps-setup-module/SKILL.md) | Windows setup 모듈(`setup-<기능>.ps1`)을 새로 만들거나 고칠 때 | 자체 작성 |
 | [test-method](skills/test-method/SKILL.md) | 시험·진단·원인 찾기를 할 때 | 자체 작성 |
+| [control-pickle-ui](skills/control-pickle-ui/SKILL.md) | 피클 Windows 앱을 pickle-ui MCP로 읽고 메시지를 보낼 때 | 자체 작성 |
 | [windows-headless](skills/windows-headless/SKILL.md) | 장비 작업을 사용자 화면·키보드 포커스를 방해하지 않고 창 없이 실행할 때 | 자체 작성 |
 
 `skill-creator`는 이름이 같은 스킬이 둘 있다. Claude Code는 전역 플러그인 원본(`example-skills:skill-creator`)을 참조하고, 나머지 에이전트는 이 저장소 공유본을 참조한다. 전역 `~/.agents/skills/skill-creator/` 원본은 공유본보다 우선하지 않는다.

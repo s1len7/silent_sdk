@@ -15,9 +15,11 @@ flowchart LR
 | --- | --- |
 | [agent-auto-resume](agent-auto-resume/README.md) | 무료 한도 초기화·예약 시각에 맞춰 대기 중인 에이전트 작업을 깨워 재개 |
 | [claude-switch](claude-switch/README.md) | `~/.claude` 설정은 공유하고 환경변수만 `FreeLLMAPI` ↔ `Codyssey`로 전환 |
+| [fluent-korean](fluent-korean/README.md) | 에이전트별 전역 지침 파일에 완전한 한국어 문장 지침 블록을 넣고 빼는 도구 |
 | [happy](happy/README.md) | Happy CLI 데몬을 백그라운드로 실행 |
 | [headless-agent](headless-agent/README.md) | Junie, Cline 등을 콘솔 창 없이 예약 작업으로 등록 |
 | [open-agent-relay](open-agent-relay/README.md) | 여러 CLI 에이전트를 OpenAI 호환 HTTP로 묶는 중계기 |
+| [telegram-bridge](telegram-bridge/README.md) | 메시지를 받아 처리 명령에 넘기고 그 출력을 답장으로 보내는 범용 텔레그램 봇 |
 
 ## 2. Slack 브리지
 
