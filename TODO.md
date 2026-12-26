@@ -15,7 +15,7 @@ silent_sdk 개선 작업 목록입니다. 끝나면 항목을 지웁니다.
 - [ ] 문서 리팩토링1: 루트 및 각 장비별 README.md와 AGENTS.md의 역할을 구체화한다. 기존 README.md에 적힌 내용중 AGENTS.md에 적는것이 더 적합할 경우, 그 내용을 이동시킨다. 그 반대의 경우도 마찬가지다.
 - [ ] 문서 리팩토링2: .agents/rules/*.md 와 docs/architecture/*.md의 역할이 겹치는 면이 있다. docs/와 .agents/ 부터 각 하위구조별 역할 재정의와 재배분해야한다. 배분 후 변경된 링크 반영도 필수다.
 - [ ] 문서 리팩토링3: AGENTS.md에서 최상단에 정의(definition) 섹션 추가. 지금 정의가 여기저기 중구난방으로 적혀있음.
-- [ ] 문서 리팩토링4: TODO.md 문서 최신화. 일부 완료된것들이 비완료로 표시되고 있음
+- [x] 문서 리팩토링4: TODO.md 문서 최신화. 일부 완료된것들이 비완료로 표시되고 있음 (2026-12-27 코드·문서 대조 반영)
 - [ ] 문서 리팩토링5: SKILLS 중 일부 내용이 지침이나 규칙에 가까운게 스킬화된게 있다. 특히 아주 처음부터 생겼던 스킬들(예를들면 `.agents\skills\git-commit-push\SKILL.md`). 이들에게서 절차는 남기고 지침이나 규칙은 옮긴다.
 
 ### 수정방향
@@ -28,7 +28,7 @@ silent_sdk 개선 작업 목록입니다. 끝나면 항목을 지웁니다.
 ## 추가기능
 
 - [x] 로컬 CLI 에이전트에 Context7, Github MCP 설치 기능 추가하기 (setup-context7-mcp.ps1, setup-github-mcp.ps1)
-- [ ] Muse, Pickle 아키텍처 다이어그램 문서화
+- [x] Muse, Pickle 아키텍처 다이어그램 문서화 (`docs/architecture/interface-map.md`, `system-topology.md`, `pickle.md`, `devices/muse/README.md`)
 - [x] desktop Aside 셋업기능 추가 (setup-aside.ps1, Project 등록 포함)
 
 - [x] desktop 안드로이드 마이크 테스트 https://github.com/teamclouday/AndroidMic (Galaxy A25 연결·PC 수신 확인, CABLE Output 레벨 재확인 남음)
@@ -44,7 +44,7 @@ silent_sdk 개선 작업 목록입니다. 끝나면 항목을 지웁니다.
 - [ ] desktop figma 테스트
 - [ ] desktop lovable 테스트
 
-- 에이전트간 정보 공유 방법 설계
+- [x] 에이전트간 정보 공유 방법 설계 (`docs/architecture/agent-profiles.md` 커넥터 매트릭스, `shared-context.md`, `org-chart.md` — 일부 `미확인` 칸 보강 남음)
   - 예. 각 에이전트들이 가진 커넥터들 비교 -> 공통 커넥터 발견 -> 커넥터로 소통창구로 사용
 
 - [ ] tools/open-agent-relay 이름 변경: tools/agent-bridge
