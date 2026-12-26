@@ -1,6 +1,5 @@
 # Samsung Galaxy A25 5G (SM-A256N)
 
-- Tailscale: 설치·로그인 완료, tailnet 이름 `galaxy-a25-5g` (2026-12-26 확인)
 - 제조사: [Samsung](https://www.samsung.com/)
 - 모델명: SM-A256N (Galaxy A25 5G)
 - 지원OS: Android 17
@@ -20,9 +19,6 @@
 | 무게 | 197g |
 | 공식 사양 | https://www.samsung.com/sec/support/model/SM-A256NZYAKOO |
 
-| 항목 | 사양 |
-| --- | --- |
-| CPU 아키텍처 | arm64-v8a |
 
 ## 기능
 
@@ -45,15 +41,21 @@
 
 ### Sunshine 확장 모니터
 
-- desktop Sunshine 서버에 Artemis 클라이언트로 붙어 세로 확장 모니터로 시험 중
+- desktop [Sunshine](../desktop/README.md#sunshine-폰-확장-모니터) 서버에 [Artemis](https://github.com/ClassicOldSong/moonlight-android) 클라이언트로 붙어 세로 확장 모니터로 시험 중
   - 가상 모니터 해상도는 `354x768`, 소리는 폰이 아니라 PC에서만 나게 함
   - 다시 실행 시: 앱 설치와 페어링은 수동
 
 ### Ava Pro 음성 비서 (시험)
 
-- Ava Pro 0.7.8 시험 설치, 호출어는 Hey Jarvis
+- [Ava Pro](https://github.com/knoop7/ava-pro) 0.7.8 시험 설치, 호출어는 Hey Jarvis
   - 블루투스 프록시는 버그로 끈 상태
   - 다시 실행 시: 앱 설치와 권한 설정은 수동
+
+
+### Telegram
+
+- Telegram 앱을 설치하고 로그인해 둡니다.
+- 설치: [Google Play](https://play.google.com/store/apps/details?id=org.telegram.messenger)
 
 ## OpenUltron Android 앱
 
@@ -62,3 +64,13 @@
 - 폰 카메라로 아래 QR을 찍으면 APK 다운로드가 시작됩니다.
 
 ![Ultron APK 다운로드 QR](ultron-apk-qr.png)
+
+### AI Edge Gallery 포크 (젬마 서버)
+
+- 앱: [edge-galery-api](https://github.com/albertosena/edge-galery-api) 포크 APK. Google AI Edge Gallery에 로컬 API 서버를 붙인 버전입니다.
+- 모델: Gemma 4 E2B (시험용). E4B는 속도 확인 후 검토합니다.
+- 서버: 앱에서 Local API Server 켜기. 주소 `http://galaxy-a25-5g:8080/v1`, OpenAI 호환입니다.
+- 실측 (2026-12-27): 따뜻할 때 1.6~6.1초, 식으면 첫 응답 35~51초. 스트리밍 됩니다.
+- 음성인식: 이 기기에서 unavailable. 젬마 대화는 텍스트로 합니다.
+- 도구 호출: 정식 기능 없음. 중간 다리(브릿지)로 형식 시험 통과, 실제 시각 답 확인했습니다.
+- 세팅 방향: 모델 깨워 두기(주기 호출), 답 길이 제한, 스트리밍으로 체감 속도 확보. AI 스피커 수준이 목표입니다.

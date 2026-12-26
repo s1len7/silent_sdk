@@ -32,3 +32,14 @@
   - 영상 스트림은 전면·후면 중 선택한 1개만 송출
   - 영상 방향은 기본값(회전 없음)으로 둠. 이 앱은 센서 방향을 무시하고 수동 회전만 적용하므로 시스템 자동 회전과 연동되지 않음. 방향을 바꾸려면 웹 제어판이나 `rotate=<각도>` 제어로 카메라별 회전값을 설정함
   - 다시 실행 시: 앱 설정과 Frigate 등록은 수동
+
+### Telegram
+
+- Telegram 앱을 설치하고 로그인해 둡니다.
+- 설치: [Google Play](https://play.google.com/store/apps/details?id=org.telegram.messenger)
+
+
+### Tailscale
+
+- Tailscale 앱을 설치하고 로그인해 둡니다. tailnet 이름은 `mi-pad-4`로 둡니다.
+- 설치: [Google Play](https://play.google.com/store/apps/details?id=com.tailscale.ipn)

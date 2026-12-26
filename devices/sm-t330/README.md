@@ -17,6 +17,12 @@
 
 - 전체 Setup 없음 (앱 설치는 수동, Wi-Fi 페어링만 스크립트로 자동화)
 
+### Tailscale
+
+- [Tailscale](https://tailscale.com/) 1.62.0-tcc950c079-ge765ec3ecbe 설치, tailnet 장비명 `samsung-sm-t330`으로 연결 완료 (2026-12-27)
+- 최신판은 Android 8.0 이상이 필요해 Play 스토어에서 설치할 수 없어, Android 5.1을 지원하는 마지막 버전인 1.62.0을 [APKMirror](https://www.apkmirror.com/apk/tailscale-inc/tailscale/tailscale-1-62-0-tcc950c079-ge765ec3ecbe-release/tailscale-1-62-0-tcc950c079-ge765ec3ecbe-2-android-apk-download/)에서 받아 desktop USB adb로 설치
+- 다시 설치할 때: 같은 버전 APK를 받아 `adb install -r`로 설치, 로그인은 기기 화면에서 직접 수행
+
 ### PhoneBox 클라이언트
 
 - Setup: [scripts/setup-phonebox-pairing.ps1](scripts/setup-phonebox-pairing.ps1) (desktop PhoneBox 에이전트에서 Wi-Fi 페어링 코드를 발급해 기기 화면 확인 코드 대조와 승인까지 자동화, `-Serial <adb serial>` 필요)

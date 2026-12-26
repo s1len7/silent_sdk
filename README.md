@@ -29,7 +29,7 @@ silent_sdk/
 │  ├─ <a href="devices/gmk87/README.md">gmk87/</a>                 ZUOYA GMK87 키보드 (VIA 키 매핑·백업, 전체 설치 없음)
 │  ├─ <a href="devices/ds218plus/README.md">ds218plus/</a>             Synology NAS, Container Manager 프로젝트 (전체 설치 없음)
 │  ├─ <a href="devices/imac-27-2019/README.md">imac-27-2019/</a>          Apple iMac 27형 2019, macOS (bash 3.2)
-│  ├─ <a href="devices/sm-t330/README.md">sm-t330/</a>               Galaxy Tab 4 8.0, PhoneBox 클라이언트 (전체 설치 없음)
+│  ├─ <a href="devices/sm-t330/README.md">sm-t330/</a>               Galaxy Tab 4 8.0, PhoneBox·Tailscale 클라이언트 (전체 설치 없음)
 │  ├─ <a href="devices/mi-pad-4/README.md">mi-pad-4/</a>              Xiaomi Mi Pad 4, PhoneBox·Frigate CCTV (전체 설치 없음)
 │  ├─ <a href="devices/sm-a256n/README.md">sm-a256n/</a>              Galaxy A25 5G, PhoneBox·AndroidMic 마이크 (전체 설치 없음)
 │  ├─ <a href="devices/silent-oracle-1/README.md">silent-oracle-1/</a>       Oracle Cloud Always Free VM (Ubuntu 24.04, 서울 리전)
