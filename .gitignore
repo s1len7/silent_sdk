@@ -256,3 +256,7 @@ tools/pickle-remote-bridge/audit.jsonl
 # Agent runtime memory (local only, junctioned from .claude/agent-memory)
 .agents/agent-memory/*
 !.agents/agent-memory/.gitkeep
+
+# cron-watch runtime files (real URLs/IDs and local state)
+tools/cron-watch/config.json
+tools/cron-watch/state.json
