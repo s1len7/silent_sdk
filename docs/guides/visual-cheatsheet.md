@@ -469,7 +469,8 @@ M --> Audit
 <!-- 크기 조절 -->
 <img src="images/파일.svg" width="480" alt="설명">
 
-<!-- 다크 모드: 배경·글자 색만 바꾼 파일을 따로 둔다 -->
+<!-- 테마 대응은 기본적으로 한 파일 안 prefers-color-scheme으로 한다(기본 뼈대 참고).
+     그림 자체가 테마마다 달라야 할 때만 파일을 나눈다 -->
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="images/파일-dark.svg">
   <img src="images/파일.svg" alt="설명">
@@ -480,28 +481,47 @@ M --> Audit
 
 ```xml
 <svg xmlns="http://www.w3.org/2000/svg" width="640" height="760" viewBox="0 0 640 760" font-family="'Segoe UI', 'Malgun Gothic', sans-serif">
+  <style>
+    .line { fill: none; stroke: #0969da; stroke-width: 2; }
+    .arrow { fill: #0969da; }
+    .node { fill: #ffffff; stroke: #d0d7de; stroke-width: 1.5; }
+    .diamond { fill: #ddf4ff; stroke: #0969da; stroke-width: 1.5; }
+    .term { fill: #ffffff; stroke: #0969da; stroke-width: 1.5; }
+    .text { fill: #1f2328; }
+    .muted { fill: #59636e; }
+    .accent { fill: #0969da; }
+    @media (prefers-color-scheme: dark) {
+      .line { stroke: #4493f8; }
+      .arrow { fill: #4493f8; }
+      .node { fill: #151b23; stroke: #3d444d; }
+      .diamond { fill: #0c2d4d; stroke: #4493f8; }
+      .term { fill: #151b23; stroke: #4493f8; }
+      .text { fill: #f0f6fc; }
+      .muted { fill: #9198a1; }
+      .accent { fill: #4493f8; }
+    }
+  </style>
   <defs>
     <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-      <path d="M0,0 L10,5 L0,10 z" fill="#0969da"/>
+      <path class="arrow" d="M0,0 L10,5 L0,10 z"/>
     </marker>
   </defs>
-  <rect width="640" height="760" fill="#ffffff"/>
   <!-- 도형·선·글자를 여기에 그린다. 화살표 끝에는 marker-end="url(#ah)"를 붙인다 -->
 </svg>
 ```
 
-화살촉은 `<marker>`로 한 번 정의하고, 화살표마다 `marker-end="url(#ah)"`로 재사용한다.
+배경 사각형은 넣지 않는다. 배경은 투명이 기본이라 라이트·다크 어느 테마에서도 문서 배경이 그대로 비친다. 선·글자 색은 도형마다 고정하지 않고 위처럼 CSS 클래스로 빼고, `@media (prefers-color-scheme: dark)`에서 다크 테마 색으로 바꾼다. 화살촉은 `<marker>`로 한 번 정의하고, 화살표마다 `marker-end="url(#ah)"`로 재사용한다.
 
 ### 도형 치트
 
 | 용도 | 코드 | 비고 |
 | --- | --- | --- |
-| 시작·종료 캡슐 | `<rect x="170" y="20" width="180" height="44" rx="22"/>` | `rx`를 높이의 절반으로 |
-| 처리 단계 | `<rect x="150" y="210" width="220" height="46" rx="8"/>` | 모서리만 살짝 둥글게 |
-| 판단 마름모 | `<polygon points="260,90 420,132 260,174 100,132"/>` | 위·오른쪽·아래·왼쪽 꼭짓점 순 |
-| 직각 꺾임 선 | `<path d="M520,132 L520,702 L352,702" fill="none" stroke="#0969da" stroke-width="2"/>` | `M` 시작, `L` 직선. 선은 `fill="none"` 필수 |
-| 가운데 정렬 글자 | `<text x="260" y="43" text-anchor="middle" dominant-baseline="middle">시작</text>` | 가로·세로 모두 중심 기준 |
-| 색·굵기 | `fill` 배경색, `stroke` 테두리색, `stroke-width` 테두리 굵기 | 도형마다 직접 지정 |
+| 시작·종료 캡슐 | `<rect class="term" x="170" y="20" width="180" height="44" rx="22"/>` | `rx`를 높이의 절반으로 |
+| 처리 단계 | `<rect class="node" x="150" y="210" width="220" height="46" rx="8"/>` | 모서리만 살짝 둥글게 |
+| 판단 마름모 | `<polygon class="diamond" points="260,90 420,132 260,174 100,132"/>` | 위·오른쪽·아래·왼쪽 꼭짓점 순 |
+| 직각 꺾임 선 | `<path class="line" d="M520,132 L520,702 L352,702"/>` | `M` 시작, `L` 직선. `fill="none"`은 `.line` 클래스에 들어 있다 |
+| 가운데 정렬 글자 | `<text class="text" x="260" y="43" text-anchor="middle" dominant-baseline="middle">시작</text>` | 가로·세로 모두 중심 기준 |
+| 색·굵기 | `class="line"`·`class="node"` 등 CSS 클래스 | `fill`·`stroke`를 도형마다 고정하지 않고 `<style>`에서 테마별로 지정 |
 
 ### 직각 화살표와 합류 레일
 
@@ -509,11 +529,11 @@ Mermaid는 분기 화살표가 각각 종료로 들어가서 한 줄로 합쳐�
 
 ```xml
 <!-- 합류 레일: 오른쪽 세로선 하나로 모아 종료 오른쪽으로 꺾어 넣는다 -->
-<path d="M520,132 L520,702 L352,702" fill="none" stroke="#0969da" stroke-width="2" marker-end="url(#ah)"/>
+<path class="line" d="M520,132 L520,702 L352,702" marker-end="url(#ah)"/>
 <!-- 아니오 세 갈래: 화살촉 없이 레일에 닿게만 긋는다 -->
-<path d="M420,132 L520,132" fill="none" stroke="#0969da" stroke-width="2"/>
-<path d="M420,332 L520,332" fill="none" stroke="#0969da" stroke-width="2"/>
-<path d="M420,532 L520,532" fill="none" stroke="#0969da" stroke-width="2"/>
+<path class="line" d="M420,132 L520,132"/>
+<path class="line" d="M420,332 L520,332"/>
+<path class="line" d="M420,532 L520,532"/>
 ```
 
 화살촉은 레일 끝에만 붙인다. 본류 화살표는 종료 노드 위로, 레일 화살표는 종료 노드 오른쪽으로 따로 들어가게 하면 겹치지 않는다.

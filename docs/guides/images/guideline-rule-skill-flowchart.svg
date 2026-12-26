@@ -1,59 +1,78 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="640" height="760" viewBox="0 0 640 760" font-family="'Segoe UI', 'Malgun Gothic', sans-serif">
+  <style>
+    .line { fill: none; stroke: #0969da; stroke-width: 2; }
+    .arrow { fill: #0969da; }
+    .node { fill: #ffffff; stroke: #d0d7de; stroke-width: 1.5; }
+    .diamond { fill: #ddf4ff; stroke: #0969da; stroke-width: 1.5; }
+    .term { fill: #ffffff; stroke: #0969da; stroke-width: 1.5; }
+    .text { fill: #1f2328; }
+    .muted { fill: #59636e; }
+    .accent { fill: #0969da; }
+    @media (prefers-color-scheme: dark) {
+      .line { stroke: #4493f8; }
+      .arrow { fill: #4493f8; }
+      .node { fill: #151b23; stroke: #3d444d; }
+      .diamond { fill: #0c2d4d; stroke: #4493f8; }
+      .term { fill: #151b23; stroke: #4493f8; }
+      .text { fill: #f0f6fc; }
+      .muted { fill: #9198a1; }
+      .accent { fill: #4493f8; }
+    }
+  </style>
   <defs>
     <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-      <path d="M0,0 L10,5 L0,10 z" fill="#0969da"/>
+      <path class="arrow" d="M0,0 L10,5 L0,10 z"/>
     </marker>
   </defs>
-  <rect width="640" height="760" fill="#ffffff"/>
 
   <!-- 아니오 합류 레일 -->
-  <path d="M520,132 L520,702 L352,702" fill="none" stroke="#0969da" stroke-width="2" marker-end="url(#ah)"/>
+  <path class="line" d="M520,132 L520,702 L352,702" marker-end="url(#ah)"/>
   <!-- 본류 -->
-  <g fill="none" stroke="#0969da" stroke-width="2">
-    <path d="M260,64 L260,88" marker-end="url(#ah)"/>
-    <path d="M260,176 L260,208" marker-end="url(#ah)"/>
-    <path d="M260,256 L260,288" marker-end="url(#ah)"/>
-    <path d="M260,376 L260,408" marker-end="url(#ah)"/>
-    <path d="M260,456 L260,488" marker-end="url(#ah)"/>
-    <path d="M260,576 L260,608" marker-end="url(#ah)"/>
-    <path d="M260,656 L260,676" marker-end="url(#ah)"/>
-    <path d="M420,132 L520,132"/>
-    <path d="M420,332 L520,332"/>
-    <path d="M420,532 L520,532"/>
+  <g>
+    <path class="line" d="M260,64 L260,88" marker-end="url(#ah)"/>
+    <path class="line" d="M260,176 L260,208" marker-end="url(#ah)"/>
+    <path class="line" d="M260,256 L260,288" marker-end="url(#ah)"/>
+    <path class="line" d="M260,376 L260,408" marker-end="url(#ah)"/>
+    <path class="line" d="M260,456 L260,488" marker-end="url(#ah)"/>
+    <path class="line" d="M260,576 L260,608" marker-end="url(#ah)"/>
+    <path class="line" d="M260,656 L260,676" marker-end="url(#ah)"/>
+    <path class="line" d="M420,132 L520,132"/>
+    <path class="line" d="M420,332 L520,332"/>
+    <path class="line" d="M420,532 L520,532"/>
   </g>
 
-  <g font-size="17" fill="#1f2328" text-anchor="middle">
-    <rect x="170" y="20" width="180" height="44" rx="22" fill="#ffffff" stroke="#0969da" stroke-width="1.5"/>
+  <g class="text" font-size="17" text-anchor="middle">
+    <rect class="term" x="170" y="20" width="180" height="44" rx="22"/>
     <text x="260" y="43" dominant-baseline="middle">시작</text>
 
-    <polygon points="260,90 420,132 260,174 100,132" fill="#ddf4ff" stroke="#0969da" stroke-width="1.5"/>
+    <polygon class="diamond" points="260,90 420,132 260,174 100,132"/>
     <text x="260" y="122" dominant-baseline="middle">지침에 추가가</text>
     <text x="260" y="146" dominant-baseline="middle">필요한가?</text>
-    <rect x="150" y="210" width="220" height="46" rx="8" fill="#ffffff" stroke="#d0d7de" stroke-width="1.5"/>
+    <rect class="node" x="150" y="210" width="220" height="46" rx="8"/>
     <text x="260" y="234" dominant-baseline="middle">지침에 추가</text>
 
-    <polygon points="260,290 420,332 260,374 100,332" fill="#ddf4ff" stroke="#0969da" stroke-width="1.5"/>
+    <polygon class="diamond" points="260,290 420,332 260,374 100,332"/>
     <text x="260" y="322" dominant-baseline="middle">규칙에 추가가</text>
     <text x="260" y="346" dominant-baseline="middle">필요한가?</text>
-    <rect x="150" y="410" width="220" height="46" rx="8" fill="#ffffff" stroke="#d0d7de" stroke-width="1.5"/>
+    <rect class="node" x="150" y="410" width="220" height="46" rx="8"/>
     <text x="260" y="434" dominant-baseline="middle">규칙에 추가</text>
 
-    <polygon points="260,490 420,532 260,574 100,532" fill="#ddf4ff" stroke="#0969da" stroke-width="1.5"/>
+    <polygon class="diamond" points="260,490 420,532 260,574 100,532"/>
     <text x="260" y="522" dominant-baseline="middle">스킬에 추가가</text>
     <text x="260" y="546" dominant-baseline="middle">필요한가?</text>
-    <rect x="150" y="610" width="220" height="46" rx="8" fill="#ffffff" stroke="#d0d7de" stroke-width="1.5"/>
+    <rect class="node" x="150" y="610" width="220" height="46" rx="8"/>
     <text x="260" y="634" dominant-baseline="middle">스킬에 추가</text>
 
-    <rect x="170" y="680" width="180" height="44" rx="22" fill="#ffffff" stroke="#0969da" stroke-width="1.5"/>
+    <rect class="term" x="170" y="680" width="180" height="44" rx="22"/>
     <text x="260" y="703" dominant-baseline="middle">종료</text>
   </g>
 
   <g font-size="14" text-anchor="middle">
-    <text x="282" y="193" fill="#0969da" font-weight="600" dominant-baseline="middle">예</text>
-    <text x="282" y="393" fill="#0969da" font-weight="600" dominant-baseline="middle">예</text>
-    <text x="282" y="593" fill="#0969da" font-weight="600" dominant-baseline="middle">예</text>
-    <text x="470" y="116" fill="#59636e" dominant-baseline="middle">아니오</text>
-    <text x="470" y="316" fill="#59636e" dominant-baseline="middle">아니오</text>
-    <text x="470" y="516" fill="#59636e" dominant-baseline="middle">아니오</text>
+    <text class="accent" x="282" y="193" font-weight="600" dominant-baseline="middle">예</text>
+    <text class="accent" x="282" y="393" font-weight="600" dominant-baseline="middle">예</text>
+    <text class="accent" x="282" y="593" font-weight="600" dominant-baseline="middle">예</text>
+    <text class="muted" x="470" y="116" dominant-baseline="middle">아니오</text>
+    <text class="muted" x="470" y="316" dominant-baseline="middle">아니오</text>
+    <text class="muted" x="470" y="516" dominant-baseline="middle">아니오</text>
   </g>
 </svg>
