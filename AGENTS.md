@@ -99,9 +99,9 @@
 - 구현·수정·설정 작업은 최소 문서화(무엇을·어디에·명령·순서·검증 결과)를 기본 포함할 것.
 - 실수·장애 수정 후에는 **① 원칙 1줄 + ② 자동 차단(`pre-commit`·CI·테스트·스킬)** 중 최소 1개를 추가할 것. 재발 방지 불가 시 한계 사유와 환각 여부를 근거와 함께 보고할 것.
 - 긴 작업에는 짧은 타임아웃을 걸고, 중단 시 프로세스 트리 종료 후 잔여 0개·잠금 해제까지 두 번 확인할 것. 간격·시각은 딱 떨어지는 값(5분, 15분 등)을 쓸 것.
-- 공개 저장소·로그에 비밀값·개인정보를 절대 넣지 말고, 비밀값은 `.env` 또는 Bitwarden(`Get-SilentSecret.ps1`)으로만 주입할 것.
+- 공개 저장소·로그에 비밀값·개인정보를 절대 넣지 말고, 비밀값은 `.env` 또는 Bitwarden(`Get-SilentSecret.ps1`)으로만 주입할 것. 비밀값·토큰이 필요하면 사용자에게 잠금 해제·입력을 요청하기 전에 기존 자동화 로더(`tools/bw-session` DPAPI 세션, `Get-SilentSecret.ps1`)가 닿는지 먼저 확인하고, 위임 지시에는 확인한 자동화 경로를 포함할 것. 자동화가 있는데 수동 입력을 시키지 말 것.
 - 버전은 `CalVer`, 커밋 작성자는 `silent` noreply 주소(AI 공동 작성자 줄 금지). 외부 자산 라이선스를 확인하고 공식·활발한 OSS를 우선할 것.
-- **언제 열 것**: 국내 법령·규제 검토 시 [.agents/rules/legal-reference.md](.agents/rules/legal-reference.md), 검증·진단·보안·비밀값·OSS 점검 전에 [.agents/rules/verification-and-security.md](.agents/rules/verification-and-security.md), 테스트 설계 시 [test-method 스킬](.agents/skills/test-method/SKILL.md), 오픈소스 검토 시 [oss-review 스킬](.agents/skills/oss-review/SKILL.md)을 열 것.
+- **언제 열 것**: 국내 법령·규제 검토 시 [.agents/rules/legal-reference.md](.agents/rules/legal-reference.md), 검증·진단·보안·비밀값 사용·OSS 점검 전에 [.agents/rules/verification-and-security.md](.agents/rules/verification-and-security.md), 테스트 설계 시 [test-method 스킬](.agents/skills/test-method/SKILL.md), 오픈소스 검토 시 [oss-review 스킬](.agents/skills/oss-review/SKILL.md)을 열 것.
 
 ## 5. 장비 작업·AI 모델
 
