@@ -1,4 +1,5 @@
-# silent_sdk generic-windows setup (for borrowed PCs: per-user install, no admin needed)
+# silent_sdk generic-windows setup (for borrowed PCs: per-user install; admin steps
+# elevate once for an admin account and skip automatically for a standard account)
 #   irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/generic-windows/setup.ps1 | iex
 # Profiles by install time: lite (default, Zed editor), standard (adds
 # Tailscale, RaiDrive, Korean language and VS Code), complete (adds
@@ -6,7 +7,9 @@
 #   & ([scriptblock]::Create((irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/generic-windows/setup.ps1))) -Profile standard
 #   & ([scriptblock]::Create((irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/generic-windows/setup.ps1))) -Profile complete
 # ASCII-only so it works both via `irm | iex` and `-File` on Windows PowerShell 5.1.
-# Steps adapt to the available rights (admin-only features skip without them); run it as the user who will use the tools.
+# Steps adapt to the account rights: an admin account gets one UAC prompt for all
+# admin steps together, a standard account skips them without a prompt (auto
+# -NoElevate). Run it as the user who will use the tools.
 # Cleanup: .\setup.ps1 -Cleanup [-DryRun] [-Force]
 
 [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidAssignmentToAutomaticVariable', 'Profile', Justification = 'Profile is the documented lite/standard/complete switch name')]
@@ -17,10 +20,61 @@ param(
     [switch]$DryRun,
     [switch]$Force,
     [switch]$CreateAgentAccount,
-    [switch]$OpenExternalPort
+    [switch]$OpenExternalPort,
+    # Internal: run only the admin steps (the elevated bundle) and write the
+    # per-step results as JSON to -AdminResultFile for the parent setup.
+    [switch]$AdminStepsOnly,
+    [string]$AdminResultFile
 )
 
 $ErrorActionPreference = 'Stop'
+
+# The steps that need admin rights, in setup order. They run together in one
+# elevated window so an admin account sees a single UAC prompt, while the rest
+# of the setup stays unelevated and per-user.
+function Invoke-AdminStepBundle([string]$ScriptsDir, [string]$SetupProfile, [bool]$CreateAgent) {
+    $d = $ScriptsDir
+    $createAgentAccount = $CreateAgent
+    $adminResults = @()
+    $adminResults += Invoke-Step 'rdp'      { & "$d\setup-rdp.ps1" }
+    $adminResults += Invoke-Step 'openssh' { & "$d\setup-openssh-server.ps1" -CreateAgentAccount:$createAgentAccount }
+    if ($SetupProfile -eq 'lite') {
+        $adminResults += Invoke-Step 'tailscale' {
+            Write-Host 'Tailscale skipped: lite profile (run with -Profile standard or complete to install)'
+            $global:SetupStepSkipped = $true
+        }
+        $adminResults += Invoke-Step 'raidrive' {
+            Write-Host 'RaiDrive skipped: lite profile (run with -Profile standard or complete to install)'
+            $global:SetupStepSkipped = $true
+        }
+    } else {
+        $adminResults += Invoke-Step 'tailscale' { & "$d\setup-tailscale.ps1" }
+        $adminResults += Invoke-Step 'raidrive' { & "$d\setup-raidrive.ps1" }
+    }
+    $adminResults += Invoke-Step 'time-sync' { & "$d\setup-time-sync.ps1" }
+    $adminResults += Invoke-Step 'power'    { & "$d\setup-power.ps1" }
+    if ($SetupProfile -eq 'lite') {
+        $adminResults += Invoke-Step 'korean-language' {
+            Write-Host 'Korean language skipped: lite profile (run with -Profile standard or complete to install)'
+            $global:SetupStepSkipped = $true
+        }
+    } else {
+        $adminResults += Invoke-Step 'korean-language' { & "$d\setup-korean-language.ps1" }
+    }
+    $adminResults
+}
+
+# Result rows for admin steps that never ran (standard account, declined UAC,
+# or a broken elevated run), in the same shape Invoke-Step returns.
+function Get-AdminStepResult([string]$SetupProfile, [string]$Result, [string]$Reason) {
+    foreach ($step in 'rdp', 'openssh', 'tailscale', 'raidrive', 'time-sync', 'power', 'korean-language') {
+        $rowReason = $Reason
+        if ($SetupProfile -eq 'lite' -and $step -in @('tailscale', 'raidrive', 'korean-language')) {
+            $rowReason = 'lite profile'
+        }
+        [pscustomobject]@{ Step = $step; Result = $Result; Time = '00:00'; Error = $rowReason }
+    }
+}
 
 # Disable console QuickEdit: clicking/selecting text in the console pauses it,
 # and any process writing output (curl progress bar, installers) then blocks
@@ -41,6 +95,24 @@ $repo = 'https://github.com/s1len7/silent_sdk'
 $dir  = "$HOME\silent_sdk"
 
 Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force
+
+if ($AdminStepsOnly) {
+    $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
+    # The result file sits in the parent setup log folder; keep this window's
+    # output and the installer logs beside it, since the parent transcript
+    # cannot see inside the elevated window.
+    if ($AdminResultFile) {
+        $env:SILENT_SDK_LOG_DIR = Split-Path -Parent $AdminResultFile
+        Start-Transcript -Path (Join-Path $env:SILENT_SDK_LOG_DIR 'admin-steps.log') | Out-Null
+    }
+    . "$repoRoot\tools\silent-log\silent-log.ps1"
+    $adminResults = @(Invoke-AdminStepBundle -ScriptsDir "$repoRoot\devices\generic-windows\scripts" -SetupProfile $Profile -CreateAgent ([bool]$CreateAgentAccount))
+    if ($AdminResultFile) {
+        ConvertTo-Json -InputObject $adminResults | Set-Content -LiteralPath $AdminResultFile -Encoding UTF8
+        Stop-Transcript | Out-Null
+    }
+    exit 0
+}
 
 if ($Cleanup) {
     Write-Host "Cleanup mode: removing silent_sdk repository and related personal info" -ForegroundColor Yellow
@@ -297,35 +369,61 @@ $d = "$dir\devices\generic-windows\scripts"
 $results = @()
 $createAgentAccount = $CreateAgentAccount
 $openExternalPort = $OpenExternalPort
-$results += Invoke-Step 'rdp'      { & "$d\setup-rdp.ps1" }
-$results += Invoke-Step 'openssh' { & "$d\setup-openssh-server.ps1" -CreateAgentAccount:$createAgentAccount }
+# Admin steps: one decision for the whole bundle. An elevated session runs
+# them here, an admin account elevates once (one UAC prompt), and a standard
+# account skips them without a prompt (auto -NoElevate).
+$canElevate = $sdkAdminAccount
+if (-not $canElevate -and -not $sdkAdminSession) {
+    try {
+        $canElevate = [bool](Get-LocalGroupMember -SID 'S-1-5-32-544' -ErrorAction Stop |
+            Where-Object { $_.Name -eq $sdkIdentity.Name })
+    } catch { Write-Warning "Could not list Administrators group: $($_.Exception.Message)" }
+}
+if ($sdkAdminSession) {
+    Write-Host 'Admin session: running the admin steps in this window'
+    $results += Invoke-AdminStepBundle -ScriptsDir $d -SetupProfile $Profile -CreateAgent ([bool]$createAgentAccount)
+} elseif ($canElevate -and -not (Select-String -LiteralPath "$dir\devices\generic-windows\setup.ps1" -Pattern 'AdminStepsOnly' -Quiet)) {
+    # An older clone kept after a failed pull has no bundle entry point; run
+    # the steps here so each module elevates on its own, as before.
+    Write-Warning 'The cloned setup.ps1 predates the admin bundle; running the admin steps in this window'
+    $results += Invoke-AdminStepBundle -ScriptsDir $d -SetupProfile $Profile -CreateAgent ([bool]$createAgentAccount)
+} elseif ($canElevate) {
+    Write-Host 'Admin account: elevating once for the admin steps (one UAC prompt)'
+    $adminResultFile = Join-Path $logDir 'admin-steps-result.json'
+    Remove-Item -LiteralPath $adminResultFile -Force -ErrorAction SilentlyContinue
+    $adminArgs = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File',
+        "`"$dir\devices\generic-windows\setup.ps1`"", '-AdminStepsOnly',
+        '-Profile', $Profile, '-AdminResultFile', "`"$adminResultFile`"")
+    if ($createAgentAccount) { $adminArgs += '-CreateAgentAccount' }
+    $powershellExe = "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe"
+    $adminProc = $null
+    try {
+        $adminProc = Start-Process $powershellExe -Verb RunAs -Wait -PassThru -ArgumentList $adminArgs
+    } catch {
+        Write-Host "Elevation declined or failed: $($_.Exception.Message). Skipping the admin steps."
+        $results += Get-AdminStepResult -SetupProfile $Profile -Result 'SKIP' -Reason 'elevation declined'
+    }
+    if ($adminProc) {
+        try {
+            if (-not (Test-Path -LiteralPath $adminResultFile)) {
+                throw "no result file (exit code $($adminProc.ExitCode))"
+            }
+            # ConvertFrom-Json returns the array as one object; += appends its rows
+            $adminRows = Get-Content -LiteralPath $adminResultFile -Raw | ConvertFrom-Json
+            if (@($adminRows).Count -ne 7) {
+                throw "expected 7 result rows, got $(@($adminRows).Count) (exit code $($adminProc.ExitCode))"
+            }
+            $results += $adminRows
+        } catch {
+            Write-Host "Elevated admin steps failed: $($_.Exception.Message)" -ForegroundColor Red
+            $results += Get-AdminStepResult -SetupProfile $Profile -Result 'FAIL' -Reason "elevated admin steps failed: $($_.Exception.Message)"
+        }
+    }
+} else {
+    Write-Host 'Standard account: skipping the admin steps without a prompt (auto -NoElevate)'
+    $results += Get-AdminStepResult -SetupProfile $Profile -Result 'SKIP' -Reason 'no admin rights'
+}
 $results += Invoke-Step 'upnp-ssh' { & "$d\setup-upnp-ssh.ps1" -OpenExternalPort:$openExternalPort }
-if ($Profile -eq 'lite') {
-    $results += Invoke-Step 'tailscale' {
-        Write-Host 'Tailscale skipped: lite profile (run with -Profile standard or complete to install)'
-        $global:SetupStepSkipped = $true
-    }
-} else {
-    $results += Invoke-Step 'tailscale' { & "$d\setup-tailscale.ps1" }
-}
-if ($Profile -eq 'lite') {
-    $results += Invoke-Step 'raidrive' {
-        Write-Host 'RaiDrive skipped: lite profile (run with -Profile standard or complete to install)'
-        $global:SetupStepSkipped = $true
-    }
-} else {
-    $results += Invoke-Step 'raidrive' { & "$d\setup-raidrive.ps1" }
-}
-$results += Invoke-Step 'time-sync' { & "$d\setup-time-sync.ps1" }
-$results += Invoke-Step 'power'    { & "$d\setup-power.ps1" }
-if ($Profile -eq 'lite') {
-    $results += Invoke-Step 'korean-language' {
-        Write-Host 'Korean language skipped: lite profile (run with -Profile standard or complete to install)'
-        $global:SetupStepSkipped = $true
-    }
-} else {
-    $results += Invoke-Step 'korean-language' { & "$d\setup-korean-language.ps1" }
-}
 $results += Invoke-Step 'desktop-icons' { & "$d\setup-desktop-icons.ps1" }
 $results += Invoke-Step 'explorer-startup' { & "$d\setup-explorer-startup.ps1" }
 $results += Invoke-Step 'hidden-files' { & "$d\setup-show-hidden-files.ps1" }
