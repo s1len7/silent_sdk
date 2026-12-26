@@ -1,0 +1,16 @@
+# Muse private memory backup (never commit)
+docs/
+dreams/
+memory/
+private-backup/
+workspace/
+
+MEMORY.md
+USER.md
+
+#
+HEARTBEAT.md
+IDENTITY.md
+PROACTIVE_PREFERENCES.md
+SOUL.md
+TOOLS.md
