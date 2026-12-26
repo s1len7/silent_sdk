@@ -3,6 +3,12 @@
 > `silent_sdk` 문서를 작성할 때 복사해 바로 쓸 수 있는 **GitHub 네이티브 렌더링** 시각화 치트시트다.
 > PNG 이미지 커밋 대신 텍스트 기반 문법(`plain markdown` · `mermaid`)을 우선 쓰고, 정밀 아키텍처나 외부 툴 산출물이 필요할 때만 `SVG`를 사용한다.
 
+**목차**
+
+- [plain markdown](#plain-markdown)
+- [mermaid](#mermaid)
+- [SVG](#svg)
+
 ## 빠른 선택 표
 
 | 목적 | 추천 섹션 / 문법 | GitHub 실시간 렌더링 |
