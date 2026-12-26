@@ -26,6 +26,8 @@
 ## 비밀 톡방
 
 - 접속: PIN 입력, 단축 주소(`/s/<코드>`), 토큰 링크 중 하나로 인증하면 쿠키가 발급됨
+- 디버그 세션: 셋업 FAIL 시 장비가 일회용 코드를 만들어 `POST /api/session`(로그 토큰 필요)으로 등록하고 `/s/<코드>`로 PIN 없이 들어감. 세션은 24시간 만료, 자기 세션 메시지만 보이며 명령은 보낼 수 없음. 세션 시작과 로그 도착 알림에 세션 번호가 붙음
+- 공개 주소 wrapping: 브라우저에는 `silent-inbox.s1lentium.workers.dev`만 보이게 Cloudflare Worker가 프록시함 ([devices/vm-cloudflare/projects/silent-inbox-proxy](../../../vm-cloudflare/projects/silent-inbox-proxy/README.md))
 - 메시지는 `messages.jsonl`, 첨부는 `uploads/`에 저장됨
 - PIN 오입력은 횟수 제한으로 잠김
 
@@ -60,6 +62,7 @@
 | `pin.txt` | 비밀 톡방 PIN |
 | `code.txt` | 단축 주소 코드 |
 | `log-token.txt` | 로그 수신 쓰기 전용 토큰 (보내는 쪽 스크립트에도 같은 값이 들어 있음) |
+| `sessions.json` | 일회용 디버그 세션 목록 (코드 해시만 저장, 24시간 만료) |
 | `log-private.pem` | 로그 복호화 개인키 (NAS 밖으로 내보내지 않음) |
 | `telegram-notify.env` | 텔레그램 봇 토큰과 채팅 id (형식은 `telegram-notify.env.example`) |
 
