@@ -155,6 +155,8 @@ $results += Invoke-Step 'vscode'       { & "$g\setup-vscode.ps1" }
 $results += Invoke-Step 'vscode-extensions' { & "$g\setup-vscode-extensions.ps1" }
 $results += Invoke-Step 'vscode-settings' { & "$g\setup-vscode-settings.ps1" }
 $results += Invoke-Step 'taskbar-pins' { & "$s\setup-taskbar-pins.ps1" }
+# Ads, lock screen widgets and suggestions off (common optimization module)
+$results += Invoke-Step 'optimization' { & "$g\setup-optimization.ps1" }
 # Cursor after VS Code, so its first-run import can pick up the VS Code settings
 # $results += Invoke-Step 'cursor'       { & "$s\setup-cursor.ps1" }
 # $results += Invoke-Step 'cursor-extensions' { & "$s\setup-cursor-extensions.ps1" }

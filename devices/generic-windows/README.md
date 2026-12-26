@@ -130,6 +130,14 @@ complete (standard + VS Code 확장):
 - Setup: [scripts/setup-kilo-cli.ps1](scripts/setup-kilo-cli.ps1) (Windows 공통 스크립트, desktop·samsung-550xda도 사용. npm `@kilocode/cli` 최신 설치, 앞선 nodejs 단계 필요. 로그인 없이 익명 무료 모델 사용 가능, `~/.config/kilo/kilo.jsonc`에 텔레메트리 끄기를 넣음. 프로필 단계는 아니고 쓰는 장비가 직접 호출)
 - 다시 실행 시: Kilo가 설치돼 있고 텔레메트리가 꺼져 있으면 건너뜀
 
+### wake-on-lan
+- Setup: [scripts/setup-wake-on-lan.ps1](scripts/setup-wake-on-lan.ps1) (Windows 공통 스크립트, samsung-550xda도 사용. 유선·무선 물리 랜카드의 매직 패킷·패턴 깨우기, 종료 상태(S5) 깨우기, 모던 스탠바이 깨우기를 켜고 빠른 시작을 끔. 무선 깨우기는 절전에서만 되고 종료 상태에서는 안 됨. 프로필 단계는 아니고 쓰는 장비가 직접 호출, 관리자 권한 필요)
+- 다시 실행 시: 깨우기 설정이 모두 켜져 있고 빠른 시작이 꺼져 있으면 건너뜀
+
+### optimization
+- Setup: [scripts/setup-optimization.ps1](scripts/setup-optimization.ps1) (Windows 공통 스크립트, desktop·samsung-550xda도 사용. 잠금화면 위젯·팁, 시작·설정 제안과 광고, 자동 설치 제안 앱, 뉴스 피드, 검색창 웹 검색, Copilot, 광고 ID, Game DVR, 투명 효과를 끔. 현재 사용자 설정만 바꾸고 관리자 권한 불필요. 프로필 단계는 아니고 쓰는 장비가 직접 호출)
+- 다시 실행 시: 설정이 모두 적용돼 있으면 건너뜀
+
 
 ## 반납 전 정리 (Cleanup)
 

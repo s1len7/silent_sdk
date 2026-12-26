@@ -255,6 +255,11 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
 - Setup: [scripts/setup-taskbar-pins.ps1](scripts/setup-taskbar-pins.ps1) (기존 고정 유지, 뒤에 Chrome, VS Code, PuTTY, 캡처도구 고정)
   - 다시 실행 시: 정책을 다시 적용함. Home 에디션에서는 정책이 적용되지 않아 건너뜀
 
+### 최적화 (광고·위젯 끄기)
+
+- Setup: [../generic-windows/scripts/setup-optimization.ps1](../generic-windows/scripts/setup-optimization.ps1) (Windows 공통 스크립트, 잠금화면 위젯·팁, 시작·설정 광고와 제안, 자동 설치 제안 앱, 뉴스 피드, 검색창 웹 검색, Copilot, 광고 ID, Game DVR, 투명 효과를 끔)
+  - 다시 실행 시: 설정이 모두 적용돼 있으면 건너뜀
+
 <!--
 ### Cursor
 
