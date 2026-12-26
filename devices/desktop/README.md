@@ -782,7 +782,7 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
 <!--  -->
 ### Reason Network
 
-- Setup: [scripts/setup-reason-network.ps1](scripts/setup-reason-network.ps1) (공식 설치 스크립트 [install.ps1](https://reasonmachines.com/network/install.ps1), [공식 문서](https://docs.reason.bot/docs/network). Reason CLI를 사용자 단위로 설치하고 `reason network`를 실행해 브라우저에서 로그인·네트워크 생성/참여. 설치된 에이전트에 Reason Network MCP를 등록)
+- Setup: [generic-windows/scripts/setup-reason-network.ps1](../generic-windows/scripts/setup-reason-network.ps1) (공식 설치 스크립트 [install.ps1](https://reasonmachines.com/network/install.ps1), [공식 문서](https://docs.reason.bot/docs/network). Reason CLI를 사용자 단위로 설치하고 `reason network`를 실행해 브라우저에서 로그인·네트워크 생성/참여. 설치된 에이전트에 Reason Network MCP를 등록)
 
 ```powershell
 irm https://reasonmachines.com/network/install.ps1 | iex

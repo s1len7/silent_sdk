@@ -142,6 +142,10 @@ complete (standard + VS Code 확장):
 - Setup: [scripts/setup-autologon.ps1](scripts/setup-autologon.ps1) (Windows 공통 스크립트, desktop·samsung-550xda도 사용. Sysinternals Autologon으로 재부팅 후 자동로그인, Microsoft 계정도 됨. 비밀번호는 암호화 저장소에 들어가고 사용자가 직접 입력. 프로필 단계는 아니고 쓰는 장비가 직접 호출)
 - 다시 실행 시: 자동로그인이 이미 켜져 있으면 건너뜀
 
+### reason-network
+- Setup: [scripts/setup-reason-network.ps1](scripts/setup-reason-network.ps1) (Windows 공통 스크립트, desktop·samsung-550xda도 사용. Reason CLI 설치와 네트워크 가입, Kilo·Cline·Devin·OpenClaw에 Reason Network MCP 등록. 첫 실행 때 브라우저 로그인. 프로필 단계는 아니고 쓰는 장비가 직접 호출)
+- 다시 실행 시: 이미 가입돼 있고 MCP가 등록돼 있으면 건너뜀
+
 
 ## 반납 전 정리 (Cleanup)
 

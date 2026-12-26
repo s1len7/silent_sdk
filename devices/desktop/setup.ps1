@@ -217,7 +217,7 @@ $results += Invoke-Step 'playwright-mcp' { & "$s\setup-playwright-mcp.ps1" }
 $results += Invoke-Step 'opencli'      { & "$s\setup-opencli.ps1" }
 $results += Invoke-Step 'agent-browser' { & "$s\setup-agent-browser.ps1" }
 # Reason Network after the agents and their config folders exist
-$results += Invoke-Step 'reason-network' { & "$s\setup-reason-network.ps1" }
+$results += Invoke-Step 'reason-network' { & "$g\setup-reason-network.ps1" }
 $results += Invoke-Step 'fastsh'       { & "$s\setup-fastsh.ps1" }
 $results += Invoke-Step 'graphify'     { & "$s\setup-graphify.ps1" }
 $results += Invoke-Step 'markitdown'   { & "$s\setup-markitdown.ps1" }

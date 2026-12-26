@@ -1,5 +1,6 @@
 # samsung-550xda full setup: generic-windows lite profile, then Tailscale,
-# Node.js + Kilo Code CLI, Wake-on-LAN, optimization and autologon.
+# Node.js + Kilo Code CLI, Wake-on-LAN, optimization, autologon and
+# Reason Network (Kilo joins the team).
 # OpenCode is part of the lite profile, so it is not run again here.
 #   irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/samsung-550xda/setup.ps1 | iex
 # ASCII-only so it works both via `irm | iex` and `-File` on Windows PowerShell 5.1.
@@ -63,4 +64,12 @@ if (-not (Test-Path $autologonSetup)) {
 }
 & $autologonSetup
 
-Write-Host 'samsung-550xda setup done: generic-windows lite + Tailscale + Node.js + Kilo + Wake-on-LAN + optimization + autologon (OpenCode included in lite).'
+# Step 7: Reason Network, so this device's Kilo joins the team.
+# First run opens the browser to sign in and join the network.
+$reasonSetup = "$HOME\silent_sdk\devices\generic-windows\scripts\setup-reason-network.ps1"
+if (-not (Test-Path $reasonSetup)) {
+    throw "setup-reason-network.ps1 not found: $reasonSetup"
+}
+& $reasonSetup
+
+Write-Host 'samsung-550xda setup done: generic-windows lite + Tailscale + Node.js + Kilo + Wake-on-LAN + optimization + autologon + Reason Network (OpenCode included in lite).'

@@ -4,6 +4,7 @@
 # Kilo, Cline CLI, Devin CLI and OpenClaw are added here.
 # Run as admin. Opens the browser to sign in on the first run; later runs only check the agent configs.
 # Docs: https://reasonmachines.com/network
+# Ads: Reason shows no ads, so there are no ads to turn off.
 # Telemetry: the Reason CLI reports daily usage aggregates by default;
 # DO_NOT_TRACK=1 (user environment variable) keeps the aggregates local.
 
@@ -25,14 +26,14 @@ else { function Test-FreshCommandPath([string]$Command) { Write-LogConsole 'setu
 
 $logDir = if ($env:SILENT_SDK_LOG_DIR) { $env:SILENT_SDK_LOG_DIR } else { $env:TEMP }
 New-Item -ItemType Directory -Force $logDir | Out-Null
-. (Join-Path $PSScriptRoot 'lib-agent-detect.ps1')
+. (Join-Path $PSScriptRoot '..\..\desktop\scripts\lib-agent-detect.ps1')
 
 # Reason refuses to run when NO_PROXY (or its lowercase form) is inherited from
 # the environment, so clear it for this process and its children only.
 $env:NO_PROXY = $null
 $env:no_proxy = $null
 
-. (Join-Path $PSScriptRoot 'lib-telemetry.ps1')
+. (Join-Path $PSScriptRoot '..\..\desktop\scripts\lib-telemetry.ps1')
 $telemetryChanged = Set-UserEnvValue 'DO_NOT_TRACK' '1'
 $env:DO_NOT_TRACK = '1'
 
