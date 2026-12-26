@@ -63,6 +63,16 @@ class ControlChatUiTests(unittest.TestCase):
         self.assertNotIn("webview2", pickle_prof)
         self.assertNotIn("send_mode", pickle_prof)
 
+    def test_compact_read_result_bounds_size(self) -> None:
+        raw = {"ok": True, "messages": ["가" * 500 for _ in range(25)]}
+        compacted = SERVER._compact_read_result(raw)
+        self.assertTrue(compacted.get("truncated"))
+        self.assertTrue(all(len(m) <= SERVER.MAX_READ_ROW_CHARS + 3 for m in compacted["messages"]))
+        self.assertLessEqual(
+            len(SERVER.json.dumps(compacted["messages"], ensure_ascii=True)),
+            SERVER.MAX_READ_TOTAL_CHARS,
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

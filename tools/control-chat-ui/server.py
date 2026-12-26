@@ -125,6 +125,34 @@ def ensure_task(request_file: Path) -> None:
     )
 
 
+MAX_READ_ROW_CHARS = 300
+MAX_READ_TOTAL_CHARS = 8000
+
+
+def _compact_read_result(data: dict) -> dict:
+    """Truncate read message rows so bridge 16KB output limit never splits JSON."""
+    msgs = data.get("messages")
+    if not isinstance(msgs, list):
+        return data
+    compacted: list[str] = []
+    truncated = False
+    for m in msgs:
+        s = str(m)
+        if len(s) > MAX_READ_ROW_CHARS:
+            s = s[:MAX_READ_ROW_CHARS] + "..."
+            truncated = True
+        compacted.append(s)
+    # Also ensure serialized ASCII JSON fits safely inside 16KB bridge cap
+    while compacted and len(json.dumps(compacted, ensure_ascii=True)) > MAX_READ_TOTAL_CHARS:
+        compacted.pop(0)
+        truncated = True
+    out = dict(data)
+    out["messages"] = compacted
+    if truncated:
+        out["truncated"] = True
+    return out
+
+
 def run_worker(
     action: str,
     profile_name: str,
@@ -169,6 +197,8 @@ def run_worker(
         if result_file.exists():
             try:
                 data = json.loads(result_file.read_text(encoding="utf-8-sig"))
+                if action == "read" and isinstance(data, dict):
+                    data = _compact_read_result(data)
                 _log(f"worker done profile={profile_name} action={action} ok={data.get('ok')}")
                 return data
             except (json.JSONDecodeError, UnicodeDecodeError):
