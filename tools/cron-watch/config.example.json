@@ -1,0 +1,43 @@
+{
+  "host_label": "<host-label>",
+  "state_file": "state.json",
+  "http_checks": [
+    {
+      "name": "service-a",
+      "url": "https://example.com/health",
+      "expected_status": [200]
+    },
+    {
+      "name": "service-b",
+      "url": "https://api.example.com/health",
+      "expected_status": [200]
+    }
+  ],
+  "disk_checks": [
+    {
+      "name": "root",
+      "path": "/",
+      "max_percent": 85
+    }
+  ],
+  "memory_checks": [
+    {
+      "name": "ram",
+      "max_percent": 90
+    }
+  ],
+  "ssl_checks": [
+    {
+      "name": "service-a",
+      "host": "example.com",
+      "port": 443,
+      "min_days": 14
+    }
+  ],
+  "discord": {
+    "enabled": false,
+    "token_env": "DISCORD_WATCH_TOKEN",
+    "channel_id": "<discord-channel-id>",
+    "mention_user_id": "<discord-user-id>"
+  }
+}
