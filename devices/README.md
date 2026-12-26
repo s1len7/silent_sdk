@@ -36,3 +36,11 @@
 ## 사용 중단 장비 (참고용)
 
 - [pi5](./pi5/README.md) — Raspberry Pi 5 (8GB) + Hailo-8, RPi OS Desktop 64-bit
+
+## Android 장비 디버깅 가능 여부
+
+| 장비 | Android | USB 디버깅 | 무선 디버깅 |
+|---|---|---|---|
+| sm-t330 | 5.1.1 | O | X (Android 11 미만) |
+| mi-pad-4 | 8.1.0 | O | X (Android 11 미만) |
+| sm-a256n | 17 | O | O |
