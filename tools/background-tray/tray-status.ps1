@@ -1,4 +1,4 @@
-﻿# Tray indicator for background services started at logon.
+# Tray indicator for background services started at logon.
 # Hybrid: WMI process events update immediately, polling verifies periodically.
 # Watched services and poll interval live in tray-config.json (pollSeconds,
 # 0 disables polling). The config is re-read on every refresh, so adding a
@@ -12,6 +12,23 @@ $scriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 $repoRoot = Split-Path -Parent (Split-Path -Parent $scriptDir)
 . (Join-Path $repoRoot 'tools\silent-log\silent-log.ps1')
 $configPath = Join-Path $scriptDir 'tray-config.json'
+# Event handlers run on the WinForms message loop; an unhandled exception
+# there pops a .NET Framework dialog on the desktop (seen 2026-12-27:
+# PipelineStoppedException from the timer tick). Guard every handler so a
+# failure only logs one line and the tray keeps running.
+function Write-TrayError {
+    param([string]$Where, $Err)
+    try {
+        $msg = if ($Err -is [System.Exception]) { $Err.Message } else { $Err.Exception.Message }
+        Write-LogConsole 'background-tray' "WARN handler=$Where error=$msg"
+    } catch { $null = $_ }
+}
+[System.Windows.Forms.Application]::SetUnhandledExceptionMode([System.Windows.Forms.UnhandledExceptionMode]::CatchException)
+[System.Windows.Forms.Application]::add_ThreadException({
+    param($evtSender, $threadEventArgs)
+    $null = $evtSender
+    Write-TrayError 'thread' $threadEventArgs.Exception
+})
 
 # Monitor page server (monitor-server.py): a phone on the same Wi-Fi can
 # see and start/stop the watched services. Started headless with the tray;
@@ -257,14 +274,20 @@ function Sync-TrayIcon {
         if (-not $info.Alive -and $info.Service.Task) {
             $taskName = $info.Service.Task
             $item.Add_Click({
-                # Mirror monitor-server.py: enable a disabled task only for
-                # this start, then restore the disabled state.
-                $t = Get-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue
-                $wasDisabled = $t -and -not $t.Settings.Enabled
-                if ($wasDisabled) { Enable-ScheduledTask -TaskName $taskName | Out-Null }
-                try { Start-ScheduledTask -TaskName $taskName }
-                finally { if ($wasDisabled) { Disable-ScheduledTask -TaskName $taskName | Out-Null } }
-                Start-Sleep 3; Sync-TrayIcon
+                try {
+                    # Mirror monitor-server.py: enable a disabled task only for
+                    # this start, then restore the disabled state.
+                    $t = Get-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue
+                    $wasDisabled = $t -and -not $t.Settings.Enabled
+                    if ($wasDisabled) { Enable-ScheduledTask -TaskName $taskName | Out-Null }
+                    try { Start-ScheduledTask -TaskName $taskName }
+                    finally { if ($wasDisabled) { Disable-ScheduledTask -TaskName $taskName | Out-Null } }
+                    Start-Sleep 3; Sync-TrayIcon
+                } catch [System.Management.Automation.PipelineStoppedException] {
+                    Write-TrayError 'restart-click' $_
+                } catch {
+                    Write-TrayError 'restart-click' $_
+                }
             }.GetNewClosure())
         } else {
             $item.Enabled = $false
@@ -280,11 +303,16 @@ function Sync-TrayIcon {
     }
     $menu.Items.Add('-') | Out-Null
     $openMonitor = $menu.Items.Add('Monitor page (this PC)')
-    $openMonitor.Add_Click({ Start-Process "http://127.0.0.1:$script:monitorPort/?t=$(Get-MonitorToken)" })
+    $openMonitor.Add_Click({
+        try { Start-Process "http://127.0.0.1:$script:monitorPort/?t=$(Get-MonitorToken)" }
+        catch { Write-TrayError 'open-monitor' $_ }
+    })
     $copyMonitor = $menu.Items.Add('Copy iPhone monitor URL')
     $copyMonitor.Add_Click({
-        $hostName = $env:COMPUTERNAME.ToLower()
-        [System.Windows.Forms.Clipboard]::SetText("http://$hostName.local:$script:monitorPort/?t=$(Get-MonitorToken)")
+        try {
+            $hostName = $env:COMPUTERNAME.ToLower()
+            [System.Windows.Forms.Clipboard]::SetText("http://$hostName.local:$script:monitorPort/?t=$(Get-MonitorToken)")
+        } catch { Write-TrayError 'copy-monitor' $_ }
     })
     $cfg = Get-TrayConfig
     if ($null -ne $cfg -and $null -ne $cfg.shortcuts) {
@@ -293,11 +321,11 @@ function Sync-TrayIcon {
             $label = if ($sc.name) { [string]$sc.name } else { $target }
             $item = $menu.Items.Add($label)
             if (Test-Path -LiteralPath $target) {
-                $item.Add_Click({ Start-Process $target }.GetNewClosure())
+                $item.Add_Click({ try { Start-Process $target } catch { Write-TrayError 'shortcut' $_ } }.GetNewClosure())
             } elseif ($sc.installUrl) {
                 $item.Text = "$label (not installed - open install page)"
                 $installUrl = [string]$sc.installUrl
-                $item.Add_Click({ Start-Process $installUrl }.GetNewClosure())
+                $item.Add_Click({ try { Start-Process $installUrl } catch { Write-TrayError 'shortcut-install' $_ } }.GetNewClosure())
             } else {
                 $item.Text = "$label (not installed)"
                 $item.Enabled = $false
@@ -305,9 +333,9 @@ function Sync-TrayIcon {
         }
     }
     $r = $menu.Items.Add('Refresh')
-    $r.Add_Click({ Sync-TrayIcon })
+    $r.Add_Click({ try { Sync-TrayIcon } catch { Write-TrayError 'refresh' $_ } })
     $e = $menu.Items.Add('Exit indicator')
-    $e.Add_Click({ Stop-MonitorServer; $icon.Visible = $false; [System.Windows.Forms.Application]::Exit() })
+    $e.Add_Click({ try { Stop-MonitorServer } catch { Write-TrayError 'exit' $_ }; $icon.Visible = $false; [System.Windows.Forms.Application]::Exit() })
 }
 
 Read-ServiceList
@@ -320,7 +348,11 @@ foreach ($evt in '__InstanceCreationEvent', '__InstanceDeletionEvent') {
     $query = "SELECT * FROM $evt WITHIN 2 WHERE TargetInstance ISA 'Win32_Process' AND ($names)"
     $watcher = New-Object System.Management.ManagementEventWatcher($query)
     Register-ObjectEvent -InputObject $watcher -EventName EventArrived -Action {
-        $icon.ContextMenuStrip.BeginInvoke([Action]{ Sync-TrayIcon }) | Out-Null
+        try {
+            $icon.ContextMenuStrip.BeginInvoke([Action]{
+                try { Sync-TrayIcon } catch { Write-TrayError 'wmi-event' $_ }
+            }) | Out-Null
+        } catch { Write-TrayError 'wmi-event' $_ }
     } | Out-Null
     $watcher.Start()
     $watchers += $watcher
@@ -330,11 +362,17 @@ $timer = New-Object System.Windows.Forms.Timer
 $timer.Interval = 1000
 $script:elapsed = 0
 $timer.Add_Tick({
-    $script:elapsed++
-    $poll = Get-PollInterval
-    if ($poll -gt 0 -and $script:elapsed -ge $poll) {
-        $script:elapsed = 0
-        Sync-TrayIcon
+    try {
+        $script:elapsed++
+        $poll = Get-PollInterval
+        if ($poll -gt 0 -and $script:elapsed -ge $poll) {
+            $script:elapsed = 0
+            Sync-TrayIcon
+        }
+    } catch [System.Management.Automation.PipelineStoppedException] {
+        Write-TrayError 'timer' $_
+    } catch {
+        Write-TrayError 'timer' $_
     }
 })
 $timer.Start()
