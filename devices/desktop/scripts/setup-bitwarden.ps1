@@ -32,6 +32,7 @@ New-Item -ItemType Directory -Force $logDir | Out-Null
 $deviceDir = Split-Path $PSScriptRoot
 $envFile = Join-Path $deviceDir '.env'
 $envExample = Join-Path $deviceDir '.env.example'
+. (Join-Path $PSScriptRoot '..\..\_shared\lib-env-file.ps1')
 $placeholder = 'https://vaultwarden.<synology-ddns>.synology.me'
 
 # Per-user install lands in %LOCALAPPDATA%\Programs\Bitwarden; an earlier
@@ -51,8 +52,7 @@ $serviceDisabled = (-not $agentService) -or ($agentService.StartType -eq 'Disabl
 # create .env from the example on first run, and report why the server
 # step must be skipped instead of guessing a URL.
 function Get-VaultwardenUrl {
-    if (-not (Test-Path $envFile)) {
-        Copy-Item $envExample $envFile
+    if (Initialize-EnvFile -EnvFile $envFile -EnvExample $envExample) {
         return [pscustomobject]@{ Url = $null; Reason = "Created $envFile. Replace the example VAULTWARDEN_URL, then run this step again." }
     }
     $values = @{}

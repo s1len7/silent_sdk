@@ -26,6 +26,7 @@ $ErrorActionPreference = 'Stop'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
 . (Join-Path $PSScriptRoot '..\_shared\lib-sdk-prefix.ps1')
+. (Join-Path $PSScriptRoot '..\..\_shared\lib-env-file.ps1')
 
 # Receive endpoint comes from SILENT_INBOX_URL (env or repo .env); never hardcode the real address.
 $script:LogUrl = $env:SILENT_INBOX_URL
@@ -33,6 +34,7 @@ if (-not $script:LogUrl) {
     $dir = $PSScriptRoot
     while ($dir) {
         $envFile = Join-Path $dir '.env'
+        [void](Initialize-EnvFile -EnvFile $envFile)
         if (Test-Path $envFile) {
             $line = Get-Content $envFile | Where-Object { $_ -match '^SILENT_INBOX_URL=' } | Select-Object -First 1
             if ($line) { $script:LogUrl = $line -replace '^SILENT_INBOX_URL=', ''; break }

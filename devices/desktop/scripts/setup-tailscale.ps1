@@ -25,6 +25,7 @@ New-Item -ItemType Directory -Force $logDir | Out-Null
 $deviceDir = Split-Path $PSScriptRoot
 $envFile = Join-Path $deviceDir '.env'
 $envExample = Join-Path $deviceDir '.env.example'
+. (Join-Path $PSScriptRoot '..\..\_shared\lib-env-file.ps1')
 $placeholder = 'https://vaultwarden.<synology-ddns>.synology.me'
 
 # Possible locations of the Tailscale CLI on Windows
@@ -96,8 +97,7 @@ function Get-LastLine([string]$Text) {
 }
 
 # Read VAULTWARDEN_URL from .env (create it from the example on first run)
-if (-not (Test-Path $envFile)) {
-    Copy-Item $envExample $envFile
+if (Initialize-EnvFile -EnvFile $envFile -EnvExample $envExample) {
     Write-LogConsole 'setup-tailscale' "Created $envFile. Replace the example VAULTWARDEN_URL, then run this step again."
     $global:SetupStepSkipped = $true
     return

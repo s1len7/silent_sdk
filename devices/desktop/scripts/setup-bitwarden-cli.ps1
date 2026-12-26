@@ -30,6 +30,7 @@ New-Item -ItemType Directory -Force $logDir | Out-Null
 $deviceDir = Split-Path $PSScriptRoot
 $envFile = Join-Path $deviceDir '.env'
 $envExample = Join-Path $deviceDir '.env.example'
+. (Join-Path $PSScriptRoot '..\..\_shared\lib-env-file.ps1')
 $placeholder = 'https://vaultwarden.<synology-ddns>.synology.me'
 
 $binDir = "$env:USERPROFILE\.local\bin"
@@ -121,8 +122,7 @@ $version = Get-LastLine $versionResult.Output
 if (-not $version) { throw 'bw --version returned no version. Delete bw.exe and rerun this step' }
 
 # 2. Read VAULTWARDEN_URL from .env (create it from the example on first run)
-if (-not (Test-Path $envFile)) {
-    Copy-Item $envExample $envFile
+if (Initialize-EnvFile -EnvFile $envFile -EnvExample $envExample) {
     Write-LogConsole 'setup-bitwarden-cli' "Created $envFile. Replace the example VAULTWARDEN_URL, then run this step again."
     $global:SetupStepSkipped = $true
     Test-FreshCommandPath 'bw'

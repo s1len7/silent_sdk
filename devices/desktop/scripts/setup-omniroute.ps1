@@ -15,6 +15,7 @@ $ErrorActionPreference = 'Stop'
 $module = 'setup-omniroute'
 $composeDir = Join-Path $PSScriptRoot '..\docker\omniroute'
 $envPath = Join-Path $composeDir '.env'
+. (Join-Path $PSScriptRoot '..\..\_shared\lib-env-file.ps1')
 $expectedDigest = 'sha256:8ec985a2da33731839d8c19810cc19736aee9907ef3869800e167918c090aded'
 $requiredKeys = @(
     'JWT_SECRET', 'API_KEY_SECRET', 'STORAGE_ENCRYPTION_KEY',
@@ -37,8 +38,8 @@ if ($infoExit -ne 0) {
 }
 
 # 실제 비밀값 파일이 없거나 자리표시자가 남아 있으면 건너뛴다. 비밀값은 만들지 않고 값도 출력하지 않는다.
-if (-not (Test-Path -LiteralPath $envPath)) {
-    Write-LogConsole $module ".env not found, skipped: $envPath (copy .env.example to .env and fill in real values)"
+if (Initialize-EnvFile -EnvFile $envPath) {
+    Write-LogConsole $module "Created $envPath from .env.example, skipped (fill in real values, then run this step again)"
     $global:SetupStepSkipped = $true
     return
 }
