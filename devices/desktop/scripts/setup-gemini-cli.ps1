@@ -3,8 +3,6 @@
 # Docs: https://github.com/google-gemini/gemini-cli
 # Telemetry: anonymous usage statistics are on by default;
 # privacy.usageStatisticsEnabled = false in ~/.gemini/settings.json turns them off.
-# Telemetry: anonymous usage statistics are on by default;
-# privacy.usageStatisticsEnabled = false in ~/.gemini/settings.json turns them off.
 
 # Status lines go through silent-log (loaded by the setup entry point; load
 # it here when run alone, plain Write-Host fallback when it is missing)
