@@ -933,6 +933,7 @@ irm https://reasonmachines.com/network/install.ps1 | iex
 ### OpenUltron
 
 - 전체 셋업 마지막 단계로 실행됨. 음성 비서이며 두뇌는 위 OmniRoute의 Vaaya 모델을 씀
+- 음성 처리 장치 (2026-12-26 확인): 웨이크워드(`tiny.en`)·음성 인식(`base.en`)은 CPU int8 고정으로 이용 중이고, 음성 합성은 Edge 온라인 음성 또는 Windows 기본 음성이라 로컬 GPU를 쓰지 않음. 음성 인식 GPU 적용은 `cublas64_12.dll`이 없어 현재 실패하므로 적용 테스트가 필요함 (실험 중)
 - Setup: [scripts/setup-openultron.ps1](scripts/setup-openultron.ps1) ([OpenUltron](https://github.com/codeWithNitish01/OpenUltron)을 `%USERPROFILE%\OpenUltron`에 받고 검증한 커밋으로 고정, `uv sync`와 frontend `npm install`까지 재현)
   - git·uv·node·npx가 없으면 건너뜀 (앞 단계 먼저 실행)
   - 두뇌 연결 설정은 `%USERPROFILE%\.openjarvis\cloud-keys.env`에 보장함 (provider·주소·모델 고정값, API 키는 기존 값 유지하고 비어 있으면 OmniRoute 발급 키로 채움)
