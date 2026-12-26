@@ -97,6 +97,18 @@
       ],
       "cwd": "../.."
     },
+    "bridge-restart": {
+      "description": "pickle-remote-bridge 비동기 자동 재시작 (server.py 변경 반영용)",
+      "cmd": [
+        "powershell",
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        "tools/pickle-remote-bridge/restart-bridge.ps1"
+      ],
+      "cwd": "../.."
+    },
     "hermes-version": {
       "description": "Hermes CLI 버전 및 ACP 명령 확인",
       "cmd": [
