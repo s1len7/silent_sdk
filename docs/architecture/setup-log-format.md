@@ -137,7 +137,7 @@ YYYY-MM-DD HH:MM:SS.mmm [<app>][<module>] <msg>
 
 - 골든 테스트: 같은 입력(공백·따옴표·백슬래시·개행·빈 값·한글 포함)에 대해 bash·PowerShell·Python이 `ts`·`host`를 빼고 같은 줄을 내는지 검사한다.
 - 실기 검증: Windows 진입점 1개와 bash 진입점 1개를 실제로 돌려 `setup.log`에서 `level=` 줄만 뽑아 파싱되는지 확인한다.
-- 기존 셋업 로그 전송(`send_setup_log.sh`, `send-setup-log.ps1`)이 같은 파일을 그대로 보내는지 확인한다. 파일 형식이 바뀌지 않으므로 전송 쪽 변경은 없어야 한다.
+- 기존 셋업 로그 전송(`setup_log_shipper.sh`, `setup-log-shipper.ps1`)이 같은 파일을 그대로 보내는지 확인한다. 파일 형식이 바뀌지 않으므로 전송 쪽 변경은 없어야 한다.
 
 ## 7. 적용 순서
 

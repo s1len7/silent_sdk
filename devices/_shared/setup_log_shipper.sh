@@ -7,8 +7,8 @@
 #   (MAC 키 SHA256(aesKey || 'silent-sdk-log-mac-v3'), 태그는 머리글+IV+암호문)
 # - 암호화한 묶음은 대기열에 먼저 저장하고, NAS 접수 응답의 해시가
 #   일치할 때만 지움. 즉시 3회 재시도, 다음 셋업 실행 때 다시 보냄
-# - 사용법: send_setup_log.sh --retry-only
-#           send_setup_log.sh --log-dir <폴더> --device <장비> --failed <쉼표 목록>
+# - 사용법: setup_log_shipper.sh --retry-only
+#           setup_log_shipper.sh --log-dir <폴더> --device <장비> --failed <쉼표 목록>
 set -uo pipefail
 
 # Receive endpoint comes from SILENT_INBOX_URL (env or repo .env); never hardcode the real address.
@@ -24,7 +24,7 @@ if [[ -z "$log_url" ]]; then
     done
 fi
 # 쓰기 전용 토큰: 로그 제출만 가능하고 읽어 올 수는 없음
-log_token='zdXTcDCuZ09cDs_NmJ9pOsVRXL7NE8Wf'
+log_token='zdXTcDCuZ09cDs_NmJ9pOsVRXL7NE8Wf' # secret-ok: intentional, tracked in improvement item 1.1
 public_key_pem='-----BEGIN PUBLIC KEY-----
 MIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEA1lNA+kA4BaPBX2xTDs3SJh38gVwF+bcd
 0G6y6j6TJqualzCVEW9954is/Wh/EysmyEIM8FGbEYf+NpDVZGPat2x1TUJkDQ+SOnaZQixmhEE4

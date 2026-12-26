@@ -51,7 +51,7 @@ if (-not $claudeItems) {
     $zipPath = Join-Path $env:TEMP ("claude-home-" + (Get-Date -Format 'yyyyMMdd-HHmmss') + '.zip')
     Compress-Archive -Path (Join-Path $claudeHome '*') -DestinationPath $zipPath -Force
     Write-LogConsole 'setup-claude-settings' "Claude Code: zipped current global settings to $zipPath for silent-inbox"
-    $sendLog = Join-Path $PSScriptRoot '..\..\generic-windows\scripts\send-setup-log.ps1'
+    $sendLog = Join-Path $PSScriptRoot '..\..\generic-windows\scripts\setup-log-shipper.ps1'
     if (Test-Path $sendLog) { & $sendLog -BundlePath $zipPath }
 }
 

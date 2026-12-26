@@ -8,7 +8,7 @@
 
 - Setup: [setup.cmd](setup.cmd) (core, 명령 프롬프트 전용), [setup.ps1](setup.ps1) (lite·standard·complete 전체 모듈 실행)
 - 다시 실행 시: 이미 설정된 모듈은 건너뛰고, 실패/누락된 부분만 진행
-- 로그: `logs/generic-windows-<yyyyMMdd-HHmmss>/` (`setup.log`, `*-install.log`). 실패한 단계가 있으면 자동으로, 없으면 전송할지 물어보고 동의하면 로그 묶음(setup.log와 설치 로그, 비밀값 가리기 후 암호화)을 NAS 수신 전용 HTTPS 엔드포인트로 자동 전송해 디버깅에 씀 ([scripts/send-setup-log.ps1](scripts/send-setup-log.ps1)). 전송이 안 되면 사용자 폴더 대기열(최대 10건, 7일)에 남고 다음 실행 때 재전송하며, 로그인 시 재전송 예약 작업은 기본으로 만들지 않고 `send-setup-log.ps1 -EnableLogonRetryTask` 선택 옵션으로만 켤 수 있으며, NAS 접수 응답을 확인한 뒤에만 대기열에서 지움. 화면에 표시되는 접수 코드를 알려 주면 해당 로그를 골라 읽을 수 있음 (쓰기 전용 토큰이라 보낸 로그를 읽을 수는 없음)
+- 로그: `logs/generic-windows-<yyyyMMdd-HHmmss>/` (`setup.log`, `*-install.log`). 실패한 단계가 있으면 자동으로, 없으면 전송할지 물어보고 동의하면 로그 묶음(setup.log와 설치 로그, 비밀값 가리기 후 암호화)을 NAS 수신 전용 HTTPS 엔드포인트로 자동 전송해 디버깅에 씀 ([scripts/setup-log-shipper.ps1](scripts/setup-log-shipper.ps1)). 전송이 안 되면 사용자 폴더 대기열(최대 10건, 7일)에 남고 다음 실행 때 재전송하며, 로그인 시 재전송 예약 작업은 기본으로 만들지 않고 `setup-log-shipper.ps1 -EnableLogonRetryTask` 선택 옵션으로만 켤 수 있으며, NAS 접수 응답을 확인한 뒤에만 대기열에서 지움. 화면에 표시되는 접수 코드를 알려 주면 해당 로그를 골라 읽을 수 있음 (쓰기 전용 토큰이라 보낸 로그를 읽을 수는 없음)
 
 core (lite 아래 단계. PowerShell이 열리지 않는 장비용으로 명령 프롬프트에서만 실행. MinGit·Zed·OpenCode·DuckChat·탐색기 설정만 설치하고, Zed에는 OpenCode 에이전트 등록과 cmd 터미널 지정을 넣음. RDP·OpenSSH·UPnP·시간 동기화·절전·Tailscale·RaiDrive·한국어·VS Code 제외. 관리자 권한 불필요, 전부 per-user 설치. JSON 설정 병합용으로 고정 버전 jq를 임시 폴더에 받아 스크립트에 고정한 SHA-256과 대조 후 쓰고 지움. Git 전역 신원 설정과 탐색기 Git 메뉴 제거, 탐색기 설정 변경 시 탐색기 1회 재시작을 포함. DuckChat은 Chrome/Chromium 115 이상이 필요하고 Duck.ai 약관은 설정에 사전 수락으로 넣음. 64비트 Windows 10 이상 전용):
 

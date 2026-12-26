@@ -109,7 +109,7 @@ try {
 . "$dir\tools\silent-log\silent-log.ps1"
 $logDir = Start-SetupLog $dir 'thinkpad-s2-2g' $stamp $bootstrapLog
 # Flush any setup log bundle queued by an earlier failed run
-& "$dir\devices\generic-windows\scripts\send-setup-log.ps1" -RetryOnly
+& "$dir\devices\generic-windows\scripts\setup-log-shipper.ps1" -RetryOnly
 
 # Setup steps (shared Windows scripts from devices\desktop\scripts and devices\generic-windows\scripts):
 # a failed step is logged and the next one still runs
@@ -158,12 +158,12 @@ if ($failedCount -gt 0) {
     # echoes the bundle hash. The logon retry task is off by default.
     # See docs/architecture/setup-log-reporting.md
     $failedSteps = @($results | Where-Object Result -eq 'FAIL' | ForEach-Object { $_.Step }) -join ','
-    & "$g\send-setup-log.ps1" -LogDir $logDir -FailedSteps $failedSteps -Device 'thinkpad-s2-2g'
+    & "$g\setup-log-shipper.ps1" -LogDir $logDir -FailedSteps $failedSteps -Device 'thinkpad-s2-2g'
 } elseif ([Environment]::UserInteractive -and -not [Console]::IsInputRedirected) {
     # No failures: ask before sending the log bundle (default no).
     $answer = Read-Host 'Send the setup log? (y/N)'
     if ($answer -match '^[yY]') {
-        & "$g\send-setup-log.ps1" -LogDir $logDir -FailedSteps '' -Device 'thinkpad-s2-2g'
+        & "$g\setup-log-shipper.ps1" -LogDir $logDir -FailedSteps '' -Device 'thinkpad-s2-2g'
     }
 }
 $exitCode = if ($failedCount) { 1 } else { 0 }

@@ -10,7 +10,7 @@
 
 - 최종 대상은 모든 장비다.
 - 무의미한 소모를 막기 위해 generic-windows 하나만 먼저 구현해 실기 테스트하고, 합격하면 그때 전 장비로 확장한다.
-- 2026-12-23 실기 도착 확인 뒤 Windows 장비 전체와 리눅스·맥(bash) 장비로 확장했다. bash 장비는 공용 실행 함수 `devices/_shared/run_modules.sh`가 시작 시 대기열 재전송과 실패 시 전송을 호출하고, 보내는 모듈은 `devices/_shared/send_setup_log.sh`다. pi5는 보유하지 않아 별도 확인 없이 같은 공용 경로를 탄다.
+- 2026-12-23 실기 도착 확인 뒤 Windows 장비 전체와 리눅스·맥(bash) 장비로 확장했다. bash 장비는 공용 실행 함수 `devices/_shared/run_modules.sh`가 시작 시 대기열 재전송과 실패 시 전송을 호출하고, 보내는 모듈은 `devices/_shared/setup_log_shipper.sh`다. pi5는 보유하지 않아 별도 확인 없이 같은 공용 경로를 탄다.
 - 수신처는 NAS 단독이다. 보조 수신처는 두지 않는다.
 - 외부망에서 도는 장비가 있으므로 부득이한 사유가 없으면 HTTPS를 쓴다.
 - 전송 실패로 로그가 조용히 사라지는 일이 없어야 한다.
@@ -138,7 +138,7 @@ flowchart LR
 
 ## 확장
 
-- Windows 장비는 PowerShell 공통 모듈, 리눅스와 맥 장비는 bash 공통 모듈(`devices/_shared/send_setup_log.sh`, openssl)로 같은 `silent-log-v3` 형식을 만든다.
+- Windows 장비는 PowerShell 공통 모듈, 리눅스와 맥 장비는 bash 공통 모듈(`devices/_shared/setup_log_shipper.sh`, openssl)로 같은 `silent-log-v3` 형식을 만든다.
 - bash 대기열은 `${XDG_DATA_HOME:-$HOME/.local/share}/silent-sdk/log-queue`이며 상한과 재시도는 Windows와 같다.
 - 확장 때 수신 쪽은 바꾸지 않는다.
 

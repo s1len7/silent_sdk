@@ -2,7 +2,7 @@
 
 - 목적: NAS에서 도는 작은 파이썬 서버 하나로, 셋업 안 된 장비에서 로그인 없이 메시지와 로그를 받는 창구
   - 비밀 톡방: PIN 입력이나 단축 주소로 접속해 메시지와 첨부 파일을 주고받음
-  - 셋업 로그 수신: silent_sdk 전체 셋업이 실패하면 로그 묶음을 암호화해 자동으로 보냄 (설계: [docs/architecture/setup-log-reporting.md](../../../docs/architecture/setup-log-reporting.md))
+  - 셋업 로그 수신: silent_sdk 전체 셋업이 실패하면 로그 묶음을 암호화해 자동으로 보냄 (설계: [docs/architecture/setup-log-reporting.md](../../../../docs/architecture/setup-log-reporting.md))
 - 실행 위치: NAS `/volume1/homes/silent/silent-inbox/` (Docker 아님, DSM 부팅 작업이 `run.sh`를 실행)
 - 포트: localhost 6874 전용. 외부 공개는 DSM 역방향 프록시 `silent-inbox`가 `inbox.<synology-ddns>.synology.me:6873` HTTPS를 localhost 6874로 넘김 (443은 Home Assistant가 사용 중)
 
@@ -12,7 +12,7 @@
 | --- | --- |
 | `server.py` | 서버 본체 (비밀 톡방, 로그 수신 `POST /api/log`, 상태 확인 `GET /healthz`) |
 | `run.sh` | 감시 루프. 이미 떠 있으면 바로 종료하고, 서버가 죽으면 5초 뒤 다시 띄움 |
-| `decrypt-log.py` | 셋업 로그 복호화 도구. 저장소 원본은 [tools/decrypt-log](../../../tools/decrypt-log/README.md), NAS 배포본은 이 폴더에 둠 (개인키 필요) |
+| `decrypt-log.py` | 셋업 로그 복호화 도구. 저장소 원본은 [tools/decrypt-log](../../../../tools/decrypt-log/README.md), NAS 배포본은 이 폴더에 둠 (개인키 필요) |
 | `check_log_arrivals.py` | VM에서 도는 도착 감시. NAS 도착 기록에서 새 건만 골라 assistant에게 알림 |
 | `telegram-notify.env.example` | 텔레그램 알림 설정 형식 (값은 NAS의 `telegram-notify.env`에만 둠) |
 
@@ -31,7 +31,7 @@
 
 ## 셋업 로그 수신
 
-- 수신: `POST /api/log`, 쓰기 전용 토큰(`X-Log-Token`) 필요. 보내는 쪽은 generic-windows의 `send-setup-log.ps1`
+- 수신: `POST /api/log`, 쓰기 전용 토큰(`X-Log-Token`) 필요. 보내는 쪽은 generic-windows의 `setup-log-shipper.ps1`
 - 형식 검사: `silent-log-v3` 형식(옛 이름 `SILENTSDK-LOG-3`과 구형 1/2도 수신)(머리글, 감싼 키, IV, 암호문, HMAC 태그)과 크기 상한 5MB를 통과한 것만 저장함. 형식 오류 400, 과대 413, 속도 제한 429
 - 저장: `logs/quarantine/`에 원자적으로 저장한 뒤 접수 응답(접수 코드와 SHA-256 해시)을 돌려줌. 같은 묶음 재전송은 중복으로 응답하고 다시 저장하지 않음
 - 등급: `logs/quarantine`(격리) → `logs/confirmed`(확인) → `logs/read`(읽음). 격리 로그는 접수 코드로 확인되기 전에는 읽지 않음
