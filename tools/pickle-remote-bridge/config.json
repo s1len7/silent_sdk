@@ -204,6 +204,38 @@
           "description": "Message text to send to the Muse desktop window"
         }
       }
+    },
+    "config-set": {
+      "description": "gitignored tools/*/config.json에 비밀값이 아닌 단일 설정 키만 안전하게 주입",
+      "cmd": [
+        "python",
+        "tools/pickle-remote-bridge/set_config_value.py"
+      ],
+      "cwd": "../..",
+      "timeout_sec": 30,
+      "args": {
+        "path": {
+          "type": "string",
+          "flag": "--path",
+          "required": true,
+          "max_length": 200,
+          "description": "Gitignored relative path such as tools/cron-watch/config.json"
+        },
+        "key": {
+          "type": "string",
+          "flag": "--key",
+          "required": true,
+          "max_length": 120,
+          "description": "Dot-separated non-secret key such as discord.channel_id"
+        },
+        "value": {
+          "type": "string",
+          "flag": "--value",
+          "required": true,
+          "max_length": 1000,
+          "description": "JSON literal or string value"
+        }
+      }
     }
   }
 }
