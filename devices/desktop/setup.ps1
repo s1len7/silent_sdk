@@ -245,6 +245,9 @@ $results += Invoke-Step 'audio-backup'  { & "$s\setup-audio.ps1" -Mode Backup }
 $results += Invoke-Step 'openultron'     { & "$s\setup-openultron.ps1" }
 $results += Invoke-Step 'audio-restore' { & "$s\setup-audio.ps1" -Mode Restore }
 $results += Invoke-Step 'skydive'        { & "$s\setup-skydive.ps1" }
+# HA voice satellite: GLaSSIST overlay + WSL alarm player (GLaSSIST has no media_player)
+$results += Invoke-Step 'glassist'       { & "$s\setup-glassist.ps1" }
+$results += Invoke-Step 'linux-voice-assistant' { & "$s\setup-linux-voice-assistant.ps1" }
 
 Write-SetupSummary $results $logDir
 Stop-Transcript | Out-Null
