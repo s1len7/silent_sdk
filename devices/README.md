@@ -28,6 +28,7 @@
 - [imac-27-2019](./imac-27-2019/README.md) — Apple iMac Retina 5K 27-inch (2019), macOS Sequoia 15
 - [sm-t330](./sm-t330/README.md) — Samsung Galaxy Tab 4 8.0 (SM-T330), Android 5.1.1
 - [mi-pad-4](./mi-pad-4/README.md) — Xiaomi Mi Pad 4, Android 8.1.0
+- [sm-a256n](./sm-a256n/README.md) — Samsung Galaxy A25 5G (SM-A256N), Android 17
 - [gmk87](./gmk87/README.md) — ZUOYA GMK87 기계식 키보드 (VIA 키 매핑)
 - [_shared](./_shared/README.md) — 여러 장비 공용 라이브러리·훅
 
