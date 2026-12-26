@@ -118,14 +118,14 @@ from pathlib import Path
 
 path = Path(sys.argv[1]) / "src" / "ultron" / "ultron_desktop.py"
 text = path.read_text(encoding="utf-8").replace("\r\n", "\n")
-if "silent_sdk patch v10" in text:
+if "silent_sdk patch v17" in text:
     print("already")
     raise SystemExit(0)
 helper_lines = [
     "",
     "",
     "def _stt_device() -> str:",
-    '    """GPU STT when CUDA + cublas are present, else CPU (silent_sdk patch v10)."""',
+    '    """GPU STT when CUDA + cublas are present, else CPU (silent_sdk patch v17)."""',
     "    try:",
     "        import ctranslate2",
     "        import site",
@@ -181,15 +181,22 @@ if "_stt_device" in text:
         else []
     )
     text = (
-        text.replace("(silent_sdk patch v2)", "(silent_sdk patch v10)")
-        .replace("(silent_sdk patch v3)", "(silent_sdk patch v10)")
-        .replace("(silent_sdk patch v4)", "(silent_sdk patch v10)")
-        .replace("(silent_sdk patch v5)", "(silent_sdk patch v10)")
-        .replace("(silent_sdk patch v6)", "(silent_sdk patch v10)")
-        .replace("(silent_sdk patch v7)", "(silent_sdk patch v10)")
-        .replace("(silent_sdk patch v8)", "(silent_sdk patch v10)")
-        .replace("(silent_sdk patch v9)", "(silent_sdk patch v10)")
-        .replace("(silent_sdk patch)", "(silent_sdk patch v10)")
+        text.replace("(silent_sdk patch v16)", "(silent_sdk patch v17)")
+    .replace("(silent_sdk patch v15)", "(silent_sdk patch v17)")
+    .replace("(silent_sdk patch v14)", "(silent_sdk patch v17)")
+    .replace("(silent_sdk patch v13)", "(silent_sdk patch v17)")
+    .replace("(silent_sdk patch v12)", "(silent_sdk patch v17)")
+    .replace("(silent_sdk patch v11)", "(silent_sdk patch v17)")
+    .replace("(silent_sdk patch v10)", "(silent_sdk patch v17)")
+    .replace("(silent_sdk patch v2)", "(silent_sdk patch v17)")
+        .replace("(silent_sdk patch v3)", "(silent_sdk patch v17)")
+        .replace("(silent_sdk patch v4)", "(silent_sdk patch v17)")
+        .replace("(silent_sdk patch v5)", "(silent_sdk patch v17)")
+        .replace("(silent_sdk patch v6)", "(silent_sdk patch v17)")
+        .replace("(silent_sdk patch v7)", "(silent_sdk patch v17)")
+        .replace("(silent_sdk patch v8)", "(silent_sdk patch v17)")
+        .replace("(silent_sdk patch v9)", "(silent_sdk patch v17)")
+        .replace("(silent_sdk patch)", "(silent_sdk patch v17)")
         .replace("\nclass Ears:\n", "\n".join(make_lines) + "\n\nclass Ears:\n")
     )
 else:
@@ -213,7 +220,7 @@ for device, model_name in combos:
         break
 else:
     assert "stt = _make_stt()" in text, "stt anchor not found"
-# \ud55c\uad6d\uc5b4 \uc6e8\uc774\ud06c\uc6cc\ub4dc\u00b7\uc778\uc2dd\u00b7\uc74c\uc131 (silent_sdk patch v10)
+# \ud55c\uad6d\uc5b4 \uc6e8\uc774\ud06c\uc6cc\ub4dc\u00b7\uc778\uc2dd\u00b7\uc74c\uc131 (silent_sdk patch v17)
 ko_pairs = [
     ('+ _ULTRON + r"\\b\\W*"', '+ _ULTRON + r"(?:s|\uc544|\uc57c|\uc774|\uc740|\ub294)?\\W*"'),
     ('r"\\b" + _ULTRON + r"\\b"', '_ULTRON'),
@@ -246,7 +253,7 @@ for old, new in ko_pairs:
     assert old in text, "ko anchor not found: " + old
     text = text.replace(old, new)
 
-# HUD frontend + server voice Korean (silent_sdk patch v10)
+# HUD frontend + server voice Korean (silent_sdk patch v17)
 root = Path(sys.argv[1])
 hud_path = root / "frontend" / "src" / "pages" / "UltronPage.tsx"
 hud = hud_path.read_text(encoding="utf-8").replace("\r\n", "\n")
@@ -281,6 +288,32 @@ hud_pairs = [
     ('<option value="en-IN">English (India)</option>',
      '<option value="ko-KR">\ud55c\uad6d\uc5b4</option>\n'
      '                <option value="en-IN">English (India)</option>'),
+    ('<option value="ko-KR">\ud55c\uad6d\uc5b4</option>', '<option value="ko-KR">Korean</option>'),
+    ("{settings.engine === 'browser' ? (",
+     "{settings.engine === 'ultron' ? (\n              <label>\n                Voice\n                <select value=\"ko-KR-InJoonNeural\" disabled>\n                  <option value=\"ko-KR-InJoonNeural\">InJoon \u2014 Korean male</option>\n                </select>\n              </label>\n            ) : settings.engine === 'browser' ? ("),
+    ("orb: 'neural',", "orb: 'classic',"),
+    ("if (saved.orb !== 'neural' && saved.orb !== 'classic') delete saved.orb;",
+     "saved.orb = 'classic';"),
+    ("const [support, setSupport] = useState(() => !onPhone() && !sessionStorage.getItem('ultron.support'));",
+     "const [support, setSupport] = useState(() => false);"),
+    ("callMe: '\uc8fc\uc778\ub2d8',", "callMe: '\ub2d8',"),
+    ("if (saved.ultron !== 5) Object.assign(saved, { ultron: 5, lang: 'ko-KR', engine: 'ultron', callMe: '\uc8fc\uc778\ub2d8' });",
+     "if (saved.ultron !== 6) Object.assign(saved, { ultron: 6, lang: 'ko-KR', engine: 'ultron', callMe: '\ub2d8' });"),
+    ("callMe: 'sir',", "callMe: '\ub2d8',"),
+    ("if (saved.ultron !== 4) Object.assign(saved, { ultron: 4, lang: 'ko-KR', engine: 'ultron' });",
+     "if (saved.ultron !== 6) Object.assign(saved, { ultron: 6, lang: 'ko-KR', engine: 'ultron', callMe: '\ub2d8' });"),
+    ("${s.callMe || '\uc8fc\uc778\ub2d8'}", "${s.callMe || '\ub2d8'}"),
+    ("${s.callMe || 'sir'}", "${s.callMe || '\ub2d8'}"),
+    ("const reply: string[] = spokenRef.current.toLowerCase().match(/[a-z0-9']+/g) ?? [];",
+     "const reply: string[] = spokenRef.current.toLowerCase().match(/[a-z0-9'\\uac00-\\ud7a3]+/g) ?? [];"),
+    ("const all: string[] = heard.toLowerCase().match(/[a-z0-9']+/g) ?? [];",
+     "const all: string[] = heard.toLowerCase().match(/[a-z0-9'\\uac00-\\ud7a3]+/g) ?? [];"),
+    ("const words = all.filter((w) => w.length > 3);",
+     "const words = all.filter((w) => w.length > 1);"),
+    ("const norm = (w: string) => w.toLowerCase().replace(/[^a-z0-9']/g, '');",
+     "const norm = (w: string) => w.toLowerCase().replace(/[^a-z0-9'\\uac00-\\ud7a3]/g, '');"),
+    ("if (!/[a-z0-9\\u0900-\\u097f]/i.test(clean)) return;",
+     "if (!/[a-z0-9\\u0900-\\u097f\\uac00-\\ud7a3]/i.test(clean)) return;"),
     ("const hindi = /[\\u0900-\\u097f]/.test(text);",
      "const hindi = /[\\u0900-\\u097f]/.test(text);\n"
      "        const korean = /[\\uac00-\\ud7a3]/.test(text);"),
