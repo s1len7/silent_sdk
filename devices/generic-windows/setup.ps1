@@ -11,6 +11,9 @@
 # admin steps together, a standard account skips them without a prompt (auto
 # -NoElevate). Run it as the user who will use the tools.
 # Cleanup: .\setup.ps1 -Cleanup [-DryRun] [-Force]
+# Not profile steps: scripts/setup-nodejs.ps1 and scripts/setup-kilo-cli.ps1
+# are common modules that devices call directly when they need npm/Kilo
+# (desktop and samsung-550xda do); no profile installs them by default.
 
 [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidAssignmentToAutomaticVariable', 'Profile', Justification = 'Profile is the documented lite/standard/complete switch name')]
 param(

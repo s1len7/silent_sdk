@@ -186,7 +186,7 @@ desktop 설치 모듈이 있는 에이전트 전체와 Discord 봇 연결 상태
 | `grok` | `devices/desktop/scripts/setup-grok-build-cli.ps1` | 연결됨 | |
 | `hermes` | `devices/desktop/scripts/setup-hermes-agent.ps1` | 연결됨 | |
 | `junie` | `devices/desktop/scripts/setup-junie-cli.ps1` | 연결됨 | |
-| `kilo` | `devices/desktop/scripts/setup-kilo-cli.ps1` | 연결됨 | |
+| `kilo` | `devices/generic-windows/scripts/setup-kilo-cli.ps1` | 연결됨 | |
 | `kiro` | `devices/desktop/scripts/setup-kiro-cli.ps1` | 연결됨 | 명령 이름은 `kiro-cli`, `kiro` 연결 파일 추가 |
 | `muse` | `devices/desktop/scripts/setup-muse.ps1` | 연결됨 | 릴레이 없이 직접 연결 |
 | `openclaw` | `devices/desktop/scripts/setup-openclaw-gateway.ps1` | 없음 | |

@@ -1,4 +1,5 @@
-# samsung-550xda full setup: generic-windows lite profile, then Tailscale.
+# samsung-550xda full setup: generic-windows lite profile, then Tailscale,
+# then Node.js + Kilo Code CLI (not part of the lite profile).
 # OpenCode is part of the lite profile, so it is not run again here.
 #   irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/samsung-550xda/setup.ps1 | iex
 # ASCII-only so it works both via `irm | iex` and `-File` on Windows PowerShell 5.1.
@@ -25,4 +26,14 @@ if (-not (Test-Path $tailscaleSetup)) {
 }
 & $tailscaleSetup
 
-Write-Host 'samsung-550xda setup done: generic-windows lite + Tailscale (OpenCode included in lite).'
+# Step 3: Node.js, then Kilo Code CLI (npm). Neither is in the lite
+# profile; this device runs Kilo on the anonymous free models, no login.
+foreach ($step in 'setup-nodejs.ps1', 'setup-kilo-cli.ps1') {
+    $stepPath = "$HOME\silent_sdk\devices\generic-windows\scripts\$step"
+    if (-not (Test-Path $stepPath)) {
+        throw "$step not found: $stepPath"
+    }
+    & $stepPath
+}
+
+Write-Host 'samsung-550xda setup done: generic-windows lite + Tailscale + Node.js + Kilo (OpenCode included in lite).'

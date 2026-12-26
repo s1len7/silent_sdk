@@ -282,7 +282,7 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
 
 ### Node.js
 
-- Setup: [scripts/setup-nodejs.ps1](scripts/setup-nodejs.ps1) (관리자 권한 세션이면 nodejs.org 공식 MSI로 시스템 전체 설치, 아니면 공식 win-x64 zip을 `%LOCALAPPDATA%\Programs\nodejs`에 설치하고 사용자 PATH에 등록. 전체 Setup에서 Docker 다음, OpenCode보다 먼저 실행)
+- Setup: [generic-windows/scripts/setup-nodejs.ps1](../generic-windows/scripts/setup-nodejs.ps1) (관리자 권한 세션이면 nodejs.org 공식 MSI로 시스템 전체 설치, 아니면 공식 win-x64 zip을 `%LOCALAPPDATA%\Programs\nodejs`에 설치하고 사용자 PATH에 등록. 전체 Setup에서 Docker 다음, OpenCode보다 먼저 실행)
   - 다시 실행 시: Node.js 22 이상이고 `npm`이 실행되며 `npx.cmd`가 있고 PATH 등록이 모두 있으면 건너뜀. 설치 상태나 버전이 부족하면 설치·업그레이드하고, PATH가 빠졌으면 복구
   - PATH 변경은 이미 열린 프로그램에 반영되지 않음. 새 터미널을 열고, VS Code 같은 터미널 부모 프로그램은 재시작
   - 업데이트: 이 단계를 다시 실행
@@ -370,7 +370,7 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
 
 ### Kilo CLI
 
-- Setup: [scripts/setup-kilo-cli.ps1](scripts/setup-kilo-cli.ps1) ([Kilo Code CLI](https://kilo.ai/docs/code-with-ai/platforms/cli)를 npm `@kilocode/cli` 최신으로 설치. 앞선 Node.js 단계에서 설치한 Node.js 사용)
+- Setup: [generic-windows/scripts/setup-kilo-cli.ps1](../generic-windows/scripts/setup-kilo-cli.ps1) ([Kilo Code CLI](https://kilo.ai/docs/code-with-ai/platforms/cli)를 npm `@kilocode/cli` 최신으로 설치. 앞선 Node.js 단계에서 설치한 Node.js 사용)
   - 다시 실행 시: `kilo` 명령이 있으면 건너뜀
 - 텔레메트리: 제품 텔레메트리가 기본 켜짐. `~/.config/kilo/kilo.jsonc`의 `experimental.openTelemetry = false`로 끔 (파일을 고칠 수 없으면 사용자 환경 변수 `KILO_TELEMETRY_LEVEL=off`)
 - 로그인·API 키는 설정하지 않음. 첫 실행에서 `/connect`로 계정 또는 모델 제공자를 연결

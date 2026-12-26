@@ -161,7 +161,7 @@ $results += Invoke-Step 'taskbar-pins' { & "$s\setup-taskbar-pins.ps1" }
 # $results += Invoke-Step 'cursor-settings' { & "$s\setup-cursor-settings.ps1" }
 $results += Invoke-Step 'docker'       { & "$s\setup-docker.ps1" }
 # Node.js right after Docker: the npm-based agents need Node.js 22+ (the Bitwarden CLI is a native executable and does not)
-$results += Invoke-Step 'nodejs'       { & "$s\setup-nodejs.ps1" }
+$results += Invoke-Step 'nodejs'       { & "$g\setup-nodejs.ps1" }
 # Vaultwarden and tailnet setup before AI agents and remote services
 $results += Invoke-Step 'bitwarden-cli' { & "$s\setup-bitwarden-cli.ps1" }
 $results += Invoke-Step 'bitwarden'     { & "$s\setup-bitwarden.ps1" }
@@ -173,7 +173,7 @@ $results += Invoke-Step 'sunshine-chrome-mobile' { & "$s\setup-sunshine-chrome-m
 $results += Invoke-Step 'proton-vpn'     { & "$s\setup-proton-vpn.ps1" }
 # Agents after Node.js, which the npm-based agents and add-ons need
 $results += Invoke-Step 'opencode'     { & "$g\setup-opencode.ps1" }
-$results += Invoke-Step 'kilo-cli'     { & "$s\setup-kilo-cli.ps1" }
+$results += Invoke-Step 'kilo-cli'     { & "$g\setup-kilo-cli.ps1" }
 # $results += Invoke-Step 'gemini-cli'   { & "$s\setup-gemini-cli.ps1" }
 $results += Invoke-Step 'cline-cli'    { & "$s\setup-cline-cli.ps1" }
 $results += Invoke-Step 'antigravity-cli' { & "$s\setup-antigravity-cli.ps1" }

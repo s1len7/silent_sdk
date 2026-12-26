@@ -1,8 +1,8 @@
-# Setup the Kilo Code CLI (official @kilocode/cli, npm). Run as admin, after the OpenCode
-# step installs Node.js. No account or API key is configured here; run /connect on first use.
+# Setup the Kilo Code CLI (official @kilocode/cli, npm). Windows common
+# script: run setup-nodejs.ps1 first so Node.js/npm exist. No account or
+# API key is configured here; the anonymous free models work without login,
+# and /connect is only needed for a paid account.
 # Docs: https://kilo.ai/docs/code-with-ai/platforms/cli
-# Telemetry: product telemetry is on by default; experimental.openTelemetry = false
-# in ~/.config/kilo/kilo.jsonc turns it off.
 # Telemetry: product telemetry is on by default; experimental.openTelemetry = false
 # in ~/.config/kilo/kilo.jsonc turns it off.
 
@@ -21,11 +21,13 @@ $ErrorActionPreference = 'Stop'
 
 $logDir = if ($env:SILENT_SDK_LOG_DIR) { $env:SILENT_SDK_LOG_DIR } else { $env:TEMP }
 New-Item -ItemType Directory -Force $logDir | Out-Null
-. (Join-Path $PSScriptRoot 'lib-agent-rules.ps1')
-. (Join-Path $PSScriptRoot 'lib-telemetry.ps1')
+. (Join-Path $PSScriptRoot '..\..\desktop\scripts\lib-agent-rules.ps1')
+. (Join-Path $PSScriptRoot '..\..\desktop\scripts\lib-telemetry.ps1')
 
-# Node.js and the npm global bin in this session too (a fresh install only updates PATH for new processes)
-foreach ($dir in "$env:ProgramFiles\nodejs", "$env:APPDATA\npm") {
+# Node.js and the npm global bin in this session too (a fresh install only
+# updates PATH for new processes). Node.js is machine-wide when installed
+# from an admin session and per-user otherwise; cover both locations.
+foreach ($dir in "$env:ProgramFiles\nodejs", "$env:LOCALAPPDATA\Programs\nodejs", "$env:APPDATA\npm") {
     if (($env:Path -split ';') -notcontains $dir) { $env:Path = "$dir;$env:Path" }
 }
 
@@ -83,5 +85,5 @@ if (-not $version) { throw 'kilo --version returned no version. Reinstall @kiloc
 
 Write-LogConsole 'setup-kilo-cli' "Kilo Code CLI $version setup done: $kiloPath"
 Write-Host "Update: npm i -g --allow-scripts=@kilocode/cli @kilocode/cli@latest"
-Write-Host "Run 'kilo' in a new terminal. Use /connect on first run"
+Write-Host "Run 'kilo' in a new terminal. The free models need no login; use /connect only for a paid account"
 [void](Invoke-AgentRules 'Kilo')
