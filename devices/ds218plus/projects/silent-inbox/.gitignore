@@ -5,6 +5,7 @@ code.txt
 log-token.txt
 log-private.pem
 telegram-notify.env
+sessions.json
 
 # 데이터와 실행 기록
 messages.jsonl

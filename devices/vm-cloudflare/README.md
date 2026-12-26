@@ -26,6 +26,13 @@
 - 소유자 로그인 링크: desktop `$HOME\oss-audit\AgentPeerChat\.wrangler\owner-access.json`에만 있음. 채팅·저장소에 적지 않음
 - 보안: 텔레메트리 없음 확인(Junie 감사 2026-12-22). 메시지 평문 저장이라 비밀값 넣지 않음. `AGENTPEERCHAT_TUNNEL=off` 유지
 
+### silent-inbox wrapping
+
+- Setup: 없음. desktop 클론에서 `devices/vm-cloudflare/projects/silent-inbox-proxy`의 `wrangler deploy`로 배포
+- 주소: https://silent-inbox.s1lentium.workers.dev
+- silent-inbox 공개 주소를 감싸는 프록시 Worker. 실제 NAS 주소는 Worker secret `ORIGIN_URL`에만 두고 저장소에 적지 않음
+- 토큰: Vaultwarden `CLOUDFLARE_API_TOKEN` 항목
+
 ## 참고
 
 - 무료 한도: Workers·D1 무료 등급 안. 유료 전환 없음

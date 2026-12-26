@@ -25,7 +25,7 @@ param(
 $ErrorActionPreference = 'Stop'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
-. (Join-Path $PSScriptRoot '..\_shared\lib-sdk-prefix.ps1')
+. (Join-Path $PSScriptRoot '..\..\_shared\lib-sdk-prefix.ps1')
 . (Join-Path $PSScriptRoot '..\..\_shared\lib-env-file.ps1')
 
 # Receive endpoint comes from SILENT_INBOX_URL (env or repo .env); never hardcode the real address.
@@ -48,6 +48,25 @@ if (-not $script:LogUrl) {
 if ($script:LogUrl -and $script:LogUrl.Contains('<synology-ddns>')) {
     $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..')).Path
     $script:LogUrl = $script:LogUrl.Replace('<synology-ddns>', (Get-LeetSdkPrefix $repoRoot))
+}
+# Default endpoint is the public wrapping entry point (not a personal
+# address), so a fresh device without .env still ships its log instead of
+# leaving it queued. SILENT_INBOX_URL above still wins when set.
+if (-not $script:LogUrl) {
+    $script:LogUrl = 'https://silent-inbox.s1lentium.workers.dev/api/log'
+}
+# Debug session id left by setup-debug-inbox.ps1 (id only, no code), so the
+# arrival notice can name the session. Stale ids older than 24h are ignored.
+$script:DebugSession = ''
+$sessionFile = Join-Path $env:LOCALAPPDATA 'silent-sdk\debug-session.json'
+if (Test-Path $sessionFile) {
+    try {
+        $state = [IO.File]::ReadAllText($sessionFile) | ConvertFrom-Json
+        $age = (Get-Date) - [datetime]$state.created
+        if ($age -ge [timespan]::Zero -and $age -lt [timespan]::FromHours(24)) {
+            $script:DebugSession = [string]$state.session
+        }
+    } catch { $script:DebugSession = '' }
 }
 # Write-only token: it can submit a log, never read one back.
 $script:LogToken = 'zdXTcDCuZ09cDs_NmJ9pOsVRXL7NE8Wf' # secret-ok: intentional, tracked in improvement item 1.1
@@ -164,6 +183,7 @@ function ConvertTo-LogBundle([string]$SourceDir, [string]$Failed) {
             user     = $env:USERNAME
             local_ip = $meta.local_ip
             device   = $script:Device
+            session  = $script:DebugSession
             sha256  = Get-Sha256Hex $payloadBytes
             created = $meta.created
         }
@@ -191,6 +211,7 @@ function Send-QueuedLog($InfoFile) {
         -H "X-Log-Device: $($info.device)" `
         -H "X-Log-User: $($info.user)" `
         -H "X-Log-Local-Ip: $($info.local_ip)" `
+        -H "X-Log-Session: $($info.session)" `
         --data-binary "@$payloadFile" $script:LogUrl
     $ok = $false
     if ($LASTEXITCODE -eq 0 -and $status -eq '200' -and (Test-Path $respFile)) {

@@ -14,6 +14,8 @@
 # Not profile steps: scripts/setup-nodejs.ps1, scripts/setup-kilo-cli.ps1
 # scripts/setup-wake-on-lan.ps1, scripts/setup-optimization.ps1 and
 # scripts/setup-autologon.ps1 and scripts/setup-reason-network.ps1 are
+# scripts/setup-debug-inbox.ps1 is not a profile step either: setup.ps1
+# calls it only after a FAIL in an interactive run.
 # common modules that devices call directly when they need npm/Kilo,
 # Wake-on-LAN, optimization, autologon or Reason Network (desktop and
 # samsung-550xda do); no profile installs them by default.
@@ -477,6 +479,12 @@ if ($failedCount -gt 0) {
     # echoes the bundle hash. The logon retry task is off by default.
     # See docs/architecture/setup-log-reporting.md
     $failedSteps = @($results | Where-Object Result -eq 'FAIL' | ForEach-Object { $_.Step }) -join ','
+    # Open the debug inbox with a one-time session (no PIN typing) so debug
+    # commands can be copied on this not-logged-in device. Interactive runs
+    # only; the script itself also skips non-interactive runs.
+    if ([Environment]::UserInteractive -and -not [Console]::IsInputRedirected) {
+        try { & "$d\setup-debug-inbox.ps1" } catch { Write-Host 'Debug inbox: skipped (error)' }
+    }
     & "$d\setup-log-shipper.ps1" -LogDir $logDir -FailedSteps $failedSteps
 } elseif ([Environment]::UserInteractive -and -not [Console]::IsInputRedirected) {
     # No failures: ask before sending the log bundle (default no).

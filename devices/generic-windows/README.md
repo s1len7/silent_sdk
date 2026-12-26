@@ -147,6 +147,10 @@ complete (standard + VS Code 확장):
 - 다시 실행 시: 이미 가입돼 있고 MCP가 등록돼 있으면 건너뜀
 
 
+### debug-inbox
+- Setup: [scripts/setup-debug-inbox.ps1](scripts/setup-debug-inbox.ps1) (프로필 단계는 아니고, 전체 셋업이 FAIL로 끝나면 대화형 실행일 때만 자동으로 호출됨. 장비가 만든 일회용 코드로 silent-inbox 디버그 세션을 등록하고 브라우저를 자동으로 열어, 로그인 안 된 장비에서도 PIN 입력 없이 디버깅 명령을 받아 복사할 수 있게 함. 주소는 `silent-inbox.s1lentium.workers.dev` wrapping 진입점을 기본으로 쓰고 `-InboxUrl`이나 `SILENT_INBOX_URL`로 바꿀 수 있음. 세션은 24시간 뒤 만료되고 자기 세션 메시지만 보임)
+- 다시 실행 시: 건너뛰지 않고 새 일회용 세션을 발급함. 비대화형(SSH 등) 실행에서는 SKIP으로 남기고 브라우저를 열지 않음. 세션 발급에 실패해도 셋업 결과는 바뀌지 않음
+
 ## 반납 전 정리 (Cleanup)
 
 설치된 프로그램(git, VS Code, OpenCode CLI 등)은 유지하고, `silent_sdk` 저장소와 개인/비공개 정보만 정리합니다. openssh 단계에서 가져온 GitHub 키도 함께 지웁니다.

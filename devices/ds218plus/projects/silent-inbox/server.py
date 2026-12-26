@@ -53,6 +53,59 @@ LOG_NOTIFY_LAST = [0.0]  # 텔레그램 도착 알림 쿨다운(스팸 시 알�
 LOG_NOTIFY_PENDING = [0]  # 쿨다운 동안 모아 둔 도착 건수(요약 알림용)
 LOG_FULL_ALERT_LAST = [0.0]  # 용량 상한 거부 알림 쿨다운
 LOG_LOCK = threading.Lock()  # 수신 중복 검사, 저장, GC, 용량 판정 직렬화
+SESSIONS_FILE = BASE / "sessions.json"
+SESSION_TTL = 24 * 3600  # 일회용 디버그 세션 만료(24시간)
+SESSION_ATTEMPTS = {}  # ip -> [발급 횟수, 창 시작 시각]
+SESSION_LOCK = threading.Lock()
+SESSION_NOTIFY_LAST = [0.0]  # 세션 시작 알림 쿨다운
+SESSION_MSG_ATTEMPTS = {}  # 세션 id -> [전송 횟수, 창 시작 시각]
+
+
+def load_sessions():
+    try:
+        data = json.loads(SESSIONS_FILE.read_text())
+        return data if isinstance(data, dict) else {}
+    except Exception:
+        return {}
+
+
+def save_sessions(sessions):
+    tmp = SESSIONS_FILE.with_suffix(".tmp")
+    tmp.write_text(json.dumps(sessions, ensure_ascii=False))
+    os.chmod(tmp, 0o600)
+    tmp.rename(SESSIONS_FILE)
+
+
+def prune_sessions(sessions):
+    now = time.time()
+    return {sid: item for sid, item in sessions.items()
+            if isinstance(item, dict) and item.get("expires", 0) > now}
+
+
+def find_session_by_code(code):
+    """일회용 코드 해시가 맞는 살아 있는 세션 id를 돌려준다. 없으면 None."""
+    if not code:
+        return None
+    digest = hashlib.sha256(code.encode()).hexdigest()
+    with SESSION_LOCK:
+        sessions = prune_sessions(load_sessions())
+        for sid, item in sessions.items():
+            if secrets.compare_digest(item.get("code_hash", ""), digest):
+                return sid
+    return None
+
+
+def valid_session_cookie(value):
+    """쿠키 값 '세션id.코드'가 살아 있는 세션과 맞으면 세션 id를 돌려준다."""
+    sid, _, code = value.partition(".")
+    if not sid or not code:
+        return None
+    digest = hashlib.sha256(code.encode()).hexdigest()
+    with SESSION_LOCK:
+        item = prune_sessions(load_sessions()).get(sid)
+    if item and secrets.compare_digest(item.get("code_hash", ""), digest):
+        return sid
+    return None
 
 
 def log_dirs():
@@ -125,17 +178,17 @@ def notify_telegram(text):
 ARRIVALS = LOGS / "arrivals.jsonl"  # assistant 자동 알림용 도착 기록(메타만, 로그 본문 아님)
 
 
-def record_arrival(code, host, user, local_ip, source_ip, saved):
+def record_arrival(code, host, user, local_ip, source_ip, saved, session=""):
     """도착 메타를 남긴다. VM 감시가 이 파일을 읽어 assistant에게 알린다."""
     log_dirs()
     item = {"ts": time.strftime("%Y-%m-%d %H:%M:%S"), "receipt": code,
             "host": host, "user": user, "local_ip": local_ip,
-            "source_ip": source_ip, "file": saved}
+            "source_ip": source_ip, "file": saved, "session": session}
     with ARRIVALS.open("a") as fh:
         fh.write(json.dumps(item, ensure_ascii=False) + "\n")
 
 
-def notify_log_arrival(code, host, user="", local_ip="", source_ip=""):
+def notify_log_arrival(code, host, user="", local_ip="", source_ip="", session=""):
     """도착 알림. 접수 코드, 장비(호스트+IP), 사용자, 시각을 줄 단위로 보낸다.
 
     5분 쿨다운 동안 도착한 건은 모아 두었다가 요약 한 건으로 보낸다.
@@ -159,6 +212,8 @@ def notify_log_arrival(code, host, user="", local_ip="", source_ip=""):
              f"장비: {device_line}"]
     if user:
         lines.append(f"사용자: {user}")
+    if session:
+        lines.append(f"세션 번호: {session}")
     lines.append(f"시각: {stamp}")
     if pending:
         lines.append(f"그 사이 {pending}건 더 도착")
@@ -355,15 +410,38 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, *args):
         pass
 
-    def authorized(self, query):
+    def scope(self, query):
+        """인증 범위. 전체 권한은 'full', 디버그 세션은 세션 id, 없으면 None."""
         if secrets.compare_digest(query.get("t", [""])[0], TOKEN):
-            return True
+            return "full"
         cookie = self.headers.get("Cookie", "")
+        session_sid = None
         for part in cookie.split(";"):
             name, _, value = part.strip().partition("=")
             if name == "auth" and secrets.compare_digest(value, TOKEN):
-                return True
-        return False
+                return "full"
+            if name == "session":
+                session_sid = valid_session_cookie(value) or session_sid
+        return session_sid
+
+    def authorized(self, query):
+        return self.scope(query) is not None
+
+    def client_ip(self):
+        """속도 제한 키. 프록시 뒤(루프백 상대)에서는 X-Forwarded-For를 쓴다."""
+        peer = self.client_address[0]
+        if peer in ("127.0.0.1", "::1"):
+            forwarded = self.headers.get("X-Forwarded-For", "").split(",")[0].strip()
+            if forwarded:
+                return forwarded
+        return peer
+
+    def content_length(self, cap):
+        try:
+            length = int(self.headers.get("Content-Length", 0))
+        except ValueError:
+            return -1
+        return length if 0 <= length <= cap else -1
 
     def reply(self, code, body, content_type="application/json"):
         raw = body if isinstance(body, bytes) else body.encode()
@@ -379,10 +457,28 @@ class Handler(BaseHTTPRequestHandler):
         if parsed.path == "/healthz":
             return self.reply(200, "ok", "text/plain")
         if parsed.path.startswith("/s/"):
-            ip = self.client_address[0]
+            ip = self.client_ip()
             fails, locked_until = ATTEMPTS.get(ip, [0, 0])
             if time.time() < locked_until:
                 return self.reply(429, "locked", "text/plain")
+            sid = find_session_by_code(parsed.path[3:])
+            if sid:
+                ATTEMPTS.pop(ip, None)
+                # 일회용: 입장 코드 해시를 쿠키 토큰 해시로 교체해 코드 재사용을 막는다
+                cookie_token = secrets.token_urlsafe(24)
+                with SESSION_LOCK:
+                    sessions = prune_sessions(load_sessions())
+                    if sid in sessions:
+                        sessions[sid]["code_hash"] = hashlib.sha256(cookie_token.encode()).hexdigest()
+                        save_sessions(sessions)
+                self.send_response(302)
+                self.send_header("Location", "/")
+                self.send_header("Set-Cookie",
+                    f"session={sid}.{cookie_token}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age={SESSION_TTL}")
+                self.send_header("Cache-Control", "no-store")
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+                return
             if secrets.compare_digest(parsed.path[3:], CODE):
                 ATTEMPTS.pop(ip, None)
                 self.send_response(302)
@@ -396,7 +492,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(403, "forbidden", "text/plain")
         if parsed.path == "/" and not self.authorized(query):
             return self.reply(200, LOGIN_PAGE, "text/html; charset=utf-8")
-        if not self.authorized(query):
+        scope = self.scope(query)
+        if scope is None:
             return self.reply(403, "forbidden", "text/plain")
         if parsed.path == "/":
             return self.reply(200, PAGE, "text/html; charset=utf-8")
@@ -405,7 +502,10 @@ class Handler(BaseHTTPRequestHandler):
             if DATA.exists():
                 for line in DATA.read_text().splitlines():
                     if line.strip():
-                        items.append(json.loads(line))
+                        item = json.loads(line)
+                        # 디버그 세션은 자기 세션 메시지만 본다
+                        if scope == "full" or item.get("session") == scope:
+                            items.append(item)
             return self.reply(200, json.dumps(items, ensure_ascii=False))
         return self.reply(404, "not found", "text/plain")
 
@@ -413,12 +513,14 @@ class Handler(BaseHTTPRequestHandler):
         parsed = urlparse(self.path)
         query = parse_qs(parsed.query)
         if parsed.path == "/api/login":
-            ip = self.client_address[0]
+            ip = self.client_ip()
             fails, locked_until = ATTEMPTS.get(ip, [0, 0])
             if time.time() < locked_until:
                 return self.reply(429, "locked", "text/plain")
-            length = int(self.headers.get("Content-Length", 0))
-            body = self.rfile.read(min(length, 1024))
+            length = self.content_length(1024)
+            if length < 0:
+                return self.reply(413, "too large", "text/plain")
+            body = self.rfile.read(length)
             try:
                 pin = str(json.loads(body or b"{}").get("pin", ""))
             except Exception:
@@ -439,11 +541,62 @@ class Handler(BaseHTTPRequestHandler):
             else:
                 ATTEMPTS[ip] = [fails, 0]
             return self.reply(403, "wrong pin", "text/plain")
+        if parsed.path == "/api/session":
+            # 장비가 만든 일회용 코드를 등록한다. 발급 권한은 로그 토큰과 같다.
+            if not secrets.compare_digest(self.headers.get("X-Log-Token", ""), LOG_TOKEN):
+                return self.reply(403, "forbidden", "text/plain")
+            ip = self.client_ip()
+            with SESSION_LOCK:
+                count, window = SESSION_ATTEMPTS.get(ip, [0, time.time()])
+                if time.time() - window > 3600:
+                    count, window = 0, time.time()
+                if count >= 10:
+                    return self.reply(429, "rate limited", "text/plain")
+                SESSION_ATTEMPTS[ip] = [count + 1, window]
+            length = self.content_length(4096)
+            if length < 0:
+                return self.reply(413, "too large", "text/plain")
+            body = self.rfile.read(length)
+            try:
+                req = json.loads(body or b"{}")
+            except Exception:
+                req = {}
+            code = str(req.get("code", ""))
+            if not re.fullmatch(r"[A-Za-z0-9_-]{16,64}", code):
+                return self.reply(400, "bad code", "text/plain")
+            host = re.sub(r"[^A-Za-z0-9_-]", "", str(req.get("host", "unknown")))[:40] or "unknown"
+            device = re.sub(r"[^A-Za-z0-9_-]", "", str(req.get("device", "unknown")))[:40] or "unknown"
+            with SESSION_LOCK:
+                sessions = prune_sessions(load_sessions())
+                if len(sessions) >= 50:
+                    return self.reply(429, "too many sessions", "text/plain")
+                digest = hashlib.sha256(code.encode()).hexdigest()
+                if any(secrets.compare_digest(item.get("code_hash", ""), digest)
+                       for item in sessions.values()):
+                    return self.reply(409, "duplicate code", "text/plain")
+                sid = secrets.token_hex(6).upper()
+                while sid in sessions:
+                    sid = secrets.token_hex(6).upper()
+                sessions[sid] = {
+                    "code_hash": digest,
+                    "created": time.time(),
+                    "expires": time.time() + SESSION_TTL,
+                    "host": host, "device": device,
+                }
+                save_sessions(sessions)
+            if time.time() - SESSION_NOTIFY_LAST[0] > 300:
+                SESSION_NOTIFY_LAST[0] = time.time()
+                stamp = time.strftime("%Y-%m-%d %H:%M:%S")
+                threading.Thread(target=notify_telegram, args=(
+                    "[silent-nas][silent-inbox] 디버그 세션 시작\n"
+                    f"세션 번호: {sid}\n장비: {device}/{host}\n시각: {stamp}",),
+                    daemon=True).start()
+            return self.reply(200, json.dumps({"session": sid, "expires_in": SESSION_TTL}))
         if parsed.path == "/api/log":
             # 쓰기 전용 수신: 로그 토큰으로는 보내기만 되고 읽을 수 없다
             if not secrets.compare_digest(self.headers.get("X-Log-Token", ""), LOG_TOKEN):
                 return self.reply(403, "forbidden", "text/plain")
-            ip = self.client_address[0]
+            ip = self.client_ip()
             count, window = LOG_ATTEMPTS.get(ip, [0, time.time()])
             if time.time() - window > 3600:
                 count, window = 0, time.time()
@@ -477,6 +630,9 @@ class Handler(BaseHTTPRequestHandler):
             host = re.sub(r"[^A-Za-z0-9_-]", "", self.headers.get("X-Log-Host", query.get("host", ["unknown"])[0]))[:40] or "unknown"
             device = re.sub(r"[^A-Za-z0-9_-]", "", self.headers.get("X-Log-Device", "unknown"))[:40] or "unknown"
             user = re.sub(r"[^A-Za-z0-9_.-]", "", self.headers.get("X-Log-User", ""))[:40]
+            session = re.sub(r"[^A-Za-z0-9]", "", self.headers.get("X-Log-Session", ""))[:16]
+            if session and session not in prune_sessions(load_sessions()):
+                session = ""  # 살아 있는 세션이 아니면 번호를 믿지 않는다
             ip_re = r"\d{1,3}(?:\.\d{1,3}){3}"
             m = re.fullmatch(ip_re, self.headers.get("X-Log-Local-Ip", "").strip())
             local_ip = m.group(0) if m else ""
@@ -521,27 +677,48 @@ class Handler(BaseHTTPRequestHandler):
                         "text": f"셋업 로그 도착: 접수 코드 {code}, 장비 {device}/{host}, {len(body)} bytes (격리)"}
                 with DATA.open("a") as fh:
                     fh.write(json.dumps(item, ensure_ascii=False) + "\n")
-                record_arrival(code, host, user, local_ip, source_ip, saved)
-                notify_log_arrival(code, host, user, local_ip, source_ip)
+                record_arrival(code, host, user, local_ip, source_ip, saved, session)
+                notify_log_arrival(code, host, user, local_ip, source_ip, session)
                 try:
                     gc_logs()
                 except Exception as exc:
                     log("error", f"gc failed: {exc}")
                 return self.reply(200, json.dumps({"saved": saved, "receipt": code, "sha256": digest}))
-        if not self.authorized(query):
+        scope = self.scope(query)
+        if scope is None:
             return self.reply(403, "forbidden", "text/plain")
-        length = int(self.headers.get("Content-Length", 0))
-        if length > MAX_BODY:
+        length = self.content_length(MAX_BODY)
+        if length < 0:
             return self.reply(413, "too large", "text/plain")
         body = self.rfile.read(length)
         if parsed.path == "/api/messages":
-            item = json.loads(body or b"{}")
+            try:
+                item = json.loads(body or b"{}")
+            except Exception:
+                return self.reply(400, "bad json", "text/plain")
+            if not isinstance(item, dict):
+                return self.reply(400, "bad json", "text/plain")
+            if scope != "full":
+                count, window = SESSION_MSG_ATTEMPTS.get(scope, [0, time.time()])
+                if time.time() - window > 3600:
+                    count, window = 0, time.time()
+                if count >= 100 or len(str(item.get("text", ""))) > 4000:
+                    return self.reply(429, "rate limited", "text/plain")
+                SESSION_MSG_ATTEMPTS[scope] = [count + 1, window]
             item["ts"] = time.time()
-            item.setdefault("from", "me")
+            if scope != "full":
+                # 디버그 세션은 자기 이름으로만, 명령 없이 보낼 수 있다
+                item["from"] = "me"
+                item["session"] = scope
+                item.pop("cmd", None)
+            else:
+                item.setdefault("from", "me")
             with DATA.open("a") as fh:
                 fh.write(json.dumps(item, ensure_ascii=False) + "\n")
             return self.reply(200, "{}")
         if parsed.path == "/api/upload":
+            if scope != "full":
+                return self.reply(403, "forbidden", "text/plain")
             name = Path(query.get("name", ["file"])[0]).name or "file"
             saved = f"{int(time.time())}-{name}"
             UPLOADS.mkdir(exist_ok=True)
