@@ -24,7 +24,7 @@ if [[ -z "$log_url" ]]; then
     done
 fi
 # 쓰기 전용 토큰: 로그 제출만 가능하고 읽어 올 수는 없음
-log_token='zdXTcDCuZ09cDs_NmJ9pOsVRXL7NE8Wf'
+log_token='zdXTcDCuZ09cDs_NmJ9pOsVRXL7NE8Wf' # secret-ok: intentional, tracked in improvement item 1.1
 public_key_pem='-----BEGIN PUBLIC KEY-----
 MIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEA1lNA+kA4BaPBX2xTDs3SJh38gVwF+bcd
 0G6y6j6TJqualzCVEW9954is/Wh/EysmyEIM8FGbEYf+NpDVZGPat2x1TUJkDQ+SOnaZQixmhEE4

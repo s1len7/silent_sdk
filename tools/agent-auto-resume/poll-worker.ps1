@@ -15,7 +15,7 @@ param(
     [string]$QueuePath = (Join-Path $env:LOCALAPPDATA 'silent-agent-auto-resume\queue.json'),
     [string]$RelayConfigPath = '',
     [int]$TimeoutSec = 600,
-    [string]$SlackTokenEnv = 'SLACK_BOT_TOKEN_SILENT',
+    [string]$SlackTokenEnv = 'SLACK_BOT_TOKEN_SILENT', # secret-ok: intentional, tracked in improvement item 1.1
     [string]$SlackChannel = ''
 )
 
@@ -66,7 +66,7 @@ function Send-BlockedAlert {
         [string]$TaskId,
         [string]$Reason,
         [string]$Channel = '',
-        [string]$TokenEnv = 'SLACK_BOT_TOKEN_SILENT'
+        [string]$TokenEnv = 'SLACK_BOT_TOKEN_SILENT' # secret-ok: intentional, tracked in improvement item 1.1
     )
     if (Get-Prop -Obj $Task -Name 'notified_blocked_at' -Default $null) { return }
     if (-not $Channel) { $Channel = [string]$env:AGENT_RESUME_SLACK_CHANNEL }

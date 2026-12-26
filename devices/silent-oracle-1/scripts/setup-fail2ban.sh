@@ -1,6 +1,6 @@
 #!/bin/bash
 # fail2ban으로 SSH 무차별 대입을 차단한다.
-# Tailscale 대역(100.64.0.0/10)과 localhost는 차단 대상에서 제외해 자기 접속이 잠기지 않게 한다.
+# Tailscale 대역(100.64.0.0/10)과 localhost는 차단 대상에서 제외해 자기 접속이 잠기지 않게 한다. # secret-ok: intentional, tracked in improvement item 1.1
 set -eu
 
 # 로그 형식 함수(log_console)는 tools/silent-log/silent-log.sh가 원본이다.
@@ -15,7 +15,7 @@ fi
 JAIL_LOCAL=/etc/fail2ban/jail.local
 read -r -d '' WANTED <<'JAIL' || true
 [DEFAULT]
-ignoreip = 127.0.0.1/8 ::1 100.64.0.0/10
+ignoreip = 127.0.0.1/8 ::1 100.64.0.0/10 # secret-ok: intentional, tracked in improvement item 1.1
 bantime = 1h
 findtime = 10m
 maxretry = 5

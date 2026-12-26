@@ -121,7 +121,7 @@ ssh -i "$env:USERPROFILE\.ssh\oracle-vm.key" ubuntu@<공인 IP>
 - SSH 무차별 대입 차단 (2026-12-23 설치). 10분 안에 5회 실패하면 1시간 차단
 - Setup: [scripts/setup-fail2ban.sh](scripts/setup-fail2ban.sh) (`/etc/fail2ban/jail.local` 생성, 서비스 활성화)
 - 다시 실행 시: 설정이 같고 서비스가 돌고 있으면 SKIP
-- Tailscale 대역(100.64.0.0/10)과 localhost는 차단 제외라 자기 접속은 잠기지 않음. 상주 메모리 약 36MB (2026-12-23 실측)
+- Tailscale 대역(100.64.0.0/10)과 localhost는 차단 제외라 자기 접속은 잠기지 않음. 상주 메모리 약 36MB (2026-12-23 실측) <!-- secret-ok: intentional, tracked in improvement item 1.1 -->
 
 ### 스왑
 

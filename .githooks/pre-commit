@@ -139,6 +139,13 @@ if [ $# -eq 0 ]; then
     sh .githooks/check-tray-services.sh || fail=1
     # 참조가 가리키는 파일·폴더가 실제로 있는지 검사한다.
     sh .githooks/check-references.sh || fail=1
+    # 비밀값처럼 보이는 리터럴과 깨진 마크다운 링크를 막는다.
+    sh .githooks/check-secrets.sh || fail=1
+    staged_md_links=$(git diff --cached --name-only --diff-filter=ACM -- '*.md')
+    if [ -n "$staged_md_links" ]; then
+        # shellcheck disable=SC2086
+        sh .githooks/check-links.sh $staged_md_links || fail=1
+    fi
 elif [ "$1" = "--all" ]; then
     # CI: 추적 중인 텍스트 파일 전체를 같은 기준으로 검사한다.
     git ls-files | while IFS= read -r f; do
@@ -160,6 +167,15 @@ elif [ "$1" = "--all" ]; then
     } || fail=1
     sh .githooks/check-tray-services.sh || fail=1
     sh .githooks/check-references.sh || fail=1
+    # 스테이징 전용이던 검사도 전체 파일 기준으로 돌려 --no-verify 우회를 잡는다.
+    # shellcheck disable=SC2046
+    sh .githooks/check-example-secrets.sh $(git ls-files -- '*.example.*' '*example*.json') || fail=1
+    # shellcheck disable=SC2046
+    sh .githooks/check-safety-report.sh $(git ls-files -- '*.md') || fail=1
+    # shellcheck disable=SC2046
+    sh .githooks/check-path-verify.sh $(git ls-files -- '*.ps1') || fail=1
+    sh .githooks/check-secrets.sh --all || fail=1
+    sh .githooks/check-links.sh || fail=1
 else
     # 지정한 파일만 검사한다. 바이너리 파일은 건너뛴다.
     for f in "$@"; do

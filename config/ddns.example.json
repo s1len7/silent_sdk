@@ -10,7 +10,7 @@
       "email_capable": false
     },
     {
-      "name": "example.synology.me",
+      "name": "ddns.example.com",
       "provider": "synology",
       "record_type": "A",
       "target_device": "ds218plus",
