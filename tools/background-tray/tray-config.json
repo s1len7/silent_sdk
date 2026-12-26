@@ -103,5 +103,13 @@
       "task": "SilentAgentAutoResumePoll",
       "reason": "주기 실행되는 자동 재개 폴링 작업이라 상시 서비스 감시 대상이 아님"
     }
+  ],
+  "shortcuts": [
+    {
+      "name": "Process & autostart viewer (Autoruns)",
+      "target": "%ProgramFiles%\\Sysinternals\\Autoruns64.exe",
+      "installUrl": "https://learn.microsoft.com/en-us/sysinternals/downloads/autoruns",
+      "source": "devices/desktop/scripts/setup-sysinternals.ps1"
+    }
   ]
 }

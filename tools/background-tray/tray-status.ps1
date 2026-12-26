@@ -286,6 +286,24 @@ function Sync-TrayIcon {
         $hostName = $env:COMPUTERNAME.ToLower()
         [System.Windows.Forms.Clipboard]::SetText("http://$hostName.local:$script:monitorPort/?t=$(Get-MonitorToken)")
     })
+    $cfg = Get-TrayConfig
+    if ($null -ne $cfg -and $null -ne $cfg.shortcuts) {
+        foreach ($sc in @($cfg.shortcuts)) {
+            $target = [Environment]::ExpandEnvironmentVariables([string]$sc.target)
+            $label = if ($sc.name) { [string]$sc.name } else { $target }
+            $item = $menu.Items.Add($label)
+            if (Test-Path -LiteralPath $target) {
+                $item.Add_Click({ Start-Process $target }.GetNewClosure())
+            } elseif ($sc.installUrl) {
+                $item.Text = "$label (not installed - open install page)"
+                $installUrl = [string]$sc.installUrl
+                $item.Add_Click({ Start-Process $installUrl }.GetNewClosure())
+            } else {
+                $item.Text = "$label (not installed)"
+                $item.Enabled = $false
+            }
+        }
+    }
     $r = $menu.Items.Add('Refresh')
     $r.Add_Click({ Sync-TrayIcon })
     $e = $menu.Items.Add('Exit indicator')
