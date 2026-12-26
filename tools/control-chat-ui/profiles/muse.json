@@ -36,5 +36,5 @@
     ]
   },
   "quota_pattern": "",
-  "send_wait_seconds": 3
+  "send_wait_seconds": 12
 }
