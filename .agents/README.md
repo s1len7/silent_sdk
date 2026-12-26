@@ -19,7 +19,7 @@
 | --- | --- | --- | --- |
 | `rules/` | 추적 | Claude Code (`.claude/rules` 정션) | 타 에이전트는 루트 `AGENTS.md` 포인터로 진입 |
 | `skills/` | 추적 | Codex·OpenCode·Kilo·Gemini CLI·Antigravity·Kiro CLI·Junie | Claude Code는 `.claude/skills` 정션, OpenClaw 등은 setup 복사 |
-| `commands/` | 추적 | Claude Code (`.claude/commands` 정션) | 슬래시 커맨드 원본 ([`/audit-docs`](commands/audit-docs.md)) |
+| `commands/` | 추적 | Claude Code (`.claude/commands` 정션) | 슬래시 커맨드 원본 ([`/audit-docs`](commands/audit-docs.md), [`/init`](commands/init.md)) |
 | `agents/` | 추적 | Claude Code (`.claude/agents` 정션) | 서브에이전트 정의 원본 ([`docs-reviewer`](agents/docs-reviewer.md)) |
 | `agent-memory/` | 무시 (`.gitignore`) | Claude Code (`.claude/agent-memory` 정션) | 로컬 전용 (업로드 차단, `.gitkeep`만 유지) |
 | `output-styles/` | 추적 | Claude Code (`.claude/output-styles`) | 출력 스타일 정의 ([`silent-report`](output-styles/silent-report.md)) |
@@ -54,6 +54,7 @@
 | [dotenv-secret](skills/dotenv-secret/SKILL.md) | 스크립트가 `.env` 비밀값을 화면·로그·문서에 남기지 않고 읽어 쓸 때 | 자체 작성 |
 | [free-model-check](skills/free-model-check/SKILL.md) | 에이전트에 쓸 AI 모델을 고르거나 바꾸기 전에 무료 여부와 도구 호출을 실제 요청으로 시험할 때 | 자체 작성 |
 | [git-commit-push](skills/git-commit-push/SKILL.md) | silent_sdk나 파생 저장소에서 커밋·푸시를 요청받았을 때 | 자체 작성 |
+| [init](skills/init/SKILL.md) | 하위 폴더 초기화(`README.md`, 조건부 `AGENTS.md`·`.gitkeep`·`.gitignore`) 및 검증 시 | 자체 작성 |
 | [openclaw-ops](skills/openclaw-ops/SKILL.md) | 로컬 OpenClaw Gateway(desktop)를 점검·운영할 때 | 자체 작성 |
 | [org-reporting](skills/org-reporting/SKILL.md) | 다중 에이전트 보고를 팀원 → 부팀장 → 팀장 순으로 취합·교차검증할 때 | 자체 작성 |
 | [oss-review](skills/oss-review/SKILL.md) | 오픈소스를 새로 고르거나, 이미 쓰는 것을 설치·업데이트·제거하기 전 | 자체 작성 |
