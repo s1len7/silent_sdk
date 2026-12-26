@@ -24,18 +24,18 @@ silent_sdk 개선 작업 목록입니다. 끝나면 항목을 지웁니다.
 
 ## 추가기능
 
-- [ ] 로컬 CLI 에이전트에 Context7, Github MCP 설치 기능 추가하기
+- [x] 로컬 CLI 에이전트에 Context7, Github MCP 설치 기능 추가하기 (setup-context7-mcp.ps1, setup-github-mcp.ps1)
 - [ ] Muse, Pickle 아키텍처 다이어그램 문서화
-- [ ] desktop Aside 셋업기능 추가
+- [x] desktop Aside 셋업기능 추가 (setup-aside.ps1, Project 등록 포함)
 - [ ] docs/architecture/agent-profiles.md에 Aside 반영
 
-- [ ] desktop 안드로이드 마이크 테스트 https://github.com/teamclouday/AndroidMic
+- [x] desktop 안드로이드 마이크 테스트 https://github.com/teamclouday/AndroidMic (Galaxy A25 연결·PC 수신 확인, CABLE Output 레벨 재확인 남음)
 
-- [ ] desktop Omniroute 테스트
-- [ ] desktop Omniroute 셋업기능 추가
+- [x] desktop Omniroute 테스트 (Vaaya provider 응답 확인)
+- [x] desktop Omniroute 셋업기능 추가 (setup-omniroute.ps1, 전체 셋업 마지막 단계 활성화)
 
-- [ ] desktop openultron 테스트
-- [ ] desktop openultron 셋업기능 추가
+- [x] desktop openultron 테스트 (OmniRoute 두뇌 연결, Ears ready 확인. 실제 발화 시험 남음)
+- [x] desktop openultron 셋업기능 추가 (setup-openultron.ps1)
 
 - [ ] desktop vercel 테스트
 - [ ] desktop supabase 테스트
@@ -48,7 +48,7 @@ silent_sdk 개선 작업 목록입니다. 끝나면 항목을 지웁니다.
 - [ ] open-agent-relay 이름 변경: agent-bridge
 
 
-- [ ] desktop Omniroute 셋업기능 추가
-- [ ] desktop openultron 셋업기능 추가
+- [x] desktop Omniroute 셋업기능 추가 (setup-omniroute.ps1, 전체 셋업 마지막 단계 활성화)
+- [x] desktop openultron 셋업기능 추가 (setup-openultron.ps1)
 - [ ] tools/open-agent-relay 이름 변경: tools/agent-bridge
 - [ ] `tools/control-chat-ui` Muse 사이드채팅방 목록 조회·전환(`list_rooms` / `select_room`) 추가 — 비포커스 `InvokePattern` 기준, 타 에이전트 위임 후보 (2026-12-26)
