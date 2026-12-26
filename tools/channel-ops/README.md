@@ -12,7 +12,7 @@ LLM 호출 없이 Discord REST API만 사용하며, **기본은 드라이런**�
 | 경로 | 역할 |
 | --- | --- |
 | `tools/channel-ops/channel_ops.py` | 본체: 클라이언트, 백업, 회전 판단·실행, CLI |
-| 로그 | 공용 `tools/silent-log/silent_log.py`를 import(벤더 사본 없음). 단독 실행 시 `Path(__file__).parents[1] / "silent-log"` 경로에서 찾는다 |
+| 로그 | 공용 `tools/silent-log/silent_log.py`를 import(벤더 사본 없음). 단독 실행 시 `Path(__file__).parents[1] / "silent-log"` 경로에서 찾고, 저장소 레이아웃이 없으면 조용히 다른 모듈을 쓰지 않고 실패한다 |
 | `tools/channel-ops/register-task.ps1` | Windows 작업 스케줄러 등록(멱등, 기본 드라이런) |
 | `tests/test_channel_ops.py` | 단위·엔드투엔드 테스트(로컬 HTTP 목 서버 사용, 외부 네트워크 없음) |
 

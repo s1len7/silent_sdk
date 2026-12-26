@@ -31,14 +31,13 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Sequence
 
-try:
-    import silent_log
-except ModuleNotFoundError:  # 단독 실행 대비: 저장소 공용 로그 모듈을 경로에서 직접 찾는다.
-    _shared_log_path = Path(__file__).resolve().parents[1] / "silent-log" / "silent_log.py"
-    if not _shared_log_path.is_file():
-        raise
-    sys.path.insert(0, str(_shared_log_path.parent))
-    import silent_log
+# 공용 로그 모듈을 우선한다(벤더 사본 없음). 도구가 저장소 밖으로 복사되면 경로를 찾을 수 없어
+# 조용히 다른 모듈을 쓰지 않고 바로 실패하게 둔다.
+_SHARED_LOG_FILE = Path(__file__).resolve().parents[1] / "silent-log" / "silent_log.py"
+if not _SHARED_LOG_FILE.is_file():
+    raise FileNotFoundError(f"shared log module not found: {_SHARED_LOG_FILE} (run inside the repo)")
+sys.path.insert(0, str(_SHARED_LOG_FILE.parent))
+import silent_log  # noqa: E402
 
 VERSION = "2026.12.26.1"
 API_VERSION = "10"
