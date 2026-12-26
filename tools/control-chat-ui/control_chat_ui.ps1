@@ -383,7 +383,9 @@ try {
                 if ($inputEl -and $inputEl.TryGetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern, [ref]$vpNow)) {
                     $curVal = [string]$vpNow.Current.Value
                 }
-                if ($curVal -eq $req.text -and $sendBtn -and $sendBtn.Current.IsEnabled) { $ready = $true; break }
+                $normCur = ($curVal -replace "`r`n", "`n").Trim()
+                $normReq = ($req.text -replace "`r`n", "`n").Trim()
+                if ($normCur -eq $normReq -and $sendBtn -and $sendBtn.Current.IsEnabled) { $ready = $true; break }
             }
             $invoked = $false
             if ($ready) {
