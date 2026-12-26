@@ -1146,6 +1146,24 @@ class DiscordProfileBridge:
         self.respond_to_everyone = profile_cfg.get("respond_to_everyone") is True
         # 토큰 소진 등으로 답할 수 없는 기간. 지나면 자동으로 풀린다.
         self.disabled_until = parse_disabled_until(profile_cfg.get("disabled_until"))
+        # 오프라인 응답 반복 제한. 0이면 매번 답한다.
+        raw_cooldown = profile_cfg.get("offline_reply_cooldown_seconds", 600)
+        self.offline_reply_cooldown_seconds = (
+            min(86400.0, float(raw_cooldown))
+            if isinstance(raw_cooldown, (int, float))
+            and not isinstance(raw_cooldown, bool)
+            and math.isfinite(raw_cooldown)
+            and raw_cooldown >= 0
+            else 600.0
+        )
+        # 프로필 전용 오프라인 사유 표시. 공통 코드 분기 없이 설정으로만 쓴다.
+        raw_reason = profile_cfg.get("offline_reason")
+        self.offline_reason = (
+            " ".join(str(raw_reason).split()).replace("@", "")[:120]
+            if isinstance(raw_reason, str)
+            else ""
+        )
+        self._offline_reply_at: dict[str, datetime] = {}
         raw_grace = profile_cfg.get("poll_grace_seconds", 600)
         self.poll_grace_seconds = float(raw_grace) if isinstance(raw_grace, (int, float)) and not isinstance(raw_grace, bool) else 600.0
         # 실제 호출이 offline으로 실패한 뒤 빨강을 유지하는 시간. 0이면 기존 동작.
@@ -1286,13 +1304,17 @@ class DiscordProfileBridge:
                     )
                     with self._presence_lock:
                         self.disabled_until = None
+                        self._offline_reply_at.clear()
                     self._set_backend_available(True)
                     return
                 with self._presence_lock:
                     self.disabled_until = None
                 self._set_backend_available(False)
+                if not self._should_send_offline(channel_id):
+                    return
                 try:
                     self.rest.send_message(channel_id, reply_text, reply_to=message_id)
+                    self._mark_offline_reply(channel_id)
                 except Exception as exc:
                     log_line(
                         f"[{self.profile_name}] poll deferred offline send failed msg={message_id}: {exc}",
@@ -1364,6 +1386,31 @@ class DiscordProfileBridge:
         with self._presence_lock:
             self._backend_hold_until = None
             self._backend_available = True
+            self._offline_reply_at.clear()
+
+    def _offline_text(self, model: str, extra: str = "") -> str:
+        parts = [f"model={model}"]
+        if self.offline_reason:
+            parts.append(f"reason={self.offline_reason}")
+        if extra:
+            parts.append(extra)
+        return f"[{self.profile_name}] offline ({', '.join(parts)})"
+
+    def _should_send_offline(self, channel_id: str) -> bool:
+        """쿨다운 안이면 False. 기록은 전송 성공 뒤 _mark_offline_reply가 한다."""
+        if self.offline_reply_cooldown_seconds <= 0:
+            return True
+        now = datetime.now(timezone.utc)
+        with self._presence_lock:
+            last = self._offline_reply_at.get(channel_id)
+            return not (
+                last
+                and (now - last).total_seconds() < self.offline_reply_cooldown_seconds
+            )
+
+    def _mark_offline_reply(self, channel_id: str) -> None:
+        with self._presence_lock:
+            self._offline_reply_at[channel_id] = datetime.now(timezone.utc)
 
     def _record_backend_failure(self, offline: bool) -> None:
         # 등록 여부로 알 수 없는 고장(인증 만료·사용량 소진 등)은 실제 호출이
@@ -1696,14 +1743,16 @@ class DiscordProfileBridge:
                 f"[{self.profile_name}] disabled until {until}, "
                 f"offline reply msg={message_id}"
             )
+            if not self._should_send_offline(channel_id):
+                return True
             try:
                 self.rest.send_message(
                     channel_id,
-                    f"[{self.profile_name}] offline "
-                    f"(model={self.default_model}, disabled_until={until})",
+                    self._offline_text(self.default_model, f"disabled_until={until}"),
                     reply_to=message_id or None,
                     reply_ping=not is_bot_author,
                 )
+                self._mark_offline_reply(channel_id)
             except Exception as exc:
                 self._seen_message_ids.pop(message_id, None)
                 log_line(
@@ -1752,6 +1801,29 @@ class DiscordProfileBridge:
             f"[{self.profile_name}] handling msg={message_id} author={author_id} "
             f"reason={reason} model={model}"
         )
+        # 오프라인 유예 중이면 먼저 알리고 복구 확인 호출은 뒤에서 계속한다.
+        immediate_offline_sent = False
+        if (
+            self.delivery != "poll"
+            and model == self.default_model
+            and self._backend_hold_active()
+            and self._should_send_offline(channel_id)
+        ):
+            try:
+                self.rest.send_message(
+                    channel_id,
+                    self._offline_text(model),
+                    reply_to=message_id or None,
+                    reply_ping=not is_bot_author,
+                )
+                immediate_offline_sent = True
+                self._mark_offline_reply(channel_id)
+            except Exception as exc:
+                log_line(
+                    f"[{self.profile_name}] immediate offline send error "
+                    f"msg={message_id} {type(exc).__name__}: {exc}",
+                    stream=sys.stderr,
+                )
         typing_stop = threading.Event()
         typing_thread = threading.Thread(
             target=self._typing_loop, args=(channel_id, typing_stop), daemon=True
@@ -1769,6 +1841,15 @@ class DiscordProfileBridge:
                 stream=sys.stderr,
             )
             reply_text = offline_reply(exc, self.profile_name, model, message_id)
+            if "offline" in reply_text:
+                reply_text = self._offline_text(model)
+                if self.delivery != "poll" and (
+                    immediate_offline_sent or not self._should_send_offline(channel_id)
+                ):
+                    if model == self.default_model:
+                        self._record_backend_failure(True)
+                    self._busy_end()
+                    return True
             if self.delivery == "poll" and "offline" in reply_text:
                 log_line(
                     f"[{self.profile_name}] poll delivery deferred offline reply "
@@ -1817,6 +1898,8 @@ class DiscordProfileBridge:
                     reply_ping=not is_bot_author,
                     components=components,
                 )
+                if cleaned.startswith(f"[{self.profile_name}] offline"):
+                    self._mark_offline_reply(channel_id)
             except Exception as exc:
                 # 전송 실패는 본 것으로 치지 않아 resume 재전송 때 다시 시도할 수 있게 한다
                 self._seen_message_ids.pop(message_id, None)
@@ -1858,9 +1941,9 @@ class DiscordProfileBridge:
             self._refresh_presence()
             self.rest.send_message(
                 pending["channel_id"],
-                f"[{self.profile_name}] offline "
-                f"(model={pending['model']}, disabled_until={until_text})",
+                self._offline_text(pending["model"], f"disabled_until={until_text}"),
             )
+            self._mark_offline_reply(pending["channel_id"])
             return
         approved = decision == "yes"
         label = "허락" if approved else "취소"
@@ -1882,6 +1965,8 @@ class DiscordProfileBridge:
                 self._record_backend_success()
         except Exception as exc:
             reply_text = offline_reply(exc, self.profile_name, pending["model"])
+            if "offline" in reply_text:
+                reply_text = self._offline_text(pending["model"])
             if pending["model"] == self.default_model:
                 self._record_backend_failure("offline" in reply_text)
         try:
@@ -1893,6 +1978,8 @@ class DiscordProfileBridge:
                 cleaned = (cleaned + f"\n승인 요청: {approve_question}").strip()
                 components = approve_components(new_id)
             self.rest.send_message(pending["channel_id"], cleaned, components=components)
+            if cleaned.startswith(f"[{self.profile_name}] offline"):
+                self._mark_offline_reply(pending["channel_id"])
         finally:
             self._busy_end()
 

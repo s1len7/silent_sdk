@@ -1028,6 +1028,48 @@ class TestPresence(unittest.TestCase):
         )
         self.assertEqual(len(relay.calls), calls_before)
 
+    def test_offline_reply_cooldown_and_immediate_notice(self):
+        bridge, rest, relay = self.make_bridge(
+            {
+                "default_model": "grok",
+                "backend_unavailable_hold_seconds": 1800,
+                "offline_reply_cooldown_seconds": 600,
+                "offline_reason": "quota",
+            }
+        )
+
+        def fail(model, prompt):
+            relay.calls.append((model, prompt))
+            raise ConnectionError("HTTP Error 502: Bad Gateway")
+
+        relay.call = fail
+        # 첫 멘션: 오프라인 응답 1회, 사유 표시 포함.
+        self.assertTrue(bridge.handle_message(make_message()))
+        self.assertEqual(len(rest.sent), 1)
+        self.assertIn("reason=quota", rest.sent[0][1])
+        # 유예 중 두 번째 멘션: 쿨다운이라 응답 반복 없음. 복구 확인 호출은 계속된다.
+        self.assertTrue(
+            bridge.handle_message(make_message(id="555555555555555557"))
+        )
+        self.assertEqual(len(rest.sent), 1)
+        self.assertEqual(len(relay.calls), 2)
+        # 복구하면 쿨다운이 풀려 다음 오프라인 때 바로 답한다.
+        bridge._record_backend_success()
+        self.assertTrue(
+            bridge.handle_message(make_message(id="555555555555555558"))
+        )
+        self.assertEqual(len(rest.sent), 2)
+
+    def test_immediate_offline_notice_during_hold_then_success_reply(self):
+        bridge, rest, relay = self.make_bridge(
+            {"default_model": "grok", "backend_unavailable_hold_seconds": 1800}
+        )
+        bridge._record_backend_failure(True)
+        self.assertTrue(bridge.handle_message(make_message()))
+        # 오프라인 즉시 알림 뒤 정상 답이 이어진다.
+        self.assertIn("[pickle] offline", rest.sent[0][1])
+        self.assertEqual(len(rest.sent), 2)
+
     def test_non_offline_failure_keeps_existing_presence(self):
         bridge, _rest, _relay = self.make_bridge(
             {"default_model": "grok", "backend_unavailable_hold_seconds": 1800}
