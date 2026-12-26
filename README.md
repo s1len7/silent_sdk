@@ -17,6 +17,7 @@ silent_sdk/
 │  ├─ <a href="devices/desktop/README.md">desktop/</a>               Windows 데스크탑, Windows 공통 스크립트 (titan-s260·thinkpad-s2-2g도 사용)
 │  ├─ <a href="devices/generic-windows/README.md">generic-windows/</a>       일반 Windows PC용 최소 설치 (git·vscode·winget·opencode)
 │  ├─ <a href="devices/thinkpad-s2-2g/README.md">thinkpad-s2-2g/</a>        Lenovo ThinkPad S2 2G, Windows 10 Pro
+│  ├─ <a href="devices/samsung-550xda/README.md">samsung-550xda/</a>        Samsung 550XDA, Windows 10 Pro Education
 │  ├─ <a href="devices/titan-s260/README.md">titan-s260/</a>            SAM4S TITAN-S260 POS, Windows 10 IoT LTSC 2021
 │  ├─ <a href="devices/x79-pro/README.md">x79-pro/</a>               X79_PRO V2.21, Windows 11 Pro (전체 설치 없음)
 │  ├─ <a href="devices/generic-ubuntu/README.md">generic-ubuntu/</a>        일반 Ubuntu/Debian PC용 최소 설치

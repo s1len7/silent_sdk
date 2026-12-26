@@ -167,7 +167,11 @@ class AcpSubprocessAdapter:
         proc = subprocess.Popen(self.command, **popen_kwargs)
         timer = None
         if timeout_sec and timeout_sec > 0:
-            timer = threading.Timer(timeout_sec, lambda: proc.poll() is None and proc.kill())
+            def kill_if_running() -> None:
+                if proc.poll() is None:
+                    proc.kill()
+
+            timer = threading.Timer(timeout_sec, kill_if_running)
             timer.daemon = True
             timer.start()
         try:

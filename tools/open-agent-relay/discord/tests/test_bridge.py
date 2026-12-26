@@ -433,6 +433,27 @@ class TestHandleMessage(unittest.TestCase):
                 saved["watermarks"]["666666666666666666"], "100000000000000010"
             )
 
+    def test_contextual_recent_messages_all(self):
+        config = make_config(
+            contextual_participation=True, contextual_recent_messages="all"
+        )
+        self.assertIsNone(config.contextual_recent_messages)
+        bridge, rest, relay = self.make_bridge(config=config, reply="NO")
+        for i in range(3):
+            bridge._note_message(
+                make_message(
+                    id=f"10000000000000010{i}",
+                    content=f"이전 대화 {i}",
+                    mentions=[],
+                )
+            )
+        plain = make_message(
+            id="100000000000000109", content="그냥 대화", mentions=[]
+        )
+        # "all"이면 history 계산에서 TypeError 없이 판단까지 간다.
+        self.assertFalse(bridge.handle_message(plain))
+        self.assertEqual(rest.sent, [])
+
     def test_contextual_participation_setting(self):
         plain = make_message(content="그냥 대화", mentions=[])
         self.assertEqual(self.check(plain) if hasattr(self, "check") else (False, "skip_not_addressed"), (False, "skip_not_addressed"))

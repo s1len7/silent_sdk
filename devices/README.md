@@ -7,6 +7,7 @@
 - [desktop](./desktop/README.md) — Windows 10 이상 데스크탑
 - [generic-windows](./generic-windows/README.md) — Windows 10 이상 (일반 PC용, 최소 설치)
 - [thinkpad-s2-2g](./thinkpad-s2-2g/README.md) — Lenovo ThinkPad S2 2G(2nd Gen), Windows 10 Pro
+- [samsung-550xda](./samsung-550xda/README.md) — Samsung 550XDA, Windows 10 Pro Education
 - [titan-s260](./titan-s260/README.md) — SAM4S TITAN-S260 POS, Windows 10 IoT LTSC 2021
 - [x79-pro](./x79-pro/README.md) — X79_PRO V2.21 (Xeon E5-2650), Windows 11 Pro 21H2
 

@@ -1604,7 +1604,9 @@ class DiscordProfileBridge:
             try:
                 for item in reversed(
                     self.rest.get_channel_messages(
-                        channel_id, limit=self.config.contextual_recent_messages
+                        channel_id,
+                        # "all"(None)이면 Discord API 최대치 100개까지 읽는다.
+                        limit=self.config.contextual_recent_messages or 100,
                     )
                 ):
                     seeded = dict(item)
@@ -1613,9 +1615,17 @@ class DiscordProfileBridge:
             except Exception:
                 pass
         history = []
-        history_limit = max(0, self.config.contextual_recent_messages - 1)
+        # "all"(None)이면 개수 제한 없이 최근 기록 전체를 본다.
+        recent_limit = self.config.contextual_recent_messages
+        history_limit = None if recent_limit is None else max(0, recent_limit - 1)
         recent_items = self._recent.get(channel_id, [])
-        for item in recent_items[-history_limit:] if history_limit else []:
+        if history_limit is None:
+            history_items = recent_items
+        elif history_limit:
+            history_items = recent_items[-history_limit:]
+        else:
+            history_items = []
+        for item in history_items:
             if str(item.get("id") or "") == str(message.get("id") or ""):
                 continue
             author = (item.get("author") or {}).get("username") or "?"
