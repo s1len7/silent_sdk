@@ -135,6 +135,27 @@ function Test-HermesVersion([string]$hermesPath) {
     return $version
 }
 
+# Read-only Discord connector check. The connect flow itself is browser-based, so this
+# only reports the state and prints the command to run when the connector is missing.
+function Write-DiscordConnectorStatus {
+    if (-not $hermesPath) {
+        Write-LogConsole 'setup-hermes-agent' 'Discord connector check skipped: hermes not found'
+        return
+    }
+    $line = (& $hermesPath connectors list 2>&1) | Where-Object { $_ -match '^discordbot\s+(\S+)' } | Select-Object -First 1
+    if (-not $line) {
+        Write-LogConsole 'setup-hermes-agent' 'Discord connector check: discordbot not found in `hermes connectors list`'
+        Write-Host 'Connect the Discord connector in your browser, then run: hermes connectors connect discordbot'
+        return
+    }
+    if ($line -match '^discordbot\s+connected\s*$') {
+        Write-LogConsole 'setup-hermes-agent' 'Discord connector check: connected'
+        return
+    }
+    Write-LogConsole 'setup-hermes-agent' 'Discord connector check: discordbot is not connected'
+    Write-Host 'Connect the Discord connector in your browser, then run: hermes connectors connect discordbot'
+}
+
 $hermesPath = Get-HermesPath
 $telemetryChanged = if ($hermesPath) { Set-HermesTelemetryOff $hermesPath } else { $false }
 $modelChanged = if ($hermesPath) { Sync-HermesFreeModel $hermesPath } else { $false }
@@ -146,9 +167,10 @@ if ($hermesPath -and $userPathHasBin -and -not $accessChanged) {
     Write-LogConsole 'setup-hermes-agent' "Hermes Agent is already installed, skipped: $hermesPath"
     $rulesChanged = Invoke-AgentRules 'Hermes Agent'
     if (-not $telemetryChanged -and -not $modelChanged -and -not $rulesChanged) { $global:SetupStepSkipped = $true }
-    Test-FreshCommandPath 'hermes'
-    return
-}
+        Test-FreshCommandPath 'hermes'
+        Write-DiscordConnectorStatus
+        return
+    }
 
 # Binary exists but the user PATH or the access grant was missing: fix only that part
 if ($hermesPath -and (-not $userPathHasBin -or $accessChanged)) {
@@ -156,9 +178,10 @@ if ($hermesPath -and (-not $userPathHasBin -or $accessChanged)) {
     $version = Test-HermesVersion $hermesPath
     Write-LogConsole 'setup-hermes-agent' "Hermes Agent setup done: $version ($hermesPath)"
     Write-Host "Run 'hermes' in a new terminal"
-    [void](Invoke-AgentRules 'Hermes Agent')
-    return
-}
+        [void](Invoke-AgentRules 'Hermes Agent')
+        Write-DiscordConnectorStatus
+        return
+    }
 
 Write-LogConsole 'setup-hermes-agent' 'Installing Hermes Agent (official installer, non-interactive)'
 $installer = Join-Path $env:TEMP 'hermes-install.ps1'
@@ -188,3 +211,4 @@ Write-LogConsole 'setup-hermes-agent' "Hermes Agent setup done: $version ($herme
 Write-Host "Run 'hermes setup' once to connect a model, then 'hermes' in a new terminal in a project folder"
 Write-Host 'Update: hermes update'
 [void](Invoke-AgentRules 'Hermes Agent')
+Write-DiscordConnectorStatus
