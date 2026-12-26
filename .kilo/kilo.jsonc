@@ -1,0 +1,20 @@
+{
+  "default_agent": "code",
+  "model": "kilo-auto/free",
+  "small_model": "kilo-auto/free",
+  "permission": {
+    "bash": "allow",
+    "edit": {
+      "*": "ask"
+    },
+    "read": "ask",
+    "glob": "allow",
+    "grep": "allow",
+    "skill": "allow",
+    "question": "allow"
+  },
+  "compaction": {
+    "auto": true,
+    "prune": true
+  }
+}
