@@ -20,7 +20,6 @@ if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
 
 if (-not $Execute) {
     $argList = @(
-        '--headless',
         'powershell.exe',
         '-NoProfile',
         '-ExecutionPolicy',
@@ -31,7 +30,7 @@ if (-not $Execute) {
         '-DelaySeconds',
         [string]$DelaySeconds
     ) -join ' '
-    $null = Start-Process -FilePath 'conhost.exe' -ArgumentList $argList -PassThru
+    $null = Start-Process -FilePath 'conhost.exe' -ArgumentList "--headless $argList" -PassThru
     Write-LogConsole 'pickle-remote-bridge' "restart scheduled in ${DelaySeconds}s"
     exit 0
 }
@@ -60,7 +59,6 @@ $stopIds | Select-Object -Unique | ForEach-Object {
 
 Start-Sleep -Seconds 1
 $runArgs = @(
-    '--headless',
     'powershell.exe',
     '-NoProfile',
     '-ExecutionPolicy',
@@ -68,5 +66,5 @@ $runArgs = @(
     '-File',
     ('"' + $runScript + '"')
 ) -join ' '
-$null = Start-Process -FilePath 'conhost.exe' -ArgumentList $runArgs -PassThru
+$null = Start-Process -FilePath 'conhost.exe' -ArgumentList "--headless $runArgs" -PassThru
 Write-LogConsole 'pickle-remote-bridge' 'bridge restarted headless'
