@@ -1,6 +1,13 @@
 # control-chat-ui
 
-Windows 데스크톱 채팅 앱(`Pickle`, `Muse`, `ChatGPT`, `Claude` 등)을 **프로필 JSON 하나**로 붙이는 공통 UI 자동화(UIA) MCP 서버 및 CLI다. 기존 `control-pickle-ui`는 하위 호환을 위해 그대로 유지한다.
+Windows 데스크톱 채팅 앱(`Pickle`, `Muse`, `ChatGPT`, `Claude` 등)을 **전송 방식(`backends/`) × 앱 설정(`profiles/`)**으로 분리해 붙이는 공통 UI 자동화(UIA) MCP 서버 및 CLI다. 기존 `tools/control-pickle-ui/` 중복 폴더는 이쪽으로 통합·제거됐다.
+
+## 구조
+
+- `server.py`: 공통 MCP·CLI·프로필 로더
+- `control_chat_ui.ps1`: 프로필 기반 통합 워커 (`uia_patterns` 비포커스 + `legacy`)
+- [`backends/`](backends/README.md): 전송 방식별 워커 (`legacy_focus.ps1` — 기존 `Pickle` 세션 워커)
+- `profiles/`: 앱별 셀렉터·규칙 JSON (`muse.json`, `pickle.json`)
 
 ## 지원 프로필 (`profiles/`)
 

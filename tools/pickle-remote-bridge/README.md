@@ -32,7 +32,7 @@ curl -fsS -X POST https://<도메인>/run \
 
 ## Pickle 세션 대화 도구 (MCP)
 
-`config.json`의 `actions`와 별도로, MCP `tools/list`에 세션형 대화 도구 4개가 항상 붙는다. 실제 UI 조작은 `tools/control-pickle-ui` 워커를 재사용한다.
+`config.json`의 `actions`와 별도로, MCP `tools/list`에 세션형 대화 도구 4개가 항상 붙는다. 실제 UI 조작은 `tools/control-chat-ui/backends/legacy_focus.ps1` 워커를 재사용한다.
 
 | 도구 | 하는 일 |
 |---|---|
@@ -47,7 +47,7 @@ curl -fsS -X POST https://<도메인>/run \
 - 역방향 프록시가 약 60초에서 끊으므로 도구 호출 전체(상태 확인·기준선 읽기·전송·답 폴링)에 55초 마감 시간을 건다. `timeout_seconds`(기본 30초, 최대 45초)는 그 예산 안에서 답을 기다리는 시간이다. 답이 늦으면 `timed_out=true`로 돌아오고 `pickle_chat_read`로 이어 읽는다. 화면 확인 간격(`poll_seconds`) 기본값은 3초다.
 - 세션 상태는 전송 전에 먼저 저장한다. 전송 결과가 불명(워커 제한 시간 초과)이면 `send_unknown=true`로 돌아오고 세션이 유지돼, 다시 열어도 중복 전송되지 않는다. 전송이 확실히 실패한 경우에만 세션을 되돌린다.
 - 워커 요청마다 식별자(`request_id`)를 넣고 결과 파일도 식별자별로 나눠 대조하므로, 제한 시간을 넘긴 이전 워커의 낡은 결과가 다음 호출에 섞이지 않는다. 전송은 중복 실행을 막기 위해 다시 깨우지 않는다. 요청·결과 임시 파일은 본문이 남지 않게 사용 후 지우고, 제한 시간 초과 시 요청 파일은 본문 없는 무효 요청으로 덮는다.
-- 주의: 로컬 `control-pickle-ui` MCP와는 잠금이 공유되지 않는다. 두 통로를 동시에 쓰면 같은 피클 창에 붙여넣기가 끼어들 수 있으니 한 번에 한 통로만 쓴다.
+- 주의: 로컬 `control-chat-ui` MCP와는 잠금이 공유되지 않는다. 두 통로를 동시에 쓰면 같은 피클 창에 붙여넣기가 끼어들 수 있으니 한 번에 한 통로만 쓴다.
 - 입력란에 사용자가 쓰던 글이 있으면 워커가 `input_not_empty`로 중단하고 붙여넣지 않는다.
 - 워커 예약 작업 `pickle-chat worker`는 고정 요청 파일(`%TEMP%\pickle-chat\request.json`)을 가리키게 한 번만 등록한다. 브리지 프로세스(Medium 토큰)는 SSH(High)에서 만든 예약 작업을 수정할 수 없어, 요청마다 작업을 다시 등록하는 방식은 통하지 않는다. 등록이 없으면 도구가 등록을 시도하고, 권한이 막히면 `chat worker task not registered` 오류를 돌려준다. 그때는 관리자 권한 또는 SSH 세션에서 아래를 한 번 실행한다.
 
@@ -55,7 +55,7 @@ curl -fsS -X POST https://<도메인>/run \
 $dir = Join-Path $env:TEMP 'pickle-chat'
 New-Item -ItemType Directory -Force $dir | Out-Null
 $req = Join-Path $dir 'request.json'
-$a = New-ScheduledTaskAction -Execute 'conhost.exe' -Argument "--headless powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$PWD\tools\control-pickle-ui\control_pickle_ui.ps1`" -RequestFile `"$req`""
+$a = New-ScheduledTaskAction -Execute 'conhost.exe' -Argument "--headless powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$PWD\tools\control-chat-ui\backends\legacy_focus.ps1`" -RequestFile `"$req`""
 $p = New-ScheduledTaskPrincipal -UserId $env:USERNAME -LogonType Interactive
 Register-ScheduledTask -TaskName 'pickle-chat worker' -Action $a -Principal $p -Force
 ```

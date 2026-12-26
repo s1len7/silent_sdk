@@ -5,7 +5,7 @@ description: desktop 피클 Windows 앱을 pickle-ui MCP(pickle_status·pickle_r
 
 # `control-pickle-ui`
 
-피클은 릴레이를 거치지 않고 직접 Discord·Slack에 붙는 외부 에이전트다. 앱으로 직접 지시해야 할 때만 `tools/control-pickle-ui/`의 MCP 도구를 쓴다. 평소 소통은 Slack·Discord 통로를 우선한다.
+피클은 릴레이를 거치지 않고 직접 Discord·Slack에 붙는 외부 에이전트다. 앱으로 직접 지시해야 할 때만 `tools/control-chat-ui/`(`profiles/pickle.json` 및 `backends/legacy_focus.ps1`)의 MCP 도구를 쓴다. 평소 소통은 Slack·Discord 통로를 우선한다.
 
 ## 1. 순서
 

@@ -2,7 +2,7 @@
 """Pickle 앱과의 세션형 대화 도구 (pickle_chat_open/send/read/close).
 
 TCP처럼 세션을 열고 주고받다가 닫는 방식이다. 실제 UI 조작은
-tools/control-pickle-ui/control_pickle_ui.ps1 워커를 예약 작업으로 깨워
+tools/control-chat-ui/backends/legacy_focus.ps1 워커를 예약 작업으로 깨워
 수행하고, 이 모듈은
 세션 상태(세션 ID, 시작 시각, 워터마크, 주고받은 횟수)만 파일에 보관한다.
 한 번에 세션 1개만 허용하고, 닫힌 세션 ID는 재사용할 수 없다.
@@ -101,7 +101,7 @@ CHAT_TOOL_NAMES = {tool["name"] for tool in CHAT_TOOLS}
 
 
 WORKER_TASK_NAME = "pickle-chat worker"
-WORKER_SCRIPT = HERE.parent / "control-pickle-ui" / "control_pickle_ui.ps1"
+WORKER_SCRIPT = HERE.parent / "control-chat-ui" / "backends" / "legacy_focus.ps1"
 WORKER_DIR = Path(tempfile.gettempdir()) / "pickle-chat"
 WORKER_REQUEST = WORKER_DIR / "request.json"
 _task_ready = False
