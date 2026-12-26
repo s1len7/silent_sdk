@@ -176,3 +176,26 @@ jobs:
     steps:
       - uses: actions/checkout@v6
       - run: sh .githooks/pre-commit --all
+
+  python-tests:
+    name: Python unit tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - name: Dependency-free unittest suites
+        run: |
+          set -e
+          for d in \
+            tools/open-agent-relay/tests \
+            tools/open-agent-relay/discord/tests \
+            tools/open-agent-relay/agentpeerchat/tests \
+            tools/open-agent-relay/reason/tests \
+            tools/control-chat-ui/tests \
+            tools/cron-watch/tests \
+            tools/pickle-remote-bridge/tests \
+            tests \
+            devices/silent-oracle-1/projects/a1-capacity-alert; do
+            echo "== $d"
+            python3 -m unittest discover -s "$d"
+          done
