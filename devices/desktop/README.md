@@ -120,6 +120,15 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
 - Setup: [scripts/setup-tray-icons.ps1](scripts/setup-tray-icons.ps1) (블루투스, 하드웨어 안전하게 제거, NVIDIA Container 아이콘 표시. `-All`을 붙이면 가능한 모든 트레이 아이콘 표시)
   - 다시 실행 시: 이미 표시로 설정돼 있으면 건너뜀
 
+### 기본 오디오 출력 백업·복구
+
+- Setup: [scripts/setup-audio.ps1](scripts/setup-audio.ps1) (OpenUltron 단계가 기본 출력 장치를 바꿔놓지 않게 지킴. 장치 이름을 코드에 박지 않음)
+  - OpenUltron 단계 바로 앞(`audio-backup`)에 지금 기본 출력 장치를 적어두고, 바로 뒤(`audio-restore`)에 적어둔 장치로 다시 돌려놓음. 그 단계가 가상 케이블 등을 기본으로 잡아도 끝나면 원래대로 돌아옴
+  - 역할 3개(콘솔·멀티미디어·통신)를 각각 백업·복구하고, 복구 뒤 현재 기본 장치를 다시 읽어 확인함
+  - 적어둔 장치가 그사이 사라졌거나 꺼져 있으면 그 역할은 건드리지 않고 로그만 남김
+  - 시작할 때 이미 잘못 잡힌 상태면 그 상태를 지키는 것이라 고쳐주지는 않음
+  - 다시 실행 시: 백업은 매번 새로 적고, 복구는 이미 원래 장치면 건너뜀
+
 ### Google Chrome
 
 - Setup: [scripts/setup-chrome.ps1](scripts/setup-chrome.ps1) (엔터프라이즈 64-bit MSI 최신 버전, 무인 설치)
