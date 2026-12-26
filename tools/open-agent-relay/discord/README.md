@@ -148,6 +148,13 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\open-agent-relay\disco
 - 봇 토큰이 새면 Developer Portal에서 즉시 `Reset Token`으로 교체하고 Vaultwarden 값을 바꾼다.
 - `config.json`은 git에 넣지 않는다. 토큰은 환경변수·Vaultwarden으로만 주입한다.
 
+## `@everyone`·`@here` 정책 및 운영 제약
+
+- **지시자 `@everyone`·`@here`**: 관리자급(`respond_to_everyone: true`) 프로필만 확인 답장하고, 나머지 에이전트는 `contextual_participation`이 켜져 있어도 답하지 않는다. 개별 멘션·답글이 함께 있으면 해당 봇은 개별 지정으로 답한다.
+- **에이전트 봇 `@everyone`**: 긴급 공지 포함 전면 금지. 브리지에서 봇이 보낸 `mention_everyone`은 멘션으로 인정하지 않으므로(`skip_bot_no_mention`), 봇 간 공지는 관리자급을 개별 멘션한다.
+- **권한 상속 함정**: 봇 통합 역할에서 "모든 사람 멘션"을 꺼도 **서버 기본 `@everyone` 역할 권한이 켜져 있으면 봇이 이를 상속**한다. 서버 설정 → 역할 → `@everyone` → "모든 사람 멘션"을 꺼야 봇의 `@everyone` 발송이 실제로 차단된다 (서버 소유자는 끈 뒤에도 사용 가능).
+- **중복 실행 방지**: `bridge.py`를 상대 경로로 실행하면 프로세스 탐지 정규식과 어긋나 옛 프로세스가 남고 브리지가 중복 기동될 수 있다(`offline` 안내가 2회 출력되는 원인). 재시작 시 예약 작업 경유 및 기존 Listening/프로세스 종료 여부를 반드시 확인한다.
+
 ## 세션과 문맥 주입의 한계
 
 - 자체 세션으로 대화를 이어받는 봇은 `muse`와 `pickle`뿐이다. 둘은 릴레이를 거치지 않고 직접 Discord에 붙으므로, 아래 문맥 주입이 닿지 않는다.
