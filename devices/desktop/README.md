@@ -941,6 +941,13 @@ irm https://reasonmachines.com/network/install.ps1 | iex
   - 셋업이 서버를 켜거나 끄지 않음. 주소는 `http://127.0.0.1:8000`으로 desktop 안에서만 열림
   - 텔레메트리 upstream 전송은 꺼져 있고 로컬 기록만 남음
   - 기존 시험 설치(`silent_sdk\tmp\OpenUltron`, 예약 작업 `OpenUltron Test Server`)는 모듈이 건드리지 않음. 새 설치로 옮길 때 수동으로 정리
+### Windows Skydive (컴퓨터 제어 MCP)
+
+- 설치: `setup-skydive.ps1`이 고정 버전 v0.2.3을 해시 검증해 `%USERPROFILE%\Skydive`에 설치하고, Tailscale 어댑터 GUID를 조회해 `settings.json` 바인딩(포트 8766)을 보장한다. 재실행 시 SKIP한다.
+- 실행: 로그온 자동 시작(HKCU Run 키)을 보장하며, 앱이 켜지면 저장된 설정으로 서버가 시작된다. Esc로 서버를 멈출 수 있다.
+- 접속: Tailscale 주소의 `/mcp`에 Bearer 토큰 인증으로 붙는다. 토큰은 `%LOCALAPPDATA%\GUI-Owl-MCP\hermes-token.txt`에 자동 생성되며 저장소에 넣지 않는다.
+- 용도: 에이전트가 화면 스크린샷을 보고 승인 시 클릭·입력한다. 활동 로그는 로컬에만 남는다.
+
 ### 텔레그램 알림
 
 - Setup: [scripts/notify-telegram.ps1](scripts/notify-telegram.ps1) (알림 전용 봇으로 메시지 전송, 설치 없이 바로 실행)

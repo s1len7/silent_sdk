@@ -231,6 +231,7 @@ $results += Invoke-Step 'codyssey-claude'    { & "$s\setup-codyssey-claude.ps1" 
 $results += Invoke-Step 'omniroute'      { & "$s\setup-omniroute.ps1" }
 # OpenUltron last: voice assistant whose brain is the OmniRoute above
 $results += Invoke-Step 'openultron'     { & "$s\setup-openultron.ps1" }
+$results += Invoke-Step 'skydive'        { & "$s\setup-skydive.ps1" }
 
 Write-SetupSummary $results $logDir
 Stop-Transcript | Out-Null
