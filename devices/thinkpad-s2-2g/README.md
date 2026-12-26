@@ -138,7 +138,7 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/thinkpad-s2
 
 ### 자동 로그인
 
-- Setup: [desktop/scripts/setup-autologon.ps1](../desktop/scripts/setup-autologon.ps1) (현재 로그인한 로컬 계정, Sysinternals Autologon 사용, 실행 중 계정 비밀번호를 물음)
+- Setup: [generic-windows/scripts/setup-autologon.ps1](../generic-windows/scripts/setup-autologon.ps1) (현재 로그인한 로컬 계정, Sysinternals Autologon 사용, 실행 중 계정 비밀번호를 물음)
   - 다시 실행 시: 자동 로그인이 현재 계정으로 켜져 있으면 건너뜀
 
 
