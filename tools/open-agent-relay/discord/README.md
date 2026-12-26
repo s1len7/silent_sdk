@@ -12,6 +12,7 @@ Discord의 에이전트 봇들을 기존 [`OpenAgentRelay`](../README.md)로 연
 - 채널별 마지막 확인 메시지 ID를 `state-<프로필>.json`에 저장한다. 봇이 오프라인이었던 동안 온 대화는 온라인이 됐을 때 그 지점부터 읽어, 답하지 않은 멘션에 답한다. 상태 파일이 없으면 최근 `catchup_hours`(기본 24시간) 기록에서 답하지 않은 멘션을 찾는다.
 - 허용 목록(`allowed_user_ids`, `allowed_guild_ids`, `allowed_bot_ids`)이 비어 있으면 아무에게도 응답하지 않는다. 거부한 발신자 ID는 로그에 남으므로 그 값을 설정에 넣으면 된다.
 - 봇끼리는 명시 멘션이 있고 `allowed_bot_ids`에 있을 때만 응답해 에코 루프를 막는다. 사람 메시지가 끼지 않은 봇 연쇄는 채널당 `bot_chain_limit`(기본 6회)에서 끊는다.
+- `@everyone` 정책(2026-12-26 확정): 지시자(`allowed_user_ids`의 사람)의 `@everyone`은 유효한 전원 호출로 인정하되, 답장은 프로필에 `respond_to_everyone: true`를 둔 관리자급(팀장 Muse, 부팀장 Pickle, 파트장 Hermes·OpenCode·Antigravity)만 확인 답장하고 나머지는 읽되 답하지 않는다(맥락 참여가 켜져 있어도 마찬가지). 특정 에이전트 업무는 개별 멘션으로 맡긴다. 에이전트 봇의 `@everyone`은 멘션으로 인정하지 않으며 긴급 공지도 예외가 없다. 봇이 공지를 전할 때는 관리자급을 개별 멘션한다. 초대 권한에는 모든 사람 멘션 권한이 없고, 서버 `@everyone` 역할의 모든 사람 멘션 권한도 꺼 두어야 봇이 실제로 쓰지 못한다(서버 소유자인 지시자는 권한과 무관하게 쓸 수 있다). 관리자급 프로필이 공지 본문을 읽으려면 그 프로필 봇의 Developer Portal `MESSAGE_CONTENT` 인텐트도 켜져 있어야 한다(인텐트는 프로필별로 요청한다). `@here`도 같은 정책으로 취급하고, 개별 멘션·답글이 함께 오면 그 봇은 개별 지정으로 답한다. 채널 전체 응답이 켜져 있어도 비관리자급은 `@everyone` 글에 답하지 않는다.
 - 긴 답장은 2,000자 단위로 나눠 보내고, 첫 조각에만 답글 참조를 단다. `@everyone`·역할 멘션은 막고 사용자·봇 멘션만 허용한다.
 
 ## 주요 파일
@@ -45,7 +46,7 @@ Discord의 에이전트 봇들을 기존 [`OpenAgentRelay`](../README.md)로 연
 2. 앱의 `Bot` 페이지에서 봇을 만들고 `Reset Token`으로 토큰을 발급한다. 토큰은 한 번만 보이므로 바로 다음 단계로 저장한다.
    - `Public Bot`은 끈다. 다른 사람이 봇을 자기 서버에 초대할 수 없게 한다.
    - `MESSAGE_CONTENT` 특권 인텐트는 기본 방식(멘션·답글·DM)에서는 켜지 않는다.
-     채널 전체 응답(`respond_to_all_channel_messages: true`)을 쓸 때만 포털과 설정 양쪽에서 켠다.
+     채널 전체 응답·맥락 참여·관리자급 `@everyone` 응답(`respond_to_everyone: true`)을 쓰는 프로필만 포털과 설정 양쪽에서 켠다. 인텐트는 프로필별로 요청하므로 켜지 않은 봇은 영향받지 않는다.
 3. 토큰을 Vaultwarden에 저장한다. 항목 이름과 사용자 이름은 환경변수 이름(`DISCORD_HERMES_TOKEN` 등), 비밀번호 칸에 토큰 값을 넣는다.
    코드·설정 파일·채팅에 토큰 값을 적지 않는다.
 4. 앱의 `General Information`에서 `Application ID`를 복사해 초대 URL을 만든다.
@@ -100,6 +101,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\open-agent-relay\disco
 ## 응답 규칙
 
 - 채널에서는 봇 멘션, 봇 메시지에 대한 답글(멘션 핑 포함), DM에만 응답한다.
+- 지시자의 `@everyone`·`@here`는 `respond_to_everyone: true`인 관리자급 프로필만 확인 답장하고 나머지는 답하지 않는다. 개별 멘션·답글이 함께 있으면 그 봇은 개별 지정으로 답한다. 봇의 `@everyone`·`@here`는 멘션으로 인정하지 않는다.
 - 답글에 멘션 핑이 없으면 `MESSAGE_CONTENT` 인텐트 없이는 본문이 비어 올 수 있다.
   이 경우 브리지는 응답하지 않고 로그에 사유를 남긴다.
 - 채널 전체 응답이 필요하면 `config.json`에서 `respond_to_all_channel_messages`를 `true`로 바꾸고,

@@ -166,7 +166,7 @@ def is_reply_to_me(message: dict, my_id: str) -> bool:
     return bool(my_id) and str(author.get("id") or "") == my_id
 
 
-def should_handle(message: dict, *, my_id: str, config: "DiscordConfig", my_role_ids=(), contextual_participation: bool | None = None) -> tuple[bool, str]:
+def should_handle(message: dict, *, my_id: str, config: "DiscordConfig", my_role_ids=(), contextual_participation: bool | None = None, respond_to_everyone: bool = False) -> tuple[bool, str]:
     """메시지를 처리할지 (여부, 사유)로 반환한다.
 
     사유는 로그에 남길 짧은 영어 코드다. 거부(reject_*)는 허용 목록에
@@ -207,6 +207,13 @@ def should_handle(message: dict, *, my_id: str, config: "DiscordConfig", my_role
         return True, "mention"
     if is_reply_to_me(message, my_id):
         return True, "reply"
+    if message.get("mention_everyone") and not is_bot:
+        # 지시자(허용 목록의 사람)의 @everyone은 관리자급 프로필
+        # (respond_to_everyone)만 확인 답장하고 나머지는 읽되 답하지 않는다.
+        # 봇의 @everyone은 위 봇 분기에서 명시 멘션이 없으면 이미 버려진다.
+        if respond_to_everyone:
+            return True, "everyone_mention"
+        return False, "skip_everyone_not_manager"
     if config.respond_to_all_channel_messages and not is_bot:
         return True, "channel_all"
     # 프로필 설정이 있으면 전역 설정을 덮는다. poll 프로필처럼 외부에서
@@ -276,7 +283,7 @@ def format_context(before_msgs, anchor_msg, after_msgs, *, chars: int, my_id: st
     return ["[context around the mentioned message, oldest first]"] + rows + ["[/context]"]
 
 
-def build_prompt(message: dict, *, my_id: str, my_role_ids=(), attachment_root: str = "", context_lines=()) -> str:
+def build_prompt(message: dict, *, my_id: str, my_role_ids=(), attachment_root: str = "", context_lines=(), everyone_announcement: bool = False) -> str:
     """발신자·답글 맥락·본문·첨부 정보를 합쳐 에이전트 프롬프트를 만든다."""
     text = strip_my_mentions(str(message.get("content") or ""), my_id, my_role_ids)
     author = message.get("author") or {}
@@ -291,6 +298,12 @@ def build_prompt(message: dict, *, my_id: str, my_role_ids=(), attachment_root: 
         ref_text = strip_my_mentions(str(referenced.get("content") or ""), my_id, my_role_ids)[:500]
         if ref_text:
             header.append(f"[replying to {ref_name}: {ref_text}]")
+    if everyone_announcement:
+        header.append(
+            "[This is an @everyone announcement from the director. You are a "
+            "manager-level responder; other agents will not reply. Confirm "
+            "briefly, and answer or act only if the message asks for it.]"
+        )
     header.append(
         "[If you need the user's approval before continuing, end your reply "
         "with [[approve: question]] and Discord will show approve/cancel buttons.]"
@@ -476,17 +489,35 @@ class DiscordConfig:
         self.state_dir = str(raw.get("state_dir") or "").strip()
         self.profiles: dict = raw.get("profiles") or {}
 
+    def intents_for(self, profile_cfg: dict) -> int:
+        """프로필 하나의 Gateway 인텐트. 본문 인텐트는 필요한 프로필만 요청한다."""
+        contextual = profile_cfg.get("contextual_participation")
+        if not isinstance(contextual, bool):
+            contextual = self.contextual_participation
+        return gateway_intents(
+            self.respond_to_all_channel_messages
+            or contextual
+            or profile_cfg.get("respond_to_everyone") is True
+        )
+
     @property
     def intents(self) -> int:
+        """전 프로필 합집합. 설정 점검 표시용이며 실제 identify에는 쓰지 않는다."""
         # 프로필 override로 맥락 참여를 켠 봇도 본문 인텐트가 필요하다.
         profile_contextual = any(
             isinstance(prof, dict) and prof.get("contextual_participation") is True
+            for prof in self.profiles.values()
+        )
+        # @everyone 공지 본문을 읽으려면 관리자급 프로필도 본문 인텐트가 필요하다.
+        profile_everyone = any(
+            isinstance(prof, dict) and prof.get("respond_to_everyone") is True
             for prof in self.profiles.values()
         )
         return gateway_intents(
             self.respond_to_all_channel_messages
             or self.contextual_participation
             or profile_contextual
+            or profile_everyone
         )
 
 
@@ -542,6 +573,10 @@ def validate_config(raw: dict) -> tuple[list[str], list[str]]:
             prof.get("contextual_participation"), bool
         ):
             errors.append(f"profile {name}: contextual_participation must be true or false")
+        if "respond_to_everyone" in prof and not isinstance(
+            prof.get("respond_to_everyone"), bool
+        ):
+            errors.append(f"profile {name}: respond_to_everyone must be true or false")
         if "poll_grace_seconds" in prof:
             grace = prof.get("poll_grace_seconds")
             if isinstance(grace, bool) or not isinstance(grace, (int, float)) or grace < 0:
@@ -599,12 +634,21 @@ def validate_config(raw: dict) -> tuple[list[str], list[str]]:
         warnings.append(
             "allowed_guild_ids is empty: guild messages will be rejected, DM still works"
         )
-    if raw.get("respond_to_all_channel_messages") or raw.get(
-        "contextual_participation"
+    if (
+        raw.get("respond_to_all_channel_messages")
+        or raw.get("contextual_participation")
+        or any(
+            isinstance(prof, dict)
+            and (
+                prof.get("contextual_participation") is True
+                or prof.get("respond_to_everyone") is True
+            )
+            for prof in profiles.values()
+        )
     ):
         warnings.append(
-            "channel content reading is on: enable MESSAGE_CONTENT "
-            "in the Developer Portal for every bot, or the gateway closes with 4014"
+            "channel content reading is on for some profiles: enable MESSAGE_CONTENT "
+            "in the Developer Portal for those bots, or their gateway closes with 4014"
         )
     if not str(raw.get("relay_url") or "").strip():
         warnings.append("relay_url is empty: default http://localhost:14674 will be used")
@@ -1098,6 +1142,8 @@ class DiscordProfileBridge:
         # 프로필별 맥락 참여 override. 없으면 전역 설정을 따른다.
         profile_contextual = profile_cfg.get("contextual_participation")
         self.contextual_participation = profile_contextual if isinstance(profile_contextual, bool) else None
+        # 지시자 @everyone에 확인 답장하는 관리자급 프로필만 True로 둔다.
+        self.respond_to_everyone = profile_cfg.get("respond_to_everyone") is True
         # 토큰 소진 등으로 답할 수 없는 기간. 지나면 자동으로 풀린다.
         self.disabled_until = parse_disabled_until(profile_cfg.get("disabled_until"))
         raw_grace = profile_cfg.get("poll_grace_seconds", 600)
@@ -1113,6 +1159,7 @@ class DiscordProfileBridge:
             else 1800.0
         )
         self.config = config
+        self.intents = config.intents_for(profile_cfg)
         self.discord_token = discord_token
         self.rest = rest or DiscordRestClient(discord_token, api_base=config.api_base)
         self.relay = relay or RelayClient(
@@ -1617,6 +1664,7 @@ class DiscordProfileBridge:
             config=self.config,
             my_role_ids=my_role_ids,
             contextual_participation=self.contextual_participation,
+            respond_to_everyone=self.respond_to_everyone,
         )
         if not handle:
             if reason.startswith("reject_"):
@@ -1685,6 +1733,7 @@ class DiscordProfileBridge:
             message, my_id=self.my_id, my_role_ids=my_role_ids,
             attachment_root=self.config.attachment_root,
             context_lines=context_lines,
+            everyone_announcement=reason == "everyone_mention",
         )
         model, prompt = parse_prompt(
             prompt_text,
@@ -1894,7 +1943,7 @@ class DiscordProfileBridge:
             "op": 2,
             "d": {
                 "token": self.discord_token,
-                "intents": self.config.intents,
+                "intents": self.intents,
                 "properties": {
                     "os": sys.platform,
                     "browser": "silent_sdk-discord",
@@ -1997,7 +2046,7 @@ class DiscordProfileBridge:
             conn.send_json(self._resume_payload() if resume else self._identify_payload())
             log_line(
                 f"[{self.profile_name}] gateway {'resume' if resume else 'identify'} "
-                f"intents={self.config.intents}"
+                f"intents={self.intents}"
             )
             while not self._stop.is_set():
                 payload = conn.recv_json()
@@ -2161,6 +2210,7 @@ class DiscordProfileBridge:
                         config=self.config,
                         my_role_ids=self._role_ids_for(message),
                         contextual_participation=self.contextual_participation,
+                        respond_to_everyone=self.respond_to_everyone,
                     )
                     if not handle:
                         continue
@@ -2249,7 +2299,7 @@ def check_config(config_path: str | Path) -> int:
     config = DiscordConfig(raw)
     log_line(f"relay_url={config.relay_url} api_base={config.api_base}")
     log_line(
-        f"intents={config.intents} respond_to_all={config.respond_to_all_channel_messages} "
+        f"respond_to_all={config.respond_to_all_channel_messages} "
         f"invite_permissions={INVITE_PERMISSIONS}"
     )
     log_line(
@@ -2264,7 +2314,7 @@ def check_config(config_path: str | Path) -> int:
         present = bool(os.environ.get(token_env, "").strip())
         app_id = str(prof.get("application_id") or "").strip()
         log_line(
-            f"profile={name} model={prof.get('default_model')} token_env={token_env} "
+            f"profile={name} model={prof.get('default_model')} intents={config.intents_for(prof)} token_env={token_env} "
             f"token_present={present} application_id={app_id or '-'}"
         )
     log_line("config ok")
@@ -2324,7 +2374,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.log_file:
         set_log_file(args.log_file)
     names = ", ".join(name for name, _ in bridges)
-    log_line(f"running profiles={names} intents={config.intents}")
+    log_line(f"running profiles={names}")
     results: dict[str, int] = {}
 
     def run_profile(name: str, bridge: DiscordProfileBridge) -> None:

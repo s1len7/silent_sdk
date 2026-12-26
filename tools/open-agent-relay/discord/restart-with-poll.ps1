@@ -1,4 +1,4 @@
-# Patch poll delivery fields in config.json (without printing secrets) and restart the Discord bridge.
+﻿# Patch poll delivery fields in config.json (without printing secrets) and restart the Discord bridge.
 $ErrorActionPreference = 'Stop'
 $discordDir = $PSScriptRoot
 $repoRoot = (Resolve-Path (Join-Path $discordDir '..\..\..')).Path
@@ -49,7 +49,7 @@ if (Test-Path -LiteralPath $cfgPath) {
 }
 
 $procs = Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object {
-    $_.CommandLine -and ($_.CommandLine -match 'open-agent-relay[\\/]+discord[\\/]+bridge\.py')
+    $_.CommandLine -and ($_.CommandLine -match 'bridge\.py.*open-agent-relay[\\/]+discord[\\/]+config')
 }
 $stopped = 0
 foreach ($proc in $procs) {
@@ -63,9 +63,17 @@ foreach ($proc in $procs) {
 }
 Write-LogConsole 'discord' "stopped_count=$stopped"
 
-$runScript = Join-Path $discordDir 'run.ps1'
-$logPath = Join-Path $discordDir 'bridge.log'
-$started = Start-Process -FilePath 'conhost.exe' -ArgumentList @('--headless', 'powershell.exe', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $runScript, '-LogPath', $logPath) -WorkingDirectory $discordDir -PassThru
-Start-Sleep -Seconds 2
-$alive = -not $started.HasExited
-Write-LogConsole 'discord' "started pid=$($started.Id) alive=$alive"
+# SSH 세션에서 직접 띄우면 토큰 로드(bw-session)가 실패할 수 있어
+# 예약 작업이 있으면 그쪽으로 시작한다.
+$task = Get-ScheduledTask -TaskName 'Discord Agent Bridge' -ErrorAction SilentlyContinue
+if ($task) {
+    Start-ScheduledTask -TaskName 'Discord Agent Bridge'
+    Write-LogConsole 'discord' 'started via scheduled task Discord Agent Bridge'
+} else {
+    $runScript = Join-Path $discordDir 'run.ps1'
+    $logPath = Join-Path $discordDir 'bridge.log'
+    $started = Start-Process -FilePath 'conhost.exe' -ArgumentList @('--headless', 'powershell.exe', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $runScript, '-LogPath', $logPath) -WorkingDirectory $discordDir -PassThru
+    Start-Sleep -Seconds 2
+    $alive = -not $started.HasExited
+    Write-LogConsole 'discord' "started pid=$($started.Id) alive=$alive"
+}

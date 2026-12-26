@@ -206,6 +206,104 @@ class TestShouldHandle(unittest.TestCase):
         own = make_message(author={"id": MY_ID, "bot": True})
         self.assertEqual(self.check(own), (False, "skip_self"))
 
+    def test_director_everyone_only_manager_responds(self):
+        everyone = make_message(
+            content="@everyone 공지", mentions=[], mention_everyone=True
+        )
+        self.assertEqual(
+            should_handle(
+                everyone, my_id=MY_ID, config=self.config, respond_to_everyone=True
+            ),
+            (True, "everyone_mention"),
+        )
+        self.assertEqual(
+            self.check(everyone), (False, "skip_everyone_not_manager")
+        )
+        # 맥락 참여가 켜져 있어도 비관리자급은 @everyone 글에 끼어들지 않는다.
+        contextual = make_config(contextual_participation=True)
+        self.assertEqual(
+            self.check(everyone, contextual),
+            (False, "skip_everyone_not_manager"),
+        )
+        # 개별 멘션이 함께 있으면 관리자급이 아니어도 그 봇이 답한다.
+        singled = make_message(mention_everyone=True)
+        self.assertEqual(self.check(singled), (True, "mention"))
+
+    def test_bot_everyone_never_counts_as_mention(self):
+        bot_everyone = make_message(
+            content="@everyone 공지",
+            mentions=[],
+            mention_everyone=True,
+            author={"id": BOT_ID, "bot": True},
+        )
+        self.assertEqual(
+            should_handle(
+                bot_everyone,
+                my_id=MY_ID,
+                config=self.config,
+                respond_to_everyone=True,
+            ),
+            (False, "skip_bot_no_mention"),
+        )
+        # 봇이 관리자급을 개별 멘션하면 그때만 답한다.
+        bot_singled = make_message(
+            mention_everyone=True, author={"id": BOT_ID, "bot": True}
+        )
+        self.assertEqual(self.check(bot_singled), (True, "mention"))
+
+    def test_respond_to_everyone_config_validation_and_intents(self):
+        errors, _warnings = validate_config(
+            {
+                "profiles": {
+                    "hermes": {
+                        "default_model": "hermes",
+                        "respond_to_everyone": "yes",
+                    }
+                }
+            }
+        )
+        self.assertTrue(any("respond_to_everyone" in e for e in errors))
+        config = make_config(
+            profiles={
+                "hermes": {
+                    "token_env": "TEST_DISCORD_HERMES_TOKEN",
+                    "default_model": "hermes",
+                    "respond_to_everyone": True,
+                }
+            }
+        )
+        self.assertEqual(config.intents, gateway_intents(True))
+        # 본문 인텐트는 필요한 프로필만 요청한다.
+        self.assertEqual(
+            config.intents_for({"respond_to_everyone": True}),
+            gateway_intents(True),
+        )
+        self.assertEqual(config.intents_for({}), gateway_intents(False))
+        contextual = make_config(contextual_participation=True)
+        self.assertEqual(
+            contextual.intents_for({"contextual_participation": False}),
+            gateway_intents(False),
+        )
+        # @everyone 헤더는 everyone_mention 판정일 때만 붙는다.
+        everyone = make_message(
+            content="@everyone 공지", mentions=[], mention_everyone=True
+        )
+        self.assertNotIn(
+            "manager-level responder", build_prompt(everyone, my_id=MY_ID)
+        )
+        self.assertIn(
+            "manager-level responder",
+            build_prompt(everyone, my_id=MY_ID, everyone_announcement=True),
+        )
+        # 답글·개별 멘션은 @everyone과 함께 와도 개별 지정으로 답한다.
+        reply = make_message(
+            content="@everyone 이어서",
+            mentions=[],
+            mention_everyone=True,
+            referenced_message={"author": {"id": MY_ID}},
+        )
+        self.assertEqual(self.check(reply), (True, "reply"))
+
 
 class FakeRelay:
     def __init__(self, reply="답장"):

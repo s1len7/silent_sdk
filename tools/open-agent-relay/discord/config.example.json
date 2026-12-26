@@ -6,7 +6,7 @@
   "allowed_user_ids": [],
   "allowed_guild_ids": [],
   "allowed_bot_ids": [
-    "1585735255921397812"
+    "<discord-id-1>"
   ],
   "allowed_channel_ids": [],
   "bot_chain_limit": 6,
@@ -35,13 +35,14 @@
     "kilo": {
       "token_env": "DISCORD_KILO_TOKEN",
       "default_model": "kilo",
-      "application_id": "1585761667512541206"
+      "application_id": "<discord-id-2>"
     },
     "hermes": {
       "token_env": "DISCORD_HERMES_TOKEN",
       "default_model": "hermes",
       "allow_slash_model": false,
-      "application_id": ""
+      "application_id": "",
+      "respond_to_everyone": true
     },
     "freebuff": {
       "token_env": "DISCORD_FREEBUFF_TOKEN",
@@ -52,17 +53,18 @@
     "devin": {
       "token_env": "DISCORD_DEVIN_TOKEN",
       "default_model": "devin",
-      "application_id": "1585766679483383810"
+      "application_id": "<discord-id-3>"
     },
     "duckchat": {
       "token_env": "DISCORD_DUCKCHAT_TOKEN",
       "default_model": "duckchat",
-      "application_id": "1585777356898041868"
+      "application_id": "<discord-id-4>"
     },
     "antigravity": {
       "token_env": "DISCORD_ANTIGRAVITY_TOKEN",
       "default_model": "antigravity",
-      "application_id": "1585776246024044687"
+      "application_id": "<discord-id-5>",
+      "respond_to_everyone": true
     },
     "gemini": {
       "token_env": "DISCORD_GEMINI_TOKEN",
@@ -73,12 +75,13 @@
     "claude": {
       "token_env": "DISCORD_CLAUDE_TOKEN",
       "default_model": "claude",
-      "application_id": "1585772121810800712"
+      "application_id": "<discord-id-6>"
     },
     "opencode": {
       "token_env": "DISCORD_OPENCODE_TOKEN",
       "default_model": "opencode",
-      "application_id": "1585766223314944012"
+      "application_id": "<discord-id-7>",
+      "respond_to_everyone": true
     },
     "codex": {
       "token_env": "DISCORD_CODEX_TOKEN",
@@ -89,36 +92,38 @@
     "kiro": {
       "token_env": "DISCORD_KIRO_TOKEN",
       "default_model": "kiro",
-      "application_id": "1585784628306780284"
+      "application_id": "<discord-id-8>"
     },
     "grok": {
       "token_env": "DISCORD_GROK_TOKEN",
       "default_model": "grok",
-      "application_id": "1585773636697194529",
+      "application_id": "<discord-id-9>",
       "backend_unavailable_hold_seconds": 1800
     },
     "pickle": {
       "token_env": "DISCORD_PICKLE_TOKEN",
       "default_model": "pickle",
       "allow_slash_model": false,
-      "application_id": "1585735255921397812",
+      "application_id": "<discord-id-10>",
       "delivery": "poll",
       "poll_grace_seconds": 600,
-      "disabled_until": ""
+      "disabled_until": "",
+      "respond_to_everyone": true
     },
     "muse": {
       "token_env": "DISCORD_MUSE_TOKEN",
       "default_model": "muse",
-      "application_id": "1585756258915328032",
+      "application_id": "<discord-id-11>",
       "delivery": "poll",
       "poll_grace_seconds": 600,
       "contextual_participation": false,
-      "disabled_until": ""
+      "disabled_until": "",
+      "respond_to_everyone": true
     },
     "reason": {
       "token_env": "DISCORD_REASON_TOKEN",
       "default_model": "reason",
-      "application_id": "1585840904885895289"
+      "application_id": "<discord-id-12>"
     }
   },
   "catchup_hours": 24,
