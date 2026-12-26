@@ -58,6 +58,17 @@ while IFS=' ' read -r file ref; do
 done < "$refs_file"
 rm -f "$refs_file"
 
+# MinGit 버전 단일 원본과 각 setup의 핀 fallback이 어긋나면 막는다.
+mingit_ver=$(cat devices/_shared/mingit-version.txt 2>/dev/null)
+if [ -n "$mingit_ver" ]; then
+    for f in devices/desktop/setup.ps1 devices/generic-windows/setup.ps1 devices/generic-windows/setup.cmd devices/thinkpad-s2-2g/setup.ps1 devices/titan-s260/setup.ps1; do
+        if ! grep -q "$mingit_ver" "$f"; then
+            echo "reference: MinGit version mismatch in $f (expected $mingit_ver)" >&2
+            fail=1
+        fi
+    done
+fi
+
 if [ "$checked" -eq 0 ]; then
     echo "reference: nothing checked (config or tracked files missing)" >&2
     exit 1

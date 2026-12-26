@@ -32,6 +32,8 @@ $installLog = Join-Path $logDir 'chrome-devtools-mcp-install.log'
 $env:DISABLE_TELEMETRY = '1'
 . (Join-Path $PSScriptRoot 'lib-telemetry.ps1')
 . (Join-Path $PSScriptRoot 'lib-addon.ps1')
+$script:McpModule = 'setup-chrome-devtools-mcp'
+. (Join-Path $PSScriptRoot 'lib-mcp-register.ps1')
 
 # Node.js and the npm global bin in this session too (a fresh install only updates PATH for new processes)
 foreach ($dir in "$env:ProgramFiles\nodejs", "$env:LOCALAPPDATA\Programs\nodejs", "$env:APPDATA\npm") {
@@ -146,25 +148,6 @@ if (-not ($chromeCandidates | Where-Object { Test-Path $_ })) {
 }
 
 # Devin CLI reads user MCP servers from %APPDATA%\devin\mcp_config.json, mcpServers key,
-# local command form: { command, args }. Other servers in the file are kept.
-function Add-DevinMcpEntry {
-    param([string]$ConfigPath)
-    $config = $null
-    if (Test-Path $ConfigPath) {
-        $text = [IO.File]::ReadAllText($ConfigPath)
-        if ($text.Trim()) {
-            try { $config = $text | ConvertFrom-Json }
-            catch { throw "Invalid JSON in $ConfigPath, fix or remove it: $($_.Exception.Message)" }
-        }
-    }
-    if (-not $config) { $config = [pscustomobject]@{} }
-    $servers = if ($config.mcpServers) { $config.mcpServers } else { [pscustomobject]@{} }
-    $entry = [pscustomobject]@{ command = $mcpCommand[0]; args = @($mcpCommand[1..($mcpCommand.Count - 1)]) }
-    $servers | Add-Member -NotePropertyName $serverName -NotePropertyValue $entry -Force
-    $config | Add-Member -NotePropertyName mcpServers -NotePropertyValue $servers -Force
-    New-Item -ItemType Directory -Force (Split-Path $ConfigPath) | Out-Null
-    [IO.File]::WriteAllText($ConfigPath, ($config | ConvertTo-Json -Depth 20), (New-Object Text.UTF8Encoding($false)))
-}
 
 # Claude Code: official plugin, which also brings the Chrome DevTools skills
 $claudeHome = "$HOME\.claude"

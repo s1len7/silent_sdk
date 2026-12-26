@@ -188,6 +188,8 @@ class ApprovalStore:
     ) -> ApprovalRecord:
         if decision not in {"allow", "deny"}:
             raise ValueError("decision must be 'allow' or 'deny'.")
+        # 의도된 제한: 세션 단위 허용(allow_session)은 아직 구현하지 않는다.
+        # 한 번 허용한 뒤 같은 요청을 자동 통과시키는 경로는 보안 검토 후 추가한다.
         if scope != "once":
             raise ValueError("Only scope='once' is supported.")
         with self._lock:

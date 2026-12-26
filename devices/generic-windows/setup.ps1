@@ -313,8 +313,15 @@ try {
             # MinGit for cloning only; the git step installs MinGit per-user
             $pgDir = Join-Path $env:TEMP 'silent_sdk-mingit'
             $pgExe = Join-Path $env:TEMP 'silent_sdk-mingit.zip'
-            Write-Host 'Downloading MinGit for cloning'
-            & curl.exe -L --progress-bar -o $pgExe 'https://github.com/git-for-windows/git/releases/download/v2.56.1.windows.2/MinGit-2.56.1.2-64-bit.zip'
+        Write-Host 'Downloading MinGit for cloning'
+            # Version single source: devices/_shared/mingit-version.txt (fetched, pinned fallback)
+            $mingitVer = '2.56.1.windows.2'
+            try {
+                $fetched = (Invoke-WebRequest 'https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/_shared/mingit-version.txt' -UseBasicParsing -TimeoutSec 10).Content.Trim()
+                if ($fetched -match '^[0-9.]+\.windows\.[0-9]+$') { $mingitVer = $fetched }
+            } catch { Write-Verbose "MinGit version fetch failed, using pinned $mingitVer" }
+            $mingitZip = 'MinGit-' + ($mingitVer -replace '\.windows\.', '.') + '-64-bit.zip'
+            & curl.exe -L --progress-bar -o $pgExe "https://github.com/git-for-windows/git/releases/download/v$mingitVer/$mingitZip"
             if ($LASTEXITCODE -ne 0) { throw "MinGit download failed: exit code $LASTEXITCODE" }
             Expand-Archive -LiteralPath $pgExe -DestinationPath $pgDir -Force
             $git = Join-Path $pgDir 'cmd\git.exe'
