@@ -483,7 +483,7 @@ class Handler(BaseHTTPRequestHandler):
                 ATTEMPTS.pop(ip, None)
                 self.send_response(302)
                 self.send_header("Location", "/")
-                self.send_header("Set-Cookie", f"auth={TOKEN}; Path=/; HttpOnly; SameSite=Lax; Max-Age=2592000")
+                self.send_header("Set-Cookie", f"auth={TOKEN}; Path=/; HttpOnly; SameSite=Lax; Max-Age=86400")
                 self.send_header("Content-Length", "0")
                 self.end_headers()
                 return
@@ -530,7 +530,7 @@ class Handler(BaseHTTPRequestHandler):
                 raw = b"{}"
                 self.send_response(200)
                 self.send_header("Content-Type", "application/json")
-                self.send_header("Set-Cookie", f"auth={TOKEN}; Path=/; HttpOnly; SameSite=Lax; Max-Age=2592000")
+                self.send_header("Set-Cookie", f"auth={TOKEN}; Path=/; HttpOnly; SameSite=Lax; Max-Age=86400")
                 self.send_header("Content-Length", str(len(raw)))
                 self.end_headers()
                 self.wfile.write(raw)
