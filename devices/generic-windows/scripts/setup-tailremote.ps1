@@ -3,7 +3,9 @@
 # Both access paths are enabled: Tailscale Serve HTTPS 7443 (tailnet only, set up by the
 # host itself) and Direct Network LAN listener 7444 (passcode in the share URL).
 # The installer creates firewall allow rules for any remote address, so this module narrows
-# them to LocalSubnet plus the tailnet ranges. The lock-screen helper service stays off.
+# them to LocalSubnet plus the tailnet ranges. Remote Unlock is on: the installer
+# registers the TailRemote Windows service so the lock screen and UAC prompts accept
+# remote key input (without it the video streams but keys are blocked at the lock screen).
 # Telemetry: none found in the host on inspection (2026-12-16); no opt-out setting to apply.
 # Installing to Program Files and narrowing firewall rules need admin rights: an admin
 # account running unelevated relaunches this script elevated once (UAC prompt), and an
@@ -29,7 +31,12 @@ $fwScope = @('LocalSubnet', '100.64.0.0/10', 'fd7a:115c:a1e0::/48') # secret-ok:
 
 function Get-HostStatus {
     if (-not (Test-Path $cli)) { return '' }
-    return (& $cli status 2>$null | Out-String)
+    # When the host is down the CLI writes to stderr and exits nonzero; under
+    # ErrorActionPreference Stop that would abort the whole module, so contain it.
+    $prev = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try { return (& $cli status 2>$null | Out-String) } catch { return '' }
+    finally { $ErrorActionPreference = $prev }
 }
 
 function Test-FirewallScoped {
@@ -44,6 +51,11 @@ function Test-FirewallScoped {
     return $true
 }
 
+function Test-RemoteUnlock {
+    $svc = Get-Service -Name 'TailRemote' -ErrorAction SilentlyContinue
+    return [bool]($svc -and $svc.Status -eq 'Running' -and $svc.StartType -eq 'Automatic')
+}
+
 function Test-Autostart {
     $run = Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -ErrorAction SilentlyContinue
     return [bool]($run.TailRemote -match 'TailRemote\.exe')
@@ -55,7 +67,7 @@ $ready = ($status -match 'Status:\s+Ready') -and
     [bool](Get-Process TailRemote -ErrorAction SilentlyContinue | Where-Object { $_.SessionId -ne 0 })
 $direct = $status -match 'Direct:\s+enabled'
 
-if ($installed -and $ready -and $direct -and (Test-FirewallScoped) -and (Test-Autostart)) {
+if ($installed -and $ready -and $direct -and (Test-FirewallScoped) -and (Test-Autostart) -and (Test-RemoteUnlock)) {
     Write-LogConsole 'setup-tailremote' "TailRemote is already installed and ready, skipped: $exe"
     $global:SetupStepSkipped = $true
     return
@@ -95,7 +107,19 @@ if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administra
     return
 }
 
-if (-not $installed) {
+# The host depends on the Remote Unlock service once it is installed: stopping the
+# service takes the host down with it, so bring a stopped service back first.
+$svc = Get-Service -Name 'TailRemote' -ErrorAction SilentlyContinue
+if ($svc -and -not (Test-RemoteUnlock)) {
+    Set-Service -Name 'TailRemote' -StartupType Automatic
+    if ($svc.Status -ne 'Running') { Start-Service -Name 'TailRemote' }
+    Write-LogConsole 'setup-tailremote' 'TailRemote Remote Unlock service restarted.'
+}
+
+# Run the installer when TailRemote is missing, and also when it is installed but
+# Remote Unlock is off: re-running the installer with --remote-unlock registers the
+# service and keeps the existing settings and Direct Network passcode.
+if (-not $installed -or -not (Get-Service -Name 'TailRemote' -ErrorAction SilentlyContinue)) {
     $logDir = if ($env:SILENT_SDK_LOG_DIR) { $env:SILENT_SDK_LOG_DIR } else { $env:TEMP }
     $installLog = Join-Path $logDir 'tailremote-install.log'
     $release = Invoke-RestMethod 'https://api.github.com/repos/LewisOrton/tailremote/releases/latest' -UseBasicParsing
@@ -116,11 +140,14 @@ if (-not $installed) {
     "TailRemote $($release.tag_name) installer verified: sha256=$hash signer=$($sig.SignerCertificate.Subject)" | Set-Content $installLog -Encoding ASCII
 
     # The installer launches the host and may not exit while the host runs, so poll for
-    # the installed files instead of waiting on the installer process alone.
-    $proc = Start-Process $setupExe -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -PassThru
+    # the finished state instead of waiting on the installer process alone. The service
+    # must be part of that state: on a repair run the exe and host already exist, and
+    # breaking on those alone kills the installer before it registers the service.
+    $proc = Start-Process $setupExe -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '--remote-unlock' -PassThru
     $deadline = (Get-Date).AddMinutes(3)
     while (-not $proc.HasExited -and (Get-Date) -lt $deadline) {
-        if ((Test-Path $exe) -and (Get-Process TailRemote -ErrorAction SilentlyContinue)) { break }
+        if ((Test-Path $exe) -and (Get-Process TailRemote -ErrorAction SilentlyContinue) -and
+            (Get-Service -Name 'TailRemote' -ErrorAction SilentlyContinue)) { break }
         Start-Sleep -Seconds 3
         $proc.Refresh()
     }
@@ -152,13 +179,16 @@ if (-not (Test-Autostart)) {
 }
 
 # The host must run in the interactive session to capture the screen. An instance started
-# from a service or SSH session (session 0) cannot, so replace it through a limited
-# scheduled task in the interactive session, same pattern as setup-phonebox-server.ps1.
-$hostProc = Get-Process TailRemote -ErrorAction SilentlyContinue
-if ($hostProc -and $hostProc.SessionId -eq 0) {
-    Stop-Process -Name TailRemote -Force
+# from an SSH session (session 0) cannot, so replace it through a limited scheduled task
+# in the interactive session, same pattern as setup-phonebox-server.ps1. The Remote
+# Unlock service also runs as TailRemote.exe in session 0; never stop that process.
+$svcPid = (Get-CimInstance Win32_Service -Filter "Name='TailRemote'" -ErrorAction SilentlyContinue).ProcessId
+$hostProc = @(Get-Process TailRemote -ErrorAction SilentlyContinue | Where-Object { $_.Id -ne $svcPid })
+$session0 = @($hostProc | Where-Object { $_.SessionId -eq 0 })
+if ($session0) {
+    $session0 | Stop-Process -Force
     Start-Sleep -Seconds 2
-    $hostProc = $null
+    $hostProc = @($hostProc | Where-Object { $_.SessionId -ne 0 })
 }
 if (-not $hostProc) {
     $taskName = 'silent_sdk-tailremote-launch'
@@ -187,6 +217,16 @@ if ($status -notmatch 'Direct:\s+enabled') {
     $status = Get-HostStatus
     if ($status -notmatch 'Direct:\s+enabled') { throw 'TailRemote Direct Network listener did not enable.' }
 }
+
+if (-not (Test-RemoteUnlock)) {
+    $svc = Get-Service -Name 'TailRemote' -ErrorAction SilentlyContinue
+    if ($svc) {
+        Set-Service -Name 'TailRemote' -StartupType Automatic
+        Start-Service -Name 'TailRemote'
+    }
+}
+if (-not (Test-RemoteUnlock)) { throw 'TailRemote Remote Unlock service is not running after setup.' }
+Write-LogConsole 'setup-tailremote' 'TailRemote Remote Unlock service is running (lock screen and UAC input enabled).'
 
 $url = ([regex]::Match($status, 'URL:\s+(\S+)')).Groups[1].Value
 Write-LogConsole 'setup-tailremote' "TailRemote setup done. Tailscale URL: $url (LAN share URL with passcode is in the TailRemote window.)"

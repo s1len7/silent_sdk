@@ -325,8 +325,8 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
 
 ### TailRemote (원격 데스크톱)
 
-- Setup: [../generic-windows/scripts/setup-tailremote.ps1](../generic-windows/scripts/setup-tailremote.ps1) (Windows 공통 스크립트, samsung-550xda도 사용. GitHub releases 최신 설치 파일을 SHA-256과 코드 서명 확인 후 설치, Tailscale Serve HTTPS 7443과 내부망 Direct Network 7444를 모두 켬. 설치 프로그램이 만든 전체 허용 방화벽 규칙을 LocalSubnet과 tailnet 범위로 좁힘. 잠금 화면 해제 보조 서비스는 켜지 않음)
-  - 다시 실행 시: 설치돼 있고 호스트가 Ready이고 Direct Network가 켜져 있고 방화벽 규칙이 좁혀져 있고 자동 시작이 등록돼 있으면 건너뜀. 일부만 있으면 빠진 부분만 처리
+- Setup: [../generic-windows/scripts/setup-tailremote.ps1](../generic-windows/scripts/setup-tailremote.ps1) (Windows 공통 스크립트, samsung-550xda도 사용. GitHub releases 최신 설치 파일을 SHA-256과 코드 서명 확인 후 설치, Tailscale Serve HTTPS 7443과 내부망 Direct Network 7444를 모두 켬. 설치 프로그램이 만든 전체 허용 방화벽 규칙을 LocalSubnet과 tailnet 범위로 좁힘. 잠금 화면·UAC에서도 키 입력이 되도록 Remote Unlock 보조 서비스를 켬)
+  - 다시 실행 시: 설치돼 있고 호스트가 Ready이고 Direct Network가 켜져 있고 방화벽 규칙이 좁혀져 있고 자동 시작이 등록돼 있고 Remote Unlock 서비스가 실행 중이면 건너뜀. 일부만 있으면 빠진 부분만 처리
 - 접속: Tailscale 주소는 `tailremote status`의 URL, 내부망 주소는 TailRemote 창에 표시되는 암호 포함 공유 URL 사용. 공유 URL은 다른 사람에게 주지 않음
 - 호스트는 화면 캡처를 위해 로그인 세션에서 실행돼야 함. 세션 0에서 뜬 인스턴스는 모듈이 로그인 세션에서 다시 띄움
 
