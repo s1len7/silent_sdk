@@ -1,0 +1,13 @@
+# Ollama: 로컬 LLM 서버 (ds218plus → desktop 이전, 2026-12-27)
+# 실 데이터 이전·기동 확인 전 상태. 실행: docker compose up -d
+services:
+  ollama:
+    image: ollama/ollama:latest
+    container_name: ollama
+    ports:
+      - "11434:11434/tcp"
+    environment:
+      - TZ=Asia/Seoul
+    volumes:
+      - ./data:/root/.ollama
+    restart: unless-stopped

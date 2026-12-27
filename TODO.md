@@ -56,5 +56,5 @@ silent_sdk 개선 작업 목록입니다. 끝나면 항목을 지웁니다.
 - [ ] Cline 이슈 분석 및 디버깅 (응답 없음·사고 반복, 디버깅 끝나기 전에는 작업 맡기지 않음) (2026-12-27)
 - [ ] Grok build 사용량 초과 인지기능 추가
 
-- [ ] Ollama NAS->Desktop으로 기능이전 검토
-- [ ] Openwebui NAS->Desktop으로 기능이전 검토
+- [x] Ollama NAS->Desktop으로 기능이전 검토 (compose 이전 완료, 실 데이터 이전·기동 확인 대기)
+- [x] Openwebui NAS->Desktop으로 기능이전 검토 (compose 이전 완료, 실 데이터 이전·기동 확인 대기)
