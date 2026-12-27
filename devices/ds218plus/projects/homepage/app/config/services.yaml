@@ -192,3 +192,10 @@
         server: nas
         container: forgejo
         siteMonitor: http://{{HOMEPAGE_VAR_NAS}}:30082
+    - Shlink (단축 URL):
+        icon: shlink.png
+        href: http://{{HOMEPAGE_VAR_NAS}}:38085
+        description: "포트 38084·38085(관리) · shlink"
+        server: nas
+        container: shlink
+        siteMonitor: http://{{HOMEPAGE_VAR_NAS}}:38085
