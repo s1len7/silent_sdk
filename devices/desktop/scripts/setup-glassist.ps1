@@ -39,6 +39,43 @@ function Get-ExeVersion([string]$Path) {
     } catch { return $null }
 }
 
+# 앱을 사용자 세션에서 띄운다. SSH 세션 0에서 직접 실행하면 오버레이와
+# 마이크가 사용자 화면과 분리되므로, 세션 0에서는 일회성 예약 작업(/it)으로
+# 넘기고 작업은 지운다. 로그인한 사용자가 없으면 $false.
+function Start-GLaSSIST {
+    [CmdletBinding(SupportsShouldProcess)]
+    [OutputType([bool])]
+    param()
+    if (-not $PSCmdlet.ShouldProcess('GLaSSIST', 'Start')) { return $false }
+    if ((Get-Process -Id $PID).SessionId -ne 0) {
+        Start-Process -FilePath $exePath
+    } else {
+        $explorer = Get-Process explorer -ErrorAction SilentlyContinue | Select-Object -First 1
+        if (-not $explorer) { return $false }
+        $taskName = 'silent-sdk-glassist-restart'
+        try {
+            & schtasks /create /tn $taskName /tr "`"$exePath`"" /sc once /st 00:00 /it /f | Out-Null
+            if ($LASTEXITCODE -ne 0) { return $false }
+            & schtasks /run /tn $taskName | Out-Null
+            if ($LASTEXITCODE -ne 0) { return $false }
+        } finally {
+            # 작업이 없을 때의 삭제 실패가 종료 오류로 번지지 않게 한다.
+            $prevEap = $ErrorActionPreference
+            $ErrorActionPreference = 'Continue'
+            & schtasks /delete /tn $taskName /f 2>&1 | Out-Null
+            $ErrorActionPreference = $prevEap
+        }
+    }
+    # 실제로 떴는지 프로세스로 확인하고 나서야 성공으로 본다.
+    foreach ($i in 1..10) {
+        Start-Sleep -Seconds 1
+        $running = @(Get-Process -Name 'GLaSSIST' -ErrorAction SilentlyContinue |
+            Where-Object { try { $_.Path -eq $exePath } catch { $false } })
+        if ($running.Count -gt 0) { return $true }
+    }
+    return $false
+}
+
 # 1. 설치: 실행 파일이 없거나 설치된 버전이 목표보다 낮으면 공식 릴리스
 #    설치 파일을 받아 조용히 설치(업그레이드)한다. 목표보다 높은 버전은
 #    내리지 않는다.
@@ -68,8 +105,7 @@ if ($needsInstall) {
         }
         if (-not $downloaded) { throw "GLaSSIST $Version installer download failed: $downloadError" }
         # 실행 중이면 파일 잠금을 피하려고 먼저 멈추고, 설정 적용이 끝난 뒤
-        # 마지막에 다시 띄운다. 세션 0(SSH)에서는 사용자 세션 앱을 띄울 수
-        # 없어 재시작이 필요하다고만 남긴다(자동 시작은 로그인 때 동작).
+        # Start-GLaSSIST로 사용자 세션에서 다시 띄운다.
         $running = @(Get-Process -Name 'GLaSSIST' -ErrorAction SilentlyContinue |
             Where-Object { try { $_.Path -eq $exePath } catch { $false } })
         foreach ($p in $running) {
@@ -96,9 +132,7 @@ if ($needsInstall) {
             Write-LogConsole $module "GLaSSIST $newVersion installed"
         } catch {
             # 설치가 실패해도 원래 실행 중이던 앱은 다시 띄워 둔다.
-            if ($restartNeeded -and (Test-Path -LiteralPath $exePath) -and
-                (Get-Process -Id $PID).SessionId -ne 0) {
-                Start-Process -FilePath $exePath
+            if ($restartNeeded -and (Test-Path -LiteralPath $exePath) -and (Start-GLaSSIST)) {
                 Write-LogConsole $module 'GLaSSIST restarted after failed upgrade'
             }
             throw
@@ -109,6 +143,9 @@ if ($needsInstall) {
 
 # 2. 설정 보장: .env의 보장 키만 맞추고 나머지(토큰 등)는 그대로 둔다.
 #    값은 로그에 찍지 않는다.
+#    호출어 오탐·미탐 측정 중(2026-12-28): 감지 클립을 저장해 점수 분포를
+#    모으고, VAD 임계값은 권장값 0.5로 올린다. 감지 임계값 0.5는 측정
+#    결과가 나오면 그때 재검토한다.
 $guaranteed = [ordered]@{
     CONNECTION_MODE              = 'esphome'
     DEVICE_NAME                  = 'GLaSSIST'
@@ -116,7 +153,9 @@ $guaranteed = [ordered]@{
     ANIMATION_PORT               = "$AnimationPort"
     HA_WAKE_WORD_ENABLED         = 'true'
     HA_WAKE_WORD_MODELS          = $WakeWord
-    HA_WAKE_WORD_SAVE_DETECTIONS = 'false'
+    HA_WAKE_WORD_THRESHOLD       = '0.5'
+    HA_WAKE_WORD_VAD_THRESHOLD   = '0.5'
+    HA_WAKE_WORD_SAVE_DETECTIONS = 'true'
     HA_ANIMATIONS_ENABLED        = 'true'
     HA_RESPONSE_TEXT_ENABLED     = 'true'
     HA_UPDATE_CHECK              = 'false'
@@ -127,6 +166,7 @@ $values = @{}
 foreach ($line in $lines) {
     if ($line -match '^([A-Za-z_][A-Za-z0-9_]*)=(.*)$') { $values[$matches[1]] = $matches[2] }
 }
+$envChanged = $false
 foreach ($key in $guaranteed.Keys) {
     if ($values[$key] -ne $guaranteed[$key]) {
         if ($CheckOnly) {
@@ -134,14 +174,39 @@ foreach ($key in $guaranteed.Keys) {
         } else {
             $lines = @($lines | Where-Object { $_ -notmatch "^$key=" }) + "$key=$($guaranteed[$key])"
             $changed = $true
+            $envChanged = $true
         }
     }
 }
-if ($changed -and -not $CheckOnly) {
+if ($envChanged -and -not $CheckOnly) {
     $envDir = Split-Path -Parent $envPath
     if (-not (Test-Path -LiteralPath $envDir)) { New-Item -ItemType Directory -Force $envDir | Out-Null }
     [IO.File]::WriteAllLines($envPath, $lines, (New-Object Text.UTF8Encoding($false)))
-    Write-LogConsole $module 'GLaSSIST .env guaranteed keys applied (restart GLaSSIST to apply)'
+    Write-LogConsole $module 'GLaSSIST .env guaranteed keys applied'
+    # 설정은 재시작해야 적용된다. 실행 중이면 멈추고 끝에서 다시 띄운다.
+    $running = @(Get-Process -Name 'GLaSSIST' -ErrorAction SilentlyContinue |
+        Where-Object { try { $_.Path -eq $exePath } catch { $false } })
+    foreach ($p in $running) {
+        Write-LogConsole $module "Stopping running GLaSSIST (pid $($p.Id)) to apply settings"
+        Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
+    }
+    foreach ($p in $running) {
+        try { Wait-Process -Id $p.Id -Timeout 10 -ErrorAction Stop } catch {
+            if (Get-Process -Id $p.Id -ErrorAction SilentlyContinue) {
+                throw "GLaSSIST (pid $($p.Id)) did not stop; settings applied but restart aborted"
+            }
+        }
+    }
+    if ($running.Count -gt 0) { $restartNeeded = $true }
+}
+
+# 멈춘 앱은 뒤 단계(방화벽·자동 시작) 예외와 무관하게 먼저 다시 띄운다.
+if ($restartNeeded -and -not $CheckOnly) {
+    if (Start-GLaSSIST) {
+        Write-LogConsole $module 'GLaSSIST restarted in the user session'
+    } else {
+        Write-LogConsole $module 'GLaSSIST was running; restart it in the user session to apply the changes'
+    }
 }
 
 # 3. 방화벽: HA(NAS)가 ESPHome 포트로 접속할 수 있게 인바운드 규칙을 보장한다.
@@ -174,15 +239,6 @@ if ($runValue -ne $exePath) {
         Set-ItemProperty -Path $runKey -Name 'GLaSSIST' -Value $exePath
         Write-LogConsole $module 'HKCU Run autostart entry applied'
         $changed = $true
-    }
-}
-
-if ($restartNeeded -and -not $CheckOnly) {
-    if ((Get-Process -Id $PID).SessionId -ne 0) {
-        Start-Process -FilePath $exePath
-        Write-LogConsole $module 'GLaSSIST restarted'
-    } else {
-        Write-LogConsole $module 'GLaSSIST was running; restart it in the user session to apply the upgrade'
     }
 }
 
