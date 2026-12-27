@@ -115,6 +115,8 @@ Stop-ScheduledTask -TaskName 'Open Agent Relay'
 Get-ScheduledTask -TaskName 'Open Agent Relay' | Select-Object TaskName, State
 ```
 
+브리지 코드를 고쳐 커밋한 뒤 desktop에서 `git pull`하면 `.githooks/post-merge`가 `restart-changed-bridges.ps1`을 불러, 바뀐 경로에 해당하는 예약 작업(Discord·Slack·middleware·AgentPeerChat·Reason·Freebuff)만 재시작해 새 코드로 돌린다. 문서·테스트·`config.example.json`만 바뀐 경우에는 재시작하지 않고, 꺼져 있거나 없는 작업은 건드리지 않는다. 로그는 저장소 `tmp/bridge-restart.log`에 남는다. 한 번만 끄려면 `SILENT_SDK_SKIP_BRIDGE_RESTART=1`을 두고 pull한다. 대상만 미리 보려면 `restart-changed-bridges.ps1 -DryRun`을 실행한다. `pull --rebase`에서는 훅이 돌지 않으므로 그때는 스크립트를 직접 실행한다.
+
 ## 설정
 
 `config.example.json`은 `junie` 별칭을 `junie` 어댑터와 `../..업 디렉터리에 연결합니다. `kilo` 별칭은 `kilo` 어댑터와 같은 작업 디렉터리에 연결하며, `allowed_tools` 없이도 허용됩니다. 모델은 `enabled: false`가 기본값이므로 실제 요청 전에 `config.json`의 `models.junie.enabled`와 `models.kilo.enabled`를 `true`로 바꿔야 합니다. 작업 디렉터리는 로컬 설정에서만 결정하며 요청 본문으로 바꿀 수 없습니다. Junie 도구 허용 목록은 `Read`, `Glob`, `Grep`으로 제한됩니다. Kilo 모델 이름은 라우트의 `model` 키로 바꿀 수 있고 기본값은 `kilo-free/kilo-auto/free`입니다. `max_concurrent`는 동시에 처리할 요청 수이며, 한도를 넘으면 `429`를 반환합니다. `request_timeout_seconds`는 실행 제한 시간이며 초과 시 Junie/Kilo 프로세스 트리를 종료합니다.

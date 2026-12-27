@@ -1,0 +1,23 @@
+#!/bin/sh
+# pull 뒤 바뀐 브리지 코드에 해당하는 예약 작업만 재시작한다.
+# Windows(desktop)에서만 동작하고, 다른 환경에서는 조용히 끝난다.
+# 끄기: SILENT_SDK_SKIP_BRIDGE_RESTART=1 git pull
+# 훅 실패가 pull을 막지 않도록 종료 코드는 항상 0이다.
+# squash merge($1=1)는 변경이 아직 커밋 전이라 재시작하지 않는다.
+if [ "$1" = "1" ]; then
+    exit 0
+fi
+if [ "$SILENT_SDK_SKIP_BRIDGE_RESTART" = "1" ]; then
+    exit 0
+fi
+case "$(uname -s 2>/dev/null)" in
+    MINGW*|MSYS*|CYGWIN*) ;;
+    *) exit 0 ;;
+esac
+command -v powershell.exe >/dev/null 2>&1 || exit 0
+repo_root=$(git rev-parse --show-toplevel) || exit 0
+script="$repo_root/tools/agent-bridge/restart-changed-bridges.ps1"
+[ -f "$script" ] || exit 0
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$script" || \
+    echo "post-merge: bridge restart failed; see tmp/bridge-restart.log" >&2
+exit 0
