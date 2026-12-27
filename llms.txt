@@ -29,7 +29,7 @@
 - [dotenv-secret](.agents/skills/dotenv-secret/SKILL.md): 스크립트가 .env 파일의 비밀값(ID·비밀번호·토큰·API 키)을 화면·로그·문서에 남기지 않고 읽어 써야 할 때 사용. 매번 파싱 코드를 새로 쓰지 않도록 scripts/dotenv.ps1 또는 scripts/dotenv.sh를 불러 쓴다. 키가 있는지만 확인하거나, 값을 변수에만 담아 요청에 쓰는 경우에 쓴다.
 - [free-model-check](.agents/skills/free-model-check/SKILL.md): 에이전트(OpenClaw, OpenCode 등)에 쓸 AI 모델을 고르거나 바꾸기 전에 사용. 무료로 답하는지와 도구 호출을 지원하는지 실제 요청으로 시험하고, 공통 규칙의 "AI 모델 선택" 순서로 비교·보고하는 절차.
 - [git-commit-push](.agents/skills/git-commit-push/SKILL.md): silent_sdk(또는 그 파생 저장소)에서 커밋·푸시를 요청받았을 때 사용. 작성자 설정, 여러 작업이 섞인 파일에서 일부만 커밋하는 법, 푸시 전 동기화 절차를 담음.
-- [gmail-inbox-action](.agents/skills/gmail-inbox-action/SKILL.md): Gmail이 연결된 에이전트가 새 메일을 받았을 때 읽고 판단해 보고하거나 조용히 넘기는 절차. GitHub 알림(PR 리뷰 요청·CI 실패·이슈 답글)과 보안 경고를 1단계 대상으로 한다.
+- [gmail-inbox-action](.agents/skills/gmail-inbox-action/SKILL.md): Gmail이 연결된 에이전트가 새 메일을 받았을 때 읽고 판단해 보고하거나 조용히 넘기는 절차. GitHub 알림(PR 리뷰 요청·CI 실패·이슈 답글), 보안 경고, 이용약관 개정 안내, 개인정보 이용·제공 내역 안내를 대상으로 한다.
 - [home-assistant](.agents/skills/home-assistant/SKILL.md): NAS(ds218plus)의 Home Assistant를 점검·수정할 때 사용. 자동화·헬퍼·엔티티를 만들거나 고칠 때, .storage 파일을 편집할 때, Assist 파이프라인과 검색 도구를 다룰 때, HA 업데이트와 재시작을 할 때.
 - [init](.agents/skills/init/SKILL.md): "silent_sdk 하위 폴더를 초기화(/init)할 때 사용한다. README.md, 필요 시 AGENTS.md·.gitkeep·.gitignore(config-hygiene 연계)를 생성하고 check-dir-readme/check-references로 검증한다."
 - [mermaid-diagram](.agents/skills/mermaid-diagram/SKILL.md): 아키텍처·흐름·시간축 Mermaid 다이어그램을 작성해 PNG와 `mermaid.live` 링크를 함께 제공하고 렌더링 결과를 직접 검수할 때 쓴다.
