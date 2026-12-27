@@ -105,6 +105,8 @@ if [ $# -eq 0 ]; then
     sh .githooks/check-agent-registration.sh || fail=1
     # 새 설치 스크립트 추가 시 텔레메트리/분석 OFF 설정 또는 확인 주석을 요구한다.
     sh .githooks/check-telemetry-optout.sh || fail=1
+    # 셋업 스크립트는 공용 tools/silent-log (또는 lib.sh)를 사용해야 한다.
+    sh .githooks/check-silent-log.sh || fail=1
     # *.example.* 파일에 실제 도메인·URL·경로·숫자 ID가 들어가는 것을 막는다.
     sh .githooks/check-example-secrets.sh || fail=1
     # 새로 추가된 디렉터리에 README.md가 없으면 커밋을 막는다.
@@ -182,6 +184,7 @@ elif [ "$1" = "--all" ]; then
     } || fail=1
     sh .githooks/check-tray-services.sh || fail=1
     sh .githooks/check-references.sh || fail=1
+    sh .githooks/check-silent-log.sh || fail=1
     # 스테이징 전용이던 검사도 전체 파일 기준으로 돌려 --no-verify 우회를 잡는다.
     # shellcheck disable=SC2046
     sh .githooks/check-example-secrets.sh $(git ls-files -- '*.example.*' '*example*.json') || fail=1
