@@ -41,5 +41,5 @@
 
 ### Tailscale
 
-- Tailscale 앱을 설치하고 로그인해 둡니다. tailnet 이름은 `mi-pad-4`로 둡니다.
-- 설치: [Google Play](https://play.google.com/store/apps/details?id=com.tailscale.ipn)
+- Tailscale 1.106.7 설치·로그인 완료 (2026-12-27, Google Play 원격 설치). tailnet 이름은 `mi-pad-4`입니다.
+- 다시 설치할 때: [Google Play](https://play.google.com/store/apps/details?id=com.tailscale.ipn)에서 설치하고 로그인합니다.
