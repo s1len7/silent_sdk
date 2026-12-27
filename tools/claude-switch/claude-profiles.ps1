@@ -1,13 +1,14 @@
 ﻿#Requires -Version 5.1
 <#
 .SYNOPSIS
-    Claude Code profile switcher for FreeLLMAPI and Codyssey (shared ~/.claude).
+    Claude Code profile switcher for FreeLLMAPI, Codyssey and Aclide (shared ~/.claude).
 .DESCRIPTION
     Dot-source this script from your PowerShell $PROFILE:
         . "C:\path\to\silent_sdk\tools\claude-switch\claude-profiles.ps1"
     Then run:
         claude-freellmapi [args...]
         claude-codyssey [args...]
+        claude-aclide [args...]
         claude-default [args...]  (settings.json env 게이트웨이 키 제거 후 원본 실행)
     Only process-level environment variables are changed per invocation so both
     modes share ~/.claude (skills, MCP, CLAUDE.md, history) without overwriting
@@ -211,11 +212,90 @@ function Set-ClaudeCodysseySetting {
     Write-ClaudeSwitchLog -Module "claude-codyssey" -Msg "ANTHROPIC_MODEL = $($cfg.Model) / $($cfg.SmallFastModel)"
 }
 
+function Resolve-AclideConfig {
+    param([Parameter(Mandatory = $true)][string]$RepoRoot)
+
+    $secretLoader = Join-Path $RepoRoot "tools\bw-session\Get-SilentSecret.ps1"
+    if (Test-Path $secretLoader) {
+        . $secretLoader
+    }
+
+    $baseUrl = if ($env:ACLIDE_BASE_URL) { $env:ACLIDE_BASE_URL } else { "https://aclide.com" }
+    $apiKey = $env:ACLIDE_API_KEY
+    if (-not $apiKey -and (Get-Command Get-SilentSecret -ErrorAction SilentlyContinue)) {
+        $apiKey = Get-SilentSecret -Name "FREELLMAPI_ACLIDE_API_KEY"
+    }
+    if (-not $apiKey) {
+        throw "ACLIDE_API_KEY is not set (env, Bitwarden FREELLMAPI_ACLIDE_API_KEY, or .env)."
+    }
+
+    return @{
+        BaseUrl        = $baseUrl.TrimEnd("/")
+        ApiKey         = $apiKey
+        Model          = if ($env:ACLIDE_MODEL) { $env:ACLIDE_MODEL } else { "aclide" }
+        SmallFastModel = if ($env:ACLIDE_SMALL_FAST_MODEL) { $env:ACLIDE_SMALL_FAST_MODEL } else { "aclide" }
+    }
+}
+
+function Set-ClaudeAclideSetting {
+    [CmdletBinding(SupportsShouldProcess)]
+    param(
+        [string]$SettingsPath
+    )
+
+    $repoRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
+    if (-not $SettingsPath) {
+        $SettingsPath = Join-Path $repoRoot ".claude\settings.json"
+    }
+
+    if (-not $PSCmdlet.ShouldProcess($SettingsPath, "Update env for Aclide")) {
+        return
+    }
+
+    $cfg = Resolve-AclideConfig -RepoRoot $repoRoot
+    $settingsDir = Split-Path -Parent $SettingsPath
+    if (-not (Test-Path -LiteralPath $settingsDir)) {
+        New-Item -ItemType Directory -Path $settingsDir -Force | Out-Null
+    }
+
+    if (Test-Path -LiteralPath $SettingsPath) {
+        $backupPath = "$SettingsPath.bak-$(Get-Date -Format 'yyyyMMdd-HHmmss')"
+        Copy-Item -LiteralPath $SettingsPath -Destination $backupPath
+        $settings = Get-Content -LiteralPath $SettingsPath -Raw -Encoding UTF8 | ConvertFrom-Json
+        Write-ClaudeSwitchLog -Module "claude-aclide" -Msg "backup: $backupPath"
+    }
+    else {
+        $settings = [PSCustomObject]@{}
+    }
+
+    if (-not $settings.PSObject.Properties["env"] -or $null -eq $settings.env) {
+        $settings | Add-Member -NotePropertyName "env" -NotePropertyValue ([PSCustomObject]@{}) -Force
+    }
+
+    foreach ($k in @("ANTHROPIC_API_KEY", "CLAUDE_CODE_AUTO_MODE_SERVER")) {
+        if ($settings.env.PSObject.Properties.Name -contains $k) {
+            $settings.env.PSObject.Properties.Remove($k)
+        }
+    }
+
+    $settings.env | Add-Member -NotePropertyName "ANTHROPIC_BASE_URL" -NotePropertyValue $cfg.BaseUrl -Force
+    $settings.env | Add-Member -NotePropertyName "ANTHROPIC_AUTH_TOKEN" -NotePropertyValue $cfg.ApiKey -Force
+    $settings.env | Add-Member -NotePropertyName "ANTHROPIC_MODEL" -NotePropertyValue $cfg.Model -Force
+    $settings.env | Add-Member -NotePropertyName "ANTHROPIC_SMALL_FAST_MODEL" -NotePropertyValue $cfg.SmallFastModel -Force
+
+    $json = $settings | ConvertTo-Json -Depth 20
+    [System.IO.File]::WriteAllText($SettingsPath, $json, (New-Object System.Text.UTF8Encoding($false)))
+
+    Write-ClaudeSwitchLog -Module "claude-aclide" -Msg "settings updated: $SettingsPath"
+    Write-ClaudeSwitchLog -Module "claude-aclide" -Msg "ANTHROPIC_BASE_URL = $($cfg.BaseUrl)"
+    Write-ClaudeSwitchLog -Module "claude-aclide" -Msg "ANTHROPIC_MODEL = $($cfg.Model) / $($cfg.SmallFastModel)"
+}
+
 function Invoke-ClaudeProfile {
     [CmdletBinding()]
     param(
         [Parameter(Mandatory = $true)]
-        [ValidateSet("free", "codyssey")]
+        [ValidateSet("free", "codyssey", "aclide")]
         [string]$ProfileName,
 
         [Parameter(ValueFromRemainingArguments = $true)]
@@ -250,6 +330,14 @@ function Invoke-ClaudeProfile {
             $env:CLAUDE_CODE_AUTO_MODE_SERVER = "0"
             Write-ClaudeSwitchLog -Module "claude-freellmapi" -Msg "-> $env:ANTHROPIC_BASE_URL"
         }
+        elseif ($ProfileName -eq "aclide") {
+            $cfg = Resolve-AclideConfig -RepoRoot $repoRoot
+            $env:ANTHROPIC_BASE_URL = $cfg.BaseUrl
+            $env:ANTHROPIC_AUTH_TOKEN = $cfg.ApiKey
+            $env:ANTHROPIC_MODEL = $cfg.Model
+            $env:ANTHROPIC_SMALL_FAST_MODEL = $cfg.SmallFastModel
+            Write-ClaudeSwitchLog -Module "claude-aclide" -Msg "-> $env:ANTHROPIC_BASE_URL ($env:ANTHROPIC_MODEL)"
+        }
         else {
             $cfg = Resolve-CodysseyConfig -RepoRoot $repoRoot
             $env:ANTHROPIC_BASE_URL = $cfg.BaseUrl
@@ -257,6 +345,12 @@ function Invoke-ClaudeProfile {
             $env:ANTHROPIC_MODEL = $cfg.Model
             $env:ANTHROPIC_SMALL_FAST_MODEL = $cfg.SmallFastModel
             Write-ClaudeSwitchLog -Module "claude-codyssey" -Msg "-> $env:ANTHROPIC_BASE_URL ($env:ANTHROPIC_MODEL)"
+        }
+
+        # Aclide: project .claude/settings.json env (FreeLLMAPI/Codyssey gateway)
+        # overrides process env, so load user settings only.
+        if ($ProfileName -eq "aclide" -and $ClaudeArgs -notcontains "--setting-sources") {
+            $ClaudeArgs = @("--setting-sources", "user") + $ClaudeArgs
         }
 
         Push-Location $repoRoot
@@ -380,5 +474,12 @@ function Invoke-ClaudeCodyssey {
 }
 
 Set-Alias -Name claude-freellmapi -Value Invoke-ClaudeFreellmapi
+function Invoke-ClaudeAclide {
+    [CmdletBinding()]
+    param([Parameter(ValueFromRemainingArguments = $true)][string[]]$ClaudeArgs)
+    Invoke-ClaudeProfile -ProfileName "aclide" -ClaudeArgs $ClaudeArgs
+}
+
 Set-Alias -Name claude-codyssey -Value Invoke-ClaudeCodyssey
+Set-Alias -Name claude-aclide -Value Invoke-ClaudeAclide
 Set-Alias -Name claude-default -Value Invoke-ClaudeDefault
