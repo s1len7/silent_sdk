@@ -182,6 +182,7 @@ $results += Invoke-Step 'cline-cli'    { & "$s\setup-cline-cli.ps1" }
 $results += Invoke-Step 'antigravity-cli' { & "$s\setup-antigravity-cli.ps1" }
 $results += Invoke-Step 'freebuff-cli' { & "$s\setup-freebuff-cli.ps1" }
 $results += Invoke-Step 'hermes-agent' { & "$s\setup-hermes-agent.ps1" }
+$results += Invoke-Step 'hermes-desktop' { & "$s\setup-hermes-desktop.ps1" }
 $results += Invoke-Step 'hermes-mobile' { & "$s\setup-hermes-mobile.ps1" }
 $results += Invoke-Step 'junie-cli'    { & "$s\setup-junie-cli.ps1" }
 $results += Invoke-Step 'kiro-cli'     { & "$s\setup-kiro-cli.ps1" }
