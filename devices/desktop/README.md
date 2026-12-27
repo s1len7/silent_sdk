@@ -937,7 +937,7 @@ irm https://reasonmachines.com/network/install.ps1 | iex
 - Setup: [scripts/setup-openultron.ps1](scripts/setup-openultron.ps1) ([OpenUltron](https://github.com/codeWithNitish01/OpenUltron)을 `%USERPROFILE%\OpenUltron`에 받고 검증한 커밋으로 고정, `uv sync`와 frontend `npm install`까지 재현)
   - git·uv·node·npx가 없으면 건너뜀 (앞 단계 먼저 실행)
   - 두뇌 연결 설정은 `%USERPROFILE%\.openjarvis\cloud-keys.env`에 보장함 (provider·주소·모델 고정값, API 키는 기존 값 유지하고 비어 있으면 OmniRoute 발급 키로 채움)
-  - 서버 예약 작업 `OpenUltron Server`는 트리거 없이 등록만 함. 자동 시작은 기본 꺼짐이며 수동으로 시작하거나 `Start Ultron.cmd`로 orb·트레이 앱을 켬
+  - 서버 예약 작업 `OpenUltron Server`는 트리거 없이 등록만 함. 자동 시작은 기본 꺼짐이며 수동으로 시작하거나 `Start Ultron.cmd`로 orb·트레이 앱을 켬. 서버는 사용자 세션(`Interactive`)에서 실행함. 앱·웹 열기와 창 찾기가 실제 화면에서 동작해야 하기 때문이며, 로그인 전에는 시작되지 않음
   - 셋업이 서버를 켜거나 끄지 않음. 주소는 `http://127.0.0.1:8000`으로 desktop 안에서만 열림
   - 텔레메트리 upstream 전송은 꺼져 있고 로컬 기록만 남음
   - 기존 시험 설치(`silent_sdk\tmp\OpenUltron`, 예약 작업 `OpenUltron Test Server`)는 모듈이 건드리지 않음. 새 설치로 옮길 때 수동으로 정리

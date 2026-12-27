@@ -9,7 +9,7 @@ $configDir = Join-Path $HOME '.openjarvis'
 $configPath = Join-Path $configDir 'cloud-keys.env'
 
 if ($Serve) {
-    # 예약 작업이 헤드리스로 부르는 서버 실행 경로. 화면·포커스를 건드리지 않는다.
+    # 예약 작업이 사용자 세션에서 헤드리스로 부르는 서버 실행 경로. 콘솔 창은 뜨지 않고, PC 제어로 여는 앱·웹 창만 화면에 뜬다.
     if (-not (Test-Path $configDir)) { New-Item -ItemType Directory -Force $configDir | Out-Null }
     Set-Location $installDir
     & (Join-Path $installDir '.venv\Scripts\python.exe') -m ultron.cli serve --host 127.0.0.1 --port 8000 *>> (Join-Path $configDir 'server.log')
@@ -437,15 +437,16 @@ if ($changed) {
 }
 
 # 5. 서버 예약 작업: 트리거 없이 등록만 한다 (자동 시작 기본 꺼짐 유지).
-#    S4U 세션 0에서 헤드리스로 돌려 창·포커스를 건드리지 않는다.
+#    Interactive로 사용자 세션에서 헤드리스로 돌린다. PC 제어(앱·웹 열기, 창 찾기)는
+#    실제 화면 세션에서 동작해야 하며 세션 0에서 연 창은 화면에 뜨지 않는다. 로그인 전에는 시작되지 않는다.
 $modulePath = Join-Path $PSScriptRoot 'setup-openultron.ps1'
 $desiredArgument = "--headless powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$modulePath`" -Serve"
 $task = Get-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue
 $hasTrigger = $task -and @($task.Triggers | Where-Object { $_.CimClass.CimClassName }).Count -gt 0
-$taskOk = $task -and -not $hasTrigger -and @($task.Actions | Where-Object { $_.Arguments -eq $desiredArgument }).Count -gt 0
+$taskOk = $task -and -not $hasTrigger -and $task.Principal.LogonType -eq 'Interactive' -and @($task.Actions | Where-Object { $_.Arguments -eq $desiredArgument }).Count -gt 0
 if (-not $taskOk) {
     $action = New-ScheduledTaskAction -Execute 'conhost.exe' -Argument $desiredArgument
-    $principal = New-ScheduledTaskPrincipal -UserId $env:USERNAME -LogonType S4U -RunLevel Limited
+    $principal = New-ScheduledTaskPrincipal -UserId $env:USERNAME -LogonType Interactive -RunLevel Limited
     Register-ScheduledTask -TaskName $taskName -Action $action -Principal $principal -Force | Out-Null
     Write-LogConsole $module "Scheduled task '$taskName' registered (manual start, autostart off)"
     $changed = $true
