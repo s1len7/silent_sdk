@@ -56,6 +56,17 @@ class TelegramBridgeTests(unittest.TestCase):
             self.assertEqual(cfg["token"], "tok_file")
             self.assertEqual(cfg["chat_id"], "456")
 
+    def test_default_state_paths_live_under_home_not_cwd(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            env_path = pathlib.Path(tmp) / ".env"
+            env_path.write_text("TELEGRAM_BOT_TOKEN=<redacted>\n", encoding="utf-8")
+            with mock.patch.dict("os.environ", {"BW_SESSION": ""}, clear=False):
+                with mock.patch("shutil.which", return_value=None):
+                    cfg = tb.load_config(env_file=env_path)
+            home = pathlib.Path.home()
+            self.assertEqual(pathlib.Path(cfg["sent_log"]), home / ".silent-sdk" / "telegram" / "sent.jsonl")
+            self.assertEqual(pathlib.Path(cfg["log"]), home / ".silent-sdk" / "telegram" / "messages.jsonl")
+
     def test_send_message_records_sent_log_and_supports_silent_reply(self):
         captured = []
         with tempfile.TemporaryDirectory() as tmp:

@@ -35,6 +35,11 @@ UNIFIED_KEYS = (
 DELETE_WINDOW_SECONDS = 48 * 3600
 
 
+def default_state_path(name):
+    """Runtime state lives under the home directory, never in the cwd/repo."""
+    return str(pathlib.Path.home() / ".silent-sdk" / "telegram" / name)
+
+
 def parse_env_file(path):
     """Parse a simple KEY=VALUE .env file without external dependencies."""
     values = {}
@@ -104,8 +109,8 @@ def load_config(env_file=None, bw_cmd=None, bw_session=None):
         "chat_id": chat_id,
         "allow": allow,
         "handler": resolved["TELEGRAM_HANDLER_CMD"],
-        "log": resolved["TELEGRAM_LOG"] or "messages.jsonl",
-        "sent_log": resolved["TELEGRAM_SENT_LOG"] or "sent.jsonl",
+        "log": resolved["TELEGRAM_LOG"] or default_state_path("messages.jsonl"),
+        "sent_log": resolved["TELEGRAM_SENT_LOG"] or default_state_path("sent.jsonl"),
         "env_file": str(chosen_env),
     }
 
@@ -164,7 +169,7 @@ def _record_sent(sent_log, chat_id, message_id, now=None):
 
 def _resolve_target(chat_id=None, token=None, env_file=None):
     if token and chat_id:
-        return token, str(chat_id), "sent.jsonl"
+        return token, str(chat_id), default_state_path("sent.jsonl")
     cfg = load_config(env_file=env_file)
     return token or cfg["token"], str(chat_id or cfg["chat_id"]), cfg["sent_log"]
 

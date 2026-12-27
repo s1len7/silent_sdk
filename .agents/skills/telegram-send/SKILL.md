@@ -17,7 +17,7 @@ metadata:
 | 장비 | 명령 |
 | --- | --- |
 | desktop (Windows) | `powershell -NoProfile -File devices\desktop\scripts\notify-telegram.ps1 -Text "내용" -Agent <에이전트명>` (저장소 루트에서 실행) |
-| silent-oracle-1 (Linux) | `python3 ~/silent_sdk/tools/telegram-bridge/telegram_bridge.py --send "[silent-oracle-1][<에이전트명>] 내용" --env-file ~/.telegram-notify --sent-log ~/sent.jsonl` |
+| silent-oracle-1 (Linux) | `python3 ~/silent_sdk/tools/telegram-bridge/telegram_bridge.py --send "[silent-oracle-1][<에이전트명>] 내용" --env-file ~/.telegram-notify` |
 | 그 밖의 Linux | `bash devices/generic-ubuntu/scripts/notify_telegram.sh "내용" <에이전트명>` |
 | imac (macOS) | `bash devices/imac-27-2019/scripts/notify_telegram.sh "내용" <에이전트명>` |
 
@@ -35,5 +35,5 @@ metadata:
 
 - `getUpdates` 폴링을 여기서 시작하지 않는다. 같은 봇 토큰으로 폴링이 겹치면 HTTP 409 충돌이 나고, 수신은 별도 서비스 1곳에서만 돌린다.
 - desktop·generic 스크립트는 전송 실패 시 경고만 남기고 종료 코드 0을 돌려준다. Oracle 브리지 직접 호출은 실패 시 종료 코드 1이므로, 호출자가 그 코드로 작업 전체를 실패 처리하지 않게 한다. 어느 쪽이든 실패 사실만 함께 알린다.
-- Oracle 명령은 `--sent-log`를 지정하지 않으면 실행한 폴더에 `sent.jsonl`을 만든다. 저장소 안에서 실행할 때는 위처럼 홈 경로를 지정한다.
+- `sent.jsonl` 기본 경로는 `~/.silent-sdk/telegram/sent.jsonl`이다. 실행 폴더에 만들지 않는다.
 - 시험 전송 전에는 착수 보고를 먼저 한다.
