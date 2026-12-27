@@ -7,7 +7,7 @@ Bitwarden CLI 볼트를 터미널과 재부팅을 넘어 풀린 상태로 유지
 
 - `Unlock-BwVault`: `bw unlock`으로 마스터 비밀번호를 한 번 입력받아 세션 키를
   Windows DPAPI(현재 Windows 계정에 묶인 암호화)로
-  `%LOCALAPPDATA%\silent-sdk\bw-session.dpapi`에 저장합니다.
+  `tools/bw-session/bw-session.dpapi`에 저장합니다.
 - `Get-BwSession`: 저장된 세션 키를 복호화해 현재 터미널의 `BW_SESSION`에 넣습니다.
   이후 `bw` 명령은 마스터 비밀번호 없이 동작합니다.
 - `Lock-BwVault`: 볼트를 잠그고 저장된 세션 키 파일을 지웁니다.
