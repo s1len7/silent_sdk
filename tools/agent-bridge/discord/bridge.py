@@ -393,9 +393,9 @@ class DiscordConfig:
         self.allowed_bot_ids = _id_set(raw.get("allowed_bot_ids"))
         self.allowed_channel_ids = _id_set(raw.get("allowed_channel_ids"))
         try:
-            self.bot_chain_limit = max(0, int(raw.get("bot_chain_limit", 6)))
+            self.bot_chain_limit = max(0, int(raw.get("bot_chain_limit", 3)))
         except (TypeError, ValueError):
-            self.bot_chain_limit = 6
+            self.bot_chain_limit = 3
         self.respond_to_all_channel_messages = bool(
             raw.get("respond_to_all_channel_messages", False)
         )
@@ -1196,6 +1196,8 @@ class DiscordProfileBridge:
         self._seen_message_ids: dict[str, None] = {}
         self._queue: queue.Queue[dict] = queue.Queue(maxsize=100)
         self._bot_chain: dict[str, int] = {}
+        # 채널별 차단 안내 발송 여부. 사람 메시지가 오면 카운터와 함께 초기화한다.
+        self._bot_chain_notified: set[str] = set()
         self._my_roles: dict[str, set[str]] = {}
         # 채널별 마지막 확인 메시지 ID. 오프라인 동안 온 대화를
         # 온라인이 됐을 때 이 지점부터 이어서 파악하기 위한 워터마크다.
@@ -1265,7 +1267,9 @@ class DiscordProfileBridge:
         """사람 메시지가 끼면 그 채널의 봇 연쇄 카운터를 초기화한다."""
         author = message.get("author") or {}
         if not author.get("bot") and not message.get("webhook_id"):
-            self._bot_chain.pop(str(message.get("channel_id") or ""), None)
+            channel_id = str(message.get("channel_id") or "")
+            self._bot_chain.pop(channel_id, None)
+            self._bot_chain_notified.discard(channel_id)
         channel_id = str(message.get("channel_id") or "")
         if channel_id and message.get("content"):
             recent = self._recent.setdefault(channel_id, [])
@@ -1740,6 +1744,26 @@ class DiscordProfileBridge:
                     f"[{self.profile_name}] bot chain limit reached channel={channel_id} "
                     f"limit={self.config.bot_chain_limit}"
                 )
+                if channel_id not in self._bot_chain_notified:
+                    self._bot_chain_notified.add(channel_id)
+                    try:
+                        self.rest.send_message(
+                            channel_id,
+                            f"[{self.profile_name}] 봇 간 연속 응답이 "
+                            f"{self.config.bot_chain_limit}회에 도달해 자동 응답을 "
+                            "차단했습니다. 사람이 메시지를 보내기 전까지 "
+                            "무응답으로 대기합니다.",
+                            reply_to=message_id or None,
+                            reply_ping=False,
+                        )
+                    except Exception as exc:
+                        # 안내 발송에 실패하면 다음 봇 메시지에서 다시 시도한다.
+                        self._bot_chain_notified.discard(channel_id)
+                        log_line(
+                            f"[{self.profile_name}] bot chain notice send error "
+                            f"msg={message_id}: {type(exc).__name__}: {exc}",
+                            stream=sys.stderr,
+                        )
                 return False
             self._bot_chain[channel_id] = chain + 1
 

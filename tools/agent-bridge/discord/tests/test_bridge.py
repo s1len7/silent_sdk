@@ -318,6 +318,7 @@ class FakeRelay:
 class FakeRest:
     def __init__(self):
         self.sent = []
+        self.reply_pings = []
         self.typing = []
 
     def interaction_callback(self, interaction_id, token, content):
@@ -330,6 +331,7 @@ class FakeRest:
         self, channel_id, content, *, reply_to=None, attachment_path=None, reply_ping=True, components=None
     ):
         self.sent.append((channel_id, content, reply_to, attachment_path))
+        self.reply_pings.append(reply_ping)
         self.components = components
         return [{"id": "sent-1"}]
 
@@ -1230,7 +1232,22 @@ class TestReviewFixes(unittest.TestCase):
             )
             result = bridge.handle_message(message)
             self.assertEqual(result, index < 2)
+        # 차단 1회차: 답장 2건 뒤에 차단 안내 1건이 reply_ping=False로 간다.
+        channel_id = make_message()["channel_id"]
+        self.assertEqual(len(rest.sent), 3)
+        self.assertIn("[hermes] 봇 간 연속 응답이 2회에 도달해", rest.sent[-1][1])
+        self.assertIs(rest.reply_pings[-1], False)
+        self.assertIn(channel_id, bridge._bot_chain_notified)
+        # 차단 2회차 이후: 추가 안내 없이 무응답이다.
+        message = make_message(
+            id="555555555555555553", author={"id": BOT_ID, "bot": True}
+        )
+        self.assertFalse(bridge.handle_message(message))
+        self.assertEqual(len(rest.sent), 3)
+        # 사람 메시지: 카운터와 안내 플래그가 함께 초기화된다.
         bridge._note_message(make_message())
+        self.assertNotIn(channel_id, bridge._bot_chain)
+        self.assertNotIn(channel_id, bridge._bot_chain_notified)
         message = make_message(
             id="555555555555555559", author={"id": BOT_ID, "bot": True}
         )
