@@ -9,7 +9,7 @@
     "<discord-id-1>"
   ],
   "allowed_channel_ids": [],
-  "bot_chain_limit": 6,
+  "bot_chain_limit": 3,
   "respond_to_all_channel_messages": false,
   "attachment_root": "",
   "max_attachment_bytes": 10485760,
