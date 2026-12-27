@@ -97,6 +97,13 @@
         server: nas
         container: uptime-kuma
         siteMonitor: http://{{HOMEPAGE_VAR_NAS}}:3001
+    - OmniRoute:
+        icon: mdi-router-network
+        href: http://{{HOMEPAGE_VAR_NAS}}:20128
+        description: "포트 20128 · omniroute"
+        server: nas
+        container: omniroute
+        siteMonitor: http://{{HOMEPAGE_VAR_NAS}}:20128
     - WUD (새 버전 확인):
         icon: whats-up-docker.png
         href: http://{{HOMEPAGE_VAR_NAS}}:33002

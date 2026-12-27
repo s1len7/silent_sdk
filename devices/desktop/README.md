@@ -13,7 +13,7 @@
 | 3. 네트워크 · VPN · 원격 제어 | Tailscale, TailRemote, Sunshine, Proton VPN |
 | 4. AI 에이전트 · CLI · 공통 규칙 | OpenCode, Kilo, Gemini, Cline, Hermes, Junie, Claude Code, Codex |
 | 5. 스킬 · 플러그인 · MCP · 자동화 | Humanizer, Superpowers, Context7/Playwright MCP, OpenCLI |
-| 6. 서비스 · 대시보드 · 봇 · API · 알림 | Obsidian, Discord, Aside, PhoneBox, Slack Hermes, Vaaya, Happy, Codyssey, OmniRoute, 텔레그램 |
+| 6. 서비스 · 대시보드 · 봇 · API · 알림 | Obsidian, Discord, Aside, PhoneBox, Slack Hermes, Vaaya, Happy, Codyssey, 텔레그램 |
 
 ## 기능
 
@@ -930,23 +930,9 @@ irm https://reasonmachines.com/network/install.ps1 | iex
   - 설치 후 수동 작업: 첫 계정 생성, 프로바이더 키 추가, 통합 키 복사, `FREELLMAPI_API_KEY` 설정, `npx freellmapi setup-claude --url http://localhost:3001 --dry-run` 확인 후 적용
 -->
 
-### OmniRoute
-
-- 전체 셋업 마지막 단계로 실행됨. provider는 Vaaya로 연결·검증됨 (2026-12-25)
-- Setup: [scripts/setup-omniroute.ps1](scripts/setup-omniroute.ps1) (OmniRoute Docker Compose 실행, `devices/desktop/docker/omniroute`에 저장)
-  - Docker Desktop이 없거나 엔진에 닿지 못하면 건너뜀 (setup-docker 먼저 실행)
-  - `.env`가 없거나 필수값이 비어 있으면 빠진 키 이름만 로그에 남기고 건너뜀. 비밀값은 만들지 않음
-  - 실제 비밀값은 `devices/desktop/docker/omniroute/.env`에 두고 git에 올리지 않음 ([.env.example](docker/omniroute/.env.example) 참고). `STORAGE_ENCRYPTION_KEY`를 바꾸면 기존 볼륨 데이터를 못 읽음
-  - 이미지는 digest로 고정함. 갱신할 때는 `docker-compose.yml`의 digest를 바꾸고 다시 실행
-  - 주소는 `http://127.0.0.1:20128`로 desktop 안에서만 열림. `REQUIRE_API_KEY=true`가 아니면 중단
-  - 다시 실행 시: 컨테이너가 healthy이고 이미지와 포트 바인딩이 같으면 건너뜀. 중지돼 있으면 다시 기동
-  - compose 관리가 아닌 기존 `omniroute` 컨테이너가 있으면 볼륨 데이터를 유지한 채 제거하고 compose로 다시 만듦. 다른 볼륨을 쓰고 있으면 중단
-  - 텔레메트리 opt-out 설정은 컨테이너 환경변수와 문서에서 찾지 못했고 대시보드 설정은 미확인 (2026-12-25)
-  - provider 추가 연결은 대시보드나 관리 API로 따로 함 (본계정 OAuth는 약관 위험을 보고 결정)
-
 ### OpenUltron
 
-- 전체 셋업 마지막 단계로 실행됨. 음성 비서이며 두뇌는 위 OmniRoute의 Vaaya 모델을 씀
+- 전체 셋업 마지막 단계로 실행됨. 음성 비서이며 두뇌는 NAS(ds218plus) OmniRoute의 Vaaya 모델을 씀 (2026-12-27 desktop에서 이전)
 - 음성 처리 장치 (2026-12-26 실측): 한국어 패치 적용. 웨이크워드는 다국어 `tiny` CPU int8로 "울트론"을 감지하고, 음성 인식은 다국어 `base`를 GPU 우선으로 패치함 (셋업이 NVIDIA GPU가 있을 때 `nvidia-cublas-cu12` 약 600MB 설치, 시험 전사 실패 시 CPU 자동 복귀). GTX 1060에서 4.61초 음성 전사 CPU 0.763초에서 GPU 0.220초로 약 3.5배 빨랐음. 합성 한국어 문장 시험에서 웨이크워드 감지와 인식("울트롬, 오늘 날씨 어때? 계산기 열어줘.", GPU 0.284초)을 확인함. 음성 합성은 Edge 한국어 음성 `ko-KR-InJoonNeural`이라 로컬 GPU를 쓰지 않음
 - Setup: [scripts/setup-openultron.ps1](scripts/setup-openultron.ps1) ([OpenUltron](https://github.com/codeWithNitish01/OpenUltron)을 `%USERPROFILE%\OpenUltron`에 받고 검증한 커밋으로 고정, `uv sync`와 frontend `npm install`까지 재현)
   - git·uv·node·npx가 없으면 건너뜀 (앞 단계 먼저 실행)
@@ -1016,7 +1002,5 @@ irm https://reasonmachines.com/network/install.ps1 | iex
   - 개인 키가 들어 있으므로 암호화된 위치에만 백업하고, 이 저장소에는 올리지 말 것
 - `devices\desktop\.env` (전체 Setup 기준 `C:\silent_sdk\devices\desktop\.env`): Vaultwarden 서버 주소 `VAULTWARDEN_URL` ([.env.example](.env.example) 참고). API 키와 원격 OpenClaw Gateway 설정은 Vaultwarden 항목으로 관리
   - git에 올라가지 않으므로 직접 백업하고, 위와 같이 암호화된 위치에만 둘 것
-- `devices\desktop\docker\omniroute\.env`: OmniRoute 비밀값과 발급한 API 키. `STORAGE_ENCRYPTION_KEY`가 볼륨 데이터와 묶여 있어 볼륨 백업과 함께 보관할 것
-  - git에 올라가지 않으므로 직접 백업하고, 암호화된 위치에만 둘 것
 - `%USERPROFILE%\.openjarvis\cloud-keys.env`: OpenUltron 두뇌 연결 설정과 API 키. 셋업 모듈이 provider·주소·모델은 다시 보장하지만 API 키는 OmniRoute 발급 키가 없으면 직접 채워야 함
   - git에 올라가지 않으므로 직접 백업하고, 암호화된 위치에만 둘 것

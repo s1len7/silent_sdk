@@ -399,7 +399,7 @@ if ($LASTEXITCODE -ne 0) {
 #    빠진 것을 로그에 남긴다. 비밀값은 만들지 않고 출력하지도 않는다.
 $guaranteed = [ordered]@{
     ULTRON_PROVIDER    = 'custom'
-    ULTRON_API_BASE    = 'http://127.0.0.1:20128/v1'
+    ULTRON_API_BASE    = 'http://silent-nas.local:20128/v1'
     ULTRON_BRAIN_MODEL = 'vaaya/deepseek/deepseek-v4.1-flash:free'
 }
 if (-not (Test-Path $configDir)) { New-Item -ItemType Directory -Force $configDir | Out-Null }
