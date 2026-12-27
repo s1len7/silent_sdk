@@ -7,9 +7,9 @@
 
 ```mermaid
 flowchart LR
-    U["가족·지인 브라우저"] <-->|"HTTPS 요청·응답"| W["Cloudflare Workers<br/>현관 · 페이지 · Turnstile · cron"]
-    W <-->|"API · 웹훅 · keep-alive"| S["Supabase<br/>Auth · PostgreSQL + RLS · Storage · Realtime"]
-    U <-->|"로그인 후 직접 읽기·쓰기"| S
+    U["가족·지인 브라우저"] --> W["Cloudflare Workers<br/>현관 · 페이지 · Turnstile · cron"]
+    W --> S["Supabase<br/>Auth · PostgreSQL + RLS · Storage · Realtime"]
+    U -->|"로그인 후 직접 조회"| S
 ```
 
 | 구성 | 담당 역할 |
@@ -21,7 +21,6 @@ flowchart LR
 
 - **저장 범위**: 비민감 데이터만 저장한다. 비밀번호, 토큰, 금융 정보, 개인 기억 원문은 저장 대상이 아니다.
 - **RLS 강제**: 모든 테이블과 Realtime 채널에 Row Level Security를 적용해, 각 사용자가 자기 행·채널만 읽고 쓰게 제한한다.
-- **`health` 테이블 잠금**: 정지 방지 조회용 `health` 테이블은 **1행 읽기 전용(`anon SELECT`)만 허용**하고 다른 테이블은 기본 차단한다.
 - **키 분리**: publishable key는 브라우저에서 쓰고, `service_role` 키는 Worker 비밀값에만 둔다.
 - **데이터 원본**: 앱 데이터 원본은 Supabase 하나로 둔다.
 
@@ -36,7 +35,7 @@ flowchart LR
 - **지금 도입할 것은 없다.** 조건부 1순위는 외부인·가족에게 링크를 주는 **공개 소형 웹앱 백엔드**(Auth + RLS + Storage + Realtime)이며, 실제 수요가 생길 때 무료 프로젝트 1개로 붙인다.
 - 데이터베이스만으로 되는 용도(셋업 결과 수집, `pgvector` 지식 검색, 작업 큐 테이블)는 NAS PostgreSQL 몫이라 Supabase 도입 근거가 되지 않는다.
 - 웹훅 수신·버퍼는 이미 도는 Cloudflare Workers로 충분하다. RLS 조회 화면·Realtime·파일이 함께 붙을 때만 Supabase 쪽으로 옮긴다.
-- `Presence`/`Broadcast` 상태 버스는 `Reason Network`와 `agent-bridge`로 실제 고통(지연·중복 작업·폴링 낭비)이 측정될 때만 붙인다. Presence 연결만으로 일시 중지가 방지되는지는 **`미확인`**이다.
+- `Presence`/`Broadcast` 상태 버스는 `Reason Network`와 `agent-bridge`로 실제 고통(지연·중복 작업·폴링 낭비)이 측정될 때만 붙인다. Presence 연결만으로 일시 중지가 방지되는지는 미확인이다.
 - 외부 사용자는 Supabase Auth, 집 내부 서비스는 Authentik으로 분리한다.
 
 ## 5. 도입 / 폐기 기준 (Kill Criteria)
