@@ -1,6 +1,9 @@
 ---
 name: dotenv-secret
 description: 스크립트가 .env 파일의 비밀값(ID·비밀번호·토큰·API 키)을 화면·로그·문서에 남기지 않고 읽어 써야 할 때 사용. 매번 파싱 코드를 새로 쓰지 않도록 scripts/dotenv.ps1 또는 scripts/dotenv.sh를 불러 쓴다. 키가 있는지만 확인하거나, 값을 변수에만 담아 요청에 쓰는 경우에 쓴다.
+metadata:
+  author: silent
+  origin: custom
 ---
 
 # .env 비밀값 읽기

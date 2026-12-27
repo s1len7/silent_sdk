@@ -1,6 +1,9 @@
 ---
 name: test-method
 description: 시험, 진단, 원인 찾기를 할 때 쓰는 절차. 후보를 세우고, 후보를 가르는 테스트를 실행해 좁히고, 원인이 확정되면 해결을 시작하고, 시험으로 바꾼 것을 원래대로 정리한 뒤 보고한다.
+metadata:
+  author: silent
+  origin: custom
 ---
 
 # 테스트 방법

@@ -1,6 +1,9 @@
 ---
 name: remote-control
 description: TailRemote 원격제어를 점검·복구할 때 사용. 연결은 되는데 키 입력이 안 될 때, 잠금 화면·UAC에서 입력이 막힐 때, Remote Unlock 보조 서비스를 켤 때, 호스트가 Ready가 아닐 때, 방화벽 범위를 확인할 때. 화면 확인·브라우저 조작·데스크톱 자동화 도구(skydive, Windows-MCP, OpenCLI Browser, Chrome DevTools MCP, Playwright, agent-browser, Aside 등)를 고를 때도 사용.
+metadata:
+  author: silent
+  origin: custom
 ---
 
 # 원격제어 (TailRemote, silent 환경)

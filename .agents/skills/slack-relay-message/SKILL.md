@@ -1,6 +1,9 @@
 ---
 name: slack-relay-message
 description: Slack #main-hub에서 @Relay 멘션으로 로컬 에이전트를 호출하거나, Relay로 호출받은 에이전트가 답할 때, 답이 없을 때 원인을 진단할 때 사용한다. Hermes 전용 봇(@Hermes_Bot) 입구, 채널 백업·아카이브(channel-ops), 새 Slack 봇 앱 생성에는 쓰지 않는다.
+metadata:
+  author: silent
+  origin: custom
 ---
 
 # Slack 메시지는 Relay 경유 (`slack-relay-message`)

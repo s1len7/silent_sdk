@@ -1,6 +1,9 @@
 ---
 name: org-reporting
 description: 여러 AI 에이전트가 참여하는 점검·조사·구현 업무에서 팀원 → 부팀장 → 팀장 → silent님 순으로 보고를 취합·교차검증할 때 사용한다.
+metadata:
+  author: silent
+  origin: custom
 ---
 
 # 조직 보고 및 취합 절차 (`org-reporting`)

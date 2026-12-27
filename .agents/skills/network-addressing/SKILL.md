@@ -1,6 +1,9 @@
 ---
 name: network-addressing
 description: 장비에 이름과 주소를 정하거나 주소 충돌·이름 해석 실패를 진단할 때 사용. hostname 원칙, AdGuard 이름 등록, DHCP 고정 예약, 방별 대역, 내부망 우선·Tailscale 보조의 순서와 판단 기준.
+metadata:
+  author: silent
+  origin: custom
 ---
 
 # 네트워크 주소 지정

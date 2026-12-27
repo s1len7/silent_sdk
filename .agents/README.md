@@ -72,7 +72,7 @@
 
 ## 새 스킬을 추가할 때
 
-- 원본은 `.agents/skills/<이름>/SKILL.md`에 둔다. frontmatter에 `name`(폴더 이름과 같게, 영문 소문자·숫자·하이픈)과 `description`을 넣고, 본문은 한글로 쓴다.
+- 원본은 `.agents/skills/<이름>/SKILL.md`에 둔다. frontmatter에 `name`(폴더 이름과 같게, 영문 소문자·숫자·하이픈), `description`, `metadata`(`author`·`origin`: `custom` / `adapted` / `external`, 외부·참고 시 `source` URL)를 넣고, 본문은 한글로 쓴다.
 - `description`은 쓰는 작업을 좁고 구체적으로 적는다. 넓으면 상관없는 작업에서도 본문을 불러와 토큰이 낭비된다.
 - 스킬에는 규칙을 다시 적지 말고 절차만 담는다. 스킬과 AGENTS.md가 충돌하면 AGENTS.md를 따르고, 충돌을 보고한 뒤 스킬을 고친다.
 - 내용은 실제 작업에서 얻은 것만 담는다. 모델이 이미 아는 일반 지식이나 해보지 않은 추측은 넣지 않는다.

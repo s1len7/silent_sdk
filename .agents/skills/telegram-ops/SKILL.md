@@ -1,6 +1,9 @@
 ---
 name: telegram-ops
 description: tools/telegram-bridge로 텔레그램 메시지 전송·수정·청소·고정·리액션·파일 전송·명령 메뉴를 다룰 때
+metadata:
+  author: silent
+  origin: custom
 ---
 
 # `telegram-ops`

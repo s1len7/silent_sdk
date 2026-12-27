@@ -1,6 +1,10 @@
 ---
 name: home-assistant
 description: NAS(ds218plus)의 Home Assistant를 점검·수정할 때 사용. 자동화·헬퍼·엔티티를 만들거나 고칠 때, .storage 파일을 편집할 때, Assist 파이프라인과 검색 도구를 다룰 때, HA 업데이트와 재시작을 할 때.
+metadata:
+  author: silent
+  origin: adapted
+  source: https://github.com/homeassistant-ai/skills
 ---
 
 # Home Assistant (silent 환경)

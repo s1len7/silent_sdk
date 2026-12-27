@@ -1,6 +1,9 @@
 ---
 name: doc-refactor
 description: silent_sdk 문서 통합·폴더화·분리(4기준) 및 계층 정리, 깨진 링크 전수 검증 절차.
+metadata:
+  author: silent
+  origin: custom
 ---
 
 # `doc-refactor`

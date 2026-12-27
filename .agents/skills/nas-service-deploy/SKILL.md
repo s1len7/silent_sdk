@@ -1,6 +1,9 @@
 ---
 name: nas-service-deploy
 description: NAS에 docker 프로젝트를 신설하거나 다른 장비에서 이전할 때 사용. compose 정본 작성, DSM API 배포, .env·데이터 백업, 역방향 프록시·인증서, Homepage 등록, 외부 확인까지의 순서와 판단 기준.
+metadata:
+  author: silent
+  origin: custom
 ---
 
 # NAS 서비스 배포

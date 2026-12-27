@@ -1,6 +1,9 @@
 ---
 name: channel-ops
 description: Discord·Slack 채널의 일일 백업, 아카이브(이름 변경·삭제 금지), 새 채널 생성 및 안내 게시를 자동 수행할 때 사용한다.
+metadata:
+  author: silent
+  origin: custom
 ---
 
 # 채널 운영 자동화 절차 (`channel-ops`)

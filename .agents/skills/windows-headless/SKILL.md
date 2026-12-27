@@ -1,6 +1,9 @@
 ---
 name: windows-headless
 description: 장비 작업(특히 Windows)을 사용자 화면·키보드 포커스를 방해하지 않고 창 없이 실행하거나, 상시 서비스·예약 작업·.bat/.ps1 래퍼를 작성·점검할 때 사용.
+metadata:
+  author: silent
+  origin: custom
 ---
 
 # 헤드리스·비방해 장비 작업 절차

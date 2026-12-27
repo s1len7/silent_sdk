@@ -1,6 +1,9 @@
 ---
 name: prompt-trim-and-delegate
 description: 지시자의 자연어 지시문을 누락·왜곡 없이 다듬어(trim) 검토받은 뒤, 다른 에이전트에게 토큰 최소화(1왕복 묶기) 위임 프롬프트로 넘길 때 쓴다.
+metadata:
+  author: silent
+  origin: custom
 ---
 
 # 지시문 트리밍·위임 절차
