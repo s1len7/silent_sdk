@@ -4,7 +4,7 @@
 # Unlock-BwVault asks for the master password once (through `bw unlock`),
 # encrypts the session key with Windows DPAPI (bound to this Windows user
 # account, useless on another PC), and stores it under
-# %LOCALAPPDATA%\silent-sdk\bw-session.dpapi. Later terminals and scripts
+# tools/bw-session/bw-session.dpapi. Later terminals and scripts
 # call Get-BwSession to decrypt it and set BW_SESSION, so no master
 # password is needed until the vault is locked or logged out.
 #
@@ -20,7 +20,7 @@
 # Lock Windows (Win+L) when leaving the machine.
 # Docs: https://bitwarden.com/help/cli/
 
-$script:BwSessionFile = "$env:LOCALAPPDATA\silent-sdk\bw-session.dpapi"
+$script:BwSessionFile = Join-Path $PSScriptRoot 'bw-session.dpapi'
 $script:BwSessionRepoRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 . (Join-Path $script:BwSessionRepoRoot 'tools\silent-log\silent-log.ps1')
 # Prefer the native bw.exe from setup-bitwarden-cli.ps1; fall back to
