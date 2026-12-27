@@ -1,7 +1,6 @@
 ﻿# GLaSSIST(HA 음성 위성 오버레이)를 desktop에 설치하고 ESPHome 모드로 설정한다.
 # 3.14.0부터 ESPHome 모드에서 media_player 엔티티를 노출해 Assist Tools
-# 알람 소리도 GLaSSIST가 직접 낼 수 있다. WSL 플레이어
-# (setup-linux-voice-assistant.ps1)는 제거 결정 전까지 그대로 둔다.
+# 알람 소리도 GLaSSIST가 직접 낸다.
 # HA 쪽 등록(ESPHome 기기 추가, 파이프라인 지정)은 HA 화면에서 한 번 해야 한다.
 # Telemetry: none (수집 없음). Ads: none. 업데이트 확인은 HA_UPDATE_CHECK=false로 끈다.
 param(
