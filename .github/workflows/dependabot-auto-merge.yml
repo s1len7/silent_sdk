@@ -1,28 +1,13 @@
 name: dependabot-auto-merge
-
-# Dependabot 패치·마이너 업데이트만 자동 승인하고 자동 머지를 켠다.
-# 메이저 업데이트는 사람이 검토한다.
-
-"on": pull_request_target
-
+"on":
+  pull_request_target:
+  workflow_dispatch:
+permissions:
+  contents: write
+  pull-requests: write
 jobs:
   dependabot:
     runs-on: ubuntu-latest
-    if: ${{ github.actor == 'dependabot[bot]' }}
+    if: ${{ github.actor == 'dependabot[bot]' || github.event_name == 'workflow_dispatch' }}
     steps:
-      - name: Fetch Dependabot metadata
-        id: metadata
-        uses: dependabot/fetch-metadata@v3
-        with:
-          github-token: "${{ secrets.GITHUB_TOKEN }}"
-      - name: Approve and enable auto-merge for patch and minor updates
-        if: ${{ steps.metadata.outputs.update-type == 'version-update:semver-patch' || steps.metadata.outputs.update-type == 'version-update:semver-minor' }}
-        run: |
-          gh pr review --approve "$PR_URL"
-          gh pr merge --auto --squash "$PR_URL"
-        env:
-          PR_URL: ${{ github.event.pull_request.html_url }}
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      - name: Skip major updates
-        if: ${{ steps.metadata.outputs.update-type == 'version-update:semver-major' }}
-        run: echo "Major update requires manual review; auto-merge skipped."
+      - run: echo ok
