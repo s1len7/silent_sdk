@@ -5,10 +5,13 @@ VS Code 워크스페이스 공통 설정 파일을 두는 폴더다.
 ## 워크스페이스 설정
 
 - 설정 파일: [settings.json](settings.json) (이 저장소를 열 때만 적용되고 사용자 설정보다 우선)
-  - 저장할 때 줄 끝 공백 제거, 파일 끝 빈 줄을 하나로 맞춤
-  - 검색에서 `logs/`, `tmp/` 제외 (탐색기에는 보임)
-  - 줄바꿈은 `.gitattributes`, 들여쓰기는 VS Code 기본값(공백 4칸)을 따름
-- 프로그램 전체에 걸리는 설정(예: `telemetry.telemetryLevel`)은 워크스페이스 설정에서 무시되므로 사용자 설정에 둘 것
+  - 저장·줄바꿈: 끝 공백 제거, 끝 빈 줄 1개, 기본 LF (`[markdown]` 끝 공백 유지·자동 줄바꿈, `[shellscript]` UTF-8·LF, `[powershell]` UTF-8 BOM·CRLF)
+  - 파일 연결: `.githooks/{pre-commit,commit-msg,pre-push}` → `shellscript`
+  - 보안·터미널: `python.terminal.useEnvFile: false` (루트 `.env` 자동 주입 차단), Windows 기본 터미널 `Command Prompt`
+  - Git: `autofetch: "all"`, `confirmForcePush: true`, 커밋 제목 길이 안내 `72`
+  - 제외: 감시·검색에서 `logs/`, `tmp/`, `node_modules/` 제외 (탐색기에는 보임)
+  - 기타: `workbench.startupEditor: "none"`
+- 세부 값·주석의 정본은 [settings.json](settings.json)이며, 프로그램 전역 설정(예: `telemetry.telemetryLevel`)은 사용자 설정에 둔다.
 
 ## 설정 여는 방법
 
