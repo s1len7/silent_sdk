@@ -201,6 +201,94 @@ function Update-AgentRulesClaudeRepoLink {
     $changed
 }
 
+# Folder trust: register the home folder as trusted so the agent does not ask
+# "trust this folder?" on first run. Only agents with a trust prompt are listed;
+# the rest never ask. Gemini CLI and Copilot CLI cover subfolders from the home
+# entry; Claude Code, Codex and Antigravity CLI match exact paths, so the home
+# entry only covers sessions started in the home folder itself.
+# Returns $true when a config file was written.
+function Set-AgentFolderTrust {
+    [CmdletBinding(SupportsShouldProcess)]
+    [OutputType([bool])]
+    param([string]$Name)
+    if (-not $PSCmdlet.ShouldProcess($Name, 'Register home folder as trusted')) { return $false }
+    $utf8NoBom = New-Object Text.UTF8Encoding($false)
+    switch ($Name) {
+        'Copilot CLI' {
+            $path = "$HOME\.copilot\config.json"
+            $config = Read-AgentRulesJson $path
+            if (-not $config) { $config = [pscustomobject]@{} }
+            if (@($config.trustedFolders) -contains $HOME) { return $false }
+            $folders = @(@($config.trustedFolders) | Where-Object { $_ }) + $HOME
+            $config | Add-Member -NotePropertyName trustedFolders -NotePropertyValue $folders -Force
+            [IO.File]::WriteAllText($path, ($config | ConvertTo-Json -Depth 20), $utf8NoBom)
+        }
+        'Gemini CLI' {
+            $path = "$HOME\.gemini\trustedFolders.json"
+            $config = Read-AgentRulesJson $path
+            if (-not $config) { $config = [pscustomobject]@{} }
+            $key = $HOME.Replace('\', '/').ToLowerInvariant()
+            if ($config.$key -eq 'TRUST_FOLDER') { return $false }
+            $config | Add-Member -NotePropertyName $key -NotePropertyValue 'TRUST_FOLDER' -Force
+            [IO.File]::WriteAllText($path, ($config | ConvertTo-Json -Depth 20), $utf8NoBom)
+        }
+        'Antigravity CLI' {
+            $path = "$HOME\.gemini\antigravity-cli\settings.json"
+            $config = Read-AgentRulesJson $path
+            if (-not $config) { $config = [pscustomobject]@{} }
+            if (@($config.trustedWorkspaces) -contains $HOME) { return $false }
+            $folders = @(@($config.trustedWorkspaces) | Where-Object { $_ }) + $HOME
+            $config | Add-Member -NotePropertyName trustedWorkspaces -NotePropertyValue $folders -Force
+            [IO.File]::WriteAllText($path, ($config | ConvertTo-Json -Depth 20), $utf8NoBom)
+        }
+        'Codex' {
+            $path = "$HOME\.codex\config.toml"
+            $text = if (Test-Path -LiteralPath $path) { [IO.File]::ReadAllText($path, [Text.Encoding]::UTF8) } else { '' }
+            $header = "[projects.'$HOME']"
+            if ($text.Contains($header)) { return $false }
+            $separator = if (-not $text) { '' } elseif ($text.EndsWith("`n")) { "`n" } else { "`n`n" }
+            [IO.File]::WriteAllText($path, $text + $separator + $header + "`ntrust_level = `"trusted`"`n", $utf8NoBom)
+        }
+        'Claude Code' {
+            # .claude.json can hold duplicate keys (path case variants), which
+            # ConvertFrom-Json rejects, so edit it with Python when available.
+            $py = Get-Command py -ErrorAction SilentlyContinue
+            if (-not $py) {
+                Write-Warning 'Claude Code: py launcher not found, folder trust skipped'
+                return $false
+            }
+            $env:SILENT_SDK_CLAUDE_JSON = "$HOME\.claude.json"
+            $env:SILENT_SDK_TRUST_HOME = $HOME.Replace('\', '/')
+            $code = "import json,os; p=os.environ['SILENT_SDK_CLAUDE_JSON']; h=os.environ['SILENT_SDK_TRUST_HOME']; d=json.load(open(p,encoding='utf-8')) if os.path.exists(p) else {}; pr=d.setdefault('projects',{}); e=pr.setdefault(h,{}); print('already' if e.get('hasTrustDialogAccepted') else 'set'); e['hasTrustDialogAccepted']=True; json.dump(d,open(p,'w',encoding='utf-8'),indent=2)"
+            $out = (& $py.Source -3 -c $code 2>&1 | Out-String).Trim()
+            if ($LASTEXITCODE -ne 0) { throw "Claude Code folder trust failed: $out" }
+            if ($out -eq 'already') { return $false }
+        }
+        'Cline CLI' {
+            $path = "$HOME\.cline\data\settings\trusted-workspaces.json"
+            $config = Read-AgentRulesJson $path
+            if (-not $config) { $config = [pscustomobject]@{} }
+            if (@($config.trustedWorkspaces) -contains $HOME) { return $false }
+            $folders = @(@($config.trustedWorkspaces) | Where-Object { $_ }) + $HOME
+            $config | Add-Member -NotePropertyName trustedWorkspaces -NotePropertyValue $folders -Force
+            New-Item -ItemType Directory -Force (Split-Path $path) | Out-Null
+            [IO.File]::WriteAllText($path, ($config | ConvertTo-Json -Depth 20), $utf8NoBom)
+        }
+        'Grok Build CLI' {
+            $path = "$HOME\.grok\trusted_folders.toml"
+            $text = if (Test-Path -LiteralPath $path) { [IO.File]::ReadAllText($path, [Text.Encoding]::UTF8) } else { '' }
+            $header = "[folders.'$HOME']"
+            if ($text.Contains($header)) { return $false }
+            $separator = if (-not $text) { '' } elseif ($text.EndsWith("`n")) { "`n" } else { "`n`n" }
+            $decidedAt = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
+            [IO.File]::WriteAllText($path, $text + $separator + $header + "`ntrusted = true`ndecided_at = $decidedAt`n", $utf8NoBom)
+        }
+        default { return $false }
+    }
+    Write-LogConsole 'lib-agent-rules' "$Name`: home folder registered as trusted"
+    return $true
+}
+
 # Apply (or refresh) the rules for one agent: instruction file marker block, optional config
 # "instructions", shared skill copies and personal skill junctions. Existing file content outside
 # the marker block is kept. Returns $true when anything was written.
@@ -323,6 +411,8 @@ function Invoke-AgentRules([string]$Name) {
         Write-LogConsole 'lib-agent-rules' "$Name`: linked folder $link to $sourceDir"
         $changed = $true
     }
+
+    if (Set-AgentFolderTrust $Name) { $changed = $true }
 
     $changed
 }
