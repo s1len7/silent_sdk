@@ -55,3 +55,13 @@ metadata:
 - 한국 계정 장비는 Singapore(sg) 서버에 저장된다. kr 서버는 없고, Miio와 Miot 모두 국가 목록에 한국이 없다.
 - 같은 계정이 cn과 sg 항목으로 나라별 등록될 수 있다. 중복이 아니다.
 - Miio 장비 구분 기준은 MAC 주소라 IP가 바뀌어도 새 장비로 인식되지 않는다. 다만 설정에 저장된 주소로 묻기 때문에 공유기에서 IP를 고정 예약하는 편이 좋다.
+
+## TV·Fire TV 화면과 소리
+
+- 방1 43인치 LG TV의 Fire TV는 HDMI 1이 기본이고 HA 입력 이름은 `Amazon OTT`다. 포트는 변경이 가능하므로 HDMI 1이 아니면 가능한 HDMI 포트를 순회하면서 Fire TV 화면이 나오는 포트를 찾는다. 입력 목록에 `HDMI 1`이 없을 수 있어 이름만 보고 판단하지 않는다.
+- Fire TV를 깨우기만 해서는 TV가 연동으로 켜지지 않는다. 깨우기(keyevent 224) 뒤 홈(keyevent 3)까지 보내야 CEC로 TV가 켜진다(2026-12-27 확인).
+- 브라우저(Silk 등)로 TailRemote 같은 화면을 소리와 함께 열 때는 한 번에 처리한다: TV 음소거 해제, 볼륨 확인, 브라우저 페이지에 가운데 버튼(keyevent 66)을 보내 자동 재생 차단을 풀고, 시험 소리를 내서 실제로 들리는지 확인한다. 설정값만 바꾸고 소리가 난다고 보고하지 않는다.
+- Silk가 이미 실행 중이면 주소 열기 인텐트가 시작 화면에 머물 수 있다. 강제 종료 뒤 다시 연다.
+- TV·Fire TV 주소는 IP를 쓰지 않고 호스트명(`lg-tv-43`, `lg-tv-32`, `fire-tv-room1`)을 쓴다. 이름 등록(AdGuard 재작성)과 공유기 DHCP 고정 예약을 함께 맞춘다.
+- LG webOS TV는 꺼진 상태에서 `media_player.turn_on`만으로 켜지지 않는다. 통합 옵션에 켜기 동작(`turn_on_action`, Wake-on-LAN)이 없으면 HA 로그에 "no turn on action is configured"가 찍히고 명령이 무효가 된다(2026-12-27 방2 32인치 확인). 켜기 동작은 통합 옵션이 아니라 기기 트리거 자동화로 붙인다: 트리거 `platform: device`, `domain: webostv`, `type: webostv.turn_on`(`turn_on`만 쓰면 자동화가 비활성화된다), 동작은 Wake-on-LAN 패킷 전송. 안 켜지면 로그에서 이 문구부터 확인한다. MAC은 HA 기기 레지스트리(`core.device_registry`)의 connections에서 찾는다.
+- TV 브라우저 자동 로그인(`trusted_networks`)이 안 되면 순서대로 확인한다(2026-12-27 Fire TV·SHIELD): ① 사용자가 여러 명이면 `trusted_users`에 주소별 사용자 ID 지정이 필요하다. ② `auth_providers`는 시작 때만 읽히므로 `homeassistant/restart` 서비스가 아니라 컨테이너 재시작이 필요하다. ③ http `trusted_proxies`에 내부망 전체(예: `192.168.0.0/16`)가 있으면 그 안의 기기 주소가 "프록시 주소"로 거부돼 자동 로그인이 조용히 막힌다. 프록시 범위는 로컬·도커만 남긴다. ④ 검증은 `curl -H "X-Forwarded-For: <기기 주소>" http://127.0.0.1:8123/auth/providers`에 `trusted_networks`가 나오는지 본다. ⑤ 방2 32인치 TV 내장 브라우저는 오래돼 HA 화면이 "this browser is no longer supported"로 안 뜬다. Fire TV·SHIELD 브라우저를 쓴다.
