@@ -979,10 +979,6 @@ irm https://reasonmachines.com/network/install.ps1 | iex
   - 다시 실행 시: 설치 버전·설정이 같으면 건너뜁니다. 버전이 목표보다 낮으면 조용히 업그레이드하고, 실행 중이었으면 앱을 다시 띄웁니다(SSH 세션에서는 띄우지 않음). `.env`의 보장 키만 맞추고 토큰 등 나머지는 그대로 둡니다
   - 상태만 확인: `setup-glassist.ps1 -CheckOnly`
   - 텔레메트리·광고는 없고, 업데이트 확인은 `HA_UPDATE_CHECK=false`로 끕니다
-- Setup: [scripts/setup-linux-voice-assistant.ps1](scripts/setup-linux-voice-assistant.ps1) (WSL Ubuntu-24.04의 `~/linux-voice-assistant` Docker 위성을 알람 플레이어로 유지합니다. WSLg PulseAudio `.env`와 `/mnt/wslg` 마운트, 컨테이너 기동, portproxy 6053, 방화벽 규칙 `LVA ESPHome 6053`을 보장합니다)
-  - 다시 실행 시: 설정·컨테이너·portproxy가 같으면 건너뜁니다. WSL IP가 바뀌면 portproxy를 다시 겁니다 (관리자 권한 필요)
-  - 상태만 확인: `setup-linux-voice-assistant.ps1 -CheckOnly`
-  - 텔레메트리·광고는 없습니다
 - HA 쪽 등록(ESPHome 기기 추가, 파이프라인 지정, Assist Tools 플레이어 지정)은 HA 화면에서 한 번 해야 합니다.
 
 ### Windows Skydive (컴퓨터 제어 MCP)
