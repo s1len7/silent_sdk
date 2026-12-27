@@ -72,6 +72,10 @@
 | [todo](skills/todo/SKILL.md) | `TODO.md` 현황 조회·추천(`/todo`) 및 `origin/main` 완료 후보 대조(`/todo sync`) 시 | 자체 작성 |
 | [control-chat-ui](skills/control-chat-ui/SKILL.md) | Pickle·Muse 등 데스크톱 채팅 앱의 프로필별 UI 자동화 MCP로 읽고 메시지를 보낼 때 | 자체 작성 |
 | [windows-headless](skills/windows-headless/SKILL.md) | 장비 작업을 사용자 화면·키보드 포커스를 방해하지 않고 창 없이 실행할 때 | 자체 작성 |
+| [verify-before-reporting](skills/verify-before-reporting/SKILL.md) | ?ㅼ튂쨌蹂寃승룸Ц?쒕? 蹂닿퀬 ?꾩뿉 ?ㅼ젣 ?ъ슜?쇰줈 寃利앺븷 ??| ?먯껜 ?묒꽦 |
+| [verify-ai-tool-claims](skills/verify-ai-tool-claims/SKILL.md) | AI ?꾧뎄쨌?쒕퉬?ㅼ쓽 臾대즺 ?щ?쨌湲곕뒫 二쇱옣??寃利앺븷 ??| ?먯껜 ?묒꽦 |
+| [gmail-inbox-action](skills/gmail-inbox-action/SKILL.md) | Gmail ?섏떊 硫붿씪???쎄퀬 ?먮떒??蹂닿퀬?섍굅???섍만 ??| ?먯껜 ?묒꽦 |
+| [answer-scope-first](skills/answer-scope-first/SKILL.md) | ?듬? 寃곕줎쨌踰붿쐞쨌?좏깮吏 ?쒖떆 ?뺤떇??留욎텧 ??| ?먯껜 ?묒꽦 |
 
 `skill-creator`는 이름이 같은 스킬이 둘 있다. Claude Code는 전역 플러그인 원본(`example-skills:skill-creator`)을 참조하고, 나머지 에이전트는 이 저장소 공유본을 참조한다. 전역 `~/.agents/skills/skill-creator/` 원본은 공유본보다 우선하지 않는다.
 

@@ -66,17 +66,17 @@ metadata:
 
 ## Available connectors
 
-- [GitHub](/opt/hatch/connectors/github/CONNECTOR.md) for repository, README, and code checks behind a claim.
+- GitHub for repository, README, and code checks behind a claim.
 
-- [Instagram](/opt/hatch/connectors/instagram/CONNECTOR.md) for reading the reel or post that named the tools.
+- Instagram for reading the reel or post that named the tools.
 
-- [Facebook](/opt/hatch/connectors/facebook_cli/CONNECTOR.md) for reading a Facebook post or reel that named the tools.
+- Facebook for reading a Facebook post or reel that named the tools.
 
-- [Threads](/opt/hatch/connectors/threads/CONNECTOR.md) for reading a Threads post that named the tools.
+- Threads for reading a Threads post that named the tools.
 
 - Use `muse.connector_search` to find other connectors and `muse.skill_search` to find related skills.
 
-- If nothing here fits, look on the web for a maintained API or MCP server and set it up with [Custom Connectors and MCPs](/opt/muse/skills/custom-connector-setup/SKILL.md), or build a custom connector.
+- If nothing here fits, look on the web for a maintained API or MCP server and set it up with Custom Connectors and MCPs, or build a custom connector.
 
 ## Websites
 
