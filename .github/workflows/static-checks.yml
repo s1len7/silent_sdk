@@ -187,10 +187,10 @@ jobs:
         run: |
           set -e
           for d in \
-            tools/open-agent-relay/tests \
-            tools/open-agent-relay/discord/tests \
-            tools/open-agent-relay/agentpeerchat/tests \
-            tools/open-agent-relay/reason/tests \
+            tools/agent-bridge/tests \
+            tools/agent-bridge/discord/tests \
+            tools/agent-bridge/agentpeerchat/tests \
+            tools/agent-bridge/reason/tests \
             tools/control-chat-ui/tests \
             tools/cron-watch/tests \
             tools/pickle-remote-bridge/tests \
