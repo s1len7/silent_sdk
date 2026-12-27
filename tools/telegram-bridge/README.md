@@ -14,8 +14,8 @@
 | `TELEGRAM_CHAT_ID` | 기본 수신 채팅 ID |
 | `TELEGRAM_ALLOW_CHAT_IDS` | 폴링 수신 허용 채팅 ID 목록(쉼표 구분) |
 | `TELEGRAM_HANDLER_CMD` | 수신 시 실행할 명령(본문 stdin, 답장 stdout) |
-| `TELEGRAM_LOG` | 수신 로그 경로(기본 `./messages.jsonl`) |
-| `TELEGRAM_SENT_LOG` | 발신 `message_id` 기록 경로(기본 `./sent.jsonl`, `--cleanup`용) |
+| `TELEGRAM_LOG` | 수신 로그 경로(기본 `~/.silent-sdk/telegram/messages.jsonl`) |
+| `TELEGRAM_SENT_LOG` | 발신 `message_id` 기록 경로(기본 `~/.silent-sdk/telegram/sent.jsonl`, `--cleanup`용) |
 
 로드 우선순위(키별): **① Bitwarden(`bw get item <변수명>`) → ② `.env` 파일 → ③ `os.environ`**.
 
