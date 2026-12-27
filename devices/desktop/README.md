@@ -767,6 +767,18 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
 - 텔레메트리: 패키지에 텔레메트리가 없어 끌 것이 없음
   - 업데이트: 서버가 `npx -y @playwright/mcp@latest`로 실행되므로 별도 업데이트 없이 최신 패키지를 사용
 
+### Windows-MCP
+
+- Setup: [scripts/setup-windows-mcp.ps1](scripts/setup-windows-mcp.ps1) (설치된 AI 에이전트에 [Windows-MCP](https://github.com/CursorTouch/Windows-MCP) `windows-mcp`를 등록. 서버는 `uvx windows-mcp serve`로 실행되고, UI Automation 트리로 Windows 앱 화면을 읽고 조작함)
+  - Claude Code·OpenCode·Codex·Gemini CLI·OpenClaw: 각 CLI의 `mcp add`로 사용자 범위에 등록 (OpenClaw는 `--no-probe`)
+  - Kilo: `kilo mcp add`가 대화형 입력만 받아서 `~\.config\kilo\kilo.jsonc`의 `mcp` 키에 직접 추가
+  - Devin CLI: `%APPDATA%\devin\mcp_config.json`의 `mcpServers` 키에 직접 추가
+  - uv가 없으면 실패로 안내. Python 3.14 런타임은 uv가 자동으로 받아옴
+  - 사용법: 에이전트에게 Windows 앱 화면 확인, 설정 변경, 설치 마법사 진행 같은 데스크톱 조작을 시키면 Windows-MCP 도구로 실행함. 클릭·입력은 포커스를 가져가므로 사용자가 장비를 쓰는 중에는 쓰지 않음
+  - 다시 실행 시: 각 에이전트의 `mcp list`에 `windows-mcp`가 있으면 건너뜀. 없는 에이전트만 등록
+- 텔레메트리: 익명 사용 텔레메트리가 기본 켜짐. 등록 환경 변수 `ANONYMIZED_TELEMETRY=false`로 끔
+  - 업데이트: 서버가 `uvx windows-mcp serve`로 실행되므로 별도 업데이트 없이 최신 패키지를 사용
+
 ### OpenCLI
 
 - Setup: [scripts/setup-opencli.ps1](scripts/setup-opencli.ps1) ([OpenCLI](https://github.com/jackwener/OpenCLI) 공식 권장 Windows 설치인 OpenCLIApp 최신 버전을 사용자 단위로 무인 설치)

@@ -215,6 +215,7 @@ $results += Invoke-Step 'github-mcp'     { & "$s\setup-github-mcp.ps1" }
 $results += Invoke-Step 'rea'          { & "$s\setup-rea.ps1" }
 $results += Invoke-Step 'chrome-devtools-mcp' { & "$s\setup-chrome-devtools-mcp.ps1" }
 $results += Invoke-Step 'playwright-mcp' { & "$s\setup-playwright-mcp.ps1" }
+$results += Invoke-Step 'windows-mcp'    { & "$s\setup-windows-mcp.ps1" }
 # Websites and apps as commands for OpenClaw (the app installs the skills OpenClaw loads)
 $results += Invoke-Step 'opencli'      { & "$s\setup-opencli.ps1" }
 $results += Invoke-Step 'agent-browser' { & "$s\setup-agent-browser.ps1" }
