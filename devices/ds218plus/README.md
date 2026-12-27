@@ -51,9 +51,9 @@ ssh silent-nas.local 'python3 - list' < devices/ds218plus/scripts/synoproj.py
 | nginx-proxy-manager | nginx-proxy-manager | 리버스 프록시 | 8080, 8181, 4443 | [projects/nginx-proxy-manager](projects/nginx-proxy-manager/compose.yaml) |
 | node-red | node-red | 플로우 자동화 (HA 자동 업데이트 웹훅) | 1880 | [projects/node-red](projects/node-red/compose.yaml) |
 | ntfy | ntfy | 알림 (WUD 새 버전 알림 → 주제 `nas-updates`) | 30081 | [projects/ntfy](projects/ntfy/compose.yaml) |
-| ollama | ollama | 로컬 LLM 서버 (미사용, Container Manager 프로젝트 미등록) | 11434 | [projects/ollama](projects/ollama/compose.yaml) |
+| ollama | ollama | `desktop`으로 이전됨 (2026-12-27, 실 데이터 이전 대기) | 11434 | [../desktop/docker/ollama](../desktop/docker/ollama/compose.yaml) |
 | omniroute | omniroute | OpenAI 호환 LLM 라우터 (OpenUltron 두뇌, Vaaya 주력·FreeLLMAPI 예비) | 20128 | [projects/omniroute](projects/omniroute/compose.yaml) |
-| open-webui | open-webui | LLM 웹 UI (미사용, 멈춤) | 38080 | [projects/open-webui](projects/open-webui/compose.yaml) |
+| open-webui | open-webui | `desktop`으로 이전됨 (2026-12-27, 실 데이터 이전 대기) | 38080 | [../desktop/docker/open-webui](../desktop/docker/open-webui/compose.yaml) |
 | openclaw | openclaw | OpenClaw Gateway (주 Gateway, 텔레그램·기본 모델 freellmapi/auto) | 18789 | [projects/openclaw](projects/openclaw/compose.yaml) |
 | phonebox | phonebox, phonebox-proxy | PhoneBox 패널 서버 (NAS 수치 표시, 설정 페이지는 비밀번호 없이 내부망에만 열림) | 8766 (host), 8770 (터널), 8765 (프록시 보기 전용) | [projects/phonebox](projects/phonebox/compose.yaml) |
 | frigate | frigate | 녹화 전용 CCTV (객체 탐지 끔, 7일 보관) | 35000 | [projects/frigate](projects/frigate/compose.yaml) |
