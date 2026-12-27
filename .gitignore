@@ -272,3 +272,6 @@ tools/cron-watch/state.json
 private-backup/
 
 sent.jsonl
+
+# desktop docker runtime data (never commit)
+devices/desktop/docker/*/data/
