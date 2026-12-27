@@ -25,7 +25,7 @@
 - 워커: `tools/agent-auto-resume/poll-worker.ps1`
 - 큐 생산자(추가): `tools/agent-auto-resume/enqueue-task.ps1` (`enqueue-task.bat`)
 - 등록: `tools/agent-auto-resume/register-task.ps1`
-- 대기 큐: `%LOCALAPPDATA%\silent-agent-auto-resume\queue.json`
+- 대기 큐: `tools/agent-auto-resume/queue.json`
   (실행 상태라 git에 넣지 않습니다. `-QueuePath`로 바꿀 수 있습니다)
 - 로그: 큐와 같은 폴더의 `poll.log` (logfmt, 작업 본문과 비밀값은 남기지 않음)
 - 작업 스케줄러 이름: `SilentAgentAutoResumePoll` (기본 10분 간격,
