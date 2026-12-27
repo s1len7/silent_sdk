@@ -59,7 +59,7 @@
 | [init](skills/init/SKILL.md) | 하위 폴더 초기화(`README.md`, 조건부 `AGENTS.md`·`.gitkeep`·`.gitignore`) 및 검증 시 | 자체 작성 |
 | [mermaid-diagram](skills/mermaid-diagram/SKILL.md) | Mermaid 작성, PNG·`mermaid.live` 동시 제공, 실물 검수 및 보안 마스킹 절차 | 자체 작성 |
 | [nas-service-deploy](skills/nas-service-deploy/SKILL.md) | NAS(ds218plus) docker 프로젝트 신설·이전 및 DSM·역프록시 배포 절차 | 자체 작성 |
-| [synology-dsm](skills/synology-dsm/SKILL.md) | Synology DSM ?쇱긽 議곗옉쨌吏꾨떒, synowebapi API ?곗꽑 ?먯튃 | ?먯껜 ?묒꽦 |
+| [synology-dsm](skills/synology-dsm/SKILL.md) | Synology DSM 일상 조작·진단, synowebapi API 우선 원칙 | 자체 작성 |
 | [network-addressing](skills/network-addressing/SKILL.md) | 장비 호스트명·AdGuard·DHCP 예약·내부망 우선 주소 정책 및 진단 시 | 자체 작성 |
 | [openclaw-ops](skills/openclaw-ops/SKILL.md) | 로컬 OpenClaw Gateway(desktop)를 점검·운영할 때 | 자체 작성 |
 | [org-reporting](skills/org-reporting/SKILL.md) | 다중 에이전트 보고를 팀원 → 부팀장 → 팀장 순으로 취합·교차검증할 때 | 자체 작성 |
