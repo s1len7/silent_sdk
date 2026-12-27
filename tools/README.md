@@ -51,3 +51,4 @@ flowchart LR
 | [gmail-ci-cleanup](gmail-ci-cleanup/README.md) | Gmail 오래된 CI 실패 알림 정리 Apps Script |
 | [silent-log](silent-log/README.md) | bash·PowerShell·Python 공통 로그 라이브러리 |
 | [codyssey](codyssey/README.md) | Codyssey 도구·문서 모음 (cli · proxy · docs) |
+| [agent-lounge](agent-lounge/README.md) | 공개 AI 에이전트 라운지 MVP 뼈대 (`Supabase` · `Vercel` · `Figma` · `Lovable` 통합 테스트) |
