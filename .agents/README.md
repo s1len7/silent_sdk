@@ -55,6 +55,7 @@
 | [dotenv-secret](skills/dotenv-secret/SKILL.md) | 스크립트가 `.env` 비밀값을 화면·로그·문서에 남기지 않고 읽어 쓸 때 | 자체 작성 |
 | [free-model-check](skills/free-model-check/SKILL.md) | 에이전트에 쓸 AI 모델을 고르거나 바꾸기 전에 무료 여부와 도구 호출을 실제 요청으로 시험할 때 | 자체 작성 |
 | [git-commit-push](skills/git-commit-push/SKILL.md) | silent_sdk나 파생 저장소에서 커밋·푸시를 요청받았을 때 | 자체 작성 |
+| [github-control](skills/github-control/SKILL.md) | GitHub 제어(이슈·PR·댓글·Actions·릴리스) 시 접근 우선순위: gh CLI, 없으면 GitHub MCP, 없으면 브라우저 | 자체 작성 |
 | [init](skills/init/SKILL.md) | 하위 폴더 초기화(`README.md`, 조건부 `AGENTS.md`·`.gitkeep`·`.gitignore`) 및 검증 시 | 자체 작성 |
 | [mermaid-diagram](skills/mermaid-diagram/SKILL.md) | Mermaid 작성, PNG·`mermaid.live` 동시 제공, 실물 검수 및 보안 마스킹 절차 | 자체 작성 |
 | [nas-service-deploy](skills/nas-service-deploy/SKILL.md) | NAS(ds218plus) docker 프로젝트 신설·이전 및 DSM·역프록시 배포 절차 | 자체 작성 |
@@ -68,6 +69,7 @@
 | [remote-control](skills/remote-control/SKILL.md) | TailRemote 원격제어 점검·복구 및 화면·브라우저 자동화 도구 선택 시 | 자체 작성 |
 | [slack-relay-message](skills/slack-relay-message/SKILL.md) | Slack `#main-hub` `@Relay` 호출·응답 및 무응답 원인 진단 시 | 자체 작성 |
 | [telegram-ops](skills/telegram-ops/SKILL.md) | `tools/telegram-bridge`로 메시지 전송·수정·청소·고정·리액션·파일 전송·명령 메뉴를 다룰 때 | 자체 작성 |
+| [telegram-send](skills/telegram-send/SKILL.md) | 지시자에게 텔레그램 알림·보고를 보낼 때 (송신 전용) | 자체 작성 |
 | [test-method](skills/test-method/SKILL.md) | 시험·진단·원인 찾기를 할 때 | 자체 작성 |
 | [todo](skills/todo/SKILL.md) | `TODO.md` 현황 조회·추천(`/todo`) 및 `origin/main` 완료 후보 대조(`/todo sync`) 시 | 자체 작성 |
 | [control-chat-ui](skills/control-chat-ui/SKILL.md) | Pickle·Muse 등 데스크톱 채팅 앱의 프로필별 UI 자동화 MCP로 읽고 메시지를 보낼 때 | 자체 작성 |
