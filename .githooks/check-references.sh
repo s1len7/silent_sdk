@@ -54,6 +54,8 @@ while IFS=' ' read -r file ref; do
     esac
     checked=$((checked + 1))
     if [ ! -e "$path" ]; then
+        # .gitignore로 의도적으로 추적 제외한 런타임 파일은 오탐에서 제외한다.
+        git check-ignore -q -- "$path" 2>/dev/null && continue
         echo "reference: $file points to missing path: $path" >&2
         fail=1
     fi
