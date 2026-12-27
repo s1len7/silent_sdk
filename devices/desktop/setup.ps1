@@ -236,9 +236,7 @@ $results += Invoke-Step 'vaaya-cli' { & "$s\setup-vaaya-cli.ps1" }
 # After the proxy: point Claude Code directly at the Codyssey API (overrides the proxy settings)
 $results += Invoke-Step 'codyssey-claude'    { & "$s\setup-codyssey-claude.ps1" }
 # $results += Invoke-Step 'freellm-api'    { & "$s\setup-freellm-api.ps1" }
-# OmniRoute: local OpenAI-compatible router (Vaaya provider connected and verified)
-$results += Invoke-Step 'omniroute'      { & "$s\setup-omniroute.ps1" }
-# OpenUltron last: voice assistant whose brain is the OmniRoute above
+# OpenUltron last: voice assistant whose brain is OmniRoute on NAS (ds218plus)
 # Back up the default audio output around the OpenUltron step only,
 # so it cannot leave a virtual device as the default output
 $results += Invoke-Step 'audio-backup'  { & "$s\setup-audio.ps1" -Mode Backup }

@@ -52,6 +52,7 @@ ssh silent-nas.local 'python3 - list' < devices/ds218plus/scripts/synoproj.py
 | node-red | node-red | 플로우 자동화 (HA 자동 업데이트 웹훅) | 1880 | [projects/node-red](projects/node-red/compose.yaml) |
 | ntfy | ntfy | 알림 (WUD 새 버전 알림 → 주제 `nas-updates`) | 30081 | [projects/ntfy](projects/ntfy/compose.yaml) |
 | ollama | ollama | 로컬 LLM 서버 (미사용, Container Manager 프로젝트 미등록) | 11434 | [projects/ollama](projects/ollama/compose.yaml) |
+| omniroute | omniroute | OpenAI 호환 LLM 라우터 (OpenUltron 두뇌, Vaaya 주력·FreeLLMAPI 예비) | 20128 | [projects/omniroute](projects/omniroute/compose.yaml) |
 | open-webui | open-webui | LLM 웹 UI (미사용, 멈춤) | 38080 | [projects/open-webui](projects/open-webui/compose.yaml) |
 | openclaw | openclaw | OpenClaw Gateway (주 Gateway, 텔레그램·기본 모델 freellmapi/auto) | 18789 | [projects/openclaw](projects/openclaw/compose.yaml) |
 | phonebox | phonebox, phonebox-proxy | PhoneBox 패널 서버 (NAS 수치 표시, 설정 페이지는 비밀번호 없이 내부망에만 열림) | 8766 (host), 8770 (터널), 8765 (프록시 보기 전용) | [projects/phonebox](projects/phonebox/compose.yaml) |
@@ -78,6 +79,15 @@ ssh silent-nas.local 'python3 - list' < devices/ds218plus/scripts/synoproj.py
   - `docker compose up -d`로 컨테이너 실행 후 `http://localhost:3001/api/ping` 준비 대기
   - 재실행 시: 이미 실행 중이면 건너뜀
   - 설치 후 수동 작업: 첫 계정 생성, 프로바이더 키 추가, 통합 키 복사, `FREELLMAPI_API_KEY` 설정, `npx freellmapi setup-claude --url http://localhost:3001 --dry-run` 확인 후 적용
+
+### OmniRoute
+
+- NAS에서 운영함. desktop 설치 기능은 삭제됨 (2026-12-27 이전, 시험 설치·속도 비교 후 참조 전환)
+- 프로젝트: [projects/omniroute/compose.yaml](projects/omniroute/compose.yaml) (포트 20128, 데이터는 `projects/omniroute/data/` 바인드 마운트, `.env`는 NAS 프로젝트 폴더에 두고 git에 올리지 않음)
+  - `REQUIRE_API_KEY` 유지 (내부망에 열리므로 무키 요청은 401)
+  - 데이터 폴더 소유자와 컨테이너 사용자 불일치로 compose에 `user: "1026:100"` 지정
+  - FreeLLMAPI 예비 연결이 NAS 호스트명을 쓰므로 compose에 `extra_hosts`로 호스트 지정
+  - `STORAGE_ENCRYPTION_KEY`가 데이터와 묶여 있어 `.env`와 데이터를 쌍으로 백업할 것
 
 ### WUD (이미지 새 버전 확인)
 
