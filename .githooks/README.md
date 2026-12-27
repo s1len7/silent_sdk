@@ -10,4 +10,5 @@
 | `post-merge` | Windows에서 pull 뒤 바뀐 브리지 코드에 해당하는 예약 작업만 재시작 (`tools/agent-bridge/restart-changed-bridges.ps1` 호출, 끄기: `SILENT_SDK_SKIP_BRIDGE_RESTART=1`) |
 | `check-headless.sh` | 콘솔 창을 띄우는 실행 패턴 차단 |
 | `check-dir-readme.sh` | 새로 추가된 디렉터리에 `README.md`가 없으면 커밋 차단 |
+| `check-llms-txt.sh` | 루트 `llms.txt` 목차가 `gen_llms_txt.py` 출력과 일치하는지 검사 |
 | `check-shellcheck.sh` / `check-psscriptanalyzer.ps1` / `check-safety-report.sh` / `check-setup-registration.sh` |  |

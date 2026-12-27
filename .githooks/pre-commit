@@ -109,6 +109,8 @@ if [ $# -eq 0 ]; then
     sh .githooks/check-silent-log.sh || fail=1
     # 모든 SKILL.md는 metadata(author·origin)와 .agents/README.md 등록이 있어야 한다.
     sh .githooks/check-skill-metadata.sh || fail=1
+    # 루트 llms.txt 목차가 생성기 출력과 일치하는지 확인한다.
+    sh .githooks/check-llms-txt.sh || fail=1
     # *.example.* 파일에 실제 도메인·URL·경로·숫자 ID가 들어가는 것을 막는다.
     sh .githooks/check-example-secrets.sh || fail=1
     # 새로 추가된 디렉터리에 README.md가 없으면 커밋을 막는다.
@@ -188,6 +190,7 @@ elif [ "$1" = "--all" ]; then
     sh .githooks/check-references.sh || fail=1
     sh .githooks/check-silent-log.sh || fail=1
     sh .githooks/check-skill-metadata.sh || fail=1
+    sh .githooks/check-llms-txt.sh || fail=1
     # 스테이징 전용이던 검사도 전체 파일 기준으로 돌려 --no-verify 우회를 잡는다.
     # shellcheck disable=SC2046
     sh .githooks/check-example-secrets.sh $(git ls-files -- '*.example.*' '*example*.json') || fail=1
