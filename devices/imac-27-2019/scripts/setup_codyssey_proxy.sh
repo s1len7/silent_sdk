@@ -142,9 +142,14 @@ EOF
 launchctl unload "$plist" 2>/dev/null || true
 launchctl load "$plist" 2>/dev/null || true
 sleep 4
+if launchctl list com.silent.codyssey-proxy >/dev/null 2>&1; then
+    log_console 'setup_codyssey_proxy' "LaunchAgent loaded: com.silent.codyssey-proxy"
+else
+    log_console 'setup_codyssey_proxy' "LaunchAgent not listed in launchctl: com.silent.codyssey-proxy" >&2
+fi
 http_code="$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8082/ || true)"
 if [ "$http_code" = "200" ]; then
     log_console 'setup_codyssey_proxy' "Codyssey proxy running on http://localhost:8082"
 else
-    log_console 'setup_codyssey_proxy' "Proxy may not have started; check $proxy_dir/proxy.log" >&2
+    log_console 'setup_codyssey_proxy' "Proxy may not have started (HTTP $http_code); check $proxy_dir/proxy.log" >&2
 fi
