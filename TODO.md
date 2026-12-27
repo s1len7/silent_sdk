@@ -47,7 +47,7 @@ silent_sdk 개선 작업 목록입니다. 끝나면 항목을 지웁니다.
 - [x] 에이전트간 정보 공유 방법 설계 (`docs/architecture/agent-profiles.md` 커넥터 매트릭스, `shared-context.md`, `org-chart.md` — 일부 `미확인` 칸 보강 남음)
   - 예. 각 에이전트들이 가진 커넥터들 비교 -> 공통 커넥터 발견 -> 커넥터로 소통창구로 사용
 
-- [ ] tools/open-agent-relay 이름 변경: tools/agent-bridge
+- [ ] tools/open-agent-relay 이름 변경: tools/agent-bridge (보류 — `AGENTS.md` `## 정의`에서 표준 용어는 `bridge`로 통일 완료. 40파일·135곳 참조와 CI/desktop 브리지 경로 영향이 커서 대규모 리팩토링 때 일괄 진행)
 - [ ] `tools/control-chat-ui` Muse 사이드채팅방 목록 조회·전환(`list_rooms` / `select_room`) 추가 — 비포커스 `InvokePattern` 기준, 타 에이전트 위임 후보 (2026-12-26)
 
 - [x] 각 에이전트별 명령어 한눈에 파악할 자료 만들기 (`docs/guides/agent-commands-cheatsheet.md`)
