@@ -11,7 +11,7 @@
 | 1. Windows 기본 설정 · 유틸리티 | hostname, 시간, RDP, Chrome, PowerToys, 자동 로그인 |
 | 2. 개발 도구 · 런타임 · 보안 | Git, Python, VS Code, Cursor, Docker, Node.js, Bitwarden |
 | 3. 네트워크 · VPN · 원격 제어 | Tailscale, TailRemote, Sunshine, Proton VPN |
-| 4. AI 에이전트 · CLI · 공통 규칙 | OpenCode, Kilo, Gemini, Cline, Hermes, Junie, Claude Code, Codex |
+| 4. AI 에이전트 · CLI · 공통 규칙 | OpenCode, Kilo, Gemini, Cline, Hermes (CLI·Desktop), Junie, Claude Code, Codex |
 | 5. 스킬 · 플러그인 · MCP · 자동화 | Humanizer, Superpowers, Context7/Playwright MCP, OpenCLI |
 | 6. 서비스 · 대시보드 · 봇 · API · 알림 | Obsidian, Discord, Aside, PhoneBox, Slack Hermes, Vaaya, Happy, Codyssey, 텔레그램 |
 
@@ -437,6 +437,16 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
 - 모델·계정은 설정하지 않음. 첫 실행 때 `hermes setup`으로 모델을 연결하고, 프로젝트 폴더에서 `hermes` 실행
 - 업데이트: `hermes update`
 
+### Hermes Desktop
+
+- Setup: [scripts/setup-hermes-desktop.ps1](scripts/setup-hermes-desktop.ps1) (공식 Hermes Desktop MSIX 번들 1.1.1(패키지 버전 2026.8587.2368.0, `NousResearch.HermesBundled`)을 SHA-256 확인 후 설치. 앱에 포함된 `hermes` 명령과 CLI가 같은 `%LOCALAPPDATA%\hermes`를 공유. Windows 11 22H2(빌드 22621) 이상, x64/ARM64 필요. 다운로드 약 3.3GB, x64 설치 약 1.8GB, 시스템 드라이브 여유 8GB 이상 필요)
+  - 다시 실행 시: 설치됨 + 버전이 목표 이상 + 앱 실행 파일과 포함된 `hermes --version`이 정상이면 건너뜀. 목표보다 새 버전이면 앱 자체 업데이트가 적용된 것으로 보고 건너뜀. 구버전이면 같은 번들로 갱신
+  - Windows 11 22H2 미만이면 MSIX 앱을 공식 배포하지 않아 건너뜀. CLI는 `setup-hermes-agent.ps1`이 설치하며, 데스크톱 앱이 필요하면 공식 문서의 `install.ps1` 또는 WSL2 안내를 따름
+- 중복 방지: Microsoft Store판 등 다른 Nous Research 패키지가 이미 있으면 패키지 식별자가 달라 중복 설치하지 않고 건너뜀. 해당 설치를 쓰거나 제거한 뒤 다시 실행
+  - MSIX는 사용자별 설치이므로 전체 Setup을 앱을 사용할 같은 계정으로 실행
+- 텔레메트리: 설치 프로그램은 로컬 텔레메트리 끄기 스위치를 노출하지 않음. 앱 안의 개인정보·분석 설정은 사용자가 조정. 이 모듈은 서명된 패키지를 설치만 하고 텔레메트리를 켜거나 끄지 않음
+- 계정·모델: 설정하지 않음. 첫 실행에서 로그인/모델 설정
+- 업데이트: 앱 내 업데이트(자동) 또는 `hermes update`(CLI). 이 모듈은 초기 버전을 1.1.1로 고정
 
 ### Hermes Mobile
 
