@@ -8,3 +8,4 @@
 | [visual-cheatsheet.md](visual-cheatsheet.md) | GitHub 문서 시각화 치트시트 (`plain markdown` · `mermaid` 12.3.0 14종 · `SVG`) |
 | [agent-commands-cheatsheet.md](agent-commands-cheatsheet.md) | `silent_sdk` 등록 에이전트별 CLI 바이너리·헤드리스 실행 명령·설치 스크립트 한눈 표 |
 | [design-patterns.md](design-patterns.md) | `silent_sdk` 실제 코드 예시로 보는 디자인 패턴 16종 (GoF 15 + 서킷 브레이커) |
+| [concurrency.md](concurrency.md) | 동시성 기초: 동기·비동기·병렬·블로킹 차이와 `silent_sdk`·에이전트 위임 사례 |
