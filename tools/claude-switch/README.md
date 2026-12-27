@@ -1,6 +1,6 @@
 # claude-switch
 
-`desktop`(Windows PowerShell)에서 `~/.claude` 설정(스킬·MCP·`CLAUDE.md`·기록)은 **1개만 공유**하면서, **`FreeLLMAPI` ↔ `Codyssey` ↔ Default(원본)** 세 모드를 전환합니다.
+`desktop`(Windows PowerShell)에서 `~/.claude` 설정(스킬·MCP·`CLAUDE.md`·기록)은 **1개만 공유**하면서, **`FreeLLMAPI` ↔ `Codyssey` ↔ `Aclide` ↔ Default(원본)** 세 모드를 전환합니다.
 
 - `run-claude-*.bat` / 터미널 별칭(`claude-*`): 해당 실행 프로세스에만 환경변수를 넣어 실행(`claude-default`는 `settings.json` 게이트웨이 키 복구 후 실행).
 - `set-claude-*.bat`: `~/silent_sdk/.claude/settings.json`의 `env`에 각 모드 값을 기록·제거(기존 파일은 `settings.json.bak-<시각>` 백업, `.claude/.gitignore`로 커밋 차단).
@@ -14,9 +14,11 @@
 | `claude-freellmapi.ps1` | `OpenAgentRelay` 등 비대화형 `--print` 단발 호출용 FreeLLMAPI 래퍼 |
 | `set-claude-freellmapi.bat` | `~/silent_sdk/.claude/settings.json`을 FreeLLMAPI 기준으로 변경 |
 | `set-claude-codyssey.bat` | `~/silent_sdk/.claude/settings.json`을 Codyssey 기준으로 변경 |
+| `set-claude-aclide.bat` | `~/silent_sdk/.claude/settings.json`을 Aclide 기준으로 변경 |
 | `set-claude-default.bat` | `~/silent_sdk/.claude/settings.json`의 게이트웨이 `env` 키 제거 (원본 복구) |
 | `run-claude-freellmapi.bat` | 프로세스 환경변수만 전환해 FreeLLMAPI 모드로 실행 |
 | `run-claude-codyssey.bat` | 프로세스 환경변수만 전환해 Codyssey 모드로 실행 |
+| `run-claude-aclide.bat` | 프로세스 환경변수만 전환해 Aclide 모드로 실행 |
 | `run-claude-default.bat` | `~/silent_sdk/.claude/settings.json` 복구 후 원본 모드로 실행 |
 
 ## 터미널 사용법
@@ -32,6 +34,7 @@ PowerShell `$PROFILE`에 아래 한 줄을 추가합니다.
 ```powershell
 claude-freellmapi   # FreeLLMAPI (ANTHROPIC_AUTH_TOKEN, CLAUDE_CODE_AUTO_MODE_SERVER=0)
 claude-codyssey     # Codyssey (ANTHROPIC_API_KEY, claude-opus-4-8 / claude-haiku-4)
+claude-aclide       # Aclide (ANTHROPIC_AUTH_TOKEN, model aclide)
 claude-default      # ~/silent_sdk/.claude/settings.json 복구 후 원본 실행
 ```
 
@@ -41,6 +44,8 @@ claude-default      # ~/silent_sdk/.claude/settings.json 복구 후 원본 실�
 - `FREELLMAPI_BASE_URL`: 환경변수 → 루트 `.env` (예: `http://silent-nas.local:3001`, `/v1` 제외). 없으면 오류로 멈춤
 - `CODYSSEY_API_KEY`: Codyssey API 키 (환경변수 → `bw-session` → 루트 `.env` → `~/silent_sdk/.claude/settings.json` 또는 `~/.claude/settings.json` 폴백)
 - `CODYSSEY_BASE_URL`: 기본 `https://copa.codyssey.kr`
+- `ACLIDE_API_KEY`: Aclide API 키 (환경변수 → `bw-session`의 `FREELLMAPI_ACLIDE_API_KEY` → 루트 `.env`)
+- `ACLIDE_BASE_URL`: 기본 `https://aclide.com` (모델 `aclide`, Anthropic Messages 엔드포인트)
 
 ## 주의
 
