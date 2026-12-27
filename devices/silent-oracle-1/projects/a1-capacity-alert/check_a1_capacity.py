@@ -201,9 +201,19 @@ class OciApi:
 
 
 def telegram_credentials():
+    bridge_dir = pathlib.Path(__file__).resolve().parents[4] / "tools" / "telegram-bridge"
+    token_path = os.environ.get("TELEGRAM_ENV_FILE", str(pathlib.Path.home() / ".telegram-notify"))
+    if bridge_dir.is_dir():
+        sys.path.insert(0, str(bridge_dir))
+        try:
+            import telegram_bridge  # type: ignore
+            cfg = telegram_bridge.load_config(env_file=token_path)
+            if cfg["token"] and cfg["chat_id"]:
+                return cfg["token"], cfg["chat_id"]
+        except Exception:
+            pass
     token = os.environ.get("TELEGRAM_BOT_TOKEN")
     chat_id = os.environ.get("TELEGRAM_CHAT_ID")
-    token_path = os.environ.get("TELEGRAM_TOKEN_FILE", str(pathlib.Path.home() / ".telegram-notify"))
     if not token or not chat_id:
         try:
             values = {}
@@ -211,8 +221,8 @@ def telegram_credentials():
                 key, separator, value = line.partition("=")
                 if separator:
                     values[key.strip()] = value.strip()
-            token = token or values.get("TOKEN")
-            chat_id = chat_id or values.get("CHAT_ID")
+            token = token or values.get("TELEGRAM_BOT_TOKEN")
+            chat_id = chat_id or values.get("TELEGRAM_CHAT_ID")
         except OSError:
             pass
     if not token or not chat_id:

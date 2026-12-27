@@ -1,6 +1,6 @@
 #!/bin/bash
 # 사용률이 기준 미만으로 떨어지면 텔레그램으로 알린다 (Oracle 유휴 회수 방지 감시).
-# 토큰과 채팅 ID는 VM ~/.telegram-notify 파일(권한 600)에만 둔다. 형식: TOKEN=... / CHAT_ID=...
+# 토큰과 채팅 ID는 Bitwarden(`TELEGRAM_BOT_TOKEN` / `TELEGRAM_CHAT_ID`) 우선, 폴백은 VM ~/.telegram-notify 파일(권한 600).
 set -eu
 
 # 로그 형식 함수(log_console)는 tools/silent-log/silent-log.sh가 원본이다.
@@ -36,16 +36,27 @@ if [ -f "$STATE" ] && [ "$(cat "$STATE")" = "$today" ]; then
   echo "already alerted today"
   exit 0
 fi
+if [ -f ~/silent_sdk/tools/telegram-bridge/telegram_bridge.py ] && command -v python3 >/dev/null 2>&1; then
+  msg="[silent-oracle-1] 사용률 낮음: CPU ${cpu}%, 메모리 ${mem}% (기준 ${THRESHOLD}% 미만). 유휴 회수 조건에 가까워질 수 있습니다."
+  if python3 ~/silent_sdk/tools/telegram-bridge/telegram_bridge.py --send "$msg" --env-file ~/.telegram-notify; then
+    echo "$today" > "$STATE"
+    exit 0
+  fi
+fi
 if [ ! -f ~/.telegram-notify ]; then
   echo "no ~/.telegram-notify; alert skipped" >&2
   exit 0
 fi
 # shellcheck disable=SC1090
 . ~/.telegram-notify
+if [ -z "${TELEGRAM_BOT_TOKEN:-}" ] || [ -z "${TELEGRAM_CHAT_ID:-}" ]; then
+  echo "missing TELEGRAM_BOT_TOKEN or TELEGRAM_CHAT_ID in ~/.telegram-notify; alert skipped" >&2
+  exit 0
+fi
 msg="[silent-oracle-1] 사용률 낮음: CPU ${cpu}%, 메모리 ${mem}% (기준 ${THRESHOLD}% 미만). 유휴 회수 조건에 가까워질 수 있습니다."
 curl -s -o /dev/null -w "telegram %{http_code}\n" \
-  "https://api.telegram.org/bot${TOKEN}/sendMessage" \
-  --data-urlencode "chat_id=${CHAT_ID}" \
+  "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" \
+  --data-urlencode "chat_id=${TELEGRAM_CHAT_ID}" \
   --data-urlencode "text=${msg}"
 echo "$today" > "$STATE"
 EOF

@@ -156,21 +156,24 @@ def gc_loop():
 
 
 def notify_telegram(text):
-    if not TELEGRAM_ENV.exists():
-        return
-    env = {}
-    for line in TELEGRAM_ENV.read_text().splitlines():
-        key, _, value = line.partition("=")
-        if key.strip() and value.strip():
-            env[key.strip()] = value.strip()
-    token = env.get("TELEGRAM_NOTIFY_BOT_TOKEN", "")
-    chat = env.get("TELEGRAM_NOTIFY_CHAT_ID", "")
+    token = ""
+    chat = ""
+    if TELEGRAM_ENV.exists():
+        env = {}
+        for line in TELEGRAM_ENV.read_text(encoding="utf-8", errors="replace").splitlines():
+            key, _, value = line.partition("=")
+            if key.strip() and value.strip():
+                env[key.strip()] = value.strip()
+        token = env.get("TELEGRAM_BOT_TOKEN", "")
+        chat = env.get("TELEGRAM_CHAT_ID", "")
+    token = os.environ.get("TELEGRAM_BOT_TOKEN", token)
+    chat = os.environ.get("TELEGRAM_CHAT_ID", chat)
     if not token or not chat:
         return
-    data = json.dumps({"chat_id": chat, "text": text}).encode()
+    data = json.dumps({"chat_id": chat, "text": text[:4096]}).encode("utf-8")
     req = urllib.request.Request(
         f"https://api.telegram.org/bot{token}/sendMessage",
-        data=data, headers={"Content-Type": "application/json"})
+        data=data, headers={"Content-Type": "application/json; charset=utf-8"})
     try:
         urllib.request.urlopen(req, timeout=10).read()
     except Exception as exc:
