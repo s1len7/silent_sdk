@@ -176,6 +176,7 @@ $results += Invoke-Step 'proton-vpn'     { & "$s\setup-proton-vpn.ps1" }
 # Agents after Node.js, which the npm-based agents and add-ons need
 $results += Invoke-Step 'opencode'     { & "$g\setup-opencode.ps1" }
 $results += Invoke-Step 'kilo-cli'     { & "$g\setup-kilo-cli.ps1" }
+$results += Invoke-Step 'copilot-cli'  { & "$g\setup-copilot-cli.ps1" }
 # $results += Invoke-Step 'gemini-cli'   { & "$s\setup-gemini-cli.ps1" }
 $results += Invoke-Step 'cline-cli'    { & "$s\setup-cline-cli.ps1" }
 $results += Invoke-Step 'antigravity-cli' { & "$s\setup-antigravity-cli.ps1" }

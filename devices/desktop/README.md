@@ -383,6 +383,15 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
 
 
 <!--
+### Copilot CLI
+
+- Setup: [generic-windows/scripts/setup-copilot-cli.ps1](../generic-windows/scripts/setup-copilot-cli.ps1) ([GitHub Copilot CLI](https://github.com/features/copilot/)를 winget `GitHub.Copilot`으로 설치. PowerShell 7이 없으면 함께 설치)
+  - 다시 실행 시: Copilot CLI와 PowerShell 7이 있으면 건너뜀
+- 텔레메트리: `COPILOT_TELEMETRY_DISABLED=true` 사용자 환경 변수로 끔. 학습 옵트아웃은 [Copilot 설정](https://github.com/settings/copilot/features)에서 직접 끌 것
+- 로그인: 첫 실행 때 대화형 터미널에서 `copilot` 실행 후 `/login`. SSH 세션은 자격 증명 저장소를 읽지 못해 헤드리스 실행이 안 됨
+- 업데이트: `winget upgrade --id GitHub.Copilot -e`
+
+
 ### Gemini CLI
 
 - Setup: [scripts/setup-gemini-cli.ps1](scripts/setup-gemini-cli.ps1) ([Gemini CLI](https://github.com/google-gemini/gemini-cli)를 npm `@google/gemini-cli` 최신으로 설치. 앞선 Node.js 단계에서 설치한 Node.js 사용)
