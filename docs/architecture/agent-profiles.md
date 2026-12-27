@@ -3,7 +3,7 @@
 > **문서 상태: AS-IS (2026-12-21 기준)**
 > 이 문서는 현재 시점까지 실제 운용·테스트에서 직접 확인된 특징만 기록한 **AS-IS 스냅샷**입니다. 각 에이전트의 기능·연동 구조·권한은 빠르게 바뀌므로, 새로운 실전 강점이나 한계가 확인될 때마다 **지속적인 추가·수정이 필요**합니다.
 >
-> 작성 기준: 서비스 홍보 문구를 그대로 옮기지 않고, 실제 워크플로에서 체감되는 **"진짜 wow한 차이점"**만 담습니다.
+> 작성 기준: 서비스 홍보 문구를 그대로 옮기지 않고, 실제 워크플로에서 체감되는 **"진짜 wow한 차이점"**만 담습니다. 단, Copilot CLI 행은 미설치 상태의 검토 기록(2026-12-27)이라 실측이 아닙니다.
 
 ---
 
@@ -150,6 +150,7 @@ flowchart TB
 | Devin | PC | - 클라우드 에이전트 위임(무료 등급은 비공개 코드 금지) |
 | Grok Build | PC | - 무료 등급 터미널 작업(`/privacy opt-out` 확인) |
 | Codex | PC | - OpenAI 계정 기반 코드 작업(관리자 권한 샌드박스) |
+| Copilot CLI | PC | - **GitHub 계정 기반 무료 에이전트(미설치, 2026-12-27 검토)**<br>- 로컬 작업에서 GitHub 맥락을 읽는 것이 차별점(클라우드 에이전트·PR 리뷰는 Free 제외), 모델은 자동 선택만 |
 | Antigravity | PC | - Google 계정 기반 CLI 작업 |
 | Freebuff | PC | - **광고 기반 상시 무료 작업**<br>- 프롬프트가 광고 분석에 쓰일 수 있어 공개 자료만 |
 | OpenClaw | PC<br>Phone | - **텔레그램 원격 조작 에이전트(NAS Gateway 연결)**<br>- 무료 모델·공용 스킬 운용 |
@@ -174,6 +175,7 @@ flowchart TB
 | Devin | 클라우드 별도 | 미확인 | 클라우드 실행 (무료 등급은 비공개 코드 금지) | 무료 등급 별도 | `AGENTS.md` + `~/.agents/skills/` 기본 인식 + `rules`·`commands`·`agents` 정션 |
 | Grok Build | 로컬 별도 | 미확인 | 로컬 셸/파일 실행 | 무료 등급 별도 | `AGENTS.md` + `~/.agents/skills/` 기본 인식 + `rules`·`commands`·`agents` 정션 |
 | Codex | 로컬 별도 | 미확인 | 로컬 관리자 권한 샌드박스 | OpenAI 계정 기반 | `AGENTS.md` + `~/.agents/skills/` 기본 인식 + `rules`·`commands`·`agents` 정션 |
+| Copilot CLI | 미확인 | 미확인 | 로컬 셸/파일 실행 (도구별 승인, `--allow-tool`로 사전 허용 가능) | GitHub Copilot Free (AI 크레딧 월 한도, 수치 비공개) | `AGENTS.md`·`CLAUDE.md`·`GEMINI.md` 인식 + `~/.agents/skills/` 개인 스킬 인식 |
 | Antigravity | 로컬 별도 | 미확인 | 로컬 셸/파일 실행 | Google 계정 기반 | `~/.gemini/AGENTS.md` + `skills`·`rules`·`commands`·`agents` 정션 |
 | Freebuff | 로컬 별도 | 미확인 | 로컬 셸/파일 실행 (공개 자료만) | 광고 기반 상시 무료 (계정당 활성 세션 3개 한도) | 미적용 (`lib-agent-rules.ps1` 미등록) |
 | OpenClaw | 로컬/NAS 게이트웨이 별도 | 텔레그램 원격 조작 (NAS Gateway 연결) | NAS/원격 게이트웨이 경유 | 무료 모델 운용 | `workspace/AGENTS.md` + `skills` 복사본 동기화 |
@@ -221,6 +223,9 @@ flowchart TB
 | Antigravity | 지원(연동됨) | 미확인 | 브리지 경유 | 브리지 경유 | 미확인 | 지원(미연동) | 브리지 경유 | 지원(미연동) | 지원(미연동) |
 | Freebuff | 지원(미연동) | 미확인 | 브리지 경유 | 브리지 경유 | 미확인 | 미확인 | 미확인 | 미확인 | 미확인 |
 | Grok Build | 지원(연동됨) | 지원(미연동) | 브리지 경유 | 지원(미연동) | 미확인 | 지원(미연동) | 지원(미연동) | 미확인 | 미확인 |
+| Copilot CLI | 지원(미연동) | 미확인 | 미확인 | 미확인 | 미확인 | 지원(미연동) | 미확인 | 미확인 | 미확인 |
+
+> Copilot CLI 행은 미설치 상태라 2026-12-26 실측이 아닌 공식 문서 검토 기준입니다. GitHub 열의 `지원(미연동)`은 내장 GitHub 연동이 있으나 `silent_sdk` 환경에 연결되지 않았다는 뜻입니다.
 
 > - `OpenAgentRelay` Discord 브리지(2026-12-26 09:31 KST 로그 기준) 기준으로 17종 중 14종이 `ready`(`guilds=1`) 상태입니다. `Codex`는 `guilds=0`(로그인 완료, 서버 미초대), `Gemini CLI`와 `OpenClaw`는 브리지 `ready` 목록에 없습니다.
 > - `OpenAgentRelay` Slack 브리지는 전용 봇 `@Cline_Bot`(`cline`)과 통합 `@Relay /<모델명>` 경로를 제공하며, `Pickle`과 `Muse`는 5분 폴링으로 연동 중입니다.
@@ -279,6 +284,7 @@ flowchart TB
 | Antigravity Free | 미공개 | 주 1회 (요일·시각 미공개) | 없음 | [요금제 문서](https://antigravity.google/docs/plans/) |
 | Grok Build | 미공개 | 주간(무료 주기 미공개) | 없음 | [grok.com](https://grok.com/help/models-and-usage/usage-limits) |
 | Kiro | 월 50크레딧 | 매월 1일 00:00 UTC (KST 09:00) | 없음 | [kiro.dev/faq](https://kiro.dev/faq/) |
+| Copilot Free | AI 크레딧 한도 (수치 비공개). 자동완성 월 2,000회는 별도 카운터 | 매월 1일 00:00 UTC | 미공지 | [github.com/features/copilot](https://github.com/features/copilot/) |
 | Plug and AI | Slack 멀티모델 (무료 모델 포함) | 미공개 | 없음 | Slack 앱 |
 | Reason | 클라우드 에이전트 (무료 플랜) | 미공개 | 없음 | reason.bot |
 | Muse | 구독 사용량 (수치 미공개) | 미공개 | 없음 | Muse 구독 |
@@ -304,6 +310,7 @@ flowchart TB
 9. OpenCode: 한시 무료 모델, 주기 미공개
 10. Grok: 주간, 사용량 미공개
 11. Codex: 사용량·주기 미공개
+12. Copilot Free: 매월 초기화이나 AI 크레딧 수치 비공개·모델 자동 선택만이라 순위 미확정, 임시로 맨 아래
 
 ### 참고 링크
 
@@ -319,5 +326,13 @@ flowchart TB
 | Kilo Code | [kilo.ai](https://kilo.ai/) | [Kilo-Org/kilocode](https://github.com/Kilo-Org/kilocode) |
 | Grok Build | [grok.com](https://grok.com/) | 없음 |
 | Codex | [openai.com/codex](https://openai.com/codex/) | [openai/codex](https://github.com/openai/codex) |
+| Copilot CLI | [github.com/features/copilot](https://github.com/features/copilot/) | [github/copilot-cli](https://github.com/github/copilot-cli) |
 | Claude Code | [claude.com/product/claude-code](https://claude.com/product/claude-code) | [anthropics/claude-code](https://github.com/anthropics/claude-code) |
 | Gemini CLI | [geminicli.com](https://geminicli.com/) | [google-gemini/gemini-cli](https://github.com/google-gemini/gemini-cli) |
+
+### Copilot CLI 검토 메모 (2026-12-27)
+
+- 결론: 보류 유지. 무료에 CLI가 포함되고 종료일은 미공지이나, AI 크레딧 양이 비공개이고 모델은 자동 선택만 된다. 순위는 수치 확인 전까지 미확정이다.
+- 차별점은 로컬 작업에서 GitHub 맥락을 읽는 것뿐이고(클라우드 에이전트·PR 리뷰는 Free 제외) 터미널 에이전트 자리는 기존 에이전트와 겹친다. `AGENTS.md`와 `~/.agents/skills/`를 인식해 규칙·스킬 공유는 가능하다.
+- 개인 플랜(Free 포함)은 옵트아웃하지 않으면 상호작용 데이터를 학습에 쓸 수 있다. 계정 설정에서 끌 수 있으나 모듈로 자동화되지 않으므로, 붙이기 전에 [Copilot 설정](https://github.com/settings/copilot/features)에서 학습 사용을 꺼야 한다.
+- desktop 실측(2026-12-27 시범 설치): PowerShell 7.7.1과 Copilot CLI 1.0.129 설치, 학습 옵트아웃 완료, 대화형 세션 로그인 후 한 줄 응답 13.4초·AI 크레딧 1.24 소모. SSH 세션은 자격 증명 저장소를 읽지 못해 헤드리스 실행 불가(Kilo와 동일). 설치 모듈 `setup-copilot-cli.ps1` 신설.
