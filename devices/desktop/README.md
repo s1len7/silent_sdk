@@ -208,13 +208,21 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
 </details>
 
 <details>
-<summary><strong>2. 개발 도구 · 런타임 · 보안 (9개 항목)</strong></summary>
+<summary><strong>2. 개발 도구 · 런타임 · 보안 (10개 항목)</strong></summary>
 
 ### Git
 
 - Setup: [../generic-windows/scripts/setup-git.ps1](../generic-windows/scripts/setup-git.ps1) (Windows 공통 스크립트, `-Edition Full`로 Git Bash 포함 정식판 최신 64-bit를 per-user 무인 설치. Claude Code 등 에이전트 훅이 Git Bash를 요구하므로 desktop은 MinGit이 아니라 정식판)
   - 다시 실행 시: 정식판 Git이 설치돼 있고 아래 전역 설정이 모두 같으면 건너뜀. MinGit만 있으면 건너뛰지 않고 정식판으로 교체함. 설치만 돼 있으면 빠진 설정만 적용
   - 전역 설정: `user.name`, `user.email`(GitHub noreply 주소로 비식별화), `init.defaultBranch=main`(새 저장소 첫 브랜치), `fetch.prune=true`(원격에서 지운 브랜치 정리), `pull.rebase=true` · `rebase.autoStash=true`(pull 시 직선 이력 유지 · 미커밋 수정 자동 보관/복원)
+
+
+### GitHub CLI
+
+- Setup: [scripts/setup-github-cli.ps1](scripts/setup-github-cli.ps1) (winget `GitHub.cli`로 GitHub CLI(`gh`) 설치. 로그인이 장비에 자격 증명을 남기므로 빌린 PC용 generic-windows가 아니라 desktop에만 둠. 이슈·PR·Actions를 터미널에서 다루며, 에이전트도 같은 `gh`를 씀)
+  - 다시 실행 시: `gh`가 설치돼 있고 텔레메트리가 꺼져 있으면 건너뜀. 텔레메트리만 켜져 있으면 그 설정만 복구
+  - 텔레메트리: 기본 켜짐이라 `gh config set telemetry disabled`로 끔
+  - 로그인: 첫 실행 때 대화형 터미널에서 `gh auth login` 1회. 로그인 전에는 공개 데이터만 조회 가능
 
 
 ### Python
@@ -614,6 +622,7 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
 - 공용 자동 작업 재개(Auto-Resume) 알고리즘: [../../docs/architecture/agent-auto-resume.md](../../docs/architecture/agent-auto-resume.md)
 - 통합 중계기(`OpenAgentRelay`) 어댑터 구조: [../../tools/agent-bridge/README.md](../../tools/agent-bridge/README.md)
 
+- 폴더 신뢰: 신뢰 확인 화면이 있는 에이전트는 홈 폴더를 신뢰 목록에 등록해 첫 실행 확인을 없앰 (`Set-AgentFolderTrust`). 대상은 Copilot CLI(`~\.copilot\config.json` `trustedFolders`), Gemini CLI(`~\.gemini\trustedFolders.json` `TRUST_FOLDER`), Antigravity CLI(`trustedWorkspaces`), Cline CLI(`~\.cline\data\settings\trusted-workspaces.json`), Codex(`~\.codex\config.toml` `trust_level`), Claude Code(`~\.claude.json` `hasTrustDialogAccepted`)이며, 다시 실행 시 등록 여부를 검사해 빠졌으면 복구하고 SKIP 판단에도 포함. Gemini·Copilot은 홈 등록으로 하위 폴더까지 신뢰되고, 나머지는 정확한 경로 단위라 홈에서 시작할 때만 적용됨. Kiro·Junie는 인증 마커 방식이라 자동 등록하지 않고, Devin·Grok Build는 저장 위치 미확인, OpenCode·Kilo·Hermes·OpenClaw·DuckChat은 신뢰 화면이 없음
 - 지침서와 `opencode.json`의 기존 내용은 그대로 둠
 - 스킬: 원본은 이 PC의 저장소 `.agents/skills` (git에 올리지 않음, OpenCode·Kilo·Codex·Gemini CLI가 저장소에서 바로 읽음). Claude Code용 `.claude/skills`는 이 폴더를 가리키는 링크(junction)로 만듦 (실제 폴더가 있으면 경고만 하고 그대로 둠). 이 폴더가 없으면 링크와 스킬 복사는 건너뜀. 저장소 밖에서 일하는 OpenClaw에는 공용 스킬(`oss-review`, `openclaw-ops`, `free-model-check`)을 `~\.openclaw\skills`로 복사 (공용 스킬 목록은 `lib-agent-rules.ps1`의 `$script:AgentRulesSharedSkills`)
   - 복사본에는 `.silent-sdk-managed` 표시 파일을 남기고, 목록에서 빠진 스킬은 이 표시가 있는 복사본만 지움 (다른 곳에서 설치한 스킬은 건드리지 않음)
