@@ -871,12 +871,16 @@ class SlackRelayBridge {
         resolveName,
       });
 
+      const useRuns =
+        (this.profileName === "hermes" && parsed.model === "hermes") ||
+        parsed.model === "cline";
+      const apiPath = useRuns ? "POST /v1/runs" : "POST /v1/chat/completions";
       let answer;
       try {
+        const prompt = messages.map((m) => m.content).join("\n\n");
         let content;
-        if (this.profileName === "hermes" && parsed.model === "hermes") {
-          const prompt = messages.map((m) => m.content).join("\n\n");
-          content = await this.runHermesViaRuns(event.channel, threadTs, prompt);
+        if (useRuns) {
+          content = await this.runViaRuns(parsed.model, event.channel, threadTs, prompt);
         } else {
           const res = await this.relayFetch("/v1/chat/completions", {
             method: "POST",
@@ -892,7 +896,7 @@ class SlackRelayBridge {
           err,
           stage: "OpenAgentRelay 호출 (최종 에이전트 전달)",
           relayUrl: this.relayUrl,
-          apiPath: "POST /v1/chat/completions",
+          apiPath,
         });
       }
 
@@ -943,10 +947,10 @@ class SlackRelayBridge {
     }
   }
 
-  async runHermesViaRuns(channel, threadTs, prompt) {
+  async runViaRuns(model, channel, threadTs, prompt) {
     const started = await this.relayFetch("/v1/runs", {
       method: "POST",
-      body: { model: "hermes", prompt, cwd: process.cwd() },
+      body: { model, prompt, cwd: process.cwd() },
     });
     const runId = started.run_id;
     const deadline = Date.now() + this.timeoutSec * 1000;

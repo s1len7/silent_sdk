@@ -43,6 +43,11 @@
         "{cwd}",
         "{prompt}"
       ],
+      "acp_command": [
+        "node",
+        "%APPDATA%/npm/node_modules/cline/bin/cline",
+        "--acp"
+      ],
       "prompt_mode": "arg",
       "output_format": "json_lines_text"
     },

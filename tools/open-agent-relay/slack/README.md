@@ -3,29 +3,29 @@
 `OpenAgentRelay`를 Slack Socket Mode 봇으로 연결하는 통합 브리지입니다.
 개별 에이전트마다 `slack-<에이전트>` 브리지를 복제하지 않고, 기본 봇
 `@Relay`의 `/<모델명> <질문>`으로 `OpenAgentRelay`에 등록된 모든
-CLI·HTTP 에이전트를 호출합니다. 전용 봇이 필요한 에이전트는 프로필로
-붙입니다. 현재 가동 프로필은 Cline 전용 봇
-`@Cline_Bot`(`--profile cline`, 기본 모델 `cline` 고정)입니다.
-Junie·Freebuff·OpenCode·Pickle 전용 프로필도 코드상으로 추가돼
-있으나(`run-<이름>-bridge.ps1`), Slack 봇 토큰 발급 전에는
-가동하지 않습니다. Junie·Freebuff는 OpenAgentRelay에 모델이
-등록·활성화돼 있고, OpenCode는 Relay 실제 설정에 아직 없으며,
-Pickle은 로컬 실행 백엔드가 없어 프로필만 있는 상태입니다.
-다중 봇 모드(`--profiles relay,cline`)에서는 한 프로세스가 여러 봇
-토큰을 받아 프로필별로 라우팅합니다. 봇 이름과 기본 모델은 설정값
-(`<프로필>_DEFAULT_MODEL` 등)으로 둡니다.
-Hermes는 Relay 모델로 등록돼 `@Relay /hermes <질문>`으로 호출할 수 있습니다. 다만 `@Hermes_Bot` 전용 프로필(`--profile hermes`)은 가동하지 않으며, Slack 멘션은 기존 Hermes gateway가 받습니다. gateway를 유지하기로 했으므로 전용 프로필은 가동하지 않습니다.
+CLI·HTTP 에이전트를 호출합니다.
+
+2026-12-27에 Slack 앱을 `Relay`와 `Hermes`만 남기고 정리했습니다.
+`Muse`·`Pickle`·`Cline`·`DuckChat` 전용 봇 앱은 삭제됐으므로 전용
+프로필(`--profile cline` 등)은 가동하지 않으며, 삭제된 봇을 되살리지
+않습니다. 프로필 코드와 래퍼(`run-<이름>-bridge.ps1`)는 남아 있으나
+토큰이 없어 동작하지 않습니다. CLI 에이전트 자체는 그대로이며
+`@Relay /<모델명>`으로 호출합니다.
+Hermes는 Relay 모델로 등록돼 `@Relay /hermes <질문>`으로 호출할 수 있고,
+전용 봇 `@Hermes_Bot` 멘션은 Hermes gateway가 받습니다. Hermes 전용
+프로필(`--profile hermes`)은 가동하지 않습니다.
+사용 절차는 [.agents/skills/slack-relay-message/SKILL.md](../../../.agents/skills/slack-relay-message/SKILL.md)를 따릅니다.
 
 ```text
 Slack (#main-hub)
   └─ @Relay /models             ──► GET  /v1/models
-  └─ @Relay /cline 질문         ──► POST /v1/chat/completions { model: "cline" }
+  └─ @Relay /cline 질문         ──► POST /v1/runs { model: "cline" } (ACP)
   └─ @Relay 기본 질문           ──► POST /v1/chat/completions { model: RELAY_DEFAULT_MODEL }
-  └─ @Cline_Bot 질문            ──► POST /v1/chat/completions { model: "cline" }
 ```
 
 답글은 멘션 스레드에 달립니다. 채널 본문에는 멘션만 보이고 답글 수
-표시만 붙으므로, 무응답으로 보이면 스레드를 먼저 확인하십시오.
+표시만 붙으므로, 무응답으로 보이면 스레드를 먼저 확인하십시오. Cline은
+`acp_command`로 ACP 모드에서 실행되며, 브리지는 `/v1/runs`의 완료를 폴링합니다.
 
 ## 환경 변수
 
@@ -36,8 +36,8 @@ Slack (#main-hub)
 | --- | --- | --- |
 | `RELAY_SLACK_BOT_TOKEN` | (필수) | 기본 봇 Slack Bot User OAuth Token (`xoxb-...`) |
 | `RELAY_SLACK_APP_TOKEN` | (필수) | 기본 봇 Slack App-Level Token (`xapp-...`, `connections:write`) |
-| `CLINE_SLACK_BOT_TOKEN` | (cline 프로필 필수) | Cline 전용 봇 Bot User OAuth Token |
-| `CLINE_SLACK_APP_TOKEN` | (cline 프로필 필수) | Cline 전용 봇 App-Level Token |
+| `CLINE_SLACK_BOT_TOKEN` | - | Cline 전용 봇 토큰. 앱 삭제로 무효 (2026-12-27) |
+| `CLINE_SLACK_APP_TOKEN` | - | Cline 전용 봇 앱 토큰. 앱 삭제로 무효 (2026-12-27) |
 | `JUNIE_SLACK_BOT_TOKEN` / `JUNIE_SLACK_APP_TOKEN` | (junie 프로필 필수) | Junie 전용 봇 토큰 (미발급) |
 | `FREEBUFF_SLACK_BOT_TOKEN` / `FREEBUFF_SLACK_APP_TOKEN` | (freebuff 프로필 필수) | Freebuff 전용 봇 토큰 (미발급) |
 | `OPENCODE_SLACK_BOT_TOKEN` / `OPENCODE_SLACK_APP_TOKEN` | (opencode 프로필 필수) | OpenCode 전용 봇 토큰 (미발급, Relay 모델 미등록) |
@@ -62,11 +62,6 @@ node --test tools/open-agent-relay/slack/bridge.test.mjs
 # 기본 봇 기동 (환경변수 -> Bitwarden bw-session -> 루트 .env 순서로 시크릿 조회)
 powershell -NoProfile -ExecutionPolicy Bypass -File tools/open-agent-relay/slack/run.ps1
 
-# Cline 전용 봇 기동
-powershell -NoProfile -ExecutionPolicy Bypass -File tools/open-agent-relay/slack/run.ps1 -BotProfile cline
-
-# 다중 봇 모드: 한 프로세스로 기본 봇과 Cline 전용 봇 동시 기동
-powershell -NoProfile -ExecutionPolicy Bypass -File tools/open-agent-relay/slack/run.ps1 -BotProfiles 'relay,cline'
 ```
 
 상시 가동은 로그 래퍼를 예약 작업으로 띄웁니다. 래퍼는 저장소 루트에서
@@ -75,7 +70,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools/open-agent-relay/slack
 | 봇 | 래퍼 | 로그 |
 | --- | --- | --- |
 | `@Relay` (기본) | `tools/open-agent-relay/slack/run-relay-bridge.ps1` | `tmp/slack-relay-bridge.log` |
-| `@Cline_Bot` (cline 프로필) | `tools/open-agent-relay/slack/run-cline-bridge.ps1` | `tmp/slack-relay-cline.log` |
+| ~~`@Cline_Bot`~~ (앱 삭제, 가동 금지) | `tools/open-agent-relay/slack/run-cline-bridge.ps1` | - |
 | Junie 전용 (junie 프로필, 토큰 미발급) | `tools/open-agent-relay/slack/run-junie-bridge.ps1` | `tmp/slack-relay-junie.log` |
 | Freebuff 전용 (freebuff 프로필, 토큰 미발급) | `tools/open-agent-relay/slack/run-freebuff-bridge.ps1` | `tmp/slack-relay-freebuff.log` |
 | OpenCode 전용 (opencode 프로필, 토큰 미발급·Relay 모델 미등록) | `tools/open-agent-relay/slack/run-opencode-bridge.ps1` | `tmp/slack-relay-opencode.log` |
@@ -116,7 +111,6 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools/open-agent-relay/slack
 항목이 그대로 살아 있습니다.
 
 - `RELAY_SLACK_BOT_TOKEN`, `RELAY_SLACK_APP_TOKEN`
-- `CLINE_SLACK_BOT_TOKEN`, `CLINE_SLACK_APP_TOKEN`
 
 저장소 루트 `.env`에는 `AGENT_SLACK_ALLOWED_CHANNEL=auto`를 둡니다
 (`.env.example` 참고). 없으면 브리지가 fail-closed로 종료합니다.
@@ -125,7 +119,7 @@ Slack 앱 자체(Socket Mode 켜기, 스코프, 채널 초대)는 저장소 밖
 설정입니다. 앱을 새로 만들어야 하는 상황은 이 절차로 해결되지 않으며,
 새 토큰을 발급해 위 볼트 항목을 교체해야 합니다.
 
-### 4. 예약 작업 3개
+### 4. 예약 작업 2개
 
 모두 로그온 트리거, 현재 사용자 Interactive/Limited, 창 없이
 `conhost.exe --headless`로 띄웁니다.
@@ -134,9 +128,8 @@ Slack 앱 자체(Socket Mode 켜기, 스코프, 채널 초대)는 저장소 밖
 | --- | --- | --- |
 | `Open Agent Relay` | `pythonw.exe "$HOME\silent_sdk\tools\open-agent-relay\middleware.py" --config "$HOME\silent_sdk\tools\open-agent-relay\config.json"` | `$HOME\silent_sdk\tools\open-agent-relay` |
 | `Slack Relay Bridge` | `conhost.exe --headless powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$HOME\silent_sdk\tools\open-agent-relay\slack\run-relay-bridge.ps1"` | `$HOME\silent_sdk` |
-| `Slack Relay Cline Bridge` | `conhost.exe --headless powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$HOME\silent_sdk\tools\open-agent-relay\slack\run-cline-bridge.ps1"` | `$HOME\silent_sdk` |
 
-설정값은 세 작업 모두 다음으로 맞춥니다. 기본값으로 만들면 실행 시간
+설정값은 두 작업 모두 다음으로 맞춥니다. 기본값으로 만들면 실행 시간
 제한 72시간이 걸려 브리지가 3일 뒤 조용히 죽습니다.
 
 - `RestartCount` 3, `RestartInterval` 1분
@@ -152,16 +145,15 @@ Slack 앱 자체(Socket Mode 켜기, 스코프, 채널 초대)는 저장소 밖
 
 ### 5. 검증
 
-1. 예약 작업 3개가 모두 Running인지 확인합니다.
-2. `node` 프로세스가 정확히 2개인지 확인합니다. 기본 봇 1개
-   (`bridge.mjs`, `--profile` 없음)와 cline 프로필 1개
-   (`bridge.mjs --profile cline`)입니다. 중복이면 옛 프로세스를 먼저
+1. 예약 작업 2개가 모두 Running인지 확인합니다.
+2. `node` 프로세스가 정확히 1개인지 확인합니다(기본 봇,
+   `bridge.mjs`, `--profile` 없음). 중복이면 옛 프로세스를 먼저
    종료하십시오.
-3. 로그 두 개(`tmp/slack-relay-bridge.log`, `tmp/slack-relay-cline.log`)에
+3. 로그(`tmp/slack-relay-bridge.log`)에 이번 기동 시각 이후
    `Socket Mode connected`가 찍혔는지 확인합니다.
 4. `config.json`의 토큰으로 `Authorization: Bearer <토큰>` 헤더를 붙여
-   `GET http://127.0.0.1:14674/v1/models`를 호출했을 때 `cline`,
-   `freebuff`, `junie`, `kilo` 네 개가 나오는지 확인합니다.
+   `GET http://127.0.0.1:14674/v1/models`를 호출했을 때 활성 모델
+   목록이 나오는지 확인합니다.
    토큰 없이 호출하면 401이 정상입니다.
-5. `#main-hub`에서 `@Relay /models`와 `@Cline_Bot` 인사를 멘션해
-   스레드 답글이 각각 한 개씩 오는지 확인합니다.
+5. `#main-hub`에서 `@Relay /models`를 멘션해 스레드 답글이 오는지
+   확인합니다.
