@@ -270,3 +270,5 @@ tools/cron-watch/state.json
 
 # Muse private memory backup (never commit)
 private-backup/
+
+sent.jsonl
