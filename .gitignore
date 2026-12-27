@@ -270,3 +270,7 @@ tools/cron-watch/state.json
 
 # Muse private memory backup (never commit)
 private-backup/
+
+# Wrangler account cache (created by deploy, contains account info)
+wrangler-account.json
+.wrangler/
