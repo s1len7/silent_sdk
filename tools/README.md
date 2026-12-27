@@ -5,7 +5,7 @@
 ```mermaid
 flowchart LR
     T[tools/] --> A[에이전트·자동화<br/>open-agent-relay · agent-auto-resume<br/>headless-agent · claude-switch · happy · channel-ops]
-    T --> I[원격·인프라·보안<br/>pickle-remote-bridge · bw-session<br/>ddns · ssh-key-backup · decrypt-log]
+    T --> I[원격·인프라·보안<br/>pickle-remote-bridge · bw-session<br/>ddns · ssh-key-backup · decrypt-log · quick-tunnel]
     T --> D[저장소·문서·앱<br/>silent-update-repository · doctor<br/>m11 · codyssey · background-tray]
 ```
 
@@ -37,6 +37,7 @@ flowchart LR
 | [ddns](ddns/README.md) | DDNS 기록 관리 스크립트 |
 | [ssh-key-backup](ssh-key-backup/README.md) | SSH 개인키 Vaultwarden 백업 |
 | [decrypt-log](decrypt-log/README.md) | 셋업 실패 로그 묶음 NAS 복호화 |
+| [quick-tunnel](quick-tunnel/README.md) | 로컬 폴더·포트·웹훅 수신을 무작위 trycloudflare 주소로 잠깐 개방 |
 
 ## 4. 저장소·문서·앱
 
