@@ -4,7 +4,7 @@ description: 새 에이전트 스킬(SKILL.md)을 만들거나, 원본 스킬을
 license: Apache-2.0
 metadata:
   author: anthropics
-  origin: external
+  origin: adapted
   source: https://github.com/anthropics/skills
 ---
 
