@@ -1,0 +1,3 @@
+# Wrangler account cache (created by deploy, contains account info)
+wrangler-account.json
+.wrangler/
