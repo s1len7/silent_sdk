@@ -36,8 +36,8 @@ DELETE_WINDOW_SECONDS = 48 * 3600
 
 
 def default_state_path(name):
-    """Runtime state lives under the home directory, never in the cwd/repo."""
-    return str(pathlib.Path.home() / ".silent-sdk" / "telegram" / name)
+    """Runtime state lives in tools/telegram-bridge/state/ (gitignored)."""
+    return str(pathlib.Path(__file__).resolve().parent / "state" / name)
 
 
 def parse_env_file(path):
