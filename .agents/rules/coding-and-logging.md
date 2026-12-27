@@ -66,3 +66,7 @@
 - **표준 경로**: 실 설정은 **`tools/<tool>/config.json`**, 예시는 비밀값 없는 **`tools/<tool>/config.example.json`**으로 같은 폴더에 둔다.
 - **커밋 차단**: `config.json`·`.env`·런타임 상태/로그 파일은 해당 폴더 `.gitignore`에 반드시 등록한다.
 - **기존 예외**: 이미 외부 경로를 쓰는 기존 도구(예: `agent-auto-resume`의 `queue.json`)는 추후 별도 이관하고, 신규 도구는 예외 없이 이 표준을 따른다.
+
+## 8. `README.md` 최신성 유지
+
+- 같은 폴더의 동작·설정 파일을 수정할 때는 해당 폴더 `README.md`도 함께 점검한다. 세부 값은 복붙하지 말고 정본 파일 링크로 위임하며, `pre-commit`은 미갱신 시 경고(`warn`)만 출력한다.

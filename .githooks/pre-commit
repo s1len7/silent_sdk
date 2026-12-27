@@ -115,6 +115,13 @@ if [ $# -eq 0 ]; then
     sh .githooks/check-example-secrets.sh || fail=1
     # 새로 추가된 디렉터리에 README.md가 없으면 커밋을 막는다.
     sh .githooks/check-dir-readme.sh || fail=1
+    # 같은 폴더 파일이 바뀌었는데 README.md가 안 바뀌었으면 차단 없이 경고만 출력한다.
+    staged_dirs=$(git diff --cached --name-only --diff-filter=ACM | awk -F/ 'NF>1 {sub(/\/[^\/]+$/, ""); print}' | sort -u)
+    for d in $staged_dirs; do
+        if [ -f "$d/README.md" ] && ! git diff --cached --name-only | grep -qx "$d/README.md"; then
+            echo "warn: $d/README.md not updated alongside staged changes (check if stale)" >&2
+        fi
+    done
     # 안전 검사 차단 보고 문서에 what·why가 있는지 검사한다.
     staged_md=$(git diff --cached --name-only --diff-filter=ACM -- '*.md')
     if [ -n "$staged_md" ]; then
