@@ -6,7 +6,7 @@ name: dependabot-auto-merge
 # 검사 이름이 바뀌면 브랜치 보호의 필수 검사 목록도 함께 고쳐야 한다.
 # pull_request_target에서 PR 코드를 체크아웃하거나 실행하지 않는다.
 
-on: pull_request_target
+"on": pull_request_target
 
 permissions:
   contents: write
@@ -16,7 +16,7 @@ jobs:
   dependabot:
     name: Dependabot auto-merge
     runs-on: ubuntu-latest
-    if: github.event.pull_request.user.login == 'dependabot[bot]' && github.repository == 's1len7/silent_sdk'
+    if: github.event.pull_request.user.login == 'dependabot[bot]'
     steps:
       - name: Fetch Dependabot metadata
         id: metadata
