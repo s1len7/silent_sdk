@@ -66,7 +66,12 @@ flowchart LR
 - [agent-report-template.md](guides/agent-report-template.md) — AI 에이전트 보고서 · 채널 공지 양식 (서면 · 채팅 · `[공지]`)
 - [visual-cheatsheet.md](guides/visual-cheatsheet.md) — GitHub 문서 시각화 치트시트 (`plain markdown` · `mermaid` 12.3.0 14종 · `SVG`)
 
-## 5. 진행 목록 및 관련 문서
+## 5. 개념 (`docs/concepts/`)
+
+- [concepts/README.md](concepts/README.md) — 개념 설명 문서 목록
+- [concurrency-basics.md](concepts/concurrency-basics.md) — 동시성 기초: 동기·비동기·병렬의 차이와 에이전트 위임 사례
+
+## 6. 진행 목록 및 관련 문서
 
 - [TODO.md](../TODO.md) — 개선 작업 목록
 - 관련 저장소 문서: [devices/desktop/README.md](../devices/desktop/README.md) · [tools/open-agent-relay/README.md](../tools/open-agent-relay/README.md)
