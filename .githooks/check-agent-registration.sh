@@ -11,7 +11,8 @@ RULES_LIB="devices/desktop/scripts/lib-agent-rules.ps1"
 # - setup-freebuff-cli.ps1  : 공식 전역 지침서 경로 미확인
 # - setup-vaaya-cli.ps1     : 무료 LLM API 프록시 CLI (다른 에이전트 설정 미변경)
 # - setup-muse-cli.ps1      : 비공식 muse.ai 클라이언트 (전역 지침서 경로 미확인)
-EXCLUDE_LIST="setup-bitwarden-cli.ps1 setup-happy-cli.ps1 setup-freebuff-cli.ps1 setup-vaaya-cli.ps1 setup-muse-cli.ps1"
+# - setup-github-cli.ps1   : GitHub CLI (에이전트 아님)
+EXCLUDE_LIST="setup-github-cli.ps1 setup-bitwarden-cli.ps1 setup-happy-cli.ps1 setup-freebuff-cli.ps1 setup-vaaya-cli.ps1 setup-muse-cli.ps1"
 
 fail=0
 for f in $(git diff --cached --name-only --diff-filter=A -- 'devices/desktop/scripts/setup-*-cli.ps1' 'devices/desktop/scripts/setup-*-agent.ps1'); do
