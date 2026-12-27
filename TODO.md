@@ -16,7 +16,7 @@ silent_sdk 개선 작업 목록입니다. 끝나면 항목을 지웁니다.
 - [ ] 문서 리팩토링2: .agents/rules/*.md 와 docs/architecture/*.md의 역할이 겹치는 면이 있다. docs/와 .agents/ 부터 각 하위구조별 역할 재정의와 재배분해야한다. 배분 후 변경된 링크 반영도 필수다.
 - [x] 문서 리팩토링3: AGENTS.md 최상단에 정의(definition) 섹션 추가 (2026-12-27 `## 정의` 섹션으로 통합 정리)
 - [x] 문서 리팩토링4: TODO.md 문서 최신화. 일부 완료된것들이 비완료로 표시되고 있음 (2026-12-27 코드·문서 대조 반영)
-- [ ] 문서 리팩토링5: SKILLS 중 일부 내용이 지침이나 규칙에 가까운게 스킬화된게 있다. 특히 아주 처음부터 생겼던 스킬들(예를들면 `.agents\skills\git-commit-push\SKILL.md`). 이들에게서 절차는 남기고 지침이나 규칙은 옮긴다.
+- [x] 문서 리팩토링5: SKILLS 중 지침·규칙 성격 문장을 규칙 파일로 분리 (2026-12-27 `git-commit-push` → `.agents/rules/git-and-repo.md` 반영 완료)
 
 ### 수정방향
 ```markdown
