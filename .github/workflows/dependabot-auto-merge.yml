@@ -3,7 +3,11 @@ name: dependabot-auto-merge
 # Dependabot 패치·마이너 업데이트만 자동 승인하고 자동 머지를 켠다.
 # 메이저 업데이트는 사람이 검토한다.
 
-"on": pull_request_target
+"on": pull_request
+
+permissions:
+  contents: write
+  pull-requests: write
 
 jobs:
   dependabot:
