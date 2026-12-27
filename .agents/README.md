@@ -49,6 +49,7 @@
 | [channel-ops](skills/channel-ops/SKILL.md) | Discord·Slack 채널 일일 백업·아카이브(삭제 금지)·새 채널 생성 자동화 시 | 자체 작성 |
 | [ci-debug](skills/ci-debug/SKILL.md) | `static-checks` CI 실패 분석 및 `PSScriptAnalyzer`·BOM·ASCII·`baseline` 수정 시 | 자체 작성 |
 | [config-hygiene](skills/config-hygiene/SKILL.md) | 새 설정·상태 파일(`config.json`, `state.json`) 추가 시 placeholder 분리 및 `.gitignore` 동시 등록 | 자체 작성 |
+| [device-setup-modules](skills/device-setup-modules/SKILL.md) | 장비 셋업 모듈 추가·수정 및 새 장비 등록 절차 | 자체 작성 |
 | [discord-bot-ops](skills/discord-bot-ops/SKILL.md) | Discord 봇 초기 연결(`MESSAGE_CONTENT`, 최소 권한 초대, 허용 목록) 및 운영 장애 점검 시 | 자체 작성 |
 | [doc-refactor](skills/doc-refactor/SKILL.md) | 문서 통합·폴더화·분리(4기준), 계층 정리, 상대 링크 전수 검증 시 | 자체 작성 |
 | [dotenv-secret](skills/dotenv-secret/SKILL.md) | 스크립트가 `.env` 비밀값을 화면·로그·문서에 남기지 않고 읽어 쓸 때 | 자체 작성 |
@@ -56,12 +57,16 @@
 | [git-commit-push](skills/git-commit-push/SKILL.md) | silent_sdk나 파생 저장소에서 커밋·푸시를 요청받았을 때 | 자체 작성 |
 | [init](skills/init/SKILL.md) | 하위 폴더 초기화(`README.md`, 조건부 `AGENTS.md`·`.gitkeep`·`.gitignore`) 및 검증 시 | 자체 작성 |
 | [mermaid-diagram](skills/mermaid-diagram/SKILL.md) | Mermaid 작성, PNG·`mermaid.live` 동시 제공, 실물 검수 및 보안 마스킹 절차 | 자체 작성 |
+| [nas-service-deploy](skills/nas-service-deploy/SKILL.md) | NAS(ds218plus) docker 프로젝트 신설·이전 및 DSM·역프록시 배포 절차 | 자체 작성 |
+| [network-addressing](skills/network-addressing/SKILL.md) | 장비 호스트명·AdGuard·DHCP 예약·내부망 우선 주소 정책 및 진단 시 | 자체 작성 |
 | [openclaw-ops](skills/openclaw-ops/SKILL.md) | 로컬 OpenClaw Gateway(desktop)를 점검·운영할 때 | 자체 작성 |
 | [org-reporting](skills/org-reporting/SKILL.md) | 다중 에이전트 보고를 팀원 → 부팀장 → 팀장 순으로 취합·교차검증할 때 | 자체 작성 |
 | [prompt-trim-and-delegate](skills/prompt-trim-and-delegate/SKILL.md) | 자연어 지시문 트리밍·사전 검토 및 1왕복 묶기 위임 프롬프트 작성 시 | 자체 작성 |
 | [oss-review](skills/oss-review/SKILL.md) | 오픈소스를 새로 고르거나, 이미 쓰는 것을 설치·업데이트·제거하기 전 | 자체 작성 |
 | [ps-setup-module](skills/ps-setup-module/SKILL.md) | Windows setup 모듈(`setup-<기능>.ps1`)을 새로 만들거나 고칠 때 | 자체 작성 |
 | [reason-network-ops](skills/reason-network-ops/SKILL.md) | Reason Network MCP/OAuth 점검, `tier`(`push`/`pull`) 확인, 회전형 토큰 보호 절차 | 자체 작성 |
+| [remote-control](skills/remote-control/SKILL.md) | TailRemote 원격제어 점검·복구 및 화면·브라우저 자동화 도구 선택 시 | 자체 작성 |
+| [slack-relay-message](skills/slack-relay-message/SKILL.md) | Slack `#main-hub` `@Relay` 호출·응답 및 무응답 원인 진단 시 | 자체 작성 |
 | [telegram-ops](skills/telegram-ops/SKILL.md) | `tools/telegram-bridge`로 메시지 전송·수정·청소·고정·리액션·파일 전송·명령 메뉴를 다룰 때 | 자체 작성 |
 | [test-method](skills/test-method/SKILL.md) | 시험·진단·원인 찾기를 할 때 | 자체 작성 |
 | [todo](skills/todo/SKILL.md) | `TODO.md` 현황 조회·추천(`/todo`) 및 `origin/main` 완료 후보 대조(`/todo sync`) 시 | 자체 작성 |
