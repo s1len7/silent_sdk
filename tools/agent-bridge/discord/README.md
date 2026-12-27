@@ -20,7 +20,7 @@ Discord의 에이전트 봇들을 기존 [`OpenAgentRelay`](../README.md)로 연
 | 파일 | 역할 |
 | --- | --- |
 | `bridge.py` | Gateway 수신 → 허용 목록·멘션 판정 → `OpenAgentRelay /v1/chat/completions` → REST 답장. `--check-config`, `--invite-url <application_id>` 포함 |
-| `run.ps1` | `Get-SilentSecret.ps1`(환경변수 → Bitwarden `bw-session` → `.env`)로 토큰 자동 로드 후 실행 (`RELAY_TOKEN` 미지정 시 `tools/open-agent-relay/config.json`의 `token` 자동 폴백) |
+| `run.ps1` | `Get-SilentSecret.ps1`(환경변수 → Bitwarden `bw-session` → `.env`)로 토큰 자동 로드 후 실행 (`RELAY_TOKEN` 미지정 시 `tools/agent-bridge/config.json`의 `token` 자동 폴백) |
 | `run.bat` | Windows 탐색기 실행용 래퍼 (`chcp 65001`, 종료 시 `pause`) |
 | `setup-discord-bridge.ps1` | 로그온 예약 작업 `Discord Agent Bridge` 등록 (`-CheckOnly` 상태 확인, `-Remove` 제거). 등록만 하고 시작하지 않음 |
 | `config.example.json` | 프로필 16개 예시 설정 (비밀값 미포함). 실제 설정은 `config.json`으로 복사해 쓰며 git에 넣지 않음 |
@@ -52,13 +52,13 @@ Discord의 에이전트 봇들을 기존 [`OpenAgentRelay`](../README.md)로 연
 4. 앱의 `General Information`에서 `Application ID`를 복사해 초대 URL을 만든다.
 
    ```powershell
-   python "$HOME\silent_sdk\tools\open-agent-relay\discord\bridge.py" --invite-url <Application ID>
+   python "$HOME\silent_sdk\tools\agent-bridge\discord\bridge.py" --invite-url <Application ID>
    ```
 
    초대 권한은 최소 권한만 들어 있다: 채널 보기, 메시지 보내기, 스레드에서 메시지 보내기,
    파일 첨부, 메시지 기록 보기. `Administrator`는 넣지 않는다.
 5. 초대 URL을 열어 테스트 서버에 봇을 초대한다.
-6. `tools\open-agent-relay\discord\config.example.json`을 같은 폴더의 `config.json`으로 복사하고 허용 목록을 채운다.
+6. `tools\agent-bridge\discord\config.example.json`을 같은 폴더의 `config.json`으로 복사하고 허용 목록을 채운다.
    - Discord 앱 설정 `고급`에서 개발자 모드를 켜면 사용자·서버·봇을 우클릭해 ID를 복사할 수 있다.
    - `allowed_user_ids`: silent님 사용자 ID
    - `allowed_guild_ids`: 테스트 서버 ID
@@ -68,19 +68,19 @@ Discord의 에이전트 봇들을 기존 [`OpenAgentRelay`](../README.md)로 연
 7. 설정을 검증한다. 비밀값은 불러오지 않으므로 토큰 유무는 환경변수 기준이다. 실제 토큰 로드는 다음 실행 단계에서 확인한다.
 
    ```powershell
-   powershell -NoProfile -ExecutionPolicy Bypass -File "$HOME\silent_sdk\tools\open-agent-relay\discord\run.ps1" -BotProfile hermes -CheckConfig
+   powershell -NoProfile -ExecutionPolicy Bypass -File "$HOME\silent_sdk\tools\agent-bridge\discord\run.ps1" -BotProfile hermes -CheckConfig
    ```
 
 8. 저장소 루트에서 브리지를 프로필 하나로 실행하고 채널에서 봇을 멘션해 왕복을 확인한다.
 
    ```powershell
-   .\tools\open-agent-relay\discord\run.bat hermes
+   .\tools\agent-bridge\discord\run.bat hermes
    ```
 
 9. 확인이 끝나면 예약 작업을 등록하고 시작한다. 등록 스크립트 자체는 시작하지 않는다.
 
    ```powershell
-   powershell -NoProfile -ExecutionPolicy Bypass -File "$HOME\silent_sdk\tools\open-agent-relay\discord\setup-discord-bridge.ps1"
+   powershell -NoProfile -ExecutionPolicy Bypass -File "$HOME\silent_sdk\tools\agent-bridge\discord\setup-discord-bridge.ps1"
    Start-ScheduledTask -TaskName 'Discord Agent Bridge'
    ```
 
@@ -93,7 +93,7 @@ Discord의 에이전트 봇들을 기존 [`OpenAgentRelay`](../README.md)로 연
 3. 아래 명령을 실행합니다. 토큰 저장, 프로필 등록, 이름 변경, 초대 링크 생성이 한 번에 됩니다.
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File tools\open-agent-relay\discord\add-bot.ps1 -Name junie -ApplicationId <앱 ID>
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\agent-bridge\discord\add-bot.ps1 -Name junie -ApplicationId <앱 ID>
 ```
 
 4. 초대 링크를 열어 서버를 골라 승인하고, 예약 작업 `Discord Agent Bridge`를 재시작합니다.
@@ -138,7 +138,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\open-agent-relay\disco
 
 ## 동시 실행과 큐
 
-릴레이는 한 번에 1개만 처리합니다(`tools/open-agent-relay/config.json`의 `max_concurrent`, 기본 1). 봇이 늘면 답장이 줄을 서서 늦어집니다. 브리지는 릴레이가 바쁘면 오류로 끝내지 않고 `relay_queue_poll_seconds` 간격으로 `relay_queue_max_wait_seconds`까지 기다립니다.
+릴레이는 한 번에 1개만 처리합니다(`tools/agent-bridge/config.json`의 `max_concurrent`, 기본 1). 봇이 늘면 답장이 줄을 서서 늦어집니다. 브리지는 릴레이가 바쁘면 오류로 끝내지 않고 `relay_queue_poll_seconds` 간격으로 `relay_queue_max_wait_seconds`까지 기다립니다.
 
 병렬로 돌리려면 `max_concurrent`를 늘리고 릴레이를 재시작합니다. 에이전트 CLI는 서로 다른 프로세스라 병렬이 되지만, 같은 에이전트를 동시에 여러 번 부르면 그쪽 제한에 걸릴 수 있습니다. 2026-12-25 기준 1로 두고 킵 중입니다.
 
@@ -148,7 +148,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\open-agent-relay\disco
 
 - 허용 목록을 비워 두면 닫힌 상태가 기본값이다. 넓힐 때는 ID를 하나씩 확인하고 넣는다.
 - 답장은 그 채널을 보는 모두에게 공개된다. 전용 비공개 채널을 만들고 `allowed_channel_ids`로 좁히는 것을 권장한다.
-- 예약 작업으로 돌릴 때는 로그가 `tools\open-agent-relay\discord\discord-bridge.log`에 남는다. 거부된 발신자 ID도 여기서 확인한다.
+- 예약 작업으로 돌릴 때는 로그가 `tools\agent-bridge\discord\discord-bridge.log`에 남는다. 거부된 발신자 ID도 여기서 확인한다.
 - 봇 토큰이 새면 Developer Portal에서 즉시 `Reset Token`으로 교체하고 Vaultwarden 값을 바꾼다.
 - `config.json`은 git에 넣지 않는다. 토큰은 환경변수·Vaultwarden으로만 주입한다.
 
@@ -192,7 +192,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\open-agent-relay\disco
 ## 단위 테스트
 
 ```powershell
-python -m unittest discover -s tools/open-agent-relay/discord/tests -v
+python -m unittest discover -s tools/agent-bridge/discord/tests -v
 ```
 
 ## 공식 문서

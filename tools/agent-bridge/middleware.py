@@ -27,7 +27,7 @@ from pathlib import Path
 
 import silent_log
 
-silent_log.configure(module="open-agent-relay")
+silent_log.configure(module="agent-bridge")
 
 
 MAX_REQUEST_BYTES = 1_048_576
@@ -976,7 +976,7 @@ class KiloAdapter(FallbackTracker):
         denied = ("edit", "bash", "webfetch", "websearch", "task", "question",
                   "doom_loop", "external_directory")
         session = self._serve_request(entry, "POST", "/session", {
-            "title": "open-agent-relay",
+            "title": "agent-bridge",
             "permission": [
                 {"permission": name, "pattern": "*", "action": "deny"}
                 for name in denied

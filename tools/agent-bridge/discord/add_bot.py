@@ -11,7 +11,7 @@ import urllib.request
 BASE = pathlib.Path(__file__).resolve().parent
 PERMISSIONS = 274878008320
 
-# 공통 로그 라이브러리(tools/open-agent-relay/silent_log.py)를 같은 도구 안에서 불러온다
+# 공통 로그 라이브러리(tools/agent-bridge/silent_log.py)를 같은 도구 안에서 불러온다
 sys.path.insert(0, str(BASE.parent))
 import silent_log  # noqa: E402
 

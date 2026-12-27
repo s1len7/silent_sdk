@@ -41,7 +41,7 @@ $relayToken = Get-SilentSecret -Name 'OPEN_AGENT_RELAY_TOKEN' -EnvPath $envFile
 $relayUrl = Get-SilentSecret -Name 'OPEN_AGENT_RELAY_URL' -EnvPath $envFile
 if (-not $relayToken -or -not $relayUrl) {
     # Fall back to the relay server's own config (token lives there; not printed).
-    $relayCfgPath = Join-Path $repoRoot 'tools\open-agent-relay\config.json'
+    $relayCfgPath = Join-Path $repoRoot 'tools\agent-bridge\config.json'
     if (Test-Path -LiteralPath $relayCfgPath) {
         $relayCfg = Get-Content -LiteralPath $relayCfgPath -Raw | ConvertFrom-Json
         if (-not $relayToken) { $relayToken = $relayCfg.token }
@@ -49,7 +49,7 @@ if (-not $relayToken -or -not $relayUrl) {
     }
 }
 if (-not $relayToken) {
-    Write-LogConsole 'slack' 'ERROR OPEN_AGENT_RELAY_TOKEN/URL missing (env, Bitwarden, silent_sdk .env, or open-agent-relay config.json)'
+    Write-LogConsole 'slack' 'ERROR OPEN_AGENT_RELAY_TOKEN/URL missing (env, Bitwarden, silent_sdk .env, or agent-bridge config.json)'
     exit 1
 }
 

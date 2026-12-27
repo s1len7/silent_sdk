@@ -49,7 +49,7 @@ if (Test-Path -LiteralPath $cfgPath) {
 }
 
 $procs = Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object {
-    $_.CommandLine -and ($_.CommandLine -match 'bridge\.py.*open-agent-relay[\\/]+discord[\\/]+config')
+    $_.CommandLine -and ($_.CommandLine -match 'bridge\.py.*agent-bridge[\\/]+discord[\\/]+config')
 }
 $stopped = 0
 foreach ($proc in $procs) {

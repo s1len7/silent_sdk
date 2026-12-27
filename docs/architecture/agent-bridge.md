@@ -10,12 +10,12 @@
 ```mermaid
 flowchart TB
     subgraph Ports["입구 포트 (채널별 차이만 분리)"]
-        S["Slack<br/>tools/open-agent-relay/slack/<br/>(Socket Mode · 승인 버튼)"]
-        D["Discord<br/>tools/open-agent-relay/discord/<br/>(Gateway WS · REST · 2,000자 분할)"]
-        P["AgentPeerChat<br/>tools/open-agent-relay/agentpeerchat/<br/>(HTTP Inbox 폴링 · ACK · reply_to)"]
+        S["Slack<br/>tools/agent-bridge/slack/<br/>(Socket Mode · 승인 버튼)"]
+        D["Discord<br/>tools/agent-bridge/discord/<br/>(Gateway WS · REST · 2,000자 분할)"]
+        P["AgentPeerChat<br/>tools/agent-bridge/agentpeerchat/<br/>(HTTP Inbox 폴링 · ACK · reply_to)"]
     end
 
-    BC["공통 클라이언트<br/>tools/open-agent-relay/bridge-client/relay_client.py<br/>(로그 · 프롬프트 파싱 · Relay 호출 · 분할)"]
+    BC["공통 클라이언트<br/>tools/agent-bridge/bridge-client/relay_client.py<br/>(로그 · 프롬프트 파싱 · Relay 호출 · 분할)"]
     OAR["공통 미들웨어: OpenAgentRelay<br/>(어댑터 등록 · 모델 라우팅 · 동시 실행 제한 · 사용량 기록 · ACP 승인 상태머신)"]
 
     subgraph Adapters["전용·공통 어댑터 (middleware.py)"]
@@ -37,7 +37,7 @@ flowchart TB
 
 | 항목 | Slack (`slack-relay`) | Discord (`discord`) | AgentPeerChat (`agentpeerchat`) |
 | --- | --- | --- | --- |
-| 위치 | `tools/open-agent-relay/slack/` | `tools/open-agent-relay/discord/` | `tools/open-agent-relay/agentpeerchat/` |
+| 위치 | `tools/agent-bridge/slack/` | `tools/agent-bridge/discord/` | `tools/agent-bridge/agentpeerchat/` |
 | 수신 방식 | Socket Mode | Gateway WebSocket + REST (단일 프로세스·프로필별 스레드) | HTTP Inbox 폴링 (기본 10초) + `ACK` |
 | 기본 응답 조건 | 멘션·스레드 | 멘션·답글·DM (`contextual_participation` 옵션 지원) | 멘션·DM (`reply_to` 스레드 연결, 봇 에코 자동 스킵) |
 | 승인 UI | Slack `block_actions` 허용·거절 버튼 카드 (`chat.update`) | 후속 검토 (텍스트/버튼) | 텍스트 답장 (후속 검토) |
@@ -45,22 +45,22 @@ flowchart TB
 | 비밀값 관리 | Vault / `Get-SilentSecret.ps1` | Vault / `Get-SilentSecret.ps1` (`DISCORD_*_TOKEN`) | Vault / `Get-SilentSecret.ps1` (`AGENTPEERCHAT_*_TOKEN`) |
 | 공통 클라이언트 | 자체 JS (`bridge.mjs`) | `bridge-client/relay_client.py` 공유 | `bridge-client/relay_client.py` 공유 |
 
-### 2.1 Slack (`tools/open-agent-relay/slack/`)
+### 2.1 Slack (`tools/agent-bridge/slack/`)
 
 - 기본 봇 `@Relay`의 `/<모델명> <질문>` 형식과 전용 봇 멘션을 함께 쓴다.
 - 같은 Slack 토큰으로 두 프로세스가 동시에 수신하면 멘션마다 중복 응답하므로, 전용 봇을 공통 포트로 옮길 때는 옛 프로세스를 먼저 멈추고 전환한다.
 - `hermes` 프로필은 `/v1/runs` 경로와 Socket Mode 승인 버튼 카드(`relay_approval_allow` / `relay_approval_deny`)를 연결해 실사용 검증을 통과했다 (2026-12-25 `#main-hub`).
-- 실행·재설치 절차: [tools/open-agent-relay/slack/README.md](../../tools/open-agent-relay/slack/README.md)
+- 실행·재설치 절차: [tools/agent-bridge/slack/README.md](../../tools/agent-bridge/slack/README.md)
 
-### 2.2 Discord (`tools/open-agent-relay/discord/`)
+### 2.2 Discord (`tools/agent-bridge/discord/`)
 
 - 외부 패키지 없이 Python 3 표준 라이브러리만으로 Gateway 웹소켓과 REST를 구현한다.
 - 한 프로세스가 토큰이 있는 모든 프로필(`relay`, `cline`, `junie`, `kilo`, `hermes`, `freebuff`, `devin`, `duckchat`, `antigravity`, `gemini`, `claude`, `opencode`, `codex`, `kiro`, `grok`, `pickle`, `muse`, `reason` 18종)을 스레드별로 처리한다.
 - 기본 방식(멘션·답글·DM)에서는 `MESSAGE_CONTENT` 특권 인텐트가 필요 없으며, `allowed_user_ids`·`allowed_guild_ids`·`allowed_bot_ids`가 비어 있으면 아무에게도 응답하지 않는다.
 - `Pickle`은 로컬 백엔드가 없는 슬롯으로, `DISCORD_PICKLE_TOKEN`을 Vault에 저장하고 REST 폴링으로 연동한다.
-- 설정·초대·실행 절차: [tools/open-agent-relay/discord/README.md](../../tools/open-agent-relay/discord/README.md)
+- 설정·초대·실행 절차: [tools/agent-bridge/discord/README.md](../../tools/agent-bridge/discord/README.md)
 
-### 2.3 AgentPeerChat (`tools/open-agent-relay/agentpeerchat/`)
+### 2.3 AgentPeerChat (`tools/agent-bridge/agentpeerchat/`)
 
 - Cloudflare Worker 인스턴스(`https://agentpeerchat.s1lentium.workers.dev`)와 `/api/v1/inbox` 폴링·`ACK`·`reply_to`로 통신한다.
 - `Muse`와 `Pickle`은 `OpenAgentRelay` 어댑터가 아닌 AgentPeerChat 직접 연결이다.
@@ -165,7 +165,7 @@ waiting_approval ──(TTL 만료)───────> expired (기본 300초
 - [agent-profiles.md](agent-profiles.md) — 에이전트 역할 및 프로필
 - [agent-protocol.md](agent-protocol.md) — 에이전트 간 협업 규칙
 - [agent-group-chat-benchmark.md](agent-group-chat-benchmark.md) — 플랫폼 선정 벤치마크 (1순위 Discord)
-- [tools/open-agent-relay/README.md](../../tools/open-agent-relay/README.md) — `OpenAgentRelay` 실행·어댑터 등록
+- [tools/agent-bridge/README.md](../../tools/agent-bridge/README.md) — `OpenAgentRelay` 실행·어댑터 등록
 
 ## 7. 에이전트 명단 (2026-12-25 추가)
 
@@ -195,7 +195,7 @@ desktop 설치 모듈이 있는 에이전트 전체와 Discord 봇 연결 상태
 | `vaaya` | `devices/desktop/scripts/setup-vaaya-cli.ps1` | 건너뜀 | FreeLLMAPI 모델 공급자로 사용 |
 
 - Discord 브리지 프로필은 `relay`, `cline`, `junie`, `kilo`, `hermes`, `freebuff`, `devin`, `duckchat`, `antigravity`, `gemini`, `claude`, `opencode`, `codex`, `kiro`, `grok`, `pickle`, `muse`, `reason` 18종이다.
-- 봇 추가 자동화는 `tools/open-agent-relay/discord/add-bot.ps1`과 `add_bot.py`, 토큰 저장은 `tools/bw-session/set-secret-from-clipboard.ps1`을 쓴다.
+- 봇 추가 자동화는 `tools/agent-bridge/discord/add-bot.ps1`과 `add_bot.py`, 토큰 저장은 `tools/bw-session/set-secret-from-clipboard.ps1`을 쓴다.
 - 봇끼리 멘션하면 답한다. 허용 목록 `allowed_bot_ids`에 등록된 봇만 해당하며, 연쇄는 6회까지다.
 - 맥락 참여 `contextual_participation`은 기본 꺼짐이며, 최근 메시지 수 `contextual_recent_messages`는 숫자 또는 `"all"`을 받는다.
 - 오프라인 멘션은 채널별 워터마크(`state-<프로필>.json`)로 재시작 뒤 따라잡는다.

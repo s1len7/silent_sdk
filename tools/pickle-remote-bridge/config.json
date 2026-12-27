@@ -61,7 +61,7 @@
         "http://localhost:14674/health"
       ]
     },
-    "test-open-agent-relay": {
+    "test-agent-bridge": {
       "description": "OpenAgentRelay 단위 테스트 실행 (읽기 전용)",
       "cmd": [
         "python",
@@ -69,7 +69,7 @@
         "unittest",
         "discover",
         "-s",
-        "tools/open-agent-relay/tests"
+        "tools/agent-bridge/tests"
       ],
       "cwd": "../.."
     },
@@ -81,7 +81,7 @@
         "unittest",
         "discover",
         "-s",
-        "tools/open-agent-relay/discord/tests"
+        "tools/agent-bridge/discord/tests"
       ],
       "cwd": "../.."
     },
@@ -93,7 +93,7 @@
         "-ExecutionPolicy",
         "Bypass",
         "-File",
-        "tools/open-agent-relay/discord/restart-with-poll.ps1"
+        "tools/agent-bridge/discord/restart-with-poll.ps1"
       ],
       "cwd": "../.."
     },

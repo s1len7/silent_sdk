@@ -605,14 +605,14 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
 | Hermes Agent | `%LOCALAPPDATA%\hermes\SOUL.md` (`HERMES_HOME`이 있으면 그 폴더) | 경로를 읽고 따르라는 문장 (매 실행 시 `SOUL.md`를 읽음) |
 | Kiro CLI | `~\.kiro\steering\AGENTS.md` | 경로를 읽고 따르라는 문장 (전역 steering으로 항상 포함됨) |
 | Devin CLI | `%APPDATA%\devin\AGENTS.md` | 경로를 읽고 따르라는 문장 (전역 규칙으로 자동으로 읽음) |
-| Junie CLI | (별도 전역 `AGENTS.md` 연결 없음 — `.junie/` 및 `OpenAgentRelay` 연동) | `tools/open-agent-relay/` `junie` 어댑터 경유 |
-| Freebuff | (별도 전역 `AGENTS.md` 연결 없음 — `Freebuff-OWUI` PTY 브리지) | `tools/open-agent-relay/` `freebuff` 어댑터 경유 |
-| Grok Build | (별도 전역 `AGENTS.md` 연결 없음 — `OpenAgentRelay` `cli` 어댑터) | `tools/open-agent-relay/` 경유 |
-| DuckChat (`duck.ai`) | (로컬 CLI 래퍼 — 별도 전역 규칙 없음) | `OpenAgentRelay` `cli` 어댑터 경유 (`open-agent-relay/slack` / `open-agent-relay/agentpeerchat`) |
+| Junie CLI | (별도 전역 `AGENTS.md` 연결 없음 — `.junie/` 및 `OpenAgentRelay` 연동) | `tools/agent-bridge/` `junie` 어댑터 경유 |
+| Freebuff | (별도 전역 `AGENTS.md` 연결 없음 — `Freebuff-OWUI` PTY 브리지) | `tools/agent-bridge/` `freebuff` 어댑터 경유 |
+| Grok Build | (별도 전역 `AGENTS.md` 연결 없음 — `OpenAgentRelay` `cli` 어댑터) | `tools/agent-bridge/` 경유 |
+| DuckChat (`duck.ai`) | (로컬 CLI 래퍼 — 별도 전역 규칙 없음) | `OpenAgentRelay` `cli` 어댑터 경유 (`agent-bridge/slack` / `agent-bridge/agentpeerchat`) |
 
 - 전체 에이전트 통합표(무료 한도·리셋 시각·예약작업·데이터 학습·`as-is` 우선순위): [../../docs/architecture/agent-free-quota-resets.md](../../docs/architecture/agent-free-quota-resets.md)
 - 공용 자동 작업 재개(Auto-Resume) 알고리즘: [../../docs/architecture/agent-auto-resume.md](../../docs/architecture/agent-auto-resume.md)
-- 통합 중계기(`OpenAgentRelay`) 어댑터 구조: [../../tools/open-agent-relay/README.md](../../tools/open-agent-relay/README.md)
+- 통합 중계기(`OpenAgentRelay`) 어댑터 구조: [../../tools/agent-bridge/README.md](../../tools/agent-bridge/README.md)
 
 - 지침서와 `opencode.json`의 기존 내용은 그대로 둠
 - 스킬: 원본은 이 PC의 저장소 `.agents/skills` (git에 올리지 않음, OpenCode·Kilo·Codex·Gemini CLI가 저장소에서 바로 읽음). Claude Code용 `.claude/skills`는 이 폴더를 가리키는 링크(junction)로 만듦 (실제 폴더가 있으면 경고만 하고 그대로 둠). 이 폴더가 없으면 링크와 스킬 복사는 건너뜀. 저장소 밖에서 일하는 OpenClaw에는 공용 스킬(`oss-review`, `openclaw-ops`, `free-model-check`)을 `~\.openclaw\skills`로 복사 (공용 스킬 목록은 `lib-agent-rules.ps1`의 `$script:AgentRulesSharedSkills`)
@@ -873,7 +873,7 @@ irm https://reasonmachines.com/network/install.ps1 | iex
 - Setup: [scripts/setup-discord.ps1](scripts/setup-discord.ps1) (desktop 전용. [Discord](https://discord.com) 앱을 공식 배포 경로(`discord.com`)의 설치 파일로 사용자 단위 설치하고 코드 서명을 확인함. 계정 가입·로그인은 사용자가 함)
   - 다시 실행 시: `%LOCALAPPDATA%\Discord` 아래 `Discord.exe`가 있고 자동 실행 항목이 없으면 건너뜀. 자동 실행(HKCU Run `Discord`) 항목이 있으면 제거함
   - 상태만 확인: `setup-discord.ps1 -CheckOnly`는 설치·변경 없이 설치와 자동 실행 상태만 보고함
-- 에이전트 단체채팅 봇 브리지는 [`tools/open-agent-relay/discord/`](../../tools/open-agent-relay/discord/README.md)에 있음. 봇 생성·토큰·초대·허용 목록 설정 순서는 그 README를 봄
+- 에이전트 단체채팅 봇 브리지는 [`tools/agent-bridge/discord/`](../../tools/agent-bridge/discord/README.md)에 있음. 봇 생성·토큰·초대·허용 목록 설정 순서는 그 README를 봄
 - 업데이트: 앱은 자체 업데이트함
 
 
