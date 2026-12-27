@@ -119,7 +119,7 @@
 - **AI 모델·보안**: 무료+도구 호출 필수. 데이터 외부 이용 가능 무료 모델·Junie에는 공개 자료만 맡기고 학습 설정 OFF. 종료일 있는 에이전트부터 소모([프로파일](docs/architecture/agent-profiles.md)). `Muse`/`Pickle` 토큰 소모 인지 시 Slack 폴링 `pause`·재개 예약.
 - **위임·모니터링**: 완료 조건·타임아웃·heartbeat 신호(2분 간격)로 정체 시 중단/재배정. 텔레그램 알림 `[장비][주체] {내용}`. 역공학 전 동봉 문서 먼저 읽기.
 - **팩트체크·후속**: 판단 전 `origin/main`·현재 값·실제 주소 응답 직접 확인(캐시 불신). 이미지는 직접 열어 첨부·설명. 착수 보고 시 실행 증거 제시. 원인 보고 후 다음 계획·선택지 제시, 막히면 대안 시도. 비교 요청은 읽기 전용, 강한 지적 시 원인+방법+규칙 기록, 지시자 지시는 즉시 착수, 시스템 차단 사유 보고, 상대 위치별 주소 제공.
-- **언제 열 것**: 원격 장비 작업·AI 모델 선정 전에 [.agents/rules/device-and-setup.md](.agents/rules/device-and-setup.md), 창·포커스 없는 백그라운드 실행 전에 [windows-headless 스킬](.agents/skills/windows-headless/SKILL.md), 무료 모델 점검 시 [free-model-check 스킬](.agents/skills/free-model-check/SKILL.md), Discord 봇 운영·점검 시 [discord-bot-ops 스킬](.agents/skills/discord-bot-ops/SKILL.md), Home Assistant 작업 시 [home-assistant 스킬](.agents/skills/home-assistant/SKILL.md), OpenClaw 운영 시 [openclaw-ops 스킬](.agents/skills/openclaw-ops/SKILL.md), 원격제어(TailRemote) 연결·키 입력·잠금 화면 문제 시 [remote-control 스킬](.agents/skills/remote-control/SKILL.md)을 열 것.
+- **언제 열 것**: 원격 장비 작업·AI 모델 선정 전에 [.agents/rules/device-and-setup.md](.agents/rules/device-and-setup.md), 창·포커스 없는 백그라운드 실행 전에 [windows-headless 스킬](.agents/skills/windows-headless/SKILL.md), 무료 모델 점검 시 [free-model-check 스킬](.agents/skills/free-model-check/SKILL.md), Discord 봇 운영·점검 시 [discord-bot-ops 스킬](.agents/skills/discord-bot-ops/SKILL.md), Home Assistant 작업 시 [home-assistant 스킬](.agents/skills/home-assistant/SKILL.md), OpenClaw 운영 시 [openclaw-ops 스킬](.agents/skills/openclaw-ops/SKILL.md), 원격제어(TailRemote) 연결·키 입력·잠금 화면 문제 시 [remote-control 스킬](.agents/skills/remote-control/SKILL.md), NAS 서비스 신설·이전 시 [nas-service-deploy 스킬](.agents/skills/nas-service-deploy/SKILL.md), 장비 이름·주소 지정·주소 충돌 진단 시 [network-addressing 스킬](.agents/skills/network-addressing/SKILL.md)을 열 것.
 
 ## 6. `silent_sdk` 구조·셋업
 
@@ -132,4 +132,5 @@
 - AI 에이전트 설치 스크립트(`setup-*-cli.ps1`, `setup-*-agent.ps1`) 추가 시 `lib-agent-rules.ps1`(지침서·`skills`·`FolderLinks`) 또는 명시적 제외 사유를 함께 반영 (`.githooks/check-agent-registration.sh` 검사).
 - 모든 설치 스크립트(`setup-*.ps1`, `setup-*.sh`) 추가 시 텔레메트리·분석·데이터 제공/학습·광고 차단 OFF 설정을 기본 포함하고, 불가능하면 `# Telemetry: ...` / `# Ads: ...` 확인 사유를 명시 (`.githooks/check-telemetry-optout.sh` 검사).
 - 셋업은 기능별 모듈·멱등 `SKIP`·부분 실패 시 계속 진행·끝에 `OK`/`SKIP`/`FAIL` 요약. 플랫폼 `README`는 정해진 형식 준수.
-- **언제 열 것**: 장비 셋업·`README` 구조 변경 전에 [.agents/rules/device-and-setup.md](.agents/rules/device-and-setup.md), Windows `setup-*.ps1` 모듈 작성 전에 [ps-setup-module 스킬](.agents/skills/ps-setup-module/SKILL.md), 새 스킬 작성 시 [skill-creator 스킬](.agents/skills/skill-creator/SKILL.md)을 열 것.
+- **셋업 모듈 검증 범위**: 정상 설치 경로만이 아니라 건너뛰어야 할 조건이 실제로 걸리는지, 다른 배포 경로(스토어 등)로 이미 설치된 경우까지 확인할 것.
+- **언제 열 것**: 장비 셋업·`README` 구조 변경 전에 [.agents/rules/device-and-setup.md](.agents/rules/device-and-setup.md), Windows `setup-*.ps1` 모듈 작성 전에 [ps-setup-module 스킬](.agents/skills/ps-setup-module/SKILL.md), 장비·셋업 모듈 추가·수정 시 [device-setup-modules 스킬](.agents/skills/device-setup-modules/SKILL.md), 새 스킬 작성 시 [skill-creator 스킬](.agents/skills/skill-creator/SKILL.md)을 열 것.
