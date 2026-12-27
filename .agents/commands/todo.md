@@ -1,5 +1,5 @@
 ---
-description: TODO.md 미완료 현황·추천(/todo) 및 origin/main 근거 대조(/todo sync)
+description: TODO.md 미완료 현황·추천(/todo), origin/main 근거 대조(/todo sync), 완료 항목 Completed 이동
 ---
 
 # `/todo`
