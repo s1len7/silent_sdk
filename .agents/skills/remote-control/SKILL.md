@@ -1,0 +1,68 @@
+---
+name: remote-control
+description: TailRemote 원격제어를 점검·복구할 때 사용. 연결은 되는데 키 입력이 안 될 때, 잠금 화면·UAC에서 입력이 막힐 때, Remote Unlock 보조 서비스를 켤 때, 호스트가 Ready가 아닐 때, 방화벽 범위를 확인할 때.
+---
+
+# 원격제어 (TailRemote, silent 환경)
+
+원격제어 호스트는 TailRemote다. desktop과 samsung-550xda가 `devices/generic-windows/scripts/setup-tailremote.ps1` 공통 모듈로 설치하고, Tailscale Serve HTTPS 7443과 내부망 Direct Network 7444를 모두 쓴다. 이 스킬은 진단 순서와 복구 절차만 쌓는다. 설치 자체는 모듈이 정본이다.
+
+## 안전 경계
+
+- Direct Network 공유 URL의 접속 코드와 `C:\ProgramData\TailRemote\settings.json`의 토큰을 로그·보고·채팅에 찍지 않는다. 상태 출력에 섞여 나오면 가리고 인용한다.
+- 잠금 화면 PIN·비밀번호는 에이전트가 입력하지 않고, 사용자에게 알려 달라고 묻지도 않는다. 입력이 되는지 확인은 사용자가 직접 한다.
+- 서비스 설치, 호스트 재시작, 방화벽 변경은 상태 변경이다. 계획과 영향을 먼저 보고하고 승인받은 뒤 실행한다.
+- 사용자가 장비를 쓰는 중이면 화면·창·키보드 포커스를 뺏지 않는다. 호스트 재시작은 연결 중인 세션을 끊으므로 먼저 알린다.
+
+## 진단 순서
+
+증상을 듣고 바로 고치지 말고 아래 순서로 원인을 좁힌다. SSH로 닿으면 SSH에서 확인하는 쪽이 빠르다.
+
+1. 호스트 상태: `tailremote status` (`C:\Program Files\TailRemote\tailremote.com status`)
+   - `Status: Ready`인지, `Sessions:`에 지금 연결이 있는지, `service=installed`인지 본다.
+   - `service=none`이면 Remote Unlock 보조 서비스가 없는 상태다.
+2. 잠금 화면 여부: `Get-Process LogonUI`의 `SessionId`가 콘솔 세션(`quser`의 ID)과 같으면 잠금 화면으로 본다. 로그인·사용자 전환 중에도 뜰 수 있어 단정하지 말고, 뷰어에 잠금 화면이 보이는지 사용자에게 확인한다.
+3. 서비스 상태: `Get-Service TailRemote`의 `Status`와 `StartType` (정상: `Running`, `Automatic`).
+4. 호스트 프로세스 세션: `Get-Process TailRemote`의 `SessionId`가 0이면 화면 캡처가 안 되는 인스턴스다. 로그인 세션(보통 1)에서 떠야 한다.
+5. 방화벽 범위: `TailRemote (TCP)`·`TailRemote (UDP)` 규칙의 원격 주소가 `LocalSubnet`과 tailnet 범위인지 본다. `Any`면 설치 프로그램이 되돌린 것이다.
+
+## 증상별 대응
+
+| 증상 | 원인 | 조치 |
+|---|---|---|
+| 화면은 오는데 키 입력만 안 됨 | 먼저 분기한다: 마우스는 되는지, 잠금 화면이 보이는지, 어느 뷰어(폰 화면 키보드·브라우저)인지. 잠금 화면이 보이고 `service=none`이면 Remote Unlock 서비스 없음이 원인이다. 영상은 오지만 잠금 화면·UAC 입력은 보조 서비스가 있어야 들어간다. 잠금 화면이 아니면 뷰어 포커스·IME·관리자 권한 앱(UIPI) 문제일 수 있다 | 잠금 화면 + `service=none`이면 Remote Unlock 켜기 (아래 절차). 아니면 뷰어 재접속, 입력 칸 클릭, IME 상태 확인 순으로 좁힌다 |
+| 연결 자체가 안 됨 | 경로를 먼저 나눈다: Tailscale 7443인지 Direct 7444인지, 피어가 온라인인지(`tailremote status`의 `Peers:`), 호스트가 `Ready`인지 | 피어 오프라인이면 장비 전원·Tailscale부터, 호스트가 `Ready`가 아니면 호스트 복구 (아래 절차) |
+| 서비스는 있는데 멈춰 있음 | `service=installed`인데 `Get-Service TailRemote`가 `Stopped`. 서비스를 멈추면 호스트도 같이 내려가 `Status: Not running`이 된다(2026-12-27 확인) | 승인 후 `Set-Service TailRemote -StartupType Automatic`, `Start-Service TailRemote`로 복구하고 `Ready` 재확인. 모듈 재실행도 같은 복구를 한다 |
+| 주소는 열리는데 화면이 안 옴 | 호스트가 세션 0에서 실행 중이라 캡처 불가 | 호스트 복구 |
+| 잘 되다가 갑자기 입력만 멈춤 | 뷰어 쪽 데이터 채널 문제일 수 있음 | 뷰어 새로고침·재접속 먼저. 그래도 안 되면 위 진단 순서 |
+| 방화벽이 전체 허용(`Any`) | 설치 프로그램 재실행이 규칙을 되돌림 | 모듈 재실행 또는 규칙 원격 주소를 `LocalSubnet`, `100.64.0.0/10` <!-- secret-ok: tailnet CGNAT range, not a device address -->, `fd7a:115c:a1e0::/48`로 다시 좁힘 |
+
+## Remote Unlock 켜기
+
+검증된 방법(2026-12-27, samsung-550xda)은 설치 프로그램 재실행이다.
+
+1. 접속 코드가 바뀌지 않았는지 대조할 수 있게, 실행 전에 `settings.json`의 토큰 해시만 기록한다. 값 자체를 출력하거나 백업본을 남기지 않는다. 백업이 필요하면 같은 폴더에 두고 작업 후 지운다.
+2. 공식 설치 파일을 SHA-256과 코드 서명 확인 후 관리자 권한으로 실행한다. 인자는 `/VERYSILENT /SUPPRESSMSGBOXES /NORESTART --remote-unlock`이다.
+   - `TailRemote.exe --install-service`를 SSH 세션 0에서 직접 실행하면 멈추고 보이지 않는 패널만 떴다(2026-12-27 확인). 이 경로는 쓰지 않는다.
+   - 모듈(`setup-tailremote.ps1`)을 다시 실행하면 이 과정을 포함해 방화벽 재축소까지 한 번에 된다. 단, 모듈에 `--remote-unlock` 처리가 들어간 버전인지 먼저 확인한다. 구버전 모듈은 SKIP으로 끝나 아무것도 안 한다.
+   - 설치 프로그램은 최신 릴리스라 재실행이 버전 업그레이드를 겸할 수 있다. 호스트를 띄운 채 설치 프로그램이 안 끝날 수 있으니, 완료 판정은 서비스 등록과 `tailremote status`의 `Ready`로 하고 대기 상한을 둔다.
+3. 설치 프로그램이 방화벽 규칙을 전체 허용으로 되돌리므로, 끝나면 규칙 범위를 다시 좁힌다.
+4. 호스트가 세션 0에서 떴으면 로그인 세션에서 다시 띄운다(호스트 복구).
+5. 검증: `Get-Service TailRemote`가 `Running`/`Automatic`, `tailremote status`가 `service=installed`와 `Status: Ready`, Direct Network 토큰 해시가 실행 전과 같은지 확인한다. 잠금 화면 PIN 입력은 사용자가 재접속해 직접 확인한다.
+6. 되돌리기: 서비스를 끄려면 승인 후 `Stop-Service TailRemote`, `Set-Service TailRemote -StartupType Disabled`로 멈춘다. 완전 제거는 TailRemote 창에서 Remote Unlock을 끄는 쪽이 정식 경로다.
+
+## 호스트 복구
+
+호스트 프로세스를 끝내고 로그인 세션에서 다시 띄운다. SSH 세션에서 직접 띄우면 세션 0이라 캡처가 안 된다.
+
+승인받은 뒤 실행한다. 연결 중인 세션은 끊긴다.
+
+1. 로그인 세션의 트레이 호스트만 끝낸다. Remote Unlock 서비스도 같은 `TailRemote.exe`로 세션 0에서 돌므로, 이름으로 일괄 종료하면 서비스까지 죽는다. 서비스 PID(`Get-CimInstance Win32_Service -Filter "Name='TailRemote'"`의 `ProcessId`)를 제외하고 종료한다.
+2. 예약 작업으로 로그인 세션에서 실행한다: 작업 동작은 `TailRemote.exe --tray`, 주체는 로그인 사용자, `LogonType Interactive`, `RunLevel Limited`. 모듈의 같은 패턴(작업 이름 `silent_sdk-tailremote-launch`, 5분 뒤 1회 트리거)을 재사용하고, 호스트가 뜬 것을 확인한 뒤 작업을 지운다. 바로 지우면 실행이 취소될 수 있다.
+3. `tailremote status`가 `Ready`이고 디스플레이가 잡히는지, 서비스가 여전히 `Running`인지 확인한다.
+
+## 보고
+
+- 확인한 값(상태, 세션, 서비스, 잠금 여부)과 조치, 검증 결과를 구분해 보고한다.
+- 접속 코드가 든 주소는 보고에 넣지 않는다. Tailscale 주소(7443)는 내부 보고에만 넣고, 외부 이슈·공개 저장소에는 가린다.
+- 사용자가 직접 확인할 것(PIN 입력 등)은 미확인으로 남기고 확인을 요청한다.
