@@ -36,11 +36,15 @@ sequenceDiagram
     B-->>Me: 계산 완료 (1초 뒤)
 ```
 
-```text
-시간 ───────────────────────────────────────▶
-
-나   [ A 기다림 3초 ][ B 계산 1초 ]
-합계  4초
+```mermaid
+gantt
+    title 동기 (합계 4초)
+    dateFormat s
+    axisFormat %Ss
+    tickInterval 1second
+    section 나
+    A 기다림 (3초) :a1, 0, 3s
+    B 계산 (1초)   :b1, 3, 1s
 ```
 
 - A를 기다리는 3초 동안 B를 시작할 수 없다.
@@ -67,12 +71,17 @@ sequenceDiagram
     A-->>Me: 다운로드 완료 알림
 ```
 
-```text
-시간 ───────────────────────────────────────▶
-
-A    [ 다운로드 3초               ]
-나   [ B 계산 1초 ][ 다른 일 또는 대기 ]
-합계  3초
+```mermaid
+gantt
+    title 비동기 (합계 3초)
+    dateFormat s
+    axisFormat %Ss
+    tickInterval 1second
+    section 작업 A
+    다운로드 (3초) :a1, 0, 3s
+    section 나
+    B 계산 (1초)   :b1, 0, 1s
+    대기/다른 일   :done, b2, 1, 2s
 ```
 
 - A 자체가 빨라진 게 아니다. 기다리는 시간을 B에 쓴 것이다.
@@ -83,12 +92,16 @@ A    [ 다운로드 3초               ]
 
 여러 작업을 **실제로 같은 시각에** 실행한다. 동시에 실행할 수 있는 자원(CPU 코어 여러 개, 별도 장비, 별도 에이전트 등)이 있을 때 가능하다. 코어 1개에서 스레드만 여럿인 경우는 번갈아 실행되는 동시성이지 병렬이 아니다.
 
-```text
-시간 ───────────────────────────────────────▶
-
-코어 1  [ A 계산 3초        ]
-코어 2  [ B 계산 3초        ]
-합계    3초 (순차 실행이면 6초)
+```mermaid
+gantt
+    title 병렬 (합계 3초 · 순차 실행 시 6초)
+    dateFormat s
+    axisFormat %Ss
+    tickInterval 1second
+    section 코어 1
+    A 계산 (3초) :a1, 0, 3s
+    section 코어 2
+    B 계산 (3초) :b1, 0, 3s
 ```
 
 ### 4.1 동시성과 병렬의 차이
