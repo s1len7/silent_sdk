@@ -44,6 +44,8 @@ while IFS=' ' read -r file ref; do
     case "$path" in
         *'<'*|*'*'*|*'...'*) continue ;;
         */.env|*/config.json) continue ;;
+        # gitignore된 런타임 상태 파일 (tools/ 내부 표준 경로)
+        tools/*/queue.json|tools/*/*.lock|tools/*/*.dpapi|tools/*/*.state|tools/*/state/*) continue ;;
         devices/*.md) continue ;;
     esac
     # 문서 예시용 가짜 경로는 제외한다.
