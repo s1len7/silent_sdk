@@ -1,6 +1,6 @@
 ---
 name: telegram-ops
-description: tools/telegram-bridge로 텔레그램 메시지 전송·수정·청소·고정·리액션·파일 전송·명령 메뉴를 다룰 때
+description: tools/telegram-bridge와 장비별 알림 스크립트로 텔레그램 메시지 전송·수정·청소·고정·리액션·파일 전송·명령 메뉴를 다룰 때
 metadata:
   author: silent
   origin: custom
@@ -8,15 +8,32 @@ metadata:
 
 # `telegram-ops`
 
-공용 단일 소스 [`tools/telegram-bridge/telegram_bridge.py`](../../../tools/telegram-bridge/README.md) 사용 절차다. (규칙 정본: [verification-and-security.md §5](../../rules/verification-and-security.md#5-비밀값-로드-표준-및-단일-폴러-원칙))
+공용 단일 소스 [`tools/telegram-bridge/telegram_bridge.py`](../../../tools/telegram-bridge/README.md) 및 장비별 송신 스크립트 운영 절차다. (규칙 정본: [verification-and-security.md §5](../../rules/verification-and-security.md#5-비밀값-로드-표준-및-단일-폴러-원칙))
 
-## 사전 경계
+## 1. 사전 경계·자격 증명
 
 - **단일 폴러**: 인자 없는 폴링(`getUpdates`)은 `silent-oracle-1`의 `telegram-bridge.service` **1곳**에서만 실행한다.
 - **`OpenClaw` 분리**: 자체 게이트웨이가 봇을 직접 점유하므로 별도 봇 토큰으로 유지한다.
-- **비밀값 순서**: ① Bitwarden(`TELEGRAM_BOT_TOKEN` · `TELEGRAM_CHAT_ID` · `TELEGRAM_ALLOW_CHAT_IDS`) → ② `.env` → ③ OS env. 토큰 값은 출력하지 않는다.
+- **자격 증명 순서**: ① Bitwarden(`TELEGRAM_BOT_TOKEN` · `TELEGRAM_CHAT_ID` · `TELEGRAM_ALLOW_CHAT_IDS`) → ② `.env` → ③ OS env. 토큰·채팅 ID는 출력하지 않는다.
+  - `silent-oracle-1`은 무인 장비라 볼트 키 대신 권한 `600` 파일 `~/.telegram-notify`를 사용한다.
+  - 장비 스크립트 폴백 경로는 OS 환경변수를 읽지 않으므로 `.env`가 없으면 Bitwarden이 필요하다.
 
-## 주요 명령 (순수 stdlib, 실행 시 0토큰)
+## 2. 장비별 전송 (송신 전용)
+
+메시지 형식은 **`[장비][에이전트] 내용`**으로 통일한다 (4,096자 초과 시 잘리므로 긴 보고는 요약만 전송).
+
+| 장비 | 명령 |
+| --- | --- |
+| `desktop` (Windows) | `powershell -NoProfile -File devices\desktop\scripts\notify-telegram.ps1 -Text "내용" -Agent <에이전트명>` |
+| `silent-oracle-1` (Linux) | `python3 ~/silent_sdk/tools/telegram-bridge/telegram_bridge.py --send "[silent-oracle-1][<에이전트명>] 내용" --env-file ~/.telegram-notify --sent-log ~/sent.jsonl` |
+| 기타 Linux | `bash devices/generic-ubuntu/scripts/notify_telegram.sh "내용" <에이전트명>` |
+| `imac-27-2019` (macOS) | `bash devices/imac-27-2019/scripts/notify_telegram.sh "내용" <에이전트명>` |
+
+- `desktop`·`generic`·`imac` 스크립트는 `[장비][에이전트]` 접두사를 자동 부여한다. `Oracle` 직접 호출은 본문에 직접 넣는다.
+- **종료 코드 차이**: `desktop`·`generic` 스크립트는 전송 실패 시 경고만 남기고 `0`을 반환한다. `telegram_bridge.py` 직접 호출은 `1`을 반환하므로 호출자가 전체 작업 실패로 오인하지 않게 처리한다.
+- **`--sent-log` 주의**: 생략 시 현재 작업 디렉토리에 `sent.jsonl`을 만든다. 저장소 안에서 실행할 때는 `--sent-log ~/sent.jsonl`을 명시한다.
+
+## 3. 공용 브리지 주요 명령 (순수 stdlib, 실행 시 0토큰)
 
 | 명령 | 용도 |
 | --- | --- |
@@ -31,7 +48,7 @@ metadata:
 
 공통 옵션: `--chat-id ID`, `--env-file PATH`, `--sent-log PATH`.
 
-## 한계 (방 청소)
+## 4. 한계 (방 청소)
 
 - 텔레그램 Bot API는 히스토리 조회 API가 없고 48시간 초과 메시지는 삭제할 수 없다.
 - `--cleanup`은 `sent.jsonl`에 기록된 최근 48시간 이내 메시지만 삭제한다. 이미 쌓인 옛 메시지는 앱에서 기록 삭제로 정리한다.
