@@ -58,6 +58,7 @@ ssh silent-nas.local 'python3 - list' < devices/ds218plus/scripts/synoproj.py
 | phonebox | phonebox, phonebox-proxy | PhoneBox 패널 서버 (NAS 수치 표시, 설정 페이지는 비밀번호 없이 내부망에만 열림) | 8766 (host), 8770 (터널), 8765 (프록시 보기 전용) | [projects/phonebox](projects/phonebox/compose.yaml) |
 | frigate | frigate | 녹화 전용 CCTV (객체 탐지 끔, 7일 보관) | 35000 | [projects/frigate](projects/frigate/compose.yaml) |
 | portainer | portainer | 컨테이너 관리 UI | 8000, 9000 | [projects/portainer](projects/portainer/compose.yaml) |
+| shlink | shlink, shlink-db, shlink-web | 단축 URL 자동 생성 (관리 화면 내부망 전용) | 38084, 38085 | [projects/shlink](projects/shlink/compose.yaml) |
 | tailscale | tailscale | VPN (tailnet 이름 `silent-nas-ts`) | - (host) | [projects/tailscale](projects/tailscale/compose.yaml) |
 | uptime-kuma | uptime-kuma | 서비스 감시 | 3001 | [projects/uptime-kuma](projects/uptime-kuma/compose.yaml) |
 | vaultwarden | vaultwarden | 비밀번호 관리 (authentik SSO 연결) | 30080 | [projects/vaultwarden](projects/vaultwarden/compose.yaml) |

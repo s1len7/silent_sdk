@@ -1,0 +1,77 @@
+# Shlink: 단축 URL 자동 생성 (https://github.com/shlinkio/shlink)
+# 단축 주소: https://go.<synology-ddns>.synology.me (DSM 역방향 프록시 443 -> NAS 38084,
+#            인증서는 Synology QuickConnect 와일드카드 인증서를 해당 서비스에 연결)
+# 관리 화면: http://<NAS>:38085 (내부망 전용, 외부에 열지 않음)
+# 포트: 기본 8080이 겹치고 38080~38083이 이미 배정돼 있어 38084(본체)·38085(관리 화면) 사용.
+#       본체를 127.0.0.1에만 묶으면 DSM 역방향 프록시가 닿지 못해 전체 인터페이스에 묶음 (2026-12-27 확인)
+# 데이터 폴더: 컨테이너 사용자(1001)가 쓸 수 있게 하위 폴더(cache·locks·log·proxies·temp-geolite)를
+#       미리 만들고 권한 777로 열어야 함. 안 그러면 mkdir Permission denied로 재시작 반복
+# 태그: shlink·웹 클라이언트는 stable(최신 안정판, latest는 베타일 수 있음),
+#       PostgreSQL은 16-alpine 고정(메이저 자동 업그레이드 방지, authentik 프로젝트와 같은 계열).
+#       MariaDB 11.4는 이 NAS에서 컨테이너가 재시작을 반복해 쓰지 않음 (2026-12-27 확인)
+#       DSM 업데이트 감지는 latest 태그만 대상이라 이 프로젝트는 DSM에 새 버전이 뜨지 않음 (WUD로 확인).
+#       stable은 메이저 업그레이드까지 따라가므로 자동 업데이트 허용 목록에 넣지 않음
+# Telemetry: Shlink·웹 클라이언트·PostgreSQL 모두 텔레메트리/분석 전송 설정이 없어 끌 항목이 없음.
+#            방문 위치 수집은 GEOLITE_LICENSE_KEY를 넣지 않아 동작하지 않음
+#            (SKIP_INITIAL_GEOLITE_DOWNLOAD는 초기 다운로드만 미루는 설정).
+#            단축 URL 생성 때 대상 페이지를 가져오는 AUTO_RESOLVE_TITLES도 끔
+# 주의: INITIAL_API_KEY는 첫 실행 때 한 번만 만들어짐. 이후 .env에서 지워도 키는 유지되므로,
+#       Vaultwarden에 보관한 뒤에는 .env에서 지우는 것을 권장.
+#       DB 비밀번호는 PostgreSQL 데이터 폴더가 비었을 때만 적용됨. 나중에 .env 값만 바꾸면 접속이 깨짐
+services:
+  shlink:
+    image: shlinkio/shlink:stable
+    container_name: shlink
+    restart: unless-stopped
+    depends_on:
+      shlink-db:
+        condition: service_healthy
+    environment:
+      DEFAULT_DOMAIN: ${SHLINK_DEFAULT_DOMAIN:?set in .env}
+      IS_HTTPS_ENABLED: "true"
+      TIMEZONE: Asia/Seoul
+      # DSM 역방향 프록시 1단 뒤에서 동작
+      TRUSTED_PROXIES: "1"
+      # 내부망 관리 화면에서 API를 부를 수 있게 허용
+      CORS_ALLOW_ORIGIN: ${SHLINK_CORS_ALLOW_ORIGIN:?set in .env}
+      SKIP_INITIAL_GEOLITE_DOWNLOAD: "true"
+      AUTO_RESOLVE_TITLES: "false"
+      INITIAL_API_KEY: ${SHLINK_INITIAL_API_KEY:-}
+      DB_DRIVER: postgres
+      DB_HOST: shlink-db
+      DB_PORT: "5432"
+      DB_NAME: shlink
+      DB_USER: shlink
+      DB_PASSWORD: ${SHLINK_DB_PASSWORD:?set in .env}
+    ports:
+      - "38084:8080"
+    volumes:
+      - ./shlink/etc/shlink/data:/etc/shlink/data
+      - /etc/localtime:/etc/localtime:ro
+  shlink-db:
+    image: postgres:16-alpine
+    container_name: shlink-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: shlink
+      POSTGRES_USER: shlink
+      POSTGRES_PASSWORD: ${SHLINK_DB_PASSWORD:?set in .env}
+      TZ: Asia/Seoul
+    volumes:
+      - ./shlink-db/var/lib/postgresql/data:/var/lib/postgresql/data
+      - /etc/localtime:/etc/localtime:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -d $${POSTGRES_DB} -U $${POSTGRES_USER}"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 60s
+  shlink-web:
+    image: shlinkio/shlink-web-client:stable
+    container_name: shlink-web
+    restart: unless-stopped
+    depends_on:
+      - shlink
+    # API 키를 미리 박지 않음 (브라우저에서 서버 주소와 키를 직접 입력)
+    ports:
+      - "38085:8080"
