@@ -51,7 +51,8 @@ $script:AgentRulesHermesHome = if ($env:HERMES_HOME) { $env:HERMES_HOME } else {
 # Existing real folders are left alone with a warning so personal settings are never overwritten.
 $script:AgentRulesTable = @{
     'Claude Code'     = @{ Name = 'Claude Code'; Home = $script:AgentRulesClaudeHome; File = "$script:AgentRulesClaudeHome\CLAUDE.md"; Import = $true; Links = "$script:AgentRulesClaudeHome\skills"; FolderLinks = @('rules', 'commands', 'agents', 'agent-memory') }
-    # OpenCode, Kilo, Codex, Gemini CLI, Cline CLI, Kiro CLI, Devin CLI, and Grok Build CLI
+    # OpenCode, Kilo, Codex, Gemini CLI, Cline CLI, Kiro CLI, Devin CLI, Grok Build CLI,
+    # and Copilot CLI
     # read ~/.agents/skills/ natively; omitting Links avoids duplicate "Skill conflict detected" warnings.
     'OpenCode'        = @{ Name = 'OpenCode'; Home = "$env:USERPROFILE\.config\opencode"; File = "$env:USERPROFILE\.config\opencode\AGENTS.md"; Import = $false; Config = "$env:USERPROFILE\.config\opencode\opencode.json"; FolderLinks = @('rules', 'commands', 'agents') }
     'Kilo'            = @{ Name = 'Kilo'; Home = "$HOME\.config\kilo"; File = "$HOME\.config\kilo\AGENTS.md"; Import = $false; FolderLinks = @('rules', 'commands', 'agents') }
@@ -71,6 +72,8 @@ $script:AgentRulesTable = @{
     'Grok Build CLI'  = @{ Name = 'Grok Build CLI'; Home = "$HOME\.grok"; File = "$HOME\.grok\AGENTS.md"; Import = $false; FolderLinks = @('rules', 'commands', 'agents') }
     # Junie CLI stores config under ~/.junie/
     'Junie CLI'       = @{ Name = 'Junie CLI'; Home = "$HOME\.junie"; File = "$HOME\.junie\AGENTS.md"; Import = $false; Links = "$HOME\.junie\skills"; FolderLinks = @('rules', 'commands', 'agents') }
+    # Copilot CLI reads global instructions from ~/.copilot/copilot-instructions.md
+    'Copilot CLI'     = @{ Name = 'Copilot CLI'; Home = "$HOME\.copilot"; File = "$HOME\.copilot\copilot-instructions.md"; Import = $false; FolderLinks = @('rules', 'commands', 'agents') }
 }
 
 function Get-AgentRulesBlock($agent) {

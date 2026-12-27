@@ -130,6 +130,12 @@ complete (standard + VS Code 확장):
 - Setup: [scripts/setup-kilo-cli.ps1](scripts/setup-kilo-cli.ps1) (Windows 공통 스크립트, desktop·samsung-550xda도 사용. npm `@kilocode/cli` 최신 설치, 앞선 nodejs 단계 필요. 로그인 없이 익명 무료 모델 사용 가능, `~/.config/kilo/kilo.jsonc`에 텔레메트리 끄기를 넣음. 프로필 단계는 아니고 쓰는 장비가 직접 호출)
 - 다시 실행 시: Kilo가 설치돼 있고 텔레메트리가 꺼져 있으면 건너뜀
 
+### copilot-cli
+- Setup: [scripts/setup-copilot-cli.ps1](scripts/setup-copilot-cli.ps1) (Windows 공통 스크립트, desktop도 사용. winget `GitHub.Copilot` 설치, PowerShell 7이 없으면 `Microsoft.PowerShell`도 설치. `COPILOT_TELEMETRY_DISABLED=true`로 텔레메트리를 끔. 프로필 단계는 아니고 쓰는 장비가 직접 호출)
+- 다시 실행 시: Copilot CLI와 PowerShell 7이 설치돼 있고 텔레메트리가 꺼져 있으면 건너뜀
+- 로그인: 첫 실행 때 대화형 터미널에서 `copilot` 실행 후 `/login`. SSH 세션은 자격 증명 저장소를 읽지 못해 헤드리스 실행이 안 됨
+- 학습 옵트아웃: 계정 설정이라 자동화 불가. [Copilot 설정](https://github.com/settings/copilot/features)에서 학습 사용을 끌 것
+
 ### wake-on-lan
 - Setup: [scripts/setup-wake-on-lan.ps1](scripts/setup-wake-on-lan.ps1) (Windows 공통 스크립트, samsung-550xda도 사용. 유선·무선 물리 랜카드의 매직 패킷·패턴 깨우기, 종료 상태(S5) 깨우기, 모던 스탠바이 깨우기를 켜고 빠른 시작을 끔. 무선 깨우기는 절전에서만 되고 종료 상태에서는 안 됨. 프로필 단계는 아니고 쓰는 장비가 직접 호출, 관리자 권한 필요)
 - 다시 실행 시: 깨우기 설정이 모두 켜져 있고 빠른 시작이 꺼져 있으면 건너뜀
