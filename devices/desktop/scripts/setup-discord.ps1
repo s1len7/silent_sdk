@@ -10,10 +10,18 @@ $heartbeatLib = Join-Path $PSScriptRoot '..\..\_shared\lib-heartbeat.ps1'
 if (Test-Path -LiteralPath $heartbeatLib) { . $heartbeatLib }
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
+# Status lines go through silent-log (fallback keeps standalone run working)
+if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+    $silentLogPath = if ($PSScriptRoot) { Join-Path $PSScriptRoot '..\..\..\tools\silent-log\silent-log.ps1' }
+    if ($silentLogPath -and (Test-Path -LiteralPath $silentLogPath)) { . $silentLogPath }
+    if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+        function Write-LogConsole([string]$Module, [string]$Msg) { Write-Information "[$Module] $Msg" -InformationAction Continue }
+    }
+}
+
 function Write-SetupLog {
     param([string]$Message)
-    $stamp = Get-Date -Format 'yyyy-MM-dd HH:mm:ss.fff'
-    Write-Information "$stamp [silent_sdk][discord] $Message" -InformationAction Continue
+    Write-LogConsole 'discord' $Message
 }
 
 function Get-DiscordExe {
