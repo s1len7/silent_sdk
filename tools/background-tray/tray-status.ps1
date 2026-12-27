@@ -250,8 +250,65 @@ $icon.Icon = Get-DotIcon ([System.Drawing.Color]::Gray)
 $icon.Visible = $true
 $menu = New-Object System.Windows.Forms.ContextMenuStrip
 $icon.ContextMenuStrip = $menu
+# Win11-style menu: follow system light/dark theme, Segoe UI Variable,
+# taller items and theme-matched hover (WinForms default is always white).
+Add-Type -ReferencedAssemblies System.Windows.Forms,System.Drawing -TypeDefinition @"
+using System.Drawing;
+using System.Windows.Forms;
+public class Win11ColorTable : ProfessionalColorTable {
+  public Color Bg, Hover, Border, Sep;
+  public override Color ToolStripDropDownBackground { get { return Bg; } }
+  public override Color ImageMarginGradientBegin { get { return Bg; } }
+  public override Color ImageMarginGradientMiddle { get { return Bg; } }
+  public override Color ImageMarginGradientEnd { get { return Bg; } }
+  public override Color MenuItemSelected { get { return Hover; } }
+  public override Color MenuItemSelectedGradientBegin { get { return Hover; } }
+  public override Color MenuItemSelectedGradientEnd { get { return Hover; } }
+  public override Color MenuItemBorder { get { return Hover; } }
+  public override Color MenuBorder { get { return Border; } }
+  public override Color SeparatorDark { get { return Sep; } }
+  public override Color SeparatorLight { get { return Sep; } }
+}
+"@
+function Update-TrayMenuTheme {
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions','',Justification='UI theme only')]
+param()
+
+    $light = $true
+    try {
+        $v = Get-ItemPropertyValue 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize' -Name AppsUseLightTheme -ErrorAction Stop
+        $light = ($v -ne 0)
+    } catch { $null = $_ }
+    $ct = New-Object Win11ColorTable
+    if ($light) {
+        $ct.Bg=[System.Drawing.Color]::FromArgb(249,249,249); $ct.Hover=[System.Drawing.Color]::FromArgb(0,0,0,0)
+        $ct.Hover=[System.Drawing.Color]::FromArgb(238,238,238); $ct.Border=[System.Drawing.Color]::FromArgb(220,220,220); $ct.Sep=[System.Drawing.Color]::FromArgb(229,229,229)
+        $menu.ForeColor=[System.Drawing.Color]::FromArgb(27,27,27)
+    } else {
+        $ct.Bg=[System.Drawing.Color]::FromArgb(44,44,44); $ct.Hover=[System.Drawing.Color]::FromArgb(62,62,62)
+        $ct.Border=[System.Drawing.Color]::FromArgb(62,62,62); $ct.Sep=[System.Drawing.Color]::FromArgb(62,62,62)
+        $menu.ForeColor=[System.Drawing.Color]::White
+    }
+    $menu.BackColor=$ct.Bg
+    $menu.Renderer=New-Object System.Windows.Forms.ToolStripProfessionalRenderer($ct)
+    $menu.ShowImageMargin=$false
+    $menu.Padding=New-Object System.Windows.Forms.Padding(4,4,4,4)
+    $fontName = if ([System.Drawing.FontFamily]::Families.Name -contains 'Segoe UI Variable Text') { 'Segoe UI Variable Text' } else { 'Segoe UI' }
+    $menu.Font=New-Object System.Drawing.Font($fontName,10)
+    foreach ($item in @($menu.Items)) {
+        $item.Padding=New-Object System.Windows.Forms.Padding(12,7,24,7)
+        $item.ForeColor=$menu.ForeColor
+        $item.BackColor=$ct.Bg
+    }
+}
+$menu.Add_KeyDown({ if ($_.KeyCode -eq 'Escape') { $menu.Close() } })
+$menu.Add_Opening({ try { Update-TrayMenuTheme } catch { Write-TrayError 'menu-theme' $_ } })
+Update-TrayMenuTheme
 
 function Sync-TrayIcon {
+    # Do not rebuild items while the menu is open; disposing items
+    # under an open menu prevents outside-click/Esc closing.
+    if ($menu.Visible) { return }
     Read-ServiceList
     $infos = Get-ServiceInfo
     $counted = @($infos | Where-Object { -not $_.ExpectedOff })
@@ -335,6 +392,7 @@ function Sync-TrayIcon {
     $r = $menu.Items.Add('Refresh')
     $r.Add_Click({ try { Sync-TrayIcon } catch { Write-TrayError 'refresh' $_ } })
     $e = $menu.Items.Add('Exit indicator')
+    Update-TrayMenuTheme
     $e.Add_Click({ try { Stop-MonitorServer } catch { Write-TrayError 'exit' $_ }; $icon.Visible = $false; [System.Windows.Forms.Application]::Exit() })
 }
 
