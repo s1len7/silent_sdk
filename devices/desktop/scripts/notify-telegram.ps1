@@ -39,9 +39,18 @@ if (-not $session) { $session = Read-BwSession }
 
 $bridgeScript = Join-Path $repoRoot 'tools\telegram-bridge\telegram_bridge.py'
 $envFile = Join-Path (Split-Path $PSScriptRoot) '.env'
-if ((Test-Path -LiteralPath $bridgeScript) -and (Get-Command python -ErrorAction SilentlyContinue)) {
+# Prefer the py launcher: bare 'python' often resolves to the Microsoft
+# Store stub (WindowsApps) which cannot run scripts.
+$pythonCmd = Get-Command py -ErrorAction SilentlyContinue
+$pythonArgs = @('-3')
+if (-not $pythonCmd) {
+    $pythonCmd = Get-Command python -ErrorAction SilentlyContinue |
+        Where-Object { $_.Source -notlike '*\WindowsApps\*' }
+    $pythonArgs = @()
+}
+if ((Test-Path -LiteralPath $bridgeScript) -and $pythonCmd) {
     if ($session) { $env:BW_SESSION = $session }
-    & python $bridgeScript --send $message --env-file $envFile
+    & $pythonCmd.Source @pythonArgs $bridgeScript --send $message --env-file $envFile
     if ($LASTEXITCODE -eq 0) {
         Write-LogConsole 'notify-telegram' 'Notification sent via telegram_bridge.py'
     } else {
