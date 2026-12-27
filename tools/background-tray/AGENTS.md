@@ -6,7 +6,7 @@ README는 비개발자 표현으로 쓰고, 기술적인 내용은 이 문서에
 
 - 아이콘: 색상별 아이콘을 `$script:dotIcons` 캐시에 색상값(`ToArgb()`) 키로 한 번만 만들어 프로세스 수명 동안 재사용합니다. 색상은 회색, LimeGreen, 주황, 빨강 최대 4개입니다. 갱신 때마다 새 아이콘을 만들면 이전 아이콘을 버리지 않아 자원 누수가 쌓입니다.
 - 메뉴: 다시 만들 때 기존 항목을 `Dispose()`한 뒤 비웁니다. `Clear()`만 하면 같은 종류의 누수가 생깁니다.
-- 프로세스: `%LOCALAPPDATA%\silent-sdk\background-tray.lock` 파일을 `FileShare.None`으로 열어 잠금을 프로세스 수명 동안 유지합니다. 두 번째 실행은 `System.IO.IOException`을 잡아 바로 종료합니다.
+- 프로세스: `tools/background-tray/background-tray.lock` 파일을 `FileShare.None`으로 열어 잠금을 프로세스 수명 동안 유지합니다. 두 번째 실행은 `System.IO.IOException`을 잡아 바로 종료합니다.
 - 이름 있는 뮤텍스(`Local\...`)를 쓰지 않습니다. 로그온 세션 범위라 SSH 세션에서 띄운 중복 실행이 화면 세션의 인스턴스를 보지 못해 종료되지 않는 것을 실측했습니다.
 - 종료 시 타이머, 이벤트 감시기, NotifyIcon, 메뉴, 캐시 아이콘, 잠금을 모두 정리합니다.
 

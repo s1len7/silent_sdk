@@ -90,7 +90,7 @@ $lastExit = @{}
 # manual run, SSH session) exits instead of stacking another icon. A file
 # lock is used instead of a named mutex because Local\ mutexes are scoped
 # to a logon session, so an SSH launch would not see the desktop instance.
-$lockDir = Join-Path $env:LOCALAPPDATA 'silent-sdk'
+$lockDir = $PSScriptRoot
 if (-not (Test-Path $lockDir)) { New-Item -ItemType Directory -Path $lockDir | Out-Null }
 try {
     $script:singletonLock = [System.IO.File]::Open(
