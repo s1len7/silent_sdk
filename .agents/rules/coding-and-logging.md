@@ -59,3 +59,10 @@
     - **`YYYY-MM-DD HH:MM:SS.mmm [silent_sdk][<tool_name>] <msg>`** (로컬 시간, 밀리초 3자리, 영문 메시지, 비밀값 금지)
     - 예: `2026-12-24 10:02:15.342 [silent_sdk][agentpeerchat] running profile=cline interval=10s`
   - 이미 있는 로그(예: `setup.log`) 형식은 사용자 확인 없이 바꾸지 않음
+
+## 7. `tools/` 설정·상태 파일 경로 표준
+
+- **저장소 내부 전용**: 모든 `tools/`의 실 설정·상태·런타임 파일은 저장소(`~/silent_sdk`) 바깥(`%LOCALAPPDATA%`, `~/.config` 등)에 만들지 않는다.
+- **표준 경로**: 실 설정은 **`tools/<tool>/config.json`**, 예시는 비밀값 없는 **`tools/<tool>/config.example.json`**으로 같은 폴더에 둔다.
+- **커밋 차단**: `config.json`·`.env`·런타임 상태/로그 파일은 해당 폴더 `.gitignore`에 반드시 등록한다.
+- **기존 예외**: 이미 외부 경로를 쓰는 기존 도구(예: `agent-auto-resume`의 `queue.json`)는 추후 별도 이관하고, 신규 도구는 예외 없이 이 표준을 따른다.
