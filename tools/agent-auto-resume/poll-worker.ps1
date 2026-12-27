@@ -12,7 +12,7 @@
 #>
 [CmdletBinding()]
 param(
-    [string]$QueuePath = (Join-Path $env:LOCALAPPDATA 'silent-agent-auto-resume\queue.json'),
+    [string]$QueuePath = (Join-Path $PSScriptRoot 'queue.json'),
     [string]$RelayConfigPath = '',
     [int]$TimeoutSec = 600,
     [string]$SlackTokenEnv = 'SLACK_BOT_TOKEN_SILENT', # secret-ok: intentional, tracked in improvement item 1.1

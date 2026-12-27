@@ -20,7 +20,7 @@ param(
     [int]$DelayMinutes = 0,
     [int]$MaxAttempts = 3,
     [string[]]$FallbackModels = @(),
-    [string]$QueuePath = (Join-Path $env:LOCALAPPDATA 'silent-agent-auto-resume\queue.json'),
+    [string]$QueuePath = (Join-Path $PSScriptRoot 'queue.json'),
     [switch]$Force
 )
 

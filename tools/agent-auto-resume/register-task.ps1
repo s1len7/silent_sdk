@@ -9,7 +9,7 @@
 param(
     [int]$IntervalMinutes = 10,
     [string]$TaskName = 'SilentAgentAutoResumePoll',
-    [string]$QueuePath = (Join-Path $env:LOCALAPPDATA 'silent-agent-auto-resume\queue.json')
+    [string]$QueuePath = (Join-Path $PSScriptRoot 'queue.json')
 )
 
 $ErrorActionPreference = 'Stop'
