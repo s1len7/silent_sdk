@@ -1,6 +1,9 @@
 ---
 name: mermaid-diagram
 description: 아키텍처·흐름·시간축 Mermaid 다이어그램을 작성해 PNG와 `mermaid.live` 링크를 함께 제공하고 렌더링 결과를 직접 검수할 때 쓴다.
+metadata:
+  author: silent
+  origin: custom
 ---
 
 # Mermaid 다이어그램 작성·검수 절차

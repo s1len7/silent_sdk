@@ -1,6 +1,9 @@
 ---
 name: device-setup-modules
 description: 장비 셋업 모듈을 추가·수정하거나 새 장비를 등록할 때 사용. 기존 모듈 패턴, README 형식, 전체 셋업 등록, 텔레메트리·광고 OFF, SKIP 판정과 깨뜨려 복구 검증, 실장비 검증까지의 순서와 판단 기준.
+metadata:
+  author: silent
+  origin: custom
 ---
 
 # 장비 셋업 모듈

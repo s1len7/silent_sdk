@@ -1,6 +1,9 @@
 ---
 name: control-chat-ui
 description: Windows 데스크톱 채팅 앱(Pickle·Muse 등)의 프로필별 UI 자동화 MCP(chat_status·chat_inspect·chat_read·chat_send)로 읽고 메시지를 보내는 절차. 앱으로 직접 지시하거나 대화·한도 상태를 확인할 때 사용.
+metadata:
+  author: silent
+  origin: custom
 ---
 
 # `control-chat-ui`

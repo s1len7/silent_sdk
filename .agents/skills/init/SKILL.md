@@ -1,6 +1,9 @@
 ---
 name: init
 description: "silent_sdk 하위 폴더를 초기화(/init)할 때 사용한다. README.md, 필요 시 AGENTS.md·.gitkeep·.gitignore(config-hygiene 연계)를 생성하고 check-dir-readme/check-references로 검증한다."
+metadata:
+  author: silent
+  origin: custom
 ---
 
 # 하위 폴더 초기화 (`/init`)

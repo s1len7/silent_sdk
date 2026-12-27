@@ -1,6 +1,9 @@
 ---
 name: git-commit-push
 description: silent_sdk(또는 그 파생 저장소)에서 커밋·푸시를 요청받았을 때 사용. 작성자 설정, 여러 작업이 섞인 파일에서 일부만 커밋하는 법, 푸시 전 동기화 절차를 담음.
+metadata:
+  author: silent
+  origin: custom
 ---
 
 # 커밋과 푸시

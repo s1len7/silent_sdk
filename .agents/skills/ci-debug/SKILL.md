@@ -1,6 +1,9 @@
 ---
 name: ci-debug
 description: silent_sdk static-checks CI 실패 분석 및 PSScriptAnalyzer·BOM·ASCII·baseline 원샷 해결 절차.
+metadata:
+  author: silent
+  origin: custom
 ---
 
 # `ci-debug`

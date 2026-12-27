@@ -1,6 +1,9 @@
 ---
 name: reason-network-ops
 description: Reason Network 원격 MCP/OAuth 연결, `list_team`의 `push`/`pull` tier 확인, `check_inbox`/`send_message` 점검, 회전형 `refresh_token` 보호 절차가 필요할 때 쓴다.
+metadata:
+  author: silent
+  origin: custom
 ---
 
 # Reason Network 운영 절차

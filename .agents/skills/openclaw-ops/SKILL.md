@@ -1,6 +1,9 @@
 ---
 name: openclaw-ops
 description: 로컬 OpenClaw Gateway(desktop)를 점검·운영할 때 사용. Gateway·텔레그램 상태 확인, 꺼진 작업 복구, 모델·대체 모델 변경, 시험용 대화를 만들고 흔적 없이 지우는 법, 텔레그램 알림 보내기.
+metadata:
+  author: silent
+  origin: custom
 ---
 
 # OpenClaw 운영

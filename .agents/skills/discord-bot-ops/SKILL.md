@@ -1,6 +1,9 @@
 ---
 name: discord-bot-ops
 description: Discord 봇 연동·운영 점검 절차 (최소 권한 초대, MESSAGE_CONTENT 인텐트, 허용 목록, 2,000자 분할, 에코 방지).
+metadata:
+  author: silent
+  origin: custom
 ---
 
 # `discord-bot-ops`

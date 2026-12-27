@@ -1,6 +1,9 @@
 ---
 name: oss-review
 description: 오픈소스(라이브러리, CLI, 앱, 확장, 컨테이너 이미지)를 새로 고르거나, 이미 쓰는 것을 설치·업데이트·제거하기 전에 사용. 공식 여부, 인기, 유지보수 상태, 같은 이름의 다른 프로젝트, 공식 설치 방법을 확인하는 절차.
+metadata:
+  author: silent
+  origin: custom
 ---
 
 # 오픈소스 확인

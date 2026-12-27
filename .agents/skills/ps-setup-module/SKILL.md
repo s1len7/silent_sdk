@@ -1,6 +1,9 @@
 ---
 name: ps-setup-module
 description: silent_sdk의 Windows setup 모듈(devices/desktop/scripts, devices/generic-windows/scripts의 setup-<기능>.ps1)을 새로 만들거나 고칠 때 사용. 템플릿, Windows PowerShell 5.1 함정, 검증 절차를 담음.
+metadata:
+  author: silent
+  origin: custom
 ---
 
 # Windows setup 모듈 작성
