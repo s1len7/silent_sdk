@@ -153,8 +153,8 @@ complete (standard + VS Code 확장):
 - 다시 실행 시: 이미 가입돼 있고 MCP가 등록돼 있으면 건너뜀
 
 ### tailremote
-- Setup: [scripts/setup-tailremote.ps1](scripts/setup-tailremote.ps1) (Windows 공통 스크립트, desktop·samsung-550xda도 사용. TailRemote 원격 데스크톱 호스트 설치. GitHub releases 최신 설치 파일을 SHA-256과 코드 서명 확인 후 설치하고 Tailscale Serve HTTPS 7443과 내부망 Direct Network 7444를 모두 켬. 방화벽 규칙은 LocalSubnet과 tailnet 범위로 좁히고 잠금 화면 해제 보조 서비스는 끔. 프로필 단계는 아니고 쓰는 장비가 직접 호출, 관리자 권한 필요(관리자 계정이면 UAC 승인 후 다시 실행, 관리자 권한이 없으면 건너뜀))
-- 다시 실행 시: 설치돼 있고 호스트가 Ready이고 Direct Network가 켜져 있고 방화벽 규칙이 좁혀져 있고 자동 시작이 등록돼 있으면 건너뜀. 일부만 있으면 빠진 부분만 처리
+- Setup: [scripts/setup-tailremote.ps1](scripts/setup-tailremote.ps1) (Windows 공통 스크립트, desktop·samsung-550xda도 사용. TailRemote 원격 데스크톱 호스트 설치. GitHub releases 최신 설치 파일을 SHA-256과 코드 서명 확인 후 설치하고 Tailscale Serve HTTPS 7443과 내부망 Direct Network 7444를 모두 켬. 방화벽 규칙은 LocalSubnet과 tailnet 범위로 좁히고, 잠금 화면·UAC에서도 키 입력이 되도록 Remote Unlock 보조 서비스를 켬. 프로필 단계는 아니고 쓰는 장비가 직접 호출, 관리자 권한 필요(관리자 계정이면 UAC 승인 후 다시 실행, 관리자 권한이 없으면 건너뜀))
+- 다시 실행 시: 설치돼 있고 호스트가 Ready이고 Direct Network가 켜져 있고 방화벽 규칙이 좁혀져 있고 자동 시작이 등록돼 있고 Remote Unlock 서비스가 실행 중이면 건너뜀. 일부만 있으면 빠진 부분만 처리
 
 
 ### debug-inbox
