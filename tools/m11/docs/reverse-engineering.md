@@ -123,3 +123,10 @@
 - 펑션키 배경은 펑션키 보통·강조 두 칸 배경 성분만 바꾼다.
 - 팔레트는 플래그 바이트가 켜지고 파일 끝에 16색 RGB 48바이트 표가 붙는다. 기본값 표는 파일에 없다.
 - 팔레트 편집은 확인 대화상자에서 켜야 열리고, 저장은 종료 확인으로 한다.
+
+## rev129~rev148 확정 (2026-12-27)
+
+- F12 메뉴 순서: About, Help, View environment, Parking, Volume label, Format, diskCopy, Screen saver, Dos command, Dos command(swap), Quit to dos. 화면 캡처로 대조했다.
+- 화면보호기 호출자와 검사 간격을 확정했고, 설정값 0은 비활성이며 허용 범위는 0~99분이다.
+- QCD 슬롯은 최대 10개, 개당 0x50바이트다. 영속 저장 후보는 M.HIS이며 슬롯 배치는 미확정이다.
+- M.CFG F2~F9 슬롯 오프셋은 미확정이다.
