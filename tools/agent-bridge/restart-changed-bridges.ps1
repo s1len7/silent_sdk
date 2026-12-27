@@ -144,7 +144,8 @@ function Test-DiscordReady {
     param([long]$LogOffset)
     $discordLog = Join-Path $bridgeDir 'discord\discord-bridge.log'
     if (-not (Test-Path -LiteralPath $discordLog)) { return 'skipped' }
-    $deadline = (Get-Date).AddSeconds(20)
+    # 토큰 로드(bw-session)가 1분 가까이 걸릴 수 있어 넉넉히 기다린다.
+    $deadline = (Get-Date).AddSeconds(90)
     while ((Get-Date) -lt $deadline) {
         $stream = [System.IO.File]::Open($discordLog, 'Open', 'Read', 'ReadWrite')
         try {
@@ -166,7 +167,7 @@ function Test-DiscordReady {
 # 작업 중지 뒤 자식 프로세스가 남았는지 명령줄 패턴으로 확인한다.
 $processPatterns = @{
     'Open Agent Relay'      = 'agent-bridge[\\/]+middleware\.py'
-    'Discord Agent Bridge'  = 'agent-bridge[\\/]+discord[\\/]+(bridge\.py|run\.ps1)'
+    'Discord Agent Bridge'  = '(agent-bridge[\\/]+discord[\\/]+run\.ps1|bridge\.py --profile)'
     'Slack Relay Bridge'    = 'agent-bridge[\\/]+slack[\\/]+'
     'AgentPeerChat Relay'   = 'agent-bridge[\\/]+agentpeerchat[\\/]+'
     'ReasonDuckchatBridge'  = 'agent-bridge[\\/]+reason[\\/]+'
