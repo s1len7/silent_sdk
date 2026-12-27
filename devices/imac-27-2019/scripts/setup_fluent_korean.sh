@@ -10,7 +10,7 @@ source "$(dirname "$0")/lib.sh"
 
 repo="$(cd "$(dirname "$0")/../../.." && pwd)"
 toggle="$repo/tools/fluent-korean/toggle-fluent-korean.sh"
-state_file="$HOME/.silent-sdk/fluent-korean.state"
+state_file="$repo/tools/fluent-korean/fluent-korean.state"
 
 if [[ -f "$state_file" ]]; then
     skip_done "fluent-korean toggle state already recorded ($state_file). Use toggle-fluent-korean.sh to change it"

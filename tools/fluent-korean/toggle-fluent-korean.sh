@@ -9,7 +9,7 @@
 # 대상이다. 그쪽에 에이전트가 늘면 여기도 함께 늘릴 것.
 # 블록 본문은 이 스크립트 옆의 fluent-korean.md다. 그 파일을 고치면 모든
 # 에이전트가 STALE이 되고, on을 다시 실행하면 동기화된다.
-# on/off 선택은 ~/.silent-sdk/fluent-korean.state에 기록해 셋업 모듈이
+# on/off 선택은 tools/fluent-korean/fluent-korean.state에 기록해 셋업 모듈이
 # 되돌리지 않게 한다. status는 항상 실제 파일을 읽어 판정한다.
 set -euo pipefail
 
@@ -25,7 +25,7 @@ esac
 
 script_dir="$(cd "$(dirname "$0")" && pwd)"
 body_file="$script_dir/fluent-korean.md"
-state_file="$HOME/.silent-sdk/fluent-korean.state"
+state_file="$(cd "$(dirname "$0")" && pwd)/fluent-korean.state"
 block_start='<!-- silent_sdk:fluent-korean:start -->'
 block_end='<!-- silent_sdk:fluent-korean:end -->'
 

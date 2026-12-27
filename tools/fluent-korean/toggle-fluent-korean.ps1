@@ -10,7 +10,7 @@
 # the silent_sdk rules, so a new agent added there is covered here too.
 # The block body is fluent-korean.md next to this script. Editing that file
 # makes every agent STALE until 'on' runs again.
-# on/off choices are recorded in ~/.silent-sdk/fluent-korean.state so the
+# on/off choices are recorded in tools/fluent-korean/fluent-korean.state so the
 # setup module does not undo them; status always reads the real files.
 [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidAssignmentToAutomaticVariable', '', Justification = 'lib-agent-rules.ps1 resolves repo paths from the caller PSScriptRoot, so it is pointed at the lib folder while sourcing')]
 param(
@@ -30,7 +30,7 @@ $PSScriptRoot = $script:FluentDir
 $script:FluentStart = '<!-- silent_sdk:fluent-korean:start -->'
 $script:FluentEnd = '<!-- silent_sdk:fluent-korean:end -->'
 $script:FluentBodyPath = Join-Path $script:FluentDir 'fluent-korean.md'
-$script:FluentStatePath = Join-Path $HOME '.silent-sdk\fluent-korean.state'
+$script:FluentStatePath = Join-Path $PSScriptRoot 'fluent-korean.state'
 $utf8NoBom = New-Object Text.UTF8Encoding($false)
 
 function Get-FluentBlock {

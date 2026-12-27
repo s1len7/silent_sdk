@@ -19,7 +19,7 @@ $ErrorActionPreference = 'Stop'
 
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..')).Path
 $toggle = Join-Path $repo 'tools\fluent-korean\toggle-fluent-korean.ps1'
-$statePath = Join-Path $HOME '.silent-sdk\fluent-korean.state'
+$statePath = Join-Path $repo 'tools\fluent-korean\fluent-korean.state'
 
 if (Test-Path -LiteralPath $statePath) {
     Write-LogConsole 'setup-fluent-korean' "fluent-korean toggle state already recorded ($statePath), skipped. Use toggle-fluent-korean.ps1 to change it"
