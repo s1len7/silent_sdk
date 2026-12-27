@@ -972,11 +972,11 @@ irm https://reasonmachines.com/network/install.ps1 | iex
   - 셋업이 서버를 켜거나 끄지 않음. 주소는 `http://127.0.0.1:8000`으로 desktop 안에서만 열림
   - 텔레메트리 upstream 전송은 꺼져 있고 로컬 기록만 남음
   - 기존 시험 설치(`silent_sdk\tmp\OpenUltron`, 예약 작업 `OpenUltron Test Server`)는 모듈이 건드리지 않음. 새 설치로 옮길 때 수동으로 정리
-### GLaSSIST + WSL 알람 플레이어 (HA 음성 위성)
+### GLaSSIST (HA 음성 위성)
 
-- 구성: 음성·오버레이는 GLaSSIST, 알람 소리는 WSL Linux Voice Assistant 플레이어가 맡습니다. GLaSSIST가 media_player 엔티티를 노출하지 않아 Assist Tools 알람 소리를 직접 낼 수 없기 때문입니다. 파이프라인은 `FreeLLMAPI + ElevenLabs`입니다.
-- Setup: [scripts/setup-glassist.ps1](scripts/setup-glassist.ps1) (GLaSSIST 3.13.0을 `%LOCALAPPDATA%\GLaSSIST`에 조용히 설치하고 ESPHome 모드 포트 6054, 애니메이션 포트 8766, 웨이크워드 `ok_nabu`, 업데이트 확인 OFF를 보장합니다. 방화벽 규칙 `GLaSSIST ESPHome 6054`와 로그인 자동 시작(HKCU Run)도 보장합니다)
-  - 다시 실행 시: 설치·설정이 같으면 건너뜁니다. `.env`의 보장 키만 맞추고 토큰 등 나머지는 그대로 둡니다
+- 구성: 음성·오버레이·알람 소리를 모두 GLaSSIST가 맡습니다. 3.14.0부터 ESPHome 모드에서 `media_player` 엔티티를 노출해 Assist Tools 알람 소리를 직접 냅니다. 파이프라인은 `FreeLLMAPI + ElevenLabs`입니다.
+- Setup: [scripts/setup-glassist.ps1](scripts/setup-glassist.ps1) (GLaSSIST 3.14.0을 `%LOCALAPPDATA%\GLaSSIST`에 조용히 설치하고 ESPHome 모드 포트 6054, 애니메이션 포트 8766, 웨이크워드 `ok_nabu`, 업데이트 확인 OFF를 보장합니다. 방화벽 규칙 `GLaSSIST ESPHome 6054`와 로그인 자동 시작(HKCU Run)도 보장합니다)
+  - 다시 실행 시: 설치 버전·설정이 같으면 건너뜁니다. 버전이 목표보다 낮으면 조용히 업그레이드하고, 실행 중이었으면 앱을 다시 띄웁니다(SSH 세션에서는 띄우지 않음). `.env`의 보장 키만 맞추고 토큰 등 나머지는 그대로 둡니다
   - 상태만 확인: `setup-glassist.ps1 -CheckOnly`
   - 텔레메트리·광고는 없고, 업데이트 확인은 `HA_UPDATE_CHECK=false`로 끕니다
 - Setup: [scripts/setup-linux-voice-assistant.ps1](scripts/setup-linux-voice-assistant.ps1) (WSL Ubuntu-24.04의 `~/linux-voice-assistant` Docker 위성을 알람 플레이어로 유지합니다. WSLg PulseAudio `.env`와 `/mnt/wslg` 마운트, 컨테이너 기동, portproxy 6053, 방화벽 규칙 `LVA ESPHome 6053`을 보장합니다)
