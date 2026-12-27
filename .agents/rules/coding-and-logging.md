@@ -44,6 +44,8 @@
 
 ## 6. 로그 및 콘솔 출력 규칙
 
+- **공용 라이브러리 필수**: 신규·수정 셋업 스크립트(`devices/*/scripts/setup-*`)는 직접 `Write-Host`·자체 타임스탬프 함수를 새로 만들지 말고 **`tools/silent-log/`** (`silent-log.sh`의 `log_console`, `silent-log.ps1`의 `Write-LogConsole`, `silent_log.py`)를 사용한다. (단독 실행·`curl` 실행 안전을 위해 못 찾을 때만 폴백 함수를 둔다. `source lib.sh`로 간접 로드되는 경우는 예외.)
+- 설계 정본: [`docs/architecture/setup-log-format.md`](../../docs/architecture/setup-log-format.md) / 강제 검사: [`.githooks/check-silent-log.sh`](../../.githooks/check-silent-log.sh)
 - 로그와 콘솔 출력 메시지는 모두 영어로 작성할 것
 - 수준은 **4개만** 사용: `debug`(문제 분석용 상세), `info`(정상 진행), `warn`(계속 진행 가능한 이상), `error`(작업 실패). `trace`·`fatal` 등은 쓰지 않음 (프로그램 종료 오류도 `error`를 남기고 종료)
 - 메시지는 한 줄로 무엇을 했고 결과가 어떤지 대상 이름·값과 함께 쓸 것 (비밀값 금지)
