@@ -29,6 +29,9 @@ $settings = @(
     @('HKCU:\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager', 'RotatingLockScreenOverlayEnabled', 0, 'lock screen tips and widgets'),
     @('HKCU:\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager', 'SubscribedContent-338387Enabled', 0, 'lock screen suggestions'),
     @('HKCU:\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager', 'SubscribedContent-338393Enabled', 0, 'lock screen status widgets'),
+    # Empty detailed-status app = lock screen status set to None; absent
+    # value falls back to the default weather widget (Windows 10 22H2)
+    @('HKCU:\Software\Microsoft\Windows\CurrentVersion\Lock Screen', 'DetailedStatusApp', '', 'lock screen status widget'),
     @('HKCU:\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager', 'ContentDeliveryAllowed', 0, 'content delivery'),
     # Start, Settings and Explorer suggestions and ads
     @('HKCU:\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager', 'SubscribedContent-338388Enabled', 0, 'Start suggestions'),
@@ -63,7 +66,8 @@ foreach ($setting in $settings) {
     if ($current -eq $value) { continue }
     try {
         if (-not (Test-Path $path)) { New-Item $path -Force | Out-Null }
-        Set-ItemProperty $path -Name $name -Value $value -Type DWord -ErrorAction Stop
+        $type = if ($value -is [string]) { 'String' } else { 'DWord' }
+        Set-ItemProperty $path -Name $name -Value $value -Type $type -ErrorAction Stop
         Write-LogConsole 'setup-optimization' "Turned off: $label ($name)"
         $changed = $true
     } catch {
