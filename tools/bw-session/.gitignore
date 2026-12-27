@@ -1,1 +1,2 @@
+# Bitwarden 세션 키를 DPAPI로 암호화한 로컬 파일이라 커밋에서 제외
 bw-session.dpapi

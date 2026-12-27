@@ -27,6 +27,18 @@ silent_sdk 개선 작업 목록입니다.
   - 결정 항목: 테마 eye 추천, 말투 초안 수준, 목소리 라이브러리 우선, 예산 8,000/폴백 2,000
 
 
+- [ ] sherpa-onnx Home Assistant 연동 테스트 (2026-12-28)
+  - 공식 Wyoming STT 서버(wyoming-faster-whisper)의 sherpa 백엔드(`--stt-library sherpa`)로 한국어 모델 시험: 스트리밍 zipformer-korean-2024-06-16 / 오프라인 zipformer-korean-2024-06-24 / SenseVoice 한국어
+  - faster-whisper와 병행해 지연·정확도 수치 비교, 이기면 파이프라인 STT 교체 검토. GLaSSIST는 HA 경유라 손댈 것 없음
+
+- [ ] 음성 채팅 허브 오픈소스 프로젝트 구상 (2026-12-28)
+  - 브라우저에서 접근 가능하고, Home Assistant·OpenUltron 등과 서로 소통 가능해야 한다
+  - HA Assist 채팅처럼 세션이 끝나면 사라지지 않고 대화 기록이 누적 관리돼야 한다
+  - 한 페이지에서 제어 가능한 서비스들의 채팅 기록이 누적돼 보여야 한다
+  - OpenUltron HUD·GLaSSIST처럼 음성 UI(듣는 중·생각 중·말하는 중)가 표현돼야 한다
+  - 음성 입력이 기본이고, 텍스트 입력은 플랜 B로 지원한다
+  - 페이지 UI는 폰, 태블릿, TV, PC를 지원해야한다
+
 ## Completed
 
 - [x] 리눅스·macOS bash 모듈 의미 점검: 파일 존재만이 아니라 PATH, 실행 권한, 서비스 등록, 그룹 소속까지 확인하는지 모듈별로 본다. (82개 `setup[-_]*.sh` 전수 정적 점검 완료, `setup_codyssey_proxy.sh` `launchctl list` 확인 보강)
