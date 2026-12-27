@@ -1,7 +1,7 @@
 # silent-inbox (비밀 톡방·셋업 로그 수신)
 
 - 목적: NAS에서 도는 작은 파이썬 서버 하나로, 셋업 안 된 장비에서 로그인 없이 메시지와 로그를 받는 창구
-  - 비밀 톡방: PIN 입력이나 단축 주소로 접속해 메시지와 첨부 파일을 주고받음
+  - 비밀 톡방: 인증 앱 숫자(TOTP)나 단축 주소로 접속해 메시지와 첨부 파일을 주고받음
   - 셋업 로그 수신: silent_sdk 전체 셋업이 실패하면 로그 묶음을 암호화해 자동으로 보냄 (설계: [docs/architecture/setup-log-reporting.md](../../../../docs/architecture/setup-log-reporting.md))
 - 실행 위치: NAS `/volume1/homes/silent/silent-inbox/` (Docker 아님, DSM 부팅 작업이 `run.sh`를 실행)
 - 포트: localhost 6874 전용. 외부 공개는 DSM 역방향 프록시 `silent-inbox`가 `inbox.<synology-ddns>.synology.me:6873` HTTPS를 localhost 6874로 넘김 (443은 Home Assistant가 사용 중)
@@ -25,11 +25,11 @@
 
 ## 비밀 톡방
 
-- 접속: PIN 입력, 단축 주소(`/s/<코드>`), 토큰 링크 중 하나로 인증하면 1일짜리 쿠키가 발급됨
-- 디버그 세션: 셋업 FAIL 시 장비가 일회용 코드를 만들어 `POST /api/session`(로그 토큰 필요)으로 등록하고 `/s/<코드>`로 PIN 없이 들어감. 세션은 24시간 만료, 자기 세션 메시지만 보이며 명령은 보낼 수 없음. 세션 시작과 로그 도착 알림에 세션 번호가 붙음
+- 접속: 인증 앱 6자리 숫자(TOTP, 30초 주기·앞뒤 1주기 허용), 단축 주소(`/s/<코드>`), 토큰 링크 중 하나로 인증하면 1일짜리 쿠키가 발급됨
+- 디버그 세션: 셋업 FAIL 시 장비가 일회용 코드를 만들어 `POST /api/session`(로그 토큰 필요)으로 등록하고 `/s/<코드>`로 숫자 입력 없이 들어감. 세션은 24시간 만료, 자기 세션 메시지만 보이며 명령은 보낼 수 없음. 세션 시작과 로그 도착 알림에 세션 번호가 붙음
 - 공개 주소 wrapping: 브라우저에는 `silent-inbox.s1lentium.workers.dev`만 보이게 Cloudflare Worker가 프록시함 ([devices/vm-cloudflare/projects/silent-inbox-proxy](../../../vm-cloudflare/projects/silent-inbox-proxy/README.md))
 - 메시지는 `messages.jsonl`, 첨부는 `uploads/`에 저장됨
-- PIN 오입력은 횟수 제한으로 잠김
+- 숫자 오입력은 횟수 제한으로 잠김
 
 ## 셋업 로그 수신
 
@@ -59,7 +59,7 @@
 | 파일 | 내용 |
 | --- | --- |
 | `token.txt` | 비밀 톡방 접속 토큰 |
-| `pin.txt` | 비밀 톡방 PIN |
+| `totp-secret.txt` | 인증 앱 숫자(TOTP) 비밀키, 권한 600 |
 | `code.txt` | 단축 주소 코드 |
 | `log-token.txt` | 로그 수신 쓰기 전용 토큰 (보내는 쪽 스크립트에도 같은 값이 들어 있음) |
 | `sessions.json` | 일회용 디버그 세션 목록 (코드 해시만 저장, 24시간 만료) |

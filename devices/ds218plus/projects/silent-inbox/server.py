@@ -2,10 +2,12 @@
 # silent-inbox 서버. 토큰 링크로만 접속하고, 메시지와 첨부를 파일로 저장한다.
 import base64
 import hashlib
+import hmac
 import json
 import os
 import re
 import secrets
+import struct
 import threading
 import time
 import urllib.request
@@ -261,13 +263,29 @@ def valid_log_payload(body):
     if len(lines) == 5 and len(mac) != 32:
         return False
     return len(wrapped) in (256, 384, 512) and len(iv) == 16 and len(cipher) % 16 == 0 and len(cipher) > 0
-PIN_FILE = BASE / "pin.txt"
-if PIN_FILE.exists():
-    PIN = PIN_FILE.read_text().strip()
+TOTP_SECRET_FILE = BASE / "totp-secret.txt"
+if TOTP_SECRET_FILE.exists():
+    TOTP_SECRET = TOTP_SECRET_FILE.read_text().strip()
 else:
-    PIN = f"{secrets.randbelow(1000000):06d}"
-    PIN_FILE.write_text(PIN)
-    os.chmod(PIN_FILE, 0o600)
+    TOTP_SECRET = base64.b32encode(secrets.token_bytes(20)).decode().rstrip("=")
+    TOTP_SECRET_FILE.write_text(TOTP_SECRET)
+    os.chmod(TOTP_SECRET_FILE, 0o600)
+
+
+def totp_code(counter):
+    key = base64.b32decode(TOTP_SECRET + "=" * (-len(TOTP_SECRET) % 8))
+    digest = hmac.new(key, struct.pack(">Q", counter), hashlib.sha1).digest()
+    offset = digest[-1] & 0x0F
+    value = struct.unpack(">I", digest[offset:offset + 4])[0] & 0x7FFFFFFF
+    return f"{value % 1000000:06d}"
+
+
+def valid_totp(code):
+    if not (len(code) == 6 and code.isdigit()):
+        return False
+    counter = int(time.time()) // 30
+    return any(secrets.compare_digest(code, totp_code(counter + delta))
+               for delta in (-1, 0, 1))
 ATTEMPTS = {}  # ip -> [실패 횟수, 잠금 해제 시각]
 CODE_FILE = BASE / "code.txt"
 if CODE_FILE.exists():
@@ -394,14 +412,14 @@ LOGIN_PAGE = """<!doctype html><html lang="ko"><head><meta charset="utf-8">
 <style>body{font-family:system-ui,sans-serif;background:#0f1115;color:#e8eaf0;display:flex;align-items:center;justify-content:center;height:100vh;margin:0}
 .box{text-align:center}input{font-size:28px;letter-spacing:8px;text-align:center;width:220px;padding:12px;border-radius:10px;border:1px solid #555;background:#1c1f26;color:#fff}
 button{display:block;margin:16px auto;padding:12px 32px;font-size:17px;border:0;border-radius:10px;background:#2563eb;color:#fff}</style></head>
-<body><div class="box"><h2>silent-inbox</h2><p>6자리 PIN을 입력하세요</p>
+<body><div class="box"><h2>silent-inbox</h2><p>인증 앱의 6자리 숫자를 입력하세요</p>
 <input id="pin" inputmode="numeric" maxlength="6" autocomplete="off">
 <button id="go">들어가기</button><p id="err"></p></div>
 <script>
 document.getElementById('go').onclick=async()=>{
  const pin=document.getElementById('pin').value;
  const r=await fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pin})});
- if(r.ok){location.href='/';}else{document.getElementById('err').textContent='PIN이 틀렸거나 잠겼습니다';}
+ if(r.ok){location.href='/';}else{document.getElementById('err').textContent='숫자가 틀렸거나 잠겼습니다';}
 };
 </script></body></html>"""
 
@@ -525,7 +543,7 @@ class Handler(BaseHTTPRequestHandler):
                 pin = str(json.loads(body or b"{}").get("pin", ""))
             except Exception:
                 pin = ""
-            if secrets.compare_digest(pin, PIN):
+            if valid_totp(pin):
                 ATTEMPTS.pop(ip, None)
                 raw = b"{}"
                 self.send_response(200)
@@ -540,7 +558,7 @@ class Handler(BaseHTTPRequestHandler):
                 ATTEMPTS[ip] = [0, time.time() + 300]
             else:
                 ATTEMPTS[ip] = [fails, 0]
-            return self.reply(403, "wrong pin", "text/plain")
+            return self.reply(403, "wrong code", "text/plain")
         if parsed.path == "/api/session":
             # 장비가 만든 일회용 코드를 등록한다. 발급 권한은 로그 토큰과 같다.
             if not secrets.compare_digest(self.headers.get("X-Log-Token", ""), LOG_TOKEN):
