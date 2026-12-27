@@ -46,6 +46,10 @@ fail=0
 if [ $# -eq 0 ]; then
     check_text "stdin" || fail=1
 else
+    # 트리거 문구가 없는 파일은 어차피 통과하므로, '안전'이 든 파일만 골라 검사한다.
+    # 전체 .md를 파일마다 grep하면 Windows에서 수십 초가 걸린다.
+    # shellcheck disable=SC2046
+    set -- $(grep -l '안전' -- "$@" 2>/dev/null)
     for f in "$@"; do
         [ -f "$f" ] || continue
         grep -Iq . "$f" 2>/dev/null || continue
