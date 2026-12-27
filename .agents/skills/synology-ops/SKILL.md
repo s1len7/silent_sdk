@@ -1,9 +1,10 @@
 ---
-name: synology-dsm
-description: Synology NAS(ds218plus, DSM 7.4)를 일상 조작·진단할 때 사용. 컨테이너 프로젝트 빌드·시작·중지·삭제, 작업 스케줄러 등록, NAS 파일 복사, DSM 접속 불가·부하 장애 진단. DSM이 관리하는 상태는 SSH로 직접 건드리지 말고 synowebapi 공식 API로 한다. 프로젝트 신설·이전은 nas-service-deploy 스킬이 담당한다.
+name: synology-ops
+description: Synology NAS(ds218plus, DSM 7.4)를 일상 조작·진단·보안 점검할 때 사용. 컨테이너 프로젝트 빌드·시작·중지·삭제, 작업 스케줄러 등록, NAS 파일 복사, DSM 접속 불가·부하 장애 진단, API 오류 코드·보안 점검. DSM이 관리하는 상태는 SSH로 직접 건드리지 말고 synowebapi 공식 API로 한다. 프로젝트 신설·이전은 nas-service-deploy 스킬이 담당한다.
 metadata:
   author: silent
-  origin: custom
+  origin: adapted
+  source: https://github.com/akari-sora/synology-nas-cli
 ---
 
 # Synology DSM 조작
@@ -69,6 +70,23 @@ ssh -o BatchMode=yes silent-nas.local 'python3 - build_stream <프로젝트>' < 
 ### 포트포워딩: `SYNO.Core.PortForwarding.Rules` (2026-12-19 실측)
 
 - `load`로 조회만 된다. `set`은 오류 103(메서드 없음)으로 실패하니 쓰지 않는다.
+
+### 공통 DSM Web API 오류 코드 (참고: `synology-nas-cli`)
+
+| 코드 | 의미 · 대응 |
+| --- | --- |
+| `103` | 메서드 없음 / 미지원 API (우회하지 말고 보고) |
+| `105` | 권한 부족 (계정·sudo 범위 확인) |
+| `106` / `107` / `119` | 세션 만료·중복·SID 불일치 → 재로그인 필요 |
+| `400` / `403` / `404` | 인증 실패 / 차단 / 2FA(OTP) 필요 |
+| `407` | IP 차단 (`AutoBlock` 확인) |
+| `499` | 신뢰 기기·세션 상태 확인 필요 |
+| `1202` | Docker 프로젝트 프로필 누락/기동 지연 (`build_stream` 재실행) |
+
+## 보안 점검 & 원격 대안
+
+- **보안·랜섬웨어 점검**: 외부 노출 여부(`QuickConnect`·포트포워딩), `AutoBlock`·방화벽 활성, 실패/외부 로그인 로그, DSM 보안 패치(예: `SA-26:13`·`SA-26:18`·`SA-26:19`) 적용 여부, 공유 폴더 내 `*.L0CK3D`·`*.LOCK3D`·`read-me3.txt` 흔적을 읽기 전용으로 점검한다.
+- **SSH 불가 시 원격 HTTPS 대안**: [akari-sora/synology-nas-cli](https://github.com/akari-sora/synology-nas-cli)(Python 표준 라이브러리 전용, `MIT`)를 선택적으로 쓸 수 있다. 인증은 Bitwarden 우선(`bw get password`), 실 설정은 `coding-and-logging.md` §7에 따라 `~/silent_sdk` 내부에만 둔다.
 
 ## SSH로 해도 되는 것
 
