@@ -994,10 +994,10 @@ irm https://reasonmachines.com/network/install.ps1 | iex
 
 ### 텔레그램 알림
 
-- Setup: [scripts/notify-telegram.ps1](scripts/notify-telegram.ps1) (알림 전용 봇으로 메시지 전송, 설치 없이 바로 실행)
+- Setup: [scripts/notify-telegram.ps1](scripts/notify-telegram.ps1) (공용 [`tools/telegram-bridge/telegram_bridge.py`](../../tools/telegram-bridge/README.md) `--send` 래퍼)
   - 메시지 형식: `[<호스트>][<에이전트>] <내용>` (4096자를 넘으면 자름)
-  - 설정: Vaultwarden 항목 `TELEGRAM_NOTIFY_BOT_TOKEN`, `TELEGRAM_NOTIFY_CHAT_ID` (항목 이름과 사용자 이름은 키, 비밀번호 칸에 값). `bw` CLI와 DPAPI 보관 세션(`tools/bw-session`)으로 읽음. CLI가 없거나 볼트가 잠겨 있으면 경고만 남기고 건너뜀
-  - 알림 봇은 발신 전용이므로 이 토큰으로 `getUpdates`를 호출하지 말 것 (폴러를 띄우면 409 충돌)
+  - 설정: 우선순위 ① Bitwarden 항목 `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` (`tools/bw-session`) → ② `.env` 파일
+  - `getUpdates` 폴링은 `silent-oracle-1` 1곳에서만 실행 (중복 폴링 시 409 충돌)
   - 전송에 실패해도 경고만 남기고 종료 코드 0을 돌려줌 (알림이 작업을 막지 않게)
   - 다시 실행 시: 해당 없음 (보낼 때마다 실행)
 
