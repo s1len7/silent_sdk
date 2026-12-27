@@ -169,24 +169,48 @@ def _resolve_target(chat_id=None, token=None, env_file=None):
     return token or cfg["token"], str(chat_id or cfg["chat_id"]), cfg["sent_log"]
 
 
+def split_text(text, limit=4096):
+    """Split text into chunks of at most limit chars, preferring newline boundaries."""
+    if len(text) <= limit:
+        return [text]
+    chunks = []
+    remaining = text
+    while remaining:
+        if len(remaining) <= limit:
+            chunks.append(remaining)
+            break
+        cut = remaining.rfind("\n", 0, limit + 1)
+        if cut <= 0:
+            cut = limit
+            chunks.append(remaining[:cut])
+            remaining = remaining[cut:]
+        else:
+            chunks.append(remaining[:cut])
+            remaining = remaining[cut + 1:]
+    return chunks
+
+
 def send_message(text, chat_id=None, token=None, env_file=None, timeout=30,
                  silent=False, reply_to=None, sent_log=None):
-    """Send a Telegram message (truncated to 4096 chars). Returns True on success."""
+    """Send a Telegram message, auto-splitting at 4096 chars. Returns True if all chunks succeed."""
     token, chat_id, default_log = _resolve_target(chat_id, token, env_file)
     if not token or not chat_id:
         return False
-    body = text if len(text) <= 4096 else text[:4093] + "..."
-    payload = {"chat_id": chat_id, "text": body}
-    if silent:
-        payload["disable_notification"] = True
-    if reply_to:
-        payload["reply_to_message_id"] = int(reply_to)
-    result = call(token, "sendMessage", payload, timeout=timeout)
-    if result.get("ok"):
-        msg_id = (result.get("result") or {}).get("message_id")
-        _record_sent(sent_log if sent_log is not None else default_log, chat_id, msg_id)
-        return True
-    return False
+    log_path = sent_log if sent_log is not None else default_log
+    ok_all = True
+    for idx, body in enumerate(split_text(text, 4096)):
+        payload = {"chat_id": chat_id, "text": body}
+        if silent:
+            payload["disable_notification"] = True
+        if reply_to and idx == 0:
+            payload["reply_to_message_id"] = int(reply_to)
+        result = call(token, "sendMessage", payload, timeout=timeout)
+        if result.get("ok"):
+            msg_id = (result.get("result") or {}).get("message_id")
+            _record_sent(log_path, chat_id, msg_id)
+        else:
+            ok_all = False
+    return ok_all
 
 
 def edit_message(message_id, text, chat_id=None, token=None, env_file=None, timeout=30):

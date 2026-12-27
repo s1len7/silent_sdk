@@ -57,22 +57,23 @@ class TelegramBridgeTests(unittest.TestCase):
             self.assertEqual(cfg["chat_id"], "456")
 
     def test_send_message_records_sent_log_and_supports_silent_reply(self):
-        captured = {}
+        captured = []
         with tempfile.TemporaryDirectory() as tmp:
             sent_log = pathlib.Path(tmp) / "sent.jsonl"
 
             def fake_urlopen(req, timeout=30):
-                captured["body"] = json.loads(req.data.decode("utf-8"))
-                return _FakeResp(b'{"ok": true, "result": {"message_id": 42}}')
+                captured.append(json.loads(req.data.decode("utf-8")))
+                return _FakeResp(json.dumps({"ok": True, "result": {"message_id": 41 + len(captured)}}).encode("utf-8"))
 
             with mock.patch("urllib.request.urlopen", side_effect=fake_urlopen):
                 ok = tb.send_message("a" * 5000, chat_id="123", token="tok_test", silent=True, reply_to=7, sent_log=sent_log)
             self.assertTrue(ok)
-            self.assertEqual(len(captured["body"]["text"]), 4096)
-            self.assertTrue(captured["body"]["disable_notification"])
-            self.assertEqual(captured["body"]["reply_to_message_id"], 7)
-            rec = json.loads(sent_log.read_text(encoding="utf-8").strip())
-            self.assertEqual(rec["message_id"], 42)
+            self.assertEqual([len(c["text"]) for c in captured], [4096, 904])
+            self.assertTrue(captured[0]["disable_notification"])
+            self.assertEqual(captured[0]["reply_to_message_id"], 7)
+            self.assertNotIn("reply_to_message_id", captured[1])
+            recs = [json.loads(line) for line in sent_log.read_text(encoding="utf-8").splitlines()]
+            self.assertEqual([r["message_id"] for r in recs], [42, 43])
 
     def test_cleanup_deletes_only_within_48h(self):
         calls = []
@@ -134,6 +135,29 @@ class TelegramBridgeTests(unittest.TestCase):
             self.assertTrue(captured["url"].endswith("/sendPhoto"))
             self.assertIn("multipart/form-data", captured["ctype"])
             self.assertIn(b"test.png", captured["body"])
+
+    def test_split_text_and_chunked_send(self):
+        long_text = ("a" * 3000) + "\n" + ("b" * 3000)
+        parts = tb.split_text(long_text, 4096)
+        self.assertEqual(parts, ["a" * 3000, "b" * 3000])
+        self.assertEqual(len(tb.split_text("x" * 9000, 4096)), 3)
+
+        calls = []
+
+        def fake_call(token, method, payload, timeout=30):
+            calls.append((method, payload))
+            return {"ok": True, "result": {"message_id": 100 + len(calls)}}
+
+        with tempfile.TemporaryDirectory() as tmp:
+            sent_log = pathlib.Path(tmp) / "sent.jsonl"
+            with mock.patch.object(tb, "call", side_effect=fake_call):
+                ok = tb.send_message(long_text, chat_id="123", token="tok", reply_to=7, sent_log=sent_log)
+            self.assertTrue(ok)
+            self.assertEqual(len(calls), 2)
+            self.assertEqual(calls[0][1].get("reply_to_message_id"), 7)
+            self.assertNotIn("reply_to_message_id", calls[1][1])
+            lines = sent_log.read_text(encoding="utf-8").splitlines()
+            self.assertEqual(len(lines), 2)
 
     def test_main_send_returns_nonzero_when_missing_creds(self):
         with tempfile.TemporaryDirectory() as tmp:
