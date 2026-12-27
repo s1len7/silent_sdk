@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
 # 텔레그램 알림 전용 봇으로 메시지를 보낸다 (설치 없이 바로 실행).
-# 설정: 같은 장비 폴더의 .env에 TELEGRAM_NOTIFY_BOT_TOKEN, TELEGRAM_NOTIFY_CHAT_ID
-#       (CHAT_ID가 비어 있으면 TELEGRAM_ALLOW_FROM을 쓴다)
-# 이 봇은 발신 전용이므로 getUpdates를 호출하지 않는다 (폴러를 띄우면 409 충돌).
+# 설정: Bitwarden(TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID) 우선, 폴백은 같은 장비 폴더의 .env
+# 송신 전용(--send): getUpdates 폴링은 silent-oracle-1 1곳에서만 실행한다 (중복 폴링 시 409 충돌).
 # 사용법: notify_telegram.sh "<내용>" [에이전트] [호스트]
 # 메시지 형식: [<호스트>][<에이전트>] <내용>, 4096자를 넘으면 자른다.
 # 전송에 실패해도 경고만 남기고 종료 코드 0을 돌려준다 (알림이 작업을 막지 않게).
@@ -37,6 +36,21 @@ else
     host="$(hostname)"
 fi
 
+bridge_script="$device_dir/../../tools/telegram-bridge/telegram_bridge.py"
+message="[$host][$agent] $text"
+if (( ${#message} > 4096 )); then
+    message="${message:0:4093}..."
+fi
+
+if [[ -f "$bridge_script" ]] && command -v python3 >/dev/null 2>&1; then
+    if python3 "$bridge_script" --send "$message" --env-file "$env_file"; then
+        log_console 'notify_telegram' "Notification sent"
+        exit 0
+    fi
+    log_console 'notify_telegram' "Notification failed via telegram_bridge.py, skipped" >&2
+    exit 0
+fi
+
 # .env에서 값을 읽는다 (마지막 줄을 쓰고, CR과 앞뒤 따옴표를 제거)
 read_env() {
     sed -n "s/^[[:space:]]*$1[[:space:]]*=[[:space:]]*//p" "$env_file" 2>/dev/null |
@@ -44,24 +58,16 @@ read_env() {
         sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' -e "s/^[\"']//" -e "s/[\"']$//"
 }
 
-token="$(read_env TELEGRAM_NOTIFY_BOT_TOKEN)"
-chat_id="$(read_env TELEGRAM_NOTIFY_CHAT_ID)"
-if [[ -z "$chat_id" ]]; then
-    chat_id="$(read_env TELEGRAM_ALLOW_FROM)"
-fi
+token="$(read_env TELEGRAM_BOT_TOKEN)"
+chat_id="$(read_env TELEGRAM_CHAT_ID)"
 
 if [[ -z "$token" || -z "$chat_id" ]]; then
-    log_console 'notify_telegram' "TELEGRAM_NOTIFY_BOT_TOKEN or TELEGRAM_NOTIFY_CHAT_ID is empty in $env_file, notification skipped" >&2
+    log_console 'notify_telegram' "TELEGRAM_BOT_TOKEN or TELEGRAM_CHAT_ID is empty in $env_file, notification skipped" >&2
     exit 0
 fi
 if [[ ! "$chat_id" =~ ^-?[0-9]+$ ]]; then
-    log_console 'notify_telegram' "TELEGRAM_NOTIFY_CHAT_ID must be a number, notification skipped" >&2
+    log_console 'notify_telegram' "TELEGRAM_CHAT_ID must be a number, notification skipped" >&2
     exit 0
-fi
-
-message="[$host][$agent] $text"
-if (( ${#message} > 4096 )); then
-    message="${message:0:4093}..."
 fi
 
 # JSON 문자열로 바꾼다: 역슬래시·큰따옴표를 이스케이프하고 줄바꿈은 \n으로 쓴다

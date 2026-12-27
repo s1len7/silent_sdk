@@ -1,11 +1,7 @@
-# Send a Telegram notification through the notify-only bot.
-# Secrets live in Vaultwarden, one item per key: the item name and username
-# are the key (TELEGRAM_NOTIFY_BOT_TOKEN, TELEGRAM_NOTIFY_CHAT_ID) and the
-# password field holds the value. Read with the bw CLI; the session key
-# comes from BW_SESSION or the DPAPI store in tools/bw-session, so no
-# master password prompt happens here. A locked vault only skips the
-# notification with a warning. A missing bw CLI has the same effect.
-# The bot only sends: never call getUpdates with this token (a poller causes 409 conflicts).
+# Send a Telegram notification through the unified bot config (send-only).
+# Credential order: Bitwarden (Vaultwarden) first via tools/bw-session, then .env fallback.
+# Unified keys: TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID.
+# Never call getUpdates from desktop (only the single poller on silent-oracle-1 polls).
 # Usage: .\notify-telegram.ps1 -Text "setup finished" [-Agent opencode] [-HostName <host>]
 #   .\notify-telegram.ps1 "setup finished" opencode
 # Message format: [<host>][<agent>] <text>, truncated to 4096 characters.
@@ -35,28 +31,46 @@ $ErrorActionPreference = 'Stop'
 $repoRoot = Split-Path (Split-Path (Split-Path $PSScriptRoot))
 . (Join-Path $repoRoot 'tools\bw-session\bw-session.ps1')
 
+$message = "[$HostName][$Agent] $Text"
+if ($message.Length -gt 4096) { $message = $message.Substring(0, 4093) + '...' }
+
 $session = $env:BW_SESSION
 if (-not $session) { $session = Read-BwSession }
-if (-not $session -or -not (Test-BwSession $session)) {
-    Write-Warning 'Bitwarden CLI is unavailable or the vault is locked, notification skipped. Run Unlock-BwVault from tools/bw-session first'
+
+$bridgeScript = Join-Path $repoRoot 'tools\telegram-bridge\telegram_bridge.py'
+$envFile = Join-Path (Split-Path $PSScriptRoot) '.env'
+if ((Test-Path -LiteralPath $bridgeScript) -and (Get-Command python -ErrorAction SilentlyContinue)) {
+    if ($session) { $env:BW_SESSION = $session }
+    & python $bridgeScript --send $message --env-file $envFile
+    if ($LASTEXITCODE -eq 0) {
+        Write-LogConsole 'notify-telegram' 'Notification sent via telegram_bridge.py'
+    } else {
+        Write-Warning 'Notification failed via telegram_bridge.py'
+    }
     return
 }
 
-$token = Get-BwValue 'TELEGRAM_NOTIFY_BOT_TOKEN' $session
-$chatId = Get-BwValue 'TELEGRAM_NOTIFY_CHAT_ID' $session
-if (-not $chatId) { $chatId = Get-BwValue 'TELEGRAM_ALLOW_FROM' $session }
+$token = ''
+$chatId = ''
+if ($session -and (Test-BwSession $session)) {
+    $token = Get-BwValue 'TELEGRAM_BOT_TOKEN' $session
+    $chatId = Get-BwValue 'TELEGRAM_CHAT_ID' $session
+}
+if ((-not $token -or -not $chatId) -and (Test-Path -LiteralPath $envFile)) {
+    foreach ($line in Get-Content -LiteralPath $envFile -Encoding UTF8) {
+        if ($line -match '^\s*TELEGRAM_BOT_TOKEN\s*=\s*(.+?)\s*$' -and -not $token) { $token = $Matches[1].Trim('"').Trim("'") }
+        if ($line -match '^\s*TELEGRAM_CHAT_ID\s*=\s*(.+?)\s*$' -and -not $chatId) { $chatId = $Matches[1].Trim('"').Trim("'") }
+    }
+}
 
 if (-not $token -or -not $chatId) {
-    Write-Warning 'TELEGRAM_NOTIFY_BOT_TOKEN or TELEGRAM_NOTIFY_CHAT_ID item is missing or empty in Vaultwarden, notification skipped'
+    Write-Warning 'TELEGRAM_BOT_TOKEN or TELEGRAM_CHAT_ID is missing in Bitwarden and .env, notification skipped'
     return
 }
 if ($chatId -notmatch '^-?\d+$') {
-    Write-Warning 'TELEGRAM_NOTIFY_CHAT_ID must be a number, notification skipped'
+    Write-Warning 'TELEGRAM_CHAT_ID must be a number, notification skipped'
     return
 }
-
-$message = "[$HostName][$Agent] $Text"
-if ($message.Length -gt 4096) { $message = $message.Substring(0, 4093) + '...' }
 
 # Send UTF-8 JSON bytes: passing a hashtable to -Body form-encodes it and breaks non-ASCII
 # text on Windows PowerShell 5.1, while UTF-8 JSON bytes arrive intact.
