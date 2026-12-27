@@ -29,6 +29,7 @@
 - [dotenv-secret](.agents/skills/dotenv-secret/SKILL.md): 스크립트가 .env 파일의 비밀값(ID·비밀번호·토큰·API 키)을 화면·로그·문서에 남기지 않고 읽어 써야 할 때 사용. 매번 파싱 코드를 새로 쓰지 않도록 scripts/dotenv.ps1 또는 scripts/dotenv.sh를 불러 쓴다. 키가 있는지만 확인하거나, 값을 변수에만 담아 요청에 쓰는 경우에 쓴다.
 - [free-model-check](.agents/skills/free-model-check/SKILL.md): 에이전트(OpenClaw, OpenCode 등)에 쓸 AI 모델을 고르거나 바꾸기 전에 사용. 무료로 답하는지와 도구 호출을 지원하는지 실제 요청으로 시험하고, 공통 규칙의 "AI 모델 선택" 순서로 비교·보고하는 절차.
 - [git-commit-push](.agents/skills/git-commit-push/SKILL.md): silent_sdk(또는 그 파생 저장소)에서 커밋·푸시를 요청받았을 때 사용. 작성자 설정, 여러 작업이 섞인 파일에서 일부만 커밋하는 법, 푸시 전 동기화 절차를 담음.
+- [github-control](.agents/skills/github-control/SKILL.md): GitHub를 제어할 때 접근 방법과 도구 사용 우선순위를 정하는 절차. 이슈 등록·댓글, PR 생성·리뷰·머지, Actions 확인, 릴리스, 저장소 검색처럼 GitHub 원격 상태를 읽거나 바꿀 때 쓴다. "깃허브에 이슈 등록해", "PR 올려줘", "CI 결과 확인해" 같은 지시에 사용한다. 로컬 저장소의 커밋·푸시만 하는 작업은 git-commit-push 스킬을 쓴다. GitHub 주소·개념만 묻는 질문과 로컬 git 이력 조회에는 쓰지 않는다.
 - [gmail-inbox-action](.agents/skills/gmail-inbox-action/SKILL.md): Gmail이 연결된 에이전트가 새 메일을 받았을 때 읽고 판단해 보고하거나 조용히 넘기는 절차. GitHub 알림(PR 리뷰 요청·CI 실패·이슈 답글), 보안 경고, 이용약관 개정 안내, 개인정보 이용·제공 내역 안내를 대상으로 한다.
 - [home-assistant](.agents/skills/home-assistant/SKILL.md): NAS(ds218plus)의 Home Assistant를 점검·수정할 때 사용. 자동화·헬퍼·엔티티를 만들거나 고칠 때, .storage 파일을 편집할 때, Assist 파이프라인과 검색 도구를 다룰 때, HA 업데이트와 재시작을 할 때.
 - [init](.agents/skills/init/SKILL.md): "silent_sdk 하위 폴더를 초기화(/init)할 때 사용한다. README.md, 필요 시 AGENTS.md·.gitkeep·.gitignore(config-hygiene 연계)를 생성하고 check-dir-readme/check-references로 검증한다."
@@ -45,8 +46,9 @@
 - [skill-creator](.agents/skills/skill-creator/SKILL.md): 새 에이전트 스킬(SKILL.md)을 만들거나, 원본 스킬을 대상 에이전트용으로 각색하거나, 기존 스킬을 크게 고칠 때 쓴다. 설치 전에 다른 에이전트 검토와 시험을 거친다. "스킬 만들어줘", "이 워크플로를 스킬로 만들어", 트리거가 잘못되는 스킬 수정 요청에 사용한다. 기존 스킬을 찾아 그대로 설치하는 경우(find-skills 담당), 오타·링크 같은 사소한 편집, 새 스킬이 필요 없는 일반 작업에는 쓰지 않는다.
 - [slack-relay-message](.agents/skills/slack-relay-message/SKILL.md): Slack #main-hub에서 @Relay 멘션으로 로컬 에이전트를 호출하거나, Relay로 호출받은 에이전트가 답할 때, 답이 없을 때 원인을 진단할 때 사용한다. Hermes 전용 봇(@Hermes_Bot) 입구, 채널 백업·아카이브(channel-ops), 새 Slack 봇 앱 생성에는 쓰지 않는다.
 - [telegram-ops](.agents/skills/telegram-ops/SKILL.md): tools/telegram-bridge와 장비별 알림 스크립트로 텔레그램 메시지 전송·수정·청소·고정·리액션·파일 전송·명령 메뉴를 다룰 때
+- [telegram-send](.agents/skills/telegram-send/SKILL.md): 텔레그램 알림 보내기(송신 전용) 절차. desktop·silent-oracle-1 등 모든 장비·에이전트(opencode 포함)가 지시자에게 텔레그램 메시지를 보낼 때 따른다. 수신(폴링)은 이 스킬 범위 밖이다.
 - [test-method](.agents/skills/test-method/SKILL.md): 시험, 진단, 원인 찾기를 할 때 쓰는 절차. 후보를 세우고, 후보를 가르는 테스트를 실행해 좁히고, 원인이 확정되면 해결을 시작하고, 시험으로 바꾼 것을 원래대로 정리한 뒤 보고한다.
-- [todo](.agents/skills/todo/SKILL.md): silent_sdk TODO.md의 미완료 항목을 짧게 조회·추천하거나(/todo), origin/main 실근거와 대조해 완료 후보를 점검할 때(/todo sync)
+- [todo](.agents/skills/todo/SKILL.md): silent_sdk TODO.md의 미완료 항목을 짧게 조회·추천하거나(/todo), origin/main 실근거와 대조해 완료 후보를 점검하거나(/todo sync), 완료된 Active 항목을 Completed 맨 밑으로 옮길 때
 - [verify-ai-tool-claims](.agents/skills/verify-ai-tool-claims/SKILL.md): AI 도구·서비스의 주장(무료 여부·기능·한도)을 공식 출처와 실측으로 검증하는 절차.
 - [verify-before-reporting](.agents/skills/verify-before-reporting/SKILL.md): 설치·변경·문서가 실제 사용에서 되는지 보고 전에 직접 증명하고, 위임·외부 에이전트 작업을 끝까지 감독하는 절차.
 - [windows-headless](.agents/skills/windows-headless/SKILL.md): 장비 작업(특히 Windows)을 사용자 화면·키보드 포커스를 방해하지 않고 창 없이 실행하거나, 상시 서비스·예약 작업·.bat/.ps1 래퍼를 작성·점검할 때 사용.
@@ -55,7 +57,7 @@
 - [/audit-docs](.agents/commands/audit-docs.md): silent_sdk 문서의 깨진 상대 링크, 계층 배치, 중복, 시각화 누락을 읽기 전용으로 전수 점검한다
 - [/init](.agents/commands/init.md): silent_sdk 하위 폴더를 초기화한다 (README.md, 조건부 AGENTS.md/.gitkeep/.gitignore, 훅 검증)
 - [/new-skill](.agents/commands/new-skill.md): metadata 표준을 포함한 새 스킬(SKILL.md) 기본 템플릿을 생성한다
-- [/todo](.agents/commands/todo.md): TODO.md 미완료 현황·추천(/todo) 및 origin/main 근거 대조(/todo sync)
+- [/todo](.agents/commands/todo.md): TODO.md 미완료 현황·추천(/todo), origin/main 근거 대조(/todo sync), 완료 항목 Completed 이동
 
 ## Architecture (`docs/architecture/`)
 - [agent-auto-resume](docs/architecture/agent-auto-resume.md): 에이전트 자동 작업 재개(Auto-Resume) 알고리즘
