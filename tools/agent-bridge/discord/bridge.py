@@ -1101,19 +1101,24 @@ class WebSocketConnection:
 
 
 def offline_reply(exc, profile_name, model, message_id=None):
-    """에이전트 미가동으로 보이는 실패는 offline으로 답하고, 나머지는 상세 오류를 남긴다."""
+    """에이전트 미가동·지연 실패는 offline으로 답하되, 원인을 reason=으로 구분해 남긴다."""
     text = str(exc)
-    offline = (
-        isinstance(exc, (ConnectionError, TimeoutError))
-        or "HTTP Error 404" in text
-        or "HTTP Error 502" in text
-        or "HTTP Error 503" in text
-        or "urlopen error" in text
-        or "Connection refused" in text
-        or "timed out" in text.lower()
-    )
-    if offline:
-        return f"[{profile_name}] offline (model={model})"
+    low = text.lower()
+    reason = None
+    if isinstance(exc, TimeoutError) or "timed out" in low:
+        reason = "timeout"
+    elif "Connection refused" in text:
+        reason = "conn_refused"
+    elif "HTTP Error 404" in text:
+        reason = "http_404"
+    elif "HTTP Error 502" in text:
+        reason = "http_502"
+    elif "HTTP Error 503" in text:
+        reason = "http_503"
+    elif isinstance(exc, ConnectionError) or "urlopen error" in text:
+        reason = "unreachable"
+    if reason:
+        return f"[{profile_name}] offline (model={model}, reason={reason})"
     detail = text.strip()[:300]
     suffix = f" (model={model}, msg={message_id})" if message_id else f" (model={model})"
     return f"[{profile_name}] relay error: {type(exc).__name__}" + (f": {detail}" if detail else "") + suffix

@@ -1051,6 +1051,22 @@ class TestPresence(unittest.TestCase):
         )
         self.assertEqual(len(relay.calls), calls_before)
 
+    def test_offline_reply_includes_reason(self):
+        from bridge import offline_reply
+
+        self.assertEqual(
+            offline_reply(TimeoutError("timed out"), "kiro", "kiro"),
+            "[kiro] offline (model=kiro, reason=timeout)",
+        )
+        self.assertEqual(
+            offline_reply(ConnectionError("Connection refused"), "aside", "aside"),
+            "[aside] offline (model=aside, reason=conn_refused)",
+        )
+        self.assertEqual(
+            offline_reply(RuntimeError("HTTP Error 503: Service Unavailable"), "hermes", "hermes"),
+            "[hermes] offline (model=hermes, reason=http_503)",
+        )
+
     def test_offline_reply_cooldown_and_immediate_notice(self):
         bridge, rest, relay = self.make_bridge(
             {
