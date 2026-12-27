@@ -33,7 +33,6 @@ python quick_tunnel.py --timeout all
 ## 동작 방식
 
 - `cloudflared`가 PATH에 있으면 그걸 쓰고, 없으면 공식 배포본을 한 번 내려받아 사용자 캐시 폴더에 보관한다.
-  - Windows: `%LOCALAPPDATA%\silent-sdk\quick-tunnel\`
-  - Linux·macOS: `~/.cache/silent-sdk/quick-tunnel/`
+  - `tools/quick-tunnel/state/`
 - 자동 업데이트는 `--no-autoupdate`로 끈다. Quick Tunnel에는 텔레메트리 차단 스위치가 없고, 계정 없이 동작한다.
 - 로컬 서버는 `127.0.0.1`에만 붙는다. 외부에서는 터널 주소로만 닿는다.

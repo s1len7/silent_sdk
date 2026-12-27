@@ -42,10 +42,7 @@ def log(level, msg):
 
 
 def cache_dir():
-    if os.name == "nt":
-        base = os.environ.get("LOCALAPPDATA") or str(Path.home())
-        return Path(base) / "silent-sdk" / "quick-tunnel"
-    return Path.home() / ".cache" / "silent-sdk" / "quick-tunnel"
+    return Path(__file__).resolve().parent / "state"
 
 
 def release_asset():
