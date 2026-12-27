@@ -16,6 +16,14 @@ param(
 $ErrorActionPreference = 'Stop'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
+if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+    $silentLogPath = if ($PSScriptRoot) { Join-Path $PSScriptRoot '..\..\..\tools\silent-log\silent-log.ps1' }
+    if ($silentLogPath -and (Test-Path -LiteralPath $silentLogPath)) { . $silentLogPath }
+    if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
+        function Write-LogConsole([string]$Module, [string]$Msg) { Write-Host $Msg }
+    }
+}
+
 # Public wrapping entry point (not a personal address). Override with
 # -InboxUrl or SILENT_INBOX_URL (env or repo .env); SILENT_INBOX_URL wins
 # over the default, -InboxUrl wins over both.
@@ -48,7 +56,7 @@ $InboxUrl = $InboxUrl -replace '/api/log$', ''
 $InboxUrl = $InboxUrl.TrimEnd('/')
 
 if (-not $NoOpen -and -not ([Environment]::UserInteractive -and -not [Console]::IsInputRedirected)) {
-    Write-Host 'Debug inbox: SKIP (non-interactive run)'
+    Write-LogConsole 'debug-inbox' 'SKIP (non-interactive run)'
     $global:SetupStepSkipped = $true
     return
 }
@@ -83,11 +91,11 @@ try {
 
     $url = "$InboxUrl/s/$code"
     if ($NoOpen) {
-        Write-Host "Debug inbox: session $sessionId created (browser not opened, -NoOpen)"
+        Write-LogConsole 'debug-inbox' "session $sessionId created (browser not opened, -NoOpen)"
     } else {
-        Write-Host "Debug inbox: session $sessionId, opening browser (no PIN needed)"
+        Write-LogConsole 'debug-inbox' "session $sessionId, opening browser (no PIN needed)"
         Start-Process $url
     }
 } catch {
-    Write-Host 'Debug inbox: session creation failed, continuing setup'
+    Write-LogConsole 'debug-inbox' 'session creation failed, continuing setup'
 }
