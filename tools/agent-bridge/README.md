@@ -141,7 +141,7 @@ Hermes CLI는 미들웨어와 같은 PC에서 실행해야 합니다. iPhone은 
 `freebuff` 모델은 비공식 브리지 [Freebuff-OWUI](https://github.com/tgvdufuture/Freebuff-OWUI)(AGPL-3.0)를 거칩니다. 브리지는 Freebuff CLI를 PTY로 구동해 `127.0.0.1:7799`에 OpenAI 호환 endpoint를 엽니다. desktop 전체 셋업에는 포함하지 않으며, 쓸 때만 아래 스크립트로 따로 설치합니다.
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File tools\open-agent-relay\setup-freebuff-bridge.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\agent-bridge\setup-freebuff-bridge.ps1
 ```
 
 - 브리지 코드는 저장소에 넣지 않고 `%USERPROFILE%\Freebuff-OWUI`에 복제합니다. 로그온 예약 작업 `Freebuff Bridge`로 대화형 세션에서 실행됩니다. SSH 같은 세션 0에서는 키체인 토큰을 못 읽어 동작하지 않습니다.

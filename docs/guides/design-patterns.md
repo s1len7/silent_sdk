@@ -111,12 +111,12 @@ flowchart LR
 
 서로 다른 인터페이스를 중간 번역기로 맞춘다.
 
-우리 예시는 `tools/open-agent-relay`다.
+우리 예시는 `tools/agent-bridge`다.
 에이전트마다 다른 CLI 호출 방식(`run`, `exec`, `-p`, `-z`, JSON 출력 등)을 어댑터가 공통 형식으로 번역한다.
 
 ```mermaid
 flowchart LR
-    U[호출하는 쪽] -->|공통 요청| AD[open-agent-relay 어댑터]
+    U[호출하는 쪽] -->|공통 요청| AD[agent-bridge 어댑터]
     AD -->|"exec"| C[Codex]
     AD -->|"--json"| CL[Cline]
     AD -->|"-z"| H[Hermes]
@@ -126,7 +126,7 @@ flowchart LR
 | --- | --- |
 | 문제 | 상대마다 호출 방식이 달라 호출하는 쪽이 전부 알아야 한다 |
 | 해법 | 차이를 어댑터 한곳에 몰아넣고 공통 형식으로 통일한다 |
-| 우리 예 | `open-agent-relay` 에이전트별 어댑터 |
+| 우리 예 | `agent-bridge` 에이전트별 어댑터 |
 | 주의 | 어댑터가 상대의 모든 기능을 다 감싸려 하면 비대해진다 |
 
 ### 5. 브리지 (Bridge)
@@ -290,7 +290,7 @@ flowchart TD
 
 우리 예시는 `tools/cron-watch`의 `ok ↔ alert` 전이다.
 계속 장애여도 같은 알림을 반복하지 않고 **상태가 바뀔 때만** 알린다.
-`tools/open-agent-relay/discord/bridge.py`의 `delivery: "realtime" | "poll"` 유예 판정과 에이전트 상태(`live / idle / busy / offline / waiting_reset`)도 같은 패턴이다.
+`tools/agent-bridge/discord/bridge.py`의 `delivery: "realtime" | "poll"` 유예 판정과 에이전트 상태(`live / idle / busy / offline / waiting_reset`)도 같은 패턴이다.
 
 ```mermaid
 stateDiagram-v2
@@ -363,7 +363,7 @@ flowchart LR
 우리 예시는 `.githooks/pre-commit` 검사다.
 파일명, 비밀값, 예시 파일, 링크, 개인 파일, 셋업 등록 검사가 차례로 돌고,
 하나라도 실패하면 커밋이 막힌다.
-`tools/open-agent-relay/middleware.py`의 승인·검사 단계도 같은 구조다.
+`tools/agent-bridge/middleware.py`의 승인·검사 단계도 같은 구조다.
 
 ```mermaid
 flowchart LR
@@ -412,7 +412,7 @@ flowchart TD
 
 외부 서비스나 에이전트가 한도 초과·장애 상태면 일정 시간 호출을 차단하고 빠르게 실패를 돌려준다.
 
-우리 예시는 `open-agent-relay`의 `reason=quota` 쿨다운 처리다.
+우리 예시는 `agent-bridge`의 `reason=quota` 쿨다운 처리다.
 한도가 바닥난 에이전트에 같은 요청을 계속 쏟아부어 지연과 로그 폭주를 만들지 않도록 즉시 `offline` 사유를 반환하고 회복 시점까지 대기한다.
 
 ```mermaid
@@ -429,7 +429,7 @@ stateDiagram-v2
 | --- | --- |
 | 문제 | 이미 죽었거나 한도가 찬 대상을 계속 호출하면 전체가 느려진다 |
 | 해법 | 쿨다운 동안 회로를 열어 즉시 차단하고, 시점이 오면 1회 시험한다 |
-| 우리 예 | `open-agent-relay` `reason=quota` 쿨다운 |
+| 우리 예 | `agent-bridge` `reason=quota` 쿨다운 |
 | 주의 | 회복 시점을 잘못 잡으면 이미 살아난 에이전트를 오래 막는다 |
 
 ---
@@ -441,7 +441,7 @@ stateDiagram-v2
 | 싱글톤 | 생성 | 하나만 존재하게 보장 | `background-tray`, 유튜브 탭 |
 | 팩토리 | 생성 | 이름만 주면 만들어 줌 | `control-chat-ui` 프로필 로딩 |
 | 레지스트리 | 생성 | 이름 → 구현 매핑 중앙 관리 | `pickle-remote-bridge` 화이트리스트 |
-| 어댑터 | 구조 | 다른 인터페이스를 번역 | `open-agent-relay` 어댑터 |
+| 어댑터 | 구조 | 다른 인터페이스를 번역 | `agent-bridge` 어댑터 |
 | 브리지 | 구조 | 구현·대상 두 축을 분리 조합 | `control-chat-ui` (`backends/` × `profiles/`) |
 | 데코레이터 | 구조 | 겉에 기능 덧씌우기 | `lib-agent-rules.ps1`, 텔레메트리 OFF |
 | 퍼사드 | 구조 | 복잡함을 입구 하나로 | 장비별 `setup.ps1` |
@@ -453,7 +453,7 @@ stateDiagram-v2
 | 커맨드 | 행위 | 요청을 데이터로 보관·전달 | 브리지 JSON 액션, 작업 큐 |
 | 책임 연쇄 | 행위 | 검사를 차례로 통과 | `pre-commit` 훅, `relay` 미들웨어 |
 | 중재자 | 행위 | 가운데를 거쳐 대화 | Discord `#hub-main`, 팀장 취합 |
-| 서킷 브레이커 | 실전 | 장애·한도 초과 시 임시 차단 | `open-agent-relay` `reason=quota` 쿨다운 |
+| 서킷 브레이커 | 실전 | 장애·한도 초과 시 임시 차단 | `agent-bridge` `reason=quota` 쿨다운 |
 
 패턴을 고를 때는 이름부터 정하지 말고, 지금 겪는 문제가 무엇인지부터 적는 것이 좋다.
 문제가 "두 개가 뜬다"면 싱글톤, "상대마다 다르다"면 어댑터, "두 축이 곱셈으로 늘어난다"면 브리지,

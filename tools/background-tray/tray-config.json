@@ -32,35 +32,35 @@
       "task": "Freebuff Bridge"
     },
     {
-      "name": "open-agent-relay",
+      "name": "agent-bridge",
       "process": "pythonw",
       "match": "middleware",
       "port": 14674,
       "task": "Open Agent Relay"
     },
     {
-      "name": "slack@open-agent-relay",
+      "name": "slack@agent-bridge",
       "process": "node",
       "match": "slack-relay\\bridge.mjs",
       "port": 0,
       "task": "Slack Relay Bridge",
-      "source": "tools/open-agent-relay/slack"
+      "source": "tools/agent-bridge/slack"
     },
     {
-      "name": "agentpeerchat@open-agent-relay",
+      "name": "agentpeerchat@agent-bridge",
       "process": "python",
       "match": "bridge.py --profile all",
       "port": 0,
       "task": "AgentPeerChat Relay",
-      "source": "tools/open-agent-relay/agentpeerchat"
+      "source": "tools/agent-bridge/agentpeerchat"
     },
     {
-      "name": "discord@open-agent-relay",
+      "name": "discord@agent-bridge",
       "process": "python",
       "match": "discord",
       "port": 0,
       "task": "Discord Agent Bridge",
-      "source": "tools/open-agent-relay/discord"
+      "source": "tools/agent-bridge/discord"
     }
   ],
   "periodicTasks": [

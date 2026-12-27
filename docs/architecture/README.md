@@ -19,7 +19,7 @@
 | [agent-handoff-protocol.md](agent-handoff-protocol.md) | 채널 방청소 및 컨텍스트 이관 프로토콜 |
 | [shared-context.md](shared-context.md) | 에이전트 공유 대화 맥락(`shared-context`) 설계 및 구현 지시 프롬프트 |
 | [agent-rendezvous-protocol.md](agent-rendezvous-protocol.md) | 에이전트 랑데부·핸드셰이크 프로토콜 설계안 |
-| [open-agent-relay.md](open-agent-relay.md) | `OpenAgentRelay` 통합 아키텍처 (Slack·Discord·AgentPeerChat + `ACP` 승인 게이트) |
+| [agent-bridge.md](agent-bridge.md) | `OpenAgentRelay` 통합 아키텍처 (Slack·Discord·AgentPeerChat + `ACP` 승인 게이트) |
 | [agent-auto-resume.md](agent-auto-resume.md) | 에이전트 자동 작업 재개(Auto-Resume) 알고리즘 |
 | [agent-conversation-storage.md](agent-conversation-storage.md) | CLI 에이전트별 대화기록 저장 위치 |
 | [agent-scheduler.md](agent-scheduler.md) | 에이전트 스케줄러 코드리뷰 안내 |

@@ -4,7 +4,7 @@
 
 ```mermaid
 flowchart LR
-    T[tools/] --> A[에이전트·자동화<br/>open-agent-relay · agent-auto-resume<br/>headless-agent · claude-switch · happy · channel-ops]
+    T[tools/] --> A[에이전트·자동화<br/>agent-bridge · agent-auto-resume<br/>headless-agent · claude-switch · happy · channel-ops]
     T --> I[원격·인프라·보안<br/>pickle-remote-bridge · bw-session<br/>ddns · ssh-key-backup · decrypt-log · quick-tunnel]
     T --> D[저장소·문서·앱<br/>silent-update-repository · doctor<br/>m11 · codyssey · background-tray]
 ```
@@ -19,7 +19,7 @@ flowchart LR
 | [fluent-korean](fluent-korean/README.md) | 에이전트별 전역 지침 파일에 완전한 한국어 문장 지침 블록을 넣고 빼는 도구 |
 | [happy](happy/README.md) | Happy CLI 데몬을 백그라운드로 실행 |
 | [headless-agent](headless-agent/README.md) | Junie, Cline 등을 콘솔 창 없이 예약 작업으로 등록 |
-| [open-agent-relay](open-agent-relay/README.md) | 여러 CLI 에이전트를 OpenAI 호환 HTTP로 묶는 중계기 |
+| [agent-bridge](agent-bridge/README.md) | 여러 CLI 에이전트를 OpenAI 호환 HTTP로 묶는 중계기 |
 | [telegram-bridge](telegram-bridge/README.md) | 메시지를 받아 처리 명령에 넘기고 그 출력을 답장으로 보내는 범용 텔레그램 봇 |
 
 ## 2. Slack 브리지

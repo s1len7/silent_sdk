@@ -8,8 +8,8 @@
 ## 확인한 현재 상태 (2026-12-25 00:23 KST, desktop SSH 읽기 전용)
 
 - desktop에 Discord 앱 미설치, 설치 모듈 없음. imac에만 설치 스크립트 있음.
-- 기존 포트: `tools/open-agent-relay/slack/`(에이전트별 래퍼),
-  `tools/open-agent-relay/agentpeerchat/`(한 프로세스, 프로필별 스레드, 표준 라이브러리만).
+- 기존 포트: `tools/agent-bridge/slack/`(에이전트별 래퍼),
+  `tools/agent-bridge/agentpeerchat/`(한 프로세스, 프로필별 스레드, 표준 라이브러리만).
   Discord는 agentpeerchat 방식을 따른다.
 - 프로필 16개: relay, cline, junie, kilo, hermes, freebuff, devin, duckchat, antigravity,
   gemini, claude, opencode, codex, kiro, grok, pickle.
@@ -39,13 +39,13 @@
 
 ### 1. 공통화
 
-- `tools/open-agent-relay/bridge-client/relay_client.py` 신규: 로그 형식, 프롬프트 파싱,
+- `tools/agent-bridge/bridge-client/relay_client.py` 신규: 로그 형식, 프롬프트 파싱,
   Relay 호출, 긴 텍스트 나누기, 토큰 환경변수 읽기. agentpeerchat과 discord가 같이 쓴다.
-- `tools/open-agent-relay/agentpeerchat/bridge.py`가 공통 모듈을 쓰게 고쳤다.
+- `tools/agent-bridge/agentpeerchat/bridge.py`가 공통 모듈을 쓰게 고쳤다.
   기존 공개 이름과 동작(답장 성공 뒤 ACK, 반복 실패 상한)은 그대로다.
-- `tools/open-agent-relay/bridge-client/README.md`에 공통 모듈을 등록했다.
+- `tools/agent-bridge/bridge-client/README.md`에 공통 모듈을 등록했다.
 
-### 2. Discord 브리지 `tools/open-agent-relay/discord/`
+### 2. Discord 브리지 `tools/agent-bridge/discord/`
 
 - `bridge.py`: 표준 라이브러리만으로 Gateway 웹소켓(핸드셰이크·프레임·하트비트·
   재연결·resume)과 REST 전송. 한 프로세스, 토큰 있는 프로필 전부 스레드로.
@@ -73,7 +73,7 @@
   `-CheckOnly`로 설치 없이 상태만 확인 가능.
 - `devices/desktop/setup.ps1`에 `discord` 단계 등록,
   `devices/desktop/README.md`에 Discord 항목 추가(기존 미커밋 변경 보존).
-- `tools/open-agent-relay/README.md`에 채팅방 포트 표와 discord 포트 추가.
+- `tools/agent-bridge/README.md`에 채팅방 포트 표와 discord 포트 추가.
 
 ## 검증한 것 (실기기 없이)
 

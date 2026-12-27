@@ -34,7 +34,7 @@ flowchart LR
 - [agent-free-quota-resets.md](architecture/agent-free-quota-resets.md) — 무료 한도·리셋 시각(KST)·예약작업 지원·데이터 학습 약관·`as-is` 우선순위 통합표
 - [agent-auto-resume.md](architecture/agent-auto-resume.md) — 한도 소진·오류 후 자동 작업 재개(Auto-Resume) 알고리즘
 - [agent-profiles.md](architecture/agent-profiles.md) — 에이전트 역할 및 프로필
-- [open-agent-relay.md](architecture/open-agent-relay.md) — `OpenAgentRelay` 통합 아키텍처 (Slack·Discord·AgentPeerChat 입구 + `ACP` 승인 게이트)
+- [agent-bridge.md](architecture/agent-bridge.md) — `OpenAgentRelay` 통합 아키텍처 (Slack·Discord·AgentPeerChat 입구 + `ACP` 승인 게이트)
 - [shared-context.md](architecture/shared-context.md) — Discord·Slack·AgentPeerChat·네이티브 CLI 공유 대화 맥락 설계 및 다른 에이전트 구현 지시 프롬프트
 - [agent-protocol.md](architecture/agent-protocol.md) — 에이전트 간 협업 규칙
 - [agent-handoff-protocol.md](architecture/agent-handoff-protocol.md) — 작업 인계(Handoff) 규칙
@@ -71,4 +71,4 @@ flowchart LR
 ## 5. 진행 목록 및 관련 문서
 
 - [TODO.md](../TODO.md) — 개선 작업 목록
-- 관련 저장소 문서: [devices/desktop/README.md](../devices/desktop/README.md) · [tools/open-agent-relay/README.md](../tools/open-agent-relay/README.md)
+- 관련 저장소 문서: [devices/desktop/README.md](../devices/desktop/README.md) · [tools/agent-bridge/README.md](../tools/agent-bridge/README.md)

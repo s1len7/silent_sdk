@@ -14,7 +14,7 @@ $repoRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 . (Join-Path $repoRoot 'tools\silent-log\silent-log.ps1')
 
 $bridgeDir = Join-Path $env:USERPROFILE 'Freebuff-OWUI'
-$relayDir = Join-Path $env:USERPROFILE 'silent_sdk\tools\open-agent-relay'
+$relayDir = Join-Path $env:USERPROFILE 'silent_sdk\tools\agent-bridge'
 $wrapper = Join-Path $relayDir 'freebuff-bridge.cmd'
 $taskName = 'Freebuff Bridge'
 
@@ -67,7 +67,7 @@ if (-not $modulesReady) {
 }
 
 if (-not (Test-Path $wrapper)) {
-    throw "Bridge wrapper not found: $wrapper (part of tools/open-agent-relay)"
+    throw "Bridge wrapper not found: $wrapper (part of tools/agent-bridge)"
 }
 
 $action = New-ScheduledTaskAction -Execute 'cmd.exe' -Argument "/c `"$wrapper`"" -WorkingDirectory $bridgeDir

@@ -287,7 +287,7 @@ def refresh_overview():
         "ForEach-Object { $info=$_ | Get-ScheduledTaskInfo -ErrorAction SilentlyContinue;"
         "@{name=$_.TaskName;state=[string]$_.State;"
         "last=if($info -and $info.LastRunTime){$info.LastRunTime.ToString('MM-dd HH:mm')}else{''}} });"
-        "$kw='silent_sdk|open-agent-relay|junie|cline|aside|hermes|freebuff|kilo|opencode|devin|dosbox';"
+        "$kw='silent_sdk|agent-bridge|junie|cline|aside|hermes|freebuff|kilo|opencode|devin|dosbox';"
         "$procs=@(Get-CimInstance Win32_Process -ErrorAction SilentlyContinue |"
         "Where-Object { $_.CommandLine -match $kw } |"
         "ForEach-Object { @{name=$_.Name;pid=$_.ProcessId;"

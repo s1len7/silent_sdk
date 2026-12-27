@@ -2,7 +2,7 @@
 
 > **문서 상태: AS-IS (2026-12-25 기준)**
 > `silent`님이 운용하는 **모든 AI 에이전트**의 실행 경계(User / Cloud / Desktop PC / Internet)와 실제 연결 프로토콜을 한눈에 보는 **아키텍처 다이어그램(배포·경계도)**이다.
-> 각 에이전트의 성격·장단점은 [agent-profiles.md](agent-profiles.md), 릴레이 내부 구조는 [open-agent-relay.md](open-agent-relay.md)를 본다.
+> 각 에이전트의 성격·장단점은 [agent-profiles.md](agent-profiles.md), 릴레이 내부 구조는 [agent-bridge.md](agent-bridge.md)를 본다.
 
 ---
 
@@ -112,7 +112,7 @@ flowchart LR
 
 ### 2.2 `silent-desktop` 로컬 에이전트 (`OpenAgentRelay` 등록 15종)
 
-> 기준: `tools/open-agent-relay/config.example.json` (`models` 15종) · `tools/open-agent-relay/discord/config.example.json` (Discord 프로필 17종 = `relay` + 14종 + `pickle` + `muse`)
+> 기준: `tools/agent-bridge/config.example.json` (`models` 15종) · `tools/agent-bridge/discord/config.example.json` (Discord 프로필 17종 = `relay` + 14종 + `pickle` + `muse`)
 
 | 에이전트 ID | 어댑터 | `config.example.json` 기본값 | 비고 |
 | --- | --- | --- | --- |
@@ -151,7 +151,7 @@ flowchart LR
 ## 4. 관련 문서
 
 - [agent-profiles.md](agent-profiles.md) — 에이전트별 실전 강점·제약
-- [open-agent-relay.md](open-agent-relay.md) — `OpenAgentRelay` 내부 아키텍처
+- [agent-bridge.md](agent-bridge.md) — `OpenAgentRelay` 내부 아키텍처
 - [infra-network.md](infra-network.md) — DDNS · 역방향 프록시 · SSL
 - [pickle.md](pickle.md) — Pickle 런타임 제약 및 폴링 구조
 - [muse/constraints.md](muse/constraints.md) — Muse 런타임 제약
