@@ -32,3 +32,11 @@ jobs:
       - run: python -m pip install "bandit==1.9.4"
       - name: Reject high/high findings
         run: bandit -r tools -lll -iii -f screen || true
+
+  agentaudit:
+    name: Agent config audit (agentaudit)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # Pinned to the v0.1.30 commit. Fails on any HIGH finding.
+      - uses: abdelrahmanwesamgad/agentaudit@5eb1cd8303c2dccefa5e73b7899db3771ed23fe6 # v0.1.30
