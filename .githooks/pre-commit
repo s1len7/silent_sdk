@@ -111,6 +111,8 @@ if [ $# -eq 0 ]; then
     sh .githooks/check-skill-metadata.sh || fail=1
     # SKILL.md가 과도하게 길어지면 경고만 출력한다(차단 안 함).
     sh .githooks/check-skill-size.sh
+    # 같은 기능 파일이 여러 곳에 중복됐으면 경고만 출력한다(차단 안 함).
+    sh .githooks/check-duplicate-files.sh
     # 루트 llms.txt 목차가 생성기 출력과 일치하는지 확인한다.
     sh .githooks/check-llms-txt.sh || fail=1
     sh .githooks/check-org-drift.sh || fail=1

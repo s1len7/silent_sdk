@@ -26,6 +26,9 @@
 #      CREATE_NO_WINDOW나 --headless 없이 띄우는 경우
 #   8. 바로가기 TargetPath가 conhost인데 Arguments에 --headless가 없는 경우
 #   9. .json 설정의 cmd가 conhost인데 args에 --headless가 없는 경우
+#  10. 포커스 이동 API(SetFocus, SetForegroundWindow, BringWindowToTop,
+#      AppActivate) 사용은 경고만 한다 (차단 아님). 의도된 경우는
+#      headless-ok 주석으로 표시한다.
 
 fail=0
 for f in "$@"; do
@@ -97,6 +100,10 @@ for f in "$@"; do
                 buf = ""; return
             }
             # 단계 5: 패턴별로 판정한다. 위에서부터 먼저 걸리는 것만 보고한다.
+            # 포커스 이동 API는 경고만 하고 차단하지 않는다.
+            if (low ~ /(setfocus|setforegroundwindow|bringwindowtotop|appactivate)[[:space:](]/) {
+                printf "headless-warning: %s:%d: focus-moving API can steal focus (use a non-focus alternative or mark headless-ok)\n", file, start
+            }
             if (low ~ /create_new_console/) {
                 printf "headless: %s:%d: CREATE_NEW_CONSOLE allocates a console window\n", file, start
                 bad = 1
