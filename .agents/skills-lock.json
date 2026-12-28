@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "comment": "adapted/external 스킬만 기록한다. 출처 URL은 SKILL.md frontmatter source와 README 원본 열이 정본이라 여기 중복 기록하지 않는다. source_commit 미확인은 도입 당시 커밋을 기록하지 않아 확인할 수 없는 경우다.",
+  "skills": [
+    {
+      "name": "home-assistant",
+      "kind": "reference",
+      "source_commit": "참고",
+      "license": "MIT",
+      "adopted": "2026-12-20",
+      "local_sha256": "e8cbb51ba14ad29b91d2f4244eb82eca142bdea10c43a70d9823f24e42d8e7c8"
+    },
+    {
+      "name": "skill-creator",
+      "kind": "adapted",
+      "source_commit": "미확인",
+      "license": "Apache-2.0",
+      "adopted": "2026-12-19",
+      "local_sha256": "2ba51dda5a27eacc3be7378ba705e8952b0aef0cc17e532c40d2cae01f469995"
+    },
+    {
+      "name": "synology-ops",
+      "kind": "adapted",
+      "source_commit": "미확인",
+      "license": "MIT",
+      "adopted": "2026-12-28",
+      "local_sha256": "2cfcc06d87cf95db224093889d456380148806724b52aa53e96287b94eacc419"
+    }
+  ]
+}

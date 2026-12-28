@@ -26,4 +26,57 @@ for sk in .agents/skills/*/SKILL.md; do
     fi
 done
 
+# skills-lock 대조: adapted/external 스킬은 잠금 항목이 있어야 하고,
+# 잠금 항목은 실제 폴더와 frontmatter source가 있어야 한다.
+# python이 없으면 검사를 건너뛰지 않고 실패로 처리한다.
+PYBIN=python3
+python3 -c "pass" >/dev/null 2>&1 || PYBIN="py -3"
+if ! $PYBIN - <<'PY'
+import json
+import os
+import sys
+
+lock_path = ".agents/skills-lock.json"
+try:
+    lock = json.load(open(lock_path, encoding="utf-8"))
+except Exception as e:
+    print(f"skills-lock unreadable: {lock_path}: {e}")
+    sys.exit(1)
+locked = {entry["name"]: entry for entry in lock.get("skills", [])}
+
+bad = 0
+for name in sorted(os.listdir(".agents/skills")):
+    skill_md = f".agents/skills/{name}/SKILL.md"
+    if not os.path.isfile(skill_md):
+        continue
+    origin = None
+    has_source = False
+    in_fm = False
+    for line in open(skill_md, encoding="utf-8", errors="ignore"):
+        if line.strip() == "---":
+            if in_fm:
+                break
+            in_fm = True
+            continue
+        if in_fm and line.startswith("  origin:"):
+            origin = line.split(":", 1)[1].strip()
+        if in_fm and line.startswith("  source:"):
+            has_source = True
+    if origin in ("adapted", "external"):
+        if name not in locked:
+            print(f"adapted/external skill missing from skills-lock: {name}")
+            bad = 1
+        if not has_source:
+            print(f"adapted/external skill missing frontmatter source: {name}")
+            bad = 1
+for name in locked:
+    if not os.path.isfile(f".agents/skills/{name}/SKILL.md"):
+        print(f"skills-lock entry has no skill folder: {name}")
+        bad = 1
+sys.exit(bad)
+PY
+then
+    fail=1
+fi
+
 exit "$fail"
