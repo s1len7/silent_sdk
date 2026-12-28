@@ -48,9 +48,12 @@ if (Test-Path -LiteralPath $pathVerifyLib) { . $pathVerifyLib }
 else { function Test-FreshCommandPath([string]$Command) { Write-LogConsole 'setup-duckchat' "PATH verification skipped: $pathVerifyLib not found" } }
 
 
-function Sync-TermsAccepted {
+function Sync-DuckchatConfig {
     # Pre-accept the Duck.ai terms in the config so the first interactive
-    # run does not stop at the terms screen (user decision 2026-12-22).
+    # run does not stop at the terms screen (user decision 2026-12-22), and
+    # move the dashboard off its default port 8765, which collides with the
+    # PhoneBox settings page on the same default.
+    $dashboardPort = 8767
     $configDir = Join-Path $env:APPDATA 'duckduckgo-chat-cli'
     $configFile = Join-Path $configDir 'config.json'
     New-Item -ItemType Directory -Force $configDir | Out-Null
@@ -59,19 +62,31 @@ function Sync-TermsAccepted {
         try { $config = Get-Content -LiteralPath $configFile -Raw | ConvertFrom-Json } catch { $config = $null }
     }
     if (-not $config) { $config = [pscustomobject]@{} }
+    $changed = $false
     if ($config.PSObject.Properties['tos_accepted']) {
-        if ($config.tos_accepted -eq $true) { return }
-        $config.tos_accepted = $true
+        if ($config.tos_accepted -ne $true) { $config.tos_accepted = $true; $changed = $true }
     } else {
         $config | Add-Member -NotePropertyName 'tos_accepted' -NotePropertyValue $true
+        $changed = $true
     }
+    if (-not $config.PSObject.Properties['dashboard'] -or -not $config.dashboard) {
+        $config | Add-Member -NotePropertyName 'dashboard' -NotePropertyValue ([pscustomobject]@{}) -Force
+        $changed = $true
+    }
+    if ($config.dashboard.PSObject.Properties['port']) {
+        if ($config.dashboard.port -ne $dashboardPort) { $config.dashboard.port = $dashboardPort; $changed = $true }
+    } else {
+        $config.dashboard | Add-Member -NotePropertyName 'port' -NotePropertyValue $dashboardPort
+        $changed = $true
+    }
+    if (-not $changed) { return }
     $json = $config | ConvertTo-Json -Depth 10
     [IO.File]::WriteAllText($configFile, $json, (New-Object Text.UTF8Encoding($false)))
-    Write-LogConsole 'setup-duckchat' "Duck.ai terms pre-accepted in $configFile"
+    Write-LogConsole 'setup-duckchat' "Duck.ai terms pre-accepted and dashboard port set to $dashboardPort in $configFile"
 }
 
 if ((Test-Path -LiteralPath $duckExe -PathType Leaf) -and (Test-UserPath)) {
-    Sync-TermsAccepted
+    Sync-DuckchatConfig
     Test-FreshCommandPath 'duckchat'
     Skip-Step "duckchat is already installed: $duckExe"
     return
@@ -114,6 +129,6 @@ if (-not (Test-Path -LiteralPath $duckExe -PathType Leaf)) {
 }
 
 Sync-UserPath
-Sync-TermsAccepted
+Sync-DuckchatConfig
 Test-FreshCommandPath 'duckchat'
 Write-LogConsole 'setup-duckchat' 'Next step (user): set a dashboard password before using the dashboard'
