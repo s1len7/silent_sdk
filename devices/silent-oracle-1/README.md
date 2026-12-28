@@ -147,6 +147,15 @@ curl -fsSL https://reasonmachines.com/install.sh | bash -s -- network
 - 초대 링크와 로그인 코드는 저장소와 채팅에 넣지 않음. 필요하면 desktop에서 `reason network invite`로 다시 발급함
 - 데몬 상주 메모리 약 11MB (2026-12-25 실측, RSS). RAM 1GB에서 부담 없음
 
+### A1 생성 재시도
+
+- 목적: 서울 리전 ARM A1(2 OCPU·12GB, Always Free) 용량이 열리면 `silent-oracle-2`를 자동 생성함 (2026-12-28 결정, 종전 알림 전용 안을 대체)
+- 방식: 이 VM의 cron이 5분마다 용량을 조회하고, 열리면 Ubuntu 24.04 ARM 이미지·기존 서브넷·공인 IP·기존 SSH 공개키로 생성한 뒤 텔레그램으로 알리고 멈춤. 용량 부족이면 조용히 다음 주기에 재시도하고, 그 밖의 생성 실패는 한 번 알림
+- 인증: Instance Principal. OCI API 키 파일을 두지 않음
+  - 전제: 콘솔에서 Dynamic Group(매칭 규칙은 이 인스턴스 ID만)과 정책 4개(`manage instance-family`, `use virtual-network-family`, `use volume-family`, `manage compute-capacity-reports`, 모두 `in tenancy`) 설정 필요. 없으면 API가 404 `NotAuthorizedOrNotFound`를 반환함 (2026-12-28 실측)
+- Setup: [scripts/setup-a1-retry.sh](scripts/setup-a1-retry.sh) ([projects/a1-capacity-alert](projects/a1-capacity-alert/) 파일을 VM `~/a1-capacity-alert/`로 복사하고 5분 주기 크론 등록)
+- 다시 실행 시: 파일 덮어쓰고 크론은 같은 줄이 있으면 건너뜀
+
 ## 참고
 
 ### 외부 접속 확인
