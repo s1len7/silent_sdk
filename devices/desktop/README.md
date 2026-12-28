@@ -413,6 +413,7 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
 
 - Setup: [scripts/setup-cline-cli.ps1](scripts/setup-cline-cli.ps1) ([Cline](https://cline.bot)을 npm `cline` 최신으로 설치. 앞선 Node.js 단계에서 설치한 Node.js 사용)
   - 다시 실행 시: `cline` 명령이 있으면 건너뜀
+  - 기본 모델: 로그인된 경우 `cline-free/nemotron-3.5-super-vl`(무료), 1일 넘은 허브 데몬은 종료
 - 텔레메트리: 오류·사용 보고가 기본 켜짐. `~/.cline/data/settings/global-settings.json`의 `telemetryOptOut = true`로 끔 (적용하려면 Cline 재시작)
 - 로그인·API 키는 설정하지 않음. 첫 실행에서 모델 제공자를 연결
 - 업데이트: `npm i -g --allow-scripts=cline cline@latest`

@@ -147,3 +147,4 @@
 - [silent-update-repository](tools/silent-update-repository/README.md): silent-update-repository
 - [skip-audit](tools/skip-audit/README.md): skip-audit
 - [ssh-key-backup](tools/ssh-key-backup/README.md): ssh-key-backup
+- [wyoming-moonshine-ko](tools/wyoming-moonshine-ko/README.md): wyoming-moonshine-ko

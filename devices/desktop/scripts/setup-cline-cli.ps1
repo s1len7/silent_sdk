@@ -45,11 +45,31 @@ New-Item -ItemType Directory -Force (Join-Path $HOME '.cline') | Out-Null
 $telemetryChanged = Set-JsonConfigValue (Join-Path $HOME '.cline\data\settings\global-settings.json') @{ 'telemetryOptOut' = $true }
 if ($telemetryChanged) { Write-Host 'Restart Cline (or run cline hub stop) for the telemetry opt-out to take effect' }
 
+# Default to the free model; only when already signed in.
+$modelChanged = $false
+$providersPath = Join-Path $HOME '.cline\data\settings\providers.json'
+if (Test-Path $providersPath) {
+    $providers = [IO.File]::ReadAllText($providersPath) | ConvertFrom-Json
+    if ($providers.providers.cline.settings) {
+        $modelChanged = Set-JsonConfigValue $providersPath @{
+            'lastUsedProvider' = 'cline'
+            'providers.cline.settings.model' = 'cline-free/nemotron-3.5-super-vl'
+        }
+    }
+}
+
+# A stale hub daemon (running over a day) makes even --help hang; stop it.
+$hubKilled = $false
+Get-CimInstance Win32_Process -Filter "Name='cline.exe'" -ErrorAction SilentlyContinue |
+    Where-Object { $_.CommandLine -like '*--cline-hub-daemon*' -and $_.CreationDate -lt (Get-Date).AddDays(-1) } |
+    ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue; $script:hubKilled = $true }
+if ($hubKilled) { Write-Host 'Stopped stale Cline hub daemon (over 1 day old)' }
+
 $clinePath = Get-ClinePath
 if ($clinePath) {
     Write-LogConsole 'setup-cline-cli' "Cline CLI is already installed, skipped: $clinePath"
     $rulesChanged = Invoke-AgentRules 'Cline CLI'
-    if (-not $telemetryChanged -and -not $rulesChanged) { $global:SetupStepSkipped = $true }
+    if (-not $telemetryChanged -and -not $modelChanged -and -not $hubKilled -and -not $rulesChanged) { $global:SetupStepSkipped = $true }
     return
 }
 
