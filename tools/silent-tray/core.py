@@ -1,0 +1,409 @@
+# Core service/process/SSH management logic for tools/silent-tray.
+# Python standard library only. Shared by CLI/TUI (cli.py), web add-on
+# (monitor-server.py), and future silent-manager add-ons.
+import json
+import os
+import socket
+import subprocess
+import threading
+import time
+
+if os.name == "nt":
+    import ctypes
+    import ctypes.wintypes as wt
+else:
+    ctypes = None
+    wt = None
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+DEFAULT_CONFIG_PATH = os.path.join(HERE, "tray-config.json")
+PROTECTED_TASKS = {"Silent Tray"}
+CACHE_SECONDS = 1.0
+TASK_CACHE_SECONDS = 5.0
+
+_cache = {"at": 0.0, "data": None}
+_tasks = {"at": 0.0, "data": {}, "refreshing": False}
+_overview = {"at": 0.0, "data": {"tasks": [], "processes": []}, "refreshing": False}
+_lock = threading.Lock()
+
+
+def ps_quote(value):
+    return "'" + str(value).replace("'", "''") + "'"
+
+
+def run_ps(script, timeout=20):
+    # CREATE_NO_WINDOW: this core can run under pythonw in the interactive
+    # session, so a plain powershell child would pop a console window.
+    if os.name != "nt":
+        raise OSError("PowerShell execution is only available on Windows")
+    result = subprocess.run(
+        ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass",
+         "-Command", script],
+        capture_output=True, text=True, timeout=timeout,
+        creationflags=0x08000000)
+    if result.returncode != 0:
+        raise RuntimeError((result.stderr or result.stdout).strip()[:400])
+    return result.stdout.strip()
+
+
+def load_config(path):
+    with open(path, encoding="utf-8-sig") as fh:
+        cfg = json.load(fh)
+    services = []
+    for svc in cfg.get("services", []):
+        services.append({
+            "name": str(svc.get("name", "")),
+            "process": str(svc.get("process", "")),
+            "match": str(svc.get("match", "")),
+            "port": int(svc.get("port") or 0),
+            "task": str(svc.get("task", "")),
+        })
+    return services
+
+
+def expand_proc_names(names):
+    expanded = set()
+    for n in names:
+        low = n.lower()
+        if low in ("python", "pythonw"):
+            expanded.add("python.exe")
+            expanded.add("pythonw.exe")
+        elif low:
+            expanded.add(low + ".exe")
+    return expanded
+
+
+def list_processes(names):
+    """Process list with command lines via Win32 API (ctypes, no subprocess).
+
+    Returns [{pid, name, cmd}] for the given exe base names (no .exe).
+    Raises OSError on failure or non-Windows so callers can fall back.
+    """
+    if os.name != "nt" or ctypes is None or wt is None:
+        raise OSError("Win32 process listing is only available on Windows")
+    wanted = expand_proc_names(names)
+
+    class PROCESSENTRY32W(ctypes.Structure):
+        _fields_ = [("dwSize", wt.DWORD), ("cntUsage", wt.DWORD),
+                    ("th32ProcessID", wt.DWORD),
+                    ("th32DefaultHeapID", ctypes.c_size_t),
+                    ("th32ModuleID", wt.DWORD), ("cntThreads", wt.DWORD),
+                    ("th32ParentProcessID", wt.DWORD),
+                    ("pcPriClassBase", wt.LONG), ("dwFlags", wt.DWORD),
+                    ("szExeFile", wt.WCHAR * 260)]
+
+    kernel32 = ctypes.windll.kernel32
+    ntdll = ctypes.windll.ntdll
+    snap = kernel32.CreateToolhelp32Snapshot(0x00000002, 0)  # TH32CS_SNAPPROCESS
+    if snap == -1:
+        raise OSError("CreateToolhelp32Snapshot failed")
+    found = []
+    try:
+        entry = PROCESSENTRY32W()
+        entry.dwSize = ctypes.sizeof(entry)
+        ok = kernel32.Process32FirstW(snap, ctypes.byref(entry))
+        while ok:
+            name = entry.szExeFile
+            if name.lower() in wanted:
+                cmd = ""
+                handle = kernel32.OpenProcess(0x1000, False,  # QUERY_LIMITED
+                                              entry.th32ProcessID)
+                if handle:
+                    try:
+                        size = 8192
+                        for _ in range(3):
+                            buf = ctypes.create_string_buffer(size)
+                            ret = wt.ULONG(0)
+                            # 60 = ProcessCommandLineInformation
+                            status = ntdll.NtQueryInformationProcess(
+                                handle, 60, buf, size, ctypes.byref(ret))
+                            if status == 0:
+                                length = ctypes.cast(
+                                    buf, ctypes.POINTER(wt.USHORT)).contents.value
+                                # UNICODE_STRING: USHORT, USHORT, padding, PWSTR
+                                ptr = ctypes.c_void_p.from_address(
+                                    ctypes.addressof(buf) +
+                                    (8 if ctypes.sizeof(ctypes.c_void_p) == 8 else 4)).value
+                                if ptr and length:
+                                    cmd = ctypes.string_at(ptr, length).decode(
+                                        "utf-16-le", "replace")
+                                break
+                            if ret.value > size:
+                                size = ret.value
+                                continue
+                            break
+                    finally:
+                        kernel32.CloseHandle(handle)
+                found.append({"pid": entry.th32ProcessID, "name": name,
+                              "cmd": cmd})
+            ok = kernel32.Process32NextW(snap, ctypes.byref(entry))
+    finally:
+        kernel32.CloseHandle(snap)
+    return found
+
+
+def refresh_task_states(task_names):
+    tasks_ps = ",".join(ps_quote(t) for t in task_names)
+    # One Get-ScheduledTask listing filtered in memory: ~0.8s measured,
+    # versus ~7s for one -TaskName call per task.
+    script = (
+        "$names=@(%s);$tasks=@{};"
+        "foreach($t in $names){$tasks[$t]='Missing'};"
+        "Get-ScheduledTask | Where-Object { $names -contains $_.TaskName } |"
+        "ForEach-Object { $tasks[$_.TaskName]=[string]$_.State };"
+        "$tasks|ConvertTo-Json -Compress") % tasks_ps
+    return json.loads(run_ps(script) or "{}")
+
+
+def task_states(services):
+    names = sorted({s["task"] for s in services if s["task"]})
+    if not names:
+        return {}
+    now = time.monotonic()
+    with _lock:
+        stale = now - _tasks["at"] > TASK_CACHE_SECONDS
+        if stale and not _tasks["refreshing"]:
+            _tasks["refreshing"] = True
+            spawn = True
+        else:
+            spawn = False
+        data = dict(_tasks["data"])
+    if spawn:
+        def work():
+            try:
+                fresh = refresh_task_states(names)
+                with _lock:
+                    _tasks["data"] = fresh
+                    _tasks["at"] = time.monotonic()
+            except Exception:
+                with _lock:
+                    _tasks["at"] = time.monotonic()
+            finally:
+                with _lock:
+                    _tasks["refreshing"] = False
+        threading.Thread(target=work, daemon=True).start()
+    return data
+
+
+def query_system(services):
+    """One PowerShell call: processes for the watched names + task states."""
+    proc_names = sorted({n[:-4] for n in expand_proc_names(s["process"] for s in services if s["process"])})
+    task_names = sorted({s["task"] for s in services if s["task"]})
+    filt = " OR ".join("Name=%s" % ps_quote(n + ".exe") for n in proc_names)
+    tasks_ps = ",".join(ps_quote(t) for t in task_names)
+    script = (
+        "$procs=@(Get-CimInstance Win32_Process -Filter %s "
+        "-ErrorAction SilentlyContinue | ForEach-Object { "
+        "@{pid=$_.ProcessId;name=$_.Name;cmd=[string]$_.CommandLine} });"
+        "$tasks=@{};foreach($t in @(%s)){"
+        "$task=Get-ScheduledTask -TaskName $t -ErrorAction SilentlyContinue;"
+        "$tasks[$t]=if($task){[string]$task.State}else{'Missing'}};"
+        "@{processes=$procs;tasks=$tasks}|ConvertTo-Json -Depth 4 -Compress"
+    ) % (ps_quote(filt), tasks_ps)
+    data = json.loads(run_ps(script) or "{}")
+    procs = data.get("processes") or []
+    if isinstance(procs, dict):
+        procs = [procs]
+    return procs, data.get("tasks") or {}
+
+
+def port_ok(port):
+    if port <= 0:
+        return True
+    try:
+        with socket.create_connection(("127.0.0.1", port), timeout=0.3):
+            return True
+    except OSError:
+        return False
+
+
+def find_matches(svc, procs):
+    needle = svc["match"].lower()
+    allowed_exes = expand_proc_names([svc["process"]]) if svc["process"] else set()
+    found = []
+    for proc in procs:
+        if allowed_exes and proc.get("name", "").lower() not in allowed_exes:
+            continue
+        cmd = (proc.get("cmd") or "").lower()
+        if not cmd or "monitor-server.py" in cmd or "tray-status.ps1" in cmd:
+            continue
+        if needle in cmd:
+            found.append(proc)
+    return found
+
+
+def read_ssh_status(config_path, base_dir=None):
+    # vm-ssh-heartbeat.py on the Muse VM SSHes to each device every
+    # minute and writes ssh-status.json here. If the VM -> desktop path
+    # breaks, the file stops updating, so a stale file is itself the
+    # disconnected signal (state "stale"); no file yet is "none".
+    stale_seconds = 180
+    status_file = "ssh-status.json"
+    try:
+        with open(config_path, encoding="utf-8-sig") as fh:
+            cfg = json.load(fh).get("sshStatus") or {}
+        stale_seconds = int(cfg.get("staleSeconds") or stale_seconds)
+        status_file = str(cfg.get("file") or status_file)
+    except Exception:
+        pass
+    root = base_dir if base_dir is not None else HERE
+    path = status_file if os.path.isabs(status_file) else os.path.join(
+        root, status_file)
+    try:
+        with open(path, encoding="utf-8-sig") as fh:
+            raw = json.load(fh)
+        updated_at = int(raw["updatedAt"])
+        devices = [{
+            "name": str(d.get("name", "")),
+            "ok": bool(d.get("ok")),
+            "ms": int(d.get("ms") or 0),
+            "error": str(d.get("error", "")),
+        } for d in raw.get("devices", [])]
+    except Exception:
+        return {"state": "none", "updatedAt": 0, "ageSeconds": None,
+                "staleSeconds": stale_seconds, "devices": []}
+    age = max(0, int(time.time()) - updated_at)
+    return {"state": "stale" if age > stale_seconds else "fresh",
+            "updatedAt": updated_at, "ageSeconds": age,
+            "staleSeconds": stale_seconds, "devices": devices}
+
+
+def refresh_overview():
+    script = (
+        "$keep=@('bw-session-unlock','control-chat-ui worker','pickle-chat worker');"
+        "$tasks=@(Get-ScheduledTask | Where-Object { $_.TaskPath -eq '\\' } |"
+        "ForEach-Object { $info=$_ | Get-ScheduledTaskInfo -ErrorAction SilentlyContinue;"
+        "$trig=@($_.Triggers | ForEach-Object { $_.CimClass.CimClassName });"
+        "$oneShot=($trig.Count -eq 0 -or @($trig | Where-Object { $_ -ne 'MSFT_TaskTimeTrigger' }).Count -eq 0);"
+        "$keepTask=($keep -contains $_.TaskName) -or $_.TaskName -like 'silent-*' -or $_.TaskName -like 'OpenUltron*';"
+        "$hide=([string]$_.State -eq 'Ready' -and -not ($info -and $info.NextRunTime) -and $oneShot -and -not $keepTask);"
+        "if(-not $hide){ @{name=$_.TaskName;state=[string]$_.State;"
+        "last=if($info -and $info.LastRunTime){$info.LastRunTime.ToString('MM-dd HH:mm')}else{''}} } });"
+        "$kw='silent_sdk|agent-bridge|junie|cline|aside|hermes|freebuff|kilo|opencode|devin|dosbox';"
+        "$procs=@(Get-CimInstance Win32_Process -ErrorAction SilentlyContinue |"
+        "Where-Object { $_.CommandLine -match $kw } |"
+        "ForEach-Object { @{name=$_.Name;pid=$_.ProcessId;"
+        "mem=[math]::Round($_.WorkingSetSize/1MB)} });"
+        "@{tasks=$tasks;processes=$procs}|ConvertTo-Json -Depth 4 -Compress")
+    data = json.loads(run_ps(script, timeout=30) or "{}")
+    for key in ("tasks", "processes"):
+        if isinstance(data.get(key), dict):
+            data[key] = [data[key]]
+        data[key] = data.get(key) or []
+    data["tasks"].sort(key=lambda t: (t["state"] != "Running", t["name"]))
+    data["processes"].sort(key=lambda x: -x["mem"])
+    return data
+
+
+def overview():
+    now = time.monotonic()
+    with _lock:
+        stale = now - _overview["at"] > 10
+        spawn = stale and not _overview["refreshing"]
+        if spawn:
+            _overview["refreshing"] = True
+        data = _overview["data"]
+    if spawn:
+        def work():
+            try:
+                fresh = refresh_overview()
+                with _lock:
+                    _overview["data"] = fresh
+                    _overview["at"] = time.monotonic()
+            except Exception:
+                with _lock:
+                    _overview["at"] = time.monotonic()
+            finally:
+                with _lock:
+                    _overview["refreshing"] = False
+        threading.Thread(target=work, daemon=True).start()
+    return data
+
+
+def build_status(config_path, force=False, base_dir=None, include_overview=True):
+    now = time.monotonic()
+    with _lock:
+        if not force and _cache["data"] and now - _cache["at"] < CACHE_SECONDS:
+            return _cache["data"]
+    services = load_config(config_path)
+    try:
+        procs = list_processes([s["process"] for s in services if s["process"]])
+        tasks = task_states(services)
+    except Exception:
+        if os.name == "nt":
+            procs, tasks = query_system(services)
+        else:
+            procs, tasks = [], {}
+    out = []
+    for svc in services:
+        matches = find_matches(svc, procs)
+        has_port = svc["port"] > 0
+        port_ready = port_ok(svc["port"]) if has_port else True
+        task_running = tasks.get(svc["task"]) == "Running"
+        alive = ((port_ready or bool(matches) or task_running)
+                 if has_port else (bool(matches) or task_running))
+        out.append({
+            "name": svc["name"],
+            "alive": alive,
+            "port": svc["port"],
+            "portOk": port_ready if alive else False,
+            "task": svc["task"],
+            "taskState": tasks.get(svc["task"], "") if svc["task"] else "",
+            "expectedOff": (not alive and tasks.get(svc["task"]) == "Disabled"),
+            "pids": [m["pid"] for m in matches],
+        })
+    data = {
+        "services": out,
+        "overview": overview() if include_overview else {"tasks": [], "processes": []},
+        "ssh": read_ssh_status(config_path, base_dir=base_dir),
+        "at": int(time.time()),
+    }
+    with _lock:
+        _cache["at"] = now
+        _cache["data"] = data
+    return data
+
+
+def find_service(config_path, name):
+    for svc in load_config(config_path):
+        if svc["name"] == name:
+            return svc
+    return None
+
+
+def start_service(svc):
+    if not svc["task"]:
+        raise RuntimeError("no scheduled task for this service")
+    if svc["task"] in PROTECTED_TASKS:
+        raise RuntimeError("protected task")
+    out = run_ps(
+        "$t=Get-ScheduledTask -TaskName %s -ErrorAction Stop;"
+        "if([string]$t.State -eq 'Running'){'already-running';return};"
+        "$wasDisabled=-not $t.Settings.Enabled;"
+        "if($wasDisabled){Enable-ScheduledTask -TaskName %s|Out-Null};"
+        "try{Start-ScheduledTask -TaskName %s -ErrorAction Stop;'started'}"
+        "finally{if($wasDisabled){Disable-ScheduledTask -TaskName %s|Out-Null}}"
+        % ((ps_quote(svc["task"]),) * 4))
+    return out.strip()
+
+
+def stop_service(config_path, svc):
+    if svc["task"] in PROTECTED_TASKS:
+        raise RuntimeError("protected task")
+    services = load_config(config_path)
+    try:
+        procs = list_processes([s["process"] for s in services if s["process"]])
+    except Exception:
+        procs, _ = query_system(services)
+    pids = [m["pid"] for m in find_matches(svc, procs)
+            if m["pid"] != os.getpid()]
+    parts = []
+    if svc["task"]:
+        parts.append("Stop-ScheduledTask -TaskName %s "
+                     "-ErrorAction SilentlyContinue" % ps_quote(svc["task"]))
+    for pid in pids:
+        parts.append("Stop-Process -Id %d -Force -ErrorAction SilentlyContinue"
+                     % int(pid))
+    if parts:
+        run_ps(";".join(parts))
+    return pids

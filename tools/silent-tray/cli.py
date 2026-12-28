@@ -1,0 +1,107 @@
+# Lightweight CLI entrypoint over tools/silent-tray/core.py.
+# Python standard library only. Works across Windows (full control) and
+# Linux/macOS (config/port/SSH status inspection).
+import argparse
+import json
+import os
+import sys
+
+import core
+
+
+def _format_services(status):
+    lines = []
+    for svc in status["services"]:
+        if svc["alive"] and (svc["port"] <= 0 or svc["portOk"]):
+            mark = "OK  "
+        elif svc["alive"]:
+            mark = "WARN"
+        elif svc["expectedOff"]:
+            mark = "OFF "
+        else:
+            mark = "DOWN"
+        port_info = f":{svc['port']}" if svc["port"] > 0 else "-"
+        task_info = svc["taskState"] or "-"
+        lines.append(f"[{mark}] {svc['name']} ({port_info}, task={task_info})")
+    return "\n".join(lines)
+
+
+def _format_ssh(ssh):
+    header = f"SSH status: {ssh['state']}"
+    if ssh.get("ageSeconds") is not None:
+        header += f" (age={ssh['ageSeconds']}s)"
+    lines = [header]
+    for dev in ssh.get("devices", []):
+        mark = "OK  " if dev["ok"] else "DOWN"
+        detail = f"{dev['ms']}ms" if dev["ok"] else (dev["error"] or "error")
+        lines.append(f"[{mark}] {dev['name']} ({detail})")
+    return "\n".join(lines)
+
+
+def build_parser():
+    parser = argparse.ArgumentParser(
+        description="CLI frontend for tools/silent-tray/core.py")
+    parser.add_argument(
+        "--config", default=core.DEFAULT_CONFIG_PATH,
+        help="Path to tray-config.json")
+    parser.add_argument(
+        "--json", action="store_true",
+        help="Emit JSON output")
+    sub = parser.add_subparsers(dest="command", required=True)
+    sub.add_parser("status", help="Show watched service statuses")
+    sub.add_parser("ssh", help="Show VM SSH heartbeat status")
+    p_start = sub.add_parser("start", help="Start a watched service by name")
+    p_start.add_argument("name")
+    p_stop = sub.add_parser("stop", help="Stop a watched service by name")
+    p_stop.add_argument("name")
+    return parser
+
+
+def main(argv=None):
+    args = build_parser().parse_args(argv)
+    config_path = os.path.abspath(args.config)
+    base_dir = os.path.dirname(config_path)
+
+    if args.command == "status":
+        status = core.build_status(
+            config_path, force=True, base_dir=base_dir, include_overview=False)
+        if args.json:
+            print(json.dumps(status, ensure_ascii=False, indent=2))
+        else:
+            print(_format_services(status))
+        return 0
+
+    if args.command == "ssh":
+        ssh = core.read_ssh_status(config_path, base_dir=base_dir)
+        if args.json:
+            print(json.dumps(ssh, ensure_ascii=False, indent=2))
+        else:
+            print(_format_ssh(ssh))
+        return 0
+
+    svc = core.find_service(config_path, args.name)
+    if svc is None:
+        print(f"service not found: {args.name}", file=sys.stderr)
+        return 1
+
+    if args.command == "start":
+        result = core.start_service(svc)
+        if args.json:
+            print(json.dumps({"name": svc["name"], "result": result}, ensure_ascii=False))
+        else:
+            print(f"{svc['name']}: {result}")
+        return 0
+
+    if args.command == "stop":
+        pids = core.stop_service(config_path, svc)
+        if args.json:
+            print(json.dumps({"name": svc["name"], "stopped_pids": pids}, ensure_ascii=False))
+        else:
+            print(f"{svc['name']}: stopped pids={pids}")
+        return 0
+
+    return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
