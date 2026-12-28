@@ -2,12 +2,14 @@
 """Generate (or verify with --check) root llms.txt for minimal-token agent indexing."""
 from __future__ import annotations
 
+import html
 import pathlib
 import re
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 OUT = ROOT / "llms.txt"
+GITHUB_BLOB = "https://github.com/s1len7/silent_sdk/blob/main/"
 
 
 def _frontmatter(path: pathlib.Path) -> dict[str, str]:
@@ -87,8 +89,119 @@ def build() -> str:
     return "\n".join(lines) + "\n"
 
 
+def build_html(md_text: str) -> str:
+    sections: list[tuple[str, list[tuple[str, str, str]]]] = []
+    cur_title = ""
+    cur_items: list[tuple[str, str, str]] = []
+    item_re = re.compile(r"^- \[([^\]]+)\]\(([^)]+)\):\s*(.*)$")
+    for raw in md_text.splitlines():
+        if raw.startswith("## "):
+            if cur_title and cur_items:
+                sections.append((cur_title, cur_items))
+            cur_title = re.sub(r"`([^`]+)`", r"\1", raw[3:].strip())
+            cur_items = []
+        elif (m := item_re.match(raw)):
+            cur_items.append((m.group(1), m.group(2), m.group(3)))
+    if cur_title and cur_items:
+        sections.append((cur_title, cur_items))
+
+    parts: list[str] = []
+    for title, items in sections:
+        cards = []
+        for label, rel, desc in items:
+            href = html.escape(GITHUB_BLOB + rel, quote=True)
+            l_esc = html.escape(label)
+            d_esc = html.escape(desc)
+            cards.append(
+                f'        <a class="card" href="{href}" data-search="{html.escape((label + " " + desc).lower(), quote=True)}">'
+                f"<strong>{l_esc}</strong><span>{d_esc}</span></a>"
+            )
+        parts.append(
+            f'    <section class="sec"><h2>{html.escape(title)} <span class="cnt">{len(items)}</span></h2>'
+            f'<div class="grid">\n' + "\n".join(cards) + "\n      </div></section>"
+        )
+
+    body = "\n".join(parts)
+    total = sum(len(items) for _, items in sections)
+    return f"""<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>silent_sdk (auto index)</title>
+  <style>
+    :root {{ --bg:#fff; --surface:#f6f8fa; --border:#d0d7de; --text:#1f2328; --muted:#59636e; --accent:#0969da; --accent-soft:#ddf4ff; }}
+    @media (prefers-color-scheme: dark) {{
+      :root {{ --bg:#0d1117; --surface:#151b23; --border:#3d444d; --text:#f0f6fc; --muted:#9198a1; --accent:#4493f8; --accent-soft:#0c2d4d; }}
+    }}
+    * {{ box-sizing:border-box; }}
+    body {{ margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Malgun Gothic",sans-serif; background:var(--bg); color:var(--text); line-height:1.5; }}
+    main {{ max-width:860px; margin:0 auto; padding:28px 16px 56px; }}
+    header {{ margin-bottom:18px; padding-bottom:14px; border-bottom:1px solid var(--border); }}
+    h1 {{ margin:0 0 6px; font-size:1.55rem; }}
+    .lead {{ margin:0; color:var(--muted); font-size:0.92rem; }}
+    .pills {{ display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; }}
+    .pill {{ padding:4px 10px; border-radius:999px; background:var(--accent-soft); color:var(--accent); font-size:0.82rem; font-weight:600; text-decoration:none; }}
+    input {{ width:100%; margin:14px 0 6px; padding:10px 12px; border-radius:8px; border:1px solid var(--border); background:var(--surface); color:var(--text); font-size:0.95rem; }}
+    h2 {{ font-size:1.05rem; margin:24px 0 10px; }}
+    .cnt {{ color:var(--muted); font-weight:500; font-size:0.85rem; }}
+    .grid {{ display:grid; grid-template-columns:repeat(auto-fit,minmax(230px,1fr)); gap:10px; }}
+    .card {{ display:block; padding:11px 13px; background:var(--surface); border:1px solid var(--border); border-radius:9px; color:inherit; text-decoration:none; }}
+    .card:hover {{ border-color:var(--accent); }}
+    .card strong {{ display:block; color:var(--accent); font-size:0.93rem; margin-bottom:3px; }}
+    .card span {{ display:block; color:var(--muted); font-size:0.8rem; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }}
+    .hidden {{ display:none !important; }}
+    footer {{ margin-top:32px; padding-top:12px; border-top:1px solid var(--border); font-size:0.8rem; color:var(--muted); }}
+    footer a {{ color:var(--accent); text-decoration:none; }}
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>silent_sdk <span class="cnt">auto ({total})</span></h1>
+      <p class="lead"><code>llms.txt</code>에서 자동 생성된 검색형 포털 (A안 정적 <code>index.html</code>과 비교 테스트용)</p>
+      <div class="pills">
+        <a class="pill" href="index.html">A안 (수동 1장)</a>
+        <a class="pill" href="https://github.com/s1len7/silent_sdk/blob/main/llms.txt">llms.txt</a>
+        <a class="pill" href="https://github.com/s1len7/silent_sdk">GitHub</a>
+      </div>
+    </header>
+    <input id="q" type="search" placeholder="검색 (예: telegram, org, docker, ci)">
+{body}
+    <footer>generated by <code>tools/gen-llms-txt/gen_llms_txt.py --html-out</code> · <a href="index.html">A안 보기</a></footer>
+  </main>
+  <script>
+    const q = document.getElementById('q');
+    q.addEventListener('input', () => {{
+      const v = q.value.trim().toLowerCase();
+      document.querySelectorAll('.sec').forEach(sec => {{
+        let vis = 0;
+        sec.querySelectorAll('.card').forEach(c => {{
+          const hit = !v || c.dataset.search.includes(v);
+          c.classList.toggle('hidden', !hit);
+          if (hit) vis++;
+        }});
+        sec.classList.toggle('hidden', vis === 0);
+      }});
+    }});
+  </script>
+</body>
+</html>
+"""
+
+
 def main(argv: list[str]) -> int:
     content = build()
+    if "--html-out" in argv:
+        idx = argv.index("--html-out")
+        target = pathlib.Path(argv[idx + 1])
+        if not target.is_absolute():
+            target = ROOT / target
+        target.parent.mkdir(parents=True, exist_ok=True)
+        html_text = build_html(content)
+        target.write_text(html_text, encoding="utf-8")
+        print(f"wrote {target.relative_to(ROOT)} ({len(html_text.splitlines())} lines)")
+        return 0
     if "--check" in argv:
         if not OUT.exists():
             print("llms.txt is missing; run python3 tools/gen-llms-txt/gen_llms_txt.py", file=sys.stderr)
