@@ -153,6 +153,21 @@ MODEL_MISSING_PATTERN = re.compile(
 )
 
 
+class QuotaExceededError(RuntimeError):
+    """CLI가 사용량 초과를 알린 경우. 재시도·대체 호출을 막는 신호다."""
+
+
+QUOTA_PATTERN = re.compile(
+    r"quota|usage limit|limit exceeded|exceeded your|rate limit"
+    r"|too many requests|\b429\b|사용량.*초과|한도.*초과",
+    re.IGNORECASE,
+)
+
+
+def _is_quota_error(error):
+    return bool(QUOTA_PATTERN.search(str(error)))
+
+
 def _is_model_missing_error(error):
     # 무료 모델 목록이 바뀌어 설정한 이름이 사라진 경우만 골라낸다.
     return bool(MODEL_MISSING_PATTERN.search(str(error)))
@@ -1639,9 +1654,10 @@ class GenericCliAdapter:
             stderr = ANSI_ESCAPE_PATTERN.sub("", completed.stderr or "").strip()
             if completed.returncode != 0:
                 detail = (stderr or stdout or f"exit code {completed.returncode}")[:500]
-                raise RuntimeError(
-                    f"CLI '{route.command[0]}' failed (code={completed.returncode}): {detail}"
-                )
+                message = f"CLI '{route.command[0]}' failed (code={completed.returncode}): {detail}"
+                if _is_quota_error(detail):
+                    raise QuotaExceededError(message)
+                raise RuntimeError(message)
             output = stdout or stderr
             if not output:
                 raise RuntimeError(f"CLI '{route.command[0]}' returned empty output.")
@@ -2091,15 +2107,24 @@ def create_server(config, adapters, usage_logger=None, approval_store=None, run_
                     break
                 except Exception as error:
                     last_error = error
+                    # 대체 모델이 설정돼 있으면 그쪽으로 넘어가는 기존 동작을 유지한다.
+                    # 대체가 없을 때만 아래에서 quota로 분류해 재시도를 막는다.
                     continue
 
             if content is None:
                 _console_print(f"Agent request failed: {type(last_error).__name__}", sys.stderr)
-                self._fail(
-                    RequestFailure(502, "agent_error", "The agent request failed.", "agent_failure"),
-                    request.model,
-                    started,
-                )
+                if isinstance(last_error, QuotaExceededError) or _is_quota_error(last_error):
+                    self._fail(
+                        RequestFailure(503, "quota_exceeded", "quota exceeded for this model.", "quota_exceeded"),
+                        request.model,
+                        started,
+                    )
+                else:
+                    self._fail(
+                        RequestFailure(502, "agent_error", "The agent request failed.", "agent_failure"),
+                        request.model,
+                        started,
+                    )
                 return
 
             payload = {

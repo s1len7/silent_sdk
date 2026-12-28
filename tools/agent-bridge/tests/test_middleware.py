@@ -316,6 +316,22 @@ class MiddlewareTests(unittest.TestCase):
         self.assertNotIn("Private adapter detail", payload.decode("utf-8"))
         self.assertNotIn("choices", response)
 
+    def test_quota_failure_without_fallback_is_503(self):
+        calls = []
+
+        def quota_fail(request, timeout_seconds):
+            calls.append(request.model)
+            raise middleware.QuotaExceededError("usage limit exceeded")
+
+        self.adapter.complete = quota_fail
+        status, _, payload = self.request(
+            "/v1/chat/completions",
+            {"model": "junie", "messages": [{"role": "user", "content": "Hi"}]},
+        )
+        self.assertEqual(status, 503)
+        self.assertEqual(json.loads(payload)["error"]["code"], "quota_exceeded")
+        self.assertEqual(calls, ["junie"])
+
     def test_concurrency_limit_rejects_an_overlapping_request(self):
         entered = threading.Event()
         release = threading.Event()
