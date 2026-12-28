@@ -16,7 +16,7 @@
   "profiles": {
     "relay": {
       "token_env": "DISCORD_RELAY_TOKEN",
-      "default_model": "cline",
+      "default_model": "junie",
       "allow_slash_model": true,
       "application_id": ""
     },
