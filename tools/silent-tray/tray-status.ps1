@@ -757,20 +757,15 @@ function Sync-TrayIcon {
             }
         }
     }
-    if (-not $script:trayVersion) {
-        try {
-            $out = & git -C $scriptDir log -1 --format="%cd %h" --date=format-local:%Y.%m.%d.%H%M -- . 2>$null
-            if ($LASTEXITCODE -eq 0 -and $out) {
-                $parts = ($out.Trim() -split '\s+')
-                if ($parts.Count -eq 2) {
-                    $script:trayVersion = "v$($parts[0]) ($($parts[1]))"
-                }
-            }
-        } catch { Write-Verbose $_.Exception.Message }
-        if (-not $script:trayVersion) { $script:trayVersion = 'unknown' }
-    }
-    $verItem = $menu.Items.Add("Silent Tray $script:trayVersion")
+    $runningLabel = if ($script:trayVersion) { $script:trayVersion } else { 'unknown' }
+    $verItem = $menu.Items.Add("Silent Tray $runningLabel")
     $verItem.Enabled = $false
+    $updItem = $menu.Items.Add('🔄 업데이트 확인 / 재시작')
+    $updItem.Add_Click({
+        try {
+            Invoke-TraySelfUpdate
+        } catch { Write-TrayError 'update' $_ }
+    })
     $r = $menu.Items.Add('Refresh')
     $r.Add_Click({ try { Sync-TrayIcon } catch { Write-TrayError 'refresh' $_ } })
     $e = $menu.Items.Add('Exit indicator')
@@ -820,6 +815,78 @@ $timer.Add_Tick({
     }
 })
 $timer.Start()
+
+# Freeze running version at startup so later git pulls can be compared against it.
+function Get-GitTrayVersion {
+    param([string]$Ref = '')
+    try {
+        $argsList = @('-C', $scriptDir, 'log', '-1')
+        if ($Ref) { $argsList += $Ref }
+        $argsList += @('--format=%cd %h', '--date=format-local:%Y.%m.%d.%H%M', '--', '.')
+        $out = & git @argsList 2>$null
+        if ($LASTEXITCODE -eq 0 -and $out) {
+            $parts = ($out.Trim() -split '\s+')
+            if ($parts.Count -eq 2) {
+                return @{ Version = $parts[0]; Commit = $parts[1]; Label = "v$($parts[0]) ($($parts[1]))" }
+            }
+        }
+    } catch { Write-Verbose $_.Exception.Message }
+    return @{ Version = 'unknown'; Commit = ''; Label = 'unknown' }
+}
+
+function Show-TrayNotice {
+    param([string]$Text, [string]$TipIcon = 'Info')
+    try {
+        $icon.BalloonTipTitle = 'Silent Tray'
+        $icon.BalloonTipText = $Text
+        $icon.BalloonTipIcon = $TipIcon
+        $icon.ShowBalloonTip(4000)
+    } catch { Write-Verbose $_.Exception.Message }
+}
+
+function Invoke-TraySelfUpdate {
+    $null = & git -C $repoRoot fetch origin main 2>$null
+    $localVer = Get-GitTrayVersion
+    $remoteVer = Get-GitTrayVersion -Ref 'origin/main'
+
+    $needPull = ($script:trayCommit -and $remoteVer.Commit -and $remoteVer.Commit -ne $localVer.Commit)
+    if ($needPull) {
+        $dirty = (& git -C $repoRoot status --porcelain -- tools/silent-tray 2>$null)
+        if ($dirty) {
+            Show-TrayNotice "로컬 변경 사항이 있어 자동 pull을 건너뛰었습니다.`n최신: $($remoteVer.Label)" 'Warning'
+            Write-LogConsole 'silent-tray' "WARN update skipped: dirty tools/silent-tray remote=$($remoteVer.Label)"
+            return
+        }
+        $null = & git -C $repoRoot pull --ff-only origin main 2>$null
+        if ($LASTEXITCODE -ne 0) {
+            Show-TrayNotice "git pull --ff-only 실패. 수동 확인이 필요합니다." 'Warning'
+            Write-LogConsole 'silent-tray' "WARN update pull failed"
+            return
+        }
+        $localVer = Get-GitTrayVersion
+    }
+
+    if ($script:trayCommit -and $localVer.Commit -and $localVer.Commit -ne $script:trayCommit) {
+        Write-LogConsole 'silent-tray' "restarting for update from=$script:trayVersion to=$($localVer.Label)"
+        Show-TrayNotice "새 버전 적용을 위해 재시작합니다: $($localVer.Label)" 'Info'
+        # Intentionally NOT assigned to Job Object so the relaunch helper survives tray exit.
+        Start-Process conhost.exe -ArgumentList '--headless', 'powershell.exe',
+            '-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command',
+            "Start-Sleep -Seconds 2; Start-ScheduledTask -TaskName 'Silent Tray'"
+        Stop-AdSkipWatcher
+        Stop-MonitorServer
+        $icon.Visible = $false
+        [System.Windows.Forms.Application]::Exit()
+        return
+    }
+
+    Show-TrayNotice "이미 최신 버전입니다: $script:trayVersion" 'Info'
+    Write-LogConsole 'silent-tray' "update check: up to date ($script:trayVersion)"
+}
+
+$bootVer = Get-GitTrayVersion
+$script:trayVersion = $bootVer.Label
+$script:trayCommit = $bootVer.Commit
 
 Start-MonitorServer
 $bootCfg = Get-TrayConfig

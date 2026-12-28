@@ -82,6 +82,19 @@ class CliCoreTest(unittest.TestCase):
         data = json.loads(buf.getvalue())
         self.assertEqual(data["label"], info["label"])
 
+    def test_check_update_detects_different_running_commit(self):
+        same = core.check_update(str(HERE), fetch=False, running_commit=core.get_version(str(HERE))["commit"])
+        self.assertFalse(same["local_differs"])
+        diff = core.check_update(str(HERE), fetch=False, running_commit="0000000")
+        self.assertTrue(diff["local_differs"])
+        self.assertTrue(diff["update_available"])
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            rc = cli.main(["--json", "check-update", "--running-commit", "0000000"])
+        self.assertEqual(rc, 0)
+        parsed = json.loads(buf.getvalue())
+        self.assertTrue(parsed["update_available"])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -52,6 +52,9 @@ def build_parser():
         help="Emit JSON output")
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("version", help="Show git-based CalVer version")
+    p_upd = sub.add_parser("check-update", help="Compare running version with local/origin")
+    p_upd.add_argument("--fetch", action="store_true", help="Run git fetch origin main first")
+    p_upd.add_argument("--running-commit", default=None, help="Override running short commit")
     sub.add_parser("status", help="Show watched service statuses")
     sub.add_parser("ssh", help="Show VM SSH heartbeat status")
     p_start = sub.add_parser("start", help="Start a watched service by name")
@@ -72,6 +75,17 @@ def main(argv=None):
             print(json.dumps(info, ensure_ascii=False, indent=2))
         else:
             print(f"silent-tray {info['label']}")
+        return 0
+
+    if args.command == "check-update":
+        res = core.check_update(fetch=args.fetch, running_commit=args.running_commit)
+        if args.json:
+            print(json.dumps(res, ensure_ascii=False, indent=2))
+        else:
+            state = "UPDATE AVAILABLE" if res["update_available"] else "UP TO DATE"
+            print(f"{state}: running={res['running']['label']} local={res['local']['label']} remote={res['remote']['label']}")
+            if res["fetch_error"]:
+                print(f"fetch_error={res['fetch_error']}", file=sys.stderr)
         return 0
 
     if args.command == "status":

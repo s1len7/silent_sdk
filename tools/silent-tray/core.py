@@ -28,16 +28,15 @@ _version_cache = {}
 _lock = threading.Lock()
 
 
-def get_version(target_dir=None):
-    """Return CalVer + short hash from git history for target_dir (matches version-tag.yml)."""
-    directory = os.path.abspath(target_dir or HERE)
-    with _lock:
-        if directory in _version_cache:
-            return _version_cache[directory]
+def _read_git_version(directory, ref=None):
     info = {"version": "unknown", "commit": "", "label": "unknown"}
     try:
         env = dict(os.environ)
         env["TZ"] = "Asia/Seoul"
+        cmd = ["git", "log", "-1"]
+        if ref:
+            cmd.append(ref)
+        cmd.extend(["--format=%cd %h", "--date=format-local:%Y.%m.%d.%H%M", "--", "."])
         kwargs = {
             "capture_output": True,
             "text": True,
@@ -47,11 +46,7 @@ def get_version(target_dir=None):
         }
         if os.name == "nt":
             kwargs["creationflags"] = 0x08000000
-        res = subprocess.run(
-            ["git", "log", "-1", "--format=%cd %h",
-             "--date=format-local:%Y.%m.%d.%H%M", "--", "."],
-            **kwargs,
-        )
+        res = subprocess.run(cmd, **kwargs)
         if res.returncode == 0:
             parts = res.stdout.strip().split()
             if len(parts) == 2:
@@ -63,9 +58,58 @@ def get_version(target_dir=None):
                 }
     except Exception:
         pass
-    with _lock:
-        _version_cache[directory] = info
     return info
+
+
+def get_version(target_dir=None, fresh=False):
+    """Return CalVer + short hash from git history for target_dir (matches version-tag.yml)."""
+    directory = os.path.abspath(target_dir or HERE)
+    if not fresh:
+        with _lock:
+            if directory in _version_cache:
+                return _version_cache[directory]
+    info = _read_git_version(directory)
+    if not fresh:
+        with _lock:
+            _version_cache[directory] = info
+    return info
+
+
+def check_update(target_dir=None, fetch=False, running_commit=None):
+    """Compare running commit against local HEAD and origin/main for target_dir."""
+    directory = os.path.abspath(target_dir or HERE)
+    fetch_error = ""
+    if fetch:
+        try:
+            kwargs = {
+                "capture_output": True,
+                "text": True,
+                "timeout": 15,
+                "cwd": directory,
+            }
+            if os.name == "nt":
+                kwargs["creationflags"] = 0x08000000
+            res = subprocess.run(["git", "fetch", "origin", "main"], **kwargs)
+            if res.returncode != 0:
+                fetch_error = (res.stderr or res.stdout).strip()[:200]
+        except Exception as err:
+            fetch_error = str(err)[:200]
+
+    running = get_version(directory, fresh=False)
+    active_commit = running_commit if running_commit is not None else running["commit"]
+    local = _read_git_version(directory)
+    remote = _read_git_version(directory, ref="origin/main")
+    local_differs = bool(active_commit and local["commit"] and local["commit"] != active_commit)
+    remote_differs = bool(active_commit and remote["commit"] and remote["commit"] != active_commit)
+    return {
+        "running": {"version": running["version"], "commit": active_commit, "label": running["label"]},
+        "local": local,
+        "remote": remote,
+        "local_differs": local_differs,
+        "remote_differs": remote_differs,
+        "update_available": local_differs or remote_differs,
+        "fetch_error": fetch_error,
+    }
 
 
 def ps_quote(value):
