@@ -1,0 +1,76 @@
+# CLI / core separation tests for tools/silent-tray.
+import io
+import json
+import sys
+import tempfile
+import time
+import unittest
+from contextlib import redirect_stdout
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parents[1]
+if str(HERE) not in sys.path:
+    sys.path.insert(0, str(HERE))
+
+import cli  # noqa: E402
+import core  # noqa: E402
+
+
+class CliCoreTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.dir = Path(self.tmp.name)
+        self.config = self.dir / "tray-config.json"
+        self.config.write_text(
+            json.dumps({
+                "services": [
+                    {
+                        "name": "Dummy Service",
+                        "process": "python",
+                        "match": "nonexistent_dummy_match",
+                        "port": 0,
+                        "task": "DummyTask",
+                    }
+                ],
+                "sshStatus": {"file": "ssh-status.json", "staleSeconds": 180},
+            }),
+            encoding="utf-8",
+        )
+        (self.dir / "ssh-status.json").write_text(
+            json.dumps({
+                "updatedAt": int(time.time()) - 10,
+                "devices": [{"name": "desktop", "ok": True, "ms": 42, "error": ""}],
+            }),
+            encoding="utf-8",
+        )
+
+    def test_load_config_and_ssh_status(self):
+        services = core.load_config(str(self.config))
+        self.assertEqual(len(services), 1)
+        self.assertEqual(services[0]["name"], "Dummy Service")
+        ssh = core.read_ssh_status(str(self.config), base_dir=str(self.dir))
+        self.assertEqual(ssh["state"], "fresh")
+        self.assertEqual(ssh["devices"][0]["name"], "desktop")
+
+    def test_cli_status_json(self):
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            rc = cli.main(["--config", str(self.config), "--json", "status"])
+        self.assertEqual(rc, 0)
+        data = json.loads(buf.getvalue())
+        self.assertEqual(data["services"][0]["name"], "Dummy Service")
+        self.assertEqual(data["ssh"]["state"], "fresh")
+
+    def test_cli_ssh_text(self):
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            rc = cli.main(["--config", str(self.config), "ssh"])
+        self.assertEqual(rc, 0)
+        out = buf.getvalue()
+        self.assertIn("SSH status: fresh", out)
+        self.assertIn("desktop", out)
+
+
+if __name__ == "__main__":
+    unittest.main()
