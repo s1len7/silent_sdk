@@ -45,6 +45,10 @@
   - [카카오비즈니스 파트너센터 채널](https://chatbot.kakao.com/)
   - [카카오비즈니스 챗봇 관리자센터](https://business.kakao.com/space/10864779/dashboard)
 
+#### supabase
+
+- [supabase](https://supabase.com/)
+- TODO: DB설명 추가하기
 
 ## 참고
 
