@@ -358,6 +358,23 @@ def approve_components(approval_id: str) -> list[dict]:
     }]
 
 
+def ext_approve_components(approval_id: str, disabled: bool = False) -> list[dict]:
+    """외부(클라우드 등) 승인 요청용 버튼 컴포넌트를 만든다."""
+    return [{
+        "type": 1,
+        "components": [
+            {
+                "type": 2, "style": 3, "label": "승인",
+                "custom_id": f"ext_approve:{approval_id}:yes", "disabled": disabled,
+            },
+            {
+                "type": 2, "style": 4, "label": "거절",
+                "custom_id": f"ext_approve:{approval_id}:no", "disabled": disabled,
+            },
+        ],
+    }]
+
+
 def extract_attachment(reply_text: str, attachment_root: str, max_bytes: int) -> tuple[str, Path | None, str]:
     """답장의 [[attach: 경로]] 표시를 실제 첨부 파일로 바꾼다.
 
@@ -841,6 +858,16 @@ class DiscordRestClient:
             "POST",
             f"/interactions/{interaction_id}/{token}/callback",
             body={"type": 4, "data": {"content": content, "flags": 64}},
+        )
+
+    def interaction_update_components(
+        self, interaction_id: str, token: str, components: list[dict]
+    ) -> None:
+        """원본 메시지의 버튼 컴포넌트를 갱신(비활성화 등)한다."""
+        self.request(
+            "POST",
+            f"/interactions/{interaction_id}/{token}/callback",
+            body={"type": 7, "data": {"components": components}},
         )
 
     def send_message(
@@ -1369,6 +1396,7 @@ class DiscordProfileBridge:
         self._watermarks: dict[str, str] = self._load_state()
         self._recent: dict[str, list[dict]] = {}
         self._pending_approvals: dict[str, dict] = {}
+        self._handled_ext_approvals: set[str] = set()
         self._conn: WebSocketConnection | None = None
         self._busy_count = 0
         # poll 프로필은 릴레이 모델이 없는 외부 에이전트라 disabled_until만으로
@@ -2134,10 +2162,81 @@ class DiscordProfileBridge:
         finally:
             self._busy_end()
 
+    def _handle_ext_approve_interaction(self, data: dict, approval_id: str, decision: str) -> None:
+        """외부 승인 버튼(ext_approve:<id>:<yes|no>) 클릭을 검증·기록·답글 처리한다."""
+        if decision not in ("yes", "no"):
+            return
+        member = data.get("member") or {}
+        user = member.get("user") or data.get("user") or {}
+        user_id = str(user.get("id") or "")
+        interaction_id = str(data.get("id") or "")
+        token = str(data.get("token") or "")
+        if user_id not in self.config.allowed_user_ids:
+            log_line(f"[{self.profile_name}] ext_approve rejected user={user_id}")
+            return
+        if approval_id in self._handled_ext_approvals:
+            if interaction_id and token:
+                try:
+                    self.rest.interaction_callback(interaction_id, token, "이미 처리된 승인 요청입니다.")
+                except Exception as exc:
+                    log_line(f"[{self.profile_name}] interaction callback error {type(exc).__name__}: {exc}", stream=sys.stderr)
+            return
+        self._handled_ext_approvals.add(approval_id)
+        approved = decision == "yes"
+        label = "승인됨" if approved else "거절됨"
+        msg = data.get("message") or {}
+        channel_id = str(data.get("channel_id") or msg.get("channel_id") or "")
+        message_id = str(msg.get("id") or "")
+        record = {
+            "ts": datetime.now(timezone.utc).isoformat(),
+            "profile": self.profile_name,
+            "approval_id": approval_id,
+            "decision": "approve" if approved else "reject",
+            "user_id": user_id,
+            "channel_id": channel_id,
+            "message_id": message_id,
+        }
+        approvals_path = (
+            self._state_path.with_name("approvals.jsonl")
+            if self._state_path
+            else Path(__file__).resolve().parent / "approvals.jsonl"
+        )
+        try:
+            approvals_path.parent.mkdir(parents=True, exist_ok=True)
+            with approvals_path.open("a", encoding="utf-8") as fh:
+                fh.write(json.dumps(record, ensure_ascii=False) + "\n")
+        except OSError as exc:
+            log_line(f"[{self.profile_name}] ext_approve log write error {type(exc).__name__}: {exc}", stream=sys.stderr)
+        log_line(f"[{self.profile_name}] ext_approve {label} id={approval_id} user={user_id}")
+        if interaction_id and token:
+            try:
+                self.rest.interaction_update_components(
+                    interaction_id, token, ext_approve_components(approval_id, disabled=True)
+                )
+            except Exception as exc:
+                log_line(f"[{self.profile_name}] ext_approve button disable error {type(exc).__name__}: {exc}", stream=sys.stderr)
+                try:
+                    self.rest.interaction_callback(interaction_id, token, f"{label}.")
+                except Exception:
+                    pass
+        if channel_id:
+            try:
+                self.rest.send_message(
+                    channel_id,
+                    f"[{self.profile_name}] [{label}] id={approval_id}",
+                    reply_to=message_id or None,
+                    reply_ping=False,
+                )
+            except Exception as exc:
+                log_line(f"[{self.profile_name}] ext_approve reply error {type(exc).__name__}: {exc}", stream=sys.stderr)
+
     def handle_interaction(self, data: dict) -> None:
         """승인 버튼 클릭을 받아 에이전트에게 결과를 전달한다."""
         custom_id = str((data.get("data") or {}).get("custom_id") or "")
         parts = custom_id.split(":")
+        if len(parts) == 3 and parts[0] == "ext_approve":
+            self._handle_ext_approve_interaction(data, parts[1], parts[2])
+            return
         if len(parts) != 3 or parts[0] != "approve":
             return
         approval_id, decision = parts[1], parts[2]

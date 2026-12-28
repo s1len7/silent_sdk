@@ -1397,6 +1397,87 @@ class ApproveButtonTests(unittest.TestCase):
         self.assertEqual(cleaned, "그냥 답장")
         self.assertEqual(question, "")
 
+    def test_ext_approve_records_jsonl_replies_and_disables_buttons(self):
+        import tempfile
+        from pathlib import Path
+        from bridge import DiscordConfig, DiscordProfileBridge, ext_approve_components
+
+        comps = ext_approve_components("req1")
+        self.assertEqual(comps[0]["components"][0]["custom_id"], "ext_approve:req1:yes")
+        self.assertFalse(comps[0]["components"][0]["disabled"])
+
+        class _FakeRest:
+            def __init__(self):
+                self.sent = []
+                self.updated = []
+                self.callbacks = []
+
+            def send_message(self, channel_id, content, reply_to=None, reply_ping=False, components=None):
+                self.sent.append((channel_id, content, reply_to))
+
+            def interaction_update_components(self, interaction_id, token, components):
+                self.updated.append((interaction_id, token, components))
+
+            def interaction_callback(self, interaction_id, token, content):
+                self.callbacks.append((interaction_id, token, content))
+
+        with tempfile.TemporaryDirectory() as tmp:
+            state_path = Path(tmp) / "state.json"
+            rest = _FakeRest()
+            cfg = DiscordConfig(
+                {
+                    "relay_url": "http://localhost:14674",
+                    "allowed_user_ids": ["222222222222222222"],
+                    "allowed_guild_ids": ["444444444444444444"],
+                    "profiles": {"pickle": {"token_env": "DUMMY", "default_model": "pickle", "delivery": "poll"}},
+                }
+            )
+            br = DiscordProfileBridge(
+                profile_name="pickle",
+                profile_cfg={"default_model": "pickle", "delivery": "poll"},
+                config=cfg,
+                discord_token="dummy",
+                relay_token="dummy",
+                rest=rest,
+                state_path=state_path,
+            )
+            # 비허용 사용자는 무시
+            br.handle_interaction({
+                "id": "i0", "token": "t0",
+                "member": {"user": {"id": "999999999999999999"}},
+                "channel_id": "666666666666666666",
+                "message": {"id": "777777777777777777"},
+                "data": {"custom_id": "ext_approve:req1:yes"},
+            })
+            self.assertEqual(len(rest.sent), 0)
+            self.assertFalse((Path(tmp) / "approvals.jsonl").exists())
+
+            # 허용 사용자 승인
+            br.handle_interaction({
+                "id": "i1", "token": "t1",
+                "member": {"user": {"id": "222222222222222222"}},
+                "channel_id": "666666666666666666",
+                "message": {"id": "777777777777777777"},
+                "data": {"custom_id": "ext_approve:req1:yes"},
+            })
+            self.assertEqual(len(rest.updated), 1)
+            self.assertTrue(rest.updated[0][2][0]["components"][0]["disabled"])
+            self.assertEqual(rest.sent[0][1], "[pickle] [승인됨] id=req1")
+            lines = (Path(tmp) / "approvals.jsonl").read_text(encoding="utf-8").splitlines()
+            self.assertEqual(len(lines), 1)
+            self.assertIn('"decision": "approve"', lines[0])
+
+            # 중복 클릭 방지
+            br.handle_interaction({
+                "id": "i2", "token": "t2",
+                "member": {"user": {"id": "222222222222222222"}},
+                "channel_id": "666666666666666666",
+                "message": {"id": "777777777777777777"},
+                "data": {"custom_id": "ext_approve:req1:no"},
+            })
+            self.assertEqual(len(rest.callbacks), 1)
+            self.assertEqual(len(rest.sent), 1)
+
     def test_approve_components(self):
         components = approve_components("abc123")
         buttons = components[0]["components"]
