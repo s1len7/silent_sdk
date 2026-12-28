@@ -3,6 +3,7 @@
 채팅방 층(Slack·Discord·AgentPeerChat·Reason·Telegram)과 실행 엔진 층(`middleware.py`)을 한곳에 모은 통합 허브입니다.
 개별 에이전트마다 전용 브리지를 복제하지 않고, 채팅방 층은 봇 하나로 모든 에이전트를 호출합니다.
 Slack 무료 플랜 앱 한도(10개) 안에서도 봇 1개(`@Relay`)로 운용할 수 있습니다.
+Hermes에서는 provider `custom:agent-bridge`로 Junie·Kilo·Freebuff를 모델로 골라 쓸 수 있습니다. 등록과 의존성은 아래 Hermes 사용자 지정 공급자 절과 desktop 셋업 단계 `setup-hermes-agent-bridge.ps1`이 보장합니다.
 
 ## 아키텍처
 
@@ -13,7 +14,7 @@ flowchart LR
         D["Discord<br/>discord/ 단일 브리지"]
         P["AgentPeerChat<br/>agentpeerchat/"]
         R["Reason<br/>reason/"]
-        H["Hermes / 외부 도구"]
+        H["Hermes (custom:agent-bridge)<br/>/ 외부 도구"]
     end
 
     subgraph Oracle["채팅방 층 (silent-oracle-1)"]
@@ -56,6 +57,7 @@ flowchart LR
 | 채팅방 | `telegram/` | silent-oracle-1 | 폴링은 Oracle 1곳만. middleware(127.0.0.1 전용)를 직접 호출하지 않고 핸들러 명령으로 답장 수신. 각 장비 알림은 `--send` CLI 사용 |
 | 실행 엔진 | `middleware.py` | desktop | localhost 전용 바인딩, Bearer 토큰 인증 |
 | 공통 클라이언트 | `bridge-client/` | desktop | 채팅방 층이 공유하는 Relay 호출·명령 파싱 |
+| 클라이언트 | Hermes `providers.agent-bridge` | desktop | `/model custom:agent-bridge:junie`·`kilo`·`freebuff`. 등록은 `devices/desktop/scripts/setup-hermes-agent-bridge.ps1` |
 
 배포 단위와 장애 격리는 층별로 분리합니다. desktop이 꺼져도 텔레그램 수신(Oracle)은 살아 있고, 텔레그램 층 변경은 desktop 예약 작업 재시작 대상이 아닙니다.
 
@@ -113,7 +115,7 @@ Python 3.12.10에서 확인했습니다. 외부 패키지는 필요하지 않습
 python middleware.py
 ```
 
-첫 실행 시 `config.example.json`을 바탕으로 저장소 루트에 `config.json`을 만들고, 토큰이 없으면 무작위 Bearer 토큰을 생성해 저장합니다. 토큰 값은 콘솔이나 로그에 출력하지 않습니다. `config.json`과 `usage.log`는 `.gitignore`에 포함됩니다. Hermes 연결 시 같은 토큰을 `%LOCALAPPDATA%\hermes\.env`에도 저장하고, `config.yaml`에는 비밀값 대신 참조만 둡니다.
+첫 실행 시 `config.example.json`을 바탕으로 이 폴더(`tools/agent-bridge/`)에 `config.json`을 만들고, 토큰이 없으면 무작위 Bearer 토큰을 생성해 저장합니다. 토큰 값은 콘솔이나 로그에 출력하지 않습니다. `config.json`과 `usage.log`는 `.gitignore`에 포함됩니다. Hermes 연결 시 같은 토큰을 `%LOCALAPPDATA%\hermes\.env`의 `AGENT_BRIDGE_API_KEY`에도 저장하고, `config.yaml`에는 `key_env` 참조만 둡니다. 이 동기화는 desktop 셋업 단계 `setup-hermes-agent-bridge.ps1`이 합니다.
 
 서버는 `127.0.0.1`에만 바인딩하며 다른 호스트 주소 설정은 거부합니다. 기본 포트 `0`은 운영체제가 사용 가능한 포트를 고르게 하고, 선택한 포트는 `config.json`에 저장됩니다. 네트워크 인터페이스에 직접 노출하지 않으며 방화벽도 변경하지 않습니다.
 
@@ -129,7 +131,7 @@ Get-ScheduledTask -TaskName 'Open Agent Relay' | Select-Object TaskName, State
 
 ## 설정
 
-`config.example.json`은 `junie` 별칭을 `junie` 어댑터와 `../..업 디렉터리에 연결합니다. `kilo` 별칭은 `kilo` 어댑터와 같은 작업 디렉터리에 연결하며, `allowed_tools` 없이도 허용됩니다. 모델은 `enabled: false`가 기본값이므로 실제 요청 전에 `config.json`의 `models.junie.enabled`와 `models.kilo.enabled`를 `true`로 바꿔야 합니다. 작업 디렉터리는 로컬 설정에서만 결정하며 요청 본문으로 바꿀 수 없습니다. Junie 도구 허용 목록은 `Read`, `Glob`, `Grep`으로 제한됩니다. Kilo 모델 이름은 라우트의 `model` 키로 바꿀 수 있고 기본값은 `kilo-free/kilo-auto/free`입니다. `max_concurrent`는 동시에 처리할 요청 수이며, 한도를 넘으면 `429`를 반환합니다. `request_timeout_seconds`는 실행 제한 시간이며 초과 시 Junie/Kilo 프로세스 트리를 종료합니다.
+`config.example.json`은 `junie` 별칭을 `junie` 어댑터와 `../..` 작업 디렉터리에 연결합니다. `kilo` 별칭은 `kilo` 어댑터와 같은 작업 디렉터리에 연결하며, `allowed_tools` 없이도 허용됩니다. 모델은 `enabled: false`가 기본값입니다. desktop 셋업의 `hermes-agent-bridge` 단계가 Hermes용 `junie`·`kilo`·`freebuff`를 켜고, 그 밖의 모델은 실제 요청 전에 `config.json`에서 직접 `true`로 바꿔야 합니다. 작업 디렉터리는 로컬 설정에서만 결정하며 요청 본문으로 바꿀 수 없습니다. Junie 도구 허용 목록은 `Read`, `Glob`, `Grep`으로 제한됩니다. Kilo 모델 이름은 라우트의 `model` 키로 바꿀 수 있고 기본값은 `kilo-free/kilo-auto/free`입니다. `max_concurrent`는 동시에 처리할 요청 수이며, 한도를 넘으면 `429`를 반환합니다. `request_timeout_seconds`는 실행 제한 시간이며 초과 시 Junie/Kilo 프로세스 트리를 종료합니다.
 
 `GET /v1/models`와 `POST /v1/chat/completions`는 모두 `Authorization: Bearer <token>` 인증을 요구합니다. 모델 목록에는 활성화된 별칭만 표시됩니다. Junie는 비스트림 요청도 내부적으로 `json-stream` 이벤트를 모아 완성 응답으로 전달합니다. `json` 출력은 `sessionId`를 보장하지 않아, `session` 이벤트로 세션을 캡처해야 다음 턴 재사용이 됩니다. 관찰된 `json-stream`은 `session`, `step`, `result` 이벤트를 반환하고 토큰 delta는 제공하지 않아 스트림에서도 최종 결과를 한 SSE 청크로 전달합니다. CLI가 응답을 준비하는 동안 스트림에는 10초마다 빈 콘텐츠 delta를 보내 연결을 유지합니다.
 
@@ -141,10 +143,47 @@ Hermes가 보내는 `tools`, `stream_options`, `reasoning_effort`, `temperature`
 
 Hermes CLI의 named custom provider는 기존 provider와 기본 모델을 바꾸지 않고 사용할 수 있습니다. 값은 다음과 같습니다.
 
-- Provider: `custom:agent-relay` (OpenAgentRelay)
-- Base URL: `http://127.0.0.1:<config.json의 port>/v1`
-- 모델 이름: `junie`, `kilo`, `freebuff` (kilo는 Kilo CLI의 기본 모델 `kilo-free/kilo-auto/free`를 사용)
-- API 키 출처: 저장소 루트 `config.json`의 `token` 값. Hermes는 이 값을 `%LOCALAPPDATA%\hermes\.env`에 보관하고 `%LOCALAPPDATA%\hermes\config.yaml`에는 참조를 기록합니다. 실제 토큰 값은 이 문서에 두지 않습니다.
+- Provider: `custom:agent-bridge`
+- Base URL: `http://127.0.0.1:<config.json의 port>/v1` (desktop 기본 포트 `14674`)
+- 모델 이름: `junie`, `kilo`, `freebuff` (kilo는 Kilo CLI의 기본 모델 `kilo-free/kilo-auto/free`를 사용). Hermes에서 `/model custom:agent-bridge:junie`처럼 고릅니다.
+- API 키 출처: `tools/agent-bridge/config.json`의 `token` 값. Hermes는 이 값을 `%LOCALAPPDATA%\hermes\.env`의 `AGENT_BRIDGE_API_KEY`에 보관하고 `%LOCALAPPDATA%\hermes\config.yaml`에는 `key_env: AGENT_BRIDGE_API_KEY` 참조만 기록합니다. 실제 토큰 값은 이 문서에 두지 않습니다.
+- 도구 호출: 세 모델 모두 최상위 `model_overrides.custom:agent-bridge.<모델>.supports_tools: false`로 등록합니다. provider 안에 중첩한 `model_overrides`는 Hermes가 모르는 키라 무시됩니다. Hermes 도구 호출은 실행하지 않고 각 CLI 어댑터의 허용 범위만 씁니다.
+
+Hermes 관련 기능은 방향이 둘입니다. Hermes가 클라이언트로 Junie·Kilo·Freebuff를 모델로 쓰는 방향과, 채팅방 층이 Hermes 자체를 모델로 부르는 방향입니다.
+
+```mermaid
+flowchart TD
+    subgraph HermesClient["Hermes가 클라이언트 (desktop)"]
+        APP["iPhone Hermes 앱"]
+        GW["Hermes 게이트웨이<br/>TCP 9120"]
+        HCLI["Hermes CLI · Desktop"]
+        PROV["providers.agent-bridge<br/>custom:agent-bridge<br/>key_env AGENT_BRIDGE_API_KEY<br/>+ 최상위 model_overrides<br/>supports_tools: false"]
+        APP --> GW
+        GW --> PROV
+        HCLI --> PROV
+    end
+
+    MW["agent-bridge middleware.py<br/>127.0.0.1:14674/v1<br/>OpenAI 호환 API · Bearer 토큰"]
+    PROV -->|"/model custom:agent-bridge:junie · kilo · freebuff"| MW
+
+    MW --> JUN["junie 어댑터"] --> JCLI["Junie CLI"]
+    MW --> KIL["kilo 어댑터"] --> KCLI["Kilo CLI"]
+    MW --> FRE["freebuff 어댑터"] --> FB["Freebuff Bridge<br/>127.0.0.1:7799"] --> FCLI["Freebuff CLI"]
+
+    CHAT["Slack · Discord 채팅방 층<br/>@Relay /hermes"]
+    CHAT --> MW
+    MW -->|"hermes 모델<br/>ACP 어댑터 hermes acp 우선<br/>없으면 cli 어댑터 hermes -z"| HCLI
+    HCLI -.->|"session/request_permission<br/>도구 실행 승인 요청"| MW
+
+    SETUP["desktop 셋업 hermes-agent-bridge 단계<br/>setup-hermes-agent-bridge.ps1"]
+    SETUP -.->|"provider · .env 토큰 등록 보장"| PROV
+    SETUP -.->|"config.json · Open Agent Relay 작업 보장"| MW
+    SETUP -.->|"멈춘 브리지 재시작"| FB
+```
+
+의존성과 등록은 desktop 전체 셋업의 `hermes-agent-bridge` 단계([devices/desktop/scripts/setup-hermes-agent-bridge.ps1](../../devices/desktop/scripts/setup-hermes-agent-bridge.ps1))가 보장합니다. Python·Freebuff CLI·Kilo CLI·Hermes Agent·Junie CLI 단계 뒤에 실행되며, `config.json`의 포트·토큰·세 모델 활성화, `Open Agent Relay` 로그온 작업, Hermes provider와 `.env` 토큰을 맞추고 `/v1/models`에 세 모델이 보이는지 확인합니다. 옛 이름 `custom:agent-relay` 등록과 옛 `.env` 키는 이 단계가 지웁니다. Freebuff 모델은 별도 Freebuff Bridge(`127.0.0.1:7799`)도 떠 있어야 답합니다. 그 브리지 설치는 선택 사항으로 남고, 작업이 등록돼 켜져 있으면 이 단계가 멈춘 브리지를 다시 시작해 health를 확인합니다.
+
+provider를 고친 뒤에는 Hermes 게이트웨이·Desktop 앱을 재시작해야 새 이름이 보이고, 기존 방에서는 `/model custom:agent-bridge:junie` 등으로 모델을 다시 골라야 합니다. 셋업 단계는 게이트웨이를 재시작하지 않고 그 필요만 로그로 알립니다.
 
 Hermes CLI는 미들웨어와 같은 PC에서 실행해야 합니다. iPhone은 Hermes 게이트웨이에 접속하며 이 미들웨어에 직접 접속하지 않습니다. LAN을 통한 미들웨어 노출은 OpenClaw의 NAS 연동 설계를 마칠 때까지 보류합니다.
 

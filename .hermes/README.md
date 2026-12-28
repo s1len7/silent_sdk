@@ -4,6 +4,13 @@ Hermes Agent가 이 저장소에서 읽는 위치와, Hermes 홈 폴더 구조�
 
 이 폴더에는 지금 이 `README.md`만 있다. Hermes 전용 프로젝트 스킬이 필요해지면 `.hermes/skills/` 아래에 둔다. 공통 스킬 원본은 [`.agents/skills/`](../.agents/skills/)이며, 같은 스킬을 양쪽에 중복해서 두지 않는다.
 
+<!-- 
+## silent-shortcut
+
+> 아래 링크는 로컬에서 빠른참고용 바로가기이다. 저장소에서 정상접근을 보장하지 않는다.
+- [%LOCALAPPDATA%\hermes\config.yaml](C:\Users\silent\AppData\Local\hermes\config.yaml) 
+-->
+
 ## Hermes가 이 저장소에서 읽는 것
 
 | 위치 | 읽는 것 | 조건 |

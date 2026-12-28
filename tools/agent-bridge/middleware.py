@@ -492,7 +492,7 @@ def _model_response(config, adapters):
                 "id": alias,
                 "object": "model",
                 "created": 0,
-                "owned_by": "agent-relay",
+                "owned_by": "agent-bridge",
             }
             for alias, route in sorted(config.models.items())
             if route.enabled and route.adapter in adapters

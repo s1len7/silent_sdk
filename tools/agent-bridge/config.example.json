@@ -13,8 +13,7 @@
       "allowed_tools": [
         "Read",
         "Glob",
-        "Grep",
-        "Bash"
+        "Grep"
       ]
     },
     "kilo": {
