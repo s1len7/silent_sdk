@@ -137,7 +137,7 @@
   "prompt_context_chars": 2000,
   "relay_queue_max_wait_seconds": 600,
   "relay_queue_poll_seconds": 5,
-  "relay_timeout_seconds": 600,
+  "relay_timeout_seconds": 1800,
   "offline_wait_profiles": [
     "muse",
     "pickle"

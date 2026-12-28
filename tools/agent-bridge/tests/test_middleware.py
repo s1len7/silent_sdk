@@ -851,6 +851,25 @@ class MiddlewareTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Only the junie adapter"):
             _make_config(raw_config, generated_token=False)
 
+    def test_route_timeout_seconds_parsed_and_validated(self):
+        raw_config = {
+            "token": "test-token",
+            "models": {
+                "hermes": {
+                    "adapter": "cli",
+                    "working_directory": ".",
+                    "enabled": True,
+                    "command": ["hermes", "-z", "{prompt}"],
+                    "timeout_seconds": 1800,
+                }
+            },
+        }
+        config = _make_config(raw_config, generated_token="test-token")
+        self.assertEqual(config.models["hermes"].timeout_seconds, 1800)
+        raw_config["models"]["hermes"]["timeout_seconds"] = 0
+        with self.assertRaisesRegex(ValueError, "timeout_seconds"):
+            _make_config(raw_config, generated_token="test-token")
+
     def test_models_endpoint_lists_kilo_when_enabled_and_registered(self):
         self.adapters["kilo"] = KiloAdapter(executable=("missing-kilo",))
         self.settings.models["kilo"] = ModelRoute("kilo", ".", enabled=True)

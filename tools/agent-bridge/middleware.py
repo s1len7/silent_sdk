@@ -115,6 +115,7 @@ class ModelRoute:
     acp_command: tuple = ()
     prompt_mode: str = "arg"
     output_format: str = "text"
+    timeout_seconds: int = None
 
 
 @dataclasses.dataclass(frozen=True)
@@ -327,6 +328,13 @@ def _make_config(raw, generated_token, config_path=""):
             acp_command = ()
             prompt_mode = "arg"
             output_format = "text"
+        timeout_seconds = route_raw.get("timeout_seconds")
+        if timeout_seconds is not None and (
+            not isinstance(timeout_seconds, int)
+            or isinstance(timeout_seconds, bool)
+            or timeout_seconds < 1
+        ):
+            raise ValueError("A model route timeout_seconds must be a positive integer.")
         fallback_models_raw = route_raw.get("fallback_models", [])
         if (
             not isinstance(fallback_models_raw, list)
@@ -350,6 +358,7 @@ def _make_config(raw, generated_token, config_path=""):
             acp_command=acp_command,
             prompt_mode=prompt_mode,
             output_format=output_format,
+            timeout_seconds=timeout_seconds,
         )
 
     max_concurrent = raw.get("max_concurrent", 1)
@@ -2106,7 +2115,7 @@ def create_server(config, adapters, usage_logger=None, approval_store=None, run_
             last_error = None
             for idx, (cand_model, cand_adapter, cand_request) in enumerate(candidates):
                 try:
-                    result_text = cand_adapter.complete(cand_request, config.request_timeout_seconds)
+                    result_text = cand_adapter.complete(cand_request, cand_request.route.timeout_seconds or config.request_timeout_seconds)
                     if not isinstance(result_text, str):
                         raise TypeError("Adapter response must be text.")
                     content = result_text
@@ -2185,7 +2194,7 @@ def create_server(config, adapters, usage_logger=None, approval_store=None, run_
 
                 def produce_stream_events():
                     try:
-                        for item in adapter.stream(request, config.request_timeout_seconds):
+                        for item in adapter.stream(request, request.route.timeout_seconds or config.request_timeout_seconds):
                             stream_events.put(("content", item))
                     except Exception as error:
                         stream_events.put(("error", error))

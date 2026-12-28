@@ -65,7 +65,8 @@
       "acp_command": [
         "%LOCALAPPDATA%\\hermes\\bin\\hermes.exe",
         "acp"
-      ]
+      ],
+      "timeout_seconds": 1800
     },
     "devin": {
       "adapter": "cli",
