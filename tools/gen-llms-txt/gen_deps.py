@@ -441,8 +441,6 @@ def build() -> tuple[str, int]:
       <div class="nav">
         <a class="btn primary" href="https://github.com/s1len7/silent_sdk">GitHub</a>
         <a class="btn" href="https://github.com/s1len7/silent_sdk/blob/main/llms.txt">llms.txt</a>
-        <a class="btn" href="https://github.com/s1len7/silent_sdk/blob/main/docs/architecture/org-chart.md">org-chart.md</a>
-        <a class="btn" href="https://github.com/s1len7/silent_sdk/blob/main/docs/architecture/agent-profiles.md">agent-profiles.md</a>
       </div>
     </header>
     <div class="toolbar">
