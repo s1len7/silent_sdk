@@ -24,7 +24,48 @@ TASK_CACHE_SECONDS = 5.0
 _cache = {"at": 0.0, "data": None}
 _tasks = {"at": 0.0, "data": {}, "refreshing": False}
 _overview = {"at": 0.0, "data": {"tasks": [], "processes": []}, "refreshing": False}
+_version_cache = {}
 _lock = threading.Lock()
+
+
+def get_version(target_dir=None):
+    """Return CalVer + short hash from git history for target_dir (matches version-tag.yml)."""
+    directory = os.path.abspath(target_dir or HERE)
+    with _lock:
+        if directory in _version_cache:
+            return _version_cache[directory]
+    info = {"version": "unknown", "commit": "", "label": "unknown"}
+    try:
+        env = dict(os.environ)
+        env["TZ"] = "Asia/Seoul"
+        kwargs = {
+            "capture_output": True,
+            "text": True,
+            "timeout": 5,
+            "env": env,
+            "cwd": directory,
+        }
+        if os.name == "nt":
+            kwargs["creationflags"] = 0x08000000
+        res = subprocess.run(
+            ["git", "log", "-1", "--format=%cd %h",
+             "--date=format-local:%Y.%m.%d.%H%M", "--", "."],
+            **kwargs,
+        )
+        if res.returncode == 0:
+            parts = res.stdout.strip().split()
+            if len(parts) == 2:
+                calver, sha = parts
+                info = {
+                    "version": calver,
+                    "commit": sha,
+                    "label": f"v{calver} ({sha})",
+                }
+    except Exception:
+        pass
+    with _lock:
+        _version_cache[directory] = info
+    return info
 
 
 def ps_quote(value):
@@ -353,6 +394,7 @@ def build_status(config_path, force=False, base_dir=None, include_overview=True)
             "pids": [m["pid"] for m in matches],
         })
     data = {
+        "version": get_version(base_dir or HERE),
         "services": out,
         "overview": overview() if include_overview else {"tasks": [], "processes": []},
         "ssh": read_ssh_status(config_path, base_dir=base_dir),

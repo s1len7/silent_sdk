@@ -757,6 +757,20 @@ function Sync-TrayIcon {
             }
         }
     }
+    if (-not $script:trayVersion) {
+        try {
+            $out = & git -C $scriptDir log -1 --format="%cd %h" --date=format-local:%Y.%m.%d.%H%M -- . 2>$null
+            if ($LASTEXITCODE -eq 0 -and $out) {
+                $parts = ($out.Trim() -split '\s+')
+                if ($parts.Count -eq 2) {
+                    $script:trayVersion = "v$($parts[0]) ($($parts[1]))"
+                }
+            }
+        } catch { Write-Verbose $_.Exception.Message }
+        if (-not $script:trayVersion) { $script:trayVersion = 'unknown' }
+    }
+    $verItem = $menu.Items.Add("Silent Tray $script:trayVersion")
+    $verItem.Enabled = $false
     $r = $menu.Items.Add('Refresh')
     $r.Add_Click({ try { Sync-TrayIcon } catch { Write-TrayError 'refresh' $_ } })
     $e = $menu.Items.Add('Exit indicator')

@@ -42,12 +42,16 @@ def build_parser():
     parser = argparse.ArgumentParser(
         description="CLI frontend for tools/silent-tray/core.py")
     parser.add_argument(
+        "--version", action="version",
+        version=f"silent-tray {core.get_version()['label']}")
+    parser.add_argument(
         "--config", default=core.DEFAULT_CONFIG_PATH,
         help="Path to tray-config.json")
     parser.add_argument(
         "--json", action="store_true",
         help="Emit JSON output")
     sub = parser.add_subparsers(dest="command", required=True)
+    sub.add_parser("version", help="Show git-based CalVer version")
     sub.add_parser("status", help="Show watched service statuses")
     sub.add_parser("ssh", help="Show VM SSH heartbeat status")
     p_start = sub.add_parser("start", help="Start a watched service by name")
@@ -61,6 +65,14 @@ def main(argv=None):
     args = build_parser().parse_args(argv)
     config_path = os.path.abspath(args.config)
     base_dir = os.path.dirname(config_path)
+
+    if args.command == "version":
+        info = core.get_version()
+        if args.json:
+            print(json.dumps(info, ensure_ascii=False, indent=2))
+        else:
+            print(f"silent-tray {info['label']}")
+        return 0
 
     if args.command == "status":
         status = core.build_status(

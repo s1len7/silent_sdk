@@ -71,6 +71,17 @@ class CliCoreTest(unittest.TestCase):
         self.assertIn("SSH status: fresh", out)
         self.assertIn("desktop", out)
 
+    def test_version_from_git_calver(self):
+        info = core.get_version(str(HERE))
+        self.assertIn("version", info)
+        self.assertIn("label", info)
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            rc = cli.main(["--json", "version"])
+        self.assertEqual(rc, 0)
+        data = json.loads(buf.getvalue())
+        self.assertEqual(data["label"], info["label"])
+
 
 if __name__ == "__main__":
     unittest.main()
