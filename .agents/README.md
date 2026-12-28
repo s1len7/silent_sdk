@@ -4,10 +4,21 @@
 
 ## 구조
 
+- .agents 구조는 에이전트 de-jure 표준과 de-facto 표준을 참고하여 정의한다.
+  - [agents.md](https://agents.md/#examples)
+  - [Agentskills.io](https://agentskills.io/specification)
+  - [claude.com](https://code.claude.com/docs/en/claude-directory)
+
 ```text
 .agents/
 ├─ rules/         # 주제별 상세 규칙 (How)
 ├─ skills/        # 특정 작업용 실행 절차 (<이름>/SKILL.md)
+│  ├── SKILL.md          # Required: metadata + instructions
+│  ├── scripts/          # Optional: executable code
+│  ├── references/       # Optional: documentation
+│  ├── assets/           # Optional: templates, resources
+│  └── ...               # Any additional files or directories
+├─ AGENTS.md
 ├─ commands/      # 슬래시 커맨드 정의
 ├─ agents/        # 서브에이전트 정의
 ├─ agent-memory/  # 서브에이전트 지속 메모리 (예약)

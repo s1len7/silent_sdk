@@ -34,11 +34,17 @@ silent_sdk 개선 작업 목록입니다.
 
 - [ ] 음성 채팅 허브 오픈소스 프로젝트 구상 (2026-12-28)
   - 브라우저에서 접근 가능하고, Home Assistant·OpenUltron 등과 서로 소통 가능해야 한다
+    - 단, 아예 새로만들어서 OpenUltron을 대체하는것도 가능함(작업양과 시간에 따라 판단해야함)
+      - 생각해본 이름은 open-agent-smith
+        Open-source Personal Electronic Network 
+        Artificial General Electronic Nexus Terminal 
+        Smart Management Intelligence Throughout Hardware
   - HA Assist 채팅처럼 세션이 끝나면 사라지지 않고 대화 기록이 누적 관리돼야 한다
   - 한 페이지에서 제어 가능한 서비스들의 채팅 기록이 누적돼 보여야 한다
   - OpenUltron HUD·GLaSSIST처럼 음성 UI(듣는 중·생각 중·말하는 중)가 표현돼야 한다
   - 음성 입력이 기본이고, 텍스트 입력은 플랜 B로 지원한다
   - 페이지 UI는 폰, 태블릿, TV, PC를 지원해야한다
+- [ ] 서브디렉토리별 용량체크 오픈소스 탐색
 
 ## Completed
 
