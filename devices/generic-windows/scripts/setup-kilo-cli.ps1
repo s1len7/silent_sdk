@@ -53,11 +53,19 @@ try {
     $telemetryChanged = Set-UserEnvValue 'KILO_TELEMETRY_LEVEL' 'off'
 }
 
+# Check live free models when kilo CLI is installed (no login required for free tier).
 $kiloPath = Get-KiloPath
+$modelChanged = $false
 if ($kiloPath) {
+    try {
+        $liveFree = @(& $kiloPath models 2>$null | Where-Object { $_ -match 'free' } | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+        if ($liveFree.Count -gt 0) {
+            Write-LogConsole 'setup-kilo-cli' "Detected $($liveFree.Count) free Kilo model(s); top candidate: $($liveFree[0])"
+        }
+    } catch { }
     Write-LogConsole 'setup-kilo-cli' "Kilo Code CLI is already installed, skipped: $kiloPath"
     $rulesChanged = Invoke-AgentRules 'Kilo'
-    if (-not $telemetryChanged -and -not $rulesChanged) { $global:SetupStepSkipped = $true }
+    if (-not $telemetryChanged -and -not $modelChanged -and -not $rulesChanged) { $global:SetupStepSkipped = $true }
     return
 }
 

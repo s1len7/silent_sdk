@@ -25,16 +25,29 @@ else { function Test-FreshCommandPath([string]$Command) { Write-LogConsole 'setu
 
 $configDir = "$env:USERPROFILE\.config\opencode"
 $configFile = "$configDir\opencode.json"
+$cliConfigFile = "$configDir\cli.json"
 $fallbackFile = "$configDir\opencode-fallback.json"
 $installDir = "$env:USERPROFILE\.opencode\bin"
 $exe = "$installDir\opencode.exe"
-$model = 'opencode/deepseek-v4.1-flash-free'
-$plugin = 'opencode-runtime-fallback@0.3.1'
 $fallbackModels = @('opencode/mimo-v2.6-flash-free', 'opencode/nemotron-3.5-super-vl-free')
-# Load the shared Vaultwarden reader and agent rules.
+$model = 'opencode/deepseek-v4.1-flash-free'
+# Discover free opencode/* models dynamically when the v2 CLI is already installed.
+if (Test-Path -LiteralPath $exe) {
+    try {
+        $liveFree = @(& $exe models 2>$null | Where-Object { $_ -match '^opencode/.*free' } | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+        if ($liveFree.Count -gt 0) {
+            if ($liveFree -notcontains $model) { $model = $liveFree[0] }
+            $fallbackModels = @($liveFree | Where-Object { $_ -ne $model } | Select-Object -First 3)
+            if ($fallbackModels.Count -eq 0) { $fallbackModels = @($model) }
+        }
+    } catch { }
+}
+$plugin = 'opencode-runtime-fallback@0.3.1'
+# Load the shared Vaultwarden reader, telemetry helper, and agent rules.
 $repoRoot = Split-Path (Split-Path (Split-Path $PSScriptRoot))
 . (Join-Path $repoRoot 'tools\bw-session\bw-session.ps1')
 . (Join-Path $PSScriptRoot '..\..\desktop\scripts\lib-agent-rules.ps1')
+. (Join-Path $PSScriptRoot '..\..\desktop\scripts\lib-telemetry.ps1')
 
 $bwSession = $env:BW_SESSION
 if (-not $bwSession) { $bwSession = Read-BwSession }
@@ -82,6 +95,10 @@ function Test-Config {
     $config = Read-JsonFile $configFile
     $config -and $config.model -eq $model -and (Test-PluginEntry $config) -and -not $config.plugin
 }
+function Set-CliThemeSystem {
+    # OpenCode v2 stores terminal theme settings in ~/.config/opencode/cli.json (not opencode.json).
+    return Set-JsonConfigValue $cliConfigFile @{ 'theme.mode' = 'system' }
+}
 function Test-Fallback {
     $fallback = Read-JsonFile $fallbackFile
     $fallback -and (@($fallback.fallback_models) -join ',') -eq ($fallbackModels -join ',')
@@ -91,9 +108,10 @@ function Test-Key {
     [Environment]::GetEnvironmentVariable('GEMINI_API_KEY', 'User') -ceq $apiKey
 }
 
+$themeChanged = Set-CliThemeSystem
 if ((Test-Cli) -and (Test-PathEntry) -and (Test-Config) -and (Test-Fallback) -and (Test-Key)) {
     Write-LogConsole 'setup-opencode' 'OpenCode is already set up, skipped'
-    if (-not (Invoke-AgentRules 'OpenCode')) { $global:SetupStepSkipped = $true }
+    if (-not $themeChanged -and -not (Invoke-AgentRules 'OpenCode')) { $global:SetupStepSkipped = $true }
     Test-FreshCommandPath 'opencode'
     return
 }

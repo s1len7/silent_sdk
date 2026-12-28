@@ -40,7 +40,11 @@ function Get-GeminiPath {
 # Create the config folder now; the shared rules are applied by lib-agent-rules.ps1 below
 New-Item -ItemType Directory -Force (Join-Path $HOME '.gemini') | Out-Null
 
-$telemetryChanged = Set-JsonConfigValue (Join-Path $HOME '.gemini\settings.json') @{ 'privacy.usageStatisticsEnabled' = $false }
+$telemetryChanged = Set-JsonConfigValue (Join-Path $HOME '.gemini\settings.json') @{
+    'privacy.usageStatisticsEnabled' = $false
+    'ui.autoThemeSwitching' = $true
+    'ui.hideBanner' = $true
+}
 
 $geminiPath = Get-GeminiPath
 if ($geminiPath) {
