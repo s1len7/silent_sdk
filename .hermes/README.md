@@ -27,23 +27,23 @@ Hermes Agent가 이 저장소에서 읽는 위치와, Hermes 홈 폴더 구조�
 
 ```text
 ~/.hermes/   (Windows: %LOCALAPPDATA%\hermes)
-├─ [config.yaml](../../AppData/Local/hermes/config.yaml)           # 설정 (모델·터미널·TTS 등, 비밀값 제외)
-├─ [.env](../../AppData/Local/hermes/.env)                         # API 키와 비밀값
-├─ [auth.json](../../AppData/Local/hermes/auth.json)               # OAuth 자격 증명 (Nous Portal 등)
-├─ [SOUL.md](../../AppData/Local/hermes/SOUL.md)                   # 에이전트 정체성·말투 (시스템 프롬프트 1번 자리)
-├─ [memories/](../../AppData/Local/hermes/memories/)               # 영구 기억 (MEMORY.md, USER.md)
-├─ [skills/](../../AppData/Local/hermes/skills/)                   # 스킬 (<분류>/<이름>/SKILL.md)
-├─ [cron/](../../AppData/Local/hermes/cron/)                       # 예약 작업
-├─ [sessions/](../../AppData/Local/hermes/sessions/)               # 게이트웨이 세션
-├─ [logs/](../../AppData/Local/hermes/logs/)                       # 로그 (비밀값 자동 가림)
-├─ [state.db](../../AppData/Local/hermes/state.db)                 # 세션 저장소 (SQLite)
+├─ config.yaml           # 설정 (모델·터미널·TTS 등, 비밀값 제외)
+├─ .env                         # API 키와 비밀값
+├─ auth.json               # OAuth 자격 증명 (Nous Portal 등)
+├─ SOUL.md                   # 에이전트 정체성·말투 (시스템 프롬프트 1번 자리)
+├─ memories/               # 영구 기억 (MEMORY.md, USER.md)
+├─ skills/                   # 스킬 (<분류>/<이름>/SKILL.md)
+├─ cron/                       # 예약 작업
+├─ sessions/               # 게이트웨이 세션
+├─ logs/                       # 로그 (비밀값 자동 가림)
+├─ state.db                 # 세션 저장소 (SQLite)
 ├─ profiles/                                                      # 프로필별 격리 공간
 │  └─ <이름>/                                                     # 프로필마다 같은 구조를 한 번 더 반복
 │     ├─ config.yaml                                              # 프로필 설정 (예시 경로)
 │     └─ memories/                                                # 프로필 기억 (예시 경로)
 ├─ skins/                                                         # 테마 (아직 없음)
-├─ [desktop-plugins/](../../AppData/Local/hermes/desktop-plugins/) # 데스크톱 앱 UI 플러그인
-└─ [hermes-agent/](../../AppData/Local/hermes/hermes-agent/)       # 소스 코드 (git 설치인 경우)
+├─ desktop-plugins/ # 데스크톱 앱 UI 플러그인
+└─ hermes-agent/       # 소스 코드 (git 설치인 경우)
 ```
 
 ## 스킬 위치
