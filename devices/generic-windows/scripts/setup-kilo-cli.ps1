@@ -62,7 +62,9 @@ if ($kiloPath) {
         if ($liveFree.Count -gt 0) {
             Write-LogConsole 'setup-kilo-cli' "Detected $($liveFree.Count) free Kilo model(s); top candidate: $($liveFree[0])"
         }
-    } catch { }
+    } catch {
+        Write-LogConsole 'setup-kilo-cli' "Skipped live Kilo model lookup: $($_.Exception.Message)"
+    }
     Write-LogConsole 'setup-kilo-cli' "Kilo Code CLI is already installed, skipped: $kiloPath"
     $rulesChanged = Invoke-AgentRules 'Kilo'
     if (-not $telemetryChanged -and -not $modelChanged -and -not $rulesChanged) { $global:SetupStepSkipped = $true }

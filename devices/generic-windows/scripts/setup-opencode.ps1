@@ -40,7 +40,9 @@ if (Test-Path -LiteralPath $exe) {
             $fallbackModels = @($liveFree | Where-Object { $_ -ne $model } | Select-Object -First 3)
             if ($fallbackModels.Count -eq 0) { $fallbackModels = @($model) }
         }
-    } catch { }
+    } catch {
+        Write-LogConsole 'setup-opencode' "Skipped live OpenCode model lookup: $($_.Exception.Message)"
+    }
 }
 $plugin = 'opencode-runtime-fallback@0.3.1'
 # Load the shared Vaultwarden reader, telemetry helper, and agent rules.
@@ -95,7 +97,7 @@ function Test-Config {
     $config = Read-JsonFile $configFile
     $config -and $config.model -eq $model -and (Test-PluginEntry $config) -and -not $config.plugin
 }
-function Set-CliThemeSystem {
+function Invoke-CliThemeSystem {
     # OpenCode v2 stores terminal theme settings in ~/.config/opencode/cli.json (not opencode.json).
     return Set-JsonConfigValue $cliConfigFile @{ 'theme.mode' = 'system' }
 }
@@ -108,7 +110,7 @@ function Test-Key {
     [Environment]::GetEnvironmentVariable('GEMINI_API_KEY', 'User') -ceq $apiKey
 }
 
-$themeChanged = Set-CliThemeSystem
+$themeChanged = Invoke-CliThemeSystem
 if ((Test-Cli) -and (Test-PathEntry) -and (Test-Config) -and (Test-Fallback) -and (Test-Key)) {
     Write-LogConsole 'setup-opencode' 'OpenCode is already set up, skipped'
     if (-not $themeChanged -and -not (Invoke-AgentRules 'OpenCode')) { $global:SetupStepSkipped = $true }
