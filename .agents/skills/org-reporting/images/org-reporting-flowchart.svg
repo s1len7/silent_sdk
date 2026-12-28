@@ -1,0 +1,127 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" height="880" viewBox="0 0 680 880" font-family="'Segoe UI', 'Malgun Gothic', sans-serif">
+  <style>
+    .line { fill: none; stroke: #0969da; stroke-width: 2; }
+    .line-muted { fill: none; stroke: #59636e; stroke-width: 1.8; stroke-dasharray: 5,4; }
+    .arrow { fill: #0969da; }
+    .arrow-muted { fill: #59636e; }
+    .node { fill: #ffffff; stroke: #d0d7de; stroke-width: 1.5; }
+    .node-warn { fill: #fff8c5; stroke: #9a6700; stroke-width: 1.5; }
+    .diamond { fill: #ddf4ff; stroke: #0969da; stroke-width: 1.5; }
+    .term { fill: #ffffff; stroke: #0969da; stroke-width: 1.5; }
+    .text { fill: #1f2328; }
+    .muted { fill: #59636e; }
+    .accent { fill: #0969da; }
+    @media (prefers-color-scheme: dark) {
+      .line { stroke: #4493f8; }
+      .line-muted { stroke: #9198a1; }
+      .arrow { fill: #4493f8; }
+      .arrow-muted { fill: #9198a1; }
+      .node { fill: #151b23; stroke: #3d444d; }
+      .node-warn { fill: #3b2300; stroke: #d29922; }
+      .diamond { fill: #0c2d4d; stroke: #4493f8; }
+      .term { fill: #151b23; stroke: #4493f8; }
+      .text { fill: #f0f6fc; }
+      .muted { fill: #9198a1; }
+      .accent { fill: #4493f8; }
+    }
+  </style>
+  <defs>
+    <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path class="arrow" d="M0,0 L10,5 L0,10 z"/>
+    </marker>
+    <marker id="ahm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path class="arrow-muted" d="M0,0 L10,5 L0,10 z"/>
+    </marker>
+  </defs>
+
+  <!-- 본류 화살표 -->
+  <g>
+    <path class="line" d="M240,64 L240,92" marker-end="url(#ah)"/>
+    <path class="line" d="M240,180 L240,212" marker-end="url(#ah)"/>
+    <path class="line" d="M240,270 L240,304" marker-end="url(#ah)"/>
+    <path class="line" d="M240,392 L240,424" marker-end="url(#ah)"/>
+    <path class="line" d="M240,482 L240,516" marker-end="url(#ah)"/>
+    <path class="line" d="M240,574 L240,606" marker-end="url(#ah)"/>
+    <path class="line" d="M240,694 L240,726" marker-end="url(#ah)"/>
+    <path class="line" d="M240,782 L240,814" marker-end="url(#ah)"/>
+  </g>
+
+  <!-- 분기: ~/silent_sdk 접근 불가 -> 예외 보고 -> 팀장 최종 교차검증 -->
+  <path class="line-muted" d="M390,136 L444,136" marker-end="url(#ahm)"/>
+  <path class="line-muted" d="M550,165 L550,546 L382,546" marker-end="url(#ahm)"/>
+
+  <!-- 분기: 부팀장 응답 불가 -> 팀장 직행 -->
+  <path class="line-muted" d="M390,348 L430,348 L430,546 L382,546" marker-end="url(#ahm)"/>
+
+  <!-- 분기: 실기기 확인/보안 게이트 필요 -> 분리 표시 -> 최종보고 -->
+  <path class="line-muted" d="M390,650 L444,650" marker-end="url(#ahm)"/>
+  <path class="line-muted" d="M550,679 L550,755 L382,755" marker-end="url(#ahm)"/>
+
+  <g class="text" font-size="15.5" text-anchor="middle">
+    <!-- 시작 -->
+    <rect class="term" x="120" y="20" width="240" height="44" rx="22"/>
+    <text x="240" y="43" dominant-baseline="middle">업무 지시 (silent님)</text>
+
+    <!-- 판단 1 -->
+    <polygon class="diamond" points="240,94 390,136 240,178 90,136"/>
+    <text x="240" y="126" dominant-baseline="middle">~/silent_sdk</text>
+    <text x="240" y="148" dominant-baseline="middle">접근 가능한가?</text>
+
+    <!-- 예외 보고 -->
+    <rect class="node-warn" x="446" y="107" width="208" height="58" rx="8"/>
+    <text x="550" y="127" font-weight="600" dominant-baseline="middle">[warn] 예외 보고</text>
+    <text x="550" y="149" font-size="13" class="muted" dominant-baseline="middle">what · why · 영향 포함</text>
+
+    <!-- 3.1 팀원 보고 -->
+    <rect class="node" x="100" y="214" width="280" height="56" rx="8"/>
+    <text x="240" y="234" font-weight="600" dominant-baseline="middle">3.1 팀원 보고</text>
+    <text x="240" y="255" font-size="13" class="muted" dominant-baseline="middle">근거·파일·줄 번호 · tmp/reports/</text>
+
+    <!-- 판단 2 -->
+    <polygon class="diamond" points="240,306 390,348 240,390 90,348"/>
+    <text x="240" y="338" dominant-baseline="middle">부팀장</text>
+    <text x="240" y="360" dominant-baseline="middle">응답 가능한가?</text>
+
+    <!-- 3.2 부팀장 취합 -->
+    <rect class="node" x="100" y="426" width="280" height="56" rx="8"/>
+    <text x="240" y="446" font-weight="600" dominant-baseline="middle">3.2 부팀장 취합·교차검증</text>
+    <text x="240" y="467" font-size="13" class="muted" dominant-baseline="middle">origin/main 대조 · 중복 제거</text>
+
+    <!-- 3.3 팀장 교차검증 -->
+    <rect class="node" x="100" y="518" width="280" height="56" rx="8"/>
+    <text x="240" y="538" font-weight="600" dominant-baseline="middle">3.3 팀장 최종 교차검증</text>
+    <text x="240" y="559" font-size="13" class="muted" dominant-baseline="middle">부팀장 보고 + 팀원 원문 대조</text>
+
+    <!-- 판단 3 -->
+    <polygon class="diamond" points="240,608 390,650 240,692 90,650"/>
+    <text x="240" y="640" dominant-baseline="middle">실기기 확인 또는</text>
+    <text x="240" y="662" dominant-baseline="middle">보안 게이트 필요?</text>
+
+    <!-- 분리 보고 -->
+    <rect class="node-warn" x="446" y="621" width="208" height="58" rx="8"/>
+    <text x="550" y="641" font-weight="600" dominant-baseline="middle">[warn] 분리 표시</text>
+    <text x="550" y="663" font-size="13" class="muted" dominant-baseline="middle">미확인 항목 · 승인 대기</text>
+
+    <!-- 최종 보고 -->
+    <rect class="node" x="100" y="728" width="280" height="54" rx="8"/>
+    <text x="240" y="747" font-weight="600" dominant-baseline="middle">[최종보고] silent님 보고</text>
+    <text x="240" y="768" font-size="13" class="muted" dominant-baseline="middle">검증된 결론 + 선택지</text>
+
+    <!-- 종료 -->
+    <rect class="term" x="120" y="816" width="240" height="44" rx="22"/>
+    <text x="240" y="839" dominant-baseline="middle">tmp/reports/ 정리 · 종료</text>
+  </g>
+
+  <!-- 라벨 -->
+  <g font-size="13.5" text-anchor="middle">
+    <text class="accent" x="260" y="196" font-weight="600" dominant-baseline="middle">예</text>
+    <text class="muted" x="417" y="121" dominant-baseline="middle">아니오</text>
+
+    <text class="accent" x="260" y="408" font-weight="600" dominant-baseline="middle">예</text>
+    <text class="muted" x="412" y="333" dominant-baseline="middle">아니오</text>
+    <text class="muted" x="490" y="446" font-size="12.5" dominant-baseline="middle">팀장 직행</text>
+
+    <text class="muted" x="266" y="710" dominant-baseline="middle">아니오</text>
+    <text class="accent" x="417" y="635" dominant-baseline="middle">예</text>
+  </g>
+</svg>
