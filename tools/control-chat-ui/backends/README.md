@@ -6,3 +6,4 @@
 | --- | --- | --- |
 | `legacy_focus.ps1` | 창 포커스 + 클립보드 붙여넣기 (`Enter`) | 기존 `Pickle` 세션 워커 (`pickle-remote-bridge/chat_session.py` 호출) |
 | `../control_chat_ui.ps1` | 프로필 기반 통합 워커 (`uia_patterns` 비포커스 + `legacy`) | `Muse` 등 `control-chat-ui` 프로필 전반 |
+| `kakao_win32.py` | Win32 창 클래스 + 채팅 목록 검색 + Ctrl+A/Ctrl+C 복사 파싱 (읽기 전용) | 카카오톡 PC (`profiles/kakao.json`) |

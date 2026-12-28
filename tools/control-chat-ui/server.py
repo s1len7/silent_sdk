@@ -63,6 +63,10 @@ TOOLS = [
             "properties": {
                 "profile": {"type": "string", "description": "App profile name"},
                 "count": {"type": "integer", "description": "Rows to return (1-50, default 10)"},
+                "room": {
+                    "type": "string",
+                    "description": "Room alias or exact title (kakao profile; empty lists rooms)",
+                },
             },
         },
     },
@@ -107,12 +111,38 @@ def load_profile(name: str) -> dict:
     return data
 
 
-def ensure_task(request_file: Path) -> None:
+def _task_action(request_file: Path, profile_data: dict | None = None) -> tuple[str, str]:
+    """Build the scheduled-task action, hidden so no console window flashes.
+
+    The task runs wscript.exe (a GUI-subsystem host, so it allocates no
+    console) on a generated .vbs launcher; the launcher starts the worker
+    with window style 0 (SW_HIDE) and waits for it. Running conhost.exe
+    directly, even with --headless, flashed a black console window.
+    """
+    if (profile_data or {}).get("backend") == "kakao_win32":
+        worker = HERE / "backends" / "kakao_win32.py"
+        command = f'"{sys.executable}" "{worker}" "{request_file}"'
+    else:
+        command = (
+            f'powershell.exe -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass '
+            f'-File "{WORKER}" -RequestFile "{request_file}"'
+        )
+    STATE_DIR.mkdir(parents=True, exist_ok=True)
+    launcher = STATE_DIR / f"launch-{request_file.stem}.vbs"
+    vbs_command = command.replace('"', '""')
+    launcher.write_text(
+        f'CreateObject("WScript.Shell").Run "{vbs_command}", 0, True\n',
+        encoding="utf-8",
+    )
+    return "wscript.exe", f'//B "{launcher}"'
+
+
+def ensure_task(request_file: Path, profile_data: dict | None = None) -> None:
     """Register/update the Interactive scheduled task for the worker."""
+    execute, argument = _task_action(request_file, profile_data)
     ps = (
-        f"$a = New-ScheduledTaskAction -Execute 'conhost.exe' -Argument "
-        f"'--headless powershell.exe -NoProfile -ExecutionPolicy Bypass "
-        f"-File \"{WORKER}\" -RequestFile \"{request_file}\"'; "
+        f"$a = New-ScheduledTaskAction -Execute '{execute}' -Argument "
+        f"'{argument}'; "
         f"$p = New-ScheduledTaskPrincipal -UserId $env:USERNAME -LogonType Interactive; "
         f"Register-ScheduledTask -TaskName '{TASK_NAME}' -Action $a -Principal $p -Force | Out-Null"
     )
@@ -159,6 +189,7 @@ def run_worker(
     text: str | None = None,
     count: int | None = None,
     limit: int | None = None,
+    room: str | None = None,
 ) -> dict:
     """Invoke the Interactive UIA worker with the requested profile."""
     try:
@@ -181,10 +212,12 @@ def run_worker(
         request["count"] = count
     if limit is not None:
         request["limit"] = limit
+    if room is not None:
+        request["room"] = room
     request_file.write_text(json.dumps(request, ensure_ascii=False), encoding="utf-8")
 
     _log(f"worker start profile={profile_name} action={action}")
-    ensure_task(request_file)
+    ensure_task(request_file, profile_data)
     subprocess.run(
         ["powershell.exe", "-NoProfile", "-Command", f"Start-ScheduledTask -TaskName '{TASK_NAME}'"],
         capture_output=True,
@@ -200,6 +233,7 @@ def run_worker(
                 if action == "read" and isinstance(data, dict):
                     data = _compact_read_result(data)
                 _log(f"worker done profile={profile_name} action={action} ok={data.get('ok')}")
+                (STATE_DIR / f"launch-{request_file.stem}.vbs").unlink(missing_ok=True)
                 return data
             except (json.JSONDecodeError, UnicodeDecodeError):
                 pass
@@ -217,8 +251,18 @@ def call_tool(name: str, arguments: dict, default_profile: str = "") -> dict:
     if name == "chat_inspect":
         return run_worker("inspect", profile, limit=arguments.get("limit", 60))
     if name == "chat_read":
-        return run_worker("read", profile, count=arguments.get("count", 10))
+        return run_worker("read", profile, count=arguments.get("count", 10), room=arguments.get("room", ""))
     if name == "chat_send":
+        try:
+            if load_profile(profile).get("send_enabled") is False:
+                return {
+                    "ok": False,
+                    "profile": profile,
+                    "error": "profile is read-only; sending is disabled",
+                    "can_send": False,
+                }
+        except (ValueError, FileNotFoundError):
+            pass
         text = str(arguments.get("text", "")).strip()
         if not text:
             return {"ok": False, "profile": profile, "error": "text is empty"}
@@ -274,6 +318,7 @@ def run_cli(argv: list[str]) -> int:
     parser.add_argument("--count", type=int, default=10)
     parser.add_argument("--limit", type=int, default=60)
     parser.add_argument("--text", type=str, default="")
+    parser.add_argument("--room", type=str, default="")
     args = parser.parse_args(argv)
 
     if args.action == "profiles":
@@ -283,7 +328,7 @@ def run_cli(argv: list[str]) -> int:
 
     result = call_tool(
         f"chat_{args.action}",
-        {"profile": args.profile, "count": args.count, "limit": args.limit, "text": args.text},
+        {"profile": args.profile, "count": args.count, "limit": args.limit, "text": args.text, "room": args.room},
     )
     sys.stdout.write(json.dumps(result, ensure_ascii=True) + "\n")
     sys.stdout.flush()

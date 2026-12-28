@@ -107,5 +107,69 @@ class ControlChatUiTests(unittest.TestCase):
         )
 
 
+
+KAKAO_PATH = Path(__file__).resolve().parents[1] / "backends" / "kakao_win32.py"
+KAKAO_SPEC = importlib.util.spec_from_file_location("kakao_win32", KAKAO_PATH)
+KAKAO = importlib.util.module_from_spec(KAKAO_SPEC)
+assert KAKAO_SPEC and KAKAO_SPEC.loader
+KAKAO_SPEC.loader.exec_module(KAKAO)
+
+
+class KakaoBackendTests(unittest.TestCase):
+    def test_parse_messages(self) -> None:
+        raw = (
+            "--------------- 2026년 12월 28일 월요일 ---------------\n"
+            "[KB증권] [오후 2:03] 배당금 안내\n"
+            "둘째 줄\n"
+            "[홍길동] [오후 2:10] 확인했습니다\n"
+        )
+        msgs = KAKAO.parse_messages(raw)
+        self.assertEqual(len(msgs), 2)
+        self.assertEqual(msgs[0]["sender"], "KB증권")
+        self.assertEqual(msgs[0]["text"], "배당금 안내\n둘째 줄")
+        self.assertEqual(KAKAO.format_messages(msgs)[1], "[홍길동] [오후 2:10] 확인했습니다")
+
+    def test_resolve_room_allowlist(self) -> None:
+        profile = {"rooms": [{"alias": "kb", "title": "KB증권"}]}
+        self.assertEqual(KAKAO.resolve_room(profile, "kb"), "KB증권")
+        self.assertEqual(KAKAO.resolve_room(profile, "KB증권"), "KB증권")
+        self.assertIsNone(KAKAO.resolve_room(profile, "다른방"))
+
+    def test_send_refused(self) -> None:
+        res = KAKAO.handle({"action": "send", "profile": {"name": "kakao"}})
+        self.assertFalse(res["ok"])
+        self.assertFalse(res["can_send"])
+
+    def test_kakao_profile_read_only(self) -> None:
+        prof = SERVER.load_profile("kakao")
+        self.assertEqual(prof.get("backend"), "kakao_win32")
+        self.assertIs(prof.get("send_enabled"), False)
+        res = SERVER.call_tool("chat_send", {"profile": "kakao", "text": "hi"})
+        self.assertFalse(res["ok"])
+        self.assertIn("read-only", res["error"])
+
+    def test_task_action_is_hidden_wscript(self) -> None:
+        import tempfile
+
+        original_state_dir = SERVER.STATE_DIR
+        self.addCleanup(setattr, SERVER, "STATE_DIR", original_state_dir)
+        with tempfile.TemporaryDirectory() as tmp:
+            SERVER.STATE_DIR = Path(tmp)
+            req = Path(tmp) / "req-test.json"
+            execute, argument = SERVER._task_action(req, {"backend": "kakao_win32"})
+            self.assertEqual(execute, "wscript.exe")
+            self.assertNotIn("conhost", argument)
+            launcher = Path(tmp) / "launch-req-test.vbs"
+            self.assertIn(str(launcher), argument)
+            body = launcher.read_text(encoding="utf-8")
+            self.assertIn(", 0, True", body)
+            self.assertIn("kakao_win32.py", body)
+
+            execute, argument = SERVER._task_action(req, {})
+            self.assertEqual(execute, "wscript.exe")
+            body = launcher.read_text(encoding="utf-8")
+            self.assertIn("-WindowStyle Hidden", body)
+
+
 if __name__ == "__main__":
     unittest.main()
