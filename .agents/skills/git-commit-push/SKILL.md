@@ -13,18 +13,24 @@ metadata:
 ## 작성자 지정
 
 - 작성자와 커미터를 함께 지정: `git -c user.name=silent -c user.email=20176737+s1len7@users.noreply.github.com commit ...`
-- 메시지 형식은 `git log --oneline -5`로 기존 커밋을 보고 맞춘다
+- 커밋 메시지는 영어로 쓴다 (`.githooks/commit-msg` 검사). 형식은 `git log --oneline -5`로 기존 커밋을 보고 맞춘다
 - 커밋 후 `git log -1 --format='%an <%ae> | %cn <%ce>%n%B'`로 작성자와 메시지를 확인한다
 
 ## 커밋 전 확인
 
 1. `git status --short`와 `git diff --cached --stat`로 이미 staged된 다른 작업이 있는지 본다
 2. 요청 범위의 파일·변경을 고른다 (`git diff -- <path>`로 파일마다 다른 작업이 섞였는지 확인)
-3. `git diff --cached`로 담길 내용을 마지막으로 확인한다
+3. 스테이징 목록을 지시 범위와 대조한다. 범위 밖 파일이 있으면 빼거나 먼저 확인받는다
+4. `git diff --cached`로 담길 내용을 마지막으로 확인한다. 이름 변경은 `R` 표시인지 본다
+
+## 이름 변경
+
+- 추적 중인 파일·폴더 이름 변경은 `git mv <옛 경로> <새 경로>`로 한다. 일반 이동 후 삭제·신규로 남기지 않는다.
+- 참조하는 문서·링크도 같은 커밋에서 새 이름으로 고치고, 옛 이름 잔여를 검색해 0건인지 확인한다.
 
 ## 한 파일에 여러 작업이 섞였을 때
 
-대화형 `git add -p`는 쓸 수 없으므로 임시 index를 쓴다. 사용자의 staged 상태는 그대로 둔다.
+대화형 `git add -p`는 쓸 수 없으므로 임시 index를 쓴다. 사용자의 staged 상태는 그대로 둔다. 아래 `GIT_INDEX_FILE=<임시 경로> git ...` 표기는 bash 기준이며, PowerShell에서는 `$env:GIT_INDEX_FILE`에 임시 경로를 먼저 지정하고 명령을 실행한 뒤 지운다.
 
 1. 담을 내용만 반영한 파일 내용을 만들어 `git hash-object -w --no-filters --stdin`으로 blob을 만든다 (LF 기준)
 2. `GIT_INDEX_FILE=<임시 경로> git read-tree HEAD` 후 `git update-index --add --cacheinfo 100644,<sha>,<path>`
@@ -48,7 +54,14 @@ metadata:
 1. `git fetch origin` 후 `git log --oneline HEAD..origin/main`으로 원격에 새 커밋이 있는지 본다
 2. 새 커밋이 있으면 `git merge origin/main` (또는 `git pull`). 충돌 파일은 `git diff --name-only --diff-filter=U`로 확인한다
 3. `git push origin main`
-4. 보고: 커밋 해시, 담긴 파일, 일부러 뺀 변경, 남은 미커밋 변경
+4. 푸시 후 CI를 확인한다. 실패하면 신규 실패와 기존 실패를 구분해 보고하고, 고칠 수 있으면 고쳐 다시 푸시한다
+5. 보고: 커밋 해시, 담긴 파일, 일부러 뺀 변경, 남은 미커밋 변경, CI 결과
+
+## 훅 실패 시
+
+- `--no-verify`로 우회하지 않는다. 실패 원인을 고치고 다시 커밋한다.
+- `python3`가 Microsoft Store 스텁을 잡으면 실제 Python 경로를 PATH 앞에 두고 다시 실행한다. 검사를 조용히 건너뛰게 만들지 않는다.
+- PSScriptAnalyzer 등 정적 검사 경고는 코드에서 고친다. 경고 억제는 사유를 남길 때만 한다.
 
 ## VM에서 GitHub 직접 커밋할 때 파일 권한
 

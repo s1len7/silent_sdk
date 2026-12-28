@@ -2,9 +2,9 @@
 description: silent_sdk 하위 폴더를 초기화한다 (README.md, 조건부 AGENTS.md/.gitkeep/.gitignore, 훅 검증)
 ---
 
-# `/init`
+# `/init-dir`
 
-대상 하위 폴더(`/init <하위-폴더-경로>`)를 [.agents/skills/init/SKILL.md](../skills/init/SKILL.md) 절차에 따라 초기화한다.
+대상 하위 폴더(`/init-dir <하위-폴더-경로>`)를 [.agents/skills/init/SKILL.md](../skills/init/SKILL.md) 절차에 따라 초기화한다.
 
 0. **사전 가드**: 경로 인자가 없으면 먼저 묻고, 대상이 저장소 루트(`git rev-parse --show-toplevel`)면 즉시 중단하며, 기존 `README.md`·`AGENTS.md`·`.gitignore`는 덮어쓰지 않는다.
 1. `README.md` 생성 (필수: 한 줄 요약 + 파일 표)

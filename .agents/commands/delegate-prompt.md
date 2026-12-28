@@ -2,7 +2,7 @@
 description: 자연어 지시문을 Objective / How / How to report 위임 프롬프트로 다듬는다
 ---
 
-# `/handoff`
+# `/delegate-prompt`
 
 [.agents/skills/prompt-trim-and-delegate/SKILL.md](../skills/prompt-trim-and-delegate/SKILL.md) 템플릿에 따라 복붙용 1왕복 위임 프롬프트를 작성한다.
 

@@ -1,19 +1,19 @@
 ---
 name: init
-description: "silent_sdk 하위 폴더를 초기화(/init)할 때 사용한다. README.md, 필요 시 AGENTS.md·.gitkeep·.gitignore(config-hygiene 연계)를 생성하고 check-dir-readme/check-references로 검증한다."
+description: "silent_sdk 하위 폴더를 초기화(/init-dir)할 때 사용한다. README.md, 필요 시 AGENTS.md·.gitkeep·.gitignore(config-hygiene 연계)를 생성하고 check-dir-readme/check-references로 검증한다."
 metadata:
   author: silent
   origin: custom
 ---
 
-# 하위 폴더 초기화 (`/init`)
+# 하위 폴더 초기화 (`/init-dir`)
 
 `silent_sdk` 안에 새 하위 폴더를 만들거나 기존 하위 폴더의 기본 구조를 갖출 때 쓰는 절차다.
 (`.gitattributes`·`.githooks`는 루트 저장소 전용이므로 하위 폴더 초기화에서는 다루지 않는다.)
 
 ## 사전 안전 가드 (실행 전 필수)
 
-1. **대상 경로 인자 필수** (`/init <하위-폴더-경로>`)
+1. **대상 경로 인자 필수** (`/init-dir <하위-폴더-경로>`)
    - 경로 인자 없이 호출되면 아무 파일도 생성하지 않고 "어느 하위 폴더를 초기화할까요?"라고 먼저 묻는다.
 2. **저장소 루트 실행 차단**
    - 대상 경로가 `git rev-parse --show-toplevel` (예: `~/silent_sdk`)과 같으면 "하위 폴더 전용 스킬입니다"라고 알리고 즉시 중단한다.

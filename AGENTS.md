@@ -138,4 +138,6 @@
 - 모든 설치 스크립트(`setup-*.ps1`, `setup-*.sh`) 추가 시 텔레메트리·분석·데이터 제공/학습·광고 차단 OFF 설정을 기본 포함하고, 불가능하면 `# Telemetry: ...` / `# Ads: ...` 확인 사유를 명시 (`.githooks/check-telemetry-optout.sh` 검사).
 - 셋업은 기능별 모듈·멱등 `SKIP`·부분 실패 시 계속 진행·끝에 `OK`/`SKIP`/`FAIL` 요약. 플랫폼 `README`는 정해진 형식 준수.
 - **셋업 모듈 검증 범위**: 정상 설치 경로만이 아니라 건너뛰어야 할 조건이 실제로 걸리는지, 다른 배포 경로(스토어 등)로 이미 설치된 경우까지 확인할 것.
+- 추적 중인 파일·폴더 이름 변경은 `git mv`로 할 것. 일반 이동 후 삭제·신규로 남기지 말고, 이름 변경으로 스테이징됐는지(`R` 표시) 확인할 것 (2026-12-28).
+- **명령어 이름 충돌 방지**: 새 슬래시 명령(`.agents/commands/`)을 만들거나 이름을 바꿀 때는, 쓰는 에이전트들의 내장 명령과 이름이 겹치는지 먼저 확인할 것. 겹치면 내장이 이기거나 커스텀 명령이 가려져 의도와 다르게 동작할 수 있으므로, 겹치지 않는 이름을 쓰거나 겹침을 의도한 경우 그 사유와 우선순위 규칙을 명령 파일에 명시할 것 (2026-12-28: `init`→`init-dir`, `handoff`→`delegate-prompt`).
 - **언제 열 것**: 장비 셋업·`README` 구조 변경 전에 [.agents/rules/device-and-setup.md](.agents/rules/device-and-setup.md), Windows `setup-*.ps1` 모듈 작성 전에 [ps-setup-module 스킬](.agents/skills/ps-setup-module/SKILL.md), 장비·셋업 모듈 추가·수정 시 [device-setup-modules 스킬](.agents/skills/device-setup-modules/SKILL.md), 새 스킬 작성 시 [skill-creator 스킬](.agents/skills/skill-creator/SKILL.md)을 열 것.
