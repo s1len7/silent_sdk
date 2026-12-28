@@ -1,6 +1,6 @@
 ---
 name: github-control
-description: GitHub를 제어할 때 접근 방법과 도구 사용 우선순위를 정하는 절차. 이슈 등록·댓글, PR 생성·리뷰·머지, Actions 확인, 릴리스, 저장소 검색처럼 GitHub 원격 상태를 읽거나 바꿀 때 쓴다. "깃허브에 이슈 등록해", "PR 올려줘", "CI 결과 확인해" 같은 지시에 사용한다. 로컬 저장소의 커밋·푸시만 하는 작업은 git-commit-push 스킬을 쓴다. GitHub 주소·개념만 묻는 질문과 로컬 git 이력 조회에는 쓰지 않는다.
+description: GitHub를 제어할 때 접근 방법과 도구 사용 우선순위를 정하는 절차. 이슈 등록·댓글, PR 생성·리뷰·머지, Discussion 읽기·댓글, Actions 확인, 릴리스, 저장소 검색처럼 GitHub 원격 상태를 읽거나 바꿀 때 쓴다. GitHub 주소(이슈·PR·Discussion 등)를 주고 내용이 뭔지 확인해 달라는 요청도 포함한다. "깃허브에 이슈 등록해", "PR 올려줘", "CI 결과 확인해", "이 Discussion 내용 알려줘" 같은 지시에 사용한다. 로컬 저장소의 커밋·푸시만 하는 작업은 git-commit-push 스킬을 쓴다. GitHub 개념만 묻는 질문과 로컬 git 이력 조회에는 쓰지 않는다.
 metadata:
   author: silent
   origin: custom
@@ -40,7 +40,7 @@ gh auth status
 ```
 
 - 남의 저장소에 PR을 올릴 때는 포크에 head 브랜치를 푸시하는 것이 먼저다. 포크 없이 `gh pr create`부터 시도하지 않는다.
-- 작업별 명령을 쓴다. 이슈는 `gh issue`, PR은 `gh pr`, Actions는 `gh run`·`gh workflow`, 검색은 `gh search`, 전용 명령이 없으면 `gh api`로 인증된 API를 호출한다.
+- 작업별 명령을 쓴다. 이슈는 `gh issue`, PR은 `gh pr`, Actions는 `gh run`·`gh workflow`, 검색은 `gh search`, 전용 명령이 없으면 `gh api`로 인증된 API를 호출한다. Discussion은 전용 명령이 없어 `gh api graphql`의 `repository.discussion(number:)`로 읽는다.
 - 기계가 읽을 출력은 `--json`으로 받는다. 긴 본문은 명령줄에 직접 넣지 말고 UTF-8 파일로 만들어 `--body-file`로 넘긴다.
 - 쓰기 전에 중복을 검색한다. 제목만 보지 말고 닫힌 이슈, 제목이 조금 다른 같은 내용, 같은 head 브랜치의 기존 PR까지 확인한다. 이미 있으면 새로 만들지 않는다.
 - 댓글도 중복 방지 대상이다. 실패 후 재시도 전에 같은 댓글이 이미 게시됐는지 확인한다.
