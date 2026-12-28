@@ -11,10 +11,7 @@ silent_sdk 개선 작업 목록입니다.
 
 ## Active
 
-- [ ] desktop vercel 테스트
-- [ ] desktop supabase 테스트
-- [ ] desktop figma 테스트
-- [ ] desktop lovable 테스트
+- [ ] [kalil0321/reverse-api-engineer](https://github.com/kalil0321/reverse-api-engineer) 테스트하기 (2026-12-28)
 - [ ] `tools/control-chat-ui` Muse 사이드채팅방 목록 조회·전환(`list_rooms` / `select_room`) 추가 — 비포커스 `InvokePattern` 기준, 타 에이전트 위임 후보 (2026-12-26)
 - [ ] Cline 이슈 분석 및 디버깅 (응답 없음·사고 반복, 디버깅 끝나기 전에는 작업 맡기지 않음) (2026-12-27)
 - [ ] Grok build 사용량 초과 인지기능 추가
@@ -26,12 +23,9 @@ silent_sdk 개선 작업 목록입니다.
   - 단계: 0 오버레이 확인(낮) → 1 테마 eye+모듈 보장 키 → 2 페르소나 에이전트(도구 assist+assist_alarms, 텍스트 10건 검증) → 3 무료 시험 파이프라인 → 4 목소리 선정 → 5 실사용 파이프라인 → 6 예산·폴백 → 7 효과음·장치 이름(엔티티 영향 확인 후) → 8 호출어 glados 전환(12-31 측정 분석 후)
   - 페르소나: 한국어 존댓말, 정중하지만 은근히 비꼬는 투, 최대 두 문장 60자, 실용 명령 실행 우선
   - 결정 항목: 테마 eye 추천, 말투 초안 수준, 목소리 라이브러리 우선, 예산 8,000/폴백 2,000
-
-
 - [ ] sherpa-onnx Home Assistant 연동 테스트 (2026-12-28)
   - 공식 Wyoming STT 서버(wyoming-faster-whisper)의 sherpa 백엔드(`--stt-library sherpa`)로 한국어 모델 시험: 스트리밍 zipformer-korean-2024-06-16 / 오프라인 zipformer-korean-2024-06-24 / SenseVoice 한국어
   - faster-whisper와 병행해 지연·정확도 수치 비교, 이기면 파이프라인 STT 교체 검토. GLaSSIST는 HA 경유라 손댈 것 없음
-
 - [ ] 음성 채팅 허브 오픈소스 프로젝트 구상 (2026-12-28)
   - 브라우저에서 접근 가능하고, Home Assistant·OpenUltron 등과 서로 소통 가능해야 한다
     - 단, 아예 새로만들어서 OpenUltron을 대체하는것도 가능함(작업양과 시간에 따라 판단해야함)
@@ -45,6 +39,11 @@ silent_sdk 개선 작업 목록입니다.
   - 음성 입력이 기본이고, 텍스트 입력은 플랜 B로 지원한다
   - 페이지 UI는 폰, 태블릿, TV, PC를 지원해야한다
 - [ ] 서브디렉토리별 용량체크 오픈소스 탐색
+- [ ] supabase ER다이어그램 문서화
+- [ ] desktop vercel 테스트
+- [ ] desktop figma 테스트
+- [ ] desktop lovable 테스트
+- [ ] GLaSSIST·HA 음성 설정 백업: setup-glassist 보장값을 실제 값(임계값 0.75/0.75, 대화 타임아웃 30초, 침묵 종료 1.5초, 노이즈 게이트 10dB)으로 맞추고, sherpa-test 파이프라인·에이전트 프롬프트 구성을 저장소 문서에 기록
 
 ## Completed
 
@@ -71,3 +70,5 @@ silent_sdk 개선 작업 목록입니다.
 - [x] Ollama NAS->Desktop으로 기능이전 검토 (compose 이전 완료, 실 데이터 이전·기동 확인 대기)
 - [x] Openwebui NAS->Desktop으로 기능이전 검토 (compose 이전 완료, 실 데이터 이전·기동 확인 대기)
 - [x] Windows-Skydive 싱글턴 미구현 업스트림 이슈 등록: desktop GitHub CLI 셋업 완료 후 gh CLI로 등록 (v0.2.3, 단일 인스턴스 플러그인·뮤텍스 없음, 창 닫기는 트레이 숨김이라 재실행마다 인스턴스 생성, 서버는 포트 8766 충돌로 차단) (2026-12-28, https://github.com/DollarAkshay/Windows-Skydive/issues/1)
+- [x] [Azure AI Translator](https://portal.azure.com/auth/login/)
+- [x] desktop supabase 테스트
