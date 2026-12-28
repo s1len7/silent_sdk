@@ -271,7 +271,11 @@ def format_context(before_msgs, anchor_msg, after_msgs, *, chars: int, my_id: st
         name = re.sub(r"[\r\n\[\]]", " ", str(author.get("username") or "?"))[:50]
         if my_id and str(author.get("id") or "") == my_id:
             name += " (you)"
-        text = re.sub(r"\s+", " ", str(msg.get("content") or "")).strip()[:chars]
+        text = re.sub(r"\s+", " ", str(msg.get("content") or "")).strip()
+        if len(text) > chars:
+            # 잘린 사실을 표시하지 않으면 에이전트가 원 지시가 중간에
+            # 끊긴 것으로 보고 조사를 거부한다.
+            text = text[:chars] + " …[truncated]"
         return f"{marker}{name}: {text}" if text else f"{marker}{name}: (no text)"
 
     rows = [line(m) for m in before_msgs]
@@ -295,7 +299,9 @@ def build_prompt(message: dict, *, my_id: str, my_role_ids=(), attachment_root: 
     if referenced:
         ref_author = referenced.get("author") or {}
         ref_name = re.sub(r"[\r\n\[\]]", " ", str(ref_author.get("username") or ""))[:50]
-        ref_text = strip_my_mentions(str(referenced.get("content") or ""), my_id, my_role_ids)[:500]
+        ref_text = strip_my_mentions(str(referenced.get("content") or ""), my_id, my_role_ids)
+        if len(ref_text) > MESSAGE_LIMIT:
+            ref_text = ref_text[:MESSAGE_LIMIT] + " …[truncated]"
         if ref_text:
             header.append(f"[replying to {ref_name}: {ref_text}]")
     if everyone_announcement:
@@ -304,6 +310,15 @@ def build_prompt(message: dict, *, my_id: str, my_role_ids=(), attachment_root: 
             "manager-level responder; other agents will not reply. Confirm "
             "briefly, and answer or act only if the message asks for it.]"
         )
+    header.append(
+        "[You are replying in a Discord channel through a bridge. Your reply "
+        "text is posted to the channel as your message; you have no Discord "
+        "tool and do not need one. This is a single turn: do the work now "
+        "with the tools you have and put the complete result in this reply. "
+        "Do not stop after only announcing or declaring what you will do; "
+        "if asked to declare first, declare at the top of this same reply "
+        "and then continue.]"
+    )
     header.append(
         "[If you need the user's approval before continuing, end your reply "
         "with [[approve: question]] and Discord will show approve/cancel buttons.]"
@@ -442,10 +457,10 @@ class DiscordConfig:
             self.prompt_context_after = 3
         try:
             self.prompt_context_chars = max(
-                1, int(raw.get("prompt_context_chars") or 300)
+                1, int(raw.get("prompt_context_chars") or 2000)
             )
         except (TypeError, ValueError):
-            self.prompt_context_chars = 300
+            self.prompt_context_chars = 2000
         self.contextual_judge_criteria = str(
             raw.get("contextual_judge_criteria") or ""
         ).strip()
@@ -1100,23 +1115,35 @@ class WebSocketConnection:
 # ---------------------------------------------------------------------------
 
 
+def offline_reason_of(exc):
+    """실패 예외를 짧은 reason 코드로 분류한다. 모르면 None."""
+    text = str(exc)
+    low = text.lower()
+    if "quota" in low or "usage limit" in low or "limit exceeded" in low or "exceeded your" in low:
+        return "quota"
+    if "rate limit" in low or "too many requests" in low or "HTTP Error 429" in text:
+        return "rate_limited"
+    if "invalid_auth" in low or "unauthorized" in low or "HTTP Error 401" in text:
+        return "auth"
+    if isinstance(exc, TimeoutError) or "timed out" in low:
+        return "timeout"
+    if "Connection refused" in text:
+        return "conn_refused"
+    if "HTTP Error 404" in text:
+        return "http_404"
+    if "HTTP Error 502" in text:
+        return "http_502"
+    if "HTTP Error 503" in text:
+        return "http_503"
+    if isinstance(exc, ConnectionError) or "urlopen error" in text:
+        return "unreachable"
+    return None
+
+
 def offline_reply(exc, profile_name, model, message_id=None):
     """에이전트 미가동·지연 실패는 offline으로 답하되, 원인을 reason=으로 구분해 남긴다."""
     text = str(exc)
-    low = text.lower()
-    reason = None
-    if isinstance(exc, TimeoutError) or "timed out" in low:
-        reason = "timeout"
-    elif "Connection refused" in text:
-        reason = "conn_refused"
-    elif "HTTP Error 404" in text:
-        reason = "http_404"
-    elif "HTTP Error 502" in text:
-        reason = "http_502"
-    elif "HTTP Error 503" in text:
-        reason = "http_503"
-    elif isinstance(exc, ConnectionError) or "urlopen error" in text:
-        reason = "unreachable"
+    reason = offline_reason_of(exc)
     if reason:
         return f"[{profile_name}] offline (model={model}, reason={reason})"
     detail = text.strip()[:300]
@@ -1397,10 +1424,12 @@ class DiscordProfileBridge:
             self._backend_available = True
             self._offline_reply_at.clear()
 
-    def _offline_text(self, model: str, extra: str = "") -> str:
+    def _offline_text(self, model: str, extra: str = "", reason: str | None = None) -> str:
         parts = [f"model={model}"]
-        if self.offline_reason:
-            parts.append(f"reason={self.offline_reason}")
+        # 설정 사유가 우선이고, 없으면 실제 실패에서 분류한 사유를 쓴다.
+        effective = self.offline_reason or reason
+        if effective:
+            parts.append(f"reason={effective}")
         if extra:
             parts.append(extra)
         return f"[{self.profile_name}] offline ({', '.join(parts)})"
@@ -1544,7 +1573,7 @@ class DiscordProfileBridge:
             try:
                 return self.relay.call(model, prompt)
             except Exception as exc:
-                busy = getattr(exc, "code", None) == 429 or "429" in str(exc) or (self.profile_name in self.config.offline_wait_profiles and getattr(exc, "code", None) in (404, 502, 503))
+                busy = "quota" not in str(exc).lower() and (getattr(exc, "code", None) == 429 or "429" in str(exc) or (self.profile_name in self.config.offline_wait_profiles and getattr(exc, "code", None) in (404, 502, 503)))
                 if not busy or waited >= self.config.relay_queue_max_wait_seconds:
                     raise
                 log_line(
@@ -1881,7 +1910,7 @@ class DiscordProfileBridge:
             )
             reply_text = offline_reply(exc, self.profile_name, model, message_id)
             if "offline" in reply_text:
-                reply_text = self._offline_text(model)
+                reply_text = self._offline_text(model, reason=offline_reason_of(exc))
                 if self.delivery != "poll" and (
                     immediate_offline_sent or not self._should_send_offline(channel_id)
                 ):
@@ -1928,6 +1957,10 @@ class DiscordProfileBridge:
             if attach_error:
                 log_line(f"[{self.profile_name}] attachment skipped: {attach_error}")
                 cleaned = (cleaned + f"\n(attachment skipped: {attach_error})").strip()
+            log_line(
+                f"[{self.profile_name}] reply msg={message_id} "
+                f"chars={len(cleaned)}"
+            )
             try:
                 self.rest.send_message(
                     channel_id,
@@ -2005,7 +2038,7 @@ class DiscordProfileBridge:
         except Exception as exc:
             reply_text = offline_reply(exc, self.profile_name, pending["model"])
             if "offline" in reply_text:
-                reply_text = self._offline_text(pending["model"])
+                reply_text = self._offline_text(pending["model"], reason=offline_reason_of(exc))
             if pending["model"] == self.default_model:
                 self._record_backend_failure("offline" in reply_text)
         try:

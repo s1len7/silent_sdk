@@ -134,7 +134,7 @@
   "contextual_judge_criteria": "",
   "prompt_context_before": 7,
   "prompt_context_after": 3,
-  "prompt_context_chars": 300,
+  "prompt_context_chars": 2000,
   "relay_queue_max_wait_seconds": 600,
   "relay_queue_poll_seconds": 5,
   "relay_timeout_seconds": 600,

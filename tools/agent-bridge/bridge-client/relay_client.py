@@ -11,6 +11,7 @@ import os
 from pathlib import Path
 import re
 import sys
+import urllib.error
 import urllib.request
 
 # 공통 로그 라이브러리(tools/agent-bridge/silent_log.py)를 같은 도구 안에서 불러온다
@@ -105,9 +106,20 @@ def http_json(
     if headers:
         req_headers.update(headers)
     req = urllib.request.Request(url, data=data, headers=req_headers, method=method)
-    with urllib.request.urlopen(req, timeout=timeout) as resp:
-        raw = resp.read().decode("utf-8")
-        return resp.status, json.loads(raw) if raw else {}
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            raw = resp.read().decode("utf-8")
+            return resp.status, json.loads(raw) if raw else {}
+    except urllib.error.HTTPError as exc:
+        # 본문의 오류 코드(quota_exceeded 등)가 str(exc)에 실려야
+        # 호출자가 사유를 분류할 수 있다. 타입·코드는 그대로 둔다.
+        try:
+            detail = exc.read().decode("utf-8", "replace").strip()[:300]
+        except OSError:
+            detail = ""
+        if detail:
+            exc.msg = f"{exc.msg} {detail}"
+        raise
 
 
 class RelayClient:

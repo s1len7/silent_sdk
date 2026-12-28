@@ -1067,6 +1067,23 @@ class TestPresence(unittest.TestCase):
             "[hermes] offline (model=hermes, reason=http_503)",
         )
 
+    def test_offline_reply_quota_and_reason_preserved_in_handle(self):
+        from bridge import offline_reply
+
+        self.assertEqual(
+            offline_reply(RuntimeError("HTTP Error 503: quota exceeded"), "grok", "grok"),
+            "[grok] offline (model=grok, reason=quota)",
+        )
+        # 설정 offline_reason이 없어도 실제 실패 사유가 최종 문구에 남아야 한다.
+        bridge, rest, relay = self.make_bridge({"default_model": "aside"})
+
+        def fail(model, prompt):
+            raise ConnectionError("HTTP Error 502: Bad Gateway")
+
+        relay.call = fail
+        self.assertTrue(bridge.handle_message(make_message()))
+        self.assertEqual(rest.sent[0][1], "[pickle] offline (model=aside, reason=http_502)")
+
     def test_offline_reply_cooldown_and_immediate_notice(self):
         bridge, rest, relay = self.make_bridge(
             {
@@ -1341,6 +1358,29 @@ class TestPromptContext(unittest.TestCase):
         config = DiscordConfig({})
         self.assertEqual(config.prompt_context_before, 7)
         self.assertEqual(config.prompt_context_after, 3)
+        # Discord 메시지 최대 길이까지는 문맥 글이 잘리지 않는다.
+        self.assertEqual(config.prompt_context_chars, 2000)
+
+    def test_format_context_marks_truncation(self):
+        lines = format_context(
+            [self._msg(1, "alice", "x" * 700)], None, [], chars=300,
+        )
+        self.assertIn("[truncated]", lines[1])
+        lines = format_context(
+            [self._msg(1, "alice", "short")], None, [], chars=300,
+        )
+        self.assertNotIn("[truncated]", lines[1])
+
+    def test_build_prompt_states_bridge_single_turn(self):
+        prompt = build_prompt(self._msg(2, "bob", "hello"), my_id="99")
+        self.assertIn("posted to the channel", prompt)
+        self.assertIn("single turn", prompt)
+
+    def test_build_prompt_keeps_long_referenced_text(self):
+        message = self._msg(2, "bob", "hello")
+        message["referenced_message"] = self._msg(1, "alice", "y" * 700)
+        prompt = build_prompt(message, my_id="99")
+        self.assertIn("y" * 700, prompt)
 
     def test_build_prompt_includes_context(self):
         message = self._msg(2, "bob", "hello")
