@@ -837,6 +837,25 @@ class MiddlewareTests(unittest.TestCase):
         self.assertEqual(status, 502)
         self.assertEqual(response["error"]["code"], "agent_error")
 
+    def test_kilo_quota_error_event_is_503_without_retry(self):
+        script = "\n".join(
+            [
+                "import json, sys",
+                "print(json.dumps({'type': 'error', 'error': {'message': '429 quota exceeded'}}))",
+            ]
+        )
+        self.adapters["kilo"] = KiloAdapter(executable=(sys.executable, "-c", script))
+        self.settings.models["kilo"] = ModelRoute("kilo", ".", enabled=True)
+
+        status, _, payload = self.request(
+            "/v1/chat/completions",
+            {"model": "kilo", "messages": [{"role": "user", "content": "Hi"}]},
+        )
+
+        response = json.loads(payload)
+        self.assertEqual(status, 503)
+        self.assertEqual(response["error"]["code"], "quota_exceeded")
+
     def test_kilo_config_accepts_route_without_allowed_tools(self):
         raw_config = {
             "token": "test-token",
@@ -1407,7 +1426,7 @@ class OpenAIHttpAndHealthTests(unittest.TestCase):
     def test_fallback_models_chain_switches_on_primary_failure(self):
         class FailingAdapter:
             def complete(self, request, timeout_seconds):
-                raise RuntimeError("429 quota exceeded")
+                raise RuntimeError("primary exploded")
 
         class BackupAdapter:
             def complete(self, request, timeout_seconds):
@@ -1571,3 +1590,19 @@ class ExpandPathTests(unittest.TestCase):
     def test_tilde_and_relative(self):
         self.assertEqual(middleware.expand_path("~/silent_sdk"), os.path.expanduser("~/silent_sdk"))
         self.assertEqual(middleware.expand_path("../.."), "../..")
+
+
+class QuotaPatternTests(unittest.TestCase):
+    def test_agent_quota_messages(self):
+        cases = [
+            "429 RESOURCE_EXHAUSTED: Resource has been exhausted (e.g. check quota)",
+            "usage_limit_reached: resets_at=123",
+            "402 insufficient_credits",
+            "subscription:free-usage-exhausted",
+            "Individual quota reached. Resets in 152h",
+            "You've hit your usage limit",
+            "크레딧이 부족합니다",
+        ]
+        for case in cases:
+            self.assertTrue(middleware._is_quota_error(case), case)
+        self.assertFalse(middleware._is_quota_error("connection refused"))

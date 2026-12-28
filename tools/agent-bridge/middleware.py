@@ -159,8 +159,15 @@ class QuotaExceededError(RuntimeError):
 
 
 QUOTA_PATTERN = re.compile(
-    r"quota|usage limit|limit exceeded|exceeded your|rate limit"
-    r"|too many requests|\b429\b|사용량.*초과|한도.*초과",
+    # 공통: HTTP 429·402, quota/rate limit 문구
+    r"quota|usage[_ ]limit|limit exceeded|exceeded your|rate[_ ]limit"
+    r"|too many requests|\b429\b|\b402\b|payment required"
+    # 에이전트별: Gemini/Antigravity RESOURCE_EXHAUSTED, Codex usage_limit_reached,
+    # Cline insufficient_credits, Grok free-usage-exhausted, 크레딧 소진 계열
+    r"|resource[_ ]exhausted|insufficient[_ ](?:credits|quota|funds|balance)"
+    r"|credits? (?:exhausted|depleted|ran out)|out of credits|no credits"
+    r"|free-usage-exhausted|usage exhausted|limit reached|hit your .*limit"
+    r"|사용량.*초과|한도.*초과|크레딧.*(?:부족|소진)",
     re.IGNORECASE,
 )
 
@@ -686,7 +693,7 @@ class JunieAdapter:
             "cwd": request.route.working_directory,
             "stdin": subprocess.PIPE,
             "stdout": subprocess.PIPE,
-            "stderr": subprocess.DEVNULL,
+            "stderr": subprocess.PIPE,
             "env": {
                 **os.environ,
                 "PYTHONUTF8": "1",
@@ -707,7 +714,7 @@ class JunieAdapter:
                 if session_id
                 else self._prompt(request.messages)
             )
-            output, _ = process.communicate(
+            output, stderr_output = process.communicate(
                 prompt.encode("utf-8"),
                 timeout=timeout_seconds,
             )
@@ -716,6 +723,9 @@ class JunieAdapter:
             process.communicate()
             raise TimeoutError("Junie CLI exceeded the configured request timeout.") from error
         if process.returncode != 0:
+            detail = self._decode_output(stderr_output or b"").strip()[:500]
+            if _is_quota_error(detail) or _is_quota_error(self._decode_output(output or b"")):
+                raise QuotaExceededError(f"Junie quota exceeded: {detail}")
             raise RuntimeError("Junie CLI exited with an error.")
         return output
 
@@ -753,6 +763,8 @@ class JunieAdapter:
         session_id = self.sessions.lookup(request)
         try:
             output = self._run(request, timeout_seconds, output_format, session_id)
+        except QuotaExceededError:
+            raise
         except RuntimeError:
             if not session_id:
                 raise
@@ -858,7 +870,7 @@ class KiloAdapter(FallbackTracker):
             "cwd": request.route.working_directory,
             "stdin": subprocess.DEVNULL,
             "stdout": subprocess.PIPE,
-            "stderr": subprocess.DEVNULL,
+            "stderr": subprocess.PIPE,
             "env": {
                 **os.environ,
                 "PYTHONUTF8": "1",
@@ -874,7 +886,7 @@ class KiloAdapter(FallbackTracker):
 
         process = subprocess.Popen(**process_options)
         try:
-            output, _ = process.communicate(timeout=timeout_seconds)
+            output, stderr_output = process.communicate(timeout=timeout_seconds)
         except subprocess.TimeoutExpired as error:
             _kill_process_tree(process)
             process.communicate()
@@ -1007,7 +1019,10 @@ class KiloAdapter(FallbackTracker):
                 return json.loads(raw) if raw.strip() else None
         except urllib.error.HTTPError as error:
             detail = error.read().decode("utf-8", "replace")[:300]
-            raise RuntimeError(f"kilo serve HTTP {error.code}: {detail}") from error
+            message = f"kilo serve HTTP {error.code}: {detail}"
+            if _is_quota_error(message):
+                raise QuotaExceededError(message) from error
+            raise RuntimeError(message) from error
 
     def _serve_session(self, entry, session_id):
         if session_id:
@@ -1062,7 +1077,10 @@ class KiloAdapter(FallbackTracker):
         info_error = ((message or {}).get("info") or {}).get("error")
         if info_error:
             self.sessions.clear(request)
-            raise RuntimeError(f"Kilo serve returned an error: {info_error}")
+            message = f"Kilo serve returned an error: {info_error}"
+            if _is_quota_error(message):
+                raise QuotaExceededError(message)
+            raise RuntimeError(message)
         parts = (message or {}).get("parts", [])
         texts = [p["text"] for p in parts if p.get("type") == "text" and p.get("text")]
         if not texts:
@@ -1108,7 +1126,10 @@ class KiloAdapter(FallbackTracker):
                 elif event.get("type") == "session.error":
                     detail = properties.get("error") or ""
                     self.sessions.clear(request)
-                    raise RuntimeError(f"Kilo serve returned a session error: {detail}")
+                    message = f"Kilo serve returned a session error: {detail}"
+                    if _is_quota_error(message):
+                        raise QuotaExceededError(message)
+                    raise RuntimeError(message)
                 elif event.get("type") == "session.idle":
                     break
         if not answer_parts:
@@ -1126,6 +1147,8 @@ class KiloAdapter(FallbackTracker):
             if message is not None:
                 raise RuntimeError(message)
         except RuntimeError as error:
+            if _is_quota_error(error):
+                raise
             if _is_model_missing_error(error):
                 # 같은 모델로 다시 해도 안 되므로 세션만 버리고 폴백에 맡긴다.
                 self.sessions.clear(request)
@@ -1168,7 +1191,7 @@ class KiloAdapter(FallbackTracker):
         if self.executable is None:
             try:
                 return self._serve_complete(request, timeout_seconds)
-            except TimeoutError:
+            except (TimeoutError, QuotaExceededError):
                 raise
             except Exception as error:
                 if can_fallback and _is_model_missing_error(error):
@@ -1219,7 +1242,7 @@ class KiloAdapter(FallbackTracker):
                     if is_fallback:
                         self._mark_fallback(request)
                     return
-                except TimeoutError:
+                except (TimeoutError, QuotaExceededError):
                     raise
                 except Exception as error:
                     if yielded:
@@ -1379,6 +1402,10 @@ class FreebuffAdapter(FallbackTracker):
             )
         except urllib.error.HTTPError as error:
             code = self._bridge_error(error)
+            if error.code in (402, 429) or _is_quota_error(code):
+                raise QuotaExceededError(
+                    f"Freebuff quota exceeded (HTTP {error.code}: {code or 'no code'})."
+                ) from error
             if not (reused and code == "chat_unbound"):
                 raise RuntimeError(
                     f"Freebuff bridge returned HTTP {error.code} ({code or 'no code'})."
@@ -1396,7 +1423,7 @@ class FreebuffAdapter(FallbackTracker):
         try:
             return self._open_chat(request, stream, timeout_seconds)
         except RuntimeError as error:
-            if not (_is_model_missing_error(error) or "429" in str(error) or "refused" in str(error).lower()):
+            if isinstance(error, QuotaExceededError) or not (_is_model_missing_error(error) or "refused" in str(error).lower()):
                 raise
             configured = request.route.model or FREEBUFF_DEFAULT_MODEL
             fallback = self._fallback_model(
@@ -1495,6 +1522,8 @@ class OpenAIHttpAdapter:
             return urllib.request.urlopen(http_request, timeout=timeout_seconds)
         except urllib.error.HTTPError as error:
             detail = error.read().decode("utf-8", "replace")[:200]
+            if error.code in (402, 429) or _is_quota_error(detail):
+                raise QuotaExceededError(f"Upstream quota exceeded (HTTP {error.code}): {detail}") from error
             raise RuntimeError(f"Upstream HTTP error {error.code}: {detail}") from error
         except (urllib.error.URLError, OSError) as error:
             raise RuntimeError(f"Upstream unreachable: {error}") from error
@@ -2131,8 +2160,9 @@ def create_server(config, adapters, usage_logger=None, approval_store=None, run_
                     break
                 except Exception as error:
                     last_error = error
-                    # 대체 모델이 설정돼 있으면 그쪽으로 넘어가는 기존 동작을 유지한다.
-                    # 대체가 없을 때만 아래에서 quota로 분류해 재시도를 막는다.
+                    # 사용량 초과는 대체 모델로 넘어가지 않고 바로 503으로 분류한다.
+                    if isinstance(error, QuotaExceededError) or _is_quota_error(error):
+                        break
                     continue
 
             if content is None:
@@ -2230,8 +2260,9 @@ def create_server(config, adapters, usage_logger=None, approval_store=None, run_
                 send_chunk({}, "stop")
                 self.wfile.write(b"data: [DONE]\n\n")
                 self.wfile.flush()
-            except Exception:
-                error = _json_bytes(_error_payload("agent_error", "The agent request failed."))
+            except Exception as stream_error:
+                code = "quota_exceeded" if _is_quota_error(stream_error) else "agent_error"
+                error = _json_bytes(_error_payload(code, "The agent request failed."))
                 try:
                     self.wfile.write(b"event: error\ndata: " + error + b"\n\n")
                     self.wfile.flush()

@@ -1120,7 +1120,7 @@ def offline_reason_of(exc):
     """실패 예외를 짧은 reason 코드로 분류한다. 모르면 None."""
     text = str(exc)
     low = text.lower()
-    if "quota" in low or "usage limit" in low or "limit exceeded" in low or "exceeded your" in low:
+    if "quota" in low or "usage limit" in low or "limit exceeded" in low or "exceeded your" in low or "resource_exhausted" in low or "insufficient" in low and "credit" in low or "free-usage-exhausted" in low:
         return "quota"
     if "rate limit" in low or "too many requests" in low or "HTTP Error 429" in text:
         return "rate_limited"
