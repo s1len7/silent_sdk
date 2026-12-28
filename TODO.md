@@ -11,7 +11,6 @@ silent_sdk 개선 작업 목록입니다.
 
 ## Active
 
-- [ ] [kalil0321/reverse-api-engineer](https://github.com/kalil0321/reverse-api-engineer) 테스트하기 (2026-12-28)
 - [ ] `tools/control-chat-ui` Muse 사이드채팅방 목록 조회·전환(`list_rooms` / `select_room`) 추가 — 비포커스 `InvokePattern` 기준, 타 에이전트 위임 후보 (2026-12-26)
 - [ ] Cline 이슈 분석 및 디버깅 (응답 없음·사고 반복, 디버깅 끝나기 전에는 작업 맡기지 않음) (2026-12-27)
 - [ ] discord kilo 디버깅 - 보고내용 잘림현상 원인파악 및 디버깅
@@ -49,6 +48,12 @@ silent_sdk 개선 작업 목록입니다.
 - [ ] desktop figma 테스트
 - [ ] desktop lovable 테스트
 - [ ] GLaSSIST·HA 음성 설정 백업: setup-glassist 보장값을 실제 값(임계값 0.75/0.75, 대화 타임아웃 30초, 침묵 종료 1.5초, 노이즈 게이트 10dB)으로 맞추고, sherpa-test 파이프라인·에이전트 프롬프트 구성을 저장소 문서에 기록
+- [ ] silent-tray 리팩토링
+  - AS-IS: 윈도우 트레이 UI + 웹서버에서 상태표시 구조
+  - TO-BE: 가벼운 TUI CLI 코어에다가 기존 UI 와 웹서버는 애드온 느낌으로 구조 변경, 그리고 명칭을 silent-manager? 이런 느낌으로 요구사항에 맞게 리브랜딩
+- agent-bridge 추가기능검토
+  - 요구사항: 1. junie 등의 CLI 에이전트들을 openai 호환 엔드포인트로 만들어주는 기능. 2. ollama 연결기능. 각각 가능한지?
+
 
 ## Completed
 
@@ -77,3 +82,5 @@ silent_sdk 개선 작업 목록입니다.
 - [x] Windows-Skydive 싱글턴 미구현 업스트림 이슈 등록: desktop GitHub CLI 셋업 완료 후 gh CLI로 등록 (v0.2.3, 단일 인스턴스 플러그인·뮤텍스 없음, 창 닫기는 트레이 숨김이라 재실행마다 인스턴스 생성, 서버는 포트 8766 충돌로 차단) (2026-12-28, https://github.com/DollarAkshay/Windows-Skydive/issues/1)
 - [x] [Azure AI Translator](https://portal.azure.com/auth/login/)
 - [x] desktop supabase 테스트
+- [x] [kalil0321/reverse-api-engineer](https://github.com/kalil0321/reverse-api-engineer) 테스트하기 (2026-12-29 VM 격리 실측: 0.20.0 설치·dry-run 통과, 텔레메트리 없음, 자격증명은 모델에 가려지나 HAR·생성 클라이언트 .env에 평문 저장)
+- [x] reverse-api-engineer desktop 셋업 모듈 추가: 설정 템플릿·실행 스크립트만 `tools/reverse-api-engineer/`에 두고 데이터(`RAE_HOME`)는 저장소 밖 기본 위치 사용, `hide_credentials` 유지, 무료 OpenCode 경로 dry-run까지 desktop 실기 검증 (2026-12-29)

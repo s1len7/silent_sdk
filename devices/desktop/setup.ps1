@@ -1,4 +1,4 @@
-# silent_sdk full setup: get this repo into ~\silent_sdk, then run every setup step.
+﻿# silent_sdk full setup: get this repo into ~\silent_sdk, then run every setup step.
 #   irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/setup.ps1 | iex
 # ASCII-only so it works both via `irm | iex` and `-File` on Windows PowerShell 5.1.
 
@@ -186,6 +186,8 @@ $results += Invoke-Step 'hermes-agent' { & "$s\setup-hermes-agent.ps1" }
 $results += Invoke-Step 'hermes-desktop' { & "$s\setup-hermes-desktop.ps1" }
 $results += Invoke-Step 'hermes-mobile' { & "$s\setup-hermes-mobile.ps1" }
 $results += Invoke-Step 'junie-cli'    { & "$s\setup-junie-cli.ps1" }
+# Hermes provider after Hermes, Junie and Freebuff exist: registers custom:agent-bridge
+$results += Invoke-Step 'hermes-agent-bridge' { & "$s\setup-hermes-agent-bridge.ps1" }
 $results += Invoke-Step 'kiro-cli'     { & "$s\setup-kiro-cli.ps1" }
 $results += Invoke-Step 'devin-cli'    { & "$s\setup-devin-cli.ps1" }
 $results += Invoke-Step 'grok-build-cli' { & "$s\setup-grok-build-cli.ps1" }
@@ -225,6 +227,8 @@ $results += Invoke-Step 'reason-network' { & "$g\setup-reason-network.ps1" }
 $results += Invoke-Step 'fastsh'       { & "$s\setup-fastsh.ps1" }
 $results += Invoke-Step 'graphify'     { & "$s\setup-graphify.ps1" }
 $results += Invoke-Step 'markitdown'   { & "$s\setup-markitdown.ps1" }
+$results += Invoke-Step 'reverse-api-engineer' { & "$s\setup-reverse-api-engineer.ps1" }
+$results += Invoke-Step 'duckchat'     { & "$g\setup-duckchat.ps1" }
 $results += Invoke-Step 'obsidian'     { & "$s\setup-obsidian.ps1" }
 $results += Invoke-Step 'discord'      { & "$s\setup-discord.ps1" }
 $results += Invoke-Step 'aside'        { & "$s\setup-aside.ps1" }

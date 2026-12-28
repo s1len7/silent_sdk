@@ -1,0 +1,8 @@
+{
+  "sdk": "opencode",
+  "opencode_provider": "opencode",
+  "opencode_model": "big-pickle",
+  "agent_provider": "chrome-mcp",
+  "hide_credentials": true,
+  "output_language": "python"
+}

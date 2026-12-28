@@ -20,7 +20,8 @@ flowchart LR
 | [happy](happy/README.md) | Happy CLI 데몬을 백그라운드로 실행 |
 | [headless-agent](headless-agent/README.md) | Junie, Cline 등을 콘솔 창 없이 예약 작업으로 등록 |
 | [agent-sessions](agent-sessions/README.md) | 에이전트별 세션 위치를 찾아 목록·내용을 읽는 도구 (hermes 먼저) |
-| [agent-bridge](agent-bridge/README.md) | 여러 CLI 에이전트를 OpenAI 호환 HTTP로 묶는 중계기. 채팅방 층: slack·discord·agentpeerchat·reason·[telegram](agent-bridge/telegram/README.md)(Oracle 폴링) |
+| [agent-bridge](agent-bridge/README.md) | 여러 CLI 에이전트를 OpenAI 호환 HTTP로 묶는 중계기. Hermes provider `custom:agent-bridge`로 Junie·Kilo·Freebuff를 Hermes 모델로 연결. 채팅방 층: slack·discord·agentpeerchat·reason·[telegram](agent-bridge/telegram/README.md)(Oracle 폴링) |
+| [reverse-api-engineer](reverse-api-engineer/README.md) | API 없는 웹사이트를 탐색해 API 클라이언트 코드를 생성. 설정·래퍼만 저장소에 두고 데이터는 저장소 밖 `~/.reverse-api` 사용 |
 
 ## 2. Slack 브리지
 
