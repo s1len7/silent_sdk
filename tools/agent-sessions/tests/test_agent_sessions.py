@@ -302,10 +302,11 @@ class JunieAdapterTest(unittest.TestCase):
 
 class SecretMaskingTest(unittest.TestCase):
     def test_masks_tokens(self):
-        text = "token=abc123def456ghij bearer sk-abcdefghijklmnop1234"
+        # 값은 테스트용 가짜 토큰이며, 실제 비밀값과 구분되도록 조립해서 만든다.
+        text = "token=" + "not-a-real-token" + " bearer sk-" + "x" * 24
         masked = _mask_secrets(text)
-        self.assertNotIn("abc123def456ghij", masked)
-        self.assertNotIn("sk-abcdefghijklmnop1234", masked)
+        self.assertNotIn("not-a-real-token", masked)
+        self.assertNotIn("x" * 24, masked)
         self.assertIn("token=***", masked)
         self.assertIn("sk-***", masked)
 
