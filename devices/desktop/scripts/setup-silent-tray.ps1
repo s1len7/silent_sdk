@@ -1,7 +1,7 @@
 # Tray indicator for background services started at logon.
 # Shows a traffic-light dot in the tray; the menu lists each service with
 # port response, uptime, last stop time, and click-to-restart for stopped ones.
-# Runs tools/background-tray/tray-status.ps1 headless, with no console window.
+# Runs tools/silent-tray/tray-status.ps1 headless, with no console window.
 # The tray also starts monitor-server.py (port 8777, token required) so a
 # phone on the same Wi-Fi can start/stop the watched services. The inbound
 # firewall rule for it is limited to the local subnet.
@@ -18,15 +18,15 @@ if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
 
 $ErrorActionPreference = 'Stop'
 
-$taskName = 'Background Tray'
+$taskName = 'Silent Tray'
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..')).Path
-$trayScript = Join-Path $repoRoot 'tools\background-tray\tray-status.ps1'
-$configFile = Join-Path $repoRoot 'tools\background-tray\tray-config.json'
+$trayScript = Join-Path $repoRoot 'tools\silent-tray\tray-status.ps1'
+$configFile = Join-Path $repoRoot 'tools\silent-tray\tray-config.json'
 $taskArgs = "--headless powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$trayScript`""
 
-$monitorScript = Join-Path $repoRoot 'tools\background-tray\monitor-server.py'
+$monitorScript = Join-Path $repoRoot 'tools\silent-tray\monitor-server.py'
 $monitorPort = 8777
-$firewallRule = 'Background Tray Monitor (8777)'
+$firewallRule = 'Silent Tray Monitor (8777)'
 
 function Test-IsAdmin {
     return ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
@@ -72,14 +72,14 @@ if (-not (Test-FirewallRule)) {
     if (Test-IsAdmin) {
         New-NetFirewallRule -DisplayName $firewallRule -Direction Inbound -Action Allow `
             -Protocol TCP -LocalPort $monitorPort -RemoteAddress LocalSubnet -Profile Any | Out-Null
-        Write-LogConsole 'setup-background-tray' "Firewall rule added: $firewallRule (TCP $monitorPort, local subnet only)"
+        Write-LogConsole 'setup-silent-tray' "Firewall rule added: $firewallRule (TCP $monitorPort, local subnet only)"
     } else {
         Write-Warning "Firewall rule '$firewallRule' is missing and this session is not admin; phone access may be blocked. Re-run setup as admin once."
     }
 }
 if (-not (Test-Path -LiteralPath $configFile -PathType Leaf)) {
     Set-Content -Path $configFile -Value '{ "pollSeconds": 60 }' -Encoding ASCII
-    Write-LogConsole 'setup-background-tray' "Tray config created: $configFile"
+    Write-LogConsole 'setup-silent-tray' "Tray config created: $configFile"
 }
 
 $taskCorrect = Test-TaskCorrect
@@ -87,7 +87,7 @@ $task = Get-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue
 $running = ($task -and $task.State -eq 'Running')
 
 if ($taskCorrect -and $running -and (Test-MonitorListening)) {
-    Write-LogConsole 'setup-background-tray' 'Background tray indicator is already running, skipped.'
+    Write-LogConsole 'setup-silent-tray' 'Background tray indicator is already running, skipped.'
     $global:SetupStepSkipped = $true
     return
 }
@@ -111,20 +111,20 @@ if (-not $taskCorrect) {
         -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable
     Register-ScheduledTask -TaskName $taskName -Action $action -Trigger $trigger `
         -Principal $principal -Settings $settings -Force | Out-Null
-    Write-LogConsole 'setup-background-tray' "Scheduled task registered: $taskName (at logon, headless, restart on failure)"
+    Write-LogConsole 'setup-silent-tray' "Scheduled task registered: $taskName (at logon, headless, restart on failure)"
     if (-not (Test-TaskCorrect)) { throw "Scheduled task $taskName was registered but does not match the expected settings." }
 }
 
 $task = Get-ScheduledTask -TaskName $taskName
 if ($task.State -ne 'Running') {
     Start-ScheduledTask -TaskName $taskName
-    Write-LogConsole 'setup-background-tray' "Scheduled task started: $taskName"
+    Write-LogConsole 'setup-silent-tray' "Scheduled task started: $taskName"
 }
 $deadline = (Get-Date).AddSeconds(10)
 while (-not (Test-MonitorListening) -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 500 }
 if (Test-MonitorListening) {
-    Write-LogConsole 'setup-background-tray' "Monitor page server is listening on port $monitorPort."
+    Write-LogConsole 'setup-silent-tray' "Monitor page server is listening on port $monitorPort."
 } else {
     Write-Warning "Monitor page server is not listening on port $monitorPort (pythonw missing?). Tray menu 'Copy iPhone monitor URL' gives the phone address once it is up."
 }
-Write-LogConsole 'setup-background-tray' 'Background tray indicator is up.'
+Write-LogConsole 'setup-silent-tray' 'Background tray indicator is up.'

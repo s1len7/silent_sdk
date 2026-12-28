@@ -36,7 +36,7 @@
 
 인스턴스를 하나만 만들고, 또 만들려 하면 기존 것을 쓴다.
 
-우리 예시는 `tools/background-tray/tray-status.ps1`이다.
+우리 예시는 `tools/silent-tray/tray-status.ps1`이다.
 파일 잠금으로 트레이 프로세스가 하나만 뜨게 했고, 아이콘도 색상별로 재사용한다.
 유튜브 바로가기를 누를 때마다 새 탭을 열지 않고 기존 탭으로 이동하는 것도 같은 패턴이다.
 
@@ -54,7 +54,7 @@ flowchart TD
 | --- | --- |
 | 문제 | 같은 것이 여러 개 떠서 충돌하거나 자원을 낭비한다 |
 | 해법 | 잠금·등록부로 하나만 존재하게 보장한다 |
-| 우리 예 | `background-tray` 프로세스, 유튜브 탭 재사용 |
+| 우리 예 | `silent-tray` 프로세스, 유튜브 탭 재사용 |
 | 주의 | 전역 상태가 되어 테스트와 교체가 어려워질 수 있다 |
 
 ### 2. 팩토리 (Factory)
@@ -317,7 +317,7 @@ stateDiagram-v2
 ```mermaid
 sequenceDiagram
     participant S as 서비스 상태
-    participant T as background-tray
+    participant T as silent-tray
     participant U as 사용자
     S-->>T: 상태 변경 이벤트 (WMI)
     T->>T: 아이콘 갱신
@@ -438,7 +438,7 @@ stateDiagram-v2
 
 | 패턴 | 분류 | 한줄 요약 | 우리 예 |
 | --- | --- | --- | --- |
-| 싱글톤 | 생성 | 하나만 존재하게 보장 | `background-tray`, 유튜브 탭 |
+| 싱글톤 | 생성 | 하나만 존재하게 보장 | `silent-tray`, 유튜브 탭 |
 | 팩토리 | 생성 | 이름만 주면 만들어 줌 | `control-chat-ui` 프로필 로딩 |
 | 레지스트리 | 생성 | 이름 → 구현 매핑 중앙 관리 | `pickle-remote-bridge` 화이트리스트 |
 | 어댑터 | 구조 | 다른 인터페이스를 번역 | `agent-bridge` 어댑터 |

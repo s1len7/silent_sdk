@@ -1,4 +1,4 @@
-# Monitor page server for tools/background-tray.
+# Monitor page server for tools/silent-tray.
 # Python standard library only. Serves a mobile page listing the services
 # from tray-config.json and lets a phone on the same Wi-Fi start/stop them
 # through their scheduled tasks. Monitoring (page + status) is open on the
@@ -27,10 +27,10 @@ from urllib.parse import parse_qs, urlparse
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "silent-log"))
 import silent_log  # noqa: E402
 
-silent_log.configure(module="background-tray", file="")
+silent_log.configure(module="silent-tray", file="")
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-PROTECTED_TASKS = {"Background Tray"}
+PROTECTED_TASKS = {"Silent Tray"}
 CACHE_SECONDS = 1.0
 COOKIE_NAME = "tray_monitor_auth"
 COOKIE_DAYS = 180

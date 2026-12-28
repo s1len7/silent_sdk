@@ -232,7 +232,7 @@ $results += Invoke-Step 'phonebox-server' { & "$s\setup-phonebox-server.ps1" }
 $results += Invoke-Step 'phonebox-nas-tunnel' { & "$s\setup-phonebox-nas-tunnel.ps1" }
 # Win-CodexBar updates the PhoneBox quotas widget after the server setup.
 $results += Invoke-Step 'win-codexbar' { & "$s\setup-win-codexbar.ps1" }
-$results += Invoke-Step 'background-tray' { & "$s\setup-background-tray.ps1" }
+$results += Invoke-Step 'silent-tray' { & "$s\setup-silent-tray.ps1" }
 $results += Invoke-Step 'happy-cli' { & "$s\setup-happy-cli.ps1" }
 $results += Invoke-Step 'vaaya-cli' { & "$s\setup-vaaya-cli.ps1" }
 # Model connection last

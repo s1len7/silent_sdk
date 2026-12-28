@@ -2,4 +2,4 @@
 monitor-token.txt
 # Monitor page login accounts (hashed), created locally
 monitor-auth.json
-background-tray.lock
+silent-tray.lock

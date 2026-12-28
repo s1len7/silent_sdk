@@ -1,19 +1,19 @@
 #!/bin/sh
-# 헤드리스 상시 서비스가 background-tray 감시 목록에서 빠지는 것을 막는 검사.
+# 헤드리스 상시 서비스가 silent-tray 감시 목록에서 빠지는 것을 막는 검사.
 # 규칙 근거는 루트 AGENTS.md "장비 작업 방식" 절.
 # 사용법: check-tray-services.sh [저장소 루트]  (생략하면 현재 폴더)
 #
 # 검사 대상:
-#   1. tools/slack-*/run*.ps1 실행기가 있는 브리지는
-#      tools/background-tray/tray-config.json의 services나 exemptSources에
-#      "source": "tools/slack-<이름>" 항목이 있어야 한다.
+#   1. tools/agent-bridge/*/run*.ps1 실행기가 있는 브리지는
+#      tools/silent-tray/tray-config.json의 services나 exemptSources에
+#      "source": "tools/agent-bridge/<이름>" 항목이 있어야 한다.
 #   2. Register-ScheduledTask로 예약 작업을 등록하는 스크립트의 작업 이름은
 #      같은 파일의 services(task)나 exemptTasks에 있어야 한다.
 # 상시 서비스가 아닌 작업은 exemptTasks에 이유와 함께 적어 의도된 제외임을
 # 남긴다. 작업 이름은 $taskName 같은 변수 대입과 -TaskName 리터럴에서 읽는다.
 
 root=${1:-.}
-config="$root/tools/background-tray/tray-config.json"
+config="$root/tools/silent-tray/tray-config.json"
 if [ ! -f "$config" ]; then
     echo "tray: $config not found" >&2
     exit 1
@@ -22,9 +22,9 @@ fi
 fail=0
 
 # 1. Slack 브리지 실행기
-for run in "$root"/tools/slack-*/run*.ps1; do
+for run in "$root"/tools/agent-bridge/*/run*.ps1; do
     [ -f "$run" ] || continue
-    dir=$(basename "$(dirname "$run")")
+    dir="agent-bridge/$(basename "$(dirname "$run")")"
     if ! grep -Fq "\"tools/$dir\"" "$config"; then
         echo "tray: tools/$dir has a bridge runner but no entry in tray-config.json (add it to services, or to exemptSources with a reason)" >&2
         fail=1
@@ -54,5 +54,34 @@ while IFS= read -r name; do
     fi
 done < "$names_file"
 rm -f "$names_file"
+
+# 3. 감시 패턴(match)이 실제 파일 경로 조각인지 검사.
+# 폴더 이름을 바꾸고 match를 안 고치면 트레이가 꺼진 것으로 오판한다.
+# 외부 설치 프로그램처럼 match 경로가 저장소 밖에 있는 경우는
+# tray-config.json의 exemptMatches에 이유와 함께 적어 제외한다.
+exempt_matches=$(sed -n '/"exemptMatches"/,/^  ]/p' "$config" |
+    grep -oE '"match"[[:space:]]*:[[:space:]]*"[^"]+"' |
+    sed -E 's/.*"match"[[:space:]]*:[[:space:]]*"//; s/"$//')
+matches=$(grep -oE '"match"[[:space:]]*:[[:space:]]*"[^"]+"' "$config" |
+    sed -E 's/.*"match"[[:space:]]*:[[:space:]]*"//; s/"$//')
+matches_file=$(mktemp)
+printf '%s\n' "$matches" > "$matches_file"
+while IFS= read -r m; do
+    [ -n "$m" ] || continue
+    if printf '%s\n' "$exempt_matches" | grep -Fxq "$m"; then
+        continue
+    fi
+    # 백슬래시 경로 조각은 저장소 안에 그 경로가 실제로 있어야 한다.
+    case "$m" in
+        *'\\'*)
+            rel=$(printf '%s' "$m" | sed 's/\\\\/\//g; s/ .*//')
+            if [ ! -e "$root/tools/$rel" ] && [ ! -e "$root/$rel" ]; then
+                echo "tray: match pattern points to missing path: $m" >&2
+                fail=1
+            fi
+            ;;
+    esac
+done < "$matches_file"
+rm -f "$matches_file"
 
 exit $fail

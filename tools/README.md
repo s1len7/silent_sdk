@@ -6,7 +6,7 @@
 flowchart LR
     T[tools/] --> A[에이전트·자동화<br/>agent-bridge · agent-auto-resume<br/>headless-agent · claude-switch · happy · channel-ops]
     T --> I[원격·인프라·보안<br/>pickle-remote-bridge · bw-session<br/>ddns · ssh-key-backup · decrypt-log · quick-tunnel]
-    T --> D[저장소·문서·앱<br/>silent-update-repository · doctor<br/>m11 · codyssey · background-tray]
+    T --> D[저장소·문서·앱<br/>silent-update-repository · doctor<br/>m11 · codyssey · silent-tray]
 ```
 
 ## 1. 에이전트·자동화
@@ -44,7 +44,7 @@ flowchart LR
 | --- | --- |
 | [silent-update-repository](silent-update-repository/README.md) | 로컬 변경과 충돌 없이 `origin/main`으로 최신화 |
 | [doctor](doctor/README.md) | 저장소 문서·구조 규칙 어긋남 읽기 전용 검사 |
-| [background-tray](background-tray/README.md) | 백그라운드 서비스 상태를 작업 표시줄 트레이로 표시 |
+| [silent-tray](silent-tray/README.md) | 백그라운드 서비스 상태를 작업 표시줄 트레이로 표시 |
 | [m11](m11/README.md) | Mdir III 감성 터미널 파일 관리자 |
 | [bank-statement-ocr](bank-statement-ocr/README.md) | 은행 거래내역 스캔 로컬 OCR → 엑셀 변환 |
 | [gmail-ci-cleanup](gmail-ci-cleanup/README.md) | Gmail 오래된 CI 실패 알림과 스팸 피싱 메일 정리 Apps Script |

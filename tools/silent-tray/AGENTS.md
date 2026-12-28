@@ -1,4 +1,4 @@
-# Background Tray 작업 지침
+# Silent Tray 작업 지침
 
 README는 비개발자 표현으로 쓰고, 기술적인 내용은 이 문서에 적습니다.
 
@@ -6,7 +6,7 @@ README는 비개발자 표현으로 쓰고, 기술적인 내용은 이 문서에
 
 - 아이콘: 색상별 아이콘을 `$script:dotIcons` 캐시에 색상값(`ToArgb()`) 키로 한 번만 만들어 프로세스 수명 동안 재사용합니다. 색상은 회색, LimeGreen, 주황, 빨강 최대 4개입니다. 갱신 때마다 새 아이콘을 만들면 이전 아이콘을 버리지 않아 자원 누수가 쌓입니다.
 - 메뉴: 다시 만들 때 기존 항목을 `Dispose()`한 뒤 비웁니다. `Clear()`만 하면 같은 종류의 누수가 생깁니다.
-- 프로세스: `tools/background-tray/background-tray.lock` 파일을 `FileShare.None`으로 열어 잠금을 프로세스 수명 동안 유지합니다. 두 번째 실행은 `System.IO.IOException`을 잡아 바로 종료합니다.
+- 프로세스: `tools/silent-tray/silent-tray.lock` 파일을 `FileShare.None`으로 열어 잠금을 프로세스 수명 동안 유지합니다. 두 번째 실행은 `System.IO.IOException`을 잡아 바로 종료합니다.
 - 이름 있는 뮤텍스(`Local\...`)를 쓰지 않습니다. 로그온 세션 범위라 SSH 세션에서 띄운 중복 실행이 화면 세션의 인스턴스를 보지 못해 종료되지 않는 것을 실측했습니다.
 - 종료 시 타이머, 이벤트 감시기, NotifyIcon, 메뉴, 캐시 아이콘, 잠금을 모두 정리합니다.
 
@@ -19,8 +19,8 @@ README는 비개발자 표현으로 쓰고, 기술적인 내용은 이 문서에
 
 ## 모니터 페이지 서버
 
-- `monitor-server.py`는 Python 표준 라이브러리와 `tools/silent-log/silent_log.py`만 쓰는 단일 파일입니다. 콘솔 로그는 `silent_log.py`(module `background-tray`, 파일 기록 끔)로 남기고, `tray-status.ps1`은 `tools/silent-log/silent-log.ps1`의 `Write-LogConsole`(module `background-tray`)을 씁니다. `tray-status.ps1`이 `pythonw.exe`로 헤드리스로 함께 띄우고, 트레이 종료 시 자신이 띄운 서버만 종료합니다. 이미 포트가 응답하면 새로 띄우지 않습니다.
-- 포트 8777, `0.0.0.0` 바인딩입니다. 방화벽 규칙 `Background Tray Monitor (8777)`은 셋업 모듈이 만들고 같은 서브넷(LocalSubnet)에서만 허용합니다. 관리자 권한이 없으면 셋업이 경고만 하고 넘어갑니다.
+- `monitor-server.py`는 Python 표준 라이브러리와 `tools/silent-log/silent_log.py`만 쓰는 단일 파일입니다. 콘솔 로그는 `silent_log.py`(module `silent-tray`, 파일 기록 끔)로 남기고, `tray-status.ps1`은 `tools/silent-log/silent-log.ps1`의 `Write-LogConsole`(module `silent-tray`)을 씁니다. `tray-status.ps1`이 `pythonw.exe`로 헤드리스로 함께 띄우고, 트레이 종료 시 자신이 띄운 서버만 종료합니다. 이미 포트가 응답하면 새로 띄우지 않습니다.
+- 포트 8777, `0.0.0.0` 바인딩입니다. 방화벽 규칙 `Silent Tray Monitor (8777)`은 셋업 모듈이 만들고 같은 서브넷(LocalSubnet)에서만 허용합니다. 관리자 권한이 없으면 셋업이 경고만 하고 넘어갑니다.
 - 모든 요청에 `?t=` 토큰이 필요합니다. 토큰은 `monitor-token.txt`(gitignore)에 처음 실행 때 생성되고, 트레이 메뉴의 URL 복사·열기가 이 파일을 읽습니다. 토큰 값을 문서·커밋·채팅에 넣지 않습니다.
 - 상태 판정은 트레이와 같습니다. `tray-config.json`의 `process`+`match`로 프로세스를 찾고, 포트가 있으면 응답까지 확인합니다. 상태 조회는 Win32 API(ctypes)로 프로세스 명령줄을 직접 읽어 수십 ms 안에 끝나고 1초 캐시합니다. 예약 작업 상태만 PowerShell로 15초마다 배경 갱신합니다.
 - 켜기는 예약 작업 시작입니다. 작업이 Disabled면 시작 자체가 안 되므로, 켤 때만 Enable하고 시작 직후 다시 Disable해 로그인 자동 시작 설정을 원래대로 둡니다. 끄기는 예약 작업 중지 후 match 프로세스 종료입니다. 이름은 설정에 있는 것만 허용하고, 트레이 자신과 서버 자신은 대상에서 제외합니다.

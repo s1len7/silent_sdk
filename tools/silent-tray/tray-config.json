@@ -41,7 +41,7 @@
     {
       "name": "slack@agent-bridge",
       "process": "node",
-      "match": "slack-relay\\bridge.mjs",
+      "match": "agent-bridge\\slack\\bridge.mjs",
       "port": 0,
       "task": "Slack Relay Bridge",
       "source": "tools/agent-bridge/slack"
@@ -61,6 +61,14 @@
       "port": 0,
       "task": "Discord Agent Bridge",
       "source": "tools/agent-bridge/discord"
+    },
+    {
+      "name": "reason@agent-bridge",
+      "process": "python",
+      "match": "agent-bridge\\reason\\bridge.py",
+      "port": 0,
+      "task": "ReasonDuckchatBridge",
+      "source": "tools/agent-bridge/reason"
     }
   ],
   "periodicTasks": [
@@ -70,9 +78,15 @@
     }
   ],
   "exemptSources": [],
+  "exemptMatches": [
+    {
+      "match": "happy\\dist\\index.mjs daemon",
+      "reason": "Happy는 저장소 밖 npm 설치본에서 실행되므로 match 경로가 저장소 안에 없음"
+    }
+  ],
   "exemptTasks": [
     {
-      "task": "Background Tray",
+      "task": "Silent Tray",
       "reason": "트레이 인디케이터 자신"
     },
     {

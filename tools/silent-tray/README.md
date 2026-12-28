@@ -1,4 +1,4 @@
-# Background Tray
+# Silent Tray
 
 컴퓨터에 로그인할 때 자동으로 켜지는 백그라운드 프로그램들이 잘 돌고 있는지, 작업 표시줄 오른쪽 아이콘 하나로 보여 줍니다. 별도 창은 띄우지 않습니다.
 
@@ -28,20 +28,20 @@
 - 알려진 기기: 토큰 주소나 아이디/비밀번호로 한 번 인증하면 쿠키로 기억되어 다음부터는 바로 켜기/끄기가 됩니다.
 
 ```powershell
-python "$HOME\silent_sdk\tools\background-tray\monitor-server.py" --set-user <아이디>
-python "$HOME\silent_sdk\tools\background-tray\monitor-server.py" --remove-user <아이디>
+python "$HOME\silent_sdk\tools\silent-tray\monitor-server.py" --set-user <아이디>
+python "$HOME\silent_sdk\tools\silent-tray\monitor-server.py" --remove-user <아이디>
 ```
 
 끄면 프로그램이 바로 종료되고, 켜면 다시 시작됩니다. 로그인할 때 자동으로 켜지는 설정은 바뀌지 않습니다.
 
 ## 실행
 
-로그인할 때 자동으로 켜지도록 Windows 작업 스케줄러에 `Background Tray` 작업을 등록해 두었습니다. 이미 떠 있으면 두 번째 실행은 바로 종료되어 아이콘이 겹치지 않습니다.
+로그인할 때 자동으로 켜지도록 Windows 작업 스케줄러에 `Silent Tray` 작업을 등록해 두었습니다. 이미 떠 있으면 두 번째 실행은 바로 종료되어 아이콘이 겹치지 않습니다.
 
 ```powershell
-Start-ScheduledTask -TaskName 'Background Tray'
-Stop-ScheduledTask -TaskName 'Background Tray'
-Get-ScheduledTask -TaskName 'Background Tray' | Select-Object TaskName, State
+Start-ScheduledTask -TaskName 'Silent Tray'
+Stop-ScheduledTask -TaskName 'Silent Tray'
+Get-ScheduledTask -TaskName 'Silent Tray' | Select-Object TaskName, State
 ```
 
 ## 파일

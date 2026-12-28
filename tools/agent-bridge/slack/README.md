@@ -97,7 +97,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools/agent-bridge/slack/run
 맞추십시오. 토큰 값은 저장소에 넣지 않습니다.
 
 - `host`: `127.0.0.1`, `port`: `14674` 고정
-  (트레이 감시 `tools/background-tray/tray-config.json`의 포트와 일치)
+  (트레이 감시 `tools/silent-tray/tray-config.json`의 포트와 일치)
 - `token`: 임의로 생성해 이 파일에만 둡니다. 브리지는 `run.ps1`이
   이 파일에서 토큰과 URL을 읽으므로 볼트에 따로 넣지 않아도 됩니다.
 - `models`: `junie`, `kilo`, `freebuff`, `cline`, `hermes` 다섯 개를
@@ -140,7 +140,7 @@ Slack 앱 자체(Socket Mode 켜기, 스코프, 채널 초대)는 저장소 밖
 `ExecutionTimeLimit` 72시간(`PT72H`)으로 위 값과 다릅니다. 재설치 때는
 위 값으로 맞추십시오.
 
-트레이 감시는 `tools/background-tray/tray-config.json`에 이미 들어
+트레이 감시는 `tools/silent-tray/tray-config.json`에 이미 들어
 있습니다. 작업 이름이 위 표와 같으면 그대로 감시됩니다.
 
 ### 5. 검증

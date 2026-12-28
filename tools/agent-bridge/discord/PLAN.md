@@ -14,7 +14,7 @@
 - 프로필 16개: relay, cline, junie, kilo, hermes, freebuff, devin, duckchat, antigravity,
   gemini, claude, opencode, codex, kiro, grok, pickle.
   pickle은 로컬 백엔드가 없어 프로필 슬롯만 두고, 토큰이 생긴 뒤에 켠다.
-- 작업 당시 desktop 미커밋은 background-tray 묶음과 `devices/desktop/README.md` 1줄이었다.
+- 작업 당시 desktop 미커밋은 silent-tray 묶음과 `devices/desktop/README.md` 1줄이었다.
   이후 다른 방 작업(헤드리스 훅 강화 등)으로 미커밋이 늘었으며, 그 파일들은 건드리지 않는다.
   트레이 등록은 그 묶음이 커밋된 뒤로 미룬다.
 
