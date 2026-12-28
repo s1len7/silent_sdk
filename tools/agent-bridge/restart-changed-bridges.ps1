@@ -220,7 +220,7 @@ foreach ($taskName in $targets) {
     }
     try {
         Stop-ScheduledTask -TaskName $taskName
-        if (-not (Wait-TaskState $taskName @('Ready', 'Disabled') 15)) {
+        if (-not (Wait-TaskState -TaskName $taskName -States @('Ready', 'Disabled') -TimeoutSec 15)) {
             Write-RestartLog 'error' "task did not stop in 15s: $taskName"
             continue
         }
@@ -229,7 +229,7 @@ foreach ($taskName in $targets) {
             continue
         }
         Start-ScheduledTask -TaskName $taskName
-        if (-not (Wait-TaskState $taskName @('Running') 15)) {
+        if (-not (Wait-TaskState -TaskName $taskName -States @('Running') -TimeoutSec 15)) {
             Write-RestartLog 'error' "task did not start in 15s: $taskName"
             continue
         }
