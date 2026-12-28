@@ -52,7 +52,7 @@ flowchart TB
     L1 --> M["로컬·클라우드 팀원 (CLI 에이전트)"]
     L2 --> M
 
-    M --> C1["네이티브 로컬 CLI (~/silent_sdk 직접)<br/>Cline · Hermes · OpenCode · Kilo<br/>Junie · Freebuff · Kiro · Grok · Codex · Antigravity"]
+    M --> C1["네이티브 로컬 CLI (~/silent_sdk 직접)<br/>Cline · Hermes · OpenCode · Kilo<br/>Junie · Freebuff · Kiro · Grok · Codex · Antigravity · Copilot CLI"]
     M --> C2["클라우드 위임 · 하이브리드<br/>Devin · Reason"]
     M --> C3["웹/브라우저 변환형 (특수 제약)<br/>Aside (브라우저·샌드박스) · DuckChat (웹채팅→CLI)"]
     M --> C4["채팅 앱 네이티브 (CLI 아님)<br/>Plug and AI (Slack @AI)"]
@@ -71,7 +71,7 @@ flowchart TB
 
 | 그룹 | 소속 | 특징 및 핵심 제약 |
 | --- | --- | --- |
-| 네이티브 로컬 CLI | `Cline`, `Hermes`, `OpenCode`, `Kilo`, `Junie`, `Freebuff`, `Kiro`, `Grok Build`, `Codex`, `Antigravity` | PC에서 직접 실행 (`~/silent_sdk` 접근 기본 가능). 개별 한도·데이터 정책은 [agent-profiles.md](agent-profiles.md) 참조 |
+| 네이티브 로컬 CLI | `Cline`, `Hermes`, `OpenCode`, `Kilo`, `Junie`, `Freebuff`, `Kiro`, `Grok Build`, `Codex`, `Antigravity`, `Copilot CLI` | PC에서 직접 실행 (`~/silent_sdk` 접근 기본 가능; `Copilot CLI`는 GitHub 맥락 보조·SSH 헤드리스 불가). 개별 한도·모바일·데이터 정책은 [agent-profiles.md](agent-profiles.md) 참조 |
 | 클라우드 위임 · 하이브리드 | `Devin`, `Reason` | `Devin`: 클라우드 위임(무료 등급 비공개 코드 금지) · `Reason`: 웹/원격 MCP + 로컬 `reason CLI` 워커 혼합 |
 | 웹/브라우저 변환형 | `Aside`, `DuckChat` | `Aside`: 브라우저·샌드박스 기반(읽기 경로·셸 제약 큼) · `DuckChat`: Duck.ai 웹 채팅을 CLI 브리지로 변환 |
 | 채팅 앱 네이티브 (CLI 아님) | `Plug and AI` | Slack 내부 상주(`@AI`), 로컬 파일·셸 실행 불가, 비공개 코드·비밀값 전달 금지 |
@@ -86,6 +86,6 @@ flowchart TB
 | 2층 (매핑) | 파트장 | 채널·자동화 파트 | 정: `Hermes` / 부: `Junie` | 채널 일일 백업·아카이브(삭제 금지)·회전·API 자동화 ([절차](../../.agents/skills/channel-ops/SKILL.md), 담당 교체 시 이 칸만 수정) |
 | 2층 (매핑) | 파트장 | 로컬·구현 파트 | 정: `OpenCode` / 부: `Cline` | `desktop` 로컬 셸·PowerShell 실기기 디버깅 및 구현 패치 |
 | 2층 (매핑) | 파트장 | 분석·검수(QA) 파트 | 정: `Antigravity` / 부: `Kiro` | 코드·설정 누락 탐지, 구조·회귀 리뷰 및 사전 검수 |
-| 2층 (매핑) | 팀원 | 나머지 에이전트 | CLI·클라우드 에이전트 | `~/silent_sdk`에서 작업 수행, 근거 기반 `[착수/중간/최종보고]` 제출 |
+| 2층 (매핑) | 팀원 | 나머지 에이전트 | CLI·클라우드 에이전트 (`Copilot CLI` 포함) | `~/silent_sdk`에서 작업 수행, 근거 기반 `[착수/중간/최종보고]` 제출 ([상세 프로파일·한도·모바일](agent-profiles.md)) |
 
 > 부팀장 응답 불가·토큰 소진 시 팀장이 부팀장 1차 취합과 기획·구현까지 차순위 대행한다.
