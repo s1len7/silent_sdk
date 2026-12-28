@@ -316,6 +316,18 @@ class MiddlewareTests(unittest.TestCase):
         self.assertNotIn("Private adapter detail", payload.decode("utf-8"))
         self.assertNotIn("choices", response)
 
+    def test_timeout_failure_is_504(self):
+        def timeout_fail(request, timeout_seconds):
+            raise TimeoutError("CLI exceeded timeout")
+
+        self.adapter.complete = timeout_fail
+        status, _, payload = self.request(
+            "/v1/chat/completions",
+            {"model": "junie", "messages": [{"role": "user", "content": "Hi"}]},
+        )
+        self.assertEqual(status, 504)
+        self.assertEqual(json.loads(payload)["error"]["code"], "timeout")
+
     def test_quota_failure_without_fallback_is_503(self):
         calls = []
 

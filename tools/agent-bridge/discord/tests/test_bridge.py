@@ -1063,6 +1063,10 @@ class TestPresence(unittest.TestCase):
             "[aside] offline (model=aside, reason=conn_refused)",
         )
         self.assertEqual(
+            offline_reply(RuntimeError("HTTP Error 504: Gateway Timeout"), "hermes", "hermes"),
+            "[hermes] offline (model=hermes, reason=timeout)",
+        )
+        self.assertEqual(
             offline_reply(RuntimeError("HTTP Error 503: Service Unavailable"), "hermes", "hermes"),
             "[hermes] offline (model=hermes, reason=http_503)",
         )

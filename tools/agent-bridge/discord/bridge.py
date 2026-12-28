@@ -1125,7 +1125,7 @@ def offline_reason_of(exc):
         return "rate_limited"
     if "invalid_auth" in low or "unauthorized" in low or "HTTP Error 401" in text:
         return "auth"
-    if isinstance(exc, TimeoutError) or "timed out" in low:
+    if isinstance(exc, TimeoutError) or "timed out" in low or "HTTP Error 504" in text:
         return "timeout"
     if "Connection refused" in text:
         return "conn_refused"

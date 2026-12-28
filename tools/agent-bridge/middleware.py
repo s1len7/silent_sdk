@@ -2137,7 +2137,13 @@ def create_server(config, adapters, usage_logger=None, approval_store=None, run_
 
             if content is None:
                 _console_print(f"Agent request failed: {type(last_error).__name__}", sys.stderr)
-                if isinstance(last_error, QuotaExceededError) or _is_quota_error(last_error):
+                if isinstance(last_error, TimeoutError):
+                    self._fail(
+                        RequestFailure(504, "timeout", "The agent request timed out.", "timeout"),
+                        request.model,
+                        started,
+                    )
+                elif isinstance(last_error, QuotaExceededError) or _is_quota_error(last_error):
                     self._fail(
                         RequestFailure(503, "quota_exceeded", "quota exceeded for this model.", "quota_exceeded"),
                         request.model,
