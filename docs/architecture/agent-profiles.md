@@ -137,24 +137,24 @@ flowchart TB
 
 | 모델      | 플랫폼    | 용도                            |
 | ------- | ------ | ----------------------------- |
-| ChatGPT | Phone | - **양방향 실시간 음성대화(ChatGPT Voice)** |
-| Gemini  | Phone | - **양방향 실시간 음성대화(Gemini Live)**   |
-| Pickle  | Phone<br>PC | - **양방향 실시간 음성대화**<br>- 실시간 전화 송신 |
-| Muse    | Phone<br>PC<br>web-browser | - SSH 서버(PC) 접속 제어 가능 |
+| ChatGPT | iOS<br>Android | - **양방향 실시간 음성대화(ChatGPT Voice)** |
+| Gemini  | iOS<br>Android | - **양방향 실시간 음성대화(Gemini Live)**   |
+| Pickle  | iOS<br>Android<br>PC | - **양방향 실시간 음성대화**<br>- 실시간 전화 송신 |
+| Muse    | iOS<br>Android<br>PC<br>web-browser | - SSH 서버(PC) 접속 제어 가능 |
 | Claude Code | PC | - **silent_sdk 저장소 운영 본진(전역 규칙·스킬·MCP)**<br>- 셋업·문서·코드 작업 |
-| OpenCode | PC | - **무료 모델 CLI 작업(fallback 자동 전환)**<br>- `GEMINI_API_KEY` 연결 시 Gemini 모델 사용 |
-| Kilo | PC | - **OpenCode 차순위 폴백(2순위)**<br>- `/connect`로 계정·모델 연결 |
+| OpenCode | PC<br>iOS<br>Android | - **무료 모델 CLI 작업(fallback 자동 전환)**<br>- `GEMINI_API_KEY` 연결 시 Gemini 모델 사용<br>- 공식 모바일: `opencode pair --remote` QR ([opencode.ai/mobile](https://opencode.ai/mobile)) |
+| Kilo | PC<br>iOS<br>Android | - **OpenCode 차순위 폴백(2순위)**<br>- `/connect`로 계정·모델 연결<br>- 공식 모바일: CLI 원격·PR 리뷰 ([kilo.ai/mobile](https://kilo.ai/mobile)) |
 | Cline | PC | - **로컬 코드·CLI 직접 실행(무료 모델 2027-01-15까지)**<br>- `silent_sdk` PowerShell·Node 스크립트 편집·검증 |
-| Hermes | PC | - **문서·규칙 정합성 작업(`SOUL.md`)**<br>- 모바일 앱에서 내부망 게이트웨이 접속 |
+| Hermes | PC<br>iOS<br>Android<br>Web | - **문서·규칙 정합성 작업(`SOUL.md`)**<br>- 공식 모바일·웹으로 셀프호스트 게이트웨이 무료 연결 ([hermesagent.com/mobile](https://hermesagent.com/mobile)) |
 | Junie | PC | - **무료 Lite 소모 1순위(2026-12-31까지)**<br>- `OpenAgentRelay` 경유 스킬·작업 위임 |
 | Kiro | PC | - AWS 무료 크레딧(월 50) 코드 작업 |
 | Devin | PC | - 클라우드 에이전트 위임(무료 등급은 비공개 코드 금지) |
 | Grok Build | PC | - 무료 등급 터미널 작업(`/privacy opt-out` 확인) |
-| Codex | PC | - OpenAI 계정 기반 코드 작업(관리자 권한 샌드박스) |
-| Copilot CLI | PC | - **GitHub 계정 기반 무료 에이전트(`desktop` 설치됨, `1.0.129`)**<br>- 로컬 작업에서 GitHub 맥락을 읽는 것이 차별점(클라우드 에이전트·PR 리뷰는 Free 제외), 모델은 자동 선택만 |
-| Antigravity | PC | - Google 계정 기반 CLI 작업 |
-| Freebuff | PC | - **광고 기반 상시 무료 작업**<br>- 프롬프트가 광고 분석에 쓰일 수 있어 공개 자료만 |
-| OpenClaw | PC<br>Phone | - **텔레그램 원격 조작 에이전트(NAS Gateway 연결)**<br>- 무료 모델·공용 스킬 운용 |
+| Codex | PC<br>iOS<br>Android | - OpenAI 계정 기반 코드 작업(관리자 권한 샌드박스)<br>- 공식 모바일: ChatGPT 앱 내 Codex (Free 포함, [openai.com](https://openai.com/index/work-with-codex-from-anywhere/)) |
+| Copilot CLI | PC<br>iOS<br>Android | - **GitHub 계정 기반 무료 에이전트(`desktop` 설치됨, `1.0.129`)**<br>- 로컬 작업에서 GitHub 맥락을 읽는 것이 차별점(클라우드 에이전트·PR 리뷰는 Free 제외), 모델은 자동 선택만<br>- 공식 모바일: GitHub Mobile 연동 ([github.com/mobile](https://github.com/mobile)) |
+| Antigravity | PC<br>iOS<br>Android | - Google 계정 기반 CLI 작업<br>- 공식 모바일: Remote Control/Agents, 개인 계정 무료 ([antigravity.google](https://antigravity.google/product/antigravity-mobile/)) |
+| Freebuff | PC<br>iOS<br>Android<br>Web | - **광고 기반 상시 무료 작업**<br>- 프롬프트가 광고 분석에 쓰일 수 있어 공개 자료만 ([freebuff.com](https://freebuff.com/llms.txt)) |
+| OpenClaw | PC<br>iOS<br>Android | - **텔레그램 원격 조작 에이전트(NAS Gateway 연결)**<br>- 무료 모델·공용 스킬 운용 |
 
 ### 클라이언트·운영 비교 (5개 축)
 
