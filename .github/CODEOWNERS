@@ -1,2 +1,5 @@
-# 경로별 리뷰 담당자
-* @s1len7
+# 핵심 지침·CI·훅·보안 설정 변경 시 저장소 소유자 검토 지정
+/AGENTS.md @s1len7
+/SECURITY.md @s1len7
+/.githooks/ @s1len7
+/.github/ @s1len7
