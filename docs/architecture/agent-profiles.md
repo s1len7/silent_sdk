@@ -9,41 +9,7 @@
 
 ## 한눈에 보는 역할
 
-> 현재 직책(`팀장`·`부팀장`·`팀원`) 및 담당자 매핑은 [조직도 정본](org-chart.md)을 참조하세요.
-
-```mermaid
-%%{init: {'theme': 'base', 'flowchart': {'curve': 'stepAfter'}, 'themeVariables': {'lineColor': '#64748B', 'fontSize': '14px'}}}%%
-flowchart TB
-    S["silent<br/>지시자 · 최종 승인"]
-
-    S --> P["Pickle<br/>음성 · 전화 · 웹 · Git/CI"]
-    S --> M["Muse<br/>SSH 원격 제어 · 실기기 실행"]
-
-    P --> G1["상시 지원팀"]
-    G1 --> AI["Plug and AI<br/>클라우드 참모"]
-    G1 --> DC["DuckChat<br/>요약 · 2차 의견"]
-    G1 --> RS["Reason<br/>클라우드 · 웹 전용"]
-
-    M --> G2["로컬 실행팀"]
-    G2 --> C["Cline<br/>코드 실행"]
-    G2 --> H["Hermes<br/>문서 · 규칙"]
-    G2 --> R["Relay<br/>통합 CLI · API"]
-
-    R --> J["Junie Lite<br/>1순위 · 학습 미사용"]
-    R --> K["Kilo · OpenCode · Freebuff<br/>2순위 폴백"]
-    R --> V["Vaaya · FreeLLMAPI<br/>OpenAI 호환 API"]
-
-    classDef ceo fill:#0F172A,stroke:#0F172A,color:#FFFFFF
-    classDef lead fill:#DBEAFE,stroke:#2563EB,color:#1E3A8A
-    classDef team fill:#F1F5F9,stroke:#94A3B8,color:#334155
-    classDef leaf fill:#FFFFFF,stroke:#CBD5E1,color:#0F172A
-    class S ceo
-    class P,M lead
-    class G1,G2 team
-    class AI,DC,RS,C,H,R,J,K,V leaf
-```
-
-> ※ 직책 매핑·업무 대행 규칙은 [조직도 정본](org-chart.md)을 참조하세요.
+> 현재 직책(`팀장`·`부팀장`·`팀원`) 및 조직도·담당자 매핑은 [조직도 정본](org-chart.md) 한 곳에서만 관리합니다.
 
 | 에이전트 | 한 줄 정체성 | 진짜 Wow 포인트 (실전 기준) | 현재 핵심 제약 (AS-IS) |
 | --- | --- | --- | --- |
