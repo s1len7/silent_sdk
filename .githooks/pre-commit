@@ -109,6 +109,8 @@ if [ $# -eq 0 ]; then
     sh .githooks/check-silent-log.sh || fail=1
     # 모든 SKILL.md는 metadata(author·origin)와 .agents/README.md 등록이 있어야 한다.
     sh .githooks/check-skill-metadata.sh || fail=1
+    # SKILL.md가 과도하게 길어지면 경고만 출력한다(차단 안 함).
+    sh .githooks/check-skill-size.sh
     # 루트 llms.txt 목차가 생성기 출력과 일치하는지 확인한다.
     sh .githooks/check-llms-txt.sh || fail=1
     # *.example.* 파일에 실제 도메인·URL·경로·숫자 ID가 들어가는 것을 막는다.
