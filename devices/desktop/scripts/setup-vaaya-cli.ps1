@@ -39,6 +39,7 @@ function Get-VaayaPath {
 $vaayaPath = Get-VaayaPath
 if ($vaayaPath) {
     Write-LogConsole 'setup-vaaya-cli' "Vaaya CLI is already installed, skipped: $vaayaPath"
+    Write-LogConsole 'setup-vaaya-cli' 'WARNING: default auto mode uses paid wallet unless VAAYA_FREELLM_API_KEY (free tier) is set'
     $global:SetupStepSkipped = $true
     return
 }
