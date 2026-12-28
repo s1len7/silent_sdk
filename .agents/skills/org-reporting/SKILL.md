@@ -99,3 +99,13 @@ def run_org_reporting(task, members, deputy_lead, team_lead):
 - **3열 이상 와이드 표 금지** — 짧은 불릿(항목당 1~2줄) 또는 2열 표만 쓴다.
 - 긴 로그·코드·diff 붙여넣기 금지(핵심 **5줄 이내**만 발췌).
 - 전체 로그·큰 표·전체 diff는 **GitHub 링크 / 커밋 SHA / 파일 경로 / `mermaid.live` 링크** 1줄로 연결해 필요 시 데스크톱에서 보게 한다.
+
+## 5. 보고 수준 표기 (로그 표준 통합)
+
+- **정본 참조**: [.agents/rules/coding-and-logging.md](../../rules/coding-and-logging.md) §6의 4단계(`debug` / `info` / `warn` / `error`)를 그대로 재사용한다. 별도 태그(`[STOP]`·`fatal` 등)를 새로 만들지 않는다.
+- **터미널·CLI 안전 원칙**: 소문자 ASCII 대괄호 태그만 사용한다(이모지 금지, `cp949`/PowerShell 깨짐 방지).
+  - `[error]` — **즉시 중단·오방향·잘못된 화면** (일반 설명보다 맨 위 첫 줄 + 다음 줄에 취할 행동 1줄)
+  - `[warn]` — 진행은 가능하나 주의·재확인 필요
+  - `[info]` — 정상 진행·완료 요약
+  - `[debug]` — 원인 분석 상세(기본 생략, 요청·PC 포인터용)
+- **채팅 UI**(iPhone·Discord·Slack)에서는 가독성용 굵은 글씨만 허용한다(예: `**[error] 잘못된 화면이에요 — Cancel 눌러 주세요**`). 일반 주의·추측에는 `[error]`를 남발하지 않는다.
