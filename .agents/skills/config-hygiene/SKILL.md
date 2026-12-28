@@ -17,9 +17,10 @@ metadata:
 
 ## 필수 절차 (생성 시점 동일 커밋)
 
-1. **템플릿과 런타임 파일 분리**
-   - Git 추적 파일: `config.example.json` (또는 `*.example.*`)
-   - Git 제외 파일: `config.json`, `state.json`, `*.log`, `*.bak*`, 토큰 파일
+1. **템플릿과 런타임 파일 분리 (`coding-and-logging.md` §7)**
+   - **저장소 내부 전용**: 모든 `tools/` 설정·상태·런타임 파일은 `~/silent_sdk` 바깥(`%LOCALAPPDATA%`, `~/.config` 등)에 만들지 않는다.
+   - Git 추적 파일: `tools/<도구명>/config.example.json` (또는 `*.example.*`)
+   - Git 제외 파일: `tools/<도구명>/config.json`, `state.json`, `*.log`, `*.bak*`, 토큰 파일
 2. **예시 파일은 placeholder만 사용**
    - 도메인·URL: `https://example.com/health`, `example.com`
    - 사용자·채널 ID: `<discord-channel-id>`, `<discord-user-id>`

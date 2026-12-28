@@ -47,7 +47,7 @@ metadata:
 
 1. **브리지 실행 여부**: 예약 작업 `Slack Relay Bridge`가 `Running`인지, `node` 프로세스에 `tools\agent-bridge\slack\bridge.mjs`가 정확히 1개인지 확인한다. 중복이면 옛 프로세스를 먼저 종료한다.
 2. **로그**: `tmp\slack-relay-bridge.log`에서 **이번 기동 시각 이후**에 `Socket Mode connected`와 `Authenticated as`가 찍혔는지 본다. 옛 로그를 현재 연결로 오인하지 않는다.
-3. **백엔드**: 예약 작업 `Open Agent Relay`가 `Running`인지 확인한다. `/models` 답이 오면 백엔드까지 정상이다.
+3. **백엔드**: `agent-bridge` 백엔드(구 예약 작업명 `Open Agent Relay`)가 `Running`인지 확인한다. `/models` 답이 오면 백엔드까지 정상이다.
 4. **멘션 형태**: 실제 멘션인지, 멘션이 맨 앞인지, 스레드를 열었는지, 호출자가 허용 목록에 있는지 확인한다.
 5. **기동 실패**: 로그에 토큰 조회 실패가 있으면 Bitwarden 세션 잠금을, `AGENT_SLACK_ALLOWED_CHANNEL is not set`이면 `.env` 누락(fail-closed 종료)을 확인한다.
 
