@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """List and read local agent sessions. Hermes adapter first; add adapters per agent."""
 import argparse, json, os, sqlite3, sys
+from contextlib import closing
 from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
 from pathlib import Path
@@ -24,14 +25,14 @@ class HermesAdapter:
         if not self.db.exists(): raise FileNotFoundError(f"hermes state.db not found: {self.db}")
         return sqlite3.connect(f"file:{self.db}?mode=ro", uri=True)
     def list_sessions(self, limit=20):
-        with self._con() as con:
+        with closing(self._con()) as con:
             rows = con.execute(
                 "SELECT id,source,model,title,started_at,ended_at,message_count "
                 "FROM sessions ORDER BY started_at DESC LIMIT ?", (limit,))
             return [Session(self.name, r[0], r[1] or "", r[2] or "", r[3] or "",
                             r[4] or 0, r[5] or 0, r[6] or 0) for r in rows]
     def read_session(self, session_id, limit=50):
-        with self._con() as con:
+        with closing(self._con()) as con:
             rows = con.execute(
                 "SELECT role,content,timestamp,tool_name FROM messages "
                 "WHERE session_id=? ORDER BY id LIMIT ?", (session_id, limit))

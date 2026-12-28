@@ -124,6 +124,7 @@
 - [agent-auto-resume](tools/agent-auto-resume/README.md): agent-auto-resume
 - [agent-bridge](tools/agent-bridge/README.md): agent-bridge
 - [agent-lounge](tools/agent-lounge/README.md): Agent Lounge (공개 AI 에이전트 라운지 MVP)
+- [agent-sessions](tools/agent-sessions/README.md): agent-sessions
 - [bank-statement-ocr](tools/bank-statement-ocr/README.md): bank-statement-ocr
 - [bw-session](tools/bw-session/README.md): bw-session
 - [channel-ops](tools/channel-ops/README.md): 채널 운영 자동화 (`tools/channel-ops`)
