@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>silent_sdk</title>
+  <meta name="description" content="Multi-agent SDK & documentation hub for silent_sdk">
+  <style>
+    :root {
+      --bg: #ffffff;
+      --surface: #f6f8fa;
+      --border: #d0d7de;
+      --text: #1f2328;
+      --muted: #59636e;
+      --accent: #0969da;
+      --accent-soft: #ddf4ff;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0d1117;
+        --surface: #151b23;
+        --border: #3d444d;
+        --text: #f0f6fc;
+        --muted: #9198a1;
+        --accent: #4493f8;
+        --accent-soft: #0c2d4d;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Malgun Gothic", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+    }
+    main {
+      max-width: 720px;
+      margin: 0 auto;
+      padding: 32px 16px 56px;
+    }
+    header {
+      margin-bottom: 24px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--border);
+    }
+    h1 {
+      margin: 0 0 6px;
+      font-size: 1.65rem;
+      letter-spacing: -0.02em;
+    }
+    .lead {
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.96rem;
+    }
+    .pill-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 14px;
+    }
+    .pill {
+      display: inline-block;
+      padding: 5px 11px;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-size: 0.85rem;
+      font-weight: 600;
+      text-decoration: none;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 12px;
+      margin: 20px 0 28px;
+    }
+    .card {
+      display: block;
+      padding: 14px 16px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      color: inherit;
+      text-decoration: none;
+    }
+    .card:hover {
+      border-color: var(--accent);
+    }
+    .card strong {
+      display: block;
+      font-size: 0.98rem;
+      color: var(--accent);
+      margin-bottom: 4px;
+    }
+    .card span {
+      display: block;
+      font-size: 0.86rem;
+      color: var(--muted);
+    }
+    section h2 {
+      font-size: 1.1rem;
+      margin: 28px 0 12px;
+    }
+    .diagram-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px;
+      text-align: center;
+    }
+    .diagram-box img {
+      max-width: 100%;
+      height: auto;
+      display: block;
+      margin: 0 auto;
+    }
+    footer {
+      margin-top: 36px;
+      padding-top: 14px;
+      border-top: 1px solid var(--border);
+      font-size: 0.82rem;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    footer a {
+      color: var(--accent);
+      text-decoration: none;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>silent_sdk</h1>
+      <p class="lead">AI 에이전트 협업 규칙·아키텍처·운영 도구를 한곳에 모은 공개 저장소 포털</p>
+      <div class="pill-row">
+        <a class="pill" href="https://github.com/s1len7/silent_sdk">GitHub 저장소</a>
+        <a class="pill" href="https://github.com/s1len7/silent_sdk/blob/main/llms.txt">llms.txt</a>
+        <a class="pill" href="https://github.com/s1len7/silent_sdk/blob/main/AGENTS.md">AGENTS.md</a>
+      </div>
+    </header>
+
+    <div class="grid">
+      <a class="card" href="https://github.com/s1len7/silent_sdk/blob/main/docs/architecture/org-chart.md">
+        <strong>조직도 (정본)</strong>
+        <span>직책·파트 매핑과 표준 소통 채널 기준</span>
+      </a>
+      <a class="card" href="https://github.com/s1len7/silent_sdk/blob/main/docs/architecture/agent-profiles.md">
+        <strong>에이전트 프로파일</strong>
+        <span>CLI·클라우드 에이전트별 한도와 지원 플랫폼</span>
+      </a>
+      <a class="card" href="https://github.com/s1len7/silent_sdk/blob/main/.agents/skills/org-reporting/SKILL.md">
+        <strong>보고 절차 (org-reporting)</strong>
+        <span>교차검증 흐름·아이폰 우선 표시·로그 4단계</span>
+      </a>
+      <a class="card" href="https://github.com/s1len7/silent_sdk/blob/main/docs/guides/README.md">
+        <strong>가이드 모음</strong>
+        <span>테스트·시각화 치트시트·프롬프트 양식</span>
+      </a>
+      <a class="card" href="https://github.com/s1len7/silent_sdk/blob/main/tools/README.md">
+        <strong>도구 (tools/)</strong>
+        <span>agent-bridge·telegram-bridge·silent-log 등</span>
+      </a>
+      <a class="card" href="https://github.com/s1len7/silent_sdk/blob/main/SECURITY.md">
+        <strong>보안 정책</strong>
+        <span>비밀값 보호 및 취약점 제보 기준</span>
+      </a>
+    </div>
+
+    <section>
+      <h2>조직 보고 흐름</h2>
+      <div class="diagram-box">
+        <img src="architecture/images/org-reporting-flowchart.svg" alt="조직 보고 흐름 플로우차트">
+      </div>
+    </section>
+
+    <footer>
+      <span>silent_sdk · 라이트/다크 자동 전환</span>
+      <a href="https://github.com/s1len7/silent_sdk/blob/main/docs/README.md">docs/README.md</a>
+    </footer>
+  </main>
+</body>
+</html>
