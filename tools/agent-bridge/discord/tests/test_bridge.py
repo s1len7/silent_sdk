@@ -1107,6 +1107,7 @@ class TestPresence(unittest.TestCase):
         self.assertTrue(bridge.handle_message(make_message()))
         self.assertEqual(len(rest.sent), 1)
         self.assertIn("reason=quota", rest.sent[0][1])
+        self.assertIn("reset_at=unknown", rest.sent[0][1])
         # 유예 중 두 번째 멘션: 쿨다운이라 응답 반복 없음. 복구 확인 호출은 계속된다.
         self.assertTrue(
             bridge.handle_message(make_message(id="555555555555555557"))
@@ -1119,6 +1120,71 @@ class TestPresence(unittest.TestCase):
             bridge.handle_message(make_message(id="555555555555555558"))
         )
         self.assertEqual(len(rest.sent), 2)
+
+    def test_quota_reset_parsers_and_rules(self):
+        from datetime import datetime, timezone
+        from bridge import (
+            estimate_quota_reset,
+            format_reset_feedback,
+            next_reset_from_rule,
+            parse_reset_from_error,
+        )
+
+        now = datetime(2026, 12, 28, 22, 36, 0, tzinfo=timezone.utc)  # 2026-12-29 07:36 KST
+        # 에러 본문 파싱
+        self.assertEqual(
+            parse_reset_from_error("HTTP Error 429: Retry-After: 90", now),
+            datetime(2026, 12, 28, 22, 37, 30, tzinfo=timezone.utc),
+        )
+        self.assertEqual(
+            parse_reset_from_error("quota exceeded. Try again in 2h 15m", now),
+            datetime(2026, 12, 29, 0, 51, 0, tzinfo=timezone.utc),
+        )
+        self.assertEqual(
+            parse_reset_from_error("Resets at 2026-12-29T01:00:00Z", now),
+            datetime(2026, 12, 29, 1, 0, 0, tzinfo=timezone.utc),
+        )
+        # 선언형 규칙
+        self.assertEqual(
+            next_reset_from_rule("hourly", now),
+            datetime(2026, 12, 28, 23, 0, 0, tzinfo=timezone.utc),
+        )
+        self.assertEqual(
+            next_reset_from_rule("daily@04:00+09:00", now),
+            datetime(2026, 12, 29, 19, 0, 0, tzinfo=timezone.utc),
+        )
+        self.assertEqual(
+            next_reset_from_rule("monthly@1", now),
+            datetime(2026, 12, 31, 15, 0, 0, tzinfo=timezone.utc),
+        )
+        self.assertIsNotNone(next_reset_from_rule("daily@00:00 America/Los_Angeles", now))
+        # 에러 우선 > 규칙 > unknown
+        dt, src = estimate_quota_reset("Try again in 10m", "hourly", now=now)
+        self.assertEqual(src, "error")
+        self.assertIn("in=10m, src=error", format_reset_feedback(dt, src, now=now))
+        dt, src = estimate_quota_reset("quota exceeded", "hourly", now=now)
+        self.assertEqual(src, "table")
+        self.assertEqual(
+            format_reset_feedback(dt, src, now=now),
+            "reset_at=08:00 KST, in=24m, src=table",
+        )
+        dt, src = estimate_quota_reset("quota exceeded", "", now=now)
+        self.assertIsNone(dt)
+        self.assertEqual(format_reset_feedback(dt, src, now=now), "reset_at=unknown")
+
+    def test_handle_message_quota_sets_disabled_until_and_reports_reset(self):
+        bridge, rest, relay = self.make_bridge(
+            {"default_model": "kilo", "quota_reset": "hourly"}
+        )
+
+        def fail(model, prompt):
+            raise RuntimeError("HTTP Error 429: quota exceeded")
+
+        relay.call = fail
+        self.assertTrue(bridge.handle_message(make_message()))
+        self.assertIn("reason=quota", rest.sent[0][1])
+        self.assertIn("src=table", rest.sent[0][1])
+        self.assertIsNotNone(bridge.disabled_until)
 
     def test_immediate_offline_notice_during_hold_then_success_reply(self):
         bridge, rest, relay = self.make_bridge(

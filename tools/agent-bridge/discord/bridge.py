@@ -33,6 +33,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 import uuid
 
 # 공통 모듈(bridge-client/relay_client.py)을 같은 저장소 안에서 불러온다
@@ -1151,6 +1152,135 @@ def offline_reply(exc, profile_name, model, message_id=None):
     return f"[{profile_name}] relay error: {type(exc).__name__}" + (f": {detail}" if detail else "") + suffix
 
 
+KST = timezone(timedelta(hours=9))
+_RETRY_AFTER_RE = re.compile(r"retry[-_\s]?after\s*[:=]\s*(\d+(?:\.\d+)?)", re.IGNORECASE)
+_TRY_AGAIN_RE = re.compile(
+    r"try again in\s+(?:(\d+)\s*d)?\s*(?:(\d+)\s*h)?\s*(?:(\d+)\s*m)?\s*(?:(\d+)\s*s)?",
+    re.IGNORECASE,
+)
+_RESETS_AT_RE = re.compile(
+    r"(?:access\s+)?resets?\s+at\s+([0-9]{4}-[0-9]{2}-[0-9]{2}[T ][0-9]{2}:[0-9]{2}(?::[0-9]{2})?(?:Z|[+-][0-9]{2}:?[0-9]{2})?)",
+    re.IGNORECASE,
+)
+
+
+def parse_reset_from_error(exc_text: str, now: datetime) -> datetime | None:
+    """에러 본문에서 Retry-After / Try again in / Resets at 시각을 파싱한다."""
+    if not exc_text:
+        return None
+    m = _RETRY_AFTER_RE.search(exc_text)
+    if m:
+        seconds = float(m.group(1))
+        if math.isfinite(seconds) and seconds > 0:
+            return now.astimezone(timezone.utc) + timedelta(seconds=seconds)
+    m = _TRY_AGAIN_RE.search(exc_text)
+    if m and any(m.group(i) for i in range(1, 5)):
+        days = int(m.group(1) or 0)
+        hours = int(m.group(2) or 0)
+        minutes = int(m.group(3) or 0)
+        secs = int(m.group(4) or 0)
+        delta = timedelta(days=days, hours=hours, minutes=minutes, seconds=secs)
+        if delta.total_seconds() > 0:
+            return now.astimezone(timezone.utc) + delta
+    m = _RESETS_AT_RE.search(exc_text)
+    if m:
+        raw = m.group(1).strip().replace(" ", "T")
+        if raw.endswith("Z"):
+            raw = raw[:-1] + "+00:00"
+        try:
+            parsed = datetime.fromisoformat(raw)
+        except ValueError:
+            return None
+        if parsed.tzinfo is None:
+            parsed = parsed.replace(tzinfo=timezone.utc)
+        return parsed.astimezone(timezone.utc) if parsed > now.astimezone(timezone.utc) else None
+    return None
+
+
+def next_reset_from_rule(rule: str, now: datetime) -> datetime | None:
+    """선언형 quota_reset 규칙으로 다음 회복 시각(UTC)을 계산한다."""
+    raw = (rule or "").strip()
+    if not raw:
+        return None
+    now_utc = now.astimezone(timezone.utc)
+    if raw == "hourly":
+        return now_utc.replace(minute=0, second=0, microsecond=0) + timedelta(hours=1)
+    if raw.startswith("monthly@"):
+        try:
+            day = max(1, min(28, int(raw.split("@", 1)[1].strip())))
+        except ValueError:
+            return None
+        local = now_utc.astimezone(KST)
+        candidate = local.replace(day=day, hour=0, minute=0, second=0, microsecond=0)
+        if candidate <= local:
+            year = local.year + (1 if local.month == 12 else 0)
+            month = 1 if local.month == 12 else local.month + 1
+            candidate = candidate.replace(year=year, month=month)
+        return candidate.astimezone(timezone.utc)
+    if raw.startswith("daily@"):
+        spec = raw.split("@", 1)[1].strip()
+        m = re.fullmatch(r"(\d{2}):(\d{2})([+-]\d{2}:\d{2})", spec)
+        if m:
+            hour, minute, offset_raw = int(m.group(1)), int(m.group(2)), m.group(3)
+            sign = 1 if offset_raw[0] == "+" else -1
+            oh, om = int(offset_raw[1:3]), int(offset_raw[4:6])
+            tz = timezone(sign * timedelta(hours=oh, minutes=om))
+        else:
+            m = re.fullmatch(r"(\d{2}):(\d{2})\s+(.+)", spec)
+            if not m:
+                return None
+            hour, minute, tz_name = int(m.group(1)), int(m.group(2)), m.group(3).strip()
+            try:
+                tz = ZoneInfo(tz_name)
+            except ZoneInfoNotFoundError:
+                return None
+        if not (0 <= hour < 24 and 0 <= minute < 60):
+            return None
+        local = now_utc.astimezone(tz)
+        candidate = local.replace(hour=hour, minute=minute, second=0, microsecond=0)
+        if candidate <= local:
+            candidate += timedelta(days=1)
+        return candidate.astimezone(timezone.utc)
+    return None
+
+
+def estimate_quota_reset(
+    exc_text: str, rule: str, now: datetime | None = None
+) -> tuple[datetime | None, str | None]:
+    """실측 에러 파싱 우선, 없으면 선언형 규칙 폴백으로 회복 예상시각을 반환한다."""
+    ref = now or datetime.now(timezone.utc)
+    from_err = parse_reset_from_error(exc_text, ref)
+    if from_err is not None:
+        return from_err, "error"
+    from_rule = next_reset_from_rule(rule, ref)
+    if from_rule is not None:
+        return from_rule, "table"
+    return None, None
+
+
+def format_reset_feedback(
+    reset_at: datetime | None, source: str | None, now: datetime | None = None
+) -> str:
+    """offline 응답에 붙일 짧은 회복 예상시각 문자열."""
+    if reset_at is None:
+        return "reset_at=unknown"
+    ref = (now or datetime.now(timezone.utc)).astimezone(KST)
+    target = reset_at.astimezone(KST)
+    remaining = max(0, int((target - ref).total_seconds()))
+    days, rem = divmod(remaining, 86400)
+    hours, rem = divmod(rem, 3600)
+    mins = max(1, (rem + 59) // 60) if (days == 0 and hours == 0 and remaining > 0) else rem // 60
+    if days:
+        in_str = f"{days}d{hours}h"
+    elif hours:
+        in_str = f"{hours}h{mins}m"
+    else:
+        in_str = f"{mins}m"
+    when = target.strftime("%H:%M KST") if target.date() == ref.date() else target.strftime("%Y-%m-%d %H:%M KST")
+    suffix = f", src={source}" if source else ""
+    return f"reset_at={when}, in={in_str}{suffix}"
+
+
 class DiscordProfileBridge:
     """봇 하나(프로필 하나)의 Gateway 연결과 메시지 처리를 맡는다."""
 
@@ -1195,6 +1325,8 @@ class DiscordProfileBridge:
             if isinstance(raw_reason, str)
             else ""
         )
+        raw_quota_reset = profile_cfg.get("quota_reset")
+        self.quota_reset = str(raw_quota_reset).strip() if isinstance(raw_quota_reset, str) else ""
         self._offline_reply_at: dict[str, datetime] = {}
         raw_grace = profile_cfg.get("poll_grace_seconds", 600)
         self.poll_grace_seconds = float(raw_grace) if isinstance(raw_grace, (int, float)) and not isinstance(raw_grace, bool) else 600.0
@@ -1424,15 +1556,27 @@ class DiscordProfileBridge:
             self._backend_available = True
             self._offline_reply_at.clear()
 
-    def _offline_text(self, model: str, extra: str = "", reason: str | None = None) -> str:
+    def _offline_text(
+        self, model: str, extra: str = "", reason: str | None = None, exc_text: str = ""
+    ) -> str:
         parts = [f"model={model}"]
         # 설정 사유가 우선이고, 없으면 실제 실패에서 분류한 사유를 쓴다.
         effective = self.offline_reason or reason
         if effective:
             parts.append(f"reason={effective}")
+        if effective in ("quota", "rate_limited"):
+            reset_at, src = estimate_quota_reset(exc_text, self.quota_reset)
+            parts.append(format_reset_feedback(reset_at, src))
         if extra:
             parts.append(extra)
         return f"[{self.profile_name}] offline ({', '.join(parts)})"
+
+    def _apply_quota_backoff(self, reset_at: datetime | None) -> None:
+        if reset_at is None:
+            return
+        with self._presence_lock:
+            if self.disabled_until is None or reset_at > self.disabled_until:
+                self.disabled_until = reset_at
 
     def _should_send_offline(self, channel_id: str) -> bool:
         """쿨다운 안이면 False. 기록은 전송 성공 뒤 _mark_offline_reply가 한다."""
@@ -1910,7 +2054,12 @@ class DiscordProfileBridge:
             )
             reply_text = offline_reply(exc, self.profile_name, model, message_id)
             if "offline" in reply_text:
-                reply_text = self._offline_text(model, reason=offline_reason_of(exc))
+                exc_reason = offline_reason_of(exc)
+                effective_reason = self.offline_reason or exc_reason
+                if effective_reason in ("quota", "rate_limited"):
+                    reset_at, _ = estimate_quota_reset(str(exc), self.quota_reset)
+                    self._apply_quota_backoff(reset_at)
+                reply_text = self._offline_text(model, reason=exc_reason, exc_text=str(exc))
                 if self.delivery != "poll" and (
                     immediate_offline_sent or not self._should_send_offline(channel_id)
                 ):
@@ -2038,7 +2187,12 @@ class DiscordProfileBridge:
         except Exception as exc:
             reply_text = offline_reply(exc, self.profile_name, pending["model"])
             if "offline" in reply_text:
-                reply_text = self._offline_text(pending["model"], reason=offline_reason_of(exc))
+                exc_reason = offline_reason_of(exc)
+                effective_reason = self.offline_reason or exc_reason
+                if effective_reason in ("quota", "rate_limited"):
+                    reset_at, _ = estimate_quota_reset(str(exc), self.quota_reset)
+                    self._apply_quota_backoff(reset_at)
+                reply_text = self._offline_text(pending["model"], reason=exc_reason, exc_text=str(exc))
             if pending["model"] == self.default_model:
                 self._record_backend_failure("offline" in reply_text)
         try:

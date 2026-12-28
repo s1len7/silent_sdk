@@ -127,6 +127,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\agent-bridge\discord\a
 - 판정 간격은 `presence_check_seconds`(기본 60초)다.
 - 오프라인 응답은 프로필·채널별로 `offline_reply_cooldown_seconds`(기본 600초, 0이면 매번) 안에 한 번만 보낸다. 복구되면 쿨다운이 풀린다. 오프라인 유예 중 멘션하면 먼저 offline을 알리고 복구 확인 호출은 뒤에서 계속하며, 성공하면 정상 답이 이어진다.
 - 프로필에 `offline_reason`(예: `"quota"`)을 적으면 오프라인 응답에 사유가 붙는다. 에이전트마다 사유·재개 시각을 아는 방식이 달라 공통 코드 분기 없이 프로필 설정으로만 둔다. 재개 시각은 `disabled_until`로 적는다.
+- 프로필에 `quota_reset`(예: `"hourly"`, `"daily@04:00+09:00"`, `"daily@00:00 America/Los_Angeles"`, `"monthly@1"`)을 적으면 `reason=quota` / `rate_limited`일 때 에러 본문 파싱(`Retry-After`, `Try again in ...`, `Resets at ...`, `src=error`) → `quota_reset` 규칙(`src=table`) 순으로 회복 예상시각(`reset_at`, `in`)을 함께 출력하고 `disabled_until`에도 자동 반영한다. 둘 다 없으면 `reset_at=unknown`으로 남긴다.
 - pickle· muse처럼 릴레이 모델이 없는 외부 에이전트(`delivery: poll`)는 토큰 소진을 브리지가 알 수 없다. 프로필에 `disabled_until`을 시간대 포함 ISO 8601로 적으면 그때까지 빨강으로 고정되고, 멘션하면 기다리지 않고 바로 offline을 알린다. 시각이 지나면 자동으로 풀린다. 예: `"disabled_until": "2026-12-26T04:00:00+09:00"`.
 
 ## 승인 버튼

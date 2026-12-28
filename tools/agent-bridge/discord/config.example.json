@@ -35,7 +35,8 @@
     "kilo": {
       "token_env": "DISCORD_KILO_TOKEN",
       "default_model": "kilo",
-      "application_id": "<discord-id-2>"
+      "application_id": "<discord-id-2>",
+      "quota_reset": "hourly"
     },
     "hermes": {
       "token_env": "DISCORD_HERMES_TOKEN",
@@ -48,7 +49,8 @@
       "token_env": "DISCORD_FREEBUFF_TOKEN",
       "default_model": "freebuff",
       "allow_slash_model": false,
-      "application_id": ""
+      "application_id": "",
+      "quota_reset": "daily@00:00+09:00"
     },
     "devin": {
       "token_env": "DISCORD_DEVIN_TOKEN",
@@ -58,7 +60,8 @@
     "duckchat": {
       "token_env": "DISCORD_DUCKCHAT_TOKEN",
       "default_model": "duckchat",
-      "application_id": "<discord-id-4>"
+      "application_id": "<discord-id-4>",
+      "quota_reset": "daily@09:00+09:00"
     },
     "antigravity": {
       "token_env": "DISCORD_ANTIGRAVITY_TOKEN",
@@ -70,7 +73,8 @@
       "token_env": "DISCORD_GEMINI_TOKEN",
       "default_model": "gemini",
       "allow_slash_model": false,
-      "application_id": ""
+      "application_id": "",
+      "quota_reset": "daily@00:00 America/Los_Angeles"
     },
     "claude": {
       "token_env": "DISCORD_CLAUDE_TOKEN",
@@ -81,7 +85,8 @@
       "token_env": "DISCORD_OPENCODE_TOKEN",
       "default_model": "opencode",
       "application_id": "<discord-id-7>",
-      "respond_to_everyone": true
+      "respond_to_everyone": true,
+      "quota_reset": "daily@09:00+09:00"
     },
     "codex": {
       "token_env": "DISCORD_CODEX_TOKEN",
@@ -92,7 +97,8 @@
     "kiro": {
       "token_env": "DISCORD_KIRO_TOKEN",
       "default_model": "kiro",
-      "application_id": "<discord-id-8>"
+      "application_id": "<discord-id-8>",
+      "quota_reset": "monthly@1"
     },
     "grok": {
       "token_env": "DISCORD_GROK_TOKEN",
@@ -108,6 +114,7 @@
       "delivery": "poll",
       "poll_grace_seconds": 600,
       "disabled_until": "",
+      "quota_reset": "daily@04:00+09:00",
       "respond_to_everyone": true
     },
     "muse": {
