@@ -14,6 +14,11 @@ silent_sdk 개선 작업 목록입니다.
 - [ ] [kalil0321/reverse-api-engineer](https://github.com/kalil0321/reverse-api-engineer) 테스트하기 (2026-12-28)
 - [ ] `tools/control-chat-ui` Muse 사이드채팅방 목록 조회·전환(`list_rooms` / `select_room`) 추가 — 비포커스 `InvokePattern` 기준, 타 에이전트 위임 후보 (2026-12-26)
 - [ ] Cline 이슈 분석 및 디버깅 (응답 없음·사고 반복, 디버깅 끝나기 전에는 작업 맡기지 않음) (2026-12-27)
+- [ ] discord kilo 디버깅 - 보고내용 잘림현상 원인파악 및 디버깅
+  - link: https://discord.com/channels/1585707946778689628/1585707947529474080/1587079483075072041
+- [ ] discord junie 디버깅 - 도구제공 안됨 개선방안 + 지시 잘림 디버깅 
+  - link: ("현재 세션에는 Discord 메시지 전송이나 멘션된 에이전트에 위임하는 도구가 없어 조사를 시작하지 못했습니다. 인용된 원 지시도 중간에 잘려 조사 조건과 보고 표를 확인할 수 없습니다.")[https://discord.com/channels/1585707946778689628/1585707947529474080/1587079483075072041]
+- [] discord aside 디버깅 - "[aside] offline (model=aside)"
 - [ ] Grok build 사용량 초과 인지기능 추가
 - [ ] GitHub Pages(`docs/index.html`)에 `StatiCrypt` AES-256 암호화 적용 (`PAGES_ENCRYPT` true/false 원복 스위치 + `PAGES_PASSWORD` Secret + `.github/workflows/pages.yml` + `Settings → Pages → GitHub Actions`) (2026-12-28)
 - [ ] GLaDOS 컨셉 적용 (2026-12-28 계획)
