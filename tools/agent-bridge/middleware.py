@@ -596,6 +596,14 @@ class JunieAdapter:
             raise RuntimeError("Junie CLI executable is not available.")
         return [str(executable)]
 
+    DISCORD_SEND_GUIDE = (
+        "Discord tool: to send a Discord message or mention another agent, run "
+        "powershell -NoProfile -File tools/agent-bridge/discord/send.ps1 "
+        "-Profile junie -Channel <channel_id> -Mention <agent_profile> \"<text>\" "
+        "via Bash. Mention only agents in the allowlist; do not reply to bot "
+        "acknowledgements or closing signals.\n"
+    )
+
     @staticmethod
     def _prompt(messages):
         history = json.dumps(messages, ensure_ascii=False, separators=(",", ":"))
@@ -603,8 +611,9 @@ class JunieAdapter:
             "Answer the latest message using all history below in order; preserve roles.\n"
             "Respond as a plain chat assistant in the user's language. Do not add "
             "Changes or Verification report sections unless you actually changed files.\n"
-            "Conversation history (JSON):\n"
-            f"{history}"
+            + JunieAdapter.DISCORD_SEND_GUIDE
+            + "Conversation history (JSON):\n"
+            + f"{history}"
         )
 
     @staticmethod
@@ -636,7 +645,8 @@ class JunieAdapter:
         return (
             "Respond as a plain chat assistant in the user's language. Do not add "
             "Changes or Verification report sections unless you actually changed files.\n"
-            f"{_latest_user_text(messages)}"
+            + JunieAdapter.DISCORD_SEND_GUIDE
+            + f"{_latest_user_text(messages)}"
         )
 
     def _run(self, request, timeout_seconds, output_format, session_id=None):

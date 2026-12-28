@@ -203,3 +203,4 @@ python -m unittest discover -s tools/agent-bridge/discord/tests -v
 - 메시지(2,000자, 답글 참조): https://docs.discord.com/developers/resources/message
 - 속도 제한(`429`, `retry_after`): https://docs.discord.com/developers/topics/rate-limits
 - 특권 인텐트: https://docs.discord.com/developers/gateway/you-might-not-need-a-privileged-intent
+- 에이전트 전송 도구: `send.ps1 -Profile junie -Channel <id> -Mention <프로필> "내용"` (멘션은 `allowed_bot_ids` 범위만 허용)
