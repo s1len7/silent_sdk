@@ -2,6 +2,8 @@
 # Installs ONLY the `vaaya` terminal command (does NOT modify other agents' MCP/CLAUDE.md configs).
 # No account or API key is configured here; sign in or set VAAYA_FREELLM_API_KEY on first use.
 # Docs: https://www.npmjs.com/package/vaaya-cli
+# WARNING: Vaaya's default 'auto' mode bills the paid wallet unless VAAYA_FREELLM_API_KEY
+# (free 200k tokens/day tier) is configured. Always verify active key/tier before running tasks.
 # Free LLM API (200k tokens/day, reset 00:00 IST / 03:30 KST, no training): https://vaaya.ai/free-llm-api
 
 # Status lines go through silent-log (loaded by the setup entry point; load
@@ -64,5 +66,6 @@ if ($LASTEXITCODE -ne 0) { throw "vaaya --version failed: exit code $LASTEXITCOD
 if (-not $version) { throw 'vaaya --version returned no version. Reinstall vaaya-cli' }
 
 Write-LogConsole 'setup-vaaya-cli' "Vaaya CLI $version setup done: $vaayaPath"
+Write-LogConsole 'setup-vaaya-cli' 'WARNING: default auto mode uses paid wallet unless VAAYA_FREELLM_API_KEY (free tier) is set'
 Write-Host "Update: npm i -g vaaya-cli@latest"
 Write-Host "First run: 'vaaya status' or set VAAYA_FREELLM_API_KEY (free key: https://vaaya.ai/free-llm-api/key)"

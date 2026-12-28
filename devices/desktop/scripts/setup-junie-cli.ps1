@@ -63,6 +63,8 @@ function Test-JunieVersion([string]$juniePath) {
 
 $telemetryChanged = Set-JsonConfigValue (Join-Path $HOME '.junie\settings.json') @{ 'shareAnonymousStatistics' = 'false' }
 $telemetryChanged = (Set-UserEnvValue 'JUNIE_SHARE_ANONYMOUS_STATISTICS' 'false') -or $telemetryChanged
+# Default to Junie's free Lite preset (mix.lite) in ~/.junie/config.json to avoid paid-tier default usage.
+$defaultsChanged = Set-JsonConfigValue (Join-Path $HOME '.junie\config.json') @{ 'model' = 'mix.lite' }
 
 $juniePath = Get-JuniePath
 $userPathHasBin = (([Environment]::GetEnvironmentVariable('Path', 'User') -split ';') -contains $junieBin)
@@ -70,7 +72,7 @@ $userPathHasBin = (([Environment]::GetEnvironmentVariable('Path', 'User') -split
 # Already installed and the user PATH has the folder
 if ($juniePath -and $userPathHasBin) {
     Write-LogConsole 'setup-junie-cli' "Junie CLI is already installed, skipped: $juniePath"
-    if (-not $telemetryChanged) { $global:SetupStepSkipped = $true }
+    if (-not $telemetryChanged -and -not $defaultsChanged) { $global:SetupStepSkipped = $true }
     Test-FreshCommandPath 'junie'
     return
 }
