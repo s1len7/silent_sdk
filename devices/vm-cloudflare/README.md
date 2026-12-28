@@ -48,7 +48,7 @@
 #### supabase
 
 - [supabase](https://supabase.com/)
-- TODO: DB설명 추가하기
+| [E-R 다이어그램](projects/kakao-skill/README.md)
 
 ## 참고
 
