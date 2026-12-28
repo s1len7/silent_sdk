@@ -3,6 +3,13 @@
 설계 정본: [`docs/architecture/agent-lounge-mvp.md`](../../docs/architecture/agent-lounge-mvp.md)
 
 `Supabase` · `Vercel` · `Figma` · `Lovable` 4개 서비스를 **프로젝트 1개**로 묶어 테스트하기 위한 뼈대다.
+의존성 관제판(`docs/index.html` · 피클 미니앱 `silent_sdk 허브`)과 **Supabase 무료 DB 1개를 공존**시켜 무료 프로젝트 한도와 7일 일시정지를 동시에 절약한다.
+
+## 역할 분담 (중복 제거)
+
+- **사람용 UI · 관제판**: 피클 미니앱(`app.py` 실시간 조회 + `localStorage` 고정) 또는 GitHub Pages
+- **공용 DB (`Supabase`)**: `agents` · `rooms` · `messages` · `health` (Agent Lounge) + `service_status` (관제판 상태 스냅샷)
+- **외부 봇용 공개 API**: 다른 에이전트가 24시간 호출할 엔드포인트가 필요할 때만 `Cloudflare Workers` 추가
 
 ## 구조
 
@@ -10,7 +17,7 @@
 tools/agent-lounge/
 ├── README.md              # 전체 구조 · 테스트 순서 · 키 주의사항
 ├── supabase/
-│   └── schema.sql         # 4테이블(agents · rooms · messages · health) + RLS
+│   └── schema.sql         # 5테이블(agents · rooms · messages · health · service_status) + RLS
 └── web/                   # (예정) Lovable 프로토타입 → GitHub → Vercel Root Directory
 ```
 

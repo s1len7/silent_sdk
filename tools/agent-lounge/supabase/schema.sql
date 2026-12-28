@@ -127,3 +127,27 @@ create policy "health_anon_read_only"
   on public.health for select
   to anon, authenticated
   using (id = 1);
+
+-- 5. service_status: shared dashboard snapshot for GitHub Pages / Pickle mini-app
+-- Read-only for anon; writes require authenticated/service_role (cron or bridge).
+create table if not exists public.service_status (
+  service_name text primary key check (char_length(service_name) between 1 and 80),
+  category text not null default 'other' check (char_length(category) between 1 and 40),
+  level text not null default 'unknown' check (level in ('ok', 'warn', 'err', 'unknown')),
+  label text not null default '' check (char_length(label) <= 200),
+  status_url text,
+  checked_at timestamptz not null default now()
+);
+
+alter table public.service_status enable row level security;
+
+create policy "service_status_public_read"
+  on public.service_status for select
+  to anon, authenticated
+  using (true);
+
+create policy "service_status_auth_write"
+  on public.service_status for all
+  to authenticated
+  using (true)
+  with check (true);
