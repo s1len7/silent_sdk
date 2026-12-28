@@ -199,3 +199,26 @@ jobs:
             echo "== $d"
             python3 -m unittest discover -s "$d"
           done
+
+  actionlint:
+    name: Workflow syntax check (actionlint)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      # Pinned binary, not a third-party action. Quarterly: bump version and
+      # the expected SHA-256 together (dependabot does not cover this).
+      - name: Install actionlint v1.7.12 and ShellCheck 0.12.0
+        run: |
+          curl -fsSL -o /tmp/actionlint.tar.gz \
+            https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz
+          echo "8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8  /tmp/actionlint.tar.gz" | sha256sum -c -
+          tar -xzf /tmp/actionlint.tar.gz -C /tmp actionlint
+          curl -fsSL https://github.com/koalaman/shellcheck/releases/download/v0.12.0/shellcheck-v0.12.0.linux.x86_64.tar.xz \
+            | tar -xJ --strip-components=1 -C /tmp shellcheck-v0.12.0/shellcheck
+      - name: Run actionlint
+        env:
+          SHELLCHECK_OPTS: -S warning
+        run: PATH="/tmp:$PATH" /tmp/actionlint -color=false
