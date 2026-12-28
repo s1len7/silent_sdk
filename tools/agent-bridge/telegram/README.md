@@ -19,6 +19,12 @@
 
 로드 우선순위(키별): **① Bitwarden(`bw get item <변수명>`) → ② `.env` 파일 → ③ `os.environ`**.
 
+답장 핸들러는 같은 폴더의 `handler.sh`가 정본입니다. 수신 본문을 Reason Network 에이전트에게 넘기고 답장을 stdout으로 돌려줍니다. 대상은 인자로 지정합니다.
+
+```text
+TELEGRAM_HANDLER_CMD=/home/<user>/silent_sdk/tools/agent-bridge/telegram/handler.sh <user>/<agent>
+```
+
 ## 명령어
 
 | 명령 | 설명 |
