@@ -91,3 +91,11 @@ def run_org_reporting(task, members, deputy_lead, team_lead):
     team_lead.send_to_user(final_report)
     cleanup_temp_artifacts("tmp/reports/", keep_if_referenced=True)
 ```
+
+## 4. 아이폰 우선 표시 규칙
+
+- 채팅 보고는 **아이폰 1화면** 기준으로 작성한다(본문 = 요약, 상세 = PC 포인터).
+- 첫 줄에 결론(`PASS / FAIL / 미확인`)과 핵심 수치만 먼저 쓴다.
+- **3열 이상 와이드 표 금지** — 짧은 불릿(항목당 1~2줄) 또는 2열 표만 쓴다.
+- 긴 로그·코드·diff 붙여넣기 금지(핵심 **5줄 이내**만 발췌).
+- 전체 로그·큰 표·전체 diff는 **GitHub 링크 / 커밋 SHA / 파일 경로 / `mermaid.live` 링크** 1줄로 연결해 필요 시 데스크톱에서 보게 한다.
