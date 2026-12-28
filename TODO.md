@@ -11,14 +11,9 @@ silent_sdk 개선 작업 목록입니다.
 
 ## Active
 
-- [ ] `tools/control-chat-ui` Muse 사이드채팅방 목록 조회·전환(`list_rooms` / `select_room`) 추가 — 비포커스 `InvokePattern` 기준, 타 에이전트 위임 후보 (2026-12-26)
-- [ ] Cline 이슈 분석 및 디버깅 (응답 없음·사고 반복, 디버깅 끝나기 전에는 작업 맡기지 않음) (2026-12-27)
 - [ ] discord kilo 디버깅 - 보고내용 잘림현상 원인파악 및 디버깅
   - link: https://discord.com/channels/1585707946778689628/1585707947529474080/1587079483075072041
-- [ ] discord junie 디버깅 - 도구제공 안됨 개선방안 + 지시 잘림 디버깅 
-  - link: ("현재 세션에는 Discord 메시지 전송이나 멘션된 에이전트에 위임하는 도구가 없어 조사를 시작하지 못했습니다. 인용된 원 지시도 중간에 잘려 조사 조건과 보고 표를 확인할 수 없습니다.")[https://discord.com/channels/1585707946778689628/1585707947529474080/1587079483075072041]
 - [] discord aside 디버깅 - "[aside] offline (model=aside)"
-- [ ] Grok build 사용량 초과 인지기능 추가
 - [ ] GitHub Pages(`docs/index.html`)에 `StatiCrypt` AES-256 암호화 적용 (`PAGES_ENCRYPT` true/false 원복 스위치 + `PAGES_PASSWORD` Secret + `.github/workflows/pages.yml` + `Settings → Pages → GitHub Actions`) (2026-12-28)
 - [ ] GLaDOS 컨셉 적용 (2026-12-28 계획)
   - ① 무료 성능 확보: Piper 시험 파이프라인으로 페르소나 말투·길이 검증, 테마 `eye`
@@ -42,7 +37,6 @@ silent_sdk 개선 작업 목록입니다.
   - OpenUltron HUD·GLaSSIST처럼 음성 UI(듣는 중·생각 중·말하는 중)가 표현돼야 한다
   - 음성 입력이 기본이고, 텍스트 입력은 플랜 B로 지원한다
   - 페이지 UI는 폰, 태블릿, TV, PC를 지원해야한다
-- [ ] 서브디렉토리별 용량체크 오픈소스 탐색
 - [ ] supabase ER다이어그램 문서화
 - [ ] desktop vercel 테스트
 - [ ] desktop figma 테스트
@@ -87,3 +81,9 @@ silent_sdk 개선 작업 목록입니다.
 - [x] desktop supabase 테스트
 - [x] [kalil0321/reverse-api-engineer](https://github.com/kalil0321/reverse-api-engineer) 테스트하기 (2026-12-29 VM 격리 실측: 0.20.0 설치·dry-run 통과, 텔레메트리 없음, 자격증명은 모델에 가려지나 HAR·생성 클라이언트 .env에 평문 저장)
 - [x] reverse-api-engineer desktop 셋업 모듈 추가: 설정 템플릿·실행 스크립트만 `tools/reverse-api-engineer/`에 두고 데이터(`RAE_HOME`)는 저장소 밖 기본 위치 사용, `hide_credentials` 유지, 무료 OpenCode 경로 dry-run까지 desktop 실기 검증 (2026-12-29)
+- [x] `tools/control-chat-ui` Muse 사이드채팅방 목록 조회·전환(`list_rooms` / `select_room`) 추가 — 비포커스 `InvokePattern` 기준, 타 에이전트 위임 후보 (2026-12-26) (2026-12-29 완료)
+- [x] Cline 이슈 분석 및 디버깅 (응답 없음·사고 반복, 디버깅 끝나기 전에는 작업 맡기지 않음) (2026-12-27) (2026-12-29 완료)
+- [x] discord junie 디버깅 - 도구제공 안됨 개선방안 + 지시 잘림 디버깅 (2026-12-29 완료)
+  - link: ("현재 세션에는 Discord 메시지 전송이나 멘션된 에이전트에 위임하는 도구가 없어 조사를 시작하지 못했습니다. 인용된 원 지시도 중간에 잘려 조사 조건과 보고 표를 확인할 수 없습니다.")[https://discord.com/channels/1585707946778689628/1585707947529474080/1587079483075072041]
+- [x] Grok build 사용량 초과 인지기능 추가 (2026-12-29 완료)
+- [x] 서브디렉토리별 용량체크 오픈소스 탐색 (2026-12-29 완료)
