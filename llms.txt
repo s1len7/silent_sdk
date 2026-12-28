@@ -73,6 +73,7 @@
 - [/commit](.agents/commands/commit.md): 지정한 묶음을 커밋·푸시하고 CI까지 확인한다
 - [/delegate-prompt](.agents/commands/delegate-prompt.md): 자연어 지시문을 Objective / How / How to report 위임 프롬프트로 다듬는다
 - [/device-status](.agents/commands/device-status.md): 전 장비의 접속·부하·핵심 프로세스 상태를 한 표로 보여 준다
+- [/diff-html](.agents/commands/diff-html.md): 현재 변경을 폰용 색상 diff HTML로 만들어 첨부한다
 - [/fix-issue](.agents/commands/fix-issue.md): fix-issue
 - [/gh](.agents/commands/gh.md): gh CLI로 GitHub 이슈·PR을 조회·처리한다
 - [/git-sync](.agents/commands/git-sync.md): 로컬과 원격 main을 양방향으로 수렴시킨다 (따라잡기, 병합, 충돌 해결, 푸시, CI 확인까지 원샷)
@@ -136,6 +137,7 @@
 - [cron-watch](tools/cron-watch/README.md): cron-watch
 - [ddns](tools/ddns/README.md): ddns
 - [decrypt-log](tools/decrypt-log/README.md): decrypt-log
+- [diff-html](tools/diff-html/README.md): diff-html
 - [doctor](tools/doctor/README.md): silent_sdk doctor
 - [fluent-korean](tools/fluent-korean/README.md): fluent-korean
 - [gen-llms-txt](tools/gen-llms-txt/README.md): gen-llms-txt

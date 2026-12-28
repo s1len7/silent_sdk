@@ -300,6 +300,13 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
   - PATH 변경은 이미 열린 프로그램에 반영되지 않음. 새 터미널을 열고, VS Code 같은 터미널 부모 프로그램은 재시작
   - 업데이트: 이 단계를 다시 실행
 
+### diff2html
+
+- Setup: [generic-windows/scripts/setup-diff2html.ps1](../generic-windows/scripts/setup-diff2html.ps1) (npm `diff2html-cli` 최신 설치. 코드 수정 뒤 폰으로 파일별 색상 diff를 보는 HTML을 만드는 도구로, 사용법은 [tools/diff-html](../../tools/diff-html/README.md). 전체 Setup에서 Node.js 다음에 실행)
+  - 다시 실행 시: `diff2html --version`이 동작하면 건너뜀
+  - 텔레메트리: 없음. diff 텍스트를 읽어 로컬 HTML 파일만 만듦
+  - 업데이트: `npm i -g diff2html-cli@latest`
+
 ### Bitwarden CLI
 
 - Setup: [scripts/setup-bitwarden-cli.ps1](scripts/setup-bitwarden-cli.ps1) (공식 네이티브 실행 파일(Windows x64 zip)을 `~/.local/bin/bw.exe`에 설치하고, `.env`의 `VAULTWARDEN_URL`을 Vaultwarden 서버로 설정. Node.js는 필요 없음. 전체 Setup에서 Node.js 다음, OpenCode·에이전트 설치보다 먼저 실행)

@@ -165,6 +165,7 @@ $results += Invoke-Step 'optimization' { & "$g\setup-optimization.ps1" }
 $results += Invoke-Step 'docker'       { & "$s\setup-docker.ps1" }
 # Node.js right after Docker: the npm-based agents need Node.js 22+ (the Bitwarden CLI is a native executable and does not)
 $results += Invoke-Step 'nodejs'       { & "$g\setup-nodejs.ps1" }
+$results += Invoke-Step 'diff2html'    { & "$g\setup-diff2html.ps1" }
 # Vaultwarden and tailnet setup before AI agents and remote services
 $results += Invoke-Step 'bitwarden-cli' { & "$s\setup-bitwarden-cli.ps1" }
 $results += Invoke-Step 'bitwarden'     { & "$s\setup-bitwarden.ps1" }

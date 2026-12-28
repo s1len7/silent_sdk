@@ -126,6 +126,10 @@ complete (standard + VS Code 확장):
 - Setup: [scripts/setup-nodejs.ps1](scripts/setup-nodejs.ps1) (Windows 공통 스크립트, desktop·samsung-550xda도 사용. 관리자 세션이면 nodejs.org 공식 MSI로 시스템 전체 설치, 아니면 공식 win-x64 zip을 `%LOCALAPPDATA%\Programs\nodejs`에 설치하고 사용자 PATH에 등록. lite·standard·complete 프로필 단계는 아니고, npm이 필요한 장비가 직접 호출)
 - 다시 실행 시: Node.js 22 이상과 npm·npx가 동작하면 건너뜀. PATH만 빠졌으면 PATH만 복구
 
+### diff2html
+- Setup: [scripts/setup-diff2html.ps1](scripts/setup-diff2html.ps1) (Windows 공통 스크립트, desktop도 사용. npm `diff2html-cli` 최신 설치, 앞선 nodejs 단계 필요. `git diff`를 폰에서 보는 색상 HTML로 만드는 도구로, 사용법은 [tools/diff-html](../../tools/diff-html/README.md). 텔레메트리·광고·계정 없음. 프로필 단계는 아니고 쓰는 장비가 직접 호출)
+- 다시 실행 시: `diff2html --version`이 동작하면 건너뜀
+
 ### kilo-cli
 - Setup: [scripts/setup-kilo-cli.ps1](scripts/setup-kilo-cli.ps1) (Windows 공통 스크립트, desktop·samsung-550xda도 사용. npm `@kilocode/cli` 최신 설치, 앞선 nodejs 단계 필요. 로그인 없이 익명 무료 모델 사용 가능, `~/.config/kilo/kilo.jsonc`에 텔레메트리 끄기를 넣음. 프로필 단계는 아니고 쓰는 장비가 직접 호출)
 - 다시 실행 시: Kilo가 설치돼 있고 텔레메트리가 꺼져 있으면 건너뜀
