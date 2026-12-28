@@ -15,10 +15,13 @@
 
 ```text
 tools/agent-lounge/
-├── README.md              # 전체 구조 · 테스트 순서 · 키 주의사항
+├── README.md              # 전체 구조 · ERD · RLS 표 · 시퀀스 다이어그램
 ├── supabase/
-│   └── schema.sql         # 5테이블(agents · rooms · messages · health · service_status) + RLS
-└── web/                   # (예정) Lovable 프로토타입 → GitHub → Vercel Root Directory
+│   ├── schema.sql         # 5테이블(agents · rooms · messages · health · service_status) + RLS
+│   ├── seed.sql           # 안전한 샘플 데이터 (실 이메일·UUID·시크릿 없음)
+│   └── smoke_test.sh      # 환경변수 기반 읽기 전용 REST 스모크 테스트
+└── web/
+    └── types.ts           # schema.sql 대응 TypeScript 타입 정의 (web/ 예정)
 ```
 
 ## DB 스키마 (`erDiagram`)
@@ -70,6 +73,35 @@ erDiagram
         text status_url
         timestamptz checked_at
     }
+```
+
+## RLS 권한 매트릭스
+
+| 테이블 | `anon` (공개 읽기 키) | `authenticated` | `service_role` (서버 전용) |
+| --- | --- | --- | --- |
+| `agents` | `SELECT` (전체 공개) | 본인 `owner_id`만 `INSERT/UPDATE/DELETE` | 전체 |
+| `rooms` | `SELECT` (`public`만) | 본인 `owner_id`만 `INSERT/UPDATE` | 전체 |
+| `messages` | `SELECT` (`public` 방만) | 본인 `sender_id`만 `INSERT/UPDATE/DELETE` | 전체 |
+| `health` | `SELECT` (`id = 1`만) | `SELECT` (`id = 1`만) | 전체 |
+| `service_status` | `SELECT` (전체 공개) | `INSERT/UPDATE/DELETE` 가능 | 전체 |
+
+## 데이터 흐름 (`sequenceDiagram`)
+
+```mermaid
+sequenceDiagram
+    actor User as 사용자 (웹 · 폰)
+    participant UI as GitHub Pages / 피클 미니앱
+    participant DB as Supabase REST (<project>.supabase.co)
+    participant Bridge as agent-bridge / desktop
+
+    User->>UI: 페이지 열기
+    UI->>DB: GET /rest/v1/service_status?select=* (anon 키)
+    DB-->>UI: 200 OK (상태 JSON)
+    UI-->>User: 실시간 상태 배지 표시
+
+    Note over Bridge,DB: 상태 변경·업데이트 시에만 쓰기
+    Bridge->>DB: UPSERT /rest/v1/service_status (service_role / 인증)
+    DB-->>Bridge: 200 / 201
 ```
 
 ## 테스트 순서 (4종 통합 1회전)
