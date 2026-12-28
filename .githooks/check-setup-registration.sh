@@ -20,4 +20,22 @@ for f in $(git diff --cached --name-only --diff-filter=A -- 'devices/*/scripts/s
         fail=1
     fi
 done
+
+# 같은 접두사 단계가 떨어져 있으면 경고만 한다 (차단 아님)
+for entry in devices/*/setup.ps1 devices/*/setup.sh; do
+    [ -f "$entry" ] || continue
+    awk -v entry="$entry" '
+        /Invoke-Step|setup-[a-z0-9-]+\.(ps1|sh)/ {
+            line=$0
+            if (match(line, /setup-[a-z0-9-]+/)) {
+                name=substr(line, RSTART+6, RLENGTH-6)
+                split(name, parts, "-"); prefix=parts[1]
+                if (prefix in seen && last != prefix && !(prefix in warned)) {
+                    printf "warn: %s setup steps for %s are separated\n", entry, prefix
+                    warned[prefix]=1
+                }
+                seen[prefix]=1; last=prefix
+            }
+        }' "$entry"
+done
 exit $fail

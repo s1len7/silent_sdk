@@ -438,34 +438,6 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
 - 업데이트: `npm i -g freebuff@latest`
 
 
-### Hermes Agent
-
-- Setup: [scripts/setup-hermes-agent.ps1](scripts/setup-hermes-agent.ps1) ([Hermes Agent](https://hermesagent.com)를 공식 설치 스크립트로 `%LOCALAPPDATA%\hermes`에 설치하고 `hermes` 명령을 사용자 PATH에 추가. 설정 마법사와 로그인 백그라운드 서비스는 건너뜀)
-  - 다시 실행 시: `hermes` 명령과 사용자 PATH가 있으면 건너뜀. PATH만 빠졌으면 그 부분만 고침
-- 텔레메트리: 공유 지표는 opt-in이라 첫 실행 때 "Share with Nous"를 물음. `telemetry.shared_metrics.enabled/send = false`와 `offer_version = 2`를 미리 넣어 묻지 않고 수집·전송도 끔 (`offer_version`이 없으면 옛 답으로 보고 한 번 더 물음)
-- 기본 모델은 Nous Portal 무료 모델로 보장하고 계정은 설정하지 않음. Junie·Kilo·Freebuff를 Hermes 모델로 쓰는 `custom:agent-bridge` provider는 아래 Hermes agent-bridge 연결 단계가 등록함 (의존성: Python + Hermes Agent + Junie CLI + Kilo CLI + Freebuff CLI + agent-bridge middleware)
-- 업데이트: `hermes update`
-
-### Hermes Desktop
-
-- Setup: [scripts/setup-hermes-desktop.ps1](scripts/setup-hermes-desktop.ps1) (공식 Hermes Desktop MSIX 번들 1.1.1(패키지 버전 2026.8587.2368.0, `NousResearch.HermesBundled`)을 SHA-256 확인 후 설치. 앱에 포함된 `hermes` 명령과 CLI가 같은 `%LOCALAPPDATA%\hermes`를 공유. Windows 11 22H2(빌드 22621) 이상, x64/ARM64 필요. 다운로드 약 3.3GB, x64 설치 약 1.8GB, 시스템 드라이브 여유 8GB 이상 필요)
-  - 다시 실행 시: 설치됨 + 버전이 목표 이상 + 앱 실행 파일과 포함된 `hermes --version`이 정상이면 건너뜀. 목표보다 새 버전이면 앱 자체 업데이트가 적용된 것으로 보고 건너뜀. 구버전이면 같은 번들로 갱신
-  - Windows 11 22H2 미만이면 MSIX 앱을 공식 배포하지 않아 건너뜀. CLI는 `setup-hermes-agent.ps1`이 설치하며, 데스크톱 앱이 필요하면 공식 문서의 `install.ps1` 또는 WSL2 안내를 따름
-- 중복 방지: Microsoft Store판 등 다른 Nous Research 패키지가 이미 있으면 패키지 식별자가 달라 중복 설치하지 않고 건너뜀. 해당 설치를 쓰거나 제거한 뒤 다시 실행
-  - MSIX는 사용자별 설치이므로 전체 Setup을 앱을 사용할 같은 계정으로 실행
-- 텔레메트리: 설치 프로그램은 로컬 텔레메트리 끄기 스위치를 노출하지 않음. 앱 안의 개인정보·분석 설정은 사용자가 조정. 이 모듈은 서명된 패키지를 설치만 하고 텔레메트리를 켜거나 끄지 않음
-- 계정·모델: 설정하지 않음. 첫 실행에서 로그인/모델 설정
-- 업데이트: 앱 내 업데이트(자동) 또는 `hermes update`(CLI). 이 모듈은 초기 버전을 1.1.1로 고정
-
-### Hermes Mobile
-
-- Setup: [scripts/setup-hermes-mobile.ps1](scripts/setup-hermes-mobile.ps1) (아이폰·안드로이드 Hermes 앱이 desktop 게이트웨이에 내부망으로 붙게 웹 화면을 내부 IP에 묶고 `<컴퓨터이름>.local` hostname을 허용, 방화벽은 같은 내부망만 허용, 게이트웨이 로그인 자동 시작과 모바일 연결 플러그인 설치. 비밀번호가 없을 때만 터미널에서 입력받아 설정)
-  - 다시 실행 시: 설정값·비밀번호·방화벽 규칙·플러그인·자동 시작이 갖춰지고 게이트웨이가 대화형 세션에서 hostname과 IP 양쪽 로그인 화면에 응답하면 건너뜀. 일부만 돼 있으면 빠진 부분만 고침
-- 앱에서는 Connect to a Self-Hosted Server를 골라 `http://<컴퓨터이름>.local:9120` 입력. 내부망 HTTP라 집 밖에서는 닿지 않음
-- SSH 같은 세션 0에서 실행하면 건너뜀. desktop 화면 세션에서 실행할 것
-- 이름이 Hermes로 시작하고 TCP 9120을 모든 주소에 연 방화벽 규칙은 지움. 같은 내부망만 허용하는 규칙만 남김
-
-
 ### Junie CLI
 
 - Setup: [scripts/setup-junie-cli.ps1](scripts/setup-junie-cli.ps1) ([Junie CLI](https://junie.jetbrains.com/)를 공식 설치 스크립트로 `%USERPROFILE%\.local\bin`에 설치하고 사용자 PATH에 추가)
@@ -473,15 +445,6 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
 - 텔레메트리: 익명 통계 공유를 `~/.junie/settings.json`의 `shareAnonymousStatistics = "false"`와 사용자 환경 변수 `JUNIE_SHARE_ANONYMOUS_STATISTICS=false`로 끔. 비영리 라이선스의 상세 데이터 수집은 별도 JetBrains 계정·IDE 설정(Settings > Data Sharing)이라 CLI로 끌 수 없음
 - 계정은 설정하지 않음. 첫 실행 때 JetBrains 계정 또는 Junie API 키로 로그인하고, 프로젝트 폴더에서 `junie` 실행. 무료 Lite도 로그인 필요
 - 업데이트: `junie update`
-
-### Hermes agent-bridge 연결
-
-- Setup: [scripts/setup-hermes-agent-bridge.ps1](scripts/setup-hermes-agent-bridge.ps1) (Hermes에서 Junie·Kilo·Freebuff를 `/model custom:agent-bridge:junie`·`custom:agent-bridge:kilo`·`custom:agent-bridge:freebuff`로 쓰게 연결. `tools/agent-bridge/config.json`의 localhost 포트·토큰·세 모델 활성화, `Open Agent Relay` 로그온 작업, Hermes `config.yaml`의 `providers.agent-bridge`와 `.env`의 `AGENT_BRIDGE_API_KEY`를 보장하고, 옛 이름 `custom:agent-relay` 등록과 옛 `.env` 키는 지움. 토큰 값은 출력하지 않고, 고치는 설정 파일은 백업함. 저장소 안 파일 백업은 토큰이 커밋되지 않게 `%LOCALAPPDATA%\silent-sdk\backups`에 둠. `providers.agent-bridge`와 `model_overrides.custom:agent-bridge` 블록은 표준 형태로 덮어씀)
-  - 다시 실행 시: 위 값이 모두 맞고 middleware `/v1/models`에 `junie`·`kilo`·`freebuff`가 보이면 건너뜀. 빠진 부분만 복구하고, bridge 설정을 고치면 middleware를 재시작해 다시 확인함. `Open Agent Relay` 작업을 일부러 꺼 뒀으면 되살리지 않음
-- 의존성: Python·Freebuff CLI·Kilo CLI·Hermes Agent·Junie CLI 단계 뒤에 실행함. 세 CLI 명령이 없으면 실패로 알리고, 로그인은 확인하지 않음. Freebuff 모델은 별도 Freebuff Bridge(`127.0.0.1:7799`, [tools/agent-bridge/setup-freebuff-bridge.ps1](../../tools/agent-bridge/setup-freebuff-bridge.ps1))도 떠 있어야 답함. 이 브리지 설치는 desktop 전체 셋업에 포함되지 않고, 작업이 이미 등록돼 켜져 있으면 이 단계가 멈춘 브리지를 다시 시작해 health를 확인함. 작업을 일부러 꺼 뒀으면 되살리지 않음
-- 텔레메트리: 이 단계가 추가하는 수집은 없음. middleware는 `127.0.0.1`에만 바인딩하고 `usage.log`에 대화 본문과 토큰을 기록하지 않음
-- 적용: provider를 고친 뒤에는 Hermes 게이트웨이·Desktop 앱을 재시작해야 새 이름이 보이고, 기존 방에서는 `/model custom:agent-bridge:junie` 등으로 모델을 다시 골라야 함
-- 구조와 어댑터 설명: [tools/agent-bridge/README.md](../../tools/agent-bridge/README.md)
 
 
 ### Kiro CLI
@@ -603,6 +566,45 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
   - 다시 실행 시: `Pickle.Desktop` 패키지가 있으면 건너뜀
 - 텔레메트리·데이터: 로컬에서 끌 설정은 확인하지 못해 이 단계에서 바꾸지 않음. 계정·데이터 설정은 앱 안에서 함
 - 첫 실행 때 시작 메뉴에서 Pickle을 열어 로그인함
+
+### Hermes Agent
+
+- Setup: [scripts/setup-hermes-agent.ps1](scripts/setup-hermes-agent.ps1) ([Hermes Agent](https://hermesagent.com)를 공식 설치 스크립트로 `%LOCALAPPDATA%\hermes`에 설치하고 `hermes` 명령을 사용자 PATH에 추가. 설정 마법사와 로그인 백그라운드 서비스는 건너뜀)
+  - 다시 실행 시: `hermes` 명령과 사용자 PATH가 있으면 건너뜀. PATH만 빠졌으면 그 부분만 고침
+- 텔레메트리: 공유 지표는 opt-in이라 첫 실행 때 "Share with Nous"를 물음. `telemetry.shared_metrics.enabled/send = false`와 `offer_version = 2`를 미리 넣어 묻지 않고 수집·전송도 끔 (`offer_version`이 없으면 옛 답으로 보고 한 번 더 물음)
+- 기본 모델은 Nous Portal 무료 모델로 보장하고 계정은 설정하지 않음. Junie·Kilo·Freebuff를 Hermes 모델로 쓰는 `custom:agent-bridge` provider는 아래 Hermes agent-bridge 연결 단계가 등록함 (의존성: Python + Hermes Agent + Junie CLI + Kilo CLI + Freebuff CLI + agent-bridge middleware)
+- 업데이트: `hermes update`
+
+### Hermes Desktop
+
+- Setup: [scripts/setup-hermes-desktop.ps1](scripts/setup-hermes-desktop.ps1) (공식 Hermes Desktop MSIX 번들 1.1.1(패키지 버전 2026.8587.2368.0, `NousResearch.HermesBundled`)을 SHA-256 확인 후 설치. 앱에 포함된 `hermes` 명령과 CLI가 같은 `%LOCALAPPDATA%\hermes`를 공유. Windows 11 22H2(빌드 22621) 이상, x64/ARM64 필요. 다운로드 약 3.3GB, x64 설치 약 1.8GB, 시스템 드라이브 여유 8GB 이상 필요)
+  - 다시 실행 시: 설치됨 + 버전이 목표 이상 + 앱 실행 파일과 포함된 `hermes --version`이 정상이면 건너뜀. 목표보다 새 버전이면 앱 자체 업데이트가 적용된 것으로 보고 건너뜀. 구버전이면 같은 번들로 갱신
+  - Windows 11 22H2 미만이면 MSIX 앱을 공식 배포하지 않아 건너뜀. CLI는 `setup-hermes-agent.ps1`이 설치하며, 데스크톱 앱이 필요하면 공식 문서의 `install.ps1` 또는 WSL2 안내를 따름
+- 중복 방지: Microsoft Store판 등 다른 Nous Research 패키지가 이미 있으면 패키지 식별자가 달라 중복 설치하지 않고 건너뜀. 해당 설치를 쓰거나 제거한 뒤 다시 실행
+  - MSIX는 사용자별 설치이므로 전체 Setup을 앱을 사용할 같은 계정으로 실행
+- 텔레메트리: 설치 프로그램은 로컬 텔레메트리 끄기 스위치를 노출하지 않음. 앱 안의 개인정보·분석 설정은 사용자가 조정. 이 모듈은 서명된 패키지를 설치만 하고 텔레메트리를 켜거나 끄지 않음
+- 계정·모델: 설정하지 않음. 첫 실행에서 로그인/모델 설정
+- 업데이트: 앱 내 업데이트(자동) 또는 `hermes update`(CLI). 이 모듈은 초기 버전을 1.1.1로 고정
+
+### Hermes Mobile
+
+- Setup: [scripts/setup-hermes-mobile.ps1](scripts/setup-hermes-mobile.ps1) (아이폰·안드로이드 Hermes 앱이 desktop 게이트웨이에 내부망으로 붙게 웹 화면을 내부 IP에 묶고 `<컴퓨터이름>.local` hostname을 허용, 방화벽은 같은 내부망만 허용, 게이트웨이 로그인 자동 시작과 모바일 연결 플러그인 설치. 비밀번호가 없을 때만 터미널에서 입력받아 설정)
+  - 다시 실행 시: 설정값·비밀번호·방화벽 규칙·플러그인·자동 시작이 갖춰지고 게이트웨이가 대화형 세션에서 hostname과 IP 양쪽 로그인 화면에 응답하면 건너뜀. 일부만 돼 있으면 빠진 부분만 고침
+- 앱에서는 Connect to a Self-Hosted Server를 골라 `http://<컴퓨터이름>.local:9120` 입력. 내부망 HTTP라 집 밖에서는 닿지 않음
+- SSH 같은 세션 0에서 실행하면 건너뜀. desktop 화면 세션에서 실행할 것
+- 이름이 Hermes로 시작하고 TCP 9120을 모든 주소에 연 방화벽 규칙은 지움. 같은 내부망만 허용하는 규칙만 남김
+
+
+
+### Hermes agent-bridge 연결
+
+- Setup: [scripts/setup-hermes-agent-bridge.ps1](scripts/setup-hermes-agent-bridge.ps1) (Hermes에서 Junie·Kilo·Freebuff를 `/model custom:agent-bridge:junie`·`custom:agent-bridge:kilo`·`custom:agent-bridge:freebuff`로 쓰게 연결. `tools/agent-bridge/config.json`의 localhost 포트·토큰·세 모델 활성화, `Open Agent Relay` 로그온 작업, Hermes `config.yaml`의 `providers.agent-bridge`와 `.env`의 `AGENT_BRIDGE_API_KEY`를 보장하고, 옛 이름 `custom:agent-relay` 등록과 옛 `.env` 키는 지움. 토큰 값은 출력하지 않고, 고치는 설정 파일은 백업함. 저장소 안 파일 백업은 토큰이 커밋되지 않게 `%LOCALAPPDATA%\silent-sdk\backups`에 둠. `providers.agent-bridge`와 `model_overrides.custom:agent-bridge` 블록은 표준 형태로 덮어씀)
+  - 다시 실행 시: 위 값이 모두 맞고 middleware `/v1/models`에 `junie`·`kilo`·`freebuff`가 보이면 건너뜀. 빠진 부분만 복구하고, bridge 설정을 고치면 middleware를 재시작해 다시 확인함. `Open Agent Relay` 작업을 일부러 꺼 뒀으면 되살리지 않음
+- 의존성: Python·Freebuff CLI·Kilo CLI·Hermes Agent·Junie CLI 단계 뒤에 실행함. 세 CLI 명령이 없으면 실패로 알리고, 로그인은 확인하지 않음. Freebuff 모델은 별도 Freebuff Bridge(`127.0.0.1:7799`, [tools/agent-bridge/setup-freebuff-bridge.ps1](../../tools/agent-bridge/setup-freebuff-bridge.ps1))도 떠 있어야 답함. 이 브리지 설치는 desktop 전체 셋업에 포함되지 않고, 작업이 이미 등록돼 켜져 있으면 이 단계가 멈춘 브리지를 다시 시작해 health를 확인함. 작업을 일부러 꺼 뒀으면 되살리지 않음
+- 텔레메트리: 이 단계가 추가하는 수집은 없음. middleware는 `127.0.0.1`에만 바인딩하고 `usage.log`에 대화 본문과 토큰을 기록하지 않음
+- 적용: provider를 고친 뒤에는 Hermes 게이트웨이·Desktop 앱을 재시작해야 새 이름이 보이고, 기존 방에서는 `/model custom:agent-bridge:junie` 등으로 모델을 다시 골라야 함
+- 구조와 어댑터 설명: [tools/agent-bridge/README.md](../../tools/agent-bridge/README.md)
+
 
 ### AI 에이전트 공통 규칙 연결
 

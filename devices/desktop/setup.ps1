@@ -182,12 +182,7 @@ $results += Invoke-Step 'copilot-cli'  { & "$g\setup-copilot-cli.ps1" }
 $results += Invoke-Step 'cline-cli'    { & "$s\setup-cline-cli.ps1" }
 $results += Invoke-Step 'antigravity-cli' { & "$s\setup-antigravity-cli.ps1" }
 $results += Invoke-Step 'freebuff-cli' { & "$s\setup-freebuff-cli.ps1" }
-$results += Invoke-Step 'hermes-agent' { & "$s\setup-hermes-agent.ps1" }
-$results += Invoke-Step 'hermes-desktop' { & "$s\setup-hermes-desktop.ps1" }
-$results += Invoke-Step 'hermes-mobile' { & "$s\setup-hermes-mobile.ps1" }
 $results += Invoke-Step 'junie-cli'    { & "$s\setup-junie-cli.ps1" }
-# Hermes provider after Hermes, Junie and Freebuff exist: registers custom:agent-bridge
-$results += Invoke-Step 'hermes-agent-bridge' { & "$s\setup-hermes-agent-bridge.ps1" }
 $results += Invoke-Step 'kiro-cli'     { & "$s\setup-kiro-cli.ps1" }
 $results += Invoke-Step 'devin-cli'    { & "$s\setup-devin-cli.ps1" }
 $results += Invoke-Step 'grok-build-cli' { & "$s\setup-grok-build-cli.ps1" }
@@ -201,6 +196,11 @@ $results += Invoke-Step 'claude'       { & "$s\setup-claude.ps1" }
 $results += Invoke-Step 'muse'         { & "$s\setup-muse.ps1" }
 $results += Invoke-Step 'muse-cli'     { & "$s\setup-muse-cli.ps1" }
 $results += Invoke-Step 'pickle'       { & "$s\setup-pickle.ps1" }
+$results += Invoke-Step 'hermes-agent' { & "$s\setup-hermes-agent.ps1" }
+$results += Invoke-Step 'hermes-desktop' { & "$s\setup-hermes-desktop.ps1" }
+$results += Invoke-Step 'hermes-mobile' { & "$s\setup-hermes-mobile.ps1" }
+# Hermes provider after Hermes, Junie and Freebuff exist: registers custom:agent-bridge
+$results += Invoke-Step 'hermes-agent-bridge' { & "$s\setup-hermes-agent-bridge.ps1" }
 # Add-ons after every agent exists, so registration does not miss an agent
 $results += Invoke-Step 'humanizer'    { & "$s\setup-humanizer.ps1" }
 $results += Invoke-Step 'korean-humanizer' { & "$s\setup-korean-humanizer.ps1" }
