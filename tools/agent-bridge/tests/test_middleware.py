@@ -1606,3 +1606,169 @@ class QuotaPatternTests(unittest.TestCase):
         for case in cases:
             self.assertTrue(middleware._is_quota_error(case), case)
         self.assertFalse(middleware._is_quota_error("connection refused"))
+
+
+class OpenAIHttpPassthroughTests(unittest.TestCase):
+    def test_complete_and_stream_passthrough_tools_and_images(self):
+        captured = []
+        sample_tool_calls = [
+            {
+                "id": "call_1",
+                "type": "function",
+                "function": {"name": "get_weather", "arguments": '{"city":"Seoul"}'},
+            }
+        ]
+        sample_tools = [
+            {
+                "type": "function",
+                "function": {"name": "get_weather", "parameters": {"type": "object"}},
+            }
+        ]
+
+        def fake_urlopen(req, timeout=0):
+            body = json.loads(req.data.decode("utf-8"))
+            captured.append(body)
+            if body.get("stream"):
+                return FakeBridgeResponse(
+                    f'data: {json.dumps({"choices": [{"delta": {"tool_calls": sample_tool_calls}, "finish_reason": None}]})}\n\n'
+                    f'data: {json.dumps({"choices": [{"delta": {}, "finish_reason": "tool_calls"}]})}\n\n'
+                    "data: [DONE]\n\n"
+                )
+            return FakeBridgeResponse(
+                json.dumps(
+                    {
+                        "choices": [
+                            {
+                                "message": {
+                                    "role": "assistant",
+                                    "content": None,
+                                    "tool_calls": sample_tool_calls,
+                                },
+                                "finish_reason": "tool_calls",
+                            }
+                        ]
+                    }
+                )
+            )
+
+        adapter = middleware.OpenAIHttpAdapter()
+        route = ModelRoute(
+            "openai_http",
+            ".",
+            enabled=True,
+            model="llama3.2-vision",
+            bridge_url="http://127.0.0.1:11434",
+        )
+        messages = [
+            {
+                "role": "user",
+                "content": [
+                    {"type": "text", "text": "이 사진 날씨 알려줘"},
+                    {"type": "image_url", "image_url": {"url": "data:image/png;base64,AAAA"}},
+                ],
+            }
+        ]
+        req = ChatRequest(
+            "ollama",
+            messages,
+            route,
+            options={"tools": sample_tools, "tool_choice": "auto"},
+        )
+        orig_urlopen = middleware.urllib.request.urlopen
+        middleware.urllib.request.urlopen = fake_urlopen
+        try:
+            res = adapter.complete(req, 10)
+            stream_items = list(adapter.stream(req, 10))
+        finally:
+            middleware.urllib.request.urlopen = orig_urlopen
+
+        self.assertEqual(captured[0]["tools"], sample_tools)
+        self.assertEqual(captured[0]["tool_choice"], "auto")
+        self.assertEqual(captured[0]["messages"], messages)
+        self.assertEqual(
+            res,
+            {
+                "role": "assistant",
+                "content": None,
+                "tool_calls": sample_tool_calls,
+                "finish_reason": "tool_calls",
+            },
+        )
+        self.assertEqual(
+            stream_items,
+            [{"tool_calls": sample_tool_calls}, {"finish_reason": "tool_calls"}],
+        )
+
+    def test_http_endpoint_accepts_multimodal_and_assistant_tool_calls(self):
+        seen_requests = []
+        sample_tool_calls = [
+            {
+                "id": "call_2",
+                "type": "function",
+                "function": {"name": "ping", "arguments": "{}"},
+            }
+        ]
+
+        class ToolEchoAdapter:
+            def complete(self, request, timeout_seconds):
+                seen_requests.append(request)
+                return {
+                    "role": "assistant",
+                    "content": None,
+                    "tool_calls": sample_tool_calls,
+                    "finish_reason": "tool_calls",
+                }
+
+        settings = AppConfig(
+            host="127.0.0.1",
+            port=0,
+            token="test-token",
+            models={"ollama": ModelRoute("tool_echo", ".", enabled=True)},
+            max_concurrent=1,
+            request_timeout_seconds=5,
+        )
+        server = create_server(settings, {"tool_echo": ToolEchoAdapter()})
+        thread = threading.Thread(target=server.serve_forever)
+        thread.start()
+        try:
+            conn = HTTPConnection("127.0.0.1", server.server_port)
+            conn.request(
+                "POST",
+                "/v1/chat/completions",
+                body=json.dumps(
+                    {
+                        "model": "ollama",
+                        "tools": [{"type": "function", "function": {"name": "ping"}}],
+                        "tool_choice": "auto",
+                        "messages": [
+                            {
+                                "role": "user",
+                                "content": [
+                                    {"type": "text", "text": "check"},
+                                    {"type": "image_url", "image_url": {"url": "data:image/png;base64,AA=="}},
+                                ],
+                            },
+                            {"role": "assistant", "content": None, "tool_calls": sample_tool_calls},
+                            {"role": "tool", "tool_call_id": "call_2", "content": "pong"},
+                        ],
+                    }
+                ),
+                headers={
+                    "Authorization": "Bearer test-token",
+                    "Content-Type": "application/json",
+                },
+            )
+            resp = conn.getresponse()
+            data = json.loads(resp.read().decode("utf-8"))
+            conn.close()
+        finally:
+            server.shutdown()
+            server.server_close()
+            thread.join()
+
+        self.assertEqual(resp.status, 200)
+        self.assertEqual(data["choices"][0]["finish_reason"], "tool_calls")
+        self.assertEqual(data["choices"][0]["message"]["tool_calls"], sample_tool_calls)
+        self.assertEqual(seen_requests[0].options["tool_choice"], "auto")
+        self.assertEqual(len(seen_requests[0].options["tools"]), 1)
+

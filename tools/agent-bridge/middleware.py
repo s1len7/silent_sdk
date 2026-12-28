@@ -135,6 +135,7 @@ class ChatRequest:
     model: str
     messages: list
     route: ModelRoute
+    options: dict = dataclasses.field(default_factory=dict)
 
 
 class RequestFailure(Exception):
@@ -576,10 +577,21 @@ class SessionStore:
 
 
 def _latest_user_text(messages):
-    return next(
-        (m["content"] for m in reversed(messages) if m["role"] == "user"),
-        messages[-1]["content"] if messages else "",
-    )
+    for m in reversed(messages):
+        if m["role"] == "user":
+            content = m.get("content")
+            if isinstance(content, str):
+                return content
+            if isinstance(content, list):
+                return "\n".join(
+                    str(part.get("text", ""))
+                    for part in content
+                    if isinstance(part, dict) and part.get("type") == "text"
+                )
+    if messages:
+        content = messages[-1].get("content")
+        return content if isinstance(content, str) else ""
+    return ""
 
 
 def _find_session_id(events):
@@ -1508,6 +1520,10 @@ class OpenAIHttpAdapter:
             "messages": request.messages,
             "stream": stream,
         }
+        if request.options:
+            for key, value in request.options.items():
+                if key not in payload:
+                    payload[key] = value
         headers = {"Content-Type": "application/json"}
         api_key = self._resolve_api_key(request.route.bridge_api_key)
         if api_key:
@@ -1535,7 +1551,17 @@ class OpenAIHttpAdapter:
         choices = data.get("choices") or []
         if not choices or not isinstance(choices[0], dict):
             raise RuntimeError("Upstream returned no choices.")
-        content = (choices[0].get("message") or {}).get("content") or ""
+        choice = choices[0]
+        message = choice.get("message") or {}
+        tool_calls = message.get("tool_calls")
+        if isinstance(tool_calls, list) and tool_calls:
+            return {
+                "role": "assistant",
+                "content": message.get("content"),
+                "tool_calls": tool_calls,
+                "finish_reason": choice.get("finish_reason") or "tool_calls",
+            }
+        content = message.get("content") or ""
         if not isinstance(content, str) or not content:
             raise RuntimeError("Upstream returned no text content.")
         return content
@@ -1561,11 +1587,19 @@ class OpenAIHttpAdapter:
                 choices = chunk.get("choices") or []
                 if not choices or not isinstance(choices[0], dict):
                     continue
-                delta = choices[0].get("delta") or {}
+                choice = choices[0]
+                delta = choice.get("delta") or {}
                 content = delta.get("content")
                 if isinstance(content, str) and content:
                     emitted = True
                     yield content
+                tool_calls = delta.get("tool_calls")
+                if isinstance(tool_calls, list) and tool_calls:
+                    emitted = True
+                    yield {"tool_calls": tool_calls}
+                finish_reason = choice.get("finish_reason")
+                if isinstance(finish_reason, str) and finish_reason and finish_reason != "stop":
+                    yield {"finish_reason": finish_reason}
         if not emitted:
             raise RuntimeError("Upstream returned no text deltas.")
 
@@ -2002,17 +2036,43 @@ def create_server(config, adapters, usage_logger=None, approval_store=None, run_
             if not isinstance(messages, list) or not messages:
                 raise RequestFailure(400, "invalid_request", "A non-empty messages array is required.")
             for message in messages:
+                role = message.get("role") if isinstance(message, dict) else None
+                content = message.get("content") if isinstance(message, dict) else None
+                valid_content = isinstance(content, str)
+                if not valid_content and isinstance(content, list) and content:
+                    valid_content = all(
+                        isinstance(part, dict)
+                        and part.get("type") in {"text", "image_url"}
+                        for part in content
+                    )
+                if (
+                    not valid_content
+                    and content is None
+                    and role == "assistant"
+                    and isinstance(message.get("tool_calls"), list)
+                ):
+                    valid_content = True
                 if (
                     not isinstance(message, dict)
-                    or not isinstance(message.get("role"), str)
-                    or message.get("role") not in ALLOWED_MESSAGE_ROLES
-                    or not isinstance(message.get("content"), str)
+                    or not isinstance(role, str)
+                    or role not in ALLOWED_MESSAGE_ROLES
+                    or not valid_content
                 ):
-                    raise RequestFailure(400, "invalid_request", "Messages need a supported role and text content.")
+                    raise RequestFailure(
+                        400,
+                        "invalid_request",
+                        "Messages need a supported role and text/multimodal content (or assistant tool_calls).",
+                    )
             stream = body.get("stream", False)
             if not isinstance(stream, bool):
                 raise RequestFailure(400, "invalid_request", "The stream field must be a boolean.")
-            return model, messages, stream
+            options = {}
+            if tools:
+                options["tools"] = tools
+            for opt_key in ("tool_choice", "parallel_tool_calls", "temperature", "max_tokens", "max_completion_tokens"):
+                if body.get(opt_key) is not None:
+                    options[opt_key] = body[opt_key]
+            return model, messages, stream, options
 
         def do_POST(self):
             started = time.monotonic()
@@ -2094,7 +2154,7 @@ def create_server(config, adapters, usage_logger=None, approval_store=None, run_
                 )
                 return
             try:
-                model, messages, stream = self._read_chat_request()
+                model, messages, stream, options = self._read_chat_request()
                 route = config.models.get(model)
                 if route is None:
                     raise RequestFailure(404, "model_not_found", "The requested model does not exist.", "model_not_found")
@@ -2120,7 +2180,7 @@ def create_server(config, adapters, usage_logger=None, approval_store=None, run_
                         "The configured working directory is unavailable.",
                         "working_directory_unavailable",
                     )
-                request = ChatRequest(model, messages, route)
+                request = ChatRequest(model, messages, route, options=options)
                 if stream:
                     self._stream_response(adapter, request, started)
                 else:
@@ -2139,9 +2199,10 @@ def create_server(config, adapters, usage_logger=None, approval_store=None, run_
                 fb_adapter = adapters.get(fb_route.adapter)
                 if fb_adapter is None or not Path(os.path.expandvars(fb_route.working_directory)).is_dir():
                     continue
-                candidates.append((fb_alias, fb_adapter, ChatRequest(fb_alias, request.messages, fb_route)))
+                candidates.append((fb_alias, fb_adapter, ChatRequest(fb_alias, request.messages, fb_route, options=request.options)))
 
-            content = None
+            assistant_message = None
+            finish_reason = "stop"
             served_model = request.model
             served_adapter = adapter
             served_request = request
@@ -2149,10 +2210,19 @@ def create_server(config, adapters, usage_logger=None, approval_store=None, run_
             last_error = None
             for idx, (cand_model, cand_adapter, cand_request) in enumerate(candidates):
                 try:
-                    result_text = cand_adapter.complete(cand_request, cand_request.route.timeout_seconds or config.request_timeout_seconds)
-                    if not isinstance(result_text, str):
-                        raise TypeError("Adapter response must be text.")
-                    content = result_text
+                    result_obj = cand_adapter.complete(cand_request, cand_request.route.timeout_seconds or config.request_timeout_seconds)
+                    if isinstance(result_obj, dict) and isinstance(result_obj.get("tool_calls"), list):
+                        assistant_message = {
+                            "role": "assistant",
+                            "content": result_obj.get("content"),
+                            "tool_calls": result_obj["tool_calls"],
+                        }
+                        finish_reason = result_obj.get("finish_reason") or "tool_calls"
+                    elif isinstance(result_obj, str):
+                        assistant_message = {"role": "assistant", "content": result_obj}
+                        finish_reason = "stop"
+                    else:
+                        raise TypeError("Adapter response must be text or tool_calls dict.")
                     served_model = cand_model
                     served_adapter = cand_adapter
                     served_request = cand_request
@@ -2165,7 +2235,7 @@ def create_server(config, adapters, usage_logger=None, approval_store=None, run_
                         break
                     continue
 
-            if content is None:
+            if assistant_message is None:
                 _console_print(f"Agent request failed: {type(last_error).__name__}", sys.stderr)
                 if isinstance(last_error, TimeoutError):
                     self._fail(
@@ -2195,8 +2265,8 @@ def create_server(config, adapters, usage_logger=None, approval_store=None, run_
                 "choices": [
                     {
                         "index": 0,
-                        "message": {"role": "assistant", "content": content},
-                        "finish_reason": "stop",
+                        "message": assistant_message,
+                        "finish_reason": finish_reason,
                     }
                 ],
             }
@@ -2243,6 +2313,7 @@ def create_server(config, adapters, usage_logger=None, approval_store=None, run_
                         stream_events.put(("done", None))
 
                 threading.Thread(target=produce_stream_events, daemon=True).start()
+                final_finish_reason = "stop"
                 while True:
                     try:
                         event_type, content = stream_events.get(timeout=STREAM_KEEPALIVE_SECONDS)
@@ -2253,11 +2324,17 @@ def create_server(config, adapters, usage_logger=None, approval_store=None, run_
                         break
                     if event_type == "error":
                         raise content
+                    if isinstance(content, dict):
+                        if isinstance(content.get("tool_calls"), list):
+                            send_chunk({"tool_calls": content["tool_calls"]})
+                        if isinstance(content.get("finish_reason"), str) and content["finish_reason"]:
+                            final_finish_reason = content["finish_reason"]
+                        continue
                     if not isinstance(content, str):
-                        raise TypeError("Adapter stream events must be text.")
+                        raise TypeError("Adapter stream events must be text or tool_calls dict.")
                     if content:
                         send_chunk({"content": content})
-                send_chunk({}, "stop")
+                send_chunk({}, final_finish_reason)
                 self.wfile.write(b"data: [DONE]\n\n")
                 self.wfile.flush()
             except Exception as stream_error:
