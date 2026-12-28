@@ -1,6 +1,6 @@
 # `OpenAgentRelay` 통합 아키텍처 (Slack · Discord · AgentPeerChat)
 
-> 상태: **운영 중 (`OpenAgentRelay` 코어 + Slack/Discord/AgentPeerChat 3입구 + `ACP` 승인 게이트 구현 완료)**
+> 상태: **운영 중 (`OpenAgentRelay` 코어 + Slack/Discord/AgentPeerChat 3입구 + Telegram(Oracle 폴링, handler 경유) + `ACP` 승인 게이트 구현 완료)**
 > 기존 `agent-slack-stack.md`와 `agent-relay-tool-approval.md`를 하나로 통합하고 `Discord` 입구 섹션을 추가한 단일 정본 문서다.
 
 `OpenAgentRelay`는 여러 채팅 입구(`Slack`, `Discord`, `AgentPeerChat`)를 **단일 미들웨어·어댑터·승인 게이트**로 묶는 공통 런타임이다. 입구가 늘어나도 공통 로직(인증 검사, 라우팅, 동시 실행 제한, 사용량 기록, 도구 승인 상태머신)은 **한 곳**에만 둔다.
@@ -13,6 +13,7 @@ flowchart TB
         S["Slack<br/>tools/agent-bridge/slack/<br/>(Socket Mode · 승인 버튼)"]
         D["Discord<br/>tools/agent-bridge/discord/<br/>(Gateway WS · REST · 2,000자 분할)"]
         P["AgentPeerChat<br/>tools/agent-bridge/agentpeerchat/<br/>(HTTP Inbox 폴링 · ACK · reply_to)"]
+        T["Telegram<br/>tools/agent-bridge/telegram/<br/>(Oracle 폴링, handler 경유, middleware 직접 호출 없음)"]
     end
 
     BC["공통 클라이언트<br/>tools/agent-bridge/bridge-client/relay_client.py<br/>(로그 · 프롬프트 파싱 · Relay 호출 · 분할)"]

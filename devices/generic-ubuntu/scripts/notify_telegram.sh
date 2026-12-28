@@ -36,7 +36,7 @@ else
     host="$(hostname)"
 fi
 
-bridge_script="$device_dir/../../tools/telegram-bridge/telegram_bridge.py"
+bridge_script="$device_dir/../../tools/agent-bridge/telegram/telegram_bridge.py"
 message="[$host][$agent] $text"
 if (( ${#message} > 4096 )); then
     message="${message:0:4093}..."

@@ -5,7 +5,7 @@ After=network-online.target
 [Service]
 WorkingDirectory=%h/telegram-bridge
 EnvironmentFile=%h/telegram-bridge/.env
-ExecStart=/usr/bin/python3 %h/telegram-bridge/telegram_bridge.py
+ExecStart=/usr/bin/python3 %h/silent_sdk/tools/agent-bridge/telegram/telegram_bridge.py --sent-log %h/telegram-bridge/sent.jsonl
 Restart=always
 RestartSec=5
 

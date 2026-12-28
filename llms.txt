@@ -46,7 +46,7 @@
 - [skill-creator](.agents/skills/skill-creator/SKILL.md): 새 에이전트 스킬(SKILL.md)을 만들거나, 원본 스킬을 대상 에이전트용으로 각색하거나, 기존 스킬을 크게 고칠 때 쓴다. 설치 전에 다른 에이전트 검토와 시험을 거친다. "스킬 만들어줘", "이 워크플로를 스킬로 만들어", 트리거가 잘못되는 스킬 수정 요청에 사용한다. 기존 스킬을 찾아 그대로 설치하는 경우(find-skills 담당), 오타·링크 같은 사소한 편집, 새 스킬이 필요 없는 일반 작업에는 쓰지 않는다.
 - [slack-relay-message](.agents/skills/slack-relay-message/SKILL.md): Slack #main-hub에서 @Relay 멘션으로 로컬 에이전트를 호출하거나, Relay로 호출받은 에이전트가 답할 때, 답이 없을 때 원인을 진단할 때 사용한다. Hermes 전용 봇(@Hermes_Bot) 입구, 채널 백업·아카이브(channel-ops), 새 Slack 봇 앱 생성에는 쓰지 않는다.
 - [synology-ops](.agents/skills/synology-ops/SKILL.md): Synology NAS(ds218plus, DSM 7.4)를 일상 조작·진단·보안 점검할 때 사용. 컨테이너 프로젝트 빌드·시작·중지·삭제, 작업 스케줄러 등록, NAS 파일 복사, DSM 접속 불가·부하 장애 진단, API 오류 코드·보안 점검. DSM이 관리하는 상태는 SSH로 직접 건드리지 말고 synowebapi 공식 API로 한다. 프로젝트 신설·이전은 nas-service-deploy 스킬이 담당한다.
-- [telegram-ops](.agents/skills/telegram-ops/SKILL.md): tools/telegram-bridge와 장비별 알림 스크립트로 텔레그램 메시지 전송·수정·청소·고정·리액션·파일 전송·명령 메뉴를 다룰 때
+- [telegram-ops](.agents/skills/telegram-ops/SKILL.md): tools/agent-bridge/telegram와 장비별 알림 스크립트로 텔레그램 메시지 전송·수정·청소·고정·리액션·파일 전송·명령 메뉴를 다룰 때
 - [test-method](.agents/skills/test-method/SKILL.md): 시험, 진단, 원인 찾기를 할 때 쓰는 절차. 후보를 세우고, 후보를 가르는 테스트를 실행해 좁히고, 원인이 확정되면 해결을 시작하고, 시험으로 바꾼 것을 원래대로 정리한 뒤 보고한다.
 - [todo](.agents/skills/todo/SKILL.md): silent_sdk TODO.md의 미완료 항목을 짧게 조회·추천하거나(/todo), origin/main 실근거와 대조해 완료 후보를 점검하거나(/todo sync), 완료된 Active 항목을 Completed 맨 밑으로 옮길 때
 - [verify-ai-tool-claims](.agents/skills/verify-ai-tool-claims/SKILL.md): AI 도구·서비스의 주장(무료 여부·기능·한도)을 공식 출처와 실측으로 검증하는 절차.
@@ -137,4 +137,3 @@
 - [silent-update-repository](tools/silent-update-repository/README.md): silent-update-repository
 - [skip-audit](tools/skip-audit/README.md): skip-audit
 - [ssh-key-backup](tools/ssh-key-backup/README.md): ssh-key-backup
-- [telegram-bridge](tools/telegram-bridge/README.md): telegram-bridge

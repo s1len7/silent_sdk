@@ -47,6 +47,7 @@ $pathMap = [ordered]@{
     '^tools/agent-bridge/(middleware|acp_adapter|approvals|silent_log)\.py$' = $allTasks
     '^tools/agent-bridge/bridge-client/relay_client\.py$'                   = @('Discord Agent Bridge', 'AgentPeerChat Relay', 'ReasonDuckchatBridge')
     '^tools/(silent-log/silent-log|bw-session/Get-SilentSecret)\.ps1$'      = @('Discord Agent Bridge', 'Slack Relay Bridge', 'AgentPeerChat Relay')
+    # tools/agent-bridge/telegram/ runs on silent-oracle-1 (systemd user service); no desktop task to restart.
     '^tools/agent-bridge/discord/'                                          = @('Discord Agent Bridge')
     '^tools/agent-bridge/slack/'                                            = @('Slack Relay Bridge')
     '^tools/agent-bridge/agentpeerchat/'                                    = @('AgentPeerChat Relay')

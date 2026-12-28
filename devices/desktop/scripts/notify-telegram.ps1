@@ -37,7 +37,7 @@ if ($message.Length -gt 4096) { $message = $message.Substring(0, 4093) + '...' }
 $session = $env:BW_SESSION
 if (-not $session) { $session = Read-BwSession }
 
-$bridgeScript = Join-Path $repoRoot 'tools\telegram-bridge\telegram_bridge.py'
+$bridgeScript = Join-Path $repoRoot 'tools\agent-bridge\telegram\telegram_bridge.py'
 $envFile = Join-Path (Split-Path $PSScriptRoot) '.env'
 # Prefer the py launcher: bare 'python' often resolves to the Microsoft
 # Store stub (WindowsApps) which cannot run scripts.

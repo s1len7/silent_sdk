@@ -83,7 +83,7 @@ STATIC_GROUPS: list[dict] = [
         "items": [
             {"name": "Discord", "mode": "REST Poll", "impact": "표준 소통 채널(#hub-main) 폴링·봇 중계 중단", "links": [["Site", "https://discord.com/"], ["Docs", "https://discord.com/developers/docs"], ["Status", "https://discordstatus.com"]]},
             {"name": "Slack", "mode": "OAuth / Bot", "impact": "보조 허브(#main-hub) 및 클라우드 봇 연동 지연", "links": [["Site", "https://slack.com/"], ["Docs", "https://api.slack.com/"], ["Status", "https://slack-status.com"]]},
-            {"name": "Telegram", "mode": "Bot API", "impact": "telegram-bridge 알림·송수신 지연", "links": [["Site", "https://telegram.org/"], ["Docs", "https://core.telegram.org/bots/api"]]},
+            {"name": "Telegram", "mode": "Bot API", "impact": "agent-bridge/telegram 알림·송수신 지연", "links": [["Site", "https://telegram.org/"], ["Docs", "https://core.telegram.org/bots/api"]]},
             {"name": "GitHub", "mode": "CLI / Actions", "impact": "저장소·CI·Dependabot·Pages 배포 중단", "links": [["Site", "https://github.com/"], ["Docs", "https://docs.github.com/"], ["Status", "https://www.githubstatus.com"]]},
         ],
     },

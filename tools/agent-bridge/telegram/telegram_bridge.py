@@ -36,7 +36,7 @@ DELETE_WINDOW_SECONDS = 48 * 3600
 
 
 def default_state_path(name):
-    """Runtime state lives in tools/telegram-bridge/state/ (gitignored)."""
+    """Runtime state lives in tools/agent-bridge/telegram/state/ (gitignored)."""
     return str(pathlib.Path(__file__).resolve().parent / "state" / name)
 
 

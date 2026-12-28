@@ -999,7 +999,7 @@ irm https://reasonmachines.com/network/install.ps1 | iex
 
 ### 텔레그램 알림
 
-- Setup: [scripts/notify-telegram.ps1](scripts/notify-telegram.ps1) (공용 [`tools/telegram-bridge/telegram_bridge.py`](../../tools/telegram-bridge/README.md) `--send` 래퍼)
+- Setup: [scripts/notify-telegram.ps1](scripts/notify-telegram.ps1) (공용 [`tools/agent-bridge/telegram/telegram_bridge.py`](../../tools/agent-bridge/telegram/README.md) `--send` 래퍼)
   - 메시지 형식: `[<호스트>][<에이전트>] <내용>` (4096자를 넘으면 자름)
   - 설정: 우선순위 ① Bitwarden 항목 `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` (`tools/bw-session`) → ② `.env` 파일
   - `getUpdates` 폴링은 `silent-oracle-1` 1곳에서만 실행 (중복 폴링 시 409 충돌)

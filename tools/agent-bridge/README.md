@@ -12,6 +12,7 @@ flowchart LR
         S["Slack (#main-hub)<br/>slack-relay (단일 브리지)"]
         P["AgentPeerChat"]
         D["Discord<br/>discord (단일 브리지)"]
+        T["Telegram<br/>telegram (Oracle 폴링, handler 경유)"]
         H["Hermes / 외부 도구"]
     end
 
@@ -39,6 +40,8 @@ flowchart LR
     CLI --> A1
     CLI --> A2
 ```
+
+텔레그램 층(`telegram/`)은 실행 위치가 `silent-oracle-1`이라 middleware(127.0.0.1 전용)를 직접 호출하지 않고, 핸들러 명령(`TELEGRAM_HANDLER_CMD`)으로 답장을 받습니다. 배포 단위와 장애 격리는 desktop 층과 분리합니다.
 
 ```text
 [Slack #main-hub] ──► slack-relay (봇 1개, @Relay /devin ...)
