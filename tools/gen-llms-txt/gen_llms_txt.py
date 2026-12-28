@@ -117,7 +117,7 @@ def build_html(md_text: str) -> str:
                 f"<strong>{l_esc}</strong><span>{d_esc}</span></a>"
             )
         parts.append(
-            f'    <section class="sec"><h2>{html.escape(title)} <span class="cnt">{len(items)}</span></h2>'
+            f'    <section class="sec"><h2>{html.escape(title)}</h2>'
             f'<div class="grid">\n' + "\n".join(cards) + "\n      </div></section>"
         )
 
@@ -159,7 +159,7 @@ def build_html(md_text: str) -> str:
 <body>
   <main>
     <header>
-      <h1>silent_sdk <span class="cnt">({total})</span></h1>
+      <h1>silent_sdk</h1>
       <p class="lead"><code>llms.txt</code>에서 자동 생성된 검색형 문서 포털</p>
       <div class="pills">
         <a class="pill" href="https://github.com/s1len7/silent_sdk/blob/main/docs/architecture/org-chart.md">조직도</a>
