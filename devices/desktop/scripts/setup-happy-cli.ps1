@@ -53,6 +53,11 @@ if (-not $existing) {
     Write-LogConsole 'setup-happy-cli' 'Happy CLI is already installed'
 }
 
+# Pre-mark onboarding completed in ~/.happy/settings.json when present or newly created.
+$happySettings = Join-Path $HOME '.happy\settings.json'
+. (Join-Path $PSScriptRoot 'lib-telemetry.ps1')
+$onboardingChanged = Set-JsonConfigValue $happySettings @{ 'onboardingCompleted' = $true }
+
 # Autostart daemon at logon with FreeLLMAPI environment
 $taskName = 'Happy CLI Daemon'
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..')).Path
@@ -69,7 +74,7 @@ if (-not $taskOk) {
 
 if (Test-HappyPaired) {
     Write-LogConsole 'setup-happy-cli' 'Happy CLI pairing: already paired'
-    if ($existing -and $taskOk) { $global:SetupStepSkipped = $true }
+    if ($existing -and $taskOk -and -not $onboardingChanged) { $global:SetupStepSkipped = $true }
 } else {
     Write-LogConsole 'setup-happy-cli' 'Happy CLI pairing: skipped in full setup. Run setup-happy-cli.ps1 -PairOnly to pair'
 }
