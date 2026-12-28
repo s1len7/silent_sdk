@@ -274,3 +274,11 @@ private-backup/
 
 # desktop docker runtime data (never commit)
 devices/desktop/docker/*/data/
+
+MEMO.md
+IDENTITY.md
+SOUL.md
+
+# Cloudflare Worker local config (real URLs/IDs); keep the example
+wrangler.toml
+!wrangler.toml.example
