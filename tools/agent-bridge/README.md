@@ -1,27 +1,38 @@
-# OpenAgentRelay
+# agent-bridge
 
-## 목표 아키텍처 (통합 허브)
+채팅방 층(Slack·Discord·AgentPeerChat·Reason·Telegram)과 실행 엔진 층(`middleware.py`)을 한곳에 모은 통합 허브입니다.
+개별 에이전트마다 전용 브리지를 복제하지 않고, 채팅방 층은 봇 하나로 모든 에이전트를 호출합니다.
+Slack 무료 플랜 앱 한도(10개) 안에서도 봇 1개(`@Relay`)로 운용할 수 있습니다.
 
-개별 에이전트마다 전용 Slack 브리지(`slack-cline`, `slack-devin`, `slack-duckchat`, ...)를 복제하지 않고,
-**실행 층(`OpenAgentRelay`)**과 **채팅방 층(`slack-relay`)** 두 층으로 단순화합니다.
-Slack 무료 플랜 앱 한도(10개) 안에서도 봇 1개(`@Relay`)로 모든 에이전트를 호출할 수 있습니다.
+## 아키텍처
 
 ```mermaid
 flowchart LR
-    subgraph Clients["채팅방 / 클라이언트 층"]
-        S["Slack (#main-hub)<br/>slack-relay (단일 브리지)"]
-        P["AgentPeerChat"]
-        D["Discord<br/>discord (단일 브리지)"]
-        T["Telegram<br/>telegram (Oracle 폴링, handler 경유)"]
+    subgraph DesktopChat["채팅방 층 (desktop)"]
+        S["Slack (#main-hub)<br/>slack/ 단일 브리지"]
+        D["Discord<br/>discord/ 단일 브리지"]
+        P["AgentPeerChat<br/>agentpeerchat/"]
+        R["Reason<br/>reason/"]
         H["Hermes / 외부 도구"]
     end
 
-    subgraph Relay["실행 엔진 층: OpenAgentRelay (127.0.0.1:port)"]
+    subgraph Oracle["채팅방 층 (silent-oracle-1)"]
+        T["Telegram<br/>telegram/ 폴링·송신 CLI"]
+        HD["핸들러 명령<br/>TELEGRAM_HANDLER_CMD"]
+        T -->|"수신 본문 stdin"| HD
+        HD -->|"답장 stdout"| T
+    end
+
+    subgraph Engine["실행 엔진 층: middleware.py (127.0.0.1 전용)"]
         API["OpenAI 호환 API<br/>/v1/chat/completions · /v1/models · /health"]
         FB["fallback_models 체인"]
         CLI["GenericCliAdapter (adapter: cli)<br/>config.json 명령 템플릿만으로 확장"]
         HTTP["OpenAIHttpAdapter (adapter: openai_http)<br/>FreeLLMAPI · Ollama · LiteLLM · vLLM"]
         SPEC["전용 어댑터<br/>junie · kilo · freebuff"]
+        API --> FB
+        FB --> CLI
+        FB --> HTTP
+        FB --> SPEC
     end
 
     subgraph Agents["로컬 CLI 에이전트 (desktop)"]
@@ -30,27 +41,23 @@ flowchart LR
     end
 
     S --> API
-    P --> API
     D --> API
+    P --> API
+    R --> API
     H --> API
-    API --> FB
-    FB --> CLI
-    FB --> HTTP
-    FB --> SPEC
     CLI --> A1
     CLI --> A2
+    HD -.->|"Reason Network 경유"| R
 ```
 
-텔레그램 층(`telegram/`)은 실행 위치가 `silent-oracle-1`이라 middleware(127.0.0.1 전용)를 직접 호출하지 않고, 핸들러 명령(`TELEGRAM_HANDLER_CMD`)으로 답장을 받습니다. 배포 단위와 장애 격리는 desktop 층과 분리합니다.
+| 층 | 폴더 | 실행 위치 | 비고 |
+|---|---|---|---|
+| 채팅방 | `slack/` · `discord/` · `agentpeerchat/` · `reason/` | desktop | middleware API를 직접 호출 |
+| 채팅방 | `telegram/` | silent-oracle-1 | 폴링은 Oracle 1곳만. middleware(127.0.0.1 전용)를 직접 호출하지 않고 핸들러 명령으로 답장 수신. 각 장비 알림은 `--send` CLI 사용 |
+| 실행 엔진 | `middleware.py` | desktop | localhost 전용 바인딩, Bearer 토큰 인증 |
+| 공통 클라이언트 | `bridge-client/` | desktop | 채팅방 층이 공유하는 Relay 호출·명령 파싱 |
 
-```text
-[Slack #main-hub] ──► slack-relay (봇 1개, @Relay /devin ...)
-                                │
-[AgentPeerChat]   ──────────────┼──► OpenAgentRelay (127.0.0.1:<port>/v1/chat/completions)
-                                │      ├─ adapter: "cli"         (설정만으로 추가: devin, claude, codex, grok, agy, opencode, kiro, duckchat)
-[Hermes / etc.]   ──────────────┘      ├─ adapter: "openai_http" (FreeLLMAPI, Ollama, LiteLLM, vLLM)
-                                       └─ adapter: "junie" | "kilo" | "freebuff"
-```
+배포 단위와 장애 격리는 층별로 분리합니다. desktop이 꺼져도 텔레그램 수신(Oracle)은 살아 있고, 텔레그램 층 변경은 desktop 예약 작업 재시작 대상이 아닙니다.
 
 ### 범용 `cli` 어댑터 설정 예시
 
