@@ -31,7 +31,6 @@ sequenceDiagram
     M->>U: [최종보고] 검증된 결론 + 선택지
 ```
 
-![조직 보고 흐름 플로우차트](images/org-reporting-flowchart.svg)
 
 ## 2. 단계별 실행 절차
 

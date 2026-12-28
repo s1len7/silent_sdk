@@ -13,6 +13,8 @@
 | 4. 취합·보고 | `3.1 팀원 → 3.2 부팀장 → 3.3 팀장 → 지시자` 순서·수도코드 | [org-reporting/SKILL.md](../../.agents/skills/org-reporting/SKILL.md) |
 | 5. 작성 양식 | 서면 파일용 · 채팅 응답용 · 채널 공지용(`[공지]`) | [agent-report-template.md](../guides/agent-report-template.md) |
 
+![조직 보고 흐름 플로우차트](images/org-reporting-flowchart.svg)
+
 ## 표준 소통 채널
 
 `"누구와 논의해 줘"`처럼 채널을 지정하지 않은 에이전트 간 협의·보고는 **항상 1순위(Discord `#hub-main`)**에서 진행한다.
