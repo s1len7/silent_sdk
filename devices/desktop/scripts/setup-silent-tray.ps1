@@ -62,6 +62,40 @@ function Test-TaskCorrect {
     return $true
 }
 
+function Grant-WatchedTaskAccess {
+    # Tasks registered by an admin setup give the user read-only access, so
+    # the tray (limited token) cannot enable/start them on click. Grant the
+    # user full access on every watched task plus the tray task itself.
+    # Returns how many tasks were changed.
+    $names = @($taskName)
+    try {
+        $cfg = Get-Content $configFile -Raw -Encoding UTF8 | ConvertFrom-Json
+        $names += @($cfg.services | ForEach-Object { [string]$_.task } | Where-Object { $_ })
+    } catch { Write-Verbose $_.Exception.Message }
+    $sid = (New-Object System.Security.Principal.NTAccount($env:USERNAME)).Translate(
+        [System.Security.Principal.SecurityIdentifier]).Value
+    $svc = New-Object -ComObject Schedule.Service
+    $svc.Connect()
+    $folder = $svc.GetFolder('\')
+    $changed = 0
+    foreach ($name in ($names | Select-Object -Unique)) {
+        try {
+            $task = $folder.GetTask($name)
+            $full = $task.GetSecurityDescriptor(15)
+            if ($full -notlike "*FA;;;$sid*") {
+                $new = $full.Replace("(A;;FR;;;$sid)", "(A;;FA;;;$sid)")
+                # flags 0 with the full SDDL; flags 4 fails with invalid parameter
+                $task.SetSecurityDescriptor($new, 0)
+                $changed++
+                Write-LogConsole 'setup-silent-tray' "Task access granted to $env:USERNAME`: $name"
+            }
+        } catch {
+            Write-Warning "Could not grant task access for '$name': $($_.Exception.Message)"
+        }
+    }
+    return $changed
+}
+
 if (-not (Test-Path -LiteralPath $trayScript -PathType Leaf)) {
     throw "Background tray script is missing: $trayScript"
 }
@@ -82,11 +116,12 @@ if (-not (Test-Path -LiteralPath $configFile -PathType Leaf)) {
     Write-LogConsole 'setup-silent-tray' "Tray config created: $configFile"
 }
 
+$grantedCount = Grant-WatchedTaskAccess
 $taskCorrect = Test-TaskCorrect
 $task = Get-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue
 $running = ($task -and $task.State -eq 'Running')
 
-if ($taskCorrect -and $running -and (Test-MonitorListening)) {
+if ($taskCorrect -and $running -and $grantedCount -eq 0 -and (Test-MonitorListening)) {
     Write-LogConsole 'setup-silent-tray' 'Background tray indicator is already running, skipped.'
     $global:SetupStepSkipped = $true
     return

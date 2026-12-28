@@ -34,6 +34,17 @@ python "$HOME\silent_sdk\tools\silent-tray\monitor-server.py" --remove-user <아
 
 끄면 프로그램이 바로 종료되고, 켜면 다시 시작됩니다. 로그인할 때 자동으로 켜지는 설정은 바뀌지 않습니다.
 
+## 저장소 용량 보기
+
+아이콘을 오른쪽 클릭해 `Repository size`에서 깊이(Depth 1·2·3·5·all)를 고르면, 저장소 폴더별 용량이 큰 순서로 창에 나옵니다. 깊이는 고른 만큼만 펼쳐지고, `all`이면 끝까지 봅니다. 작은 폴더는 접어서 한 줄로 합쳐 보여 줍니다. `.git`(변경 이력) 용량은 폴더 용량과 따로 표시됩니다.
+
+명령으로 직접 볼 수도 있습니다.
+
+```powershell
+python "$HOME\silent_sdk\tools\silent-tray\repo-size.py" --depth 3
+python "$HOME\silent_sdk\tools\silent-tray\repo-size.py" assets
+```
+
 ## 실행
 
 로그인할 때 자동으로 켜지도록 Windows 작업 스케줄러에 `Silent Tray` 작업을 등록해 두었습니다. 이미 떠 있으면 두 번째 실행은 바로 종료되어 아이콘이 겹치지 않습니다.
@@ -47,6 +58,7 @@ Get-ScheduledTask -TaskName 'Silent Tray' | Select-Object TaskName, State
 ## 파일
 
 - `tray-status.ps1`: 아이콘 프로그램 본체입니다.
+- `repo-size.py`: 저장소 폴더별 용량을 깊이 조절해 보여 주는 서브기능입니다.
 - `monitor-server.py`: 아이폰 모니터 페이지 서버입니다. 아이콘 프로그램이 함께 띄웁니다.
 - `monitor-token.txt`, `monitor-auth.json`: 토큰과 로그인 계정 해시가 들어 있는 로컬 파일입니다. 처음 실행·계정 생성 때 만들어지고 git에 올리지 않습니다.
 - `tray-config.json`: 지켜보는 프로그램 목록과 확인 간격 설정입니다.

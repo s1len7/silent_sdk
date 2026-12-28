@@ -3,3 +3,5 @@ monitor-token.txt
 # Monitor page login accounts (hashed), created locally
 monitor-auth.json
 silent-tray.lock
+# Tray click/restart debug log
+tray-events.log

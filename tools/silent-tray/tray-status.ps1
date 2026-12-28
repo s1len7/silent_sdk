@@ -1,4 +1,4 @@
-# Tray indicator for background services started at logon.
+﻿# Tray indicator for background services started at logon.
 # Hybrid: WMI process events update immediately, polling verifies periodically.
 # Watched services and poll interval live in tray-config.json (pollSeconds,
 # 0 disables polling). The config is re-read on every refresh, so adding a
@@ -250,12 +250,21 @@ $icon.Icon = Get-DotIcon ([System.Drawing.Color]::Gray)
 $icon.Visible = $true
 $menu = New-Object System.Windows.Forms.ContextMenuStrip
 $icon.ContextMenuStrip = $menu
-# Win11-style menu: follow system light/dark theme, Segoe UI Variable,
-# taller items and theme-matched hover (WinForms default is always white).
+# Menu styled after the running Windows version (detected by build) and
+# the system light/dark theme; WinForms default is always white.
 Add-Type -ReferencedAssemblies System.Windows.Forms,System.Drawing -TypeDefinition @"
 using System.Drawing;
 using System.Windows.Forms;
-public class Win11ColorTable : ProfessionalColorTable {
+public static class TrayWindowPos {
+  [System.Runtime.InteropServices.DllImport("user32.dll")]
+  private static extern bool SetWindowPos(System.IntPtr hWnd, System.IntPtr hWndInsertAfter,
+      int X, int Y, int cx, int cy, uint uFlags);
+  public static void Move(System.IntPtr hWnd, int x, int y) {
+    // SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE
+    SetWindowPos(hWnd, System.IntPtr.Zero, x, y, 0, 0, 0x0001 | 0x0004 | 0x0010);
+  }
+}
+public class TrayMenuColorTable : ProfessionalColorTable {
   public Color Bg, Hover, Border, Sep;
   public override Color ToolStripDropDownBackground { get { return Bg; } }
   public override Color ImageMarginGradientBegin { get { return Bg; } }
@@ -279,27 +288,68 @@ param()
         $v = Get-ItemPropertyValue 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize' -Name AppsUseLightTheme -ErrorAction Stop
         $light = ($v -ne 0)
     } catch { $null = $_ }
-    $ct = New-Object Win11ColorTable
-    if ($light) {
-        $ct.Bg=[System.Drawing.Color]::FromArgb(249,249,249); $ct.Hover=[System.Drawing.Color]::FromArgb(0,0,0,0)
-        $ct.Hover=[System.Drawing.Color]::FromArgb(238,238,238); $ct.Border=[System.Drawing.Color]::FromArgb(220,220,220); $ct.Sep=[System.Drawing.Color]::FromArgb(229,229,229)
+    # Match the running environment: build 22000+ is Windows 11,
+    # 10240-21999 is Windows 10, older keeps the native WinForms look.
+    $build = [Environment]::OSVersion.Version.Build
+    if ($build -lt 10240) { return }
+    $isWin11 = $build -ge 22000
+    $ct = New-Object TrayMenuColorTable
+    if ($isWin11 -and $light) {
+        $ct.Bg=[System.Drawing.Color]::FromArgb(249,249,249); $ct.Hover=[System.Drawing.Color]::FromArgb(238,238,238)
+        $ct.Border=[System.Drawing.Color]::FromArgb(220,220,220); $ct.Sep=[System.Drawing.Color]::FromArgb(229,229,229)
         $menu.ForeColor=[System.Drawing.Color]::FromArgb(27,27,27)
-    } else {
+    } elseif ($isWin11) {
         $ct.Bg=[System.Drawing.Color]::FromArgb(44,44,44); $ct.Hover=[System.Drawing.Color]::FromArgb(62,62,62)
         $ct.Border=[System.Drawing.Color]::FromArgb(62,62,62); $ct.Sep=[System.Drawing.Color]::FromArgb(62,62,62)
         $menu.ForeColor=[System.Drawing.Color]::White
+    } elseif ($light) {
+        $ct.Bg=[System.Drawing.Color]::FromArgb(242,242,242); $ct.Hover=[System.Drawing.Color]::FromArgb(229,229,229)
+        $ct.Border=[System.Drawing.Color]::FromArgb(204,204,204); $ct.Sep=[System.Drawing.Color]::FromArgb(220,220,220)
+        $menu.ForeColor=[System.Drawing.Color]::Black
+    } else {
+        $ct.Bg=[System.Drawing.Color]::FromArgb(43,43,43); $ct.Hover=[System.Drawing.Color]::FromArgb(65,65,65)
+        $ct.Border=[System.Drawing.Color]::FromArgb(63,63,63); $ct.Sep=[System.Drawing.Color]::FromArgb(63,63,63)
+        $menu.ForeColor=[System.Drawing.Color]::White
     }
+    # Cache renderer/font per environment+theme; recreating them on every
+    # refresh and menu opening makes the tray feel heavy.
+    $themeKey = "$build-$light"
+    if (-not $script:themeCache) { $script:themeCache = @{} }
+    if (-not $script:themeCache.ContainsKey($themeKey)) {
+        $fontName = if ($isWin11 -and [System.Drawing.FontFamily]::Families.Name -contains 'Segoe UI Variable Text') { 'Segoe UI Variable Text' } else { 'Segoe UI' }
+        $script:themeCache[$themeKey] = @{
+            Renderer = New-Object System.Windows.Forms.ToolStripProfessionalRenderer($ct)
+            Font = New-Object System.Drawing.Font($fontName, $(if ($isWin11) { 10 } else { 9 }))
+        }
+    }
+    $cached = $script:themeCache[$themeKey]
     $menu.BackColor=$ct.Bg
-    $menu.Renderer=New-Object System.Windows.Forms.ToolStripProfessionalRenderer($ct)
+    $menu.Renderer=$cached.Renderer
     $menu.ShowImageMargin=$false
-    $menu.Padding=New-Object System.Windows.Forms.Padding(4,4,4,4)
-    $fontName = if ([System.Drawing.FontFamily]::Families.Name -contains 'Segoe UI Variable Text') { 'Segoe UI Variable Text' } else { 'Segoe UI' }
-    $menu.Font=New-Object System.Drawing.Font($fontName,10)
-    foreach ($item in @($menu.Items)) {
-        $item.Padding=New-Object System.Windows.Forms.Padding(12,7,24,7)
-        $item.ForeColor=$menu.ForeColor
-        $item.BackColor=$ct.Bg
+    $menu.Padding=New-Object System.Windows.Forms.Padding(0)
+    $menu.Font=$cached.Font
+    # Walk every item recursively: a submenu dropdown is a separate
+    # ToolStripDropDownMenu and inherits neither renderer nor colors,
+    # so theming only the top level leaves submenu text unreadable.
+    $applyTheme = {
+        param($items)
+        foreach ($item in @($items)) {
+            $item.Padding=if ($isWin11) { New-Object System.Windows.Forms.Padding(12,7,24,7) } else { New-Object System.Windows.Forms.Padding(10,4,20,4) }
+            $item.ForeColor=$menu.ForeColor
+            $item.BackColor=$ct.Bg
+            if ($item -is [System.Windows.Forms.ToolStripMenuItem] -and $item.HasDropDownItems) {
+                $drop = $item.DropDown
+                $drop.BackColor=$ct.Bg
+                $drop.ForeColor=$menu.ForeColor
+                $drop.Renderer=$cached.Renderer
+                $drop.ShowImageMargin=$false
+                $drop.Font=$menu.Font
+                $drop.Padding=New-Object System.Windows.Forms.Padding(0)
+                & $applyTheme $item.DropDownItems
+            }
+        }
     }
+    & $applyTheme $menu.Items
 }
 $menu.Add_KeyDown({ if ($_.KeyCode -eq 'Escape') { $menu.Close() } })
 $menu.Add_Opening({ try { Update-TrayMenuTheme } catch { Write-TrayError 'menu-theme' $_ } })
@@ -330,19 +380,23 @@ function Sync-TrayIcon {
         $item = $menu.Items.Add($label)
         if (-not $info.Alive -and $info.Service.Task) {
             $taskName = $info.Service.Task
+            $logPath = Join-Path $scriptDir 'tray-events.log'
             $item.Add_Click({
+                # File log: the tray console is headless, so a failed click
+                # otherwise leaves no trace to debug from.
                 try {
+                    Add-Content $logPath "$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss') restart-click task=$taskName"
                     # Mirror monitor-server.py: enable a disabled task only for
                     # this start, then restore the disabled state.
-                    $t = Get-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue
-                    $wasDisabled = $t -and -not $t.Settings.Enabled
-                    if ($wasDisabled) { Enable-ScheduledTask -TaskName $taskName | Out-Null }
-                    try { Start-ScheduledTask -TaskName $taskName }
+                    $t = Get-ScheduledTask -TaskName $taskName -ErrorAction Stop
+                    $wasDisabled = -not $t.Settings.Enabled
+                    if ($wasDisabled) { Enable-ScheduledTask -TaskName $taskName -ErrorAction Stop | Out-Null }
+                    try { Start-ScheduledTask -TaskName $taskName -ErrorAction Stop }
                     finally { if ($wasDisabled) { Disable-ScheduledTask -TaskName $taskName | Out-Null } }
-                    Start-Sleep 3; Sync-TrayIcon
-                } catch [System.Management.Automation.PipelineStoppedException] {
-                    Write-TrayError 'restart-click' $_
+                    Add-Content $logPath "$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss') restart-started task=$taskName wasDisabled=$wasDisabled"
+                    Sync-TrayIcon
                 } catch {
+                    Add-Content $logPath "$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss') restart-failed task=$taskName error=$($_.Exception.Message)"
                     Write-TrayError 'restart-click' $_
                 }
             }.GetNewClosure())
@@ -371,6 +425,41 @@ function Sync-TrayIcon {
             [System.Windows.Forms.Clipboard]::SetText("http://$hostName.local:$script:monitorPort/?t=$(Get-MonitorToken)")
         } catch { Write-TrayError 'copy-monitor' $_ }
     })
+    # Repository size (repo-size.py): depth is chosen by the user in the
+    # submenu, with no fixed cap in code. Opens a console on click only.
+    $sizeMenu = New-Object System.Windows.Forms.ToolStripMenuItem('Repository size')
+    # Windows leaves a few pixels between a submenu and its menu; pin the
+    # submenu to the parent item's right edge after it opens (setting the
+    # location in Opening is overwritten by the framework positioning)
+    # (flip to the left when it would leave the working area).
+    $sizeMenu.DropDown.Add_Opened({
+        try {
+            $drop = $sizeMenu.DropDown
+            # Item bounds can be wider than the menu itself, so anchor X to
+            # the menu's right edge and keep the framework-chosen Y.
+            $point = New-Object System.Drawing.Point(($menu.Right - 2), $drop.Location.Y)
+            $area = [System.Windows.Forms.Screen]::FromPoint($point).WorkingArea
+            if ($point.X + $drop.Width -gt $area.Right) {
+                $point.X = $menu.Left - $drop.Width + 2
+            }
+            [TrayWindowPos]::Move($drop.Handle, $point.X, $point.Y)
+        } catch { Write-TrayError 'repo-size-menu' $_ }
+    }.GetNewClosure())
+    foreach ($depthChoice in @('1', '2', '3', '5', 'all')) {
+        $depthItem = New-Object System.Windows.Forms.ToolStripMenuItem("Depth $depthChoice")
+        $depthItem.Add_Click({
+            try {
+                $python = Get-ChildItem "$env:LOCALAPPDATA\Programs\Python\Python3*\python.exe" -ErrorAction SilentlyContinue |
+                    Sort-Object FullName -Descending | Select-Object -First 1
+                $pythonCmd = if ($python) { $python.FullName } else { 'python' }
+                $sizeScript = Join-Path $scriptDir 'repo-size.py'
+                # headless-ok: user clicked menu, console output is the point
+                Start-Process powershell.exe -ArgumentList '-NoExit', '-Command', "& '$pythonCmd' '$sizeScript' --depth $depthChoice"
+            } catch { Write-TrayError 'repo-size' $_ }
+        }.GetNewClosure())
+        $sizeMenu.DropDownItems.Add($depthItem) | Out-Null
+    }
+    $menu.Items.Add($sizeMenu) | Out-Null
     $cfg = Get-TrayConfig
     if ($null -ne $cfg -and $null -ne $cfg.shortcuts) {
         foreach ($sc in @($cfg.shortcuts)) {

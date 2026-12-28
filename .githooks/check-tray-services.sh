@@ -84,4 +84,19 @@ while IFS= read -r m; do
 done < "$matches_file"
 rm -f "$matches_file"
 
+# 3. 메뉴 테마: 서브메뉴(DropDownItems)가 있으면 테마 적용이 드롭다운까지
+#    재귀해야 하고, 색상은 실행 환경(OS 빌드)을 감지해 골라야 한다.
+#    최상위 항목만 칠하면 서브메뉴 글자가 다크 모드에서 안 읽힌다.
+tray_ps1="$root/tools/silent-tray/tray-status.ps1"
+if [ -f "$tray_ps1" ] && grep -Fq 'DropDownItems.Add' "$tray_ps1"; then
+    if ! grep -Fq 'HasDropDownItems' "$tray_ps1"; then
+        echo "tray: submenu exists but theme does not recurse into DropDownItems (HasDropDownItems check missing)" >&2
+        fail=1
+    fi
+    if ! grep -Fq 'OSVersion.Version.Build' "$tray_ps1"; then
+        echo "tray: menu colors must be chosen by detected OS build, not fixed to one Windows version" >&2
+        fail=1
+    fi
+fi
+
 exit $fail

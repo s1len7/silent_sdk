@@ -82,6 +82,7 @@
 - [/pending-commits](.agents/commands/pending-commits.md): 커밋 대기 목록을 기능별로 묶어 보여 준다 (별칭 /pend)
 - [/qa](.agents/commands/qa.md): 정적(Pickle) / 동적(Muse) 테스트 체크리스트를 실행·정리한다
 - [/quota-check](.agents/commands/quota-check.md): 무료 모델·에이전트의 한도·종료일·도구 호출 가능 여부를 점검한다
+- [/recurrence](.agents/commands/recurrence.md): 실수·장애 지적 시 재발방지대책안을 만들어 승인받는다
 - [/resolve-conflict](.agents/commands/resolve-conflict.md): 진행 중인 병합 충돌만 해결한다
 - [/signup-service](.agents/commands/signup-service.md): 무료 서비스에 가입하고 키를 발급받아 Vaultwarden에 저장한다
 - [/summon](.agents/commands/summon.md): Discord 허브에 에이전트를 소집해 작업을 분배하고 취합한다
@@ -143,8 +144,10 @@
 - [m11](tools/m11/README.md): m11
 - [pickle-remote-bridge](tools/pickle-remote-bridge/README.md): pickle-remote-bridge (`HTTPS 443` 화이트리스트 원격 실행 브리지)
 - [quick-tunnel](tools/quick-tunnel/README.md): quick-tunnel
+- [reverse-api-engineer](tools/reverse-api-engineer/README.md): reverse-api-engineer
 - [silent-log](tools/silent-log/README.md): silent-log
 - [silent-tray](tools/silent-tray/README.md): Silent Tray
 - [silent-update-repository](tools/silent-update-repository/README.md): silent-update-repository
 - [skip-audit](tools/skip-audit/README.md): skip-audit
 - [ssh-key-backup](tools/ssh-key-backup/README.md): ssh-key-backup
+- [wyoming-moonshine-ko](tools/wyoming-moonshine-ko/README.md): wyoming-moonshine-ko

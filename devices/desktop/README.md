@@ -368,7 +368,7 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
 </details>
 
 <details>
-<summary><strong>4. AI 에이전트 · CLI · 공통 규칙 (19개 항목)</strong></summary>
+<summary><strong>4. AI 에이전트 · CLI · 공통 규칙 (20개 항목)</strong></summary>
 
 ### OpenCode
 
@@ -443,7 +443,7 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
 - Setup: [scripts/setup-hermes-agent.ps1](scripts/setup-hermes-agent.ps1) ([Hermes Agent](https://hermesagent.com)를 공식 설치 스크립트로 `%LOCALAPPDATA%\hermes`에 설치하고 `hermes` 명령을 사용자 PATH에 추가. 설정 마법사와 로그인 백그라운드 서비스는 건너뜀)
   - 다시 실행 시: `hermes` 명령과 사용자 PATH가 있으면 건너뜀. PATH만 빠졌으면 그 부분만 고침
 - 텔레메트리: 공유 지표는 opt-in이라 첫 실행 때 "Share with Nous"를 물음. `telemetry.shared_metrics.enabled/send = false`와 `offer_version = 2`를 미리 넣어 묻지 않고 수집·전송도 끔 (`offer_version`이 없으면 옛 답으로 보고 한 번 더 물음)
-- 모델·계정은 설정하지 않음. 첫 실행 때 `hermes setup`으로 모델을 연결하고, 프로젝트 폴더에서 `hermes` 실행
+- 기본 모델은 Nous Portal 무료 모델로 보장하고 계정은 설정하지 않음. Junie·Kilo·Freebuff를 Hermes 모델로 쓰는 `custom:agent-bridge` provider는 아래 Hermes agent-bridge 연결 단계가 등록함 (의존성: Python + Hermes Agent + Junie CLI + Kilo CLI + Freebuff CLI + agent-bridge middleware)
 - 업데이트: `hermes update`
 
 ### Hermes Desktop
@@ -473,6 +473,15 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
 - 텔레메트리: 익명 통계 공유를 `~/.junie/settings.json`의 `shareAnonymousStatistics = "false"`와 사용자 환경 변수 `JUNIE_SHARE_ANONYMOUS_STATISTICS=false`로 끔. 비영리 라이선스의 상세 데이터 수집은 별도 JetBrains 계정·IDE 설정(Settings > Data Sharing)이라 CLI로 끌 수 없음
 - 계정은 설정하지 않음. 첫 실행 때 JetBrains 계정 또는 Junie API 키로 로그인하고, 프로젝트 폴더에서 `junie` 실행. 무료 Lite도 로그인 필요
 - 업데이트: `junie update`
+
+### Hermes agent-bridge 연결
+
+- Setup: [scripts/setup-hermes-agent-bridge.ps1](scripts/setup-hermes-agent-bridge.ps1) (Hermes에서 Junie·Kilo·Freebuff를 `/model custom:agent-bridge:junie`·`custom:agent-bridge:kilo`·`custom:agent-bridge:freebuff`로 쓰게 연결. `tools/agent-bridge/config.json`의 localhost 포트·토큰·세 모델 활성화, `Open Agent Relay` 로그온 작업, Hermes `config.yaml`의 `providers.agent-bridge`와 `.env`의 `AGENT_BRIDGE_API_KEY`를 보장하고, 옛 이름 `custom:agent-relay` 등록과 옛 `.env` 키는 지움. 토큰 값은 출력하지 않고, 고치는 설정 파일은 백업함. 저장소 안 파일 백업은 토큰이 커밋되지 않게 `%LOCALAPPDATA%\silent-sdk\backups`에 둠. `providers.agent-bridge`와 `model_overrides.custom:agent-bridge` 블록은 표준 형태로 덮어씀)
+  - 다시 실행 시: 위 값이 모두 맞고 middleware `/v1/models`에 `junie`·`kilo`·`freebuff`가 보이면 건너뜀. 빠진 부분만 복구하고, bridge 설정을 고치면 middleware를 재시작해 다시 확인함. `Open Agent Relay` 작업을 일부러 꺼 뒀으면 되살리지 않음
+- 의존성: Python·Freebuff CLI·Kilo CLI·Hermes Agent·Junie CLI 단계 뒤에 실행함. 세 CLI 명령이 없으면 실패로 알리고, 로그인은 확인하지 않음. Freebuff 모델은 별도 Freebuff Bridge(`127.0.0.1:7799`, [tools/agent-bridge/setup-freebuff-bridge.ps1](../../tools/agent-bridge/setup-freebuff-bridge.ps1))도 떠 있어야 답함. 이 브리지 설치는 desktop 전체 셋업에 포함되지 않고, 작업이 이미 등록돼 켜져 있으면 이 단계가 멈춘 브리지를 다시 시작해 health를 확인함. 작업을 일부러 꺼 뒀으면 되살리지 않음
+- 텔레메트리: 이 단계가 추가하는 수집은 없음. middleware는 `127.0.0.1`에만 바인딩하고 `usage.log`에 대화 본문과 토큰을 기록하지 않음
+- 적용: provider를 고친 뒤에는 Hermes 게이트웨이·Desktop 앱을 재시작해야 새 이름이 보이고, 기존 방에서는 `/model custom:agent-bridge:junie` 등으로 모델을 다시 골라야 함
+- 구조와 어댑터 설명: [tools/agent-bridge/README.md](../../tools/agent-bridge/README.md)
 
 
 ### Kiro CLI
@@ -637,7 +646,7 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
 </details>
 
 <details>
-<summary><strong>5. 스킬 · 플러그인 · MCP · 자동화 (17개 항목)</strong></summary>
+<summary><strong>5. 스킬 · 플러그인 · MCP · 자동화 (19개 항목)</strong></summary>
 
 ### Humanizer 스킬
 
@@ -861,6 +870,23 @@ irm https://reasonmachines.com/network/install.ps1 | iex
 - 사용법: `markitdown <문서> -o <출력.md>`로 바꾼 뒤 마크다운을 에이전트에 줌
 - 한계: HWP 미지원. 스캔본 PDF는 글자를 읽지 못하고, 그림·그래프가 많은 문서는 원본 확인이 필요함
 
+### reverse-api-engineer
+
+- Setup: [scripts/setup-reverse-api-engineer.ps1](scripts/setup-reverse-api-engineer.ps1) ([reverse-api-engineer](https://github.com/kalil0321/reverse-api-engineer)를 uv tool로 설치하고(PyPI `reverse-api-engineer==0.20.0`, uv가 없으면 공식 standalone installer로 `~/.local/bin`에 함께 설치), API 없는 웹사이트를 탐색해 API 클라이언트 코드를 만드는 용도. 설정 템플릿·실행 래퍼는 [tools/reverse-api-engineer](../../tools/reverse-api-engineer/README.md)에 둠)
+  - 다시 실행 시: `reverse-api-engineer` 명령이 있고 버전이 0.20.0이며 보장값(아래)이 설정에 있으면 건너뜀. 빠진 부분만 복구
+  - 보장값: `sdk=opencode`(무료 OpenCode 경로, 모델 `big-pickle`), `hide_credentials=true`(쿠키·토큰을 모델에게 가림), `agent_provider=chrome-mcp`, `output_language=python`. 템플릿은 `tools/reverse-api-engineer/config.json`
+- 데이터 위치: 저장소 밖 `~/.reverse-api/`만 사용. 기록(HAR)과 생성 클라이언트 `.env`에 쿠키·토큰이 평문으로 남아 공개 저장소 안에 두지 않음. 다룬 뒤에는 `reverse-api-engineer purge`로 기록 삭제
+- 텔레메트리: 자체 코드에 없음(2026-12-29 격리 실측). 모델 호출은 설정한 에이전트 쪽으로 나감
+- 사용법: `reverse-api-engineer agent --headless -u <url> -p "<원하는 것>"` 또는 `tools\reverse-api-engineer\rae.ps1` 래퍼. 실제 탐색에는 Node.js/npx와 Chrome 필요
+- 한계: 실제 탐색·클라이언트 생성은 미확인(설치·dry-run까지 실측). 자격증명 가리기는 스크린샷·도구 오류로 새어 나갈 수 있음
+
+
+### duckchat
+
+- Setup: [../generic-windows/scripts/setup-duckchat.ps1](../generic-windows/scripts/setup-duckchat.ps1) (공용 모듈. [duckduckgo-chat-cli](https://github.com/benoitpetit/duckduckgo-chat-cli) 공식 GitHub 릴리스 실행 파일을 SHA-256 대조 후 `%LOCALAPPDATA%\Programs\duckchat\duckchat.exe`에 per-user 설치하고 User PATH에 등록. 관리자 권한 불필요. Chrome/Chromium 115 이상 필요)
+  - 다시 실행 시: 설치된 실행 파일과 User PATH 등록이 있으면 건너뜀
+- 텔레메트리: 별도 수집 설정 없음. 대화 내용은 Duck.ai로 전송됨
+- 사용법: `duckchat`으로 대화형 실행. 첫 실행 약관 수락은 설정에 미리 반영되고, 대시보드 비밀번호는 직접 설정
 
 </details>
 
