@@ -1,0 +1,14 @@
+services:
+  moonshine-ko:
+    image: python:3.13-slim
+    container_name: moonshine-ko
+    restart: "no"
+    ports:
+      - "10302:10300"
+    volumes:
+      - ./data:/data
+      - ./wyoming_moonshine_ko.py:/app/wyoming_moonshine_ko.py:ro
+    working_dir: /app
+    command: >
+      sh -c "pip install -q onnxruntime numpy tokenizers &&
+             python3 wyoming_moonshine_ko.py --model-dir /data/model --port 10300"
