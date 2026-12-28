@@ -117,7 +117,7 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
 
 ### 트레이 아이콘
 
-- Setup: [scripts/setup-tray-icons.ps1](scripts/setup-tray-icons.ps1) (블루투스, 하드웨어 안전하게 제거, NVIDIA Container 아이콘 표시. `-All`을 붙이면 가능한 모든 트레이 아이콘 표시)
+- Setup: [scripts/setup-tray-icons.ps1](scripts/setup-tray-icons.ps1) (전체 셋업에서는 `-All`로 가능한 모든 트레이 아이콘 표시. 블루투스 아이콘 포함. 단독 실행 시 블루투스, 하드웨어 안전하게 제거, NVIDIA Container만 표시)
   - 다시 실행 시: 이미 표시로 설정돼 있으면 건너뜀
 
 ### 기본 오디오 출력 백업·복구
