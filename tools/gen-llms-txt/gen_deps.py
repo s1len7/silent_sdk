@@ -11,24 +11,32 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 ORG_CHART = ROOT / "docs" / "architecture" / "org-chart.md"
 OUT = ROOT / "docs" / "index.html"
 
-# 검증된 공개 공식 Status/Docs 링크만 매핑 (비밀값·내부 도메인·IP 금지)
+LINK_ORDER: tuple[str, ...] = ("Site", "Docs", "GitHub", "Status")
+
+
+def _normalize_links(links: list[list[str]]) -> list[list[str]]:
+    order = {k: i for i, k in enumerate(LINK_ORDER)}
+    return sorted(links, key=lambda pair: (order.get(pair[0], len(order)), pair[0]))
+
+
+# 검증된 공개 공식 Site · Docs · GitHub · Status 링크만 매핑 (비밀값·내부 도메인·IP 금지)
 AGENT_LINKS: dict[str, list[list[str]]] = {
-    "Cline": [["Site", "https://cline.bot/"], ["GitHub", "https://github.com/cline/cline"]],
-    "Hermes": [["Site", "https://nousresearch.com/"], ["GitHub", "https://github.com/NousResearch/hermes-agent"]],
-    "OpenCode": [["Site", "https://opencode.ai/"], ["GitHub", "https://github.com/anomalyco/opencode"]],
-    "Kilo": [["Docs", "https://kilocode.ai/docs"]],
-    "Junie": [["Docs", "https://www.jetbrains.com/junie/"]],
+    "Cline": [["Site", "https://cline.bot/"], ["Docs", "https://docs.cline.bot/"], ["GitHub", "https://github.com/cline/cline"]],
+    "Hermes": [["Site", "https://nousresearch.com/"], ["Docs", "https://hermes-agent.nousresearch.com/docs/"], ["GitHub", "https://github.com/NousResearch/hermes-agent"]],
+    "OpenCode": [["Site", "https://opencode.ai/"], ["Docs", "https://opencode.ai/docs"], ["GitHub", "https://github.com/anomalyco/opencode"]],
+    "Kilo": [["Site", "https://kilocode.ai/"], ["Docs", "https://kilocode.ai/docs"], ["GitHub", "https://github.com/Kilo-Org/kilocode"]],
+    "Junie": [["Site", "https://www.jetbrains.com/junie/"]],
     "Freebuff": [["Site", "https://freebuff.com/"]],
-    "Kiro": [["Site", "https://kiro.dev/"]],
+    "Kiro": [["Site", "https://kiro.dev/"], ["Docs", "https://kiro.dev/docs/"]],
     "Grok Build": [["Site", "https://x.ai/"]],
-    "Codex": [["Status", "https://status.openai.com"]],
+    "Codex": [["Docs", "https://developers.openai.com/codex"], ["GitHub", "https://github.com/openai/codex"], ["Status", "https://status.openai.com"]],
     "Antigravity": [["Site", "https://antigravity.google/"]],
-    "Copilot CLI": [["Status", "https://www.githubstatus.com"]],
+    "Copilot CLI": [["Docs", "https://docs.github.com/en/copilot/concepts/agents/about-copilot-cli"], ["GitHub", "https://github.com/github/copilot-cli"], ["Status", "https://www.githubstatus.com"]],
     "Devin": [["Site", "https://devin.ai/"], ["Docs", "https://docs.devin.ai"]],
     "Reason": [["Site", "https://reason.bot"]],
     "Aside": [["Site", "https://aside.com/"]],
     "DuckChat": [["Site", "https://duck.ai/"]],
-    "Plug and AI": [["Slack Status", "https://slack-status.com"]],
+    "Plug and AI": [["Site", "https://slack.com/"], ["Status", "https://slack-status.com"]],
     "Muse": [["Site", "https://muse.ai/"]],
     "Pickle": [["Site", "https://pickle.com/"]],
 }
@@ -73,32 +81,32 @@ STATIC_GROUPS: list[dict] = [
         "id": "comms",
         "title": "소통 · 코드",
         "items": [
-            {"name": "Discord", "mode": "REST Poll", "impact": "표준 소통 채널(#hub-main) 폴링·봇 중계 중단", "links": [["Status", "https://discordstatus.com"]]},
-            {"name": "Slack", "mode": "OAuth / Bot", "impact": "보조 허브(#main-hub) 및 클라우드 봇 연동 지연", "links": [["Status", "https://slack-status.com"]]},
-            {"name": "Telegram", "mode": "Bot API", "impact": "telegram-bridge 알림·송수신 지연", "links": [["Bot API", "https://core.telegram.org/bots/api"]]},
-            {"name": "GitHub", "mode": "CLI / Actions", "impact": "저장소·CI·Dependabot·Pages 배포 중단", "links": [["Status", "https://www.githubstatus.com"], ["CI", "https://github.com/s1len7/silent_sdk/actions"]]},
+            {"name": "Discord", "mode": "REST Poll", "impact": "표준 소통 채널(#hub-main) 폴링·봇 중계 중단", "links": [["Site", "https://discord.com/"], ["Docs", "https://discord.com/developers/docs"], ["Status", "https://discordstatus.com"]]},
+            {"name": "Slack", "mode": "OAuth / Bot", "impact": "보조 허브(#main-hub) 및 클라우드 봇 연동 지연", "links": [["Site", "https://slack.com/"], ["Docs", "https://api.slack.com/"], ["Status", "https://slack-status.com"]]},
+            {"name": "Telegram", "mode": "Bot API", "impact": "telegram-bridge 알림·송수신 지연", "links": [["Site", "https://telegram.org/"], ["Docs", "https://core.telegram.org/bots/api"]]},
+            {"name": "GitHub", "mode": "CLI / Actions", "impact": "저장소·CI·Dependabot·Pages 배포 중단", "links": [["Site", "https://github.com/"], ["Docs", "https://docs.github.com/"], ["Status", "https://www.githubstatus.com"]]},
         ],
     },
     {
         "id": "infra",
         "title": "인프라 · 보안 · 클라우드",
         "items": [
-            {"name": "Cloudflare", "mode": "Edge / Tunnel", "impact": "Workers·외부 HTTPS 터널·Access 지연", "links": [["Status", "https://www.cloudflarestatus.com"]]},
-            {"name": "Tailscale", "mode": "Mesh VPN", "impact": "원격 장비 간 MagicDNS·SSH 접근 중단", "links": [["Status", "https://status.tailscale.com"]]},
-            {"name": "Bitwarden", "mode": "Vault CLI", "impact": "토큰·환경변수 우선 로드 실패(.env 폴백)", "links": [["Status", "https://status.bitwarden.com"]]},
-            {"name": "Docker", "mode": "Compose", "impact": "이미지 pull 및 로컬/NAS 컨테이너 기동 지연", "links": [["Status", "https://status.docker.com"]]},
-            {"name": "Supabase", "mode": "Postgres / RLS", "impact": "Agent Lounge DB·Realtime 연동 영향", "links": [["Status", "https://status.supabase.com"]]},
-            {"name": "Vercel", "mode": "Web Deploy", "impact": "Agent Lounge 프론트엔드 빌드·호스팅 영향", "links": [["Status", "https://www.vercel-status.com"]]},
+            {"name": "Cloudflare", "mode": "Edge / Tunnel", "impact": "Workers·외부 HTTPS 터널·Access 지연", "links": [["Site", "https://www.cloudflare.com/"], ["Docs", "https://developers.cloudflare.com/"], ["Status", "https://www.cloudflarestatus.com"]]},
+            {"name": "Tailscale", "mode": "Mesh VPN", "impact": "원격 장비 간 MagicDNS·SSH 접근 중단", "links": [["Site", "https://tailscale.com/"], ["Docs", "https://tailscale.com/kb/"], ["Status", "https://status.tailscale.com"]]},
+            {"name": "Bitwarden", "mode": "Vault CLI", "impact": "토큰·환경변수 우선 로드 실패(.env 폴백)", "links": [["Site", "https://bitwarden.com/"], ["Docs", "https://bitwarden.com/help/"], ["Status", "https://status.bitwarden.com"]]},
+            {"name": "Docker", "mode": "Compose", "impact": "이미지 pull 및 로컬/NAS 컨테이너 기동 지연", "links": [["Site", "https://www.docker.com/"], ["Docs", "https://docs.docker.com/"], ["Status", "https://status.docker.com"]]},
+            {"name": "Supabase", "mode": "Postgres / RLS", "impact": "Agent Lounge DB·Realtime 연동 영향", "links": [["Site", "https://supabase.com/"], ["Docs", "https://supabase.com/docs"], ["Status", "https://status.supabase.com"]]},
+            {"name": "Vercel", "mode": "Web Deploy", "impact": "Agent Lounge 프론트엔드 빌드·호스팅 영향", "links": [["Site", "https://vercel.com/"], ["Docs", "https://vercel.com/docs"], ["Status", "https://www.vercel-status.com"]]},
         ],
     },
     {
         "id": "routing",
         "title": "라우팅 · 셀프호스팅 OSS",
         "items": [
-            {"name": "OmniRoute", "mode": "Self-Host", "impact": "다중 제공자 라우팅·폴백 중단", "links": [["GitHub", "https://github.com/cheaper-inference/OmniRoute"]]},
-            {"name": "FreeLLMAPI", "mode": "Self-Host", "impact": "무료 LLM 통합 게이트웨이 중단", "links": [["GitHub", "https://github.com/tashfeenahmed/freellmapi"]]},
-            {"name": "Home Assistant", "mode": "Self-Host", "impact": "WOL·음성 비서(Assist)·집 제어 영향", "links": [["Docs", "https://www.home-assistant.io/docs/"]]},
-            {"name": "Synology DSM", "mode": "NAS", "impact": "리버스 프록시·컨테이너·백업 스케줄 영향", "links": [["Release", "https://www.synology.com/ko-kr/releaseNote/DSM"]]},
+            {"name": "OmniRoute", "mode": "Self-Host", "impact": "다중 제공자 라우팅·폴백 중단", "links": [["Site", "https://omniroute.online/"], ["GitHub", "https://github.com/cheaper-inference/OmniRoute"]]},
+            {"name": "FreeLLMAPI", "mode": "Self-Host", "impact": "무료 LLM 통합 게이트웨이 중단", "links": [["Site", "https://freellmapi.com/"], ["GitHub", "https://github.com/tashfeenahmed/freellmapi"]]},
+            {"name": "Home Assistant", "mode": "Self-Host", "impact": "WOL·음성 비서(Assist)·집 제어 영향", "links": [["Site", "https://www.home-assistant.io/"], ["Docs", "https://www.home-assistant.io/docs/"], ["GitHub", "https://github.com/home-assistant/core"]]},
+            {"name": "Synology DSM", "mode": "NAS", "impact": "리버스 프록시·컨테이너·백업 스케줄 영향", "links": [["Site", "https://www.synology.com/"], ["Docs", "https://www.synology.com/ko-kr/releaseNote/DSM"]]},
         ],
     },
 ]
@@ -123,7 +131,7 @@ def parse_agents_from_org_chart() -> list[dict]:
             "name": clean,
             "mode": mode,
             "impact": impact,
-            "links": AGENT_LINKS.get(clean, DEFAULT_AGENT_LINK),
+            "links": _normalize_links(AGENT_LINKS.get(clean, DEFAULT_AGENT_LINK)),
         }
         if clean in ICON_DOMAINS:
             entry["icon"] = ICON_DOMAINS[clean]
@@ -168,6 +176,7 @@ def build() -> tuple[str, int]:
     agents = parse_agents_from_org_chart()
     for grp in STATIC_GROUPS:
         for it in grp["items"]:
+            it["links"] = _normalize_links(it["links"])
             if it["name"] in ICON_DOMAINS:
                 it["icon"] = ICON_DOMAINS[it["name"]]
     groups = [
