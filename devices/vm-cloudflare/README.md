@@ -33,6 +33,19 @@
 - silent-inbox 공개 주소를 감싸는 프록시 Worker. 실제 NAS 주소는 Worker secret `ORIGIN_URL`에만 두고 저장소에 적지 않음
 - 토큰: Vaultwarden `CLOUDFLARE_API_TOKEN` 항목
 
+### kakao-skill
+
+- Setup: 없음. desktop 클론에서 `devices/vm-cloudflare/projects/kakao-skill`로 `wrangler deploy`해 배포
+- 주소: https://kakao-skill.s1lentium.workers.dev
+- 카카오톡 채널 `silent`(@silentium) 챗봇 스킬 서버. 개발 채널만 연결해 배포 없이 사용, 검색 허용 꺼짐. 보낸 사람 식별값으로 본인만 허용하는 로직 포함
+- 토큰: Vaultwarden `CLOUDFLARE_API_TOKEN` 사용
+
+#### 참고
+  - [카카오비즈니스가이드 챗봇 관리자센터](https://kakaobusiness.gitbook.io/main/tool/chatbot)
+  - [카카오비즈니스 파트너센터 채널](https://chatbot.kakao.com/)
+  - [카카오비즈니스 챗봇 관리자센터](https://business.kakao.com/space/10864779/dashboard)
+
+
 ## 참고
 
 - 무료 한도: Workers·D1 무료 등급 안. 유료 전환 없음
