@@ -29,10 +29,15 @@
 - [dotenv-secret](.agents/skills/dotenv-secret/SKILL.md): 스크립트가 .env 파일의 비밀값(ID·비밀번호·토큰·API 키)을 화면·로그·문서에 남기지 않고 읽어 써야 할 때 사용. 매번 파싱 코드를 새로 쓰지 않도록 scripts/dotenv.ps1 또는 scripts/dotenv.sh를 불러 쓴다. 키가 있는지만 확인하거나, 값을 변수에만 담아 요청에 쓰는 경우에 쓴다.
 - [free-model-check](.agents/skills/free-model-check/SKILL.md): 에이전트(OpenClaw, OpenCode 등)에 쓸 AI 모델을 고르거나 바꾸기 전에 사용. 무료로 답하는지와 도구 호출을 지원하는지 실제 요청으로 시험하고, 공통 규칙의 "AI 모델 선택" 순서로 비교·보고하는 절차.
 - [git-commit-push](.agents/skills/git-commit-push/SKILL.md): silent_sdk(또는 그 파생 저장소)에서 커밋·푸시를 요청받았을 때 사용. 작성자 설정, 여러 작업이 섞인 파일에서 일부만 커밋하는 법, 푸시 전 동기화 절차를 담음.
+- [git-pull](.agents/skills/git-pull/SKILL.md): /git-sync 명령어의 최신화 단계로만 사용. 뒤처짐 fast-forward와 갈렸을 때 병합 시도, 막히면 멈추는 절차.
+- [git-push-ci](.agents/skills/git-push-ci/SKILL.md): /git-sync 명령어의 푸시 단계로만 사용. 앞선 커밋 푸시와 CI 확인, 훅 차단 시 범위 안에서만 고치는 절차.
+- [git-report](.agents/skills/git-report/SKILL.md): /git-sync 명령어의 마지막 보고 단계로만 사용. 동기화 결과와 남은 변경을 보고하는 형식.
+- [git-resolve-conflict](.agents/skills/git-resolve-conflict/SKILL.md): /git-sync 또는 /resolve-conflict 명령어의 충돌 해결 단계로만 사용. 양쪽 보존 병합, 내용 충돌이면 멈춰 선택지를 제시하는 절차.
+- [git-state](.agents/skills/git-state/SKILL.md): /git-sync 명령어의 첫 단계로만 사용. fetch 후 앞섬·뒤처짐, 미커밋·스테이징·미병합 변경을 확인하는 절차.
 - [github-control](.agents/skills/github-control/SKILL.md): GitHub를 제어할 때 접근 방법과 도구 사용 우선순위를 정하는 절차. 이슈 등록·댓글, PR 생성·리뷰·머지, Discussion 읽기·댓글, Actions 확인, 릴리스, 저장소 검색처럼 GitHub 원격 상태를 읽거나 바꿀 때 쓴다. GitHub 주소(이슈·PR·Discussion 등)를 주고 내용이 뭔지 확인해 달라는 요청도 포함한다. "깃허브에 이슈 등록해", "PR 올려줘", "CI 결과 확인해", "이 Discussion 내용 알려줘" 같은 지시에 사용한다. 로컬 저장소의 커밋·푸시만 하는 작업은 git-commit-push 스킬을 쓴다. GitHub 개념만 묻는 질문과 로컬 git 이력 조회에는 쓰지 않는다.
 - [gmail-inbox-action](.agents/skills/gmail-inbox-action/SKILL.md): Gmail이 연결된 에이전트가 새 메일을 받았을 때 읽고 판단해 보고하거나 조용히 넘기는 절차. GitHub 알림(PR 리뷰 요청·CI 실패·이슈 답글), 보안 경고, 이용약관 개정 안내, 개인정보 이용·제공 내역 안내를 대상으로 한다.
 - [home-assistant](.agents/skills/home-assistant/SKILL.md): NAS(ds218plus)의 Home Assistant를 점검·수정할 때 사용. 자동화·헬퍼·엔티티를 만들거나 고칠 때, .storage 파일을 편집할 때, Assist 파이프라인과 검색 도구를 다룰 때, HA 업데이트와 재시작을 할 때.
-- [init](.agents/skills/init/SKILL.md): "silent_sdk 하위 폴더를 초기화(/init-dir)할 때 사용한다. README.md, 필요 시 AGENTS.md·.gitkeep·.gitignore(config-hygiene 연계)를 생성하고 check-dir-readme/check-references로 검증한다."
+- [init-dir](.agents/skills/init-dir/SKILL.md): "silent_sdk 하위 폴더를 초기화(/init-dir)할 때 사용한다. README.md, 필요 시 AGENTS.md·.gitkeep·.gitignore(config-hygiene 연계)를 생성하고 check-dir-readme/check-references로 검증한다."
 - [mermaid-diagram](.agents/skills/mermaid-diagram/SKILL.md): 아키텍처·흐름·시간축 Mermaid 다이어그램을 작성해 PNG와 `mermaid.live` 링크를 함께 제공하고 렌더링 결과를 직접 검수할 때 쓴다.
 - [nas-service-deploy](.agents/skills/nas-service-deploy/SKILL.md): NAS에 docker 프로젝트를 신설하거나 다른 장비에서 이전할 때 사용. compose 정본 작성, DSM API 배포, .env·데이터 백업, 역방향 프록시·인증서, Homepage 등록, 외부 확인까지의 순서와 판단 기준.
 - [network-addressing](.agents/skills/network-addressing/SKILL.md): 장비에 이름과 주소를 정하거나 주소 충돌·이름 해석 실패를 진단할 때 사용. hostname 원칙, AdGuard 이름 등록, DHCP 고정 예약, 방별 대역, 내부망 우선·Tailscale 보조의 순서와 판단 기준.
@@ -44,6 +49,7 @@
 - [reason-network-ops](.agents/skills/reason-network-ops/SKILL.md): Reason Network 원격 MCP/OAuth 연결, `list_team`의 `push`/`pull` tier 확인, `check_inbox`/`send_message` 점검, 회전형 `refresh_token` 보호 절차가 필요할 때 쓴다.
 - [remote-control](.agents/skills/remote-control/SKILL.md): TailRemote 원격제어를 점검·복구할 때 사용. 연결은 되는데 키 입력이 안 될 때, 잠금 화면·UAC에서 입력이 막힐 때, Remote Unlock 보조 서비스를 켤 때, 호스트가 Ready가 아닐 때, 방화벽 범위를 확인할 때. 화면 확인·브라우저 조작·데스크톱 자동화 도구(skydive, Windows-MCP, OpenCLI Browser, Chrome DevTools MCP, Playwright, agent-browser, Aside 등)를 고를 때도 사용.
 - [skill-creator](.agents/skills/skill-creator/SKILL.md): 새 에이전트 스킬(SKILL.md)을 만들거나, 원본 스킬을 대상 에이전트용으로 각색하거나, 기존 스킬을 크게 고칠 때 쓴다. 설치 전에 다른 에이전트 검토와 시험을 거친다. "스킬 만들어줘", "이 워크플로를 스킬로 만들어", 트리거가 잘못되는 스킬 수정 요청에 사용한다. 기존 스킬을 찾아 그대로 설치하는 경우(find-skills 담당), 오타·링크 같은 사소한 편집, 새 스킬이 필요 없는 일반 작업에는 쓰지 않는다.
+- [skill-sync-check](.agents/skills/skill-sync-check/SKILL.md): Muse 전용. /git-sync 명령어의 스킬 대조 단계로만 사용. VM 스킬과 정본 .agents/skills를 대조해 보고만 한다.
 - [slack-relay-message](.agents/skills/slack-relay-message/SKILL.md): Slack #main-hub에서 @Relay 멘션으로 로컬 에이전트를 호출하거나, Relay로 호출받은 에이전트가 답할 때, 답이 없을 때 원인을 진단할 때 사용한다. Hermes 전용 봇(@Hermes_Bot) 입구, 채널 백업·아카이브(channel-ops), 새 Slack 봇 앱 생성에는 쓰지 않는다.
 - [synology-ops](.agents/skills/synology-ops/SKILL.md): Synology NAS(ds218plus, DSM 7.4)를 일상 조작·진단·보안 점검할 때 사용. 컨테이너 프로젝트 빌드·시작·중지·삭제, 작업 스케줄러 등록, NAS 파일 복사, DSM 접속 불가·부하 장애 진단, API 오류 코드·보안 점검. DSM이 관리하는 상태는 SSH로 직접 건드리지 말고 synowebapi 공식 API로 한다. 프로젝트 신설·이전은 nas-service-deploy 스킬이 담당한다.
 - [telegram-ops](.agents/skills/telegram-ops/SKILL.md): tools/agent-bridge/telegram와 장비별 알림 스크립트로 텔레그램 메시지 전송·수정·청소·고정·리액션·파일 전송·명령 메뉴를 다룰 때
@@ -51,6 +57,7 @@
 - [todo](.agents/skills/todo/SKILL.md): silent_sdk TODO.md의 미완료 항목을 짧게 조회·추천하거나(/todo), origin/main 실근거와 대조해 완료 후보를 점검하거나(/todo sync), 완료된 Active 항목을 Completed 맨 밑으로 옮길 때
 - [verify-ai-tool-claims](.agents/skills/verify-ai-tool-claims/SKILL.md): AI 도구·서비스의 주장(무료 여부·기능·한도)을 공식 출처와 실측으로 검증하는 절차.
 - [verify-before-reporting](.agents/skills/verify-before-reporting/SKILL.md): 설치·변경·문서가 실제 사용에서 되는지 보고 전에 직접 증명하고, 위임·외부 에이전트 작업을 끝까지 감독하는 절차.
+- [vm-repo-sync](.agents/skills/vm-repo-sync/SKILL.md): Muse 전용. /git-sync 명령어의 VM 사본 최신화 단계로만 사용. 다른 에이전트는 건너뛴다.
 - [windows-headless](.agents/skills/windows-headless/SKILL.md): 장비 작업(특히 Windows)을 사용자 화면·키보드 포커스를 방해하지 않고 창 없이 실행하거나, 상시 서비스·예약 작업·.bat/.ps1 래퍼를 작성·점검할 때 사용.
 
 ## Commands (`.agents/commands/`)
@@ -66,14 +73,15 @@
 - [/delegate-prompt](.agents/commands/delegate-prompt.md): 자연어 지시문을 Objective / How / How to report 위임 프롬프트로 다듬는다
 - [/device-status](.agents/commands/device-status.md): 전 장비의 접속·부하·핵심 프로세스 상태를 한 표로 보여 준다
 - [/gh](.agents/commands/gh.md): gh CLI로 GitHub 이슈·PR을 조회·처리한다
+- [/git-sync](.agents/commands/git-sync.md): 로컬과 원격 main을 양방향으로 수렴시킨다 (따라잡기, 병합, 충돌 해결, 푸시, CI 확인까지 원샷)
 - [/init-dir](.agents/commands/init-dir.md): silent_sdk 하위 폴더를 초기화한다 (README.md, 조건부 AGENTS.md/.gitkeep/.gitignore, 훅 검증)
-- [/muse-sync](.agents/commands/muse-sync.md): silent_sdk 저장소를 원격 main과 동기화한다 (Muse 전용)
 - [/new-skill](.agents/commands/new-skill.md): metadata 표준을 포함한 새 스킬(SKILL.md) 기본 템플릿을 생성한다
 - [/open-work](.agents/commands/open-work.md): 착수 후 닫히지 않은 열린 업무를 점검한다
 - [/pend](.agents/commands/pend.md): /pending-commits 별칭
 - [/pending-commits](.agents/commands/pending-commits.md): 커밋 대기 목록을 기능별로 묶어 보여 준다 (별칭 /pend)
 - [/qa](.agents/commands/qa.md): 정적(Pickle) / 동적(Muse) 테스트 체크리스트를 실행·정리한다
 - [/quota-check](.agents/commands/quota-check.md): 무료 모델·에이전트의 한도·종료일·도구 호출 가능 여부를 점검한다
+- [/resolve-conflict](.agents/commands/resolve-conflict.md): 진행 중인 병합 충돌만 해결한다
 - [/signup-service](.agents/commands/signup-service.md): 무료 서비스에 가입하고 키를 발급받아 Vaultwarden에 저장한다
 - [/summon](.agents/commands/summon.md): Discord 허브에 에이전트를 소집해 작업을 분배하고 취합한다
 - [/todo](.agents/commands/todo.md): TODO.md 미완료 현황·추천(/todo), origin/main 근거 대조(/todo sync), 완료 항목 Completed 이동
@@ -114,7 +122,6 @@
 - [agent-auto-resume](tools/agent-auto-resume/README.md): agent-auto-resume
 - [agent-bridge](tools/agent-bridge/README.md): OpenAgentRelay
 - [agent-lounge](tools/agent-lounge/README.md): Agent Lounge (공개 AI 에이전트 라운지 MVP)
-- [background-tray](tools/background-tray/README.md): Background Tray
 - [bank-statement-ocr](tools/bank-statement-ocr/README.md): bank-statement-ocr
 - [bw-session](tools/bw-session/README.md): bw-session
 - [channel-ops](tools/channel-ops/README.md): 채널 운영 자동화 (`tools/channel-ops`)
@@ -134,6 +141,7 @@
 - [pickle-remote-bridge](tools/pickle-remote-bridge/README.md): pickle-remote-bridge (`HTTPS 443` 화이트리스트 원격 실행 브리지)
 - [quick-tunnel](tools/quick-tunnel/README.md): quick-tunnel
 - [silent-log](tools/silent-log/README.md): silent-log
+- [silent-tray](tools/silent-tray/README.md): Silent Tray
 - [silent-update-repository](tools/silent-update-repository/README.md): silent-update-repository
 - [skip-audit](tools/skip-audit/README.md): skip-audit
 - [ssh-key-backup](tools/ssh-key-backup/README.md): ssh-key-backup
