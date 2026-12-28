@@ -138,7 +138,7 @@ if [ $# -eq 0 ]; then
         sh .githooks/check-path-verify.sh $staged_setup || fail=1
     fi
     # 콘솔 창을 띄우는 실행 패턴을 막는다.
-    staged_headless=$(git diff --cached --name-only --diff-filter=ACM -- '*.ps1' '*.py' '*.bat' '*.cmd')
+    staged_headless=$(git diff --cached --name-only --diff-filter=ACM -- '*.ps1' '*.py' '*.bat' '*.cmd' '*.json')
     if [ -n "$staged_headless" ]; then
         # shellcheck disable=SC2086
         sh .githooks/check-headless.sh $staged_headless || fail=1
@@ -188,7 +188,7 @@ elif [ "$1" = "--all" ]; then
         END { judge(); exit bad }
     ' || fail=1
     # shellcheck disable=SC2046
-    sh .githooks/check-headless.sh $(git ls-files -- '*.ps1' '*.py' '*.bat' '*.cmd') || fail=1
+    sh .githooks/check-headless.sh $(git ls-files -- '*.ps1' '*.py' '*.bat' '*.cmd' '*.json') || fail=1
     git ls-files | {
         bad=0
         while IFS= read -r f; do

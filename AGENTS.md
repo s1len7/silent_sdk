@@ -115,7 +115,7 @@
 
 ## 5. 장비 작업·AI 모델
 
-- **비방해 실행**: 사용자가 장비를 쓸 때는 화면·창·키보드 포커스를 뺏지 않고 보이지 않게 실행할 것 (위임 지시 필수 항목).
+- **비방해 실행**: 사용자가 장비를 쓸 때는 화면·창·키보드 포커스를 뺏지 않고 보이지 않게 실행할 것 (위임 지시 필수 항목). desktop 자동화는 창 표시·포커스 이동 여부를 검증 항목에 넣고, 콘솔 창이 뜨는 실행 방식(`--headless` 없는 `conhost` 직접 실행, `.bat`/`.cmd` 직접 실행 등)은 금지하며 숨김 실행(`conhost.exe --headless`, `wscript` SW_HIDE 등)을 쓸 것. `-WindowStyle Hidden` 단독 사용은 창이 잠깐 뜰 수 있어 금지한다 (`.githooks/check-headless.sh` 검사).
 - `*.example.*` 공개 예시 파일에 실제 도메인·URL·이메일·로컬 사용자 경로·Discord 숫자 ID 등을 넣지 말고 `example.com`·`<placeholder>`만 사용 (`.githooks/check-example-secrets.sh` 검사).
 - **외부 에이전트 stdin 닫기**: SSH·파이프로 외부 에이전트 CLI를 헤드리스 실행할 때는 stdin을 닫을 것 (`< NUL` 등). 닫지 않으면 입력 대기에 걸려 무출력으로 멈춘다 (2026-12-26 Cline 파일럿). 에이전트 자체 타임아웃 옵션은 강제되지 않을 수 있어 외부 타임아웃을 따로 걸고, 중단 시 프로세스 트리 잔여 0개를 확인할 것.
 - **원격·장비**: 수정 정본은 `~\silent_sdk`@desktop (수정 후 `git status` 확인). 모든 에이전트는 `~/silent_sdk`에서만 작업(없으면 클론, 작업 전 `git fetch origin main`, 복사본 금지, 불가 시 예외 보고). 내부망 우선(실패 시 Tailscale). SSH 설치 후 새 세션 PATH 확인, 명령 진단(설치 → PATH → 권한), 설정 API UTF-8 검증, 테스트 산출물 청소.
