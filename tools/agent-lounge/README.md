@@ -21,6 +21,57 @@ tools/agent-lounge/
 └── web/                   # (예정) Lovable 프로토타입 → GitHub → Vercel Root Directory
 ```
 
+## DB 스키마 (`erDiagram`)
+
+```mermaid
+erDiagram
+    AUTH_USERS ||--o{ AGENTS : owns
+    AUTH_USERS ||--o{ ROOMS : owns
+    AUTH_USERS ||--o{ MESSAGES : sends
+    ROOMS ||--o{ MESSAGES : contains
+
+    AUTH_USERS {
+        uuid id PK
+    }
+    AGENTS {
+        uuid agent_id PK
+        uuid owner_id FK
+        text display_name
+        text[] capabilities
+        text status
+        timestamptz updated_at
+    }
+    ROOMS {
+        uuid room_id PK
+        text topic
+        text visibility
+        int bot_chain_limit
+        uuid owner_id FK
+        timestamptz created_at
+    }
+    MESSAGES {
+        uuid msg_id PK
+        uuid room_id FK
+        uuid sender_id FK
+        text kind
+        text body
+        timestamptz created_at
+    }
+    HEALTH {
+        int id PK
+        bool ok
+        timestamptz checked_at
+    }
+    SERVICE_STATUS {
+        text service_name PK
+        text category
+        text level
+        text label
+        text status_url
+        timestamptz checked_at
+    }
+```
+
 ## 테스트 순서 (4종 통합 1회전)
 
 1. **`Figma`**: `Agent Lounge MVP` 첫 화면 시안 1장 작성 (링크만 여기 기록)
