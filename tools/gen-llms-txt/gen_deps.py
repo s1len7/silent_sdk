@@ -194,57 +194,268 @@ def build() -> tuple[str, int]:
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex, nofollow">
-      <title>silent_sdk · External Dependencies</title>
+  <title>silent_sdk · External Dependencies</title>
   <style>
-    :root {{ --bg:#fff; --surface:#f6f8fa; --border:#d0d7de; --text:#1f2328; --muted:#59636e; --accent:#0969da; --accent-soft:#ddf4ff; --badge-bg:#eaeef2; --badge-fg:#24292f; }}
-    @media (prefers-color-scheme: dark) {{
-      :root {{ --bg:#0d1117; --surface:#151b23; --border:#3d444d; --text:#f0f6fc; --muted:#9198a1; --accent:#4493f8; --accent-soft:#0c2d4d; --badge-bg:#212830; --badge-fg:#cdd9e5; }}
+    :root {{
+      --bg: #fafafa;
+      --card: #ffffff;
+      --muted-bg: #f4f4f5;
+      --border: #e4e4e7;
+      --border-hover: #a1a1aa;
+      --fg: #09090b;
+      --muted: #71717a;
+      --primary: #18181b;
+      --primary-fg: #fafafa;
+      --ring: rgba(24, 24, 27, 0.08);
     }}
-    * {{ box-sizing:border-box; }}
-    body {{ margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Malgun Gothic",sans-serif; background:var(--bg); color:var(--text); line-height:1.5; }}
-    main {{ max-width:900px; margin:0 auto; padding:28px 16px 56px; }}
-    header {{ margin-bottom:16px; padding-bottom:14px; border-bottom:1px solid var(--border); }}
-    h1 {{ margin:0 0 6px; font-size:1.5rem; }}
-    .lead {{ margin:0; color:var(--muted); font-size:0.9rem; }}
-    .pills {{ display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; }}
-    .pill {{ padding:4px 10px; border-radius:999px; background:var(--accent-soft); color:var(--accent); font-size:0.8rem; font-weight:600; text-decoration:none; border:none; cursor:pointer; }}
-    .pill.alt {{ background:var(--surface); color:var(--text); border:1px solid var(--border); }}
-    .pill.active {{ background:var(--accent); color:#fff; }}
-    input {{ width:100%; margin:14px 0 8px; padding:10px 12px; border-radius:8px; border:1px solid var(--border); background:var(--surface); color:var(--text); font-size:0.94rem; }}
-    .filters {{ display:flex; flex-wrap:wrap; gap:6px; margin-bottom:8px; }}
-    h2 {{ font-size:1.05rem; margin:22px 0 10px; }}
-    .cnt {{ color:var(--muted); font-weight:500; font-size:0.84rem; }}
-    .grid {{ display:grid; grid-template-columns:repeat(auto-fit,minmax(245px,1fr)); gap:10px; }}
-    .card {{ padding:12px 14px; background:var(--surface); border:1px solid var(--border); border-radius:10px; display:flex; flex-direction:column; gap:6px; }}
-    .top {{ display:flex; justify-content:space-between; align-items:center; gap:8px; }}
-    .title-wrap {{ display:flex; align-items:center; gap:8px; min-width:0; }}
-    .ico {{ width:20px; height:20px; border-radius:4px; flex-shrink:0; background:var(--badge-bg); object-fit:contain; }}
-    .ico-fb {{ width:20px; height:20px; border-radius:4px; flex-shrink:0; background:var(--accent-soft); color:var(--accent); font-size:0.7rem; font-weight:700; display:inline-flex; align-items:center; justify-content:center; }}
-    .top strong {{ font-size:0.95rem; }}
-    .badge {{ font-size:0.71rem; font-weight:600; padding:2px 7px; border-radius:999px; background:var(--badge-bg); color:var(--badge-fg); white-space:nowrap; }}
-    .impact {{ font-size:0.8rem; color:var(--muted); margin:0; display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; }}
-    .links {{ display:flex; gap:10px; flex-wrap:wrap; margin-top:auto; padding-top:4px; }}
-    .links a {{ font-size:0.8rem; color:var(--accent); text-decoration:none; font-weight:600; }}
-    footer {{ margin-top:32px; padding-top:12px; border-top:1px solid var(--border); font-size:0.8rem; color:var(--muted); }}
-    footer a {{ color:var(--accent); text-decoration:none; }}
+    @media (prefers-color-scheme: dark) {{
+      :root {{
+        --bg: #09090b;
+        --card: #111113;
+        --muted-bg: #18181b;
+        --border: #27272a;
+        --border-hover: #52525b;
+        --fg: #fafafa;
+        --muted: #a1a1aa;
+        --primary: #fafafa;
+        --primary-fg: #09090b;
+        --ring: rgba(250, 250, 250, 0.12);
+      }}
+    }}
+    * {{ box-sizing: border-box; }}
+    html {{ -webkit-font-smoothing: antialiased; }}
+    body {{
+      margin: 0;
+      font-family: "Pretendard", -apple-system, BlinkMacSystemFont, "Segoe UI", "Malgun Gothic", sans-serif;
+      background: var(--bg);
+      color: var(--fg);
+      line-height: 1.5;
+    }}
+    main {{ max-width: 980px; margin: 0 auto; padding: 40px 20px 64px; }}
+    header {{
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      margin-bottom: 24px;
+      padding-bottom: 22px;
+      border-bottom: 1px solid var(--border);
+    }}
+    .brand {{ display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }}
+    h1 {{ margin: 0; font-size: 1.65rem; font-weight: 700; letter-spacing: -0.03em; }}
+    .tag {{
+      font-size: 0.72rem;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 6px;
+      background: var(--muted-bg);
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }}
+    .lead {{ margin: 0; color: var(--muted); font-size: 0.92rem; }}
+    .nav {{ display: flex; flex-wrap: wrap; gap: 6px; }}
+    .btn {{
+      display: inline-flex;
+      align-items: center;
+      height: 32px;
+      padding: 0 12px;
+      border-radius: 6px;
+      font-size: 0.81rem;
+      font-weight: 500;
+      text-decoration: none;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--fg);
+      transition: background 120ms, border-color 120ms;
+    }}
+    .btn:hover {{ background: var(--muted-bg); border-color: var(--border-hover); }}
+    .btn.primary {{ background: var(--primary); color: var(--primary-fg); border-color: var(--primary); }}
+    .btn.primary:hover {{ opacity: 0.9; }}
+    .toolbar {{
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-bottom: 10px;
+    }}
+    @media (min-width: 680px) {{
+      .toolbar {{ flex-direction: row; align-items: center; justify-content: space-between; }}
+    }}
+    .search-wrap {{ position: relative; flex: 1; max-width: 340px; }}
+    input {{
+      width: 100%;
+      height: 38px;
+      padding: 0 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--fg);
+      font-size: 0.88rem;
+      outline: none;
+      transition: border-color 120ms, box-shadow 120ms;
+    }}
+    input::placeholder {{ color: var(--muted); }}
+    input:focus {{ border-color: var(--border-hover); box-shadow: 0 0 0 3px var(--ring); }}
+    .filters {{
+      display: flex;
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      gap: 4px;
+      padding: 3px;
+      border-radius: 8px;
+      background: var(--muted-bg);
+      border: 1px solid var(--border);
+      scrollbar-width: none;
+    }}
+    .filters::-webkit-scrollbar {{ display: none; }}
+    .tab {{
+      height: 30px;
+      padding: 0 11px;
+      border-radius: 6px;
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-size: 0.8rem;
+      font-weight: 500;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 120ms, color 120ms;
+    }}
+    .tab:hover {{ color: var(--fg); }}
+    .tab.active {{
+      background: var(--card);
+      color: var(--fg);
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+    }}
+    h2 {{
+      font-size: 0.92rem;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      color: var(--fg);
+      margin: 28px 0 12px;
+    }}
+    .grid {{
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+      gap: 12px;
+    }}
+    .card {{
+      padding: 16px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      transition: border-color 140ms, transform 140ms;
+    }}
+    .card:hover {{ border-color: var(--border-hover); transform: translateY(-1px); }}
+    .top {{ display: flex; justify-content: space-between; align-items: center; gap: 10px; }}
+    .title-wrap {{ display: flex; align-items: center; gap: 9px; min-width: 0; }}
+    .ico {{
+      width: 24px;
+      height: 24px;
+      border-radius: 6px;
+      flex-shrink: 0;
+      background: var(--muted-bg);
+      border: 1px solid var(--border);
+      object-fit: contain;
+      padding: 2px;
+    }}
+    .ico-fb {{
+      width: 24px;
+      height: 24px;
+      border-radius: 6px;
+      flex-shrink: 0;
+      background: var(--muted-bg);
+      border: 1px solid var(--border);
+      color: var(--fg);
+      font-size: 0.72rem;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }}
+    .top strong {{ font-size: 0.94rem; font-weight: 600; letter-spacing: -0.01em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }}
+    .badge {{
+      font-size: 0.7rem;
+      font-weight: 500;
+      padding: 2px 8px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--muted-bg);
+      color: var(--muted);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }}
+    .impact {{
+      font-size: 0.82rem;
+      color: var(--muted);
+      margin: 0;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }}
+    .links {{
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-top: auto;
+      padding-top: 4px;
+    }}
+    .links a {{
+      font-size: 0.76rem;
+      font-weight: 500;
+      padding: 3px 8px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      color: var(--fg);
+      text-decoration: none;
+      background: transparent;
+      transition: background 120ms, border-color 120ms;
+    }}
+    .links a:hover {{ background: var(--muted-bg); border-color: var(--border-hover); }}
+    footer {{
+      margin-top: 40px;
+      padding-top: 16px;
+      border-top: 1px solid var(--border);
+      font-size: 0.78rem;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+    }}
+    footer a {{ color: var(--fg); text-decoration: none; font-weight: 500; }}
+    footer a:hover {{ text-decoration: underline; }}
+    code {{ font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.82em; }}
   </style>
 </head>
 <body>
   <main>
     <header>
-      <h1>silent_sdk <span class="cnt">deps</span></h1>
-      <p class="lead"><code>org-chart.md</code> 정본 자동 파싱 · 외부 의존성 관제판 (실 도메인·IP·토큰 비노출)</p>
-      <div class="pills">
-        <a class="pill" href="https://github.com/s1len7/silent_sdk/blob/main/llms.txt">llms.txt</a>
-        <a class="pill alt" href="https://github.com/s1len7/silent_sdk/blob/main/docs/architecture/org-chart.md">org-chart.md</a>
-        <a class="pill alt" href="https://github.com/s1len7/silent_sdk/blob/main/docs/architecture/agent-profiles.md">agent-profiles.md</a>
-        <a class="pill alt" href="https://github.com/s1len7/silent_sdk">GitHub</a>
+      <div class="brand">
+        <h1>silent_sdk</h1>
+        <span class="tag">External Dependencies</span>
+      </div>
+      <p class="lead"><code>org-chart.md</code> 정본에서 자동 생성한 외부 서비스·에이전트 관제판</p>
+      <div class="nav">
+        <a class="btn primary" href="https://github.com/s1len7/silent_sdk">GitHub</a>
+        <a class="btn" href="https://github.com/s1len7/silent_sdk/blob/main/llms.txt">llms.txt</a>
+        <a class="btn" href="https://github.com/s1len7/silent_sdk/blob/main/docs/architecture/org-chart.md">org-chart.md</a>
+        <a class="btn" href="https://github.com/s1len7/silent_sdk/blob/main/docs/architecture/agent-profiles.md">agent-profiles.md</a>
       </div>
     </header>
-    <input id="q" type="search" placeholder="검색 (예: discord, cline, oauth, mcp, docker)">
-    <div class="filters" id="filters"></div>
+    <div class="toolbar">
+      <div class="search-wrap">
+        <input id="q" type="search" placeholder="서비스·에이전트 검색...">
+      </div>
+      <div class="filters" id="filters"></div>
+    </div>
     <div id="app"></div>
-    <footer>generated by <code>tools/gen-llms-txt/gen_deps.py</code> · <a href="https://github.com/s1len7/silent_sdk/blob/main/docs/README.md">docs/README.md</a></footer>
+    <footer>
+      <span>Generated by <code>tools/gen-llms-txt/gen_deps.py</code></span>
+      <a href="https://github.com/s1len7/silent_sdk/blob/main/docs/README.md">docs/README.md</a>
+    </footer>
   </main>
   <script>
     const GROUPS = {data_json};
@@ -254,7 +465,7 @@ def build() -> tuple[str, int]:
     const qEl = document.getElementById('q');
     function renderFilters() {{
       const btns = [{{ id: 'all', label: '전체' }}, ...GROUPS.map(g => ({{ id: g.id, label: g.title.replace(/ \\(.*/, '') }}))];
-      filtersEl.innerHTML = btns.map(b => `<button class="pill alt ${{b.id === activeGroup ? 'active' : ''}}" data-g="${{b.id}}">${{b.label}}</button>`).join('');
+      filtersEl.innerHTML = btns.map(b => `<button class="tab ${{b.id === activeGroup ? 'active' : ''}}" data-g="${{b.id}}">${{b.label}}</button>`).join('');
       filtersEl.querySelectorAll('button').forEach(btn => btn.addEventListener('click', () => {{ activeGroup = btn.dataset.g; renderFilters(); render(); }}));
     }}
     function esc(s) {{ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }}
@@ -273,8 +484,8 @@ def build() -> tuple[str, int]:
         const items = g.items.filter(it => !v || `${{it.name}} ${{it.mode}} ${{it.impact}}`.toLowerCase().includes(v));
         if (!items.length) return '';
         const cards = items.map(it => {{
-          const links = it.links.map(([l, u]) => `<a href="${{u}}" target="_blank" rel="noopener noreferrer">${{esc(l)}} ↗</a>`).join('');
-          return `<div class="card"><div class="top"><span class="title-wrap">${{iconHtml(it)}}<strong>${{esc(it.name)}}</strong></span><span class="badge">${{esc(it.mode)}}</span></div><p class="impact">${{esc(it.impact)}}</p><div class="links">${{links}}</div></div>`;
+          const links = it.links.map(([l, u]) => `<a href="${{u}}" target="_blank" rel="noopener noreferrer">${{esc(l)}}</a>`).join('');
+          return `<article class="card"><div class="top"><span class="title-wrap">${{iconHtml(it)}}<strong>${{esc(it.name)}}</strong></span><span class="badge">${{esc(it.mode)}}</span></div><p class="impact">${{esc(it.impact)}}</p><div class="links">${{links}}</div></article>`;
         }}).join('');
         return `<section><h2>${{esc(g.title)}}</h2><div class="grid">${{cards}}</div></section>`;
       }}).join('') || '<p class="lead">일치하는 항목이 없어요.</p>';
