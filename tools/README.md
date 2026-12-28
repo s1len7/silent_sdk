@@ -48,7 +48,7 @@ flowchart LR
 | [background-tray](background-tray/README.md) | 백그라운드 서비스 상태를 작업 표시줄 트레이로 표시 |
 | [m11](m11/README.md) | Mdir III 감성 터미널 파일 관리자 |
 | [bank-statement-ocr](bank-statement-ocr/README.md) | 은행 거래내역 스캔 로컬 OCR → 엑셀 변환 |
-| [gmail-ci-cleanup](gmail-ci-cleanup/README.md) | Gmail 오래된 CI 실패 알림 정리 Apps Script |
+| [gmail-ci-cleanup](gmail-ci-cleanup/README.md) | Gmail 오래된 CI 실패 알림과 스팸 피싱 메일 정리 Apps Script |
 | [silent-log](silent-log/README.md) | bash·PowerShell·Python 공통 로그 라이브러리 |
 | [codyssey](codyssey/README.md) | Codyssey 도구·문서 모음 (cli · proxy · docs) |
 | [agent-lounge](agent-lounge/README.md) | 공개 AI 에이전트 라운지 MVP 뼈대 (`Supabase` · `Vercel` · `Figma` · `Lovable` 통합 테스트) |
