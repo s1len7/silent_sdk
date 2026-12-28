@@ -128,6 +128,7 @@ def build_html(md_text: str) -> str:
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
   <title>silent_sdk (auto index)</title>
   <style>
     :root {{ --bg:#fff; --surface:#f6f8fa; --border:#d0d7de; --text:#1f2328; --muted:#59636e; --accent:#0969da; --accent-soft:#ddf4ff; }}
