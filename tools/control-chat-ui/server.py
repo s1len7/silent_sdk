@@ -71,6 +71,28 @@ TOOLS = [
         },
     },
     {
+        "name": "chat_list_rooms",
+        "description": "List side-chat rooms visible in the app sidebar (profile rooms.button_name_regex).",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "profile": {"type": "string", "description": "App profile name"}
+            },
+        },
+    },
+    {
+        "name": "chat_select_room",
+        "description": "Switch to a side-chat room by exact title via InvokePattern (no focus steal).",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "profile": {"type": "string", "description": "App profile name"},
+                "room": {"type": "string", "description": "Exact room title from chat_list_rooms"},
+            },
+            "required": ["room"],
+        },
+    },
+    {
         "name": "chat_send",
         "description": "Send a message to the target chat app window and verify it appeared. "
         "Focuses the window and overwrites the clipboard.",
@@ -250,6 +272,13 @@ def call_tool(name: str, arguments: dict, default_profile: str = "") -> dict:
         return run_worker("status", profile)
     if name == "chat_inspect":
         return run_worker("inspect", profile, limit=arguments.get("limit", 60))
+    if name == "chat_list_rooms":
+        return run_worker("list_rooms", profile)
+    if name == "chat_select_room":
+        room = str(arguments.get("room", "")).strip()
+        if not room:
+            return {"ok": False, "error": "room is empty"}
+        return run_worker("select_room", profile, room=room)
     if name == "chat_read":
         return run_worker("read", profile, count=arguments.get("count", 10), room=arguments.get("room", ""))
     if name == "chat_send":
@@ -313,7 +342,7 @@ def handle(request: dict, default_profile: str = "") -> dict | None:
 
 def run_cli(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description="Generic desktop chat app UI Automation CLI")
-    parser.add_argument("action", choices=["status", "inspect", "read", "send", "profiles"])
+    parser.add_argument("action", choices=["status", "inspect", "read", "send", "profiles", "list-rooms", "select-room"])
     parser.add_argument("--profile", type=str, default="")
     parser.add_argument("--count", type=int, default=10)
     parser.add_argument("--limit", type=int, default=60)
@@ -326,8 +355,11 @@ def run_cli(argv: list[str]) -> int:
         sys.stdout.write(json.dumps(out, ensure_ascii=True) + "\n")
         return 0
 
+    tool_name = {"list-rooms": "chat_list_rooms", "select-room": "chat_select_room"}.get(
+        args.action, f"chat_{args.action}"
+    )
     result = call_tool(
-        f"chat_{args.action}",
+        tool_name,
         {"profile": args.profile, "count": args.count, "limit": args.limit, "text": args.text, "room": args.room},
     )
     sys.stdout.write(json.dumps(result, ensure_ascii=True) + "\n")

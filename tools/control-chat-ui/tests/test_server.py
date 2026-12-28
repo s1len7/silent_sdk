@@ -37,7 +37,7 @@ class ControlChatUiTests(unittest.TestCase):
         resp = SERVER.handle({"jsonrpc": "2.0", "id": 1, "method": "tools/list"})
         assert resp is not None
         names = [t["name"] for t in resp["result"]["tools"]]
-        self.assertEqual(names, ["chat_status", "chat_inspect", "chat_read", "chat_send"])
+        self.assertEqual(names, ["chat_status", "chat_inspect", "chat_read", "chat_list_rooms", "chat_select_room", "chat_send"])
 
     def test_call_tool_requires_profile(self) -> None:
         res = SERVER.call_tool("chat_status", {})
@@ -173,3 +173,14 @@ class KakaoBackendTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+    def test_muse_room_button_regex(self) -> None:
+        muse_prof = SERVER.load_profile("muse")
+        pattern = muse_prof["rooms"]["button_name_regex"].replace("(?<title>", "(?P<title>")
+        m = re.match(pattern, "silent-sdk 읽지 않은 채팅 채팅 및 사이드 채팅 열기")
+        assert m is not None
+        self.assertEqual(m.group("title"), "silent-sdk")
+        m2 = re.match(pattern, "메인 채팅 및 사이드 채팅 열기")
+        assert m2 is not None
+        self.assertEqual(m2.group("title"), "메인")

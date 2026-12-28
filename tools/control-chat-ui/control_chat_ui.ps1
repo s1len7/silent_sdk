@@ -276,6 +276,21 @@ function Get-ElementList($win, $rootHwnd = [IntPtr]::Zero, $prof = $null) {
     return $out
 }
 
+function Get-RoomButtonList($elements, $prof) {
+    $regex = if ($prof.rooms -and $prof.rooms.button_name_regex) { [string]$prof.rooms.button_name_regex } else { "" }
+    $rooms = New-Object 'System.Collections.Generic.List[object]'
+    if (-not $regex) { return $rooms }
+    foreach ($el in $elements) {
+        if ($el.Current.ControlType.ProgrammaticName -ne "ControlType.Button") { continue }
+        $nm = $el.Current.Name
+        if ($nm -and $nm -match $regex) {
+            $title = if ($Matches.title) { $Matches.title.Trim() } else { $nm.Trim() }
+            $rooms.Add(@{ title = $title; element = $el; unread = ($nm -match '읽지 않은') })
+        }
+    }
+    return $rooms
+}
+
 function Test-QuotaLimited($elements, $prof) {
     $pat = if ($prof.quota_pattern) { [string]$prof.quota_pattern } else { "" }
     if (-not $pat) { return $false }
@@ -525,6 +540,41 @@ try {
             }
         }
         $result.items = $items
+        $result.ok = $true
+    }
+    elseif ($req.action -eq "list_rooms") {
+        $rooms = @(Get-RoomButtonList $elements $profileData)
+        $result.rooms = @($rooms | ForEach-Object { @{ title = $_.title; unread = [bool]$_.unread } })
+        $result.ok = $true
+    }
+    elseif ($req.action -eq "select_room") {
+        $target = if ($req.room) { ([string]$req.room).Trim() } else { "" }
+        if (-not $target) {
+            $result.error = "room is empty"
+            Save-Result; exit 0
+        }
+        # Non-focus: restore minimized window without activating, then InvokePattern only.
+        [ChatUiWin32]::ShowWindow($proc.MainWindowHandle, 4) | Out-Null
+        Start-Sleep -Milliseconds 300
+        $elements = Get-ElementList -win $win -rootHwnd $proc.MainWindowHandle -prof $profileData
+        $rooms = @(Get-RoomButtonList $elements $profileData)
+        $match = @($rooms | Where-Object { $_.title -eq $target })
+        if ($match.Count -eq 0) {
+            $result.error = "room not found: $target"
+            $result.rooms = @($rooms | ForEach-Object { $_.title })
+            Save-Result; exit 0
+        }
+        $inv = $null
+        if (-not $match[0].element.TryGetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern, [ref]$inv)) {
+            $result.error = "room button not invokable: $target"
+            Save-Result; exit 0
+        }
+        $inv.Invoke()
+        Start-Sleep -Milliseconds 800
+        $elements = Get-ElementList -win $win -rootHwnd $proc.MainWindowHandle -prof $profileData
+        $inputAfter = Find-InputElement $elements $profileData
+        $result.selected = $target
+        $result.input_name = if ($inputAfter) { $inputAfter.Current.Name } else { "" }
         $result.ok = $true
     }
     elseif ($req.action -eq "read") {

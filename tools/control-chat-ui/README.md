@@ -27,6 +27,8 @@ Windows 데스크톱 채팅 앱(`Pickle`, `Muse`, `ChatGPT`, `Claude` 등)을 **
 | `chat_status` | 패키지 설치 여부, 실행 창 제목/PID, 한도 상태, 전송 가능 여부 |
 | `chat_inspect` | 창 UIA 컨트롤 요약 덤프 (최대 150개, 셀렉터 검증용) |
 | `chat_read` | 최근 채팅 텍스트 행 `count`개 읽기 (1~50, 기본 10) |
+| `chat_list_rooms` | 사이드바 방 목록 조회 (프로필 `rooms.button_name_regex`, muse 적용) |
+| `chat_select_room` | 방 제목으로 전환 (`InvokePattern`, 비포커스) |
 | `chat_send` | 메시지 전송 후 화면 확인 (창 포커스·클립보드 덮어쓰기 주의) |
 
 ## 사용법
@@ -38,6 +40,8 @@ python tools/control-chat-ui/server.py --cli status --profile muse
 python tools/control-chat-ui/server.py --cli inspect --profile muse --limit 60
 python tools/control-chat-ui/server.py --cli read --profile muse --count 10
 python tools/control-chat-ui/server.py --cli send --profile muse --text "hello"
+python tools/control-chat-ui/server.py --cli list-rooms --profile muse
+python tools/control-chat-ui/server.py --cli select-room --profile muse --room silent-sdk
 python tools/control-chat-ui/server.py --cli status --profile kakao
 python tools/control-chat-ui/server.py --cli read --profile kakao
 python tools/control-chat-ui/server.py --cli read --profile kakao --room kb --count 5

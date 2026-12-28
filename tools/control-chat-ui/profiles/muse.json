@@ -9,7 +9,9 @@
   "webview2": true,
   "send_mode": "uia_patterns",
   "input": {
-    "control_types": ["ControlType.Edit"],
+    "control_types": [
+      "ControlType.Edit"
+    ],
     "automation_id_regex": "",
     "require_focusable_for_document": true,
     "prefer_bottom": true
@@ -36,5 +38,8 @@
     ]
   },
   "quota_pattern": "",
-  "send_wait_seconds": 12
+  "send_wait_seconds": 12,
+  "rooms": {
+    "button_name_regex": "^(?<title>.+?)( 읽지 않은 채팅)? 채팅 및 사이드 채팅 열기$"
+  }
 }
