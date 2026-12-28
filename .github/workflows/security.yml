@@ -40,3 +40,17 @@ jobs:
       - uses: actions/checkout@v7
       # Pinned to the v0.1.30 commit. Fails on any HIGH finding.
       - uses: abdelrahmanwesamgad/agentaudit@5eb1cd8303c2dccefa5e73b7899db3771ed23fe6 # v0.1.30
+
+  zizmor:
+    name: Workflow security audit (zizmor)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: zizmorcore/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1 # v0.9.2
+        with:
+          version: v1.33.1
+          advanced-security: false
+          online-audits: false
+          min-severity: medium
