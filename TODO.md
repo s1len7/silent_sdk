@@ -18,6 +18,7 @@ silent_sdk 개선 작업 목록입니다.
 - [ ] `tools/control-chat-ui` Muse 사이드채팅방 목록 조회·전환(`list_rooms` / `select_room`) 추가 — 비포커스 `InvokePattern` 기준, 타 에이전트 위임 후보 (2026-12-26)
 - [ ] Cline 이슈 분석 및 디버깅 (응답 없음·사고 반복, 디버깅 끝나기 전에는 작업 맡기지 않음) (2026-12-27)
 - [ ] Grok build 사용량 초과 인지기능 추가
+- [ ] GitHub Pages(`docs/index.html`)에 `StatiCrypt` AES-256 암호화 적용 (`PAGES_ENCRYPT` true/false 원복 스위치 + `PAGES_PASSWORD` Secret + `.github/workflows/pages.yml` + `Settings → Pages → GitHub Actions`) (2026-12-28)
 - [ ] GLaDOS 컨셉 적용 (2026-12-28 계획)
   - ① 무료 성능 확보: Piper 시험 파이프라인으로 페르소나 말투·길이 검증, 테마 `eye`
   - ② 유료 연동 테스트 최소: ElevenLabs 라이브러리 무료 미리듣기, 한국어 짧은 문장 1회(약 25크레딧)
