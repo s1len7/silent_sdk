@@ -19,6 +19,7 @@ flowchart LR
 | [fluent-korean](fluent-korean/README.md) | 에이전트별 전역 지침 파일에 완전한 한국어 문장 지침 블록을 넣고 빼는 도구 |
 | [happy](happy/README.md) | Happy CLI 데몬을 백그라운드로 실행 |
 | [headless-agent](headless-agent/README.md) | Junie, Cline 등을 콘솔 창 없이 예약 작업으로 등록 |
+| [agent-sessions](agent-sessions/README.md) | 에이전트별 세션 위치를 찾아 목록·내용을 읽는 도구 (hermes 먼저) |
 | [agent-bridge](agent-bridge/README.md) | 여러 CLI 에이전트를 OpenAI 호환 HTTP로 묶는 중계기. 채팅방 층: slack·discord·agentpeerchat·reason·[telegram](agent-bridge/telegram/README.md)(Oracle 폴링) |
 
 ## 2. Slack 브리지
