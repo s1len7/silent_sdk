@@ -13,19 +13,56 @@ OUT = ROOT / "docs" / "deps.html"
 
 # 검증된 공개 공식 Status/Docs 링크만 매핑 (비밀값·내부 도메인·IP 금지)
 AGENT_LINKS: dict[str, list[list[str]]] = {
-    "Cline": [["GitHub", "https://github.com/cline/cline"]],
-    "Hermes": [["Docs", "https://github.com/NousResearch/hermes-agent"]],
-    "OpenCode": [["GitHub", "https://github.com/anomalyco/opencode"]],
+    "Cline": [["Site", "https://cline.bot/"], ["GitHub", "https://github.com/cline/cline"]],
+    "Hermes": [["Site", "https://nousresearch.com/"], ["GitHub", "https://github.com/NousResearch/hermes-agent"]],
+    "OpenCode": [["Site", "https://opencode.ai/"], ["GitHub", "https://github.com/anomalyco/opencode"]],
     "Kilo": [["Docs", "https://kilocode.ai/docs"]],
     "Junie": [["Docs", "https://www.jetbrains.com/junie/"]],
+    "Freebuff": [["Site", "https://freebuff.com/"]],
+    "Kiro": [["Site", "https://kiro.dev/"]],
+    "Grok Build": [["Site", "https://x.ai/"]],
     "Codex": [["Status", "https://status.openai.com"]],
+    "Antigravity": [["Site", "https://antigravity.google/"]],
     "Copilot CLI": [["Status", "https://www.githubstatus.com"]],
-    "Devin": [["Docs", "https://docs.devin.ai"]],
+    "Devin": [["Site", "https://devin.ai/"], ["Docs", "https://docs.devin.ai"]],
     "Reason": [["Site", "https://reason.bot"]],
+    "DuckChat": [["Site", "https://duck.ai/"]],
     "Plug and AI": [["Slack Status", "https://slack-status.com"]],
-    "Antigravity": [["Profiles", "https://github.com/s1len7/silent_sdk/blob/main/docs/architecture/agent-profiles.md"]],
-    "Muse": [["Profiles", "https://github.com/s1len7/silent_sdk/blob/main/docs/architecture/agent-profiles.md"]],
-    "Pickle": [["Profiles", "https://github.com/s1len7/silent_sdk/blob/main/docs/architecture/agent-profiles.md"]],
+    "Muse": [["Site", "https://muse.ai/"]],
+    "Pickle": [["Site", "https://pickle.com/"]],
+}
+ICON_DOMAINS: dict[str, str] = {
+    "Discord": "discord.com",
+    "Slack": "slack.com",
+    "Telegram": "telegram.org",
+    "GitHub": "github.com",
+    "Cloudflare": "cloudflare.com",
+    "Tailscale": "tailscale.com",
+    "Bitwarden": "bitwarden.com",
+    "Docker": "docker.com",
+    "Supabase": "supabase.com",
+    "Vercel": "vercel.com",
+    "OmniRoute": "omniroute.online",
+    "FreeLLMAPI": "freellmapi.com",
+    "Home Assistant": "home-assistant.io",
+    "Synology DSM": "synology.com",
+    "Cline": "cline.bot",
+    "Hermes": "nousresearch.com",
+    "OpenCode": "opencode.ai",
+    "Kilo": "kilocode.ai",
+    "Junie": "jetbrains.com",
+    "Freebuff": "freebuff.com",
+    "Kiro": "kiro.dev",
+    "Grok Build": "x.ai",
+    "Codex": "openai.com",
+    "Antigravity": "antigravity.google",
+    "Copilot CLI": "github.com",
+    "Devin": "devin.ai",
+    "Reason": "reason.bot",
+    "DuckChat": "duck.ai",
+    "Plug and AI": "slack.com",
+    "Muse": "muse.ai",
+    "Pickle": "pickle.com",
 }
 DEFAULT_AGENT_LINK = [["Profiles", "https://github.com/s1len7/silent_sdk/blob/main/docs/architecture/agent-profiles.md"]]
 
@@ -80,12 +117,15 @@ def parse_agents_from_org_chart() -> list[dict]:
         if not clean or clean in seen:
             return
         seen.add(clean)
-        agents.append({
+        entry = {
             "name": clean,
             "mode": mode,
             "impact": impact,
             "links": AGENT_LINKS.get(clean, DEFAULT_AGENT_LINK),
-        })
+        }
+        if clean in ICON_DOMAINS:
+            entry["icon"] = ICON_DOMAINS[clean]
+        agents.append(entry)
 
     # 1) 현재 발령 매핑에서 팀장·부팀장 파싱
     in_assign = False
@@ -124,6 +164,10 @@ def parse_agents_from_org_chart() -> list[dict]:
 
 def build() -> tuple[str, int]:
     agents = parse_agents_from_org_chart()
+    for grp in STATIC_GROUPS:
+        for it in grp["items"]:
+            if it["name"] in ICON_DOMAINS:
+                it["icon"] = ICON_DOMAINS[it["name"]]
     groups = [
         STATIC_GROUPS[0],
         STATIC_GROUPS[1],
@@ -206,7 +250,7 @@ def build() -> tuple[str, int]:
     function hostOf(url) {{ try {{ return new URL(url).hostname; }} catch {{ return ''; }} }}
     function iconHtml(it) {{
       const u = (it.links && it.links[0] && it.links[0][1]) || '';
-      const h = hostOf(u);
+      const h = it.icon || hostOf(u);
       const ch = esc((it.name || '?').charAt(0).toUpperCase());
       if (!h) return `<span class="ico-fb">${{ch}}</span>`;
       const src = `https://www.google.com/s2/favicons?domain=${{encodeURIComponent(h)}}&sz=64`;
