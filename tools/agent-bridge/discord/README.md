@@ -132,6 +132,9 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\agent-bridge\discord\a
 
 ## 승인 버튼
 
+- 일반 브리지 응답은 `[[approve: 질문]]` 마커로 `approve:<id>:<yes|no>` 버튼을 붙인다.
+- 외부(클라우드 등)에서 보낸 메시지는 `ext_approve:<id>:<yes|no>` 버튼(`ext_approve_components()`)을 쓰면 허용 사용자 클릭 시 `approvals.jsonl`(상태 파일과 같은 폴더)에 기록하고 버튼을 비활성화한 뒤 `[승인됨]` / `[거절됨]` 답글을 남긴다.
+
 - 에이전트가 답장 끝에 `[[approve: 질문]]`을 넣으면 브리지가 허락/취소 버튼을 붙입니다.
 - 버튼을 누르면 결과가 에이전트에게 전달돼 이어서 답합니다.
 - 허용 목록 사용자만 누를 수 있습니다.
