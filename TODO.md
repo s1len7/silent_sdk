@@ -11,9 +11,9 @@ silent_sdk 개선 작업 목록입니다.
 
 ## Active
 
+- [ ] VS Code Remote Tunnels 폰 접속 테스트 — desktop 터널 `silent-desktop` 연결됨(2026-12-29), 폰 vscode.dev 접속 확인됨(새로고침 후), 같은 폴더 확인됨, 터미널 확인, 서비스 설치 여부 결정 (2026-12-29)
 - [ ] discord kilo 디버깅 - 보고내용 잘림현상 원인파악 및 디버깅
   - link: https://discord.com/channels/1585707946778689628/1585707947529474080/1587079483075072041
-- [] discord aside 디버깅 - "[aside] offline (model=aside)"
 - [ ] GitHub Pages(`docs/index.html`)에 `StatiCrypt` AES-256 암호화 적용 (`PAGES_ENCRYPT` true/false 원복 스위치 + `PAGES_PASSWORD` Secret + `.github/workflows/pages.yml` + `Settings → Pages → GitHub Actions`) (2026-12-28)
 - [ ] GLaDOS 컨셉 적용 (2026-12-28 계획)
   - ① 무료 성능 확보: Piper 시험 파이프라인으로 페르소나 말투·길이 검증, 테마 `eye`
@@ -22,9 +22,6 @@ silent_sdk 개선 작업 목록입니다.
   - 단계: 0 오버레이 확인(낮) → 1 테마 eye+모듈 보장 키 → 2 페르소나 에이전트(도구 assist+assist_alarms, 텍스트 10건 검증) → 3 무료 시험 파이프라인 → 4 목소리 선정 → 5 실사용 파이프라인 → 6 예산·폴백 → 7 효과음·장치 이름(엔티티 영향 확인 후) → 8 호출어 glados 전환(12-31 측정 분석 후)
   - 페르소나: 한국어 존댓말, 정중하지만 은근히 비꼬는 투, 최대 두 문장 60자, 실용 명령 실행 우선
   - 결정 항목: 테마 eye 추천, 말투 초안 수준, 목소리 라이브러리 우선, 예산 8,000/폴백 2,000
-- [ ] sherpa-onnx Home Assistant 연동 테스트 (2026-12-28)
-  - 공식 Wyoming STT 서버(wyoming-faster-whisper)의 sherpa 백엔드(`--stt-library sherpa`)로 한국어 모델 시험: 스트리밍 zipformer-korean-2024-06-16 / 오프라인 zipformer-korean-2024-06-24 / SenseVoice 한국어
-  - faster-whisper와 병행해 지연·정확도 수치 비교, 이기면 파이프라인 STT 교체 검토. GLaSSIST는 HA 경유라 손댈 것 없음
 - [ ] 음성 채팅 허브 오픈소스 프로젝트 구상 (2026-12-28)
   - 브라우저에서 접근 가능하고, Home Assistant·OpenUltron 등과 서로 소통 가능해야 한다
     - 단, 아예 새로만들어서 OpenUltron을 대체하는것도 가능함(작업양과 시간에 따라 판단해야함)
@@ -37,7 +34,6 @@ silent_sdk 개선 작업 목록입니다.
   - OpenUltron HUD·GLaSSIST처럼 음성 UI(듣는 중·생각 중·말하는 중)가 표현돼야 한다
   - 음성 입력이 기본이고, 텍스트 입력은 플랜 B로 지원한다
   - 페이지 UI는 폰, 태블릿, TV, PC를 지원해야한다
-- [ ] supabase ER다이어그램 문서화
 - [ ] desktop vercel 테스트
 - [ ] desktop figma 테스트
 - [ ] desktop lovable 테스트
@@ -48,7 +44,6 @@ silent_sdk 개선 작업 목록입니다.
 - [ ] agent-bridge 추가기능검토
   - 요구사항: 1. junie 등의 CLI 에이전트들을 openai 호환 엔드포인트로 만들어주는 기능. 2. ollama 연결기능. 각각 가능한지?
 - [ ] silent-tray 기능추가 - 매크로 입력기능 - 사용자가 지정한 값을 봇이 자동으로 입력수행하는 기능
-- [ ] silent-tray 기능추가 - 싱글톤으로 유튜브 자동재생, 일시정지기능 추가 (PhoneBox쪽에 레거시 코드 존재)
 - [ ] 자동화 기능 추가 - 수신 이메일중 `수신거부` 혹은 `Unscribe` 기능이 있으면 수신거부 자동처리 해줄것. 이때 어떤 목적의 메일은 수신거부 할 수 있는지 선택 가능하면 **모두** 수신거부할것.
 
 
@@ -87,3 +82,9 @@ silent_sdk 개선 작업 목록입니다.
   - link: ("현재 세션에는 Discord 메시지 전송이나 멘션된 에이전트에 위임하는 도구가 없어 조사를 시작하지 못했습니다. 인용된 원 지시도 중간에 잘려 조사 조건과 보고 표를 확인할 수 없습니다.")[https://discord.com/channels/1585707946778689628/1585707947529474080/1587079483075072041]
 - [x] Grok build 사용량 초과 인지기능 추가 (2026-12-29 완료)
 - [x] 서브디렉토리별 용량체크 오픈소스 탐색 (2026-12-29 완료)
+- [x] silent-tray 기능추가 - 싱글톤으로 유튜브 자동재생, 일시정지기능 추가 (PhoneBox쪽에 레거시 코드 존재) (2026-12-29)
+- [x] discord aside 디버깅 - "[aside] offline (model=aside)"
+- [x] supabase ER다이어그램 문서화
+- [x] sherpa-onnx Home Assistant 연동 테스트 (2026-12-28)
+  - 공식 Wyoming STT 서버(wyoming-faster-whisper)의 sherpa 백엔드(`--stt-library sherpa`)로 한국어 모델 시험: 스트리밍 zipformer-korean-2024-06-16 / 오프라인 zipformer-korean-2024-06-24 / SenseVoice 한국어
+  - faster-whisper와 병행해 지연·정확도 수치 비교, 이기면 파이프라인 STT 교체 검토. GLaSSIST는 HA 경유라 손댈 것 없음
