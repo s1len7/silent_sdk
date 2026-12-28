@@ -1,0 +1,16 @@
+name = "kakao-skill"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+[vars]
+AZURE_TRANSLATOR_REGION = "koreacentral"
+SUPABASE_URL = "https://<project-ref>.supabase.co"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "<d1-database-name>"
+database_id = "<d1-database-id>"
+
+[triggers]
+crons = ["0 */6 * * *"]
