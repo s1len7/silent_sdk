@@ -30,6 +30,114 @@ function Write-TrayError {
     Write-TrayError 'thread' $threadEventArgs.Exception
 })
 
+# Child process Job Object: ties owned helper processes (monitor-server.py,
+# youtube-ad-skip.ps1) to this tray process so Windows terminates them and
+# their descendants automatically even on Stop-ScheduledTask, taskkill /F, or crash.
+$script:childJob = $null
+function Initialize-ChildJobObject {
+    if ($null -ne $script:childJob) { return }
+    try {
+        if (-not ('SilentTray.ChildJob' -as [type])) {
+            Add-Type -TypeDefinition @"
+using System;
+using System.Diagnostics;
+using System.Runtime.InteropServices;
+
+namespace SilentTray {
+    public sealed class ChildJob : IDisposable {
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+        static extern IntPtr CreateJobObject(IntPtr lpJobAttributes, string lpName);
+        [DllImport("kernel32.dll", SetLastError = true)]
+        static extern bool SetInformationJobObject(IntPtr hJob, int infoClass, IntPtr lpInfo, uint cbInfo);
+        [DllImport("kernel32.dll", SetLastError = true)]
+        static extern bool AssignProcessToJobObject(IntPtr hJob, IntPtr hProcess);
+        [DllImport("kernel32.dll", SetLastError = true)]
+        static extern bool CloseHandle(IntPtr hObject);
+
+        [StructLayout(LayoutKind.Sequential)]
+        struct BASIC {
+            public long PerProcessUserTimeLimit;
+            public long PerJobUserTimeLimit;
+            public uint LimitFlags;
+            public UIntPtr MinimumWorkingSetSize;
+            public UIntPtr MaximumWorkingSetSize;
+            public uint ActiveProcessLimit;
+            public UIntPtr Affinity;
+            public uint PriorityClass;
+            public uint SchedulingClass;
+        }
+        [StructLayout(LayoutKind.Sequential)]
+        struct IO_COUNTERS {
+            public ulong ReadOperationCount, WriteOperationCount, OtherOperationCount;
+            public ulong ReadTransferCount, WriteTransferCount, OtherTransferCount;
+        }
+        [StructLayout(LayoutKind.Sequential)]
+        struct EXTENDED {
+            public BASIC Basic;
+            public IO_COUNTERS Io;
+            public UIntPtr ProcessMemoryLimit, JobMemoryLimit, PeakProcessMemoryUsed, PeakJobMemoryUsed;
+        }
+
+        const int JobObjectExtendedLimitInformation = 9;
+        const uint JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE = 0x00002000;
+        IntPtr _handle;
+
+        public ChildJob() {
+            _handle = CreateJobObject(IntPtr.Zero, null);
+            if (_handle == IntPtr.Zero) return;
+            var info = new EXTENDED();
+            info.Basic.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+            int size = Marshal.SizeOf(typeof(EXTENDED));
+            IntPtr ptr = Marshal.AllocHGlobal(size);
+            try {
+                Marshal.StructureToPtr(info, ptr, false);
+                if (!SetInformationJobObject(_handle, JobObjectExtendedLimitInformation, ptr, (uint)size)) {
+                    CloseHandle(_handle);
+                    _handle = IntPtr.Zero;
+                }
+            } finally {
+                Marshal.FreeHGlobal(ptr);
+            }
+        }
+
+        public bool Assign(Process proc) {
+            if (_handle == IntPtr.Zero || proc == null || proc.HasExited) return false;
+            return AssignProcessToJobObject(_handle, proc.Handle);
+        }
+
+        public void Dispose() {
+            if (_handle != IntPtr.Zero) {
+                CloseHandle(_handle);
+                _handle = IntPtr.Zero;
+            }
+        }
+    }
+}
+"@
+        }
+        $script:childJob = New-Object SilentTray.ChildJob
+    } catch {
+        Write-LogConsole 'silent-tray' "WARN child job init failed error=$($_.Exception.Message)"
+        $script:childJob = $null
+    }
+}
+
+function Register-ChildProcess {
+    param([System.Diagnostics.Process]$Proc, [string]$Label)
+    if ($null -eq $Proc) { return }
+    Initialize-ChildJobObject
+    if ($null -ne $script:childJob) {
+        try {
+            $ok = $script:childJob.Assign($Proc)
+            if (-not $ok) {
+                Write-LogConsole 'silent-tray' "WARN job assign failed label=$Label pid=$($Proc.Id)"
+            }
+        } catch {
+            Write-LogConsole 'silent-tray' "WARN job assign error label=$Label pid=$($Proc.Id) error=$($_.Exception.Message)"
+        }
+    }
+}
+
 # Monitor page server (monitor-server.py): a phone on the same Wi-Fi can
 # see and start/stop the watched services. Started headless with the tray;
 # only the instance this tray started is stopped on exit.
@@ -70,6 +178,7 @@ function Start-MonitorServer {
         $script:monitorProc = Start-Process -FilePath $pythonw.FullName `
             -ArgumentList "`"$monitorScript`" --port $script:monitorPort" `
             -PassThru
+        Register-ChildProcess -Proc $script:monitorProc -Label 'monitor-server'
         Write-LogConsole 'silent-tray' "monitor server started pid=$($script:monitorProc.Id) port=$script:monitorPort"
     }
 }
@@ -102,6 +211,7 @@ function Start-AdSkipWatcher {
     if ($PSCmdlet.ShouldProcess('youtube-ad-skip.ps1', 'Start')) {
         $script:adSkipProc = Start-Process conhost.exe -PassThru -ArgumentList '--headless', 'powershell.exe',
             '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $adSkipScript, '-ConfigPath', $configPath
+        Register-ChildProcess -Proc $script:adSkipProc -Label 'youtube-ad-skip'
         Write-LogConsole 'silent-tray' "youtube ad-skip watcher started pid=$($script:adSkipProc.Id)"
     }
 }
@@ -713,6 +823,7 @@ $icon.Visible = $false
 $icon.Dispose()
 $menu.Dispose()
 foreach ($dotIcon in $script:dotIcons.Values) { $dotIcon.Dispose() }
+if ($null -ne $script:childJob) { $script:childJob.Dispose() }
 $script:singletonLock.Dispose()
 Write-LogConsole 'silent-tray' 'tray stopped'
 
