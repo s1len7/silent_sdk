@@ -31,7 +31,8 @@ metadata:
 
 - `desktop`·`generic`·`imac` 스크립트는 `[장비][에이전트]` 접두사를 자동 부여한다. `Oracle` 직접 호출은 본문에 직접 넣는다.
 - **종료 코드 차이**: `desktop`·`generic` 스크립트는 전송 실패 시 경고만 남기고 `0`을 반환한다. `telegram_bridge.py` 직접 호출은 `1`을 반환하므로 호출자가 전체 작업 실패로 오인하지 않게 처리한다.
-- **`--sent-log` 기본값**: `~/.silent-sdk/telegram/sent.jsonl`. 실행 폴더에 만들지 않는다.
+- **`--sent-log` 기본값**: `tools/telegram-bridge/state/sent.jsonl`. 실행 폴더에 만들지 않는다.
+- **시험 전송 주의**: 시험 전송 전에는 착수 보고를 먼저 한다.
 
 ## 3. 공용 브리지 주요 명령 (순수 stdlib, 실행 시 0토큰)
 
