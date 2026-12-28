@@ -55,8 +55,15 @@
 | [dotenv-secret](skills/dotenv-secret/SKILL.md) | 스크립트가 `.env` 비밀값을 화면·로그·문서에 남기지 않고 읽어 쓸 때 | 자체 작성 |
 | [free-model-check](skills/free-model-check/SKILL.md) | 에이전트에 쓸 AI 모델을 고르거나 바꾸기 전에 무료 여부와 도구 호출을 실제 요청으로 시험할 때 | 자체 작성 |
 | [git-commit-push](skills/git-commit-push/SKILL.md) | silent_sdk나 파생 저장소에서 커밋·푸시를 요청받았을 때 | 자체 작성 |
+| [git-state](skills/git-state/SKILL.md) | `/git-sync` 첫 단계. fetch, 앞섬·뒤처짐, 미커밋 변경 확인 | 자체 작성 |
+| [git-pull](skills/git-pull/SKILL.md) | `/git-sync` 최신화 단계. fast-forward, 갈렸으면 병합 | 자체 작성 |
+| [git-resolve-conflict](skills/git-resolve-conflict/SKILL.md) | `/git-sync`·`/resolve-conflict` 충돌 해결 단계. 내용 충돌이면 멈춤 | 자체 작성 |
+| [git-push-ci](skills/git-push-ci/SKILL.md) | `/git-sync` 푸시 단계. 푸시와 CI 확인 | 자체 작성 |
+| [git-report](skills/git-report/SKILL.md) | `/git-sync` 마지막 보고 단계 | 자체 작성 |
+| [vm-repo-sync](skills/vm-repo-sync/SKILL.md) | Muse 전용. `/git-sync`에서 VM 사본을 원격 최신으로 맞춤 | 자체 작성 |
+| [skill-sync-check](skills/skill-sync-check/SKILL.md) | Muse 전용. `/git-sync`에서 VM 스킬과 정본 대조 | 자체 작성 |
 | [github-control](skills/github-control/SKILL.md) | GitHub 제어(이슈·PR·댓글·Actions·릴리스) 시 접근 우선순위: gh CLI, 없으면 GitHub MCP, 없으면 브라우저 | 자체 작성 |
-| [init](skills/init/SKILL.md) | 하위 폴더 초기화(`README.md`, 조건부 `AGENTS.md`·`.gitkeep`·`.gitignore`) 및 검증 시 | 자체 작성 |
+| [init-dir](skills/init-dir/SKILL.md) | 하위 폴더 초기화(`README.md`, 조건부 `AGENTS.md`·`.gitkeep`·`.gitignore`) 및 검증 시 | 자체 작성 |
 | [mermaid-diagram](skills/mermaid-diagram/SKILL.md) | Mermaid 작성, PNG·`mermaid.live` 동시 제공, 실물 검수 및 보안 마스킹 절차 | 자체 작성 |
 | [nas-service-deploy](skills/nas-service-deploy/SKILL.md) | NAS(ds218plus) docker 프로젝트 신설·이전 및 DSM·역프록시 배포 절차 | 자체 작성 |
 | [synology-ops](skills/synology-ops/SKILL.md) | Synology DSM 일상 조작·진단·보안 점검 (`synowebapi` 우선, `synology-nas-cli` 참고) | 각색 (`adapted`) |
