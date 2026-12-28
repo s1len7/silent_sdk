@@ -110,6 +110,7 @@
 - [shared-context](docs/architecture/shared-context.md): 에이전트 공유 대화 맥락 (`shared-context`) 설계안
 - [system-topology](docs/architecture/system-topology.md): 전체 시스템 구성도 (System Topology · AS-IS)
 - [token-usage](docs/architecture/token-usage.md): 토큰 사용량 최소화
+- [zalo-translation-bot](docs/architecture/zalo-translation-bot.md): Zalo 그룹 번역봇 아이디어
 
 ## Guides (`docs/guides/`)
 - [agent-commands-cheatsheet](docs/guides/agent-commands-cheatsheet.md): AI 에이전트 명령어 치트시트
