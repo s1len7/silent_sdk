@@ -84,6 +84,39 @@ function Stop-MonitorServer {
         }
     }
 }
+# YouTube ad-skip watcher (youtube-ad-skip.ps1): polls the Chrome YouTube
+# window for the skip button and clicks it via UIAutomation InvokePattern,
+# without stealing focus. Toggled from the tray menu; autostarts with the
+# tray when tray-config.json youtube.adSkip.enabled is true.
+$script:adSkipProc = $null
+$adSkipScript = Join-Path $scriptDir '..\youtube\youtube-ad-skip.ps1'
+
+function Test-AdSkipWatcher {
+    return ($script:adSkipProc -and -not $script:adSkipProc.HasExited)
+}
+
+function Start-AdSkipWatcher {
+    [CmdletBinding(SupportsShouldProcess)]
+    param()
+    if ((Test-AdSkipWatcher) -or -not (Test-Path $adSkipScript)) { return }
+    if ($PSCmdlet.ShouldProcess('youtube-ad-skip.ps1', 'Start')) {
+        $script:adSkipProc = Start-Process conhost.exe -PassThru -ArgumentList '--headless', 'powershell.exe',
+            '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $adSkipScript, '-ConfigPath', $configPath
+        Write-LogConsole 'silent-tray' "youtube ad-skip watcher started pid=$($script:adSkipProc.Id)"
+    }
+}
+
+function Stop-AdSkipWatcher {
+    [CmdletBinding(SupportsShouldProcess)]
+    param()
+    if (Test-AdSkipWatcher) {
+        if ($PSCmdlet.ShouldProcess('youtube-ad-skip.ps1', 'Stop')) {
+            & taskkill.exe /PID $script:adSkipProc.Id /T /F 2>$null | Out-Null
+            Write-LogConsole 'silent-tray' "youtube ad-skip watcher stopped pid=$($script:adSkipProc.Id)"
+        }
+    }
+    $script:adSkipProc = $null
+}
 $lastExit = @{}
 
 # Singleton: one tray indicator per user. A second launch (task restart,
@@ -163,6 +196,42 @@ function Get-PeriodicTaskInfo {
     return $infos
 }
 
+# SSH reachability from the Muse VM (vm-ssh-heartbeat.py on the VM):
+# it SSHes to each device every minute and writes ssh-status.json here.
+# When the VM -> desktop path breaks the file stops updating, so a stale
+# file is itself the disconnected signal. State: ok / fail / stale / none
+# (desktop entry of a fresh file, stale file, or no file yet).
+function Get-SshStatus {
+    $staleSeconds = 180
+    $statusFile = 'ssh-status.json'
+    $cfg = Get-TrayConfig
+    if ($null -ne $cfg -and $null -ne $cfg.sshStatus) {
+        if ($cfg.sshStatus.staleSeconds) { $staleSeconds = [int]$cfg.sshStatus.staleSeconds }
+        if ($cfg.sshStatus.file) { $statusFile = [string]$cfg.sshStatus.file }
+    }
+    $path = if ([System.IO.Path]::IsPathRooted($statusFile)) { $statusFile } else { Join-Path $scriptDir $statusFile }
+    try {
+        $raw = Get-Content $path -Raw -Encoding UTF8 -ErrorAction Stop | ConvertFrom-Json
+        $updatedAt = [DateTimeOffset]::FromUnixTimeSeconds([int64]$raw.updatedAt)
+        $age = [int]([DateTimeOffset]::Now - $updatedAt).TotalSeconds
+        if ($age -lt 0) { $age = 0 }
+        $devices = @($raw.devices)
+        $desktop = $devices | Where-Object { $_.name -eq 'desktop' } | Select-Object -First 1
+        $state = if ($age -gt $staleSeconds) { 'stale' }
+                 elseif ($desktop -and $desktop.ok) { 'ok' }
+                 else { 'fail' }
+        return @{ State = $state; AgeSeconds = $age; UpdatedAt = $updatedAt; Devices = $devices }
+    } catch {
+        return @{ State = 'none'; AgeSeconds = $null; UpdatedAt = $null; Devices = @() }
+    }
+}
+
+function Format-AgeText($ageSeconds) {
+    if ($null -eq $ageSeconds) { return '' }
+    if ($ageSeconds -lt 90) { return "${ageSeconds}s ago" }
+    return "$([int][Math]::Round($ageSeconds / 60))m ago"
+}
+
 function Test-Port([int]$port) {
     if ($port -le 0) { return $true }
     $client = New-Object System.Net.Sockets.TcpClient
@@ -195,7 +264,15 @@ function Get-ServiceInfo {
         # so an open listening port proves the service is alive even without a process match.
         $hasPort = ($s.Port -gt 0)
         $portOk = if ($hasPort) { Test-Port $s.Port } else { $true }
-        $alive = if ($hasPort) { $portOk -or [bool]$proc } else { [bool]$proc }
+        # CommandLine can be unreadable across integrity levels, so a
+        # Running daemon task also proves liveness (slack@agent-bridge
+        # looked dead while running).
+        $taskRunning = $false
+        if (-not $proc -and $s.Task) {
+            try { $taskRunning = [string](Get-ScheduledTask -TaskName $s.Task -ErrorAction Stop).State -eq 'Running' }
+            catch { Write-Verbose $_.Exception.Message }
+        }
+        $alive = if ($hasPort) { $portOk -or [bool]$proc -or $taskRunning } else { [bool]$proc -or $taskRunning }
 
         # A dead service whose task is disabled was turned off on purpose;
         # it must not count as a failure in the tray total.
@@ -225,28 +302,35 @@ function Get-ServiceInfo {
 }
 
 # Singleton per color: each dot icon is created once and reused for the
-# life of the process (gray/green/orange/red, so at most four). Creating a
-# new icon on every refresh leaked GDI handles until the tray icon vanished.
+# life of the process. The main dot keeps the service-health color
+# (gray/green/orange/red); the small badge at the bottom right carries
+# the Muse VM SSH state (blue ok / red stale-or-fail / gray no data),
+# so at most twelve combinations. Creating a new icon on every refresh
+# leaked GDI handles until the tray icon vanished.
 $script:dotIcons = @{}
-function Get-DotIcon([System.Drawing.Color]$color) {
-    $key = $color.ToArgb()
+function Get-DotIcon([System.Drawing.Color]$color, [System.Drawing.Color]$badgeColor) {
+    $key = "$($color.ToArgb())-$($badgeColor.ToArgb())"
     if ($script:dotIcons.ContainsKey($key)) { return $script:dotIcons[$key] }
     $bmp = New-Object System.Drawing.Bitmap(16, 16)
     $g = [System.Drawing.Graphics]::FromImage($bmp)
     $brush = New-Object System.Drawing.SolidBrush($color)
+    $badgeBrush = New-Object System.Drawing.SolidBrush($badgeColor)
+    $badgePen = New-Object System.Drawing.Pen([System.Drawing.Color]::White, 1.5)
     try {
         $g.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::AntiAlias
         $g.FillEllipse($brush, 1, 1, 14, 14)
+        $g.FillEllipse($badgeBrush, 9, 9, 6, 6)
+        $g.DrawEllipse($badgePen, 9, 9, 6, 6)
         $dotIcon = [System.Drawing.Icon]::FromHandle($bmp.GetHicon())
     } finally {
-        $g.Dispose(); $brush.Dispose(); $bmp.Dispose()
+        $g.Dispose(); $brush.Dispose(); $badgeBrush.Dispose(); $badgePen.Dispose(); $bmp.Dispose()
     }
     $script:dotIcons[$key] = $dotIcon
     return $dotIcon
 }
 
 $icon = New-Object System.Windows.Forms.NotifyIcon
-$icon.Icon = Get-DotIcon ([System.Drawing.Color]::Gray)
+$icon.Icon = Get-DotIcon ([System.Drawing.Color]::Gray) ([System.Drawing.Color]::Gray)
 $icon.Visible = $true
 $menu = New-Object System.Windows.Forms.ContextMenuStrip
 $icon.ContextMenuStrip = $menu
@@ -363,12 +447,25 @@ function Sync-TrayIcon {
     $infos = Get-ServiceInfo
     $counted = @($infos | Where-Object { -not $_.ExpectedOff })
     $ok = @($counted | Where-Object { $_.Alive -and $_.PortOk }).Count
-    $text = "Background services $ok/$($counted.Count) ok"
+    $ssh = Get-SshStatus
+    $script:lastSshState = $ssh.State
+    $sshText = switch ($ssh.State) {
+        'ok' { "SSH ok $(Format-AgeText $ssh.AgeSeconds)" }
+        'stale' { "SSH stale $(Format-AgeText $ssh.AgeSeconds)" }
+        'fail' { 'SSH fail' }
+        default { 'SSH no data' }
+    }
+    $text = "Background services $ok/$($counted.Count) ok - $sshText"
     if ($icon.Text -ne $text) { $icon.Text = $text }
     $color = if ($ok -eq $counted.Count) { [System.Drawing.Color]::LimeGreen }
              elseif ($ok -eq 0) { [System.Drawing.Color]::Red }
              else { [System.Drawing.Color]::Orange }
-    $dotIcon = Get-DotIcon $color
+    $badgeColor = switch ($ssh.State) {
+        'ok' { [System.Drawing.Color]::DodgerBlue }
+        'none' { [System.Drawing.Color]::Gray }
+        default { [System.Drawing.Color]::Red }
+    }
+    $dotIcon = Get-DotIcon $color $badgeColor
     if (-not [object]::ReferenceEquals($icon.Icon, $dotIcon)) { $icon.Icon = $dotIcon }
     # Dispose old items instead of only clearing; Clear alone leaks handles
     # the same way recreating the icon did.
@@ -382,23 +479,49 @@ function Sync-TrayIcon {
             $taskName = $info.Service.Task
             $logPath = Join-Path $scriptDir 'tray-events.log'
             $item.Add_Click({
-                # File log: the tray console is headless, so a failed click
-                # otherwise leaves no trace to debug from.
-                try {
-                    Add-Content $logPath "$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss') restart-click task=$taskName"
-                    # Mirror monitor-server.py: enable a disabled task only for
-                    # this start, then restore the disabled state.
-                    $t = Get-ScheduledTask -TaskName $taskName -ErrorAction Stop
+                # Async: Get/Start-ScheduledTask on the UI thread froze the
+                # menu for seconds. Show a starting label at once, run the
+                # start in a background job, poll it with a timer, and pop
+                # up the error + log path when it fails.
+                $clickedItem = $this
+                $clickedItem.Text = "$taskName (starting...)"
+                $clickedItem.Enabled = $false
+                Add-Content $logPath "$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss') restart-click task=$taskName"
+                $job = Start-Job -ScriptBlock {
+                    $name = $using:taskName
+                    $t = Get-ScheduledTask -TaskName $name -ErrorAction Stop
+                    if ([string]$t.State -eq 'Running') { return 'already-running' }
                     $wasDisabled = -not $t.Settings.Enabled
-                    if ($wasDisabled) { Enable-ScheduledTask -TaskName $taskName -ErrorAction Stop | Out-Null }
-                    try { Start-ScheduledTask -TaskName $taskName -ErrorAction Stop }
-                    finally { if ($wasDisabled) { Disable-ScheduledTask -TaskName $taskName | Out-Null } }
-                    Add-Content $logPath "$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss') restart-started task=$taskName wasDisabled=$wasDisabled"
-                    Sync-TrayIcon
-                } catch {
-                    Add-Content $logPath "$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss') restart-failed task=$taskName error=$($_.Exception.Message)"
-                    Write-TrayError 'restart-click' $_
+                    if ($wasDisabled) { Enable-ScheduledTask -TaskName $name -ErrorAction Stop | Out-Null }
+                    try { Start-ScheduledTask -TaskName $name -ErrorAction Stop; return 'started' }
+                    finally { if ($wasDisabled) { Disable-ScheduledTask -TaskName $name | Out-Null } }
                 }
+                $timer = New-Object System.Windows.Forms.Timer
+                $timer.Interval = 300
+                $timer.Add_Tick({
+                    if ($job.State -in @('Running', 'NotStarted')) { return }
+                    $timer.Stop(); $timer.Dispose()
+                    try {
+                        $result = Receive-Job $job -ErrorAction Stop
+                        Add-Content $logPath "$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss') restart-$result task=$taskName"
+                        if ($result -eq 'already-running') {
+                            [System.Windows.Forms.MessageBox]::Show(
+                                "$taskName is already running.`nLog: $logPath",
+                                'Silent Tray') | Out-Null
+                        }
+                    } catch {
+                        Add-Content $logPath "$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss') restart-failed task=$taskName error=$($_.Exception.Message)"
+                        [System.Windows.Forms.MessageBox]::Show(
+                            "$taskName start failed.`n`nError: $($_.Exception.Message)`nLog: $logPath",
+                            'Silent Tray',
+                            [System.Windows.Forms.MessageBoxButtons]::OK,
+                            [System.Windows.Forms.MessageBoxIcon]::Error) | Out-Null
+                    } finally {
+                        Remove-Job $job -Force -ErrorAction SilentlyContinue
+                        Sync-TrayIcon
+                    }
+                }.GetNewClosure())
+                $timer.Start()
             }.GetNewClosure())
         } else {
             $item.Enabled = $false
@@ -412,6 +535,29 @@ function Sync-TrayIcon {
             $item.Enabled = $false
         }
     }
+    $menu.Items.Add('-') | Out-Null
+    # SSH status from the Muse VM (see Get-SshStatus): submenu lists
+    # every device; the icon badge only carries the desktop state.
+    $sshMenu = New-Object System.Windows.Forms.ToolStripMenuItem("$([char]::ConvertFromUtf32(0x1F50C)) SSH 연결 상태 - $sshText")
+    $sshHeaderText = if ($ssh.State -eq 'none') {
+        'Muse VM 갱신 기록 없음'
+    } elseif ($ssh.State -eq 'stale') {
+        "Muse VM 갱신 끊김, 마지막 $($ssh.UpdatedAt.ToString('HH:mm:ss')) ($(Format-AgeText $ssh.AgeSeconds))"
+    } else {
+        "Muse VM 확인 $($ssh.UpdatedAt.ToString('HH:mm:ss')) ($(Format-AgeText $ssh.AgeSeconds))"
+    }
+    $sshHeader = New-Object System.Windows.Forms.ToolStripMenuItem($sshHeaderText)
+    $sshHeader.Enabled = $false
+    $sshMenu.DropDownItems.Add($sshHeader) | Out-Null
+    foreach ($dev in @($ssh.Devices)) {
+        $dot = if ($ssh.State -ne 'stale' -and $ssh.State -ne 'none' -and $dev.ok) { [char]0x25CF } else { [char]0x25CB }
+        $detail = if ($dev.ok) { "ok $($dev.ms)ms" } else { "fail $($dev.error)" }
+        if ($ssh.State -eq 'stale') { $detail += ' (stale)' }
+        $devItem = New-Object System.Windows.Forms.ToolStripMenuItem("$dot $($dev.name) - $detail")
+        $devItem.Enabled = $false
+        $sshMenu.DropDownItems.Add($devItem) | Out-Null
+    }
+    $menu.Items.Add($sshMenu) | Out-Null
     $menu.Items.Add('-') | Out-Null
     $openMonitor = $menu.Items.Add('Monitor page (this PC)')
     $openMonitor.Add_Click({
@@ -453,13 +599,36 @@ function Sync-TrayIcon {
                     Sort-Object FullName -Descending | Select-Object -First 1
                 $pythonCmd = if ($python) { $python.FullName } else { 'python' }
                 $sizeScript = Join-Path $scriptDir 'repo-size.py'
-                # headless-ok: user clicked menu, console output is the point
+                # headless-ok: user-clicked console
                 Start-Process powershell.exe -ArgumentList '-NoExit', '-Command', "& '$pythonCmd' '$sizeScript' --depth $depthChoice"
             } catch { Write-TrayError 'repo-size' $_ }
         }.GetNewClosure())
         $sizeMenu.DropDownItems.Add($depthItem) | Out-Null
     }
     $menu.Items.Add($sizeMenu) | Out-Null
+    # YouTube singleton (tools/youtube/youtube-singleton.ps1): play focuses the existing YouTube
+    # tab or opens the configured autoplay URL once; pause uses the
+    # Windows media session so focus is not stolen.
+    foreach ($ytMode in @('play', 'pause')) {
+        $ytLabel = if ($ytMode -eq 'play') { '▶ YouTube 재생' } else { '⏸ YouTube 일시정지' }
+        $ytItem = $menu.Items.Add($ytLabel)
+        $ytItem.Add_Click({
+            try {
+                $ytScript = Join-Path $scriptDir '..\youtube\youtube-singleton.ps1'
+                $ytConfig = Join-Path $scriptDir 'tray-config.json'
+                Start-Process conhost.exe -ArgumentList '--headless', 'powershell.exe', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $ytScript, '-Mode', $ytMode, '-ConfigPath', $ytConfig
+            } catch { Write-TrayError "youtube-$ytMode" $_ }
+        }.GetNewClosure())
+    }
+    $adSkipItem = New-Object System.Windows.Forms.ToolStripMenuItem('⏭ YouTube 광고 스킵')
+    $adSkipItem.CheckOnClick = $true
+    $adSkipItem.Checked = [bool](Test-AdSkipWatcher)
+    $adSkipItem.Add_Click({
+        try {
+            if (Test-AdSkipWatcher) { Stop-AdSkipWatcher } else { Start-AdSkipWatcher }
+        } catch { Write-TrayError 'youtube-ad-skip' $_ }
+    })
+    $menu.Items.Add($adSkipItem) | Out-Null
     $cfg = Get-TrayConfig
     if ($null -ne $cfg -and $null -ne $cfg.shortcuts) {
         foreach ($sc in @($cfg.shortcuts)) {
@@ -515,6 +684,10 @@ $timer.Add_Tick({
         if ($poll -gt 0 -and $script:elapsed -ge $poll) {
             $script:elapsed = 0
             Sync-TrayIcon
+        } elseif ($script:elapsed % 15 -eq 0) {
+            # SSH badge must flip to stale even between service polls
+            # (and when polling is off): cheap file read every 15s.
+            if ((Get-SshStatus).State -ne $script:lastSshState) { Sync-TrayIcon }
         }
     } catch [System.Management.Automation.PipelineStoppedException] {
         Write-TrayError 'timer' $_
@@ -525,9 +698,14 @@ $timer.Add_Tick({
 $timer.Start()
 
 Start-MonitorServer
+$bootCfg = Get-TrayConfig
+if ($null -ne $bootCfg -and $null -ne $bootCfg.youtube -and $null -ne $bootCfg.youtube.adSkip -and $bootCfg.youtube.adSkip.enabled) {
+    Start-AdSkipWatcher
+}
 Sync-TrayIcon
 Write-LogConsole 'silent-tray' "tray started services=$($script:services.Count) monitor_port=$script:monitorPort"
 [System.Windows.Forms.Application]::Run()
+Stop-AdSkipWatcher
 Stop-MonitorServer
 $timer.Stop(); $timer.Dispose()
 foreach ($w in $watchers) { $w.Stop(); $w.Dispose() }

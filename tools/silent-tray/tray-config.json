@@ -129,5 +129,16 @@
       "installUrl": "https://learn.microsoft.com/en-us/sysinternals/downloads/autoruns",
       "source": "devices/desktop/scripts/setup-sysinternals.ps1"
     }
-  ]
+  ],
+  "youtube": {
+    "url": "https://www.youtube.com/watch?v=QkL6ldYlkuY&list=RDQkL6ldYlkuY&start_radio=1",
+    "adSkip": {
+      "enabled": true,
+      "pollSeconds": 1
+    }
+  },
+  "sshStatus": {
+    "file": "ssh-status.json",
+    "staleSeconds": 180
+  }
 }

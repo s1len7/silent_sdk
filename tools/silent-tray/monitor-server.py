@@ -242,6 +242,41 @@ def find_matches(svc, procs):
     return found
 
 
+def read_ssh_status(config_path):
+    # vm-ssh-heartbeat.py on the Muse VM SSHes to each device every
+    # minute and writes ssh-status.json here. If the VM -> desktop path
+    # breaks, the file stops updating, so a stale file is itself the
+    # disconnected signal (state "stale"); no file yet is "none".
+    stale_seconds = 180
+    status_file = "ssh-status.json"
+    try:
+        with open(config_path, encoding="utf-8-sig") as fh:
+            cfg = json.load(fh).get("sshStatus") or {}
+        stale_seconds = int(cfg.get("staleSeconds") or stale_seconds)
+        status_file = str(cfg.get("file") or status_file)
+    except Exception:
+        pass
+    path = status_file if os.path.isabs(status_file) else os.path.join(
+        HERE, status_file)
+    try:
+        with open(path, encoding="utf-8-sig") as fh:
+            raw = json.load(fh)
+        updated_at = int(raw["updatedAt"])
+        devices = [{
+            "name": str(d.get("name", "")),
+            "ok": bool(d.get("ok")),
+            "ms": int(d.get("ms") or 0),
+            "error": str(d.get("error", "")),
+        } for d in raw.get("devices", [])]
+    except Exception:
+        return {"state": "none", "updatedAt": 0, "ageSeconds": None,
+                "staleSeconds": stale_seconds, "devices": []}
+    age = max(0, int(time.time()) - updated_at)
+    return {"state": "stale" if age > stale_seconds else "fresh",
+            "updatedAt": updated_at, "ageSeconds": age,
+            "staleSeconds": stale_seconds, "devices": devices}
+
+
 def build_status(config_path, force=False):
     now = time.monotonic()
     with _lock:
@@ -259,7 +294,13 @@ def build_status(config_path, force=False):
         # Port-first liveness: another session/privilege process may hide CommandLine.
         has_port = svc["port"] > 0
         port_ready = port_ok(svc["port"]) if has_port else True
-        alive = (port_ready or bool(matches)) if has_port else bool(matches)
+        # CommandLine can be unreadable for processes at another integrity
+        # level (interactive session vs elevated daemon): 11 of 34 procs
+        # returned empty cmd there, so slack@agent-bridge looked dead
+        # while running. A Running daemon task proves liveness too.
+        task_running = tasks.get(svc["task"]) == "Running"
+        alive = ((port_ready or bool(matches) or task_running)
+                 if has_port else (bool(matches) or task_running))
         out.append({
             "name": svc["name"],
             "alive": alive,
@@ -270,7 +311,8 @@ def build_status(config_path, force=False):
             "expectedOff": (not alive and tasks.get(svc["task"]) == "Disabled"),
             "pids": [m["pid"] for m in matches],
         })
-    data = {"services": out, "overview": overview(), "at": int(time.time())}
+    data = {"services": out, "overview": overview(),
+            "ssh": read_ssh_status(config_path), "at": int(time.time())}
     with _lock:
         _cache["at"] = now
         _cache["data"] = data
@@ -282,11 +324,18 @@ _overview = {"at": 0.0, "data": {"tasks": [], "processes": []}, "refreshing": Fa
 
 def refresh_overview():
     # Root-path scheduled tasks plus agent-related processes, one PS call.
+    # Hide one-shot leftovers generally: Ready, no next run, and no trigger
+    # other than a one-time time trigger. Keep-list covers manual-use tasks.
     script = (
+        "$keep=@('bw-session-unlock','control-chat-ui worker','pickle-chat worker');"
         "$tasks=@(Get-ScheduledTask | Where-Object { $_.TaskPath -eq '\\' } |"
         "ForEach-Object { $info=$_ | Get-ScheduledTaskInfo -ErrorAction SilentlyContinue;"
-        "@{name=$_.TaskName;state=[string]$_.State;"
-        "last=if($info -and $info.LastRunTime){$info.LastRunTime.ToString('MM-dd HH:mm')}else{''}} });"
+        "$trig=@($_.Triggers | ForEach-Object { $_.CimClass.CimClassName });"
+        "$oneShot=($trig.Count -eq 0 -or @($trig | Where-Object { $_ -ne 'MSFT_TaskTimeTrigger' }).Count -eq 0);"
+        "$keepTask=($keep -contains $_.TaskName) -or $_.TaskName -like 'silent-*' -or $_.TaskName -like 'OpenUltron*';"
+        "$hide=([string]$_.State -eq 'Ready' -and -not ($info -and $info.NextRunTime) -and $oneShot -and -not $keepTask);"
+        "if(-not $hide){ @{name=$_.TaskName;state=[string]$_.State;"
+        "last=if($info -and $info.LastRunTime){$info.LastRunTime.ToString('MM-dd HH:mm')}else{''}} } });"
         "$kw='silent_sdk|agent-bridge|junie|cline|aside|hermes|freebuff|kilo|opencode|devin|dosbox';"
         "$procs=@(Get-CimInstance Win32_Process -ErrorAction SilentlyContinue |"
         "Where-Object { $_.CommandLine -match $kw } |"
@@ -343,13 +392,18 @@ def start_service(svc):
     # A disabled task cannot be started at all. Enable only for the start,
     # then disable again so the logon autostart setting stays as the user
     # left it; the started instance keeps running.
-    run_ps(
+    # Start-ScheduledTask on an already-running task is a silent no-op
+    # (LastTaskResult 0x800710E0), which looked like "run does nothing".
+    # Report that state instead so the page can say so.
+    out = run_ps(
         "$t=Get-ScheduledTask -TaskName %s -ErrorAction Stop;"
+        "if([string]$t.State -eq 'Running'){'already-running';return};"
         "$wasDisabled=-not $t.Settings.Enabled;"
         "if($wasDisabled){Enable-ScheduledTask -TaskName %s|Out-Null};"
-        "try{Start-ScheduledTask -TaskName %s -ErrorAction Stop}"
+        "try{Start-ScheduledTask -TaskName %s -ErrorAction Stop;'started'}"
         "finally{if($wasDisabled){Disable-ScheduledTask -TaskName %s|Out-Null}}"
         % ((ps_quote(svc["task"]),) * 4))
+    return out.strip()
 
 
 def stop_service(config_path, svc):
@@ -468,11 +522,15 @@ h1{font-size:20px;margin:4px 0 12px}
 display:flex;align-items:center;gap:10px}
 .dot{width:12px;height:12px;border-radius:50%;flex:none}
 .on{background:#30d158}.half{background:#ff9f0a}.off{background:#8e8e93}
+.bad{background:#ff453a}
 .name{flex:1;font-size:16px;word-break:break-all}
 .sub{font-size:12px;opacity:.6}
 button{font-size:15px;padding:8px 14px;border:0;border-radius:9px;
 background:#0a84ff;color:#fff}
 button.stop{background:#ff453a}button:disabled{opacity:.35}
+.spin{display:inline-block;width:14px;height:14px;border:2px solid #fff6;
+border-top-color:#fff;border-radius:50%;vertical-align:-2px;margin-right:6px;
+animation:sp .7s linear infinite}@keyframes sp{to{transform:rotate(360deg)}}
 #msg{font-size:13px;opacity:.7;margin-top:10px}
 #login{background:#fff;border-radius:12px;padding:12px 14px;margin:8px 0}
 @media(prefers-color-scheme:dark){#login{background:#1c1c1e}}
@@ -491,6 +549,7 @@ color:inherit}
 <button id="tokenBtn">토큰으로 인증</button>
 </div>
 <div id="list">불러오는 중…</div><div id="msg"></div>
+<h1>장비별 SSH 상태</h1><div id="ssh">불러오는 중…</div>
 <h1>예약 작업</h1><div id="tasks">불러오는 중…</div>
 <h1>에이전트 프로세스</h1><div id="procs">불러오는 중…</div>
 <script>
@@ -510,21 +569,38 @@ document.getElementById('loginBtn').onclick=()=>login({
   password:document.getElementById('upw').value});
 document.getElementById('tokenBtn').onclick=()=>login({
   token:document.getElementById('utoken').value});
+const pending={};
 async function act(name,action){
+  pending[name]=action;refresh();
   msg.textContent=name+' '+(action==='start'?'켜는 중…':'끄는 중…');
   try{
     const r=await fetch('/api/'+action+'?t='+encodeURIComponent(t),{
       method:'POST',headers:{'Content-Type':'application/json'},
       body:JSON.stringify({name})});
     const d=await r.json();
-    msg.textContent=r.ok?name+' 완료':(d.error||'실패');
-  }catch(e){msg.textContent='연결 실패';}
+    if(r.ok){
+      msg.textContent=d.state==='already-running'
+        ?name+' 이미 실행 중입니다':name+' 완료';
+    }else{
+      msg.textContent=name+' 실패';
+      alert(name+' 실행 실패\\n\\n오류: '+(d.error||r.status)+
+        '\\n로그: '+(d.log||'tools/silent-tray/tray-events.log'));
+    }
+  }catch(e){
+    msg.textContent='연결 실패';
+    alert(name+' 실행 실패\\n\\n오류: '+e+
+      '\\n로그: tools/silent-tray/tray-events.log');
+  }
+  delete pending[name];
   setTimeout(refresh,1200);
 }
 async function refresh(){
+  const ctl=new AbortController();
+  const timer=setTimeout(()=>ctl.abort(),8000);
   try{
-    const r=await fetch('/api/status?t='+encodeURIComponent(t));
-    if(!r.ok){list.textContent='불러오기 실패';return;}
+    const r=await fetch('/api/status?t='+encodeURIComponent(t),
+      {signal:ctl.signal});
+    if(!r.ok)throw new Error(r.status);
     const d=await r.json();list.innerHTML='';
     loginBox.hidden=!!d.authenticated;
     for(const s of d.services){
@@ -539,20 +615,60 @@ async function refresh(){
         (s.taskState?' · 작업 '+s.taskState:'');
       name.appendChild(sub);
       const btn=document.createElement('button');
-      btn.textContent=s.alive?'끄기':'켜기';
+      const pend=pending[s.name];
+      if(pend){
+        btn.innerHTML='<span class="spin"></span>'+
+          (pend==='start'?'켜는 중…':'끄는 중…');
+        btn.disabled=true;
+      }else{
+        btn.textContent=s.alive?'끄기':'켜기';
+        btn.disabled=!s.task||!d.authenticated;
+      }
       btn.className=s.alive?'stop':'';
-      btn.disabled=!s.task||!d.authenticated;
       btn.onclick=()=>{if(!s.alive||confirm(s.name+' 끌까요?'))
         act(s.name,s.alive?'stop':'start');};
       row.append(dot,name,btn);list.appendChild(row);
     }
 
+    const ssh=d.ssh||{state:'none',devices:[]};
+    const sshEl=document.getElementById('ssh');sshEl.innerHTML='';
+    const ageText=ssh.ageSeconds==null?''
+      :(ssh.ageSeconds<90?ssh.ageSeconds+'초 전'
+        :Math.round(ssh.ageSeconds/60)+'분 전');
+    if(ssh.state!=='fresh'){
+      const row=document.createElement('div');row.className='row';
+      const dot=document.createElement('span');
+      dot.className='dot '+(ssh.state==='stale'?'bad':'off');
+      const name=document.createElement('span');name.className='name';
+      name.textContent=ssh.state==='stale'
+        ?'Muse VM 갱신 끊김 (SSH 연결 안 됨으로 추정)'
+        :'Muse VM 갱신 기록 없음';
+      const sub=document.createElement('div');sub.className='sub';
+      sub.textContent=ageText?'마지막 갱신 '+ageText:'';
+      name.appendChild(sub);row.append(dot,name);sshEl.appendChild(row);
+    }
+    for(const dev of ssh.devices){
+      const row=document.createElement('div');row.className='row';
+      const dot=document.createElement('span');
+      dot.className='dot '+(ssh.state!=='fresh'?'off'
+        :(dev.ok?'on':'bad'));
+      const name=document.createElement('span');name.className='name';
+      name.textContent=dev.name;
+      const sub=document.createElement('div');sub.className='sub';
+      sub.textContent=(dev.ok?'SSH 연결됨':'SSH 실패')+
+        (dev.ms?' · '+dev.ms+'ms':'')+
+        (!dev.ok&&dev.error?' · '+dev.error:'')+
+        (ageText?' · 확인 '+ageText:'');
+      name.appendChild(sub);row.append(dot,name);sshEl.appendChild(row);
+    }
+    if(!ssh.devices.length&&ssh.state==='fresh')
+      sshEl.textContent='없음';
     const ov=d.overview||{tasks:[],processes:[]};
     const tasksEl=document.getElementById('tasks');tasksEl.innerHTML='';
     for(const tk of ov.tasks){
       const row=document.createElement('div');row.className='row';
       const dot=document.createElement('span');
-      dot.className='dot '+(tk.state==='Running'?'on':tk.state==='Ready'?'half':'off');
+      dot.className='dot '+(tk.state==='Running'?'on':'off');
       const name=document.createElement('span');name.className='name';
       name.textContent=tk.name;
       const sub=document.createElement('div');sub.className='sub';
@@ -571,7 +687,13 @@ async function refresh(){
       name.appendChild(sub);row.append(dot,name);procsEl.appendChild(row);
     }
     if(!ov.processes.length)procsEl.textContent='없음';
-  }catch(e){list.textContent='연결 실패';}
+  }catch(e){
+    const note='연결 실패, 다시 시도 중…';
+    list.textContent=note;
+    document.getElementById('ssh').textContent=note;
+    document.getElementById('tasks').textContent=note;
+    document.getElementById('procs').textContent=note;
+  }finally{clearTimeout(timer);}
 }
 refresh();setInterval(()=>{if(!document.hidden)refresh();},5000);
 </script></body></html>"""
@@ -675,14 +797,17 @@ def make_handler(config_path, token, auth_path):
                 return self.send_json(404, {"error": "unknown service"})
             try:
                 if parsed.path == "/api/start":
-                    start_service(svc)
-                    result = {"ok": True, "name": name, "action": "start"}
+                    state = start_service(svc)
+                    result = {"ok": True, "name": name, "action": "start",
+                              "state": state}
                 else:
                     pids = stop_service(config_path, svc)
                     result = {"ok": True, "name": name, "action": "stop",
                               "killed": pids}
             except Exception as exc:
-                return self.send_json(500, {"error": str(exc)})
+                return self.send_json(500, {
+                    "error": str(exc),
+                    "log": os.path.join(HERE, "tray-events.log")})
             with _lock:
                 _cache["data"] = None
             return self.send_json(200, result)

@@ -5,3 +5,5 @@ monitor-auth.json
 silent-tray.lock
 # Tray click/restart debug log
 tray-events.log
+# Muse VM SSH heartbeat status, written by vm-ssh-heartbeat.py
+ssh-status.json
