@@ -5,22 +5,35 @@
 # 사용법:
 #   .\register-agent-task.ps1 -TaskName m11-junie-x -CommandLine 'junie --task "..." > tmp\x.log 2>&1' -WorkingDirectory $env:USERPROFILE\silent_sdk
 #   .\register-agent-task.ps1 -TaskName tmp-x -ScriptPath C:\path\run.ps1
+# 일회성 작업은 -Start 여부와 관계없이 끝나면 스스로 지워진다. 상시 작업만 -KeepTask.
+# 같은 이름으로 다시 등록하면 기존 작업을 덮어쓴다(고정 이름 재사용). 매번 새 이름을 짓지 않는다.
 [CmdletBinding(DefaultParameterSetName = 'Command')]
 param(
     [Parameter(Mandatory = $true)][string]$TaskName,
     [Parameter(Mandatory = $true, ParameterSetName = 'Command')][string]$CommandLine,
     [Parameter(Mandatory = $true, ParameterSetName = 'Script')][string]$ScriptPath,
     [string]$WorkingDirectory = '',
-    [switch]$Start
+    [switch]$Start,
+    [switch]$KeepTask
 )
 $ErrorActionPreference = 'Stop'
 . (Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) 'tools\silent-log\silent-log.ps1')
+# 기본은 일회성이다: -Start 여부와 관계없이 끝나면 스스로 지운다.
+# 상시 작업만 -KeepTask를 명시한다. 찌꺼기는 만드는 쪽에서 막는다.
+$oneShot = -not $KeepTask
 if ($PSCmdlet.ParameterSetName -eq 'Script') {
     if (-not (Test-Path $ScriptPath)) { throw "script not found: $ScriptPath" }
-    $argument = "--headless powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$ScriptPath`""
+    if ($oneShot) {
+        $scriptEsc = $ScriptPath -replace "'", "''"
+        $nameEsc = $TaskName -replace "'", "''"
+        $argument = "--headless powershell.exe -NoProfile -ExecutionPolicy Bypass -Command `"& '$scriptEsc'; Unregister-ScheduledTask -TaskName '$nameEsc' -Confirm:`$false`""
+    } else {
+        $argument = "--headless powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$ScriptPath`""
+    }
 } else {
     $cd = if ($WorkingDirectory) { "cd /d `"$WorkingDirectory`" && " } else { '' }
     $argument = "--headless cmd.exe /c $cd$CommandLine"
+    if ($oneShot) { $argument += " & schtasks /delete /tn `"$TaskName`" /f >nul 2>&1" }
 }
 $action = New-ScheduledTaskAction -Execute 'conhost.exe' -Argument $argument
 # S4U: 비밀번호 저장 없이 세션 0에서 실행. 자식 콘솔이 사용자 화면에 생기지 않는다.
