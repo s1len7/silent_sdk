@@ -66,6 +66,7 @@ Get-ScheduledTask -TaskName 'Silent Tray' | Select-Object TaskName, State
 
 - `core.py`: 서비스·프로세스·SSH 상태 조회 및 제어 공용 코어입니다 (표준 라이브러리 전용, CLI/웹 애드온 공용).
 - `cli.py`: `core.py` 위의 경량 CLI 진입점입니다 (`python cli.py status|ssh|start|stop [--json]`).
+- `tui.py`: `core.py` 위의 무의존성 경량 TUI MVP입니다 (`python tui.py [--once]`).
 - `tray-status.ps1`: 아이콘 프로그램 본체입니다.
 - `repo-size.py`: 저장소 폴더별 용량을 깊이 조절해 보여 주는 서브기능입니다.
 - 유튜브 탭 싱글톤 자동재생·일시정지와 광고 스킵 감시는 공용 모듈 `tools/youtube/`를 씁니다 (PhoneBox와 공용).

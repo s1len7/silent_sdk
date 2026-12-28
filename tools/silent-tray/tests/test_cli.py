@@ -14,6 +14,7 @@ if str(HERE) not in sys.path:
 
 import cli  # noqa: E402
 import core  # noqa: E402
+import tui  # noqa: E402
 
 
 class CliCoreTest(unittest.TestCase):
@@ -94,6 +95,17 @@ class CliCoreTest(unittest.TestCase):
         self.assertEqual(rc, 0)
         parsed = json.loads(buf.getvalue())
         self.assertTrue(parsed["update_available"])
+
+    def test_tui_render_frame_and_once(self):
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            rc = tui.main(["--config", str(self.config), "--once"])
+        self.assertEqual(rc, 0)
+        out = buf.getvalue()
+        self.assertIn("Silent Tray", out)
+        self.assertIn("Dummy Service", out)
+        self.assertIn("SSH: fresh", out)
+        self.assertIn("[q] 종료", out)
 
 
 if __name__ == "__main__":
