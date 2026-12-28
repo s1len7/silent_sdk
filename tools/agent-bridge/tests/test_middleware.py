@@ -13,7 +13,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import middleware
-from middleware import AppConfig, ChatRequest, FreebuffAdapter, JunieAdapter, KiloAdapter, ModelRoute, SessionStore, _make_config, create_server
+from middleware import AppConfig, save_config, ChatRequest, FreebuffAdapter, JunieAdapter, KiloAdapter, ModelRoute, SessionStore, _make_config, create_server
 
 
 class FakeAdapter:
@@ -866,6 +866,13 @@ class MiddlewareTests(unittest.TestCase):
         }
         config = _make_config(raw_config, generated_token="test-token")
         self.assertEqual(config.models["hermes"].timeout_seconds, 1800)
+        with tempfile.TemporaryDirectory() as tmp:
+            saved = Path(tmp) / "config.json"
+            save_config(saved, config)
+            self.assertEqual(
+                json.loads(saved.read_text(encoding="utf-8"))["models"]["hermes"]["timeout_seconds"],
+                1800,
+            )
         raw_config["models"]["hermes"]["timeout_seconds"] = 0
         with self.assertRaisesRegex(ValueError, "timeout_seconds"):
             _make_config(raw_config, generated_token="test-token")

@@ -426,6 +426,11 @@ def save_config(path, config):
                 **({"allowed_tools": list(route.allowed_tools)} if route.adapter == "junie" else {}),
                 **({"model": route.model} if route.model is not None else {}),
                 **(
+                    {"timeout_seconds": route.timeout_seconds}
+                    if route.timeout_seconds is not None
+                    else {}
+                ),
+                **(
                     {
                         "bridge_url": route.bridge_url,
                         **(
