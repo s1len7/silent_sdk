@@ -114,8 +114,20 @@ class Win32:
         u.SetClipboardData.argtypes = [w.UINT, w.HANDLE]
         u.SetClipboardData.restype = w.HANDLE
         u.IsClipboardFormatAvailable.argtypes = [w.UINT]
+        u.CloseClipboard.argtypes = []
+        u.CloseClipboard.restype = w.BOOL
+        u.EmptyClipboard.argtypes = []
+        u.EmptyClipboard.restype = w.BOOL
+        u.CountClipboardFormats.argtypes = []
+        u.CountClipboardFormats.restype = ctypes.c_int
+        u.keybd_event.argtypes = [ctypes.c_ubyte, ctypes.c_ubyte, w.DWORD, ctypes.c_size_t]
+        u.keybd_event.restype = None
+        k.GetCurrentThreadId.argtypes = []
+        k.GetCurrentThreadId.restype = w.DWORD
         k.GlobalAlloc.argtypes = [w.UINT, ctypes.c_size_t]
         k.GlobalAlloc.restype = w.HGLOBAL
+        k.GlobalFree.argtypes = [w.HGLOBAL]
+        k.GlobalFree.restype = w.HGLOBAL
         k.GlobalLock.argtypes = [w.HGLOBAL]
         k.GlobalLock.restype = w.LPVOID
         k.GlobalUnlock.argtypes = [w.HGLOBAL]
@@ -195,8 +207,10 @@ class Win32:
                 break
             self.u.SetFocus(self._visible_child(main, LIST_CLASS, ROOM_LIST_ID) or main)
             self.u.keybd_event(self.VK_CONTROL, 0, 0, 0)
-            self._tap(0x09)
-            self.u.keybd_event(self.VK_CONTROL, 0, 2, 0)
+            try:
+                self._tap(0x09)
+            finally:
+                self.u.keybd_event(self.VK_CONTROL, 0, 2, 0)
             time.sleep(0.2)
         panel = self._visible_child(main, "EVA_Window", CHAT_PANEL_ID)
         if not panel:
@@ -207,8 +221,10 @@ class Win32:
             if edit:
                 return edit
             self.u.keybd_event(self.VK_CONTROL, 0, 0, 0)
-            self._tap(ord("F"))
-            self.u.keybd_event(self.VK_CONTROL, 0, 2, 0)
+            try:
+                self._tap(ord("F"))
+            finally:
+                self.u.keybd_event(self.VK_CONTROL, 0, 2, 0)
             time.sleep(0.25)
         raise KakaoError("search_unavailable")
 
@@ -361,9 +377,17 @@ class Win32:
             handle = self.k.GlobalAlloc(0x0002, len(data))
             if not handle:
                 raise KakaoError("clipboard_busy", "GlobalAlloc failed")
-            ctypes.memmove(self.k.GlobalLock(handle), data, len(data))
-            self.k.GlobalUnlock(handle)
-            self.u.SetClipboardData(self.CF_UNICODETEXT, handle)
+            ptr = self.k.GlobalLock(handle)
+            if not ptr:
+                self.k.GlobalFree(handle)
+                raise KakaoError("clipboard_busy", "GlobalLock failed")
+            try:
+                ctypes.memmove(ptr, data, len(data))
+            finally:
+                self.k.GlobalUnlock(handle)
+            if not self.u.SetClipboardData(self.CF_UNICODETEXT, handle):
+                self.k.GlobalFree(handle)
+                raise KakaoError("clipboard_busy", "SetClipboardData failed")
         finally:
             self.u.CloseClipboard()
 
@@ -388,7 +412,10 @@ class Win32:
                     return copied
             raise KakaoError("empty_transcript", "the copy came back empty")
         finally:
-            self._set_clip(previous)
+            try:
+                self._set_clip(previous)
+            except KakaoError:
+                pass
 
 
 def handle(request):
