@@ -85,10 +85,11 @@ const SPAM_QUERY = 'in:spam subject:"' + SPAM_SUBJECT_PREFIX + '"';
 // setup()이 마지막에 부르는 것도 이 함수입니다.
 // 이름은 기존 예약(트리거)이 이 이름을 부르고 있어서 바꾸지 않습니다.
 //
-// 하는 일은 세 가지입니다.
+// 하는 일은 네 가지입니다.
 //   1. 1시간 지난 CI 실패 메일을 휴지통으로 보냅니다.
 //   2. 휴지통에서 1일 지난 CI 실패 메일을 영구 삭제합니다.
 //   3. 스팸함의 피싱 메일을 영구 삭제합니다.
+//   4. 새로 온 광고·소식 메일을 자동 수신거부합니다.
 // 영구 삭제가 실패해도 1번은 이미 끝난 뒤라 영향을 받지 않습니다.
 // ------------------------------------------------------------
 function trashOldCiMail() {
@@ -266,9 +267,10 @@ function deleteBlockedAccountSpam() {
 
 // ------------------------------------------------------------
 // 처음 한 번만 실행하는 준비 함수입니다.
-// 하는 일은 두 가지입니다.
+// 하는 일은 세 가지입니다.
 //   1. 1시간마다 자동 실행 예약(트리거)을 겁니다.
-//   2. 예약만 하고 끝내지 않고, 지금 바로 한 번 정리합니다.
+//   2. 자동 수신거부 시작 시각을 처음 한 번 기록합니다.
+//   3. 예약만 하고 끝내지 않고, 지금 바로 한 번 정리합니다.
 // ------------------------------------------------------------
 function setup() {
   // 이미 걸려 있는 같은 예약이 있으면 먼저 지웁니다.
@@ -344,12 +346,23 @@ const UNSUBSCRIBE_EXCLUDED_DOMAINS = ['github.com', 'google.com'];
 // 본문으로 판단하지 않는 이유는 광고 메일 본문에도
 // 개인정보처리방침 같은 말이 흔히 들어가기 때문입니다.
 const UNSUBSCRIBE_EXCLUDED_SUBJECT_KEYWORDS = [
-  '보안', '로그인', '인증번호', '인증 코드', '비밀번호',
-  '이용약관', '개인정보', '결제', '영수증', '주문', '배송',
-  '예약 확인', '청구', '명세서',
-  'security alert', 'sign-in', 'sign in', 'verification code',
-  'password', 'terms of service', 'privacy policy',
-  'receipt', 'order confirmation', 'shipping', 'invoice', 'payment'
+  '보안', '로그인', '접속', '인증번호', '인증 코드', '비밀번호', '계정',
+  '약관', '개인정보', '결제', '영수증', '주문', '배송', '예약', '항공권',
+  '청구', '명세서', '거래', '승인 내역', '입출금', '잔액', '만료', '갱신',
+  'security', 'sign-in', 'sign in', 'login', 'verification code',
+  'password', 'terms', 'privacy', 'account', 'billing', 'renewal',
+  'expires', 'receipt', 'order', 'shipping', 'delivered', 'shipment',
+  'package', 'reservation', 'booking', 'ticket', 'invoice', 'payment',
+  'statement', 'balance', 'transaction'
+];
+
+// 제목에 이 말이 있으면 광고·소식 메일로 봅니다.
+// 업데이트·소셜 분류만으로는 대상이 되지 않습니다.
+// 그 분류에는 계정·거래 알림도 섞여 있기 때문입니다.
+const UNSUBSCRIBE_MARKETING_SUBJECT_KEYWORDS = [
+  '광고', '뉴스레터', '소식', '혜택', '할인', '이벤트', '프로모션',
+  'newsletter', 'promotion', 'discount', 'offer', 'sale',
+  "what's new", 'new features'
 ];
 
 // 처리 기록을 보관하는 기간(일 단위)입니다.
@@ -393,10 +406,11 @@ function restartUnsubscribeFromNow() {
 function previewUnsubscribe() {
   requireGmailService();
   const query = 'in:inbox newer_than:' + UNSUBSCRIBE_PREVIEW_DAYS + 'd';
-  const messages = collectInboxMessages(query, 200);
+  const collected = collectInboxMessages(query, 200);
   const counts = {};
 
-  messages.forEach(function (item) {
+  collected.items.forEach(function (item) {
+   try {
     const meta = getMessageMeta(item.id);
     if (!meta) return;
     const verdict = classifyUnsubscribe(meta, true);
@@ -405,6 +419,10 @@ function previewUnsubscribe() {
       (verdict.action === 'target' ? 'TARGET ' : 'SKIP   ') +
       verdict.reason + ' | ' + meta.fromDomain + ' | ' + meta.subject
     );
+   } catch (e) {
+    counts.error = (counts.error || 0) + 1;
+    console.log('SKIP    error | ' + e.message);
+   }
   });
 
   console.log('Preview only, nothing was unsubscribed: ' + JSON.stringify(counts));
@@ -418,6 +436,15 @@ function previewUnsubscribe() {
 function autoUnsubscribe() {
   if (!UNSUBSCRIBE_ENABLED) return;
 
+  const props = PropertiesService.getScriptProperties();
+  // 시작 시각은 setup()에서만 기록합니다.
+  // 코드를 붙여넣은 뒤 확인 전에 기존 예약이 돌아도
+  // 확인 없이 자동 수신거부가 켜지지 않게 하기 위해서입니다.
+  if (!props.getProperty('UNSUB_START_MS')) {
+    console.log('Auto unsubscribe not enabled yet: run setup() first');
+    return;
+  }
+
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(10000)) {
     console.log('Auto unsubscribe skipped: another run is in progress');
@@ -426,47 +453,56 @@ function autoUnsubscribe() {
 
   try {
     requireGmailService();
-    initUnsubscribeStart();
+    pruneUnsubscribeRecords(props);
 
-    const props = PropertiesService.getScriptProperties();
     const startMs = Number(props.getProperty('UNSUB_START_MS'));
     const watermarkMs = Number(props.getProperty('UNSUB_WATERMARK_MS') || startMs);
     const runStartMs = Date.now();
+    const counts = {};
+    let processed = 0;
+
+    // 지난 실행에서 실패해 재시도 시각이 된 메일을 먼저 처리합니다.
+    const retryIds = Object.keys(props.getProperties())
+      .filter(function (key) { return key.indexOf('unsub:retry:') === 0; })
+      .map(function (key) { return key.slice('unsub:retry:'.length); });
+    for (let r = 0; r < retryIds.length && processed < UNSUBSCRIBE_MAX_PER_RUN; r++) {
+      const record = parseRetryRecord(props.getProperty('unsub:retry:' + retryIds[r]));
+      if (!record || record.nextMs > runStartMs) continue;
+      const outcome = runUnsubscribeAttempt(props, retryIds[r], record.attempts);
+      counts[outcome] = (counts[outcome] || 0) + 1;
+      processed += 1;
+    }
 
     // Gmail 검색에 늦게 잡히는 메일을 놓치지 않도록 2시간 겹쳐 찾습니다.
-    // 이미 처리한 메일은 기록으로 걸러 내므로 중복 처리되지 않습니다.
     // 시작 시각보다 먼저 온 메일은 날짜로 걸러 냅니다.
     const searchAfterSec = Math.floor((watermarkMs - 2 * 60 * 60 * 1000) / 1000);
-    const candidates = collectInboxMessages('in:inbox after:' + searchAfterSec, 500)
+    const collected = collectInboxMessages('in:inbox after:' + searchAfterSec, 500);
+    const candidates = collected.items
       .filter(function (item) { return item.dateMs >= startMs; })
       .sort(function (a, b) { return a.dateMs - b.dateMs; });
 
-    let processed = 0;
     let lastProcessedMs = watermarkMs;
-    const counts = {};
+    let capped = collected.truncated;
 
-    for (let i = 0; i < candidates.length && processed < UNSUBSCRIBE_MAX_PER_RUN; i++) {
+    for (let i = 0; i < candidates.length; i++) {
       const item = candidates[i];
       if (props.getProperty('unsub:msg:' + item.id)) continue;
+      if (props.getProperty('unsub:retry:' + item.id)) continue;
+      if (processed >= UNSUBSCRIBE_MAX_PER_RUN) { capped = true; break; }
 
-      const outcome = processUnsubscribeMessage(item.id);
+      const outcome = runUnsubscribeAttempt(props, item.id, 0);
       counts[outcome] = (counts[outcome] || 0) + 1;
-      props.setProperty('unsub:msg:' + item.id, String(Date.now()));
       processed += 1;
       lastProcessedMs = item.dateMs;
     }
 
     // 상한에 걸려 다 못 봤으면 마지막으로 본 메일 시각까지만 전진합니다.
     // 다음 실행에서 나머지를 이어서 봅니다.
-    const capped = candidates.some(function (item) {
-      return item.dateMs > lastProcessedMs && !props.getProperty('unsub:msg:' + item.id);
-    });
     props.setProperty(
       'UNSUB_WATERMARK_MS',
       String(capped ? Math.max(watermarkMs, lastProcessedMs) : runStartMs)
     );
 
-    pruneUnsubscribeRecords(props);
     console.log('Auto unsubscribe done: ' + JSON.stringify(counts));
   } finally {
     lock.releaseLock();
@@ -474,19 +510,72 @@ function autoUnsubscribe() {
 }
 
 // ------------------------------------------------------------
+// 메일 한 통 처리를 시도하고 결과에 따라 기록을 남깁니다.
+// 제외 판정 메일은 기록하지 않습니다. 워터마크가 지나가면
+// 다시 보지 않으므로 기록할 필요가 없고, 기록만 쌓이기 때문입니다.
+// 실패하면 최대 3번까지 간격을 두고 재시도합니다.
+// ------------------------------------------------------------
+function runUnsubscribeAttempt(props, messageId, attemptsSoFar) {
+  let outcome;
+  try {
+    outcome = processUnsubscribeMessage(messageId);
+  } catch (e) {
+    outcome = 'failed:' + e.message;
+  }
+
+  if (outcome.indexOf('skip:') === 0 || outcome.indexOf('accepted') === 0) {
+    props.deleteProperty('unsub:retry:' + messageId);
+    if (outcome.indexOf('accepted') === 0) {
+      props.setProperty('unsub:msg:' + messageId, String(Date.now()));
+    }
+    return outcome;
+  }
+
+  const attempts = attemptsSoFar + 1;
+  if (attempts >= 3) {
+    props.deleteProperty('unsub:retry:' + messageId);
+    props.setProperty('unsub:msg:' + messageId, String(Date.now()));
+    return outcome + ':gave-up';
+  }
+  const delayMs = attempts === 1 ? 60 * 60 * 1000 : 6 * 60 * 60 * 1000;
+  props.setProperty(
+    'unsub:retry:' + messageId,
+    attempts + ':' + (Date.now() + delayMs)
+  );
+  return outcome + ':retry-' + attempts;
+}
+
+function parseRetryRecord(value) {
+  const match = String(value || '').match(/^(\d+):(\d+)$/);
+  if (!match) return null;
+  return { attempts: Number(match[1]), nextMs: Number(match[2]) };
+}
+
+// ------------------------------------------------------------
 // 검색 결과 스레드에서 메일 한 통씩의 ID와 날짜를 모읍니다.
 // ------------------------------------------------------------
 function collectInboxMessages(query, maxMessages) {
   const items = [];
-  const threads = searchAllThreads(query);
+  let truncated = false;
+  let start = 0;
 
-  for (let t = 0; t < threads.length && items.length < maxMessages; t++) {
-    const messages = threads[t].getMessages();
-    for (let m = 0; m < messages.length && items.length < maxMessages; m++) {
-      items.push({ id: messages[m].getId(), dateMs: messages[m].getDate().getTime() });
+  while (items.length < maxMessages) {
+    const threads = GmailApp.search(query, start, 100);
+    if (threads.length === 0) break;
+
+    for (let t = 0; t < threads.length; t++) {
+      const messages = threads[t].getMessages();
+      for (let m = 0; m < messages.length; m++) {
+        if (items.length >= maxMessages) { truncated = true; break; }
+        items.push({ id: messages[m].getId(), dateMs: messages[m].getDate().getTime() });
+      }
+      if (truncated) break;
     }
+    if (truncated || threads.length < 100) break;
+    start += 100;
+    if (items.length >= maxMessages) truncated = true;
   }
-  return items;
+  return { items: items, truncated: truncated };
 }
 
 // ------------------------------------------------------------
@@ -554,10 +643,15 @@ function processUnsubscribeMessage(messageId) {
 // 오래된 처리 기록을 지웁니다.
 // ------------------------------------------------------------
 function pruneUnsubscribeRecords(props) {
-  const cutoff = Date.now() - UNSUBSCRIBE_RECORD_DAYS * 24 * 60 * 60 * 1000;
+  const now = Date.now();
   const all = props.getProperties();
   Object.keys(all).forEach(function (key) {
-    if (key.indexOf('unsub:') === 0 && Number(all[key]) < cutoff) {
+    // 메일 기록은 30일, 링크 기록은 UNSUBSCRIBE_RECORD_DAYS일 보관합니다.
+    // 재시도 기록은 값이 "횟수:시각" 형식이라 여기서 지우지 않습니다.
+    let keepDays = 0;
+    if (key.indexOf('unsub:msg:') === 0) keepDays = 30;
+    if (key.indexOf('unsub:link:') === 0) keepDays = UNSUBSCRIBE_RECORD_DAYS;
+    if (keepDays && Number(all[key]) < now - keepDays * 24 * 60 * 60 * 1000) {
       props.deleteProperty(key);
     }
   });
@@ -581,8 +675,8 @@ function sha256Hex(text) {
 //   3. 제목이 보안·계정·약관·거래 메일이 아닐 것
 //   4. DKIM·DMARC 인증을 통과하고 발신 도메인과 정렬될 것
 //   5. 광고·소식 메일일 것
-//      (프로모션·소셜 분류, 또는 제목에 광고·뉴스레터 표기,
-//       또는 업데이트 분류이면서 수신거부 헤더가 있는 경우)
+//      (프로모션 분류, 또는 제목에 광고·뉴스레터·소식 표기.
+//       업데이트·소셜 분류만으로는 대상이 되지 않습니다)
 //   6. 수신거부 수단이 있을 것 (헤더 링크, 본문 링크, mailto 중 하나)
 //
 // allowBody가 true면 헤더에 수단이 없을 때 본문 링크까지 찾습니다.
@@ -611,12 +705,10 @@ function classifyUnsubscribe(meta, allowBody) {
 
   const mechanism = parseListUnsubscribe(meta);
   const isPromotion = labels.indexOf('CATEGORY_PROMOTIONS') >= 0;
-  const isSocial = labels.indexOf('CATEGORY_SOCIAL') >= 0;
-  const isUpdates = labels.indexOf('CATEGORY_UPDATES') >= 0;
-  const hasAdMark = /\(광고\)|\[광고\]|뉴스레터|newsletter/i.test(meta.subject || '');
+  const hasMarketingSubject = UNSUBSCRIBE_MARKETING_SUBJECT_KEYWORDS
+    .some(function (keyword) { return subjectLower.indexOf(keyword) >= 0; });
 
-  const looksLikeMarketing =
-    isPromotion || isSocial || hasAdMark || (isUpdates && mechanism);
+  const looksLikeMarketing = isPromotion || hasMarketingSubject;
   if (!looksLikeMarketing) return { action: 'skip', reason: 'not-marketing' };
 
   if (mechanism) return { action: 'target', reason: 'header', mechanism: mechanism };
@@ -639,7 +731,10 @@ function classifyUnsubscribe(meta, allowBody) {
 // 예: "Docker <no-reply@docker.com>" → "docker.com"
 // ------------------------------------------------------------
 function parseFromDomain(from) {
-  const match = String(from || '').match(/@([A-Za-z0-9.-]+)/);
+  // 표시 이름에 가짜 주소가 섞일 수 있으므로 꺾쇠 안 실제 주소를 먼저 봅니다.
+  const text = String(from || '');
+  const angle = text.match(/<[^<>]*@([A-Za-z0-9.-]+)>/);
+  const match = angle || text.match(/@([A-Za-z0-9.-]+)/);
   return match ? match[1].toLowerCase().replace(/\.$/, '') : '';
 }
 
@@ -666,20 +761,38 @@ function domainsAligned(a, b) {
 // DKIM 통과 도메인이 From 도메인과 정렬되어야 하고,
 // DMARC 결과가 있으면 통과·정렬되어야 합니다.
 // ------------------------------------------------------------
+function gmailAuthResults(meta) {
+  // 발신자가 직접 넣은 가짜 Authentication-Results를 믿으면 안 됩니다.
+  // Gmail이 붙인 mx.google.com 결과만 신뢰합니다.
+  return (meta.authResults || []).filter(function (value) {
+    return /^\s*mx\.google\.com\s*;/i.test(String(value));
+  });
+}
+
+// Gmail 인증 결과에서 DKIM 통과 서명 목록을 꺼냅니다.
+// 각 항목은 서명 도메인(d)과 셀렉터(s)입니다.
+function passedDkimSignatures(meta) {
+  const passed = [];
+  gmailAuthResults(meta).forEach(function (value) {
+    const parts = String(value).toLowerCase().match(/dkim=pass[^;]*/g) || [];
+    parts.forEach(function (part) {
+      const domain = (part.match(/header\.i=@([a-z0-9.-]+)/) || [])[1];
+      const selector = (part.match(/header\.s=([a-z0-9._-]+)/) || [])[1];
+      if (domain) passed.push({ domain: domain, selector: selector || '' });
+    });
+  });
+  return passed;
+}
+
 function isAuthenticatedSender(meta) {
-  let dkimAligned = false;
+  const dkimAligned = passedDkimSignatures(meta).some(function (sig) {
+    return domainsAligned(sig.domain, meta.fromDomain);
+  });
+
   let dmarcSeen = false;
   let dmarcAligned = false;
-
-  (meta.authResults || []).forEach(function (value) {
+  gmailAuthResults(meta).forEach(function (value) {
     const text = String(value).toLowerCase();
-
-    const dkimMatches = text.match(/dkim=pass[^;]*/g) || [];
-    dkimMatches.forEach(function (part) {
-      const domain = (part.match(/header\.i=@([a-z0-9.-]+)/) || [])[1];
-      if (domain && domainsAligned(domain, meta.fromDomain)) dkimAligned = true;
-    });
-
     if (text.indexOf('dmarc=') >= 0) {
       dmarcSeen = true;
       const part = (text.match(/dmarc=pass[^;]*/) || [])[0];
@@ -694,11 +807,14 @@ function isAuthenticatedSender(meta) {
 }
 
 // ------------------------------------------------------------
-// DKIM 서명이 수신거부 헤더까지 덮는지 확인합니다.
+// 실제로 DKIM 통과한 서명이 수신거부 헤더까지 덮는지 확인합니다.
 // 원클릭 수신거부(RFC 8058)는 From과 두 수신거부 헤더가
 // 서명에 포함된 경우에만 표준으로 인정됩니다.
+// 서명 헤더만 보고 판단하면 가짜 서명으로 속일 수 있으므로,
+// Gmail 인증 결과의 도메인·셀렉터와 대조합니다.
 // ------------------------------------------------------------
 function dkimCoversUnsubscribe(meta) {
+  const passed = passedDkimSignatures(meta);
   return (meta.dkimSignatures || []).some(function (signature) {
     const tags = {};
     String(signature).split(';').forEach(function (piece) {
@@ -708,7 +824,14 @@ function dkimCoversUnsubscribe(meta) {
           piece.slice(eq + 1).trim().toLowerCase();
       }
     });
-    if (!tags.h) return false;
+    if (!tags.h || !tags.d) return false;
+
+    const isPassedSignature = passed.some(function (sig) {
+      return domainsAligned(sig.domain, tags.d) &&
+        (!sig.selector || !tags.s || sig.selector === tags.s);
+    });
+    if (!isPassedSignature) return false;
+
     const signed = tags.h.split(':').map(function (name) { return name.trim(); });
     return signed.indexOf('from') >= 0 &&
       signed.indexOf('list-unsubscribe') >= 0 &&
@@ -808,12 +931,18 @@ function decodeHtmlEntities(text) {
 function executeUnsubscribe(mechanism) {
   try {
     if (mechanism.kind === 'one-click') {
+      // 이동(redirect) 응답은 성공으로 보지 않습니다.
+      // 로그인 페이지로 이동한 것을 성공으로 기록하면 안 되기 때문입니다.
       const res = fetchHttps(mechanism.url, {
         method: 'post',
         contentType: 'application/x-www-form-urlencoded',
-        payload: 'List-Unsubscribe=One-Click'
+        payload: 'List-Unsubscribe=One-Click',
+        followRedirects: false
       });
       if (res.code >= 200 && res.code < 300) return 'accepted:one-click';
+      if (res.code >= 300 && res.code < 400 && res.location) {
+        return executeUnsubscribePage(res.location);
+      }
       // 원클릭이 거절되면 같은 주소를 페이지로 열어 한 번 더 시도합니다.
       return executeUnsubscribePage(mechanism.fallbackUrl);
     }
@@ -846,12 +975,21 @@ function executeUnsubscribePage(url) {
   const candidates = forms.filter(isUnsubscribeFormCandidate);
 
   if (candidates.length === 0) {
-    if (/type\s*=\s*["']password["']/i.test(html)) return 'failed:login-required';
+    if (isLoginOrPaymentPage(html)) return 'failed:login-required';
+    if (/captcha|로봇이 아닙니다|보안 문자/i.test(html)) return 'failed:captcha';
     if (/checkbox|수신\s*거부할|선택해\s*주세요|select.*preferences/i.test(html)) {
       return 'failed:javascript-required';
     }
-    // 폼 없이 200 응답이면 링크를 여는 것만으로 접수된 것으로 봅니다.
-    return 'accepted:page-opened';
+    // 수신거부 관련 글자가 있는 페이지에서만 링크 열기로 접수된 것으로 봅니다.
+    // 아무 관련 없는 200 페이지를 성공으로 기록하면 안 됩니다.
+    if (/not\s+(yet\s+)?unsubscribed|unsubscribe.*(failed|error)|수신\s*거부.*(실패|되지\s*않|안\s*됐|오류)/i
+        .test(stripTags(html))) {
+      return 'failed:unconfirmed-page';
+    }
+    if (/수신\s*거부|unsubscribe|opt[\s-]?out/i.test(stripTags(html))) {
+      return 'accepted:page-opened';
+    }
+    return 'failed:unconfirmed-page';
   }
 
   // 목적마다 폼이 따로 있는 페이지는 모든 폼을 제출해야
@@ -888,7 +1026,22 @@ function executeUnsubscribeMailto(mailto) {
 
 function isUnsubscribeDoneText(html) {
   const text = stripTags(html);
+  // "아직 수신거부되지 않았습니다", "not unsubscribed yet" 같은
+  // 부정형·실패 문구가 있으면 완료로 보지 않습니다.
+  if (/not\s+(yet\s+)?unsubscribed|unsubscribe.*(failed|error)|수신\s*거부.*(실패|되지\s*않|안\s*됐|오류)/i
+      .test(text)) {
+    return false;
+  }
   return /수신\s*거부.*(완료|처리|되었습니다)|더\s*이상.*받지\s*않|unsubscribed|unsubscribe.*(successful|complete|confirmed)|successfully\s+unsubscribed|opted\s+out|already\s+unsubscribed/i
+    .test(text);
+}
+
+// 로그인·결제·인증번호 입력 페이지인지 봅니다.
+// 비밀번호 칸이 없는 SSO 로그인이나 인증번호 폼도 막기 위해서입니다.
+function isLoginOrPaymentPage(html) {
+  if (/type\s*=\s*["']password["']/i.test(html)) return true;
+  const text = stripTags(html);
+  return /로그인|sign\s*in|log\s*in|인증번호|verification\s*code|카드\s*번호|card\s*number|결제\s*정보|payment\s*details/i
     .test(text);
 }
 
@@ -901,6 +1054,7 @@ function fetchHttps(url, options) {
   let current = url;
   let method = (options.method || 'get').toLowerCase();
   let payload = options.payload;
+  const follow = options.followRedirects !== false;
 
   for (let hop = 0; hop <= 5; hop++) {
     if (!isSafeHttpsUrl(current)) throw new Error('unsafe-url');
@@ -918,28 +1072,61 @@ function fetchHttps(url, options) {
 
     const response = UrlFetchApp.fetch(current, params);
     const code = response.getResponseCode();
-    const headers = response.getHeaders();
-    const location = headers.Location || headers.location;
+    const headers = {};
+    const rawHeaders = response.getHeaders() || {};
+    Object.keys(rawHeaders).forEach(function (name) {
+      headers[name.toLowerCase()] = rawHeaders[name];
+    });
+    const location = headers.location
+      ? resolveUrl(current, decodeHtmlEntities(headers.location))
+      : '';
 
     if (code >= 300 && code < 400 && location) {
-      current = resolveUrl(current, decodeHtmlEntities(location));
-      // 303이거나 GET이 아닌 요청의 이동은 GET으로 바꿔 따라갑니다.
-      if (code === 303 || method !== 'get') {
+      if (!follow) {
+        return { code: code, body: '', finalUrl: current, location: location };
+      }
+      current = location;
+      // 307·308은 요청 방식과 본문을 그대로 유지합니다.
+      // 그 밖의 이동에서 POST는 GET으로 바꿉니다.
+      if (code !== 307 && code !== 308 && method !== 'get') {
         method = 'get';
         payload = undefined;
       }
       continue;
     }
-    return { code: code, body: response.getContentText(), finalUrl: current };
+
+    // 페이지 문자셋을 보고 본문을 읽습니다.
+    // EUC-KR 페이지를 UTF-8로 읽으면 한국어 라벨이 깨집니다.
+    let charset = 'UTF-8';
+    const charsetMatch = String(headers['content-type'] || '')
+      .match(/charset=([A-Za-z0-9._-]+)/i);
+    if (charsetMatch) charset = charsetMatch[1];
+    let body;
+    try {
+      body = response.getContentText(charset);
+    } catch (e) {
+      body = response.getContentText();
+    }
+    return { code: code, body: body, finalUrl: current, location: location };
   }
   throw new Error('too-many-redirects');
 }
 
 function isSafeHttpsUrl(url) {
-  const match = String(url || '').match(/^https:\/\/([^/?#@]+)(?::\d+)?(?:[/?#]|$)/i);
+  const match = String(url || '')
+    .match(/^https:\/\/([^/?#@:]+)(?::(\d+))?(?:[/?#]|$)/i);
   if (!match) return false;
-  const host = match[1].toLowerCase();
-  if (host === 'localhost' || host.endsWith('.local')) return false;
+  const host = match[1].toLowerCase().replace(/\.$/, '');
+  const port = match[2] || '';
+  // 표준 https 포트만 허용합니다.
+  if (port && port !== '443') return false;
+  // 내부 주소로 보이는 호스트명은 열지 않습니다.
+  // 공개 호스트명이 내부 주소로 해석되는 경우까지는
+  // Apps Script에서 막을 수 없어 잔여 위험으로 남습니다.
+  if (host === 'localhost' ||
+      /\.(local|internal|intranet|lan|home|corp)$/.test(host)) {
+    return false;
+  }
   if (/^\d+\.\d+\.\d+\.\d+$/.test(host)) return false;
   return host.indexOf('.') > 0;
 }
@@ -975,6 +1162,7 @@ function parseForms(html, baseUrl) {
       method: (formAttrs.method || 'get').toLowerCase(),
       inputs: [],
       buttons: [],
+      text: stripTags(inner).replace(/\s+/g, ' ').trim(),
       hasSelect: /<select\b/i.test(inner),
       hasTextarea: /<textarea\b/i.test(inner)
     };
@@ -1055,10 +1243,19 @@ function isUnsubscribeFormCandidate(form) {
   if (form.inputs.some(function (input) { return input.type === 'password'; })) {
     return false;
   }
+  // 로그인·결제·인증번호 폼과 다시 구독시키는 폼은 후보에서 뺍니다.
+  if (/로그인|sign\s*in|log\s*in|인증번호|verification\s*code|카드\s*번호|card\s*number|결제|payment/i
+      .test(form.text || '')) {
+    return false;
+  }
   const buttonText = form.buttons.map(function (b) { return b.text; }).join(' ') +
     ' ' + form.inputs
       .filter(function (input) { return input.type === 'submit'; })
       .map(function (input) { return input.value; }).join(' ');
+  if (/다시\s*구독|resubscribe|subscribe\s+again/i.test(buttonText) &&
+      !/수신\s*거부|unsubscribe/i.test(buttonText)) {
+    return false;
+  }
   if (/수신\s*거부|unsubscribe|opt[\s-]?out/i.test(buttonText)) return true;
 
   const hasChoice = form.inputs.some(function (input) {
@@ -1090,6 +1287,12 @@ function submitUnsubscribeForm(form) {
       .toLowerCase();
 
     if (input.type === 'hidden') {
+      // 숨은 칸에 수신 동의 값이 들어 있으면 체크를 풀어도
+      // 동의로 제출될 수 있으므로 중단합니다.
+      if (/opt[_-]?in|subscribe|수신\s*동의|동의/.test(meaning) &&
+          /^(true|1|yes|y|on)$/i.test(input.value.trim())) {
+        return 'failed:hidden-opt-in';
+      }
       if (input.name) fields.push([input.name, input.value]);
     } else if (input.type === 'checkbox') {
       if (!input.name) continue;
@@ -1109,8 +1312,12 @@ function submitUnsubscribeForm(form) {
       // 제출 버튼은 아래에서 하나만 골라 넣습니다.
     } else if (['text', 'email', 'tel', 'number', 'date', 'search', 'url']
         .indexOf(input.type) >= 0) {
-      // 이미 채워진 값은 그대로 보내고, 빈 칸은 채우지 않습니다.
-      // 개인정보를 새로 입력해야 하는 폼은 자동 처리하지 않습니다.
+      // 개인정보·결제 입력 칸이 있는 폼은 자동 처리하지 않습니다.
+      // 이미 채워진 이메일·전화번호를 다른 주소로 보내는 것도 막습니다.
+      if (input.type === 'email' || input.type === 'tel' ||
+          /email|phone|tel|card|password|otp|이메일|전화|휴대폰|카드|계좌|인증/.test(meaning)) {
+        return 'failed:personal-input';
+      }
       if (!input.value) return 'failed:input-required';
       if (input.name) fields.push([input.name, input.value]);
     } else {
@@ -1123,7 +1330,14 @@ function submitUnsubscribeForm(form) {
     const options = radioGroups[groupNames[g]];
     const chosen = options.filter(function (option) {
       const meaning = (option.value + ' ' + option.label).toLowerCase();
-      return /모두|전체|받지\s*않|수신\s*거부|unsubscribe|opt[\s-]?out|\ball\b|\bnone\b|\bno\b|아니요/.test(meaning);
+      // "전체 메일 받기", "All emails"처럼 받는 쪽 선택지를
+      // 모두 끄는 것으로 잘못 고르면 안 됩니다.
+      // 끄는 뜻이 분명한 선택지만 고릅니다.
+      if (/받기|receive|all\s+emails|모두\s*수신(?!\s*거부)|전체\s*수신(?!\s*거부)/.test(meaning) &&
+          !/unsubscribe|수신\s*거부/.test(meaning)) {
+        return false;
+      }
+      return /받지\s*않|수신\s*거부|unsubscribe|opt[\s-]?out|^none$|\bnone\b|아니요/.test(meaning);
     })[0];
     if (!chosen) return 'failed:unknown-radio';
     fields.push([groupNames[g], chosen.value || 'on']);
@@ -1149,8 +1363,18 @@ function submitUnsubscribeForm(form) {
   }
 
   if (res.code < 200 || res.code >= 400) return 'failed:form-http-' + res.code;
-  if (/type\s*=\s*["']password["']/i.test(res.body || '')) {
-    return 'failed:login-required';
+  const responseHtml = res.body || '';
+  if (isLoginOrPaymentPage(responseHtml)) return 'failed:login-required';
+  if (/captcha|로봇이 아닙니다|보안 문자/i.test(responseHtml)) {
+    return 'failed:captcha';
+  }
+  if (isUnsubscribeDoneText(responseHtml)) return 'accepted:form';
+  // 제출 뒤에도 같은 선택 폼이 그대로 보이면 접수됐다고 보지 않습니다.
+  const remaining = parseForms(responseHtml, res.finalUrl)
+    .filter(isUnsubscribeFormCandidate);
+  if (remaining.length > 0) return 'failed:unconfirmed-form';
+  if (/실패|오류|error|failed/i.test(stripTags(responseHtml))) {
+    return 'failed:form-error';
   }
   return 'accepted:form';
 }
