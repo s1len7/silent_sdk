@@ -93,8 +93,7 @@ namespace SilentTray {
             _handle = CreateJobObject(IntPtr.Zero, null);
             if (_handle == IntPtr.Zero) return;
             var info = new EXTENDED();
-            // BREAKAWAY_OK lets the remote /api/update relaunch helper escape Job teardown.
-            info.Basic.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE | 0x00000800;
+            info.Basic.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
             int size = Marshal.SizeOf(typeof(EXTENDED));
             IntPtr ptr = Marshal.AllocHGlobal(size);
             try {
