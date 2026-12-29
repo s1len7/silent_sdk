@@ -133,9 +133,12 @@ class CliCoreTest(unittest.TestCase):
 
     def test_tui_respects_max_width_on_resize(self):
         status = core.build_status(str(self.config), force=True, base_dir=str(self.tmp), include_overview=False)
-        frame = tui.render_frame(status, color=False, max_width=56)
-        max_seen = max(tui._disp_width(ln) for ln in frame.splitlines())
-        self.assertLessEqual(max_seen, 56, f"Frame line exceeded 56 cells (got {max_seen})")
+        for w, h in ((40, 14), (56, 24), (200, 40)):
+            frame = tui.render_frame(status, color=False, max_width=w, max_height=h)
+            lines = frame.splitlines()
+            max_seen = max(tui._disp_width(ln) for ln in lines)
+            self.assertLessEqual(max_seen, w, f"Frame line exceeded {w} cells (got {max_seen})")
+            self.assertLessEqual(len(lines), h, f"Frame exceeded {h} lines (got {len(lines)})")
 
 
 if __name__ == "__main__":

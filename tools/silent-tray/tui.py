@@ -188,8 +188,8 @@ RAIN_GLYPHS = "01アイウエオカキクケコサシスセソタチツテト#$%
 def render_screensaver_frame(width=78, height=24, frame_no=0, names=None, color=None, seed=42):
     """Render one green code-rain frame with the original agent silhouette."""
     color_on = _use_color(color)
-    width = max(48, min(width, 120))
-    height = max(20, min(height, 44))
+    width = max(24, min(width, 120))
+    height = max(10, min(height, 44))
     rng = random.Random(seed + frame_no * 3)
     sil_h = len(AGENT_SILHOUETTE)
     sil_w = max(len(ln) for ln in AGENT_SILHOUETTE)
@@ -254,8 +254,8 @@ def render_voice_frame(
 ):
     """Render a neural voice HUD using pure ASCII + ANSI RGB."""
     color_on = _use_color(color)
-    width = max(56, min(width, 110))
-    height = max(22, min(height, 38))
+    width = max(32, min(width, 110))
+    height = max(12, min(height, 38))
     title = " · ".join(list((app_name or core.APP_NAME).upper()))
     cx = width / 2.0
     cy = (height - 6) / 2.0 + 1.5
@@ -282,7 +282,7 @@ def render_voice_frame(
         ring_rgb = (140, 32, 30)
         dot_code = "38;2;255;64;52;1"
 
-    canvas = [[" " for _ in range(width)] for _ in range(height - 5)]
+    canvas = [[" " for _ in range(width)] for _ in range(max(4, height - 5))]
     orb_h = len(canvas)
     max_r = min((width / aspect) * 0.44, orb_h * 0.48)
     outer_r = max_r * 0.96
@@ -389,6 +389,7 @@ def render_frame(
     log_lines=None,
     filtering=False,
     max_width=None,
+    max_height=None,
 ):
     """Render a gradient dual-bar dashboard frame."""
     color_on = _use_color(color)
@@ -448,10 +449,10 @@ def render_frame(
         ]
         dev_line = _c("DEVICES  ", "38;2;130;138;155", color_on) + "   ".join(dev_items)
 
-    # Fit box inside max_width (if given) so lines never soft-wrap on resize.
+    # Fit box inside max_width (capped at 112 cols for ultrawide/TV).
     if max_width is not None:
-        inner_w = max(36, max_width - 4)
-        name_w = max(12, min(28, inner_w - 28))
+        inner_w = max(32, min(max_width - 4, 112))
+        name_w = max(10, min(28, inner_w - 28))
     else:
         name_w = max((_disp_width(s["name"]) for s in services), default=14)
         name_w = max(24, min(name_w, 34))
@@ -463,12 +464,19 @@ def render_frame(
             name_w + 30,
         )
 
-    show_banner = inner_w >= max(_disp_width(b) for b in COMPACT_BANNER)
+    wide_ok = inner_w >= max(_disp_width(b) for b in COMPACT_BANNER)
+    tall_ok = (max_height is None) or (max_height >= 26)
+    show_banner = wide_ok and tall_ok
     banner_lines = (
         [_gradient_line(ln, i, len(COMPACT_BANNER), color_on) for i, ln in enumerate(COMPACT_BANNER)]
         if show_banner
         else []
     )
+
+    # Center horizontally on ultrawide/TV terminals
+    left_pad = ""
+    if max_width is not None and max_width > inner_w + 4:
+        left_pad = " " * ((max_width - (inner_w + 4)) // 2)
 
     rows = []
     for idx, svc in enumerate(shown):
@@ -533,12 +541,37 @@ def render_frame(
         col_head = f"  {_pad('STATE', 6)}  {_pad('SERVICE', name_w)}  {_pad('PORT', 6)}  TASK"
     lines.append(_box_line(_c(col_head, "38;2;130;138;155;1", color_on), inner_w, color_on))
 
-    if not rows:
+    # Vertical windowing so short terminals never push the header off-screen.
+    chrome_lines = 8  # top_bar + top_rule + meta + sep + col_head + bottom_rule + fkey + msg/pad
+    if banner_lines:
+        chrome_lines += len(banner_lines) + 2
+    if dev_line:
+        chrome_lines += 2
+    if show_logs:
+        chrome_lines += 7
+    if max_height is not None:
+        avail_rows = max(1, max_height - chrome_lines)
+    else:
+        avail_rows = len(rows)
+
+    scroll_note = ""
+    if len(rows) > avail_rows:
+        win_start = max(0, min(selected - avail_rows // 2, len(rows) - avail_rows))
+        win_end = win_start + avail_rows
+        visible_rows = rows[win_start:win_end]
+        scroll_note = f"{win_start + 1}-{win_end}/{len(rows)}"
+    else:
+        visible_rows = rows
+
+    if not visible_rows:
         empty_msg = f"  (필터 '{query}' 결과 없음)" if query else "  (등록된 서비스 없음)"
         lines.append(_box_line(_c(_clip(empty_msg, inner_w), "38;2;130;138;155", color_on), inner_w, color_on))
     else:
-        for row in rows:
+        for row in visible_rows:
             lines.append(_box_line(row, inner_w, color_on))
+
+    if scroll_note and (max_height is None or len(lines) + 3 < max_height):
+        lines.append(_box_line(_c(f"  ↕ {scroll_note}", "38;2;130;138;155", color_on), inner_w, color_on))
 
     if dev_line:
         lines.append(_box_rule("├", "─", "┤", inner_w, color_on))
@@ -562,6 +595,10 @@ def render_frame(
 
     if message:
         lines.append(f"  {_rgb('>', 112, 214, 255, color_on, bold=True)} {_clip(message, max(10, inner_w - 4))}")
+    if left_pad:
+        lines = [left_pad + ln for ln in lines]
+    if max_height is not None and len(lines) > max_height:
+        lines = lines[:max_height]
     return "\n".join(lines)
 
 
@@ -650,7 +687,7 @@ def run_tui(config_path):
                 ts = shutil.get_terminal_size((78, 24))
                 frame = render_voice_frame(
                     width=ts.columns,
-                    height=max(22, ts.lines - 1),
+                    height=max(12, ts.lines - 1),
                     frame_no=ss_frame,
                     state=VOICE_STATES[voice_state_idx],
                     active_mode=VOICE_MODES[voice_mode_idx],
@@ -677,7 +714,7 @@ def run_tui(config_path):
                 names = [s["name"] for s in all_services if s.get("alive")]
                 frame = render_screensaver_frame(
                     width=ts.columns,
-                    height=max(20, ts.lines - 1),
+                    height=max(10, ts.lines - 1),
                     frame_no=ss_frame,
                     names=names,
                 )
@@ -703,6 +740,7 @@ def run_tui(config_path):
                 log_lines=logs,
                 filtering=filtering,
                 max_width=ts.columns,
+                max_height=max(10, ts.lines - 1),
             )
             sys.stdout.write("\x1b[?25l\x1b[2J\x1b[H" + frame + "\n")
             sys.stdout.flush()
