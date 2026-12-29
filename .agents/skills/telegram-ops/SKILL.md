@@ -1,6 +1,6 @@
 ---
 name: telegram-ops
-description: tools/agent-bridge/telegram와 장비별 알림 스크립트로 텔레그램 메시지 전송·수정·청소·고정·리액션·파일 전송·명령 메뉴를 다룰 때
+description: tools/silent-tray/agent-bridge/telegram와 장비별 알림 스크립트로 텔레그램 메시지 전송·수정·청소·고정·리액션·파일 전송·명령 메뉴를 다룰 때
 metadata:
   author: silent
   origin: custom
@@ -8,7 +8,7 @@ metadata:
 
 # `telegram-ops`
 
-공용 단일 소스 [`tools/agent-bridge/telegram/telegram_bridge.py`](../../../tools/agent-bridge/telegram/README.md) 및 장비별 송신 스크립트 운영 절차다. (규칙 정본: [verification-and-security.md §5](../../rules/verification-and-security.md#5-비밀값-로드-표준-및-단일-폴러-원칙))
+공용 단일 소스 [`tools/silent-tray/agent-bridge/telegram/telegram_bridge.py`](../../../tools/silent-tray/agent-bridge/telegram/README.md) 및 장비별 송신 스크립트 운영 절차다. (규칙 정본: [verification-and-security.md §5](../../rules/verification-and-security.md#5-비밀값-로드-표준-및-단일-폴러-원칙))
 
 ## 1. 사전 경계·자격 증명
 
@@ -25,13 +25,13 @@ metadata:
 | 장비 | 명령 |
 | --- | --- |
 | `desktop` (Windows) | `powershell -NoProfile -File devices\desktop\scripts\notify-telegram.ps1 -Text "내용" -Agent <에이전트명>` |
-| `silent-oracle-1` (Linux) | `python3 ~/silent_sdk/tools/agent-bridge/telegram/telegram_bridge.py --send "[silent-oracle-1][<에이전트명>] 내용" --env-file ~/.telegram-notify` |
+| `silent-oracle-1` (Linux) | `python3 ~/silent_sdk/tools/silent-tray/agent-bridge/telegram/telegram_bridge.py --send "[silent-oracle-1][<에이전트명>] 내용" --env-file ~/.telegram-notify` |
 | 기타 Linux | `bash devices/generic-ubuntu/scripts/notify_telegram.sh "내용" <에이전트명>` |
 | `imac-27-2019` (macOS) | `bash devices/imac-27-2019/scripts/notify_telegram.sh "내용" <에이전트명>` |
 
 - `desktop`·`generic`·`imac` 스크립트는 `[장비][에이전트]` 접두사를 자동 부여한다. `Oracle` 직접 호출은 본문에 직접 넣는다.
 - **종료 코드 차이**: `desktop`·`generic` 스크립트는 전송 실패 시 경고만 남기고 `0`을 반환한다. `telegram_bridge.py` 직접 호출은 `1`을 반환하므로 호출자가 전체 작업 실패로 오인하지 않게 처리한다.
-- **`--sent-log` 기본값**: `tools/agent-bridge/telegram/state/sent.jsonl`. 실행 폴더에 만들지 않는다.
+- **`--sent-log` 기본값**: `tools/silent-tray/agent-bridge/telegram/state/sent.jsonl`. 실행 폴더에 만들지 않는다.
 - **시험 전송 주의**: 시험 전송 전에는 착수 보고를 먼저 한다.
 
 ## 3. 공용 브리지 주요 명령 (순수 stdlib, 실행 시 0토큰)

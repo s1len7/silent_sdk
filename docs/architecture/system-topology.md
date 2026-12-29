@@ -46,7 +46,7 @@ flowchart LR
             CL["cline"]
             HM["hermes"]
             DV["devin"]
-            DCK["duckchat"]
+            DCK["duckapi"]
             AG["antigravity"]
             GM["gemini"]
             CC["claude"]
@@ -112,7 +112,7 @@ flowchart LR
 
 ### 2.2 `silent-desktop` 로컬 에이전트 (`OpenAgentRelay` 등록 15종)
 
-> 기준: `tools/agent-bridge/config.example.json` (`models` 15종) · `tools/agent-bridge/discord/config.example.json` (Discord 프로필 17종 = `relay` + 14종 + `pickle` + `muse`)
+> 기준: `tools/silent-tray/agent-bridge/config.example.json` (`models` 15종) · `tools/silent-tray/agent-bridge/discord/config.example.json` (Discord 프로필 17종 = `relay` + 14종 + `pickle` + `muse`)
 
 | 에이전트 ID | 어댑터 | `config.example.json` 기본값 | 비고 |
 | --- | --- | --- | --- |
@@ -124,7 +124,7 @@ flowchart LR
 | `gemini` | `cli` | `enabled: false` | — |
 | `codex` | `cli` | `enabled: false` | — |
 | `devin` | `cli` | `enabled: true` | — |
-| `duckchat` | `cli` | `enabled: true` | 상시 무료 |
+| `duckapi` | `cli` | `enabled: true` | 상시 무료 |
 | `antigravity` | `cli` | `enabled: true` | — |
 | `claude` | `cli` | `enabled: true` | `claude-switch` 2프로필 연동 가능 |
 | `opencode` | `cli` | `enabled: true` | — |

@@ -23,7 +23,7 @@
 | **Junie Lite** | "실질적 무제한" (수치 비공개, 모델 자체 용량 한도, 현재 `OpenAI GPT-6 Luna`) | **정기 카운트다운/리셋 없음** (단, 메인/블로그 `2026-12-31` 문구와 공식 문서 `2026-12-21` 상시 무료 문구 충돌 — 연말 이후 변동 확인 필요) | JetBrains 계정 (API 키 로그인 제외) | `/model` 확인 — 오류 발생 시 일시 대기 | [Junie Lite Docs](https://junie.jetbrains.com/docs/junie-lite.html) |
 | **Vaaya** (`vaaya/free`) | 일 **200,000 토큰** / 분당 30요청 (초대당 +10만, 최대 100만) + TTS 5,000자·STT 30분·임베딩 100만 | **매일 03:30 KST** (`00:00 IST` 자정 리셋) | GitHub 계정 (**가입 90일 이상**) | `vaaya.ai/free-llm-api` 대시보드 / `vaaya status` | [Vaaya Free LLM](https://vaaya.ai/free-llm-api) |
 | **Freebuff** | 광고 기반 **무료 무제한** (세션당 무제한, 모델 속도·접근은 일일 시간 변동) | **매일 로컬 자정** (daily hours 리셋, `00:00 KST`) | Freebuff 계정 | `Freebuff-OWUI` 브리지 / `/usage` | [Freebuff Privacy](https://freebuff.com/privacy-policy) |
-| **Grok Build** | **미확인** (별도 확인 필요) | **미확인** | 계정 / API 키 | 미확인 | `tools/agent-bridge/README.md` |
+| **Grok Build** | **미확인** (별도 확인 필요) | **미확인** | 계정 / API 키 | 미확인 | `tools/silent-tray/agent-bridge/README.md` |
 | **Claude Code** | 자체 무료 한도 없음 (업스트림 종속) | 업스트림 기준 (`FreeLLMAPI` / `Codyssey` 등) | 계정 / API 키 | 연결된 프로바이더 대시보드·응답 | `tools/claude-switch/` |
 | **FreeLLMAPI** | 자체 무료 한도 없음 (업스트림 종속) | 물려 있는 무료 제공사별 리셋 시각(Gemini·Groq·OpenRouter 등) | 프로바이더·키별 | FreeLLMAPI / 각 제공사 대시보드 | 업스트림 종속 |
 | **OpenClaw** | 자체 무료 한도 없음 (업스트림 종속) | 설정된 프로바이더(BYOK·구독) 한도 기준 | 프로바이더·키별 | 연결된 프로바이더 대시보드·응답 | 업스트림 종속 |
@@ -86,7 +86,7 @@
 | **Claude Code** | **지원 (3종)** | ① 세션 내 `/loop`·`CronCreate` (최소 1분, 30일 만료) ② Desktop 태스크 ③ Cloud 태스크 (최소 1시간) | `/loop`는 세션 열려 있어야 함, Cloud는 PC 꺼져도 동작 | [Claude Code Scheduled Tasks](https://code.claude.com/docs/en/scheduled-tasks) |
 | **Codex** | **부분 지원** | ChatGPT 데스크톱 앱에서 예약 작업 관리 (CLI 자체 스케줄러 없음) | 로컬 작업은 PC 켜짐 + ChatGPT 데스크톱 앱 실행 유지 필요 | [Everpod 비교(2026-11)](https://everpod.ai/guides/hermes-agent-alternatives) |
 | **Antigravity (`agy`)** | **지원 (앱/플랫폼)** | 공식 요금표에 `scheduled tasks` 포함 | CLI 단독 크론 여부·무료 플랜 제한은 미확인 | [Antigravity Pricing](https://antigravity.google/pricing/) |
-| **Cline CLI** | **미지원 (외부 필요)** | 헤드리스 CLI 호출만 가능 — Windows 작업 스케줄러·크론 등 외부 래퍼로 주기 실행 | 무료 모델 429 시 `Try again in ...` 확인 후 재시도 필요 | `tools/agent-bridge/slack/` |
+| **Cline CLI** | **미지원 (외부 필요)** | 헤드리스 CLI 호출만 가능 — Windows 작업 스케줄러·크론 등 외부 래퍼로 주기 실행 | 무료 모델 429 시 `Try again in ...` 확인 후 재시도 필요 | `tools/silent-tray/agent-bridge/slack/` |
 | **Kilo / OpenCode / Kiro / Gemini CLI / Junie Lite / Devin CLI** | **미지원 (외부 필요)** | 자체 상주 스케줄러 미확인/없음 — `OpenAgentRelay` + Windows 작업 스케줄러·GitHub Actions 등으로 호출 | 외부 스케줄러에서 실행 시 각 에이전트 한도·리셋 시각을 함께 고려해야 함 | - |
 | **DuckChat (`duck.ai`)** | **미지원 (외부 필요)** | 단발 질의/브리지 호출 전용 | 외부 폴링·스케줄러에서 호출 | `OpenAgentRelay` (`cli` 어댑터) |
 

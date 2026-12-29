@@ -20,7 +20,7 @@ Zalo 그룹방에 본인, 대화 상대(베트남 사람), 공식 Zalo Bot을 �
   - https://bot.zaloplatforms.com/en/docs/build-bot-interaction-with-group/
 - 그룹에서 봇이 받는 메시지는 `@봇` 멘션과 봇 메시지에 대한 답장뿐이다. 멘션 없는 일반 대화는 봇에게 전달되지 않는다.
 - 무료 플랜 한도: 계정당 봇 3개, 봇당 사용자 50명, 월 3,000건, 그룹 3개(베타).
-- 공식 봇이어도 번역 엔진(수신→번역→송신 프로그램)은 상시 장비에서 돌아야 한다. 후보는 `silent-oracle-1`(텔레그램 폴러와 같은 자리) 또는 agent-bridge 어댑터(`tools/agent-bridge/zalo/`).
+- 공식 봇이어도 번역 엔진(수신→번역→송신 프로그램)은 상시 장비에서 돌아야 한다. 후보는 `silent-oracle-1`(텔레그램 폴러와 같은 자리) 또는 agent-bridge 어댑터(`tools/silent-tray/agent-bridge/zalo/`).
 - 수신은 `getUpdates` 폴링 또는 웹훅, 송신은 `sendMessage`. 텍스트 한도는 2,000자.
 
 ## 대안과 구분

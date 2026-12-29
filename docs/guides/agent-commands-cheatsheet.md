@@ -1,7 +1,7 @@
 # AI 에이전트 명령어 치트시트
 
 > `silent_sdk`에 등록된 각 에이전트의 **설치 스크립트 · CLI 바이너리 · 헤드리스(단발) 실행 명령**을 한눈에 보는 문서다.
-> 기준 출처: `tools/agent-bridge/config.example.json`, `devices/desktop/scripts/setup-*.ps1`, `docs/architecture/agent-profiles.md`.
+> 기준 출처: `tools/silent-tray/agent-bridge/config.example.json`, `devices/desktop/scripts/setup-*.ps1`, `docs/architecture/agent-profiles.md`.
 >
 > [!NOTE]
 > 에이전트별 직책·담당은 [조직도 정본](../architecture/org-chart.md), 모델 특성·커넥터 지원은 [agent-profiles.md](../architecture/agent-profiles.md)를 본다.
@@ -21,7 +21,7 @@
 | **Antigravity** | `agy` | `agy --dangerously-skip-permissions -p "{prompt}"` | `setup-antigravity-cli.ps1` | 기본 경로: `%LOCALAPPDATA%\agy\bin\agy.exe` |
 | **Devin CLI** | `devin` | `devin --permission-mode dangerous -p "{prompt}"` | `setup-devin-cli.ps1` | 기본 경로: `%LOCALAPPDATA%\devin\cli\bin\devin.exe` |
 | **Grok Build** | `grok` | `grok --always-approve -p "{prompt}"` | `setup-grok-build-cli.ps1` | 기본 경로: `%USERPROFILE%\.grok\bin\grok.exe` |
-| **DuckChat** | `duckchat` | `duckchat --prompt "{prompt}"` | — | 기본 경로: `%LOCALAPPDATA%\Programs\duckchat\duckchat.exe` |
+| **DuckChat** | `duckapi` | `duckapi --prompt "{prompt}"` | — | 기본 경로: `%LOCALAPPDATA%\Programs\duckapi\duckapi.exe` |
 | **Aside** | `aside` | `aside --agent muse "{prompt}"` | `setup-aside.ps1` | 기본 경로: `%LOCALAPPDATA%\Aside\CLI\current\aside.exe` |
 | **Kilo** | `kilo` | `OpenAgentRelay` `KiloAdapter` 경유 | `devices/generic-windows/scripts/setup-kilo-cli.ps1` | 공용 Windows 모듈 |
 | **Freebuff** | (어댑터) | `OpenAgentRelay` `FreebuffAdapter` 경유 | `setup-freebuff-cli.ps1` | 계정당 활성 세션 3개 한도 주의 |

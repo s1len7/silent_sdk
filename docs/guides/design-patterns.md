@@ -61,7 +61,7 @@ flowchart TD
 
 만드는 방법을 한곳에 모아, 부르는 쪽은 종류 이름만 말하게 한다.
 
-우리 예시는 `tools/control-chat-ui`의 프로필 로딩이다.
+우리 예시는 `tools/silent-tray/control-chat-ui`의 프로필 로딩이다.
 `"pickle"`이나 `"muse"`라는 이름만 주면 맞는 프로필 설정이 만들어져 돌아온다.
 에이전트 설치 모듈이 `lib-agent-rules.ps1`을 거쳐 지침·스킬 연결을 만드는 것도 비슷하다.
 
@@ -84,7 +84,7 @@ flowchart LR
 
 이름과 실제 대상(핸들러·설정·액션)의 매핑을 중앙 등록부 한곳에서 관리한다.
 
-우리 예시는 `tools/pickle-remote-bridge/config.json`의 화이트리스트 액션 등록 + `mtime` hot-reload다.
+우리 예시는 `tools/silent-tray/pickle-remote-bridge/config.json`의 화이트리스트 액션 등록 + `mtime` hot-reload다.
 새 액션을 등록하면 서버 재시작 없이 목록에 노출되고, 허가되지 않은 이름은 실행 전에 차단된다.
 `devices/desktop/scripts/lib-mcp-register.ps1`도 같은 역할이다.
 
@@ -111,7 +111,7 @@ flowchart LR
 
 서로 다른 인터페이스를 중간 번역기로 맞춘다.
 
-우리 예시는 `tools/agent-bridge`다.
+우리 예시는 `tools/silent-tray/agent-bridge`다.
 에이전트마다 다른 CLI 호출 방식(`run`, `exec`, `-p`, `-z`, JSON 출력 등)을 어댑터가 공통 형식으로 번역한다.
 
 ```mermaid
@@ -133,7 +133,7 @@ flowchart LR
 
 구현 방식(백엔드)과 추상화(대상 프로필) 두 축을 분리해 독립적으로 조합한다.
 
-우리 예시는 `tools/control-chat-ui`의 `backends/` × `profiles/` 구조다.
+우리 예시는 `tools/silent-tray/control-chat-ui`의 `backends/` × `profiles/` 구조다.
 조작 방식(`legacy_focus` · `webview2_uia`)과 대상 앱(`pickle` · `muse`)을 서로 묶지 않아, 새 앱이나 새 백엔드를 추가해도 곱셈으로 파일을 늘리지 않는다.
 
 ```mermaid
@@ -207,7 +207,7 @@ flowchart LR
 
 실제 대상 앞에 대리인을 세워 접근을 대신 받는다.
 
-우리 예시는 `tools/pickle-remote-bridge`다.
+우리 예시는 `tools/silent-tray/pickle-remote-bridge`다.
 외부에서는 HTTPS `/mcp` 브리지에 요청하고, 브리지가 검증을 거친 뒤 desktop 안의 화이트리스트 명령(`git_pull`, `discord_restart`, `config_set`, `muse_send` 등)을 대신 실행한다.
 NAS PhoneBox 프록시도 같다. 보기 전용으로만 통과시키는 대리인이다.
 
@@ -290,7 +290,7 @@ flowchart TD
 
 우리 예시는 `tools/cron-watch`의 `ok ↔ alert` 전이다.
 계속 장애여도 같은 알림을 반복하지 않고 **상태가 바뀔 때만** 알린다.
-`tools/agent-bridge/discord/bridge.py`의 `delivery: "realtime" | "poll"` 유예 판정과 에이전트 상태(`live / idle / busy / offline / waiting_reset`)도 같은 패턴이다.
+`tools/silent-tray/agent-bridge/discord/bridge.py`의 `delivery: "realtime" | "poll"` 유예 판정과 에이전트 상태(`live / idle / busy / offline / waiting_reset`)도 같은 패턴이다.
 
 ```mermaid
 stateDiagram-v2
@@ -335,7 +335,7 @@ sequenceDiagram
 
 요청을 데이터(객체)로 만들어 보관·전달·검증하고, 나중에 실행·취소·재시도한다.
 
-우리 예시는 `tools/pickle-remote-bridge`의 **액션명 + `args` JSON 호출**(예: `muse_send`, `config_set`)이다.
+우리 예시는 `tools/silent-tray/pickle-remote-bridge`의 **액션명 + `args` JSON 호출**(예: `muse_send`, `config_set`)이다.
 에이전트 작업 큐와 승인 대기도 지시를 항목으로 쌓아 두고 조건이 되면 꺼내 실행하는 같은 구조다.
 
 ```mermaid
@@ -363,7 +363,7 @@ flowchart LR
 우리 예시는 `.githooks/pre-commit` 검사다.
 파일명, 비밀값, 예시 파일, 링크, 개인 파일, 셋업 등록 검사가 차례로 돌고,
 하나라도 실패하면 커밋이 막힌다.
-`tools/agent-bridge/middleware.py`의 승인·검사 단계도 같은 구조다.
+`tools/silent-tray/agent-bridge/middleware.py`의 승인·검사 단계도 같은 구조다.
 
 ```mermaid
 flowchart LR
