@@ -352,8 +352,12 @@ def render_screensaver_frame(
                 row.append(" ")
         lines.append("".join(row))
 
-    # Overlay subtle status line near the bottom
+    # Overlay date+time clock on top line and subtle status hint near bottom
     if height >= 4:
+        now_str = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        clk = _clip(f" {now_str} ", width)
+        clk_pad = max(0, (width - _disp_width(clk)) // 2)
+        lines[0] = _c((" " * clk_pad) + clk, "38;2;165;255;190;1", color_on)
         hint = _clip(name_tag + "  아무 키나 누르면 복귀", width)
         pad_x = max(0, (width - _disp_width(hint)) // 2)
         plain_line = (" " * pad_x) + hint
