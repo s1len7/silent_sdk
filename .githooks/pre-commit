@@ -75,7 +75,9 @@ check_backup_name() {
 fail=0
 
 if [ $# -eq 0 ]; then
-    # git hook: 스테이징된 추가 줄과 스테이징된 .ps1 파일을 검사한다.
+    # git hook: 스테이징된 변경과 관련된 검사만 실행한다 (전체 검사는 CI에서 실행).
+    staged_all=$(git diff --cached --name-only --diff-filter=ACM)
+    staged_added=$(git diff --cached --name-only --diff-filter=A)
     git diff --cached -U0 --diff-filter=ACM | check_added_lines || fail=1
     for f in $(git diff --cached --name-only --diff-filter=ACM -- '*.ps1' '*.psm1'); do
         git show ":$f" | check_ps1_bom "$f" || fail=1
@@ -100,31 +102,45 @@ if [ $# -eq 0 ]; then
         # shellcheck disable=SC2086
         sh .githooks/check-shellcheck.sh $staged_sh || fail=1
     fi
-    sh .githooks/check-setup-registration.sh || fail=1
-    # 새 AI 에이전트 설치 스크립트 추가 시 lib-agent-rules.ps1 등록 또는 제외 사유를 요구한다.
-    sh .githooks/check-agent-registration.sh || fail=1
-    # 새 설치 스크립트 추가 시 텔레메트리/분석 OFF 설정 또는 확인 주석을 요구한다.
-    sh .githooks/check-telemetry-optout.sh || fail=1
-    # 셋업 스크립트는 공용 tools/silent-log (또는 lib.sh)를 사용해야 한다.
-    sh .githooks/check-silent-log.sh || fail=1
+    if printf '%s\n' "$staged_all" | grep -qE '^(devices/|tools/|setup)'; then
+        sh .githooks/check-setup-registration.sh || fail=1
+        # 새 AI 에이전트 설치 스크립트 추가 시 lib-agent-rules.ps1 등록 또는 제외 사유를 요구한다.
+        sh .githooks/check-agent-registration.sh || fail=1
+        # 새 설치 스크립트 추가 시 텔레메트리/분석 OFF 설정 또는 확인 주석을 요구한다.
+        sh .githooks/check-telemetry-optout.sh || fail=1
+        # 셋업 스크립트는 공용 tools/silent-log (또는 lib.sh)를 사용해야 한다.
+        sh .githooks/check-silent-log.sh || fail=1
+        sh .githooks/check-project-registration.sh || fail=1
+    fi
     # 모든 SKILL.md는 metadata(author·origin)와 .agents/README.md 등록이 있어야 한다.
-    sh .githooks/check-skill-metadata.sh || fail=1
-    # SKILL.md가 과도하게 길어지면 경고만 출력한다(차단 안 함).
-    sh .githooks/check-skill-size.sh
+    if printf '%s\n' "$staged_all" | grep -qE '^\.agents/(skills/|README\.md)'; then
+        sh .githooks/check-skill-metadata.sh || fail=1
+        # SKILL.md가 과도하게 길어지면 경고만 출력한다(차단 안 함).
+        sh .githooks/check-skill-size.sh
+    fi
     # 같은 기능 파일이 여러 곳에 중복됐으면 경고만 출력한다(차단 안 함).
-    sh .githooks/check-duplicate-files.sh
+    if [ -n "$staged_added" ]; then
+        sh .githooks/check-duplicate-files.sh
+    fi
     # 루트 llms.txt 목차가 생성기 출력과 일치하는지 확인한다.
-    sh .githooks/check-llms-txt.sh || fail=1
-    sh .githooks/check-org-drift.sh || fail=1
+    if printf '%s\n' "$staged_all" | grep -qE '^(\.agents/|docs/|tools/gen-llms-txt/|llms\.txt$)'; then
+        sh .githooks/check-llms-txt.sh || fail=1
+    fi
+    if printf '%s\n' "$staged_all" | grep -qE '^docs/architecture/'; then
+        sh .githooks/check-org-drift.sh || fail=1
+    fi
     # *.example.* 파일에 실제 도메인·URL·경로·숫자 ID가 들어가는 것을 막는다.
-    sh .githooks/check-example-secrets.sh || fail=1
+    if printf '%s\n' "$staged_all" | grep -qiE 'example'; then
+        sh .githooks/check-example-secrets.sh || fail=1
+    fi
     # 새로 추가된 디렉터리에 README.md가 없으면 커밋을 막는다.
-    sh .githooks/check-dir-readme.sh || fail=1
-    sh .githooks/check-project-registration.sh || fail=1
+    if [ -n "$staged_added" ]; then
+        sh .githooks/check-dir-readme.sh || fail=1
+    fi
     # 같은 폴더 파일이 바뀌었는데 README.md가 안 바뀌었으면 차단 없이 경고만 출력한다.
-    staged_dirs=$(git diff --cached --name-only --diff-filter=ACM | awk -F/ 'NF>1 {sub(/\/[^\/]+$/, ""); print}' | sort -u)
+    staged_dirs=$(printf '%s\n' "$staged_all" | awk -F/ 'NF>1 {sub(/\/[^\/]+$/, ""); print}' | sort -u)
     for d in $staged_dirs; do
-        if [ -f "$d/README.md" ] && ! git diff --cached --name-only | grep -qx "$d/README.md"; then
+        if [ -f "$d/README.md" ] && ! printf '%s\n' "$staged_all" | grep -qx "$d/README.md"; then
             echo "warn: $d/README.md not updated alongside staged changes (check if stale)" >&2
         fi
     done
@@ -154,8 +170,9 @@ if [ $# -eq 0 ]; then
         exit $bad
     } || fail=1
     # 헤드리스 상시 서비스가 트레이 감시 목록에서 빠졌는지 검사한다.
-    # 누락은 스테이징 diff에 안 나타나므로 작업 트리 전체를 본다.
-    sh .githooks/check-tray-services.sh || fail=1
+    if printf '%s\n' "$staged_all" | grep -qE '^(tools/silent-tray/|devices/)'; then
+        sh .githooks/check-tray-services.sh || fail=1
+    fi
     # 참조가 가리키는 파일·폴더가 실제로 있는지 검사한다.
     sh .githooks/check-references.sh || fail=1
     # 비밀값처럼 보이는 리터럴과 깨진 마크다운 링크를 막는다.
