@@ -47,8 +47,17 @@ silent_sdk 개선 작업 목록입니다.
   - [ ] openwakeword
   - [ ] microWakeWord
 
-- [ ] control-chat-ui 신규기능추가: 음성인식 기능 바로켜기 뮤즈부터 구현
+- [ ] control-chat-ui 신규기능추가: 음성인식 기능 바로켜기 (뮤즈부터 구현)
+  - [ ] 1. 뮤즈 음성인식 기능 바로 켜기 
+  - [ ] 2. 피클 음성인식 기능 바로 켜기
 
+- [ ] control-chat-ui에 wake word engine 심기 -> wake word 감지시 음성인식기능 바로켜기
+
+- [ ] silent-tray 기능변경: 스크린세이버 - orb 색상을 배경과 같은 톤의 그린 스타일로 맞추기
+
+- [ ] TODO: 장비 계층화 리팩토링 - devices/<device_name> 구조를 devices/generic-window/<device_name>, devices/generic-ubuntu/<device_name>, devices/mac-os/<device_name> 으로 os별 계층화한다.
+
+- [ ] TODO: 워크스페이스 리브랜딩 - silent_sdk > silent-adk
 
 ## Completed
 

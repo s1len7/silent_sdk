@@ -149,6 +149,8 @@ Hermes CLI의 named custom provider는 기존 provider와 기본 모델을 바�
 - API 키 출처: `tools/agent-bridge/config.json`의 `token` 값. Hermes는 이 값을 `%LOCALAPPDATA%\hermes\.env`의 `AGENT_BRIDGE_API_KEY`에 보관하고 `%LOCALAPPDATA%\hermes\config.yaml`에는 `key_env: AGENT_BRIDGE_API_KEY` 참조만 기록합니다. 실제 토큰 값은 이 문서에 두지 않습니다.
 - 도구 호출: 세 모델 모두 최상위 `model_overrides.custom:agent-bridge.<모델>.supports_tools: false`로 등록합니다. provider 안에 중첩한 `model_overrides`는 Hermes가 모르는 키라 무시됩니다. Hermes 도구 호출은 실행하지 않고 각 CLI 어댑터의 허용 범위만 씁니다.
 
+외부(폰 등)에서 접속할 때는 바인딩을 바꾸지 않고 Tailscale Serve로 중계합니다. `tailscale serve --bg --https=<port> http://127.0.0.1:<port>`를 실행하면 같은 tailnet 장비에서 `https://<device>.<tailnet>.ts.net:<port>/v1`로 접속할 수 있고, 토큰 인증은 그대로 적용됩니다. 인터넷에는 열리지 않습니다.
+
 Hermes 관련 기능은 방향이 둘입니다. Hermes가 클라이언트로 Junie·Kilo·Freebuff를 모델로 쓰는 방향과, 채팅방 층이 Hermes 자체를 모델로 부르는 방향입니다.
 
 ```mermaid
