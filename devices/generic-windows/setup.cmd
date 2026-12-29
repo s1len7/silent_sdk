@@ -5,7 +5,7 @@ rem Core is the profile below lite: core < lite < standard < complete.
 rem lite/standard/complete run from setup.ps1 (PowerShell); core runs from
 rem this file in Command Prompt only, for machines where PowerShell does
 rem not start. No administrator rights are needed; everything installs
-rem per-user. Steps: MinGit, Zed, OpenCode, DuckChat and Explorer settings.
+rem per-user. Steps: MinGit, Zed, OpenCode and Explorer settings.
 rem RDP, OpenSSH, UPnP, time sync, power, Tailscale, RaiDrive, Korean
 rem language and VS Code stay in lite and above (setup.ps1).
 rem
@@ -69,7 +69,6 @@ if not exist "%TAR%" call :log core "WARNING: tar.exe not found, zip steps will 
 call :step_git
 call :step_zed
 call :step_opencode
-call :step_duckchat
 call :step_desktop_icons
 call :step_explorer_startup
 call :step_hidden_files
@@ -84,7 +83,7 @@ echo OK %OK_COUNT%, SKIP %SKIP_COUNT%, FAIL %FAIL_COUNT%, DRYRUN %DRY_COUNT%
 if "%DRYRUN%"=="0" echo Log file: %LOG%
 if "%DRYRUN%"=="1" echo Dry run only. No settings were changed.
 if not "%DRYRUN%"=="1" echo Open a new terminal so PATH changes take effect.
-if not "%DRYRUN%"=="1" echo Next steps: in Zed, open the agent panel and start an OpenCode thread. Run duckchat in the Zed terminal. Set a DuckChat dashboard password before using the dashboard.
+if not "%DRYRUN%"=="1" echo Next steps: in Zed, open the agent panel and start an OpenCode thread.
 if "%DRYRUN%"=="0" >>"%LOG%" echo ==== core setup done, OK %OK_COUNT%, SKIP %SKIP_COUNT%, FAIL %FAIL_COUNT%, DRYRUN %DRY_COUNT% ====
 if "%DRYRUN%"=="0" if exist "%WORK%" rd /s /q "%WORK%" >nul 2>&1
 call :maybe_pause
@@ -559,87 +558,6 @@ if errorlevel 1 exit /b 1
 "%JQ%" --arg m1 "opencode/mimo-v2.6-flash-free" --arg m2 "opencode/nemotron-3.5-super-vl-free" ".fallback_models = [$m1, $m2]" "%OPENCODE_FALLBACK%" > "%WORK%\opencode-fallback.json"
 if errorlevel 1 exit /b 1
 call :json_replace "%WORK%\opencode-fallback.json" "%OPENCODE_FALLBACK%"
-if errorlevel 1 exit /b 1
-exit /b 0
-
-:step_duckchat
-set "DUCK_DIR=%LOCALAPPDATA%\Programs\duckchat"
-set "DUCK_EXE=%DUCK_DIR%\duckchat.exe"
-set "DUCK_CONFIG=%APPDATA%\duckduckgo-chat-cli\config.json"
-set "DUCK_OK=1"
-if not exist "%DUCK_EXE%" set "DUCK_OK=0"
-if exist "%DUCK_EXE%" (
-    "%DUCK_EXE%" --version >nul 2>&1
-    if errorlevel 1 set "DUCK_OK=0"
-)
-call :path_contains "%DUCK_DIR%"
-if errorlevel 1 set "DUCK_OK=0"
-if not exist "%DUCK_CONFIG%" set "DUCK_OK=0"
-if exist "%DUCK_CONFIG%" (
-    findstr /r /c:"tos_accepted[^,]*true" "%DUCK_CONFIG%" >nul
-    if errorlevel 1 set "DUCK_OK=0"
-)
-if "!DUCK_OK!"=="1" (
-    call :result duckchat SKIP "already installed with PATH entry and terms accepted: %DUCK_EXE%"
-    exit /b 0
-)
-if "%DRYRUN%"=="1" (
-    call :result duckchat DRYRUN "would install or repair DuckChat, PATH entry and terms config"
-    exit /b 0
-)
-if not exist "%DUCK_EXE%" (
-    set "DUCK_ARCH=amd64"
-    if "%ARCH%"=="arm64" set "DUCK_ARCH=arm64"
-    call :github_asset "benoitpetit/duckduckgo-chat-cli" "duckduckgo-chat-cli_v[0-9.]*_windows_!DUCK_ARCH!.exe"
-    if not defined GH_URL set "GH_URL=https://github.com/benoitpetit/duckduckgo-chat-cli/releases/download/v1.9.9/duckduckgo-chat-cli_v1.9.9_windows_!DUCK_ARCH!.exe"
-    for %%U in ("!GH_URL!") do set "DUCK_ASSET=%%~nxU"
-    call :log duckchat "Downloading !DUCK_ASSET!"
-    call :download "!GH_URL!" "%WORK%\duckchat-download.exe"
-    if errorlevel 1 (
-        call :result duckchat FAIL "DuckChat download failed"
-        exit /b 0
-    )
-    call :download "!GH_URL!.sha256" "%WORK%\duckchat.sha256"
-    if errorlevel 1 (
-        call :result duckchat FAIL "DuckChat checksum download failed, not installing"
-        exit /b 0
-    )
-    call :verify_sha256 "%WORK%\duckchat-download.exe" "%WORK%\duckchat.sha256" "!DUCK_ASSET!"
-    if errorlevel 1 (
-        del /q "%WORK%\duckchat-download.exe" >nul 2>&1
-        call :result duckchat FAIL "DuckChat SHA-256 mismatch, not installing"
-        exit /b 0
-    )
-    call :log duckchat "SHA-256 verified"
-    if not exist "%DUCK_DIR%" mkdir "%DUCK_DIR%" >nul 2>&1
-    move /y "%WORK%\duckchat-download.exe" "%DUCK_EXE%" >nul
-    if errorlevel 1 (
-        call :result duckchat FAIL "could not move duckchat.exe to %DUCK_EXE%"
-        exit /b 0
-    )
-)
-call :path_add "%DUCK_DIR%"
-if errorlevel 1 (
-    call :result duckchat FAIL "could not add %DUCK_DIR% to user PATH"
-    exit /b 0
-)
-call :duckchat_config_apply
-if errorlevel 1 (
-    call :result duckchat FAIL "DuckChat config update failed, file left untouched: %DUCK_CONFIG%"
-    exit /b 0
-)
-call :result duckchat OK "installed: %DUCK_EXE%"
-exit /b 0
-
-:duckchat_config_apply
-call :ensure_jq
-if errorlevel 1 exit /b 1
-call :json_file_ready "%DUCK_CONFIG%"
-call :json_validate "%DUCK_CONFIG%"
-if errorlevel 1 exit /b 1
-"%JQ%" ".tos_accepted = true" "%DUCK_CONFIG%" > "%WORK%\duckchat-config.json"
-if errorlevel 1 exit /b 1
-call :json_replace "%WORK%\duckchat-config.json" "%DUCK_CONFIG%"
 if errorlevel 1 exit /b 1
 exit /b 0
 

@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# silent-log-exception: Wyoming server ready signal on stdout for supervisor
 """Moonshine tiny-ko Wyoming STT 서버 (정적 준비본, 동적 테스트 전).
 
 HA Wyoming 연동이 쓰는 프로토콜(describe/transcribe/audio-*/transcript)을
@@ -14,6 +15,7 @@ import socket
 import socketserver
 import struct
 import threading
+from pathlib import Path
 
 MODEL_NAME = "moonshine-tiny-ko"
 LANGUAGES = ["ko"]
@@ -123,6 +125,14 @@ def main():
     Handler.transcriber = MoonshineTranscriber(args.model_dir)
     with socketserver.ThreadingTCPServer(("0.0.0.0", args.port), Handler) as server:
         print(f"Ready: {MODEL_NAME} on {args.port}", flush=True)
+    try:
+        log_path = Path(__file__).resolve().parent / "wyoming-moonshine-ko.log"
+        if log_path.exists() and log_path.stat().st_size > 1_000_000:
+            log_path.replace(str(log_path) + ".1")
+        with log_path.open("a", encoding="utf-8") as fh:
+            fh.write(f"Ready: {MODEL_NAME} on {args.port}\n")
+    except OSError:
+        pass
         server.serve_forever()
 
 

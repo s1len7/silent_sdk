@@ -1,4 +1,4 @@
-# Start Happy daemon with FreeLLMAPI environment so phone sessions use the API.
+﻿# Start Happy daemon with FreeLLMAPI environment so phone sessions use the API.
 $ErrorActionPreference = 'Stop'
 $repo = Resolve-Path (Join-Path $PSScriptRoot '..\..')
 $envFile = Join-Path $repo '.env'
@@ -18,4 +18,6 @@ if (Test-Path $getSecret) {
     $env:ANTHROPIC_AUTH_TOKEN = Get-SilentSecret -Name 'FREELLMAPI_AUTH_TOKEN'
 }
 Write-LogConsole 'happy' 'starting happy daemon with FreeLLMAPI env'
-happy daemon start
+$log = Join-Path $PSScriptRoot 'happy.log'
+if ((Test-Path $log) -and (Get-Item $log).Length -gt 1MB) { Move-Item $log "$log.1" -Force }
+happy daemon start *>> $log

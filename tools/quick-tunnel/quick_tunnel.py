@@ -39,6 +39,14 @@ URL_RE = re.compile(r"https://(?!api\.)[a-z0-9-]+\.trycloudflare\.com")
 
 def log(level, msg):
     print(f"level={level} msg={msg!r}", flush=True)
+    try:
+        log_path = Path(__file__).resolve().parent / "quick-tunnel.log"
+        if log_path.exists() and log_path.stat().st_size > 1_000_000:
+            log_path.replace(str(log_path) + ".1")
+        with log_path.open("a", encoding="utf-8") as fh:
+            fh.write(f"level={level} msg={msg!r}\n")
+    except OSError:
+        pass
 
 
 def cache_dir():

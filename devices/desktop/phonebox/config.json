@@ -772,7 +772,7 @@
       "icon": "▶️",
       "color": "#ff0000",
       "cmd": "conhost.exe",
-      "args": "--headless powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File ~/silent_sdk/tools/youtube/youtube-singleton.ps1 -Mode on",
+      "args": "--headless powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File ~/silent_sdk/tools/silent-tray/youtube/youtube-singleton.ps1 -Mode on",
       "toggle": false,
       "subPageHold": false
     },
@@ -782,7 +782,7 @@
       "icon": "✕",
       "color": "#6b7280",
       "cmd": "conhost.exe",
-      "args": "--headless powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File ~/silent_sdk/tools/youtube/youtube-singleton.ps1 -Mode off",
+      "args": "--headless powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File ~/silent_sdk/tools/silent-tray/youtube/youtube-singleton.ps1 -Mode off",
       "toggle": false,
       "subPageHold": false
     },

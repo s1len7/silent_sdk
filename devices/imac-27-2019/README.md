@@ -384,7 +384,7 @@ curl -fsSL https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/imac
 
 ### 텔레그램 알림
 
-- Setup: [scripts/notify_telegram.sh](scripts/notify_telegram.sh) (공용 [`tools/agent-bridge/telegram/telegram_bridge.py`](../../tools/agent-bridge/telegram/README.md) `--send` 래퍼, Python 미설치 시 `curl` 폴백)
+- Setup: [scripts/notify_telegram.sh](scripts/notify_telegram.sh) (공용 [`tools/silent-tray/agent-bridge/telegram/telegram_bridge.py`](../../tools/silent-tray/agent-bridge/telegram/README.md) `--send` 래퍼, Python 미설치 시 `curl` 폴백)
   - 메시지 형식: `[<호스트>][<에이전트>] <내용>` (4096자를 넘으면 자름)
   - 설정: 우선순위 ① Bitwarden 항목 `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` → ② `devices/imac-27-2019/.env`
   - `getUpdates` 폴링은 `silent-oracle-1` 1곳에서만 실행 (중복 폴링 시 409 충돌)

@@ -7,8 +7,8 @@
 #     -> providers.agent-bridge in %LOCALAPPDATA%\hermes\config.yaml
 #        (key_env AGENT_BRIDGE_API_KEY in %LOCALAPPDATA%\hermes\.env)
 #     -> agent-bridge middleware on 127.0.0.1 (agent-bridge logon task,
-#        tools/agent-bridge/config.json token and enabled models)
-#     -> junie / kilo adapters, freebuff adapter -> Freebuff Bridge (7799)
+#        tools/silent-tray/agent-bridge/config.json token and enabled models)
+#     -> junie / kilo adapters, freebuff adapter -> freebuff-bridge (7799)
 # The old provider name custom:agent-relay is migrated to
 # custom:agent-bridge: the agent-relay block and its .env keys are removed.
 # Token values are never printed. Changed config files are backed up
@@ -41,7 +41,7 @@ if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
 $ErrorActionPreference = 'Stop'
 $module = 'setup-hermes-agent-bridge'
 $repoRoot = Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $PSScriptRoot))
-$bridgeDir = Join-Path $repoRoot 'tools\agent-bridge'
+$bridgeDir = Join-Path $repoRoot 'tools\silent-tray\agent-bridge'
 $bridgeConfigPath = Join-Path $bridgeDir 'config.json'
 $bridgeExamplePath = Join-Path $bridgeDir 'config.example.json'
 $hermesHome = if ($env:HERMES_HOME) { $env:HERMES_HOME } else { Join-Path $env:LOCALAPPDATA 'hermes' }
@@ -570,20 +570,20 @@ function Sync-HermesEnvToken([string]$Token) {
     return $changed
 }
 
-# The freebuff model answers only while the separate Freebuff Bridge task
+# The freebuff model answers only while the separate freebuff-bridge task
 # serves its endpoint. Installing that bridge stays optional
-# (tools/agent-bridge/setup-freebuff-bridge.ps1); when its task exists and
+# (tools/silent-tray/agent-bridge/setup-freebuff-bridge.ps1); when its task exists and
 # is enabled, this step starts it if it stopped. A disabled task is the
 # user's intentional off and is left alone.
 function Sync-FreebuffBridge([string]$BridgeUrl) {
-    $task = Get-ScheduledTask -TaskName 'Freebuff Bridge' -ErrorAction SilentlyContinue
+    $task = Get-ScheduledTask -TaskName 'freebuff-bridge' -ErrorAction SilentlyContinue
     if (-not $task) {
-        Write-LogConsole $module 'Freebuff Bridge task not found; the freebuff model will not answer until tools/agent-bridge/setup-freebuff-bridge.ps1 is run'
+        Write-LogConsole $module 'freebuff-bridge task not found; the freebuff model will not answer until tools/silent-tray/agent-bridge/setup-freebuff-bridge.ps1 is run'
         $script:dependencyWarning = $true
         return $false
     }
     if (-not $task.Settings.Enabled) {
-        Write-LogConsole $module 'Freebuff Bridge task is disabled by the user; the freebuff model will not answer until it is enabled'
+        Write-LogConsole $module 'freebuff-bridge task is disabled by the user; the freebuff model will not answer until it is enabled'
         $script:dependencyWarning = $true
         return $false
     }
@@ -594,10 +594,10 @@ function Sync-FreebuffBridge([string]$BridgeUrl) {
     if ($healthy -and $task.State -eq 'Running') { return $false }
     if (-not $CheckOnly) {
         if ($task.State -eq 'Running') {
-            Stop-ScheduledTask -TaskName 'Freebuff Bridge'
+            Stop-ScheduledTask -TaskName 'freebuff-bridge'
             Start-Sleep -Seconds 3
         }
-        Start-ScheduledTask -TaskName 'Freebuff Bridge'
+        Start-ScheduledTask -TaskName 'freebuff-bridge'
         $deadline = (Get-Date).AddSeconds(30)
         while (-not $healthy -and (Get-Date) -lt $deadline) {
             Start-Sleep -Seconds 2
@@ -606,13 +606,13 @@ function Sync-FreebuffBridge([string]$BridgeUrl) {
             } catch { $healthy = $false }
         }
         if (-not $healthy) {
-            throw "Freebuff Bridge did not answer $BridgeUrl/health after start. Check task Freebuff Bridge"
+            throw "freebuff-bridge did not answer $BridgeUrl/health after start. Check task freebuff-bridge"
         }
-        if ((Get-ScheduledTask -TaskName 'Freebuff Bridge').State -ne 'Running') {
-            throw 'Freebuff Bridge answers but its task is not running; an orphan process holds the port. Check task Freebuff Bridge'
+        if ((Get-ScheduledTask -TaskName 'freebuff-bridge').State -ne 'Running') {
+            throw 'freebuff-bridge answers but its task is not running; an orphan process holds the port. Check task freebuff-bridge'
         }
     }
-    Write-LogConsole $module "Freebuff Bridge $(if ($CheckOnly) { 'would be started' } else { 'started' }): $BridgeUrl/health"
+    Write-LogConsole $module "freebuff-bridge $(if ($CheckOnly) { 'would be started' } else { 'started' }): $BridgeUrl/health"
     return $true
 }
 
