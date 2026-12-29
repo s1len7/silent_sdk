@@ -30,7 +30,7 @@ import silent_log
 silent_log.configure(module="agent-bridge")
 
 
-MAX_REQUEST_BYTES = 1_048_576
+MAX_REQUEST_BYTES = 8_388_608  # phone photos as data URIs exceed 1MB
 MODEL_NAME_PATTERN = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
 REQUESTED_MODEL_PATTERN = re.compile(r"^[A-Za-z0-9._/-]{1,128}$")
 IGNORED_REQUEST_FIELDS = {
@@ -941,6 +941,20 @@ def _describe_image(path, data):
         cache.write_text(text, encoding="utf-8")
     return text
 
+def _cleanup_old_images(directory, max_age_seconds=7 * 24 * 3600):
+    import time as _time
+    cutoff = _time.time() - max_age_seconds
+    try:
+        for old in directory.iterdir():
+            try:
+                if old.is_file() and old.stat().st_mtime < cutoff:
+                    old.unlink()
+            except OSError:
+                pass
+    except OSError:
+        pass
+
+
 def _image_part_text(part):
     """Turn an image content part into a local file path line for CLI agents.
 
@@ -970,6 +984,7 @@ def _image_part_text(part):
             return "[첨부 이미지: 디코딩 실패]"
         directory = Path(__file__).resolve().parents[3] / "tmp" / "agent-bridge-images"
         directory.mkdir(parents=True, exist_ok=True)
+        _cleanup_old_images(directory)
         path = directory / f"{uuid.uuid4().hex}{extension}"
         path.write_bytes(data)
         description = _describe_image(path, data)
