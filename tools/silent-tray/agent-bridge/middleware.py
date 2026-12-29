@@ -1125,10 +1125,12 @@ class JunieAdapter:
             f"--allowed-tools={','.join(allowed_tools)}",
             f"--output-format={output_format}",
             "--skip-update-check",
-            "--mcp-default-locations=false",
         ]
         if session_id:
             command.append(f"--session-id={session_id}")
+        effort = (request.options or {}).get("reasoning_effort")
+        if effort:
+            command.append(f"--effort={effort}")
         process_options = {
             "args": command,
             "cwd": request.route.working_directory,
