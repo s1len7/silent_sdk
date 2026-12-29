@@ -4,12 +4,18 @@
 # 포커스를 되돌리는 것도 포커스를 두 번 바꾸는 것이라 하지 않는다.
 # - 이어서 시청 프롬프트: 예 버튼을 누르지 않고 미디어 세션(SMTC) 재생으로
 #   이어서 재생한다. 포커스가 바뀌지 않는다.
+# - 비활성 탭 광고 일시정지: 유튜브 창이 없어도 미디어 세션을 본다.
+#   본영상 제목과 다르고 길이가 짧은 경우, 또는 광고 소재 형식 제목인
+#   경우에만 광고로 판정해 재개한다. 본영상을 일부러 멈춘 경우는
+#   제목이 본영상과 같아 재개하지 않는다.
 # - 광고 건너뛰기: 미디어 세션에 대체 수단이 없어, 유튜브 창이 이미
 #   전면일 때만 InvokePattern으로 누른다. 배경이면 누르지 않는다.
 # -Once: 한 번만 검사하고 종료한다 (검증용). 설정은 tray-config.json의
 # youtube.adSkip { enabled, pollSeconds }에서 읽는다. 이어서 시청 프롬프트
 # 자동 재생은 youtube.resumePrompt.enabled 로 켜고 끈다 (기본 켜짐).
 # 재시도 간격은 youtube.resumePrompt.retrySeconds (기본 10초).
+# 광고 판정은 youtube.resumePrompt.adMaxDurationSeconds (기본 180초)와
+# youtube.resumePrompt.adTitlePatterns (광고 소재 형식 제목 정규식 배열).
 param(
     [string]$ConfigPath = '',
     [switch]$Once
@@ -43,7 +49,13 @@ function Get-AdSkipConfig {
             return $script:cfgCache
         }
     } catch { $null = $_ }
-    $cfg = @{ pollSeconds = 1; resumePrompt = $true; resumeRetrySeconds = 10 }
+    $cfg = @{
+        pollSeconds = 1; resumePrompt = $true; resumeRetrySeconds = 10
+        adMaxDurationSeconds = 180
+        # Ad creative titles carry production specs (duration and
+        # resolution) that a main video title does not.
+        adTitlePatterns = @('\b\d+s\b.*\b\d{3,4}x\d{3,4}\b')
+    }
     try {
         $json = Get-Content -LiteralPath $ConfigPath -Raw -Encoding UTF8 | ConvertFrom-Json
         if ($json.youtube -and $json.youtube.adSkip -and $json.youtube.adSkip.pollSeconds) {
@@ -54,6 +66,12 @@ function Get-AdSkipConfig {
         }
         if ($json.youtube -and $json.youtube.resumePrompt -and $json.youtube.resumePrompt.retrySeconds) {
             $cfg.resumeRetrySeconds = [Math]::Max(1, [int]$json.youtube.resumePrompt.retrySeconds)
+        }
+        if ($json.youtube -and $json.youtube.resumePrompt -and $json.youtube.resumePrompt.adMaxDurationSeconds) {
+            $cfg.adMaxDurationSeconds = [Math]::Max(1, [int]$json.youtube.resumePrompt.adMaxDurationSeconds)
+        }
+        if ($json.youtube -and $json.youtube.resumePrompt -and $json.youtube.resumePrompt.adTitlePatterns) {
+            $cfg.adTitlePatterns = @($json.youtube.resumePrompt.adTitlePatterns | ForEach-Object { [string]$_ })
         }
     } catch { $null = $_ }
     $script:cfgCache = $cfg
@@ -127,22 +145,78 @@ function Wait-WinRt($operation, [type]$resultType) {
     return $task.Result
 }
 
-# Chrome 미디어 세션으로 재생한다. 예 버튼 클릭과 달리 포커스가 바뀌지 않는다.
-function Invoke-ResumePlay {
+# Chrome 미디어 세션 하나를 제목·상태·길이와 함께 가져온다.
+function Get-ChromeMediaSession {
     [void][Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager,Windows.Media.Control,ContentType=WindowsRuntime]
     $manager = Wait-WinRt ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager]::RequestAsync()) `
         ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager])
-    $session = $null
     foreach ($s in $manager.GetSessions()) {
-        if ($s.SourceAppUserModelId -match 'Chrome') { $session = $s; break }
+        if ($s.SourceAppUserModelId -notmatch 'Chrome') { continue }
+        $props = Wait-WinRt ($s.TryGetMediaPropertiesAsync()) `
+            ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionMediaProperties])
+        $timeline = $s.GetTimelineProperties()
+        return [pscustomobject]@{
+            Session = $s
+            Status = "$($s.GetPlaybackInfo().PlaybackStatus)"
+            Title = [string]$props.Title
+            Artist = [string]$props.Artist
+            DurationSeconds = [double]$timeline.EndTime.TotalSeconds
+        }
     }
-    if (-not $session) { return 'no-chrome-session' }
-    $status = $session.GetPlaybackInfo().PlaybackStatus
-    if ($status -eq 'Playing') { return 'already-playing' }
-    $played = Wait-WinRt ($session.TryPlayAsync()) ([bool])
+    return $null
+}
+
+# Chrome 미디어 세션으로 재생한다. 예 버튼 클릭과 달리 포커스가 바뀌지 않는다.
+function Invoke-ResumePlay {
+    param($media)
+    if (-not $media) { $media = Get-ChromeMediaSession }
+    if (-not $media) { return 'no-chrome-session' }
+    if ($media.Status -eq 'Playing') { return 'already-playing' }
+    $played = Wait-WinRt ($media.Session.TryPlayAsync()) ([bool])
     Start-Sleep -Milliseconds 500
-    $after = $session.GetPlaybackInfo().PlaybackStatus
-    return "play-result=$played status=$status->$after"
+    $after = $media.Session.GetPlaybackInfo().PlaybackStatus
+    return "play-result=$played status=$($media.Status)->$after"
+}
+
+# 광고 제목 판정. 본영상 제목을 알면 그와 다르고 길이가 짧을 때만,
+# 모르면 광고 소재 형식 제목일 때만 광고로 본다. 본영상과 같은
+# 제목(일부러 멈춘 경우)은 어느 쪽으로도 광고가 되지 않는다.
+function Test-AdTitle {
+    param($media, $cfg, [string]$mainTitle)
+    if (-not $media -or -not $media.Title) { return $false }
+    if ($media.DurationSeconds -le 0 -or
+        $media.DurationSeconds -gt $cfg.adMaxDurationSeconds) { return $false }
+    if ($mainTitle -and $media.Title -eq $mainTitle) { return $false }
+    if ($mainTitle) { return $true }
+    foreach ($pattern in @($cfg.adTitlePatterns)) {
+        if ($pattern -and $media.Title -match $pattern) { return $true }
+    }
+    return $false
+}
+
+$script:mainTitle = ''
+$script:lastAdCheck = [DateTime]::MinValue
+# 비활성 탭이라 유튜브 창이 없어도 광고 일시정지는 여기서 잡는다.
+# 미디어 세션 조회는 재시도 간격으로만 한다.
+function Invoke-AdPausedResume {
+    param($cfg)
+    if (-not $cfg.resumePrompt) { return 0 }
+    if (((Get-Date) - $script:lastAdCheck).TotalSeconds -lt $cfg.resumeRetrySeconds) {
+        return 0
+    }
+    $script:lastAdCheck = Get-Date
+    $media = Get-ChromeMediaSession
+    if (-not $media) { return 0 }
+    if ($media.Status -eq 'Playing' -and
+        $media.DurationSeconds -gt $cfg.adMaxDurationSeconds -and $media.Title) {
+        $script:mainTitle = $media.Title
+        return 0
+    }
+    if ($media.Status -ne 'Paused') { return 0 }
+    if (-not (Test-AdTitle $media $cfg $script:mainTitle)) { return 0 }
+    $result = Invoke-ResumePlay $media
+    Write-WatcherLog "youtube ad paused: media-session $result title=$($media.Title) artist=$($media.Artist) duration=$([int]$media.DurationSeconds)s main=$($script:mainTitle)"
+    return 1
 }
 
 $script:lastResumeAttempt = [DateTime]::MinValue
@@ -190,9 +264,11 @@ function Invoke-AdSkipOnce {
     param($cfg)
     if (-not $cfg) { $cfg = Get-AdSkipConfig }
     $actions = 0
+    try { $actions += Invoke-AdPausedResume $cfg }
+    catch { Write-WatcherLog "WARN youtube ad paused check failed error=$($_.Exception.Message)" }
     $ytWin = Get-YouTubeWindow
     $script:ytPresent = [bool]$ytWin
-    if (-not $ytWin) { return 0 }
+    if (-not $ytWin) { return $actions }
     foreach ($win in @($ytWin)) {
         # VS Code 등 Electron 창도 같은 클래스라 유튜브 Chrome 창만 본다
         if ($win.Current.Name -notmatch 'YouTube - Chrome$') { continue }

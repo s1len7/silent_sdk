@@ -148,7 +148,11 @@
     },
     "resumePrompt": {
       "enabled": true,
-      "retrySeconds": 10
+      "retrySeconds": 10,
+      "adMaxDurationSeconds": 180,
+      "adTitlePatterns": [
+        "\\b\\d+s\\b.*\\b\\d{3,4}x\\d{3,4}\\b"
+      ]
     }
   },
   "sshStatus": {
