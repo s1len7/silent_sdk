@@ -12,6 +12,7 @@ silent_sdk 개선 작업 목록입니다.
 
 ## Active
 
+- [ ] agent-bridge 디버깅: openai 엔드포인트로 연결시 모델리스트 안뜨는 문제 분석
 - [ ] GitHub Pages(`docs/index.html`)에 `StatiCrypt` AES-256 암호화 적용 (`PAGES_ENCRYPT` true/false 원복 스위치 + `PAGES_PASSWORD` Secret + `.github/workflows/pages.yml` + `Settings → Pages → GitHub Actions`) (2026-12-28)
 - [ ] GLaDOS 컨셉 적용 (2026-12-28 계획)
   - ① 무료 성능 확보: Piper 시험 파이프라인으로 페르소나 말투·길이 검증, 테마 `eye`
@@ -42,6 +43,11 @@ silent_sdk 개선 작업 목록입니다.
 - [ ] tools/control-chat-ui 신규기능: pickle 사용량 한도 도달 인지기능추가
 - [ ] tools/agent-bridge 신규기능: pickle 사용량한도 도달 인지기능 추가
 
+- wakeword 엔진 테스트
+  - [ ] openwakeword
+  - [ ] microWakeWord
+
+- [ ] control-chat-ui 신규기능추가: 음성인식 기능 테스트
 
 ## Completed
 
@@ -90,3 +96,8 @@ silent_sdk 개선 작업 목록입니다.
 - [x] silent-tray 리팩토링 (완료 2026-12-29)
   - AS-IS: 윈도우 트레이 UI + 웹서버에서 상태표시 구조
   - 진행(2026-12-29): 1단계 완료 — `core.py`/`cli.py` 분리(`6f775cc`), `tui.py`·한글 단축키·통합 스크린세이버(`da9ba3a`~`ba9ee49`), `cli.py pair`·원격 업데이트(`1e8a768`)
+- [x] 삼성노트북 신규기능추가 - zed 셋업 후 셋팅하기
+  - [x] 모든 폴더 신뢰 기본값 추가
+  - [x] 기본셋팅 설정페이지 스킵하기
+  - [x] ~/silent_sdk 기본폴더 열어놓기
+  - [x] 터미널 패널 열어놓기
