@@ -6,6 +6,7 @@
 # monitor-token.txt, an ID/password login (monitor-auth.json, hashed), or
 # the remembered-device cookie issued after either login.
 import argparse
+import ipaddress
 import base64
 import getpass
 import hashlib
@@ -28,6 +29,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "silent-log"))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import core  # noqa: E402
 import silent_log  # noqa: E402
+from web import tui_page  # noqa: E402
 
 silent_log.configure(module="silent-tray", file="")
 
@@ -144,282 +146,7 @@ def cookie_ok(secret, value):
 
 
 
-PAGE = """<!DOCTYPE html>
-<html lang="ko"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>백그라운드 모니터</title>
-<style>
-body{font-family:-apple-system,sans-serif;margin:0;padding:16px;
-background:#f2f2f7;color:#111}
-@media(prefers-color-scheme:dark){body{background:#000;color:#eee}
-.row{background:#1c1c1e!important}}
-h1{font-size:20px;margin:4px 0 12px}
-.row{background:#fff;border-radius:12px;padding:12px 14px;margin:8px 0;
-display:flex;align-items:center;gap:10px}
-.dot{width:12px;height:12px;border-radius:50%;flex:none}
-.on{background:#30d158}.half{background:#ff9f0a}.off{background:#8e8e93}
-.bad{background:#ff453a}
-.name{flex:1;font-size:16px;word-break:break-all}
-.sub{font-size:12px;opacity:.6}
-button{font-size:15px;padding:8px 14px;border:0;border-radius:9px;
-background:#0a84ff;color:#fff}
-button.stop{background:#ff453a}button:disabled{opacity:.35}
-.spin{display:inline-block;width:14px;height:14px;border:2px solid #fff6;
-border-top-color:#fff;border-radius:50%;vertical-align:-2px;margin-right:6px;
-animation:sp .7s linear infinite}@keyframes sp{to{transform:rotate(360deg)}}
-#msg{font-size:13px;opacity:.7;margin-top:10px}
-#login{background:#fff;border-radius:12px;padding:12px 14px;margin:8px 0}
-@media(prefers-color-scheme:dark){#login{background:#1c1c1e}}
-#login input{font-size:16px;padding:8px;width:100%;box-sizing:border-box;
-margin:4px 0;border:1px solid #8884;border-radius:8px;background:transparent;
-color:inherit}
-#login .hint{font-size:12px;opacity:.6;margin-bottom:6px}
-</style></head><body>
-<h1>백그라운드 모니터</h1>
-<div id="updBox" hidden style="display:flex;gap:8px;align-items:center;margin:6px 0 10px;flex-wrap:wrap">
-<span id="verTag" class="sub" style="flex:1"></span>
-<button id="updBtn" style="background:#3a3a3c">업데이트 확인</button>
-<div id="updMsg" class="sub" style="flex-basis:100%;margin-top:2px;min-height:1.2em"></div>
-</div>
-<div id="login" hidden>
-<div class="hint">켜기/끄기는 인증 후 사용할 수 있습니다.</div>
-<input id="uid" placeholder="아이디" autocomplete="username">
-<input id="upw" type="password" placeholder="비밀번호" autocomplete="current-password">
-<button id="loginBtn">로그인</button>
-<input id="utoken" placeholder="토큰">
-<button id="tokenBtn">토큰으로 인증</button>
-</div>
-<div id="list">불러오는 중…</div><div id="msg"></div>
-<h1>장비별 SSH 상태</h1><div id="ssh">불러오는 중…</div>
-<h1>예약 작업</h1><div id="tasks">불러오는 중…</div>
-<h1>에이전트 프로세스</h1><div id="procs">불러오는 중…</div>
-<script>
-const t=new URLSearchParams(location.search).get('t')||'';
-const list=document.getElementById('list'),msg=document.getElementById('msg');
-const loginBox=document.getElementById('login');
-const updBox=document.getElementById('updBox'),verTag=document.getElementById('verTag');
-const updMsg=document.getElementById('updMsg');
-const updBtn=document.getElementById('updBtn');
-let updState='idle';
-function setUpdState(state){
-  updState=state;
-  const busy=(state==='checking'||state==='applying');
-  updBtn.disabled=busy;
-  updBtn.style.opacity=busy?'.5':'1';
-  if(state==='idle'){updBtn.textContent='업데이트 확인';updBtn.style.background='#3a3a3c';}
-  else if(state==='checking'){updBtn.textContent='확인 중…';updBtn.style.background='#3a3a3c';}
-  else if(state==='available'){updBtn.textContent='업데이트 적용';updBtn.style.background='#30d158';}
-  else if(state==='applying'){updBtn.textContent='적용 중…';updBtn.style.background='#30d158';}
-}
-async function checkUpdate(){
-  setUpdState('checking');
-  updMsg.textContent='[1/1] 원격 버전 확인 중…';
-  try{
-    const r=await fetch('/api/update-check?t='+encodeURIComponent(t));
-    const d=await r.json();
-    if(!r.ok){updMsg.textContent=d.error||'확인 실패';setUpdState('idle');return;}
-    verTag.textContent=(d.running&&d.running.label)||'';
-    if(d.update_available){
-      updMsg.textContent='업데이트 있음: '+(d.remote&&d.remote.label||'');
-      setUpdState('available');
-    }else{
-      updMsg.textContent='최신 버전 ('+(d.running&&d.running.label||'')+')';
-      setUpdState('idle');
-    }
-  }catch(e){updMsg.textContent='연결 실패';setUpdState('idle');}
-}
-async function waitForRestart(prevLabel){
-  const maxTries=12;
-  for(let i=1;i<=maxTries;i++){
-    updMsg.textContent='[3/3] 재시작 복귀 확인 중… ('+i+'/'+maxTries+')';
-    await new Promise(res=>setTimeout(res,1500));
-    try{
-      const r=await fetch('/api/update-check?t='+encodeURIComponent(t));
-      if(!r.ok)continue;
-      const d=await r.json();
-      const next=(d.running&&d.running.label)||'';
-      if(next)verTag.textContent=next;
-      if(!prevLabel||next!==prevLabel||i>=3){
-        updMsg.textContent=next&&next!==prevLabel
-          ?('업데이트 완료: '+next)
-          :('재시작 완료 ('+(next||'정상')+')');
-        refresh();
-        return;
-      }
-    }catch(e){}
-  }
-  updMsg.textContent='복귀 대기 시간 초과 — 잠시 후 새로고침하세요';
-}
-async function applyUpdate(){
-  const prevLabel=verTag.textContent||'';
-  setUpdState('applying');
-  updMsg.textContent='[1/3] git pull 및 업데이트 적용 중…';
-  let needPoll=false;
-  try{
-    const r=await fetch('/api/update?t='+encodeURIComponent(t),{method:'POST',
-      headers:{'Content-Type':'application/json'},body:'{}'});
-    const d=await r.json();
-    if(!r.ok){updMsg.textContent=d.error||'업데이트 실패';setUpdState('available');return;}
-    if(d.restart_needed){
-      needPoll=true;
-      updMsg.textContent='[2/3] 재시작 대기 중…';
-    }else{
-      updMsg.textContent=d.message||'최신 상태입니다.';
-      refresh();
-    }
-  }catch(e){
-    needPoll=true;
-    updMsg.textContent='[2/3] 재시작 연결 전환 중…';
-  }
-  if(needPoll)await waitForRestart(prevLabel);
-  setUpdState('idle');
-}
-updBtn.onclick=()=>{
-  if(updState==='idle')checkUpdate();
-  else if(updState==='available')applyUpdate();
-};
-async function login(body){
-  try{
-    const r=await fetch('/api/login',{method:'POST',
-      headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
-    msg.textContent=r.ok?'인증됐습니다.':'인증 실패';
-  }catch(e){msg.textContent='연결 실패';}
-  refresh();
-}
-document.getElementById('loginBtn').onclick=()=>login({
-  id:document.getElementById('uid').value,
-  password:document.getElementById('upw').value});
-document.getElementById('tokenBtn').onclick=()=>login({
-  token:document.getElementById('utoken').value});
-const pending={};
-async function act(name,action){
-  pending[name]=action;refresh();
-  msg.textContent=name+' '+(action==='start'?'켜는 중…':'끄는 중…');
-  try{
-    const r=await fetch('/api/'+action+'?t='+encodeURIComponent(t),{
-      method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({name})});
-    const d=await r.json();
-    if(r.ok){
-      msg.textContent=d.state==='already-running'
-        ?name+' 이미 실행 중입니다':name+' 완료';
-    }else{
-      msg.textContent=name+' 실패';
-      alert(name+' 실행 실패\\n\\n오류: '+(d.error||r.status)+
-        '\\n로그: '+(d.log||'tools/silent-tray/tray-events.log'));
-    }
-  }catch(e){
-    msg.textContent='연결 실패';
-    alert(name+' 실행 실패\\n\\n오류: '+e+
-      '\\n로그: tools/silent-tray/tray-events.log');
-  }
-  delete pending[name];
-  setTimeout(refresh,1200);
-}
-async function refresh(){
-  const ctl=new AbortController();
-  const timer=setTimeout(()=>ctl.abort(),8000);
-  try{
-    const r=await fetch('/api/status?t='+encodeURIComponent(t),
-      {signal:ctl.signal});
-    if(!r.ok)throw new Error(r.status);
-    const d=await r.json();list.innerHTML='';
-    loginBox.hidden=!!d.authenticated;
-    updBox.hidden=!d.authenticated;
-    for(const s of d.services){
-      const row=document.createElement('div');row.className='row';
-      const dot=document.createElement('span');
-      dot.className='dot '+(s.alive?(s.portOk?'on':'half'):'off');
-      const name=document.createElement('span');name.className='name';
-      name.textContent=s.name;
-      const sub=document.createElement('div');sub.className='sub';
-      sub.textContent=(s.alive?'켜짐':(s.expectedOff?'꺼짐(의도적)':'꺼짐'))+
-        (s.port?' · 포트 '+s.port+(s.alive?(s.portOk?' 응답':' 무응답'):''):'')+
-        (s.taskState?' · 작업 '+s.taskState:'');
-      name.appendChild(sub);
-      const btn=document.createElement('button');
-      const pend=pending[s.name];
-      if(pend){
-        btn.innerHTML='<span class="spin"></span>'+
-          (pend==='start'?'켜는 중…':'끄는 중…');
-        btn.disabled=true;
-      }else{
-        btn.textContent=s.alive?'끄기':'켜기';
-        btn.disabled=!s.task||!d.authenticated;
-      }
-      btn.className=s.alive?'stop':'';
-      btn.onclick=()=>{if(!s.alive||confirm(s.name+' 끌까요?'))
-        act(s.name,s.alive?'stop':'start');};
-      row.append(dot,name,btn);list.appendChild(row);
-    }
-
-    const ssh=d.ssh||{state:'none',devices:[]};
-    const sshEl=document.getElementById('ssh');sshEl.innerHTML='';
-    const ageText=ssh.ageSeconds==null?''
-      :(ssh.ageSeconds<90?ssh.ageSeconds+'초 전'
-        :Math.round(ssh.ageSeconds/60)+'분 전');
-    if(ssh.state!=='fresh'){
-      const row=document.createElement('div');row.className='row';
-      const dot=document.createElement('span');
-      dot.className='dot '+(ssh.state==='stale'?'bad':'off');
-      const name=document.createElement('span');name.className='name';
-      name.textContent=ssh.state==='stale'
-        ?'Muse VM 갱신 끊김 (SSH 연결 안 됨으로 추정)'
-        :'Muse VM 갱신 기록 없음';
-      const sub=document.createElement('div');sub.className='sub';
-      sub.textContent=ageText?'마지막 갱신 '+ageText:'';
-      name.appendChild(sub);row.append(dot,name);sshEl.appendChild(row);
-    }
-    for(const dev of ssh.devices){
-      const row=document.createElement('div');row.className='row';
-      const dot=document.createElement('span');
-      dot.className='dot '+(ssh.state!=='fresh'?'off'
-        :(dev.ok?'on':'bad'));
-      const name=document.createElement('span');name.className='name';
-      name.textContent=dev.name;
-      const sub=document.createElement('div');sub.className='sub';
-      sub.textContent=(dev.ok?'SSH 연결됨':'SSH 실패')+
-        (dev.ms?' · '+dev.ms+'ms':'')+
-        (!dev.ok&&dev.error?' · '+dev.error:'')+
-        (ageText?' · 확인 '+ageText:'');
-      name.appendChild(sub);row.append(dot,name);sshEl.appendChild(row);
-    }
-    if(!ssh.devices.length&&ssh.state==='fresh')
-      sshEl.textContent='없음';
-    const ov=d.overview||{tasks:[],processes:[]};
-    const tasksEl=document.getElementById('tasks');tasksEl.innerHTML='';
-    for(const tk of ov.tasks){
-      const row=document.createElement('div');row.className='row';
-      const dot=document.createElement('span');
-      dot.className='dot '+(tk.state==='Running'?'on':'off');
-      const name=document.createElement('span');name.className='name';
-      name.textContent=tk.name;
-      const sub=document.createElement('div');sub.className='sub';
-      sub.textContent=tk.state+(tk.last?' · 마지막 '+tk.last:'');
-      name.appendChild(sub);row.append(dot,name);tasksEl.appendChild(row);
-    }
-    if(!ov.tasks.length)tasksEl.textContent='없음';
-    const procsEl=document.getElementById('procs');procsEl.innerHTML='';
-    for(const pr of ov.processes){
-      const row=document.createElement('div');row.className='row';
-      const dot=document.createElement('span');dot.className='dot on';
-      const name=document.createElement('span');name.className='name';
-      name.textContent=pr.name;
-      const sub=document.createElement('div');sub.className='sub';
-      sub.textContent='PID '+pr.pid+' · '+pr.mem+'MB';
-      name.appendChild(sub);row.append(dot,name);procsEl.appendChild(row);
-    }
-    if(!ov.processes.length)procsEl.textContent='없음';
-  }catch(e){
-    const note='연결 실패, 다시 시도 중…';
-    list.textContent=note;
-    document.getElementById('ssh').textContent=note;
-    document.getElementById('tasks').textContent=note;
-    document.getElementById('procs').textContent=note;
-  }finally{clearTimeout(timer);}
-}
-refresh();setInterval(()=>{if(!document.hidden)refresh();},5000);
-</script></body></html>"""
+PAGE = (Path(__file__).parent / "web" / "monitor.html").read_text(encoding="utf-8")
 
 
 def load_tailscale_allowed_users(config_path):
@@ -476,7 +203,7 @@ def verify_os_password(username, password, *, allow_os_auth=False):
     return False
 
 
-def make_handler(config_path, token, auth_path):
+def make_handler(config_path, token, auth_path, port=8777):
     class Handler(BaseHTTPRequestHandler):
         protocol_version = "HTTP/1.1"
 
@@ -507,9 +234,25 @@ def make_handler(config_path, token, auth_path):
             given = (query.get("t") or [""])[0]
             return bool(given) and hmac.compare_digest(given, token)
 
+        def read_allowed(self, query):
+            if self.client_address and self.client_address[0] in ("127.0.0.1", "::1"):
+                return True
+            if self.authenticated(query):
+                return True
+            try:
+                return ipaddress.ip_address(self.client_address[0]) in ipaddress.ip_network("100.64.0.0/10")  # secret-ok: CGNAT tailnet range, not a personal address
+            except (ValueError, TypeError, IndexError):
+                return False
+
         def authenticated(self, query):
             if self.token_ok(query):
                 return True
+            # 테일넷 안 기기는 이미 Tailscale 인증을 거쳤으므로 로그인 없이 허용한다
+            try:
+                if ipaddress.ip_address(self.client_address[0]) in ipaddress.ip_network("100.64.0.0/10")  # secret-ok: CGNAT tailnet range, not a personal address:
+                    return True
+            except (ValueError, TypeError, IndexError):
+                pass
             allowed_ts = load_tailscale_allowed_users(config_path)
             client_ip = (self.client_address[0] if self.client_address else "")
             if tailscale_user_ok(client_ip, self.headers.get("Tailscale-User-Login"), allowed_ts):
@@ -537,6 +280,45 @@ def make_handler(config_path, token, auth_path):
             if parsed.path == "/":
                 return self.send_body(200, PAGE,
                                       "text/html; charset=utf-8", extra)
+            if parsed.path == "/tui":
+                return self.send_body(200, tui_page.page_html(port),
+                                      "text/html; charset=utf-8", extra)
+            if parsed.path == "/api/ultron/history":
+                if not self.read_allowed(query):
+                    return self.send_json(401, {"error": "unauthorized"})
+                try:
+                    import urllib.request
+                    with urllib.request.urlopen(
+                            "http://127.0.0.1:8000/v1/ultron/history",
+                            timeout=5) as resp:
+                        return self.send_json(200, json.loads(resp.read()), extra)
+                except Exception:
+                    return self.send_json(200, {"entries": []}, extra)
+            if parsed.path == "/api/names":
+                if not (self.read_allowed(query) or self.client_address[0] in ("127.0.0.1", "::1")):
+                    return self.send_json(401, {"error": "unauthorized"})
+                return self.send_json(200, {"names": tui_page.alive_names()}, extra)
+            if parsed.path == "/api/frame":
+                if not (self.read_allowed(query) or self.client_address[0] in ("127.0.0.1", "::1")):
+                    return self.send_json(401, {"error": "unauthorized"})
+                def num(name, default):
+                    try:
+                        return int((query.get(name) or [default])[0])
+                    except (TypeError, ValueError):
+                        return default
+                try:
+                    frame_no = float((query.get("frame") or [0])[0])
+                except (TypeError, ValueError):
+                    frame_no = 0
+                try:
+                    ansi = tui_page.render(
+                        (query.get("view") or ["screensaver"])[0],
+                        frame_no, num("w", 78), num("h", 24),
+                        (query.get("state") or ["PROCESSING"])[0],
+                        (query.get("orb") or ["1"])[0] != "0")
+                except Exception as exc:
+                    return self.send_json(500, {"error": str(exc)})
+                return self.send_json(200, {"ansi": ansi}, extra)
             if parsed.path == "/api/status":
                 try:
                     data = dict(build_status(config_path))
@@ -556,6 +338,31 @@ def make_handler(config_path, token, auth_path):
         def do_POST(self):
             parsed = urlparse(self.path)
             query = parse_qs(parsed.query)
+            if parsed.path == "/api/chat":
+                if not self.read_allowed(query):
+                    return self.send_json(401, {"error": "unauthorized"})
+                body = self.read_json()
+                text = str(body.get("message") or "").strip()
+                if not text:
+                    return self.send_json(400, {"error": "empty message"})
+                try:
+                    import urllib.request
+                    cfg_path = Path(HERE) / "agent-bridge" / "config.json"
+                    cfg = json.loads(cfg_path.read_text(encoding="utf-8-sig"))
+                    req = urllib.request.Request(
+                        "http://127.0.0.1:%s/v1/chat/completions" % cfg["port"],
+                        data=json.dumps({
+                            "model": str(body.get("model") or "agent-bridge.local/junie-lite"),
+                            "messages": [{"role": "user", "content": text}],
+                        }).encode("utf-8"),
+                        headers={"Content-Type": "application/json",
+                                 "Authorization": "Bearer " + cfg["token"]})
+                    with urllib.request.urlopen(req, timeout=180) as resp:
+                        data = json.loads(resp.read())
+                    reply = data["choices"][0]["message"]["content"]
+                    return self.send_json(200, {"reply": reply, "model": str(body.get("model") or "agent-bridge.local/junie-lite")})
+                except Exception as exc:
+                    return self.send_json(502, {"error": str(exc)[:300]})
             if parsed.path == "/api/login":
                 body = self.read_json()
                 given_token = str(body.get("token") or "")
@@ -686,10 +493,11 @@ def main():
     token = load_token(args.token_file)
     try:
         task_states(load_config(args.config))  # warm the task-state cache
-    except Exception:
-        pass
+    except Exception as exc:  # 캐시 예열 실패는 무시하되 로그는 남김
+        silent_log.log("warn", "task-state cache warm failed", error=str(exc))
+    tui_page.start_snapshot_loop(args.config, HERE)
     server = ThreadingHTTPServer(("0.0.0.0", args.port),
-                                 make_handler(args.config, token, args.auth_file))
+                                 make_handler(args.config, token, args.auth_file, args.port))
     server.daemon_threads = True
     silent_log.log("info", f"listening on http://0.0.0.0:{args.port}")
     server.serve_forever()

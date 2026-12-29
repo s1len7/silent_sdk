@@ -16,7 +16,7 @@ case "$(uname -s 2>/dev/null)" in
 esac
 command -v powershell.exe >/dev/null 2>&1 || exit 0
 repo_root=$(git rev-parse --show-toplevel) || exit 0
-script="$repo_root/tools/agent-bridge/restart-changed-bridges.ps1"
+script="$repo_root/tools/silent-tray/agent-bridge/restart-changed-bridges.ps1"
 [ -f "$script" ] || exit 0
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$script" || \
     echo "post-merge: bridge restart failed; see tmp/bridge-restart.log" >&2

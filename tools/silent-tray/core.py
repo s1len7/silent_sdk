@@ -1,8 +1,10 @@
 # Core service/process/SSH management logic for tools/silent-tray.
 # Python standard library only. Shared by CLI/TUI (cli.py), web add-on
 # (monitor-server.py), and future silent-manager add-ons.
+import sys
 import json
 import os
+from pathlib import Path
 import socket
 import subprocess
 import threading
@@ -29,8 +31,8 @@ def load_meta(config_path=None):
             cfg = json.load(fh)
         app_name = str(cfg.get("appName") or "").strip()
         task_name = str(cfg.get("taskName") or "").strip()
-    except Exception:
-        pass
+    except Exception as exc:  # 설정 파싱 실패 시 기본값 사용, 단 로그는 남김
+        print(f"[core] config load failed: {exc}", file=sys.stderr)
     return {"appName": app_name or "silent-manager", "taskName": task_name}
 
 
@@ -76,8 +78,8 @@ def _read_git_version(directory, ref=None):
                     "commit": sha,
                     "label": f"v{calver} ({sha})",
                 }
-    except Exception:
-        pass
+    except Exception as exc:  # 버전 정보는 부가 정보, 실패 시 로그만 남김
+        print(f"[core] version info failed: {exc}", file=sys.stderr)
     return info
 
 
@@ -306,6 +308,7 @@ def load_config(path):
             "match": str(svc.get("match", "")),
             "port": int(svc.get("port") or 0),
             "task": str(svc.get("task", "")),
+            "launch": svc.get("launch") or None,
         })
     return services
 
@@ -493,8 +496,8 @@ def read_ssh_status(config_path, base_dir=None):
             cfg = json.load(fh).get("sshStatus") or {}
         stale_seconds = int(cfg.get("staleSeconds") or stale_seconds)
         status_file = str(cfg.get("file") or status_file)
-    except Exception:
-        pass
+    except Exception as exc:  # sshStatus 설정 실패 시 기본값 사용, 단 로그는 남김
+        print(f"[core] sshStatus config failed: {exc}", file=sys.stderr)
     root = base_dir if base_dir is not None else HERE
     path = status_file if os.path.isabs(status_file) else os.path.join(
         root, status_file)
@@ -557,6 +560,12 @@ def overview():
             try:
                 fresh = refresh_overview()
                 with _lock:
+                    # 조회가 일시 실패해 빈 목록이 오면 이전 목록을 유지한다 (깜빡임 방지)
+                    old = _overview["data"]
+                    if old.get("tasks") and not fresh.get("tasks"):
+                        fresh["tasks"] = old["tasks"]
+                    if old.get("processes") and not fresh.get("processes"):
+                        fresh["processes"] = old["processes"]
                     _overview["data"] = fresh
                     _overview["at"] = time.monotonic()
             except Exception:
@@ -605,7 +614,7 @@ def build_status(config_path, force=False, base_dir=None, include_overview=True)
         "appName": load_meta(config_path)["appName"],
         "version": get_version(base_dir or HERE),
         "services": out,
-        "overview": overview() if include_overview else {"tasks": [], "processes": []},
+        "overview": overview(),  # 캐시된 값이라 include_overview와 무관하게 채운다 (빈 목록 캐시 덮어쓰기 방지)
         "ssh": read_ssh_status(config_path, base_dir=base_dir),
         "at": int(time.time()),
     }
@@ -622,7 +631,19 @@ def find_service(config_path, name):
     return None
 
 
+def _stopped_flag(svc):
+    import re
+    name = re.sub(r"[^A-Za-z0-9_-]", "_", svc["name"])
+    return Path(__file__).resolve().parent / ("stopped-%s.flag" % name)
+
+
 def start_service(svc):
+    # 감독 모듈: 정지 표시를 지우면 트레이가 다음 폴링에 다시 띄운다.
+    if svc.get("launch"):
+        flag = _stopped_flag(svc)
+        if flag.exists():
+            flag.unlink()
+        return "started"
     if not svc["task"]:
         raise RuntimeError("no scheduled task for this service")
     if svc["task"] in PROTECTED_TASKS:
@@ -639,6 +660,8 @@ def start_service(svc):
 
 
 def stop_service(config_path, svc):
+    if svc.get("launch"):
+        _stopped_flag(svc).write_text("stopped", encoding="utf-8")
     if svc["task"] in PROTECTED_TASKS:
         raise RuntimeError("protected task")
     services = load_config(config_path)

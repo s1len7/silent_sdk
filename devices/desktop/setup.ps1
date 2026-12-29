@@ -197,6 +197,7 @@ $results += Invoke-Step 'claude'       { & "$s\setup-claude.ps1" }
 $results += Invoke-Step 'muse'         { & "$s\setup-muse.ps1" }
 $results += Invoke-Step 'muse-cli'     { & "$s\setup-muse-cli.ps1" }
 $results += Invoke-Step 'pickle'       { & "$s\setup-pickle.ps1" }
+$results += Invoke-Step 'sandbox' { & "$s\setup-sandbox.ps1" }
 $results += Invoke-Step 'hermes-agent' { & "$s\setup-hermes-agent.ps1" }
 $results += Invoke-Step 'hermes-desktop' { & "$s\setup-hermes-desktop.ps1" }
 $results += Invoke-Step 'hermes-mobile' { & "$s\setup-hermes-mobile.ps1" }
@@ -229,7 +230,7 @@ $results += Invoke-Step 'fastsh'       { & "$s\setup-fastsh.ps1" }
 $results += Invoke-Step 'graphify'     { & "$s\setup-graphify.ps1" }
 $results += Invoke-Step 'markitdown'   { & "$s\setup-markitdown.ps1" }
 $results += Invoke-Step 'reverse-api-engineer' { & "$s\setup-reverse-api-engineer.ps1" }
-$results += Invoke-Step 'duckchat'     { & "$g\setup-duckchat.ps1" }
+$results += Invoke-Step 'headless-duckapi' { & "$PSScriptRoot\scripts\setup-headless-duckapi.ps1" }
 $results += Invoke-Step 'obsidian'     { & "$s\setup-obsidian.ps1" }
 $results += Invoke-Step 'discord'      { & "$s\setup-discord.ps1" }
 $results += Invoke-Step 'aside'        { & "$s\setup-aside.ps1" }
@@ -238,6 +239,8 @@ $results += Invoke-Step 'phonebox-nas-tunnel' { & "$s\setup-phonebox-nas-tunnel.
 # Win-CodexBar updates the PhoneBox quotas widget after the server setup.
 $results += Invoke-Step 'win-codexbar' { & "$s\setup-win-codexbar.ps1" }
 $results += Invoke-Step 'silent-tray' { & "$s\setup-silent-tray.ps1" }
+$results += Invoke-Step 'pickle-remote-bridge' { & "$s\setup-pickle-remote-bridge.ps1" }
+$results += Invoke-Step 'headless-duckapi' { & "$s\setup-headless-duckapi.ps1" }
 $results += Invoke-Step 'happy-cli' { & "$s\setup-happy-cli.ps1" }
 $results += Invoke-Step 'vaaya-cli' { & "$s\setup-vaaya-cli.ps1" }
 # Model connection last

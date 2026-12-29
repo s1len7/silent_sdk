@@ -10,6 +10,7 @@ import random
 import re
 import shutil
 import subprocess
+import threading
 import sys
 import time
 import unicodedata
@@ -52,8 +53,8 @@ def _detect_ime_lang(fallback="EN"):
                         return "한" if imm32.ImmGetOpenStatus(himc) else "EN"
                     finally:
                         imm32.ImmReleaseContext(hwnd, himc)
-        except Exception:
-            pass
+        except Exception as exc:  # IME 상태 조회 실패 시 fallback 사용, 단 로그는 남김
+            print(f"[tui] IME status failed: {exc}", file=sys.stderr)
     return fallback
 
 
@@ -61,15 +62,79 @@ ANSI_RE = re.compile(r"\x1b\[[0-9;]*m")
 
 # Single source of truth for terminal bounds across every view in this TUI.
 MIN_TERM_W = 36
-MAX_TERM_W = 116
 MIN_TERM_H = 12
-MAX_TERM_H = 40
+# 상한 없음: 터미널 크기를 그대로 채운다 (가변 해상도).
+
+# Screensaver single source of truth: other renderers (web canvas test) inject
+# these values instead of copying them, so console and web cannot drift apart.
+SS_TARGET_FPS = 30
+SS_FRAME_INTERVAL = 1.0 / SS_TARGET_FPS  # seconds per frame in the console loop
+SS_BASE_INTERVAL = 0.16  # animation formulas were tuned at this interval
+MAIN_INTERVAL = 1.0  # 시계 초 표시가 건너뛰지 않도록 1초  # seconds per main-view refresh in the console loop
+SS_SEED = 42
+SS_CYCLE_LEN = 28  # silhouette fade/jump cycle in base frames (~4.5s)
+SS_FADE_FRAMES = 4
+SS_ASPECT = 2.05  # terminal cell height/width ratio for round orbs
+SS_RAIN_ROWS_PER_SEC = 20.0  # rain fall speed, independent of frame rate
+SS_RAIN_BODY_DIST = 5
+SS_RAIN_TAIL_DIST = 11
+SS_NAME_LIMIT = 3
+SS_SPEED = {"IDLE": 0.14, "LISTENING": 0.34, "PROCESSING": 0.55}
+SS_SPEED_DEFAULT = 0.35
+SS_PULSE_AMP = {"IDLE": 0.12, "default": 0.2}
+SS_DRIFT = {"x_freq": 0.08, "x_amp": 0.06, "y_freq": 0.06, "y_amp": 0.05}
+SS_ORB = {"max_r_w": 0.38, "max_r_h": 0.40, "core_r": 0.44, "ring_r": 0.88,
+          "core_inner": 0.46, "core_outer": 0.90, "ring_width": 0.38,
+          "wobble1": 0.16, "wobble2": 0.12, "wobble_scale": 0.22}
+SS_COLORS = {
+    "orb_core": (240, 255, 240),
+    "orb_body": (96, 255, 144),
+    "orb_body_idle": (44, 162, 78),
+    "orb_ring": (56, 214, 104),
+    "orb_ring_idle": (22, 118, 54),
+    "rain_head": (72, 138, 88),
+    "rain_body": (22, 92, 44),
+    "rain_tail": (9, 48, 22),
+    "sil_eye": (210, 255, 215),
+    "sil_body": (64, 232, 112),
+    "clock": (165, 255, 190),
+    "hint": (120, 245, 155),
+}
+SS_HINT_SUFFIX = "[Space]상태 [1/2/3]모드 [a]오브/아트 [Esc]복귀"
+SS_DEFAULT_NAME_TAG = "[AGENTS ONLINE]"
+SS_ACTIVE_MODE_DEFAULT = "HANDS-FREE"
+SS_POS_SEED_STEP = 97
+SS_RAIN_HEAD_RANGE = 2  # heads start in [0, height * this]
+SS_RAIN_WRAP_EXTRA = 8  # heads wrap at height + this
+SS_SIL_ALPHA_MIN = 0.05
+SS_SIL_EYE_CHARS = "▓▀═"
+SS_GLYPHS = {"core_a": "@", "core_b": "*", "body_hi": "#", "body_mid": "%",
+             "body_lo": "~", "ring_cross": "+", "ring_dot": "·"}
+SS_FORMULA = {"wobble_ang1": 5, "wobble_t1": 1.4, "wobble_ang2": 7,
+              "wobble_t2": 1.1, "shade_ang": 9, "shade_dist": 3.0,
+              "shade_t": 2.0, "shade_hi": 0.2, "shade_lo": -0.2,
+              "shade_bold": 0.35, "ring_segments": 12,
+              "cross_dx": 0.8, "cross_dy": 0.5}
+
+
+def _rain_head_offset(frame_no):
+    return int(frame_no * SS_FRAME_INTERVAL * SS_RAIN_ROWS_PER_SEC)
+
+
+def _fps_tag(fps):
+    return f"{fps:.0f}fps" if fps is not None else ""
+
+
+def _overlay_right(line, tag, width):
+    # 색상 코드 없는 평문 줄 오른쪽 끝에 태그를 얹는다
+    if not tag or width <= len(tag):
+        return line
+    plain = ANSI_RE.sub("", line)
+    return plain[: width - len(tag)].ljust(width - len(tag)) + tag
 
 
 def _clamp_size(width, height):
-    w = max(MIN_TERM_W, min(int(width), MAX_TERM_W))
-    h = max(MIN_TERM_H, min(int(height), MAX_TERM_H))
-    return w, h
+    return max(MIN_TERM_W, int(width)), max(MIN_TERM_H, int(height))
 
 ASCII_BANNER = [
     " ____  _ _            _     ____            _ ",
@@ -92,10 +157,10 @@ COMPACT_BANNER = [
 
 # Warm coral -> amber -> cyan gradient (24-bit RGB stops)
 GRADIENT_STOPS = [
-    (255, 118, 92),
-    (255, 179, 87),
-    (112, 214, 255),
-    (138, 168, 255),
+    (22, 92, 44),
+    (35, 133, 64),
+    (96, 255, 144),
+    (225, 255, 225),
 ]
 
 if os.name == "nt":
@@ -166,34 +231,49 @@ def _pad(text, width):
 
 
 def _clip(text, width):
+    # ANSI 색상 코드는 폭 0으로 통과시킨다. 문자 수로 자르면 코드 중간이 잘려
+    # "~[38;2;..." 같은 조각이 화면에 그대로 보인다.
     out = []
     cur = 0
-    for ch in text:
+    i = 0
+    while i < len(text):
+        m = ANSI_RE.match(text, i)
+        if m:
+            out.append(m.group(0))
+            i = m.end()
+            continue
+        ch = text[i]
         w = 2 if unicodedata.east_asian_width(ch) in ("W", "F") else 1
         if cur + w > width:
             break
         out.append(ch)
         cur += w
-    return "".join(out)
+        i += 1
+    result = "".join(out)
+    if "\x1b[" in result and not result.endswith("\x1b[0m"):
+        result += "\x1b[0m"
+    return result
 
 
-def _box_line(content, inner_w, color_on, border_code="38;2;92;110;145"):
+def _box_line(content, inner_w, color_on, border_code="38;2;35;133;64"):
     bar = _c("│", border_code, color_on)
     return f"{bar} {_pad(content, inner_w)} {bar}"
 
 
-def _box_rule(left, mid, right, inner_w, color_on, border_code="38;2;92;110;145"):
+def _box_rule(left, mid, right, inner_w, color_on, border_code="38;2;35;133;64"):
     return _c(left + (mid * (inner_w + 2)) + right, border_code, color_on)
 
 
 def _status_badge(svc, color_on=False):
     # Pure ASCII-width symbols keep every terminal aligned identically.
+    if svc.get("pending"):
+        return _c("~ PROC", "38;2;255;196;92;1", color_on)
     if svc["alive"] and (svc["port"] <= 0 or svc["portOk"]):
         return _c("* OK  ", "38;2;94;229;148;1", color_on)
     if svc["alive"]:
         return _c("! WARN", "38;2;255;196;92;1", color_on)
     if svc["expectedOff"]:
-        return _c("- OFF ", "38;2;130;138;155", color_on)
+        return _c("- OFF ", "38;2;110;150;120", color_on)
     return _c("x DOWN", "38;2;255;104;107;1", color_on)
 
 
@@ -283,60 +363,75 @@ def load_screensaver_art(img_path, target_width=44):
     return lines
 
 
+def _fps_tag(fps):
+    return f"{fps:.0f}fps" if fps is not None else ""
+
+
+def _overlay_right(line, tag, width):
+    # 색상 코드 없는 평문 줄 오른쪽 끝에 태그를 얹는다
+    if not tag or width <= len(tag):
+        return line
+    plain = ANSI_RE.sub("", line)
+    return plain[: width - len(tag)].ljust(width - len(tag)) + tag
+
+
 def render_screensaver_frame(
     width=78,
     height=24,
     frame_no=0,
     names=None,
     color=None,
-    seed=42,
+    seed=SS_SEED,
     art_lines=None,
     voice_state="PROCESSING",
-    active_mode="HANDS-FREE",
+    active_mode=SS_ACTIVE_MODE_DEFAULT,
     show_orb=True,
+    fps=None,
 ):
     """Render unified green code-rain screensaver with optional neural voice orb."""
     color_on = _use_color(color)
     width, height = _clamp_size(width, height)
-    rng = random.Random(seed + frame_no * 3)
+    t_frame = frame_no * SS_FRAME_INTERVAL / SS_BASE_INTERVAL
+    rng = random.Random(seed + int(t_frame) * 3)
     sil_src = art_lines if art_lines else AGENT_SILHOUETTE
     sil_h = len(sil_src)
     sil_w = max((len(ln) for ln in sil_src), default=1)
 
     # Burn-in protection: fade out/in and jump to a new random spot every ~5s
-    cycle_len = 28  # ~5.0s at 0.18s/frame
-    cycle_idx = frame_no // cycle_len
-    phase = frame_no % cycle_len
-    if phase < 4:
-        alpha = (phase + 1) / 4.0
-    elif phase >= cycle_len - 4:
-        alpha = max(0.0, (cycle_len - 1 - phase) / 4.0)
+    cycle_len = SS_CYCLE_LEN
+    cycle_idx = int(t_frame) // cycle_len
+    phase = int(t_frame) % cycle_len
+    if phase < SS_FADE_FRAMES:
+        alpha = (phase + 1) / SS_FADE_FRAMES
+    elif phase >= cycle_len - SS_FADE_FRAMES:
+        alpha = max(0.0, (cycle_len - 1 - phase) / SS_FADE_FRAMES)
     else:
         alpha = 1.0
 
-    pos_rng = random.Random(seed + cycle_idx * 97)
+    pos_rng = random.Random(seed + cycle_idx * SS_POS_SEED_STEP)
     max_y = max(0, height - sil_h - 1)
     max_x = max(0, width - sil_w)
     top_y = pos_rng.randint(0, max_y) if max_y > 0 else 0
     left_x = pos_rng.randint(0, max_x) if max_x > 0 else 0
 
     active_names = [n for n in (names or []) if n]
-    name_tag = f"[{', '.join(active_names[:3])}]" if active_names else "[AGENTS ONLINE]"
+    name_tag = f"[{', '.join(active_names[:SS_NAME_LIMIT])}]" if active_names else SS_DEFAULT_NAME_TAG
 
     # Neural orb center drifts gently around screen center
-    cx = width / 2.0 + math.sin(frame_no * 0.08) * (width * 0.06)
-    cy = height / 2.0 + math.cos(frame_no * 0.06) * (height * 0.05)
-    aspect = 2.05
-    speed = {"IDLE": 0.14, "LISTENING": 0.34, "PROCESSING": 0.55}.get(voice_state, 0.35)
-    pulse = 1.0 + (0.12 if voice_state == "IDLE" else 0.2) * math.sin(frame_no * speed)
-    t = frame_no * speed
-    max_r = min((width / aspect) * 0.38, height * 0.40)
-    core_r = max_r * 0.44 * pulse
-    ring_r = max_r * 0.88
+    cx = width / 2.0 + math.sin(t_frame * SS_DRIFT["x_freq"]) * (width * SS_DRIFT["x_amp"])
+    cy = height / 2.0 + math.cos(t_frame * SS_DRIFT["y_freq"]) * (height * SS_DRIFT["y_amp"])
+    aspect = SS_ASPECT
+    speed = SS_SPEED.get(voice_state, SS_SPEED_DEFAULT)
+    pulse_amp = SS_PULSE_AMP["IDLE"] if voice_state == "IDLE" else SS_PULSE_AMP["default"]
+    pulse = 1.0 + pulse_amp * math.sin(t_frame * speed)
+    t = t_frame * speed
+    max_r = min((width / aspect) * SS_ORB["max_r_w"], height * SS_ORB["max_r_h"])
+    core_r = max_r * SS_ORB["core_r"] * pulse
+    ring_r = max_r * SS_ORB["ring_r"]
 
     # Column heads drift downward deterministically per frame
     col_rng = random.Random(seed)
-    heads = [(col_rng.randint(0, height * 2) + frame_no) % (height + 8) for _ in range(width)]
+    heads = [(col_rng.randint(0, height * SS_RAIN_HEAD_RANGE) + _rain_head_offset(frame_no)) % (height + SS_RAIN_WRAP_EXTRA) for _ in range(width)]
 
     lines = []
     for y in range(height):
@@ -354,40 +449,43 @@ def render_screensaver_frame(
             orb_ch = None
             orb_rgb = None
             orb_bold = False
-            if show_orb and height >= 12:
-                wobble = 0.16 * math.sin(ang * 5 + t * 1.4) + 0.12 * math.cos(ang * 7 - t * 1.1)
-                eff_r = dist_orb - wobble * (max_r * 0.22)
-                if eff_r < core_r * 0.46:
-                    orb_ch = "@" if (x + y + frame_no) % 2 == 0 else "*"
-                    orb_rgb = (255, 232, 210)
+            if show_orb and height >= MIN_TERM_H:
+                wobble = (SS_ORB["wobble1"] * math.sin(ang * SS_FORMULA["wobble_ang1"] + t * SS_FORMULA["wobble_t1"])
+                          + SS_ORB["wobble2"] * math.cos(ang * SS_FORMULA["wobble_ang2"] - t * SS_FORMULA["wobble_t2"]))
+                eff_r = dist_orb - wobble * (max_r * SS_ORB["wobble_scale"])
+                # 오브는 배경과 같은 그린 톤이되 배경 코드레인보다 밝게 둬서 부각시킨다
+                if eff_r < core_r * SS_ORB["core_inner"]:
+                    orb_ch = SS_GLYPHS["core_a"] if (x + y + int(t_frame)) % 2 == 0 else SS_GLYPHS["core_b"]
+                    orb_rgb = SS_COLORS["orb_core"]
                     orb_bold = True
-                elif eff_r < core_r * 0.90:
-                    shade = math.sin(ang * 9 + dist_orb * 3.0 - t * 2.0)
-                    orb_ch = "#" if shade > 0.2 else ("%" if shade > -0.2 else "~")
-                    orb_rgb = (255, 92, 62) if voice_state != "IDLE" else (180, 72, 64)
-                    orb_bold = shade > 0.35
-                elif abs(dist_orb - ring_r) < 0.38 and (int((ang + math.pi) * 12) + frame_no // 2) % 3 != 0:
-                    orb_ch = "+" if (abs(dx) < 0.8 or abs(dy) < 0.5) else "·"
-                    orb_rgb = (200, 72, 56) if voice_state != "IDLE" else (110, 52, 48)
+                elif eff_r < core_r * SS_ORB["core_outer"]:
+                    shade = math.sin(ang * SS_FORMULA["shade_ang"] + dist_orb * SS_FORMULA["shade_dist"] - t * SS_FORMULA["shade_t"])
+                    orb_ch = (SS_GLYPHS["body_hi"] if shade > SS_FORMULA["shade_hi"]
+                              else (SS_GLYPHS["body_mid"] if shade > SS_FORMULA["shade_lo"] else SS_GLYPHS["body_lo"]))
+                    orb_rgb = SS_COLORS["orb_body"] if voice_state != "IDLE" else SS_COLORS["orb_body_idle"]
+                    orb_bold = shade > SS_FORMULA["shade_bold"]
+                elif abs(dist_orb - ring_r) < SS_ORB["ring_width"] and (int((ang + math.pi) * SS_FORMULA["ring_segments"]) + int(t_frame) // 2) % 3 != 0:
+                    orb_ch = SS_GLYPHS["ring_cross"] if (abs(dx) < SS_FORMULA["cross_dx"] or abs(dy) < SS_FORMULA["cross_dy"]) else SS_GLYPHS["ring_dot"]
+                    orb_rgb = SS_COLORS["orb_ring"] if voice_state != "IDLE" else SS_COLORS["orb_ring_idle"]
 
             if orb_ch is not None:
                 row.append(_rgb(orb_ch, *orb_rgb, color_on, bold=orb_bold))
-            elif in_sil and sil_ch != " " and alpha > 0.05:
-                if sil_ch in ("▓", "▀", "═"):
-                    r, g, b = int(210 * alpha), int(255 * alpha), int(215 * alpha)
+            elif in_sil and sil_ch != " " and alpha > SS_SIL_ALPHA_MIN:
+                if sil_ch in SS_SIL_EYE_CHARS:
+                    r, g, b = (int(c * alpha) for c in SS_COLORS["sil_eye"])
                     row.append(_rgb(sil_ch, r, g, b, color_on, bold=alpha > 0.6))
                 else:
-                    r, g, b = int(64 * alpha), int(232 * alpha), int(112 * alpha)
+                    r, g, b = (int(c * alpha) for c in SS_COLORS["sil_body"])
                     row.append(_rgb(sil_ch, r, g, b, color_on, bold=alpha > 0.6))
             elif dist == 0:
                 ch = rng.choice(RAIN_GLYPHS)
-                row.append(_c(ch, "38;2;225;255;225;1", color_on))
-            elif 0 < dist < 5:
+                row.append(_rgb(ch, *SS_COLORS["rain_head"], color_on, bold=True))
+            elif 0 < dist < SS_RAIN_BODY_DIST:
                 ch = rng.choice(RAIN_GLYPHS)
-                row.append(_c(ch, "38;2;56;214;104", color_on))
-            elif 5 <= dist < 11:
+                row.append(_rgb(ch, *SS_COLORS["rain_body"], color_on))
+            elif SS_RAIN_BODY_DIST <= dist < SS_RAIN_TAIL_DIST:
                 ch = rng.choice(RAIN_GLYPHS)
-                row.append(_c(ch, "38;2;22;118;54", color_on))
+                row.append(_rgb(ch, *SS_COLORS["rain_tail"], color_on))
             else:
                 row.append(" ")
         lines.append("".join(row))
@@ -397,16 +495,89 @@ def render_screensaver_frame(
         now_str = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
         clk = _clip(f" {now_str}  ·  ● {voice_state}  ·  {active_mode} ", width)
         clk_pad = max(0, (width - _disp_width(clk)) // 2)
-        lines[0] = _c((" " * clk_pad) + clk, "38;2;165;255;190;1", color_on)
-        hint = _clip(f"{name_tag}  [Space]상태 [1/2/3]모드 [a]오브/아트 [Esc]복귀", width)
+        clk_line = _overlay_right((" " * clk_pad) + clk, _fps_tag(fps), width)
+        lines[0] = _rgb(clk_line, *SS_COLORS["clock"], color_on, bold=True)
+        hint = _clip(f"{name_tag}  {SS_HINT_SUFFIX}", width)
         pad_x = max(0, (width - _disp_width(hint)) // 2)
         plain_line = (" " * pad_x) + hint
-        lines[-1] = _c(plain_line, "38;2;120;245;155;1", color_on)
+        lines[-1] = _rgb(plain_line, *SS_COLORS["hint"], color_on, bold=True)
     return "\n".join(lines)
 
 
 VOICE_STATES = ("IDLE", "LISTENING", "PROCESSING")
 VOICE_MODES = ("HANDS-FREE", "VISION", "PILOT")
+# Voice HUD single source of truth (same rule as SS_* above)
+VOICE_SPEED_DEFAULT = 0.3
+VOICE_PULSE_AMP = {"IDLE": 0.08, "LISTENING": 0.16, "default": 0.22}
+VOICE_PALETTES = {
+    "LISTENING": {"core": (255, 225, 195), "mid": (255, 115, 70),
+                  "ring": (180, 62, 42), "dot": (255, 120, 70)},
+    "IDLE": {"core": (255, 180, 160), "mid": (185, 62, 55),
+             "ring": (98, 36, 36), "dot": (185, 95, 90)},
+    "default": {"core": (255, 240, 225), "mid": (255, 68, 52),
+                "ring": (140, 32, 30), "dot": (255, 64, 52)},
+}
+VOICE_COLORS = {"header": (255, 78, 60), "sub": (175, 105, 105),
+                "pill_bg": (230, 52, 42), "pill_fg": (255, 255, 255),
+                "pill_idle": (215, 110, 100), "footer": (165, 120, 120)}
+VOICE_ORB = {"max_r_w": 0.44, "max_r_h": 0.48, "outer_r": 0.96,
+             "inner_r": 0.72, "core_r": 0.42, "core_inner": 0.48,
+             "core_mid": 0.85, "core_outer": 1.15, "inner_width": 0.38,
+             "outer_width": 0.42, "wobble_scale": 0.25}
+VOICE_FORMULA = {"wobble1": 0.18, "wobble_ang1": 5, "wobble_t1": 1.4,
+                 "wobble2": 0.14, "wobble_ang2": 7, "wobble_t2": 1.1,
+                 "wobble3": 0.10, "wobble_dist": 2.2, "wobble_t3": 1.8,
+                 "shade_ang": 9, "shade_dist": 3.1, "shade_t": 2.2,
+                 "shade_hi": 0.25, "shade_lo": -0.2, "shade_bold": 0.35,
+                 "speckle_ang": 13, "speckle_t": 2.0, "speckle_min": 0.1,
+                 "tick_ang": 24, "tick_t": 0.5, "tick_hi": 0.55,
+                 "tick_lo": -0.2, "ring_segments": 14,
+                 "cross_dx": 0.8, "cross_dy": 0.5}
+VOICE_SUBTITLE = "NEURAL VOICE INTERFACE  ·  PLACEHOLDER HUD"
+
+# 웹 음성인식 화면 색상 테마. 콘솔 팔레트(SS_COLORS)와 같은 그린 계열을 한곳에서 관리한다.
+BASE_FONT_PX = 12  # 모든 화면 공통 기준 글자 크기(px)
+THEME = {
+    "bg_center": "#0a1f12", "bg_mid": "#06130b", "bg_edge": "#030805",
+    "panel": "rgba(10,32,18,0.55)", "panel_border": "rgba(64,232,112,0.28)",
+    "text": "#eaffef", "text_dim": "rgba(159,232,180,0.75)",
+    "orb_glow": "rgba(64,232,112,0.55)",
+    "orb_stops": ["#f2fff4", "#8dffab", "#2fbf5f", "rgba(18,92,44,0.15)"],
+    "ring": "rgba(125,255,154,0.35)",
+    "bar_hi": "#c9ffd6", "bar_mid": "#40e870", "bar_lo": "rgba(34,140,70,0.8)",
+    "label": "rgba(159,232,180,0.9)", "grid": "rgba(64,232,112,0.14)",
+    "axis": "rgba(159,232,180,0.5)", "axis_dim": "rgba(159,232,180,0.6)",
+    "spec_top_hi": "#eaffef", "spec_top": "#7dff9a", "spec_bottom": "rgba(18,92,44,0.85)",
+}
+VOICE_FOOTER = "[Space] 상태전환  [1/2/3] 모드  [v/Esc] 복귀  [q] 종료"
+
+
+def render_nexus_frame(width=78, height=24, frame_no=0, names=None, color=None,
+                       voice_state="PROCESSING", show_orb=True, fps=None,
+                       chat_log=None, chat_input=""):
+    """Nexus: 위쪽 VUI(오브+코드레인), 아래쪽 채팅 패널(완전한 박스 프레임)."""
+    color_on = _use_color(color)
+    width, height = _clamp_size(width, height)
+    chat_h = max(5, int(height * 0.24))
+    vui_h = max(8, height - chat_h)
+    top = render_screensaver_frame(width=width, height=vui_h, frame_no=frame_no,
+                                   names=names, color=color, voice_state=voice_state,
+                                   show_orb=show_orb, fps=fps)
+    inner = width - 2
+    title = " silent-tray chat "
+    head = "┌─" + title + "─" * max(0, inner - 1 - len(title)) + "┐"
+    lines = [head]
+    log = list(chat_log or [])
+    body_h = chat_h - 3
+    for entry in log[-body_h:]:
+        lines.append("│" + _pad(_clip(entry, inner), inner) + "│")
+    while len(lines) < chat_h - 2:
+        lines.append("│" + " " * inner + "│")
+    lines.append("│" + _pad(_clip("silent> " + chat_input + "▌", inner), inner) + "│")
+    lines.append("└" + "─" * inner + "┘")
+    chat = "\n".join(_c(ln, "38;2;125;255;154", color_on) if i == 0 else ln
+                     for i, ln in enumerate(lines[:chat_h]))
+    return top + "\n" + chat
 
 
 def render_voice_frame(
@@ -414,9 +585,10 @@ def render_voice_frame(
     height=24,
     frame_no=0,
     state="PROCESSING",
-    active_mode="HANDS-FREE",
+    active_mode=SS_ACTIVE_MODE_DEFAULT,
     app_name=None,
     color=None,
+    fps=None,
 ):
     """Render a neural voice HUD using pure ASCII + ANSI RGB."""
     color_on = _use_color(color)
@@ -424,35 +596,23 @@ def render_voice_frame(
     title = " · ".join(list((app_name or core.APP_NAME).upper()))
     cx = width / 2.0
     cy = (height - 6) / 2.0 + 1.5
-    aspect = 2.05  # terminal chars are taller than wide
+    aspect = SS_ASPECT  # terminal chars are taller than wide
 
-    speed = {"IDLE": 0.14, "LISTENING": 0.34, "PROCESSING": 0.55}.get(state, 0.3)
-    pulse = 1.0 + (0.08 if state == "IDLE" else (0.16 if state == "LISTENING" else 0.22)) * math.sin(frame_no * speed)
+    speed = SS_SPEED.get(state, VOICE_SPEED_DEFAULT)
+    pulse_amp = VOICE_PULSE_AMP.get(state, VOICE_PULSE_AMP["default"])
+    pulse = 1.0 + pulse_amp * math.sin(frame_no * speed)
     t = frame_no * speed
 
     # Palette shifts subtly by state while staying in the glowing red-amber neural aesthetic
-    if state == "LISTENING":
-        core_rgb = (255, 225, 195)
-        mid_rgb = (255, 115, 70)
-        ring_rgb = (180, 62, 42)
-        dot_code = "38;2;255;120;70;1"
-    elif state == "IDLE":
-        core_rgb = (255, 180, 160)
-        mid_rgb = (185, 62, 55)
-        ring_rgb = (98, 36, 36)
-        dot_code = "38;2;185;95;90;1"
-    else:
-        core_rgb = (255, 240, 225)
-        mid_rgb = (255, 68, 52)
-        ring_rgb = (140, 32, 30)
-        dot_code = "38;2;255;64;52;1"
+    palette = VOICE_PALETTES.get(state, VOICE_PALETTES["default"])
+    core_rgb, mid_rgb, ring_rgb = palette["core"], palette["mid"], palette["ring"]
 
     canvas = [[" " for _ in range(width)] for _ in range(max(4, height - 5))]
     orb_h = len(canvas)
-    max_r = min((width / aspect) * 0.44, orb_h * 0.48)
-    outer_r = max_r * 0.96
-    inner_r = max_r * 0.72
-    core_r = max_r * 0.42 * pulse
+    max_r = min((width / aspect) * VOICE_ORB["max_r_w"], orb_h * VOICE_ORB["max_r_h"])
+    outer_r = max_r * VOICE_ORB["outer_r"]
+    inner_r = max_r * VOICE_ORB["inner_r"]
+    core_r = max_r * VOICE_ORB["core_r"] * pulse
 
     for y in range(orb_h):
         for x in range(width):
@@ -463,39 +623,41 @@ def render_voice_frame(
 
             # Organic swirling neural core using layered trigonometric waves
             wobble = (
-                0.18 * math.sin(ang * 5 + t * 1.4)
-                + 0.14 * math.cos(ang * 7 - t * 1.1)
-                + 0.10 * math.sin(dist * 2.2 - t * 1.8)
+                VOICE_FORMULA["wobble1"] * math.sin(ang * VOICE_FORMULA["wobble_ang1"] + t * VOICE_FORMULA["wobble_t1"])
+                + VOICE_FORMULA["wobble2"] * math.cos(ang * VOICE_FORMULA["wobble_ang2"] - t * VOICE_FORMULA["wobble_t2"])
+                + VOICE_FORMULA["wobble3"] * math.sin(dist * VOICE_FORMULA["wobble_dist"] - t * VOICE_FORMULA["wobble_t3"])
             )
-            eff_r = dist - wobble * (max_r * 0.25)
+            eff_r = dist - wobble * (max_r * VOICE_ORB["wobble_scale"])
 
-            if eff_r < core_r * 0.48:
-                ch = "@" if (x + y + frame_no) % 2 == 0 else "*"
+            if eff_r < core_r * VOICE_ORB["core_inner"]:
+                ch = SS_GLYPHS["core_a"] if (x + y + frame_no) % 2 == 0 else SS_GLYPHS["core_b"]
                 canvas[y][x] = _rgb(ch, *core_rgb, color_on, bold=True)
-            elif eff_r < core_r * 0.85:
-                shade = math.sin(ang * 9 + dist * 3.1 - t * 2.2)
-                ch = "#" if shade > 0.25 else ("%" if shade > -0.2 else "~")
-                canvas[y][x] = _rgb(ch, *mid_rgb, color_on, bold=shade > 0.35)
-            elif eff_r < core_r * 1.15:
-                ch = "." if (math.sin(ang * 13 + t * 2.0) > 0.1) else ":"
+            elif eff_r < core_r * VOICE_ORB["core_mid"]:
+                shade = math.sin(ang * VOICE_FORMULA["shade_ang"] + dist * VOICE_FORMULA["shade_dist"] - t * VOICE_FORMULA["shade_t"])
+                ch = (SS_GLYPHS["body_hi"] if shade > VOICE_FORMULA["shade_hi"]
+                      else (SS_GLYPHS["body_mid"] if shade > VOICE_FORMULA["shade_lo"] else SS_GLYPHS["body_lo"]))
+                canvas[y][x] = _rgb(ch, *mid_rgb, color_on, bold=shade > VOICE_FORMULA["shade_bold"])
+            elif eff_r < core_r * VOICE_ORB["core_outer"]:
+                ch = "." if (math.sin(ang * VOICE_FORMULA["speckle_ang"] + t * VOICE_FORMULA["speckle_t"]) > VOICE_FORMULA["speckle_min"]) else ":"
                 canvas[y][x] = _rgb(ch, *ring_rgb, color_on)
-            elif abs(dist - inner_r) < 0.38:
-                tick = math.sin(ang * 24 + t * 0.5)
+            elif abs(dist - inner_r) < VOICE_ORB["inner_width"]:
+                tick = math.sin(ang * VOICE_FORMULA["tick_ang"] + t * VOICE_FORMULA["tick_t"])
                 ch = "-" if abs(dy) < abs(dx) * 0.5 else "|"
-                if tick > 0.55:
+                if tick > VOICE_FORMULA["tick_hi"]:
                     canvas[y][x] = _rgb("+", *mid_rgb, color_on)
-                elif tick > -0.2:
+                elif tick > VOICE_FORMULA["tick_lo"]:
                     canvas[y][x] = _rgb(ch, *ring_rgb, color_on)
-            elif abs(dist - outer_r) < 0.42:
+            elif abs(dist - outer_r) < VOICE_ORB["outer_width"]:
                 # 4 cardinal compass ticks + fine outer ring
-                if abs(dx) < 0.8 or abs(dy) < 0.5:
-                    canvas[y][x] = _rgb("+", *mid_rgb, color_on, bold=True)
-                elif (int((ang + math.pi) * 14) + frame_no // 2) % 3 != 0:
-                    canvas[y][x] = _rgb("·", *ring_rgb, color_on)
+                if abs(dx) < VOICE_FORMULA["cross_dx"] or abs(dy) < VOICE_FORMULA["cross_dy"]:
+                    canvas[y][x] = _rgb(SS_GLYPHS["ring_cross"], *mid_rgb, color_on, bold=True)
+                elif (int((ang + math.pi) * VOICE_FORMULA["ring_segments"]) + frame_no // 2) % 3 != 0:
+                    canvas[y][x] = _rgb(SS_GLYPHS["ring_dot"], *ring_rgb, color_on)
 
     # Top HUD title line
-    header = f"  {_rgb(_clip(title, max(8, width - 2)), 255, 78, 60, color_on, bold=True)}"
-    sub = f"  {_rgb(_clip('NEURAL VOICE INTERFACE  ·  PLACEHOLDER HUD', max(8, width - 2)), 175, 105, 105, color_on)}"
+    header_plain = _overlay_right("  " + _clip(title, max(8, width - 2)), _fps_tag(fps), width)
+    header = _rgb(header_plain, *VOICE_COLORS['header'], color_on, bold=True)
+    sub = f"  {_rgb(_clip(VOICE_SUBTITLE, max(8, width - 2)), *VOICE_COLORS['sub'], color_on)}"
     lines = [header, sub]
     for row in canvas:
         lines.append("".join(row))
@@ -503,16 +665,18 @@ def render_voice_frame(
     # State indicator
     st_text = _clip(f"● {state}", width)
     st_pad = max(0, (width - _disp_width(st_text)) // 2)
-    lines.append((" " * st_pad) + _c(st_text, dot_code, color_on))
+    lines.append((" " * st_pad) + _rgb(st_text, *palette["dot"], color_on, bold=True))
 
     # Pill buttons row for active voice modes
     pills = []
     for mode in VOICE_MODES:
         lbl = f" {mode} ON " if mode == active_mode else f" {mode} "
         if color_on and mode == active_mode:
-            pills.append(f"\x1b[48;2;230;52;42;38;2;255;255;255;1m{lbl}\x1b[0m")
+            bg, fg = VOICE_COLORS["pill_bg"], VOICE_COLORS["pill_fg"]
+            pills.append(f"\x1b[48;2;{bg[0]};{bg[1]};{bg[2]};38;2;{fg[0]};{fg[1]};{fg[2]};1m{lbl}\x1b[0m")
         elif color_on:
-            pills.append(f"\x1b[38;2;215;110;100m[{lbl.strip()}]\x1b[0m")
+            idle = VOICE_COLORS["pill_idle"]
+            pills.append(f"\x1b[38;2;{idle[0]};{idle[1]};{idle[2]}m[{lbl.strip()}]\x1b[0m")
         else:
             pills.append(f"<{lbl.strip()}>" if mode == active_mode else f"[{lbl.strip()}]")
     pill_line = "   ".join(pills)
@@ -522,9 +686,9 @@ def render_voice_frame(
     lines.append((" " * p_pad) + pill_line)
 
     # Bottom command/keybar
-    footer = _clip("[Space] 상태전환  [1/2/3] 모드  [v/Esc] 복귀  [q] 종료", width)
+    footer = _clip(VOICE_FOOTER, width)
     f_pad = max(0, (width - _disp_width(footer)) // 2)
-    lines.append((" " * f_pad) + _rgb(footer, 165, 120, 120, color_on))
+    lines.append((" " * f_pad) + _rgb(footer, *VOICE_COLORS["footer"], color_on))
     return "\n".join(lines)
 
 
@@ -532,8 +696,8 @@ def _format_fkey_bar(items, inner_w, color_on):
     parts = []
     for key, label in items:
         if color_on:
-            k_s = f"\x1b[48;2;56;126;214;38;2;255;255;255;1m {key} \x1b[0m"
-            l_s = f"\x1b[48;2;28;36;54;38;2;215;224;240m {label} \x1b[0m"
+            k_s = f"\x1b[48;2;35;133;64;38;2;240;255;240;1m {key} \x1b[0m"
+            l_s = f"\x1b[48;2;10;28;18;38;2;200;245;210m {label} \x1b[0m"
             parts.append(k_s + l_s)
         else:
             parts.append(f"[{key}] {label}")
@@ -541,7 +705,7 @@ def _format_fkey_bar(items, inner_w, color_on):
     bar = sep.join(parts)
     if color_on:
         pad = max(0, inner_w - _disp_width(bar))
-        return bar + f"\x1b[48;2;28;36;54m{' ' * pad}\x1b[0m"
+        return bar + f"\x1b[48;2;10;28;18m{' ' * pad}\x1b[0m"
     return _pad(bar, inner_w)
 
 
@@ -558,6 +722,7 @@ def render_frame(
     max_width=None,
     max_height=None,
     ime_lang="EN",
+    fps=None,
 ):
     """Render a gradient dual-bar dashboard frame."""
     color_on = _use_color(color)
@@ -593,33 +758,33 @@ def render_frame(
     ssh_code = (
         "38;2;94;229;148"
         if ssh_state == "fresh"
-        else ("38;2;255;196;92" if ssh_state == "stale" else "38;2;130;138;155")
+        else ("38;2;255;196;92" if ssh_state == "stale" else "38;2;110;150;120")
     )
 
     fkeys = [
-        ("j/k", "이동"),
-        ("s", "시작"),
-        ("x", "정지"),
-        ("r", "갱신"),
-        ("u", "업데이트"),
-        ("/", "필터"),
-        ("l", "로그"),
-        ("m", "스크린세이버"),
-        ("q", "종료"),
+        ("j/k", "Move"),
+        ("Enter", "Start/Stop"),
+        ("Space", "VUI"),
+        ("s", "Start"),
+        ("x", "Stop"),
+        ("r", "Refresh"),
+        ("u", "Update"),
+        ("/", "Filter"),
+        ("l", "Log"),
+        ("q", "Quit"),
     ]
 
     devices = ssh.get("devices") or []
-    dev_line = ""
+    dev_plain = ""
     if devices:
-        dev_items = [
-            f"{d['name']} {_c('OK', '38;2;94;229;148', color_on) if d['ok'] else _c('NG', '38;2;255;104;107', color_on)}"
-            for d in devices
-        ]
-        dev_line = _c("DEVICES  ", "38;2;130;138;155", color_on) + "   ".join(dev_items)
+        dev_plain = "DEVICES  " + "   ".join(
+            f"{d['name']} {'OK' if d['ok'] else 'NG'}" for d in devices
+        )
+    dev_line = dev_plain
 
     # Fit box inside shared terminal bounds (centered on ultrawide/TV).
     if max_width is not None:
-        clamped_w, _ = _clamp_size(max_width, max_height if max_height is not None else MAX_TERM_H)
+        clamped_w, _ = _clamp_size(max_width, max_height if max_height is not None else MIN_TERM_H)
         inner_w = clamped_w - 4
         name_w = max(10, min(28, inner_w - 28))
     else:
@@ -635,7 +800,7 @@ def render_frame(
 
     eff_max_h = None
     if max_height is not None:
-        _, eff_max_h = _clamp_size(max_width if max_width is not None else MAX_TERM_W, max_height)
+        _, eff_max_h = _clamp_size(max_width if max_width is not None else MIN_TERM_W, max_height)
 
     wide_ok = inner_w >= max(_disp_width(b) for b in COMPACT_BANNER)
     tall_ok = (eff_max_h is None) or (eff_max_h >= 26)
@@ -654,32 +819,32 @@ def render_frame(
     rows = []
     for idx, svc in enumerate(shown):
         is_sel = idx == selected
-        pointer = _c(">", "38;2;112;214;255;1", color_on) if is_sel else " "
+        pointer = _c(">", "38;2;96;255;144;1", color_on) if is_sel else " "
         badge = _status_badge(svc, color_on=color_on)
         port_s = f":{svc['port']}" if svc["port"] > 0 else "-"
-        task_s = svc["taskState"] or "-"
+        task_s = "Processing" if svc.get("pending") else (svc["taskState"] or "-")
         name_text = _pad(_clip(svc["name"], name_w), name_w)
         if inner_w < 54:
             raw = f"{'>' if is_sel else ' '} {_status_badge(svc, color_on=False)} {name_text}"
             row_plain = f"{pointer} {badge} {name_text}"
         else:
-            raw = f"{'>' if is_sel else ' '} {_status_badge(svc, color_on=False)}  {name_text}  {_pad(port_s, 6)}  {_pad(_clip(task_s, 8), 8)}"
-            row_plain = f"{pointer} {badge}  {name_text}  {_pad(port_s, 6)}  {_pad(_clip(task_s, 8), 8)}"
+            raw = f"{'>' if is_sel else ' '} {_status_badge(svc, color_on=False)}  {name_text}  {_pad(port_s, 6)}  {_pad(_clip(task_s, 10), 10)}"
+            row_plain = f"{pointer} {badge}  {name_text}  {_pad(port_s, 6)}  {_pad(_clip(task_s, 10), 10)}"
         if is_sel and color_on:
-            row_plain = f"\x1b[48;2;36;58;96;38;2;255;255;255;1m{_pad(raw, inner_w)}\x1b[0m"
+            row_plain = f"\x1b[48;2;14;73;33;38;2;240;255;240;1m{_pad(raw, inner_w)}\x1b[0m"
         rows.append(row_plain)
 
     # Top title status bar
     now_s = now_full if inner_w >= 46 else now_short
     top_left = f" {_clip(app_name, max(8, inner_w - 12))}  {_clip(ver, max(0, inner_w - 22))}".rstrip()
-    top_right = f"{now_s} "
+    top_right = f"{_fps_tag(fps)} {now_s} " if fps is not None else f"{now_s} "
     top_total = inner_w + 2
     if _disp_width(top_left) + _disp_width(top_right) + 1 > top_total:
         top_left = _clip(f" {app_name}", max(4, top_total - _disp_width(top_right) - 1))
     top_gap = max(1, top_total - _disp_width(top_left) - _disp_width(top_right))
     top_bar = top_left + (" " * top_gap) + top_right
     if color_on:
-        top_bar = f"\x1b[48;2;32;74;135;38;2;245;248;255;1m{top_bar}\x1b[0m"
+        top_bar = f"\x1b[48;2;9;48;22;38;2;225;255;225;1m{top_bar}\x1b[0m"
 
     meta_parts = [
         f"UP {_c(str(ok_cnt), '38;2;94;229;148;1', color_on)}/{len(services)}",
@@ -689,13 +854,13 @@ def render_frame(
     if down_cnt:
         meta_parts.append(f"DOWN {_c(str(down_cnt), '38;2;255;104;107;1', color_on)}")
     meta_parts.append(_c(ssh_label, ssh_code, color_on))
-    ime_color = "38;2;255;196;92;1" if ime_lang == "한" else "38;2;112;214;255"
+    ime_color = "38;2;255;196;92;1" if ime_lang == "한" else "38;2;96;255;144"
     meta_parts.append(_c(f"[{ime_lang}]", ime_color, color_on))
     if upd_badge and inner_w >= 62:
         meta_parts.append(upd_badge)
     if query or filtering:
         q_disp = f"/{query}{'_' if filtering else ''}"
-        meta_parts.append(_c(f"FILTER {q_disp}", "38;2;112;214;255;1", color_on))
+        meta_parts.append(_c(f"FILTER {q_disp}", "38;2;96;255;144;1", color_on))
     meta_line = _clip("  |  ".join(meta_parts), inner_w)
 
     lines = [
@@ -705,7 +870,7 @@ def render_frame(
     if banner_lines:
         for b in banner_lines:
             lines.append(_box_line(b, inner_w, color_on))
-        sub = _rgb("   local control panel  ·  zero-dependency TUI", 160, 174, 198, color_on)
+        sub = _rgb("   local control panel  ·  zero-dependency TUI", 110, 190, 125, color_on)
         lines.append(_box_line(sub, inner_w, color_on))
         lines.append(_box_rule("├", "─", "┤", inner_w, color_on))
     lines.append(_box_line(meta_line, inner_w, color_on))
@@ -715,7 +880,7 @@ def render_frame(
         col_head = f"  {_pad('STATE', 6)} SERVICE"
     else:
         col_head = f"  {_pad('STATE', 6)}  {_pad('SERVICE', name_w)}  {_pad('PORT', 6)}  TASK"
-    lines.append(_box_line(_c(col_head, "38;2;130;138;155;1", color_on), inner_w, color_on))
+    lines.append(_box_line(_c(col_head, "38;2;110;150;120;1", color_on), inner_w, color_on))
 
     # Vertical windowing so short terminals never push the header off-screen.
     chrome_lines = 8  # top_bar + top_rule + meta + sep + col_head + bottom_rule + fkey + msg/pad
@@ -741,13 +906,13 @@ def render_frame(
 
     if not visible_rows:
         empty_msg = f"  (필터 '{query}' 결과 없음)" if query else "  (등록된 서비스 없음)"
-        lines.append(_box_line(_c(_clip(empty_msg, inner_w), "38;2;130;138;155", color_on), inner_w, color_on))
+        lines.append(_box_line(_c(_clip(empty_msg, inner_w), "38;2;110;150;120", color_on), inner_w, color_on))
     else:
         for row in visible_rows:
             lines.append(_box_line(row, inner_w, color_on))
 
     if scroll_note and (eff_max_h is None or len(lines) + 3 < eff_max_h):
-        lines.append(_box_line(_c(f"  ↕ {scroll_note}", "38;2;130;138;155", color_on), inner_w, color_on))
+        lines.append(_box_line(_c(f"  ↕ {scroll_note}", "38;2;110;150;120", color_on), inner_w, color_on))
 
     if dev_line:
         lines.append(_box_rule("├", "─", "┤", inner_w, color_on))
@@ -755,13 +920,13 @@ def render_frame(
 
     if show_logs:
         lines.append(_box_rule("├", "─", "┤", inner_w, color_on))
-        lines.append(_box_line(_c("LOGS (recent)", "38;2;112;214;255;1", color_on), inner_w, color_on))
+        lines.append(_box_line(_c("LOGS (recent)", "38;2;96;255;144;1", color_on), inner_w, color_on))
         tail = log_lines if log_lines is not None else []
         if not tail:
-            lines.append(_box_line(_c("  (표시할 로그 없음)", "38;2;130;138;155", color_on), inner_w, color_on))
+            lines.append(_box_line(_c("  (표시할 로그 없음)", "38;2;110;150;120", color_on), inner_w, color_on))
         else:
             for ln in tail[-5:]:
-                lines.append(_box_line(_c("  " + _clip(ln, inner_w - 2), "38;2;180;190;210", color_on), inner_w, color_on))
+                lines.append(_box_line(_c("  " + _clip(ln, inner_w - 2), "38;2;170;210;180", color_on), inner_w, color_on))
 
     lines.append(_box_rule("╰", "─", "╯", inner_w, color_on))
     fkey_raw = _format_fkey_bar(fkeys, inner_w, color_on)
@@ -794,7 +959,7 @@ def _read_key(timeout=1.0):
                 if ch == "\x1b":
                     return "esc"
                 return ch
-            time.sleep(0.05)
+            time.sleep(min(0.005, max(0.0, deadline - time.monotonic())))
         return ""
 
     fd = sys.stdin.fileno()
@@ -838,15 +1003,49 @@ def run_tui(config_path, screensaver_img=None):
     filtering = False
     show_logs = False
     screensaver = False
+    nexus = False
+    chat_log = ["[sys] silent-tray chat 템플릿입니다. 실제 에이전트와는 아직 연결되지 않았습니다."]
+    chat_input = ""
     ss_show_orb = True
     voice_state_idx = 2  # start in PROCESSING for visual pop
     voice_mode_idx = 0
     ime_lang = _detect_ime_lang("EN")
     ss_frame = 0
+    fps_value = None
+    fps_count = 0
+    fps_window_start = time.monotonic()
+    next_frame_at = time.monotonic()
     last_input = time.monotonic()
     idle_seconds = 60.0
     update_info = core.check_update(base_dir, fetch=False)
     status = core.build_status(config_path, force=True, base_dir=base_dir, include_overview=False)
+    pending = {}  # name -> True (Processing 표시)
+    results = []  # (message, new_status or None, new_update_info or None)
+    results_lock = threading.Lock()
+
+    def run_bg(fn):
+        def work():
+            try:
+                msg, new_status, new_update = fn()
+            except Exception as err:
+                msg, new_status, new_update = f"failed: {err}", None, None
+            with results_lock:
+                results.append((msg, new_status, new_update))
+        threading.Thread(target=work, daemon=True).start()
+
+    def service_action(action, svc_name):
+        def fn():
+            target = core.find_service(config_path, svc_name)
+            if action == "start":
+                res = core.start_service(target)
+                msg = f"{target['name']}: {res}"
+            else:
+                pids = core.stop_service(config_path, target)
+                msg = f"{target['name']}: stopped pids={pids}"
+            new_status = core.build_status(config_path, force=True, base_dir=base_dir, include_overview=False)
+            return msg, new_status, None
+        pending[svc_name] = True
+        run_bg(fn)
 
     old_attrs = None
     if os.name != "nt" and sys.stdin.isatty():
@@ -856,6 +1055,25 @@ def run_tui(config_path, screensaver_img=None):
 
     try:
         while True:
+            with results_lock:
+                done, results[:] = results[:], []
+            for msg, new_status, new_update in done:
+                message = msg
+                if new_status is not None:
+                    status = new_status
+                if new_update is not None:
+                    update_info = new_update
+                for name in list(pending):
+                    if msg.startswith(name + ":") or msg.startswith("failed:"):
+                        pending.pop(name, None)
+            for svc in status.get("services") or []:
+                svc["pending"] = svc["name"] in pending
+            fps_count += 1
+            fps_elapsed = time.monotonic() - fps_window_start
+            if fps_elapsed >= 1.0:
+                fps_value = fps_count / fps_elapsed
+                fps_count = 0
+                fps_window_start = time.monotonic()
             all_services = status.get("services") or []
             if query:
                 ql = query.lower()
@@ -866,6 +1084,36 @@ def run_tui(config_path, screensaver_img=None):
                 selected = max(0, min(selected, len(services) - 1))
             else:
                 selected = 0
+
+            if nexus:
+                ts = shutil.get_terminal_size((78, 24))
+                sw, sh = _clamp_size(ts.columns, ts.lines - 2)
+                names = [s["name"] for s in all_services if s.get("alive")]
+                frame = render_nexus_frame(width=sw, height=sh, frame_no=ss_frame,
+                                           names=names, voice_state=VOICE_STATES[voice_state_idx],
+                                           show_orb=ss_show_orb, fps=fps_value,
+                                           chat_log=chat_log, chat_input=chat_input)
+                ss_frame += 1
+                sys.stdout.write("\x1b[2J\x1b[H" + frame + "\n")
+                sys.stdout.flush()
+                next_frame_at += SS_FRAME_INTERVAL
+                key = _read_key(timeout=max(0.0, next_frame_at - time.monotonic()))
+                if next_frame_at < time.monotonic() - SS_FRAME_INTERVAL:
+                    next_frame_at = time.monotonic()
+                if key:
+                    last_input = time.monotonic()
+                    if key == "esc":
+                        nexus = False
+                    elif key == "enter":
+                        if chat_input.strip():
+                            chat_log.append("silent> " + chat_input.strip())
+                            chat_log.append("muse> 받았습니다: " + chat_input.strip())
+                            chat_input = ""
+                    elif key == "backspace":
+                        chat_input = chat_input[:-1]
+                    elif len(key) == 1 and key.isprintable():
+                        chat_input += key
+                continue
 
             if screensaver:
                 ts = shutil.get_terminal_size((78, 24))
@@ -881,11 +1129,15 @@ def run_tui(config_path, screensaver_img=None):
                     voice_state=VOICE_STATES[voice_state_idx],
                     active_mode=VOICE_MODES[voice_mode_idx],
                     show_orb=ss_show_orb,
+                    fps=fps_value,
                 )
                 ss_frame += 1
                 sys.stdout.write("\x1b[2J\x1b[H" + frame + "\n")
                 sys.stdout.flush()
-                key = _read_key(timeout=0.16)
+                next_frame_at += SS_FRAME_INTERVAL
+                key = _read_key(timeout=max(0.0, next_frame_at - time.monotonic()))
+                if next_frame_at < time.monotonic() - SS_FRAME_INTERVAL:
+                    next_frame_at = time.monotonic()  # 밀린 프레임은 버리고 다시 맞춘다
                 if key:
                     last_input = time.monotonic()
                     if key in KO_TO_EN_KEY:
@@ -919,11 +1171,12 @@ def run_tui(config_path, screensaver_img=None):
                 max_width=ts.columns,
                 max_height=max(10, ts.lines - 1),
                 ime_lang=ime_lang,
+                fps=fps_value,
             )
             sys.stdout.write("\x1b[?25l\x1b[2J\x1b[H" + frame + "\n")
             sys.stdout.flush()
 
-            key = _read_key(timeout=1.5)
+            key = _read_key(timeout=0.1 if pending else 0.5)  # 마퀴·시계 갱신
             if not key:
                 if time.monotonic() - last_input >= idle_seconds:
                     screensaver = True
@@ -954,7 +1207,11 @@ def run_tui(config_path, screensaver_img=None):
             kl = normalize_hotkey(key)
             if kl == "q" or key == "esc":
                 break
-            if kl == "m":
+            if kl == "n":
+                nexus = True
+                ss_frame = 0
+                continue
+            if kl == "m" or key == " ":
                 screensaver = True
                 ss_frame = 0
                 continue
@@ -975,46 +1232,41 @@ def run_tui(config_path, screensaver_img=None):
                     selected = (selected - 1) % len(services)
                 continue
             if kl == "r":
-                status = core.build_status(config_path, force=True, base_dir=base_dir, include_overview=False)
-                message = "새로고침 완료"
+                message = "Refreshing..."
+                run_bg(lambda: ("Refreshed",
+                                core.build_status(config_path, force=True, base_dir=base_dir, include_overview=False),
+                                None))
                 continue
             if kl == "u":
-                loading = render_frame(
-                    status,
-                    selected=selected,
-                    message="원격 저장소에서 업데이트 확인 중...",
-                    update_info=update_info,
-                    query=query,
-                    show_logs=show_logs,
-                    log_lines=logs,
-                )
-                sys.stdout.write("\x1b[2J\x1b[H" + loading + "\n")
-                sys.stdout.flush()
-                update_info = core.check_update(base_dir, fetch=True)
-                if update_info["fetch_error"]:
-                    message = f"fetch 실패: {update_info['fetch_error']}"
-                elif update_info["update_available"]:
-                    message = f"업데이트 있음: {update_info['remote']['label']}"
-                else:
-                    message = f"이미 최신 버전입니다: {update_info['running']['label']}"
+                message = "Checking update..."
+                def _update():
+                    info = core.check_update(base_dir, fetch=True)
+                    if info["fetch_error"]:
+                        msg = f"fetch failed: {info['fetch_error']}"
+                    elif info["update_available"]:
+                        msg = f"update available: {info['remote']['label']}"
+                    else:
+                        msg = f"up to date: {info['running']['label']}"
+                    return msg, None, info
+                run_bg(_update)
+                continue
+            if key == "enter" and services:
+                svc = services[selected]
+                if svc["name"] not in pending:
+                    service_action("stop" if svc.get("alive") else "start", svc["name"])
+                    message = f"{svc['name']}: Processing..."
                 continue
             if kl == "s" and services:
-                target = core.find_service(config_path, services[selected]["name"])
-                try:
-                    res = core.start_service(target)
-                    message = f"{target['name']}: {res}"
-                except Exception as err:
-                    message = f"시작 실패: {err}"
-                status = core.build_status(config_path, force=True, base_dir=base_dir, include_overview=False)
+                svc = services[selected]
+                if svc["name"] not in pending:
+                    service_action("start", svc["name"])
+                    message = f"{svc['name']}: Processing..."
                 continue
             if kl == "x" and services:
-                target = core.find_service(config_path, services[selected]["name"])
-                try:
-                    pids = core.stop_service(config_path, target)
-                    message = f"{target['name']}: stopped pids={pids}"
-                except Exception as err:
-                    message = f"정지 실패: {err}"
-                status = core.build_status(config_path, force=True, base_dir=base_dir, include_overview=False)
+                svc = services[selected]
+                if svc["name"] not in pending:
+                    service_action("stop", svc["name"])
+                    message = f"{svc['name']}: Processing..."
                 continue
     finally:
         sys.stdout.write("\x1b[?25h")

@@ -4,9 +4,9 @@
 # 사용법: check-tray-services.sh [저장소 루트]  (생략하면 현재 폴더)
 #
 # 검사 대상:
-#   1. tools/agent-bridge/*/run*.ps1 실행기가 있는 브리지는
+#   1. tools/silent-tray/agent-bridge/*/run*.ps1 실행기가 있는 브리지는
 #      tools/silent-tray/tray-config.json의 services나 exemptSources에
-#      "source": "tools/agent-bridge/<이름>" 항목이 있어야 한다.
+#      "source": "tools/silent-tray/agent-bridge/<이름>" 항목이 있어야 한다.
 #   2. Register-ScheduledTask로 예약 작업을 등록하는 스크립트의 작업 이름은
 #      같은 파일의 services(task)나 exemptTasks에 있어야 한다.
 #   3. 트레이가 직접 띄우는 상시 자식 프로세스(ShouldProcess '<파일>' Start)는
@@ -24,11 +24,11 @@ fi
 fail=0
 
 # 1. Slack 브리지 실행기
-for run in "$root"/tools/agent-bridge/*/run*.ps1; do
+for run in "$root"/tools/silent-tray/agent-bridge/*/run*.ps1; do
     [ -f "$run" ] || continue
     dir="agent-bridge/$(basename "$(dirname "$run")")"
-    if ! grep -Fq "\"tools/$dir\"" "$config"; then
-        echo "tray: tools/$dir has a bridge runner but no entry in tray-config.json (add it to services, or to exemptSources with a reason)" >&2
+    if ! grep -Fq "\"tools/silent-tray/$dir\"" "$config"; then
+        echo "tray: tools/silent-tray/$dir has a bridge runner but no entry in tray-config.json (add it to services, or to exemptSources with a reason)" >&2
         fail=1
     fi
 done
@@ -77,7 +77,7 @@ while IFS= read -r m; do
     case "$m" in
         *'\\'*)
             rel=$(printf '%s' "$m" | sed 's/\\\\/\//g; s/ .*//')
-            if [ ! -e "$root/tools/$rel" ] && [ ! -e "$root/$rel" ]; then
+            if [ ! -e "$root/tools/$rel" ] && [ ! -e "$root/tools/silent-tray/$rel" ] && [ ! -e "$root/$rel" ]; then
                 echo "tray: match pattern points to missing path: $m" >&2
                 fail=1
             fi

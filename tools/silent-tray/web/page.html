@@ -1,0 +1,775 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>silent-tray TUI (test)</title>
+<style>
+  :root { --base-font: __BASE_FONT__px; }
+  body { background:#050807; font-size:var(--base-font); color:#c8f5d2; font-family:system-ui,sans-serif; margin:8px; }
+  .bar { display:flex; gap:6px; flex-wrap:nowrap; overflow-x:auto; margin-bottom:8px; align-items:center; }
+  .bar button { white-space:nowrap; flex:none; }
+  .bar::-webkit-scrollbar { display:none; } .bar { scrollbar-width:none; }
+  button { background:#0d2417; color:#9fe8b4; border:1px solid #1f5c38; border-radius:8px;
+           padding:7px 11px; font-size:var(--base-font); }
+  button.on { background:#1f5c38; color:#eaffef; }
+  .sep { width:10px; }
+  #msg { color:#ffd9a0; font-size:var(--base-font); }
+  pre { font-family:ui-monospace,Menlo,Consolas,monospace; font-size:var(--base-font); line-height:1.2;
+        margin:0; white-space:pre; }
+  #chat { display:none; font-family:ui-monospace,Menlo,Consolas,monospace;
+          background:#050807; padding:8px 10px; box-sizing:border-box;
+          border:1px solid #1d3a28; border-radius:0; }
+  #chatLog { overflow-y:auto; white-space:pre-wrap; word-break:break-word;
+             font-size:var(--base-font); line-height:1.55; }
+  .chatHead { color:#7dff9a; padding:0 4px; }
+  .mUser { color:#eaffef; } .mUser b { color:#7dff9a; }
+  .mBot { color:#b9e8c6; } .mBot b { color:#40e870; }
+  .mSys { color:#6f9a7d; }
+  #chatForm { display:flex; gap:6px; margin-top:6px; align-items:baseline; }
+  .prompt { color:#7dff9a; white-space:pre; }
+  #chatInput { flex:1; background:transparent; color:#eaffef; border:0;
+               padding:2px 0; font:inherit; outline:none; caret-color:#7dff9a; }
+  #monitor { display:none; }
+  #monitor h2 { font-size:var(--base-font); color:#7dff9a; margin:14px 0 6px; }
+  .mrow { display:flex; align-items:center; gap:10px; background:#0a1a10;
+          border:1px solid #1d3a28; border-radius:10px; padding:9px 12px; margin:6px 0; }
+  .mdot { width:10px; height:10px; border-radius:50%; flex:none; background:#5a6b5e; }
+  .mdot.on { background:#40e870; } .mdot.half { background:#ff9f0a; } .mdot.bad { background:#ff453a; }
+  .mname { flex:1; color:#eaffef; word-break:break-all; }
+  .msub { color:#6f9a7d; }
+  #monitor input { background:#0a1a10; color:#eaffef; border:1px solid #1f5c38;
+                   border-radius:8px; padding:7px 10px; font-size:var(--base-font); margin:3px 0; }
+  body.nexus #cv { position:fixed; left:8px; }
+  body.nexus #chat { position:fixed; left:8px; right:8px; bottom:8px; height:24%; }
+</style></head><body>
+<div class="bar">
+  <button data-view="nexus" class="on">Nexus</button>
+  <button data-view="main">TUI Monitor</button>
+  <button data-view="monitor">GUI Monitor</button>
+  <button data-view="visualizer">GUI</button>
+  <button data-view="screensaver">VUI</button>
+  <button data-view="chat">Chatting</button>
+  <span class="sep"></span>
+  <button id="orb" class="on">오브</button>
+  <button id="drift">움직임</button>
+  <button id="tts">음성</button>
+  <button id="mic">마이크</button>
+  <span id="msg"></span>
+<div id="fps" style="position:fixed;right:10px;top:8px;font-size:calc(var(--base-font) * 1.33);font-weight:bold;color:#7dff9a;background:rgba(0,0,0,.55);padding:2px 10px;border-radius:8px;z-index:10">-fps</div>
+</div>
+<pre id="scr">불러오는 중…</pre>
+<pre id="tuiCtl" style="display:none;color:#7dff9a"></pre>
+<div id="monitor">
+  <div id="monUpd" hidden><span id="monVer" class="msub"></span>
+    <button id="monUpdBtn">업데이트 확인</button> <span id="monUpdMsg" class="msub"></span></div>
+  <div id="monLogin" hidden>
+    <div class="msub">켜기/끄기는 인증 후 사용할 수 있습니다.</div>
+    <input id="monUid" placeholder="아이디" autocomplete="username">
+    <input id="monUpw" type="password" placeholder="비밀번호" autocomplete="current-password">
+    <button id="monLoginBtn">로그인</button>
+    <input id="monUtoken" placeholder="토큰">
+    <button id="monTokenBtn">토큰으로 인증</button>
+  </div>
+  <h2>백그라운드 모니터</h2><div id="monList">불러오는 중…</div>
+  <h2>장비별 SSH 상태</h2><div id="monSsh">불러오는 중…</div>
+  <h2>예약 작업</h2><div id="monTasks">불러오는 중…</div>
+  <h2>에이전트 프로세스</h2><div id="monProcs">불러오는 중…</div>
+</div>
+<canvas id="cv" style="display:none;max-width:100%"></canvas>
+<fieldset id="chat">
+  <legend class="chatHead"> silent-tray chat </legend>
+  <div id="chatLog"></div>
+  <div id="chatForm">
+    <span class="prompt">silent&gt;</span>
+    <input id="chatInput" autocomplete="off" spellcheck="false">
+  </div>
+</fieldset>
+<script>
+const params = new URLSearchParams(location.search);
+let view = ['main', 'screensaver', 'visualizer', 'chat', 'nexus', 'monitor'].includes(params.get('view')) ? params.get('view') : 'nexus';
+let state = ['IDLE', 'LISTENING', 'PROCESSING', 'SPEAKING'].includes(params.get('state')) ? params.get('state') : 'IDLE';
+let orb = params.get('orb') !== '0';
+let drift = params.get('drift') === '1';
+let queue = [], fetchFrame = 0, generation = 0, fetching = false;
+let shown = 0, stalls = 0, statAt = performance.now();
+const token = new URLSearchParams(location.search).get('t') || '';
+const BASE_FONT = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--base-font')) || 12;
+const scr = document.getElementById('scr'), msg = document.getElementById('msg'), fpsEl = document.getElementById('fps');
+
+function esc(s) {
+  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+// tui.py가 쓰는 ANSI 부분집합(전경·배경 RGB, 굵게, 초기화)만 span으로 바꾼다
+function ansiToHtml(s) {
+  let out = '', fg = null, bg = null, bold = false, open = false;
+  const parts = s.split(/(\x1b\[[0-9;]*m)/);
+  for (const part of parts) {
+    const m = part.match(/^\x1b\[([0-9;]*)m$/);
+    if (m) {
+      const codes = m[1] === '' ? [0] : m[1].split(';').map(Number);
+      for (let i = 0; i < codes.length; i++) {
+        if (codes[i] === 0) { fg = bg = null; bold = false; }
+        else if (codes[i] === 1) bold = true;
+        else if (codes[i] === 38 && codes[i + 1] === 2) { fg = codes.slice(i + 2, i + 5); i += 4; }
+        else if (codes[i] === 48 && codes[i + 1] === 2) { bg = codes.slice(i + 2, i + 5); i += 4; }
+      }
+      continue;
+    }
+    if (!part) continue;
+    if (open) { out += '</span>'; open = false; }
+    const style = [];
+    if (fg) style.push('color:rgb(' + fg.join(',') + ')');
+    if (bg) style.push('background:rgb(' + bg.join(',') + ')');
+    if (bold) style.push('font-weight:bold');
+    if (style.length) { out += '<span style="' + style.join(';') + '">'; open = true; }
+    out += esc(part);
+  }
+  if (open) out += '</span>';
+  return out;
+}
+function size() {
+  // 메인·음성(pre)도 캔버스와 같은 기준으로 화면을 채운다:
+  // 실제 버튼 바·메시지 높이를 빼고, 칸 수·행 수와 글자 크기를 함께 조정한다
+  const bar = document.querySelector('.bar');
+  const availW = Math.max(200, innerWidth - 16);
+  const availH = Math.max(120, innerHeight - bar.offsetHeight - msg.offsetHeight - 24);
+  ctx.font = BASE_FONT + 'px ui-monospace,Menlo,Consolas,monospace';
+  const baseCw = ctx.measureText('M').width;
+  // 모든 페이지 공통: 실제 렌더 글자 크기는 BASE_FONT 고정, 칸·행 수만 화면에 맞춘다
+  const cols = Math.max(SS.minW, Math.floor(availW / baseCw));
+  const rowH = BASE_FONT * 1.2;
+  const rows = Math.max(SS.minH, Math.floor(availH / rowH));
+  const ch = rowH;
+  const fontSize = BASE_FONT;
+  scr.style.fontSize = fontSize + 'px';
+  scr.style.lineHeight = ch + 'px';
+  scr.style.width = availW + 'px';
+  scr.style.height = availH + 'px';
+  scr.style.overflow = 'hidden';
+  return [cols, rows];
+}
+
+// 스크린세이버는 프레임마다 서버에서 받아 오면 통신·DOM 비용으로 간격이 흔들린다.
+// 브라우저 캔버스에서 직접 그려 requestAnimationFrame 주기로 부드럽게 움직인다.
+const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+const RAIN = __RAIN_GLYPHS_JSON__, SIL = __SILHOUETTE_JSON__, SS = __SS_JSON__;
+const rgbCache = new Map();
+const rgb = c => { const k = c.join(','); if (!rgbCache.has(k)) rgbCache.set(k, 'rgb(' + k + ')'); return rgbCache.get(k); };
+let namesTag = SS.defaultNameTag, ssStart = performance.now(), headInit = [], headCols = 0;
+async function refreshNames() {
+  try {
+    const q = new URLSearchParams();
+    if (token) q.set('t', token);
+    const r = await fetch('/api/names?' + q);
+    if (r.ok) {
+      const d = await r.json();
+      namesTag = d.names.length ? '[' + d.names.slice(0, SS.nameLimit).join(', ') + ']' : SS.defaultNameTag;
+    }
+  } catch (e) { /* 이름표는 이전 값 유지 */ }
+  setTimeout(refreshNames, 10000);
+}
+function rng(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6D2B79F5) >>> 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function dispWidth(text) {
+  let w = 0;
+  for (const c of text) w += /[\u1100-\u115F\u2E80-\uA4CF\uAC00-\uD7A3\uF900-\uFAFF\uFE30-\uFE4F\uFF00-\uFF60\uFFE0-\uFFE6]/.test(c) ? 2 : 1;
+  return w;
+}
+function clipDisp(text, cols) {
+  let out = '', w = 0;
+  for (const c of text) {
+    const cw2 = dispWidth(c);
+    if (w + cw2 > cols) break;
+    out += c; w += cw2;
+  }
+  return out;
+}
+function drawScreensaver(now) {
+  const bar = document.querySelector('.bar');
+  const availW = Math.max(200, innerWidth - 16);
+  // 합본에서는 채팅 패널(하단 24%) 위쪽만 자기 화면이다. 오브 중심도 그 안에서 잡힌다.
+  const availH = Math.max(120, (view === 'nexus' ? innerHeight * 0.76 : innerHeight) - bar.offsetHeight - msg.offsetHeight - 24);
+  if (view === 'nexus') cv.style.top = (bar.offsetHeight + 16) + 'px';
+  ctx.font = BASE_FONT + 'px ui-monospace,Menlo,Consolas,monospace';
+  const baseCw = ctx.measureText('M').width;
+  const cols = Math.max(SS.minW, Math.floor(availW / baseCw));
+  const cw = baseCw;
+  const rows = Math.max(SS.minH, Math.floor(availH / (BASE_FONT * 1.2)));
+  const cellH = BASE_FONT * 1.2;
+  const fontSize = BASE_FONT;
+  const font = fontSize + 'px ui-monospace,Menlo,Consolas,monospace';
+  const dpr = devicePixelRatio || 1;
+  if (cv.width !== Math.round(cols * cw * dpr) || cv.height !== Math.round(rows * cellH * dpr)) {
+    cv.width = Math.round(cols * cw * dpr);
+    cv.height = Math.round(rows * cellH * dpr);
+    cv.style.width = (cols * cw) + 'px';
+    cv.style.height = (rows * cellH) + 'px';
+  }
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.font = font;
+  ctx.textBaseline = 'top';
+  ctx.fillStyle = '#050807';
+  ctx.fillRect(0, 0, cols * cw, rows * cellH);
+  if (headCols !== cols * 1000 + rows) {
+    const r = rng(SS.seed);
+    headInit = Array.from({length: cols}, () => Math.floor(r() * (rows * SS.rainHeadRange + 1)));
+    headCols = cols * 1000 + rows;
+  }
+  const frame = (now - ssStart) / SS.baseMs;  // 콘솔과 같은 프레임 간격
+  const frameInt = Math.floor(frame);
+  const cx = cols / 2 + (drift ? Math.sin(frame * SS.drift.x_freq) * cols * SS.drift.x_amp : 0);
+  const cy = rows / 2 + (drift ? Math.cos(frame * SS.drift.y_freq) * rows * SS.drift.y_amp : 0);
+  const aspect = SS.aspect;
+  const speed = SS.speed[state] || SS.speedDefault;
+  const pulse = 1 + (state === 'IDLE' ? SS.pulseAmp.IDLE : SS.pulseAmp.default) * Math.sin(frame * speed);
+  const t = frame * speed;
+  const maxR = Math.min((cols / aspect) * SS.orb.max_r_w, rows * SS.orb.max_r_h);
+  const coreR = maxR * SS.orb.core_r * pulse, ringR = maxR * SS.orb.ring_r;
+  const cycleLen = SS.cycleLen, cycleIdx = Math.floor(frame / cycleLen), phase = frame % cycleLen;
+  let alpha = 1;
+  if (phase < SS.fadeFrames) alpha = (phase + 1) / SS.fadeFrames;
+  else if (phase >= cycleLen - SS.fadeFrames) alpha = Math.max(0, (cycleLen - 1 - phase) / SS.fadeFrames);
+  const silH = SIL.length, silW = Math.max(...SIL.map(l => l.length));
+  const posR = rng(SS.seed + cycleIdx * SS.posSeedStep);
+  const topY = Math.floor(posR() * Math.max(1, rows - silH));  // randint(0, rows-silH-1)
+  const leftX = Math.floor(posR() * Math.max(1, cols - silW + 1));  // randint(0, cols-silW)
+  const batches = new Map();  // 색상+행 -> 글자 배열 (행 단위 한 번에 그린다)
+  for (let y = 0; y < rows; y++) {
+    for (let x = 0; x < cols; x++) {
+      const dx = (x - cx) / aspect, dy = y - cy;
+      const distOrb = Math.hypot(dx, dy), ang = Math.atan2(dy, dx);
+      let ch = null, color = null;
+      if (orb && rows >= SS.minH) {
+        const wobble = SS.orb.wobble1 * Math.sin(ang * SS.formula.wobble_ang1 + t * SS.formula.wobble_t1) + SS.orb.wobble2 * Math.cos(ang * SS.formula.wobble_ang2 - t * SS.formula.wobble_t2);
+        const effR = distOrb - wobble * (maxR * SS.orb.wobble_scale);
+        if (effR < coreR * SS.orb.core_inner) {
+          ch = (x + y + frameInt) % 2 === 0 ? SS.glyphs.core_a : SS.glyphs.core_b;
+          color = rgb(SS.colors.orb_core);
+        } else if (effR < coreR * SS.orb.core_outer) {
+          const shade = Math.sin(ang * SS.formula.shade_ang + distOrb * SS.formula.shade_dist - t * SS.formula.shade_t);
+          ch = shade > SS.formula.shade_hi ? SS.glyphs.body_hi : (shade > SS.formula.shade_lo ? SS.glyphs.body_mid : SS.glyphs.body_lo);
+          color = rgb(state !== 'IDLE' ? SS.colors.orb_body : SS.colors.orb_body_idle);
+        } else if (Math.abs(distOrb - ringR) < SS.orb.ring_width &&
+                   (Math.floor((ang + Math.PI) * SS.formula.ring_segments) + Math.floor(frameInt / 2)) % 3 !== 0) {
+          ch = (Math.abs(dx) < SS.formula.cross_dx || Math.abs(dy) < SS.formula.cross_dy) ? SS.glyphs.ring_cross : SS.glyphs.ring_dot;
+          color = rgb(state !== 'IDLE' ? SS.colors.orb_ring : SS.colors.orb_ring_idle);
+        }
+      }
+      if (!ch) {
+        const head = (headInit[x] + frame * SS.rainRowsPerFrame) % (rows + SS.rainWrapExtra);
+        const dist = head - y;
+        if (dist >= 0 && dist < SS.rainTailDist) {
+          let h = (x * 374761393 + y * 668265263 + frameInt * 974634211) >>> 0;
+          h = Math.imul(h ^ (h >>> 13), 1274126177) >>> 0;
+          ch = RAIN[h % RAIN.length];
+          color = rgb(dist < 1 ? SS.colors.rain_head : (dist < SS.rainBodyDist ? SS.colors.rain_body : SS.colors.rain_tail));
+        }
+      }
+      if (ch) {
+        const key = color + '|' + y;
+        if (!batches.has(key)) batches.set(key, {color, y, chars: new Array(cols).fill(' ')});
+        batches.get(key).chars[x] = ch;
+      }
+    }
+  }
+  for (const {color, y, chars} of batches.values()) {
+    ctx.fillStyle = color;
+    ctx.fillText(chars.join(''), 0, y * cellH + (cellH - fontSize * 1.2) / 2);
+  }
+  const d = new Date();
+  const pad = n => String(n).padStart(2, '0');
+  const lines = [
+    `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`,
+    `● ${state}`,
+    'HANDS-FREE',
+  ];
+  ctx.fillStyle = '#050807';
+  ctx.fillRect(0, 0, cols * cw, cellH * 3);
+  ctx.fillStyle = rgb(SS.colors.clock);
+  lines.forEach((line, i) => {
+    const clip = clipDisp(line, cols);
+    ctx.fillText(clip, Math.max(0, (cols - dispWidth(clip)) / 2) * cw,
+                 i * cellH + (cellH - fontSize * 1.2) / 2);
+  });
+}
+
+// 음성인식 비주얼라이저: 마이크가 있으면 실제 스펙트럼, 없으면 시뮬레이션 파형
+let analyser = null, micTried = false;
+async function startMic() {
+  if (micTried) return;
+  micTried = true;
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({audio: true});
+    const ac = new AudioContext();
+    analyser = ac.createAnalyser();
+    analyser.fftSize = 256;
+    ac.createMediaStreamSource(stream).connect(analyser);
+  } catch (e) { analyser = null; }
+}
+function drawVisualizer(now) {
+  const bar = document.querySelector('.bar');
+  const W = Math.max(200, innerWidth - 16);
+  const H = Math.max(120, innerHeight - bar.offsetHeight - msg.offsetHeight - 24);
+  const dpr = devicePixelRatio || 1;
+  if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) {
+    cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+    cv.style.width = W + 'px'; cv.style.height = H + 'px';
+  }
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const t = now / 1000;
+  // 배경: 깊은 녹색 그라데이션 + 은은한 비네트
+  const bg = ctx.createRadialGradient(W / 2, H * 0.42, 0, W / 2, H * 0.42, Math.max(W, H) * 0.75);
+  bg.addColorStop(0, SS.theme.bg_center); bg.addColorStop(0.55, SS.theme.bg_mid); bg.addColorStop(1, SS.theme.bg_edge);
+  ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+
+  const N = 96, data = new Uint8Array(N);
+  if (analyser) {
+    const freq = new Uint8Array(analyser.frequencyBinCount);
+    analyser.getByteFrequencyData(freq);
+    for (let i = 0; i < N; i++) {
+      const lo = Math.floor(Math.pow(i / N, 1.6) * freq.length * 0.7);
+      data[i] = freq[Math.min(freq.length - 1, lo)];
+    }
+  } else {
+    const amp = state === 'IDLE' ? 0.16 : (state === 'LISTENING' ? 1.15 : 0.85);
+    for (let i = 0; i < N; i++) {
+      const v = Math.abs(Math.sin(t * 2.6 + i * 0.42) * Math.sin(t * 1.3 + i * 0.09) +
+                         0.4 * Math.sin(t * 5.1 + i * 1.1));
+      data[i] = Math.min(255, v * amp * 210 * (0.25 + 0.75 * Math.exp(-i / 42)));
+    }
+  }
+  const level = data.reduce((a, b) => a + b, 0) / N / 255;
+  const peak = Math.max(...data) / 255;
+
+  const panel = (x, y, w, h, r) => {
+    ctx.beginPath(); ctx.roundRect(x, y, w, h, r);
+    ctx.fillStyle = SS.theme.panel; ctx.fill();
+    ctx.strokeStyle = SS.theme.panel_border; ctx.lineWidth = 1; ctx.stroke();
+  };
+  const label = (text, x, y, size, color, align = 'left', bold = false) => {
+    ctx.font = (bold ? '700 ' : '') + size + 'px ui-monospace,Menlo,Consolas,monospace';
+    ctx.fillStyle = color; ctx.textAlign = align; ctx.fillText(text, x, y); ctx.textAlign = 'left';
+  };
+
+  // 상단 상태
+  const titleSize = BASE_FONT;
+  label(state === 'LISTENING' ? '듣고 있습니다' : (state === 'PROCESSING' ? '인식 중' : '대기 중'),
+        W / 2, 18 + titleSize, titleSize, SS.theme.text, 'center', true);
+  label(analyser ? 'MIC INPUT · ' + state : 'SIMULATION · ' + state,
+        W / 2, 30 + titleSize * 1.7, BASE_FONT, SS.theme.text_dim, 'center');
+
+  // 중앙 오브 + 원형 스펙트럼
+  const specH = Math.max(110, H * 0.30);
+  const cy = 74 + titleSize * 1.7 + (H - specH - 110 - titleSize * 1.7) / 2;
+  const cx = W / 2, R = Math.min(W * 0.26, (H - specH - 110) * 0.36);
+  ctx.save();
+  ctx.shadowColor = SS.theme.orb_glow; ctx.shadowBlur = 42 + level * 50;
+  const grad = ctx.createRadialGradient(cx - R * 0.18, cy - R * 0.22, 0, cx, cy, R * 0.62);
+  grad.addColorStop(0, SS.theme.orb_stops[0]); grad.addColorStop(0.35, SS.theme.orb_stops[1]);
+  grad.addColorStop(0.72, SS.theme.orb_stops[2]); grad.addColorStop(1, SS.theme.orb_stops[3]);
+  ctx.fillStyle = grad;
+  ctx.beginPath(); ctx.arc(cx, cy, R * 0.58 * (1 + level * 0.22), 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+  ctx.strokeStyle = SS.theme.ring; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.arc(cx, cy, R * 0.78, 0, Math.PI * 2); ctx.stroke();
+  for (let i = 0; i < 72; i++) {
+    const ang = i / 72 * Math.PI * 2 - Math.PI / 2;
+    const v = data[Math.floor(i / 72 * N)] / 255;
+    const len = 4 + v * R * 0.55;
+    ctx.strokeStyle = v > 0.66 ? SS.theme.bar_hi : (v > 0.32 ? SS.theme.bar_mid : SS.theme.bar_lo);
+    ctx.lineWidth = Math.max(2, R / 42); ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(cx + Math.cos(ang) * R * 0.84, cy + Math.sin(ang) * R * 0.84);
+    ctx.lineTo(cx + Math.cos(ang) * (R * 0.84 + len), cy + Math.sin(ang) * (R * 0.84 + len));
+    ctx.stroke();
+  }
+
+  // 하단 스펙트럼 애널라이저 패널
+  const px = 18, pw = W - 36, py = H - specH - 18;
+  panel(px, py, pw, specH, 14);
+  label('SPECTRUM ANALYZER', px + 16, py + 24, BASE_FONT, SS.theme.label, 'left', true);
+  label('PEAK ' + Math.round(peak * 100) + '%', px + pw - 16, py + 24, BASE_FONT, SS.theme.label, 'right', true);
+  const gx = px + 16, gw = pw - 32, gy = py + 38, gh = specH - 74;
+  ctx.strokeStyle = SS.theme.grid; ctx.lineWidth = 1;
+  for (let i = 0; i <= 4; i++) {
+    const y = gy + gh * i / 4;
+    ctx.beginPath(); ctx.moveTo(gx, y); ctx.lineTo(gx + gw, y); ctx.stroke();
+    label((0 - i * 15) + 'dB', gx + gw - 2, y - 3, BASE_FONT, SS.theme.axis, 'right');
+  }
+  const bw = gw / N;
+  for (let i = 0; i < N; i++) {
+    const v = data[i] / 255, bh = Math.max(2, v * gh);
+    const g = ctx.createLinearGradient(0, gy + gh - bh, 0, gy + gh);
+    g.addColorStop(0, v > 0.75 ? SS.theme.spec_top_hi : SS.theme.spec_top);
+    g.addColorStop(1, SS.theme.spec_bottom);
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.roundRect(gx + i * bw + 1, gy + gh - bh, Math.max(1, bw - 2), bh, 2);
+    ctx.fill();
+  }
+  for (const [f, pos] of [['63', 0.02], ['250', 0.22], ['1k', 0.46], ['4k', 0.70], ['12k', 0.94]]) {
+    label(f + 'Hz', gx + gw * pos, py + specH - 12, BASE_FONT, SS.theme.axis_dim, 'center');
+  }
+}
+// 프레임을 미리 받아 큐에 쌓고, 표시는 고정 간격으로만 꺼낸다.
+// 통신이 잠깐 늦어도 큐가 흡수해서 간격이 흔들리지 않는다.
+async function fetcher(gen) {
+  if (fetching) return;
+  fetching = true;
+  while (gen === generation && queue.length < 1) {  // 미리 쌓으면 시계가 낡은 프레임으로 보인다
+    try {
+      const [w, h] = size();
+      const q = new URLSearchParams({view, frame: fetchFrame, w, h, state, orb: orb ? '1' : '0'});
+      if (token) q.set('t', token);
+      const r = await fetch('/api/frame?' + q);
+      if (r.status === 401) {
+        msg.textContent = '인증이 필요합니다. 모니터 페어링 주소(__MONITOR_PORT__)로 먼저 들어온 뒤 포트만 __PORT__로 바꿔 주세요.';
+        break;
+      }
+      const data = await r.json();
+      if (gen !== generation) break;
+      queue.push(ansiToHtml(data.ansi));
+      fetchFrame += 1;  // 콘솔과 같은 프레임당 1
+    } catch (e) {
+      msg.textContent = '연결 실패, 다시 시도 중…';
+      await new Promise(res => setTimeout(res, 500));
+    }
+  }
+  fetching = false;
+}
+function reset() {
+  generation++;
+  queue = [];
+  fetchFrame = 0;
+  ssStart = performance.now();
+  nextShow = ssStart;
+  cv.style.display = (view === 'screensaver' || view === 'visualizer' || view === 'nexus') ? 'block' : 'none';
+  scr.style.display = view === 'main' ? 'block' : 'none';
+  document.getElementById('tuiCtl').style.display = view === 'main' ? 'block' : 'none';
+  if (view === 'main') refreshTuiCtl();
+  document.getElementById('monitor').style.display = view === 'monitor' ? 'block' : 'none';
+  if (view === 'monitor') refreshMonitor();
+  document.getElementById('chat').style.display = (view === 'chat' || view === 'nexus') ? 'block' : 'none';
+  document.body.classList.toggle('nexus', view === 'nexus');
+  if (view === 'chat' || view === 'nexus') fitChat();
+  if (view === 'main') fetcher(generation);
+  if (view === 'visualizer') startMic();
+}
+let nextShow = 0;
+function display(now) {
+  if (view === 'screensaver' || view === 'visualizer' || view === 'nexus') {
+    // 콘솔과 같은 15fps로만 그린다 (rAF 60fps로 그리면 표시 fps가 거짓이 된다)
+    if (now < nextShow - 1) { requestAnimationFrame(display); return; }
+    nextShow += SS.frameMs;
+    if (nextShow < now - SS.frameMs) nextShow = now;  // 밀린 프레임은 버린다
+    if (view === 'visualizer') drawVisualizer(now); else drawScreensaver(now);
+    shown++;
+    if (now - statAt >= 1000) {
+      msg.textContent = shown + 'fps';
+      fpsEl.textContent = shown + 'fps';
+      shown = 0; stalls = 0; statAt = now;
+    }
+    requestAnimationFrame(display);
+    return;
+  }
+  const interval = view === 'main' ? SS.mainMs : SS.frameMs;
+  if (now >= nextShow - 1) {
+    nextShow += interval;
+    if (nextShow < now - interval) nextShow = now;
+    if (queue.length) {
+      scr.innerHTML = queue.shift();
+      shown++;
+      fetcher(generation);
+    } else if (shown) {
+      stalls++;
+    }
+    if (now - statAt >= 1000) {
+      msg.textContent = shown + 'fps' + (stalls ? ' · 멈춤 ' + stalls : '');
+      fpsEl.textContent = shown + 'fps';
+      shown = 0; stalls = 0; statAt = now;
+    }
+  }
+  requestAnimationFrame(display);
+}
+document.querySelectorAll('[data-view]').forEach(b => b.onclick = () => {
+  view = b.dataset.view;
+  document.querySelectorAll('[data-view]').forEach(x => x.classList.toggle('on', x === b));
+  reset();
+});
+document.getElementById('orb').onclick = (e) => {
+  orb = !orb; e.target.classList.toggle('on', orb);
+  reset();
+};
+document.getElementById('drift').onclick = (e) => {
+  drift = !drift; e.target.classList.toggle('on', drift);
+};
+document.getElementById('drift').classList.toggle('on', drift);
+let ttsOn = false;
+document.getElementById('mic').onclick = (e) => {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) { msg.textContent = '이 브라우저는 음성 인식을 지원하지 않습니다'; return; }
+  const rec = new SR();
+  rec.lang = 'ko-KR';
+  rec.onstart = () => { setState('LISTENING'); e.target.classList.add('on'); };
+  rec.onresult = (ev) => {
+    chatInput.value = ev.results[0][0].transcript;
+    sendChat();
+  };
+  rec.onerror = () => { setState('IDLE'); e.target.classList.remove('on'); };
+  rec.onend = () => { e.target.classList.remove('on'); if (state === 'LISTENING') setState('IDLE'); };
+  rec.start();
+};
+document.getElementById('tts').onclick = (e) => {
+  ttsOn = !ttsOn; e.target.classList.toggle('on', ttsOn);
+  if (!ttsOn && window.speechSynthesis) speechSynthesis.cancel();
+};
+function speak(text) {
+  if (!ttsOn || !window.speechSynthesis) return;
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = 'ko-KR';
+  u.onend = () => setState('IDLE');
+  u.onerror = () => setState('IDLE');
+  speechSynthesis.cancel();
+  speechSynthesis.speak(u);
+}
+
+// TUI 채팅 템플릿: 터미널 로그 스타일, 답은 템플릿 에코
+const chatLog = document.getElementById('chatLog');
+const chatInput = document.getElementById('chatInput');
+function fitChat() {
+  const bar = document.querySelector('.bar');
+  const h = Math.max(220, innerHeight - bar.offsetHeight - msg.offsetHeight - 32);
+  document.getElementById('chat').style.height = (view === 'nexus' ? Math.floor(innerHeight * 0.24) : h) + 'px';
+  chatLog.style.height = ((view === 'nexus' ? Math.floor(innerHeight * 0.24) : h) - 84) + 'px';
+}
+function chatAdd(cls, who, text) {
+  const d = new Date(), pad = n => String(n).padStart(2, '0');
+  const el = document.createElement('div');
+  el.className = cls;
+  el.innerHTML = '<span class="mSys">[' + pad(d.getHours()) + ':' + pad(d.getMinutes()) + ']</span> <b>' +
+                 who + '</b> ' + esc(text);
+  chatLog.appendChild(el);
+  chatLog.scrollTop = chatLog.scrollHeight;
+  return el;
+}
+let chatSeeded = false;
+function seedChat() {
+  if (chatSeeded) return; chatSeeded = true;
+  chatAdd('mSys', 'sys', 'agent-bridge(junie)에 연결됐습니다.');
+  chatAdd('mBot', 'agent-bridge.local/junie-lite>', '안녕하세요. 무엇을 도와드릴까요?');
+}
+async function sendChat() {
+  const text = chatInput.value.trim();
+  if (!text) return;
+  chatInput.value = '';
+  chatAdd('mUser', 'silent>', text);
+  setState('PROCESSING');
+  const el = chatAdd('mBot', 'agent-bridge.local/junie-lite>', '생각 중…');
+  try {
+    const r = await fetch('/api/chat', { method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ message: text }) });
+    const d = await r.json();
+    if (r.ok && d.model) el.querySelector('b').textContent = d.model + '>';
+    el.lastChild.textContent = r.ok ? d.reply : ('오류: ' + (d.error || r.status));
+    if (r.ok && ttsOn) { setState('SPEAKING'); speak(d.reply); }
+    else setState('IDLE');
+  } catch (e) { el.lastChild.textContent = '연결 실패'; setState('IDLE'); }
+  chatLog.scrollTop = chatLog.scrollHeight;
+}
+chatInput.addEventListener('keydown', e => {
+  e.stopPropagation();
+  if (e.key === 'Enter') sendChat();
+});
+addEventListener('resize', () => { if (view === 'chat' || view === 'nexus') fitChat(); });
+seedChat();
+// OpenUltron 채팅 실시간 반영: 기록을 2초마다 확인해 새 항목만 붙인다.
+const ultronSeen = new Set();
+let ultronFirst = true;
+async function pollUltron() {
+  try {
+    const r = await fetch('/api/ultron/history');
+    const d = await r.json();
+    for (const e of (d.entries || [])) {
+      if (ultronSeen.has(e.id)) continue;
+      ultronSeen.add(e.id);
+      if (ultronFirst) continue;
+      chatAdd(e.role === 'user' ? 'mUser' : 'mBot',
+              e.role === 'user' ? 'silent>' : 'openultron>', e.text);
+    }
+    ultronFirst = false;
+  } catch (err) { /* OpenUltron 꺼짐: 조용히 넘어간다 */ }
+}
+setInterval(pollUltron, 2000);
+pollUltron();
+
+// 키보드: 콘솔과 같은 키 (Space 상태전환, 1/2/3 모드, a 오브, Esc 메인, f 전체화면)
+const STATES = SS.states;
+const VIEWS = SS.views;
+function setView(v) { document.querySelector('[data-view="' + v + '"]').click(); }
+function setState(v) { state = v; reset(); }
+addEventListener('keydown', e => {
+  if (e.key === ' ') { e.preventDefault(); setState(STATES[(STATES.indexOf(state) + 1) % STATES.length]); }
+  else if (e.key >= '1' && e.key <= '6') setView(VIEWS[Number(e.key) - 1]);
+  else if (e.key === 'a' || e.key === 'A') document.getElementById('orb').click();
+  else if (e.key === 'Escape') setView('main');
+  else if (e.key === 'f' || e.key === 'F') document.documentElement.requestFullscreen?.();
+});
+// 마우스: 화면 클릭=오브 토글, 더블클릭=전체화면, 휠=상태 전환
+for (const el of [cv, scr]) {
+  el.addEventListener('click', () => document.getElementById('orb').click());
+  el.addEventListener('dblclick', () => document.documentElement.requestFullscreen?.());
+  el.addEventListener('wheel', e => {
+    e.preventDefault();
+    const d = e.deltaY > 0 ? 1 : -1;
+    setState(STATES[(STATES.indexOf(state) + d + STATES.length) % STATES.length]);
+  }, {passive: false});
+}
+document.querySelectorAll('[data-view]').forEach(x => x.classList.toggle('on', x.dataset.view === view));
+document.getElementById('orb').classList.toggle('on', orb);
+reset();
+
+// Monitor 탭: 기존 모니터 API(/api/status 등)를 이 페이지 안에서 직접 그린다.
+const monPending = {};
+function monRow(dotCls, name, sub, btn) {
+  const row = document.createElement('div'); row.className = 'mrow';
+  const dot = document.createElement('span'); dot.className = 'mdot ' + dotCls;
+  const nm = document.createElement('span'); nm.className = 'mname'; nm.textContent = name;
+  if (sub) { const sb = document.createElement('div'); sb.className = 'msub'; sb.textContent = sub; nm.appendChild(sb); }
+  row.append(dot, nm); if (btn) row.appendChild(btn);
+  return row;
+}
+async function monAct(name, action) {
+  monPending[name] = action; refreshMonitor();
+  try {
+    const r = await fetch('/api/' + action, { method: 'POST',
+      headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name }) });
+    const d = await r.json();
+    msg.textContent = r.ok ? name + ' 완료' : name + ' 실패: ' + (d.error || r.status);
+  } catch (e) { msg.textContent = '연결 실패'; }
+  delete monPending[name]; setTimeout(refreshMonitor, 1200);
+}
+async function monLogin(body) {
+  try {
+    const r = await fetch('/api/login', { method: 'POST',
+      headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    msg.textContent = r.ok ? '인증됐습니다.' : '인증 실패';
+  } catch (e) { msg.textContent = '연결 실패'; }
+  refreshMonitor();
+}
+document.getElementById('monLoginBtn').onclick = () => monLogin({
+  id: document.getElementById('monUid').value,
+  password: document.getElementById('monUpw').value });
+document.getElementById('monTokenBtn').onclick = () => monLogin({
+  token: document.getElementById('monUtoken').value });
+let monUpdAvailable = false;
+document.getElementById('monUpdBtn').onclick = async () => {
+  const btn = document.getElementById('monUpdBtn');
+  const um = document.getElementById('monUpdMsg');
+  btn.disabled = true;
+  try {
+    if (!monUpdAvailable) {
+      um.textContent = '확인 중…';
+      const r = await fetch('/api/update-check'); const d = await r.json();
+      if (!r.ok) { um.textContent = d.error || '확인 실패'; return; }
+      document.getElementById('monVer').textContent = (d.running && d.running.label) || '';
+      monUpdAvailable = !!d.update_available;
+      um.textContent = monUpdAvailable ? '업데이트 있음: ' + ((d.remote && d.remote.label) || '') : '최신 버전';
+      btn.textContent = monUpdAvailable ? '업데이트 적용' : '업데이트 확인';
+    } else {
+      um.textContent = '적용 중…';
+      const r = await fetch('/api/update', { method: 'POST',
+        headers: { 'Content-Type': 'application/json' }, body: '{}' });
+      const d = await r.json();
+      um.textContent = r.ok ? (d.message || '적용 완료, 재시작 대기') : (d.error || '업데이트 실패');
+      monUpdAvailable = false; btn.textContent = '업데이트 확인';
+    }
+  } catch (e) { um.textContent = '연결 실패'; }
+  btn.disabled = false;
+};
+async function refreshMonitor() {
+  if (view !== 'monitor') return;
+  try {
+    const r = await fetch('/api/status');
+    if (!r.ok) throw new Error(r.status);
+    const d = await r.json();
+    document.getElementById('monLogin').hidden = !!d.authenticated;
+    document.getElementById('monUpd').hidden = !d.authenticated;
+    const list = document.getElementById('monList'); list.innerHTML = '';
+    for (const sv of d.services) {
+      const btn = document.createElement('button');
+      const pend = monPending[sv.name];
+      btn.textContent = pend ? (pend === 'start' ? '켜는 중…' : '끄는 중…') : (sv.alive ? '끄기' : '켜기');
+      btn.disabled = !!pend || !sv.task || !d.authenticated;
+      btn.onclick = () => { if (!sv.alive || confirm(sv.name + ' 끌까요?')) monAct(sv.name, sv.alive ? 'stop' : 'start'); };
+      list.appendChild(monRow(sv.alive ? (sv.portOk ? 'on' : 'half') : '',
+        sv.name,
+        (sv.alive ? '켜짐' : (sv.expectedOff ? '꺼짐(의도적)' : '꺼짐')) +
+        (sv.port ? ' · 포트 ' + sv.port + (sv.alive ? (sv.portOk ? ' 응답' : ' 무응답') : '') : '') +
+        (sv.taskState ? ' · 작업 ' + sv.taskState : ''), btn));
+    }
+    const ssh = d.ssh || { state: 'none', devices: [] };
+    const sshEl = document.getElementById('monSsh'); sshEl.innerHTML = '';
+    const age = ssh.ageSeconds == null ? '' : (ssh.ageSeconds < 90 ? ssh.ageSeconds + '초 전' : Math.round(ssh.ageSeconds / 60) + '분 전');
+    if (ssh.state !== 'fresh')
+      sshEl.appendChild(monRow(ssh.state === 'stale' ? 'bad' : '',
+        ssh.state === 'stale' ? 'Muse VM 갱신 끊김' : 'Muse VM 갱신 기록 없음',
+        age ? '마지막 갱신 ' + age : ''));
+    for (const dev of ssh.devices)
+      sshEl.appendChild(monRow(ssh.state !== 'fresh' ? '' : (dev.ok ? 'on' : 'bad'), dev.name,
+        (dev.ok ? 'SSH 연결됨' : 'SSH 실패') + (dev.ms ? ' · ' + dev.ms + 'ms' : '') +
+        (!dev.ok && dev.error ? ' · ' + dev.error : '') + (age ? ' · 확인 ' + age : '')));
+    if (!ssh.devices.length && ssh.state === 'fresh') sshEl.textContent = '없음';
+    const ov = d.overview || { tasks: [], processes: [] };
+    const tkEl = document.getElementById('monTasks'); tkEl.innerHTML = '';
+    for (const tk of ov.tasks)
+      tkEl.appendChild(monRow(tk.state === 'Running' ? 'on' : '', tk.name,
+        tk.state + (tk.last ? ' · 마지막 ' + tk.last : '')));
+    if (!ov.tasks.length) tkEl.textContent = '없음';
+    const prEl = document.getElementById('monProcs'); prEl.innerHTML = '';
+    for (const pr of ov.processes)
+      prEl.appendChild(monRow('on', pr.name, 'PID ' + pr.pid + ' · ' + pr.mem + 'MB'));
+    if (!ov.processes.length) prEl.textContent = '없음';
+  } catch (e) {
+    document.getElementById('monList').textContent = '연결 실패, 다시 시도 중…';
+  }
+}
+setInterval(() => { if (!document.hidden) refreshMonitor(); }, 5000);
+
+
+// TUI Monitor: Process 화면에 모니터 제어를 TUI 형태로 붙인다 (j/k 선택, Enter 켜기/끄기)
+let tuiServices = [], tuiSel = 0, tuiAuth = false;
+async function refreshTuiCtl() {
+  if (view !== 'main') return;
+  try {
+    const r = await fetch('/api/status'); const d = await r.json();
+    tuiServices = d.services || []; tuiAuth = !!d.authenticated;
+    if (tuiSel >= tuiServices.length) tuiSel = Math.max(0, tuiServices.length - 1);
+    const sv = tuiServices[tuiSel];
+    document.getElementById('tuiCtl').textContent = sv
+      ? '> ' + sv.name + '  [' + (sv.alive ? '켜짐' : '꺼짐') + ']  [j/k] 선택  [Enter] ' +
+        (sv.alive ? '끄기' : '켜기') + (tuiAuth ? '' : '  (인증 필요: Monitor 탭에서 로그인)')
+      : '';
+  } catch (e) { /* 프레임 표시가 우선이라 조용히 넘어간다 */ }
+}
+setInterval(() => { if (!document.hidden) refreshTuiCtl(); }, 5000);
+addEventListener('keydown', e => {
+  if (view !== 'main' || !tuiServices.length) return;
+  if (e.key === 'j' || e.key === 'ArrowDown') { tuiSel = Math.min(tuiServices.length - 1, tuiSel + 1); refreshTuiCtl(); }
+  else if (e.key === 'k' || e.key === 'ArrowUp') { tuiSel = Math.max(0, tuiSel - 1); refreshTuiCtl(); }
+  else if (e.key === 'Enter') {
+    const sv = tuiServices[tuiSel];
+    if (!tuiAuth) { msg.textContent = '인증 필요: Monitor 탭에서 로그인'; return; }
+    if (!sv.alive || confirm(sv.name + ' 끌까요?')) monAct(sv.name, sv.alive ? 'stop' : 'start');
+  }
+});
+
+refreshNames();
+requestAnimationFrame(display);
+</script></body></html>

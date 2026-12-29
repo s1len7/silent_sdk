@@ -71,8 +71,9 @@ Get-ScheduledTask -TaskName 'silent-tray' | Select-Object TaskName, State
 - `tui.py`: `core.py` 위의 무의존성 경량 TUI입니다 (`python tui.py [--once]`). 두벌식 한글 단축키(`[한]/[EN]` 배지), 공용 터미널 크기 클램핑, 통합 `m` 모드(코드 레인 + 중앙 뉴럴 오브, `a` 오브/실루엣 전환, `ascii-image-converter` 선택 연동)를 지원합니다.
 - `tray-status.ps1`: 아이콘 프로그램 본체입니다. Windows Job Object(`KILL_ON_JOB_CLOSE`)로 강제 종료 시 고아 프로세스를 방지하며, 더블클릭 시 TUI를 열고 업데이트 확인 시 로딩 툴팁/풍선 알림과 기존 TUI 자동 종료를 처리합니다.
 - `repo-size.py`: 저장소 폴더별 용량을 깊이 조절해 보여 주는 서브기능입니다.
-- 유튜브 탭 싱글톤 자동재생·일시정지와 광고 스킵 감시는 공용 모듈 `tools/youtube/`를 씁니다 (PhoneBox와 공용).
-- `monitor-server.py`: 아이폰 모니터 페이지 서버입니다. 아이콘 프로그램이 함께 띄웁니다.
+- 유튜브 탭 싱글톤 자동재생·일시정지와 광고 스킵 감시는 공용 모듈 `tools/silent-tray/youtube/`를 씁니다 (PhoneBox와 공용).
+- `monitor-server.py`: 아이폰 모니터 페이지 서버입니다. 아이콘 프로그램이 함께 띄웁니다. TUI 웹 페이지(VUI·Process·GUI·Chatting·Nexus)도 같은 서버의 `/tui` 경로로 서빙합니다.
+- `web/`: 웹 서브모듈입니다. `web/tui_page.py`가 TUI 웹 페이지와 프레임 렌더링을 맡고, 인증·포트는 모니터 서버와 같습니다.
 - `vm-ssh-heartbeat.py`: Muse VM에서 도는 SSH 상태 확인기입니다. 1분마다 장비별 SSH 접속을 확인해 이 컴퓨터에 `ssh-status.json`을 갱신합니다. VM이 재시작되면 다시 켜야 합니다.
 - `monitor-token.txt`, `monitor-auth.json`: 토큰과 로그인 계정 해시가 들어 있는 로컬 파일입니다. 처음 실행·계정 생성 때 만들어지고 git에 올리지 않습니다.
 - `tray-config.json`: 지켜보는 프로그램 목록과 확인 간격 설정입니다.
