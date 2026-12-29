@@ -1872,15 +1872,22 @@ class ModelIdFormatTests(unittest.TestCase):
                 )
 
     def test_missing_model_source_is_marked_untagged(self):
-        cfg = self._cfg(
-            prefix="agent-bridge.local",
-            models={"grok": ModelRoute("cli", ".", enabled=True, command=("grok.exe",))},
-        )
-        self.assertEqual(
-            format_model_id(cfg, "grok", cfg.models["grok"]),
-            "agent-bridge.local/grok-untagged",
-        )
-        self.assertEqual(resolve_model_alias(cfg, "agent-bridge.local/grok-untagged"), "grok")
+        with tempfile.TemporaryDirectory() as tmp:
+            auth = Path(tmp) / ".grok" / "auth.json"
+            auth.parent.mkdir()
+            auth.write_text("{}", encoding="utf-8")
+            cfg = self._cfg(
+                prefix="agent-bridge.local",
+                models={"grok": ModelRoute("cli", ".", enabled=True, command=("grok.exe",))},
+            )
+            with patch.object(middleware.Path, "home", return_value=Path(tmp)), patch.object(
+                middleware, "_verify_credentials", return_value=True
+            ):
+                self.assertEqual(
+                    format_model_id(cfg, "grok", cfg.models["grok"]),
+                    "agent-bridge.local/grok-untagged",
+                )
+                self.assertEqual(resolve_model_alias(cfg, "agent-bridge.local/grok-untagged"), "grok")
 
     def test_missing_credentials_are_marked_unauthenticated(self):
         with tempfile.TemporaryDirectory() as tmp:
