@@ -1152,7 +1152,7 @@ class JunieAdapter:
             detail = self._decode_output(stderr_output or b"").strip()[:500]
             if _is_quota_error(detail) or _is_quota_error(self._decode_output(output or b"")):
                 raise QuotaExceededError(f"Junie quota exceeded: {detail}")
-            raise RuntimeError("Junie CLI exited with an error.")
+            raise RuntimeError(f"Junie CLI exited with code {process.returncode}: {detail or 'no stderr'}")
         return output
 
     @staticmethod
@@ -1325,7 +1325,7 @@ class KiloAdapter(FallbackTracker):
             message = self._first_error(JunieAdapter._json_events(output))
             if message is not None:
                 raise RuntimeError(message)
-            raise RuntimeError("Kilo CLI exited with an error.")
+            raise RuntimeError(f"Kilo CLI exited with code {process.returncode}: {JunieAdapter._decode_output(stderr_output or b'').strip()[:500] or 'no stderr'}")
         return output
 
     @staticmethod
@@ -1824,7 +1824,7 @@ class FreebuffAdapter(FallbackTracker):
                 self._bind(request.route, chat_id, timeout_seconds)
             except (urllib.error.URLError, OSError) as error:
                 print(f"freebuff bridge unreachable: {error}", file=sys.stderr)
-                raise RuntimeError("Freebuff bridge is unreachable.") from error
+                raise RuntimeError(f"Freebuff bridge is unreachable: {error}") from error
         try:
             return chat_id, self._post(
                 request.route, chat_id, self._body(request, stream, model), timeout_seconds
@@ -1846,7 +1846,7 @@ class FreebuffAdapter(FallbackTracker):
             )
         except (urllib.error.URLError, OSError) as error:
             print(f"freebuff bridge unreachable: {error}", file=sys.stderr)
-            raise RuntimeError("Freebuff bridge is unreachable.") from error
+            raise RuntimeError(f"Freebuff bridge is unreachable: {error}") from error
 
     def _open_with_fallback(self, request, stream, timeout_seconds):
         try:
