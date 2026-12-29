@@ -910,6 +910,7 @@ function Invoke-TraySelfUpdate {
             Start-Process conhost.exe -ArgumentList '--headless', 'powershell.exe',
                 '-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command',
                 "Start-Sleep -Seconds 2; Start-ScheduledTask -TaskName '$script:taskName'"
+            Stop-TuiProcesses
             Stop-AdSkipWatcher
             Stop-MonitorServer
             $icon.Visible = $false
@@ -927,6 +928,25 @@ function Invoke-TraySelfUpdate {
     }
 }
 
+$script:tuiProcs = @()
+
+function Stop-TuiProcesses {
+    foreach ($p in $script:tuiProcs) {
+        try {
+            if ($null -ne $p -and -not $p.HasExited) {
+                $p.Kill()
+            }
+        } catch { Write-Verbose $_.Exception.Message }
+    }
+    $script:tuiProcs = @()
+    # Also stop any manually started tui.py under this repo folder.
+    try {
+        Get-CimInstance Win32_Process -Filter "Name='python.exe' OR Name='pythonw.exe'" -ErrorAction SilentlyContinue |
+            Where-Object { $_.CommandLine -like '*silent-tray*tui.py*' } |
+            ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+    } catch { Write-Verbose $_.Exception.Message }
+}
+
 function Open-Tui {
     try {
         $python = Get-ChildItem "$env:LOCALAPPDATA\Programs\Python\Python3*\python.exe" -ErrorAction SilentlyContinue |
@@ -934,7 +954,8 @@ function Open-Tui {
         $pythonCmd = if ($python) { $python.FullName } else { 'python' }
         $tuiScript = Join-Path $scriptDir 'tui.py'
         # headless-ok: user-clicked console
-        Start-Process powershell.exe -ArgumentList '-NoProfile', '-Command', "& '$pythonCmd' '$tuiScript'"
+        $proc = Start-Process powershell.exe -PassThru -ArgumentList '-NoProfile', '-Command', "& '$pythonCmd' '$tuiScript'"
+        if ($null -ne $proc) { $script:tuiProcs += $proc }
     } catch { Write-TrayError 'tui' $_ }
 }
 
