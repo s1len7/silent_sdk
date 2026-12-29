@@ -158,8 +158,8 @@ class CliCoreTest(unittest.TestCase):
                 self.assertLessEqual(len(lines), exp_h, f"{name} height {len(lines)} > {exp_h}")
 
     def test_screensaver_moves_silhouette_every_cycle(self):
-        f1 = tui.render_screensaver_frame(width=100, height=30, frame_no=5, color=False)
-        f2 = tui.render_screensaver_frame(width=100, height=30, frame_no=33, color=False)
+        f1 = tui.render_screensaver_frame(width=100, height=30, frame_no=5, color=False, show_orb=False)
+        f2 = tui.render_screensaver_frame(width=100, height=30, frame_no=33, color=False, show_orb=False)
         pos1 = next((r, c.find("▓")) for r, c in enumerate(f1.splitlines()) if "▓" in c)
         pos2 = next((r, c.find("▓")) for r, c in enumerate(f2.splitlines()) if "▓" in c)
         self.assertNotEqual(pos1, pos2, "Silhouette should move to a new position after ~5s cycle")
@@ -169,7 +169,7 @@ class CliCoreTest(unittest.TestCase):
         art_file.write_text("  /\\\\ \n (@@)\n", encoding="utf-8")
         loaded = tui.load_screensaver_art(str(art_file))
         self.assertEqual(loaded, ["  /\\\\ ", " (@@)"])
-        frame = tui.render_screensaver_frame(width=60, height=20, frame_no=5, color=False, art_lines=loaded)
+        frame = tui.render_screensaver_frame(width=60, height=20, frame_no=5, color=False, art_lines=loaded, show_orb=False)
         self.assertIn("(@@)", frame)
         self.assertIsNone(tui.load_screensaver_art(str(Path(self.tmp.name) / "missing.png")))
 

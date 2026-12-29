@@ -291,8 +291,11 @@ def render_screensaver_frame(
     color=None,
     seed=42,
     art_lines=None,
+    voice_state="PROCESSING",
+    active_mode="HANDS-FREE",
+    show_orb=True,
 ):
-    """Render one green code-rain frame with a fading, relocating silhouette."""
+    """Render unified green code-rain screensaver with optional neural voice orb."""
     color_on = _use_color(color)
     width, height = _clamp_size(width, height)
     rng = random.Random(seed + frame_no * 3)
@@ -318,7 +321,18 @@ def render_screensaver_frame(
     left_x = pos_rng.randint(0, max_x) if max_x > 0 else 0
 
     active_names = [n for n in (names or []) if n]
-    name_tag = f"  [ {', '.join(active_names[:4])} ]  " if active_names else "  [ AGENTS ONLINE ]  "
+    name_tag = f"[{', '.join(active_names[:3])}]" if active_names else "[AGENTS ONLINE]"
+
+    # Neural orb center drifts gently around screen center
+    cx = width / 2.0 + math.sin(frame_no * 0.08) * (width * 0.06)
+    cy = height / 2.0 + math.cos(frame_no * 0.06) * (height * 0.05)
+    aspect = 2.05
+    speed = {"IDLE": 0.14, "LISTENING": 0.34, "PROCESSING": 0.55}.get(voice_state, 0.35)
+    pulse = 1.0 + (0.12 if voice_state == "IDLE" else 0.2) * math.sin(frame_no * speed)
+    t = frame_no * speed
+    max_r = min((width / aspect) * 0.38, height * 0.40)
+    core_r = max_r * 0.44 * pulse
+    ring_r = max_r * 0.88
 
     # Column heads drift downward deterministically per frame
     col_rng = random.Random(seed)
@@ -329,10 +343,36 @@ def render_screensaver_frame(
         row = []
         sil_y = y - top_y
         for x in range(width):
-            in_sil = 0 <= sil_y < sil_h and left_x <= x < left_x + len(sil_src[sil_y])
+            dx = (x - cx) / aspect
+            dy = y - cy
+            dist_orb = math.hypot(dx, dy)
+            ang = math.atan2(dy, dx)
+            in_sil = (not show_orb) and 0 <= sil_y < sil_h and left_x <= x < left_x + len(sil_src[sil_y])
             sil_ch = sil_src[sil_y][x - left_x] if in_sil else " "
             dist = heads[x] - y
-            if in_sil and sil_ch != " " and alpha > 0.05:
+
+            orb_ch = None
+            orb_rgb = None
+            orb_bold = False
+            if show_orb and height >= 12:
+                wobble = 0.16 * math.sin(ang * 5 + t * 1.4) + 0.12 * math.cos(ang * 7 - t * 1.1)
+                eff_r = dist_orb - wobble * (max_r * 0.22)
+                if eff_r < core_r * 0.46:
+                    orb_ch = "@" if (x + y + frame_no) % 2 == 0 else "*"
+                    orb_rgb = (255, 232, 210)
+                    orb_bold = True
+                elif eff_r < core_r * 0.90:
+                    shade = math.sin(ang * 9 + dist_orb * 3.0 - t * 2.0)
+                    orb_ch = "#" if shade > 0.2 else ("%" if shade > -0.2 else "~")
+                    orb_rgb = (255, 92, 62) if voice_state != "IDLE" else (180, 72, 64)
+                    orb_bold = shade > 0.35
+                elif abs(dist_orb - ring_r) < 0.38 and (int((ang + math.pi) * 12) + frame_no // 2) % 3 != 0:
+                    orb_ch = "+" if (abs(dx) < 0.8 or abs(dy) < 0.5) else "·"
+                    orb_rgb = (200, 72, 56) if voice_state != "IDLE" else (110, 52, 48)
+
+            if orb_ch is not None:
+                row.append(_rgb(orb_ch, *orb_rgb, color_on, bold=orb_bold))
+            elif in_sil and sil_ch != " " and alpha > 0.05:
                 if sil_ch in ("▓", "▀", "═"):
                     r, g, b = int(210 * alpha), int(255 * alpha), int(215 * alpha)
                     row.append(_rgb(sil_ch, r, g, b, color_on, bold=alpha > 0.6))
@@ -352,13 +392,13 @@ def render_screensaver_frame(
                 row.append(" ")
         lines.append("".join(row))
 
-    # Overlay date+time clock on top line and subtle status hint near bottom
+    # Overlay date+time clock on top line and unified status/hint on bottom
     if height >= 4:
         now_str = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-        clk = _clip(f" {now_str} ", width)
+        clk = _clip(f" {now_str}  ·  ● {voice_state}  ·  {active_mode} ", width)
         clk_pad = max(0, (width - _disp_width(clk)) // 2)
         lines[0] = _c((" " * clk_pad) + clk, "38;2;165;255;190;1", color_on)
-        hint = _clip(name_tag + "  아무 키나 누르면 복귀", width)
+        hint = _clip(f"{name_tag}  [Space]상태 [1/2/3]모드 [a]오브/아트 [Esc]복귀", width)
         pad_x = max(0, (width - _disp_width(hint)) // 2)
         plain_line = (" " * pad_x) + hint
         lines[-1] = _c(plain_line, "38;2;120;245;155;1", color_on)
@@ -564,8 +604,7 @@ def render_frame(
         ("u", "업데이트"),
         ("/", "필터"),
         ("l", "로그"),
-        ("v", "보이스"),
-        ("m", "매트릭스"),
+        ("m", "스크린세이버"),
         ("q", "종료"),
     ]
 
@@ -799,7 +838,7 @@ def run_tui(config_path, screensaver_img=None):
     filtering = False
     show_logs = False
     screensaver = False
-    voice_mode = False
+    ss_show_orb = True
     voice_state_idx = 2  # start in PROCESSING for visual pop
     voice_mode_idx = 0
     ime_lang = _detect_ime_lang("EN")
@@ -828,37 +867,6 @@ def run_tui(config_path, screensaver_img=None):
             else:
                 selected = 0
 
-            if voice_mode:
-                ts = shutil.get_terminal_size((78, 24))
-                vw, vh = _clamp_size(ts.columns, ts.lines - 1)
-                frame = render_voice_frame(
-                    width=vw,
-                    height=vh,
-                    frame_no=ss_frame,
-                    state=VOICE_STATES[voice_state_idx],
-                    active_mode=VOICE_MODES[voice_mode_idx],
-                    app_name=status.get("appName") or core.APP_NAME,
-                )
-                ss_frame += 1
-                sys.stdout.write("\x1b[2J\x1b[H" + frame + "\n")
-                sys.stdout.flush()
-                key = _read_key(timeout=0.14)
-                if key:
-                    last_input = time.monotonic()
-                    if key in KO_TO_EN_KEY:
-                        ime_lang = "한"
-                    elif len(key) == 1 and key.isascii() and key.isalpha():
-                        ime_lang = "EN"
-                    kl = normalize_hotkey(key)
-                    if kl in ("v", "q") or key == "esc":
-                        voice_mode = False
-                        message = "보이스 HUD 종료"
-                    elif key in (" ", "enter"):
-                        voice_state_idx = (voice_state_idx + 1) % len(VOICE_STATES)
-                    elif key in ("1", "2", "3"):
-                        voice_mode_idx = int(key) - 1
-                continue
-
             if screensaver:
                 ts = shutil.get_terminal_size((78, 24))
                 sw, sh = _clamp_size(ts.columns, ts.lines - 1)
@@ -870,15 +878,30 @@ def run_tui(config_path, screensaver_img=None):
                     frame_no=ss_frame,
                     names=names,
                     art_lines=custom_art,
+                    voice_state=VOICE_STATES[voice_state_idx],
+                    active_mode=VOICE_MODES[voice_mode_idx],
+                    show_orb=ss_show_orb,
                 )
                 ss_frame += 1
                 sys.stdout.write("\x1b[2J\x1b[H" + frame + "\n")
                 sys.stdout.flush()
-                key = _read_key(timeout=0.18)
+                key = _read_key(timeout=0.16)
                 if key:
-                    screensaver = False
                     last_input = time.monotonic()
-                    message = "스크린세이버 종료"
+                    if key in KO_TO_EN_KEY:
+                        ime_lang = "한"
+                    elif len(key) == 1 and key.isascii() and key.isalpha():
+                        ime_lang = "EN"
+                    kl = normalize_hotkey(key)
+                    if key in (" ", "enter"):
+                        voice_state_idx = (voice_state_idx + 1) % len(VOICE_STATES)
+                    elif key in ("1", "2", "3"):
+                        voice_mode_idx = int(key) - 1
+                    elif kl == "a":
+                        ss_show_orb = not ss_show_orb
+                    else:
+                        screensaver = False
+                        message = "스크린세이버 종료"
                 continue
 
             logs = _read_tail_logs(base_dir, limit=5) if show_logs else None
@@ -931,10 +954,6 @@ def run_tui(config_path, screensaver_img=None):
             kl = normalize_hotkey(key)
             if kl == "q" or key == "esc":
                 break
-            if kl == "v":
-                voice_mode = True
-                ss_frame = 0
-                continue
             if kl == "m":
                 screensaver = True
                 ss_frame = 0
