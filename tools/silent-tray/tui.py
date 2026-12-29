@@ -388,6 +388,7 @@ def render_frame(
     show_logs=False,
     log_lines=None,
     filtering=False,
+    max_width=None,
 ):
     """Render a gradient dual-bar dashboard frame."""
     color_on = _use_color(color)
@@ -425,37 +426,6 @@ def render_frame(
         else ("38;2;255;196;92" if ssh_state == "stale" else "38;2;130;138;155")
     )
 
-    name_w = max((_disp_width(s["name"]) for s in services), default=14)
-    name_w = max(24, min(name_w, 34))
-
-    rows = []
-    for idx, svc in enumerate(shown):
-        is_sel = idx == selected
-        pointer = _c(">", "38;2;112;214;255;1", color_on) if is_sel else " "
-        badge = _status_badge(svc, color_on=color_on)
-        port_s = f":{svc['port']}" if svc["port"] > 0 else "-"
-        task_s = svc["taskState"] or "-"
-        name_text = _pad(_clip(svc["name"], name_w), name_w)
-        row_plain = f"{pointer} {badge}  {name_text}  {_pad(port_s, 6)}  {_pad(task_s, 8)}"
-        if is_sel and color_on:
-            raw = f"> {_status_badge(svc, color_on=False)}  {name_text}  {_pad(port_s, 6)}  {_pad(task_s, 8)}"
-            row_plain = f"\x1b[48;2;36;58;96;38;2;255;255;255;1m{raw}\x1b[0m"
-        rows.append(row_plain)
-
-    banner_lines = [
-        _gradient_line(ln, i, len(COMPACT_BANNER), color_on)
-        for i, ln in enumerate(COMPACT_BANNER)
-    ]
-
-    devices = ssh.get("devices") or []
-    dev_line = ""
-    if devices:
-        dev_items = [
-            f"{d['name']} {_c('OK', '38;2;94;229;148', color_on) if d['ok'] else _c('NG', '38;2;255;104;107', color_on)}"
-            for d in devices
-        ]
-        dev_line = _c("DEVICES  ", "38;2;130;138;155", color_on) + "   ".join(dev_items)
-
     fkeys = [
         ("j/k", "이동"),
         ("s", "시작"),
@@ -469,18 +439,62 @@ def render_frame(
         ("q", "종료"),
     ]
 
-    inner_w = max(
-        74,
-        *(_disp_width(b) for b in banner_lines),
-        _disp_width(dev_line),
-        *(_disp_width(r) for r in rows),
-        _disp_width(_format_fkey_bar(fkeys, 0, False)),
+    devices = ssh.get("devices") or []
+    dev_line = ""
+    if devices:
+        dev_items = [
+            f"{d['name']} {_c('OK', '38;2;94;229;148', color_on) if d['ok'] else _c('NG', '38;2;255;104;107', color_on)}"
+            for d in devices
+        ]
+        dev_line = _c("DEVICES  ", "38;2;130;138;155", color_on) + "   ".join(dev_items)
+
+    # Fit box inside max_width (if given) so lines never soft-wrap on resize.
+    if max_width is not None:
+        inner_w = max(36, max_width - 4)
+        name_w = max(12, min(28, inner_w - 28))
+    else:
+        name_w = max((_disp_width(s["name"]) for s in services), default=14)
+        name_w = max(24, min(name_w, 34))
+        inner_w = max(
+            74,
+            *(_disp_width(b) for b in COMPACT_BANNER),
+            _disp_width(dev_line),
+            _disp_width(_format_fkey_bar(fkeys, 0, False)),
+            name_w + 30,
+        )
+
+    show_banner = inner_w >= max(_disp_width(b) for b in COMPACT_BANNER)
+    banner_lines = (
+        [_gradient_line(ln, i, len(COMPACT_BANNER), color_on) for i, ln in enumerate(COMPACT_BANNER)]
+        if show_banner
+        else []
     )
 
+    rows = []
+    for idx, svc in enumerate(shown):
+        is_sel = idx == selected
+        pointer = _c(">", "38;2;112;214;255;1", color_on) if is_sel else " "
+        badge = _status_badge(svc, color_on=color_on)
+        port_s = f":{svc['port']}" if svc["port"] > 0 else "-"
+        task_s = svc["taskState"] or "-"
+        name_text = _pad(_clip(svc["name"], name_w), name_w)
+        if inner_w < 54:
+            raw = f"{'>' if is_sel else ' '} {_status_badge(svc, color_on=False)} {name_text}"
+            row_plain = f"{pointer} {badge} {name_text}"
+        else:
+            raw = f"{'>' if is_sel else ' '} {_status_badge(svc, color_on=False)}  {name_text}  {_pad(port_s, 6)}  {_pad(_clip(task_s, 8), 8)}"
+            row_plain = f"{pointer} {badge}  {name_text}  {_pad(port_s, 6)}  {_pad(_clip(task_s, 8), 8)}"
+        if is_sel and color_on:
+            row_plain = f"\x1b[48;2;36;58;96;38;2;255;255;255;1m{_pad(raw, inner_w)}\x1b[0m"
+        rows.append(row_plain)
+
     # Top title status bar
-    top_left = f" {app_name}  {ver}"
+    top_left = f" {_clip(app_name, max(8, inner_w - 12))}  {_clip(ver, max(0, inner_w - 22))}".rstrip()
     top_right = f"{now_s} "
-    top_gap = max(1, (inner_w + 2) - _disp_width(top_left) - _disp_width(top_right))
+    top_total = inner_w + 2
+    if _disp_width(top_left) + _disp_width(top_right) + 1 > top_total:
+        top_left = _clip(f" {app_name}", max(4, top_total - _disp_width(top_right) - 1))
+    top_gap = max(1, top_total - _disp_width(top_left) - _disp_width(top_right))
     top_bar = top_left + (" " * top_gap) + top_right
     if color_on:
         top_bar = f"\x1b[48;2;32;74;135;38;2;245;248;255;1m{top_bar}\x1b[0m"
@@ -493,38 +507,42 @@ def render_frame(
     if down_cnt:
         meta_parts.append(f"DOWN {_c(str(down_cnt), '38;2;255;104;107;1', color_on)}")
     meta_parts.append(_c(ssh_label, ssh_code, color_on))
-    if upd_badge:
+    if upd_badge and inner_w >= 62:
         meta_parts.append(upd_badge)
     if query or filtering:
         q_disp = f"/{query}{'_' if filtering else ''}"
         meta_parts.append(_c(f"FILTER {q_disp}", "38;2;112;214;255;1", color_on))
-    meta_line = "  |  ".join(meta_parts)
+    meta_line = _clip("  |  ".join(meta_parts), inner_w)
 
     lines = [
         top_bar,
         _box_rule("╭", "─", "╮", inner_w, color_on),
     ]
-    for b in banner_lines:
-        lines.append(_box_line(b, inner_w, color_on))
-    sub = _rgb("   local control panel  ·  zero-dependency TUI", 160, 174, 198, color_on)
-    lines.append(_box_line(sub, inner_w, color_on))
-    lines.append(_box_rule("├", "─", "┤", inner_w, color_on))
+    if banner_lines:
+        for b in banner_lines:
+            lines.append(_box_line(b, inner_w, color_on))
+        sub = _rgb("   local control panel  ·  zero-dependency TUI", 160, 174, 198, color_on)
+        lines.append(_box_line(sub, inner_w, color_on))
+        lines.append(_box_rule("├", "─", "┤", inner_w, color_on))
     lines.append(_box_line(meta_line, inner_w, color_on))
     lines.append(_box_rule("├", "─", "┤", inner_w, color_on))
 
-    col_head = f"  {_pad('STATE', 6)}  {_pad('SERVICE', name_w)}  {_pad('PORT', 6)}  TASK"
+    if inner_w < 54:
+        col_head = f"  {_pad('STATE', 6)} SERVICE"
+    else:
+        col_head = f"  {_pad('STATE', 6)}  {_pad('SERVICE', name_w)}  {_pad('PORT', 6)}  TASK"
     lines.append(_box_line(_c(col_head, "38;2;130;138;155;1", color_on), inner_w, color_on))
 
     if not rows:
         empty_msg = f"  (필터 '{query}' 결과 없음)" if query else "  (등록된 서비스 없음)"
-        lines.append(_box_line(_c(empty_msg, "38;2;130;138;155", color_on), inner_w, color_on))
+        lines.append(_box_line(_c(_clip(empty_msg, inner_w), "38;2;130;138;155", color_on), inner_w, color_on))
     else:
         for row in rows:
             lines.append(_box_line(row, inner_w, color_on))
 
     if dev_line:
         lines.append(_box_rule("├", "─", "┤", inner_w, color_on))
-        lines.append(_box_line(dev_line, inner_w, color_on))
+        lines.append(_box_line(_clip(dev_line, inner_w), inner_w, color_on))
 
     if show_logs:
         lines.append(_box_rule("├", "─", "┤", inner_w, color_on))
@@ -537,10 +555,13 @@ def render_frame(
                 lines.append(_box_line(_c("  " + _clip(ln, inner_w - 2), "38;2;180;190;210", color_on), inner_w, color_on))
 
     lines.append(_box_rule("╰", "─", "╯", inner_w, color_on))
-    lines.append(" " + _format_fkey_bar(fkeys, inner_w, color_on))
+    fkey_raw = _format_fkey_bar(fkeys, inner_w, color_on)
+    if _disp_width(fkey_raw) > inner_w + 1:
+        fkey_raw = _clip(ANSI_RE.sub("", fkey_raw), inner_w)
+    lines.append(" " + fkey_raw)
 
     if message:
-        lines.append(f"  {_rgb('>', 112, 214, 255, color_on, bold=True)} {message}")
+        lines.append(f"  {_rgb('>', 112, 214, 255, color_on, bold=True)} {_clip(message, max(10, inner_w - 4))}")
     return "\n".join(lines)
 
 
@@ -671,6 +692,7 @@ def run_tui(config_path):
                 continue
 
             logs = _read_tail_logs(base_dir, limit=5) if show_logs else None
+            ts = shutil.get_terminal_size((80, 24))
             frame = render_frame(
                 status,
                 selected=selected,
@@ -680,8 +702,9 @@ def run_tui(config_path):
                 show_logs=show_logs,
                 log_lines=logs,
                 filtering=filtering,
+                max_width=ts.columns,
             )
-            sys.stdout.write("\x1b[2J\x1b[H" + frame + "\n")
+            sys.stdout.write("\x1b[?25l\x1b[2J\x1b[H" + frame + "\n")
             sys.stdout.flush()
 
             key = _read_key(timeout=1.5)
@@ -778,6 +801,8 @@ def run_tui(config_path):
                 status = core.build_status(config_path, force=True, base_dir=base_dir, include_overview=False)
                 continue
     finally:
+        sys.stdout.write("\x1b[?25h")
+        sys.stdout.flush()
         if old_attrs is not None:
             termios.tcsetattr(sys.stdin.fileno(), termios.TCSADRAIN, old_attrs)
     return 0
