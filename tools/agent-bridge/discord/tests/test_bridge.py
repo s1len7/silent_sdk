@@ -1510,7 +1510,7 @@ class TestPromptContext(unittest.TestCase):
         self.assertEqual(config.prompt_context_before, 7)
         self.assertEqual(config.prompt_context_after, 3)
         # Discord 메시지 최대 길이까지는 문맥 글이 잘리지 않는다.
-        self.assertEqual(config.prompt_context_chars, 2000)
+        self.assertEqual(config.prompt_context_chars, 6000)
 
     def test_format_context_marks_truncation(self):
         lines = format_context(
@@ -1529,9 +1529,15 @@ class TestPromptContext(unittest.TestCase):
 
     def test_build_prompt_keeps_long_referenced_text(self):
         message = self._msg(2, "bob", "hello")
-        message["referenced_message"] = self._msg(1, "alice", "y" * 700)
+        message["referenced_message"] = self._msg(1, "alice", "y" * 3500)
         prompt = build_prompt(message, my_id="99")
-        self.assertIn("y" * 700, prompt)
+        self.assertIn("y" * 3500, prompt)
+        self.assertNotIn("…[truncated]", prompt)
+        message["referenced_message"] = self._msg(1, "alice", "z" * 6500)
+        prompt_long = build_prompt(message, my_id="99")
+        self.assertIn("z" * 6000 + " …[truncated]", prompt_long)
+        prompt_custom = build_prompt(message, my_id="99", context_chars=100)
+        self.assertIn("z" * 100 + " …[truncated]", prompt_custom)
 
     def test_build_prompt_includes_context(self):
         message = self._msg(2, "bob", "hello")

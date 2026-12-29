@@ -53,6 +53,7 @@ TOOL_NAME = "discord"
 USER_AGENT = "DiscordBot (https://github.com/s1len7/silent_sdk, 0.1.0)"
 DEFAULT_API_BASE = "https://discord.com/api/v10"
 MESSAGE_LIMIT = 2000
+DEFAULT_PROMPT_CONTEXT_CHARS = 6000
 
 # Gateway 인텐트 (공식 문서 Gateway Intents 표)
 INTENT_GUILDS = 1 << 0
@@ -288,7 +289,7 @@ def format_context(before_msgs, anchor_msg, after_msgs, *, chars: int, my_id: st
     return ["[context around the mentioned message, oldest first]"] + rows + ["[/context]"]
 
 
-def build_prompt(message: dict, *, my_id: str, my_role_ids=(), attachment_root: str = "", context_lines=(), everyone_announcement: bool = False) -> str:
+def build_prompt(message: dict, *, my_id: str, my_role_ids=(), attachment_root: str = "", context_lines=(), everyone_announcement: bool = False, context_chars: int = DEFAULT_PROMPT_CONTEXT_CHARS) -> str:
     """발신자·답글 맥락·본문·첨부 정보를 합쳐 에이전트 프롬프트를 만든다."""
     text = strip_my_mentions(str(message.get("content") or ""), my_id, my_role_ids)
     author = message.get("author") or {}
@@ -301,8 +302,8 @@ def build_prompt(message: dict, *, my_id: str, my_role_ids=(), attachment_root: 
         ref_author = referenced.get("author") or {}
         ref_name = re.sub(r"[\r\n\[\]]", " ", str(ref_author.get("username") or ""))[:50]
         ref_text = strip_my_mentions(str(referenced.get("content") or ""), my_id, my_role_ids)
-        if len(ref_text) > MESSAGE_LIMIT:
-            ref_text = ref_text[:MESSAGE_LIMIT] + " …[truncated]"
+        if len(ref_text) > context_chars:
+            ref_text = ref_text[:context_chars] + " …[truncated]"
         if ref_text:
             header.append(f"[replying to {ref_name}: {ref_text}]")
     if everyone_announcement:
@@ -475,10 +476,10 @@ class DiscordConfig:
             self.prompt_context_after = 3
         try:
             self.prompt_context_chars = max(
-                1, int(raw.get("prompt_context_chars") or 2000)
+                1, int(raw.get("prompt_context_chars") or DEFAULT_PROMPT_CONTEXT_CHARS)
             )
         except (TypeError, ValueError):
-            self.prompt_context_chars = 2000
+            self.prompt_context_chars = DEFAULT_PROMPT_CONTEXT_CHARS
         self.contextual_judge_criteria = str(
             raw.get("contextual_judge_criteria") or ""
         ).strip()
@@ -2023,6 +2024,7 @@ class DiscordProfileBridge:
             attachment_root=self.config.attachment_root,
             context_lines=context_lines,
             everyone_announcement=reason == "everyone_mention",
+            context_chars=self.config.prompt_context_chars,
         )
         model, prompt = parse_prompt(
             prompt_text,
