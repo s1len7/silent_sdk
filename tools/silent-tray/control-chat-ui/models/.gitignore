@@ -1,0 +1,4 @@
+# Piper voice model is downloaded by speak.py on first run. Do not commit.
+ko_KR-*.onnx
+ko_KR-*.onnx.json
+ok_nabu.onnx

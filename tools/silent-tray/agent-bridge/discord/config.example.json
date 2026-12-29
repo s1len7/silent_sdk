@@ -1,0 +1,153 @@
+{
+  "discord_api_base": "https://discord.com/api/v10",
+  "gateway_url": "",
+  "relay_url": "http://localhost:14674",
+  "relay_token_env": "RELAY_TOKEN",
+  "allowed_user_ids": [],
+  "allowed_guild_ids": [],
+  "allowed_bot_ids": [
+    "<discord-id-1>"
+  ],
+  "allowed_channel_ids": [],
+  "bot_chain_limit": 3,
+  "respond_to_all_channel_messages": false,
+  "attachment_root": "",
+  "max_attachment_bytes": 10485760,
+  "profiles": {
+    "relay": {
+      "token_env": "DISCORD_RELAY_TOKEN",
+      "default_model": "junie",
+      "allow_slash_model": true,
+      "application_id": ""
+    },
+    "cline": {
+      "token_env": "DISCORD_CLINE_TOKEN",
+      "default_model": "cline",
+      "allow_slash_model": false,
+      "application_id": ""
+    },
+    "junie": {
+      "token_env": "DISCORD_JUNIE_TOKEN",
+      "default_model": "junie",
+      "allow_slash_model": false,
+      "application_id": ""
+    },
+    "kilo": {
+      "token_env": "DISCORD_KILO_TOKEN",
+      "default_model": "kilo",
+      "application_id": "<discord-id-2>",
+      "quota_reset": "hourly"
+    },
+    "hermes": {
+      "token_env": "DISCORD_HERMES_TOKEN",
+      "default_model": "hermes",
+      "allow_slash_model": false,
+      "application_id": "",
+      "respond_to_everyone": true
+    },
+    "freebuff": {
+      "token_env": "DISCORD_FREEBUFF_TOKEN",
+      "default_model": "freebuff",
+      "allow_slash_model": false,
+      "application_id": "",
+      "quota_reset": "daily@00:00+09:00"
+    },
+    "devin": {
+      "token_env": "DISCORD_DEVIN_TOKEN",
+      "default_model": "devin",
+      "application_id": "<discord-id-3>"
+    },
+    "duckapi": {
+      "token_env": "DISCORD_DUCKCHAT_TOKEN",
+      "default_model": "duckapi",
+      "application_id": "<discord-id-4>",
+      "quota_reset": "daily@09:00+09:00"
+    },
+    "antigravity": {
+      "token_env": "DISCORD_ANTIGRAVITY_TOKEN",
+      "default_model": "antigravity",
+      "application_id": "<discord-id-5>",
+      "respond_to_everyone": true
+    },
+    "gemini": {
+      "token_env": "DISCORD_GEMINI_TOKEN",
+      "default_model": "gemini",
+      "allow_slash_model": false,
+      "application_id": "",
+      "quota_reset": "daily@00:00 America/Los_Angeles"
+    },
+    "claude": {
+      "token_env": "DISCORD_CLAUDE_TOKEN",
+      "default_model": "claude",
+      "application_id": "<discord-id-6>"
+    },
+    "opencode": {
+      "token_env": "DISCORD_OPENCODE_TOKEN",
+      "default_model": "opencode",
+      "application_id": "<discord-id-7>",
+      "respond_to_everyone": true,
+      "quota_reset": "daily@09:00+09:00"
+    },
+    "codex": {
+      "token_env": "DISCORD_CODEX_TOKEN",
+      "default_model": "codex",
+      "allow_slash_model": false,
+      "application_id": ""
+    },
+    "kiro": {
+      "token_env": "DISCORD_KIRO_TOKEN",
+      "default_model": "kiro",
+      "application_id": "<discord-id-8>",
+      "quota_reset": "monthly@1"
+    },
+    "grok": {
+      "token_env": "DISCORD_GROK_TOKEN",
+      "default_model": "grok",
+      "application_id": "<discord-id-9>",
+      "backend_unavailable_hold_seconds": 1800
+    },
+    "pickle": {
+      "token_env": "DISCORD_PICKLE_TOKEN",
+      "default_model": "pickle",
+      "allow_slash_model": false,
+      "application_id": "<discord-id-10>",
+      "delivery": "poll",
+      "poll_grace_seconds": 600,
+      "disabled_until": "",
+      "quota_reset": "daily@04:00+09:00",
+      "respond_to_everyone": true
+    },
+    "muse": {
+      "token_env": "DISCORD_MUSE_TOKEN",
+      "default_model": "muse",
+      "application_id": "<discord-id-11>",
+      "delivery": "poll",
+      "poll_grace_seconds": 600,
+      "contextual_participation": false,
+      "disabled_until": "",
+      "respond_to_everyone": true
+    },
+    "reason": {
+      "token_env": "DISCORD_REASON_TOKEN",
+      "default_model": "reason",
+      "application_id": "<discord-id-12>"
+    }
+  },
+  "catchup_hours": 24,
+  "contextual_participation": false,
+  "contextual_recent_messages": 10,
+  "contextual_history_chars": 300,
+  "contextual_message_chars": 500,
+  "contextual_judge_criteria": "",
+  "prompt_context_before": 7,
+  "prompt_context_after": 3,
+  "prompt_context_chars": 6000,
+  "relay_queue_max_wait_seconds": 600,
+  "relay_queue_poll_seconds": 5,
+  "relay_timeout_seconds": 1800,
+  "offline_wait_profiles": [
+    "muse",
+    "pickle"
+  ],
+  "presence_check_seconds": 60
+}

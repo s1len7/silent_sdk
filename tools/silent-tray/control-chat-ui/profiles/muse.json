@@ -1,0 +1,50 @@
+{
+  "name": "muse",
+  "display_name": "Muse Desktop",
+  "package_name": "Facebook.Muse",
+  "launch_uri": "",
+  "process_names": [],
+  "process_name_regex": "^Muse",
+  "window_title_regex": "^Muse(\\s|$|-)",
+  "webview2": true,
+  "send_mode": "uia_patterns",
+  "input": {
+    "control_types": [
+      "ControlType.Edit"
+    ],
+    "automation_id_regex": "",
+    "require_focusable_for_document": true,
+    "prefer_bottom": true
+  },
+  "send_button": {
+    "automation_id_regex": "(?i)(send|submit|trailing)",
+    "name_regex": "(?i)^(send|전송|보내기)$"
+  },
+  "chat_row": {
+    "class_names": [],
+    "control_types": [],
+    "name_regex": "^(사용자|어시스턴트) 메시지: ",
+    "strip_prefix_regex": "^(사용자|어시스턴트) 메시지:\\s*",
+    "group_rules": [
+      {
+        "class_regex": "^hatch-chat-groupable-bubble(?:\\s|$)",
+        "exclude_text_regex": "^나:$"
+      },
+      {
+        "class_regex": "^flex flex-col$",
+        "require_button_name_regex": "^(공감하기|응답 복사|답장하기)$",
+        "exclude_text_regex": "^(?:\\d+(?:\\.\\d+)?k? in / \\d+ out)$"
+      }
+    ]
+  },
+  "quota_pattern": "",
+  "send_wait_seconds": 12,
+  "rooms": {
+    "button_name_regex": "^(?<title>.+?)( 읽지 않은 채팅)? 채팅 및 사이드 채팅 열기$"
+  },
+  "voice_button": {
+    "automation_id_regex": "",
+    "name_regex": "^메시지 받아쓰기$"
+  },
+  "speak_name": "뮤즈"
+}

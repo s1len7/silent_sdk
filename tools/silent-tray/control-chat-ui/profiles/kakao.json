@@ -1,0 +1,18 @@
+{
+  "backend": "kakao_win32",
+  "display_name": "KakaoTalk for Windows",
+  "name": "kakao",
+  "process_names": [
+    "KakaoTalk"
+  ],
+  "read_only": true,
+  "rooms": [
+    {
+      "alias": "kb",
+      "title": "KB증권"
+    }
+  ],
+  "send_enabled": false,
+  "window_title_regex": "^카카오톡$",
+  "speak_name": "카카오톡"
+}

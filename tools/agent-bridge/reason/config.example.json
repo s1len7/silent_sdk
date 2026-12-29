@@ -1,6 +1,0 @@
-{
-  "relay_url": "http://localhost:14674",
-  "model": "duckchat",
-  "agent_name": "duckchat",
-  "wait_secs": 25
-}
