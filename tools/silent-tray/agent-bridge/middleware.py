@@ -33,7 +33,7 @@ silent_log.configure(module="agent-bridge")
 MAX_REQUEST_BYTES = 8_388_608  # phone photos as data URIs exceed 1MB
 MODEL_NAME_PATTERN = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
 REQUESTED_MODEL_PATTERN = re.compile(r"^[A-Za-z0-9._/-]{1,128}$")
-IGNORED_REQUEST_FIELDS = {
+PASSTHROUGH_REQUEST_FIELDS = {
     "reasoning_effort",
     "temperature",
     "max_tokens",
@@ -41,7 +41,7 @@ IGNORED_REQUEST_FIELDS = {
     "tool_choice",
     "parallel_tool_calls",
 }
-ALLOWED_REQUEST_FIELDS = {"model", "messages", "stream", "tools", "stream_options"} | IGNORED_REQUEST_FIELDS
+ALLOWED_REQUEST_FIELDS = {"model", "messages", "stream", "tools", "stream_options"} | PASSTHROUGH_REQUEST_FIELDS
 ALLOWED_MESSAGE_ROLES = {"system", "developer", "user", "assistant", "tool"}
 JUNIE_READ_ONLY_TOOLS = ("Read", "Glob", "Grep")
 JUNIE_ALLOWED_TOOLS = frozenset(JUNIE_READ_ONLY_TOOLS + ("Bash",))
@@ -2500,7 +2500,7 @@ def create_server(config, adapters, usage_logger=None, approval_store=None, run_
             options = {}
             if tools:
                 options["tools"] = tools
-            for opt_key in ("tool_choice", "parallel_tool_calls", "temperature", "max_tokens", "max_completion_tokens"):
+            for opt_key in ("tool_choice", "parallel_tool_calls", "temperature", "max_tokens", "max_completion_tokens", "reasoning_effort", "stream_options"):
                 if body.get(opt_key) is not None:
                     options[opt_key] = body[opt_key]
             return model, messages, stream, options
