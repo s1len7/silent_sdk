@@ -132,6 +132,128 @@ def check_update(target_dir=None, fetch=False, running_commit=None):
     }
 
 
+def apply_update(target_dir=None, dry_run=False):
+    """Safely fast-forward pull origin/main for target_dir if working tree is clean."""
+    directory = os.path.abspath(target_dir or HERE)
+    before = _read_git_version(directory)
+    kwargs = {
+        "capture_output": True,
+        "text": True,
+        "timeout": 20,
+        "cwd": directory,
+    }
+    if os.name == "nt":
+        kwargs["creationflags"] = 0x08000000
+    try:
+        st = subprocess.run(["git", "status", "--porcelain", "--", "."], **kwargs)
+        if st.returncode != 0:
+            return {
+                "ok": False,
+                "updated": False,
+                "restart_needed": False,
+                "before": before,
+                "after": before,
+                "message": (st.stderr or st.stdout).strip()[:200] or "git status failed",
+            }
+        if st.stdout.strip():
+            return {
+                "ok": False,
+                "updated": False,
+                "restart_needed": False,
+                "before": before,
+                "after": before,
+                "message": "로컬 변경 사항이 있어 자동 업데이트를 건너뛰었습니다.",
+            }
+        if dry_run:
+            return {
+                "ok": True,
+                "updated": False,
+                "restart_needed": False,
+                "before": before,
+                "after": before,
+                "message": "dry-run: clean working tree",
+            }
+        pull = subprocess.run(["git", "pull", "--ff-only", "origin", "main"], **kwargs)
+        if pull.returncode != 0:
+            return {
+                "ok": False,
+                "updated": False,
+                "restart_needed": False,
+                "before": before,
+                "after": before,
+                "message": (pull.stderr or pull.stdout).strip()[:200] or "git pull failed",
+            }
+        after = get_version(directory, fresh=True)
+        updated = bool(before["commit"] and after["commit"] and before["commit"] != after["commit"])
+        return {
+            "ok": True,
+            "updated": updated,
+            "restart_needed": updated,
+            "before": before,
+            "after": after,
+            "message": f"업데이트 완료 ({before['label']} → {after['label']})" if updated else f"이미 최신 버전 ({after['label']})",
+        }
+    except Exception as err:
+        return {
+            "ok": False,
+            "updated": False,
+            "restart_needed": False,
+            "before": before,
+            "after": before,
+            "message": str(err)[:200],
+        }
+
+
+def get_pair_urls(port=8777, token=None, tailscale_ip=None, lan_ip=None):
+    """Return Tailscale/LAN pairing URLs for opening the mobile web UI from a phone."""
+    import socket
+    from urllib.parse import quote
+
+    urls = []
+    seen = set()
+    suffix = f"/?t={quote(token, safe='')}" if token else "/"
+
+    ts_ip = tailscale_ip
+    if ts_ip is None:
+        exe = shutil.which("tailscale") if "shutil" in globals() else None
+        if exe is None:
+            import shutil as _sh
+            exe = _sh.which("tailscale")
+        if exe:
+            try:
+                kwargs = {"capture_output": True, "text": True, "timeout": 3}
+                if os.name == "nt":
+                    kwargs["creationflags"] = 0x08000000
+                res = subprocess.run([exe, "ip", "-4"], **kwargs)
+                if res.returncode == 0:
+                    first = (res.stdout or "").strip().splitlines()
+                    if first:
+                        ts_ip = first[0].strip()
+            except Exception:
+                ts_ip = None
+
+    if ts_ip and ts_ip not in seen:
+        seen.add(ts_ip)
+        urls.append({"kind": "tailscale", "ip": ts_ip, "url": f"http://{ts_ip}:{int(port)}{suffix}"})
+
+    l_ip = lan_ip
+    if l_ip is None:
+        sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        try:
+            sock.connect(("10.255.255.255", 1))
+            l_ip = sock.getsockname()[0]
+        except Exception:
+            l_ip = None
+        finally:
+            sock.close()
+
+    if l_ip and l_ip not in seen and not l_ip.startswith("127."):
+        seen.add(l_ip)
+        urls.append({"kind": "lan", "ip": l_ip, "url": f"http://{l_ip}:{int(port)}{suffix}"})
+
+    return urls
+
+
 def ps_quote(value):
     return "'" + str(value).replace("'", "''") + "'"
 

@@ -176,6 +176,11 @@ color:inherit}
 #login .hint{font-size:12px;opacity:.6;margin-bottom:6px}
 </style></head><body>
 <h1>백그라운드 모니터</h1>
+<div id="updBox" hidden style="display:flex;gap:8px;align-items:center;margin:6px 0 10px;flex-wrap:wrap">
+<span id="verTag" class="sub" style="flex:1"></span>
+<button id="chkUpdBtn" style="background:#3a3a3c">업데이트 확인</button>
+<button id="applyUpdBtn" style="background:#30d158">업데이트 적용</button>
+</div>
 <div id="login" hidden>
 <div class="hint">켜기/끄기는 인증 후 사용할 수 있습니다.</div>
 <input id="uid" placeholder="아이디" autocomplete="username">
@@ -192,6 +197,31 @@ color:inherit}
 const t=new URLSearchParams(location.search).get('t')||'';
 const list=document.getElementById('list'),msg=document.getElementById('msg');
 const loginBox=document.getElementById('login');
+const updBox=document.getElementById('updBox'),verTag=document.getElementById('verTag');
+async function checkUpdate(){
+  msg.textContent='업데이트 확인 중…';
+  try{
+    const r=await fetch('/api/update-check?t='+encodeURIComponent(t));
+    const d=await r.json();
+    if(!r.ok){msg.textContent=d.error||'확인 실패';return;}
+    verTag.textContent=(d.running&&d.running.label)||'';
+    msg.textContent=d.update_available
+      ?('업데이트 있음: '+(d.remote&&d.remote.label||''))
+      :('최신 버전 ('+(d.running&&d.running.label||'')+')');
+  }catch(e){msg.textContent='연결 실패';}
+}
+async function applyUpdate(){
+  msg.textContent='업데이트 적용 중…';
+  try{
+    const r=await fetch('/api/update?t='+encodeURIComponent(t),{method:'POST',
+      headers:{'Content-Type':'application/json'},body:'{}'});
+    const d=await r.json();
+    msg.textContent=d.message||d.error||(r.ok?'완료':'실패');
+  }catch(e){msg.textContent='재시작 중이거나 연결 실패';}
+  setTimeout(refresh,2500);
+}
+document.getElementById('chkUpdBtn').onclick=checkUpdate;
+document.getElementById('applyUpdBtn').onclick=applyUpdate;
 async function login(body){
   try{
     const r=await fetch('/api/login',{method:'POST',
@@ -239,6 +269,7 @@ async function refresh(){
     if(!r.ok)throw new Error(r.status);
     const d=await r.json();list.innerHTML='';
     loginBox.hidden=!!d.authenticated;
+    updBox.hidden=!d.authenticated;
     for(const s of d.services){
       const row=document.createElement('div');row.className='row';
       const dot=document.createElement('span');
@@ -399,6 +430,13 @@ def make_handler(config_path, token, auth_path):
                     return self.send_json(200, data, extra)
                 except Exception as exc:  # keep the page usable on error
                     return self.send_json(500, {"error": str(exc)})
+            if parsed.path == "/api/update-check":
+                if not self.authenticated(query):
+                    return self.send_json(401, {"error": "unauthorized"})
+                try:
+                    return self.send_json(200, core.check_update(HERE, fetch=True), extra)
+                except Exception as exc:
+                    return self.send_json(500, {"error": str(exc)})
             return self.send_json(404, {"error": "not found"})
 
         def do_POST(self):
@@ -422,6 +460,28 @@ def make_handler(config_path, token, auth_path):
                 clear = ("Set-Cookie", "%s=; Path=/; Max-Age=0; HttpOnly; "
                          "SameSite=Lax" % COOKIE_NAME)
                 return self.send_json(200, {"ok": True}, [clear])
+            if parsed.path == "/api/update":
+                self.read_json()
+                if not self.authenticated(query):
+                    return self.send_json(401, {"error": "unauthorized"})
+                res = core.apply_update(HERE)
+                if res.get("restart_needed") and os.name == "nt":
+                    try:
+                        ps = os.path.join(HERE, "tray-status.ps1")
+                        if os.path.isfile(ps):
+                            cmd = (
+                                "Start-Sleep -Seconds 1; "
+                                "Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -like '*tray-status.ps1*' } | "
+                                "ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }; "
+                                f"Start-Process conhost.exe -ArgumentList '--headless','powershell','-NoProfile','-ExecutionPolicy','Bypass','-File','{ps}'"
+                            )
+                            subprocess.Popen(
+                                ["conhost.exe", "--headless", "powershell", "-NoProfile", "-Command", cmd],
+                                creationflags=0x08000000 | 0x00000008,
+                            )
+                    except Exception as exc:
+                        res["restart_error"] = str(exc)[:200]
+                return self.send_json(200 if res.get("ok") else 409, res)
             if parsed.path not in ("/api/start", "/api/stop"):
                 return self.send_json(404, {"error": "not found"})
             body = self.read_json()
