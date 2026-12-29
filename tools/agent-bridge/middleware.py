@@ -610,6 +610,12 @@ def _actual_model(alias, route):
         "kilo": lambda: _regex_model(
             home / ".config" / "kilo" / "kilo.jsonc", r'^\s{0,2}"model"\s*:\s*"([^"]+)"'
         ),
+        "duckchat": lambda: _json_model(
+            Path(os.environ.get("APPDATA") or home / "AppData" / "Roaming")
+            / "duckduckgo-chat-cli"
+            / "config.json",
+            ["default_model"],
+        ),
         "hermes": lambda: _regex_model(
             local_app_data / "hermes" / "config.yaml",
             r'^model:\s*\n(?:[ \t]+[^\n]*\n)*?[ \t]+default:\s*"?([^"\n]+)',
@@ -726,12 +732,18 @@ def format_model_id(config, alias, route):
 
 
 def resolve_model_alias(config, requested_id):
-    """Resolve either a short alias or a formatted model_id_prefix ID to its config alias."""
+    """Resolve either a short alias or a formatted model_id_prefix ID to its config alias.
+
+    Parsing only, no tag derivation: chat requests must not spawn auth checks.
+    """
     if requested_id in config.models:
         return requested_id
-    for alias, route in config.models.items():
-        if format_model_id(config, alias, route) == requested_id:
-            return alias
+    prefix = f"{config.model_id_prefix}/" if config.model_id_prefix else ""
+    if prefix and requested_id.startswith(prefix):
+        rest = requested_id[len(prefix):]
+        for alias in sorted(config.models, key=len, reverse=True):
+            if rest == alias or rest.startswith(f"{alias}-"):
+                return alias
     return None
 
 
