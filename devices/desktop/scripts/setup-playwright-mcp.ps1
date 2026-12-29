@@ -1,4 +1,4 @@
-# Register the Playwright MCP server (playwright) with the AI agents on this PC.
+﻿# Register the Playwright MCP server (playwright) with the AI agents on this PC.
 # Browser automation through accessibility snapshots. Playwright downloads its own browser
 # on first use, so Google Chrome does not need to be installed.
 # OpenCode, Claude Code, Codex, Gemini CLI and OpenClaw use their own mcp add commands; Kilo only
@@ -168,6 +168,9 @@ if (-not (Test-Path $openClawHome) -and -not (Get-AgentExePath 'openclaw')) {
         } catch { $failures += "OpenClaw: $($_.Exception.Message)" }
     }
 }
+
+# Table agents (Hermes, Antigravity, Junie, Copilot, Kiro, Cline, Cursor)
+$failures += Register-McpExtraAgent
 
 if ($failures) {
     throw ($failures -join '; ')

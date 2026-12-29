@@ -112,3 +112,112 @@ function Add-DevinMcpEntry {
     New-Item -ItemType Directory -Force (Split-Path $ConfigPath) | Out-Null
     [IO.File]::WriteAllText($ConfigPath, ($config | ConvertTo-Json -Depth 20), (New-Object Text.UTF8Encoding($false)))
 }
+
+# Canonical MCP registration target table: every agent in lib-agent-detect.ps1
+# appears here exactly once, either as a target below or in the exclusion list.
+# .githooks/check-mcp-targets.sh fails when a detected agent is in neither, so a
+# new agent cannot silently miss MCP registration. Modules register the first
+# group in their own blocks (historical per-agent quirks); Register-McpExtraAgent
+# covers the rest from this table.
+# Targets: claude, opencode, codex, gemini, kilo, devin, openclaw (module blocks)
+#          hermes, agy, junie, copilot, kiro-cli, cline, cursor (this table)
+# Excluded: freebuff (project-level mcp.json only, no user-scope MCP config)
+
+# Write { command, args, env } into an mcpServers JSON file, keeping other servers
+function Add-McpServersEntry {
+    param([string]$ConfigPath, [string]$Style)
+    $config = $null
+    if (Test-Path $ConfigPath) {
+        $text = [IO.File]::ReadAllText($ConfigPath)
+        if ($text.Trim()) {
+            try { $config = $text | ConvertFrom-Json }
+            catch { throw "Invalid JSON in $ConfigPath, fix or remove it: $($_.Exception.Message)" }
+        }
+    }
+    if (-not $config) { $config = [pscustomobject]@{} }
+    $servers = if ($config.mcpServers) { $config.mcpServers } else { [pscustomobject]@{} }
+    $entry = [pscustomobject]@{ command = $mcpCommand[0]; args = @($mcpCommand[1..($mcpCommand.Count - 1)]) }
+    if ($Style -eq 'copilot') {
+        $entry | Add-Member -NotePropertyName type -NotePropertyValue 'local'
+        $entry | Add-Member -NotePropertyName tools -NotePropertyValue @('*')
+    }
+    if ($Style -eq 'cline') {
+        $entry | Add-Member -NotePropertyName disabled -NotePropertyValue $false
+    }
+    if ($mcpEnv) { $entry | Add-Member -NotePropertyName env -NotePropertyValue ([pscustomobject]$mcpEnv) }
+    $servers | Add-Member -NotePropertyName $serverName -NotePropertyValue $entry -Force
+    $config | Add-Member -NotePropertyName mcpServers -NotePropertyValue $servers -Force
+    New-Item -ItemType Directory -Force (Split-Path $ConfigPath) | Out-Null
+    [IO.File]::WriteAllText($ConfigPath, ($config | ConvertTo-Json -Depth 20), (New-Object Text.UTF8Encoding($false)))
+}
+
+# Register with the table agents; returns an array of failure strings
+function Register-McpExtraAgent {
+    $failures = @()
+    $envPairs = @()
+    if ($mcpEnv) { $envPairs = @($mcpEnv.GetEnumerator() | ForEach-Object { "$($_.Key)=$($_.Value)" }) }
+
+    # Hermes probes the server on add and asks 'Save config anyway?' when the
+    # probe is slow; answer yes so headless setup does not cancel the save
+    $hermesHome = Join-Path $env:LOCALAPPDATA 'hermes'
+    if (-not (Test-Path $hermesHome) -and -not (Get-AgentExePath 'hermes')) {
+        Write-LogConsole $script:McpModule 'Hermes is not installed, registration skipped'
+    } elseif (-not (Get-AgentExePath 'hermes')) {
+        $failures += 'Hermes: hermes command not found'
+    } elseif (Test-McpListed (Get-AgentExePath 'hermes') $null) {
+        Write-LogConsole $script:McpModule "Hermes: $serverName MCP is already registered"
+    } else {
+        $hermesArgs = @('mcp', 'add', $serverName) + $(if ($envPairs) { @('--env') + $envPairs } else { @() }) + @('--') + $mcpCommand
+        'y' | & (Get-AgentExePath 'hermes') @hermesArgs 2>&1 | ForEach-Object { Write-Host $_ }
+        # A failed probe saves the server disabled; enable it like the others
+        & (Get-AgentExePath 'hermes') mcp enable $serverName 2>&1 | ForEach-Object { Write-Host $_ }
+        if (Test-McpListed (Get-AgentExePath 'hermes') $null) {
+            $script:didWork = $true
+            Write-LogConsole $script:McpModule "Hermes: registered the $serverName MCP server"
+        } else {
+            $failures += "Hermes: $serverName was not listed after adding it"
+        }
+    }
+
+    # CLI-registered agents: label, detect name, home folder, add arguments
+    $cliTargets = @(
+        @{ Label = 'Antigravity'; Name = 'agy'; Home = "$HOME\.gemini\antigravity-cli"
+           Args = @('mcp', 'add') + @($envPairs | ForEach-Object { '--env'; $_ }) + @($serverName) + $mcpCommand }
+    )
+    foreach ($target in $cliTargets) {
+        if (-not (Test-Path $target.Home) -and -not (Get-AgentExePath $target.Name)) {
+            Write-LogConsole $script:McpModule "$($target.Label) is not installed, registration skipped"
+            continue
+        }
+        $exe = Get-AgentExePath $target.Name
+        if (-not $exe) { $failures += "$($target.Label): $($target.Name) command not found"; continue }
+        try { Register-Mcp -Label $target.Label -File $exe -Arguments $target.Args }
+        catch { $failures += "$($target.Label): $($_.Exception.Message)" }
+    }
+
+    # Config-file agents: label, detect name, home folder, config path, entry style
+    $fileTargets = @(
+        @{ Label = 'Junie'; Name = 'junie'; Home = "$HOME\.junie"; Config = "$HOME\.junie\mcp\mcp.json"; Style = 'plain' },
+        @{ Label = 'Copilot CLI'; Name = 'copilot'; Home = "$HOME\.copilot"; Config = "$HOME\.copilot\mcp-config.json"; Style = 'copilot' },
+        @{ Label = 'Kiro CLI'; Name = 'kiro-cli'; Home = "$HOME\.kiro"; Config = "$HOME\.kiro\settings\mcp.json"; Style = 'plain' },
+        @{ Label = 'Cline'; Name = 'cline'; Home = "$HOME\.cline"; Config = "$HOME\.cline\data\settings\cline_mcp_settings.json"; Style = 'cline' },
+        @{ Label = 'Cursor'; Name = 'cursor'; Home = "$HOME\.cursor"; Config = "$HOME\.cursor\mcp.json"; Style = 'plain' }
+    )
+    foreach ($target in $fileTargets) {
+        if (-not (Test-Path $target.Home) -and -not (Get-AgentExePath $target.Name)) {
+            Write-LogConsole $script:McpModule "$($target.Label) is not installed, registration skipped"
+            continue
+        }
+        if (Test-McpListed $null $target.Config) {
+            Write-LogConsole $script:McpModule "$($target.Label): $serverName MCP is already registered"
+            continue
+        }
+        try {
+            Add-McpServersEntry $target.Config $target.Style
+            if (-not (Test-McpListed $null $target.Config)) { throw "$serverName was not listed after adding it" }
+            $script:didWork = $true
+            Write-LogConsole $script:McpModule "$($target.Label): registered the $serverName MCP server"
+        } catch { $failures += "$($target.Label): $($_.Exception.Message)" }
+    }
+    return $failures
+}

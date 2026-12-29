@@ -1,4 +1,4 @@
-# Register the Chrome DevTools MCP server (chrome-devtools) with the AI agents on this PC.
+﻿# Register the Chrome DevTools MCP server (chrome-devtools) with the AI agents on this PC.
 # Claude Code gets the official plugin (the MCP server plus its debugging and performance
 # skills); OpenCode, Codex, Gemini CLI and OpenClaw use their own mcp add commands; Kilo only
 # has an interactive mcp add, so its config file gets the entry directly. Devin CLI gets the
@@ -269,6 +269,9 @@ if (-not (Test-Path $openClawHome) -and -not (Get-AgentExePath 'openclaw')) {
         } catch { $failures += "OpenClaw: $($_.Exception.Message)" }
     }
 }
+
+# Table agents (Hermes, Antigravity, Junie, Copilot, Kiro, Cline, Cursor)
+$failures += Register-McpExtraAgent
 
 if ($failures) {
     throw ($failures -join '; ')

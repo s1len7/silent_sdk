@@ -128,6 +128,7 @@ if [ $# -eq 0 ]; then
     fi
     if printf '%s\n' "$staged_all" | grep -qE '^docs/architecture/'; then
         sh .githooks/check-org-drift.sh || fail=1
+    sh .githooks/check-mcp-targets.sh || fail=1
     fi
     # *.example.* 파일에 실제 도메인·URL·경로·숫자 ID가 들어가는 것을 막는다.
     if printf '%s\n' "$staged_all" | grep -qiE 'example'; then
@@ -175,6 +176,8 @@ if [ $# -eq 0 ]; then
     fi
     # 참조가 가리키는 파일·폴더가 실제로 있는지 검사한다.
     sh .githooks/check-references.sh || fail=1
+    # 이름 변경 시 옛 이름 잔여(단계·작업·폴더·문서 참조)를 막는다.
+    sh .githooks/check-rename-residue.sh || fail=1
     # 비밀값처럼 보이는 리터럴과 깨진 마크다운 링크를 막는다.
     sh .githooks/check-secrets.sh || fail=1
     sh .githooks/check-private-files.sh || fail=1
@@ -224,6 +227,7 @@ elif [ "$1" = "--all" ]; then
     sh .githooks/check-skill-metadata.sh || fail=1
     sh .githooks/check-llms-txt.sh || fail=1
     sh .githooks/check-org-drift.sh || fail=1
+    sh .githooks/check-mcp-targets.sh || fail=1
     # 스테이징 전용이던 검사도 전체 파일 기준으로 돌려 --no-verify 우회를 잡는다.
     # shellcheck disable=SC2046
     sh .githooks/check-example-secrets.sh $(git ls-files -- '*.example.*' '*example*.json') || fail=1

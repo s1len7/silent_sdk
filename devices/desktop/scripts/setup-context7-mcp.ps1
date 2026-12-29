@@ -1,4 +1,4 @@
-# Register the Context7 MCP server (context7) with the AI agents on this PC.
+﻿# Register the Context7 MCP server (context7) with the AI agents on this PC.
 # Fetches current library documentation so agents do not rely on outdated APIs.
 # OpenCode, Claude Code, Codex, Gemini CLI and OpenClaw use their own mcp add commands; Kilo only
 # has an interactive mcp add, so its config file gets the entry directly. Devin CLI gets the
@@ -167,6 +167,9 @@ if (-not (Test-Path $openClawHome) -and -not (Get-AgentExePath 'openclaw')) {
         } catch { $failures += "OpenClaw: $($_.Exception.Message)" }
     }
 }
+
+# Table agents (Hermes, Antigravity, Junie, Copilot, Kiro, Cline, Cursor)
+$failures += Register-McpExtraAgent
 
 if ($failures) {
     throw ($failures -join '; ')

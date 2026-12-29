@@ -1,4 +1,4 @@
-# Register the Windows-MCP server (windows-mcp) with the AI agents on this PC.
+﻿# Register the Windows-MCP server (windows-mcp) with the AI agents on this PC.
 # Desktop automation through the UI Automation tree: snapshot windows and elements,
 # click and type by element instead of screenshot coordinates.
 # Claude Code, Codex, Gemini CLI and OpenClaw use their own mcp add commands; OpenCode and Kilo
@@ -167,6 +167,9 @@ if (-not (Test-Path $openClawHome) -and -not (Get-AgentExePath 'openclaw')) {
         } catch { $failures += "OpenClaw: $($_.Exception.Message)" }
     }
 }
+
+# Table agents (Hermes, Antigravity, Junie, Copilot, Kiro, Cline, Cursor)
+$failures += Register-McpExtraAgent
 
 if ($failures) {
     throw ($failures -join '; ')
