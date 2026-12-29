@@ -272,7 +272,7 @@ function Get-TrayConfig {
 
 # Module supervisor: silent-tray launches every submodule that has a
 # "launch" entry in tray-config.json and relaunches it when it dies.
-# Only the Silent Tray scheduled task remains; modules no longer have
+# Only the silent-tray scheduled task remains; modules no longer have
 # their own tasks (a dead child used to go unnoticed). A module the user
 # stopped from the monitor page leaves a stopped-<name> flag file and is
 # not relaunched until started again.

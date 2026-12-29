@@ -18,6 +18,6 @@ try {
 } catch {
     $msg = "[reason@agent-bridge] start failed: $($_.Exception.Message)"
     "$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss') $msg" | Out-File -FilePath (Join-Path $here 'bridge-error.log') -Append -Encoding utf8  # silent-log-exception: bridge stdout/stderr redirect, not a logfmt record
-    try { . (Join-Path ([Environment]::GetFolderPath('UserProfile')) 'silent_sdk\tools\silent-log\show-silent-error.ps1'); Show-SilentError -Title 'reason@agent-bridge' -Message $msg -Source 'tools/silent-tray/agent-bridge/reason/run.ps1' -RestartCommand '& "C:\Users\silent\silent_sdk\tools\silent-tray\agent-bridge\reason\run.ps1"' } catch { Write-Host $msg }
+    try { . (Join-Path ([Environment]::GetFolderPath('UserProfile')) 'silent_sdk\tools\silent-log\show-silent-error.ps1'); Show-SilentError -Title 'reason@agent-bridge' -Message $msg -Source 'tools/silent-tray/agent-bridge/reason/run.ps1' -RestartCommand ('& "' + (Join-Path $here 'run.ps1') + '"') } catch { Write-Host $msg }
     exit 1
 }
