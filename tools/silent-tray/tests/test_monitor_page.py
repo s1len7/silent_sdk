@@ -27,6 +27,15 @@ class MonitorPageTest(unittest.TestCase):
             # Odd count of unescaped single quotes = broken string literal.
             self.assertEqual(line.count("'") % 2, 0, line)
 
+    def test_tailscale_header_trust_boundary(self):
+        fn = monitor_server.tailscale_user_ok
+        allowed = {"alice@example.com"}
+        self.assertTrue(fn("127.0.0.1", "Alice@Example.com", allowed))
+        self.assertTrue(fn("::1", "alice@example.com", allowed))
+        self.assertFalse(fn("192.0.2.10", "alice@example.com", allowed))
+        self.assertFalse(fn("127.0.0.1", "bob@example.com", allowed))
+        self.assertFalse(fn("127.0.0.1", "alice@example.com", set()))
+
 
 if __name__ == "__main__":
     unittest.main()

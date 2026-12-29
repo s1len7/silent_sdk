@@ -415,6 +415,29 @@ refresh();setInterval(()=>{if(!document.hidden)refresh();},5000);
 </script></body></html>"""
 
 
+def load_tailscale_allowed_users(config_path):
+    """Return lowercased allowed Tailscale login emails (fail-closed if empty)."""
+    raw_env = os.environ.get("TAILSCALE_ALLOWED_USERS", "").strip()
+    if raw_env:
+        return {u.strip().lower() for u in raw_env.split(",") if u.strip()}
+    try:
+        cfg = json.loads(Path(config_path).read_text(encoding="utf-8"))
+        users = ((cfg.get("monitor") or {}).get("tailscaleAllowedUsers")) or []
+        return {str(u).strip().lower() for u in users if str(u).strip()}
+    except (OSError, json.JSONDecodeError, AttributeError):
+        return set()
+
+
+def tailscale_user_ok(client_ip, header_value, allowed_users):
+    """Only trust Tailscale-User-Login from loopback (tailscale serve proxy)."""
+    if client_ip not in ("127.0.0.1", "::1"):
+        return False
+    user = (header_value or "").strip().lower()
+    if not user or not allowed_users:
+        return False
+    return user in allowed_users
+
+
 def make_handler(config_path, token, auth_path):
     class Handler(BaseHTTPRequestHandler):
         protocol_version = "HTTP/1.1"
@@ -448,6 +471,10 @@ def make_handler(config_path, token, auth_path):
 
         def authenticated(self, query):
             if self.token_ok(query):
+                return True
+            allowed_ts = load_tailscale_allowed_users(config_path)
+            client_ip = (self.client_address[0] if self.client_address else "")
+            if tailscale_user_ok(client_ip, self.headers.get("Tailscale-User-Login"), allowed_ts):
                 return True
             for part in (self.headers.get("Cookie") or "").split(";"):
                 name, _, value = part.strip().partition("=")
