@@ -22,7 +22,9 @@
 
 같은 와이파이에 있는 아이폰에서 지켜보는 프로그램 목록과 장비별 SSH 상태를 볼 수 있습니다. SSH 상태는 Muse VM이 1분마다 각 장비에 접속해 확인한 결과이며, 갱신이 3분 넘게 멈추면 끊긴 것으로 표시합니다. 주소는 `http://silent-desktop.local:8777/`입니다. 이 컴퓨터에서 바로 보려면 아이콘을 오른쪽 클릭해 `Monitor page (this PC)`를 누릅니다.
 
-목록과 상태는 인증 없이 보입니다. 켜기/끄기 버튼은 인증한 뒤에만 활성화됩니다. 인증 방법은 세 가지입니다.
+목록과 상태는 인증 없이 보입니다. 켜기/끄기 버튼과 원격 **업데이트 확인 / 업데이트 적용** 버튼은 인증한 뒤에만 활성화됩니다. 인증 방법은 세 가지입니다.
+- 폰 페어링 주소 출력: `python "$HOME\silent_sdk\tools\silent-tray\cli.py" pair` (`[tailscale]`/`[lan]` 주소 자동 출력).
+- 원격 업데이트 API: `GET /api/update-check` (버전 비교) · `POST /api/update` (`git pull --ff-only` 후 `conhost.exe --headless`로 트레이·모니터 재시작).
 
 - 토큰 주소: 아이콘을 오른쪽 클릭해 `Copy iPhone monitor URL`을 누르면 열쇠(토큰)가 들어 있는 주소가 복사됩니다. 그 주소로 한 번 열면 그 기기는 기억됩니다. 토큰 주소는 다른 사람에게 보내지 마세요.
 - 아이디/비밀번호: 페이지 위 로그인 칸에 입력합니다. 계정은 아래 명령으로 처음 만듭니다. 비밀번호는 해시로만 저장되고 기본 계정은 없습니다.
@@ -64,10 +66,10 @@ Get-ScheduledTask -TaskName 'Silent Tray' | Select-Object TaskName, State
 
 ## 파일
 
-- `core.py`: 서비스·프로세스·SSH 상태 조회 및 제어 공용 코어입니다 (표준 라이브러리 전용, CLI/웹 애드온 공용).
-- `cli.py`: `core.py` 위의 경량 CLI 진입점입니다 (`python cli.py status|ssh|start|stop [--json]`).
-- `tui.py`: `core.py` 위의 무의존성 경량 TUI MVP입니다 (`python tui.py [--once]`).
-- `tray-status.ps1`: 아이콘 프로그램 본체입니다.
+- `core.py`: 서비스·프로세스·SSH 상태 조회, 제어, 버전 계산(git CalVer)·자체 업데이트(`check_update`, `apply_update`), 페어링 주소(`get_pair_urls`) 공용 코어입니다 (표준 라이브러리 전용, CLI/웹 애드온 공용).
+- `cli.py`: `core.py` 위의 경량 CLI 진입점입니다 (`python cli.py status|ssh|start|stop|version|check-update|pair [--json]`).
+- `tui.py`: `core.py` 위의 무의존성 경량 TUI입니다 (`python tui.py [--once]`). 두벌식 한글 단축키(`[한]/[EN]` 배지), 공용 터미널 크기 클램핑, 통합 `m` 모드(코드 레인 + 중앙 뉴럴 오브, `a` 오브/실루엣 전환, `ascii-image-converter` 선택 연동)를 지원합니다.
+- `tray-status.ps1`: 아이콘 프로그램 본체입니다. Windows Job Object(`KILL_ON_JOB_CLOSE`)로 강제 종료 시 고아 프로세스를 방지하며, 더블클릭 시 TUI를 열고 업데이트 확인 시 로딩 툴팁/풍선 알림과 기존 TUI 자동 종료를 처리합니다.
 - `repo-size.py`: 저장소 폴더별 용량을 깊이 조절해 보여 주는 서브기능입니다.
 - 유튜브 탭 싱글톤 자동재생·일시정지와 광고 스킵 감시는 공용 모듈 `tools/youtube/`를 씁니다 (PhoneBox와 공용).
 - `monitor-server.py`: 아이폰 모니터 페이지 서버입니다. 아이콘 프로그램이 함께 띄웁니다.

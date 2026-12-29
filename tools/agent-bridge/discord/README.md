@@ -8,7 +8,7 @@ Discord의 에이전트 봇들을 기존 [`OpenAgentRelay`](../README.md)로 연
 - 외부 패키지 없이 Python 3 표준 라이브러리만으로 Gateway 웹소켓과 REST를 구현한다.
 - 기본 응답 방식은 멘션·답글·DM만이다. 이 경우 `MESSAGE_CONTENT` 특권 인텐트 없이도 본문이 온다. 봇 초대 때 생긴 통합 역할(앱 이름) 멘션도 봇을 부른 것으로 본다.
 - `contextual_participation`(기본 꺼짐)을 켜면 멘션 없는 채널 글도 최근 대화 맥락을 보고 참여할 말인지 판단해 참여한다. 켜려면 Developer Portal에서 `MESSAGE_CONTENT` 인텐트를 켜야 한다. 판단 결과는 로그에 남는다. 최근 대화 개수(`contextual_recent_messages`, 숫자 또는 `"all"`이면 채널 전체 기록을 읽고 판단하므로 기록이 길수록 판단 비용이 커진다), 글자 수 제한(`contextual_history_chars`, `contextual_message_chars`), 판단 기준 문장(`contextual_judge_criteria`, 비우면 기본 기준)은 모두 설정값이다. 프로필에 `contextual_participation`을 적으면 그 프로필만 전역 설정을 덮는다. `muse`처럼 외부에서 직접 읽고 답하는 poll 프로필은 꺼 두어, 멘션 없는 글이 넘어가 offline 안내가 뜨는 일을 막는다.
-- 프롬프트 문맥 주입: 기준 글(답장 대상 글, 없으면 멘션 글) 앞 `prompt_context_before`(기본 7)개와 뒤 `prompt_context_after`(기본 3)개를 `[context]` 블록으로 프롬프트에 넣는다. 글당 길이는 `prompt_context_chars`(기본 2000, Discord 메시지 최대 길이). 잘리면 `…[truncated]` 표시가 붙는다. 둘 다 0이면 끈다.
+- 프롬프트 문맥 주입: 기준 글(답장 대상 글, 없으면 멘션 글) 앞 `prompt_context_before`(기본 7)개와 뒤 `prompt_context_after`(기본 3)개를 `[context]` 블록으로 프롬프트에 넣는다. 글당 길이와 답장 대상 원문(`referenced_message`) 상한은 모두 `prompt_context_chars`(기본 6000)로 통일되며, 잘리면 `…[truncated]` 표시가 붙는다. 둘 다 0이면 끈다.
 - 채널별 마지막 확인 메시지 ID를 `state-<프로필>.json`에 저장한다. 봇이 오프라인이었던 동안 온 대화는 온라인이 됐을 때 그 지점부터 읽어, 답하지 않은 멘션에 답한다. 상태 파일이 없으면 최근 `catchup_hours`(기본 24시간) 기록에서 답하지 않은 멘션을 찾는다.
 - 허용 목록(`allowed_user_ids`, `allowed_guild_ids`, `allowed_bot_ids`)이 비어 있으면 아무에게도 응답하지 않는다. 거부한 발신자 ID는 로그에 남으므로 그 값을 설정에 넣으면 된다.
 - 봇끼리는 명시 멘션이 있고 `allowed_bot_ids`에 있을 때만 응답해 에코 루프를 막는다. 사람 메시지가 끼지 않은 봇 연쇄는 채널당 `bot_chain_limit`(기본 3회)에서 끊는다. 한도에 도달하면 최초 1회만 상대 봇을 다시 부르지 않는 차단 안내를 보내고, 이후에는 사람 메시지가 들어올 때까지 안내 없이 무응답으로 대기한다. 사람 메시지가 들어오면 연쇄 카운터와 안내 기록을 함께 초기화한다.

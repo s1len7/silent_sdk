@@ -115,7 +115,7 @@ Python 3.12.10에서 확인했습니다. 외부 패키지는 필요하지 않습
 python middleware.py
 ```
 
-첫 실행 시 `config.example.json`을 바탕으로 이 폴더(`tools/agent-bridge/`)에 `config.json`을 만들고, 토큰이 없으면 무작위 Bearer 토큰을 생성해 저장합니다. 토큰 값은 콘솔이나 로그에 출력하지 않습니다. `config.json`과 `usage.log`는 `.gitignore`에 포함됩니다. Hermes 연결 시 같은 토큰을 `%LOCALAPPDATA%\hermes\.env`의 `AGENT_BRIDGE_API_KEY`에도 저장하고, `config.yaml`에는 `key_env` 참조만 둡니다. 이 동기화는 desktop 셋업 단계 `setup-hermes-agent-bridge.ps1`이 합니다.
+첫 실행 시 `config.example.json`을 바탕으로 이 폴더(`tools/agent-bridge/`)에 `config.json`을 만들고, 토큰이 없으면 무작위 Bearer 토큰을 생성해 저장합니다. 비밀값(`token`, `bridge_api_keys`)은 일반 설정(`config.json`)에서 분리해 `AGENT_BRIDGE_TOKEN` 환경변수 또는 `secrets.local.json`(`secrets.local.example.json` 복사, `.gitignore` 대상)으로도 넣을 수 있습니다. 토큰 우선순위는 `AGENT_BRIDGE_TOKEN` → `secrets.local.json` → `config.json` → 자동 생성이며, `bridge_api_key`는 라우트 설정값이 없을 때 `secrets.local.json`의 `bridge_api_keys.<별칭>`으로 폴백합니다. 토큰 값은 콘솔이나 로그에 출력하지 않습니다. `config.json`, `secrets.local.json`, `usage.log`는 `.gitignore`에 포함됩니다. Hermes 연결 시 같은 토큰을 `%LOCALAPPDATA%\hermes\.env`의 `AGENT_BRIDGE_API_KEY`에도 저장하고, `config.yaml`에는 `key_env` 참조만 둡니다. 이 동기화는 desktop 셋업 단계 `setup-hermes-agent-bridge.ps1`이 합니다.
 
 서버는 `127.0.0.1`에만 바인딩하며 다른 호스트 주소 설정은 거부합니다. 기본 포트 `0`은 운영체제가 사용 가능한 포트를 고르게 하고, 선택한 포트는 `config.json`에 저장됩니다. 네트워크 인터페이스에 직접 노출하지 않으며 방화벽도 변경하지 않습니다.
 
@@ -133,7 +133,7 @@ Get-ScheduledTask -TaskName 'Open Agent Relay' | Select-Object TaskName, State
 
 `config.example.json`은 `junie` 별칭을 `junie` 어댑터와 `../..` 작업 디렉터리에 연결합니다. `kilo` 별칭은 `kilo` 어댑터와 같은 작업 디렉터리에 연결하며, `allowed_tools` 없이도 허용됩니다. 모델은 `enabled: false`가 기본값입니다. desktop 셋업의 `hermes-agent-bridge` 단계가 Hermes용 `junie`·`kilo`·`freebuff`를 켜고, 그 밖의 모델은 실제 요청 전에 `config.json`에서 직접 `true`로 바꿔야 합니다. 작업 디렉터리는 로컬 설정에서만 결정하며 요청 본문으로 바꿀 수 없습니다. Junie 도구 허용 목록은 `Read`, `Glob`, `Grep`으로 제한됩니다. Kilo 모델 이름은 라우트의 `model` 키로 바꿀 수 있고 기본값은 `kilo-free/kilo-auto/free`입니다. `max_concurrent`는 동시에 처리할 요청 수이며, 한도를 넘으면 `429`를 반환합니다. `request_timeout_seconds`는 실행 제한 시간이며 초과 시 Junie/Kilo 프로세스 트리를 종료합니다.
 
-`GET /v1/models`와 `POST /v1/chat/completions`는 모두 `Authorization: Bearer <token>` 인증을 요구합니다. 모델 목록에는 활성화된 별칭만 표시됩니다. Junie는 비스트림 요청도 내부적으로 `json-stream` 이벤트를 모아 완성 응답으로 전달합니다. `json` 출력은 `sessionId`를 보장하지 않아, `session` 이벤트로 세션을 캡처해야 다음 턴 재사용이 됩니다. 관찰된 `json-stream`은 `session`, `step`, `result` 이벤트를 반환하고 토큰 delta는 제공하지 않아 스트림에서도 최종 결과를 한 SSE 청크로 전달합니다. CLI가 응답을 준비하는 동안 스트림에는 10초마다 빈 콘텐츠 delta를 보내 연결을 유지합니다.
+`GET /v1/models`와 `POST /v1/chat/completions`는 모두 `Authorization: Bearer <token>` 인증을 요구합니다. 모델 목록에는 활성화된 별칭만 표시됩니다. `model_id_prefix`(예: `"agent-bridge.local"`)를 설정하면 `{prefix}/{alias}-{model_label 또는 model}` 형식의 동적 모델 ID를 노출하며 기존 짧은 별칭 호출도 함께 호환됩니다. `openai_http` 어댑터는 `tools`·`tool_calls`·멀티모달 `image_url`을 그대로 패스스루합니다. Junie는 비스트림 요청도 내부적으로 `json-stream` 이벤트를 모아 완성 응답으로 전달합니다. `json` 출력은 `sessionId`를 보장하지 않아, `session` 이벤트로 세션을 캡처해야 다음 턴 재사용이 됩니다. 관찰된 `json-stream`은 `session`, `step`, `result` 이벤트를 반환하고 토큰 delta는 제공하지 않아 스트림에서도 최종 결과를 한 SSE 청크로 전달합니다. CLI가 응답을 준비하는 동안 스트림에는 10초마다 빈 콘텐츠 delta를 보내 연결을 유지합니다.
 
 Hermes가 보내는 `tools`, `stream_options`, `reasoning_effort`, `temperature`, `max_tokens`, `max_completion_tokens`, `tool_choice`, `parallel_tool_calls` 메타데이터는 형식을 검증하고 Junie에는 전달하지 않습니다. 알 수 없는 요청 필드는 계속 거부합니다. Hermes 도구 호출은 실행하지 않으며, Junie CLI의 별도 `Read`, `Glob`, `Grep` allowlist만 사용합니다. 실제 토큰 사용량은 Junie가 제공하지 않으므로 추정하거나 기록하지 않습니다.
 
