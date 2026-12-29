@@ -5,6 +5,7 @@
   "max_concurrent": 5,
   "request_timeout_seconds": 300,
   "usage_log": "usage.log",
+  "model_id_prefix": "",
   "models": {
     "junie": {
       "adapter": "junie",
