@@ -258,7 +258,7 @@ tmp/*
 # Personal DDNS domain list (contains personal identifiers)
 config/ddns.json
 
-tools/pickle-remote-bridge/audit.jsonl
+tools/silent-tray/pickle-remote-bridge/audit.jsonl
 
 # Agent runtime memory (local only, junctioned from .claude/agent-memory)
 .agents/agent-memory/*
@@ -286,3 +286,4 @@ wrangler.toml
 # reverse-api-engineer runtime data (recordings/.env hold real cookies/tokens; never commit)
 .reverse-api/
 *.har
+chrome-cdp-profile/

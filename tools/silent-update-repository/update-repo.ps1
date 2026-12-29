@@ -1,4 +1,5 @@
-﻿# Safe repository updater for silent_sdk (ASCII-only, UTF-8 BOM + CRLF).
+﻿# silent-log-exception: interactive console updater, output is the UI
+# Safe repository updater for silent_sdk (ASCII-only, UTF-8 BOM + CRLF).
 # Performs git fetch + --ff-only pull; offers interactive options if merge is needed.
 param(
     [string]$Remote = 'origin',

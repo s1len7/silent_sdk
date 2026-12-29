@@ -32,6 +32,11 @@ if ($PSCmdlet.ParameterSetName -eq 'Script') {
     }
 } else {
     $cd = if ($WorkingDirectory) { "cd /d `"$WorkingDirectory`" && " } else { '' }
+    if ($CommandLine -notmatch '>') {
+        $logDir = Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) 'tmp'
+        New-Item -ItemType Directory -Force $logDir | Out-Null
+        $CommandLine = "$CommandLine >> `"$logDir\headless-agent-$TaskName.log`" 2>&1"
+    }
     $argument = "--headless cmd.exe /c $cd$CommandLine"
     if ($oneShot) { $argument += " & schtasks /delete /tn `"$TaskName`" /f >nul 2>&1" }
 }

@@ -20,7 +20,7 @@ flowchart LR
 | [happy](happy/README.md) | Happy CLI 데몬을 백그라운드로 실행 |
 | [headless-agent](headless-agent/README.md) | Junie, Cline 등을 콘솔 창 없이 예약 작업으로 등록 |
 | [agent-sessions](agent-sessions/README.md) | 에이전트별 세션 위치를 찾아 목록·내용을 읽는 도구 (hermes 먼저) |
-| [agent-bridge](agent-bridge/README.md) | 여러 CLI 에이전트를 OpenAI 호환 HTTP로 묶는 중계기. Hermes provider `custom:agent-bridge`로 Junie·Kilo·Freebuff를 Hermes 모델로 연결. 채팅방 층: slack·discord·agentpeerchat·reason·[telegram](agent-bridge/telegram/README.md)(Oracle 폴링) |
+| [agent-bridge](silent-tray/agent-bridge/README.md) | 여러 CLI 에이전트를 OpenAI 호환 HTTP로 묶는 중계기. Hermes provider `custom:agent-bridge`로 Junie·Kilo·Freebuff를 Hermes 모델로 연결. 채팅방 층: slack·discord·agentpeerchat·reason·[telegram](silent-tray/agent-bridge/telegram/README.md)(Oracle 폴링) |
 | [reverse-api-engineer](reverse-api-engineer/README.md) | API 없는 웹사이트를 탐색해 API 클라이언트 코드를 생성. 설정·래퍼만 저장소에 두고 데이터는 저장소 밖 `~/.reverse-api` 사용 |
 
 ## 2. Slack 브리지
@@ -31,9 +31,9 @@ flowchart LR
 
 | 도구 | 설명 |
 | --- | --- |
-| [pickle-remote-bridge](pickle-remote-bridge/README.md) | 허용된 액션만 HTTPS로 원격 실행하는 경량 브리지 서버 |
+| [pickle-remote-bridge](silent-tray/pickle-remote-bridge/README.md) | 허용된 액션만 HTTPS로 원격 실행하는 경량 브리지 서버. MCP 세션 도구로 Pickle 및 agent-bridge 에이전트들과 half-duplex 대화도 제공 |
 | [cron-watch](cron-watch/README.md) | Ubuntu 상시 장비용 `cron` 기반 HTTP 생존·디스크·메모리·SSL 만료 감시 |
-| [control-chat-ui](control-chat-ui/README.md) | Windows 데스크톱 채팅 앱(`Pickle`·`Muse`·`ChatGPT`·`Claude` 등) 공통 UI 자동화 MCP 서버 (`backends/` × `profiles/`) |
+| [control-chat-ui](silent-tray/control-chat-ui/README.md) | Windows 데스크톱 채팅 앱(`Pickle`·`Muse`·`ChatGPT`·`Claude` 등) 공통 UI 자동화 MCP 서버 (`backends/` × `profiles/`) |
 | [bw-session](bw-session/README.md) | Bitwarden CLI 볼트 세션 유지 및 공용 비밀 조회 |
 | [ddns](ddns/README.md) | DDNS 기록 관리 스크립트 |
 | [ssh-key-backup](ssh-key-backup/README.md) | SSH 개인키 Vaultwarden 백업 |
@@ -47,7 +47,7 @@ flowchart LR
 | [silent-update-repository](silent-update-repository/README.md) | 로컬 변경과 충돌 없이 `origin/main`으로 최신화 |
 | [doctor](doctor/README.md) | 저장소 문서·구조 규칙 어긋남 읽기 전용 검사 |
 | [silent-tray](silent-tray/README.md) | 백그라운드 서비스 상태를 작업 표시줄 트레이로 표시 |
-| [youtube](youtube/README.md) | 유튜브 탭 싱글톤 재생·일시정지와 광고 스킵 감시 공용 모듈 |
+| [youtube](silent-tray/youtube/README.md) | 유튜브 탭 싱글톤 재생·일시정지와 광고 스킵 감시 공용 모듈 |
 | [m11](m11/README.md) | Mdir III 감성 터미널 파일 관리자 |
 | [bank-statement-ocr](bank-statement-ocr/README.md) | 은행 거래내역 스캔 로컬 OCR → 엑셀 변환 |
 | [gmail-ci-cleanup](gmail-ci-cleanup/README.md) | Gmail 오래된 CI 실패 알림·스팸 피싱 메일 정리와 광고·소식 메일 자동 수신거부 Apps Script |

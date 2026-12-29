@@ -11,8 +11,8 @@ silent_sdk 개선 작업 목록입니다.
 - [ ] silent-tray 리브랜딩 (폴더·참조, `silent-manager` 등)
 
 ## Active
+- [ ] 리네이밍 잔여 정리: agent-bridge가 silent-tray 밑으로 이동한 뒤 남은 이름·경로·예약 작업 리네이밍을 silent-tray 방에서 이어서 처리 (2026-12-30 agent-bridge 방에서 이관)
 
-- [ ] agent-bridge 디버깅: openai 엔드포인트로 연결시 모델리스트 안뜨는 문제 분석
 - [ ] GitHub Pages(`docs/index.html`)에 `StatiCrypt` AES-256 암호화 적용 (`PAGES_ENCRYPT` true/false 원복 스위치 + `PAGES_PASSWORD` Secret + `.github/workflows/pages.yml` + `Settings → Pages → GitHub Actions`) (2026-12-28)
 - [ ] GLaDOS 컨셉 적용 (2026-12-28 계획)
   - ① 무료 성능 확보: Piper 시험 파이프라인으로 페르소나 말투·길이 검증, 테마 `eye`
@@ -38,10 +38,7 @@ silent_sdk 개선 작업 목록입니다.
 - [ ] desktop lovable 테스트
 - [ ] GLaSSIST·HA 음성 설정 백업: setup-glassist 보장값을 실제 값(임계값 0.75/0.75, 대화 타임아웃 30초, 침묵 종료 1.5초, 노이즈 게이트 10dB)으로 맞추고, sherpa-test 파이프라인·에이전트 프롬프트 구성을 저장소 문서에 기록
 - [ ] silent-tray 기능추가 - 매크로 입력기능 - 사용자가 지정한 값을 봇이 자동으로 입력수행하는 기능
-- [ ] 자동화 기능 추가 - 수신 이메일중 `수신거부` 혹은 `Unscribe` 기능이 있으면 수신거부 자동처리 해줄것. 이때 어떤 목적의 메일은 수신거부 할 수 있는지 선택 가능하면 **모두** 수신거부할것.
 - [ ] `Win + Z` 같이 자주쓰는 단축키 치트시트 페이지 만들기
-- [ ] tools/control-chat-ui 신규기능: pickle 사용량 한도 도달 인지기능추가
-- [ ] tools/agent-bridge 신규기능: pickle 사용량한도 도달 인지기능 추가
 
 - wakeword 엔진 테스트
   - [ ] openwakeword
@@ -53,14 +50,21 @@ silent_sdk 개선 작업 목록입니다.
 
 - [ ] control-chat-ui에 wake word engine 심기 -> wake word 감지시 음성인식기능 바로켜기
 
-- [ ] silent-tray 기능변경: 스크린세이버 - orb 색상을 배경과 같은 톤의 그린 스타일로 맞추기
 
 - [ ] TODO: 장비 계층화 리팩토링 - devices/<device_name> 구조를 devices/generic-window/<device_name>, devices/generic-ubuntu/<device_name>, devices/mac-os/<device_name> 으로 os별 계층화한다.
 
 - [ ] TODO: 워크스페이스 리브랜딩 - silent_sdk > silent-adk
 
-## Completed
 
+
+- [ ] tools/* 각각 디렉토리 구조 리팩토링 하기(현재는 *.log, *.json, *.py, *.txt등 너무 여러 성격의 파일들이 섞여있음)
+- 예: tools/*/test   # test 관련파일
+- 예: tools/*/config # 설정파일
+  ...
+
+
+## Completed
+ 
 - [x] 리눅스·macOS bash 모듈 의미 점검: 파일 존재만이 아니라 PATH, 실행 권한, 서비스 등록, 그룹 소속까지 확인하는지 모듈별로 본다. (82개 `setup[-_]*.sh` 전수 정적 점검 완료, `setup_codyssey_proxy.sh` `launchctl list` 확인 보강)
 - [x] 로그 포맷 통일: 모듈 출력 첫 줄 형식(환경 정보, 분기 결과, 완료·SKIP·FAIL 사유), 전체 셋업 요약 표 형식(모듈명, 결과, 소요시간, 사유), 파일 로그 logfmt를 맞춘다. 공용 로깅 함수에 형식 함수를 넣고 모듈이 손봐질 때마다 옮기는 방식.
 - [x] 문서 리팩토링1: 루트 및 각 장비별 README.md와 AGENTS.md의 역할을 구체화한다. 기존 README.md에 적힌 내용중 AGENTS.md에 적는것이 더 적합할 경우, 그 내용을 이동시킨다. 그 반대의 경우도 마찬가지다.
@@ -78,7 +82,7 @@ silent_sdk 개선 작업 목록입니다.
 - [x] desktop openultron 셋업기능 추가 (setup-openultron.ps1)
 - [x] 에이전트간 정보 공유 방법 설계 (`docs/architecture/agent-profiles.md` 커넥터 매트릭스, `shared-context.md`, `org-chart.md` — 일부 `미확인` 칸 보강 남음)
   - 예. 각 에이전트들이 가진 커넥터들 비교 -> 공통 커넥터 발견 -> 커넥터로 소통창구로 사용
-- [x] tools/open-agent-relay 이름 변경: tools/agent-bridge (2026-12-27 폴더·문서·CI·참조 41파일 일괄 전환 완료)
+- [x] tools/open-agent-relay 이름 변경: tools/silent-tray/agent-bridge (2026-12-27 폴더·문서·CI·참조 41파일 일괄 전환 완료)
 - [x] 각 에이전트별 명령어 한눈에 파악할 자료 만들기 (`docs/guides/agent-commands-cheatsheet.md`)
 - [x] Mi Pad 4에 Tailscale 설치·로그인 (2026-12-27 Google Play 원격 설치, tailnet 이름 `mi-pad-4` 접속 확인)
 - [x] Ollama NAS->Desktop으로 기능이전 검토 (compose 이전 완료, 실 데이터 이전·기동 확인 대기)
@@ -88,7 +92,7 @@ silent_sdk 개선 작업 목록입니다.
 - [x] desktop supabase 테스트
 - [x] [kalil0321/reverse-api-engineer](https://github.com/kalil0321/reverse-api-engineer) 테스트하기 (2026-12-29 VM 격리 실측: 0.20.0 설치·dry-run 통과, 텔레메트리 없음, 자격증명은 모델에 가려지나 HAR·생성 클라이언트 .env에 평문 저장)
 - [x] reverse-api-engineer desktop 셋업 모듈 추가: 설정 템플릿·실행 스크립트만 `tools/reverse-api-engineer/`에 두고 데이터(`RAE_HOME`)는 저장소 밖 기본 위치 사용, `hide_credentials` 유지, 무료 OpenCode 경로 dry-run까지 desktop 실기 검증 (2026-12-29)
-- [x] `tools/control-chat-ui` Muse 사이드채팅방 목록 조회·전환(`list_rooms` / `select_room`) 추가 — 비포커스 `InvokePattern` 기준, 타 에이전트 위임 후보 (2026-12-26) (2026-12-29 완료)
+- [x] `tools/silent-tray/control-chat-ui` Muse 사이드채팅방 목록 조회·전환(`list_rooms` / `select_room`) 추가 — 비포커스 `InvokePattern` 기준, 타 에이전트 위임 후보 (2026-12-26) (2026-12-29 완료)
 - [x] Cline 이슈 분석 및 디버깅 (응답 없음·사고 반복, 디버깅 끝나기 전에는 작업 맡기지 않음) (2026-12-27) (2026-12-29 완료)
 - [x] discord junie 디버깅 - 도구제공 안됨 개선방안 + 지시 잘림 디버깅 (2026-12-29 완료)
   - link: ("현재 세션에는 Discord 메시지 전송이나 멘션된 에이전트에 위임하는 도구가 없어 조사를 시작하지 못했습니다. 인용된 원 지시도 중간에 잘려 조사 조건과 보고 표를 확인할 수 없습니다.")[https://discord.com/channels/1585707946778689628/1585707947529474080/1587079483075072041]
@@ -111,3 +115,12 @@ silent_sdk 개선 작업 목록입니다.
   - [x] 기본셋팅 설정페이지 스킵하기
   - [x] ~/silent_sdk 기본폴더 열어놓기
   - [x] 터미널 패널 열어놓기
+- [x] agent-bridge 디버깅: openai 엔드포인트로 연결시 모델리스트 안뜨는 문제 분석
+- [x] 자동화 기능 추가 - 수신 이메일중 `수신거부` 혹은 `Unscribe` 기능이 있으면 수신거부 자동처리 해줄것. 이때 어떤 목적의 메일은 수신거부 할 수 있는지 선택 가능하면 **모두** 수신거부할것.
+- [x] tools/silent-tray/control-chat-ui 신규기능: pickle 사용량 한도 도달 인지기능추가
+- [x] tools/silent-tray/agent-bridge 신규기능: pickle 사용량한도 도달 인지기능 추가
+- [x] silent-tray 기능변경: 스크린세이버 - orb 색상을 배경과 같은 톤의 그린 스타일로 맞추기
+- [x] TODO: git mv로 tools/youtube ->  tools/silent-tray/youtube 로 이동 + 깨진링크 맞추기
+- [x] TODO: git mv로 tools/control-chat-ui ->  tools/silent-tray/control-chat-ui 로 이동 + 깨진링크 맞추기
+- [x] TODO: git mv로 tools/pickle-remote-bridge ->  tools/silent-tray/pickle-remote-bridge 로 이동 + 깨진링크 맞추기
+- [x] TODO: git mv로 tools/channel-purge ->  tools/channel-ops/channel-purge 로 이동 + 깨진링크 맞추기
