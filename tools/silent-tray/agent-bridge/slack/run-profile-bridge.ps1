@@ -20,6 +20,6 @@ try {
         $errLog = Join-Path ([Environment]::GetFolderPath('UserProfile')) "silent_sdk\tmp\slack-relay-$BotProfile-error.log"
         "$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss') $msg" | Out-File -FilePath $errLog -Append -Encoding utf8  # silent-log-exception: bridge stdout/stderr redirect, not a logfmt record
     } catch { Write-Verbose $_.Exception.Message }
-    try { . (Join-Path ([Environment]::GetFolderPath('UserProfile')) 'silent_sdk\tools\silent-log\show-silent-error.ps1'); Show-SilentError -Title 'slack@agent-bridge' -Message $msg -Source 'tools/silent-tray/agent-bridge/slack/run-profile-bridge.ps1' -RestartCommand '& "C:\Users\silent\silent_sdk\tools\silent-tray\agent-bridge\slack\run-profile-bridge.ps1" -BotProfile relay' } catch { Write-Host $msg }
+    try { . (Join-Path ([Environment]::GetFolderPath('UserProfile')) 'silent_sdk\tools\silent-log\show-silent-error.ps1'); Show-SilentError -Title 'slack@agent-bridge' -Message $msg -Source 'tools/silent-tray/agent-bridge/slack/run-profile-bridge.ps1' -RestartCommand ('& "' + (Join-Path $PSScriptRoot 'run-profile-bridge.ps1') + '" -BotProfile ' + $BotProfile) } catch { Write-Host $msg }
     exit 1
 }
