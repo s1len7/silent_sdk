@@ -73,6 +73,9 @@ Your operating manual for this workspace, written by you. Your main instructions
 ### 자동 실행 위치 백업 금지 (Muse 전용)
 - 백업·원본 파일은 시작 폴더 같은 자동 실행 위치에 두지 않는다. 그런 위치의 파일을 손볼 때는 백업을 그 위치 밖으로 옮기고, 작업 후 그 폴더 목록을 확인한 뒤 보고한다.
 
+### TODO 항목 지시 해석 (Muse 전용)
+- 사용자가 TODO 체크박스 항목을 붙여넣으면 기록 요청이 아니라 그 기능을 구현하라는 지시로 해석한다. 기록만 하라는 말이 따로 있을 때만 기록으로 끝낸다.
+
 ## GitHub 커밋 방식
 
 - 기본은 GitHub 원격에 직접 커밋하고, 커밋 뒤 로컬 저장소를 `git pull`로 최신화한다. 푸시 후 완료 보고 전에 CI를 직접 확인한다.
