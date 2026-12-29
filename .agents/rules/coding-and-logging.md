@@ -44,7 +44,7 @@
 
 ## 6. 로그 및 콘솔 출력 규칙
 
-- **공용 라이브러리 필수**: 신규·수정 셋업 스크립트(`devices/*/scripts/setup-*`)는 직접 `Write-Host`·자체 타임스탬프 함수를 새로 만들지 말고 **`tools/silent-log/`** (`silent-log.sh`의 `log_console`, `silent-log.ps1`의 `Write-LogConsole`, `silent_log.py`)를 사용한다. (단독 실행·`curl` 실행 안전을 위해 못 찾을 때만 폴백 함수를 둔다. `source lib.sh`로 간접 로드되는 경우는 예외.)
+- **공용 라이브러리 필수**: 신규·수정 셋업 스크립트(`devices/*/scripts/setup-*`)와 `tools/` 도구는 직접 `Write-Host`·자체 타임스탬프 함수를 새로 만들지 말고 **`tools/silent-log/`** (`silent-log.sh`의 `log_console`, `silent-log.ps1`의 `Write-LogConsole`, `silent_log.py`)를 사용한다. (단독 실행·`curl` 실행 안전을 위해 못 찾을 때만 폴백 함수를 둔다. `source lib.sh`로 간접 로드되는 경우는 예외.)
 - 설계 정본: [`docs/architecture/setup-log-format.md`](../../docs/architecture/setup-log-format.md) / 강제 검사: [`.githooks/check-silent-log.sh`](../../.githooks/check-silent-log.sh)
 - 로그와 콘솔 출력 메시지는 모두 영어로 작성할 것
 - 수준은 **4개만** 사용: `debug`(문제 분석용 상세), `info`(정상 진행), `warn`(계속 진행 가능한 이상), `error`(작업 실패). `trace`·`fatal` 등은 쓰지 않음 (프로그램 종료 오류도 `error`를 남기고 종료)
@@ -77,3 +77,5 @@
 - 코드 주석·독스트링·상수명에는 참고한 외부 제품·서비스명을 적지 않고 기능·스타일 표현만 쓴다.
 - 같은 TUI의 여러 뷰는 화면 크기 상·하한을 공용 상수/함수 1곳에서 계산한다.
 - **`tools/` 원샷 실행 래퍼**: `tools/`의 모든 도구는 에이전트뿐 아니라 사람도 긴 명령을 외우지 않고 실행할 수 있도록, 플랫폼에 맞는 원샷 실행 파일(`run.bat` / `run.cmd` / `run.sh` 등)을 함께 제공한다. (Windows `.bat`/`.cmd`는 결과 확인을 위해 마지막 줄에 `pause`를 둔다.)
+- **`tools/` 안전 실행 기본값**: 삭제·수정·외부 발송 등 되돌리기 어려운 도구는 기본값을 `dry-run`으로 두고 `--apply` 지정 시에만 실제 반영한다.
+- **`tools/` 단위 테스트 동반**: 신규·수정 도구는 `tests/` 아래에 가짜 클라이언트·모킹 기반 단위 테스트(`test_*.py` 등)를 함께 둔다.
