@@ -12,8 +12,6 @@ silent_sdk 개선 작업 목록입니다.
 ## Active
 
 - [ ] VS Code Remote Tunnels 폰 접속 테스트 — desktop 터널 `silent-desktop` 연결됨(2026-12-29), 폰 vscode.dev 접속 확인됨(새로고침 후), 같은 폴더 확인됨, 터미널 확인, 서비스 설치 여부 결정 (2026-12-29)
-- [ ] discord kilo 디버깅 - 보고내용 잘림현상 원인파악 및 디버깅
-  - link: https://discord.com/channels/1585707946778689628/1585707947529474080/1587079483075072041
 - [ ] GitHub Pages(`docs/index.html`)에 `StatiCrypt` AES-256 암호화 적용 (`PAGES_ENCRYPT` true/false 원복 스위치 + `PAGES_PASSWORD` Secret + `.github/workflows/pages.yml` + `Settings → Pages → GitHub Actions`) (2026-12-28)
 - [ ] GLaDOS 컨셉 적용 (2026-12-28 계획)
   - ① 무료 성능 확보: Piper 시험 파이프라인으로 페르소나 말투·길이 검증, 테마 `eye`
@@ -88,3 +86,4 @@ silent_sdk 개선 작업 목록입니다.
   - 공식 Wyoming STT 서버(wyoming-faster-whisper)의 sherpa 백엔드(`--stt-library sherpa`)로 한국어 모델 시험: 스트리밍 zipformer-korean-2024-06-16 / 오프라인 zipformer-korean-2024-06-24 / SenseVoice 한국어
   - faster-whisper와 병행해 지연·정확도 수치 비교, 이기면 파이프라인 STT 교체 검토. GLaSSIST는 HA 경유라 손댈 것 없음
 - [x] agent-bridge 추가기능검토 (2026-12-29 완료: OpenAI 호환 엔드포인트·Ollama 연결 확인, `openai_http` `tools`·`tool_calls`·`image_url` 패스스루 `f8ffacb`, 동적 `model_id_prefix`·`model_label` 네이밍 `f9b713e`, `desktop` 실측 `/v1/models` 15종·`junie` 응답 성공)
+- [x] discord kilo 디버깅 - 보고내용 잘림현상 원인파악 및 디버깅 (2026-12-29 완료: `9c2eab6`·`fdc5ccf` 교차검증 후 `bridge.py` `referenced_message` 상한을 `prompt_context_chars`로 통일하고 기본값 `2000→6000` 상향·테스트)
