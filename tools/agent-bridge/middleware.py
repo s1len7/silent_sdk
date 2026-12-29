@@ -587,7 +587,11 @@ def _route_kind(route):
         name = re.split(r"[\\/]", str(part))[-1].lower()
         if name.endswith(".exe"):
             name = name[:-4]
-        if name in ("cline", "hermes", "opencode"):
+        if name in ("cline", "hermes", "opencode", "grok", "devin", "duckchat", "agy", "gemini"):
+            return "antigravity" if name == "agy" else name
+        if name == "kiro-cli":
+            return "kiro"
+        if False:
             return name
     return route.adapter
 
@@ -632,6 +636,63 @@ def _actual_model(alias, route):
     return None
 
 
+def _authenticated(route):
+    """Credential-file presence only: True, False, or None when it cannot be judged."""
+    home = Path.home()
+    app_data = Path(os.environ.get("APPDATA") or home / "AppData" / "Roaming")
+    credential_files = {
+        "grok": home / ".grok" / "auth.json",
+        "gemini": home / ".gemini" / "oauth_creds.json",
+        "antigravity": home / ".gemini" / "oauth_creds.json",
+        "devin": app_data / "devin" / "credentials.toml",
+    }
+    kind = _route_kind(route)
+    if kind in credential_files:
+        return credential_files[kind].exists()
+    if kind == "kiro":
+        identities = home / ".kiro" / "identities"
+        return identities.is_dir() and any(identities.iterdir())
+    return None
+
+
+_AUTH_VERIFY_CACHE = {}
+_AUTH_VERIFY_TTL_SECONDS = 300
+
+
+def _verify_credentials(route):
+    """Run the agent's own auth check: True, False, or None when it cannot be judged.
+
+    Cached for a few minutes so model listing does not spawn CLIs every call.
+    """
+    kind = _route_kind(route)
+    commands = {
+        "grok": (["about"], "User Email"),
+        "devin": (["auth", "status"], "Logged in"),
+        "kiro": (["whoami"], "Logged in"),
+        "antigravity": (["usage"], None),
+    }
+    if kind not in commands or not route.command:
+        return None
+    cached = _AUTH_VERIFY_CACHE.get(kind)
+    if cached and time.monotonic() - cached[0] < _AUTH_VERIFY_TTL_SECONDS:
+        return cached[1]
+    args, marker = commands[kind]
+    executable = os.path.expandvars(str(route.command[0]))
+    try:
+        result = subprocess.run(
+            [executable, *args],
+            capture_output=True,
+            timeout=15,
+            stdin=subprocess.DEVNULL,
+        )
+        output = (result.stdout + result.stderr).decode("utf-8", "replace")
+        valid = result.returncode == 0 and (marker is None or marker in output)
+    except (OSError, subprocess.TimeoutExpired):
+        valid = None
+    _AUTH_VERIFY_CACHE[kind] = (time.monotonic(), valid)
+    return valid
+
+
 def _tag_from_model(alias, model):
     if not model:
         return ""
@@ -651,8 +712,16 @@ def format_model_id(config, alias, route):
     """Build dynamic OpenAI model ID from config prefix, alias, and the actual model tag."""
     if not config.model_id_prefix:
         return alias
+    # No readable model source: say whether it is unauthenticated or just untagged.
     suffix = _tag_from_model(alias, _actual_model(alias, route))
-    base = f"{alias}-{suffix}" if suffix else alias
+    if not suffix:
+        if _authenticated(route) is False:
+            suffix = "unauthenticated"
+        elif _verify_credentials(route) is False:
+            suffix = "invalid-credentials"
+        else:
+            suffix = "untagged"
+    base = f"{alias}-{suffix}"
     return f"{config.model_id_prefix}/{base}"
 
 

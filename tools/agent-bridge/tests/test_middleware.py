@@ -1796,7 +1796,7 @@ class ModelIdFormatTests(unittest.TestCase):
         self.assertEqual(format_model_id(cfg, "junie", cfg.models["junie"]), "agent-bridge.local/junie-lite")
         self.assertEqual(format_model_id(cfg, "kilo", cfg.models["kilo"]), "agent-bridge.local/kilo-auto-free")
         self.assertEqual(format_model_id(cfg, "custom", cfg.models["custom"]), "agent-bridge.local/custom-v2-fast")
-        self.assertEqual(format_model_id(cfg, "plain", cfg.models["plain"]), "agent-bridge.local/plain")
+        self.assertEqual(format_model_id(cfg, "plain", cfg.models["plain"]), "agent-bridge.local/plain-untagged")
         self.assertEqual(resolve_model_alias(cfg, "agent-bridge.local/junie-lite"), "junie")
         self.assertEqual(resolve_model_alias(cfg, "junie"), "junie")
         self.assertIsNone(resolve_model_alias(cfg, "unknown/model"))
@@ -1869,6 +1869,53 @@ class ModelIdFormatTests(unittest.TestCase):
                 self.assertEqual(
                     format_model_id(cfg, "junie", cfg.models["junie"]),
                     "agent-bridge.local/junie-pro",
+                )
+
+    def test_missing_model_source_is_marked_untagged(self):
+        cfg = self._cfg(
+            prefix="agent-bridge.local",
+            models={"grok": ModelRoute("cli", ".", enabled=True, command=("grok.exe",))},
+        )
+        self.assertEqual(
+            format_model_id(cfg, "grok", cfg.models["grok"]),
+            "agent-bridge.local/grok-untagged",
+        )
+        self.assertEqual(resolve_model_alias(cfg, "agent-bridge.local/grok-untagged"), "grok")
+
+    def test_missing_credentials_are_marked_unauthenticated(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg = self._cfg(
+                prefix="agent-bridge.local",
+                models={"grok": ModelRoute("cli", ".", enabled=True, command=("grok.exe",))},
+            )
+            with patch.object(middleware.Path, "home", return_value=Path(tmp)):
+                self.assertEqual(
+                    format_model_id(cfg, "grok", cfg.models["grok"]),
+                    "agent-bridge.local/grok-unauthenticated",
+                )
+                auth = Path(tmp) / ".grok" / "auth.json"
+                auth.parent.mkdir()
+                auth.write_text("{}", encoding="utf-8")
+                self.assertEqual(
+                    format_model_id(cfg, "grok", cfg.models["grok"]),
+                    "agent-bridge.local/grok-untagged",
+                )
+
+    def test_failed_credential_verification_is_marked_invalid(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            auth = Path(tmp) / ".grok" / "auth.json"
+            auth.parent.mkdir()
+            auth.write_text("{}", encoding="utf-8")
+            cfg = self._cfg(
+                prefix="agent-bridge.local",
+                models={"grok": ModelRoute("cli", ".", enabled=True, command=("grok.exe",))},
+            )
+            with patch.object(middleware.Path, "home", return_value=Path(tmp)), patch.object(
+                middleware, "_verify_credentials", return_value=False
+            ):
+                self.assertEqual(
+                    format_model_id(cfg, "grok", cfg.models["grok"]),
+                    "agent-bridge.local/grok-invalid-credentials",
                 )
 
     def test_empty_prefix_keeps_legacy_aliases(self):
