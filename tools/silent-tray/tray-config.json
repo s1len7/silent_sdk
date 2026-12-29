@@ -1,5 +1,5 @@
 {
-  "appName": "Silent Tray",
+  "appName": "silent-tray",
   "taskName": "Silent Tray",
   "pollSeconds": 60,
   "services": [

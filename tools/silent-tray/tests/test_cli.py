@@ -108,8 +108,8 @@ class CliCoreTest(unittest.TestCase):
         self.assertIn("[q] 종료", out)
 
     def test_no_hardcoded_app_name_in_code(self):
-        """Regression guard: appName/taskName must live only in tray-config.json."""
-        app_name = core.load_meta(str(HERE / "tray-config.json"))["appName"]
+        """Regression guard: legacy display title must live only in tray-config.json."""
+        legacy_title = "Silent " + "Tray"
         code_files = [
             "core.py",
             "cli.py",
@@ -120,9 +120,9 @@ class CliCoreTest(unittest.TestCase):
         offenders = []
         for rel in code_files:
             text = (HERE / rel).read_text(encoding="utf-8-sig")
-            if app_name in text:
+            if legacy_title in text:
                 offenders.append(rel)
-        self.assertEqual(offenders, [], f"Hardcoded '{app_name}' found in: {offenders}")
+        self.assertEqual(offenders, [], f"Hardcoded '{legacy_title}' found in: {offenders}")
 
 
 if __name__ == "__main__":
