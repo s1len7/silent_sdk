@@ -243,7 +243,7 @@ def _load_local_secrets(config_path):
     if not secrets_path.is_file():
         return {}
     try:
-        data = json.loads(secrets_path.read_text(encoding="utf-8"))
+        data = json.loads(secrets_path.read_text(encoding="utf-8-sig"))
         return data if isinstance(data, dict) else {}
     except (OSError, json.JSONDecodeError) as error:
         raise ValueError("Could not parse secrets.local.json.") from error
@@ -438,12 +438,12 @@ def load_config(config_path):
     if not path.exists():
         example_path = PROJECT_ROOT / "config.example.json"
         try:
-            raw = json.loads(example_path.read_text(encoding="utf-8"))
+            raw = json.loads(example_path.read_text(encoding="utf-8-sig"))
         except (OSError, json.JSONDecodeError) as error:
             raise ValueError("Could not read the example configuration.") from error
     else:
         try:
-            raw = json.loads(path.read_text(encoding="utf-8"))
+            raw = json.loads(path.read_text(encoding="utf-8-sig"))
         except (OSError, json.JSONDecodeError) as error:
             raise ValueError("Could not read the configuration file.") from error
 
