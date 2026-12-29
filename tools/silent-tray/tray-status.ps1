@@ -7,6 +7,12 @@
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
 Add-Type -AssemblyName System.Management
+# DPI 인식 없이 메뉴를 열면 큰 크기로 한 번, 배율 적용 크기로 다시 그려진다.
+try {
+    Add-Type -TypeDefinition 'using System.Runtime.InteropServices; public static class TrayDpi { [DllImport("user32.dll")] public static extern bool SetProcessDPIAware(); }'
+    [void][TrayDpi]::SetProcessDPIAware()
+} catch { $null = $_ }
+[System.Windows.Forms.Application]::EnableVisualStyles()
 
 $scriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 $repoRoot = Split-Path -Parent (Split-Path -Parent $scriptDir)
@@ -516,6 +522,9 @@ $icon = New-Object System.Windows.Forms.NotifyIcon
 $icon.Icon = Get-DotIcon ([System.Drawing.Color]::Gray) ([System.Drawing.Color]::Gray)
 $icon.Visible = $true
 $menu = New-Object System.Windows.Forms.ContextMenuStrip
+$menu.ShowImageMargin = $false
+$menu.Padding = New-Object System.Windows.Forms.Padding(0)
+$menu.Font = New-Object System.Drawing.Font('Segoe UI', 10)
 $icon.ContextMenuStrip = $menu
 # Menu styled after the running Windows version (detected by build) and
 # the system light/dark theme; WinForms default is always white.
@@ -603,7 +612,7 @@ param()
     $applyTheme = {
         param($items)
         foreach ($item in @($items)) {
-            $item.Padding=if ($isWin11) { New-Object System.Windows.Forms.Padding(12,7,24,7) } else { New-Object System.Windows.Forms.Padding(10,4,20,4) }
+            $item.TextAlign=[System.Drawing.ContentAlignment]::MiddleLeft
             $item.ForeColor=$menu.ForeColor
             $item.BackColor=$ct.Bg
             if ($item -is [System.Windows.Forms.ToolStripMenuItem] -and $item.HasDropDownItems) {
@@ -621,7 +630,7 @@ param()
     & $applyTheme $menu.Items
 }
 $menu.Add_KeyDown({ if ($_.KeyCode -eq 'Escape') { $menu.Close() } })
-# Opening에서 테마를 다시 적용하면 메뉴가 두 번 그려진다. 테마는 Sync-TrayIcon에서만 적용한다.
+# Opening에서 테마를 다시 적용하면 메뉴가 두 번 그려진다.
 Update-TrayMenuTheme
 
 function Sync-TrayIcon {
@@ -652,8 +661,15 @@ function Sync-TrayIcon {
     }
     $dotIcon = Get-DotIcon $color $badgeColor
     if (-not [object]::ReferenceEquals($icon.Icon, $dotIcon)) { $icon.Icon = $dotIcon }
+    # 상태가 그대로면 메뉴를 다시 만들지 않는다. 매번 새로 만들면 열릴 때
+    # 크기가 다시 계산돼 크게 한 번, 작게 한 번 두 번 그려진다.
+    $menuSig = ($infos | ForEach-Object { $_.Text }) -join '|'
+    $menuSig += "|$sshText"
+    if ($script:lastMenuSig -eq $menuSig -and $menu.Items.Count -gt 0) { return }
+    $script:lastMenuSig = $menuSig
     # Dispose old items instead of only clearing; Clear alone leaks handles
     # the same way recreating the icon did.
+    $menu.SuspendLayout()
     foreach ($oldItem in @($menu.Items)) { $oldItem.Dispose() }
     $menu.Items.Clear()
     foreach ($info in $infos) {
@@ -858,6 +874,8 @@ function Sync-TrayIcon {
     $r.Add_Click({ try { Sync-TrayIcon } catch { Write-TrayError 'refresh' $_ } })
     $e = $menu.Items.Add('Exit indicator')
     Update-TrayMenuTheme
+    $menu.ResumeLayout($false)
+    $menu.PerformLayout()
     $e.Add_Click({ try { Stop-MonitorServer } catch { Write-TrayError 'exit' $_ }; $icon.Visible = $false; [System.Windows.Forms.Application]::Exit() })
 }
 
