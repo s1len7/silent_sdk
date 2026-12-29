@@ -355,7 +355,7 @@ function Test-Port([int]$port) {
     $client = New-Object System.Net.Sockets.TcpClient
     try {
         $iar = $client.BeginConnect('127.0.0.1', $port, $null, $null)
-        if ($iar.AsyncWaitHandle.WaitOne(500)) { $client.EndConnect($iar); return $true }
+        if ($iar.AsyncWaitHandle.WaitOne(150)) { $client.EndConnect($iar); return $true }
         return $false
     } catch { return $false } finally { $client.Close() }
 }
@@ -368,14 +368,31 @@ function Format-Uptime($start) {
 
 function Get-ServiceInfo {
     $infos = @()
+    # Single WMI snapshot for all watched services instead of one query per service.
+    $allProcNames = @{}
+    foreach ($s in $script:services) {
+        if ($s.Process -in @('python', 'pythonw')) {
+            $allProcNames['python.exe'] = $true
+            $allProcNames['pythonw.exe'] = $true
+        } else {
+            $allProcNames["$($s.Process).exe"] = $true
+        }
+    }
+    $procSnapshot = @()
+    if ($allProcNames.Count -gt 0) {
+        $combinedFilter = ($allProcNames.Keys | ForEach-Object { "Name='$_'" }) -join ' OR '
+        $procSnapshot = @(Get-CimInstance Win32_Process -Filter $combinedFilter -ErrorAction SilentlyContinue)
+    }
     foreach ($s in $script:services) {
         $procNames = if ($s.Process -in @('python', 'pythonw')) { @('python.exe', 'pythonw.exe') } else { @("$($s.Process).exe") }
-        $filter = ($procNames | ForEach-Object { "Name='$_'" }) -join ' OR '
         $needle = $s.Match.ToLowerInvariant()
-        $proc = Get-CimInstance Win32_Process -Filter $filter -ErrorAction SilentlyContinue |
+        $proc = $procSnapshot |
             Where-Object {
-                $cmd = ([string]$_.CommandLine).ToLowerInvariant()
-                $cmd -and $cmd -notlike '*monitor-server.py*' -and $cmd -notlike '*tray-status.ps1*' -and $cmd.Contains($needle)
+                $_.Name -in $procNames -and
+                ($cmd = ([string]$_.CommandLine).ToLowerInvariant()) -and
+                $cmd -notlike '*monitor-server.py*' -and
+                $cmd -notlike '*tray-status.ps1*' -and
+                $cmd.Contains($needle)
             } | Select-Object -First 1
 
         # Port-first liveness: processes in another session/privilege may hide CommandLine,
