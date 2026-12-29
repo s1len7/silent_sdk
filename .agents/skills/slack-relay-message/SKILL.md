@@ -9,7 +9,7 @@ metadata:
 # Slack 메시지는 Relay 경유 (`slack-relay-message`)
 
 로컬 에이전트의 Slack 입구는 `@Relay` 봇이다. 에이전트마다 전용 Slack 봇을 만들지 않는다.
-구조와 재설치 절차 정본은 [tools/agent-bridge/slack/README.md](../../../tools/agent-bridge/slack/README.md)를 따른다.
+구조와 재설치 절차 정본은 [tools/silent-tray/agent-bridge/slack/README.md](../../../tools/silent-tray/agent-bridge/slack/README.md)를 따른다.
 
 ## 1. 전제 (2026-12-27 확정)
 
@@ -45,7 +45,7 @@ metadata:
 
 기준 폴더는 `$HOME\silent_sdk`다.
 
-1. **브리지 실행 여부**: 예약 작업 `Slack Relay Bridge`가 `Running`인지, `node` 프로세스에 `tools\agent-bridge\slack\bridge.mjs`가 정확히 1개인지 확인한다. 중복이면 옛 프로세스를 먼저 종료한다.
+1. **브리지 실행 여부**: 예약 작업 `slack-relay-bridge`가 `Running`인지, `node` 프로세스에 `tools\silent-tray\agent-bridge\slack\bridge.mjs`가 정확히 1개인지 확인한다. 중복이면 옛 프로세스를 먼저 종료한다.
 2. **로그**: `tmp\slack-relay-bridge.log`에서 **이번 기동 시각 이후**에 `Socket Mode connected`와 `Authenticated as`가 찍혔는지 본다. 옛 로그를 현재 연결로 오인하지 않는다.
 3. **백엔드**: `agent-bridge` 백엔드(예약 작업명 `agent-bridge`)가 `Running`인지 확인한다. `/models` 답이 오면 백엔드까지 정상이다.
 4. **멘션 형태**: 실제 멘션인지, 멘션이 맨 앞인지, 스레드를 열었는지, 호출자가 허용 목록에 있는지 확인한다.
@@ -54,8 +54,8 @@ metadata:
 브리지가 꺼져 있으면 예약 작업으로 기동한다. 단, 예약 작업이 `Disabled`이면 의도적으로 꺼 둔 것일 수 있으므로 지시자 확인 뒤에 활성화한다.
 
 ```powershell
-Enable-ScheduledTask -TaskName 'Slack Relay Bridge'
-Start-ScheduledTask -TaskName 'Slack Relay Bridge'
+Enable-ScheduledTask -TaskName 'slack-relay-bridge'
+Start-ScheduledTask -TaskName 'slack-relay-bridge'
 ```
 
 SSH 세션에서 래퍼를 직접 띄우면 SSH가 끝날 때 브리지도 같이 죽는다. 상시 기동은 반드시 예약 작업으로 한다. 기동 뒤 로그에서 `Socket Mode connected`를 확인하고, 그다음 `@Relay /models` 1회로 검증한다.
