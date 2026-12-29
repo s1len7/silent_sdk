@@ -2,6 +2,8 @@
 # 셋업 스크립트(devices/*/scripts/setup[-_]*.{sh,ps1})가 공용 tools/silent-log
 # (또는 간접 로드되는 lib.sh)를 쓰는지 검사한다.
 # 또 tools/**/*.ps1이 파일 로그를 직접 이어 붙이지 않는지 검사한다.
+# 변경된 tools/**/*.py가 상태 출력을 print로 찍으면서 silent_log를 안 쓰면 막는다.
+# 결과 출력이 본래 목적인 CLI는 'silent-log-exception: 사유' 주석으로 예외를 단다.
 # 파일 로그는 silent-log 모듈(Write-LogfmtFile)로만 쓴다. 예외는 같은 줄에
 # 'silent-log-exception: 사유' 주석을 단다.
 # 사용법:
@@ -54,5 +56,21 @@ for f in $tool_files; do
         fail=1
     fi
 done
+
+# 변경된 tools/**/*.py 상태 출력 검사 (파일 인자가 있을 때만, 기존 파일 소급 적용 안 함)
+if [ $# -gt 0 ]; then
+    for f in "$@"; do
+        case "$f" in
+            tools/silent-log/*|*/tests/*|*/test_*.py) continue ;;
+            tools/*.py) ;;
+            *) continue ;;
+        esac
+        [ -f "$f" ] || continue
+        if grep -qE '^[[:space:]]*print\(' "$f" && ! grep -q 'silent_log' "$f" && ! grep -qE 'silent-log-exception:[[:space:]]*[^[:space:]]' "$f"; then
+            echo "print without silent-log: $f (use silent_log from tools/silent-log, or add silent-log-exception comment)"
+            fail=1
+        fi
+    done
+fi
 
 exit "$fail"
