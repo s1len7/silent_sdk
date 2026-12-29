@@ -1,6 +1,6 @@
 # tools
 
-장비 셋업과 별개로 쓰는 도구 모음이다. 각 도구의 실행법은 폴더 안 `README.md`를 본다.
+장비 셋업과 별개로 쓰는 도구 모음이다. 각 도구의 실행법은 폴더 안 `README.md`를 보며, 사람도 바로 실행할 수 있도록 원샷 실행 파일(`run.bat` / `run.sh` 등)을 함께 둔다. (규칙 정본: [`.agents/rules/coding-and-logging.md`](../.agents/rules/coding-and-logging.md) §7~§9)
 
 ```mermaid
 flowchart LR
