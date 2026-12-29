@@ -1,4 +1,5 @@
 config.json
+secrets.local.json
 usage.log
 __pycache__/
 *.py[cod]

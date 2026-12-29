@@ -235,7 +235,26 @@ def _project_path(value, description):
     return candidate
 
 
-def _make_config(raw, generated_token, config_path=""):
+def _load_local_secrets(config_path):
+    """Load optional gitignored secrets.local.json next to config.json."""
+    if not config_path:
+        return {}
+    secrets_path = Path(config_path).resolve().parent / "secrets.local.json"
+    if not secrets_path.is_file():
+        return {}
+    try:
+        data = json.loads(secrets_path.read_text(encoding="utf-8"))
+        return data if isinstance(data, dict) else {}
+    except (OSError, json.JSONDecodeError) as error:
+        raise ValueError("Could not parse secrets.local.json.") from error
+
+
+def _make_config(raw, generated_token, config_path="", local_secrets=None):
+    secrets_map = local_secrets if isinstance(local_secrets, dict) else {}
+    bridge_key_map = secrets_map.get("bridge_api_keys")
+    if not isinstance(bridge_key_map, dict):
+        bridge_key_map = {}
+
     host = raw.get("host", "127.0.0.1")
     if host != "127.0.0.1":
         raise ValueError("Host must be 127.0.0.1.")
@@ -244,8 +263,10 @@ def _make_config(raw, generated_token, config_path=""):
     if not isinstance(port, int) or isinstance(port, bool) or not 0 <= port <= 65535:
         raise ValueError("Port must be an integer from 0 to 65535.")
 
-    token = raw.get("token")
-    if generated_token:
+    env_token = os.environ.get("AGENT_BRIDGE_TOKEN", "").strip()
+    local_token = secrets_map.get("token") if isinstance(secrets_map.get("token"), str) else ""
+    token = env_token or local_token.strip() or raw.get("token")
+    if generated_token and not (isinstance(token, str) and token):
         token = secrets.token_urlsafe(32)
     if not isinstance(token, str) or not token:
         raise ValueError("A non-empty bearer token is required.")
@@ -291,6 +312,8 @@ def _make_config(raw, generated_token, config_path=""):
             allowed_tools = []
         bridge_url = route_raw.get("bridge_url", "http://127.0.0.1:7799")
         bridge_api_key = route_raw.get("bridge_api_key")
+        if bridge_api_key is None and isinstance(bridge_key_map.get(alias), str) and bridge_key_map.get(alias):
+            bridge_api_key = bridge_key_map[alias]
         if adapter == "freebuff":
             if not isinstance(bridge_url, str) or not re.fullmatch(
                 r"http://127\.0\.0\.1(:[0-9]{1,5})?", bridge_url
@@ -426,8 +449,13 @@ def load_config(config_path):
 
     if not isinstance(raw, dict):
         raise ValueError("Configuration must be a JSON object.")
-    generated_token = not isinstance(raw.get("token"), str) or not raw.get("token")
-    return path, _make_config(raw, generated_token, path), generated_token
+    local_secrets = _load_local_secrets(path)
+    env_token = os.environ.get("AGENT_BRIDGE_TOKEN", "").strip()
+    local_token = local_secrets.get("token") if isinstance(local_secrets.get("token"), str) else ""
+    raw_token = raw.get("token") if isinstance(raw.get("token"), str) else ""
+    has_token = bool(env_token or local_token.strip() or raw_token)
+    generated_token = not has_token
+    return path, _make_config(raw, generated_token, path, local_secrets=local_secrets), generated_token
 
 
 def save_config(path, config):

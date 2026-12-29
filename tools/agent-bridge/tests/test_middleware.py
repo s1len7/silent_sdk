@@ -1810,3 +1810,37 @@ class ModelIdFormatTests(unittest.TestCase):
         self.assertEqual(listed["data"][0]["id"], "junie")
         self.assertEqual(listed["data"][0]["owned_by"], "agent-bridge")
 
+
+class LocalSecretsTests(unittest.TestCase):
+    def test_secrets_local_json_and_env_override(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg_path = Path(tmp) / "config.json"
+            sec_path = Path(tmp) / "secrets.local.json"
+            sec_path.write_text(
+                json.dumps({"token": "from-secrets-file", "bridge_api_keys": {"ext": "key-from-file"}}),
+                encoding="utf-8",
+            )
+            raw = {
+                "host": "127.0.0.1",
+                "port": 0,
+                "token": "",
+                "models": {
+                    "ext": {
+                        "adapter": "openai_http",
+                        "working_directory": ".",
+                        "enabled": True,
+                        "bridge_url": "http://127.0.0.1:8080/v1",
+                    }
+                },
+            }
+            local = middleware._load_local_secrets(cfg_path)
+            with patch.dict(os.environ, {}, clear=False):
+                os.environ.pop("AGENT_BRIDGE_TOKEN", None)
+                cfg = _make_config(raw, False, str(cfg_path), local_secrets=local)
+            self.assertEqual(cfg.token, "from-secrets-file")
+            self.assertEqual(cfg.models["ext"].bridge_api_key, "key-from-file")
+
+            with patch.dict(os.environ, {"AGENT_BRIDGE_TOKEN": "from-env"}, clear=False):
+                cfg_env = _make_config(raw, False, str(cfg_path), local_secrets=local)
+            self.assertEqual(cfg_env.token, "from-env")
+
