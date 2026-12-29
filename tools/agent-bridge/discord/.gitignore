@@ -4,3 +4,4 @@ config.json
 state-*.json
 attachments/
 state-*.tmp
+approvals.jsonl
