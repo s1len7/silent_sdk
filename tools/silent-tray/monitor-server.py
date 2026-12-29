@@ -588,12 +588,24 @@ def make_handler(config_path, token, auth_path):
                                 "Start-Sleep -Seconds 1; "
                                 "Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -like '*tray-status.ps1*' } | "
                                 "ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }; "
+                                "Start-Sleep -Milliseconds 600; "
                                 f"Start-Process conhost.exe -ArgumentList '--headless','powershell','-NoProfile','-ExecutionPolicy','Bypass','-File','{ps}'"
                             )
-                            subprocess.Popen(
-                                ["conhost.exe", "--headless", "powershell", "-NoProfile", "-Command", cmd],
-                                creationflags=0x08000000 | 0x00000008,
-                            )
+                            flags = 0x08000000 | 0x00000008 | 0x00000200
+                            try:
+                                # Break away from tray Job Object so stopping tray does not kill relaunch helper.
+                                subprocess.Popen(
+                                    ["conhost.exe", "--headless", "powershell", "-NoProfile", "-Command", cmd],
+                                    creationflags=flags | 0x01000000,
+                                    close_fds=True,
+                                )
+                            except OSError:
+                                # Fallback for an older running tray without JOB_OBJECT_LIMIT_BREAKAWAY_OK.
+                                subprocess.Popen(
+                                    ["conhost.exe", "--headless", "powershell", "-NoProfile", "-Command", cmd],
+                                    creationflags=flags,
+                                    close_fds=True,
+                                )
                     except Exception as exc:
                         res["restart_error"] = str(exc)[:200]
                 return self.send_json(200 if res.get("ok") else 409, res)
