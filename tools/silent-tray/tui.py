@@ -17,6 +17,18 @@ import core
 
 ANSI_RE = re.compile(r"\x1b\[[0-9;]*m")
 
+# Single source of truth for terminal bounds across every view in this TUI.
+MIN_TERM_W = 36
+MAX_TERM_W = 116
+MIN_TERM_H = 12
+MAX_TERM_H = 40
+
+
+def _clamp_size(width, height):
+    w = max(MIN_TERM_W, min(int(width), MAX_TERM_W))
+    h = max(MIN_TERM_H, min(int(height), MAX_TERM_H))
+    return w, h
+
 ASCII_BANNER = [
     " ____  _ _            _     ____            _ ",
     "/ ___|(_) | ___ _ __ | |_  / ___| _   _ ___| |_ ___ _ __ ___",
@@ -182,14 +194,13 @@ AGENT_SILHOUETTE = [
     " -*%@@@@@@@@@%***#@@@@#***%@@@@@@@@@%*- ",
 ]
 
-RAIN_GLYPHS = "01アイウエオカキクケコサシスセソタチツテト#$%*+=:."
+RAIN_GLYPHS = "0123456789ABCDEFGHJKLMNPQRSTUVWXYZ#$%*+=:."
 
 
 def render_screensaver_frame(width=78, height=24, frame_no=0, names=None, color=None, seed=42):
     """Render one green code-rain frame with the original agent silhouette."""
     color_on = _use_color(color)
-    width = max(24, min(width, 120))
-    height = max(10, min(height, 44))
+    width, height = _clamp_size(width, height)
     rng = random.Random(seed + frame_no * 3)
     sil_h = len(AGENT_SILHOUETTE)
     sil_w = max(len(ln) for ln in AGENT_SILHOUETTE)
@@ -232,7 +243,7 @@ def render_screensaver_frame(width=78, height=24, frame_no=0, names=None, color=
 
     # Overlay subtle status line near the bottom
     if height >= 4:
-        hint = (name_tag + "  아무 키나 누르면 복귀")[:width]
+        hint = _clip(name_tag + "  아무 키나 누르면 복귀", width)
         pad_x = max(0, (width - _disp_width(hint)) // 2)
         plain_line = (" " * pad_x) + hint
         lines[-1] = _c(plain_line, "38;2;120;245;155;1", color_on)
@@ -254,8 +265,7 @@ def render_voice_frame(
 ):
     """Render a neural voice HUD using pure ASCII + ANSI RGB."""
     color_on = _use_color(color)
-    width = max(32, min(width, 110))
-    height = max(12, min(height, 38))
+    width, height = _clamp_size(width, height)
     title = " · ".join(list((app_name or core.APP_NAME).upper()))
     cx = width / 2.0
     cy = (height - 6) / 2.0 + 1.5
@@ -329,14 +339,14 @@ def render_voice_frame(
                     canvas[y][x] = _rgb("·", *ring_rgb, color_on)
 
     # Top HUD title line
-    header = f"  {_rgb(title, 255, 78, 60, color_on, bold=True)}"
-    sub = f"  {_rgb('NEURAL VOICE INTERFACE  ·  PLACEHOLDER HUD', 175, 105, 105, color_on)}"
+    header = f"  {_rgb(_clip(title, max(8, width - 2)), 255, 78, 60, color_on, bold=True)}"
+    sub = f"  {_rgb(_clip('NEURAL VOICE INTERFACE  ·  PLACEHOLDER HUD', max(8, width - 2)), 175, 105, 105, color_on)}"
     lines = [header, sub]
     for row in canvas:
         lines.append("".join(row))
 
     # State indicator
-    st_text = f"● {state}"
+    st_text = _clip(f"● {state}", width)
     st_pad = max(0, (width - _disp_width(st_text)) // 2)
     lines.append((" " * st_pad) + _c(st_text, dot_code, color_on))
 
@@ -351,11 +361,13 @@ def render_voice_frame(
         else:
             pills.append(f"<{lbl.strip()}>" if mode == active_mode else f"[{lbl.strip()}]")
     pill_line = "   ".join(pills)
+    if _disp_width(pill_line) > width:
+        pill_line = _clip(ANSI_RE.sub("", pill_line), width)
     p_pad = max(0, (width - _disp_width(pill_line)) // 2)
     lines.append((" " * p_pad) + pill_line)
 
     # Bottom command/keybar
-    footer = "[Space] 상태전환  [1/2/3] 모드  [v/Esc] 복귀  [q] 종료"
+    footer = _clip("[Space] 상태전환  [1/2/3] 모드  [v/Esc] 복귀  [q] 종료", width)
     f_pad = max(0, (width - _disp_width(footer)) // 2)
     lines.append((" " * f_pad) + _rgb(footer, 165, 120, 120, color_on))
     return "\n".join(lines)
@@ -449,9 +461,10 @@ def render_frame(
         ]
         dev_line = _c("DEVICES  ", "38;2;130;138;155", color_on) + "   ".join(dev_items)
 
-    # Fit box inside max_width (capped at 112 cols for ultrawide/TV).
+    # Fit box inside shared terminal bounds (centered on ultrawide/TV).
     if max_width is not None:
-        inner_w = max(32, min(max_width - 4, 112))
+        clamped_w, _ = _clamp_size(max_width, max_height if max_height is not None else MAX_TERM_H)
+        inner_w = clamped_w - 4
         name_w = max(10, min(28, inner_w - 28))
     else:
         name_w = max((_disp_width(s["name"]) for s in services), default=14)
@@ -464,8 +477,12 @@ def render_frame(
             name_w + 30,
         )
 
+    eff_max_h = None
+    if max_height is not None:
+        _, eff_max_h = _clamp_size(max_width if max_width is not None else MAX_TERM_W, max_height)
+
     wide_ok = inner_w >= max(_disp_width(b) for b in COMPACT_BANNER)
-    tall_ok = (max_height is None) or (max_height >= 26)
+    tall_ok = (eff_max_h is None) or (eff_max_h >= 26)
     show_banner = wide_ok and tall_ok
     banner_lines = (
         [_gradient_line(ln, i, len(COMPACT_BANNER), color_on) for i, ln in enumerate(COMPACT_BANNER)]
@@ -549,8 +566,8 @@ def render_frame(
         chrome_lines += 2
     if show_logs:
         chrome_lines += 7
-    if max_height is not None:
-        avail_rows = max(1, max_height - chrome_lines)
+    if eff_max_h is not None:
+        avail_rows = max(1, eff_max_h - chrome_lines)
     else:
         avail_rows = len(rows)
 
@@ -570,7 +587,7 @@ def render_frame(
         for row in visible_rows:
             lines.append(_box_line(row, inner_w, color_on))
 
-    if scroll_note and (max_height is None or len(lines) + 3 < max_height):
+    if scroll_note and (eff_max_h is None or len(lines) + 3 < eff_max_h):
         lines.append(_box_line(_c(f"  ↕ {scroll_note}", "38;2;130;138;155", color_on), inner_w, color_on))
 
     if dev_line:
@@ -597,8 +614,8 @@ def render_frame(
         lines.append(f"  {_rgb('>', 112, 214, 255, color_on, bold=True)} {_clip(message, max(10, inner_w - 4))}")
     if left_pad:
         lines = [left_pad + ln for ln in lines]
-    if max_height is not None and len(lines) > max_height:
-        lines = lines[:max_height]
+    if eff_max_h is not None and len(lines) > eff_max_h:
+        lines = lines[:eff_max_h]
     return "\n".join(lines)
 
 
@@ -685,9 +702,10 @@ def run_tui(config_path):
 
             if voice_mode:
                 ts = shutil.get_terminal_size((78, 24))
+                vw, vh = _clamp_size(ts.columns, ts.lines - 1)
                 frame = render_voice_frame(
-                    width=ts.columns,
-                    height=max(12, ts.lines - 1),
+                    width=vw,
+                    height=vh,
                     frame_no=ss_frame,
                     state=VOICE_STATES[voice_state_idx],
                     active_mode=VOICE_MODES[voice_mode_idx],
@@ -711,10 +729,11 @@ def run_tui(config_path):
 
             if screensaver:
                 ts = shutil.get_terminal_size((78, 24))
+                sw, sh = _clamp_size(ts.columns, ts.lines - 1)
                 names = [s["name"] for s in all_services if s.get("alive")]
                 frame = render_screensaver_frame(
-                    width=ts.columns,
-                    height=max(10, ts.lines - 1),
+                    width=sw,
+                    height=sh,
                     frame_no=ss_frame,
                     names=names,
                 )

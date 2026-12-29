@@ -140,6 +140,23 @@ class CliCoreTest(unittest.TestCase):
             self.assertLessEqual(max_seen, w, f"Frame line exceeded {w} cells (got {max_seen})")
             self.assertLessEqual(len(lines), h, f"Frame exceeded {h} lines (got {len(lines)})")
 
+    def test_all_views_share_terminal_bounds(self):
+        status = core.build_status(str(self.config), force=True, base_dir=str(self.tmp), include_overview=False)
+        for w, h in ((20, 8), (300, 80)):
+            exp_w, exp_h = tui._clamp_size(w, h)
+            self.assertEqual((exp_w, exp_h), (tui.MIN_TERM_W, tui.MIN_TERM_H) if w < tui.MIN_TERM_W else (tui.MAX_TERM_W, tui.MAX_TERM_H))
+            for name, out in (
+                ("main", tui.render_frame(status, color=False, max_width=w, max_height=h)),
+                ("screensaver", tui.render_screensaver_frame(width=w, height=h, color=False)),
+                ("voice", tui.render_voice_frame(width=w, height=h, color=False)),
+            ):
+                lines = out.splitlines()
+                max_seen = max(tui._disp_width(ln) for ln in lines)
+                content_w = max(tui._disp_width(ln.strip()) for ln in lines)
+                self.assertLessEqual(content_w, exp_w, f"{name} content width {content_w} > {exp_w}")
+                self.assertLessEqual(max_seen, max(w, exp_w), f"{name} width {max_seen} > {max(w, exp_w)}")
+                self.assertLessEqual(len(lines), exp_h, f"{name} height {len(lines)} > {exp_h}")
+
 
 if __name__ == "__main__":
     unittest.main()
