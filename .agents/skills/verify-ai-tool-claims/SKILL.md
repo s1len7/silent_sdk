@@ -16,7 +16,7 @@ metadata:
 
 - Never comment, follow, or send a DM to obtain the method or material. When a post gates the method behind a comment, reconstruct it from the primary source and say plainly what the gated item actually is.
 
-- Read the README and, when a claim turns on behavior, the code or configuration that implements it. A search snippet or the post caption does not verify a claim. For a feature reported unavailable, read the source and current issues before naming a cause, never guess it.
+- Read the README and, when a claim turns on behavior, the code or configuration that implements it. A search snippet or the post caption does not verify a claim. For a feature reported unavailable, read the source and current issues before naming a cause, never guess it. On first importing an open source project, read its README and any agent instruction file thoroughly before installing or working in it, not after floundering. For speech recognition or synthesis, always check Korean support explicitly from the model list or code, never from marketing copy, and lead with that result.
 
 ## Separate the claim from the reality
 
@@ -54,7 +54,7 @@ metadata:
 
 ## Rank free agents and addons
 
-- Enumerate every agent or tool in the set from the profile, org chart, and memory before building the table, since a missing row makes it untrusted. Rank by real free usage first, with size and reset cycle, then model performance and tool calling, then whether the free tier is permanent or ends on a date, then data retention and training or advertising use, then account, card, and extra key requirements, then speed. Write free usage in its exact unit, such as requests per minute and tokens per minute, and reset times exactly with timezone, never as a vague daily or monthly label when a fixed time exists. When the goal is a free route, never propose a paid upgrade and check the account tier before any upgrade step, looking for a free or open source alternative, including a partial one, before recommending the paid tool.
+- Enumerate every agent or tool in the set from the profile, org chart, and memory before building the table, since a missing row makes it untrusted. Rank by real free usage first, with size and reset cycle, then model performance and tool calling, then whether the free tier is permanent or ends on a date, then data retention and training or advertising use, then account, card, and extra key requirements, then speed. Write free usage in its exact unit, such as requests per minute and tokens per minute, and reset times exactly with timezone, never as a vague daily or monthly label when a fixed time exists. When the goal is a free route, never propose a paid upgrade and check the account tier before any upgrade step, looking for a free or open source alternative, including a partial one, before recommending the paid tool. Any feature touching a paid service is verified free first, performance secured with free means, then a minimal paid integration test, then real use only when both succeed, with no paid credits spent on iteration.
 
 - State the unit a free allowance is granted per, such as account, device, or installation, from the official terms. Never imply a per-device allowance exists or does not exist without checking that unit.
 
