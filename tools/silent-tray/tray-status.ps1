@@ -603,7 +603,7 @@ function Sync-TrayIcon {
                 $clickedItem = $this
                 $clickedItem.Text = "$taskName (starting...)"
                 $clickedItem.Enabled = $false
-                Add-Content $logPath "$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss') restart-click task=$taskName"
+                Write-LogfmtFile $logPath 'info' 'restart-click' @{ task = $taskName }
                 $job = Start-Job -ScriptBlock {
                     $name = $using:taskName
                     $t = Get-ScheduledTask -TaskName $name -ErrorAction Stop
@@ -620,14 +620,14 @@ function Sync-TrayIcon {
                     $timer.Stop(); $timer.Dispose()
                     try {
                         $result = Receive-Job $job -ErrorAction Stop
-                        Add-Content $logPath "$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss') restart-$result task=$taskName"
+                        Write-LogfmtFile $logPath 'info' "restart-$result" @{ task = $taskName }
                         if ($result -eq 'already-running') {
                             [System.Windows.Forms.MessageBox]::Show(
                                 "$taskName is already running.`nLog: $logPath",
                                 $script:appName) | Out-Null
                         }
                     } catch {
-                        Add-Content $logPath "$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss') restart-failed task=$taskName error=$($_.Exception.Message)"
+                        Write-LogfmtFile $logPath 'error' 'restart-failed' @{ task = $taskName; error = $_.Exception.Message }
                         [System.Windows.Forms.MessageBox]::Show(
                             "$taskName start failed.`n`nError: $($_.Exception.Message)`nLog: $logPath",
                             $script:appName,

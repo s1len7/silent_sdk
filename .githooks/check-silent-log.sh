@@ -1,6 +1,9 @@
 #!/bin/sh
 # 셋업 스크립트(devices/*/scripts/setup[-_]*.{sh,ps1})가 공용 tools/silent-log
 # (또는 간접 로드되는 lib.sh)를 쓰는지 검사한다.
+# 또 tools/**/*.ps1이 파일 로그를 직접 이어 붙이지 않는지 검사한다.
+# 파일 로그는 silent-log 모듈(Write-LogfmtFile)로만 쓴다. 예외는 같은 줄에
+# 'silent-log-exception: 사유' 주석을 단다.
 # 사용법:
 #   check-silent-log.sh              추적 중인 셋업 스크립트 전체 검사
 #   check-silent-log.sh <파일>...    지정한 파일만 검사
@@ -27,6 +30,29 @@ for f in $files; do
     fi
     echo "missing silent-log usage: $f (use tools/silent-log or source lib.sh)"
     fail=1
+done
+
+# tools/**/*.ps1 파일 로그 직접 쓰기 검사 (silent-log 모듈 자체 제외)
+if [ $# -gt 0 ]; then
+    tool_files=""
+    for f in "$@"; do
+        case "$f" in
+            tools/silent-log/*) ;;
+            tools/*.ps1)
+                tool_files="$tool_files $f" ;;
+        esac
+    done
+else
+    tool_files=$(git ls-files -- 'tools/*.ps1' 'tools/**/*.ps1' | grep -v '^tools/silent-log/' || true)
+fi
+for f in $tool_files; do
+    [ -f "$f" ] || continue
+    hits=$(grep -niE '(AppendAllText|WriteAllText|StreamWriter|Add-Content|Set-Content|Out-File|Tee-Object)[^#]*(\$[A-Za-z_]*log[A-Za-z_]*|\.log)' "$f" | grep -vE '^[0-9]+:[[:space:]]*#' | grep -vE 'silent-log-exception:[[:space:]]*[^[:space:]]' || true)
+    if [ -n "$hits" ]; then
+        echo "direct log file write: $f (use Write-LogfmtFile from tools/silent-log)"
+        echo "$hits"
+        fail=1
+    fi
 done
 
 exit "$fail"

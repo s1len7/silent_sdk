@@ -28,12 +28,9 @@ $repoRoot = Split-Path -Parent (Split-Path -Parent $scriptDir)
 if (-not $ConfigPath) { $ConfigPath = Join-Path $scriptDir '..\silent-tray\tray-config.json' }
 $logPath = Join-Path $scriptDir 'youtube-ad-skip.log'
 
-function Write-WatcherLog([string]$Msg) {
-    Write-LogConsole 'silent-tray' $Msg
-    try {
-        $line = "$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss') $Msg`n"
-        [IO.File]::AppendAllText($logPath, $line, (New-Object Text.UTF8Encoding($false)))
-    } catch { $null = $_ }
+function Write-WatcherLog([string]$Msg, [string]$Level = 'info') {
+    Write-LogConsole 'silent-tray' $(if ($Level -eq 'info') { $Msg } else { "$($Level.ToUpperInvariant()) $Msg" })
+    try { Write-LogfmtFile $logPath $Level $Msg @{} } catch { $null = $_ }
 }
 
 # Config cache keyed by mtime+length: the loop used to re-read and
@@ -213,7 +210,7 @@ function Invoke-AdPausedResume {
         return 0
     }
     if ($media.Status -ne 'Paused') { return 0 }
-    if (-not (Test-AdTitle $media $cfg $script:mainTitle)) { return 0 }
+    if (-not (Test-AdTitle -media $media -cfg $cfg -mainTitle $script:mainTitle)) { return 0 }
     $result = Invoke-ResumePlay $media
     Write-WatcherLog "youtube ad paused: media-session $result title=$($media.Title) artist=$($media.Artist) duration=$([int]$media.DurationSeconds)s main=$($script:mainTitle)"
     return 1
@@ -265,7 +262,7 @@ function Invoke-AdSkipOnce {
     if (-not $cfg) { $cfg = Get-AdSkipConfig }
     $actions = 0
     try { $actions += Invoke-AdPausedResume $cfg }
-    catch { Write-WatcherLog "WARN youtube ad paused check failed error=$($_.Exception.Message)" }
+    catch { Write-WatcherLog "youtube ad paused check failed error=$($_.Exception.Message)" 'warn' }
     $ytWin = Get-YouTubeWindow
     $script:ytPresent = [bool]$ytWin
     if (-not $ytWin) { return $actions }
@@ -291,7 +288,7 @@ function Invoke-AdSkipOnce {
                     Write-WatcherLog "youtube resume prompt: media-session $result foreground=$isForeground"
                     $actions++
                 } catch {
-                    Write-WatcherLog "WARN youtube resume prompt media-session failed error=$($_.Exception.Message)"
+                    Write-WatcherLog "youtube resume prompt media-session failed error=$($_.Exception.Message)" 'warn'
                 }
             }
         }
@@ -333,7 +330,7 @@ if ($Once) {
 Write-WatcherLog 'youtube ad-skip watcher started'
 while ($true) {
     $cfg = Get-AdSkipConfig
-    try { [void](Invoke-AdSkipOnce $cfg) } catch { Write-WatcherLog "WARN ad-skip error=$($_.Exception.Message)" }
+    try { [void](Invoke-AdSkipOnce $cfg) } catch { Write-WatcherLog "ad-skip error=$($_.Exception.Message)" 'warn' }
     # No YouTube window: poll slowly. Window enumeration each second
     # was measurable CPU for nothing.
     $sleepSeconds = if ($script:ytPresent) { $cfg.pollSeconds } else { [Math]::Max($cfg.pollSeconds, 5) }
