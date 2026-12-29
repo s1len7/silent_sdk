@@ -131,6 +131,12 @@ class CliCoreTest(unittest.TestCase):
         found = [name for name in banned if name in text]
         self.assertEqual(found, [], f"Reference product names found in tui.py: {found}")
 
+    def test_tui_respects_max_width_on_resize(self):
+        status = core.build_status(str(self.config), force=True, base_dir=str(self.tmp), include_overview=False)
+        frame = tui.render_frame(status, color=False, max_width=56)
+        max_seen = max(tui._disp_width(ln) for ln in frame.splitlines())
+        self.assertLessEqual(max_seen, 56, f"Frame line exceeded 56 cells (got {max_seen})")
+
 
 if __name__ == "__main__":
     unittest.main()
