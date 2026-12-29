@@ -176,6 +176,14 @@
     {
       "task": "freebuff-bridge",
       "reason": "silent-tray 감독 전환 후 모듈별 예약 작업 제거, 셋업 스크립트 잔여 등록명"
+    },
+    {
+      "task": "windows-mcp",
+      "reason": "user-session HTTP MCP server; must run in interactive session, not tray supervision"
+    },
+    {
+      "task": "OpenCode Service",
+      "reason": "user-session opencode service for phone app; logon task"
     }
   ],
   "shortcuts": [

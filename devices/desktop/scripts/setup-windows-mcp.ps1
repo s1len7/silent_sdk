@@ -30,8 +30,16 @@ New-Item -ItemType Directory -Force $logDir | Out-Null
 . (Join-Path $PSScriptRoot 'lib-agent-detect.ps1')
 . (Join-Path $PSScriptRoot 'lib-addon.ps1')
 $script:McpModule = 'setup-windows-mcp'
-# windows-mcp needs an interactive desktop; headless agents only get errors
+# windows-mcp needs an interactive desktop. Headless agents (hermes, junie)
+# connect by URL to the user-session HTTP server below instead of stdio.
 $script:McpExcludeAgents = @('hermes', 'junie')
+$winMcpPort = 14676
+$winMcpAction = New-ScheduledTaskAction -Execute 'conhost.exe' -Argument "--headless powershell.exe -NoProfile -WindowStyle Hidden -Command \"`$env:ANONYMIZED_TELEMETRY='false'; uvx windows-mcp serve --transport streamable-http --host 127.0.0.1 --port $winMcpPort\""
+$winMcpTrigger = New-ScheduledTaskTrigger -AtLogOn
+$winMcpPrincipal = New-ScheduledTaskPrincipal -UserId $env:USERNAME -LogonType Interactive -RunLevel Limited
+$winMcpSettings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 1) -ExecutionTimeLimit (New-TimeSpan -Seconds 0)
+Register-ScheduledTask -TaskName 'windows-mcp' -Action $winMcpAction -Trigger $winMcpTrigger -Principal $winMcpPrincipal -Settings $winMcpSettings -Force | Out-Null
+if ((Get-ScheduledTask -TaskName 'windows-mcp').State -ne 'Running') { Start-ScheduledTask -TaskName 'windows-mcp' }
 . (Join-Path $PSScriptRoot 'lib-mcp-register.ps1')
 $installLog = Join-Path $logDir 'windows-mcp-install.log'
 $env:ANONYMIZED_TELEMETRY = 'false'
