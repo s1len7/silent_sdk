@@ -249,7 +249,7 @@ def make_handler(config_path, token, auth_path, port=8777):
                 return True
             # 테일넷 안 기기는 이미 Tailscale 인증을 거쳤으므로 로그인 없이 허용한다
             try:
-                if ipaddress.ip_address(self.client_address[0]) in ipaddress.ip_network("100.64.0.0/10")  # secret-ok: CGNAT tailnet range, not a personal address:
+                if ipaddress.ip_address(self.client_address[0]) in ipaddress.ip_network("100.64.0.0/10"):  # secret-ok: CGNAT tailnet range, not a personal address
                     return True
             except (ValueError, TypeError, IndexError):
                 pass
