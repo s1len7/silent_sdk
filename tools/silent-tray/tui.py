@@ -4,6 +4,7 @@
 # update loading indicator. Works with msvcrt (Windows) or termios (POSIX).
 import argparse
 import datetime
+import math
 import os
 import random
 import re
@@ -238,6 +239,128 @@ def render_screensaver_frame(width=78, height=24, frame_no=0, names=None, color=
     return "\n".join(lines)
 
 
+VOICE_STATES = ("IDLE", "LISTENING", "PROCESSING")
+VOICE_MODES = ("HANDS-FREE", "VISION", "PILOT")
+
+
+def render_voice_frame(
+    width=78,
+    height=24,
+    frame_no=0,
+    state="PROCESSING",
+    active_mode="HANDS-FREE",
+    app_name=None,
+    color=None,
+):
+    """Render an OpenUltron-inspired neural voice HUD using pure ASCII + ANSI RGB."""
+    color_on = _use_color(color)
+    width = max(56, min(width, 110))
+    height = max(22, min(height, 38))
+    title = " · ".join(list((app_name or core.APP_NAME).upper()))
+    cx = width / 2.0
+    cy = (height - 6) / 2.0 + 1.5
+    aspect = 2.05  # terminal chars are taller than wide
+
+    speed = {"IDLE": 0.14, "LISTENING": 0.34, "PROCESSING": 0.55}.get(state, 0.3)
+    pulse = 1.0 + (0.08 if state == "IDLE" else (0.16 if state == "LISTENING" else 0.22)) * math.sin(frame_no * speed)
+    t = frame_no * speed
+
+    # Palette shifts subtly by state while staying in the glowing red-amber neural aesthetic
+    if state == "LISTENING":
+        core_rgb = (255, 225, 195)
+        mid_rgb = (255, 115, 70)
+        ring_rgb = (180, 62, 42)
+        dot_code = "38;2;255;120;70;1"
+    elif state == "IDLE":
+        core_rgb = (255, 180, 160)
+        mid_rgb = (185, 62, 55)
+        ring_rgb = (98, 36, 36)
+        dot_code = "38;2;185;95;90;1"
+    else:
+        core_rgb = (255, 240, 225)
+        mid_rgb = (255, 68, 52)
+        ring_rgb = (140, 32, 30)
+        dot_code = "38;2;255;64;52;1"
+
+    canvas = [[" " for _ in range(width)] for _ in range(height - 5)]
+    orb_h = len(canvas)
+    max_r = min((width / aspect) * 0.44, orb_h * 0.48)
+    outer_r = max_r * 0.96
+    inner_r = max_r * 0.72
+    core_r = max_r * 0.42 * pulse
+
+    for y in range(orb_h):
+        for x in range(width):
+            dx = (x - cx) / aspect
+            dy = y - cy
+            dist = math.hypot(dx, dy)
+            ang = math.atan2(dy, dx)
+
+            # Organic swirling neural core using layered trigonometric waves
+            wobble = (
+                0.18 * math.sin(ang * 5 + t * 1.4)
+                + 0.14 * math.cos(ang * 7 - t * 1.1)
+                + 0.10 * math.sin(dist * 2.2 - t * 1.8)
+            )
+            eff_r = dist - wobble * (max_r * 0.25)
+
+            if eff_r < core_r * 0.48:
+                ch = "@" if (x + y + frame_no) % 2 == 0 else "*"
+                canvas[y][x] = _rgb(ch, *core_rgb, color_on, bold=True)
+            elif eff_r < core_r * 0.85:
+                shade = math.sin(ang * 9 + dist * 3.1 - t * 2.2)
+                ch = "#" if shade > 0.25 else ("%" if shade > -0.2 else "~")
+                canvas[y][x] = _rgb(ch, *mid_rgb, color_on, bold=shade > 0.35)
+            elif eff_r < core_r * 1.15:
+                ch = "." if (math.sin(ang * 13 + t * 2.0) > 0.1) else ":"
+                canvas[y][x] = _rgb(ch, *ring_rgb, color_on)
+            elif abs(dist - inner_r) < 0.38:
+                tick = math.sin(ang * 24 + t * 0.5)
+                ch = "-" if abs(dy) < abs(dx) * 0.5 else "|"
+                if tick > 0.55:
+                    canvas[y][x] = _rgb("+", *mid_rgb, color_on)
+                elif tick > -0.2:
+                    canvas[y][x] = _rgb(ch, *ring_rgb, color_on)
+            elif abs(dist - outer_r) < 0.42:
+                # 4 cardinal compass ticks + fine outer ring
+                if abs(dx) < 0.8 or abs(dy) < 0.5:
+                    canvas[y][x] = _rgb("+", *mid_rgb, color_on, bold=True)
+                elif (int((ang + math.pi) * 14) + frame_no // 2) % 3 != 0:
+                    canvas[y][x] = _rgb("·", *ring_rgb, color_on)
+
+    # Top HUD title line
+    header = f"  {_rgb(title, 255, 78, 60, color_on, bold=True)}"
+    sub = f"  {_rgb('NEURAL VOICE INTERFACE  ·  PLACEHOLDER HUD', 175, 105, 105, color_on)}"
+    lines = [header, sub]
+    for row in canvas:
+        lines.append("".join(row))
+
+    # State indicator
+    st_text = f"● {state}"
+    st_pad = max(0, (width - _disp_width(st_text)) // 2)
+    lines.append((" " * st_pad) + _c(st_text, dot_code, color_on))
+
+    # Pill buttons row (mirroring OpenUltron mode pills)
+    pills = []
+    for mode in VOICE_MODES:
+        lbl = f" {mode} ON " if mode == active_mode else f" {mode} "
+        if color_on and mode == active_mode:
+            pills.append(f"\x1b[48;2;230;52;42;38;2;255;255;255;1m{lbl}\x1b[0m")
+        elif color_on:
+            pills.append(f"\x1b[38;2;215;110;100m[{lbl.strip()}]\x1b[0m")
+        else:
+            pills.append(f"<{lbl.strip()}>" if mode == active_mode else f"[{lbl.strip()}]")
+    pill_line = "   ".join(pills)
+    p_pad = max(0, (width - _disp_width(pill_line)) // 2)
+    lines.append((" " * p_pad) + pill_line)
+
+    # Bottom command/keybar
+    footer = "[Space] 상태전환  [1/2/3] 모드  [v/Esc] 복귀  [q] 종료"
+    f_pad = max(0, (width - _disp_width(footer)) // 2)
+    lines.append((" " * f_pad) + _rgb(footer, 165, 120, 120, color_on))
+    return "\n".join(lines)
+
+
 def _format_fkey_bar(items, inner_w, color_on):
     parts = []
     for key, label in items:
@@ -341,7 +464,8 @@ def render_frame(
         ("u", "업데이트"),
         ("/", "필터"),
         ("l", "로그"),
-        ("m", "스크린세이버"),
+        ("v", "보이스"),
+        ("m", "매트릭스"),
         ("q", "종료"),
     ]
 
@@ -473,6 +597,9 @@ def run_tui(config_path):
     filtering = False
     show_logs = False
     screensaver = False
+    voice_mode = False
+    voice_state_idx = 2  # start in PROCESSING for visual pop
+    voice_mode_idx = 0
     ss_frame = 0
     last_input = time.monotonic()
     idle_seconds = 60.0
@@ -497,6 +624,32 @@ def run_tui(config_path):
                 selected = max(0, min(selected, len(services) - 1))
             else:
                 selected = 0
+
+            if voice_mode:
+                ts = shutil.get_terminal_size((78, 24))
+                frame = render_voice_frame(
+                    width=ts.columns,
+                    height=max(22, ts.lines - 1),
+                    frame_no=ss_frame,
+                    state=VOICE_STATES[voice_state_idx],
+                    active_mode=VOICE_MODES[voice_mode_idx],
+                    app_name=status.get("appName") or core.APP_NAME,
+                )
+                ss_frame += 1
+                sys.stdout.write("\x1b[2J\x1b[H" + frame + "\n")
+                sys.stdout.flush()
+                key = _read_key(timeout=0.14)
+                if key:
+                    last_input = time.monotonic()
+                    kl = key.lower()
+                    if kl in ("v", "q") or key == "esc":
+                        voice_mode = False
+                        message = "보이스 HUD 종료"
+                    elif key in (" ", "enter"):
+                        voice_state_idx = (voice_state_idx + 1) % len(VOICE_STATES)
+                    elif key in ("1", "2", "3"):
+                        voice_mode_idx = int(key) - 1
+                continue
 
             if screensaver:
                 ts = shutil.get_terminal_size((78, 24))
@@ -558,6 +711,10 @@ def run_tui(config_path):
             kl = key.lower()
             if kl == "q" or key == "esc":
                 break
+            if kl == "v":
+                voice_mode = True
+                ss_frame = 0
+                continue
             if kl == "m":
                 screensaver = True
                 ss_frame = 0
@@ -631,8 +788,14 @@ def main(argv=None):
     parser.add_argument("--config", default=core.DEFAULT_CONFIG_PATH, help="Path to tray-config.json")
     parser.add_argument("--once", action="store_true", help="Print one rendered frame and exit")
     parser.add_argument("--screensaver-once", action="store_true", help="Print one Matrix screensaver frame and exit")
+    parser.add_argument("--voice-once", action="store_true", help="Print one neural voice HUD frame and exit")
     parser.add_argument("--color", action="store_true", help="Force ANSI TrueColor output")
     args = parser.parse_args(argv)
+    if args.voice_once:
+        config_path = os.path.abspath(args.config)
+        meta = core.load_meta(config_path)
+        print(render_voice_frame(app_name=meta["appName"], color=True if args.color else None))
+        return 0
     if args.screensaver_once:
         config_path = os.path.abspath(args.config)
         base_dir = os.path.dirname(config_path)
