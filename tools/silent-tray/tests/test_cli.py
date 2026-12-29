@@ -157,6 +157,13 @@ class CliCoreTest(unittest.TestCase):
                 self.assertLessEqual(max_seen, max(w, exp_w), f"{name} width {max_seen} > {max(w, exp_w)}")
                 self.assertLessEqual(len(lines), exp_h, f"{name} height {len(lines)} > {exp_h}")
 
+    def test_screensaver_moves_silhouette_every_cycle(self):
+        f1 = tui.render_screensaver_frame(width=100, height=30, frame_no=5, color=False)
+        f2 = tui.render_screensaver_frame(width=100, height=30, frame_no=33, color=False)
+        pos1 = next((r, c.find("▓")) for r, c in enumerate(f1.splitlines()) if "▓" in c)
+        pos2 = next((r, c.find("▓")) for r, c in enumerate(f2.splitlines()) if "▓" in c)
+        self.assertNotEqual(pos1, pos2, "Silhouette should move to a new position after ~5s cycle")
+
 
 if __name__ == "__main__":
     unittest.main()

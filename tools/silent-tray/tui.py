@@ -204,8 +204,23 @@ def render_screensaver_frame(width=78, height=24, frame_no=0, names=None, color=
     rng = random.Random(seed + frame_no * 3)
     sil_h = len(AGENT_SILHOUETTE)
     sil_w = max(len(ln) for ln in AGENT_SILHOUETTE)
-    top_y = max(1, (height - sil_h) // 2)
-    left_x = max(0, (width - sil_w) // 2)
+
+    # Burn-in protection: fade out/in and jump to a new random spot every ~5s
+    cycle_len = 28  # ~5.0s at 0.18s/frame
+    cycle_idx = frame_no // cycle_len
+    phase = frame_no % cycle_len
+    if phase < 4:
+        alpha = (phase + 1) / 4.0
+    elif phase >= cycle_len - 4:
+        alpha = max(0.0, (cycle_len - 1 - phase) / 4.0)
+    else:
+        alpha = 1.0
+
+    pos_rng = random.Random(seed + cycle_idx * 97)
+    max_y = max(0, height - sil_h - 1)
+    max_x = max(0, width - sil_w)
+    top_y = pos_rng.randint(0, max_y) if max_y > 0 else 0
+    left_x = pos_rng.randint(0, max_x) if max_x > 0 else 0
 
     active_names = [n for n in (names or []) if n]
     name_tag = f"  [ {', '.join(active_names[:4])} ]  " if active_names else "  [ AGENTS ONLINE ]  "
@@ -222,12 +237,13 @@ def render_screensaver_frame(width=78, height=24, frame_no=0, names=None, color=
             in_sil = 0 <= sil_y < sil_h and left_x <= x < left_x + len(AGENT_SILHOUETTE[sil_y])
             sil_ch = AGENT_SILHOUETTE[sil_y][x - left_x] if in_sil else " "
             dist = heads[x] - y
-            if in_sil and sil_ch != " ":
+            if in_sil and sil_ch != " " and alpha > 0.05:
                 if sil_ch in ("▓", "▀", "═"):
-                    ch = sil_ch
-                    row.append(_c(ch, "38;2;210;255;215;1", color_on))
+                    r, g, b = int(210 * alpha), int(255 * alpha), int(215 * alpha)
+                    row.append(_rgb(sil_ch, r, g, b, color_on, bold=alpha > 0.6))
                 else:
-                    row.append(_c(sil_ch, "38;2;64;232;112;1", color_on))
+                    r, g, b = int(64 * alpha), int(232 * alpha), int(112 * alpha)
+                    row.append(_rgb(sil_ch, r, g, b, color_on, bold=alpha > 0.6))
             elif dist == 0:
                 ch = rng.choice(RAIN_GLYPHS)
                 row.append(_c(ch, "38;2;225;255;225;1", color_on))
