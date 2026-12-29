@@ -13,12 +13,13 @@ import os
 import sys
 from datetime import datetime, timedelta, timezone
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "agent-bridge", "discord")))
 
 from bridge import DiscordAPIError, DiscordRestClient  # noqa: E402
 
 BULK_LIMIT = 100
-BULK_MAX_AGE = timedelta(days=14)
+# 14일 경계에서 삭제 도중 만료돼 bulk-delete가 거부되지 않도록 1시간 여유를 둔다.
+BULK_MAX_AGE = timedelta(days=13, hours=23)
 
 
 def _timestamp(message: dict) -> datetime:
@@ -81,6 +82,20 @@ def run_purge(
 
         if apply:
             for index, ids in enumerate(_chunks(recent, BULK_LIMIT), 1):
+                if len(ids) == 1:
+                    # Discord bulk-delete API requires 2-100 message IDs; delete single item directly.
+                    single = ids[0]
+                    try:
+                        client.request(
+                            "DELETE",
+                            f"/channels/{channel_id}/messages/{single['id']}",
+                            max_retries=2,
+                        )
+                        log("single delete (recent=1): 1 message")
+                    except DiscordAPIError as exc:
+                        failures += 1
+                        log(f"individual delete failed: HTTP {exc.status}: {exc.detail[:200]}")
+                    continue
                 try:
                     client.request(
                         "POST",

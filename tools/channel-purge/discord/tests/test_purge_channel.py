@@ -94,12 +94,33 @@ class PurgeTests(unittest.TestCase):
         self.assertFalse([c for c in client.calls if c[0] == "POST"])
 
     def test_mixed_page_splits_bulk_and_individual(self):
-        client = FakeClient([[message(1, 0), message(2, 20)]])
+        client = FakeClient([[message(1, 0), message(2, 0), message(3, 20)]])
         logs = []
         code = pc.run_purge(client, "111", apply=True, log=logs.append)
         self.assertEqual(code, 0)
-        self.assertTrue([c for c in client.calls if c[0] == "POST"])
-        self.assertTrue([c for c in client.calls if c[0] == "DELETE"])
+        bulk = [c for c in client.calls if c[0] == "POST"]
+        deletes = [c for c in client.calls if c[0] == "DELETE"]
+        self.assertEqual(len(bulk), 1)
+        self.assertEqual(bulk[0][2]["messages"], ["1", "2"])
+        self.assertEqual(len(deletes), 1)
+        self.assertEqual(deletes[0][1], "/channels/111/messages/3")
+
+    def test_single_recent_message_uses_individual_delete(self):
+        client = FakeClient([[message(1, 0)]])
+        logs = []
+        code = pc.run_purge(client, "111", apply=True, log=logs.append)
+        self.assertEqual(code, 0)
+        self.assertFalse([c for c in client.calls if c[0] == "POST"])
+        deletes = [c for c in client.calls if c[0] == "DELETE"]
+        self.assertEqual(len(deletes), 1)
+        self.assertEqual(deletes[0][1], "/channels/111/messages/1")
+
+    def test_boundary_near_14_days_uses_individual_delete(self):
+        now = datetime.now(timezone.utc)
+        near_limit = {"id": "99", "timestamp": (now - timedelta(days=13, hours=23, minutes=30)).isoformat().replace("+00:00", "Z")}
+        recent, individual = pc._split_batch([near_limit], now)
+        self.assertEqual(recent, [])
+        self.assertEqual([m["id"] for m in individual], ["99"])
 
     def test_failure_returns_nonzero(self):
         client = FailingClient([[message(1)]])
