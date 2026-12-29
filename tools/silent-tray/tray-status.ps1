@@ -908,9 +908,10 @@ function Invoke-TraySelfUpdate {
             Write-LogConsole 'silent-tray' "restarting for update from=$script:trayVersion to=$($localVer.Label)"
             Show-TrayNotice "새 버전 적용을 위해 재시작합니다: $($localVer.Label)" 'Info'
             # Intentionally NOT assigned to Job Object so the relaunch helper survives tray exit.
+            $relaunchCmd = "Start-Sleep -Seconds 2; if (Get-ScheduledTask -TaskName '$script:taskName' -ErrorAction SilentlyContinue) { Start-ScheduledTask -TaskName '$script:taskName' } else { Start-Process conhost.exe -ArgumentList '--headless','powershell.exe','-NoProfile','-ExecutionPolicy','Bypass','-File','$PSCommandPath' }"
             Start-Process conhost.exe -ArgumentList '--headless', 'powershell.exe',
                 '-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command',
-                "Start-Sleep -Seconds 2; Start-ScheduledTask -TaskName '$script:taskName'"
+                $relaunchCmd
             Close-TuiProcess
             Stop-AdSkipWatcher
             Stop-MonitorServer
