@@ -18,7 +18,7 @@ if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
 
 $ErrorActionPreference = 'Stop'
 
-$taskName = 'Silent Tray'
+$taskName = 'silent-tray'
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..')).Path
 $trayScript = Join-Path $repoRoot 'tools\silent-tray\tray-status.ps1'
 $configFile = Join-Path $repoRoot 'tools\silent-tray\tray-config.json'
@@ -26,7 +26,7 @@ $taskArgs = "--headless powershell.exe -NoProfile -ExecutionPolicy Bypass -File 
 
 $monitorScript = Join-Path $repoRoot 'tools\silent-tray\monitor-server.py'
 $monitorPort = 8777
-$firewallRule = 'Silent Tray Monitor (8777)'
+$firewallRule = 'silent-tray Monitor (8777)'
 
 function Test-IsAdmin {
     return ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)

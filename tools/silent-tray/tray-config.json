@@ -1,6 +1,6 @@
 {
   "appName": "silent-tray",
-  "taskName": "Silent Tray",
+  "taskName": "silent-tray",
   "pollSeconds": 60,
   "services": [
     {
@@ -96,7 +96,7 @@
   ],
   "exemptTasks": [
     {
-      "task": "Silent Tray",
+      "task": "silent-tray",
       "reason": "트레이 인디케이터 자신"
     },
     {

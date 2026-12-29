@@ -1,4 +1,4 @@
-# Silent Tray
+# silent-tray
 
 컴퓨터에 로그인할 때 자동으로 켜지는 백그라운드 프로그램들이 잘 돌고 있는지, 작업 표시줄 오른쪽 아이콘 하나로 보여 줍니다. 별도 창은 띄우지 않습니다.
 
@@ -56,12 +56,12 @@ python "$HOME\silent_sdk\tools\silent-tray\repo-size.py" assets
 
 ## 실행
 
-로그인할 때 자동으로 켜지도록 Windows 작업 스케줄러에 `Silent Tray` 작업을 등록해 두었습니다. 이미 떠 있으면 두 번째 실행은 바로 종료되어 아이콘이 겹치지 않습니다.
+로그인할 때 자동으로 켜지도록 Windows 작업 스케줄러에 `silent-tray` 작업을 등록해 두었습니다. 이미 떠 있으면 두 번째 실행은 바로 종료되어 아이콘이 겹치지 않습니다.
 
 ```powershell
-Start-ScheduledTask -TaskName 'Silent Tray'
-Stop-ScheduledTask -TaskName 'Silent Tray'
-Get-ScheduledTask -TaskName 'Silent Tray' | Select-Object TaskName, State
+Start-ScheduledTask -TaskName 'silent-tray'
+Stop-ScheduledTask -TaskName 'silent-tray'
+Get-ScheduledTask -TaskName 'silent-tray' | Select-Object TaskName, State
 ```
 
 ## 파일
