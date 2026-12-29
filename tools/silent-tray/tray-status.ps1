@@ -724,7 +724,7 @@ function Sync-TrayIcon {
     }
     $menu.Items.Add($sizeMenu) | Out-Null
     $tuiItem = $menu.Items.Add('TUI 열기')
-    $tuiItem.Add_Click({ Start-Tui })
+    $tuiItem.Add_Click({ Open-Tui })
     # YouTube singleton (tools/youtube/youtube-singleton.ps1): play focuses the existing YouTube
     # tab or opens the configured autoplay URL once; pause uses the
     # Windows media session so focus is not stolen.
@@ -855,7 +855,7 @@ function Show-TrayNotice {
 
 $script:updating = $false
 
-function Set-TrayBusyTip {
+function Show-TrayBusyTip {
     param([string]$Text)
     try {
         $safe = if ($Text.Length -gt 63) { $Text.Substring(0, 63) } else { $Text }
@@ -873,7 +873,7 @@ function Invoke-TraySelfUpdate {
     $prevTip = $icon.Text
     $restarting = $false
     try {
-        Set-TrayBusyTip "$script:appName · 업데이트 확인 중..."
+        Show-TrayBusyTip "$script:appName · 업데이트 확인 중..."
         Show-TrayNotice '원격 저장소에서 업데이트를 확인하는 중입니다...' 'Info'
         [System.Windows.Forms.Application]::DoEvents()
 
@@ -889,7 +889,7 @@ function Invoke-TraySelfUpdate {
                 Write-LogConsole 'silent-tray' "WARN update skipped: dirty tools/silent-tray remote=$($remoteVer.Label)"
                 return
             }
-            Set-TrayBusyTip "$script:appName · 업데이트 내려받는 중..."
+            Show-TrayBusyTip "$script:appName · 업데이트 내려받는 중..."
             Show-TrayNotice "새 버전 내려받는 중: $($remoteVer.Label)" 'Info'
             [System.Windows.Forms.Application]::DoEvents()
             $null = & git -C $repoRoot pull --ff-only origin main 2>$null
@@ -903,7 +903,7 @@ function Invoke-TraySelfUpdate {
 
         if ($script:trayCommit -and $localVer.Commit -and $localVer.Commit -ne $script:trayCommit) {
             $restarting = $true
-            Set-TrayBusyTip "$script:appName · 재시작 중..."
+            Show-TrayBusyTip "$script:appName · 재시작 중..."
             Write-LogConsole 'silent-tray' "restarting for update from=$script:trayVersion to=$($localVer.Label)"
             Show-TrayNotice "새 버전 적용을 위해 재시작합니다: $($localVer.Label)" 'Info'
             # Intentionally NOT assigned to Job Object so the relaunch helper survives tray exit.
@@ -922,12 +922,12 @@ function Invoke-TraySelfUpdate {
     } finally {
         $script:updating = $false
         if (-not $restarting) {
-            Set-TrayBusyTip $prevTip
+            Show-TrayBusyTip $prevTip
         }
     }
 }
 
-function Start-Tui {
+function Open-Tui {
     try {
         $python = Get-ChildItem "$env:LOCALAPPDATA\Programs\Python\Python3*\python.exe" -ErrorAction SilentlyContinue |
             Sort-Object FullName -Descending | Select-Object -First 1
@@ -938,7 +938,7 @@ function Start-Tui {
     } catch { Write-TrayError 'tui' $_ }
 }
 
-$icon.Add_DoubleClick({ Start-Tui })
+$icon.Add_DoubleClick({ Open-Tui })
 
 $bootVer = Get-GitTrayVersion
 $script:trayVersion = $bootVer.Label
