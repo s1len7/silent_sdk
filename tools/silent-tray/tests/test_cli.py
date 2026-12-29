@@ -164,6 +164,15 @@ class CliCoreTest(unittest.TestCase):
         pos2 = next((r, c.find("▓")) for r, c in enumerate(f2.splitlines()) if "▓" in c)
         self.assertNotEqual(pos1, pos2, "Silhouette should move to a new position after ~5s cycle")
 
+    def test_screensaver_loads_custom_txt_art(self):
+        art_file = Path(self.tmp.name) / "custom_art.txt"
+        art_file.write_text("  /\\\\ \n (@@)\n", encoding="utf-8")
+        loaded = tui.load_screensaver_art(str(art_file))
+        self.assertEqual(loaded, ["  /\\\\ ", " (@@)"])
+        frame = tui.render_screensaver_frame(width=60, height=20, frame_no=5, color=False, art_lines=loaded)
+        self.assertIn("(@@)", frame)
+        self.assertIsNone(tui.load_screensaver_art(str(Path(self.tmp.name) / "missing.png")))
+
 
 if __name__ == "__main__":
     unittest.main()

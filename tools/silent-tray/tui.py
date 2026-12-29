@@ -9,6 +9,7 @@ import os
 import random
 import re
 import shutil
+import subprocess
 import sys
 import time
 import unicodedata
@@ -197,13 +198,66 @@ AGENT_SILHOUETTE = [
 RAIN_GLYPHS = "0123456789ABCDEFGHJKLMNPQRSTUVWXYZ#$%*+=:."
 
 
-def render_screensaver_frame(width=78, height=24, frame_no=0, names=None, color=None, seed=42):
-    """Render one green code-rain frame with the original agent silhouette."""
+_ART_CACHE = {}
+
+
+def load_screensaver_art(img_path, target_width=44):
+    """Load crisp ASCII/Braille art from a local image via ascii-image-converter or a .txt file.
+
+    Falls back to None (built-in silhouette) when missing or converter is unavailable.
+    """
+    if not img_path:
+        return None
+    abs_path = os.path.abspath(os.path.expanduser(str(img_path)))
+    if not os.path.isfile(abs_path):
+        return None
+    key = (abs_path, int(target_width))
+    if key in _ART_CACHE:
+        return _ART_CACHE[key]
+
+    lines = None
+    if abs_path.lower().endswith(".txt"):
+        try:
+            with open(abs_path, encoding="utf-8", errors="replace") as fh:
+                lines = [ANSI_RE.sub("", ln.rstrip("\r\n")) for ln in fh.readlines()]
+            lines = [ln for ln in lines if ln.strip() or len(lines) <= 4] or None
+        except Exception:
+            lines = None
+    else:
+        exe = shutil.which("ascii-image-converter")
+        if exe:
+            try:
+                proc = subprocess.run(
+                    [exe, abs_path, "--braille", "--width", str(max(20, min(int(target_width), 72)))],
+                    capture_output=True,
+                    text=True,
+                    timeout=10,
+                )
+                if proc.returncode == 0 and proc.stdout.strip():
+                    lines = [ANSI_RE.sub("", ln.rstrip("\r\n")) for ln in proc.stdout.splitlines()]
+            except Exception:
+                lines = None
+
+    _ART_CACHE[key] = lines
+    return lines
+
+
+def render_screensaver_frame(
+    width=78,
+    height=24,
+    frame_no=0,
+    names=None,
+    color=None,
+    seed=42,
+    art_lines=None,
+):
+    """Render one green code-rain frame with a fading, relocating silhouette."""
     color_on = _use_color(color)
     width, height = _clamp_size(width, height)
     rng = random.Random(seed + frame_no * 3)
-    sil_h = len(AGENT_SILHOUETTE)
-    sil_w = max(len(ln) for ln in AGENT_SILHOUETTE)
+    sil_src = art_lines if art_lines else AGENT_SILHOUETTE
+    sil_h = len(sil_src)
+    sil_w = max((len(ln) for ln in sil_src), default=1)
 
     # Burn-in protection: fade out/in and jump to a new random spot every ~5s
     cycle_len = 28  # ~5.0s at 0.18s/frame
@@ -234,8 +288,8 @@ def render_screensaver_frame(width=78, height=24, frame_no=0, names=None, color=
         row = []
         sil_y = y - top_y
         for x in range(width):
-            in_sil = 0 <= sil_y < sil_h and left_x <= x < left_x + len(AGENT_SILHOUETTE[sil_y])
-            sil_ch = AGENT_SILHOUETTE[sil_y][x - left_x] if in_sil else " "
+            in_sil = 0 <= sil_y < sil_h and left_x <= x < left_x + len(sil_src[sil_y])
+            sil_ch = sil_src[sil_y][x - left_x] if in_sil else " "
             dist = heads[x] - y
             if in_sil and sil_ch != " " and alpha > 0.05:
                 if sil_ch in ("▓", "▀", "═"):
@@ -677,10 +731,17 @@ def _enable_vt_on_windows():
         os.system("")
 
 
-def run_tui(config_path):
+def run_tui(config_path, screensaver_img=None):
     config_path = os.path.abspath(config_path)
     base_dir = os.path.dirname(config_path)
     _enable_vt_on_windows()
+    ss_img = screensaver_img
+    if not ss_img:
+        try:
+            with open(config_path, encoding="utf-8-sig") as fh:
+                ss_img = (core.json.load(fh) or {}).get("screensaverImage")
+        except Exception:
+            ss_img = None
 
     selected = 0
     message = ""
@@ -747,11 +808,13 @@ def run_tui(config_path):
                 ts = shutil.get_terminal_size((78, 24))
                 sw, sh = _clamp_size(ts.columns, ts.lines - 1)
                 names = [s["name"] for s in all_services if s.get("alive")]
+                custom_art = load_screensaver_art(ss_img, target_width=max(24, min(sw - 6, 56))) if ss_img else None
                 frame = render_screensaver_frame(
                     width=sw,
                     height=sh,
                     frame_no=ss_frame,
                     names=names,
+                    art_lines=custom_art,
                 )
                 ss_frame += 1
                 sys.stdout.write("\x1b[2J\x1b[H" + frame + "\n")
@@ -886,6 +949,7 @@ def main(argv=None):
     parser.add_argument("--config", default=core.DEFAULT_CONFIG_PATH, help="Path to tray-config.json")
     parser.add_argument("--once", action="store_true", help="Print one rendered frame and exit")
     parser.add_argument("--screensaver-once", action="store_true", help="Print one code-rain screensaver frame and exit")
+    parser.add_argument("--screensaver-img", default=None, help="Local image or .txt art file for screensaver (uses ascii-image-converter)")
     parser.add_argument("--voice-once", action="store_true", help="Print one neural voice HUD frame and exit")
     parser.add_argument("--color", action="store_true", help="Force ANSI TrueColor output")
     args = parser.parse_args(argv)
@@ -899,7 +963,8 @@ def main(argv=None):
         base_dir = os.path.dirname(config_path)
         status = core.build_status(config_path, force=False, base_dir=base_dir, include_overview=False)
         names = [s["name"] for s in (status.get("services") or []) if s.get("alive")]
-        print(render_screensaver_frame(names=names, color=True if args.color else None))
+        custom_art = load_screensaver_art(args.screensaver_img, target_width=44) if args.screensaver_img else None
+        print(render_screensaver_frame(names=names, color=True if args.color else None, art_lines=custom_art))
         return 0
     if args.once:
         config_path = os.path.abspath(args.config)
@@ -908,7 +973,7 @@ def main(argv=None):
         update_info = core.check_update(base_dir, fetch=False)
         print(render_frame(status, selected=0, update_info=update_info, color=True if args.color else None))
         return 0
-    return run_tui(args.config)
+    return run_tui(args.config, screensaver_img=args.screensaver_img)
 
 
 if __name__ == "__main__":
