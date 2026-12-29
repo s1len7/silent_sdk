@@ -98,8 +98,8 @@ complete (standard + VS Code 확장):
 - 전역 설정: `user.name`, `user.email`(GitHub noreply 주소로 비식별화), `init.defaultBranch=main`(새 저장소 첫 브랜치), `fetch.prune=true`(원격에서 지운 브랜치 정리), `pull.rebase=true` · `rebase.autoStash=true`(pull 시 직선 이력 유지 · 미커밋 수정 자동 보관/복원)
 
 ### zed
-- Setup: [scripts/setup-zed.ps1](scripts/setup-zed.ps1) (공식 GitHub 릴리스 설치 파일로 per-user 설치, 관리자 권한 불필요. 가벼운 편집기라 lite 프로필의 기본 편집기이며, 에이전트 패널에서 ACP로 Claude·Codex·OpenCode 등을 붙여 쓸 수 있음. 사용자 설정 `%APPDATA%\Zed\settings.json`에 텔레메트리 끄기를 넣음. core의 [setup.cmd](setup.cmd)는 여기에 OpenCode 에이전트 등록과 cmd 터미널 지정까지 넣음)
-- 다시 실행 시: Zed가 설치돼 있고 텔레메트리가 꺼져 있으면 건너뜀
+- Setup: [scripts/setup-zed.ps1](scripts/setup-zed.ps1) (공식 GitHub 릴리스 설치 파일로 per-user 설치, 관리자 권한 불필요. 가벼운 편집기라 lite 프로필의 기본 편집기이며, 에이전트 패널에서 ACP로 Claude·Codex·OpenCode 등을 붙여 쓸 수 있음. 사용자 설정 `%APPDATA%\Zed\settings.json`에 텔레메트리 끄기, 모든 폴더 신뢰(`session.trust_all_worktrees`), 온보딩 배너 숨김, 터미널 패널 시작 시 열기(`terminal.starts_open`)를 넣고, 시작 메뉴 바로가기가 `~/silent_sdk`를 기본 폴더로 열게 함. core의 [setup.cmd](setup.cmd)는 여기에 OpenCode 에이전트 등록과 cmd 터미널 지정까지 넣음)
+- 다시 실행 시: Zed가 설치돼 있고 위 기본값이 모두 들어가 있으면 건너뜀(바로가기는 매번 맞춤)
 
 ### vscode
 - Setup: [scripts/setup-vscode.ps1](scripts/setup-vscode.ps1) (`-Profile standard` 이상에서만 실행하고 lite에서는 건너뜀. 관리자 세션이어도 per-user 설치, 탐색기 오른쪽 버튼 메뉴 제거. Windows 공통 스크립트, desktop·thinkpad-s2-2g도 사용. 관리자 권한 세션이면 시스템 전체 설치, 아니면 사용자 범위 설치)

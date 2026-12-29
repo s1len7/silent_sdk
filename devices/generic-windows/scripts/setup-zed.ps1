@@ -1,7 +1,9 @@
 ﻿# Install Zed (lightweight editor with an agent panel: Claude, Codex and
 # OpenCode attach over ACP) from the official GitHub release installer.
-# Per-user Inno Setup, no admin rights needed. Telemetry is turned off in
-# the user settings; signing in and adding agents stay user steps.
+# Per-user Inno Setup, no admin rights needed. User settings get telemetry
+# off, trust-all-folders, no onboarding banner and terminal-starts-open;
+# the Start Menu shortcut opens ~/silent_sdk. Signing in and adding
+# agents stay user steps.
 
 # silent-log: status lines go through Write-LogConsole; fall back to plain
 # Write-Host output when the helper is not available (standalone copy).
@@ -25,38 +27,74 @@ function Skip-Step($reason) {
     $global:SetupStepSkipped = $true
 }
 
-function Test-TelemetryOff {
-    if (-not (Test-Path -LiteralPath $settingsFile -PathType Leaf)) { return $false }
+function Get-ZedSetting {
+    if (-not (Test-Path -LiteralPath $settingsFile -PathType Leaf)) { return $null }
     try {
-        $settings = Get-Content -LiteralPath $settingsFile -Raw | ConvertFrom-Json
+        return Get-Content -LiteralPath $settingsFile -Raw | ConvertFrom-Json
     } catch {
-        return $false
+        return $null
     }
-    return ($settings.telemetry.diagnostics -eq $false) -and
-        ($settings.telemetry.metrics -eq $false)
 }
 
-function Sync-TelemetryOff {
+# Guaranteed defaults: telemetry off, every folder trusted, onboarding
+# banner hidden, terminal panel open on startup.
+function Test-SettingsSynced {
+    $settings = Get-ZedSetting
+    if (-not $settings) { return $false }
+    return ($settings.telemetry.diagnostics -eq $false) -and
+        ($settings.telemetry.metrics -eq $false) -and
+        ($settings.session.trust_all_worktrees -eq $true) -and
+        ($settings.title_bar.show_onboarding_banner -eq $false) -and
+        ($settings.terminal.starts_open -eq $true)
+}
+
+function Set-NestedSetting {
+    [CmdletBinding(SupportsShouldProcess)]
+    param($Settings, $Section, $Key, $Value)
+    if (-not $PSCmdlet.ShouldProcess($Key, 'Set Zed setting')) { return }
+    if (-not $Settings.PSObject.Properties[$Section]) {
+        $Settings | Add-Member -NotePropertyName $Section -NotePropertyValue ([pscustomobject]@{})
+    }
+    if ($Settings.$Section.PSObject.Properties[$Key]) {
+        $Settings.$Section.$Key = $Value
+    } else {
+        $Settings.$Section | Add-Member -NotePropertyName $Key -NotePropertyValue $Value
+    }
+}
+
+function Sync-ZedSetting {
     $dir = Split-Path $settingsFile -Parent
     New-Item -ItemType Directory -Force $dir | Out-Null
-    $settings = $null
-    if (Test-Path -LiteralPath $settingsFile -PathType Leaf) {
-        try { $settings = Get-Content -LiteralPath $settingsFile -Raw | ConvertFrom-Json } catch { $settings = $null }
-    }
+    $settings = Get-ZedSetting
     if (-not $settings) { $settings = [pscustomobject]@{} }
-    $telemetry = [pscustomobject]@{ diagnostics = $false; metrics = $false }
-    if ($settings.PSObject.Properties['telemetry']) {
-        $settings.telemetry = $telemetry
-    } else {
-        $settings | Add-Member -NotePropertyName 'telemetry' -NotePropertyValue $telemetry
-    }
+    Set-NestedSetting -Settings $settings -Section 'telemetry' -Key 'diagnostics' -Value $false
+    Set-NestedSetting -Settings $settings -Section 'telemetry' -Key 'metrics' -Value $false
+    Set-NestedSetting -Settings $settings -Section 'session' -Key 'trust_all_worktrees' -Value $true
+    Set-NestedSetting -Settings $settings -Section 'title_bar' -Key 'show_onboarding_banner' -Value $false
+    Set-NestedSetting -Settings $settings -Section 'terminal' -Key 'starts_open' -Value $true
     $json = $settings | ConvertTo-Json -Depth 10
     [IO.File]::WriteAllText($settingsFile, $json, (New-Object Text.UTF8Encoding($false)))
-    Write-LogConsole 'setup-zed' "Zed telemetry turned off in $settingsFile"
+    Write-LogConsole 'setup-zed' "Zed defaults synced in $settingsFile (telemetry off, trust all folders, no onboarding banner, terminal starts open)"
 }
 
-if ((Test-Path -LiteralPath $zedExe -PathType Leaf) -and (Test-TelemetryOff)) {
-    Skip-Step "Zed is already installed with telemetry off: $zedExe"
+# Point the Start Menu shortcut at ~/silent_sdk so Zed opens that folder
+# by default when launched from the shortcut.
+function Sync-ZedShortcut {
+    $sdkDir = Join-Path $HOME 'silent_sdk'
+    if (-not (Test-Path -LiteralPath $sdkDir -PathType Container)) { return }
+    $shortcutPath = Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs\Zed.lnk'
+    $shell = New-Object -ComObject WScript.Shell
+    $shortcut = $shell.CreateShortcut($shortcutPath)
+    $shortcut.TargetPath = $zedExe
+    $shortcut.Arguments = '"' + $sdkDir + '"'
+    $shortcut.WorkingDirectory = $sdkDir
+    $shortcut.Save()
+    Write-LogConsole 'setup-zed' "Zed shortcut opens $sdkDir by default: $shortcutPath"
+}
+
+if ((Test-Path -LiteralPath $zedExe -PathType Leaf) -and (Test-SettingsSynced)) {
+    Sync-ZedShortcut
+    Skip-Step "Zed is already installed with defaults synced: $zedExe"
     return
 }
 
@@ -87,5 +125,6 @@ if (-not (Test-Path -LiteralPath $zedExe -PathType Leaf)) {
     Write-LogConsole 'setup-zed' "Zed installed in ${elapsed}s: $zedExe"
 }
 
-if (-not (Test-TelemetryOff)) { Sync-TelemetryOff }
+if (-not (Test-SettingsSynced)) { Sync-ZedSetting }
+Sync-ZedShortcut
 Write-LogConsole 'setup-zed' 'Next step (user): start Zed and add agents from the ACP registry in the agent panel'
