@@ -132,6 +132,7 @@
 - [bank-statement-ocr](tools/bank-statement-ocr/README.md): bank-statement-ocr
 - [bw-session](tools/bw-session/README.md): bw-session
 - [channel-ops](tools/channel-ops/README.md): 채널 운영 자동화 (`tools/channel-ops`)
+- [channel-purge](tools/channel-purge/README.md): channel-purge
 - [claude-switch](tools/claude-switch/README.md): claude-switch
 - [codyssey](tools/codyssey/README.md): codyssey
 - [control-chat-ui](tools/control-chat-ui/README.md): control-chat-ui
