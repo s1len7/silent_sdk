@@ -716,6 +716,17 @@ function Sync-TrayIcon {
         $sizeMenu.DropDownItems.Add($depthItem) | Out-Null
     }
     $menu.Items.Add($sizeMenu) | Out-Null
+    $tuiItem = $menu.Items.Add('TUI 열기')
+    $tuiItem.Add_Click({
+        try {
+            $python = Get-ChildItem "$env:LOCALAPPDATA\Programs\Python\Python3*\python.exe" -ErrorAction SilentlyContinue |
+                Sort-Object FullName -Descending | Select-Object -First 1
+            $pythonCmd = if ($python) { $python.FullName } else { 'python' }
+            $tuiScript = Join-Path $scriptDir 'tui.py'
+            # headless-ok: user-clicked console
+            Start-Process powershell.exe -ArgumentList '-NoProfile', '-Command', "& '$pythonCmd' '$tuiScript'"
+        } catch { Write-TrayError 'tui' $_ }
+    })
     # YouTube singleton (tools/youtube/youtube-singleton.ps1): play focuses the existing YouTube
     # tab or opens the configured autoplay URL once; pause uses the
     # Windows media session so focus is not stolen.
