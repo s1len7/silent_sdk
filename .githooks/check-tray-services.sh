@@ -9,6 +9,8 @@
 #      "source": "tools/agent-bridge/<이름>" 항목이 있어야 한다.
 #   2. Register-ScheduledTask로 예약 작업을 등록하는 스크립트의 작업 이름은
 #      같은 파일의 services(task)나 exemptTasks에 있어야 한다.
+#   3. 트레이가 직접 띄우는 상시 자식 프로세스(ShouldProcess '<파일>' Start)는
+#      같은 파일의 services(match)나 exemptProcesses에 있어야 한다.
 # 상시 서비스가 아닌 작업은 exemptTasks에 이유와 함께 적어 의도된 제외임을
 # 남긴다. 작업 이름은 $taskName 같은 변수 대입과 -TaskName 리터럴에서 읽는다.
 
@@ -84,10 +86,29 @@ while IFS= read -r m; do
 done < "$matches_file"
 rm -f "$matches_file"
 
-# 3. 메뉴 테마: 서브메뉴(DropDownItems)가 있으면 테마 적용이 드롭다운까지
+# 4. 트레이가 직접 띄우는 상시 자식 프로세스.
+# 예약 작업도 브리지 실행기도 아닌데 트레이 안에서 폴링 프로세스를 새로
+# 만들면 감시 목록에서 빠진다. ShouldProcess '<파일>' Start로 시작하는
+# 상시 프로세스는 services(match)나 exemptProcesses(이유 포함)에 있어야 한다.
+tray_ps1="$root/tools/silent-tray/tray-status.ps1"
+if [ -f "$tray_ps1" ]; then
+    starters=$(grep -oE "ShouldProcess\('[^']+', 'Start'\)" "$tray_ps1" |
+        sed -E "s/^ShouldProcess\('//; s/', 'Start'\)$//" | sort -u)
+    starters_file=$(mktemp)
+    printf '%s\n' "$starters" > "$starters_file"
+    while IFS= read -r name; do
+        [ -n "$name" ] || continue
+        if ! grep -Fq "\"$name\"" "$config"; then
+            echo "tray: resident process '$name' is started by the tray but has no entry in tray-config.json (add it to services, or to exemptProcesses with a reason)" >&2
+            fail=1
+        fi
+    done < "$starters_file"
+    rm -f "$starters_file"
+fi
+
+# 5. 메뉴 테마: 서브메뉴(DropDownItems)가 있으면 테마 적용이 드롭다운까지
 #    재귀해야 하고, 색상은 실행 환경(OS 빌드)을 감지해 골라야 한다.
 #    최상위 항목만 칠하면 서브메뉴 글자가 다크 모드에서 안 읽힌다.
-tray_ps1="$root/tools/silent-tray/tray-status.ps1"
 if [ -f "$tray_ps1" ] && grep -Fq 'DropDownItems.Add' "$tray_ps1"; then
     if ! grep -Fq 'HasDropDownItems' "$tray_ps1"; then
         echo "tray: submenu exists but theme does not recurse into DropDownItems (HasDropDownItems check missing)" >&2
