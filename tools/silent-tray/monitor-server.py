@@ -198,8 +198,19 @@ const t=new URLSearchParams(location.search).get('t')||'';
 const list=document.getElementById('list'),msg=document.getElementById('msg');
 const loginBox=document.getElementById('login');
 const updBox=document.getElementById('updBox'),verTag=document.getElementById('verTag');
+const chkUpdBtn=document.getElementById('chkUpdBtn'),applyUpdBtn=document.getElementById('applyUpdBtn');
+let updBusy=false;
+function setUpdBusy(busy){
+  updBusy=busy;
+  chkUpdBtn.disabled=busy;
+  applyUpdBtn.disabled=busy;
+  chkUpdBtn.style.opacity=busy?'.5':'1';
+  applyUpdBtn.style.opacity=busy?'.5':'1';
+}
 async function checkUpdate(){
-  msg.textContent='업데이트 확인 중…';
+  if(updBusy)return;
+  setUpdBusy(true);
+  msg.textContent='[1/1] 원격 버전 확인 중…';
   try{
     const r=await fetch('/api/update-check?t='+encodeURIComponent(t));
     const d=await r.json();
@@ -209,19 +220,57 @@ async function checkUpdate(){
       ?('업데이트 있음: '+(d.remote&&d.remote.label||''))
       :('최신 버전 ('+(d.running&&d.running.label||'')+')');
   }catch(e){msg.textContent='연결 실패';}
+  finally{setUpdBusy(false);}
+}
+async function waitForRestart(prevLabel){
+  const maxTries=12;
+  for(let i=1;i<=maxTries;i++){
+    msg.textContent='[3/3] 재시작 복귀 확인 중… ('+i+'/'+maxTries+')';
+    await new Promise(res=>setTimeout(res,1500));
+    try{
+      const r=await fetch('/api/update-check?t='+encodeURIComponent(t));
+      if(!r.ok)continue;
+      const d=await r.json();
+      const next=(d.running&&d.running.label)||'';
+      if(next)verTag.textContent=next;
+      if(!prevLabel||next!==prevLabel||i>=3){
+        msg.textContent=next&&next!==prevLabel
+          ?('업데이트 완료: '+next)
+          :('재시작 완료 ('+(next||'정상')+')');
+        refresh();
+        return;
+      }
+    }catch(e){}
+  }
+  msg.textContent='복귀 대기 시간 초과 — 잠시 후 새로고침하세요';
 }
 async function applyUpdate(){
-  msg.textContent='업데이트 적용 중…';
+  if(updBusy)return;
+  const prevLabel=verTag.textContent||'';
+  setUpdBusy(true);
+  msg.textContent='[1/3] git pull 및 업데이트 적용 중…';
+  let needPoll=false;
   try{
     const r=await fetch('/api/update?t='+encodeURIComponent(t),{method:'POST',
       headers:{'Content-Type':'application/json'},body:'{}'});
     const d=await r.json();
-    msg.textContent=d.message||d.error||(r.ok?'완료':'실패');
-  }catch(e){msg.textContent='재시작 중이거나 연결 실패';}
-  setTimeout(refresh,2500);
+    if(!r.ok){msg.textContent=d.error||'업데이트 실패';return;}
+    if(d.restart_needed){
+      needPoll=true;
+      msg.textContent='[2/3] 재시작 대기 중…';
+    }else{
+      msg.textContent=d.message||'최신 상태입니다.';
+      refresh();
+    }
+  }catch(e){
+    needPoll=true;
+    msg.textContent='[2/3] 재시작 연결 전환 중…';
+  }
+  if(needPoll)await waitForRestart(prevLabel);
+  setUpdBusy(false);
 }
-document.getElementById('chkUpdBtn').onclick=checkUpdate;
-document.getElementById('applyUpdBtn').onclick=applyUpdate;
+chkUpdBtn.onclick=checkUpdate;
+applyUpdBtn.onclick=applyUpdate;
 async function login(body){
   try{
     const r=await fetch('/api/login',{method:'POST',
