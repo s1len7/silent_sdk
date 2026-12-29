@@ -17,7 +17,11 @@
       "match": "pickle-remote-bridge",
       "port": 8790,
       "task": "Remote Bridge",
-      "source": "tools/pickle-remote-bridge"
+      "source": "tools/silent-tray/pickle-remote-bridge",
+      "launch": {
+        "file": "powershell",
+        "args": "-NoProfile -ExecutionPolicy Bypass -File pickle-remote-bridge\\run.ps1 -Supervise"
+      }
     },
     {
       "name": "PhoneBox NAS Tunnel",
@@ -31,14 +35,22 @@
       "process": "node",
       "match": "server.ts",
       "port": 7799,
-      "task": "Freebuff Bridge"
+      "task": "Freebuff Bridge",
+      "launch": {
+        "file": "cmd",
+        "args": "/c agent-bridge\\freebuff-bridge.cmd"
+      }
     },
     {
       "name": "agent-bridge",
       "process": "pythonw",
       "match": "middleware",
       "port": 14674,
-      "task": "agent-bridge"
+      "task": "agent-bridge",
+      "launch": {
+        "file": "pythonw",
+        "args": "agent-bridge\\middleware.py --config agent-bridge\\config.json"
+      }
     },
     {
       "name": "slack@agent-bridge",
@@ -46,7 +58,11 @@
       "match": "agent-bridge\\slack\\bridge.mjs",
       "port": 0,
       "task": "Slack Relay Bridge",
-      "source": "tools/agent-bridge/slack"
+      "source": "tools/silent-tray/agent-bridge/slack",
+      "launch": {
+        "file": "powershell",
+        "args": "-NoProfile -ExecutionPolicy Bypass -File agent-bridge\\slack\\run-profile-bridge.ps1 -BotProfile relay"
+      }
     },
     {
       "name": "agentpeerchat@agent-bridge",
@@ -54,7 +70,7 @@
       "match": "bridge.py --profile all",
       "port": 0,
       "task": "AgentPeerChat Relay",
-      "source": "tools/agent-bridge/agentpeerchat"
+      "source": "tools/silent-tray/agent-bridge/agentpeerchat"
     },
     {
       "name": "discord@agent-bridge",
@@ -62,7 +78,11 @@
       "match": "discord",
       "port": 0,
       "task": "Discord Agent Bridge",
-      "source": "tools/agent-bridge/discord"
+      "source": "tools/silent-tray/agent-bridge/discord",
+      "launch": {
+        "file": "powershell",
+        "args": "-NoProfile -ExecutionPolicy Bypass -File agent-bridge\\discord\\run.ps1 -BotProfile all -ConfigPath config.json"
+      }
     },
     {
       "name": "reason@agent-bridge",
@@ -70,7 +90,11 @@
       "match": "agent-bridge\\reason\\bridge.py",
       "port": 0,
       "task": "ReasonDuckchatBridge",
-      "source": "tools/agent-bridge/reason"
+      "source": "tools/silent-tray/agent-bridge/reason",
+      "launch": {
+        "file": "powershell",
+        "args": "-NoProfile -ExecutionPolicy Bypass -File agent-bridge\\reason\\run.ps1"
+      }
     },
     {
       "name": "youtube-ad-skip",
@@ -78,7 +102,17 @@
       "match": "youtube-ad-skip.ps1",
       "port": 0,
       "task": "",
-      "source": "tools/youtube"
+      "source": "tools/silent-tray/youtube"
+    },
+    {
+      "name": "headless-duckapi",
+      "process": "powershell",
+      "match": "headless-duckapi\\run.ps1",
+      "task": "",
+      "launch": {
+        "file": "powershell",
+        "args": "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File ..\\headless-duckapi\\run.ps1"
+      }
     }
   ],
   "periodicTasks": [
@@ -134,6 +168,14 @@
     {
       "task": "Sandbox",
       "reason": "로그인 시 샌드박스 1회 실행 작업"
+    },
+    {
+      "task": "discord-agent-bridge",
+      "reason": "silent-tray 감독 전환 후 모듈별 예약 작업 제거, 셋업 스크립트 잔여 등록명"
+    },
+    {
+      "task": "freebuff-bridge",
+      "reason": "silent-tray 감독 전환 후 모듈별 예약 작업 제거, 셋업 스크립트 잔여 등록명"
     }
   ],
   "shortcuts": [

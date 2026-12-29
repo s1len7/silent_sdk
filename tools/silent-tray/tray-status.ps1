@@ -205,7 +205,7 @@ function Stop-MonitorServer {
 # without stealing focus. Toggled from the tray menu; autostarts with the
 # tray when tray-config.json youtube.adSkip.enabled is true.
 $script:adSkipProc = $null
-$adSkipScript = Join-Path $scriptDir '..\youtube\youtube-ad-skip.ps1'
+$adSkipScript = Join-Path $scriptDir 'youtube\youtube-ad-skip.ps1'
 
 function Test-AdSkipWatcher {
     return ($script:adSkipProc -and -not $script:adSkipProc.HasExited)
@@ -267,6 +267,55 @@ function Get-TrayConfig {
         return (Get-Content $configPath -Raw -Encoding UTF8 | ConvertFrom-Json)
     } catch { Write-Verbose $_.Exception.Message }
     return $null
+}
+
+
+# Module supervisor: silent-tray launches every submodule that has a
+# "launch" entry in tray-config.json and relaunches it when it dies.
+# Only the Silent Tray scheduled task remains; modules no longer have
+# their own tasks (a dead child used to go unnoticed). A module the user
+# stopped from the monitor page leaves a stopped-<name> flag file and is
+# not relaunched until started again.
+$script:moduleProcs = @{}
+function Test-ModuleRunning {
+    param($Svc)
+    $match = ([string]$Svc.match).ToLowerInvariant()
+    if (-not $match) { return $true }
+    $found = Get-CimInstance Win32_Process -ErrorAction SilentlyContinue |
+        Where-Object { $_.CommandLine -and $_.CommandLine.ToLowerInvariant().Contains($match) } |
+        Select-Object -First 1
+    return ($null -ne $found)
+}
+function Invoke-ModuleEnsure {
+    $cfg = Get-TrayConfig
+    if ($null -eq $cfg -or $null -eq $cfg.services) { return }
+    foreach ($svc in @($cfg.services)) {
+        if ($null -eq $svc.launch) { continue }
+        $name = [string]$svc.name
+        $flag = Join-Path $scriptDir ("stopped-" + ($name -replace '[^A-Za-z0-9_-]', '_') + ".flag")
+        if (Test-Path $flag) { continue }
+        if (Test-ModuleRunning $svc) { continue }
+        try {
+            $file = [string]$svc.launch.file
+            $argStr = [string]$svc.launch.args
+            $exe = switch ($file) {
+                'pythonw' { (Get-Command pythonw.exe -ErrorAction SilentlyContinue).Source }
+                'powershell' { 'conhost.exe' }
+                'cmd' { 'conhost.exe' }
+                default { $file }
+            }
+            if (-not $exe) { continue }
+            $argsList = if ($file -eq 'powershell') { @('--headless', 'powershell.exe') + ($argStr -split ' ') }
+                        elseif ($file -eq 'cmd') { @('--headless', 'cmd.exe') + ($argStr -split ' ') }
+                        else { $argStr -split ' ' }
+            $proc = Start-Process -FilePath $exe -PassThru -WorkingDirectory $scriptDir -ArgumentList $argsList
+            if ($null -ne $proc) {
+                $script:moduleProcs[$name] = $proc
+                Register-ChildProcess -Proc $proc -Label $name
+                Write-LogConsole 'silent-tray' "module launched name=$name pid=$($proc.Id)"
+            }
+        } catch { Write-TrayError "module-$name" $_ }
+    }
 }
 
 function Get-PollInterval {
@@ -541,6 +590,8 @@ param()
         }
     }
     $cached = $script:themeCache[$themeKey]
+    if ($script:appliedThemeKey -eq $themeKey -and $menu.Visible) { return }
+    $script:appliedThemeKey = $themeKey
     $menu.BackColor=$ct.Bg
     $menu.Renderer=$cached.Renderer
     $menu.ShowImageMargin=$false
@@ -742,15 +793,15 @@ function Sync-TrayIcon {
     $menu.Items.Add($sizeMenu) | Out-Null
     $tuiItem = $menu.Items.Add('TUI 열기')
     $tuiItem.Add_Click({ Open-Tui })
-    # YouTube singleton (tools/youtube/youtube-singleton.ps1): play focuses the existing YouTube
+    # YouTube singleton (tools/silent-tray/youtube/youtube-singleton.ps1): play focuses the existing YouTube
     # tab or opens the configured autoplay URL once; pause uses the
     # Windows media session so focus is not stolen.
-    foreach ($ytMode in @('play', 'pause')) {
-        $ytLabel = if ($ytMode -eq 'play') { '▶ YouTube 재생' } else { '⏸ YouTube 일시정지' }
+    foreach ($ytMode in @('play', 'pause', 'find', 'widget')) {
+        $ytLabel = switch ($ytMode) { 'play' { '▶ YouTube 재생' } 'pause' { '⏸ YouTube 일시정지' } 'find' { '🔍 YouTube 창 찾기' } 'widget' { '🪟 YouTube 위젯 창' } }
         $ytItem = $menu.Items.Add($ytLabel)
         $ytItem.Add_Click({
             try {
-                $ytScript = Join-Path $scriptDir '..\youtube\youtube-singleton.ps1'
+                $ytScript = Join-Path $scriptDir 'youtube\youtube-singleton.ps1'
                 $ytConfig = Join-Path $scriptDir 'tray-config.json'
                 Start-Process conhost.exe -ArgumentList '--headless', 'powershell.exe', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $ytScript, '-Mode', $ytMode, '-ConfigPath', $ytConfig
             } catch { Write-TrayError "youtube-$ytMode" $_ }
@@ -792,6 +843,17 @@ function Sync-TrayIcon {
             Invoke-TraySelfUpdate
         } catch { Write-TrayError 'update' $_ }
     })
+    $restartItem = $menu.Items.Add('🔁 트레이 재시작')
+    $restartItem.Add_Click({
+        try {
+            Show-TrayNotice '트레이를 재시작합니다...' 'Info'
+            $relaunchCmd = "Start-Sleep -Seconds 2; if (Get-ScheduledTask -TaskName '$script:taskName' -ErrorAction SilentlyContinue) { Start-ScheduledTask -TaskName '$script:taskName' }"
+            Start-Process conhost.exe -ArgumentList '--headless', 'powershell.exe', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', $relaunchCmd
+            try { Stop-MonitorServer } catch { Write-Verbose $_.Exception.Message }
+            $icon.Visible = $false
+            [System.Windows.Forms.Application]::Exit()
+        } catch { Write-TrayError 'restart' $_ }
+    })
     $r = $menu.Items.Add('Refresh')
     $r.Add_Click({ try { Sync-TrayIcon } catch { Write-TrayError 'refresh' $_ } })
     $e = $menu.Items.Add('Exit indicator')
@@ -828,6 +890,7 @@ $timer.Add_Tick({
         $poll = Get-PollInterval
         if ($poll -gt 0 -and $script:elapsed -ge $poll) {
             $script:elapsed = 0
+            Invoke-ModuleEnsure
             Sync-TrayIcon
         } elseif ($script:elapsed % 15 -eq 0) {
             # SSH badge must flip to stale even between service polls
@@ -984,6 +1047,7 @@ $script:trayVersion = $bootVer.Label
 $script:trayCommit = $bootVer.Commit
 
 Start-MonitorServer
+Invoke-ModuleEnsure
 $bootCfg = Get-TrayConfig
 if ($null -ne $bootCfg -and $null -ne $bootCfg.youtube -and $null -ne $bootCfg.youtube.adSkip -and $bootCfg.youtube.adSkip.enabled) {
     Start-AdSkipWatcher

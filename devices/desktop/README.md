@@ -573,6 +573,9 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
   - 다시 실행 시: `Pickle.Desktop` 패키지가 있으면 건너뜀
 - 텔레메트리·데이터: 로컬에서 끌 설정은 확인하지 못해 이 단계에서 바꾸지 않음. 계정·데이터 설정은 앱 안에서 함
 - 첫 실행 때 시작 메뉴에서 Pickle을 열어 로그인함
+- 샌드박스: [scripts/setup-sandbox.ps1](scripts/setup-sandbox.ps1) (Windows Sandbox 기능을 켜고, 열 때마다 샌드박스 안에 Pickle과 Muse를 자동 설치·실행하는 `tmp\sandbox\sandbox.wsb`를 준비함. Muse는 공용 `setup-winget.ps1`로 winget을 먼저 깔고 지역을 호스트와 같게 맞춘 뒤 `setup-muse.ps1`로 Store 앱을 설치함(샌드박스 기본 지역 '세계'는 Store 소스가 거부함). 단계별 결과는 `tmp\sandbox\install-steps.log`에 남음. 설치 파일은 `pickle.com/download/windows`에서 최신 `.msix`를 받아 씀. 샌드박스는 닫으면 지워져 로그인은 매번 직접 함. 같은 계정이면 일일 사용량 한도는 본체와 공유함)
+  - 다시 실행 시: 샌드박스 기능이 켜져 있고 설정 파일·`.msix`·로그인 자동 실행 예약 작업이 준비돼 있으면 건너뜀
+  - 사용법: 로그인하면 샌드박스가 자동으로 열리고 Pickle과 Muse(Microsoft Store 공식 앱) 설치·실행이 자동 시작됨. 로그인은 각각 직접 함
 
 ### Hermes Agent
 
@@ -605,12 +608,12 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
 
 ### Hermes agent-bridge 연결
 
-- Setup: [scripts/setup-hermes-agent-bridge.ps1](scripts/setup-hermes-agent-bridge.ps1) (Hermes에서 Junie·Kilo·Freebuff를 `/model custom:agent-bridge:junie`·`custom:agent-bridge:kilo`·`custom:agent-bridge:freebuff`로 쓰게 연결. `tools/agent-bridge/config.json`의 localhost 포트·토큰·세 모델 활성화, `agent-bridge` 로그온 작업, Hermes `config.yaml`의 `providers.agent-bridge`와 `.env`의 `AGENT_BRIDGE_API_KEY`를 보장하고, 옛 이름 `custom:agent-relay` 등록과 옛 `.env` 키는 지움. 토큰 값은 출력하지 않고, 고치는 설정 파일은 백업함. 저장소 안 파일 백업은 토큰이 커밋되지 않게 `%LOCALAPPDATA%\silent-sdk\backups`에 둠. `providers.agent-bridge`와 `model_overrides.custom:agent-bridge` 블록은 표준 형태로 덮어씀)
+- Setup: [scripts/setup-hermes-agent-bridge.ps1](scripts/setup-hermes-agent-bridge.ps1) (Hermes에서 Junie·Kilo·Freebuff를 `/model custom:agent-bridge:junie`·`custom:agent-bridge:kilo`·`custom:agent-bridge:freebuff`로 쓰게 연결. `tools/silent-tray/agent-bridge/config.json`의 localhost 포트·토큰·세 모델 활성화, `agent-bridge` 로그온 작업, Hermes `config.yaml`의 `providers.agent-bridge`와 `.env`의 `AGENT_BRIDGE_API_KEY`를 보장하고, 옛 이름 `custom:agent-relay` 등록과 옛 `.env` 키는 지움. 토큰 값은 출력하지 않고, 고치는 설정 파일은 백업함. 저장소 안 파일 백업은 토큰이 커밋되지 않게 `%LOCALAPPDATA%\silent-sdk\backups`에 둠. `providers.agent-bridge`와 `model_overrides.custom:agent-bridge` 블록은 표준 형태로 덮어씀)
   - 다시 실행 시: 위 값이 모두 맞고 middleware `/v1/models`에 `junie`·`kilo`·`freebuff`가 보이면 건너뜀. 빠진 부분만 복구하고, bridge 설정을 고치면 middleware를 재시작해 다시 확인함. `agent-bridge` 작업을 일부러 꺼 뒀으면 되살리지 않음
-- 의존성: Python·Freebuff CLI·Kilo CLI·Hermes Agent·Junie CLI 단계 뒤에 실행함. 세 CLI 명령이 없으면 실패로 알리고, 로그인은 확인하지 않음. Freebuff 모델은 별도 Freebuff Bridge(`127.0.0.1:7799`, [tools/agent-bridge/setup-freebuff-bridge.ps1](../../tools/agent-bridge/setup-freebuff-bridge.ps1))도 떠 있어야 답함. 이 브리지 설치는 desktop 전체 셋업에 포함되지 않고, 작업이 이미 등록돼 켜져 있으면 이 단계가 멈춘 브리지를 다시 시작해 health를 확인함. 작업을 일부러 꺼 뒀으면 되살리지 않음
+- 의존성: Python·Freebuff CLI·Kilo CLI·Hermes Agent·Junie CLI 단계 뒤에 실행함. 세 CLI 명령이 없으면 실패로 알리고, 로그인은 확인하지 않음. Freebuff 모델은 별도 freebuff-bridge(`127.0.0.1:7799`, [tools/silent-tray/agent-bridge/setup-freebuff-bridge.ps1](../../tools/silent-tray/agent-bridge/setup-freebuff-bridge.ps1))도 떠 있어야 답함. 이 브리지 설치는 desktop 전체 셋업에 포함되지 않고, 작업이 이미 등록돼 켜져 있으면 이 단계가 멈춘 브리지를 다시 시작해 health를 확인함. 작업을 일부러 꺼 뒀으면 되살리지 않음
 - 텔레메트리: 이 단계가 추가하는 수집은 없음. middleware는 `127.0.0.1`에만 바인딩하고 `usage.log`에 대화 본문과 토큰을 기록하지 않음
 - 적용: provider를 고친 뒤에는 Hermes 게이트웨이·Desktop 앱을 재시작해야 새 이름이 보이고, 기존 방에서는 `/model custom:agent-bridge:junie` 등으로 모델을 다시 골라야 함
-- 구조와 어댑터 설명: [tools/agent-bridge/README.md](../../tools/agent-bridge/README.md)
+- 구조와 어댑터 설명: [tools/silent-tray/agent-bridge/README.md](../../tools/silent-tray/agent-bridge/README.md)
 
 
 ### AI 에이전트 공통 규칙 연결
@@ -632,14 +635,14 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
 | Hermes Agent | `%LOCALAPPDATA%\hermes\SOUL.md` (`HERMES_HOME`이 있으면 그 폴더) | 경로를 읽고 따르라는 문장 (매 실행 시 `SOUL.md`를 읽음) |
 | Kiro CLI | `~\.kiro\steering\AGENTS.md` | 경로를 읽고 따르라는 문장 (전역 steering으로 항상 포함됨) |
 | Devin CLI | `%APPDATA%\devin\AGENTS.md` | 경로를 읽고 따르라는 문장 (전역 규칙으로 자동으로 읽음) |
-| Junie CLI | (별도 전역 `AGENTS.md` 연결 없음 — `.junie/` 및 `OpenAgentRelay` 연동) | `tools/agent-bridge/` `junie` 어댑터 경유 |
-| Freebuff | (별도 전역 `AGENTS.md` 연결 없음 — `Freebuff-OWUI` PTY 브리지) | `tools/agent-bridge/` `freebuff` 어댑터 경유 |
-| Grok Build | (별도 전역 `AGENTS.md` 연결 없음 — `OpenAgentRelay` `cli` 어댑터) | `tools/agent-bridge/` 경유 |
+| Junie CLI | (별도 전역 `AGENTS.md` 연결 없음 — `.junie/` 및 `OpenAgentRelay` 연동) | `tools/silent-tray/agent-bridge/` `junie` 어댑터 경유 |
+| Freebuff | (별도 전역 `AGENTS.md` 연결 없음 — `Freebuff-OWUI` PTY 브리지) | `tools/silent-tray/agent-bridge/` `freebuff` 어댑터 경유 |
+| Grok Build | (별도 전역 `AGENTS.md` 연결 없음 — `OpenAgentRelay` `cli` 어댑터) | `tools/silent-tray/agent-bridge/` 경유 |
 | DuckChat (`duck.ai`) | (로컬 CLI 래퍼 — 별도 전역 규칙 없음) | `OpenAgentRelay` `cli` 어댑터 경유 (`agent-bridge/slack` / `agent-bridge/agentpeerchat`) |
 
 - 전체 에이전트 통합표(무료 한도·리셋 시각·예약작업·데이터 학습·`as-is` 우선순위): [../../docs/architecture/agent-free-quota-resets.md](../../docs/architecture/agent-free-quota-resets.md)
 - 공용 자동 작업 재개(Auto-Resume) 알고리즘: [../../docs/architecture/agent-auto-resume.md](../../docs/architecture/agent-auto-resume.md)
-- 통합 중계기(`OpenAgentRelay`) 어댑터 구조: [../../tools/agent-bridge/README.md](../../tools/agent-bridge/README.md)
+- 통합 중계기(`OpenAgentRelay`) 어댑터 구조: [../../tools/silent-tray/agent-bridge/README.md](../../tools/silent-tray/agent-bridge/README.md)
 
 - 폴더 신뢰: 신뢰 확인 화면이 있는 에이전트는 홈 폴더를 신뢰 목록에 등록해 첫 실행 확인을 없앰 (`Set-AgentFolderTrust`). 대상은 Copilot CLI(`~\.copilot\config.json` `trustedFolders`), Gemini CLI(`~\.gemini\trustedFolders.json` `TRUST_FOLDER`), Antigravity CLI(`trustedWorkspaces`), Cline CLI(`~\.cline\data\settings\trusted-workspaces.json`), Codex(`~\.codex\config.toml` `trust_level`), Claude Code(`~\.claude.json` `hasTrustDialogAccepted`)이며, 다시 실행 시 등록 여부를 검사해 빠졌으면 복구하고 SKIP 판단에도 포함. Gemini·Copilot은 홈 등록으로 하위 폴더까지 신뢰되고, 나머지는 정확한 경로 단위라 홈에서 시작할 때만 적용됨. Kiro·Junie는 인증 마커 방식이라 자동 등록하지 않고, Devin·Grok Build는 저장 위치 미확인, OpenCode·Kilo·Hermes·OpenClaw·DuckChat은 신뢰 화면이 없음
 - 지침서와 `opencode.json`의 기존 내용은 그대로 둠
@@ -890,17 +893,6 @@ irm https://reasonmachines.com/network/install.ps1 | iex
 - 한계: 실제 탐색·클라이언트 생성은 미확인(설치·dry-run까지 실측). 자격증명 가리기는 스크린샷·도구 오류로 새어 나갈 수 있음
 
 
-### duckchat
-
-- Setup: [../generic-windows/scripts/setup-duckchat.ps1](../generic-windows/scripts/setup-duckchat.ps1) (공용 모듈. [duckduckgo-chat-cli](https://github.com/benoitpetit/duckduckgo-chat-cli) 공식 GitHub 릴리스 실행 파일을 SHA-256 대조 후 `%LOCALAPPDATA%\Programs\duckchat\duckchat.exe`에 per-user 설치하고 User PATH에 등록. 관리자 권한 불필요. Chrome/Chromium 115 이상 필요)
-  - 다시 실행 시: 설치된 실행 파일과 User PATH 등록이 있으면 건너뜀
-- 텔레메트리: 별도 수집 설정 없음. 대화 내용은 Duck.ai로 전송됨
-- 사용법: `duckchat`으로 대화형 실행. 첫 실행 약관 수락은 설정에 미리 반영되고, 대시보드 비밀번호는 직접 설정
-
-</details>
-
-<details>
-<summary><strong>6. 서비스 · 대시보드 · 봇 · API · 알림 (12개 항목)</strong></summary>
 
 ### Obsidian
 
@@ -918,7 +910,7 @@ irm https://reasonmachines.com/network/install.ps1 | iex
 - Setup: [scripts/setup-discord.ps1](scripts/setup-discord.ps1) (desktop 전용. [Discord](https://discord.com) 앱을 공식 배포 경로(`discord.com`)의 설치 파일로 사용자 단위 설치하고 코드 서명을 확인함. 계정 가입·로그인은 사용자가 함)
   - 다시 실행 시: `%LOCALAPPDATA%\Discord` 아래 `Discord.exe`가 있고 자동 실행 항목이 없으면 건너뜀. 자동 실행(HKCU Run `Discord`) 항목이 있으면 제거함
   - 상태만 확인: `setup-discord.ps1 -CheckOnly`는 설치·변경 없이 설치와 자동 실행 상태만 보고함
-- 에이전트 단체채팅 봇 브리지는 [`tools/agent-bridge/discord/`](../../tools/agent-bridge/discord/README.md)에 있음. 봇 생성·토큰·초대·허용 목록 설정 순서는 그 README를 봄
+- 에이전트 단체채팅 봇 브리지는 [`tools/silent-tray/agent-bridge/discord/`](../../tools/silent-tray/agent-bridge/discord/README.md)에 있음. 봇 생성·토큰·초대·허용 목록 설정 순서는 그 README를 봄
 - 업데이트: 앱은 자체 업데이트함
 
 
@@ -984,6 +976,13 @@ irm https://reasonmachines.com/network/install.ps1 | iex
 - 검증 폴링 간격은 `tools/silent-tray/tray-config.json`의 `pollSeconds`(기본 60, 0이면 끔)로 바꿈
 - 아이폰 모니터 페이지: 같은 와이파이 아이폰에서 서비스 목록을 보고 켜기/끄기 가능. 트레이 메뉴 `Copy iPhone monitor URL`로 토큰 포함 주소를 복사. 포트 8777, 방화벽은 같은 서브넷만 허용(셋업 모듈이 규칙 추가, 관리자 권한 필요)
 
+### pickle-remote-bridge (원격 실행 브리지 상시 기동)
+
+- Setup: [scripts/setup-pickle-remote-bridge.ps1](scripts/setup-pickle-remote-bridge.ps1) (예약 작업 `remote-bridge`를 등록·활성화해 로그온 때 `tools/silent-tray/pickle-remote-bridge/run.ps1`을 창 없이 실행. 실패하면 1분 간격으로 다시 시작)
+  - 다시 실행 시: 예약 작업 설정·실행 상태·포트 수신이 모두 있으면 건너뜀. 수동 기동 프로세스가 포트를 잡고 있으면 중복 기동하지 않고 알림
+- 재시작은 `tools/silent-tray/pickle-remote-bridge/restart-bridge.ps1` (분리 실행 뒤 예약 작업으로 다시 띄움)
+- 방화벽 규칙과 `config.json`의 `host` 값은 이 셋업 범위 밖이라 장비에서 따로 맞춘다
+
 ### Codyssey Claude
 
 - Setup: [scripts/setup-codyssey-claude.ps1](scripts/setup-codyssey-claude.ps1) (`~/.claude/settings.json`의 `env`를 Codyssey 공개 API로 설정: `ANTHROPIC_BASE_URL=https://copa.codyssey.kr`, `ANTHROPIC_MODEL=claude-opus-4-8`, `ANTHROPIC_SMALL_FAST_MODEL=claude-haiku-4`. 다른 키는 그대로 둠)
@@ -1035,7 +1034,7 @@ irm https://reasonmachines.com/network/install.ps1 | iex
 
 ### 텔레그램 알림
 
-- Setup: [scripts/notify-telegram.ps1](scripts/notify-telegram.ps1) (공용 [`tools/agent-bridge/telegram/telegram_bridge.py`](../../tools/agent-bridge/telegram/README.md) `--send` 래퍼)
+- Setup: [scripts/notify-telegram.ps1](scripts/notify-telegram.ps1) (공용 [`tools/silent-tray/agent-bridge/telegram/telegram_bridge.py`](../../tools/silent-tray/agent-bridge/telegram/README.md) `--send` 래퍼)
   - 메시지 형식: `[<호스트>][<에이전트>] <내용>` (4096자를 넘으면 자름)
   - 설정: 우선순위 ① Bitwarden 항목 `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` (`tools/bw-session`) → ② `.env` 파일
   - `getUpdates` 폴링은 `silent-oracle-1` 1곳에서만 실행 (중복 폴링 시 409 충돌)
@@ -1076,3 +1075,5 @@ irm https://reasonmachines.com/network/install.ps1 | iex
   - git에 올라가지 않으므로 직접 백업하고, 위와 같이 암호화된 위치에만 둘 것
 - `%USERPROFILE%\.openjarvis\cloud-keys.env`: OpenUltron 두뇌 연결 설정과 API 키. 셋업 모듈이 provider·주소·모델은 다시 보장하지만 API 키는 OmniRoute 발급 키가 없으면 직접 채워야 함
   - git에 올라가지 않으므로 직접 백업하고, 암호화된 위치에만 둘 것
+
+- `setup-headless-duckapi.ps1`: 셋업 스크립트
