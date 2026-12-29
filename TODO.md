@@ -8,10 +8,10 @@ silent_sdk 개선 작업 목록입니다.
 - [ ] `AGENTS.md` refactoring
 - [ ] `.agents/rules/` refactoring
 - [ ] `.agents/skills/` refactoring
+- [ ] silent-tray 리브랜딩 (폴더·참조, `silent-manager` 등)
 
 ## Active
 
-- [ ] VS Code Remote Tunnels 폰 접속 테스트 — desktop 터널 `silent-desktop` 연결됨(2026-12-29), 폰 vscode.dev 접속 확인됨(새로고침 후), 같은 폴더 확인됨, 터미널 확인, 서비스 설치 여부 결정 (2026-12-29)
 - [ ] GitHub Pages(`docs/index.html`)에 `StatiCrypt` AES-256 암호화 적용 (`PAGES_ENCRYPT` true/false 원복 스위치 + `PAGES_PASSWORD` Secret + `.github/workflows/pages.yml` + `Settings → Pages → GitHub Actions`) (2026-12-28)
 - [ ] GLaDOS 컨셉 적용 (2026-12-28 계획)
   - ① 무료 성능 확보: Piper 시험 파이프라인으로 페르소나 말투·길이 검증, 테마 `eye`
@@ -36,10 +36,6 @@ silent_sdk 개선 작업 목록입니다.
 - [ ] desktop figma 테스트
 - [ ] desktop lovable 테스트
 - [ ] GLaSSIST·HA 음성 설정 백업: setup-glassist 보장값을 실제 값(임계값 0.75/0.75, 대화 타임아웃 30초, 침묵 종료 1.5초, 노이즈 게이트 10dB)으로 맞추고, sherpa-test 파이프라인·에이전트 프롬프트 구성을 저장소 문서에 기록
-- [ ] silent-tray 리팩토링
-  - AS-IS: 윈도우 트레이 UI + 웹서버에서 상태표시 구조
-  - 진행(2026-12-29): 1단계 완료 — `core.py`/`cli.py` 분리(`6f775cc`), `tui.py`·한글 단축키·통합 스크린세이버(`da9ba3a`~`ba9ee49`), `cli.py pair`·원격 업데이트(`1e8a768`)
-  - 남은 일: 폴더·참조 리브랜딩(`silent-manager` 등)
 - [ ] silent-tray 기능추가 - 매크로 입력기능 - 사용자가 지정한 값을 봇이 자동으로 입력수행하는 기능
 - [ ] 자동화 기능 추가 - 수신 이메일중 `수신거부` 혹은 `Unscribe` 기능이 있으면 수신거부 자동처리 해줄것. 이때 어떤 목적의 메일은 수신거부 할 수 있는지 선택 가능하면 **모두** 수신거부할것.
 - [ ] `Win + Z` 같이 자주쓰는 단축키 치트시트 페이지 만들기
@@ -88,3 +84,7 @@ silent_sdk 개선 작업 목록입니다.
   - faster-whisper와 병행해 지연·정확도 수치 비교, 이기면 파이프라인 STT 교체 검토. GLaSSIST는 HA 경유라 손댈 것 없음
 - [x] agent-bridge 추가기능검토 (2026-12-29 완료: OpenAI 호환 엔드포인트·Ollama 연결 확인, `openai_http` `tools`·`tool_calls`·`image_url` 패스스루 `f8ffacb`, 동적 `model_id_prefix`·`model_label` 네이밍 `f9b713e`, `desktop` 실측 `/v1/models` 15종·`junie` 응답 성공)
 - [x] discord kilo 디버깅 - 보고내용 잘림현상 원인파악 및 디버깅 (2026-12-29 완료: `9c2eab6`·`fdc5ccf` 교차검증 후 `bridge.py` `referenced_message` 상한을 `prompt_context_chars`로 통일하고 기본값 `2000→6000` 상향·테스트)
+- [x] VS Code Remote Tunnels 폰 접속 테스트 — desktop 터널 `silent-desktop` 연결됨(2026-12-29), 폰 vscode.dev 접속 확인됨(새로고침 후), 같은 폴더 확인됨, 터미널 확인, 서비스 설치 여부 결정 (2026-12-29) (완료 2026-12-29)
+- [x] silent-tray 리팩토링 (완료 2026-12-29)
+  - AS-IS: 윈도우 트레이 UI + 웹서버에서 상태표시 구조
+  - 진행(2026-12-29): 1단계 완료 — `core.py`/`cli.py` 분리(`6f775cc`), `tui.py`·한글 단축키·통합 스크린세이버(`da9ba3a`~`ba9ee49`), `cli.py pair`·원격 업데이트(`1e8a768`)
