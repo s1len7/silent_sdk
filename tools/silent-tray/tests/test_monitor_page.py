@@ -44,8 +44,9 @@ class MonitorPageTest(unittest.TestCase):
 
     def test_update_message_is_inside_upd_box(self):
         page = monitor_server.PAGE
+        self.assertIn('id="updBtn"', page)
         self.assertIn('id="updMsg"', page)
-        self.assertLess(page.index('id="applyUpdBtn"'), page.index('id="updMsg"'))
+        self.assertLess(page.index('id="updBtn"'), page.index('id="updMsg"'))
         self.assertLess(page.index('id="updMsg"'), page.index('id="list"'))
 
 

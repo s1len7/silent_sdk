@@ -178,8 +178,7 @@ color:inherit}
 <h1>백그라운드 모니터</h1>
 <div id="updBox" hidden style="display:flex;gap:8px;align-items:center;margin:6px 0 10px;flex-wrap:wrap">
 <span id="verTag" class="sub" style="flex:1"></span>
-<button id="chkUpdBtn" style="background:#3a3a3c">업데이트 확인</button>
-<button id="applyUpdBtn" style="background:#30d158">업데이트 적용</button>
+<button id="updBtn" style="background:#3a3a3c">업데이트 확인</button>
 <div id="updMsg" class="sub" style="flex-basis:100%;margin-top:2px;min-height:1.2em"></div>
 </div>
 <div id="login" hidden>
@@ -200,29 +199,34 @@ const list=document.getElementById('list'),msg=document.getElementById('msg');
 const loginBox=document.getElementById('login');
 const updBox=document.getElementById('updBox'),verTag=document.getElementById('verTag');
 const updMsg=document.getElementById('updMsg');
-const chkUpdBtn=document.getElementById('chkUpdBtn'),applyUpdBtn=document.getElementById('applyUpdBtn');
-let updBusy=false;
-function setUpdBusy(busy){
-  updBusy=busy;
-  chkUpdBtn.disabled=busy;
-  applyUpdBtn.disabled=busy;
-  chkUpdBtn.style.opacity=busy?'.5':'1';
-  applyUpdBtn.style.opacity=busy?'.5':'1';
+const updBtn=document.getElementById('updBtn');
+let updState='idle';
+function setUpdState(state){
+  updState=state;
+  const busy=(state==='checking'||state==='applying');
+  updBtn.disabled=busy;
+  updBtn.style.opacity=busy?'.5':'1';
+  if(state==='idle'){updBtn.textContent='업데이트 확인';updBtn.style.background='#3a3a3c';}
+  else if(state==='checking'){updBtn.textContent='확인 중…';updBtn.style.background='#3a3a3c';}
+  else if(state==='available'){updBtn.textContent='업데이트 적용';updBtn.style.background='#30d158';}
+  else if(state==='applying'){updBtn.textContent='적용 중…';updBtn.style.background='#30d158';}
 }
 async function checkUpdate(){
-  if(updBusy)return;
-  setUpdBusy(true);
+  setUpdState('checking');
   updMsg.textContent='[1/1] 원격 버전 확인 중…';
   try{
     const r=await fetch('/api/update-check?t='+encodeURIComponent(t));
     const d=await r.json();
-    if(!r.ok){updMsg.textContent=d.error||'확인 실패';return;}
+    if(!r.ok){updMsg.textContent=d.error||'확인 실패';setUpdState('idle');return;}
     verTag.textContent=(d.running&&d.running.label)||'';
-    updMsg.textContent=d.update_available
-      ?('업데이트 있음: '+(d.remote&&d.remote.label||''))
-      :('최신 버전 ('+(d.running&&d.running.label||'')+')');
-  }catch(e){updMsg.textContent='연결 실패';}
-  finally{setUpdBusy(false);}
+    if(d.update_available){
+      updMsg.textContent='업데이트 있음: '+(d.remote&&d.remote.label||'');
+      setUpdState('available');
+    }else{
+      updMsg.textContent='최신 버전 ('+(d.running&&d.running.label||'')+')';
+      setUpdState('idle');
+    }
+  }catch(e){updMsg.textContent='연결 실패';setUpdState('idle');}
 }
 async function waitForRestart(prevLabel){
   const maxTries=12;
@@ -247,16 +251,15 @@ async function waitForRestart(prevLabel){
   updMsg.textContent='복귀 대기 시간 초과 — 잠시 후 새로고침하세요';
 }
 async function applyUpdate(){
-  if(updBusy)return;
   const prevLabel=verTag.textContent||'';
-  setUpdBusy(true);
+  setUpdState('applying');
   updMsg.textContent='[1/3] git pull 및 업데이트 적용 중…';
   let needPoll=false;
   try{
     const r=await fetch('/api/update?t='+encodeURIComponent(t),{method:'POST',
       headers:{'Content-Type':'application/json'},body:'{}'});
     const d=await r.json();
-    if(!r.ok){updMsg.textContent=d.error||'업데이트 실패';return;}
+    if(!r.ok){updMsg.textContent=d.error||'업데이트 실패';setUpdState('available');return;}
     if(d.restart_needed){
       needPoll=true;
       updMsg.textContent='[2/3] 재시작 대기 중…';
@@ -269,10 +272,12 @@ async function applyUpdate(){
     updMsg.textContent='[2/3] 재시작 연결 전환 중…';
   }
   if(needPoll)await waitForRestart(prevLabel);
-  setUpdBusy(false);
+  setUpdState('idle');
 }
-chkUpdBtn.onclick=checkUpdate;
-applyUpdBtn.onclick=applyUpdate;
+updBtn.onclick=()=>{
+  if(updState==='idle')checkUpdate();
+  else if(updState==='available')applyUpdate();
+};
 async function login(body){
   try{
     const r=await fetch('/api/login',{method:'POST',
