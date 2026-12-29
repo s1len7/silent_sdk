@@ -173,6 +173,21 @@ class CliCoreTest(unittest.TestCase):
         self.assertIn("(@@)", frame)
         self.assertIsNone(tui.load_screensaver_art(str(Path(self.tmp.name) / "missing.png")))
 
+    def test_korean_hotkey_mapping_and_ime_indicator(self):
+        self.assertEqual(tui.normalize_hotkey("ㅓ"), "j")
+        self.assertEqual(tui.normalize_hotkey("ㅏ"), "k")
+        self.assertEqual(tui.normalize_hotkey("ㄴ"), "s")
+        self.assertEqual(tui.normalize_hotkey("ㅌ"), "x")
+        self.assertEqual(tui.normalize_hotkey("ㄱ"), "r")
+        self.assertEqual(tui.normalize_hotkey("ㅕ"), "u")
+        self.assertEqual(tui.normalize_hotkey("ㅣ"), "l")
+        self.assertEqual(tui.normalize_hotkey("ㅍ"), "v")
+        self.assertEqual(tui.normalize_hotkey("ㅡ"), "m")
+        self.assertEqual(tui.normalize_hotkey("ㅂ"), "q")
+        status = core.build_status(str(self.config), force=True, base_dir=str(self.tmp), include_overview=False)
+        self.assertIn("[한]", tui.render_frame(status, color=False, ime_lang="한"))
+        self.assertIn("[EN]", tui.render_frame(status, color=False, ime_lang="EN"))
+
 
 if __name__ == "__main__":
     unittest.main()

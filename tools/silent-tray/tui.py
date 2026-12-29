@@ -16,6 +16,47 @@ import unicodedata
 
 import core
 
+# Standard 2-set Korean (Dubeolsik) -> English QWERTY mapping for hotkeys
+KO_TO_EN_KEY = {
+    "ㅂ": "q", "ㅃ": "q", "ㅈ": "w", "ㅉ": "w", "ㄷ": "e", "ㄸ": "e",
+    "ㄱ": "r", "ㄲ": "r", "ㅅ": "t", "ㅆ": "t", "ㅛ": "y", "ㅕ": "u",
+    "ㅑ": "i", "ㅐ": "o", "ㅒ": "o", "ㅔ": "p", "ㅖ": "p",
+    "ㅁ": "a", "ㄴ": "s", "ㅇ": "d", "ㄹ": "f", "ㅎ": "g",
+    "ㅗ": "h", "ㅓ": "j", "ㅏ": "k", "ㅣ": "l",
+    "ㅋ": "z", "ㅌ": "x", "ㅊ": "c", "ㅍ": "v", "ㅠ": "b",
+    "ㅜ": "n", "ㅡ": "m",
+}
+
+
+def normalize_hotkey(key):
+    """Map Korean 2-set jamo hotkeys to their physical English key equivalents."""
+    if not key or len(key) != 1:
+        return key
+    if key in KO_TO_EN_KEY:
+        return KO_TO_EN_KEY[key]
+    return key.lower()
+
+
+def _detect_ime_lang(fallback="EN"):
+    """Detect Korean/English IME state on Windows via IMM32; otherwise return fallback."""
+    if os.name == "nt":
+        try:
+            import ctypes
+            user32 = ctypes.windll.user32
+            imm32 = ctypes.windll.imm32
+            hwnd = user32.GetForegroundWindow()
+            if hwnd:
+                himc = imm32.ImmGetContext(hwnd)
+                if himc:
+                    try:
+                        return "한" if imm32.ImmGetOpenStatus(himc) else "EN"
+                    finally:
+                        imm32.ImmReleaseContext(hwnd, himc)
+        except Exception:
+            pass
+    return fallback
+
+
 ANSI_RE = re.compile(r"\x1b\[[0-9;]*m")
 
 # Single source of truth for terminal bounds across every view in this TUI.
@@ -472,6 +513,7 @@ def render_frame(
     filtering=False,
     max_width=None,
     max_height=None,
+    ime_lang="EN",
 ):
     """Render a gradient dual-bar dashboard frame."""
     color_on = _use_color(color)
@@ -485,7 +527,8 @@ def render_frame(
     ssh = status.get("ssh") or {}
     ver = (status.get("version") or {}).get("label", "unknown")
     app_name = status.get("appName") or core.APP_NAME
-    now_s = datetime.datetime.now().strftime("%H:%M:%S")
+    now_full = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    now_short = datetime.datetime.now().strftime("%H:%M:%S")
 
     ok_cnt = sum(1 for s in services if s["alive"] and (s["port"] <= 0 or s["portOk"]))
     warn_cnt = sum(1 for s in services if s["alive"] and not (s["port"] <= 0 or s["portOk"]))
@@ -584,6 +627,7 @@ def render_frame(
         rows.append(row_plain)
 
     # Top title status bar
+    now_s = now_full if inner_w >= 46 else now_short
     top_left = f" {_clip(app_name, max(8, inner_w - 12))}  {_clip(ver, max(0, inner_w - 22))}".rstrip()
     top_right = f"{now_s} "
     top_total = inner_w + 2
@@ -602,6 +646,8 @@ def render_frame(
     if down_cnt:
         meta_parts.append(f"DOWN {_c(str(down_cnt), '38;2;255;104;107;1', color_on)}")
     meta_parts.append(_c(ssh_label, ssh_code, color_on))
+    ime_color = "38;2;255;196;92;1" if ime_lang == "한" else "38;2;112;214;255"
+    meta_parts.append(_c(f"[{ime_lang}]", ime_color, color_on))
     if upd_badge and inner_w >= 62:
         meta_parts.append(upd_badge)
     if query or filtering:
@@ -752,6 +798,7 @@ def run_tui(config_path, screensaver_img=None):
     voice_mode = False
     voice_state_idx = 2  # start in PROCESSING for visual pop
     voice_mode_idx = 0
+    ime_lang = _detect_ime_lang("EN")
     ss_frame = 0
     last_input = time.monotonic()
     idle_seconds = 60.0
@@ -794,7 +841,11 @@ def run_tui(config_path, screensaver_img=None):
                 key = _read_key(timeout=0.14)
                 if key:
                     last_input = time.monotonic()
-                    kl = key.lower()
+                    if key in KO_TO_EN_KEY:
+                        ime_lang = "한"
+                    elif len(key) == 1 and key.isascii() and key.isalpha():
+                        ime_lang = "EN"
+                    kl = normalize_hotkey(key)
                     if kl in ("v", "q") or key == "esc":
                         voice_mode = False
                         message = "보이스 HUD 종료"
@@ -828,6 +879,7 @@ def run_tui(config_path, screensaver_img=None):
 
             logs = _read_tail_logs(base_dir, limit=5) if show_logs else None
             ts = shutil.get_terminal_size((80, 24))
+            ime_lang = _detect_ime_lang(ime_lang)
             frame = render_frame(
                 status,
                 selected=selected,
@@ -839,6 +891,7 @@ def run_tui(config_path, screensaver_img=None):
                 filtering=filtering,
                 max_width=ts.columns,
                 max_height=max(10, ts.lines - 1),
+                ime_lang=ime_lang,
             )
             sys.stdout.write("\x1b[?25l\x1b[2J\x1b[H" + frame + "\n")
             sys.stdout.flush()
@@ -867,7 +920,11 @@ def run_tui(config_path, screensaver_img=None):
                     query += key
                 continue
 
-            kl = key.lower()
+            if key in KO_TO_EN_KEY:
+                ime_lang = "한"
+            elif len(key) == 1 and key.isascii() and key.isalpha():
+                ime_lang = "EN"
+            kl = normalize_hotkey(key)
             if kl == "q" or key == "esc":
                 break
             if kl == "v":
