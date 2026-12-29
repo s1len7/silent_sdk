@@ -114,8 +114,8 @@ complete (standard + VS Code 확장):
 - 다시 실행 시: 확장이 모두 설치돼 있으면 건너뜀. 빠진 확장만 설치
 
 ### opencode
-- Setup: [scripts/setup-opencode.ps1](scripts/setup-opencode.ps1) (Windows 공통 스크립트, desktop·thinkpad-s2-2g도 사용. 공식 독립 실행 파일 zip으로 OpenCode v2를 `~/.opencode/bin`에 설치하고 User PATH에 등록. Node.js 불필요)
-- 다시 실행 시: v2 실행 파일과 PATH 등록, 기본 모델·플러그인·대체 모델 설정이 모두 같고, `.env`에 키가 있으면 Gemini 키가 사용자 환경 변수에 등록돼 있을 때 건너뜀
+- Setup: [scripts/setup-opencode.ps1](scripts/setup-opencode.ps1) (Windows 공통 스크립트, desktop·thinkpad-s2-2g도 사용. 공식 독립 실행 파일 zip으로 OpenCode v2를 `~/.opencode/bin`에 설치하고 User PATH에 등록. Node.js 불필요. 배경 서비스를 로그온 자동시작 작업(`OpenCode Service`)으로 등록하고 바로 시작해, 부팅 뒤에도 폰 앱 페어링 주소가 살아 있게 함)
+- 다시 실행 시: v2 실행 파일과 PATH 등록, 기본 모델·플러그인·대체 모델 설정과 로그온 자동시작 작업·배경 서비스 실행이 모두 같고, `.env`에 키가 있으면 Gemini 키가 사용자 환경 변수에 등록돼 있을 때 건너뜀
 
 
 ### nodejs

@@ -26,6 +26,7 @@ if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
 }
 
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot '..\..\_shared\lib-autostart.ps1')
 $module = 'setup-openultron'
 $repoUrl = 'https://github.com/codeWithNitish01/OpenUltron'
 # 실기 검증한 커밋으로 고정한다. 갱신할 때는 이 값을 바꾸고 다시 실행한다.
@@ -445,9 +446,8 @@ $task = Get-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue
 $hasTrigger = $task -and @($task.Triggers | Where-Object { $_.CimClass.CimClassName }).Count -gt 0
 $taskOk = $task -and -not $hasTrigger -and $task.Principal.LogonType -eq 'Interactive' -and @($task.Actions | Where-Object { $_.Arguments -eq $desiredArgument }).Count -gt 0
 if (-not $taskOk) {
-    $action = New-ScheduledTaskAction -Execute 'conhost.exe' -Argument $desiredArgument
-    $principal = New-ScheduledTaskPrincipal -UserId $env:USERNAME -LogonType Interactive -RunLevel Limited
-    Register-ScheduledTask -TaskName $taskName -Action $action -Principal $principal -Force | Out-Null
+    Register-AutostartTask -TaskName $taskName -Execute 'conhost.exe' -Argument $desiredArgument `
+        -Trigger None -LogonType Interactive -RunLevel Limited
     Write-LogConsole $module "Scheduled task '$taskName' registered (manual start, autostart off)"
     $changed = $true
 }

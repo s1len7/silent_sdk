@@ -15,6 +15,7 @@ if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
 }
 
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot '..\..\_shared\lib-autostart.ps1')
 [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 
 $exe = "$env:LOCALAPPDATA\PhoneBox\app\PhoneBoxAgent.exe"
@@ -137,10 +138,8 @@ function Start-Agent {
     if (Get-Process PhoneBoxAgent -ErrorAction SilentlyContinue) { return }
     if (-not $PSCmdlet.ShouldProcess('PhoneBoxAgent', 'Start process')) { return }
     $taskName = 'silent_sdk-phonebox-start'
-    $action = New-ScheduledTaskAction -Execute $exe
-    $trigger = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(5)
-    $principal = New-ScheduledTaskPrincipal -UserId $env:USERNAME -LogonType Interactive -RunLevel Limited
-    Register-ScheduledTask -TaskName $taskName -Action $action -Trigger $trigger -Principal $principal -Force | Out-Null
+    Register-AutostartTask -TaskName $taskName -Execute $exe `
+        -Trigger Once -OnceInMinutes 5 -LogonType Interactive -RunLevel Limited
     try {
         Start-ScheduledTask -TaskName $taskName
         $deadline = (Get-Date).AddSeconds(60)
@@ -190,10 +189,9 @@ try {
 "@ | Set-Content $wrapper -Encoding ASCII
 
     $taskName = 'silent_sdk-phonebox-install'
-    $action = New-ScheduledTaskAction -Execute 'conhost.exe' -Argument "--headless powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$wrapper`""
-    $trigger = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(5)
-    $principal = New-ScheduledTaskPrincipal -UserId $env:USERNAME -LogonType Interactive -RunLevel Limited
-    Register-ScheduledTask -TaskName $taskName -Action $action -Trigger $trigger -Principal $principal -Force | Out-Null
+    Register-AutostartTask -TaskName $taskName -Execute 'conhost.exe' `
+        -Argument "--headless powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$wrapper`"" `
+        -Trigger Once -OnceInMinutes 5 -LogonType Interactive -RunLevel Limited
     try {
         Start-ScheduledTask -TaskName $taskName
         $deadline = (Get-Date).AddMinutes(10)

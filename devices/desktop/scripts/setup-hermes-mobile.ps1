@@ -25,6 +25,7 @@ if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
 }
 
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot '..\..\_shared\lib-autostart.ps1')
 [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 
 $hermesExe = Join-Path $env:LOCALAPPDATA 'hermes\bin\hermes.exe'
@@ -223,10 +224,9 @@ try {
 "@ | Set-Content $wrapper -Encoding ASCII
 
     $taskName = 'silent_sdk-hermes-mobile'
-    $action = New-ScheduledTaskAction -Execute 'conhost.exe' -Argument "--headless powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$wrapper`""
-    $trigger = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(5)
-    $principal = New-ScheduledTaskPrincipal -UserId $env:USERNAME -LogonType Interactive -RunLevel Limited
-    Register-ScheduledTask -TaskName $taskName -Action $action -Trigger $trigger -Principal $principal -Force | Out-Null
+    Register-AutostartTask -TaskName $taskName -Execute 'conhost.exe' `
+        -Argument "--headless powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$wrapper`"" `
+        -Trigger Once -OnceInMinutes 5 -LogonType Interactive -RunLevel Limited
     try {
         Start-ScheduledTask -TaskName $taskName
         $deadline = (Get-Date).AddMinutes(5)

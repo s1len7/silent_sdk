@@ -126,7 +126,7 @@ for f in "$@"; do
                     printf "headless: %s:%d: Start-Process console directly (use conhost.exe --headless)\n", file, start
                     bad = 1
                 }
-            } else if (low ~ /new-scheduledtaskaction/ && low ~ /-execute[[:space:]]+[^[:space:]]+/) {
+            } else if (low ~ /(new-scheduledtaskaction|register-autostarttask)/ && low ~ /-execute[[:space:]]+[^[:space:]]+/) {
                 if (low ~ /-execute[[:space:]]+(powershell|pwsh)(\.exe)?/) {
                     printf "headless: %s:%d: scheduled task runs powershell directly (use conhost.exe --headless)\n", file, start
                     bad = 1

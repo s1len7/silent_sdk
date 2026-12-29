@@ -8,6 +8,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot '..\..\..\..\devices\_shared\lib-autostart.ps1')
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..\..')).Path
 . (Join-Path $repoRoot 'tools\silent-log\silent-log.ps1')
@@ -63,15 +64,14 @@ if ($Remove) {
 if (-not (Test-Path -LiteralPath $launcher)) {
     throw "Launcher not found: $launcher"
 }
-$action = New-ScheduledTaskAction -Execute 'conhost.exe' -Argument $expectedArgument -WorkingDirectory $PSScriptRoot
-$trigger = New-ScheduledTaskTrigger -AtLogOn -User $env:USERNAME
-$principal = New-ScheduledTaskPrincipal -UserId $env:USERNAME -LogonType Interactive -RunLevel Limited
 if ($existing -and $existing.State -eq 'Running') {
     Write-BridgeLog "scheduled task '$discordTaskName' is running; the running process keeps the old settings until restarted"
 }
 # 상시 브리지라 실행 시간 제한을 없앤다 (기본값 PT72H면 3일 뒤 종료됨)
-$settings = New-ScheduledTaskSettingsSet -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 1) -ExecutionTimeLimit ([TimeSpan]::Zero) -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
-Register-ScheduledTask -TaskName $discordTaskName -Action $action -Trigger $trigger -Principal $principal -Settings $settings -Force | Out-Null
+Register-AutostartTask -TaskName $discordTaskName -Execute 'conhost.exe' `
+    -Argument $expectedArgument -WorkingDirectory $PSScriptRoot -TriggerUser $env:USERNAME `
+    -LogonType Interactive -RunLevel Limited -RestartCount 3 -RestartIntervalMinutes 1 `
+    -ExecutionTimeLimit ([TimeSpan]::Zero) -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
 
 $registered = Get-ScheduledTask -TaskName $discordTaskName -ErrorAction SilentlyContinue
 if (-not $registered) {

@@ -2,6 +2,8 @@
 # OpenCode v2 CLI (official standalone zip, latest) -> ~/.opencode/bin/opencode.exe
 # -> ~/.config/opencode/opencode.json (model, fallback plugin)
 # -> ~/.config/opencode/opencode-fallback.json (fallback models) -> optional Gemini API key from Vaultwarden
+# -> logon autostart task for the background service (phone pairing needs it
+#    running after boot; an SSH-started service dies with the SSH session)
 # (GEMINI_API_KEY user environment variable; skipped when unavailable).
 # The free opencode/* models need no login. No Node.js/npm needed.
 # Docs: https://opencode.ai/docs/
@@ -18,6 +20,7 @@ if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
 }
 
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot '..\..\_shared\lib-autostart.ps1')
 $pathVerifyLib = Join-Path $PSScriptRoot '..\..\_shared\lib-path-verify.ps1'
 if (Test-Path -LiteralPath $pathVerifyLib) { . $pathVerifyLib }
 else { function Test-FreshCommandPath([string]$Command) { Write-LogConsole 'setup-opencode' "PATH verification skipped: $pathVerifyLib not found" } }
@@ -110,10 +113,46 @@ function Test-Key {
     [Environment]::GetEnvironmentVariable('GEMINI_API_KEY', 'User') -ceq $apiKey
 }
 
+# Logon autostart for the background service, headless like other modules.
+# Returns $true when it registered the task or started the service,
+# $false when both were already in place, $null before the CLI exists.
+$autostartTaskName = 'OpenCode Service'
+function Test-AutostartTask {
+    $task = Get-ScheduledTask -TaskName $autostartTaskName -ErrorAction SilentlyContinue
+    if (-not $task) { return $false }
+    $action = $task.Actions | Select-Object -First 1
+    $trigger = $task.Triggers | Select-Object -First 1
+    return $action.Execute -match 'conhost' -and $action.Arguments -like "*$exe*service start*" -and
+        $trigger.CimClass.CimClassName -eq 'MSFT_TaskLogonTrigger'
+}
+function Test-ServiceRunning {
+    try { return ((& $exe service status 2>$null) -join ' ') -match '127\.0\.0\.1' } catch { return $false }
+}
+function Invoke-Autostart {
+    if (-not (Test-Cli)) { return $null }
+    $changed = $false
+    if (-not (Test-AutostartTask)) {
+        Register-AutostartTask -TaskName $autostartTaskName -Execute 'conhost.exe' `
+            -Argument "--headless `"$exe`" service start" -TriggerUser $env:USERNAME
+        Write-LogConsole 'setup-opencode' "Registered logon autostart task '$autostartTaskName'"
+        $changed = $true
+    }
+    if (-not (Test-ServiceRunning)) {
+        Start-ScheduledTask -TaskName $autostartTaskName
+        $deadline = (Get-Date).AddSeconds(30)
+        while (-not (Test-ServiceRunning) -and (Get-Date) -lt $deadline) { Start-Sleep -Seconds 2 }
+        if (-not (Test-ServiceRunning)) { throw 'OpenCode service did not start within 30 seconds' }
+        Write-LogConsole 'setup-opencode' 'OpenCode background service started'
+        $changed = $true
+    }
+    return $changed
+}
+
 $themeChanged = Invoke-CliThemeSystem
+$autostartChanged = Invoke-Autostart
 if ((Test-Cli) -and (Test-PathEntry) -and (Test-Config) -and (Test-Fallback) -and (Test-Key)) {
     Write-LogConsole 'setup-opencode' 'OpenCode is already set up, skipped'
-    if (-not $themeChanged -and -not (Invoke-AgentRules 'OpenCode')) { $global:SetupStepSkipped = $true }
+    if (-not $themeChanged -and -not $autostartChanged -and -not (Invoke-AgentRules 'OpenCode')) { $global:SetupStepSkipped = $true }
     Test-FreshCommandPath 'opencode'
     return
 }
@@ -173,5 +212,6 @@ if (-not $apiKey) {
     Write-LogConsole 'setup-opencode' 'Saved GEMINI_API_KEY to the User environment variables (open a new terminal to use it)'
 }
 
+[void](Invoke-Autostart)
 Write-LogConsole 'setup-opencode' "OpenCode setup done: run 'opencode' in a new terminal (default model $model)"
 [void](Invoke-AgentRules 'OpenCode')

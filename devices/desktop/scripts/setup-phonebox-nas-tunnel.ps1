@@ -18,6 +18,7 @@ if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
 }
 
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot '..\..\_shared\lib-autostart.ps1')
 
 $taskName = 'PhoneBox NAS Tunnel'
 $sshExe = Join-Path $env:SystemRoot 'System32\OpenSSH\ssh.exe'
@@ -125,14 +126,11 @@ if (-not $taskCorrect) {
         }
         if (Get-TunnelListener) { throw 'Old PhoneBox NAS tunnel did not release local port 8770.' }
     }
-    $action = New-ScheduledTaskAction -Execute 'conhost.exe' -Argument $taskArgs
-    $trigger = New-ScheduledTaskTrigger -AtLogOn -User $env:USERNAME
-    $principal = New-ScheduledTaskPrincipal -UserId $env:USERNAME -LogonType Interactive -RunLevel Limited
-    $settings = New-ScheduledTaskSettingsSet -MultipleInstances IgnoreNew -RestartCount 999 `
-        -RestartInterval (New-TimeSpan -Minutes 1) -ExecutionTimeLimit (New-TimeSpan -Seconds 0) `
-        -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable
-    Register-ScheduledTask -TaskName $taskName -Action $action -Trigger $trigger `
-        -Principal $principal -Settings $settings -Force | Out-Null
+    Register-AutostartTask -TaskName $taskName -Execute 'conhost.exe' -Argument $taskArgs `
+        -TriggerUser $env:USERNAME -LogonType Interactive -RunLevel Limited `
+        -MultipleInstances IgnoreNew -RestartCount 999 -RestartIntervalMinutes 1 `
+        -ExecutionTimeLimit ([TimeSpan]::Zero) -AllowStartIfOnBatteries `
+        -DontStopIfGoingOnBatteries -StartWhenAvailable
     Write-LogConsole 'setup-phonebox-nas-tunnel' "Scheduled task registered: $taskName (at logon, wrapper reconnects ssh on exit)"
     if (-not (Test-TaskCorrect)) { throw "Scheduled task $taskName was registered but does not match the expected settings." }
 }

@@ -13,6 +13,7 @@ if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
 }
 
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot '..\..\_shared\lib-autostart.ps1')
 
 function Test-HappyPaired {
     $cred = Join-Path $HOME '.happy\access.key'
@@ -66,9 +67,8 @@ $task = Get-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue
 $taskAction = if ($task) { $task.Actions | Select-Object -First 1 }
 $taskOk = $task -and $taskAction.Execute -match 'conhost' -and $taskAction.Arguments -like "*$launcher*"
 if (-not $taskOk) {
-    $action = New-ScheduledTaskAction -Execute 'conhost.exe' -Argument "--headless powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$launcher`""
-    $trigger = New-ScheduledTaskTrigger -AtLogOn
-    Register-ScheduledTask -TaskName $taskName -Action $action -Trigger $trigger -Force | Out-Null
+    Register-AutostartTask -TaskName $taskName -Execute 'conhost.exe' `
+        -Argument "--headless powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$launcher`""
     Write-LogConsole 'setup-happy-cli' 'Happy CLI autostart registered'
 }
 

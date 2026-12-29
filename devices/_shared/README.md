@@ -10,4 +10,5 @@
 | `setup_log_shipper.sh` | 셋업 실패 로그 전송 유틸리티 |
 | `lib-heartbeat.ps1` | Windows 예약 작업·하트비트 공용 함수 |
 | `lib-path-verify.ps1` | Windows 경로 검증 공용 함수 |
+| `lib-autostart.ps1` | Windows 예약 작업(자동시작) 등록 공용 함수 |
 | `hooks/` | 공용 훅 스크립트 |

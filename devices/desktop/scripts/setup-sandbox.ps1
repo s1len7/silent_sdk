@@ -39,6 +39,7 @@ if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
 }
 
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot '..\..\_shared\lib-autostart.ps1')
 
 # =====================================================================
 # 2단계: 파일이 놓일 자리 정하기
@@ -281,10 +282,8 @@ Copy-Item -LiteralPath $museSrc -Destination $museDest -Force
 #   이미 열려 있으면 Windows가 알아서 기존 창을 보여 준다.
 # =====================================================================
 if (-not $taskOk) {
-    $action = New-ScheduledTaskAction -Execute 'C:\Windows\System32\WindowsSandbox.exe' -Argument $wsbPath
-    $trigger = New-ScheduledTaskTrigger -AtLogOn -User $env:USERNAME
-    $principal = New-ScheduledTaskPrincipal -UserId $env:USERNAME -LogonType Interactive
-    Register-ScheduledTask -TaskName $taskName -Action $action -Trigger $trigger -Principal $principal -Force | Out-Null
+    Register-AutostartTask -TaskName $taskName -Execute 'C:\Windows\System32\WindowsSandbox.exe' `
+        -Argument $wsbPath -TriggerUser $env:USERNAME -LogonType Interactive
     Write-LogConsole 'setup-sandbox' "Registered logon task: $taskName"
 }
 

@@ -13,6 +13,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot '..\..\devices\_shared\lib-autostart.ps1')
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 . (Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) 'tools\silent-log\silent-log.ps1')
 
@@ -27,18 +28,12 @@ if (-not (Test-Path $QueuePath)) {
 }
 
 # 평소 작업 중 창과 포커스를 뺏지 않게 conhost --headless 로 실행한다.
-$action = New-ScheduledTaskAction -Execute 'conhost.exe' `
+Register-AutostartTask -TaskName $TaskName -Execute 'conhost.exe' `
     -Argument ('--headless powershell.exe -NoProfile -ExecutionPolicy Bypass -File "{0}"' -f $workerPath) `
-    -WorkingDirectory $PSScriptRoot
-$trigger = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(1) `
-    -RepetitionInterval (New-TimeSpan -Minutes $IntervalMinutes)
-$settings = New-ScheduledTaskSettingsSet -MultipleInstances IgnoreNew `
-    -ExecutionTimeLimit (New-TimeSpan -Minutes 30) -StartWhenAvailable `
-    -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
-$principal = New-ScheduledTaskPrincipal -UserId $env:USERNAME -LogonType Interactive -RunLevel Limited
-
-Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger $trigger `
-    -Settings $settings -Principal $principal -Force | Out-Null
+    -WorkingDirectory $PSScriptRoot -Trigger Once -OnceInMinutes 1 `
+    -RepetitionIntervalMinutes $IntervalMinutes -LogonType Interactive -RunLevel Limited `
+    -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Minutes 30) `
+    -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
 
 Write-LogConsole 'agent-auto-resume' ('registered scheduled task {0} every {1} minutes' -f $TaskName, $IntervalMinutes)
 Write-LogConsole 'agent-auto-resume' ('queue: {0}' -f $QueuePath)
