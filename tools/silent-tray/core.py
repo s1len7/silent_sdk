@@ -519,12 +519,12 @@ def read_ssh_status(config_path, base_dir=None):
 
 def refresh_overview():
     script = (
-        "$keep=@('bw-session-unlock','control-chat-ui worker','pickle-chat worker');"
+        "$keep=@('bw-session-unlock','control-chat-ui worker','pickle-chat worker','OpenUltron Server');"
         "$tasks=@(Get-ScheduledTask | Where-Object { $_.TaskPath -eq '\\' } |"
         "ForEach-Object { $info=$_ | Get-ScheduledTaskInfo -ErrorAction SilentlyContinue;"
         "$trig=@($_.Triggers | ForEach-Object { $_.CimClass.CimClassName });"
         "$oneShot=($trig.Count -eq 0 -or @($trig | Where-Object { $_ -ne 'MSFT_TaskTimeTrigger' }).Count -eq 0);"
-        "$keepTask=($keep -contains $_.TaskName) -or $_.TaskName -like 'silent-*' -or $_.TaskName -like 'OpenUltron*';"
+        "$keepTask=($keep -contains $_.TaskName);"
         "$hide=([string]$_.State -eq 'Ready' -and -not ($info -and $info.NextRunTime) -and $oneShot -and -not $keepTask);"
         "if(-not $hide){ @{name=$_.TaskName;state=[string]$_.State;"
         "last=if($info -and $info.LastRunTime){$info.LastRunTime.ToString('MM-dd HH:mm')}else{''}} } });"
