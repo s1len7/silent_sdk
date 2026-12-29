@@ -1,5 +1,5 @@
 # Rich zero-dependency TUI over tools/silent-tray/core.py.
-# Python standard library only: ANSI 24-bit gradient banner, Mdir III (m11)
+# Python standard library only: ANSI 24-bit gradient banner, dual-bar
 # inspired top/bottom bars, filter (/), log preview toggle (l), and live
 # update loading indicator. Works with msvcrt (Windows) or termios (POSIX).
 import argparse
@@ -36,7 +36,7 @@ COMPACT_BANNER = [
     "  ╚══════╝╚═╝╚══════╝╚══════╝╚═╝  ╚═══╝   ╚═╝   ",
 ]
 
-# Claude Code inspired warm coral -> amber -> cyan gradient (24-bit RGB stops)
+# Warm coral -> amber -> cyan gradient (24-bit RGB stops)
 GRADIENT_STOPS = [
     (255, 118, 92),
     (255, 179, 87),
@@ -182,11 +182,11 @@ AGENT_SILHOUETTE = [
     " -*%@@@@@@@@@%***#@@@@#***%@@@@@@@@@%*- ",
 ]
 
-MATRIX_GLYPHS = "01アイウエオカキクケコサシスセソタチツテト#$%*+=:."
+RAIN_GLYPHS = "01アイウエオカキクケコサシスセソタチツテト#$%*+=:."
 
 
 def render_screensaver_frame(width=78, height=24, frame_no=0, names=None, color=None, seed=42):
-    """Render one Matrix-green code rain frame with the original agent silhouette."""
+    """Render one green code-rain frame with the original agent silhouette."""
     color_on = _use_color(color)
     width = max(48, min(width, 120))
     height = max(20, min(height, 44))
@@ -218,13 +218,13 @@ def render_screensaver_frame(width=78, height=24, frame_no=0, names=None, color=
                 else:
                     row.append(_c(sil_ch, "38;2;64;232;112;1", color_on))
             elif dist == 0:
-                ch = rng.choice(MATRIX_GLYPHS)
+                ch = rng.choice(RAIN_GLYPHS)
                 row.append(_c(ch, "38;2;225;255;225;1", color_on))
             elif 0 < dist < 5:
-                ch = rng.choice(MATRIX_GLYPHS)
+                ch = rng.choice(RAIN_GLYPHS)
                 row.append(_c(ch, "38;2;56;214;104", color_on))
             elif 5 <= dist < 11:
-                ch = rng.choice(MATRIX_GLYPHS)
+                ch = rng.choice(RAIN_GLYPHS)
                 row.append(_c(ch, "38;2;22;118;54", color_on))
             else:
                 row.append(" ")
@@ -252,7 +252,7 @@ def render_voice_frame(
     app_name=None,
     color=None,
 ):
-    """Render an OpenUltron-inspired neural voice HUD using pure ASCII + ANSI RGB."""
+    """Render a neural voice HUD using pure ASCII + ANSI RGB."""
     color_on = _use_color(color)
     width = max(56, min(width, 110))
     height = max(22, min(height, 38))
@@ -340,7 +340,7 @@ def render_voice_frame(
     st_pad = max(0, (width - _disp_width(st_text)) // 2)
     lines.append((" " * st_pad) + _c(st_text, dot_code, color_on))
 
-    # Pill buttons row (mirroring OpenUltron mode pills)
+    # Pill buttons row for active voice modes
     pills = []
     for mode in VOICE_MODES:
         lbl = f" {mode} ON " if mode == active_mode else f" {mode} "
@@ -389,7 +389,7 @@ def render_frame(
     log_lines=None,
     filtering=False,
 ):
-    """Render a Claude Code / m11 (Mdir III) inspired dashboard frame."""
+    """Render a gradient dual-bar dashboard frame."""
     color_on = _use_color(color)
     services = status.get("services") or []
     if query:
@@ -477,7 +477,7 @@ def render_frame(
         _disp_width(_format_fkey_bar(fkeys, 0, False)),
     )
 
-    # Top Mdir III style title bar
+    # Top title status bar
     top_left = f" {app_name}  {ver}"
     top_right = f"{now_s} "
     top_gap = max(1, (inner_w + 2) - _disp_width(top_left) - _disp_width(top_right))
@@ -787,7 +787,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description="Lightweight TUI over tools/silent-tray/core.py")
     parser.add_argument("--config", default=core.DEFAULT_CONFIG_PATH, help="Path to tray-config.json")
     parser.add_argument("--once", action="store_true", help="Print one rendered frame and exit")
-    parser.add_argument("--screensaver-once", action="store_true", help="Print one Matrix screensaver frame and exit")
+    parser.add_argument("--screensaver-once", action="store_true", help="Print one code-rain screensaver frame and exit")
     parser.add_argument("--voice-once", action="store_true", help="Print one neural voice HUD frame and exit")
     parser.add_argument("--color", action="store_true", help="Force ANSI TrueColor output")
     args = parser.parse_args(argv)
