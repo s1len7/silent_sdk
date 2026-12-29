@@ -215,6 +215,23 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\silent-tray\agent-brid
 agentpeerchat과 discord가 함께 쓰는 로그 형식·프롬프트 파싱·Relay 호출·긴 텍스트 나누기는
 `bridge-client/relay_client.py`에 있다. Discord 설정 순서는 `discord/README.md`를 본다.
 
+## 모델 목록과 무료 선택 모델
+
+`/v1/models`는 에이전트마다 현재 모델 1개가 아니라, 선택 가능한 무료 모델까지 펼쳐서 보여 줍니다.
+모델 ID는 `agent-bridge.local/<에이전트>-<실제 모델명 태그>` 형식이고, 태그는 각 에이전트의 실제 설정·CLI 반환에서 자동으로 읽습니다. 설정 파일에 태그를 직접 적지 않습니다.
+
+| 에이전트 | 무료 모델 출처 |
+|---|---|
+| opencode | `opencode models` 중 `opencode/*-free`와 `opencode/big-pickle` |
+| kilo | `kilo models` 중 `kilo-free/*` |
+| grok | `grok models` |
+| duckapi | headless-duckapi `/v1/models` |
+| junie | `mix.lite` 프리셋 |
+| 그 외 | 현재 모델 1개만 표시 |
+
+선택한 모델은 채팅 요청 때 해당 에이전트에 그대로 전달됩니다(CLI는 `--model`, HTTP 어댑터는 payload의 `model`).
+모델을 알 수 없으면 태그 자리에 상태가 표시됩니다: 로그인 정보 없음 `unauthenticated`, 로그인 실패 `invalid-credentials`, 로그인은 됐지만 모델명 없음 `untagged`.
+
 ## 검증 및 제한 사항
 
 - 이미지 입력: Junie CLI는 대화형 화면에서 `@` 참조·드래그로 이미지를 받지만, 브리지가 쓰는 비대화형 실행에서는 `@경로`가 해석되지 않습니다. 그래서 이미지가 오면 파일로 저장하고 duckapi 비전 모델 설명을 프롬프트에 넣어 전달합니다. Junie가 직접 보게 하려면 ACP 모드 전환이 필요합니다.

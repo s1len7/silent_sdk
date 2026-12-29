@@ -1968,3 +1968,40 @@ class LocalSecretsTests(unittest.TestCase):
                 cfg_env = _make_config(raw, False, str(cfg_path), local_secrets=local)
             self.assertEqual(cfg_env.token, "from-env")
 
+
+
+class SelectableFreeModelTests(unittest.TestCase):
+    def _config(self):
+        return AppConfig(
+            host="127.0.0.1", port=0, token="t", model_id_prefix="agent-bridge.local",
+            models={"opencode": ModelRoute(adapter="cli", command=["opencode", "run"], working_directory=".")},
+        )
+
+    def test_format_model_ids_expands_selectable_free_models(self):
+        config = self._config()
+        with patch.object(middleware, "_selectable_free_models",
+                          return_value=["opencode/big-pickle", "opencode/deepseek-v4.1-flash-free"]):
+            ids = middleware.format_model_ids(config, "opencode", config.models["opencode"])
+        self.assertEqual(ids, [
+            "agent-bridge.local/opencode-big-pickle",
+            "agent-bridge.local/opencode-deepseek-v4-1-flash-free",
+        ])
+
+    def test_resolve_model_request_returns_selected_model(self):
+        config = self._config()
+        with patch.object(middleware, "_selectable_free_models",
+                          return_value=["opencode/big-pickle"]):
+            alias, model = middleware.resolve_model_request(
+                config, "agent-bridge.local/opencode-big-pickle")
+        self.assertEqual((alias, model), ("opencode", "opencode/big-pickle"))
+
+    def test_opencode_filter_keeps_only_free_models(self):
+        route = ModelRoute(adapter="cli", command=["opencode", "run"], working_directory=".")
+        fake = subprocess.CompletedProcess(
+            args=[], returncode=0,
+            stdout="opencode/big-pickle\nopencode/deepseek-v4.1-flash-free\nopencode/gpt-5\nfreellmapi/auto\n",
+            stderr="")
+        middleware._SELECTABLE_CACHE.clear()
+        with patch.object(middleware.subprocess, "run", return_value=fake):
+            models = middleware._selectable_free_models("opencode", route)
+        self.assertEqual(models, ["opencode/big-pickle", "opencode/deepseek-v4.1-flash-free"])
