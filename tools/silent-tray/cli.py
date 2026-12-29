@@ -55,6 +55,10 @@ def build_parser():
     p_upd = sub.add_parser("check-update", help="Compare running version with local/origin")
     p_upd.add_argument("--fetch", action="store_true", help="Run git fetch origin main first")
     p_upd.add_argument("--running-commit", default=None, help="Override running short commit")
+    p_pair = sub.add_parser("pair", help="Print phone pairing URLs (Tailscale/LAN)")
+    p_pair.add_argument("--port", type=int, default=8777, help="monitor-server port (default 8777)")
+    p_pair.add_argument("--token-file", default=None, help="Path to monitor-token.txt")
+    p_pair.add_argument("--hide-token", action="store_true", help="Omit ?t=<token> query parameter")
     sub.add_parser("status", help="Show watched service statuses")
     sub.add_parser("ssh", help="Show VM SSH heartbeat status")
     p_start = sub.add_parser("start", help="Start a watched service by name")
@@ -86,6 +90,24 @@ def main(argv=None):
             print(f"{state}: running={res['running']['label']} local={res['local']['label']} remote={res['remote']['label']}")
             if res["fetch_error"]:
                 print(f"fetch_error={res['fetch_error']}", file=sys.stderr)
+        return 0
+
+    if args.command == "pair":
+        token = None
+        if not args.hide_token:
+            tok_path = args.token_file or os.path.join(base_dir, "monitor-token.txt")
+            if os.path.isfile(tok_path):
+                with open(tok_path, encoding="utf-8") as fh:
+                    token = fh.read().strip() or None
+        urls = core.get_pair_urls(port=args.port, token=token)
+        if args.json:
+            print(json.dumps({"port": args.port, "has_token": bool(token), "urls": urls}, ensure_ascii=False, indent=2))
+        else:
+            if not urls:
+                print("No Tailscale or LAN IP detected.")
+                return 1
+            for item in urls:
+                print(f"[{item['kind']}] {item['url']}")
         return 0
 
     if args.command == "status":

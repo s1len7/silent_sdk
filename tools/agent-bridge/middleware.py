@@ -108,6 +108,7 @@ class ModelRoute:
     enabled: bool = False
     allowed_tools: tuple = JUNIE_READ_ONLY_TOOLS
     model: str = None
+    model_label: str = None
     bridge_url: str = "http://127.0.0.1:7799"
     bridge_api_key: str = None
     fallback_models: tuple = ()
@@ -128,6 +129,7 @@ class AppConfig:
     request_timeout_seconds: int = 300
     usage_log: str = "usage.log"
     config_path: str = ""
+    model_id_prefix: str = ""
 
 
 @dataclasses.dataclass(frozen=True)
@@ -353,12 +355,17 @@ def _make_config(raw, generated_token, config_path=""):
             or len(fallback_models_raw) != len(set(fallback_models_raw))
         ):
             raise ValueError("fallback_models must be a list of unique valid model aliases.")
+        model_label = route_raw.get("model_label")
+        if model_label is not None and (not isinstance(model_label, str) or not model_label.strip()):
+            raise ValueError("A model route model_label must be a non-empty string.")
+        model_label = model_label.strip() if isinstance(model_label, str) else None
         models[alias] = ModelRoute(
             adapter,
             str(working_path.resolve()),
             enabled=enabled,
             allowed_tools=tuple(allowed_tools),
             model=model,
+            model_label=model_label,
             bridge_url=bridge_url,
             bridge_api_key=bridge_api_key,
             fallback_models=tuple(fallback_models_raw),
@@ -379,6 +386,10 @@ def _make_config(raw, generated_token, config_path=""):
     if not isinstance(usage_log, str) or not usage_log:
         raise ValueError("usage_log must be a project-relative path.")
     usage_path = _project_path(usage_log, "Usage log")
+    model_id_prefix = raw.get("model_id_prefix", "")
+    if not isinstance(model_id_prefix, str):
+        raise ValueError("model_id_prefix must be a string.")
+    model_id_prefix = model_id_prefix.strip().strip("/")
 
     return AppConfig(
         host=host,
@@ -389,6 +400,7 @@ def _make_config(raw, generated_token, config_path=""):
         request_timeout_seconds=timeout,
         usage_log=str(usage_path),
         config_path=str(config_path),
+        model_id_prefix=model_id_prefix,
     )
 
 
@@ -426,6 +438,7 @@ def save_config(path, config):
         "max_concurrent": config.max_concurrent,
         "request_timeout_seconds": config.request_timeout_seconds,
         "usage_log": os.path.relpath(config.usage_log, PROJECT_ROOT),
+        **({"model_id_prefix": config.model_id_prefix} if config.model_id_prefix else {}),
         "models": {
             alias: {
                 "adapter": route.adapter,
@@ -433,6 +446,7 @@ def save_config(path, config):
                 "enabled": route.enabled,
                 **({"allowed_tools": list(route.allowed_tools)} if route.adapter == "junie" else {}),
                 **({"model": route.model} if route.model is not None else {}),
+                **({"model_label": route.model_label} if route.model_label is not None else {}),
                 **(
                     {"timeout_seconds": route.timeout_seconds}
                     if route.timeout_seconds is not None
@@ -492,15 +506,40 @@ def _error_payload(code, message):
     }
 
 
+def format_model_id(config, alias, route):
+    """Build dynamic OpenAI model ID from config prefix, alias, and real model suffix."""
+    if not config.model_id_prefix:
+        return alias
+    suffix = ""
+    if route.model_label:
+        suffix = route.model_label.strip()
+    elif route.model:
+        parts = [p for p in re.split(r"[/:.]", route.model.strip()) if p]
+        if parts:
+            suffix = parts[-1]
+    base = f"{alias}-{suffix}" if suffix and suffix != alias else alias
+    return f"{config.model_id_prefix}/{base}"
+
+
+def resolve_model_alias(config, requested_id):
+    """Resolve either a short alias or a formatted model_id_prefix ID to its config alias."""
+    if requested_id in config.models:
+        return requested_id
+    for alias, route in config.models.items():
+        if format_model_id(config, alias, route) == requested_id:
+            return alias
+    return None
+
+
 def _model_response(config, adapters):
     return {
         "object": "list",
         "data": [
             {
-                "id": alias,
+                "id": format_model_id(config, alias, route),
                 "object": "model",
                 "created": 0,
-                "owned_by": "agent-bridge",
+                "owned_by": config.model_id_prefix or "agent-bridge",
             }
             for alias, route in sorted(config.models.items())
             if route.enabled and route.adapter in adapters
@@ -2155,9 +2194,11 @@ def create_server(config, adapters, usage_logger=None, approval_store=None, run_
                 return
             try:
                 model, messages, stream, options = self._read_chat_request()
-                route = config.models.get(model)
+                resolved_alias = resolve_model_alias(config, model)
+                route = config.models.get(resolved_alias) if resolved_alias is not None else None
                 if route is None:
                     raise RequestFailure(404, "model_not_found", "The requested model does not exist.", "model_not_found")
+                model = resolved_alias
                 if not route.enabled:
                     raise RequestFailure(
                         503,

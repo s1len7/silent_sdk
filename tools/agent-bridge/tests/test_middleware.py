@@ -13,7 +13,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import middleware
-from middleware import AppConfig, save_config, ChatRequest, FreebuffAdapter, JunieAdapter, KiloAdapter, ModelRoute, SessionStore, _make_config, create_server
+from middleware import AppConfig, save_config, ChatRequest, FreebuffAdapter, JunieAdapter, KiloAdapter, ModelRoute, SessionStore, _make_config, _model_response, create_server, format_model_id, resolve_model_alias
 
 
 class FakeAdapter:
@@ -1771,4 +1771,42 @@ class OpenAIHttpPassthroughTests(unittest.TestCase):
         self.assertEqual(data["choices"][0]["message"]["tool_calls"], sample_tool_calls)
         self.assertEqual(seen_requests[0].options["tool_choice"], "auto")
         self.assertEqual(len(seen_requests[0].options["tools"]), 1)
+
+
+class ModelIdFormatTests(unittest.TestCase):
+    def _cfg(self, prefix="", models=None):
+        return AppConfig(
+            host="127.0.0.1",
+            port=0,
+            token="test-token",
+            models=models or {},
+            model_id_prefix=prefix,
+        )
+
+    def test_format_and_resolve_with_prefix_and_real_model_suffix(self):
+        cfg = self._cfg(
+            prefix="agent-bridge.local",
+            models={
+                "junie": ModelRoute("junie", ".", enabled=True, model="mix.lite"),
+                "kilo": ModelRoute("kilo", ".", enabled=True, model="kilo-free/kilo-auto/free"),
+                "custom": ModelRoute("cli", ".", enabled=True, model="vendor/v2", model_label="fast"),
+                "plain": ModelRoute("cli", ".", enabled=True),
+            },
+        )
+        self.assertEqual(format_model_id(cfg, "junie", cfg.models["junie"]), "agent-bridge.local/junie-lite")
+        self.assertEqual(format_model_id(cfg, "kilo", cfg.models["kilo"]), "agent-bridge.local/kilo-free")
+        self.assertEqual(format_model_id(cfg, "custom", cfg.models["custom"]), "agent-bridge.local/custom-fast")
+        self.assertEqual(format_model_id(cfg, "plain", cfg.models["plain"]), "agent-bridge.local/plain")
+        self.assertEqual(resolve_model_alias(cfg, "agent-bridge.local/junie-lite"), "junie")
+        self.assertEqual(resolve_model_alias(cfg, "junie"), "junie")
+        self.assertIsNone(resolve_model_alias(cfg, "unknown/model"))
+
+    def test_empty_prefix_keeps_legacy_aliases(self):
+        cfg = self._cfg(
+            prefix="",
+            models={"junie": ModelRoute("junie", ".", enabled=True, model="mix.lite")},
+        )
+        listed = _model_response(cfg, {"junie": object()})
+        self.assertEqual(listed["data"][0]["id"], "junie")
+        self.assertEqual(listed["data"][0]["owned_by"], "agent-bridge")
 

@@ -40,9 +40,8 @@ silent_sdk 개선 작업 목록입니다.
 - [ ] GLaSSIST·HA 음성 설정 백업: setup-glassist 보장값을 실제 값(임계값 0.75/0.75, 대화 타임아웃 30초, 침묵 종료 1.5초, 노이즈 게이트 10dB)으로 맞추고, sherpa-test 파이프라인·에이전트 프롬프트 구성을 저장소 문서에 기록
 - [ ] silent-tray 리팩토링
   - AS-IS: 윈도우 트레이 UI + 웹서버에서 상태표시 구조
-  - TO-BE: 가벼운 TUI CLI 코어에다가 기존 UI 와 웹서버는 애드온 느낌으로 구조 변경, 그리고 명칭을 silent-manager? 이런 느낌으로 요구사항에 맞게 리브랜딩
-- [ ] agent-bridge 추가기능검토
-  - 요구사항: 1. junie 등의 CLI 에이전트들을 openai 호환 엔드포인트로 만들어주는 기능. 2. ollama 연결기능. 각각 가능한지?
+  - 진행(2026-12-29): 1단계 완료 — `core.py`/`cli.py` 분리(`6f775cc`), `tui.py`·한글 단축키·통합 스크린세이버(`da9ba3a`~`ba9ee49`), `cli.py pair`·원격 업데이트(`1e8a768`)
+  - 남은 일: 폴더·참조 리브랜딩(`silent-manager` 등)
 - [ ] silent-tray 기능추가 - 매크로 입력기능 - 사용자가 지정한 값을 봇이 자동으로 입력수행하는 기능
 - [ ] 자동화 기능 추가 - 수신 이메일중 `수신거부` 혹은 `Unscribe` 기능이 있으면 수신거부 자동처리 해줄것. 이때 어떤 목적의 메일은 수신거부 할 수 있는지 선택 가능하면 **모두** 수신거부할것.
 
@@ -88,3 +87,4 @@ silent_sdk 개선 작업 목록입니다.
 - [x] sherpa-onnx Home Assistant 연동 테스트 (2026-12-28)
   - 공식 Wyoming STT 서버(wyoming-faster-whisper)의 sherpa 백엔드(`--stt-library sherpa`)로 한국어 모델 시험: 스트리밍 zipformer-korean-2024-06-16 / 오프라인 zipformer-korean-2024-06-24 / SenseVoice 한국어
   - faster-whisper와 병행해 지연·정확도 수치 비교, 이기면 파이프라인 STT 교체 검토. GLaSSIST는 HA 경유라 손댈 것 없음
+- [x] agent-bridge 추가기능검토 (2026-12-29 완료: OpenAI 호환 엔드포인트·Ollama 연결 확인, `openai_http` `tools`·`tool_calls`·`image_url` 패스스루 `f8ffacb`, 동적 `model_id_prefix`·`model_label` 네이밍 `f9b713e`, `desktop` 실측 `/v1/models` 15종·`junie` 응답 성공)

@@ -188,6 +188,18 @@ class CliCoreTest(unittest.TestCase):
         self.assertIn("[한]", tui.render_frame(status, color=False, ime_lang="한"))
         self.assertIn("[EN]", tui.render_frame(status, color=False, ime_lang="EN"))
 
+    def test_pair_urls_and_apply_update_dry_run(self):
+        urls = core.get_pair_urls(port=8777, token="abc123", tailscale_ip="203.0.113.10", lan_ip="192.0.2.5")
+        self.assertEqual([u["kind"] for u in urls], ["tailscale", "lan"])
+        self.assertEqual(urls[0]["url"], "http://203.0.113.10:8777/?t=abc123")
+        self.assertEqual(urls[1]["url"], "http://192.0.2.5:8777/?t=abc123")
+        no_tok = core.get_pair_urls(port=8777, token=None, tailscale_ip="203.0.113.10", lan_ip="127.0.0.1")
+        self.assertEqual(len(no_tok), 1)
+        self.assertEqual(no_tok[0]["url"], "http://203.0.113.10:8777/")
+        res = core.apply_update(str(Path(core.HERE)), dry_run=True)
+        self.assertIn("ok", res)
+        self.assertIn("message", res)
+
 
 if __name__ == "__main__":
     unittest.main()
