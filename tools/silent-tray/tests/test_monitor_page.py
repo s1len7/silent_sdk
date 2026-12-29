@@ -36,6 +36,12 @@ class MonitorPageTest(unittest.TestCase):
         self.assertFalse(fn("127.0.0.1", "bob@example.com", allowed))
         self.assertFalse(fn("127.0.0.1", "alice@example.com", set()))
 
+    def test_os_auth_disabled_by_default_and_safe(self):
+        self.assertFalse(monitor_server.verify_os_password("u", "p"))
+        self.assertFalse(monitor_server.verify_os_password("u", "p", allow_os_auth=False))
+        self.assertFalse(monitor_server.verify_os_password("", "p", allow_os_auth=True))
+        self.assertFalse(monitor_server.verify_os_password("u", "", allow_os_auth=True))
+
 
 if __name__ == "__main__":
     unittest.main()

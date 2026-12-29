@@ -438,6 +438,37 @@ def tailscale_user_ok(client_ip, header_value, allowed_users):
     return user in allowed_users
 
 
+def load_os_auth_enabled(config_path):
+    """Return True only when monitor.allowOsAuth is explicitly true."""
+    try:
+        cfg = json.loads(Path(config_path).read_text(encoding="utf-8"))
+        return bool((cfg.get("monitor") or {}).get("allowOsAuth", False))
+    except (OSError, json.JSONDecodeError, AttributeError):
+        return False
+
+
+def verify_os_password(username, password, *, allow_os_auth=False):
+    """Verify local Windows account credentials via advapi32.LogonUserW (opt-in)."""
+    if not allow_os_auth or os.name != "nt":
+        return False
+    user = str(username or "").strip()
+    pw = str(password or "")
+    if not user or not pw:
+        return False
+    import ctypes
+    domain = "."
+    if "\\" in user:
+        domain, _, user = user.partition("\\")
+    advapi32 = ctypes.windll.advapi32
+    kernel32 = ctypes.windll.kernel32
+    handle = ctypes.c_void_p()
+    ok = advapi32.LogonUserW(user, domain, pw, 2, 0, ctypes.byref(handle))
+    if ok and handle.value:
+        kernel32.CloseHandle(handle)
+        return True
+    return False
+
+
 def make_handler(config_path, token, auth_path):
     class Handler(BaseHTTPRequestHandler):
         protocol_version = "HTTP/1.1"
@@ -526,6 +557,12 @@ def make_handler(config_path, token, auth_path):
                 if not ok:
                     ok = check_password(auth_path, str(body.get("id") or ""),
                                         str(body.get("password") or ""))
+                if not ok and load_os_auth_enabled(config_path):
+                    ok = verify_os_password(
+                        str(body.get("id") or ""),
+                        str(body.get("password") or ""),
+                        allow_os_auth=True,
+                    )
                 if not ok:
                     time.sleep(0.5)
                     return self.send_json(401, {"error": "unauthorized"})
