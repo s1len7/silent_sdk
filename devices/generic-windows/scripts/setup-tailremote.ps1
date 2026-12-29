@@ -23,6 +23,7 @@ if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
 }
 
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot '..\..\_shared\lib-autostart.ps1')
 [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 
 $exe = 'C:\Program Files\TailRemote\TailRemote.exe'
@@ -192,10 +193,8 @@ if ($session0) {
 }
 if (-not $hostProc) {
     $taskName = 'silent_sdk-tailremote-launch'
-    $action = New-ScheduledTaskAction -Execute $exe -Argument '--tray'
-    $trigger = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(5)
-    $principal = New-ScheduledTaskPrincipal -UserId $env:USERNAME -LogonType Interactive -RunLevel Limited
-    Register-ScheduledTask -TaskName $taskName -Action $action -Trigger $trigger -Principal $principal -Force | Out-Null
+    Register-AutostartTask -TaskName $taskName -Execute $exe -Argument '--tray' `
+        -Trigger Once -OnceInMinutes 5 -LogonType Interactive -RunLevel Limited
     try {
         Start-ScheduledTask -TaskName $taskName
         $deadline = (Get-Date).AddSeconds(60)

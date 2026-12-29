@@ -23,6 +23,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot '..\..\_shared\lib-autostart.ps1')
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
 . (Join-Path $PSScriptRoot '..\..\_shared\lib-sdk-prefix.ps1')
@@ -244,9 +245,8 @@ function Sync-RetryTask {
     if ($PSCommandPath -and $PSCommandPath -ne $selfCopy) {
         Copy-Item $PSCommandPath $selfCopy -Force
     }
-    $action = New-ScheduledTaskAction -Execute 'conhost.exe' -Argument "--headless powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$selfCopy`" -RetryOnly -EnableLogonRetryTask"
-    $trigger = New-ScheduledTaskTrigger -AtLogOn
-    Register-ScheduledTask -TaskName $script:TaskName -Action $action -Trigger $trigger -Force | Out-Null
+    Register-AutostartTask -TaskName $script:TaskName -Execute 'conhost.exe' `
+        -Argument "--headless powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$selfCopy`" -RetryOnly -EnableLogonRetryTask"
     # Remove the pre-rename self copy (send-setup-log.ps1) if present.
     $oldCopy = Join-Path (Split-Path $script:QueueDir) 'send-setup-log.ps1'
     if (Test-Path $oldCopy) { Remove-Item $oldCopy -Force -ErrorAction SilentlyContinue }

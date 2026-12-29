@@ -23,6 +23,7 @@ if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
 }
 
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot '..\..\_shared\lib-autostart.ps1')
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
 $logDir = if ($env:SILENT_SDK_LOG_DIR) { $env:SILENT_SDK_LOG_DIR } else { $env:TEMP }
@@ -34,11 +35,11 @@ $script:McpModule = 'setup-windows-mcp'
 # connect by URL to the user-session HTTP server below instead of stdio.
 $script:McpExcludeAgents = @('hermes', 'junie')
 $winMcpPort = 14676
-$winMcpAction = New-ScheduledTaskAction -Execute 'conhost.exe' -Argument "--headless powershell.exe -NoProfile -WindowStyle Hidden -Command \"`$env:ANONYMIZED_TELEMETRY='false'; uvx windows-mcp serve --transport streamable-http --host 127.0.0.1 --port $winMcpPort\""
-$winMcpTrigger = New-ScheduledTaskTrigger -AtLogOn
-$winMcpPrincipal = New-ScheduledTaskPrincipal -UserId $env:USERNAME -LogonType Interactive -RunLevel Limited
-$winMcpSettings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 1) -ExecutionTimeLimit (New-TimeSpan -Seconds 0)
-Register-ScheduledTask -TaskName 'windows-mcp' -Action $winMcpAction -Trigger $winMcpTrigger -Principal $winMcpPrincipal -Settings $winMcpSettings -Force | Out-Null
+Register-AutostartTask -TaskName 'windows-mcp' -Execute 'conhost.exe' `
+    -Argument "--headless powershell.exe -NoProfile -Command \"`$env:ANONYMIZED_TELEMETRY='false'; uvx windows-mcp serve --transport streamable-http --host 127.0.0.1 --port $winMcpPort\"" `
+    -LogonType Interactive -RunLevel Limited -AllowStartIfOnBatteries `
+    -DontStopIfGoingOnBatteries -RestartCount 3 -RestartIntervalMinutes 1 `
+    -ExecutionTimeLimit ([TimeSpan]::Zero)
 if ((Get-ScheduledTask -TaskName 'windows-mcp').State -ne 'Running') { Start-ScheduledTask -TaskName 'windows-mcp' }
 . (Join-Path $PSScriptRoot 'lib-mcp-register.ps1')
 $installLog = Join-Path $logDir 'windows-mcp-install.log'

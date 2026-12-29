@@ -26,6 +26,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot '..\..\devices\_shared\lib-autostart.ps1')
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 
 if (-not (Test-Path -LiteralPath $ScriptPath)) {
@@ -47,15 +48,12 @@ $mode = if ($Apply) { '--apply' } else { '--dry-run' }
 $arguments = '--guild-id {0} --archive-dir "{1}" --log-file "{2}" {3}' -f $GuildId, $ArchiveDir, $LogFile, $mode
 
 # conhost --headless keeps the console window and focus out of sight.
-$action = New-ScheduledTaskAction -Execute 'conhost.exe' `
+Register-AutostartTask -TaskName $TaskName -Execute 'conhost.exe' `
     -Argument ('--headless {0} "{1}" {2}' -f $PythonPath, $ScriptPath, $arguments) `
-    -WorkingDirectory (Split-Path -Parent $ScriptPath)
-
-$trigger = New-ScheduledTaskTrigger -Daily -At $Time
-$settings = New-ScheduledTaskSettingsSet -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Minutes 30) -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
-$principal = New-ScheduledTaskPrincipal -UserId $env:USERNAME -LogonType S4U -RunLevel Limited
-
-Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger $trigger -Settings $settings -Principal $principal -Force | Out-Null
+    -WorkingDirectory (Split-Path -Parent $ScriptPath) -Trigger Daily -DailyAt $Time `
+    -LogonType S4U -RunLevel Limited -MultipleInstances IgnoreNew `
+    -ExecutionTimeLimit (New-TimeSpan -Minutes 30) -StartWhenAvailable `
+    -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
 
 Write-Host ('registered: {0} at {1} mode={2}' -f $TaskName, $Time, $mode)
 Write-Host ('script: {0}' -f $ScriptPath)

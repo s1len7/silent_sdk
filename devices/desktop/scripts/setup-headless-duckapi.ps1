@@ -4,6 +4,7 @@
 # Telemetry: 없음 (duck.ai 요청만 보낸다)
 # Ads: 없음
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot '..\..\_shared\lib-autostart.ps1')
 $repoRoot = Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $PSScriptRoot))
 . (Join-Path $repoRoot 'tools\silent-log\silent-log.ps1')
 
@@ -19,9 +20,9 @@ if ($task -and $healthy) {
     return
 }
 
-$action = New-ScheduledTaskAction -Execute 'conhost.exe' -Argument "--headless powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$runScript`""
-$trigger = New-ScheduledTaskTrigger -AtLogOn -User $env:USERNAME
-$settings = New-ScheduledTaskSettingsSet -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 1) -ExecutionTimeLimit ([TimeSpan]::Zero)
-Register-ScheduledTask -TaskName $taskName -Action $action -Trigger $trigger -Settings $settings -Force | Out-Null
+Register-AutostartTask -TaskName $taskName -Execute 'conhost.exe' `
+    -Argument "--headless powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$runScript`"" `
+    -TriggerUser $env:USERNAME -RestartCount 3 -RestartIntervalMinutes 1 `
+    -ExecutionTimeLimit ([TimeSpan]::Zero)
 Start-ScheduledTask -TaskName $taskName
 Write-LogConsole 'headless-duckapi' 'registered and started'

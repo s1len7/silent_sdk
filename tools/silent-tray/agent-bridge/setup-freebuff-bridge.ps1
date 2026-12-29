@@ -9,6 +9,7 @@
 # bound by the relay is the permission boundary.
 
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot '..\..\..\devices\_shared\lib-autostart.ps1')
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 $repoRoot = Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $PSScriptRoot))
 . (Join-Path $repoRoot 'tools\silent-log\silent-log.ps1')
@@ -70,13 +71,11 @@ if (-not (Test-Path $wrapper)) {
     throw "Bridge wrapper not found: $wrapper (part of tools/silent-tray/agent-bridge)"
 }
 
-$action = New-ScheduledTaskAction -Execute 'cmd.exe' -Argument "/c `"$wrapper`"" -WorkingDirectory $bridgeDir
-$trigger = New-ScheduledTaskTrigger -AtLogOn -User $env:USERNAME
-$principal = New-ScheduledTaskPrincipal -UserId $env:USERNAME -LogonType Interactive -RunLevel Limited
-$settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries `
-    -ExecutionTimeLimit (New-TimeSpan -Hours 0) -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 1)
-Register-ScheduledTask -TaskName $taskName -Action $action -Trigger $trigger `
-    -Principal $principal -Settings $settings -Force | Out-Null
+Register-AutostartTask -TaskName $taskName -Execute 'cmd.exe' -Argument "/c `"$wrapper`"" `
+    -WorkingDirectory $bridgeDir -TriggerUser $env:USERNAME `
+    -LogonType Interactive -RunLevel Limited -AllowStartIfOnBatteries `
+    -DontStopIfGoingOnBatteries -ExecutionTimeLimit ([TimeSpan]::Zero) `
+    -RestartCount 3 -RestartIntervalMinutes 1
 Write-LogConsole 'freebuff-bridge' "registered logon task: $taskName"
 
 # Session 0 (SSH) cannot start the interactive task usefully; the bridge

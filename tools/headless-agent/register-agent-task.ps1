@@ -17,6 +17,7 @@ param(
     [switch]$KeepTask
 )
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot '..\..\devices\_shared\lib-autostart.ps1')
 . (Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) 'tools\silent-log\silent-log.ps1')
 # 기본은 일회성이다: -Start 여부와 관계없이 끝나면 스스로 지운다.
 # 상시 작업만 -KeepTask를 명시한다. 찌꺼기는 만드는 쪽에서 막는다.
@@ -40,10 +41,9 @@ if ($PSCmdlet.ParameterSetName -eq 'Script') {
     $argument = "--headless cmd.exe /c $cd$CommandLine"
     if ($oneShot) { $argument += " & schtasks /delete /tn `"$TaskName`" /f >nul 2>&1" }
 }
-$action = New-ScheduledTaskAction -Execute 'conhost.exe' -Argument $argument
 # S4U: 비밀번호 저장 없이 세션 0에서 실행. 자식 콘솔이 사용자 화면에 생기지 않는다.
-$principal = New-ScheduledTaskPrincipal -UserId $env:USERNAME -LogonType S4U -RunLevel Limited
-Register-ScheduledTask -TaskName $TaskName -Action $action -Principal $principal -Force | Out-Null
+Register-AutostartTask -TaskName $TaskName -Execute 'conhost.exe' -Argument $argument `
+    -Trigger None -LogonType S4U -RunLevel Limited
 $task = Get-ScheduledTask -TaskName $TaskName
 if ($task.Principal.LogonType -ne 'S4U') { throw "LogonType is $($task.Principal.LogonType), expected S4U" }
 Write-LogConsole 'headless-agent' "registered $TaskName LogonType=S4U"

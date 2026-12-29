@@ -39,6 +39,7 @@ if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
 }
 
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot '..\..\_shared\lib-autostart.ps1')
 $module = 'setup-hermes-agent-bridge'
 $repoRoot = Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $PSScriptRoot))
 $bridgeDir = Join-Path $repoRoot 'tools\silent-tray\agent-bridge'
@@ -306,14 +307,11 @@ function Sync-BridgeTask {
     if (-not $actionOk -or -not $triggerOk -or -not $settingsOk) {
         $changed = $true
         if (-not $CheckOnly) {
-            $action = New-ScheduledTaskAction -Execute $pythonw -Argument $arguments -WorkingDirectory $bridgeDir
-            $trigger = New-ScheduledTaskTrigger -AtLogOn -User $env:USERNAME
-            $principal = New-ScheduledTaskPrincipal -UserId $env:USERNAME -LogonType S4U -RunLevel Limited
-            $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries `
-                -ExecutionTimeLimit (New-TimeSpan -Hours 0) -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 1) `
-                -MultipleInstances IgnoreNew
-            Register-ScheduledTask -TaskName $taskName -Action $action -Trigger $trigger `
-                -Principal $principal -Settings $settings -Force | Out-Null
+            Register-AutostartTask -TaskName $taskName -Execute $pythonw -Argument $arguments `
+                -WorkingDirectory $bridgeDir -TriggerUser $env:USERNAME `
+                -LogonType S4U -RunLevel Limited -AllowStartIfOnBatteries `
+                -DontStopIfGoingOnBatteries -ExecutionTimeLimit ([TimeSpan]::Zero) `
+                -RestartCount 3 -RestartIntervalMinutes 1 -MultipleInstances IgnoreNew
         }
         Write-LogConsole $module "Task $taskName $(if ($CheckOnly) { 'would be registered' } else { 'registered' }): logon, pythonw middleware.py"
     }

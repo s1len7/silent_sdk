@@ -21,6 +21,7 @@ if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
 }
 
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot '..\..\_shared\lib-autostart.ps1')
 
 $winlogon = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon'
 
@@ -66,9 +67,8 @@ if (-not (Test-Path $exe)) {
 if (-not $isLocal) {
     # Open the window in the interactive session; over SSH there is none,
     # so a one-off scheduled task in the logon session does the launch.
-    $action = New-ScheduledTaskAction -Execute $exe
-    $principal = New-ScheduledTaskPrincipal -UserId $env:USERNAME -LogonType Interactive -RunLevel Highest
-    Register-ScheduledTask -TaskName 'silent-run-autologon' -Action $action -Principal $principal -Force | Out-Null
+    Register-AutostartTask -TaskName 'silent-run-autologon' -Execute $exe `
+        -Trigger None -LogonType Interactive -RunLevel Highest
     Start-ScheduledTask -TaskName 'silent-run-autologon'
     Write-LogConsole 'setup-autologon' 'Autologon window opened; enter the password and click Enable'
     return
