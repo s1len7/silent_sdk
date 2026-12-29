@@ -38,7 +38,7 @@
       "process": "pythonw",
       "match": "middleware",
       "port": 14674,
-      "task": "Open Agent Relay"
+      "task": "agent-bridge"
     },
     {
       "name": "slack@agent-bridge",

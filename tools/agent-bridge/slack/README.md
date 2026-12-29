@@ -126,7 +126,7 @@ Slack 앱 자체(Socket Mode 켜기, 스코프, 채널 초대)는 저장소 밖
 
 | 작업 이름 | 액션 | 작업 폴더 |
 | --- | --- | --- |
-| `Open Agent Relay` | `pythonw.exe "$HOME\silent_sdk\tools\agent-bridge\middleware.py" --config "$HOME\silent_sdk\tools\agent-bridge\config.json"` | `$HOME\silent_sdk\tools\agent-bridge` |
+| `agent-bridge` | `pythonw.exe "$HOME\silent_sdk\tools\agent-bridge\middleware.py" --config "$HOME\silent_sdk\tools\agent-bridge\config.json"` | `$HOME\silent_sdk\tools\agent-bridge` |
 | `Slack Relay Bridge` | `conhost.exe --headless powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$HOME\silent_sdk\tools\agent-bridge\slack\run-relay-bridge.ps1"` | `$HOME\silent_sdk` |
 
 설정값은 두 작업 모두 다음으로 맞춥니다. 기본값으로 만들면 실행 시간
@@ -136,7 +136,7 @@ Slack 앱 자체(Socket Mode 켜기, 스코프, 채널 초대)는 저장소 밖
 - `MultipleInstances` IgnoreNew
 - `ExecutionTimeLimit` 무제한 (`PT0S`)
 
-참고로 현재 desktop의 `Open Agent Relay` 작업은 재시작 0회,
+참고로 현재 desktop의 `agent-bridge` 작업은 재시작 0회,
 `ExecutionTimeLimit` 72시간(`PT72H`)으로 위 값과 다릅니다. 재설치 때는
 위 값으로 맞추십시오.
 

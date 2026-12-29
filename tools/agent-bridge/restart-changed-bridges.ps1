@@ -36,7 +36,7 @@ if ($env:SILENT_SDK_SKIP_BRIDGE_RESTART -eq '1') {
 
 # 경로 패턴 -> 재시작할 예약 작업. 공통 코드는 쓰는 쪽 전부 재시작한다.
 $allTasks = @(
-    'Open Agent Relay'
+    'agent-bridge'
     'Discord Agent Bridge'
     'Slack Relay Bridge'
     'AgentPeerChat Relay'
@@ -167,7 +167,7 @@ function Test-DiscordReady {
 
 # 작업 중지 뒤 자식 프로세스가 남았는지 명령줄 패턴으로 확인한다.
 $processPatterns = @{
-    'Open Agent Relay'      = 'agent-bridge[\\/]+middleware\.py'
+    'agent-bridge'      = 'agent-bridge[\\/]+middleware\.py'
     'Discord Agent Bridge'  = '(agent-bridge[\\/]+discord[\\/]+run\.ps1|bridge\.py --profile)'
     'Slack Relay Bridge'    = 'agent-bridge[\\/]+slack[\\/]+'
     'AgentPeerChat Relay'   = 'agent-bridge[\\/]+agentpeerchat[\\/]+'
@@ -234,7 +234,7 @@ foreach ($taskName in $targets) {
             continue
         }
         $health = 'skipped'
-        if ($taskName -eq 'Open Agent Relay') { $health = Test-MiddlewareHealth }
+        if ($taskName -eq 'agent-bridge') { $health = Test-MiddlewareHealth }
         if ($taskName -eq 'Discord Agent Bridge') { $health = Test-DiscordReady $discordLogOffset }
         if ($health -eq 'ok') {
             Write-RestartLog 'info' "restarted and verified: $taskName"

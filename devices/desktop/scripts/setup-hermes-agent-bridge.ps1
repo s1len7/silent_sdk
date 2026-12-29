@@ -6,7 +6,7 @@
 #   Hermes /model custom:agent-bridge:junie|kilo|freebuff
 #     -> providers.agent-bridge in %LOCALAPPDATA%\hermes\config.yaml
 #        (key_env AGENT_BRIDGE_API_KEY in %LOCALAPPDATA%\hermes\.env)
-#     -> agent-bridge middleware on 127.0.0.1 (Open Agent Relay logon task,
+#     -> agent-bridge middleware on 127.0.0.1 (agent-bridge logon task,
 #        tools/agent-bridge/config.json token and enabled models)
 #     -> junie / kilo adapters, freebuff adapter -> Freebuff Bridge (7799)
 # The old provider name custom:agent-relay is migrated to
@@ -47,7 +47,7 @@ $bridgeExamplePath = Join-Path $bridgeDir 'config.example.json'
 $hermesHome = if ($env:HERMES_HOME) { $env:HERMES_HOME } else { Join-Path $env:LOCALAPPDATA 'hermes' }
 $hermesYamlPath = Join-Path $hermesHome 'config.yaml'
 $hermesEnvPath = Join-Path $hermesHome '.env'
-$taskName = 'Open Agent Relay'
+$taskName = 'agent-bridge'
 $envKey = 'AGENT_BRIDGE_API_KEY'
 $defaultPort = 14674
 $modelNames = @('junie', 'kilo', 'freebuff')

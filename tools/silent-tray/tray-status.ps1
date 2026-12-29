@@ -257,7 +257,7 @@ try {
 # Fallback used only when tray-config.json is missing or has no services.
 $defaultServices = @(
     @{ Name = 'Freebuff Bridge'; Process = 'node'; Match = 'server.ts'; Port = 7799; Task = 'Freebuff Bridge' },
-    @{ Name = 'Open Agent Relay'; Process = 'pythonw'; Match = 'middleware'; Port = 14674; Task = 'Open Agent Relay' },
+    @{ Name = 'agent-bridge'; Process = 'pythonw'; Match = 'middleware'; Port = 14674; Task = 'agent-bridge' },
     @{ Name = 'PhoneBox NAS Tunnel'; Process = 'ssh'; Match = '8770'; Port = 8770; Task = 'PhoneBox NAS Tunnel' },
     @{ Name = 'Hermes Gateway'; Process = 'python'; Match = 'hermes_cli.main gateway'; Port = 0; Task = '' }
 )

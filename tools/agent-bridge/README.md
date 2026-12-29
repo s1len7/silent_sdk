@@ -119,12 +119,12 @@ python middleware.py
 
 서버는 `127.0.0.1`에만 바인딩하며 다른 호스트 주소 설정은 거부합니다. 기본 포트 `0`은 운영체제가 사용 가능한 포트를 고르게 하고, 선택한 포트는 `config.json`에 저장됩니다. 네트워크 인터페이스에 직접 노출하지 않으며 방화벽도 변경하지 않습니다.
 
-직접 실행은 `Ctrl+C`로 종료합니다. 로그온 시 자동 실행을 위해 Windows 작업 스케줄러에 `Open Agent Relay` 작업을 등록해 두었습니다. 숨김·현재 사용자 대화형·제한 권한으로 실행하며, 필요하면 다음 명령으로 제어합니다.
+직접 실행은 `Ctrl+C`로 종료합니다. 로그온 시 자동 실행을 위해 Windows 작업 스케줄러에 `agent-bridge` 작업을 등록해 두었습니다. 숨김·현재 사용자 대화형·제한 권한으로 실행하며, 필요하면 다음 명령으로 제어합니다.
 
 ```powershell
-Start-ScheduledTask -TaskName 'Open Agent Relay'
-Stop-ScheduledTask -TaskName 'Open Agent Relay'
-Get-ScheduledTask -TaskName 'Open Agent Relay' | Select-Object TaskName, State
+Start-ScheduledTask -TaskName 'agent-bridge'
+Stop-ScheduledTask -TaskName 'agent-bridge'
+Get-ScheduledTask -TaskName 'agent-bridge' | Select-Object TaskName, State
 ```
 
 브리지 코드를 고쳐 커밋한 뒤 desktop에서 `git pull`하면 `.githooks/post-merge`가 `restart-changed-bridges.ps1`을 불러, 바뀐 경로에 해당하는 예약 작업(Discord·Slack·middleware·AgentPeerChat·Reason·Freebuff)만 재시작해 새 코드로 돌린다. 문서·테스트·`config.example.json`만 바뀐 경우에는 재시작하지 않고, 꺼져 있거나 없는 작업은 건드리지 않는다. 로그는 저장소 `tmp/bridge-restart.log`에 남는다. 한 번만 끄려면 `SILENT_SDK_SKIP_BRIDGE_RESTART=1`을 두고 pull한다. 대상만 미리 보려면 `restart-changed-bridges.ps1 -DryRun`을 실행한다. `pull --rebase`에서는 훅이 돌지 않으므로 그때는 스크립트를 직접 실행한다.
@@ -177,11 +177,11 @@ flowchart TD
 
     SETUP["desktop 셋업 hermes-agent-bridge 단계<br/>setup-hermes-agent-bridge.ps1"]
     SETUP -.->|"provider · .env 토큰 등록 보장"| PROV
-    SETUP -.->|"config.json · Open Agent Relay 작업 보장"| MW
+    SETUP -.->|"config.json · agent-bridge 작업 보장"| MW
     SETUP -.->|"멈춘 브리지 재시작"| FB
 ```
 
-의존성과 등록은 desktop 전체 셋업의 `hermes-agent-bridge` 단계([devices/desktop/scripts/setup-hermes-agent-bridge.ps1](../../devices/desktop/scripts/setup-hermes-agent-bridge.ps1))가 보장합니다. Python·Freebuff CLI·Kilo CLI·Hermes Agent·Junie CLI 단계 뒤에 실행되며, `config.json`의 포트·토큰·세 모델 활성화, `Open Agent Relay` 로그온 작업, Hermes provider와 `.env` 토큰을 맞추고 `/v1/models`에 세 모델이 보이는지 확인합니다. 옛 이름 `custom:agent-relay` 등록과 옛 `.env` 키는 이 단계가 지웁니다. Freebuff 모델은 별도 Freebuff Bridge(`127.0.0.1:7799`)도 떠 있어야 답합니다. 그 브리지 설치는 선택 사항으로 남고, 작업이 등록돼 켜져 있으면 이 단계가 멈춘 브리지를 다시 시작해 health를 확인합니다.
+의존성과 등록은 desktop 전체 셋업의 `hermes-agent-bridge` 단계([devices/desktop/scripts/setup-hermes-agent-bridge.ps1](../../devices/desktop/scripts/setup-hermes-agent-bridge.ps1))가 보장합니다. Python·Freebuff CLI·Kilo CLI·Hermes Agent·Junie CLI 단계 뒤에 실행되며, `config.json`의 포트·토큰·세 모델 활성화, `agent-bridge` 로그온 작업, Hermes provider와 `.env` 토큰을 맞추고 `/v1/models`에 세 모델이 보이는지 확인합니다. 옛 이름 `custom:agent-relay` 등록과 옛 `.env` 키는 이 단계가 지웁니다. Freebuff 모델은 별도 Freebuff Bridge(`127.0.0.1:7799`)도 떠 있어야 답합니다. 그 브리지 설치는 선택 사항으로 남고, 작업이 등록돼 켜져 있으면 이 단계가 멈춘 브리지를 다시 시작해 health를 확인합니다.
 
 provider를 고친 뒤에는 Hermes 게이트웨이·Desktop 앱을 재시작해야 새 이름이 보이고, 기존 방에서는 `/model custom:agent-bridge:junie` 등으로 모델을 다시 골라야 합니다. 셋업 단계는 게이트웨이를 재시작하지 않고 그 필요만 로그로 알립니다.
 
