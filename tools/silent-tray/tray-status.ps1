@@ -910,7 +910,7 @@ function Invoke-TraySelfUpdate {
             Start-Process conhost.exe -ArgumentList '--headless', 'powershell.exe',
                 '-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command',
                 "Start-Sleep -Seconds 2; Start-ScheduledTask -TaskName '$script:taskName'"
-            Stop-TuiProcesses
+            Close-TuiProcess
             Stop-AdSkipWatcher
             Stop-MonitorServer
             $icon.Visible = $false
@@ -930,7 +930,7 @@ function Invoke-TraySelfUpdate {
 
 $script:tuiProcs = @()
 
-function Stop-TuiProcesses {
+function Close-TuiProcess {
     foreach ($p in $script:tuiProcs) {
         try {
             if ($null -ne $p -and -not $p.HasExited) {
