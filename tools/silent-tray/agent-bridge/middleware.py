@@ -2669,7 +2669,7 @@ def create_server(config, adapters, usage_logger=None, approval_store=None, run_
                     )
                 else:
                     self._fail(
-                        RequestFailure(502, "agent_error", f"The agent request failed: {str(last_error)[:500]}", "agent_failure"),
+                        RequestFailure(502, "agent_error", "The agent request failed", "agent_failure"),
                         request.model,
                         started,
                     )
@@ -2757,7 +2757,7 @@ def create_server(config, adapters, usage_logger=None, approval_store=None, run_
                 self.wfile.flush()
             except Exception as stream_error:
                 code = "quota_exceeded" if _is_quota_error(stream_error) else "agent_error"
-                error = _json_bytes(_error_payload(code, f"The agent request failed: {str(stream_error)[:500]}"))
+                error = _json_bytes(_error_payload(code, "The agent request failed"))
                 try:
                     self.wfile.write(b"event: error\ndata: " + error + b"\n\n")
                     self.wfile.flush()
