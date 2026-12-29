@@ -124,6 +124,13 @@ class CliCoreTest(unittest.TestCase):
                 offenders.append(rel)
         self.assertEqual(offenders, [], f"Hardcoded '{legacy_title}' found in: {offenders}")
 
+    def test_no_reference_product_names_in_tui(self):
+        """Regression guard: avoid naming reference products in tui.py."""
+        banned = ["claude" + " code", "open" + "ultron", "mdir" + " iii", "mat" + "rix"]
+        text = (HERE / "tui.py").read_text(encoding="utf-8-sig").lower()
+        found = [name for name in banned if name in text]
+        self.assertEqual(found, [], f"Reference product names found in tui.py: {found}")
+
 
 if __name__ == "__main__":
     unittest.main()
