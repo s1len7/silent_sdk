@@ -155,15 +155,7 @@ def apply_update(target_dir=None, dry_run=False):
                 "after": before,
                 "message": (st.stderr or st.stdout).strip()[:200] or "git status failed",
             }
-        if st.stdout.strip():
-            return {
-                "ok": False,
-                "updated": False,
-                "restart_needed": False,
-                "before": before,
-                "after": before,
-                "message": "로컬 변경 사항이 있어 자동 업데이트를 건너뛰었습니다.",
-            }
+        has_local_changes = bool(st.stdout.strip())
         if dry_run:
             return {
                 "ok": True,
@@ -171,10 +163,28 @@ def apply_update(target_dir=None, dry_run=False):
                 "restart_needed": False,
                 "before": before,
                 "after": before,
-                "message": "dry-run: clean working tree",
+                "message": "dry-run: dirty working tree (would stash -> pull -> pop)" if has_local_changes else "dry-run: clean working tree",
             }
+        stashed = False
+        if has_local_changes:
+            sp = subprocess.run(
+                ["git", "stash", "push", "--include-untracked", "-m", "silent-tray-auto-update"],
+                **kwargs,
+            )
+            if sp.returncode != 0:
+                return {
+                    "ok": False,
+                    "updated": False,
+                    "restart_needed": False,
+                    "before": before,
+                    "after": before,
+                    "message": (sp.stderr or sp.stdout).strip()[:200] or "git stash failed",
+                }
+            stashed = True
         pull = subprocess.run(["git", "pull", "--ff-only", "origin", "main"], **kwargs)
         if pull.returncode != 0:
+            if stashed:
+                subprocess.run(["git", "stash", "pop"], **kwargs)
             return {
                 "ok": False,
                 "updated": False,
@@ -183,15 +193,27 @@ def apply_update(target_dir=None, dry_run=False):
                 "after": before,
                 "message": (pull.stderr or pull.stdout).strip()[:200] or "git pull failed",
             }
+        if stashed:
+            pop = subprocess.run(["git", "stash", "pop"], **kwargs)
+            if pop.returncode != 0:
+                return {
+                    "ok": False,
+                    "updated": True,
+                    "restart_needed": False,
+                    "before": before,
+                    "after": get_version(directory, fresh=True),
+                    "message": "업데이트 후 로컬 변경 충돌이 발생했습니다. git stash에 안전하게 보관되어 있습니다.",
+                }
         after = get_version(directory, fresh=True)
         updated = bool(before["commit"] and after["commit"] and before["commit"] != after["commit"])
+        suffix = " (로컬 변경 자동 복원)" if stashed else ""
         return {
             "ok": True,
             "updated": updated,
             "restart_needed": updated,
             "before": before,
             "after": after,
-            "message": f"업데이트 완료 ({before['label']} → {after['label']})" if updated else f"이미 최신 버전 ({after['label']})",
+            "message": (f"업데이트 완료{suffix} ({before['label']} → {after['label']})" if updated else f"이미 최신 버전{suffix} ({after['label']})"),
         }
     except Exception as err:
         return {
