@@ -621,7 +621,7 @@ param()
     & $applyTheme $menu.Items
 }
 $menu.Add_KeyDown({ if ($_.KeyCode -eq 'Escape') { $menu.Close() } })
-$menu.Add_Opening({ try { Update-TrayMenuTheme } catch { Write-TrayError 'menu-theme' $_ } })
+# Opening에서 테마를 다시 적용하면 메뉴가 두 번 그려진다. 테마는 Sync-TrayIcon에서만 적용한다.
 Update-TrayMenuTheme
 
 function Sync-TrayIcon {
