@@ -30,6 +30,8 @@ New-Item -ItemType Directory -Force $logDir | Out-Null
 . (Join-Path $PSScriptRoot 'lib-agent-detect.ps1')
 . (Join-Path $PSScriptRoot 'lib-addon.ps1')
 $script:McpModule = 'setup-windows-mcp'
+# windows-mcp needs an interactive desktop; headless agents only get errors
+$script:McpExcludeAgents = @('hermes', 'junie')
 . (Join-Path $PSScriptRoot 'lib-mcp-register.ps1')
 $installLog = Join-Path $logDir 'windows-mcp-install.log'
 $env:ANONYMIZED_TELEMETRY = 'false'

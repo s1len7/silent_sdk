@@ -159,8 +159,11 @@ function Register-McpExtraAgent {
 
     # Hermes probes the server on add and asks 'Save config anyway?' when the
     # probe is slow; answer yes so headless setup does not cancel the save
+    $excludeAgents = if ($script:McpExcludeAgents) { @($script:McpExcludeAgents) } else { @() }
     $hermesHome = Join-Path $env:LOCALAPPDATA 'hermes'
-    if (-not (Test-Path $hermesHome) -and -not (Get-AgentExePath 'hermes')) {
+    if ($excludeAgents -contains 'hermes') {
+        Write-LogConsole $script:McpModule "Hermes: $serverName excluded (headless agent)"
+    } elseif (-not (Test-Path $hermesHome) -and -not (Get-AgentExePath 'hermes')) {
         Write-LogConsole $script:McpModule 'Hermes is not installed, registration skipped'
     } elseif (-not (Get-AgentExePath 'hermes')) {
         $failures += 'Hermes: hermes command not found'
@@ -204,6 +207,10 @@ function Register-McpExtraAgent {
         @{ Label = 'Cursor'; Name = 'cursor'; Home = "$HOME\.cursor"; Config = "$HOME\.cursor\mcp.json"; Style = 'plain' }
     )
     foreach ($target in $fileTargets) {
+        if ($excludeAgents -contains $target.Name) {
+            Write-LogConsole $script:McpModule "$($target.Label): $serverName excluded (headless agent)"
+            continue
+        }
         if (-not (Test-Path $target.Home) -and -not (Get-AgentExePath $target.Name)) {
             Write-LogConsole $script:McpModule "$($target.Label) is not installed, registration skipped"
             continue
