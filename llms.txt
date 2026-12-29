@@ -154,4 +154,4 @@
 - [skip-audit](tools/skip-audit/README.md): skip-audit
 - [ssh-key-backup](tools/ssh-key-backup/README.md): ssh-key-backup
 - [wyoming-moonshine-ko](tools/wyoming-moonshine-ko/README.md): wyoming-moonshine-ko
-- [youtube](tools/youtube/README.md): 유튜브 공용 모듈
+- [youtube](tools/youtube/README.md): README

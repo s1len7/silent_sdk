@@ -71,6 +71,14 @@
       "port": 0,
       "task": "ReasonDuckchatBridge",
       "source": "tools/agent-bridge/reason"
+    },
+    {
+      "name": "youtube-ad-skip",
+      "process": "powershell",
+      "match": "youtube-ad-skip.ps1",
+      "port": 0,
+      "task": "",
+      "source": "tools/youtube"
     }
   ],
   "periodicTasks": [
@@ -137,10 +145,20 @@
     "adSkip": {
       "enabled": true,
       "pollSeconds": 1
+    },
+    "resumePrompt": {
+      "enabled": true,
+      "retrySeconds": 10
     }
   },
   "sshStatus": {
     "file": "ssh-status.json",
     "staleSeconds": 180
-  }
+  },
+  "exemptProcesses": [
+    {
+      "process": "monitor-server.py",
+      "reason": "트레이 자신이 띄우는 모니터 서버라 감시 대상이 아님"
+    }
+  ]
 }
