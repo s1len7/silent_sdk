@@ -80,7 +80,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools/agent-bridge/slack/run
 
 셋업 모듈 없이, 저장소 전체를 볼 수 있는 CLI 에이전트가 이 절만 보고
 현재 상태와 동일하게 재현하기 위한 절차입니다. 저장소 경로는
-`$HOME\silent_sdk`로 적습니다.
+`<repo>`로 적습니다.
 
 ### 1. 전제 도구
 
@@ -88,7 +88,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools/agent-bridge/slack/run
   Cline CLI, Python 3.12. `devices/desktop/setup.ps1` 단계에 들어 있습니다.
 - `bw-session`으로 볼트를 풀어 두십시오 (`tools/bw-session/README.md`).
   세션이 없으면 브리지가 토큰을 읽지 못합니다.
-- 로그 폴더 `$HOME\silent_sdk\tmp`가 있어야 합니다 (`.gitkeep`으로 유지됨).
+- 로그 폴더 `<repo>\tmp`가 있어야 합니다 (`.gitkeep`으로 유지됨).
 
 ### 2. OpenAgentRelay 서버 설정
 
@@ -126,8 +126,8 @@ Slack 앱 자체(Socket Mode 켜기, 스코프, 채널 초대)는 저장소 밖
 
 | 작업 이름 | 액션 | 작업 폴더 |
 | --- | --- | --- |
-| `agent-bridge` | `pythonw.exe "$HOME\silent_sdk\tools\agent-bridge\middleware.py" --config "$HOME\silent_sdk\tools\agent-bridge\config.json"` | `$HOME\silent_sdk\tools\agent-bridge` |
-| `Slack Relay Bridge` | `conhost.exe --headless powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$HOME\silent_sdk\tools\agent-bridge\slack\run-relay-bridge.ps1"` | `$HOME\silent_sdk` |
+| `agent-bridge` | `pythonw.exe "<repo>\tools\agent-bridge\middleware.py" --config "<repo>\tools\agent-bridge\config.json"` | `<repo>\tools\agent-bridge` |
+| `Slack Relay Bridge` | `conhost.exe --headless powershell.exe -NoProfile -ExecutionPolicy Bypass -File "<repo>\tools\agent-bridge\slack\run-relay-bridge.ps1"` | `<repo>` |
 
 설정값은 두 작업 모두 다음으로 맞춥니다. 기본값으로 만들면 실행 시간
 제한 72시간이 걸려 브리지가 3일 뒤 조용히 죽습니다.

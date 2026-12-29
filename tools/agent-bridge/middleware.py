@@ -32,6 +32,7 @@ silent_log.configure(module="agent-bridge")
 
 MAX_REQUEST_BYTES = 1_048_576
 MODEL_NAME_PATTERN = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
+REQUESTED_MODEL_PATTERN = re.compile(r"^[A-Za-z0-9._/-]{1,128}$")
 IGNORED_REQUEST_FIELDS = {
     "reasoning_effort",
     "temperature",
@@ -108,7 +109,6 @@ class ModelRoute:
     enabled: bool = False
     allowed_tools: tuple = JUNIE_READ_ONLY_TOOLS
     model: str = None
-    model_label: str = None
     bridge_url: str = "http://127.0.0.1:7799"
     bridge_api_key: str = None
     fallback_models: tuple = ()
@@ -378,17 +378,17 @@ def _make_config(raw, generated_token, config_path="", local_secrets=None):
             or len(fallback_models_raw) != len(set(fallback_models_raw))
         ):
             raise ValueError("fallback_models must be a list of unique valid model aliases.")
-        model_label = route_raw.get("model_label")
-        if model_label is not None and (not isinstance(model_label, str) or not model_label.strip()):
-            raise ValueError("A model route model_label must be a non-empty string.")
-        model_label = model_label.strip() if isinstance(model_label, str) else None
+        if "model_label" in route_raw:
+            raise ValueError(
+                "model_label is not supported: the model tag is derived from the actual model, "
+                "so remove model_label from the config."
+            )
         models[alias] = ModelRoute(
             adapter,
             str(working_path.resolve()),
             enabled=enabled,
             allowed_tools=tuple(allowed_tools),
             model=model,
-            model_label=model_label,
             bridge_url=bridge_url,
             bridge_api_key=bridge_api_key,
             fallback_models=tuple(fallback_models_raw),
@@ -413,6 +413,8 @@ def _make_config(raw, generated_token, config_path="", local_secrets=None):
     if not isinstance(model_id_prefix, str):
         raise ValueError("model_id_prefix must be a string.")
     model_id_prefix = model_id_prefix.strip().strip("/")
+    if model_id_prefix and not MODEL_NAME_PATTERN.fullmatch(model_id_prefix):
+        raise ValueError("model_id_prefix must match [A-Za-z0-9._-]{1,64}.")
 
     return AppConfig(
         host=host,
@@ -474,7 +476,6 @@ def save_config(path, config):
                 "enabled": route.enabled,
                 **({"allowed_tools": list(route.allowed_tools)} if route.adapter == "junie" else {}),
                 **({"model": route.model} if route.model is not None else {}),
-                **({"model_label": route.model_label} if route.model_label is not None else {}),
                 **(
                     {"timeout_seconds": route.timeout_seconds}
                     if route.timeout_seconds is not None
@@ -534,18 +535,124 @@ def _error_payload(code, message):
     }
 
 
+_MODEL_SOURCE_CACHE = {}
+
+
+def _cached_model(path, extract):
+    """Cache only the extracted model string, never the source file contents."""
+    try:
+        mtime = path.stat().st_mtime
+    except OSError:
+        return None
+    cached = _MODEL_SOURCE_CACHE.get(str(path))
+    if cached and cached[0] == mtime:
+        return cached[1]
+    try:
+        text = path.read_text(encoding="utf-8-sig", errors="replace")
+    except OSError:
+        return None
+    model = extract(text)
+    _MODEL_SOURCE_CACHE[str(path)] = (mtime, model)
+    return model
+
+
+def _json_model(path, keys):
+    def extract(text):
+        try:
+            value = json.loads(text)
+        except json.JSONDecodeError:
+            return None
+        for key in keys:
+            if not isinstance(value, dict):
+                return None
+            value = value.get(key)
+        return value if isinstance(value, str) and value.strip() else None
+
+    return _cached_model(path, extract)
+
+
+def _regex_model(path, pattern):
+    def extract(text):
+        match = re.search(pattern, text, re.M)
+        return match.group(1).strip() if match else None
+
+    return _cached_model(path, extract)
+
+
+def _route_kind(route):
+    """Identify the agent by adapter or command executable, not by its config alias."""
+    if route.adapter in ("junie", "kilo", "freebuff"):
+        return route.adapter
+    for part in route.command or ():
+        name = re.split(r"[\\/]", str(part))[-1].lower()
+        if name.endswith(".exe"):
+            name = name[:-4]
+        if name in ("cline", "hermes", "opencode"):
+            return name
+    return route.adapter
+
+
+def _actual_model(alias, route):
+    """Read the model the agent actually runs from its own config, never a copied label."""
+    home = Path.home()
+    local_app_data = Path(os.environ.get("LOCALAPPDATA") or home / "AppData" / "Local")
+    readers = {
+        "junie": lambda: _json_model(home / ".junie" / "config.json", ["model"]),
+        "cline": lambda: _json_model(
+            home / ".cline" / "data" / "settings" / "providers.json",
+            ["providers", "cline", "settings", "model"],
+        ),
+        "opencode": lambda: _json_model(home / ".config" / "opencode" / "opencode.json", ["model"]),
+        "kilo": lambda: _regex_model(
+            home / ".config" / "kilo" / "kilo.jsonc", r'^\s{0,2}"model"\s*:\s*"([^"]+)"'
+        ),
+        "hermes": lambda: _regex_model(
+            local_app_data / "hermes" / "config.yaml",
+            r'^model:\s*\n(?:[ \t]+[^\n]*\n)*?[ \t]+default:\s*"?([^"\n]+)',
+        ),
+    }
+    kind = _route_kind(route)
+    if kind in readers:
+        model = readers[kind]()
+        if model:
+            return model
+    if route.model:
+        return route.model
+    if route.adapter == "freebuff":
+        return FREEBUFF_DEFAULT_MODEL
+    command = list(route.command or ())
+    if "--agent" in command:
+        index = command.index("--agent")
+        if index + 1 < len(command):
+            return command[index + 1]
+    if "network" in command:
+        index = command.index("network")
+        if index + 1 < len(command) and "/" in command[index + 1]:
+            return command[index + 1]
+    return None
+
+
+def _tag_from_model(alias, model):
+    if not model:
+        return ""
+    name = model.strip()
+    if name.startswith("mix."):
+        name = name[len("mix."):]
+    elif "/" in name:
+        # Drop the provider segment, keep the rest: kilo-free/kilo-auto/free -> kilo-auto-free
+        name = "-".join(part for part in name.split("/")[1:] if part)
+    tag = re.sub(r"[^A-Za-z0-9._-]+", "-", name.replace(":", "-").replace(".", "-")).strip("-")
+    if tag.startswith(f"{alias}-"):
+        tag = tag[len(alias) + 1:]
+    return tag[:64] if tag != alias else ""
+
+
 def format_model_id(config, alias, route):
-    """Build dynamic OpenAI model ID from config prefix, alias, and real model suffix."""
+    """Build dynamic OpenAI model ID from config prefix, alias, and the actual model tag."""
     if not config.model_id_prefix:
         return alias
-    suffix = ""
-    if route.model_label:
-        suffix = route.model_label.strip()
-    elif route.model:
-        parts = [p for p in re.split(r"[/:.]", route.model.strip()) if p]
-        if parts:
-            suffix = parts[-1]
-    base = f"{alias}-{suffix}" if suffix and suffix != alias else alias
+    suffix = _tag_from_model(alias, _actual_model(alias, route))
+    base = f"{alias}-{suffix}" if suffix else alias
     return f"{config.model_id_prefix}/{base}"
 
 
@@ -2097,7 +2204,7 @@ def create_server(config, adapters, usage_logger=None, approval_store=None, run_
             if parallel_tool_calls is not None and not isinstance(parallel_tool_calls, bool):
                 raise RequestFailure(400, "invalid_request", "The parallel_tool_calls field is invalid.")
             model = body.get("model")
-            if not isinstance(model, str) or not MODEL_NAME_PATTERN.fullmatch(model):
+            if not isinstance(model, str) or not REQUESTED_MODEL_PATTERN.fullmatch(model):
                 raise RequestFailure(400, "invalid_request", "A valid model name is required.")
             messages = body.get("messages")
             if not isinstance(messages, list) or not messages:

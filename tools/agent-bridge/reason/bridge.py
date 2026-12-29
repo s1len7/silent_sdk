@@ -31,7 +31,7 @@ DEFAULTS = {
     "model": "duckchat",
     "agent_name": "duckchat",
     "mcp_exe": "~/.reason/bin/reason-network.exe",
-    "working_directory": "~/silent_sdk",
+    "working_directory": str(RELAY_ROOT.parent.parent),
     "wait_secs": 25,
     "relay_timeout_seconds": 600,
 }

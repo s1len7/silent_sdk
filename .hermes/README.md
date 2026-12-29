@@ -8,7 +8,8 @@ Hermes Agent가 이 저장소에서 읽는 위치와, Hermes 홈 폴더 구조�
 ## silent-shortcut
 
 > 아래 링크는 로컬에서 빠른참고용 바로가기이다. 저장소에서 정상접근을 보장하지 않는다.
-- [%LOCALAPPDATA%\hermes\config.yaml](C:\Users\silent\AppData\Local\hermes\config.yaml) 
+- [%LOCALAPPDATA%\hermes\.env](C:\Users\silent\AppData\Local\hermes\.env) 
+- `%LOCALAPPDATA%\hermes\config.yaml`
 -->
 
 ## Hermes가 이 저장소에서 읽는 것

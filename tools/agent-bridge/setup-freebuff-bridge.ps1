@@ -14,7 +14,7 @@ $repoRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 . (Join-Path $repoRoot 'tools\silent-log\silent-log.ps1')
 
 $bridgeDir = Join-Path $env:USERPROFILE 'Freebuff-OWUI'
-$relayDir = Join-Path $env:USERPROFILE 'silent_sdk\tools\agent-bridge'
+$relayDir = $PSScriptRoot
 $wrapper = Join-Path $relayDir 'freebuff-bridge.cmd'
 $taskName = 'Freebuff Bridge'
 

@@ -1789,17 +1789,87 @@ class ModelIdFormatTests(unittest.TestCase):
             models={
                 "junie": ModelRoute("junie", ".", enabled=True, model="mix.lite"),
                 "kilo": ModelRoute("kilo", ".", enabled=True, model="kilo-free/kilo-auto/free"),
-                "custom": ModelRoute("cli", ".", enabled=True, model="vendor/v2", model_label="fast"),
+                "custom": ModelRoute("cli", ".", enabled=True, model="vendor/v2-fast"),
                 "plain": ModelRoute("cli", ".", enabled=True),
             },
         )
         self.assertEqual(format_model_id(cfg, "junie", cfg.models["junie"]), "agent-bridge.local/junie-lite")
-        self.assertEqual(format_model_id(cfg, "kilo", cfg.models["kilo"]), "agent-bridge.local/kilo-free")
-        self.assertEqual(format_model_id(cfg, "custom", cfg.models["custom"]), "agent-bridge.local/custom-fast")
+        self.assertEqual(format_model_id(cfg, "kilo", cfg.models["kilo"]), "agent-bridge.local/kilo-auto-free")
+        self.assertEqual(format_model_id(cfg, "custom", cfg.models["custom"]), "agent-bridge.local/custom-v2-fast")
         self.assertEqual(format_model_id(cfg, "plain", cfg.models["plain"]), "agent-bridge.local/plain")
         self.assertEqual(resolve_model_alias(cfg, "agent-bridge.local/junie-lite"), "junie")
         self.assertEqual(resolve_model_alias(cfg, "junie"), "junie")
         self.assertIsNone(resolve_model_alias(cfg, "unknown/model"))
+
+    def test_listed_prefixed_id_is_accepted_for_chat(self):
+        cfg = self._cfg(
+            prefix="agent-bridge.local",
+            models={"junie": ModelRoute("fake", ".", enabled=True, model="mix.lite")},
+        )
+        cfg = dataclasses.replace(cfg, max_concurrent=1, request_timeout_seconds=5)
+        adapter = FakeAdapter()
+        server = create_server(cfg, {"fake": adapter})
+        thread = threading.Thread(target=server.serve_forever)
+        thread.start()
+        try:
+            for model, expected in [("agent-bridge.local/junie-lite", 200), ("agent-bridge.local/unknown", 404)]:
+                connection = HTTPConnection("127.0.0.1", server.server_port)
+                connection.request(
+                    "POST",
+                    "/v1/chat/completions",
+                    body=json.dumps({"model": model, "messages": [{"role": "user", "content": "hi"}]}),
+                    headers={"Authorization": f"Bearer {cfg.token}", "Content-Type": "application/json"},
+                )
+                response = connection.getresponse()
+                response.read()
+                connection.close()
+                self.assertEqual(response.status, expected, model)
+        finally:
+            server.shutdown()
+            server.server_close()
+            thread.join(timeout=5)
+
+    def test_invalid_model_label_and_prefix_are_rejected(self):
+        raw = {
+            "token": "test-token",
+            "models": {
+                "junie": {
+                    "adapter": "junie",
+                    "working_directory": ".",
+                    "enabled": True,
+                    "model_label": "lite",
+                }
+            },
+        }
+        with self.assertRaisesRegex(ValueError, "model_label"):
+            _make_config(raw, generated_token="generated")
+        del raw["models"]["junie"]["model_label"]
+        raw["model_id_prefix"] = "agent bridge"
+        with self.assertRaisesRegex(ValueError, "model_id_prefix"):
+            _make_config(raw, generated_token="generated")
+
+    def test_tag_is_read_from_agent_config_not_copied_label(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            junie_dir = Path(tmp) / ".junie"
+            junie_dir.mkdir()
+            (junie_dir / "config.json").write_text(json.dumps({"model": "mix.lite"}), encoding="utf-8")
+            cfg = self._cfg(
+                prefix="agent-bridge.local",
+                models={"junie": ModelRoute("junie", ".", enabled=True)},
+            )
+            with patch.object(middleware.Path, "home", return_value=Path(tmp)):
+                self.assertEqual(
+                    format_model_id(cfg, "junie", cfg.models["junie"]),
+                    "agent-bridge.local/junie-lite",
+                )
+                (junie_dir / "config.json").write_text(
+                    json.dumps({"model": "mix.pro"}), encoding="utf-8"
+                )
+                middleware._MODEL_SOURCE_CACHE.clear()
+                self.assertEqual(
+                    format_model_id(cfg, "junie", cfg.models["junie"]),
+                    "agent-bridge.local/junie-pro",
+                )
 
     def test_empty_prefix_keeps_legacy_aliases(self):
         cfg = self._cfg(
