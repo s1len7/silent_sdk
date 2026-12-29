@@ -96,6 +96,7 @@
 | [verify-ai-tool-claims](skills/verify-ai-tool-claims/SKILL.md) | AI 도구·서비스의 무료 여부·기능 주장을 검증할 때 | 자체 작성 |
 | [gmail-inbox-action](skills/gmail-inbox-action/SKILL.md) | Gmail 수신 메일을 읽고 판단해 보고하거나 넘길 때 | 자체 작성 |
 | [answer-scope-first](skills/answer-scope-first/SKILL.md) | 답변 결론·범위·선택지 제시 형식을 맞출 때 | 자체 작성 |
+| [choice-card-order](skills/choice-card-order/SKILL.md) | 선택지 카드·승인 위젯을 본문 아래에 띄울 때 | 자체 작성 |
 
 `skill-creator`는 이름이 같은 스킬이 둘 있다. Claude Code는 전역 플러그인 원본(`example-skills:skill-creator`)을 참조하고, 나머지 에이전트는 이 저장소 공유본을 참조한다. 전역 `~/.agents/skills/skill-creator/` 원본은 공유본보다 우선하지 않는다.
 
