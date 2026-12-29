@@ -31,6 +31,7 @@ def render_frame(status, selected=0, message="", update_info=None):
     services = status.get("services") or []
     ssh = status.get("ssh") or {}
     ver = (status.get("version") or {}).get("label", "unknown")
+    app_name = status.get("appName") or core.APP_NAME
 
     upd_text = ""
     if update_info:
@@ -41,7 +42,7 @@ def render_frame(status, selected=0, message="", update_info=None):
     ssh_part = f"SSH: {ssh_state}" + (f" ({ssh_age}s)" if ssh_age is not None else "")
 
     lines = [
-        f"=== Silent Tray {ver}{upd_text} ===",
+        f"=== {app_name} {ver}{upd_text} ===",
         f"{ssh_part}",
         "",
     ]

@@ -102,10 +102,27 @@ class CliCoreTest(unittest.TestCase):
             rc = tui.main(["--config", str(self.config), "--once"])
         self.assertEqual(rc, 0)
         out = buf.getvalue()
-        self.assertIn("Silent Tray", out)
+        self.assertIn(core.load_meta(str(self.config))["appName"], out)
         self.assertIn("Dummy Service", out)
         self.assertIn("SSH: fresh", out)
         self.assertIn("[q] 종료", out)
+
+    def test_no_hardcoded_app_name_in_code(self):
+        """Regression guard: appName/taskName must live only in tray-config.json."""
+        app_name = core.load_meta(str(HERE / "tray-config.json"))["appName"]
+        code_files = [
+            "core.py",
+            "cli.py",
+            "tui.py",
+            "monitor-server.py",
+            "tray-status.ps1",
+        ]
+        offenders = []
+        for rel in code_files:
+            text = (HERE / rel).read_text(encoding="utf-8-sig")
+            if app_name in text:
+                offenders.append(rel)
+        self.assertEqual(offenders, [], f"Hardcoded '{app_name}' found in: {offenders}")
 
 
 if __name__ == "__main__":

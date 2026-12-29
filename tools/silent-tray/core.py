@@ -17,7 +17,27 @@ else:
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DEFAULT_CONFIG_PATH = os.path.join(HERE, "tray-config.json")
-PROTECTED_TASKS = {"Silent Tray"}
+
+
+def load_meta(config_path=None):
+    """Read display/task names from the single source of truth (tray-config.json)."""
+    path = config_path or DEFAULT_CONFIG_PATH
+    app_name = ""
+    task_name = ""
+    try:
+        with open(path, encoding="utf-8-sig") as fh:
+            cfg = json.load(fh)
+        app_name = str(cfg.get("appName") or "").strip()
+        task_name = str(cfg.get("taskName") or "").strip()
+    except Exception:
+        pass
+    return {"appName": app_name or "silent-manager", "taskName": task_name}
+
+
+_DEFAULT_META = load_meta(DEFAULT_CONFIG_PATH)
+APP_NAME = _DEFAULT_META["appName"]
+TASK_NAME = _DEFAULT_META["taskName"]
+PROTECTED_TASKS = {TASK_NAME} if TASK_NAME else set()
 CACHE_SECONDS = 1.0
 TASK_CACHE_SECONDS = 5.0
 
@@ -438,6 +458,7 @@ def build_status(config_path, force=False, base_dir=None, include_overview=True)
             "pids": [m["pid"] for m in matches],
         })
     data = {
+        "appName": load_meta(config_path)["appName"],
         "version": get_version(base_dir or HERE),
         "services": out,
         "overview": overview() if include_overview else {"tasks": [], "processes": []},

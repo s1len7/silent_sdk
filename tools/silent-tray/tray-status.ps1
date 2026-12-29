@@ -12,6 +12,13 @@ $scriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 $repoRoot = Split-Path -Parent (Split-Path -Parent $scriptDir)
 . (Join-Path $repoRoot 'tools\silent-log\silent-log.ps1')
 $configPath = Join-Path $scriptDir 'tray-config.json'
+$script:appName = 'silent-manager'
+$script:taskName = ''
+try {
+    $metaCfg = Get-Content $configPath -Raw -Encoding UTF8 | ConvertFrom-Json
+    if ($metaCfg.appName) { $script:appName = [string]$metaCfg.appName }
+    if ($metaCfg.taskName) { $script:taskName = [string]$metaCfg.taskName }
+} catch { Write-Verbose $_.Exception.Message }
 # Event handlers run on the WinForms message loop; an unhandled exception
 # there pops a .NET Framework dialog on the desktop (seen 2026-12-27:
 # PipelineStoppedException from the timer tick). Guard every handler so a
@@ -617,13 +624,13 @@ function Sync-TrayIcon {
                         if ($result -eq 'already-running') {
                             [System.Windows.Forms.MessageBox]::Show(
                                 "$taskName is already running.`nLog: $logPath",
-                                'Silent Tray') | Out-Null
+                                $script:appName) | Out-Null
                         }
                     } catch {
                         Add-Content $logPath "$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss') restart-failed task=$taskName error=$($_.Exception.Message)"
                         [System.Windows.Forms.MessageBox]::Show(
                             "$taskName start failed.`n`nError: $($_.Exception.Message)`nLog: $logPath",
-                            'Silent Tray',
+                            $script:appName,
                             [System.Windows.Forms.MessageBoxButtons]::OK,
                             [System.Windows.Forms.MessageBoxIcon]::Error) | Out-Null
                     } finally {
@@ -769,7 +776,7 @@ function Sync-TrayIcon {
         }
     }
     $runningLabel = if ($script:trayVersion) { $script:trayVersion } else { 'unknown' }
-    $verItem = $menu.Items.Add("Silent Tray $runningLabel")
+    $verItem = $menu.Items.Add("$script:appName $runningLabel")
     $verItem.Enabled = $false
     $updItem = $menu.Items.Add('🔄 업데이트 확인 / 재시작')
     $updItem.Add_Click({
@@ -848,7 +855,7 @@ function Get-GitTrayVersion {
 function Show-TrayNotice {
     param([string]$Text, [string]$TipIcon = 'Info')
     try {
-        $icon.BalloonTipTitle = 'Silent Tray'
+        $icon.BalloonTipTitle = $script:appName
         $icon.BalloonTipText = $Text
         $icon.BalloonTipIcon = $TipIcon
         $icon.ShowBalloonTip(4000)
@@ -883,7 +890,7 @@ function Invoke-TraySelfUpdate {
         # Intentionally NOT assigned to Job Object so the relaunch helper survives tray exit.
         Start-Process conhost.exe -ArgumentList '--headless', 'powershell.exe',
             '-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command',
-            "Start-Sleep -Seconds 2; Start-ScheduledTask -TaskName 'Silent Tray'"
+            "Start-Sleep -Seconds 2; Start-ScheduledTask -TaskName '$script:taskName'"
         Stop-AdSkipWatcher
         Stop-MonitorServer
         $icon.Visible = $false
