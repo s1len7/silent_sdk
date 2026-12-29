@@ -54,7 +54,7 @@
       ]
     },
     "relay-health": {
-      "description": "로컬 OpenAgentRelay 헬스 체크",
+      "description": "로컬 agent-bridge 헬스 체크",
       "cmd": [
         "curl",
         "-fsS",
@@ -62,7 +62,7 @@
       ]
     },
     "test-agent-bridge": {
-      "description": "OpenAgentRelay 단위 테스트 실행 (읽기 전용)",
+      "description": "agent-bridge 단위 테스트 실행 (읽기 전용)",
       "cmd": [
         "python",
         "-m",
