@@ -180,6 +180,7 @@ color:inherit}
 <span id="verTag" class="sub" style="flex:1"></span>
 <button id="chkUpdBtn" style="background:#3a3a3c">업데이트 확인</button>
 <button id="applyUpdBtn" style="background:#30d158">업데이트 적용</button>
+<div id="updMsg" class="sub" style="flex-basis:100%;margin-top:2px;min-height:1.2em"></div>
 </div>
 <div id="login" hidden>
 <div class="hint">켜기/끄기는 인증 후 사용할 수 있습니다.</div>
@@ -198,6 +199,7 @@ const t=new URLSearchParams(location.search).get('t')||'';
 const list=document.getElementById('list'),msg=document.getElementById('msg');
 const loginBox=document.getElementById('login');
 const updBox=document.getElementById('updBox'),verTag=document.getElementById('verTag');
+const updMsg=document.getElementById('updMsg');
 const chkUpdBtn=document.getElementById('chkUpdBtn'),applyUpdBtn=document.getElementById('applyUpdBtn');
 let updBusy=false;
 function setUpdBusy(busy){
@@ -210,22 +212,22 @@ function setUpdBusy(busy){
 async function checkUpdate(){
   if(updBusy)return;
   setUpdBusy(true);
-  msg.textContent='[1/1] 원격 버전 확인 중…';
+  updMsg.textContent='[1/1] 원격 버전 확인 중…';
   try{
     const r=await fetch('/api/update-check?t='+encodeURIComponent(t));
     const d=await r.json();
-    if(!r.ok){msg.textContent=d.error||'확인 실패';return;}
+    if(!r.ok){updMsg.textContent=d.error||'확인 실패';return;}
     verTag.textContent=(d.running&&d.running.label)||'';
-    msg.textContent=d.update_available
+    updMsg.textContent=d.update_available
       ?('업데이트 있음: '+(d.remote&&d.remote.label||''))
       :('최신 버전 ('+(d.running&&d.running.label||'')+')');
-  }catch(e){msg.textContent='연결 실패';}
+  }catch(e){updMsg.textContent='연결 실패';}
   finally{setUpdBusy(false);}
 }
 async function waitForRestart(prevLabel){
   const maxTries=12;
   for(let i=1;i<=maxTries;i++){
-    msg.textContent='[3/3] 재시작 복귀 확인 중… ('+i+'/'+maxTries+')';
+    updMsg.textContent='[3/3] 재시작 복귀 확인 중… ('+i+'/'+maxTries+')';
     await new Promise(res=>setTimeout(res,1500));
     try{
       const r=await fetch('/api/update-check?t='+encodeURIComponent(t));
@@ -234,7 +236,7 @@ async function waitForRestart(prevLabel){
       const next=(d.running&&d.running.label)||'';
       if(next)verTag.textContent=next;
       if(!prevLabel||next!==prevLabel||i>=3){
-        msg.textContent=next&&next!==prevLabel
+        updMsg.textContent=next&&next!==prevLabel
           ?('업데이트 완료: '+next)
           :('재시작 완료 ('+(next||'정상')+')');
         refresh();
@@ -242,29 +244,29 @@ async function waitForRestart(prevLabel){
       }
     }catch(e){}
   }
-  msg.textContent='복귀 대기 시간 초과 — 잠시 후 새로고침하세요';
+  updMsg.textContent='복귀 대기 시간 초과 — 잠시 후 새로고침하세요';
 }
 async function applyUpdate(){
   if(updBusy)return;
   const prevLabel=verTag.textContent||'';
   setUpdBusy(true);
-  msg.textContent='[1/3] git pull 및 업데이트 적용 중…';
+  updMsg.textContent='[1/3] git pull 및 업데이트 적용 중…';
   let needPoll=false;
   try{
     const r=await fetch('/api/update?t='+encodeURIComponent(t),{method:'POST',
       headers:{'Content-Type':'application/json'},body:'{}'});
     const d=await r.json();
-    if(!r.ok){msg.textContent=d.error||'업데이트 실패';return;}
+    if(!r.ok){updMsg.textContent=d.error||'업데이트 실패';return;}
     if(d.restart_needed){
       needPoll=true;
-      msg.textContent='[2/3] 재시작 대기 중…';
+      updMsg.textContent='[2/3] 재시작 대기 중…';
     }else{
-      msg.textContent=d.message||'최신 상태입니다.';
+      updMsg.textContent=d.message||'최신 상태입니다.';
       refresh();
     }
   }catch(e){
     needPoll=true;
-    msg.textContent='[2/3] 재시작 연결 전환 중…';
+    updMsg.textContent='[2/3] 재시작 연결 전환 중…';
   }
   if(needPoll)await waitForRestart(prevLabel);
   setUpdBusy(false);

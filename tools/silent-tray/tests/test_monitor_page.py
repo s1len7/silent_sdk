@@ -42,6 +42,12 @@ class MonitorPageTest(unittest.TestCase):
         self.assertFalse(monitor_server.verify_os_password("", "p", allow_os_auth=True))
         self.assertFalse(monitor_server.verify_os_password("u", "", allow_os_auth=True))
 
+    def test_update_message_is_inside_upd_box(self):
+        page = monitor_server.PAGE
+        self.assertIn('id="updMsg"', page)
+        self.assertLess(page.index('id="applyUpdBtn"'), page.index('id="updMsg"'))
+        self.assertLess(page.index('id="updMsg"'), page.index('id="list"'))
+
 
 if __name__ == "__main__":
     unittest.main()
