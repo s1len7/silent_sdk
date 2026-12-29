@@ -47,7 +47,8 @@ silent_sdk 개선 작업 목록입니다.
   - [ ] openwakeword
   - [ ] microWakeWord
 
-- [ ] control-chat-ui 신규기능추가: 음성인식 기능 테스트
+- [ ] control-chat-ui 신규기능추가: 음성인식 기능 바로켜기 뮤즈부터 구현
+
 
 ## Completed
 
