@@ -11,7 +11,7 @@
 | 파일 | 역할 |
 | --- | --- |
 | `claude-profiles.ps1` | 공용 프로필 전환·설정 기록 본체 (`Invoke-Claude*`, `Set-Claude*Setting`, `Restore-ClaudeDefaultSetting`) |
-| `claude-freellmapi.ps1` | `OpenAgentRelay` 등 비대화형 `--print` 단발 호출용 FreeLLMAPI 래퍼 |
+| `claude-freellmapi.ps1` | `agent-bridge` 등 비대화형 `--print` 단발 호출용 FreeLLMAPI 래퍼 |
 | `set-claude-freellmapi.bat` | `~/silent_sdk/.claude/settings.json`을 FreeLLMAPI 기준으로 변경 |
 | `set-claude-codyssey.bat` | `~/silent_sdk/.claude/settings.json`을 Codyssey 기준으로 변경 |
 | `set-claude-aclide.bat` | `~/silent_sdk/.claude/settings.json`을 Aclide 기준으로 변경 |

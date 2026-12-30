@@ -92,7 +92,7 @@
 
 ## Architecture (`docs/architecture/`)
 - [agent-auto-resume](docs/architecture/agent-auto-resume.md): 에이전트 자동 작업 재개(Auto-Resume) 알고리즘
-- [agent-bridge](docs/architecture/agent-bridge.md): `OpenAgentRelay` 통합 아키텍처 (Slack · Discord · AgentPeerChat)
+- [agent-bridge](docs/architecture/agent-bridge.md): `agent-bridge` 통합 아키텍처 (Slack · Discord · AgentPeerChat)
 - [agent-conversation-storage](docs/architecture/agent-conversation-storage.md): 에이전트별 대화기록 저장 위치
 - [agent-free-quota-resets](docs/architecture/agent-free-quota-resets.md): 에이전트별 무료 사용량 한도·재충전(리셋) 시간 정리
 - [agent-group-chat-benchmark](docs/architecture/agent-group-chat-benchmark.md): 봇 단톡방 서비스 벤치마킹

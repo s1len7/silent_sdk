@@ -135,7 +135,7 @@ flowchart TD
         S["Slack #main-hub"]
     end
 
-    R{{"OpenAgentRelay"}}
+    R{{"agent-bridge"}}
     A([에이전트 실행])
     OK[(로그 저장)]
     ERR["오류 보고"]
@@ -172,7 +172,7 @@ flowchart TD
 sequenceDiagram
     actor U as silent님
     participant D as Discord #hub-main
-    participant R as OpenAgentRelay
+    participant R as agent-bridge
     participant A as Agent
 
     U->>D: @봇 작업 요청
@@ -364,7 +364,7 @@ journey
       지시 입력: 5: silent님
       채널 수신: 4: Discord
     section 실행
-      릴레이 전달: 4: OpenAgentRelay
+      릴레이 전달: 4: agent-bridge
       응답 오류 발생: 2: Agent
     section 마무리
       로그 확인 및 수정: 5: Pickle

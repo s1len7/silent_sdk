@@ -1,6 +1,6 @@
 # discord
 
-Discord의 에이전트 봇들을 기존 [`OpenAgentRelay`](../README.md)로 연결하는 공통 포트다.
+Discord의 에이전트 봇들을 기존 [`agent-bridge`](../README.md)로 연결하는 공통 포트다.
 선정 근거는 `docs/architecture/agent-group-chat-benchmark.md`를 보고, 계획과 구현 기록은 [PLAN.md](PLAN.md)에 보관한다.
 
 - 한 프로세스가 토큰 있는 프로필 전부를 프로필별 스레드로 처리한다. 에이전트를 늘려도 프로세스와 예약 작업은 1개다.
@@ -19,7 +19,7 @@ Discord의 에이전트 봇들을 기존 [`OpenAgentRelay`](../README.md)로 연
 
 | 파일 | 역할 |
 | --- | --- |
-| `bridge.py` | Gateway 수신 → 허용 목록·멘션 판정 → `OpenAgentRelay /v1/chat/completions` → REST 답장. `--check-config`, `--invite-url <application_id>` 포함 |
+| `bridge.py` | Gateway 수신 → 허용 목록·멘션 판정 → `agent-bridge /v1/chat/completions` → REST 답장. `--check-config`, `--invite-url <application_id>` 포함 |
 | `run.ps1` | `Get-SilentSecret.ps1`(환경변수 → Bitwarden `bw-session` → `.env`)로 토큰 자동 로드 후 실행 (`RELAY_TOKEN` 미지정 시 `tools/silent-tray/agent-bridge/config.json`의 `token` 자동 폴백) |
 | `run.bat` | Windows 탐색기 실행용 래퍼 (`chcp 65001`, 종료 시 `pause`) |
 | `setup-discord-bridge.ps1` | 로그온 예약 작업 `discord-agent-bridge` 등록 (`-CheckOnly` 상태 확인, `-Remove` 제거). 등록만 하고 시작하지 않음 |

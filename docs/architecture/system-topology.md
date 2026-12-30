@@ -33,7 +33,7 @@ flowchart LR
 
     subgraph Desktop["silent-desktop (Windows 11 PC)"]
         RB["pickle-remote-bridge<br/>HTTPS :443 화이트리스트"]
-        OAR["OpenAgentRelay<br/>통합 CLI · API 허브<br/>Discord · Slack · PeerChat 브리지"]
+        OAR["agent-bridge<br/>통합 CLI · API 허브<br/>Discord · Slack · PeerChat 브리지"]
         RCLI["reason CLI<br/>silent-desktop 워커"]
 
         subgraph Dedicated["전용 어댑터 (3종)"]
@@ -110,7 +110,7 @@ flowchart LR
 | **Plug and AI** (`@AI`) | 외부 클라우드 | 상시 멀티모델 2차 의견 | Slack 네이티브 (`@AI`) | 비공개 코드·비밀값 전달 금지, 로컬 실행 불가 |
 | **Reason** (`reason.bot`) | Reason Cloud | 웹 코딩 에이전트 · 원격 MCP | 웹 UI(무료), `https://mcp.reason.bot/mcp`(API 키), `reason CLI`(`silent-desktop`), Discord(`silent-reason`) | 무료 API 키는 `sendReasonMessage` `402`, `Reason Network`는 OAuth 전용(`409`) |
 
-### 2.2 `silent-desktop` 로컬 에이전트 (`OpenAgentRelay` 등록 15종)
+### 2.2 `silent-desktop` 로컬 에이전트 (`agent-bridge` 등록 15종)
 
 > 기준: `tools/silent-tray/agent-bridge/config.example.json` (`models` 15종) · `tools/silent-tray/agent-bridge/discord/config.example.json` (Discord 프로필 17종 = `relay` + 14종 + `pickle` + `muse`)
 
@@ -132,7 +132,7 @@ flowchart LR
 | `grok` | `cli` | `enabled: true` | — |
 | `aside` | `cli` | `enabled: true` | — |
 
-> ※ `reason` CLI(`silent-desktop` 워커)와 Discord 봇 `silent-reason`은 `2026-12-25` 별도 설치·합류 확인됐으며, `OpenAgentRelay` `config.example.json` 등록은 아직 미반영 상태다.
+> ※ `reason` CLI(`silent-desktop` 워커)와 Discord 봇 `silent-reason`은 `2026-12-25` 별도 설치·합류 확인됐으며, `agent-bridge` `config.example.json` 등록은 아직 미반영 상태다.
 
 ---
 
@@ -141,7 +141,7 @@ flowchart LR
 | 채널 / 서비스 | 역할 | 상태 (AS-IS) |
 | --- | --- | --- |
 | **Discord (`#hub-main`)** | 메인 단체방 · 에이전트 협업 | 운영 중 (`Pickle#0901`, `silent-*` 다수, `silent-reason` 합류 확인) |
-| **Slack (`#main-hub`)** | 기존 협업 채널 · 승인 카드 | 운영 중 (`Pickle_Bot`, `Muse_Bot`, `Plug and AI`, `OpenAgentRelay`) |
+| **Slack (`#main-hub`)** | 기존 협업 채널 · 승인 카드 | 운영 중 (`Pickle_Bot`, `Muse_Bot`, `Plug and AI`, `agent-bridge`) |
 | **AgentPeerChat** | Cloudflare Workers P2P 테스트 | 보조 운영 중 (`peerchat-relay`, PR #39·#40 대기) |
 | **GitHub (`s1len7/silent_sdk`)** | 코드 · 문서 · CI 정본 | 운영 중 (`static-checks` · `version-tag`) |
 | **Reason MCP** | `reason.bot` 원격 MCP (293 도구) | 조회·`team` 메모리 동기화만 `200 OK` (`sendReasonMessage` `402`) |
@@ -151,7 +151,7 @@ flowchart LR
 ## 4. 관련 문서
 
 - [agent-profiles.md](agent-profiles.md) — 에이전트별 실전 강점·제약
-- [agent-bridge.md](agent-bridge.md) — `OpenAgentRelay` 내부 아키텍처
+- [agent-bridge.md](agent-bridge.md) — `agent-bridge` 내부 아키텍처
 - [infra-network.md](infra-network.md) — DDNS · 역방향 프록시 · SSL
 - [pickle.md](pickle.md) — Pickle 런타임 제약 및 폴링 구조
 - [muse/constraints.md](muse/constraints.md) — Muse 런타임 제약
