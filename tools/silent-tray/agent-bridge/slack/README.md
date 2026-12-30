@@ -14,7 +14,6 @@ CLI·HTTP 에이전트를 호출합니다.
 Hermes는 Relay 모델로 등록돼 `@Relay /hermes <질문>`으로 호출할 수 있고,
 전용 봇 `@Hermes_Bot` 멘션은 Hermes gateway가 받습니다. Hermes 전용
 프로필(`--profile hermes`)은 가동하지 않습니다.
-사용 절차는 [.agents/skills/slack-relay-message/SKILL.md](../../../../.agents/skills/slack-relay-message/SKILL.md)를 따릅니다.
 
 ```text
 Slack (#main-hub)
