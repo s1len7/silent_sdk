@@ -359,7 +359,7 @@ def poll(cfg):
                 text = msg.get("text", "")
                 if chat_id not in allow or not text:
                     continue
-                with open(log_path, "a", encoding="utf-8") as f:
+                with open(log_path, "a", encoding="utf-8") as f:  # silent-log-exception: JSONL inbound message record, not a logfmt log
                     f.write(json.dumps({"chat_id": chat_id, "text": text, "date": msg.get("date")}, ensure_ascii=False) + "\n")
                 print('level=info msg="message received"', flush=True)
                 try:
