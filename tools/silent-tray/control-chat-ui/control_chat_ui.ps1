@@ -901,6 +901,9 @@ try {
             Start-Sleep -Seconds 1
             $polls++
             $elements = Get-ElementList -win $win -rootHwnd $proc.MainWindowHandle -prof $profileData
+            foreach ($el in $elements) { try { $sp = $el.GetCurrentPattern([System.Windows.Automation.ScrollPattern]::Pattern); if ($sp.Current.VerticallyScrollable -and $sp.Current.VerticalScrollPercent -lt 99) { $sp.SetScrollPercent(-1, 100) } } catch { Write-Verbose "scroll failed: $_" } }
+            Start-Sleep -Milliseconds 300
+            $elements = Get-ElementList -win $win -rootHwnd $proc.MainWindowHandle -prof $profileData
             $rowsNow = @(Get-TextRowList $elements $profileData)
             $lastRowCount = $rowsNow.Count
             $rowFound = $false

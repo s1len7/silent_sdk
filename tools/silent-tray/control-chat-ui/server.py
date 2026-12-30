@@ -377,7 +377,7 @@ def ask_and_wait(profile: str, text: str, timeout: float = 120) -> dict:
         reply = new[-1]
         if reply and reply == last_reply:
             stable += 1
-            if stable >= 1:
+            if stable >= 1 or signal_used:
                 return {"ok": True, "action": "ask", "profile": profile, "reply": reply, "reply_done": True, "signal_used": signal_used}
         else:
             stable = 0
