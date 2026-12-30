@@ -148,7 +148,7 @@ class RenderAppShellTest(unittest.TestCase):
 
     def test_tab_bar_active_highlight_and_labels(self):
         for active, label in (("nexus", "Nexus"), ("monitor", "Monitor"),
-                              ("repo_size", "Repo Size"), ("m11", "M11"),
+                              ("repo_size", "Storage"), ("m11", "M11"),
                               ("settings", "Settings")):
             lines = _plain(self._render(100, 24, True, active_view=active))
             tab_line = lines[1]
@@ -159,12 +159,12 @@ class RenderAppShellTest(unittest.TestCase):
                     self.assertNotIn(f"[{other}]", tab_line)
         # 별칭(main/repo)도 같은 탭을 활성으로 표시한다
         self.assertIn("[Monitor]", _plain(self._render(100, 24, True, active_view="main"))[1])
-        self.assertIn("[Repo Size]", _plain(self._render(100, 24, True, active_view="repo"))[1])
+        self.assertIn("[Storage]", _plain(self._render(100, 24, True, active_view="repo"))[1])
 
     def test_tab_bar_uses_exact_spec_order_wide(self):
         lines = _plain(self._render(100, 24, True))
         tab_line = lines[1]
-        self.assertIn("[Nexus]│ Monitor │ Repo Size │ M11 │ Settings", tab_line)
+        self.assertIn("[Nexus]│ Monitor │ Storage │ M11 │ Settings", tab_line)
         self.assertNotIn("Chat", tab_line)
 
     def test_narrow_width_abbreviates_tabs_and_drops_version(self):
@@ -172,7 +172,7 @@ class RenderAppShellTest(unittest.TestCase):
         tab_line = lines[1]
         self.assertNotIn("Nexus", tab_line)      # 짧은 라벨(Nx)
         self.assertIn("Nx", tab_line)
-        self.assertIn("Repo", tab_line)
+        self.assertIn("Stor", tab_line)
         self.assertNotIn(VERSION, tab_line)
         self.assertLessEqual(tui._disp_width(tab_line), 42)
 
