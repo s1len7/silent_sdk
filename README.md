@@ -20,6 +20,7 @@ silent_sdk/
 │  ├─ <a href="devices/samsung-550xda/README.md">samsung-550xda/</a>        Samsung 550XDA, Windows 10 Pro Education
 │  ├─ <a href="devices/titan-s260/README.md">titan-s260/</a>            SAM4S TITAN-S260 POS, Windows 10 IoT LTSC 2021
 │  ├─ <a href="devices/x79-pro/README.md">x79-pro/</a>               X79_PRO V2.21, Windows 11 Pro (전체 설치 없음)
+│  ├─ <a href="devices/asus-b85m-g/README.md">asus-b85m-g/</a>        ASUS B85M-G (i3-4150), Windows 10 Home
 │  ├─ <a href="devices/generic-ubuntu/README.md">generic-ubuntu/</a>        일반 Ubuntu/Debian PC용 최소 설치
 │  ├─ <a href="devices/pi4-display/README.md">pi4-display/</a>           Raspberry Pi 4 (8GB), OS Desktop 64-bit
 │  ├─ <a href="devices/pi4-2gb/README.md">pi4-2gb/</a>               Raspberry Pi 4 (2GB), OS Lite 64-bit
