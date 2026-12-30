@@ -50,11 +50,12 @@ class TestFrameDiffer(unittest.TestCase):
         elapsed = time.monotonic() - t0
         self.assertLess(elapsed, 0.5)
 
-    def test_resize_emits_clear_screen(self):
+    def test_resize_emits_home_and_erase(self):
         d = tui._FrameDiffer()
         d.render("x\ny", size=(80, 24))
         out = d.render("x\ny", size=(60, 20))
-        self.assertIn("\x1b[2J", out)
+        self.assertIn("\x1b[H", out)
+        self.assertIn("\x1b[J", out)
 
     def test_viewport_size_matches_nexus_baseline(self):
         import types
