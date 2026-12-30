@@ -76,7 +76,7 @@ function Get-TargetMonitor {
     }
 }
 
-function Set-PowerToysSetting {
+function Sync-PowerToysSetting {
     New-Item -ItemType Directory -Force $ptData | Out-Null
     $path = "$ptData\settings.json"
     $settings = Read-JsonFile $path
@@ -109,7 +109,7 @@ function Set-PowerToysSetting {
     }
 }
 
-function Set-FancyZonesLayout($Monitor) {
+function Sync-FancyZonesLayout($Monitor) {
     New-Item -ItemType Directory -Force $fzData | Out-Null
     $layout = [ordered]@{
         uuid = $layoutUuid
@@ -198,7 +198,7 @@ function Set-FancyZonesLayout($Monitor) {
     }
 }
 
-function Set-MonitorDpi($Monitor) {
+function Sync-MonitorDpi($Monitor) {
     if (-not $Monitor) { return }
     # Registry DpiValue is the step offset from the recommended scale
     $perMonitor = 'HKCU:\Control Panel\Desktop\PerMonitorSettings'
@@ -312,10 +312,10 @@ if (-not $installed) {
 }
 
 # Guaranteed desktop settings (repair only what differs, every run)
-Set-PowerToysSetting
+Sync-PowerToysSetting
 $monitor = Get-TargetMonitor
-Set-FancyZonesLayout $monitor
-Set-MonitorDpi $monitor
+Sync-FancyZonesLayout $monitor
+Sync-MonitorDpi $monitor
 
 if ($script:changed -eq 0) {
     # PowerToys keeps itself up to date
