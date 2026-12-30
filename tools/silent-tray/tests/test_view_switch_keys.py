@@ -294,7 +294,7 @@ class TuiWiringTest(unittest.TestCase):
         self.assertIn("nexus_allows_view_switch(nexus_focused, nexus_minimized)", src)
         self.assertIn('core.step_view("nexus", step)', src)
         self.assertIn('core.step_view("screensaver", step)', src)
-        self.assertIn('core.step_view("repo_size" if repo_size_view else "monitor", step)', src)
+        self.assertIn('core.step_view("repo_size" if (repo_size_view or m11_view) else "monitor", step)', src)
         # repo_size 뷰: ←/→는 화면 전환, 폴더 이동은 Enter/l·Backspace/h 유지
         self.assertIn('elif kl in ("enter", "l") and entries:', src)
         self.assertIn('elif kl in ("h", "backspace") and repo_path_parts:', src)

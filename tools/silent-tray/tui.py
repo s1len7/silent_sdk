@@ -2534,6 +2534,175 @@ def render_repo_size_frame(
     return "\n".join(lines)
 
 
+# --- M11 탭 (읽기 전용 듀얼 패널): 웹 M11 탭과 같은 tui_page.m11_listing() 목록을 쓴다 ---
+M11_TUI_SORTS = ("name", "ext", "size", "date", "none")
+M11_TUI_SORT_LABELS = {"name": "Name", "ext": "Ext", "size": "Size", "date": "Date", "none": "None"}
+
+
+def _load_tui_page_module():
+    """web/tui_page.py를 늦게 불러온다(tui_page가 tui를 import하므로 순환 import 방지)."""
+    base = str(Path(__file__).resolve().parent)
+    if base not in sys.path:
+        sys.path.insert(0, base)
+    try:
+        from web import tui_page as mod  # type: ignore
+        return mod
+    except Exception:
+        import tui_page as mod  # type: ignore
+        return mod
+
+
+def find_m11_launcher(root=None):
+    """터미널에서 실행할 외부 m11을 찾는다: m11-opentui(bun) → tools/m11 Go 바이너리/스크립트."""
+    root_path = Path(root) if root is not None else repo_size_root()
+    open_dir = root_path / "tools" / "m11-opentui"
+    if (open_dir / "package.json").is_file():
+        bun = shutil.which("bun")
+        if bun:
+            return {"kind": "m11-opentui", "cmd": [bun, "run", "start"], "cwd": str(open_dir)}
+    m11_dir = root_path / "tools" / "m11"
+    for rel in ("m11.exe", "m11", "m.exe", "m", "bin/m11.exe", "bin/m11", "bin/m.exe", "bin/m"):
+        cand = m11_dir / rel
+        if cand.is_file():
+            return {"kind": "m11-go", "cmd": [str(cand)], "cwd": str(root_path)}
+    for rel in ("run.ps1", "m11.ps1"):
+        cand = m11_dir / rel
+        if cand.is_file():
+            return {"kind": "m11-script", "cmd": ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(cand)], "cwd": str(root_path)}
+    for rel in ("run.sh", "m11.sh"):
+        cand = m11_dir / rel
+        if cand.is_file():
+            return {"kind": "m11-script", "cmd": ["sh", str(cand)], "cwd": str(root_path)}
+    return None
+
+
+def launch_m11(root=None, *, run=False):
+    """M11 탭에서 외부 m11을 실행한다. 없으면 None을 돌려주고 내장 읽기 전용 화면으로 폴백한다."""
+    spec = find_m11_launcher(root)
+    if spec is None:
+        return None
+    if run:
+        try:
+            subprocess.call(spec["cmd"], cwd=spec.get("cwd"))
+        except OSError:
+            return None
+        spec = dict(spec)
+        spec["launched"] = True
+    return spec
+
+
+def _m11_left_pad(text, width):
+    return (" " * max(0, width - _disp_width(text))) + text
+
+
+def _m11_panel_side(lines, entries, *, panel_w, cursor, selected, show_cursor, title_text, error=""):
+    """M11 듀얼 패널 한 쪽(테두리 포함 panel_w칸)을 lines에 채운다."""
+    inner = max(4, panel_w - 2)
+    left_part = _clip(f"═ {title_text} ", inner)
+    rest = max(0, inner - _disp_width(left_part))
+    top = _clip("╔" + left_part + "═" * rest + "╗", panel_w)
+    bottom = _clip("╚" + "═" * inner + "╝", panel_w)
+    name_w = max(6, inner - 32)
+    head = (" " + _pad(_clip("Name", name_w), name_w) + " " + _pad("Ext", 4) + " "
+            + _m11_left_pad("Size", 10) + " " + _pad("Modified", 14))
+    border = "║"
+    lines.append(top)
+    lines.append(_clip(border + _pad(_clip(head, inner), inner) + border, panel_w))
+    if error and not entries:
+        msg = _clip("  오류: " + str(error), inner)
+        lines.append(_clip(border + _pad(msg, inner) + border, panel_w))
+    for entry in entries:
+        mark = "▸" if show_cursor else " "
+        if selected and entry.get("rel") in selected:
+            mark = "*"
+        name = ".." if entry.get("is_up") else str(entry.get("name") or "")
+        ext = "" if entry.get("is_up") else str(entry.get("ext") or "")
+        size_text = str(entry.get("size_text") or "")
+        time_text = str(entry.get("time") or "")
+        row = (mark + _pad(_clip(name, name_w), name_w) + " " + _pad(_clip(ext, 4), 4)
+               + " " + _m11_left_pad(_clip(size_text, 10), 10)
+               + " " + _pad(_clip(time_text, 14), 14))
+        lines.append(_clip(border + _pad(_clip(row, inner), inner) + border, panel_w))
+    lines.append(bottom)
+
+
+def render_m11_frame(listing, *, width=78, height=24, cursor=0, selected=None,
+                     error="", active_panel=0):
+    """M11 탭 터미널 본문: tui_page.m11_listing() 결과를 읽기 전용 듀얼 패널로 그린다.
+
+    반환값은 width칸·height줄 안에 맞춘 본문 문자열(앱 쉘 본문 높이에 맞춤).
+    """
+    width, height = max(20, int(width)), max(10, int(height))
+    selected = set(selected or ())
+    listing = listing if isinstance(listing, dict) else None
+    counts = (listing or {}).get("counts") or {}
+    entries = list((listing or {}).get("entries") or [])
+    if not error and listing is None:
+        error = "목록을 불러오지 못했습니다."
+    if entries:
+        cursor = max(0, min(int(cursor), len(entries) - 1))
+    else:
+        cursor = 0
+
+    top_left = " M11 · READ-ONLY  " + str((listing or {}).get("display_path") or "")
+    top_right = str((listing or {}).get("volume") or "")
+    rw = _disp_width(top_right)
+    if rw and _disp_width(top_left) + rw + 1 <= width:
+        top_line = _pad(top_left, width - rw) + top_right
+    else:
+        top_line = top_left
+    top_line = _pad(_clip(top_line, width), width)
+
+    sort_name = str((listing or {}).get("sort") or "name")
+    status = (f" {counts.get('files', 0)} File  {counts.get('dirs', 0)} Dir  {counts.get('bytes_text', '0')} Byte"
+              f"  {counts.get('free_text', '0')} Free  Sel:{len(selected)}  Sort:{M11_TUI_SORT_LABELS.get(sort_name, sort_name)}")
+    if (listing or {}).get("show_hidden"):
+        status += "  Hidden"
+    if error:
+        status = " 오류: " + str(error)
+    status_line = _pad(_clip(status, width), width)
+    menu_line = _pad(_clip(
+        " Enter/l=열기  Bksp/h=상위  ↑↓/jk=이동  Space=선택  t=정렬  x=숨김  r=새로고침  b=터미널 m11  Esc/q=복귀",
+        width), width)
+
+    panel_area_h = max(3, height - 3)  # 위 경로줄 · 아래 상태줄·키안내줄을 뺀 패널 영역
+    dual = width >= 76
+    gap = 3 if dual else 0
+    panel_w = (width - gap) // 2 if dual else width
+    border_h = 3  # 위 테두리 + 머리글 줄 + 아래 테두리
+    row_count = max(1, panel_area_h - border_h)
+    start = 0
+    if cursor >= row_count:
+        start = cursor - row_count + 1
+    visible = entries[start:start + row_count]
+
+    path_text = str((listing or {}).get("path") or "")
+    base_title = path_text or "/"
+
+    def side_block(show_cursor, side_title):
+        out = []
+        _m11_panel_side(out, visible, panel_w=panel_w, cursor=cursor, selected=selected,
+                        show_cursor=show_cursor, title_text=side_title, error=error)
+        blank = _clip("║" + " " * max(0, panel_w - 2) + "║", panel_w)
+        while len(out) < border_h + row_count:
+            out.insert(len(out) - 1, blank)
+        return out[:border_h + row_count]
+
+    if dual:
+        left = side_block(active_panel % 2 == 0, "Left  " + base_title)
+        right = side_block(active_panel % 2 == 1, "Right " + base_title)
+        panel_lines = [_clip(l + " │ " + r, width) for l, r in zip(left, right)]
+    else:
+        panel_lines = side_block(True, "M11  " + base_title)
+
+    out = [top_line] + panel_lines + [status_line, menu_line]
+    if len(out) > height:
+        out = out[:height - 2] + [status_line, menu_line]
+    while len(out) < height:
+        out.insert(len(out) - 2, " " * width)
+    return "\n".join(_pad(_clip(line, width), width) for line in out)
+
+
 # --- 공통 앱 쉘 (3단: 탭바·본문·상태바 / 확장형 4단: 메뉴바·탭바·본문·상태바) ---
 # 좌표·탭 히트박스는 app_shell_layout() 한 곳에서만 계산하고 render_app_shell()과
 # app_shell_click_tab()이 그 결과를 그대로 쓴다. tray-config.json tui.shell.menuBar로
@@ -2541,7 +2710,6 @@ def render_repo_size_frame(
 APP_SHELL_TABS = (
     {"view": "nexus", "label": "Nexus", "short": "Nx"},
     {"view": "monitor", "label": "Monitor", "short": "Mon"},
-    {"view": "chat", "label": "Chat", "short": "Ch"},
     {"view": "repo_size", "label": "Repo Size", "short": "Repo"},
     {"view": "m11", "label": "M11", "short": "M11"},
     {"view": "settings", "label": "Settings", "short": "Set"},
@@ -2710,7 +2878,7 @@ def render_app_shell(
         now_hm = datetime.datetime.now().strftime("%H:%M")
         state_s = str(state or "IDLE")
         voice_s = str(voice_backend or "-")
-        status_text = f"◀/▶ 전환 · 1-6 탭 · {state_s} · {_app_shell_theme_name(theme)} · {voice_s} · {now_hm}"
+        status_text = f"◀/▶ 전환 · 1-5 탭 · {state_s} · {_app_shell_theme_name(theme)} · {voice_s} · {now_hm}"
         if hint:
             status_text += f" · {hint}"
         status_text = _pad(_clip(" " + status_text, width), width)
@@ -2770,6 +2938,35 @@ def run_tui(config_path, screensaver_img=None):
     repo_scanning = False
     repo_error = ""
     repo_lock = threading.Lock()
+    # M11 탭(터미널 읽기 전용 듀얼 패널): 웹 M11 탭과 같은 tui_page.m11_listing()을 쓴다
+    m11_view = False
+    m11_path = ""
+    m11_sort = "name"
+    m11_reverse = False
+    m11_hidden = False
+    m11_cursor = 0
+    m11_selected = set()
+    m11_listing_data = None
+    m11_error = ""
+    m11_active_panel = 0
+
+    def load_m11_listing(path=None):
+        nonlocal m11_listing_data, m11_error, m11_cursor
+        target = m11_path if path is None else path
+        try:
+            page_mod = _load_tui_page_module()
+            data = page_mod.m11_listing(target, root=str(repo_root), sort=m11_sort,
+                                        reverse=m11_reverse, show_hidden=m11_hidden)
+        except Exception as err:
+            m11_error = str(getattr(err, "message", "") or err)
+            m11_listing_data = None
+            m11_cursor = 0
+            return None
+        m11_error = ""
+        m11_listing_data = data
+        entries = data.get("entries") or []
+        m11_cursor = max(0, min(m11_cursor, len(entries) - 1)) if entries else 0
+        return data
 
     def start_repo_scan():
         nonlocal repo_scanning, repo_error, repo_mod
@@ -2900,13 +3097,14 @@ def run_tui(config_path, screensaver_img=None):
         run_bg(fn)
 
     def apply_view(view_name):
-        """VIEW_ORDER의 화면 이름으로 TUI 화면 상태를 전환한다."""
-        nonlocal nexus, screensaver, repo_size_view, ss_frame, nexus_minimized, nexus_focused
+        """VIEW_ORDER·앱 쉘 탭의 화면 이름으로 TUI 화면 상태를 전환한다."""
+        nonlocal nexus, screensaver, repo_size_view, m11_view, m11_cursor, ss_frame, nexus_minimized, nexus_focused
         nonlocal chat_drag_active
         chat_drag_active = False
         nexus = view_name == "nexus"
         screensaver = view_name == "screensaver"
         repo_size_view = view_name == "repo_size"
+        m11_view = view_name == "m11"
         if nexus:
             # 전환키로 Nexus에 들어오면 채팅 입력란에 포커스를 주지 않아 ←/→로 계속 순환하게 둔다
             nexus_minimized = False
@@ -2916,6 +3114,10 @@ def run_tui(config_path, screensaver_img=None):
             ss_frame = 0
         elif repo_size_view and repo_tree is None:
             start_repo_scan()
+        elif m11_view:
+            m11_selected.clear()
+            m11_cursor = 0
+            load_m11_listing(m11_path)
 
     def _shell_flags():
         return {
@@ -2944,13 +3146,13 @@ def run_tui(config_path, screensaver_img=None):
         return app_shell_click_tab(int(x) - 1, int(y) - 1, layout)
 
     def _switch_tab_view(view_name):
-        """탭 바 클릭 결과를 TUI 뷰로 전환한다. 웹 전용 탭은 안내만 한다."""
+        """탭 바 클릭 결과를 TUI 뷰로 전환한다. M11은 터미널 읽기 전용 듀얼 패널로 연다."""
         nonlocal message
-        if view_name in ("nexus", "monitor", "repo_size"):
+        if view_name in ("nexus", "monitor", "repo_size", "m11"):
             apply_view(view_name)
             return True
         label = next((t["label"] for t in APP_SHELL_TABS if t["view"] == view_name), view_name)
-        message = f"{label}: 웹 전용 탭"
+        message = f"{label}: 웹 {label} 탭에서 설정"
         return False
 
     old_attrs = None
@@ -3233,6 +3435,19 @@ def run_tui(config_path, screensaver_img=None):
                     height=main_body_h,
                 )
                 main_view = "repo_size"
+            elif m11_view:
+                if m11_listing_data is None and not m11_error:
+                    load_m11_listing(m11_path)
+                body = render_m11_frame(
+                    m11_listing_data,
+                    width=vw,
+                    height=main_body_h,
+                    cursor=m11_cursor,
+                    selected=m11_selected,
+                    error=m11_error,
+                    active_panel=m11_active_panel,
+                )
+                main_view = "m11"
             else:
                 body = render_frame(
                     status,
@@ -3285,7 +3500,7 @@ def run_tui(config_path, screensaver_img=None):
             kl = normalize_hotkey(key)
             step = view_switch_step(key, keybindings)
             if step is not None:
-                apply_view(core.step_view("repo_size" if repo_size_view else "monitor", step))
+                apply_view(core.step_view("repo_size" if (repo_size_view or m11_view) else "monitor", step))
                 continue
             if key == "click":
                 mx, my = last_mouse_position()
@@ -3329,6 +3544,90 @@ def run_tui(config_path, screensaver_img=None):
                     elif kl in ("h", "backspace") and repo_path_parts:
                         repo_path_parts.pop()
                         repo_selected = 0
+                continue
+            if m11_view:
+                entries = (m11_listing_data or {}).get("entries") or []
+                if key == "esc" or kl == "q":
+                    m11_view = False
+                    continue
+                if key == "tab":
+                    m11_active_panel = (m11_active_panel + 1) % 2
+                    continue
+                if kl == "j" or key == "down":
+                    if entries:
+                        m11_cursor = (m11_cursor + 1) % len(entries)
+                    continue
+                if kl == "k" or key == "up":
+                    if entries:
+                        m11_cursor = (m11_cursor - 1) % len(entries)
+                    continue
+                if kl in ("enter", "l") and entries:
+                    entry = entries[m11_cursor]
+                    if entry.get("is_dir"):
+                        if entry.get("is_up"):
+                            parent = (m11_listing_data or {}).get("parent")
+                            if parent is not None:
+                                m11_path = parent
+                                m11_cursor = 0
+                                load_m11_listing(m11_path)
+                        else:
+                            m11_path = str(entry.get("rel") or "")
+                            m11_cursor = 0
+                            load_m11_listing(m11_path)
+                    else:
+                        message = "M11 읽기 전용: 파일 실행은 터미널 m11(b 키)에서 합니다."
+                    continue
+                if kl in ("h", "backspace"):
+                    parent = (m11_listing_data or {}).get("parent")
+                    if parent is not None:
+                        m11_path = parent
+                        m11_cursor = 0
+                        load_m11_listing(m11_path)
+                    continue
+                if key == " ":
+                    if entries:
+                        entry = entries[m11_cursor]
+                        if not entry.get("is_up"):
+                            rel = str(entry.get("rel") or entry.get("name") or "")
+                            if rel in m11_selected:
+                                m11_selected.discard(rel)
+                            else:
+                                m11_selected.add(rel)
+                            if m11_cursor < len(entries) - 1:
+                                m11_cursor += 1
+                    continue
+                if kl == "t":
+                    idx = M11_TUI_SORTS.index(m11_sort) if m11_sort in M11_TUI_SORTS else 0
+                    m11_sort = M11_TUI_SORTS[(idx + 1) % len(M11_TUI_SORTS)]
+                    m11_cursor = 0
+                    load_m11_listing(m11_path)
+                    continue
+                if kl == "x":
+                    m11_hidden = not m11_hidden
+                    m11_cursor = 0
+                    load_m11_listing(m11_path)
+                    continue
+                if kl == "r":
+                    load_m11_listing(m11_path)
+                    continue
+                if kl == "b":
+                    spec = find_m11_launcher(repo_root)
+                    if not spec:
+                        message = "외부 m11을 찾을 수 없습니다(bun 또는 tools/m11 바이너리 없음)"
+                    else:
+                        try:
+                            if old_attrs is not None:
+                                termios.tcsetattr(sys.stdin.fileno(), termios.TCSADRAIN, old_attrs)
+                            sys.stdout.write("\x1b[?25h")
+                            sys.stdout.flush()
+                            launch_m11(repo_root, run=True)
+                        finally:
+                            if os.name != "nt" and sys.stdin.isatty():
+                                tty.setcbreak(sys.stdin.fileno())
+                            sys.stdout.write("\x1b[?25l")
+                            sys.stdout.flush()
+                            differ.reset()
+                    continue
                 continue
             if kl == "q" or key == "esc":
                 break

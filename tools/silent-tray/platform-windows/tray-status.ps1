@@ -578,15 +578,6 @@ $icon.ContextMenuStrip = $menu
 Add-Type -ReferencedAssemblies System.Windows.Forms,System.Drawing -TypeDefinition @"
 using System.Drawing;
 using System.Windows.Forms;
-public static class TrayWindowPos {
-  [System.Runtime.InteropServices.DllImport("user32.dll")]
-  private static extern bool SetWindowPos(System.IntPtr hWnd, System.IntPtr hWndInsertAfter,
-      int X, int Y, int cx, int cy, uint uFlags);
-  public static void Move(System.IntPtr hWnd, int x, int y) {
-    // SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE
-    SetWindowPos(hWnd, System.IntPtr.Zero, x, y, 0, 0, 0x0001 | 0x0004 | 0x0010);
-  }
-}
 public class TrayMenuColorTable : ProfessionalColorTable {
   public Color Bg, Hover, Border, Sep;
   public override Color ToolStripDropDownBackground { get { return Bg; } }
@@ -883,41 +874,6 @@ $timer.Stop(); $timer.Dispose()
             [System.Windows.Forms.Clipboard]::SetText("http://$hostName.local:$script:monitorPort/tui?view=nexus&t=$(Get-MonitorToken)")
         } catch { Write-TrayError 'copy-monitor' $_ }
     })
-    # Repository size (repo-size.py): depth is chosen by the user in the
-    # submenu, with no fixed cap in code. Opens a console on click only.
-    $sizeMenu = New-Object System.Windows.Forms.ToolStripMenuItem('Repository size')
-    # Windows leaves a few pixels between a submenu and its menu; pin the
-    # submenu to the parent item's right edge after it opens (setting the
-    # location in Opening is overwritten by the framework positioning)
-    # (flip to the left when it would leave the working area).
-    $sizeMenu.DropDown.Add_Opened({
-        try {
-            $drop = $sizeMenu.DropDown
-            # Item bounds can be wider than the menu itself, so anchor X to
-            # the menu's right edge and keep the framework-chosen Y.
-            $point = New-Object System.Drawing.Point(($menu.Right - 2), $drop.Location.Y)
-            $area = [System.Windows.Forms.Screen]::FromPoint($point).WorkingArea
-            if ($point.X + $drop.Width -gt $area.Right) {
-                $point.X = $menu.Left - $drop.Width + 2
-            }
-            [TrayWindowPos]::Move($drop.Handle, $point.X, $point.Y)
-        } catch { Write-TrayError 'repo-size-menu' $_ }
-    }.GetNewClosure())
-    foreach ($depthChoice in @('1', '2', '3', '5', 'all')) {
-        $depthItem = New-Object System.Windows.Forms.ToolStripMenuItem("Depth $depthChoice")
-        $depthItem.Add_Click({
-            try {
-                $python = Get-ChildItem "$env:LOCALAPPDATA\Programs\Python\Python3*\python.exe" -ErrorAction SilentlyContinue |
-                    Sort-Object FullName -Descending | Select-Object -First 1
-                $pythonCmd = if ($python) { $python.FullName } else { 'python' }
-                $sizeScript = Join-Path $coreDir 'repo-size.py'
-                # headless-ok: user-clicked console
-                Start-Process powershell.exe -ArgumentList '-NoExit', '-Command', "& '$pythonCmd' '$sizeScript' --depth $depthChoice"
-            } catch { Write-TrayError 'repo-size' $_ }
-        }.GetNewClosure())
-        $sizeMenu.DropDownItems.Add($depthItem) | Out-Null
-    }
-    $menu.Items.Add($sizeMenu) | Out-Null
     $tuiItem = $menu.Items.Add('TUI 열기')
     $tuiItem.Add_Click({ Open-Tui })
     # YouTube singleton (tools/silent-tray/youtube/youtube-singleton.ps1): play focuses the existing YouTube

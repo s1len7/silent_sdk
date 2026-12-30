@@ -93,7 +93,6 @@
 <div class="bar">
   <button data-view="nexus" class="on">Nexus</button>
   <button data-view="main">Monitor</button>
-  <button data-view="chat">Chatting</button>
   <button data-view="repo">Repo Size</button>
   <button data-view="m11">M11</button>
   <button data-view="settings">Settings</button>
@@ -213,7 +212,7 @@
 <script>
 const RAIN = __RAIN_GLYPHS_JSON__, SIL = __SILHOUETTE_JSON__, SS = __SS_JSON__;
 const params = new URLSearchParams(location.search);
-let view = ['main', 'chat', 'nexus', 'repo', 'm11', 'settings'].includes(params.get('view')) ? params.get('view') : 'nexus';
+let view = ['main', 'nexus', 'repo', 'm11', 'settings'].includes(params.get('view')) ? params.get('view') : 'nexus';
 let state = ['IDLE', 'LISTENING', 'PROCESSING', 'SPEAKING'].includes(params.get('state')) ? params.get('state') : 'IDLE';
 let orb = params.get('orb') !== '0';
 let rain = params.has('rain') ? params.get('rain') !== '0' : SS.rain !== false;
@@ -371,11 +370,11 @@ function reset() {
   if (view === 'settings') refreshSettings();
   document.getElementById('repo').style.display = view === 'repo' ? 'block' : 'none';
   if (view === 'repo') refreshRepo(false);
-  document.getElementById('chat').style.display = (view === 'chat' || view === 'nexus') ? 'block' : 'none';
+  document.getElementById('chat').style.display = view === 'nexus' ? 'block' : 'none';
   document.body.classList.toggle('nexus', view === 'nexus');
   if (view === 'nexus' && nexusFocus) chatInput.focus();
-  else if (view !== 'chat' && document.activeElement === chatInput) chatInput.blur();
-  if (view === 'chat' || view === 'nexus') fitChat();
+  else if (document.activeElement === chatInput) chatInput.blur();
+  if (view === 'nexus') fitChat();
   if (view === 'main' || view === 'nexus') fetcher(generation);
 }
 let nextShow = 0;
@@ -546,10 +545,9 @@ function drawChatFrame() {
 }
 addEventListener('resize', drawChatFrame); drawChatFrame(); setInterval(drawChatFrame, 1000);
 function fitChat() {
-  const bar = document.querySelector('.bar');
-  const h = Math.max(220, innerHeight - bar.offsetHeight - msg.offsetHeight - 32);
-  document.getElementById('chat').style.height = (view === 'nexus' ? Math.floor(innerHeight * 0.24) : h) + 'px';
-  chatLog.style.height = ((view === 'nexus' ? Math.floor(innerHeight * 0.24) : h) - 84) + 'px';
+  const h = Math.floor(innerHeight * 0.24);
+  document.getElementById('chat').style.height = h + 'px';
+  chatLog.style.height = (h - 84) + 'px';
 }
 function chatAdd(cls, who, text) {
   const d = new Date(), pad = n => String(n).padStart(2, '0');
@@ -629,9 +627,8 @@ chatInput.addEventListener('keydown', e => {
     sendChat();
   }
 });
-addEventListener('resize', () => { if (view === 'chat' || view === 'nexus') fitChat(); });
+addEventListener('resize', () => { if (view === 'nexus') fitChat(); });
 seedChat();
-scr.addEventListener('click', () => { if (view !== 'nexus') chatInput.focus(); });
 chatInput.focus();
 // OpenUltron 채팅 실시간 반영: 기록을 2초마다 확인해 새 항목만 붙인다.
 const ultronSeen = new Set();

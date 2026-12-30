@@ -1,4 +1,4 @@
-# silent-tray 웹 서브모듈: TUI 웹 페이지(VUI·Process·Chatting·Nexus).
+# silent-tray 웹 서브모듈: TUI 웹 페이지(Nexus·Monitor·Repo Size·M11·Settings).
 # 모니터 서버(monitor-server.py)가 /tui 경로로 이 페이지를 서빙하고,
 # /api/frame·/api/names도 같은 서버·같은 인증으로 제공한다.
 # 상수는 tui.py에서 주입받아 콘솔과 어긋나지 않는다.
@@ -577,7 +577,7 @@ def page_html(port, config_path=None):
         "theme": tui.THEME,
         "baseFont": tui.BASE_FONT_PX,
         "states": list(tui.VOICE_STATES),
-        "views": ["nexus", "main", "chat", "repo", "m11", "settings"],
+        "views": ["nexus", "main", "repo", "m11", "settings"],
         # 저사양 코드레인 기본값(tray-config.json tui.rain)
         "rain": core.get_tui_rain(config_path=config_path, base_dir=TRAY),
         # Nexus 채팅창 높이(tray-config.json tui.chatHeight, null이면 자동)
