@@ -950,3 +950,48 @@ def ensure_voice_backend(config_path, *, procs=None, stop_fn=None, start_fn=None
         return {"backend": active, "service": target_svc_name, "action": "skipped-manual-stop", "stopped": stopped}
     starter(target_svc)
     return {"backend": active, "service": target_svc_name, "action": "started", "stopped": stopped}
+
+
+# --- TUI·웹 공통 화면 전환 설정 (tray-config.json tui.keybindings 단일 정본) ---
+DEFAULT_TUI_KEYBINDINGS = {"prevView": "left", "nextView": "right"}
+# TUI 화면 순환 순서: nexus → monitor(main) → repo_size → screensaver → (nexus)
+VIEW_ORDER = ("nexus", "monitor", "repo_size", "screensaver")
+
+
+def load_tui_keybindings(config_path=None, base_dir=None):
+    """tray-config.json의 tui.keybindings를 기본값과 병합해 반환한다.
+
+    설정이 없거나 잘못됐으면 안전하게 기본값(left/right)으로 폴백한다.
+    """
+    merged = dict(DEFAULT_TUI_KEYBINDINGS)
+    path = config_path
+    if not path:
+        base = base_dir if base_dir is not None else HERE
+        path = os.path.join(str(base), "tray-config.json")
+    try:
+        cfg = _load_raw_config(path)
+    except Exception:
+        return merged
+    if not isinstance(cfg, dict):
+        return merged
+    tui_cfg = cfg.get("tui")
+    if not isinstance(tui_cfg, dict):
+        return merged
+    kb = tui_cfg.get("keybindings")
+    if not isinstance(kb, dict):
+        return merged
+    for name in DEFAULT_TUI_KEYBINDINGS:
+        val = kb.get(name)
+        if isinstance(val, str) and val.strip():
+            merged[name] = val.strip()
+    return merged
+
+
+def step_view(view, step, order=None):
+    """VIEW_ORDER에서 step만큼 이동한 화면 이름을 반환한다(끝→처음 순환)."""
+    seq = tuple(order) if order else VIEW_ORDER
+    if not seq:
+        return view
+    if view not in seq:
+        return seq[0]
+    return seq[(seq.index(view) + int(step)) % len(seq)]

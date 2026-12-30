@@ -519,8 +519,50 @@ function applyServerVoiceState(v) {
   if (performance.now() < manualStateUntil) return;
   state = v;
 }
+// 화면 전환키 설정(tray-config.json tui.keybindings — TUI와 같은 단일 정본)
+const KEYBINDINGS = SS.keybindings || {};
+const KEY_EVENT_NAMES = {
+  left: 'ArrowLeft', right: 'ArrowRight', up: 'ArrowUp', down: 'ArrowDown',
+  esc: 'Escape', escape: 'Escape', enter: 'Enter', tab: 'Tab', backspace: 'Backspace',
+  space: ' ', pageup: 'PageUp', pagedown: 'PageDown', home: 'Home', end: 'End', delete: 'Delete'
+};
+// 설정 키 이름(left 등)을 브라우저 KeyboardEvent.key(ArrowLeft 등)로 옮기는 매핑 헬퍼
+function toEventKey(name) {
+  const raw = String(name == null ? '' : name).trim();
+  if (!raw) return '';
+  return KEY_EVENT_NAMES[raw.toLowerCase()] || raw;
+}
+function isTypingTarget(el) {
+  if (!el) return false;
+  const tag = el.tagName ? el.tagName.toLowerCase() : '';
+  return tag === 'input' || tag === 'textarea' || el.isContentEditable === true;
+}
+function matchesBinding(e, name) {
+  const want = toEventKey(name);
+  if (!want) return false;
+  if (e.key === want) return true;
+  return want.length === 1 && e.key.toLowerCase() === want.toLowerCase();
+}
+// 상단 탭(data-view)을 설정된 이전/다음 화면키로 순환 전환한다.
+function cycleView(step) {
+  const tabs = Array.from(document.querySelectorAll('.bar [data-view]'));
+  if (!tabs.length) return;
+  const idx = tabs.findIndex(b => b.dataset.view === view);
+  const target = tabs[(idx < 0 ? 0 : idx + step + tabs.length) % tabs.length];
+  const next = target && target.dataset.view;
+  if (!next) return;
+  view = next;
+  // 전환키로 Nexus에 돌아오면 채팅 입력란에 포커스를 주지 않는다(←/→로 계속 순환 가능)
+  if (view === 'nexus') { nexusMin = false; nexusFocus = false; }
+  tabs.forEach(x => x.classList.toggle('on', x === target));
+  reset();
+}
 addEventListener('keydown', e => {
   if (e.key === 'Tab' && view === 'nexus') { e.preventDefault(); toggleNexusMin(); return; }
+  if (!isTypingTarget(e.target) && !isTypingTarget(document.activeElement)) {
+    if (matchesBinding(e, KEYBINDINGS.prevView)) { e.preventDefault(); cycleView(-1); return; }
+    if (matchesBinding(e, KEYBINDINGS.nextView)) { e.preventDefault(); cycleView(1); return; }
+  }
   if (e.key === ' ') { e.preventDefault(); setStateManual(STATES[(STATES.indexOf(state) + 1) % STATES.length]); }
   else if (e.key >= '1' && e.key <= '6') setView(VIEWS[Number(e.key) - 1]);
   else if (e.key === 'a' || e.key === 'A') document.getElementById('orb').click();

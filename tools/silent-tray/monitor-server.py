@@ -354,7 +354,7 @@ def make_handler(config_path, token, auth_path, port=8777, repo_root=None):
                 self.end_headers()
                 return
             if parsed.path == "/tui":
-                return self.send_body(200, tui_page.page_html(port),
+                return self.send_body(200, tui_page.page_html(port, config_path),
                                       "text/html; charset=utf-8", extra)
             if parsed.path == "/api/ultron/history":
                 if not self.read_allowed(query):
