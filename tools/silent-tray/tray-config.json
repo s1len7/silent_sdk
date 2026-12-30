@@ -252,7 +252,7 @@
     }
   ],
   "voice": {
-    "backend": "builtin",
+    "backend": "glassist",
     "backends": {
       "builtin": {
         "service": "wakeword@control-chat-ui"
