@@ -205,6 +205,41 @@
         }
       }
     },
+    "muse-list-rooms": {
+      "description": "Muse Windows 창 사이드바 방 목록 조회 (비포커스 UIA)",
+      "cmd": [
+        "python",
+        "tools/silent-tray/control-chat-ui/server.py",
+        "--cli",
+        "list-rooms",
+        "--profile",
+        "muse"
+      ],
+      "cwd": "../../..",
+      "timeout_sec": 60
+    },
+    "muse-select-room": {
+      "description": "Muse Windows 창 방 제목으로 전환 (비포커스 UIA InvokePattern)",
+      "cmd": [
+        "python",
+        "tools/silent-tray/control-chat-ui/server.py",
+        "--cli",
+        "select-room",
+        "--profile",
+        "muse"
+      ],
+      "cwd": "../../..",
+      "timeout_sec": 60,
+      "args": {
+        "room": {
+          "type": "string",
+          "flag": "--room",
+          "required": true,
+          "max_length": 200,
+          "description": "Exact room title from muse_list_rooms (or __main__)"
+        }
+      }
+    },
     "config-set": {
       "description": "gitignored tools/*/config.json에 비밀값이 아닌 단일 설정 키만 안전하게 주입",
       "cmd": [
