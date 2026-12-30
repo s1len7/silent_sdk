@@ -178,19 +178,7 @@ function sizeRaw() {
 const RAIN = __RAIN_GLYPHS_JSON__, SIL = __SILHOUETTE_JSON__, SS = __SS_JSON__;
 const rgbCache = new Map();
 const rgb = c => { const k = c.join(','); if (!rgbCache.has(k)) rgbCache.set(k, 'rgb(' + k + ')'); return rgbCache.get(k); };
-let namesTag = SS.defaultNameTag, ssStart = performance.now(), headInit = [], headCols = 0;
-async function refreshNames() {
-  try {
-    const q = new URLSearchParams();
-    if (token) q.set('t', token);
-    const r = await fetch('/api/names?' + q);
-    if (r.ok) {
-      const d = await r.json();
-      namesTag = d.names.length ? '[' + d.names.slice(0, SS.nameLimit).join(', ') + ']' : SS.defaultNameTag;
-    }
-  } catch (e) { /* 이름표는 이전 값 유지 */ }
-  setTimeout(refreshNames, 10000);
-}
+let ssStart = performance.now(), headInit = [], headCols = 0;
 function rng(seed) {
   let a = seed >>> 0;
   return () => {
@@ -475,7 +463,7 @@ async function pollHa() {
 setInterval(pollHa, 5000);
 pollHa();
 
-// 키보드: 콘솔과 같은 키 (Space 상태전환, 1/2/3 모드, a 오브, Esc 메인, f 전체화면)
+// 키보드: 콘솔과 같은 키 (Space 상태전환, 1~5 화면 전환, a 오브, Esc 메인, f 전체화면)
 const STATES = SS.states;
 const VIEWS = SS.views;
 const SERVER_VOICE_STATES = ['IDLE', 'LISTENING', 'PROCESSING'];
@@ -724,7 +712,6 @@ addEventListener('keydown', e => {
   }
 });
 
-refreshNames();
 requestAnimationFrame(display);
 </script><script>let _li=0;const _lf="⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏";setInterval(()=>{const e=document.getElementById('loading');if(e)e.textContent=_lf[_li++%_lf.length]+" Loading...";},80);</script>
 </body></html>

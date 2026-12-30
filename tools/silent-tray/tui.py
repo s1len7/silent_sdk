@@ -90,11 +90,15 @@ SS_ASPECT = 2.05  # terminal cell height/width ratio for round orbs
 SS_RAIN_ROWS_PER_SEC = 20.0  # rain fall speed, independent of frame rate
 SS_RAIN_BODY_DIST = 5
 SS_RAIN_TAIL_DIST = 11
-SS_NAME_LIMIT = 3
 SS_SPEED = {"IDLE": 0.14, "LISTENING": 0.34, "PROCESSING": 0.55}
 SS_SPEED_DEFAULT = 0.35
 SS_PULSE_AMP = {"IDLE": 0.12, "default": 0.2}
-SS_DRIFT = {"x_freq": 0.08, "x_amp": 0.06, "y_freq": 0.06, "y_amp": 0.05}
+# 오브 유영: 상하·좌우 물리 진폭을 같게 맞추고(SS_ASPECT 보정), 비정수비 주파수와
+# 2차 고조파·위상차로 같은 궤적이 반복되지 않게 한다. 실제 진폭은 화면 여백에 맞춰 축소한다.
+SS_DRIFT = {"x_freq": 0.07, "x_amp": 0.06, "x_phase": 0.0,
+            "y_freq": 0.11, "y_amp": 0.14, "y_phase": 1.3,
+            "x_harm_freq": 0.17, "x_harm_ratio": 0.25,
+            "y_harm_freq": 0.23, "y_harm_ratio": 0.25}
 SS_ORB = {"max_r_w": 0.38, "max_r_h": 0.40, "core_r": 0.62, "ring_r": 0.88,
           "core_inner": 0.33, "core_outer": 0.90, "ring_width": 0.38,
           "wobble1": 0.16, "wobble2": 0.12, "wobble_scale": 0.22}
@@ -114,9 +118,7 @@ SS_COLORS = {
     "clock": (165, 255, 190),
     "hint": (120, 245, 155),
 }
-SS_HINT_SUFFIX = "[Space]상태 [1/2/3]모드 [a]오브/아트 [Esc]복귀"
-SS_DEFAULT_NAME_TAG = "[AGENTS ONLINE]"
-SS_ACTIVE_MODE_DEFAULT = "HANDS-FREE"
+SS_HINT_SUFFIX = "[Space]상태 [a]오브/아트 [Esc]복귀"
 SS_POS_SEED_STEP = 97
 SS_RAIN_HEAD_RANGE = 2  # heads start in [0, height * this]
 SS_RAIN_WRAP_EXTRA = 8  # heads wrap at height + this
@@ -466,6 +468,44 @@ def _compose_top_line(width, center, left="", right=""):
     return line + right
 
 
+def _drift_wave(t_frame, freq, phase, harm_freq, harm_ratio):
+    # 기본파 + 2차 고조파를 합쳐 ±1 안으로 정규화한 유영 파형
+    return (math.sin(t_frame * freq + phase)
+            + harm_ratio * math.sin(t_frame * harm_freq + phase * 2.0)) / (1.0 + harm_ratio)
+
+
+def _orb_drift_center(t_frame, width, height, max_r):
+    """오브 유영 중심(cx, cy). 상하·좌우 물리 진폭을 같게 맞추고 안전 범위로 클램프한다.
+
+    상단 시계 줄(y=0)·하단 힌트 줄(y=height-1)·화면 밖을 침범하지 않도록
+    오브가 실제로 그리는 최대 반지름(링 두께·흔들림 포함)을 뺀 여백 안에서만 움직인다.
+    """
+    aspect = SS_ASPECT
+    orb_r = (max_r * SS_ORB["ring_r"] + SS_ORB["ring_width"]
+             + max_r * SS_ORB["wobble_scale"] * (SS_ORB["wobble1"] + SS_ORB["wobble2"]))
+    # 행 0(시계)·행 height-1(힌트)을 뺀 가운데가 기준 중심
+    center_x, center_y = (width - 1) / 2.0, (height - 1) / 2.0
+    # 중심이 움직여도 오브가 시계·힌트 줄과 좌우 가장자리에 닿지 않는 최대 거리(물리 단위)
+    room_y = center_y - orb_r
+    room_x = center_x / aspect - orb_r
+    if room_y <= 0 or room_x <= 0:
+        return center_x, center_y
+    # 물리 단위(행 높이) 진폭: 좌우는 칸 폭을 SS_ASPECT로 보정한 뒤 상하와 같은 값으로 맞춘다
+    want_x = (width * SS_DRIFT["x_amp"]) / aspect
+    want_y = height * SS_DRIFT["y_amp"]
+    amp = min(want_x, want_y, room_x, room_y)
+    wave_x = _drift_wave(t_frame, SS_DRIFT["x_freq"], SS_DRIFT["x_phase"],
+                         SS_DRIFT["x_harm_freq"], SS_DRIFT["x_harm_ratio"])
+    wave_y = _drift_wave(t_frame, SS_DRIFT["y_freq"], SS_DRIFT["y_phase"],
+                         SS_DRIFT["y_harm_freq"], SS_DRIFT["y_harm_ratio"])
+    cx = center_x + wave_x * amp * aspect
+    cy = center_y + wave_y * amp
+    # 안전 클램프: 오브가 시계 줄·힌트 줄·화면 밖으로 나가지 않는다
+    cx = max(min(cx, width - 1.0 - orb_r * aspect), orb_r * aspect)
+    cy = max(min(cy, height - 1.0 - orb_r), orb_r)
+    return cx, cy
+
+
 def render_screensaver_frame(
     width=78,
     height=24,
@@ -475,7 +515,6 @@ def render_screensaver_frame(
     seed=SS_SEED,
     art_lines=None,
     voice_state="PROCESSING",
-    active_mode=SS_ACTIVE_MODE_DEFAULT,
     show_orb=True,
     fps=None,
     version=None,
@@ -506,15 +545,14 @@ def render_screensaver_frame(
     top_y = pos_rng.randint(0, max_y) if max_y > 0 else 0
     left_x = pos_rng.randint(0, max_x) if max_x > 0 else 0
 
-    # Neural orb center drifts gently around screen center
-    cx = width / 2.0 + math.sin(t_frame * SS_DRIFT["x_freq"]) * (width * SS_DRIFT["x_amp"])
-    cy = height / 2.0 + math.cos(t_frame * SS_DRIFT["y_freq"]) * (height * SS_DRIFT["y_amp"])
     aspect = SS_ASPECT
     speed = SS_SPEED.get(voice_state, SS_SPEED_DEFAULT)
     pulse_amp = SS_PULSE_AMP["IDLE"] if voice_state == "IDLE" else SS_PULSE_AMP["default"]
     pulse = 1.0 + pulse_amp * math.sin(t_frame * speed)
     t = t_frame * speed
     max_r = min((width / aspect) * SS_ORB["max_r_w"], height * SS_ORB["max_r_h"])
+    # Neural orb center drifts gently around screen center, balanced in both axes
+    cx, cy = _orb_drift_center(t_frame, width, height, max_r)
     core_r = max_r * SS_ORB["core_r"] * pulse
     ring_r = max_r * SS_ORB["ring_r"]
 
@@ -576,7 +614,7 @@ def render_screensaver_frame(
     # Overlay date+time clock on top line and unified status/hint on bottom
     if height >= 4:
         now_str = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-        clk = f" {now_str}  ·  ● {voice_state}  ·  {active_mode} "
+        clk = f" {now_str}  ·  ● {voice_state} "
         clk_line = _compose_top_line(width, clk, left=_version_tag(version), right=_fps_tag(fps))
         lines[0] = _rgb(clk_line, *SS_COLORS["clock"], color_on, bold=True)
         hint = _clip(SS_HINT_SUFFIX, width)
@@ -587,7 +625,6 @@ def render_screensaver_frame(
 
 
 VOICE_STATES = core.VOICE_STATES
-VOICE_MODES = ("HANDS-FREE", "VISION", "PILOT")
 # Voice HUD single source of truth (same rule as SS_* above)
 VOICE_SPEED_DEFAULT = 0.3
 VOICE_PULSE_AMP = {"IDLE": 0.08, "LISTENING": 0.16, "default": 0.22}
@@ -600,8 +637,7 @@ VOICE_PALETTES = {
                 "ring": (140, 32, 30), "dot": (255, 64, 52)},
 }
 VOICE_COLORS = {"header": (255, 78, 60), "sub": (175, 105, 105),
-                "pill_bg": (230, 52, 42), "pill_fg": (255, 255, 255),
-                "pill_idle": (215, 110, 100), "footer": (165, 120, 120)}
+                "footer": (165, 120, 120)}
 VOICE_ORB = {"max_r_w": 0.44, "max_r_h": 0.48, "outer_r": 0.96,
              "inner_r": 0.72, "core_r": 0.42, "core_inner": 0.48,
              "core_mid": 0.85, "core_outer": 1.15, "inner_width": 0.38,
@@ -615,7 +651,7 @@ VOICE_FORMULA = {"wobble1": 0.18, "wobble_ang1": 5, "wobble_t1": 1.4,
                  "tick_ang": 24, "tick_t": 0.5, "tick_hi": 0.55,
                  "tick_lo": -0.2, "ring_segments": 14,
                  "cross_dx": 0.8, "cross_dy": 0.5}
-VOICE_SUBTITLE = "NEURAL VOICE INTERFACE  ·  PLACEHOLDER HUD"
+VOICE_SUBTITLE = "NEURAL VOICE INTERFACE"
 
 # 웹 음성인식 화면 색상 테마. 콘솔 팔레트(SS_COLORS)와 같은 그린 계열을 한곳에서 관리한다.
 BASE_FONT_PX = 12  # 모든 화면 공통 기준 글자 크기(px)
@@ -631,7 +667,7 @@ THEME = {
     "axis": "rgba(159,232,180,0.5)", "axis_dim": "rgba(159,232,180,0.6)",
     "spec_top_hi": "#eaffef", "spec_top": "#7dff9a", "spec_bottom": "rgba(18,92,44,0.85)",
 }
-VOICE_FOOTER = "[Space] 상태전환  [1/2/3] 모드  [a] 오브  [Esc/아무 키] 복귀"
+VOICE_FOOTER = "[Space] 상태전환  [a] 오브  [Esc/아무 키] 복귀"
 
 
 NEXUS_CHAT_TITLE = " silent-tray chat "
@@ -820,7 +856,6 @@ def render_voice_frame(
     height=24,
     frame_no=0,
     state="PROCESSING",
-    active_mode=SS_ACTIVE_MODE_DEFAULT,
     app_name=None,
     color=None,
     fps=None,
@@ -901,24 +936,6 @@ def render_voice_frame(
     st_text = _clip(f"● {state}", width)
     st_pad = max(0, (width - _disp_width(st_text)) // 2)
     lines.append((" " * st_pad) + _rgb(st_text, *palette["dot"], color_on, bold=True))
-
-    # Pill buttons row for active voice modes
-    pills = []
-    for mode in VOICE_MODES:
-        lbl = f" {mode} ON " if mode == active_mode else f" {mode} "
-        if color_on and mode == active_mode:
-            bg, fg = VOICE_COLORS["pill_bg"], VOICE_COLORS["pill_fg"]
-            pills.append(f"\x1b[48;2;{bg[0]};{bg[1]};{bg[2]};38;2;{fg[0]};{fg[1]};{fg[2]};1m{lbl}\x1b[0m")
-        elif color_on:
-            idle = VOICE_COLORS["pill_idle"]
-            pills.append(f"\x1b[38;2;{idle[0]};{idle[1]};{idle[2]}m[{lbl.strip()}]\x1b[0m")
-        else:
-            pills.append(f"<{lbl.strip()}>" if mode == active_mode else f"[{lbl.strip()}]")
-    pill_line = "   ".join(pills)
-    if _disp_width(pill_line) > width:
-        pill_line = _clip(ANSI_RE.sub("", pill_line), width)
-    p_pad = max(0, (width - _disp_width(pill_line)) // 2)
-    lines.append((" " * p_pad) + pill_line)
 
     # Bottom command/keybar
     footer = _clip(VOICE_FOOTER, width)
@@ -1789,7 +1806,6 @@ def run_tui(config_path, screensaver_img=None):
     ss_show_orb = True
     voice_state_idx = 0  # start in IDLE
     voice_state_manual = False  # screensaver space key overrides server state briefly
-    voice_mode_idx = 0
     ime_lang = _detect_ime_lang("EN")
     ss_frame = 0
     fps_value = None
@@ -2014,7 +2030,6 @@ def run_tui(config_path, screensaver_img=None):
                     names=names,
                     art_lines=custom_art,
                     voice_state=VOICE_STATES[voice_state_idx],
-                    active_mode=VOICE_MODES[voice_mode_idx],
                     show_orb=ss_show_orb,
                     fps=fps_value,
                     version=version_tag,
@@ -2035,8 +2050,6 @@ def run_tui(config_path, screensaver_img=None):
                     if key in (" ", "enter"):
                         voice_state_idx = (voice_state_idx + 1) % len(VOICE_STATES)
                         voice_state_manual = True
-                    elif key in ("1", "2", "3"):
-                        voice_mode_idx = int(key) - 1
                     elif kl == "a" or key == "click":
                         ss_show_orb = not ss_show_orb
                     else:
