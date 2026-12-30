@@ -14,7 +14,8 @@ param(
     [Parameter(Mandatory = $true, ParameterSetName = 'Script')][string]$ScriptPath,
     [string]$WorkingDirectory = '',
     [switch]$Start,
-    [switch]$KeepTask
+    [switch]$KeepTask,
+    [switch]$UserSession
 )
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot '..\..\devices\_shared\lib-autostart.ps1')
@@ -43,8 +44,9 @@ if ($PSCmdlet.ParameterSetName -eq 'Script') {
 }
 # S4U: 비밀번호 저장 없이 세션 0에서 실행. 자식 콘솔이 사용자 화면에 생기지 않는다.
 Register-AutostartTask -TaskName $TaskName -Execute 'conhost.exe' -Argument $argument `
-    -Trigger None -LogonType S4U -RunLevel Limited
+    -Trigger None -LogonType $(if ($UserSession) { 'Interactive' } else { 'S4U' }) -RunLevel Limited
 $task = Get-ScheduledTask -TaskName $TaskName
-if ($task.Principal.LogonType -ne 'S4U') { throw "LogonType is $($task.Principal.LogonType), expected S4U" }
-Write-LogConsole 'headless-agent' "registered $TaskName LogonType=S4U"
+$expectedLogon = if ($UserSession) { 'Interactive' } else { 'S4U' }
+if ($task.Principal.LogonType -ne $expectedLogon) { throw "LogonType is $($task.Principal.LogonType), expected $expectedLogon" }
+Write-LogConsole 'headless-agent' "registered $TaskName LogonType=$expectedLogon"
 if ($Start) { Start-ScheduledTask -TaskName $TaskName; Write-LogConsole 'headless-agent' "started $TaskName" }
