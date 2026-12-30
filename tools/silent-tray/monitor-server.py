@@ -267,7 +267,7 @@ def _ha_chats():
     return entries[-20:]
 
 
-def make_handler(config_path, token, auth_path, port=8777):
+def make_handler(config_path, token, auth_path, port=8777, repo_root=None):
     class Handler(BaseHTTPRequestHandler):
         protocol_version = "HTTP/1.1"
 
@@ -379,6 +379,15 @@ def make_handler(config_path, token, auth_path, port=8777):
                 if not (self.read_allowed(query) or self.client_address[0] in ("127.0.0.1", "::1")):
                     return self.send_json(401, {"error": "unauthorized"})
                 return self.send_json(200, {"names": tui_page.alive_names()}, extra)
+            if parsed.path == "/api/repo-size":
+                # 저장소 용량 드릴다운: 스캔·목록은 tui_page 단일 정본이 반환한다
+                if not self.read_allowed(query):
+                    return self.send_json(401, {"error": "unauthorized"})
+                try:
+                    data = tui_page.repo_size_payload(query, root=repo_root)
+                except Exception as exc:
+                    return self.send_json(500, {"error": str(exc)})
+                return self.send_json(200, data, extra)
             if parsed.path == "/api/frame":
                 if not (self.read_allowed(query) or self.client_address[0] in ("127.0.0.1", "::1")):
                     return self.send_json(401, {"error": "unauthorized"})

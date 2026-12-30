@@ -47,6 +47,109 @@ def alive_names():
     return [s["name"] for s in _status_snapshot.get("services") or [] if s.get("alive")]
 
 
+# 저장소 용량(repo-size) 스캔 상태: TUI와 같은 repo-size.py.scan() 결과를
+# 배경 스레드로 캐시해 /api/repo-size 요청이 스캔을 기다리지 않게 한다.
+_repo_lock = threading.Lock()
+_repo_state = {"tree": None, "fmt": None, "root": None, "scanning": False, "error": ""}
+
+
+def repo_size_root():
+    return tui.repo_size_root()
+
+
+def start_repo_scan(root=None):
+    """배경 스캔을 시작한다. 이미 스캔 중이면 False."""
+    target = str(root) if root is not None else str(repo_size_root())
+    with _repo_lock:
+        if _repo_state["scanning"]:
+            return False
+        if _repo_state["root"] != target:
+            _repo_state["tree"] = None
+            _repo_state["fmt"] = None
+        _repo_state["root"] = target
+        _repo_state["scanning"] = True
+        _repo_state["error"] = ""
+
+    def work():
+        try:
+            mod = tui._load_repo_size_module()
+            tree = mod.scan(target)
+            with _repo_lock:
+                _repo_state["tree"] = tree
+                _repo_state["fmt"] = mod.fmt
+        except Exception as exc:
+            with _repo_lock:
+                _repo_state["error"] = str(exc)
+        finally:
+            with _repo_lock:
+                _repo_state["scanning"] = False
+
+    threading.Thread(target=work, daemon=True).start()
+    return True
+
+
+def _parse_repo_rel(query):
+    raw = str((query.get("rel") or [""])[0])
+    parts = []
+    for part in raw.replace("\\", "/").split("/"):
+        if part in ("", ".", ".."):
+            continue
+        parts.append(part)
+    return parts
+
+
+def repo_size_payload(query, root=None):
+    """/api/repo-size 응답(dict). tui.repo_size_listing 단일 정본을 그대로 쓴다."""
+    rel_parts = _parse_repo_rel(query)
+    include_git = (query.get("git") or ["0"])[0] == "1"
+    sort_raw = str((query.get("sort") or ["size"])[0] or "size").lower()
+    sort_by = "name" if sort_raw == "name" else "size"
+    rescan = (query.get("rescan") or ["0"])[0] == "1"
+    target = str(root) if root is not None else str(repo_size_root())
+    with _repo_lock:
+        need_scan = rescan or _repo_state["root"] != target
+    if need_scan:
+        start_repo_scan(target)
+    with _repo_lock:
+        tree = _repo_state["tree"] if _repo_state["root"] == target else None
+        fmt = _repo_state["fmt"]
+        scanning = _repo_state["scanning"]
+        error = _repo_state["error"]
+    if tree is not None:
+        display_total, cur_total, items, git_size = tui.repo_size_listing(
+            tree, rel_parts=rel_parts, include_git=include_git, sort_by=sort_by)
+        fmt_fn = fmt or (lambda n: str(n))
+        entries = [{
+            "name": name,
+            "size": size,
+            "pretty": fmt_fn(size),
+            "dir": is_dir and name != "(files)",
+            "ratio": round(size / cur_total * 100.0, 1) if cur_total > 0 else 0.0,
+        } for name, size, is_dir in items]
+        total_text = fmt_fn(cur_total)
+        repo_total_text = fmt_fn(display_total)
+        git_text = fmt_fn(git_size)
+    else:
+        display_total = cur_total = git_size = 0
+        entries = []
+        total_text = repo_total_text = git_text = ""
+    return {
+        "repo": Path(target).name,
+        "rel": "/".join(rel_parts),
+        "entries": entries,
+        "total": cur_total,
+        "total_pretty": total_text,
+        "repo_total": display_total,
+        "repo_total_pretty": repo_total_text,
+        "git_size": git_size,
+        "git_pretty": git_text,
+        "include_git": include_git,
+        "sort_by": sort_by,
+        "scanning": scanning,
+        "error": error,
+    }
+
+
 chat_log = ["[sys] agent-bridge(junie)에 연결됐습니다."]
 
 
@@ -149,7 +252,7 @@ def page_html(port):
         "theme": tui.THEME,
         "baseFont": tui.BASE_FONT_PX,
         "states": list(tui.VOICE_STATES),
-        "views": ["nexus", "main", "monitor", "screensaver", "chat"],
+        "views": ["nexus", "main", "monitor", "screensaver", "chat", "repo"],
         "minW": tui.MIN_TERM_W,
         "minH": tui.MIN_TERM_H,
         "padW": tui.VIEWPORT_PAD_W,

@@ -683,6 +683,7 @@ NEXUS_MIN_BUTTON = "[_]"
 NEXUS_RESTORE_BUTTON = "[□]"
 NEXUS_MONITOR_COMMANDS = ("/monitor", "/mon", "/모니터")
 NEXUS_RAIN_COMMANDS = ("/rain", "/레인")
+NEXUS_REPO_COMMANDS = ("/repo", "/disk", "/디스크")
 NEXUS_BLUR_HINT = " [클릭] 채팅 포커스 · [m] 모니터 · [r] 레인 "
 
 
@@ -751,12 +752,14 @@ def nexus_apply_input(key, minimized, focused, width, height, mx=0, my=0):
 
 
 def nexus_chat_command(text):
-    """채팅 입력이 슬래시 명령이면 'monitor'|'rain', 아니면 None."""
+    """채팅 입력이 슬래시 명령이면 'monitor'|'rain'|'repo_size', 아니면 None."""
     cmd = (text or "").strip().lower()
     if cmd in NEXUS_MONITOR_COMMANDS:
         return "monitor"
     if cmd in NEXUS_RAIN_COMMANDS:
         return "rain"
+    if cmd in NEXUS_REPO_COMMANDS:
+        return "repo_size"
     return None
 
 
@@ -765,6 +768,7 @@ def nexus_handle_key(key, chat_input, minimized, focused, width, height, mx=0, m
 
     포커스가 있으면 타이핑·백스페이스·Enter(채팅/슬래시 명령)를,
     포커스가 없으면(최소화 포함) 단축키 m(모니터 화면)·r(코드레인 토글)만 받는다.
+    슬래시 명령 /repo·/disk·/디스크는 command="repo_size"(저장소 용량 화면)를 돌려준다.
     """
     res = {"chat_input": chat_input, "append": [], "minimized": minimized,
            "focused": focused, "command": None}
@@ -1667,6 +1671,11 @@ def _load_repo_size_module():
     return mod
 
 
+def repo_size_root():
+    """Repository root scanned by the repo-size view (TUI·Nexus·web single source)."""
+    return Path(__file__).resolve().parents[2]
+
+
 def _repo_node_at(tree, rel_parts):
     """Return (total_bytes, children_dict) at rel_parts inside scan() tree."""
     total, children = tree
@@ -1676,6 +1685,31 @@ def _repo_node_at(tree, rel_parts):
             return 0, {}
         total, children = entry
     return total, children
+
+
+def repo_size_listing(tree, rel_parts=(), include_git=False, sort_by="size"):
+    """Drilldown listing shared by the TUI frame, TUI key navigation and web API.
+
+    Returns (display_total, cur_total, items, git_size). items are
+    (name, size, is_dir) tuples in the requested order; .git is hidden at the
+    root unless include_git is set.
+    """
+    root_total, root_children = tree if tree else (0, {})
+    git_size = root_children.get(".git", (0, {}))[0]
+    display_total = root_total if include_git else max(0, root_total - git_size)
+    cur_total, cur_children = _repo_node_at((root_total, root_children), rel_parts)
+    if not rel_parts and not include_git:
+        cur_total = display_total
+    items = []
+    for name, (sz, sub) in cur_children.items():
+        if not rel_parts and not include_git and name == ".git":
+            continue
+        items.append((name, sz, bool(sub)))
+    if sort_by == "name":
+        items.sort(key=lambda it: it[0].lower())
+    else:
+        items.sort(key=lambda it: (-it[1], it[0].lower()))
+    return display_total, cur_total, items, git_size
 
 
 def render_repo_size_frame(
@@ -1696,23 +1730,8 @@ def render_repo_size_frame(
         fmt_fn = lambda n: f"{n}B"
     width, height = _clamp_size(width, height)
     inner_w = max(40, width - 2)
-    root_total, root_children = tree if tree else (0, {})
-    git_size = root_children.get(".git", (0, {}))[0]
-    display_total = root_total if include_git else max(0, root_total - git_size)
-
-    cur_total, cur_children = _repo_node_at((root_total, root_children), rel_parts)
-    if not rel_parts and not include_git:
-        cur_total = display_total
-    items = []
-    for name, (sz, sub) in cur_children.items():
-        if not rel_parts and not include_git and name == ".git":
-            continue
-        items.append((name, sz, bool(sub)))
-
-    if sort_by == "name":
-        items.sort(key=lambda it: it[0].lower())
-    else:
-        items.sort(key=lambda it: (-it[1], it[0].lower()))
+    display_total, cur_total, items, git_size = repo_size_listing(
+        tree, rel_parts=rel_parts, include_git=include_git, sort_by=sort_by)
 
     if items:
         selected = max(0, min(selected, len(items) - 1))
@@ -1779,7 +1798,7 @@ def run_tui(config_path, screensaver_img=None):
     screensaver = False
     nexus = True  # 첫 화면은 Nexus
     repo_size_view = False
-    repo_root = Path(__file__).resolve().parents[2]
+    repo_root = repo_size_root()
     repo_mod = None
     repo_tree = None
     repo_path_parts = []
@@ -2034,6 +2053,11 @@ def run_tui(config_path, screensaver_img=None):
                     elif r["command"] == "rain":
                         ss_show_rain = not ss_show_rain
                         chat_log.append(f"[sys] 코드레인 {'ON' if ss_show_rain else 'OFF'}")
+                    elif r["command"] == "repo_size":
+                        nexus = False
+                        repo_size_view = True
+                        if repo_tree is None:
+                            start_repo_scan()
                 continue
 
             if screensaver:
@@ -2149,16 +2173,9 @@ def run_tui(config_path, screensaver_img=None):
                 with repo_lock:
                     r_tree = repo_tree
                 if r_tree:
-                    _, cur_children = _repo_node_at(r_tree, repo_path_parts)
-                    entries = [
-                        (name, sz, bool(sub))
-                        for name, (sz, sub) in cur_children.items()
-                        if not (not repo_path_parts and not repo_include_git and name == ".git")
-                    ]
-                    if repo_sort == "name":
-                        entries.sort(key=lambda it: it[0].lower())
-                    else:
-                        entries.sort(key=lambda it: (-it[1], it[0].lower()))
+                    _, _, entries, _ = repo_size_listing(
+                        r_tree, rel_parts=repo_path_parts,
+                        include_git=repo_include_git, sort_by=repo_sort)
                     if kl == "j" or key == "down":
                         if entries:
                             repo_selected = (repo_selected + 1) % len(entries)
