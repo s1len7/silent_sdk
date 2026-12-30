@@ -59,7 +59,9 @@ class TestFrameDiffer(unittest.TestCase):
 
     def test_viewport_size_matches_nexus_baseline(self):
         import types
-        self.assertEqual(tui._viewport_size(types.SimpleNamespace(columns=80, lines=24)), (79, 22))
+        self.assertEqual(tui._viewport_size(types.SimpleNamespace(columns=80, lines=24)),
+                         (80 - tui.VIEWPORT_PAD_W, 24 - tui.VIEWPORT_PAD_H))
+        self.assertEqual(tui.VIEWPORT_PAD_H, 0)
         self.assertEqual(tui._viewport_size(types.SimpleNamespace(columns=1, lines=1)), (1, 1))
 
     def test_fit_frame_to_viewport_clips_ansi_and_height(self):

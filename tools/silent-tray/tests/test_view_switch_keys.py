@@ -95,21 +95,23 @@ class LoadTuiKeybindingsTest(unittest.TestCase):
 
 class ViewOrderTest(unittest.TestCase):
     def test_view_order_constants(self):
-        # VUI(스크린세이버)는 Nexus 채팅창 최소화와 같은 화면이라 순환 목록에서 빠졌다
-        self.assertEqual(core.VIEW_ORDER, ("nexus", "monitor", "repo_size"))
+        # 4탭(Nexus·Monitor·M11·Settings) 순환. Storage는 Monitor 안 하위 뷰다.
+        self.assertEqual(core.VIEW_ORDER, ("nexus", "monitor", "m11", "settings"))
+        self.assertNotIn("repo_size", core.VIEW_ORDER)
         self.assertNotIn("screensaver", core.VIEW_ORDER)
 
     def test_forward_cycle_wraps_end_to_start(self):
         seq = [core.step_view("nexus", 1, core.VIEW_ORDER)]
-        for _ in range(2):
+        for _ in range(3):
             seq.append(core.step_view(seq[-1], 1, core.VIEW_ORDER))
-        self.assertEqual(seq, ["monitor", "repo_size", "nexus"])
-        self.assertEqual(core.step_view("repo_size", 1), "nexus")
+        self.assertEqual(seq, ["monitor", "m11", "settings", "nexus"])
+        self.assertEqual(core.step_view("settings", 1), "nexus")
 
     def test_backward_cycle_wraps_start_to_end(self):
-        self.assertEqual(core.step_view("nexus", -1), "repo_size")
+        self.assertEqual(core.step_view("nexus", -1), "settings")
         self.assertEqual(core.step_view("monitor", -1), "nexus")
-        self.assertEqual(core.step_view("repo_size", -1), "monitor")
+        self.assertEqual(core.step_view("m11", -1), "monitor")
+        self.assertEqual(core.step_view("settings", -1), "m11")
 
     def test_unknown_view_falls_back_to_first(self):
         self.assertEqual(core.step_view("nope", 1), "nexus")
@@ -294,7 +296,12 @@ class TuiWiringTest(unittest.TestCase):
         self.assertIn("nexus_allows_view_switch(nexus_focused, nexus_minimized)", src)
         self.assertIn('core.step_view("nexus", step)', src)
         self.assertIn('core.step_view("screensaver", step)', src)
-        self.assertIn('core.step_view("repo_size" if (repo_size_view or m11_view) else "monitor", step)', src)
+        self.assertIn('cur_view = ("settings" if settings_view else "m11" if m11_view else "monitor")', src)
+        self.assertIn('apply_view(core.step_view(cur_view, step))', src)
+        # Storage는 Monitor 안에서 d/클릭으로 열고 ←/→는 4탭을 돈다
+        self.assertIn('APP_SHELL_VIEW_ALIASES', src)
+        self.assertEqual([t["view"] for t in tui.APP_SHELL_TABS],
+                         ["nexus", "monitor", "m11", "settings"])
         # repo_size 뷰: ←/→는 화면 전환, 폴더 이동은 Enter/l·Backspace/h 유지
         self.assertIn('elif kl in ("enter", "l") and entries:', src)
         self.assertIn('elif kl in ("h", "backspace") and repo_path_parts:', src)

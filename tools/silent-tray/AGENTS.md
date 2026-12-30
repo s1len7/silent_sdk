@@ -9,12 +9,12 @@ README는 비개발자 표현으로 쓰고, 기술적인 내용은 이 문서에
 - 웹 페이지의 TUI 화면(Nexus·TUI Monitor·VUI)은 콘솔 TUI와 같은 배치·키·수치를 따르고, 둥근 모서리 같은 GUI 장식을 넣지 않는다. 프레임은 박스 드로잉으로 완전히 닫는다.
 - 테마 컬러는 `core.THEMES`(`crt-green`·`ega`·`codec`)가 단일 정본이고, 설정은 `tray-config.json`의 `tui.theme`(기본 `crt-green`)다. `core.get_tui_theme`/`set_tui_theme`/`get_theme_palette`로 읽고 쓰며, 화면 코드에 색을 직접 박지 않는다. TUI `/theme <이름>`, CLI `theme`/`theme-set`, 웹 `/api/theme`·상단 테마 셀렉트, `/api/frame?theme=`가 모두 같은 정본을 쓴다. `ega` 팔레트는 IBM EGA 16색(`core.EGA_16`) 밖의 색을 쓰지 않고, `codec`의 무전 태그(`140.85 · PTT`)는 `headerTag` 메타데이터가 있는 테마에만 붙는다.
 - TUI 화면 렌더링은 `tui.py` 한 곳에서만 한다. 웹은 서버 프레임을 표시만 하고, 같은 화면을 자바스크립트로 다시 그리지 않는다.
-- 탭·화면 이름도 이 구분을 드러낸다. 콘솔 화면 이름은 `TUI Monitor`(웹 탭 라벨은 `Monitor`, `data-view="main"`)다. 구 `GUI Monitor` 탭은 없앴고 그 기능은 `Monitor` 탭과 `Settings` 탭으로 합쳤다. 웹 탭은 `Nexus`·`Monitor`·`Storage`·`M11`·`Settings` 다섯 개이며 `SS["views"]`와 1:1로 맞춘다(독립 채팅 탭은 없앴고 채팅은 `Nexus` 패널에만 있다). 콘솔 앱 쉘 탭도 같은 다섯 개다.
+- 탭·화면 이름도 이 구분을 드러낸다. 콘솔 화면 이름은 `TUI Monitor`(웹 탭 라벨은 `Monitor`, `data-view="main"`)다. 구 `GUI Monitor` 탭은 없앴고 그 기능은 `Monitor` 탭과 `Settings` 탭으로 합쳤다. 웹·TUI 탭은 `Nexus`·`Monitor`·`M11`·`Settings` 4개이며 `SS["views"]`와 1:1로 맞춘다(독립 채팅 탭은 없앴고 채팅은 `Nexus` 패널에만 있다). `Storage`는 별도 탭이 아니라 `Monitor` 안의 요약과 상세 뷰(`d`/클릭, `/storage`·`/용량`·`/repo`·`/disk`·`/디스크`)다.
 
 ## 화면 전환키
 
 - TUI·웹 공통 화면 전환키는 `tray-config.json`의 `tui.keybindings`(`prevView`/`nextView`, 기본 `left`/`right`)가 단일 정본이다. `core.load_tui_keybindings()`가 기본값과 병합해 읽고(TUI `run_tui`와 웹 `web/tui_page.py` → `SS.keybindings`), 잘못된 설정은 기본값으로 폴백한다.
-- TUI는 `core.VIEW_ORDER`(nexus → monitor → repo_size → screensaver) 순으로 순환한다. Nexus 채팅 입력란 포커스 중(`nexus_focused and not nexus_minimized`)에는 방향키를 빼앗지 않고 블러·최소화 상태에서만 화면을 바꾼다. repo_size 뷰의 폴더 진입·상위 이동은 `Enter`/`l`, `Backspace`/`h`로 유지한다.
+- TUI는 `core.VIEW_ORDER`(nexus → monitor → m11 → settings) 4탭 순으로 순환한다. Nexus 채팅 입력란 포커스 중(`nexus_focused and not nexus_minimized`)에는 방향키를 빼앗지 않고, 포커스가 없으면 채팅창이 1줄 바로 자동 접힌다(1줄 바 클릭·`Tab`·`Enter`·`/`로 펼침+포커스). Monitor 안 Storage 상세의 폴더 진입·상위 이동은 `Enter`/`l`, `Backspace`/`h`로 유지한다.
 - 웹은 상단 탭(`data-view`)을 같은 설정 키로 순환 전환하며 `<input>`/`<textarea>` 포커스 중에는 가로채지 않는다. `M11` 탭에서는 `Tab`(패널 전환)·`↑`/`↓`·`Enter`·`Backspace` 등 M11 파일 탐색 키를 먼저 처리한다.
 
 ## M11 탭 (읽기 전용)
@@ -60,7 +60,7 @@ README는 비개발자 표현으로 쓰고, 기술적인 내용은 이 문서에
 
 ## 저장소 용량 서브기능
 
-- `repo-size.py`는 Python 표준 라이브러리만 쓰는 단일 파일입니다. 깊이는 사용자가 실행할 때 정하는 값(`--depth N|all`, 생략 시 무제한)이며 코드에 상한을 두지 않습니다. 화면 정본은 TUI·웹의 `Storage` 탭(과 Nexus `/storage`·`/용량`, 하위 호환 `/repo`·`/disk`·`/디스크`)이며, 윈도우 트레이의 구 `Repository size` 서브메뉴와 그 스크립트 호출은 없앴습니다. (스크립트 자체는 `monitor-server.py`·`tui.py`·웹이 계속 쓰므로 남깁니다.)
+- `repo-size.py`는 Python 표준 라이브러리만 쓰는 단일 파일입니다. 깊이는 사용자가 실행할 때 정하는 값(`--depth N|all`, 생략 시 무제한)이며 코드에 상한을 두지 않습니다. 화면 정본은 TUI·웹 `Monitor` 안의 Storage 요약·상세(TUI Monitor `d`, 웹 Monitor `d`/요약 클릭, Nexus `/storage`·`/용량`, 하위 호환 `/repo`·`/disk`·`/디스크`)이며, 윈도우 트레이의 구 `Repository size` 서브메뉴와 그 스크립트 호출은 없앴습니다. (스크립트 자체는 `monitor-server.py`·`tui.py`·웹이 계속 쓰므로 남깁니다.)
 - `.git` 히스토리는 작업트리 트리에서 빼고 따로 표시합니다. 사용자가 `.git` 자체를 경로로 지정하면 그대로 보여줍니다.
 - 표시량은 깊이가 아니라 `--top`(단계별 상위 N개, 기본 10)과 `--min-ratio`(전체 대비 % 미만 접기, 기본 1)로 조절하고, `--all`이면 둘 다 끕니다. 심볼릭 링크는 따라가지 않습니다.
 

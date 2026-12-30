@@ -1,4 +1,4 @@
-# silent-tray 웹 서브모듈: TUI 웹 페이지(Nexus·Monitor·Storage·M11·Settings).
+# silent-tray 웹 서브모듈: TUI 웹 페이지(Nexus·Monitor(Storage 포함)·M11·Settings 4탭).
 # 모니터 서버(monitor-server.py)가 /tui 경로로 이 페이지를 서빙하고,
 # /api/frame·/api/names도 같은 서버·같은 인증으로 제공한다.
 # 상수는 tui.py에서 주입받아 콘솔과 어긋나지 않는다.
@@ -491,8 +491,21 @@ def render(view, frame_no, width, height, state, show_orb, chat_input="", minimi
     if state not in tui.VOICE_STATES:
         state = "PROCESSING"
     if view == "main":
+        storage = None
+        try:
+            data = repo_size_payload({})
+            if data.get("total_pretty") or data.get("scanning"):
+                storage = {
+                    "repo": data.get("repo") or "repo",
+                    "total_text": data.get("total_pretty") or "-",
+                    "git_text": data.get("git_pretty") or "-",
+                    "scanning": bool(data.get("scanning")),
+                }
+        except Exception:
+            storage = None
         return tui.render_frame(_status_snapshot, color=True,
-                                max_width=width, max_height=height, theme=theme)
+                                max_width=width, max_height=height, theme=theme,
+                                sys_info=sys_snapshot(), storage_summary=storage)
     if view == "voice":
         return tui.render_voice_frame(width=width, height=height,
                                       frame_no=frame_no, state=state, color=True, theme=theme)
@@ -577,7 +590,8 @@ def page_html(port, config_path=None):
         "theme": tui.THEME,
         "baseFont": tui.BASE_FONT_PX,
         "states": list(tui.VOICE_STATES),
-        "views": ["nexus", "main", "repo", "m11", "settings"],
+        "views": ["nexus", "main", "m11", "settings"],
+        "banner": list(tui.COMPACT_BANNER),
         # 저사양 코드레인 기본값(tray-config.json tui.rain)
         "rain": core.get_tui_rain(config_path=config_path, base_dir=TRAY),
         # Nexus 채팅창 높이(tray-config.json tui.chatHeight, null이면 자동)
@@ -596,6 +610,8 @@ def page_html(port, config_path=None):
         "minH": tui.MIN_TERM_H,
         "padW": tui.VIEWPORT_PAD_W,
         "padH": tui.VIEWPORT_PAD_H,
+        "loadingPulseMs": 1150,
+        "loadingFrames": tui.SPINNER_FRAMES,
         # 화면 전환키는 TUI와 같은 tray-config.json(tui.keybindings) 단일 정본을 쓴다
         "keybindings": core.load_tui_keybindings(config_path=config_path, base_dir=TRAY),
         # 테마도 TUI와 같은 tray-config.json(tui.theme) 정본을 쓴다

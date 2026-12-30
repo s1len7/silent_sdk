@@ -1141,9 +1141,10 @@ def ensure_voice_backend(config_path, *, procs=None, stop_fn=None, start_fn=None
 
 # --- TUI·웹 공통 화면 전환 설정 (tray-config.json tui.keybindings 단일 정본) ---
 DEFAULT_TUI_KEYBINDINGS = {"prevView": "left", "nextView": "right"}
-# TUI 화면 순환 순서: nexus → monitor(main) → repo_size → (nexus)
+# 탭 화면 순환 순서(4탭): nexus → monitor → m11 → settings → (nexus)
+# Storage는 Monitor 안의 하위 뷰(d 키/클릭)라 순환 목록에 없다.
 # VUI(스크린세이버)는 Nexus 채팅창 최소화([_])와 같은 화면이라 순환 목록에서 뺐다.
-VIEW_ORDER = ("nexus", "monitor", "repo_size")
+VIEW_ORDER = ("nexus", "monitor", "m11", "settings")
 
 
 def load_tui_keybindings(config_path=None, base_dir=None):
@@ -1200,6 +1201,8 @@ THEMES = {
     # 기존 tui.py의 초록 CRT/레인/오브/모니터 팔레트를 그대로 승격 (기본 테마)
     "crt-green": {
         "label": "CRT GREEN",
+        # 스펙트럼 기본은 레인보우가 아니라 현재 테마 팔레트 추종
+        "spectrumRainbow": False,
         # 모니터(TUI Monitor) 공통
         "bg": (3, 8, 5),
         "border": (35, 133, 64),
@@ -1309,6 +1312,7 @@ THEMES = {
         "label": "CODEC",
         "freq": "140.85",
         "prefix": "TX",
+        "spectrumRainbow": False,
         "bannerStyle": "codec",
         "headerTag": "140.85 · PTT",
         "bg": (5, 19, 19),

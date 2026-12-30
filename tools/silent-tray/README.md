@@ -20,21 +20,21 @@
 
 ## 화면 구성 (TUI·웹 공통)
 
-콘솔의 `tui.py`와 모니터 서버가 `/tui`로 서빙하는 웹 페이지는 같은 화면을 씁니다. 화면은 `Nexus` → `TUI Monitor` → `Storage` 순서로 돌고, 끝에서 다음으로 넘기면 처음으로 돌아옵니다. 화면 전환키는 기본 `←`/`→`이고 `tray-config.json`의 `tui.keybindings`로 바꿉니다.
+콘솔의 `tui.py`와 모니터 서버가 `/tui`로 서빙하는 웹 페이지는 같은 화면을 씁니다. 화면은 4탭 `Nexus` → `TUI Monitor` → `M11` → `Settings` 순서로 돌고, 끝에서 다음으로 넘기면 처음으로 돌아옵니다. 화면 전환키는 기본 `←`/`→`이고 `tray-config.json`의 `tui.keybindings`로 바꿉니다.
 
 | 화면 | 무엇을 보여 주나 | 들어가는 곳 |
 | --- | --- | --- |
 | `Nexus` | 음성 HUD와 `agent-bridge` 채팅 | TUI 첫 화면 · 웹 첫 탭 · TUI Monitor에서 `n` |
-| `TUI Monitor` | 지켜보는 프로그램 목록·상태·제어·업데이트·예약 작업·에이전트 프로세스·SSH 상태 | 화면 전환키 · Nexus 채팅에서 `/monitor` · 웹 `Monitor` 탭 |
-| `Storage` | 저장소 폴더별 용량 | TUI Monitor에서 `d` · Nexus 채팅에서 `/storage`·`/용량`(`/repo`·`/disk` 하위 호환) · 웹 `Storage` 탭 |
+| `TUI Monitor` | 지켜보는 프로그램 목록·상태·제어·업데이트·예약 작업·에이전트 프로세스·SSH 상태, 가벼운 Storage 요약 | 화면 전환키 · Nexus 채팅에서 `/monitor` · 웹 `Monitor` 탭 |
+| `Storage` | 저장소 폴더별 용량 (Monitor 안 요약에서 `d`/클릭으로 상세 확대) | TUI Monitor에서 `d` · Nexus 채팅에서 `/storage`·`/용량`(`/repo`·`/disk` 하위 호환) · 웹 Monitor의 Storage 요약/상세 |
 | `M11` | Mdir III 스타일 읽기 전용 듀얼 패널 파일 탐색 | TUI `M11` 탭 · 웹 `M11` 탭 |
-| `Settings` (웹) | 테마·음성 백엔드·화면 전환키·코드레인 기본값·인증 통합 설정 | 웹 `Settings` 탭 |
+| `Settings` | 테마·음성 백엔드·화면 전환키·코드레인 기본값·인증 통합 설정 (TUI는 읽기 전용 요약) | 웹 `Settings` 탭 · TUI `Settings` 탭 |
 
-탭은 `Nexus` · `Monitor` · `Storage` · `M11` · `Settings` 다섯 개입니다(웹 숫자키 `1~5`, `SS["views"]`와 1:1). 독립 채팅 탭은 없앴고 채팅은 `Nexus` 패널에만 있습니다. 구 GUI 모니터 탭은 없앴고 그 기능은 `Monitor`·`Settings` 탭으로 옮겼습니다.
+탭은 `Nexus` · `Monitor` · `M11` · `Settings` 네 개입니다(웹 숫자키 `1~4`, `SS["views"]`와 1:1). `Storage`는 별도 탭이 아니라 `Monitor` 안의 요약과 상세 뷰입니다. 독립 채팅 탭은 없앴고 채팅은 `Nexus` 패널에만 있습니다. 구 GUI 모니터 탭은 없앴고 그 기능은 `Monitor`·`Settings` 탭으로 옮겼습니다.
 
 ### 공통 앱 쉘 (3단 / 확장형 4단)
 
-콘솔 TUI 화면(Nexus·Monitor·Storage)은 공통 앱 쉘로 감쌉니다. 기본은 **4단(메뉴바 + 탭 바 + 본문 + 상태표시줄)**이고, `tray-config.json`의 `tui.shell.menuBar`를 `false`로 바꾸면 **3단(탭 바 + 본문 + 상태표시줄)**으로 바로 전환됩니다.
+콘솔 TUI 화면(Nexus·Monitor·M11·Settings, Monitor 안 Storage 상세 포함)은 공통 앱 쉘로 감쌉니다. 기본은 **4단(메뉴바 + 탭 바 + 본문 + 상태표시줄)**이고, `tray-config.json`의 `tui.shell.menuBar`를 `false`로 바꾸면 **3단(탭 바 + 본문 + 상태표시줄)**으로 바로 전환됩니다.
 
 | 단 | 구성 | 켜는 법 |
 | --- | --- | --- |
@@ -42,25 +42,28 @@
 | 3단 | 탭 바 + 본문 + 상태표시줄 | `tui.shell.menuBar: false` |
 
 - **좌표 정본 `app_shell_layout(width, height, *, show_menu_bar=False, show_tab_bar=True, show_status_bar=True)`**: `menu_row`·`tab_row`·`content_top`·`content_height`·`status_row`·`tabs`(각 `{view, label, x0, x1}` 클릭 히트박스)를 반환합니다. `menu_row` 슬롯이 이미 계산돼 있어 `tui.shell.menuBar`만 켜면 레이아웃을 다시 쓰지 않고 4단으로 바뀝니다.
-- **렌더 `render_app_shell(...)`**: 켜진 줄만 그려 정확히 `height`줄·`width`칸 안에 맞춥니다. 1행 메뉴바는 `File  View  Theme  Voice  Help` 라벨 바만 보여 줍니다(가짜 드롭다운 없음). 탭 바는 `[Nexus] │ Monitor │ Storage │ M11 │ Settings`이고 활성 탭은 `[ ]`로 강조하며 오른쪽에 버전(`core.get_version()`)을 보여 줍니다. 폭이 좁으면 짧은 라벨로 자동 축약하고 버전은 자리가 있을 때만 표시해 넘침이 없습니다. 하단 상태표시줄은 `◀/▶ 전환 · 1-5 탭 · {state} · {theme} · {voice} · {HH:MM}`입니다.
-- **탭 클릭 `app_shell_click_tab(col, row, layout)`**: 탭 바의 0-based 열·행이 히트박스 안이면 해당 `view`를 반환합니다. TUI는 이 결과로 `Nexus`·`Monitor`·`Storage`·`M11` 화면을 바로 전환합니다(`Settings` 탭은 웹 전용이라 클릭하면 웹 설정 탭 안내만 표시).
+- **렌더 `render_app_shell(...)`**: 켜진 줄만 그려 정확히 `height`줄·`width`칸 안에 맞춥니다. 1행 메뉴바는 `File  View  Theme  Voice  Help` 라벨 바만 보여 줍니다(가짜 드롭다운 없음). 탭 바는 `[Nexus] │ Monitor │ M11 │ Settings`이고 활성 탭은 `[ ]`로 강조하며 오른쪽에 버전(`core.get_version()`)을 보여 줍니다. 폭이 좁으면 짧은 라벨로 자동 축약하고 버전은 자리가 있을 때만 표시해 넘침이 없습니다. 하단 상태표시줄은 `◀/▶ 전환 · 1-4 탭 · {state} · {theme} · {voice} · {HH:MM}`입니다.
+- **탭 클릭 `app_shell_click_tab(col, row, layout)`**: 탭 바의 0-based 열·행이 히트박스 안이면 해당 `view`를 반환합니다. TUI는 이 결과로 `Nexus`·`Monitor`·`M11`·`Settings` 화면을 바로 전환합니다(`Settings`는 현재 설정을 읽기 전용으로 보여 주고 변경은 웹 `Settings` 탭에서 합니다).
 - 좌표와 테마는 활성 탭과 무관하게 고정됩니다(활성 `[label]`과 비활성 ` label `은 같은 폭). 스크린세이버(VUI)는 앱 쉘 없이 전체 화면으로 그립니다.
 
 ### Nexus (음성 HUD + 채팅)
 
 - 화면 대부분이 음성 HUD입니다. 코드 레인·중앙 뉴럴 오브·음성 상태(`IDLE`/`LISTENING`/`PROCESSING`)를 보여 주고, `screensaverImage`나 `--screensaver-img`로 지정한 그림·ASCII 아트(`art_lines`)가 있으면 VUI 위에 함께 그립니다.
-- 아래 `agent-bridge` 채팅 패널 제목줄의 `[_]` 버튼이나 `Tab`으로 채팅창을 최소화하고, `[□]`로 다시 펼칩니다. 최소화하면 VUI가 화면 전체를 씁니다.
+- 채팅창은 입력 포커스가 있을 때만 펼쳐 보이고, 바깥 클릭 등으로 포커스가 풀리면 1줄 바(기존 최소화 상태)로 자동 접힙니다. 1줄 바 클릭·`Tab`·`Enter`·`/`로 포커스를 잡으면 다시 펼쳐집니다. 제목줄의 `[_]`/`[□]` 버튼으로도 접고 펼칠 수 있고, 접히면 VUI가 화면 전체를 씁니다.
 - 채팅창 높이 조절: 채팅창 맨 윗줄 경계선(제목줄, `[_]` 버튼 3칸 제외)을 마우스로 드래그하면 높이가 실시간으로 바뀌고 버튼을 떼면 `tray-config.json`의 `tui.chatHeight`에 저장됩니다. 슬래시 명령 `/height <N>`·`/높이 <N>`(4줄 이상, 상단 VUI 최소 6줄 여유)은 즉시 적용·저장, `/height auto`·`/height reset`은 자동 높이(높이의 24%, 최소 5줄)로 되돌리고 `null`을 저장합니다. 웹 Nexus도 같은 명령과 경계선 마우스 드래그(상단 경계선을 잡고 위/아래로)와 `/api/frame?ch=<N>`·`POST /api/settings {"chatHeight": N}`을 지원합니다.
-- 채팅 입력란을 클릭하면 입력 포커스를 얻고, 채팅창 바깥(VUI)을 클릭하면 포커스가 풀립니다. 포커스가 풀린 상태에서는 `m`(TUI Monitor 이동), `r`(코드레인 켜기/끄기), `←`/`→`(화면 전환)가 바로 동작합니다.
-- 슬래시 명령: `/monitor`·`/mon`·`/모니터` → TUI Monitor, `/storage`·`/용량`(하위 호환 `/repo`·`/disk`·`/디스크`) → Storage, `/rain`·`/레인` → 코드레인 켜기/끄기, `/sys`·`/리소스` → SYS 리소스 패널 접기/펼치기, `/theme`·`/테마 [이름]` → 테마 전환(이름 생략 시 목록), `/height`·`/높이 <N|auto|reset>` → 채팅창 높이 조절.
+- 채팅 입력란을 클릭하면 입력 포커스를 얻고, 채팅창 바깥(VUI)을 클릭하면 포커스가 풀리며 1줄 바로 접힙니다. 포커스가 풀린 상태에서는 `m`(TUI Monitor 이동), `r`(코드레인 켜기/끄기), `←`/`→`(화면 전환)가 바로 동작합니다.
+- 슬래시 명령: `/monitor`·`/mon`·`/모니터` → TUI Monitor, `/storage`·`/용량`(하위 호환 `/repo`·`/disk`·`/디스크`) → Monitor 안 Storage 상세, `/rain`·`/레인` → 코드레인 켜기/끄기, `/sys`·`/리소스` → SYS 리소스 패널 접기/펼치기, `/theme`·`/테마 [이름]` → 테마 전환(이름 생략 시 목록), `/height`·`/높이 <N|auto|reset>` → 채팅창 높이 조절.
 - 보낸 메시지는 `core.send_agent_chat()`이 agent-bridge 채팅 API로 보내고 답장을 채팅창에 붙입니다. TUI와 웹이 같은 함수를 씁니다.
 
 ### TUI Monitor (서비스 목록·제어)
 
-- 지켜보는 프로그램마다 상태 점, 이름, 포트, 예약 작업 상태, PIDs를 보여 줍니다. `r` 새로고침, `u` 업데이트 확인, `j`/`k`(또는 `↓`/`↑`) 선택, `Enter` 켜기/끄기 토글, `s` 시작, `x` 중지, `/` 필터, `l` 로그 패널, `n` Nexus, `d` Storage, `w` 웹 페이지 열기, `q`/`Esc` 종료입니다.
+- 평소 화면은 장식 없는 3단 미니멀 구성입니다. **상단 1줄**에는 장비명·`UP x/y`·CPU/RAM·SSH·IME 요약을, **본문**에는 상태 점(`●`)·이름·포트·작업 상태만 정렬해 보여 주고, **하단 1줄**에는 꼭 필요한 단축키(`j/k`·`Enter`·`r`·`d`·`q`)만 둡니다. 선택한 항목의 상세/제어 안내는 선택된 한 줄에만 나옵니다.
+- `SILENT` 배너는 로딩 중에만 화면 중앙에 스피너(`⠋⠙⠹…`)·`LOADING`과 함께 보이고, 로드가 끝나면 바로 사라집니다. `LOADING` 글자는 프레임마다 사인파로 밝기가 0.35→1.0으로 부드럽게 오르내립니다(제한 팔레트 EGA는 팔레트 안의 어두운/밝은 단계 전환).
+- `r` 새로고침, `u` 업데이트 확인, `j`/`k`(또는 `↓`/`↑`) 선택, `Enter` 켜기/끄기 토글, `s` 시작, `x` 중지, `/` 필터, `l` 로그 패널, `n` Nexus, `d` Storage 상세, `w` 웹 페이지 열기, `q`/`Esc` 종료입니다.
 - 응답 없는 포트는 반쪽 점으로 표시합니다. 선택한 프로그램을 켜면 시작, 끄면 중지합니다.
-- 웹 `Monitor` 탭은 같은 화면 아래에 서비스 제어(켜기/끄기 버튼, `/api/start`·`/api/stop`), 업데이트 확인/적용(`/api/update-check`·`/api/update`), 장비별 SSH 상태, 예약 작업 목록, 에이전트 프로세스 목록을 보여 줍니다. 인증 전에는 켜기/끄기·업데이트가 잠기고 인라인 배너로 `Settings` 탭에서 로그인하라고 안내합니다.
-- 화면 크기에 따라 배치가 바뀝니다. 폭이 54칸보다 좁으면 프로그램마다 2줄 카드(1행: 상태 점·이름, 2행: `port`·`task`)로 보여 주고, 높이가 18줄보다 낮으면 1줄로 압축합니다. 높이가 34줄 이상인 긴 세로 화면에서는 남는 줄을 `SUMMARY`(요약) 패널로 채웁니다.
+- Monitor 안에는 가벼운 `Storage` 요약 1줄(`저장소 · 전체 · .git · [d] 상세`)이 함께 보이고, `d`를 누르면 같은 Monitor 화면에서 상세 용량 트리로 확대됩니다.
+- 웹 `Monitor` 탭도 같은 미니멀 톤으로 서비스 목록을 보여 주고, 선택/클릭한 항목에만 상세와 켜기/끄기 버튼(`/api/start`·`/api/stop`)을 보여 줍니다. 업데이트(`/api/update-check`·`/api/update`), SSH·예약 작업·에이전트 프로세스, Storage 요약/상세(`d` 또는 클릭)를 함께 담고, 인증 전에는 켜기/끄기·업데이트가 잠기며 `Settings` 탭 로그인 안내를 보여 줍니다. 첫 데이터가 오기 전에는 중앙 `SILENT` 배너 로딩 화면을 보여 줍니다.
+- 화면 크기에 따라 배치가 바뀝니다. 폭이 54칸보다 좁으면 프로그램마다 2줄 카드(1행: 상태 점·이름, 2행: 포트·작업)로 보여 주고, 높이가 18줄보다 낮으면 1줄로 압축합니다. 남는 세로 공간은 목록 영역으로 흡수하고 하단 경계·단축키를 아래에 고정하므로, 하단에 의도치 않은 빈 줄이 생기지 않습니다(`VIEWPORT_PAD_H = 0`).
 
 ### M11 (읽기 전용 듀얼 패널)
 
@@ -78,10 +81,10 @@
 - 설정 읽기/저장 API는 `GET`/`POST /api/settings`입니다. 읽기는 `read_allowed(query)`(루프백 또는 토큰·쿠키·테일넷 인증), 저장은 `authenticated(query)`를 검증합니다. 저장은 `core.save_tui_settings()`가 값을 검증한 뒤 `tray-config.json`에 원자적 UTF-8(`.tmp` → `os.replace`)로 씁니다. 잘못된 테마·빈 전환키·불리언이 아닌 `rain`은 400이고 파일은 바뀌지 않습니다.
 - 구 GUI 모니터 탭의 음성 백엔드와 로그인/토큰 UI는 이 탭으로 그대로 옮겼습니다.
 
-### Storage (저장소 용량)
+### Monitor 안 Storage (저장소 용량)
 
-- TUI Monitor에서 `d`를 누르거나 Nexus에서 `/storage`·`/용량`(하위 호환 `/repo`·`/disk`·`/디스크`)을 보내면 열립니다. 웹에서는 `Storage` 탭입니다. 세곳 모두 `repo-size.py`의 같은 스캔 결과를 씁니다.
-- `j`/`k` 이동, `Enter`/`l` 폴더 열기, `h`/`Backspace` 상위 폴더, `g` `.git` 포함, `t` 정렬(용량/이름), `r` 다시 스캔, `q`/`Esc` 닫기입니다.
+- 별도 `Storage` 탭을 없앴습니다. TUI Monitor의 Storage 요약에서 `d`를 누르거나, Nexus에서 `/storage`·`/용량`(하위 호환 `/repo`·`/disk`·`/디스크`)을 보내면 Monitor 안에서 상세 용량 트리로 확대됩니다. 웹에서는 Monitor 안 Storage 요약을 클릭하거나 `d`를 누르면 상세가 펼쳐집니다. 세곳 모두 `repo-size.py`의 같은 스캔 결과를 씁니다.
+- `j`/`k` 이동, `Enter`/`l` 폴더 열기, `h`/`Backspace` 상위 폴더, `g` `.git` 포함, `t` 정렬(용량/이름), `r` 다시 스캔, `q`/`Esc`/`d` 닫기입니다.
 
 ## 공통 설정 (`tray-config.json`)
 
@@ -99,7 +102,7 @@ TUI·웹·트레이가 함께 읽는 설정입니다.
 | `tui.shell.statusBar` | `true`(기본) · `false` | 공통 앱 쉘 하단 상태표시줄 1행 표시 |
 | `voice.backend` | `builtin` · `glassist` | 지금 켜 둘 음성 백엔드 |
 
-- **화면 전환키**: `core.load_tui_keybindings()`가 기본값에 설정을 합칩니다. 잘못된 값은 기본값으로 돌아갑니다. Nexus 채팅 입력란에 포커스가 있을 때는 방향키를 입력에 쓰고, 포커스가 없거나 최소화했을 때만 화면을 바꿉니다. Storage 화면의 폴더 이동(`Enter`/`l`, `Backspace`/`h`)은 그대로입니다.
+- **화면 전환키**: `core.load_tui_keybindings()`가 기본값에 설정을 합칩니다. 잘못된 값은 기본값으로 돌아갑니다. 4탭 `Nexus` → `Monitor` → `M11` → `Settings` 순서로 돌고, Nexus 채팅 입력란에 포커스가 있을 때는 방향키를 입력에 쓰고, 포커스가 없거나 1줄 바로 접혔을 때만 화면을 바꿉니다. Monitor 안 Storage 상세의 폴더 이동(`Enter`/`l`, `Backspace`/`h`)은 그대로입니다.
 - **테마(`tui.theme`)**: 값은 `crt-green`(기본, 기존 초록 CRT)·`ega`(IBM EGA 16색)·`codec`(무전 태그 풍) 세 가지입니다. 색 팔레트의 정본은 `core.THEMES`이고 설정은 `tray-config.json`의 `tui.theme`입니다(`d4b260ba`에서 반영). 바꾸는 곳은 TUI Nexus의 `/theme`·`/테마`(이름을 붙이면 바로 전환, 생략하면 목록), CLI `python cli.py theme-set <crt-green|ega|codec>`(현재 값은 `python cli.py theme`), 웹 상단 `테마` 선택 상자와 `GET`/`POST /api/theme`, `tray.py`의 `🎨 테마` 메뉴입니다. 모두 `core.get_tui_theme()`/`core.set_tui_theme()`를 씁니다. 웹은 `/api/frame?theme=<이름>`으로 그 프레임만 다른 테마로 받을 수도 있습니다.
 - **음성 백엔드**: `builtin`(내장 음성, `wakeword@control-chat-ui`)과 `glassist`(GLaSSIST) 중 하나만 켜집니다. 전환은 `python cli.py voice-switch <builtin|glassist>`(현재 값은 `voice-status`), 웹 `Settings` 탭과 `GET`/`POST /api/voice`, 트레이 메뉴 `🎤 음성 백엔드`에서 합니다. 다른 백엔드는 끄고 고른 쪽만 켭니다.
 - **저사양 코드레인 기본값(`tui.rain`)**: `core.get_tui_rain()`이 읽고 TUI `run_tui`의 `ss_show_rain` 초기값과 웹 `SS.rain`이 이것을 씁니다. 바꾸는 곳은 웹 `Settings` 탭(저사양 모드 토글, `POST /api/settings {"rain": false}`)이고, TUI·웹 안에서 누르는 `r`/`/rain`/레인 버튼은 그 세션의 토글입니다.
@@ -148,7 +151,7 @@ python tools/silent-tray/term_image.py assets/preview.png --protocol kitty --col
 | --- | --- |
 | `core.py` | 서비스·프로세스·SSH 상태 조회와 제어, 버전·업데이트, 음성 상태(`voice-state`), `agent-bridge` 채팅(`send_agent_chat`), 음성 백엔드 전환, 화면 전환 설정, OS 어댑터(`platform_ops`) 재노출 |
 | `tui.py` | TUI·웹 공통 프레임 렌더링과 콘솔 입력. Windows에서는 `ReadConsoleInputW`로 키·마우스 이벤트를 직접 읽습니다 |
-| `web/tui_page.py`·`web/page.html` | 서버가 그린 프레임을 웹에 표시하고 입력·탭·Storage 요청을 전달합니다 |
+| `web/tui_page.py`·`web/page.html` | 서버가 그린 프레임을 웹에 표시하고 입력·탭·Monitor 내 Storage 요청을 전달합니다 |
 | `platform_ops.py` | 크로스플랫폼 OS 어댑터(`psutil` 조회 + OS별 예약 작업 제어) |
 | `tray.py` | `pystray` 기반 크로스플랫폼 트레이 런처 |
 | `term_image.py` | 터미널 이미지 프로토콜 감지(`detect_protocol`)와 미리보기 렌더(`render_image`) 정본(Kitty·iTerm2·Sixel·하프블록) |
@@ -220,17 +223,17 @@ python "$HOME\silent_sdk\tools\silent-tray\monitor-server.py" --remove-user <아
 
 ## 넥서스 스펙트럼 애널라이저·음성 반응 오브
 
-넥서스 화면의 음성 반응 오브는 말소리 크기(에너지)에 따라 부드럽게 밝아지고 커집니다. 오브 아래·채팅창 위 중앙에는 스펙트럼 애널라이저가 `▁▂▃▄▅▆▇█` 막대그래프로 나오며, 기본은 레인보우 그라데이션입니다.
+넥서스 화면의 음성 반응 오브는 말소리 크기(에너지)에 따라 부드럽게 밝아지고 커집니다. 오브 아래·채팅창 위 중앙에는 스펙트럼 애널라이저가 `▁▂▃▄▅▆▇█` 막대그래프로 나오며, 기본값은 현재 테마 팔레트 추종입니다(옵션으로 레인보우 그라데이션 가능).
 
 - 실측 레벨: 음성 인식 쪽이 `core.write_voice_level(level, bands)`로 `tmp/voice-level.json`에 `0.0~1.0` 값을 원자적 UTF-8 JSON(`ts`, `level`, `bands`)으로 씁니다. TUI·웹 넥서스는 `core.read_voice_level()`로 2초 이내의 신선한 값만 읽고, 파일이 없거나 오래됐거나 파손됐으면 `None`으로 봅니다.
 - 실측(`source="live"`)이 있으면 그 레벨·대역을 그대로 쓰고(실측이 0.0이면 0.0 그대로), 없으면 화면 상태에 따른 결정론적 파형(`source="simulated"`)을 씁니다. `IDLE`(마이크 꺼짐·무음)은 레벨 0.0·대역 모두 0.0이라 스펙트럼이 아예 표시되지 않고, `LISTENING`·`PROCESSING`·`SPEAKING`은 활발한 파형입니다.
 - `core.resolve_voice_energy(state, frame, num_bars=16)`가 막대 수에 맞춘 `(level, bands, source)`를 돌려주고, 콘솔 `run_tui()`와 웹 `/api/frame`(`web/tui_page.py`)이 같은 결과를 `render_nexus_frame(..., voice_level=..., voice_bands=...)`에 넘겨 터미널과 웹이 1:1로 같게 표시합니다.
 - 막대는 `tui.render_spectrum_bars()`가 폭·높이에 맞춰 막대 수를 줄이고 `▁▂▃▄▅▆▇█` 높이로 그리며, 막대 묶음은 할당 영역(화면) 기준 좌우 가운데 정렬입니다. 모든 대역이 0 이하(완전 무음)이면 낮은 막대(`▁`)조차 그리지 않고 빈 출력을 돌려줘 아무것도 표시되지 않습니다. 화면이 좁거나 낮으면 1줄로 줄어들거나 생략되고, SYS 패널·채팅창과는 겹치지 않습니다.
-- 색은 기본 레인보우 그라데이션이고, EGA처럼 정해진 16색만 쓰는 테마는 테마 팔레트 색으로 그립니다.
+- 색은 기본적으로 현재 테마 팔레트(`orb_shades`)를 따릅니다(`crt-green`·`codec`·`ega` 모두 `spectrumRainbow: False`). `render_spectrum_bars(..., rainbow=True)`를 명시할 때만 레인보우 그라데이션을 켜고, EGA처럼 정해진 16색만 쓰는 테마는 항상 테마 팔레트 색으로 그립니다. 오브는 `voice_level`이 없거나 0.0(무음/IDLE)이면 원래 밝기·크기(1.0)를 유지하고, 실제 음성 에너지가 들어올 때만 밝기 1.0→1.25·크기 1.0→1.16으로 반응합니다.
 
 ## 저장소 용량 보기
 
-TUI·웹의 `Storage` 탭(또는 TUI Monitor에서 `d`, Nexus 채팅에서 `/storage`·`/용량`·`/repo`·`/disk`·`/디스크`)에서 저장소 폴더별 용량이 큰 순서로 나옵니다. `.git`(변경 이력) 용량은 폴더 용량과 따로 표시됩니다. 화면 설명은 위 [화면 구성](#화면-구성-tui웹-공통)에 있습니다. 윈도우 트레이의 구 `Repository size` 서브메뉴는 없앴습니다.
+TUI·웹 `Monitor` 안 Storage 요약에서 상세를 열거나(TUI Monitor에서 `d`, 웹 Monitor Storage 요약 클릭/`d`, Nexus 채팅에서 `/storage`·`/용량`·`/repo`·`/disk`·`/디스크`) 저장소 폴더별 용량이 큰 순서로 나옵니다. `.git`(변경 이력) 용량은 폴더 용량과 따로 표시됩니다. 화면 설명은 위 [화면 구성](#화면-구성-tui웹-공통)에 있습니다. 윈도우 트레이의 구 `Repository size` 서브메뉴는 없앴습니다.
 
 명령으로 직접 볼 수도 있습니다(깊이는 `--depth N|all`, 생략 시 무제한).
 
@@ -260,7 +263,7 @@ Get-ScheduledTask -TaskName 'silent-tray' | Select-Object TaskName, State
 - `core.py`: 서비스·프로세스·SSH 상태 조회, 제어, 버전 계산(git CalVer)·자체 업데이트(`check_update`, `apply_update`), 페어링 주소(`get_pair_urls`), 음성 상태(`voice-state`), agent-bridge 채팅(`send_agent_chat`), 음성 백엔드(`get_voice_status`/`switch_voice_backend`), 화면 전환 설정(`load_tui_keybindings`), OS 어댑터 재노출, 시스템 리소스 조회(`get_system_resources`)가 모인 공용 코어입니다 (표준 라이브러리 전용, CLI·TUI·웹·트레이 공용).
 - `cli.py`: `core.py` 위의 경량 CLI 진입점입니다 (`python cli.py status|ssh|start|stop|version|check-update|pair|voice-status|voice-switch|voice-ensure|theme|theme-set|image-preview|detect-protocol [--json]`).
 - `term_image.py`: 터미널 이미지 미리보기의 단일 정본 모듈입니다. `detect_protocol()`(환경 변수 기반 Kitty·iTerm2·Sixel·하프블록 감지)과 `render_image()`(프로토콜별 직렬화), 단독 CLI(`python term_image.py <path> [--protocol auto|kitty|iterm2|sixel|halfblock] [--cols N] [--rows N] [--detect]`)를 제공합니다. `Pillow`는 있으면 쓰고 없으면 하프블록은 안내 문구를, Kitty는 PNG 직접 전송을 씁니다.
-- `tui.py`: `core.py` 위의 무의존성 경량 TUI입니다 (`python tui.py [--once|--screensaver-once|--voice-once]`). Nexus·TUI Monitor·Storage 화면, 두벌식 한글 단축키(`[한]/[EN]` 배지), 공용 터미널 크기 클램핑, 코드레인·뉴럴 오브, Windows `ReadConsoleInputW` 입력을 지원합니다.
+- `tui.py`: `core.py` 위의 무의존성 경량 TUI입니다 (`python tui.py [--once|--screensaver-once|--voice-once]`). Nexus·TUI Monitor(Storage 상세 포함)·M11·Settings 화면, 두벌식 한글 단축키(`[한]/[EN]` 배지), 공용 터미널 크기 클램핑, 코드레인·뉴럴 오브, Windows `ReadConsoleInputW` 입력을 지원합니다.
 - `tray.py`: `pystray` 기반 크로스플랫폼 트레이 런처입니다. 서비스 상태·시작/중지, 음성 백엔드 전환, 테마(가능할 때), Nexus 웹 열기, 종료를 `core.py` 호출로 제공합니다.
 - `platform_ops.py`: 크로스플랫폼 OS 어댑터입니다. `psutil` 우선 조회(`iter_processes`, `find_listening_ports`, `has_psutil`)와 Windows·macOS·Linux 예약 작업 어댑터(`get_platform_adapter`)를 제공합니다. 시스템 리소스 조회(`get_system_resources`)도 여기 있습니다.
 - `requirements-tray.txt`: `tray.py`·`platform_ops.py`의 선택 의존성(`pystray`, `Pillow`, `psutil`)입니다.
@@ -268,7 +271,7 @@ Get-ScheduledTask -TaskName 'silent-tray' | Select-Object TaskName, State
 - `repo-size.py`: 저장소 폴더별 용량을 깊이 조절해 보여 주는 서브기능입니다.
 - 유튜브 탭 싱글톤 자동재생·일시정지와 광고 스킵 감시는 공용 모듈 `tools/silent-tray/youtube/`를 씁니다 (PhoneBox와 공용).
 - `scrcpy/`: 안드로이드 폰 화면을 PC 창에 띄워 마우스·키보드로 제어하는 서브모듈입니다. 폰 무선 디버깅을 켜고 같은 Wi-Fi에 두면 찾아서 연결합니다. 아이콘 오른쪽 클릭 메뉴의 `📱 안드로이드 폰 연결`로도 실행할 수 있습니다. 사용법은 [scrcpy/README.md](scrcpy/README.md)를 보세요.
-- `monitor-server.py`: 아이폰 모니터 페이지 서버입니다. 아이콘 프로그램이 함께 띄웁니다. TUI 웹 페이지(Nexus·Monitor·Storage·M11·Settings)도 같은 서버의 `/tui` 경로로 서빙합니다.
+- `monitor-server.py`: 아이폰 모니터 페이지 서버입니다. 아이콘 프로그램이 함께 띄웁니다. TUI 웹 페이지(Nexus·Monitor·M11·Settings 4탭, Storage는 Monitor 안)도 같은 서버의 `/tui` 경로로 서빙합니다.
 - `web/`: 웹 서브모듈입니다. `web/tui_page.py`가 TUI 웹 페이지와 프레임 렌더링, Storage·M11 읽기 전용 목록(`m11_payload`, `REPO_ROOT` 경계 검증)을 맡고, 인증·포트는 모니터 서버와 같습니다. 자세한 내용은 [web/README.md](web/README.md)에 있습니다.
 - `vm-ssh-heartbeat.py`: Muse VM에서 도는 SSH 상태 확인기입니다. 1분마다 장비별 SSH 접속을 확인해 이 컴퓨터에 `ssh-status.json`을 갱신합니다. VM이 재시작되면 다시 켜야 합니다.
 - `monitor-token.txt`, `monitor-auth.json`: 토큰과 로그인 계정 해시가 들어 있는 로컬 파일입니다. 처음 실행·계정 생성 때 만들어지고 git에 올리지 않습니다.

@@ -100,11 +100,14 @@ class NexusRainToggleTest(unittest.TestCase):
         self.assertIn(RAIN_COLOR_CODES[0], frame)
         self.assertNotIn("38;2;240;255;240", frame)
 
-    def test_blur_hint_mentions_rain_key(self):
+    def test_blur_collapses_chat_to_one_line_bar(self):
         frame = tui.render_nexus_frame(
             width=100, height=30, color=False, focused=False, chat_log=[], chat_input="",
         )
-        self.assertIn("[r] 레인", frame)
+        lines = [tui.ANSI_RE.sub("", ln) for ln in frame.split("\n")]
+        self.assertEqual(len(lines), 30)
+        self.assertIn("[□]", lines[-1])
+        self.assertFalse(any("silent>" in ln for ln in lines))
 
 
 class NexusRainKeyTest(unittest.TestCase):

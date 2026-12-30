@@ -20,7 +20,7 @@ if str(HERE) not in sys.path:
 import core  # noqa: E402
 import tui  # noqa: E402
 
-TABS = ["nexus", "monitor", "repo_size", "m11", "settings"]
+TABS = ["nexus", "monitor", "m11", "settings"]
 VERSION = "v2026.12.31.0339"
 WIDTHS = (40, 50, 60, 78, 80, 100, 132, 200)
 HEIGHTS = (10, 12, 24, 30, 50)
@@ -59,7 +59,7 @@ class AppShellLayoutTest(unittest.TestCase):
         self.assertEqual(lay["content_height"], 24)
         self.assertEqual(lay["tabs"], [])
 
-    def test_tabs_cover_all_five_views_without_overlap(self):
+    def test_tabs_cover_all_four_views_without_overlap(self):
         for width in (40, 60, 80, 132):
             for show_menu in (False, True):
                 lay = tui.app_shell_layout(width, 24, show_menu_bar=show_menu)
@@ -148,8 +148,7 @@ class RenderAppShellTest(unittest.TestCase):
 
     def test_tab_bar_active_highlight_and_labels(self):
         for active, label in (("nexus", "Nexus"), ("monitor", "Monitor"),
-                              ("repo_size", "Storage"), ("m11", "M11"),
-                              ("settings", "Settings")):
+                              ("m11", "M11"), ("settings", "Settings")):
             lines = _plain(self._render(100, 24, True, active_view=active))
             tab_line = lines[1]
             self.assertIn(f"[{label}]", tab_line)
@@ -157,24 +156,27 @@ class RenderAppShellTest(unittest.TestCase):
                 if tab != active:
                     other = next(t["label"] for t in tui.APP_SHELL_TABS if t["view"] == tab)
                     self.assertNotIn(f"[{other}]", tab_line)
-        # 별칭(main/repo)도 같은 탭을 활성으로 표시한다
+        # 별칭(main/repo/repo_size)도 Monitor 탭을 활성으로 표시한다
         self.assertIn("[Monitor]", _plain(self._render(100, 24, True, active_view="main"))[1])
-        self.assertIn("[Storage]", _plain(self._render(100, 24, True, active_view="repo"))[1])
+        self.assertIn("[Monitor]", _plain(self._render(100, 24, True, active_view="repo"))[1])
+        self.assertIn("[Monitor]", _plain(self._render(100, 24, True, active_view="repo_size"))[1])
 
     def test_tab_bar_uses_exact_spec_order_wide(self):
         lines = _plain(self._render(100, 24, True))
         tab_line = lines[1]
-        self.assertIn("[Nexus]│ Monitor │ Storage │ M11 │ Settings", tab_line)
+        self.assertIn("[Nexus]│ Monitor │ M11 │ Settings", tab_line)
+        self.assertNotIn("Storage", tab_line)
         self.assertNotIn("Chat", tab_line)
 
     def test_narrow_width_abbreviates_tabs_and_drops_version(self):
-        lines = _plain(self._render(40, 24, True))
+        lines = _plain(self._render(30, 24, True))
         tab_line = lines[1]
         self.assertNotIn("Nexus", tab_line)      # 짧은 라벨(Nx)
         self.assertIn("Nx", tab_line)
-        self.assertIn("Stor", tab_line)
+        self.assertIn("Mon", tab_line)
+        self.assertIn("Set", tab_line)
         self.assertNotIn(VERSION, tab_line)
-        self.assertLessEqual(tui._disp_width(tab_line), 42)
+        self.assertLessEqual(tui._disp_width(tab_line), 30)
 
     def test_version_right_aligned_when_space(self):
         for show_menu in (False, True):
@@ -186,7 +188,7 @@ class RenderAppShellTest(unittest.TestCase):
     def test_status_bar_fields_and_hint(self):
         lines = _plain(self._render(120, 24, True, hint="r:refresh"))
         status = lines[-1]
-        for needle in ("◀/▶ 전환", "1-5 탭", "LISTENING", "ega", "builtin", "r:refresh"):
+        for needle in ("◀/▶ 전환", "1-4 탭", "LISTENING", "ega", "builtin", "r:refresh"):
             self.assertIn(needle, status)
         self.assertRegex(status, r"\b\d{2}:\d{2}\b")
         self.assertEqual(tui._disp_width(lines[-1]), 120)

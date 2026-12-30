@@ -36,8 +36,8 @@ spec.loader.exec_module(monitor_server)
 
 TOKEN = "test-tabs-token"  # secret-ok
 PAGE = (HERE / "web" / "page.html").read_text(encoding="utf-8")
-FINAL_VIEWS = ["nexus", "main", "repo", "m11", "settings"]
-FINAL_LABELS = ["Nexus", "Monitor", "Storage", "M11", "Settings"]
+FINAL_VIEWS = ["nexus", "main", "m11", "settings"]
+FINAL_LABELS = ["Nexus", "Monitor", "M11", "Settings"]
 
 
 def _ss(html):
@@ -77,10 +77,11 @@ class TabLayoutTest(unittest.TestCase):
         ss = _ss(tui_page.page_html(8777))
         self.assertNotIn("monitor", ss["views"])
 
-    def test_number_keys_1_to_5_safe(self):
+    def test_number_keys_1_to_4_safe(self):
         self.assertIn("e.key <= String(VIEWS.length)", PAGE)
+        self.assertNotIn("e.key <= '5'", PAGE)
         self.assertNotIn("e.key <= '6'", PAGE)
-        self.assertEqual(len(FINAL_VIEWS), 5)
+        self.assertEqual(len(FINAL_VIEWS), 4)
 
     def test_chat_tab_is_removed_everywhere(self):
         ss = _ss(tui_page.page_html(8777, str(HERE / "tray-config.json")))
@@ -95,7 +96,7 @@ class TabLayoutTest(unittest.TestCase):
         # TUI 앱 쉘 탭에도 chat이 없다
         import tui
         views = [t["view"] for t in tui.APP_SHELL_TABS]
-        self.assertEqual(views, ["nexus", "monitor", "repo_size", "m11", "settings"])
+        self.assertEqual(views, ["nexus", "monitor", "m11", "settings"])
         self.assertNotIn("chat", views)
         self.assertNotIn('{"view": "chat"', (HERE / "tui.py").read_text(encoding="utf-8"))
         for doc in ((HERE / "README.md"), (HERE / "web" / "README.md"), (HERE / "AGENTS.md")):
@@ -590,7 +591,7 @@ class M11PageWiringTest(unittest.TestCase):
     def test_readme_documents_m11_and_settings(self):
         readme = (HERE / "README.md").read_text(encoding="utf-8")
         for needle in ("M11", "Settings", "READ-ONLY", "/api/m11/list", "/api/settings",
-                       "tui.rain", "REPO_ROOT", "Nexus` · `Monitor` · `Storage` · `M11` · `Settings`"):
+                       "tui.rain", "REPO_ROOT", "Nexus` · `Monitor` · `M11` · `Settings`"):
             self.assertIn(needle, readme, needle)
         web_readme = (HERE / "web" / "README.md").read_text(encoding="utf-8")
         for needle in ("M11", "Settings", "/api/m11/list", "/api/settings", "Monitor"):
