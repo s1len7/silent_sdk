@@ -275,26 +275,22 @@
     "open-widget": {
       "description": "허용 목록의 세로 웹 위젯 창 열기 (home-assistant, youtube)",
       "cmd": [
-        "powershell",
-        "-NoProfile",
-        "-ExecutionPolicy",
-        "Bypass",
-        "-File",
-        "tools/silent-tray/platform-windows/launch-widget.ps1"
+        "python",
+        "tools/silent-tray/platform-windows/launch_widget.py"
       ],
       "cwd": "../../..",
       "timeout_sec": 30,
       "args": {
         "target": {
           "type": "string",
-          "flag": "-Target",
+          "flag": "--target",
           "required": true,
           "max_length": 40,
           "description": "Allowed widget target: home-assistant or youtube"
         },
         "url": {
           "type": "string",
-          "flag": "-Url",
+          "flag": "--url",
           "required": false,
           "max_length": 500,
           "description": "Optional URL override (defaults to tray-config.json or env)"
