@@ -25,6 +25,14 @@
       "license": "MIT",
       "adopted": "2026-12-28",
       "local_sha256": "2cfcc06d87cf95db224093889d456380148806724b52aa53e96287b94eacc419"
+    },
+    {
+      "name": "tui-design",
+      "kind": "external",
+      "source_commit": "bc81639c83fb01feb74429454e4ad50706b7bb86",
+      "license": "MIT",
+      "adopted": "2026-12-31",
+      "local_sha256": "8b8d6a9cb42d6b7ae10a38f481a2c56f6eb247674f1df2381f176f3446c2c373"
     }
   ]
 }

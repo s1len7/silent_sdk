@@ -55,6 +55,7 @@
 - [telegram-ops](.agents/skills/telegram-ops/SKILL.md): tools/silent-tray/agent-bridge/telegram와 장비별 알림 스크립트로 텔레그램 메시지 전송·수정·청소·고정·리액션·파일 전송·명령 메뉴를 다룰 때
 - [test-method](.agents/skills/test-method/SKILL.md): 시험, 진단, 원인 찾기를 할 때 쓰는 절차. 후보를 세우고, 후보를 가르는 테스트를 실행해 좁히고, 원인이 확정되면 해결을 시작하고, 시험으로 바꾼 것을 원래대로 정리한 뒤 보고한다.
 - [todo](.agents/skills/todo/SKILL.md): silent_sdk TODO.md의 미완료 항목을 짧게 조회·추천하거나(/todo), origin/main 실근거와 대조해 완료 후보를 점검하거나(/todo sync), 완료된 Active 항목을 Completed 맨 밑으로 옮길 때
+- [tui-design](.agents/skills/tui-design/SKILL.md): 터미널 UI(TUI)를 설계·목업·구현·검토할 때 쓴다(전체 화면 TUI, 대화형 CLI·피커, tmux·Neovim·k9s·lazygit 같은 호스트 안의 플러그인 패널·팝업 포함). 레이아웃·키바인딩·상태·색을 코드·실행 캡처·스크린샷에서 리뷰하거나 재설계할 때, .mock 프레임 목업과 HTML 갤러리를 만들 때, Ink·Textual·Bubble Tea·Ratatui·gum으로 구현·수정할 때, Catppuccin·Dracula·Nord·Gruvbox·Tokyo Night·Rosé Pine 같은 색 체계를 토큰에 매핑하고 대비를 검사할 때, 글리프 정렬·깜빡임·NO_COLOR·종료 코드·시그널·파이프 문제를 고칠 때 사용한다. 웹·네이티브 GUI, 터미널 에뮬레이터·에디터·셸 프롬프트 테마에는 쓰지 않는다.
 - [verify-ai-tool-claims](.agents/skills/verify-ai-tool-claims/SKILL.md): AI 도구·서비스의 주장(무료 여부·기능·한도)을 공식 출처와 실측으로 검증하는 절차.
 - [verify-before-reporting](.agents/skills/verify-before-reporting/SKILL.md): 설치·변경·문서가 실제 사용에서 되는지 보고 전에 직접 증명하고, 위임·외부 에이전트 작업을 끝까지 감독하는 절차.
 - [vm-repo-sync](.agents/skills/vm-repo-sync/SKILL.md): Muse 전용. /git-sync 명령어의 VM 사본 최신화 단계로만 사용. 다른 에이전트는 건너뛴다.
