@@ -296,6 +296,57 @@
           "description": "Optional URL override (defaults to tray-config.json or env)"
         }
       }
+    },
+    "muse-cli": {
+      "description": "비포커스 헤드리스 muse-cli 허용 명령 래퍼 (status/chats/history/send/session-start 등)",
+      "cmd": [
+        "python",
+        "tools/silent-tray/remote-mcp/muse_cli_bridge.py"
+      ],
+      "cwd": "../../..",
+      "timeout_sec": 320,
+      "args": {
+        "cmd": {
+          "type": "string",
+          "flag": "--cmd",
+          "required": true,
+          "max_length": 40,
+          "description": "Allowed subcommand: status, chats, history, send, search, session-start, session-rename, tasks, goals, ideas, unread"
+        },
+        "thread": {
+          "type": "string",
+          "flag": "--thread",
+          "required": false,
+          "max_length": 200,
+          "description": "Optional side-chat thread id"
+        },
+        "text": {
+          "type": "string",
+          "flag": "--text",
+          "required": false,
+          "max_length": 8000,
+          "description": "Message text for send or query for search"
+        },
+        "title": {
+          "type": "string",
+          "flag": "--title",
+          "required": false,
+          "max_length": 200,
+          "description": "Title for session-start / session-rename"
+        },
+        "wait": {
+          "type": "integer",
+          "flag": "--wait",
+          "required": false,
+          "description": "Wait seconds for send completion"
+        },
+        "limit": {
+          "type": "integer",
+          "flag": "--limit",
+          "required": false,
+          "description": "Limit count for history / search"
+        }
+      }
     }
   }
 }
