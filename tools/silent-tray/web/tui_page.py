@@ -183,15 +183,15 @@ def _collapse(frame):
     return "".join(out)
 
 def render(view, frame_no, width, height, state, show_orb, chat_input="", minimized=False,
-           focused=True, show_rain=True):
+           focused=True, show_rain=True, theme=None):
     if state not in tui.VOICE_STATES:
         state = "PROCESSING"
     if view == "main":
         return tui.render_frame(_status_snapshot, color=True,
-                                max_width=width, max_height=height)
+                                max_width=width, max_height=height, theme=theme)
     if view == "voice":
         return tui.render_voice_frame(width=width, height=height,
-                                      frame_no=frame_no, state=state, color=True)
+                                      frame_no=frame_no, state=state, color=True, theme=theme)
     if view == "nexus":
         frame = tui.render_nexus_frame(width=width, height=height,
                                        frame_no=frame_no, names=alive_names(),
@@ -199,13 +199,15 @@ def render(view, frame_no, width, height, state, show_orb, chat_input="", minimi
                                        show_orb=show_orb, show_rain=show_rain, chat_log=chat_log,
                                        chat_input=chat_input, minimized=minimized,
                                        focused=focused,
-                                       version=_status_snapshot.get("version"))
+                                       version=_status_snapshot.get("version"),
+                                       theme=theme)
         return _collapse(frame)
     frame = tui.render_screensaver_frame(width=width, height=height,
                                         frame_no=frame_no, names=alive_names(),
                                         color=True, voice_state=state,
                                         show_orb=show_orb, show_rain=show_rain,
-                                        version=_status_snapshot.get("version"))
+                                        version=_status_snapshot.get("version"),
+                                        theme=theme)
     # 같은 색이 이어지면 리셋+재설정을 지워 프레임 크기를 줄인다
     return _collapse(frame)
 
@@ -259,6 +261,10 @@ def page_html(port, config_path=None):
         "padH": tui.VIEWPORT_PAD_H,
         # 화면 전환키는 TUI와 같은 tray-config.json(tui.keybindings) 단일 정본을 쓴다
         "keybindings": core.load_tui_keybindings(config_path=config_path, base_dir=TRAY),
+        # 테마도 TUI와 같은 tray-config.json(tui.theme) 정본을 쓴다
+        "themeName": core.get_tui_theme(config_path=config_path, base_dir=TRAY),
+        "themeNames": list(core.THEME_NAMES),
+        "themeLabels": {name: str(pal.get("label") or name) for name, pal in core.THEMES.items()},
     }
     return (PAGE
             .replace("__RAIN_GLYPHS_JSON__", json.dumps(tui.RAIN_GLYPHS))

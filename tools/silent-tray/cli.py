@@ -50,6 +50,14 @@ def _format_voice_status(info):
     return "\n".join(lines)
 
 
+def _format_theme(info):
+    lines = ["tui theme: %s (available: %s)" % (info["theme"], ", ".join(info["themes"]))]
+    label = (info.get("palette") or {}).get("label")
+    if label:
+        lines.append("label: %s" % label)
+    return "\n".join(lines)
+
+
 def build_parser():
     parser = argparse.ArgumentParser(
         description="CLI frontend for tools/silent-tray/core.py")
@@ -80,6 +88,13 @@ def build_parser():
     p_vsw = sub.add_parser("voice-switch", help="Switch voice backend (builtin|glassist)")
     p_vsw.add_argument("backend", help="target voice backend (builtin or glassist)")
     p_vsw.add_argument("--json", action="store_true", default=argparse.SUPPRESS,
+                       help="Emit JSON output")
+    p_th = sub.add_parser("theme", help="Show active TUI/web theme and available themes")
+    p_th.add_argument("--json", action="store_true", default=argparse.SUPPRESS,
+                      help="Emit JSON output")
+    p_ths = sub.add_parser("theme-set", help="Switch TUI/web theme (crt-green|ega|codec)")
+    p_ths.add_argument("theme", help="target theme name (crt-green, ega, or codec)")
+    p_ths.add_argument("--json", action="store_true", default=argparse.SUPPRESS,
                        help="Emit JSON output")
     p_start = sub.add_parser("start", help="Start a watched service by name")
     p_start.add_argument("name")
@@ -179,6 +194,34 @@ def main(argv=None):
             print(f"voice backend switched: {res['backend']}")
             print("stopped: %s" % (", ".join(res["stopped"]) or "-"))
             print("started: %s" % (res["started"] or "-"))
+        return 0
+
+    if args.command == "theme":
+        active = core.get_tui_theme(config_path=config_path, base_dir=base_dir)
+        info = {"theme": active, "themes": list(core.THEME_NAMES),
+                "palette": core.get_theme_palette(active)}
+        if args.json:
+            print(json.dumps(info, ensure_ascii=False, indent=2))
+        else:
+            print(_format_theme(info))
+        return 0
+
+    if args.command == "theme-set":
+        try:
+            active = core.set_tui_theme(args.theme, config_path=config_path, base_dir=base_dir)
+        except ValueError as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return 2
+        except Exception as exc:
+            print(f"error: theme save failed: {exc}", file=sys.stderr)
+            return 1
+        info = {"ok": True, "theme": active, "themes": list(core.THEME_NAMES),
+                "palette": core.get_theme_palette(active)}
+        if args.json:
+            print(json.dumps(info, ensure_ascii=False, indent=2))
+        else:
+            print(f"theme switched: {active}")
+            print("available: %s" % ", ".join(info["themes"]))
         return 0
 
     if args.command == "ssh":

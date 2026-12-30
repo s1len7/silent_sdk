@@ -7,7 +7,7 @@ README는 비개발자 표현으로 쓰고, 기술적인 내용은 이 문서에
 - 이 도구의 기본 UI는 TUI(터미널)이다. 새 화면·기능은 반드시 터미널에서 먼저 동작하게 만들고, 웹·GUI는 그 다음이다.
 - GUI(GUI Monitor, GUI 탭 등)는 플랜 B다. TUI로 되는 일을 GUI로 대체하지 않고, GUI에만 있는 기능을 만들지 않는다. GUI 쪽은 나중에 모아 별도로 분리할 수 있게 경계를 유지한다.
 - 웹 페이지의 TUI 화면(Nexus·TUI Monitor·VUI·Chatting)은 콘솔 TUI와 같은 배치·키·수치를 따르고, 둥근 모서리 같은 GUI 장식을 넣지 않는다. 프레임은 박스 드로잉으로 완전히 닫는다.
-- 테마 컬러 설정 기능을 나중에 넣을 예정이다. 색상은 `tui.py`의 `SS_COLORS`·`THEME` 한곳에서만 관리하고 화면 코드에 직접 박지 않는다. 신호등 색(상태 표시)은 테마와 분리해 유지한다.
+- 테마 컬러는 `core.THEMES`(`crt-green`·`ega`·`codec`)가 단일 정본이고, 설정은 `tray-config.json`의 `tui.theme`(기본 `crt-green`)다. `core.get_tui_theme`/`set_tui_theme`/`get_theme_palette`로 읽고 쓰며, 화면 코드에 색을 직접 박지 않는다. TUI `/theme <이름>`, CLI `theme`/`theme-set`, 웹 `/api/theme`·상단 테마 셀렉트, `/api/frame?theme=`가 모두 같은 정본을 쓴다. `ega` 팔레트는 IBM EGA 16색(`core.EGA_16`) 밖의 색을 쓰지 않고, `codec`의 무전 태그(`140.85 · PTT`)는 `headerTag` 메타데이터가 있는 테마에만 붙는다.
 - TUI 화면 렌더링은 `tui.py` 한 곳에서만 한다. 웹은 서버 프레임을 표시만 하고, 같은 화면을 자바스크립트로 다시 그리지 않는다.
 - 탭·화면 이름도 이 구분을 드러낸다. TUI 쪽은 `TUI Monitor`, GUI 쪽은 `GUI Monitor`처럼 접두사로 구분한다.
 
