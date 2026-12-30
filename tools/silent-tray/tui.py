@@ -2216,11 +2216,209 @@ def render_repo_size_frame(
     return "\n".join(lines)
 
 
+# --- 공통 앱 쉘 (3단: 탭바·본문·상태바 / 확장형 4단: 메뉴바·탭바·본문·상태바) ---
+# 좌표·탭 히트박스는 app_shell_layout() 한 곳에서만 계산하고 render_app_shell()과
+# app_shell_click_tab()이 그 결과를 그대로 쓴다. tray-config.json tui.shell.menuBar로
+# 4단(True, 기본)과 3단(False)을 전환하며, menuBar 슬롯은 좌표에 이미 포함돼 있다.
+APP_SHELL_TABS = (
+    {"view": "nexus", "label": "Nexus", "short": "Nx"},
+    {"view": "monitor", "label": "Monitor", "short": "Mon"},
+    {"view": "chat", "label": "Chat", "short": "Ch"},
+    {"view": "repo_size", "label": "Repo Size", "short": "Repo"},
+    {"view": "m11", "label": "M11", "short": "M11"},
+    {"view": "settings", "label": "Settings", "short": "Set"},
+)
+APP_SHELL_VIEW_ALIASES = {"main": "monitor", "repo": "repo_size"}
+APP_SHELL_MENU_ITEMS = ("File", "View", "Theme", "Voice", "Help")
+
+
+def _app_shell_tab_geometry(width):
+    """탭 바 한 줄의 히트박스(0-based 열)를 계산한다. 활성 탭과 무관하게 좌표가 고정된다.
+
+    각 탭은 활성 `[label]` / 비활성 ` label ` 어느 쪽이든 같은 폭(label+2)을 쓰고
+    탭 사이는 `│` 한 칸이다. 폭이 모자라면 짧은 라벨로 축약하고, 그래도 넘치면
+    왼쪽부터 들어가는 탭만 남긴다(오버플로 0건).
+    """
+    width = max(0, int(width))
+    chosen = None
+    for key in ("label", "short"):
+        slots = [(t["view"], t[key]) for t in APP_SHELL_TABS]
+        total = sum(_disp_width(lbl) + 2 for _, lbl in slots) + max(0, len(slots) - 1)
+        if total <= width:
+            chosen = slots
+            break
+    if chosen is None:
+        chosen = []
+        used = 0
+        for tab in APP_SHELL_TABS:
+            w = _disp_width(tab["short"]) + 2
+            need = w + (1 if chosen else 0)
+            if used + need > width:
+                break
+            chosen.append((tab["view"], tab["short"]))
+            used += need
+    tabs = []
+    col = 0
+    for i, (view, label) in enumerate(chosen):
+        if i:
+            col += 1  # separator │
+        x0 = col
+        x1 = x0 + _disp_width(label) + 2 - 1
+        tabs.append({"view": view, "label": label, "x0": x0, "x1": x1})
+        col = x1 + 1
+    return tabs
+
+
+def app_shell_layout(width, height, *, show_menu_bar=False, show_tab_bar=True, show_status_bar=True):
+    """공통 앱 쉘의 3단/4단 좌표 정본(0-based 행·열).
+
+    반환: width, height, menu_row(None|0), tab_row(None|0|1), content_top,
+    content_height, status_row(None|height-1), tabs([{view, label, x0, x1}]).
+    """
+    width = max(1, int(width))
+    height = max(1, int(height))
+    menu_row = 0 if show_menu_bar else None
+    row = 1 if menu_row is not None else 0
+    tab_row = row if show_tab_bar else None
+    if tab_row is not None:
+        row += 1
+    content_top = row
+    status_row = height - 1 if (show_status_bar and height - 1 >= content_top) else None
+    content_bottom = status_row if status_row is not None else height
+    content_height = max(0, content_bottom - content_top)
+    tabs = _app_shell_tab_geometry(width) if tab_row is not None else []
+    return {
+        "width": width,
+        "height": height,
+        "menu_row": menu_row,
+        "tab_row": tab_row,
+        "content_top": content_top,
+        "content_height": content_height,
+        "status_row": status_row,
+        "tabs": tabs,
+        "show_menu_bar": bool(show_menu_bar),
+        "show_tab_bar": bool(show_tab_bar),
+        "show_status_bar": bool(show_status_bar),
+    }
+
+
+def app_shell_click_tab(col, row, layout):
+    """탭 바 클릭(0-based 열·행)이 히트박스 안이면 해당 tab view, 아니면 None."""
+    if not isinstance(layout, dict):
+        return None
+    try:
+        col = int(col)
+        row = int(row)
+    except (TypeError, ValueError):
+        return None
+    tab_row = layout.get("tab_row")
+    if tab_row is None or row != tab_row:
+        return None
+    for tab in layout.get("tabs") or []:
+        if int(tab["x0"]) <= col <= int(tab["x1"]):
+            return tab["view"]
+    return None
+
+
+def _app_shell_theme_name(theme):
+    if isinstance(theme, str) and theme.strip():
+        return theme.strip().lower()
+    if isinstance(theme, dict):
+        return str(theme.get("label") or "custom").lower()
+    return core.DEFAULT_TUI_THEME
+
+
+def render_app_shell(
+    width,
+    height,
+    *,
+    active_view,
+    body_lines,
+    version="",
+    state="IDLE",
+    theme=None,
+    voice_backend="",
+    hint="",
+    show_menu_bar=False,
+    show_tab_bar=True,
+    show_status_bar=True,
+    color=None,
+):
+    """메뉴바(선택, 1줄)·탭 바(1줄)·본문·상태표시줄(1줄)을 합쳐 정확히 height줄을 만든다.
+
+    모든 줄은 width칸을 넘지 않는다. 활성 탭은 `[label]`로 강조하고 비활성 탭은
+    같은 폭의 ` label `로 자리를 유지해 탭 히트박스가 활성 탭에 따라 움직이지 않는다.
+    버전은 탭 오른쪽 빈 자리에 들어갈 때만 표시한다.
+    """
+    pal = _theme_palette(theme)
+    color_on = _use_color(color)
+    lay = app_shell_layout(width, height, show_menu_bar=show_menu_bar,
+                           show_tab_bar=show_tab_bar, show_status_bar=show_status_bar)
+    width, height = lay["width"], lay["height"]
+    active = str(active_view or "").strip().lower()
+    active = APP_SHELL_VIEW_ALIASES.get(active, active)
+    out = [None] * height
+
+    if lay["menu_row"] is not None:
+        menu_text = " " + "  ".join(APP_SHELL_MENU_ITEMS)
+        menu_line = _pad(_clip(menu_text, width), width)
+        if color_on:
+            menu_line = f"\x1b[{_bg_fg_code(pal['top_bg'], pal['text_bright'], True)}m{menu_line}\x1b[0m"
+        out[lay["menu_row"]] = menu_line
+
+    if lay["tab_row"] is not None:
+        tabs = lay["tabs"]
+        parts = []
+        for i, tab in enumerate(tabs):
+            if i:
+                parts.append(_c("│", _fg_code(pal["border"]), color_on))
+            label = tab["label"]
+            if tab["view"] == active:
+                parts.append(_c(f"[{label}]", _bg_fg_code(pal["sel_bg"], pal["sel_fg"], True), color_on))
+            else:
+                parts.append(_c(f" {label} ", _fg_code(pal["text_dim"]), color_on))
+        prefix = "".join(parts)
+        used = tabs[-1]["x1"] + 1 if tabs else 0
+        remaining = max(0, width - used)
+        ver_tag = _clip(_version_tag(version), width)
+        if ver_tag and remaining - _disp_width(ver_tag) >= 1:
+            tab_line = (prefix + (" " * (remaining - _disp_width(ver_tag)))
+                        + _c(ver_tag, _fg_code(pal["accent"], True), color_on))
+        else:
+            tab_line = prefix + (" " * remaining)
+        out[lay["tab_row"]] = tab_line
+
+    if lay["status_row"] is not None:
+        now_hm = datetime.datetime.now().strftime("%H:%M")
+        state_s = str(state or "IDLE")
+        voice_s = str(voice_backend or "-")
+        status_text = f"◀/▶ 전환 · 1-6 탭 · {state_s} · {_app_shell_theme_name(theme)} · {voice_s} · {now_hm}"
+        if hint:
+            status_text += f" · {hint}"
+        status_text = _pad(_clip(" " + status_text, width), width)
+        if color_on:
+            status_text = f"\x1b[{_bg_fg_code(pal['label_bg'], pal['label_fg'])}m{status_text}\x1b[0m"
+        out[lay["status_row"]] = status_text
+
+    if isinstance(body_lines, str):
+        body_lines = body_lines.split("\n")
+    body = list(body_lines or [])
+    for i in range(lay["content_height"]):
+        raw = body[i] if i < len(body) else ""
+        out[lay["content_top"] + i] = _truncate_ansi(str(raw), width)
+    return "\n".join("" if line is None else line for line in out)
+
+
 def run_tui(config_path, screensaver_img=None):
     config_path = os.path.abspath(config_path)
     base_dir = os.path.dirname(config_path)
     keybindings = core.load_tui_keybindings(config_path=config_path, base_dir=base_dir)
     active_theme = core.get_tui_theme(config_path=config_path, base_dir=base_dir)
+    shell_cfg = core.get_tui_shell_config(config_path=config_path, base_dir=base_dir)
+    try:
+        voice_backend = core.get_voice_backend(config_path) or ""
+    except Exception:
+        voice_backend = ""
     _enable_vt_on_windows()
     ss_img = screensaver_img
     if not ss_img:
@@ -2391,6 +2589,42 @@ def run_tui(config_path, screensaver_img=None):
         elif repo_size_view and repo_tree is None:
             start_repo_scan()
 
+    def _shell_flags():
+        return {
+            "show_menu_bar": bool(shell_cfg.get("menuBar", core.DEFAULT_TUI_SHELL["menuBar"])),
+            "show_tab_bar": bool(shell_cfg.get("tabBar", core.DEFAULT_TUI_SHELL["tabBar"])),
+            "show_status_bar": bool(shell_cfg.get("statusBar", core.DEFAULT_TUI_SHELL["statusBar"])),
+        }
+
+    def _shell_layout(width, height):
+        return app_shell_layout(width, height, **_shell_flags())
+
+    def _wrap_shell(active_view, body_frame, width, height, state):
+        return render_app_shell(
+            width, height,
+            active_view=active_view,
+            body_lines=body_frame.split("\n"),
+            version=version_tag,
+            state=state,
+            theme=active_theme,
+            voice_backend=voice_backend,
+            **_shell_flags(),
+        )
+
+    def _tab_click_view(x, y, layout):
+        # last_mouse_position()은 1-based, app_shell_click_tab은 0-based 좌표
+        return app_shell_click_tab(int(x) - 1, int(y) - 1, layout)
+
+    def _switch_tab_view(view_name):
+        """탭 바 클릭 결과를 TUI 뷰로 전환한다. 웹 전용 탭은 안내만 한다."""
+        nonlocal message
+        if view_name in ("nexus", "monitor", "repo_size"):
+            apply_view(view_name)
+            return True
+        label = next((t["label"] for t in APP_SHELL_TABS if t["view"] == view_name), view_name)
+        message = f"{label}: 웹 전용 탭"
+        return False
+
     old_attrs = None
     if os.name != "nt" and sys.stdin.isatty():
         fd = sys.stdin.fileno()
@@ -2476,40 +2710,24 @@ def run_tui(config_path, screensaver_img=None):
             else:
                 selected = 0
 
-            if repo_size_view:
-                ts = shutil.get_terminal_size((78, 24))
-                vw, vh = _viewport_size(ts)
-                rw, rh = vw, vh
-                with repo_lock:
-                    r_tree, r_scan, r_err, r_mod = repo_tree, repo_scanning, repo_error, repo_mod
-                frame = render_repo_size_frame(
-                    r_tree,
-                    rel_parts=repo_path_parts,
-                    selected=repo_selected,
-                    include_git=repo_include_git,
-                    sort_by=repo_sort,
-                    scanning=r_scan,
-                    error=r_err,
-                    repo_name=repo_root.name,
-                    fmt_fn=r_mod.fmt if r_mod else None,
-                    width=rw,
-                    height=rh,
-                )
-            elif nexus:
+            if nexus:
                 ts = shutil.get_terminal_size((78, 24))
                 sw, sh = _viewport_size(ts)
+                nexus_lay = _shell_layout(sw, sh)
+                nexus_body_h = nexus_lay["content_height"]
                 names = [s["name"] for s in all_services if s.get("alive")]
                 # VUI 화면과 같은 커스텀 아트를 Nexus VUI에도 넣는다(최소화 시 동일 화면)
                 custom_art = load_screensaver_art(ss_img, target_width=max(24, min(sw - 6, 56))) if ss_img else None
                 with sys_lock:
                     sys_info = dict(sys_cache["info"]) if sys_cache["info"] else None
-                frame = render_nexus_frame(width=sw, height=sh, frame_no=ss_frame,
-                                           names=names, voice_state=VOICE_STATES[voice_state_idx],
-                                           show_orb=ss_show_orb, show_rain=ss_show_rain, fps=fps_value,
-                                           chat_log=chat_log, chat_input=chat_input,
-                                           minimized=nexus_minimized, focused=nexus_focused,
-                                           sys_info=sys_info, sys_minimized=nexus_sys_minimized,
-                                           version=version_tag, art_lines=custom_art, theme=active_theme)
+                nexus_body = render_nexus_frame(width=sw, height=nexus_body_h, frame_no=ss_frame,
+                                                names=names, voice_state=VOICE_STATES[voice_state_idx],
+                                                show_orb=ss_show_orb, show_rain=ss_show_rain, fps=fps_value,
+                                                chat_log=chat_log, chat_input=chat_input,
+                                                minimized=nexus_minimized, focused=nexus_focused,
+                                                sys_info=sys_info, sys_minimized=nexus_sys_minimized,
+                                                version=version_tag, art_lines=custom_art, theme=active_theme)
+                frame = _wrap_shell("nexus", nexus_body, sw, sh, VOICE_STATES[voice_state_idx])
                 ss_frame += 1
                 _write_frame(frame, "nexus", (sw, sh))
                 next_frame_at += SS_FRAME_INTERVAL
@@ -2525,8 +2743,14 @@ def run_tui(config_path, screensaver_img=None):
                         apply_view(core.step_view("nexus", step))
                         continue
                     mx, my = last_mouse_position()
+                    if key == "click":
+                        tab_view = _tab_click_view(mx, my, nexus_lay)
+                        if tab_view:
+                            _switch_tab_view(tab_view)
+                            continue
                     r = nexus_handle_key(key, chat_input, nexus_minimized, nexus_focused,
-                                         sw, sh, mx, my, nexus_sys_minimized)
+                                         sw, nexus_body_h, mx, my - nexus_lay["content_top"],
+                                         nexus_sys_minimized)
                     chat_input = r["chat_input"]
                     nexus_minimized, nexus_focused = r["minimized"], r["focused"]
                     nexus_sys_minimized = r.get("sys_minimized", nexus_sys_minimized)
@@ -2613,26 +2837,48 @@ def run_tui(config_path, screensaver_img=None):
             logs = _read_tail_logs(base_dir, limit=5) if show_logs else None
             ts = shutil.get_terminal_size((80, 24))
             vw, vh = _viewport_size(ts)
+            main_lay = _shell_layout(vw, vh)
+            main_body_h = main_lay["content_height"]
             now_mono = time.monotonic()
             if now_mono - last_ime_check >= 0.5:
                 ime_lang = _detect_ime_lang(ime_lang)
                 last_ime_check = now_mono
-            frame = render_frame(
-                status,
-                selected=selected,
-                message=message,
-                update_info=update_info,
-                query=query,
-                show_logs=show_logs,
-                log_lines=logs,
-                filtering=filtering,
-                max_width=vw,
-                max_height=vh,
-                ime_lang=ime_lang,
-                fps=fps_value,
-                theme=active_theme,
-            )
-            _write_frame(frame, "main", (vw, vh))
+            if repo_size_view:
+                with repo_lock:
+                    r_tree, r_scan, r_err, r_mod = repo_tree, repo_scanning, repo_error, repo_mod
+                body = render_repo_size_frame(
+                    r_tree,
+                    rel_parts=repo_path_parts,
+                    selected=repo_selected,
+                    include_git=repo_include_git,
+                    sort_by=repo_sort,
+                    scanning=r_scan,
+                    error=r_err,
+                    repo_name=repo_root.name,
+                    fmt_fn=r_mod.fmt if r_mod else None,
+                    width=vw,
+                    height=main_body_h,
+                )
+                main_view = "repo_size"
+            else:
+                body = render_frame(
+                    status,
+                    selected=selected,
+                    message=message,
+                    update_info=update_info,
+                    query=query,
+                    show_logs=show_logs,
+                    log_lines=logs,
+                    filtering=filtering,
+                    max_width=vw,
+                    max_height=main_body_h,
+                    ime_lang=ime_lang,
+                    fps=fps_value,
+                    theme=active_theme,
+                )
+                main_view = "monitor"
+            frame = _wrap_shell(main_view, body, vw, vh, VOICE_STATES[voice_state_idx])
+            _write_frame(frame, main_view, (vw, vh))
 
             key = _read_key(timeout=0.1 if pending else 0.5)  # 마퀴·시계 갱신
             if not key:
@@ -2668,6 +2914,12 @@ def run_tui(config_path, screensaver_img=None):
             if step is not None:
                 apply_view(core.step_view("repo_size" if repo_size_view else "monitor", step))
                 continue
+            if key == "click":
+                mx, my = last_mouse_position()
+                tab_view = _tab_click_view(mx, my, main_lay)
+                if tab_view:
+                    _switch_tab_view(tab_view)
+                    continue
             if repo_size_view:
                 if kl in ("q", "d") or key == "esc":
                     repo_size_view = False

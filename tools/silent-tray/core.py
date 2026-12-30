@@ -1247,6 +1247,37 @@ def get_tui_rain(config_path=None, base_dir=None):
     return value if isinstance(value, bool) else DEFAULT_TUI_RAIN
 
 
+# --- 공통 앱 쉘 (tray-config.json tui.shell 단일 정본) ---
+# menuBar가 True면 4단(메뉴바+탭바+본문+상태바), False면 3단(탭바+본문+상태바).
+DEFAULT_TUI_SHELL = {"menuBar": True, "tabBar": True, "statusBar": True}
+
+
+def get_tui_shell_config(config_path=None, base_dir=None):
+    """tray-config.json의 tui.shell을 기본값과 병합해 반환한다.
+
+    없는 키와 불리언이 아닌 값은 기본값(menuBar=True, tabBar=True, statusBar=True)을 쓴다.
+    """
+    merged = dict(DEFAULT_TUI_SHELL)
+    path = _theme_config_path(config_path, base_dir)
+    try:
+        cfg = _load_raw_config(path)
+    except Exception:
+        return merged
+    if not isinstance(cfg, dict):
+        return merged
+    tui_cfg = cfg.get("tui")
+    if not isinstance(tui_cfg, dict):
+        return merged
+    shell_cfg = tui_cfg.get("shell")
+    if not isinstance(shell_cfg, dict):
+        return merged
+    for key in DEFAULT_TUI_SHELL:
+        value = shell_cfg.get(key)
+        if isinstance(value, bool):
+            merged[key] = value
+    return merged
+
+
 def get_tui_settings(config_path=None, base_dir=None):
     """Settings 탭이 읽는 tray-config.json tui 설정 묶음(단일 정본)."""
     path = _theme_config_path(config_path, base_dir)
@@ -1256,6 +1287,7 @@ def get_tui_settings(config_path=None, base_dir=None):
         "themeLabels": {name: str(pal.get("label") or name) for name, pal in THEMES.items()},
         "keybindings": load_tui_keybindings(config_path=path),
         "rain": get_tui_rain(config_path=path),
+        "shell": get_tui_shell_config(config_path=path),
     }
 
 
