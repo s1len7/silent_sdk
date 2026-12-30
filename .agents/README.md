@@ -82,7 +82,7 @@
 | [openclaw-ops](skills/openclaw-ops/SKILL.md) | 로컬 OpenClaw Gateway(desktop)를 점검·운영할 때 | 자체 작성 |
 | [org-reporting](skills/org-reporting/SKILL.md) | 다중 에이전트 보고를 팀원 → 부팀장 → 팀장 순으로 취합·교차검증할 때 | 자체 작성 |
 | [prompt-trim-and-delegate](skills/prompt-trim-and-delegate/SKILL.md) | 자연어 지시문 트리밍·사전 검토 및 1왕복 묶기 위임 프롬프트 작성 시 | 자체 작성 |
-| [oss-review](skills/oss-review/SKILL.md) | 오픈소스를 새로 고르거나, 이미 쓰는 것을 설치·업데이트·제거하기 전 | 자체 작성 |
+| [oss-review](skills/oss-review/SKILL.md) | 오픈소스를 새로 고르거나 추천·소개·비교·도입 제안할 때, 이미 쓰는 것을 설치·업데이트·제거하기 전 | 자체 작성 |
 | [ps-setup-module](skills/ps-setup-module/SKILL.md) | Windows setup 모듈(`setup-<기능>.ps1`)을 새로 만들거나 고칠 때 | 자체 작성 |
 | [reason-network-ops](skills/reason-network-ops/SKILL.md) | Reason Network MCP/OAuth 점검, `tier`(`push`/`pull`) 확인, 회전형 토큰 보호 절차 | 자체 작성 |
 | [remote-control](skills/remote-control/SKILL.md) | TailRemote 원격제어 점검·복구 및 화면·브라우저 자동화 도구 선택 시 | 자체 작성 |
