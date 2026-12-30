@@ -727,8 +727,9 @@ def nexus_handle_key(key, chat_input, minimized, focused, width, height, mx=0, m
                 res["chat_input"] = ""
                 res["command"] = "monitor"
             else:
-                res["append"] = ["silent> " + text, "muse> 받았습니다: " + text]
+                res["append"] = ["silent> " + text]
                 res["chat_input"] = ""
+                res["send"] = text
     elif key == "backspace":
         res["chat_input"] = chat_input[:-1]
     elif len(key) == 1 and key.isprintable():
@@ -1661,7 +1662,8 @@ def run_tui(config_path, screensaver_img=None):
                 with repo_lock:
                     repo_scanning = False
         threading.Thread(target=work, daemon=True).start()
-    chat_log = ["[sys] silent-tray chat 템플릿입니다. 실제 에이전트와는 아직 연결되지 않았습니다."]
+    chat_log = ["[sys] agent-bridge 채팅에 연결됩니다. (/monitor로 모니터 이동)"]
+    chat_results = []  # background agent-bridge replies waiting to append
     chat_input = ""
     nexus_minimized = False  # Nexus 채팅 패널 최소화 상태([_] ↔ [□])
     nexus_focused = True  # Nexus 진입 기본값: 채팅 입력란에 키보드 포커스
@@ -1717,6 +1719,17 @@ def run_tui(config_path, screensaver_img=None):
                 msg, new_status, new_update = f"failed: {err}", None, None
             with results_lock:
                 results.append((msg, new_status, new_update))
+        threading.Thread(target=work, daemon=True).start()
+
+    def send_chat(text):
+        def work():
+            try:
+                res = core.send_agent_chat(text, base_dir=base_dir)
+                entry = f"[{res['model']}] {res['reply']}"
+            except Exception as err:
+                entry = f"[err] {err}"
+            with results_lock:
+                chat_results.append(entry)
         threading.Thread(target=work, daemon=True).start()
 
     def service_action(action, svc_name):
@@ -1785,6 +1798,10 @@ def run_tui(config_path, screensaver_img=None):
                 pass
             with results_lock:
                 done, results[:] = results[:], []
+                chat_done, chat_results[:] = chat_results[:], []
+            if chat_done:
+                chat_log.extend(chat_done)
+                del chat_log[:-100]
             for msg, new_status, new_update in done:
                 if msg:
                     message = msg
@@ -1858,6 +1875,8 @@ def run_tui(config_path, screensaver_img=None):
                     nexus_minimized, nexus_focused = r["minimized"], r["focused"]
                     if r["append"]:
                         chat_log.extend(r["append"])
+                    if r.get("send"):
+                        send_chat(r["send"])
                     if r["command"] == "exit":
                         nexus = False
                     elif r["command"] == "monitor":

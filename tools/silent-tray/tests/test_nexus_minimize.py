@@ -168,12 +168,13 @@ class NexusMinimizeRenderTest(unittest.TestCase):
             self.assertEqual(r["command"], "monitor")
             self.assertEqual(r["chat_input"], "")
             self.assertEqual(r["append"], [])
-        # 알 수 없는 /명령은 기존처럼 채팅으로 에코된다
+            self.assertNotIn("send", r)
+        # 알 수 없는 /명령은 일반 메시지처럼 agent-bridge로 보낸다
         r = tui.nexus_handle_key("enter", "/unknown", False, True, w, h)
         self.assertIsNone(r["command"])
         self.assertEqual(r["chat_input"], "")
-        self.assertEqual(len(r["append"]), 2)
-        self.assertIn("/unknown", r["append"][0])
+        self.assertEqual(r["append"], ["silent> /unknown"])
+        self.assertEqual(r["send"], "/unknown")
 
     def test_focused_typing_vs_blurred_m_shortcut(self):
         w, h = 80, 24

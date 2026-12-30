@@ -10,6 +10,8 @@ import socket
 import subprocess
 import threading
 import time
+import urllib.error
+import urllib.request
 
 if os.name == "nt":
     import ctypes
@@ -724,6 +726,76 @@ def read_voice_state(base_dir=None, max_age=30.0):
     except OSError:
         return "IDLE"
     return state if state in VOICE_STATES else "IDLE"
+
+
+DEFAULT_AGENT_CHAT_MODEL = "agent-bridge.local/junie-lite"
+
+
+def load_agent_bridge_target(base_dir=None):
+    """Return (chat_url, token, default_model) for the local agent-bridge.
+
+    Token priority matches agent-bridge/middleware.py and remote-mcp/hermes_session.py:
+    AGENT_BRIDGE_TOKEN env, agent-bridge/secrets.local.json token, then config.json token.
+    """
+    bridge_dir = os.path.join(os.path.abspath(base_dir or HERE), "agent-bridge")
+    config_path = os.path.join(bridge_dir, "config.json")
+    with open(config_path, encoding="utf-8-sig") as fh:
+        raw = json.load(fh)
+    if not isinstance(raw, dict):
+        raise ValueError("agent-bridge config.json must be a JSON object")
+    try:
+        port = int(raw.get("port") or 0)
+    except (TypeError, ValueError):
+        port = 0
+    if not port:
+        raise RuntimeError("agent-bridge port is not set in config.json")
+    token = os.environ.get("AGENT_BRIDGE_TOKEN", "").strip()
+    if not token:
+        secrets_path = os.path.join(bridge_dir, "secrets.local.json")
+        if os.path.isfile(secrets_path):
+            with open(secrets_path, encoding="utf-8-sig") as fh:
+                secrets = json.load(fh)
+            if isinstance(secrets, dict):
+                token = str(secrets.get("token") or "").strip()
+    if not token:
+        token = str(raw.get("token") or "").strip()
+    if not token:
+        raise RuntimeError("agent-bridge token is not available")
+    default_model = str(raw.get("default_model") or "").strip() or DEFAULT_AGENT_CHAT_MODEL
+    return f"http://127.0.0.1:{port}/v1/chat/completions", token, default_model
+
+
+def send_agent_chat(message, model=None, base_dir=None, timeout=180):
+    """Send one chat message to agent-bridge and return {'reply', 'model'}.
+
+    HTTP and network errors propagate unchanged so callers can show the cause.
+    """
+    text = str(message or "").strip()
+    if not text:
+        raise ValueError("empty message")
+    url, token, default_model = load_agent_bridge_target(base_dir=base_dir)
+    used_model = str(model or default_model)
+    body = json.dumps(
+        {
+            "model": used_model,
+            "messages": [{"role": "user", "content": text}],
+            "stream": False,
+        },
+        ensure_ascii=False,
+    ).encode("utf-8")
+    request = urllib.request.Request(
+        url,
+        data=body,
+        headers={
+            "Content-Type": "application/json",
+            "Authorization": "Bearer " + token,
+        },
+        method="POST",
+    )
+    with urllib.request.urlopen(request, timeout=timeout) as resp:
+        data = json.loads(resp.read().decode("utf-8"))
+    reply = data["choices"][0]["message"]["content"]
+    return {"reply": reply, "model": used_model}
 
 
 VOICE_BACKENDS = ("builtin", "glassist")

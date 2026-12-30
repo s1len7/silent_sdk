@@ -467,23 +467,12 @@ def make_handler(config_path, token, auth_path, port=8777):
                 if not text:
                     return self.send_json(400, {"error": "empty message"})
                 try:
-                    import urllib.request
-                    cfg_path = Path(HERE) / "agent-bridge" / "config.json"
-                    cfg = json.loads(cfg_path.read_text(encoding="utf-8-sig"))
-                    req = urllib.request.Request(
-                        "http://127.0.0.1:%s/v1/chat/completions" % cfg["port"],
-                        data=json.dumps({
-                            "model": str(body.get("model") or "agent-bridge.local/junie-lite"),
-                            "messages": [{"role": "user", "content": text}],
-                        }).encode("utf-8"),
-                        headers={"Content-Type": "application/json",
-                                 "Authorization": "Bearer " + cfg["token"]})
-                    with urllib.request.urlopen(req, timeout=180) as resp:
-                        data = json.loads(resp.read())
-                    reply = data["choices"][0]["message"]["content"]
+                    result = core.send_agent_chat(text, model=body.get("model"), base_dir=HERE)
+                    model = result["model"]
+                    reply = result["reply"]
                     tui_page.add_chat("silent> " + text)
-                    tui_page.add_chat(str(body.get("model") or "agent-bridge.local/junie-lite") + "> " + reply)
-                    return self.send_json(200, {"reply": reply, "model": str(body.get("model") or "agent-bridge.local/junie-lite")})
+                    tui_page.add_chat(model + "> " + reply)
+                    return self.send_json(200, {"reply": reply, "model": model})
                 except Exception as exc:
                     return self.send_json(502, {"error": str(exc)[:300]})
             if parsed.path == "/api/login":
