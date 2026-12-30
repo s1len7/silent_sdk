@@ -244,6 +244,7 @@ async function fetcher(gen) {
       const data = await r.json();
       if (gen !== generation) break;
       if (data.btn) nexusBtn = data.btn;
+      if (data.voice_state) applyServerVoiceState(data.voice_state);
       queue.push(data.ansi);
       fetchFrame += 1;  // 콘솔과 같은 프레임당 1
     } catch (e) {
@@ -346,13 +347,13 @@ document.getElementById('mic').onclick = (e) => {
   if (!SR) { msg.textContent = '이 브라우저는 음성 인식을 지원하지 않습니다'; return; }
   const rec = new SR();
   rec.lang = 'ko-KR';
-  rec.onstart = () => { setState('LISTENING'); e.target.classList.add('on'); };
+  rec.onstart = () => { localVoiceBusy = true; setState('LISTENING'); e.target.classList.add('on'); };
   rec.onresult = (ev) => {
     chatInput.value = ev.results[0][0].transcript;
     sendChat();
   };
-  rec.onerror = () => { setState('IDLE'); e.target.classList.remove('on'); };
-  rec.onend = () => { e.target.classList.remove('on'); if (state === 'LISTENING') setState('IDLE'); };
+  rec.onerror = () => { localVoiceBusy = false; setState('IDLE'); e.target.classList.remove('on'); };
+  rec.onend = () => { localVoiceBusy = false; e.target.classList.remove('on'); if (state === 'LISTENING') setState('IDLE'); };
   rec.start();
 };
 document.getElementById('tts').onclick = (e) => {
@@ -475,11 +476,22 @@ pollHa();
 // 키보드: 콘솔과 같은 키 (Space 상태전환, 1/2/3 모드, a 오브, Esc 메인, f 전체화면)
 const STATES = SS.states;
 const VIEWS = SS.views;
+const SERVER_VOICE_STATES = ['IDLE', 'LISTENING', 'PROCESSING'];
+let localVoiceBusy = false;  // 웹 자체 마이크 사용 중에는 서버 voice_state로 덮어쓰지 않는다
+let manualStateUntil = 0;    // 키보드·휠로 고른 상태는 잠시 유지한다
 function setView(v) { document.querySelector('[data-view="' + v + '"]').click(); }
 function setState(v) { state = v; reset(); }
+function setStateManual(v) { manualStateUntil = performance.now() + 5000; setState(v); }
+// 서버 공통 voice_state(30초 지나면 IDLE)를 화면 상태에 반영한다. reset 없이 다음 프레임부터 적용.
+function applyServerVoiceState(v) {
+  if (!SERVER_VOICE_STATES.includes(v)) return;
+  if (localVoiceBusy || state === 'SPEAKING') return;
+  if (performance.now() < manualStateUntil) return;
+  state = v;
+}
 addEventListener('keydown', e => {
   if (e.key === 'Tab' && view === 'nexus') { e.preventDefault(); toggleNexusMin(); return; }
-  if (e.key === ' ') { e.preventDefault(); setState(STATES[(STATES.indexOf(state) + 1) % STATES.length]); }
+  if (e.key === ' ') { e.preventDefault(); setStateManual(STATES[(STATES.indexOf(state) + 1) % STATES.length]); }
   else if (e.key >= '1' && e.key <= '6') setView(VIEWS[Number(e.key) - 1]);
   else if (e.key === 'a' || e.key === 'A') document.getElementById('orb').click();
   else if ((e.key === 'm' || e.key === 'M') && view === 'nexus' && !nexusFocus) setView('main');
@@ -505,7 +517,7 @@ for (const el of [scr]) {
   el.addEventListener('wheel', e => {
     e.preventDefault();
     const d = e.deltaY > 0 ? 1 : -1;
-    setState(STATES[(STATES.indexOf(state) + d + STATES.length) % STATES.length]);
+    setStateManual(STATES[(STATES.indexOf(state) + d + STATES.length) % STATES.length]);
   }, {passive: false});
 }
 document.querySelectorAll('[data-view]').forEach(x => x.classList.toggle('on', x.dataset.view === view));
@@ -571,6 +583,7 @@ async function refreshVoice() {
     const r = await fetch('/api/voice');
     if (!r.ok) throw new Error(r.status);
     monVoiceData = await r.json();
+    applyServerVoiceState(monVoiceData.voice_state);
     monVoiceError = false;
   } catch (e) {
     monVoiceData = null; monVoiceError = true;

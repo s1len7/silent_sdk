@@ -691,6 +691,41 @@ def stop_service(config_path, svc):
     return pids
 
 
+VOICE_STATES = ("IDLE", "LISTENING", "PROCESSING")
+
+
+def voice_state_path(base_dir=None):
+    """Return the shared voice-state file path (repo tmp/voice-state.txt)."""
+    base = base_dir or HERE
+    return os.path.normpath(os.path.join(base, "..", "..", "tmp", "voice-state.txt"))
+
+
+def write_voice_state(state, base_dir=None):
+    """Persist the current voice state (IDLE/LISTENING/PROCESSING) to the shared file."""
+    state = str(state or "").strip().upper()
+    if state not in VOICE_STATES:
+        raise ValueError(f"unsupported voice state: {state!r} (expected one of {VOICE_STATES})")
+    path = voice_state_path(base_dir)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", encoding="utf-8") as fh:
+        fh.write(state)
+        fh.flush()
+    return path
+
+
+def read_voice_state(base_dir=None, max_age=30.0):
+    """Return the shared voice state, or IDLE when missing, stale or unknown."""
+    path = voice_state_path(base_dir)
+    try:
+        if max_age is not None and time.time() - os.path.getmtime(path) > max_age:
+            return "IDLE"
+        with open(path, encoding="utf-8") as fh:
+            state = fh.read().strip().upper()
+    except OSError:
+        return "IDLE"
+    return state if state in VOICE_STATES else "IDLE"
+
+
 VOICE_BACKENDS = ("builtin", "glassist")
 DEFAULT_VOICE_BACKENDS = {
     "builtin": {"service": "wakeword@control-chat-ui"},
