@@ -7,6 +7,7 @@ import argparse
 import datetime
 import math
 import os
+from pathlib import Path
 import random
 import re
 import shutil
@@ -777,6 +778,7 @@ def render_frame(
         ("u", "Update"),
         ("/", "Filter"),
         ("l", "Log"),
+        ("d", "Disk"),
         ("q", "Quit"),
     ]
 
@@ -1004,6 +1006,111 @@ def _enable_vt_on_windows():
         sys.stdout.flush()
 
 
+
+def _load_repo_size_module():
+    """Load sibling repo-size.py dynamically without duplicating scan/fmt logic."""
+    import importlib.util
+    path = Path(__file__).resolve().parent / "repo-size.py"
+    spec = importlib.util.spec_from_file_location("silent_tray_repo_size", path)
+    if spec is None or spec.loader is None:
+        raise RuntimeError(f"cannot load {path}")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def _repo_node_at(tree, rel_parts):
+    """Return (total_bytes, children_dict) at rel_parts inside scan() tree."""
+    total, children = tree
+    for part in rel_parts:
+        entry = children.get(part)
+        if not entry:
+            return 0, {}
+        total, children = entry
+    return total, children
+
+
+def render_repo_size_frame(
+    tree,
+    rel_parts=(),
+    selected=0,
+    include_git=False,
+    sort_by="size",
+    scanning=False,
+    error="",
+    repo_name="repo",
+    fmt_fn=None,
+    width=78,
+    height=24,
+):
+    """Render an ncdu-style drilldown frame for repository size."""
+    if fmt_fn is None:
+        fmt_fn = lambda n: f"{n}B"
+    width, height = _clamp_size(width, height)
+    inner_w = max(40, width - 2)
+    root_total, root_children = tree if tree else (0, {})
+    git_size = root_children.get(".git", (0, {}))[0]
+    display_total = root_total if include_git else max(0, root_total - git_size)
+
+    cur_total, cur_children = _repo_node_at((root_total, root_children), rel_parts)
+    if not rel_parts and not include_git:
+        cur_total = display_total
+    items = []
+    for name, (sz, sub) in cur_children.items():
+        if not rel_parts and not include_git and name == ".git":
+            continue
+        items.append((name, sz, bool(sub)))
+
+    if sort_by == "name":
+        items.sort(key=lambda it: it[0].lower())
+    else:
+        items.sort(key=lambda it: (-it[1], it[0].lower()))
+
+    if items:
+        selected = max(0, min(selected, len(items) - 1))
+    else:
+        selected = 0
+
+    lines = []
+    git_note = f".git {fmt_fn(git_size)} 포함" if include_git else f".git {fmt_fn(git_size)} 별도"
+    title = f" silent-tray · Repo Size   {repo_name} ({fmt_fn(display_total)} · {git_note})"
+    lines.append(_clip(title, inner_w))
+    lines.append("─" * inner_w)
+
+    path_str = "/".join(rel_parts) if rel_parts else "/"
+    status_str = "Scanning..." if scanning else (f"ERR: {error}" if error else f"sort:{sort_by}")
+    lines.append(_clip(f" Path: {path_str}   [{status_str}]", inner_w))
+
+    body_h = max(3, height - 5)
+    start = 0
+    if selected >= body_h:
+        start = selected - body_h + 1
+    visible = items[start:start + body_h]
+
+    bar_w = max(8, min(16, inner_w - 44))
+    name_w = max(12, inner_w - bar_w - 22)
+    denom = cur_total if cur_total > 0 else 1
+
+    if not visible:
+        empty_msg = "  (스캔 중...)" if scanning else "  (표시할 항목 없음)"
+        lines.append(_clip(empty_msg, inner_w))
+    else:
+        for idx, (name, sz, is_dir) in enumerate(visible, start=start):
+            ratio = (sz / denom * 100.0) if denom else 0.0
+            filled = int(round(bar_w * min(1.0, sz / denom)))
+            bar = "█" * filled + "░" * (bar_w - filled)
+            marker = "▸" if idx == selected else " "
+            label = f"{name}/" if is_dir and name != "(files)" else name
+            row = f"{marker} {label:<{name_w}} {bar} {fmt_fn(sz):>7} {ratio:5.1f}%"
+            lines.append(_clip(row, inner_w))
+
+    while len(lines) < height - 2:
+        lines.append("")
+    lines.append("─" * inner_w)
+    lines.append(_clip(" [↑↓/jk] 이동  [Enter/→] 열기  [←/Bksp] 상위  [g] .git  [t] 정렬  [r] 스캔  [d/q] 복귀", inner_w))
+    return "\n".join(lines)
+
+
 def run_tui(config_path, screensaver_img=None):
     config_path = os.path.abspath(config_path)
     base_dir = os.path.dirname(config_path)
@@ -1023,6 +1130,40 @@ def run_tui(config_path, screensaver_img=None):
     show_logs = False
     screensaver = False
     nexus = True  # 첫 화면은 Nexus
+    repo_size_view = False
+    repo_root = Path(__file__).resolve().parents[2]
+    repo_mod = None
+    repo_tree = None
+    repo_path_parts = []
+    repo_selected = 0
+    repo_include_git = False
+    repo_sort = "size"
+    repo_scanning = False
+    repo_error = ""
+    repo_lock = threading.Lock()
+
+    def start_repo_scan():
+        nonlocal repo_scanning, repo_error, repo_mod
+        with repo_lock:
+            if repo_scanning:
+                return
+            repo_scanning = True
+            repo_error = ""
+        def work():
+            nonlocal repo_tree, repo_scanning, repo_error, repo_mod
+            try:
+                if repo_mod is None:
+                    repo_mod = _load_repo_size_module()
+                tree = repo_mod.scan(str(repo_root))
+                with repo_lock:
+                    repo_tree = tree
+            except Exception as err:
+                with repo_lock:
+                    repo_error = str(err)
+            finally:
+                with repo_lock:
+                    repo_scanning = False
+        threading.Thread(target=work, daemon=True).start()
     chat_log = ["[sys] silent-tray chat 템플릿입니다. 실제 에이전트와는 아직 연결되지 않았습니다."]
     chat_input = ""
     ss_show_orb = True
@@ -1104,7 +1245,25 @@ def run_tui(config_path, screensaver_img=None):
             else:
                 selected = 0
 
-            if nexus:
+            if repo_size_view:
+                ts = shutil.get_terminal_size((78, 24))
+                rw, rh = _clamp_size(ts.columns - 1, ts.lines - 2)
+                with repo_lock:
+                    r_tree, r_scan, r_err, r_mod = repo_tree, repo_scanning, repo_error, repo_mod
+                frame = render_repo_size_frame(
+                    r_tree,
+                    rel_parts=repo_path_parts,
+                    selected=repo_selected,
+                    include_git=repo_include_git,
+                    sort_by=repo_sort,
+                    scanning=r_scan,
+                    error=r_err,
+                    repo_name=repo_root.name,
+                    fmt_fn=r_mod.fmt if r_mod else None,
+                    width=rw,
+                    height=rh,
+                )
+            elif nexus:
                 ts = shutil.get_terminal_size((78, 24))
                 sw, sh = _clamp_size(ts.columns - 1, ts.lines - 2)
                 names = [s["name"] for s in all_services if s.get("alive")]
@@ -1231,6 +1390,55 @@ def run_tui(config_path, screensaver_img=None):
                 continue
             if kl == "w":
                 webbrowser.open("http://127.0.0.1:8777/tui?view=nexus")
+                continue
+            if repo_size_view:
+                if kl in ("q", "d") or key == "esc":
+                    repo_size_view = False
+                    continue
+                if kl == "r":
+                    start_repo_scan()
+                    continue
+                if kl == "g":
+                    repo_include_git = not repo_include_git
+                    repo_selected = 0
+                    continue
+                if kl == "t":
+                    repo_sort = "name" if repo_sort == "size" else "size"
+                    repo_selected = 0
+                    continue
+                with repo_lock:
+                    r_tree = repo_tree
+                if r_tree:
+                    _, cur_children = _repo_node_at(r_tree, repo_path_parts)
+                    entries = [
+                        (name, sz, bool(sub))
+                        for name, (sz, sub) in cur_children.items()
+                        if not (not repo_path_parts and not repo_include_git and name == ".git")
+                    ]
+                    if repo_sort == "name":
+                        entries.sort(key=lambda it: it[0].lower())
+                    else:
+                        entries.sort(key=lambda it: (-it[1], it[0].lower()))
+                    if kl == "j" or key == "down":
+                        if entries:
+                            repo_selected = (repo_selected + 1) % len(entries)
+                    elif kl == "k" or key == "up":
+                        if entries:
+                            repo_selected = (repo_selected - 1) % len(entries)
+                    elif key in ("enter", "right") and entries:
+                        repo_selected = max(0, min(repo_selected, len(entries) - 1))
+                        name, _, is_dir = entries[repo_selected]
+                        if is_dir and name != "(files)":
+                            repo_path_parts.append(name)
+                            repo_selected = 0
+                    elif key in ("left", "backspace") and repo_path_parts:
+                        repo_path_parts.pop()
+                        repo_selected = 0
+                continue
+            if kl == "d":
+                repo_size_view = True
+                if repo_tree is None:
+                    start_repo_scan()
                 continue
             if kl == "n":
                 nexus = True
