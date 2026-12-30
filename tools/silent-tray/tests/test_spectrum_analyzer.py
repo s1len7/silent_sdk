@@ -1,8 +1,8 @@
 """Nexus 스펙트럼 애널라이저·음성 반응 오브 단위 테스트.
 
 - core.write_voice_level / read_voice_level: 클램프·원자적 JSON·만료·파손 안전성
-- core.resolve_voice_energy: live 우선, IDLE 잔잔한 바닥, LISTENING/PROCESSING/SPEAKING 활성 파형
-- tui.render_spectrum_bars: 폭·높이(1~3줄)·빈 값·레인보우 ANSI·테마 팔레트·오버플로 0건
+- core.resolve_voice_energy: live 우선, IDLE 무음(0.0), LISTENING/PROCESSING/SPEAKING 활성 파형
+- tui.render_spectrum_bars: 폭·높이(1~3줄)·빈 값·무음 빈 출력·좌우 가운데 정렬·레인보우 ANSI·테마 팔레트·오버플로 0건
 - tui.render_nexus_frame: voice_level=0.0 vs 1.0 오브 밝기·크기·스펙트럼 차이, SYS/채팅 비겹침
 - 터미널·웹 1:1 연결(run_tui·web/tui_page.py)과 README 반영
 """
@@ -152,14 +152,27 @@ class ResolveVoiceEnergyTest(unittest.TestCase):
         self.assertEqual(len(bands), 12)
         self.assertTrue(all(0.0 <= b <= 1.0 for b in bands))
 
-    def test_idle_simulated_is_calm_floor(self):
+    def test_live_zero_level_stays_zero(self):
+        core.write_voice_level(0.0, bands=[0.0, 0.0], base_dir=str(self.tray_dir))
+        level, bands, source = core.resolve_voice_energy(
+            "SPEAKING", 5, num_bars=8, base_dir=str(self.tray_dir))
+        self.assertEqual(source, "live")
+        self.assertEqual(level, 0.0)
+        self.assertEqual(bands, [0.0] * 8)
+        core.write_voice_level(0.0, base_dir=str(self.tray_dir))
+        level, bands, source = core.resolve_voice_energy(
+            "LISTENING", 5, num_bars=6, base_dir=str(self.tray_dir))
+        self.assertEqual(source, "live")
+        self.assertEqual(level, 0.0)
+        self.assertEqual(bands, [0.0] * 6)
+
+    def test_idle_simulated_is_silent_zero(self):
         for frame in range(0, 25):
             level, bands, source = core.resolve_voice_energy(
                 "IDLE", frame, num_bars=16, base_dir=str(self.tray_dir))
             self.assertEqual(source, "simulated")
-            self.assertLessEqual(level, 0.05)
-            self.assertEqual(len(bands), 16)
-            self.assertTrue(all(0.0 <= b <= 0.05 for b in bands))
+            self.assertEqual(level, 0.0)
+            self.assertEqual(bands, [0.0] * 16)
             self.assertEqual(core.resolve_voice_energy(
                 "IDLE", frame, num_bars=16, base_dir=str(self.tray_dir)),
                 (level, bands, source))
@@ -186,8 +199,8 @@ class ResolveVoiceEnergyTest(unittest.TestCase):
         level, bands, source = core.resolve_voice_energy(
             "IDLE", 1, num_bars=8, base_dir=str(self.tray_dir))
         self.assertEqual(source, "simulated")
-        self.assertLessEqual(level, 0.05)
-        self.assertEqual(len(bands), 8)
+        self.assertEqual(level, 0.0)
+        self.assertEqual(bands, [0.0] * 8)
 
 
 class RenderSpectrumBarsTest(unittest.TestCase):
@@ -212,9 +225,24 @@ class RenderSpectrumBarsTest(unittest.TestCase):
                     # 값이 있으면 각 줄에 막대 글리프가 들어간다
                     self.assertTrue(all(ch in tui.SPECTRUM_GLYPHS for ch in plain(row)))
 
-    def test_zero_bands_render_blank_glyphs(self):
-        out = tui.render_spectrum_bars([0.0] * 8, 30, 2)
-        self.assertEqual(plain(out).strip(), "")
+    def test_zero_bands_render_nothing(self):
+        self.assertEqual(tui.render_spectrum_bars([0.0] * 8, 30, 2), "")
+        self.assertEqual(tui.render_spectrum_bars([-0.2, 0.0], 30, 2), "")
+        self.assertEqual(tui.render_spectrum_bars([0.0] * 16, 60, 1), "")
+
+    def test_bars_are_centered_horizontally(self):
+        out = tui.render_spectrum_bars([0.9] * 3, 40, 1)
+        row = plain(out)
+        self.assertEqual(tui._disp_width(row.strip()), 5)  # 막대 3 + 간격 2
+        left = len(row) - len(row.lstrip(" "))
+        self.assertEqual(left, (40 - 5) // 2)
+        self.assertTrue(row.strip().startswith("▇"))
+        # 폭을 꽉 채울 때도 오버플로 없이 시작 열이 왼쪽 정렬 기준과 같다
+        wide = tui.render_spectrum_bars([0.9] * 16, 60, 1)
+        wrow = plain(wide)
+        w_content = 16 * 2 - 1
+        self.assertEqual(len(wrow) - len(wrow.lstrip(" ")), (60 - w_content) // 2)
+        self.assertLessEqual(tui._disp_width(wrow), 60)
 
     def test_rainbow_gradient_uses_multiple_ansi_colors(self):
         out = tui.render_spectrum_bars([0.9] * 16, 60, 2, rainbow=True)
@@ -266,6 +294,30 @@ class RenderNexusVoiceReactiveTest(unittest.TestCase):
         high_rows = "\n".join(plain(high).split("\n")[r] for r in spec_lay["rows"])
         self.assertIn("█", high_rows)
         self.assertFalse(any(ch in "▁▂▃▄▅▆▇█" for ch in low_rows))
+
+    def test_idle_without_live_measurement_shows_no_spectrum(self):
+        kw = dict(width=78, height=24, frame_no=3, color=False, chat_log=["hi"],
+                  show_rain=False, sys_info=SAMPLE_SYS, voice_state="IDLE")
+        with mock.patch.object(core, "read_voice_level", return_value=None):
+            idle = tui.render_nexus_frame(**kw)
+        spec_lay = tui.nexus_spectrum_layout(78, 24, sys_info=SAMPLE_SYS)
+        self.assertIsNotNone(spec_lay)
+        idle_rows = "\n".join(plain(idle).split("\n")[r] for r in spec_lay["rows"])
+        self.assertFalse(any(ch in "▁▂▃▄▅▆▇█" for ch in idle_rows))
+
+    def test_spectrum_row_is_centered_in_its_area(self):
+        kw = dict(width=78, height=24, frame_no=3, color=False, chat_log=["hi"],
+                  show_rain=False, sys_info=SAMPLE_SYS, voice_state="IDLE")
+        frame = tui.render_nexus_frame(voice_level=1.0, voice_bands=[0.9] * 16, **kw)
+        spec_lay = tui.nexus_spectrum_layout(78, 24, sys_info=SAMPLE_SYS)
+        lines = plain(frame).split("\n")
+        for r in spec_lay["rows"]:
+            row = lines[r][spec_lay["col"]:spec_lay["col"] + spec_lay["width"]]
+            left = len(row) - len(row.lstrip(" "))
+            right = len(row) - len(row.rstrip(" "))
+            self.assertGreater(tui._disp_width(row.strip()), 0)
+            self.assertLessEqual(abs(left - right), 1)
+            self.assertEqual(tui._disp_width(row), spec_lay["width"])
 
     def test_spectrum_never_overlaps_chat_or_sys(self):
         sizes = [(36, 12), (60, 18), (72, 24), (78, 24), (100, 30), (200, 60)]

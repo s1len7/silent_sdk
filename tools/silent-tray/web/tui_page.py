@@ -1,4 +1,4 @@
-# silent-tray 웹 서브모듈: TUI 웹 페이지(Nexus·Monitor·Repo Size·M11·Settings).
+# silent-tray 웹 서브모듈: TUI 웹 페이지(Nexus·Monitor·Storage·M11·Settings).
 # 모니터 서버(monitor-server.py)가 /tui 경로로 이 페이지를 서빙하고,
 # /api/frame·/api/names도 같은 서버·같은 인증으로 제공한다.
 # 상수는 tui.py에서 주입받아 콘솔과 어긋나지 않는다.

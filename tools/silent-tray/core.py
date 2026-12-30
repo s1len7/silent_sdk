@@ -874,13 +874,8 @@ def _simulated_voice_energy(state, frame, num_bars):
     t = float(frame or 0.0)
     name = str(state or "").strip().upper()
     if name == "IDLE":
-        # 잔잔한 바닥: 0.05 이하의 작은 물결
-        level = min(VOICE_IDLE_NOISE_CEILING, 0.02 + 0.02 * (0.5 + 0.5 * math.sin(t * 0.7)))
-        bands = []
-        for i in range(n):
-            ripple = 0.5 + 0.5 * math.sin(t * 0.5 + i * 0.9)
-            bands.append(min(VOICE_IDLE_NOISE_CEILING, 0.01 + 0.03 * ripple))
-        return level, bands
+        # 마이크가 꺼져 소리가 없을 때는 바닥 물결조차 그리지 않는다(완전 무음).
+        return 0.0, [0.0] * n
     # LISTENING / PROCESSING / SPEAKING: 활발하지만 부드럽게 이어지는 결정론적 파형
     if name == "LISTENING":
         speed, base, amp = 0.55, 0.42, 0.42
@@ -904,10 +899,10 @@ def _simulated_voice_energy(state, frame, num_bars):
 def resolve_voice_energy(state, frame, num_bars=16, base_dir=None):
     """Return (level, bands, source) for the Nexus orb and spectrum analyzer.
 
-    A fresh live measurement (tmp/voice-level.json) wins with source="live".
-    Otherwise a deterministic wave is derived from state/frame with
-    source="simulated": IDLE stays at a calm floor (<= 0.05), while
-    LISTENING/PROCESSING/SPEAKING produce an active smooth waveform.
+    A fresh live measurement (tmp/voice-level.json) wins with source="live"
+    (a live 0.0 stays 0.0). Otherwise a deterministic wave is derived from
+    state/frame with source="simulated": IDLE is silent (level 0.0, all bands
+    0.0), while LISTENING/PROCESSING/SPEAKING produce an active smooth waveform.
     """
     n = max(VOICE_LEVEL_MIN_BARS, int(num_bars))
     live = read_voice_level(base_dir=base_dir)

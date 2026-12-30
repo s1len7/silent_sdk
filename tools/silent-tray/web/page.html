@@ -93,7 +93,7 @@
 <div class="bar">
   <button data-view="nexus" class="on">Nexus</button>
   <button data-view="main">Monitor</button>
-  <button data-view="repo">Repo Size</button>
+  <button data-view="repo">Storage</button>
   <button data-view="m11">M11</button>
   <button data-view="settings">Settings</button>
   <span class="sep"></span>
@@ -595,7 +595,7 @@ chatInput.addEventListener('keydown', e => {
     if (view === 'nexus' && (cmd === '/rain' || cmd === '/레인')) {
       chatInput.value = ''; document.getElementById('rain').click(); return;
     }
-    if (view === 'nexus' && (cmd === '/repo' || cmd === '/disk' || cmd === '/디스크')) {
+    if (view === 'nexus' && (cmd === '/storage' || cmd === '/용량' || cmd === '/repo' || cmd === '/disk' || cmd === '/디스크')) {
       chatInput.value = ''; setView('repo'); return;
     }
     if (view === 'nexus' && (cmd === '/sys' || cmd === '/리소스')) {
@@ -788,7 +788,7 @@ function endNexusChatDrag() {
 }
 scr.addEventListener('pointerup', endNexusChatDrag);
 scr.addEventListener('pointercancel', endNexusChatDrag);
-// Repo Size 탭: TUI·Nexus와 같은 repo-size.py 스캔 결과를 /api/repo-size로 받아 드릴다운한다.
+// Storage 탭: TUI·Nexus와 같은 repo-size.py 스캔 결과를 /api/repo-size로 받아 드릴다운한다.
 let repoRel = '', repoGit = false, repoSort = 'size', repoTimer = null;
 function repoQs(rescan) {
   const q = new URLSearchParams({ rel: repoRel, git: repoGit ? '1' : '0', sort: repoSort });

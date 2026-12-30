@@ -252,9 +252,10 @@ def render_spectrum_bars(bands, width, height=2, palette=None, rainbow=True):
     """스펙트럼 애널라이저(▁▂▃▄▅▆▇█)를 폭·높이에 맞춰 그린다.
 
     막대 수는 폭에 맞춰 줄이고(막대 1칸 + 간격 1칸), 값 0.0~1.0은 height*8칸
-    높이로 매핑해 오버플로가 없다. rainbow=True(기본)면 ANSI 트루컬러 무지개
-    그라데이션, False면 palette(테마 팔레트)의 색만 쓴다(EGA 호환).
-    빈 입력·0 이하 크기면 빈 문자열.
+    높이로 매핑해 오버플로가 없고, 막대 묶음은 width 기준 좌우 가운데 정렬한다.
+    rainbow=True(기본)면 ANSI 트루컬러 무지개 그라데이션, False면
+    palette(테마 팔레트)의 색만 쓴다(EGA 호환).
+    빈 입력·0 이하 크기·전 대역 0 이하(완전 무음)면 빈 문자열.
     """
     try:
         width = int(width)
@@ -273,6 +274,9 @@ def render_spectrum_bars(bands, width, height=2, palette=None, rainbow=True):
             value = 0.0
         vals.append(max(0.0, min(1.0, value)))
     if not vals:
+        return ""
+    # 모든 대역이 0 이하이면 완전 무음: 낮은 막대조차 그리지 않는다.
+    if max(vals) <= 0.0:
         return ""
     max_bars = max(1, (width + 1) // 2)  # 막대 n개 + 간격 n-1칸 <= width
     count = min(len(vals), max_bars)
@@ -304,7 +308,10 @@ def render_spectrum_bars(bands, width, height=2, palette=None, rainbow=True):
                 cells.append(" ")
             if i < count - 1:
                 cells.append(" ")
-        rows.append(_truncate_ansi("".join(cells), width))
+        content = "".join(cells)
+        content_w = count * 2 - 1
+        left = max(0, (width - content_w) // 2)
+        rows.append(_truncate_ansi(" " * left + content, width))
     return "\n".join(rows)
 
 
@@ -850,7 +857,7 @@ NEXUS_MIN_BUTTON = "[_]"
 NEXUS_RESTORE_BUTTON = "[□]"
 NEXUS_MONITOR_COMMANDS = ("/monitor", "/mon", "/모니터")
 NEXUS_RAIN_COMMANDS = ("/rain", "/레인")
-NEXUS_REPO_COMMANDS = ("/repo", "/disk", "/디스크")
+NEXUS_REPO_COMMANDS = ("/repo", "/disk", "/디스크", "/storage", "/용량")
 NEXUS_THEME_COMMANDS = ("/theme", "/테마")
 NEXUS_SYS_COMMANDS = ("/sys", "/리소스")
 NEXUS_BLUR_HINT = " [클릭] 채팅 포커스 · [m] 모니터 · [r] 레인 "
@@ -1404,7 +1411,7 @@ def nexus_handle_key(key, chat_input, minimized, focused, width, height, mx=0, m
 
     포커스가 있으면 타이핑·백스페이스·Enter(채팅/슬래시 명령)를,
     포커스가 없으면(최소화 포함) 단축키 m(모니터 화면)·r(코드레인 토글)만 받는다.
-    슬래시 명령 /repo·/disk·/디스크는 command="repo_size"(저장소 용량 화면)를,
+    슬래시 명령 /storage·/용량(및 하위 호환 /repo·/disk·/디스크)은 command="repo_size"(저장소 용량 화면)를,
     /sys·/리소스는 command="sys"(SYS 리소스 패널 접기/펼치기)를 돌려준다.
     SYS 패널 [_]/[□] 클릭은 sys_minimized를 뒤집는다.
     """
@@ -1531,10 +1538,13 @@ def render_nexus_frame(width=78, height=24, frame_no=0, names=None, color=None,
     spec_lay = nexus_spectrum_layout(width, height, minimized=minimized,
                                      sys_info=sys_info, sys_minimized=sys_minimized,
                                      chat_height=chat_height)
+    spec_out = ""
     if spec_lay is not None and resolved_bands:
-        spec_lines = render_spectrum_bars(resolved_bands, spec_lay["width"],
-                                          height=spec_lay["height"], palette=pal,
-                                          rainbow=bool(pal.get("spectrumRainbow", True))).split("\n")
+        spec_out = render_spectrum_bars(resolved_bands, spec_lay["width"],
+                                        height=spec_lay["height"], palette=pal,
+                                        rainbow=bool(pal.get("spectrumRainbow", True)))
+    if spec_out:
+        spec_lines = spec_out.split("\n")
         for idx, spec_row in enumerate(spec_lay["rows"]):
             if idx >= len(spec_lines) or not (0 <= spec_row < len(top_lines)):
                 continue
@@ -2496,7 +2506,7 @@ def render_repo_size_frame(
 
     lines = []
     git_note = f".git {fmt_fn(git_size)} 포함" if include_git else f".git {fmt_fn(git_size)} 별도"
-    title = f" silent-tray · Repo Size   {repo_name} ({fmt_fn(display_total)} · {git_note})"
+    title = f" silent-tray · Storage   {repo_name} ({fmt_fn(display_total)} · {git_note})"
     lines.append(_clip(title, inner_w))
     lines.append("─" * inner_w)
 
@@ -2710,7 +2720,7 @@ def render_m11_frame(listing, *, width=78, height=24, cursor=0, selected=None,
 APP_SHELL_TABS = (
     {"view": "nexus", "label": "Nexus", "short": "Nx"},
     {"view": "monitor", "label": "Monitor", "short": "Mon"},
-    {"view": "repo_size", "label": "Repo Size", "short": "Repo"},
+    {"view": "repo_size", "label": "Storage", "short": "Stor"},
     {"view": "m11", "label": "M11", "short": "M11"},
     {"view": "settings", "label": "Settings", "short": "Set"},
 )

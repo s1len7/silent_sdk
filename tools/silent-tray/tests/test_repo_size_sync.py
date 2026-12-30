@@ -33,7 +33,7 @@ TOKEN = "test-repo-size-token"  # secret-ok
 
 class NexusRepoCommandTest(unittest.TestCase):
     def test_slash_commands_return_repo_size_without_sending(self):
-        for cmd in ("/repo", "/disk", "/디스크", "/REPO", "  /디스크 "):
+        for cmd in ("/storage", "/용량", "/repo", "/disk", "/디스크", "/REPO", "  /디스크 "):
             r = tui.nexus_handle_key("enter", cmd, False, True, 80, 24)
             self.assertEqual(r["command"], "repo_size", cmd)
             self.assertEqual(r["chat_input"], "", cmd)
@@ -41,7 +41,7 @@ class NexusRepoCommandTest(unittest.TestCase):
             self.assertNotIn("send", r, cmd)
 
     def test_chat_command_helper(self):
-        for cmd in ("/repo", "/disk", "/디스크"):
+        for cmd in ("/storage", "/용량", "/repo", "/disk", "/디스크"):
             self.assertEqual(tui.nexus_chat_command(cmd), "repo_size", cmd)
         self.assertIsNone(tui.nexus_chat_command("/unknown"))
         self.assertIsNone(tui.nexus_chat_command("/repositories"))
@@ -246,7 +246,7 @@ class RepoSizeApiTest(RepoSizeFixtureMixin, unittest.TestCase):
 class RepoSizePageHtmlTest(unittest.TestCase):
     def test_page_has_repo_tab_and_api_wiring(self):
         page = (ROOT / "web" / "page.html").read_text(encoding="utf-8")
-        self.assertIn('<button data-view="repo">Repo Size</button>', page)
+        self.assertIn('<button data-view="repo">Storage</button>', page)
         self.assertIn("/api/repo-size", page)
         self.assertIn("refreshRepo", page)
         self.assertIn("renderRepo", page)
@@ -261,7 +261,7 @@ class RepoSizePageHtmlTest(unittest.TestCase):
         self.assertLess(page.index('data-view="main"'), page.index('data-view="repo"'))
         self.assertLess(page.index('data-view="repo"'), page.index('data-view="m11"'))
         # Nexus 슬래시 명령도 TUI와 같은 별칭을 받는다
-        for cmd in ("'/repo'", "'/disk'", "'/디스크'"):
+        for cmd in ("'/storage'", "'/용량'", "'/repo'", "'/disk'", "'/디스크'"):
             self.assertIn(cmd, page)
         # TUI의 d 키와 같은 진입 단축키
         self.assertIn("view === 'main') setView('repo')", page)
