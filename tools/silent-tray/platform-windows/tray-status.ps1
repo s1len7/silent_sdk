@@ -943,6 +943,45 @@ $timer.Stop(); $timer.Dispose()
         } catch { Write-TrayError 'youtube-ad-skip' $_ }
     })
     $menu.Items.Add($adSkipItem) | Out-Null
+    # Android phone connect (tools/silent-tray/scrcpy/connect-scrcpy.ps1):
+    # opens a console so a first-time pairing code can be typed there;
+    # the scrcpy window itself opens in this user session. Optional
+    # tray-config.json scrcpy.devices entries ({name, serial}) add one
+    # submenu item per phone; serial is a substring match on the phone
+    # serial, and every matching phone opens.
+    $scrcpyCfg = Get-TrayConfig
+    $scrcpyDevices = @()
+    if ($null -ne $scrcpyCfg -and $null -ne $scrcpyCfg.scrcpy -and $null -ne $scrcpyCfg.scrcpy.devices) {
+        $scrcpyDevices = @($scrcpyCfg.scrcpy.devices)
+    }
+    $openScrcpy = {
+        param([string]$Serial, [string]$Name)
+        try {
+            $scrcpyScript = Join-Path $coreDir 'scrcpy\connect-scrcpy.ps1'
+            $scrcpyArgs = @('-NoExit', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $scrcpyScript)
+            if ($Serial) { $scrcpyArgs += @('-Serial', $Serial) }
+            if ($Name) { $scrcpyArgs += @('-Name', $Name) }
+            # headless-ok: user-clicked console (pairing code prompt)
+            Start-Process powershell.exe -ArgumentList $scrcpyArgs
+        } catch { Write-TrayError 'scrcpy-connect' $_ }
+    }
+    if ($scrcpyDevices.Count -eq 0) {
+        $scrcpyItem = $menu.Items.Add('📱 안드로이드 폰 연결')
+        $scrcpyItem.Add_Click({ & $openScrcpy '' '' }.GetNewClosure())
+    } else {
+        $scrcpyMenu = New-Object System.Windows.Forms.ToolStripMenuItem('📱 안드로이드 폰 연결')
+        $allItem = New-Object System.Windows.Forms.ToolStripMenuItem('전체 연결')
+        $allItem.Add_Click({ & $openScrcpy '' '' }.GetNewClosure())
+        $scrcpyMenu.DropDownItems.Add($allItem) | Out-Null
+        foreach ($dev in $scrcpyDevices) {
+            $devName = [string]$dev.name
+            $devSerial = [string]$dev.serial
+            $devItem = New-Object System.Windows.Forms.ToolStripMenuItem($devName)
+            $devItem.Add_Click({ & $openScrcpy $devSerial $devName }.GetNewClosure())
+            $scrcpyMenu.DropDownItems.Add($devItem) | Out-Null
+        }
+        $menu.Items.Add($scrcpyMenu) | Out-Null
+    }
     $cfg = Get-TrayConfig
     if ($null -ne $cfg -and $null -ne $cfg.shortcuts) {
         foreach ($sc in @($cfg.shortcuts)) {

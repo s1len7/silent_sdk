@@ -13,6 +13,7 @@
 # Cleanup: .\setup.ps1 -Cleanup [-DryRun] [-Force]
 # Not profile steps: scripts/setup-nodejs.ps1, scripts/setup-kilo-cli.ps1,
 # scripts/setup-copilot-cli.ps1, scripts/setup-diff2html.ps1,
+# scripts/setup-scrcpy.ps1,
 # scripts/setup-wake-on-lan.ps1, scripts/setup-optimization.ps1,
 # scripts/setup-autologon.ps1, scripts/setup-reason-network.ps1 and
 # scripts/setup-tailremote.ps1 are common modules that devices call
