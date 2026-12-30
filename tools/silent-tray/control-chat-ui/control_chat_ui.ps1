@@ -182,27 +182,31 @@ function Find-AppWindow($prof) {
     $procRegex = if ($prof.process_name_regex) { [string]$prof.process_name_regex } else { "" }
     $titleRegex = if ($prof.window_title_regex) { [string]$prof.window_title_regex } else { "" }
 
-    $procs = @(Get-Process -ErrorAction SilentlyContinue | Where-Object {
-        if ($_.MainWindowHandle -eq 0) { return $false }
-        if ($exactNames -contains $_.ProcessName) { return $true }
-        if ($procRegex -and $_.ProcessName -match $procRegex) { return $true }
-        if ($pkgInstall -and $_.Path -and $_.Path.StartsWith($pkgInstall, [StringComparison]::OrdinalIgnoreCase)) { return $true }
-        if ($titleRegex -and $_.MainWindowTitle -match $titleRegex) { return $true }
-        return $false
-    })
+    $browserNames = @("chrome", "msedge", "firefox", "brave", "opera", "vivaldi", "whale", "arc", "waterfox", "librewolf")
 
-    $proc = $procs | Select-Object -First 1
+    function Get-AppWindowMatch($pkgInstallPath) {
+        $candidates = @(Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 })
+        $ranked = foreach ($p in $candidates) {
+            $tier = 0
+            if ($exactNames -contains $p.ProcessName) { $tier = 1 }
+            elseif ($procRegex -and $p.ProcessName -match $procRegex) { $tier = 2 }
+            elseif ($pkgInstallPath -and $p.Path -and $p.Path.StartsWith($pkgInstallPath, [StringComparison]::OrdinalIgnoreCase)) { $tier = 3 }
+            elseif ($titleRegex -and $p.MainWindowTitle -match $titleRegex -and ($browserNames -notcontains $p.ProcessName.ToLowerInvariant())) { $tier = 4 }
+            if ($tier -gt 0) {
+                [PSCustomObject]@{ Tier = $tier; Proc = $p }
+            }
+        }
+        $best = $ranked | Sort-Object Tier | Select-Object -First 1
+        if ($best) { return $best.Proc }
+        return $null
+    }
+
+    $proc = Get-AppWindowMatch $pkgInstall
     if (-not $proc -and $prof.launch_uri) {
         Start-Process ([string]$prof.launch_uri)
         for ($i = 0; $i -lt 20; $i++) {
             Start-Sleep -Milliseconds 500
-            $proc = Get-Process -ErrorAction SilentlyContinue | Where-Object {
-                $_.MainWindowHandle -ne 0 -and (
-                    ($exactNames -contains $_.ProcessName) -or
-                    ($procRegex -and $_.ProcessName -match $procRegex) -or
-                    ($titleRegex -and $_.MainWindowTitle -match $titleRegex)
-                )
-            } | Select-Object -First 1
+            $proc = Get-AppWindowMatch $pkgInstall
             if ($proc) { break }
         }
     }
