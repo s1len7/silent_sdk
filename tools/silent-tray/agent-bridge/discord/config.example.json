@@ -131,6 +131,13 @@
       "token_env": "DISCORD_REASON_TOKEN",
       "default_model": "reason",
       "application_id": "<discord-id-12>"
+    },
+    "copilot": {
+      "token_env": "DISCORD_COPILOT_TOKEN",
+      "default_model": "copilot",
+      "application_id": "<discord-id-19>",
+      "contextual_participation": false,
+      "respond_to_everyone": false
     }
   },
   "catchup_hours": 24,
@@ -151,3 +158,4 @@
   ],
   "presence_check_seconds": 60
 }
+
