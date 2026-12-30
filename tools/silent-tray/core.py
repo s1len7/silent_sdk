@@ -1278,6 +1278,60 @@ def get_tui_shell_config(config_path=None, base_dir=None):
     return merged
 
 
+# --- Nexus 채팅창 높이 (tray-config.json tui.chatHeight, None이면 자동 높이) ---
+DEFAULT_TUI_CHAT_HEIGHT = None
+TUI_CHAT_HEIGHT_MIN = 4
+
+
+def _is_valid_chat_height(value):
+    """채팅창 높이로 저장할 수 있는 값인지: None(자동) 또는 4 이상 정수(bool 제외)."""
+    if value is None:
+        return True
+    return isinstance(value, int) and not isinstance(value, bool) and value >= TUI_CHAT_HEIGHT_MIN
+
+
+def get_tui_chat_height(config_path=None, base_dir=None):
+    """tray-config.json의 tui.chatHeight를 반환한다. 없거나 잘못된 값이면 None(자동 높이)."""
+    path = _theme_config_path(config_path, base_dir)
+    try:
+        cfg = _load_raw_config(path)
+    except Exception:
+        return DEFAULT_TUI_CHAT_HEIGHT
+    if not isinstance(cfg, dict):
+        return DEFAULT_TUI_CHAT_HEIGHT
+    tui_cfg = cfg.get("tui")
+    if not isinstance(tui_cfg, dict):
+        return DEFAULT_TUI_CHAT_HEIGHT
+    value = tui_cfg.get("chatHeight")
+    if value is None or not _is_valid_chat_height(value):
+        return DEFAULT_TUI_CHAT_HEIGHT
+    return value
+
+
+def save_tui_chat_height(height, config_path=None, base_dir=None):
+    """tui.chatHeight를 검증해 tray-config.json에 원자적 UTF-8 저장한다.
+
+    None은 자동 높이(JSON null)로 저장한다. 4 미만·정수가 아닌 값은 ValueError.
+    """
+    if not _is_valid_chat_height(height):
+        raise ValueError(
+            f"invalid tui.chatHeight: {height!r} (expected null or integer >= {TUI_CHAT_HEIGHT_MIN})")
+    path = _theme_config_path(config_path, base_dir)
+    try:
+        cfg = _load_raw_config(path)
+    except FileNotFoundError:
+        cfg = {}
+    if not isinstance(cfg, dict):
+        cfg = {}
+    tui_cfg = cfg.get("tui")
+    if not isinstance(tui_cfg, dict):
+        tui_cfg = {}
+    tui_cfg["chatHeight"] = height
+    cfg["tui"] = tui_cfg
+    _save_raw_config(path, cfg)
+    return height
+
+
 def get_tui_settings(config_path=None, base_dir=None):
     """Settings 탭이 읽는 tray-config.json tui 설정 묶음(단일 정본)."""
     path = _theme_config_path(config_path, base_dir)
@@ -1288,6 +1342,7 @@ def get_tui_settings(config_path=None, base_dir=None):
         "keybindings": load_tui_keybindings(config_path=path),
         "rain": get_tui_rain(config_path=path),
         "shell": get_tui_shell_config(config_path=path),
+        "chatHeight": get_tui_chat_height(config_path=path),
     }
 
 
@@ -1298,7 +1353,7 @@ def save_tui_settings(changes, config_path=None, base_dir=None):
     """
     if not isinstance(changes, dict):
         raise ValueError("settings payload must be an object")
-    allowed = {"theme", "keybindings", "rain"}
+    allowed = {"theme", "keybindings", "rain", "chatHeight"}
     unknown = sorted(set(changes) - allowed)
     if unknown:
         raise ValueError("unsupported settings: %s" % ", ".join(unknown))
@@ -1315,6 +1370,12 @@ def save_tui_settings(changes, config_path=None, base_dir=None):
         if not isinstance(changes.get("rain"), bool):
             raise ValueError("tui.rain must be a boolean")
         updates["rain"] = changes["rain"]
+    if "chatHeight" in changes:
+        value = changes.get("chatHeight")
+        if not _is_valid_chat_height(value):
+            raise ValueError(
+                f"invalid tui.chatHeight: {value!r} (expected null or integer >= {TUI_CHAT_HEIGHT_MIN})")
+        updates["chatHeight"] = value
     path = _theme_config_path(config_path, base_dir)
     if "keybindings" in changes:
         kb_in = changes.get("keybindings")

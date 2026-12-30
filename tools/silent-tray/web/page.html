@@ -334,7 +334,7 @@ async function fetcher(gen) {
     try {
       const [w, h] = size();
       const q = new URLSearchParams({view, frame: fetchFrame, w, h, state, orb: orb ? '1' : '0', rain: rain ? '1' : '0', input: chatInput.value});
-      if (view === 'nexus') { if (nexusMin) q.set('min', '1'); if (!nexusFocus) q.set('focus', '0'); if (nexusSysMin) q.set('sysmin', '1'); }
+      if (view === 'nexus') { if (nexusMin) q.set('min', '1'); if (!nexusFocus) q.set('focus', '0'); if (nexusSysMin) q.set('sysmin', '1'); if (nexusChatH != null) q.set('ch', String(nexusChatH)); }
       if (token) q.set('t', token);
       const r = await fetch('/api/frame?' + q);
       if (r.status === 401) {
@@ -384,6 +384,25 @@ let nextShow = 0;
 let nexusMin = false, nexusBtn = null, nexusFocus = true;
 // SYS 리소스 패널 최소화/복원([_] ↔ [□], /sys·/리소스) 상태. 위치도 서버(tui.nexus_sys_layout)가 알려준다
 let nexusSysMin = false, nexusSysBtn = null;
+// Nexus 채팅창 높이(줄, null=자동). tray-config.json tui.chatHeight 정본, /api/settings로 저장한다
+let nexusChatH = (SS.chatHeight == null ? null : SS.chatHeight);
+let nexusChatDrag = null;
+function clampNexusChatH(h, rows) {
+  const minH = SS.chatMinH || 4, reserve = SS.chatReserveTop == null ? 6 : SS.chatReserveTop;
+  const maxH = Math.max(minH, rows - reserve);
+  return Math.max(minH, Math.min(Math.max(minH, Math.round(h)), maxH));
+}
+function saveNexusChatH() {
+  return fetch('/api/settings' + (token ? '?t=' + encodeURIComponent(token) : ''),
+    { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ chatHeight: nexusChatH }) })
+    .then(r => r.json().catch(() => ({}))).catch(() => null);
+}
+function nexusBorderHit(e) {
+  const c = nexusCell(e);
+  if (!c || !nexusBtn || nexusBtn.minimized) return false;
+  if (c.row !== nexusBtn.chat_row) return false;
+  return !(c.col >= nexusBtn.col && c.col < nexusBtn.col + nexusBtn.w);
+}
 function toggleNexusSys() {
   if (view !== 'nexus') return;
   nexusSysMin = !nexusSysMin;
@@ -585,6 +604,21 @@ chatInput.addEventListener('keydown', e => {
       chatInput.value = ''; toggleNexusSys(); return;
     }
     const parts = cmd.split(/\s+/);
+    if (view === 'nexus' && (parts[0] === '/height' || parts[0] === '/높이')) {
+      chatInput.value = '';
+      const arg = parts[1] || '';
+      if (arg === 'auto' || arg === 'reset') {
+        nexusChatH = null; saveNexusChatH(); reset(); msg.textContent = '';
+      } else {
+        const n = Number(arg);
+        if (arg && Number.isInteger(n) && n >= (SS.chatMinH || 4)) {
+          nexusChatH = n; saveNexusChatH(); reset();
+        } else {
+          msg.textContent = '사용법: /height <' + (SS.chatMinH || 4) + ' 이상 정수> · /height auto';
+        }
+      }
+      return;
+    }
     if (view === 'nexus' && (parts[0] === '/theme' || parts[0] === '/테마')) {
       chatInput.value = '';
       const want = parts[1] || '';
@@ -735,6 +769,28 @@ for (const el of [scr]) {
     setStateManual(STATES[(STATES.indexOf(state) + d + STATES.length) % STATES.length]);
   }, {passive: false});
 }
+// Nexus 채팅창 경계선 드래그: 누른 채 움직이면 높이를 실시간 갱신, 떼면 tray-config.json에 저장
+scr.addEventListener('pointerdown', e => {
+  if (view !== 'nexus' || e.button !== 0 || !nexusBorderHit(e)) return;
+  e.preventDefault();
+  nexusChatDrag = { height: nexusBtn.height };
+  try { scr.setPointerCapture?.(e.pointerId); } catch (err) { /* 포인터 캡처 미지원 */ }
+});
+scr.addEventListener('pointermove', e => {
+  if (!nexusChatDrag) return;
+  const c = nexusCell(e);
+  if (!c) return;
+  const h = clampNexusChatH(nexusChatDrag.height - c.row, nexusChatDrag.height);
+  if (h !== nexusChatH) { nexusChatH = h; queue = []; }
+});
+function endNexusChatDrag() {
+  if (!nexusChatDrag) return;
+  nexusChatDrag = null;
+  saveNexusChatH();
+  reset();
+}
+scr.addEventListener('pointerup', endNexusChatDrag);
+scr.addEventListener('pointercancel', endNexusChatDrag);
 // Repo Size 탭: TUI·Nexus와 같은 repo-size.py 스캔 결과를 /api/repo-size로 받아 드릴다운한다.
 let repoRel = '', repoGit = false, repoSort = 'size', repoTimer = null;
 function repoQs(rescan) {

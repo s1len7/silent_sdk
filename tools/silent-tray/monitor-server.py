@@ -437,6 +437,13 @@ def make_handler(config_path, token, auth_path, port=8777, repo_root=None):
                     focused = (query.get("focus") or ["1"])[0] != "0"
                     show_rain = (query.get("rain") or ["1"])[0] != "0"
                     sys_minimized = (query.get("sysmin") or ["0"])[0] == "1"
+                    # 채팅창 높이(px 아님, 줄): ?ch=<정수>가 있으면 그 값, 없으면 자동(None)
+                    chat_height = None
+                    if (query.get("ch") or [""])[0] != "":
+                        try:
+                            chat_height = int((query.get("ch") or [""])[0])
+                        except (TypeError, ValueError):
+                            chat_height = None
                     # 테마: ?theme= 오버라이드가 없으면 tray-config.json의 현재 테마
                     theme_req = str((query.get("theme") or [""])[0]).strip().lower()
                     theme = (theme_req if theme_req in core.THEMES
@@ -447,13 +454,14 @@ def make_handler(config_path, token, auth_path, port=8777, repo_root=None):
                         (query.get("orb") or ["1"])[0] != "0",
                         chat_input=(query.get("input") or [""])[0][:200],
                         minimized=minimized, focused=focused, show_rain=show_rain,
-                        theme=theme, sys_minimized=sys_minimized)
+                        theme=theme, sys_minimized=sys_minimized, chat_height=chat_height)
                 except Exception as exc:
                     return self.send_json(500, {"error": str(exc)})
                 payload = {"ansi": ansi, "voice_state": core.read_voice_state(base_dir=HERE)}
                 if view == "nexus":
-                    payload["btn"] = tui_page.nexus_button(fw, fh, minimized)
-                    payload["sys_btn"] = tui_page.nexus_sys_button(fw, fh, minimized, sys_minimized)
+                    payload["btn"] = tui_page.nexus_button(fw, fh, minimized, chat_height=chat_height)
+                    payload["sys_btn"] = tui_page.nexus_sys_button(fw, fh, minimized, sys_minimized,
+                                                                    chat_height=chat_height)
                 return self.send_json(200, payload, extra)
             if parsed.path == "/api/theme":
                 try:
@@ -596,7 +604,7 @@ def make_handler(config_path, token, auth_path, port=8777, repo_root=None):
                 body = self.read_json()
                 if not self.authenticated(query):
                     return self.send_json(401, {"error": "unauthorized"})
-                changes = {k: body[k] for k in ("theme", "keybindings", "rain") if k in body}
+                changes = {k: body[k] for k in ("theme", "keybindings", "rain", "chatHeight") if k in body}
                 if not changes:
                     return self.send_json(400, {"error": "no settings to update"})
                 try:

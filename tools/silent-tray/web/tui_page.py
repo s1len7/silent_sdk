@@ -487,7 +487,7 @@ def _collapse(frame):
     return "".join(out)
 
 def render(view, frame_no, width, height, state, show_orb, chat_input="", minimized=False,
-           focused=True, show_rain=True, theme=None, sys_minimized=False):
+           focused=True, show_rain=True, theme=None, sys_minimized=False, chat_height=None):
     if state not in tui.VOICE_STATES:
         state = "PROCESSING"
     if view == "main":
@@ -506,7 +506,8 @@ def render(view, frame_no, width, height, state, show_orb, chat_input="", minimi
                                        version=_status_snapshot.get("version"),
                                        theme=theme,
                                        sys_info=sys_snapshot(),
-                                       sys_minimized=sys_minimized)
+                                       sys_minimized=sys_minimized,
+                                       chat_height=chat_height)
         return _collapse(frame)
     frame = tui.render_screensaver_frame(width=width, height=height,
                                         frame_no=frame_no, names=alive_names(),
@@ -518,18 +519,23 @@ def render(view, frame_no, width, height, state, show_orb, chat_input="", minimi
     return _collapse(frame)
 
 
-def nexus_button(width, height, minimized=False):
+def nexus_button(width, height, minimized=False, chat_height=None):
     """Nexus 최소화/복원 버튼 자리와 채팅 패널 행 범위(0-based). 레이아웃은 tui.py가 유일 기준."""
-    lay = tui.nexus_chat_layout(width, height, minimized)
+    lay = tui.nexus_chat_layout(width, height, minimized, chat_height=chat_height)
     return {"row": lay["button_row"], "col": lay["button_col"],
             "w": lay["button_w"], "action": lay["action"],
             "chat_row": lay["vui_h"], "chat_h": lay["chat_h"],
-            "height": lay["height"]}
+            "height": lay["height"], "minimized": lay["minimized"],
+            "min_h": tui.NEXUS_CHAT_MIN_HEIGHT, "reserve_top": tui.NEXUS_CHAT_TOP_RESERVE}
 
 
-def nexus_sys_button(width, height, minimized=False, sys_minimized=False):
+def nexus_height_command(text):
+    return tui.nexus_height_command(text)
+
+
+def nexus_sys_button(width, height, minimized=False, sys_minimized=False, chat_height=None):
     """Nexus SYS 리소스 패널의 버튼 자리와 박스 영역(0-based). 레이아웃은 tui.nexus_sys_layout 정본."""
-    lay = tui.nexus_sys_layout(width, height, minimized, sys_minimized)
+    lay = tui.nexus_sys_layout(width, height, minimized, sys_minimized, chat_height=chat_height)
     return {"row": lay["button_row"], "col": lay["button_col"],
             "w": lay["button_w"], "action": lay["action"],
             "mode": lay["mode"], "top": lay["row"], "left": lay["col"],
@@ -572,6 +578,10 @@ def page_html(port, config_path=None):
         "views": ["nexus", "main", "chat", "repo", "m11", "settings"],
         # 저사양 코드레인 기본값(tray-config.json tui.rain)
         "rain": core.get_tui_rain(config_path=config_path, base_dir=TRAY),
+        # Nexus 채팅창 높이(tray-config.json tui.chatHeight, null이면 자동)
+        "chatHeight": core.get_tui_chat_height(config_path=config_path, base_dir=TRAY),
+        "chatMinH": tui.NEXUS_CHAT_MIN_HEIGHT,
+        "chatReserveTop": tui.NEXUS_CHAT_TOP_RESERVE,
         # M11 탭 색 정본(tools/m11-opentui/src/theme.ts)을 그대로 주입한다
         "m11": {
             "extColors": dict(M11_EXT_COLORS),
