@@ -109,8 +109,8 @@ class NexusMinimizeRenderTest(unittest.TestCase):
         self.assertEqual(tui.nexus_apply_input("click", True, False, w, h,
                                                lay_m["button_col"] + 1, lay_m["button_row"] + 1),
                          (False, True))
-        # 버튼 밖 VUI 클릭은 포커스를 해제하고 상태를 바꾸지 않는다
-        self.assertEqual(tui.nexus_apply_input("click", False, True, w, h, 1, 1), (False, False))
+        # 버튼 밖 VUI 클릭은 포커스를 해제하고 1줄 바로 자동 접힌다
+        self.assertEqual(tui.nexus_apply_input("click", False, True, w, h, 1, 1), (True, False))
         self.assertEqual(tui.nexus_apply_input("click", True, False, w, h, 1, 1), (True, False))
 
     def test_default_focus_and_blur_visual_difference(self):
@@ -119,22 +119,39 @@ class NexusMinimizeRenderTest(unittest.TestCase):
                                          chat_log=["hello"], chat_input="ab", focused=True)
         blurred = tui.render_nexus_frame(width=w, height=h, color=False,
                                          chat_log=["hello"], chat_input="ab", focused=False)
-        # 기본값은 포커스 상태 (기존 동작 유지)
+        # 기본값은 포커스 상태 (펼쳐진 채팅창)
         default = tui.render_nexus_frame(width=w, height=h, color=False,
                                          chat_log=["hello"], chat_input="ab")
         self.assertEqual(default, focused)
         fl, bl = plain(focused), plain(blurred)
         self.assertIn("silent> ab▌", fl[-2])
-        self.assertNotIn("▌", bl[-2])
-        self.assertIn("silent> ab", bl[-2])
-        self.assertIn("m", bl[-2])
-        self.assertIn("모니터", bl[-2])
-        self.assertIn("포커스", bl[-2])
-        # 포커스 해제 상태에서도 채팅 내용과 크기·버튼은 그대로
+        # 포커스가 없으면 1줄 바로 자동 접힘(기존 최소화 상태와 같은 모양)
         self.assertEqual(len(fl), len(bl))
-        self.assertEqual(tui._disp_width(fl[tui.nexus_chat_layout(w, h)["button_row"]]),
-                         tui._disp_width(bl[tui.nexus_chat_layout(w, h)["button_row"]]))
-        self.assertIn("[_]", bl[tui.nexus_chat_layout(w, h)["button_row"]])
+        self.assertNotIn("▌", bl[-1])
+        self.assertFalse(any("silent>" in ln for ln in bl))
+        self.assertIn("[□]", bl[-1])
+        self.assertTrue(bl[-1].startswith("┌") and bl[-1].endswith("┐"))
+        minimized = plain(tui.render_nexus_frame(width=w, height=h, color=False,
+                                                 chat_log=["hello"], chat_input="ab", minimized=True))
+        self.assertEqual(len(bl), len(minimized))
+        self.assertEqual(bl[-1], minimized[-1])
+        self.assertFalse(any("silent>" in ln for ln in minimized))
+
+    def test_collapsed_bar_expands_on_tab_enter_slash_and_click(self):
+        w, h = 80, 24
+        # Tab으로 포커스 복귀 → 펼침
+        self.assertEqual(tui.nexus_apply_input("tab", True, False, w, h), (False, True))
+        # Enter로 포커스 복귀 → 펼침
+        r = tui.nexus_handle_key("enter", "", True, False, w, h)
+        self.assertEqual((r["minimized"], r["focused"]), (False, True))
+        # /로 포커스 복귀 → 펼침 + 명령 입력 시작
+        r = tui.nexus_handle_key("/", "", True, False, w, h)
+        self.assertEqual((r["minimized"], r["focused"]), (False, True))
+        self.assertEqual(r["chat_input"], "/")
+        # 1줄 바 클릭으로 펼침 + 포커스
+        lay_m = tui.nexus_chat_layout(w, h, minimized=True)
+        r = tui.nexus_handle_key("click", "", True, False, w, h, 5, lay_m["button_row"] + 1)
+        self.assertEqual((r["minimized"], r["focused"]), (False, True))
 
     def test_click_inside_chat_refocuses_and_outside_blurs(self):
         w, h = 80, 24
@@ -145,14 +162,16 @@ class NexusMinimizeRenderTest(unittest.TestCase):
         self.assertEqual(tui.nexus_click_target(chat_col, inside_y, w, h), "chat")
         self.assertEqual(tui.nexus_click_target(chat_col, lay["button_row"] + 1, w, h), "chat")
         self.assertEqual(tui.nexus_click_target(chat_col, outside_y, w, h), "outside")
-        # 포커스 중 바깥 클릭 → 블러, 다시 안쪽 클릭 → 포커스
+        # 포커스 중 바깥 클릭 → 블러 + 1줄 바 자동 접힘
         m, f = tui.nexus_apply_input("click", False, True, w, h, chat_col, outside_y)
-        self.assertEqual((m, f), (False, False))
-        m, f = tui.nexus_apply_input("click", m, f, w, h, chat_col, inside_y)
-        self.assertEqual((m, f), (False, True))
-        # 최소화된 바 안쪽 클릭 → 복원 + 포커스
+        self.assertEqual((m, f), (True, False))
+        # 접힌 1줄 바 안쪽 클릭 → 펼침 + 포커스
         lay_m = tui.nexus_chat_layout(w, h, minimized=True)
-        m, f = tui.nexus_apply_input("click", True, False, w, h, chat_col, lay_m["button_row"] + 1)
+        m, f = tui.nexus_apply_input("click", m, f, w, h, chat_col, lay_m["button_row"] + 1)
+        self.assertEqual((m, f), (False, True))
+        # 펼쳐진 채팅 안쪽 클릭은 포커스 유지
+        lay_f = tui.nexus_chat_layout(w, h, minimized=False)
+        m, f = tui.nexus_apply_input("click", False, True, w, h, chat_col, lay_f["button_row"] + 1)
         self.assertEqual((m, f), (False, True))
 
     def test_slash_monitor_commands_and_aliases(self):
@@ -619,6 +638,11 @@ class NexusMinimizeWebParityTest(unittest.TestCase):
         page = (ROOT / "web" / "page.html").read_text(encoding="utf-8")
         tui_page = (ROOT / "web" / "tui_page.py").read_text(encoding="utf-8")
         server = (ROOT / "monitor-server.py").read_text(encoding="utf-8")
+        # 포커스 ↔ 접힘/펼침 연동: effNexusMin()이 프레임 min과 클릭/키 전환에 쓰인다
+        self.assertIn("function effNexusMin", page)
+        self.assertIn("effNexusMin()", page)
+        self.assertIn("nexusFocus = !!on;", page)
+        self.assertIn("nexusMin = !on;", page)
         self.assertIn("nexusFocus", page)
         self.assertIn("q.set('focus', '0')", page)
         self.assertIn("setNexusFocus", page)

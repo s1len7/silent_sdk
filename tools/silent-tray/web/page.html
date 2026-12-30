@@ -36,12 +36,32 @@
                padding:2px 0; font:inherit; outline:none; caret-color:#7dff9a; }
   #main, #settings { display:none; }
   #main h2, #settings h2 { font-size:var(--base-font); color:#7dff9a; margin:14px 0 6px; }
-  .mrow { display:flex; align-items:center; gap:10px; background:#0a1a10;
-          border:1px solid #1d3a28; border-radius:10px; padding:9px 12px; margin:6px 0; }
-  .mdot { width:10px; height:10px; border-radius:50%; flex:none; background:#5a6b5e; }
+  #main { padding-bottom:8px; }
+  .msum { color:#7dff9a; margin:2px 0 6px; }
+  .msec-title { color:#6f9a7d; margin:10px 0 2px; }
+  .mrow { display:flex; align-items:center; gap:8px; background:transparent;
+          border:0; border-radius:0; padding:2px 4px; margin:0; cursor:pointer; }
+  .mrow.sel { background:#0a1a10; }
+  .mdot { width:8px; height:8px; border-radius:50%; flex:none; background:#5a6b5e; }
   .mdot.on { background:#40e870; } .mdot.half { background:#ff9f0a; } .mdot.bad { background:#ff453a; }
   .mname { flex:1; color:#eaffef; word-break:break-all; }
   .msub { color:#6f9a7d; }
+  .mdetail { display:flex; gap:8px; align-items:center; flex-wrap:wrap;
+             padding:0 4px 4px 20px; color:#6f9a7d; }
+  #storageSummary { display:flex; gap:8px; align-items:center; flex-wrap:wrap;
+                    margin:10px 0 2px; padding:2px 4px; cursor:pointer; }
+  #storageSummary .suname { color:#7dff9a; }
+  #storageInfo { color:#9fe8b4; }
+  #loading { position:fixed; inset:0; background:#050807; color:#40e870; font-family:monospace;
+             display:flex; flex-direction:column; align-items:center; justify-content:center;
+             z-index:100; white-space:pre; }
+  #loading.hide { display:none; }
+  #loadingBanner { margin:0; color:#40e870; font-family:inherit; font-size:var(--base-font);
+                   line-height:1.15; text-align:left; }
+  #loadingLine { margin-top:10px; font-size:var(--base-font); }
+  #loadingWord { display:inline-block; animation:loadingPulse 1.15s ease-in-out infinite; }
+  @keyframes loadingPulse { 0%,100% { opacity:.35; filter:brightness(.55); }
+                            50% { opacity:1; filter:brightness(1.25); } }
   #tuiAuthBanner { background:#1f1a08; border:1px solid #ff9f0a; color:#ffd9a0; padding:8px 10px; margin:6px 0; }
   #main input, #settings input { background:#0a1a10; color:#eaffef; border:1px solid #1f5c38;
                    border-radius:0; padding:7px 10px; font-size:var(--base-font); margin:3px 0; }
@@ -50,7 +70,7 @@
   #setVoice button:disabled { opacity:.45; cursor:default; }
   #setVoiceMsg { color:#ffd9a0; }
   #setVoiceInfo { color:#6f9a7d; margin:4px 0; word-break:break-all; }
-  #repo { display:none; }
+  #repo { margin-top:4px; }
   #repoBar { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:6px; }
   #repoBar button { padding:2px 4px; }
   #repoBar button:disabled { opacity:.45; cursor:default; }
@@ -93,7 +113,6 @@
 <div class="bar">
   <button data-view="nexus" class="on">Nexus</button>
   <button data-view="main">Monitor</button>
-  <button data-view="repo">Storage</button>
   <button data-view="m11">M11</button>
   <button data-view="settings">Settings</button>
   <span class="sep"></span>
@@ -108,16 +127,29 @@
   <span id="msg"></span>
 <div id="fps" style="position:fixed;right:10px;top:8px;font-size:calc(var(--base-font) * 1.33);font-weight:bold;color:#7dff9a;background:rgba(0,0,0,.55);padding:2px 10px;border-radius:0;z-index:10">-fps</div>
 </div>
-<div id="scr" style="overflow:hidden"><div id="loading" style="color:#40e870;font-family:monospace;position:fixed;inset:0;display:flex;align-items:center;justify-content:center">⠋ Loading...</div></div>
-<pre id="tuiCtl" style="display:none;color:#7dff9a"></pre>
+<div id="scr" style="overflow:hidden"><div id="loading"><pre id="loadingBanner"></pre><div id="loadingLine"><span id="loadingSpin">⠋</span> <span id="loadingWord">LOADING</span></div></div></div>
 <div id="main">
   <div id="tuiAuthBanner" hidden>인증이 필요합니다. <b>Settings</b> 탭에서 로그인하거나 토큰으로 인증하면 켜기/끄기와 업데이트를 쓸 수 있습니다.</div>
   <div id="monUpd" hidden><span id="monVer" class="msub"></span>
     <button id="monUpdBtn">업데이트 확인</button> <span id="monUpdMsg" class="msub"></span></div>
-  <h2>서비스 제어</h2><div id="monList">불러오는 중…</div>
-  <h2>장비별 SSH 상태</h2><div id="monSsh">불러오는 중…</div>
-  <h2>예약 작업</h2><div id="monTasks">불러오는 중…</div>
-  <h2>에이전트 프로세스</h2><div id="monProcs">불러오는 중…</div>
+  <div id="monTop" class="msum">불러오는 중…</div>
+  <div class="msec-title">서비스 제어</div><div id="monList">불러오는 중…</div>
+  <div class="msec-title">장비별 SSH 상태</div><div id="monSsh">불러오는 중…</div>
+  <div class="msec-title">예약 작업</div><div id="monTasks">불러오는 중…</div>
+  <div class="msec-title">에이전트 프로세스</div><div id="monProcs">불러오는 중…</div>
+  <div id="storageSummary"><span class="suname">Storage</span><span id="storageInfo">불러오는 중…</span><button id="storageOpen">상세</button></div>
+  <div id="repo" style="display:none">
+    <div id="repoBar">
+      <span id="repoPath">repo:/</span>
+      <button id="repoUp">상위</button>
+      <button id="repoGit">.git 별도</button>
+      <button id="repoSort">정렬: 크기</button>
+      <button id="repoRescan">재스캔</button>
+      <span id="repoMsg" class="msub"></span>
+    </div>
+    <div id="repoInfo" class="msub"></div>
+    <div id="repoList">불러오는 중…</div>
+  </div>
 </div>
 <div id="m11">
   <div id="m11Bar">
@@ -188,18 +220,6 @@
   <button id="setLogoutBtn" hidden>로그아웃</button>
   <span id="setAuthMsg"></span>
 </div>
-<div id="repo">
-  <div id="repoBar">
-    <span id="repoPath">repo:/</span>
-    <button id="repoUp">상위</button>
-    <button id="repoGit">.git 별도</button>
-    <button id="repoSort">정렬: 크기</button>
-    <button id="repoRescan">재스캔</button>
-    <span id="repoMsg" class="msub"></span>
-  </div>
-  <div id="repoInfo" class="msub"></div>
-  <div id="repoList">불러오는 중…</div>
-</div>
 <div id="chat">
   <div class="frameLine" id="chatTop"></div>
   <div id="chatLog"></div>
@@ -212,16 +232,33 @@
 <script>
 const RAIN = __RAIN_GLYPHS_JSON__, SIL = __SILHOUETTE_JSON__, SS = __SS_JSON__;
 const params = new URLSearchParams(location.search);
-let view = ['main', 'nexus', 'repo', 'm11', 'settings'].includes(params.get('view')) ? params.get('view') : 'nexus';
+const _pv = params.get('view');
+let repoOpen = _pv === 'repo';  // 옛 Storage URL은 Monitor 안 상세 뷰로 연다
+let view = ['main', 'nexus', 'm11', 'settings'].includes(_pv) ? _pv : (_pv === 'repo' ? 'main' : 'nexus');
 let state = ['IDLE', 'LISTENING', 'PROCESSING', 'SPEAKING'].includes(params.get('state')) ? params.get('state') : 'IDLE';
 let orb = params.get('orb') !== '0';
 let rain = params.has('rain') ? params.get('rain') !== '0' : SS.rain !== false;
 let drift = params.get('drift') === '1';
 let queue = [], fetchFrame = 0, generation = 0, fetching = false;
 let shown = 0, stalls = 0, statAt = performance.now();
+let monLoaded = false;
 const token = new URLSearchParams(location.search).get('t') || '';
 const BASE_FONT = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--base-font')) || 12;
 const scr = document.getElementById('scr'), msg = document.getElementById('msg'), fpsEl = document.getElementById('fps');
+function buildLoadingBanner() {
+  const b = document.getElementById('loadingBanner');
+  if (b && SS.banner) b.textContent = SS.banner.join('\n');
+}
+function showLoading() {
+  const el = document.getElementById('loading');
+  if (!el) return;
+  el.classList.remove('hide'); buildLoadingBanner();
+}
+function hideLoading() {
+  const el = document.getElementById('loading');
+  if (!el) return;
+  el.classList.add('hide');
+}
 
 function esc(s) {
   return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -319,11 +356,12 @@ function drawAnsi(s) {
   const [w, h] = size();
   if (!term) {
     term = new Terminal({cols: w, rows: h, fontSize: BASE_FONT, fontFamily: 'ui-monospace,Menlo,Consolas,monospace', theme: {background: '#050807', foreground: '#c8f5d2'}, cursorBlink: false, disableStdin: true, scrollback: 0});
-    document.getElementById('loading')?.remove(); term.open(scr);
+    term.open(scr);
     try { term.loadAddon(new WebglAddon.WebglAddon()); } catch (e) { /* WebGL 없으면 기본 렌더러 */ }
   }
   if (term.cols !== w || term.rows !== h) term.resize(w, h);
   term.write('\x1b[H' + s.replace(/\n/g, '\r\n'));
+  if (view !== 'main' || monLoaded) hideLoading();
 }
 
 async function fetcher(gen) {
@@ -333,7 +371,7 @@ async function fetcher(gen) {
     try {
       const [w, h] = size();
       const q = new URLSearchParams({view, frame: fetchFrame, w, h, state, orb: orb ? '1' : '0', rain: rain ? '1' : '0', input: chatInput.value});
-      if (view === 'nexus') { if (nexusMin) q.set('min', '1'); if (!nexusFocus) q.set('focus', '0'); if (nexusSysMin) q.set('sysmin', '1'); if (nexusChatH != null) q.set('ch', String(nexusChatH)); }
+      if (view === 'nexus') { if (effNexusMin()) q.set('min', '1'); if (!nexusFocus) q.set('focus', '0'); if (nexusSysMin) q.set('sysmin', '1'); if (nexusChatH != null) q.set('ch', String(nexusChatH)); }
       if (token) q.set('t', token);
       const r = await fetch('/api/frame?' + q);
       if (r.status === 401) {
@@ -361,15 +399,19 @@ function reset() {
   ssStart = performance.now();
   nextShow = ssStart;
   scr.style.display = (view === 'main' || view === 'nexus') ? 'block' : 'none';
-  document.getElementById('tuiCtl').style.display = view === 'main' ? 'block' : 'none';
   document.getElementById('main').style.display = view === 'main' ? 'block' : 'none';
-  if (view === 'main') refreshMonitor();
+  document.getElementById('repo').style.display = (view === 'main' && repoOpen) ? 'block' : 'none';
+  if (view === 'main') {
+    if (!monLoaded) showLoading(); else hideLoading();
+    refreshMonitor();
+    if (repoOpen) refreshRepo(false);
+  } else if (view !== 'nexus') {
+    hideLoading();
+  }
   document.getElementById('m11').style.display = view === 'm11' ? 'block' : 'none';
   if (view === 'm11') refreshM11();
   document.getElementById('settings').style.display = view === 'settings' ? 'block' : 'none';
   if (view === 'settings') refreshSettings();
-  document.getElementById('repo').style.display = view === 'repo' ? 'block' : 'none';
-  if (view === 'repo') refreshRepo(false);
   document.getElementById('chat').style.display = view === 'nexus' ? 'block' : 'none';
   document.body.classList.toggle('nexus', view === 'nexus');
   if (view === 'nexus' && nexusFocus) chatInput.focus();
@@ -412,15 +454,20 @@ function nexusSysHit(e) {
   if (!c || !nexusSysBtn) return false;
   return c.row === nexusSysBtn.row && c.col >= nexusSysBtn.col && c.col < nexusSysBtn.col + nexusSysBtn.w;
 }
+function effNexusMin() {
+  // 채팅 입력 포커스가 없으면 자동으로 1줄 바(최소화)로 접힌다.
+  return nexusMin || !nexusFocus;
+}
 function setNexusFocus(on) {
-  if (nexusFocus === on) return;
-  nexusFocus = on;
+  if (nexusFocus === on && nexusMin === !on) return;
+  nexusFocus = !!on;
+  nexusMin = !on;
   reset();
 }
 function toggleNexusMin() {
   if (view !== 'nexus') return;
-  nexusMin = !nexusMin;
-  nexusFocus = !nexusMin;  // 최소화하면 포커스 해제, 복원하면 채팅 포커스
+  nexusMin = !effNexusMin();
+  nexusFocus = !nexusMin;
   reset();
 }
 function nexusCell(e) {
@@ -596,7 +643,7 @@ chatInput.addEventListener('keydown', e => {
       chatInput.value = ''; document.getElementById('rain').click(); return;
     }
     if (view === 'nexus' && (cmd === '/storage' || cmd === '/용량' || cmd === '/repo' || cmd === '/disk' || cmd === '/디스크')) {
-      chatInput.value = ''; setView('repo'); return;
+      chatInput.value = ''; repoOpen = true; setView('main'); return;
     }
     if (view === 'nexus' && (cmd === '/sys' || cmd === '/리소스')) {
       chatInput.value = ''; toggleNexusSys(); return;
@@ -717,13 +764,20 @@ function cycleView(step) {
   const next = target && target.dataset.view;
   if (!next) return;
   view = next;
-  // 전환키로 Nexus에 돌아오면 채팅 입력란에 포커스를 주지 않는다(←/→로 계속 순환 가능)
-  if (view === 'nexus') { nexusMin = false; nexusFocus = false; }
+  // 전환키로 Nexus에 돌아오면 포커스가 없어 1줄 바로 자동 접힌다(←/→로 계속 순환 가능)
+  if (view === 'nexus') { nexusMin = true; nexusFocus = false; }
   tabs.forEach(x => x.classList.toggle('on', x === target));
   reset();
 }
 addEventListener('keydown', e => {
   if (e.key === 'Tab' && view === 'nexus') { e.preventDefault(); toggleNexusMin(); return; }
+  if (view === 'nexus' && !isTypingTarget(e.target) && (e.key === 'Enter' || e.key === '/')) {
+    e.preventDefault();
+    if (e.key === '/') chatInput.value = '/';
+    nexusMin = false; nexusFocus = true; reset();
+    chatInput.focus();
+    return;
+  }
   if (view === 'm11' && !isTypingTarget(e.target)) {
     if (e.key === 'Tab') { e.preventDefault(); m11SwitchPanel(); return; }
     if (m11Key(e)) return;
@@ -739,7 +793,7 @@ addEventListener('keydown', e => {
   else if (e.key === 'a' || e.key === 'A') document.getElementById('orb').click();
   else if (e.key === 'r' || e.key === 'R') document.getElementById('rain').click();
   else if ((e.key === 'm' || e.key === 'M') && view === 'nexus' && !nexusFocus) setView('main');
-  else if ((e.key === 'd' || e.key === 'D') && view === 'main') setView('repo');
+  else if ((e.key === 'd' || e.key === 'D') && view === 'main') toggleStorage();
   else if (e.key === 'Escape') setView('main');
   else if (e.key === 'f' || e.key === 'F') document.documentElement.requestFullscreen?.();
 });
@@ -750,11 +804,10 @@ for (const el of [scr]) {
       if (nexusSysHit(e)) { toggleNexusSys(); return; }
       if (nexusHit(e)) { toggleNexusMin(); return; }
       if (nexusInChat(e)) {
-        if (nexusMin) toggleNexusMin();  // 최소화된 바를 누르면 복원+포커스
-        else setNexusFocus(true);
+        setNexusFocus(true);  // 접힌 1줄 바를 눌러도 펼침+포커스
         return;
       }
-      setNexusFocus(false);
+      setNexusFocus(false);   // 바깥 클릭 → 포커스 해제 + 1줄 바 자동 접힘
       return;
     }
     document.getElementById('orb').click();
@@ -788,8 +841,8 @@ function endNexusChatDrag() {
 }
 scr.addEventListener('pointerup', endNexusChatDrag);
 scr.addEventListener('pointercancel', endNexusChatDrag);
-// Storage 탭: TUI·Nexus와 같은 repo-size.py 스캔 결과를 /api/repo-size로 받아 드릴다운한다.
-let repoRel = '', repoGit = false, repoSort = 'size', repoTimer = null;
+// Monitor 안 Storage 요약·상세: 같은 repo-size.py 스캔 결과를 /api/repo-size로 받아 드릴다운한다.
+let repoRel = '', repoGit = false, repoSort = 'size', repoTimer = null, repoSummaryTimer = null;
 function repoQs(rescan) {
   const q = new URLSearchParams({ rel: repoRel, git: repoGit ? '1' : '0', sort: repoSort });
   if (rescan) q.set('rescan', '1');
@@ -797,7 +850,7 @@ function repoQs(rescan) {
   return q;
 }
 async function refreshRepo(rescan) {
-  if (view !== 'repo') return;
+  if (view !== 'main' || !repoOpen) return;
   try {
     const r = await fetch('/api/repo-size?' + repoQs(rescan));
     const d = await r.json();
@@ -861,32 +914,97 @@ document.getElementById('repoSort').onclick = () => {
   refreshRepo(false);
 };
 document.getElementById('repoRescan').onclick = () => refreshRepo(true);
+async function refreshStorageSummary() {
+  if (view !== 'main') return;
+  if (repoSummaryTimer) { clearTimeout(repoSummaryTimer); repoSummaryTimer = null; }
+  try {
+    const q = new URLSearchParams({ rel: '', git: '0', sort: 'size' });
+    if (token) q.set('t', token);
+    const r = await fetch('/api/repo-size?' + q);
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error || r.status);
+    document.getElementById('storageInfo').textContent = d.scanning
+      ? (d.repo + ' 스캔 중…')
+      : (d.repo + ' · ' + (d.repo_total_pretty || '-') + ' · .git ' + (d.git_pretty || '-'));
+    document.getElementById('storageOpen').textContent = repoOpen ? '접기' : '상세';
+    if (d.scanning) repoSummaryTimer = setTimeout(refreshStorageSummary, 700);
+  } catch (e) {
+    document.getElementById('storageInfo').textContent = '연결 실패';
+  }
+}
+function setRepoOpen(open) {
+  repoOpen = !!open;
+  const el = document.getElementById('repo');
+  el.style.display = (view === 'main' && repoOpen) ? 'block' : 'none';
+  document.getElementById('storageOpen').textContent = repoOpen ? '접기' : '상세';
+  if (view === 'main' && repoOpen) refreshRepo(false);
+  if (view === 'main') refreshStorageSummary();
+}
+function toggleStorage() { setRepoOpen(!repoOpen); }
+document.getElementById('storageSummary').onclick = (e) => {
+  const id = e.target && e.target.id;
+  if (id === 'storageOpen' || id === 'storageInfo' || id === 'storageSummary' || (e.target && e.target.className === 'suname')) toggleStorage();
+};
 
 document.querySelectorAll('[data-view]').forEach(x => x.classList.toggle('on', x.dataset.view === view));
 document.getElementById('orb').classList.toggle('on', orb);
 document.getElementById('rain').classList.toggle('on', rain);
 reset();
 
-// Monitor 탭: TUI Monitor 프레임 아래에서 서비스 제어·업데이트·SSH·예약 작업·에이전트 프로세스를 보여 준다.
-let tuiServices = [], tuiSel = 0, tuiAuth = false;
+// Monitor 탭: 미니멀 3단(요약 1줄·상태 점 목록·가벼운 Storage 요약). 선택한 항목만 상세/제어.
+let tuiServices = [], tuiSel = 0, tuiAuth = false, monData = null, monRes = null;
 const monPending = {};
-function monRow(dotCls, name, sub, btn) {
-  const row = document.createElement('div'); row.className = 'mrow';
-  const dot = document.createElement('span'); dot.className = 'mdot ' + dotCls;
-  const nm = document.createElement('span'); nm.className = 'mname'; nm.textContent = name;
-  if (sub) { const sb = document.createElement('div'); sb.className = 'msub'; sb.textContent = sub; nm.appendChild(sb); }
-  row.append(dot, nm); if (btn) row.appendChild(btn);
+function monEl(tag, cls, text) {
+  const el = document.createElement(tag);
+  if (cls) el.className = cls;
+  if (text != null) el.textContent = text;
+  return el;
+}
+function monRow(dotCls, name, sub, opt) {
+  const o = opt || {};
+  const row = document.createElement('div');
+  row.className = 'mrow' + (o.sel ? ' sel' : '');
+  if (o.onclick) row.onclick = o.onclick;
+  row.append(monEl('span', 'mdot ' + dotCls));
+  const nm = monEl('span', 'mname', name);
+  if (sub) nm.append(monEl('div', 'msub', sub));
+  row.append(nm);
+  if (o.btn) row.append(o.btn);
   return row;
 }
-function updateTuiCtl() {
-  const sv = tuiServices[tuiSel];
-  document.getElementById('tuiCtl').textContent = sv
-    ? '> ' + sv.name + '  [' + (sv.alive ? '켜짐' : '꺼짐') + ']  [j/k] 선택  [Enter] ' +
-      (sv.alive ? '끄기' : '켜기') + (tuiAuth ? '' : '  (인증 필요: Settings 탭에서 로그인)')
-    : '';
+function monSummary(data, res) {
+  const ssh = data.ssh || {};
+  const sv = data.services || [];
+  const ok = sv.filter(s => s.alive && (s.port <= 0 || s.portOk)).length;
+  const host = ((ssh.devices || [])[0] || {}).name || 'local';
+  const parts = [host, 'UP ' + ok + '/' + sv.length];
+  if (res) {
+    if (res.cpu_pct != null) parts.push('CPU ' + Math.round(res.cpu_pct) + '%');
+    if (res.ram_pct != null) parts.push('RAM ' + Math.round(res.ram_pct) + '%');
+  }
+  parts.push('SSH: ' + (ssh.state || 'none'));
+  return parts.join(' · ');
+}
+function monDetail(sv) {
+  const wrap = document.createElement('div');
+  wrap.className = 'mdetail';
+  const pid = (sv.pids && sv.pids.length) ? ' · PID ' + sv.pids.slice(0, 3).join(',') : '';
+  const portInfo = sv.port ? (sv.port + (sv.alive ? (sv.portOk ? ' 응답' : ' 무응답') : '')) : '-';
+  const taskInfo = sv.pending ? 'Processing' : (sv.taskState || '-');
+  wrap.append(monEl('span', 'msub', '포트 ' + portInfo + ' · 작업 ' + taskInfo + pid));
+  const btn = document.createElement('button');
+  const pend = monPending[sv.name];
+  btn.textContent = pend ? (pend === 'start' ? '켜는 중…' : '끄는 중…') : (sv.alive ? '끄기' : '켜기');
+  btn.disabled = !!pend || !sv.task || !tuiAuth;
+  btn.onclick = (e) => {
+    e.stopPropagation();
+    if (!sv.alive || confirm(sv.name + ' 끌까요?')) monAct(sv.name, sv.alive ? 'stop' : 'start');
+  };
+  wrap.append(btn);
+  return wrap;
 }
 async function monAct(name, action) {
-  monPending[name] = action; refreshMonitor();
+  monPending[name] = action; renderMonitor();
   try {
     const r = await fetch('/api/' + action, { method: 'POST',
       headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name }) });
@@ -895,6 +1013,74 @@ async function monAct(name, action) {
   } catch (e) { msg.textContent = '연결 실패'; }
   delete monPending[name]; setTimeout(refreshMonitor, 1200);
 }
+function renderMonitor() {
+  if (!monData) return;
+  const d = monData;
+  document.getElementById('monTop').textContent = monSummary(d, monRes);
+  document.getElementById('tuiAuthBanner').hidden = tuiAuth;
+  document.getElementById('monUpd').hidden = !tuiAuth;
+  const list = document.getElementById('monList'); list.innerHTML = '';
+  if (!tuiServices.length) list.append(monEl('div', 'msub', '등록된 서비스 없음'));
+  tuiServices.forEach((sv, idx) => {
+    const dotCls = sv.alive ? (sv.portOk ? 'on' : 'half') : (sv.expectedOff ? '' : 'bad');
+    const sub = (sv.alive ? '켜짐' : (sv.expectedOff ? '꺼짐(의도적)' : '꺼짐')) +
+      (sv.port ? ' · 포트 ' + sv.port : '') + (sv.taskState ? ' · ' + sv.taskState : '');
+    const row = monRow(dotCls, sv.name, idx === tuiSel ? '' : sub, {
+      sel: idx === tuiSel,
+      onclick: () => { tuiSel = idx; renderMonitor(); },
+    });
+    list.append(row);
+    if (idx === tuiSel) list.append(monDetail(sv));
+  });
+  const ssh = d.ssh || { state: 'none', devices: [] };
+  const sshEl = document.getElementById('monSsh'); sshEl.innerHTML = '';
+  const age = ssh.ageSeconds == null ? '' : (ssh.ageSeconds < 90 ? ssh.ageSeconds + '초 전' : Math.round(ssh.ageSeconds / 60) + '분 전');
+  if (ssh.state !== 'fresh') {
+    sshEl.append(monRow(ssh.state === 'stale' ? 'half' : '',
+      ssh.state === 'stale' ? 'Muse VM 갱신 끊김' : 'Muse VM 갱신 기록 없음',
+      age ? '마지막 갱신 ' + age : ''));
+  }
+  for (const dev of ssh.devices) {
+    sshEl.append(monRow(ssh.state !== 'fresh' ? '' : (dev.ok ? 'on' : 'bad'), dev.name,
+      (dev.ok ? 'SSH 연결됨' : 'SSH 실패') + (dev.ms ? ' · ' + dev.ms + 'ms' : '') +
+      (!dev.ok && dev.error ? ' · ' + dev.error : '') + (age ? ' · 확인 ' + age : '')));
+  }
+  if (!ssh.devices.length && ssh.state === 'fresh') sshEl.textContent = '없음';
+  const ov = d.overview || { tasks: [], processes: [] };
+  const tkEl = document.getElementById('monTasks'); tkEl.innerHTML = '';
+  for (const tk of ov.tasks) {
+    tkEl.append(monRow(tk.state === 'Running' ? 'on' : '', tk.name,
+      tk.state + (tk.last ? ' · 마지막 ' + tk.last : '')));
+  }
+  if (!ov.tasks.length) tkEl.textContent = '없음';
+  const prEl = document.getElementById('monProcs'); prEl.innerHTML = '';
+  for (const pr of ov.processes) prEl.append(monRow('on', pr.name, 'PID ' + pr.pid + ' · ' + pr.mem + 'MB'));
+  if (!ov.processes.length) prEl.textContent = '없음';
+}
+async function refreshMonitor() {
+  if (view !== 'main') return;
+  try {
+    const [r, resR] = await Promise.all([
+      fetch('/api/status'),
+      fetch('/api/resources').catch(() => null),
+    ]);
+    if (!r.ok) throw new Error(r.status);
+    const d = await r.json();
+    tuiServices = d.services || []; tuiAuth = !!d.authenticated; monData = d;
+    if (resR && resR.ok) { try { monRes = await resR.json(); } catch (e) { monRes = null; } }
+    if (tuiSel >= tuiServices.length) tuiSel = Math.max(0, tuiServices.length - 1);
+    renderMonitor();
+    monLoaded = true;
+    if (view === 'main') hideLoading();
+    refreshStorageSummary();
+    if (repoOpen) refreshRepo(false);
+  } catch (e) {
+    if (!monLoaded) return;  // 첫 로딩 중에는 중앙 로딩 배너를 유지한다
+    document.getElementById('monList').textContent = '연결 실패, 다시 시도 중…';
+  }
+}
+setInterval(() => { if (!document.hidden) refreshMonitor(); }, 5000);
+// Settings 탭: tray-config.json 단일 정본(테마·음성·화면 전환키·코드레인 기본값·인증)을 편집한다.
 async function settingsLogin(body) {
   try {
     const r = await fetch('/api/login', { method: 'POST',
@@ -1006,57 +1192,6 @@ document.getElementById('monUpdBtn').onclick = async () => {
   } catch (e) { um.textContent = '연결 실패'; }
   btn.disabled = false;
 };
-async function refreshMonitor() {
-  if (view !== 'main') return;
-  try {
-    const r = await fetch('/api/status');
-    if (!r.ok) throw new Error(r.status);
-    const d = await r.json();
-    tuiServices = d.services || []; tuiAuth = !!d.authenticated;
-    if (tuiSel >= tuiServices.length) tuiSel = Math.max(0, tuiServices.length - 1);
-    updateTuiCtl();
-    document.getElementById('tuiAuthBanner').hidden = tuiAuth;
-    document.getElementById('monUpd').hidden = !tuiAuth;
-    const list = document.getElementById('monList'); list.innerHTML = '';
-    for (const sv of tuiServices) {
-      const btn = document.createElement('button');
-      const pend = monPending[sv.name];
-      btn.textContent = pend ? (pend === 'start' ? '켜는 중…' : '끄는 중…') : (sv.alive ? '끄기' : '켜기');
-      btn.disabled = !!pend || !sv.task || !tuiAuth;
-      btn.onclick = () => { if (!sv.alive || confirm(sv.name + ' 끌까요?')) monAct(sv.name, sv.alive ? 'stop' : 'start'); };
-      list.appendChild(monRow(sv.alive ? (sv.portOk ? 'on' : 'half') : '',
-        sv.name,
-        (sv.alive ? '켜짐' : (sv.expectedOff ? '꺼짐(의도적)' : '꺼짐')) +
-        (sv.port ? ' · 포트 ' + sv.port + (sv.alive ? (sv.portOk ? ' 응답' : ' 무응답') : '') : '') +
-        (sv.taskState ? ' · 작업 ' + sv.taskState : ''), btn));
-    }
-    const ssh = d.ssh || { state: 'none', devices: [] };
-    const sshEl = document.getElementById('monSsh'); sshEl.innerHTML = '';
-    const age = ssh.ageSeconds == null ? '' : (ssh.ageSeconds < 90 ? ssh.ageSeconds + '초 전' : Math.round(ssh.ageSeconds / 60) + '분 전');
-    if (ssh.state !== 'fresh')
-      sshEl.appendChild(monRow(ssh.state === 'stale' ? 'bad' : '',
-        ssh.state === 'stale' ? 'Muse VM 갱신 끊김' : 'Muse VM 갱신 기록 없음',
-        age ? '마지막 갱신 ' + age : ''));
-    for (const dev of ssh.devices)
-      sshEl.appendChild(monRow(ssh.state !== 'fresh' ? '' : (dev.ok ? 'on' : 'bad'), dev.name,
-        (dev.ok ? 'SSH 연결됨' : 'SSH 실패') + (dev.ms ? ' · ' + dev.ms + 'ms' : '') +
-        (!dev.ok && dev.error ? ' · ' + dev.error : '') + (age ? ' · 확인 ' + age : '')));
-    if (!ssh.devices.length && ssh.state === 'fresh') sshEl.textContent = '없음';
-    const ov = d.overview || { tasks: [], processes: [] };
-    const tkEl = document.getElementById('monTasks'); tkEl.innerHTML = '';
-    for (const tk of ov.tasks)
-      tkEl.appendChild(monRow(tk.state === 'Running' ? 'on' : '', tk.name,
-        tk.state + (tk.last ? ' · 마지막 ' + tk.last : '')));
-    if (!ov.tasks.length) tkEl.textContent = '없음';
-    const prEl = document.getElementById('monProcs'); prEl.innerHTML = '';
-    for (const pr of ov.processes)
-      prEl.appendChild(monRow('on', pr.name, 'PID ' + pr.pid + ' · ' + pr.mem + 'MB'));
-    if (!ov.processes.length) prEl.textContent = '없음';
-  } catch (e) {
-    document.getElementById('monList').textContent = '연결 실패, 다시 시도 중…';
-  }
-}
-setInterval(() => { if (!document.hidden) refreshMonitor(); }, 5000);
 // Settings 탭: tray-config.json 단일 정본(테마·음성·화면 전환키·코드레인 기본값·인증)을 편집한다.
 var settingsData = null, settingsPending = false;
 function renderSettings() {
@@ -1413,8 +1548,8 @@ if (view === 'm11') refreshM11();
 addEventListener('keydown', e => {
   if (view !== 'main' || !tuiServices.length) return;
   if (isTypingTarget(e.target)) return;
-  if (e.key === 'j' || e.key === 'ArrowDown') { tuiSel = Math.min(tuiServices.length - 1, tuiSel + 1); updateTuiCtl(); }
-  else if (e.key === 'k' || e.key === 'ArrowUp') { tuiSel = Math.max(0, tuiSel - 1); updateTuiCtl(); }
+  if (e.key === 'j' || e.key === 'ArrowDown') { tuiSel = Math.min(tuiServices.length - 1, tuiSel + 1); renderMonitor(); }
+  else if (e.key === 'k' || e.key === 'ArrowUp') { tuiSel = Math.max(0, tuiSel - 1); renderMonitor(); }
   else if (e.key === 'Enter') {
     const sv = tuiServices[tuiSel];
     if (!tuiAuth) { msg.textContent = '인증 필요: Settings 탭에서 로그인'; return; }
@@ -1423,5 +1558,13 @@ addEventListener('keydown', e => {
 });
 
 requestAnimationFrame(display);
-</script><script>let _li=0;const _lf="⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏";setInterval(()=>{const e=document.getElementById('loading');if(e)e.textContent=_lf[_li++%_lf.length]+" Loading...";},80);</script>
+</script><script>
+const _lf = SS.loadingFrames || "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏";
+let _li = 0;
+buildLoadingBanner();
+setInterval(() => {
+  const e = document.getElementById('loadingSpin');
+  if (e) e.textContent = _lf[_li++ % _lf.length];
+}, 80);
+</script>
 </body></html>

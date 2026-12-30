@@ -244,9 +244,14 @@ class RepoSizeApiTest(RepoSizeFixtureMixin, unittest.TestCase):
 
 
 class RepoSizePageHtmlTest(unittest.TestCase):
-    def test_page_has_repo_tab_and_api_wiring(self):
+    def test_storage_summary_and_detail_inside_monitor_without_extra_tab(self):
         page = (ROOT / "web" / "page.html").read_text(encoding="utf-8")
-        self.assertIn('<button data-view="repo">Storage</button>', page)
+        # 별도 Storage 탭 삭제 → Monitor 안 요약 + 상세 토글
+        self.assertNotIn('<button data-view="repo">Storage</button>', page)
+        self.assertIn('data-view="main"', page)
+        self.assertIn("storageSummary", page)
+        self.assertIn("storageOpen", page)
+        self.assertIn("toggleStorage", page)
         self.assertIn("/api/repo-size", page)
         self.assertIn("refreshRepo", page)
         self.assertIn("renderRepo", page)
@@ -254,17 +259,19 @@ class RepoSizePageHtmlTest(unittest.TestCase):
         self.assertIn("repoGit", page)
         self.assertIn("repoSort", page)
         self.assertIn("repoRescan", page)
-        self.assertIn("'repo', 'm11', 'settings'", page)  # URL view 화이트리스트
+        # 4탭 URL 화이트리스트(옛 ?view=repo는 Monitor 안 Storage 상세로 연다)
+        self.assertIn("['main', 'nexus', 'm11', 'settings']", page)
+        self.assertIn("repoOpen = _pv === 'repo'", page)
         self.assertNotIn("'monitor'", page)
-        # 독립 Chat 탭은 없앴고 탭 순서는 Nexus·Monitor·Repo Size·M11·Settings다
         self.assertNotIn('data-view="chat"', page)
-        self.assertLess(page.index('data-view="main"'), page.index('data-view="repo"'))
-        self.assertLess(page.index('data-view="repo"'), page.index('data-view="m11"'))
-        # Nexus 슬래시 명령도 TUI와 같은 별칭을 받는다
+        self.assertNotIn('data-view="repo"', page)
+        self.assertLess(page.index('data-view="main"'), page.index('data-view="m11"'))
+        # Nexus 슬래시 명령도 TUI와 같은 별칭을 받는다 → Monitor + Storage 상세
         for cmd in ("'/storage'", "'/용량'", "'/repo'", "'/disk'", "'/디스크'"):
             self.assertIn(cmd, page)
+        self.assertIn("repoOpen = true; setView('main')", page)
         # TUI의 d 키와 같은 진입 단축키
-        self.assertIn("view === 'main') setView('repo')", page)
+        self.assertIn("view === 'main') toggleStorage()", page)
 
 
 if __name__ == "__main__":

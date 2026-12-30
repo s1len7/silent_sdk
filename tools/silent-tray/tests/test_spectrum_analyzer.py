@@ -250,17 +250,23 @@ class RenderSpectrumBarsTest(unittest.TestCase):
         colors = rgb_tuples(out)
         self.assertGreater(len(set(colors)), 4)
         self.assertIn("█", plain(out))
-        # 기본값도 레인보우
-        self.assertIn("\x1b[38;2;", tui.render_spectrum_bars([0.9] * 16, 60, 2))
+        # 기본값은 레인보우가 아니라 현재 테마 팔레트 색을 따른다
+        default = tui.render_spectrum_bars([0.9] * 16, 60, 2)
+        palette_cols = set(core.THEMES["crt-green"]["orb_shades"])
+        self.assertTrue(set(rgb_tuples(default)) <= palette_cols)
+        self.assertFalse(set(colors) <= palette_cols)
 
     def test_palette_mode_stays_within_theme_colors(self):
         palette = core.THEMES["ega"]
         out = tui.render_spectrum_bars([0.9] * 16, 60, 2, palette=palette, rainbow=False)
         self.assertIn("\x1b[38;2;", out)
         self.assertTrue(set(rgb_tuples(out)) <= set(core.EGA_16))
-        # 제한 팔레트 테마는 rainbow 기본값이어도 팔레트 색만 쓴다
+        # 제한 팔레트 테마는 기본값에서도 팔레트 색만 쓴다
         auto = tui.render_spectrum_bars([0.9] * 16, 60, 2, palette=palette)
         self.assertTrue(set(rgb_tuples(auto)) <= set(core.EGA_16))
+        # 모든 테마가 기본적으로 테마 팔레트 추종(spectrumRainbow=False)
+        for name in core.THEME_NAMES:
+            self.assertIs(core.THEMES[name].get("spectrumRainbow"), False, name)
 
 
 class RenderNexusVoiceReactiveTest(unittest.TestCase):
@@ -281,6 +287,21 @@ class RenderNexusVoiceReactiveTest(unittest.TestCase):
 
         # 코어레인을 꺼도 시계·힌트는 같고, 밝은 쪽 오브가 더 크다
         self.assertGreater(orb_cells(bright), orb_cells(dim))
+
+    def test_silent_zero_level_keeps_original_orb_brightness_and_size(self):
+        kw = dict(width=90, height=30, frame_no=5, color=True, show_rain=False, show_orb=True)
+        zero = tui.render_screensaver_frame(voice_level=0.0, **kw)
+        none = tui.render_screensaver_frame(voice_level=None, **kw)
+        bright = tui.render_screensaver_frame(voice_level=1.0, **kw)
+        core_re = re.compile(r"\x1b\[(?:1;)?38;2;(\d+);(\d+);(\d+)m([@*])")
+        zc = [tuple(int(x) for x in m[:3]) for m in core_re.findall(zero)]
+        nc = [tuple(int(x) for x in m[:3]) for m in core_re.findall(none)]
+        bc = [tuple(int(x) for x in m[:3]) for m in core_re.findall(bright)]
+        self.assertTrue(zc and nc and bc)
+        self.assertEqual(zc, nc)  # 0.0과 미지정 모두 원래 밝기·크기 유지
+        self.assertGreater(sum(bc[0]), sum(zc[0]))
+        cells = lambda f: sum(1 for line in plain(f).split("\n") for ch in line if ch not in " ")
+        self.assertGreater(cells(bright), cells(zero))
 
     def test_nexus_frame_differs_for_level_0_vs_1_and_shows_spectrum(self):
         kw = dict(width=78, height=24, frame_no=3, color=False, chat_log=["hi"],
@@ -368,7 +389,7 @@ class RenderNexusVoiceReactiveTest(unittest.TestCase):
         self.assertEqual(tui.nexus_spectrum_layout(36, 12)["height"], 1)
         self.assertEqual(tui.nexus_spectrum_layout(78, 24)["height"], 2)
 
-    def test_ega_theme_keeps_palette_colors_and_default_uses_rainbow(self):
+    def test_ega_theme_keeps_palette_colors_and_default_follows_theme(self):
         ega = tui.render_nexus_frame(width=90, height=24, frame_no=5, color=True,
                                      chat_log=["hi"], voice_level=1.0,
                                      voice_bands=[0.9] * 16, theme="ega")
@@ -377,8 +398,8 @@ class RenderNexusVoiceReactiveTest(unittest.TestCase):
                                          chat_log=["hi"], voice_level=1.0,
                                          voice_bands=[0.9] * 16, theme="crt-green")
         cols = set(rgb_tuples(default))
-        # 레인보우 색이 테마 그린 계열 밖으로도 나온다
-        self.assertFalse(cols <= set(core.EGA_16))
+        palette_cols = set(core.THEMES["crt-green"]["orb_shades"])
+        self.assertTrue(cols & palette_cols, cols)
 
 
 class SpectrumWiringAndDocsTest(unittest.TestCase):

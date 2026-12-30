@@ -99,11 +99,14 @@ MIN_TERM_H = 12
 # Shared viewport padding reserved around the full terminal grid; console
 # (_viewport_size) and web (web/tui_page.py SS.padW/padH) use the same values.
 VIEWPORT_PAD_W = 1
-VIEWPORT_PAD_H = 2
+VIEWPORT_PAD_H = 0  # 하단에 쓰이지 않던 2줄 예약을 제거해 스크롤·빈 줄을 없앤다
 # TUI Monitor responsive thresholds (inner width = box width - 4 borders).
 NARROW_MONITOR_W = 54   # below this, services switch to the stacked 2-line card
 CARD_MIN_H = 18         # below this height, narrow cards fall back to 1 line
 TALL_MONITOR_H = 34     # at/above this height, fill leftover rows with a panel
+# 로딩 화면 스피너·하트비트 펄스 프레임
+SPINNER_FRAMES = "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏"
+LOADING_PULSE_FRAMES = 16  # 약 1초 주기(80ms 프레임 기준)의 사인파 펄스
 # 상한 없음: 터미널 크기를 그대로 채운다 (가변 해상도).
 
 # Screensaver single source of truth: other renderers (web canvas test) inject
@@ -133,9 +136,9 @@ SS_ORB = {"max_r_w": 0.38, "max_r_h": 0.40, "core_r": 0.62, "ring_r": 0.88,
           "wobble1": 0.16, "wobble2": 0.12, "wobble_scale": 0.22}
 # 음성 레벨(0.0~1.0)에 따른 오브 반지름·맥박·밝기 배수. 레벨이 없으면(voice_level=None)
 # 기존 화면과 똑같이 배수 1.0으로 그린다.
-SS_ORB_LEVEL_SCALE_MIN = 0.88
+SS_ORB_LEVEL_SCALE_MIN = 1.0
 SS_ORB_LEVEL_SCALE_MAX = 1.16
-SS_ORB_LEVEL_LUM_MIN = 0.55
+SS_ORB_LEVEL_LUM_MIN = 1.0
 SS_ORB_LEVEL_LUM_MAX = 1.25
 SPECTRUM_GLYPHS = " ▁▂▃▄▅▆▇█"
 SPECTRUM_RAINBOW_SATURATION = 0.85
@@ -248,13 +251,13 @@ def _resample_spectrum_bands(bands, count):
     return out
 
 
-def render_spectrum_bars(bands, width, height=2, palette=None, rainbow=True):
+def render_spectrum_bars(bands, width, height=2, palette=None, rainbow=False):
     """스펙트럼 애널라이저(▁▂▃▄▅▆▇█)를 폭·높이에 맞춰 그린다.
 
     막대 수는 폭에 맞춰 줄이고(막대 1칸 + 간격 1칸), 값 0.0~1.0은 height*8칸
     높이로 매핑해 오버플로가 없고, 막대 묶음은 width 기준 좌우 가운데 정렬한다.
-    rainbow=True(기본)면 ANSI 트루컬러 무지개 그라데이션, False면
-    palette(테마 팔레트)의 색만 쓴다(EGA 호환).
+    기본(rainbow=False)은 palette(현재 테마 팔레트)의 orb_shades 색을 따르고,
+    rainbow=True를 명시한 호출(또는 spectrumRainbow 테마)만 무지개 그라데이션을 쓴다.
     빈 입력·0 이하 크기·전 대역 0 이하(완전 무음)면 빈 문자열.
     """
     try:
@@ -282,8 +285,8 @@ def render_spectrum_bars(bands, width, height=2, palette=None, rainbow=True):
     count = min(len(vals), max_bars)
     vals = _resample_spectrum_bands(vals, count)
     pal = _theme_palette(palette)
-    # EGA처럼 제한 팔레트 테마는 레인보우 대신 테마 색만 쓴다.
-    use_rainbow = bool(rainbow) and pal.get("spectrumRainbow") is not False
+    # 기본은 테마 팔레트 색. rainbow=True를 명시한 호출만 레인보우 그라데이션을 쓴다.
+    use_rainbow = bool(rainbow)
     total_units = height * 8
     rows = []
     for row in range(height):
@@ -709,7 +712,8 @@ def render_screensaver_frame(
             level_val = max(0.0, min(1.0, float(voice_level)))
         except (TypeError, ValueError):
             level_val = None
-    if level_val is None:
+    if level_val is None or level_val <= 0.0:
+        # 무음·IDLE·voice_level 미지정은 기존 원래 밝기·크기(1.0)를 유지한다
         orb_scale, lum_factor, level_pulse = 1.0, 1.0, 1.0
     else:
         orb_scale = (SS_ORB_LEVEL_SCALE_MIN
@@ -1335,21 +1339,24 @@ def _overlay_ansi(line, start_col, width, insert):
 def nexus_apply_input(key, minimized, focused, width, height, mx=0, my=0):
     """Nexus 입력 하나에 대한 (minimized, focused) 전이.
 
-    - Tab: 최소화 토글. 최소화하면 포커스 해제, 복원하면 채팅 포커스.
-    - click: [_]→최소화+블러, [□]/최소화된 바→복원+포커스,
-             채팅창 내부(제목줄·로그·입력줄)→포커스, 그 외(VUI)→블러.
+    이제 접힘은 포커스에 연동된다: 포커스가 있으면 펼침, 없으면 1줄 바로 접힘.
+    - Tab: 포커스/접힘 토글.
+    - click: [_]→접힘+블러, [□]/접힌 1줄 바→펼침+포커스,
+             채팅창 내부→포커스, 그 외(VUI)→블러+1줄 바 접힘.
     """
+    eff_min = bool(minimized) or not bool(focused)
     if key == "tab":
-        m = not minimized
-        return m, (not m)
+        if eff_min:
+            return False, True
+        return True, False
     if key == "click":
-        target = nexus_click_target(mx, my, width, height, minimized)
+        target = nexus_click_target(mx, my, width, height, eff_min)
         if target == "minimize":
             return True, False
         if target in ("restore", "chat"):
             return False, True
-        return minimized, False
-    return minimized, focused
+        return True, False
+    return eff_min, bool(focused) and not eff_min
 
 
 def nexus_theme_command(text):
@@ -1415,26 +1422,33 @@ def nexus_handle_key(key, chat_input, minimized, focused, width, height, mx=0, m
     /sys·/리소스는 command="sys"(SYS 리소스 패널 접기/펼치기)를 돌려준다.
     SYS 패널 [_]/[□] 클릭은 sys_minimized를 뒤집는다.
     """
-    res = {"chat_input": chat_input, "append": [], "minimized": minimized,
-           "focused": focused, "sys_minimized": sys_minimized, "command": None}
+    eff_min = bool(minimized) or not bool(focused)
+    eff_focused = bool(focused) and not eff_min
+    res = {"chat_input": chat_input, "append": [], "minimized": eff_min,
+           "focused": eff_focused, "sys_minimized": sys_minimized, "command": None}
     if key == "esc":
         res["command"] = "exit"
     elif key == "click":
-        sys_action = nexus_sys_click_action(mx, my, width, height, minimized, sys_minimized,
+        sys_action = nexus_sys_click_action(mx, my, width, height, eff_min, sys_minimized,
                                             chat_height=chat_height)
         if sys_action:
             res["sys_minimized"] = sys_action == "minimize"
         else:
             res["minimized"], res["focused"] = nexus_apply_input(
-                key, minimized, focused, width, height, mx, my)
+                key, eff_min, eff_focused, width, height, mx, my)
     elif key == "tab":
         res["minimized"], res["focused"] = nexus_apply_input(
-            key, minimized, focused, width, height, mx, my)
-    elif not focused:
+            key, eff_min, eff_focused, width, height, mx, my)
+    elif not eff_focused:
         if normalize_hotkey(key) == "m":
             res["command"] = "monitor"
         elif normalize_hotkey(key) == "r":
             res["command"] = "rain"
+        elif key in ("enter", "/"):
+            # 1줄 바에서도 Enter·/ 로 채팅 포커스를 잡으면 자동으로 펼쳐진다
+            res["minimized"], res["focused"] = False, True
+            if key == "/":
+                res["chat_input"] = chat_input + "/"
     elif key == "enter":
         text = chat_input.strip()
         if text:
@@ -1494,7 +1508,10 @@ def render_nexus_frame(width=78, height=24, frame_no=0, names=None, color=None,
     """
     pal = _theme_palette(theme)
     color_on = _use_color(color)
-    orb_arg = None  # voice_level을 넘기지 않은 기존 호출은 오브를 기존 그대로 그린다
+    # 채팅 입력 포커스가 있을 때만 펼쳐진다. 포커스가 없으면 1줄 바로 자동 접힘.
+    focused = bool(focused)
+    minimized = bool(minimized) or not focused
+    orb_arg = None  # voice_level을 넘기지 않는 기존 호출은 오브를 기존 그대로 그린다
     if voice_level is None:
         if voice_bands:
             resolved_bands = list(voice_bands)
@@ -1708,32 +1725,104 @@ def _format_fkey_bar(items, inner_w, color_on, palette=None):
     return _pad(bar, inner_w)
 
 
-def _monitor_tall_panel(filler, inner_w, color_on, log_lines, summary_lines, palette=None):
-    """Build exactly `filler` box lines that use tall-screen leftover rows.
+def _box_titled_rule(left, right, left_text, right_text, inner_w, color_on, border_code):
+    """위·아래 테두리 한 줄에 제목/상태 텍스트를 넣어 정확히 inner_w+4칸으로 닫는다."""
+    parts_total = inner_w + 2
+    left_text = str(left_text or "")
+    right_text = str(right_text or "")
+    right_seg = f" {right_text} ─" if right_text else "─"
+    if _disp_width(right_seg) > max(1, parts_total - 1):
+        keep = max(0, parts_total - 2)
+        right_seg = (_clip(" " + right_text, keep) if keep > 0 else "") + "─"
+    left_seg = f"─ {left_text} " if left_text else "─"
+    fill = parts_total - _disp_width(left_seg) - _disp_width(right_seg)
+    if fill < 1:
+        keep = max(1, parts_total - _disp_width(right_seg) - 1)
+        left_seg = _clip(left_seg, keep) or "─"
+        fill = max(0, parts_total - _disp_width(left_seg) - _disp_width(right_seg))
+    if _disp_width(left_seg) + fill + _disp_width(right_seg) > parts_total:
+        fill = max(0, parts_total - _disp_width(left_seg) - _disp_width(right_seg))
+    rule = left + left_seg + ("─" * fill) + right_seg + right
+    return _c(rule, border_code, color_on)
 
-    With log_lines the tail expands to fill the panel (last lines kept);
-    otherwise the status summary is shown from the top and blank-padded.
+
+def _loading_pulse_wave(frame_no):
+    """프레임 번호에 따른 0.0~1.0 사인파(하트비트처럼 부드러운 밝기 변화)."""
+    try:
+        f = float(frame_no)
+    except (TypeError, ValueError):
+        f = 0.0
+    phase = (f % float(LOADING_PULSE_FRAMES)) / float(LOADING_PULSE_FRAMES)
+    return 0.5 + 0.5 * math.sin(2.0 * math.pi * phase)
+
+
+def _loading_word_rgb(pal, frame_no):
+    """LOADING 문자열의 현재 프레임 색. 제한 팔레트는 팔레트 내 단계 전환."""
+    wave = _loading_pulse_wave(frame_no)
+    if pal.get("restrictedPalette") or pal.get("bannerStyle") == "steps":
+        shades = [c for c in (pal.get("off"), pal.get("hint"), pal.get("text_bright")) if c]
+        if not shades:
+            return (255, 255, 255)
+        idx = min(len(shades) - 1, int(wave * len(shades)))
+        return shades[idx]
+    stops = pal.get("banner") or []
+    base = stops[2] if len(stops) > 2 else (pal.get("orb_body") or pal.get("ok") or (96, 255, 144))
+    return _scale_rgb(base, 0.35 + 0.65 * wave)
+
+
+def render_loading_frame(width=78, height=24, frame_no=0, color=None, theme=None, spinner_frame=None):
+    """로딩 전용 중앙 화면: SILENT 배너 + 스피너 + 하트비트 LOADING.
+
+    평소 Monitor 화면에는 배너를 두지 않고, 로딩 중에만 이 화면을 보여 준다.
+    frame_no가 바뀌면 LOADING 밝기가 사인파(0.35~1.0)로 부드럽게 오르내린다.
     """
-    if filler <= 0:
-        return []
-    pal = _theme_palette(palette)
-    border_code = _fg_code(pal["border"])
-    sep = _box_rule("├", "─", "┤", inner_w, color_on, border_code)
-    if filler == 1:
-        return [sep]
-    header = "  LOGS (tail)" if log_lines else "  SUMMARY"
-    out = [sep, _box_line(_c(header, _fg_code(pal["accent"], True), color_on), inner_w, color_on, border_code)]
-    room = filler - 2
-    style = _fg_code(pal["text_dim"])
-    if log_lines:
-        body = ["  " + _clip(ln, max(1, inner_w - 2)) for ln in log_lines[-room:]] if room > 0 else []
+    pal = _theme_palette(theme)
+    color_on = _use_color(color)
+    try:
+        w, h = _clamp_size(width, height)
+    except (TypeError, ValueError):
+        w, h = MIN_TERM_W, MIN_TERM_H
+    spin_i = frame_no if spinner_frame is None else spinner_frame
+    try:
+        spin_i = int(spin_i)
+    except (TypeError, ValueError):
+        spin_i = 0
+    spin = SPINNER_FRAMES[spin_i % len(SPINNER_FRAMES)]
+    banner = list(COMPACT_BANNER)
+    banner_w = max(_disp_width(b) for b in banner)
+    use_banner = (w >= banner_w + 2) and (h >= len(banner) + 3)
+    banner_lines = []
+    if use_banner:
+        for i, ln in enumerate(banner):
+            colored = _gradient_line(ln, i, len(banner), color_on, stops=pal["banner"],
+                                     discrete=(pal.get("bannerStyle") == "steps"))
+            pad = max(0, (w - _disp_width(ln)) // 2)
+            rendered = _truncate_ansi(" " * pad + colored, w)
+            rendered += " " * max(0, w - _disp_width(rendered))
+            banner_lines.append(rendered)
     else:
-        body = ["  " + _clip(ln, max(1, inner_w - 2)) for ln in summary_lines[:room]] if room > 0 else []
-    for ln in body:
-        out.append(_box_line(_c(ln, style, color_on), inner_w, color_on, border_code))
-    while len(out) < filler:
-        out.append(_box_line("", inner_w, color_on, border_code))
-    return out[:filler]
+        logo = "SILENT"
+        logo_line = _c(logo, _fg_code(pal.get("accent") or pal["ok"], True), color_on)
+        pad = max(0, (w - _disp_width(logo)) // 2)
+        rendered = _truncate_ansi(" " * pad + logo_line, w)
+        rendered += " " * max(0, w - _disp_width(rendered))
+        banner_lines.append(rendered)
+    word_plain = f"{spin} LOADING"
+    if color_on:
+        word_line = (_c(spin, _fg_code(pal.get("accent") or pal["ok"], True), color_on)
+                     + " "
+                     + _c("LOADING", _fg_code(_loading_word_rgb(pal, frame_no), True), color_on))
+    else:
+        word_line = word_plain
+    pad = max(0, (w - _disp_width(word_plain)) // 2)
+    word_line = _truncate_ansi(" " * pad + word_line, w)
+    word_line += " " * max(0, w - _disp_width(word_line))
+    block = banner_lines + [word_line]
+    top = max(0, (h - len(block)) // 2)
+    lines = [""] * top + block
+    while len(lines) < h:
+        lines.append("")
+    return "\n".join(lines[:h])
 
 
 def render_frame(
@@ -1751,8 +1840,23 @@ def render_frame(
     ime_lang="EN",
     fps=None,
     theme=None,
+    loading=False,
+    loading_frame=0,
+    sys_info=None,
+    storage_summary=None,
 ):
-    """Render a gradient dual-bar dashboard frame."""
+    """미니멀 Monitor 화면: 상단 1줄 요약 · 상태 점 목록 · 하단 1줄 단축키.
+
+    평소 화면에는 SILENT 배너를 넣지 않는다. loading=True일 때만 중앙 배너와
+    스피너·하트비트 LOADING을 그린다. max_height가 주어지면 정확히 그 높이만큼
+    줄을 채워 앱 셸 본문 아래 빈 줄이 남지 않게 한다.
+    """
+    if loading:
+        lw = max_width if max_width is not None else 78
+        lh = max_height if max_height is not None else 24
+        return render_loading_frame(lw, lh, frame_no=loading_frame, spinner_frame=loading_frame,
+                                    color=color, theme=theme)
+
     pal = _theme_palette(theme)
     border_code = _fg_code(pal["border"])
     color_on = _use_color(color)
@@ -1785,281 +1889,256 @@ def render_frame(
     ssh_state = ssh.get("state", "none")
     ssh_age = ssh.get("ageSeconds")
     ssh_label = f"SSH: {ssh_state}" + (f" ({ssh_age}s)" if ssh_age is not None else "")
-    ssh_code = (
-        _fg_code(pal["ok"])
-        if ssh_state == "fresh"
-        else (_fg_code(pal["warn"]) if ssh_state == "stale" else _fg_code(pal["off"]))
-    )
 
     fkeys = [
         ("j/k", "Move"),
         ("Enter", "Start/Stop"),
-        ("Space", "VUI"),
-        ("s", "Start"),
-        ("x", "Stop"),
         ("r", "Refresh"),
-        ("u", "Update"),
-        ("/", "Filter"),
-        ("l", "Log"),
-        ("d", "Disk"),
+        ("d", "Storage"),
         ("q", "Quit"),
     ]
 
     devices = ssh.get("devices") or []
-    dev_plain = ""
-    if devices:
-        dev_plain = "DEVICES  " + "   ".join(
-            f"{d['name']} {'OK' if d['ok'] else 'NG'}" for d in devices
-        )
-    dev_line = dev_plain
 
-    # Fit box inside shared terminal bounds (centered on ultrawide/TV).
     if max_width is not None:
         clamped_w, _ = _clamp_size(max_width, max_height if max_height is not None else MIN_TERM_H)
-        inner_w = clamped_w - 4
-        # Wide row = pointer(1)+sp+badge(6)+2sp+name_w+2sp+port(6)+2sp+task(10)
-        name_w = max(10, min(48, inner_w - 30))
+        inner_w = max(8, clamped_w - 4)
     else:
-        name_w = max((_disp_width(s["name"]) for s in services), default=14)
-        name_w = max(24, min(name_w, 48))
-        inner_w = max(
-            74,
-            *(_disp_width(b) for b in COMPACT_BANNER),
-            _disp_width(dev_line),
-            _disp_width(_format_fkey_bar(fkeys, 0, False)),
-            name_w + 30,
-        )
+        clamped_w = None
+        inner_w = 74
 
     eff_max_h = None
     if max_height is not None:
         _, eff_max_h = _clamp_size(max_width if max_width is not None else MIN_TERM_W, max_height)
 
-    wide_ok = inner_w >= max(_disp_width(b) for b in COMPACT_BANNER)
-    tall_ok = (eff_max_h is None) or (eff_max_h >= 26)
-    show_banner = wide_ok and tall_ok
-    banner_lines = (
-        [_gradient_line(ln, i, len(COMPACT_BANNER), color_on, stops=pal["banner"],
-                        discrete=(pal.get("bannerStyle") == "steps"))
-         for i, ln in enumerate(COMPACT_BANNER)]
-        if show_banner
-        else []
-    )
-
-    # Responsive layout modes:
-    # - narrow portrait (inner_w < NARROW_MONITOR_W): 2-line card per service,
-    #   falling back to compressed 1-line rows only when height is scarce.
-    # - tall screens (eff_max_h >= TALL_MONITOR_H): leftover rows become a
-    #   summary panel (or an auto-expanded log tail when log_lines are given).
     narrow = inner_w < NARROW_MONITOR_W
     card_mode = narrow and (eff_max_h is None or eff_max_h >= CARD_MIN_H)
-    tall_mode = eff_max_h is not None and eff_max_h >= TALL_MONITOR_H
+    if not narrow:
+        name_w = max(8, min(40, inner_w - 26))
+    else:
+        name_w = max(6, inner_w - 12)
 
-    # Center horizontally on ultrawide/TV terminals
     left_pad = ""
-    if max_width is not None and max_width > inner_w + 4:
-        left_pad = " " * ((max_width - (inner_w + 4)) // 2)
+    if max_width is not None and clamped_w is not None and max_width > clamped_w:
+        left_pad = " " * ((max_width - clamped_w) // 2)
 
     sel_bg = _bg_fg_code(pal["sel_bg"], pal["sel_fg"], True)
+    dot_color = {
+        "ok": _fg_code(pal["ok"], True),
+        "warn": _fg_code(pal["warn"], True),
+        "down": _fg_code(pal["down"], True),
+        "off": _fg_code(pal["off"]),
+    }
+
+    def _svc_dot(svc):
+        if svc.get("pending"):
+            return "warn"
+        if svc["alive"] and (svc["port"] <= 0 or svc["portOk"]):
+            return "ok"
+        if svc["alive"]:
+            return "warn"
+        if svc.get("expectedOff"):
+            return "off"
+        return "down"
+
     row_blocks = []
     for idx, svc in enumerate(shown):
         is_sel = idx == selected
         pointer = _c(">", _fg_code(pal["accent"], True), color_on) if is_sel else " "
         sel_prefix = ">" if is_sel else " "
-        badge = _status_badge(svc, color_on=color_on, palette=pal)
-        badge_plain = _status_badge(svc, color_on=False, palette=pal)
+        dcls = _svc_dot(svc)
+        dot = _c("●", dot_color[dcls], color_on)
         port_s = f":{svc['port']}" if svc["port"] > 0 else "-"
         task_s = "Processing" if svc.get("pending") else (svc["taskState"] or "-")
         if card_mode:
-            # 2-line card: line 1 uses the full width for state + name,
-            # line 2 keeps port/task details (never dropped on narrow screens).
-            name_text = _clip(svc["name"], max(4, inner_w - 9))
-            raw1 = f"{sel_prefix} {badge_plain} {name_text}"
-            line1 = f"{pointer} {badge} {name_text}"
-            detail = _clip(f"    port: {port_s}  ·  task: {task_s}", inner_w)
+            name_text = _clip(svc["name"], max(4, inner_w - 4))
+            raw1 = f"{sel_prefix} ● {name_text}"
+            line1 = f"{pointer} {dot} {name_text}"
+            detail_plain = f"    {port_s}  {_clip(task_s, 16)}"
             if is_sel and color_on:
                 line1 = f"\x1b[{sel_bg}m{_pad(raw1, inner_w)}\x1b[0m"
-                detail = f"\x1b[{sel_bg}m{_pad(detail, inner_w)}\x1b[0m"
+                detail = f"\x1b[{sel_bg}m{_pad(detail_plain, inner_w)}\x1b[0m"
             else:
-                detail = _c(detail, _fg_code(pal["text_dim"]), color_on)
+                detail = _c(detail_plain, _fg_code(pal["text_dim"]), color_on)
             row_blocks.append([
                 _box_line(line1, inner_w, color_on, border_code),
                 _box_line(detail, inner_w, color_on, border_code),
             ])
         elif narrow:
-            # 1-line compressed fallback for short narrow screens.
-            name_text = _clip(svc["name"], max(4, inner_w - 9))
-            raw = f"{sel_prefix} {badge_plain} {name_text}"
-            row_plain = f"{pointer} {badge} {name_text}"
+            name_text = _clip(svc["name"], max(4, inner_w - 6))
+            raw = f"{sel_prefix} ● {name_text}"
+            line1 = f"{pointer} {dot} {name_text}"
             if is_sel and color_on:
-                row_plain = f"\x1b[{sel_bg}m{_pad(raw, inner_w)}\x1b[0m"
-            row_blocks.append([_box_line(row_plain, inner_w, color_on, border_code)])
+                line1 = f"\x1b[{sel_bg}m{_pad(raw, inner_w)}\x1b[0m"
+            row_blocks.append([_box_line(line1, inner_w, color_on, border_code)])
         else:
             name_text = _pad(_clip(svc["name"], name_w), name_w)
-            raw = f"{sel_prefix} {badge_plain}  {name_text}  {_pad(port_s, 6)}  {_pad(_clip(task_s, 10), 10)}"
-            row_plain = f"{pointer} {badge}  {name_text}  {_pad(port_s, 6)}  {_pad(_clip(task_s, 10), 10)}"
+            task_text = _pad(_clip(task_s, 10), 10)
+            raw = f"{sel_prefix} ● {_pad(_clip(svc['name'], name_w), name_w)}  {_pad(port_s, 6)}  {task_text}"
+            row_plain = f"{pointer} {dot} {name_text}  {_pad(port_s, 6)}  {task_text}"
             if is_sel and color_on:
                 row_plain = f"\x1b[{sel_bg}m{_pad(raw, inner_w)}\x1b[0m"
             row_blocks.append([_box_line(row_plain, inner_w, color_on, border_code)])
 
-    # Top title status bar
-    now_s = now_full if inner_w >= 46 else now_short
-    app_label = f"{app_name} {pal['headerTag']}".strip() if pal.get("headerTag") else app_name
-    top_left = f" {_clip(app_label, max(8, inner_w - 12))}  {_clip(ver, max(0, inner_w - 22))}".rstrip()
-    top_right = f"{_fps_tag(fps)} {now_s} " if fps is not None else f"{now_s} "
-    top_total = inner_w + 2
-    if _disp_width(top_left) + _disp_width(top_right) + 1 > top_total:
-        top_left = _clip(f" {app_label}", max(4, top_total - _disp_width(top_right) - 1))
-    top_gap = max(1, top_total - _disp_width(top_left) - _disp_width(top_right))
-    top_bar = top_left + (" " * top_gap) + top_right
-    if color_on:
-        top_bar = f"\x1b[{_bg_fg_code(pal['top_bg'], pal['text'], True)}m{top_bar}\x1b[0m"
-
-    meta_parts = [
-        f"UP {_c(str(ok_cnt), _fg_code(pal['ok'], True), color_on)}/{len(services)}",
-    ]
+    # 상단 1줄 요약: 장비 · UP · CPU/RAM · SSH · IME
+    host = devices[0]["name"] if devices else "local"
+    summary_parts = [host,
+                     f"{_c('UP ' + str(ok_cnt), _fg_code(pal['ok'], True), color_on)}/{len(services)}"]
     if warn_cnt:
-        meta_parts.append(f"WARN {_c(str(warn_cnt), _fg_code(pal['warn'], True), color_on)}")
+        summary_parts.append(_c(f"WARN {warn_cnt}", _fg_code(pal["warn"], True), color_on))
     if down_cnt:
-        meta_parts.append(f"DOWN {_c(str(down_cnt), _fg_code(pal['down'], True), color_on)}")
-    meta_parts.append(_c(ssh_label, ssh_code, color_on))
-    ime_color = _fg_code(pal["warn"], True) if ime_lang == "한" else _fg_code(pal["accent"])
-    meta_parts.append(_c(f"[{ime_lang}]", ime_color, color_on))
+        summary_parts.append(_c(f"DOWN {down_cnt}", _fg_code(pal["down"], True), color_on))
+    if isinstance(sys_info, dict):
+        cpu = sys_info.get("cpu_pct")
+        ram = sys_info.get("ram_pct")
+        if cpu is not None:
+            summary_parts.append(f"CPU {_nexus_fmt_pct(cpu)}")
+        if ram is not None:
+            summary_parts.append(f"RAM {_nexus_fmt_pct(ram)}")
+    summary_parts.append(ssh_label)
+    summary_parts.append(f"[{ime_lang}]")
     if upd_badge and inner_w >= 62:
-        meta_parts.append(upd_badge)
+        summary_parts.append(upd_badge)
     if query or filtering:
-        q_disp = f"/{query}{'_' if filtering else ''}"
-        meta_parts.append(_c(f"FILTER {q_disp}", _fg_code(pal["accent"], True), color_on))
-    meta_line = _clip("  |  ".join(meta_parts), inner_w)
+        summary_parts.append(f"FILTER /{query}{'_' if filtering else ''}")
+    summary_line = _clip(" · ".join(summary_parts), inner_w)
 
-    lines = [
-        top_bar,
-        _box_rule("╭", "─", "╮", inner_w, color_on, border_code),
-    ]
-    if banner_lines:
-        for b in banner_lines:
-            lines.append(_box_line(b, inner_w, color_on, border_code))
-        sub = _rgb("   local control panel  ·  zero-dependency TUI", *pal["subtitle"], color_on)
-        lines.append(_box_line(sub, inner_w, color_on, border_code))
-        lines.append(_box_rule("├", "─", "┤", inner_w, color_on, border_code))
-    lines.append(_box_line(meta_line, inner_w, color_on, border_code))
-    lines.append(_box_rule("├", "─", "┤", inner_w, color_on, border_code))
+    # 선택된 항목만 상세/제어 안내를 한 줄로 보여 준다
+    detail_line = ""
+    sel_svc = shown[selected] if shown and 0 <= selected < len(shown) else None
+    if sel_svc is not None and not (narrow and eff_max_h is not None and eff_max_h < CARD_MIN_H):
+        pids = sel_svc.get("pids") or []
+        pid_s = (" pid " + ",".join(str(p) for p in pids[:3])) if pids else ""
+        port_s = f":{sel_svc['port']}" if sel_svc["port"] > 0 else "-"
+        task_s = "Processing" if sel_svc.get("pending") else (sel_svc["taskState"] or "-")
+        action_label = "끄기" if sel_svc.get("alive") else "켜기"
+        detail_plain = f"{sel_svc['name']} · port {port_s} · task {task_s}{pid_s} · [Enter] {action_label}"
+        detail_line = _c(_clip(" " + detail_plain, inner_w), _fg_code(pal["text_dim"]), color_on)
 
-    if narrow:
-        col_head = f"  {_pad('STATE', 6)} SERVICE"
+    # 가벼운 Storage 요약 1줄 ([d] 또는 클릭으로 상세 트리 확대)
+    if isinstance(storage_summary, dict):
+        st_repo = storage_summary.get("repo") or "repo"
+        st_total = storage_summary.get("total_text") or storage_summary.get("total_pretty") or "-"
+        st_git = storage_summary.get("git_text") or storage_summary.get("git_pretty") or "-"
+        st_text = f"{st_repo}  {st_total}  ·  .git {st_git}"
+        if storage_summary.get("scanning"):
+            st_text += "  ·  scanning…"
+        st_text += "  [d] 상세"
+    elif isinstance(storage_summary, str) and storage_summary.strip():
+        st_text = storage_summary.strip()
+        if "[d]" not in st_text:
+            st_text += "  [d] 상세"
     else:
-        col_head = f"  {_pad('STATE', 6)}  {_pad('SERVICE', name_w)}  {_pad('PORT', 6)}  TASK"
-    lines.append(_box_line(_c(col_head, _fg_code(pal["off"], True), color_on), inner_w, color_on, border_code))
+        st_text = "[d] 상세 용량"
+    storage_line = _clip("Storage  " + st_text, inner_w)
+    if color_on:
+        storage_line = (_c("Storage", _fg_code(pal["accent"], True), color_on)
+                        + _clip(storage_line, inner_w)[len("Storage"):])
 
-    # Blocks after the service list are counted before windowing so short
-    # terminals never push the border/footer off-screen.
-    dev_block = []
-    if dev_line:
-        dev_block = [
-            _box_rule("├", "─", "┤", inner_w, color_on, border_code),
-            _box_line(_clip(dev_line, inner_w), inner_w, color_on, border_code),
-        ]
     log_block = []
     if show_logs:
-        log_block.append(_box_rule("├", "─", "┤", inner_w, color_on, border_code))
-        log_block.append(_box_line(_c("LOGS (recent)", _fg_code(pal["accent"], True), color_on), inner_w, color_on, border_code))
-        tail = log_lines if log_lines is not None else []
+        log_block.append(_box_line(_c("Logs", _fg_code(pal["accent"], True), color_on), inner_w, color_on, border_code))
+        tail = list(log_lines or [])
         if not tail:
             log_block.append(_box_line(_c("  (표시할 로그 없음)", _fg_code(pal["off"]), color_on), inner_w, color_on, border_code))
         else:
-            for ln in tail[-5:]:
-                log_block.append(_box_line(_c("  " + _clip(ln, inner_w - 2), _fg_code(pal["text_dim"]), color_on), inner_w, color_on, border_code))
+            for ln in tail[-4:]:
+                log_block.append(_box_line(_c("  " + _clip(ln, inner_w - 2), _fg_code(pal["text_dim"]), color_on),
+                                           inner_w, color_on, border_code))
 
-    tail_reserve = 2 + (1 if message else 0)  # bottom rule + fkey bar + optional message
-    fixed_after = len(dev_block) + len(log_block) + tail_reserve
-    total_block_lines = sum(len(b) for b in row_blocks)
+    # 외곽: 상단 테두리 · 내부 · 하단 테두리 · 단축키 1줄 (+ 선택 메시지)
+    app_label = f"{app_name} {pal['headerTag']}".strip() if pal.get("headerTag") else app_name
+    title_left = f"{app_label} {ver}".strip()
+    now_s = now_full if inner_w >= 46 else now_short
+    right_bits = []
+    if fps is not None:
+        right_bits.append(_fps_tag(fps))
+    right_bits.append(now_s)
+    short_border = inner_w < 40
+    if short_border:
+        title_left = ""
+    top_rule = _box_titled_rule("╭", "╮", title_left, " ".join(right_bits), inner_w,
+                                color_on, border_code)
+    bottom_rule = _box_rule("╰", "─", "╯", inner_w, color_on, border_code)
 
-    # Vertical windowing over whole blocks (1-line rows or 2-line cards).
-    avail_lines = None
-    if eff_max_h is not None:
-        avail_lines = max(1, eff_max_h - len(lines) - fixed_after)
+    message_line = ""
+    if message:
+        message_line = f"  {_rgb('>', *pal['message'], color_on, bold=True)} {_clip(message, max(10, inner_w - 4))}"
 
-    scroll_note = ""
-    visible_blocks = []
-    if not row_blocks:
-        empty_msg = f"  (필터 '{query}' 결과 없음)" if query else "  (등록된 서비스 없음)"
-        lines.append(_box_line(_c(_clip(empty_msg, inner_w), _fg_code(pal["off"]), color_on), inner_w, color_on, border_code))
-    elif avail_lines is None or total_block_lines <= avail_lines:
-        visible_blocks = row_blocks
-    else:
-        avail = max(1, avail_lines - 1)  # reserve the scroll note line
-        line_starts = []
-        pos = 0
-        for blk in row_blocks:
-            line_starts.append(pos)
-            pos += len(blk)
-        sel_idx = min(max(0, selected), len(row_blocks) - 1)
-        sel_mid = line_starts[sel_idx] + len(row_blocks[sel_idx]) // 2
-        win_start = max(0, min(sel_mid - avail // 2, total_block_lines - avail))
-        win_end = win_start + avail
-        vis = [i for i, (s, blk) in enumerate(zip(line_starts, row_blocks))
-               if s >= win_start and s + len(blk) <= win_end]
-        if sel_idx not in vis:
-            vis = [sel_idx]
-        visible_blocks = [row_blocks[i] for i in vis]
-        scroll_note = f"{vis[0] + 1}-{vis[-1] + 1}/{len(row_blocks)}"
-
-    for blk in visible_blocks:
-        lines.extend(blk)
-
-    if scroll_note:
-        lines.append(_box_line(_c(f"  ↕ {scroll_note}", _fg_code(pal["off"]), color_on), inner_w, color_on, border_code))
-
-    lines.extend(dev_block)
-    lines.extend(log_block)
-
-    # Tall screens: fill the leftover vertical space exactly (never overflow).
-    if tall_mode:
-        filler = eff_max_h - len(lines) - tail_reserve
-        if filler > 0:
-            auto_logs = log_lines if (log_lines and not show_logs) else None
-            summary_lines = []
-            if not auto_logs:
-                off_cnt = sum(1 for s in services if not s["alive"] and s.get("expectedOff"))
-                summary_lines = [
-                    f"SERVICES  total {len(services)}  UP {ok_cnt}  WARN {warn_cnt}  DOWN {down_cnt}  OFF {off_cnt}",
-                    f"SSH       {ssh_label}",
-                ]
-                if devices:
-                    ok_dev = sum(1 for d in devices if d.get("ok"))
-                    summary_lines.append(f"DEVICES   {len(devices)}  OK {ok_dev}  NG {len(devices) - ok_dev}")
-                summary_lines.append(f"APP       {app_name}  {ver}")
-                if services:
-                    summary_lines.append("")
-                    summary_lines.append("SERVICE DETAIL")
-                    for svc in services:
-                        b_plain = _status_badge(svc, color_on=False).strip()
-                        p_s = f":{svc['port']}" if svc["port"] > 0 else "-"
-                        t_s = "Processing" if svc.get("pending") else (svc["taskState"] or "-")
-                        pids = svc.get("pids") or []
-                        pid_s = ("  pid " + ",".join(str(p) for p in pids[:3])) if pids else ""
-                        summary_lines.append(f"  {svc['name']}  [{b_plain}]  port {p_s}  task {t_s}{pid_s}")
-                if devices:
-                    summary_lines.append("")
-                    summary_lines.append("SSH DEVICES")
-                    for d in devices:
-                        ms = f"  {d.get('ms', 0)}ms" if d.get("ms") else ""
-                        err = f"  {d.get('error')}" if (not d.get("ok") and d.get("error")) else ""
-                        summary_lines.append(f"  {d['name']}  {'OK' if d.get('ok') else 'NG'}{ms}{err}")
-            lines.extend(_monitor_tall_panel(filler, inner_w, color_on, auto_logs, summary_lines, palette=pal))
-
-    lines.append(_box_rule("╰", "─", "╯", inner_w, color_on, border_code))
     fkey_raw = _format_fkey_bar(fkeys, inner_w, color_on, palette=pal)
     if _disp_width(fkey_raw) > inner_w + 1:
         fkey_raw = _clip(ANSI_RE.sub("", fkey_raw), inner_w)
-    lines.append(" " + fkey_raw)
+    footer_line = " " + fkey_raw
 
-    if message:
-        lines.append(f"  {_rgb('>', *pal['message'], color_on, bold=True)} {_clip(message, max(10, inner_w - 4))}")
+    fixed_inside = 1 + 1 + len(log_block)  # summary + storage + logs
+    if detail_line:
+        fixed_inside += 1
+    outer_extra = 2 + 1 + (1 if message else 0)  # top/bottom rules + footer + optional message
+
+    visible_blocks = []
+    scroll_note = ""
+    total_block_lines = sum(len(b) for b in row_blocks)
+    if eff_max_h is not None:
+        avail_for_rows = max(1, eff_max_h - outer_extra - fixed_inside)
+        if row_blocks and total_block_lines > avail_for_rows:
+            avail = max(1, avail_for_rows)
+            line_starts = []
+            pos = 0
+            for blk in row_blocks:
+                line_starts.append(pos)
+                pos += len(blk)
+            sel_idx = min(max(0, selected), len(row_blocks) - 1)
+            sel_mid = line_starts[sel_idx] + len(row_blocks[sel_idx]) // 2
+            win_start = max(0, min(sel_mid - avail // 2, total_block_lines - avail))
+            win_end = win_start + avail
+            vis = [i for i, (s, blk) in enumerate(zip(line_starts, row_blocks))
+                   if s >= win_start and s + len(blk) <= win_end]
+            if sel_idx not in vis:
+                vis = [sel_idx]
+            visible_blocks = [row_blocks[i] for i in vis]
+            if len(vis) < len(row_blocks):
+                scroll_note = f"{vis[0] + 1}-{vis[-1] + 1}/{len(row_blocks)}"
+        else:
+            visible_blocks = row_blocks
+    else:
+        visible_blocks = row_blocks
+
+    lines = [top_rule]
+    lines.append(_box_line(summary_line, inner_w, color_on, border_code))
+    if not row_blocks:
+        empty_msg = f" (필터 '{query}' 결과 없음)" if query else " (등록된 서비스 없음)"
+        lines.append(_box_line(_c(_clip(empty_msg, inner_w), _fg_code(pal["off"]), color_on),
+                               inner_w, color_on, border_code))
+    for blk in visible_blocks:
+        lines.extend(blk)
+    # 남는 세로 공간은 목록 아래 여백으로 두고, 하단 정보·단축키는 아래에 고정한다.
+    used_inside = sum(len(b) for b in visible_blocks) + (1 if not row_blocks else 0) + fixed_inside
+    if eff_max_h is not None:
+        spacer = eff_max_h - outer_extra - used_inside
+        if spacer > 0:
+            for _ in range(spacer):
+                lines.append(_box_line("", inner_w, color_on, border_code))
+    lines.extend(log_block)
+    if detail_line:
+        lines.append(_box_line(detail_line, inner_w, color_on, border_code))
+    lines.append(_box_line(storage_line, inner_w, color_on, border_code))
+    lines.append(bottom_rule)
+    if scroll_note and _disp_width(footer_line) + _disp_width(scroll_note) + 2 <= inner_w:
+        footer_line = footer_line.rstrip() + "  " + scroll_note
+    lines.append(footer_line)
+    if message_line:
+        lines.append(message_line)
+
+    if eff_max_h is not None:
+        if len(lines) > eff_max_h:
+            # 최소 높이에서도 상태바·하단 테두리가 사라지지 않게 상단부터 자른다
+            lines = lines[:eff_max_h]
+        elif len(lines) < eff_max_h:
+            lines.extend([""] * (eff_max_h - len(lines)))
     if left_pad:
         lines = [left_pad + ln for ln in lines]
-    if eff_max_h is not None and len(lines) > eff_max_h:
-        lines = lines[:eff_max_h]
     return "\n".join(lines)
+
 
 _last_mouse = {"x": 0, "y": 0, "button": 0, "left_down": False}
 
@@ -2478,6 +2557,25 @@ def repo_size_listing(tree, rel_parts=(), include_git=False, sort_by="size"):
     return display_total, cur_total, items, git_size
 
 
+def repo_size_summary(tree, fmt_fn=None, repo_name="repo", scanning=False):
+    """Monitor 안 Storage 요약 1줄용 데이터(TUI·웹 공통 단일 정본)."""
+    if fmt_fn is None:
+        fmt_fn = lambda n: f"{n}B"
+    display_total, cur_total, items, git_size = repo_size_listing(
+        tree, rel_parts=(), include_git=False, sort_by="size")
+    top = [{"name": name, "size": size, "text": fmt_fn(size)}
+           for name, size, _is_dir in items[:3]]
+    return {
+        "repo": repo_name,
+        "total": display_total,
+        "total_text": fmt_fn(display_total),
+        "git": git_size,
+        "git_text": fmt_fn(git_size),
+        "top": top,
+        "scanning": bool(scanning),
+    }
+
+
 def render_repo_size_frame(
     tree,
     rel_parts=(),
@@ -2714,17 +2812,43 @@ def render_m11_frame(listing, *, width=78, height=24, cursor=0, selected=None,
 
 
 # --- 공통 앱 쉘 (3단: 탭바·본문·상태바 / 확장형 4단: 메뉴바·탭바·본문·상태바) ---
+def render_settings_frame(width=78, height=24, *, theme=None, theme_name="crt-green",
+                          rain=True, voice_backend="", keybindings=None, color=None):
+    """TUI Settings 탭: 현재 설정을 읽기 전용으로 요약하고 변경은 웹에 안내한다."""
+    pal = _theme_palette(theme)
+    color_on = _use_color(color)
+    border_code = _fg_code(pal["border"])
+    width, height = _clamp_size(width, height)
+    inner_w = max(8, width - 4)
+    kb = keybindings if isinstance(keybindings, dict) else core.DEFAULT_TUI_KEYBINDINGS
+    rows = [
+        f"Theme       {theme_name}",
+        f"Code rain   {'ON' if rain else 'OFF'}",
+        f"Voice       {voice_backend or '-'}",
+        f"Keys        prev {kb.get('prevView')} / next {kb.get('nextView')}",
+        "",
+        "웹 Settings 탭에서 변경할 수 있습니다.",
+    ]
+    lines = [_box_rule("╭", "─", "╮", inner_w, color_on, border_code)]
+    for row in rows:
+        lines.append(_box_line(_clip(row, inner_w), inner_w, color_on, border_code))
+    while len(lines) < height - 1:
+        lines.append(_box_line("", inner_w, color_on, border_code))
+    lines.append(_box_rule("╰", "─", "╯", inner_w, color_on, border_code))
+    return "\n".join(lines[:height])
+
+
 # 좌표·탭 히트박스는 app_shell_layout() 한 곳에서만 계산하고 render_app_shell()과
 # app_shell_click_tab()이 그 결과를 그대로 쓴다. tray-config.json tui.shell.menuBar로
 # 4단(True, 기본)과 3단(False)을 전환하며, menuBar 슬롯은 좌표에 이미 포함돼 있다.
 APP_SHELL_TABS = (
     {"view": "nexus", "label": "Nexus", "short": "Nx"},
     {"view": "monitor", "label": "Monitor", "short": "Mon"},
-    {"view": "repo_size", "label": "Storage", "short": "Stor"},
     {"view": "m11", "label": "M11", "short": "M11"},
     {"view": "settings", "label": "Settings", "short": "Set"},
 )
-APP_SHELL_VIEW_ALIASES = {"main": "monitor", "repo": "repo_size"}
+# Storage는 Monitor 안의 하위 뷰(d/클릭)라 별도 탭이 없다. 옛 이름은 Monitor로 별칭 처리한다.
+APP_SHELL_VIEW_ALIASES = {"main": "monitor", "repo": "monitor", "repo_size": "monitor"}
 APP_SHELL_MENU_ITEMS = ("File", "View", "Theme", "Voice", "Help")
 
 
@@ -2888,7 +3012,7 @@ def render_app_shell(
         now_hm = datetime.datetime.now().strftime("%H:%M")
         state_s = str(state or "IDLE")
         voice_s = str(voice_backend or "-")
-        status_text = f"◀/▶ 전환 · 1-5 탭 · {state_s} · {_app_shell_theme_name(theme)} · {voice_s} · {now_hm}"
+        status_text = f"◀/▶ 전환 · 1-4 탭 · {state_s} · {_app_shell_theme_name(theme)} · {voice_s} · {now_hm}"
         if hint:
             status_text += f" · {hint}"
         status_text = _pad(_clip(" " + status_text, width), width)
@@ -2937,6 +3061,8 @@ def run_tui(config_path, screensaver_img=None):
     show_logs = False
     screensaver = False
     nexus = True  # 첫 화면은 Nexus
+    settings_view = False
+    refreshing = False
     repo_size_view = False
     repo_root = repo_size_root()
     repo_mod = None
@@ -3041,14 +3167,13 @@ def run_tui(config_path, screensaver_img=None):
     # 첫 상태 조회가 느리므로 스피너를 돌리며 배경에서 가져온다
     _spin_done = threading.Event()
     def _spinner():
-        frames = "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏"
         i = 0
-        spin_code = _fg_code(core.THEMES[active_theme]["border_bright"])
         while not _spin_done.is_set():
-            import shutil
-            ts = shutil.get_terminal_size()
-            row, col = max(1, ts.lines // 2), max(1, (ts.columns - 12) // 2)
-            sys.stdout.write(f"\x1b[{row};{col}H\x1b[{spin_code}m{frames[i % len(frames)]} Loading...\x1b[0m")
+            ts = shutil.get_terminal_size((78, 24))
+            vw, vh = _viewport_size(ts)
+            fr = render_loading_frame(vw, vh, frame_no=i, spinner_frame=i,
+                                      color=True, theme=active_theme)
+            sys.stdout.write("\x1b[H" + fr + "\x1b[J")
             sys.stdout.flush()
             i += 1
             _spin_done.wait(0.08)
@@ -3107,21 +3232,25 @@ def run_tui(config_path, screensaver_img=None):
         run_bg(fn)
 
     def apply_view(view_name):
-        """VIEW_ORDER·앱 쉘 탭의 화면 이름으로 TUI 화면 상태를 전환한다."""
-        nonlocal nexus, screensaver, repo_size_view, m11_view, m11_cursor, ss_frame, nexus_minimized, nexus_focused
-        nonlocal chat_drag_active
+        """4탭(nexus·monitor·m11·settings)과 내부 저장소 뷰로 TUI 화면 상태를 전환한다."""
+        nonlocal nexus, screensaver, repo_size_view, m11_view, settings_view
+        nonlocal m11_cursor, ss_frame, nexus_minimized, nexus_focused, chat_drag_active
         chat_drag_active = False
+        view_name = APP_SHELL_VIEW_ALIASES.get(view_name, view_name)
         nexus = view_name == "nexus"
         screensaver = view_name == "screensaver"
-        repo_size_view = view_name == "repo_size"
+        settings_view = view_name == "settings"
+        repo_size_view = view_name in ("repo_size", "repo")
         m11_view = view_name == "m11"
         if nexus:
-            # 전환키로 Nexus에 들어오면 채팅 입력란에 포커스를 주지 않아 ←/→로 계속 순환하게 둔다
-            nexus_minimized = False
+            # 전환키로 Nexus에 들어오면 포커스가 없어 채팅창이 1줄 바(최소화)로 접힌다
+            nexus_minimized = True
             nexus_focused = False
             ss_frame = 0
         elif screensaver:
             ss_frame = 0
+        elif view_name == "monitor" and repo_tree is None:
+            start_repo_scan()
         elif repo_size_view and repo_tree is None:
             start_repo_scan()
         elif m11_view:
@@ -3155,10 +3284,21 @@ def run_tui(config_path, screensaver_img=None):
         # last_mouse_position()은 1-based, app_shell_click_tab은 0-based 좌표
         return app_shell_click_tab(int(x) - 1, int(y) - 1, layout)
 
+    def _monitor_storage_summary():
+        with repo_lock:
+            r_tree, r_scan, r_mod = repo_tree, repo_scanning, repo_mod
+        if r_tree is None:
+            return {"repo": repo_root.name, "scanning": True}
+        try:
+            return repo_size_summary(r_tree, r_mod.fmt if r_mod else None,
+                                     repo_root.name, scanning=r_scan)
+        except Exception:
+            return None
+
     def _switch_tab_view(view_name):
         """탭 바 클릭 결과를 TUI 뷰로 전환한다. M11은 터미널 읽기 전용 듀얼 패널로 연다."""
         nonlocal message
-        if view_name in ("nexus", "monitor", "repo_size", "m11"):
+        if view_name in ("nexus", "monitor", "repo_size", "m11", "settings"):
             apply_view(view_name)
             return True
         label = next((t["label"] for t in APP_SHELL_TABS if t["view"] == view_name), view_name)
@@ -3228,6 +3368,8 @@ def run_tui(config_path, screensaver_img=None):
                     status = new_status
                 if new_update is not None:
                     update_info = new_update
+                if refreshing and (new_status is not None or (msg and msg.startswith("failed:"))):
+                    refreshing = False
                 for name in list(pending):
                     if msg.startswith(name + ":") or msg.startswith("failed:"):
                         pending.pop(name, None)
@@ -3444,7 +3586,18 @@ def run_tui(config_path, screensaver_img=None):
                     width=vw,
                     height=main_body_h,
                 )
-                main_view = "repo_size"
+                main_view = "monitor"  # Storage는 Monitor 안 하위 뷰므로 Monitor 탭이 활성
+            elif settings_view:
+                body = render_settings_frame(
+                    width=vw,
+                    height=main_body_h,
+                    theme=active_theme,
+                    theme_name=active_theme,
+                    rain=ss_show_rain,
+                    voice_backend=voice_backend,
+                    keybindings=keybindings,
+                )
+                main_view = "settings"
             elif m11_view:
                 if m11_listing_data is None and not m11_error:
                     load_m11_listing(m11_path)
@@ -3459,6 +3612,8 @@ def run_tui(config_path, screensaver_img=None):
                 )
                 main_view = "m11"
             else:
+                with sys_lock:
+                    sys_info = dict(sys_cache["info"]) if sys_cache["info"] else None
                 body = render_frame(
                     status,
                     selected=selected,
@@ -3473,12 +3628,16 @@ def run_tui(config_path, screensaver_img=None):
                     ime_lang=ime_lang,
                     fps=fps_value,
                     theme=active_theme,
+                    loading=refreshing,
+                    loading_frame=int(time.monotonic() * 12.5),
+                    sys_info=sys_info,
+                    storage_summary=_monitor_storage_summary(),
                 )
                 main_view = "monitor"
             frame = _wrap_shell(main_view, body, vw, vh, VOICE_STATES[voice_state_idx])
             _write_frame(frame, main_view, (vw, vh))
 
-            key = _read_key(timeout=0.1 if pending else 0.5)  # 마퀴·시계 갱신
+            key = _read_key(timeout=0.08 if (pending or refreshing) else 0.5)  # 로딩 펄스·시계 갱신
             if not key:
                 if time.monotonic() - last_input >= idle_seconds:
                     screensaver = True
@@ -3510,7 +3669,8 @@ def run_tui(config_path, screensaver_img=None):
             kl = normalize_hotkey(key)
             step = view_switch_step(key, keybindings)
             if step is not None:
-                apply_view(core.step_view("repo_size" if (repo_size_view or m11_view) else "monitor", step))
+                cur_view = ("settings" if settings_view else "m11" if m11_view else "monitor")
+                apply_view(core.step_view(cur_view, step))
                 continue
             if key == "click":
                 mx, my = last_mouse_position()
@@ -3518,6 +3678,21 @@ def run_tui(config_path, screensaver_img=None):
                 if tab_view:
                     _switch_tab_view(tab_view)
                     continue
+                # Monitor 안 Storage 요약 줄 클릭 → 상세 용량 트리로 확대 (d 키와 같은 동작)
+                if not (repo_size_view or m11_view or settings_view):
+                    row_rel = (int(my) - 1) - main_lay["content_top"]
+                    body_rows = body.split("\n") if isinstance(body, str) else []
+                    if 0 <= row_rel < len(body_rows):
+                        plain_row = ANSI_RE.sub("", body_rows[row_rel])
+                        if "Storage" in plain_row and "[d]" in plain_row:
+                            repo_size_view = True
+                            if repo_tree is None:
+                                start_repo_scan()
+                            continue
+            if settings_view:
+                if key == "esc" or kl == "q":
+                    apply_view("monitor")
+                continue
             if repo_size_view:
                 if kl in ("q", "d") or key == "esc":
                     repo_size_view = False
@@ -3679,7 +3854,8 @@ def run_tui(config_path, screensaver_img=None):
                     selected = (selected - 1) % len(services)
                 continue
             if kl == "r":
-                message = "Refreshing..."
+                message = ""
+                refreshing = True
                 run_bg(lambda: ("Refreshed",
                                 core.build_status(config_path, force=True, base_dir=base_dir, include_overview=False),
                                 None))
