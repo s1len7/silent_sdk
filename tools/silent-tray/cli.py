@@ -1,4 +1,5 @@
 # Lightweight CLI entrypoint over tools/silent-tray/core.py.
+# silent-log-exception: CLI stdout JSON/text output
 # Python standard library only. Works across Windows (full control) and
 # Linux/macOS (config/port/SSH status inspection).
 import argparse
@@ -61,6 +62,7 @@ def build_parser():
     p_pair.add_argument("--hide-token", action="store_true", help="Omit ?t=<token> query parameter")
     sub.add_parser("status", help="Show watched service statuses")
     sub.add_parser("ssh", help="Show VM SSH heartbeat status")
+    sub.add_parser("voice-ensure", help="Ensure only active voice.backend runs")
     p_start = sub.add_parser("start", help="Start a watched service by name")
     p_start.add_argument("name")
     p_stop = sub.add_parser("stop", help="Stop a watched service by name")
@@ -117,6 +119,14 @@ def main(argv=None):
             print(json.dumps(status, ensure_ascii=False, indent=2))
         else:
             print(_format_services(status))
+        return 0
+
+    if args.command == "voice-ensure":
+        res = core.ensure_voice_backend(config_path)
+        if args.json:
+            print(json.dumps(res, ensure_ascii=False, indent=2))
+        else:
+            print(f"voice={res['backend']} active={res['active_service']} stopped={res['stopped_services']} started={res['started']}")
         return 0
 
     if args.command == "ssh":

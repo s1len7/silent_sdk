@@ -114,6 +114,15 @@ class TestVoiceBackend(unittest.TestCase):
             self.assertEqual(res["action"], "already-running")
             self.assertEqual(events, [])
 
+    def test_supervisor_and_cli_wire_voice_exclusivity(self):
+        root = Path(__file__).resolve().parents[1]
+        cli_text = (root / "cli.py").read_text(encoding="utf-8")
+        tray_text = (root / "platform-windows" / "tray-status.ps1").read_text(encoding="utf-8-sig")
+        self.assertIn("voice-ensure", cli_text)
+        self.assertIn("ensure_voice_backend", cli_text)
+        self.assertIn("$inactiveVoice", tray_text)
+        self.assertIn("$cfg.voice.backend", tray_text)
+
 
 if __name__ == "__main__":
     unittest.main()
