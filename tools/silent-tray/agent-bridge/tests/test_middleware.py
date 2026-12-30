@@ -498,7 +498,7 @@ class MiddlewareTests(unittest.TestCase):
                 "assert '--input-format=text' in sys.argv",
                 "assert '--allowed-tools=Read,Glob,Grep' in sys.argv",
                 "assert '--skip-update-check' in sys.argv",
-                "assert '--mcp-default-locations=false' in sys.argv",
+                "assert '--mcp-default-locations=false' not in sys.argv",
                 "task = sys.stdin.read()",
                 "assert 'untrusted_tool' not in task",
                 "assert all(text in task for text in ('Earlier answer.', 'Follow-up.'))",
