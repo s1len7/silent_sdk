@@ -4,7 +4,7 @@
 .DESCRIPTION
   1단(0토큰): 큐 JSON에서 status=waiting_reset 이고 now >= resume_after 인
   작업을 찾는다. 없으면 LLM 호출 없이 즉시 종료한다.
-  2단: due 작업 1건을 running 으로 잠그고 OpenAgentRelay
+  2단: due 작업 1건을 running 으로 잠그고 agent-bridge
   (/v1/chat/completions)로 junie -> kilo -> freebuff 순서로 시도한다.
   전부 실패하면 지수 백오프로 waiting_reset 으로 되돌리고,
   max_attempts 에 닿으면 blocked_human 으로 전환한다.

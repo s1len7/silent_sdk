@@ -1,6 +1,6 @@
 """채팅방 포트(agentpeerchat, discord 등)가 함께 쓰는 공통 모듈.
 
-로그 형식, 프롬프트 파싱, OpenAgentRelay 호출, 긴 텍스트 나누기를
+로그 형식, 프롬프트 파싱, agent-bridge 호출, 긴 텍스트 나누기를
 한곳에 둔다. 외부 의존성 없이 Python 3 표준 라이브러리만으로 동작한다.
 """
 
@@ -123,7 +123,7 @@ def http_json(
 
 
 class RelayClient:
-    """OpenAgentRelay의 OpenAI 호환 /v1/chat/completions 호출기."""
+    """agent-bridge의 OpenAI 호환 /v1/chat/completions 호출기."""
 
     def __init__(
         self,
@@ -153,11 +153,11 @@ class RelayClient:
         )
         choices = data.get("choices") or []
         if not choices:
-            raise ValueError("OpenAgentRelay returned empty choices.")
+            raise ValueError("agent-bridge returned empty choices.")
         message = choices[0].get("message") or {}
         content = message.get("content")
         if not isinstance(content, str) or not content.strip():
-            raise ValueError("OpenAgentRelay returned empty content.")
+            raise ValueError("agent-bridge returned empty content.")
         return content
 
 

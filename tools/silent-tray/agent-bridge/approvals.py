@@ -1,4 +1,4 @@
-"""OpenAgentRelay 공통 도구 실행 정책 및 비동기 승인 상태머신."""
+"""agent-bridge 공통 도구 실행 정책 및 비동기 승인 상태머신."""
 
 from __future__ import annotations
 

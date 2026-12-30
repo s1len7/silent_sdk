@@ -3,7 +3,7 @@
 # %USERPROFILE%\Freebuff-OWUI and is not vendored into this repository; only
 # the install procedure lives here. The bridge drives the Freebuff CLI in a
 # PTY and exposes an OpenAI-compatible endpoint on 127.0.0.1:7799 for
-# OpenAgentRelay. It must run in the interactive session: from session 0 it
+# agent-bridge. It must run in the interactive session: from session 0 it
 # cannot read the keychain token. Freebuff login is not configured here.
 # Inside the bridge Freebuff works without approval prompts, so the folder
 # bound by the relay is the permission boundary.

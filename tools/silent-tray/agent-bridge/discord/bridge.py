@@ -1,4 +1,4 @@
-"""Discord ↔ OpenAgentRelay 브리지.
+"""Discord ↔ agent-bridge 브리지.
 
 한 프로세스가 토큰 있는 프로필(봇) 전부를 프로필별 스레드로 처리한다.
 외부 의존성 없이 Python 3 표준 라이브러리만으로 Discord Gateway
@@ -2758,7 +2758,7 @@ def check_config(config_path: str | Path) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Discord <-> OpenAgentRelay bridge")
+    parser = argparse.ArgumentParser(description="Discord <-> agent-bridge bridge")
     parser.add_argument(
         "--profile",
         default="all",

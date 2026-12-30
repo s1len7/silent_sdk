@@ -1,4 +1,4 @@
-"""Reason Network <-> OpenAgentRelay(duckapi) 브리지.
+"""Reason Network <-> agent-bridge(duckapi) 브리지.
 
 DuckChat은 MCP를 직접 쓰지 못하므로, 이 프로세스가 로컬 reason-network
 MCP 서버에 세션으로 붙어 수신함을 확인하고, 받은 메시지를 릴레이의

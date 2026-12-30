@@ -1,4 +1,4 @@
-﻿# Starts unified OpenAgentRelay Slack Socket Mode bridge (slack-relay).
+﻿# Starts unified agent-bridge Slack Socket Mode bridge (slack-relay).
 # Optional -BotProfile <name> loads <NAME>_SLACK_BOT_TOKEN / <NAME>_SLACK_APP_TOKEN
 # and runs bridge.mjs with --profile <name> (e.g. .\run.ps1 -BotProfile cline).
 # Optional -BotProfiles 'relay,cline' loads every listed profile's tokens and runs
