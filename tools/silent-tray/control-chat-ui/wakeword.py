@@ -216,6 +216,8 @@ def run_mic(args) -> int:
                    vad_threshold=args.vad_threshold, profile=args.profile)
     print("say the wake word now", flush=True)
     last_trigger = 0.0
+    last_diag_at = 0.0
+    last_detected_at = None
     with sd.InputStream(samplerate=SAMPLE_RATE, channels=1, dtype="int16", blocksize=FRAME) as stream:
         while True:
             frame, _ = stream.read(FRAME)
@@ -223,8 +225,22 @@ def run_mic(args) -> int:
             score = max(pred.values())
             if score >= 0.1:  # 후보 점수는 판단할 때마다 남긴다
                 silent_log.log("debug", "wake score", score=round(float(score), 4))
+            if time.time() - last_diag_at >= 5.0 or score >= 0.1:
+                last_diag_at = time.time()
+                try:
+                    core.write_voice_diagnostics({
+                        "updated_at": last_diag_at,
+                        "last_score": round(float(score), 4),
+                        "threshold": args.threshold,
+                        "last_detected_at": last_detected_at,
+                        "backend": "builtin",
+                        "model": args.model,
+                    })
+                except Exception:
+                    pass
             if score >= args.threshold and time.time() - last_trigger > args.cooldown:
                 last_trigger = time.time()
+                last_detected_at = last_trigger
                 core.write_voice_state("LISTENING")
                 silent_log.log("info", "wake word detected", score=round(float(score), 4), profile=args.profile)
                 show_caption(f"{speak_name(args.profile)} 듣는 중")

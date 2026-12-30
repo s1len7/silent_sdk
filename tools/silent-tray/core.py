@@ -737,6 +737,47 @@ def read_voice_state(base_dir=None, max_age=30.0):
     return state if state in VOICE_STATES else "IDLE"
 
 
+# --- 음성 진단 공유 파일 ---------------------------------------------------
+# 웨이크워드가 tmp/voice-diagnostics.json에 마지막 점수·감지·마이크 생존을 쓰고,
+# Nexus가 읽어 진단 한 줄로 보여 준다. 안 될 때 이유를 구분하기 위한 것이다.
+VOICE_DIAGNOSTICS_FILENAME = "voice-diagnostics.json"
+
+
+def voice_diagnostics_path(base_dir=None):
+    base = base_dir or HERE
+    return Path(os.path.normpath(os.path.join(base, "..", "..", "tmp", VOICE_DIAGNOSTICS_FILENAME)))
+
+
+def write_voice_diagnostics(data, base_dir=None):
+    path = voice_diagnostics_path(base_dir)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+    os.replace(tmp, path)
+    return path
+
+
+def read_voice_diagnostics(base_dir=None):
+    try:
+        return json.loads(voice_diagnostics_path(base_dir).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+
+
+def voice_diagnostics_line(now=None, base_dir=None):
+    """진단 한 줄. 기록이 없으면 그 사실을 그대로 말한다."""
+    d = read_voice_diagnostics(base_dir)
+    if not d:
+        return "voice diag: no record (wakeword not running?)"
+    now = time.time() if now is None else now
+    age = max(0, int(now - float(d.get("updated_at") or now)))
+    mic = "mic ok" if age <= 10 else f"mic stale {age}s"
+    last = d.get("last_detected_at")
+    last_txt = time.strftime("%H:%M:%S", time.localtime(last)) if last else "never"
+    return (f"voice diag: {mic} score={d.get('last_score')} thr={d.get('threshold')} "
+            f"last={last_txt} backend={d.get('backend', 'builtin')}")
+
+
 # --- 음성 에너지(실측 레벨·스펙트럼) 공유 파일 ---------------------------------
 # 음성 인식 쪽이 tmp/voice-level.json에 실측 레벨(0.0~1.0)과 대역 배열을 원자적으로
 # 쓰고, TUI·웹 Nexus가 core.resolve_voice_energy()로 읽어 오브 밝기·크기와
