@@ -16,7 +16,7 @@
       "process": "python",
       "match": "remote-mcp",
       "port": 8790,
-      "task": "Remote Bridge",
+      "task": "",
       "source": "tools/silent-tray/remote-mcp",
       "launch": {
         "file": "powershell",
@@ -35,7 +35,7 @@
       "process": "node",
       "match": "server.ts",
       "port": 7799,
-      "task": "Freebuff Bridge",
+      "task": "",
       "launch": {
         "file": "cmd",
         "args": "/c agent-bridge\\freebuff-bridge.cmd"
@@ -46,7 +46,7 @@
       "process": "pythonw",
       "match": "middleware",
       "port": 14674,
-      "task": "agent-bridge",
+      "task": "",
       "launch": {
         "file": "pythonw",
         "args": "agent-bridge\\middleware.py --config agent-bridge\\config.json"
@@ -57,7 +57,7 @@
       "process": "node",
       "match": "agent-bridge\\slack\\bridge.mjs",
       "port": 0,
-      "task": "Slack Relay Bridge",
+      "task": "",
       "source": "tools/silent-tray/agent-bridge/slack",
       "launch": {
         "file": "powershell",
@@ -77,7 +77,7 @@
       "process": "python",
       "match": "discord",
       "port": 0,
-      "task": "Discord Agent Bridge",
+      "task": "",
       "source": "tools/silent-tray/agent-bridge/discord",
       "launch": {
         "file": "powershell",
@@ -89,7 +89,7 @@
       "process": "python",
       "match": "agent-bridge\\reason\\bridge.py",
       "port": 0,
-      "task": "ReasonDuckchatBridge",
+      "task": "",
       "source": "tools/silent-tray/agent-bridge/reason",
       "launch": {
         "file": "powershell",

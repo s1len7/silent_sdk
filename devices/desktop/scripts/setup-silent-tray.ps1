@@ -1,7 +1,7 @@
-# Tray indicator for background services started at logon.
+﻿# Tray indicator for background services started at logon.
 # Shows a traffic-light dot in the tray; the menu lists each service with
 # port response, uptime, last stop time, and click-to-restart for stopped ones.
-# Runs tools/silent-tray/tray-status.ps1 headless, with no console window.
+# Runs tools/silent-tray/platform-windows/tray-status.ps1 headless, with no console window.
 # The tray also starts monitor-server.py (port 8777, token required) so a
 # phone on the same Wi-Fi can start/stop the watched services. The inbound
 # firewall rule for it is limited to the local subnet.
@@ -21,7 +21,7 @@ $ErrorActionPreference = 'Stop'
 
 $taskName = 'silent-tray'
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..')).Path
-$trayScript = Join-Path $repoRoot 'tools\silent-tray\tray-status.ps1'
+$trayScript = Join-Path $repoRoot 'tools\silent-tray\platform-windows\tray-status.ps1'
 $configFile = Join-Path $repoRoot 'tools\silent-tray\tray-config.json'
 $taskArgs = "--headless powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$trayScript`""
 

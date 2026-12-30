@@ -90,7 +90,7 @@ rm -f "$matches_file"
 # 예약 작업도 브리지 실행기도 아닌데 트레이 안에서 폴링 프로세스를 새로
 # 만들면 감시 목록에서 빠진다. ShouldProcess '<파일>' Start로 시작하는
 # 상시 프로세스는 services(match)나 exemptProcesses(이유 포함)에 있어야 한다.
-tray_ps1="$root/tools/silent-tray/tray-status.ps1"
+tray_ps1="$root/tools/silent-tray/platform-windows/tray-status.ps1"
 if [ -f "$tray_ps1" ]; then
     starters=$(grep -oE "ShouldProcess\('[^']+', 'Start'\)" "$tray_ps1" |
         sed -E "s/^ShouldProcess\('//; s/', 'Start'\)$//" | sort -u)
