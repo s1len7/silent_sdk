@@ -1,3 +1,4 @@
+# silent-log-exception: one-shot CLI script stdout status
 """EasyOCR 한국어 인식·탐지 모델을 미리 내려받고 크기·초기화 시간을 출력한다."""
 
 from __future__ import annotations

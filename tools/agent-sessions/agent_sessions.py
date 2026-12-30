@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# silent-log-exception: CLI session listing and transcript stdout output
 """로컬 에이전트 세션을 읽고 목록화한다. 어댑터는 읽기 전용으로만 연다."""
 import argparse, json, os, re, sqlite3, sys
 from contextlib import closing

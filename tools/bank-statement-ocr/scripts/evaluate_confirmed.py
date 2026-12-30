@@ -1,3 +1,4 @@
+# silent-log-exception: evaluation report stdout output
 """사람 확정값을 기준으로 자동 입력 오류율을 집계한다."""
 
 from __future__ import annotations

@@ -1,3 +1,4 @@
+# silent-log-exception: doctor CLI report stdout output (parsed by CI/humans)
 # silent_sdk doctor: 저장소 문서와 구조가 규칙과 어긋난 곳을 읽기 전용으로 검사한다.
 # 사용법: python tools/doctor/doctor.py [저장소 루트]  (생략하면 이 파일 기준 저장소 루트)
 # 의도적 상태는 doctor-baseline.txt에 한 줄씩 적어 보고에서 제외한다.

@@ -1,3 +1,4 @@
+# silent-log-exception: evaluation report stdout output
 """가짜 샘플 결과(엑셀)와 정답 JSON을 대조해 합격 기준 측정값을 출력하는 스크립트."""
 
 from __future__ import annotations
