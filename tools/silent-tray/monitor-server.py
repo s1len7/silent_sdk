@@ -401,6 +401,13 @@ def make_handler(config_path, token, auth_path, port=8777):
                 except Exception as exc:
                     return self.send_json(500, {"error": str(exc)})
                 return self.send_json(200, {"ansi": ansi}, extra)
+            if parsed.path == "/api/voice":
+                try:
+                    data = dict(core.get_voice_status(config_path))
+                    data["authenticated"] = self.authenticated(query)
+                    return self.send_json(200, data, extra)
+                except Exception as exc:
+                    return self.send_json(500, {"error": str(exc)})
             if parsed.path == "/api/status":
                 try:
                     data = dict(build_status(config_path))
@@ -529,6 +536,26 @@ def make_handler(config_path, token, auth_path, port=8777):
                     except Exception as exc:
                         res["restart_error"] = str(exc)[:200]
                 return self.send_json(200 if res.get("ok") else 409, res)
+            if parsed.path == "/api/voice":
+                body = self.read_json()
+                if not self.authenticated(query):
+                    return self.send_json(401, {"error": "unauthorized"})
+                backend = str(body.get("backend") or "").strip().lower()
+                if backend not in core.VOICE_BACKENDS:
+                    return self.send_json(400, {"error": "unsupported backend: %r (expected one of %s)"
+                                              % (body.get("backend"), core.VOICE_BACKENDS)})
+                try:
+                    res = core.switch_voice_backend(config_path, backend)
+                except ValueError as exc:
+                    return self.send_json(400, {"error": str(exc)})
+                except Exception as exc:
+                    silent_log.log("error", "voice switch failed", backend=backend, error=str(exc))
+                    return self.send_json(500, {"error": str(exc)[:300]})
+                with core._lock:
+                    core._cache["data"] = None
+                result = {"ok": True}
+                result.update(res)
+                return self.send_json(200, result)
             if parsed.path not in ("/api/start", "/api/stop"):
                 return self.send_json(404, {"error": "not found"})
             body = self.read_json()

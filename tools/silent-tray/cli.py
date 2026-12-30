@@ -39,6 +39,17 @@ def _format_ssh(ssh):
     return "\n".join(lines)
 
 
+def _format_voice_status(info):
+    lines = ["voice backend: %s (allowed: %s)" % (info["backend"], ", ".join(info["allowed"]))]
+    for backend in info["backends"]:
+        mark = "*" if backend["active"] else " "
+        state = "configured" if backend["configured"] else "not-configured"
+        state += ", running" if backend["running"] else ", down"
+        lines.append("[%s] %s (service=%s, %s)" % (
+            mark, backend["name"], backend["service"] or "-", state))
+    return "\n".join(lines)
+
+
 def build_parser():
     parser = argparse.ArgumentParser(
         description="CLI frontend for tools/silent-tray/core.py")
@@ -63,6 +74,13 @@ def build_parser():
     sub.add_parser("status", help="Show watched service statuses")
     sub.add_parser("ssh", help="Show VM SSH heartbeat status")
     sub.add_parser("voice-ensure", help="Ensure only active voice.backend runs")
+    p_vs = sub.add_parser("voice-status", help="Show active voice backend and per-backend state")
+    p_vs.add_argument("--json", action="store_true", default=argparse.SUPPRESS,
+                      help="Emit JSON output")
+    p_vsw = sub.add_parser("voice-switch", help="Switch voice backend (builtin|glassist)")
+    p_vsw.add_argument("backend", help="target voice backend (builtin or glassist)")
+    p_vsw.add_argument("--json", action="store_true", default=argparse.SUPPRESS,
+                       help="Emit JSON output")
     p_start = sub.add_parser("start", help="Start a watched service by name")
     p_start.add_argument("name")
     p_stop = sub.add_parser("stop", help="Stop a watched service by name")
@@ -127,6 +145,40 @@ def main(argv=None):
             print(json.dumps(res, ensure_ascii=False, indent=2))
         else:
             print(f"voice={res['backend']} active={res['active_service']} stopped={res['stopped_services']} started={res['started']}")
+        return 0
+
+    if args.command == "voice-status":
+        try:
+            info = core.get_voice_status(config_path)
+        except ValueError as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return 2
+        if args.json:
+            print(json.dumps(info, ensure_ascii=False, indent=2))
+        else:
+            print(_format_voice_status(info))
+        return 0
+
+    if args.command == "voice-switch":
+        target = str(args.backend or "").strip().lower()
+        if target not in core.VOICE_BACKENDS:
+            print("error: unsupported voice backend: %r (expected one of %s)"
+                  % (args.backend, core.VOICE_BACKENDS), file=sys.stderr)
+            return 2
+        try:
+            res = core.switch_voice_backend(config_path, target)
+        except ValueError as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return 2
+        except Exception as exc:
+            print(f"error: voice switch failed: {exc}", file=sys.stderr)
+            return 1
+        if args.json:
+            print(json.dumps(res, ensure_ascii=False, indent=2))
+        else:
+            print(f"voice backend switched: {res['backend']}")
+            print("stopped: %s" % (", ".join(res["stopped"]) or "-"))
+            print("started: %s" % (res["started"] or "-"))
         return 0
 
     if args.command == "ssh":
