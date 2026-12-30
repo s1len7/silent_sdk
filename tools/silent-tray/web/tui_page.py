@@ -80,7 +80,7 @@ def _collapse(frame):
     return "".join(out)
 
 def render(view, frame_no, width, height, state, show_orb, chat_input="", minimized=False,
-           focused=True):
+           focused=True, show_rain=True):
     if state not in tui.VOICE_STATES:
         state = "PROCESSING"
     if view == "main":
@@ -93,7 +93,7 @@ def render(view, frame_no, width, height, state, show_orb, chat_input="", minimi
         frame = tui.render_nexus_frame(width=width, height=height,
                                        frame_no=frame_no, names=alive_names(),
                                        color=True, voice_state=state,
-                                       show_orb=show_orb, chat_log=chat_log,
+                                       show_orb=show_orb, show_rain=show_rain, chat_log=chat_log,
                                        chat_input=chat_input, minimized=minimized,
                                        focused=focused,
                                        version=_status_snapshot.get("version"))
@@ -101,7 +101,7 @@ def render(view, frame_no, width, height, state, show_orb, chat_input="", minimi
     frame = tui.render_screensaver_frame(width=width, height=height,
                                         frame_no=frame_no, names=alive_names(),
                                         color=True, voice_state=state,
-                                        show_orb=show_orb,
+                                        show_orb=show_orb, show_rain=show_rain,
                                         version=_status_snapshot.get("version"))
     # 같은 색이 이어지면 리셋+재설정을 지워 프레임 크기를 줄인다
     return _collapse(frame)

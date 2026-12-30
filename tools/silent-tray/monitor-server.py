@@ -396,12 +396,13 @@ def make_handler(config_path, token, auth_path, port=8777):
                     fw, fh = num("w", 78), num("h", 24)
                     minimized = (query.get("min") or ["0"])[0] == "1"
                     focused = (query.get("focus") or ["1"])[0] != "0"
+                    show_rain = (query.get("rain") or ["1"])[0] != "0"
                     ansi = tui_page.render(
                         view, frame_no, fw, fh,
                         (query.get("state") or ["IDLE"])[0],
                         (query.get("orb") or ["1"])[0] != "0",
                         chat_input=(query.get("input") or [""])[0][:200],
-                        minimized=minimized, focused=focused)
+                        minimized=minimized, focused=focused, show_rain=show_rain)
                 except Exception as exc:
                     return self.send_json(500, {"error": str(exc)})
                 payload = {"ansi": ansi, "voice_state": core.read_voice_state(base_dir=HERE)}
