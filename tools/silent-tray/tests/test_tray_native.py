@@ -11,7 +11,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 
 class TrayNativeTest(unittest.TestCase):
     def test_no_custom_item_padding(self):
-        text = (ROOT / "tray-status.ps1").read_text(encoding="utf-8-sig")
+        text = (ROOT / "platform-windows" / "tray-status.ps1").read_text(encoding="utf-8-sig")
         self.assertNotIn("$item.Padding", text)
 
 

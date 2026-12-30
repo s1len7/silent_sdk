@@ -115,7 +115,7 @@ class CliCoreTest(unittest.TestCase):
             "cli.py",
             "tui.py",
             "monitor-server.py",
-            "tray-status.ps1",
+            "platform-windows/tray-status.ps1",
         ]
         offenders = []
         for rel in code_files:
