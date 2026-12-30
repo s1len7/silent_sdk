@@ -282,6 +282,14 @@ function Get-TrayConfig {
     return $null
 }
 
+function Get-VoiceBackend {
+    $cfg = Get-TrayConfig
+    if ($null -eq $cfg -or $null -eq $cfg.voice -or [string]::IsNullOrWhiteSpace([string]$cfg.voice.backend)) { return 'builtin' }
+    $name = ([string]$cfg.voice.backend).Trim().ToLowerInvariant()
+    if ($name -eq 'glassist') { return 'glassist' }
+    return 'builtin'
+}
+
 
 # Module supervisor: silent-tray launches every submodule that has a
 # "launch" entry in tray-config.json and relaunches it when it dies.
@@ -702,8 +710,9 @@ function Sync-TrayIcon {
     if (-not [object]::ReferenceEquals($icon.Icon, $dotIcon)) { $icon.Icon = $dotIcon }
     # 상태가 그대로면 메뉴를 다시 만들지 않는다. 매번 새로 만들면 열릴 때
     # 크기가 다시 계산돼 크게 한 번, 작게 한 번 두 번 그려진다.
+    $voiceBackend = Get-VoiceBackend
     $menuSig = ($infos | ForEach-Object { $_.Text }) -join '|'
-    $menuSig += "|$sshText"
+    $menuSig += "|$sshText|voice=$voiceBackend"
     if ($script:lastMenuSig -eq $menuSig -and $menu.Items.Count -gt 0) { return }
     $script:lastMenuSig = $menuSig
     # Dispose old items instead of only clearing; Clear alone leaks handles
@@ -799,6 +808,67 @@ $timer.Stop(); $timer.Dispose()
         $sshMenu.DropDownItems.Add($devItem) | Out-Null
     }
     $menu.Items.Add($sshMenu) | Out-Null
+    $menu.Items.Add('-') | Out-Null
+    # 음성 백엔드(내장/glassist) 배타 전환: 현재 활성 백엔드에 체크 표시하고,
+    # 클릭 시 cli.py voice-switch를 백그라운드 작업으로 실행해 트레이가 멈추지 않게 한다.
+    $voiceMenu = New-Object System.Windows.Forms.ToolStripMenuItem("$([char]::ConvertFromUtf32(0x1F3A4)) 음성 백엔드")
+    foreach ($voiceTarget in @('builtin', 'glassist')) {
+        $voiceLabel = switch ($voiceTarget) { 'builtin' { '내장 음성 (builtin)' } 'glassist' { 'GLaSSIST (glassist)' } }
+        $voiceItem = New-Object System.Windows.Forms.ToolStripMenuItem($voiceLabel)
+        $voiceItem.Checked = ($voiceBackend -eq $voiceTarget)
+        $voiceItem.Add_Click({
+            if ($script:voiceSwitchBusy) { return }
+            $script:voiceSwitchBusy = $true
+            $clickedItem = $this
+            $clickedItem.Enabled = $false
+            $voiceLogPath = Join-Path $scriptDir 'tray-events.log'
+            Write-LogfmtFile $voiceLogPath 'info' 'voice-switch-click' @{ backend = $voiceTarget }
+            try {
+                $job = Start-Job -ScriptBlock {
+                    param($dir, $backend)
+                    $out = & python (Join-Path $dir 'cli.py') voice-switch $backend 2>&1
+                    return @{ code = $LASTEXITCODE; out = (($out | Out-String).Trim()) }
+                } -ArgumentList $coreDir, $voiceTarget
+            } catch {
+                $script:voiceSwitchBusy = $false
+                $clickedItem.Enabled = $true
+                Write-LogfmtFile $voiceLogPath 'error' 'voice-switch-failed' @{ backend = $voiceTarget; error = $_.Exception.Message }
+                return
+            }
+            $voiceTimer = New-Object System.Windows.Forms.Timer
+            $voiceTimer.Interval = 300
+            $voiceTimer.Add_Tick({
+                if ($job.State -in @('Running', 'NotStarted')) { return }
+                $voiceTimer.Stop(); $voiceTimer.Dispose()
+                try {
+                    $res = Receive-Job $job -ErrorAction Stop
+                    if ($res.code -eq 0) {
+                        Write-LogfmtFile $voiceLogPath 'info' 'voice-switch' @{ backend = $voiceTarget }
+                    } else {
+                        Write-LogfmtFile $voiceLogPath 'error' 'voice-switch-failed' @{ backend = $voiceTarget; code = $res.code; error = $res.out }
+                        [System.Windows.Forms.MessageBox]::Show(
+                            "음성 백엔드 전환 실패 ($voiceTarget).`n`n$($res.out)`nLog: $voiceLogPath",
+                            $script:appName) | Out-Null
+                    }
+                } catch {
+                    Write-LogfmtFile $voiceLogPath 'error' 'voice-switch-failed' @{ backend = $voiceTarget; error = $_.Exception.Message }
+                    [System.Windows.Forms.MessageBox]::Show(
+                        "음성 백엔드 전환 실패 ($voiceTarget).`n`nError: $($_.Exception.Message)`nLog: $voiceLogPath",
+                        $script:appName,
+                        [System.Windows.Forms.MessageBoxButtons]::OK,
+                        [System.Windows.Forms.MessageBoxIcon]::Error) | Out-Null
+                } finally {
+                    Remove-Job $job -Force -ErrorAction SilentlyContinue
+                    $script:voiceSwitchBusy = $false
+                    try { Invoke-ModuleEnsure } catch { Write-TrayError 'voice-switch-ensure' $_ }
+                    Sync-TrayIcon
+                }
+            }.GetNewClosure())
+            $voiceTimer.Start()
+        }.GetNewClosure())
+        $voiceMenu.DropDownItems.Add($voiceItem) | Out-Null
+    }
+    $menu.Items.Add($voiceMenu) | Out-Null
     $menu.Items.Add('-') | Out-Null
     $openMonitor = $menu.Items.Add('🌐 Nexus 웹 열기')
     $openMonitor.Add_Click({

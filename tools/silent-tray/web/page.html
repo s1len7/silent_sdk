@@ -41,6 +41,11 @@
   .msub { color:#6f9a7d; }
   #monitor input { background:#0a1a10; color:#eaffef; border:1px solid #1f5c38;
                    border-radius:0; padding:7px 10px; font-size:var(--base-font); margin:3px 0; }
+  #monVoice .vrow { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin:4px 0; }
+  #monVoice button { padding:2px 6px; }
+  #monVoice button:disabled { opacity:.45; cursor:default; }
+  #monVoiceMsg { color:#ffd9a0; }
+  #monVoiceInfo { color:#6f9a7d; margin:4px 0; word-break:break-all; }
   body.nexus #cv { position:fixed; left:8px; }
   body.nexus #chat { position:fixed; left:0; bottom:0; height:1px; opacity:0; pointer-events:none; }
 </style><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@xterm/xterm@5.5.0/css/xterm.css">
@@ -73,6 +78,15 @@
     <button id="monLoginBtn">로그인</button>
     <input id="monUtoken" placeholder="토큰">
     <button id="monTokenBtn">토큰으로 인증</button>
+  </div>
+  <h2>음성 백엔드</h2>
+  <div id="monVoice">
+    <div class="vrow">
+      <button data-voice="builtin" aria-pressed="false">내장 음성 (builtin)</button>
+      <button data-voice="glassist" aria-pressed="false">GLaSSIST (glassist)</button>
+      <span id="monVoiceMsg"></span>
+    </div>
+    <div id="monVoiceInfo">불러오는 중…</div>
   </div>
   <h2>백그라운드 모니터</h2><div id="monList">불러오는 중…</div>
   <h2>장비별 SSH 상태</h2><div id="monSsh">불러오는 중…</div>
@@ -588,6 +602,67 @@ async function monLogin(body) {
   } catch (e) { msg.textContent = '연결 실패'; }
   refreshMonitor();
 }
+// 음성 백엔드 전환: GET /api/voice로 상태를 그리고, 클릭 시 POST /api/voice로 배타 전환한다.
+let monVoiceData = null, monVoicePending = false, monVoiceError = false;
+const monVoiceLabels = { builtin: '내장 음성 (builtin)', glassist: 'GLaSSIST (glassist)' };
+function renderVoice() {
+  const d = monVoiceData;
+  document.querySelectorAll('#monVoice [data-voice]').forEach(btn => {
+    const name = btn.dataset.voice;
+    const active = !!d && d.backend === name;
+    btn.classList.toggle('on', active);
+    btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+    btn.disabled = !d || monVoicePending || !d.authenticated || active;
+  });
+  const info = document.getElementById('monVoiceInfo');
+  if (!d) {
+    info.textContent = monVoiceError ? '음성 백엔드 상태를 불러오지 못했습니다.' : '불러오는 중…';
+    return;
+  }
+  const parts = (d.backends || []).map(b => {
+    const flags = [];
+    if (!b.configured) flags.push('서비스 미설정');
+    flags.push(b.running ? '실행 중' : '중지');
+    return b.name + ': ' + (b.service || '-') + ' (' + flags.join(', ') + ')';
+  });
+  info.textContent = '활성: ' + (monVoiceLabels[d.backend] || d.backend) + ' · ' + parts.join(' · ');
+}
+async function refreshVoice() {
+  if (view !== 'monitor') return;
+  try {
+    const r = await fetch('/api/voice');
+    if (!r.ok) throw new Error(r.status);
+    monVoiceData = await r.json();
+    monVoiceError = false;
+  } catch (e) {
+    monVoiceData = null; monVoiceError = true;
+  }
+  renderVoice();
+}
+async function monVoiceSwitch(backend) {
+  if (monVoicePending) return;
+  if (!monVoiceData || !monVoiceData.authenticated) {
+    msg.textContent = '음성 백엔드 전환은 인증 후 사용할 수 있습니다.';
+    return;
+  }
+  monVoicePending = true;
+  const vmsg = document.getElementById('monVoiceMsg');
+  vmsg.textContent = (monVoiceLabels[backend] || backend) + ' 전환 중…';
+  renderVoice();
+  try {
+    const r = await fetch('/api/voice', { method: 'POST',
+      headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ backend }) });
+    const d = await r.json();
+    vmsg.textContent = r.ok
+      ? (monVoiceLabels[backend] || backend) + '로 전환했습니다.'
+      : '전환 실패: ' + (d.error || r.status);
+  } catch (e) { vmsg.textContent = '연결 실패'; }
+  monVoicePending = false;
+  refreshMonitor();
+}
+document.querySelectorAll('#monVoice [data-voice]').forEach(btn => {
+  btn.onclick = () => monVoiceSwitch(btn.dataset.voice);
+});
 document.getElementById('monLoginBtn').onclick = () => monLogin({
   id: document.getElementById('monUid').value,
   password: document.getElementById('monUpw').value });
@@ -620,6 +695,7 @@ document.getElementById('monUpdBtn').onclick = async () => {
 };
 async function refreshMonitor() {
   if (view !== 'monitor') return;
+  refreshVoice();
   try {
     const r = await fetch('/api/status');
     if (!r.ok) throw new Error(r.status);
