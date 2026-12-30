@@ -1,4 +1,4 @@
-# Install RaiDrive (mount cloud/NAS storage as a drive letter) from the
+﻿# Install RaiDrive (mount cloud/NAS storage as a drive letter) from the
 # official MSI. Install only: signing in and adding drives stay user steps,
 # and no NAS address or credential is stored here.
 # The WinFsp file system driver needs admin rights: a non-admin account ends
@@ -87,7 +87,7 @@ function Install-DotNetDesktopRuntime($arch, $majorVersion) {
             throw ".NET Desktop Runtime installer signature is not a valid Microsoft signature: $($sig.Status)"
         }
         Write-LogConsole 'setup-raidrive' "Installing .NET Desktop Runtime $majorVersion (silent, usually under 2 minutes)"
-        $p = Start-Process $installer -ArgumentList @('/install', '/quiet', '/norestart') -Wait -PassThru -WindowStyle Hidden
+        $p = Start-Process $installer -ArgumentList @('/install', '/quiet', '/norestart') -Wait -PassThru
         if ($p.ExitCode -ne 0 -and $p.ExitCode -ne 3010) {
             throw ".NET Desktop Runtime install failed: exit code $($p.ExitCode)"
         }
