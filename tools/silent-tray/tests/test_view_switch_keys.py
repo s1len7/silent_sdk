@@ -8,6 +8,7 @@
 """
 import json
 import os
+import re
 import sys
 import tempfile
 import unittest
@@ -94,22 +95,25 @@ class LoadTuiKeybindingsTest(unittest.TestCase):
 
 class ViewOrderTest(unittest.TestCase):
     def test_view_order_constants(self):
-        self.assertEqual(core.VIEW_ORDER, ("nexus", "monitor", "repo_size", "screensaver"))
+        # VUI(스크린세이버)는 Nexus 채팅창 최소화와 같은 화면이라 순환 목록에서 빠졌다
+        self.assertEqual(core.VIEW_ORDER, ("nexus", "monitor", "repo_size"))
+        self.assertNotIn("screensaver", core.VIEW_ORDER)
 
     def test_forward_cycle_wraps_end_to_start(self):
         seq = [core.step_view("nexus", 1, core.VIEW_ORDER)]
-        for _ in range(3):
+        for _ in range(2):
             seq.append(core.step_view(seq[-1], 1, core.VIEW_ORDER))
-        self.assertEqual(seq, ["monitor", "repo_size", "screensaver", "nexus"])
-        self.assertEqual(core.step_view("screensaver", 1), "nexus")
+        self.assertEqual(seq, ["monitor", "repo_size", "nexus"])
+        self.assertEqual(core.step_view("repo_size", 1), "nexus")
 
     def test_backward_cycle_wraps_start_to_end(self):
-        self.assertEqual(core.step_view("nexus", -1), "screensaver")
+        self.assertEqual(core.step_view("nexus", -1), "repo_size")
         self.assertEqual(core.step_view("monitor", -1), "nexus")
         self.assertEqual(core.step_view("repo_size", -1), "monitor")
 
     def test_unknown_view_falls_back_to_first(self):
         self.assertEqual(core.step_view("nope", 1), "nexus")
+        self.assertEqual(core.step_view("screensaver", 1), "nexus")
 
 
 class ViewSwitchStepTest(unittest.TestCase):
@@ -235,6 +239,21 @@ class WebViewSwitchTest(unittest.TestCase):
         ss = self._ss(tui_page.page_html(8777))
         self.assertEqual(ss["keybindings"], {"prevView": "left", "nextView": "right"})
 
+    def test_ss_views_have_no_screensaver_and_match_tab_buttons(self):
+        # 숫자키 n은 SS.views[n-1]을 setView하므로 views는 실제 data-view 버튼과 1:1이어야 한다
+        ss = self._ss(tui_page.page_html(8777))
+        page = (ROOT / "web" / "page.html").read_text(encoding="utf-8")
+        buttons = re.findall(r'<button[^>]*data-view="([^"]+)"', page)
+        self.assertNotIn("screensaver", ss["views"])
+        self.assertTrue(buttons)
+        self.assertEqual(ss["views"], buttons)
+
+    def test_number_key_handler_bounds_to_existing_views(self):
+        # 5개 탭만 있을 때 6을 누르면 없는 뷰의 버튼을 찾아 TypeError가 나므로 범위를 views 길이로 묶는다
+        page = (ROOT / "web" / "page.html").read_text(encoding="utf-8")
+        self.assertNotIn("e.key <= '6'", page)
+        self.assertIn("e.key <= String(VIEWS.length)", page)
+
     def test_page_html_honors_custom_config_path(self):
         with tempfile.TemporaryDirectory() as d:
             cfg = Path(d) / "tray-config.json"
@@ -279,6 +298,28 @@ class TuiWiringTest(unittest.TestCase):
         # repo_size 뷰: ←/→는 화면 전환, 폴더 이동은 Enter/l·Backspace/h 유지
         self.assertIn('elif kl in ("enter", "l") and entries:', src)
         self.assertIn('elif kl in ("h", "backspace") and repo_path_parts:', src)
+
+    def test_run_tui_nexus_passes_custom_art_to_vui(self):
+        # Nexus VUI도 순환 화면(VUI)과 같은 커스텀 아트를 써야 최소화 시 같은 화면이 된다
+        src = (ROOT / "tui.py").read_text(encoding="utf-8")
+        art_line = "custom_art = load_screensaver_art(ss_img, target_width=max(24, min(sw - 6, 56))) if ss_img else None"
+        self.assertGreaterEqual(src.count(art_line), 2)  # screensaver 분기 + nexus 분기
+        self.assertIn("version=version_tag, art_lines=custom_art)", src)
+
+    def test_render_nexus_frame_forwards_art_lines_to_screensaver_renderer(self):
+        art = ["  ARTLINE-ONE  ", "  ARTLINE-TWO  "]
+        with mock.patch.object(tui, "render_screensaver_frame", return_value="x") as rs:
+            tui.render_nexus_frame(width=80, height=24, frame_no=3, color=False, art_lines=art)
+        self.assertIs(rs.call_args.kwargs["art_lines"], art)
+        with mock.patch.object(tui, "render_screensaver_frame", return_value="x") as rs:
+            tui.render_nexus_frame(width=80, height=24, frame_no=3, color=False)
+        self.assertIsNone(rs.call_args.kwargs["art_lines"])
+
+    def test_render_nexus_frame_keeps_positional_signature_compatible(self):
+        # 기존 호출(위치 인자 14개까지)이 그대로 동작해야 한다
+        frame = tui.render_nexus_frame(78, 24, 0, [], False, "PROCESSING", True, True, None,
+                                       ["hi"], "", True, False, None)
+        self.assertIsInstance(frame, str)
 
     def test_all_three_key_paths_map_left_and_right(self):
         src = (ROOT / "tui.py").read_text(encoding="utf-8")

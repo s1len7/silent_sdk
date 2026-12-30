@@ -845,7 +845,7 @@ def _nexus_title_parts(lay, minimized):
 def render_nexus_frame(width=78, height=24, frame_no=0, names=None, color=None,
                        voice_state="PROCESSING", show_orb=True, show_rain=True, fps=None,
                        chat_log=None, chat_input="", minimized=False, focused=True,
-                       version=None):
+                       version=None, art_lines=None):
     """Nexus: 위쪽 VUI(오브+코드레인), 아래쪽 채팅 패널(완전한 박스 프레임).
 
     minimized=True면 채팅 패널이 복원 버튼([□])이 있는 제목줄 한 줄로 접히고
@@ -858,7 +858,8 @@ def render_nexus_frame(width=78, height=24, frame_no=0, names=None, color=None,
     chat_h, vui_h = lay["chat_h"], lay["vui_h"]
     top = render_screensaver_frame(width=width, height=vui_h, frame_no=frame_no,
                                    names=names, color=color, voice_state=voice_state,
-                                   show_orb=show_orb, show_rain=show_rain, fps=fps, version=version)
+                                   show_orb=show_orb, show_rain=show_rain, fps=fps, version=version,
+                                   art_lines=art_lines)
     # VUI 최소 높이(12)보다 낮은 터미널에서도 채팅 바가 잘리지 않게 줄 수를 맞춘다
     top = "\n".join(top.split("\n")[:vui_h])
     inner = width - 2
@@ -2070,12 +2071,14 @@ def run_tui(config_path, screensaver_img=None):
                 ts = shutil.get_terminal_size((78, 24))
                 sw, sh = _viewport_size(ts)
                 names = [s["name"] for s in all_services if s.get("alive")]
+                # VUI 화면과 같은 커스텀 아트를 Nexus VUI에도 넣는다(최소화 시 동일 화면)
+                custom_art = load_screensaver_art(ss_img, target_width=max(24, min(sw - 6, 56))) if ss_img else None
                 frame = render_nexus_frame(width=sw, height=sh, frame_no=ss_frame,
                                            names=names, voice_state=VOICE_STATES[voice_state_idx],
                                            show_orb=ss_show_orb, show_rain=ss_show_rain, fps=fps_value,
                                            chat_log=chat_log, chat_input=chat_input,
                                            minimized=nexus_minimized, focused=nexus_focused,
-                                           version=version_tag)
+                                           version=version_tag, art_lines=custom_art)
                 ss_frame += 1
                 _write_frame(frame, "nexus", (sw, sh))
                 next_frame_at += SS_FRAME_INTERVAL
