@@ -33,7 +33,8 @@ Discord의 에이전트 봇들을 기존 [`agent-bridge`](../README.md)로 연�
 ## 프로필
 
 `relay`, `cline`, `junie`, `kilo`, `hermes`, `freebuff`, `devin`, `duckapi`,
-`antigravity`, `gemini`, `claude`, `opencode`, `codex`, `kiro`, `grok`, `pickle` 16개다.
+`antigravity`, `gemini`, `claude`, `opencode`, `codex`, `kiro`, `grok`, `pickle`,
+`copilot` 17개다.
 `relay` 프로필만 `/<모델명> <질문>` 라우팅을 허용하고 나머지는 프로필의 `default_model`로 고정한다.
 `pickle`은 로컬 백엔드가 없어 프로필 슬롯만 있다. 토큰을 넣기 전까지는 건너뛴다.
 
@@ -97,6 +98,22 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\silent-tray\agent-brid
 ```
 
 4. 초대 링크를 열어 서버를 골라 승인하고, 예약 작업 `discord-agent-bridge`를 재시작합니다.
+
+## Copilot 추가 (멘션 전용)
+
+Copilot CLI는 데스크톱 로컬 실행이고 SSH 헤드리스 실행이 안 되므로 브리지는 데스크톱에서만 동작한다. 봇은 멘션·답글·DM에만 응답하게 두고 `MESSAGE_CONTENT` 인텐트는 켜지 않는다.
+
+1. Developer Portal에서 앱(`silent-copilot`)을 만들고 Public Bot을 끈다. `MESSAGE_CONTENT` 인텐트는 켜지 않는다.
+2. `Reset Token`으로 토큰을 받아 Vault 항목 `DISCORD_COPILOT_TOKEN`에 저장한다. 토큰은 코드·설정·채팅·로그에 적지 않는다.
+3. 토큰을 클립보드에 둔 채 프로필과 모델을 등록한다. 이 스크립트는 Vault 저장 → 프로필 추가(기존 설정 유지) → 봇 이름 변경(`silent-copilot`) → 초대 링크 출력 순서로 동작한다.
+
+   ```powershell
+   powershell -NoProfile -ExecutionPolicy Bypass -File tools\silent-tray\agent-bridge\discord\add-bot.ps1 -Name copilot -ApplicationId <앱 ID>
+   ```
+
+4. 초대 링크를 열어 테스트 서버를 승인하고, 예약 작업을 재시작한다.
+5. 대화형 터미널에서 `copilot`을 한 번 실행해 `/login`으로 인증한다. 인증 전에는 봇이 offline으로 표시되고, 인증 후 멘션에 답한다.
+6. 채널에서 `@silent-copilot` 멘션과 답글·DM 왕복을 확인하고, 멘션 없는 일반 메시지에는 답하지 않는지 확인한다. 서버 전체 응답(`respond_to_all_channel_messages`)과 맥락 참여는 켜지 않는다.
 
 ## 응답 규칙
 

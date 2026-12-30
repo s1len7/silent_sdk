@@ -30,16 +30,24 @@ def add_profile(name: str, application_id: str) -> None:
         path = BASE / filename
         if not path.exists():
             continue
-        config = json.loads(path.read_text(encoding="utf-8"))
-        config.setdefault("profiles", {})[name] = {
-            "token_env": f"DISCORD_{name.upper()}_TOKEN",
-            "default_model": name,
-            "application_id": application_id,
-        }
-        path.write_text(
-            json.dumps(config, ensure_ascii=False, indent=2) + "\n",
-            encoding="utf-8",
+        raw = path.read_bytes()
+        has_bom = raw.startswith(b"\xef\xbb\xbf")
+        newline = "\r\n" if b"\r\n" in raw else "\n"
+        config = json.loads(raw.decode("utf-8-sig"))
+        profiles = config.setdefault("profiles", {})
+        profile = profiles.setdefault(name, {})
+        profile.update(
+            {
+                "token_env": f"DISCORD_{name.upper()}_TOKEN",
+                "default_model": name,
+                "application_id": application_id,
+            }
         )
+        profiles[name] = profile
+        text = json.dumps(config, ensure_ascii=False, indent=2) + newline
+        if newline == "\r\n":
+            text = text.replace("\n", "\r\n")
+        path.write_bytes((b"\xef\xbb\xbf" if has_bom else b"") + text.encode("utf-8"))
         silent_log.log("info", f"profile added: {filename}")
 
 
