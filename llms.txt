@@ -147,6 +147,7 @@
 - [headless-duckapi](tools/headless-duckapi/README.md): headless-duckapi
 - [hermes-headless](tools/hermes-headless/README.md): hermes-headless
 - [m11](tools/m11/README.md): m11
+- [m11-opentui](tools/m11-opentui/README.md): m11-opentui
 - [migrate-tools-layout](tools/migrate-tools-layout/README.md): migrate-tools-layout
 - [quick-tunnel](tools/quick-tunnel/README.md): quick-tunnel
 - [reverse-api-engineer](tools/reverse-api-engineer/README.md): reverse-api-engineer
