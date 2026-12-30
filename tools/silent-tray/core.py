@@ -762,3 +762,44 @@ def switch_voice_backend(config_path, backend, *, stop_fn=None, start_fn=None):
         "started": started,
         "target_service_configured": bool(target_svc_name and target_svc_name in services),
     }
+
+
+def ensure_voice_backend(config_path, *, procs=None, stop_fn=None, start_fn=None, respect_stopped_flag=True):
+    """Ensure the active voice.backend process is running and opposing backends are stopped."""
+    active = get_voice_backend(config_path)
+    cfg = _load_raw_config(config_path)
+    voice = cfg.get("voice") if isinstance(cfg.get("voice"), dict) else {}
+    backends_cfg = voice.get("backends") if isinstance(voice.get("backends"), dict) else {
+        "builtin": {"service": "wakeword@control-chat-ui"},
+        "glassist": {"service": "glassist"},
+    }
+    services = {s["name"]: s for s in load_config(config_path)}
+    if procs is None:
+        try:
+            procs = list_processes([s["process"] for s in services.values() if s.get("process")])
+        except Exception:
+            procs, _ = query_system(list(services.values()))
+
+    stopper = stop_fn if stop_fn is not None else stop_service
+    starter = start_fn if start_fn is not None else start_service
+
+    stopped = []
+    for name in VOICE_BACKENDS:
+        if name == active:
+            continue
+        svc_name = str((backends_cfg.get(name) or {}).get("service") or "").strip()
+        svc = services.get(svc_name)
+        if svc and find_matches(svc, procs):
+            stopper(config_path, svc)
+            stopped.append(svc_name)
+
+    target_svc_name = str((backends_cfg.get(active) or {}).get("service") or "").strip()
+    target_svc = services.get(target_svc_name)
+    if not target_svc:
+        return {"backend": active, "service": target_svc_name or None, "action": "not-configured", "stopped": stopped}
+    if find_matches(target_svc, procs):
+        return {"backend": active, "service": target_svc_name, "action": "already-running", "stopped": stopped}
+    if respect_stopped_flag and target_svc.get("launch") and _stopped_flag(target_svc).exists():
+        return {"backend": active, "service": target_svc_name, "action": "skipped-manual-stop", "stopped": stopped}
+    starter(target_svc)
+    return {"backend": active, "service": target_svc_name, "action": "started", "stopped": stopped}
