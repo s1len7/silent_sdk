@@ -51,8 +51,8 @@ complete (standard + VS Code 확장):
 - 다시 실행 시: 설치돼 있고 서비스가 실행 중이며 PATH에 있고 연결(backend Running)까지 돼 있으면 건너뜀. 빠진 부분만 복구
 
 ### raidrive
-- Setup: [scripts/setup-raidrive.ps1](scripts/setup-raidrive.ps1) (RaiDrive 설치만 하고 로그인과 드라이브 추가는 사용자 단계. `-Profile standard` 이상에서만 실행하고 lite에서는 건너뜀. 공식 다운로드 페이지에서 현재 MSI를 찾아 조용히 설치. WinFsp 드라이버 때문에 관리자 권한이 필요해, 관리자 계정인데 승격 안 된 세션이면 UAC 창을 띄워 다시 실행하고, 관리자 권한이 없으면 건너뜀. NAS 주소와 계정은 저장하지 않음)
-- 다시 실행 시: RaiDrive와 WinFsp가 모두 설치돼 있으면 건너뜀. WinFsp만 없으면 MSI를 다시 실행해 복구
+- Setup: [scripts/setup-raidrive.ps1](scripts/setup-raidrive.ps1) (RaiDrive 설치만 하고 로그인과 드라이브 추가는 사용자 단계. `-Profile standard` 이상에서만 실행하고 lite에서는 건너뜀. 선행 조건인 .NET Desktop Runtime 10이 없으면 Microsoft 공식 설치 파일로 먼저 설치한 뒤, 공식 다운로드 페이지에서 현재 MSI를 찾아 조용히 설치. 설치 뒤 WinFsp 등록은 최대 30초까지 다시 확인함. WinFsp 드라이버 때문에 관리자 권한이 필요해, 관리자 계정인데 승격 안 된 세션이면 UAC 창을 띄워 다시 실행하고, 관리자 권한이 없으면 건너뜀. NAS 주소와 계정은 저장하지 않음)
+- 다시 실행 시: RaiDrive와 WinFsp와 .NET Desktop Runtime 10이 모두 설치돼 있으면 건너뜀. .NET만 없으면 .NET만 설치하고, WinFsp만 없으면 MSI를 다시 실행해 복구
 
 ### time-sync
 - Setup: [scripts/setup-time-sync.ps1](scripts/setup-time-sync.ps1) (Windows 공통 스크립트, desktop·thinkpad-s2-2g·titan-s260도 사용. 인터넷 시간 동기화. 관리자 권한이 없으면 상태만 보고하고 건너뜀)
