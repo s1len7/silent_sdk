@@ -404,13 +404,14 @@ def make_handler(config_path, token, auth_path, port=8777):
                         minimized=minimized, focused=focused)
                 except Exception as exc:
                     return self.send_json(500, {"error": str(exc)})
-                payload = {"ansi": ansi}
+                payload = {"ansi": ansi, "voice_state": core.read_voice_state(base_dir=HERE)}
                 if view == "nexus":
                     payload["btn"] = tui_page.nexus_button(fw, fh, minimized)
                 return self.send_json(200, payload, extra)
             if parsed.path == "/api/voice":
                 try:
                     data = dict(core.get_voice_status(config_path))
+                    data["voice_state"] = core.read_voice_state(base_dir=HERE)
                     data["authenticated"] = self.authenticated(query)
                     return self.send_json(200, data, extra)
                 except Exception as exc:

@@ -552,7 +552,7 @@ def render_screensaver_frame(
     return "\n".join(lines)
 
 
-VOICE_STATES = ("IDLE", "LISTENING", "PROCESSING")
+VOICE_STATES = core.VOICE_STATES
 VOICE_MODES = ("HANDS-FREE", "VISION", "PILOT")
 # Voice HUD single source of truth (same rule as SS_* above)
 VOICE_SPEED_DEFAULT = 0.3
@@ -1641,6 +1641,7 @@ def run_tui(config_path, screensaver_img=None):
     nexus_focused = True  # Nexus 진입 기본값: 채팅 입력란에 키보드 포커스
     ss_show_orb = True
     voice_state_idx = 0  # start in IDLE
+    voice_state_manual = False  # screensaver space key overrides server state briefly
     voice_mode_idx = 0
     ime_lang = _detect_ime_lang("EN")
     ss_frame = 0
@@ -1711,7 +1712,6 @@ def run_tui(config_path, screensaver_img=None):
         old_attrs = termios.tcgetattr(fd)
         tty.setcbreak(fd)
 
-    _state_file = os.path.join(base_dir, "..", "..", "tmp", "voice-state.txt")
     try:
         def _write_frame(frame_str, view_name, size):
             nonlocal last_view
@@ -1749,10 +1749,11 @@ def run_tui(config_path, screensaver_img=None):
         sys.stdout.flush()
         while True:
             try:
-                if os.path.exists(_state_file) and time.time() - os.path.getmtime(_state_file) < 30:
-                    _st = open(_state_file).read().strip()
-                    if _st in VOICE_STATES:
-                        voice_state_idx = VOICE_STATES.index(_st)
+                _st = core.read_voice_state(base_dir=base_dir, max_age=30.0)
+                if _st != "IDLE" or not screensaver:
+                    voice_state_manual = False
+                if not (screensaver and voice_state_manual):
+                    voice_state_idx = VOICE_STATES.index(_st)
             except Exception:
                 pass
             with results_lock:
@@ -1866,6 +1867,7 @@ def run_tui(config_path, screensaver_img=None):
                     kl = normalize_hotkey(key)
                     if key in (" ", "enter"):
                         voice_state_idx = (voice_state_idx + 1) % len(VOICE_STATES)
+                        voice_state_manual = True
                     elif key in ("1", "2", "3"):
                         voice_mode_idx = int(key) - 1
                     elif kl == "a" or key == "click":

@@ -24,8 +24,10 @@ import sys
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "silent-log"))
 import silent_log
+import core
 
 silent_log.configure(module="control-chat-ui/wakeword", file=os.path.join(os.path.dirname(os.path.abspath(__file__)), "wakeword.log"))
 
@@ -223,7 +225,7 @@ def run_mic(args) -> int:
                 silent_log.log("debug", "wake score", score=round(float(score), 4))
             if score >= args.threshold and time.time() - last_trigger > args.cooldown:
                 last_trigger = time.time()
-                open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "tmp", "voice-state.txt"), "w").write("LISTENING")
+                core.write_voice_state("LISTENING")
                 silent_log.log("info", "wake word detected", score=round(float(score), 4), profile=args.profile)
                 show_caption(f"{speak_name(args.profile)} 듣는 중")
                 try:
@@ -231,7 +233,14 @@ def run_mic(args) -> int:
                     winsound.Beep(BEEP_HZ, BEEP_MS)
                 except Exception:
                     pass
-                silent_log.log("info", "voice trigger result", result=str(trigger_voice(args.profile, args.dry_run)))
+                try:
+                    result = trigger_voice(args.profile, args.dry_run)
+                except Exception as exc:  # 한 번의 실패로 리스너가 멈추지 않게 기록하고 계속
+                    silent_log.log("error", "voice trigger failed", error=str(exc))
+                    result = {"ok": False, "error": str(exc)}
+                finally:
+                    core.write_voice_state("IDLE")
+                silent_log.log("info", "voice trigger result", result=str(result))
                 model.reset()
 
 
