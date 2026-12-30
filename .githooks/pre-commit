@@ -179,6 +179,8 @@ if [ $# -eq 0 ]; then
     if printf '%s\n' "$staged_all" | grep -qE '^(README\.md|devices/generic-windows/README\.md)$'; then
         sh .githooks/check-profile-readme.sh || fail=1
     fi
+    # tmp/ 밖 실행 로그 파일이 스테이징되면 차단한다.
+    sh .githooks/check-runtime-log.sh || fail=1
     # 참조가 가리키는 파일·폴더가 실제로 있는지 검사한다.
     sh .githooks/check-references.sh || fail=1
     # 이름 변경 시 옛 이름 잔여(단계·작업·폴더·문서 참조)를 막는다.
