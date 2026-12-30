@@ -312,10 +312,14 @@ def _reply_signal(profile: str):
     return tuple(signatures) or None
 
 
-def _wait_reply_signal(profile: str, baseline, deadline: float, fallback_seconds: float = 2.0) -> bool:
+def _wait_reply_signal(profile: str, baseline, deadline: float, fallback_seconds: float = 2.0,
+                       settle_seconds: float = 0.5, settle_max_seconds: float = 3.0) -> bool:
     """신호 파일이 바뀌면 True, fallback_seconds 동안 안 바뀌면 False.
 
     신호가 없는 프로필이면 바로 False를 돌려 기존 폴링으로 동작한다.
+    바뀐 뒤에는 settle_seconds 동안 추가 변경이 없을 때까지 기다려 스트리밍 중 연속 갱신을
+    한 번으로 묶되, settle_max_seconds를 넘기면 더 붙잡지 않고 True를 돌려준다.
+    (파일이 계속 갱신돼도 deadline까지 루프가 멈추지 않는다.)
     """
     if baseline is None:
         time.sleep(1)
@@ -327,8 +331,9 @@ def _wait_reply_signal(profile: str, baseline, deadline: float, fallback_seconds
         if current is not None and current != baseline:
             # 스트리밍 중 연속 갱신을 한 번으로 묶는다.
             last = current
-            while time.time() < deadline:
-                time.sleep(0.5)
+            settle_deadline = min(deadline, time.time() + settle_max_seconds)
+            while time.time() < settle_deadline:
+                time.sleep(settle_seconds)
                 current = _reply_signal(profile)
                 if current == last:
                     break
@@ -414,19 +419,29 @@ def ask_and_wait(profile: str, text: str, timeout: float = 120.0, quiet_seconds:
     """
     baseline = run_worker_with_retry("read", profile, count=50)
     before = baseline.get("messages") or []
+    # chat_send는 전송 확인 폴링에 몇 초가 걸린다. 신호 서명은 전송 직전에 찍어야
+    # 그 사이에 갱신된 신호(빠른 답변)를 기준선으로 흡수해 놓치지 않는다.
+    signal_baseline = _reply_signal(profile)
     sent = call_tool("chat_send", {"profile": profile, "text": text})
     if not sent.get("ok") and sent.get("error") != "message not verified in chat":
         return _attach_error_code({"ok": False, "action": "ask", "profile": profile, "error": sent.get("error", "send failed"), "send": sent})
     deadline = time.time() + timeout
-    signal_baseline = _reply_signal(profile)
     signal_used = False
+    signal_pending = False
     norm_text = _norm_ws(text)
     norm_prefix = norm_text[:40]
     last_reply, stable = "", 0
     last_change_at = 0.0
     while time.time() < deadline:
-        if _wait_reply_signal(profile, signal_baseline, deadline):
+        # 신호가 방금 왔는데 그 읽기에서 답이 아직 안 보이면(UI 렌더 지연) 짧게만 기다려 다시 읽는다.
+        got_signal = _wait_reply_signal(
+            profile, signal_baseline, deadline,
+            fallback_seconds=0.5 if signal_pending else 2.0,
+        )
+        signal_pending = False
+        if got_signal:
             signal_used = True
+            signal_pending = True
             signal_baseline = _reply_signal(profile)
         if time.time() >= deadline:
             break
@@ -446,15 +461,18 @@ def ask_and_wait(profile: str, text: str, timeout: float = 120.0, quiet_seconds:
             continue
         reply = new[-1]
         now = time.time()
-        if reply and reply == last_reply:
+        if reply == last_reply:
             stable += 1
-            quiet_ok = (quiet_seconds <= 0.0) or ((now - last_change_at) >= quiet_seconds)
-            if quiet_ok and (stable >= 1 or signal_used):
-                return {"ok": True, "action": "ask", "profile": profile, "reply": reply, "reply_done": True, "signal_used": signal_used}
         else:
             stable = 0
             last_reply = reply
             last_change_at = now
+        quiet_ok = (quiet_seconds <= 0.0) or ((now - last_change_at) >= quiet_seconds)
+        # 신호 파일이 바뀌어 안정화된 직후의 읽기(got_signal)라면 그 파일이 곧 답 도착 신호이므로
+        # 문서대로 1회 읽기로 답을 확정한다. 신호가 없으면 텍스트가 두 번 연속 같을 때까지 기다려
+        # 스트리밍 중 부분 문장을 답으로 오인하지 않는다.
+        if reply and quiet_ok and (stable >= 1 or got_signal):
+            return {"ok": True, "action": "ask", "profile": profile, "reply": reply, "reply_done": True, "signal_used": signal_used}
     return _attach_error_code({
         "ok": bool(last_reply),
         "action": "ask",
