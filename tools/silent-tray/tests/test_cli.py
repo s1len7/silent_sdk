@@ -174,15 +174,6 @@ class CliCoreTest(unittest.TestCase):
         self.assertEqual(len(lines), 80)
         self.assertGreaterEqual(max(tui._disp_width(ln) for ln in lines), 290)
 
-    def test_screensaver_moves_silhouette_every_cycle(self):
-        # 주기는 시간 기준이다: 기준 프레임 28개 분량만큼 지난 프레임과 비교
-        cycle_frames = int(tui.SS_CYCLE_LEN * tui.SS_BASE_INTERVAL / tui.SS_FRAME_INTERVAL) + 5
-        f1 = tui.render_screensaver_frame(width=100, height=30, frame_no=5, color=False, show_orb=False)
-        f2 = tui.render_screensaver_frame(width=100, height=30, frame_no=cycle_frames, color=False, show_orb=False)
-        pos1 = next((r, c.find("▓")) for r, c in enumerate(f1.splitlines()) if "▓" in c)
-        pos2 = next((r, c.find("▓")) for r, c in enumerate(f2.splitlines()) if "▓" in c)
-        self.assertNotEqual(pos1, pos2, "Silhouette should move to a new position after ~5s cycle")
-
     def test_screensaver_orb_uses_background_green_palette(self):
         # 오브는 배경 코드레인과 같은 그린 톤이어야 하고 붉은 색이 남으면 안 된다
         red_codes = ("255;232;210", "255;92;62", "180;72;64", "200;72;56", "110;52;48")
@@ -197,7 +188,7 @@ class CliCoreTest(unittest.TestCase):
             for code in ("72;138;88", "22;92;44", "9;48;22"):
                 self.assertIn(f"38;2;{code}", frame, f"{state} background rain is not toned down ({code})")
         # 비 속도는 프레임률과 무관하게 초당 12.5행이다
-        self.assertEqual(tui._rain_head_offset(30), 20)  # 1초에 20행
+        self.assertEqual(tui._rain_head_offset(tui.SS_TARGET_FPS), 20)  # 1초에 20행
 
     def test_fps_tag_shown_on_all_frames(self):
         # 콘솔 화면 세 종류 모두 오른쪽 위에 fps가 보여야 한다
@@ -210,15 +201,6 @@ class CliCoreTest(unittest.TestCase):
         main = tui.render_frame(status, max_width=80, max_height=24, fps=1.0, color=False)
         self.assertIn("1fps", _re.sub(r"\x1b\[[0-9;]*m", "", main).splitlines()[0])
         self.assertNotIn("fps", tui.render_screensaver_frame(width=78, height=24, color=False).splitlines()[0])
-
-    def test_screensaver_loads_custom_txt_art(self):
-        art_file = Path(self.tmp.name) / "custom_art.txt"
-        art_file.write_text("  /\\\\ \n (@@)\n", encoding="utf-8")
-        loaded = tui.load_screensaver_art(str(art_file))
-        self.assertEqual(loaded, ["  /\\\\ ", " (@@)"])
-        frame = tui.render_screensaver_frame(width=60, height=20, frame_no=5, color=False, art_lines=loaded, show_orb=False)
-        self.assertIn("(@@)", frame)
-        self.assertIsNone(tui.load_screensaver_art(str(Path(self.tmp.name) / "missing.png")))
 
     def test_korean_hotkey_mapping_and_ime_indicator(self):
         self.assertEqual(tui.normalize_hotkey("ㅓ"), "j")

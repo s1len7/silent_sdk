@@ -9,6 +9,7 @@ import argparse
 import ipaddress
 import base64
 import getpass
+import gzip
 import hashlib
 import ctypes
 import ctypes.wintypes as wt
@@ -146,7 +147,6 @@ def cookie_ok(secret, value):
 
 
 
-PAGE = (Path(__file__).parent / "web" / "monitor.html").read_text(encoding="utf-8")
 
 
 def load_tailscale_allowed_users(config_path):
@@ -203,6 +203,70 @@ def verify_os_password(username, password, *, allow_os_auth=False):
     return False
 
 
+def _ha_url():
+    if os.environ.get("HA_URL"):
+        return os.environ["HA_URL"]
+    env = Path(__file__).resolve().parents[2] / ".env"
+    try:
+        for line in env.read_text(encoding="utf-8", errors="ignore").splitlines():
+            if line.startswith("HA_URL="):
+                return line.split("=", 1)[1].strip()
+    except OSError:
+        pass
+    return "http://homeassistant.local:8123"
+
+
+def _ha_chats():
+    """Intentsity 기록을 HA 웹소켓으로 읽어 사용자·어시스턴트 문장만 돌려준다."""
+    import base64, socket, ssl, struct
+    global _ha_token
+    try:
+        token = _ha_token
+    except NameError:
+        token = subprocess.check_output(
+            ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass",
+             "-Command", f". '{Path(__file__).resolve().parents[1] / 'bw-session' / 'Get-SilentSecret.ps1'}'; Get-SilentSecret -Name 'HA_SILENT_TRAY_TOKEN'"],
+            text=True, timeout=60, creationflags=subprocess.CREATE_NO_WINDOW).strip()
+        _ha_token = token
+    url = _ha_url()
+    host = url.split("://", 1)[1].strip("/").split(":")[0]
+    port = 443 if url.startswith("https") else 8123
+    raw = socket.create_connection((host, port), timeout=10)
+    sock = ssl.create_default_context().wrap_socket(raw, server_hostname=host) if port == 443 else raw
+    key = base64.b64encode(os.urandom(16)).decode()
+    sock.sendall(f"GET /api/websocket HTTP/1.1\r\nHost: {host}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: {key}\r\nSec-WebSocket-Version: 13\r\n\r\n".encode())
+    buf = b""
+    while b"\r\n\r\n" not in buf:
+        buf += sock.recv(4096)
+    rest = [buf.split(b"\r\n\r\n", 1)[1]]
+    def send(obj):
+        data = json.dumps(obj).encode(); mask = os.urandom(4)
+        head = bytearray([0x81]); n = len(data)
+        if n < 126: head.append(0x80 | n)
+        elif n < 65536: head.append(0x80 | 126); head += struct.pack(">H", n)
+        else: head.append(0x80 | 127); head += struct.pack(">Q", n)
+        sock.sendall(bytes(head) + mask + bytes(b ^ mask[i % 4] for i, b in enumerate(data)))
+    def recv():
+        while len(rest[0]) < 2: rest[0] += sock.recv(65536)
+        ln = rest[0][1] & 0x7f; off = 2
+        if ln == 126: ln = struct.unpack(">H", rest[0][2:4])[0]; off = 4
+        elif ln == 127: ln = struct.unpack(">Q", rest[0][2:10])[0]; off = 10
+        while len(rest[0]) < off + ln: rest[0] += sock.recv(65536)
+        payload, rest[0] = rest[0][off:off + ln], rest[0][off + ln:]
+        return json.loads(payload)
+    recv()
+    send({"type": "auth", "access_token": token}); recv()
+    send({"id": 1, "type": "intentsity/chats/list"})
+    result = recv().get("result") or {}
+    sock.close()
+    entries = []
+    for chat in result.get("chats") or []:
+        for m in chat.get("messages") or []:
+            if m.get("sender") in ("user", "assistant") and m.get("text"):
+                entries.append({"id": str(m.get("id")), "role": m["sender"], "text": m["text"]})
+    return entries[-20:]
+
+
 def make_handler(config_path, token, auth_path, port=8777):
     class Handler(BaseHTTPRequestHandler):
         protocol_version = "HTTP/1.1"
@@ -212,8 +276,13 @@ def make_handler(config_path, token, auth_path, port=8777):
 
         def send_body(self, code, body, content_type, extra_headers=()):
             raw = body.encode("utf-8") if isinstance(body, str) else body
+            gz = len(raw) > 1024 and "gzip" in (self.headers.get("Accept-Encoding") or "")
+            if gz:
+                raw = gzip.compress(raw, 1)
             self.send_response(code)
             self.send_header("Content-Type", content_type)
+            if gz:
+                self.send_header("Content-Encoding", "gzip")
             self.send_header("Content-Length", str(len(raw)))
             self.send_header("Cache-Control", "no-store")
             for key, value in extra_headers:
@@ -240,7 +309,7 @@ def make_handler(config_path, token, auth_path, port=8777):
             if self.authenticated(query):
                 return True
             try:
-                return ipaddress.ip_address(self.client_address[0]) in ipaddress.ip_network("100.64.0.0/10")  # secret-ok: CGNAT tailnet range, not a personal address
+                return ipaddress.ip_address(self.client_address[0]) in ipaddress.ip_network("100.64.0.0/10")  # secret-ok: CGNAT 대역 판정
             except (ValueError, TypeError, IndexError):
                 return False
 
@@ -249,7 +318,7 @@ def make_handler(config_path, token, auth_path, port=8777):
                 return True
             # 테일넷 안 기기는 이미 Tailscale 인증을 거쳤으므로 로그인 없이 허용한다
             try:
-                if ipaddress.ip_address(self.client_address[0]) in ipaddress.ip_network("100.64.0.0/10"):  # secret-ok: CGNAT tailnet range, not a personal address
+                if ipaddress.ip_address(self.client_address[0]) in ipaddress.ip_network("100.64.0.0/10")  # secret-ok: CGNAT 대역 판정:
                     return True
             except (ValueError, TypeError, IndexError):
                 pass
@@ -278,8 +347,12 @@ def make_handler(config_path, token, auth_path, port=8777):
             # A valid token URL also remembers this device via cookie.
             extra = [self.cookie_header()] if self.token_ok(query) else []
             if parsed.path == "/":
-                return self.send_body(200, PAGE,
-                                      "text/html; charset=utf-8", extra)
+                self.send_response(302)
+                self.send_header("Location", "/tui?view=nexus")
+                for k, v in extra:
+                    self.send_header(k, v)
+                self.end_headers()
+                return
             if parsed.path == "/tui":
                 return self.send_body(200, tui_page.page_html(port),
                                       "text/html; charset=utf-8", extra)
@@ -293,6 +366,14 @@ def make_handler(config_path, token, auth_path, port=8777):
                             timeout=5) as resp:
                         return self.send_json(200, json.loads(resp.read()), extra)
                 except Exception:
+                    return self.send_json(200, {"entries": []}, extra)
+            if parsed.path == "/api/ha/history":
+                if not self.read_allowed(query):
+                    return self.send_json(401, {"error": "unauthorized"})
+                try:
+                    return self.send_json(200, {"entries": _ha_chats()}, extra)
+                except Exception as exc:
+                    silent_log.log("error", "ha history failed", error=str(exc))
                     return self.send_json(200, {"entries": []}, extra)
             if parsed.path == "/api/names":
                 if not (self.read_allowed(query) or self.client_address[0] in ("127.0.0.1", "::1")):
@@ -314,8 +395,9 @@ def make_handler(config_path, token, auth_path, port=8777):
                     ansi = tui_page.render(
                         (query.get("view") or ["screensaver"])[0],
                         frame_no, num("w", 78), num("h", 24),
-                        (query.get("state") or ["PROCESSING"])[0],
-                        (query.get("orb") or ["1"])[0] != "0")
+                        (query.get("state") or ["IDLE"])[0],
+                        (query.get("orb") or ["1"])[0] != "0",
+                        chat_input=(query.get("input") or [""])[0][:200])
                 except Exception as exc:
                     return self.send_json(500, {"error": str(exc)})
                 return self.send_json(200, {"ansi": ansi}, extra)
@@ -338,6 +420,30 @@ def make_handler(config_path, token, auth_path, port=8777):
         def do_POST(self):
             parsed = urlparse(self.path)
             query = parse_qs(parsed.query)
+            if parsed.path == "/api/muse-send":
+                if not self.authenticated(query):
+                    return self.send_json(401, {"error": "unauthorized"})
+                body = self.read_json()
+                text = str(body.get("message") or "").strip()
+                profile = str(body.get("profile") or "muse")
+                if profile not in ("muse", "pickle"):
+                    return self.send_json(400, {"error": "bad profile"})
+                if not text:
+                    return self.send_json(400, {"error": "empty message"})
+                try:
+                    server_py = Path(HERE) / "control-chat-ui" / "server.py"
+                    proc = subprocess.run(
+                        [sys.executable, str(server_py), "--cli", "send",
+                         "--profile", profile, "--text", text],
+                        capture_output=True, text=True, timeout=120)
+                    out = (proc.stdout or "").strip()
+                    try:
+                        result = json.loads(out[out.index("{"):])
+                    except Exception:
+                        result = {"sent": False, "raw": out[:300]}
+                    return self.send_json(200, result)
+                except Exception as exc:
+                    return self.send_json(502, {"error": str(exc)[:300]})
             if parsed.path == "/api/chat":
                 if not self.read_allowed(query):
                     return self.send_json(401, {"error": "unauthorized"})
@@ -360,6 +466,8 @@ def make_handler(config_path, token, auth_path, port=8777):
                     with urllib.request.urlopen(req, timeout=180) as resp:
                         data = json.loads(resp.read())
                     reply = data["choices"][0]["message"]["content"]
+                    tui_page.add_chat("silent> " + text)
+                    tui_page.add_chat(str(body.get("model") or "agent-bridge.local/junie-lite") + "> " + reply)
                     return self.send_json(200, {"reply": reply, "model": str(body.get("model") or "agent-bridge.local/junie-lite")})
                 except Exception as exc:
                     return self.send_json(502, {"error": str(exc)[:300]})
@@ -493,8 +601,8 @@ def main():
     token = load_token(args.token_file)
     try:
         task_states(load_config(args.config))  # warm the task-state cache
-    except Exception as exc:  # 캐시 예열 실패는 무시하되 로그는 남김
-        silent_log.log("warn", "task-state cache warm failed", error=str(exc))
+    except Exception:
+        pass
     tui_page.start_snapshot_loop(args.config, HERE)
     server = ThreadingHTTPServer(("0.0.0.0", args.port),
                                  make_handler(args.config, token, args.auth_file, args.port))

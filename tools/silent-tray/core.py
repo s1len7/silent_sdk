@@ -1,4 +1,5 @@
 # Core service/process/SSH management logic for tools/silent-tray.
+# silent-log-exception: CLI 출력·오류 표시는 print 사용
 # Python standard library only. Shared by CLI/TUI (cli.py), web add-on
 # (monitor-server.py), and future silent-manager add-ons.
 import sys
@@ -586,6 +587,13 @@ def build_status(config_path, force=False, base_dir=None, include_overview=True)
     services = load_config(config_path)
     try:
         procs = list_processes([s["process"] for s in services if s["process"]])
+        if os.name == "nt" and any(not p.get("cmd") for p in procs):
+            # 세션 0에서는 사용자 프로세스 명령줄을 못 읽어 CIM으로 보완한다
+            cim, _ = query_system(services)
+            by_pid = {p["pid"]: p for p in cim}
+            for p in procs:
+                if not p.get("cmd") and p["pid"] in by_pid:
+                    p["cmd"] = by_pid[p["pid"]].get("cmd", "")
         tasks = task_states(services)
     except Exception:
         if os.name == "nt":

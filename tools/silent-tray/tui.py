@@ -1,4 +1,5 @@
 # Rich zero-dependency TUI over tools/silent-tray/core.py.
+# silent-log-exception: CLI 출력·오류 표시는 print 사용
 # Python standard library only: ANSI 24-bit gradient banner, dual-bar
 # inspired top/bottom bars, filter (/), log preview toggle (l), and live
 # update loading indicator. Works with msvcrt (Windows) or termios (POSIX).
@@ -9,6 +10,7 @@ import os
 import random
 import re
 import shutil
+import webbrowser
 import subprocess
 import threading
 import sys
@@ -67,7 +69,7 @@ MIN_TERM_H = 12
 
 # Screensaver single source of truth: other renderers (web canvas test) inject
 # these values instead of copying them, so console and web cannot drift apart.
-SS_TARGET_FPS = 30
+SS_TARGET_FPS = 20
 SS_FRAME_INTERVAL = 1.0 / SS_TARGET_FPS  # seconds per frame in the console loop
 SS_BASE_INTERVAL = 0.16  # animation formulas were tuned at this interval
 MAIN_INTERVAL = 1.0  # 시계 초 표시가 건너뛰지 않도록 1초  # seconds per main-view refresh in the console loop
@@ -83,14 +85,16 @@ SS_SPEED = {"IDLE": 0.14, "LISTENING": 0.34, "PROCESSING": 0.55}
 SS_SPEED_DEFAULT = 0.35
 SS_PULSE_AMP = {"IDLE": 0.12, "default": 0.2}
 SS_DRIFT = {"x_freq": 0.08, "x_amp": 0.06, "y_freq": 0.06, "y_amp": 0.05}
-SS_ORB = {"max_r_w": 0.38, "max_r_h": 0.40, "core_r": 0.44, "ring_r": 0.88,
-          "core_inner": 0.46, "core_outer": 0.90, "ring_width": 0.38,
+SS_ORB = {"max_r_w": 0.38, "max_r_h": 0.40, "core_r": 0.62, "ring_r": 0.88,
+          "core_inner": 0.33, "core_outer": 0.90, "ring_width": 0.38,
           "wobble1": 0.16, "wobble2": 0.12, "wobble_scale": 0.22}
 SS_COLORS = {
     "orb_core": (240, 255, 240),
     "orb_body": (96, 255, 144),
     "orb_body_idle": (44, 162, 78),
     "orb_ring": (56, 214, 104),
+    "orb_shades": [(22, 118, 54), (35, 160, 76), (56, 214, 104), (96, 255, 144), (180, 255, 200)],
+    "orb_shades_idle": [(14, 73, 33), (22, 102, 48), (35, 133, 64), (44, 162, 78), (72, 190, 104)],
     "orb_ring_idle": (22, 118, 54),
     "rain_head": (72, 138, 88),
     "rain_body": (22, 92, 44),
@@ -442,8 +446,6 @@ def render_screensaver_frame(
             dy = y - cy
             dist_orb = math.hypot(dx, dy)
             ang = math.atan2(dy, dx)
-            in_sil = (not show_orb) and 0 <= sil_y < sil_h and left_x <= x < left_x + len(sil_src[sil_y])
-            sil_ch = sil_src[sil_y][x - left_x] if in_sil else " "
             dist = heads[x] - y
 
             orb_ch = None
@@ -462,7 +464,10 @@ def render_screensaver_frame(
                     shade = math.sin(ang * SS_FORMULA["shade_ang"] + dist_orb * SS_FORMULA["shade_dist"] - t * SS_FORMULA["shade_t"])
                     orb_ch = (SS_GLYPHS["body_hi"] if shade > SS_FORMULA["shade_hi"]
                               else (SS_GLYPHS["body_mid"] if shade > SS_FORMULA["shade_lo"] else SS_GLYPHS["body_lo"]))
-                    orb_rgb = SS_COLORS["orb_body"] if voice_state != "IDLE" else SS_COLORS["orb_body_idle"]
+                    shades = SS_COLORS["orb_shades"] if voice_state != "IDLE" else SS_COLORS["orb_shades_idle"]
+                    depth = 1 - min(1.0, eff_r / (core_r * SS_ORB["core_outer"]))
+                    level = (shade + 1) / 2 * 0.6 + depth * 0.4
+                    orb_rgb = shades[min(4, max(0, int(level * 5)))]
                     orb_bold = shade > SS_FORMULA["shade_bold"]
                 elif abs(dist_orb - ring_r) < SS_ORB["ring_width"] and (int((ang + math.pi) * SS_FORMULA["ring_segments"]) + int(t_frame) // 2) % 3 != 0:
                     orb_ch = SS_GLYPHS["ring_cross"] if (abs(dx) < SS_FORMULA["cross_dx"] or abs(dy) < SS_FORMULA["cross_dy"]) else SS_GLYPHS["ring_dot"]
@@ -470,13 +475,6 @@ def render_screensaver_frame(
 
             if orb_ch is not None:
                 row.append(_rgb(orb_ch, *orb_rgb, color_on, bold=orb_bold))
-            elif in_sil and sil_ch != " " and alpha > SS_SIL_ALPHA_MIN:
-                if sil_ch in SS_SIL_EYE_CHARS:
-                    r, g, b = (int(c * alpha) for c in SS_COLORS["sil_eye"])
-                    row.append(_rgb(sil_ch, r, g, b, color_on, bold=alpha > 0.6))
-                else:
-                    r, g, b = (int(c * alpha) for c in SS_COLORS["sil_body"])
-                    row.append(_rgb(sil_ch, r, g, b, color_on, bold=alpha > 0.6))
             elif dist == 0:
                 ch = rng.choice(RAIN_GLYPHS)
                 row.append(_rgb(ch, *SS_COLORS["rain_head"], color_on, bold=True))
@@ -575,8 +573,16 @@ def render_nexus_frame(width=78, height=24, frame_no=0, names=None, color=None,
         lines.append("│" + " " * inner + "│")
     lines.append("│" + _pad(_clip("silent> " + chat_input + "▌", inner), inner) + "│")
     lines.append("└" + "─" * inner + "┘")
-    chat = "\n".join(_c(ln, "38;2;125;255;154", color_on) if i == 0 else ln
-                     for i, ln in enumerate(lines[:chat_h]))
+    border = "38;2;64;232;112"  # 테마 그린 (오브 몸통과 동일)
+    colored = []
+    for ln in lines[:chat_h]:
+        if ln.startswith(("┌", "└")):
+            colored.append(_c(ln, border, color_on))
+        elif ln.startswith("│") and ln.endswith("│"):
+            colored.append(_c("│", border, color_on) + ln[1:-1] + _c("│", border, color_on))
+        else:
+            colored.append(ln)
+    chat = "\n".join(colored)
     return top + "\n" + chat
 
 
@@ -957,6 +963,17 @@ def _read_key(timeout=1.0):
                 if ch == "\r":
                     return "enter"
                 if ch == "\x1b":
+                    # VT 마우스(SGR): ESC [ < b ; x ; y M
+                    seq = ""
+                    for _ in range(20):
+                        if not msvcrt.kbhit():
+                            break
+                        c = msvcrt.getwch()
+                        seq += c
+                        if c in "Mm":
+                            break
+                    if seq.startswith("[<") and seq.endswith("M"):
+                        return "click"
                     return "esc"
                 return ch
             time.sleep(min(0.005, max(0.0, deadline - time.monotonic())))
@@ -983,6 +1000,8 @@ def _read_key(timeout=1.0):
 def _enable_vt_on_windows():
     if os.name == "nt":
         os.system("")
+        sys.stdout.write("\x1b[?1000h\x1b[?1006h")  # VT 마우스 클릭 받기
+        sys.stdout.flush()
 
 
 def run_tui(config_path, screensaver_img=None):
@@ -1003,11 +1022,11 @@ def run_tui(config_path, screensaver_img=None):
     filtering = False
     show_logs = False
     screensaver = False
-    nexus = False
+    nexus = True  # 첫 화면은 Nexus
     chat_log = ["[sys] silent-tray chat 템플릿입니다. 실제 에이전트와는 아직 연결되지 않았습니다."]
     chat_input = ""
     ss_show_orb = True
-    voice_state_idx = 2  # start in PROCESSING for visual pop
+    voice_state_idx = 0  # start in IDLE
     voice_mode_idx = 0
     ime_lang = _detect_ime_lang("EN")
     ss_frame = 0
@@ -1087,14 +1106,14 @@ def run_tui(config_path, screensaver_img=None):
 
             if nexus:
                 ts = shutil.get_terminal_size((78, 24))
-                sw, sh = _clamp_size(ts.columns, ts.lines - 2)
+                sw, sh = _clamp_size(ts.columns - 1, ts.lines - 2)
                 names = [s["name"] for s in all_services if s.get("alive")]
                 frame = render_nexus_frame(width=sw, height=sh, frame_no=ss_frame,
                                            names=names, voice_state=VOICE_STATES[voice_state_idx],
                                            show_orb=ss_show_orb, fps=fps_value,
                                            chat_log=chat_log, chat_input=chat_input)
                 ss_frame += 1
-                sys.stdout.write("\x1b[2J\x1b[H" + frame + "\n")
+                sys.stdout.write("\x1b[H" + frame + "\x1b[J" + "\n")
                 sys.stdout.flush()
                 next_frame_at += SS_FRAME_INTERVAL
                 key = _read_key(timeout=max(0.0, next_frame_at - time.monotonic()))
@@ -1117,7 +1136,7 @@ def run_tui(config_path, screensaver_img=None):
 
             if screensaver:
                 ts = shutil.get_terminal_size((78, 24))
-                sw, sh = _clamp_size(ts.columns, ts.lines - 1)
+                sw, sh = _clamp_size(ts.columns - 1, ts.lines - 1)
                 names = [s["name"] for s in all_services if s.get("alive")]
                 custom_art = load_screensaver_art(ss_img, target_width=max(24, min(sw - 6, 56))) if ss_img else None
                 frame = render_screensaver_frame(
@@ -1132,7 +1151,7 @@ def run_tui(config_path, screensaver_img=None):
                     fps=fps_value,
                 )
                 ss_frame += 1
-                sys.stdout.write("\x1b[2J\x1b[H" + frame + "\n")
+                sys.stdout.write("\x1b[H" + frame + "\x1b[J" + "\n")
                 sys.stdout.flush()
                 next_frame_at += SS_FRAME_INTERVAL
                 key = _read_key(timeout=max(0.0, next_frame_at - time.monotonic()))
@@ -1149,7 +1168,7 @@ def run_tui(config_path, screensaver_img=None):
                         voice_state_idx = (voice_state_idx + 1) % len(VOICE_STATES)
                     elif key in ("1", "2", "3"):
                         voice_mode_idx = int(key) - 1
-                    elif kl == "a":
+                    elif kl == "a" or key == "click":
                         ss_show_orb = not ss_show_orb
                     else:
                         screensaver = False
@@ -1173,7 +1192,7 @@ def run_tui(config_path, screensaver_img=None):
                 ime_lang=ime_lang,
                 fps=fps_value,
             )
-            sys.stdout.write("\x1b[?25l\x1b[2J\x1b[H" + frame + "\n")
+            sys.stdout.write("\x1b[?25l\x1b[H" + frame + "\x1b[J" + "\n")
             sys.stdout.flush()
 
             key = _read_key(timeout=0.1 if pending else 0.5)  # 마퀴·시계 갱신
@@ -1207,6 +1226,12 @@ def run_tui(config_path, screensaver_img=None):
             kl = normalize_hotkey(key)
             if kl == "q" or key == "esc":
                 break
+            if key == "click":
+                ss_show_orb = not ss_show_orb
+                continue
+            if kl == "w":
+                webbrowser.open("http://127.0.0.1:8777/tui?view=nexus")
+                continue
             if kl == "n":
                 nexus = True
                 ss_frame = 0
