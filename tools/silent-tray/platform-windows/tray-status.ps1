@@ -334,8 +334,11 @@ function Invoke-ModuleEnsure {
 
 # 트레이 종료 시 모듈 자손까지 먼저 끈다 (conhost 아래 powershell/uv/python 잔존 방지)
 function Stop-ModuleTree {
+    [CmdletBinding(SupportsShouldProcess)]
+    param()
+    if (-not $PSCmdlet.ShouldProcess('module processes', 'Stop')) { return }
     foreach ($proc in @($script:moduleProcs.Values)) {
-        try { & taskkill.exe /PID $proc.Id /T /F 2>$null | Out-Null } catch { }
+        try { & taskkill.exe /PID $proc.Id /T /F 2>$null | Out-Null } catch { Write-Verbose $_.Exception.Message }
     }
     $script:moduleProcs = @{}
 }
