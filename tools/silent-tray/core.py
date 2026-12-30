@@ -1225,3 +1225,14 @@ def get_theme_palette(theme=None, config_path=None, base_dir=None):
     else:
         name = get_tui_theme(config_path=config_path, base_dir=base_dir)
     return THEMES.get(name, THEMES[DEFAULT_TUI_THEME])
+
+
+# --- 크로스플랫폼 OS 어댑터(platform_ops.py) 얇은 연결 ---
+# 공통 구현의 정본은 platform_ops.py이며 core는 재노출만 한다.
+# (함수 정의가 끝난 뒤에 import해 순환 import를 피한다)
+import platform_ops  # noqa: E402
+
+get_platform_adapter = platform_ops.get_platform_adapter
+find_listening_ports = platform_ops.find_listening_ports
+iter_processes = platform_ops.iter_processes
+has_psutil = platform_ops.has_psutil

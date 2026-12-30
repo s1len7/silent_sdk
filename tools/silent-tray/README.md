@@ -18,6 +18,112 @@
 - 그와 별도로 1분에 한 번씩 상태를 다시 확인합니다. 확인 간격은 `tray-config.json`의 `pollSeconds`로 바꿀 수 있고, `0`으로 두면 주기 확인을 끕니다. 바꾼 값은 다음 확인부터 반영됩니다.
 - 지켜보는 프로그램 목록을 바꾸면 다음 확인부터 표시됩니다. 처음 보는 종류의 프로그램을 추가한 경우에만 아이콘 프로그램을 다시 켜야 합니다.
 
+## 화면 구성 (TUI·웹 공통)
+
+콘솔의 `tui.py`와 모니터 서버가 `/tui`로 서빙하는 웹 페이지는 같은 화면을 씁니다. 화면은 `Nexus` → `TUI Monitor` → `Repo Size` 순서로 돌고, 끝에서 다음으로 넘기면 처음으로 돌아옵니다. 화면 전환키는 기본 `←`/`→`이고 `tray-config.json`의 `tui.keybindings`로 바꿉니다.
+
+| 화면 | 무엇을 보여 주나 | 들어가는 곳 |
+| --- | --- | --- |
+| `Nexus` | 음성 HUD(VUI)와 `agent-bridge` 채팅 | TUI 첫 화면 · 웹 첫 탭 · TUI Monitor에서 `n` |
+| `TUI Monitor` | 지켜보는 프로그램 목록·상태·제어 | 화면 전환키 · Nexus 채팅에서 `/monitor` · 웹 `TUI Monitor` 탭 |
+| `Repo Size` | 저장소 폴더별 용량 | TUI Monitor에서 `d` · Nexus 채팅에서 `/repo` · 웹 `Repo Size` 탭 |
+
+웹 탭은 `Nexus` · `TUI Monitor` · `GUI Monitor` · `Chatting` · `Repo Size` 다섯 개입니다.
+
+### Nexus (음성 HUD + 채팅)
+
+- 화면 대부분이 음성 HUD(VUI)입니다. 코드 레인·중앙 뉴럴 오브·음성 상태(`IDLE`/`LISTENING`/`PROCESSING`)를 보여 주고, `screensaverImage`나 `--screensaver-img`로 지정한 그림·ASCII 아트(`art_lines`)가 있으면 VUI 위에 함께 그립니다.
+- 아래 `agent-bridge` 채팅 패널 제목줄의 `[_]` 버튼이나 `Tab`으로 채팅창을 최소화하고, `[□]`로 다시 펼칩니다. 최소화하면 VUI가 화면 전체를 씁니다.
+- 채팅 입력란을 클릭하면 입력 포커스를 얻고, 채팅창 바깥(VUI)을 클릭하면 포커스가 풀립니다. 포커스가 풀린 상태에서는 `m`(TUI Monitor 이동), `r`(코드레인 켜기/끄기), `←`/`→`(화면 전환)가 바로 동작합니다.
+- 슬래시 명령: `/monitor`·`/mon`·`/모니터` → TUI Monitor, `/repo`·`/disk`·`/디스크` → Repo Size, `/rain`·`/레인` → 코드레인 켜기/끄기, `/theme`·`/테마 [이름]` → 테마 전환(이름 생략 시 목록).
+- 보낸 메시지는 `core.send_agent_chat()`이 agent-bridge 채팅 API로 보내고 답장을 채팅창에 붙입니다. TUI와 웹이 같은 함수를 씁니다.
+
+### TUI Monitor (서비스 목록·제어)
+
+- 지켜보는 프로그램마다 상태 점, 이름, 포트, 예약 작업 상태, PIDs를 보여 줍니다. `r` 새로고침, `u` 업데이트 확인, `j`/`k`(또는 `↓`/`↑`) 선택, `Enter` 켜기/끄기 토글, `s` 시작, `x` 중지, `/` 필터, `l` 로그 패널, `n` Nexus, `d` Repo Size, `w` 웹 페이지 열기, `q`/`Esc` 종료입니다.
+- 응답 없는 포트는 반쪽 점으로 표시합니다. 선택한 프로그램을 켜면 시작, 끄면 중지합니다.
+- 화면 크기에 따라 배치가 바뀝니다. 폭이 54칸보다 좁으면 프로그램마다 2줄 카드(1행: 상태 점·이름, 2행: `port`·`task`)로 보여 주고, 높이가 18줄보다 낮으면 1줄로 압축합니다. 높이가 34줄 이상인 긴 세로 화면에서는 남는 줄을 `SUMMARY`(요약) 패널로 채웁니다.
+
+### Repo Size (저장소 용량)
+
+- TUI Monitor에서 `d`를 누르거나 Nexus에서 `/repo`·`/disk`·`/디스크`를 보내면 열립니다. 웹에서는 `Repo Size` 탭입니다. 세곳 모두 `repo-size.py`의 같은 스캔 결과를 씁니다.
+- `j`/`k` 이동, `Enter`/`l` 폴더 열기, `h`/`Backspace` 상위 폴더, `g` `.git` 포함, `t` 정렬(용량/이름), `r` 다시 스캔, `q`/`Esc` 닫기입니다.
+
+## 공통 설정 (`tray-config.json`)
+
+TUI·웹·트레이가 함께 읽는 설정입니다.
+
+| 설정 키 | 값 | 하는 일 |
+| --- | --- | --- |
+| `tui.keybindings.prevView` | `left` (기본) | 이전 화면으로 가는 키 |
+| `tui.keybindings.nextView` | `right` (기본) | 다음 화면으로 가는 키 |
+| `tui.theme` | `crt-green`(기본) · `ega` · `codec` | 화면 테마 |
+| `voice.backend` | `builtin` · `glassist` | 지금 켜 둘 음성 백엔드 |
+
+- **화면 전환키**: `core.load_tui_keybindings()`가 기본값에 설정을 합칩니다. 잘못된 값은 기본값으로 돌아갑니다. Nexus 채팅 입력란에 포커스가 있을 때는 방향키를 입력에 쓰고, 포커스가 없거나 최소화했을 때만 화면을 바꿉니다. Repo Size 화면의 폴더 이동(`Enter`/`l`, `Backspace`/`h`)은 그대로입니다.
+- **테마(`tui.theme`)**: 값은 `crt-green`(기본, 기존 초록 CRT)·`ega`(IBM EGA 16색)·`codec`(무전 태그 풍) 세 가지입니다. 색 팔레트의 정본은 `core.THEMES`이고 설정은 `tray-config.json`의 `tui.theme`입니다(`d4b260ba`에서 반영). 바꾸는 곳은 TUI Nexus의 `/theme`·`/테마`(이름을 붙이면 바로 전환, 생략하면 목록), CLI `python cli.py theme-set <crt-green|ega|codec>`(현재 값은 `python cli.py theme`), 웹 상단 `테마` 선택 상자와 `GET`/`POST /api/theme`, `tray.py`의 `🎨 테마` 메뉴입니다. 모두 `core.get_tui_theme()`/`core.set_tui_theme()`를 씁니다. 웹은 `/api/frame?theme=<이름>`으로 그 프레임만 다른 테마로 받을 수도 있습니다.
+- **음성 백엔드**: `builtin`(내장 음성, `wakeword@control-chat-ui`)과 `glassist`(GLaSSIST) 중 하나만 켜집니다. 전환은 `python cli.py voice-switch <builtin|glassist>`(현재 값은 `voice-status`), 웹 `GET`/`POST /api/voice`, 트레이 메뉴 `🎤 음성 백엔드`에서 합니다. 다른 백엔드는 끄고 고른 쪽만 켭니다.
+
+## 저사양 모드 (코드레인 켜기/끄기)
+
+코드 레인(녹색 글자 비)은 화면은 예쁘지만 저사양 기기에서는 부담이 됩니다. 코드 레인만 끄고 오브·시계·상태 표시는 그대로 둘 수 있습니다.
+
+| 위치 | 방법 |
+| --- | --- |
+| TUI 코드 레인 화면(스크린세이버·Nexus) | `r` (두벌식 `ㄱ`) |
+| Nexus 채팅창(포커스 없음) | `r` (두벌식 `ㄱ`) |
+| Nexus 채팅 입력 | `/rain` · `/레인` |
+| 웹 | 상단 `레인` 버튼 · `r` 키 · 주소에 `?rain=0`을 붙여 끈 채로 열기 |
+
+## 공통화 구조
+
+성격이 같은 로직은 한 곳에 두고 TUI·웹·트레이가 함께 씁니다.
+
+| 파일 | 맡은 일 |
+| --- | --- |
+| `core.py` | 서비스·프로세스·SSH 상태 조회와 제어, 버전·업데이트, 음성 상태(`voice-state`), `agent-bridge` 채팅(`send_agent_chat`), 음성 백엔드 전환, 화면 전환 설정, OS 어댑터(`platform_ops`) 재노출 |
+| `tui.py` | TUI·웹 공통 프레임 렌더링과 콘솔 입력. Windows에서는 `ReadConsoleInputW`로 키·마우스 이벤트를 직접 읽습니다 |
+| `web/tui_page.py`·`web/page.html` | 서버가 그린 프레임을 웹에 표시하고 입력·탭·Repo Size 요청을 전달합니다 |
+| `platform_ops.py` | 크로스플랫폼 OS 어댑터(`psutil` 조회 + OS별 예약 작업 제어) |
+| `tray.py` | `pystray` 기반 크로스플랫폼 트레이 런처 |
+
+- **음성 상태(`voice-state`)**: `tmp/voice-state.txt`에 `IDLE`/`LISTENING`/`PROCESSING`을 쓰고, TUI·웹이 `core.read_voice_state()`로 읽습니다. 30초 넘게 갱신이 없으면 `IDLE`로 봅니다. 정본은 `core.py`의 `write_voice_state()`/`read_voice_state()` 한 곳입니다.
+- **agent-bridge 채팅**: TUI Nexus와 웹 Nexus가 같은 `core.send_agent_chat()`을 씁니다. 토큰과 주소는 `core.load_agent_bridge_target()`이 `agent-bridge` 설정에서 찾습니다.
+- **Windows 콘솔 입력**: `tui.py`는 Windows에서 `ReadConsoleInputW`로 키·마우스 이벤트(화살표 `VK 0x25`/`0x27`, 마우스 클릭)를 읽습니다. 파이프 입력이 아닐 때 Nexus 입력이 멈추던 문제를 없앴고, POSIX에서는 기존 `termios`·이스케이프 파싱을 씁니다.
+
+## 크로스플랫폼 실행
+
+### `tray.py` (`pystray` 트레이 런처)
+
+Windows·macOS·Linux에서 도는 트레이 프로그램입니다. 기능은 `core.py` 헬퍼를 직접 불러 씁니다.
+
+- 메뉴: 맨 위 앱 이름·버전, 서비스마다 상태 점(`●` 정상, `◐` 살아 있지만 포트 응답 없음, `○` 꺼짐)과 `시작`/`중지`, `🎤 음성 백엔드`(`내장 음성 (builtin)`/`GLaSSIST (glassist)` 배타 전환), `🎨 테마`(`crt-green`/`ega`/`codec` 라디오, `core.get_tui_theme`/`set_tui_theme` 연결, core에 테마 API가 없으면 비활성 안내), `🌐 Nexus 웹 열기`(`http://127.0.0.1:8777/tui?view=nexus`), `종료`.
+- 설치와 실행:
+
+```bash
+pip install -r tools/silent-tray/requirements-tray.txt
+python tools/silent-tray/tray.py
+```
+
+- `pystray`·`Pillow`가 없으면 설치 안내(`pip install -r tools/silent-tray/requirements-tray.txt`)를 출력하고 0이 아닌 코드로 끝납니다. `psutil`은 있으면 쓰고 없으면 OS 명령으로 폴백합니다.
+
+### `platform_ops.py` (OS 어댑터)
+
+`get_platform_adapter(os_name=None)`가 `os.name`(`nt`/`darwin`/`posix`)에 맞는 어댑터를 돌려줍니다. 공통 인터페이스는 `name`, `list_scheduled_tasks()`, `start_task(name)`, `stop_task(name)`입니다.
+
+| OS (`os.name`) | 어댑터 | 예약 작업 조회 | 시작·중지 |
+| --- | --- | --- | --- |
+| Windows (`nt`) | `WindowsAdapter` | PowerShell `Get-ScheduledTask` (기존 `core.run_ps` 위임) | `Start-ScheduledTask`/`Stop-ScheduledTask` (Disabled 작업은 잠깐 Enable했다가 원래대로 되돌림) |
+| macOS (`darwin`) | `MacOSAdapter` | `launchctl list` + `~/Library/LaunchAgents/*.plist` | `launchctl bootstrap/bootout`(`gui/<uid>`), 구형·실패 시 `launchctl load -w`/`unload -w` |
+| Linux (`posix`) | `LinuxAdapter` | `systemctl --user list-units/list-timers --output=json`(미지원 시 텍스트 폴백) + `crontab -l` | `systemctl --user start/stop` (crontab 항목은 제어 대상이 아님) |
+
+- 공통 조회 함수: `iter_processes()`(프로세스 목록), `find_listening_ports()`(리스닝 포트), `has_psutil()`(설치 여부). `core.get_platform_adapter()` 등으로 `core`에서도 그대로 부릅니다.
+- `psutil`이 있으면 프로세스 목록·리스닝 포트를 `psutil`로 먼저 읽고, 없거나 권한이 없으면 `ps`(macOS·Linux) / PowerShell CIM(Windows), `ss`·`lsof`·`netstat`으로 안전하게 폴백합니다. 명령줄 매칭은 기존 `core.find_matches()`가 맡습니다.
+
+### Windows 전용으로 남은 것
+
+`platform-windows/tray-status.ps1`(Windows 작업 표시줄 네이티브 트레이)은 `tray.py`의 Windows 실기 전환이 확인될 때까지 그대로 둡니다. WinForms 메뉴, Job Object(`KILL_ON_JOB_CLOSE`), WMI 이벤트 감시, `tray-config.json` 목록 감시는 이 파일에만 있습니다.
+
 ## 아이폰 모니터 페이지
 
 같은 와이파이에 있는 아이폰에서 지켜보는 프로그램 목록과 장비별 SSH 상태를 볼 수 있습니다. SSH 상태는 Muse VM이 1분마다 각 장비에 접속해 확인한 결과이며, 갱신이 3분 넘게 멈추면 끊긴 것으로 표시합니다. 주소는 `http://silent-desktop.local:8777/`입니다. 이 컴퓨터에서 바로 보려면 아이콘을 오른쪽 클릭해 `Monitor page (this PC)`를 누릅니다.
@@ -39,7 +145,7 @@ python "$HOME\silent_sdk\tools\silent-tray\monitor-server.py" --remove-user <아
 
 ## 저장소 용량 보기
 
-아이콘을 오른쪽 클릭해 `Repository size`에서 깊이(Depth 1·2·3·5·all)를 고르면, 저장소 폴더별 용량이 큰 순서로 창에 나옵니다. 깊이는 고른 만큼만 펼쳐지고, `all`이면 끝까지 봅니다. 작은 폴더는 접어서 한 줄로 합쳐 보여 줍니다. `.git`(변경 이력) 용량은 폴더 용량과 따로 표시됩니다.
+아이콘을 오른쪽 클릭해 `Repository size`에서 깊이(Depth 1·2·3·5·all)를 고르면, 저장소 폴더별 용량이 큰 순서로 창에 나옵니다. 깊이는 고른 만큼만 펼쳐지고, `all`이면 끝까지 봅니다. 작은 폴더는 접어서 한 줄로 합쳐 보여 줍니다. `.git`(변경 이력) 용량은 폴더 용량과 따로 표시됩니다. TUI·웹의 `Repo Size` 화면 설명은 위 [화면 구성](#화면-구성-tui웹-공통)에 있습니다.
 
 명령으로 직접 볼 수도 있습니다.
 
@@ -66,17 +172,20 @@ Get-ScheduledTask -TaskName 'silent-tray' | Select-Object TaskName, State
 
 ## 파일
 
-- `core.py`: 서비스·프로세스·SSH 상태 조회, 제어, 버전 계산(git CalVer)·자체 업데이트(`check_update`, `apply_update`), 페어링 주소(`get_pair_urls`) 공용 코어입니다 (표준 라이브러리 전용, CLI/웹 애드온 공용).
-- `cli.py`: `core.py` 위의 경량 CLI 진입점입니다 (`python cli.py status|ssh|start|stop|version|check-update|pair [--json]`).
-- `tui.py`: `core.py` 위의 무의존성 경량 TUI입니다 (`python tui.py [--once]`). 두벌식 한글 단축키(`[한]/[EN]` 배지), 공용 터미널 크기 클램핑, 통합 `m` 모드(코드 레인 + 중앙 뉴럴 오브, `a` 오브/실루엣 전환, `ascii-image-converter` 선택 연동)를 지원합니다.
-- `tray-status.ps1`: 아이콘 프로그램 본체입니다. Windows Job Object(`KILL_ON_JOB_CLOSE`)로 강제 종료 시 고아 프로세스를 방지하며, 더블클릭 시 TUI를 열고 업데이트 확인 시 로딩 툴팁/풍선 알림과 기존 TUI 자동 종료를 처리합니다.
+- `core.py`: 서비스·프로세스·SSH 상태 조회, 제어, 버전 계산(git CalVer)·자체 업데이트(`check_update`, `apply_update`), 페어링 주소(`get_pair_urls`), 음성 상태(`voice-state`), agent-bridge 채팅(`send_agent_chat`), 음성 백엔드(`get_voice_status`/`switch_voice_backend`), 화면 전환 설정(`load_tui_keybindings`), OS 어댑터 재노출이 모인 공용 코어입니다 (표준 라이브러리 전용, CLI·TUI·웹·트레이 공용).
+- `cli.py`: `core.py` 위의 경량 CLI 진입점입니다 (`python cli.py status|ssh|start|stop|version|check-update|pair|voice-status|voice-switch|voice-ensure|theme|theme-set [--json]`).
+- `tui.py`: `core.py` 위의 무의존성 경량 TUI입니다 (`python tui.py [--once|--screensaver-once|--voice-once]`). Nexus·TUI Monitor·Repo Size 화면, 두벌식 한글 단축키(`[한]/[EN]` 배지), 공용 터미널 크기 클램핑, 코드레인·뉴럴 오브, Windows `ReadConsoleInputW` 입력을 지원합니다.
+- `tray.py`: `pystray` 기반 크로스플랫폼 트레이 런처입니다. 서비스 상태·시작/중지, 음성 백엔드 전환, 테마(가능할 때), Nexus 웹 열기, 종료를 `core.py` 호출로 제공합니다.
+- `platform_ops.py`: 크로스플랫폼 OS 어댑터입니다. `psutil` 우선 조회(`iter_processes`, `find_listening_ports`, `has_psutil`)와 Windows·macOS·Linux 예약 작업 어댑터(`get_platform_adapter`)를 제공합니다.
+- `requirements-tray.txt`: `tray.py`·`platform_ops.py`의 선택 의존성(`pystray`, `Pillow`, `psutil`)입니다.
+- `platform-windows/tray-status.ps1`: Windows 네이티브 아이콘 프로그램 본체입니다. Windows Job Object(`KILL_ON_JOB_CLOSE`)로 강제 종료 시 고아 프로세스를 방지하며, 더블클릭 시 TUI를 열고 업데이트 확인 시 로딩 툴팁/풍선 알림과 기존 TUI 자동 종료를 처리합니다.
 - `repo-size.py`: 저장소 폴더별 용량을 깊이 조절해 보여 주는 서브기능입니다.
 - 유튜브 탭 싱글톤 자동재생·일시정지와 광고 스킵 감시는 공용 모듈 `tools/silent-tray/youtube/`를 씁니다 (PhoneBox와 공용).
 - `scrcpy/`: 안드로이드 폰 화면을 PC 창에 띄워 마우스·키보드로 제어하는 서브모듈입니다. 폰 무선 디버깅을 켜고 같은 Wi-Fi에 두면 찾아서 연결합니다. 아이콘 오른쪽 클릭 메뉴의 `📱 안드로이드 폰 연결`로도 실행할 수 있습니다. 사용법은 [scrcpy/README.md](scrcpy/README.md)를 보세요.
-- `monitor-server.py`: 아이폰 모니터 페이지 서버입니다. 아이콘 프로그램이 함께 띄웁니다. TUI 웹 페이지(VUI·Process·GUI·Chatting·Nexus)도 같은 서버의 `/tui` 경로로 서빙합니다.
-- `web/`: 웹 서브모듈입니다. `web/tui_page.py`가 TUI 웹 페이지와 프레임 렌더링을 맡고, 인증·포트는 모니터 서버와 같습니다.
+- `monitor-server.py`: 아이폰 모니터 페이지 서버입니다. 아이콘 프로그램이 함께 띄웁니다. TUI 웹 페이지(Nexus·TUI Monitor·GUI Monitor·Chatting·Repo Size)도 같은 서버의 `/tui` 경로로 서빙합니다.
+- `web/`: 웹 서브모듈입니다. `web/tui_page.py`가 TUI 웹 페이지와 프레임 렌더링을 맡고, 인증·포트는 모니터 서버와 같습니다. 자세한 내용은 [web/README.md](web/README.md)에 있습니다.
 - `vm-ssh-heartbeat.py`: Muse VM에서 도는 SSH 상태 확인기입니다. 1분마다 장비별 SSH 접속을 확인해 이 컴퓨터에 `ssh-status.json`을 갱신합니다. VM이 재시작되면 다시 켜야 합니다.
 - `monitor-token.txt`, `monitor-auth.json`: 토큰과 로그인 계정 해시가 들어 있는 로컬 파일입니다. 처음 실행·계정 생성 때 만들어지고 git에 올리지 않습니다.
-- `tray-config.json`: 지켜보는 프로그램 목록과 확인 간격 설정입니다.
+- `tray-config.json`: 지켜보는 프로그램 목록, 확인 간격, 음성 백엔드, TUI 공통 설정(`tui.keybindings`, `tui.theme`)입니다.
 
 새 백그라운드 프로그램을 만들면 지켜보는 목록에도 넣어야 합니다. 개발·유지보수 규칙은 [AGENTS.md](AGENTS.md)에 있습니다.
