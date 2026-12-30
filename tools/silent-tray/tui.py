@@ -4,6 +4,7 @@
 # inspired top/bottom bars, filter (/), log preview toggle (l), and live
 # update loading indicator. Works with msvcrt (Windows) or termios (POSIX).
 import argparse
+import ctypes
 import datetime
 import math
 import os
@@ -1164,6 +1165,145 @@ def last_mouse_position():
     return _last_mouse["x"], _last_mouse["y"]
 
 
+# Windows 콘솔 STDIN 모드 비트 (GetConsoleMode / SetConsoleMode)
+WIN_STD_INPUT_HANDLE = -10
+ENABLE_MOUSE_INPUT = 0x0010
+ENABLE_QUICK_EDIT_MODE = 0x0040
+ENABLE_EXTENDED_FLAGS = 0x0080
+ENABLE_VIRTUAL_TERMINAL_INPUT = 0x0200
+# ENABLE_VIRTUAL_TERMINAL_INPUT은 켜지 않는다: VT 입력을 켜면 마우스·포커스 이벤트가 SGR 문자로
+# 바뀌어 msvcrt.getwch가 비문자 레코드에서 멈춘다. EXTENDED_FLAGS와 함께 마우스 입력만 켜서
+# KEY_EVENT·MOUSE_EVENT를 ReadConsoleInputW로 직접 읽는다.
+WIN_NATIVE_INPUT_FLAGS = ENABLE_EXTENDED_FLAGS | ENABLE_MOUSE_INPUT
+WIN_CLEAR_INPUT_MASK = ENABLE_QUICK_EDIT_MODE | ENABLE_VIRTUAL_TERMINAL_INPUT
+
+# Windows 콘솔 INPUT_RECORD 종류와 값
+WIN_KEY_EVENT = 0x0001
+WIN_MOUSE_EVENT = 0x0002
+WIN_LEFT_BUTTON = 0x0001
+WIN_VK_TO_KEY = {
+    0x09: "tab",        # VK_TAB
+    0x0D: "enter",      # VK_RETURN
+    0x08: "backspace",  # VK_BACK
+    0x1B: "esc",        # VK_ESCAPE
+    0x26: "up",         # VK_UP
+    0x28: "down",       # VK_DOWN
+}
+WIN_POLL_INTERVAL_S = 0.002
+
+
+class _WinCoord(ctypes.Structure):
+    _fields_ = [("X", ctypes.c_short), ("Y", ctypes.c_short)]
+
+
+class _WinKeyEventRecord(ctypes.Structure):
+    _fields_ = [
+        ("bKeyDown", ctypes.c_int),
+        ("wRepeatCount", ctypes.c_ushort),
+        ("wVirtualKeyCode", ctypes.c_ushort),
+        ("wVirtualScanCode", ctypes.c_ushort),
+        ("uChar", ctypes.c_wchar),
+        ("dwControlKeyState", ctypes.c_uint),
+    ]
+
+
+class _WinMouseEventRecord(ctypes.Structure):
+    _fields_ = [
+        ("dwMousePosition", _WinCoord),
+        ("dwButtonState", ctypes.c_uint),
+        ("dwControlKeyState", ctypes.c_uint),
+        ("dwEventFlags", ctypes.c_uint),
+    ]
+
+
+class _WinInputRecordEvent(ctypes.Union):
+    _fields_ = [("KeyEvent", _WinKeyEventRecord), ("MouseEvent", _WinMouseEventRecord)]
+
+
+class _WinInputRecord(ctypes.Structure):
+    _fields_ = [("EventType", ctypes.c_ushort), ("Event", _WinInputRecordEvent)]
+
+
+# Windows 네이티브 콘솔 입력 캐시: (kernel32, STDIN handle), 비콘솔이면 False
+_win_native_input = None
+
+
+def _win_configure_kernel32(kernel32):
+    """HANDLE이 ctypes 기본 int 변환으로 잘리지 않게 Win32 함수 서명을 지정한다."""
+    kernel32.GetStdHandle.argtypes = [ctypes.c_uint32]
+    kernel32.GetStdHandle.restype = ctypes.c_void_p
+    kernel32.GetConsoleMode.argtypes = [ctypes.c_void_p, ctypes.POINTER(ctypes.c_uint32)]
+    kernel32.GetConsoleMode.restype = ctypes.c_int
+    kernel32.SetConsoleMode.argtypes = [ctypes.c_void_p, ctypes.c_uint32]
+    kernel32.SetConsoleMode.restype = ctypes.c_int
+    kernel32.PeekConsoleInputW.argtypes = [
+        ctypes.c_void_p, ctypes.c_void_p, ctypes.c_uint32, ctypes.POINTER(ctypes.c_uint32),
+    ]
+    kernel32.PeekConsoleInputW.restype = ctypes.c_int
+    kernel32.ReadConsoleInputW.argtypes = [
+        ctypes.c_void_p, ctypes.c_void_p, ctypes.c_uint32, ctypes.POINTER(ctypes.c_uint32),
+    ]
+    kernel32.ReadConsoleInputW.restype = ctypes.c_int
+
+
+def _win_console_input():
+    """Windows STDIN이 콘솔이면 (kernel32, handle), 아니면 (None, None). 조회 결과는 캐시한다."""
+    global _win_native_input
+    if _win_native_input is None:
+        try:
+            kernel32 = ctypes.windll.kernel32
+            _win_configure_kernel32(kernel32)
+            handle = kernel32.GetStdHandle(WIN_STD_INPUT_HANDLE)
+            mode = ctypes.c_uint32()
+            if handle and kernel32.GetConsoleMode(handle, ctypes.byref(mode)):
+                _win_native_input = (kernel32, handle)
+            else:
+                _win_native_input = False
+        except Exception:
+            _win_native_input = False
+    return _win_native_input or (None, None)
+
+
+def _win_record_key(record):
+    """INPUT_RECORD 하나를 해석한다. 키/클릭이면 키 문자열, 무시할 이벤트면 None."""
+    if record.EventType == WIN_KEY_EVENT:
+        key_event = record.Event.KeyEvent
+        if not key_event.bKeyDown:
+            return None  # 키 뗌
+        vk = key_event.wVirtualKeyCode
+        if vk in WIN_VK_TO_KEY:
+            return WIN_VK_TO_KEY[vk]
+        ch = key_event.uChar
+        if ch and ch != "\x00":
+            return ch  # 한글·영문·기호·Ctrl+C(0x03) 등
+        return None
+    if record.EventType == WIN_MOUSE_EVENT:
+        mouse = record.Event.MouseEvent
+        # 이동·휠·더블클릭(dwEventFlags != 0)과 버튼 릴리즈·우클릭은 클릭으로 치지 않는다
+        if mouse.dwEventFlags != 0 or not (mouse.dwButtonState & WIN_LEFT_BUTTON):
+            return None
+        _last_mouse.update(x=mouse.dwMousePosition.X + 1, y=mouse.dwMousePosition.Y + 1, button=0)
+        return "click"
+    return None  # FOCUS_EVENT·MENU_EVENT·WINDOW_BUFFER_SIZE_EVENT 등은 소비만 하고 무시한다
+
+
+def _win_read_console_key(kernel32, handle, timeout):
+    """Peek/ReadConsoleInputW로 콘솔 입력 레코드를 읽어 키나 클릭만 반환한다(블로킹 없음)."""
+    deadline = time.monotonic() + timeout
+    record = _WinInputRecord()
+    count = ctypes.c_uint32()
+    while True:
+        if kernel32.PeekConsoleInputW(handle, ctypes.byref(record), 1, ctypes.byref(count)) and count.value > 0:
+            if not kernel32.ReadConsoleInputW(handle, ctypes.byref(record), 1, ctypes.byref(count)):
+                return ""
+            key = _win_record_key(record)
+            if key is not None:
+                return key
+        if time.monotonic() >= deadline:
+            return ""
+        time.sleep(WIN_POLL_INTERVAL_S)
+
+
 def _win_wait_kbhit(timeout_s):
     """Windows 콘솔에 키가 들어올 때까지 timeout_s 동안 짧게 기다린다."""
     deadline = time.monotonic() + timeout_s
@@ -1175,41 +1315,49 @@ def _win_wait_kbhit(timeout_s):
         time.sleep(0.001)
 
 
+def _win_read_msvcrt_key(timeout):
+    """리다이렉션·비콘솔 stdin용 기존 msvcrt 입력 경로(폴백)."""
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if msvcrt.kbhit():
+            ch = msvcrt.getwch()
+            if ch in ("\x00", "\xe0"):
+                ext = msvcrt.getwch()
+                return {"H": "up", "P": "down"}.get(ext, "")
+            if ch == "\x08":
+                return "backspace"
+            if ch == "\r":
+                return "enter"
+            if ch == "\t":
+                return "tab"
+            if ch == "\x1b":
+                # VT 마우스(SGR): ESC [ < b ; x ; y M — 조각이 늦게 도착할 수 있어 POSIX처럼 잠시 기다린다
+                seq = ""
+                while len(seq) < 32:
+                    if not _win_wait_kbhit(0.05 if not seq else 0.005):
+                        break
+                    seq += msvcrt.getwch()
+                    if seq.startswith("[<"):
+                        if seq[-1] in "Mm":
+                            break
+                    elif len(seq) >= 2:
+                        break
+                if seq.startswith("[<"):
+                    return _parse_sgr_mouse(seq)
+                if not seq:
+                    return "esc"
+                return {"[A": "up", "[B": "down"}.get(seq, "")
+            return ch
+        time.sleep(min(0.005, max(0.0, deadline - time.monotonic())))
+    return ""
+
+
 def _read_key(timeout=1.0):
     if os.name == "nt":
-        deadline = time.monotonic() + timeout
-        while time.monotonic() < deadline:
-            if msvcrt.kbhit():
-                ch = msvcrt.getwch()
-                if ch in ("\x00", "\xe0"):
-                    ext = msvcrt.getwch()
-                    return {"H": "up", "P": "down"}.get(ext, "")
-                if ch == "\x08":
-                    return "backspace"
-                if ch == "\r":
-                    return "enter"
-                if ch == "\t":
-                    return "tab"
-                if ch == "\x1b":
-                    # VT 마우스(SGR): ESC [ < b ; x ; y M — 조각이 늦게 도착할 수 있어 POSIX처럼 잠시 기다린다
-                    seq = ""
-                    while len(seq) < 32:
-                        if not _win_wait_kbhit(0.05 if not seq else 0.005):
-                            break
-                        seq += msvcrt.getwch()
-                        if seq.startswith("[<"):
-                            if seq[-1] in "Mm":
-                                break
-                        elif len(seq) >= 2:
-                            break
-                    if seq.startswith("[<"):
-                        return _parse_sgr_mouse(seq)
-                    if not seq:
-                        return "esc"
-                    return {"[A": "up", "[B": "down"}.get(seq, "")
-                return ch
-            time.sleep(min(0.005, max(0.0, deadline - time.monotonic())))
-        return ""
+        kernel32, handle = _win_console_input()
+        if handle:
+            return _win_read_console_key(kernel32, handle, timeout)
+        return _win_read_msvcrt_key(timeout)
 
     fd = sys.stdin.fileno()
     ready, _, _ = select.select([fd], [], [], timeout)
@@ -1245,53 +1393,45 @@ def _read_key(timeout=1.0):
     return ch
 
 
-# Windows 콘솔 STDIN 모드 비트 (SetConsoleMode)
-WIN_STD_INPUT_HANDLE = -10
-ENABLE_MOUSE_INPUT = 0x0010
-ENABLE_QUICK_EDIT_MODE = 0x0040
-ENABLE_EXTENDED_FLAGS = 0x0080
-ENABLE_VIRTUAL_TERMINAL_INPUT = 0x0200
-WIN_VT_INPUT_FLAGS = ENABLE_EXTENDED_FLAGS | ENABLE_MOUSE_INPUT | ENABLE_VIRTUAL_TERMINAL_INPUT
-
 # Windows 콘솔 STDIN 원래 모드 (종료 시 복원용, 비콘솔이면 None)
 _orig_win_stdin_mode = None
 
 
 def _enable_vt_on_windows():
-    """Windows 콘솔 STDIN에 VT 입력·마우스 이벤트를 켜고 원래 모드를 기억한다."""
-    global _orig_win_stdin_mode
+    """Windows 콘솔 STDIN에 네이티브 마우스 입력을 켜고 원래 모드를 기억한다."""
+    global _orig_win_stdin_mode, _win_native_input
     if os.name == "nt":
         os.system("")
         try:
-            import ctypes
             kernel32 = ctypes.windll.kernel32
+            _win_configure_kernel32(kernel32)
             handle = kernel32.GetStdHandle(WIN_STD_INPUT_HANDLE)
             mode = ctypes.c_uint32()
-            if kernel32.GetConsoleMode(handle, ctypes.byref(mode)):
+            if handle and kernel32.GetConsoleMode(handle, ctypes.byref(mode)):
                 if _orig_win_stdin_mode is None:
                     _orig_win_stdin_mode = mode.value
-                # QUICK_EDIT를 끄고 EXTENDED_FLAGS와 함께 켜야 마우스 이벤트가 STDIN으로 들어온다
-                new_mode = (mode.value & ~ENABLE_QUICK_EDIT_MODE) | WIN_VT_INPUT_FLAGS
+                # QUICK_EDIT와 VT 입력을 끄고 EXTENDED_FLAGS와 함께 마우스 입력을 켜야
+                # 마우스 클릭이 MOUSE_EVENT 레코드로 STDIN에 들어온다
+                new_mode = (mode.value & ~WIN_CLEAR_INPUT_MASK) | WIN_NATIVE_INPUT_FLAGS
                 kernel32.SetConsoleMode(handle, new_mode)
+                _win_native_input = (kernel32, handle)
+            else:
+                _win_native_input = False
         except Exception:
-            pass  # 리다이렉션·비콘솔 stdin은 콘솔 모드가 없어 STDIN 모드 변경만 건너뛴다
-        sys.stdout.write("\x1b[?1000h\x1b[?1006h")  # VT 마우스 클릭 받기
-        sys.stdout.flush()
+            _win_native_input = False  # 리다이렉션·비콘솔 stdin은 콘솔 모드가 없어 msvcrt 폴백을 쓴다
 
 
 def _restore_vt_on_windows():
-    """종료 시 마우스 트래킹을 끄고 Windows STDIN 콘솔 모드를 원래대로 되돌린다."""
-    global _orig_win_stdin_mode
+    """종료 시 Windows STDIN 콘솔 모드를 원래대로 되돌린다."""
+    global _orig_win_stdin_mode, _win_native_input
     if os.name != "nt":
         return
-    sys.stdout.write("\x1b[?1006l\x1b[?1000l")
-    sys.stdout.flush()
+    _win_native_input = None
     orig = _orig_win_stdin_mode
     _orig_win_stdin_mode = None
     if orig is None:
         return
     try:
-        import ctypes
         kernel32 = ctypes.windll.kernel32
         handle = kernel32.GetStdHandle(WIN_STD_INPUT_HANDLE)
         kernel32.SetConsoleMode(handle, orig)

@@ -3,6 +3,7 @@
 tui.py의 레이아웃·히트박스·렌더·마우스 파싱·상태 전이와
 웹 패리티(tui_page.py / page.html) 연결부를 확인한다.
 """
+import ctypes
 import io
 import os
 import sys
@@ -299,15 +300,272 @@ class _FakeWinConsole:
         return ch
 
 
-class WindowsVtMouseInputTest(unittest.TestCase):
-    """Windows msvcrt 분기에서 조각으로 도착하는 SGR 마우스·방향키 시퀀스 파싱."""
+# Windows 콘솔 INPUT_RECORD 대역
+def _win_key_record(vk, char="\x00", key_down=True):
+    record = tui._WinInputRecord()
+    record.EventType = tui.WIN_KEY_EVENT
+    record.Event.KeyEvent.bKeyDown = key_down
+    record.Event.KeyEvent.wRepeatCount = 1
+    record.Event.KeyEvent.wVirtualKeyCode = vk
+    record.Event.KeyEvent.uChar = char
+    return record
+
+
+def _win_mouse_record(x, y, button_state=0, event_flags=0):
+    record = tui._WinInputRecord()
+    record.EventType = tui.WIN_MOUSE_EVENT
+    record.Event.MouseEvent.dwMousePosition.X = x
+    record.Event.MouseEvent.dwMousePosition.Y = y
+    record.Event.MouseEvent.dwButtonState = button_state
+    record.Event.MouseEvent.dwEventFlags = event_flags
+    return record
+
+
+def _win_other_record(event_type):
+    record = tui._WinInputRecord()
+    record.EventType = event_type
+    return record
+
+
+class _FakeNativeKernel32:
+    """kernel32 대역: events 큐의 INPUT_RECORD를 Peek/ReadConsoleInputW로 돌려준다."""
+
+    def __init__(self, events=(), mode=0x01F7, get_mode_ok=True, get_mode_error=False):
+        self.events = list(events)
+        self.mode = mode
+        self.get_mode_ok = get_mode_ok
+        self.get_mode_error = get_mode_error
+        self.handle = 0x0B  # STD_INPUT_HANDLE 대역
+        self.GetStdHandle = mock.MagicMock(side_effect=self._get_std_handle)
+        self.GetConsoleMode = mock.MagicMock(side_effect=self._get_console_mode)
+        self.SetConsoleMode = mock.MagicMock(side_effect=self._set_console_mode)
+        self.PeekConsoleInputW = mock.MagicMock(side_effect=self._peek_console_input)
+        self.ReadConsoleInputW = mock.MagicMock(side_effect=self._read_console_input)
+
+    def _get_std_handle(self, nstd):
+        return self.handle
+
+    def _get_console_mode(self, handle, mode_ref):
+        if self.get_mode_error:
+            raise OSError("not a console")
+        if not self.get_mode_ok:
+            return 0
+        mode_ref._obj.value = self.mode
+        return 1
+
+    def _set_console_mode(self, handle, new_mode):
+        self.mode = new_mode
+        return 1
+
+    @staticmethod
+    def _write_record(buf, record):
+        target = buf._obj
+        ctypes.memmove(ctypes.addressof(target), ctypes.addressof(record), ctypes.sizeof(record))
+
+    def _peek_console_input(self, handle, buf, length, count_ref):
+        count_ref._obj.value = 1 if self.events else 0
+        if self.events:
+            self._write_record(buf, self.events[0])
+        return 1
+
+    def _read_console_input(self, handle, buf, length, count_ref):
+        if not self.events:
+            count_ref._obj.value = 0
+            return 0
+        self._write_record(buf, self.events.pop(0))
+        count_ref._obj.value = 1
+        return 1
+
+
+class WindowsNativeConsoleInputTest(unittest.TestCase):
+    """Windows 콘솔 STDIN을 ReadConsoleInputW로 읽어 프레임 루프가 멈추지 않는지 확인한다."""
 
     def setUp(self):
+        self._saved_orig = tui._orig_win_stdin_mode
+        self._saved_native = tui._win_native_input
+        tui._orig_win_stdin_mode = None
+        tui._win_native_input = None
         tui._last_mouse.update(x=0, y=0, button=0)
 
-    def _read_key(self, timeline):
-        fake = _FakeWinConsole(timeline)
+    def tearDown(self):
+        tui._orig_win_stdin_mode = self._saved_orig
+        tui._win_native_input = self._saved_native
+
+    def _read_key(self, kernel32, timeout=0.05):
+        tui._win_native_input = None  # 테스트마다 새 fake kernel32를 쓰도록 캐시를 비운다
+        windll = mock.MagicMock(kernel32=kernel32)
+        with mock.patch("ctypes.windll", windll, create=True), \
+                mock.patch.object(tui.os, "name", "nt"):
+            return tui._read_key(timeout=timeout)
+
+    def test_no_events_returns_empty_after_timeout_without_blocking(self):
+        kernel32 = _FakeNativeKernel32()
+        start = time.monotonic()
+        key = self._read_key(kernel32, timeout=0.05)
+        elapsed = time.monotonic() - start
+        self.assertEqual(key, "")
+        self.assertGreaterEqual(elapsed, 0.04)
+        self.assertLess(elapsed, 0.3)
+        self.assertGreater(kernel32.PeekConsoleInputW.call_count, 1)
+        self.assertEqual(kernel32.PeekConsoleInputW.call_args[0][0], kernel32.handle)
+
+    def test_mouse_move_focus_and_key_up_are_ignored_without_blocking(self):
+        kernel32 = _FakeNativeKernel32([
+            _win_mouse_record(3, 4, button_state=0, event_flags=0x0001),  # MOUSE_MOVED
+            _win_other_record(0x0010),  # FOCUS_EVENT
+            _win_other_record(0x0008),  # MENU_EVENT
+            _win_other_record(0x0004),  # WINDOW_BUFFER_SIZE_EVENT
+            _win_key_record(0x4D, "m", key_down=False),  # 키 뗌
+            _win_mouse_record(5, 6, button_state=0x0002),  # 우클릭
+            _win_mouse_record(5, 6, button_state=0x0001, event_flags=0x0004),  # 휠
+            _win_mouse_record(5, 6, button_state=0x0000),  # 왼쪽 버튼 릴리즈
+        ])
+        start = time.monotonic()
+        key = self._read_key(kernel32, timeout=0.05)
+        elapsed = time.monotonic() - start
+        self.assertEqual(key, "")
+        self.assertLess(elapsed, 0.3)
+        self.assertEqual(kernel32.events, [])  # 무시할 이벤트도 모두 소비한다
+        self.assertEqual(tui.last_mouse_position(), (0, 0))
+
+    def test_ignored_event_before_key_still_returns_key(self):
+        kernel32 = _FakeNativeKernel32([
+            _win_mouse_record(3, 4, button_state=0, event_flags=0x0001),
+            _win_key_record(0x4D, "m"),
+        ])
+        self.assertEqual(self._read_key(kernel32, timeout=0.5), "m")
+
+    def test_left_click_press_returns_click_with_one_based_position(self):
+        kernel32 = _FakeNativeKernel32([
+            _win_mouse_record(10, 10, button_state=0, event_flags=0x0001),  # 이동
+            _win_mouse_record(75, 17, button_state=0x0001, event_flags=0),  # 왼쪽 클릭 press
+            _win_mouse_record(75, 17, button_state=0x0000, event_flags=0),  # 릴리즈
+        ])
+        self.assertEqual(self._read_key(kernel32, timeout=0.5), "click")
+        self.assertEqual(tui.last_mouse_position(), (76, 18))
+        # 뒤따른 릴리즈는 클릭으로 치지 않고 버퍼에서 소비한다
+        self.assertEqual(self._read_key(kernel32, timeout=0.02), "")
+        self.assertEqual(kernel32.events, [])
+        self.assertEqual(tui.last_mouse_position(), (76, 18))
+
+    def test_key_events_map_to_keys_and_characters(self):
+        cases = [
+            (0x09, "\t", "tab"),
+            (0x0D, "\r", "enter"),
+            (0x08, "\x08", "backspace"),
+            (0x1B, "\x1b", "esc"),
+            (0x26, "\x00", "up"),
+            (0x28, "\x00", "down"),
+            (0x4D, "m", "m"),
+            (0xBF, "/", "/"),
+            (0x00, "가", "가"),
+            (0x43, "\x03", "\x03"),  # Ctrl+C
+        ]
+        for vk, char, expected in cases:
+            with self.subTest(vk=hex(vk), char=char):
+                kernel32 = _FakeNativeKernel32([_win_key_record(vk, char)])
+                self.assertEqual(self._read_key(kernel32, timeout=0.5), expected)
+
+    def test_key_without_mapping_or_char_is_ignored(self):
+        kernel32 = _FakeNativeKernel32([
+            _win_key_record(0x10, "\x00", key_down=True),  # Shift: 키 코드도 문자도 없다
+            _win_key_record(0x4D, "m", key_down=True),
+        ])
+        self.assertEqual(self._read_key(kernel32, timeout=0.5), "m")
+
+
+class WindowsConsoleModeTest(unittest.TestCase):
+    """Windows STDIN 콘솔 모드 설정·복원."""
+
+    def setUp(self):
+        self._saved_orig = tui._orig_win_stdin_mode
+        self._saved_native = tui._win_native_input
+        tui._orig_win_stdin_mode = None
+        tui._win_native_input = None
+
+    def tearDown(self):
+        tui._orig_win_stdin_mode = self._saved_orig
+        tui._win_native_input = self._saved_native
+
+    def _call(self, kernel32, fn):
+        out = io.StringIO()
+        windll = mock.MagicMock(kernel32=kernel32)
+        with mock.patch("ctypes.windll", windll, create=True), \
+                mock.patch.object(tui.os, "name", "nt"), \
+                mock.patch.object(tui.os, "system"), \
+                mock.patch.object(tui.sys, "stdout", out):
+            fn()
+        return out.getvalue()
+
+    def test_enable_clears_quick_edit_and_vt_input_and_sets_native_mouse_flags(self):
+        orig = 0x03F7  # QUICK_EDIT(0x40)·VT INPUT(0x200) 포함한 기존 모드
+        kernel32 = _FakeNativeKernel32(mode=orig)
+        out = self._call(kernel32, tui._enable_vt_on_windows)
+        kernel32.GetStdHandle.assert_called_once_with(-10)
+        kernel32.SetConsoleMode.assert_called_once()
+        called_handle, new_mode = kernel32.SetConsoleMode.call_args[0]
+        self.assertEqual(called_handle, kernel32.handle)
+        self.assertEqual(new_mode & 0x0040, 0)  # QUICK_EDIT 해제
+        self.assertEqual(new_mode & 0x0200, 0)  # ENABLE_VIRTUAL_TERMINAL_INPUT 켜지 않음
+        self.assertEqual(new_mode & 0x0080, 0x0080)
+        self.assertEqual(new_mode & 0x0010, 0x0010)
+        self.assertEqual(new_mode, (orig & ~0x0040 & ~0x0200) | 0x0080 | 0x0010)
+        self.assertEqual(tui._orig_win_stdin_mode, orig)
+        # Windows에서는 VT 마우스 추적 시퀀스(\x1b[?1000h\x1b[?1006h)를 쓰지 않는다
+        self.assertEqual(out, "")
+        self.assertEqual(tui._win_native_input, (kernel32, kernel32.handle))
+
+    def test_restore_returns_to_original_mode_without_mouse_tracking_escape(self):
+        orig = 0x01E7  # QUICK_EDIT·VT INPUT 없는 기존 모드
+        kernel32 = _FakeNativeKernel32(mode=orig)
+        out = self._call(kernel32, lambda: (tui._enable_vt_on_windows(), tui._restore_vt_on_windows()))
+        self.assertEqual(kernel32.SetConsoleMode.call_args_list[-1][0], (kernel32.handle, orig))
+        self.assertIsNone(tui._orig_win_stdin_mode)
+        self.assertIsNone(tui._win_native_input)
+        self.assertEqual(out, "")
+
+    def test_console_mode_failure_is_ignored_and_read_falls_back_to_msvcrt(self):
+        kernel32 = _FakeNativeKernel32(get_mode_ok=False)
+        out = self._call(kernel32, tui._enable_vt_on_windows)
+        kernel32.SetConsoleMode.assert_not_called()
+        self.assertIsNone(tui._orig_win_stdin_mode)
+        self.assertFalse(tui._win_native_input)
+        self.assertEqual(out, "")
+        # 콘솔이 아닌 stdin은 기존 msvcrt 경로로 읽는다
+        fake = _FakeWinConsole(["\t", "\r"])
         with mock.patch.object(tui, "msvcrt", fake, create=True), \
+                mock.patch.object(tui.os, "name", "nt"):
+            self.assertEqual(tui._read_key(timeout=0.5), "tab")
+            self.assertEqual(tui._read_key(timeout=0.5), "enter")
+
+    def test_windll_error_does_not_crash(self):
+        kernel32 = _FakeNativeKernel32(get_mode_error=True)
+        self._call(kernel32, tui._enable_vt_on_windows)
+        self.assertIsNone(tui._orig_win_stdin_mode)
+        self.assertFalse(tui._win_native_input)
+        # 복원할 원래 모드가 없으면 windll을 다시 부르지 않고 끝난다
+        self._call(kernel32, tui._restore_vt_on_windows)
+        kernel32.SetConsoleMode.assert_not_called()
+
+
+class WindowsMsvcrtFallbackInputTest(unittest.TestCase):
+    """리다이렉션·비콘솔 stdin에서 msvcrt 폴백이 조각난 SGR 시퀀스를 파싱하는지 확인한다."""
+
+    def setUp(self):
+        self._saved_native = tui._win_native_input
+        tui._win_native_input = None
+        tui._last_mouse.update(x=0, y=0, button=0)
+
+    def tearDown(self):
+        tui._win_native_input = self._saved_native
+
+    def _read_key(self, timeline):
+        tui._win_native_input = None  # 테스트마다 콘솔 판정을 새로 하도록 캐시를 비운다
+        fake = _FakeWinConsole(timeline)
+        kernel32 = _FakeNativeKernel32(get_mode_ok=False)
+        windll = mock.MagicMock(kernel32=kernel32)
+        with mock.patch("ctypes.windll", windll, create=True), \
+                mock.patch.object(tui, "msvcrt", fake, create=True), \
                 mock.patch.object(tui.os, "name", "nt"):
             return tui._read_key(timeout=0.5)
 
@@ -329,82 +587,6 @@ class WindowsVtMouseInputTest(unittest.TestCase):
         self.assertEqual(self._read_key(["\t"]), "tab")
         self.assertEqual(self._read_key(["\r"]), "enter")
         self.assertEqual(self._read_key(["a"]), "a")
-
-
-class WindowsVtConsoleModeTest(unittest.TestCase):
-    """Windows STDIN 콘솔 모드 설정·복원."""
-
-    def setUp(self):
-        self._saved_orig = tui._orig_win_stdin_mode
-        tui._orig_win_stdin_mode = None
-
-    def tearDown(self):
-        tui._orig_win_stdin_mode = self._saved_orig
-
-    def _kernel32(self, mode_value, get_mode_ok=True, broken=False):
-        kernel32 = mock.MagicMock()
-        handle = 0x0B  # STD_INPUT_HANDLE 대역
-        kernel32.GetStdHandle.return_value = handle
-
-        def get_console_mode(h, ref):
-            if broken:
-                raise OSError("not a console")
-            if not get_mode_ok:
-                return 0
-            ref._obj.value = mode_value
-            return 1
-
-        kernel32.GetConsoleMode.side_effect = get_console_mode
-        return kernel32, handle
-
-    def _call(self, kernel32, fn):
-        out = io.StringIO()
-        windll = mock.MagicMock(kernel32=kernel32)
-        with mock.patch("ctypes.windll", windll, create=True), \
-                mock.patch.object(tui.os, "name", "nt"), \
-                mock.patch.object(tui.os, "system"), \
-                mock.patch.object(tui.sys, "stdout", out):
-            fn()
-        return out.getvalue()
-
-    def test_enable_clears_quick_edit_and_sets_vt_mouse_flags(self):
-        orig = 0x01F7  # QUICK_EDIT(0x40) 포함한 기존 모드
-        kernel32, handle = self._kernel32(orig)
-        out = self._call(kernel32, tui._enable_vt_on_windows)
-        kernel32.GetStdHandle.assert_called_once_with(-10)
-        kernel32.SetConsoleMode.assert_called_once()
-        called_handle, new_mode = kernel32.SetConsoleMode.call_args[0]
-        self.assertEqual(called_handle, handle)
-        self.assertEqual(new_mode & 0x0040, 0)
-        self.assertEqual(new_mode & 0x0080, 0x0080)
-        self.assertEqual(new_mode & 0x0010, 0x0010)
-        self.assertEqual(new_mode & 0x0200, 0x0200)
-        self.assertEqual(new_mode, (orig & ~0x0040) | 0x0080 | 0x0010 | 0x0200)
-        self.assertEqual(tui._orig_win_stdin_mode, orig)
-        self.assertEqual(out, "\x1b[?1000h\x1b[?1006h")
-
-    def test_restore_returns_to_original_mode(self):
-        orig = 0x01F7
-        kernel32, handle = self._kernel32(orig)
-        out = self._call(kernel32, lambda: (tui._enable_vt_on_windows(), tui._restore_vt_on_windows()))
-        self.assertEqual(kernel32.SetConsoleMode.call_args_list[-1][0], (handle, orig))
-        self.assertIsNone(tui._orig_win_stdin_mode)
-        self.assertTrue(out.endswith("\x1b[?1006l\x1b[?1000l"))
-
-    def test_console_mode_failure_is_ignored(self):
-        kernel32, _ = self._kernel32(0, get_mode_ok=False)
-        out = self._call(kernel32, tui._enable_vt_on_windows)
-        kernel32.SetConsoleMode.assert_not_called()
-        self.assertIsNone(tui._orig_win_stdin_mode)
-        self.assertEqual(out, "\x1b[?1000h\x1b[?1006h")
-
-    def test_windll_error_does_not_crash(self):
-        kernel32, _ = self._kernel32(0, broken=True)
-        self._call(kernel32, tui._enable_vt_on_windows)
-        self.assertIsNone(tui._orig_win_stdin_mode)
-        # 복원할 원래 모드가 없으면 windll을 다시 부르지 않고 끝난다
-        self._call(kernel32, tui._restore_vt_on_windows)
-        kernel32.SetConsoleMode.assert_not_called()
 
 
 class NexusMinimizeWebParityTest(unittest.TestCase):
