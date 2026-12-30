@@ -302,9 +302,30 @@ function Test-ModuleRunning {
 function Invoke-ModuleEnsure {
     $cfg = Get-TrayConfig
     if ($null -eq $cfg -or $null -eq $cfg.services) { return }
+    $inactiveVoice = @{}
+    if ($null -ne $cfg.voice -and $null -ne $cfg.voice.backends) {
+        $activeVoice = [string]$cfg.voice.backend
+        foreach ($prop in $cfg.voice.backends.PSObject.Properties) {
+            if ($prop.Name -ne $activeVoice -and $null -ne $prop.Value.service) {
+                $inactiveVoice[[string]$prop.Value.service] = $true
+            }
+        }
+    }
     foreach ($svc in @($cfg.services)) {
-        if ($null -eq $svc.launch) { continue }
         $name = [string]$svc.name
+        if ($inactiveVoice.ContainsKey($name)) {
+            if ($script:moduleProcs.ContainsKey($name)) {
+                $oldProc = $script:moduleProcs[$name]
+                try { & taskkill.exe /PID $oldProc.Id /T /F 2>$null | Out-Null } catch { Write-Verbose $_.Exception.Message }
+                $script:moduleProcs.Remove($name)
+                Write-LogConsole 'silent-tray' "voice backend stopped (inactive) name=$name"
+            } elseif (Test-ModuleRunning $svc) {
+                try { & python (Join-Path $coreDir 'cli.py') stop $name 2>$null | Out-Null } catch { Write-Verbose $_.Exception.Message }
+                Write-LogConsole 'silent-tray' "voice backend stopped via cli (inactive) name=$name"
+            }
+            continue
+        }
+        if ($null -eq $svc.launch) { continue }
         $flag = Join-Path $scriptDir ("stopped-" + ($name -replace '[^A-Za-z0-9_-]', '_') + ".flag")
         if (Test-Path $flag) { continue }
         if (Test-ModuleRunning $svc) { continue }
