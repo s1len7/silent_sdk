@@ -30,22 +30,28 @@ function Find-YouTubeTab {
     $root = [System.Windows.Automation.AutomationElement]::RootElement
     $chromeCond = New-Object System.Windows.Automation.PropertyCondition(
         [System.Windows.Automation.AutomationElement]::ClassNameProperty, 'Chrome_WidgetWin_1')
+    $tabCond = New-Object System.Windows.Automation.PropertyCondition(
+        [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
+        [System.Windows.Automation.ControlType]::TabItem)
     foreach ($win in $root.FindAll([System.Windows.Automation.TreeScope]::Children, $chromeCond)) {
-        $tabCond = New-Object System.Windows.Automation.PropertyCondition(
-            [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
-            [System.Windows.Automation.ControlType]::TabItem)
         foreach ($tab in $win.FindAll([System.Windows.Automation.TreeScope]::Descendants, $tabCond)) {
             if ($tab.Current.Name -match 'YouTube') {
-                return @{ Window = $win; Tab = $tab }
+                return @{ Window = $win; Tab = $tab; IsWidget = $false }
             }
+        }
+        # --app= 위젯 창은 TabItem이 없으므로 창 제목으로 함께 판정한다.
+        if ($win.Current.Name -match 'YouTube') {
+            return @{ Window = $win; Tab = $null; IsWidget = $true }
         }
     }
     return $null
 }
 
 function Select-YouTubeTab($found) {
-    $sel = $found.Tab.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern)
-    $sel.Select()
+    if ($found.Tab) {
+        $sel = $found.Tab.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern)
+        $sel.Select()
+    }
     try { $found.Window.SetFocus() } catch { $null = $_ }
 }
 
@@ -74,6 +80,12 @@ if ($Mode -eq 'find') {
     return
 }
 if ($Mode -eq 'widget') {
+    $existing = Find-YouTubeTab
+    if ($existing) {
+        Select-YouTubeTab $existing
+        Write-Output 'youtube: focused existing window/tab (singleton)'
+        return
+    }
     # 전용 위젯 창: 주소창·탭 없는 작은 Chrome 앱 창으로 연다.
     $chrome = @(
         "$env:ProgramFiles\Google\Chrome\Application\chrome.exe",
