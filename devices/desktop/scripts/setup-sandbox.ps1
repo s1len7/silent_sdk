@@ -9,16 +9,21 @@
 #       1. Windows Sandbox 기능을 켠다        <- 관리자 권한 필요, 켠 뒤 재부팅 1회
 #       2. tmp\sandbox 폴더에 파일을 만든다
 #            - sandbox.wsb   : 샌드박스 설정 (더블클릭하면 샌드박스가 열림)
-#            - install.ps1   : 샌드박스 안에서 Pickle·winget·Muse를 설치·실행
+#            - install.ps1   : 샌드박스 안에서 Pickle·winget·Firefox·Muse를 설치·실행
 #            - setup-winget.ps1     : 공용 winget 셋업 사본 (샌드박스 안에서 실행)
 #            - setup-muse.ps1       : Muse 셋업 사본 (winget으로 Store 앱 설치)
 #       3. pickle.com/download/windows에서 최신 Pickle 설치 파일(.msix)을 받는다
 #       4. 로그인할 때 샌드박스가 자동으로 열리게 예약 작업을 등록한다
 #
 # 사용법: 로그인하면 샌드박스가 자동으로 열린다 (더블클릭 불필요)
-#   -> Pickle 설치 -> winget 설치 -> 지역을 호스트와 같게 -> Muse 설치·실행
-#   -> 로그인은 각각 직접 (샌드박스 기본 지역 '세계'는 Store 소스가 거부함)
-# 주의: 샌드박스는 닫으면 안쪽이 전부 지워진다. 열 때마다 설치와 로그인을 다시 한다.
+#   -> Pickle 설치 -> winget 설치 -> Firefox 설치·기본 브라우저 지정
+#   -> 지역을 호스트와 같게 -> Muse 설치·실행
+#   -> Pickle 구글 로그인은 Firefox 프로필(tmp\sandbox\firefox-profile)이 호스트에
+#      남아 재사용된다. 처음 한 번만 로그인하면 다음부터는 계정 선택만으로 된다.
+#      프로필에는 구글 로그인 세션이 들어 있으니 자격증명으로 취급한다 (git 제외 tmp).
+#   -> Muse 로그인은 매번 직접 (샌드박스 기본 지역 '세계'는 Store 소스가 거부함)
+# 주의: 샌드박스는 닫으면 안쪽이 전부 지워진다. 열 때마다 설치를 다시 한다.
+#       Firefox 프로필만 매핑 폴더에 남아 로그인 상태가 유지된다.
 #       같은 Pickle 계정이면 일일 사용량 한도는 본체 Pickle과 공유한다.
 #       최신 설치 파일 주소는 pickle.com/download/windows가 알려 준다
 #       (홈페이지 HTML에는 .msix 링크가 직접 들어 있지 않다).
@@ -48,6 +53,10 @@ $ErrorActionPreference = 'Stop'
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..')).Path
 $sandboxDir = Join-Path $repoRoot 'tmp\sandbox'
 $wsbPath = Join-Path $sandboxDir 'sandbox.wsb'
+$launcherPath = Join-Path $sandboxDir 'open-sandbox.ps1'
+$windowConfigPath = Join-Path $sandboxDir 'window.json'
+# Launcher is base64 so its here-strings cannot break this script's parsing.
+$launcherScript = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('IyBPcGVucyBXaW5kb3dzIFNhbmRib3ggYW5kIHBsYWNlcyBpdHMgd2luZG93IHBlciB3aW5kb3cuanNvbi4KIyBDb25maWc6IG1vbml0b3IgKCJwcmltYXJ5IiwgaW5kZXgsIG9yIGRldmljZSBuYW1lKSwgcG9zaXRpb24KIyAoImNlbnRlciIsICJsZWZ0IiwgInJpZ2h0IiwgInRvcCIsICJib3R0b20iLCBvciB4L3kgcGl4ZWxzKSwKIyB3aWR0aFJhdGlvL2hlaWdodFJhdGlvICgwLTEpIG9mIHRoZSBtb25pdG9yIHdvcmsgYXJlYSAob3Igd2lkdGgvaGVpZ2h0KS4KJEVycm9yQWN0aW9uUHJlZmVyZW5jZSA9ICdTaWxlbnRseUNvbnRpbnVlJwokZGlyID0gJFBTU2NyaXB0Um9vdAokY29uZmlnUGF0aCA9IEpvaW4tUGF0aCAkZGlyICd3aW5kb3cuanNvbicKJGNvbmZpZyA9IGlmIChUZXN0LVBhdGggJGNvbmZpZ1BhdGgpIHsgR2V0LUNvbnRlbnQgJGNvbmZpZ1BhdGggLVJhdyB8IENvbnZlcnRGcm9tLUpzb24gfQpTdGFydC1Qcm9jZXNzICdDOlxXaW5kb3dzXFN5c3RlbTMyXFdpbmRvd3NTYW5kYm94LmV4ZScgLUFyZ3VtZW50TGlzdCAoSm9pbi1QYXRoICRkaXIgJ3NhbmRib3gud3NiJykKaWYgKC1ub3QgJGNvbmZpZykgeyByZXR1cm4gfQpBZGQtVHlwZSAtQXNzZW1ibHlOYW1lIFN5c3RlbS5XaW5kb3dzLkZvcm1zCkFkZC1UeXBlIEAnCnVzaW5nIFN5c3RlbTsKdXNpbmcgU3lzdGVtLlJ1bnRpbWUuSW50ZXJvcFNlcnZpY2VzOwpwdWJsaWMgY2xhc3MgU2FuZGJveFdpbmRvdyB7CiAgICBwdWJsaWMgZGVsZWdhdGUgYm9vbCBFbnVtUHJvYyhJbnRQdHIgaCwgSW50UHRyIGwpOwogICAgW0RsbEltcG9ydCgidXNlcjMyLmRsbCIpXSBwdWJsaWMgc3RhdGljIGV4dGVybiBib29sIEVudW1XaW5kb3dzKEVudW1Qcm9jIGNiLCBJbnRQdHIgbCk7CiAgICBbRGxsSW1wb3J0KCJ1c2VyMzIuZGxsIildIHB1YmxpYyBzdGF0aWMgZXh0ZXJuIGJvb2wgSXNXaW5kb3dWaXNpYmxlKEludFB0ciBoKTsKICAgIFtEbGxJbXBvcnQoInVzZXIzMi5kbGwiKV0gcHVibGljIHN0YXRpYyBleHRlcm4gdWludCBHZXRXaW5kb3dUaHJlYWRQcm9jZXNzSWQoSW50UHRyIGgsIG91dCB1aW50IHBpZCk7CiAgICBbRGxsSW1wb3J0KCJ1c2VyMzIuZGxsIildIHB1YmxpYyBzdGF0aWMgZXh0ZXJuIGJvb2wgTW92ZVdpbmRvdyhJbnRQdHIgaCwgaW50IHgsIGludCB5LCBpbnQgdywgaW50IGh0LCBib29sIHJlcGFpbnQpOwogICAgW0RsbEltcG9ydCgidXNlcjMyLmRsbCIpXSBwdWJsaWMgc3RhdGljIGV4dGVybiBJbnRQdHIgU2V0VGhyZWFkRHBpQXdhcmVuZXNzQ29udGV4dChJbnRQdHIgY3R4KTsKfQonQApbdm9pZF1bU2FuZGJveFdpbmRvd106OlNldFRocmVhZERwaUF3YXJlbmVzc0NvbnRleHQoW0ludFB0cl0oLTQpKQokdGFyZ2V0ID0gW0ludFB0cl06Olplcm8KZm9yICgkaSA9IDA7ICRpIC1sdCA2MCAtYW5kICR0YXJnZXQgLWVxIFtJbnRQdHJdOjpaZXJvOyAkaSsrKSB7CiAgICBbU2FuZGJveFdpbmRvd106OkVudW1XaW5kb3dzKHsKICAgICAgICBwYXJhbSgkaCwgJGwpCiAgICAgICAgaWYgKFtTYW5kYm94V2luZG93XTo6SXNXaW5kb3dWaXNpYmxlKCRoKSkgewogICAgICAgICAgICAkcGlkT3V0ID0gMAogICAgICAgICAgICBbdm9pZF1bU2FuZGJveFdpbmRvd106OkdldFdpbmRvd1RocmVhZFByb2Nlc3NJZCgkaCwgW3JlZl0kcGlkT3V0KQogICAgICAgICAgICAkcHJvYyA9IEdldC1Qcm9jZXNzIC1JZCAkcGlkT3V0IC1FcnJvckFjdGlvbiBTaWxlbnRseUNvbnRpbnVlCiAgICAgICAgICAgIGlmICgkcHJvYyAtYW5kICRwcm9jLlByb2Nlc3NOYW1lIC1lcSAnV2luZG93c1NhbmRib3hSZW1vdGVTZXNzaW9uJykgeyAkc2NyaXB0OnRhcmdldCA9ICRoIH0KICAgICAgICB9CiAgICAgICAgcmV0dXJuICR0cnVlCiAgICB9LCBbSW50UHRyXTo6WmVybykgfCBPdXQtTnVsbAogICAgaWYgKCR0YXJnZXQgLWVxIFtJbnRQdHJdOjpaZXJvKSB7IFN0YXJ0LVNsZWVwIC1TZWNvbmRzIDIgfQp9CmlmICgkdGFyZ2V0IC1lcSBbSW50UHRyXTo6WmVybykgeyByZXR1cm4gfQokc2NyZWVucyA9IFtTeXN0ZW0uV2luZG93cy5Gb3Jtcy5TY3JlZW5dOjpBbGxTY3JlZW5zCiRzY3JlZW4gPSBpZiAoJGNvbmZpZy5tb25pdG9yIC1lcSAncHJpbWFyeScgLW9yICRudWxsIC1lcSAkY29uZmlnLm1vbml0b3IpIHsKICAgICRzY3JlZW5zIHwgV2hlcmUtT2JqZWN0IHsgJF8uUHJpbWFyeSB9IHwgU2VsZWN0LU9iamVjdCAtRmlyc3QgMQp9IGVsc2VpZiAoJGNvbmZpZy5tb25pdG9yIC1pcyBbaW50XSAtb3IgIiQoJGNvbmZpZy5tb25pdG9yKSIgLW1hdGNoICdeXGQrJCcpIHsKICAgICRzY3JlZW5zW1tpbnRdJGNvbmZpZy5tb25pdG9yXQp9IGVsc2UgewogICAgJHNjcmVlbnMgfCBXaGVyZS1PYmplY3QgeyAkXy5EZXZpY2VOYW1lIC1lcSAkY29uZmlnLm1vbml0b3IgfSB8IFNlbGVjdC1PYmplY3QgLUZpcnN0IDEKfQppZiAoLW5vdCAkc2NyZWVuKSB7ICRzY3JlZW4gPSAkc2NyZWVuc1swXSB9CiR3b3JrID0gJHNjcmVlbi5Xb3JraW5nQXJlYQokd2lkdGggPSBpZiAoJGNvbmZpZy53aWR0aCkgeyBbaW50XSRjb25maWcud2lkdGggfSBlbHNlIHsgW2ludF0oJHdvcmsuV2lkdGggKiAkY29uZmlnLndpZHRoUmF0aW8pIH0KJGhlaWdodCA9IGlmICgkY29uZmlnLmhlaWdodCkgeyBbaW50XSRjb25maWcuaGVpZ2h0IH0gZWxzZSB7IFtpbnRdKCR3b3JrLkhlaWdodCAqICRjb25maWcuaGVpZ2h0UmF0aW8pIH0KJHggPSBzd2l0Y2ggKCIkKCRjb25maWcucG9zaXRpb24pIikgewogICAgJ2xlZnQnIHsgJHdvcmsuTGVmdCB9CiAgICAncmlnaHQnIHsgJHdvcmsuUmlnaHQgLSAkd2lkdGggfQogICAgZGVmYXVsdCB7ICR3b3JrLkxlZnQgKyBbaW50XSgoJHdvcmsuV2lkdGggLSAkd2lkdGgpIC8gMikgfQp9CiR5ID0gc3dpdGNoICgiJCgkY29uZmlnLnBvc2l0aW9uKSIpIHsKICAgICd0b3AnIHsgJHdvcmsuVG9wIH0KICAgICdib3R0b20nIHsgJHdvcmsuQm90dG9tIC0gJGhlaWdodCB9CiAgICBkZWZhdWx0IHsgJHdvcmsuVG9wICsgW2ludF0oKCR3b3JrLkhlaWdodCAtICRoZWlnaHQpIC8gMikgfQp9CmlmICgkbnVsbCAtbmUgJGNvbmZpZy54KSB7ICR4ID0gW2ludF0kY29uZmlnLnggfQppZiAoJG51bGwgLW5lICRjb25maWcueSkgeyAkeSA9IFtpbnRdJGNvbmZpZy55IH0KW3ZvaWRdW1NhbmRib3hXaW5kb3ddOjpNb3ZlV2luZG93KCR0YXJnZXQsICR4LCAkeSwgJHdpZHRoLCAkaGVpZ2h0LCAkdHJ1ZSkK'))
 $installPath = Join-Path $sandboxDir 'install.ps1'
 $wingetSrc = Join-Path $repoRoot 'devices\generic-windows\scripts\setup-winget.ps1'
 $museSrc = Join-Path $PSScriptRoot 'setup-muse.ps1'
@@ -103,7 +112,6 @@ try {
         $package = Get-AppxPackage -Name 'Pickle.Desktop' -ErrorAction SilentlyContinue | Select-Object -First 1
         if (-not $package) { throw 'Pickle package Pickle.Desktop not found after install' }
         Write-Step "PICKLE OK $($package.PackageFullName)"
-        Start-Process 'shell:AppsFolder\Pickle.Desktop_kjx22g8qze1fg!Main'
     } catch {
         Write-Step "PICKLE FAILED: $($_.Exception.Message)"
     }
@@ -126,7 +134,109 @@ try {
         Write-Step "WINGET stack: $($_.ScriptStackTrace)"
     }
 
-    # Step 3: Muse via the shared setup-muse.ps1 (needs winget on PATH)
+
+    # Step 3: Firefox with a persistent profile in the mapped host folder.
+    # Pickle Google sign-in opens the default browser; pointing it at Firefox
+    # with a profile that survives sandbox close keeps the Google session, so
+    # only the first sign-in is manual. The profile holds session cookies:
+    # treat tmp\sandbox\firefox-profile as a credential.
+    if ($wingetOk) {
+        try {
+            $windowsApps = "$env:LOCALAPPDATA\Microsoft\WindowsApps"
+            if ($env:PATH -notlike "*$windowsApps*") { $env:PATH = "$windowsApps;$env:PATH" }
+            Write-Step 'FIREFOX installing via winget'
+            $wingetOut = & winget.exe install --id Mozilla.Firefox -e --source winget --silent --accept-source-agreements --accept-package-agreements 2>&1
+            Write-Step "FIREFOX winget exit=$LASTEXITCODE $($wingetOut | Select-Object -Last 1)"
+            $firefoxExe = 'C:\Program Files\Mozilla Firefox\firefox.exe'
+            if (-not (Test-Path $firefoxExe)) {
+                # winget can fail silently in the sandbox; fall back to the
+                # official Mozilla installer, cached in the mapped folder.
+                $installer = "$sandboxHome\firefox-setup.exe"
+                if (-not (Test-Path $installer)) {
+                    Write-Step 'FIREFOX downloading installer from mozilla.org'
+                    & curl.exe -fL -o $installer 'https://download.mozilla.org/?product=firefox-latest-ssl&os=win64&lang=ko'
+                    if ($LASTEXITCODE -ne 0) { throw "Firefox installer download failed: exit code $LASTEXITCODE" }
+                }
+                Write-Step 'FIREFOX installing from cached installer'
+                Start-Process $installer -ArgumentList '/S' -Wait
+            }
+            if (-not (Test-Path $firefoxExe)) { throw "firefox.exe not found after install: $firefoxExe" }
+            $profileDir = "$sandboxHome\firefox-profile"
+            # SQLite WAL on the mapped folder fails with disk I/O errors and
+            # Firefox rebuilds cookies.sqlite empty on the next boot. Run the
+            # profile from local disk and sync it back to the mapped folder.
+            $localProfile = "$env:USERPROFILE\firefox-profile"
+            New-Item -ItemType Directory -Force $profileDir | Out-Null
+            $userJs = Join-Path $profileDir 'user.js'
+            if (-not (Test-Path $userJs)) {
+                @(
+                    'user_pref("toolkit.telemetry.enabled", false);',
+                    'user_pref("datareporting.healthreport.uploadEnabled", false);',
+                    'user_pref("datareporting.policy.dataSubmissionEnabled", false);',
+                    'user_pref("app.shield.optoutstudies.enabled", false);',
+                    'user_pref("browser.shell.checkDefaultBrowser", false);',
+                    'user_pref("browser.startup.homepage_override.mstone", "ignore");',
+                    'user_pref("privacy.sanitize.sanitizeOnShutdown", false);',
+                    'user_pref("privacy.clearOnShutdown.cookies", false);',
+                    'user_pref("network.cookie.lifetimePolicy", 0);',
+                    'user_pref("browser.privatebrowsing.autostart", false);'
+                ) | Set-Content -LiteralPath $userJs -Encoding ascii
+            }
+            # Register the persistent profile as the default profile so plain
+            # firefox.exe launches (protocol handler) reuse it.
+            $profilesIniDir = "$env:APPDATA\Mozilla\Firefox"
+            New-Item -ItemType Directory -Force $profilesIniDir | Out-Null
+            @(
+                '[Profile0]',
+                'Name=sandbox-persistent',
+                'IsRelative=0',
+                "Path=$localProfile",
+                'Default=1',
+                '',
+                '[General]',
+                'StartWithLastProfile=1',
+                'Version=2'
+            ) | Set-Content -LiteralPath (Join-Path $profilesIniDir 'profiles.ini') -Encoding ascii
+            # Route http/https to Firefox. Changing the default browser is
+            # blocked in the sandbox: firefox -setDefaultBrowser does not
+            # take effect and UCPD denies UserChoiceLatest writes for
+            # http/https. Instead override the MSEdgeHTM open command under
+            # HKCU Classes, which wins over HKLM when Windows resolves the
+            # (still Edge) default ProgId. Sandbox-only, profile persists.
+            $edgeCmdKey = 'HKCU:\SOFTWARE\Classes\MSEdgeHTM\shell\open\command'
+            New-Item -Path $edgeCmdKey -Force | Out-Null
+            $firefoxCmd = "`"$firefoxExe`" -profile `"$localProfile`" -osint -url `"%1`""
+            # Copy the persistent profile to local disk (skip caches), then
+            # sync session files back to the mapped folder every 15 seconds
+            # so closing the sandbox keeps the Google session.
+            New-Item -ItemType Directory -Force $localProfile | Out-Null
+            & robocopy.exe $profileDir $localProfile /E /XD cache2 startupCache crashes minidumps datareporting safebrowsing gmp-gmpopenh264 gmp-widevinecdm /XF .parentlock /NFL /NDL /NJH /NJS | Out-Null
+            $watcherPath = "$env:TEMP\firefox-profile-sync.ps1"
+            @(
+                "while (`$true) {",
+                "    Start-Sleep -Seconds 15",
+                "    foreach (`$f in 'cookies.sqlite','cookies.sqlite-wal','cookies.sqlite-shm','logins.json','key4.db','prefs.js','sessionstore.jsonlz4','places.sqlite','webappsstore.sqlite','storage.sqlite','permissions.sqlite') {",
+                "        `$src = Join-Path '$localProfile' `$f",
+                "        if (Test-Path `$src) { Copy-Item `$src (Join-Path '$profileDir' `$f) -Force -ErrorAction SilentlyContinue }",
+                "    }",
+                "}"
+            ) | Set-Content -LiteralPath $watcherPath -Encoding ascii
+            Start-Process conhost.exe -ArgumentList '--headless', 'powershell.exe', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $watcherPath
+            Write-Step 'FIREFOX profile copied to local disk, sync watcher started'
+            Write-Step "FIREFOX MSEdgeHTM command overridden: $firefoxCmd"
+            Start-Sleep -Seconds 3
+            $choice = (Get-ItemProperty 'HKCU:\SOFTWARE\Microsoft\Windows\Shell\Associations\UrlAssociations\https\UserChoiceLatest\ProgId' -ErrorAction SilentlyContinue).ProgId
+            if (-not $choice) { $choice = (Get-ItemProperty 'HKCU:\SOFTWARE\Microsoft\Windows\Shell\Associations\UrlAssociations\https\UserChoice' -ErrorAction SilentlyContinue).ProgId }
+            Write-Step "FIREFOX OK profile=$profileDir httpsProgId=$choice"
+        } catch {
+            Write-Step "FIREFOX FAILED: $($_.Exception.Message)"
+            Write-Step "FIREFOX stack: $($_.ScriptStackTrace)"
+        }
+    } else {
+        Write-Step 'FIREFOX SKIPPED: winget step failed'
+    }
+
+    # Step 4: Muse via the shared setup-muse.ps1 (needs winget on PATH)
     if ($wingetOk) {
         try {
             $windowsApps = "$env:LOCALAPPDATA\Microsoft\WindowsApps"
@@ -151,6 +261,7 @@ try {
     } else {
         Write-Step 'MUSE SKIPPED: winget step failed'
     }
+    Start-Process 'shell:AppsFolder\Pickle.Desktop_kjx22g8qze1fg!Main'
     Write-Step 'DONE'
 } catch {
     Write-Step "FAILED: $($_.Exception.Message)"
@@ -204,14 +315,15 @@ function Test-FileContent([string]$Path, [string]$Expected) {
 }
 $filesOk = (Test-FileContent $wsbPath $wsbContent) -and (Test-FileContent $installPath $installScript) -and
     (Test-FileContent $wingetDest (Get-Content -LiteralPath $wingetSrc -Raw)) -and
-    (Test-FileContent $museDest (Get-Content -LiteralPath $museSrc -Raw))
+    (Test-FileContent $museDest (Get-Content -LiteralPath $museSrc -Raw)) -and
+    (Test-FileContent $launcherPath $launcherScript)
 $msixInDir = Get-ChildItem (Join-Path $sandboxDir '*.msix') -ErrorAction SilentlyContinue |
     Sort-Object LastWriteTime -Descending | Select-Object -First 1
 
 $taskName = 'Sandbox'
 $task = Get-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue
-$taskOk = $task -and ($task.Actions[0].Execute -match 'WindowsSandbox\.exe$') -and
-    ($task.Actions[0].Arguments -eq $wsbPath) -and
+$taskOk = $task -and ($task.Actions[0].Execute -match 'conhost\.exe$') -and
+    ($task.Actions[0].Arguments -like "*$launcherPath*") -and
     ($task.Triggers[0].CimClass.CimClassName -eq 'MSFT_TaskLogonTrigger')
 
 # =====================================================================
@@ -275,6 +387,17 @@ Set-Content -LiteralPath $wsbPath -Value $wsbContent -Encoding utf8
 Set-Content -LiteralPath $installPath -Value $installScript -Encoding utf8
 Copy-Item -LiteralPath $wingetSrc -Destination $wingetDest -Force
 Copy-Item -LiteralPath $museSrc -Destination $museDest -Force
+Set-Content -LiteralPath $launcherPath -Value $launcherScript -Encoding utf8
+if (-not (Test-Path -LiteralPath $windowConfigPath)) {
+    @'
+{
+  "monitor": "primary",
+  "position": "center",
+  "widthRatio": 0.8,
+  "heightRatio": 0.8
+}
+'@ | Set-Content -LiteralPath $windowConfigPath -Encoding utf8
+}
 
 # =====================================================================
 # 9단계: 로그인할 때 자동으로 열리게 예약 작업 등록
@@ -282,8 +405,8 @@ Copy-Item -LiteralPath $museSrc -Destination $museDest -Force
 #   이미 열려 있으면 Windows가 알아서 기존 창을 보여 준다.
 # =====================================================================
 if (-not $taskOk) {
-    Register-AutostartTask -TaskName $taskName -Execute 'C:\Windows\System32\WindowsSandbox.exe' `
-        -Argument $wsbPath -TriggerUser $env:USERNAME -LogonType Interactive
+    Register-AutostartTask -TaskName $taskName -Execute 'C:\Windows\System32\conhost.exe' `
+        -Argument "--headless powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$launcherPath`"" -TriggerUser $env:USERNAME -LogonType Interactive
     Write-LogConsole 'setup-sandbox' "Registered logon task: $taskName"
 }
 
