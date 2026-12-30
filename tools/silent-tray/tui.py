@@ -744,29 +744,83 @@ NEXUS_SYS_WARN_PCT = 75.0
 NEXUS_SYS_CRIT_PCT = 90.0
 NEXUS_SYS_POLL_SECONDS = 2.0   # 리소스 조회 주기(매 프레임 조회 금지)
 
+# Nexus 채팅창 높이 조절 (경계선 드래그·/height·tray-config.json tui.chatHeight)
+NEXUS_CHAT_MIN_HEIGHT = 4        # 제목줄+로그 1줄+입력줄+하단 경계선이 최소로 들어가는 높이
+NEXUS_CHAT_TOP_RESERVE = 6       # 채팅창을 키워도 VUI 상단(오브·스펙트럼)에 남겨 둘 최소 줄 수
+NEXUS_HEIGHT_COMMANDS = ("/height", "/높이")
 
-def nexus_chat_layout(width, height, minimized=False):
+
+def clamp_nexus_chat_height(height, view_height, *, min_reserve_top=NEXUS_CHAT_TOP_RESERVE):
+    """채팅창 높이를 [NEXUS_CHAT_MIN_HEIGHT, view_height - min_reserve_top] 안으로 클램프한다.
+
+    창이 작아져도 최소 4줄과 상단 VUI 여유를 지켜 레이아웃이 깨지지 않는다.
+    """
+    view_h = int(view_height)
+    max_h = max(NEXUS_CHAT_MIN_HEIGHT, view_h - max(0, int(min_reserve_top)))
+    try:
+        h = int(height)
+    except (TypeError, ValueError):
+        h = NEXUS_CHAT_MIN_HEIGHT
+    return max(NEXUS_CHAT_MIN_HEIGHT, min(h, max_h))
+
+
+def nexus_chat_layout(width, height, minimized=False, chat_height=None):
     """Nexus 채팅 패널 높이와 최소화/복원 버튼 자리(0-based, 프레임 기준).
 
     render_nexus_frame과 마우스 히트박스가 이 함수 하나만 본다.
     버튼은 채팅 패널 첫 줄(제목줄) 오른쪽 끝 `─[_]─┐` 자리 3칸이다.
+    chat_height=None이면 기존 자동 높이(높이의 24%, 최소 5줄)를 쓴다. 값이 있으면
+    clamp_nexus_chat_height로 창 크기에 맞춰 클램프해 적용한다(최소화 중에는 1줄).
     """
     width, height = _clamp_size(width, height)
-    chat_h = 1 if minimized else max(5, int(height * 0.24))
+    if minimized:
+        chat_h = 1
+    elif chat_height is None:
+        chat_h = max(5, int(height * 0.24))
+    else:
+        chat_h = clamp_nexus_chat_height(chat_height, height)
+        # 아주 낮은 터미널에서도 VUI 1줄은 남긴다
+        chat_h = min(chat_h, max(1, height - 1))
     vui_h = max(1, height - chat_h)
     button_w = 3
     button_col = width - button_w - 2  # 오른쪽 `─┐` 두 칸을 남긴다
     return {
         "width": width,
         "height": height,
+        "minimized": bool(minimized),
         "chat_h": chat_h,
         "vui_h": vui_h,
+        "chat_top": vui_h,
         "button_row": vui_h,
         "button_col": button_col,
         "button_w": button_w,
         "button_label": NEXUS_RESTORE_BUTTON if minimized else NEXUS_MIN_BUTTON,
         "action": "restore" if minimized else "minimize",
     }
+
+
+def nexus_chat_is_border_row(col, row, layout):
+    """0-based (col, row)가 채팅창 맨 윗줄 경계선(드래그 히트박스)인지 판별한다.
+
+    최소화 바에서는 드래그를 받지 않고, 오른쪽 `[_]`/`[□]` 버튼 3칸도 제외한다.
+    """
+    if not layout or layout.get("minimized") or layout.get("chat_h", 0) <= 1:
+        return False
+    row, col = int(row), int(col)
+    if row != layout["chat_top"]:
+        return False
+    if not (0 <= col < layout["width"]):
+        return False
+    bcol = layout["button_col"]
+    if bcol <= col < bcol + layout["button_w"]:
+        return False
+    return True
+
+
+def nexus_chat_drag_height(row, layout):
+    """드래그 중 포인터가 놓인 0-based 행을 채팅창 높이(줄)로 바꾼다."""
+    view_h = int(layout["height"])
+    return clamp_nexus_chat_height(view_h - int(row), view_h)
 
 
 def nexus_click_action(x, y, width, height, minimized=False):
@@ -810,7 +864,7 @@ def _orb_free_right_col(width, height):
     return int(math.ceil(right))
 
 
-def nexus_sys_layout(width, height, minimized=False, sys_minimized=False):
+def nexus_sys_layout(width, height, minimized=False, sys_minimized=False, chat_height=None):
     """Nexus SYS 리소스 패널의 자리·크기·버튼 히트박스(0-based, 프레임 기준).
 
     render_nexus_frame과 마우스 히트박스가 이 함수 하나만 본다.
@@ -818,7 +872,7 @@ def nexus_sys_layout(width, height, minimized=False, sys_minimized=False):
     - 그 밖에는 채팅 패널 바로 위 1줄 컴팩트 바(mode="narrow").
     게이지·상세 정보는 박스 안쪽 폭에 맞춰 단계적으로 줄인다.
     """
-    chat_lay = nexus_chat_layout(width, height, minimized)
+    chat_lay = nexus_chat_layout(width, height, minimized, chat_height=chat_height)
     width, height = chat_lay["width"], chat_lay["height"]
     vui_h = chat_lay["vui_h"]
     sys_minimized = bool(sys_minimized)
@@ -878,9 +932,9 @@ def nexus_sys_layout(width, height, minimized=False, sys_minimized=False):
     }
 
 
-def nexus_sys_click_action(x, y, width, height, minimized=False, sys_minimized=False):
+def nexus_sys_click_action(x, y, width, height, minimized=False, sys_minimized=False, chat_height=None):
     """터미널 마우스 좌표(1-based)가 SYS 버튼 위면 'minimize' 또는 'restore', 아니면 None."""
-    lay = nexus_sys_layout(width, height, minimized, sys_minimized)
+    lay = nexus_sys_layout(width, height, minimized, sys_minimized, chat_height=chat_height)
     col, row = int(x) - 1, int(y) - 1
     if row == lay["button_row"] and lay["button_col"] <= col < lay["button_col"] + lay["button_w"]:
         return lay["action"]
@@ -1140,8 +1194,30 @@ def nexus_theme_command(text):
     return ("set", parts[1].strip().lower())
 
 
+def nexus_height_command(text):
+    """`/height <N>`·`/높이 <N>`·`/height auto`·`/height reset`을 ("height", 값)로 해석한다.
+
+    값은 N(정수) | None(auto/reset) | "invalid"(인자 없음·숫자 아님). 높이 명령이 아니면 None.
+    """
+    parts = str(text or "").strip().split()
+    if not parts or parts[0].lower() not in NEXUS_HEIGHT_COMMANDS:
+        return None
+    arg = parts[1].strip().lower() if len(parts) > 1 else ""
+    if arg in ("auto", "reset"):
+        return ("height", None)
+    if not arg:
+        return ("height", "invalid")
+    try:
+        value = int(arg)
+    except ValueError:
+        return ("height", "invalid")
+    if value < NEXUS_CHAT_MIN_HEIGHT:
+        return ("height", "invalid")
+    return ("height", value)
+
+
 def nexus_chat_command(text):
-    """채팅 입력이 슬래시 명령이면 'monitor'|'rain'|'repo_size'|'theme'|'sys', 아니면 None."""
+    """채팅 입력이 슬래시 명령이면 'monitor'|'rain'|'repo_size'|'theme'|'sys'|'height', 아니면 None."""
     cmd = (text or "").strip().lower()
     if cmd in NEXUS_MONITOR_COMMANDS:
         return "monitor"
@@ -1153,11 +1229,13 @@ def nexus_chat_command(text):
         return "sys"
     if nexus_theme_command(text) is not None:
         return "theme"
+    if nexus_height_command(text) is not None:
+        return "height"
     return None
 
 
 def nexus_handle_key(key, chat_input, minimized, focused, width, height, mx=0, my=0,
-                     sys_minimized=False):
+                     sys_minimized=False, chat_height=None):
     """Nexus 키 입력 하나를 처리한 결과(상태 전이·명령·추가할 로그)를 돌려준다.
 
     포커스가 있으면 타이핑·백스페이스·Enter(채팅/슬래시 명령)를,
@@ -1171,7 +1249,8 @@ def nexus_handle_key(key, chat_input, minimized, focused, width, height, mx=0, m
     if key == "esc":
         res["command"] = "exit"
     elif key == "click":
-        sys_action = nexus_sys_click_action(mx, my, width, height, minimized, sys_minimized)
+        sys_action = nexus_sys_click_action(mx, my, width, height, minimized, sys_minimized,
+                                            chat_height=chat_height)
         if sys_action:
             res["sys_minimized"] = sys_action == "minimize"
         else:
@@ -1196,6 +1275,8 @@ def nexus_handle_key(key, chat_input, minimized, focused, width, height, mx=0, m
                     action, arg = nexus_theme_command(text)
                     res["theme_action"] = action
                     res["theme"] = arg
+                elif cmd == "height":
+                    res["height"] = nexus_height_command(text)[1]
             else:
                 res["append"] = ["silent> " + text]
                 res["chat_input"] = ""
@@ -1227,7 +1308,7 @@ def render_nexus_frame(width=78, height=24, frame_no=0, names=None, color=None,
                        voice_state="PROCESSING", show_orb=True, show_rain=True, fps=None,
                        chat_log=None, chat_input="", minimized=False, focused=True,
                        version=None, art_lines=None, theme=None,
-                       sys_info=None, sys_minimized=False):
+                       sys_info=None, sys_minimized=False, chat_height=None):
     """Nexus: 위쪽 VUI(오브+코드레인), 아래쪽 채팅 패널(완전한 박스 프레임).
 
     minimized=True면 채팅 패널이 복원 버튼([□])이 있는 제목줄 한 줄로 접히고
@@ -1235,10 +1316,11 @@ def render_nexus_frame(width=78, height=24, frame_no=0, names=None, color=None,
     포커스·모니터 단축키 힌트를 입력줄 오른쪽에 보여 준다.
     sys_info(dict)가 있으면 SYS 리소스 패널을 겹쳐 그린다. 넓은 화면은 VUI 오른쪽 위,
     좁은 화면은 채팅 패널 바로 위 1줄 컴팩트 바다. sys_minimized=True면 제목줄만 남긴다.
+    chat_height가 있으면 clamp_nexus_chat_height로 클램프한 높이를 쓴다(None=자동).
     """
     pal = _theme_palette(theme)
     color_on = _use_color(color)
-    lay = nexus_chat_layout(width, height, minimized)
+    lay = nexus_chat_layout(width, height, minimized, chat_height=chat_height)
     width, height = lay["width"], lay["height"]
     chat_h, vui_h = lay["chat_h"], lay["vui_h"]
     top = render_screensaver_frame(width=width, height=vui_h, frame_no=frame_no,
@@ -1248,7 +1330,8 @@ def render_nexus_frame(width=78, height=24, frame_no=0, names=None, color=None,
     # VUI 최소 높이(12)보다 낮은 터미널에서도 채팅 바가 잘리지 않게 줄 수를 맞춘다
     top_lines = top.split("\n")[:vui_h]
     if sys_info is not None or sys_minimized:
-        slay = nexus_sys_layout(width, height, minimized=minimized, sys_minimized=sys_minimized)
+        slay = nexus_sys_layout(width, height, minimized=minimized, sys_minimized=sys_minimized,
+                                chat_height=chat_height)
         box_lines = _nexus_sys_box_lines(sys_info, slay, pal, color_on, bool(sys_minimized))
         for idx, box_line in enumerate(box_lines):
             r = slay["row"] + idx
@@ -1760,26 +1843,43 @@ def render_frame(
         lines = lines[:eff_max_h]
     return "\n".join(lines)
 
-_last_mouse = {"x": 0, "y": 0, "button": 0}
+_last_mouse = {"x": 0, "y": 0, "button": 0, "left_down": False}
 
 
 def _parse_sgr_mouse(seq):
-    """SGR 마우스 시퀀스 `[<b;x;yM|m` → 왼쪽 버튼 press면 'click'."""
+    """SGR 마우스 시퀀스 `[<b;x;yM|m` → 왼쪽 버튼 press면 'click'.
+
+    왼쪽 버튼을 누른 채 이동(b=32)하면 위치만 갱신하고(드래그), 떼면 left_down을 내린다.
+    두 경우 모두 키 이벤트가 아니므로 ""를 돌려주고 run_tui가 last_mouse_position()을 본다.
+    """
     try:
         b, x, y = (int(p) for p in seq[2:-1].split(";"))
     except ValueError:
         return ""
-    if seq.endswith("m") or b >= 64:  # 떼기·휠은 클릭으로 치지 않는다
+    if seq.endswith("m"):  # 떼기: 왼쪽 버튼이면 드래그 종료만 표시하고 클릭으로 치지 않는다
+        if b < 64 and (b & 3) == 0:
+            _last_mouse["left_down"] = False
+        return ""
+    if b >= 64:  # 휠
+        return ""
+    if b == 32:  # 왼쪽 버튼 누른 채 이동(드래그)
+        if _last_mouse.get("left_down"):
+            _last_mouse.update(x=x, y=y, button=32)
         return ""
     if (b & 3) != 0:  # 왼쪽 버튼만
         return ""
-    _last_mouse.update(x=x, y=y, button=b)
+    _last_mouse.update(x=x, y=y, button=b, left_down=True)
     return "click"
 
 
 def last_mouse_position():
-    """마지막 왼쪽 클릭의 터미널 좌표(1-based x=열, y=행)."""
+    """마지막 왼쪽 클릭·드래그의 터미널 좌표(1-based x=열, y=행)."""
     return _last_mouse["x"], _last_mouse["y"]
+
+
+def mouse_left_down():
+    """마지막으로 본 마우스 상태가 왼쪽 버튼을 누르고 있는지."""
+    return bool(_last_mouse.get("left_down"))
 
 
 # Windows 콘솔 STDIN 모드 비트 (GetConsoleMode / SetConsoleMode)
@@ -1797,6 +1897,7 @@ WIN_CLEAR_INPUT_MASK = ENABLE_QUICK_EDIT_MODE | ENABLE_VIRTUAL_TERMINAL_INPUT
 # Windows 콘솔 INPUT_RECORD 종류와 값
 WIN_KEY_EVENT = 0x0001
 WIN_MOUSE_EVENT = 0x0002
+WIN_MOUSE_MOVED = 0x0001
 WIN_LEFT_BUTTON = 0x0001
 WIN_VK_TO_KEY = {
     0x09: "tab",        # VK_TAB
@@ -1898,11 +1999,20 @@ def _win_record_key(record):
         return None
     if record.EventType == WIN_MOUSE_EVENT:
         mouse = record.Event.MouseEvent
-        # 이동·휠·더블클릭(dwEventFlags != 0)과 버튼 릴리즈·우클릭은 클릭으로 치지 않는다
-        if mouse.dwEventFlags != 0 or not (mouse.dwButtonState & WIN_LEFT_BUTTON):
+        left = bool(mouse.dwButtonState & WIN_LEFT_BUTTON)
+        # 왼쪽 버튼 press → 클릭. 이동·더블클릭·휠·우클릭은 클릭으로 치지 않는다
+        if mouse.dwEventFlags == 0 and left:
+            _last_mouse.update(x=mouse.dwMousePosition.X + 1, y=mouse.dwMousePosition.Y + 1,
+                               button=0, left_down=True)
+            return "click"
+        if (mouse.dwEventFlags & WIN_MOUSE_MOVED) and left:
+            # 왼쪽 버튼을 누른 채 이동 = 경계선 드래그. 위치만 갱신한다
+            _last_mouse.update(x=mouse.dwMousePosition.X + 1, y=mouse.dwMousePosition.Y + 1,
+                               button=32)
             return None
-        _last_mouse.update(x=mouse.dwMousePosition.X + 1, y=mouse.dwMousePosition.Y + 1, button=0)
-        return "click"
+        if mouse.dwEventFlags == 0 and mouse.dwButtonState == 0:
+            _last_mouse["left_down"] = False  # 왼쪽 버튼 릴리즈
+        return None  # 버튼 릴리즈·우클릭·휠·더블클릭 등은 클릭으로 치지 않는다
     return None  # FOCUS_EVENT·MENU_EVENT·WINDOW_BUFFER_SIZE_EVENT 등은 소비만 하고 무시한다
 
 
@@ -2420,6 +2530,12 @@ def run_tui(config_path, screensaver_img=None):
     except Exception:
         voice_backend = ""
     _enable_vt_on_windows()
+    # POSIX 터미널은 SGR 마우스 추적(1002: 버튼 누른 채 이동 포함)을 직접 켠다. 종료 시 finally에서 끈다
+    posix_mouse = (os.name != "nt" and bool(getattr(sys.stdout, "isatty", lambda: False)())
+                   and bool(getattr(sys.stdin, "isatty", lambda: False)()))
+    if posix_mouse:
+        sys.stdout.write("\x1b[?1002h\x1b[?1006h")
+        sys.stdout.flush()
     ss_img = screensaver_img
     if not ss_img:
         try:
@@ -2475,6 +2591,8 @@ def run_tui(config_path, screensaver_img=None):
     nexus_minimized = False  # Nexus 채팅 패널 최소화 상태([_] ↔ [□])
     nexus_sys_minimized = False  # Nexus SYS 리소스 패널 최소화 상태([_] ↔ [□], 초기 펼침)
     nexus_focused = True  # Nexus 진입 기본값: 채팅 입력란에 키보드 포커스
+    chat_height = core.get_tui_chat_height(config_path=config_path, base_dir=base_dir)  # tui.chatHeight (None=자동)
+    chat_drag_active = False  # 경계선 드래그 진행 중
     # SYS 리소스는 매 프레임 조회하지 않고 배경 스레드가 2초마다 캐시한다
     sys_lock = threading.Lock()
     sys_cache = {"info": None}
@@ -2576,6 +2694,8 @@ def run_tui(config_path, screensaver_img=None):
     def apply_view(view_name):
         """VIEW_ORDER의 화면 이름으로 TUI 화면 상태를 전환한다."""
         nonlocal nexus, screensaver, repo_size_view, ss_frame, nexus_minimized, nexus_focused
+        nonlocal chat_drag_active
+        chat_drag_active = False
         nexus = view_name == "nexus"
         screensaver = view_name == "screensaver"
         repo_size_view = view_name == "repo_size"
@@ -2715,6 +2835,20 @@ def run_tui(config_path, screensaver_img=None):
                 sw, sh = _viewport_size(ts)
                 nexus_lay = _shell_layout(sw, sh)
                 nexus_body_h = nexus_lay["content_height"]
+                # 경계선 드래그 중이면 포인터 행으로 높이를 실시간 갱신하고, 버튼을 떼면 저장한다
+                if chat_drag_active:
+                    if mouse_left_down():
+                        _mx, _my = last_mouse_position()
+                        drag_row = max(0, min(int(_my) - 1 - nexus_lay["content_top"], nexus_body_h - 1))
+                        new_h = clamp_nexus_chat_height(nexus_body_h - drag_row, nexus_body_h)
+                        if new_h != chat_height:
+                            chat_height = new_h
+                    else:
+                        chat_drag_active = False
+                        try:
+                            core.save_tui_chat_height(chat_height, config_path=config_path)
+                        except (OSError, ValueError) as err:
+                            chat_log.append(f"[sys] 채팅창 높이 저장 실패: {err}")
                 names = [s["name"] for s in all_services if s.get("alive")]
                 # VUI 화면과 같은 커스텀 아트를 Nexus VUI에도 넣는다(최소화 시 동일 화면)
                 custom_art = load_screensaver_art(ss_img, target_width=max(24, min(sw - 6, 56))) if ss_img else None
@@ -2725,6 +2859,7 @@ def run_tui(config_path, screensaver_img=None):
                                                 show_orb=ss_show_orb, show_rain=ss_show_rain, fps=fps_value,
                                                 chat_log=chat_log, chat_input=chat_input,
                                                 minimized=nexus_minimized, focused=nexus_focused,
+                                                chat_height=chat_height,
                                                 sys_info=sys_info, sys_minimized=nexus_sys_minimized,
                                                 version=version_tag, art_lines=custom_art, theme=active_theme)
                 frame = _wrap_shell("nexus", nexus_body, sw, sh, VOICE_STATES[voice_state_idx])
@@ -2748,9 +2883,15 @@ def run_tui(config_path, screensaver_img=None):
                         if tab_view:
                             _switch_tab_view(tab_view)
                             continue
+                        # 채팅창 맨 윗줄 경계선 클릭 → 드래그 시작([_] 버튼·최소화 바는 제외)
+                        border_lay = nexus_chat_layout(sw, nexus_body_h, nexus_minimized,
+                                                       chat_height=chat_height)
+                        if nexus_chat_is_border_row(mx - 1, my - nexus_lay["content_top"] - 1, border_lay):
+                            chat_drag_active = True
+                            continue
                     r = nexus_handle_key(key, chat_input, nexus_minimized, nexus_focused,
                                          sw, nexus_body_h, mx, my - nexus_lay["content_top"],
-                                         nexus_sys_minimized)
+                                         nexus_sys_minimized, chat_height=chat_height)
                     chat_input = r["chat_input"]
                     nexus_minimized, nexus_focused = r["minimized"], r["focused"]
                     nexus_sys_minimized = r.get("sys_minimized", nexus_sys_minimized)
@@ -2785,6 +2926,24 @@ def run_tui(config_path, screensaver_img=None):
                             chat_log.append(f"[sys] 알 수 없는 테마: {arg} (사용 가능: {', '.join(core.THEME_NAMES)})")
                         else:
                             chat_log.append(f"[sys] 테마: {', '.join(core.THEME_NAMES)} (현재: {active_theme}) · /theme <이름>")
+                    elif r["command"] == "height":
+                        hv = r.get("height")
+                        if hv == "invalid":
+                            chat_log.append(f"[sys] 사용법: /height <{NEXUS_CHAT_MIN_HEIGHT} 이상 정수> · /height auto")
+                        elif hv is None:
+                            chat_height = None
+                            try:
+                                core.save_tui_chat_height(None, config_path=config_path)
+                                chat_log.append("[sys] 채팅창 높이: 자동")
+                            except (OSError, ValueError) as err:
+                                chat_log.append(f"[sys] 채팅창 높이 저장 실패: {err}")
+                        else:
+                            chat_height = clamp_nexus_chat_height(hv, nexus_body_h)
+                            try:
+                                core.save_tui_chat_height(chat_height, config_path=config_path)
+                                chat_log.append(f"[sys] 채팅창 높이: {chat_height}줄")
+                            except (OSError, ValueError) as err:
+                                chat_log.append(f"[sys] 채팅창 높이 저장 실패: {err}")
                 continue
 
             if screensaver:
@@ -3035,6 +3194,8 @@ def run_tui(config_path, screensaver_img=None):
                 continue
     finally:
         _restore_vt_on_windows()
+        if posix_mouse:
+            sys.stdout.write("\x1b[?1006l\x1b[?1002l")
         sys.stdout.write("\x1b[?25h")
         sys.stdout.flush()
         if old_attrs is not None:
