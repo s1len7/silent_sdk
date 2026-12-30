@@ -4,6 +4,8 @@
 - 프로세스 생존·명령줄·리스닝 포트 조회는 `psutil`이 있으면 우선 사용하고,
   없으면 OS 기본 명령으로 안전하게 폴백한다 (`iter_processes`, `find_listening_ports`,
   `has_psutil`).
+- 시스템 리소스(CPU·RAM·디스크·가동시간)는 `get_system_resources()` 한 곳에서 읽는다
+  (TUI·웹 Nexus SYS 패널, `/api/resources` 공용).
 - 예약 작업(서비스) 조회·시작·중지는 OS별 얇은 어댑터로 분리한다.
   `get_platform_adapter(os_name=None)`가 `os.name`(`nt`/`darwin`/`posix`)에 맞는
   어댑터를 고른다 (`name`, `list_scheduled_tasks()`, `start_task(name)`, `stop_task(name)`).
@@ -18,6 +20,7 @@ import re
 import shutil
 import subprocess
 import sys
+import time
 
 try:  # 선택 의존성: requirements-tray.txt (없어도 OS 명령 폴백으로 동작)
     import psutil  # type: ignore
@@ -600,3 +603,228 @@ def get_platform_adapter(os_name=None):
     if key in ("darwin", "macos", "mac"):
         return MacOSAdapter()
     return LinuxAdapter()
+
+
+# ---------------------------------------------------------------------------
+# 시스템 리소스(CPU·RAM·디스크·가동시간) 조회 단일 정본
+# TUI Nexus SYS 패널, 웹 Nexus(/api/frame), GET /api/resources가 모두 이 함수를 쓴다.
+# Windows·macOS·Linux 공통: psutil이 있으면 우선 사용, 없으면 OS 제공 정보로 폴백.
+# ---------------------------------------------------------------------------
+SYSTEM_RESOURCE_KEYS = ("cpu_pct", "ram_pct", "ram_used_gb", "ram_total_gb",
+                        "disk_pct", "disk_used_gb", "disk_total_gb", "uptime_s", "source")
+
+
+def _empty_system_resources(source="stdlib"):
+    return {"cpu_pct": None, "ram_pct": None, "ram_used_gb": None, "ram_total_gb": None,
+            "disk_pct": None, "disk_used_gb": None, "disk_total_gb": None,
+            "uptime_s": None, "source": source}
+
+
+def _sys_pct(value):
+    if value is None:
+        return None
+    try:
+        v = float(value)
+    except (TypeError, ValueError):
+        return None
+    if v != v:  # NaN
+        return None
+    return round(max(0.0, min(100.0, v)), 1)
+
+
+def _sys_gb(num_bytes):
+    if num_bytes is None:
+        return None
+    try:
+        return round(float(num_bytes) / (1024 ** 3), 1)
+    except (TypeError, ValueError):
+        return None
+
+
+def _sys_disk_target(base_dir=None):
+    """용량을 잴 경로: base_dir가 있는 폴더면 그곳, 아니면 루트(Windows는 현재 드라이브 루트)."""
+    if base_dir:
+        try:
+            path = os.path.abspath(str(base_dir))
+            if os.path.exists(path):
+                return path
+        except (OSError, ValueError):
+            pass
+    try:
+        return os.path.abspath(os.sep)
+    except (OSError, ValueError):
+        return os.sep
+
+
+def _read_proc_stat_cpu_pct(sample_gap=0.05):
+    """/proc/stat의 두 샘플 차이로 CPU 사용률(%)을 계산한다 (Linux 폴백)."""
+    def sample():
+        try:
+            with open("/proc/stat", "r", encoding="ascii", errors="replace") as fh:
+                line = ""
+                for row in fh:
+                    if row.startswith("cpu "):
+                        line = row
+                        break
+        except OSError:
+            return None
+        try:
+            nums = [int(x) for x in line.split()[1:]] if line else []
+        except ValueError:
+            return None
+        if len(nums) < 4:
+            return None
+        idle = nums[3] + (nums[4] if len(nums) > 4 else 0)  # idle + iowait
+        return sum(nums), idle
+
+    first = sample()
+    if not first:
+        return None
+    time.sleep(sample_gap)
+    second = sample()
+    if not second:
+        return None
+    total_d = second[0] - first[0]
+    idle_d = second[1] - first[1]
+    if total_d <= 0:
+        return None
+    return (1.0 - (idle_d / float(total_d))) * 100.0
+
+
+def _read_proc_meminfo():
+    """/proc/meminfo → (전체 바이트, 사용 바이트). 읽을 수 없으면 None (Linux 폴백)."""
+    info = {}
+    try:
+        with open("/proc/meminfo", "r", encoding="ascii", errors="replace") as fh:
+            for row in fh:
+                key, _, rest = row.partition(":")
+                parts = rest.split()
+                if not parts:
+                    continue
+                try:
+                    info[key.strip()] = int(parts[0])
+                except ValueError:
+                    continue
+    except OSError:
+        return None
+    total_kb = info.get("MemTotal")
+    if not total_kb:
+        return None
+    available_kb = info.get("MemAvailable")
+    if available_kb is None:
+        available_kb = (info.get("MemFree", 0) + info.get("Buffers", 0)
+                        + info.get("Cached", 0))
+    used_kb = max(0, total_kb - available_kb)
+    return total_kb * 1024, used_kb * 1024
+
+
+def _read_proc_uptime():
+    """/proc/uptime 첫 값(초) → int. 읽을 수 없으면 None (Linux 폴백)."""
+    try:
+        with open("/proc/uptime", "r", encoding="ascii", errors="replace") as fh:
+            first = fh.read().split()
+        return max(0, int(float(first[0])))
+    except (OSError, ValueError, IndexError):
+        return None
+
+
+def _shutil_disk_usage(path):
+    """shutil.disk_usage 공용 폴백 → (total, used, pct) 또는 (None, None, None)."""
+    try:
+        usage = shutil.disk_usage(path)
+        total = float(usage.total)
+        used = float(usage.used)
+        return total, used, ((used / total) * 100.0 if total else None)
+    except Exception:
+        return None, None, None
+
+
+def _system_resources_psutil(ps, disk_path):
+    data = _empty_system_resources("psutil")
+    try:
+        data["cpu_pct"] = _sys_pct(ps.cpu_percent(interval=0.1))
+    except Exception:
+        pass
+    try:
+        vm = ps.virtual_memory()
+        total = float(vm.total)
+        used = float(vm.total - vm.available)
+        data["ram_total_gb"] = _sys_gb(total)
+        data["ram_used_gb"] = _sys_gb(used)
+        data["ram_pct"] = _sys_pct((used / total) * 100.0 if total else None)
+    except Exception:
+        pass
+    try:
+        du = ps.disk_usage(disk_path)
+        total = float(du.total)
+        used = float(du.used)
+        data["disk_total_gb"] = _sys_gb(total)
+        data["disk_used_gb"] = _sys_gb(used)
+        data["disk_pct"] = _sys_pct(du.percent if du.percent is not None
+                                    else ((used / total) * 100.0 if total else None))
+    except Exception:
+        pass
+    try:
+        data["uptime_s"] = max(0, int(time.time() - ps.boot_time()))
+    except Exception:
+        pass
+    return data
+
+
+def get_system_resources(base_dir=None):
+    """CPU·RAM·디스크·가동시간 단일 정본 조회. 실패한 항목은 None, 예외를 내지 않는다.
+
+    반환 키: cpu_pct·ram_pct·ram_used_gb·ram_total_gb·disk_pct·disk_used_gb·
+    disk_total_gb·uptime_s·source("psutil"|"proc"|"stdlib").
+    """
+    disk_path = _sys_disk_target(base_dir)
+    try:
+        ps = _psutil_module()
+        if ps is not None:
+            return _system_resources_psutil(ps, disk_path)
+
+        data = _empty_system_resources("stdlib")
+        used_proc = False
+        try:
+            cpu = _read_proc_stat_cpu_pct()
+            if cpu is not None:
+                data["cpu_pct"] = _sys_pct(cpu)
+                used_proc = True
+        except Exception:
+            pass
+        try:
+            mem = _read_proc_meminfo()
+            if mem:
+                total_b, used_b = mem
+                data["ram_total_gb"] = _sys_gb(total_b)
+                data["ram_used_gb"] = _sys_gb(used_b)
+                data["ram_pct"] = _sys_pct((used_b / total_b) * 100.0 if total_b else None)
+                used_proc = True
+        except Exception:
+            pass
+        try:
+            uptime = _read_proc_uptime()
+            if uptime is not None:
+                data["uptime_s"] = uptime
+                used_proc = True
+        except Exception:
+            pass
+        total, used, pct = _shutil_disk_usage(disk_path)
+        if total is not None:
+            data["disk_total_gb"] = _sys_gb(total)
+            data["disk_used_gb"] = _sys_gb(used)
+            data["disk_pct"] = _sys_pct(pct)
+        if used_proc:
+            data["source"] = "proc"
+        else:
+            # macOS·기타: load average로 CPU를 근사한다 (가용할 때만)
+            try:
+                load1 = os.getloadavg()[0]
+                cpus = os.cpu_count() or 1
+                data["cpu_pct"] = _sys_pct((load1 / float(cpus)) * 100.0)
+            except Exception:
+                pass
+            data["source"] = "stdlib"
+        return data
+    except Exception:
+        return _empty_system_resources("stdlib")

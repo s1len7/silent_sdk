@@ -29,6 +29,7 @@ def start_snapshot_loop(config_path, base_dir):
     if _started:
         return
     _started = True
+    start_sys_loop(base_dir)
 
     def loop():
         global _status_snapshot
@@ -45,6 +46,65 @@ def start_snapshot_loop(config_path, base_dir):
 
 def alive_names():
     return [s["name"] for s in _status_snapshot.get("services") or [] if s.get("alive")]
+
+
+# 시스템 리소스(CPU·RAM·Disk·UP) 스냅샷: TUI Nexus와 웹 Nexus가 같은 값을 쓴다.
+# 2초(tui.NEXUS_SYS_POLL_SECONDS)마다 배경 스레드가 core.get_system_resources() 단일 정본을 읽는다.
+# 프레임·API 요청은 캐시만 읽는다(매 프레임 조회 금지).
+_sys_lock = threading.Lock()
+_sys_snapshot = {"info": None}
+_sys_started = False
+
+
+def start_sys_loop(base_dir=None):
+    """리소스 스냅샷 배경 갱신을 시작한다(한 번만)."""
+    global _sys_started
+    if _sys_started:
+        return
+    _sys_started = True
+    target = str(base_dir) if base_dir else str(TRAY)
+
+    def loop():
+        while True:
+            try:
+                info = core.get_system_resources(target)
+            except Exception as exc:  # 조회 실패 시 이전 값 유지, 로그만 남김
+                silent_log.log("error", "resources failed", error=str(exc))
+                info = None
+            if info is not None:
+                with _sys_lock:
+                    _sys_snapshot["info"] = info
+            time.sleep(tui.NEXUS_SYS_POLL_SECONDS)
+
+    threading.Thread(target=loop, daemon=True).start()
+
+
+def sys_snapshot():
+    """캐시된 리소스 스냅샷(dict 복사본) 또는 아직 없으면 None."""
+    with _sys_lock:
+        info = _sys_snapshot["info"]
+    return dict(info) if info else None
+
+
+def refresh_sys_snapshot(base_dir=None):
+    """지금 한 번 조회해 스냅샷을 갱신하고 값을 돌려준다."""
+    target = str(base_dir) if base_dir else str(TRAY)
+    try:
+        info = core.get_system_resources(target)
+    except Exception:
+        return sys_snapshot()
+    with _sys_lock:
+        _sys_snapshot["info"] = info
+    return dict(info)
+
+
+def sys_payload(base_dir=None):
+    """/api/resources 응답: 캐시된 스냅샷, 없으면 core.get_system_resources() 단일 정본을 직접 부른다."""
+    info = sys_snapshot()
+    if info is not None:
+        return info
+    return refresh_sys_snapshot(base_dir) or core.get_system_resources(
+        str(base_dir) if base_dir else str(TRAY))
 
 
 # 저장소 용량(repo-size) 스캔 상태: TUI와 같은 repo-size.py.scan() 결과를
@@ -183,7 +243,7 @@ def _collapse(frame):
     return "".join(out)
 
 def render(view, frame_no, width, height, state, show_orb, chat_input="", minimized=False,
-           focused=True, show_rain=True, theme=None):
+           focused=True, show_rain=True, theme=None, sys_minimized=False):
     if state not in tui.VOICE_STATES:
         state = "PROCESSING"
     if view == "main":
@@ -200,7 +260,9 @@ def render(view, frame_no, width, height, state, show_orb, chat_input="", minimi
                                        chat_input=chat_input, minimized=minimized,
                                        focused=focused,
                                        version=_status_snapshot.get("version"),
-                                       theme=theme)
+                                       theme=theme,
+                                       sys_info=sys_snapshot(),
+                                       sys_minimized=sys_minimized)
         return _collapse(frame)
     frame = tui.render_screensaver_frame(width=width, height=height,
                                         frame_no=frame_no, names=alive_names(),
@@ -219,6 +281,15 @@ def nexus_button(width, height, minimized=False):
             "w": lay["button_w"], "action": lay["action"],
             "chat_row": lay["vui_h"], "chat_h": lay["chat_h"],
             "height": lay["height"]}
+
+
+def nexus_sys_button(width, height, minimized=False, sys_minimized=False):
+    """Nexus SYS 리소스 패널의 버튼 자리와 박스 영역(0-based). 레이아웃은 tui.nexus_sys_layout 정본."""
+    lay = tui.nexus_sys_layout(width, height, minimized, sys_minimized)
+    return {"row": lay["button_row"], "col": lay["button_col"],
+            "w": lay["button_w"], "action": lay["action"],
+            "mode": lay["mode"], "top": lay["row"], "left": lay["col"],
+            "box_w": lay["w"], "box_h": lay["h"]}
 
 
 def nexus_chat_command(text):

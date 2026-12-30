@@ -1236,3 +1236,5 @@ get_platform_adapter = platform_ops.get_platform_adapter
 find_listening_ports = platform_ops.find_listening_ports
 iter_processes = platform_ops.iter_processes
 has_psutil = platform_ops.has_psutil
+get_system_resources = platform_ops.get_system_resources
+SYSTEM_RESOURCE_KEYS = platform_ops.SYSTEM_RESOURCE_KEYS

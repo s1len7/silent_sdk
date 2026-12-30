@@ -1,3 +1,3 @@
 # silent-tray tests
 
-Monitor page and SSH status tests.
+Monitor page, SSH status, and Nexus SYS resource panel tests.

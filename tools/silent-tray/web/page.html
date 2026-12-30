@@ -258,7 +258,7 @@ async function fetcher(gen) {
     try {
       const [w, h] = size();
       const q = new URLSearchParams({view, frame: fetchFrame, w, h, state, orb: orb ? '1' : '0', rain: rain ? '1' : '0', input: chatInput.value});
-      if (view === 'nexus') { if (nexusMin) q.set('min', '1'); if (!nexusFocus) q.set('focus', '0'); }
+      if (view === 'nexus') { if (nexusMin) q.set('min', '1'); if (!nexusFocus) q.set('focus', '0'); if (nexusSysMin) q.set('sysmin', '1'); }
       if (token) q.set('t', token);
       const r = await fetch('/api/frame?' + q);
       if (r.status === 401) {
@@ -268,6 +268,7 @@ async function fetcher(gen) {
       const data = await r.json();
       if (gen !== generation) break;
       if (data.btn) nexusBtn = data.btn;
+      if (data.sys_btn) nexusSysBtn = data.sys_btn;
       if (data.voice_state) applyServerVoiceState(data.voice_state);
       queue.push(data.ansi);
       fetchFrame += 1;  // 콘솔과 같은 프레임당 1
@@ -302,6 +303,18 @@ let nextShow = 0;
 // Nexus 채팅창 최소화/복원([_] ↔ [□]·Tab)과 포커스(채팅 입력란) 상태.
 // 버튼·채팅 영역 위치는 서버가 tui.py 레이아웃으로 알려준다(nexusBtn)
 let nexusMin = false, nexusBtn = null, nexusFocus = true;
+// SYS 리소스 패널 최소화/복원([_] ↔ [□], /sys·/리소스) 상태. 위치도 서버(tui.nexus_sys_layout)가 알려준다
+let nexusSysMin = false, nexusSysBtn = null;
+function toggleNexusSys() {
+  if (view !== 'nexus') return;
+  nexusSysMin = !nexusSysMin;
+  reset();
+}
+function nexusSysHit(e) {
+  const c = nexusCell(e);
+  if (!c || !nexusSysBtn) return false;
+  return c.row === nexusSysBtn.row && c.col >= nexusSysBtn.col && c.col < nexusSysBtn.col + nexusSysBtn.w;
+}
 function setNexusFocus(on) {
   if (nexusFocus === on) return;
   nexusFocus = on;
@@ -488,6 +501,9 @@ chatInput.addEventListener('keydown', e => {
     if (view === 'nexus' && (cmd === '/repo' || cmd === '/disk' || cmd === '/디스크')) {
       chatInput.value = ''; setView('repo'); return;
     }
+    if (view === 'nexus' && (cmd === '/sys' || cmd === '/리소스')) {
+      chatInput.value = ''; toggleNexusSys(); return;
+    }
     const parts = cmd.split(/\s+/);
     if (view === 'nexus' && (parts[0] === '/theme' || parts[0] === '/테마')) {
       chatInput.value = '';
@@ -614,6 +630,7 @@ addEventListener('keydown', e => {
 for (const el of [scr]) {
   el.addEventListener('click', e => {
     if (el === scr && view === 'nexus') {
+      if (nexusSysHit(e)) { toggleNexusSys(); return; }
       if (nexusHit(e)) { toggleNexusMin(); return; }
       if (nexusInChat(e)) {
         if (nexusMin) toggleNexusMin();  // 최소화된 바를 누르면 복원+포커스

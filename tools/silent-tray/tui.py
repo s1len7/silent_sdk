@@ -732,7 +732,17 @@ NEXUS_MONITOR_COMMANDS = ("/monitor", "/mon", "/모니터")
 NEXUS_RAIN_COMMANDS = ("/rain", "/레인")
 NEXUS_REPO_COMMANDS = ("/repo", "/disk", "/디스크")
 NEXUS_THEME_COMMANDS = ("/theme", "/테마")
+NEXUS_SYS_COMMANDS = ("/sys", "/리소스")
 NEXUS_BLUR_HINT = " [클릭] 채팅 포커스 · [m] 모니터 · [r] 레인 "
+
+# Nexus SYS 리소스 패널 단일 정본 상수 (TUI·웹이 같은 레이아웃 계산을 쓴다)
+NEXUS_SYS_TITLE = " SYS "
+NEXUS_SYS_WIDE_MIN_WIDTH = 72  # 이 폭 이상이면 상단 우측 박스 배치를 시도한다
+NEXUS_SYS_MIN_BOX_W = 13       # 제목줄(`┌─ SYS ─[_]─┐`)과 값 한 칸이 들어가는 최소 폭
+NEXUS_SYS_WIDE_BOX_W = 38      # 게이지 10칸 + 상세(11.4/16.0G)까지 들어가는 선호 폭
+NEXUS_SYS_WARN_PCT = 75.0
+NEXUS_SYS_CRIT_PCT = 90.0
+NEXUS_SYS_POLL_SECONDS = 2.0   # 리소스 조회 주기(매 프레임 조회 금지)
 
 
 def nexus_chat_layout(width, height, minimized=False):
@@ -779,6 +789,324 @@ def nexus_click_target(x, y, width, height, minimized=False):
     return "outside"
 
 
+def _orb_free_right_col(width, height):
+    """VUI 오브가 칠 수 있는 가로 범위의 오른쪽 끝 다음 칸(0-based).
+
+    render_screensaver_frame의 max_r·orb_r·유영 진폭 공식을 그대로 써서
+    SYS 패널이 오브와 겹치지 않는 자리를 계산한다.
+    """
+    width, height = _clamp_size(width, height)
+    max_r = min((width / SS_ASPECT) * SS_ORB["max_r_w"], height * SS_ORB["max_r_h"])
+    orb_r = (max_r * SS_ORB["ring_r"] + SS_ORB["ring_width"]
+             + max_r * SS_ORB["wobble_scale"] * (SS_ORB["wobble1"] + SS_ORB["wobble2"]))
+    center_x, center_y = (width - 1) / 2.0, (height - 1) / 2.0
+    room_y = center_y - orb_r
+    room_x = center_x / SS_ASPECT - orb_r
+    amp = 0.0
+    if room_y > 0 and room_x > 0:
+        amp = min((width * SS_DRIFT["x_amp"]) / SS_ASPECT,
+                  height * SS_DRIFT["y_amp"], room_x, room_y)
+    right = center_x + amp * SS_ASPECT + orb_r * SS_ASPECT
+    return int(math.ceil(right))
+
+
+def nexus_sys_layout(width, height, minimized=False, sys_minimized=False):
+    """Nexus SYS 리소스 패널의 자리·크기·버튼 히트박스(0-based, 프레임 기준).
+
+    render_nexus_frame과 마우스 히트박스가 이 함수 하나만 본다.
+    - 넓은 화면(width >= 72)에서 VUI 오브 오른쪽에 자리가 있으면 상단 우측 박스(mode="wide").
+    - 그 밖에는 채팅 패널 바로 위 1줄 컴팩트 바(mode="narrow").
+    게이지·상세 정보는 박스 안쪽 폭에 맞춰 단계적으로 줄인다.
+    """
+    chat_lay = nexus_chat_layout(width, height, minimized)
+    width, height = chat_lay["width"], chat_lay["height"]
+    vui_h = chat_lay["vui_h"]
+    sys_minimized = bool(sys_minimized)
+    button_w = 3
+    mode = "narrow"
+    row, col, box_w, box_h = max(0, vui_h - 1), 0, width, 1
+    bar_w, detail, show_uptime = 0, "none", False
+    if width >= NEXUS_SYS_WIDE_MIN_WIDTH and vui_h >= 5:
+        # VUI는 최소 높이(MIN_TERM_H)로 클램프돼 그려지므로 실제 그려지는 높이로 오브를 잰다
+        orb_right = _orb_free_right_col(width, max(MIN_TERM_H, vui_h))
+        free = width - orb_right
+        if free >= NEXUS_SYS_MIN_BOX_W:
+            mode = "wide"
+            box_w = min(NEXUS_SYS_WIDE_BOX_W, free)
+            col = width - box_w
+            inner_w = box_w - 4
+            if inner_w >= 34:
+                bar_w, detail = 10, "full"
+            elif inner_w >= 29:
+                bar_w, detail = 10, "short"
+            elif inner_w >= 20:
+                bar_w, detail = 10, "none"
+            elif inner_w >= 17:
+                bar_w, detail = 6, "none"
+            else:
+                bar_w, detail = 0, "none"
+            show_uptime = inner_w >= 11
+            full_h = 2 + 3 + (1 if show_uptime else 0)
+            top = 1 if vui_h >= 1 + full_h else 0
+            if vui_h < top + full_h and show_uptime:
+                show_uptime = False
+                full_h = 5
+                top = 1 if vui_h >= 1 + full_h else 0
+            box_h = 1 if sys_minimized else full_h
+            row = top
+    inner_w = max(0, box_w - 4)
+    button_col = col + box_w - button_w - 2  # 박스 오른쪽 `─┐` 두 칸을 남긴다
+    return {
+        "width": width,
+        "height": height,
+        "minimized": bool(minimized),
+        "mode": mode,
+        "row": row,
+        "col": col,
+        "w": box_w,
+        "h": box_h,
+        "inner_w": inner_w,
+        "vui_h": vui_h,
+        "bar_w": bar_w,
+        "detail": detail,
+        "show_uptime": bool(show_uptime),
+        "button_row": row,
+        "button_col": button_col,
+        "button_w": button_w,
+        "button_label": NEXUS_RESTORE_BUTTON if sys_minimized else NEXUS_MIN_BUTTON,
+        "action": "restore" if sys_minimized else "minimize",
+    }
+
+
+def nexus_sys_click_action(x, y, width, height, minimized=False, sys_minimized=False):
+    """터미널 마우스 좌표(1-based)가 SYS 버튼 위면 'minimize' 또는 'restore', 아니면 None."""
+    lay = nexus_sys_layout(width, height, minimized, sys_minimized)
+    col, row = int(x) - 1, int(y) - 1
+    if row == lay["button_row"] and lay["button_col"] <= col < lay["button_col"] + lay["button_w"]:
+        return lay["action"]
+    return None
+
+
+def _nexus_sys_title_parts(w, label):
+    """SYS 제목줄을 (앞부분+채움, 버튼 라벨, 끝 `─┐`)로 나눈다. 각각 폭을 맞춘다."""
+    prefix = "┌─" + NEXUS_SYS_TITLE
+    button_col = w - 5  # 버튼 3칸 + `─┐` 2칸
+    fill = max(0, button_col - _disp_width(prefix))
+    return prefix + "─" * fill, label, "─┐"
+
+
+def _nexus_fmt_pct(pct):
+    if pct is None:
+        return "--%"
+    try:
+        return f"{int(round(float(pct)))}%"
+    except (TypeError, ValueError):
+        return "--%"
+
+
+def _nexus_fmt_gb_pair(used, total):
+    """RAM 용량 → '11.4/16.0G' (값이 없으면 None)."""
+    if used is None or total is None:
+        return None
+    try:
+        u, t = float(used), float(total)
+    except (TypeError, ValueError):
+        return None
+    return f"{u:.1f}/{t:.1f}G"
+
+
+def _nexus_fmt_disk_pair(used, total):
+    """디스크 용량 → '190/500G' (작은 값은 소수 첫째 자리까지)."""
+    if used is None or total is None:
+        return None
+    try:
+        u, t = float(used), float(total)
+    except (TypeError, ValueError):
+        return None
+    if u >= 100 and t >= 100:
+        return f"{u:.0f}/{t:.0f}G"
+    return f"{u:.1f}/{t:.1f}G"
+
+
+def _nexus_fmt_uptime(seconds):
+    if seconds is None:
+        return "--"
+    try:
+        s = max(0, int(seconds))
+    except (TypeError, ValueError):
+        return "--"
+    days, rem = divmod(s, 86400)
+    hours, rem = divmod(rem, 3600)
+    minutes, secs = divmod(rem, 60)
+    if days > 0:
+        return f"{days}d {hours:02d}h"
+    if hours > 0:
+        return f"{hours}h {minutes:02d}m"
+    return f"{minutes}m {secs:02d}s"
+
+
+def _nexus_sys_rgb(pct, pal):
+    try:
+        v = float(pct)
+    except (TypeError, ValueError):
+        return pal["off"]
+    if v >= NEXUS_SYS_CRIT_PCT:
+        return pal["down"]
+    if v >= NEXUS_SYS_WARN_PCT:
+        return pal["warn"]
+    return pal["ok"]
+
+
+def _nexus_sys_gauge(pct, width, color_on, rgb, empty_rgb):
+    width = max(0, int(width))
+    try:
+        ratio = max(0.0, min(1.0, float(pct) / 100.0)) if pct is not None else 0.0
+    except (TypeError, ValueError):
+        ratio = 0.0
+    filled = max(0, min(width, int(round(ratio * width))))
+    on = _c("█" * filled, _fg_code(rgb), color_on) if filled else ""
+    off = _c("░" * (width - filled), _fg_code(empty_rgb), color_on) if width - filled else ""
+    return on + off
+
+
+def _nexus_sys_metric(label, pct, detail, bar_w, color_on, pal):
+    """한 줄 내용: 게이지가 있으면 `CPU  [████░░░░] 42% (11.4/16.0G)`, 없으면 `CPU 42%`."""
+    rgb = _nexus_sys_rgb(pct, pal)
+    dim = _fg_code(pal["text_dim"])
+    pct_txt = _c(_nexus_fmt_pct(pct), _fg_code(rgb, True), color_on)
+    if bar_w:
+        bar = _nexus_sys_gauge(pct, bar_w, color_on, rgb, pal["off"])
+        label_txt = f"{label:<4}"
+        text = _c(label_txt, dim, color_on) + " " + bar + " " + pct_txt
+    else:
+        text = _c(label, dim, color_on) + " " + pct_txt
+    if detail:
+        text += " " + _c(detail, dim, color_on)
+    return text
+
+
+def _nexus_sys_content_lines(sys_info, lay, pal, color_on):
+    info = sys_info or {}
+    inner_w = lay["inner_w"]
+    bar_w = lay["bar_w"]
+    detail_mode = lay["detail"]
+
+    def detail_text(used_key, total_key, disk=False):
+        if detail_mode == "none":
+            return ""
+        used, total = info.get(used_key), info.get(total_key)
+        pair = (_nexus_fmt_disk_pair(used, total) if disk
+                else _nexus_fmt_gb_pair(used, total))
+        if pair is None:
+            return ""
+        return f"({pair})" if detail_mode == "full" else pair
+
+    rows = [
+        _nexus_sys_metric("CPU", info.get("cpu_pct"), "", bar_w, color_on, pal),
+        _nexus_sys_metric("RAM", info.get("ram_pct"),
+                          detail_text("ram_used_gb", "ram_total_gb"), bar_w, color_on, pal),
+        _nexus_sys_metric("DISK", info.get("disk_pct"),
+                          detail_text("disk_used_gb", "disk_total_gb", disk=True),
+                          bar_w, color_on, pal),
+    ]
+    if lay["show_uptime"]:
+        dim = _fg_code(pal["text_dim"])
+        up_label = f"{'UP':<4}"
+        up_txt = _c(_nexus_fmt_uptime(info.get("uptime_s")), _fg_code(pal["text"], True), color_on)
+        rows.append(_c(up_label, dim, color_on) + " " + up_txt)
+    return [_clip(row, inner_w) for row in rows]
+
+
+def _nexus_sys_compact_parts(sys_info, color_on, pal):
+    info = sys_info or {}
+    dim = _fg_code(pal["text_dim"])
+    parts = []
+    for label, key in (("CPU", "cpu_pct"), ("RAM", "ram_pct"), ("DISK", "disk_pct")):
+        pct = info.get(key)
+        parts.append(f"{_c(label, dim, color_on)} "
+                     f"{_c(_nexus_fmt_pct(pct), _fg_code(_nexus_sys_rgb(pct, pal), True), color_on)}")
+    return parts
+
+
+def _nexus_sys_narrow_line(sys_info, w, label, color_on, pal):
+    """좁은 화면용 1줄 컴팩트 바: `┌─ SYS ─ CPU 42% RAM 71% DISK 38% ──[_]─┐`."""
+    border = _fg_code(pal["border_bright"])
+    prefix_plain = "┌─" + NEXUS_SYS_TITLE + "─ "
+    # 값 뒤 공백 1칸 + 채움 `─` 최소 1칸 + 버튼 3칸 + `─┐` 2칸을 남긴다
+    max_content = max(0, w - _disp_width(prefix_plain) - 1 - 3 - 2 - 1)
+    parts = _nexus_sys_compact_parts(sys_info, color_on, pal)
+    chosen = ""
+    for sep in (" · ", " "):
+        for keep in (3, 2, 1):
+            cand = sep.join(parts[:keep])
+            if _disp_width(cand) <= max_content:
+                chosen = cand
+                break
+        if chosen:
+            break
+    if not chosen:
+        chosen = _clip(parts[0], max_content)
+    fill = max(0, w - _disp_width(prefix_plain) - _disp_width(chosen) - 1 - 3 - 2)
+    return (_c(prefix_plain, border, color_on) + chosen + " "
+            + _c("─" * fill, border, color_on)
+            + _c(label, "1;" + border, color_on) + _c("─┐", border, color_on))
+
+
+def _nexus_sys_box_lines(sys_info, lay, pal, color_on, sys_minimized):
+    """SYS 패널을 그린 각 줄(ANSI 포함 가능). 모든 줄의 표시 폭은 lay['w']와 같다."""
+    w = lay["w"]
+    border = _fg_code(pal["border_bright"])
+    head_l, label, head_r = _nexus_sys_title_parts(w, lay["button_label"])
+    title = (_c(head_l, border, color_on) + _c(label, "1;" + border, color_on)
+             + _c(head_r, border, color_on))
+    if lay["mode"] == "narrow":
+        if sys_minimized:
+            return [title]
+        return [_nexus_sys_narrow_line(sys_info, w, lay["button_label"], color_on, pal)]
+    if sys_minimized:
+        return [title]
+    inner_w = lay["inner_w"]
+    lines = [title]
+    for content in _nexus_sys_content_lines(sys_info, lay, pal, color_on):
+        lines.append(_c("│", border, color_on) + " "
+                     + _pad(_clip(content, inner_w), inner_w) + " "
+                     + _c("│", border, color_on))
+    lines.append(_c("└" + "─" * max(0, w - 2) + "┘", border, color_on))
+    return lines
+
+
+def _overlay_ansi(line, start_col, width, insert):
+    """ANSI 한 줄의 [start_col, start_col+width) 칸을 insert 문자열로 교체한다."""
+    out = []
+    cur = 0
+    i = 0
+    done = False
+    end_col = start_col + width
+    n = len(line)
+    while i < n:
+        m = ANSI_RE.match(line, i)
+        if m:
+            if cur >= end_col and not done:
+                out.append(insert)
+                done = True
+            if not (start_col <= cur < end_col):
+                out.append(m.group(0))
+            i = m.end()
+            continue
+        ch = line[i]
+        cw = 2 if unicodedata.east_asian_width(ch) in ("W", "F") else 1
+        if cur >= end_col and not done:
+            out.append(insert)
+            done = True
+        if cur < start_col or cur >= end_col:
+            out.append(ch)
+        cur += cw
+        i += 1
+    if not done:
+        out.append(insert)
+    return "".join(out)
+
+
 def nexus_apply_input(key, minimized, focused, width, height, mx=0, my=0):
     """Nexus 입력 하나에 대한 (minimized, focused) 전이.
 
@@ -813,7 +1141,7 @@ def nexus_theme_command(text):
 
 
 def nexus_chat_command(text):
-    """채팅 입력이 슬래시 명령이면 'monitor'|'rain'|'repo_size'|'theme', 아니면 None."""
+    """채팅 입력이 슬래시 명령이면 'monitor'|'rain'|'repo_size'|'theme'|'sys', 아니면 None."""
     cmd = (text or "").strip().lower()
     if cmd in NEXUS_MONITOR_COMMANDS:
         return "monitor"
@@ -821,23 +1149,35 @@ def nexus_chat_command(text):
         return "rain"
     if cmd in NEXUS_REPO_COMMANDS:
         return "repo_size"
+    if cmd in NEXUS_SYS_COMMANDS:
+        return "sys"
     if nexus_theme_command(text) is not None:
         return "theme"
     return None
 
 
-def nexus_handle_key(key, chat_input, minimized, focused, width, height, mx=0, my=0):
+def nexus_handle_key(key, chat_input, minimized, focused, width, height, mx=0, my=0,
+                     sys_minimized=False):
     """Nexus 키 입력 하나를 처리한 결과(상태 전이·명령·추가할 로그)를 돌려준다.
 
     포커스가 있으면 타이핑·백스페이스·Enter(채팅/슬래시 명령)를,
     포커스가 없으면(최소화 포함) 단축키 m(모니터 화면)·r(코드레인 토글)만 받는다.
-    슬래시 명령 /repo·/disk·/디스크는 command="repo_size"(저장소 용량 화면)를 돌려준다.
+    슬래시 명령 /repo·/disk·/디스크는 command="repo_size"(저장소 용량 화면)를,
+    /sys·/리소스는 command="sys"(SYS 리소스 패널 접기/펼치기)를 돌려준다.
+    SYS 패널 [_]/[□] 클릭은 sys_minimized를 뒤집는다.
     """
     res = {"chat_input": chat_input, "append": [], "minimized": minimized,
-           "focused": focused, "command": None}
+           "focused": focused, "sys_minimized": sys_minimized, "command": None}
     if key == "esc":
         res["command"] = "exit"
-    elif key in ("click", "tab"):
+    elif key == "click":
+        sys_action = nexus_sys_click_action(mx, my, width, height, minimized, sys_minimized)
+        if sys_action:
+            res["sys_minimized"] = sys_action == "minimize"
+        else:
+            res["minimized"], res["focused"] = nexus_apply_input(
+                key, minimized, focused, width, height, mx, my)
+    elif key == "tab":
         res["minimized"], res["focused"] = nexus_apply_input(
             key, minimized, focused, width, height, mx, my)
     elif not focused:
@@ -886,12 +1226,15 @@ def _nexus_title_parts(lay, minimized, tag=""):
 def render_nexus_frame(width=78, height=24, frame_no=0, names=None, color=None,
                        voice_state="PROCESSING", show_orb=True, show_rain=True, fps=None,
                        chat_log=None, chat_input="", minimized=False, focused=True,
-                       version=None, art_lines=None, theme=None):
+                       version=None, art_lines=None, theme=None,
+                       sys_info=None, sys_minimized=False):
     """Nexus: 위쪽 VUI(오브+코드레인), 아래쪽 채팅 패널(완전한 박스 프레임).
 
     minimized=True면 채팅 패널이 복원 버튼([□])이 있는 제목줄 한 줄로 접히고
     VUI가 그만큼 화면을 채운다. focused=False면 입력 커서를 숨기고
     포커스·모니터 단축키 힌트를 입력줄 오른쪽에 보여 준다.
+    sys_info(dict)가 있으면 SYS 리소스 패널을 겹쳐 그린다. 넓은 화면은 VUI 오른쪽 위,
+    좁은 화면은 채팅 패널 바로 위 1줄 컴팩트 바다. sys_minimized=True면 제목줄만 남긴다.
     """
     pal = _theme_palette(theme)
     color_on = _use_color(color)
@@ -903,7 +1246,18 @@ def render_nexus_frame(width=78, height=24, frame_no=0, names=None, color=None,
                                    show_orb=show_orb, show_rain=show_rain, fps=fps, version=version,
                                    art_lines=art_lines, theme=pal)
     # VUI 최소 높이(12)보다 낮은 터미널에서도 채팅 바가 잘리지 않게 줄 수를 맞춘다
-    top = "\n".join(top.split("\n")[:vui_h])
+    top_lines = top.split("\n")[:vui_h]
+    if sys_info is not None or sys_minimized:
+        slay = nexus_sys_layout(width, height, minimized=minimized, sys_minimized=sys_minimized)
+        box_lines = _nexus_sys_box_lines(sys_info, slay, pal, color_on, bool(sys_minimized))
+        for idx, box_line in enumerate(box_lines):
+            r = slay["row"] + idx
+            if 0 <= r < len(top_lines):
+                base = top_lines[r]
+                if _disp_width(base) < slay["col"] + slay["w"]:
+                    base += " " * (slay["col"] + slay["w"] - _disp_width(base))
+                top_lines[r] = _overlay_ansi(base, slay["col"], slay["w"], box_line)
+    top = "\n".join(top_lines)
     inner = width - 2
     border = _fg_code(pal["border_bright"])  # 테마 경계색 (crt-green: 오브 몸통과 동일)
     head_l, label, head_r = _nexus_title_parts(lay, minimized, pal.get("headerTag") or "")
@@ -1921,7 +2275,26 @@ def run_tui(config_path, screensaver_img=None):
     chat_results = []  # background agent-bridge replies waiting to append
     chat_input = ""
     nexus_minimized = False  # Nexus 채팅 패널 최소화 상태([_] ↔ [□])
+    nexus_sys_minimized = False  # Nexus SYS 리소스 패널 최소화 상태([_] ↔ [□], 초기 펼침)
     nexus_focused = True  # Nexus 진입 기본값: 채팅 입력란에 키보드 포커스
+    # SYS 리소스는 매 프레임 조회하지 않고 배경 스레드가 2초마다 캐시한다
+    sys_lock = threading.Lock()
+    sys_cache = {"info": None}
+
+    def _start_sys_poller():
+        def work():
+            while True:
+                try:
+                    info = core.get_system_resources(base_dir)
+                except Exception:
+                    info = None
+                if info is not None:
+                    with sys_lock:
+                        sys_cache["info"] = info
+                time.sleep(NEXUS_SYS_POLL_SECONDS)
+        threading.Thread(target=work, daemon=True).start()
+
+    _start_sys_poller()
     ss_show_orb = True
     ss_show_rain = True  # 코드레인 ON/OFF 저사양 토글(r 키·/rain)
     voice_state_idx = 0  # start in IDLE
@@ -2128,11 +2501,14 @@ def run_tui(config_path, screensaver_img=None):
                 names = [s["name"] for s in all_services if s.get("alive")]
                 # VUI 화면과 같은 커스텀 아트를 Nexus VUI에도 넣는다(최소화 시 동일 화면)
                 custom_art = load_screensaver_art(ss_img, target_width=max(24, min(sw - 6, 56))) if ss_img else None
+                with sys_lock:
+                    sys_info = dict(sys_cache["info"]) if sys_cache["info"] else None
                 frame = render_nexus_frame(width=sw, height=sh, frame_no=ss_frame,
                                            names=names, voice_state=VOICE_STATES[voice_state_idx],
                                            show_orb=ss_show_orb, show_rain=ss_show_rain, fps=fps_value,
                                            chat_log=chat_log, chat_input=chat_input,
                                            minimized=nexus_minimized, focused=nexus_focused,
+                                           sys_info=sys_info, sys_minimized=nexus_sys_minimized,
                                            version=version_tag, art_lines=custom_art, theme=active_theme)
                 ss_frame += 1
                 _write_frame(frame, "nexus", (sw, sh))
@@ -2150,9 +2526,10 @@ def run_tui(config_path, screensaver_img=None):
                         continue
                     mx, my = last_mouse_position()
                     r = nexus_handle_key(key, chat_input, nexus_minimized, nexus_focused,
-                                         sw, sh, mx, my)
+                                         sw, sh, mx, my, nexus_sys_minimized)
                     chat_input = r["chat_input"]
                     nexus_minimized, nexus_focused = r["minimized"], r["focused"]
+                    nexus_sys_minimized = r.get("sys_minimized", nexus_sys_minimized)
                     if r["append"]:
                         chat_log.extend(r["append"])
                     if r.get("send"):
@@ -2164,6 +2541,9 @@ def run_tui(config_path, screensaver_img=None):
                     elif r["command"] == "rain":
                         ss_show_rain = not ss_show_rain
                         chat_log.append(f"[sys] 코드레인 {'ON' if ss_show_rain else 'OFF'}")
+                    elif r["command"] == "sys":
+                        nexus_sys_minimized = not nexus_sys_minimized
+                        chat_log.append(f"[sys] SYS 패널 {'접힘' if nexus_sys_minimized else '펼침'}")
                     elif r["command"] == "repo_size":
                         nexus = False
                         repo_size_view = True
