@@ -230,5 +230,16 @@
       "process": "monitor-server.py",
       "reason": "트레이 자신이 띄우는 모니터 서버라 감시 대상이 아님"
     }
-  ]
+  ],
+  "voice": {
+    "backend": "builtin",
+    "backends": {
+      "builtin": {
+        "service": "wakeword@control-chat-ui"
+      },
+      "glassist": {
+        "service": "glassist"
+      }
+    }
+  }
 }

@@ -689,3 +689,76 @@ def stop_service(config_path, svc):
     if parts:
         run_ps(";".join(parts))
     return pids
+
+
+VOICE_BACKENDS = ("builtin", "glassist")
+
+
+def _load_raw_config(config_path):
+    with open(config_path, encoding="utf-8-sig") as fh:
+        return json.load(fh) or {}
+
+
+def _save_raw_config(config_path, data):
+    target = Path(config_path)
+    tmp = target.with_suffix(target.suffix + ".tmp")
+    tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    os.replace(tmp, target)
+
+
+def get_voice_backend(config_path):
+    """Return active voice backend ('builtin' or 'glassist') from tray-config.json."""
+    cfg = _load_raw_config(config_path)
+    voice = cfg.get("voice") if isinstance(cfg.get("voice"), dict) else {}
+    backend = str(voice.get("backend") or "builtin").strip().lower()
+    if backend not in VOICE_BACKENDS:
+        raise ValueError(f"unsupported voice.backend: {backend!r} (expected one of {VOICE_BACKENDS})")
+    return backend
+
+
+def switch_voice_backend(config_path, backend, *, stop_fn=None, start_fn=None):
+    """Exclusively switch voice backend (stop other backend services first, then start target)."""
+    target = str(backend or "").strip().lower()
+    if target not in VOICE_BACKENDS:
+        raise ValueError(f"unsupported voice.backend: {target!r} (expected one of {VOICE_BACKENDS})")
+
+    cfg = _load_raw_config(config_path)
+    voice = cfg.get("voice")
+    if not isinstance(voice, dict):
+        voice = {}
+    backends_cfg = voice.get("backends")
+    if not isinstance(backends_cfg, dict):
+        backends_cfg = {
+            "builtin": {"service": "wakeword@control-chat-ui"},
+            "glassist": {"service": "glassist"},
+        }
+
+    services = {s["name"]: s for s in load_config(config_path)}
+    stopper = stop_fn if stop_fn is not None else stop_service
+    starter = start_fn if start_fn is not None else start_service
+
+    stopped = []
+    for name in VOICE_BACKENDS:
+        if name == target:
+            continue
+        svc_name = str((backends_cfg.get(name) or {}).get("service") or "").strip()
+        if svc_name and svc_name in services:
+            stopper(config_path, services[svc_name])
+            stopped.append(svc_name)
+
+    started = None
+    target_svc_name = str((backends_cfg.get(target) or {}).get("service") or "").strip()
+    if target_svc_name and target_svc_name in services:
+        starter(services[target_svc_name])
+        started = target_svc_name
+
+    voice["backend"] = target
+    voice["backends"] = backends_cfg
+    cfg["voice"] = voice
+    _save_raw_config(config_path, cfg)
+    return {
+        "backend": target,
+        "stopped": stopped,
+        "started": started,
+        "target_service_configured": bool(target_svc_name and target_svc_name in services),
+    }
