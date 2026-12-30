@@ -341,26 +341,96 @@ def _norm_ws(text: str) -> str:
     return " ".join((text or "").split())
 
 
-def ask_and_wait(profile: str, text: str, timeout: float = 120) -> dict:
-    """Send text, then wait for a reply. Uses the profile reply signal file when present, polling as fallback."""
-    baseline = run_worker("read", profile, count=50)
+TRANSIENT_ERROR_HINTS = (
+    "timeout",
+    "timed out",
+    "busy",
+    "temporarily unavailable",
+    "ui automation",
+    "uia",
+    "connection reset",
+)
+RETRY_SAFE_ACTIONS = frozenset({"status", "read", "list_rooms", "inspect", "voice"})
+
+
+def classify_error_code(error_msg: str) -> str:
+    """Map free-form worker/server errors to stable machine-readable error codes."""
+    msg = str(error_msg or "").strip().lower()
+    if not msg:
+        return "ok"
+    if "not found" in msg and ("window" in msg or "app" in msg):
+        return "window_missing"
+    if "send button" in msg:
+        return "send_button_missing"
+    if "input value mismatch" in msg:
+        return "input_mismatch"
+    if "reply timeout" in msg:
+        return "reply_timeout"
+    if "reply not stable" in msg:
+        return "reply_unstable"
+    if "read-only" in msg or "sending is disabled" in msg:
+        return "read_only"
+    if "profile is required" in msg:
+        return "profile_missing"
+    if "text is empty" in msg:
+        return "empty_text"
+    if "room is empty" in msg:
+        return "empty_room"
+    if "unknown tool" in msg:
+        return "unknown_tool"
+    if any(hint in msg for hint in TRANSIENT_ERROR_HINTS):
+        return "transient_timeout"
+    return "send_failed"
+
+
+def _attach_error_code(result: dict) -> dict:
+    """Attach error_code when result reports ok=False and lacks one."""
+    if isinstance(result, dict) and result.get("ok") is False and "error_code" not in result:
+        result = dict(result)
+        result["error_code"] = classify_error_code(result.get("error", ""))
+    return result
+
+
+def run_worker_with_retry(action: str, profile: str, *, retries: int = 1, retry_delay: float = 0.25, **kwargs) -> dict:
+    """Run worker with bounded retry for read-safe transient failures and attach error_code."""
+    attempts = 1 + (max(0, retries) if action in RETRY_SAFE_ACTIONS else 0)
+    last: dict = {}
+    for attempt in range(attempts):
+        last = _attach_error_code(run_worker(action, profile, **kwargs))
+        if last.get("ok") is not False:
+            return last
+        if last.get("error_code") != "transient_timeout" or attempt + 1 >= attempts:
+            return last
+        if retry_delay > 0:
+            time.sleep(retry_delay)
+    return last
+
+
+def ask_and_wait(profile: str, text: str, timeout: float = 120.0, quiet_seconds: float = 0.0) -> dict:
+    """Send text, then wait for a reply. Uses the profile reply signal file when present, polling as fallback.
+
+    When quiet_seconds > 0, waits until the latest reply text stays unchanged for at least
+    quiet_seconds before returning reply_done=True.
+    """
+    baseline = run_worker_with_retry("read", profile, count=50)
     before = baseline.get("messages") or []
     sent = call_tool("chat_send", {"profile": profile, "text": text})
     if not sent.get("ok") and sent.get("error") != "message not verified in chat":
-        return {"ok": False, "action": "ask", "profile": profile, "error": sent.get("error", "send failed"), "send": sent}
+        return _attach_error_code({"ok": False, "action": "ask", "profile": profile, "error": sent.get("error", "send failed"), "send": sent})
     deadline = time.time() + timeout
     signal_baseline = _reply_signal(profile)
     signal_used = False
     norm_text = _norm_ws(text)
     norm_prefix = norm_text[:40]
     last_reply, stable = "", 0
+    last_change_at = 0.0
     while time.time() < deadline:
         if _wait_reply_signal(profile, signal_baseline, deadline):
             signal_used = True
             signal_baseline = _reply_signal(profile)
         if time.time() >= deadline:
             break
-        data = run_worker("read", profile, count=50)
+        data = run_worker_with_retry("read", profile, count=50)
         msgs = data.get("messages") or []
         # 보낸 문구가 공백 정규화 기준으로 나타난 뒤의 메시지만 답장으로 본다.
         idx = next(
@@ -375,57 +445,67 @@ def ask_and_wait(profile: str, text: str, timeout: float = 120) -> dict:
         if not new:
             continue
         reply = new[-1]
+        now = time.time()
         if reply and reply == last_reply:
             stable += 1
-            if stable >= 1 or signal_used:
+            quiet_ok = (quiet_seconds <= 0.0) or ((now - last_change_at) >= quiet_seconds)
+            if quiet_ok and (stable >= 1 or signal_used):
                 return {"ok": True, "action": "ask", "profile": profile, "reply": reply, "reply_done": True, "signal_used": signal_used}
         else:
             stable = 0
             last_reply = reply
-    return {"ok": bool(last_reply), "action": "ask", "profile": profile, "reply": last_reply,
-            "reply_done": False, "error": "reply timeout" if not last_reply else "reply not stable"}
+            last_change_at = now
+    return _attach_error_code({
+        "ok": bool(last_reply),
+        "action": "ask",
+        "profile": profile,
+        "reply": last_reply,
+        "reply_done": False,
+        "error": "reply timeout" if not last_reply else "reply not stable",
+    })
 
 
 def call_tool(name: str, arguments: dict, default_profile: str = "") -> dict:
     profile = str(arguments.get("profile") or default_profile).strip()
     if not profile:
-        return {"ok": False, "error": "profile is required"}
+        return _attach_error_code({"ok": False, "error": "profile is required"})
     if name == "chat_status":
-        return run_worker("status", profile)
+        return run_worker_with_retry("status", profile)
     if name == "chat_inspect":
-        return run_worker("inspect", profile, limit=arguments.get("limit", 60))
+        return run_worker_with_retry("inspect", profile, limit=arguments.get("limit", 60))
     if name == "chat_list_rooms":
-        return run_worker("list_rooms", profile)
+        return run_worker_with_retry("list_rooms", profile)
     if name == "chat_select_room":
         room = str(arguments.get("room", "")).strip()
         if not room:
-            return {"ok": False, "error": "room is empty"}
-        return run_worker("select_room", profile, room=room)
+            return _attach_error_code({"ok": False, "error": "room is empty"})
+        return _attach_error_code(run_worker("select_room", profile, room=room))
     if name == "chat_voice":
-        return run_worker("voice", profile)
+        return run_worker_with_retry("voice", profile)
     if name == "chat_read":
-        return run_worker("read", profile, count=arguments.get("count", 10), room=arguments.get("room", ""))
+        return run_worker_with_retry("read", profile, count=arguments.get("count", 10), room=arguments.get("room", ""))
     if name == "chat_send":
         try:
             if load_profile(profile).get("send_enabled") is False:
-                return {
+                return _attach_error_code({
                     "ok": False,
                     "profile": profile,
                     "error": "profile is read-only; sending is disabled",
                     "can_send": False,
-                }
+                })
         except (ValueError, FileNotFoundError):
             pass
         text = str(arguments.get("text", "")).strip()
         if not text:
-            return {"ok": False, "profile": profile, "error": "text is empty"}
-        return run_worker("send", profile, text=text)
+            return _attach_error_code({"ok": False, "profile": profile, "error": "text is empty"})
+        return _attach_error_code(run_worker("send", profile, text=text))
     if name == "chat_ask":
         text = str(arguments.get("text", "")).strip()
         if not text:
-            return {"ok": False, "profile": profile, "error": "text is empty"}
-        return ask_and_wait(profile, text, float(arguments.get("timeout") or 120))
-    return {"ok": False, "error": f"unknown tool: {name}"}
+            return _attach_error_code({"ok": False, "profile": profile, "error": "text is empty"})
+        quiet = float(arguments.get("quiet_seconds") or 0.0)
+        return ask_and_wait(profile, text, float(arguments.get("timeout") or 120), quiet_seconds=quiet)
+    return _attach_error_code({"ok": False, "error": f"unknown tool: {name}"})
 
 
 def handle(request: dict, default_profile: str = "") -> dict | None:
