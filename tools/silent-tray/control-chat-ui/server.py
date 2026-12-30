@@ -337,6 +337,10 @@ def _wait_reply_signal(profile: str, baseline, deadline: float, fallback_seconds
     return False
 
 
+def _norm_ws(text: str) -> str:
+    return " ".join((text or "").split())
+
+
 def ask_and_wait(profile: str, text: str, timeout: float = 120) -> dict:
     """Send text, then wait for a reply. Uses the profile reply signal file when present, polling as fallback."""
     baseline = run_worker("read", profile, count=50)
@@ -347,6 +351,8 @@ def ask_and_wait(profile: str, text: str, timeout: float = 120) -> dict:
     deadline = time.time() + timeout
     signal_baseline = _reply_signal(profile)
     signal_used = False
+    norm_text = _norm_ws(text)
+    norm_prefix = norm_text[:40]
     last_reply, stable = "", 0
     while time.time() < deadline:
         if _wait_reply_signal(profile, signal_baseline, deadline):
@@ -356,12 +362,19 @@ def ask_and_wait(profile: str, text: str, timeout: float = 120) -> dict:
             break
         data = run_worker("read", profile, count=50)
         msgs = data.get("messages") or []
-        # 보낸 문구가 목록에 나타난 뒤의 메시지만 답장으로 본다.
-        idx = next((i for i, m in enumerate(msgs) if text in m), None)
-        if idx is None:
+        # 보낸 문구가 공백 정규화 기준으로 나타난 뒤의 메시지만 답장으로 본다.
+        idx = next(
+            (i for i, m in enumerate(msgs) if norm_prefix and (norm_text in _norm_ws(m) or _norm_ws(m).startswith(norm_prefix))),
+            None,
+        )
+        if idx is not None:
+            new = [m for m in msgs[idx + 1:] if before.count(m) < msgs.count(m)]
+        else:
+            # 보낸 문구가 길어 잘리거나 치환돼 idx를 못 찾았을 때는 새 메시지로 폴백한다.
+            new = [m for m in msgs if before.count(m) < msgs.count(m) and _norm_ws(m) != norm_text]
+        if not new:
             continue
-        new = [m for m in msgs[idx + 1:] if before.count(m) < msgs.count(m)]
-        reply = new[-1] if new else ""
+        reply = new[-1]
         if reply and reply == last_reply:
             stable += 1
             if stable >= 1:

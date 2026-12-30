@@ -596,8 +596,10 @@ try {
             Save-Result; exit 0
         }
         # Non-focus: restore minimized window without activating, then InvokePattern only.
-        [ChatUiWin32]::ShowWindow($proc.MainWindowHandle, 4) | Out-Null
-        Start-Sleep -Milliseconds 300
+        if ([ChatUiWin32]::IsIconic($proc.MainWindowHandle)) {
+            [ChatUiWin32]::ShowWindow($proc.MainWindowHandle, 4) | Out-Null
+            Start-Sleep -Milliseconds 300
+        }
         $elements = Get-ElementList -win $win -rootHwnd $proc.MainWindowHandle -prof $profileData
         $rooms = @(Get-RoomButtonList $elements $profileData)
         $match = @($rooms | Where-Object { $_.title -eq $target })
@@ -648,8 +650,10 @@ try {
             $result.error = "voice_button_disabled"
             Save-Result; exit 0
         }
-        [ChatUiWin32]::ShowWindow($proc.MainWindowHandle, 4) | Out-Null
-        Start-Sleep -Milliseconds 300
+        if ([ChatUiWin32]::IsIconic($proc.MainWindowHandle)) {
+            [ChatUiWin32]::ShowWindow($proc.MainWindowHandle, 4) | Out-Null
+            Start-Sleep -Milliseconds 300
+        }
         $inv = $null
         if (-not $voiceBtn.TryGetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern, [ref]$inv)) {
             $result.error = "voice button not invokable"
@@ -665,11 +669,13 @@ try {
         $result.ok = $true
     }
     elseif ($req.action -eq "read") {
-        # 가상화 목록이라 최신 메시지가 안 보일 수 있어 맨 아래로 스크롤한다.
+        # 가상화 목록이라 최신 메시지가 안 보일 수 있어 맨 아래로 스크롤한다 (이미 하단이면 생략).
         foreach ($el in $elements) {
             try {
                 $sp = $el.GetCurrentPattern([System.Windows.Automation.ScrollPattern]::Pattern)
-                if ($sp.Current.VerticallyScrollable) { $sp.SetScrollPercent(-1, 100) }
+                if ($sp.Current.VerticallyScrollable -and $sp.Current.VerticalScrollPercent -lt 99) {
+                    $sp.SetScrollPercent(-1, 100)
+                }
             } catch { Write-Verbose "scroll failed: $_" }
         }
         Start-Sleep -Milliseconds 500
@@ -696,8 +702,10 @@ try {
         Add-Diag 'send_start' @{ mode = $sendMode; text_len = $req.text.Length; text_hash = (Get-TextHash $req.text) }
         if ($profileData.send_mode -eq "uia_patterns") {
             # Minimized WebView2 drops UIA Invoke; restore without activating so the user's window keeps focus
-            [ChatUiWin32]::ShowWindow($proc.MainWindowHandle, 4) | Out-Null
-            Start-Sleep -Milliseconds 300
+            if ([ChatUiWin32]::IsIconic($proc.MainWindowHandle)) {
+                [ChatUiWin32]::ShowWindow($proc.MainWindowHandle, 4) | Out-Null
+                Start-Sleep -Milliseconds 300
+            }
             $elements = Get-ElementList -win $win -rootHwnd $proc.MainWindowHandle -prof $profileData
             $inputEl = Find-InputElement $elements $profileData
             if (-not $inputEl) {
