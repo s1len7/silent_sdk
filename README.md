@@ -97,7 +97,7 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/generic-win
 <details>
 <summary>standard · complete</summary>
 
-#### standard (Tailscale 포함)
+#### standard (Tailscale·RaiDrive·한국어·VS Code 포함)
 
 ```powershell
 & ([scriptblock]::Create((irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/generic-windows/setup.ps1))) -Profile standard
