@@ -118,6 +118,7 @@
 ## Guides (`docs/guides/`)
 - [agent-commands-cheatsheet](docs/guides/agent-commands-cheatsheet.md): AI 에이전트 명령어 치트시트
 - [agent-report-template](docs/guides/agent-report-template.md): AI 에이전트 보고서 · 공지 양식 (서면 · 채팅 · 공지)
+- [cicd-cheatsheet](docs/guides/cicd-cheatsheet.md): CI/CD 개념 정리 치트시트
 - [concurrency](docs/guides/concurrency.md): 동시성 기초 — 동기·비동기·병렬
 - [design-patterns](docs/guides/design-patterns.md): 디자인 패턴 — `silent_sdk` 예시로 보기
 - [shortcuts-cheatsheet](docs/guides/shortcuts-cheatsheet.md): 단축키 치트시트 (`shortcuts-cheatsheet.md`)
