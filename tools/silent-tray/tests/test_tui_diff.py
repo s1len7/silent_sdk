@@ -50,6 +50,26 @@ class TestFrameDiffer(unittest.TestCase):
         elapsed = time.monotonic() - t0
         self.assertLess(elapsed, 0.5)
 
+    def test_resize_emits_clear_screen(self):
+        d = tui._FrameDiffer()
+        d.render("x\ny", size=(80, 24))
+        out = d.render("x\ny", size=(60, 20))
+        self.assertIn("\x1b[2J", out)
+
+    def test_viewport_size_matches_nexus_baseline(self):
+        import types
+        self.assertEqual(tui._viewport_size(types.SimpleNamespace(columns=80, lines=24)), (79, 22))
+        self.assertEqual(tui._viewport_size(types.SimpleNamespace(columns=1, lines=1)), (1, 1))
+
+    def test_fit_frame_to_viewport_clips_ansi_and_height(self):
+        raw = "\x1b[32mabcdefghij\x1b[0m\nline2\nline3"
+        fitted = tui._fit_frame_to_viewport(raw, max_width=5, max_height=2)
+        lines = fitted.split("\n")
+        self.assertEqual(len(lines), 2)
+        self.assertIn("abcde", lines[0])
+        self.assertNotIn("fghij", lines[0])
+        self.assertTrue(lines[0].endswith("\x1b[0m"))
+
 
 if __name__ == "__main__":
     unittest.main()
