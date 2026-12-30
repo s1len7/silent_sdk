@@ -825,10 +825,11 @@ $timer.Stop(); $timer.Dispose()
             Write-LogfmtFile $voiceLogPath 'info' 'voice-switch-click' @{ backend = $voiceTarget }
             try {
                 $job = Start-Job -ScriptBlock {
-                    param($dir, $backend)
+                    $dir = $using:coreDir
+                    $backend = $using:voiceTarget
                     $out = & python (Join-Path $dir 'cli.py') voice-switch $backend 2>&1
                     return @{ code = $LASTEXITCODE; out = (($out | Out-String).Trim()) }
-                } -ArgumentList $coreDir, $voiceTarget
+                }
             } catch {
                 $script:voiceSwitchBusy = $false
                 $clickedItem.Enabled = $true
