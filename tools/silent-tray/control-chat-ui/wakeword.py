@@ -223,7 +223,7 @@ def run_mic(args) -> int:
                 silent_log.log("debug", "wake score", score=round(float(score), 4))
             if score >= args.threshold and time.time() - last_trigger > args.cooldown:
                 last_trigger = time.time()
-                open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "voice-state.txt"), "w").write("LISTENING")
+                open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "tmp", "voice-state.txt"), "w").write("LISTENING")
                 silent_log.log("info", "wake word detected", score=round(float(score), 4), profile=args.profile)
                 show_caption(f"{speak_name(args.profile)} 듣는 중")
                 try:

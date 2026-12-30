@@ -61,6 +61,27 @@ class TrayNativeTest(unittest.TestCase):
         for old in ["pickle-remote-bridge"]:
             self.assertFalse((ROOT / old).exists(), old)
 
+    def test_no_legacy_scheduled_tasks(self):
+        # 찌꺼기 예약 작업 잔여 금지 (desktop에서만 검사)
+        import subprocess, os
+        if os.name != "nt":
+            self.skipTest("windows only")
+        out = subprocess.run(["schtasks", "/query", "/fo", "csv"], capture_output=True, text=True).stdout
+        for old in ["control-chat-ui worker", "pickle-chat worker", "Wakeword Test", "junie-mset-diff"]:
+            self.assertNotIn(old, out)
+
+    def test_config_tasks_exist(self):
+        # 설정의 task 이름이 실제 예약 작업에 있어야 한다 (desktop에서만)
+        import json, subprocess, os
+        if os.name != "nt":
+            self.skipTest("windows only")
+        cfg = json.loads((ROOT / "tray-config.json").read_text(encoding="utf-8-sig"))
+        out = subprocess.run(["schtasks", "/query", "/fo", "csv"], capture_output=True, text=True).stdout
+        for svc in cfg.get("services", []):
+            t = svc.get("task", "")
+            if t:
+                self.assertIn(t, out, svc["name"])
+
     def test_web_does_not_render_screensaver_itself(self):
         page = (ROOT / "web" / "page.html").read_text(encoding="utf-8")
         self.assertNotIn("drawScreensaver(now)", page)

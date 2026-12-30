@@ -8,7 +8,7 @@
       "process": "node",
       "match": "happy\\dist\\index.mjs daemon",
       "port": 0,
-      "task": "Happy CLI Daemon",
+      "task": "",
       "source": "tools/happy",
       "launch": {
         "file": "powershell",
@@ -73,7 +73,7 @@
       "process": "python",
       "match": "bridge.py --profile all",
       "port": 0,
-      "task": "AgentPeerChat Relay",
+      "task": "",
       "source": "tools/silent-tray/agent-bridge/agentpeerchat"
     },
     {
@@ -212,6 +212,10 @@
     {
       "task": "OpenCode Service",
       "reason": "user-session opencode service for phone app; logon task"
+    },
+    {
+      "task": "scrcpy-connect",
+      "reason": "manual connect tool, not a supervised service"
     }
   ],
   "shortcuts": [
