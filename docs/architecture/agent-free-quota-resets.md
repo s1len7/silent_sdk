@@ -59,7 +59,7 @@
    - `OpenCode`: v2.6.3+ 에러 메시지 `Resets at ...` 읽기
 3. **장기/용량형** (`Kiro` 월간, `Junie Lite` 용량형)
    - `Kiro` 무료 50크레딧은 월초까지 못 기다리므로 일반 작업용보다는 필요할 때만 아껴 쓴다.
-   - `Junie Lite`는 평시 기본 일꾼으로 적합하나, 모델 용량 포화 시 폴백 없이 멈추므로 `OpenAgentRelay`의 `fallback_models` 체인과 묶어 두는 것이 안전하다.
+   - `Junie Lite`는 평시 기본 일꾼으로 적합하나, 모델 용량 포화 시 폴백 없이 멈추므로 `agent-bridge`의 `fallback_models` 체인과 묶어 두는 것이 안전하다.
 4. **핵심 주의 (`Pickle` 등 자체 자동 재개 미지원 에이전트)**
    - 리셋 시각이 됐다고 스스로 깨어나지 않는 에이전트는 **내장 스케줄러·외부 폴링**이 리셋 이후에 한 번 더 깨워 줘야 한다. (자체 자동 재개를 지원하는 에이전트가 추가되면 그 기능을 우선 활용한다.)
 
@@ -87,10 +87,10 @@
 | **Codex** | **부분 지원** | ChatGPT 데스크톱 앱에서 예약 작업 관리 (CLI 자체 스케줄러 없음) | 로컬 작업은 PC 켜짐 + ChatGPT 데스크톱 앱 실행 유지 필요 | [Everpod 비교(2026-11)](https://everpod.ai/guides/hermes-agent-alternatives) |
 | **Antigravity (`agy`)** | **지원 (앱/플랫폼)** | 공식 요금표에 `scheduled tasks` 포함 | CLI 단독 크론 여부·무료 플랜 제한은 미확인 | [Antigravity Pricing](https://antigravity.google/pricing/) |
 | **Cline CLI** | **미지원 (외부 필요)** | 헤드리스 CLI 호출만 가능 — Windows 작업 스케줄러·크론 등 외부 래퍼로 주기 실행 | 무료 모델 429 시 `Try again in ...` 확인 후 재시도 필요 | `tools/silent-tray/agent-bridge/slack/` |
-| **Kilo / OpenCode / Kiro / Gemini CLI / Junie Lite / Devin CLI** | **미지원 (외부 필요)** | 자체 상주 스케줄러 미확인/없음 — `OpenAgentRelay` + Windows 작업 스케줄러·GitHub Actions 등으로 호출 | 외부 스케줄러에서 실행 시 각 에이전트 한도·리셋 시각을 함께 고려해야 함 | - |
-| **DuckChat (`duck.ai`)** | **미지원 (외부 필요)** | 단발 질의/브리지 호출 전용 | 외부 폴링·스케줄러에서 호출 | `OpenAgentRelay` (`cli` 어댑터) |
+| **Kilo / OpenCode / Kiro / Gemini CLI / Junie Lite / Devin CLI** | **미지원 (외부 필요)** | 자체 상주 스케줄러 미확인/없음 — `agent-bridge` + Windows 작업 스케줄러·GitHub Actions 등으로 호출 | 외부 스케줄러에서 실행 시 각 에이전트 한도·리셋 시각을 함께 고려해야 함 | - |
+| **DuckChat (`duck.ai`)** | **미지원 (외부 필요)** | 단발 질의/브리지 호출 전용 | 외부 폴링·스케줄러에서 호출 | `agent-bridge` (`cli` 어댑터) |
 
-> **정리**: 리셋 후 자동 재개를 맡길 수 있는 축은 **내장 스케줄러가 있는 `Pickle` · `Muse_Bot` · `Hermes` · `OpenClaw`**(또는 Windows 작업 스케줄러)이고, 나머지 CLI 에이전트들은 이들 스케줄러나 `OpenAgentRelay`를 통해 깨우는 구조가 맞다.
+> **정리**: 리셋 후 자동 재개를 맡길 수 있는 축은 **내장 스케줄러가 있는 `Pickle` · `Muse_Bot` · `Hermes` · `OpenClaw`**(또는 Windows 작업 스케줄러)이고, 나머지 CLI 에이전트들은 이들 스케줄러나 `agent-bridge`를 통해 깨우는 구조가 맞다.
 
 ---
 

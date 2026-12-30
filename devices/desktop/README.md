@@ -638,14 +638,14 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
 | Hermes Agent | `%LOCALAPPDATA%\hermes\SOUL.md` (`HERMES_HOME`이 있으면 그 폴더) | 경로를 읽고 따르라는 문장 (매 실행 시 `SOUL.md`를 읽음) |
 | Kiro CLI | `~\.kiro\steering\AGENTS.md` | 경로를 읽고 따르라는 문장 (전역 steering으로 항상 포함됨) |
 | Devin CLI | `%APPDATA%\devin\AGENTS.md` | 경로를 읽고 따르라는 문장 (전역 규칙으로 자동으로 읽음) |
-| Junie CLI | (별도 전역 `AGENTS.md` 연결 없음 — `.junie/` 및 `OpenAgentRelay` 연동) | `tools/silent-tray/agent-bridge/` `junie` 어댑터 경유 |
+| Junie CLI | (별도 전역 `AGENTS.md` 연결 없음 — `.junie/` 및 `agent-bridge` 연동) | `tools/silent-tray/agent-bridge/` `junie` 어댑터 경유 |
 | Freebuff | (별도 전역 `AGENTS.md` 연결 없음 — `Freebuff-OWUI` PTY 브리지) | `tools/silent-tray/agent-bridge/` `freebuff` 어댑터 경유 |
-| Grok Build | (별도 전역 `AGENTS.md` 연결 없음 — `OpenAgentRelay` `cli` 어댑터) | `tools/silent-tray/agent-bridge/` 경유 |
-| DuckChat (`duck.ai`) | (로컬 CLI 래퍼 — 별도 전역 규칙 없음) | `OpenAgentRelay` `cli` 어댑터 경유 (`agent-bridge/slack` / `agent-bridge/agentpeerchat`) |
+| Grok Build | (별도 전역 `AGENTS.md` 연결 없음 — `agent-bridge` `cli` 어댑터) | `tools/silent-tray/agent-bridge/` 경유 |
+| DuckChat (`duck.ai`) | (로컬 CLI 래퍼 — 별도 전역 규칙 없음) | `agent-bridge` `cli` 어댑터 경유 (`agent-bridge/slack` / `agent-bridge/agentpeerchat`) |
 
 - 전체 에이전트 통합표(무료 한도·리셋 시각·예약작업·데이터 학습·`as-is` 우선순위): [../../docs/architecture/agent-free-quota-resets.md](../../docs/architecture/agent-free-quota-resets.md)
 - 공용 자동 작업 재개(Auto-Resume) 알고리즘: [../../docs/architecture/agent-auto-resume.md](../../docs/architecture/agent-auto-resume.md)
-- 통합 중계기(`OpenAgentRelay`) 어댑터 구조: [../../tools/silent-tray/agent-bridge/README.md](../../tools/silent-tray/agent-bridge/README.md)
+- 통합 중계기(`agent-bridge`) 어댑터 구조: [../../tools/silent-tray/agent-bridge/README.md](../../tools/silent-tray/agent-bridge/README.md)
 
 - 폴더 신뢰: 신뢰 확인 화면이 있는 에이전트는 홈 폴더를 신뢰 목록에 등록해 첫 실행 확인을 없앰 (`Set-AgentFolderTrust`). 대상은 Copilot CLI(`~\.copilot\config.json` `trustedFolders`), Gemini CLI(`~\.gemini\trustedFolders.json` `TRUST_FOLDER`), Antigravity CLI(`trustedWorkspaces`), Cline CLI(`~\.cline\data\settings\trusted-workspaces.json`), Codex(`~\.codex\config.toml` `trust_level`), Claude Code(`~\.claude.json` `hasTrustDialogAccepted`)이며, 다시 실행 시 등록 여부를 검사해 빠졌으면 복구하고 SKIP 판단에도 포함. Gemini·Copilot은 홈 등록으로 하위 폴더까지 신뢰되고, 나머지는 정확한 경로 단위라 홈에서 시작할 때만 적용됨. Kiro·Junie는 인증 마커 방식이라 자동 등록하지 않고, Devin·Grok Build는 저장 위치 미확인, OpenCode·Kilo·Hermes·OpenClaw·DuckChat은 신뢰 화면이 없음
 - 지침서와 `opencode.json`의 기존 내용은 그대로 둠

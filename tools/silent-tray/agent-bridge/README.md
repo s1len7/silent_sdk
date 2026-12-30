@@ -204,7 +204,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\silent-tray\agent-brid
 
 ## 채팅방 포트
 
-실행 층(OpenAgentRelay)에 붙는 채팅방 층은 포트별로 나눈다. 봇별 차이는 코드 복제가 아니라 프로필 설정값으로만 구분한다.
+실행 층(agent-bridge)에 붙는 채팅방 층은 포트별로 나눈다. 봇별 차이는 코드 복제가 아니라 프로필 설정값으로만 구분한다.
 
 | 포트 | 위치 | 방식 |
 | --- | --- | --- |

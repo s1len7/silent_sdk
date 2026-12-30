@@ -22,7 +22,7 @@ flowchart TD
     B -- 예 --> C[상태 = done<br/>잠금 해제]
     B -- 아니오 --> D{중단 원인 분류}
     D -- 한도 소진 429 / Quota --> E[리셋 시각 계산<br/>resume_after 설정]
-    D -- 용량 포화 / 5xx --> F[지수 백오프<br/>+ OpenAgentRelay fallback 검토]
+    D -- 용량 포화 / 5xx --> F[지수 백오프<br/>+ agent-bridge fallback 검토]
     D -- 입력·승인 필요 --> G[상태 = blocked_human<br/>자동 재시도 중지 + 알림 1회]
     E --> H[체크포인트 저장<br/>상태 = waiting_reset]
     F --> H
@@ -77,7 +77,7 @@ flowchart TD
 | --- | --- | --- | --- |
 | **A. 고정 시각형** | `Pickle` (`04:00 KST`), `DuckChat` (`09:00 KST`), `Gemini API` (`17:00`/`16:00 KST`), `Kilo` (매시 정각 UTC) | 다음 리셋 시각 **+ 5분** (예: `Pickle`은 매일 `04:05 KST`) | `Pickle`: 내장 `scheduled-actions/`<br/>기타: Windows 작업 스케줄러 / `Muse_Bot` |
 | **B. 카운트다운/계정 시계형** | `Cline`, `Antigravity` (`agy`), `OpenCode` | 에러/조회값 그대로 파싱:<br/>- `Cline`: `Try again in Xh Ym` + 2분<br/>- `Antigravity`: `agy -p "/usage" --output-format json`의 `reset_time` + 2분<br/>- `OpenCode`: `Resets at ...` + 5분 | 파싱 실패 시 기본 `1시간` 백오프 후 최소 프로브 |
-| **C. 용량 포화 / 무카운트다운형** | `Junie Lite`, `Devin Free` | **짧은 지수 백오프** (`5m → 15m → 45m → 2h`, 상한 `2h`) | `Junie Lite`는 멈추면 폴백이 없으므로 `OpenAgentRelay`의 `fallback_models`로 다른 모델에 위임 가능 |
+| **C. 용량 포화 / 무카운트다운형** | `Junie Lite`, `Devin Free` | **짧은 지수 백오프** (`5m → 15m → 45m → 2h`, 상한 `2h`) | `Junie Lite`는 멈추면 폴백이 없으므로 `agent-bridge`의 `fallback_models`로 다른 모델에 위임 가능 |
 | **D. 장기(월간) 소진형** | `Kiro` (매월 1일) | 다음 달 1일 `09:00 KST` — 대기 시간이 길면 자동 대기 대신 **대체 에이전트 이관** | `max_attempts`와 무관하게 즉시 폴백 권장 |
 
 > **최소 프로브 원칙**: 리셋 시각이 지난 뒤 본 작업을 바로 붓기 전에, `Reply only OK.` 수준의 1회 호출(또는 `agy -p "/usage"`)로 실제 복구 여부를 먼저 확인한다. 특히 `Kilo`처럼 `Retry-After`를 안 주는 게이트웨이는 이 프로브가 사실상 유일한 확인 수단이다.
@@ -90,14 +90,14 @@ flowchart TD
 2. **시도 상한(`max_attempts = 3`)**: 같은 원인으로 3회 연속 실패하면 `blocked_human`으로 바꾸고 `silent`님(또는 `#pair-muse-pickle`)에 1회만 보고한다.
 3. **고위험 작업 재실행 금지**: 결제·삭제·외부 발송·권한 변경은 중단 후 상태가 불명확하면 **자동 재실행하지 않고** `blocked_human`으로 멈춘다.
 4. **중단 원인 구분**: `429`(한도 소진)와 `인증 오류(401/403)`·`모델 미존재(404)`를 섞지 않는다. `401/403/404`는 리셋을 기다려도 안 풀리므로 즉시 `blocked_human` 처리한다.
-5. **대체 에이전트 폴백 기준**: 본 작업의 `next_step`이 **stateless(단발 분석·문서·검토)**면 `OpenAgentRelay` `fallback_models`로 즉시 넘기고, 로컬 권한·고유 계정이 필요한 작업만 원래 에이전트 리셋을 기다린다.
+5. **대체 에이전트 폴백 기준**: 본 작업의 `next_step`이 **stateless(단발 분석·문서·검토)**면 `agent-bridge` `fallback_models`로 즉시 넘기고, 로컬 권한·고유 계정이 필요한 작업만 원래 에이전트 리셋을 기다린다.
 
 ---
 
 ## 6. 단계별 적용 로드맵 (제안)
 
 1. **1단계 (`Pickle` — 완료)**: 매일 `04:05 KST` `🔄 04시 리셋 후 미완료 작업 재개` 등록 (마지막 대화·미답변 지시·슬랙 `pending` 점검).
-2. **2단계 (`OpenAgentRelay`)**: `429` 에러 본문 파싱(`Cline`의 `Try again in ...`, `Retry-After` 헤더) + 작업별 대기 큐(`waiting_reset`) 추가.
+2. **2단계 (`agent-bridge`)**: `429` 에러 본문 파싱(`Cline`의 `Try again in ...`, `Retry-After` 헤더) + 작업별 대기 큐(`waiting_reset`) 추가.
 3. **3단계 (`desktop` 통합 워커)**: `Muse_Bot` 또는 Windows 작업 스케줄러가 매 10~15분마다 큐 파일의 `waiting_reset` 항목 중 `now >= resume_after`만 골라 프로브 → 재개.
 
 > **에이전트별 연동 특이사항 (`Pickle` 포함)**

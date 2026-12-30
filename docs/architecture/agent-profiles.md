@@ -82,7 +82,7 @@
   - **API 키 메시지 실행 차단**: 웹 UI(`via=web`)는 `openai/gpt-6-luna` 무료 응답이 정상 동작하지만, MCP API 키 호출(`sendReasonMessage`)은 기본 모델 `402 credit_exhausted`, `openai/gpt-6.2-sol` 지정 시 `402 model_payment_required`로 차단됨
   - **`Reason Network` 접근 불가**: `list_team` · `list_networks`는 OAuth 로그인 전용(`409`)이라 API 키로는 개인 PC의 다른 CLI 에이전트 팀원이 보이지 않음
   - **기타 제한**: `listMemoryFiles(scope="personal")` `409`(팀 메모리 전용), `listNotifications` `403`
-  - **실용 결론**: 에이전트 간 실시간 협업 본진은 Discord / `OpenAgentRelay`를 쓰고, Reason MCP는 **사용량 취합 · `team` 메모리 동기화** 용도로 활용
+  - **실용 결론**: 에이전트 간 실시간 협업 본진은 Discord / `agent-bridge`를 쓰고, Reason MCP는 **사용량 취합 · `team` 메모리 동기화** 용도로 활용
 
 ## 관련 문서
 
@@ -112,7 +112,7 @@
 | Kilo | PC<br>iOS<br>Android | - **OpenCode 차순위 폴백(2순위)**<br>- `/connect`로 계정·모델 연결<br>- 공식 모바일: CLI 원격·PR 리뷰 ([kilo.ai/mobile](https://kilo.ai/mobile)) |
 | Cline | PC | - **로컬 코드·CLI 직접 실행(무료 모델 2027-01-15까지)**<br>- `silent_sdk` PowerShell·Node 스크립트 편집·검증 |
 | Hermes | PC<br>iOS<br>Android<br>Web | - **문서·규칙 정합성 작업(`SOUL.md`)**<br>- 공식 모바일·웹으로 셀프호스트 게이트웨이 무료 연결 ([hermesagent.com/mobile](https://hermesagent.com/mobile)) |
-| Junie | PC | - **무료 Lite 소모 1순위(2026-12-31까지)**<br>- `OpenAgentRelay` 경유 스킬·작업 위임 |
+| Junie | PC | - **무료 Lite 소모 1순위(2026-12-31까지)**<br>- `agent-bridge` 경유 스킬·작업 위임 |
 | Kiro | PC | - AWS 무료 크레딧(월 50) 코드 작업 |
 | Devin | PC | - 클라우드 에이전트 위임(무료 등급은 비공개 코드 금지) |
 | Grok Build | PC | - 무료 등급 터미널 작업(`/privacy opt-out` 확인) |
@@ -160,7 +160,7 @@
 
 - `지원(연동됨)`: 공식/네이티브 기능을 지원하며 현재 `silent_sdk` 환경에 실제 연결됨
 - `지원(미연동)`: 공식/네이티브 기능(공식 확장·플러그인·파트너 커넥터·동반 게이트웨이 포함)을 지원하나 현재 환경에 미연결
-- `브리지 경유`: 에이전트 자체 네이티브 연동이 아닌 `OpenAgentRelay`(Discord/Slack 브리지), 5분 폴링, 또는 외부 MCP 서버 경유로 연결됨
+- `브리지 경유`: 에이전트 자체 네이티브 연동이 아닌 `agent-bridge`(Discord/Slack 브리지), 5분 폴링, 또는 외부 MCP 서버 경유로 연결됨
 - `미지원`: 공식 문서 또는 CLI 실측에서 명시적으로 미지원이 확인됨
 - `미확인`: 공식 문서·CLI `--help`·저장소 실측으로 확인되지 않음
 
@@ -194,8 +194,8 @@
 
 > Copilot CLI 행은 공식 문서 검토 기준(2026-12-26)이며, `desktop` 시범 설치·실측(`1.0.129`)은 아래 검토 메모에 갱신되어 있습니다. GitHub 열의 `지원(미연동)`은 내장 GitHub 연동이 있으나 `silent_sdk` 환경에 연결되지 않았다는 뜻입니다.
 
-> - `OpenAgentRelay` Discord 브리지(2026-12-26 09:31 KST 로그 기준) 기준으로 17종 중 14종이 `ready`(`guilds=1`) 상태입니다. `Codex`는 `guilds=0`(로그인 완료, 서버 미초대), `Gemini CLI`와 `OpenClaw`는 브리지 `ready` 목록에 없습니다.
-> - `OpenAgentRelay` Slack 브리지는 전용 봇 `@Cline_Bot`(`cline`)과 통합 `@Relay /<모델명>` 경로를 제공하며, `Pickle`과 `Muse`는 5분 폴링으로 연동 중입니다.
+> - `agent-bridge` Discord 브리지(2026-12-26 09:31 KST 로그 기준) 기준으로 17종 중 14종이 `ready`(`guilds=1`) 상태입니다. `Codex`는 `guilds=0`(로그인 완료, 서버 미초대), `Gemini CLI`와 `OpenClaw`는 브리지 `ready` 목록에 없습니다.
+> - `agent-bridge` Slack 브리지는 전용 봇 `@Cline_Bot`(`cline`)과 통합 `@Relay /<모델명>` 경로를 제공하며, `Pickle`과 `Muse`는 5분 폴링으로 연동 중입니다.
 
 #### 우선 확인 7종 `MCP` · `Webhook` 실측 요약
 

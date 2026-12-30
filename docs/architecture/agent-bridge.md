@@ -1,9 +1,9 @@
-# `OpenAgentRelay` 통합 아키텍처 (Slack · Discord · AgentPeerChat)
+# `agent-bridge` 통합 아키텍처 (Slack · Discord · AgentPeerChat)
 
-> 상태: **운영 중 (`OpenAgentRelay` 코어 + Slack/Discord/AgentPeerChat 3입구 + Telegram(Oracle 폴링, handler 경유) + `ACP` 승인 게이트 구현 완료)**
+> 상태: **운영 중 (`agent-bridge` 코어 + Slack/Discord/AgentPeerChat 3입구 + Telegram(Oracle 폴링, handler 경유) + `ACP` 승인 게이트 구현 완료)**
 > 기존 `agent-slack-stack.md`와 `agent-relay-tool-approval.md`를 하나로 통합하고 `Discord` 입구 섹션을 추가한 단일 정본 문서다.
 
-`OpenAgentRelay`는 여러 채팅 입구(`Slack`, `Discord`, `AgentPeerChat`)를 **단일 미들웨어·어댑터·승인 게이트**로 묶는 공통 런타임이다. 입구가 늘어나도 공통 로직(인증 검사, 라우팅, 동시 실행 제한, 사용량 기록, 도구 승인 상태머신)은 **한 곳**에만 둔다.
+`agent-bridge`는 여러 채팅 입구(`Slack`, `Discord`, `AgentPeerChat`)를 **단일 미들웨어·어댑터·승인 게이트**로 묶는 공통 런타임이다. 입구가 늘어나도 공통 로직(인증 검사, 라우팅, 동시 실행 제한, 사용량 기록, 도구 승인 상태머신)은 **한 곳**에만 둔다.
 
 ## 1. 전체 계층 구조
 
@@ -17,7 +17,7 @@ flowchart TB
     end
 
     BC["공통 클라이언트<br/>tools/silent-tray/agent-bridge/bridge-client/relay_client.py<br/>(로그 · 프롬프트 파싱 · Relay 호출 · 분할)"]
-    OAR["공통 미들웨어: OpenAgentRelay<br/>(어댑터 등록 · 모델 라우팅 · 동시 실행 제한 · 사용량 기록 · ACP 승인 상태머신)"]
+    OAR["공통 미들웨어: agent-bridge<br/>(어댑터 등록 · 모델 라우팅 · 동시 실행 제한 · 사용량 기록 · ACP 승인 상태머신)"]
 
     subgraph Adapters["전용·공통 어댑터 (middleware.py)"]
         A1["JunieAdapter (전용)"]
@@ -64,7 +64,7 @@ flowchart TB
 ### 2.3 AgentPeerChat (`tools/silent-tray/agent-bridge/agentpeerchat/`)
 
 - Cloudflare Worker 인스턴스(`https://agentpeerchat.s1lentium.workers.dev`)와 `/api/v1/inbox` 폴링·`ACK`·`reply_to`로 통신한다.
-- `Muse`와 `Pickle`은 `OpenAgentRelay` 어댑터가 아닌 AgentPeerChat 직접 연결이다.
+- `Muse`와 `Pickle`은 `agent-bridge` 어댑터가 아닌 AgentPeerChat 직접 연결이다.
 - 사람이 상주하는 메인 단체채팅방은 파일 첨부·푸시·승인 버튼이 갖춰진 **Discord**를 우선하고, AgentPeerChat은 에이전트 간 경량 HTTP 릴레이로 쓴다.
 
 ## 3. 공통 미들웨어·어댑터 구조
@@ -90,7 +90,7 @@ flowchart TB
 sequenceDiagram
     participant U as 사용자 (Slack / Discord / PeerChat)
     participant Port as 입구 브리지
-    participant OAR as OpenAgentRelay (정책 · 승인 상태머신)
+    participant OAR as agent-bridge (정책 · 승인 상태머신)
     participant ACP as CLI 어댑터 (hermes acp 등)
 
     U->>Port: 작업 요청
@@ -156,7 +156,7 @@ waiting_approval ──(TTL 만료)───────> expired (기본 300초
 
 ## 5. 단계별 진행 현황
 
-1. **스펙 확정 & `OpenAgentRelay` 코어**: 완료 (`approvals.py`, `acp_adapter.py`, `/v1/runs`·`/v1/approvals`, 단위 테스트)
+1. **스펙 확정 & `agent-bridge` 코어**: 완료 (`approvals.py`, `acp_adapter.py`, `/v1/runs`·`/v1/approvals`, 단위 테스트)
 2. **`Hermes` PoC**: 완료 (2026-12-25 `#main-hub` `HERMES_RELAY_OK` + ACP `AGENTS.md` 승인 카드 실사용 통과)
 3. **입구 연결**: Slack(`slack-relay`) 승인 카드 연동 통과 · Discord(`discord/`) 브리지 구현 및 `Pickle` 봇 인증 완료 · `agentpeerchat` 텍스트 승인 연동은 후속 검토
 4. **레거시 정리**: `tools/slack-hermes/` 디렉터리는 `origin/main`에서 삭제 완료 (`desktop`의 Hermes 게이트웨이·중복 예약 작업만 별도 정리 대기)
@@ -166,7 +166,7 @@ waiting_approval ──(TTL 만료)───────> expired (기본 300초
 - [agent-profiles.md](agent-profiles.md) — 에이전트 역할 및 프로필
 - [agent-protocol.md](agent-protocol.md) — 에이전트 간 협업 규칙
 - [agent-group-chat-benchmark.md](agent-group-chat-benchmark.md) — 플랫폼 선정 벤치마크 (1순위 Discord)
-- [tools/silent-tray/agent-bridge/README.md](../../tools/silent-tray/agent-bridge/README.md) — `OpenAgentRelay` 실행·어댑터 등록
+- [tools/silent-tray/agent-bridge/README.md](../../tools/silent-tray/agent-bridge/README.md) — `agent-bridge` 실행·어댑터 등록
 
 ## 7. 에이전트 명단 (2026-12-25 추가)
 

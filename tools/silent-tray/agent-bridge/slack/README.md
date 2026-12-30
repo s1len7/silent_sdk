@@ -1,8 +1,8 @@
 # slack-relay
 
-`OpenAgentRelay`를 Slack Socket Mode 봇으로 연결하는 통합 브리지입니다.
+`agent-bridge`를 Slack Socket Mode 봇으로 연결하는 통합 브리지입니다.
 개별 에이전트마다 `slack-<에이전트>` 브리지를 복제하지 않고, 기본 봇
-`@Relay`의 `/<모델명> <질문>`으로 `OpenAgentRelay`에 등록된 모든
+`@Relay`의 `/<모델명> <질문>`으로 `agent-bridge`에 등록된 모든
 CLI·HTTP 에이전트를 호출합니다.
 
 2026-12-27에 Slack 앱을 `Relay`와 `Hermes`만 남기고 정리했습니다.
@@ -42,7 +42,7 @@ Slack (#main-hub)
 | `OPENCODE_SLACK_BOT_TOKEN` / `OPENCODE_SLACK_APP_TOKEN` | (opencode 프로필 필수) | OpenCode 전용 봇 토큰 (미발급, Relay 모델 미등록) |
 | `PICKLE_SLACK_BOT_TOKEN` / `PICKLE_SLACK_APP_TOKEN` | (pickle 프로필 필수) | Pickle 전용 봇 토큰 (미발급, 로컬 백엔드 없음) |
 | `OPEN_AGENT_RELAY_URL` | `tools/silent-tray/agent-bridge/config.json`의 `port`로 조립 | 예: `http://127.0.0.1:14674`. 지정하면 그 값을 우선 |
-| `OPEN_AGENT_RELAY_TOKEN` | `tools/silent-tray/agent-bridge/config.json`의 `token` | `OpenAgentRelay` Bearer 토큰. 지정하면 그 값을 우선 |
+| `OPEN_AGENT_RELAY_TOKEN` | `tools/silent-tray/agent-bridge/config.json`의 `token` | `agent-bridge` Bearer 토큰. 지정하면 그 값을 우선 |
 | `AGENT_SLACK_ALLOWED_CHANNEL` | (필수*) | `auto` 또는 채널 ID 목록 (`RELAY_SLACK_ALLOWED_USERS` 미지정 시 필수, 없으면 fail-closed) |
 | `RELAY_SLACK_ALLOWED_USERS` | - | 허용 사용자 ID 쉼표 구분(지정 시 우선) |
 | `RELAY_DEFAULT_MODEL` | - | 슬래시 모델명 없이 멘션할 때 사용할 기본 모델 (전용 프로필은 프로필 이름이 기본 모델) |
@@ -89,7 +89,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools/silent-tray/agent-brid
   세션이 없으면 브리지가 토큰을 읽지 못합니다.
 - 로그 폴더 `<repo>\tmp`가 있어야 합니다 (`.gitkeep`으로 유지됨).
 
-### 2. OpenAgentRelay 서버 설정
+### 2. agent-bridge 서버 설정
 
 `tools/silent-tray/agent-bridge/config.example.json`을
 `tools/silent-tray/agent-bridge/config.json`(gitignore 대상)으로 복사하고 다음을

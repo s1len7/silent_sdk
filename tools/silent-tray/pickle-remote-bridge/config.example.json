@@ -16,7 +16,7 @@
       "cwd": "."
     },
     "relay-health": {
-      "description": "로컬 OpenAgentRelay 헬스 체크",
+      "description": "로컬 agent-bridge 헬스 체크",
       "cmd": ["curl", "-fsS", "http://127.0.0.1:8787/health"]
     }
   }
