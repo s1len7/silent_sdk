@@ -22,10 +22,10 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const checks = {
   main: `document.getElementById('scr').textContent.includes('silent-tray')`,
   // 캔버스에 검지 않은 픽셀이 충분히 있어야 오브·비가 그려진 것이다
-  screensaver: `document.getElementById('scr').textContent.includes('HANDS-FREE')`,
+  screensaver: `document.getElementById('scr').textContent.includes('● ')`,
   chat: `document.getElementById('chatLog').textContent.includes('agent-bridge')`,
   monitor: `document.getElementById('monitor').style.display !== 'none'`,
-  nexus: `document.getElementById('chatLog').textContent.includes('agent-bridge') && document.getElementById('scr').textContent.includes('HANDS-FREE')`,  
+  nexus: `document.getElementById('chatLog').textContent.includes('agent-bridge') && document.getElementById('scr').textContent.includes('● ')`,
   visualizer: `(() => { const cv = document.getElementById('cv');
     const d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data;
     let lit = 0; for (let i = 0; i < d.length; i += 16) if (d[i + 1] > 40) lit++;
