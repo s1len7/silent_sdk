@@ -4,7 +4,7 @@
   "token_env": "REMOTE_BRIDGE_TOKEN",
   "timeout_sec": 30,
   "max_output_bytes": 16384,
-  "audit_log": "audit.jsonl",
+  "audit_log": "../../../../tmp/remote-mcp-audit.jsonl",
   "actions": {
     "status": {
       "description": "호스트 기본 상태 확인",
