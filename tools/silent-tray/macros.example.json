@@ -1,0 +1,23 @@
+{
+  "macros": {
+    "example-site-login": {
+      "description": "Template login macro (place your cursor in the ID field first)",
+      "steps": [
+        { "type": "text", "value": "alice@example.com" },
+        { "type": "key", "key": "tab" },
+        { "type": "sleep", "ms": 150 },
+        { "type": "secret", "ref": "dpapi:EXAMPLE_SITE_PASSWORD" },
+        { "type": "key", "key": "enter" }
+      ]
+    },
+    "example-env-login": {
+      "description": "Cross-platform test macro reading secret from environment variable",
+      "steps": [
+        { "type": "text", "value": "user@example.com" },
+        { "type": "key", "key": "tab" },
+        { "type": "secret", "ref": "env:EXAMPLE_MACRO_SECRET" },
+        { "type": "key", "key": "enter" }
+      ]
+    }
+  }
+}
