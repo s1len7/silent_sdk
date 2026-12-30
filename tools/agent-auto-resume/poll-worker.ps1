@@ -22,7 +22,7 @@ param(
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 if (-not $RelayConfigPath) {
-    $RelayConfigPath = Join-Path $PSScriptRoot '..\agent-bridge\config.json'
+    $RelayConfigPath = Join-Path $PSScriptRoot '..\silent-tray\agent-bridge\config.json'
 }
 
 $stateDir = Split-Path -Parent $QueuePath

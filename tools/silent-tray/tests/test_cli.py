@@ -54,6 +54,14 @@ class CliCoreTest(unittest.TestCase):
         self.assertEqual(ssh["state"], "fresh")
         self.assertEqual(ssh["devices"][0]["name"], "desktop")
 
+    def test_tray_status_ps1_constant_points_to_existing_script(self):
+        expected = HERE / "platform-windows" / "tray-status.ps1"
+        self.assertEqual(Path(core.TRAY_STATUS_PS1), expected)
+        self.assertTrue(Path(core.TRAY_STATUS_PS1).is_file())
+        src = (HERE / "monitor-server.py").read_text(encoding="utf-8")
+        self.assertIn("core.TRAY_STATUS_PS1", src)
+        self.assertNotIn('os.path.join(HERE, "tray-status.ps1")', src)
+
     def test_cli_status_json(self):
         buf = io.StringIO()
         with redirect_stdout(buf):

@@ -22,6 +22,7 @@ else:
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DEFAULT_CONFIG_PATH = os.path.join(HERE, "tray-config.json")
+TRAY_STATUS_PS1 = os.path.join(HERE, "platform-windows", "tray-status.ps1")
 
 
 def load_meta(config_path=None):

@@ -5,6 +5,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import migrate as mod  # noqa: E402
@@ -45,6 +46,13 @@ class MigrateTests(unittest.TestCase):
             self.assertTrue((tool / ".runtime" / "output" / "report.csv").exists())
             self.assertFalse((tool / "logs").exists())
             self.assertIn(".runtime/", (tool / ".gitignore").read_text(encoding="utf-8"))
+
+    def test_log_helpers_use_canonical_silent_log_api(self):
+        self.assertTrue(hasattr(mod, "silent_log"))
+        with mock.patch.object(mod.silent_log, "log") as log:
+            mod.log_info("hello")
+            mod.log_warn("careful")
+        log.assert_has_calls([mock.call("info", "hello"), mock.call("warn", "careful")])
 
     def test_skip_existing_destination(self):
         with tempfile.TemporaryDirectory() as tmp:

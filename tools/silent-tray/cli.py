@@ -144,7 +144,7 @@ def main(argv=None):
         if args.json:
             print(json.dumps(res, ensure_ascii=False, indent=2))
         else:
-            print(f"voice={res['backend']} active={res['active_service']} stopped={res['stopped_services']} started={res['started']}")
+            print(f"voice={res['backend']} service={res.get('service') or '-'} action={res['action']} stopped={', '.join(res.get('stopped') or []) or '-'}")
         return 0
 
     if args.command == "voice-status":

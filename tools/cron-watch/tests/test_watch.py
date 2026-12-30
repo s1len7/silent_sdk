@@ -6,6 +6,7 @@ import importlib.util
 import sys
 import unittest
 from pathlib import Path
+from unittest import mock
 
 MODULE_PATH = Path(__file__).resolve().parents[1] / "watch.py"
 SPEC = importlib.util.spec_from_file_location("cron_watch", MODULE_PATH)
@@ -94,6 +95,13 @@ class CronWatchTests(unittest.TestCase):
         self.assertEqual(len(ev), 1)
         self.assertEqual(ev[0]["from"], "unknown")
         self.assertEqual(ev[0]["to"], "alert")
+
+    def test_log_info_uses_canonical_silent_log_api(self) -> None:
+        self.assertTrue(hasattr(watch, "silent_log"))
+        self.assertTrue(hasattr(watch.silent_log, "log"))
+        with mock.patch.object(watch.silent_log, "log") as log:
+            watch.log_info("probe")
+        log.assert_called_once_with("info", "probe")
 
     def test_format_discord_message(self) -> None:
         msg = watch.format_discord_message(

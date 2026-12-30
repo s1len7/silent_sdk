@@ -22,17 +22,14 @@ _SILENT_LOG_DIR = _REPO_ROOT / "tools" / "silent-log"
 if _SILENT_LOG_DIR.is_dir():
     sys.path.insert(0, str(_SILENT_LOG_DIR))
 try:
-    from silent_log import get_logger  # type: ignore
+    import silent_log  # type: ignore
 
-    _log = get_logger("cron-watch")
+    silent_log.configure(module="cron-watch", file="")
+
+    def log_info(msg: str) -> None:
+        silent_log.log("info", msg)
 except Exception:  # pragma: no cover - fallback when standalone
-    _log = None
-
-
-def log_info(msg: str) -> None:
-    if _log is not None:
-        _log.info(msg)
-    else:
+    def log_info(msg: str) -> None:
         print(f"[cron-watch] {msg}", file=sys.stderr)
 
 
