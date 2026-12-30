@@ -7,7 +7,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-from server import make_handler
+from server import _decode_subprocess_output, make_handler
 from http.server import ThreadingHTTPServer
 
 
@@ -21,6 +21,13 @@ class RemoteBridgeTests(unittest.TestCase):
             "max_output_bytes": 1024,
             "actions": {
                 "echo-ok": {"cmd": [sys.executable, "-c", "print('hello-bridge')"]},
+                "utf8-ok": {
+                    "cmd": [
+                        sys.executable,
+                        "-c",
+                        "import sys; sys.stdout.buffer.write('{\"text\": \"안녕하세요\"}'.encode('utf-8'))",
+                    ]
+                },
             },
         }
         self.server = ThreadingHTTPServer(
@@ -65,7 +72,7 @@ class RemoteBridgeTests(unittest.TestCase):
         code, data = self._request("GET", "/health")
         self.assertEqual(code, 200)
         self.assertTrue(data["ok"])
-        self.assertEqual(data["actions"], ["echo-ok"])
+        self.assertEqual(data["actions"], ["echo-ok", "utf8-ok"])
 
     def test_run_requires_valid_bearer_token(self) -> None:
         code, data = self._request("POST", "/run", {"action": "echo-ok"})
@@ -100,6 +107,23 @@ class RemoteBridgeTests(unittest.TestCase):
         lines = self.audit_path.read_text(encoding="utf-8").splitlines()
         self.assertEqual(len(lines), 1)
 
+
+    def test_decode_subprocess_output_uses_utf8(self) -> None:
+        self.assertEqual(_decode_subprocess_output("{\"text\": \"안녕하세요\"}".encode("utf-8")), "{\"text\": \"안녕하세요\"}")
+        self.assertEqual(_decode_subprocess_output(b""), "")
+        self.assertEqual(_decode_subprocess_output(None), "")
+        self.assertIn("\ufffd", _decode_subprocess_output(b"\xff\xfe"))
+
+    def test_run_decodes_utf8_action_output(self) -> None:
+        code, data = self._request(
+            "POST",
+            "/run",
+            {"action": "utf8-ok"},
+            token=self.token,
+        )
+        self.assertEqual(code, 200)
+        self.assertTrue(data["ok"])
+        self.assertEqual(data["stdout"].strip(), '{"text": "안녕하세요"}')
 
     def test_mcp_lists_chat_tools_and_rejects_unknown_session(self) -> None:
         code, data = self._request(

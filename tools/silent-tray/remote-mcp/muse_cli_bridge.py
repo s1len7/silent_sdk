@@ -51,7 +51,17 @@ def build_command(args: argparse.Namespace, exe: str = "muse-cli") -> list[str]:
     return cmd
 
 
+def _configure_utf8_stdio() -> None:
+    # muse-cli는 UTF-8로 출력한다. Windows 파이프 기본 인코딩(cp949)에서는
+    # 한글·이모지를 그대로 내보내지 못하므로 UTF-8로 고정한다.
+    for stream in (sys.stdout, sys.stderr):
+        reconfigure = getattr(stream, "reconfigure", None)
+        if callable(reconfigure):
+            reconfigure(encoding="utf-8", errors="replace")
+
+
 def main(argv: list[str] | None = None) -> int:
+    _configure_utf8_stdio()
     parser = argparse.ArgumentParser(description="Allowlisted muse-cli bridge for remote-mcp.")
     parser.add_argument("--cmd", required=True, choices=ALLOWED_CMDS)
     parser.add_argument("--thread", default="")
@@ -68,7 +78,13 @@ def main(argv: list[str] | None = None) -> int:
         print(str(err), file=sys.stderr)
         return 2
 
-    kwargs: dict[str, object] = {"capture_output": True, "text": True, "check": False}
+    kwargs: dict[str, object] = {
+        "capture_output": True,
+        "text": True,
+        "encoding": "utf-8",
+        "errors": "replace",
+        "check": False,
+    }
     if sys.platform == "win32":
         kwargs["creationflags"] = getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000)
 

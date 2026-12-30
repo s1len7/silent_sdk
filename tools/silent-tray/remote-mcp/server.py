@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import hmac
 import json
+import locale
 import os
 import subprocess
 import threading
@@ -40,6 +41,22 @@ def load_config(path: Path) -> dict[str, Any]:
         if not all(isinstance(part, str) for part in spec["cmd"]):
             raise ValueError(f"action '{name}' cmd entries must be strings")
     return data
+
+
+def _decode_subprocess_output(raw: bytes | None) -> str:
+    """Decode child process output.
+
+    muse-cli·Python 도구는 UTF-8로 출력한다. Windows PowerShell 5.1처럼 파이프에
+    콘솔 코드페이지(cp949)로 출력하는 명령도 있으므로, UTF-8이 아니면 시스템
+    기본 인코딩으로 대체 디코딩한다.
+    """
+    if not raw:
+        return ""
+    try:
+        return raw.decode("utf-8")
+    except UnicodeDecodeError:
+        fallback = locale.getpreferredencoding(False) or "utf-8"
+        return raw.decode(fallback, errors="replace")
 
 
 def _truncate(text: str, limit: int) -> str:
@@ -218,7 +235,6 @@ def make_handler(
                 cwd=cwd,
                 shell=False,
                 capture_output=True,
-                text=True,
                 timeout=int(spec.get("timeout_sec", timeout_sec)),
                 check=False,
                 **run_kwargs,
@@ -229,8 +245,8 @@ def make_handler(
                 "action": action_name,
                 "exit_code": proc.returncode,
                 "elapsed_ms": elapsed_ms,
-                "stdout": _truncate(proc.stdout or "", max_output_bytes),
-                "stderr": _truncate(proc.stderr or "", max_output_bytes),
+                "stdout": _truncate(_decode_subprocess_output(proc.stdout), max_output_bytes),
+                "stderr": _truncate(_decode_subprocess_output(proc.stderr), max_output_bytes),
             }
             append_audit(
                 audit_path,
