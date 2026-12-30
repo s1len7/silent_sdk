@@ -28,6 +28,7 @@
 - [discord-bot-ops](.agents/skills/discord-bot-ops/SKILL.md): Discord 봇 연동·운영 점검 절차 (최소 권한 초대, MESSAGE_CONTENT 인텐트, 허용 목록, 2,000자 분할, 에코 방지).
 - [doc-refactor](.agents/skills/doc-refactor/SKILL.md): silent_sdk 문서 통합·폴더화·분리(4기준) 및 계층 정리, 깨진 링크 전수 검증 절차.
 - [dotenv-secret](.agents/skills/dotenv-secret/SKILL.md): 스크립트가 .env 파일의 비밀값(ID·비밀번호·토큰·API 키)을 화면·로그·문서에 남기지 않고 읽어 써야 할 때 사용. 매번 파싱 코드를 새로 쓰지 않도록 scripts/dotenv.ps1 또는 scripts/dotenv.sh를 불러 쓴다. 키가 있는지만 확인하거나, 값을 변수에만 담아 요청에 쓰는 경우에 쓴다.
+- [fast-repo-workflow](.agents/skills/fast-repo-workflow/SKILL.md): silent_sdk에서 저장소 작업·테스트·푸시가 느려지지 않게 하는 빠른 작업 흐름. 새 클론·대용량 파일 반복 열람·전체 테스트·쪼갠 연속 푸시를 피하는 4원칙과 푸시 전 체크리스트.
 - [free-model-check](.agents/skills/free-model-check/SKILL.md): 에이전트(OpenClaw, OpenCode 등)에 쓸 AI 모델을 고르거나 바꾸기 전에 사용. 무료로 답하는지와 도구 호출을 지원하는지 실제 요청으로 시험하고, 공통 규칙의 "AI 모델 선택" 순서로 비교·보고하는 절차.
 - [git-commit-push](.agents/skills/git-commit-push/SKILL.md): silent_sdk(또는 그 파생 저장소)에서 커밋·푸시를 요청받았을 때 사용. 작성자 설정, 여러 작업이 섞인 파일에서 일부만 커밋하는 법, 푸시 전 동기화 절차를 담음.
 - [git-pull](.agents/skills/git-pull/SKILL.md): /git-sync 명령어의 최신화 단계로만 사용. 뒤처짐 fast-forward와 갈렸을 때 병합 시도, 막히면 멈추는 절차.

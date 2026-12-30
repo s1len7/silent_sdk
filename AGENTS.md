@@ -82,6 +82,7 @@
 - 실행 중 쌓이는 로그·감사 기록·상태 파일은 저장소 도구 폴더에 두지 말고 `tmp/` 아래에 둘 것. 어쩔 수 없이 도구 폴더에 두면 `.gitignore`에 등록해 커밋 대상에 잡히지 않게 할 것.
 - 새 파일·폴더 이름은 영문·숫자·`-`·`_`만, 임시 파일은 `tmp/`에만 두고, 새 저장소·하위 프로젝트는 `.gitattributes`를 먼저 만들 것.
 - **토큰 소모 최소화**: 모든 에이전트는 항상 토큰 소모량을 최소화하는 방향으로 업무를 진행할 것 (왕복 핑퐁 대신 요청·답변을 한 번에 묶기, 필요한 파일·구간만 읽기, 보고·선택지는 간결하게 유지).
+- **빠른 저장소 작업 4원칙**: ① 작업마다 새 클론 금지 — 기존 작업 트리 재사용, 시작·푸시 직전 `git fetch origin main && git pull --ff-only origin main` ② `tui.py`·`page.html` 같은 대용량 파일은 전체·반복 열람 대신 `grep`으로 위치를 찾고 필요한 구간만 1회 열람 ③ 전체 테스트(450개+) 대신 변경 모듈 테스트만 먼저 실행 ④ `static-checks`의 `concurrency: cancel-in-progress: true` 때문에 쪼갠 연속 푸시 금지 — 기능 단위 묶음 푸시, 병렬 작업 시 같은 파일(`tui.py`·`page.html` 등) 수정 분담. 절차·체크리스트: [fast-repo-workflow 스킬](.agents/skills/fast-repo-workflow/SKILL.md)
 - **언제 열 것**: 커밋·푸시·브랜치·CI·파일명·파생 프로젝트 작업 전에 [.agents/rules/git-and-repo.md](.agents/rules/git-and-repo.md), 커밋·푸시 실행 시 [git-commit-push 스킬](.agents/skills/git-commit-push/SKILL.md), `static-checks` CI 실패 진단 시 [ci-debug 스킬](.agents/skills/ci-debug/SKILL.md)을 열 것.
 
 ## 3. 설계·구현·문서·로그
