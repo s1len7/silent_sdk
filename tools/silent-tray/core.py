@@ -4,6 +4,7 @@
 # (monitor-server.py), and future silent-manager add-ons.
 import sys
 import json
+import math
 import os
 from pathlib import Path
 import socket
@@ -729,6 +730,197 @@ def read_voice_state(base_dir=None, max_age=30.0):
     return state if state in VOICE_STATES else "IDLE"
 
 
+# --- 음성 에너지(실측 레벨·스펙트럼) 공유 파일 ---------------------------------
+# 음성 인식 쪽이 tmp/voice-level.json에 실측 레벨(0.0~1.0)과 대역 배열을 원자적으로
+# 쓰고, TUI·웹 Nexus가 core.resolve_voice_energy()로 읽어 오브 밝기·크기와
+# 스펙트럼 애널라이저에 같이 쓴다. 실측이 없거나 오래되면 결정론적 파형으로 대체한다.
+VOICE_LEVEL_FILENAME = "voice-level.json"
+VOICE_LEVEL_MAX_AGE = 2.0
+VOICE_LEVEL_MIN_BARS = 1
+VOICE_IDLE_NOISE_CEILING = 0.05
+_voice_level_cache = {}
+_voice_level_cache_lock = threading.Lock()
+
+
+def voice_level_path(base_dir=None):
+    """Return the shared voice-level file path (repo tmp/voice-level.json)."""
+    base = base_dir or HERE
+    return Path(os.path.normpath(os.path.join(base, "..", "..", "tmp", VOICE_LEVEL_FILENAME)))
+
+
+def _clamp_voice_unit(value):
+    """0.0~1.0 실수로 변환한다. 숫자가 아니면 ValueError."""
+    if isinstance(value, bool):
+        raise ValueError(f"voice level must be a number: {value!r}")
+    try:
+        num = float(value)
+    except (TypeError, ValueError):
+        raise ValueError(f"voice level must be a number: {value!r}")
+    if not math.isfinite(num):
+        raise ValueError(f"voice level must be finite: {value!r}")
+    return max(0.0, min(1.0, num))
+
+
+def write_voice_level(level, bands=None, base_dir=None):
+    """Persist measured voice energy (clamped 0.0~1.0) and band values atomically."""
+    value = _clamp_voice_unit(level)
+    clean_bands = []
+    if bands is not None:
+        if isinstance(bands, (str, bytes)):
+            raise ValueError("voice bands must be a sequence of numbers")
+        for band in bands:
+            clean_bands.append(_clamp_voice_unit(band))
+    payload = {"ts": time.time(), "level": value, "bands": clean_bands}
+    path = voice_level_path(base_dir)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(f"{path.name}.{os.getpid()}.tmp")
+    tmp.write_text(json.dumps(payload, ensure_ascii=False) + "\n", encoding="utf-8")
+    os.replace(tmp, path)
+    return path
+
+
+def _parse_voice_level(raw):
+    """voice-level.json 내용을 검증한다. 파손·형식 오류면 None."""
+    if not isinstance(raw, dict):
+        return None
+    try:
+        ts = float(raw.get("ts"))
+        level = _clamp_voice_unit(raw.get("level"))
+    except (TypeError, ValueError):
+        return None
+    if not math.isfinite(ts):
+        return None
+    bands_raw = raw.get("bands", [])
+    if bands_raw is None:
+        bands_raw = []
+    if not isinstance(bands_raw, list):
+        return None
+    bands = []
+    for band in bands_raw:
+        try:
+            bands.append(_clamp_voice_unit(band))
+        except ValueError:
+            return None
+    return {"ts": ts, "level": level, "bands": bands}
+
+
+def read_voice_level(max_age=VOICE_LEVEL_MAX_AGE, base_dir=None):
+    """Return a fresh measured voice level dict, or None when missing/stale/corrupt."""
+    path = voice_level_path(base_dir)
+    try:
+        st = path.stat()
+        raw_bytes = path.read_bytes()
+    except OSError:
+        return None
+    with _voice_level_cache_lock:
+        cached = _voice_level_cache.get(str(path))
+    if cached is not None and cached[0] == raw_bytes:
+        parsed = cached[1]
+    else:
+        try:
+            raw = json.loads(raw_bytes.decode("utf-8"))
+        except (UnicodeDecodeError, json.JSONDecodeError):
+            raw = None
+        parsed = _parse_voice_level(raw)
+        with _voice_level_cache_lock:
+            _voice_level_cache[str(path)] = (raw_bytes, parsed)
+    if parsed is None:
+        return None
+    now = time.time()
+    if max_age is not None:
+        if now - parsed["ts"] > max_age:
+            return None
+        if now - st.st_mtime > max_age:
+            return None
+    return {"ts": parsed["ts"], "level": parsed["level"], "bands": list(parsed["bands"])}
+
+
+def _resample_voice_bands(bands, num_bars):
+    """Resample a band list to exactly num_bars values by linear interpolation."""
+    n = max(VOICE_LEVEL_MIN_BARS, int(num_bars))
+    if not bands:
+        return []
+    if len(bands) == n:
+        return list(bands)
+    if len(bands) == 1:
+        return [bands[0]] * n
+    out = []
+    last = len(bands) - 1
+    for i in range(n):
+        pos = i * last / (n - 1) if n > 1 else 0.0
+        lo = int(math.floor(pos))
+        hi = min(last, lo + 1)
+        frac = pos - lo
+        out.append(bands[lo] * (1.0 - frac) + bands[hi] * frac)
+    return out
+
+
+def _live_bands_from_level(level, frame, num_bars):
+    """When a live level arrives without bands, draw a deterministic shape at that level."""
+    n = max(VOICE_LEVEL_MIN_BARS, int(num_bars))
+    t = float(frame or 0.0)
+    bands = []
+    for i in range(n):
+        pos = (i / (n - 1)) if n > 1 else 0.5
+        envelope = 0.4 + 0.6 * math.sin(math.pi * pos)
+        wave = 0.65 + 0.35 * math.sin(t * 0.9 + i * 0.55)
+        bands.append(_clamp_voice_unit(level * envelope * wave))
+    return bands
+
+
+def _simulated_voice_energy(state, frame, num_bars):
+    """Deterministic fallback wave when no fresh live measurement exists."""
+    n = max(VOICE_LEVEL_MIN_BARS, int(num_bars))
+    t = float(frame or 0.0)
+    name = str(state or "").strip().upper()
+    if name == "IDLE":
+        # 잔잔한 바닥: 0.05 이하의 작은 물결
+        level = min(VOICE_IDLE_NOISE_CEILING, 0.02 + 0.02 * (0.5 + 0.5 * math.sin(t * 0.7)))
+        bands = []
+        for i in range(n):
+            ripple = 0.5 + 0.5 * math.sin(t * 0.5 + i * 0.9)
+            bands.append(min(VOICE_IDLE_NOISE_CEILING, 0.01 + 0.03 * ripple))
+        return level, bands
+    # LISTENING / PROCESSING / SPEAKING: 활발하지만 부드럽게 이어지는 결정론적 파형
+    if name == "LISTENING":
+        speed, base, amp = 0.55, 0.42, 0.42
+    elif name == "PROCESSING":
+        speed, base, amp = 0.85, 0.52, 0.42
+    elif name == "SPEAKING":
+        speed, base, amp = 0.95, 0.58, 0.46
+    else:
+        speed, base, amp = 0.70, 0.46, 0.42
+    bands = []
+    for i in range(n):
+        pos = (i / (n - 1)) if n > 1 else 0.5
+        envelope = 0.45 + 0.55 * math.sin(math.pi * pos)
+        wave = 0.5 + 0.5 * (math.sin(t * speed + i * 0.55)
+                            * math.cos(t * speed * 0.37 + i * 0.21))
+        bands.append(_clamp_voice_unit(base * envelope * 0.55 + amp * envelope * wave))
+    level = _clamp_voice_unit(sum(bands) / len(bands)) if bands else 0.0
+    return level, bands
+
+
+def resolve_voice_energy(state, frame, num_bars=16, base_dir=None):
+    """Return (level, bands, source) for the Nexus orb and spectrum analyzer.
+
+    A fresh live measurement (tmp/voice-level.json) wins with source="live".
+    Otherwise a deterministic wave is derived from state/frame with
+    source="simulated": IDLE stays at a calm floor (<= 0.05), while
+    LISTENING/PROCESSING/SPEAKING produce an active smooth waveform.
+    """
+    n = max(VOICE_LEVEL_MIN_BARS, int(num_bars))
+    live = read_voice_level(base_dir=base_dir)
+    if live is not None:
+        level = live["level"]
+        bands = _resample_voice_bands(live["bands"], n)
+        if not bands:
+            bands = _live_bands_from_level(level, frame, n)
+        return level, bands, "live"
+    level, bands = _simulated_voice_energy(state, frame, n)
+    return level, bands, "simulated"
+
+
 DEFAULT_AGENT_CHAT_MODEL = "agent-bridge.local/junie-lite"
 
 
@@ -1066,6 +1258,9 @@ THEMES = {
     # 정통 IBM EGA 16색 — 모든 RGB 값이 EGA_16 안에 있어야 한다
     "ega": {
         "label": "EGA 16",
+        # IBM EGA 16색 밖의 색을 쓰지 않는 테마 표시(오브 밝기·스펙트럼도 팔레트 색만 쓴다)
+        "restrictedPalette": True,
+        "spectrumRainbow": False,
         "bannerStyle": "steps",
         "bg": (0, 0, 0),
         "border": (0, 170, 170),
