@@ -6,7 +6,7 @@
 flowchart LR
     T[tools/] --> A[에이전트·자동화<br/>agent-bridge · agent-auto-resume<br/>headless-agent · claude-switch · happy · channel-ops]
     T --> I[원격·인프라·보안<br/>remote-mcp · bw-session<br/>ddns · ssh-key-backup · decrypt-log · quick-tunnel]
-    T --> D[저장소·문서·앱<br/>silent-update-repository · doctor<br/>m11 · codyssey · silent-tray]
+    T --> D[저장소·문서·앱<br/>silent-update-repository · doctor<br/>m11 · m11-opentui · codyssey · silent-tray]
 ```
 
 ## 1. 에이전트·자동화
@@ -49,6 +49,7 @@ flowchart LR
 | [silent-tray](silent-tray/README.md) | 백그라운드 서비스 상태를 작업 표시줄 트레이로 표시 |
 | [youtube](silent-tray/youtube/README.md) | 유튜브 탭 싱글톤 재생·일시정지와 광고 스킵 감시 공용 모듈 |
 | [m11](m11/README.md) | Mdir III 감성 터미널 파일 관리자 |
+| [m11-opentui](m11-opentui/README.md) | Mdir III 감성 듀얼 패널 OpenTUI PoC (Bun + TypeScript) |
 | [bank-statement-ocr](bank-statement-ocr/README.md) | 은행 거래내역 스캔 로컬 OCR → 엑셀 변환 |
 | [gmail-ci-cleanup](gmail-ci-cleanup/README.md) | Gmail 오래된 CI 실패 알림·스팸 피싱 메일 정리와 광고·소식 메일 자동 수신거부 Apps Script |
 | [silent-log](silent-log/README.md) | bash·PowerShell·Python 공통 로그 라이브러리 |
