@@ -1007,6 +1007,42 @@ def _enable_vt_on_windows():
 
 
 
+
+class _FrameDiffer:
+    """Line-by-line VT diff renderer with synchronized output (OpenTUI-style)."""
+
+    def __init__(self):
+        self._prev_lines = []
+        self._prev_size = None
+
+    def reset(self):
+        self._prev_lines = []
+        self._prev_size = None
+
+    def render(self, frame, size=None):
+        lines = frame.split("\n")
+        if self._prev_size != size or not self._prev_lines:
+            self._prev_lines = lines
+            self._prev_size = size
+            body = "\n".join(f"\x1b[{i + 1};1H{ln}\x1b[K" for i, ln in enumerate(lines))
+            return f"\x1b[?2026h{body}\x1b[J\x1b[?2026l"
+
+        chunks = []
+        for i, ln in enumerate(lines):
+            prev = self._prev_lines[i] if i < len(self._prev_lines) else None
+            if ln != prev:
+                chunks.append(f"\x1b[{i + 1};1H{ln}\x1b[K")
+        if len(self._prev_lines) > len(lines):
+            for i in range(len(lines), len(self._prev_lines)):
+                chunks.append(f"\x1b[{i + 1};1H\x1b[K")
+
+        self._prev_lines = lines
+        self._prev_size = size
+        if not chunks:
+            return ""
+        return "\x1b[?2026h" + "".join(chunks) + "\x1b[?2026l"
+
+
 def _load_repo_size_module():
     """Load sibling repo-size.py dynamically without duplicating scan/fmt logic."""
     import importlib.util
@@ -1199,6 +1235,12 @@ def run_tui(config_path, screensaver_img=None):
     finally:
         _spin_done.set()
     pending = {}  # name -> True (Processing 표시)
+    differ = _FrameDiffer()
+    status_polling = False
+    status_poll_lock = threading.Lock()
+    last_status_poll = time.monotonic()
+    last_ime_check = 0.0
+    last_view = None
     results = []  # (message, new_status or None, new_update_info or None)
     results_lock = threading.Lock()
 
@@ -1234,6 +1276,38 @@ def run_tui(config_path, screensaver_img=None):
 
     _state_file = os.path.join(base_dir, "voice-state.txt")
     try:
+        def _write_frame(frame_str, view_name, size):
+            nonlocal last_view
+            if view_name != last_view:
+                differ.reset()
+                last_view = view_name
+            out = differ.render(frame_str, size=size)
+            if out:
+                sys.stdout.write(out)
+                sys.stdout.flush()
+
+        def _poll_status_bg():
+            nonlocal status_polling, last_status_poll
+            with status_poll_lock:
+                if status_polling:
+                    return
+                status_polling = True
+                last_status_poll = time.monotonic()
+            def work():
+                nonlocal status_polling
+                try:
+                    ns = core.build_status(config_path, force=False, base_dir=base_dir, include_overview=False)
+                    with results_lock:
+                        results.append(("", ns, None))
+                except Exception:
+                    pass
+                finally:
+                    with status_poll_lock:
+                        status_polling = False
+            threading.Thread(target=work, daemon=True).start()
+
+        sys.stdout.write("\x1b[?25l")
+        sys.stdout.flush()
         while True:
             try:
                 if os.path.exists(_state_file) and time.time() - os.path.getmtime(_state_file) < 30:
@@ -1245,7 +1319,8 @@ def run_tui(config_path, screensaver_img=None):
             with results_lock:
                 done, results[:] = results[:], []
             for msg, new_status, new_update in done:
-                message = msg
+                if msg:
+                    message = msg
                 if new_status is not None:
                     status = new_status
                 if new_update is not None:
@@ -1299,8 +1374,7 @@ def run_tui(config_path, screensaver_img=None):
                                            show_orb=ss_show_orb, fps=fps_value,
                                            chat_log=chat_log, chat_input=chat_input)
                 ss_frame += 1
-                sys.stdout.write("\x1b[H" + frame + "\x1b[J" + "\n")
-                sys.stdout.flush()
+                _write_frame(frame, "nexus", (sw, sh))
                 next_frame_at += SS_FRAME_INTERVAL
                 key = _read_key(timeout=max(0.0, next_frame_at - time.monotonic()))
                 if next_frame_at < time.monotonic() - SS_FRAME_INTERVAL:
@@ -1337,8 +1411,7 @@ def run_tui(config_path, screensaver_img=None):
                     fps=fps_value,
                 )
                 ss_frame += 1
-                sys.stdout.write("\x1b[H" + frame + "\x1b[J" + "\n")
-                sys.stdout.flush()
+                _write_frame(frame, "screensaver", (sw, sh))
                 next_frame_at += SS_FRAME_INTERVAL
                 key = _read_key(timeout=max(0.0, next_frame_at - time.monotonic()))
                 if next_frame_at < time.monotonic() - SS_FRAME_INTERVAL:
@@ -1363,7 +1436,10 @@ def run_tui(config_path, screensaver_img=None):
 
             logs = _read_tail_logs(base_dir, limit=5) if show_logs else None
             ts = shutil.get_terminal_size((80, 24))
-            ime_lang = _detect_ime_lang(ime_lang)
+            now_mono = time.monotonic()
+            if now_mono - last_ime_check >= 0.5:
+                ime_lang = _detect_ime_lang(ime_lang)
+                last_ime_check = now_mono
             frame = render_frame(
                 status,
                 selected=selected,
@@ -1378,8 +1454,7 @@ def run_tui(config_path, screensaver_img=None):
                 ime_lang=ime_lang,
                 fps=fps_value,
             )
-            sys.stdout.write("\x1b[?25l\x1b[H" + frame + "\x1b[J" + "\n")
-            sys.stdout.flush()
+            _write_frame(frame, "main", (ts.columns, ts.lines))
 
             key = _read_key(timeout=0.1 if pending else 0.5)  # 마퀴·시계 갱신
             if not key:
@@ -1387,7 +1462,8 @@ def run_tui(config_path, screensaver_img=None):
                     screensaver = True
                     ss_frame = 0
                     continue
-                status = core.build_status(config_path, force=False, base_dir=base_dir, include_overview=False)
+                if time.monotonic() - last_status_poll >= 1.5:
+                    _poll_status_bg()
                 continue
             last_input = time.monotonic()
 
