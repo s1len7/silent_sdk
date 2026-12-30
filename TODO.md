@@ -11,7 +11,6 @@ silent_sdk 개선 작업 목록입니다.
 - [ ] silent-tray 리브랜딩 (폴더·참조, `silent-manager` 등)
 
 ## Active
-- [ ] 리네이밍 잔여 정리: agent-bridge가 silent-tray 밑으로 이동한 뒤 남은 이름·경로·예약 작업 리네이밍을 silent-tray 방에서 이어서 처리 (2026-12-30 agent-bridge 방에서 이관)
 
 - [ ] GitHub Pages(`docs/index.html`)에 `StatiCrypt` AES-256 암호화 적용 (`PAGES_ENCRYPT` true/false 원복 스위치 + `PAGES_PASSWORD` Secret + `.github/workflows/pages.yml` + `Settings → Pages → GitHub Actions`) (2026-12-28)
 - [ ] GLaDOS 컨셉 적용 (2026-12-28 계획)
@@ -63,6 +62,7 @@ silent_sdk 개선 작업 목록입니다.
 
 
 ## Completed
+- [x] 리네이밍 잔여 정리: agent-bridge가 silent-tray 밑으로 이동한 뒤 남은 이름·경로·예약 작업 리네이밍을 silent-tray 방에서 이어서 처리 (2026-12-30 agent-bridge 방에서 이관)
  
 - [x] 리눅스·macOS bash 모듈 의미 점검: 파일 존재만이 아니라 PATH, 실행 권한, 서비스 등록, 그룹 소속까지 확인하는지 모듈별로 본다. (82개 `setup[-_]*.sh` 전수 정적 점검 완료, `setup_codyssey_proxy.sh` `launchctl list` 확인 보강)
 - [x] 로그 포맷 통일: 모듈 출력 첫 줄 형식(환경 정보, 분기 결과, 완료·SKIP·FAIL 사유), 전체 셋업 요약 표 형식(모듈명, 결과, 소요시간, 사유), 파일 로그 logfmt를 맞춘다. 공용 로깅 함수에 형식 함수를 넣고 모듈이 손봐질 때마다 옮기는 방식.
