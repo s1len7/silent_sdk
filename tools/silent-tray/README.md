@@ -75,6 +75,29 @@ TUI·웹·트레이가 함께 읽는 설정입니다.
 | Nexus 채팅 입력 | `/rain` · `/레인` |
 | 웹 | 상단 `레인` 버튼 · `r` 키 · 주소에 `?rain=0`을 붙여 끈 채로 열기 |
 
+## 터미널 이미지 미리보기 (실험)
+
+터미널에서 그림 파일(PNG·JPEG)을 글자와 색으로 미리 보여 주는 실험 기능입니다. 정본은 `term_image.py` 한 파일이고, 외부 패키지는 꼭 필요하지 않습니다(`Pillow`가 있으면 크기 조절과 하프블록 출력에 씁니다).
+
+| 프로토콜 | 자동 감지 조건 | 출력 | 한계 |
+| --- | --- | --- | --- |
+| `kitty` | `KITTY_WINDOW_ID`, `GHOSTTY_RESOURCES_DIR`, `TERM`에 `kitty`/`ghostty` | Kitty Graphics Protocol(4096바이트씩 base64 청크) | JPEG는 `Pillow`가 있어야 PNG로 바꿔 보냄 |
+| `iterm2` | `ITERM_SESSION_ID`, `TERM_PROGRAM`이 `iTerm.app`·`WezTerm`·`vscode`·`Tabby` | iTerm2 Inline Images(OSC 1337, 칸 단위 `width`/`height`) | iTerm2 계열이 아닌 터미널에서는 안 보임 |
+| `sixel` | `WT_SESSION`(Windows Terminal 1.22+), `TERM`에 `sixel`/`foot`/`mlterm` | 하프블록 트루컬러로 폴백 | Sixel 인코더는 아직 없음(감지만 하고 하프블록으로 그림) |
+| `halfblock` | 그 밖의 모든 터미널(TTY·비TTY 공통) | `▀` 문자 + 24-bit ANSI 트루컬러 | `Pillow`가 없으면 안내 문구만 출력 |
+
+- 자동 감지는 `kitty` → `iterm2` → `sixel` → `halfblock` 순서로 먼저 맞는 것을 고릅니다.
+- 기본 크기는 `60`칸 × `24`행까지이며 `--cols`/`--rows`로 바꿉니다. 그림 비율은 유지하고, 하프블록은 한 칸에 위·아래 2픽셀을 `▀`의 전경색·배경색으로 합성합니다.
+- Windows Terminal은 1.22 이상에서 Sixel을 지원하지만, 감지는 `WT_SESSION` 유무만 보므로 구버전에서는 `--protocol halfblock`으로 직접 지정하는 편이 안전합니다.
+
+```bash
+python tools/silent-tray/cli.py image-preview assets/preview.png
+python tools/silent-tray/cli.py image-preview assets/preview.png --protocol halfblock --cols 40 --rows 12
+python tools/silent-tray/cli.py image-preview --detect
+python tools/silent-tray/cli.py detect-protocol
+python tools/silent-tray/term_image.py assets/preview.png --protocol kitty --cols 40 --rows 12
+```
+
 ## 공통화 구조
 
 성격이 같은 로직은 한 곳에 두고 TUI·웹·트레이가 함께 씁니다.
@@ -86,6 +109,7 @@ TUI·웹·트레이가 함께 읽는 설정입니다.
 | `web/tui_page.py`·`web/page.html` | 서버가 그린 프레임을 웹에 표시하고 입력·탭·Repo Size 요청을 전달합니다 |
 | `platform_ops.py` | 크로스플랫폼 OS 어댑터(`psutil` 조회 + OS별 예약 작업 제어) |
 | `tray.py` | `pystray` 기반 크로스플랫폼 트레이 런처 |
+| `term_image.py` | 터미널 이미지 프로토콜 감지(`detect_protocol`)와 미리보기 렌더(`render_image`) 정본(Kitty·iTerm2·Sixel·하프블록) |
 
 - **음성 상태(`voice-state`)**: `tmp/voice-state.txt`에 `IDLE`/`LISTENING`/`PROCESSING`을 쓰고, TUI·웹이 `core.read_voice_state()`로 읽습니다. 30초 넘게 갱신이 없으면 `IDLE`로 봅니다. 정본은 `core.py`의 `write_voice_state()`/`read_voice_state()` 한 곳입니다.
 - **agent-bridge 채팅**: TUI Nexus와 웹 Nexus가 같은 `core.send_agent_chat()`을 씁니다. 토큰과 주소는 `core.load_agent_bridge_target()`이 `agent-bridge` 설정에서 찾습니다.
@@ -182,7 +206,8 @@ Get-ScheduledTask -TaskName 'silent-tray' | Select-Object TaskName, State
 ## 파일
 
 - `core.py`: 서비스·프로세스·SSH 상태 조회, 제어, 버전 계산(git CalVer)·자체 업데이트(`check_update`, `apply_update`), 페어링 주소(`get_pair_urls`), 음성 상태(`voice-state`), agent-bridge 채팅(`send_agent_chat`), 음성 백엔드(`get_voice_status`/`switch_voice_backend`), 화면 전환 설정(`load_tui_keybindings`), OS 어댑터 재노출, 시스템 리소스 조회(`get_system_resources`)가 모인 공용 코어입니다 (표준 라이브러리 전용, CLI·TUI·웹·트레이 공용).
-- `cli.py`: `core.py` 위의 경량 CLI 진입점입니다 (`python cli.py status|ssh|start|stop|version|check-update|pair|voice-status|voice-switch|voice-ensure|theme|theme-set [--json]`).
+- `cli.py`: `core.py` 위의 경량 CLI 진입점입니다 (`python cli.py status|ssh|start|stop|version|check-update|pair|voice-status|voice-switch|voice-ensure|theme|theme-set|image-preview|detect-protocol [--json]`).
+- `term_image.py`: 터미널 이미지 미리보기의 단일 정본 모듈입니다. `detect_protocol()`(환경 변수 기반 Kitty·iTerm2·Sixel·하프블록 감지)과 `render_image()`(프로토콜별 직렬화), 단독 CLI(`python term_image.py <path> [--protocol auto|kitty|iterm2|sixel|halfblock] [--cols N] [--rows N] [--detect]`)를 제공합니다. `Pillow`는 있으면 쓰고 없으면 하프블록은 안내 문구를, Kitty는 PNG 직접 전송을 씁니다.
 - `tui.py`: `core.py` 위의 무의존성 경량 TUI입니다 (`python tui.py [--once|--screensaver-once|--voice-once]`). Nexus·TUI Monitor·Repo Size 화면, 두벌식 한글 단축키(`[한]/[EN]` 배지), 공용 터미널 크기 클램핑, 코드레인·뉴럴 오브, Windows `ReadConsoleInputW` 입력을 지원합니다.
 - `tray.py`: `pystray` 기반 크로스플랫폼 트레이 런처입니다. 서비스 상태·시작/중지, 음성 백엔드 전환, 테마(가능할 때), Nexus 웹 열기, 종료를 `core.py` 호출로 제공합니다.
 - `platform_ops.py`: 크로스플랫폼 OS 어댑터입니다. `psutil` 우선 조회(`iter_processes`, `find_listening_ports`, `has_psutil`)와 Windows·macOS·Linux 예약 작업 어댑터(`get_platform_adapter`)를 제공합니다. 시스템 리소스 조회(`get_system_resources`)도 여기 있습니다.
