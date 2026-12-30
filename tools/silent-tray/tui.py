@@ -4,6 +4,7 @@
 # inspired top/bottom bars, filter (/), log preview toggle (l), and live
 # update loading indicator. Works with msvcrt (Windows) or termios (POSIX).
 import argparse
+import colorsys
 import ctypes
 import datetime
 import math
@@ -130,6 +131,15 @@ SS_DRIFT = {"x_freq": 0.07, "x_amp": 0.06, "x_phase": 0.0,
 SS_ORB = {"max_r_w": 0.38, "max_r_h": 0.40, "core_r": 0.62, "ring_r": 0.88,
           "core_inner": 0.33, "core_outer": 0.90, "ring_width": 0.38,
           "wobble1": 0.16, "wobble2": 0.12, "wobble_scale": 0.22}
+# 음성 레벨(0.0~1.0)에 따른 오브 반지름·맥박·밝기 배수. 레벨이 없으면(voice_level=None)
+# 기존 화면과 똑같이 배수 1.0으로 그린다.
+SS_ORB_LEVEL_SCALE_MIN = 0.88
+SS_ORB_LEVEL_SCALE_MAX = 1.16
+SS_ORB_LEVEL_LUM_MIN = 0.55
+SS_ORB_LEVEL_LUM_MAX = 1.25
+SPECTRUM_GLYPHS = " ▁▂▃▄▅▆▇█"
+SPECTRUM_RAINBOW_SATURATION = 0.85
+SPECTRUM_RAINBOW_HUE_SPAN = 0.82
 # 하위 호환용 기본 테마(crt-green) 팔레트. 실제 렌더는 core.THEMES[테마] 정본을 쓴다.
 SS_COLORS = core.THEMES[core.DEFAULT_TUI_THEME]
 SS_HINT_SUFFIX = "[Space]상태 [a]오브/아트 [r]레인 [Esc]복귀"
@@ -211,6 +221,91 @@ def _fit_frame_to_viewport(frame, max_width, max_height):
     """Clamp every rendered view to the shared viewport width and height."""
     lines = frame.split("\n")[: max(1, int(max_height))]
     return "\n".join(_truncate_ansi(ln, max(1, int(max_width))) for ln in lines)
+
+
+def _scale_rgb(rgb, factor):
+    """RGB 튜플을 밝기 배수로 조절한다(0~255 클램프)."""
+    return tuple(max(0, min(255, int(round(float(c) * factor)))) for c in rgb[:3])
+
+
+def _resample_spectrum_bands(bands, count):
+    """대역 목록을 count개 막대로 선형 보간해 맞춘다."""
+    count = max(1, int(count))
+    if not bands:
+        return []
+    if len(bands) == count:
+        return list(bands)
+    if len(bands) == 1:
+        return [bands[0]] * count
+    out = []
+    last = len(bands) - 1
+    for i in range(count):
+        pos = i * last / (count - 1) if count > 1 else 0.0
+        lo = int(pos)
+        hi = min(last, lo + 1)
+        frac = pos - lo
+        out.append(bands[lo] * (1.0 - frac) + bands[hi] * frac)
+    return out
+
+
+def render_spectrum_bars(bands, width, height=2, palette=None, rainbow=True):
+    """스펙트럼 애널라이저(▁▂▃▄▅▆▇█)를 폭·높이에 맞춰 그린다.
+
+    막대 수는 폭에 맞춰 줄이고(막대 1칸 + 간격 1칸), 값 0.0~1.0은 height*8칸
+    높이로 매핑해 오버플로가 없다. rainbow=True(기본)면 ANSI 트루컬러 무지개
+    그라데이션, False면 palette(테마 팔레트)의 색만 쓴다(EGA 호환).
+    빈 입력·0 이하 크기면 빈 문자열.
+    """
+    try:
+        width = int(width)
+        height = int(height)
+    except (TypeError, ValueError):
+        return ""
+    if width <= 0 or height <= 0 or not bands:
+        return ""
+    vals = []
+    for band in bands:
+        try:
+            value = float(band)
+        except (TypeError, ValueError):
+            value = 0.0
+        if value != value:  # NaN
+            value = 0.0
+        vals.append(max(0.0, min(1.0, value)))
+    if not vals:
+        return ""
+    max_bars = max(1, (width + 1) // 2)  # 막대 n개 + 간격 n-1칸 <= width
+    count = min(len(vals), max_bars)
+    vals = _resample_spectrum_bands(vals, count)
+    pal = _theme_palette(palette)
+    # EGA처럼 제한 팔레트 테마는 레인보우 대신 테마 색만 쓴다.
+    use_rainbow = bool(rainbow) and pal.get("spectrumRainbow") is not False
+    total_units = height * 8
+    rows = []
+    for row in range(height):
+        cells = []
+        for i, value in enumerate(vals):
+            units = int(round(value * total_units)) - (height - 1 - row) * 8
+            units = max(0, min(8, units))
+            glyph = SPECTRUM_GLYPHS[units]
+            if glyph != " ":
+                t = (i / (count - 1)) if count > 1 else 0.0
+                if use_rainbow:
+                    hue = (t * SPECTRUM_RAINBOW_HUE_SPAN
+                           + (row / max(1, height)) * 0.06) % 1.0
+                    r, g, b = colorsys.hsv_to_rgb(hue, SPECTRUM_RAINBOW_SATURATION, 1.0)
+                    r, g, b = int(r * 255), int(g * 255), int(b * 255)
+                else:
+                    shades = pal.get("orb_shades") or [pal.get("orb_body", (96, 255, 144))]
+                    idx = min(len(shades) - 1, max(0, int(t * len(shades))))
+                    r, g, b = shades[idx]
+                cells.append(_rgb(glyph, r, g, b, True, bold=units >= 7))
+            else:
+                cells.append(" ")
+            if i < count - 1:
+                cells.append(" ")
+        rows.append(_truncate_ansi("".join(cells), width))
+    return "\n".join(rows)
 
 
 
@@ -569,6 +664,7 @@ def render_screensaver_frame(
     fps=None,
     version=None,
     theme=None,
+    voice_level=None,
 ):
     """Render unified green code-rain screensaver with optional neural voice orb."""
     pal = _theme_palette(theme)
@@ -600,9 +696,24 @@ def render_screensaver_frame(
     aspect = SS_ASPECT
     speed = SS_SPEED.get(voice_state, SS_SPEED_DEFAULT)
     pulse_amp = SS_PULSE_AMP["IDLE"] if voice_state == "IDLE" else SS_PULSE_AMP["default"]
-    pulse = 1.0 + pulse_amp * math.sin(t_frame * speed)
+    level_val = None
+    if voice_level is not None:
+        try:
+            level_val = max(0.0, min(1.0, float(voice_level)))
+        except (TypeError, ValueError):
+            level_val = None
+    if level_val is None:
+        orb_scale, lum_factor, level_pulse = 1.0, 1.0, 1.0
+    else:
+        orb_scale = (SS_ORB_LEVEL_SCALE_MIN
+                     + (SS_ORB_LEVEL_SCALE_MAX - SS_ORB_LEVEL_SCALE_MIN) * level_val)
+        lum_factor = (SS_ORB_LEVEL_LUM_MIN
+                      + (SS_ORB_LEVEL_LUM_MAX - SS_ORB_LEVEL_LUM_MIN) * level_val)
+        level_pulse = 0.4 + 0.6 * level_val
+    restricted = bool(pal.get("restrictedPalette"))
+    pulse = 1.0 + pulse_amp * level_pulse * math.sin(t_frame * speed)
     t = t_frame * speed
-    max_r = min((width / aspect) * SS_ORB["max_r_w"], height * SS_ORB["max_r_h"])
+    max_r = min((width / aspect) * SS_ORB["max_r_w"], height * SS_ORB["max_r_h"]) * orb_scale
     # Neural orb center drifts gently around screen center, balanced in both axes
     cx, cy = _orb_drift_center(t_frame, width, height, max_r)
     core_r = max_r * SS_ORB["core_r"] * pulse
@@ -634,6 +745,8 @@ def render_screensaver_frame(
                 if eff_r < core_r * SS_ORB["core_inner"]:
                     orb_ch = SS_GLYPHS["core_a"] if (x + y + int(t_frame)) % 2 == 0 else SS_GLYPHS["core_b"]
                     orb_rgb = pal["orb_core"]
+                    if not restricted and lum_factor != 1.0:
+                        orb_rgb = _scale_rgb(orb_rgb, lum_factor)
                     orb_bold = True
                 elif eff_r < core_r * SS_ORB["core_outer"]:
                     shade = math.sin(ang * SS_FORMULA["shade_ang"] + dist_orb * SS_FORMULA["shade_dist"] - t * SS_FORMULA["shade_t"])
@@ -642,11 +755,18 @@ def render_screensaver_frame(
                     shades = pal["orb_shades"] if voice_state != "IDLE" else pal["orb_shades_idle"]
                     depth = 1 - min(1.0, eff_r / (core_r * SS_ORB["core_outer"]))
                     level = (shade + 1) / 2 * 0.6 + depth * 0.4
-                    orb_rgb = shades[min(4, max(0, int(level * 5)))]
+                    shade_idx = min(4, max(0, int(level * 5)))
+                    if level_val is not None:
+                        shade_idx = min(4, shade_idx + int(round(level_val * 2)))
+                    orb_rgb = shades[shade_idx]
+                    if not restricted and lum_factor != 1.0:
+                        orb_rgb = _scale_rgb(orb_rgb, lum_factor)
                     orb_bold = shade > SS_FORMULA["shade_bold"]
                 elif abs(dist_orb - ring_r) < SS_ORB["ring_width"] and (int((ang + math.pi) * SS_FORMULA["ring_segments"]) + int(t_frame) // 2) % 3 != 0:
                     orb_ch = SS_GLYPHS["ring_cross"] if (abs(dx) < SS_FORMULA["cross_dx"] or abs(dy) < SS_FORMULA["cross_dy"]) else SS_GLYPHS["ring_dot"]
                     orb_rgb = pal["orb_ring"] if voice_state != "IDLE" else pal["orb_ring_idle"]
+                    if not restricted and lum_factor != 1.0:
+                        orb_rgb = _scale_rgb(orb_rgb, lum_factor)
 
             if orb_ch is not None:
                 row.append(_rgb(orb_ch, *orb_rgb, color_on, bold=orb_bold))
@@ -847,10 +967,12 @@ def _orb_free_right_col(width, height):
     """VUI 오브가 칠 수 있는 가로 범위의 오른쪽 끝 다음 칸(0-based).
 
     render_screensaver_frame의 max_r·orb_r·유영 진폭 공식을 그대로 써서
-    SYS 패널이 오브와 겹치지 않는 자리를 계산한다.
+    SYS 패널이 오브와 겹치지 않는 자리를 계산한다. 음성 레벨 1.0에서
+    오브가 커지는 최대 배수(SS_ORB_LEVEL_SCALE_MAX)까지 포함한다.
     """
     width, height = _clamp_size(width, height)
     max_r = min((width / SS_ASPECT) * SS_ORB["max_r_w"], height * SS_ORB["max_r_h"])
+    max_r *= SS_ORB_LEVEL_SCALE_MAX
     orb_r = (max_r * SS_ORB["ring_r"] + SS_ORB["ring_width"]
              + max_r * SS_ORB["wobble_scale"] * (SS_ORB["wobble1"] + SS_ORB["wobble2"]))
     center_x, center_y = (width - 1) / 2.0, (height - 1) / 2.0
@@ -939,6 +1061,48 @@ def nexus_sys_click_action(x, y, width, height, minimized=False, sys_minimized=F
     if row == lay["button_row"] and lay["button_col"] <= col < lay["button_col"] + lay["button_w"]:
         return lay["action"]
     return None
+
+
+NEXUS_SPECTRUM_MAX_WIDTH_RATIO = 0.72
+NEXUS_SPECTRUM_MIN_WIDTH = 16
+NEXUS_SPECTRUM_SAFE_LEFT_MIN = 8
+
+
+def nexus_spectrum_layout(width, height, minimized=False, sys_info=None, sys_minimized=False,
+                          chat_height=None):
+    """Nexus 스펙트럼 애널라이저 자리(행·열). 오브 아래~채팅창 위 중앙이다.
+
+    채팅 패널(vui_h행부터)과 겹치지 않고, VUI 힌트 줄(vui_h-1) 바로 위에 놓는다.
+    SYS 패널과 같은 행이면 SYS 왼쪽 빈 곳으로 줄여 밀고, 자리가 없으면 None.
+    """
+    lay = nexus_chat_layout(width, height, minimized, chat_height=chat_height)
+    w, vui_h = lay["width"], lay["vui_h"]
+    if vui_h < 6 or w < 8:
+        return None
+    spec_h = 2 if vui_h >= 12 else 1
+    bottom_row = vui_h - 2  # 힌트 줄(vui_h-1) 바로 위
+    rows = [r for r in range(bottom_row - spec_h + 1, bottom_row + 1) if r >= 1]  # 시계 줄(0) 회피
+    if not rows:
+        return None
+    spec_h = len(rows)
+    spec_w = min(w - 2, max(NEXUS_SPECTRUM_MIN_WIDTH, int(w * NEXUS_SPECTRUM_MAX_WIDTH_RATIO)))
+    spec_w = max(1, min(spec_w, w))
+    area_left, area_right = 0, w  # [left, right)
+    if sys_info is not None or sys_minimized:
+        slay = nexus_sys_layout(width, height, minimized, sys_minimized, chat_height=chat_height)
+        sys_rows = range(slay["row"], slay["row"] + slay["h"])
+        if any(r in sys_rows for r in rows):
+            # 넓은 SYS 박스는 오른쪽 정렬이다. 그 왼쪽 빈 곳만 쓴다.
+            area_right = slay["col"]
+            if area_right < NEXUS_SPECTRUM_SAFE_LEFT_MIN:
+                return None
+    avail_w = area_right - area_left
+    spec_w = min(spec_w, avail_w)
+    if spec_w < 8:
+        return None
+    col = area_left + max(0, (avail_w - spec_w) // 2)
+    return {"rows": rows, "row": rows[0], "height": spec_h, "col": col,
+            "width": spec_w}
 
 
 def _nexus_sys_title_parts(w, label):
@@ -1308,7 +1472,8 @@ def render_nexus_frame(width=78, height=24, frame_no=0, names=None, color=None,
                        voice_state="PROCESSING", show_orb=True, show_rain=True, fps=None,
                        chat_log=None, chat_input="", minimized=False, focused=True,
                        version=None, art_lines=None, theme=None,
-                       sys_info=None, sys_minimized=False, chat_height=None):
+                       sys_info=None, sys_minimized=False, chat_height=None,
+                       voice_level=None, voice_bands=None):
     """Nexus: 위쪽 VUI(오브+코드레인), 아래쪽 채팅 패널(완전한 박스 프레임).
 
     minimized=True면 채팅 패널이 복원 버튼([□])이 있는 제목줄 한 줄로 접히고
@@ -1317,16 +1482,38 @@ def render_nexus_frame(width=78, height=24, frame_no=0, names=None, color=None,
     sys_info(dict)가 있으면 SYS 리소스 패널을 겹쳐 그린다. 넓은 화면은 VUI 오른쪽 위,
     좁은 화면은 채팅 패널 바로 위 1줄 컴팩트 바다. sys_minimized=True면 제목줄만 남긴다.
     chat_height가 있으면 clamp_nexus_chat_height로 클램프한 높이를 쓴다(None=자동).
+    voice_level/voice_bands(0.0~1.0)가 없으면 core.resolve_voice_energy()로 상태·프레임
+    기반 값을 구해 오브 밝기·크기와 오브 아래 스펙트럼 애널라이저에 쓴다.
     """
     pal = _theme_palette(theme)
     color_on = _use_color(color)
+    orb_arg = None  # voice_level을 넘기지 않은 기존 호출은 오브를 기존 그대로 그린다
+    if voice_level is None:
+        if voice_bands:
+            resolved_bands = list(voice_bands)
+        else:
+            _level, resolved_bands, _src = core.resolve_voice_energy(voice_state, frame_no)
+    else:
+        try:
+            orb_level = max(0.0, min(1.0, float(voice_level)))
+        except (TypeError, ValueError):
+            orb_level = 0.0
+        orb_arg = orb_level
+        if voice_bands:
+            resolved_bands = list(voice_bands)
+        else:
+            n = 16
+            resolved_bands = [
+                max(0.0, min(1.0, orb_level * (0.45 + 0.55 * math.sin(math.pi * i / (n - 1)))))
+                for i in range(n)
+            ]
     lay = nexus_chat_layout(width, height, minimized, chat_height=chat_height)
     width, height = lay["width"], lay["height"]
     chat_h, vui_h = lay["chat_h"], lay["vui_h"]
     top = render_screensaver_frame(width=width, height=vui_h, frame_no=frame_no,
                                    names=names, color=color, voice_state=voice_state,
                                    show_orb=show_orb, show_rain=show_rain, fps=fps, version=version,
-                                   art_lines=art_lines, theme=pal)
+                                   art_lines=art_lines, theme=pal, voice_level=orb_arg)
     # VUI 최소 높이(12)보다 낮은 터미널에서도 채팅 바가 잘리지 않게 줄 수를 맞춘다
     top_lines = top.split("\n")[:vui_h]
     if sys_info is not None or sys_minimized:
@@ -1340,6 +1527,27 @@ def render_nexus_frame(width=78, height=24, frame_no=0, names=None, color=None,
                 if _disp_width(base) < slay["col"] + slay["w"]:
                     base += " " * (slay["col"] + slay["w"] - _disp_width(base))
                 top_lines[r] = _overlay_ansi(base, slay["col"], slay["w"], box_line)
+    # 오브 아래 ~ 채팅창 위 중앙에 스펙트럼 애널라이저(높이 부족 시 1줄·생략)
+    spec_lay = nexus_spectrum_layout(width, height, minimized=minimized,
+                                     sys_info=sys_info, sys_minimized=sys_minimized,
+                                     chat_height=chat_height)
+    if spec_lay is not None and resolved_bands:
+        spec_lines = render_spectrum_bars(resolved_bands, spec_lay["width"],
+                                          height=spec_lay["height"], palette=pal,
+                                          rainbow=bool(pal.get("spectrumRainbow", True))).split("\n")
+        for idx, spec_row in enumerate(spec_lay["rows"]):
+            if idx >= len(spec_lines) or not (0 <= spec_row < len(top_lines)):
+                continue
+            line = spec_lines[idx]
+            if not color_on:
+                line = ANSI_RE.sub("", line)
+            pad = max(0, spec_lay["width"] - _disp_width(line))
+            line = line + " " * pad
+            base = top_lines[spec_row]
+            need = spec_lay["col"] + spec_lay["width"]
+            if _disp_width(base) < need:
+                base += " " * (need - _disp_width(base))
+            top_lines[spec_row] = _overlay_ansi(base, spec_lay["col"], spec_lay["width"], line)
     top = "\n".join(top_lines)
     inner = width - 2
     border = _fg_code(pal["border_bright"])  # 테마 경계색 (crt-green: 오브 몸통과 동일)
@@ -2854,13 +3062,16 @@ def run_tui(config_path, screensaver_img=None):
                 custom_art = load_screensaver_art(ss_img, target_width=max(24, min(sw - 6, 56))) if ss_img else None
                 with sys_lock:
                     sys_info = dict(sys_cache["info"]) if sys_cache["info"] else None
+                voice_level, voice_bands, _voice_src = core.resolve_voice_energy(
+                    VOICE_STATES[voice_state_idx], ss_frame, base_dir=base_dir)
                 nexus_body = render_nexus_frame(width=sw, height=nexus_body_h, frame_no=ss_frame,
                                                 names=names, voice_state=VOICE_STATES[voice_state_idx],
                                                 show_orb=ss_show_orb, show_rain=ss_show_rain, fps=fps_value,
+                                                sys_info=sys_info, sys_minimized=nexus_sys_minimized,
+                                                chat_height=chat_height,
+                                                voice_level=voice_level, voice_bands=voice_bands,
                                                 chat_log=chat_log, chat_input=chat_input,
                                                 minimized=nexus_minimized, focused=nexus_focused,
-                                                chat_height=chat_height,
-                                                sys_info=sys_info, sys_minimized=nexus_sys_minimized,
                                                 version=version_tag, art_lines=custom_art, theme=active_theme)
                 frame = _wrap_shell("nexus", nexus_body, sw, sh, VOICE_STATES[voice_state_idx])
                 ss_frame += 1
@@ -2951,6 +3162,8 @@ def run_tui(config_path, screensaver_img=None):
                 sw, sh = _viewport_size(ts)
                 names = [s["name"] for s in all_services if s.get("alive")]
                 custom_art = load_screensaver_art(ss_img, target_width=max(24, min(sw - 6, 56))) if ss_img else None
+                voice_level, voice_bands, _voice_src = core.resolve_voice_energy(
+                    VOICE_STATES[voice_state_idx], ss_frame, base_dir=base_dir)
                 frame = render_screensaver_frame(
                     width=sw,
                     height=sh,
@@ -2963,6 +3176,7 @@ def run_tui(config_path, screensaver_img=None):
                     fps=fps_value,
                     version=version_tag,
                     theme=active_theme,
+                    voice_level=voice_level,
                 )
                 ss_frame += 1
                 _write_frame(frame, "screensaver", (sw, sh))
