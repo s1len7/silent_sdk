@@ -1,6 +1,8 @@
 """탭 통합 회귀 테스트: GUI Monitor 삭제 → Monitor·Settings 흡수, M11 읽기 전용 탭, Settings 통합.
 
-- web/page.html: 최종 탭 6개(Nexus·Monitor·Chatting·Repo Size·M11·Settings)와 SS["views"] 1:1
+- web/page.html: 최종 탭 5개(Nexus·Monitor·Repo Size·M11·Settings)와 SS["views"] 1:1, 독립 Chat 탭 없음
+- 윈도우 트레이 구 `Repository size` 서브메뉴 없음(repo-size.py 본체는 유지)
+- TUI M11 탭은 터미널에서 읽기 전용 듀얼 패널로 실제 렌더되고, 웹 m11_payload 스키마와 page.html JS가 일치
 - GUI Monitor(data-view="monitor")·#monitor DOM 잔재 없음, TUI Monitor 버튼 라벨 → Monitor
 - Monitor 탭: 서비스 제어·업데이트·SSH·예약 작업·에이전트 프로세스·미인증 배너
 - Settings 탭: 테마·음성·화면 전환키·저사양 코드레인 기본값·인증 + GET/POST /api/settings
@@ -34,8 +36,8 @@ spec.loader.exec_module(monitor_server)
 
 TOKEN = "test-tabs-token"  # secret-ok
 PAGE = (HERE / "web" / "page.html").read_text(encoding="utf-8")
-FINAL_VIEWS = ["nexus", "main", "chat", "repo", "m11", "settings"]
-FINAL_LABELS = ["Nexus", "Monitor", "Chatting", "Repo Size", "M11", "Settings"]
+FINAL_VIEWS = ["nexus", "main", "repo", "m11", "settings"]
+FINAL_LABELS = ["Nexus", "Monitor", "Repo Size", "M11", "Settings"]
 
 
 def _ss(html):
@@ -75,10 +77,44 @@ class TabLayoutTest(unittest.TestCase):
         ss = _ss(tui_page.page_html(8777))
         self.assertNotIn("monitor", ss["views"])
 
-    def test_number_keys_1_to_6_safe(self):
+    def test_number_keys_1_to_5_safe(self):
         self.assertIn("e.key <= String(VIEWS.length)", PAGE)
         self.assertNotIn("e.key <= '6'", PAGE)
-        self.assertEqual(len(FINAL_VIEWS), 6)
+        self.assertEqual(len(FINAL_VIEWS), 5)
+
+    def test_chat_tab_is_removed_everywhere(self):
+        ss = _ss(tui_page.page_html(8777, str(HERE / "tray-config.json")))
+        self.assertNotIn("chat", ss["views"])
+        self.assertNotIn('data-view="chat"', PAGE)
+        self.assertNotIn(">Chatting<", PAGE)
+        # Nexus 채팅 패널(#chat DOM·chatInput)은 그대로 남고 독립 뷰 조건만 없다
+        self.assertIn('id="chat"', PAGE)
+        self.assertNotIn("view === 'chat'", PAGE)
+        self.assertNotIn("'chat',", PAGE)
+        self.assertNotIn("'chat', 'nexus'", PAGE)
+        # TUI 앱 쉘 탭에도 chat이 없다
+        import tui
+        views = [t["view"] for t in tui.APP_SHELL_TABS]
+        self.assertEqual(views, ["nexus", "monitor", "repo_size", "m11", "settings"])
+        self.assertNotIn("chat", views)
+        self.assertNotIn('{"view": "chat"', (HERE / "tui.py").read_text(encoding="utf-8"))
+        for doc in ((HERE / "README.md"), (HERE / "web" / "README.md"), (HERE / "AGENTS.md")):
+            text = doc.read_text(encoding="utf-8")
+            self.assertNotIn("Chatting", text, doc.name)
+            self.assertNotIn("1~6", text, doc.name)
+            self.assertNotIn("1-6", text, doc.name)
+
+    def test_legacy_windows_tray_repository_size_menu_removed(self):
+        ps1 = (HERE / "platform-windows" / "tray-status.ps1").read_text(encoding="utf-8")
+        self.assertNotIn("Repository size", ps1)
+        self.assertNotIn("$sizeMenu", ps1)
+        self.assertNotIn("Depth 1", ps1)
+        self.assertNotIn("TrayWindowPos", ps1)
+        # repo-size.py 본체와 이를 쓰는 TUI·웹은 그대로다
+        self.assertTrue((HERE / "repo-size.py").is_file())
+        self.assertIn("tui_page.repo_size_payload", (HERE / "monitor-server.py").read_text(encoding="utf-8"))
+        self.assertIn("repo-size.py", (HERE / "tui.py").read_text(encoding="utf-8"))
+        self.assertIn("tui_page.m11_payload", (HERE / "monitor-server.py").read_text(encoding="utf-8"))
 
     def test_main_script_declares_ss_before_reading_ss_rain(self):
         # 회귀: SS 선언 전에 SS.rain을 읽으면 TDZ ReferenceError로 무한 로딩·키 바인딩 미등록
@@ -554,11 +590,101 @@ class M11PageWiringTest(unittest.TestCase):
     def test_readme_documents_m11_and_settings(self):
         readme = (HERE / "README.md").read_text(encoding="utf-8")
         for needle in ("M11", "Settings", "READ-ONLY", "/api/m11/list", "/api/settings",
-                       "tui.rain", "REPO_ROOT", "Nexus` · `Monitor` · `Chatting` · `Repo Size` · `M11` · `Settings`"):
+                       "tui.rain", "REPO_ROOT", "Nexus` · `Monitor` · `Repo Size` · `M11` · `Settings`"):
             self.assertIn(needle, readme, needle)
         web_readme = (HERE / "web" / "README.md").read_text(encoding="utf-8")
         for needle in ("M11", "Settings", "/api/m11/list", "/api/settings", "Monitor"):
             self.assertIn(needle, web_readme, needle)
+
+
+
+class M11TuiAndWebSchemaTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.base = Path(self.tmp.name)
+        self.root = self.base / "repo"
+        (self.root / "docs").mkdir(parents=True)
+        (self.root / "tools" / "sub").mkdir(parents=True)
+        (self.root / "README.md").write_text("hello", encoding="utf-8")
+
+    def test_tui_m11_panel_renders_listing_without_web_only_block(self):
+        import tui
+        src = (HERE / "tui.py").read_text(encoding="utf-8")
+        self.assertNotIn("웹 전용", src)
+        self.assertIn("def launch_m11(", src)
+        self.assertIn("m11_view = view_name == \"m11\"", src)
+        block = src[src.index("def _switch_tab_view"):]
+        block = block[:block.index("old_attrs = None")]
+        self.assertIn('"m11"', block)
+        self.assertNotIn("웹 전용", block)
+
+        data = tui_page.m11_listing("", root=str(self.root))
+        for width, height in ((100, 24), (60, 16), (40, 12)):
+            frame = tui.render_m11_frame(data, width=width, height=height, cursor=1)
+            lines = frame.split("\n")
+            self.assertEqual(len(lines), height, f"{width}x{height}")
+            for ln in lines:
+                self.assertLessEqual(tui._disp_width(ln), width)
+            plain = tui.ANSI_RE.sub("", frame)
+            self.assertIn("M11", plain)
+            self.assertIn("READ-ONLY", plain)
+            self.assertIn("README", plain)
+            self.assertIn("MD", plain)
+            self.assertIn("docs", plain)
+        wide = tui.render_m11_frame(data, width=100, height=20)
+        self.assertIn("Left", wide)
+        self.assertIn("Right", wide)
+        # 오류 상태도 안내 문구만 남기지 않고 렌더된다
+        err = tui.render_m11_frame(None, width=80, height=16, error="path not found")
+        self.assertIn("path not found", err)
+        self.assertEqual(len(err.split("\n")), 16)
+
+    def test_tui_launch_m11_finds_go_binary_and_falls_back_to_none(self):
+        import tui
+        self.assertIsNone(tui.find_m11_launcher(self.root))
+        self.assertIsNone(tui.launch_m11(self.root))
+        exe = self.root / "tools" / "m11" / ("m11.exe" if os.name == "nt" else "m11")
+        exe.parent.mkdir(parents=True)
+        exe.write_text("stub", encoding="utf-8")
+        spec = tui.launch_m11(self.root)
+        self.assertIsNotNone(spec)
+        self.assertEqual(spec["kind"], "m11-go")
+        self.assertEqual(spec["cmd"][0], str(exe))
+
+    def test_web_m11_payload_http_schema_matches_page_js_fields(self):
+        config = self.base / "tray-config.json"
+        _write_config(config)
+        httpd = ThreadingHTTPServer(("127.0.0.1", 0), monitor_server.make_handler(
+            str(config), TOKEN, str(self.base / "auth.json"), 0, repo_root=str(self.root)))
+        httpd.daemon_threads = True
+        thread = threading.Thread(target=httpd.serve_forever, daemon=True)
+        thread.start()
+        self.addCleanup(lambda: (httpd.shutdown(), httpd.server_close(), thread.join(timeout=5)))
+        host, port = httpd.server_address[:2]
+        with urllib.request.urlopen("http://%s:%d/api/m11/list?t=%s" % (host, port, TOKEN), timeout=5) as resp:
+            self.assertEqual(resp.status, 200)
+            data = json.loads(resp.read().decode("utf-8"))
+        self.assertTrue(data["read_only"])
+        for key in ("entries", "path", "parent", "abs", "display_path", "volume",
+                    "sort", "counts", "show_hidden", "read_only"):
+            self.assertIn(key, data, key)
+        entry = next(e for e in data["entries"] if e["name"] == "README.md")
+        for key in ("name", "is_up", "is_dir", "ext", "size_text", "time", "rel", "color"):
+            self.assertIn(key, entry, key)
+        for key in ("files", "dirs", "bytes_text", "free_text"):
+            self.assertIn(key, data["counts"], key)
+        # page.html M11 JS가 실제로 읽는 필드가 모두 페이로드에 있다
+        m11_js = PAGE[PAGE.index("// M11 탭: Mdir III"):PAGE.index("// Monitor의 TUI 제어")]
+        for needle in ("d0.display_path", "d0.volume", "d0.counts", "d0.sort",
+                       "counts.files", "counts.dirs", "counts.bytes_text", "counts.free_text",
+                       "entry.is_up", "entry.is_dir", "entry.name", "entry.ext",
+                       "entry.size_text", "entry.time", "entry.rel", "d.entries", "d.path"):
+            self.assertIn(needle, m11_js, needle)
+        # HTTP 200과 m11_payload 직접 호출 결과 스키마가 같다
+        direct = tui_page.m11_payload({}, root=str(self.root))
+        self.assertEqual(sorted(direct), sorted(data))
+        self.assertEqual(sorted(direct["entries"][0]), sorted(data["entries"][0]))
 
 
 if __name__ == "__main__":

@@ -27,10 +27,10 @@
 | `Nexus` | 음성 HUD와 `agent-bridge` 채팅 | TUI 첫 화면 · 웹 첫 탭 · TUI Monitor에서 `n` |
 | `TUI Monitor` | 지켜보는 프로그램 목록·상태·제어·업데이트·예약 작업·에이전트 프로세스·SSH 상태 | 화면 전환키 · Nexus 채팅에서 `/monitor` · 웹 `Monitor` 탭 |
 | `Repo Size` | 저장소 폴더별 용량 | TUI Monitor에서 `d` · Nexus 채팅에서 `/repo` · 웹 `Repo Size` 탭 |
-| `M11` (웹) | Mdir III 스타일 읽기 전용 듀얼 패널 파일 탐색 | 웹 `M11` 탭 |
+| `M11` | Mdir III 스타일 읽기 전용 듀얼 패널 파일 탐색 | TUI `M11` 탭 · 웹 `M11` 탭 |
 | `Settings` (웹) | 테마·음성 백엔드·화면 전환키·코드레인 기본값·인증 통합 설정 | 웹 `Settings` 탭 |
 
-웹 탭은 `Nexus` · `Monitor` · `Chatting` · `Repo Size` · `M11` · `Settings` 여섯 개입니다(숫자키 `1~6`, `SS["views"]`와 1:1). 구 GUI 모니터 탭은 없앴고 그 기능은 `Monitor`·`Settings` 탭으로 옮겼습니다.
+탭은 `Nexus` · `Monitor` · `Repo Size` · `M11` · `Settings` 다섯 개입니다(웹 숫자키 `1~5`, `SS["views"]`와 1:1). 독립 채팅 탭은 없앴고 채팅은 `Nexus` 패널에만 있습니다. 구 GUI 모니터 탭은 없앴고 그 기능은 `Monitor`·`Settings` 탭으로 옮겼습니다.
 
 ### 공통 앱 쉘 (3단 / 확장형 4단)
 
@@ -42,8 +42,8 @@
 | 3단 | 탭 바 + 본문 + 상태표시줄 | `tui.shell.menuBar: false` |
 
 - **좌표 정본 `app_shell_layout(width, height, *, show_menu_bar=False, show_tab_bar=True, show_status_bar=True)`**: `menu_row`·`tab_row`·`content_top`·`content_height`·`status_row`·`tabs`(각 `{view, label, x0, x1}` 클릭 히트박스)를 반환합니다. `menu_row` 슬롯이 이미 계산돼 있어 `tui.shell.menuBar`만 켜면 레이아웃을 다시 쓰지 않고 4단으로 바뀝니다.
-- **렌더 `render_app_shell(...)`**: 켜진 줄만 그려 정확히 `height`줄·`width`칸 안에 맞춥니다. 1행 메뉴바는 `File  View  Theme  Voice  Help` 라벨 바만 보여 줍니다(가짜 드롭다운 없음). 탭 바는 `[Nexus] │ Monitor │ Chat │ Repo Size │ M11 │ Settings`이고 활성 탭은 `[ ]`로 강조하며 오른쪽에 버전(`core.get_version()`)을 보여 줍니다. 폭이 좁으면 짧은 라벨로 자동 축약하고 버전은 자리가 있을 때만 표시해 넘침이 없습니다. 하단 상태표시줄은 `◀/▶ 전환 · 1-6 탭 · {state} · {theme} · {voice} · {HH:MM}`입니다.
-- **탭 클릭 `app_shell_click_tab(col, row, layout)`**: 탭 바의 0-based 열·행이 히트박스 안이면 해당 `view`를 반환합니다. TUI는 이 결과로 `Nexus`·`Monitor`·`Repo Size` 화면을 바로 전환합니다(`Chat`·`M11`·`Settings` 탭은 웹에만 있어 클릭하면 안내만 표시).
+- **렌더 `render_app_shell(...)`**: 켜진 줄만 그려 정확히 `height`줄·`width`칸 안에 맞춥니다. 1행 메뉴바는 `File  View  Theme  Voice  Help` 라벨 바만 보여 줍니다(가짜 드롭다운 없음). 탭 바는 `[Nexus] │ Monitor │ Repo Size │ M11 │ Settings`이고 활성 탭은 `[ ]`로 강조하며 오른쪽에 버전(`core.get_version()`)을 보여 줍니다. 폭이 좁으면 짧은 라벨로 자동 축약하고 버전은 자리가 있을 때만 표시해 넘침이 없습니다. 하단 상태표시줄은 `◀/▶ 전환 · 1-5 탭 · {state} · {theme} · {voice} · {HH:MM}`입니다.
+- **탭 클릭 `app_shell_click_tab(col, row, layout)`**: 탭 바의 0-based 열·행이 히트박스 안이면 해당 `view`를 반환합니다. TUI는 이 결과로 `Nexus`·`Monitor`·`Repo Size`·`M11` 화면을 바로 전환합니다(`Settings` 탭은 웹 전용이라 클릭하면 웹 설정 탭 안내만 표시).
 - 좌표와 테마는 활성 탭과 무관하게 고정됩니다(활성 `[label]`과 비활성 ` label `은 같은 폭). 스크린세이버(VUI)는 앱 쉘 없이 전체 화면으로 그립니다.
 
 ### Nexus (음성 HUD + 채팅)
@@ -64,6 +64,7 @@
 
 ### M11 (읽기 전용 듀얼 패널)
 
+- TUI `M11` 탭은 웹과 같은 `tui_page.m11_listing()` 목록을 터미널에 읽기 전용 듀얼 패널로 직접 그립니다. `j`/`k`·`↑`/`↓` 이동, `Enter`/`l` 폴더 열기, `Backspace`/`h` 상위, `Space` 선택, `Tab` 패널 전환, `t` 정렬 순환, `x` 숨김 파일, `r` 새로고침, `b` 외부 터미널 `m11` 실행(있으면: `tools/m11-opentui`의 `bun run start` 또는 `tools/m11` Go 바이너리/스크립트), `Esc`/`q` 복귀입니다.
 - 웹 `M11` 탭은 Mdir III 감성의 듀얼 패널(좌/우) 파일 탐색기입니다. 색과 표시 형식은 `tools/m11-opentui/src/theme.ts`·`config.ts`·`fs.ts`를 그대로 따릅니다: 파란 VGA 바탕(`#0000AA`), 이중선 테두리(활성 `#55FFFF`·비활성 `#00AAAA`), 선택막대 빨강(`#FF5555`), 확장자색(`exe/com` `#55FF55`, `bat/cmd` `#FFFF55`, `doc/txt/md/hlp` `#00AAAA`, 기본 `#AAAAAA`, 디렉터리 `#AA5500`).
 - 표시: 상단 경로 바(`Path <경로>/*.*`, 오른쪽 `Volume [ROOT]`/`Volume [C_DRIVE]`), 패널 제목·머리글(`Name`/`Ext`/`Size`/`Modified`), 행(`mark`+이름+확장자+크기+수정일 `YY-MM-DD HH:mm`, 디렉터리 `[ SubDir ]`, 상위 `..` `[ Up-Dir ]`), 상태줄(`N File  N Dir  N Byte  N Free  Sel:N  Sort:Name`), 하단 키 안내줄.
 - 조작: `Tab` 패널 전환, `↑`/`↓`·`j`/`k` 이동, `PageUp`/`PageDown`·`Home`/`End`, `Enter` 또는 클릭으로 폴더 진입(파일은 안내만), `Backspace` 상위 이동, `Space` 선택, `*` 선택 반전, `U` 전체 선택, `H` 숨김 파일 표시, `Esc` 선택 해제. 마우스로 행을 클릭해 폴더 진입·`..` 상위 이동도 됩니다.
@@ -229,9 +230,9 @@ python "$HOME\silent_sdk\tools\silent-tray\monitor-server.py" --remove-user <아
 
 ## 저장소 용량 보기
 
-아이콘을 오른쪽 클릭해 `Repository size`에서 깊이(Depth 1·2·3·5·all)를 고르면, 저장소 폴더별 용량이 큰 순서로 창에 나옵니다. 깊이는 고른 만큼만 펼쳐지고, `all`이면 끝까지 봅니다. 작은 폴더는 접어서 한 줄로 합쳐 보여 줍니다. `.git`(변경 이력) 용량은 폴더 용량과 따로 표시됩니다. TUI·웹의 `Repo Size` 화면 설명은 위 [화면 구성](#화면-구성-tui웹-공통)에 있습니다.
+TUI·웹의 `Repo Size` 탭(또는 TUI Monitor에서 `d`, Nexus 채팅에서 `/repo`·`/disk`·`/디스크`)에서 저장소 폴더별 용량이 큰 순서로 나옵니다. `.git`(변경 이력) 용량은 폴더 용량과 따로 표시됩니다. 화면 설명은 위 [화면 구성](#화면-구성-tui웹-공통)에 있습니다. 윈도우 트레이의 구 `Repository size` 서브메뉴는 없앴습니다.
 
-명령으로 직접 볼 수도 있습니다.
+명령으로 직접 볼 수도 있습니다(깊이는 `--depth N|all`, 생략 시 무제한).
 
 ```powershell
 python "$HOME\silent_sdk\tools\silent-tray\repo-size.py" --depth 3
@@ -267,7 +268,7 @@ Get-ScheduledTask -TaskName 'silent-tray' | Select-Object TaskName, State
 - `repo-size.py`: 저장소 폴더별 용량을 깊이 조절해 보여 주는 서브기능입니다.
 - 유튜브 탭 싱글톤 자동재생·일시정지와 광고 스킵 감시는 공용 모듈 `tools/silent-tray/youtube/`를 씁니다 (PhoneBox와 공용).
 - `scrcpy/`: 안드로이드 폰 화면을 PC 창에 띄워 마우스·키보드로 제어하는 서브모듈입니다. 폰 무선 디버깅을 켜고 같은 Wi-Fi에 두면 찾아서 연결합니다. 아이콘 오른쪽 클릭 메뉴의 `📱 안드로이드 폰 연결`로도 실행할 수 있습니다. 사용법은 [scrcpy/README.md](scrcpy/README.md)를 보세요.
-- `monitor-server.py`: 아이폰 모니터 페이지 서버입니다. 아이콘 프로그램이 함께 띄웁니다. TUI 웹 페이지(Nexus·Monitor·Chatting·Repo Size·M11·Settings)도 같은 서버의 `/tui` 경로로 서빙합니다.
+- `monitor-server.py`: 아이폰 모니터 페이지 서버입니다. 아이콘 프로그램이 함께 띄웁니다. TUI 웹 페이지(Nexus·Monitor·Repo Size·M11·Settings)도 같은 서버의 `/tui` 경로로 서빙합니다.
 - `web/`: 웹 서브모듈입니다. `web/tui_page.py`가 TUI 웹 페이지와 프레임 렌더링, Repo Size·M11 읽기 전용 목록(`m11_payload`, `REPO_ROOT` 경계 검증)을 맡고, 인증·포트는 모니터 서버와 같습니다. 자세한 내용은 [web/README.md](web/README.md)에 있습니다.
 - `vm-ssh-heartbeat.py`: Muse VM에서 도는 SSH 상태 확인기입니다. 1분마다 장비별 SSH 접속을 확인해 이 컴퓨터에 `ssh-status.json`을 갱신합니다. VM이 재시작되면 다시 켜야 합니다.
 - `monitor-token.txt`, `monitor-auth.json`: 토큰과 로그인 계정 해시가 들어 있는 로컬 파일입니다. 처음 실행·계정 생성 때 만들어지고 git에 올리지 않습니다.

@@ -256,8 +256,10 @@ class RepoSizePageHtmlTest(unittest.TestCase):
         self.assertIn("repoRescan", page)
         self.assertIn("'repo', 'm11', 'settings'", page)  # URL view 화이트리스트
         self.assertNotIn("'monitor'", page)
-        # 컨트롤 바 순서: 기존 탭 뒤에 Repo Size가 붙는다
-        self.assertLess(page.index('data-view="chat"'), page.index('data-view="repo"'))
+        # 독립 Chat 탭은 없앴고 탭 순서는 Nexus·Monitor·Repo Size·M11·Settings다
+        self.assertNotIn('data-view="chat"', page)
+        self.assertLess(page.index('data-view="main"'), page.index('data-view="repo"'))
+        self.assertLess(page.index('data-view="repo"'), page.index('data-view="m11"'))
         # Nexus 슬래시 명령도 TUI와 같은 별칭을 받는다
         for cmd in ("'/repo'", "'/disk'", "'/디스크'"):
             self.assertIn(cmd, page)
