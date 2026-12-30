@@ -22,16 +22,16 @@ function Invoke-BridgeOnce {
     if ($already) {
         $owner = Get-CimInstance Win32_Process -Filter "ProcessId=$($already[0].OwningProcess)" -ErrorAction SilentlyContinue
         if ($owner -and $owner.Name -in @('python.exe', 'pythonw.exe') -and $owner.CommandLine -like '*server.py*') {
-            Write-LogConsole 'pickle-remote-bridge' "SKIP: bridge already listening on port $bridgePort (pid=$($already[0].OwningProcess)), not starting a duplicate."
+            Write-LogConsole 'remote-mcp' "SKIP: bridge already listening on port $bridgePort (pid=$($already[0].OwningProcess)), not starting a duplicate."
             return 0
         }
-        Write-LogConsole 'pickle-remote-bridge' "ERROR: port $bridgePort is already in use by another process (pid=$($already[0].OwningProcess))."
+        Write-LogConsole 'remote-mcp' "ERROR: port $bridgePort is already in use by another process (pid=$($already[0].OwningProcess))."
         return 1
     }
 
     $token = Get-SilentSecret -Name 'REMOTE_BRIDGE_TOKEN'
     if (-not $token) {
-        Write-LogConsole 'pickle-remote-bridge' 'ERROR: REMOTE_BRIDGE_TOKEN not found (env, Bitwarden bw-session).'
+        Write-LogConsole 'remote-mcp' 'ERROR: REMOTE_BRIDGE_TOKEN not found (env, Bitwarden bw-session).'
         return 1
     }
     $env:REMOTE_BRIDGE_TOKEN = $token
@@ -52,17 +52,17 @@ function Invoke-BridgeOnce {
     if (-not $python) {
         $pyLauncher = Get-Command py -ErrorAction SilentlyContinue
         if ($pyLauncher) {
-            Write-LogConsole 'pickle-remote-bridge' 'starting server.py via py -3'
+            Write-LogConsole 'remote-mcp' 'starting server.py via py -3'
             & $pyLauncher.Source -3 server.py
             return $LASTEXITCODE
         }
-        Write-LogConsole 'pickle-remote-bridge' 'ERROR: real Python executable not found (checked LOCALAPPDATA Python311-313, PATH non-WindowsApps, and py -3).'
+        Write-LogConsole 'remote-mcp' 'ERROR: real Python executable not found (checked LOCALAPPDATA Python311-313, PATH non-WindowsApps, and py -3).'
         return 1
     }
-    Write-LogConsole 'pickle-remote-bridge' "starting server.py via $python"
+    Write-LogConsole 'remote-mcp' "starting server.py via $python"
     & $python server.py
     $serverExit = $LASTEXITCODE
-    Write-LogConsole 'pickle-remote-bridge' "server.py exited with code $serverExit"
+    Write-LogConsole 'remote-mcp' "server.py exited with code $serverExit"
     return $serverExit
 }
 
@@ -78,6 +78,6 @@ while ($true) {
         if ($code -eq 0) { exit 1 }
         exit $code
     }
-    Write-LogConsole 'pickle-remote-bridge' "supervise: restarting server in 5s (last exit=$code)"
+    Write-LogConsole 'remote-mcp' "supervise: restarting server in 5s (last exit=$code)"
     Start-Sleep -Seconds 5
 }

@@ -1,4 +1,4 @@
-"""Unit tests for tools/silent-tray/pickle-remote-bridge/set_config_value.py."""
+"""Unit tests for tools/silent-tray/remote-mcp/set_config_value.py."""
 
 from __future__ import annotations
 

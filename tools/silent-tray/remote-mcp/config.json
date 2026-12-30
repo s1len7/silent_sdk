@@ -98,14 +98,14 @@
       "cwd": "../../.."
     },
     "bridge-restart": {
-      "description": "pickle-remote-bridge 비동기 자동 재시작 (server.py 변경 반영용)",
+      "description": "remote-mcp 비동기 자동 재시작 (server.py 변경 반영용)",
       "cmd": [
         "powershell",
         "-NoProfile",
         "-ExecutionPolicy",
         "Bypass",
         "-File",
-        "tools/silent-tray/pickle-remote-bridge/restart-bridge.ps1"
+        "tools/silent-tray/remote-mcp/restart-bridge.ps1"
       ],
       "cwd": "../../.."
     },
@@ -209,7 +209,7 @@
       "description": "gitignored tools/*/config.json에 비밀값이 아닌 단일 설정 키만 안전하게 주입",
       "cmd": [
         "python",
-        "tools/silent-tray/pickle-remote-bridge/set_config_value.py"
+        "tools/silent-tray/remote-mcp/set_config_value.py"
       ],
       "cwd": "../../..",
       "timeout_sec": 30,

@@ -84,7 +84,7 @@ flowchart LR
 
 이름과 실제 대상(핸들러·설정·액션)의 매핑을 중앙 등록부 한곳에서 관리한다.
 
-우리 예시는 `tools/silent-tray/pickle-remote-bridge/config.json`의 화이트리스트 액션 등록 + `mtime` hot-reload다.
+우리 예시는 `tools/silent-tray/remote-mcp/config.json`의 화이트리스트 액션 등록 + `mtime` hot-reload다.
 새 액션을 등록하면 서버 재시작 없이 목록에 노출되고, 허가되지 않은 이름은 실행 전에 차단된다.
 `devices/desktop/scripts/lib-mcp-register.ps1`도 같은 역할이다.
 
@@ -100,7 +100,7 @@ flowchart LR
 | --- | --- |
 | 문제 | 허용 대상과 실행 방법이 코드 곳곳에 흩어져 관리가 어렵다 |
 | 해법 | 이름 → 구현 매핑을 한곳(설정 파일·등록 함수)에 모은다 |
-| 우리 예 | `pickle-remote-bridge` 화이트리스트, `lib-mcp-register.ps1` |
+| 우리 예 | `remote-mcp` 화이트리스트, `lib-mcp-register.ps1` |
 | 주의 | 등록부가 지나치게 커지면 책임별로 나눠야 한다 |
 
 ---
@@ -207,7 +207,7 @@ flowchart LR
 
 실제 대상 앞에 대리인을 세워 접근을 대신 받는다.
 
-우리 예시는 `tools/silent-tray/pickle-remote-bridge`다.
+우리 예시는 `tools/silent-tray/remote-mcp`다.
 외부에서는 HTTPS `/mcp` 브리지에 요청하고, 브리지가 검증을 거친 뒤 desktop 안의 화이트리스트 명령(`git_pull`, `discord_restart`, `config_set`, `muse_send` 등)을 대신 실행한다.
 NAS PhoneBox 프록시도 같다. 보기 전용으로만 통과시키는 대리인이다.
 
@@ -221,7 +221,7 @@ flowchart LR
 | --- | --- |
 | 문제 | 대상에 직접 닿을 수 없거나, 직접 닿게 하면 위험하다 |
 | 해법 | 대리인이 요청을 받아 검사하고 대신 전달한다 |
-| 우리 예 | `pickle-remote-bridge`, NAS PhoneBox 프록시 |
+| 우리 예 | `remote-mcp`, NAS PhoneBox 프록시 |
 | 주의 | 대리인이 죽으면 대상이 살아 있어도 닿을 수 없다 |
 
 ---
@@ -335,7 +335,7 @@ sequenceDiagram
 
 요청을 데이터(객체)로 만들어 보관·전달·검증하고, 나중에 실행·취소·재시도한다.
 
-우리 예시는 `tools/silent-tray/pickle-remote-bridge`의 **액션명 + `args` JSON 호출**(예: `muse_send`, `config_set`)이다.
+우리 예시는 `tools/silent-tray/remote-mcp`의 **액션명 + `args` JSON 호출**(예: `muse_send`, `config_set`)이다.
 에이전트 작업 큐와 승인 대기도 지시를 항목으로 쌓아 두고 조건이 되면 꺼내 실행하는 같은 구조다.
 
 ```mermaid
@@ -353,7 +353,7 @@ flowchart LR
 | --- | --- |
 | 문제 | 요청과 실행 시점·주체가 달라 바로 함수처럼 부를 수 없다 |
 | 해법 | 요청을 직렬화 가능한 항목으로 만들어 보관·전달·실행한다 |
-| 우리 예 | `pickle-remote-bridge` 액션 요청, 작업 큐, 승인 대기 |
+| 우리 예 | `remote-mcp` 액션 요청, 작업 큐, 승인 대기 |
 | 주의 | 항목이 쌓이기만 하고 실행이 밀리면 적체가 된다 |
 
 ### 14. 책임 연쇄 (Chain of Responsibility)
@@ -440,12 +440,12 @@ stateDiagram-v2
 | --- | --- | --- | --- |
 | 싱글톤 | 생성 | 하나만 존재하게 보장 | `silent-tray`, 유튜브 탭 |
 | 팩토리 | 생성 | 이름만 주면 만들어 줌 | `control-chat-ui` 프로필 로딩 |
-| 레지스트리 | 생성 | 이름 → 구현 매핑 중앙 관리 | `pickle-remote-bridge` 화이트리스트 |
+| 레지스트리 | 생성 | 이름 → 구현 매핑 중앙 관리 | `remote-mcp` 화이트리스트 |
 | 어댑터 | 구조 | 다른 인터페이스를 번역 | `agent-bridge` 어댑터 |
 | 브리지 | 구조 | 구현·대상 두 축을 분리 조합 | `control-chat-ui` (`backends/` × `profiles/`) |
 | 데코레이터 | 구조 | 겉에 기능 덧씌우기 | `lib-agent-rules.ps1`, 텔레메트리 OFF |
 | 퍼사드 | 구조 | 복잡함을 입구 하나로 | 장비별 `setup.ps1` |
-| 프록시 | 구조 | 대리인이 대신 받아 실행 | `pickle-remote-bridge`, NAS 프록시 |
+| 프록시 | 구조 | 대리인이 대신 받아 실행 | `remote-mcp`, NAS 프록시 |
 | 템플릿 메서드 | 행위 | 순서는 고정, 내용만 교체 | `setup-*.ps1` 모듈 |
 | 전략 | 행위 | 방법을 골라 끼우기 | 설치 프로필, 권한 분기 |
 | 상태 | 행위 | 상태 전이 시점에만 동작 | `cron-watch`, Discord `poll` 유예 |

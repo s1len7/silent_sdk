@@ -980,11 +980,11 @@ irm https://reasonmachines.com/network/install.ps1 | iex
 - 검증 폴링 간격은 `tools/silent-tray/tray-config.json`의 `pollSeconds`(기본 60, 0이면 끔)로 바꿈
 - 아이폰 모니터 페이지: 같은 와이파이 아이폰에서 서비스 목록을 보고 켜기/끄기 가능. 트레이 메뉴 `Copy iPhone monitor URL`로 토큰 포함 주소를 복사. 포트 8777, 방화벽은 같은 서브넷만 허용(셋업 모듈이 규칙 추가, 관리자 권한 필요)
 
-### pickle-remote-bridge (원격 실행 브리지 상시 기동)
+### remote-mcp (원격 실행 브리지 상시 기동)
 
-- Setup: [scripts/setup-pickle-remote-bridge.ps1](scripts/setup-pickle-remote-bridge.ps1) (예약 작업 `remote-bridge`를 등록·활성화해 로그온 때 `tools/silent-tray/pickle-remote-bridge/run.ps1`을 창 없이 실행. 실패하면 1분 간격으로 다시 시작)
+- Setup: [scripts/setup-pickle-remote-bridge.ps1](scripts/setup-pickle-remote-bridge.ps1) (예약 작업 `remote-bridge`를 등록·활성화해 로그온 때 `tools/silent-tray/remote-mcp/run.ps1`을 창 없이 실행. 실패하면 1분 간격으로 다시 시작)
   - 다시 실행 시: 예약 작업 설정·실행 상태·포트 수신이 모두 있으면 건너뜀. 수동 기동 프로세스가 포트를 잡고 있으면 중복 기동하지 않고 알림
-- 재시작은 `tools/silent-tray/pickle-remote-bridge/restart-bridge.ps1` (분리 실행 뒤 예약 작업으로 다시 띄움)
+- 재시작은 `tools/silent-tray/remote-mcp/restart-bridge.ps1` (분리 실행 뒤 예약 작업으로 다시 띄움)
 - 방화벽 규칙과 `config.json`의 `host` 값은 이 셋업 범위 밖이라 장비에서 따로 맞춘다
 
 ### Codyssey Claude
