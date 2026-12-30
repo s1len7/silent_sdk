@@ -119,7 +119,7 @@
       "process": "python",
       "match": "wakeword.py",
       "port": 0,
-      "task": "wakeword",
+      "task": "",
       "source": "tools/silent-tray/control-chat-ui",
       "launch": {
         "file": "powershell",

@@ -1,6 +1,7 @@
 """Unit tests for control-chat-ui profile loading and MCP/CLI routing."""
 
 import importlib.util
+import json
 import re
 import sys
 import unittest
@@ -169,6 +170,46 @@ class KakaoBackendTests(unittest.TestCase):
             self.assertEqual(execute, "wscript.exe")
             body = launcher.read_text(encoding="utf-8")
             self.assertIn("-WindowStyle Hidden", body)
+
+    def test_all_showwindow_noactivate_guarded_by_isiconic(self) -> None:
+        ps1 = (SERVER_PATH.parent / "control_chat_ui.ps1").read_text(encoding="utf-8-sig")
+        lines = ps1.splitlines()
+        for i, line in enumerate(lines):
+            if "ShowWindow(" in line and ", 4)" in line:
+                window = "\n".join(lines[max(0, i - 3):i])
+                self.assertIn("IsIconic", window, f"Unguarded ShowWindow(4) at line {i + 1}: {line}")
+
+    def test_ask_and_wait_handles_normalized_echo_and_fallback(self) -> None:
+        reads = [
+            {"ok": True, "messages": ["이전 메시지"]},
+            {"ok": True, "messages": ["이전 메시지", "질문   줄바꿈", "네, 완료했어요"]},
+            {"ok": True, "messages": ["이전 메시지", "질문   줄바꿈", "네, 완료했어요"]},
+        ]
+        orig_run = SERVER.run_worker
+        orig_call = SERVER.call_tool
+        orig_wait = SERVER._wait_reply_signal
+        orig_sig = SERVER._reply_signal
+        try:
+            SERVER.run_worker = lambda *a, **kw: reads.pop(0)
+            SERVER.call_tool = lambda *a, **kw: {"ok": True}
+            SERVER._wait_reply_signal = lambda *a, **kw: False
+            SERVER._reply_signal = lambda *a, **kw: None
+            res = SERVER.ask_and_wait("muse", "질문\n줄바꿈", timeout=5)
+            self.assertTrue(res["ok"])
+            self.assertTrue(res["reply_done"])
+            self.assertEqual(res["reply"], "네, 완료했어요")
+        finally:
+            SERVER.run_worker = orig_run
+            SERVER.call_tool = orig_call
+            SERVER._wait_reply_signal = orig_wait
+            SERVER._reply_signal = orig_sig
+
+    def test_tray_config_wakeword_task_cleared(self) -> None:
+        cfg_path = SERVER_PATH.parent.parent / "tray-config.json"
+        cfg = json.loads(cfg_path.read_text(encoding="utf-8-sig"))
+        matches = [s for s in cfg.get("services", []) if s.get("name") == "wakeword@control-chat-ui"]
+        self.assertEqual(len(matches), 1)
+        self.assertEqual(matches[0].get("task"), "")
 
 
 if __name__ == "__main__":
