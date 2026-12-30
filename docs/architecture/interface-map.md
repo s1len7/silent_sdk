@@ -63,7 +63,7 @@ flowchart TB
 
 | 출발 | 도착 | 인터페이스 | 방향 | 용도 |
 | --- | --- | --- | :---: | --- |
-| `Pickle` / `Muse` | `NAS` | `HTTPS /mcp` | 단방향 (`-->`) | 외부에서 `pickle-remote-bridge` 요청 |
+| `Pickle` / `Muse` | `NAS` | `HTTPS /mcp` | 단방향 (`-->`) | 외부에서 `remote-mcp` 요청 |
 | `NAS` | `Desktop` | 리버스 프록시 `HTTP :8790` | 단방향 (`-->`) | TLS 종단 후 내부망 `Desktop` 전달 |
 | `Muse` | `Desktop` | `SSH` | 양방향 (`<-->`) | 원격 제어·빌드·테스트 |
 | `Phone (iOS)` | `Pickle` / `Muse` | 앱 · 음성 · 전화 | 양방향 (`<-->`) | 대화·음성 호출 |

@@ -7,7 +7,7 @@ Works with any desktop chat app described by profiles/<name>.json
 Modes:
   1. stdio MCP server:
      python tools/silent-tray/control-chat-ui/server.py --profile muse
-  2. CLI mode (used by pickle-remote-bridge /mcp):
+  2. CLI mode (used by remote-mcp /mcp):
      python tools/silent-tray/control-chat-ui/server.py --cli status --profile muse
      python tools/silent-tray/control-chat-ui/server.py --cli inspect --profile muse --limit 60
      python tools/silent-tray/control-chat-ui/server.py --cli read --profile muse --count 10

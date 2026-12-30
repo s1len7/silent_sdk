@@ -1,5 +1,5 @@
 ﻿<#
-pickle-remote-bridge 분리 재시작 도우미.
+remote-mcp 분리 재시작 도우미.
 호출한 /mcp HTTP 응답이 먼저 끝나도록 지연 뒤 기존 브리지를 멈추고 다시 띄운다.
 
 분리 기동은 WMI(Win32_Process.Create, 숨김 창)로 한다. SSH 세션에서
@@ -36,7 +36,7 @@ if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
 }
 
 function Write-RestartLog([string]$Msg) {
-    Write-LogConsole 'pickle-remote-bridge' $Msg
+    Write-LogConsole 'remote-mcp' $Msg
     # 분리 실행은 콘솔이 보이지 않으므로 파일에도 남긴다 (토큰 등 비밀값 없음)
     $line = "$(Get-Date -Format 'yyyy-MM-ddTHH:mm:sszzz') $Msg"
     Add-Content -LiteralPath $logPath -Value $line -Encoding UTF8 -ErrorAction SilentlyContinue  # silent-log-exception: restart log append, not logfmt record
@@ -116,14 +116,14 @@ foreach ($listenerPid in @(Get-ListenerProcessId)) {
     }
 }
 $runIds = @($processes | Where-Object {
-    $_.ProcessId -ne $PID -and $_.CommandLine -like '*pickle-remote-bridge*run.ps1*'
+    $_.ProcessId -ne $PID -and $_.CommandLine -like '*remote-mcp*run.ps1*'
 } | ForEach-Object { $_.ProcessId })
 $stopIds += $runIds
 $stopIds += @($processes | Where-Object {
     $_.ProcessId -ne $PID -and
     $_.Name -in @('python.exe', 'pythonw.exe') -and
     $_.CommandLine -like '*server.py*' -and
-    ($_.ParentProcessId -in $runIds -or $_.CommandLine -like '*pickle-remote-bridge*server.py*')
+    ($_.ParentProcessId -in $runIds -or $_.CommandLine -like '*remote-mcp*server.py*')
 } | ForEach-Object { $_.ProcessId })
 
 $stopIds | Select-Object -Unique | ForEach-Object {

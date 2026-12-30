@@ -170,7 +170,7 @@ sequenceDiagram
 - **`silent_sdk` 실제 적용 예**
   - **논블로킹 폴링**: 5분 `check.sh`가 Discord·Slack·Gmail을 주기적으로 훑어 새 메시지가 있을 때만 깨어남
   - **비동기 유예 스레드**: `tools/silent-tray/agent-bridge/discord/bridge.py`가 `delivery: "poll"` 봇을 별도 비블로킹 타이머 스레드로 `poll_grace_seconds` 동안 대기
-  - **분리 실행(detached)**: `tools/silent-tray/pickle-remote-bridge`의 `bridge-restart`가 자기 자신을 즉시 종료하지 않고 별도 프로세스로 띄워 재시작
+  - **분리 실행(detached)**: `tools/silent-tray/remote-mcp`의 `bridge-restart`가 자기 자신을 즉시 종료하지 않고 별도 프로세스로 띄워 재시작
 
 ## 8. 선택 기준
 

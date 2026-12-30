@@ -5,7 +5,7 @@
 ```mermaid
 flowchart LR
     T[tools/] --> A[에이전트·자동화<br/>agent-bridge · agent-auto-resume<br/>headless-agent · claude-switch · happy · channel-ops]
-    T --> I[원격·인프라·보안<br/>pickle-remote-bridge · bw-session<br/>ddns · ssh-key-backup · decrypt-log · quick-tunnel]
+    T --> I[원격·인프라·보안<br/>remote-mcp · bw-session<br/>ddns · ssh-key-backup · decrypt-log · quick-tunnel]
     T --> D[저장소·문서·앱<br/>silent-update-repository · doctor<br/>m11 · codyssey · silent-tray]
 ```
 
@@ -31,7 +31,7 @@ flowchart LR
 
 | 도구 | 설명 |
 | --- | --- |
-| [pickle-remote-bridge](silent-tray/pickle-remote-bridge/README.md) | 허용된 액션만 HTTPS로 원격 실행하는 경량 브리지 서버. MCP 세션 도구로 Pickle 및 agent-bridge 에이전트들과 half-duplex 대화도 제공 |
+| [remote-mcp](silent-tray/remote-mcp/README.md) | 허용된 액션만 HTTPS로 원격 실행하는 경량 브리지 서버. MCP 세션 도구로 Pickle 및 agent-bridge 에이전트들과 half-duplex 대화도 제공 |
 | [cron-watch](cron-watch/README.md) | Ubuntu 상시 장비용 `cron` 기반 HTTP 생존·디스크·메모리·SSL 만료 감시 |
 | [control-chat-ui](silent-tray/control-chat-ui/README.md) | Windows 데스크톱 채팅 앱(`Pickle`·`Muse`·`ChatGPT`·`Claude` 등) 공통 UI 자동화 MCP 서버 (`backends/` × `profiles/`) |
 | [bw-session](bw-session/README.md) | Bitwarden CLI 볼트 세션 유지 및 공용 비밀 조회 |

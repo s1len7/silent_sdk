@@ -14,13 +14,13 @@
     {
       "name": "pickle@remote-bridge",
       "process": "python",
-      "match": "pickle-remote-bridge",
+      "match": "remote-mcp",
       "port": 8790,
       "task": "Remote Bridge",
-      "source": "tools/silent-tray/pickle-remote-bridge",
+      "source": "tools/silent-tray/remote-mcp",
       "launch": {
         "file": "powershell",
-        "args": "-NoProfile -ExecutionPolicy Bypass -File pickle-remote-bridge\\run.ps1 -Supervise"
+        "args": "-NoProfile -ExecutionPolicy Bypass -File remote-mcp\\run.ps1 -Supervise"
       }
     },
     {

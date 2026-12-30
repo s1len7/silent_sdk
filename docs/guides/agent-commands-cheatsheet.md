@@ -33,4 +33,4 @@
 - **버전·PATH 확인**: `Get-Command <bin>` (Windows) / `command -v <bin>` (macOS·Linux) → `<bin> --version`
 - **외부 CLI 헤드리스 호출 공통**: SSH나 파이프로 부를 때는 **stdin 닫기(`< NUL` 등)**와 **외부 타임아웃**을 같이 건다 (`AGENTS.md` §5).
 - **자동 승인 플래그 주의**: `--auto-approve`, `--dangerously-skip-permissions`, `--trust-all-tools`, `--always-approve` 등은 `agent-bridge`의 격리된 호출 기준이며, 직접 실행할 때는 작업 디렉터리를 `~/silent_sdk`로 확인하고 사용한다.
-- **클라우드·채팅 앱형 에이전트** (`Muse`, `Pickle`, `Plug and AI`): 로컬 CLI 바이너리가 없고 Discord `#hub-main` · Slack `#main-hub` · MCP(`pickle-remote-bridge`) · Reason Network로 호출한다.
+- **클라우드·채팅 앱형 에이전트** (`Muse`, `Pickle`, `Plug and AI`): 로컬 CLI 바이너리가 없고 Discord `#hub-main` · Slack `#main-hub` · MCP(`remote-mcp`) · Reason Network로 호출한다.

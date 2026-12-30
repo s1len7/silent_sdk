@@ -5,7 +5,7 @@ Ubuntu 상시 장비(`silent-oracle-1`, `silent-gcp-1` 등)에서 외부 패키�
 
 ## 감시 항목
 
-- **HTTP(S) 생존 감시 (`http_checks`)**: `pickle-remote-bridge`, `AgentPeerChat` 등 URL 응답 코드 확인
+- **HTTP(S) 생존 감시 (`http_checks`)**: `remote-mcp`, `AgentPeerChat` 등 URL 응답 코드 확인
 - **디스크 사용률 (`disk_checks`)**: 지정 경로 사용률 임계치 초과 감지 (예시: `/` 85%)
 - **메모리 사용률 (`memory_checks`)**: `/proc/meminfo` 기준 `MemAvailable` 역산 (예시: 90%)
 - **SSL 인증서 만료 (`ssl_checks`)**: TLS 인증서 `notAfter` 남은 일수 감지 (예시: 14일 미만)

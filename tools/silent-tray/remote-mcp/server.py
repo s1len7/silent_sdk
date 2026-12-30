@@ -23,7 +23,7 @@ from urllib.parse import urlsplit
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "silent-log"))
 import silent_log  # noqa: E402
 
-silent_log.configure(module="pickle-remote-bridge", file="")
+silent_log.configure(module="remote-mcp", file="")
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import chat_session  # noqa: E402
@@ -303,7 +303,7 @@ def make_handler(
                     "protocolVersion": "2025-03-26",
                     "capabilities": {"tools": {}},
                     "serverInfo": {
-                        "name": "pickle-remote-bridge",
+                        "name": "remote-mcp",
                         "version": "1.0.0",
                     },
                     "instructions": "Allowlisted desktop actions exposed over MCP Streamable HTTP.",

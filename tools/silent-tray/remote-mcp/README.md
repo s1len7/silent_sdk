@@ -1,4 +1,4 @@
-# pickle-remote-bridge (`HTTPS 443` 화이트리스트 원격 실행 브리지)
+# remote-mcp (`HTTPS 443` 화이트리스트 원격 실행 브리지)
 
 SSH 클라이언트(`ssh`/`scp`/`paramiko`)가 없는 격리 환경(`Pickle` 등)에서, **허용 포트 `443`(HTTPS)** 만으로 원격 장비의 **사전 허용된 명령(`actions`)** 만 안전하게 실행하기 위한 경량 브리지다.
 
@@ -7,7 +7,7 @@ SSH 클라이언트(`ssh`/`scp`/`paramiko`)가 없는 격리 환경(`Pickle` 등
 - **Fail-closed**: `REMOTE_BRIDGE_TOKEN` 환경변수가 비어 있으면 서버가 기동하지 않는다.
 - **임의 명령 실행 불가**: `shell=False` 고정, 요청 본문의 `action`이 `config.json`에 등록돼 있지 않으면 즉시 `403` 거부.
 - **바인딩과 노출 범위**: 기본값은 `127.0.0.1:8790`이다. 다만 리버스 프록시가 다른 장비(NAS 등)에 있으면 그 장비가 desktop으로 접속해야 하므로 `config.json`의 `host`를 `0.0.0.0`으로 두고, Windows 방화벽 인바운드 규칙으로 프록시 장비 주소만 허용한다. 외부는 **Synology DSM 리버스 프록시 / Caddy / Cloudflare Tunnel** 등 `HTTPS 443`으로 감싸고, 토큰 인증을 항상 건다.
-- **상시 기동**: 예약 작업 `remote-bridge`가 로그온 때 창 없이 `run.ps1`을 띄우고 실패하면 1분 간격으로 다시 시작한다. 등록·활성화 보장은 `devices/desktop/scripts/setup-pickle-remote-bridge.ps1`, 재시작은 `restart-bridge.ps1`이 맡는다. 서버가 종료하면 `run.ps1 -Supervise` 루프가 5초 뒤 다시 띄운다(예약 작업 동작인 conhost가 자식 종료 코드를 전파하지 않아 작업의 실패 재시작만으로는 감독이 안 되기 때문이다). `restart-bridge.ps1`은 예약 작업으로 다시 띄우는 것을 우선하고, 작업이 없거나 꺼져 있을 때만 직접 띄우는데 그 경우 다음 재시작까지 작업 감독이 닿지 않는다. 방화벽 규칙과 `host` 값은 셋업 스크립트 범위 밖이라 장비에서 따로 맞춘다.
+- **상시 기동**: 예약 작업 `remote-bridge`가 로그온 때 창 없이 `run.ps1`을 띄우고 실패하면 1분 간격으로 다시 시작한다. 등록·활성화 보장은 `devices/desktop/scripts/setup-remote-mcp.ps1`, 재시작은 `restart-bridge.ps1`이 맡는다. 서버가 종료하면 `run.ps1 -Supervise` 루프가 5초 뒤 다시 띄운다(예약 작업 동작인 conhost가 자식 종료 코드를 전파하지 않아 작업의 실패 재시작만으로는 감독이 안 되기 때문이다). `restart-bridge.ps1`은 예약 작업으로 다시 띄우는 것을 우선하고, 작업이 없거나 꺼져 있을 때만 직접 띄우는데 그 경우 다음 재시작까지 작업 감독이 닿지 않는다. 방화벽 규칙과 `host` 값은 셋업 스크립트 범위 밖이라 장비에서 따로 맞춘다.
 - **감사 로그**: 실행·거부·타임아웃 이력을 `audit.jsonl`에 남긴다 (토큰 원문은 기록하지 않음).
 
 ## 실행 (원격 PC / NAS)
@@ -15,7 +15,7 @@ SSH 클라이언트(`ssh`/`scp`/`paramiko`)가 없는 격리 환경(`Pickle` 등
 Windows(`run.ps1`)는 공용 `tools/bw-session/Get-SilentSecret.ps1`로 **`환경변수 → Bitwarden CLI(bw-session)`** 순서로 `REMOTE_BRIDGE_TOKEN`을 읽는다.
 
 ```bash
-cd tools/silent-tray/pickle-remote-bridge
+cd tools/silent-tray/remote-mcp
 cp config.example.json config.json   # 필요한 allowlist action만 등록 (.gitignore 권장)
 export REMOTE_BRIDGE_TOKEN="충분히-긴-랜덤-토큰"
 python3 server.py
@@ -84,5 +84,5 @@ half-duplex 흐름은 `open` → `send` → (pending이면 `read` 폴링) → �
 ## 테스트
 
 ```bash
-python3 -m unittest discover -s tools/silent-tray/pickle-remote-bridge -p 'test_*.py'
+python3 -m unittest discover -s tools/silent-tray/remote-mcp -p 'test_*.py'
 ```

@@ -34,7 +34,7 @@ Windows 데스크톱 채팅 앱(`Pickle`, `Muse`, `ChatGPT`, `Claude` 등)을 **
 ## 사용법
 
 ```powershell
-# CLI 모드 (pickle-remote-bridge /mcp 화이트리스트에서 호출)
+# CLI 모드 (remote-mcp /mcp 화이트리스트에서 호출)
 python tools/silent-tray/control-chat-ui/server.py --cli profiles
 python tools/silent-tray/control-chat-ui/server.py --cli status --profile muse
 python tools/silent-tray/control-chat-ui/server.py --cli inspect --profile muse --limit 60
