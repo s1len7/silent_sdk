@@ -76,7 +76,7 @@ function Get-TargetMonitor {
     }
 }
 
-function Ensure-PowerToysSettings {
+function Set-PowerToysSetting {
     New-Item -ItemType Directory -Force $ptData | Out-Null
     $path = "$ptData\settings.json"
     $settings = Read-JsonFile $path
@@ -109,7 +109,7 @@ function Ensure-PowerToysSettings {
     }
 }
 
-function Ensure-FancyZonesLayout($Monitor) {
+function Set-FancyZonesLayout($Monitor) {
     New-Item -ItemType Directory -Force $fzData | Out-Null
     $layout = [ordered]@{
         uuid = $layoutUuid
@@ -129,10 +129,8 @@ function Ensure-FancyZonesLayout($Monitor) {
     $customPath = "$fzData\custom-layouts.json"
     $custom = Read-JsonFile $customPath
     $others = @()
-    $existing = $null
     if ($custom) {
         $others = @($custom.'custom-layouts' | Where-Object { $_.uuid -ne $layoutUuid -and $_.name -ne $layoutName })
-        $existing = $custom.'custom-layouts' | Where-Object { $_.uuid -eq $layoutUuid } | Select-Object -First 1
     }
     $wantedJson = ([ordered]@{ 'custom-layouts' = @($others + $layout) } | ConvertTo-Json -Depth 8 -Compress)
     $currentJson = if ($custom) { $custom | ConvertTo-Json -Depth 8 -Compress } else { '' }
@@ -171,8 +169,6 @@ function Ensure-FancyZonesLayout($Monitor) {
             'sensitivity-radius' = 20
         }
     }
-    $wantedApplied = ([ordered]@{ 'applied-layouts' = $entries } | ConvertTo-Json -Depth 8 -Compress)
-    $currentApplied = if ($applied) { $applied | ConvertTo-Json -Depth 8 -Compress } else { '' }
     # The running engine rewrites this file in its own key order; compare semantically
     $alreadyApplied = $false
     if ($applied) {
@@ -202,7 +198,7 @@ function Ensure-FancyZonesLayout($Monitor) {
     }
 }
 
-function Ensure-MonitorDpi($Monitor) {
+function Set-MonitorDpi($Monitor) {
     if (-not $Monitor) { return }
     # Registry DpiValue is the step offset from the recommended scale
     $perMonitor = 'HKCU:\Control Panel\Desktop\PerMonitorSettings'
@@ -316,10 +312,10 @@ if (-not $installed) {
 }
 
 # Guaranteed desktop settings (repair only what differs, every run)
-Ensure-PowerToysSettings
+Set-PowerToysSetting
 $monitor = Get-TargetMonitor
-Ensure-FancyZonesLayout $monitor
-Ensure-MonitorDpi $monitor
+Set-FancyZonesLayout $monitor
+Set-MonitorDpi $monitor
 
 if ($script:changed -eq 0) {
     # PowerToys keeps itself up to date
