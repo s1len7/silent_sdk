@@ -35,7 +35,7 @@
 - 화면 대부분이 음성 HUD(VUI)입니다. 코드 레인·중앙 뉴럴 오브·음성 상태(`IDLE`/`LISTENING`/`PROCESSING`)를 보여 주고, `screensaverImage`나 `--screensaver-img`로 지정한 그림·ASCII 아트(`art_lines`)가 있으면 VUI 위에 함께 그립니다.
 - 아래 `agent-bridge` 채팅 패널 제목줄의 `[_]` 버튼이나 `Tab`으로 채팅창을 최소화하고, `[□]`로 다시 펼칩니다. 최소화하면 VUI가 화면 전체를 씁니다.
 - 채팅 입력란을 클릭하면 입력 포커스를 얻고, 채팅창 바깥(VUI)을 클릭하면 포커스가 풀립니다. 포커스가 풀린 상태에서는 `m`(TUI Monitor 이동), `r`(코드레인 켜기/끄기), `←`/`→`(화면 전환)가 바로 동작합니다.
-- 슬래시 명령: `/monitor`·`/mon`·`/모니터` → TUI Monitor, `/repo`·`/disk`·`/디스크` → Repo Size, `/rain`·`/레인` → 코드레인 켜기/끄기, `/theme`·`/테마 [이름]` → 테마 전환(이름 생략 시 목록).
+- 슬래시 명령: `/monitor`·`/mon`·`/모니터` → TUI Monitor, `/repo`·`/disk`·`/디스크` → Repo Size, `/rain`·`/레인` → 코드레인 켜기/끄기, `/sys`·`/리소스` → SYS 리소스 패널 접기/펼치기, `/theme`·`/테마 [이름]` → 테마 전환(이름 생략 시 목록).
 - 보낸 메시지는 `core.send_agent_chat()`이 agent-bridge 채팅 API로 보내고 답장을 채팅창에 붙입니다. TUI와 웹이 같은 함수를 씁니다.
 
 ### TUI Monitor (서비스 목록·제어)
@@ -143,6 +143,15 @@ python "$HOME\silent_sdk\tools\silent-tray\monitor-server.py" --remove-user <아
 
 끄면 프로그램이 바로 종료되고, 켜면 다시 시작됩니다. 로그인할 때 자동으로 켜지는 설정은 바뀌지 않습니다.
 
+## 넥서스 리소스 패널(SYS)
+
+넥서스 화면에는 컴퓨터의 CPU·메모리(RAM)·디스크 사용률과 켜진 지 얼마나 됐는지(UP)를 보여 주는 작은 창이 채팅창처럼 함께 나옵니다. 넓은 화면에서는 VUI 오른쪽 위에 상자로, 좁은 화면에서는 채팅창 바로 위에 한 줄 막대로 나옵니다.
+
+- 표시: `CPU 42%`, `RAM 71% (11.4/16.0G)`, `DISK 38% (190/500G)`, `UP 3d 04h`. 화면 폭이 충분하면 사용률이 막대(게이지)로도 보이고, 자리가 좁으면 막대와 상세 용량을 차례로 줄여 보여 줍니다. 사용률이 높으면(75% 이상 주황, 90% 이상 빨강) 색이 바뀝니다.
+- 접기/펼치기: 상자 오른쪽 위의 `[_]`를 누르면 제목줄 한 줄로 접히고(`[□]`), 다시 누르면 펼쳐집니다. 넥서스 채팅 입력란에 `/sys` 또는 `/리소스`를 입력해도 접고 펼 수 있습니다.
+- 웹 넥서스(`/tui?view=nexus`)에도 같은 패널이 똑같이 보입니다. 값은 `GET /api/resources`로도 받을 수 있습니다(인증은 모니터 페이지와 같은 방식).
+- 값은 2초에 한 번 새로 읽습니다. Windows·macOS·Linux에서 같이 동작하며, `psutil`이 설치돼 있으면 그것을 쓰고 없으면 운영체제가 제공하는 정보(리눅스 `/proc`, 모든 OS 공용 디스크 사용량 조회, 가능한 경우 평균 부하)로 대신 읽습니다. 읽지 못한 항목은 `--`로 표시되고, 조회가 실패해도 화면은 멈추지 않습니다.
+
 ## 저장소 용량 보기
 
 아이콘을 오른쪽 클릭해 `Repository size`에서 깊이(Depth 1·2·3·5·all)를 고르면, 저장소 폴더별 용량이 큰 순서로 창에 나옵니다. 깊이는 고른 만큼만 펼쳐지고, `all`이면 끝까지 봅니다. 작은 폴더는 접어서 한 줄로 합쳐 보여 줍니다. `.git`(변경 이력) 용량은 폴더 용량과 따로 표시됩니다. TUI·웹의 `Repo Size` 화면 설명은 위 [화면 구성](#화면-구성-tui웹-공통)에 있습니다.
@@ -172,11 +181,11 @@ Get-ScheduledTask -TaskName 'silent-tray' | Select-Object TaskName, State
 
 ## 파일
 
-- `core.py`: 서비스·프로세스·SSH 상태 조회, 제어, 버전 계산(git CalVer)·자체 업데이트(`check_update`, `apply_update`), 페어링 주소(`get_pair_urls`), 음성 상태(`voice-state`), agent-bridge 채팅(`send_agent_chat`), 음성 백엔드(`get_voice_status`/`switch_voice_backend`), 화면 전환 설정(`load_tui_keybindings`), OS 어댑터 재노출이 모인 공용 코어입니다 (표준 라이브러리 전용, CLI·TUI·웹·트레이 공용).
+- `core.py`: 서비스·프로세스·SSH 상태 조회, 제어, 버전 계산(git CalVer)·자체 업데이트(`check_update`, `apply_update`), 페어링 주소(`get_pair_urls`), 음성 상태(`voice-state`), agent-bridge 채팅(`send_agent_chat`), 음성 백엔드(`get_voice_status`/`switch_voice_backend`), 화면 전환 설정(`load_tui_keybindings`), OS 어댑터 재노출, 시스템 리소스 조회(`get_system_resources`)가 모인 공용 코어입니다 (표준 라이브러리 전용, CLI·TUI·웹·트레이 공용).
 - `cli.py`: `core.py` 위의 경량 CLI 진입점입니다 (`python cli.py status|ssh|start|stop|version|check-update|pair|voice-status|voice-switch|voice-ensure|theme|theme-set [--json]`).
 - `tui.py`: `core.py` 위의 무의존성 경량 TUI입니다 (`python tui.py [--once|--screensaver-once|--voice-once]`). Nexus·TUI Monitor·Repo Size 화면, 두벌식 한글 단축키(`[한]/[EN]` 배지), 공용 터미널 크기 클램핑, 코드레인·뉴럴 오브, Windows `ReadConsoleInputW` 입력을 지원합니다.
 - `tray.py`: `pystray` 기반 크로스플랫폼 트레이 런처입니다. 서비스 상태·시작/중지, 음성 백엔드 전환, 테마(가능할 때), Nexus 웹 열기, 종료를 `core.py` 호출로 제공합니다.
-- `platform_ops.py`: 크로스플랫폼 OS 어댑터입니다. `psutil` 우선 조회(`iter_processes`, `find_listening_ports`, `has_psutil`)와 Windows·macOS·Linux 예약 작업 어댑터(`get_platform_adapter`)를 제공합니다.
+- `platform_ops.py`: 크로스플랫폼 OS 어댑터입니다. `psutil` 우선 조회(`iter_processes`, `find_listening_ports`, `has_psutil`)와 Windows·macOS·Linux 예약 작업 어댑터(`get_platform_adapter`)를 제공합니다. 시스템 리소스 조회(`get_system_resources`)도 여기 있습니다.
 - `requirements-tray.txt`: `tray.py`·`platform_ops.py`의 선택 의존성(`pystray`, `Pillow`, `psutil`)입니다.
 - `platform-windows/tray-status.ps1`: Windows 네이티브 아이콘 프로그램 본체입니다. Windows Job Object(`KILL_ON_JOB_CLOSE`)로 강제 종료 시 고아 프로세스를 방지하며, 더블클릭 시 TUI를 열고 업데이트 확인 시 로딩 툴팁/풍선 알림과 기존 TUI 자동 종료를 처리합니다.
 - `repo-size.py`: 저장소 폴더별 용량을 깊이 조절해 보여 주는 서브기능입니다.

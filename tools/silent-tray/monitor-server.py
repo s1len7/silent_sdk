@@ -388,6 +388,15 @@ def make_handler(config_path, token, auth_path, port=8777, repo_root=None):
                 except Exception as exc:
                     return self.send_json(500, {"error": str(exc)})
                 return self.send_json(200, data, extra)
+            if parsed.path == "/api/resources":
+                # 시스템 리소스(CPU·RAM·Disk·UP): tui_page 캐시 우선, 단일 정본 core.get_system_resources()
+                if not self.read_allowed(query):
+                    return self.send_json(401, {"error": "unauthorized"})
+                try:
+                    data = tui_page.sys_payload(base_dir=HERE)
+                except Exception as exc:
+                    return self.send_json(500, {"error": str(exc)})
+                return self.send_json(200, data, extra)
             if parsed.path == "/api/frame":
                 if not (self.read_allowed(query) or self.client_address[0] in ("127.0.0.1", "::1")):
                     return self.send_json(401, {"error": "unauthorized"})
@@ -406,6 +415,7 @@ def make_handler(config_path, token, auth_path, port=8777, repo_root=None):
                     minimized = (query.get("min") or ["0"])[0] == "1"
                     focused = (query.get("focus") or ["1"])[0] != "0"
                     show_rain = (query.get("rain") or ["1"])[0] != "0"
+                    sys_minimized = (query.get("sysmin") or ["0"])[0] == "1"
                     # 테마: ?theme= 오버라이드가 없으면 tray-config.json의 현재 테마
                     theme_req = str((query.get("theme") or [""])[0]).strip().lower()
                     theme = (theme_req if theme_req in core.THEMES
@@ -416,12 +426,13 @@ def make_handler(config_path, token, auth_path, port=8777, repo_root=None):
                         (query.get("orb") or ["1"])[0] != "0",
                         chat_input=(query.get("input") or [""])[0][:200],
                         minimized=minimized, focused=focused, show_rain=show_rain,
-                        theme=theme)
+                        theme=theme, sys_minimized=sys_minimized)
                 except Exception as exc:
                     return self.send_json(500, {"error": str(exc)})
                 payload = {"ansi": ansi, "voice_state": core.read_voice_state(base_dir=HERE)}
                 if view == "nexus":
                     payload["btn"] = tui_page.nexus_button(fw, fh, minimized)
+                    payload["sys_btn"] = tui_page.nexus_sys_button(fw, fh, minimized, sys_minimized)
                 return self.send_json(200, payload, extra)
             if parsed.path == "/api/theme":
                 try:
@@ -672,6 +683,7 @@ def main():
     except Exception:
         pass
     tui_page.start_snapshot_loop(args.config, HERE)
+    tui_page.start_sys_loop(HERE)
     server = ThreadingHTTPServer(("0.0.0.0", args.port),
                                  make_handler(args.config, token, args.auth_file, args.port))
     server.daemon_threads = True
