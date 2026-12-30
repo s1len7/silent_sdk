@@ -159,6 +159,13 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
   - 다시 실행 시: `winget --version`이 실행되면 건너뜀
 
 
+### Mozilla Firefox
+
+- Setup: [scripts/setup-firefox.ps1](scripts/setup-firefox.ps1) (winget `Mozilla.Firefox` 최신 버전 무인 설치. muse-cli가 Firefox 프로필의 muse.ai 로그인을 읽는 용도)
+  - 다시 실행 시: Firefox가 설치돼 있고 아래 정책이 적용돼 있으면 건너뜀. 설치만 돼 있으면 정책만 적용 (업데이트는 Firefox가 직접 함)
+- 텔레메트리·광고: 설치 폴더 `distribution\policies.json` 정책으로 텔레메트리·스터디·기본 브라우저 에이전트·홈 화면 스폰서 콘텐츠를 끔
+- 기본 브라우저는 바꾸지 않음. 처음 한 번 Firefox에서 muse.ai에 로그인한 뒤 `muse-cli auth export --browser firefox` 실행
+
 ### Microsoft PC Manager
 
 - Setup: [scripts/setup-pcmanager.ps1](scripts/setup-pcmanager.ps1) (winget으로 Store 앱 설치, winget은 위 WinGet 단계에서 준비)

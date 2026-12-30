@@ -143,6 +143,8 @@ $results += Invoke-Step 'chrome-extensions' { & "$s\setup-chrome-extensions.ps1"
 # $results += Invoke-Step 'zoomit'     { & "$s\setup-zoomit.ps1" }  # PowerToys includes ZoomIt
 $results += Invoke-Step 'powertoys'    { & "$s\setup-powertoys.ps1" }
 $results += Invoke-Step 'winget'       { & "$g\setup-winget.ps1" }
+# Firefox after WinGet, which installs it; muse-cli reads its muse.ai login
+$results += Invoke-Step 'firefox'      { & "$s\setup-firefox.ps1" }
 $results += Invoke-Step 'pcmanager'    { & "$s\setup-pcmanager.ps1" }
 $results += Invoke-Step 'remove-solitaire' { & "$s\setup-remove-solitaire.ps1" }
 $results += Invoke-Step 'remove-copilot' { & "$s\setup-remove-copilot.ps1" }
