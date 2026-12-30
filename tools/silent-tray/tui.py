@@ -1074,8 +1074,8 @@ class _FrameDiffer:
             self._prev_lines = lines
             self._prev_size = size
             body = "\n".join(f"\x1b[{i + 1};1H{ln}\x1b[K" for i, ln in enumerate(lines))
-            clear = "\x1b[2J" if resized else ""
-            return f"\x1b[?2026h{clear}{body}\x1b[J\x1b[?2026l"
+            home = "\x1b[H" if resized else ""
+            return f"\x1b[?2026h{home}{body}\x1b[J\x1b[?2026l"
 
         chunks = []
         for i, ln in enumerate(lines):

@@ -1,4 +1,4 @@
-# silent-tray 웹 서브모듈: TUI 웹 페이지(VUI·Process·GUI·Chatting·Nexus).
+# silent-tray 웹 서브모듈: TUI 웹 페이지(VUI·Process·Chatting·Nexus).
 # 모니터 서버(monitor-server.py)가 /tui 경로로 이 페이지를 서빙하고,
 # /api/frame·/api/names도 같은 서버·같은 인증으로 제공한다.
 # 상수는 tui.py에서 주입받아 콘솔과 어긋나지 않는다.
@@ -135,7 +135,7 @@ def page_html(port):
         "theme": tui.THEME,
         "baseFont": tui.BASE_FONT_PX,
         "states": list(tui.VOICE_STATES),
-        "views": ["nexus", "main", "monitor", "visualizer", "screensaver", "chat"],
+        "views": ["nexus", "main", "monitor", "screensaver", "chat"],
         "minW": tui.MIN_TERM_W,
         "minH": tui.MIN_TERM_H,
     }

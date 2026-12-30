@@ -51,7 +51,6 @@
   <button data-view="nexus" class="on">Nexus</button>
   <button data-view="main">TUI Monitor</button>
   <button data-view="monitor">GUI Monitor</button>
-  <button data-view="visualizer">GUI</button>
   <button data-view="screensaver">VUI</button>
   <button data-view="chat">Chatting</button>
   <span class="sep"></span>
@@ -92,7 +91,7 @@
 </div>
 <script>
 const params = new URLSearchParams(location.search);
-let view = ['main', 'screensaver', 'visualizer', 'chat', 'nexus', 'monitor'].includes(params.get('view')) ? params.get('view') : 'nexus';
+let view = ['main', 'screensaver', 'chat', 'nexus', 'monitor'].includes(params.get('view')) ? params.get('view') : 'nexus';
 let state = ['IDLE', 'LISTENING', 'PROCESSING', 'SPEAKING'].includes(params.get('state')) ? params.get('state') : 'IDLE';
 let orb = params.get('orb') !== '0';
 let drift = params.get('drift') === '1';
