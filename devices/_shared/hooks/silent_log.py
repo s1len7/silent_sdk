@@ -94,11 +94,32 @@ def log(level, msg, **fields):
         print(format_line(level, msg, fields), flush=True)
     elif _config["file"]:
         try:
+            rotate_if_needed(_config["file"])
             with open(_config["file"], "a", encoding="utf-8") as fh:
                 fh.write(format_line(level, msg, fields) + "\n")
         except OSError:
             pass  # 로그 파일 실패가 본 작업을 죽이지 않는다.
 
+
+MAX_LOG_BYTES = 1_000_000
+LOG_KEEP = 3
+
+
+def rotate_if_needed(path, max_bytes=MAX_LOG_BYTES, keep=LOG_KEEP):
+    try:
+        if os.path.getsize(path) < max_bytes:
+            return False
+    except OSError:
+        return False
+    try:
+        for index in range(keep - 1, 0, -1):
+            src = f"{path}.{index}"
+            if os.path.exists(src):
+                os.replace(src, f"{path}.{index + 1}")
+        os.replace(path, f"{path}.1")
+        return True
+    except OSError:
+        return False
 
 
 class LogfmtFormatter:
