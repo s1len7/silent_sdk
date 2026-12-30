@@ -56,7 +56,6 @@
   <button data-view="nexus" class="on">Nexus</button>
   <button data-view="main">TUI Monitor</button>
   <button data-view="monitor">GUI Monitor</button>
-  <button data-view="screensaver">VUI</button>
   <button data-view="chat">Chatting</button>
   <span class="sep"></span>
   <button id="orb" class="on">오브</button>
@@ -93,7 +92,6 @@
   <h2>예약 작업</h2><div id="monTasks">불러오는 중…</div>
   <h2>에이전트 프로세스</h2><div id="monProcs">불러오는 중…</div>
 </div>
-<canvas id="cv" style="display:none;max-width:100%"></canvas>
 <div id="chat">
   <div class="frameLine" id="chatTop"></div>
   <div id="chatLog"></div>
@@ -105,7 +103,7 @@
 </div>
 <script>
 const params = new URLSearchParams(location.search);
-let view = ['main', 'screensaver', 'chat', 'nexus', 'monitor'].includes(params.get('view')) ? params.get('view') : 'nexus';
+let view = ['main', 'chat', 'nexus', 'monitor'].includes(params.get('view')) ? params.get('view') : 'nexus';
 let state = ['IDLE', 'LISTENING', 'PROCESSING', 'SPEAKING'].includes(params.get('state')) ? params.get('state') : 'IDLE';
 let orb = params.get('orb') !== '0';
 let drift = params.get('drift') === '1';
@@ -157,8 +155,9 @@ function sizeRaw() {
   const bar = document.querySelector('.bar');
   const availW = Math.max(200, innerWidth - 16);
   const availH = Math.max(120, innerHeight - bar.offsetHeight - msg.offsetHeight - 24);
-  ctx.font = BASE_FONT + 'px ui-monospace,Menlo,Consolas,monospace';
-  const baseCw = ctx.measureText('M').width;
+  const _c = document.createElement('canvas').getContext('2d');
+  _c.font = BASE_FONT + 'px ui-monospace,Menlo,Consolas,monospace';
+  const baseCw = _c.measureText('M').width;
   // 모든 페이지 공통: 실제 렌더 글자 크기는 BASE_FONT 고정, 칸·행 수만 화면에 맞춘다
   const cols = Math.max(SS.minW, Math.floor(availW / baseCw));
   const rowH = BASE_FONT * 1.2;
@@ -173,7 +172,7 @@ function sizeRaw() {
 
 // 스크린세이버는 프레임마다 서버에서 받아 오면 통신·DOM 비용으로 간격이 흔들린다.
 // 브라우저 캔버스에서 직접 그려 requestAnimationFrame 주기로 부드럽게 움직인다.
-const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+
 const RAIN = __RAIN_GLYPHS_JSON__, SIL = __SILHOUETTE_JSON__, SS = __SS_JSON__;
 const rgbCache = new Map();
 const rgb = c => { const k = c.join(','); if (!rgbCache.has(k)) rgbCache.set(k, 'rgb(' + k + ')'); return rgbCache.get(k); };
@@ -212,111 +211,6 @@ function clipDisp(text, cols) {
     out += c; w += cw2;
   }
   return out;
-}
-function drawVisualizer(now) {
-  const bar = document.querySelector('.bar');
-  const W = Math.max(200, innerWidth - 16);
-  const H = Math.max(120, innerHeight - bar.offsetHeight - msg.offsetHeight - 24);
-  const dpr = devicePixelRatio || 1;
-  if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) {
-    cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
-    cv.style.width = W + 'px'; cv.style.height = H + 'px';
-  }
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  const t = now / 1000;
-  // 배경: 깊은 녹색 그라데이션 + 은은한 비네트
-  const bg = ctx.createRadialGradient(W / 2, H * 0.42, 0, W / 2, H * 0.42, Math.max(W, H) * 0.75);
-  bg.addColorStop(0, SS.theme.bg_center); bg.addColorStop(0.55, SS.theme.bg_mid); bg.addColorStop(1, SS.theme.bg_edge);
-  ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
-
-  const N = 96, data = new Uint8Array(N);
-  if (analyser) {
-    const freq = new Uint8Array(analyser.frequencyBinCount);
-    analyser.getByteFrequencyData(freq);
-    for (let i = 0; i < N; i++) {
-      const lo = Math.floor(Math.pow(i / N, 1.6) * freq.length * 0.7);
-      data[i] = freq[Math.min(freq.length - 1, lo)];
-    }
-  } else {
-    const amp = state === 'IDLE' ? 0.16 : (state === 'LISTENING' ? 1.15 : 0.85);
-    for (let i = 0; i < N; i++) {
-      const v = Math.abs(Math.sin(t * 2.6 + i * 0.42) * Math.sin(t * 1.3 + i * 0.09) +
-                         0.4 * Math.sin(t * 5.1 + i * 1.1));
-      data[i] = Math.min(255, v * amp * 210 * (0.25 + 0.75 * Math.exp(-i / 42)));
-    }
-  }
-  const level = data.reduce((a, b) => a + b, 0) / N / 255;
-  const peak = Math.max(...data) / 255;
-
-  const panel = (x, y, w, h, r) => {
-    ctx.beginPath(); ctx.roundRect(x, y, w, h, r);
-    ctx.fillStyle = SS.theme.panel; ctx.fill();
-    ctx.strokeStyle = SS.theme.panel_border; ctx.lineWidth = 1; ctx.stroke();
-  };
-  const label = (text, x, y, size, color, align = 'left', bold = false) => {
-    ctx.font = (bold ? '700 ' : '') + size + 'px ui-monospace,Menlo,Consolas,monospace';
-    ctx.fillStyle = color; ctx.textAlign = align; ctx.fillText(text, x, y); ctx.textAlign = 'left';
-  };
-
-  // 상단 상태
-  const titleSize = BASE_FONT;
-  label(state === 'LISTENING' ? '듣고 있습니다' : (state === 'PROCESSING' ? '인식 중' : '대기 중'),
-        W / 2, 18 + titleSize, titleSize, SS.theme.text, 'center', true);
-  label(analyser ? 'MIC INPUT · ' + state : 'SIMULATION · ' + state,
-        W / 2, 30 + titleSize * 1.7, BASE_FONT, SS.theme.text_dim, 'center');
-
-  // 중앙 오브 + 원형 스펙트럼
-  const specH = Math.max(110, H * 0.30);
-  const cy = 74 + titleSize * 1.7 + (H - specH - 110 - titleSize * 1.7) / 2;
-  const cx = W / 2, R = Math.min(W * 0.26, (H - specH - 110) * 0.36);
-  ctx.save();
-  ctx.shadowColor = SS.theme.orb_glow; ctx.shadowBlur = 42 + level * 50;
-  const grad = ctx.createRadialGradient(cx - R * 0.18, cy - R * 0.22, 0, cx, cy, R * 0.62);
-  grad.addColorStop(0, SS.theme.orb_stops[0]); grad.addColorStop(0.35, SS.theme.orb_stops[1]);
-  grad.addColorStop(0.72, SS.theme.orb_stops[2]); grad.addColorStop(1, SS.theme.orb_stops[3]);
-  ctx.fillStyle = grad;
-  ctx.beginPath(); ctx.arc(cx, cy, R * 0.58 * (1 + level * 0.22), 0, Math.PI * 2); ctx.fill();
-  ctx.restore();
-  ctx.strokeStyle = SS.theme.ring; ctx.lineWidth = 1;
-  ctx.beginPath(); ctx.arc(cx, cy, R * 0.78, 0, Math.PI * 2); ctx.stroke();
-  for (let i = 0; i < 72; i++) {
-    const ang = i / 72 * Math.PI * 2 - Math.PI / 2;
-    const v = data[Math.floor(i / 72 * N)] / 255;
-    const len = 4 + v * R * 0.55;
-    ctx.strokeStyle = v > 0.66 ? SS.theme.bar_hi : (v > 0.32 ? SS.theme.bar_mid : SS.theme.bar_lo);
-    ctx.lineWidth = Math.max(2, R / 42); ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.moveTo(cx + Math.cos(ang) * R * 0.84, cy + Math.sin(ang) * R * 0.84);
-    ctx.lineTo(cx + Math.cos(ang) * (R * 0.84 + len), cy + Math.sin(ang) * (R * 0.84 + len));
-    ctx.stroke();
-  }
-
-  // 하단 스펙트럼 애널라이저 패널
-  const px = 18, pw = W - 36, py = H - specH - 18;
-  panel(px, py, pw, specH, 14);
-  label('SPECTRUM ANALYZER', px + 16, py + 24, BASE_FONT, SS.theme.label, 'left', true);
-  label('PEAK ' + Math.round(peak * 100) + '%', px + pw - 16, py + 24, BASE_FONT, SS.theme.label, 'right', true);
-  const gx = px + 16, gw = pw - 32, gy = py + 38, gh = specH - 74;
-  ctx.strokeStyle = SS.theme.grid; ctx.lineWidth = 1;
-  for (let i = 0; i <= 4; i++) {
-    const y = gy + gh * i / 4;
-    ctx.beginPath(); ctx.moveTo(gx, y); ctx.lineTo(gx + gw, y); ctx.stroke();
-    label((0 - i * 15) + 'dB', gx + gw - 2, y - 3, BASE_FONT, SS.theme.axis, 'right');
-  }
-  const bw = gw / N;
-  for (let i = 0; i < N; i++) {
-    const v = data[i] / 255, bh = Math.max(2, v * gh);
-    const g = ctx.createLinearGradient(0, gy + gh - bh, 0, gy + gh);
-    g.addColorStop(0, v > 0.75 ? SS.theme.spec_top_hi : SS.theme.spec_top);
-    g.addColorStop(1, SS.theme.spec_bottom);
-    ctx.fillStyle = g;
-    ctx.beginPath();
-    ctx.roundRect(gx + i * bw + 1, gy + gh - bh, Math.max(1, bw - 2), bh, 2);
-    ctx.fill();
-  }
-  for (const [f, pos] of [['63', 0.02], ['250', 0.22], ['1k', 0.46], ['4k', 0.70], ['12k', 0.94]]) {
-    label(f + 'Hz', gx + gw * pos, py + specH - 12, BASE_FONT, SS.theme.axis_dim, 'center');
-  }
 }
 // 프레임을 미리 받아 큐에 쌓고, 표시는 고정 간격으로만 꺼낸다.
 // 통신이 잠깐 늦어도 큐가 흡수해서 간격이 흔들리지 않는다.
@@ -365,8 +259,7 @@ function reset() {
   fetchFrame = 0;
   ssStart = performance.now();
   nextShow = ssStart;
-  cv.style.display = (view === 'visualizer') ? 'block' : 'none';
-  scr.style.display = (view === 'main' || view === 'screensaver' || view === 'nexus') ? 'block' : 'none';
+  scr.style.display = (view === 'main' || view === 'nexus') ? 'block' : 'none';
   document.getElementById('tuiCtl').style.display = view === 'main' ? 'block' : 'none';
   if (view === 'main') refreshTuiCtl();
   document.getElementById('monitor').style.display = view === 'monitor' ? 'block' : 'none';
@@ -376,8 +269,7 @@ function reset() {
   if (view === 'nexus' && nexusFocus) chatInput.focus();
   else if (view !== 'chat' && document.activeElement === chatInput) chatInput.blur();
   if (view === 'chat' || view === 'nexus') fitChat();
-  if (view === 'main' || view === 'screensaver' || view === 'nexus') fetcher(generation);
-  if (view === 'visualizer') startMic();
+  if (view === 'main' || view === 'nexus') fetcher(generation);
 }
 let nextShow = 0;
 // Nexus 채팅창 최소화/복원([_] ↔ [□]·Tab)과 포커스(채팅 입력란) 상태.
@@ -416,21 +308,6 @@ function nexusInChat(e) {
   return c.row >= nexusBtn.chat_row && c.row < nexusBtn.height;
 }
 function display(now) {
-  if (view === 'visualizer') {
-    // 콘솔과 같은 15fps로만 그린다 (rAF 60fps로 그리면 표시 fps가 거짓이 된다)
-    if (now < nextShow - 1) { requestAnimationFrame(display); return; }
-    nextShow += SS.frameMs;
-    if (nextShow < now - SS.frameMs) nextShow = now;  // 밀린 프레임은 버린다
-    drawVisualizer(now);
-    shown++;
-    if (now - statAt >= 1000) {
-      msg.textContent = shown + 'fps';
-      fpsEl.textContent = shown + 'fps';
-      shown = 0; stalls = 0; statAt = now;
-    }
-    requestAnimationFrame(display);
-    return;
-  }
   const interval = view === 'main' ? SS.mainMs : SS.frameMs;
   if (now >= nextShow - 1) {
     nextShow += interval;
@@ -610,7 +487,7 @@ addEventListener('keydown', e => {
   else if (e.key === 'f' || e.key === 'F') document.documentElement.requestFullscreen?.();
 });
 // 마우스: 화면 클릭=오브 토글(Nexus에서는 [_]/[□]=최소화·복원, 채팅창 안=포커스, 바깥=포커스 해제), 더블클릭=전체화면, 휠=상태 전환
-for (const el of [cv, scr]) {
+for (const el of [scr]) {
   el.addEventListener('click', e => {
     if (el === scr && view === 'nexus') {
       if (nexusHit(e)) { toggleNexusMin(); return; }

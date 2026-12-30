@@ -1509,7 +1509,7 @@ def run_tui(config_path, screensaver_img=None):
         old_attrs = termios.tcgetattr(fd)
         tty.setcbreak(fd)
 
-    _state_file = os.path.join(base_dir, "voice-state.txt")
+    _state_file = os.path.join(base_dir, "..", "..", "tmp", "voice-state.txt")
     try:
         def _write_frame(frame_str, view_name, size):
             nonlocal last_view
