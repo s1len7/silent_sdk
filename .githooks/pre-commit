@@ -175,6 +175,10 @@ if [ $# -eq 0 ]; then
     if printf '%s\n' "$staged_all" | grep -qE '^(tools/silent-tray/|devices/)'; then
         sh .githooks/check-tray-services.sh || fail=1
     fi
+    # 루트 README와 generic-windows README의 프로필 설명이 같은지 검사한다.
+    if printf '%s\n' "$staged_all" | grep -qE '^(README\.md|devices/generic-windows/README\.md)$'; then
+        sh .githooks/check-profile-readme.sh || fail=1
+    fi
     # 참조가 가리키는 파일·폴더가 실제로 있는지 검사한다.
     sh .githooks/check-references.sh || fail=1
     # 이름 변경 시 옛 이름 잔여(단계·작업·폴더·문서 참조)를 막는다.
@@ -230,6 +234,7 @@ elif [ "$1" = "--all" ]; then
     sh .githooks/check-llms-txt.sh || fail=1
     sh .githooks/check-org-drift.sh || fail=1
     sh .githooks/check-mcp-targets.sh || fail=1
+    sh .githooks/check-profile-readme.sh || fail=1
     # 스테이징 전용이던 검사도 전체 파일 기준으로 돌려 --no-verify 우회를 잡는다.
     # shellcheck disable=SC2046
     sh .githooks/check-example-secrets.sh $(git ls-files -- '*.example.*' '*example*.json') || fail=1
