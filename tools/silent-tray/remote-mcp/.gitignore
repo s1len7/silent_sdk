@@ -5,3 +5,4 @@ chat_session.json.tmp
 hermes_session.json
 hermes_session.json.tmp
 restart.log
+audit-legacy.jsonl

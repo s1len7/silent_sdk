@@ -36,7 +36,7 @@
 
 인스턴스를 하나만 만들고, 또 만들려 하면 기존 것을 쓴다.
 
-우리 예시는 `tools/silent-tray/tray-status.ps1`이다.
+우리 예시는 `tools/silent-tray/platform-windows/tray-status.ps1`이다.
 파일 잠금으로 트레이 프로세스가 하나만 뜨게 했고, 아이콘도 색상별로 재사용한다.
 유튜브 바로가기를 누를 때마다 새 탭을 열지 않고 기존 탭으로 이동하는 것도 같은 패턴이다.
 
