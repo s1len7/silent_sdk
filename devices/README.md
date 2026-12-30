@@ -10,6 +10,7 @@
 - [samsung-550xda](./samsung-550xda/README.md) — Samsung 550XDA, Windows 10 Pro Education
 - [titan-s260](./titan-s260/README.md) — SAM4S TITAN-S260 POS, Windows 10 IoT LTSC 2021
 - [x79-pro](./x79-pro/README.md) — X79_PRO V2.21 (Xeon E5-2650), Windows 11 Pro 21H2
+- [asus-b85m-g](./asus-b85m-g/README.md) — ASUS B85M-G (i3-4150), Windows 10 Home
 
 ## Linux · SBC · 서버 · 클라우드
 
