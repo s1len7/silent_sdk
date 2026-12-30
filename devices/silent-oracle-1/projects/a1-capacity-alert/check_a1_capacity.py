@@ -201,7 +201,7 @@ class OciApi:
 
 
 def telegram_credentials():
-    bridge_dir = pathlib.Path(__file__).resolve().parents[4] / "tools" / "agent-bridge" / "telegram"
+    bridge_dir = pathlib.Path(__file__).resolve().parents[4] / "tools" / "silent-tray" / "agent-bridge" / "telegram"
     token_path = os.environ.get("TELEGRAM_ENV_FILE", str(pathlib.Path.home() / ".telegram-notify"))
     if bridge_dir.is_dir():
         sys.path.insert(0, str(bridge_dir))

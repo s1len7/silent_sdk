@@ -139,6 +139,29 @@ class VoiceCliTest(unittest.TestCase):
         self.assertIn("unsupported voice backend", err.getvalue())
         self.assertEqual(core.get_voice_backend(self.config), "builtin")
 
+    def test_voice_ensure_text_output_uses_core_result_keys(self):
+        res = {"backend": "glassist", "service": "glassist",
+               "action": "started", "stopped": ["wakeword@control-chat-ui"]}
+        buf = io.StringIO()
+        with mock.patch.object(core, "ensure_voice_backend", return_value=res), redirect_stdout(buf):
+            rc = cli.main(["--config", str(self.config), "voice-ensure"])
+        self.assertEqual(rc, 0)
+        out = buf.getvalue()
+        self.assertIn("voice=glassist", out)
+        self.assertIn("service=glassist", out)
+        self.assertIn("action=started", out)
+        self.assertIn("stopped=wakeword@control-chat-ui", out)
+
+    def test_voice_ensure_text_output_handles_not_configured(self):
+        res = {"backend": "builtin", "service": None,
+               "action": "not-configured", "stopped": []}
+        buf = io.StringIO()
+        with mock.patch.object(core, "ensure_voice_backend", return_value=res), redirect_stdout(buf):
+            rc = cli.main(["--config", str(self.config), "voice-ensure"])
+        self.assertEqual(rc, 0)
+        self.assertIn("service=-", buf.getvalue())
+        self.assertIn("stopped=-", buf.getvalue())
+
 
 class VoiceApiTest(unittest.TestCase):
     def setUp(self):
@@ -236,6 +259,21 @@ class VoiceApiTest(unittest.TestCase):
         self.assertEqual(data_voice["error"], "unauthorized")
         self.assertEqual(data_start["error"], "unauthorized")
         self.assertEqual(core.get_voice_backend(self.config), "builtin")
+
+    def test_post_start_and_stop_invalidate_core_cache(self):
+        self.addCleanup(core._cache.update, {"data": None})
+        core._cache["data"] = {"stale": True}
+        with mock.patch.object(monitor_server, "start_service", return_value="started"):
+            status, data = self._request("POST", "/api/start?t=" + TOKEN, {"name": "glassist"})
+        self.assertEqual(status, 200)
+        self.assertTrue(data["ok"])
+        self.assertIsNone(core._cache["data"])
+        core._cache["data"] = {"stale": True}
+        with mock.patch.object(monitor_server, "stop_service", return_value=[42]):
+            status, data = self._request("POST", "/api/stop?t=" + TOKEN, {"name": "glassist"})
+        self.assertEqual(status, 200)
+        self.assertTrue(data["ok"])
+        self.assertIsNone(core._cache["data"])
 
 
 class VoicePageAndTrayTest(unittest.TestCase):

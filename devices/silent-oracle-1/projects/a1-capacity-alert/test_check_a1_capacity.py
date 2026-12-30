@@ -88,6 +88,18 @@ class CapacityAlertTests(unittest.TestCase):
                          "existing_a1_instance")
         notifier.assert_called_once()
 
+    def test_telegram_credentials_uses_shared_silent_tray_bridge(self):
+        env_file = pathlib.Path(self.temp.name) / ".telegram-notify"
+        env_file.write_text(
+            "TELEGRAM_BOT_TOKEN=123:abc\nTELEGRAM_ALLOW_CHAT_IDS=456,789\n",
+            encoding="utf-8")
+        env = {"TELEGRAM_ENV_FILE": str(env_file), "TELEGRAM_BOT_TOKEN": "",
+               "TELEGRAM_CHAT_ID": "", "BW_SESSION": ""}
+        with mock.patch.dict("os.environ", env):
+            token, chat_id = app.telegram_credentials()
+        # 공용 telegram_bridge.load_config는 ALLOW_CHAT_IDS 첫 값을 chat_id로 쓴다.
+        self.assertEqual((token, chat_id), ("123:abc", "456"))
+
     def test_terminated_a1_instance_is_ignored(self):
         api = app.OciApi.__new__(app.OciApi)
         api.request = mock.Mock(return_value=([{

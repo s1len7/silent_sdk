@@ -18,13 +18,15 @@ if _SILENT_LOG_DIR.is_dir():
     sys.path.insert(0, str(_SILENT_LOG_DIR))
 
 try:
-    from silent_log import log_console as _ext_log_console  # type: ignore
+    import silent_log  # type: ignore
+
+    silent_log.configure(module="migrate-tools-layout", file="")
 
     def log_info(msg: str) -> None:
-        _ext_log_console(msg, tool="migrate-tools-layout", level="info")
+        silent_log.log("info", msg)
 
     def log_warn(msg: str) -> None:
-        _ext_log_console(msg, tool="migrate-tools-layout", level="warn")
+        silent_log.log("warn", msg)
 except Exception:
     from datetime import datetime
 

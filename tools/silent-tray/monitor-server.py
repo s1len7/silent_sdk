@@ -506,7 +506,7 @@ def make_handler(config_path, token, auth_path, port=8777):
                 res = core.apply_update(HERE)
                 if res.get("restart_needed") and os.name == "nt":
                     try:
-                        ps = os.path.join(HERE, "tray-status.ps1")
+                        ps = core.TRAY_STATUS_PS1
                         if os.path.isfile(ps):
                             cmd = (
                                 "Start-Sleep -Seconds 1; "
@@ -575,8 +575,8 @@ def make_handler(config_path, token, auth_path, port=8777):
                 return self.send_json(500, {
                     "error": str(exc),
                     "log": os.path.join(HERE, "tray-events.log")})
-            with _lock:
-                _cache["data"] = None
+            with core._lock:
+                core._cache["data"] = None
             return self.send_json(200, result)
 
     return Handler
