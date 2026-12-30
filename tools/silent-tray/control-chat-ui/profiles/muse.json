@@ -40,11 +40,20 @@
   "quota_pattern": "",
   "send_wait_seconds": 12,
   "rooms": {
-    "button_name_regex": "^(?<title>.+?)( 읽지 않은 채팅)? 채팅 및 사이드 채팅 열기$"
+    "button_name_regex": "^(?<title>(?!(?:검색|피드|아이디어|목표|Muse 네트워크|라이브러리|공간 만들기|설정|사이드 채팅 옵션|사이드 채팅|새로운 사이드 채팅|기본 채팅으로 돌아가기|추가 옵션|Minimize|Maximize|Close|최소화|최대화|닫기|메시지 받아쓰기|전송|보내기)$).+?)( 읽지 않은 업데이트)?$",
+    "default_button_name_regex": "^기본 채팅으로 돌아가기$"
   },
   "voice_button": {
     "automation_id_regex": "",
     "name_regex": "^메시지 받아쓰기$"
   },
-  "speak_name": "뮤즈"
+  "speak_name": "뮤즈",
+  "reply_signal_glob": [
+    "%LOCALAPPDATA%/Packages/Facebook.Muse_*/LocalState/HatchEmbedDurableCache/chat-main-transcript.bin",
+    "%LOCALAPPDATA%/Packages/Facebook.Muse_*/LocalState/logs/events.jsonl"
+  ],
+  "chat_room": {
+    "mode": "main",
+    "side_room": ""
+  }
 }

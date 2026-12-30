@@ -24,7 +24,7 @@ import sys
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "silent-log"))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "silent-log"))
 import silent_log
 
 silent_log.configure(module="control-chat-ui/wakeword")
@@ -68,21 +68,52 @@ def resolve_model_path(model: str) -> str:
     return sorted(matches)[0]
 
 
-def load_model(model: str):
+def load_model(model: str, vad_threshold: float = 0.75):
     from openwakeword.model import Model
 
-    return Model(wakeword_model_paths=[resolve_model_path(model)])
+    # vad_threshold: openWakeWord 내장 Silero VAD 관문. 0이면 관문이 꺼진다.
+    return Model(wakeword_model_paths=[resolve_model_path(model)], vad_threshold=vad_threshold)
 
 
-def speak_name(profile: str) -> str:
+def profile_config(profile: str) -> dict:
     import json
 
     path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "profiles", f"{profile}.json")
     try:
         with open(path, encoding="utf-8") as f:
-            return json.load(f).get("speak_name") or profile
+            return json.load(f)
     except (OSError, ValueError):
-        return profile
+        return {}
+
+
+def speak_name(profile: str) -> str:
+    return profile_config(profile).get("speak_name") or profile
+
+
+_caption_proc = None
+
+
+def show_caption(text: str, seconds: int = 3) -> None:
+    """화면 하단 캡션으로 지금 무슨 일이 일어나는지 알린다."""
+    import subprocess
+
+    script = os.path.join(os.path.dirname(os.path.abspath(__file__)), "caption.ps1")
+    # 이전 캡션을 먼저 닫아 겹치지 않게 한다.
+    global _caption_proc
+    try:
+        if _caption_proc and _caption_proc.poll() is None:
+            subprocess.run(["taskkill", "/PID", str(_caption_proc.pid), "/T", "/F"],
+                           capture_output=True, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    except Exception:
+        pass
+    try:
+        _caption_proc = subprocess.Popen(
+            ["conhost.exe", "--headless", "powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass",
+             "-File", script, "-Text", text, "-Seconds", str(seconds)],
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        )
+    except OSError:
+        pass
 
 
 def speak(text: str) -> None:
@@ -125,7 +156,28 @@ def trigger_voice(profile: str, dry_run: bool) -> dict:
         silent_log.log("warn", message, profile=profile, reason=reason)
         speak(message)
         return {"ok": False, "unavailable": True, "reason": reason, "status": status}
-    return server.call_tool("chat_voice", {"profile": profile})
+    name = speak_name(profile)
+    # 기본은 메인 방에서 채팅한다. 사이드 방은 설정 chat_room.mode="side"일 때만 쓴다.
+    room_cfg = profile_config(profile).get("chat_room") or {}
+    if room_cfg.get("mode") == "side" and room_cfg.get("side_room"):
+        server.call_tool("chat_select_room", {"profile": profile, "room": room_cfg["side_room"]})
+    elif room_cfg.get("mode", "main") == "main":
+        server.call_tool("chat_select_room", {"profile": profile, "room": "__main__"})
+    show_caption(f"{name} 받아쓰기 켜는 중")
+    voice = server.call_tool("chat_voice", {"profile": profile})
+    show_caption(f"{name} 답변 대기 중", seconds=120)
+    import datetime
+
+    stamp = datetime.datetime.now().strftime("%H%M%S")
+    result = server.call_tool("chat_ask", {"profile": profile, "text": f"테스트 메시지입니다 {stamp}"})
+    reply = (result.get("reply") or "").strip()
+    if reply:
+        show_caption(f"{name} 답변 수신, 음성 변환 중")
+        show_caption(f"{name} 답변 재생 중")
+        speak(reply)
+    else:
+        show_caption(f"{name} 답변 없음")
+    return {"voice": voice, "ask": result}
 
 
 def run_wav(args) -> int:
@@ -140,12 +192,12 @@ def run_wav(args) -> int:
     audio = (audio * 32767).astype(np.int16)
     audio = np.concatenate([np.zeros(SAMPLE_RATE, dtype=np.int16), audio, np.zeros(SAMPLE_RATE, dtype=np.int16)])
 
-    model = load_model(args.model)
+    model = load_model(args.model, args.vad_threshold)
     best = 0.0
     for i in range(0, len(audio) - FRAME, FRAME):
         pred = model.predict(audio[i:i + FRAME])
         best = max(best, max(pred.values()))
-    print(f"max_score={best:.4f} threshold={args.threshold}")
+    print(f"max_score={best:.4f} threshold={args.threshold} vad_threshold={args.vad_threshold}")
     if best >= args.threshold:
         print(f"wake word detected, triggering voice: profile={args.profile}")
         print(trigger_voice(args.profile, args.dry_run))
@@ -157,8 +209,9 @@ def run_wav(args) -> int:
 def run_mic(args) -> int:
     import sounddevice as sd
 
-    model = load_model(args.model)
-    silent_log.log("info", "listening", model=args.model, threshold=args.threshold, profile=args.profile)
+    model = load_model(args.model, args.vad_threshold)
+    silent_log.log("info", "listening", model=args.model, threshold=args.threshold,
+                   vad_threshold=args.vad_threshold, profile=args.profile)
     print("say the wake word now", flush=True)
     last_trigger = 0.0
     with sd.InputStream(samplerate=SAMPLE_RATE, channels=1, dtype="int16", blocksize=FRAME) as stream:
@@ -169,11 +222,12 @@ def run_mic(args) -> int:
             if score >= args.threshold and time.time() - last_trigger > args.cooldown:
                 last_trigger = time.time()
                 silent_log.log("info", "wake word detected", score=round(float(score), 4), profile=args.profile)
+                show_caption(f"{speak_name(args.profile)} 듣는 중")
                 try:
                     import winsound
                     winsound.Beep(BEEP_HZ, BEEP_MS)
-                except Exception as exc:  # 비프음 실패는 무시하되 로그는 남김
-                    silent_log.log("warn", "beep failed", error=str(exc))
+                except Exception:
+                    pass
                 silent_log.log("info", "voice trigger result", result=str(trigger_voice(args.profile, args.dry_run)))
                 model.reset()
 
@@ -183,6 +237,8 @@ def main() -> int:
     parser.add_argument("--profile", default="muse", help="App profile name (muse, pickle)")
     parser.add_argument("--model", default="ok_nabu", help="openWakeWord model name or .onnx path")
     parser.add_argument("--threshold", type=float, default=0.5)
+    parser.add_argument("--vad-threshold", type=float, default=0.75,
+                        help="Silero VAD gate threshold; 0 disables the gate")
     parser.add_argument("--cooldown", type=float, default=5.0, help="Seconds between triggers")
     parser.add_argument("--wav", default="", help="Test with a wav file instead of the microphone")
     parser.add_argument("--dry-run", action="store_true", help="Detect only, do not start voice dictation")

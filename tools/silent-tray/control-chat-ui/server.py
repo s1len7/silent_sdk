@@ -15,6 +15,8 @@ Modes:
 """
 
 import argparse
+import glob
+import os
 import datetime
 import json
 import re
@@ -111,6 +113,19 @@ TOOLS = [
             "properties": {
                 "profile": {"type": "string", "description": "App profile name"},
                 "text": {"type": "string", "description": "Message to send"},
+            },
+            "required": ["text"],
+        },
+    },
+    {
+        "name": "chat_ask",
+        "description": "Send a message and wait for the reply to finish (stable text).",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "profile": {"type": "string", "description": "App profile name"},
+                "text": {"type": "string", "description": "Message to send"},
+                "timeout": {"type": "number", "description": "Reply wait seconds (default 120)"},
             },
             "required": ["text"],
         },
@@ -274,6 +289,90 @@ def run_worker(
     return {"ok": False, "action": action, "profile": profile_name, "error": "worker timeout"}
 
 
+def _reply_signal(profile: str):
+    """프로필 reply_signal_glob 파일의 (mtime_ns, size) 서명. 없으면 None.
+
+    파일 내용은 읽지 않는다. 변경 자체만 답 도착 신호로 쓴다.
+    """
+    try:
+        data = json.loads((PROFILES_DIR / f"{profile}.json").read_text(encoding="utf-8-sig"))
+    except Exception:
+        return None
+    patterns = data.get("reply_signal_glob") or ""
+    if isinstance(patterns, str):
+        patterns = [patterns]
+    signatures = []
+    for pattern in patterns:
+        for path in glob.glob(os.path.expandvars(str(pattern))):
+            try:
+                st = os.stat(path)
+                signatures.append((path, st.st_mtime_ns, st.st_size))
+            except OSError:
+                continue
+    return tuple(signatures) or None
+
+
+def _wait_reply_signal(profile: str, baseline, deadline: float, fallback_seconds: float = 2.0) -> bool:
+    """신호 파일이 바뀌면 True, fallback_seconds 동안 안 바뀌면 False.
+
+    신호가 없는 프로필이면 바로 False를 돌려 기존 폴링으로 동작한다.
+    """
+    if baseline is None:
+        time.sleep(1)
+        return False
+    end = min(deadline, time.time() + fallback_seconds)
+    while time.time() < end:
+        time.sleep(0.2)
+        current = _reply_signal(profile)
+        if current is not None and current != baseline:
+            # 스트리밍 중 연속 갱신을 한 번으로 묶는다.
+            last = current
+            while time.time() < deadline:
+                time.sleep(0.5)
+                current = _reply_signal(profile)
+                if current == last:
+                    break
+                last = current
+            return True
+    return False
+
+
+def ask_and_wait(profile: str, text: str, timeout: float = 120) -> dict:
+    """Send text, then wait for a reply. Uses the profile reply signal file when present, polling as fallback."""
+    baseline = run_worker("read", profile, count=50)
+    before = baseline.get("messages") or []
+    sent = call_tool("chat_send", {"profile": profile, "text": text})
+    if not sent.get("ok") and sent.get("error") != "message not verified in chat":
+        return {"ok": False, "action": "ask", "profile": profile, "error": sent.get("error", "send failed"), "send": sent}
+    deadline = time.time() + timeout
+    signal_baseline = _reply_signal(profile)
+    signal_used = False
+    last_reply, stable = "", 0
+    while time.time() < deadline:
+        if _wait_reply_signal(profile, signal_baseline, deadline):
+            signal_used = True
+            signal_baseline = _reply_signal(profile)
+        if time.time() >= deadline:
+            break
+        data = run_worker("read", profile, count=50)
+        msgs = data.get("messages") or []
+        # 보낸 문구가 목록에 나타난 뒤의 메시지만 답장으로 본다.
+        idx = next((i for i, m in enumerate(msgs) if text in m), None)
+        if idx is None:
+            continue
+        new = [m for m in msgs[idx + 1:] if before.count(m) < msgs.count(m)]
+        reply = new[-1] if new else ""
+        if reply and reply == last_reply:
+            stable += 1
+            if stable >= 1:
+                return {"ok": True, "action": "ask", "profile": profile, "reply": reply, "reply_done": True, "signal_used": signal_used}
+        else:
+            stable = 0
+            last_reply = reply
+    return {"ok": bool(last_reply), "action": "ask", "profile": profile, "reply": last_reply,
+            "reply_done": False, "error": "reply timeout" if not last_reply else "reply not stable"}
+
+
 def call_tool(name: str, arguments: dict, default_profile: str = "") -> dict:
     profile = str(arguments.get("profile") or default_profile).strip()
     if not profile:
@@ -308,6 +407,11 @@ def call_tool(name: str, arguments: dict, default_profile: str = "") -> dict:
         if not text:
             return {"ok": False, "profile": profile, "error": "text is empty"}
         return run_worker("send", profile, text=text)
+    if name == "chat_ask":
+        text = str(arguments.get("text", "")).strip()
+        if not text:
+            return {"ok": False, "profile": profile, "error": "text is empty"}
+        return ask_and_wait(profile, text, float(arguments.get("timeout") or 120))
     return {"ok": False, "error": f"unknown tool: {name}"}
 
 
@@ -354,7 +458,7 @@ def handle(request: dict, default_profile: str = "") -> dict | None:
 
 def run_cli(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description="Generic desktop chat app UI Automation CLI")
-    parser.add_argument("action", choices=["status", "inspect", "read", "send", "voice", "profiles", "list-rooms", "select-room"])
+    parser.add_argument("action", choices=["status", "inspect", "read", "send", "voice", "ask", "profiles", "list-rooms", "select-room"])
     parser.add_argument("--profile", type=str, default="")
     parser.add_argument("--count", type=int, default=10)
     parser.add_argument("--limit", type=int, default=60)
