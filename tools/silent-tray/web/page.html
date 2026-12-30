@@ -211,6 +211,7 @@
   <div class="frameLine" id="chatBottom"></div>
 </div>
 <script>
+const RAIN = __RAIN_GLYPHS_JSON__, SIL = __SILHOUETTE_JSON__, SS = __SS_JSON__;
 const params = new URLSearchParams(location.search);
 let view = ['main', 'chat', 'nexus', 'repo', 'm11', 'settings'].includes(params.get('view')) ? params.get('view') : 'nexus';
 let state = ['IDLE', 'LISTENING', 'PROCESSING', 'SPEAKING'].includes(params.get('state')) ? params.get('state') : 'IDLE';
@@ -285,7 +286,6 @@ function sizeRaw() {
 // 스크린세이버는 프레임마다 서버에서 받아 오면 통신·DOM 비용으로 간격이 흔들린다.
 // 브라우저 캔버스에서 직접 그려 requestAnimationFrame 주기로 부드럽게 움직인다.
 
-const RAIN = __RAIN_GLYPHS_JSON__, SIL = __SILHOUETTE_JSON__, SS = __SS_JSON__;
 const rgbCache = new Map();
 const rgb = c => { const k = c.join(','); if (!rgbCache.has(k)) rgbCache.set(k, 'rgb(' + k + ')'); return rgbCache.get(k); };
 let ssStart = performance.now(), headInit = [], headCols = 0;
