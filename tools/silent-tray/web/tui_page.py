@@ -252,7 +252,7 @@ def page_html(port, config_path=None):
         "theme": tui.THEME,
         "baseFont": tui.BASE_FONT_PX,
         "states": list(tui.VOICE_STATES),
-        "views": ["nexus", "main", "monitor", "screensaver", "chat", "repo"],
+        "views": ["nexus", "main", "monitor", "chat", "repo"],
         "minW": tui.MIN_TERM_W,
         "minH": tui.MIN_TERM_H,
         "padW": tui.VIEWPORT_PAD_W,

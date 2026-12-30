@@ -954,8 +954,9 @@ def ensure_voice_backend(config_path, *, procs=None, stop_fn=None, start_fn=None
 
 # --- TUI·웹 공통 화면 전환 설정 (tray-config.json tui.keybindings 단일 정본) ---
 DEFAULT_TUI_KEYBINDINGS = {"prevView": "left", "nextView": "right"}
-# TUI 화면 순환 순서: nexus → monitor(main) → repo_size → screensaver → (nexus)
-VIEW_ORDER = ("nexus", "monitor", "repo_size", "screensaver")
+# TUI 화면 순환 순서: nexus → monitor(main) → repo_size → (nexus)
+# VUI(스크린세이버)는 Nexus 채팅창 최소화([_])와 같은 화면이라 순환 목록에서 뺐다.
+VIEW_ORDER = ("nexus", "monitor", "repo_size")
 
 
 def load_tui_keybindings(config_path=None, base_dir=None):
