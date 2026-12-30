@@ -1164,6 +1164,17 @@ def last_mouse_position():
     return _last_mouse["x"], _last_mouse["y"]
 
 
+def _win_wait_kbhit(timeout_s):
+    """Windows 콘솔에 키가 들어올 때까지 timeout_s 동안 짧게 기다린다."""
+    deadline = time.monotonic() + timeout_s
+    while True:
+        if msvcrt.kbhit():
+            return True
+        if time.monotonic() >= deadline:
+            return False
+        time.sleep(0.001)
+
+
 def _read_key(timeout=1.0):
     if os.name == "nt":
         deadline = time.monotonic() + timeout
@@ -1180,18 +1191,22 @@ def _read_key(timeout=1.0):
                 if ch == "\t":
                     return "tab"
                 if ch == "\x1b":
-                    # VT 마우스(SGR): ESC [ < b ; x ; y M
+                    # VT 마우스(SGR): ESC [ < b ; x ; y M — 조각이 늦게 도착할 수 있어 POSIX처럼 잠시 기다린다
                     seq = ""
-                    for _ in range(20):
-                        if not msvcrt.kbhit():
+                    while len(seq) < 32:
+                        if not _win_wait_kbhit(0.05 if not seq else 0.005):
                             break
-                        c = msvcrt.getwch()
-                        seq += c
-                        if c in "Mm":
+                        seq += msvcrt.getwch()
+                        if seq.startswith("[<"):
+                            if seq[-1] in "Mm":
+                                break
+                        elif len(seq) >= 2:
                             break
                     if seq.startswith("[<"):
                         return _parse_sgr_mouse(seq)
-                    return "esc"
+                    if not seq:
+                        return "esc"
+                    return {"[A": "up", "[B": "down"}.get(seq, "")
                 return ch
             time.sleep(min(0.005, max(0.0, deadline - time.monotonic())))
         return ""
@@ -1230,11 +1245,58 @@ def _read_key(timeout=1.0):
     return ch
 
 
+# Windows 콘솔 STDIN 모드 비트 (SetConsoleMode)
+WIN_STD_INPUT_HANDLE = -10
+ENABLE_MOUSE_INPUT = 0x0010
+ENABLE_QUICK_EDIT_MODE = 0x0040
+ENABLE_EXTENDED_FLAGS = 0x0080
+ENABLE_VIRTUAL_TERMINAL_INPUT = 0x0200
+WIN_VT_INPUT_FLAGS = ENABLE_EXTENDED_FLAGS | ENABLE_MOUSE_INPUT | ENABLE_VIRTUAL_TERMINAL_INPUT
+
+# Windows 콘솔 STDIN 원래 모드 (종료 시 복원용, 비콘솔이면 None)
+_orig_win_stdin_mode = None
+
+
 def _enable_vt_on_windows():
+    """Windows 콘솔 STDIN에 VT 입력·마우스 이벤트를 켜고 원래 모드를 기억한다."""
+    global _orig_win_stdin_mode
     if os.name == "nt":
         os.system("")
+        try:
+            import ctypes
+            kernel32 = ctypes.windll.kernel32
+            handle = kernel32.GetStdHandle(WIN_STD_INPUT_HANDLE)
+            mode = ctypes.c_uint32()
+            if kernel32.GetConsoleMode(handle, ctypes.byref(mode)):
+                if _orig_win_stdin_mode is None:
+                    _orig_win_stdin_mode = mode.value
+                # QUICK_EDIT를 끄고 EXTENDED_FLAGS와 함께 켜야 마우스 이벤트가 STDIN으로 들어온다
+                new_mode = (mode.value & ~ENABLE_QUICK_EDIT_MODE) | WIN_VT_INPUT_FLAGS
+                kernel32.SetConsoleMode(handle, new_mode)
+        except Exception:
+            pass  # 리다이렉션·비콘솔 stdin은 콘솔 모드가 없어 STDIN 모드 변경만 건너뛴다
         sys.stdout.write("\x1b[?1000h\x1b[?1006h")  # VT 마우스 클릭 받기
         sys.stdout.flush()
+
+
+def _restore_vt_on_windows():
+    """종료 시 마우스 트래킹을 끄고 Windows STDIN 콘솔 모드를 원래대로 되돌린다."""
+    global _orig_win_stdin_mode
+    if os.name != "nt":
+        return
+    sys.stdout.write("\x1b[?1006l\x1b[?1000l")
+    sys.stdout.flush()
+    orig = _orig_win_stdin_mode
+    _orig_win_stdin_mode = None
+    if orig is None:
+        return
+    try:
+        import ctypes
+        kernel32 = ctypes.windll.kernel32
+        handle = kernel32.GetStdHandle(WIN_STD_INPUT_HANDLE)
+        kernel32.SetConsoleMode(handle, orig)
+    except Exception:
+        pass  # 복원 실패가 종료를 막지 않게 한다
 
 
 
@@ -1847,6 +1909,7 @@ def run_tui(config_path, screensaver_img=None):
                     message = f"{svc['name']}: Processing..."
                 continue
     finally:
+        _restore_vt_on_windows()
         sys.stdout.write("\x1b[?25h")
         sys.stdout.flush()
         if old_attrs is not None:
