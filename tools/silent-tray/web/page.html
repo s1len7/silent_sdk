@@ -46,6 +46,19 @@
   #monVoice button:disabled { opacity:.45; cursor:default; }
   #monVoiceMsg { color:#ffd9a0; }
   #monVoiceInfo { color:#6f9a7d; margin:4px 0; word-break:break-all; }
+  #repo { display:none; }
+  #repoBar { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:6px; }
+  #repoBar button { padding:2px 4px; }
+  #repoBar button:disabled { opacity:.45; cursor:default; }
+  #repoPath { color:#7dff9a; white-space:nowrap; }
+  #repo .rrow { display:flex; align-items:center; gap:8px; padding:4px 6px;
+                border-bottom:1px solid #1d3a28; cursor:default; }
+  #repo .rrow.dir { cursor:pointer; }
+  #repo .rrow.dir:hover { background:#0a1a10; }
+  #repo .rname { flex:1; color:#eaffef; word-break:break-all; }
+  #repo .rbar { color:#40e870; white-space:nowrap; }
+  #repo .rsize { color:#9fe8b4; white-space:nowrap; }
+  #repo .rpct { color:#6f9a7d; width:5.5em; text-align:right; white-space:nowrap; }
   body.nexus #cv { position:fixed; left:8px; }
   body.nexus #chat { position:fixed; left:0; bottom:0; height:1px; opacity:0; pointer-events:none; }
 </style><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@xterm/xterm@5.5.0/css/xterm.css">
@@ -57,6 +70,7 @@
   <button data-view="main">TUI Monitor</button>
   <button data-view="monitor">GUI Monitor</button>
   <button data-view="chat">Chatting</button>
+  <button data-view="repo">Repo Size</button>
   <span class="sep"></span>
   <button id="orb" class="on">오브</button>
   <button id="rain" class="on">레인</button>
@@ -93,6 +107,18 @@
   <h2>예약 작업</h2><div id="monTasks">불러오는 중…</div>
   <h2>에이전트 프로세스</h2><div id="monProcs">불러오는 중…</div>
 </div>
+<div id="repo">
+  <div id="repoBar">
+    <span id="repoPath">repo:/</span>
+    <button id="repoUp">상위</button>
+    <button id="repoGit">.git 별도</button>
+    <button id="repoSort">정렬: 크기</button>
+    <button id="repoRescan">재스캔</button>
+    <span id="repoMsg" class="msub"></span>
+  </div>
+  <div id="repoInfo" class="msub"></div>
+  <div id="repoList">불러오는 중…</div>
+</div>
 <div id="chat">
   <div class="frameLine" id="chatTop"></div>
   <div id="chatLog"></div>
@@ -104,7 +130,7 @@
 </div>
 <script>
 const params = new URLSearchParams(location.search);
-let view = ['main', 'chat', 'nexus', 'monitor'].includes(params.get('view')) ? params.get('view') : 'nexus';
+let view = ['main', 'chat', 'nexus', 'monitor', 'repo'].includes(params.get('view')) ? params.get('view') : 'nexus';
 let state = ['IDLE', 'LISTENING', 'PROCESSING', 'SPEAKING'].includes(params.get('state')) ? params.get('state') : 'IDLE';
 let orb = params.get('orb') !== '0';
 let rain = params.get('rain') !== '0';
@@ -257,6 +283,8 @@ function reset() {
   if (view === 'main') refreshTuiCtl();
   document.getElementById('monitor').style.display = view === 'monitor' ? 'block' : 'none';
   if (view === 'monitor') refreshMonitor();
+  document.getElementById('repo').style.display = view === 'repo' ? 'block' : 'none';
+  if (view === 'repo') refreshRepo(false);
   document.getElementById('chat').style.display = (view === 'chat' || view === 'nexus') ? 'block' : 'none';
   document.body.classList.toggle('nexus', view === 'nexus');
   if (view === 'nexus' && nexusFocus) chatInput.focus();
@@ -427,6 +455,9 @@ chatInput.addEventListener('keydown', e => {
     if (view === 'nexus' && (cmd === '/rain' || cmd === '/레인')) {
       chatInput.value = ''; document.getElementById('rain').click(); return;
     }
+    if (view === 'nexus' && (cmd === '/repo' || cmd === '/disk' || cmd === '/디스크')) {
+      chatInput.value = ''; setView('repo'); return;
+    }
     sendChat();
   }
 });
@@ -495,6 +526,7 @@ addEventListener('keydown', e => {
   else if (e.key === 'a' || e.key === 'A') document.getElementById('orb').click();
   else if (e.key === 'r' || e.key === 'R') document.getElementById('rain').click();
   else if ((e.key === 'm' || e.key === 'M') && view === 'nexus' && !nexusFocus) setView('main');
+  else if ((e.key === 'd' || e.key === 'D') && view === 'main') setView('repo');
   else if (e.key === 'Escape') setView('main');
   else if (e.key === 'f' || e.key === 'F') document.documentElement.requestFullscreen?.();
 });
@@ -520,6 +552,80 @@ for (const el of [scr]) {
     setStateManual(STATES[(STATES.indexOf(state) + d + STATES.length) % STATES.length]);
   }, {passive: false});
 }
+// Repo Size 탭: TUI·Nexus와 같은 repo-size.py 스캔 결과를 /api/repo-size로 받아 드릴다운한다.
+let repoRel = '', repoGit = false, repoSort = 'size', repoTimer = null;
+function repoQs(rescan) {
+  const q = new URLSearchParams({ rel: repoRel, git: repoGit ? '1' : '0', sort: repoSort });
+  if (rescan) q.set('rescan', '1');
+  if (token) q.set('t', token);
+  return q;
+}
+async function refreshRepo(rescan) {
+  if (view !== 'repo') return;
+  try {
+    const r = await fetch('/api/repo-size?' + repoQs(rescan));
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error || r.status);
+    renderRepo(d);
+  } catch (e) {
+    document.getElementById('repoList').textContent = '연결 실패: ' + e.message;
+  }
+}
+function renderRepo(d) {
+  if (repoTimer) { clearTimeout(repoTimer); repoTimer = null; }
+  const list = document.getElementById('repoList');
+  document.getElementById('repoPath').textContent = d.repo + ':/' + (d.rel || '');
+  document.getElementById('repoInfo').textContent =
+    '현재 ' + d.total_pretty + ' · 전체 ' + d.repo_total_pretty + ' · .git ' + d.git_pretty +
+    (d.include_git ? ' 포함' : ' 별도') + (d.error ? ' · 오류: ' + d.error : '');
+  const gitBtn = document.getElementById('repoGit');
+  gitBtn.textContent = '.git ' + (d.include_git ? '포함' : '별도');
+  gitBtn.classList.toggle('on', d.include_git);
+  document.getElementById('repoSort').textContent = '정렬: ' + (d.sort_by === 'name' ? '이름' : '크기');
+  document.getElementById('repoUp').disabled = !d.rel;
+  document.getElementById('repoMsg').textContent = d.error ? '오류: ' + d.error : (d.scanning ? '스캔 중…' : '');
+  list.innerHTML = '';
+  if (!d.entries.length) {
+    list.textContent = d.scanning ? '스캔 중…' : '표시할 항목 없음';
+  }
+  for (const en of d.entries) {
+    const row = document.createElement('div');
+    row.className = 'rrow' + (en.dir ? ' dir' : '');
+    const nm = document.createElement('span');
+    nm.className = 'rname';
+    nm.textContent = (en.dir ? '▸ ' : '  ') + en.name + (en.dir ? '/' : '');
+    const bar = document.createElement('span');
+    bar.className = 'rbar';
+    const filled = Math.round((en.ratio || 0) / 100 * 12);
+    bar.textContent = '█'.repeat(filled) + '░'.repeat(Math.max(0, 12 - filled));
+    const sz = document.createElement('span');
+    sz.className = 'rsize';
+    sz.textContent = en.pretty;
+    const pc = document.createElement('span');
+    pc.className = 'rpct';
+    pc.textContent = (en.ratio || 0).toFixed(1) + '%';
+    row.append(nm, bar, sz, pc);
+    if (en.dir) row.onclick = () => {
+      repoRel = d.rel ? d.rel + '/' + en.name : en.name;
+      refreshRepo(false);
+    };
+    list.appendChild(row);
+  }
+  if (d.scanning) repoTimer = setTimeout(() => refreshRepo(false), 400);
+}
+document.getElementById('repoUp').onclick = () => {
+  const parts = repoRel ? repoRel.split('/') : [];
+  parts.pop();
+  repoRel = parts.join('/');
+  refreshRepo(false);
+};
+document.getElementById('repoGit').onclick = () => { repoGit = !repoGit; refreshRepo(false); };
+document.getElementById('repoSort').onclick = () => {
+  repoSort = repoSort === 'name' ? 'size' : 'name';
+  refreshRepo(false);
+};
+document.getElementById('repoRescan').onclick = () => refreshRepo(true);
+
 document.querySelectorAll('[data-view]').forEach(x => x.classList.toggle('on', x.dataset.view === view));
 document.getElementById('orb').classList.toggle('on', orb);
 document.getElementById('rain').classList.toggle('on', rain);
