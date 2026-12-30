@@ -643,10 +643,15 @@ def find_service(config_path, name):
     return None
 
 
+def _runtime_tmp_dir():
+    # 실행 중 상태 파일은 저장소 tmp/에만 둔다 (git 추적 대상 아님)
+    return Path(__file__).resolve().parents[2] / "tmp"
+
+
 def _stopped_flag(svc):
     import re
     name = re.sub(r"[^A-Za-z0-9_-]", "_", svc["name"])
-    return Path(__file__).resolve().parent / ("stopped-%s.flag" % name)
+    return _runtime_tmp_dir() / ("stopped-%s.flag" % name)
 
 
 def start_service(svc):
@@ -673,7 +678,9 @@ def start_service(svc):
 
 def stop_service(config_path, svc):
     if svc.get("launch"):
-        _stopped_flag(svc).write_text("stopped", encoding="utf-8")
+        flag = _stopped_flag(svc)
+        flag.parent.mkdir(parents=True, exist_ok=True)
+        flag.write_text("stopped", encoding="utf-8")
     if svc["task"] in PROTECTED_TASKS:
         raise RuntimeError("protected task")
     services = load_config(config_path)
@@ -1472,7 +1479,8 @@ def get_tui_shell_config(config_path=None, base_dir=None):
     return merged
 
 
-# --- Nexus 채팅창 높이 (tray-config.json tui.chatHeight, None이면 자동 높이) ---
+# --- Nexus 채팅창 높이 (tmp/tui-state.json chatHeight, None이면 자동 높이) ---
+# 개인 런타임 상태라 추적 설정(tray-config.json)에 넣지 않는다.
 DEFAULT_TUI_CHAT_HEIGHT = None
 TUI_CHAT_HEIGHT_MIN = 4
 
@@ -1484,45 +1492,57 @@ def _is_valid_chat_height(value):
     return isinstance(value, int) and not isinstance(value, bool) and value >= TUI_CHAT_HEIGHT_MIN
 
 
+def _tui_state_path(config_path=None, base_dir=None):
+    cfg = Path(_theme_config_path(config_path, base_dir))
+    if cfg.resolve().parent == Path(__file__).resolve().parent:
+        return _runtime_tmp_dir() / "tui-state.json"
+    return cfg.parent / "tmp" / "tui-state.json"
+
+
 def get_tui_chat_height(config_path=None, base_dir=None):
-    """tray-config.json의 tui.chatHeight를 반환한다. 없거나 잘못된 값이면 None(자동 높이)."""
-    path = _theme_config_path(config_path, base_dir)
+    """tmp/tui-state.json의 chatHeight를 반환한다. 없으면 옛 설정값을 읽는다."""
     try:
-        cfg = _load_raw_config(path)
+        state = _load_raw_config(str(_tui_state_path(config_path, base_dir)))
+        value = state.get("chatHeight") if isinstance(state, dict) else None
+        if _is_valid_chat_height(value) and value is not None:
+            return value
+        if isinstance(state, dict) and "chatHeight" in state:
+            return DEFAULT_TUI_CHAT_HEIGHT
+    except Exception:
+        pass
+    try:
+        cfg = _load_raw_config(_theme_config_path(config_path, base_dir))
+        tui_cfg = cfg.get("tui") if isinstance(cfg, dict) else None
+        value = tui_cfg.get("chatHeight") if isinstance(tui_cfg, dict) else None
+        return value if _is_valid_chat_height(value) and value is not None else DEFAULT_TUI_CHAT_HEIGHT
     except Exception:
         return DEFAULT_TUI_CHAT_HEIGHT
-    if not isinstance(cfg, dict):
-        return DEFAULT_TUI_CHAT_HEIGHT
-    tui_cfg = cfg.get("tui")
-    if not isinstance(tui_cfg, dict):
-        return DEFAULT_TUI_CHAT_HEIGHT
-    value = tui_cfg.get("chatHeight")
-    if value is None or not _is_valid_chat_height(value):
-        return DEFAULT_TUI_CHAT_HEIGHT
-    return value
 
 
 def save_tui_chat_height(height, config_path=None, base_dir=None):
-    """tui.chatHeight를 검증해 tray-config.json에 원자적 UTF-8 저장한다.
-
-    None은 자동 높이(JSON null)로 저장한다. 4 미만·정수가 아닌 값은 ValueError.
-    """
+    """chatHeight를 tmp/tui-state.json에 저장하고, 옛 설정값은 제거한다."""
     if not _is_valid_chat_height(height):
         raise ValueError(
-            f"invalid tui.chatHeight: {height!r} (expected null or integer >= {TUI_CHAT_HEIGHT_MIN})")
-    path = _theme_config_path(config_path, base_dir)
+            f"invalid chatHeight: {height!r} (expected null or integer >= {TUI_CHAT_HEIGHT_MIN})")
+    state_path = _tui_state_path(config_path, base_dir)
+    state_path.parent.mkdir(parents=True, exist_ok=True)
     try:
-        cfg = _load_raw_config(path)
-    except FileNotFoundError:
-        cfg = {}
-    if not isinstance(cfg, dict):
-        cfg = {}
-    tui_cfg = cfg.get("tui")
-    if not isinstance(tui_cfg, dict):
-        tui_cfg = {}
-    tui_cfg["chatHeight"] = height
-    cfg["tui"] = tui_cfg
-    _save_raw_config(path, cfg)
+        state = _load_raw_config(str(state_path))
+    except Exception:
+        state = {}
+    if not isinstance(state, dict):
+        state = {}
+    state["chatHeight"] = height
+    _save_raw_config(str(state_path), state)
+    cfg_path = _theme_config_path(config_path, base_dir)
+    try:
+        cfg = _load_raw_config(cfg_path)
+        tui_cfg = cfg.get("tui") if isinstance(cfg, dict) else None
+        if isinstance(tui_cfg, dict) and "chatHeight" in tui_cfg:
+            del tui_cfg["chatHeight"]
+            _save_raw_config(cfg_path, cfg)
+    except Exception:
+        pass
     return height
 
 
@@ -1569,7 +1589,7 @@ def save_tui_settings(changes, config_path=None, base_dir=None):
         if not _is_valid_chat_height(value):
             raise ValueError(
                 f"invalid tui.chatHeight: {value!r} (expected null or integer >= {TUI_CHAT_HEIGHT_MIN})")
-        updates["chatHeight"] = value
+        updates["chatHeight"] = value  # 아래에서 상태 파일로 분리 저장
     path = _theme_config_path(config_path, base_dir)
     if "keybindings" in changes:
         kb_in = changes.get("keybindings")
@@ -1596,10 +1616,16 @@ def save_tui_settings(changes, config_path=None, base_dir=None):
     tui_cfg = cfg.get("tui")
     if not isinstance(tui_cfg, dict):
         tui_cfg = {}
+    chat_height = updates.pop("chatHeight", None) if "chatHeight" in updates else None
+    has_chat_height = "chatHeight" in changes
     for key, value in updates.items():
         tui_cfg[key] = value
     cfg["tui"] = tui_cfg
-    _save_raw_config(path, cfg)
+    if updates or (isinstance(tui_cfg, dict) and "chatHeight" in tui_cfg):
+        tui_cfg.pop("chatHeight", None)
+        _save_raw_config(path, cfg)
+    if has_chat_height:
+        save_tui_chat_height(chat_height, config_path=path)
     return get_tui_settings(config_path=path)
 
 

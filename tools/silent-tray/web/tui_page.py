@@ -594,7 +594,7 @@ def page_html(port, config_path=None):
         "banner": list(tui.COMPACT_BANNER),
         # 저사양 코드레인 기본값(tray-config.json tui.rain)
         "rain": core.get_tui_rain(config_path=config_path, base_dir=TRAY),
-        # Nexus 채팅창 높이(tray-config.json tui.chatHeight, null이면 자동)
+        # Nexus 채팅창 높이(tmp/tui-state.json chatHeight, null이면 자동)
         "chatHeight": core.get_tui_chat_height(config_path=config_path, base_dir=TRAY),
         "chatMinH": tui.NEXUS_CHAT_MIN_HEIGHT,
         "chatReserveTop": tui.NEXUS_CHAT_TOP_RESERVE,

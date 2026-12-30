@@ -875,7 +875,7 @@ NEXUS_SYS_WARN_PCT = 75.0
 NEXUS_SYS_CRIT_PCT = 90.0
 NEXUS_SYS_POLL_SECONDS = 2.0   # 리소스 조회 주기(매 프레임 조회 금지)
 
-# Nexus 채팅창 높이 조절 (경계선 드래그·/height·tray-config.json tui.chatHeight)
+# Nexus 채팅창 높이 조절 (경계선 드래그·/height·tmp/tui-state.json chatHeight)
 NEXUS_CHAT_MIN_HEIGHT = 4        # 제목줄+로그 1줄+입력줄+하단 경계선이 최소로 들어가는 높이
 NEXUS_CHAT_TOP_RESERVE = 6       # 채팅창을 키워도 VUI 상단(오브·스펙트럼)에 남겨 둘 최소 줄 수
 NEXUS_HEIGHT_COMMANDS = ("/height", "/높이")
@@ -3132,7 +3132,7 @@ def run_tui(config_path, screensaver_img=None):
     nexus_minimized = False  # Nexus 채팅 패널 최소화 상태([_] ↔ [□])
     nexus_sys_minimized = False  # Nexus SYS 리소스 패널 최소화 상태([_] ↔ [□], 초기 펼침)
     nexus_focused = True  # Nexus 진입 기본값: 채팅 입력란에 키보드 포커스
-    chat_height = core.get_tui_chat_height(config_path=config_path, base_dir=base_dir)  # tui.chatHeight (None=자동)
+    chat_height = core.get_tui_chat_height(config_path=config_path, base_dir=base_dir)  # chatHeight (None=자동)
     chat_drag_active = False  # 경계선 드래그 진행 중
     # SYS 리소스는 매 프레임 조회하지 않고 배경 스레드가 2초마다 캐시한다
     sys_lock = threading.Lock()

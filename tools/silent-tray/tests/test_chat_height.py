@@ -204,7 +204,7 @@ class ChatHeightConfigTest(unittest.TestCase):
         self.assertEqual(core.save_tui_chat_height(12, config_path=str(self.path)), 12)
         self.assertEqual(core.get_tui_chat_height(config_path=str(self.path)), 12)
         raw = json.loads(self.path.read_text(encoding="utf-8"))
-        self.assertEqual(raw["tui"]["chatHeight"], 12)
+        self.assertNotIn("chatHeight", raw["tui"])  # 추적 설정에 넣지 않음
         self.assertEqual(raw["tui"]["theme"], "ega")
         self.assertEqual(raw["tui"]["메모"], "한글 보존")
         self.assertEqual(raw["services"][0]["name"], "svc")
@@ -213,8 +213,7 @@ class ChatHeightConfigTest(unittest.TestCase):
         self.assertIsNone(core.save_tui_chat_height(None, config_path=str(self.path)))
         self.assertIsNone(core.get_tui_chat_height(config_path=str(self.path)))
         raw = json.loads(self.path.read_text(encoding="utf-8"))
-        self.assertIn("chatHeight", raw["tui"])
-        self.assertIsNone(raw["tui"]["chatHeight"])
+        self.assertNotIn("chatHeight", raw["tui"])
         # 최소값 경계
         self.assertEqual(core.save_tui_chat_height(4, config_path=str(self.path)), 4)
         self.assertEqual(core.get_tui_chat_height(config_path=str(self.path)), 4)
@@ -303,7 +302,7 @@ class MouseDragStateTest(unittest.TestCase):
 class ChatHeightDocsAndWebParityTest(unittest.TestCase):
     def test_readme_documents_chat_height(self):
         readme = (ROOT / "README.md").read_text(encoding="utf-8")
-        for needle in ("tui.chatHeight", "/height <N>", "/높이 <N>", "/height auto",
+        for needle in ("tmp/tui-state.json", "/height <N>", "/높이 <N>", "/height auto",
                        "드래그", "clamp_nexus_chat_height"):
             self.assertIn(needle, readme)
 
