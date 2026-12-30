@@ -11,3 +11,4 @@
 | [concurrency.md](concurrency.md) | 동시성 기초: 동기·비동기·병렬·블로킹 차이와 `silent_sdk`·에이전트 위임 사례 |
 | [software-testing.md](software-testing.md) | 소프트웨어 테스팅 기초: 정적(`Verification`)·동적(`Validation`) 테스트 구분과 `Pickle`/`Muse` 담당 기준 |
 | [shortcuts-cheatsheet.md](shortcuts-cheatsheet.md) | `Win + Z` 등 Windows·브라우저·터미널·macOS 대응·`silent-tray` TUI 단축키 치트시트 |
+| [cicd-cheatsheet.md](cicd-cheatsheet.md) | CI/CD 개념 정리: CI vs CD(Delivery/Deployment) 차이, Mermaid 흐름도, `silent_sdk` 현재 상태 |
