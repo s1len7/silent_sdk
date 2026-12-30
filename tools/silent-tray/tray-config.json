@@ -9,7 +9,11 @@
       "match": "happy\\dist\\index.mjs daemon",
       "port": 0,
       "task": "Happy CLI Daemon",
-      "source": "tools/happy"
+      "source": "tools/happy",
+      "launch": {
+        "file": "powershell",
+        "args": "-NoProfile -ExecutionPolicy Bypass -File ..\\happy\\run-happy-daemon.ps1"
+      }
     },
     {
       "name": "pickle@remote-bridge",
