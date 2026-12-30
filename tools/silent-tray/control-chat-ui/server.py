@@ -417,6 +417,7 @@ def ask_and_wait(profile: str, text: str, timeout: float = 120.0, quiet_seconds:
     When quiet_seconds > 0, waits until the latest reply text stays unchanged for at least
     quiet_seconds before returning reply_done=True.
     """
+    signal_baseline = _reply_signal(profile)
     baseline = run_worker_with_retry("read", profile, count=50)
     before = baseline.get("messages") or []
     # chat_send는 전송 확인 폴링에 몇 초가 걸린다. 신호 서명은 전송 직전에 찍어야
