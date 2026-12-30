@@ -8,6 +8,7 @@ import os
 import sys
 
 import core
+import term_image
 
 
 def _format_services(status):
@@ -96,6 +97,22 @@ def build_parser():
     p_ths.add_argument("theme", help="target theme name (crt-green, ega, or codec)")
     p_ths.add_argument("--json", action="store_true", default=argparse.SUPPRESS,
                        help="Emit JSON output")
+    p_img = sub.add_parser("image-preview", help="Preview an image in the terminal")
+    p_img.add_argument("path", nargs="?", help="Image file (PNG/JPEG)")
+    p_img.add_argument(
+        "--protocol", default=term_image.AUTO_PROTOCOL,
+        choices=(term_image.AUTO_PROTOCOL,) + term_image.PROTOCOLS,
+        help="Rendering protocol (default: auto)")
+    p_img.add_argument(
+        "--cols", type=int, default=term_image.DEFAULT_MAX_COLS,
+        help="Maximum width in terminal cells (default: %d)" % term_image.DEFAULT_MAX_COLS)
+    p_img.add_argument(
+        "--rows", type=int, default=term_image.DEFAULT_MAX_ROWS,
+        help="Maximum height in terminal cells (default: %d)" % term_image.DEFAULT_MAX_ROWS)
+    p_img.add_argument(
+        "--detect", action="store_true",
+        help="Print the auto-detected protocol and exit")
+    sub.add_parser("detect-protocol", help="Print the auto-detected terminal image protocol")
     p_start = sub.add_parser("start", help="Start a watched service by name")
     p_start.add_argument("name")
     p_stop = sub.add_parser("stop", help="Stop a watched service by name")
@@ -222,6 +239,33 @@ def main(argv=None):
         else:
             print(f"theme switched: {active}")
             print("available: %s" % ", ".join(info["themes"]))
+        return 0
+
+    if args.command == "detect-protocol" or (args.command == "image-preview" and args.detect):
+        protocol = term_image.detect_protocol()
+        if args.json:
+            print(json.dumps({"protocol": protocol}, ensure_ascii=False, indent=2))
+        else:
+            print(protocol)
+        return 0
+
+    if args.command == "image-preview":
+        if not args.path:
+            print("error: image path is required (or use --detect)", file=sys.stderr)
+            return 2
+        try:
+            rendered = term_image.render_image(
+                args.path, protocol=args.protocol, max_cols=args.cols, max_rows=args.rows)
+        except FileNotFoundError as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return 1
+        except ValueError as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return 2
+        except OSError as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return 1
+        term_image.write_rendered(rendered)
         return 0
 
     if args.command == "ssh":
