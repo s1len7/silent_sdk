@@ -133,6 +133,8 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
 
 - Setup: [scripts/setup-chrome.ps1](scripts/setup-chrome.ps1) (엔터프라이즈 64-bit MSI 최신 버전, 무인 설치)
   - 다시 실행 시: Chrome이 설치돼 있으면 건너뜀 (업데이트는 Chrome이 직접 함)
+- Setup: [scripts/setup-chrome-extensions.ps1](scripts/setup-chrome-extensions.ps1) (uBlock Origin Lite 광고 차단 + SponsorBlock 협찬 구간 건너뛰기를 정책으로 강제 설치)
+  - 다시 실행 시: 이미 등록돼 있으면 건너뜀
 
 
 ### PowerToys
@@ -573,9 +575,10 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
   - 다시 실행 시: `Pickle.Desktop` 패키지가 있으면 건너뜀
 - 텔레메트리·데이터: 로컬에서 끌 설정은 확인하지 못해 이 단계에서 바꾸지 않음. 계정·데이터 설정은 앱 안에서 함
 - 첫 실행 때 시작 메뉴에서 Pickle을 열어 로그인함
-- 샌드박스: [scripts/setup-sandbox.ps1](scripts/setup-sandbox.ps1) (Windows Sandbox 기능을 켜고, 열 때마다 샌드박스 안에 Pickle과 Muse를 자동 설치·실행하는 `tmp\sandbox\sandbox.wsb`를 준비함. Muse는 공용 `setup-winget.ps1`로 winget을 먼저 깔고 지역을 호스트와 같게 맞춘 뒤 `setup-muse.ps1`로 Store 앱을 설치함(샌드박스 기본 지역 '세계'는 Store 소스가 거부함). 단계별 결과는 `tmp\sandbox\install-steps.log`에 남음. 설치 파일은 `pickle.com/download/windows`에서 최신 `.msix`를 받아 씀. 샌드박스는 닫으면 지워져 로그인은 매번 직접 함. 같은 계정이면 일일 사용량 한도는 본체와 공유함)
+- 샌드박스: [scripts/setup-sandbox.ps1](scripts/setup-sandbox.ps1) (Windows Sandbox 기능을 켜고, 열 때마다 샌드박스 안에 Pickle·Firefox·Muse를 자동 설치·실행하는 `tmp\sandbox\sandbox.wsb`를 준비함. Muse는 공용 `setup-winget.ps1`로 winget을 먼저 깔고 지역을 호스트와 같게 맞춘 뒤 `setup-muse.ps1`로 Store 앱을 설치함(샌드박스 기본 지역 '세계'는 Store 소스가 거부함). 단계별 결과는 `tmp\sandbox\install-steps.log`에 남음. 설치 파일은 `pickle.com/download/windows`에서 최신 `.msix`를 받아 씀. Firefox 프로필은 `tmp\sandbox\firefox-profile`에 남아 Pickle 구글 로그인 세션이 재사용됨(처음 한 번만 로그인, 프로필은 자격증명으로 취급). 기본 브라우저 변경은 UCPD가 막아 `MSEdgeHTM` 열기 명령을 Firefox로 덮어 http/https를 Firefox로 보냄. Muse 로그인은 매번 직접 함. 같은 계정이면 일일 사용량 한도는 본체와 공유함)
   - 다시 실행 시: 샌드박스 기능이 켜져 있고 설정 파일·`.msix`·로그인 자동 실행 예약 작업이 준비돼 있으면 건너뜀
-  - 사용법: 로그인하면 샌드박스가 자동으로 열리고 Pickle과 Muse(Microsoft Store 공식 앱) 설치·실행이 자동 시작됨. 로그인은 각각 직접 함
+  - 사용법: 로그인하면 샌드박스가 자동으로 열리고 Pickle·Firefox·Muse(Microsoft Store 공식 앱) 설치·실행이 자동 시작됨. Pickle 구글 로그인은 처음 한 번만 직접 하고, Muse 로그인은 매번 직접 함
+  - 창 위치·크기: `.wsb`에는 창 위치 항목이 없어, 로그인 예약 작업이 실행 스크립트(`tmp\sandbox\open-sandbox.ps1`)로 샌드박스를 열고 창이 뜨면 설정대로 옮김(포커스 비방해). 설정은 `tmp\sandbox\window.json`이며 기본값은 `{"monitor": "primary", "position": "center", "widthRatio": 0.8, "heightRatio": 0.8}`임. `monitor`는 `"primary"`·모니터 번호·장치 이름, `position`은 `"center"`·`"left"`·`"right"`·`"top"`·`"bottom"` 또는 `x`/`y` 좌표, 크기는 `widthRatio`/`heightRatio`(작업 영역 대비 0~1 소수값) 또는 `width`/`height`(픽셀)를 씀. 좌표를 코드에 박지 않고 설정으로 뺀 범용 방식임. 설정 형식이 JSON인 이유는 PowerShell이 기본으로 읽을 수 있는 형식(JSON·XML·PSD1·CSV) 중 설정에 가장 맞기 때문이며, INI·YAML·JSONL은 기본으로 못 읽음(JSONL은 로그 기록용)
 
 ### Hermes Agent
 
@@ -889,6 +892,7 @@ irm https://reasonmachines.com/network/install.ps1 | iex
   - 보장값: `sdk=opencode`(무료 OpenCode 경로, 모델 `big-pickle`), `hide_credentials=true`(쿠키·토큰을 모델에게 가림), `agent_provider=chrome-mcp`, `output_language=python`. 템플릿은 `tools/reverse-api-engineer/config.json`
 - 데이터 위치: 저장소 밖 `~/.reverse-api/`만 사용. 기록(HAR)과 생성 클라이언트 `.env`에 쿠키·토큰이 평문으로 남아 공개 저장소 안에 두지 않음. 다룬 뒤에는 `reverse-api-engineer purge`로 기록 삭제
 - 텔레메트리: 자체 코드에 없음(2026-12-29 격리 실측). 모델 호출은 설정한 에이전트 쪽으로 나감
+- 에이전트 스킬: `npx skills add kalil0321/reverse-api-engineer -g`로 전역(`~/.agents/skills/reverse-api-engineer`)에 함께 설치. 설치기 텔레메트리는 `DISABLE_TELEMETRY=1`·`DO_NOT_TRACK=1`로 끔
 - 사용법: `reverse-api-engineer agent --headless -u <url> -p "<원하는 것>"` 또는 `tools\reverse-api-engineer\rae.ps1` 래퍼. 실제 탐색에는 Node.js/npx와 Chrome 필요
 - 한계: 실제 탐색·클라이언트 생성은 미확인(설치·dry-run까지 실측). 자격증명 가리기는 스크린샷·도구 오류로 새어 나갈 수 있음
 

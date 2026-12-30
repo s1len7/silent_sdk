@@ -98,6 +98,43 @@ function Set-ConfigGuaranteed {
     Write-LogConsole 'setup-reverse-api-engineer' "Guaranteed config written: $configPath (sdk=opencode, hide_credentials=true)"
 }
 
+
+# 에이전트 스킬도 함께 설치한다: npx skills add kalil0321/reverse-api-engineer
+# 전역(~/.agents/skills)에 넣으면 OpenCode·Kilo 등이 읽는다.
+# Telemetry: npx skills 설치기는 익명 사용 데이터를 보내므로 DISABLE_TELEMETRY와
+# DO_NOT_TRACK으로 끈다(find-skills 모듈과 같은 방식).
+function Install-RaeSkill {
+    $skillFile = Join-Path $HOME '.agents\skills\reverse-api-engineer\SKILL.md'
+    if (Test-Path -LiteralPath $skillFile) {
+        Write-LogConsole 'setup-reverse-api-engineer' "reverse-api-engineer skill is already installed, skipped: $skillFile"
+        return $true
+    }
+    $npx = (Get-Command npx.cmd -ErrorAction SilentlyContinue).Source
+    if (-not $npx) {
+        Write-LogConsole 'setup-reverse-api-engineer' 'WARN: npx not found; skill install skipped (nodejs step)'
+        return $false
+    }
+    $env:DISABLE_TELEMETRY = '1'
+    $env:DO_NOT_TRACK = '1'
+    Write-LogConsole 'setup-reverse-api-engineer' 'Installing reverse-api-engineer skill (npx skills add kalil0321/reverse-api-engineer -g)'
+    $skillLog = Join-Path $logDir 'reverse-api-engineer-skill-install.log'
+    $previous = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try {
+        & $npx --yes skills add kalil0321/reverse-api-engineer -g -a '*' -y 2>&1 | Tee-Object -FilePath $skillLog
+    } finally { $ErrorActionPreference = $previous }
+    if ($LASTEXITCODE -ne 0) {
+        Write-LogConsole 'setup-reverse-api-engineer' "WARN: skill install failed: exit code $LASTEXITCODE (log: $skillLog)"
+        return $false
+    }
+    if (-not (Test-Path -LiteralPath $skillFile)) {
+        Write-LogConsole 'setup-reverse-api-engineer' "WARN: skill not found after install: $skillFile (log: $skillLog)"
+        return $false
+    }
+    Write-LogConsole 'setup-reverse-api-engineer' "reverse-api-engineer skill installed: $skillFile"
+    return $true
+}
+
 # 실제 탐색에는 Node.js/npx와 Chrome이 필요하다. 앞 단계(nodejs, chrome)가
 # 설치하므로 여기서는 없을 때 경고만 남기고 설치 자체는 막지 않는다
 function Write-PrereqWarning {
@@ -142,6 +179,7 @@ if ($raePath -and $installedVersion -eq $raeVersion -and $configOk -and -not $pa
     $global:SetupStepSkipped = $true
     Test-FreshCommandPath 'reverse-api-engineer'
     Write-PrereqWarning
+    $null = Install-RaeSkill
     return
 }
 
@@ -190,6 +228,7 @@ if (-not (Test-ConfigGuaranteed $guaranteed)) {
 if ($pathChanged) { Test-FreshCommandPath 'reverse-api-engineer' }
 
 Write-PrereqWarning
+$null = Install-RaeSkill
 Write-LogConsole 'setup-reverse-api-engineer' "reverse-api-engineer $installedVersion setup done: $raePath"
 Write-Host 'Use: reverse-api-engineer agent --headless -u <url> -p "<what you want>" (or tools\reverse-api-engineer\rae.ps1)'
 Write-Host "Note: recordings and generated .env files keep real cookies/tokens in $dataDir; run 'reverse-api-engineer purge' when done"
