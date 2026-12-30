@@ -15,9 +15,10 @@ try {
 [System.Windows.Forms.Application]::EnableVisualStyles()
 
 $scriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
-$repoRoot = Split-Path -Parent (Split-Path -Parent $scriptDir)
+$coreDir = Split-Path -Parent $scriptDir
+$repoRoot = Split-Path -Parent (Split-Path -Parent $coreDir)
 . (Join-Path $repoRoot 'tools\silent-log\silent-log.ps1')
-$configPath = Join-Path $scriptDir 'tray-config.json'
+$configPath = Join-Path $coreDir 'tray-config.json'
 $script:appName = 'silent-manager'
 $script:taskName = ''
 try {
@@ -162,8 +163,8 @@ function Register-ChildProcess {
 # only the instance this tray started is stopped on exit.
 $script:monitorPort = 8777
 $script:monitorProc = $null
-$monitorScript = Join-Path $scriptDir 'monitor-server.py'
-$monitorTokenPath = Join-Path $scriptDir 'monitor-token.txt'
+$monitorScript = Join-Path $coreDir 'monitor-server.py'
+$monitorTokenPath = Join-Path $coreDir 'monitor-token.txt'
 
 function Get-MonitorToken {
     if (Test-Path $monitorTokenPath) {
@@ -217,7 +218,7 @@ function Stop-MonitorServer {
 # without stealing focus. Toggled from the tray menu; autostarts with the
 # tray when tray-config.json youtube.adSkip.enabled is true.
 $script:adSkipProc = $null
-$adSkipScript = Join-Path $scriptDir 'youtube\youtube-ad-skip.ps1'
+$adSkipScript = Join-Path $coreDir 'youtube\youtube-ad-skip.ps1'
 
 function Test-AdSkipWatcher {
     return ($script:adSkipProc -and -not $script:adSkipProc.HasExited)
@@ -320,7 +321,7 @@ function Invoke-ModuleEnsure {
             $argsList = if ($file -eq 'powershell') { @('--headless', 'powershell.exe') + ($argStr -split ' ') }
                         elseif ($file -eq 'cmd') { @('--headless', 'cmd.exe') + ($argStr -split ' ') }
                         else { $argStr -split ' ' }
-            $proc = Start-Process -FilePath $exe -PassThru -WorkingDirectory $scriptDir -ArgumentList $argsList
+            $proc = Start-Process -FilePath $exe -PassThru -WorkingDirectory $coreDir -ArgumentList $argsList
             if ($null -ne $proc) {
                 $script:moduleProcs[$name] = $proc
                 Register-ChildProcess -Proc $proc -Label $name
@@ -387,7 +388,7 @@ function Get-SshStatus {
         if ($cfg.sshStatus.staleSeconds) { $staleSeconds = [int]$cfg.sshStatus.staleSeconds }
         if ($cfg.sshStatus.file) { $statusFile = [string]$cfg.sshStatus.file }
     }
-    $path = if ([System.IO.Path]::IsPathRooted($statusFile)) { $statusFile } else { Join-Path $scriptDir $statusFile }
+    $path = if ([System.IO.Path]::IsPathRooted($statusFile)) { $statusFile } else { Join-Path $coreDir $statusFile }
     try {
         $raw = Get-Content $path -Raw -Encoding UTF8 -ErrorAction Stop | ConvertFrom-Json
         $updatedAt = [DateTimeOffset]::FromUnixTimeSeconds([int64]$raw.updatedAt)
@@ -805,7 +806,7 @@ function Sync-TrayIcon {
                 $python = Get-ChildItem "$env:LOCALAPPDATA\Programs\Python\Python3*\python.exe" -ErrorAction SilentlyContinue |
                     Sort-Object FullName -Descending | Select-Object -First 1
                 $pythonCmd = if ($python) { $python.FullName } else { 'python' }
-                $sizeScript = Join-Path $scriptDir 'repo-size.py'
+                $sizeScript = Join-Path $coreDir 'repo-size.py'
                 # headless-ok: user-clicked console
                 Start-Process powershell.exe -ArgumentList '-NoExit', '-Command', "& '$pythonCmd' '$sizeScript' --depth $depthChoice"
             } catch { Write-TrayError 'repo-size' $_ }
@@ -823,8 +824,8 @@ function Sync-TrayIcon {
         $ytItem = $menu.Items.Add($ytLabel)
         $ytItem.Add_Click({
             try {
-                $ytScript = Join-Path $scriptDir 'youtube\youtube-singleton.ps1'
-                $ytConfig = Join-Path $scriptDir 'tray-config.json'
+                $ytScript = Join-Path $coreDir 'youtube\youtube-singleton.ps1'
+                $ytConfig = Join-Path $coreDir 'tray-config.json'
                 Start-Process conhost.exe -ArgumentList '--headless', 'powershell.exe', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $ytScript, '-Mode', $ytMode, '-ConfigPath', $ytConfig
             } catch { Write-TrayError "youtube-$ytMode" $_ }
         }.GetNewClosure())
@@ -933,7 +934,7 @@ $timer.Start()
 function Get-GitTrayVersion {
     param([string]$Ref = '')
     try {
-        $argsList = @('-C', $scriptDir, 'log', '-1')
+        $argsList = @('-C', $coreDir, 'log', '-1')
         if ($Ref) { $argsList += $Ref }
         $argsList += @('--format=%cd %h', '--date=format-local:%Y.%m.%d.%H%M', '--', '.')
         $out = & git @argsList 2>$null
@@ -1057,7 +1058,7 @@ function Open-Tui {
         $python = Get-ChildItem "$env:LOCALAPPDATA\Programs\Python\Python3*\python.exe" -ErrorAction SilentlyContinue |
             Sort-Object FullName -Descending | Select-Object -First 1
         $pythonCmd = if ($python) { $python.FullName } else { 'python' }
-        $tuiScript = Join-Path $scriptDir 'tui.py'
+        $tuiScript = Join-Path $coreDir 'tui.py'
         # headless-ok: user-clicked console
         $proc = Start-Process powershell.exe -PassThru -ArgumentList '-NoProfile', '-Command', "& '$pythonCmd' '$tuiScript'"
         if ($null -ne $proc) { $script:tuiProcs += $proc }
