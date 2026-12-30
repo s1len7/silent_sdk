@@ -126,6 +126,11 @@ complete (standard + VS Code 확장):
 - Setup: [scripts/setup-diff2html.ps1](scripts/setup-diff2html.ps1) (Windows 공통 스크립트, desktop도 사용. npm `diff2html-cli` 최신 설치, 앞선 nodejs 단계 필요. `git diff`를 폰에서 보는 색상 HTML로 만드는 도구로, 사용법은 [tools/diff-html](../../tools/diff-html/README.md). 텔레메트리·광고·계정 없음. 프로필 단계는 아니고 쓰는 장비가 직접 호출)
 - 다시 실행 시: `diff2html --version`이 동작하면 건너뜀
 
+### scrcpy
+- Setup: [scripts/setup-scrcpy.ps1](scripts/setup-scrcpy.ps1) (Windows 공통 스크립트, desktop도 사용. winget `Genymobile.scrcpy`와 `Google.PlatformTools`(adb) 설치. 안드로이드 폰 화면을 PC 창에 띄워 마우스·키보드로 제어하는 도구로, 텔레메트리·광고·계정 없음. 프로필 단계는 아니고 쓰는 장비가 직접 호출)
+- 다시 실행 시: `scrcpy --version`과 `adb --version`이 모두 동작하면 건너뜀. 빠진 쪽만 설치
+- 장비 연결: [tools/silent-tray/scrcpy/connect-scrcpy.ps1](../../tools/silent-tray/scrcpy/connect-scrcpy.ps1) 실행 (셋업이 아니라 평소 쓰는 도구라 silent-tray 서브모듈에 둠). 폰의 개발자 옵션에서 무선 디버깅을 켜고 PC와 같은 Wi-Fi에 두면 mDNS로 찾아 연결하고 scrcpy 창을 띄움. 처음 한 번은 폰의 "페어링 코드로 기기 페어링" 화면을 열어 두고 6자리 코드를 입력해야 하며, 이후에는 코드 없이 연결됨. `-Serial <시리얼에 포함된 글자>`로 시리얼에 그 글자가 포함된 폰만(자리수 제한 없음, 겹치면 전부 열림), `-Name <이름>`으로 창 제목 지정. USB 연결 폰도 무선 폰이 없을 때 사용. 충전 중에는 화면이 꺼지지 않게 유지(`--stay-awake`)해 화면 꺼짐으로 무선 연결이 끊기는 것을 막음. 마우스 오른쪽 클릭은 뒤로 가기, 가운데 클릭은 홈
+
 ### kilo-cli
 - Setup: [scripts/setup-kilo-cli.ps1](scripts/setup-kilo-cli.ps1) (Windows 공통 스크립트, desktop·samsung-550xda도 사용. npm `@kilocode/cli` 최신 설치, 앞선 nodejs 단계 필요. 로그인 없이 익명 무료 모델 사용 가능, `~/.config/kilo/kilo.jsonc`에 텔레메트리 끄기를 넣음. 프로필 단계는 아니고 쓰는 장비가 직접 호출)
 - 다시 실행 시: Kilo가 설치돼 있고 텔레메트리가 꺼져 있으면 건너뜀

@@ -318,6 +318,14 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
   - 텔레메트리: 없음. diff 텍스트를 읽어 로컬 HTML 파일만 만듦
   - 업데이트: `npm i -g diff2html-cli@latest`
 
+### scrcpy
+
+- Setup: [generic-windows/scripts/setup-scrcpy.ps1](../generic-windows/scripts/setup-scrcpy.ps1) (winget `Genymobile.scrcpy`와 `Google.PlatformTools`(adb) 설치. 안드로이드 폰 화면을 desktop 창에 띄워 마우스·키보드로 제어. 전체 Setup에서 Sysinternals 다음에 실행)
+  - 다시 실행 시: `scrcpy --version`과 `adb --version`이 모두 동작하면 건너뜀. 빠진 쪽만 설치
+  - 텔레메트리: 없음. 연결한 폰하고만 통신
+  - 업데이트: `winget upgrade --id Genymobile.scrcpy -e`와 `winget upgrade --id Google.PlatformTools -e`
+  - 장비 연결: `tools\silent-tray\scrcpy\connect-scrcpy.ps1` 실행. 폰 무선 디버깅을 켜고 같은 Wi-Fi에 두면 찾아서 연결하고 창을 띄움. 처음 한 번만 폰의 페어링 코드 입력이 필요하고 이후에는 코드 없이 연결됨. 특정 폰만 열려면 `-Serial <시리얼에 포함된 글자> -Name <창 제목>` 지정 (시리얼에 그 글자가 포함된 폰이 전부 열리므로 겹치지 않을 만큼만 적으면 됨). 충전 중에는 화면이 꺼지지 않게 유지(`--stay-awake`)해 화면 꺼짐으로 무선 연결이 끊기는 것을 막음. 마우스 오른쪽 클릭은 뒤로 가기, 가운데 클릭은 홈
+
 ### Bitwarden CLI
 
 - Setup: [scripts/setup-bitwarden-cli.ps1](scripts/setup-bitwarden-cli.ps1) (공식 네이티브 실행 파일(Windows x64 zip)을 `~/.local/bin/bw.exe`에 설치하고, `.env`의 `VAULTWARDEN_URL`을 Vaultwarden 서버로 설정. Node.js는 필요 없음. 전체 Setup에서 Node.js 다음, OpenCode·에이전트 설치보다 먼저 실행)
@@ -924,6 +932,7 @@ irm https://reasonmachines.com/network/install.ps1 | iex
   - 다시 실행 시: `%LOCALAPPDATA%\Discord` 아래 `Discord.exe`가 있고 자동 실행 항목이 없으면 건너뜀. 자동 실행(HKCU Run `Discord`) 항목이 있으면 제거함
   - 상태만 확인: `setup-discord.ps1 -CheckOnly`는 설치·변경 없이 설치와 자동 실행 상태만 보고함
 - 에이전트 단체채팅 봇 브리지는 [`tools/silent-tray/agent-bridge/discord/`](../../tools/silent-tray/agent-bridge/discord/README.md)에 있음. 봇 생성·토큰·초대·허용 목록 설정 순서는 그 README를 봄
+- Copilot CLI 봇: `agent-bridge`의 `copilot` 프로필로 추가하며, 앱·토큰 등록 전에는 offline이다. 멘션·답글·DM에만 응답하고 `MESSAGE_CONTENT` 인텐트는 켜지 않는다. 설정 순서는 그 README의 "Copilot 추가 (멘션 전용)"을 따름
 - 업데이트: 앱은 자체 업데이트함
 
 

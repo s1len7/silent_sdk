@@ -46,7 +46,6 @@ silent_sdk 개선 작업 목록입니다.
   - [ ] 1. 뮤즈 음성인식 기능 바로 켜기 
   - [ ] 2. 피클 음성인식 기능 바로 켜기
 
-- [ ] control-chat-ui에 wake word engine 심기 -> wake word 감지시 음성인식기능 바로켜기
 
 
 - [ ] TODO: 장비 계층화 리팩토링 - devices/<device_name> 구조를 devices/generic-window/<device_name>, devices/generic-ubuntu/<device_name>, devices/mac-os/<device_name> 으로 os별 계층화한다.
@@ -124,3 +123,4 @@ silent_sdk 개선 작업 목록입니다.
 - [x] TODO: git mv로 tools/pickle-remote-bridge ->  tools/silent-tray/pickle-remote-bridge 로 이동 + 깨진링크 맞추기
 - [x] TODO: git mv로 tools/channel-purge ->  tools/channel-ops/channel-purge 로 이동 + 깨진링크 맞추기
 - [x] `Win + Z` 같이 자주쓰는 단축키 치트시트 페이지 만들기 (2026-12-30 `docs/guides/shortcuts-cheatsheet.md`)
+- [x] control-chat-ui에 wake word engine 심기 -> wake word 감지시 음성인식기능 바로켜기
