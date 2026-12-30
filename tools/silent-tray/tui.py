@@ -118,7 +118,7 @@ SS_COLORS = {
     "clock": (165, 255, 190),
     "hint": (120, 245, 155),
 }
-SS_HINT_SUFFIX = "[Space]상태 [a]오브/아트 [Esc]복귀"
+SS_HINT_SUFFIX = "[Space]상태 [a]오브/아트 [r]레인 [Esc]복귀"
 SS_POS_SEED_STEP = 97
 SS_RAIN_HEAD_RANGE = 2  # heads start in [0, height * this]
 SS_RAIN_WRAP_EXTRA = 8  # heads wrap at height + this
@@ -516,6 +516,7 @@ def render_screensaver_frame(
     art_lines=None,
     voice_state="PROCESSING",
     show_orb=True,
+    show_rain=True,
     fps=None,
     version=None,
 ):
@@ -557,24 +558,24 @@ def render_screensaver_frame(
     ring_r = max_r * SS_ORB["ring_r"]
 
     # Column heads drift downward deterministically per frame
-    col_rng = random.Random(seed)
-    heads = [(col_rng.randint(0, height * SS_RAIN_HEAD_RANGE) + _rain_head_offset(frame_no)) % (height + SS_RAIN_WRAP_EXTRA) for _ in range(width)]
+    # 저사양 모드(show_rain=False)에서는 컬럼 계산 자체를 건너뛴다
+    heads = None
+    if show_rain:
+        col_rng = random.Random(seed)
+        heads = [(col_rng.randint(0, height * SS_RAIN_HEAD_RANGE) + _rain_head_offset(frame_no)) % (height + SS_RAIN_WRAP_EXTRA) for _ in range(width)]
 
     lines = []
     for y in range(height):
         row = []
-        sil_y = y - top_y
         for x in range(width):
-            dx = (x - cx) / aspect
-            dy = y - cy
-            dist_orb = math.hypot(dx, dy)
-            ang = math.atan2(dy, dx)
-            dist = heads[x] - y
-
             orb_ch = None
             orb_rgb = None
             orb_bold = False
             if show_orb and height >= MIN_TERM_H:
+                dx = (x - cx) / aspect
+                dy = y - cy
+                dist_orb = math.hypot(dx, dy)
+                ang = math.atan2(dy, dx)
                 wobble = (SS_ORB["wobble1"] * math.sin(ang * SS_FORMULA["wobble_ang1"] + t * SS_FORMULA["wobble_t1"])
                           + SS_ORB["wobble2"] * math.cos(ang * SS_FORMULA["wobble_ang2"] - t * SS_FORMULA["wobble_t2"]))
                 eff_r = dist_orb - wobble * (max_r * SS_ORB["wobble_scale"])
@@ -598,17 +599,22 @@ def render_screensaver_frame(
 
             if orb_ch is not None:
                 row.append(_rgb(orb_ch, *orb_rgb, color_on, bold=orb_bold))
-            elif dist == 0:
-                ch = rng.choice(RAIN_GLYPHS)
-                row.append(_rgb(ch, *SS_COLORS["rain_head"], color_on, bold=True))
-            elif 0 < dist < SS_RAIN_BODY_DIST:
-                ch = rng.choice(RAIN_GLYPHS)
-                row.append(_rgb(ch, *SS_COLORS["rain_body"], color_on))
-            elif SS_RAIN_BODY_DIST <= dist < SS_RAIN_TAIL_DIST:
-                ch = rng.choice(RAIN_GLYPHS)
-                row.append(_rgb(ch, *SS_COLORS["rain_tail"], color_on))
-            else:
+            elif not show_rain:
+                # 코드레인 글리프·색상 출력을 건너뛰고 공백으로 바로 채운다 (ANSI 전송량 절감)
                 row.append(" ")
+            else:
+                dist = heads[x] - y
+                if dist == 0:
+                    ch = rng.choice(RAIN_GLYPHS)
+                    row.append(_rgb(ch, *SS_COLORS["rain_head"], color_on, bold=True))
+                elif 0 < dist < SS_RAIN_BODY_DIST:
+                    ch = rng.choice(RAIN_GLYPHS)
+                    row.append(_rgb(ch, *SS_COLORS["rain_body"], color_on))
+                elif SS_RAIN_BODY_DIST <= dist < SS_RAIN_TAIL_DIST:
+                    ch = rng.choice(RAIN_GLYPHS)
+                    row.append(_rgb(ch, *SS_COLORS["rain_tail"], color_on))
+                else:
+                    row.append(" ")
         lines.append("".join(row))
 
     # Overlay date+time clock on top line and unified status/hint on bottom
@@ -676,7 +682,8 @@ NEXUS_CHAT_TITLE_MIN_HINT = " silent-tray chat · 최소화 ([□] 클릭/Tab �
 NEXUS_MIN_BUTTON = "[_]"
 NEXUS_RESTORE_BUTTON = "[□]"
 NEXUS_MONITOR_COMMANDS = ("/monitor", "/mon", "/모니터")
-NEXUS_BLUR_HINT = " [클릭] 채팅 포커스 · [m] 모니터 "
+NEXUS_RAIN_COMMANDS = ("/rain", "/레인")
+NEXUS_BLUR_HINT = " [클릭] 채팅 포커스 · [m] 모니터 · [r] 레인 "
 
 
 def nexus_chat_layout(width, height, minimized=False):
@@ -744,16 +751,20 @@ def nexus_apply_input(key, minimized, focused, width, height, mx=0, my=0):
 
 
 def nexus_chat_command(text):
-    """채팅 입력이 화면 이동 슬래시 명령이면 'monitor', 아니면 None."""
+    """채팅 입력이 슬래시 명령이면 'monitor'|'rain', 아니면 None."""
     cmd = (text or "").strip().lower()
-    return "monitor" if cmd in NEXUS_MONITOR_COMMANDS else None
+    if cmd in NEXUS_MONITOR_COMMANDS:
+        return "monitor"
+    if cmd in NEXUS_RAIN_COMMANDS:
+        return "rain"
+    return None
 
 
 def nexus_handle_key(key, chat_input, minimized, focused, width, height, mx=0, my=0):
     """Nexus 키 입력 하나를 처리한 결과(상태 전이·명령·추가할 로그)를 돌려준다.
 
     포커스가 있으면 타이핑·백스페이스·Enter(채팅/슬래시 명령)를,
-    포커스가 없으면(최소화 포함) 단축키 m(모니터 화면)만 받는다.
+    포커스가 없으면(최소화 포함) 단축키 m(모니터 화면)·r(코드레인 토글)만 받는다.
     """
     res = {"chat_input": chat_input, "append": [], "minimized": minimized,
            "focused": focused, "command": None}
@@ -765,12 +776,15 @@ def nexus_handle_key(key, chat_input, minimized, focused, width, height, mx=0, m
     elif not focused:
         if normalize_hotkey(key) == "m":
             res["command"] = "monitor"
+        elif normalize_hotkey(key) == "r":
+            res["command"] = "rain"
     elif key == "enter":
         text = chat_input.strip()
         if text:
-            if nexus_chat_command(text) == "monitor":
+            cmd = nexus_chat_command(text)
+            if cmd:
                 res["chat_input"] = ""
-                res["command"] = "monitor"
+                res["command"] = cmd
             else:
                 res["append"] = ["silent> " + text]
                 res["chat_input"] = ""
@@ -797,7 +811,7 @@ def _nexus_title_parts(lay, minimized):
 
 
 def render_nexus_frame(width=78, height=24, frame_no=0, names=None, color=None,
-                       voice_state="PROCESSING", show_orb=True, fps=None,
+                       voice_state="PROCESSING", show_orb=True, show_rain=True, fps=None,
                        chat_log=None, chat_input="", minimized=False, focused=True,
                        version=None):
     """Nexus: 위쪽 VUI(오브+코드레인), 아래쪽 채팅 패널(완전한 박스 프레임).
@@ -812,7 +826,7 @@ def render_nexus_frame(width=78, height=24, frame_no=0, names=None, color=None,
     chat_h, vui_h = lay["chat_h"], lay["vui_h"]
     top = render_screensaver_frame(width=width, height=vui_h, frame_no=frame_no,
                                    names=names, color=color, voice_state=voice_state,
-                                   show_orb=show_orb, fps=fps, version=version)
+                                   show_orb=show_orb, show_rain=show_rain, fps=fps, version=version)
     # VUI 최소 높이(12)보다 낮은 터미널에서도 채팅 바가 잘리지 않게 줄 수를 맞춘다
     top = "\n".join(top.split("\n")[:vui_h])
     inner = width - 2
@@ -1804,6 +1818,7 @@ def run_tui(config_path, screensaver_img=None):
     nexus_minimized = False  # Nexus 채팅 패널 최소화 상태([_] ↔ [□])
     nexus_focused = True  # Nexus 진입 기본값: 채팅 입력란에 키보드 포커스
     ss_show_orb = True
+    ss_show_rain = True  # 코드레인 ON/OFF 저사양 토글(r 키·/rain)
     voice_state_idx = 0  # start in IDLE
     voice_state_manual = False  # screensaver space key overrides server state briefly
     ime_lang = _detect_ime_lang("EN")
@@ -1991,7 +2006,7 @@ def run_tui(config_path, screensaver_img=None):
                 names = [s["name"] for s in all_services if s.get("alive")]
                 frame = render_nexus_frame(width=sw, height=sh, frame_no=ss_frame,
                                            names=names, voice_state=VOICE_STATES[voice_state_idx],
-                                           show_orb=ss_show_orb, fps=fps_value,
+                                           show_orb=ss_show_orb, show_rain=ss_show_rain, fps=fps_value,
                                            chat_log=chat_log, chat_input=chat_input,
                                            minimized=nexus_minimized, focused=nexus_focused,
                                            version=version_tag)
@@ -2016,6 +2031,9 @@ def run_tui(config_path, screensaver_img=None):
                         nexus = False
                     elif r["command"] == "monitor":
                         nexus = False  # 모니터 화면(TUI Monitor)으로 바로가기
+                    elif r["command"] == "rain":
+                        ss_show_rain = not ss_show_rain
+                        chat_log.append(f"[sys] 코드레인 {'ON' if ss_show_rain else 'OFF'}")
                 continue
 
             if screensaver:
@@ -2031,6 +2049,7 @@ def run_tui(config_path, screensaver_img=None):
                     art_lines=custom_art,
                     voice_state=VOICE_STATES[voice_state_idx],
                     show_orb=ss_show_orb,
+                    show_rain=ss_show_rain,
                     fps=fps_value,
                     version=version_tag,
                 )
@@ -2052,6 +2071,8 @@ def run_tui(config_path, screensaver_img=None):
                         voice_state_manual = True
                     elif kl == "a" or key == "click":
                         ss_show_orb = not ss_show_orb
+                    elif kl == "r":
+                        ss_show_rain = not ss_show_rain
                     else:
                         screensaver = False
                         message = "스크린세이버 종료"
