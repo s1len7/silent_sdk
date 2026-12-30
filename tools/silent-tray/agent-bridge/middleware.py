@@ -2241,6 +2241,22 @@ class DynamicSlots:
                 self._active -= 1
 
 
+class _SlotLease:
+    """요청 하나가 점유한 실행 슬롯. 응답을 보내기 전에 반납할 수 있고 중복 반납은 무시한다."""
+
+    def __init__(self, slots):
+        self._slots = slots
+        self._lock = threading.Lock()
+        self._released = False
+
+    def release(self):
+        with self._lock:
+            if self._released:
+                return
+            self._released = True
+        self._slots.release()
+
+
 def create_server(config, adapters, usage_logger=None, approval_store=None, run_store=None):
     from acp_adapter import AcpSubprocessAdapter, RunStore
     from approvals import ApprovalConflictError, ApprovalStore
@@ -2262,6 +2278,8 @@ def create_server(config, adapters, usage_logger=None, approval_store=None, run_
 
         def __init__(self, address, handler):
             self.execution_slots = DynamicSlots(config.max_concurrent, config.config_path)
+            self._slot_leases = {}
+            self._slot_leases_lock = threading.Lock()
             super().__init__(address, handler)
 
         def process_request(self, request, client_address):
@@ -2288,17 +2306,31 @@ def create_server(config, adapters, usage_logger=None, approval_store=None, run_
                     pass
                 self.shutdown_request(request)
                 return
+            lease = _SlotLease(self.execution_slots)
+            with self._slot_leases_lock:
+                self._slot_leases[id(request)] = lease
             try:
                 super().process_request(request, client_address)
             except Exception:
-                self.execution_slots.release()
+                with self._slot_leases_lock:
+                    self._slot_leases.pop(id(request), None)
+                lease.release()
                 raise
 
         def process_request_thread(self, request, client_address):
             try:
                 super().process_request_thread(request, client_address)
             finally:
-                self.execution_slots.release()
+                with self._slot_leases_lock:
+                    lease = self._slot_leases.pop(id(request), None)
+                if lease is not None:
+                    lease.release()
+
+        def release_slot(self, connection):
+            with self._slot_leases_lock:
+                lease = self._slot_leases.get(id(connection))
+            if lease is not None:
+                lease.release()
 
     class Handler(BaseHTTPRequestHandler):
         server_version = "AgentMiddleware/0.1"
@@ -2315,7 +2347,15 @@ def create_server(config, adapters, usage_logger=None, approval_store=None, run_
             except TypeError:
                 return False
 
+        def _release_slot(self):
+            # 슬롯을 응답 전송 전에 반납해야 클라이언트가 응답을 받은 직후 보내는
+            # 다음 연결이 핸들러 스레드 정리 지연 때문에 429를 받지 않는다.
+            release = getattr(self.server, "release_slot", None)
+            if release is not None:
+                release(self.connection)
+
         def _send_json(self, status, payload):
+            self._release_slot()
             body = _json_bytes(payload)
             self.send_response(status)
             self.send_header("Content-Type", "application/json; charset=utf-8")
@@ -2770,12 +2810,14 @@ def create_server(config, adapters, usage_logger=None, approval_store=None, run_
                     if content:
                         send_chunk({"content": content})
                 send_chunk({}, final_finish_reason)
+                self._release_slot()
                 self.wfile.write(b"data: [DONE]\n\n")
                 self.wfile.flush()
             except Exception as stream_error:
                 code = "quota_exceeded" if _is_quota_error(stream_error) else "agent_error"
                 error = _json_bytes(_error_payload(code, "The agent request failed"))
                 try:
+                    self._release_slot()
                     self.wfile.write(b"event: error\ndata: " + error + b"\n\n")
                     self.wfile.flush()
                 except OSError:
