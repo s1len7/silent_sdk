@@ -42,6 +42,34 @@ def normalize_hotkey(key):
     return key.lower()
 
 
+def _canonical_key(key):
+    """설정 키 이름과 입력 키를 같은 꼴로 맞춘다(한글 자모는 물리 키로, 영문은 소문자로)."""
+    text = str(key or "").strip()
+    if not text:
+        return ""
+    return normalize_hotkey(text) if len(text) == 1 else text.lower()
+
+
+def view_switch_step(key, keybindings=None):
+    """키 입력이 화면 전환키면 -1(prevView)·+1(nextView), 아니면 None."""
+    pressed = _canonical_key(key)
+    if not pressed:
+        return None
+    kb = keybindings if isinstance(keybindings, dict) else core.DEFAULT_TUI_KEYBINDINGS
+    for name, step in (("prevView", -1), ("nextView", 1)):
+        bound = kb.get(name)
+        if not isinstance(bound, str) or not bound.strip():
+            bound = core.DEFAULT_TUI_KEYBINDINGS[name]
+        if pressed == _canonical_key(bound):
+            return step
+    return None
+
+
+def nexus_allows_view_switch(focused, minimized):
+    """Nexus 채팅 입력란 포커스 중에는 방향키를 화면 전환에 빼앗지 않는다."""
+    return not (focused and not minimized)
+
+
 def _detect_ime_lang(fallback="EN"):
     """Detect Korean/English IME state on Windows via IMM32; otherwise return fallback."""
     if os.name == "nt":
@@ -1369,6 +1397,8 @@ WIN_VK_TO_KEY = {
     0x1B: "esc",        # VK_ESCAPE
     0x26: "up",         # VK_UP
     0x28: "down",       # VK_DOWN
+    0x25: "left",       # VK_LEFT
+    0x27: "right",      # VK_RIGHT
 }
 WIN_POLL_INTERVAL_S = 0.002
 
@@ -1504,7 +1534,7 @@ def _win_read_msvcrt_key(timeout):
             ch = msvcrt.getwch()
             if ch in ("\x00", "\xe0"):
                 ext = msvcrt.getwch()
-                return {"H": "up", "P": "down"}.get(ext, "")
+                return {"H": "up", "P": "down", "K": "left", "M": "right"}.get(ext, "")
             if ch == "\x08":
                 return "backspace"
             if ch == "\r":
@@ -1527,7 +1557,7 @@ def _win_read_msvcrt_key(timeout):
                     return _parse_sgr_mouse(seq)
                 if not seq:
                     return "esc"
-                return {"[A": "up", "[B": "down"}.get(seq, "")
+                return {"[A": "up", "[B": "down", "[D": "left", "[C": "right"}.get(seq, "")
             return ch
         time.sleep(min(0.005, max(0.0, deadline - time.monotonic())))
     return ""
@@ -1564,7 +1594,7 @@ def _read_key(timeout=1.0):
             return _parse_sgr_mouse(seq)
         if not seq:
             return "esc"
-        return {"[A": "up", "[B": "down"}.get(seq, "")
+        return {"[A": "up", "[B": "down", "[D": "left", "[C": "right"}.get(seq, "")
     if ch == "\t":
         return "tab"
     if ch in ("\x7f", "\x08"):
@@ -1774,13 +1804,14 @@ def render_repo_size_frame(
     while len(lines) < height - 2:
         lines.append("")
     lines.append("─" * inner_w)
-    lines.append(_clip(" [↑↓/jk] 이동  [Enter/→] 열기  [←/Bksp] 상위  [g] .git  [t] 정렬  [r] 스캔  [d/q] 복귀", inner_w))
+    lines.append(_clip(" [↑↓/jk] 이동  [Enter/l] 열기  [Bksp/h] 상위  [←→] 화면  [g] .git  [t] 정렬  [r] 스캔  [d/q] 복귀", inner_w))
     return "\n".join(lines)
 
 
 def run_tui(config_path, screensaver_img=None):
     config_path = os.path.abspath(config_path)
     base_dir = os.path.dirname(config_path)
+    keybindings = core.load_tui_keybindings(config_path=config_path, base_dir=base_dir)
     _enable_vt_on_windows()
     ss_img = screensaver_img
     if not ss_img:
@@ -1915,6 +1946,22 @@ def run_tui(config_path, screensaver_img=None):
         pending[svc_name] = True
         run_bg(fn)
 
+    def apply_view(view_name):
+        """VIEW_ORDER의 화면 이름으로 TUI 화면 상태를 전환한다."""
+        nonlocal nexus, screensaver, repo_size_view, ss_frame, nexus_minimized, nexus_focused
+        nexus = view_name == "nexus"
+        screensaver = view_name == "screensaver"
+        repo_size_view = view_name == "repo_size"
+        if nexus:
+            # 전환키로 Nexus에 들어오면 채팅 입력란에 포커스를 주지 않아 ←/→로 계속 순환하게 둔다
+            nexus_minimized = False
+            nexus_focused = False
+            ss_frame = 0
+        elif screensaver:
+            ss_frame = 0
+        elif repo_size_view and repo_tree is None:
+            start_repo_scan()
+
     old_attrs = None
     if os.name != "nt" and sys.stdin.isatty():
         fd = sys.stdin.fileno()
@@ -2037,6 +2084,12 @@ def run_tui(config_path, screensaver_img=None):
                     next_frame_at = time.monotonic()
                 if key:
                     last_input = time.monotonic()
+                    step = None
+                    if nexus_allows_view_switch(nexus_focused, nexus_minimized):
+                        step = view_switch_step(key, keybindings)
+                    if step is not None:
+                        apply_view(core.step_view("nexus", step))
+                        continue
                     mx, my = last_mouse_position()
                     r = nexus_handle_key(key, chat_input, nexus_minimized, nexus_focused,
                                          sw, sh, mx, my)
@@ -2090,6 +2143,10 @@ def run_tui(config_path, screensaver_img=None):
                     elif len(key) == 1 and key.isascii() and key.isalpha():
                         ime_lang = "EN"
                     kl = normalize_hotkey(key)
+                    step = view_switch_step(key, keybindings)
+                    if step is not None:
+                        apply_view(core.step_view("screensaver", step))
+                        continue
                     if key in (" ", "enter"):
                         voice_state_idx = (voice_state_idx + 1) % len(VOICE_STATES)
                         voice_state_manual = True
@@ -2155,6 +2212,10 @@ def run_tui(config_path, screensaver_img=None):
             elif len(key) == 1 and key.isascii() and key.isalpha():
                 ime_lang = "EN"
             kl = normalize_hotkey(key)
+            step = view_switch_step(key, keybindings)
+            if step is not None:
+                apply_view(core.step_view("repo_size" if repo_size_view else "monitor", step))
+                continue
             if repo_size_view:
                 if kl in ("q", "d") or key == "esc":
                     repo_size_view = False
@@ -2182,13 +2243,13 @@ def run_tui(config_path, screensaver_img=None):
                     elif kl == "k" or key == "up":
                         if entries:
                             repo_selected = (repo_selected - 1) % len(entries)
-                    elif key in ("enter", "right") and entries:
+                    elif kl in ("enter", "l") and entries:
                         repo_selected = max(0, min(repo_selected, len(entries) - 1))
                         name, _, is_dir = entries[repo_selected]
                         if is_dir and name != "(files)":
                             repo_path_parts.append(name)
                             repo_selected = 0
-                    elif key in ("left", "backspace") and repo_path_parts:
+                    elif kl in ("h", "backspace") and repo_path_parts:
                         repo_path_parts.pop()
                         repo_selected = 0
                 continue

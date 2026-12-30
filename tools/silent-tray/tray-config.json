@@ -261,5 +261,11 @@
         "service": "glassist"
       }
     }
+  },
+  "tui": {
+    "keybindings": {
+      "prevView": "left",
+      "nextView": "right"
+    }
   }
 }

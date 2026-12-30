@@ -223,7 +223,7 @@ def nexus_chat_command(text):
     return tui.nexus_chat_command(text)
 
 
-def page_html(port):
+def page_html(port, config_path=None):
     ss = {
         "frameMs": tui.SS_FRAME_INTERVAL * 1000,
         "mainMs": tui.MAIN_INTERVAL * 1000,
@@ -257,6 +257,8 @@ def page_html(port):
         "minH": tui.MIN_TERM_H,
         "padW": tui.VIEWPORT_PAD_W,
         "padH": tui.VIEWPORT_PAD_H,
+        # 화면 전환키는 TUI와 같은 tray-config.json(tui.keybindings) 단일 정본을 쓴다
+        "keybindings": core.load_tui_keybindings(config_path=config_path, base_dir=TRAY),
     }
     return (PAGE
             .replace("__RAIN_GLYPHS_JSON__", json.dumps(tui.RAIN_GLYPHS))

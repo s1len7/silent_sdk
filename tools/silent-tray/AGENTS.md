@@ -11,6 +11,12 @@ README는 비개발자 표현으로 쓰고, 기술적인 내용은 이 문서에
 - TUI 화면 렌더링은 `tui.py` 한 곳에서만 한다. 웹은 서버 프레임을 표시만 하고, 같은 화면을 자바스크립트로 다시 그리지 않는다.
 - 탭·화면 이름도 이 구분을 드러낸다. TUI 쪽은 `TUI Monitor`, GUI 쪽은 `GUI Monitor`처럼 접두사로 구분한다.
 
+## 화면 전환키
+
+- TUI·웹 공통 화면 전환키는 `tray-config.json`의 `tui.keybindings`(`prevView`/`nextView`, 기본 `left`/`right`)가 단일 정본이다. `core.load_tui_keybindings()`가 기본값과 병합해 읽고(TUI `run_tui`와 웹 `web/tui_page.py` → `SS.keybindings`), 잘못된 설정은 기본값으로 폴백한다.
+- TUI는 `core.VIEW_ORDER`(nexus → monitor → repo_size → screensaver) 순으로 순환한다. Nexus 채팅 입력란 포커스 중(`nexus_focused and not nexus_minimized`)에는 방향키를 빼앗지 않고 블러·최소화 상태에서만 화면을 바꾼다. repo_size 뷰의 폴더 진입·상위 이동은 `Enter`/`l`, `Backspace`/`h`로 유지한다.
+- 웹은 상단 탭(`data-view`)을 같은 설정 키로 순환 전환하며 `<input>`/`<textarea>` 포커스 중에는 가로채지 않는다.
+
 ## 싱글톤 구조
 
 - 아이콘: 색상별 아이콘을 `$script:dotIcons` 캐시에 색상값(`ToArgb()`) 키로 한 번만 만들어 프로세스 수명 동안 재사용합니다. 큰 점은 서비스 상태(회색, LimeGreen, 주황, 빨강), 오른쪽 아래 배지는 Muse VM SSH 상태(파랑 연결, 빨강 끊김·갱신 멈춤, 회색 기록 없음)라 조합은 최대 12개입니다. 갱신 때마다 새 아이콘을 만들면 이전 아이콘을 버리지 않아 자원 누수가 쌓입니다.

@@ -1,0 +1,292 @@
+"""설정 기반 화면 전환키(기본 ←/→) TUI·웹 공통화 단위 테스트.
+
+- core.load_tui_keybindings: 기본값·tray-config.json 오버라이드·잘못된 설정 폴백
+- core.VIEW_ORDER / core.step_view: 끝→처음 wrap-around 순환
+- 키 입력 3경로: ReadConsoleInputW VK 0x25/0x27, msvcrt K/M·ESC[C/D, POSIX [C/[D
+- tui.view_switch_step · tui.nexus_allows_view_switch
+- web: tui_page.page_html SS.keybindings 주입, page.html 참조
+"""
+import json
+import os
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+import core  # noqa: E402
+import tui  # noqa: E402
+import web.tui_page as tui_page  # noqa: E402
+
+
+class LoadTuiKeybindingsTest(unittest.TestCase):
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.tmp = Path(self._tmp.name)
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def _write(self, data, name="tray-config.json"):
+        path = self.tmp / name
+        if isinstance(data, str):
+            path.write_text(data, encoding="utf-8")
+        else:
+            path.write_text(json.dumps(data), encoding="utf-8")
+        return str(path)
+
+    def test_defaults_when_config_missing(self):
+        self.assertEqual(core.load_tui_keybindings(config_path=str(self.tmp / "absent.json")),
+                         {"prevView": "left", "nextView": "right"})
+        self.assertEqual(core.load_tui_keybindings(base_dir=str(self.tmp)),
+                         {"prevView": "left", "nextView": "right"})
+        self.assertEqual(core.DEFAULT_TUI_KEYBINDINGS, {"prevView": "left", "nextView": "right"})
+
+    def test_defaults_when_config_is_invalid_or_partial_shape(self):
+        cases = [
+            "not json at all",
+            "[]",
+            json.dumps({"services": []}),
+            json.dumps({"tui": "oops"}),
+            json.dumps({"tui": {"keybindings": ["left", "right"]}}),
+        ]
+        for raw in cases:
+            with self.subTest(raw=raw):
+                path = self._write(raw)
+                self.assertEqual(core.load_tui_keybindings(config_path=path),
+                                 core.DEFAULT_TUI_KEYBINDINGS)
+
+    def test_user_override_merges_with_defaults(self):
+        path = self._write({"tui": {"keybindings": {"prevView": "h", "nextView": "l"}}})
+        self.assertEqual(core.load_tui_keybindings(config_path=path),
+                         {"prevView": "h", "nextView": "l"})
+        path = self._write({"tui": {"keybindings": {"prevView": "["}}})
+        self.assertEqual(core.load_tui_keybindings(config_path=path),
+                         {"prevView": "[", "nextView": "right"})
+
+    def test_invalid_value_falls_back_per_key(self):
+        path = self._write({"tui": {"keybindings": {"prevView": "", "nextView": 123}}})
+        self.assertEqual(core.load_tui_keybindings(config_path=path),
+                         {"prevView": "left", "nextView": "right"})
+        path = self._write({"tui": {"keybindings": {"prevView": None, "nextView": "  k  "}}})
+        self.assertEqual(core.load_tui_keybindings(config_path=path),
+                         {"prevView": "left", "nextView": "k"})
+
+    def test_base_dir_resolves_tray_config_json(self):
+        (self.tmp / "tray-config.json").write_text(
+            json.dumps({"tui": {"keybindings": {"prevView": "j", "nextView": "k"}}}),
+            encoding="utf-8")
+        self.assertEqual(core.load_tui_keybindings(base_dir=str(self.tmp)),
+                         {"prevView": "j", "nextView": "k"})
+
+    def test_repo_config_declares_left_right_without_dropping_existing_keys(self):
+        cfg = json.loads((ROOT / "tray-config.json").read_text(encoding="utf-8-sig"))
+        self.assertEqual(cfg["tui"]["keybindings"], {"prevView": "left", "nextView": "right"})
+        for key in ("appName", "services", "voice", "sshStatus", "youtube"):
+            self.assertIn(key, cfg)
+        self.assertEqual(core.load_tui_keybindings(config_path=str(ROOT / "tray-config.json")),
+                         {"prevView": "left", "nextView": "right"})
+
+
+class ViewOrderTest(unittest.TestCase):
+    def test_view_order_constants(self):
+        self.assertEqual(core.VIEW_ORDER, ("nexus", "monitor", "repo_size", "screensaver"))
+
+    def test_forward_cycle_wraps_end_to_start(self):
+        seq = [core.step_view("nexus", 1, core.VIEW_ORDER)]
+        for _ in range(3):
+            seq.append(core.step_view(seq[-1], 1, core.VIEW_ORDER))
+        self.assertEqual(seq, ["monitor", "repo_size", "screensaver", "nexus"])
+        self.assertEqual(core.step_view("screensaver", 1), "nexus")
+
+    def test_backward_cycle_wraps_start_to_end(self):
+        self.assertEqual(core.step_view("nexus", -1), "screensaver")
+        self.assertEqual(core.step_view("monitor", -1), "nexus")
+        self.assertEqual(core.step_view("repo_size", -1), "monitor")
+
+    def test_unknown_view_falls_back_to_first(self):
+        self.assertEqual(core.step_view("nope", 1), "nexus")
+
+
+class ViewSwitchStepTest(unittest.TestCase):
+    def test_default_bindings(self):
+        self.assertEqual(tui.view_switch_step("left"), -1)
+        self.assertEqual(tui.view_switch_step("right"), 1)
+        for key in ("up", "down", "enter", "a", "esc", "", None):
+            self.assertIsNone(tui.view_switch_step(key), key)
+
+    def test_custom_bindings_replace_arrows(self):
+        kb = {"prevView": "h", "nextView": "l"}
+        self.assertEqual(tui.view_switch_step("h", kb), -1)
+        self.assertEqual(tui.view_switch_step("l", kb), 1)
+        self.assertEqual(tui.view_switch_step("ㅗ", kb), -1)  # 두벌식 IME ㅗ = h
+        self.assertIsNone(tui.view_switch_step("left", kb))
+        self.assertIsNone(tui.view_switch_step("right", kb))
+
+    def test_blank_or_broken_binding_uses_default(self):
+        self.assertEqual(tui.view_switch_step("left", {"prevView": "", "nextView": None}), -1)
+        self.assertEqual(tui.view_switch_step("right", {}), 1)
+        self.assertEqual(tui.view_switch_step("left", "bad"), -1)
+
+    def test_nexus_focus_guard(self):
+        # 채팅 입력란 포커스 중(최소화 아님)에는 방향키를 화면 전환에 쓰지 않는다
+        self.assertFalse(tui.nexus_allows_view_switch(True, False))
+        # 블러 상태(포커스 없음) 또는 최소화 상태에서는 화면 전환 허용
+        self.assertTrue(tui.nexus_allows_view_switch(False, False))
+        self.assertTrue(tui.nexus_allows_view_switch(False, True))
+        self.assertTrue(tui.nexus_allows_view_switch(True, True))
+
+
+def _win_key_record(vk, char="\x00", key_down=True):
+    record = tui._WinInputRecord()
+    record.EventType = tui.WIN_KEY_EVENT
+    record.Event.KeyEvent.bKeyDown = key_down
+    record.Event.KeyEvent.wRepeatCount = 1
+    record.Event.KeyEvent.wVirtualKeyCode = vk
+    record.Event.KeyEvent.uChar = char
+    return record
+
+
+class _FakeMsvcrt:
+    """msvcrt 대역: timeline의 None은 아직 도착하지 않은 간격, 문자열은 한 글자씩 도착."""
+
+    def __init__(self, timeline):
+        self.timeline = list(timeline)
+        self.index = 0
+
+    def kbhit(self):
+        if self.index < len(self.timeline) and self.timeline[self.index] is None:
+            self.index += 1
+            return False
+        return self.index < len(self.timeline)
+
+    def getwch(self):
+        ch = self.timeline[self.index]
+        self.index += 1
+        return ch
+
+
+class ArrowKeyInputPathsTest(unittest.TestCase):
+    def test_windows_native_vk_left_right_map_to_left_right(self):
+        self.assertEqual(tui.WIN_VK_TO_KEY[0x25], "left")
+        self.assertEqual(tui.WIN_VK_TO_KEY[0x27], "right")
+        self.assertEqual(tui._win_record_key(_win_key_record(0x25)), "left")
+        self.assertEqual(tui._win_record_key(_win_key_record(0x27)), "right")
+        # 키 뗌 이벤트와 기존 상하 방향은 그대로
+        self.assertIsNone(tui._win_record_key(_win_key_record(0x25, key_down=False)))
+        self.assertEqual(tui._win_record_key(_win_key_record(0x26)), "up")
+        self.assertEqual(tui._win_record_key(_win_key_record(0x28)), "down")
+
+    def _msvcrt_key(self, timeline):
+        fake = _FakeMsvcrt(timeline)
+        with mock.patch.object(tui, "msvcrt", fake, create=True):
+            return tui._win_read_msvcrt_key(0.5)
+
+    def test_windows_msvcrt_scan_codes_k_and_m(self):
+        self.assertEqual(self._msvcrt_key(["\x00", "K"]), "left")
+        self.assertEqual(self._msvcrt_key(["\xe0", "K"]), "left")
+        self.assertEqual(self._msvcrt_key(["\x00", "M"]), "right")
+        self.assertEqual(self._msvcrt_key(["\xe0", "M"]), "right")
+
+    def test_windows_msvcrt_esc_sequences(self):
+        self.assertEqual(self._msvcrt_key(["\x1b", "[", "D"]), "left")
+        self.assertEqual(self._msvcrt_key(["\x1b", "[", "C"]), "right")
+        self.assertEqual(self._msvcrt_key(["\x1b", "[", "A"]), "up")
+        self.assertEqual(self._msvcrt_key(["\x1b", "[", "B"]), "down")
+
+    @unittest.skipIf(os.name == "nt", "POSIX 파이프로 _read_key 검사")
+    def test_posix_read_key_esc_sequences(self):
+        def feed(raw):
+            r, w = os.pipe()
+            os.write(w, raw)
+            os.close(w)
+
+            class FakeStdin:
+                def fileno(self):
+                    return r
+
+                def read(self, n):
+                    return os.read(r, n).decode()
+
+            try:
+                with mock.patch.object(tui.sys, "stdin", FakeStdin()):
+                    return tui._read_key(timeout=0.5)
+            finally:
+                os.close(r)
+
+        self.assertEqual(feed(b"\x1b[D"), "left")
+        self.assertEqual(feed(b"\x1b[C"), "right")
+        self.assertEqual(feed(b"\x1b[A"), "up")
+        self.assertEqual(feed(b"\x1b[B"), "down")
+
+
+class WebViewSwitchTest(unittest.TestCase):
+    @staticmethod
+    def _ss(html):
+        idx = html.index("SS = ") + len("SS = ")
+        ss, _ = json.JSONDecoder().raw_decode(html[idx:])
+        return ss
+
+    def test_page_html_injects_keybindings_into_ss_json(self):
+        ss = self._ss(tui_page.page_html(8777))
+        self.assertEqual(ss["keybindings"], {"prevView": "left", "nextView": "right"})
+
+    def test_page_html_honors_custom_config_path(self):
+        with tempfile.TemporaryDirectory() as d:
+            cfg = Path(d) / "tray-config.json"
+            cfg.write_text(json.dumps({"tui": {"keybindings": {"prevView": "h", "nextView": "l"}}}),
+                           encoding="utf-8")
+            ss = self._ss(tui_page.page_html(8777, config_path=str(cfg)))
+            self.assertEqual(ss["keybindings"], {"prevView": "h", "nextView": "l"})
+
+    def test_page_html_reads_keybindings_from_single_source_in_tui_page(self):
+        text = (ROOT / "web" / "tui_page.py").read_text(encoding="utf-8")
+        self.assertIn("core.load_tui_keybindings", text)
+        self.assertIn("core.load_tui_keybindings(config_path=config_path, base_dir=TRAY)", text)
+
+    def test_page_html_references_ss_keybindings_and_maps_event_keys(self):
+        page = (ROOT / "web" / "page.html").read_text(encoding="utf-8")
+        self.assertIn("SS.keybindings", page)
+        self.assertIn("KEYBINDINGS.prevView", page)
+        self.assertIn("KEYBINDINGS.nextView", page)
+        self.assertIn("function toEventKey", page)
+        self.assertIn("ArrowLeft", page)
+        self.assertIn("ArrowRight", page)
+        self.assertIn("function cycleView", page)
+        self.assertIn("function isTypingTarget", page)
+        self.assertIn("e.preventDefault(); cycleView(-1)", page)
+        self.assertIn("e.preventDefault(); cycleView(1)", page)
+        self.assertIn("document.querySelectorAll('.bar [data-view]')", page)
+        # 입력란 포커스 중에는 화면 전환키를 가로채지 않는다
+        self.assertIn("!isTypingTarget(e.target) && !isTypingTarget(document.activeElement)", page)
+        self.assertIn("tag === 'input' || tag === 'textarea'", page)
+
+
+class TuiWiringTest(unittest.TestCase):
+    def test_run_tui_loads_keybindings_and_switches_views(self):
+        src = (ROOT / "tui.py").read_text(encoding="utf-8")
+        self.assertIn("keybindings = core.load_tui_keybindings(config_path=config_path, base_dir=base_dir)", src)
+        self.assertIn("def apply_view(view_name):", src)
+        self.assertIn("view_switch_step(key, keybindings)", src)
+        self.assertIn("nexus_allows_view_switch(nexus_focused, nexus_minimized)", src)
+        self.assertIn('core.step_view("nexus", step)', src)
+        self.assertIn('core.step_view("screensaver", step)', src)
+        self.assertIn('core.step_view("repo_size" if repo_size_view else "monitor", step)', src)
+        # repo_size 뷰: ←/→는 화면 전환, 폴더 이동은 Enter/l·Backspace/h 유지
+        self.assertIn('elif kl in ("enter", "l") and entries:', src)
+        self.assertIn('elif kl in ("h", "backspace") and repo_path_parts:', src)
+
+    def test_all_three_key_paths_map_left_and_right(self):
+        src = (ROOT / "tui.py").read_text(encoding="utf-8")
+        self.assertIn('0x25: "left"', src)
+        self.assertIn('0x27: "right"', src)
+        self.assertIn('"K": "left", "M": "right"', src)
+        self.assertGreaterEqual(src.count('"[D": "left", "[C": "right"'), 2)
+
+
+if __name__ == "__main__":
+    unittest.main()
