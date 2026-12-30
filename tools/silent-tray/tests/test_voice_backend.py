@@ -83,5 +83,37 @@ class TestVoiceBackend(unittest.TestCase):
             self.assertEqual(core.get_voice_backend(p), "glassist")
 
 
+    def test_ensure_starts_missing_glassist_and_stops_builtin(self):
+        with tempfile.TemporaryDirectory() as td:
+            p = Path(td) / "tray-config.json"
+            self._write_cfg(p, include_glassist=True, backend="glassist")
+            procs = [{"pid": 100, "name": "python.exe", "cmd": "python wakeword.py"}]
+            events = []
+            res = core.ensure_voice_backend(
+                p,
+                procs=procs,
+                stop_fn=lambda _c, s: events.append(("stop", s["name"])),
+                start_fn=lambda s: events.append(("start", s["name"])),
+            )
+            self.assertEqual(res["action"], "started")
+            self.assertEqual(res["stopped"], ["wakeword@control-chat-ui"])
+            self.assertEqual(events, [("stop", "wakeword@control-chat-ui"), ("start", "glassist")])
+
+    def test_ensure_already_running_does_not_restart(self):
+        with tempfile.TemporaryDirectory() as td:
+            p = Path(td) / "tray-config.json"
+            self._write_cfg(p, include_glassist=True, backend="glassist")
+            procs = [{"pid": 200, "name": "GLaSSIST.exe", "cmd": "C:\\App\\GLaSSIST.exe"}]
+            events = []
+            res = core.ensure_voice_backend(
+                p,
+                procs=procs,
+                stop_fn=lambda _c, s: events.append(("stop", s["name"])),
+                start_fn=lambda s: events.append(("start", s["name"])),
+            )
+            self.assertEqual(res["action"], "already-running")
+            self.assertEqual(events, [])
+
+
 if __name__ == "__main__":
     unittest.main()

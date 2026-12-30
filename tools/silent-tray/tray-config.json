@@ -125,6 +125,18 @@
         "file": "powershell",
         "args": "-NoProfile -ExecutionPolicy Bypass -Command uv run control-chat-ui/wakeword.py --profile muse"
       }
+    },
+    {
+      "name": "glassist",
+      "process": "GLaSSIST",
+      "match": "GLaSSIST.exe",
+      "port": 6054,
+      "task": "",
+      "source": "devices/desktop/scripts/setup-glassist.ps1",
+      "launch": {
+        "file": "powershell",
+        "args": "-NoProfile -ExecutionPolicy Bypass -Command \"Start-Process (Join-Path $env:LOCALAPPDATA 'GLaSSIST\\GLaSSIST.exe')\""
+      }
     }
   ],
   "periodicTasks": [
