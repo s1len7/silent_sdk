@@ -185,13 +185,13 @@ test("formatRelayErrorReply includes debug info without secrets", () => {
   const reply = formatRelayErrorReply({
     model: "cline",
     err,
-    stage: "OpenAgentRelay 호출 (최종 에이전트 전달)",
+    stage: "agent-bridge 호출 (최종 에이전트 전달)",
     relayUrl: "http://127.0.0.1:14674",
     apiPath: "POST /v1/chat/completions",
     now: new Date("2026-12-23T09:14:00Z"),
   });
   assert.match(reply, /\[cline\] 처리 중 오류: fetch failed/);
-  assert.match(reply, /단계: OpenAgentRelay 호출/);
+  assert.match(reply, /단계: agent-bridge 호출/);
   assert.match(reply, /대상: http:\/\/127\.0\.0\.1:14674 \(모델 cline\)/);
   assert.match(reply, /오류 종류: 연결 거부 \(ECONNREFUSED/);
   assert.match(reply, /재시도: 13회 시도 후 포기/);
@@ -200,7 +200,7 @@ test("formatRelayErrorReply includes debug info without secrets", () => {
 });
 
 test("classifyRelayError and sanitizeDebugText cover http, timeout, tokens", () => {
-  const httpErr = new Error("OpenAgentRelay HTTP 500: boom");
+  const httpErr = new Error("agent-bridge HTTP 500: boom");
   httpErr.httpStatus = 500;
   assert.equal(classifyRelayError(httpErr), "HTTP 오류 (HTTP 500)");
   assert.match(classifyRelayError(Object.assign(new Error("x"), { name: "AbortError" })), /시간 초과/);

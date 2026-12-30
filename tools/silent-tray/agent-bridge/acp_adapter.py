@@ -1,7 +1,7 @@
 """ACP(Agent Client Protocol) stdio JSON-RPC 어댑터 뼈대.
 
 `hermes acp`처럼 양방향 JSON-RPC(initialize, session/new, session/prompt,
-session/request_permission)를 지원하는 CLI를 OpenAgentRelay 공통 승인 게이트
+session/request_permission)를 지원하는 CLI를 agent-bridge 공통 승인 게이트
 (`ApprovalStore` + `ToolPolicy`)에 연결한다.
 """
 

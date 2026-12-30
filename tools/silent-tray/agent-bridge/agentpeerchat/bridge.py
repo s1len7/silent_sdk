@@ -1,4 +1,4 @@
-"""AgentPeerChat ↔ OpenAgentRelay 공통 포트 브리지.
+"""AgentPeerChat ↔ agent-bridge 공통 포트 브리지.
 
 외부 의존성 없이 Python 3 표준 라이브러리만으로 동작한다.
 """
@@ -279,7 +279,7 @@ def _poll_loop(name: str, bridge: AgentPeerChatRelayBridge, interval: int) -> No
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="AgentPeerChat <-> OpenAgentRelay bridge")
+    parser = argparse.ArgumentParser(description="AgentPeerChat <-> agent-bridge bridge")
     parser.add_argument(
         "--profile",
         default="all",

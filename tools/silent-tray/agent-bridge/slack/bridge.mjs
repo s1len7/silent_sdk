@@ -268,7 +268,7 @@ export function buildRelayMessages({
   resolveName = (id) => id,
 }) {
   const system = [
-    `You are '${targetModel}' replying inside a Slack workspace via OpenAgentRelay.`,
+    `You are '${targetModel}' replying inside a Slack workspace via agent-bridge.`,
     "Respond concisely in Korean unless the user asks for another language.",
     "Output only your final Slack reply, without intermediate narration or a description of what you did.",
     "If your tool requires a completion or submission summary, put the exact final reply text in it, not a summary of the work.",
@@ -360,7 +360,7 @@ function formatKstTime(date) {
 export function formatRelayErrorReply({
   model = "",
   err,
-  stage = "OpenAgentRelay 호출",
+  stage = "agent-bridge 호출",
   relayUrl = "",
   apiPath = "",
   now = new Date(),
@@ -544,7 +544,7 @@ class SlackRelayBridge {
           data = JSON.parse(text);
         } catch {
           const nonJson = new Error(
-            `OpenAgentRelay returned non-JSON (HTTP ${res.status}): ${text.slice(0, 200)}`
+            `agent-bridge returned non-JSON (HTTP ${res.status}): ${text.slice(0, 200)}`
           );
           nonJson.relayKind = "non-json";
           nonJson.httpStatus = res.status;
@@ -557,7 +557,7 @@ class SlackRelayBridge {
         }
         if (!res.ok) {
           const msg = data.error?.message || text.slice(0, 200);
-          const httpErr = new Error(`OpenAgentRelay HTTP ${res.status}: ${msg}`);
+          const httpErr = new Error(`agent-bridge HTTP ${res.status}: ${msg}`);
           httpErr.httpStatus = res.status;
           throw httpErr;
         }
@@ -896,7 +896,7 @@ class SlackRelayBridge {
         answer = formatRelayErrorReply({
           model: parsed.model,
           err,
-          stage: "OpenAgentRelay 호출 (최종 에이전트 전달)",
+          stage: "agent-bridge 호출 (최종 에이전트 전달)",
           relayUrl: this.relayUrl,
           apiPath,
         });
