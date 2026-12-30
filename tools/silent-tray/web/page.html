@@ -4,20 +4,23 @@
 <title>silent-tray TUI (test)</title>
 <style>
   :root { --base-font: __BASE_FONT__px; }
-  body { background:#050807; font-size:var(--base-font); color:#c8f5d2; font-family:system-ui,sans-serif; margin:8px; }
+  body { background:#050807; font-size:var(--base-font); color:#c8f5d2; font-family:ui-monospace,Menlo,Consolas,monospace; margin:8px; }
   .bar { display:flex; gap:6px; flex-wrap:nowrap; overflow-x:auto; margin-bottom:8px; align-items:center; }
   .bar button { white-space:nowrap; flex:none; }
   .bar::-webkit-scrollbar { display:none; } .bar { scrollbar-width:none; }
-  button { background:#0d2417; color:#9fe8b4; border:1px solid #1f5c38; border-radius:8px;
-           padding:7px 11px; font-size:var(--base-font); }
+  button { background:transparent; color:#9fe8b4; border:0; border-radius:0;
+           padding:2px 0; font-family:ui-monospace,Menlo,Consolas,monospace;
+           font-size:var(--base-font); cursor:pointer; }
+  button::before { content:"["; } button::after { content:"]"; }
   button.on { background:#1f5c38; color:#eaffef; }
   .sep { width:10px; }
   #msg { color:#ffd9a0; font-size:var(--base-font); }
   pre { font-family:ui-monospace,Menlo,Consolas,monospace; font-size:var(--base-font); line-height:1.2;
         margin:0; white-space:pre; }
   #chat { display:none; font-family:ui-monospace,Menlo,Consolas,monospace;
-          background:#050807; padding:8px 10px; box-sizing:border-box;
-          border:1px solid #1d3a28; border-radius:0; }
+          background:#050807; padding:0 10px; box-sizing:border-box;
+          border:0; margin:0; }
+  .frameLine { color:#40e870; white-space:nowrap; overflow:hidden; }
   #chatLog { overflow-y:auto; white-space:pre-wrap; word-break:break-word;
              font-size:var(--base-font); line-height:1.55; }
   .chatHead { color:#7dff9a; padding:0 4px; }
@@ -37,9 +40,9 @@
   .mname { flex:1; color:#eaffef; word-break:break-all; }
   .msub { color:#6f9a7d; }
   #monitor input { background:#0a1a10; color:#eaffef; border:1px solid #1f5c38;
-                   border-radius:8px; padding:7px 10px; font-size:var(--base-font); margin:3px 0; }
+                   border-radius:0; padding:7px 10px; font-size:var(--base-font); margin:3px 0; }
   body.nexus #cv { position:fixed; left:8px; }
-  body.nexus #chat { position:fixed; left:8px; right:8px; bottom:8px; height:24%; }
+  body.nexus #chat { position:fixed; left:0; bottom:0; height:1px; opacity:0; pointer-events:none; }
 </style></head><body>
 <div class="bar">
   <button data-view="nexus" class="on">Nexus</button>
@@ -54,9 +57,9 @@
   <button id="tts">음성</button>
   <button id="mic">마이크</button>
   <span id="msg"></span>
-<div id="fps" style="position:fixed;right:10px;top:8px;font-size:calc(var(--base-font) * 1.33);font-weight:bold;color:#7dff9a;background:rgba(0,0,0,.55);padding:2px 10px;border-radius:8px;z-index:10">-fps</div>
+<div id="fps" style="position:fixed;right:10px;top:8px;font-size:calc(var(--base-font) * 1.33);font-weight:bold;color:#7dff9a;background:rgba(0,0,0,.55);padding:2px 10px;border-radius:0;z-index:10">-fps</div>
 </div>
-<pre id="scr">불러오는 중…</pre>
+<canvas id="scr"></canvas>
 <pre id="tuiCtl" style="display:none;color:#7dff9a"></pre>
 <div id="monitor">
   <div id="monUpd" hidden><span id="monVer" class="msub"></span>
@@ -75,14 +78,15 @@
   <h2>에이전트 프로세스</h2><div id="monProcs">불러오는 중…</div>
 </div>
 <canvas id="cv" style="display:none;max-width:100%"></canvas>
-<fieldset id="chat">
-  <legend class="chatHead"> silent-tray chat </legend>
+<div id="chat">
+  <div class="frameLine" id="chatTop"></div>
   <div id="chatLog"></div>
   <div id="chatForm">
     <span class="prompt">silent&gt;</span>
     <input id="chatInput" autocomplete="off" spellcheck="false">
   </div>
-</fieldset>
+  <div class="frameLine" id="chatBottom"></div>
+</div>
 <script>
 const params = new URLSearchParams(location.search);
 let view = ['main', 'screensaver', 'visualizer', 'chat', 'nexus', 'monitor'].includes(params.get('view')) ? params.get('view') : 'nexus';
@@ -126,7 +130,12 @@ function ansiToHtml(s) {
   if (open) out += '</span>';
   return out;
 }
+let sizeCache = null;
 function size() {
+  if (sizeCache && sizeCache[2] === innerWidth && sizeCache[3] === innerHeight) return sizeCache;
+  const r = sizeRaw(); sizeCache = [r[0], r[1], innerWidth, innerHeight]; return sizeCache;
+}
+function sizeRaw() {
   // 메인·음성(pre)도 캔버스와 같은 기준으로 화면을 채운다:
   // 실제 버튼 바·메시지 높이를 빼고, 칸 수·행 수와 글자 크기를 함께 조정한다
   const bar = document.querySelector('.bar');
@@ -142,8 +151,6 @@ function size() {
   const fontSize = BASE_FONT;
   scr.style.fontSize = fontSize + 'px';
   scr.style.lineHeight = ch + 'px';
-  scr.style.width = availW + 'px';
-  scr.style.height = availH + 'px';
   scr.style.overflow = 'hidden';
   return [cols, rows];
 }
@@ -189,128 +196,6 @@ function clipDisp(text, cols) {
     out += c; w += cw2;
   }
   return out;
-}
-function drawScreensaver(now) {
-  const bar = document.querySelector('.bar');
-  const availW = Math.max(200, innerWidth - 16);
-  // 합본에서는 채팅 패널(하단 24%) 위쪽만 자기 화면이다. 오브 중심도 그 안에서 잡힌다.
-  const availH = Math.max(120, (view === 'nexus' ? innerHeight * 0.76 : innerHeight) - bar.offsetHeight - msg.offsetHeight - 24);
-  if (view === 'nexus') cv.style.top = (bar.offsetHeight + 16) + 'px';
-  ctx.font = BASE_FONT + 'px ui-monospace,Menlo,Consolas,monospace';
-  const baseCw = ctx.measureText('M').width;
-  const cols = Math.max(SS.minW, Math.floor(availW / baseCw));
-  const cw = baseCw;
-  const rows = Math.max(SS.minH, Math.floor(availH / (BASE_FONT * 1.2)));
-  const cellH = BASE_FONT * 1.2;
-  const fontSize = BASE_FONT;
-  const font = fontSize + 'px ui-monospace,Menlo,Consolas,monospace';
-  const dpr = devicePixelRatio || 1;
-  if (cv.width !== Math.round(cols * cw * dpr) || cv.height !== Math.round(rows * cellH * dpr)) {
-    cv.width = Math.round(cols * cw * dpr);
-    cv.height = Math.round(rows * cellH * dpr);
-    cv.style.width = (cols * cw) + 'px';
-    cv.style.height = (rows * cellH) + 'px';
-  }
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.font = font;
-  ctx.textBaseline = 'top';
-  ctx.fillStyle = '#050807';
-  ctx.fillRect(0, 0, cols * cw, rows * cellH);
-  if (headCols !== cols * 1000 + rows) {
-    const r = rng(SS.seed);
-    headInit = Array.from({length: cols}, () => Math.floor(r() * (rows * SS.rainHeadRange + 1)));
-    headCols = cols * 1000 + rows;
-  }
-  const frame = (now - ssStart) / SS.baseMs;  // 콘솔과 같은 프레임 간격
-  const frameInt = Math.floor(frame);
-  const cx = cols / 2 + (drift ? Math.sin(frame * SS.drift.x_freq) * cols * SS.drift.x_amp : 0);
-  const cy = rows / 2 + (drift ? Math.cos(frame * SS.drift.y_freq) * rows * SS.drift.y_amp : 0);
-  const aspect = SS.aspect;
-  const speed = SS.speed[state] || SS.speedDefault;
-  const pulse = 1 + (state === 'IDLE' ? SS.pulseAmp.IDLE : SS.pulseAmp.default) * Math.sin(frame * speed);
-  const t = frame * speed;
-  const maxR = Math.min((cols / aspect) * SS.orb.max_r_w, rows * SS.orb.max_r_h);
-  const coreR = maxR * SS.orb.core_r * pulse, ringR = maxR * SS.orb.ring_r;
-  const cycleLen = SS.cycleLen, cycleIdx = Math.floor(frame / cycleLen), phase = frame % cycleLen;
-  let alpha = 1;
-  if (phase < SS.fadeFrames) alpha = (phase + 1) / SS.fadeFrames;
-  else if (phase >= cycleLen - SS.fadeFrames) alpha = Math.max(0, (cycleLen - 1 - phase) / SS.fadeFrames);
-  const silH = SIL.length, silW = Math.max(...SIL.map(l => l.length));
-  const posR = rng(SS.seed + cycleIdx * SS.posSeedStep);
-  const topY = Math.floor(posR() * Math.max(1, rows - silH));  // randint(0, rows-silH-1)
-  const leftX = Math.floor(posR() * Math.max(1, cols - silW + 1));  // randint(0, cols-silW)
-  const batches = new Map();  // 색상+행 -> 글자 배열 (행 단위 한 번에 그린다)
-  for (let y = 0; y < rows; y++) {
-    for (let x = 0; x < cols; x++) {
-      const dx = (x - cx) / aspect, dy = y - cy;
-      const distOrb = Math.hypot(dx, dy), ang = Math.atan2(dy, dx);
-      let ch = null, color = null;
-      if (orb && rows >= SS.minH) {
-        const wobble = SS.orb.wobble1 * Math.sin(ang * SS.formula.wobble_ang1 + t * SS.formula.wobble_t1) + SS.orb.wobble2 * Math.cos(ang * SS.formula.wobble_ang2 - t * SS.formula.wobble_t2);
-        const effR = distOrb - wobble * (maxR * SS.orb.wobble_scale);
-        if (effR < coreR * SS.orb.core_inner) {
-          ch = (x + y + frameInt) % 2 === 0 ? SS.glyphs.core_a : SS.glyphs.core_b;
-          color = rgb(SS.colors.orb_core);
-        } else if (effR < coreR * SS.orb.core_outer) {
-          const shade = Math.sin(ang * SS.formula.shade_ang + distOrb * SS.formula.shade_dist - t * SS.formula.shade_t);
-          ch = shade > SS.formula.shade_hi ? SS.glyphs.body_hi : (shade > SS.formula.shade_lo ? SS.glyphs.body_mid : SS.glyphs.body_lo);
-          color = rgb(state !== 'IDLE' ? SS.colors.orb_body : SS.colors.orb_body_idle);
-        } else if (Math.abs(distOrb - ringR) < SS.orb.ring_width &&
-                   (Math.floor((ang + Math.PI) * SS.formula.ring_segments) + Math.floor(frameInt / 2)) % 3 !== 0) {
-          ch = (Math.abs(dx) < SS.formula.cross_dx || Math.abs(dy) < SS.formula.cross_dy) ? SS.glyphs.ring_cross : SS.glyphs.ring_dot;
-          color = rgb(state !== 'IDLE' ? SS.colors.orb_ring : SS.colors.orb_ring_idle);
-        }
-      }
-      if (!ch) {
-        const head = (headInit[x] + frame * SS.rainRowsPerFrame) % (rows + SS.rainWrapExtra);
-        const dist = head - y;
-        if (dist >= 0 && dist < SS.rainTailDist) {
-          let h = (x * 374761393 + y * 668265263 + frameInt * 974634211) >>> 0;
-          h = Math.imul(h ^ (h >>> 13), 1274126177) >>> 0;
-          ch = RAIN[h % RAIN.length];
-          color = rgb(dist < 1 ? SS.colors.rain_head : (dist < SS.rainBodyDist ? SS.colors.rain_body : SS.colors.rain_tail));
-        }
-      }
-      if (ch) {
-        const key = color + '|' + y;
-        if (!batches.has(key)) batches.set(key, {color, y, chars: new Array(cols).fill(' ')});
-        batches.get(key).chars[x] = ch;
-      }
-    }
-  }
-  for (const {color, y, chars} of batches.values()) {
-    ctx.fillStyle = color;
-    ctx.fillText(chars.join(''), 0, y * cellH + (cellH - fontSize * 1.2) / 2);
-  }
-  const d = new Date();
-  const pad = n => String(n).padStart(2, '0');
-  const lines = [
-    `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`,
-    `● ${state}`,
-    'HANDS-FREE',
-  ];
-  ctx.fillStyle = '#050807';
-  ctx.fillRect(0, 0, cols * cw, cellH * 3);
-  ctx.fillStyle = rgb(SS.colors.clock);
-  lines.forEach((line, i) => {
-    const clip = clipDisp(line, cols);
-    ctx.fillText(clip, Math.max(0, (cols - dispWidth(clip)) / 2) * cw,
-                 i * cellH + (cellH - fontSize * 1.2) / 2);
-  });
-}
-
-// 음성인식 비주얼라이저: 마이크가 있으면 실제 스펙트럼, 없으면 시뮬레이션 파형
-let analyser = null, micTried = false;
-async function startMic() {
-  if (micTried) return;
-  micTried = true;
-  try {
-    const stream = await navigator.mediaDevices.getUserMedia({audio: true});
-    const ac = new AudioContext();
-    analyser = ac.createAnalyser();
-    analyser.fftSize = 256;
-    ac.createMediaStreamSource(stream).connect(analyser);
-  } catch (e) { analyser = null; }
 }
 function drawVisualizer(now) {
   const bar = document.querySelector('.bar');
@@ -419,13 +304,44 @@ function drawVisualizer(now) {
 }
 // 프레임을 미리 받아 큐에 쌓고, 표시는 고정 간격으로만 꺼낸다.
 // 통신이 잠깐 늦어도 큐가 흡수해서 간격이 흔들리지 않는다.
+
+const scrCtx = scr.getContext('2d');
+function drawAnsi(s) {
+  const [w, h] = size();
+  const cw = ctx.measureText('M').width, lh = BASE_FONT * 1.2;
+  if (scr.width !== Math.ceil(w * cw) || scr.height !== Math.ceil(h * lh)) {
+    scr.width = Math.ceil(w * cw); scr.height = Math.ceil(h * lh);
+  }
+  scrCtx.fillStyle = '#050807'; scrCtx.fillRect(0, 0, scr.width, scr.height);
+  scrCtx.font = BASE_FONT + 'px ui-monospace,Menlo,Consolas,monospace';
+  scrCtx.textBaseline = 'top';
+  let x = 0, y = 0, fg = '#c8f5d2';
+  for (const part of s.split(/(\x1b\[[0-9;]*m)/)) {
+    const m = part.match(/^\x1b\[([0-9;]*)m$/);
+    if (m) {
+      const c = m[1].split(';').map(Number);
+      if (c[0] === 0) fg = '#c8f5d2';
+      else if (c[0] === 38 && c[1] === 2) fg = 'rgb(' + c[2] + ',' + c[3] + ',' + c[4] + ')';
+      continue;
+    }
+    if (!part) continue;
+    scrCtx.fillStyle = fg;
+    for (const seg of part.split('\n')) {
+      if (seg) scrCtx.fillText(seg, x * cw, y * lh);
+      x += [...seg].length;
+      if (seg !== part.split('\n').at(-1)) { x = 0; y++; }
+    }
+    if (part.includes('\n')) { /* y already advanced */ }
+  }
+}
+
 async function fetcher(gen) {
   if (fetching) return;
   fetching = true;
   while (gen === generation && queue.length < 1) {  // 미리 쌓으면 시계가 낡은 프레임으로 보인다
     try {
       const [w, h] = size();
-      const q = new URLSearchParams({view, frame: fetchFrame, w, h, state, orb: orb ? '1' : '0'});
+      const q = new URLSearchParams({view, frame: fetchFrame, w, h, state, orb: orb ? '1' : '0', input: chatInput.value});
       if (token) q.set('t', token);
       const r = await fetch('/api/frame?' + q);
       if (r.status === 401) {
@@ -434,7 +350,7 @@ async function fetcher(gen) {
       }
       const data = await r.json();
       if (gen !== generation) break;
-      queue.push(ansiToHtml(data.ansi));
+      queue.push(data.ansi);
       fetchFrame += 1;  // 콘솔과 같은 프레임당 1
     } catch (e) {
       msg.textContent = '연결 실패, 다시 시도 중…';
@@ -449,8 +365,8 @@ function reset() {
   fetchFrame = 0;
   ssStart = performance.now();
   nextShow = ssStart;
-  cv.style.display = (view === 'screensaver' || view === 'visualizer' || view === 'nexus') ? 'block' : 'none';
-  scr.style.display = view === 'main' ? 'block' : 'none';
+  cv.style.display = (view === 'visualizer') ? 'block' : 'none';
+  scr.style.display = (view === 'main' || view === 'screensaver' || view === 'nexus') ? 'block' : 'none';
   document.getElementById('tuiCtl').style.display = view === 'main' ? 'block' : 'none';
   if (view === 'main') refreshTuiCtl();
   document.getElementById('monitor').style.display = view === 'monitor' ? 'block' : 'none';
@@ -458,17 +374,17 @@ function reset() {
   document.getElementById('chat').style.display = (view === 'chat' || view === 'nexus') ? 'block' : 'none';
   document.body.classList.toggle('nexus', view === 'nexus');
   if (view === 'chat' || view === 'nexus') fitChat();
-  if (view === 'main') fetcher(generation);
+  if (view === 'main' || view === 'screensaver' || view === 'nexus') fetcher(generation);
   if (view === 'visualizer') startMic();
 }
 let nextShow = 0;
 function display(now) {
-  if (view === 'screensaver' || view === 'visualizer' || view === 'nexus') {
+  if (view === 'visualizer') {
     // 콘솔과 같은 15fps로만 그린다 (rAF 60fps로 그리면 표시 fps가 거짓이 된다)
     if (now < nextShow - 1) { requestAnimationFrame(display); return; }
     nextShow += SS.frameMs;
     if (nextShow < now - SS.frameMs) nextShow = now;  // 밀린 프레임은 버린다
-    if (view === 'visualizer') drawVisualizer(now); else drawScreensaver(now);
+    drawVisualizer(now);
     shown++;
     if (now - statAt >= 1000) {
       msg.textContent = shown + 'fps';
@@ -483,7 +399,7 @@ function display(now) {
     nextShow += interval;
     if (nextShow < now - interval) nextShow = now;
     if (queue.length) {
-      scr.innerHTML = queue.shift();
+      drawAnsi(queue.shift());
       shown++;
       fetcher(generation);
     } else if (shown) {
@@ -504,7 +420,6 @@ document.querySelectorAll('[data-view]').forEach(b => b.onclick = () => {
 });
 document.getElementById('orb').onclick = (e) => {
   orb = !orb; e.target.classList.toggle('on', orb);
-  reset();
 };
 document.getElementById('drift').onclick = (e) => {
   drift = !drift; e.target.classList.toggle('on', drift);
@@ -542,6 +457,12 @@ function speak(text) {
 // TUI 채팅 템플릿: 터미널 로그 스타일, 답은 템플릿 에코
 const chatLog = document.getElementById('chatLog');
 const chatInput = document.getElementById('chatInput');
+function drawChatFrame() {
+  const w = Math.max(20, Math.floor((document.getElementById('chat').clientWidth - 20) / 7.2) - 20);
+  document.getElementById('chatTop').textContent = '┌─ silent-tray chat ' + '─'.repeat(w + 200) + '┐';
+  document.getElementById('chatBottom').textContent = '└' + '─'.repeat(w + 218) + '┘';
+}
+addEventListener('resize', drawChatFrame); drawChatFrame(); setInterval(drawChatFrame, 1000);
 function fitChat() {
   const bar = document.querySelector('.bar');
   const h = Math.max(220, innerHeight - bar.offsetHeight - msg.offsetHeight - 32);
@@ -589,9 +510,11 @@ chatInput.addEventListener('keydown', e => {
 });
 addEventListener('resize', () => { if (view === 'chat' || view === 'nexus') fitChat(); });
 seedChat();
+scr.addEventListener('click', () => chatInput.focus());
+chatInput.focus();
 // OpenUltron 채팅 실시간 반영: 기록을 2초마다 확인해 새 항목만 붙인다.
 const ultronSeen = new Set();
-let ultronFirst = true;
+let ultronFirst = false;
 async function pollUltron() {
   try {
     const r = await fetch('/api/ultron/history');
@@ -608,6 +531,24 @@ async function pollUltron() {
 }
 setInterval(pollUltron, 2000);
 pollUltron();
+// HA Assist 채팅 실시간 반영: 로그북을 5초마다 확인해 새 항목만 붙인다.
+const haSeen = new Set();
+let haFirst = false;
+async function pollHa() {
+  try {
+    const r = await fetch('/api/ha/history');
+    const d = await r.json();
+    for (const e of (d.entries || [])) {
+      if (haSeen.has(e.id)) continue;
+      haSeen.add(e.id);
+      if (haFirst) continue;
+      chatAdd(e.role === 'user' ? 'mUser' : 'mBot', e.role === 'user' ? 'silent>' : 'ha-assist>', e.text);
+    }
+    haFirst = false;
+  } catch (err) { /* HA 꺼짐: 조용히 넘어간다 */ }
+}
+setInterval(pollHa, 5000);
+pollHa();
 
 // 키보드: 콘솔과 같은 키 (Space 상태전환, 1/2/3 모드, a 오브, Esc 메인, f 전체화면)
 const STATES = SS.states;

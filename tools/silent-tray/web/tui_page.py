@@ -3,6 +3,7 @@
 # /api/frame·/api/names도 같은 서버·같은 인증으로 제공한다.
 # 상수는 tui.py에서 주입받아 콘솔과 어긋나지 않는다.
 import json
+import re
 import sys
 import threading
 import time
@@ -10,11 +11,14 @@ from pathlib import Path
 
 TRAY = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(TRAY))
+sys.path.insert(0, str(TRAY.parent / "silent-log"))
+import silent_log  # noqa: E402
 import core  # noqa: E402
 import tui  # noqa: E402
 
 PAGE = (Path(__file__).parent / "page.html").read_text(encoding="utf-8")
 
+SNAPSHOT_INTERVAL_SECONDS = 5
 _status_snapshot = {"services": []}
 _started = False
 
@@ -33,8 +37,8 @@ def start_snapshot_loop(config_path, base_dir):
                 _status_snapshot = core.build_status(
                     str(config_path), base_dir=str(base_dir), include_overview=False)
             except Exception as exc:  # 스냅샷 실패 시 이전 값 유지, 단 로그는 남김
-                print(f"[tui_page] snapshot failed: {exc}", file=sys.stderr)
-            time.sleep(tui.MAIN_INTERVAL)
+                silent_log.log("error", "snapshot failed", error=str(exc))
+            time.sleep(SNAPSHOT_INTERVAL_SECONDS)
 
     threading.Thread(target=loop, daemon=True).start()
 
@@ -43,7 +47,39 @@ def alive_names():
     return [s["name"] for s in _status_snapshot.get("services") or [] if s.get("alive")]
 
 
-def render(view, frame_no, width, height, state, show_orb):
+chat_log = ["[sys] agent-bridge(junie)에 연결됐습니다."]
+
+
+def add_chat(line):
+    chat_log.append(line)
+    del chat_log[:-100]
+
+
+def _collapse(frame):
+    """같은 색이 이어지는 셀을 하나로 합쳐 브라우저 span 수를 줄인다."""
+    out, cur, buf = [], None, []
+    def flush():
+        if buf:
+            out.append((cur or "") + "".join(buf) + "\x1b[0m")
+            buf.clear()
+    for part in re.split(r"(\x1b\[[0-9;]*m)", frame):
+        if part.startswith("\x1b["):
+            if part == "\x1b[0m":
+                continue
+            if cur is not None and part != cur:
+                flush()
+            cur = part
+        elif part:
+            if cur is None:
+                out.append(part)
+            else:
+                buf.append(part)
+                if "\n" in part:
+                    flush(); cur = None
+    flush()
+    return "".join(out)
+
+def render(view, frame_no, width, height, state, show_orb, chat_input=""):
     if state not in tui.VOICE_STATES:
         state = "PROCESSING"
     if view == "main":
@@ -52,10 +88,19 @@ def render(view, frame_no, width, height, state, show_orb):
     if view == "voice":
         return tui.render_voice_frame(width=width, height=height,
                                       frame_no=frame_no, state=state, color=True)
-    return tui.render_screensaver_frame(width=width, height=height,
+    if view == "nexus":
+        frame = tui.render_nexus_frame(width=width, height=height,
+                                       frame_no=frame_no, names=alive_names(),
+                                       color=True, voice_state=state,
+                                       show_orb=show_orb, chat_log=chat_log,
+                                       chat_input=chat_input)
+        return _collapse(frame)
+    frame = tui.render_screensaver_frame(width=width, height=height,
                                         frame_no=frame_no, names=alive_names(),
                                         color=True, voice_state=state,
                                         show_orb=show_orb)
+    # 같은 색이 이어지면 리셋+재설정을 지워 프레임 크기를 줄인다
+    return _collapse(frame)
 
 
 def page_html(port):

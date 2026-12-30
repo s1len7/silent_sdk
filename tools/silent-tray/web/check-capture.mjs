@@ -4,7 +4,7 @@
 // 폰 크기: WIN_SIZE=390,844 환경변수로 실행한다.
 // all이면 세 화면의 표시 내용을 검사하고 실패 시 종료 코드 1.
 import { spawn } from 'node:child_process';
-import { writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 const here = dirname(fileURLToPath(import.meta.url));
@@ -22,13 +22,10 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const checks = {
   main: `document.getElementById('scr').textContent.includes('silent-tray')`,
   // 캔버스에 검지 않은 픽셀이 충분히 있어야 오브·비가 그려진 것이다
-  screensaver: `(() => { const cv = document.getElementById('cv');
-    const d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data;
-    let lit = 0; for (let i = 0; i < d.length; i += 16) if (d[i + 1] > 40) lit++;
-    return lit > 500; })()`,
+  screensaver: `document.getElementById('scr').textContent.includes('HANDS-FREE')`,
   chat: `document.getElementById('chatLog').textContent.includes('agent-bridge')`,
   monitor: `document.getElementById('monitor').style.display !== 'none'`,
-  nexus: `document.getElementById('chatLog').textContent.includes('agent-bridge') && document.getElementById('cv').style.display !== 'none'`,  
+  nexus: `document.getElementById('chatLog').textContent.includes('agent-bridge') && document.getElementById('scr').textContent.includes('HANDS-FREE')`,  
   visualizer: `(() => { const cv = document.getElementById('cv');
     const d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data;
     let lit = 0; for (let i = 0; i < d.length; i += 16) if (d[i + 1] > 40) lit++;
@@ -58,7 +55,8 @@ try {
     const geo = await send('Runtime.evaluate', { expression: `JSON.stringify({iw:innerWidth,ih:innerHeight,bar:document.querySelector('.bar').offsetHeight,msg:document.getElementById('msg').offsetHeight,cv:document.getElementById('cv').getBoundingClientRect().toJSON(),chat:document.getElementById('chat').getBoundingClientRect().toJSON()})`, returnByValue: true });
     console.log('geometry', v, geo.result?.result?.value);
     const shot = await send('Page.captureScreenshot', { format: 'png' });
-    writeFileSync(join(here, `tui-web-cdp-${v}.png`), Buffer.from(shot.result.data, 'base64'));
+    const outDir = join(here, '..', '..', '..', 'tmp'); mkdirSync(outDir, { recursive: true });
+    writeFileSync(join(outDir, `tui-web-cdp-${v}.png`), Buffer.from(shot.result.data, 'base64'));
   }
   ws.close();
 } finally { chrome.kill(); }

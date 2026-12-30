@@ -138,6 +138,12 @@ namespace SilentTray {
 function Register-ChildProcess {
     param([System.Diagnostics.Process]$Proc, [string]$Label)
     if ($null -eq $Proc) { return }
+    # 세션 0에 뜨면 모니터가 명령줄을 못 읽어 죽은 것으로 표시되므로 경고한다
+    try {
+        if ($Proc.SessionId -eq 0) {
+            Write-LogConsole 'silent-tray' "WARN session0 child label=$Label pid=$($Proc.Id)"
+        }
+    } catch { Write-LogConsole 'silent-tray' "WARN session check failed label=$Label" }
     Initialize-ChildJobObject
     if ($null -ne $script:childJob) {
         try {
@@ -760,16 +766,16 @@ function Sync-TrayIcon {
     }
     $menu.Items.Add($sshMenu) | Out-Null
     $menu.Items.Add('-') | Out-Null
-    $openMonitor = $menu.Items.Add('Monitor page (this PC)')
+    $openMonitor = $menu.Items.Add('🌐 Nexus 웹 열기')
     $openMonitor.Add_Click({
-        try { Start-Process "http://127.0.0.1:$script:monitorPort/?t=$(Get-MonitorToken)" }
+        try { Start-Process "http://127.0.0.1:$script:monitorPort/tui?view=nexus&t=$(Get-MonitorToken)" }
         catch { Write-TrayError 'open-monitor' $_ }
     })
-    $copyMonitor = $menu.Items.Add('Copy iPhone monitor URL')
+    $copyMonitor = $menu.Items.Add('📋 Nexus 웹 주소 복사')
     $copyMonitor.Add_Click({
         try {
             $hostName = $env:COMPUTERNAME.ToLower()
-            [System.Windows.Forms.Clipboard]::SetText("http://$hostName.local:$script:monitorPort/?t=$(Get-MonitorToken)")
+            [System.Windows.Forms.Clipboard]::SetText("http://$hostName.local:$script:monitorPort/tui?view=nexus&t=$(Get-MonitorToken)")
         } catch { Write-TrayError 'copy-monitor' $_ }
     })
     # Repository size (repo-size.py): depth is chosen by the user in the

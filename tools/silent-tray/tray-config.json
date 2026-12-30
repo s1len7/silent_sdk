@@ -113,6 +113,18 @@
         "file": "powershell",
         "args": "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File ..\\headless-duckapi\\run.ps1"
       }
+    },
+    {
+      "name": "wakeword@control-chat-ui",
+      "process": "python",
+      "match": "wakeword.py",
+      "port": 0,
+      "task": "wakeword",
+      "source": "tools/silent-tray/control-chat-ui",
+      "launch": {
+        "file": "powershell",
+        "args": "-NoProfile -ExecutionPolicy Bypass -Command uv run control-chat-ui/wakeword.py --profile muse"
+      }
     }
   ],
   "periodicTasks": [
