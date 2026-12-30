@@ -80,6 +80,18 @@ class TabLayoutTest(unittest.TestCase):
         self.assertNotIn("e.key <= '6'", PAGE)
         self.assertEqual(len(FINAL_VIEWS), 6)
 
+    def test_main_script_declares_ss_before_reading_ss_rain(self):
+        # 회귀: SS 선언 전에 SS.rain을 읽으면 TDZ ReferenceError로 무한 로딩·키 바인딩 미등록
+        blocks = re.findall(r"<script>(.*?)</script>", PAGE, re.S)
+        main = next(b for b in blocks if "SS = __SS_JSON__" in b)
+        decl = "const RAIN = __RAIN_GLYPHS_JSON__, SIL = __SILHOUETTE_JSON__, SS = __SS_JSON__;"
+        self.assertEqual(main.count(decl), 1)
+        decl_pos = main.index(decl)
+        first_ref = re.search(r"(?:\bSS\.|\bRAIN\[|\bSIL\[)", main)
+        self.assertIsNotNone(first_ref)
+        self.assertLess(decl_pos, first_ref.start(), main[first_ref.start() - 60:first_ref.start() + 40])
+        self.assertLess(decl_pos, main.index("let rain ="))
+
     def test_monitor_tab_holds_folded_gui_monitor_features(self):
         main = PAGE[PAGE.index('<div id="main">'):PAGE.index('<div id="m11">')]
         for needle in ('id="tuiAuthBanner"', 'id="monUpd"', 'id="monUpdBtn"', 'id="monUpdMsg"',
