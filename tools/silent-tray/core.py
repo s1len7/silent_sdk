@@ -996,3 +996,232 @@ def step_view(view, step, order=None):
     if view not in seq:
         return seq[0]
     return seq[(seq.index(view) + int(step)) % len(seq)]
+
+
+# --- TUI·웹·CLI 공통 테마 (tray-config.json tui.theme 단일 정본) ---
+# roles: RGB (r,g,b) 튜플 또는 RGB 튜플 목록. tui.py가 ANSI 24bit 코드로 바꿔 쓴다.
+DEFAULT_TUI_THEME = "crt-green"
+# 정통 IBM EGA 16색 (RGB). EGA 테마 팔레트는 이 집합 밖의 색을 쓰지 않는다.
+EGA_16 = (
+    (0, 0, 0), (0, 0, 170), (0, 170, 0), (0, 170, 170),
+    (170, 0, 0), (170, 0, 170), (170, 85, 0), (170, 170, 170),
+    (85, 85, 85), (85, 85, 255), (85, 255, 85), (85, 255, 255),
+    (255, 85, 85), (255, 85, 255), (255, 255, 85), (255, 255, 255),
+)
+
+THEMES = {
+    # 기존 tui.py의 초록 CRT/레인/오브/모니터 팔레트를 그대로 승격 (기본 테마)
+    "crt-green": {
+        "label": "CRT GREEN",
+        # 모니터(TUI Monitor) 공통
+        "bg": (3, 8, 5),
+        "border": (35, 133, 64),
+        "border_bright": (64, 232, 112),
+        "accent": (96, 255, 144),
+        "ok": (94, 229, 148),
+        "warn": (255, 196, 92),
+        "off": (110, 150, 120),
+        "down": (255, 104, 107),
+        "text": (225, 255, 225),
+        "text_dim": (170, 210, 180),
+        "text_bright": (240, 255, 240),
+        "top_bg": (9, 48, 22),
+        "sel_bg": (14, 73, 33),
+        "sel_fg": (240, 255, 240),
+        "key_bg": (35, 133, 64),
+        "key_fg": (240, 255, 240),
+        "label_bg": (10, 28, 18),
+        "label_fg": (200, 245, 210),
+        "subtitle": (110, 190, 125),
+        "message": (112, 214, 255),
+        "banner": [(22, 92, 44), (35, 133, 64), (96, 255, 144), (225, 255, 225)],
+        # 스크린세이버·VUI(오브 + 코드레인)
+        "orb_core": (240, 255, 240),
+        "orb_body": (96, 255, 144),
+        "orb_body_idle": (44, 162, 78),
+        "orb_ring": (56, 214, 104),
+        "orb_ring_idle": (22, 118, 54),
+        "orb_shades": [(22, 118, 54), (35, 160, 76), (56, 214, 104), (96, 255, 144), (180, 255, 200)],
+        "orb_shades_idle": [(14, 73, 33), (22, 102, 48), (35, 133, 64), (44, 162, 78), (72, 190, 104)],
+        "rain_head": (72, 138, 88),
+        "rain_body": (22, 92, 44),
+        "rain_tail": (9, 48, 22),
+        "sil_eye": (210, 255, 215),
+        "sil_body": (64, 232, 112),
+        "clock": (165, 255, 190),
+        "hint": (120, 245, 155),
+        # 음성 HUD
+        "voice_states": {
+            "LISTENING": {"core": (255, 225, 195), "mid": (255, 115, 70),
+                          "ring": (180, 62, 42), "dot": (255, 120, 70)},
+            "IDLE": {"core": (255, 180, 160), "mid": (185, 62, 55),
+                     "ring": (98, 36, 36), "dot": (185, 95, 90)},
+            "default": {"core": (255, 240, 225), "mid": (255, 68, 52),
+                        "ring": (140, 32, 30), "dot": (255, 64, 52)},
+        },
+        "voice_header": (255, 78, 60),
+        "voice_sub": (175, 105, 105),
+        "voice_footer": (165, 120, 120),
+    },
+    # 정통 IBM EGA 16색 — 모든 RGB 값이 EGA_16 안에 있어야 한다
+    "ega": {
+        "label": "EGA 16",
+        "bannerStyle": "steps",
+        "bg": (0, 0, 0),
+        "border": (0, 170, 170),
+        "border_bright": (85, 255, 255),
+        "accent": (255, 255, 85),
+        "ok": (85, 255, 85),
+        "warn": (255, 255, 85),
+        "off": (170, 170, 170),
+        "down": (255, 85, 85),
+        "text": (255, 255, 255),
+        "text_dim": (170, 170, 170),
+        "text_bright": (255, 255, 255),
+        "top_bg": (0, 0, 170),
+        "sel_bg": (0, 0, 170),
+        "sel_fg": (255, 255, 255),
+        "key_bg": (0, 170, 170),
+        "key_fg": (0, 0, 0),
+        "label_bg": (85, 85, 85),
+        "label_fg": (255, 255, 255),
+        "subtitle": (170, 170, 170),
+        "message": (85, 255, 255),
+        "banner": [(0, 0, 170), (0, 170, 170), (85, 255, 255), (255, 255, 255)],
+        "orb_core": (255, 255, 255),
+        "orb_body": (85, 255, 85),
+        "orb_body_idle": (0, 170, 0),
+        "orb_ring": (85, 255, 255),
+        "orb_ring_idle": (0, 170, 170),
+        "orb_shades": [(0, 170, 0), (0, 170, 0), (85, 255, 85), (85, 255, 85), (255, 255, 255)],
+        "orb_shades_idle": [(0, 0, 170), (0, 0, 170), (0, 170, 0), (0, 170, 0), (85, 255, 85)],
+        "rain_head": (85, 255, 85),
+        "rain_body": (0, 170, 0),
+        "rain_tail": (0, 0, 170),
+        "sil_eye": (255, 255, 255),
+        "sil_body": (85, 255, 85),
+        "clock": (85, 255, 255),
+        "hint": (255, 255, 85),
+        "voice_states": {
+            "LISTENING": {"core": (255, 255, 255), "mid": (85, 255, 85),
+                          "ring": (0, 170, 0), "dot": (85, 255, 85)},
+            "IDLE": {"core": (170, 170, 170), "mid": (170, 0, 0),
+                     "ring": (85, 85, 85), "dot": (170, 0, 0)},
+            "default": {"core": (255, 255, 255), "mid": (255, 85, 85),
+                        "ring": (170, 0, 0), "dot": (255, 85, 85)},
+        },
+        "voice_header": (255, 85, 85),
+        "voice_sub": (170, 170, 170),
+        "voice_footer": (170, 170, 170),
+    },
+    # 딥 청록 무전기 감성 — 민트 인광 와이어프레임 + 앰버/레드 경고
+    "codec": {
+        "label": "CODEC",
+        "freq": "140.85",
+        "prefix": "TX",
+        "bannerStyle": "codec",
+        "headerTag": "140.85 · PTT",
+        "bg": (5, 19, 19),
+        "border": (42, 176, 138),
+        "border_bright": (40, 210, 175),
+        "accent": (140, 255, 230),
+        "ok": (90, 242, 176),
+        "warn": (245, 200, 75),
+        "off": (18, 120, 108),
+        "down": (235, 72, 72),
+        "text": (170, 255, 224),
+        "text_dim": (42, 176, 138),
+        "text_bright": (170, 255, 224),
+        "top_bg": (12, 42, 42),
+        "sel_bg": (22, 68, 66),
+        "sel_fg": (170, 255, 224),
+        "key_bg": (42, 176, 138),
+        "key_fg": (5, 19, 19),
+        "label_bg": (12, 42, 42),
+        "label_fg": (170, 255, 224),
+        "subtitle": (42, 176, 138),
+        "message": (140, 255, 230),
+        "banner": [(12, 42, 42), (40, 210, 175), (90, 242, 176), (185, 255, 232)],
+        "orb_core": (185, 255, 232),
+        "orb_body": (90, 242, 176),
+        "orb_body_idle": (18, 120, 108),
+        "orb_ring": (140, 255, 230),
+        "orb_ring_idle": (18, 120, 108),
+        "orb_shades": [(18, 120, 108), (40, 210, 175), (90, 242, 176), (140, 255, 230), (170, 255, 224)],
+        "orb_shades_idle": [(12, 42, 42), (18, 120, 108), (18, 120, 108), (40, 210, 175), (40, 210, 175)],
+        "rain_head": (90, 242, 176),
+        "rain_body": (42, 176, 138),
+        "rain_tail": (12, 42, 42),
+        "sil_eye": (170, 255, 224),
+        "sil_body": (90, 242, 176),
+        "clock": (185, 255, 232),
+        "hint": (140, 255, 230),
+        "voice_states": {
+            "LISTENING": {"core": (170, 255, 224), "mid": (140, 255, 230),
+                          "ring": (40, 210, 175), "dot": (140, 255, 230)},
+            "IDLE": {"core": (42, 176, 138), "mid": (18, 120, 108),
+                     "ring": (12, 42, 42), "dot": (42, 176, 138)},
+            "default": {"core": (185, 255, 232), "mid": (90, 242, 176),
+                        "ring": (40, 210, 175), "dot": (140, 255, 230)},
+        },
+        "voice_header": (185, 255, 232),
+        "voice_sub": (42, 176, 138),
+        "voice_footer": (42, 176, 138),
+    },
+}
+THEME_NAMES = tuple(THEMES.keys())
+
+
+def _theme_config_path(config_path=None, base_dir=None):
+    if config_path:
+        return config_path
+    base = base_dir if base_dir is not None else HERE
+    return os.path.join(str(base), "tray-config.json")
+
+
+def get_tui_theme(config_path=None, base_dir=None):
+    """tray-config.json의 tui.theme을 반환한다. 누락·잘못된 값은 crt-green 폴백."""
+    path = _theme_config_path(config_path, base_dir)
+    try:
+        cfg = _load_raw_config(path)
+    except Exception:
+        return DEFAULT_TUI_THEME
+    if not isinstance(cfg, dict):
+        return DEFAULT_TUI_THEME
+    tui_cfg = cfg.get("tui")
+    if not isinstance(tui_cfg, dict):
+        return DEFAULT_TUI_THEME
+    name = str(tui_cfg.get("theme") or "").strip().lower()
+    return name if name in THEMES else DEFAULT_TUI_THEME
+
+
+def set_tui_theme(theme, config_path=None, base_dir=None):
+    """tui.theme을 검증·저장하고 테마 이름을 반환한다. 틀린 이름은 ValueError."""
+    name = str(theme or "").strip().lower()
+    if name not in THEMES:
+        raise ValueError(f"unsupported tui.theme: {theme!r} (expected one of {THEME_NAMES})")
+    path = _theme_config_path(config_path, base_dir)
+    try:
+        cfg = _load_raw_config(path)
+    except FileNotFoundError:
+        cfg = {}
+    if not isinstance(cfg, dict):
+        cfg = {}
+    tui_cfg = cfg.get("tui")
+    if not isinstance(tui_cfg, dict):
+        tui_cfg = {}
+    tui_cfg["theme"] = name
+    cfg["tui"] = tui_cfg
+    _save_raw_config(path, cfg)
+    return name
+
+
+def get_theme_palette(theme=None, config_path=None, base_dir=None):
+    """테마 팔레트(dict). theme이 없으면 현재 설정 테마, 알 수 없는 값은 crt-green."""
+    if isinstance(theme, dict):
+        return theme
+    if theme:
+        name = str(theme).strip().lower()
+    else:
+        name = get_tui_theme(config_path=config_path, base_dir=base_dir)
+    return THEMES.get(name, THEMES[DEFAULT_TUI_THEME])

@@ -13,6 +13,9 @@
            font-size:var(--base-font); cursor:pointer; }
   button::before { content:"["; } button::after { content:"]"; }
   button.on { background:#1f5c38; color:#eaffef; }
+  .bar select { background:#06130b; color:#9fe8b4; border:1px solid #1d3a28; border-radius:0;
+                font-family:ui-monospace,Menlo,Consolas,monospace; font-size:var(--base-font); padding:1px 2px; }
+  .bar label { color:#6f9a7d; font-size:var(--base-font); }
   .sep { width:10px; }
   #msg { color:#ffd9a0; font-size:var(--base-font); }
   pre { font-family:ui-monospace,Menlo,Consolas,monospace; font-size:var(--base-font); line-height:1.2;
@@ -77,6 +80,9 @@
   <button id="drift">움직임</button>
   <button id="tts">음성</button>
   <button id="mic">마이크</button>
+  <span class="sep"></span>
+  <label for="themeSel">테마</label>
+  <select id="themeSel" title="테마 선택"></select>
   <span id="msg"></span>
 <div id="fps" style="position:fixed;right:10px;top:8px;font-size:calc(var(--base-font) * 1.33);font-weight:bold;color:#7dff9a;background:rgba(0,0,0,.55);padding:2px 10px;border-radius:0;z-index:10">-fps</div>
 </div>
@@ -365,6 +371,30 @@ document.getElementById('drift').onclick = (e) => {
   drift = !drift; e.target.classList.toggle('on', drift);
 };
 document.getElementById('drift').classList.toggle('on', drift);
+// 테마: TUI와 같은 tray-config.json(tui.theme) 단일 정본. 바꾸면 서버에 저장하고 즉시 재렌더한다.
+const themeSel = document.getElementById('themeSel');
+(SS.themeNames || []).forEach(name => {
+  const o = document.createElement('option');
+  o.value = name; o.textContent = (SS.themeLabels && SS.themeLabels[name]) || name;
+  themeSel.appendChild(o);
+});
+themeSel.value = SS.themeName || 'crt-green';
+themeSel.onchange = async () => {
+  const want = themeSel.value;
+  try {
+    const r = await fetch('/api/theme' + (token ? '?t=' + encodeURIComponent(token) : ''),
+                          { method: 'POST', headers: {'Content-Type': 'application/json'},
+                            body: JSON.stringify({ theme: want }) });
+    const d = await r.json();
+    if (!r.ok) { msg.textContent = d.error || '테마 변경 실패'; themeSel.value = SS.themeName || 'crt-green'; return; }
+    SS.themeName = d.theme;
+    msg.textContent = '테마: ' + d.theme;
+    reset();
+  } catch (e) {
+    msg.textContent = '테마 변경 실패';
+    themeSel.value = SS.themeName || 'crt-green';
+  }
+};
 let ttsOn = false;
 document.getElementById('mic').onclick = (e) => {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -457,6 +487,14 @@ chatInput.addEventListener('keydown', e => {
     }
     if (view === 'nexus' && (cmd === '/repo' || cmd === '/disk' || cmd === '/디스크')) {
       chatInput.value = ''; setView('repo'); return;
+    }
+    const parts = cmd.split(/\s+/);
+    if (view === 'nexus' && (parts[0] === '/theme' || parts[0] === '/테마')) {
+      chatInput.value = '';
+      const want = parts[1] || '';
+      if ((SS.themeNames || []).includes(want)) { themeSel.value = want; themeSel.onchange(); }
+      else msg.textContent = '테마: ' + (SS.themeNames || []).join(', ') + ' (/theme <이름>)';
+      return;
     }
     sendChat();
   }

@@ -304,7 +304,7 @@ class TuiWiringTest(unittest.TestCase):
         src = (ROOT / "tui.py").read_text(encoding="utf-8")
         art_line = "custom_art = load_screensaver_art(ss_img, target_width=max(24, min(sw - 6, 56))) if ss_img else None"
         self.assertGreaterEqual(src.count(art_line), 2)  # screensaver 분기 + nexus 분기
-        self.assertIn("version=version_tag, art_lines=custom_art)", src)
+        self.assertIn("version=version_tag, art_lines=custom_art, theme=active_theme)", src)
 
     def test_render_nexus_frame_forwards_art_lines_to_screensaver_renderer(self):
         art = ["  ARTLINE-ONE  ", "  ARTLINE-TWO  "]

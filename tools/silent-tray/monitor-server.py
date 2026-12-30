@@ -406,18 +406,35 @@ def make_handler(config_path, token, auth_path, port=8777, repo_root=None):
                     minimized = (query.get("min") or ["0"])[0] == "1"
                     focused = (query.get("focus") or ["1"])[0] != "0"
                     show_rain = (query.get("rain") or ["1"])[0] != "0"
+                    # 테마: ?theme= 오버라이드가 없으면 tray-config.json의 현재 테마
+                    theme_req = str((query.get("theme") or [""])[0]).strip().lower()
+                    theme = (theme_req if theme_req in core.THEMES
+                             else core.get_tui_theme(config_path=config_path, base_dir=HERE))
                     ansi = tui_page.render(
                         view, frame_no, fw, fh,
                         (query.get("state") or ["IDLE"])[0],
                         (query.get("orb") or ["1"])[0] != "0",
                         chat_input=(query.get("input") or [""])[0][:200],
-                        minimized=minimized, focused=focused, show_rain=show_rain)
+                        minimized=minimized, focused=focused, show_rain=show_rain,
+                        theme=theme)
                 except Exception as exc:
                     return self.send_json(500, {"error": str(exc)})
                 payload = {"ansi": ansi, "voice_state": core.read_voice_state(base_dir=HERE)}
                 if view == "nexus":
                     payload["btn"] = tui_page.nexus_button(fw, fh, minimized)
                 return self.send_json(200, payload, extra)
+            if parsed.path == "/api/theme":
+                try:
+                    active = core.get_tui_theme(config_path=config_path, base_dir=HERE)
+                    data = {
+                        "theme": active,
+                        "themes": list(core.THEME_NAMES),
+                        "palette": core.get_theme_palette(active),
+                        "authenticated": self.authenticated(query),
+                    }
+                    return self.send_json(200, data, extra)
+                except Exception as exc:
+                    return self.send_json(500, {"error": str(exc)})
             if parsed.path == "/api/voice":
                 try:
                     data = dict(core.get_voice_status(config_path))
@@ -543,6 +560,23 @@ def make_handler(config_path, token, auth_path, port=8777, repo_root=None):
                     except Exception as exc:
                         res["restart_error"] = str(exc)[:200]
                 return self.send_json(200 if res.get("ok") else 409, res)
+            if parsed.path == "/api/theme":
+                body = self.read_json()
+                if not self.authenticated(query):
+                    return self.send_json(401, {"error": "unauthorized"})
+                name = str(body.get("theme") or "").strip().lower()
+                try:
+                    active = core.set_tui_theme(name, config_path=config_path, base_dir=HERE)
+                except ValueError as exc:
+                    return self.send_json(400, {"error": str(exc)})
+                except Exception as exc:
+                    silent_log.log("error", "theme switch failed", theme=name, error=str(exc))
+                    return self.send_json(500, {"error": str(exc)[:300]})
+                return self.send_json(200, {
+                    "ok": True, "theme": active,
+                    "themes": list(core.THEME_NAMES),
+                    "palette": core.get_theme_palette(active),
+                })
             if parsed.path == "/api/voice":
                 body = self.read_json()
                 if not self.authenticated(query):
