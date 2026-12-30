@@ -38,7 +38,6 @@ silent_sdk 개선 작업 목록입니다.
 - [ ] desktop lovable 테스트
 - [ ] GLaSSIST·HA 음성 설정 백업: setup-glassist 보장값을 실제 값(임계값 0.75/0.75, 대화 타임아웃 30초, 침묵 종료 1.5초, 노이즈 게이트 10dB)으로 맞추고, sherpa-test 파이프라인·에이전트 프롬프트 구성을 저장소 문서에 기록
 - [ ] silent-tray 기능추가 - 매크로 입력기능 - 사용자가 지정한 값을 봇이 자동으로 입력수행하는 기능
-- [ ] `Win + Z` 같이 자주쓰는 단축키 치트시트 페이지 만들기
 
 - wakeword 엔진 테스트
   - [ ] openwakeword
@@ -124,3 +123,4 @@ silent_sdk 개선 작업 목록입니다.
 - [x] TODO: git mv로 tools/control-chat-ui ->  tools/silent-tray/control-chat-ui 로 이동 + 깨진링크 맞추기
 - [x] TODO: git mv로 tools/pickle-remote-bridge ->  tools/silent-tray/pickle-remote-bridge 로 이동 + 깨진링크 맞추기
 - [x] TODO: git mv로 tools/channel-purge ->  tools/channel-ops/channel-purge 로 이동 + 깨진링크 맞추기
+- [x] `Win + Z` 같이 자주쓰는 단축키 치트시트 페이지 만들기 (2026-12-30 `docs/guides/shortcuts-cheatsheet.md`)
