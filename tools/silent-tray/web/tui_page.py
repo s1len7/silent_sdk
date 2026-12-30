@@ -79,7 +79,8 @@ def _collapse(frame):
     flush()
     return "".join(out)
 
-def render(view, frame_no, width, height, state, show_orb, chat_input=""):
+def render(view, frame_no, width, height, state, show_orb, chat_input="", minimized=False,
+           focused=True):
     if state not in tui.VOICE_STATES:
         state = "PROCESSING"
     if view == "main":
@@ -93,7 +94,8 @@ def render(view, frame_no, width, height, state, show_orb, chat_input=""):
                                        frame_no=frame_no, names=alive_names(),
                                        color=True, voice_state=state,
                                        show_orb=show_orb, chat_log=chat_log,
-                                       chat_input=chat_input)
+                                       chat_input=chat_input, minimized=minimized,
+                                       focused=focused)
         return _collapse(frame)
     frame = tui.render_screensaver_frame(width=width, height=height,
                                         frame_no=frame_no, names=alive_names(),
@@ -101,6 +103,19 @@ def render(view, frame_no, width, height, state, show_orb, chat_input=""):
                                         show_orb=show_orb)
     # 같은 색이 이어지면 리셋+재설정을 지워 프레임 크기를 줄인다
     return _collapse(frame)
+
+
+def nexus_button(width, height, minimized=False):
+    """Nexus 최소화/복원 버튼 자리와 채팅 패널 행 범위(0-based). 레이아웃은 tui.py가 유일 기준."""
+    lay = tui.nexus_chat_layout(width, height, minimized)
+    return {"row": lay["button_row"], "col": lay["button_col"],
+            "w": lay["button_w"], "action": lay["action"],
+            "chat_row": lay["vui_h"], "chat_h": lay["chat_h"],
+            "height": lay["height"]}
+
+
+def nexus_chat_command(text):
+    return tui.nexus_chat_command(text)
 
 
 def page_html(port):

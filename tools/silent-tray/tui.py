@@ -599,21 +599,158 @@ THEME = {
 VOICE_FOOTER = "[Space] 상태전환  [1/2/3] 모드  [a] 오브  [Esc/아무 키] 복귀"
 
 
+NEXUS_CHAT_TITLE = " silent-tray chat "
+NEXUS_CHAT_TITLE_MIN = " silent-tray chat · 최소화 "
+NEXUS_CHAT_TITLE_MIN_HINT = " silent-tray chat · 최소화 ([□] 클릭/Tab 복원) "
+NEXUS_MIN_BUTTON = "[_]"
+NEXUS_RESTORE_BUTTON = "[□]"
+NEXUS_MONITOR_COMMANDS = ("/monitor", "/mon", "/모니터")
+NEXUS_BLUR_HINT = " [클릭] 채팅 포커스 · [m] 모니터 "
+
+
+def nexus_chat_layout(width, height, minimized=False):
+    """Nexus 채팅 패널 높이와 최소화/복원 버튼 자리(0-based, 프레임 기준).
+
+    render_nexus_frame과 마우스 히트박스가 이 함수 하나만 본다.
+    버튼은 채팅 패널 첫 줄(제목줄) 오른쪽 끝 `─[_]─┐` 자리 3칸이다.
+    """
+    width, height = _clamp_size(width, height)
+    chat_h = 1 if minimized else max(5, int(height * 0.24))
+    vui_h = max(1, height - chat_h)
+    button_w = 3
+    button_col = width - button_w - 2  # 오른쪽 `─┐` 두 칸을 남긴다
+    return {
+        "width": width,
+        "height": height,
+        "chat_h": chat_h,
+        "vui_h": vui_h,
+        "button_row": vui_h,
+        "button_col": button_col,
+        "button_w": button_w,
+        "button_label": NEXUS_RESTORE_BUTTON if minimized else NEXUS_MIN_BUTTON,
+        "action": "restore" if minimized else "minimize",
+    }
+
+
+def nexus_click_action(x, y, width, height, minimized=False):
+    """터미널 마우스 좌표(1-based x=열, y=행)가 버튼 위면 'minimize' 또는 'restore'."""
+    lay = nexus_chat_layout(width, height, minimized)
+    col, row = int(x) - 1, int(y) - 1
+    if row == lay["button_row"] and lay["button_col"] <= col < lay["button_col"] + lay["button_w"]:
+        return lay["action"]
+    return None
+
+
+def nexus_click_target(x, y, width, height, minimized=False):
+    """Nexus 클릭 위치(1-based) → 'minimize'|'restore'|'chat'|'outside'."""
+    lay = nexus_chat_layout(width, height, minimized)
+    col, row = int(x) - 1, int(y) - 1
+    if row == lay["button_row"] and lay["button_col"] <= col < lay["button_col"] + lay["button_w"]:
+        return lay["action"]
+    if lay["button_row"] <= row < lay["height"] and 0 <= col < lay["width"]:
+        return "chat"
+    return "outside"
+
+
+def nexus_apply_input(key, minimized, focused, width, height, mx=0, my=0):
+    """Nexus 입력 하나에 대한 (minimized, focused) 전이.
+
+    - Tab: 최소화 토글. 최소화하면 포커스 해제, 복원하면 채팅 포커스.
+    - click: [_]→최소화+블러, [□]/최소화된 바→복원+포커스,
+             채팅창 내부(제목줄·로그·입력줄)→포커스, 그 외(VUI)→블러.
+    """
+    if key == "tab":
+        m = not minimized
+        return m, (not m)
+    if key == "click":
+        target = nexus_click_target(mx, my, width, height, minimized)
+        if target == "minimize":
+            return True, False
+        if target in ("restore", "chat"):
+            return False, True
+        return minimized, False
+    return minimized, focused
+
+
+def nexus_chat_command(text):
+    """채팅 입력이 화면 이동 슬래시 명령이면 'monitor', 아니면 None."""
+    cmd = (text or "").strip().lower()
+    return "monitor" if cmd in NEXUS_MONITOR_COMMANDS else None
+
+
+def nexus_handle_key(key, chat_input, minimized, focused, width, height, mx=0, my=0):
+    """Nexus 키 입력 하나를 처리한 결과(상태 전이·명령·추가할 로그)를 돌려준다.
+
+    포커스가 있으면 타이핑·백스페이스·Enter(채팅/슬래시 명령)를,
+    포커스가 없으면(최소화 포함) 단축키 m(모니터 화면)만 받는다.
+    """
+    res = {"chat_input": chat_input, "append": [], "minimized": minimized,
+           "focused": focused, "command": None}
+    if key == "esc":
+        res["command"] = "exit"
+    elif key in ("click", "tab"):
+        res["minimized"], res["focused"] = nexus_apply_input(
+            key, minimized, focused, width, height, mx, my)
+    elif not focused:
+        if normalize_hotkey(key) == "m":
+            res["command"] = "monitor"
+    elif key == "enter":
+        text = chat_input.strip()
+        if text:
+            if nexus_chat_command(text) == "monitor":
+                res["chat_input"] = ""
+                res["command"] = "monitor"
+            else:
+                res["append"] = ["silent> " + text, "muse> 받았습니다: " + text]
+                res["chat_input"] = ""
+    elif key == "backspace":
+        res["chat_input"] = chat_input[:-1]
+    elif len(key) == 1 and key.isprintable():
+        res["chat_input"] = chat_input + key
+    return res
+
+
+def _nexus_title_parts(lay, minimized):
+    """제목줄을 (앞부분+채움, 버튼 라벨, 끝 `─┐`)로 나눈다. 각각 폭을 맞춘다."""
+    max_title_w = lay["button_col"] - 2  # `┌─` 두 칸
+    candidates = ([NEXUS_CHAT_TITLE_MIN_HINT, NEXUS_CHAT_TITLE_MIN] if minimized else []) + [NEXUS_CHAT_TITLE]
+    title = NEXUS_CHAT_TITLE
+    for cand in candidates:
+        if _disp_width(cand) <= max_title_w:
+            title = cand
+            break
+    prefix = "┌─" + title
+    fill = "─" * max(0, lay["button_col"] - _disp_width(prefix))
+    return prefix + fill, lay["button_label"], "─┐"
+
+
 def render_nexus_frame(width=78, height=24, frame_no=0, names=None, color=None,
                        voice_state="PROCESSING", show_orb=True, fps=None,
-                       chat_log=None, chat_input=""):
-    """Nexus: 위쪽 VUI(오브+코드레인), 아래쪽 채팅 패널(완전한 박스 프레임)."""
+                       chat_log=None, chat_input="", minimized=False, focused=True):
+    """Nexus: 위쪽 VUI(오브+코드레인), 아래쪽 채팅 패널(완전한 박스 프레임).
+
+    minimized=True면 채팅 패널이 복원 버튼([□])이 있는 제목줄 한 줄로 접히고
+    VUI가 그만큼 화면을 채운다. focused=False면 입력 커서를 숨기고
+    포커스·모니터 단축키 힌트를 입력줄 오른쪽에 보여 준다.
+    """
     color_on = _use_color(color)
-    width, height = _clamp_size(width, height)
-    chat_h = max(5, int(height * 0.24))
-    vui_h = max(8, height - chat_h)
+    lay = nexus_chat_layout(width, height, minimized)
+    width, height = lay["width"], lay["height"]
+    chat_h, vui_h = lay["chat_h"], lay["vui_h"]
     top = render_screensaver_frame(width=width, height=vui_h, frame_no=frame_no,
                                    names=names, color=color, voice_state=voice_state,
                                    show_orb=show_orb, fps=fps)
+    # VUI 최소 높이(12)보다 낮은 터미널에서도 채팅 바가 잘리지 않게 줄 수를 맞춘다
+    top = "\n".join(top.split("\n")[:vui_h])
     inner = width - 2
-    title = " silent-tray chat "
-    head = "┌─" + title + "─" * max(0, inner - 1 - len(title)) + "┐"
-    lines = [head]
+    border = "38;2;64;232;112"  # 테마 그린 (오브 몸통과 동일)
+    head_l, label, head_r = _nexus_title_parts(lay, minimized)
+    title_colored = (_c(head_l, border, color_on)
+                     + _c(label, "1;" + border, color_on)
+                     + _c(head_r, border, color_on))
+    if minimized:
+        return top + "\n" + title_colored
+    lines = [head_l + label + head_r]
     log = list(chat_log or [])
     body_h = chat_h - 3
     for entry in log[-body_h:]:
@@ -621,11 +758,17 @@ def render_nexus_frame(width=78, height=24, frame_no=0, names=None, color=None,
     while len(lines) < chat_h - 2:
         lines.append("│" + " " * inner + "│")
     lines.append("│" + _pad(_clip("silent> " + chat_input + "▌", inner), inner) + "│")
+    if not focused:
+        left = "silent> " + chat_input
+        gap = inner - _disp_width(left) - _disp_width(NEXUS_BLUR_HINT)
+        plain_input = left + (" " * gap + NEXUS_BLUR_HINT if gap >= 1 else "")
+        lines[-1] = "│" + _pad(_clip(plain_input, inner), inner) + "│"
     lines.append("└" + "─" * inner + "┘")
-    border = "38;2;64;232;112"  # 테마 그린 (오브 몸통과 동일)
     colored = []
-    for ln in lines[:chat_h]:
-        if ln.startswith(("┌", "└")):
+    for idx, ln in enumerate(lines[:chat_h]):
+        if idx == 0:
+            colored.append(title_colored)
+        elif ln.startswith(("┌", "└")):
             colored.append(_c(ln, border, color_on))
         elif ln.startswith("│") and ln.endswith("│"):
             colored.append(_c("│", border, color_on) + ln[1:-1] + _c("│", border, color_on))
@@ -999,6 +1142,28 @@ def render_frame(
     return "\n".join(lines)
 
 
+_last_mouse = {"x": 0, "y": 0, "button": 0}
+
+
+def _parse_sgr_mouse(seq):
+    """SGR 마우스 시퀀스 `[<b;x;yM|m` → 왼쪽 버튼 press면 'click'."""
+    try:
+        b, x, y = (int(p) for p in seq[2:-1].split(";"))
+    except ValueError:
+        return ""
+    if seq.endswith("m") or b >= 64:  # 떼기·휠은 클릭으로 치지 않는다
+        return ""
+    if (b & 3) != 0:  # 왼쪽 버튼만
+        return ""
+    _last_mouse.update(x=x, y=y, button=b)
+    return "click"
+
+
+def last_mouse_position():
+    """마지막 왼쪽 클릭의 터미널 좌표(1-based x=열, y=행)."""
+    return _last_mouse["x"], _last_mouse["y"]
+
+
 def _read_key(timeout=1.0):
     if os.name == "nt":
         deadline = time.monotonic() + timeout
@@ -1012,6 +1177,8 @@ def _read_key(timeout=1.0):
                     return "backspace"
                 if ch == "\r":
                     return "enter"
+                if ch == "\t":
+                    return "tab"
                 if ch == "\x1b":
                     # VT 마우스(SGR): ESC [ < b ; x ; y M
                     seq = ""
@@ -1022,8 +1189,8 @@ def _read_key(timeout=1.0):
                         seq += c
                         if c in "Mm":
                             break
-                    if seq.startswith("[<") and seq.endswith("M"):
-                        return "click"
+                    if seq.startswith("[<"):
+                        return _parse_sgr_mouse(seq)
                     return "esc"
                 return ch
             time.sleep(min(0.005, max(0.0, deadline - time.monotonic())))
@@ -1035,11 +1202,27 @@ def _read_key(timeout=1.0):
         return ""
     ch = sys.stdin.read(1)
     if ch == "\x1b":
-        more, _, _ = select.select([fd], [], [], 0.05)
-        if more:
-            seq = sys.stdin.read(2)
-            return {"[A": "up", "[B": "down"}.get(seq, "")
-        return "esc"
+        seq = ""
+        while len(seq) < 32:
+            more, _, _ = select.select([fd], [], [], 0.05 if not seq else 0.005)
+            if not more:
+                break
+            chunk = sys.stdin.read(1)
+            if not chunk:  # EOF
+                break
+            seq += chunk
+            if seq.startswith("[<"):
+                if seq[-1] in "Mm":
+                    break
+            elif len(seq) >= 2:
+                break
+        if seq.startswith("[<"):
+            return _parse_sgr_mouse(seq)
+        if not seq:
+            return "esc"
+        return {"[A": "up", "[B": "down"}.get(seq, "")
+    if ch == "\t":
+        return "tab"
     if ch in ("\x7f", "\x08"):
         return "backspace"
     if ch in ("\r", "\n"):
@@ -1252,6 +1435,8 @@ def run_tui(config_path, screensaver_img=None):
         threading.Thread(target=work, daemon=True).start()
     chat_log = ["[sys] silent-tray chat 템플릿입니다. 실제 에이전트와는 아직 연결되지 않았습니다."]
     chat_input = ""
+    nexus_minimized = False  # Nexus 채팅 패널 최소화 상태([_] ↔ [□])
+    nexus_focused = True  # Nexus 진입 기본값: 채팅 입력란에 키보드 포커스
     ss_show_orb = True
     voice_state_idx = 0  # start in IDLE
     voice_mode_idx = 0
@@ -1425,7 +1610,8 @@ def run_tui(config_path, screensaver_img=None):
                 frame = render_nexus_frame(width=sw, height=sh, frame_no=ss_frame,
                                            names=names, voice_state=VOICE_STATES[voice_state_idx],
                                            show_orb=ss_show_orb, fps=fps_value,
-                                           chat_log=chat_log, chat_input=chat_input)
+                                           chat_log=chat_log, chat_input=chat_input,
+                                           minimized=nexus_minimized, focused=nexus_focused)
                 ss_frame += 1
                 _write_frame(frame, "nexus", (sw, sh))
                 next_frame_at += SS_FRAME_INTERVAL
@@ -1434,17 +1620,17 @@ def run_tui(config_path, screensaver_img=None):
                     next_frame_at = time.monotonic()
                 if key:
                     last_input = time.monotonic()
-                    if key == "esc":
+                    mx, my = last_mouse_position()
+                    r = nexus_handle_key(key, chat_input, nexus_minimized, nexus_focused,
+                                         sw, sh, mx, my)
+                    chat_input = r["chat_input"]
+                    nexus_minimized, nexus_focused = r["minimized"], r["focused"]
+                    if r["append"]:
+                        chat_log.extend(r["append"])
+                    if r["command"] == "exit":
                         nexus = False
-                    elif key == "enter":
-                        if chat_input.strip():
-                            chat_log.append("silent> " + chat_input.strip())
-                            chat_log.append("muse> 받았습니다: " + chat_input.strip())
-                            chat_input = ""
-                    elif key == "backspace":
-                        chat_input = chat_input[:-1]
-                    elif len(key) == 1 and key.isprintable():
-                        chat_input += key
+                    elif r["command"] == "monitor":
+                        nexus = False  # 모니터 화면(TUI Monitor)으로 바로가기
                 continue
 
             if screensaver:
@@ -1599,6 +1785,8 @@ def run_tui(config_path, screensaver_img=None):
                 continue
             if kl == "n":
                 nexus = True
+                nexus_minimized = False
+                nexus_focused = True
                 ss_frame = 0
                 continue
             if kl == "m" or key == " ":

@@ -392,15 +392,22 @@ def make_handler(config_path, token, auth_path, port=8777):
                 except (TypeError, ValueError):
                     frame_no = 0
                 try:
+                    view = (query.get("view") or ["screensaver"])[0]
+                    fw, fh = num("w", 78), num("h", 24)
+                    minimized = (query.get("min") or ["0"])[0] == "1"
+                    focused = (query.get("focus") or ["1"])[0] != "0"
                     ansi = tui_page.render(
-                        (query.get("view") or ["screensaver"])[0],
-                        frame_no, num("w", 78), num("h", 24),
+                        view, frame_no, fw, fh,
                         (query.get("state") or ["IDLE"])[0],
                         (query.get("orb") or ["1"])[0] != "0",
-                        chat_input=(query.get("input") or [""])[0][:200])
+                        chat_input=(query.get("input") or [""])[0][:200],
+                        minimized=minimized, focused=focused)
                 except Exception as exc:
                     return self.send_json(500, {"error": str(exc)})
-                return self.send_json(200, {"ansi": ansi}, extra)
+                payload = {"ansi": ansi}
+                if view == "nexus":
+                    payload["btn"] = tui_page.nexus_button(fw, fh, minimized)
+                return self.send_json(200, payload, extra)
             if parsed.path == "/api/voice":
                 try:
                     data = dict(core.get_voice_status(config_path))
