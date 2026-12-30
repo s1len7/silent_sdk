@@ -13,6 +13,7 @@
 #   ASCII header + IV + ciphertext and is verified before decryption.
 # - Receipt hash: SHA-256 hex of the exact payload file bytes.
 # Telemetry: none. This script is the user-consented setup log shipper itself.
+# silent-log-exception: invoked by setup.ps1 for encrypted setup log upload.
 # Ads: none.
 param(
     [string]$LogDir = '',
