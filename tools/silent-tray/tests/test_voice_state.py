@@ -23,7 +23,7 @@ spec = importlib.util.spec_from_file_location(
 monitor_server = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(monitor_server)
 
-TOKEN = "test-voice-state-token"
+TOKEN = "test-voice-state-token"  # secret-ok
 
 
 class VoiceStateCoreTest(unittest.TestCase):
