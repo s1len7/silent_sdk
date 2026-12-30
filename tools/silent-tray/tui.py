@@ -141,6 +141,54 @@ def _overlay_right(line, tag, width):
 def _clamp_size(width, height):
     return max(MIN_TERM_W, int(width)), max(MIN_TERM_H, int(height))
 
+
+def _viewport_size(ts=None):
+    """Canonical viewport bounds matching Nexus (columns - 1, lines - 2)."""
+    if ts is None:
+        ts = shutil.get_terminal_size((78, 24))
+    return max(1, int(ts.columns) - 1), max(1, int(ts.lines) - 2)
+
+
+def _truncate_ansi(line, max_cols):
+    """Truncate a single line to at most max_cols display columns, preserving ANSI."""
+    if max_cols <= 0:
+        return ""
+    out = []
+    cols = 0
+    has_ansi = False
+    i = 0
+    n = len(line)
+    while i < n:
+        ch = line[i]
+        if ch == "\x1b" and i + 1 < n and line[i + 1] == "[":
+            has_ansi = True
+            j = i + 2
+            while j < n and not ("@" <= line[j] <= "~"):
+                j += 1
+            if j < n:
+                j += 1
+            out.append(line[i:j])
+            i = j
+            continue
+        w = _disp_width(ch)
+        if cols + w > max_cols:
+            break
+        out.append(ch)
+        cols += w
+        i += 1
+    if has_ansi and (i < n):
+        out.append("\x1b[0m")
+    return "".join(out)
+
+
+def _fit_frame_to_viewport(frame, max_width, max_height):
+    """Clamp every rendered view to the shared viewport width and height."""
+    lines = frame.split("\n")[: max(1, int(max_height))]
+    return "\n".join(_truncate_ansi(ln, max(1, int(max_width))) for ln in lines)
+
+
+
+
 ASCII_BANNER = [
     " ____  _ _            _     ____            _ ",
     "/ ___|(_) | ___ _ __ | |_  / ___| _   _ ___| |_ ___ _ __ ___",
@@ -1022,10 +1070,12 @@ class _FrameDiffer:
     def render(self, frame, size=None):
         lines = frame.split("\n")
         if self._prev_size != size or not self._prev_lines:
+            resized = self._prev_size is not None and self._prev_size != size
             self._prev_lines = lines
             self._prev_size = size
             body = "\n".join(f"\x1b[{i + 1};1H{ln}\x1b[K" for i, ln in enumerate(lines))
-            return f"\x1b[?2026h{body}\x1b[J\x1b[?2026l"
+            clear = "\x1b[2J" if resized else ""
+            return f"\x1b[?2026h{clear}{body}\x1b[J\x1b[?2026l"
 
         chunks = []
         for i, ln in enumerate(lines):
@@ -1281,7 +1331,9 @@ def run_tui(config_path, screensaver_img=None):
             if view_name != last_view:
                 differ.reset()
                 last_view = view_name
-            out = differ.render(frame_str, size=size)
+            vw, vh = max(1, int(size[0])), max(1, int(size[1]))
+            fitted = _fit_frame_to_viewport(frame_str, vw, vh)
+            out = differ.render(fitted, size=(vw, vh))
             if out:
                 sys.stdout.write(out)
                 sys.stdout.flush()
@@ -1349,7 +1401,8 @@ def run_tui(config_path, screensaver_img=None):
 
             if repo_size_view:
                 ts = shutil.get_terminal_size((78, 24))
-                rw, rh = _clamp_size(ts.columns - 1, ts.lines - 2)
+                vw, vh = _viewport_size(ts)
+                rw, rh = vw, vh
                 with repo_lock:
                     r_tree, r_scan, r_err, r_mod = repo_tree, repo_scanning, repo_error, repo_mod
                 frame = render_repo_size_frame(
@@ -1367,7 +1420,7 @@ def run_tui(config_path, screensaver_img=None):
                 )
             elif nexus:
                 ts = shutil.get_terminal_size((78, 24))
-                sw, sh = _clamp_size(ts.columns - 1, ts.lines - 2)
+                sw, sh = _viewport_size(ts)
                 names = [s["name"] for s in all_services if s.get("alive")]
                 frame = render_nexus_frame(width=sw, height=sh, frame_no=ss_frame,
                                            names=names, voice_state=VOICE_STATES[voice_state_idx],
@@ -1396,7 +1449,7 @@ def run_tui(config_path, screensaver_img=None):
 
             if screensaver:
                 ts = shutil.get_terminal_size((78, 24))
-                sw, sh = _clamp_size(ts.columns - 1, ts.lines - 1)
+                sw, sh = _viewport_size(ts)
                 names = [s["name"] for s in all_services if s.get("alive")]
                 custom_art = load_screensaver_art(ss_img, target_width=max(24, min(sw - 6, 56))) if ss_img else None
                 frame = render_screensaver_frame(
@@ -1436,6 +1489,7 @@ def run_tui(config_path, screensaver_img=None):
 
             logs = _read_tail_logs(base_dir, limit=5) if show_logs else None
             ts = shutil.get_terminal_size((80, 24))
+            vw, vh = _viewport_size(ts)
             now_mono = time.monotonic()
             if now_mono - last_ime_check >= 0.5:
                 ime_lang = _detect_ime_lang(ime_lang)
@@ -1449,12 +1503,12 @@ def run_tui(config_path, screensaver_img=None):
                 show_logs=show_logs,
                 log_lines=logs,
                 filtering=filtering,
-                max_width=ts.columns,
-                max_height=max(10, ts.lines - 1),
+                max_width=vw,
+                max_height=vh,
                 ime_lang=ime_lang,
                 fps=fps_value,
             )
-            _write_frame(frame, "main", (ts.columns, ts.lines))
+            _write_frame(frame, "main", (vw, vh))
 
             key = _read_key(timeout=0.1 if pending else 0.5)  # 마퀴·시계 갱신
             if not key:
