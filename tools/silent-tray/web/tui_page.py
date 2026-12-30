@@ -95,12 +95,14 @@ def render(view, frame_no, width, height, state, show_orb, chat_input="", minimi
                                        color=True, voice_state=state,
                                        show_orb=show_orb, chat_log=chat_log,
                                        chat_input=chat_input, minimized=minimized,
-                                       focused=focused)
+                                       focused=focused,
+                                       version=_status_snapshot.get("version"))
         return _collapse(frame)
     frame = tui.render_screensaver_frame(width=width, height=height,
                                         frame_no=frame_no, names=alive_names(),
                                         color=True, voice_state=state,
-                                        show_orb=show_orb)
+                                        show_orb=show_orb,
+                                        version=_status_snapshot.get("version"))
     # 같은 색이 이어지면 리셋+재설정을 지워 프레임 크기를 줄인다
     return _collapse(frame)
 
