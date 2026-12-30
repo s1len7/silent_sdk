@@ -80,21 +80,8 @@ if ($Mode -eq 'find') {
     return
 }
 if ($Mode -eq 'widget') {
-    $existing = Find-YouTubeTab
-    if ($existing) {
-        Select-YouTubeTab $existing
-        Write-Output 'youtube: focused existing window/tab (singleton)'
-        return
-    }
-    # 전용 위젯 창: 주소창·탭 없는 작은 Chrome 앱 창으로 연다.
-    $chrome = @(
-        "$env:ProgramFiles\Google\Chrome\Application\chrome.exe",
-        "${env:ProgramFiles(x86)}\Google\Chrome\Application\chrome.exe",
-        "$env:LOCALAPPDATA\Google\Chrome\Application\chrome.exe"
-    ) | Where-Object { Test-Path $_ } | Select-Object -First 1
-    if ($chrome) {
-        Start-Process $chrome -ArgumentList "--app=$Url", '--window-size=480,320'
-    }
+    $helper = Join-Path $PSScriptRoot '..\platform-windows\open-web-widget.ps1'
+    & $helper -Url $Url -TitlePattern 'YouTube' -MatchTab
     return
 }
 if ($Mode -eq 'play' -or $Mode -eq 'on') {
