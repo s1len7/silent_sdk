@@ -112,3 +112,76 @@ Piper 한국어 음성 모델(`ko_KR-kss-medium`, 약 63MB)은 처음 한 번 �
 | 카카오톡 | 26.11.0.5380 | 2026-12-29 | status(최소화·로그인 상태), 방 목록, 읽기 전용 거부 |
 
 앱이 업데이트되면 이 표의 버전과 일시를 갱신한다.
+
+## 웨이크워드 답변 인지 흐름
+
+답변 도착은 폴링만으로 확인하지 않는다. 프로필 `reply_signal_glob` 파일
+(뮤즈: `%LOCALAPPDATA%/Packages/Facebook.Muse_*/LocalState/HatchEmbedDurableCache/chat-main-transcript.bin`)의
+변경(mtime·크기)을 신호로 쓰고, 내용은 읽지 않는다. 신호가 오면 `read`를 한 번만 돌려
+새 답인지 확인하고, 10초 동안 신호가 없으면 기존 폴링으로 복귀한다.
+이 신호 파일은 메인 대화 전용이다. 2026-12-30 실기 시험에서 사이드 채팅 전송·답장으로는
+갱신되지 않아, 사이드 채팅 답변 인지는 폴링 폴백으로 동작한다.
+
+```mermaid
+sequenceDiagram
+    participant U as 사용자
+    participant W as wakeword.py
+    participant C as caption.ps1
+    participant S as server.py chat_ask
+    participant A as 뮤즈 앱
+    participant F as transcript 캐시 파일
+    participant T as speak.py TTS
+
+    U->>W: "오케이 나부" 발화
+    W->>C: 캡션 "뮤즈 듣는 중"
+    W->>S: chat_status 확인
+    S->>A: UIA 상태 조회
+    A-->>S: 대화 가능
+    W->>C: 캡션 "뮤즈 받아쓰기 켜는 중"
+    W->>S: chat_voice
+    S->>A: 받아쓰기 버튼 클릭
+    W->>C: 캡션 "뮤즈 답변 대기 중"
+    W->>S: chat_ask 테스트 메시지 전송
+    S->>A: 메시지 입력·전송
+    S->>F: 신호 파일 서명 기록 (mtime·크기)
+    A-->>F: 답 도착 시 캐시 파일 갱신
+    F-->>S: 변경 감지 (0.2초 간격 확인)
+    Note over S: 10초 무신호면 폴링 폴백
+    S->>A: read 1회로 새 답 확인
+    A-->>S: 답변 텍스트
+    S-->>W: reply 반환
+    W->>C: 캡션 "뮤즈 답변 재생 중"
+    W->>T: 답변 TTS 재생
+    T-->>U: 음성 출력
+```
+
+### 메인 방과 사이드 방 차이
+
+기본값은 메인 방 채팅이다. 프로필 설정 `chat_room.mode`가 `main`(기본)이면
+웨이크워드 트리거 때 `__main__`을 선택해 기본 채팅으로 돌아가고, 답변 인지는
+transcript 파일 신호를 쓴다. `mode`가 `side`이고 `side_room`에 방 제목이 있으면
+그 사이드 방을 선택한다. 사이드 방 읽기는 기능 검증용이며, 신호 파일이 갱신되지
+않아 답변 인지는 2초 폴백 폴링으로 동작한다.
+
+```mermaid
+sequenceDiagram
+    participant W as wakeword.py
+    participant S as server.py
+    participant A as 뮤즈 앱
+    participant F as transcript 캐시 파일
+
+    alt chat_room.mode = main (기본)
+        W->>S: chat_select_room "__main__"
+        S->>A: "기본 채팅으로 돌아가기" 버튼 클릭
+        W->>S: chat_ask 전송
+        A-->>F: 답 도착 시 파일 갱신
+        F-->>S: 변경 감지, read 1회 확인
+    else chat_room.mode = side (검증용)
+        W->>S: chat_select_room side_room 제목
+        S->>A: 사이드 방 버튼 클릭
+        W->>S: chat_ask 전송
+        Note over S,F: 파일 갱신 없음
+        S->>A: 2초 폴백 폴링 read 반복
+        A-->>S: 새 답 확인
+    end
+```

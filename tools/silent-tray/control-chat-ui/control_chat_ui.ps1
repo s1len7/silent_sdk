@@ -10,7 +10,7 @@ $ErrorActionPreference = "Continue"
 
 # Load silent-log if available (fallback to plain console write)
 if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
-    $silentLogPath = if ($PSScriptRoot) { Join-Path $PSScriptRoot '..\..\silent-log\silent-log.ps1' }
+    $silentLogPath = if ($PSScriptRoot) { Join-Path $PSScriptRoot '..\silent-log\silent-log.ps1' }
     if ($silentLogPath -and (Test-Path -LiteralPath $silentLogPath)) { . $silentLogPath }
     if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
         function Write-LogConsole([string]$Module, [string]$Msg) { Write-Host "[$Module] $Msg" }
@@ -26,6 +26,14 @@ $result = @{
 }
 
 function Save-Result {
+    try {
+        $fgAfter = [ChatUiWin32]::GetForegroundWindow()
+        $result.focus_after = [string]$fgAfter
+        $result.focus_stolen = ($script:focusBefore -ne $fgAfter)
+        if ($result.focus_stolen) {
+            Write-LogConsole 'control-chat-ui' "focus_stolen action=$($req.action) before=$($script:focusBefore) after=$fgAfter"
+        }
+    } catch { Write-Verbose "focus check failed: $_" }
     $result | ConvertTo-Json -Depth 8 | Out-File -LiteralPath $req.result_file -Encoding utf8
 }
 
@@ -461,6 +469,8 @@ function Invoke-ElementClick($el) {
 }
 
 try {
+    $script:focusBefore = [ChatUiWin32]::GetForegroundWindow()
+    $result.focus_before = [string]$script:focusBefore
     if (-not $profileData) {
         $result.error = "missing profile"
         Save-Result; exit 0
@@ -591,6 +601,20 @@ try {
         $elements = Get-ElementList -win $win -rootHwnd $proc.MainWindowHandle -prof $profileData
         $rooms = @(Get-RoomButtonList $elements $profileData)
         $match = @($rooms | Where-Object { $_.title -eq $target })
+        if ($target -eq "__main__" -and $match.Count -eq 0) {
+            # 메인 방으로 돌아가는 버튼은 방 목록 패턴에서 제외돼 있어 따로 찾는다.
+            $defRegex = if ($profileData.rooms -and $profileData.rooms.default_button_name_regex) { [string]$profileData.rooms.default_button_name_regex } else { "" }
+            if ($defRegex) {
+                $defBtn = @($elements | Where-Object { $_.Current.ControlType.ProgrammaticName -eq "ControlType.Button" -and $_.Current.Name -match $defRegex })
+                if ($defBtn.Count -gt 0) { $match = @(@{ title = "__main__"; element = $defBtn[0] }) }
+            }
+            if ($match.Count -eq 0) {
+                # 버튼이 없으면 이미 메인 방으로 본다.
+                $result.selected = "__main__"
+                $result.ok = $true
+                Save-Result; exit 0
+            }
+        }
         if ($match.Count -eq 0) {
             $result.error = "room not found: $target"
             $result.rooms = @($rooms | ForEach-Object { $_.title })
@@ -641,6 +665,15 @@ try {
         $result.ok = $true
     }
     elseif ($req.action -eq "read") {
+        # 가상화 목록이라 최신 메시지가 안 보일 수 있어 맨 아래로 스크롤한다.
+        foreach ($el in $elements) {
+            try {
+                $sp = $el.GetCurrentPattern([System.Windows.Automation.ScrollPattern]::Pattern)
+                if ($sp.Current.VerticallyScrollable) { $sp.SetScrollPercent(-1, 100) }
+            } catch { Write-Verbose "scroll failed: $_" }
+        }
+        Start-Sleep -Milliseconds 500
+        $elements = Get-ElementList -win $win -rootHwnd $proc.MainWindowHandle -prof $profileData
         $count = if ($req.count) { [Math]::Min([Math]::Max([int]$req.count, 1), 50) } else { 10 }
         $rows = @(Get-TextRowList $elements $profileData)
         $result.messages = @($rows | Select-Object -Last $count)
