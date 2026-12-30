@@ -32,6 +32,20 @@
 
 웹 탭은 `Nexus` · `Monitor` · `Chatting` · `Repo Size` · `M11` · `Settings` 여섯 개입니다(숫자키 `1~6`, `SS["views"]`와 1:1). 구 GUI 모니터 탭은 없앴고 그 기능은 `Monitor`·`Settings` 탭으로 옮겼습니다.
 
+### 공통 앱 쉘 (3단 / 확장형 4단)
+
+콘솔 TUI 화면(Nexus·Monitor·Repo Size)은 공통 앱 쉘로 감쌉니다. 기본은 **4단(메뉴바 + 탭 바 + 본문 + 상태표시줄)**이고, `tray-config.json`의 `tui.shell.menuBar`를 `false`로 바꾸면 **3단(탭 바 + 본문 + 상태표시줄)**으로 바로 전환됩니다.
+
+| 단 | 구성 | 켜는 법 |
+| --- | --- | --- |
+| 4단 (기본) | 메뉴바 + 탭 바 + 본문 + 상태표시줄 | `tui.shell.menuBar: true` (기본값) |
+| 3단 | 탭 바 + 본문 + 상태표시줄 | `tui.shell.menuBar: false` |
+
+- **좌표 정본 `app_shell_layout(width, height, *, show_menu_bar=False, show_tab_bar=True, show_status_bar=True)`**: `menu_row`·`tab_row`·`content_top`·`content_height`·`status_row`·`tabs`(각 `{view, label, x0, x1}` 클릭 히트박스)를 반환합니다. `menu_row` 슬롯이 이미 계산돼 있어 `tui.shell.menuBar`만 켜면 레이아웃을 다시 쓰지 않고 4단으로 바뀝니다.
+- **렌더 `render_app_shell(...)`**: 켜진 줄만 그려 정확히 `height`줄·`width`칸 안에 맞춥니다. 1행 메뉴바는 `File  View  Theme  Voice  Help` 라벨 바만 보여 줍니다(가짜 드롭다운 없음). 탭 바는 `[Nexus] │ Monitor │ Chat │ Repo Size │ M11 │ Settings`이고 활성 탭은 `[ ]`로 강조하며 오른쪽에 버전(`core.get_version()`)을 보여 줍니다. 폭이 좁으면 짧은 라벨로 자동 축약하고 버전은 자리가 있을 때만 표시해 넘침이 없습니다. 하단 상태표시줄은 `◀/▶ 전환 · 1-6 탭 · {state} · {theme} · {voice} · {HH:MM}`입니다.
+- **탭 클릭 `app_shell_click_tab(col, row, layout)`**: 탭 바의 0-based 열·행이 히트박스 안이면 해당 `view`를 반환합니다. TUI는 이 결과로 `Nexus`·`Monitor`·`Repo Size` 화면을 바로 전환합니다(`Chat`·`M11`·`Settings` 탭은 웹에만 있어 클릭하면 안내만 표시).
+- 좌표와 테마는 활성 탭과 무관하게 고정됩니다(활성 `[label]`과 비활성 ` label `은 같은 폭). 스크린세이버(VUI)는 앱 쉘 없이 전체 화면으로 그립니다.
+
 ### Nexus (음성 HUD + 채팅)
 
 - 화면 대부분이 음성 HUD입니다. 코드 레인·중앙 뉴럴 오브·음성 상태(`IDLE`/`LISTENING`/`PROCESSING`)를 보여 주고, `screensaverImage`나 `--screensaver-img`로 지정한 그림·ASCII 아트(`art_lines`)가 있으면 VUI 위에 함께 그립니다.
@@ -77,12 +91,16 @@ TUI·웹·트레이가 함께 읽는 설정입니다.
 | `tui.keybindings.nextView` | `right` (기본) | 다음 화면으로 가는 키 |
 | `tui.theme` | `crt-green`(기본) · `ega` · `codec` | 화면 테마 |
 | `tui.rain` | `true`(기본) · `false` | 저사양 코드레인 기본값(끄면 TUI·웹이 코드레인 없이 시작) |
+| `tui.shell.menuBar` | `true`(기본, 4단) · `false`(3단) | 공통 앱 쉘 상단 메뉴바 1행 표시 |
+| `tui.shell.tabBar` | `true`(기본) · `false` | 공통 앱 쉘 탭 바 1행 표시 |
+| `tui.shell.statusBar` | `true`(기본) · `false` | 공통 앱 쉘 하단 상태표시줄 1행 표시 |
 | `voice.backend` | `builtin` · `glassist` | 지금 켜 둘 음성 백엔드 |
 
 - **화면 전환키**: `core.load_tui_keybindings()`가 기본값에 설정을 합칩니다. 잘못된 값은 기본값으로 돌아갑니다. Nexus 채팅 입력란에 포커스가 있을 때는 방향키를 입력에 쓰고, 포커스가 없거나 최소화했을 때만 화면을 바꿉니다. Repo Size 화면의 폴더 이동(`Enter`/`l`, `Backspace`/`h`)은 그대로입니다.
 - **테마(`tui.theme`)**: 값은 `crt-green`(기본, 기존 초록 CRT)·`ega`(IBM EGA 16색)·`codec`(무전 태그 풍) 세 가지입니다. 색 팔레트의 정본은 `core.THEMES`이고 설정은 `tray-config.json`의 `tui.theme`입니다(`d4b260ba`에서 반영). 바꾸는 곳은 TUI Nexus의 `/theme`·`/테마`(이름을 붙이면 바로 전환, 생략하면 목록), CLI `python cli.py theme-set <crt-green|ega|codec>`(현재 값은 `python cli.py theme`), 웹 상단 `테마` 선택 상자와 `GET`/`POST /api/theme`, `tray.py`의 `🎨 테마` 메뉴입니다. 모두 `core.get_tui_theme()`/`core.set_tui_theme()`를 씁니다. 웹은 `/api/frame?theme=<이름>`으로 그 프레임만 다른 테마로 받을 수도 있습니다.
 - **음성 백엔드**: `builtin`(내장 음성, `wakeword@control-chat-ui`)과 `glassist`(GLaSSIST) 중 하나만 켜집니다. 전환은 `python cli.py voice-switch <builtin|glassist>`(현재 값은 `voice-status`), 웹 `Settings` 탭과 `GET`/`POST /api/voice`, 트레이 메뉴 `🎤 음성 백엔드`에서 합니다. 다른 백엔드는 끄고 고른 쪽만 켭니다.
 - **저사양 코드레인 기본값(`tui.rain`)**: `core.get_tui_rain()`이 읽고 TUI `run_tui`의 `ss_show_rain` 초기값과 웹 `SS.rain`이 이것을 씁니다. 바꾸는 곳은 웹 `Settings` 탭(저사양 모드 토글, `POST /api/settings {"rain": false}`)이고, TUI·웹 안에서 누르는 `r`/`/rain`/레인 버튼은 그 세션의 토글입니다.
+- **앱 쉘(`tui.shell`)**: `core.get_tui_shell_config()`가 `tui.shell`을 기본값(`menuBar: true`, `tabBar: true`, `statusBar: true`)과 병합해 돌려주고 `run_tui`가 `app_shell_layout()`·`render_app_shell()`에 넘깁니다. 없는 키와 불리언이 아닌 값은 기본값을 씁니다.
 
 ## 저사양 모드 (코드레인 켜기/끄기)
 
