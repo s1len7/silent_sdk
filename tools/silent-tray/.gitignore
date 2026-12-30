@@ -7,3 +7,5 @@ silent-tray.lock
 tray-events.log
 # Muse VM SSH heartbeat status, written by vm-ssh-heartbeat.py
 ssh-status.json
+# Standard isolated runtime directory (macros.local.json, DPAPI blobs, logs)
+.runtime/

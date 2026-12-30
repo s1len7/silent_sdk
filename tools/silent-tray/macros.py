@@ -1,0 +1,433 @@
+#!/usr/bin/env python3
+"""Local keyboard macro runner for tools/silent-tray (stdlib only).
+
+Executes ordered typing sequences (text, secret, key, sleep) using Win32
+SendInput (KEYEVENTF_UNICODE) on Windows so paste-blocked login forms work
+without putting passwords in git or clipboard.
+
+Default mode is dry-run; pass --apply to actually emit keystrokes.
+Secret values are never logged or printed.
+"""
+
+from __future__ import annotations
+
+import argparse
+import ctypes
+from ctypes import wintypes
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import time
+from typing import Callable, Iterable
+
+SCRIPT_DIR = Path(__file__).resolve().parent
+REPO_ROOT = SCRIPT_DIR.parent.parent
+SILENT_LOG_DIR = REPO_ROOT / "tools" / "silent-log"
+if str(SILENT_LOG_DIR) not in sys.path:
+    sys.path.insert(0, str(SILENT_LOG_DIR))
+
+try:
+    import silent_log  # type: ignore
+except Exception:  # pragma: no cover - fallback when run standalone
+    silent_log = None
+
+
+def _log(level: str, msg: str, **fields: object) -> None:
+    if silent_log is not None:
+        fn = getattr(silent_log, f"log_{level}", None)
+        if callable(fn):
+            fn("silent-tray-macros", msg, **fields)
+            return
+    parts = [f"level={level}", "service=silent-tray-macros", f"msg={json.dumps(msg, ensure_ascii=False)}"]
+    for key, val in fields.items():
+        parts.append(f"{key}={json.dumps(str(val), ensure_ascii=False)}")
+    sys.stderr.write(" ".join(parts) + "\n")
+
+
+DEFAULT_CONFIG_PATH = SCRIPT_DIR / ".runtime" / "state" / "macros.local.json"
+DEFAULT_DPAPI_DIR = SCRIPT_DIR / ".runtime" / "state" / "secrets"
+BW_GET_SECRET_PS1 = REPO_ROOT / "tools" / "bw-session" / "Get-SilentSecret.ps1"
+
+ALLOWED_KEYS = {
+    "tab": 0x09,
+    "enter": 0x0D,
+    "return": 0x0D,
+    "space": 0x20,
+    "backspace": 0x08,
+    "escape": 0x1B,
+    "esc": 0x1B,
+    "arrowup": 0x26,
+    "up": 0x26,
+    "arrowdown": 0x28,
+    "down": 0x28,
+    "arrowleft": 0x25,
+    "left": 0x25,
+    "arrowright": 0x27,
+    "right": 0x27,
+}
+
+ALLOWED_STEP_TYPES = {"text", "secret", "key", "sleep"}
+MAX_SLEEP_MS = 30_000
+
+
+class MacroError(RuntimeError):
+    """Raised when macro configuration, validation, or execution fails."""
+
+
+def _validate_secret_ref(ref: object) -> str:
+    if not isinstance(ref, str) or ":" not in ref:
+        raise MacroError(f"invalid secret_ref (expected env:<VAR> or dpapi:<NAME>): {ref!r}")
+    scheme, name = ref.split(":", 1)
+    scheme = scheme.strip().lower()
+    name = name.strip()
+    if scheme not in {"env", "dpapi"} or not name:
+        raise MacroError(f"unsupported secret_ref scheme or empty name: {ref!r}")
+    if any(ch in name for ch in ("/", "\\", "..")):
+        raise MacroError(f"invalid secret_ref name: {ref!r}")
+    return f"{scheme}:{name}"
+
+
+def validate_macro(name: str, spec: object) -> list[dict]:
+    """Validate a single macro entry and return normalized steps."""
+    if not isinstance(spec, dict):
+        raise MacroError(f"macro '{name}' must be an object")
+    raw_steps = spec.get("steps")
+    if not isinstance(raw_steps, list) or not raw_steps:
+        raise MacroError(f"macro '{name}' must define a non-empty 'steps' list")
+
+    normalized: list[dict] = []
+    for idx, step in enumerate(raw_steps):
+        if not isinstance(step, dict):
+            raise MacroError(f"macro '{name}' step[{idx}] must be an object")
+        step_type = str(step.get("type", "")).strip().lower()
+        if step_type not in ALLOWED_STEP_TYPES:
+            raise MacroError(f"macro '{name}' step[{idx}] has unsupported type: {step_type!r}")
+
+        if step_type == "text":
+            value = step.get("value")
+            if not isinstance(value, str):
+                raise MacroError(f"macro '{name}' step[{idx}] 'text' requires string 'value'")
+            normalized.append({"type": "text", "value": value})
+        elif step_type == "secret":
+            ref = _validate_secret_ref(step.get("ref"))
+            normalized.append({"type": "secret", "ref": ref})
+        elif step_type == "key":
+            key_name = str(step.get("key", "")).strip().lower()
+            if key_name not in ALLOWED_KEYS:
+                raise MacroError(f"macro '{name}' step[{idx}] has unsupported key: {key_name!r}")
+            normalized.append({"type": "key", "key": key_name})
+        elif step_type == "sleep":
+            ms = step.get("ms")
+            if not isinstance(ms, int) or ms < 0 or ms > MAX_SLEEP_MS:
+                raise MacroError(
+                    f"macro '{name}' step[{idx}] 'sleep' ms must be int in 0..{MAX_SLEEP_MS}"
+                )
+            normalized.append({"type": "sleep", "ms": ms})
+    return normalized
+
+
+def load_macros(config_path: Path | str | None = None) -> dict[str, dict]:
+    """Load and validate macros JSON config."""
+    path = Path(config_path) if config_path else DEFAULT_CONFIG_PATH
+    if not path.is_file():
+        raise MacroError(f"macro config not found: {path}")
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+    except Exception as exc:
+        raise MacroError(f"failed to parse macro config {path}: {exc}") from exc
+
+    macros = raw.get("macros") if isinstance(raw, dict) else None
+    if not isinstance(macros, dict):
+        raise MacroError("macro config must contain a top-level 'macros' object")
+
+    for name, spec in macros.items():
+        validate_macro(name, spec)
+    return macros
+
+
+def _resolve_dpapi_secret(name: str, dpapi_dir: Path | None = None) -> str:
+    if sys.platform != "win32":
+        raise MacroError(f"dpapi secret '{name}' can only be decrypted on Windows")
+
+    secret_dir = dpapi_dir or DEFAULT_DPAPI_DIR
+    secret_file = secret_dir / f"{name}.dpapi"
+    if secret_file.is_file():
+        ps_cmd = (
+            "$enc = Get-Content -Raw -LiteralPath $env:SILENT_MACRO_DPAPI_FILE; "
+            "$sec = ConvertTo-SecureString $enc; "
+            "$bstr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($sec); "
+            "try { [Console]::Out.Write([Runtime.InteropServices.Marshal]::PtrToStringAuto($bstr)) } "
+            "finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($bstr) }"
+        )
+        env = dict(os.environ)
+        env["SILENT_MACRO_DPAPI_FILE"] = str(secret_file)
+        proc = subprocess.run(
+            ["powershell", "-NoProfile", "-NonInteractive", "-Command", ps_cmd],
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=15,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+            check=False,
+        )
+        if proc.returncode != 0:
+            raise MacroError(f"dpapi decryption failed for '{name}' (exit={proc.returncode})")
+        if not proc.stdout:
+            raise MacroError(f"dpapi secret '{name}' decrypted to empty value")
+        return proc.stdout
+
+    if BW_GET_SECRET_PS1.is_file():
+        proc = subprocess.run(
+            [
+                "powershell",
+                "-NoProfile",
+                "-NonInteractive",
+                "-File",
+                str(BW_GET_SECRET_PS1),
+                "-Name",
+                name,
+            ],
+            capture_output=True,
+            text=True,
+            timeout=20,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+            check=False,
+        )
+        if proc.returncode == 0 and proc.stdout:
+            return proc.stdout.rstrip("\r\n")
+        raise MacroError(f"dpapi secret '{name}' not found in {secret_dir} or Get-SilentSecret.ps1")
+
+    raise MacroError(f"dpapi secret file not found: {secret_file}")
+
+
+def resolve_secret(ref: str, *, environ: dict[str, str] | None = None, dpapi_dir: Path | None = None) -> str:
+    """Resolve env:<VAR> or dpapi:<NAME> secret value without logging it."""
+    normalized = _validate_secret_ref(ref)
+    scheme, name = normalized.split(":", 1)
+    if scheme == "env":
+        env_map = os.environ if environ is None else environ
+        val = env_map.get(name)
+        if not val:
+            raise MacroError(f"environment variable not set for secret_ref: {normalized}")
+        return val
+    return _resolve_dpapi_secret(name, dpapi_dir=dpapi_dir)
+
+
+# --- Win32 SendInput backend ------------------------------------------------
+
+INPUT_KEYBOARD = 1
+KEYEVENTF_KEYUP = 0x0002
+KEYEVENTF_UNICODE = 0x0004
+
+
+class _Win32Typer:
+    """Emit keyboard events via Win32 SendInput (KEYEVENTF_UNICODE for text)."""
+
+    def __init__(self) -> None:
+        if sys.platform != "win32":
+            raise MacroError("SendInput typing is only supported on Windows")
+
+        class KEYBDINPUT(ctypes.Structure):
+            _fields_ = [
+                ("wVk", wintypes.WORD),
+                ("wScan", wintypes.WORD),
+                ("dwFlags", wintypes.DWORD),
+                ("time", wintypes.DWORD),
+                ("dwExtraInfo", ctypes.POINTER(ctypes.c_ulong)),
+            ]
+
+        class _INPUT_UNION(ctypes.Union):
+            _fields_ = [("ki", KEYBDINPUT)]
+
+        class INPUT(ctypes.Structure):
+            _fields_ = [("type", wintypes.DWORD), ("union", _INPUT_UNION)]
+
+        self._INPUT = INPUT
+        self._KEYBDINPUT = KEYBDINPUT
+        self._user32 = ctypes.WinDLL("user32", use_last_error=True)
+        self._user32.SendInput.argtypes = (
+            wintypes.UINT,
+            ctypes.POINTER(INPUT),
+            ctypes.c_int,
+        )
+        self._user32.SendInput.restype = wintypes.UINT
+
+    def _send_inputs(self, items: list) -> None:
+        arr = (self._INPUT * len(items))(*items)
+        sent = self._user32.SendInput(len(items), arr, ctypes.sizeof(self._INPUT))
+        if sent != len(items):
+            err = ctypes.get_last_error()
+            raise MacroError(f"SendInput failed (sent={sent}/{len(items)}, err={err})")
+
+    def send_text(self, text: str) -> None:
+        for ch in text:
+            code = ord(ch)
+            down = self._INPUT(
+                type=INPUT_KEYBOARD,
+                union=self._INPUT._fields_[1][1](
+                    ki=self._KEYBDINPUT(wVk=0, wScan=code, dwFlags=KEYEVENTF_UNICODE, time=0, dwExtraInfo=None)
+                ),
+            )
+            up = self._INPUT(
+                type=INPUT_KEYBOARD,
+                union=self._INPUT._fields_[1][1](
+                    ki=self._KEYBDINPUT(
+                        wVk=0,
+                        wScan=code,
+                        dwFlags=KEYEVENTF_UNICODE | KEYEVENTF_KEYUP,
+                        time=0,
+                        dwExtraInfo=None,
+                    )
+                ),
+            )
+            self._send_inputs([down, up])
+
+    def send_key(self, key_name: str) -> None:
+        vk = ALLOWED_KEYS[key_name]
+        down = self._INPUT(
+            type=INPUT_KEYBOARD,
+            union=self._INPUT._fields_[1][1](
+                ki=self._KEYBDINPUT(wVk=vk, wScan=0, dwFlags=0, time=0, dwExtraInfo=None)
+            ),
+        )
+        up = self._INPUT(
+            type=INPUT_KEYBOARD,
+            union=self._INPUT._fields_[1][1](
+                ki=self._KEYBDINPUT(wVk=vk, wScan=0, dwFlags=KEYEVENTF_KEYUP, time=0, dwExtraInfo=None)
+            ),
+        )
+        self._send_inputs([down, up])
+
+
+def run_macro(
+    name: str,
+    macros: dict[str, dict],
+    *,
+    apply: bool = False,
+    sender_text: Callable[[str], None] | None = None,
+    sender_key: Callable[[str], None] | None = None,
+    sleeper: Callable[[float], None] | None = None,
+    secret_resolver: Callable[[str], str] | None = None,
+) -> list[dict]:
+    """Run (or dry-run) a named macro and return masked execution trace."""
+    if name not in macros:
+        raise MacroError(f"macro not found: {name}")
+    steps = validate_macro(name, macros[name])
+
+    resolver = secret_resolver or resolve_secret
+    sleep_fn = sleeper or time.sleep
+    if apply and (sender_text is None or sender_key is None):
+        typer = _Win32Typer()
+        sender_text = sender_text or typer.send_text
+        sender_key = sender_key or typer.send_key
+
+    trace: list[dict] = []
+    for idx, step in enumerate(steps):
+        step_type = step["type"]
+        if step_type == "text":
+            val = step["value"]
+            if apply:
+                assert sender_text is not None
+                sender_text(val)
+            trace.append({"index": idx, "type": "text", "length": len(val), "applied": apply})
+        elif step_type == "secret":
+            ref = step["ref"]
+            if apply:
+                secret_val = resolver(ref)
+                assert sender_text is not None
+                sender_text(secret_val)
+                secret_len = len(secret_val)
+                del secret_val
+            else:
+                secret_len = None
+            trace.append({"index": idx, "type": "secret", "ref": ref, "value": "***", "length": secret_len, "applied": apply})
+        elif step_type == "key":
+            key_name = step["key"]
+            if apply:
+                assert sender_key is not None
+                sender_key(key_name)
+            trace.append({"index": idx, "type": "key", "key": key_name, "applied": apply})
+        elif step_type == "sleep":
+            ms = step["ms"]
+            if apply:
+                sleep_fn(ms / 1000.0)
+            trace.append({"index": idx, "type": "sleep", "ms": ms, "applied": apply})
+
+    _log("info", "macro finished", macro=name, steps=len(trace), applied=apply)
+    return trace
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(description="Local keyboard macro runner for silent-tray")
+    parser.add_argument(
+        "--config",
+        default=str(DEFAULT_CONFIG_PATH),
+        help="Path to macros.local.json",
+    )
+    parser.add_argument("--json", action="store_true", help="Emit JSON output")
+    sub = parser.add_subparsers(dest="command", required=True)
+    sub.add_parser("list", help="List configured macros")
+    sub.add_parser("validate", help="Validate macro configuration")
+    p_run = sub.add_parser("run", help="Run a macro (dry-run unless --apply is set)")
+    p_run.add_argument("name", help="Macro name")
+    p_run.add_argument("--apply", action="store_true", help="Actually send keystrokes")
+    return parser
+
+
+def _emit(payload: object, as_json: bool, lines: Iterable[str]) -> None:
+    if as_json:
+        sys.stdout.write(json.dumps(payload, ensure_ascii=False, indent=2) + "\n")
+    else:
+        for line in lines:
+            sys.stdout.write(line + "\n")
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    try:
+        macros = load_macros(args.config)
+        if args.command == "list":
+            summary = [
+                {
+                    "name": k,
+                    "description": str(v.get("description", "")),
+                    "steps": len(v.get("steps", [])),
+                }
+                for k, v in macros.items()
+            ]
+            lines = [f"{item['name']} ({item['steps']} steps) - {item['description']}" for item in summary]
+            _emit({"macros": summary}, args.json, lines or ["(no macros configured)"])
+            return 0
+        if args.command == "validate":
+            _emit(
+                {"ok": True, "count": len(macros)},
+                args.json,
+                [f"OK: {len(macros)} macro(s) validated"],
+            )
+            return 0
+        if args.command == "run":
+            trace = run_macro(args.name, macros, apply=args.apply)
+            mode = "APPLIED" if args.apply else "DRY-RUN"
+            lines = [f"[{mode}] {args.name} ({len(trace)} steps)"]
+            for row in trace:
+                if row["type"] == "secret":
+                    lines.append(f"  {row['index']}: secret {row['ref']} -> ***")
+                elif row["type"] == "text":
+                    lines.append(f"  {row['index']}: text (len={row['length']})")
+                elif row["type"] == "key":
+                    lines.append(f"  {row['index']}: key {row['key']}")
+                elif row["type"] == "sleep":
+                    lines.append(f"  {row['index']}: sleep {row['ms']}ms")
+            _emit({"macro": args.name, "applied": args.apply, "trace": trace}, args.json, lines)
+            return 0
+    except MacroError as exc:
+        _log("error", str(exc), command=args.command)
+        return 1
+    return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
