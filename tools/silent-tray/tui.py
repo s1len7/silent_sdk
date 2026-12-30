@@ -67,6 +67,14 @@ ANSI_RE = re.compile(r"\x1b\[[0-9;]*m")
 # Single source of truth for terminal bounds across every view in this TUI.
 MIN_TERM_W = 36
 MIN_TERM_H = 12
+# Shared viewport padding reserved around the full terminal grid; console
+# (_viewport_size) and web (web/tui_page.py SS.padW/padH) use the same values.
+VIEWPORT_PAD_W = 1
+VIEWPORT_PAD_H = 2
+# TUI Monitor responsive thresholds (inner width = box width - 4 borders).
+NARROW_MONITOR_W = 54   # below this, services switch to the stacked 2-line card
+CARD_MIN_H = 18         # below this height, narrow cards fall back to 1 line
+TALL_MONITOR_H = 34     # at/above this height, fill leftover rows with a panel
 # 상한 없음: 터미널 크기를 그대로 채운다 (가변 해상도).
 
 # Screensaver single source of truth: other renderers (web canvas test) inject
@@ -144,10 +152,11 @@ def _clamp_size(width, height):
 
 
 def _viewport_size(ts=None):
-    """Canonical viewport bounds matching Nexus (columns - 1, lines - 2)."""
+    """Canonical viewport bounds (columns - VIEWPORT_PAD_W, lines - VIEWPORT_PAD_H)."""
     if ts is None:
         ts = shutil.get_terminal_size((78, 24))
-    return max(1, int(ts.columns) - 1), max(1, int(ts.lines) - 2)
+    return (max(1, int(ts.columns) - VIEWPORT_PAD_W),
+            max(1, int(ts.lines) - VIEWPORT_PAD_H))
 
 
 def _truncate_ansi(line, max_cols):
@@ -935,6 +944,32 @@ def _format_fkey_bar(items, inner_w, color_on):
     return _pad(bar, inner_w)
 
 
+def _monitor_tall_panel(filler, inner_w, color_on, log_lines, summary_lines):
+    """Build exactly `filler` box lines that use tall-screen leftover rows.
+
+    With log_lines the tail expands to fill the panel (last lines kept);
+    otherwise the status summary is shown from the top and blank-padded.
+    """
+    if filler <= 0:
+        return []
+    sep = _box_rule("├", "─", "┤", inner_w, color_on)
+    if filler == 1:
+        return [sep]
+    header = "  LOGS (tail)" if log_lines else "  SUMMARY"
+    out = [sep, _box_line(_c(header, "38;2;96;255;144;1", color_on), inner_w, color_on)]
+    room = filler - 2
+    style = "38;2;170;210;180"
+    if log_lines:
+        body = ["  " + _clip(ln, max(1, inner_w - 2)) for ln in log_lines[-room:]] if room > 0 else []
+    else:
+        body = ["  " + _clip(ln, max(1, inner_w - 2)) for ln in summary_lines[:room]] if room > 0 else []
+    for ln in body:
+        out.append(_box_line(_c(ln, style, color_on), inner_w, color_on))
+    while len(out) < filler:
+        out.append(_box_line("", inner_w, color_on))
+    return out[:filler]
+
+
 def render_frame(
     status,
     selected=0,
@@ -1013,10 +1048,11 @@ def render_frame(
     if max_width is not None:
         clamped_w, _ = _clamp_size(max_width, max_height if max_height is not None else MIN_TERM_H)
         inner_w = clamped_w - 4
-        name_w = max(10, min(28, inner_w - 28))
+        # Wide row = pointer(1)+sp+badge(6)+2sp+name_w+2sp+port(6)+2sp+task(10)
+        name_w = max(10, min(48, inner_w - 30))
     else:
         name_w = max((_disp_width(s["name"]) for s in services), default=14)
-        name_w = max(24, min(name_w, 34))
+        name_w = max(24, min(name_w, 48))
         inner_w = max(
             74,
             *(_disp_width(b) for b in COMPACT_BANNER),
@@ -1038,28 +1074,61 @@ def render_frame(
         else []
     )
 
+    # Responsive layout modes:
+    # - narrow portrait (inner_w < NARROW_MONITOR_W): 2-line card per service,
+    #   falling back to compressed 1-line rows only when height is scarce.
+    # - tall screens (eff_max_h >= TALL_MONITOR_H): leftover rows become a
+    #   summary panel (or an auto-expanded log tail when log_lines are given).
+    narrow = inner_w < NARROW_MONITOR_W
+    card_mode = narrow and (eff_max_h is None or eff_max_h >= CARD_MIN_H)
+    tall_mode = eff_max_h is not None and eff_max_h >= TALL_MONITOR_H
+
     # Center horizontally on ultrawide/TV terminals
     left_pad = ""
     if max_width is not None and max_width > inner_w + 4:
         left_pad = " " * ((max_width - (inner_w + 4)) // 2)
 
-    rows = []
+    sel_bg = "48;2;14;73;33;38;2;240;255;240;1"
+    row_blocks = []
     for idx, svc in enumerate(shown):
         is_sel = idx == selected
         pointer = _c(">", "38;2;96;255;144;1", color_on) if is_sel else " "
+        sel_prefix = ">" if is_sel else " "
         badge = _status_badge(svc, color_on=color_on)
+        badge_plain = _status_badge(svc, color_on=False)
         port_s = f":{svc['port']}" if svc["port"] > 0 else "-"
         task_s = "Processing" if svc.get("pending") else (svc["taskState"] or "-")
-        name_text = _pad(_clip(svc["name"], name_w), name_w)
-        if inner_w < 54:
-            raw = f"{'>' if is_sel else ' '} {_status_badge(svc, color_on=False)} {name_text}"
+        if card_mode:
+            # 2-line card: line 1 uses the full width for state + name,
+            # line 2 keeps port/task details (never dropped on narrow screens).
+            name_text = _clip(svc["name"], max(4, inner_w - 9))
+            raw1 = f"{sel_prefix} {badge_plain} {name_text}"
+            line1 = f"{pointer} {badge} {name_text}"
+            detail = _clip(f"    port: {port_s}  ·  task: {task_s}", inner_w)
+            if is_sel and color_on:
+                line1 = f"\x1b[{sel_bg}m{_pad(raw1, inner_w)}\x1b[0m"
+                detail = f"\x1b[{sel_bg}m{_pad(detail, inner_w)}\x1b[0m"
+            else:
+                detail = _c(detail, "38;2;170;210;180", color_on)
+            row_blocks.append([
+                _box_line(line1, inner_w, color_on),
+                _box_line(detail, inner_w, color_on),
+            ])
+        elif narrow:
+            # 1-line compressed fallback for short narrow screens.
+            name_text = _clip(svc["name"], max(4, inner_w - 9))
+            raw = f"{sel_prefix} {badge_plain} {name_text}"
             row_plain = f"{pointer} {badge} {name_text}"
+            if is_sel and color_on:
+                row_plain = f"\x1b[{sel_bg}m{_pad(raw, inner_w)}\x1b[0m"
+            row_blocks.append([_box_line(row_plain, inner_w, color_on)])
         else:
-            raw = f"{'>' if is_sel else ' '} {_status_badge(svc, color_on=False)}  {name_text}  {_pad(port_s, 6)}  {_pad(_clip(task_s, 10), 10)}"
+            name_text = _pad(_clip(svc["name"], name_w), name_w)
+            raw = f"{sel_prefix} {badge_plain}  {name_text}  {_pad(port_s, 6)}  {_pad(_clip(task_s, 10), 10)}"
             row_plain = f"{pointer} {badge}  {name_text}  {_pad(port_s, 6)}  {_pad(_clip(task_s, 10), 10)}"
-        if is_sel and color_on:
-            row_plain = f"\x1b[48;2;14;73;33;38;2;240;255;240;1m{_pad(raw, inner_w)}\x1b[0m"
-        rows.append(row_plain)
+            if is_sel and color_on:
+                row_plain = f"\x1b[{sel_bg}m{_pad(raw, inner_w)}\x1b[0m"
+            row_blocks.append([_box_line(row_plain, inner_w, color_on)])
 
     # Top title status bar
     now_s = now_full if inner_w >= 46 else now_short
@@ -1103,57 +1172,108 @@ def render_frame(
     lines.append(_box_line(meta_line, inner_w, color_on))
     lines.append(_box_rule("├", "─", "┤", inner_w, color_on))
 
-    if inner_w < 54:
+    if narrow:
         col_head = f"  {_pad('STATE', 6)} SERVICE"
     else:
         col_head = f"  {_pad('STATE', 6)}  {_pad('SERVICE', name_w)}  {_pad('PORT', 6)}  TASK"
     lines.append(_box_line(_c(col_head, "38;2;110;150;120;1", color_on), inner_w, color_on))
 
-    # Vertical windowing so short terminals never push the header off-screen.
-    chrome_lines = 8  # top_bar + top_rule + meta + sep + col_head + bottom_rule + fkey + msg/pad
-    if banner_lines:
-        chrome_lines += len(banner_lines) + 2
+    # Blocks after the service list are counted before windowing so short
+    # terminals never push the border/footer off-screen.
+    dev_block = []
     if dev_line:
-        chrome_lines += 2
+        dev_block = [
+            _box_rule("├", "─", "┤", inner_w, color_on),
+            _box_line(_clip(dev_line, inner_w), inner_w, color_on),
+        ]
+    log_block = []
     if show_logs:
-        chrome_lines += 7
-    if eff_max_h is not None:
-        avail_rows = max(1, eff_max_h - chrome_lines)
-    else:
-        avail_rows = len(rows)
-
-    scroll_note = ""
-    if len(rows) > avail_rows:
-        win_start = max(0, min(selected - avail_rows // 2, len(rows) - avail_rows))
-        win_end = win_start + avail_rows
-        visible_rows = rows[win_start:win_end]
-        scroll_note = f"{win_start + 1}-{win_end}/{len(rows)}"
-    else:
-        visible_rows = rows
-
-    if not visible_rows:
-        empty_msg = f"  (필터 '{query}' 결과 없음)" if query else "  (등록된 서비스 없음)"
-        lines.append(_box_line(_c(_clip(empty_msg, inner_w), "38;2;110;150;120", color_on), inner_w, color_on))
-    else:
-        for row in visible_rows:
-            lines.append(_box_line(row, inner_w, color_on))
-
-    if scroll_note and (eff_max_h is None or len(lines) + 3 < eff_max_h):
-        lines.append(_box_line(_c(f"  ↕ {scroll_note}", "38;2;110;150;120", color_on), inner_w, color_on))
-
-    if dev_line:
-        lines.append(_box_rule("├", "─", "┤", inner_w, color_on))
-        lines.append(_box_line(_clip(dev_line, inner_w), inner_w, color_on))
-
-    if show_logs:
-        lines.append(_box_rule("├", "─", "┤", inner_w, color_on))
-        lines.append(_box_line(_c("LOGS (recent)", "38;2;96;255;144;1", color_on), inner_w, color_on))
+        log_block.append(_box_rule("├", "─", "┤", inner_w, color_on))
+        log_block.append(_box_line(_c("LOGS (recent)", "38;2;96;255;144;1", color_on), inner_w, color_on))
         tail = log_lines if log_lines is not None else []
         if not tail:
-            lines.append(_box_line(_c("  (표시할 로그 없음)", "38;2;110;150;120", color_on), inner_w, color_on))
+            log_block.append(_box_line(_c("  (표시할 로그 없음)", "38;2;110;150;120", color_on), inner_w, color_on))
         else:
             for ln in tail[-5:]:
-                lines.append(_box_line(_c("  " + _clip(ln, inner_w - 2), "38;2;170;210;180", color_on), inner_w, color_on))
+                log_block.append(_box_line(_c("  " + _clip(ln, inner_w - 2), "38;2;170;210;180", color_on), inner_w, color_on))
+
+    tail_reserve = 2 + (1 if message else 0)  # bottom rule + fkey bar + optional message
+    fixed_after = len(dev_block) + len(log_block) + tail_reserve
+    total_block_lines = sum(len(b) for b in row_blocks)
+
+    # Vertical windowing over whole blocks (1-line rows or 2-line cards).
+    avail_lines = None
+    if eff_max_h is not None:
+        avail_lines = max(1, eff_max_h - len(lines) - fixed_after)
+
+    scroll_note = ""
+    visible_blocks = []
+    if not row_blocks:
+        empty_msg = f"  (필터 '{query}' 결과 없음)" if query else "  (등록된 서비스 없음)"
+        lines.append(_box_line(_c(_clip(empty_msg, inner_w), "38;2;110;150;120", color_on), inner_w, color_on))
+    elif avail_lines is None or total_block_lines <= avail_lines:
+        visible_blocks = row_blocks
+    else:
+        avail = max(1, avail_lines - 1)  # reserve the scroll note line
+        line_starts = []
+        pos = 0
+        for blk in row_blocks:
+            line_starts.append(pos)
+            pos += len(blk)
+        sel_idx = min(max(0, selected), len(row_blocks) - 1)
+        sel_mid = line_starts[sel_idx] + len(row_blocks[sel_idx]) // 2
+        win_start = max(0, min(sel_mid - avail // 2, total_block_lines - avail))
+        win_end = win_start + avail
+        vis = [i for i, (s, blk) in enumerate(zip(line_starts, row_blocks))
+               if s >= win_start and s + len(blk) <= win_end]
+        if sel_idx not in vis:
+            vis = [sel_idx]
+        visible_blocks = [row_blocks[i] for i in vis]
+        scroll_note = f"{vis[0] + 1}-{vis[-1] + 1}/{len(row_blocks)}"
+
+    for blk in visible_blocks:
+        lines.extend(blk)
+
+    if scroll_note:
+        lines.append(_box_line(_c(f"  ↕ {scroll_note}", "38;2;110;150;120", color_on), inner_w, color_on))
+
+    lines.extend(dev_block)
+    lines.extend(log_block)
+
+    # Tall screens: fill the leftover vertical space exactly (never overflow).
+    if tall_mode:
+        filler = eff_max_h - len(lines) - tail_reserve
+        if filler > 0:
+            auto_logs = log_lines if (log_lines and not show_logs) else None
+            summary_lines = []
+            if not auto_logs:
+                off_cnt = sum(1 for s in services if not s["alive"] and s.get("expectedOff"))
+                summary_lines = [
+                    f"SERVICES  total {len(services)}  UP {ok_cnt}  WARN {warn_cnt}  DOWN {down_cnt}  OFF {off_cnt}",
+                    f"SSH       {ssh_label}",
+                ]
+                if devices:
+                    ok_dev = sum(1 for d in devices if d.get("ok"))
+                    summary_lines.append(f"DEVICES   {len(devices)}  OK {ok_dev}  NG {len(devices) - ok_dev}")
+                summary_lines.append(f"APP       {app_name}  {ver}")
+                if services:
+                    summary_lines.append("")
+                    summary_lines.append("SERVICE DETAIL")
+                    for svc in services:
+                        b_plain = _status_badge(svc, color_on=False).strip()
+                        p_s = f":{svc['port']}" if svc["port"] > 0 else "-"
+                        t_s = "Processing" if svc.get("pending") else (svc["taskState"] or "-")
+                        pids = svc.get("pids") or []
+                        pid_s = ("  pid " + ",".join(str(p) for p in pids[:3])) if pids else ""
+                        summary_lines.append(f"  {svc['name']}  [{b_plain}]  port {p_s}  task {t_s}{pid_s}")
+                if devices:
+                    summary_lines.append("")
+                    summary_lines.append("SSH DEVICES")
+                    for d in devices:
+                        ms = f"  {d.get('ms', 0)}ms" if d.get("ms") else ""
+                        err = f"  {d.get('error')}" if (not d.get("ok") and d.get("error")) else ""
+                        summary_lines.append(f"  {d['name']}  {'OK' if d.get('ok') else 'NG'}{ms}{err}")
+            lines.extend(_monitor_tall_panel(filler, inner_w, color_on, auto_logs, summary_lines))
 
     lines.append(_box_rule("╰", "─", "╯", inner_w, color_on))
     fkey_raw = _format_fkey_bar(fkeys, inner_w, color_on)
@@ -1168,7 +1288,6 @@ def render_frame(
     if eff_max_h is not None and len(lines) > eff_max_h:
         lines = lines[:eff_max_h]
     return "\n".join(lines)
-
 
 _last_mouse = {"x": 0, "y": 0, "button": 0}
 

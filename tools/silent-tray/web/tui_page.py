@@ -155,6 +155,8 @@ def page_html(port):
         "views": ["nexus", "main", "monitor", "screensaver", "chat"],
         "minW": tui.MIN_TERM_W,
         "minH": tui.MIN_TERM_H,
+        "padW": tui.VIEWPORT_PAD_W,
+        "padH": tui.VIEWPORT_PAD_H,
     }
     return (PAGE
             .replace("__RAIN_GLYPHS_JSON__", json.dumps(tui.RAIN_GLYPHS))
