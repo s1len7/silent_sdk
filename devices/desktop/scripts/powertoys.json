@@ -1,0 +1,13 @@
+{
+  "monitorModel": "U32J59x",
+  "dpiScalePercent": 175,
+  "dpiScaleRel": 1,
+  "layout": {
+    "uuid": "{B7E3A1C2-4D5F-4A6B-8C7D-9E0F1A2B3C4D}",
+    "name": "monitor3-2rows-top2",
+    "rowsPercentage": [5000, 5000],
+    "columnsPercentage": [5000, 5000],
+    "cellChildMap": [[0, 1], [2, 2]],
+    "spacing": 16
+  }
+}
