@@ -1540,6 +1540,10 @@ def render_nexus_frame(width=78, height=24, frame_no=0, names=None, color=None,
                                    art_lines=art_lines, theme=pal, voice_level=orb_arg)
     # VUI 최소 높이(12)보다 낮은 터미널에서도 채팅 바가 잘리지 않게 줄 수를 맞춘다
     top_lines = top.split("\n")[:vui_h]
+    if top_lines:
+        diag = core.voice_diagnostics_line()
+        r = 1 if len(top_lines) > 2 else 0
+        top_lines[r] = _overlay_ansi(top_lines[r], 1, min(len(diag), max(0, width - 2)), diag)
     if sys_info is not None or sys_minimized:
         slay = nexus_sys_layout(width, height, minimized=minimized, sys_minimized=sys_minimized,
                                 chat_height=chat_height)
