@@ -3,8 +3,10 @@
 tui.py의 레이아웃·히트박스·렌더·마우스 파싱·상태 전이와
 웹 패리티(tui_page.py / page.html) 연결부를 확인한다.
 """
+import io
 import os
 import sys
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -276,6 +278,133 @@ class NexusMouseInputTest(unittest.TestCase):
         self.assertEqual(feed(b"\t"), "tab")
         self.assertEqual(feed(b"\x1b"), "esc")
         self.assertEqual(feed(b"\x1b[A"), "up")
+
+
+class _FakeWinConsole:
+    """msvcrt 대역: timeline의 None은 아직 도착하지 않은 간격(kbhit False), 문자열은 한 글자씩 도착."""
+
+    def __init__(self, timeline):
+        self.timeline = list(timeline)
+        self.index = 0
+
+    def kbhit(self):
+        if self.index < len(self.timeline) and self.timeline[self.index] is None:
+            self.index += 1
+            return False
+        return self.index < len(self.timeline)
+
+    def getwch(self):
+        ch = self.timeline[self.index]
+        self.index += 1
+        return ch
+
+
+class WindowsVtMouseInputTest(unittest.TestCase):
+    """Windows msvcrt 분기에서 조각으로 도착하는 SGR 마우스·방향키 시퀀스 파싱."""
+
+    def setUp(self):
+        tui._last_mouse.update(x=0, y=0, button=0)
+
+    def _read_key(self, timeline):
+        fake = _FakeWinConsole(timeline)
+        with mock.patch.object(tui, "msvcrt", fake, create=True), \
+                mock.patch.object(tui.os, "name", "nt"):
+            return tui._read_key(timeout=0.5)
+
+    def test_chunked_sgr_click_after_esc_gap_is_parsed(self):
+        # ESC 뒤 잠깐 간격을 두고 나머지 바이트가 도착해도 기다렸다가 클릭으로 파싱해야 한다
+        key = self._read_key(["\x1b", None, None] + list("[<0;76;18M"))
+        self.assertEqual(key, "click")
+        self.assertEqual(tui.last_mouse_position(), (76, 18))
+
+    def test_chunked_arrow_keys_and_lone_esc(self):
+        self.assertEqual(self._read_key(["\x1b", None, "[", None, "A"]), "up")
+        self.assertEqual(self._read_key(["\x1b", None, "[", "B"]), "down")
+        start = time.monotonic()
+        self.assertEqual(self._read_key(["\x1b"]), "esc")
+        # ESC 단독은 50ms 대기 뒤 esc로 끝나고 전체 타임아웃(0.5s)까지 붙잡지 않는다
+        self.assertLess(time.monotonic() - start, 0.3)
+
+    def test_plain_keys_still_work(self):
+        self.assertEqual(self._read_key(["\t"]), "tab")
+        self.assertEqual(self._read_key(["\r"]), "enter")
+        self.assertEqual(self._read_key(["a"]), "a")
+
+
+class WindowsVtConsoleModeTest(unittest.TestCase):
+    """Windows STDIN 콘솔 모드 설정·복원."""
+
+    def setUp(self):
+        self._saved_orig = tui._orig_win_stdin_mode
+        tui._orig_win_stdin_mode = None
+
+    def tearDown(self):
+        tui._orig_win_stdin_mode = self._saved_orig
+
+    def _kernel32(self, mode_value, get_mode_ok=True, broken=False):
+        kernel32 = mock.MagicMock()
+        handle = 0x0B  # STD_INPUT_HANDLE 대역
+        kernel32.GetStdHandle.return_value = handle
+
+        def get_console_mode(h, ref):
+            if broken:
+                raise OSError("not a console")
+            if not get_mode_ok:
+                return 0
+            ref._obj.value = mode_value
+            return 1
+
+        kernel32.GetConsoleMode.side_effect = get_console_mode
+        return kernel32, handle
+
+    def _call(self, kernel32, fn):
+        out = io.StringIO()
+        windll = mock.MagicMock(kernel32=kernel32)
+        with mock.patch("ctypes.windll", windll, create=True), \
+                mock.patch.object(tui.os, "name", "nt"), \
+                mock.patch.object(tui.os, "system"), \
+                mock.patch.object(tui.sys, "stdout", out):
+            fn()
+        return out.getvalue()
+
+    def test_enable_clears_quick_edit_and_sets_vt_mouse_flags(self):
+        orig = 0x01F7  # QUICK_EDIT(0x40) 포함한 기존 모드
+        kernel32, handle = self._kernel32(orig)
+        out = self._call(kernel32, tui._enable_vt_on_windows)
+        kernel32.GetStdHandle.assert_called_once_with(-10)
+        kernel32.SetConsoleMode.assert_called_once()
+        called_handle, new_mode = kernel32.SetConsoleMode.call_args[0]
+        self.assertEqual(called_handle, handle)
+        self.assertEqual(new_mode & 0x0040, 0)
+        self.assertEqual(new_mode & 0x0080, 0x0080)
+        self.assertEqual(new_mode & 0x0010, 0x0010)
+        self.assertEqual(new_mode & 0x0200, 0x0200)
+        self.assertEqual(new_mode, (orig & ~0x0040) | 0x0080 | 0x0010 | 0x0200)
+        self.assertEqual(tui._orig_win_stdin_mode, orig)
+        self.assertEqual(out, "\x1b[?1000h\x1b[?1006h")
+
+    def test_restore_returns_to_original_mode(self):
+        orig = 0x01F7
+        kernel32, handle = self._kernel32(orig)
+        out = self._call(kernel32, lambda: (tui._enable_vt_on_windows(), tui._restore_vt_on_windows()))
+        self.assertEqual(kernel32.SetConsoleMode.call_args_list[-1][0], (handle, orig))
+        self.assertIsNone(tui._orig_win_stdin_mode)
+        self.assertTrue(out.endswith("\x1b[?1006l\x1b[?1000l"))
+
+    def test_console_mode_failure_is_ignored(self):
+        kernel32, _ = self._kernel32(0, get_mode_ok=False)
+        out = self._call(kernel32, tui._enable_vt_on_windows)
+        kernel32.SetConsoleMode.assert_not_called()
+        self.assertIsNone(tui._orig_win_stdin_mode)
+        self.assertEqual(out, "\x1b[?1000h\x1b[?1006h")
+
+    def test_windll_error_does_not_crash(self):
+        kernel32, _ = self._kernel32(0, broken=True)
+        self._call(kernel32, tui._enable_vt_on_windows)
+        self.assertIsNone(tui._orig_win_stdin_mode)
+        # 복원할 원래 모드가 없으면 windll을 다시 부르지 않고 끝난다
+        self._call(kernel32, tui._restore_vt_on_windows)
+        kernel32.SetConsoleMode.assert_not_called()
 
 
 class NexusMinimizeWebParityTest(unittest.TestCase):
