@@ -60,8 +60,9 @@ class SshStatusTest(unittest.TestCase):
         self.assertEqual(status["devices"], [])
 
     def test_page_has_ssh_section(self):
-        self.assertIn("장비별 SSH 상태", monitor_server.PAGE)
-        self.assertIn('id="ssh"', monitor_server.PAGE)
+        page = (HERE / "web" / "page.html").read_text(encoding="utf-8")
+        self.assertIn("장비별 SSH 상태", page)
+        self.assertIn('id="monSsh"', page)
 
 
 if __name__ == "__main__":

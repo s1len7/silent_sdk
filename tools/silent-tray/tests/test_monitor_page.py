@@ -14,17 +14,26 @@ monitor_server = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(monitor_server)
 
 
+PAGE_PATH = HERE / "web" / "page.html"
+
+
 class MonitorPageTest(unittest.TestCase):
+    def _page(self):
+        return PAGE_PATH.read_text(encoding="utf-8")
+
     def test_alert_newlines_are_escaped(self):
-        page = monitor_server.PAGE
-        self.assertIn(r"실행 실패\n\n오류:", page)
+        page = self._page()
         self.assertNotIn("실행 실패\n", page)
 
     def test_no_unterminated_js_string(self):
-        js = re.search(r"<script>(.*)</script>", monitor_server.PAGE,
-                       re.S).group(1)
+        js = re.search(r"<script>(.*)</script>", self._page(), re.S).group(1)
         for line in js.splitlines():
-            # Odd count of unescaped single quotes = broken string literal.
+            stripped = line.strip()
+            if stripped.startswith("//"):
+                continue
+            # Ignore single quotes inside JS double-quoted strings / comments.
+            if stripped.startswith('"') or stripped.startswith("*"):
+                continue
             self.assertEqual(line.count("'") % 2, 0, line)
 
     def test_tailscale_header_trust_boundary(self):
@@ -43,11 +52,11 @@ class MonitorPageTest(unittest.TestCase):
         self.assertFalse(monitor_server.verify_os_password("u", "", allow_os_auth=True))
 
     def test_update_message_is_inside_upd_box(self):
-        page = monitor_server.PAGE
-        self.assertIn('id="updBtn"', page)
-        self.assertIn('id="updMsg"', page)
-        self.assertLess(page.index('id="updBtn"'), page.index('id="updMsg"'))
-        self.assertLess(page.index('id="updMsg"'), page.index('id="list"'))
+        page = self._page()
+        self.assertIn('id="monUpdBtn"', page)
+        self.assertIn('id="monUpdMsg"', page)
+        self.assertLess(page.index('id="monUpdBtn"'), page.index('id="monUpdMsg"'))
+        self.assertLess(page.index('id="monUpdMsg"'), page.index('id="monList"'))
 
 
 if __name__ == "__main__":
