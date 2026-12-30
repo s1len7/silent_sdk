@@ -6,11 +6,11 @@
 
 ```mermaid
 flowchart LR
-    U[사용자<br/>silent님] --> S[Slack #main-hub]
+    U[사용자<br/>silent님] --> S[Discord #hub-main]
     S --> P[Pickle]
     S --> M[Muse]
-    S --> R[Relay<br/>slack-relay]
-    R --> OAR[OpenAgentRelay<br/>단일 중계기]
+    S --> R[Relay<br/>discord-bridge]
+    R --> OAR[agent-bridge<br/>단일 중계기]
     OAR --> CLI[Junie · Kilo · Freebuff<br/>Cline · Devin · OpenCode · ...]
     OAR --> HTTP[OpenAI 호환 API<br/>Vaaya · FreeLLMAPI · LiteLLM]
     M --> Q[Auto-Resume 큐<br/>SilentAgentAutoResumePoll]
@@ -34,7 +34,7 @@ flowchart LR
 - [agent-free-quota-resets.md](architecture/agent-free-quota-resets.md) — 무료 한도·리셋 시각(KST)·예약작업 지원·데이터 학습 약관·`as-is` 우선순위 통합표
 - [agent-auto-resume.md](architecture/agent-auto-resume.md) — 한도 소진·오류 후 자동 작업 재개(Auto-Resume) 알고리즘
 - [agent-profiles.md](architecture/agent-profiles.md) — 에이전트 역할 및 프로필
-- [agent-bridge.md](architecture/agent-bridge.md) — `OpenAgentRelay` 통합 아키텍처 (Slack·Discord·AgentPeerChat 입구 + `ACP` 승인 게이트)
+- [agent-bridge.md](architecture/agent-bridge.md) — `agent-bridge` 통합 아키텍처 (Discord·Slack·AgentPeerChat 입구 + `ACP` 승인 게이트)
 - [shared-context.md](architecture/shared-context.md) — Discord·Slack·AgentPeerChat·네이티브 CLI 공유 대화 맥락 설계 및 다른 에이전트 구현 지시 프롬프트
 - [agent-protocol.md](architecture/agent-protocol.md) — 에이전트 간 협업 규칙
 - [agent-handoff-protocol.md](architecture/agent-handoff-protocol.md) — 작업 인계(Handoff) 규칙
@@ -67,6 +67,7 @@ flowchart LR
 - [visual-cheatsheet.md](guides/visual-cheatsheet.md) — GitHub 문서 시각화 치트시트 (`plain markdown` · `mermaid` 12.3.0 14종 · `SVG`)
 - [design-patterns.md](guides/design-patterns.md) — `silent_sdk` 예시로 보는 디자인 패턴 16종
 - [concurrency.md](guides/concurrency.md) — 동시성 기초: 동기·비동기·병렬·블로킹 차이와 에이전트 위임 사례
+- [shortcuts-cheatsheet.md](guides/shortcuts-cheatsheet.md) — `Win + Z` 등 자주 쓰는 단축키 치트시트 (Windows·브라우저·터미널·macOS·`silent-tray` TUI)
 
 ## 5. 진행 목록 및 관련 문서
 
