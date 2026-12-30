@@ -1,3 +1,4 @@
+# silent-log-exception: static smoke test stdout result
 import json
 import wyoming_moonshine_ko as m
 

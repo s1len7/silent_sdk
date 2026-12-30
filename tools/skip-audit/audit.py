@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# silent-log-exception: markdown audit table stdout output
 """셋업 모듈의 SKIP 판정 근거를 표로 뽑는다.
 
 판정 근거 신호: 실행 파일 존재(Test-Path/Get-Command), 레지스트리,

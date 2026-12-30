@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# silent-log-exception: CLI diff summary and HTML path stdout output
 """git diff를 폰에서 보는 색상 HTML 파일로 만든다.
 
 추적 파일 변경(스테이징 포함)과 신규(untracked) 파일을 함께 담는다.

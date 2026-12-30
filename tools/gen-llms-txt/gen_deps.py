@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# silent-log-exception: generator CLI summary and drift stderr message
 """Generate (or verify with --check) docs/deps.html by parsing org-chart.md directly."""
 from __future__ import annotations
 
