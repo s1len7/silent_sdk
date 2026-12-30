@@ -548,7 +548,7 @@ THEME = {
     "axis": "rgba(159,232,180,0.5)", "axis_dim": "rgba(159,232,180,0.6)",
     "spec_top_hi": "#eaffef", "spec_top": "#7dff9a", "spec_bottom": "rgba(18,92,44,0.85)",
 }
-VOICE_FOOTER = "[Space] 상태전환  [1/2/3] 모드  [v/Esc] 복귀  [q] 종료"
+VOICE_FOOTER = "[Space] 상태전환  [1/2/3] 모드  [a] 오브  [Esc/아무 키] 복귀"
 
 
 def render_nexus_frame(width=78, height=24, frame_no=0, names=None, color=None,
@@ -1383,14 +1383,6 @@ def run_tui(config_path, screensaver_img=None):
             elif len(key) == 1 and key.isascii() and key.isalpha():
                 ime_lang = "EN"
             kl = normalize_hotkey(key)
-            if kl == "q" or key == "esc":
-                break
-            if key == "click":
-                ss_show_orb = not ss_show_orb
-                continue
-            if kl == "w":
-                webbrowser.open("http://127.0.0.1:8777/tui?view=nexus")
-                continue
             if repo_size_view:
                 if kl in ("q", "d") or key == "esc":
                     repo_size_view = False
@@ -1434,6 +1426,14 @@ def run_tui(config_path, screensaver_img=None):
                     elif key in ("left", "backspace") and repo_path_parts:
                         repo_path_parts.pop()
                         repo_selected = 0
+                continue
+            if kl == "q" or key == "esc":
+                break
+            if key == "click":
+                ss_show_orb = not ss_show_orb
+                continue
+            if kl == "w":
+                webbrowser.open("http://127.0.0.1:8777/tui?view=nexus")
                 continue
             if kl == "d":
                 repo_size_view = True
