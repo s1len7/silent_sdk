@@ -159,9 +159,11 @@ function sizeRaw() {
   _c.font = BASE_FONT + 'px ui-monospace,Menlo,Consolas,monospace';
   const baseCw = _c.measureText('M').width;
   // 모든 페이지 공통: 실제 렌더 글자 크기는 BASE_FONT 고정, 칸·행 수만 화면에 맞춘다
-  const cols = Math.max(SS.minW, Math.floor(availW / baseCw));
+  // Shared viewport contract (tui.py VIEWPORT_PAD_W/H): usable cells are the
+  // full grid minus the padding reserved around it, then clamped to the min.
+  const cols = Math.max(SS.minW, Math.floor(availW / baseCw) - SS.padW);
   const rowH = BASE_FONT * 1.2;
-  const rows = Math.max(SS.minH, Math.floor(availH / rowH));
+  const rows = Math.max(SS.minH, Math.floor(availH / rowH) - SS.padH);
   const ch = rowH;
   const fontSize = BASE_FONT;
   scr.style.fontSize = fontSize + 'px';
