@@ -86,7 +86,7 @@
 | [ps-setup-module](skills/ps-setup-module/SKILL.md) | Windows setup 모듈(`setup-<기능>.ps1`)을 새로 만들거나 고칠 때 | 자체 작성 |
 | [reason-network-ops](skills/reason-network-ops/SKILL.md) | Reason Network MCP/OAuth 점검, `tier`(`push`/`pull`) 확인, 회전형 토큰 보호 절차 | 자체 작성 |
 | [remote-control](skills/remote-control/SKILL.md) | TailRemote 원격제어 점검·복구 및 화면·브라우저 자동화 도구 선택 시 | 자체 작성 |
-| [slack-relay-message](skills/slack-relay-message/SKILL.md) | Slack `#main-hub` `@Relay` 호출·응답 및 무응답 원인 진단 시 | 자체 작성 |
+| [slack-relay-message](skills/slack-relay-message/SKILL.md) | (레거시) Slack `#main-hub` `@Relay` 호출·응답 및 무응답 원인 진단 시 — 1순위 표준 채널은 Discord `#hub-main` | 자체 작성 |
 | [telegram-ops](skills/telegram-ops/SKILL.md) | `tools/silent-tray/agent-bridge/telegram`로 메시지 전송·수정·청소·고정·리액션·파일 전송·명령 메뉴를 다룰 때 | 자체 작성 |
 | [test-method](skills/test-method/SKILL.md) | 시험·진단·원인 찾기를 할 때 | 자체 작성 |
 | [todo](skills/todo/SKILL.md) | `TODO.md` 현황 조회·추천(`/todo`) 및 `origin/main` 완료 후보 대조(`/todo sync`) 시 | 자체 작성 |

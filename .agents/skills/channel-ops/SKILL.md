@@ -44,7 +44,7 @@ flowchart LR
    - 새 채널 첫 메시지로 `[공지]` 양식([agent-report-template.md](../../../docs/guides/agent-report-template.md))을 써서 **이전 아카이브 채널 링크**를 안내하고 고정한다.
 5. **감시 대상 ID 갱신 보고**:
    - 채널 ID가 바뀌었으므로 새 채널 ID를 **표준 채널/보고선**으로 공유해, ID 고정 폴링 봇(`Pickle` 등)의 설정이 누락되지 않게 한다.
-   - `allowed_channel_ids`가 비어 있는(`[]`) `OpenAgentRelay` 봇들은 공개 채널 생성 시 별도 초대 없이 자동 연결된다.
+   - `allowed_channel_ids`가 비어 있는(`[]`) `agent-bridge` 봇들은 공개 채널 생성 시 별도 초대 없이 자동 연결된다.
 6. **선택 요약 (AI 개입 최소화)**:
    - 핵심 결정 사항 5~10줄 요약이 필요할 때만, **비밀값·비공개 코드가 없는 공개 채널**에 한해 1회 요약해 새 채널 고정 글에 덧붙인다.
 
