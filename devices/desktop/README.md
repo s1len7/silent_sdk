@@ -140,9 +140,11 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
 ### PowerToys
 
 - Setup: [scripts/setup-powertoys.ps1](scripts/setup-powertoys.ps1) (최신 버전)
-  - 다시 실행 시: 설치돼 있고(PC 전체 또는 사용자 단위) 창 억제·ZoomIt 설정이 돼 있으면 건너뜀. 설치만 돼 있으면 설정만 적용
+  - 다시 실행 시: 설치돼 있고 아래 설정이 모두 맞으면 건너뜀. 어긋난 설정만 고침
   - 설치 후 환영 창, 새로운 기능(What's new) 창을 띄우지 않음
   - ZoomIt 활성화 (정책으로 켜서 PowerToys 설정에서 끌 수 없음)
+  - 자동 시작 켜고 FancyZones 활성화
+  - 3번 모니터(Samsung U32J59x 세로 `2160×3840`) 배율 175%, FancyZones 2행 칸(첫 행 2열·둘째 행 1열, 행·열 비율 50/50, 간격 16) 보장. 모니터 식별값은 실행할 때 장비에서 읽어 공개 저장소에 적지 않음. 배율·비율·간격은 [scripts/powertoys.json](scripts/powertoys.json)에서 바꿈
 
 <!--
 ### ZoomIt
