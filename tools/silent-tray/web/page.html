@@ -340,6 +340,7 @@ async function fetcher(gen) {
     try {
       const [w, h] = size();
       const q = new URLSearchParams({view, frame: fetchFrame, w, h, state, orb: orb ? '1' : '0', input: chatInput.value});
+      if (view === 'nexus') { if (nexusMin) q.set('min', '1'); if (!nexusFocus) q.set('focus', '0'); }
       if (token) q.set('t', token);
       const r = await fetch('/api/frame?' + q);
       if (r.status === 401) {
@@ -348,6 +349,7 @@ async function fetcher(gen) {
       }
       const data = await r.json();
       if (gen !== generation) break;
+      if (data.btn) nexusBtn = data.btn;
       queue.push(data.ansi);
       fetchFrame += 1;  // 콘솔과 같은 프레임당 1
     } catch (e) {
@@ -371,11 +373,48 @@ function reset() {
   if (view === 'monitor') refreshMonitor();
   document.getElementById('chat').style.display = (view === 'chat' || view === 'nexus') ? 'block' : 'none';
   document.body.classList.toggle('nexus', view === 'nexus');
+  if (view === 'nexus' && nexusFocus) chatInput.focus();
+  else if (view !== 'chat' && document.activeElement === chatInput) chatInput.blur();
   if (view === 'chat' || view === 'nexus') fitChat();
   if (view === 'main' || view === 'screensaver' || view === 'nexus') fetcher(generation);
   if (view === 'visualizer') startMic();
 }
 let nextShow = 0;
+// Nexus 채팅창 최소화/복원([_] ↔ [□]·Tab)과 포커스(채팅 입력란) 상태.
+// 버튼·채팅 영역 위치는 서버가 tui.py 레이아웃으로 알려준다(nexusBtn)
+let nexusMin = false, nexusBtn = null, nexusFocus = true;
+function setNexusFocus(on) {
+  if (nexusFocus === on) return;
+  nexusFocus = on;
+  reset();
+}
+function toggleNexusMin() {
+  if (view !== 'nexus') return;
+  nexusMin = !nexusMin;
+  nexusFocus = !nexusMin;  // 최소화하면 포커스 해제, 복원하면 채팅 포커스
+  reset();
+}
+function nexusCell(e) {
+  if (view !== 'nexus') return null;
+  const screen = scr.querySelector('.xterm-screen');
+  if (!screen) return null;
+  const r = screen.getBoundingClientRect(), [w, h] = size();
+  if (!r.width || !r.height) return null;
+  const col = Math.floor((e.clientX - r.left) / (r.width / w));
+  const row = Math.floor((e.clientY - r.top) / (r.height / h));
+  if (col < 0 || row < 0 || col >= w || row >= h) return null;
+  return {row, col};
+}
+function nexusHit(e) {
+  const c = nexusCell(e);
+  if (!c || !nexusBtn) return false;
+  return c.row === nexusBtn.row && c.col >= nexusBtn.col && c.col < nexusBtn.col + nexusBtn.w;
+}
+function nexusInChat(e) {
+  const c = nexusCell(e);
+  if (!c || !nexusBtn) return false;
+  return c.row >= nexusBtn.chat_row && c.row < nexusBtn.height;
+}
 function display(now) {
   if (view === 'visualizer') {
     // 콘솔과 같은 15fps로만 그린다 (rAF 60fps로 그리면 표시 fps가 거짓이 된다)
@@ -413,6 +452,7 @@ function display(now) {
 }
 document.querySelectorAll('[data-view]').forEach(b => b.onclick = () => {
   view = b.dataset.view;
+  if (view === 'nexus') { nexusMin = false; nexusFocus = true; }  // 넥서스 진입 기본: 채팅 포커스
   document.querySelectorAll('[data-view]').forEach(x => x.classList.toggle('on', x === b));
   reset();
 });
@@ -504,11 +544,18 @@ async function sendChat() {
 }
 chatInput.addEventListener('keydown', e => {
   e.stopPropagation();
-  if (e.key === 'Enter') sendChat();
+  if (e.key === 'Tab' && view === 'nexus') { e.preventDefault(); toggleNexusMin(); return; }
+  if (e.key === 'Enter') {
+    const cmd = chatInput.value.trim().toLowerCase();
+    if (view === 'nexus' && (cmd === '/monitor' || cmd === '/mon' || cmd === '/모니터')) {
+      chatInput.value = ''; setView('main'); return;
+    }
+    sendChat();
+  }
 });
 addEventListener('resize', () => { if (view === 'chat' || view === 'nexus') fitChat(); });
 seedChat();
-scr.addEventListener('click', () => chatInput.focus());
+scr.addEventListener('click', () => { if (view !== 'nexus') chatInput.focus(); });
 chatInput.focus();
 // OpenUltron 채팅 실시간 반영: 기록을 2초마다 확인해 새 항목만 붙인다.
 const ultronSeen = new Set();
@@ -554,15 +601,29 @@ const VIEWS = SS.views;
 function setView(v) { document.querySelector('[data-view="' + v + '"]').click(); }
 function setState(v) { state = v; reset(); }
 addEventListener('keydown', e => {
+  if (e.key === 'Tab' && view === 'nexus') { e.preventDefault(); toggleNexusMin(); return; }
   if (e.key === ' ') { e.preventDefault(); setState(STATES[(STATES.indexOf(state) + 1) % STATES.length]); }
   else if (e.key >= '1' && e.key <= '6') setView(VIEWS[Number(e.key) - 1]);
   else if (e.key === 'a' || e.key === 'A') document.getElementById('orb').click();
+  else if ((e.key === 'm' || e.key === 'M') && view === 'nexus' && !nexusFocus) setView('main');
   else if (e.key === 'Escape') setView('main');
   else if (e.key === 'f' || e.key === 'F') document.documentElement.requestFullscreen?.();
 });
-// 마우스: 화면 클릭=오브 토글, 더블클릭=전체화면, 휠=상태 전환
+// 마우스: 화면 클릭=오브 토글(Nexus에서는 [_]/[□]=최소화·복원, 채팅창 안=포커스, 바깥=포커스 해제), 더블클릭=전체화면, 휠=상태 전환
 for (const el of [cv, scr]) {
-  el.addEventListener('click', () => document.getElementById('orb').click());
+  el.addEventListener('click', e => {
+    if (el === scr && view === 'nexus') {
+      if (nexusHit(e)) { toggleNexusMin(); return; }
+      if (nexusInChat(e)) {
+        if (nexusMin) toggleNexusMin();  // 최소화된 바를 누르면 복원+포커스
+        else setNexusFocus(true);
+        return;
+      }
+      setNexusFocus(false);
+      return;
+    }
+    document.getElementById('orb').click();
+  });
   el.addEventListener('dblclick', () => document.documentElement.requestFullscreen?.());
   el.addEventListener('wheel', e => {
     e.preventDefault();
