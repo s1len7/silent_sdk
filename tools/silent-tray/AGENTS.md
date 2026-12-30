@@ -9,13 +9,24 @@ README는 비개발자 표현으로 쓰고, 기술적인 내용은 이 문서에
 - 웹 페이지의 TUI 화면(Nexus·TUI Monitor·VUI·Chatting)은 콘솔 TUI와 같은 배치·키·수치를 따르고, 둥근 모서리 같은 GUI 장식을 넣지 않는다. 프레임은 박스 드로잉으로 완전히 닫는다.
 - 테마 컬러는 `core.THEMES`(`crt-green`·`ega`·`codec`)가 단일 정본이고, 설정은 `tray-config.json`의 `tui.theme`(기본 `crt-green`)다. `core.get_tui_theme`/`set_tui_theme`/`get_theme_palette`로 읽고 쓰며, 화면 코드에 색을 직접 박지 않는다. TUI `/theme <이름>`, CLI `theme`/`theme-set`, 웹 `/api/theme`·상단 테마 셀렉트, `/api/frame?theme=`가 모두 같은 정본을 쓴다. `ega` 팔레트는 IBM EGA 16색(`core.EGA_16`) 밖의 색을 쓰지 않고, `codec`의 무전 태그(`140.85 · PTT`)는 `headerTag` 메타데이터가 있는 테마에만 붙는다.
 - TUI 화면 렌더링은 `tui.py` 한 곳에서만 한다. 웹은 서버 프레임을 표시만 하고, 같은 화면을 자바스크립트로 다시 그리지 않는다.
-- 탭·화면 이름도 이 구분을 드러낸다. TUI 쪽은 `TUI Monitor`, GUI 쪽은 `GUI Monitor`처럼 접두사로 구분한다.
+- 탭·화면 이름도 이 구분을 드러낸다. 콘솔 화면 이름은 `TUI Monitor`(웹 탭 라벨은 `Monitor`, `data-view="main"`)다. 구 `GUI Monitor` 탭은 없앴고 그 기능은 `Monitor` 탭과 `Settings` 탭으로 합쳤다. 웹 탭은 `Nexus`·`Monitor`·`Chatting`·`Repo Size`·`M11`·`Settings` 여섯 개이며 `SS["views"]`와 1:1로 맞춘다.
 
 ## 화면 전환키
 
 - TUI·웹 공통 화면 전환키는 `tray-config.json`의 `tui.keybindings`(`prevView`/`nextView`, 기본 `left`/`right`)가 단일 정본이다. `core.load_tui_keybindings()`가 기본값과 병합해 읽고(TUI `run_tui`와 웹 `web/tui_page.py` → `SS.keybindings`), 잘못된 설정은 기본값으로 폴백한다.
 - TUI는 `core.VIEW_ORDER`(nexus → monitor → repo_size → screensaver) 순으로 순환한다. Nexus 채팅 입력란 포커스 중(`nexus_focused and not nexus_minimized`)에는 방향키를 빼앗지 않고 블러·최소화 상태에서만 화면을 바꾼다. repo_size 뷰의 폴더 진입·상위 이동은 `Enter`/`l`, `Backspace`/`h`로 유지한다.
-- 웹은 상단 탭(`data-view`)을 같은 설정 키로 순환 전환하며 `<input>`/`<textarea>` 포커스 중에는 가로채지 않는다.
+- 웹은 상단 탭(`data-view`)을 같은 설정 키로 순환 전환하며 `<input>`/`<textarea>` 포커스 중에는 가로채지 않는다. `M11` 탭에서는 `Tab`(패널 전환)·`↑`/`↓`·`Enter`·`Backspace` 등 M11 파일 탐색 키를 먼저 처리한다.
+
+## M11 탭 (읽기 전용)
+
+- `M11` 탭은 `tools/m11-opentui/src/{theme,config,fs}.ts`를 색·표시 형식의 정본으로 삼는다(확장자색: `exe/com` `#55FF55`, `bat/cmd` `#FFFF55`, `doc/txt/md/hlp` `#00AAAA`, 기본 `#AAAAAA`, 디렉터리 `#AA5500`). `web/tui_page.py`의 `M11_EXT_COLORS` 등과 `SS.m11` 주입값을 `theme.ts`와 어긋나게 두지 않는다.
+- 서버 API `GET /api/m11/list`는 `read_allowed(query)` 인증과 `REPO_ROOT`(저장소 루트) 경계 검증을 함께 한다. `..` 세그먼트는 400, 심볼릭 링크 등으로 루트를 벗어나면 403, 없으면 404, 디렉터리가 아니면 400이다.
+- 웹 1차는 읽기 전용이다. 복사·이동·삭제·이름 변경·폴더 만들기·파일 실행·드라이브 전환·MCD·QCD·에이전트 슬롯은 넣지 않고 `READ-ONLY` 배지와 안내 문구로만 표시한다(가짜 버튼 금지).
+
+## Settings 탭
+
+- `Settings` 탭은 `tray-config.json`을 단일 정본으로 테마(`tui.theme`)·음성 백엔드(`voice.backend`)·화면 전환키(`tui.keybindings`)·저사양 코드레인 기본값(`tui.rain`)·인증(로그인/토큰)을 한곳에서 편집한다.
+- `GET /api/settings`는 `read_allowed(query)`, `POST /api/settings`는 `authenticated(query)`를 검증한다. 저장은 `core.save_tui_settings()`가 검증 후 `_save_raw_config()`로 원자적 UTF-8(`.tmp` → `os.replace`) 저장하며, 잘못된 값은 400이고 파일을 바꾸지 않는다. 테마·전환키·`rain`의 읽기/쓰기 정본은 `core.py` 한 곳이다.
 
 ## 싱글톤 구조
 
@@ -45,7 +56,7 @@ README는 비개발자 표현으로 쓰고, 기술적인 내용은 이 문서에
 - 모든 요청에 `?t=` 토큰이 필요합니다. 토큰은 `monitor-token.txt`(gitignore)에 처음 실행 때 생성되고, 트레이 메뉴의 URL 복사·열기가 이 파일을 읽습니다. 토큰 값을 문서·커밋·채팅에 넣지 않습니다.
 - 상태 판정은 트레이와 같습니다. `tray-config.json`의 `process`+`match`로 프로세스를 찾고, 포트가 있으면 응답까지 확인합니다. 상태 조회는 Win32 API(ctypes)로 프로세스 명령줄을 직접 읽어 수십 ms 안에 끝나고 1초 캐시합니다. 예약 작업 상태만 PowerShell로 15초마다 배경 갱신합니다.
 - 켜기는 예약 작업 시작입니다. 작업이 Disabled면 시작 자체가 안 되므로, 켤 때만 Enable하고 시작 직후 다시 Disable해 로그인 자동 시작 설정을 원래대로 둡니다. 끄기는 예약 작업 중지 후 match 프로세스 종료입니다. 이름은 설정에 있는 것만 허용하고, 트레이 자신과 서버 자신은 대상에서 제외합니다.
-- API는 `GET /`(모바일 페이지), `GET /api/status`, `POST /api/start`, `POST /api/stop`입니다. 페이지는 외부 리소스 없이 인라인 CSS/JS만 쓰고 5초마다 새로고침합니다.
+- API는 `GET /`(모바일 페이지), `GET /api/status`, `POST /api/start`, `POST /api/stop`, `GET /api/m11/list`, `GET`/`POST /api/settings`, `GET`/`POST /api/theme`, `GET`/`POST /api/voice`, `GET /api/frame`, `GET /api/repo-size`, `GET /api/resources`입니다. 페이지는 외부 리소스 없이 인라인 CSS/JS만 쓰고 5초마다 새로고침합니다.
 
 ## 저장소 용량 서브기능
 

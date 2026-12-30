@@ -1227,6 +1227,95 @@ def get_theme_palette(theme=None, config_path=None, base_dir=None):
     return THEMES.get(name, THEMES[DEFAULT_TUI_THEME])
 
 
+# --- 저사양 코드레인 기본값·통합 설정 (tray-config.json tui.* 단일 정본) ---
+DEFAULT_TUI_RAIN = True
+
+
+def get_tui_rain(config_path=None, base_dir=None):
+    """tray-config.json의 tui.rain(코드레인 기본값). 없거나 잘못되면 True."""
+    path = _theme_config_path(config_path, base_dir)
+    try:
+        cfg = _load_raw_config(path)
+    except Exception:
+        return DEFAULT_TUI_RAIN
+    if not isinstance(cfg, dict):
+        return DEFAULT_TUI_RAIN
+    tui_cfg = cfg.get("tui")
+    if not isinstance(tui_cfg, dict):
+        return DEFAULT_TUI_RAIN
+    value = tui_cfg.get("rain")
+    return value if isinstance(value, bool) else DEFAULT_TUI_RAIN
+
+
+def get_tui_settings(config_path=None, base_dir=None):
+    """Settings 탭이 읽는 tray-config.json tui 설정 묶음(단일 정본)."""
+    path = _theme_config_path(config_path, base_dir)
+    return {
+        "theme": get_tui_theme(config_path=path),
+        "themes": list(THEME_NAMES),
+        "themeLabels": {name: str(pal.get("label") or name) for name, pal in THEMES.items()},
+        "keybindings": load_tui_keybindings(config_path=path),
+        "rain": get_tui_rain(config_path=path),
+    }
+
+
+def save_tui_settings(changes, config_path=None, base_dir=None):
+    """tui 설정(theme·keybindings·rain)을 검증해 tray-config.json에 원자적 UTF-8 저장한다.
+
+    변경 가능한 키만 받고, 하나라도 잘못되면 파일을 건드리지 않고 ValueError를 낸다.
+    """
+    if not isinstance(changes, dict):
+        raise ValueError("settings payload must be an object")
+    allowed = {"theme", "keybindings", "rain"}
+    unknown = sorted(set(changes) - allowed)
+    if unknown:
+        raise ValueError("unsupported settings: %s" % ", ".join(unknown))
+    if not changes:
+        raise ValueError("no settings to update")
+
+    updates = {}
+    if "theme" in changes:
+        name = str(changes.get("theme") or "").strip().lower()
+        if name not in THEMES:
+            raise ValueError(f"unsupported tui.theme: {changes.get('theme')!r} (expected one of {THEME_NAMES})")
+        updates["theme"] = name
+    if "rain" in changes:
+        if not isinstance(changes.get("rain"), bool):
+            raise ValueError("tui.rain must be a boolean")
+        updates["rain"] = changes["rain"]
+    path = _theme_config_path(config_path, base_dir)
+    if "keybindings" in changes:
+        kb_in = changes.get("keybindings")
+        if not isinstance(kb_in, dict):
+            raise ValueError("tui.keybindings must be an object")
+        extra = sorted(set(kb_in) - set(DEFAULT_TUI_KEYBINDINGS))
+        if extra:
+            raise ValueError("unsupported tui.keybindings: %s" % ", ".join(extra))
+        kb = load_tui_keybindings(config_path=path)
+        for key in DEFAULT_TUI_KEYBINDINGS:
+            if key in kb_in:
+                val = kb_in.get(key)
+                if not isinstance(val, str) or not val.strip():
+                    raise ValueError(f"tui.keybindings.{key} must be a non-empty string")
+                kb[key] = val.strip()
+        updates["keybindings"] = kb
+
+    try:
+        cfg = _load_raw_config(path)
+    except FileNotFoundError:
+        cfg = {}
+    if not isinstance(cfg, dict):
+        cfg = {}
+    tui_cfg = cfg.get("tui")
+    if not isinstance(tui_cfg, dict):
+        tui_cfg = {}
+    for key, value in updates.items():
+        tui_cfg[key] = value
+    cfg["tui"] = tui_cfg
+    _save_raw_config(path, cfg)
+    return get_tui_settings(config_path=path)
+
+
 # --- 크로스플랫폼 OS 어댑터(platform_ops.py) 얇은 연결 ---
 # 공통 구현의 정본은 platform_ops.py이며 core는 재노출만 한다.
 # (함수 정의가 끝난 뒤에 import해 순환 import를 피한다)

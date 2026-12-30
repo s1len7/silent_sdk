@@ -277,24 +277,28 @@ class VoiceApiTest(unittest.TestCase):
 
 
 class VoicePageAndTrayTest(unittest.TestCase):
-    def test_page_has_voice_switch_ui(self):
+    def test_page_has_voice_switch_ui_in_settings_tab(self):
         page = (HERE / "web" / "page.html").read_text(encoding="utf-8")
-        self.assertIn('id="monVoice"', page)
-        self.assertIn('data-voice="builtin"', page)
-        self.assertIn('data-voice="glassist"', page)
-        self.assertIn('id="monVoiceMsg"', page)
-        self.assertIn('id="monVoiceInfo"', page)
-        self.assertIn("음성 백엔드", page)
-        self.assertIn("내장 음성 (builtin)", page)
-        self.assertIn("GLaSSIST (glassist)", page)
+        settings = page[page.index('<div id="settings">'):page.index('<script>')]
+        self.assertIn('id="setVoice"', settings)
+        self.assertIn('data-voice="builtin"', settings)
+        self.assertIn('data-voice="glassist"', settings)
+        self.assertIn('id="setVoiceMsg"', settings)
+        self.assertIn('id="setVoiceInfo"', settings)
+        self.assertIn("음성 백엔드", settings)
+        self.assertIn("내장 음성 (builtin)", settings)
+        self.assertIn("GLaSSIST (glassist)", settings)
         self.assertIn("fetch('/api/voice')", page)
         self.assertIn("fetch('/api/voice', { method: 'POST'", page)
         self.assertIn("monVoiceSwitch", page)
+        # 구 GUI Monitor 탭의 음성 UI 는 settings 밖(#main)에 남아 있지 않다
+        main = page[page.index('<div id="main">'):page.index('<div id="m11">')]
+        self.assertNotIn('data-voice=', main)
 
     def test_voice_section_uses_no_external_resources(self):
         page = (HERE / "web" / "page.html").read_text(encoding="utf-8")
-        start = page.index('id="monVoice"')
-        end = page.index('id="monList"')
+        start = page.index('id="setVoice"')
+        end = page.index('id="setPrevView"')
         section = page[start:end]
         self.assertNotIn("http://", section)
         self.assertNotIn("https://", section)

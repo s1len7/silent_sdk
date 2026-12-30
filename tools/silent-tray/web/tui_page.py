@@ -2,8 +2,11 @@
 # 모니터 서버(monitor-server.py)가 /tui 경로로 이 페이지를 서빙하고,
 # /api/frame·/api/names도 같은 서버·같은 인증으로 제공한다.
 # 상수는 tui.py에서 주입받아 콘솔과 어긋나지 않는다.
+import functools
 import json
+import os
 import re
+import shutil
 import sys
 import threading
 import time
@@ -210,6 +213,247 @@ def repo_size_payload(query, root=None):
     }
 
 
+# --- M11 탭: Mdir III 스타일 읽기 전용 듀얼 패널 파일 탐색 ---
+# 색·레이아웃·표시 형식의 정본은 tools/m11-opentui/src/{theme,config,fs}.ts 다.
+# REPO_ROOT 경계 안의 목록 읽기만 제공하고 복사·이동·삭제 같은 파괴적 조작은 하지 않는다.
+M11_EXT_COLORS = {
+    "com": "#55FF55", "exe": "#55FF55",
+    "bat": "#FFFF55", "cmd": "#FFFF55",
+    "doc": "#00AAAA", "hlp": "#00AAAA", "md": "#00AAAA", "txt": "#00AAAA",
+    "zip": "#AAAAAA", "go": "#AAAAAA", "json": "#AAAAAA", "ts": "#AAAAAA",
+}
+M11_DIR_COLOR = "#AA5500"
+M11_DEFAULT_FILE_COLOR = "#AAAAAA"
+M11_SORT_MODES = ("name", "ext", "size", "date", "none")
+M11_DEFAULT_SORT = "name"
+M11_SORT_LABELS = {"name": "Name", "ext": "Ext", "size": "Size", "date": "Date", "none": "None"}
+M11_LAYOUT = {
+    "markWidth": 1, "columnGap": 1, "extWidth": 4, "sizeWidth": 10,
+    "timeWidth": 14, "nameMinWidth": 6, "nameMaxWidth": 30,
+}
+
+
+class M11PathError(Exception):
+    """M11 경로 검증 실패(status: 400/403/404)를 HTTP 응답으로 전달한다."""
+
+    def __init__(self, status, message):
+        super().__init__(message)
+        self.status = int(status)
+        self.message = str(message)
+
+
+def m11_root(repo_root=None):
+    base = str(repo_root) if repo_root is not None else str(Path(__file__).resolve().parents[2])
+    return Path(os.path.realpath(base))
+
+
+def m11_validate_path(raw, root):
+    """REPO_ROOT 경계 안의 디렉터리 경로만 허용한다. '..'는 400, 경계 이탈은 403."""
+    text = str(raw if raw is not None else "")
+    if "\0" in text:
+        raise M11PathError(400, "invalid path")
+    text = text.replace("\\", "/")
+    parts = [p for p in text.split("/") if p not in ("", ".")]
+    if any(p == ".." for p in parts):
+        raise M11PathError(400, "parent traversal is not allowed")
+    if text.startswith("/") or (len(text) > 1 and text[1] == ":"):
+        candidate = Path(text)
+    else:
+        candidate = root.joinpath(*parts)
+    resolved = Path(os.path.realpath(str(candidate)))
+    if resolved != root and root not in resolved.parents:
+        raise M11PathError(403, "path escapes repository root")
+    if not resolved.exists():
+        raise M11PathError(404, "path not found")
+    if not resolved.is_dir():
+        raise M11PathError(400, "not a directory")
+    return resolved
+
+
+def _m11_rel(path, root):
+    rel = path.relative_to(root)
+    text = rel.as_posix()
+    return "" if text == "." else text
+
+
+def m11_split_ext(name):
+    """fs.ts splitExt와 같은 규칙: 마지막 점 이전이 이름, 이후가 확장자."""
+    idx = str(name).rfind(".")
+    if idx <= 0:
+        return str(name), ""
+    return str(name)[:idx], str(name)[idx + 1:]
+
+
+def m11_format_size(n):
+    """fs.ts formatSize와 같은 표기: 1024 단위 K/M/G/T, 소수 1자리."""
+    n = max(0, int(n or 0))
+    base = 1024
+    if n < base:
+        return str(n)
+    value = n / base
+    units = ("K", "M", "G", "T")
+    idx = 0
+    while value >= base and idx < len(units) - 1:
+        value /= base
+        idx += 1
+    rounded = float("%.1f" % value)
+    if rounded >= base and idx < len(units) - 1:
+        rounded = float("%.1f" % (rounded / base))
+        idx += 1
+    text = ("%.1f" % rounded).rstrip("0").rstrip(".")
+    return text + units[idx]
+
+
+def m11_format_datetime(ts):
+    """fs.ts formatDateTime과 같은 YY-MM-DD HH:mm (로컬 시각)."""
+    try:
+        return time.strftime("%y-%m-%d %H:%M", time.localtime(float(ts)))
+    except (TypeError, ValueError, OSError):
+        return ""
+
+
+def m11_ext_color(ext, is_dir=False):
+    if is_dir:
+        return M11_DIR_COLOR
+    return M11_EXT_COLORS.get(str(ext or "").lower(), M11_DEFAULT_FILE_COLOR)
+
+
+def m11_volume_label(path):
+    match = re.match(r"^([A-Za-z]):", str(path))
+    if match:
+        return "Volume [%s_DRIVE]" % match.group(1).upper()
+    return "Volume [ROOT]"
+
+
+def m11_display_path(dir_path):
+    sep = "\\" if os.name == "nt" else "/"
+    text = str(dir_path)
+    if not text.endswith(sep):
+        text += sep
+    return "Path %s*.*" % text
+
+
+def _m11_compare(a, b, sort, reverse):
+    # fs.ts compareEntries: 디렉터리는 방향과 무관하게 파일보다 먼저.
+    if a["is_dir"] != b["is_dir"]:
+        return -1 if a["is_dir"] else 1
+    if sort == "none":
+        cmp = 0
+    elif sort == "ext":
+        ea, eb = a.get("ext_raw", ""), b.get("ext_raw", "")
+        cmp = -1 if ea < eb else (1 if ea > eb else 0)
+    elif sort == "size":
+        cmp = a["size"] - b["size"]
+    elif sort == "date":
+        cmp = a["mtime"] - b["mtime"]
+    else:
+        an, bn = a["name"].lower(), b["name"].lower()
+        cmp = -1 if an < bn else (1 if an > bn else 0)
+    if cmp == 0:
+        an, bn = a["name"].lower(), b["name"].lower()
+        cmp = -1 if an < bn else (1 if an > bn else 0)
+    return -cmp if reverse else cmp
+
+
+def m11_listing(path="", root=None, sort="name", reverse=False, show_hidden=False):
+    """M11 읽기 전용 목록 하나를 만든다. 경계 이탈 시 M11PathError."""
+    root_path = m11_root(root)
+    if not root_path.exists() or not root_path.is_dir():
+        raise M11PathError(404, "repository root not found")
+    dir_path = m11_validate_path(path, root_path)
+    sort = str(sort or M11_DEFAULT_SORT).strip().lower()
+    if sort not in M11_SORT_MODES:
+        sort = M11_DEFAULT_SORT
+
+    entries = []
+    if dir_path != root_path:
+        parent = dir_path.parent
+        try:
+            up_mtime = int(parent.stat().st_mtime)
+        except OSError:
+            up_mtime = 0
+        entries.append({
+            "name": "..", "is_up": True, "is_dir": True, "is_symlink": False,
+            "hidden": False, "ext": "", "size": 0, "size_text": "[ Up-Dir ]",
+            "mtime": up_mtime, "time": m11_format_datetime(up_mtime),
+            "rel": _m11_rel(parent, root_path),
+            "color": M11_DIR_COLOR,
+        })
+
+    try:
+        names = os.listdir(dir_path)
+    except OSError:
+        raise M11PathError(403, "cannot read directory")
+    items = []
+    for name in names:
+        hidden = name.startswith(".")
+        if hidden and not show_hidden:
+            continue
+        full = dir_path / name
+        try:
+            st = os.lstat(str(full))
+        except OSError:
+            continue
+        is_symlink = os.path.islink(str(full))
+        is_dir = os.path.isdir(str(full))
+        base, ext_raw = m11_split_ext(name)
+        size = 0 if is_dir else int(st.st_size)
+        mtime = int(st.st_mtime)
+        items.append({
+            "name": name, "is_up": False, "is_dir": is_dir, "is_symlink": is_symlink,
+            "hidden": hidden, "ext_raw": ext_raw,
+            "ext": ext_raw.upper() if not is_dir else ext_raw.upper(),
+            "size": size,
+            "size_text": "[ SubDir ]" if is_dir else m11_format_size(size),
+            "mtime": mtime, "time": m11_format_datetime(mtime),
+            "rel": _m11_rel(full, root_path) if full == root_path or root_path in full.parents else name,
+            "color": m11_ext_color(ext_raw, is_dir),
+        })
+    items.sort(key=functools.cmp_to_key(lambda a, b: _m11_compare(a, b, sort, reverse)))
+    entries.extend(items)
+
+    files = sum(1 for e in items if not e["is_dir"])
+    dirs = sum(1 for e in items if e["is_dir"])
+    total_bytes = sum(e["size"] for e in items if not e["is_dir"])
+    free = total = 0
+    try:
+        usage = shutil.disk_usage(str(dir_path))
+        free, total = int(usage.free), int(usage.total)
+    except OSError:
+        pass
+    parent_rel = None
+    if dir_path != root_path:
+        parent_rel = _m11_rel(dir_path.parent, root_path)
+    return {
+        "root": str(root_path),
+        "path": _m11_rel(dir_path, root_path),
+        "parent": parent_rel,
+        "abs": str(dir_path),
+        "display_path": m11_display_path(dir_path),
+        "volume": m11_volume_label(dir_path),
+        "sort": sort, "reverse": bool(reverse), "show_hidden": bool(show_hidden),
+        "default_sort": M11_DEFAULT_SORT,
+        "sort_label": M11_SORT_LABELS.get(sort, sort),
+        "read_only": True,
+        "counts": {
+            "files": files, "dirs": dirs, "bytes": total_bytes,
+            "bytes_text": m11_format_size(total_bytes),
+            "free": free, "free_text": m11_format_size(free),
+            "total": total, "total_text": m11_format_size(total),
+        },
+        "entries": entries,
+    }
+
+
+def m11_payload(query, root=None):
+    """/api/m11/list 응답(dict). REPO_ROOT 경계는 m11_validate_path가 강제한다."""
+    raw_path = (query.get("path") or [""])[0]
+    sort = str((query.get("sort") or [M11_DEFAULT_SORT])[0] or M11_DEFAULT_SORT).strip().lower()
+    reverse = str((query.get("reverse") or ["0"])[0]).lower() in ("1", "true")
+    show_hidden = str((query.get("hidden") or ["0"])[0]).lower() in ("1", "true")
+    return m11_listing(raw_path, root=root, sort=sort, reverse=reverse, show_hidden=show_hidden)
+
+
 chat_log = ["[sys] agent-bridge(junie)에 연결됐습니다."]
 
 
@@ -325,7 +569,17 @@ def page_html(port, config_path=None):
         "theme": tui.THEME,
         "baseFont": tui.BASE_FONT_PX,
         "states": list(tui.VOICE_STATES),
-        "views": ["nexus", "main", "monitor", "chat", "repo"],
+        "views": ["nexus", "main", "chat", "repo", "m11", "settings"],
+        # 저사양 코드레인 기본값(tray-config.json tui.rain)
+        "rain": core.get_tui_rain(config_path=config_path, base_dir=TRAY),
+        # M11 탭 색 정본(tools/m11-opentui/src/theme.ts)을 그대로 주입한다
+        "m11": {
+            "extColors": dict(M11_EXT_COLORS),
+            "dirColor": M11_DIR_COLOR,
+            "defaultFileColor": M11_DEFAULT_FILE_COLOR,
+            "sortDefault": M11_DEFAULT_SORT,
+            "sortModes": list(M11_SORT_MODES),
+        },
         "minW": tui.MIN_TERM_W,
         "minH": tui.MIN_TERM_H,
         "padW": tui.VIEWPORT_PAD_W,

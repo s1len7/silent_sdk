@@ -264,6 +264,7 @@
   },
   "tui": {
     "theme": "crt-green",
+    "rain": true,
     "keybindings": {
       "prevView": "left",
       "nextView": "right"

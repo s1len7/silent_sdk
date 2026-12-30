@@ -146,7 +146,8 @@ class NexusRainKeyTest(unittest.TestCase):
 class RainToggleWiringTest(unittest.TestCase):
     def test_tui_run_loop_passes_show_rain(self):
         text = (ROOT / "tui.py").read_text(encoding="utf-8")
-        self.assertIn("ss_show_rain = True", text)
+        # 저사양 코드레인 기본값은 tray-config.json tui.rain(core.get_tui_rain)이 정본이다
+        self.assertIn("ss_show_rain = core.get_tui_rain(config_path=config_path, base_dir=base_dir)", text)
         self.assertIn("show_rain=ss_show_rain", text)
         self.assertIn('elif r["command"] == "rain":', text)
         self.assertIn('elif kl == "r":', text)
@@ -173,6 +174,8 @@ class RainToggleWiringTest(unittest.TestCase):
         page = (ROOT / "web" / "page.html").read_text(encoding="utf-8")
         self.assertIn('<button id="rain" class="on">레인</button>', page)
         self.assertIn("params.get('rain') !== '0'", page)
+        self.assertIn("SS.rain !== false", page)
+        self.assertIn("id=\"setRain\"", page)
         self.assertIn("rain: rain ? '1' : '0'", page)
         self.assertIn("document.getElementById('rain').onclick", page)
         self.assertIn("document.getElementById('rain').classList.toggle('on', rain)", page)

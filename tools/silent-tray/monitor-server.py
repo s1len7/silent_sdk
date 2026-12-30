@@ -397,6 +397,27 @@ def make_handler(config_path, token, auth_path, port=8777, repo_root=None):
                 except Exception as exc:
                     return self.send_json(500, {"error": str(exc)})
                 return self.send_json(200, data, extra)
+            if parsed.path == "/api/m11/list":
+                # M11 탭: REPO_ROOT 경계 안의 읽기 전용 목록. '..' 400, 경계 이탈 403.
+                if not self.read_allowed(query):
+                    return self.send_json(401, {"error": "unauthorized"})
+                try:
+                    data = tui_page.m11_payload(query, root=repo_root)
+                except tui_page.M11PathError as exc:
+                    return self.send_json(exc.status, {"error": exc.message})
+                except Exception as exc:
+                    return self.send_json(500, {"error": str(exc)[:300]})
+                return self.send_json(200, data, extra)
+            if parsed.path == "/api/settings":
+                # Settings 탭: tray-config.json 단일 정본 읽기(read_allowed → authenticated 검증 포함)
+                if not self.read_allowed(query):
+                    return self.send_json(401, {"error": "unauthorized"})
+                try:
+                    data = core.get_tui_settings(config_path=config_path)
+                    data["authenticated"] = self.authenticated(query)
+                    return self.send_json(200, data, extra)
+                except Exception as exc:
+                    return self.send_json(500, {"error": str(exc)[:300]})
             if parsed.path == "/api/frame":
                 if not (self.read_allowed(query) or self.client_address[0] in ("127.0.0.1", "::1")):
                     return self.send_json(401, {"error": "unauthorized"})
@@ -571,6 +592,23 @@ def make_handler(config_path, token, auth_path, port=8777, repo_root=None):
                     except Exception as exc:
                         res["restart_error"] = str(exc)[:200]
                 return self.send_json(200 if res.get("ok") else 409, res)
+            if parsed.path == "/api/settings":
+                body = self.read_json()
+                if not self.authenticated(query):
+                    return self.send_json(401, {"error": "unauthorized"})
+                changes = {k: body[k] for k in ("theme", "keybindings", "rain") if k in body}
+                if not changes:
+                    return self.send_json(400, {"error": "no settings to update"})
+                try:
+                    data = core.save_tui_settings(changes, config_path=config_path)
+                except ValueError as exc:
+                    return self.send_json(400, {"error": str(exc)})
+                except Exception as exc:
+                    silent_log.log("error", "settings save failed", error=str(exc))
+                    return self.send_json(500, {"error": str(exc)[:300]})
+                data["ok"] = True
+                data["authenticated"] = True
+                return self.send_json(200, data)
             if parsed.path == "/api/theme":
                 body = self.read_json()
                 if not self.authenticated(query):

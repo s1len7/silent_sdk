@@ -254,7 +254,8 @@ class RepoSizePageHtmlTest(unittest.TestCase):
         self.assertIn("repoGit", page)
         self.assertIn("repoSort", page)
         self.assertIn("repoRescan", page)
-        self.assertIn("'monitor', 'repo'", page)  # URL view 화이트리스트
+        self.assertIn("'repo', 'm11', 'settings'", page)  # URL view 화이트리스트
+        self.assertNotIn("'monitor'", page)
         # 컨트롤 바 순서: 기존 탭 뒤에 Repo Size가 붙는다
         self.assertLess(page.index('data-view="chat"'), page.index('data-view="repo"'))
         # Nexus 슬래시 명령도 TUI와 같은 별칭을 받는다

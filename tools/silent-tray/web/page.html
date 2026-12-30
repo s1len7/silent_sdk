@@ -34,21 +34,22 @@
   .prompt { color:#7dff9a; white-space:pre; }
   #chatInput { flex:1; background:transparent; color:#eaffef; border:0;
                padding:2px 0; font:inherit; outline:none; caret-color:#7dff9a; }
-  #monitor { display:none; }
-  #monitor h2 { font-size:var(--base-font); color:#7dff9a; margin:14px 0 6px; }
+  #main, #settings { display:none; }
+  #main h2, #settings h2 { font-size:var(--base-font); color:#7dff9a; margin:14px 0 6px; }
   .mrow { display:flex; align-items:center; gap:10px; background:#0a1a10;
           border:1px solid #1d3a28; border-radius:10px; padding:9px 12px; margin:6px 0; }
   .mdot { width:10px; height:10px; border-radius:50%; flex:none; background:#5a6b5e; }
   .mdot.on { background:#40e870; } .mdot.half { background:#ff9f0a; } .mdot.bad { background:#ff453a; }
   .mname { flex:1; color:#eaffef; word-break:break-all; }
   .msub { color:#6f9a7d; }
-  #monitor input { background:#0a1a10; color:#eaffef; border:1px solid #1f5c38;
+  #tuiAuthBanner { background:#1f1a08; border:1px solid #ff9f0a; color:#ffd9a0; padding:8px 10px; margin:6px 0; }
+  #main input, #settings input { background:#0a1a10; color:#eaffef; border:1px solid #1f5c38;
                    border-radius:0; padding:7px 10px; font-size:var(--base-font); margin:3px 0; }
-  #monVoice .vrow { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin:4px 0; }
-  #monVoice button { padding:2px 6px; }
-  #monVoice button:disabled { opacity:.45; cursor:default; }
-  #monVoiceMsg { color:#ffd9a0; }
-  #monVoiceInfo { color:#6f9a7d; margin:4px 0; word-break:break-all; }
+  #setVoice .vrow { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin:4px 0; }
+  #setVoice button { padding:2px 6px; }
+  #setVoice button:disabled { opacity:.45; cursor:default; }
+  #setVoiceMsg { color:#ffd9a0; }
+  #setVoiceInfo { color:#6f9a7d; margin:4px 0; word-break:break-all; }
   #repo { display:none; }
   #repoBar { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:6px; }
   #repoBar button { padding:2px 4px; }
@@ -62,6 +63,27 @@
   #repo .rbar { color:#40e870; white-space:nowrap; }
   #repo .rsize { color:#9fe8b4; white-space:nowrap; }
   #repo .rpct { color:#6f9a7d; width:5.5em; text-align:right; white-space:nowrap; }
+  #settings .setRow { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin:4px 0; }
+  #settings button:disabled, #setThemes button:disabled { opacity:.45; cursor:default; }
+  #setThemes button { padding:2px 6px; }
+  #setThemeMsg, #setKeysMsg, #setRainMsg, #setAuthMsg { color:#ffd9a0; }
+  #settings label { color:#6f9a7d; }
+  #m11 { display:none; }
+  #m11Bar { display:flex; gap:6px; align-items:center; flex-wrap:wrap; margin-bottom:4px; }
+  #m11Bar button { padding:2px 4px; }
+  #m11Bar .m11badge { background:#AA0000; color:#FFFFFF; font-weight:bold; padding:1px 6px; }
+  #m11Bar .m11lbl { color:#6f9a7d; }
+  #m11Msg { color:#ffd9a0; }
+  #m11Screen { display:flex; flex-direction:column; height:calc(100vh - 210px); min-height:300px;
+               font-family:ui-monospace,Menlo,Consolas,monospace; font-size:var(--base-font); line-height:1.25; }
+  .m11top { background:#00AAAA; color:#FFFFFF; display:flex; justify-content:space-between; white-space:pre; overflow:hidden; padding:0 2px; }
+  .m11panels { display:flex; overflow-x:auto; background:#0000AA; flex:1 1 auto; min-height:0; }
+  .m11panel { flex:1 1 0; min-width:46ch; display:flex; flex-direction:column; background:#0000AA; }
+  .m11row { white-space:pre; overflow:hidden; height:1.25em; }
+  .m11status { background:#AAAAAA; color:#000000; white-space:pre; overflow:hidden; padding:0 2px; }
+  .m11menu { background:#00AAAA; color:#FFFFFF; white-space:pre; overflow:hidden; padding:0 2px; }
+  .m11menu .k { color:#FFFF55; font-weight:bold; }
+  #m11Note { color:#ffd9a0; margin:4px 0; }
   body.nexus #cv { position:fixed; left:8px; }
   body.nexus #chat { position:fixed; left:0; bottom:0; height:1px; opacity:0; pointer-events:none; }
 </style><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@xterm/xterm@5.5.0/css/xterm.css">
@@ -70,10 +92,11 @@
 </head><body>
 <div class="bar">
   <button data-view="nexus" class="on">Nexus</button>
-  <button data-view="main">TUI Monitor</button>
-  <button data-view="monitor">GUI Monitor</button>
+  <button data-view="main">Monitor</button>
   <button data-view="chat">Chatting</button>
   <button data-view="repo">Repo Size</button>
+  <button data-view="m11">M11</button>
+  <button data-view="settings">Settings</button>
   <span class="sep"></span>
   <button id="orb" class="on">오브</button>
   <button id="rain" class="on">레인</button>
@@ -88,30 +111,83 @@
 </div>
 <div id="scr" style="overflow:hidden"><div id="loading" style="color:#40e870;font-family:monospace;position:fixed;inset:0;display:flex;align-items:center;justify-content:center">⠋ Loading...</div></div>
 <pre id="tuiCtl" style="display:none;color:#7dff9a"></pre>
-<div id="monitor">
+<div id="main">
+  <div id="tuiAuthBanner" hidden>인증이 필요합니다. <b>Settings</b> 탭에서 로그인하거나 토큰으로 인증하면 켜기/끄기와 업데이트를 쓸 수 있습니다.</div>
   <div id="monUpd" hidden><span id="monVer" class="msub"></span>
     <button id="monUpdBtn">업데이트 확인</button> <span id="monUpdMsg" class="msub"></span></div>
-  <div id="monLogin" hidden>
-    <div class="msub">켜기/끄기는 인증 후 사용할 수 있습니다.</div>
-    <input id="monUid" placeholder="아이디" autocomplete="username">
-    <input id="monUpw" type="password" placeholder="비밀번호" autocomplete="current-password">
-    <button id="monLoginBtn">로그인</button>
-    <input id="monUtoken" placeholder="토큰">
-    <button id="monTokenBtn">토큰으로 인증</button>
-  </div>
-  <h2>음성 백엔드</h2>
-  <div id="monVoice">
-    <div class="vrow">
-      <button data-voice="builtin" aria-pressed="false">내장 음성 (builtin)</button>
-      <button data-voice="glassist" aria-pressed="false">GLaSSIST (glassist)</button>
-      <span id="monVoiceMsg"></span>
-    </div>
-    <div id="monVoiceInfo">불러오는 중…</div>
-  </div>
-  <h2>백그라운드 모니터</h2><div id="monList">불러오는 중…</div>
+  <h2>서비스 제어</h2><div id="monList">불러오는 중…</div>
   <h2>장비별 SSH 상태</h2><div id="monSsh">불러오는 중…</div>
   <h2>예약 작업</h2><div id="monTasks">불러오는 중…</div>
   <h2>에이전트 프로세스</h2><div id="monProcs">불러오는 중…</div>
+</div>
+<div id="m11">
+  <div id="m11Bar">
+    <span class="m11badge">READ-ONLY</span>
+    <span class="m11lbl">정렬</span>
+    <button data-m11-sort="name">N 이름</button>
+    <button data-m11-sort="ext">E 확장자</button>
+    <button data-m11-sort="size">S 크기</button>
+    <button data-m11-sort="date">T 날짜</button>
+    <button data-m11-sort="none">O 없음</button>
+    <button id="m11Rev">오름 ↑</button>
+    <button id="m11Hidden">숨김: 숨김</button>
+    <button id="m11Refresh">새로고침</button>
+    <span id="m11Msg"></span>
+  </div>
+  <div id="m11Screen">
+    <div class="m11top"><span id="m11TopLeft"></span><span id="m11TopRight"></span></div>
+    <div class="m11panels" id="m11Panels">
+      <div class="m11panel" id="m11Panel0"></div>
+      <div class="m11panel" id="m11Panel1"></div>
+    </div>
+    <div class="m11status" id="m11Status"></div>
+    <div class="m11menu" id="m11Menu"></div>
+  </div>
+  <div id="m11Note">읽기 전용 1차: 폴더 이동·선택·정렬·숨김 표시만 됩니다. 복사(F5/Alt-C)·이동(F6/Alt-M)·삭제(F8/Alt-D)·이름 변경(F2/Alt-R)·폴더 만들기(F7/Alt-K)·파일 실행·드라이브 전환은 터미널 <b>m11</b>에서 합니다.</div>
+</div>
+<div id="settings">
+  <h2>테마</h2>
+  <div class="setRow" id="setThemes">
+    <button data-set-theme="crt-green" aria-pressed="false">CRT GREEN (crt-green)</button>
+    <button data-set-theme="ega" aria-pressed="false">EGA 16 (ega)</button>
+    <button data-set-theme="codec" aria-pressed="false">CODEC (codec)</button>
+    <span id="setThemeMsg"></span>
+  </div>
+  <h2>음성 백엔드</h2>
+  <div id="setVoice">
+    <div class="vrow">
+      <button data-voice="builtin" aria-pressed="false">내장 음성 (builtin)</button>
+      <button data-voice="glassist" aria-pressed="false">GLaSSIST (glassist)</button>
+      <span id="setVoiceMsg"></span>
+    </div>
+    <div id="setVoiceInfo">불러오는 중…</div>
+  </div>
+  <h2>화면 전환키</h2>
+  <div class="setRow">
+    <label for="setPrevView">이전 화면</label><input id="setPrevView" placeholder="left">
+    <label for="setNextView">다음 화면</label><input id="setNextView" placeholder="right">
+    <button id="setKeysSave">저장</button>
+    <span id="setKeysMsg"></span>
+  </div>
+  <div class="msub">키 이름 left/right/up/down 또는 문자 하나(h, l 등). 저장하면 TUI·웹에 같이 적용됩니다.</div>
+  <h2>저사양 모드 (코드레인 기본값)</h2>
+  <div class="setRow">
+    <button id="setRain" aria-pressed="false">코드레인 기본값: 켜짐</button>
+    <span id="setRainMsg"></span>
+  </div>
+  <div class="msub">끄면 TUI·웹을 새로 열 때 코드레인 없이 시작합니다(저사양 기기용).</div>
+  <h2>인증 (로그인 / 토큰)</h2>
+  <div id="setAuthState" class="msub"></div>
+  <div id="setLogin">
+    <div class="msub">켜기/끄기·업데이트·설정 저장은 인증 후 사용할 수 있습니다.</div>
+    <input id="setUid" placeholder="아이디" autocomplete="username">
+    <input id="setUpw" type="password" placeholder="비밀번호" autocomplete="current-password">
+    <button id="setLoginBtn">로그인</button>
+    <input id="setToken" placeholder="토큰">
+    <button id="setTokenBtn">토큰으로 인증</button>
+  </div>
+  <button id="setLogoutBtn" hidden>로그아웃</button>
+  <span id="setAuthMsg"></span>
 </div>
 <div id="repo">
   <div id="repoBar">
@@ -136,10 +212,10 @@
 </div>
 <script>
 const params = new URLSearchParams(location.search);
-let view = ['main', 'chat', 'nexus', 'monitor', 'repo'].includes(params.get('view')) ? params.get('view') : 'nexus';
+let view = ['main', 'chat', 'nexus', 'repo', 'm11', 'settings'].includes(params.get('view')) ? params.get('view') : 'nexus';
 let state = ['IDLE', 'LISTENING', 'PROCESSING', 'SPEAKING'].includes(params.get('state')) ? params.get('state') : 'IDLE';
 let orb = params.get('orb') !== '0';
-let rain = params.get('rain') !== '0';
+let rain = params.has('rain') ? params.get('rain') !== '0' : SS.rain !== false;
 let drift = params.get('drift') === '1';
 let queue = [], fetchFrame = 0, generation = 0, fetching = false;
 let shown = 0, stalls = 0, statAt = performance.now();
@@ -287,9 +363,12 @@ function reset() {
   nextShow = ssStart;
   scr.style.display = (view === 'main' || view === 'nexus') ? 'block' : 'none';
   document.getElementById('tuiCtl').style.display = view === 'main' ? 'block' : 'none';
-  if (view === 'main') refreshTuiCtl();
-  document.getElementById('monitor').style.display = view === 'monitor' ? 'block' : 'none';
-  if (view === 'monitor') refreshMonitor();
+  document.getElementById('main').style.display = view === 'main' ? 'block' : 'none';
+  if (view === 'main') refreshMonitor();
+  document.getElementById('m11').style.display = view === 'm11' ? 'block' : 'none';
+  if (view === 'm11') refreshM11();
+  document.getElementById('settings').style.display = view === 'settings' ? 'block' : 'none';
+  if (view === 'settings') refreshSettings();
   document.getElementById('repo').style.display = view === 'repo' ? 'block' : 'none';
   if (view === 'repo') refreshRepo(false);
   document.getElementById('chat').style.display = (view === 'chat' || view === 'nexus') ? 'block' : 'none';
@@ -402,6 +481,7 @@ themeSel.onchange = async () => {
     if (!r.ok) { msg.textContent = d.error || '테마 변경 실패'; themeSel.value = SS.themeName || 'crt-green'; return; }
     SS.themeName = d.theme;
     msg.textContent = '테마: ' + d.theme;
+    if (settingsData) { settingsData.theme = d.theme; if (view === 'settings') renderSettings(); }
     reset();
   } catch (e) {
     msg.textContent = '테마 변경 실패';
@@ -613,10 +693,16 @@ function cycleView(step) {
 }
 addEventListener('keydown', e => {
   if (e.key === 'Tab' && view === 'nexus') { e.preventDefault(); toggleNexusMin(); return; }
+  if (view === 'm11' && !isTypingTarget(e.target)) {
+    if (e.key === 'Tab') { e.preventDefault(); m11SwitchPanel(); return; }
+    if (m11Key(e)) return;
+  }
+  const typing = isTypingTarget(e.target) || isTypingTarget(document.activeElement);
   if (!isTypingTarget(e.target) && !isTypingTarget(document.activeElement)) {
     if (matchesBinding(e, KEYBINDINGS.prevView)) { e.preventDefault(); cycleView(-1); return; }
     if (matchesBinding(e, KEYBINDINGS.nextView)) { e.preventDefault(); cycleView(1); return; }
   }
+  if (typing) return;
   if (e.key === ' ') { e.preventDefault(); setStateManual(STATES[(STATES.indexOf(state) + 1) % STATES.length]); }
   else if (e.key >= '1' && e.key <= String(VIEWS.length)) setView(VIEWS[Number(e.key) - 1]);
   else if (e.key === 'a' || e.key === 'A') document.getElementById('orb').click();
@@ -728,7 +814,8 @@ document.getElementById('orb').classList.toggle('on', orb);
 document.getElementById('rain').classList.toggle('on', rain);
 reset();
 
-// Monitor 탭: 기존 모니터 API(/api/status 등)를 이 페이지 안에서 직접 그린다.
+// Monitor 탭: TUI Monitor 프레임 아래에서 서비스 제어·업데이트·SSH·예약 작업·에이전트 프로세스를 보여 준다.
+let tuiServices = [], tuiSel = 0, tuiAuth = false;
 const monPending = {};
 function monRow(dotCls, name, sub, btn) {
   const row = document.createElement('div'); row.className = 'mrow';
@@ -737,6 +824,13 @@ function monRow(dotCls, name, sub, btn) {
   if (sub) { const sb = document.createElement('div'); sb.className = 'msub'; sb.textContent = sub; nm.appendChild(sb); }
   row.append(dot, nm); if (btn) row.appendChild(btn);
   return row;
+}
+function updateTuiCtl() {
+  const sv = tuiServices[tuiSel];
+  document.getElementById('tuiCtl').textContent = sv
+    ? '> ' + sv.name + '  [' + (sv.alive ? '켜짐' : '꺼짐') + ']  [j/k] 선택  [Enter] ' +
+      (sv.alive ? '끄기' : '켜기') + (tuiAuth ? '' : '  (인증 필요: Settings 탭에서 로그인)')
+    : '';
 }
 async function monAct(name, action) {
   monPending[name] = action; refreshMonitor();
@@ -748,27 +842,36 @@ async function monAct(name, action) {
   } catch (e) { msg.textContent = '연결 실패'; }
   delete monPending[name]; setTimeout(refreshMonitor, 1200);
 }
-async function monLogin(body) {
+async function settingsLogin(body) {
   try {
     const r = await fetch('/api/login', { method: 'POST',
       headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-    msg.textContent = r.ok ? '인증됐습니다.' : '인증 실패';
-  } catch (e) { msg.textContent = '연결 실패'; }
-  refreshMonitor();
+    document.getElementById('setAuthMsg').textContent = r.ok ? '인증됐습니다.' : '인증 실패';
+    if (r.ok) { document.getElementById('setUpw').value = ''; document.getElementById('setToken').value = ''; }
+  } catch (e) { document.getElementById('setAuthMsg').textContent = '연결 실패'; }
+  refreshSettings(); refreshMonitor();
+}
+async function settingsLogout() {
+  try {
+    await fetch('/api/logout', { method: 'POST',
+      headers: { 'Content-Type': 'application/json' }, body: '{}' });
+    document.getElementById('setAuthMsg').textContent = '로그아웃했습니다.';
+  } catch (e) { document.getElementById('setAuthMsg').textContent = '연결 실패'; }
+  refreshSettings(); refreshMonitor();
 }
 // 음성 백엔드 전환: GET /api/voice로 상태를 그리고, 클릭 시 POST /api/voice로 배타 전환한다.
 let monVoiceData = null, monVoicePending = false, monVoiceError = false;
 const monVoiceLabels = { builtin: '내장 음성 (builtin)', glassist: 'GLaSSIST (glassist)' };
 function renderVoice() {
   const d = monVoiceData;
-  document.querySelectorAll('#monVoice [data-voice]').forEach(btn => {
+  document.querySelectorAll('#setVoice [data-voice]').forEach(btn => {
     const name = btn.dataset.voice;
     const active = !!d && d.backend === name;
     btn.classList.toggle('on', active);
     btn.setAttribute('aria-pressed', active ? 'true' : 'false');
     btn.disabled = !d || monVoicePending || !d.authenticated || active;
   });
-  const info = document.getElementById('monVoiceInfo');
+  const info = document.getElementById('setVoiceInfo');
   if (!d) {
     info.textContent = monVoiceError ? '음성 백엔드 상태를 불러오지 못했습니다.' : '불러오는 중…';
     return;
@@ -782,7 +885,7 @@ function renderVoice() {
   info.textContent = '활성: ' + (monVoiceLabels[d.backend] || d.backend) + ' · ' + parts.join(' · ');
 }
 async function refreshVoice() {
-  if (view !== 'monitor') return;
+  if (view !== 'settings') return;
   try {
     const r = await fetch('/api/voice');
     if (!r.ok) throw new Error(r.status);
@@ -801,7 +904,7 @@ async function monVoiceSwitch(backend) {
     return;
   }
   monVoicePending = true;
-  const vmsg = document.getElementById('monVoiceMsg');
+  const vmsg = document.getElementById('setVoiceMsg');
   vmsg.textContent = (monVoiceLabels[backend] || backend) + ' 전환 중…';
   renderVoice();
   try {
@@ -813,16 +916,18 @@ async function monVoiceSwitch(backend) {
       : '전환 실패: ' + (d.error || r.status);
   } catch (e) { vmsg.textContent = '연결 실패'; }
   monVoicePending = false;
+  refreshVoice();
   refreshMonitor();
 }
-document.querySelectorAll('#monVoice [data-voice]').forEach(btn => {
+document.querySelectorAll('#setVoice [data-voice]').forEach(btn => {
   btn.onclick = () => monVoiceSwitch(btn.dataset.voice);
 });
-document.getElementById('monLoginBtn').onclick = () => monLogin({
-  id: document.getElementById('monUid').value,
-  password: document.getElementById('monUpw').value });
-document.getElementById('monTokenBtn').onclick = () => monLogin({
-  token: document.getElementById('monUtoken').value });
+document.getElementById('setLoginBtn').onclick = () => settingsLogin({
+  id: document.getElementById('setUid').value,
+  password: document.getElementById('setUpw').value });
+document.getElementById('setTokenBtn').onclick = () => settingsLogin({
+  token: document.getElementById('setToken').value });
+document.getElementById('setLogoutBtn').onclick = settingsLogout;
 let monUpdAvailable = false;
 document.getElementById('monUpdBtn').onclick = async () => {
   const btn = document.getElementById('monUpdBtn');
@@ -849,20 +954,22 @@ document.getElementById('monUpdBtn').onclick = async () => {
   btn.disabled = false;
 };
 async function refreshMonitor() {
-  if (view !== 'monitor') return;
-  refreshVoice();
+  if (view !== 'main') return;
   try {
     const r = await fetch('/api/status');
     if (!r.ok) throw new Error(r.status);
     const d = await r.json();
-    document.getElementById('monLogin').hidden = !!d.authenticated;
-    document.getElementById('monUpd').hidden = !d.authenticated;
+    tuiServices = d.services || []; tuiAuth = !!d.authenticated;
+    if (tuiSel >= tuiServices.length) tuiSel = Math.max(0, tuiServices.length - 1);
+    updateTuiCtl();
+    document.getElementById('tuiAuthBanner').hidden = tuiAuth;
+    document.getElementById('monUpd').hidden = !tuiAuth;
     const list = document.getElementById('monList'); list.innerHTML = '';
-    for (const sv of d.services) {
+    for (const sv of tuiServices) {
       const btn = document.createElement('button');
       const pend = monPending[sv.name];
       btn.textContent = pend ? (pend === 'start' ? '켜는 중…' : '끄는 중…') : (sv.alive ? '끄기' : '켜기');
-      btn.disabled = !!pend || !sv.task || !d.authenticated;
+      btn.disabled = !!pend || !sv.task || !tuiAuth;
       btn.onclick = () => { if (!sv.alive || confirm(sv.name + ' 끌까요?')) monAct(sv.name, sv.alive ? 'stop' : 'start'); };
       list.appendChild(monRow(sv.alive ? (sv.portOk ? 'on' : 'half') : '',
         sv.name,
@@ -897,31 +1004,367 @@ async function refreshMonitor() {
   }
 }
 setInterval(() => { if (!document.hidden) refreshMonitor(); }, 5000);
-
-
-// TUI Monitor: Process 화면에 모니터 제어를 TUI 형태로 붙인다 (j/k 선택, Enter 켜기/끄기)
-let tuiServices = [], tuiSel = 0, tuiAuth = false;
-async function refreshTuiCtl() {
-  if (view !== 'main') return;
-  try {
-    const r = await fetch('/api/status'); const d = await r.json();
-    tuiServices = d.services || []; tuiAuth = !!d.authenticated;
-    if (tuiSel >= tuiServices.length) tuiSel = Math.max(0, tuiServices.length - 1);
-    const sv = tuiServices[tuiSel];
-    document.getElementById('tuiCtl').textContent = sv
-      ? '> ' + sv.name + '  [' + (sv.alive ? '켜짐' : '꺼짐') + ']  [j/k] 선택  [Enter] ' +
-        (sv.alive ? '끄기' : '켜기') + (tuiAuth ? '' : '  (인증 필요: Monitor 탭에서 로그인)')
-      : '';
-  } catch (e) { /* 프레임 표시가 우선이라 조용히 넘어간다 */ }
+// Settings 탭: tray-config.json 단일 정본(테마·음성·화면 전환키·코드레인 기본값·인증)을 편집한다.
+var settingsData = null, settingsPending = false;
+function renderSettings() {
+  var d = settingsData;
+  if (!d) return;
+  document.querySelectorAll('#setThemes [data-set-theme]').forEach(btn => {
+    const active = btn.dataset.setTheme === d.theme;
+    btn.classList.toggle('on', active);
+    btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+    btn.disabled = !d.authenticated || settingsPending || active;
+  });
+  const pv = document.getElementById('setPrevView');
+  const nv = document.getElementById('setNextView');
+  if (document.activeElement !== pv) pv.value = (d.keybindings || {}).prevView || '';
+  if (document.activeElement !== nv) nv.value = (d.keybindings || {}).nextView || '';
+  const rb = document.getElementById('setRain');
+  rb.textContent = '코드레인 기본값: ' + (d.rain ? '켜짐' : '꺼짐');
+  rb.setAttribute('aria-pressed', d.rain ? 'true' : 'false');
+  rb.className = d.rain ? 'on' : '';
+  rb.disabled = !d.authenticated || settingsPending;
+  document.getElementById('setKeysSave').disabled = !d.authenticated || settingsPending;
+  document.getElementById('setAuthState').textContent = d.authenticated ? '인증됨' : '인증되지 않음 — 조회만 가능합니다.';
+  document.getElementById('setLogin').hidden = !!d.authenticated;
+  document.getElementById('setLogoutBtn').hidden = !d.authenticated;
 }
-setInterval(() => { if (!document.hidden) refreshTuiCtl(); }, 5000);
+async function refreshSettings() {
+  if (view !== 'settings') return;
+  refreshVoice();
+  try {
+    const r = await fetch('/api/settings' + (token ? '?t=' + encodeURIComponent(token) : ''));
+    if (!r.ok) throw new Error(r.status);
+    settingsData = await r.json();
+  } catch (e) {
+    if (!settingsData) document.getElementById('setAuthState').textContent = '설정을 불러오지 못했습니다 — 인증 후 사용할 수 있습니다.';
+  }
+  renderSettings();
+}
+async function postSettings(payload, label) {
+  settingsPending = true;
+  renderSettings();
+  let ok = null;
+  try {
+    const r = await fetch('/api/settings' + (token ? '?t=' + encodeURIComponent(token) : ''),
+      { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+    const d = await r.json();
+    if (!r.ok) { document.getElementById(label).textContent = d.error || '저장 실패'; }
+    else {
+      settingsData = d;
+      SS.themeName = d.theme;
+      SS.rain = d.rain;
+      Object.assign(KEYBINDINGS, d.keybindings || {});
+      themeSel.value = d.theme;
+      ok = d;
+    }
+  } catch (e) { document.getElementById(label).textContent = '연결 실패'; }
+  settingsPending = false;
+  renderSettings();
+  return ok;
+}
+document.querySelectorAll('#setThemes [data-set-theme]').forEach(btn => {
+  btn.onclick = async () => {
+    const d = await postSettings({ theme: btn.dataset.setTheme }, 'setThemeMsg');
+    if (d) { document.getElementById('setThemeMsg').textContent = '테마: ' + d.theme; reset(); }
+  };
+});
+document.getElementById('setKeysSave').onclick = async () => {
+  const prevView = document.getElementById('setPrevView').value.trim();
+  const nextView = document.getElementById('setNextView').value.trim();
+  const d = await postSettings({ keybindings: { prevView, nextView } }, 'setKeysMsg');
+  if (d) document.getElementById('setKeysMsg').textContent = '저장: ' + d.keybindings.prevView + ' / ' + d.keybindings.nextView;
+};
+document.getElementById('setRain').onclick = async () => {
+  const want = !(settingsData && settingsData.rain);
+  const d = await postSettings({ rain: want }, 'setRainMsg');
+  if (d) {
+    rain = d.rain;
+    document.getElementById('rain').classList.toggle('on', rain);
+    document.getElementById('setRainMsg').textContent = '코드레인 기본값: ' + (d.rain ? '켜짐' : '꺼짐');
+  }
+};
+setInterval(() => { if (!document.hidden) refreshSettings(); }, 5000);
+// M11 탭: Mdir III 스타일 읽기 전용 듀얼 패널. 색·형식 정본은 tools/m11-opentui의 theme.ts·config.ts·fs.ts.
+var m11 = {
+  active: 0,
+  sort: (SS.m11 && SS.m11.sortDefault) || 'name',
+  reverse: false,
+  hidden: false,
+  panels: [
+    { path: '', data: null, cursor: 0, selected: new Set(), error: '', loading: false },
+    { path: '', data: null, cursor: 0, selected: new Set(), error: '', loading: false },
+  ],
+};
+const M11SORT = { name: 'Name', ext: 'Ext', size: 'Size', date: 'Date', none: 'None' };
+function m11DispWidth(s) {
+  let w = 0;
+  for (const c of s) {
+    if (/\p{Mark}/u.test(c)) continue;
+    const cp = c.codePointAt(0);
+    const wide = (cp >= 0x1100 && (cp <= 0x115f || cp === 0x2329 || cp === 0x232a ||
+      (cp >= 0x2e80 && cp <= 0xa4cf && cp !== 0x303f) || (cp >= 0xac00 && cp <= 0xd7a3) ||
+      (cp >= 0xf900 && cp <= 0xfaff) || (cp >= 0xfe30 && cp <= 0xfe4f) ||
+      (cp >= 0xff00 && cp <= 0xff60) || (cp >= 0xffe0 && cp <= 0xffe6) ||
+      (cp >= 0x1f300 && cp <= 0x1f64f) || (cp >= 0x1f900 && cp <= 0x1f9ff) ||
+      (cp >= 0x20000 && cp <= 0x3fffd)));
+    w += wide ? 2 : 1;
+  }
+  return w;
+}
+function m11PadEnd(s, n) { const p = n - m11DispWidth(s); return p > 0 ? s + ' '.repeat(p) : s; }
+function m11PadStart(s, n) { const p = n - m11DispWidth(s); return p > 0 ? ' '.repeat(p) + s : s; }
+function m11Trunc(s, n) {
+  if (n <= 0) return '';
+  if (m11DispWidth(s) <= n) return s;
+  const limit = n - 1;
+  let out = '', w = 0;
+  for (const c of s) {
+    const cw = /\p{Mark}/u.test(c) ? 0 : m11DispWidth(c);
+    if (w + cw > limit) break;
+    out += c; w += cw;
+  }
+  return out + '…';
+}
+function m11Esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+function m11Color(entry) {
+  const c = SS.m11 || {};
+  if (entry.is_dir || entry.is_up) return c.dirColor || '#AA5500';
+  return (c.extColors || {})[String(entry.ext || '').toLowerCase()] || c.defaultFileColor || '#AAAAAA';
+}
+function m11Qs(path) {
+  const q = new URLSearchParams({ path, sort: m11.sort, reverse: m11.reverse ? '1' : '0', hidden: m11.hidden ? '1' : '0' });
+  if (token) q.set('t', token);
+  return q;
+}
+async function m11Load(index, path, focusName) {
+  if (!m11) return;
+  const p = m11.panels[index];
+  p.loading = true;
+  try {
+    const r = await fetch('/api/m11/list?' + m11Qs(path || ''));
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error || r.status);
+    p.data = d; p.path = d.path || ''; p.error = '';
+    p.cursor = 0;
+    if (focusName) {
+      const found = (d.entries || []).findIndex(e => e.name === focusName);
+      if (found >= 0) p.cursor = found;
+    }
+    p.selected.clear();
+    document.getElementById('m11Msg').textContent = '';
+  } catch (e) {
+    p.error = e.message;
+    document.getElementById('m11Msg').textContent = '읽기 실패: ' + e.message;
+  }
+  p.loading = false;
+  m11Render();
+}
+function refreshM11() {
+  if (!m11) return;
+  if (!m11.panels[0].data) { m11Load(0, ''); m11Load(1, ''); }
+  else m11Render();
+}
+function m11SwitchPanel() { m11.active = (m11.active + 1) % 2; m11Render(); }
+function m11Probe(fn) {
+  const el = document.createElement('div');
+  el.style.cssText = 'position:absolute;visibility:hidden;white-space:pre;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:var(--base-font);';
+  document.body.appendChild(el);
+  const res = fn(el);
+  el.remove();
+  return res;
+}
+function m11PanelCols(el) {
+  const cw = m11Probe(probe => {
+    probe.style.lineHeight = '1';
+    probe.textContent = 'M'.repeat(20);
+    return probe.getBoundingClientRect().width / 20;
+  }) || 7.2;
+  return Math.max(12, Math.floor((el.clientWidth || 640) / cw) - 2);
+}
+function m11LineHeight() {
+  return m11Probe(probe => {
+    probe.className = 'm11row';
+    probe.style.height = '';
+    probe.textContent = 'M';
+    return probe.getBoundingClientRect().height || 16;
+  });
+}
+function m11RowHtml(entry, width, isCursor, selected) {
+  const mark = selected ? '*' : ' ';
+  const nameW = Math.max(6, Math.min(30, width - 32));
+  const base = entry.is_up ? '..' : entry.name;
+  const ext = entry.is_up ? '' : String(entry.ext || '');
+  const namePart = m11PadEnd(mark, 1) + m11PadEnd(m11Trunc(base, nameW), nameW) + ' ' + m11PadEnd(m11Trunc(ext, 4), 4);
+  const metaPart = ' ' + m11PadStart(String(entry.size_text || ''), 10) + ' ' + m11PadEnd(String(entry.time || ''), 14);
+  const used = m11DispWidth(namePart) + m11DispWidth(metaPart);
+  const rest = used < width ? ' '.repeat(width - used) : '';
+  const text = m11PadEnd(m11Trunc(namePart + metaPart, width), width);
+  if (isCursor) return '<span style="background:#FF5555;color:#000000">' + m11Esc(text) + '</span>';
+  const bold = selected ? 'font-weight:bold;' : '';
+  const color = selected ? '#FFFFFF' : m11Color(entry);
+  return '<span style="color:' + color + ';' + bold + '">' + m11Esc(namePart) + '</span>' +
+    '<span style="color:#AAAAAA;' + bold + '">' + m11Esc(metaPart + rest) + '</span>';
+}
+function m11RenderPanel(index, visible) {
+  const p = m11.panels[index];
+  const host = document.getElementById('m11Panel' + index);
+  const active = index === m11.active;
+  const border = active ? '#55FFFF' : '#00AAAA';
+  const innerW = m11PanelCols(host);
+  const d = p.data;
+  const title = (index === 0 ? ' Left ' : ' Right ') + ' ' + (d ? d.abs : '') + ' ';
+  const titleT = m11Trunc(title, Math.max(4, innerW - 2));
+  const topMid = m11PadEnd('═ ' + titleT + ' ' + '═'.repeat(Math.max(0, innerW - m11DispWidth(titleT) - 3)), innerW);
+  let out = '<div class="m11row" style="color:' + border + '">╔' + m11Esc(topMid) + '╗</div>';
+  const nameW = Math.max(6, Math.min(30, innerW - 32));
+  const headRaw = m11PadEnd(' ', 1) + m11PadEnd('Name', nameW) + ' ' + m11PadEnd('Ext', 4) + ' ' + m11PadStart('Size', 10) + ' ' + m11PadEnd('Modified', 14);
+  out += '<div class="m11row"><span style="color:' + border + '">║</span><span style="color:#55FFFF">' + m11Esc(m11PadEnd(m11Trunc(headRaw, innerW), innerW)) + '</span><span style="color:' + border + '">║</span></div>';
+  out += '<div class="m11row" style="color:' + border + '">╠' + '═'.repeat(innerW) + '╣</div>';
+  if (!d) {
+    out += '<div class="m11row"><span style="color:' + border + '">║</span><span>' + m11Esc(m11PadEnd('  불러오는 중…', innerW)) + '</span><span style="color:' + border + '">║</span></div>';
+  } else if (p.error) {
+    out += '<div class="m11row"><span style="color:' + border + '">║</span><span>' + m11Esc(m11PadEnd(m11Trunc('  오류: ' + p.error, innerW), innerW)) + '</span><span style="color:' + border + '">║</span></div>';
+  } else {
+    const entries = d.entries || [];
+    let scrollTop = p.cursor >= visible ? p.cursor - visible + 1 : 0;
+    if (p.cursor < scrollTop) scrollTop = p.cursor;
+    for (let r = 0; r < visible; r++) {
+      const idx = scrollTop + r;
+      const entry = entries[idx];
+      const rowHtml = entry
+        ? m11RowHtml(entry, innerW, idx === p.cursor, p.selected.has(entry.rel))
+        : m11Esc(m11PadEnd('', innerW));
+      out += '<div class="m11row" data-row="' + idx + '"><span style="color:' + border + '">║</span><span>' + rowHtml + '</span><span style="color:' + border + '">║</span></div>';
+    }
+  }
+  out += '<div class="m11row" style="color:' + border + '">╚' + '═'.repeat(innerW) + '╝</div>';
+  host.innerHTML = out;
+}
+function m11Render() {
+  if (!m11) return;
+  const d0 = m11.panels[m11.active].data || m11.panels[0].data;
+  if (!d0) { m11RenderPanel(0, 6); m11RenderPanel(1, 6); return; }
+  document.getElementById('m11TopLeft').textContent = 'M11  ' + d0.display_path;
+  document.getElementById('m11TopRight').textContent = d0.volume;
+  const screenH = document.getElementById('m11Screen').clientHeight || 300;
+  const visible = Math.max(3, Math.floor(screenH / m11LineHeight()) - 6);
+  m11RenderPanel(0, visible);
+  m11RenderPanel(1, visible);
+  const counts = d0.counts || {};
+  const activePanel = m11.panels[m11.active];
+  let status = ' ' + counts.files + ' File   ' + counts.dirs + ' Dir   ' + (counts.bytes_text || '0') + ' Byte   ' +
+    (counts.free_text || '0') + ' Free   Sel:' + activePanel.selected.size + '   Sort:' + (M11SORT[d0.sort] || d0.sort);
+  if (m11.hidden) status += '   Hidden';
+  if (activePanel.error) status = ' 오류: ' + activePanel.error;
+  document.getElementById('m11Status').textContent = status;
+  document.querySelectorAll('#m11Bar [data-m11-sort]').forEach(b => b.classList.toggle('on', b.dataset.m11Sort === m11.sort));
+  document.getElementById('m11Rev').textContent = m11.reverse ? '내림 ↓' : '오름 ↑';
+  document.getElementById('m11Rev').classList.toggle('on', m11.reverse);
+  document.getElementById('m11Hidden').textContent = m11.hidden ? '숨김: 표시' : '숨김: 숨김';
+  document.getElementById('m11Hidden').classList.toggle('on', m11.hidden);
+  document.getElementById('m11Menu').innerHTML =
+    '<span class="k">Tab</span>=Panel  <span class="k">↑↓/j k</span>=Move  <span class="k">PgUp/PgDn</span>=Page  ' +
+    '<span class="k">Enter</span>=Open  <span class="k">BS</span>=Parent  <span class="k">Space</span>=Select  ' +
+    '<span class="k">*</span>=Invert  <span class="k">U</span>=All  <span class="k">H</span>=Hidden  <span class="k">Esc</span>=Clear';
+}
+function m11Open(idx) {
+  const p = m11.panels[m11.active];
+  const entries = (p.data && p.data.entries) || [];
+  const entry = entries[idx];
+  if (!entry) return;
+  if (entry.is_up) { m11Parent(); return; }
+  if (entry.is_dir) { m11Load(m11.active, entry.rel); return; }
+  document.getElementById('m11Msg').textContent = '읽기 전용: 파일 실행은 터미널 m11에서 합니다.';
+  m11Render();
+}
+function m11Parent() {
+  const p = m11.panels[m11.active];
+  if (!p.data || p.data.parent === null || p.data.parent === undefined) {
+    document.getElementById('m11Msg').textContent = '저장소 루트보다 위로는 갈 수 없습니다.';
+    return;
+  }
+  const cur = p.path ? p.path.split('/').pop() : '';
+  m11Load(m11.active, p.data.parent, cur);
+}
+function m11ToggleSelect() {
+  const p = m11.panels[m11.active];
+  const entries = (p.data && p.data.entries) || [];
+  const entry = entries[p.cursor];
+  if (!entry || entry.is_up) return;
+  if (p.selected.has(entry.rel)) p.selected.delete(entry.rel); else p.selected.add(entry.rel);
+  if (p.cursor < entries.length - 1) p.cursor++;
+  m11Render();
+}
+function m11SelectAll() {
+  const p = m11.panels[m11.active];
+  const entries = (p.data && p.data.entries) || [];
+  const all = entries.filter(e => !e.is_up);
+  if (all.length && all.every(e => p.selected.has(e.rel))) p.selected.clear();
+  else { p.selected.clear(); for (const e of all) p.selected.add(e.rel); }
+  m11Render();
+}
+function m11InvertSelect() {
+  const p = m11.panels[m11.active];
+  const entries = (p.data && p.data.entries) || [];
+  const next = new Set();
+  for (const e of entries) if (!e.is_up && !p.selected.has(e.rel)) next.add(e.rel);
+  p.selected.clear();
+  for (const r of next) p.selected.add(r);
+  m11Render();
+}
+function m11ReloadBoth() {
+  m11Load(0, m11.panels[0].path);
+  m11Load(1, m11.panels[1].path);
+}
+function m11Key(e) {
+  const p = m11.panels[m11.active];
+  const entries = (p.data && p.data.entries) || [];
+  const k = e.key;
+  if (k === 'ArrowUp' || k === 'k') { p.cursor = Math.max(0, p.cursor - 1); m11Render(); e.preventDefault(); return true; }
+  if (k === 'ArrowDown' || k === 'j') { p.cursor = Math.min(entries.length - 1, p.cursor + 1); m11Render(); e.preventDefault(); return true; }
+  if (k === 'PageUp') { p.cursor = Math.max(0, p.cursor - 20); m11Render(); e.preventDefault(); return true; }
+  if (k === 'PageDown') { p.cursor = Math.min(entries.length - 1, p.cursor + 20); m11Render(); e.preventDefault(); return true; }
+  if (k === 'Home') { p.cursor = 0; m11Render(); e.preventDefault(); return true; }
+  if (k === 'End') { p.cursor = Math.max(0, entries.length - 1); m11Render(); e.preventDefault(); return true; }
+  if (k === 'Enter') { m11Open(p.cursor); e.preventDefault(); return true; }
+  if (k === 'Backspace') { m11Parent(); e.preventDefault(); return true; }
+  if (k === ' ') { m11ToggleSelect(); e.preventDefault(); return true; }
+  if (k === '*') { m11InvertSelect(); e.preventDefault(); return true; }
+  if (k === 'u' || k === 'U') { m11SelectAll(); e.preventDefault(); return true; }
+  if (k === 'h' || k === 'H') { m11.hidden = !m11.hidden; m11ReloadBoth(); e.preventDefault(); return true; }
+  if (k === 'Escape') { if (p.selected.size) { p.selected.clear(); m11Render(); } e.preventDefault(); return true; }
+  return false;
+}
+document.querySelectorAll('#m11Bar [data-m11-sort]').forEach(btn => {
+  btn.onclick = () => { m11.sort = btn.dataset.m11Sort; m11ReloadBoth(); };
+});
+document.getElementById('m11Rev').onclick = () => { m11.reverse = !m11.reverse; m11ReloadBoth(); };
+document.getElementById('m11Hidden').onclick = () => { m11.hidden = !m11.hidden; m11ReloadBoth(); };
+document.getElementById('m11Refresh').onclick = () => m11ReloadBoth();
+document.getElementById('m11Panels').addEventListener('click', e => {
+  const panelEl = e.target.closest('.m11panel');
+  if (!panelEl) return;
+  const idx = panelEl.id === 'm11Panel0' ? 0 : 1;
+  m11.active = idx;
+  const rowEl = e.target.closest('[data-row]');
+  if (rowEl) {
+    const row = Number(rowEl.dataset.row);
+    if (!Number.isNaN(row)) { m11.panels[idx].cursor = row; m11Open(row); return; }
+  }
+  m11Render();
+});
+window.addEventListener('resize', () => { if (view === 'm11') m11Render(); });
+if (view === 'm11') refreshM11();
+// Monitor의 TUI 제어: 서비스 목록에서 j/k 선택, Enter 켜기/끄기
 addEventListener('keydown', e => {
   if (view !== 'main' || !tuiServices.length) return;
-  if (e.key === 'j' || e.key === 'ArrowDown') { tuiSel = Math.min(tuiServices.length - 1, tuiSel + 1); refreshTuiCtl(); }
-  else if (e.key === 'k' || e.key === 'ArrowUp') { tuiSel = Math.max(0, tuiSel - 1); refreshTuiCtl(); }
+  if (isTypingTarget(e.target)) return;
+  if (e.key === 'j' || e.key === 'ArrowDown') { tuiSel = Math.min(tuiServices.length - 1, tuiSel + 1); updateTuiCtl(); }
+  else if (e.key === 'k' || e.key === 'ArrowUp') { tuiSel = Math.max(0, tuiSel - 1); updateTuiCtl(); }
   else if (e.key === 'Enter') {
     const sv = tuiServices[tuiSel];
-    if (!tuiAuth) { msg.textContent = '인증 필요: Monitor 탭에서 로그인'; return; }
+    if (!tuiAuth) { msg.textContent = '인증 필요: Settings 탭에서 로그인'; return; }
     if (!sv.alive || confirm(sv.name + ' 끌까요?')) monAct(sv.name, sv.alive ? 'stop' : 'start');
   }
 });

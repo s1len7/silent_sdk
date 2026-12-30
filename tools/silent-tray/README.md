@@ -24,15 +24,17 @@
 
 | 화면 | 무엇을 보여 주나 | 들어가는 곳 |
 | --- | --- | --- |
-| `Nexus` | 음성 HUD(VUI)와 `agent-bridge` 채팅 | TUI 첫 화면 · 웹 첫 탭 · TUI Monitor에서 `n` |
-| `TUI Monitor` | 지켜보는 프로그램 목록·상태·제어 | 화면 전환키 · Nexus 채팅에서 `/monitor` · 웹 `TUI Monitor` 탭 |
+| `Nexus` | 음성 HUD와 `agent-bridge` 채팅 | TUI 첫 화면 · 웹 첫 탭 · TUI Monitor에서 `n` |
+| `TUI Monitor` | 지켜보는 프로그램 목록·상태·제어·업데이트·예약 작업·에이전트 프로세스·SSH 상태 | 화면 전환키 · Nexus 채팅에서 `/monitor` · 웹 `Monitor` 탭 |
 | `Repo Size` | 저장소 폴더별 용량 | TUI Monitor에서 `d` · Nexus 채팅에서 `/repo` · 웹 `Repo Size` 탭 |
+| `M11` (웹) | Mdir III 스타일 읽기 전용 듀얼 패널 파일 탐색 | 웹 `M11` 탭 |
+| `Settings` (웹) | 테마·음성 백엔드·화면 전환키·코드레인 기본값·인증 통합 설정 | 웹 `Settings` 탭 |
 
-웹 탭은 `Nexus` · `TUI Monitor` · `GUI Monitor` · `Chatting` · `Repo Size` 다섯 개입니다.
+웹 탭은 `Nexus` · `Monitor` · `Chatting` · `Repo Size` · `M11` · `Settings` 여섯 개입니다(숫자키 `1~6`, `SS["views"]`와 1:1). 구 GUI 모니터 탭은 없앴고 그 기능은 `Monitor`·`Settings` 탭으로 옮겼습니다.
 
 ### Nexus (음성 HUD + 채팅)
 
-- 화면 대부분이 음성 HUD(VUI)입니다. 코드 레인·중앙 뉴럴 오브·음성 상태(`IDLE`/`LISTENING`/`PROCESSING`)를 보여 주고, `screensaverImage`나 `--screensaver-img`로 지정한 그림·ASCII 아트(`art_lines`)가 있으면 VUI 위에 함께 그립니다.
+- 화면 대부분이 음성 HUD입니다. 코드 레인·중앙 뉴럴 오브·음성 상태(`IDLE`/`LISTENING`/`PROCESSING`)를 보여 주고, `screensaverImage`나 `--screensaver-img`로 지정한 그림·ASCII 아트(`art_lines`)가 있으면 VUI 위에 함께 그립니다.
 - 아래 `agent-bridge` 채팅 패널 제목줄의 `[_]` 버튼이나 `Tab`으로 채팅창을 최소화하고, `[□]`로 다시 펼칩니다. 최소화하면 VUI가 화면 전체를 씁니다.
 - 채팅 입력란을 클릭하면 입력 포커스를 얻고, 채팅창 바깥(VUI)을 클릭하면 포커스가 풀립니다. 포커스가 풀린 상태에서는 `m`(TUI Monitor 이동), `r`(코드레인 켜기/끄기), `←`/`→`(화면 전환)가 바로 동작합니다.
 - 슬래시 명령: `/monitor`·`/mon`·`/모니터` → TUI Monitor, `/repo`·`/disk`·`/디스크` → Repo Size, `/rain`·`/레인` → 코드레인 켜기/끄기, `/sys`·`/리소스` → SYS 리소스 패널 접기/펼치기, `/theme`·`/테마 [이름]` → 테마 전환(이름 생략 시 목록).
@@ -42,7 +44,23 @@
 
 - 지켜보는 프로그램마다 상태 점, 이름, 포트, 예약 작업 상태, PIDs를 보여 줍니다. `r` 새로고침, `u` 업데이트 확인, `j`/`k`(또는 `↓`/`↑`) 선택, `Enter` 켜기/끄기 토글, `s` 시작, `x` 중지, `/` 필터, `l` 로그 패널, `n` Nexus, `d` Repo Size, `w` 웹 페이지 열기, `q`/`Esc` 종료입니다.
 - 응답 없는 포트는 반쪽 점으로 표시합니다. 선택한 프로그램을 켜면 시작, 끄면 중지합니다.
+- 웹 `Monitor` 탭은 같은 화면 아래에 서비스 제어(켜기/끄기 버튼, `/api/start`·`/api/stop`), 업데이트 확인/적용(`/api/update-check`·`/api/update`), 장비별 SSH 상태, 예약 작업 목록, 에이전트 프로세스 목록을 보여 줍니다. 인증 전에는 켜기/끄기·업데이트가 잠기고 인라인 배너로 `Settings` 탭에서 로그인하라고 안내합니다.
 - 화면 크기에 따라 배치가 바뀝니다. 폭이 54칸보다 좁으면 프로그램마다 2줄 카드(1행: 상태 점·이름, 2행: `port`·`task`)로 보여 주고, 높이가 18줄보다 낮으면 1줄로 압축합니다. 높이가 34줄 이상인 긴 세로 화면에서는 남는 줄을 `SUMMARY`(요약) 패널로 채웁니다.
+
+### M11 (읽기 전용 듀얼 패널)
+
+- 웹 `M11` 탭은 Mdir III 감성의 듀얼 패널(좌/우) 파일 탐색기입니다. 색과 표시 형식은 `tools/m11-opentui/src/theme.ts`·`config.ts`·`fs.ts`를 그대로 따릅니다: 파란 VGA 바탕(`#0000AA`), 이중선 테두리(활성 `#55FFFF`·비활성 `#00AAAA`), 선택막대 빨강(`#FF5555`), 확장자색(`exe/com` `#55FF55`, `bat/cmd` `#FFFF55`, `doc/txt/md/hlp` `#00AAAA`, 기본 `#AAAAAA`, 디렉터리 `#AA5500`).
+- 표시: 상단 경로 바(`Path <경로>/*.*`, 오른쪽 `Volume [ROOT]`/`Volume [C_DRIVE]`), 패널 제목·머리글(`Name`/`Ext`/`Size`/`Modified`), 행(`mark`+이름+확장자+크기+수정일 `YY-MM-DD HH:mm`, 디렉터리 `[ SubDir ]`, 상위 `..` `[ Up-Dir ]`), 상태줄(`N File  N Dir  N Byte  N Free  Sel:N  Sort:Name`), 하단 키 안내줄.
+- 조작: `Tab` 패널 전환, `↑`/`↓`·`j`/`k` 이동, `PageUp`/`PageDown`·`Home`/`End`, `Enter` 또는 클릭으로 폴더 진입(파일은 안내만), `Backspace` 상위 이동, `Space` 선택, `*` 선택 반전, `U` 전체 선택, `H` 숨김 파일 표시, `Esc` 선택 해제. 마우스로 행을 클릭해 폴더 진입·`..` 상위 이동도 됩니다.
+- 정렬은 `N 이름`·`E 확장자`·`S 크기`·`T 날짜`·`O 없음` 버튼과 `오름/내림` 버튼(API `sort`·`reverse`), 숨김 파일은 `H`/버튼(API `hidden`)입니다. 디렉터리는 방향과 무관하게 파일보다 먼저 옵니다.
+- 읽기 전용 1차: 복사·이동·삭제·이름 변경·폴더 만들기·파일 실행·드라이브 전환·MCD·QCD·에이전트 슬롯은 웹에 넣지 않았고 화면에 `READ-ONLY` 배지와 안내로 표시만 합니다(가짜 버튼 없음). 그 기능들은 터미널 `m11`에서 합니다.
+- API: `GET /api/m11/list?path=<REPO_ROOT 기준 경로>&sort=...&reverse=0|1&hidden=0|1`(인증은 모니터 서버와 같음). 경로는 저장소 루트(`REPO_ROOT`) 안으로 엄격히 제한해 `..`는 400, 심볼릭 링크 등으로 경계를 벗어나면 403, 없으면 404를 돌려줍니다.
+
+### Settings (통합 설정)
+
+- 웹 `Settings` 탭은 `tray-config.json`을 단일 정본으로 다음을 편집합니다: **테마**(`crt-green`/`ega`/`codec`, `POST /api/theme` 또는 `POST /api/settings`), **음성 백엔드**(`builtin`/`glassist`, `GET`/`POST /api/voice`), **화면 전환키**(`tui.keybindings.prevView`/`nextView`), **저사양 모드 코드레인 기본값**(`tui.rain`), **인증(로그인/토큰/로그아웃)**.
+- 설정 읽기/저장 API는 `GET`/`POST /api/settings`입니다. 읽기는 `read_allowed(query)`(루프백 또는 토큰·쿠키·테일넷 인증), 저장은 `authenticated(query)`를 검증합니다. 저장은 `core.save_tui_settings()`가 값을 검증한 뒤 `tray-config.json`에 원자적 UTF-8(`.tmp` → `os.replace`)로 씁니다. 잘못된 테마·빈 전환키·불리언이 아닌 `rain`은 400이고 파일은 바뀌지 않습니다.
+- 구 GUI 모니터 탭의 음성 백엔드와 로그인/토큰 UI는 이 탭으로 그대로 옮겼습니다.
 
 ### Repo Size (저장소 용량)
 
@@ -58,11 +76,13 @@ TUI·웹·트레이가 함께 읽는 설정입니다.
 | `tui.keybindings.prevView` | `left` (기본) | 이전 화면으로 가는 키 |
 | `tui.keybindings.nextView` | `right` (기본) | 다음 화면으로 가는 키 |
 | `tui.theme` | `crt-green`(기본) · `ega` · `codec` | 화면 테마 |
+| `tui.rain` | `true`(기본) · `false` | 저사양 코드레인 기본값(끄면 TUI·웹이 코드레인 없이 시작) |
 | `voice.backend` | `builtin` · `glassist` | 지금 켜 둘 음성 백엔드 |
 
 - **화면 전환키**: `core.load_tui_keybindings()`가 기본값에 설정을 합칩니다. 잘못된 값은 기본값으로 돌아갑니다. Nexus 채팅 입력란에 포커스가 있을 때는 방향키를 입력에 쓰고, 포커스가 없거나 최소화했을 때만 화면을 바꿉니다. Repo Size 화면의 폴더 이동(`Enter`/`l`, `Backspace`/`h`)은 그대로입니다.
 - **테마(`tui.theme`)**: 값은 `crt-green`(기본, 기존 초록 CRT)·`ega`(IBM EGA 16색)·`codec`(무전 태그 풍) 세 가지입니다. 색 팔레트의 정본은 `core.THEMES`이고 설정은 `tray-config.json`의 `tui.theme`입니다(`d4b260ba`에서 반영). 바꾸는 곳은 TUI Nexus의 `/theme`·`/테마`(이름을 붙이면 바로 전환, 생략하면 목록), CLI `python cli.py theme-set <crt-green|ega|codec>`(현재 값은 `python cli.py theme`), 웹 상단 `테마` 선택 상자와 `GET`/`POST /api/theme`, `tray.py`의 `🎨 테마` 메뉴입니다. 모두 `core.get_tui_theme()`/`core.set_tui_theme()`를 씁니다. 웹은 `/api/frame?theme=<이름>`으로 그 프레임만 다른 테마로 받을 수도 있습니다.
-- **음성 백엔드**: `builtin`(내장 음성, `wakeword@control-chat-ui`)과 `glassist`(GLaSSIST) 중 하나만 켜집니다. 전환은 `python cli.py voice-switch <builtin|glassist>`(현재 값은 `voice-status`), 웹 `GET`/`POST /api/voice`, 트레이 메뉴 `🎤 음성 백엔드`에서 합니다. 다른 백엔드는 끄고 고른 쪽만 켭니다.
+- **음성 백엔드**: `builtin`(내장 음성, `wakeword@control-chat-ui`)과 `glassist`(GLaSSIST) 중 하나만 켜집니다. 전환은 `python cli.py voice-switch <builtin|glassist>`(현재 값은 `voice-status`), 웹 `Settings` 탭과 `GET`/`POST /api/voice`, 트레이 메뉴 `🎤 음성 백엔드`에서 합니다. 다른 백엔드는 끄고 고른 쪽만 켭니다.
+- **저사양 코드레인 기본값(`tui.rain`)**: `core.get_tui_rain()`이 읽고 TUI `run_tui`의 `ss_show_rain` 초기값과 웹 `SS.rain`이 이것을 씁니다. 바꾸는 곳은 웹 `Settings` 탭(저사양 모드 토글, `POST /api/settings {"rain": false}`)이고, TUI·웹 안에서 누르는 `r`/`/rain`/레인 버튼은 그 세션의 토글입니다.
 
 ## 저사양 모드 (코드레인 켜기/끄기)
 
@@ -73,7 +93,7 @@ TUI·웹·트레이가 함께 읽는 설정입니다.
 | TUI 코드 레인 화면(스크린세이버·Nexus) | `r` (두벌식 `ㄱ`) |
 | Nexus 채팅창(포커스 없음) | `r` (두벌식 `ㄱ`) |
 | Nexus 채팅 입력 | `/rain` · `/레인` |
-| 웹 | 상단 `레인` 버튼 · `r` 키 · 주소에 `?rain=0`을 붙여 끈 채로 열기 |
+| 웹 | 상단 `레인` 버튼 · `r` 키 · 주소에 `?rain=0`을 붙여 끈 채로 열기 · `Settings` 탭의 코드레인 기본값(`tui.rain`) |
 
 ## 터미널 이미지 미리보기 (실험)
 
@@ -216,10 +236,10 @@ Get-ScheduledTask -TaskName 'silent-tray' | Select-Object TaskName, State
 - `repo-size.py`: 저장소 폴더별 용량을 깊이 조절해 보여 주는 서브기능입니다.
 - 유튜브 탭 싱글톤 자동재생·일시정지와 광고 스킵 감시는 공용 모듈 `tools/silent-tray/youtube/`를 씁니다 (PhoneBox와 공용).
 - `scrcpy/`: 안드로이드 폰 화면을 PC 창에 띄워 마우스·키보드로 제어하는 서브모듈입니다. 폰 무선 디버깅을 켜고 같은 Wi-Fi에 두면 찾아서 연결합니다. 아이콘 오른쪽 클릭 메뉴의 `📱 안드로이드 폰 연결`로도 실행할 수 있습니다. 사용법은 [scrcpy/README.md](scrcpy/README.md)를 보세요.
-- `monitor-server.py`: 아이폰 모니터 페이지 서버입니다. 아이콘 프로그램이 함께 띄웁니다. TUI 웹 페이지(Nexus·TUI Monitor·GUI Monitor·Chatting·Repo Size)도 같은 서버의 `/tui` 경로로 서빙합니다.
-- `web/`: 웹 서브모듈입니다. `web/tui_page.py`가 TUI 웹 페이지와 프레임 렌더링을 맡고, 인증·포트는 모니터 서버와 같습니다. 자세한 내용은 [web/README.md](web/README.md)에 있습니다.
+- `monitor-server.py`: 아이폰 모니터 페이지 서버입니다. 아이콘 프로그램이 함께 띄웁니다. TUI 웹 페이지(Nexus·Monitor·Chatting·Repo Size·M11·Settings)도 같은 서버의 `/tui` 경로로 서빙합니다.
+- `web/`: 웹 서브모듈입니다. `web/tui_page.py`가 TUI 웹 페이지와 프레임 렌더링, Repo Size·M11 읽기 전용 목록(`m11_payload`, `REPO_ROOT` 경계 검증)을 맡고, 인증·포트는 모니터 서버와 같습니다. 자세한 내용은 [web/README.md](web/README.md)에 있습니다.
 - `vm-ssh-heartbeat.py`: Muse VM에서 도는 SSH 상태 확인기입니다. 1분마다 장비별 SSH 접속을 확인해 이 컴퓨터에 `ssh-status.json`을 갱신합니다. VM이 재시작되면 다시 켜야 합니다.
 - `monitor-token.txt`, `monitor-auth.json`: 토큰과 로그인 계정 해시가 들어 있는 로컬 파일입니다. 처음 실행·계정 생성 때 만들어지고 git에 올리지 않습니다.
-- `tray-config.json`: 지켜보는 프로그램 목록, 확인 간격, 음성 백엔드, TUI 공통 설정(`tui.keybindings`, `tui.theme`)입니다.
+- `tray-config.json`: 지켜보는 프로그램 목록, 확인 간격, 음성 백엔드, TUI 공통 설정(`tui.keybindings`, `tui.theme`, `tui.rain`)입니다.
 
 새 백그라운드 프로그램을 만들면 지켜보는 목록에도 넣어야 합니다. 개발·유지보수 규칙은 [AGENTS.md](AGENTS.md)에 있습니다.
