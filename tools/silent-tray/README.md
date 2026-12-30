@@ -50,7 +50,7 @@
 
 - 화면 대부분이 음성 HUD입니다. 코드 레인·중앙 뉴럴 오브·음성 상태(`IDLE`/`LISTENING`/`PROCESSING`)를 보여 주고, `screensaverImage`나 `--screensaver-img`로 지정한 그림·ASCII 아트(`art_lines`)가 있으면 VUI 위에 함께 그립니다.
 - 채팅창은 입력 포커스가 있을 때만 펼쳐 보이고, 바깥 클릭 등으로 포커스가 풀리면 1줄 바(기존 최소화 상태)로 자동 접힙니다. 1줄 바 클릭·`Tab`·`Enter`·`/`로 포커스를 잡으면 다시 펼쳐집니다. 제목줄의 `[_]`/`[□]` 버튼으로도 접고 펼칠 수 있고, 접히면 VUI가 화면 전체를 씁니다.
-- 채팅창 높이 조절: 채팅창 맨 윗줄 경계선(제목줄, `[_]` 버튼 3칸 제외)을 마우스로 드래그하면 높이가 실시간으로 바뀌고 버튼을 떼면 `tray-config.json`의 `tui.chatHeight`에 저장됩니다. 슬래시 명령 `/height <N>`·`/높이 <N>`(4줄 이상, 상단 VUI 최소 6줄 여유)은 즉시 적용·저장, `/height auto`·`/height reset`은 자동 높이(높이의 24%, 최소 5줄)로 되돌리고 `null`을 저장합니다. 웹 Nexus도 같은 명령과 경계선 마우스 드래그(상단 경계선을 잡고 위/아래로)와 `/api/frame?ch=<N>`·`POST /api/settings {"chatHeight": N}`을 지원합니다.
+- 채팅창 높이 조절: 채팅창 맨 윗줄 경계선(제목줄, `[_]` 버튼 3칸 제외)을 마우스로 드래그하면 높이가 실시간으로 바뀌고 버튼을 떼면 `tmp/tui-state.json`의 `chatHeight`에 저장됩니다 (추적 설정에 넣지 않음). 슬래시 명령 `/height <N>`·`/높이 <N>`(4줄 이상, 상단 VUI 최소 6줄 여유)은 즉시 적용·저장, `/height auto`·`/height reset`은 자동 높이(높이의 24%, 최소 5줄)로 되돌리고 `null`을 저장합니다. 웹 Nexus도 같은 명령과 경계선 마우스 드래그(상단 경계선을 잡고 위/아래로)와 `/api/frame?ch=<N>`·`POST /api/settings {"chatHeight": N}`을 지원합니다.
 - 채팅 입력란을 클릭하면 입력 포커스를 얻고, 채팅창 바깥(VUI)을 클릭하면 포커스가 풀리며 1줄 바로 접힙니다. 포커스가 풀린 상태에서는 `m`(TUI Monitor 이동), `r`(코드레인 켜기/끄기), `←`/`→`(화면 전환)가 바로 동작합니다.
 - 슬래시 명령: `/monitor`·`/mon`·`/모니터` → TUI Monitor, `/storage`·`/용량`(하위 호환 `/repo`·`/disk`·`/디스크`) → Monitor 안 Storage 상세, `/rain`·`/레인` → 코드레인 켜기/끄기, `/sys`·`/리소스` → SYS 리소스 패널 접기/펼치기, `/theme`·`/테마 [이름]` → 테마 전환(이름 생략 시 목록), `/height`·`/높이 <N|auto|reset>` → 채팅창 높이 조절.
 - 보낸 메시지는 `core.send_agent_chat()`이 agent-bridge 채팅 API로 보내고 답장을 채팅창에 붙입니다. TUI와 웹이 같은 함수를 씁니다.
@@ -96,7 +96,7 @@ TUI·웹·트레이가 함께 읽는 설정입니다.
 | `tui.keybindings.nextView` | `right` (기본) | 다음 화면으로 가는 키 |
 | `tui.theme` | `crt-green`(기본) · `ega` · `codec` | 화면 테마 |
 | `tui.rain` | `true`(기본) · `false` | 저사양 코드레인 기본값(끄면 TUI·웹이 코드레인 없이 시작) |
-| `tui.chatHeight` | 없음/`null`(기본, 자동 높이) · 4 이상 정수 | Nexus 채팅창 높이(줄). 경계선 드래그·`/height`가 저장하고, 작은 창에서는 자동으로 클램프됩니다 |
+| `chatHeight` (`tmp/tui-state.json`) | 없음/`null`(기본, 자동 높이) · 4 이상 정수 | Nexus 채팅창 높이(줄). 경계선 드래그·`/height`가 저장하고, 작은 창에서는 자동으로 클램프됩니다 |
 | `tui.shell.menuBar` | `true`(기본, 4단) · `false`(3단) | 공통 앱 쉘 상단 메뉴바 1행 표시 |
 | `tui.shell.tabBar` | `true`(기본) · `false` | 공통 앱 쉘 탭 바 1행 표시 |
 | `tui.shell.statusBar` | `true`(기본) · `false` | 공통 앱 쉘 하단 상태표시줄 1행 표시 |
@@ -107,7 +107,7 @@ TUI·웹·트레이가 함께 읽는 설정입니다.
 - **음성 백엔드**: `builtin`(내장 음성, `wakeword@control-chat-ui`)과 `glassist`(GLaSSIST) 중 하나만 켜집니다. 전환은 `python cli.py voice-switch <builtin|glassist>`(현재 값은 `voice-status`), 웹 `Settings` 탭과 `GET`/`POST /api/voice`, 트레이 메뉴 `🎤 음성 백엔드`에서 합니다. 다른 백엔드는 끄고 고른 쪽만 켭니다.
 - **저사양 코드레인 기본값(`tui.rain`)**: `core.get_tui_rain()`이 읽고 TUI `run_tui`의 `ss_show_rain` 초기값과 웹 `SS.rain`이 이것을 씁니다. 바꾸는 곳은 웹 `Settings` 탭(저사양 모드 토글, `POST /api/settings {"rain": false}`)이고, TUI·웹 안에서 누르는 `r`/`/rain`/레인 버튼은 그 세션의 토글입니다.
 - **앱 쉘(`tui.shell`)**: `core.get_tui_shell_config()`가 `tui.shell`을 기본값(`menuBar: true`, `tabBar: true`, `statusBar: true`)과 병합해 돌려주고 `run_tui`가 `app_shell_layout()`·`render_app_shell()`에 넘깁니다. 없는 키와 불리언이 아닌 값은 기본값을 씁니다.
-- **채팅창 높이(`tui.chatHeight`)**: `core.get_tui_chat_height()`가 읽고(없거나 4 미만·정수가 아니면 `None`=자동) `core.save_tui_chat_height()`가 검증해 원자적 UTF-8로 저장합니다. 높이는 `tui.clamp_nexus_chat_height()`가 [4줄, 화면 높이 - 6줄]로 클램프해 창을 줄여도 VUI 상단 여유와 채팅 최소 4줄을 지킵니다. 바꾸는 곳은 Nexus 채팅창 경계선 드래그, `/height <N>`·`/높이 <N>`·`/height auto`, 웹 Nexus 경계선 드래그·같은 명령, `POST /api/settings {"chatHeight": N|null}`입니다.
+- **채팅창 높이(`tmp/tui-state.json`의 `chatHeight`)**: `core.get_tui_chat_height()`가 읽고(없거나 4 미만·정수가 아니면 `None`=자동) `core.save_tui_chat_height()`가 검증해 원자적 UTF-8로 저장합니다. 높이는 `tui.clamp_nexus_chat_height()`가 [4줄, 화면 높이 - 6줄]로 클램프해 창을 줄여도 VUI 상단 여유와 채팅 최소 4줄을 지킵니다. 바꾸는 곳은 Nexus 채팅창 경계선 드래그, `/height <N>`·`/높이 <N>`·`/height auto`, 웹 Nexus 경계선 드래그·같은 명령, `POST /api/settings {"chatHeight": N|null}`입니다.
 
 ## 저사양 모드 (코드레인 켜기/끄기)
 
