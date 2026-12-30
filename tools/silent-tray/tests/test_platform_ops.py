@@ -660,12 +660,14 @@ class ReadmeFeatureTest(unittest.TestCase):
         self.assertNotIn("아직 반영되지 않았습니다", self.readme)
 
     def test_web_readme_lists_current_tabs_without_vui(self):
-        for tab in ("Nexus", "TUI Monitor", "GUI Monitor", "Chatting", "Repo Size"):
+        for tab in ("Nexus", "Monitor", "Chatting", "Repo Size", "M11", "Settings"):
             self.assertIn(tab, self.web_readme)
         self.assertNotIn("VUI", self.web_readme)
+        self.assertNotIn("GUI Monitor", self.web_readme)
         # 구 탭 목록(VUI·Process·GUI·Chatting·Nexus) 잔재가 메인 README에 없다
         self.assertNotIn("VUI·Process", self.readme)
         self.assertNotIn("VUI·Chatting", self.readme)
+        self.assertNotIn("GUI Monitor", self.readme)
 
 
 if __name__ == "__main__":

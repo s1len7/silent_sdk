@@ -2296,7 +2296,7 @@ def run_tui(config_path, screensaver_img=None):
 
     _start_sys_poller()
     ss_show_orb = True
-    ss_show_rain = True  # 코드레인 ON/OFF 저사양 토글(r 키·/rain)
+    ss_show_rain = core.get_tui_rain(config_path=config_path, base_dir=base_dir)  # 코드레인 기본값(tray-config.json tui.rain) · r 키·/rain 토글
     voice_state_idx = 0  # start in IDLE
     voice_state_manual = False  # screensaver space key overrides server state briefly
     ime_lang = _detect_ime_lang("EN")

@@ -1,0 +1,553 @@
+"""탭 통합 회귀 테스트: GUI Monitor 삭제 → Monitor·Settings 흡수, M11 읽기 전용 탭, Settings 통합.
+
+- web/page.html: 최종 탭 6개(Nexus·Monitor·Chatting·Repo Size·M11·Settings)와 SS["views"] 1:1
+- GUI Monitor(data-view="monitor")·#monitor DOM 잔재 없음, TUI Monitor 버튼 라벨 → Monitor
+- Monitor 탭: 서비스 제어·업데이트·SSH·예약 작업·에이전트 프로세스·미인증 배너
+- Settings 탭: 테마·음성·화면 전환키·저사양 코드레인 기본값·인증 + GET/POST /api/settings
+- core.get_tui_rain / get_tui_settings / save_tui_settings 원자적 UTF-8 저장·검증
+- M11: tools/m11-opentui/src/theme.ts 색 정본 일치, /api/m11/list 읽기 전용 목록·정렬·경계(400/403/404)
+"""
+import importlib.util
+import json
+import os
+import re
+import sys
+import tempfile
+import threading
+import unittest
+import urllib.error
+import urllib.request
+from http.server import ThreadingHTTPServer
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parents[1]
+REPO = HERE.parents[1]
+if str(HERE) not in sys.path:
+    sys.path.insert(0, str(HERE))
+
+import core  # noqa: E402
+import web.tui_page as tui_page  # noqa: E402
+
+spec = importlib.util.spec_from_file_location("monitor_server_tabs", HERE / "monitor-server.py")
+monitor_server = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(monitor_server)
+
+TOKEN = "test-tabs-token"  # secret-ok
+PAGE = (HERE / "web" / "page.html").read_text(encoding="utf-8")
+FINAL_VIEWS = ["nexus", "main", "chat", "repo", "m11", "settings"]
+FINAL_LABELS = ["Nexus", "Monitor", "Chatting", "Repo Size", "M11", "Settings"]
+
+
+def _ss(html):
+    idx = html.index("SS = ") + len("SS = ")
+    ss, _ = json.JSONDecoder().raw_decode(html[idx:])
+    return ss
+
+
+def _write_config(path: Path, **tui):
+    cfg = {
+        "appName": "silent-tray",
+        "services": [{"name": "svc", "process": "python", "match": "x", "port": 0, "task": ""}],
+        "voice": {"backend": "builtin", "backends": {
+            "builtin": {"service": "wakeword@control-chat-ui"},
+            "glassist": {"service": "glassist"},
+        }},
+        "tui": {"theme": "crt-green", "keybindings": {"prevView": "left", "nextView": "right"}},
+    }
+    if tui:
+        cfg["tui"].update(tui)
+    path.write_text(json.dumps(cfg, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
+class TabLayoutTest(unittest.TestCase):
+    def test_ss_views_match_final_tab_buttons_in_order(self):
+        ss = _ss(tui_page.page_html(8777, str(HERE / "tray-config.json")))
+        self.assertEqual(ss["views"], FINAL_VIEWS)
+        buttons = re.findall(r'<button[^>]*data-view="([^"]+)"[^>]*>([^<]+)</button>', PAGE)
+        self.assertEqual([b[0] for b in buttons], FINAL_VIEWS)
+        self.assertEqual([b[1] for b in buttons], FINAL_LABELS)
+
+    def test_gui_monitor_tab_is_removed_everywhere(self):
+        self.assertNotIn('data-view="monitor"', PAGE)
+        self.assertNotIn('id="monitor"', PAGE)
+        self.assertNotIn("GUI Monitor", PAGE)
+        self.assertNotIn("'monitor'", PAGE)
+        ss = _ss(tui_page.page_html(8777))
+        self.assertNotIn("monitor", ss["views"])
+
+    def test_number_keys_1_to_6_safe(self):
+        self.assertIn("e.key <= String(VIEWS.length)", PAGE)
+        self.assertNotIn("e.key <= '6'", PAGE)
+        self.assertEqual(len(FINAL_VIEWS), 6)
+
+    def test_monitor_tab_holds_folded_gui_monitor_features(self):
+        main = PAGE[PAGE.index('<div id="main">'):PAGE.index('<div id="m11">')]
+        for needle in ('id="tuiAuthBanner"', 'id="monUpd"', 'id="monUpdBtn"', 'id="monUpdMsg"',
+                       'id="monList"', 'id="monSsh"', 'id="monTasks"', 'id="monProcs"'):
+            self.assertIn(needle, main, needle)
+        self.assertIn("서비스 제어", main)
+        self.assertIn("장비별 SSH 상태", main)
+        self.assertIn("예약 작업", main)
+        self.assertIn("에이전트 프로세스", main)
+        self.assertIn("Settings 탭에서 로그인", PAGE)
+        self.assertIn("fetch('/api/status')", PAGE)
+        self.assertIn("fetch('/api/update-check')", PAGE)
+        self.assertIn("fetch('/api/update'", PAGE)
+        self.assertIn("monAct", PAGE)
+        # 구 #monitor 블록 안에만 있던 중복 렌더 코드가 남아 있지 않다
+        self.assertNotIn("refreshTuiCtl", PAGE)
+
+    def test_settings_tab_holds_all_unified_controls(self):
+        settings = PAGE[PAGE.index('<div id="settings">'):PAGE.index("<script>", PAGE.index('<div id="settings">'))]
+        for needle in ('id="setThemes"', 'data-set-theme="crt-green"', 'data-set-theme="ega"',
+                       'data-set-theme="codec"', 'id="setVoice"', 'data-voice="builtin"',
+                       'data-voice="glassist"', 'id="setPrevView"', 'id="setNextView"',
+                       'id="setKeysSave"', 'id="setRain"', 'id="setLogin"', 'id="setUid"',
+                       'id="setUpw"', 'id="setLoginBtn"', 'id="setToken"', 'id="setTokenBtn"',
+                       'id="setLogoutBtn"'):
+            self.assertIn(needle, settings, needle)
+        self.assertIn("fetch('/api/settings'", PAGE)
+        self.assertIn("fetch('/api/login'", PAGE)
+        self.assertIn("fetch('/api/logout'", PAGE)
+        self.assertIn("fetch('/api/theme'", PAGE)
+        self.assertIn("fetch('/api/voice'", PAGE)
+
+    def test_page_html_injects_rain_default(self):
+        with tempfile.TemporaryDirectory() as d:
+            cfg = Path(d) / "tray-config.json"
+            _write_config(cfg, rain=False)
+            ss = _ss(tui_page.page_html(8777, str(cfg)))
+            self.assertFalse(ss["rain"])
+            _write_config(cfg, rain=True)
+            self.assertTrue(_ss(tui_page.page_html(8777, str(cfg)))["rain"])
+
+
+class RainSettingTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.config = Path(self.tmp.name) / "tray-config.json"
+        _write_config(self.config)
+
+    def test_default_is_true_and_bool_only(self):
+        self.assertTrue(core.get_tui_rain(config_path=str(self.config)))
+        _write_config(self.config, rain=False)
+        self.assertFalse(core.get_tui_rain(config_path=str(self.config)))
+        _write_config(self.config, rain="no")
+        self.assertTrue(core.get_tui_rain(config_path=str(self.config)))
+        self.assertTrue(core.get_tui_rain(config_path=str(Path(self.tmp.name) / "absent.json")))
+
+    def test_repo_config_declares_rain_true(self):
+        cfg = json.loads((HERE / "tray-config.json").read_text(encoding="utf-8-sig"))
+        self.assertIs(cfg["tui"]["rain"], True)
+
+
+class SettingsCoreTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.config = Path(self.tmp.name) / "tray-config.json"
+        _write_config(self.config)
+
+    def test_get_tui_settings_bundle(self):
+        data = core.get_tui_settings(config_path=str(self.config))
+        self.assertEqual(data["theme"], "crt-green")
+        self.assertEqual(data["themes"], ["crt-green", "ega", "codec"])
+        self.assertEqual(data["keybindings"], {"prevView": "left", "nextView": "right"})
+        self.assertTrue(data["rain"])
+        self.assertIn("themeLabels", data)
+
+    def test_save_tui_settings_persists_all_and_keeps_other_keys(self):
+        out = core.save_tui_settings({
+            "theme": "codec",
+            "keybindings": {"prevView": "h", "nextView": "l"},
+            "rain": False,
+        }, config_path=str(self.config))
+        self.assertEqual(out["theme"], "codec")
+        self.assertEqual(out["keybindings"], {"prevView": "h", "nextView": "l"})
+        self.assertFalse(out["rain"])
+        raw = json.loads(self.config.read_text(encoding="utf-8"))
+        self.assertEqual(raw["tui"]["theme"], "codec")
+        self.assertEqual(raw["tui"]["keybindings"], {"prevView": "h", "nextView": "l"})
+        self.assertIs(raw["tui"]["rain"], False)
+        # 다른 섹션(services·voice)은 보존된다
+        self.assertEqual(raw["services"][0]["name"], "svc")
+        self.assertEqual(raw["voice"]["backend"], "builtin")
+        # 남은 .tmp 파일이 없어야 원자적 저장이다
+        self.assertFalse(self.config.with_suffix(".json.tmp").exists())
+
+    def test_save_partial_keybindings_merges_with_existing(self):
+        out = core.save_tui_settings({"keybindings": {"prevView": "k"}}, config_path=str(self.config))
+        self.assertEqual(out["keybindings"], {"prevView": "k", "nextView": "right"})
+
+    def test_save_rejects_invalid_and_leaves_file_untouched(self):
+        before = self.config.read_text(encoding="utf-8")
+        bad_payloads = [
+            {"theme": "bogus"},
+            {"theme": ""},
+            {"rain": "yes"},
+            {"rain": 0},
+            {"keybindings": {"prevView": "", "nextView": "right"}},
+            {"keybindings": {"prevView": 5}},
+            {"keybindings": "left"},
+            {"keybindings": {"prevView": "h", "other": "x"}},
+            {"unknown": 1},
+            {},
+            "not a dict",
+        ]
+        for payload in bad_payloads:
+            with self.subTest(payload=payload):
+                with self.assertRaises(ValueError):
+                    core.save_tui_settings(payload, config_path=str(self.config))
+        self.assertEqual(self.config.read_text(encoding="utf-8"), before)
+
+    def test_saved_theme_visible_to_existing_theme_reader(self):
+        core.save_tui_settings({"theme": "ega"}, config_path=str(self.config))
+        self.assertEqual(core.get_tui_theme(config_path=str(self.config)), "ega")
+        core.save_tui_settings({"rain": False}, config_path=str(self.config))
+        self.assertFalse(core.get_tui_rain(config_path=str(self.config)))
+
+
+class TabsApiTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.dir = Path(self.tmp.name)
+        self.config = self.dir / "tray-config.json"
+        _write_config(self.config)
+        self.auth = self.dir / "monitor-auth.json"
+        handler = monitor_server.make_handler(str(self.config), TOKEN, str(self.auth), 0)
+        self.httpd = ThreadingHTTPServer(("127.0.0.1", 0), handler)
+        self.httpd.daemon_threads = True
+        self.thread = threading.Thread(target=self.httpd.serve_forever, daemon=True)
+        self.thread.start()
+        self.addCleanup(self._stop_server)
+        host, port = self.httpd.server_address[:2]
+        self.base = "http://%s:%d" % (host, port)
+
+    def _stop_server(self):
+        self.httpd.shutdown()
+        self.httpd.server_close()
+        self.thread.join(timeout=5)
+
+    def _request(self, method, path, body=None):
+        data = json.dumps(body).encode("utf-8") if body is not None else None
+        headers = {"Content-Type": "application/json"} if data is not None else {}
+        req = urllib.request.Request(self.base + path, data=data, method=method, headers=headers)
+        try:
+            with urllib.request.urlopen(req, timeout=5) as resp:
+                return resp.status, json.loads(resp.read().decode("utf-8"))
+        except urllib.error.HTTPError as exc:
+            return exc.code, json.loads(exc.read().decode("utf-8"))
+
+    def test_get_settings_returns_bundle_and_auth_flag(self):
+        status, data = self._request("GET", "/api/settings")
+        self.assertEqual(status, 200)
+        for key in ("theme", "themes", "keybindings", "rain", "authenticated"):
+            self.assertIn(key, data)
+        self.assertFalse(data["authenticated"])
+        self.assertEqual(data["keybindings"], {"prevView": "left", "nextView": "right"})
+
+    def test_post_settings_requires_auth(self):
+        status, data = self._request("POST", "/api/settings", {"rain": False})
+        self.assertEqual(status, 401)
+        self.assertEqual(data["error"], "unauthorized")
+        self.assertTrue(core.get_tui_rain(config_path=str(self.config)))
+
+    def test_post_settings_with_token_persists_and_validates(self):
+        status, data = self._request("POST", "/api/settings?t=" + TOKEN,
+                                     {"theme": "ega", "keybindings": {"prevView": "h", "nextView": "l"}, "rain": False})
+        self.assertEqual(status, 200)
+        self.assertTrue(data["ok"])
+        self.assertEqual(data["theme"], "ega")
+        self.assertEqual(data["keybindings"], {"prevView": "h", "nextView": "l"})
+        self.assertFalse(data["rain"])
+        status, bad = self._request("POST", "/api/settings?t=" + TOKEN, {"theme": "bogus"})
+        self.assertEqual(status, 400)
+        self.assertIn("unsupported tui.theme", bad["error"])
+        status, bad = self._request("POST", "/api/settings?t=" + TOKEN, {})
+        self.assertEqual(status, 400)
+        # 변경 내용이 실제로 tray-config.json에 남는다
+        raw = json.loads(self.config.read_text(encoding="utf-8"))
+        self.assertEqual(raw["tui"]["theme"], "ega")
+        self.assertIs(raw["tui"]["rain"], False)
+
+    def test_server_wires_auth_and_single_source_for_settings_and_m11(self):
+        src = (HERE / "monitor-server.py").read_text(encoding="utf-8")
+        get_block = src[src.index('parsed.path == "/api/settings"'):]
+        get_block = get_block[:get_block.index('parsed.path == "/api/frame"')]
+        self.assertIn("self.read_allowed(query)", get_block)
+        self.assertIn("core.get_tui_settings", get_block)
+        post_block = src[src.index('parsed.path == "/api/settings"', src.index("def do_POST")):]
+        post_block = post_block[:1200]
+        self.assertIn("self.authenticated(query)", post_block)
+        self.assertIn("core.save_tui_settings", post_block)
+        m11_block = src[src.index('parsed.path == "/api/m11/list"'):]
+        m11_block = m11_block[:700]
+        self.assertIn("self.read_allowed(query)", m11_block)
+        self.assertIn("tui_page.m11_payload(query, root=repo_root)", m11_block)
+
+
+class ThemeColorSourceTest(unittest.TestCase):
+    def test_m11_colors_match_opentui_theme_ts(self):
+        theme_ts = (REPO / "tools" / "m11-opentui" / "src" / "theme.ts").read_text(encoding="utf-8")
+        vga = dict(re.findall(r'^\s*(\w+):\s*"(#[0-9A-Fa-f]{6})"', theme_ts, re.M))
+        self.assertEqual(vga["ltGreen"], "#55FF55")
+        ext_block = theme_ts[theme_ts.index("EXTENSION_COLORS"):theme_ts.index("DIR_COLOR")]
+        ext_map = {}
+        for key, vga_name in re.findall(r'^\s*(\w+):\s*VGA\.(\w+)', ext_block, re.M):
+            ext_map[key] = vga[vga_name]
+        self.assertTrue(ext_map)
+        self.assertEqual(tui_page.M11_EXT_COLORS, ext_map)
+        self.assertEqual(tui_page.M11_DIR_COLOR, vga["brown"])
+        self.assertEqual(tui_page.M11_DEFAULT_FILE_COLOR, vga["gray"])
+        # theme.ts 원본 확장자색 지정 그대로
+        self.assertEqual(tui_page.M11_EXT_COLORS["exe"], "#55FF55")
+        self.assertEqual(tui_page.M11_EXT_COLORS["com"], "#55FF55")
+        self.assertEqual(tui_page.M11_EXT_COLORS["bat"], "#FFFF55")
+        self.assertEqual(tui_page.M11_EXT_COLORS["cmd"], "#FFFF55")
+        for ext in ("doc", "txt", "md", "hlp"):
+            self.assertEqual(tui_page.M11_EXT_COLORS[ext], "#00AAAA")
+        self.assertEqual(tui_page.M11_DIR_COLOR, "#AA5500")
+        self.assertEqual(tui_page.M11_DEFAULT_FILE_COLOR, "#AAAAAA")
+
+    def test_ss_m11_colors_match_theme_ts(self):
+        ss = _ss(tui_page.page_html(8777))
+        self.assertEqual(ss["m11"]["extColors"], tui_page.M11_EXT_COLORS)
+        self.assertEqual(ss["m11"]["dirColor"], "#AA5500")
+        self.assertEqual(ss["m11"]["defaultFileColor"], "#AAAAAA")
+        self.assertEqual(ss["m11"]["sortDefault"], "name")
+
+
+class M11ListingTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.base = Path(self.tmp.name)
+        self.root = self.base / "repo"
+        (self.root / "tools" / "sub").mkdir(parents=True)
+        (self.root / "docs").mkdir()
+        (self.root / ".hidden").write_text("h", encoding="utf-8")
+        (self.root / "README.md").write_bytes(b"a" * 2048)
+        (self.root / "run.exe").write_bytes(b"b" * 50)
+        (self.root / "make.bat").write_bytes(b"c" * 10)
+        (self.root / "tools" / "main.go").write_bytes(b"d" * 5000)
+        (self.root / "tools" / "sub" / "deep.txt").write_bytes(b"e" * 7)
+        # 경계 밖 디렉터리와 그리로 향하는 심볼릭 링크
+        self.outside = self.base / "outside"
+        self.outside.mkdir()
+        (self.outside / "secret.txt").write_text("nope", encoding="utf-8")
+        self.link = self.root / "escape"
+        try:
+            os.symlink(str(self.outside), str(self.link))
+            self.has_symlink = True
+        except (OSError, NotImplementedError):
+            self.has_symlink = False
+
+    def test_root_listing_format_and_dirs_first(self):
+        data = tui_page.m11_listing("", root=str(self.root))
+        self.assertTrue(data["read_only"])
+        self.assertEqual(data["path"], "")
+        self.assertIsNone(data["parent"])
+        names = [e["name"] for e in data["entries"] if e["name"] != "escape"]
+        # 디렉터리가 파일보다 먼저, 숨김 파일은 기본 숨김, 루트에는 .. 없음
+        self.assertEqual(names[:2], ["docs", "tools"])
+        self.assertNotIn("..", names)
+        self.assertNotIn(".hidden", names)
+        by_name = {e["name"]: e for e in data["entries"]}
+        readme = by_name["README.md"]
+        self.assertEqual(readme["ext"], "MD")
+        self.assertEqual(readme["size_text"], "2K")
+        self.assertEqual(readme["color"], "#00AAAA")
+        self.assertRegex(readme["time"], r"^\d{2}-\d{2}-\d{2} \d{2}:\d{2}$")
+        self.assertEqual(by_name["run.exe"]["color"], "#55FF55")
+        self.assertEqual(by_name["make.bat"]["color"], "#FFFF55")
+        self.assertEqual(by_name["docs"]["size_text"], "[ SubDir ]")
+        self.assertEqual(by_name["docs"]["color"], "#AA5500")
+        self.assertEqual(data["counts"]["files"], 3)
+        # dirs: docs, tools, 그리고 경계 밖을 가리키는 심볼릭 링크 escape(접근은 403으로 막힘)
+        self.assertGreaterEqual(data["counts"]["dirs"], 2)
+        self.assertTrue(data["display_path"].startswith("Path "))
+        self.assertTrue(data["display_path"].endswith("*.*"))
+        # 크기 표기는 fs.ts 규칙(1024 단위)
+        self.assertEqual(tui_page.m11_format_size(999), "999")
+        self.assertEqual(tui_page.m11_format_size(1024), "1K")
+        self.assertEqual(tui_page.m11_format_size(1536), "1.5K")
+        self.assertEqual(tui_page.m11_format_size(1024 * 1024), "1M")
+        self.assertIn(data["volume"], ("Volume [ROOT]", "Volume [C_DRIVE]"))
+
+    def test_subdir_has_up_entry_and_parent(self):
+        data = tui_page.m11_listing("tools", root=str(self.root))
+        self.assertEqual(data["path"], "tools")
+        self.assertEqual(data["parent"], "")
+        first = data["entries"][0]
+        self.assertTrue(first["is_up"])
+        self.assertEqual(first["name"], "..")
+        self.assertEqual(first["size_text"], "[ Up-Dir ]")
+        self.assertEqual(first["rel"], "")
+        self.assertEqual(first["color"], "#AA5500")
+        names = [e["name"] for e in data["entries"]]
+        self.assertIn("sub", names)
+        self.assertIn("main.go", names)
+
+    def test_sort_modes_and_reverse(self):
+        by_size = tui_page.m11_listing("", root=str(self.root), sort="size")
+        files = [e for e in by_size["entries"] if not e["is_dir"]]
+        # 디렉터리는 방향과 무관하게 먼저, 파일은 크기 오름차순
+        dir_names = [e["name"] for e in by_size["entries"] if e["is_dir"]]
+        self.assertEqual(dir_names[0], "docs")
+        self.assertIn("tools", dir_names)
+        self.assertEqual([e["size"] for e in files], sorted(e["size"] for e in files))
+        rev = tui_page.m11_listing("", root=str(self.root), sort="size", reverse=True)
+        # fs.ts와 같이 reverse는 동률 이름 비교까지 뒤집는다(디렉터리는 여전히 먼저)
+        self.assertEqual([e["name"] for e in rev["entries"] if e["is_dir"]][0], "tools")
+        self.assertFalse(rev["entries"][0]["is_dir"] is False)
+        rfiles = [e for e in rev["entries"] if not e["is_dir"]]
+        self.assertEqual([e["size"] for e in rfiles], sorted((e["size"] for e in rfiles), reverse=True))
+        by_ext = tui_page.m11_listing("tools", root=str(self.root), sort="ext")
+        names_after_up = [e["name"] for e in by_ext["entries"][1:]]
+        self.assertEqual(names_after_up[-1], "main.go")  # GO 확장자가 TXT보다 뒤
+        by_none = tui_page.m11_listing("", root=str(self.root), sort="none")
+        self.assertTrue(set(by_none["sort"]) >= {"n"})
+        self.assertEqual(by_none["sort"], "none")
+
+    def test_hidden_toggle(self):
+        data = tui_page.m11_listing("", root=str(self.root), show_hidden=True)
+        names = [e["name"] for e in data["entries"]]
+        self.assertIn(".hidden", names)
+        self.assertTrue(data["show_hidden"])
+
+    def test_invalid_sort_falls_back_to_name(self):
+        data = tui_page.m11_listing("", root=str(self.root), sort="bogus")
+        self.assertEqual(data["sort"], "name")
+
+    def test_path_boundary_rejections(self):
+        root = tui_page.m11_root(str(self.root))
+        with self.assertRaises(tui_page.M11PathError) as ctx:
+            tui_page.m11_validate_path("../outside", root)
+        self.assertEqual(ctx.exception.status, 400)
+        with self.assertRaises(tui_page.M11PathError) as ctx:
+            tui_page.m11_validate_path(os.path.join("tools", "..", "..", "outside"), root)
+        self.assertEqual(ctx.exception.status, 400)
+        with self.assertRaises(tui_page.M11PathError) as ctx:
+            tui_page.m11_validate_path(str(self.outside), root)
+        self.assertEqual(ctx.exception.status, 403)
+        with self.assertRaises(tui_page.M11PathError) as ctx:
+            tui_page.m11_validate_path("does-not-exist", root)
+        self.assertEqual(ctx.exception.status, 404)
+        with self.assertRaises(tui_page.M11PathError) as ctx:
+            tui_page.m11_validate_path("README.md", root)
+        self.assertEqual(ctx.exception.status, 400)
+        if self.has_symlink:
+            with self.assertRaises(tui_page.M11PathError) as ctx:
+                tui_page.m11_validate_path("escape", root)
+            self.assertEqual(ctx.exception.status, 403)
+
+
+class M11ApiTest(M11ListingTest):
+    def setUp(self):
+        super().setUp()
+        self.config = self.base / "tray-config.json"
+        _write_config(self.config)
+        self.httpd = ThreadingHTTPServer(("127.0.0.1", 0), monitor_server.make_handler(
+            str(self.config), TOKEN, str(self.base / "auth.json"), 0, repo_root=str(self.root)))
+        self.httpd.daemon_threads = True
+        self.thread = threading.Thread(target=self.httpd.serve_forever, daemon=True)
+        self.thread.start()
+        self.addCleanup(self._stop)
+        host, port = self.httpd.server_address[:2]
+        self.api = "http://%s:%d" % (host, port)
+
+    def _stop(self):
+        self.httpd.shutdown()
+        self.httpd.server_close()
+        self.thread.join(timeout=5)
+
+    def _get(self, path):
+        try:
+            with urllib.request.urlopen(self.api + path, timeout=5) as resp:
+                return resp.status, json.loads(resp.read().decode("utf-8"))
+        except urllib.error.HTTPError as exc:
+            return exc.code, json.loads(exc.read().decode("utf-8"))
+
+    def test_api_list_root_and_subdir_with_token(self):
+        status, data = self._get("/api/m11/list?t=" + TOKEN)
+        self.assertEqual(status, 200)
+        self.assertTrue(data["read_only"])
+        self.assertEqual([e["name"] for e in data["entries"] if e["name"] != "escape"][:2], ["docs", "tools"])
+        status, sub = self._get("/api/m11/list?t=" + TOKEN + "&path=tools&sort=size&reverse=1&hidden=1")
+        self.assertEqual(status, 200)
+        self.assertEqual(sub["path"], "tools")
+        self.assertEqual(sub["sort"], "size")
+        self.assertTrue(sub["reverse"])
+        self.assertTrue(sub["show_hidden"])
+        self.assertTrue(sub["entries"][0]["is_up"])
+
+    def test_api_rejects_traversal_and_escape(self):
+        status, data = self._get("/api/m11/list?path=../outside")
+        self.assertEqual(status, 400)
+        self.assertIn("parent traversal", data["error"])
+        status, data = self._get("/api/m11/list?path=" + urllib.request.quote(str(self.outside)))
+        self.assertEqual(status, 403)
+        status, data = self._get("/api/m11/list?path=nope")
+        self.assertEqual(status, 404)
+        status, data = self._get("/api/m11/list?path=README.md")
+        self.assertEqual(status, 400)
+        if self.has_symlink:
+            status, data = self._get("/api/m11/list?path=escape")
+            self.assertEqual(status, 403)
+
+
+class M11PageWiringTest(unittest.TestCase):
+    def _section(self):
+        return PAGE[PAGE.index('<div id="m11">'):PAGE.index('<div id="settings">')]
+
+    def test_m11_tab_is_read_only_without_fake_buttons(self):
+        sec = self._section()
+        self.assertIn("READ-ONLY", sec)
+        self.assertIn("읽기 전용", sec)
+        # m11 컨트롤 버튼은 정렬 5개 + 방향·숨김·새로고침뿐이다(복사·이동·삭제 버튼 없음)
+        buttons = re.findall(r"<button([^>]*)>([^<]*)</button>", sec)
+        self.assertEqual(len(buttons), 8)
+        for attrs, label in buttons:
+            self.assertRegex(attrs.strip(), r'^(data-m11-sort="[a-z]+"|id="m11(Rev|Hidden|Refresh)")$', label)
+        for banned in ("복사", "이동", "삭제", "Mkdir", "Rename"):
+            for attrs, label in buttons:
+                self.assertNotIn(banned, label)
+        # 안내 문구에 미지원 기능이 터미널 m11 소관임을 적는다
+        self.assertIn("F5/Alt-C", sec)
+        self.assertIn("F8/Alt-D", sec)
+
+    def test_m11_wiring_uses_single_api_and_theme_colors(self):
+        self.assertIn("data-view=\"m11\"", PAGE)
+        self.assertIn("fetch('/api/m11/list?'", PAGE)
+        self.assertIn("m11SwitchPanel", PAGE)
+        self.assertIn("e.key === 'Tab'", PAGE)
+        self.assertIn("m11Key(e)", PAGE)
+        self.assertIn("m11Parent", PAGE)
+        self.assertIn("m11Open", PAGE)
+        self.assertIn("SS.m11", PAGE)
+        self.assertIn("m11ToggleSelect", PAGE)
+        self.assertIn("m11SelectAll", PAGE)
+        self.assertIn("m11InvertSelect", PAGE)
+        self.assertIn("data-row", PAGE)
+        self.assertIn("m11TopLeft", PAGE)
+        self.assertIn("m11TopRight", PAGE)
+        self.assertIn("d0.volume", PAGE)
+        readme = (HERE / "README.md").read_text(encoding="utf-8")
+        self.assertIn("Volume [ROOT]", readme)
+        self.assertIn("m11Status", PAGE)
+        self.assertIn("m11Menu", PAGE)
+
+    def test_readme_documents_m11_and_settings(self):
+        readme = (HERE / "README.md").read_text(encoding="utf-8")
+        for needle in ("M11", "Settings", "READ-ONLY", "/api/m11/list", "/api/settings",
+                       "tui.rain", "REPO_ROOT", "Nexus` · `Monitor` · `Chatting` · `Repo Size` · `M11` · `Settings`"):
+            self.assertIn(needle, readme, needle)
+        web_readme = (HERE / "web" / "README.md").read_text(encoding="utf-8")
+        for needle in ("M11", "Settings", "/api/m11/list", "/api/settings", "Monitor"):
+            self.assertIn(needle, web_readme, needle)
+
+
+if __name__ == "__main__":
+    unittest.main()
