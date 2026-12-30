@@ -217,6 +217,16 @@ python "$HOME\silent_sdk\tools\silent-tray\monitor-server.py" --remove-user <아
 - 웹 넥서스(`/tui?view=nexus`)에도 같은 패널이 똑같이 보입니다. 값은 `GET /api/resources`로도 받을 수 있습니다(인증은 모니터 페이지와 같은 방식).
 - 값은 2초에 한 번 새로 읽습니다. Windows·macOS·Linux에서 같이 동작하며, `psutil`이 설치돼 있으면 그것을 쓰고 없으면 운영체제가 제공하는 정보(리눅스 `/proc`, 모든 OS 공용 디스크 사용량 조회, 가능한 경우 평균 부하)로 대신 읽습니다. 읽지 못한 항목은 `--`로 표시되고, 조회가 실패해도 화면은 멈추지 않습니다.
 
+## 넥서스 스펙트럼 애널라이저·음성 반응 오브
+
+넥서스 화면의 음성 반응 오브는 말소리 크기(에너지)에 따라 부드럽게 밝아지고 커집니다. 오브 아래·채팅창 위 중앙에는 스펙트럼 애널라이저가 `▁▂▃▄▅▆▇█` 막대그래프로 나오며, 기본은 레인보우 그라데이션입니다.
+
+- 실측 레벨: 음성 인식 쪽이 `core.write_voice_level(level, bands)`로 `tmp/voice-level.json`에 `0.0~1.0` 값을 원자적 UTF-8 JSON(`ts`, `level`, `bands`)으로 씁니다. TUI·웹 넥서스는 `core.read_voice_level()`로 2초 이내의 신선한 값만 읽고, 파일이 없거나 오래됐거나 파손됐으면 `None`으로 봅니다.
+- 실측(`source="live"`)이 있으면 그 레벨·대역을 그대로 쓰고, 없으면 화면 상태에 따른 부드러운 결정론적 파형(`source="simulated"`)을 씁니다. `IDLE`은 0.05 이하의 잔잔한 바닥이고 `LISTENING`·`PROCESSING`·`SPEAKING`은 활발한 파형입니다.
+- `core.resolve_voice_energy(state, frame, num_bars=16)`가 막대 수에 맞춘 `(level, bands, source)`를 돌려주고, 콘솔 `run_tui()`와 웹 `/api/frame`(`web/tui_page.py`)이 같은 결과를 `render_nexus_frame(..., voice_level=..., voice_bands=...)`에 넘겨 터미널과 웹이 1:1로 같게 표시합니다.
+- 막대는 `tui.render_spectrum_bars()`가 폭·높이에 맞춰 막대 수를 줄이고 `▁▂▃▄▅▆▇█` 높이로 그립니다. 화면이 좁거나 낮으면 1줄로 줄어들거나 생략되고, SYS 패널·채팅창과는 겹치지 않습니다.
+- 색은 기본 레인보우 그라데이션이고, EGA처럼 정해진 16색만 쓰는 테마는 테마 팔레트 색으로 그립니다.
+
 ## 저장소 용량 보기
 
 아이콘을 오른쪽 클릭해 `Repository size`에서 깊이(Depth 1·2·3·5·all)를 고르면, 저장소 폴더별 용량이 큰 순서로 창에 나옵니다. 깊이는 고른 만큼만 펼쳐지고, `all`이면 끝까지 봅니다. 작은 폴더는 접어서 한 줄로 합쳐 보여 줍니다. `.git`(변경 이력) 용량은 폴더 용량과 따로 표시됩니다. TUI·웹의 `Repo Size` 화면 설명은 위 [화면 구성](#화면-구성-tui웹-공통)에 있습니다.

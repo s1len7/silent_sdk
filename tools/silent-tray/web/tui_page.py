@@ -497,6 +497,7 @@ def render(view, frame_no, width, height, state, show_orb, chat_input="", minimi
         return tui.render_voice_frame(width=width, height=height,
                                       frame_no=frame_no, state=state, color=True, theme=theme)
     if view == "nexus":
+        voice_level, voice_bands, _voice_src = core.resolve_voice_energy(state, frame_no)
         frame = tui.render_nexus_frame(width=width, height=height,
                                        frame_no=frame_no, names=alive_names(),
                                        color=True, voice_state=state,
@@ -507,7 +508,8 @@ def render(view, frame_no, width, height, state, show_orb, chat_input="", minimi
                                        theme=theme,
                                        sys_info=sys_snapshot(),
                                        sys_minimized=sys_minimized,
-                                       chat_height=chat_height)
+                                       chat_height=chat_height,
+                                       voice_level=voice_level, voice_bands=voice_bands)
         return _collapse(frame)
     frame = tui.render_screensaver_frame(width=width, height=height,
                                         frame_no=frame_no, names=alive_names(),
