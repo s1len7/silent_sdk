@@ -11,20 +11,20 @@ param(
 
 $ErrorActionPreference = 'Stop'
 
-function Find-WidgetWindow {
+function Find-WidgetWindow([switch]$IncludeTab) {
     Add-Type -AssemblyName UIAutomationClient
     Add-Type -AssemblyName UIAutomationTypes
     $root = [System.Windows.Automation.AutomationElement]::RootElement
     $chromeCond = New-Object System.Windows.Automation.PropertyCondition(
         [System.Windows.Automation.AutomationElement]::ClassNameProperty, 'Chrome_WidgetWin_1')
     $tabCond = $null
-    if ($MatchTab) {
+    if ($IncludeTab) {
         $tabCond = New-Object System.Windows.Automation.PropertyCondition(
             [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
             [System.Windows.Automation.ControlType]::TabItem)
     }
     foreach ($win in $root.FindAll([System.Windows.Automation.TreeScope]::Children, $chromeCond)) {
-        if ($MatchTab) {
+        if ($IncludeTab) {
             foreach ($tab in $win.FindAll([System.Windows.Automation.TreeScope]::Descendants, $tabCond)) {
                 if ($tab.Current.Name -match $TitlePattern) {
                     return @{ Window = $win; Tab = $tab }
@@ -38,7 +38,7 @@ function Find-WidgetWindow {
     return $null
 }
 
-$existing = Find-WidgetWindow
+$existing = Find-WidgetWindow -IncludeTab:$MatchTab
 if ($existing) {
     if ($existing.Tab) {
         $sel = $existing.Tab.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern)
