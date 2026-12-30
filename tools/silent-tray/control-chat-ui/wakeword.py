@@ -27,7 +27,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "silent-log"))
 import silent_log
 
-silent_log.configure(module="control-chat-ui/wakeword")
+silent_log.configure(module="control-chat-ui/wakeword", file=os.path.join(os.path.dirname(os.path.abspath(__file__)), "wakeword.log"))
 
 SAMPLE_RATE = 16000
 FRAME = SAMPLE_RATE * 80 // 1000  # 80ms
@@ -219,8 +219,11 @@ def run_mic(args) -> int:
             frame, _ = stream.read(FRAME)
             pred = model.predict(frame[:, 0])
             score = max(pred.values())
+            if score >= 0.1:  # 후보 점수는 판단할 때마다 남긴다
+                silent_log.log("debug", "wake score", score=round(float(score), 4))
             if score >= args.threshold and time.time() - last_trigger > args.cooldown:
                 last_trigger = time.time()
+                open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "voice-state.txt"), "w").write("LISTENING")
                 silent_log.log("info", "wake word detected", score=round(float(score), 4), profile=args.profile)
                 show_caption(f"{speak_name(args.profile)} 듣는 중")
                 try:

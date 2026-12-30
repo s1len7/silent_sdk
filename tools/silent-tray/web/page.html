@@ -43,7 +43,10 @@
                    border-radius:0; padding:7px 10px; font-size:var(--base-font); margin:3px 0; }
   body.nexus #cv { position:fixed; left:8px; }
   body.nexus #chat { position:fixed; left:0; bottom:0; height:1px; opacity:0; pointer-events:none; }
-</style></head><body>
+</style><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@xterm/xterm@5.5.0/css/xterm.css">
+<script src="https://cdn.jsdelivr.net/npm/@xterm/xterm@5.5.0/lib/xterm.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@xterm/addon-webgl@0.18.0/lib/addon-webgl.js"></script>
+</head><body>
 <div class="bar">
   <button data-view="nexus" class="on">Nexus</button>
   <button data-view="main">TUI Monitor</button>
@@ -59,7 +62,7 @@
   <span id="msg"></span>
 <div id="fps" style="position:fixed;right:10px;top:8px;font-size:calc(var(--base-font) * 1.33);font-weight:bold;color:#7dff9a;background:rgba(0,0,0,.55);padding:2px 10px;border-radius:0;z-index:10">-fps</div>
 </div>
-<canvas id="scr"></canvas>
+<div id="scr" style="overflow:hidden"><div id="loading" style="color:#40e870;font-family:monospace;position:fixed;inset:0;display:flex;align-items:center;justify-content:center">⠋ Loading...</div></div>
 <pre id="tuiCtl" style="display:none;color:#7dff9a"></pre>
 <div id="monitor">
   <div id="monUpd" hidden><span id="monVer" class="msub"></span>
@@ -305,34 +308,16 @@ function drawVisualizer(now) {
 // 프레임을 미리 받아 큐에 쌓고, 표시는 고정 간격으로만 꺼낸다.
 // 통신이 잠깐 늦어도 큐가 흡수해서 간격이 흔들리지 않는다.
 
-const scrCtx = scr.getContext('2d');
+let term = null;
 function drawAnsi(s) {
   const [w, h] = size();
-  const cw = ctx.measureText('M').width, lh = BASE_FONT * 1.2;
-  if (scr.width !== Math.ceil(w * cw) || scr.height !== Math.ceil(h * lh)) {
-    scr.width = Math.ceil(w * cw); scr.height = Math.ceil(h * lh);
+  if (!term) {
+    term = new Terminal({cols: w, rows: h, fontSize: BASE_FONT, fontFamily: 'ui-monospace,Menlo,Consolas,monospace', theme: {background: '#050807', foreground: '#c8f5d2'}, cursorBlink: false, disableStdin: true, scrollback: 0});
+    document.getElementById('loading')?.remove(); term.open(scr);
+    try { term.loadAddon(new WebglAddon.WebglAddon()); } catch (e) { /* WebGL 없으면 기본 렌더러 */ }
   }
-  scrCtx.fillStyle = '#050807'; scrCtx.fillRect(0, 0, scr.width, scr.height);
-  scrCtx.font = BASE_FONT + 'px ui-monospace,Menlo,Consolas,monospace';
-  scrCtx.textBaseline = 'top';
-  let x = 0, y = 0, fg = '#c8f5d2';
-  for (const part of s.split(/(\x1b\[[0-9;]*m)/)) {
-    const m = part.match(/^\x1b\[([0-9;]*)m$/);
-    if (m) {
-      const c = m[1].split(';').map(Number);
-      if (c[0] === 0) fg = '#c8f5d2';
-      else if (c[0] === 38 && c[1] === 2) fg = 'rgb(' + c[2] + ',' + c[3] + ',' + c[4] + ')';
-      continue;
-    }
-    if (!part) continue;
-    scrCtx.fillStyle = fg;
-    for (const seg of part.split('\n')) {
-      if (seg) scrCtx.fillText(seg, x * cw, y * lh);
-      x += [...seg].length;
-      if (seg !== part.split('\n').at(-1)) { x = 0; y++; }
-    }
-    if (part.includes('\n')) { /* y already advanced */ }
-  }
+  if (term.cols !== w || term.rows !== h) term.resize(w, h);
+  term.write('\x1b[H' + s.replace(/\n/g, '\r\n'));
 }
 
 async function fetcher(gen) {
@@ -713,4 +698,5 @@ addEventListener('keydown', e => {
 
 refreshNames();
 requestAnimationFrame(display);
-</script></body></html>
+</script><script>let _li=0;const _lf="⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏";setInterval(()=>{const e=document.getElementById('loading');if(e)e.textContent=_lf[_li++%_lf.length]+" Loading...";},80);</script>
+</body></html>

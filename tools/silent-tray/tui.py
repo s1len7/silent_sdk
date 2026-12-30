@@ -1177,8 +1177,27 @@ def run_tui(config_path, screensaver_img=None):
     next_frame_at = time.monotonic()
     last_input = time.monotonic()
     idle_seconds = 60.0
-    update_info = core.check_update(base_dir, fetch=False)
-    status = core.build_status(config_path, force=True, base_dir=base_dir, include_overview=False)
+    # 첫 상태 조회가 느리므로 스피너를 돌리며 배경에서 가져온다
+    _spin_done = threading.Event()
+    def _spinner():
+        frames = "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏"
+        i = 0
+        while not _spin_done.is_set():
+            import shutil
+            ts = shutil.get_terminal_size()
+            row, col = max(1, ts.lines // 2), max(1, (ts.columns - 12) // 2)
+            sys.stdout.write(f"\x1b[{row};{col}H\x1b[38;2;64;232;112m{frames[i % len(frames)]} Loading...\x1b[0m")
+            sys.stdout.flush()
+            i += 1
+            _spin_done.wait(0.08)
+        sys.stdout.write("\x1b[H\x1b[J")
+        sys.stdout.flush()
+    threading.Thread(target=_spinner, daemon=True).start()
+    try:
+        update_info = core.check_update(base_dir, fetch=False)
+        status = core.build_status(config_path, force=True, base_dir=base_dir, include_overview=False)
+    finally:
+        _spin_done.set()
     pending = {}  # name -> True (Processing 표시)
     results = []  # (message, new_status or None, new_update_info or None)
     results_lock = threading.Lock()
@@ -1213,8 +1232,16 @@ def run_tui(config_path, screensaver_img=None):
         old_attrs = termios.tcgetattr(fd)
         tty.setcbreak(fd)
 
+    _state_file = os.path.join(base_dir, "voice-state.txt")
     try:
         while True:
+            try:
+                if os.path.exists(_state_file) and time.time() - os.path.getmtime(_state_file) < 30:
+                    _st = open(_state_file).read().strip()
+                    if _st in VOICE_STATES:
+                        voice_state_idx = VOICE_STATES.index(_st)
+            except Exception:
+                pass
             with results_lock:
                 done, results[:] = results[:], []
             for msg, new_status, new_update in done:

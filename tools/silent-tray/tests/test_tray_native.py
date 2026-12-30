@@ -56,6 +56,11 @@ class TrayNativeTest(unittest.TestCase):
         self.assertNotIn("\\x1b[2J", tui)
         self.assertFalse((ROOT / "web" / "monitor.html").exists())
 
+    def test_no_legacy_renamed_folders(self):
+        # 개명 후 옛 폴더 잔여 금지
+        for old in ["pickle-remote-bridge"]:
+            self.assertFalse((ROOT / old).exists(), old)
+
     def test_web_does_not_render_screensaver_itself(self):
         page = (ROOT / "web" / "page.html").read_text(encoding="utf-8")
         self.assertNotIn("drawScreensaver(now)", page)
