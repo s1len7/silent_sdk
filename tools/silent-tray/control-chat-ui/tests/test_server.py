@@ -37,7 +37,7 @@ class ControlChatUiTests(unittest.TestCase):
         resp = SERVER.handle({"jsonrpc": "2.0", "id": 1, "method": "tools/list"})
         assert resp is not None
         names = [t["name"] for t in resp["result"]["tools"]]
-        self.assertEqual(names, ["chat_status", "chat_inspect", "chat_read", "chat_list_rooms", "chat_select_room", "chat_voice", "chat_send"])
+        self.assertEqual(names, ["chat_status", "chat_inspect", "chat_read", "chat_list_rooms", "chat_select_room", "chat_voice", "chat_send", "chat_ask"])
 
     def test_call_tool_requires_profile(self) -> None:
         res = SERVER.call_tool("chat_status", {})
