@@ -429,6 +429,34 @@ def _overlay_right(line, tag, width):
     return plain[: width - len(tag)].ljust(width - len(tag)) + tag
 
 
+def _version_tag(version):
+    """상단 좌측에 표시할 버전 문자열. core.get_version() 결과(dict)나 문자열을 받고 없으면 빈 문자열."""
+    if isinstance(version, dict):
+        calver = str(version.get("version") or "")
+        return f"v{calver}" if calver and calver != "unknown" else ""
+    text = str(version or "").strip()
+    return text if text and text != "unknown" else ""
+
+
+def _compose_top_line(width, center, left="", right=""):
+    # 좌측 태그(버전)·가운데 문구(시계)·우측 태그(fps)가 겹치지 않도록 폭을 계산해 배치한다
+    left = _clip(left, width)
+    left_w = _disp_width(left)
+    right = _clip(right, max(0, width - left_w - (1 if left_w else 0)))
+    right_w = _disp_width(right)
+    start = left_w + (1 if left_w else 0)
+    end = width - right_w - (1 if right_w else 0)
+    body = _clip(center, max(0, end - start))
+    body_w = _disp_width(body)
+    pad = max(start, (width - body_w) // 2)
+    pad = min(pad, max(start, end - body_w))
+    line = left + (" " * (pad - left_w)) + body
+    tail = width - _disp_width(line) - right_w
+    if tail > 0:
+        line += " " * tail
+    return line + right
+
+
 def render_screensaver_frame(
     width=78,
     height=24,
@@ -441,6 +469,7 @@ def render_screensaver_frame(
     active_mode=SS_ACTIVE_MODE_DEFAULT,
     show_orb=True,
     fps=None,
+    version=None,
 ):
     """Render unified green code-rain screensaver with optional neural voice orb."""
     color_on = _use_color(color)
@@ -467,9 +496,6 @@ def render_screensaver_frame(
     max_x = max(0, width - sil_w)
     top_y = pos_rng.randint(0, max_y) if max_y > 0 else 0
     left_x = pos_rng.randint(0, max_x) if max_x > 0 else 0
-
-    active_names = [n for n in (names or []) if n]
-    name_tag = f"[{', '.join(active_names[:SS_NAME_LIMIT])}]" if active_names else SS_DEFAULT_NAME_TAG
 
     # Neural orb center drifts gently around screen center
     cx = width / 2.0 + math.sin(t_frame * SS_DRIFT["x_freq"]) * (width * SS_DRIFT["x_amp"])
@@ -541,11 +567,10 @@ def render_screensaver_frame(
     # Overlay date+time clock on top line and unified status/hint on bottom
     if height >= 4:
         now_str = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-        clk = _clip(f" {now_str}  ·  ● {voice_state}  ·  {active_mode} ", width)
-        clk_pad = max(0, (width - _disp_width(clk)) // 2)
-        clk_line = _overlay_right((" " * clk_pad) + clk, _fps_tag(fps), width)
+        clk = f" {now_str}  ·  ● {voice_state}  ·  {active_mode} "
+        clk_line = _compose_top_line(width, clk, left=_version_tag(version), right=_fps_tag(fps))
         lines[0] = _rgb(clk_line, *SS_COLORS["clock"], color_on, bold=True)
-        hint = _clip(f"{name_tag}  {SS_HINT_SUFFIX}", width)
+        hint = _clip(SS_HINT_SUFFIX, width)
         pad_x = max(0, (width - _disp_width(hint)) // 2)
         plain_line = (" " * pad_x) + hint
         lines[-1] = _rgb(plain_line, *SS_COLORS["hint"], color_on, bold=True)
@@ -727,7 +752,8 @@ def _nexus_title_parts(lay, minimized):
 
 def render_nexus_frame(width=78, height=24, frame_no=0, names=None, color=None,
                        voice_state="PROCESSING", show_orb=True, fps=None,
-                       chat_log=None, chat_input="", minimized=False, focused=True):
+                       chat_log=None, chat_input="", minimized=False, focused=True,
+                       version=None):
     """Nexus: 위쪽 VUI(오브+코드레인), 아래쪽 채팅 패널(완전한 박스 프레임).
 
     minimized=True면 채팅 패널이 복원 버튼([□])이 있는 제목줄 한 줄로 접히고
@@ -740,7 +766,7 @@ def render_nexus_frame(width=78, height=24, frame_no=0, names=None, color=None,
     chat_h, vui_h = lay["chat_h"], lay["vui_h"]
     top = render_screensaver_frame(width=width, height=vui_h, frame_no=frame_no,
                                    names=names, color=color, voice_state=voice_state,
-                                   show_orb=show_orb, fps=fps)
+                                   show_orb=show_orb, fps=fps, version=version)
     # VUI 최소 높이(12)보다 낮은 터미널에서도 채팅 바가 잘리지 않게 줄 수를 맞춘다
     top = "\n".join(top.split("\n")[:vui_h])
     inner = width - 2
@@ -1672,6 +1698,7 @@ def run_tui(config_path, screensaver_img=None):
         status = core.build_status(config_path, force=True, base_dir=base_dir, include_overview=False)
     finally:
         _spin_done.set()
+    version_tag = _version_tag(status.get("version"))  # 시작 시 1회 — 프레임마다 git을 부르지 않는다
     pending = {}  # name -> True (Processing 표시)
     differ = _FrameDiffer()
     status_polling = False
@@ -1814,7 +1841,8 @@ def run_tui(config_path, screensaver_img=None):
                                            names=names, voice_state=VOICE_STATES[voice_state_idx],
                                            show_orb=ss_show_orb, fps=fps_value,
                                            chat_log=chat_log, chat_input=chat_input,
-                                           minimized=nexus_minimized, focused=nexus_focused)
+                                           minimized=nexus_minimized, focused=nexus_focused,
+                                           version=version_tag)
                 ss_frame += 1
                 _write_frame(frame, "nexus", (sw, sh))
                 next_frame_at += SS_FRAME_INTERVAL
@@ -1851,6 +1879,7 @@ def run_tui(config_path, screensaver_img=None):
                     active_mode=VOICE_MODES[voice_mode_idx],
                     show_orb=ss_show_orb,
                     fps=fps_value,
+                    version=version_tag,
                 )
                 ss_frame += 1
                 _write_frame(frame, "screensaver", (sw, sh))
@@ -2079,7 +2108,8 @@ def main(argv=None):
         status = core.build_status(config_path, force=False, base_dir=base_dir, include_overview=False)
         names = [s["name"] for s in (status.get("services") or []) if s.get("alive")]
         custom_art = load_screensaver_art(args.screensaver_img, target_width=44) if args.screensaver_img else None
-        print(render_screensaver_frame(names=names, color=True if args.color else None, art_lines=custom_art))
+        print(render_screensaver_frame(names=names, color=True if args.color else None, art_lines=custom_art,
+                                        version=_version_tag(status.get("version"))))
         return 0
     if args.once:
         config_path = os.path.abspath(args.config)
