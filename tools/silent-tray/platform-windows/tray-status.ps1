@@ -331,6 +331,14 @@ function Invoke-ModuleEnsure {
     }
 }
 
+
+# 트레이 종료 시 모듈 자손까지 먼저 끈다 (conhost 아래 powershell/uv/python 잔존 방지)
+function Stop-ModuleTree {
+    foreach ($proc in @($script:moduleProcs.Values)) {
+        try { & taskkill.exe /PID $proc.Id /T /F 2>$null | Out-Null } catch { }
+    }
+    $script:moduleProcs = @{}
+}
 function Get-PollInterval {
     $cfg = Get-TrayConfig
     if ($null -ne $cfg -and $null -ne $cfg.pollSeconds) { return [int]$cfg.pollSeconds }
@@ -708,7 +716,8 @@ function Sync-TrayIcon {
                 $timer.Interval = 300
                 $timer.Add_Tick({
                     if ($job.State -in @('Running', 'NotStarted')) { return }
-                    $timer.Stop(); $timer.Dispose()
+                    Stop-ModuleTree
+$timer.Stop(); $timer.Dispose()
                     try {
                         $result = Receive-Job $job -ErrorAction Stop
                         Write-LogfmtFile $logPath 'info' "restart-$result" @{ task = $taskName }
@@ -872,7 +881,7 @@ function Sync-TrayIcon {
             Show-TrayNotice '트레이를 재시작합니다...' 'Info'
             $relaunchCmd = "Start-Sleep -Seconds 2; if (Get-ScheduledTask -TaskName '$script:taskName' -ErrorAction SilentlyContinue) { Start-ScheduledTask -TaskName '$script:taskName' }"
             Start-Process conhost.exe -ArgumentList '--headless', 'powershell.exe', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', $relaunchCmd
-            try { Stop-MonitorServer } catch { Write-Verbose $_.Exception.Message }
+            try { Stop-MonitorServer; Stop-ModuleTree } catch { Write-Verbose $_.Exception.Message }
             $icon.Visible = $false
             [System.Windows.Forms.Application]::Exit()
         } catch { Write-TrayError 'restart' $_ }
