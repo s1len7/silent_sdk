@@ -99,6 +99,8 @@ flowchart LR
 
 Python 표준 라이브러리만 사용하는 OpenAI 호환 HTTP 코어와 Junie CLI, Kilo CLI, Freebuff 브리지 어댑터를 제공합니다. 인증, 모델 라우팅, 오류 응답, 스트리밍 SSE, 동시 요청 제한, 사용량 기록을 지원합니다.
 
+실행 엔진 코드는 `middleware.py`(진입점·공개 이름 재노출·`main`)와 책임별 모듈 `middleware_config.py`(설정·타입·오류·사용량 로그), `middleware_models.py`(모델 목록·별칭/동적 ID·인증 상태), `middleware_content.py`(세션 저장소·메시지/이미지 변환), `middleware_cli_adapters.py`(Junie·Kilo·GenericCli), `middleware_http_adapters.py`(Freebuff·OpenAIHttp), `middleware_server.py`(동시 실행 슬롯·HTTP 서버·SSE)로 나뉘어 있습니다. 실행과 import는 기존처럼 `middleware.py`만 쓰며, 분리된 모듈은 `middleware.py`가 모두 재노출합니다.
+
 Junie 모델은 `config.json`에서 `enabled: true`로 설정해야 실행됩니다. Junie CLI에는 `Read`, `Glob`, `Grep`만 허용하지만, 비대화형 CLI에서 terminal 도구는 항상 활성화됩니다. 따라서 이를 완전한 읽기 전용 샌드박스로 간주하면 안 됩니다. 미들웨어는 localhost에만 바인딩하고, 모델은 기본 비활성화하며, 명령 실행을 포함한 Junie 기능은 명시적으로 활성화한 로컬 요청에서만 호출됩니다.
 
 Kilo 모델은 `kilo` 별칭으로 `kilo` 어댑터에 연결됩니다. Kilo CLI는 `--format json` 이벤트를 stdout에 JSON 라인으로 내보내며, text 이벤트의 `part.text`(또는 최상위 `text`)를 응답으로 수집하고 `step`/`tool`/`step_finish` 이벤트는 무시합니다. `error` 이벤트는 미들웨어 오류로 변환됩니다. Kilo CLI에는 `--auto`를 전달하지 않으며, 비대화형 실행에서 도구 권한 승인 대기 없이 실행되는 것을 관찰했습니다.
