@@ -7,7 +7,7 @@
 #        세션이 없으면 유튜브 탭으로 이동해 'k' 키로 일시정지한다.
 # on: play와 같다 (PhoneBox 레거시 모드명). off: 유튜브 탭만 골라 닫는다.
 param(
-    [Parameter(Mandatory = $true)][ValidateSet('play', 'pause', 'on', 'off', 'find', 'widget')][string]$Mode,
+    [Parameter(Mandatory = $true)][ValidateSet('play', 'pause', 'on', 'off', 'find', 'widget', 'toggle', 'next', 'prev', 'stop', 'volume-up', 'volume-down', 'mute')][string]$Mode,
     [string]$Url = '',
     [string]$ConfigPath = ''
 )
@@ -72,6 +72,24 @@ function Get-MediaSession {
     $manager = Wait-WinRt ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager]::RequestAsync()) `
         ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager])
     return $manager.GetCurrentSession()
+}
+
+
+function Send-MediaKey([int]$Vk) {
+    Add-Type -Namespace SilentTray -Name MediaKey -MemberDefinition '[DllImport("user32.dll")] public static extern void keybd_event(byte bVk, byte bScan, uint dwFlags, System.UIntPtr dwExtraInfo);'
+    [SilentTray.MediaKey]::keybd_event([byte]$Vk, 0, 0, [System.UIntPtr]::Zero)
+    [SilentTray.MediaKey]::keybd_event([byte]$Vk, 0, 2, [System.UIntPtr]::Zero)
+}
+$mediaKeys = @{ 'next' = 0xB0; 'prev' = 0xB1; 'stop' = 0xB2; 'volume-up' = 0xAF; 'volume-down' = 0xAE; 'mute' = 0xAD }
+if ($mediaKeys.ContainsKey($Mode)) { Send-MediaKey $mediaKeys[$Mode]; Write-Output "youtube: $Mode media key sent"; return }
+if ($Mode -eq 'toggle') {
+    $found = Find-YouTubeTab
+    if (-not $found) { $Mode = 'play' }
+    else {
+        $playing = $false
+        try { $session = Get-MediaSession; if ($session) { $playing = ($session.GetPlaybackInfo().PlaybackStatus -eq 'Playing') } } catch { $null = $_ }
+        $Mode = if ($playing) { 'pause' } else { 'play' }
+    }
 }
 
 if ($Mode -eq 'find') {

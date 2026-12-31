@@ -98,7 +98,7 @@ def _loading_word_rgb(pal, frame_no):
     return _scale_rgb(base, 0.35 + 0.65 * wave)
 
 
-def render_loading_frame(width=78, height=24, frame_no=0, color=None, theme=None, spinner_frame=None):
+def render_loading_frame(width=78, height=24, frame_no=0, color=None, theme=None, spinner_frame=None, version=None):
     """로딩 전용 중앙 화면: SILENT 배너 + 스피너 + 하트비트 LOADING.
 
     평소 Monitor 화면에는 배너를 두지 않고, 로딩 중에만 이 화면을 보여 준다.
@@ -145,7 +145,15 @@ def render_loading_frame(width=78, height=24, frame_no=0, color=None, theme=None
     pad = max(0, (w - _disp_width(word_plain)) // 2)
     word_line = _truncate_ansi(" " * pad + word_line, w)
     word_line += " " * max(0, w - _disp_width(word_line))
-    block = banner_lines + [word_line]
+    block = list(banner_lines)
+    if version:
+        vplain = str(version)
+        vline = _c(vplain, _fg_code(pal.get("hint") or pal["ok"]), color_on)
+        pad = max(0, (w - _disp_width(vplain)) // 2)
+        vline = _truncate_ansi(" " * pad + vline, w)
+        vline += " " * max(0, w - _disp_width(vline))
+        block.append(vline)
+    block.append(word_line)
     top = max(0, (h - len(block)) // 2)
     lines = [""] * top + block
     while len(lines) < h:
@@ -184,7 +192,8 @@ def render_frame(
         lw = max_width if max_width is not None else 78
         lh = max_height if max_height is not None else 24
         return render_loading_frame(lw, lh, frame_no=loading_frame, spinner_frame=loading_frame,
-                                    color=color, theme=theme)
+                                    color=color, theme=theme,
+                                    version=(status.get("version") or {}).get("label"))
 
     pal = _theme_palette(theme)
     border_code = _fg_code(pal["border"])
