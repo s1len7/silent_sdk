@@ -113,6 +113,17 @@ Piper 한국어 음성 모델(`ko_KR-kss-medium`, 약 63MB)은 처음 한 번 �
 
 앱이 업데이트되면 이 표의 버전과 일시를 갱신한다.
 
+## 음성 캡션(윈도우 오버레이·TUI 공통)
+
+웨이크워드 진행 단계는 `wakeword.py`의 `set_stage(stage, speaker, text, seconds)`가
+`core.py`의 캡션 계약으로 `tmp/voice-caption.json`에 원자적으로 쓴다. 윈도우 하단
+오버레이(`caption.ps1 -StatePath`)와 TUI Nexus 내부 캡션(`tui.render_nexus_frame`)은
+같은 파일의 `label`·`tone`·`expires_at`을 읽어 문구·점 색(녹음 중만 빨강)·표시 시간이
+같다. 문구·최대 길이(64자)·단계별 표시 시간·줄바꿈 정규화는 `core.py` 한 곳에만 둔다.
+단계는 `listening`·`recording`·`recognizing`·`asking`·`speaking`·`no_speech`·
+`uncertain`·`no_reply`·`unavailable`·`error`이고, `asking`/`speaking`/`recognized`는
+인식된 말을 캡션 뒤에 덧붙인다. TTS 재생이 끝나면 두 화면의 캡션을 함께 지운다.
+
 ## 웨이크워드 답변 인지 흐름
 
 답변 도착은 폴링만으로 확인하지 않는다. 프로필 `reply_signal_glob` 파일
@@ -126,21 +137,20 @@ Piper 한국어 음성 모델(`ko_KR-kss-medium`, 약 63MB)은 처음 한 번 �
 sequenceDiagram
     participant U as 사용자
     participant W as wakeword.py
-    participant C as caption.ps1
+    participant C as caption.ps1 + voice-caption.json
     participant S as server.py chat_ask
     participant A as 뮤즈 앱
     participant F as transcript 캐시 파일
     participant T as speak.py TTS
 
     U->>W: "오케이 나부" 발화
-    W->>C: 캡션 "뮤즈 듣는 중"
+    W->>C: 단계 listening · 캡션 "뮤즈 듣는 중"
     W->>S: chat_status 확인
     S->>A: UIA 상태 조회
     A-->>S: 대화 가능
-    W->>C: 캡션 "뮤즈 받아쓰기 켜는 중"
-    W->>S: chat_voice
-    S->>A: 받아쓰기 버튼 클릭
-    W->>C: 캡션 "뮤즈 답변 대기 중"
+    W->>C: 단계 recording · 캡션 "뮤즈 녹음 중"
+    W->>C: 단계 recognizing · 캡션 "뮤즈 인식 중"
+    W->>C: 단계 asking · 캡션 "뮤즈 답변 대기 중 · 인식문"
     W->>S: chat_ask 테스트 메시지 전송
     S->>A: 메시지 입력·전송
     S->>F: 신호 파일 서명 기록 (mtime·크기)
@@ -150,7 +160,7 @@ sequenceDiagram
     S->>A: read 1회로 새 답 확인
     A-->>S: 답변 텍스트
     S-->>W: reply 반환
-    W->>C: 캡션 "뮤즈 답변 재생 중"
+    W->>C: 단계 speaking · 캡션 "뮤즈 답변 재생 중 · 인식문"
     W->>T: 답변 TTS 재생
     T-->>U: 음성 출력
 ```

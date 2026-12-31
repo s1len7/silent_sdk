@@ -7,6 +7,7 @@ import json
 import math
 import os
 from pathlib import Path
+import re
 import socket
 import subprocess
 import threading
@@ -764,30 +765,184 @@ def read_voice_diagnostics(base_dir=None):
         return None
 
 
+# --- 음성 캡션 공유 계약 (윈도우 하단 오버레이 + TUI 내부 캡션) -----------------
+# wakeword가 tmp/voice-caption.json에 한 줄 캡션(문구·점 색·만료 시각)을 원자적으로
+# 쓰고, 윈도우 오버레이(caption.ps1)와 TUI(tui.render_nexus_frame)가 같은 파일을 읽는다.
+# 문구·정규화·최대 길이·단계별 표시 시간은 이 절 한 곳에만 둔다.
+VOICE_CAPTION_FILENAME = "voice-caption.json"
+CAPTION_MAX_CHARS = 64
+CAPTION_ELLIPSIS = "…"
+CAPTION_TONE_NORMAL = "normal"
+CAPTION_TONE_RECORDING = "recording"
+CAPTION_DEFAULT_TTL = 3.0
+CAPTION_SPEECH_SECONDS_PER_CHAR = 0.18
+CAPTION_SPEECH_MIN_SECONDS = 3.0
+CAPTION_SPEECH_MAX_SECONDS = 180.0
+
 CAPTION_STAGES = {
+    "listening": "듣는 중",
     "recording": "녹음 중",
     "speech_ended": "발화 종료",
     "recognizing": "인식 중",
+    "recognized": "인식",
     "asking": "답변 대기 중",
     "speaking": "답변 재생 중",
     "no_speech": "음성이 감지되지 않았습니다",
+    "uncertain": "인식된 말이 없습니다",
     "no_reply": "답변 없음",
+    "unavailable": "대화할 수 없습니다",
+    "error": "처리 오류",
 }
+
+# 단계별 기본 표시 시간(초). 호출이 seconds를 주면 그 값을 쓴다.
+CAPTION_TTL = {
+    "listening": 3.0,
+    "recording": 12.0,
+    "speech_ended": 3.0,
+    "recognizing": 10.0,
+    "recognized": 5.0,
+    "asking": 120.0,
+    "speaking": 30.0,
+    "no_speech": 4.0,
+    "uncertain": 4.0,
+    "no_reply": 4.0,
+    "unavailable": 6.0,
+    "error": 6.0,
+}
+
+# 이 단계들은 본문(text, 보통 인식된 말)을 캡션 뒤에 함께 보여 준다.
+CAPTION_DETAIL_STAGES = ("recognized", "asking", "speaking")
+_CAPTION_CONTROL_RE = re.compile(r"[\x00-\x1f\x7f]+")
+
+
+def voice_caption_path(base_dir=None):
+    """Return the shared caption state path (repo tmp/voice-caption.json)."""
+    base = base_dir or HERE
+    return Path(os.path.normpath(os.path.join(base, "..", "..", "tmp", VOICE_CAPTION_FILENAME)))
+
+
+def normalize_caption_text(value):
+    """캡션 한 줄 규칙: 줄바꿈·제어문자를 공백으로 접고 앞뒤 공백을 지운다."""
+    text = _CAPTION_CONTROL_RE.sub(" ", str(value or ""))
+    return " ".join(text.split())
+
+
+def clip_caption_text(text, max_chars=CAPTION_MAX_CHARS):
+    """캡션 최대 길이로 줄이고 잘린 경우 말줄임표를 붙인다."""
+    text = normalize_caption_text(text)
+    if max_chars <= 0:
+        return ""
+    if len(text) <= max_chars:
+        return text
+    if max_chars <= len(CAPTION_ELLIPSIS):
+        return text[:max_chars]
+    return text[:max_chars - len(CAPTION_ELLIPSIS)].rstrip() + CAPTION_ELLIPSIS
+
+
+def caption_tone(stage):
+    """오버레이 점 색 구분: 녹음 중만 recording(빨강), 나머지는 normal(초록)."""
+    return CAPTION_TONE_RECORDING if str(stage or "").strip() == "recording" else CAPTION_TONE_NORMAL
+
+
+def caption_ttl(stage, seconds=None):
+    """표시 시간(초). 잘못된 값이면 단계별 기본값을 쓴다."""
+    if seconds is not None:
+        try:
+            value = float(seconds)
+        except (TypeError, ValueError):
+            value = 0.0
+        if math.isfinite(value) and value > 0:
+            return value
+    return CAPTION_TTL.get(str(stage or "").strip(), CAPTION_DEFAULT_TTL)
+
+
+def caption_speech_seconds(text):
+    """TTS 재생 예상 시간(초). 너무 짧거나 길지 않게 자른다."""
+    length = len(normalize_caption_text(text))
+    estimate = CAPTION_SPEECH_MIN_SECONDS + length * CAPTION_SPEECH_SECONDS_PER_CHAR
+    return max(CAPTION_SPEECH_MIN_SECONDS, min(CAPTION_SPEECH_MAX_SECONDS, estimate))
+
+
+def format_caption(stage, speaker="", text=""):
+    """단계·발화자·본문을 윈도우 오버레이와 TUI가 함께 쓰는 한 줄 문구로 만든다."""
+    stage = str(stage or "").strip()
+    base = CAPTION_STAGES.get(stage)
+    if base is None:
+        return ""
+    detail = normalize_caption_text(text)
+    if stage == "recognized" and detail:
+        body = f"{base}: {detail}"
+    elif stage in CAPTION_DETAIL_STAGES and detail:
+        body = f"{base} · {detail}"
+    else:
+        body = base
+    who = normalize_caption_text(speaker)
+    line = f"{who} {body}" if who else body
+    return clip_caption_text(line)
+
+
+def write_voice_caption(stage, speaker="", text="", seconds=None, now=None, base_dir=None):
+    """캡션 상태를 tmp/voice-caption.json에 원자적으로 쓴다. 모르는 단계면 캡션을 지운다."""
+    stage = str(stage or "").strip()
+    label = format_caption(stage, speaker, text)
+    if not label:
+        clear_voice_caption(base_dir)
+        return None
+    now = time.time() if now is None else float(now)
+    ttl = caption_ttl(stage, seconds)
+    record = {
+        "stage": stage,
+        "speaker": normalize_caption_text(speaker),
+        "text": normalize_caption_text(text),
+        "label": label,
+        "tone": caption_tone(stage),
+        "ttl": ttl,
+        "updated_at": now,
+        "expires_at": now + ttl,
+    }
+    path = voice_caption_path(base_dir)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(f"{path.name}.{os.getpid()}.tmp")
+    tmp.write_text(json.dumps(record, ensure_ascii=False) + "\n", encoding="utf-8")
+    os.replace(tmp, path)
+    return record
+
+
+def read_voice_caption(now=None, base_dir=None):
+    """만료되지 않은 공유 캡션 기록을 돌려준다. 없거나 모양이 틀리면 None."""
+    try:
+        record = json.loads(voice_caption_path(base_dir).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if not isinstance(record, dict):
+        return None
+    label = record.get("label")
+    if not isinstance(label, str) or not label.strip():
+        return None
+    now = time.time() if now is None else float(now)
+    try:
+        expires_at = float(record.get("expires_at") or 0)
+    except (TypeError, ValueError):
+        return None
+    if expires_at <= now:
+        return None
+    record = dict(record)
+    record["label"] = label.strip()
+    return record
+
+
+def clear_voice_caption(base_dir=None):
+    """공유 캡션을 지운다. 이미 없으면 아무 일도 하지 않는다."""
+    try:
+        voice_caption_path(base_dir).unlink()
+    except FileNotFoundError:
+        pass
 
 
 def voice_caption(now=None, base_dir=None):
-    """TUI 캡션 한 줄. 최근 단계만 보여 준다."""
-    d = read_voice_diagnostics(base_dir)
-    if not d:
-        return ""
-    now = time.time() if now is None else now
-    if now - float(d.get("updated_at") or now) > 30:
-        return ""
-    stage = d.get("stage") or ""
-    text = (d.get("text") or "").strip()
-    if stage in ("recognized", "asking", "speaking") and text:
-        return text
-    return CAPTION_STAGES.get(stage, "")
+    """TUI 캡션 한 줄. 공유 캡션 기록이 살아 있을 때만 보여 준다."""
+    record = read_voice_caption(now=now, base_dir=base_dir)
+    return record["label"] if record else ""
 
 
 def voice_diagnostics_line(now=None, base_dir=None):

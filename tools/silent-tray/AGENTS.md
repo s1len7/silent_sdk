@@ -76,6 +76,12 @@ README는 비개발자 표현으로 쓰고, 기술적인 내용은 이 문서에
 
 헤드리스 상시 서비스나 로그인 예약 작업을 새로 만들면 같은 작업에서 `tray-config.json`의 `services`에 추가합니다. 상시 서비스가 아닌 1회성·주기 실행 작업은 `exemptTasks`에, 아직 가동하지 않는 Slack 브리지는 `exemptSources`에 이유와 함께 적습니다. `.githooks/check-tray-services.sh`가 `tools/slack-*/run*.ps1` 실행기와 예약 작업 등록 스크립트를 대조해, 목록에도 예외에도 없는 항목이 있으면 커밋과 CI를 막습니다.
 
+## 음성 캡션 공유 계약
+
+- 음성 캡션의 정본은 `core.py`의 캡션 계약(`CAPTION_STAGES`·`CAPTION_TTL`·`format_caption`·`write_voice_caption`/`read_voice_caption`/`clear_voice_caption`)과 공유 파일 `tmp/voice-caption.json`이다. `wakeword.py`의 `set_stage`가 `stage`·`speaker`·`text`로 기록하고, 윈도우 오버레이 `control-chat-ui/caption.ps1`(인자 `-StatePath`, 상태 파일에서 `label`·`tone`·`expires_at`을 읽음)과 TUI Nexus 캡션(`tui.render_nexus_frame` → `core.voice_caption`)이 같은 기록을 읽는다.
+- 문구·발화자 접두사·최대 길이(`CAPTION_MAX_CHARS`=64)·줄바꿈 정규화·단계별 표시 시간·점 색(`recording`만 빨강)을 `wakeword.py`나 `caption.ps1`, `tui.py`에 따로 적지 않는다. 새 단계는 `CAPTION_STAGES`/`CAPTION_TTL`에만 추가한다.
+- TUI 캡션 줄은 `tui.nexus_caption_layout`이 스펙트럼·SYS 패널·시계·진단·힌트 줄을 피해 정하고 다른 오버레이들 뒤에 마지막으로 그린다. `caption.ps1`은 UTF-8 BOM + CRLF를 유지하고, 포커스 없음(`ShowWithoutActivation`·WS_EX_NOACTIVATE)과 클릭 통과(WS_EX_TRANSPARENT)를 핸들 생성 시점에 정한다.
+
 ## 기존 기능 유지
 
 - 새 백엔드·연동을 붙일 때 기존 빌트인 기능(웨이크워드, 상태 파일, 진단 등)을 변형·왜곡·삭제하지 않는다. 새 경로는 별도 모듈로 추가하고, 기존 경로의 동작·형식·기본값은 그대로 둔다. (2026-12-31 지시)
