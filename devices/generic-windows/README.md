@@ -137,6 +137,11 @@ complete (standard + VS Code 확장):
 - Setup: [scripts/setup-kilo-cli.ps1](scripts/setup-kilo-cli.ps1) (Windows 공통 스크립트, desktop·samsung-550xda도 사용. npm `@kilocode/cli` 최신 설치, 앞선 nodejs 단계 필요. 로그인 없이 익명 무료 모델 사용 가능, `~/.config/kilo/kilo.jsonc`에 텔레메트리 끄기를 넣음. 프로필 단계는 아니고 쓰는 장비가 직접 호출)
 - 다시 실행 시: Kilo가 설치돼 있고 텔레메트리가 꺼져 있으면 건너뜀
 
+### hermes-agent
+- Setup: [scripts/setup-hermes-agent.ps1](scripts/setup-hermes-agent.ps1) (Windows 공통 스크립트, desktop도 사용. 공식 설치기로 `%LOCALAPPDATA%\hermes`에 설치하고 사용자 PATH 등록. 로그인·모델 설정은 하지 않고 hermes 바이너리도 실행하지 않음: 무료 체험(Free, start now)은 OS 사용자당 평생 1회라 사람이 터미널에서 `hermes setup`에 직접 답해야 시작됨. 텔레메트리는 hermes 실행 없이 `config.yaml`에 직접 써서 끔. 프로필 단계는 아니고 쓰는 장비가 직접 호출)
+- 다시 실행 시: 설치돼 있고 사용자 PATH·실행 권한·텔레메트리 끄기가 모두 맞으면 건너뜀. 일부만 빠지면 그 부분만 복구(재설치 안 함)
+- `-CheckOnly`는 부작용 없이 상태만 보고, `-SkipTrialGuide`는 체험 안내를 생략(desktop이 사용)
+
 ### copilot-cli
 - Setup: [scripts/setup-copilot-cli.ps1](scripts/setup-copilot-cli.ps1) (Windows 공통 스크립트, desktop도 사용. winget `GitHub.Copilot` 설치, PowerShell 7이 없으면 `Microsoft.PowerShell`도 설치. `COPILOT_TELEMETRY_DISABLED=true`로 텔레메트리를 끔. 프로필 단계는 아니고 쓰는 장비가 직접 호출)
 - 다시 실행 시: Copilot CLI와 PowerShell 7이 설치돼 있고 텔레메트리가 꺼져 있으면 건너뜀
