@@ -102,7 +102,7 @@ if [ $# -eq 0 ]; then
         # shellcheck disable=SC2086
         sh .githooks/check-shellcheck.sh $staged_sh || fail=1
     fi
-    if printf '%s\n' "$staged_all" | grep -qE '^(devices/|tools/|setup)'; then
+    if printf '%s\n' "$staged_all" | grep -qE '^(devices/|tools/|setup|\.githooks/)'; then
         sh .githooks/check-setup-registration.sh || fail=1
         # 새 AI 에이전트 설치 스크립트 추가 시 lib-agent-rules.ps1 등록 또는 제외 사유를 요구한다.
         sh .githooks/check-agent-registration.sh || fail=1
