@@ -35,6 +35,7 @@ silent_sdk/
 │  ├─ <a href="devices/sm-a256n/README.md">sm-a256n/</a>              Galaxy A25 5G, PhoneBox·AndroidMic 마이크 (전체 설치 없음)
 │  ├─ <a href="devices/silent-oracle-1/README.md">silent-oracle-1/</a>       Oracle Cloud Always Free VM (Ubuntu 24.04, 서울 리전)
 │  ├─ <a href="devices/silent-gcp-1/README.md">silent-gcp-1/</a>          Google Cloud Always Free VM (Ubuntu 24.04, 오리건 리전)
+│  ├─ <a href="devices/muse/README.md">muse/</a>                   Muse VM (클라우드 관리형, Ubuntu 24.04, 전체 설치 없음)
 │  ├─ <a href="devices/cloudflare-worker/README.md">cloudflare-worker/</a>     Cloudflare Workers + D1 서버리스 (AgentPeerChat)
 │  ├─ <a href="devices/kakao-bots/README.md">kakao-bots/</a>            카카오톡 채널봇·단톡봇 운영 기록 (장비 아님)
 │  ├─ _shared/               공용 헬퍼·훅·설정 (lib-heartbeat.ps1, lib-path-verify.ps1, hooks/, config/)
