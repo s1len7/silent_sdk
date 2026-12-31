@@ -9,7 +9,7 @@
 ```mermaid
 flowchart TD
     L1["1. 사용자 전역 (PC 전체 · ~/)<br/>~/.claude · ~/.config/opencode · ~/.codex · ~/.gemini · ~/.junie ...<br/>전역 AGENTS.md / CLAUDE.md + 전역 rules · skills · commands · agents"]
-    L2["2. 프로젝트 루트 (저장소 공통 · silent_sdk/)<br/>AGENTS.md (핵심 원칙 What)<br/>.agents/{rules, skills, commands, agents} (단일 원본)<br/>.claude/{rules, skills, commands, agents} → .agents/* (정션, git 제외)"]
+    L2["2. 프로젝트 루트 (저장소 공통 · silent_sdk/)<br/>AGENTS.md (핵심 원칙 What)<br/>.agents/{architecture, guides, rules, skills, commands, agents} (단일 원본)<br/>.claude/{rules, skills, commands, agents} → .agents/* (정션, git 제외)"]
     L3["3. 서브디렉토리 (특정 모듈 전용 · &lt;subdir&gt;/)<br/>&lt;subdir&gt;/AGENTS.md 또는 README.md (모듈 특화 규칙)<br/>&lt;subdir&gt;/.agents/skills/ (해당 모듈 전용 절차)"]
 
     L1 -->|"lib-agent-rules.ps1<br/>정션/포인터 연결"| L2
@@ -29,6 +29,8 @@ flowchart TD
 ├─ AGENTS.md                  ← 핵심 원칙 (What, 모든 에이전트 공통 진입점)
 ├─ CLAUDE.md / GEMINI.md      ← @./AGENTS.md 불러오기만 함
 ├─ .agents/                   ← 단일 원본 (Git 추적)
+│  ├─ architecture/           ← 설계 근거·시스템 구조·프로토콜 규격 (Why)
+│  ├─ guides/                 ← 실무 가이드·템플릿 (작성 가이드·치트시트·디자인 패턴)
 │  ├─ rules/                  ← 주제별 상세 규칙 (How) · 법령 참고 포함
 │  ├─ skills/                 ← 작업별 실행 절차 (SKILL.md)
 │  ├─ commands/               ← 슬래시 커맨드
@@ -45,7 +47,7 @@ flowchart TD
 - `CLAUDE.md`와 `GEMINI.md`에는 규칙 본문을 복사하지 않는다. 불러오기만 두어 원본이 하나로 유지되게 한다.
 - `.claude/`는 이 저장소에서 git에 올리지 않으며, `devices/desktop/scripts/lib-agent-rules.ps1`이 `.claude/{skills,rules,commands,agents}` → `.agents/*` 정션(junction)을 자동 생성한다. Claude Code 전용 설정을 공유해야 할 일이 생기면 올릴 파일과 이유를 먼저 확인한다.
 - 저장소 밖에서 일하는 에이전트(예: OpenClaw)에는 장비 setup이 그 에이전트의 스킬 폴더로 복사한다.
-- 폴더별 추적 여부, 전체 규칙·스킬 카탈로그, 새 스킬 추가 체크리스트는 [.agents/README.md](../../.agents/README.md)를 본다.
+- 폴더별 추적 여부, 전체 규칙·스킬 카탈로그, 새 스킬 추가 체크리스트는 [.agents/README.md](../README.md)를 본다.
 
 ## Claude Code 구조
 
@@ -160,7 +162,9 @@ Kiro, Junie) 기준이다. 새 에이전트를 추가할 때는 그 에이전트
 
 - `AGENTS.md`: 매 세션 지켜야 하는 규칙만 짧게 쓴다. 배경 설명을 넣으면
   모든 에이전트가 매번 읽어 토큰을 쓴다.
-- 이 문서(`docs/architecture/agent-workspace-structure.md`): 구조의 배경,
+- 사람·지시자만 읽는 문서(`docs/`): 문서 지도·학습 가이드·단축키·의존성 관제판.
+  에이전트가 업무 중 찾는 문서는 두지 않는다.
+- 이 문서(`.agents/architecture/agent-workspace-structure.md`): 구조의 배경,
   로딩 방식,
   에이전트별 차이를 설명한다. 필요할 때만 읽는다.
 - `README.md`: 구조 설명은 요약과 이 문서 링크만 두고, 설치 명령과

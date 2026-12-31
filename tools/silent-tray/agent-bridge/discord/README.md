@@ -1,7 +1,7 @@
 # discord
 
 Discord의 에이전트 봇들을 기존 [`agent-bridge`](../README.md)로 연결하는 공통 포트다.
-선정 근거는 `docs/architecture/agent-group-chat-benchmark.md`를 보고, 계획과 구현 기록은 [PLAN.md](PLAN.md)에 보관한다.
+선정 근거는 `.agents/architecture/agent-group-chat-benchmark.md`를 보고, 계획과 구현 기록은 [PLAN.md](PLAN.md)에 보관한다.
 
 - 한 프로세스가 토큰 있는 프로필 전부를 프로필별 스레드로 처리한다. 에이전트를 늘려도 프로세스와 예약 작업은 1개다.
 - 봇별 차이는 코드 복제가 아니라 프로필 설정값으로만 구분한다. 토큰 없는 프로필은 건너뛰고 로그에 남긴다.

@@ -2,7 +2,7 @@
 """로그 공통화 골든 테스트.
 
 같은 입력에 bash(silent-log.sh)와 PowerShell(silent-log.ps1)이 똑같은 logfmt
-이스케이프 결과를 내는지 검사한다. 설계: docs/architecture/setup-log-format.md
+이스케이프 결과를 내는지 검사한다. 설계: .agents/architecture/setup-log-format.md
 
 실행: python -m unittest tools/silent-log/test_log_golden.py
 PowerShell 실행 파일(pwsh 또는 powershell)이 없으면 그쪽 검사는 건너뛴다.

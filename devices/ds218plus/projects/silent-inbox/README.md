@@ -2,7 +2,7 @@
 
 - 목적: NAS에서 도는 작은 파이썬 서버 하나로, 셋업 안 된 장비에서 로그인 없이 메시지와 로그를 받는 창구
   - 비밀 톡방: 인증 앱 숫자(TOTP)나 단축 주소로 접속해 메시지와 첨부 파일을 주고받음
-  - 셋업 로그 수신: silent_sdk 전체 셋업이 실패하면 로그 묶음을 암호화해 자동으로 보냄 (설계: [docs/architecture/setup-log-reporting.md](../../../../docs/architecture/setup-log-reporting.md))
+  - 셋업 로그 수신: silent_sdk 전체 셋업이 실패하면 로그 묶음을 암호화해 자동으로 보냄 (설계: [.agents/architecture/setup-log-reporting.md](../../../../.agents/architecture/setup-log-reporting.md))
 - 실행 위치: NAS `/volume1/homes/silent/silent-inbox/` (Docker 아님, DSM 부팅 작업이 `run.sh`를 실행)
 - 포트: localhost 6874 전용. 외부 공개는 DSM 역방향 프록시 `silent-inbox`가 `inbox.<synology-ddns>.synology.me:6873` HTTPS를 localhost 6874로 넘김 (443은 Home Assistant가 사용 중)
 

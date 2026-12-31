@@ -2,7 +2,7 @@
 
 무료 사용량 한도나 용량 포화로 멈춘 작업을, 사람이 다시 깨우지 않아도
 리셋 시각 이후에 이어서 처리하는 2단 폴링 워커입니다.
-설계 배경과 상태 스키마는 [agent-auto-resume.md](../../docs/architecture/agent-auto-resume.md)를 따릅니다.
+설계 배경과 상태 스키마는 [agent-auto-resume.md](../../.agents/architecture/agent-auto-resume.md)를 따릅니다.
 
 ## 동작
 

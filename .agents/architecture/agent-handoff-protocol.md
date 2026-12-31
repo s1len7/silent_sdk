@@ -2,13 +2,13 @@
 
 ```mermaid
 flowchart LR
-    A[1. 기존 채널<br/>스냅샷 .md 생성] --> B[2. git push<br/>docs/architecture/YYYY-MM-DD.md]
+    A[1. 기존 채널<br/>스냅샷 .md 생성] --> B[2. git push<br/>.agents/architecture/YYYY-MM-DD.md]
     B --> C[3. 기존 채널 이름 변경<br/>*-archive-YYYYMMDD & 보관]
     C --> D[4. 동명 새 채널 생성<br/>+ 봇 초대 & Pin 고정]
 ```
 
 > **적용 대상**: `#main-hub` 등 멀티 에이전트 협업 채널이 길어져 맥락·비용·가독성을 정리해야 할 때 사용하는 표준 절차입니다.
-> **스냅샷 저장 경로**: `docs/architecture/YYYY-MM-DD.md` (같은 날 2회 이상이면 `YYYY-MM-DD-2.md`)
+> **스냅샷 저장 경로**: `.agents/architecture/YYYY-MM-DD.md` (같은 날 2회 이상이면 `YYYY-MM-DD-2.md`)
 
 ---
 
@@ -42,9 +42,9 @@ PROCEDURE clean_and_handoff_slack_channel(old_channel_id, channel_name):
       decisions     = extract_final_decisions(history),
       completed     = extract_completed_tasks(history),
       open_threads  = extract_active_tasks_and_owners(history),
-      active_rules  = reference("docs/architecture/agent-protocol.md")
+      active_rules  = reference(".agents/architecture/agent-protocol.md")
   )
-  handoff_path = "docs/architecture/" + today("YYYY-MM-DD") + ".md"
+  handoff_path = ".agents/architecture/" + today("YYYY-MM-DD") + ".md"
   write_file(handoff_path, snapshot)
   git_commit_and_push(handoff_path)  # 비밀값·토큰·개인정보 포함 금지
 
@@ -86,13 +86,13 @@ END PROCEDURE
 
 ---
 
-## 3. 스냅샷 표준 템플릿 (`docs/architecture/YYYY-MM-DD.md`)
+## 3. 스냅샷 표준 템플릿 (`.agents/architecture/YYYY-MM-DD.md`)
 
 ```markdown
 # Slack 채널 핸드오프 스냅샷 (YYYY-MM-DD)
 
 - **대상 채널**: `#silent-전체` (`구 ID` → `신 ID`)
-- **기준 문서**: `docs/architecture/agent-protocol.md`, `docs/architecture/agent-profiles.md`
+- **기준 문서**: `.agents/architecture/agent-protocol.md`, `.agents/architecture/agent-profiles.md`
 
 ## 1. 확정된 운영 규칙 (유지)
 - ...

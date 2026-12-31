@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # 실패한 셋업 로그를 NAS 수신 전용 HTTPS 엔드포인트로 보냄
-# 설계: docs/architecture/setup-log-reporting.md
+# 설계: .agents/architecture/setup-log-reporting.md
 # - 묶음: setup.log + *-install.log(비밀값 가림) + meta.json을 zip으로 압축,
 #   AES-256-CBC 암호화, 키는 NAS 공개키(RSA OAEP-SHA256)로 감쌈
 # - 형식 silent-log-v3: 머리글, 감싼 키, IV, 암호문, HMAC-SHA256 태그

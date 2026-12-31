@@ -17,7 +17,7 @@
 | --- | --- |
 | 운영체제 | 블로킹/논블로킹 I/O, 스레드, 스케줄링 |
 | 프로그래밍 | `async/await`, `Future/Promise`, 콜백, 이벤트 루프 |
-| 디자인 패턴 | 동기/비동기 자체는 GoF 패턴에 포함되지 않는다. 관련 패턴은 Reactor, Observer, Future이다 ([디자인 패턴](design-patterns.md)) |
+| 디자인 패턴 | 동기/비동기 자체는 GoF 패턴에 포함되지 않는다. 관련 패턴은 Reactor, Observer, Future이다 ([디자인 패턴](../../.agents/guides/design-patterns.md)) |
 
 ## 2. 동기 (synchronous)
 

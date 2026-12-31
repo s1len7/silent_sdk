@@ -18,5 +18,5 @@ metadata:
 - **`SKILL_DIR` = `upstream/`**: 원문이 `SKILL_DIR/...`나 같은 폴더의 참고 파일을 가리키면 모두 `.agents/skills/code-review/upstream/` 아래 경로다.
 - **원문을 고치지 않는다.** 빠진 점·충돌·버그를 발견하면 사용자에게 알리고 [UPSTREAM.md](UPSTREAM.md)에 기록만 남긴다.
 - **충돌 시**: 원문과 저장소 규칙(`AGENTS.md`, [.agents/rules](../../rules/README.md))이 다르면 저장소 규칙을 따르고 충돌을 보고한다.
-- **저장소 적용**: 이 저장소에는 `/setup-matt-pocock-skills` 설정이 없다. Standards 축의 기준 문서는 `AGENTS.md`, [.agents/rules/README.md](../../rules/README.md), `docs/guides/`를 쓰고, Spec 축의 spec은 지시자의 요청·이슈·`handoffs/<작업>/plan.md`·`TODO.md`에서 찾는다.
+- **저장소 적용**: 이 저장소에는 `/setup-matt-pocock-skills` 설정이 없다. Standards 축의 기준 문서는 `AGENTS.md`, [.agents/rules/README.md](../../rules/README.md), `.agents/guides/`를 쓰고, Spec 축의 spec은 지시자의 요청·이슈·`handoffs/<작업>/plan.md`·`TODO.md`에서 찾는다.
 - **PR 작성**: 본문 템플릿은 [pr](../pr/SKILL.md), GitHub 조작 우선순위는 [github-control](../github-control/SKILL.md)를 따른다.

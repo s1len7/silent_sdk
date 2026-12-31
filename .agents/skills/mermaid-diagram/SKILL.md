@@ -27,7 +27,7 @@ metadata:
 2. **레이아웃·가독성 보정**
    - `flowchart`는 계층별 `subgraph`로 묶고 직각 선이 필요하면 `%%{init: {'flowchart': {'curve': 'step'}}}%%`를 적용한다.
    - `gantt`는 짧은 라벨과 `tickInterval 1second` 같은 명시적 눈금으로 `00s` 중복과 글자 겹침을 막는다.
-   - 상세 문법·예시는 [시각화 치트시트](../../../docs/guides/visual-cheatsheet.md)를 먼저 참고한다.
+   - 상세 문법·예시는 [시각화 치트시트](../../../.agents/guides/visual-cheatsheet.md)를 먼저 참고한다.
 3. **렌더링과 실물 검수**
    - `PNG` 이미지로 렌더링해 **직접 열어** 한글 깨짐, 라벨 겹침, 화살표 방향 오류, 민감 정보 노출 여부를 눈으로 확인한다.
    - 깨진 곳이 있으면 코드 수정 후 재렌더링(`v2`)해 다시 확인한다.
