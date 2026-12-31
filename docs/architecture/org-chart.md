@@ -9,7 +9,7 @@
 | --- | --- | --- |
 | 1. 원칙·경계 | 교차검증 보고 의무, `~/silent_sdk` 기본 실행, **표준 소통 채널** | `AGENTS.md` |
 | 2. 직책·채널 | 누가 `팀장`·`부팀장`·`팀원`인지, 어느 채널에서 논의하는지 | **이 문서** (`org-chart.md`) |
-| 3. 팀원 실행 | 호출·스레드 맥락, 브랜치 격리, UTF-8·보안, `tmp/reports/` | `team-member-guide.md` |
+| 3. 팀원 실행 | 호출·스레드 맥락, 브랜치 격리, UTF-8·보안, `tmp/reports/` | `team-member-guide.md`(`.agents/rules/team-member-guide.md`) |
 | 4. 취합·보고 | `3.1 팀원 → 3.2 부팀장 → 3.3 팀장 → 지시자` 순서·수도코드 | `org-reporting.md`(`.agents/skills/team-delegation/references/org-reporting.md`) |
 | 5. 작성 양식 | 서면 파일용 · 채팅 응답용 · 채널 공지용(`[공지]`) | [agent-report-template.md](../guides/agent-report-template.md) |
 
