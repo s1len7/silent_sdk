@@ -19,7 +19,7 @@ flowchart TB
     BC["공통 클라이언트<br/>tools/silent-tray/agent-bridge/bridge-client/relay_client.py<br/>(로그 · 프롬프트 파싱 · Relay 호출 · 분할)"]
     OAR["공통 미들웨어: agent-bridge<br/>(어댑터 등록 · 모델 라우팅 · 동시 실행 제한 · 사용량 기록 · ACP 승인 상태머신)"]
 
-    subgraph Adapters["전용·공통 어댑터 (middleware.py)"]
+    subgraph Adapters["전용·공통 어댑터 (middleware_cli_adapters.py · middleware_http_adapters.py)"]
         A1["JunieAdapter (전용)"]
         A2["KiloAdapter (전용)"]
         A3["FreebuffAdapter (전용)"]
@@ -71,11 +71,11 @@ flowchart TB
 
 | 어댑터 | 구현 위치 | 분리 이유 |
 | --- | --- | --- |
-| `JunieAdapter` | `middleware.py` | `--allowed-tools`, `json-stream` 이벤트, 세션 ID 재개 전용 처리 |
-| `KiloAdapter` | `middleware.py` | `run --format json` 이벤트 해석, `kilo serve` 상시 프로세스·세션, 모델 폴백 |
-| `FreebuffAdapter` | `middleware.py` | HTTP 브리지 `x-openwebui-chat-id`, 첫 요청 작업 폴더 바인딩 |
-| `GenericCliAdapter` | `middleware.py` | 설정 템플릿 기반 명령 실행 (`arg`·`file`·`stdin`, `text`·`json_lines_text`) — Hermes, Cline, DuckChat, OpenCode, Codex, Gemini CLI, Devin, Grok Build, Kiro, Antigravity, **Copilot CLI** 공유 |
-| `OpenAIHttpAdapter` | `middleware.py` | OpenAI 호환 endpoint 및 SSE 스트림 응답 |
+| `JunieAdapter` | `middleware_cli_adapters.py` | `--allowed-tools`, `json-stream` 이벤트, 세션 ID 재개 전용 처리 |
+| `KiloAdapter` | `middleware_cli_adapters.py` | `run --format json` 이벤트 해석, `kilo serve` 상시 프로세스·세션, 모델 폴백 |
+| `FreebuffAdapter` | `middleware_http_adapters.py` | HTTP 브리지 `x-openwebui-chat-id`, 첫 요청 작업 폴더 바인딩 |
+| `GenericCliAdapter` | `middleware_cli_adapters.py` | 설정 템플릿 기반 명령 실행 (`arg`·`file`·`stdin`, `text`·`json_lines_text`) — Hermes, Cline, DuckChat, OpenCode, Codex, Gemini CLI, Devin, Grok Build, Kiro, Antigravity, **Copilot CLI** 공유 |
+| `OpenAIHttpAdapter` | `middleware_http_adapters.py` | OpenAI 호환 endpoint 및 SSE 스트림 응답 |
 | `AcpSubprocessAdapter` | `acp_adapter.py` | `POST /v1/runs` 전용 stdio JSON-RPC 서버 (`hermes acp` 등) — `session/request_permission`을 승인 저장소에 연결 |
 
 ### 핵심 원칙
