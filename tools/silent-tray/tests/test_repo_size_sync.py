@@ -23,6 +23,15 @@ if str(ROOT) not in sys.path:
 import tui  # noqa: E402
 import web.tui_page as tui_page  # noqa: E402
 
+
+def _tui_source(base):
+    """tui.py 진입점과 화면 모듈(tui_*.py)의 소스를 합친다.
+
+    화면 렌더링이 모듈로 나뉘어도 같은 회귀 검사를 유지하려고 계층 전체를 읽는다.
+    """
+    files = [base / "tui.py"] + sorted(base.glob("tui_*.py"))
+    return "\n".join(path.read_text(encoding="utf-8") for path in files)
+
 spec = importlib.util.spec_from_file_location(
     "monitor_server_repo_size", ROOT / "monitor-server.py")
 monitor_server = importlib.util.module_from_spec(spec)
@@ -52,7 +61,7 @@ class NexusRepoCommandTest(unittest.TestCase):
         self.assertEqual(r["send"], "repo size?")
 
     def test_tui_run_loop_wires_repo_size_command(self):
-        src = (ROOT / "tui.py").read_text(encoding="utf-8")
+        src = _tui_source(ROOT)
         self.assertIn('elif r["command"] == "repo_size":', src)
         self.assertIn("repo_size_view = True", src)
         self.assertIn("start_repo_scan()", src)
