@@ -174,7 +174,7 @@ class RainToggleWiringTest(unittest.TestCase):
         self.assertIn("show_rain=show_rain", text)
 
     def test_page_html_has_rain_button_and_param(self):
-        page = (ROOT / "web" / "page.html").read_text(encoding="utf-8")
+        page = tui_page.build_page_source()
         self.assertIn('<button id="rain" class="on">레인</button>', page)
         self.assertIn("params.get('rain') !== '0'", page)
         self.assertIn("SS.rain !== false", page)

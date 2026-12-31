@@ -498,7 +498,7 @@ class SysPanelApiTest(unittest.TestCase):
         self.assertEqual(btn["mode"], lay["mode"])
 
     def test_page_html_wires_sys_slash_click_and_query(self):
-        page = (ROOT / "web" / "page.html").read_text(encoding="utf-8")
+        page = tui_page.build_page_source()
         for needle in ("'/sys'", "'/리소스'", "sysmin", "sys_btn", "nexusSysMin",
                        "nexusSysBtn", "nexusSysHit", "toggleNexusSys"):
             self.assertIn(needle, page)

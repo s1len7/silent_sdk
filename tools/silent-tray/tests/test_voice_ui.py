@@ -21,6 +21,7 @@ if str(HERE) not in sys.path:
 
 import cli  # noqa: E402
 import core  # noqa: E402
+from page_source import page_source  # noqa: E402
 
 spec = importlib.util.spec_from_file_location(
     "monitor_server", HERE / "monitor-server.py")
@@ -278,7 +279,7 @@ class VoiceApiTest(unittest.TestCase):
 
 class VoicePageAndTrayTest(unittest.TestCase):
     def test_page_has_voice_switch_ui_in_settings_tab(self):
-        page = (HERE / "web" / "page.html").read_text(encoding="utf-8")
+        page = page_source()
         settings = page[page.index('<div id="settings">'):page.index('<script>')]
         self.assertIn('id="setVoice"', settings)
         self.assertIn('data-voice="builtin"', settings)
@@ -296,7 +297,7 @@ class VoicePageAndTrayTest(unittest.TestCase):
         self.assertNotIn('data-voice=', main)
 
     def test_voice_section_uses_no_external_resources(self):
-        page = (HERE / "web" / "page.html").read_text(encoding="utf-8")
+        page = page_source()
         start = page.index('id="setVoice"')
         end = page.index('id="setPrevView"')
         section = page[start:end]

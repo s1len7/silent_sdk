@@ -1,0 +1,282 @@
+const RAIN = __RAIN_GLYPHS_JSON__, SIL = __SILHOUETTE_JSON__, SS = __SS_JSON__;
+const params = new URLSearchParams(location.search);
+const _pv = params.get('view');
+let repoOpen = _pv === 'repo';  // 옛 Storage URL은 Monitor 안 상세 뷰로 연다
+let view = ['main', 'nexus', 'm11', 'settings'].includes(_pv) ? _pv : (_pv === 'repo' ? 'main' : 'nexus');
+let state = ['IDLE', 'LISTENING', 'PROCESSING', 'SPEAKING'].includes(params.get('state')) ? params.get('state') : 'IDLE';
+let orb = params.get('orb') !== '0';
+let rain = params.has('rain') ? params.get('rain') !== '0' : SS.rain !== false;
+let drift = params.get('drift') === '1';
+let queue = [], fetchFrame = 0, generation = 0, fetching = false;
+let shown = 0, stalls = 0, statAt = performance.now();
+let monLoaded = false;
+const token = new URLSearchParams(location.search).get('t') || '';
+const BASE_FONT = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--base-font')) || 12;
+const scr = document.getElementById('scr'), msg = document.getElementById('msg'), fpsEl = document.getElementById('fps');
+function buildLoadingBanner() {
+  const b = document.getElementById('loadingBanner');
+  if (b && SS.banner) b.textContent = SS.banner.join('\n');
+}
+function showLoading() {
+  const el = document.getElementById('loading');
+  if (!el) return;
+  el.classList.remove('hide'); buildLoadingBanner();
+}
+function hideLoading() {
+  const el = document.getElementById('loading');
+  if (!el) return;
+  el.classList.add('hide');
+}
+
+function esc(s) {
+  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+// tui.py가 쓰는 ANSI 부분집합(전경·배경 RGB, 굵게, 초기화)만 span으로 바꾼다
+function ansiToHtml(s) {
+  let out = '', fg = null, bg = null, bold = false, open = false;
+  const parts = s.split(/(\x1b\[[0-9;]*m)/);
+  for (const part of parts) {
+    const m = part.match(/^\x1b\[([0-9;]*)m$/);
+    if (m) {
+      const codes = m[1] === '' ? [0] : m[1].split(';').map(Number);
+      for (let i = 0; i < codes.length; i++) {
+        if (codes[i] === 0) { fg = bg = null; bold = false; }
+        else if (codes[i] === 1) bold = true;
+        else if (codes[i] === 38 && codes[i + 1] === 2) { fg = codes.slice(i + 2, i + 5); i += 4; }
+        else if (codes[i] === 48 && codes[i + 1] === 2) { bg = codes.slice(i + 2, i + 5); i += 4; }
+      }
+      continue;
+    }
+    if (!part) continue;
+    if (open) { out += '</span>'; open = false; }
+    const style = [];
+    if (fg) style.push('color:rgb(' + fg.join(',') + ')');
+    if (bg) style.push('background:rgb(' + bg.join(',') + ')');
+    if (bold) style.push('font-weight:bold');
+    if (style.length) { out += '<span style="' + style.join(';') + '">'; open = true; }
+    out += esc(part);
+  }
+  if (open) out += '</span>';
+  return out;
+}
+let sizeCache = null;
+function size() {
+  if (sizeCache && sizeCache[2] === innerWidth && sizeCache[3] === innerHeight) return sizeCache;
+  const r = sizeRaw(); sizeCache = [r[0], r[1], innerWidth, innerHeight]; return sizeCache;
+}
+function sizeRaw() {
+  // 메인·음성(pre)도 캔버스와 같은 기준으로 화면을 채운다:
+  // 실제 버튼 바·메시지 높이를 빼고, 칸 수·행 수와 글자 크기를 함께 조정한다
+  const bar = document.querySelector('.bar');
+  const availW = Math.max(200, innerWidth - 16);
+  const availH = Math.max(120, innerHeight - bar.offsetHeight - msg.offsetHeight - 24);
+  const _c = document.createElement('canvas').getContext('2d');
+  _c.font = BASE_FONT + 'px ui-monospace,Menlo,Consolas,monospace';
+  const baseCw = _c.measureText('M').width;
+  // 모든 페이지 공통: 실제 렌더 글자 크기는 BASE_FONT 고정, 칸·행 수만 화면에 맞춘다
+  // Shared viewport contract (tui.py VIEWPORT_PAD_W/H): usable cells are the
+  // full grid minus the padding reserved around it, then clamped to the min.
+  const cols = Math.max(SS.minW, Math.floor(availW / baseCw) - SS.padW);
+  const rowH = BASE_FONT * 1.2;
+  const rows = Math.max(SS.minH, Math.floor(availH / rowH) - SS.padH);
+  const ch = rowH;
+  const fontSize = BASE_FONT;
+  scr.style.fontSize = fontSize + 'px';
+  scr.style.lineHeight = ch + 'px';
+  scr.style.overflow = 'hidden';
+  return [cols, rows];
+}
+
+// 스크린세이버는 프레임마다 서버에서 받아 오면 통신·DOM 비용으로 간격이 흔들린다.
+// 브라우저 캔버스에서 직접 그려 requestAnimationFrame 주기로 부드럽게 움직인다.
+
+const rgbCache = new Map();
+const rgb = c => { const k = c.join(','); if (!rgbCache.has(k)) rgbCache.set(k, 'rgb(' + k + ')'); return rgbCache.get(k); };
+let ssStart = performance.now(), headInit = [], headCols = 0;
+function rng(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6D2B79F5) >>> 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function dispWidth(text) {
+  let w = 0;
+  for (const c of text) w += /[\u1100-\u115F\u2E80-\uA4CF\uAC00-\uD7A3\uF900-\uFAFF\uFE30-\uFE4F\uFF00-\uFF60\uFFE0-\uFFE6]/.test(c) ? 2 : 1;
+  return w;
+}
+function clipDisp(text, cols) {
+  let out = '', w = 0;
+  for (const c of text) {
+    const cw2 = dispWidth(c);
+    if (w + cw2 > cols) break;
+    out += c; w += cw2;
+  }
+  return out;
+}
+// 프레임을 미리 받아 큐에 쌓고, 표시는 고정 간격으로만 꺼낸다.
+// 통신이 잠깐 늦어도 큐가 흡수해서 간격이 흔들리지 않는다.
+
+let term = null;
+function drawAnsi(s) {
+  const [w, h] = size();
+  if (!term) {
+    term = new Terminal({cols: w, rows: h, fontSize: BASE_FONT, fontFamily: 'ui-monospace,Menlo,Consolas,monospace', theme: {background: '#050807', foreground: '#c8f5d2'}, cursorBlink: false, disableStdin: true, scrollback: 0});
+    term.open(scr);
+    try { term.loadAddon(new WebglAddon.WebglAddon()); } catch (e) { /* WebGL 없으면 기본 렌더러 */ }
+  }
+  if (term.cols !== w || term.rows !== h) term.resize(w, h);
+  term.write('\x1b[H' + s.replace(/\n/g, '\r\n'));
+  if (view !== 'main' || monLoaded) hideLoading();
+}
+
+async function fetcher(gen) {
+  if (fetching) return;
+  fetching = true;
+  while (gen === generation && queue.length < 1) {  // 미리 쌓으면 시계가 낡은 프레임으로 보인다
+    try {
+      const [w, h] = size();
+      const q = new URLSearchParams({view, frame: fetchFrame, w, h, state, orb: orb ? '1' : '0', rain: rain ? '1' : '0', input: chatInput.value});
+      if (view === 'nexus') { if (effNexusMin()) q.set('min', '1'); if (!nexusFocus) q.set('focus', '0'); if (nexusSysMin) q.set('sysmin', '1'); if (nexusChatH != null) q.set('ch', String(nexusChatH)); }
+      if (token) q.set('t', token);
+      const r = await fetch('/api/frame?' + q);
+      if (r.status === 401) {
+        msg.textContent = '인증이 필요합니다. 모니터 페어링 주소(__MONITOR_PORT__)로 먼저 들어온 뒤 포트만 __PORT__로 바꿔 주세요.';
+        break;
+      }
+      const data = await r.json();
+      if (gen !== generation) break;
+      if (data.btn) nexusBtn = data.btn;
+      if (data.sys_btn) nexusSysBtn = data.sys_btn;
+      if (data.voice_state) applyServerVoiceState(data.voice_state);
+      queue.push(data.ansi);
+      fetchFrame += 1;  // 콘솔과 같은 프레임당 1
+    } catch (e) {
+      msg.textContent = '연결 실패, 다시 시도 중…';
+      await new Promise(res => setTimeout(res, 500));
+    }
+  }
+  fetching = false;
+  if (gen !== generation) fetcher(generation);  // reset이 세대만 바꾸고 fetcher가 죽어 화면이 멈추는 것 방지
+}
+function reset() {
+  generation++;
+  queue = [];
+  fetchFrame = 0;
+  ssStart = performance.now();
+  nextShow = ssStart;
+  scr.style.display = (view === 'main' || view === 'nexus') ? 'block' : 'none';
+  document.getElementById('main').style.display = view === 'main' ? 'block' : 'none';
+  document.getElementById('repo').style.display = (view === 'main' && repoOpen) ? 'block' : 'none';
+  if (view === 'main') {
+    if (!monLoaded) showLoading(); else hideLoading();
+    refreshMonitor();
+    if (repoOpen) refreshRepo(false);
+  } else if (view !== 'nexus') {
+    hideLoading();
+  }
+  document.getElementById('m11').style.display = view === 'm11' ? 'block' : 'none';
+  if (view === 'm11') refreshM11();
+  document.getElementById('settings').style.display = view === 'settings' ? 'block' : 'none';
+  if (view === 'settings') refreshSettings();
+  document.getElementById('chat').style.display = view === 'nexus' ? 'block' : 'none';
+  document.body.classList.toggle('nexus', view === 'nexus');
+  if (view === 'nexus' && nexusFocus) chatInput.focus();
+  else if (document.activeElement === chatInput) chatInput.blur();
+  if (view === 'nexus') fitChat();
+  if (view === 'main' || view === 'nexus') fetcher(generation);
+}
+let nextShow = 0;
+// Nexus 채팅창 최소화/복원([_] ↔ [□]·Tab)과 포커스(채팅 입력란) 상태.
+// 버튼·채팅 영역 위치는 서버가 tui.py 레이아웃으로 알려준다(nexusBtn)
+let nexusMin = false, nexusBtn = null, nexusFocus = true;
+// SYS 리소스 패널 최소화/복원([_] ↔ [□], /sys·/리소스) 상태. 위치도 서버(tui.nexus_sys_layout)가 알려준다
+let nexusSysMin = false, nexusSysBtn = null;
+// Nexus 채팅창 높이(줄, null=자동). tray-config.json tui.chatHeight 정본, /api/settings로 저장한다
+let nexusChatH = (SS.chatHeight == null ? null : SS.chatHeight);
+let nexusChatDrag = null;
+function clampNexusChatH(h, rows) {
+  const minH = SS.chatMinH || 4, reserve = SS.chatReserveTop == null ? 6 : SS.chatReserveTop;
+  const maxH = Math.max(minH, rows - reserve);
+  return Math.max(minH, Math.min(Math.max(minH, Math.round(h)), maxH));
+}
+function saveNexusChatH() {
+  return fetch('/api/settings' + (token ? '?t=' + encodeURIComponent(token) : ''),
+    { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ chatHeight: nexusChatH }) })
+    .then(r => r.json().catch(() => ({}))).catch(() => null);
+}
+function nexusBorderHit(e) {
+  const c = nexusCell(e);
+  if (!c || !nexusBtn || nexusBtn.minimized) return false;
+  if (c.row !== nexusBtn.chat_row) return false;
+  return !(c.col >= nexusBtn.col && c.col < nexusBtn.col + nexusBtn.w);
+}
+function toggleNexusSys() {
+  if (view !== 'nexus') return;
+  nexusSysMin = !nexusSysMin;
+  reset();
+}
+function nexusSysHit(e) {
+  const c = nexusCell(e);
+  if (!c || !nexusSysBtn) return false;
+  return c.row === nexusSysBtn.row && c.col >= nexusSysBtn.col && c.col < nexusSysBtn.col + nexusSysBtn.w;
+}
+function effNexusMin() {
+  // 채팅 입력 포커스가 없으면 자동으로 1줄 바(최소화)로 접힌다.
+  return nexusMin || !nexusFocus;
+}
+function setNexusFocus(on) {
+  if (nexusFocus === on && nexusMin === !on) return;
+  nexusFocus = !!on;
+  nexusMin = !on;
+  reset();
+}
+function toggleNexusMin() {
+  if (view !== 'nexus') return;
+  nexusMin = !effNexusMin();
+  nexusFocus = !nexusMin;
+  reset();
+}
+function nexusCell(e) {
+  if (view !== 'nexus') return null;
+  const screen = scr.querySelector('.xterm-screen');
+  if (!screen) return null;
+  const r = screen.getBoundingClientRect(), [w, h] = size();
+  if (!r.width || !r.height) return null;
+  const col = Math.floor((e.clientX - r.left) / (r.width / w));
+  const row = Math.floor((e.clientY - r.top) / (r.height / h));
+  if (col < 0 || row < 0 || col >= w || row >= h) return null;
+  return {row, col};
+}
+function nexusHit(e) {
+  const c = nexusCell(e);
+  if (!c || !nexusBtn) return false;
+  return c.row === nexusBtn.row && c.col >= nexusBtn.col && c.col < nexusBtn.col + nexusBtn.w;
+}
+function nexusInChat(e) {
+  const c = nexusCell(e);
+  if (!c || !nexusBtn) return false;
+  return c.row >= nexusBtn.chat_row && c.row < nexusBtn.height;
+}
+function display(now) {
+  const interval = view === 'main' ? SS.mainMs : SS.frameMs;
+  if (now >= nextShow - 1) {
+    nextShow += interval;
+    if (nextShow < now - interval) nextShow = now;
+    if (queue.length) {
+      drawAnsi(queue.shift());
+      shown++;
+      fetcher(generation);
+    } else if (shown) {
+      stalls++;
+    }
+    if (now - statAt >= 1000) {
+      msg.textContent = shown + 'fps' + (stalls ? ' · 멈춤 ' + stalls : '');
+      fpsEl.textContent = shown + 'fps';
+      shown = 0; stalls = 0; statAt = now;
+    }
+  }
+  requestAnimationFrame(display);
+}

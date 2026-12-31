@@ -13,7 +13,7 @@ import core  # noqa: E402
 import tui  # noqa: E402
 import web.tui_page as tui_page  # noqa: E402
 
-PAGE = (HERE / "web" / "page.html").read_text(encoding="utf-8")
+PAGE = tui_page.build_page_source()
 
 
 def _tui_source(base):

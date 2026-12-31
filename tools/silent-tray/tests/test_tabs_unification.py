@@ -35,7 +35,7 @@ monitor_server = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(monitor_server)
 
 TOKEN = "test-tabs-token"  # secret-ok
-PAGE = (HERE / "web" / "page.html").read_text(encoding="utf-8")
+PAGE = tui_page.build_page_source()
 FINAL_VIEWS = ["nexus", "main", "m11", "settings"]
 
 

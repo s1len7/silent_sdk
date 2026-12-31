@@ -13,6 +13,7 @@ spec = importlib.util.spec_from_file_location(
     "monitor_server", HERE / "monitor-server.py")
 monitor_server = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(monitor_server)
+from page_source import page_source  # noqa: E402
 
 
 class SshStatusTest(unittest.TestCase):
@@ -60,7 +61,7 @@ class SshStatusTest(unittest.TestCase):
         self.assertEqual(status["devices"], [])
 
     def test_page_has_ssh_section(self):
-        page = (HERE / "web" / "page.html").read_text(encoding="utf-8")
+        page = page_source()
         self.assertIn("장비별 SSH 상태", page)
         self.assertIn('id="monSsh"', page)
 

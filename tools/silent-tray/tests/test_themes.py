@@ -28,6 +28,7 @@ if str(HERE) not in sys.path:
 import cli  # noqa: E402
 import core  # noqa: E402
 import tui  # noqa: E402
+from page_source import page_source  # noqa: E402
 import web.tui_page as tui_page  # noqa: E402
 
 spec = importlib.util.spec_from_file_location("monitor_server", HERE / "monitor-server.py")
@@ -181,7 +182,7 @@ class ThemeRegistryTest(unittest.TestCase):
         blob = json.dumps(core.THEMES["codec"], ensure_ascii=False).lower()
         for banned in ("metal gear", "foxhound", "snake", "solid"):
             self.assertNotIn(banned, blob)
-        page = (HERE / "web" / "page.html").read_text(encoding="utf-8").lower()
+        page = page_source().lower()
         for banned in ("metal gear", "foxhound", "snake"):
             self.assertNotIn(banned, page)
 
@@ -605,7 +606,7 @@ class ThemeApiAndPageTest(unittest.TestCase):
         self.assertIn('"themeName": "codec"', html)
 
     def test_page_has_theme_select_and_api_wiring(self):
-        page = (HERE / "web" / "page.html").read_text(encoding="utf-8")
+        page = page_source()
         self.assertIn('id="themeSel"', page)
         self.assertIn("SS.themeNames", page)
         self.assertIn("SS.themeName", page)

@@ -14,12 +14,24 @@ monitor_server = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(monitor_server)
 
 
-PAGE_PATH = HERE / "web" / "page.html"
+from page_source import page_source  # noqa: E402
 
 
 class MonitorPageTest(unittest.TestCase):
     def _page(self):
-        return PAGE_PATH.read_text(encoding="utf-8")
+        return page_source()
+
+    def test_assets_are_inlined_into_served_page(self):
+        # page.html은 셸이고 page.css·page_*.js가 자리표시자에 그대로 끼워져야 한다
+        import web.tui_page as tui_page  # page_source 헬퍼가 web 루트를 sys.path에 넣어 둠
+        web_dir = HERE / "web"
+        page = tui_page.build_page_source()
+        self.assertNotIn("__PAGE_CSS__", page)
+        self.assertNotIn("__PAGE_JS__", page)
+        self.assertIn((web_dir / "page.css").read_text(encoding="utf-8"), page)
+        for name in tui_page.PAGE_JS_FILES:
+            self.assertIn((web_dir / name).read_text(encoding="utf-8"), page)
+        self.assertEqual(page, self._page())
 
     def test_alert_newlines_are_escaped(self):
         page = self._page()

@@ -7,6 +7,7 @@ import pathlib
 import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
+from page_source import page_source  # noqa: E402
 
 
 class TrayNativeTest(unittest.TestCase):
@@ -32,14 +33,14 @@ class TrayNativeTest(unittest.TestCase):
         self.assertIn("render_nexus_frame", text)
 
     def test_web_canvas_not_stretched_and_input_focused(self):
-        page = (ROOT / "web" / "page.html").read_text(encoding="utf-8")
+        page = page_source()
         self.assertNotIn("scr.style.width", page)
         self.assertIn("chatInput.focus()", page)
 
     def test_console_web_parity_all(self):
         # 동등화 전수: 렌더·입력·상태가 콘솔/웹 양쪽에 있어야 한다
         tui = (ROOT / "tui.py").read_text(encoding="utf-8")
-        page = (ROOT / "web" / "page.html").read_text(encoding="utf-8")
+        page = page_source()
         tui_page = (ROOT / "web" / "tui_page.py").read_text(encoding="utf-8")
         for fn in ["render_nexus_frame", "render_screensaver_frame", "render_frame"]:
             self.assertIn(fn, tui)
@@ -83,7 +84,7 @@ class TrayNativeTest(unittest.TestCase):
                 self.assertIn(t, out, svc["name"])
 
     def test_web_does_not_render_screensaver_itself(self):
-        page = (ROOT / "web" / "page.html").read_text(encoding="utf-8")
+        page = page_source()
         self.assertNotIn("drawScreensaver(now)", page)
 
 

@@ -15,6 +15,7 @@ from unittest import mock
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 import tui  # noqa: E402
+from page_source import page_source  # noqa: E402
 
 
 def plain(frame):
@@ -623,7 +624,7 @@ class NexusMinimizeWebParityTest(unittest.TestCase):
         self.assertIn("minimized=minimized", text)
 
     def test_page_html_has_nexus_minimize_click_and_tab(self):
-        page = (ROOT / "web" / "page.html").read_text(encoding="utf-8")
+        page = page_source()
         self.assertIn("nexusMin", page)
         self.assertIn("q.set('min', '1')", page)
         self.assertIn("toggleNexusMin", page)
@@ -635,7 +636,7 @@ class NexusMinimizeWebParityTest(unittest.TestCase):
         self.assertEqual(page.count("<link rel="), 1)
 
     def test_page_html_has_focus_and_monitor_command_parity(self):
-        page = (ROOT / "web" / "page.html").read_text(encoding="utf-8")
+        page = page_source()
         tui_page = (ROOT / "web" / "tui_page.py").read_text(encoding="utf-8")
         server = (ROOT / "monitor-server.py").read_text(encoding="utf-8")
         # 포커스 ↔ 접힘/펼침 연동: effNexusMin()이 프레임 min과 클릭/키 전환에 쓰인다

@@ -15,6 +15,7 @@ if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
 
 import tui  # noqa: E402
+from page_source import page_source  # noqa: E402
 
 
 def _svc(name, alive=True, port=8777, task="Running", pending=False, pids=None):
@@ -167,7 +168,7 @@ class MonitorResponsiveTest(unittest.TestCase):
         self.assertEqual(ss["padW"], tui.VIEWPORT_PAD_W)
         self.assertEqual(ss["padH"], tui.VIEWPORT_PAD_H)
         # page.html은 하드코딩 대신 SS의 공통 값을 참조한다.
-        page = (HERE / "web" / "page.html").read_text(encoding="utf-8")
+        page = page_source()
         self.assertIn("SS.minW", page)
         self.assertIn("SS.minH", page)
         self.assertIn("SS.padW", page)
