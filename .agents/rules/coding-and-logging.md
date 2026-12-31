@@ -45,6 +45,11 @@
 ## 6. 로그 및 콘솔 출력 규칙
 
 - **공용 라이브러리 필수**: 신규·수정 셋업 스크립트(`devices/*/scripts/setup-*`)와 `tools/` 도구는 직접 `Write-Host`·자체 타임스탬프 함수를 새로 만들지 말고 **`tools/silent-log/`** (`silent-log.sh`의 `log_console`, `silent-log.ps1`의 `Write-LogConsole`, `silent_log.py`)를 사용한다. (단독 실행·`curl` 실행 안전을 위해 못 찾을 때만 폴백 함수를 둔다. `source lib.sh`로 간접 로드되는 경우는 예외.)
+- **필수 로그 4지점** (비밀값 제외, `event=` 키로 구분):
+  1. **시작·종료** (`info`): `event=start|exit`, 주요 인자·모드
+  2. **상태 전환·분기** (`info`): `event=state_change`, `from`→`to`와 이유
+  3. **외부 경계 호출** (`info`·`debug`): HTTP·프로세스·파일·UI 호출의 결과 코드와 소요 `ms`
+  4. **실패·예외·폴백** (`warn`·`error`): 대상·원인·`reason` 포함. 무음 `except`·`catch` 금지 (사유 주석·`silent-log-exception:` 없이 비우지 않음, `.githooks/check-silent-log.sh` 검사)
 - 설계 정본: [`docs/architecture/setup-log-format.md`](../../docs/architecture/setup-log-format.md) / 강제 검사: [`.githooks/check-silent-log.sh`](../../.githooks/check-silent-log.sh)
 - 로그와 콘솔 출력 메시지는 모두 영어로 작성할 것
 - 수준은 **4개만** 사용: `debug`(문제 분석용 상세), `info`(정상 진행), `warn`(계속 진행 가능한 이상), `error`(작업 실패). `trace`·`fatal` 등은 쓰지 않음 (프로그램 종료 오류도 `error`를 남기고 종료)

@@ -7,6 +7,7 @@
 | `test_channel_ops.py` | `tools/channel-ops/channel_ops.py`의 백업·회전·마스킹 동작 |
 | `test_stale_paths.py` | `tools/` 기본 경로 회귀 검사 |
 | `test_list_skills.py` | `tools/list-skills/list_skills.py`의 출처별 그룹·필터·README 최신성 |
+| `test_check_silent_log_hook.py` | `.githooks/check-silent-log.sh`의 무음 예외(`except`·`catch {}`)·콘솔 출력 우회 검사 |
 
 ## 실행
 
