@@ -76,11 +76,77 @@ $installScript = @'
 $ErrorActionPreference = 'Stop'
 $sandboxHome = 'C:\Users\WDAGUtilityAccount\sandbox'
 $stepLog = "$sandboxHome\install-steps.log"
+# Progress checklist shown in this console window so the current step is
+# visible inside the sandbox without reading install-steps.log on the host.
+$script:bootStart = Get-Date
+$script:stepState = [ordered]@{
+    PICKLE  = 'waiting'
+    WINGET  = 'waiting'
+    FIREFOX = 'waiting'
+    MUSE    = 'waiting'
+    LAUNCH  = 'waiting'
+}
+$script:stepLabel = @{
+    PICKLE  = 'Pickle install'
+    WINGET  = 'winget install'
+    FIREFOX = 'Firefox install + profile'
+    MUSE    = 'Muse install'
+    LAUNCH  = 'Launch Pickle'
+}
+function Show-Progress([string]$Current) {
+    $elapsed = [int]((Get-Date) - $script:bootStart).TotalSeconds
+    try { $Host.UI.RawUI.WindowTitle = "Sandbox setup: $Current (${elapsed}s)" } catch {}
+    Write-Host ''
+    Write-Host "=== Sandbox setup (${elapsed}s elapsed) ===" -ForegroundColor Cyan
+    foreach ($key in $script:stepState.Keys) {
+        $mark = switch ($script:stepState[$key]) {
+            'done'    { '[x]' }
+            'running' { '[>]' }
+            'failed'  { '[!]' }
+            'skipped' { '[-]' }
+            default   { '[ ]' }
+        }
+        $color = switch ($script:stepState[$key]) {
+            'done'    { 'Green' }
+            'running' { 'Yellow' }
+            'failed'  { 'Red' }
+            default   { 'Gray' }
+        }
+        Write-Host ("  {0} {1} ({2})" -f $mark, $script:stepLabel[$key], $script:stepState[$key]) -ForegroundColor $color
+    }
+    Write-Host ''
+}
 function Write-Step([string]$Msg) {
     $line = "[{0}] {1}" -f (Get-Date -Format 'HH:mm:ss'), $Msg
     Write-Host $line
     try { Add-Content -LiteralPath $stepLog -Value $line -Encoding utf8 } catch {}
+    foreach ($key in @($script:stepState.Keys)) {
+        if ($Msg -like "$key *") {
+            $script:stepState[$key] = if ($Msg -match ' OK( |$)') { 'done' }
+                elseif ($Msg -match ' FAILED') { 'failed' }
+                elseif ($Msg -match ' SKIPPED') { 'skipped' }
+                else { 'running' }
+            Show-Progress $script:stepLabel[$key]
+            break
+        }
+    }
+    if ($Msg -eq 'DONE') {
+        $script:stepState['LAUNCH'] = 'done'
+        Show-Progress 'done'
+    }
 }
+# Make this console easy to spot: bigger window, brought to the front.
+try {
+    $Host.UI.RawUI.WindowSize = New-Object Management.Automation.Host.Size(100, 32)
+    $memberDef = '[DllImport("kernel32.dll")] public static extern IntPtr GetConsoleWindow(); ' +
+        '[DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr hWnd, int nCmdShow); ' +
+        '[DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);'
+    Add-Type -Namespace SandboxProgress -Name Win32 -MemberDefinition $memberDef
+    $console = [SandboxProgress.Win32]::GetConsoleWindow()
+    [void][SandboxProgress.Win32]::ShowWindow($console, 9)
+    [void][SandboxProgress.Win32]::SetForegroundWindow($console)
+} catch {}
+Show-Progress 'starting'
 # The sandbox image cannot load Microsoft.PowerShell.Archive, so
 # setup-winget.ps1's Expand-Archive fails there. Shim it with .NET zip.
 function Expand-Archive {
@@ -236,6 +302,15 @@ try {
         Write-Step 'FIREFOX SKIPPED: winget step failed'
     }
 
+    # Launch Pickle before Muse: the Store install below can take minutes
+    # (observed 2026-12-31), and Pickle is the point of this sandbox.
+    try {
+        Start-Process 'shell:AppsFolder\Pickle.Desktop_kjx22g8qze1fg!Main'
+        Write-Step 'LAUNCH OK Pickle launched'
+    } catch {
+        Write-Step "LAUNCH FAILED: $($_.Exception.Message)"
+    }
+
     # Step 4: Muse via the shared setup-muse.ps1 (needs winget on PATH)
     if ($wingetOk) {
         try {
@@ -261,7 +336,6 @@ try {
     } else {
         Write-Step 'MUSE SKIPPED: winget step failed'
     }
-    Start-Process 'shell:AppsFolder\Pickle.Desktop_kjx22g8qze1fg!Main'
     Write-Step 'DONE'
 } catch {
     Write-Step "FAILED: $($_.Exception.Message)"
