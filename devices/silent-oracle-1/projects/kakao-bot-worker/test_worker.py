@@ -20,8 +20,11 @@ def fresh_row(**overrides):
     row = {
         "event_id": "evt-1",
         "event_type": "MESSAGE_CREATE",
-        "payload": {"op": 0, "t": "MESSAGE_CREATE",
-                    "d": {"content": "안녕", "callbackToken": "cb-test"}},
+        "payload": {
+            "op": 0,
+            "t": "MESSAGE_CREATE",
+            "d": {"content": "안녕", "callbackToken": "cb-test"},
+        },
         "attempts": 0,
         "received_at": datetime.now(timezone.utc).isoformat(),
     }
@@ -36,7 +39,11 @@ def run_case(row, callback_status=200, callback_body=None):
     def fake(method, url, headers, body=None, timeout=10):
         calls.append((method, url, headers, body))
         if url == w.CALLBACK_URL:
-            return callback_status, callback_body or {"totalCount": 1, "sendCount": 1, "errorCount": 0}, ""
+            return (
+                callback_status,
+                callback_body or {"totalCount": 1, "sendCount": 1, "errorCount": 0},
+                "",
+            )
         return 204, None, ""
 
     w.http_json = fake
@@ -54,7 +61,9 @@ def patches(calls):
 def reply_text(calls):
     callback = [c for c in calls if c[1] == w.CALLBACK_URL]
     assert len(callback) == 1, calls
-    return callback[0][3]["skillResponse"]["template"]["outputs"][0]["simpleText"]["text"]
+    return callback[0][3]["skillResponse"]["template"]["outputs"][0]["simpleText"][
+        "text"
+    ]
 
 
 def main():
@@ -70,8 +79,14 @@ def main():
     assert patches(calls)[-1]["status"] == "done"
 
     # 실제 저장 형태: Cloudflare Worker가 body.d만 저장해 최상위에 있다
-    flat = fresh_row(payload={"id": "evt-1", "content": "에코 시험",
-                              "callbackToken": "cb-flat", "isChannelChatroom": False})
+    flat = fresh_row(
+        payload={
+            "id": "evt-1",
+            "content": "에코 시험",
+            "callbackToken": "cb-flat",
+            "isChannelChatroom": False,
+        }
+    )
     calls = run_case(flat)
     callback = [c for c in calls if c[1] == w.CALLBACK_URL]
     assert len(callback) == 1, calls
@@ -127,8 +142,14 @@ def main():
         limited = w.Worker(limited_env)
         clock = [1000.0]
         limited._now = lambda: clock[0]
-        row = fresh_row(payload={"content": "도움말", "callbackToken": "cb-rl",
-                                 "botUserKey": "user-rl", "botGroupKey": "group-1"})
+        row = fresh_row(
+            payload={
+                "content": "도움말",
+                "callbackToken": "cb-rl",
+                "botUserKey": "user-rl",
+                "botGroupKey": "group-1",
+            }
+        )
         limited.process(row)
         limited.process(row)
         calls.clear()
@@ -138,14 +159,22 @@ def main():
         calls.clear()
         limited.process(row)
         assert "textCard" in json.dumps(
-            [c for c in calls if c[1] == w.CALLBACK_URL][0][3], ensure_ascii=False)
+            [c for c in calls if c[1] == w.CALLBACK_URL][0][3], ensure_ascii=False
+        )
         # 다른 사용자는 제한에 걸리지 않는다
-        other = fresh_row(payload={"content": "도움말", "callbackToken": "cb-rl2",
-                                   "botUserKey": "user-other", "botGroupKey": "group-1"})
+        other = fresh_row(
+            payload={
+                "content": "도움말",
+                "callbackToken": "cb-rl2",
+                "botUserKey": "user-other",
+                "botGroupKey": "group-1",
+            }
+        )
         calls.clear()
         limited.process(other)
         assert "textCard" in json.dumps(
-            [c for c in calls if c[1] == w.CALLBACK_URL][0][3], ensure_ascii=False)
+            [c for c in calls if c[1] == w.CALLBACK_URL][0][3], ensure_ascii=False
+        )
     finally:
         w.http_json = original
 
@@ -156,7 +185,9 @@ def main():
     assert "400" in last["last_error"]
 
     # 만료 이벤트: 콜백 없이 failed
-    old = fresh_row(received_at=(datetime.now(timezone.utc) - timedelta(minutes=10)).isoformat())
+    old = fresh_row(
+        received_at=(datetime.now(timezone.utc) - timedelta(minutes=10)).isoformat()
+    )
     calls = run_case(old)
     assert not [c for c in calls if c[1] == w.CALLBACK_URL]
     assert patches(calls)[-1]["last_error"] == "callback token expired"
@@ -168,12 +199,15 @@ def main():
 
     # 새 형식 키는 Bearer를 붙이지 않는다
     assert "Authorization" not in w.supabase_headers("sb_secret_x")
-    assert w.supabase_headers("eyJhbGciOiJIUzI1NiJ9.x.y")["Authorization"].startswith("Bearer ")
-
+    assert w.supabase_headers("eyJhbGciOiJIUzI1NiJ9.x.y")["Authorization"].startswith(
+        "Bearer "
+    )
 
     # MVP: 메모 저장·찾기·질문은 방별로 갈린다
     mvp = w.Worker(ENV)
-    template, result = mvp.route("저장 회의 메모: 금요일 배포 확정", "user-1", "group-a")
+    template, result = mvp.route(
+        "저장 회의 메모: 금요일 배포 확정", "user-1", "group-a"
+    )
     assert result == "saved_memo", template
     assert "저장했습니다" in template["outputs"][0]["textCard"]["title"]
     template, result = mvp.route("찾기 배포", "user-1", "group-a")
@@ -193,9 +227,14 @@ def main():
 
     # MVP: 링크 저장은 제목·요약·출처를 함께 저장한다
     original_fetch = w.fetch_page
-    w.fetch_page = lambda url: ("예시 제목", "첫 문장입니다. 둘째 문장입니다. 셋째 문장입니다.")
+    w.fetch_page = lambda url: (
+        "예시 제목",
+        "첫 문장입니다. 둘째 문장입니다. 셋째 문장입니다.",
+    )
     try:
-        template, result = mvp.route("저장 https://example.com/post", "user-1", "group-a")
+        template, result = mvp.route(
+            "저장 https://example.com/post", "user-1", "group-a"
+        )
     finally:
         w.fetch_page = original_fetch
     assert result == "saved_link", template
@@ -207,14 +246,19 @@ def main():
     card = template["outputs"][0]["listCard"]
     assert "예시 제목" in json.dumps(card, ensure_ascii=False), card
     # 출처 링크 버튼과 항목 링크가 붙는다
-    assert any(b.get("webLinkUrl") == "https://example.com/post" for b in card["buttons"])
-    assert any(i.get("link", {}).get("web") == "https://example.com/post"
-               for i in card["items"])
+    assert any(
+        b.get("webLinkUrl") == "https://example.com/post" for b in card["buttons"]
+    )
+    assert any(
+        i.get("link", {}).get("web") == "https://example.com/post"
+        for i in card["items"]
+    )
 
     # 페이지 추출·요약·내부 주소 차단
     title, body = w.extract_page(
         "<html><head><title>제목</title><style>x</style></head>"
-        "<body><script>bad</script><p>본문 문장입니다.</p></body></html>")
+        "<body><script>bad</script><p>본문 문장입니다.</p></body></html>"
+    )
     assert title == "제목" and "본문 문장입니다" in body and "bad" not in body
     assert w.summarize("가. 나. 다.", limit=3) == "가."
     assert not w._is_public_host("127.0.0.1")
@@ -230,8 +274,16 @@ def main():
 
     def fake_translate(method, url, headers, body=None, timeout=10):
         seen.append((url, headers, body))
-        return 200, [{"detectedLanguage": {"language": "ko"},
-                      "translations": [{"text": "Xin chào", "to": "vi"}]}], ""
+        return (
+            200,
+            [
+                {
+                    "detectedLanguage": {"language": "ko"},
+                    "translations": [{"text": "Xin chào", "to": "vi"}],
+                }
+            ],
+            "",
+        )
 
     w.http_json = fake_translate
     try:
@@ -239,7 +291,10 @@ def main():
     finally:
         w.http_json = original_http
     assert result == "translated" and "Xin chào" in text, text
-    assert "to=vi" in seen[0][0] and seen[0][1]["Ocp-Apim-Subscription-Key"] == "azure-test"
+    assert (
+        "to=vi" in seen[0][0]
+        and seen[0][1]["Ocp-Apim-Subscription-Key"] == "azure-test"
+    )
 
     # 삭제: 찾기 번호로 지우고, 다른 방 항목은 지울 수 없다
     deleter = w.Worker(ENV)
@@ -286,6 +341,7 @@ def main():
 
     # 자동 삭제 실행: 큐 이벤트 DELETE 질의와 로그 파일 정리를 함께 한다
     import tempfile
+
     with tempfile.TemporaryDirectory() as tmp:
         log_path = os.path.join(tmp, "worker.log")
         with open(log_path, "w", encoding="utf-8") as f:
@@ -303,17 +359,29 @@ def main():
             removed_events, removed_lines = cleaner.cleanup(now=now)
         finally:
             w.http_json = original_http
-        assert (removed_events, removed_lines) == (2, 1), (removed_events, removed_lines)
+        assert (removed_events, removed_lines) == (2, 1), (
+            removed_events,
+            removed_lines,
+        )
         assert seen[0][0] == "DELETE" and "bot_events" in seen[0][1]
         assert "received_at=lt.2027-01-01" in seen[0][1], seen
         with open(log_path, encoding="utf-8") as f:
             remaining = f.read()
         assert "msg=old" not in remaining and "boundary" in remaining
     # 기간 환경변수로 조정된다
-    tuned = w.Worker({**ENV, "EVENT_RETENTION_DAYS": "7", "LOG_RETENTION_DAYS": "14",
-                      "CLEANUP_INTERVAL_SECONDS": "60"})
-    assert (tuned.event_retention_days, tuned.log_retention_days,
-            tuned.cleanup_interval_seconds) == (7, 14, 60.0)
+    tuned = w.Worker(
+        {
+            **ENV,
+            "EVENT_RETENTION_DAYS": "7",
+            "LOG_RETENTION_DAYS": "14",
+            "CLEANUP_INTERVAL_SECONDS": "60",
+        }
+    )
+    assert (
+        tuned.event_retention_days,
+        tuned.log_retention_days,
+        tuned.cleanup_interval_seconds,
+    ) == (7, 14, 60.0)
 
     print("ALL PASS")
 
