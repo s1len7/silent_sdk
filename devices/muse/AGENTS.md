@@ -23,15 +23,15 @@
 
 - **1턴 완결 루프 준수**: 발송·커밋·푸시 직후 턴을 끝내지 말고 공통 지침 §4의 3게이트(`pre-commit`·테스트 / 외부 회신 폴링 / `gh run list` CI `success` 확인)를 모두 통과한 뒤 최종 보고한다 ([reporting-and-writing.md](../../.agents/rules/reporting-and-writing.md) §1).
 - **5분 중간보고·장부**: 긴 작업·위임을 착수할 때 열린 업무 장부에 다음 보고 기한(착수 후 5분 이내)을 등록하고, 마지막 보고 후 5분을 넘겨 침묵하지 말 것 (`open-report-watch`).
-- **교차검증**: 하위 구성원 보고는 단순 취합하지 말고 교차검증해 최선의 판단인지 확인한 뒤 보고할 것 (`org-reporting`).
+- **교차검증**: 하위 구성원 보고는 단순 취합하지 말고 교차검증해 최선의 판단인지 확인한 뒤 보고할 것 (`team-delegation`).
 
 ## 5. Muse 필수·전용 스킬 라우팅
 
 | 상황 | 열 스킬 |
 | --- | --- |
-| VM ↔ 로컬 저장소 동기화 | [vm-repo-sync](../../.agents/skills/vm-repo-sync/SKILL.md) |
-| 스킬 원본·동기화본 정합성 확인 | [skill-sync-check](../../.agents/skills/skill-sync-check/SKILL.md) |
+| VM ↔ 로컬 저장소 동기화 | [vm-repo-sync](../../.agents/skills/git-sync/steps/vm-repo-sync.md) |
+| 스킬 원본·동기화본 정합성 확인 | [skill-sync-check](../../.agents/skills/git-sync/steps/skill-sync-check.md) |
 | 질문 범위·선행 답변 준수 | [answer-scope-first](../../.agents/skills/answer-scope-first/SKILL.md) |
-| AI 도구/기능 주장 사실 검증 | [verify-ai-tool-claims](../../.agents/skills/verify-ai-tool-claims/SKILL.md) |
-| 보고 전 최종 사실 검증 | [verify-before-reporting](../../.agents/skills/verify-before-reporting/SKILL.md) |
-| 다중 에이전트 보고 취합·교차검증 | [org-reporting](../../.agents/skills/org-reporting/SKILL.md) |
+| AI 도구/기능 주장 사실 검증 | [verify-ai-tool-claims](../../.agents/skills/verification/references/verify-ai-tool-claims.md) |
+| 보고 전 최종 사실 검증 | [verify-before-reporting](../../.agents/skills/verification/references/verify-before-reporting.md) |
+| 다중 에이전트 보고 취합·교차검증 | [org-reporting](../../.agents/skills/team-delegation/references/org-reporting.md) |

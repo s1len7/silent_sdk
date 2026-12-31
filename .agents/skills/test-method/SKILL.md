@@ -8,7 +8,7 @@ metadata:
 
 # 테스트 방법 (`test-method`)
 
-일반 검증·재발방지·좀비 방지 규칙은 [verification-and-security.md](../../rules/verification-and-security.md), 보고·감독 절차는 [verify-before-reporting](../verify-before-reporting/SKILL.md)를 따른다.
+일반 검증·재발방지·좀비 방지 규칙은 [verification-and-security.md](../../rules/verification-and-security.md), 보고·감독 절차는 [verify-before-reporting](../verification/references/verify-before-reporting.md)를 따른다.
 
 ## 입력
 

@@ -3,7 +3,7 @@
 > 이 문서는 `.clinerules/slack-bot.md`에서 추출한 **전 CLI 에이전트 공통 협업·실행 기준**이다.
 > - 핵심 경계(`What`): [AGENTS.md](../../AGENTS.md)
 > - 직책-담당자 매핑 정본: [docs/architecture/org-chart.md](../../docs/architecture/org-chart.md)
-> - 다중 에이전트 보고·취합 순서: [org-reporting 스킬](../skills/org-reporting/SKILL.md)
+> - 다중 에이전트 보고·취합 순서: [org-reporting 스킬](../skills/team-delegation/references/org-reporting.md)
 
 ## 1. 작업 공간과 역할 경계
 
@@ -30,7 +30,7 @@
 - **MCP 직접 제어 메시지 발신자 표기**: `Pickle`↔`Muse`가 MCP(`muse_send`, `pickle_chat_send` 등)로 상대 채팅창에 메시지를 보낼 때는 지시자 입력과 구분되도록 **맨 앞에 `[Pickle]` 또는 `[Muse]` 접두사**를 반드시 붙인다.
 - 보고는 `[착수보고]`·`[중간보고]`·`[최종보고]` 형식과 `who·when·what·how·why`, 확인/미확인 구분, 근거(파일·줄 번호·출력)를 갖춘다 (양식: [agent-report-template.md](../../docs/guides/agent-report-template.md)).
 - 보고용 중간산출물·초안·긴 로그는 `tmp/reports/YYYY-MM-DD-<주제>-<에이전트>.md`에만 저장하고(git 미추적), 최종 보고 완료 후 정리한다.
-- 다중 에이전트 협업 보고의 취합·교차검증 순서는 [org-reporting 스킬](../skills/org-reporting/SKILL.md)을 따른다.
+- 다중 에이전트 협업 보고의 취합·교차검증 순서는 [org-reporting 스킬](../skills/team-delegation/references/org-reporting.md)을 따른다.
 
 ## 4. 승인·Git·브랜치 격리
 
