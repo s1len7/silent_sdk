@@ -410,10 +410,12 @@ def save_tui_chat_height(height, config_path=None, base_dir=None):
 def get_tui_settings(config_path=None, base_dir=None):
     """Settings 탭이 읽는 tray-config.json tui 설정 묶음(단일 정본)."""
     path = _theme_config_path(config_path, base_dir)
+    theme = _core().get_tui_theme(config_path=path)
     return {
-        "theme": _core().get_tui_theme(config_path=path),
+        "theme": theme,
         "themes": list(_core().THEME_NAMES),
         "themeLabels": {name: str(pal.get("label") or name) for name, pal in _core().THEMES.items()},
+        "palette": _core().get_theme_palette(theme),
         "keybindings": _core().load_tui_keybindings(config_path=path),
         "rain": _core().get_tui_rain(config_path=path),
         "shell": _core().get_tui_shell_config(config_path=path),

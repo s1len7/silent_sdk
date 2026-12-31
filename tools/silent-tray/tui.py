@@ -1215,6 +1215,7 @@ def run_tui(config_path, screensaver_img=None):
                     selected=m11_selected,
                     error=m11_error,
                     active_panel=m11_active_panel,
+                    theme=active_theme,
                 )
                 main_view = "m11"
             else:

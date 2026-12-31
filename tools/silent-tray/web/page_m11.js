@@ -10,6 +10,26 @@ var m11 = {
   ],
 };
 const M11SORT = { name: 'Name', ext: 'Ext', size: 'Size', date: 'Date', none: 'None' };
+// 활성 테마(core.THEMES 정본)의 팔레트를 M11 크롬·패널 CSS 변수에 적용한다.
+// 파일명 확장자색(m11Color)은 오리지널 Mdir III 색이라 건드리지 않는다.
+function applyThemePalette(pal) {
+  const el = document.getElementById('m11');
+  if (!el || !pal) return;
+  const rgb = role => (Array.isArray(pal[role]) && pal[role].length >= 3)
+    ? 'rgb(' + pal[role].slice(0, 3).join(',') + ')' : '';
+  const map = {
+    '--m11-bg': 'bg', '--m11-top-bg': 'top_bg', '--m11-top-fg': 'text_bright',
+    '--m11-border': 'border', '--m11-border-bright': 'border_bright',
+    '--m11-accent': 'accent', '--m11-text-dim': 'text_dim', '--m11-text-bright': 'text_bright',
+    '--m11-status-bg': 'sel_bg', '--m11-status-fg': 'sel_fg',
+    '--m11-menu-bg': 'label_bg', '--m11-menu-fg': 'label_fg', '--m11-key': 'accent',
+    '--m11-sel-bg': 'sel_bg', '--m11-sel-fg': 'sel_fg', '--m11-down': 'down',
+  };
+  for (const name in map) {
+    const value = rgb(map[name]);
+    if (value) el.style.setProperty(name, value);
+  }
+}
 function m11DispWidth(s) {
   let w = 0;
   for (const c of s) {
@@ -113,17 +133,18 @@ function m11RowHtml(entry, width, isCursor, selected) {
   const used = m11DispWidth(namePart) + m11DispWidth(metaPart);
   const rest = used < width ? ' '.repeat(width - used) : '';
   const text = m11PadEnd(m11Trunc(namePart + metaPart, width), width);
-  if (isCursor) return '<span style="background:#FF5555;color:#000000">' + m11Esc(text) + '</span>';
+  if (isCursor) return '<span style="background:var(--m11-sel-bg);color:var(--m11-sel-fg);font-weight:bold">' + m11Esc(text) + '</span>';
   const bold = selected ? 'font-weight:bold;' : '';
-  const color = selected ? '#FFFFFF' : m11Color(entry);
+  const color = m11Color(entry);
+  const metaColor = selected ? 'var(--m11-text-bright)' : 'var(--m11-text-dim)';
   return '<span style="color:' + color + ';' + bold + '">' + m11Esc(namePart) + '</span>' +
-    '<span style="color:#AAAAAA;' + bold + '">' + m11Esc(metaPart + rest) + '</span>';
+    '<span style="color:' + metaColor + ';' + bold + '">' + m11Esc(metaPart + rest) + '</span>';
 }
 function m11RenderPanel(index, visible) {
   const p = m11.panels[index];
   const host = document.getElementById('m11Panel' + index);
   const active = index === m11.active;
-  const border = active ? '#55FFFF' : '#00AAAA';
+  const border = active ? 'var(--m11-border-bright)' : 'var(--m11-border)';
   const innerW = m11PanelCols(host);
   const d = p.data;
   const title = (index === 0 ? ' Left ' : ' Right ') + ' ' + (d ? d.abs : '') + ' ';
@@ -132,12 +153,12 @@ function m11RenderPanel(index, visible) {
   let out = '<div class="m11row" style="color:' + border + '">╔' + m11Esc(topMid) + '╗</div>';
   const nameW = Math.max(6, Math.min(30, innerW - 32));
   const headRaw = m11PadEnd(' ', 1) + m11PadEnd('Name', nameW) + ' ' + m11PadEnd('Ext', 4) + ' ' + m11PadStart('Size', 10) + ' ' + m11PadEnd('Modified', 14);
-  out += '<div class="m11row"><span style="color:' + border + '">║</span><span style="color:#55FFFF">' + m11Esc(m11PadEnd(m11Trunc(headRaw, innerW), innerW)) + '</span><span style="color:' + border + '">║</span></div>';
+  out += '<div class="m11row"><span style="color:' + border + '">║</span><span style="color:var(--m11-accent)">' + m11Esc(m11PadEnd(m11Trunc(headRaw, innerW), innerW)) + '</span><span style="color:' + border + '">║</span></div>';
   out += '<div class="m11row" style="color:' + border + '">╠' + '═'.repeat(innerW) + '╣</div>';
   if (!d) {
-    out += '<div class="m11row"><span style="color:' + border + '">║</span><span>' + m11Esc(m11PadEnd('  불러오는 중…', innerW)) + '</span><span style="color:' + border + '">║</span></div>';
+    out += '<div class="m11row"><span style="color:' + border + '">║</span><span style="color:var(--m11-text-dim)">' + m11Esc(m11PadEnd('  불러오는 중…', innerW)) + '</span><span style="color:' + border + '">║</span></div>';
   } else if (p.error) {
-    out += '<div class="m11row"><span style="color:' + border + '">║</span><span>' + m11Esc(m11PadEnd(m11Trunc('  오류: ' + p.error, innerW), innerW)) + '</span><span style="color:' + border + '">║</span></div>';
+    out += '<div class="m11row"><span style="color:' + border + '">║</span><span style="color:var(--m11-down)">' + m11Esc(m11PadEnd(m11Trunc('  오류: ' + p.error, innerW), innerW)) + '</span><span style="color:' + border + '">║</span></div>';
   } else {
     const entries = d.entries || [];
     let scrollTop = p.cursor >= visible ? p.cursor - visible + 1 : 0;

@@ -11,4 +11,5 @@ addEventListener('keydown', e => {
   }
 });
 
+applyThemePalette(SS.themePalette);
 requestAnimationFrame(display);

@@ -69,7 +69,8 @@
 ### M11 (읽기 전용 듀얼 패널)
 
 - TUI `M11` 탭은 웹과 같은 `tui_page.m11_listing()` 목록을 터미널에 읽기 전용 듀얼 패널로 직접 그립니다. `j`/`k`·`↑`/`↓` 이동, `Enter`/`l` 폴더 열기, `Backspace`/`h` 상위, `Space` 선택, `Tab` 패널 전환, `t` 정렬 순환, `x` 숨김 파일, `r` 새로고침, `b` 외부 터미널 `m11` 실행(있으면: `tools/m11-opentui`의 `bun run start` 또는 `tools/m11` Go 바이너리/스크립트), `Esc`/`q` 복귀입니다.
-- 웹 `M11` 탭은 Mdir III 감성의 듀얼 패널(좌/우) 파일 탐색기입니다. 색과 표시 형식은 `tools/m11-opentui/src/theme.ts`·`config.ts`·`fs.ts`를 그대로 따릅니다: 파란 VGA 바탕(`#0000AA`), 이중선 테두리(활성 `#55FFFF`·비활성 `#00AAAA`), 선택막대 빨강(`#FF5555`), 확장자색(`exe/com` `#55FF55`, `bat/cmd` `#FFFF55`, `doc/txt/md/hlp` `#00AAAA`, 기본 `#AAAAAA`, 디렉터리 `#AA5500`).
+- 웹 `M11` 탭은 Mdir III 감성의 듀얼 패널(좌/우) 파일 탐색기입니다. 표시 형식은 `tools/m11-opentui/src/theme.ts`·`config.ts`·`fs.ts`를 그대로 따릅니다: 확장자색(`exe/com` `#55FF55`, `bat/cmd` `#FFFF55`, `doc/txt/md/hlp` `#00AAAA`, 기본 `#AAAAAA`, 디렉터리 `#AA5500`).
+- M11의 크롬·패널 바탕·테두리·머리글·상태줄·단축키줄은 현재 활성 테마(`crt-green`/`ega`/`codec`, `core.THEMES`)를 따릅니다(TUI·웹 공통). 파일명 확장자색만은 오리지널 Mdir III 색을 그대로 유지합니다.
 - 표시: 상단 경로 바(`Path <경로>/*.*`, 오른쪽 `Volume [ROOT]`/`Volume [C_DRIVE]`), 패널 제목·머리글(`Name`/`Ext`/`Size`/`Modified`), 행(`mark`+이름+확장자+크기+수정일 `YY-MM-DD HH:mm`, 디렉터리 `[ SubDir ]`, 상위 `..` `[ Up-Dir ]`), 상태줄(`N File  N Dir  N Byte  N Free  Sel:N  Sort:Name`), 하단 키 안내줄.
 - 조작: `Tab` 패널 전환, `↑`/`↓`·`j`/`k` 이동, `PageUp`/`PageDown`·`Home`/`End`, `Enter` 또는 클릭으로 폴더 진입(파일은 안내만), `Backspace` 상위 이동, `Space` 선택, `*` 선택 반전, `U` 전체 선택, `H` 숨김 파일 표시, `Esc` 선택 해제. 마우스로 행을 클릭해 폴더 진입·`..` 상위 이동도 됩니다.
 - 정렬은 `N 이름`·`E 확장자`·`S 크기`·`T 날짜`·`O 없음` 버튼과 `오름/내림` 버튼(API `sort`·`reverse`), 숨김 파일은 `H`/버튼(API `hidden`)입니다. 디렉터리는 방향과 무관하게 파일보다 먼저 옵니다.

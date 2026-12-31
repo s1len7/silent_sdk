@@ -159,6 +159,8 @@ async function postSettings(payload, label) {
     else {
       settingsData = d;
       SS.themeName = d.theme;
+      if (d.palette) SS.themePalette = d.palette;
+      applyThemePalette(SS.themePalette);
       SS.rain = d.rain;
       Object.assign(KEYBINDINGS, d.keybindings || {});
       themeSel.value = d.theme;
