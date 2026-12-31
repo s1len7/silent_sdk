@@ -271,6 +271,33 @@ python "$HOME\silent_sdk\tools\silent-tray\repo-size.py" assets
 
 `⏭ YouTube 광고 스킵`을 켜면 광고의 건너뛰기 버튼이 나타날 때 자동으로 눌러 줍니다. 화면을 건드리지 않고, 못 건너뛰는 광고는 그대로 재생됩니다. 켜고 끄는 상태는 메뉴 체크 표시로 보이며, `tray-config.json`의 `youtube.adSkip.enabled`가 켜져 있으면 트레이와 함께 자동으로 시작합니다. 확인 간격은 `youtube.adSkip.pollSeconds`로 바꿀 수 있습니다.
 
+## 키보드 매크로 (`macros.py`)
+
+붙여넣기가 막힌 로그인 창처럼 키보드 입력을 순서대로 넣어야 하는 곳을 위해, 입력 순서를 파일로 적어 두고 실행하는 로컬 매크로 도구입니다. 표준 라이브러리만 쓰고, Windows에서는 Win32 `SendInput`으로 키를 보내며 클립보드를 건드리지 않습니다.
+
+- 단계 4종: `text`(문자열 `value` 입력), `secret`(비밀값 `ref` 입력), `key`(키 한 번 — `tab`·`enter`·`space`·`backspace`·`escape`·방향키), `sleep`(밀리초 대기, 최대 30000). `macros.example.json` 형식의 `{"macros": {이름: {"description": "...", "steps": [...]}}}`로 정의합니다.
+- 설정 파일 기본 경로는 `tools/silent-tray/.runtime/state/macros.local.json`(git 추적 제외)입니다. `macros.example.json`을 복사해 값을 채웁니다.
+- 명령: `list`(목록) · `validate`(검사) · `run <name>`(기본 dry-run) · `run <name> --apply`(실제 입력). 공통 옵션은 `--config <경로>`·`--json`입니다.
+- 비밀값: `secret`의 `ref`는 `env:<환경변수>` 또는 `dpapi:<이름>`만 받습니다(`dpapi:`는 `.runtime/state/secrets/<이름>.dpapi`, 없으면 `tools/bw-session/Get-SilentSecret.ps1`). 결과·로그·`--json` 출력에는 비밀값 대신 `***`만 남고, dry-run은 비밀값을 읽지 않습니다.
+- 실제 키 입력(`SendInput`)과 `dpapi:` 복호화는 Windows 전용이고 다른 OS에서는 `validate`·`list`·dry-run만 되며, Windows 실기 입력은 아직 미검증입니다.
+
+```bash
+mkdir -p tools/silent-tray/.runtime/state
+cp tools/silent-tray/macros.example.json tools/silent-tray/.runtime/state/macros.local.json
+python tools/silent-tray/macros.py validate
+python tools/silent-tray/macros.py list
+python tools/silent-tray/macros.py run example-env-login          # dry-run
+python tools/silent-tray/macros.py run example-env-login --apply  # 실제 키 입력
+```
+
+Windows PowerShell에서는:
+
+```powershell
+New-Item -ItemType Directory -Force "$HOME\silent_sdk\tools\silent-tray\.runtime\state" | Out-Null
+Copy-Item "$HOME\silent_sdk\tools\silent-tray\macros.example.json" "$HOME\silent_sdk\tools\silent-tray\.runtime\state\macros.local.json"
+python "$HOME\silent_sdk\tools\silent-tray\macros.py" validate
+```
+
 ## 실행
 
 로그인할 때 자동으로 켜지도록 Windows 작업 스케줄러에 `silent-tray` 작업을 등록해 두었습니다. 이미 떠 있으면 두 번째 실행은 바로 종료되어 아이콘이 겹치지 않습니다.
