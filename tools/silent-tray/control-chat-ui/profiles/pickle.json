@@ -1,5 +1,6 @@
 {
   "name": "pickle",
+  "session_model": "single",
   "display_name": "Pickle Desktop",
   "package_name": "Pickle.Desktop",
   "launch_uri": "shell:AppsFolder\\Pickle.Desktop_kjx22g8qze1fg!Main",
