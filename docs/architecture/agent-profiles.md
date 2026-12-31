@@ -9,7 +9,7 @@
 
 ## 한눈에 보는 역할
 
-> 현재 직책(`팀장`·`부팀장`·`팀원`) 및 조직도·담당자 매핑은 [조직도 정본](org-chart.md) 한 곳에서만 관리합니다.
+> 현재 직책(`팀장`·`부팀장`·`팀원`) 및 조직도·담당자 매핑은 조직도 정본 `docs/architecture/org-chart.md` 한 곳에서만 관리합니다.
 
 | 에이전트 | 한 줄 정체성 | 진짜 Wow 포인트 (실전 기준) | 현재 핵심 제약 (AS-IS) |
 | --- | --- | --- | --- |
@@ -86,7 +86,7 @@
 
 ## 세션 모델 (`session_model`) 과 방 선택 규칙
 
-데스크톱 앱·메신저를 UI로 조작할 때 대화 방을 어떻게 고를지 정하는 공통 분류다. 각 `tools/silent-tray/control-chat-ui/profiles/*.json`에 `session_model`을 명시하며, 적용 절차는 [control-chat-ui SKILL.md](../../.agents/skills/control-chat-ui/SKILL.md)를 따른다.
+데스크톱 앱·메신저를 UI로 조작할 때 대화 방을 어떻게 고를지 정하는 공통 분류다. 각 `tools/silent-tray/control-chat-ui/profiles/*.json`에 `session_model`을 명시하며, 적용 절차는 `.agents/skills/control-chat-ui/SKILL.md`를 따른다.
 
 | `session_model` | 해당 도구 | 구조 | 방 선택 기본값 |
 | --- | --- | --- | --- |
@@ -107,8 +107,8 @@ UI는 활성 방 1개만 보여 주므로 읽기 결과가 어느 방에서 온 
 
 ## 관련 문서
 
-- [agent-protocol.md](agent-protocol.md)
-- [agent-handoff-protocol.md](agent-handoff-protocol.md)
+- `agent-protocol.md`
+- `agent-handoff-protocol.md`
 - [pickle.md](pickle.md)
 
 ## 소모 우선순위와 종료 예정

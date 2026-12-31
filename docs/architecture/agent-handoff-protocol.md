@@ -111,6 +111,6 @@ END PROCEDURE
 
 ## 관련 문서
 
-- [agent-protocol.md](agent-protocol.md)
+- `agent-protocol.md`
 - [agent-profiles.md](agent-profiles.md)
 - [pickle.md](pickle.md)
