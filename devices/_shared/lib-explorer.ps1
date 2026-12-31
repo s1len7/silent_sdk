@@ -1,5 +1,5 @@
 ﻿# Explorer 재시작 공통 함수. 레지스트리 설정을 바꾼 셋업 모듈이 쓴다.
-# 사용법: . (Join-Path $PSScriptRoot '..\_shared\lib-explorer.ps1'); Restart-Explorer -Module 'setup-...'
+# 사용법: . (Join-Path $PSScriptRoot '..\..\_shared\lib-explorer.ps1'); Restart-Explorer -Module 'setup-...'
 function Restart-Explorer {
     [CmdletBinding(SupportsShouldProcess)]
     param([Parameter(Mandatory)][string]$Module)

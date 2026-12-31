@@ -12,6 +12,10 @@
 #   SHA256(aesKey || 'silent-sdk-log-mac-v3'); the tag covers
 #   ASCII header + IV + ciphertext and is verified before decryption.
 # - Receipt hash: SHA-256 hex of the exact payload file bytes.
+# - Fallback: if the NAS endpoint fails after all retries, the same
+#   encrypted bundle goes once via sendm8 (free, anonymous, no login)
+#   to the Muse mailbox. The queue file stays for the next NAS retry.
+#   Disable with SILENT_LOG_SENDM8_FORM=off.
 # Telemetry: none. This script is the user-consented setup log shipper itself.
 # silent-log-exception: invoked by setup.ps1 for encrypted setup log upload.
 # Ads: none.
@@ -73,6 +77,7 @@ if (Test-Path $sessionFile) {
 # Write-only token: it can submit a log, never read one back.
 $script:LogToken = 'zdXTcDCuZ09cDs_NmJ9pOsVRXL7NE8Wf' # secret-ok: intentional, tracked in improvement item 1.1
 $script:PublicKeyModulus = '1lNA+kA4BaPBX2xTDs3SJh38gVwF+bcd0G6y6j6TJqualzCVEW9954is/Wh/EysmyEIM8FGbEYf+NpDVZGPat2x1TUJkDQ+SOnaZQixmhEE45bvcCg6aQbKz07bb4VCpeDPKtjTinRRS3LMYTL0O+eOpzB82JznmqUum4+slDZWTIv77wecNQbRZMxcDzXI8CfyY+Xd80nXXIhI5s+HLtMPUQxTlcCN6MTErDdcmOCGpscvc7Rdgie8h/rB0/MG0nPeDQ30PmuJTaL5lO/cZxUqzfYO017RD8qyL1QIgQA0Z4SQ3mDQM9qFudXdI3IFiMNwX8A26ChZsnTGBYP0BoUSIWqEbXcfEPgpp8+q6fVuS212jY7kxe+rb6Igpl8Y7sjsnlj7cdR2n1ZVHc97MVe1U8nym3N20D1iJmc3gB2Fc1ZCAVKvXDg0GtR9suMuzZrXGu319yGGOycpuA033hnuHKXAaymS7ifetDumBG3blKDpbXv54AmsDimRRm1Dn'
+$script:Sendm8Form = if ($env:SILENT_LOG_SENDM8_FORM) { $env:SILENT_LOG_SENDM8_FORM } else { 'k5bxm5rbvq' }
 $script:QueueDir = Join-Path $env:LOCALAPPDATA 'silent-sdk\log-queue'
 $script:TaskName = 'silent-sdk-log-retry'
 $script:EnableLogonRetryTask = [bool]$EnableLogonRetryTask
@@ -229,6 +234,34 @@ function Send-QueuedLog($InfoFile) {
     return $ok
 }
 
+function Send-LogViaSendm8($InfoFile) {
+    # Anonymous fallback channel: no account, no login, no API key.
+    # The form id is a public identifier, not a secret.
+    if (-not $script:Sendm8Form -or $script:Sendm8Form -eq 'off') { return $false }
+    $info = [IO.File]::ReadAllText($InfoFile.FullName) | ConvertFrom-Json
+    if ($info.sendm8_sent) { return $false }
+    $payloadFile = Join-Path $script:QueueDir "$($info.receipt).enc"
+    if (-not (Test-Path $payloadFile)) { return $false }
+    $respFile = Join-Path $env:TEMP "silent-sdk-log-sendm8-$($info.receipt).json"
+    $message = "silent-inbox delivery failed; encrypted setup log bundle attached. receipt=$($info.receipt) sha256=$($info.sha256)"
+    $status = & curl.exe -s -m 60 -o $respFile -w '%{http_code}' `
+        -H 'Accept: application/json' `
+        -F "_subject=[silent-sdk log] $($info.receipt)" `
+        -F "message=$message" `
+        -F "receipt=$($info.receipt)" `
+        -F "sha256=$($info.sha256)" `
+        -F "attachment=@$payloadFile;filename=$($info.receipt).enc;type=application/octet-stream" `
+        "https://sendm8.com/f/$script:Sendm8Form"
+    $ok = ($LASTEXITCODE -eq 0 -and $status -eq '200')
+    Remove-Item $respFile -Force -ErrorAction SilentlyContinue
+    if ($ok) {
+        $info | Add-Member -NotePropertyName sendm8_sent -NotePropertyValue (Get-Date).ToString('yyyy-MM-ddTHH:mm:ssK') -Force
+        [IO.File]::WriteAllText($InfoFile.FullName, ($info | ConvertTo-Json))
+        Write-Host "Setup log fallback sent via sendm8. Receipt code: $($info.receipt)"
+    }
+    return $ok
+}
+
 function Sync-RetryTask {
     # Default OFF: never create the logon task unless explicitly enabled.
     # Also removes a task left by an earlier opt-in or test run.
@@ -293,6 +326,10 @@ function Send-Queue {
         $left = @(Get-ChildItem $script:QueueDir -Filter '*.json' -ErrorAction SilentlyContinue)
         if ($left.Count -eq 0) { break }
         if ($attempt -lt 3) { Start-Sleep -Seconds (5 * $attempt) }
+    }
+    $left = @(Get-ChildItem $script:QueueDir -Filter '*.json' -ErrorAction SilentlyContinue)
+    foreach ($infoFile in $left) {
+        try { [void](Send-LogViaSendm8 $infoFile) } catch { Write-Host "Setup log fallback failed: $($_.Exception.Message)" }
     }
     try { Sync-RetryTask } catch { Write-Host "Setup log retry task update failed: $($_.Exception.Message)" }
     return $sent
