@@ -12,4 +12,5 @@
 | `check-duplicate-files.sh` | 같은 이름 스크립트 중복 시 공용 모듈 검토 경고 (차단 안 함) |
 | `check-dir-readme.sh` | 새로 추가된 디렉터리에 `README.md`가 없으면 커밋 차단 |
 | `check-llms-txt.sh` | 루트 `llms.txt` 목차가 `gen_llms_txt.py` 출력과 일치하는지 검사 |
+| `check-rename-residue.sh` | 삭제된 파일 이름(확장자 제외)이 추적 파일에 남아 있으면 커밋 차단 (`README`·`SKILL`처럼 규격 고정 파일명은 제외) |
 | `check-shellcheck.sh` / `check-psscriptanalyzer.ps1` / `check-safety-report.sh` / `check-setup-registration.sh` |  |

@@ -10,7 +10,7 @@
 | 1. 원칙·경계 | 교차검증 보고 의무, `~/silent_sdk` 기본 실행, **표준 소통 채널** | [AGENTS.md](../../AGENTS.md) |
 | 2. 직책·채널 | 누가 `팀장`·`부팀장`·`팀원`인지, 어느 채널에서 논의하는지 | **이 문서** (`org-chart.md`) |
 | 3. 팀원 실행 | 호출·스레드 맥락, 브랜치 격리, UTF-8·보안, `tmp/reports/` | [team-member-guide.md](../../.agents/rules/team-member-guide.md) |
-| 4. 취합·보고 | `3.1 팀원 → 3.2 부팀장 → 3.3 팀장 → 지시자` 순서·수도코드 | [org-reporting/SKILL.md](../../.agents/skills/org-reporting/SKILL.md) |
+| 4. 취합·보고 | `3.1 팀원 → 3.2 부팀장 → 3.3 팀장 → 지시자` 순서·수도코드 | [org-reporting.md](../../.agents/skills/team-delegation/references/org-reporting.md) |
 | 5. 작성 양식 | 서면 파일용 · 채팅 응답용 · 채널 공지용(`[공지]`) | [agent-report-template.md](../guides/agent-report-template.md) |
 
 ![조직 보고 흐름 플로우차트](images/org-reporting-flowchart.svg)
@@ -38,7 +38,7 @@
 - **비대화·토큰 낭비 방지**:
   - 답장·후속 논의는 무조건 스레드(`reply` / `thread_ts`)에 작성한다.
   - 에이전트 기본 읽기 상한은 **스레드 본문 + 직전 10건** (전체 이력 덤프 금지).
-  - 일일 회전 기준: 매일 `04:00 KST`에 전날 메시지를 백업하고, **200건 초과 또는 1주 경과** 채널은 **삭제하지 않고** `archive-YYYY-MM-<원래이름>`으로 이름만 바꾼 뒤 새 채널을 만든다 (단순 백업·회전은 0토큰 스크립트로 처리, 상세 절차: [channel-ops 스킬](../../.agents/skills/channel-ops/SKILL.md)).
+  - 일일 회전 기준: 매일 `04:00 KST`에 전날 메시지를 백업하고, **200건 초과 또는 1주 경과** 채널은 **삭제하지 않고** `archive-YYYY-MM-<원래이름>`으로 이름만 바꾼 뒤 새 채널을 만든다 (단순 백업·회전은 0토큰 스크립트로 처리, 상세 절차: [channel-ops 스킬](../../.agents/skills/messaging-ops/references/channel-ops.md)).
   - 기존 상세 절차: [agent-handoff-protocol.md](agent-handoff-protocol.md)
 
 ## 조직도 (1층 직책 / 2층 현재 발령)
@@ -85,7 +85,7 @@ flowchart TB
 | 1층 (불변) | 지시자 | 지시자(지시, 총괄) | `silent`님 | 업무 지시, 최종 의사결정·승인·결재 |
 | 2층 (매핑) | 팀장 | 팀장 | `Muse` (`Muse_Bot`) | 보안 게이트, 실기기 검증, 부팀장+팀원 최종 교차검증 및 보고 |
 | 2층 (매핑) | 부팀장 | 부팀장 | `Pickle` (`Pickle_Bot`) | 기획·구현 리드, 팀원 보고 1차 취합·교차검증 (`04:00 KST` 리셋) |
-| 2층 (매핑) | 파트장 | 채널·자동화 파트 | 정: `Hermes` / 부: `Junie` | 채널 일일 백업·아카이브(삭제 금지)·회전·API 자동화 ([절차](../../.agents/skills/channel-ops/SKILL.md), 담당 교체 시 이 칸만 수정) |
+| 2층 (매핑) | 파트장 | 채널·자동화 파트 | 정: `Hermes` / 부: `Junie` | 채널 일일 백업·아카이브(삭제 금지)·회전·API 자동화 ([절차](../../.agents/skills/messaging-ops/references/channel-ops.md), 담당 교체 시 이 칸만 수정) |
 | 2층 (매핑) | 파트장 | 로컬·구현 파트 | 정: `OpenCode` / 부: `Cline` | `desktop` 로컬 셸·PowerShell 실기기 디버깅 및 구현 패치 |
 | 2층 (매핑) | 파트장 | 분석·검수(QA) 파트 | 정: `Antigravity` / 부: `Kiro` | 코드·설정 누락 탐지, 구조·회귀 리뷰 및 사전 검수 |
 | 2층 (매핑) | 팀원 | 나머지 에이전트 | CLI·클라우드 에이전트 (`Copilot CLI` 포함) | `~/silent_sdk`에서 작업 수행, 근거 기반 `[착수/중간/최종보고]` 제출 ([상세 프로파일·한도·모바일](agent-profiles.md)) |

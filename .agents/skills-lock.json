@@ -19,12 +19,12 @@
       "local_sha256": "2ba51dda5a27eacc3be7378ba705e8952b0aef0cc17e532c40d2cae01f469995"
     },
     {
-      "name": "synology-ops",
+      "name": "nas-ops",
       "kind": "adapted",
       "source_commit": "미확인",
       "license": "MIT",
       "adopted": "2026-12-28",
-      "local_sha256": "2cfcc06d87cf95db224093889d456380148806724b52aa53e96287b94eacc419"
+      "local_sha256": "753034d101afa0b33fdc9e14c26c9cf1a836bc0b3e3edc4d46638ed4d6a36f2e"
     },
     {
       "name": "tui-design",
