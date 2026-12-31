@@ -1,0 +1,16 @@
+[Unit]
+Description=Kakao group bot worker (echo)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/kakao-bot-worker
+EnvironmentFile=%h/kakao-bot-worker/.env
+Environment=LOG_FILE=%h/kakao-bot-worker/worker.log
+ExecStart=/usr/bin/python3 %h/kakao-bot-worker/worker.py
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=default.target
