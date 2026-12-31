@@ -12,12 +12,13 @@
 # -NoElevate). Run it as the user who will use the tools.
 # Cleanup: .\setup.ps1 -Cleanup [-DryRun] [-Force]
 # Not profile steps: scripts/setup-nodejs.ps1, scripts/setup-kilo-cli.ps1,
+# scripts/setup-hermes-agent.ps1,
 # scripts/setup-copilot-cli.ps1, scripts/setup-diff2html.ps1,
 # scripts/setup-scrcpy.ps1,
 # scripts/setup-wake-on-lan.ps1, scripts/setup-optimization.ps1,
 # scripts/setup-autologon.ps1, scripts/setup-reason-network.ps1 and
 # scripts/setup-tailremote.ps1 are common modules that devices call
-# directly when they need npm/Kilo/Copilot/diff2html, Wake-on-LAN, optimization, autologon,
+# directly when they need npm/Kilo/Hermes/Copilot/diff2html, Wake-on-LAN, optimization, autologon,
 # Reason Network or the TailRemote remote desktop host (desktop and
 # samsung-550xda do); no profile installs them by default.
 # scripts/setup-debug-inbox.ps1 is not a profile step either: setup.ps1
