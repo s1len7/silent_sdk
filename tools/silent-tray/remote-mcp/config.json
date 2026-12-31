@@ -347,6 +347,48 @@
           "description": "Limit count for history / search"
         }
       }
+    },
+    "kakao-list-rooms": {
+      "description": "KakaoTalk room list (allowlist + open rooms, read-only)",
+      "cmd": [
+        "python",
+        "tools/silent-tray/control-chat-ui/server.py",
+        "--cli",
+        "list-rooms",
+        "--profile",
+        "kakao"
+      ],
+      "cwd": "../../..",
+      "timeout_sec": 60
+    },
+    "kakao-send": {
+      "description": "Send a message to an exact KakaoTalk room title (focus/clipboard; only when user is not using desktop)",
+      "cmd": [
+        "python",
+        "tools/silent-tray/control-chat-ui/server.py",
+        "--cli",
+        "send",
+        "--profile",
+        "kakao"
+      ],
+      "cwd": "../../..",
+      "timeout_sec": 90,
+      "args": {
+        "room": {
+          "type": "string",
+          "flag": "--room",
+          "required": true,
+          "max_length": 200,
+          "description": "Exact KakaoTalk room title"
+        },
+        "text": {
+          "type": "string",
+          "flag": "--text",
+          "required": true,
+          "max_length": 4000,
+          "description": "Message text to send"
+        }
+      }
     }
   }
 }

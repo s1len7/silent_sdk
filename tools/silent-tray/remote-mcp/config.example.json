@@ -6,6 +6,7 @@
   "max_output_bytes": 16384,
   "audit_log": "../../../../tmp/remote-mcp-audit.jsonl",
   "caption_enabled": true,
+  "sender_prefix": "[Muse] ",
   "actions": {
     "status": {
       "description": "호스트 기본 상태 확인",

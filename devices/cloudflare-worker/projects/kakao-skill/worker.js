@@ -15,6 +15,16 @@
 //                             reply shows a masked sender ID for registration
 //   AZURE_TRANSLATOR_KEY    - Azure AI Translator key (secret)
 //   AZURE_TRANSLATOR_REGION - Azure resource region, e.g. koreacentral
+//   BOT_WEBHOOK_SECRET      - group bot webhook custom header value (secret);
+//                             Kakao console webhook header x-bot-secret
+//                             must carry the same value
+//
+// Group bot webhook: POST /bot/webhook receives DISPATCH events
+// ({ op, t, d }), answers 204 with no body right away (Kakao requires a
+// 2xx within 1 second), and queues the event in Supabase bot_events via
+// ctx.waitUntil so queueing never blocks the ack. The Oracle worker polls
+// bot_events and sends the callback reply; that part is not in this file.
+// d.callbackToken is a secret: never log the payload.
 export default {
   // Anti-pause: query the health row every 6 hours (wrangler cron trigger).
   async scheduled(event, env, ctx) {
@@ -23,16 +33,18 @@ export default {
       method: "PATCH",
       headers: {
         apikey: env.SUPABASE_PUBLISHABLE_KEY,
-        Authorization: `Bearer ${env.SUPABASE_PUBLISHABLE_KEY}`,
         "Content-Type": "application/json",
         Prefer: "return=minimal",
       },
       body: JSON.stringify({ checked_at: new Date().toISOString() }),
     });
   },
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
+    const url = new URL(request.url);
+    if (url.pathname === "/bot/webhook") {
+      return handleBotWebhook(request, env, ctx);
+    }
     if (request.method !== "POST") {
-      const url = new URL(request.url);
       if (url.pathname === "/last-id" && env.ADMIN_TOKEN &&
           request.headers.get("x-admin-token") === env.ADMIN_TOKEN) {
         const hit = await caches.default.match("https://kakao-skill/last-sender-id");
@@ -109,7 +121,6 @@ async function storeMessage(senderId, utterance, reply, env) {
       method: "POST",
       headers: {
         apikey: env.SUPABASE_PUBLISHABLE_KEY,
-        Authorization: `Bearer ${env.SUPABASE_PUBLISHABLE_KEY}`,
         "Content-Type": "application/json",
         Prefer: "return=minimal",
       },
@@ -118,4 +129,93 @@ async function storeMessage(senderId, utterance, reply, env) {
   } catch (e) {
     console.log(`supabase store failed: ${e}`);
   }
+}
+
+// --- Group bot webhook -------------------------------------------------
+
+async function handleBotWebhook(request, env, ctx) {
+  if (request.method !== "POST") {
+    return new Response(null, { status: 405 });
+  }
+  if (!env.BOT_WEBHOOK_SECRET || !env.SUPABASE_URL ||
+      !env.SUPABASE_PUBLISHABLE_KEY) {
+    // Fail closed: without the secret or the queue we cannot accept events.
+    console.log("bot webhook not configured");
+    return new Response(null, { status: 503 });
+  }
+  const given = request.headers.get("x-bot-secret") ?? "";
+  if (!timingSafeEqual(given, env.BOT_WEBHOOK_SECRET)) {
+    return new Response(null, { status: 401 });
+  }
+  let body;
+  try {
+    body = await request.json();
+  } catch {
+    return new Response(null, { status: 400 });
+  }
+  if (!body || typeof body.t !== "string" || !body.d ||
+      typeof body.d !== "object") {
+    return new Response(null, { status: 400 });
+  }
+  // Ack first (204, no body); queue in the background so a slow Supabase
+  // round trip cannot break Kakao's 1 second deadline.
+  ctx.waitUntil(enqueueBotEvent(body, env));
+  return new Response(null, { status: 204 });
+}
+
+function timingSafeEqual(a, b) {
+  const enc = new TextEncoder();
+  const ab = enc.encode(a);
+  const bb = enc.encode(b);
+  if (ab.length !== bb.length) return false;
+  let diff = 0;
+  for (let i = 0; i < ab.length; i++) diff |= ab[i] ^ bb[i];
+  return diff === 0;
+}
+
+// Publishable keys (sb_publishable_...) are not JWTs: send apikey only,
+// never Authorization: Bearer, or PostgREST answers 401.
+// Insert one DISPATCH event into Supabase bot_events. event_id is the
+// primary key; a duplicate insert answers 409 and is ignored, so
+// so the same event is queued at most once. Falls back to a SHA-256 of
+// the payload when the event carries no id of its own.
+async function enqueueBotEvent(body, env) {
+  try {
+    const eventId = body.d.id ?? body.id ?? (await payloadHash(body));
+    const res = await fetch(`${env.SUPABASE_URL}/rest/v1/bot_events`, {
+      method: "POST",
+      headers: {
+        apikey: env.SUPABASE_PUBLISHABLE_KEY,
+        "Content-Type": "application/json",
+        Prefer: "return=minimal",
+      },
+      body: JSON.stringify({
+        event_id: String(eventId),
+        event_type: body.t,
+        payload: body.d,
+      }),
+    });
+    if (res.status === 409) {
+      // Duplicate event_id: redelivery of an already queued event.
+      // Plain insert + 409 instead of ignore-duplicates upsert, which
+      // violates the insert-only RLS policy (42501).
+      return;
+    }
+    if (!res.ok) {
+      // Status and PostgREST error only: the payload holds callbackToken,
+      // never log it. The error body names the cause (key, grant, RLS).
+      const err = await res.text().catch(() => "");
+      console.log(`bot_events insert failed: ${res.status} ${err.slice(0, 200)}`);
+    }
+  } catch (e) {
+    console.log(`bot_events insert failed: ${e.name}`);
+  }
+}
+
+async function payloadHash(body) {
+  const data = new TextEncoder().encode(JSON.stringify(body));
+  const digest = await crypto.subtle.digest("SHA-256", data);
+  return [...new Uint8Array(digest)]
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
 }
