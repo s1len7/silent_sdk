@@ -229,6 +229,35 @@ class ArrowKeyInputPathsTest(unittest.TestCase):
         self.assertEqual(feed(b"\x1b[A"), "up")
         self.assertEqual(feed(b"\x1b[B"), "down")
 
+    @unittest.skipIf(os.name == "nt", "POSIX 파이프로 _read_key 검사")
+    def test_posix_read_key_does_not_use_buffered_stdin_read(self):
+        # 버퍼 IO(sys.stdin.read)와 select를 섞으면 한 덩어리로 온 ESC [ C의 나머지가 버퍼에 남아
+        # esc·'['·'C'로 쪼개진다. fd에서 직접 읽어 화살표 시퀀스가 한 번에 파싱돼야 한다.
+        def feed(raw):
+            r, w = os.pipe()
+            os.write(w, raw)
+            os.close(w)
+
+            class BufferedStdin:
+                def fileno(self):
+                    return r
+
+                def read(self, n):
+                    raise AssertionError("buffered sys.stdin.read must not be used")
+
+            try:
+                with mock.patch.object(tui.sys, "stdin", BufferedStdin()):
+                    return tui._read_key(timeout=0.5)
+            finally:
+                os.close(r)
+
+        self.assertEqual(feed(b"\x1b[C"), "right")
+        self.assertEqual(feed(b"\x1b[D"), "left")
+        self.assertEqual(feed(b"\x1b[<0;73;20M"), "click")
+        self.assertEqual(tui.last_mouse_position(), (73, 20))
+        # 멀티바이트 글자(한글)도 UTF-8로 온전히 읽는다
+        self.assertEqual(feed("한".encode("utf-8")), "한")
+
 
 class WebViewSwitchTest(unittest.TestCase):
     @staticmethod

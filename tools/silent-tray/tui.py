@@ -497,18 +497,42 @@ def _read_key(timeout=1.0):
         return _win_read_msvcrt_key(timeout)
 
     fd = sys.stdin.fileno()
-    ready, _, _ = select.select([fd], [], [], timeout)
-    if not ready:
+
+    def read_char(wait):
+        """fd에서 글자 하나를 직접 읽는다(버퍼 IO를 거치지 않아 select와 섞여도 남은 바이트를 안 잃는다)."""
+        ready, _, _ = select.select([fd], [], [], wait)
+        if not ready:
+            return None
+        try:
+            first = os.read(fd, 1)
+        except OSError:
+            return None
+        if not first:
+            return ""  # EOF
+        lead = first[0]
+        need = 4 if lead >= 0xF0 else 3 if lead >= 0xE0 else 2 if lead >= 0xC0 else 1
+        data = first
+        while len(data) < need:
+            more, _, _ = select.select([fd], [], [], 0.05)
+            if not more:
+                break
+            try:
+                chunk = os.read(fd, need - len(data))
+            except OSError:
+                break
+            if not chunk:
+                break
+            data += chunk
+        return data.decode("utf-8", "replace")
+
+    ch = read_char(timeout)
+    if not ch:
         return ""
-    ch = sys.stdin.read(1)
     if ch == "\x1b":
         seq = ""
         while len(seq) < 32:
-            more, _, _ = select.select([fd], [], [], 0.05 if not seq else 0.005)
-            if not more:
-                break
-            chunk = sys.stdin.read(1)
-            if not chunk:  # EOF
+            chunk = read_char(0.05 if not seq else 0.005)
+            if not chunk:
                 break
             seq += chunk
             if seq.startswith("[<"):
