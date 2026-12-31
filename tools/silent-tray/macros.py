@@ -70,6 +70,7 @@ ALLOWED_KEYS = {
 
 ALLOWED_STEP_TYPES = {"text", "secret", "key", "sleep"}
 MAX_SLEEP_MS = 30_000
+MAX_DELAY_SEC = 60.0
 
 
 class MacroError(RuntimeError):
@@ -301,11 +302,22 @@ class _Win32Typer:
         self._send_inputs([down, up])
 
 
+def _validate_delay_sec(value: object) -> float:
+    """Validate the pre-run delay in seconds (0..MAX_DELAY_SEC)."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise MacroError(f"delay_sec must be a number: {value!r}")
+    delay = float(value)
+    if not (0.0 <= delay <= MAX_DELAY_SEC):
+        raise MacroError(f"delay_sec must be between 0 and {MAX_DELAY_SEC:g}: {value!r}")
+    return delay
+
+
 def run_macro(
     name: str,
     macros: dict[str, dict],
     *,
     apply: bool = False,
+    delay_sec: float = 0.0,
     sender_text: Callable[[str], None] | None = None,
     sender_key: Callable[[str], None] | None = None,
     sleeper: Callable[[float], None] | None = None,
@@ -314,6 +326,7 @@ def run_macro(
     """Run (or dry-run) a named macro and return masked execution trace."""
     if name not in macros:
         raise MacroError(f"macro not found: {name}")
+    delay = _validate_delay_sec(delay_sec)
     steps = validate_macro(name, macros[name])
 
     resolver = secret_resolver or resolve_secret
@@ -324,6 +337,18 @@ def run_macro(
         sender_key = sender_key or typer.send_key
 
     trace: list[dict] = []
+    if delay > 0:
+        if apply:
+            _log(
+                "info",
+                "macro delayed before first step",
+                macro=name,
+                delay_sec=delay,
+                applied=apply,
+                event="macro_delay_start",
+            )
+            sleep_fn(delay)
+        trace.append({"index": -1, "type": "delay", "delay_sec": delay, "applied": apply})
     for idx, step in enumerate(steps):
         step_type = step["type"]
         if step_type == "text":
@@ -355,7 +380,7 @@ def run_macro(
                 sleep_fn(ms / 1000.0)
             trace.append({"index": idx, "type": "sleep", "ms": ms, "applied": apply})
 
-    _log("info", "macro finished", macro=name, steps=len(trace), applied=apply)
+    _log("info", "macro finished", macro=name, steps=len(steps), applied=apply)
     return trace
 
 
@@ -373,6 +398,13 @@ def build_parser() -> argparse.ArgumentParser:
     p_run = sub.add_parser("run", help="Run a macro (dry-run unless --apply is set)")
     p_run.add_argument("name", help="Macro name")
     p_run.add_argument("--apply", action="store_true", help="Actually send keystrokes")
+    p_run.add_argument(
+        "--delay-sec",
+        type=float,
+        default=0.0,
+        metavar="SECONDS",
+        help=f"Wait SECONDS (0-{MAX_DELAY_SEC:g}) before the first step (only with --apply)",
+    )
     return parser
 
 
@@ -409,11 +441,19 @@ def main(argv: list[str] | None = None) -> int:
             )
             return 0
         if args.command == "run":
-            trace = run_macro(args.name, macros, apply=args.apply)
+            trace = run_macro(args.name, macros, apply=args.apply, delay_sec=args.delay_sec)
             mode = "APPLIED" if args.apply else "DRY-RUN"
-            lines = [f"[{mode}] {args.name} ({len(trace)} steps)"]
+            step_count = sum(1 for row in trace if row["type"] != "delay")
+            header = f"[{mode}] {args.name} ({step_count} steps"
+            if args.delay_sec:
+                header += f", delay={args.delay_sec:g}s"
+            header += ")"
+            lines = [header]
             for row in trace:
-                if row["type"] == "secret":
+                if row["type"] == "delay":
+                    state = "waited" if row["applied"] else "skipped"
+                    lines.append(f"  delay: {row['delay_sec']:g}s ({state})")
+                elif row["type"] == "secret":
                     lines.append(f"  {row['index']}: secret {row['ref']} -> ***")
                 elif row["type"] == "text":
                     lines.append(f"  {row['index']}: text (len={row['length']})")
@@ -421,7 +461,16 @@ def main(argv: list[str] | None = None) -> int:
                     lines.append(f"  {row['index']}: key {row['key']}")
                 elif row["type"] == "sleep":
                     lines.append(f"  {row['index']}: sleep {row['ms']}ms")
-            _emit({"macro": args.name, "applied": args.apply, "trace": trace}, args.json, lines)
+            _emit(
+                {
+                    "macro": args.name,
+                    "applied": args.apply,
+                    "delay_sec": float(args.delay_sec),
+                    "trace": trace,
+                },
+                args.json,
+                lines,
+            )
             return 0
     except MacroError as exc:
         _log("error", str(exc), command=args.command)
