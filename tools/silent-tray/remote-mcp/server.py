@@ -29,6 +29,7 @@ silent_log.configure(module="remote-mcp", file="")
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import chat_session  # noqa: E402
 import hermes_session  # noqa: E402
+import mcp_caption  # noqa: E402
 
 
 def load_config(path: Path) -> dict[str, Any]:
@@ -84,6 +85,9 @@ def make_handler(
     config_path: Path | None = None,
     chat_state_path: Path | None = None,
     hermes_state_path: Path | None = None,
+    caption_base_dir: Path | str | None = None,
+    caption_spawn=None,
+    caption_enabled: bool | None = None,
 ):
     chat_manager = chat_session.ChatSessionManager(
         state_path=chat_state_path or chat_session.DEFAULT_STATE_PATH
@@ -115,6 +119,18 @@ def make_handler(
         if "agent_chat_enabled" in cfg:
             return cfg.get("agent_chat_enabled") is True
         return cfg.get("hermes_chat_enabled", True) is True
+    def _caption_enabled(cfg: dict[str, Any]) -> bool:
+        # caption_enabled가 없으면 켬. 문자열 "false" 같은 오타는 끈 것으로 본다.
+        if "caption_enabled" in cfg:
+            return cfg.get("caption_enabled") is True
+        return True
+
+    caption = mcp_caption.McpCaption(
+        enabled=_caption_enabled(config) if caption_enabled is None else bool(caption_enabled),
+        base_dir=caption_base_dir,
+        spawn_window=caption_spawn,
+    )
+    clients = mcp_caption.ClientRegistry()
     state: dict[str, Any] = {
         "config": config,
         "actions": config["actions"],
@@ -138,6 +154,8 @@ def make_handler(
             state["timeout_sec"] = new_timeout
             state["max_output_bytes"] = new_max_output
             state["mtime"] = mtime
+            if caption_enabled is None:
+                caption.enabled = _caption_enabled(fresh)
             silent_log.log("info", f"config reloaded ({len(fresh['actions'])} actions)")
         except Exception as err:
             silent_log.log("warn", f"config reload skipped: {err}")
@@ -280,6 +298,14 @@ def make_handler(
     def _mcp_action_map() -> dict[str, str]:
         return {_mcp_tool_name(name): name for name in state["actions"]}
 
+    def _mcp_client_label(handler_self: BaseHTTPRequestHandler, session_id: str, client_info_name: str = "") -> str:
+        return mcp_caption.resolve_client_label(
+            handler_self.headers,
+            session_id=session_id,
+            client_info_name=client_info_name,
+            registry=clients,
+        )
+
     def _handle_mcp(handler_self: BaseHTTPRequestHandler, req: dict[str, Any]) -> None:
         method = req.get("method")
         req_id = req.get("id")
@@ -314,6 +340,13 @@ def make_handler(
             return
 
         if method == "initialize":
+            params = req.get("params") if isinstance(req.get("params"), dict) else {}
+            info = params.get("clientInfo") if isinstance(params.get("clientInfo"), dict) else {}
+            raw_name = info.get("name") if isinstance(info.get("name"), str) else ""
+            client = _mcp_client_label(handler_self, session_id, raw_name)
+            if client != mcp_caption.DEFAULT_CLIENT_LABEL:
+                clients.remember(session_id, client)
+            caption.connected(client)
             send_rpc(
                 {
                     "protocolVersion": "2025-03-26",
@@ -362,6 +395,8 @@ def make_handler(
                 ):
                     send_rpc_err(-32602, f"Unknown tool: {tool_name}")
                     return
+                client = _mcp_client_label(handler_self, session_id)
+                caption.running(client, tool_name)
                 try:
                     manager = (
                         _hermes_manager()
@@ -372,6 +407,8 @@ def make_handler(
                     payload = manager.call_tool(tool_name, arguments)
                 except Exception as err:  # 도구 예외가 연결을 끊지 않게 구조화한다
                     payload = {"ok": False, "error": f"tool_error: {err}"[:300]}
+                finally:
+                    caption.disconnected(client)
                 append_audit(
                     audit_path,
                     {
@@ -396,7 +433,12 @@ def make_handler(
                 return
             action_name = action_map[tool_name]
             arguments = params.get("arguments") if isinstance(params.get("arguments"), dict) else {}
-            status_code, payload = _execute_action(action_name, handler_self._client_ip(), arguments)
+            client = _mcp_client_label(handler_self, session_id)
+            caption.running(client, tool_name)
+            try:
+                status_code, payload = _execute_action(action_name, handler_self._client_ip(), arguments)
+            finally:
+                caption.disconnected(client)
             is_err = (status_code != 200) or (not payload.get("ok", False))
             send_rpc(
                 {
@@ -448,6 +490,11 @@ def make_handler(
         def do_DELETE(self) -> None:  # noqa: N802
             route = urlsplit(self.path).path
             if route == "/mcp":
+                session_id = self.headers.get("Mcp-Session-Id") or ""
+                if self._check_auth():
+                    client = _mcp_client_label(self, session_id)
+                    caption.disconnected(client)
+                    clients.forget(session_id)
                 self.send_response(204)
                 self.send_header("Content-Length", "0")
                 self.end_headers()

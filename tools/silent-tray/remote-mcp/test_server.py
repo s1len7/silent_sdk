@@ -37,6 +37,8 @@ class RemoteBridgeTests(unittest.TestCase):
                 self.token,
                 self.audit_path,
                 chat_state_path=Path(self.tmpdir.name) / "chat_session.json",
+                caption_base_dir=Path(self.tmpdir.name) / "tray",
+                caption_spawn=lambda: None,
             ),
         )
         self.port = self.server.server_address[1]

@@ -81,6 +81,22 @@ half-duplex 흐름은 `open` → `send` → (pending이면 `read` 폴링) → �
 - middleware 토큰은 `tools/silent-tray/agent-bridge`의 기존 값(환경변수 `AGENT_BRIDGE_TOKEN` → `secrets.local.json` → `config.json` 순)을 읽기만 하고, 로그·감사 기록에 남기지 않는다. 감사 로그에는 시각·도구 이름·성공 여부·클라이언트 IP만 남고 본문·토큰은 남지 않는다. `config.json`에 `"agent_chat_enabled": false`를 넣으면 에이전트 도구를 노출하지 않는다. `agent_chat_enabled`가 없으면 옛 이름 `hermes_chat_enabled`를 따르고, 둘 다 있으면 `agent_chat_enabled`가 우선한다.
 - Hermes 기본 모델이 `agent-bridge` 모델로 설정돼 있으면 순환 호출이 된다. 기본 모델은 agent-bridge 밖의 모델이어야 한다. Junie·Cline·Freebuff처럼 데이터 제공 정책이 있는 에이전트에게는 공개·무위험 자료만 보낸다.
 
+## MCP 클라이언트 캡션(연결·실행·해제)
+
+MCP 요청이 들어오면 `tools/silent-tray/core.py`의 공유 캡션 계약(`tmp/voice-caption.json`)에 기록해 윈도우 하단 오버레이(`control-chat-ui/caption.ps1`)와 TUI Nexus 캡션 줄에 같은 문구를 띄운다. 구현은 `mcp_caption.py`에 있다.
+
+| 이벤트 | 단계 | 표시 예 | 기본 표시 시간 |
+|---|---|---|---|
+| `initialize` | `mcp_connected` | `Pickle MCP 연결됨` | 15초 |
+| `tools/call` 시작 | `mcp_running` | `Pickle MCP 실행 중 · pickle_chat_send` | 30초 |
+| `tools/call` 종료(성공·오류) / `DELETE /mcp` | `mcp_disconnected` | `Pickle MCP 연결 해제` | 5초(이후 만료로 자동 소멸) |
+
+- 클라이언트 라벨 우선순위: `X-Client-Name` 헤더 → `initialize`의 `clientInfo.name`(세션 ID별로 기억) → `User-Agent` 첫 제품 토큰 → `MCP client`. 라벨은 제어문자·줄바꿈을 지우고 24자로 줄인다. 토큰·`Authorization` 헤더·요청 본문은 캡션에 넣지 않는다.
+- 음성 대화 캡션(`recording`·`speaking`)이 만료 전까지 살아 있으면 MCP 캡션은 그 단계를 덮어쓰지 않는다(`core.caption_voice_active`).
+- 캡션 기록·오버레이 실행이 실패해도 MCP 응답은 그대로 돌아간다(오류는 삼킨다).
+- 윈도우에서만 `conhost.exe --headless powershell.exe … caption.ps1 -StatePath …`를 `CREATE_NO_WINDOW`로 비차단 실행하고, 새 캡션을 띄우기 전에 이전 MCP 캡션 프로세스를 닫는다. 다른 OS에서는 파일 기록만 한다.
+- `config.json`에 `"caption_enabled": true`(기본 켜짐, `false`면 끔)를 두면 MCP 캡션을 끌 수 있다.
+
 ## 테스트
 
 ```bash

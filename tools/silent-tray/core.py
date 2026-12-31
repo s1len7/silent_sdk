@@ -792,6 +792,9 @@ CAPTION_STAGES = {
     "no_reply": "답변 없음",
     "unavailable": "대화할 수 없습니다",
     "error": "처리 오류",
+    "mcp_connected": "MCP 연결됨",
+    "mcp_running": "MCP 실행 중",
+    "mcp_disconnected": "MCP 연결 해제",
 }
 
 # 단계별 기본 표시 시간(초). 호출이 seconds를 주면 그 값을 쓴다.
@@ -808,10 +811,15 @@ CAPTION_TTL = {
     "no_reply": 4.0,
     "unavailable": 6.0,
     "error": 6.0,
+    "mcp_connected": 15.0,
+    "mcp_running": 30.0,
+    "mcp_disconnected": 5.0,
 }
 
-# 이 단계들은 본문(text, 보통 인식된 말)을 캡션 뒤에 함께 보여 준다.
-CAPTION_DETAIL_STAGES = ("recognized", "asking", "speaking")
+# 이 단계들은 본문(text, 보통 인식된 말·실행 중인 도구 이름)을 캡션 뒤에 함께 보여 준다.
+CAPTION_DETAIL_STAGES = ("recognized", "asking", "speaking", "mcp_running")
+# 음성 대화가 진행 중일 때는 다른 출처(MCP 등)의 캡션이 이 단계들을 덮어쓰지 않는다.
+CAPTION_VOICE_PRIORITY_STAGES = ("recording", "speaking")
 _CAPTION_CONTROL_RE = re.compile(r"[\x00-\x1f\x7f]+")
 
 
@@ -943,6 +951,12 @@ def voice_caption(now=None, base_dir=None):
     """TUI 캡션 한 줄. 공유 캡션 기록이 살아 있을 때만 보여 준다."""
     record = read_voice_caption(now=now, base_dir=base_dir)
     return record["label"] if record else ""
+
+
+def caption_voice_active(now=None, base_dir=None):
+    """지금 만료 전인 음성 우선 단계(recording·speaking) 캡션이 떠 있는지."""
+    record = read_voice_caption(now=now, base_dir=base_dir)
+    return bool(record and record.get("stage") in CAPTION_VOICE_PRIORITY_STAGES)
 
 
 def voice_diagnostics_line(now=None, base_dir=None):
