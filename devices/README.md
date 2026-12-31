@@ -23,7 +23,7 @@
 - [ds218plus](./ds218plus/README.md) — Synology DS218+ NAS, DSM 7, Container Manager
 - [silent-oracle-1](./silent-oracle-1/README.md) — Oracle Cloud Always Free VM (1GB, Ubuntu 24.04, 서울)
 - [silent-gcp-1](./silent-gcp-1/README.md) — Google Cloud Always Free VM (1GB, Ubuntu 24.04, 오리건)
-- [vm-cloudflare](./vm-cloudflare/README.md) — Cloudflare Workers + D1 서버리스 (AgentPeerChat)
+- [cloudflare-worker](./cloudflare-worker/README.md) — Cloudflare Workers + D1 서버리스 (AgentPeerChat)
 - [kakao-bots](./kakao-bots/README.md) — 카카오톡 채널봇·단톡봇 운영 기록 (장비 아님)
 
 ## macOS · Android · 주변기기 · 공용

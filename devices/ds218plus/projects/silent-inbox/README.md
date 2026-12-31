@@ -27,7 +27,7 @@
 
 - 접속: 인증 앱 6자리 숫자(TOTP, 30초 주기·앞뒤 1주기 허용), 단축 주소(`/s/<코드>`), 토큰 링크 중 하나로 인증하면 1일짜리 쿠키가 발급됨
 - 디버그 세션: 셋업 FAIL 시 장비가 일회용 코드를 만들어 `POST /api/session`(로그 토큰 필요)으로 등록하고 `/s/<코드>`로 숫자 입력 없이 들어감. 세션은 24시간 만료, 자기 세션 메시지만 보이며 명령은 보낼 수 없음. 세션 시작과 로그 도착 알림에 세션 번호가 붙음
-- 공개 주소 wrapping: 브라우저에는 `silent-inbox.s1lentium.workers.dev`만 보이게 Cloudflare Worker가 프록시함 ([devices/vm-cloudflare/projects/silent-inbox-proxy](../../../vm-cloudflare/projects/silent-inbox-proxy/README.md))
+- 공개 주소 wrapping: 브라우저에는 `silent-inbox.s1lentium.workers.dev`만 보이게 Cloudflare Worker가 프록시함 ([devices/cloudflare-worker/projects/silent-inbox-proxy](../../../cloudflare-worker/projects/silent-inbox-proxy/README.md))
 - 메시지는 `messages.jsonl`, 첨부는 `uploads/`에 저장됨
 - 숫자 오입력은 횟수 제한으로 잠김
 

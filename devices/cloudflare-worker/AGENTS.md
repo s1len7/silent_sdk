@@ -1,6 +1,6 @@
 > 이 파일의 규칙은 [공통 규칙](../../AGENTS.md)에 더해 적용됨
 
-## vm-cloudflare 전용
+## cloudflare-worker 전용
 
 - 무료 한도를 넘는 유료 전환·유료 리소스는 만들지 않음
 - API 토큰·소유자 링크·복구 키를 저장소와 채팅에 적지 않음. 토큰은 Vaultwarden에서 읽음

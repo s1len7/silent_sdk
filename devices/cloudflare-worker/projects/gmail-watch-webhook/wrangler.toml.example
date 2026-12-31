@@ -1,4 +1,4 @@
-# Gmail watch Pub/Sub push webhook (Plan B skeleton). Deploy from the desktop clone (vm-cloudflare rule).
+# Gmail watch Pub/Sub push webhook (Plan B skeleton). Deploy from the desktop clone (cloudflare-worker rule).
 # Copy to wrangler.toml, then inject secrets with wrangler secret put; never write real values here:
 #   wrangler secret put PUBSUB_PUSH_TOKEN
 #   wrangler secret put WEBHOOK_URL

@@ -1,6 +1,6 @@
 # projects
 
-vm-cloudflare에서 배포하는 Worker 프로젝트를 둔다.
+cloudflare-worker에서 배포하는 Worker 프로젝트를 둔다.
 
 | 프로젝트 | 역할 |
 | --- | --- |

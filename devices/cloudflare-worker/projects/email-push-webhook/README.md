@@ -59,7 +59,7 @@ Cloudflare Email Routing으로 받은 메일을 요약해 웹훅으로 POST하�
 1. Cloudflare 대시보드 → 해당 도메인 → **Email** → **Email Routing** 활성화(MX·SPF 레코드 자동 추가) → **Routing rules** → **Catch-all** → **Send to a Worker** → `email-push-webhook` 선택.
 2. desktop 클론에서 이 폴더로 이동해 설정을 복사하고 값을 채운 뒤 배포한다.
    ```powershell
-   cd devices\vm-cloudflare\projects\email-push-webhook
+   cd devices\cloudflare-worker\projects\email-push-webhook
    Copy-Item wrangler.toml.example wrangler.toml
    wrangler deploy
    ```
@@ -81,7 +81,7 @@ Cloudflare Email Routing으로 받은 메일을 요약해 웹훅으로 POST하�
 Node 22 이상이면 의존성 설치 없이 돈다.
 
 ```powershell
-node --test devices/vm-cloudflare/projects/email-push-webhook/test-worker.mjs
+node --test devices/cloudflare-worker/projects/email-push-webhook/test-worker.mjs
 ```
 
 허용 목록, payload 모양, HMAC 서명, 시간 초과·오류 처리, 미리보기·메타데이터 절단을 검사한다.

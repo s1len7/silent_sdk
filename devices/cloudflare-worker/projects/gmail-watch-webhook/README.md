@@ -25,7 +25,7 @@ Gmail → Google Cloud Pub/Sub → 이 Worker → `WEBHOOK_URL` 순서로 알림
 5. 이 폴더에서 시크릿을 넣고 배포한다.
 
 ```text
-cd devices/vm-cloudflare/projects/gmail-watch-webhook
+cd devices/cloudflare-worker/projects/gmail-watch-webhook
 cp wrangler.toml.example wrangler.toml
 wrangler secret put PUBSUB_PUSH_TOKEN
 wrangler secret put WEBHOOK_URL
