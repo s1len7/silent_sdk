@@ -188,4 +188,4 @@ Kiro, Junie) 기준이다. 새 에이전트를 추가할 때는 그 에이전트
 
 ## 관련 문서
 
-- [agent-conversation-storage.md](agent-conversation-storage.md)
+- `agent-conversation-storage.md`

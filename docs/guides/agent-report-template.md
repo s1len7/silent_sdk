@@ -1,6 +1,6 @@
 # AI 에이전트 보고서 · 공지 양식 (서면 · 채팅 · 공지)
 
-> 다중 에이전트 보고·취합 절차는 [.agents/skills/team-delegation/references/org-reporting.md](../../.agents/skills/team-delegation/references/org-reporting.md), 팀원 공통 기준은 [.agents/rules/team-member-guide.md](../../.agents/rules/team-member-guide.md)를 따른다.
+> 다중 에이전트 보고·취합 절차는 `.agents/skills/team-delegation/references/org-reporting.md`, 팀원 공통 기준은 `.agents/rules/team-member-guide.md`를 따른다.
 > - **서면 보고용**: `tmp/reports/YYYY-MM-DD-<주제>-<에이전트>.md` 등 파일로 남길 때
 > - **채팅 응답용**: Discord · Slack · 앱 채팅에서 짧게 회신할 때 (작성자·일시·실행 경로는 채널 메타데이터로 대체해 생략)
 > - **채널 공지용**: Slack 등 에이전트 협업 채널에 공지를 올릴 때

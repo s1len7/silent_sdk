@@ -74,9 +74,9 @@
 
 ### 관련 문서
 
-- [agent-protocol.md](agent-protocol.md)
-- [agent-profiles.md](agent-profiles.md)
-- [agent-handoff-protocol.md](agent-handoff-protocol.md)
+- `agent-protocol.md`
+- `agent-profiles.md`
+- `agent-handoff-protocol.md`
 
 ---
 
@@ -144,5 +144,5 @@ worker loop:                # 워커, 디스패처와 별도
 
 ### 관련 문서
 
-- [agent-scheduler.md](agent-scheduler.md)
+- `agent-scheduler.md`
 - [muse-current-scheduler.md](muse/current-scheduler.md)
