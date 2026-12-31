@@ -144,18 +144,18 @@ class KakaoBackendTests(unittest.TestCase):
         self.assertEqual(KAKAO.resolve_room(profile, "KB증권"), "KB증권")
         self.assertIsNone(KAKAO.resolve_room(profile, "다른방"))
 
-    def test_send_refused(self) -> None:
-        res = KAKAO.handle({"action": "send", "profile": {"name": "kakao"}})
+    def test_send_requires_exact_room(self) -> None:
+        res = KAKAO.handle({"action": "send", "profile": {"name": "kakao"}, "text": "hi"})
         self.assertFalse(res["ok"])
-        self.assertFalse(res["can_send"])
+        self.assertIn("room is required", res["error"])
 
-    def test_kakao_profile_read_only(self) -> None:
+    def test_kakao_profile_send_enabled(self) -> None:
         prof = SERVER.load_profile("kakao")
         self.assertEqual(prof.get("backend"), "kakao_win32")
-        self.assertIs(prof.get("send_enabled"), False)
+        self.assertIs(prof.get("send_enabled"), True)
         res = SERVER.call_tool("chat_send", {"profile": "kakao", "text": "hi"})
         self.assertFalse(res["ok"])
-        self.assertIn("read-only", res["error"])
+        self.assertIn("room is required", res["error"])
 
     def test_task_action_is_hidden_wscript(self) -> None:
         import tempfile
