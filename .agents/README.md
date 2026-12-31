@@ -48,6 +48,7 @@
 | [device-and-setup.md](rules/device-and-setup.md) | 장비 작업·AI 모델·저장소 구조·전체 셋업(PS/bash)·`README` 형식 |
 | [git-and-repo.md](rules/git-and-repo.md) | 파생 프로젝트·설계 승인·커밋/푸시/CI·파일명·라이선스·OSS |
 | [legal-reference.md](rules/legal-reference.md) | 국내 법령·판례·자치법규·행정규칙 공식 참고 자료 |
+| [agents/](rules/agents/README.md) | 에이전트별 전용 지침 단일 정본 (`.agents/agents/`는 서브에이전트 정의용) |
 
 ## 스킬 목록
 

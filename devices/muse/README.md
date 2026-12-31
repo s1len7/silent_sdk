@@ -22,7 +22,7 @@
 
 ## 기능
 
-- `Muse` 에이전트가 동작하는 클라우드 관리형 VM (전체 설치 진입점 없음, [AGENTS.md](AGENTS.md))
+- `Muse` 에이전트가 동작하는 클라우드 관리형 VM (전체 설치 진입점 없음, [Muse 전용 지침](../../.agents/rules/agents/muse.md))
 - 홈 `/home/hatch`은 VM 재시작·교체에도 유지돼 지침·메모리·맞춤 커넥터·스킬·목표 폴더를 보존하고, 시스템 영역(`/opt/muse`, `/opt/hatch`)은 배포마다 교체되는 읽기 전용
 - Tailscale로 desktop·NAS에 SSH 접속, 브라우저·음성 받아쓰기·음성 메모 사용 (제약은 [constraints.md](../../docs/architecture/muse/constraints.md))
 
