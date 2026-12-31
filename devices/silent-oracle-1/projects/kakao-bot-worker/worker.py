@@ -153,7 +153,7 @@ def summarize(body, limit=300):
     text = " ".join((body or "").split())
     if len(text) <= limit:
         return text
-    sentences = re.split(r"(?<=[.!?。])\s+", text)
+    sentences = re.split(r"(?<=[.!?\u3002])\s+", text)
     picked = ""
     for sentence in sentences:
         if picked and len(picked) + len(sentence) + 1 > limit:
