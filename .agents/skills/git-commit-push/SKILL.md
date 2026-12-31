@@ -8,7 +8,7 @@ metadata:
 
 # 커밋과 푸시
 
-> 규칙(승인 경계·자동 진행 조건·커밋 대기 리스트 형식·비밀값 처리·작성자·공동 작성자 줄·충돌 처리)은 루트 [AGENTS.md](../../../AGENTS.md)와 [.agents/rules/git-and-repo.md](../../rules/git-and-repo.md)를 따른다. 이 문서는 **실행 절차**만 담는다.
+> 규칙(승인 경계·자동 진행 조건·커밋 대기 리스트 형식·비밀값 처리·작성자·공동 작성자 줄·충돌 처리)은 루트 `AGENTS.md`와 [.agents/rules/git-and-repo.md](../../rules/git-and-repo.md)를 따른다. 이 문서는 **실행 절차**만 담는다.
 
 ## 작성자 지정
 
