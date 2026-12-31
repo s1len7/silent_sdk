@@ -16,6 +16,15 @@ import web.tui_page as tui_page  # noqa: E402
 PAGE = (HERE / "web" / "page.html").read_text(encoding="utf-8")
 
 
+def _tui_source(base):
+    """tui.py 진입점과 화면 모듈(tui_*.py)의 소스를 합친다.
+
+    화면 렌더링이 모듈로 나뉘어도 같은 회귀 검사를 유지하려고 계층 전체를 읽는다.
+    """
+    files = [base / "tui.py"] + sorted(base.glob("tui_*.py"))
+    return "\n".join(path.read_text(encoding="utf-8") for path in files)
+
+
 def _ss(html):
     idx = html.index("SS = ") + len("SS = ")
     ss, _ = json.JSONDecoder().raw_decode(html[idx:])
@@ -43,7 +52,7 @@ class FourTabLayoutTest(unittest.TestCase):
         self.assertEqual(core.step_view("monitor", 1), "m11")
         self.assertEqual(core.step_view("m11", 1), "settings")
         self.assertEqual(core.step_view("settings", 1), "nexus")
-        src = (HERE / "tui.py").read_text(encoding="utf-8")
+        src = _tui_source(HERE)
         for needle in ("def render_settings_frame(", "settings_view", "APP_SHELL_TABS",
                        "cur_view = (\"settings\" if settings_view else \"m11\" if m11_view else \"monitor\")"):
             self.assertIn(needle, src, needle)
@@ -132,7 +141,7 @@ class NexusFocusCollapseWiringTest(unittest.TestCase):
             self.assertIn(needle, PAGE, needle)
 
     def test_tui_focus_and_collapse_are_linked(self):
-        src = (HERE / "tui.py").read_text(encoding="utf-8")
+        src = _tui_source(HERE)
         for needle in ("minimized = bool(minimized) or not focused",
                        "elif key in (\"enter\", \"/\"):",
                        "nexus_minimized = True",
@@ -156,7 +165,7 @@ class MonitorMinimalWebToneTest(unittest.TestCase):
     def test_spectrum_default_follows_theme_palette(self):
         for name in core.THEME_NAMES:
             self.assertIs(core.THEMES[name].get("spectrumRainbow"), False, name)
-        src = (HERE / "tui.py").read_text(encoding="utf-8")
+        src = _tui_source(HERE)
         self.assertIn("def render_spectrum_bars(bands, width, height=2, palette=None, rainbow=False):", src)
         self.assertIn("use_rainbow = bool(rainbow)", src)
 

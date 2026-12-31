@@ -37,6 +37,15 @@ spec.loader.exec_module(monitor_server)
 TOKEN = "test-tabs-token"  # secret-ok
 PAGE = (HERE / "web" / "page.html").read_text(encoding="utf-8")
 FINAL_VIEWS = ["nexus", "main", "m11", "settings"]
+
+
+def _tui_source(base):
+    """tui.py 진입점과 화면 모듈(tui_*.py)의 소스를 합친다.
+
+    화면 렌더링이 모듈로 나뉘어도 같은 회귀 검사를 유지하려고 계층 전체를 읽는다.
+    """
+    files = [base / "tui.py"] + sorted(base.glob("tui_*.py"))
+    return "\n".join(path.read_text(encoding="utf-8") for path in files)
 FINAL_LABELS = ["Nexus", "Monitor", "M11", "Settings"]
 
 
@@ -114,7 +123,7 @@ class TabLayoutTest(unittest.TestCase):
         # repo-size.py 본체와 이를 쓰는 TUI·웹은 그대로다
         self.assertTrue((HERE / "repo-size.py").is_file())
         self.assertIn("tui_page.repo_size_payload", (HERE / "monitor-server.py").read_text(encoding="utf-8"))
-        self.assertIn("repo-size.py", (HERE / "tui.py").read_text(encoding="utf-8"))
+        self.assertIn("repo-size.py", _tui_source(HERE))
         self.assertIn("tui_page.m11_payload", (HERE / "monitor-server.py").read_text(encoding="utf-8"))
 
     def test_main_script_declares_ss_before_reading_ss_rain(self):
@@ -611,7 +620,7 @@ class M11TuiAndWebSchemaTest(unittest.TestCase):
 
     def test_tui_m11_panel_renders_listing_without_web_only_block(self):
         import tui
-        src = (HERE / "tui.py").read_text(encoding="utf-8")
+        src = _tui_source(HERE)
         self.assertNotIn("웹 전용", src)
         self.assertIn("def launch_m11(", src)
         self.assertIn("m11_view = view_name == \"m11\"", src)
