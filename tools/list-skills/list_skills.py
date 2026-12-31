@@ -199,7 +199,7 @@ def build_readme(records: list[dict]) -> str:
             "- 조회: `python3 tools/list-skills/list_skills.py --origin external|adapted|custom|all`",
             "- JSON: `python3 tools/list-skills/list_skills.py --format json`",
             "- 최신성 검사: `python3 tools/list-skills/list_skills.py --check`",
-            "- 스킬 추가·관리 규칙: [.agents/README.md](../README.md)",
+            "- 스킬 추가·관리 규칙: `.agents/README.md`",
         ]
     )
     return header + "\n\n" + render_groups_markdown(grouped) + "\n"
