@@ -16,7 +16,6 @@ devices/desktop/scripts/setup-codex-cli.ps1|PSUseShouldProcessForStateChangingFu
 devices/desktop/scripts/setup-codex-cli.ps1|PSUseSingularNouns|The cmdlet 'Set-CodexDefaults' uses a plural noun. A singular noun should be used instead.
 devices/desktop/scripts/setup-context7-mcp.ps1|PSAvoidUsingPositionalParameters|Cmdlet 'Register-Mcp' has positional parameter. Please use named parameters instead of positional parameters when calling a command.
 devices/desktop/scripts/setup-github-mcp.ps1|PSAvoidUsingPositionalParameters|Cmdlet 'Register-GithubMcp' has positional parameter. Please use named parameters instead of positional parameters when calling a command.
-devices/desktop/scripts/setup-hermes-agent.ps1|PSUseShouldProcessForStateChangingFunctions|Function 'Set-HermesTelemetryOff' has verb that could change system state. Therefore, the function has to support 'ShouldProcess'.
 devices/desktop/scripts/setup-home-assistant-skills.ps1|PSAvoidUsingPositionalParameters|Cmdlet 'Install-ClaudePlugin' has positional parameter. Please use named parameters instead of positional parameters when calling a command.
 devices/desktop/scripts/setup-home-assistant-skills.ps1|PSAvoidUsingPositionalParameters|Cmdlet 'Install-SkillSet' has positional parameter. Please use named parameters instead of positional parameters when calling a command.
 devices/desktop/scripts/setup-home-assistant-skills.ps1|PSAvoidUsingPositionalParameters|Cmdlet 'Sync-SkillSet' has positional parameter. Please use named parameters instead of positional parameters when calling a command.

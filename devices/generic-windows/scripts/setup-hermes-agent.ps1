@@ -125,7 +125,10 @@ function Test-HermesTelemetryOff {
 # Write the three telemetry keys straight into config.yaml, keeping every
 # other line as-is. The hermes binary is never run for this (see header).
 function Set-HermesTelemetryOff {
+    [CmdletBinding(SupportsShouldProcess)]
+    param()
     if (Test-HermesTelemetryOff) { return $false }
+    if (-not $PSCmdlet.ShouldProcess($configPath, 'Write Hermes telemetry off settings')) { return $false }
     $wanted = [ordered]@{ 'enabled' = 'false'; 'send' = 'false'; 'offer_version' = '2' }
     $lines = if (Test-Path $configPath) { @([IO.File]::ReadAllLines($configPath)) } else { @() }
     $out = New-Object System.Collections.Generic.List[string]
@@ -194,6 +197,7 @@ function Set-HermesTelemetryOff {
 }
 
 function Write-HermesTrialGuide {
+    param([switch]$SkipTrialGuide)
     if ($SkipTrialGuide) { return }
     Write-Host 'Hermes free trial: open a new terminal and run ''hermes setup'' yourself, then choose Free and start now.'
     Write-Host 'The trial is once per OS user for life, so answer the setup questions in person; this script deliberately never runs hermes.'
@@ -233,7 +237,7 @@ if ($hermesPath) {
         Write-LogConsole 'setup-hermes-agent' "Hermes Agent setup done (repaired): $hermesPath"
     }
     Test-FreshCommandPath 'hermes'
-    Write-HermesTrialGuide
+    Write-HermesTrialGuide -SkipTrialGuide:$SkipTrialGuide
     return
 }
 
@@ -266,4 +270,4 @@ $global:HermesAgentSetupChanged = $true
 Write-LogConsole 'setup-hermes-agent' "Hermes Agent setup done: $hermesPath"
 Write-Host 'Update: hermes update'
 [void](Invoke-AgentRules 'Hermes Agent')
-Write-HermesTrialGuide
+Write-HermesTrialGuide -SkipTrialGuide:$SkipTrialGuide
