@@ -391,6 +391,7 @@ async function fetcher(gen) {
     }
   }
   fetching = false;
+  if (gen !== generation) fetcher(generation);  // reset이 세대만 바꾸고 fetcher가 죽어 화면이 멈추는 것 방지
 }
 function reset() {
   generation++;
