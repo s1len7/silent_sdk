@@ -1010,6 +1010,15 @@ $timer.Interval = 1000
 $script:elapsed = 0
 $timer.Add_Tick({
     try {
+        # 공식 종료 요청 파일: 재시작 스크립트가 만들면 정리 후 종료한다
+        $exitFlag = Join-Path $coreDir 'tmp\tray-exit.flag'
+        if (Test-Path $exitFlag) {
+            Remove-Item $exitFlag -Force -ErrorAction SilentlyContinue
+            try { Stop-MonitorServer; Stop-ModuleTree } catch { Write-Verbose $_.Exception.Message }
+            $icon.Visible = $false
+            [System.Windows.Forms.Application]::Exit()
+            return
+        }
         $script:elapsed++
         $poll = Get-PollInterval
         if ($poll -gt 0 -and $script:elapsed -ge $poll) {
