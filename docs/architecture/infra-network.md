@@ -27,10 +27,6 @@
    node tools/ddns/manage-ddns.mjs update
    ```
 
-### 관련 문서
-
-- [setup-log-reporting.md](setup-log-reporting.md)
-
 ---
 
 ## 서브도메인 역방향 프록시 생성 절차 (Synology DSM)
