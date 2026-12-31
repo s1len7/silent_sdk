@@ -1,0 +1,16 @@
+# GitHub push webhook → local update forwarder (Plan B skeleton). Deploy from the desktop clone (vm-cloudflare rule).
+# Copy to wrangler.toml, then inject secrets with wrangler secret put; never write real values here:
+#   wrangler secret put GITHUB_WEBHOOK_SECRET  (same value as the GitHub repo webhook secret)
+#   wrangler secret put LOCAL_UPDATE_URL       (local update endpoint that receives the signed JSON)
+#   wrangler secret put LOCAL_UPDATE_TOKEN     (bearer token + HMAC key for that endpoint)
+#   wrangler secret put ALLOWED_REPO           (optional: forward one repository only, owner/name)
+#   wrangler secret put ALLOWED_REFS           (optional: comma-separated refs, default refs/heads/main)
+# Telemetry: none. Ads: none.
+name = "github-push-webhook"
+main = "worker.js"
+compatibility_date = "2026-12-31"
+workers_dev = true
+
+[vars]
+# Optional non-secret tunable (milliseconds).
+# FORWARD_TIMEOUT_MS = "5000"
