@@ -31,11 +31,11 @@
       - [Clocki](https://github.com/MasihMoafi/clocki) (항상 위 HUD 시계, 저장소에 라이선스 없음 → 그대로는 못 씀)
       - opensource DeepHUD
     - 요구를 모두 만족하는 기존 오픈소스는 아직 못 찾음, 후보를 시험해 보고 부족하면 직접 구현 검토
-  - 쉬는 시간 음악 (졸리거나 시끄럽지 않은 곡, 내려받은 곡은 라이선스·출처와 함께 `audio/`에 둘 것)
+  - 쉬는 시간 음악 (졸리거나 시끄럽지 않은 곡, 라이선스·출처는 `audio/README.md`에 적고 MP3는 커밋하지 않으며 `audio/download.sh`·`audio/download.ps1`로 내려받음)
     - Kevin MacLeod ([incompetech](https://incompetech.com/music/royalty-free/music.html), CC BY 4.0, 쉬는 시간 화면에 크레딧 표시 필수: `"<제목>" Kevin MacLeod (incompetech.com) Licensed under Creative Commons: By Attribution 4.0 License`)
       - 내려받기: `https://incompetech.com/music/royalty-free/mp3-royaltyfree/<제목>.mp3`
       - Wallpaper (3:40, 밝고 편안함)
-      - Carefree (3:25, 밝고 편안함, `audio/`에 저장함)
+      - Carefree (3:25, 밝고 편안함, `audio/download.sh`로 내려받음)
       - Easy Lemon (2:06, 밝고 편안함)
       - Local Forecast - Elevator (3:09, 밝고 편안함)
       - Airport Lounge (5:08, 라운지)
@@ -44,7 +44,7 @@
       - Jazz Brunch (5:23, 재즈)
       - Laid Back Guitars (4:04, 기타)
       - Gymnopedie No. 1 (3:07, 잔잔한 피아노, Satie 편곡)
-      - Monkeys Spinning Monkeys (2:05, 쉬는 시간 끝 알림용 경쾌한 곡, TikTok에서 가장 많이 쓰인 곡 중 하나, `audio/`에 저장함)
+      - Monkeys Spinning Monkeys (2:05, 쉬는 시간 끝 알림용 경쾌한 곡, TikTok에서 가장 많이 쓰인 곡 중 하나, `audio/download.sh`로 내려받음)
     - Pixabay (Pixabay Content License, 출처 표시 불필요, 강의장 공개 재생 조건은 [약관 본문](https://pixabay.com/service/terms/) 확인 필요)
       - [Good Night - Lofi Cozy Chill Music](https://pixabay.com/music/beats-good-night-lofi-cozy-chill-music-160166/) (FASSounds, 2:27)
       - [Once In Paris](https://pixabay.com/music/beats-once-in-paris-168895/) (Pumpupthemind, 2:12)
