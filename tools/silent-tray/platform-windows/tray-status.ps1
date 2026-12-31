@@ -161,7 +161,7 @@ function Register-ChildProcess {
 # Monitor page server (monitor-server.py): a phone on the same Wi-Fi can
 # see and start/stop the watched services. Started headless with the tray;
 # only the instance this tray started is stopped on exit.
-$script:monitorPort = 8777
+$script:monitorPort = [int]((Get-Content (Join-Path $coreDir 'tray-config.json') -Raw | ConvertFrom-Json).monitorPort)
 $script:monitorProc = $null
 $monitorScript = Join-Path $coreDir 'monitor-server.py'
 $monitorTokenPath = Join-Path $coreDir 'monitor-token.txt'

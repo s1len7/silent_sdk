@@ -201,6 +201,7 @@ from tui_m11 import (
     launch_m11,
     render_m11_frame,
 )
+from tui_pages import PAGE_TITLES, render_page_frame
 from tui_shell import (
     APP_SHELL_MENU_ITEMS,
     APP_SHELL_TABS,
@@ -210,6 +211,7 @@ from tui_shell import (
     app_shell_click_tab,
     app_shell_layout,
     render_app_shell,
+    SETTINGS_ROWS,
     render_settings_frame,
 )
 
@@ -674,6 +676,9 @@ def run_tui(config_path, screensaver_img=None):
     screensaver = False
     nexus = True  # 첫 화면은 Nexus
     settings_view = False
+    settings_selected = 0
+    settings_capture = None
+    page_view = None  # services/ssh/tasks/agents TUI 페이지
     refreshing = False
     repo_size_view = False
     repo_root = repo_size_root()
@@ -803,7 +808,8 @@ def run_tui(config_path, screensaver_img=None):
             ts = shutil.get_terminal_size((78, 24))
             vw, vh = _viewport_size(ts)
             fr = render_loading_frame(vw, vh, frame_no=i, spinner_frame=i,
-                                      color=True, theme=active_theme)
+                                      color=True, theme=active_theme,
+                                      version=core.get_version(base_dir).get("label"))
             sys.stdout.write("\x1b[H" + fr + "\x1b[J")
             sys.stdout.flush()
             i += 1
@@ -864,7 +870,7 @@ def run_tui(config_path, screensaver_img=None):
 
     def apply_view(view_name):
         """4탭(nexus·monitor·m11·settings)과 내부 저장소 뷰로 TUI 화면 상태를 전환한다."""
-        nonlocal nexus, screensaver, repo_size_view, m11_view, settings_view
+        nonlocal nexus, screensaver, repo_size_view, m11_view, settings_view, page_view
         nonlocal m11_cursor, ss_frame, nexus_minimized, nexus_focused, chat_drag_active
         chat_drag_active = False
         view_name = APP_SHELL_VIEW_ALIASES.get(view_name, view_name)
@@ -873,6 +879,7 @@ def run_tui(config_path, screensaver_img=None):
         settings_view = view_name == "settings"
         repo_size_view = view_name in ("repo_size", "repo")
         m11_view = view_name == "m11"
+        page_view = view_name if view_name in PAGE_TITLES else None
         if nexus:
             # 전환키로 Nexus에 들어오면 포커스가 없어 채팅창이 1줄 바(최소화)로 접힌다
             nexus_minimized = True
@@ -929,7 +936,7 @@ def run_tui(config_path, screensaver_img=None):
     def _switch_tab_view(view_name):
         """탭 바 클릭 결과를 TUI 뷰로 전환한다. M11은 터미널 읽기 전용 듀얼 패널로 연다."""
         nonlocal message
-        if view_name in ("nexus", "monitor", "repo_size", "m11", "settings"):
+        if view_name in ("nexus", "monitor", "repo_size", "m11", "settings") or view_name in PAGE_TITLES:
             apply_view(view_name)
             return True
         label = next((t["label"] for t in APP_SHELL_TABS if t["view"] == view_name), view_name)
@@ -1217,6 +1224,10 @@ def run_tui(config_path, screensaver_img=None):
                     height=main_body_h,
                 )
                 main_view = "monitor"  # Storage는 Monitor 안 하위 뷰므로 Monitor 탭이 활성
+            elif page_view:
+                body = render_page_frame(page_view, status, width=vw, height=main_body_h,
+                                         theme=active_theme)
+                main_view = page_view
             elif settings_view:
                 body = render_settings_frame(
                     width=vw,
@@ -1226,6 +1237,8 @@ def run_tui(config_path, screensaver_img=None):
                     rain=ss_show_rain,
                     voice_backend=voice_backend,
                     keybindings=keybindings,
+                    selected=settings_selected,
+                    capture=settings_capture,
                 )
                 main_view = "settings"
             elif m11_view:
@@ -1300,7 +1313,7 @@ def run_tui(config_path, screensaver_img=None):
             kl = normalize_hotkey(key)
             step = view_switch_step(key, keybindings)
             if step is not None:
-                cur_view = ("settings" if settings_view else "m11" if m11_view else "monitor")
+                cur_view = (page_view or ("settings" if settings_view else "m11" if m11_view else "monitor"))
                 apply_view(core.step_view(cur_view, step))
                 continue
             if key == "click":
@@ -1321,8 +1334,43 @@ def run_tui(config_path, screensaver_img=None):
                                 start_repo_scan()
                             continue
             if settings_view:
+                if settings_capture:
+                    if key != "esc":
+                        keybindings = core.save_tui_settings(
+                            {"keybindings": {settings_capture: key}},
+                            config_path=config_path, base_dir=base_dir)["keybindings"]
+                        message = f"{settings_capture} = {key}"
+                    settings_capture = None
+                    continue
                 if key == "esc" or kl == "q":
                     apply_view("monitor")
+                elif kl == "j" or key == "down":
+                    settings_selected = (settings_selected + 1) % len(SETTINGS_ROWS)
+                elif kl == "k" or key == "up":
+                    settings_selected = (settings_selected - 1) % len(SETTINGS_ROWS)
+                elif key in ("enter", " "):
+                    row = SETTINGS_ROWS[settings_selected]
+                    try:
+                        if row == "theme":
+                            names = list(core.THEME_NAMES)
+                            nxt = names[(names.index(active_theme) + 1) % len(names)]
+                            active_theme = core.set_tui_theme(nxt, config_path=config_path, base_dir=base_dir)
+                            message = f"테마: {active_theme}"
+                        elif row == "rain":
+                            ss_show_rain = not ss_show_rain
+                            core.save_tui_settings({"rain": ss_show_rain},
+                                                   config_path=config_path, base_dir=base_dir)
+                            message = f"코드레인 기본값: {'ON' if ss_show_rain else 'OFF'}"
+                        elif row == "voice":
+                            target = "glassist" if voice_backend == "builtin" else "builtin"
+                            core.switch_voice_backend(config_path, target)
+                            voice_backend = target
+                            message = f"음성 백엔드: {target}"
+                        else:
+                            settings_capture = row
+                            message = "새 키를 누르세요 (Esc 취소)"
+                    except Exception as exc:
+                        message = f"설정 실패: {exc}"
                 continue
             if repo_size_view:
                 if kl in ("q", "d") or key == "esc":
@@ -1451,7 +1499,7 @@ def run_tui(config_path, screensaver_img=None):
                 ss_show_orb = not ss_show_orb
                 continue
             if kl == "w":
-                webbrowser.open("http://127.0.0.1:8777/tui?view=nexus")
+                webbrowser.open(f"http://127.0.0.1:{core.MONITOR_PORT}/tui?view=nexus")
                 continue
             if kl == "d":
                 repo_size_view = True
