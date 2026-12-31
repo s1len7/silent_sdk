@@ -77,7 +77,7 @@ def build_parser():
     p_upd.add_argument("--fetch", action="store_true", help="Run git fetch origin main first")
     p_upd.add_argument("--running-commit", default=None, help="Override running short commit")
     p_pair = sub.add_parser("pair", help="Print phone pairing URLs (Tailscale/LAN)")
-    p_pair.add_argument("--port", type=int, default=8777, help="monitor-server port (default 8777)")
+    p_pair.add_argument("--port", type=int, default=None, help="monitor-server port (default: tray-config monitorPort)")
     p_pair.add_argument("--token-file", default=None, help="Path to monitor-token.txt")
     p_pair.add_argument("--hide-token", action="store_true", help="Omit ?t=<token> query parameter")
     sub.add_parser("status", help="Show watched service statuses")
@@ -151,6 +151,7 @@ def main(argv=None):
             if os.path.isfile(tok_path):
                 with open(tok_path, encoding="utf-8") as fh:
                     token = fh.read().strip() or None
+        args.port = args.port or core.MONITOR_PORT
         urls = core.get_pair_urls(port=args.port, token=token)
         if args.json:
             print(json.dumps({"port": args.port, "has_token": bool(token), "urls": urls}, ensure_ascii=False, indent=2))

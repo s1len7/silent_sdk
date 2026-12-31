@@ -267,7 +267,45 @@ def _ha_chats():
     return entries[-20:]
 
 
-def make_handler(config_path, token, auth_path, port=8777, repo_root=None):
+# 미디어 키: NAS PhoneBox 위젯/단축키가 여는 /media 페이지 버튼이 호출한다.
+# SendInput은 사용자 세션에서만 동작하므로 monitor-server(사용자 세션)에서 보낸다.
+MEDIA_ACTIONS = ("play-pause", "next", "prev", "stop", "volume-up", "volume-down", "mute")
+# 공통 로직: 트레이 메뉴와 같은 youtube/youtube-singleton.ps1을 호출한다.
+# play-pause는 toggle 모드라 유튜브가 없으면 열고 재생한다.
+def send_media_key(action):
+    if action not in MEDIA_ACTIONS:
+        raise ValueError("unknown media action: %r" % (action,))
+    if os.name != "nt":
+        raise RuntimeError("media keys are Windows-only")
+    mode = "toggle" if action == "play-pause" else action
+    script = os.path.join(HERE, "youtube", "youtube-singleton.ps1")
+    config = os.path.join(HERE, "tray-config.json")
+    subprocess.run(
+        ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass",
+         "-WindowStyle", "Hidden", "-File", script, "-Mode", mode,
+         "-ConfigPath", config],
+        check=True, timeout=30, capture_output=True,
+        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    return action
+
+MEDIA_PAGE = """<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'>
+<title>YouTube 제어</title>
+<style>body{font-family:sans-serif;background:#111;color:#eee;text-align:center}
+button{font-size:28px;margin:10px;padding:24px 32px;border-radius:16px;border:0;background:#333;color:#fff}
+button:active{background:#c00}</style>
+<h2>▶ YouTube 제어</h2>
+<div><button onclick="k('prev')">⏮</button><button onclick="k('play-pause')">⏯</button><button onclick="k('next')">⏭</button></div>
+<div><button onclick="k('volume-down')">🔉</button><button onclick="k('mute')">🔇</button><button onclick="k('volume-up')">🔊</button></div>
+<p id=s></p>
+<script>async function k(a){const r=await fetch('/api/media-key?mt=__MT__',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:a})});
+document.getElementById('s').textContent=r.ok?a+' 전송됨':'실패 '+r.status+' (로그인 필요)'}</script>"""
+
+
+def _service_port(name):
+    import json as _j
+    cfg=_j.loads((Path(__file__).parent/"tray-config.json").read_text(encoding="utf-8"))
+    return next(int(s["port"]) for s in cfg["services"] if s.get("name")==name)
+def make_handler(config_path, token, auth_path, port=None, repo_root=None):
     # 재기동 후에도 Nexus 최근 대화를 이어 보여 주도록 영속 채팅 로그를 먼저 읽는다
     tui_page.configure_chat_log(config_path=config_path, base_dir=HERE)
 
@@ -305,6 +343,13 @@ def make_handler(config_path, token, auth_path, port=8777, repo_root=None):
         def token_ok(self, query):
             given = (query.get("t") or [""])[0]
             return bool(given) and hmac.compare_digest(given, token)
+
+        def media_token(self):
+            return hmac.new(token.encode(), b"media-key", hashlib.sha256).hexdigest()[:32]
+
+        def media_ok(self, query):
+            given = (query.get("mt") or [""])[0]
+            return bool(given) and hmac.compare_digest(given, self.media_token())
 
         def read_allowed(self, query):
             if self.client_address and self.client_address[0] in ("127.0.0.1", "::1"):
@@ -365,7 +410,7 @@ def make_handler(config_path, token, auth_path, port=8777, repo_root=None):
                 try:
                     import urllib.request
                     with urllib.request.urlopen(
-                            "http://127.0.0.1:8000/v1/ultron/history",
+                            f"http://127.0.0.1:{_service_port('OpenUltron')}/v1/ultron/history",
                             timeout=5) as resp:
                         return self.send_json(200, json.loads(resp.read()), extra)
                 except Exception:
@@ -393,6 +438,13 @@ def make_handler(config_path, token, auth_path, port=8777, repo_root=None):
                     silent_log.log("warn", "chat history failed", error=str(exc))
                     entries = []
                 return self.send_json(200, {"entries": entries}, extra)
+            if parsed.path == "/api/connections":
+                if not self.read_allowed(query):
+                    return self.send_json(401, {"error": "unauthorized"})
+                import connections as conn_mod
+                return self.send_json(200, {"connections": conn_mod.list_connections()}, extra)
+            if parsed.path == "/connections":
+                return self.send_body(200, _CONNECTIONS_HTML, "text/html; charset=utf-8", extra)
             if parsed.path == "/api/names":
                 if not (self.read_allowed(query) or self.client_address[0] in ("127.0.0.1", "::1")):
                     return self.send_json(401, {"error": "unauthorized"})
@@ -508,6 +560,14 @@ def make_handler(config_path, token, auth_path, port=8777, repo_root=None):
                     return self.send_json(200, data, extra)
                 except Exception as exc:  # keep the page usable on error
                     return self.send_json(500, {"error": str(exc)})
+            if parsed.path == "/media":
+                body = MEDIA_PAGE.replace("__MT__", self.media_token()).encode("utf-8")
+                self.send_response(200)
+                self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+                return
             if parsed.path == "/api/update-check":
                 if not self.authenticated(query):
                     return self.send_json(401, {"error": "unauthorized"})
@@ -544,6 +604,18 @@ def make_handler(config_path, token, auth_path, port=8777, repo_root=None):
                     return self.send_json(200, result)
                 except Exception as exc:
                     return self.send_json(502, {"error": str(exc)[:300]})
+            if parsed.path == "/api/media-key":
+                body = self.read_json()
+                if not (self.authenticated(query) or self.media_ok(query)):
+                    return self.send_json(401, {"error": "unauthorized"})
+                action = str(body.get("action") or "").strip().lower()
+                try:
+                    send_media_key(action)
+                except ValueError as exc:
+                    return self.send_json(400, {"error": str(exc)})
+                except Exception as exc:
+                    return self.send_json(500, {"error": str(exc)[:300]})
+                return self.send_json(200, {"ok": True, "action": action})
             if parsed.path == "/api/chat":
                 if not self.read_allowed(query):
                     return self.send_json(401, {"error": "unauthorized"})
@@ -713,9 +785,19 @@ def load_token(path):
     return token
 
 
+_CONNECTIONS_HTML = """<!doctype html><meta charset=utf-8><title>접속 모니터링</title>
+<body style="background:#0a0f0a;color:#c8f7c8;font-family:monospace">
+<h2>실시간 접속</h2><pre id=o>불러오는 중</pre>
+<script>
+async function tick(){try{const r=await fetch('/api/connections');const d=await r.json();if(!d.connections)throw new Error(JSON.stringify(d));
+document.getElementById('o').textContent=d.connections.map(c=>[c.service||'-',c.local,'<-',c.remote,'pid',c.pid].join(' ')).join('\n')||'접속 없음';}
+}catch(e){document.getElementById('o').textContent='오류: '+e.message;}}
+tick();setInterval(tick,2000);
+</script></body>"""
+
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--port", type=int, default=8777)
+    parser.add_argument("--port", type=int, default=None)
     parser.add_argument("--config", default=os.path.join(HERE, "tray-config.json"))
     parser.add_argument("--token-file",
                         default=os.path.join(HERE, "monitor-token.txt"))
@@ -753,6 +835,8 @@ def main():
     except Exception as exc:
         silent_log.log("warn", "glassist state loop failed", error=str(exc))
     tui_page.start_sys_loop(HERE)
+    if args.port is None:
+        args.port = core.MONITOR_PORT
     server = ThreadingHTTPServer(("0.0.0.0", args.port),
                                  make_handler(args.config, token, args.auth_file, args.port))
     server.daemon_threads = True

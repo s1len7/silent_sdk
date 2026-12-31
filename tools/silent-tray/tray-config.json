@@ -141,6 +141,18 @@
         "file": "powershell",
         "args": "-NoProfile -ExecutionPolicy Bypass -Command \"Start-Process (Join-Path $env:LOCALAPPDATA 'GLaSSIST\\GLaSSIST.exe')\""
       }
+    },
+    {
+      "name": "OpenUltron",
+      "process": "",
+      "match": "",
+      "port": 8000
+    },
+    {
+      "name": "windows-mcp",
+      "process": "",
+      "match": "",
+      "port": 14676
     }
   ],
   "periodicTasks": [
@@ -153,57 +165,57 @@
   "exemptMatches": [
     {
       "match": "happy\\dist\\index.mjs daemon",
-      "reason": "Happy는 저장소 밖 npm 설치본에서 실행되므로 match 경로가 저장소 안에 없음"
+      "reason": "Happy\ub294 \uc800\uc7a5\uc18c \ubc16 npm \uc124\uce58\ubcf8\uc5d0\uc11c \uc2e4\ud589\ub418\ubbc0\ub85c match \uacbd\ub85c\uac00 \uc800\uc7a5\uc18c \uc548\uc5d0 \uc5c6\uc74c"
     }
   ],
   "exemptTasks": [
     {
       "task": "silent-tray",
-      "reason": "트레이 인디케이터 자신"
+      "reason": "\ud2b8\ub808\uc774 \uc778\ub514\ucf00\uc774\ud130 \uc790\uc2e0"
     },
     {
       "task": "silent-run-autologon",
-      "reason": "1회성 Autologon 창 실행 작업"
+      "reason": "1\ud68c\uc131 Autologon \ucc3d \uc2e4\ud589 \uc791\uc5c5"
     },
     {
       "task": "silent_sdk-hermes-mobile",
-      "reason": "1회성 권한 강등 실행 작업"
+      "reason": "1\ud68c\uc131 \uad8c\ud55c \uac15\ub4f1 \uc2e4\ud589 \uc791\uc5c5"
     },
     {
       "task": "silent_sdk-phonebox-start",
-      "reason": "1회성 권한 강등 실행 작업"
+      "reason": "1\ud68c\uc131 \uad8c\ud55c \uac15\ub4f1 \uc2e4\ud589 \uc791\uc5c5"
     },
     {
       "task": "silent_sdk-phonebox-install",
-      "reason": "1회성 권한 강등 실행 작업"
+      "reason": "1\ud68c\uc131 \uad8c\ud55c \uac15\ub4f1 \uc2e4\ud589 \uc791\uc5c5"
     },
     {
       "task": "silent_sdk-tailremote-launch",
-      "reason": "1회성 권한 강등 실행 작업"
+      "reason": "1\ud68c\uc131 \uad8c\ud55c \uac15\ub4f1 \uc2e4\ud589 \uc791\uc5c5"
     },
     {
       "task": "silent-sdk-log-retry",
-      "reason": "셋업 실패 로그 재전송용 임시 작업이며 기본 OFF"
+      "reason": "\uc14b\uc5c5 \uc2e4\ud328 \ub85c\uadf8 \uc7ac\uc804\uc1a1\uc6a9 \uc784\uc2dc \uc791\uc5c5\uc774\uba70 \uae30\ubcf8 OFF"
     },
     {
       "task": "OpenUltron Server",
-      "reason": "자동 시작 기본 꺼짐인 수동 실행 작업이라 상시 서비스 감시 대상이 아님"
+      "reason": "\uc790\ub3d9 \uc2dc\uc791 \uae30\ubcf8 \uaebc\uc9d0\uc778 \uc218\ub3d9 \uc2e4\ud589 \uc791\uc5c5\uc774\ub77c \uc0c1\uc2dc \uc11c\ube44\uc2a4 \uac10\uc2dc \ub300\uc0c1\uc774 \uc544\ub2d8"
     },
     {
       "task": "SilentAgentAutoResumePoll",
-      "reason": "주기 실행되는 자동 재개 폴링 작업이라 상시 서비스 감시 대상이 아님"
+      "reason": "\uc8fc\uae30 \uc2e4\ud589\ub418\ub294 \uc790\ub3d9 \uc7ac\uac1c \ud3f4\ub9c1 \uc791\uc5c5\uc774\ub77c \uc0c1\uc2dc \uc11c\ube44\uc2a4 \uac10\uc2dc \ub300\uc0c1\uc774 \uc544\ub2d8"
     },
     {
       "task": "Sandbox",
-      "reason": "로그인 시 샌드박스 1회 실행 작업"
+      "reason": "\ub85c\uadf8\uc778 \uc2dc \uc0cc\ub4dc\ubc15\uc2a4 1\ud68c \uc2e4\ud589 \uc791\uc5c5"
     },
     {
       "task": "discord-agent-bridge",
-      "reason": "silent-tray 감독 전환 후 모듈별 예약 작업 제거, 셋업 스크립트 잔여 등록명"
+      "reason": "silent-tray \uac10\ub3c5 \uc804\ud658 \ud6c4 \ubaa8\ub4c8\ubcc4 \uc608\uc57d \uc791\uc5c5 \uc81c\uac70, \uc14b\uc5c5 \uc2a4\ud06c\ub9bd\ud2b8 \uc794\uc5ec \ub4f1\ub85d\uba85"
     },
     {
       "task": "freebuff-bridge",
-      "reason": "silent-tray 감독 전환 후 모듈별 예약 작업 제거, 셋업 스크립트 잔여 등록명"
+      "reason": "silent-tray \uac10\ub3c5 \uc804\ud658 \ud6c4 \ubaa8\ub4c8\ubcc4 \uc608\uc57d \uc791\uc5c5 \uc81c\uac70, \uc14b\uc5c5 \uc2a4\ud06c\ub9bd\ud2b8 \uc794\uc5ec \ub4f1\ub85d\uba85"
     },
     {
       "task": "windows-mcp",
@@ -248,7 +260,7 @@
   "exemptProcesses": [
     {
       "process": "monitor-server.py",
-      "reason": "트레이 자신이 띄우는 모니터 서버라 감시 대상이 아님"
+      "reason": "\ud2b8\ub808\uc774 \uc790\uc2e0\uc774 \ub744\uc6b0\ub294 \ubaa8\ub2c8\ud130 \uc11c\ubc84\ub77c \uac10\uc2dc \ub300\uc0c1\uc774 \uc544\ub2d8"
     }
   ],
   "voice": {
@@ -263,7 +275,7 @@
     }
   },
   "tui": {
-    "theme": "codec",
+    "theme": "crt-green",
     "rain": true,
     "keybindings": {
       "prevView": "left",
@@ -274,5 +286,6 @@
       "tabBar": true,
       "statusBar": true
     }
-  }
+  },
+  "monitorPort": 8777
 }

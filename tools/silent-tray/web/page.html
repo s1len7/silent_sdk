@@ -8,10 +8,7 @@ __PAGE_CSS__</style><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@x
 <script src="https://cdn.jsdelivr.net/npm/@xterm/addon-webgl@0.18.0/lib/addon-webgl.js"></script>
 </head><body>
 <div class="bar">
-  <button data-view="nexus" class="on">Nexus</button>
-  <button data-view="main">Monitor</button>
-  <button data-view="m11">M11</button>
-  <button data-view="settings">Settings</button>
+  __VIEW_TABS__
   <span class="sep"></span>
   <button id="orb" class="on">오브</button>
   <button id="rain" class="on">레인</button>
@@ -24,16 +21,11 @@ __PAGE_CSS__</style><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@x
   <span id="msg"></span>
 <div id="fps" style="position:fixed;right:10px;top:8px;font-size:calc(var(--base-font) * 1.33);font-weight:bold;color:#7dff9a;background:rgba(0,0,0,.55);padding:2px 10px;border-radius:0;z-index:10">-fps</div>
 </div>
-<div id="scr" style="overflow:hidden"><div id="loading"><pre id="loadingBanner"></pre><div id="loadingLine"><span id="loadingSpin">⠋</span> <span id="loadingWord">LOADING</span></div></div></div>
+<div id="scr" style="overflow:hidden"><div id="loading"><pre id="loadingBanner"></pre><div id="loadingVersion"></div><div id="loadingLine"><span id="loadingSpin">⠋</span> <span id="loadingWord">LOADING</span></div></div></div>
 <div id="main">
   <div id="tuiAuthBanner" hidden>인증이 필요합니다. <b>Settings</b> 탭에서 로그인하거나 토큰으로 인증하면 켜기/끄기와 업데이트를 쓸 수 있습니다.</div>
   <div id="monUpd" hidden><span id="monVer" class="msub"></span>
     <button id="monUpdBtn">업데이트 확인</button> <span id="monUpdMsg" class="msub"></span></div>
-  <div id="monTop" class="msum">불러오는 중…</div>
-  <div class="msec-title">서비스 제어</div><div id="monList">불러오는 중…</div>
-  <div class="msec-title">장비별 SSH 상태</div><div id="monSsh">불러오는 중…</div>
-  <div class="msec-title">예약 작업</div><div id="monTasks">불러오는 중…</div>
-  <div class="msec-title">에이전트 프로세스</div><div id="monProcs">불러오는 중…</div>
   <div id="storageSummary"><span class="suname">Storage</span><span id="storageInfo">불러오는 중…</span><button id="storageOpen">상세</button></div>
   <div id="repo" style="display:none">
     <div id="repoBar">
@@ -76,9 +68,7 @@ __PAGE_CSS__</style><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@x
 <div id="settings">
   <h2>테마</h2>
   <div class="setRow" id="setThemes">
-    <button data-set-theme="crt-green" aria-pressed="false">CRT GREEN (crt-green)</button>
-    <button data-set-theme="ega" aria-pressed="false">EGA 16 (ega)</button>
-    <button data-set-theme="codec" aria-pressed="false">CODEC (codec)</button>
+    __THEME_BUTTONS__
     <span id="setThemeMsg"></span>
   </div>
   <h2>음성 백엔드</h2>
@@ -131,6 +121,7 @@ __PAGE_JS__</script><script>
 const _lf = SS.loadingFrames || "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏";
 let _li = 0;
 buildLoadingBanner();
+document.getElementById('loadingVersion').textContent = SS.versionLabel || '';
 setInterval(() => {
   const e = document.getElementById('loadingSpin');
   if (e) e.textContent = _lf[_li++ % _lf.length];

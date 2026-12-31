@@ -14,9 +14,11 @@ def _core():
     return core
 
 
-def get_pair_urls(port=8777, token=None, tailscale_ip=None, lan_ip=None):
+def get_pair_urls(port=None, token=None, tailscale_ip=None, lan_ip=None):
     """Return Tailscale/LAN pairing URLs for opening the mobile web UI from a phone."""
     import socket
+    if port is None:
+        import core as _c; port=_c.MONITOR_PORT
     from urllib.parse import quote
 
     urls = []

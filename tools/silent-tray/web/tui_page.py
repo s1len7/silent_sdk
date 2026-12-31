@@ -551,6 +551,9 @@ def render(view, frame_no, width, height, state, show_orb, chat_input="", minimi
         return tui.render_frame(_status_snapshot, color=True,
                                 max_width=width, max_height=height, theme=theme,
                                 sys_info=sys_snapshot(), storage_summary=storage)
+    if view in tui.PAGE_TITLES:
+        return tui.render_page_frame(view, _status_snapshot, width=width, height=height,
+                                     color=True, theme=theme)
     if view == "voice":
         return tui.render_voice_frame(width=width, height=height,
                                       frame_no=frame_no, state=state, color=True, theme=theme)
@@ -636,7 +639,7 @@ def page_html(port, config_path=None):
         "theme": tui.THEME,
         "baseFont": tui.BASE_FONT_PX,
         "states": list(tui.VOICE_STATES),
-        "views": ["nexus", "main", "m11", "settings"],
+        "views": ["main" if v == "monitor" else v for v in core.VIEW_ORDER],
         "banner": list(tui.COMPACT_BANNER),
         # 저사양 코드레인 기본값(tray-config.json tui.rain)
         "rain": core.get_tui_rain(config_path=config_path, base_dir=TRAY),
@@ -660,6 +663,7 @@ def page_html(port, config_path=None):
         "padH": tui.VIEWPORT_PAD_H,
         "loadingPulseMs": 1150,
         "loadingFrames": tui.SPINNER_FRAMES,
+        "versionLabel": core.get_version(TRAY).get("label", ""),
         # 화면 전환키는 TUI와 같은 tray-config.json(tui.keybindings) 단일 정본을 쓴다
         "keybindings": core.load_tui_keybindings(config_path=config_path, base_dir=TRAY),
         # 테마도 TUI와 같은 tray-config.json(tui.theme) 정본을 쓴다
@@ -669,7 +673,10 @@ def page_html(port, config_path=None):
         # M11 등 웹 DOM 화면의 크롬·패널 색이 따를 활성 테마 팔레트(core.THEMES 정본 그대로)
         "themePalette": core.get_theme_palette(active_theme),
     }
-    return (PAGE
+    labels={"nexus":"Nexus","monitor":"Monitor","services":"Services","ssh":"SSH","tasks":"Tasks","agents":"Agents","m11":"M11","settings":"Settings"}
+    tabs="\n".join(f'  <button data-view="{"main" if v=="monitor" else v}"{" class=\"on\"" if v=="nexus" else ""}>{labels.get(v,v)}</button>' for v in core.VIEW_ORDER)
+    theme_btns="\n".join(f'    <button data-set-theme="{n}" aria-pressed="false">{core.THEMES[n].get("label",n)} ({n})</button>' for n in core.THEME_NAMES)
+    return (PAGE.replace("__VIEW_TABS__",tabs).replace("__THEME_BUTTONS__",theme_btns)
             .replace("__RAIN_GLYPHS_JSON__", json.dumps(tui.RAIN_GLYPHS))
             .replace("__SILHOUETTE_JSON__", json.dumps(tui.AGENT_SILHOUETTE, ensure_ascii=False))
             .replace("__SS_JSON__", json.dumps(ss, ensure_ascii=False))

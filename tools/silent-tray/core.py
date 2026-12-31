@@ -184,10 +184,16 @@ from core_tui_settings import (
     step_view,
 )
 
-# 탭 화면 순환 순서(4탭): nexus → monitor → m11 → settings → (nexus)
-# Storage는 Monitor 안의 하위 뷰(d 키/클릭)라 순환 목록에 없다.
-# VUI(스크린세이버)는 Nexus 채팅창 최소화([_])와 같은 화면이라 순환 목록에서 뺐다.
-VIEW_ORDER = ("nexus", "monitor", "m11", "settings")
+# 탭 순서 단일 정본: 콘솔 표시·클릭·방향키 순환·웹 탭 버튼·숫자키가 전부 이 순서를 쓴다.
+# Storage는 Monitor 안의 하위 뷰(d 키/클릭)라 목록에 없다.
+def monitor_port(config_path=None):
+    try:
+        cfg=json.loads(Path(config_path or DEFAULT_CONFIG_PATH).read_text(encoding="utf-8"))
+        return int(cfg.get("monitorPort") or 8777)
+    except Exception:
+        return 8777
+MONITOR_PORT = monitor_port()
+VIEW_ORDER = ("nexus", "monitor", "services", "ssh", "tasks", "agents", "m11", "settings")
 
 
 # --- 크로스플랫폼 OS 어댑터(platform_ops.py) 얇은 연결 ---
