@@ -183,12 +183,18 @@ class CaptionScriptContractTest(unittest.TestCase):
         self.assertIn("ShowWithoutActivation", text)
         self.assertNotIn("-Text", text)
 
-    def test_wakeword_passes_shared_state_path_not_text(self):
+    def test_caption_launcher_uses_shared_state_path_not_text(self):
+        core_src = (TRAY_DIR / "core_voice.py").read_text(encoding="utf-8")
+        self.assertIn("-StatePath", core_src)
+        self.assertIn("voice_caption_path(", core_src)
+        self.assertIn("caption.ps1", core_src)
+        self.assertNotIn("show_caption(", core_src)
         src = (TOOL_DIR / "wakeword.py").read_text(encoding="utf-8")
-        self.assertIn("-StatePath", src)
-        self.assertIn("core.voice_caption_path()", src)
+        self.assertIn("core.spawn_caption_window()", src)
+        self.assertIn("core.stop_caption_window()", src)
         self.assertNotIn('"-Text"', src)
         self.assertNotIn("show_caption(", src)
+        self.assertNotIn("conhost", src)
 
 
 class WakewordStageTest(unittest.TestCase):

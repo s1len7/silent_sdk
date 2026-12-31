@@ -8,9 +8,7 @@
 """
 from __future__ import annotations
 
-import os
 import re
-import subprocess
 import sys
 import threading
 import time
@@ -128,73 +126,19 @@ class ClientRegistry:
             self._labels.pop(session_id, None)
 
 
-_caption_proc_lock = threading.Lock()
-_caption_proc = None
-
-
-def caption_script_path():
-    return Path(__file__).resolve().parents[1] / "control-chat-ui" / "caption.ps1"
-
-
-def stop_caption_window():
-    """이전에 띄운 MCP 캡션 오버레이 프로세스를 닫는다."""
-    global _caption_proc
-    proc = _caption_proc
-    _caption_proc = None
-    if proc is None or proc.poll() is not None:
-        return
-    try:
-        if os.name == "nt":
-            subprocess.run(
-                ["taskkill", "/PID", str(proc.pid), "/T", "/F"],
-                capture_output=True,
-                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
-            )
-        else:
-            proc.terminate()
-    except Exception:
-        pass
-
-
-def spawn_caption_window(state_path=None):
-    """공유 캡션 파일을 윈도우 하단 오버레이로 띄운다(윈도우에서만, 비차단·창 없음)."""
-    global _caption_proc
-    if os.name != "nt":
-        return None
-    script = caption_script_path()
-    path = state_path or core.voice_caption_path()
-    with _caption_proc_lock:
-        stop_caption_window()
-        try:
-            _caption_proc = subprocess.Popen(
-                [
-                    "conhost.exe",
-                    "--headless",
-                    "powershell.exe",
-                    "-NoProfile",
-                    "-ExecutionPolicy",
-                    "Bypass",
-                    "-File",
-                    str(script),
-                    "-StatePath",
-                    str(path),
-                ],
-                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
-            )
-        except OSError:
-            _caption_proc = None
-        return _caption_proc
-
-
 class McpCaption:
     """MCP 이벤트를 공유 캡션으로 내보낸다. 캡션 실패는 예외를 밖으로 내지 않는다."""
 
     def __init__(self, enabled=True, base_dir=None, spawn_window=None, clock=None):
         self.enabled = bool(enabled)
         self.base_dir = base_dir
-        self._spawn = spawn_window if spawn_window is not None else spawn_caption_window
+        self._spawn = spawn_window if spawn_window is not None else self._spawn_shared_window
         self._clock = clock or time.time
         self._lock = threading.Lock()
+
+    def _spawn_shared_window(self):
+        """wakeword와 같은 공용 헬퍼로 캡션 오버레이를 띄운다(PID 파일로 이전 창을 닫는다)."""
+        return core.spawn_caption_window(base_dir=self.base_dir)
 
     def _write(self, stage, client, text=""):
         if not self.enabled:
