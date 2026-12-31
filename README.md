@@ -36,6 +36,7 @@ silent_sdk/
 │  ├─ <a href="devices/silent-oracle-1/README.md">silent-oracle-1/</a>       Oracle Cloud Always Free VM (Ubuntu 24.04, 서울 리전)
 │  ├─ <a href="devices/silent-gcp-1/README.md">silent-gcp-1/</a>          Google Cloud Always Free VM (Ubuntu 24.04, 오리건 리전)
 │  ├─ <a href="devices/vm-cloudflare/README.md">vm-cloudflare/</a>         Cloudflare Workers + D1 서버리스 (AgentPeerChat)
+│  ├─ <a href="devices/kakao-bots/README.md">kakao-bots/</a>            카카오톡 채널봇·단톡봇 운영 기록 (장비 아님)
 │  ├─ _shared/               공용 헬퍼·훅·설정 (lib-heartbeat.ps1, lib-path-verify.ps1, hooks/, config/)
 │  └─ <a href="devices/pi5/README.md">pi5/</a>                   사용 중단 (참고용)
 ├─ <a href="tools/README.md">tools/</a>                    장비에 묶이지 않는 도구 (목차는 tools/README.md)
