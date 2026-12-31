@@ -54,6 +54,11 @@ uv run tools/silent-tray/control-chat-ui/wakeword.py --profile muse --wav sample
 마이크로 호출어(기본 `ok_nabu`, "오케이 나부")를 듣다가 감지되면 위 `voice` 액션을 실행해
 대상 앱의 받아쓰기를 켠다. 모델은 openWakeWord 내장 이름이나 직접 학습한
 `.onnx` 경로를 쓴다. 한국어 호출어 모델은 내장돼 있지 않다.
+
+마이크 입력은 리더 스레드(`MicFrameReader`)가 전담해 매 프레임 실측 레벨
+(`tmp/voice-level.json`)을 갱신하고, 읽은 프레임을 큐에 넣는다. 웨이크워드 루프와
+발화 녹음(`record_utterance`)은 그 큐에서 프레임을 꺼내 쓰므로 상태 확인·STT 중에도
+스펙트럼 실측 레벨이 끊기지 않는다. 큐가 가득 차면 가장 오래된 프레임부터 버린다.
 python tools/silent-tray/control-chat-ui/server.py --cli list-rooms --profile muse
 python tools/silent-tray/control-chat-ui/server.py --cli select-room --profile muse --room silent-sdk
 python tools/silent-tray/control-chat-ui/server.py --cli status --profile kakao
