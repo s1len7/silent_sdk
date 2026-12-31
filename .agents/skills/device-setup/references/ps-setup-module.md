@@ -47,6 +47,9 @@ Write-Host '<Feature> setup done'
   ```
 - 파일 쓰기는 `[IO.File]::WriteAllText($path, $text, (New-Object Text.UTF8Encoding($false)))` (Set-Content는 ANSI, Out-File은 BOM)
 - `ConvertTo-Json`은 `-Depth`를 충분히 준다 (기본 2)
+- 빈 값·`$null`의 `.Count`·`.Length`·속성 접근은 실패한다. `if ($array -and $array.Count -gt 0)`, `if ($text) { $text.Length }`처럼 있는지 먼저 확인한다
+- `try` 블록 안에서 `return`하지 않는다. 값을 변수에 담아 `try/catch` 밖에서 반환한다
+- 배열은 `$array = @()`로 선언해 `+=`로 추가하고, 경로는 문자열을 잇지 말고 `Join-Path`로 만든다
 - 비밀값을 받는 명령은 stdin으로 넘기고, 그 명령의 출력은 버린다 (값이 되풀이돼 찍힐 수 있음)
 
 ## 검증 절차
