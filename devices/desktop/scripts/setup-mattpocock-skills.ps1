@@ -113,7 +113,10 @@ function Install-ToolPlugin {
         return
     }
     $code = Invoke-Logged -File $File -Arguments @('plugin', 'marketplace', 'add', $Marketplace)
-    Assert-ExitCode -Code $code -What "$Label plugin marketplace add $Marketplace"
+    if ($code -ne 0) {
+        # Already-registered marketplace is fine; the install step below decides
+        Write-LogConsole 'setup-mattpocock-skills' "${Label}: marketplace add returned $code (already registered?), continuing"
+    }
     $code = Invoke-Logged -File $File -Arguments @('plugin', $Verb, $Id)
     Assert-ExitCode -Code $code -What "$Label plugin $Verb $Id"
     $after = Get-PluginList -File $File
@@ -238,7 +241,7 @@ if ((Test-Path $geminiHome) -or (Get-AgentExePath -Name 'gemini')) {
     } else {
         try {
             foreach ($folder in @('skills/engineering', 'skills/productivity')) {
-                $code = Invoke-Logged -File $gemini -Arguments @('skills', 'install', 'https://github.com/mattpocock/skills.git', '--path', $folder)
+                $code = Invoke-Logged -File $gemini -Arguments @('skills', 'install', 'https://github.com/mattpocock/skills.git', '--path', $folder, '--consent')
                 Assert-ExitCode -Code $code -What "gemini skills install ($folder)"
             }
             $script:didWork = $true
