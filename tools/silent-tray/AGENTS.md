@@ -11,6 +11,11 @@ README는 비개발자 표현으로 쓰고, 기술적인 내용은 이 문서에
 - TUI 화면 렌더링은 `tui.py`와 그 화면 모듈(`tui_style.py`·`tui_screensaver.py`·`tui_voice.py`·`tui_nexus.py`·`tui_monitor.py`·`tui_repo.py`·`tui_m11.py`·`tui_shell.py`)에서만 한다. `tui.py`는 진입점으로 남아 공개 이름을 재수출하므로 외부·웹은 계속 `tui.<이름>`을 쓴다. 웹은 서버 프레임을 표시만 하고, 같은 화면을 자바스크립트로 다시 그리지 않는다.
 - 탭·화면 이름도 이 구분을 드러낸다. 콘솔 화면 이름은 `TUI Monitor`(웹 탭 라벨은 `Monitor`, `data-view="main"`)다. 구 `GUI Monitor` 탭은 없앴고 그 기능은 `Monitor` 탭과 `Settings` 탭으로 합쳤다. 웹·TUI 탭은 `Nexus`·`Monitor`·`M11`·`Settings` 4개이며 `SS["views"]`와 1:1로 맞춘다(독립 채팅 탭은 없앴고 채팅은 `Nexus` 패널에만 있다). `Storage`는 별도 탭이 아니라 `Monitor` 안의 요약과 상세 뷰(`d`/클릭, `/storage`·`/용량`·`/repo`·`/disk`·`/디스크`)다.
 
+## 공용 코어 모듈 구조
+
+- `core.py`는 진입점·재수출 파사드다. 구현은 책임별 `core_config.py`(경로·메타·설정 IO)·`core_update.py`(버전·업데이트)·`core_status.py`(프로세스·작업·포트·SSH·스냅샷, `_lock`/`_cache`)·`core_service.py`(시작/중지)·`core_voice.py`(음성 상태·진단·캡션·레벨)·`core_voice_backend.py`(음성 백엔드 전환)·`core_net.py`(페어링 주소·agent-bridge 채팅)·`core_tui_settings.py`(테마·전환키·앱 쉘·채팅 높이·Settings)에 나뉘고, `core.py`가 모든 공개/비공개 이름을 그대로 재수출한다. 외부·웹·테스트는 계속 `core.<이름>`을 쓴다.
+- 하위 `core_*.py`는 다른 하위 모듈의 함수나 기본 경로(`HERE`)를 호출할 때 `core` 파사드를 호출 시점에(`_core()`) 거친다. 그래서 테스트가 `core.list_processes`·`core.stop_service`·`core.HERE`·`core.read_voice_level` 등을 몽키패치해도 예전처럼 동작한다.
+
 ## 화면 전환키
 
 - TUI·웹 공통 화면 전환키는 `tray-config.json`의 `tui.keybindings`(`prevView`/`nextView`, 기본 `left`/`right`)가 단일 정본이다. `core.load_tui_keybindings()`가 기본값과 병합해 읽고(TUI `run_tui`와 웹 `web/tui_page.py` → `SS.keybindings`), 잘못된 설정은 기본값으로 폴백한다.
@@ -26,7 +31,7 @@ README는 비개발자 표현으로 쓰고, 기술적인 내용은 이 문서에
 ## Settings 탭
 
 - `Settings` 탭은 `tray-config.json`을 단일 정본으로 테마(`tui.theme`)·음성 백엔드(`voice.backend`)·화면 전환키(`tui.keybindings`)·저사양 코드레인 기본값(`tui.rain`)·인증(로그인/토큰)을 한곳에서 편집한다.
-- `GET /api/settings`는 `read_allowed(query)`, `POST /api/settings`는 `authenticated(query)`를 검증한다. 저장은 `core.save_tui_settings()`가 검증 후 `_save_raw_config()`로 원자적 UTF-8(`.tmp` → `os.replace`) 저장하며, 잘못된 값은 400이고 파일을 바꾸지 않는다. 테마·전환키·`rain`의 읽기/쓰기 정본은 `core.py` 한 곳이다.
+- `GET /api/settings`는 `read_allowed(query)`, `POST /api/settings`는 `authenticated(query)`를 검증한다. 저장은 `core.save_tui_settings()`가 검증 후 `_save_raw_config()`로 원자적 UTF-8(`.tmp` → `os.replace`) 저장하며, 잘못된 값은 400이고 파일을 바꾸지 않는다. 테마·전환키·`rain`의 읽기/쓰기 정본은 `core_tui_settings.py` 한 곳이고 `core.py`가 그대로 재수출한다.
 
 ## 싱글톤 구조
 
@@ -78,7 +83,7 @@ README는 비개발자 표현으로 쓰고, 기술적인 내용은 이 문서에
 
 ## 음성 캡션 공유 계약
 
-- 음성 캡션의 정본은 `core.py`의 캡션 계약(`CAPTION_STAGES`·`CAPTION_TTL`·`format_caption`·`write_voice_caption`/`read_voice_caption`/`clear_voice_caption`)과 공유 파일 `tmp/voice-caption.json`이다. `wakeword.py`의 `set_stage`가 `stage`·`speaker`·`text`로 기록하고, 윈도우 오버레이 `control-chat-ui/caption.ps1`(인자 `-StatePath`, 상태 파일에서 `label`·`tone`·`expires_at`을 읽음)과 TUI Nexus 캡션(`tui.render_nexus_frame` → `core.voice_caption`)이 같은 기록을 읽는다.
+- 음성 캡션의 정본은 `core_voice.py`의 캡션 계약(`CAPTION_STAGES`·`CAPTION_TTL`·`format_caption`·`write_voice_caption`/`read_voice_caption`/`clear_voice_caption`)과 공유 파일 `tmp/voice-caption.json`이다(`core.py`가 재수출). `wakeword.py`의 `set_stage`가 `stage`·`speaker`·`text`로 기록하고, 윈도우 오버레이 `control-chat-ui/caption.ps1`(인자 `-StatePath`, 상태 파일에서 `label`·`tone`·`expires_at`을 읽음)과 TUI Nexus 캡션(`tui.render_nexus_frame` → `core.voice_caption`)이 같은 기록을 읽는다.
 - 문구·발화자 접두사·최대 길이(`CAPTION_MAX_CHARS`=64)·줄바꿈 정규화·단계별 표시 시간·점 색(`recording`만 빨강)을 `wakeword.py`나 `caption.ps1`, `tui.py`에 따로 적지 않는다. 새 단계는 `CAPTION_STAGES`/`CAPTION_TTL`에만 추가한다.
 - TUI 캡션 줄은 `tui.nexus_caption_layout`이 스펙트럼·SYS 패널·시계·진단·힌트 줄을 피해 정하고 다른 오버레이들 뒤에 마지막으로 그린다. `caption.ps1`은 UTF-8 BOM + CRLF를 유지하고, 포커스 없음(`ShowWithoutActivation`·WS_EX_NOACTIVATE)과 클릭 통과(WS_EX_TRANSPARENT)를 핸들 생성 시점에 정한다.
 
