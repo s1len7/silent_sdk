@@ -1,0 +1,23 @@
+# Email Routing → Webhook Worker 뼈대. desktop 클론에서 배포한다(vm-cloudflare 규칙).
+# 비밀값은 `wrangler secret put`으로만 넣고 여기 저장소에 적지 않는다:
+#   wrangler secret put WEBHOOK_URL
+#   wrangler secret put WEBHOOK_SECRET
+# Telemetry: none. Ads: none.
+name = "email-push-webhook"
+main = "worker.js"
+compatibility_date = "2026-12-31"
+workers_dev = false
+
+[vars]
+# 쉼표로 구분한 허용 목록. 비우면 모두 허용.
+# 형식: 정확한 주소(owner@example.com), 도메인(*@example.com 또는 @example.com), 전체(*)
+ALLOWED_TO = ""
+ALLOWED_FROM = ""
+# 웹훅 실패·미설정 시 대신 전달할 주소. 비우면 설정 누락은 거절, 일시 실패는 4xx 반환.
+FORWARD_TO = ""
+# 0이면 원문을 읽지 않음(미리보기·첨부 정보 없음). 기본 500자.
+PREVIEW_MAX_CHARS = "500"
+# 원문에서 읽을 최대 바이트. 1024..1048576 범위.
+RAW_SCAN_MAX_BYTES = "65536"
+# 웹훅 제한 시간(ms). 100..30000 범위.
+WEBHOOK_TIMEOUT_MS = "10000"

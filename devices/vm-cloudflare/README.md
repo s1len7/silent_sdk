@@ -50,6 +50,12 @@
 - [supabase](https://supabase.com/)
 | [E-R 다이어그램](projects/kakao-skill/README.md)
 
+### email-push-webhook
+
+- Setup: 없음(뼈대만 있음, 미배포). 배포하면 desktop 클론에서 `devices/vm-cloudflare/projects/email-push-webhook`으로 `wrangler deploy`
+- Email Routing으로 받은 메일 메타데이터와 짧은 미리보기를 서명된 JSON 웹훅으로 POST
+- 비밀값: `WEBHOOK_URL`·`WEBHOOK_SECRET`은 Worker secret에만 두고 저장소에 적지 않음
+
 ### gmail-watch-webhook
 
 - Setup: 없음. desktop 클론에서 `devices/vm-cloudflare/projects/gmail-watch-webhook`의 `wrangler deploy`로 배포
