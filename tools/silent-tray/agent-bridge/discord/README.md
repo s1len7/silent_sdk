@@ -19,13 +19,15 @@ Discord의 에이전트 봇들을 기존 [`agent-bridge`](../README.md)로 연�
 
 | 파일 | 역할 |
 | --- | --- |
-| `bridge.py` | Gateway 수신 → 허용 목록·멘션 판정 → `agent-bridge /v1/chat/completions` → REST 답장. `--check-config`, `--invite-url <application_id>` 포함 |
+| `bridge.py` | 진입점(facade): Gateway 수신 → 허용 목록·멘션 판정 → `agent-bridge /v1/chat/completions` → REST 답장. 분리된 모듈의 공개 이름을 모두 재노출하며 `--check-config`, `--invite-url <application_id>` 포함 |
 | `run.ps1` | `Get-SilentSecret.ps1`(환경변수 → Bitwarden `bw-session` → `.env`)로 토큰 자동 로드 후 실행 (`RELAY_TOKEN` 미지정 시 `tools/silent-tray/agent-bridge/config.json`의 `token` 자동 폴백) |
 | `run.bat` | Windows 탐색기 실행용 래퍼 (`chcp 65001`, 종료 시 `pause`) |
 | `setup-discord-bridge.ps1` | 로그온 예약 작업 `discord-agent-bridge` 등록 (`-CheckOnly` 상태 확인, `-Remove` 제거). 등록만 하고 시작하지 않음 |
 | `config.example.json` | 프로필 16개 예시 설정 (비밀값 미포함). 실제 설정은 `config.json`으로 복사해 쓰며 git에 넣지 않음 |
 | `tests/test_bridge.py` | 모의 Gateway·REST 기반 단위 테스트 |
 | `PLAN.md` | 계획, 기본값 결정, 구현 기록, 미검증 항목 |
+
+브리지 실행 코드는 `bridge.py`(진입점·공개 이름 재노출·`DiscordProfileBridge`·`main`)와 책임별 모듈 `bridge_config.py`(상수·로그·Gateway 인텐트·초대 URL·설정 검증), `bridge_messages.py`(메시지 판정·프롬프트/문맥 구성·승인 버튼·첨부 추출), `bridge_rest.py`(Discord REST 클라이언트), `bridge_websocket.py`(RFC 6455 웹소켓 클라이언트), `bridge_recovery.py`(오프라인 사유·quota 회복 시각), `bridge_presence.py`(상태·presence·백엔드 상태·오프라인 쿨다운), `bridge_handlers.py`(메시지 처리·맥락 판정·릴레이 호출·워커 루프), `bridge_approvals.py`(승인 버튼 상호작용), `bridge_gateway.py`(Gateway 연결·resume·catch-up·하트비트)로 나뉘어 있다. 실행과 import는 기존처럼 `bridge.py`만 쓰며, 분리된 모듈의 이름은 `bridge.py`가 모두 재노출한다.
 
 공통 부분(로그 형식, 프롬프트 파싱, Relay 호출, 긴 텍스트 나누기)은
 [`../bridge-client/relay_client.py`](../bridge-client/relay_client.py)에 있고 agentpeerchat 포트와 함께 쓴다.
