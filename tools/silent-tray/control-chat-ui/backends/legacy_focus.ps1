@@ -53,6 +53,8 @@ function Get-ElementList($win) {
 
 function Test-QuotaLimited($elements) {
     foreach ($el in $elements) {
+        # 채팅 메시지 본문에 문구가 인용돼도 한도로 오인하지 않게 메시지 행은 제외한다.
+        if ($el.Current.ClassName -eq "chat_row") { continue }
         if ($el.Current.Name -match "사용량 한도에 도달") { return $true }
     }
     return $false
