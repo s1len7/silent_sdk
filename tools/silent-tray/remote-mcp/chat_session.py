@@ -39,6 +39,8 @@ LATE_RESULT_CLEANUP_SECONDS = 90
 DEFAULT_TIMEOUT_SECONDS = 30
 DEFAULT_POLL_SECONDS = 3
 MAX_CLOSED_IDS = 20
+# 세션 시작·종료 문구 접두사. config.json의 sender_prefix로 바꿀 수 있다.
+DEFAULT_SENDER_PREFIX = "[Muse] "
 
 CHAT_TOOLS = [
     {
@@ -322,11 +324,13 @@ class ChatSessionManager:
         worker: Callable[..., dict[str, Any]] = _default_worker,
         sleep: Callable[[float], None] = time.sleep,
         monotonic: Callable[[], float] = time.monotonic,
+        sender_prefix: str = DEFAULT_SENDER_PREFIX,
     ) -> None:
         self.state_path = Path(state_path)
         self.worker = worker
         self.sleep = sleep
         self.monotonic = monotonic
+        self.sender_prefix = sender_prefix if isinstance(sender_prefix, str) else DEFAULT_SENDER_PREFIX
         self.lock = threading.Lock()
 
     # 상태 파일 입출력
@@ -498,7 +502,7 @@ class ChatSessionManager:
             if error or baseline is None:
                 return error or {"ok": False, "error": "read failed"}
             session_id = uuid.uuid4().hex[:12]
-            intro = f"[Pickle 세션 시작 {session_id}] 주제: {topic}. 짧게 답해 주세요."
+            intro = f"{self.sender_prefix}[Pickle 세션 시작 {session_id}] 주제: {topic}. 짧게 답해 주세요."
             started_at = _now_iso()
 
             def before_send() -> None:
@@ -639,7 +643,7 @@ class ChatSessionManager:
             active = state["active"]
             session_id = active["session_id"]
             message = str(arguments.get("message") or "").strip()
-            closing = message or f"[Pickle 세션 종료 {session_id}] 수고하셨습니다."
+            closing = message or f"{self.sender_prefix}[Pickle 세션 종료 {session_id}] 수고하셨습니다."
             if self._remaining(deadline) > 0:
                 sent = self.worker(
                     "send", text=closing, timeout_seconds=self._remaining(deadline)

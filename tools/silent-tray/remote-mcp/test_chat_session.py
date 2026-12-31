@@ -116,6 +116,25 @@ class TestChatSession(unittest.TestCase):
         self.assertFalse(reused["ok"])
         self.assertEqual(reused["error"], "session_closed")
 
+    def test_sender_prefix_from_config(self):
+        manager = ChatSessionManager(
+            state_path=self.state_path,
+            worker=self.worker,
+            sleep=lambda s: self.clock.__setitem__(0, self.clock[0] + s),
+            monotonic=lambda: self.clock[0],
+            sender_prefix="[테스트] ",
+        )
+        opened = manager.call_tool(
+            "pickle_chat_open", {"topic": "접두사", "timeout_seconds": 30, "poll_seconds": 1}
+        )
+        self.assertTrue(opened["ok"], opened)
+        self.assertTrue(self.worker.sent_texts[0].startswith("[테스트] [Pickle 세션 시작"))
+        closed = manager.call_tool(
+            "pickle_chat_close", {"session_id": opened["session_id"]}
+        )
+        self.assertTrue(closed["ok"], closed)
+        self.assertTrue(self.worker.sent_texts[-1].startswith("[테스트] [Pickle 세션 종료"))
+
     def test_second_open_rejected(self):
         opened = self.manager.call_tool("pickle_chat_open", {"topic": "첫째", "timeout_seconds": 30})
         self.assertTrue(opened["ok"], opened)
