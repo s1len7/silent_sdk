@@ -59,3 +59,4 @@ flowchart LR
 | [safe-delete](safe-delete/README.md) | 예약 작업 삭제 전 XML 백업 검증 래퍼 (백업 실패 시 삭제 중단) |
 | [diff-html](diff-html/README.md) | `git diff`(신규 파일 포함)를 폰용 색상 HTML로 생성, 수정 보고 첨부용 |
 | [gen-llms-txt](gen-llms-txt/README.md) | 루트 `llms.txt` 목차 자동 생성·최신성 검사(`--check`) |
+| [list-skills](list-skills/README.md) | `.agents/skills` 스킬을 출처(`external`·`adapted`·`custom`)별로 조회하고 스킬 README 생성·검사 |

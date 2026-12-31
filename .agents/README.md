@@ -53,6 +53,8 @@
 
 ## 스킬 목록
 
+출처(`external`·`adapted`·`custom`)별 요약표는 [skills/README.md](skills/README.md)에 있고, `python3 tools/list-skills/list_skills.py --origin <origin>`로 조회한다. 아래 표는 스킬별 쓰는 때와 원본이다.
+
 | 스킬 | 쓰는 때 | 원본 |
 | --- | --- | --- |
 | [skill-creator](skills/skill-creator/SKILL.md) | 새 스킬을 만들거나 기존 스킬을 크게 고칠 때 | [anthropics/skills](https://github.com/anthropics/skills) (`skills/skill-creator`, Apache-2.0) |

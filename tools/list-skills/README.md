@@ -1,0 +1,25 @@
+# list-skills
+
+`.agents/skills/*/SKILL.md` frontmatter와 `.agents/skills-lock.json`에서 스킬 목록을 읽어 출처(`external`·`adapted`·`custom`)별 표 또는 JSON으로 출력하고, [스킬 README](../../.agents/skills/README.md)를 생성·검사하는 도구다. 표준 라이브러리만 쓰며 다른 도구에 의존하지 않는다.
+
+| 파일 | 역할 |
+| --- | --- |
+| `list_skills.py` | 스킬 목록 조회(`--origin`, `--format`), 스킬 README 생성(`--write`)·최신성 검사(`--check`) |
+
+## 사용
+
+저장소 루트에서 실행한다.
+
+```bash
+python3 tools/list-skills/list_skills.py                  # 전체 표
+python3 tools/list-skills/list_skills.py --origin adapted # 출처별 필터
+python3 tools/list-skills/list_skills.py --format json    # JSON
+python3 tools/list-skills/list_skills.py --write          # README 재생성
+python3 tools/list-skills/list_skills.py --check          # 불일치 시 exit 1
+```
+
+- `--origin` 값: `all`(기본), `external`, `adapted`, `custom`.
+- `--format` 값: `markdown`(기본), `json`.
+- `--write`와 `--check`는 서로 배타적이며, `--write`는 항상 전체 출처를 쓴다.
+- 그룹 순서는 `external` → `adapted` → `custom`, 그룹 안은 이름 오름차순이다.
+- `--check`는 [`.githooks/check-skill-metadata.sh`](../../.githooks/check-skill-metadata.sh)에서도 실행한다.

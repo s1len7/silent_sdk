@@ -79,4 +79,9 @@ then
     fail=1
 fi
 
+# .agents/skills/README.md가 SKILL.md frontmatter·skills-lock.json과 일치하는지 검사한다.
+if [ -f tools/list-skills/list_skills.py ]; then
+    $PYBIN tools/list-skills/list_skills.py --check || fail=1
+fi
+
 exit "$fail"
