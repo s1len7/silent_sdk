@@ -189,6 +189,157 @@ class MacrosTests(unittest.TestCase):
         with self.assertRaises(macros.MacroError):
             macros.validate_macro("bad", {"steps": [{"type": "sleep", "ms": -1}]})
 
+    def test_key_combo_normalization(self):
+        spec = {
+            "steps": [
+                {"type": "key", "key": "Tab"},
+                {"type": "key", "key": "CTRL+A"},
+                {"type": "key", "key": "control+shift+t"},
+                {"type": "key", "key": "menu+tab"},
+                {"type": "key", "key": "alt+tab"},
+                {"type": "key", "key": " ctrl + v "},
+                {"type": "key", "key": "ctrl+0"},
+                {"type": "key", "key": "shift+enter"},
+            ]
+        }
+        steps = macros.validate_macro("demo", spec)
+        self.assertEqual(
+            [step["key"] for step in steps],
+            [
+                "tab",
+                "ctrl+a",
+                "ctrl+shift+t",
+                "alt+tab",
+                "alt+tab",
+                "ctrl+v",
+                "ctrl+0",
+                "shift+enter",
+            ],
+        )
+
+    def test_key_combo_validation_errors(self):
+        bad_keys = [
+            "",
+            "   ",
+            "ctrl",
+            "menu",
+            "control+shift",
+            "meta+a",
+            "hyper+a",
+            "win+a",
+            "ctrl++a",
+            "+a",
+            "ctrl+",
+            "ctrl+ctrl+a",
+            "ctrl+f99",
+            "ctrl+ab",
+            "ctrl+?",
+            "a+ctrl",
+            "ctrl+a+b",
+            123,
+        ]
+        for bad in bad_keys:
+            with self.subTest(key=bad):
+                with self.assertRaises(macros.MacroError):
+                    macros.validate_macro("bad", {"steps": [{"type": "key", "key": bad}]})
+        with self.assertRaises(macros.MacroError):
+            macros.validate_macro("bad", {"steps": [{"type": "key"}]})
+
+    def test_send_key_combo_event_order(self):
+        events = []
+        macros.send_key_combo("ctrl+shift+t", lambda vk, is_up: events.append((vk, is_up)))
+        self.assertEqual(
+            events,
+            [
+                (0x11, False),
+                (0x10, False),
+                (ord("T"), False),
+                (ord("T"), True),
+                (0x10, True),
+                (0x11, True),
+            ],
+        )
+
+    def test_send_key_combo_aliases_and_single_key(self):
+        events = []
+        macros.send_key_combo("control+a", lambda vk, is_up: events.append((vk, is_up)))
+        self.assertEqual(
+            events,
+            [(0x11, False), (ord("A"), False), (ord("A"), True), (0x11, True)],
+        )
+        single = []
+        macros.send_key_combo("tab", lambda vk, is_up: single.append((vk, is_up)))
+        self.assertEqual(single, [(0x09, False), (0x09, True)])
+
+    def test_send_key_combo_releases_modifiers_in_reverse_on_failure(self):
+        events = []
+
+        def failing_main(vk, is_up):
+            events.append((vk, is_up))
+            if vk == ord("C") and not is_up:
+                raise macros.MacroError("SendInput failed")
+
+        with self.assertRaises(macros.MacroError):
+            macros.send_key_combo("ctrl+alt+c", failing_main)
+        self.assertEqual(
+            events,
+            [
+                (0x11, False),
+                (0x12, False),
+                (ord("C"), False),
+                (0x12, True),
+                (0x11, True),
+            ],
+        )
+
+        mod_events = []
+
+        def failing_modifier(vk, is_up):
+            mod_events.append((vk, is_up))
+            if vk == 0x12 and not is_up:
+                raise macros.MacroError("modifier down failed")
+
+        with self.assertRaises(macros.MacroError):
+            macros.send_key_combo("ctrl+alt+c", failing_modifier)
+        self.assertEqual(
+            mod_events,
+            [(0x11, False), (0x12, False), (0x11, True)],
+        )
+
+        up_events = []
+
+        def failing_main_up(vk, is_up):
+            up_events.append((vk, is_up))
+            if vk == ord("C") and is_up:
+                raise macros.MacroError("main key up failed")
+
+        with self.assertRaises(macros.MacroError):
+            macros.send_key_combo("ctrl+alt+c", failing_main_up)
+        self.assertEqual(
+            up_events,
+            [
+                (0x11, False),
+                (0x12, False),
+                (ord("C"), False),
+                (ord("C"), True),
+                (0x12, True),
+                (0x11, True),
+            ],
+        )
+
+    def test_run_macro_sends_normalized_key_combo(self):
+        spec = {"demo": {"steps": [{"type": "key", "key": "Control+V"}]}}
+        keys = []
+        trace = macros.run_macro(
+            "demo",
+            spec,
+            apply=True,
+            sender_text=lambda s: None,
+            sender_key=keys.append,
+        )
+        self.assertEqual(keys, ["ctrl+v"])
+        self.assertEqual(trace[0]["key"], "ctrl+v")
+
     def test_dpapi_fails_loudly_on_non_windows(self):
         if sys.platform != "win32":
             with self.assertRaises(macros.MacroError):
