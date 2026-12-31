@@ -6,7 +6,7 @@
 - 조회: `python3 tools/list-skills/list_skills.py --origin external|adapted|custom|all`
 - JSON: `python3 tools/list-skills/list_skills.py --format json`
 - 최신성 검사: `python3 tools/list-skills/list_skills.py --check`
-- 스킬 추가·관리 규칙: [.agents/README.md](../README.md)
+- 스킬 추가·관리 규칙: `.agents/README.md`
 
 ## external (9)
 
