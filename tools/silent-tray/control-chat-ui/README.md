@@ -128,6 +128,9 @@ Piper 한국어 음성 모델(`ko_KR-kss-medium`, 약 63MB)은 처음 한 번 �
 단계는 `listening`·`recording`·`recognizing`·`asking`·`speaking`·`no_speech`·
 `uncertain`·`no_reply`·`unavailable`·`error`이고, `asking`/`speaking`/`recognized`는
 인식된 말을 캡션 뒤에 덧붙인다. TTS 재생이 끝나면 두 화면의 캡션을 함께 지운다.
+윈도우 오버레이 실행은 `core.spawn_caption_window()`·`core.stop_caption_window()`
+공용 헬퍼가 맡는다(이전 창 PID는 `tmp/voice-caption.pid`로 기록해 트리째 닫고,
+MCP 캡션(`remote-mcp/mcp_caption.py`)과 같은 PID 파일을 쓴다).
 
 ## 웨이크워드 답변 인지 흐름
 

@@ -94,7 +94,7 @@ MCP 요청이 들어오면 `tools/silent-tray/core.py`의 공유 캡션 계약(`
 - 클라이언트 라벨 우선순위: `X-Client-Name` 헤더 → `initialize`의 `clientInfo.name`(세션 ID별로 기억) → `User-Agent` 첫 제품 토큰 → `MCP client`. 라벨은 제어문자·줄바꿈을 지우고 24자로 줄인다. 토큰·`Authorization` 헤더·요청 본문은 캡션에 넣지 않는다.
 - 음성 대화 캡션(`recording`·`speaking`)이 만료 전까지 살아 있으면 MCP 캡션은 그 단계를 덮어쓰지 않는다(`core.caption_voice_active`).
 - 캡션 기록·오버레이 실행이 실패해도 MCP 응답은 그대로 돌아간다(오류는 삼킨다).
-- 윈도우에서만 `conhost.exe --headless powershell.exe … caption.ps1 -StatePath …`를 `CREATE_NO_WINDOW`로 비차단 실행하고, 새 캡션을 띄우기 전에 이전 MCP 캡션 프로세스를 닫는다. 다른 OS에서는 파일 기록만 한다.
+- 윈도우에서만 `core.spawn_caption_window(base_dir=...)` 공용 헬퍼가 `conhost.exe --headless powershell.exe … caption.ps1 -StatePath …`를 `CREATE_NO_WINDOW`로 비차단 실행한다. 새 캡션을 띄우기 전에 `tmp/voice-caption.pid`에 기록된 이전 캡션 창(wakeword가 띄운 창 포함)을 `core.stop_caption_window()`로 트리째 닫는다. 다른 OS에서는 파일 기록만 한다.
 - `config.json`에 `"caption_enabled": true`(기본 켜짐, `false`면 끔)를 두면 MCP 캡션을 끌 수 있다.
 
 ## 테스트

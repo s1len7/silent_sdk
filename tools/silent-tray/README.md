@@ -154,7 +154,7 @@ python tools/silent-tray/term_image.py assets/preview.png --protocol kitty --col
 | `core_update.py` | git CalVer 버전 조회(`get_version`)와 자동 업데이트(`check_update`·`apply_update`) |
 | `core_status.py` | 프로세스·예약 작업·포트·SSH 상태 수집과 캐시된 대시보드 스냅샷(`list_processes`·`build_status`·`overview`·`read_ssh_status`, 캐시용 `_lock`·`_cache`) |
 | `core_service.py` | 예약 작업 시작/중지(`start_service`·`stop_service`)와 감독형 서비스 정지 표시(`_stopped_flag`) |
-| `core_voice.py` | 음성 상태(`voice-state`)·진단·캡션 계약(`CAPTION_*`·`write_voice_caption`/`read_voice_caption`)·실측 레벨(`voice-level.json`·`resolve_voice_energy`) 공유 파일 정본 |
+| `core_voice.py` | 음성 상태(`voice-state`)·진단·캡션 계약(`CAPTION_*`·`write_voice_caption`/`read_voice_caption`)·공용 캡션 윈도우 헬퍼(`spawn_caption_window`·`stop_caption_window`, PID 파일 `tmp/voice-caption.pid`)·실측 레벨(`voice-level.json`·`resolve_voice_energy`) 공유 파일 정본 |
 | `core_voice_backend.py` | 음성 백엔드(`builtin`/`glassist`) 읽기·배타 전환·복구(`get_voice_status`·`switch_voice_backend`·`ensure_voice_backend`) |
 | `core_net.py` | 폰 페어링 주소(`get_pair_urls`)와 `agent-bridge` 채팅 HTTP(`load_agent_bridge_target`·`send_agent_chat`) |
 | `core_tui_settings.py` | TUI·웹 공통 설정 정본: 테마 팔레트(`THEMES`·`THEME_NAMES`·`get_tui_theme`/`set_tui_theme`), 화면 전환키(`load_tui_keybindings`), 앱 쉘(`get_tui_shell_config`), 코드레인(`get_tui_rain`), 채팅창 높이(`get_tui_chat_height`·`save_tui_chat_height`), 통합 설정(`get_tui_settings`·`save_tui_settings`) |

@@ -4,6 +4,7 @@ import json
 import math
 import os
 import re
+import subprocess
 import threading
 import time
 from pathlib import Path
@@ -82,6 +83,9 @@ def read_voice_diagnostics(base_dir=None):
 # 쓰고, 윈도우 오버레이(caption.ps1)와 TUI(tui.render_nexus_frame)가 같은 파일을 읽는다.
 # 문구·정규화·최대 길이·단계별 표시 시간은 이 절 한 곳에만 둔다.
 VOICE_CAPTION_FILENAME = "voice-caption.json"
+VOICE_CAPTION_PID_FILENAME = "voice-caption.pid"
+CAPTION_SCRIPT_DIR = "control-chat-ui"
+CAPTION_SCRIPT_NAME = "caption.ps1"
 CAPTION_MAX_CHARS = 64
 CAPTION_ELLIPSIS = "…"
 CAPTION_TONE_NORMAL = "normal"
@@ -139,6 +143,95 @@ def voice_caption_path(base_dir=None):
     """Return the shared caption state path (repo tmp/voice-caption.json)."""
     base = base_dir or _core().HERE
     return Path(os.path.normpath(os.path.join(base, "..", "..", "tmp", VOICE_CAPTION_FILENAME)))
+
+
+def caption_pid_path(base_dir=None):
+    """Return the caption overlay PID file path (repo tmp/voice-caption.pid)."""
+    base = base_dir or _core().HERE
+    return Path(os.path.normpath(os.path.join(base, "..", "..", "tmp", VOICE_CAPTION_PID_FILENAME)))
+
+
+def _caption_script_path(base_dir=None):
+    """Return the shared caption overlay script path (<silent-tray>/control-chat-ui/caption.ps1)."""
+    base = base_dir or _core().HERE
+    return Path(base) / CAPTION_SCRIPT_DIR / CAPTION_SCRIPT_NAME
+
+
+def _is_windows():
+    """캡션 오버레이는 윈도우에서만 띄운다(테스트에서 패치할 수 있게 분리)."""
+    return os.name == "nt"
+
+
+_caption_window_lock = threading.Lock()
+
+
+def stop_caption_window(base_dir=None):
+    """PID 파일이 가리키는 캡션 오버레이 창을 트리째 닫고 PID 파일을 지운다.
+
+    wakeword와 remote-mcp가 같은 PID 파일(tmp/voice-caption.pid)을 쓰므로 어느 쪽이
+    띄운 창이든 새 캡션을 띄우기 전에 확실하게 닫힌다.
+    """
+    path = caption_pid_path(base_dir)
+    try:
+        pid = int(path.read_text(encoding="utf-8").strip())
+    except (OSError, ValueError):  # PID 파일이 없거나 값이 깨졌으면 닫을 창이 없다
+        pid = 0
+    if pid > 0 and _is_windows():
+        try:
+            subprocess.run(
+                ["taskkill", "/PID", str(pid), "/T", "/F"],
+                capture_output=True,
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+            )
+        except OSError:  # taskkill을 못 띄워도(이미 끝난 창 등) PID 파일 정리는 계속한다
+            pass
+    try:
+        path.unlink()
+    except FileNotFoundError:  # 이미 지워진 PID 파일은 그대로 둔다
+        pass
+    except OSError:  # 지우지 못한 PID 파일은 다음 spawn의 stop에서 다시 정리한다
+        pass
+
+
+def spawn_caption_window(base_dir=None, state_path=None):
+    """공유 캡션 파일을 윈도우 하단 오버레이로 띄운다. 윈도우가 아니면 None.
+
+    이전 캡션 창(PID 파일)을 먼저 닫고 새 프로세스를 창 없이 비차단으로 띄운 뒤
+    PID를 원자적으로 기록한다.
+    """
+    if not _is_windows():
+        return None
+    with _caption_window_lock:
+        stop_caption_window(base_dir=base_dir)
+        script = _caption_script_path(base_dir)
+        path = state_path or voice_caption_path(base_dir)
+        try:
+            proc = subprocess.Popen(
+                [
+                    "conhost.exe",
+                    "--headless",
+                    "powershell.exe",
+                    "-NoProfile",
+                    "-ExecutionPolicy",
+                    "Bypass",
+                    "-File",
+                    str(script),
+                    "-StatePath",
+                    str(path),
+                ],
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+            )
+        except OSError:  # 콘솔·PowerShell이 없어 창을 못 띄워도 캡션 기록은 남아 있다
+            return None
+        pid_path = caption_pid_path(base_dir)
+        try:
+            pid_path.parent.mkdir(parents=True, exist_ok=True)
+            tmp = pid_path.with_name(f"{pid_path.name}.{os.getpid()}.tmp")
+            tmp.write_text(f"{int(proc.pid)}\n", encoding="utf-8")
+            os.replace(tmp, pid_path)
+        except OSError:  # PID 기록 실패가 이미 띄운 창을 막지는 않는다(다음 stop은 PID 없이 지나간다)
+            pass
+        return proc
 
 
 def normalize_caption_text(value):

@@ -21,7 +21,6 @@ import argparse
 import glob
 import os
 import queue
-import subprocess
 import sys
 import threading
 import time
@@ -106,35 +105,14 @@ def speak_name(profile: str) -> str:
     return profile_config(profile).get("speak_name") or profile
 
 
-_caption_proc = None
-
-
 def _stop_caption_window() -> None:
-    """이전 윈도우 캡션 오버레이 프로세스를 닫는다."""
-    global _caption_proc
-    try:
-        if _caption_proc and _caption_proc.poll() is None:
-            subprocess.run(["taskkill", "/PID", str(_caption_proc.pid), "/T", "/F"],
-                           capture_output=True, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
-    except Exception:
-        pass
-    _caption_proc = None
+    """이전 윈도우 캡션 오버레이 프로세스를 닫는다(공용 헬퍼, PID 파일 기준)."""
+    core.stop_caption_window()
 
 
 def _show_caption_window() -> None:
     """공유 캡션 상태(tmp/voice-caption.json)를 윈도우 하단 오버레이로 띄운다."""
-    global _caption_proc
-    script = os.path.join(os.path.dirname(os.path.abspath(__file__)), "caption.ps1")
-    # 이전 캡션을 먼저 닫아 겹치지 않게 한다.
-    _stop_caption_window()
-    try:
-        _caption_proc = subprocess.Popen(
-            ["conhost.exe", "--headless", "powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass",
-             "-File", script, "-StatePath", str(core.voice_caption_path())],
-            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
-        )
-    except OSError:
-        pass
+    core.spawn_caption_window()
 
 
 def clear_caption() -> None:
