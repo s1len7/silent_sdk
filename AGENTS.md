@@ -25,6 +25,7 @@
 | --- | --- |
 | 보고·선택지·상태 변경 계획/승인·시각화·글쓰기·오픈소스 소개 전 | [reporting-and-writing.md][r] |
 | CLI 팀원 협업·응답·브랜치 격리 시 | [team-member-guide.md](.agents/rules/team-member-guide.md) |
+| `Pickle` 전용 규칙(역할·보고·실행 환경·가족 피클 협업) 확인 시 | [pickle.md](.agents/rules/agents/pickle.md) |
 | 다중 에이전트 보고 취합·교차검증 시 | [team-delegation](.agents/skills/team-delegation/SKILL.md) |
 | 문서 통합·폴더화·분리 리팩토링 전 | [doc-refactor](.agents/skills/doc-refactor/SKILL.md) |
 | 커밋·푸시·브랜치·CI·파일명·파생 프로젝트 작업 전 | [git-and-repo.md][g] |
