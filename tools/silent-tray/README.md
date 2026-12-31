@@ -7,8 +7,9 @@
 - 아이콘 색: 전부 정상이면 초록, 일부만 정상이면 주황, 전부 멈추면 빨강입니다.
 - 아이콘 오른쪽 아래 작은 점은 Muse VM에서 이 컴퓨터로 SSH 연결이 닿는지를 보여 줍니다. 파랑이면 연결됨, 빨강이면 끊김(또는 갱신 멈춤), 회색이면 기록 없음입니다.
 - 아이콘에 마우스를 올리면 정상인 프로그램 수와 SSH 상태가 보입니다. 오른쪽 클릭 메뉴의 `🔌 SSH 연결 상태`에서는 장비별(desktop·nas·oracle·samsung) 연결 여부와 마지막 확인 시각을 볼 수 있습니다.
-- 아이콘을 오른쪽 클릭하면 프로그램마다 신호등 점, 응답 여부, 켜진 지 얼마나 됐는지가 나옵니다. 프로그램은 켜져 있는데 응답이 없으면 반쪽 점으로 구분합니다.
-- 멈춘 프로그램은 마지막으로 멈춘 시각이 나옵니다. 다시 켤 수 있는 프로그램은 메뉴에서 클릭하면 다시 켜집니다.
+- 아이콘을 오른쪽 클릭하면 메뉴 맨 위에 실행 중 개수 요약(`실행 중 N / 전체 M`)이 나오고, 이상이 있는 프로그램만 경고로 표시됩니다. 멈춘 프로그램, 켜져 있는데 포트 응답이 없는 프로그램, 실패한 예약 작업이 경고 대상입니다.
+- 프로그램별 상태·응답 여부·켜진 지 얼마나 됐는지는 TUI와 웹 화면의 `TUI Monitor`에서 봅니다.
+- 경고로 표시된 멈춘 프로그램은 클릭하면 다시 켜집니다. 다시 켤 수 있는 예약 작업이 없는 프로그램은 경고만 보입니다.
 
 지금 지켜보는 프로그램은 Freebuff Bridge, agent-bridge, PhoneBox NAS Tunnel, pickle@remote-bridge, Hermes Gateway, Slack Relay Cline Bridge, Slack Relay Bridge, Happy CLI Daemon, AgentPeerChat Relay입니다. 목록은 `tray-config.json`에서 바꿀 수 있습니다.
 
@@ -317,7 +318,7 @@ Get-ScheduledTask -TaskName 'silent-tray' | Select-Object TaskName, State
 - `tray.py`: `pystray` 기반 크로스플랫폼 트레이 런처입니다. 서비스 상태·시작/중지, 음성 백엔드 전환, 테마(가능할 때), Nexus 웹 열기, 종료를 `core.py` 호출로 제공합니다.
 - `platform_ops.py`: 크로스플랫폼 OS 어댑터입니다. `psutil` 우선 조회(`iter_processes`, `find_listening_ports`, `has_psutil`)와 Windows·macOS·Linux 예약 작업 어댑터(`get_platform_adapter`)를 제공합니다. 시스템 리소스 조회(`get_system_resources`)도 여기 있습니다.
 - `requirements-tray.txt`: `tray.py`·`platform_ops.py`의 선택 의존성(`pystray`, `Pillow`, `psutil`)입니다.
-- `platform-windows/tray-status.ps1`: Windows 네이티브 아이콘 프로그램 본체입니다. Windows Job Object(`KILL_ON_JOB_CLOSE`)로 강제 종료 시 고아 프로세스를 방지하며, 더블클릭 시 TUI를 열고 업데이트 확인 시 로딩 툴팁/풍선 알림과 기존 TUI 자동 종료를 처리합니다.
+- `platform-windows/tray-status.ps1`: Windows 네이티브 아이콘 프로그램 본체입니다. Windows Job Object(`KILL_ON_JOB_CLOSE`)로 강제 종료 시 고아 프로세스를 방지하며, 더블클릭 시 TUI를 열고 업데이트 확인 시 로딩 툴팁/풍선 알림과 기존 TUI 자동 종료를 처리합니다. 트레이 메뉴에는 상태 요약 1줄과 이상 경고만 두고 개별 프로세스 목록은 두지 않습니다.
 - `repo-size.py`: 저장소 폴더별 용량을 깊이 조절해 보여 주는 서브기능입니다.
 - `safe_pull.py`: 깨끗하고 뒤처졌을 때만 fast-forward로 당기는 안전한 로컬 pull 헬퍼입니다. 작업 트리가 더러우면 `dirty`, 앞서거나 갈라졌으면 `diverged`로 멈추고 병합·리베이스하지 않습니다. 기본은 미리보기(`behind`)이고 `--apply`를 줘야 실제로 당깁니다(`updated`). 결과는 JSON 한 줄로 출력하고, 실행 중인 서버에는 자동으로 연결하지 않습니다. `python tools/silent-tray/safe_pull.py --repo <경로> --branch main [--apply]`
 - 유튜브 탭 싱글톤 자동재생·일시정지와 광고 스킵 감시는 공용 모듈 `tools/silent-tray/youtube/`를 씁니다 (PhoneBox와 공용).

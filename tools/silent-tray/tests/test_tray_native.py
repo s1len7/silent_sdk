@@ -15,6 +15,21 @@ class TrayNativeTest(unittest.TestCase):
         text = (ROOT / "platform-windows" / "tray-status.ps1").read_text(encoding="utf-8-sig")
         self.assertNotIn("$item.Padding", text)
 
+    def test_tray_menu_lists_summary_and_warnings_only(self):
+        # 개별 프로세스 목록은 TUI로 넘기고, 트레이 메뉴에는 요약 1줄과 이상 경고만 둔다.
+        text = (ROOT / "platform-windows" / "tray-status.ps1").read_text(encoding="utf-8-sig")
+        self.assertIn('"실행 중 $ok / $($counted.Count)"', text)
+        self.assertIn(
+            "$problemInfos = @($infos | Where-Object { (-not $_.ExpectedOff) -and ((-not $_.Alive) -or (-not $_.PortOk)) })",
+            text,
+        )
+        self.assertIn('$item = $menu.Items.Add("⚠ $($info.Service.Name) - 중지됨 (클릭해 재시작)")', text)
+        self.assertNotIn("(click to restart)", text)
+        self.assertNotIn("$label = $info.Text", text)
+        # 멈춘 서비스 재시작 클릭과 실패한 예약 작업 경고는 남는다.
+        self.assertIn("restart-click", text)
+        self.assertIn("Get-PeriodicTaskInfo | Where-Object { -not $_.Ok }", text)
+
 
     def test_no_full_screen_clear_per_frame(self):
         # 프레임마다 전체 지우기(2J)를 하면 화면이 깜빡인다. 덮어쓰기만 허용.
