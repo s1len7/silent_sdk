@@ -1,7 +1,15 @@
-﻿# silent-tray 재시작 원샷: 기존 트레이 종료 후 예약 작업으로 다시 실행하고 모니터 응답까지 확인한다.
+﻿# silent-tray 재시작: 공식 종료 요청 후 새로 시작하고 모니터 응답까지 확인한다.
 $ErrorActionPreference = 'Continue'
-schtasks /end /tn silent-tray 2>$null | Out-Null
-Start-Sleep -Seconds 2
+$flag = Join-Path $PSScriptRoot 'tmp\tray-exit.flag'
+New-Item -ItemType Directory -Force (Split-Path $flag) | Out-Null
+New-Item -ItemType File -Force $flag | Out-Null
+for ($i = 0; $i -lt 30; $i++) {
+    try {
+        Invoke-WebRequest -Uri 'http://127.0.0.1:8777/api/status' -TimeoutSec 2 -UseBasicParsing | Out-Null
+        Start-Sleep -Seconds 1
+    } catch { break }
+}
+if (Test-Path $flag) { Remove-Item $flag -Force -ErrorAction SilentlyContinue }
 schtasks /run /tn silent-tray | Out-Null
 for ($i = 0; $i -lt 60; $i++) {
     try {
