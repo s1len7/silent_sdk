@@ -32,6 +32,8 @@ themeSel.onchange = async () => {
     const d = await r.json();
     if (!r.ok) { msg.textContent = d.error || '테마 변경 실패'; themeSel.value = SS.themeName || 'crt-green'; return; }
     SS.themeName = d.theme;
+    if (d.palette) SS.themePalette = d.palette;
+    applyThemePalette(SS.themePalette);
     msg.textContent = '테마: ' + d.theme;
     if (settingsData) { settingsData.theme = d.theme; if (view === 'settings') renderSettings(); }
     reset();

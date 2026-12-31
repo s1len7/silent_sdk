@@ -607,6 +607,7 @@ def nexus_chat_command(text):
 
 
 def page_html(port, config_path=None):
+    active_theme = core.get_tui_theme(config_path=config_path, base_dir=TRAY)
     ss = {
         "frameMs": tui.SS_FRAME_INTERVAL * 1000,
         "mainMs": tui.MAIN_INTERVAL * 1000,
@@ -662,9 +663,11 @@ def page_html(port, config_path=None):
         # 화면 전환키는 TUI와 같은 tray-config.json(tui.keybindings) 단일 정본을 쓴다
         "keybindings": core.load_tui_keybindings(config_path=config_path, base_dir=TRAY),
         # 테마도 TUI와 같은 tray-config.json(tui.theme) 정본을 쓴다
-        "themeName": core.get_tui_theme(config_path=config_path, base_dir=TRAY),
+        "themeName": active_theme,
         "themeNames": list(core.THEME_NAMES),
         "themeLabels": {name: str(pal.get("label") or name) for name, pal in core.THEMES.items()},
+        # M11 등 웹 DOM 화면의 크롬·패널 색이 따를 활성 테마 팔레트(core.THEMES 정본 그대로)
+        "themePalette": core.get_theme_palette(active_theme),
     }
     return (PAGE
             .replace("__RAIN_GLYPHS_JSON__", json.dumps(tui.RAIN_GLYPHS))

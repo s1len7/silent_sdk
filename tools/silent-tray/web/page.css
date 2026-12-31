@@ -83,7 +83,13 @@
   #setThemes button { padding:2px 6px; }
   #setThemeMsg, #setKeysMsg, #setRainMsg, #setAuthMsg { color:#ffd9a0; }
   #settings label { color:#6f9a7d; }
-  #m11 { display:none; }
+  #m11 { display:none;
+         --m11-bg:rgb(3,8,5); --m11-top-bg:rgb(9,48,22); --m11-top-fg:rgb(240,255,240);
+         --m11-border:rgb(35,133,64); --m11-border-bright:rgb(64,232,112); --m11-accent:rgb(96,255,144);
+         --m11-text-dim:rgb(170,210,180); --m11-text-bright:rgb(240,255,240);
+         --m11-status-bg:rgb(14,73,33); --m11-status-fg:rgb(240,255,240);
+         --m11-menu-bg:rgb(10,28,18); --m11-menu-fg:rgb(200,245,210); --m11-key:rgb(96,255,144);
+         --m11-sel-bg:rgb(14,73,33); --m11-sel-fg:rgb(240,255,240); --m11-down:rgb(255,104,107); }
   #m11Bar { display:flex; gap:6px; align-items:center; flex-wrap:wrap; margin-bottom:4px; }
   #m11Bar button { padding:2px 4px; }
   #m11Bar .m11badge { background:#AA0000; color:#FFFFFF; font-weight:bold; padding:1px 6px; }
@@ -91,13 +97,13 @@
   #m11Msg { color:#ffd9a0; }
   #m11Screen { display:flex; flex-direction:column; height:calc(100vh - 210px); min-height:300px;
                font-family:ui-monospace,Menlo,Consolas,monospace; font-size:var(--base-font); line-height:1.25; }
-  .m11top { background:#00AAAA; color:#FFFFFF; display:flex; justify-content:space-between; white-space:pre; overflow:hidden; padding:0 2px; }
-  .m11panels { display:flex; overflow-x:auto; background:#0000AA; flex:1 1 auto; min-height:0; }
-  .m11panel { flex:1 1 0; min-width:46ch; display:flex; flex-direction:column; background:#0000AA; }
+  .m11top { background:var(--m11-top-bg); color:var(--m11-top-fg); display:flex; justify-content:space-between; white-space:pre; overflow:hidden; padding:0 2px; }
+  .m11panels { display:flex; overflow-x:auto; background:var(--m11-bg); flex:1 1 auto; min-height:0; }
+  .m11panel { flex:1 1 0; min-width:46ch; display:flex; flex-direction:column; background:var(--m11-bg); }
   .m11row { white-space:pre; overflow:hidden; height:1.25em; }
-  .m11status { background:#AAAAAA; color:#000000; white-space:pre; overflow:hidden; padding:0 2px; }
-  .m11menu { background:#00AAAA; color:#FFFFFF; white-space:pre; overflow:hidden; padding:0 2px; }
-  .m11menu .k { color:#FFFF55; font-weight:bold; }
+  .m11status { background:var(--m11-status-bg); color:var(--m11-status-fg); white-space:pre; overflow:hidden; padding:0 2px; }
+  .m11menu { background:var(--m11-menu-bg); color:var(--m11-menu-fg); white-space:pre; overflow:hidden; padding:0 2px; }
+  .m11menu .k { color:var(--m11-key); font-weight:bold; }
   #m11Note { color:#ffd9a0; margin:4px 0; }
   body.nexus #cv { position:fixed; left:8px; }
   body.nexus #chat { position:fixed; left:0; bottom:0; height:1px; opacity:0; pointer-events:none; }

@@ -25,7 +25,8 @@ README는 비개발자 표현으로 쓰고, 기술적인 내용은 이 문서에
 
 ## M11 탭 (읽기 전용)
 
-- `M11` 탭은 `tools/m11-opentui/src/{theme,config,fs}.ts`를 색·표시 형식의 정본으로 삼는다(확장자색: `exe/com` `#55FF55`, `bat/cmd` `#FFFF55`, `doc/txt/md/hlp` `#00AAAA`, 기본 `#AAAAAA`, 디렉터리 `#AA5500`). `web/tui_page.py`의 `M11_EXT_COLORS` 등과 `SS.m11` 주입값을 `theme.ts`와 어긋나게 두지 않는다.
+- `M11` 탭은 `tools/m11-opentui/src/{theme,config,fs}.ts`를 확장자색·표시 형식의 정본으로 삼는다(확장자색: `exe/com` `#55FF55`, `bat/cmd` `#FFFF55`, `doc/txt/md/hlp` `#00AAAA`, 기본 `#AAAAAA`, 디렉터리 `#AA5500`). `web/tui_page.py`의 `M11_EXT_COLORS` 등과 `SS.m11` 주입값을 `theme.ts`와 어긋나게 두지 않는다.
+- M11의 크롬·패널 바탕·테두리·머리글·상태줄·단축키줄 색은 현재 활성 테마(`core.THEMES`의 `bg`·`top_bg`·`border`·`border_bright`·`accent`·`sel_bg`·`sel_fg`·`label_bg`·`label_fg`·`text_dim`·`text_bright`·`down`)를 따른다. TUI `tui_m11.render_m11_frame(theme=...)`와 웹 `SS.themePalette`→CSS 변수 `--m11-*`(`applyThemePalette`)가 같은 역할 이름을 쓴다. **파일명 확장자색(목록 항목의 `color`/`SS.m11.extColors`)만은 테마와 무관하게 오리지널 Mdir III 색을 그대로 유지한다.**
 - 서버 API `GET /api/m11/list`는 `read_allowed(query)` 인증과 `REPO_ROOT`(저장소 루트) 경계 검증을 함께 한다. `..` 세그먼트는 400, 심볼릭 링크 등으로 루트를 벗어나면 403, 없으면 404, 디렉터리가 아니면 400이다.
 - 웹 1차는 읽기 전용이다. 복사·이동·삭제·이름 변경·폴더 만들기·파일 실행·드라이브 전환·MCD·QCD·에이전트 슬롯은 넣지 않고 `READ-ONLY` 배지와 안내 문구로만 표시한다(가짜 버튼 금지).
 
