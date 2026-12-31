@@ -20,6 +20,7 @@ from __future__ import annotations
 import argparse
 import glob
 import os
+import subprocess
 import sys
 import time
 
@@ -102,12 +103,8 @@ def speak_name(profile: str) -> str:
 _caption_proc = None
 
 
-def show_caption(text: str, seconds: int = 3) -> None:
-    """화면 하단 캡션으로 지금 무슨 일이 일어나는지 알린다."""
-    import subprocess
-
-    script = os.path.join(os.path.dirname(os.path.abspath(__file__)), "caption.ps1")
-    # 이전 캡션을 먼저 닫아 겹치지 않게 한다.
+def _stop_caption_window() -> None:
+    """이전 윈도우 캡션 오버레이 프로세스를 닫는다."""
     global _caption_proc
     try:
         if _caption_proc and _caption_proc.poll() is None:
@@ -115,14 +112,29 @@ def show_caption(text: str, seconds: int = 3) -> None:
                            capture_output=True, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     except Exception:
         pass
+    _caption_proc = None
+
+
+def _show_caption_window() -> None:
+    """공유 캡션 상태(tmp/voice-caption.json)를 윈도우 하단 오버레이로 띄운다."""
+    global _caption_proc
+    script = os.path.join(os.path.dirname(os.path.abspath(__file__)), "caption.ps1")
+    # 이전 캡션을 먼저 닫아 겹치지 않게 한다.
+    _stop_caption_window()
     try:
         _caption_proc = subprocess.Popen(
             ["conhost.exe", "--headless", "powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass",
-             "-File", script, "-Text", text, "-Seconds", str(seconds)],
+             "-File", script, "-StatePath", str(core.voice_caption_path())],
             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
         )
     except OSError:
         pass
+
+
+def clear_caption() -> None:
+    """공유 캡션과 윈도우 오버레이를 함께 지운다."""
+    core.clear_voice_caption()
+    _stop_caption_window()
 
 
 def speak(text: str) -> None:
@@ -157,26 +169,51 @@ _recognizer = None
 
 
 
-_stage = {"last_score": None, "threshold": None, "last_detected_at": None}
+_stage = {
+    "stage": None,
+    "text": None,
+    "last_score": None,
+    "threshold": None,
+    "last_detected_at": None,
+    "backend": "builtin",
+    "model": "ok_nabu",
+}
 
 
-def set_stage(stage, **extra):
-    """중간 단계를 진단 파일과 캡션에 표시한다."""
-    _stage.update(extra)
+def _write_diagnostics():
+    """현재 단계·점수 상태를 tmp/voice-diagnostics.json에 남긴다.
+
+    마이크 생존 하트비트도 이 함수를 쓰므로 stage·text를 지우지 않는다.
+    """
     try:
         core.write_voice_diagnostics({
             "updated_at": time.time(),
-            "stage": stage,
+            "stage": _stage.get("stage"),
             "last_score": _stage.get("last_score"),
             "threshold": _stage.get("threshold"),
             "last_detected_at": _stage.get("last_detected_at"),
-            "backend": "builtin",
-            "model": "ok_nabu",
+            "backend": _stage.get("backend", "builtin"),
+            "model": _stage.get("model", "ok_nabu"),
             "text": _stage.get("text"),
         })
     except Exception:
         pass
+
+
+def set_stage(stage, speaker="", text=None, seconds=None):
+    """중간 단계를 진단 파일과 공유 캡션(tmp/voice-caption.json)에 함께 남긴다.
+
+    윈도우 오버레이와 TUI 캡션은 같은 기록을 읽으므로 문구·표시 시간이 어긋나지 않는다.
+    text는 이번 단계에만 붙으며, 넘기지 않으면 이전 단계의 본문을 지운다.
+    """
+    _stage["stage"] = stage
+    _stage["text"] = text
+    _write_diagnostics()
+    record = core.write_voice_caption(stage, speaker=speaker, text=text or "", seconds=seconds)
+    if record:
+        _show_caption_window()
     silent_log.log("info", "voice stage", stage=stage)
+    return record
 
 def record_utterance(stream, max_seconds=RECORD_MAX_SECONDS, silence_seconds=RECORD_SILENCE_SECONDS):
     """호출어 뒤 발화를 녹음한다. 말한 뒤 침묵이 이어지면 멈춘다."""
@@ -238,13 +275,14 @@ def trigger_voice(profile: str, dry_run: bool, stream=None, dummy_message: bool 
 
     status = server.call_tool("chat_status", {"profile": profile})
     reason = unavailable_reason(status)
+    name = speak_name(profile)
     if reason:
-        name = speak_name(profile)
         message = f"현재 {name}은 {reason} 대화할 수 없습니다."
         silent_log.log("warn", message, profile=profile, reason=reason)
+        set_stage("unavailable", speaker=name)
         speak(message)
+        clear_caption()
         return {"ok": False, "unavailable": True, "reason": reason, "status": status}
-    name = speak_name(profile)
     focus_before = _foreground_window()
     # 기본은 메인 방에서 채팅한다. 사이드 방은 설정 chat_room.mode="side"일 때만 쓴다.
     room_cfg = profile_config(profile).get("chat_room") or {}
@@ -254,7 +292,7 @@ def trigger_voice(profile: str, dry_run: bool, stream=None, dummy_message: bool 
         server.call_tool("chat_select_room", {"profile": profile, "room": "__main__"})
     if dummy_message:
         # 테스트 기능: 음성 인식 없이 더미 메시지를 보낸다 (기존 동작 유지)
-        show_caption(f"{name} 답변 대기 중", seconds=120)
+        set_stage("asking", speaker=name)
         import datetime
 
         stamp = datetime.datetime.now().strftime("%H%M%S")
@@ -262,43 +300,37 @@ def trigger_voice(profile: str, dry_run: bool, stream=None, dummy_message: bool 
         _restore_foreground(focus_before)
         reply = (result.get("reply") or "").strip()
         if reply:
-            show_caption(f"{name} 답변 재생 중")
+            set_stage("speaking", speaker=name, seconds=core.caption_speech_seconds(reply))
             speak(reply)
+            clear_caption()
         return {"dummy": True, "ask": result}
     if stream is None:
         return {"ok": False, "error": "no mic stream for STT"}
-    show_caption(f"{name} 녹음 중")
-    set_stage("recording")
+    set_stage("recording", speaker=name)
     audio, spoke = record_utterance(stream)
-    set_stage("speech_ended" if spoke else "no_speech")
     if not spoke:
-        show_caption(f"{name} 음성이 감지되지 않았습니다")
+        set_stage("no_speech", speaker=name)
         return {"ok": False, "error": "no speech detected"}
     core.write_voice_state("PROCESSING")
-    show_caption(f"{name} 발화 종료, 인식 중")
-    set_stage("recognizing")
+    set_stage("recognizing", speaker=name)
     stt_result = transcribe(audio)
-    set_stage("recognized", text=(stt_result.get("text") or "").strip())
     text = (stt_result.get("text") or "").strip()
     silent_log.log("info", "stt result", text=text, elapsed_ms=stt_result.get("elapsed_ms"))
     if not text:
-        show_caption(f"{name} 인식된 말이 없습니다")
-        set_stage("uncertain", text=text)
+        set_stage("uncertain", speaker=name)
         return {"ok": False, "error": "empty transcription", "stt": stt_result}
-    show_caption(f"{name} 인식: {text}")
-    show_caption(f"{name} 답변 대기 중", seconds=120)
-    set_stage("asking")
+    # 인식 문구를 따로 띄우지 않고 대기 캡션 본문에 붙인다(오버레이가 곧바로 바뀌어 깜박이지 않게)
+    set_stage("asking", speaker=name, text=text)
     # Muse 앱 UIA 경유는 느리고 포커스를 뺏으므로 agent-bridge 콘솔로 직접 묻는다
     chat = core.send_agent_chat(text)
     result = {"ok": True, "reply": chat.get("reply") or "", "model": chat.get("model")}
-    set_stage("speaking" if result["reply"].strip() else "no_reply")
     reply = (result.get("reply") or "").strip()
     if reply:
-        show_caption(f"{name} 답변 수신, 음성 변환 중")
-        show_caption(f"{name} 답변 재생 중")
+        set_stage("speaking", speaker=name, text=text, seconds=core.caption_speech_seconds(reply))
         speak(reply)
+        clear_caption()
     else:
-        show_caption(f"{name} 답변 없음")
+        set_stage("no_reply", speaker=name, text=text)
     return {"stt": stt_result, "text": text, "ask": result}
 
 
@@ -331,7 +363,6 @@ def run_wav(args) -> int:
 
 def write_voice_level(frame):
     """실제 마이크 프레임의 FFT 대역 에너지를 voice-level.json에 쓴다."""
-    import json as _json
     import numpy as np
 
     samples = frame[:, 0].astype("float32") / INT16_SCALE
@@ -342,11 +373,7 @@ def write_voice_level(frame):
     for i in range(VOICE_LEVEL_BANDS):
         seg = spectrum[edges[i]:max(edges[i] + 1, edges[i + 1])]
         bands.append(float(min(1.0, (seg.mean() if len(seg) else 0.0) * VOICE_BAND_GAIN)))
-    path = core.voice_level_path()
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(".tmp")
-    tmp.write_text(_json.dumps({"ts": time.time(), "level": level, "bands": bands}), encoding="utf-8")
-    os.replace(tmp, path)
+    core.write_voice_level(level, bands)
 
 def run_mic(args) -> int:
     import sounddevice as sd
@@ -371,23 +398,21 @@ def run_mic(args) -> int:
                 silent_log.log("debug", "wake score", score=round(float(score), 4))
             if time.time() - last_diag_at >= 5.0 or score >= 0.1:
                 last_diag_at = time.time()
-                try:
-                    core.write_voice_diagnostics({
-                        "updated_at": last_diag_at,
-                        "last_score": round(float(score), 4),
-                        "threshold": args.threshold,
-                        "last_detected_at": last_detected_at,
-                        "backend": "builtin",
-                        "model": args.model,
-                    })
-                except Exception:
-                    pass
+                _stage["last_score"] = round(float(score), 4)
+                _stage["threshold"] = args.threshold
+                _stage["last_detected_at"] = last_detected_at
+                _stage["model"] = args.model
+                _write_diagnostics()
             if score >= args.threshold and time.time() - last_trigger > args.cooldown:
                 last_trigger = time.time()
                 last_detected_at = last_trigger
+                _stage["last_score"] = round(float(score), 4)
+                _stage["threshold"] = args.threshold
+                _stage["last_detected_at"] = last_detected_at
+                _stage["model"] = args.model
                 core.write_voice_state("LISTENING")
                 silent_log.log("info", "wake word detected", score=round(float(score), 4), profile=args.profile)
-                show_caption(f"{speak_name(args.profile)} 듣는 중")
+                set_stage("listening", speaker=speak_name(args.profile))
                 try:
                     import winsound
                     winsound.Beep(BEEP_HZ, BEEP_MS)
@@ -397,6 +422,7 @@ def run_mic(args) -> int:
                     result = trigger_voice(args.profile, args.dry_run, stream=stream, dummy_message=args.dummy_message)
                 except Exception as exc:  # 한 번의 실패로 리스너가 멈추지 않게 기록하고 계속
                     silent_log.log("error", "voice trigger failed", error=str(exc))
+                    set_stage("error", speaker=speak_name(args.profile))
                     result = {"ok": False, "error": str(exc)}
                 finally:
                     core.write_voice_state("IDLE")

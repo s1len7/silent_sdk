@@ -1125,6 +1125,34 @@ def nexus_spectrum_layout(width, height, minimized=False, sys_info=None, sys_min
             "width": spec_w}
 
 
+NEXUS_CAPTION_MIN_WIDTH = 12
+
+
+def nexus_caption_layout(width, height, minimized=False, sys_info=None, sys_minimized=False,
+                         chat_height=None):
+    """Nexus 캡션 줄 자리(행·열·폭). 스펙트럼 바로 위, 스펙트럼이 없으면 힌트 줄 바로 위다.
+
+    시계(0행)·진단(1행)·스펙트럼·힌트 줄과 겹치지 않게 잡고, SYS 패널과 같은 행이면
+    SYS 왼쪽 빈 곳만 쓴다. 자리가 없으면 None.
+    """
+    lay = nexus_chat_layout(width, height, minimized, chat_height=chat_height)
+    w, vui_h = lay["width"], lay["vui_h"]
+    if vui_h < 5 or w < NEXUS_CAPTION_MIN_WIDTH:
+        return None
+    spec_lay = nexus_spectrum_layout(width, height, minimized=minimized, sys_info=sys_info,
+                                     sys_minimized=sys_minimized, chat_height=chat_height)
+    spec_top = spec_lay["row"] if spec_lay is not None else vui_h - 1
+    row = min(vui_h - 2, spec_top - 1)
+    cap_w = w
+    if sys_info is not None or sys_minimized:
+        slay = nexus_sys_layout(width, height, minimized, sys_minimized, chat_height=chat_height)
+        if slay["row"] <= row < slay["row"] + slay["h"] and slay["col"] > 0:
+            cap_w = slay["col"]
+    if row < 2 or cap_w < NEXUS_CAPTION_MIN_WIDTH:
+        return None
+    return {"row": row, "col": 0, "width": cap_w}
+
+
 def _nexus_sys_title_parts(w, label):
     """SYS 제목줄을 (앞부분+채움, 버튼 라벨, 끝 `─┐`)로 나눈다. 각각 폭을 맞춘다."""
     prefix = "┌─" + NEXUS_SYS_TITLE
@@ -1550,15 +1578,10 @@ def render_nexus_frame(width=78, height=24, frame_no=0, names=None, color=None,
     # VUI 최소 높이(12)보다 낮은 터미널에서도 채팅 바가 잘리지 않게 줄 수를 맞춘다
     top_lines = top.split("\n")[:vui_h]
     if top_lines:
-        caption = core.voice_caption()
-        if caption and len(top_lines) > 3:
-            cap = _clip(caption, max(0, width - 4))
-            col = max(1, (width - _disp_width(cap)) // 2)
-            r = len(top_lines) - 3
-            top_lines[r] = _overlay_ansi(top_lines[r], col, _disp_width(cap), cap)
-        diag = core.voice_diagnostics_line()
-        r = 1 if len(top_lines) > 2 else 0
-        top_lines[r] = _overlay_ansi(top_lines[r], 1, min(len(diag), max(0, width - 2)), diag)
+        diag = _clip(core.voice_diagnostics_line(), max(0, width - 2))
+        if diag:
+            r = 1 if len(top_lines) > 2 else 0
+            top_lines[r] = _overlay_ansi(top_lines[r], 1, _disp_width(diag), diag)
     if sys_info is not None or sys_minimized:
         slay = nexus_sys_layout(width, height, minimized=minimized, sys_minimized=sys_minimized,
                                 chat_height=chat_height)
@@ -1594,6 +1617,17 @@ def render_nexus_frame(width=78, height=24, frame_no=0, names=None, color=None,
             if _disp_width(base) < need:
                 base += " " * (need - _disp_width(base))
             top_lines[spec_row] = _overlay_ansi(base, spec_lay["col"], spec_lay["width"], line)
+    # 캡션은 스펙트럼·SYS 위에 마지막으로 얹어 다른 오버레이에 지워지지 않게 한다
+    caption = core.voice_caption()
+    cap_lay = nexus_caption_layout(width, height, minimized=minimized, sys_info=sys_info,
+                                   sys_minimized=sys_minimized, chat_height=chat_height)
+    if caption and cap_lay is not None:
+        cap = _clip(caption, max(0, cap_lay["width"] - 4))
+        if cap:
+            col = cap_lay["col"] + max(1, (cap_lay["width"] - _disp_width(cap)) // 2)
+            r = cap_lay["row"]
+            if 0 <= r < len(top_lines):
+                top_lines[r] = _overlay_ansi(top_lines[r], col, _disp_width(cap), cap)
     top = "\n".join(top_lines)
     inner = width - 2
     border = _fg_code(pal["border_bright"])  # 테마 경계색 (crt-green: 오브 몸통과 동일)
