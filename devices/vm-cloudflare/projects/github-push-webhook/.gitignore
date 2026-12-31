@@ -1,0 +1,8 @@
+# Wrangler account cache (created by deploy, contains account info)
+wrangler-account.json
+.wrangler/
+
+# Local deploy config copied from wrangler.toml.example
+wrangler.toml
+
+node_modules/

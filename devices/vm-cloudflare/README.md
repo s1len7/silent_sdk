@@ -63,6 +63,14 @@
 - 비밀값: `PUBSUB_PUSH_TOKEN`·`WEBHOOK_URL`·`WEBHOOK_SECRET` 등은 Worker secret에만 둠
 - 토큰: Vaultwarden `CLOUDFLARE_API_TOKEN` 사용
 
+### github-push-webhook
+
+- Setup: 없음(뼈대만 있음, 미배포). 배포하면 desktop 클론에서 `devices/vm-cloudflare/projects/github-push-webhook`으로 `wrangler deploy`
+- GitHub push 웹훅을 받아 `LOCAL_UPDATE_URL`로 서명된 JSON을 넘기는 Worker 뼈대(플랜 B). 아직 배포 전
+- 로컬 갱신은 같은 저장소의 `tools/silent-tray/safe_pull.py`가 깨끗하고 뒤처졌을 때만 fast-forward로 당긴다
+- 비밀값: `GITHUB_WEBHOOK_SECRET`·`LOCAL_UPDATE_URL`·`LOCAL_UPDATE_TOKEN` 등은 Worker secret에만 둠
+- 토큰: Vaultwarden `CLOUDFLARE_API_TOKEN` 사용
+
 ## 참고
 
 - 무료 한도: Workers·D1 무료 등급 안. 유료 전환 없음
