@@ -1,0 +1,81 @@
+1|console|echo|tools/agent-lounge/supabase/smoke_test.sh
+1|console|echo|tools/channel-ops/channel-purge/discord/run.sh
+1|console|echo|tools/channel-ops/channel-purge/slack/run.sh
+1|console|echo|tools/cron-watch/install-cron.sh
+1|console|echo|tools/fluent-korean/toggle-fluent-korean.sh
+1|console|echo|tools/silent-tray/agent-bridge/telegram/handler.sh
+1|console|write-host|tools/channel-ops/register-task.ps1
+1|console|write-host|tools/reverse-api-engineer/rae.ps1
+1|console|write-host|tools/silent-tray/restart-tray.ps1
+1|print|tools/channel-ops/channel-purge/discord/purge_channel.py
+1|print|tools/channel-ops/channel-purge/slack/purge_channel.py
+1|print|tools/quick-tunnel/quick_tunnel.py
+1|print|tools/silent-tray/agent-bridge/bridge-client/validate_slack_post.py
+1|print|tools/silent-tray/agent-bridge/discord/send.py
+1|print|tools/silent-tray/agent-bridge/reason/bridge.py
+1|print|tools/silent-tray/remote-mcp/set_config_value.py
+1|print|tools/silent-tray/repo-size.py
+1|print|tools/silent-tray/term_image.py
+1|print|tools/silent-tray/vm-ssh-heartbeat.py
+1|swallow|devices/desktop/scripts/setup-sandbox.ps1|empty catch block: try { $Host.UI.RawUI.WindowTitle = "Sandbox setup: $Current (${elapsed}s)" } catch {}
+1|swallow|devices/desktop/scripts/setup-sandbox.ps1|empty catch block: try { Add-Content -LiteralPath $stepLog -Value $line -Encoding utf8 } catch {}
+1|swallow|devices/desktop/scripts/setup-sandbox.ps1|empty catch block: try { Set-Content -LiteralPath $stepLog -Value '' -Encoding utf8 } catch {}
+1|swallow|devices/desktop/scripts/setup-sandbox.ps1|empty catch block: try { Start-Transcript -Path "$sandboxHome\install.log" -Force | Out-Null } catch {}
+1|swallow|devices/desktop/scripts/setup-sandbox.ps1|empty catch block: try { Stop-Transcript | Out-Null } catch {}
+1|swallow|devices/desktop/scripts/setup-sandbox.ps1|empty catch block: } catch {}
+1|swallow|devices/ds218plus/projects/silent-inbox/check_log_arrivals.py|except with pass-only body: except json.JSONDecodeError:
+1|swallow|devices/generic-windows/setup.ps1|empty catch block: } catch {}
+1|swallow|devices/pi4-display/toggle_rotate/auto_rotate.py|except with pass-only body: except Exception:
+1|swallow|devices/silent-oracle-1/projects/a1-capacity-alert/check_a1_capacity.py|except with pass-only body: except Exception:
+1|swallow|devices/silent-oracle-1/projects/a1-capacity-alert/check_a1_capacity.py|except with pass-only body: except OSError:
+1|swallow|tools/agent-sessions/agent_sessions.py|except with pass-only body: except ValueError:
+1|swallow|tools/channel-ops/channel_ops.py|except with pass-only body: except (ValueError, TypeError, json.JSONDecodeError, AttributeError):
+1|swallow|tools/codyssey/codyssey-proxy/codyssey_proxy.py|except with pass-only body: except Exception:
+1|swallow|tools/headless-duckapi/core/duckai.js|empty catch block: const bump = (k, n) => { try { if (stats && stats.bump) stats.bump(k, n); } catch (e) {} };
+1|swallow|tools/headless-duckapi/core/duckai.js|empty catch block: if (onDelta) { try { onDelta(ev.message, full); } catch (e) {} }
+1|swallow|tools/headless-duckapi/core/duckai.js|empty catch block: if (onImageEvent) { try { onImageEvent(Object.assign({ type: 'preview' }, imgPreview)); } catch (e) {} }
+1|swallow|tools/headless-duckapi/core/duckai.js|empty catch block: if (onImageEvent) { try { onImageEvent({ type: 'done', image: imgFinal }); } catch (e) {} }
+1|swallow|tools/headless-duckapi/core/duckai.js|empty catch block: if (onImageEvent) { try { onImageEvent({ type: 'title', title: d.title }); } catch (e) {} }
+1|swallow|tools/headless-duckapi/core/duckai.js|empty catch block: if (opts.signal.aborted) { try { req.close(8); } catch (e) {} throw abortError(); }
+1|swallow|tools/headless-duckapi/core/duckai.js|empty catch block: onAbort = () => { try { req.close(8); } catch (e) {} };
+1|swallow|tools/headless-duckapi/core/duckai.js|empty catch block: try { await reader.cancel(); } catch (e) {}
+1|swallow|tools/headless-duckapi/core/duckai.js|empty catch block: try { await store.set('duckai_fe_meta', null); } catch (e) {}
+1|swallow|tools/headless-duckapi/core/duckai.js|empty catch block: try { await store.set('duckai_token', null); } catch (e) {}
+1|swallow|tools/headless-duckapi/core/duckai.js|empty catch block: try { await store.set(key, JSON.stringify({ v: value, ts })); } catch (e) {}
+1|swallow|tools/headless-duckapi/core/duckai.js|empty catch block: try { detail = (await res.text()).slice(0, 300); } catch (e) {}
+1|swallow|tools/headless-duckapi/core/duckai.js|empty catch block: try { errBody = String(await res.text()).slice(0, 160); } catch (e) {}
+1|swallow|tools/headless-duckapi/core/duckai.js|empty catch block: try { if (s && !s.closed && !s.destroyed) s.close(); } catch (e) {}
+1|swallow|tools/headless-duckapi/core/duckai.js|empty catch block: try { req.close(8); } catch (e) {}
+1|swallow|tools/headless-duckapi/core/duckai.js|empty catch block: try { win[Symbol.toStringTag] = 'Window'; } catch (e) {}
+1|swallow|tools/headless-duckapi/core/duckai.js|empty catch block: } catch (e) {}
+1|swallow|tools/headless-duckapi/server/api.js|empty catch block: if (onModelChange) { try { onModelChange(next.id); } catch (e2) {} }
+1|swallow|tools/headless-duckapi/server/api.js|empty catch block: try { controller.abort(); } catch (e) {}
+1|swallow|tools/headless-duckapi/server/api.js|empty catch block: try { if (headersSent) res.end(); } catch (e2) {}
+1|swallow|tools/headless-duckapi/server/api.js|empty catch block: try { if (store && store.close) store.close(); } catch (e) {}
+1|swallow|tools/headless-duckapi/server/api.js|empty catch block: try { server.close(); } catch (e) {}
+1|swallow|tools/migrate-tools-layout/migrate.py|except with pass-only body: except OSError:
+1|swallow|tools/quick-tunnel/quick_tunnel.py|except with pass-only body: except OSError:
+1|swallow|tools/silent-tray/agent-bridge/acp_adapter.py|except with pass-only body: except OSError:
+1|swallow|tools/silent-tray/agent-bridge/agentpeerchat/bridge.py|except with pass-only body: except OSError:
+1|swallow|tools/silent-tray/agent-bridge/middleware_cli_adapters.py|except with pass-only body: except ProcessLookupError:
+1|swallow|tools/silent-tray/agent-bridge/reason/bridge.py|except with pass-only body: except json.JSONDecodeError:
+1|swallow|tools/silent-tray/control-chat-ui/backends/kakao_win32.py|except with pass-only body: except KakaoError:
+1|swallow|tools/silent-tray/control-chat-ui/server.py|except with pass-only body: except (ValueError, FileNotFoundError):
+1|swallow|tools/silent-tray/control-chat-ui/server.py|except with pass-only body: except (json.JSONDecodeError, UnicodeDecodeError):
+1|swallow|tools/silent-tray/monitor-server.py|except with pass-only body: except (ValueError, TypeError, IndexError):
+1|swallow|tools/silent-tray/monitor-server.py|except with pass-only body: except Exception:
+1|swallow|tools/silent-tray/monitor-server.py|except with pass-only body: except OSError:
+1|swallow|tools/silent-tray/platform_ops.py|except with pass-only body: except (OSError, ValueError):
+1|swallow|tools/silent-tray/remote-mcp/chat_session.py|except with pass-only body: except (OSError, json.JSONDecodeError):
+1|swallow|tools/silent-tray/remote-mcp/chat_session.py|except with pass-only body: except (OSError, subprocess.TimeoutExpired):
+1|swallow|tools/silent-tray/remote-mcp/mcp_caption.py|except with pass-only body: except Exception:
+1|swallow|tools/silent-tray/remote-mcp/server.py|except with pass-only body: except KeyboardInterrupt:
+1|swallow|tools/silent-tray/remote-mcp/server.py|except with pass-only body: except OSError:
+1|swallow|tools/silent-tray/term_image.py|except with pass-only body: except (ValueError, OSError):
+1|swallow|tools/silent-tray/web/tui_page.py|except with pass-only body: except OSError:
+1|swallow|tools/wyoming-moonshine-ko/wyoming_moonshine_ko.py|except with pass-only body: except OSError:
+2|swallow|tools/silent-tray/agent-bridge/middleware_content.py|except with pass-only body: except OSError:
+2|swallow|tools/silent-tray/agent-bridge/middleware_server.py|except with pass-only body: except OSError:
+3|swallow|tools/silent-tray/remote-mcp/chat_session.py|except with pass-only body: except OSError:
+4|swallow|tools/silent-tray/control-chat-ui/wakeword.py|except with pass-only body: except Exception:
+8|swallow|tools/silent-tray/platform_ops.py|except with pass-only body: except Exception:

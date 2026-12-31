@@ -180,6 +180,101 @@ class CheckSilentLogTest(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("pass-only body", result.stdout)
 
+    def test_all_mode_flags_committed_bare_except(self):
+        bare = self.write(
+            "/".join((TOOLS, "demo", "committed_bare.py")),
+            "from silent_log import silent_log\n\n"
+            "try:\n"
+            "    run()\n"
+            "except:\n"
+            "    fallback()\n",
+        )
+        self.write(
+            "/".join((TOOLS, "demo", "committed_pass.py")),
+            "from silent_log import silent_log\n\n"
+            "try:\n"
+            "    run()\n"
+            "except Exception:\n"
+            "    pass\n",
+        )
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", "unchecked")
+        result = self.hook("--all")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("not in baseline", result.stdout)
+        self.assertIn("silent bare except", result.stdout)
+        self.assertIn("pass-only body", result.stdout)
+        self.assertIn(bare, result.stdout)
+
+    def test_all_mode_flags_committed_console_and_print_output(self):
+        py = self.write(
+            "/".join((TOOLS, "demo", "committed_print.py")),
+            'print("hello")\n',
+        )
+        sh = self.write(
+            "/".join((TOOLS, "demo", "committed_echo.sh")),
+            "#!/bin/sh\necho hello\n",
+        )
+        ps1 = self.write(
+            "/".join((TOOLS, "demo", "committed_host.ps1")),
+            'Write-Host "hello"\n',
+        )
+        self.write(
+            "/".join((TOOLS, "demo", "committed_js.js")),
+            "try { work(); } catch (e) {}\n",
+        )
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", "unchecked")
+        result = self.hook("--all")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("1|print|" + py, result.stdout)
+        self.assertIn("1|console|echo|" + sh, result.stdout)
+        self.assertIn("1|console|write-host|" + ps1, result.stdout)
+        self.assertIn("empty catch block", result.stdout)
+
+    def test_all_mode_passes_clean_committed_files(self):
+        self.write("/".join((TOOLS, "demo", "clean.py")), CLEAN_PY)
+        self.write("/".join((TOOLS, "demo", "clean.ps1")), CLEAN_PS1)
+        self.write("/".join((TOOLS, "demo", "clean.sh")), CLEAN_SH)
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", "clean")
+        result = self.hook("--all")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_all_mode_skips_baselined_legacy_and_flags_new_violation(self):
+        legacy_echo = self.write(
+            "/".join((TOOLS, "demo", "legacy_echo.sh")),
+            "#!/bin/sh\necho legacy\n",
+        )
+        legacy_exc = self.write(
+            "/".join((TOOLS, "demo", "legacy_exc.py")),
+            "from silent_log import silent_log\n\n"
+            "try:\n"
+            "    run()\n"
+            "except Exception:\n"
+            "    pass\n",
+        )
+        baseline = self.write(
+            ".github/static-checks/silent-log-baseline.txt",
+            "1|console|echo|" + legacy_echo + "\n"
+            "1|swallow|" + legacy_exc + "|except with pass-only body: except Exception:\n",
+        )
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", "legacy with baseline")
+        result = self.hook("--all")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        # 기존 베이스라인에 없는 새 위반은 --all에서 막힌다.
+        new_bad = self.write(
+            "/".join((TOOLS, "demo", "new_bad.py")), 'print("new")\n'
+        )
+        self.git("add", "-A")
+        result = self.hook("--all")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("1|print|" + new_bad, result.stdout)
+        self.assertNotIn("legacy_echo.sh", result.stdout)
+        self.assertNotIn("legacy_exc.py", result.stdout)
+        self.assertTrue((self.repo / baseline).exists())
+
 
 if __name__ == "__main__":
     unittest.main()
