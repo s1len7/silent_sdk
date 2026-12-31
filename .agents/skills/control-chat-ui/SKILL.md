@@ -16,6 +16,7 @@ metadata:
 2. 보내기 전에 `chat_read`로 최근 대화 맥락을 확인한다. 같은 지시가 이미 가 있으면 중복 전송하지 않는다.
 3. `chat_send`로 보내고 결과 `sent=true`인지 확인한다. 실패하면 워커가 입력란 초안을 복원하므로 재시도는 1회만 하고, 그래도 안 되면 `chat_inspect`로 실제 컨트롤을 확인한 뒤 해당 프로필만 고친다. 검증 결과가 false여도 앱이 늦게 렌더할 수 있으므로 `chat_read`로 문구를 확인해 판단하되, 입력란에 같은 문구가 남아 있으면 전송으로 보지 않는다.
 4. 답을 기다릴 때는 `chat_read`를 간격을 두고 확인한다. 무한 폴링하지 않는다.
+5. `chat_read`·`chat_send`·`chat_status` 결과의 `room_state`(`main`/`side`)와 `room_mismatch`를 반드시 확인한다. 프로필이 `chat_room.mode: main`인데 `room_state: side`면 **화면에 사이드 방이 떠 있어 읽은 행은 메인 방 대화가 아니다**. 이때 "새 메시지 없음"으로 단정하지 말고, `chat_select_room`으로 메인(`__main__`)에 돌아갈지 사용자에게 묻거나 방 이름을 함께 보고한다. `rows_dropped`·`items_dropped`·`truncated`가 있으면 결과가 잘린 것이므로 전체 대화로 해석하지 않는다.
 
 ## 2. 세션 모델(`session_model`)과 방 선택
 
@@ -33,6 +34,8 @@ metadata:
 3. UI로 방을 바꿀 때 사용자가 다른 방을 쓰는 중이면 방을 가로채지 말고 중단·보고한다.
 
 `main_plus_side` 확정 규칙: 방을 지정하지 않으면 **메인 방**, 방을 명시하거나 헤드리스 `--thread`를 쓰면 **사이드 방**, 사용자가 다른 방을 쓰는 중이면 **UI 전환 없이 중단·보고**.
+
+데스크톱 UI는 활성 방 1개만 보여 주므로, 워커는 읽은 결과에 실제 방 상태를 남긴다: `room_state`(`main`/`side`), `room_expected`(프로필 `chat_room.mode`), `room_mismatch`(둘이 다름). 판정 근거는 프로필 `rooms.default_button_name_regex`(예: `^기본 채팅으로 돌아가기$`) 버튼의 유무다. 이 필드가 없던 시절 `muse_read`가 사이드 방을 메인 방으로 오독해 회신을 놓쳤다(2026-12-31).
 
 ## 3. 프로필별 주의
 

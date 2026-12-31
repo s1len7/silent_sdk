@@ -304,6 +304,35 @@ function Get-RoomButtonList($elements, $prof) {
     return $rooms
 }
 
+function Get-RoomState($elements, $prof) {
+    # 방 상태 판정: 프로필의 rooms.default_button_name_regex 버튼(예: "기본 채팅으로 돌아가기")이
+    # 보이면 메인 방이 아니라 사이드 방이 화면에 떠 있는 것이다.
+    # Muse(chat_room.mode=main)에서 이 값을 보고하지 않으면, 사이드 방 행을 메인 방 회신으로
+    # 오독해 "새 메시지 없음"으로 조용히 실패한다.
+    $defRegex = if ($prof.rooms -and $prof.rooms.default_button_name_regex) { [string]$prof.rooms.default_button_name_regex } else { "" }
+    $sideOpen = $false
+    if ($defRegex) {
+        foreach ($el in $elements) {
+            if ($el.Current.ControlType.ProgrammaticName -eq "ControlType.Button" -and $el.Current.Name -match $defRegex) {
+                $sideOpen = $true
+                break
+            }
+        }
+    }
+    $expected = if ($prof.chat_room -and $prof.chat_room.mode) { [string]$prof.chat_room.mode } else { "" }
+    return @{ state = $(if ($sideOpen) { "side" } else { "main" }); expected = $expected }
+}
+
+function Set-RoomFields($target, $elements, $prof) {
+    if (-not $target -or -not $elements) { return }
+    $rs = Get-RoomState $elements $prof
+    $target.room_state = $rs.state
+    if ($rs.expected) {
+        $target.room_expected = $rs.expected
+        $target.room_mismatch = ($rs.state -ne $rs.expected)
+    }
+}
+
 function Test-QuotaLimited($elements, $prof) {
     $pat = if ($prof.quota_pattern) { [string]$prof.quota_pattern } else { "" }
     if (-not $pat) { return $false }
@@ -508,6 +537,7 @@ try {
         Start-Sleep -Milliseconds 800
     }
     $elements = Get-ElementList -win $win -rootHwnd $proc.MainWindowHandle -prof $profileData
+    Set-RoomFields $result $elements $profileData
     $quota = Test-QuotaLimited $elements $profileData
     $inputEl = Find-InputElement $elements $profileData
     $sendBtn = Find-SendButton -elements $elements -prof $profileData -inputEl $inputEl
@@ -958,6 +988,10 @@ try {
     }
     else {
         $result.error = "unknown action: $($req.action)"
+    }
+    if ($elements) { Set-RoomFields $result $elements $profileData }
+    if ($result.room_mismatch) {
+        Write-LogConsole 'control-chat-ui' "room_mismatch action=$($req.action) state=$($result.room_state) expected=$($result.room_expected)"
     }
 }
 catch {

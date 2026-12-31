@@ -162,7 +162,7 @@
       }
     },
     "muse-read": {
-      "description": "Muse Windows 창 최근 채팅 텍스트 행 읽기",
+      "description": "Muse Windows 창 최근 채팅 텍스트 행 읽기 (결과의 room_state로 실제 읽은 방 확인: main/side)",
       "cmd": [
         "python",
         "tools/silent-tray/control-chat-ui/server.py",
@@ -298,7 +298,7 @@
       }
     },
     "muse-cli": {
-      "description": "비포커스 헤드리스 muse-cli 허용 명령 래퍼 (status/chats/history/send/session-start 등)",
+      "description": "비포커스 헤드리스 muse-cli 허용 명령 래퍼 (status/threads/history/send/session-start 등)",
       "cmd": [
         "python",
         "tools/silent-tray/remote-mcp/muse_cli_bridge.py"
@@ -311,7 +311,7 @@
           "flag": "--cmd",
           "required": true,
           "max_length": 40,
-          "description": "Allowed subcommand: status, chats, history, send, search, session-start, session-rename, tasks, goals, ideas, unread"
+          "description": "Allowed subcommand: status, threads, history, send, search, session-start, session-rename, tasks, goals, ideas, unread"
         },
         "thread": {
           "type": "string",

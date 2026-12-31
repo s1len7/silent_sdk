@@ -10,7 +10,9 @@ import sys
 
 ALLOWED_CMDS = (
     "status",
-    "chats",
+    # muse-cli 설치본의 방 목록 명령은 `threads`다. 옛 문서의 `chats`는 존재하지 않아
+    # 허용 목록에 두면 exit 2로 조용히 실패한다.
+    "threads",
     "history",
     "send",
     "search",
