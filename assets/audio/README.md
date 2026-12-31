@@ -5,8 +5,23 @@
 
 ## 내려받기
 
-- Linux·macOS: `./download.sh` (다시 받기: `./download.sh --force`)
-- Windows(PowerShell): `.\download.ps1` (다시 받기: `.\download.ps1 -Force`)
+저장소를 `~/silent_sdk`에 받아 두었다고 가정한다.
+
+macOS·Linux:
+
+```sh
+~/silent_sdk/assets/audio/download.sh
+```
+
+다시 받기: `~/silent_sdk/assets/audio/download.sh --force`
+
+Windows(PowerShell):
+
+```powershell
+& "$HOME\silent_sdk\assets\audio\download.ps1"
+```
+
+다시 받기: `& "$HOME\silent_sdk\assets\audio\download.ps1" -Force`
 
 이미 받은 파일은 건너뛴다. 받은 MP3는 `.gitignore`로 커밋되지 않는다.
 
