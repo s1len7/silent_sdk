@@ -323,7 +323,7 @@ function Get-RoomState($elements, $prof) {
     return @{ state = $(if ($sideOpen) { "side" } else { "main" }); expected = $expected }
 }
 
-function Set-RoomFields($target, $elements, $prof) {
+function Update-RoomMetadata($target, $elements, $prof) {
     if (-not $target -or -not $elements) { return }
     $rs = Get-RoomState $elements $prof
     $target.room_state = $rs.state
@@ -537,7 +537,7 @@ try {
         Start-Sleep -Milliseconds 800
     }
     $elements = Get-ElementList -win $win -rootHwnd $proc.MainWindowHandle -prof $profileData
-    Set-RoomFields $result $elements $profileData
+    Update-RoomMetadata $result $elements $profileData
     $quota = Test-QuotaLimited $elements $profileData
     $inputEl = Find-InputElement $elements $profileData
     $sendBtn = Find-SendButton -elements $elements -prof $profileData -inputEl $inputEl
@@ -989,7 +989,7 @@ try {
     else {
         $result.error = "unknown action: $($req.action)"
     }
-    if ($elements) { Set-RoomFields $result $elements $profileData }
+    if ($elements) { Update-RoomMetadata $result $elements $profileData }
     if ($result.room_mismatch) {
         Write-LogConsole 'control-chat-ui' "room_mismatch action=$($req.action) state=$($result.room_state) expected=$($result.room_expected)"
     }
