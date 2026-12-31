@@ -1,0 +1,271 @@
+// M11 탭: Mdir III 스타일 읽기 전용 듀얼 패널. 색·형식 정본은 tools/m11-opentui의 theme.ts·config.ts·fs.ts.
+var m11 = {
+  active: 0,
+  sort: (SS.m11 && SS.m11.sortDefault) || 'name',
+  reverse: false,
+  hidden: false,
+  panels: [
+    { path: '', data: null, cursor: 0, selected: new Set(), error: '', loading: false },
+    { path: '', data: null, cursor: 0, selected: new Set(), error: '', loading: false },
+  ],
+};
+const M11SORT = { name: 'Name', ext: 'Ext', size: 'Size', date: 'Date', none: 'None' };
+function m11DispWidth(s) {
+  let w = 0;
+  for (const c of s) {
+    if (/\p{Mark}/u.test(c)) continue;
+    const cp = c.codePointAt(0);
+    const wide = (cp >= 0x1100 && (cp <= 0x115f || cp === 0x2329 || cp === 0x232a ||
+      (cp >= 0x2e80 && cp <= 0xa4cf && cp !== 0x303f) || (cp >= 0xac00 && cp <= 0xd7a3) ||
+      (cp >= 0xf900 && cp <= 0xfaff) || (cp >= 0xfe30 && cp <= 0xfe4f) ||
+      (cp >= 0xff00 && cp <= 0xff60) || (cp >= 0xffe0 && cp <= 0xffe6) ||
+      (cp >= 0x1f300 && cp <= 0x1f64f) || (cp >= 0x1f900 && cp <= 0x1f9ff) ||
+      (cp >= 0x20000 && cp <= 0x3fffd)));
+    w += wide ? 2 : 1;
+  }
+  return w;
+}
+function m11PadEnd(s, n) { const p = n - m11DispWidth(s); return p > 0 ? s + ' '.repeat(p) : s; }
+function m11PadStart(s, n) { const p = n - m11DispWidth(s); return p > 0 ? ' '.repeat(p) + s : s; }
+function m11Trunc(s, n) {
+  if (n <= 0) return '';
+  if (m11DispWidth(s) <= n) return s;
+  const limit = n - 1;
+  let out = '', w = 0;
+  for (const c of s) {
+    const cw = /\p{Mark}/u.test(c) ? 0 : m11DispWidth(c);
+    if (w + cw > limit) break;
+    out += c; w += cw;
+  }
+  return out + '…';
+}
+function m11Esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+function m11Color(entry) {
+  const c = SS.m11 || {};
+  if (entry.is_dir || entry.is_up) return c.dirColor || '#AA5500';
+  return (c.extColors || {})[String(entry.ext || '').toLowerCase()] || c.defaultFileColor || '#AAAAAA';
+}
+function m11Qs(path) {
+  const q = new URLSearchParams({ path, sort: m11.sort, reverse: m11.reverse ? '1' : '0', hidden: m11.hidden ? '1' : '0' });
+  if (token) q.set('t', token);
+  return q;
+}
+async function m11Load(index, path, focusName) {
+  if (!m11) return;
+  const p = m11.panels[index];
+  p.loading = true;
+  try {
+    const r = await fetch('/api/m11/list?' + m11Qs(path || ''));
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error || r.status);
+    p.data = d; p.path = d.path || ''; p.error = '';
+    p.cursor = 0;
+    if (focusName) {
+      const found = (d.entries || []).findIndex(e => e.name === focusName);
+      if (found >= 0) p.cursor = found;
+    }
+    p.selected.clear();
+    document.getElementById('m11Msg').textContent = '';
+  } catch (e) {
+    p.error = e.message;
+    document.getElementById('m11Msg').textContent = '읽기 실패: ' + e.message;
+  }
+  p.loading = false;
+  m11Render();
+}
+function refreshM11() {
+  if (!m11) return;
+  if (!m11.panels[0].data) { m11Load(0, ''); m11Load(1, ''); }
+  else m11Render();
+}
+function m11SwitchPanel() { m11.active = (m11.active + 1) % 2; m11Render(); }
+function m11Probe(fn) {
+  const el = document.createElement('div');
+  el.style.cssText = 'position:absolute;visibility:hidden;white-space:pre;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:var(--base-font);';
+  document.body.appendChild(el);
+  const res = fn(el);
+  el.remove();
+  return res;
+}
+function m11PanelCols(el) {
+  const cw = m11Probe(probe => {
+    probe.style.lineHeight = '1';
+    probe.textContent = 'M'.repeat(20);
+    return probe.getBoundingClientRect().width / 20;
+  }) || 7.2;
+  return Math.max(12, Math.floor((el.clientWidth || 640) / cw) - 2);
+}
+function m11LineHeight() {
+  return m11Probe(probe => {
+    probe.className = 'm11row';
+    probe.style.height = '';
+    probe.textContent = 'M';
+    return probe.getBoundingClientRect().height || 16;
+  });
+}
+function m11RowHtml(entry, width, isCursor, selected) {
+  const mark = selected ? '*' : ' ';
+  const nameW = Math.max(6, Math.min(30, width - 32));
+  const base = entry.is_up ? '..' : entry.name;
+  const ext = entry.is_up ? '' : String(entry.ext || '');
+  const namePart = m11PadEnd(mark, 1) + m11PadEnd(m11Trunc(base, nameW), nameW) + ' ' + m11PadEnd(m11Trunc(ext, 4), 4);
+  const metaPart = ' ' + m11PadStart(String(entry.size_text || ''), 10) + ' ' + m11PadEnd(String(entry.time || ''), 14);
+  const used = m11DispWidth(namePart) + m11DispWidth(metaPart);
+  const rest = used < width ? ' '.repeat(width - used) : '';
+  const text = m11PadEnd(m11Trunc(namePart + metaPart, width), width);
+  if (isCursor) return '<span style="background:#FF5555;color:#000000">' + m11Esc(text) + '</span>';
+  const bold = selected ? 'font-weight:bold;' : '';
+  const color = selected ? '#FFFFFF' : m11Color(entry);
+  return '<span style="color:' + color + ';' + bold + '">' + m11Esc(namePart) + '</span>' +
+    '<span style="color:#AAAAAA;' + bold + '">' + m11Esc(metaPart + rest) + '</span>';
+}
+function m11RenderPanel(index, visible) {
+  const p = m11.panels[index];
+  const host = document.getElementById('m11Panel' + index);
+  const active = index === m11.active;
+  const border = active ? '#55FFFF' : '#00AAAA';
+  const innerW = m11PanelCols(host);
+  const d = p.data;
+  const title = (index === 0 ? ' Left ' : ' Right ') + ' ' + (d ? d.abs : '') + ' ';
+  const titleT = m11Trunc(title, Math.max(4, innerW - 2));
+  const topMid = m11PadEnd('═ ' + titleT + ' ' + '═'.repeat(Math.max(0, innerW - m11DispWidth(titleT) - 3)), innerW);
+  let out = '<div class="m11row" style="color:' + border + '">╔' + m11Esc(topMid) + '╗</div>';
+  const nameW = Math.max(6, Math.min(30, innerW - 32));
+  const headRaw = m11PadEnd(' ', 1) + m11PadEnd('Name', nameW) + ' ' + m11PadEnd('Ext', 4) + ' ' + m11PadStart('Size', 10) + ' ' + m11PadEnd('Modified', 14);
+  out += '<div class="m11row"><span style="color:' + border + '">║</span><span style="color:#55FFFF">' + m11Esc(m11PadEnd(m11Trunc(headRaw, innerW), innerW)) + '</span><span style="color:' + border + '">║</span></div>';
+  out += '<div class="m11row" style="color:' + border + '">╠' + '═'.repeat(innerW) + '╣</div>';
+  if (!d) {
+    out += '<div class="m11row"><span style="color:' + border + '">║</span><span>' + m11Esc(m11PadEnd('  불러오는 중…', innerW)) + '</span><span style="color:' + border + '">║</span></div>';
+  } else if (p.error) {
+    out += '<div class="m11row"><span style="color:' + border + '">║</span><span>' + m11Esc(m11PadEnd(m11Trunc('  오류: ' + p.error, innerW), innerW)) + '</span><span style="color:' + border + '">║</span></div>';
+  } else {
+    const entries = d.entries || [];
+    let scrollTop = p.cursor >= visible ? p.cursor - visible + 1 : 0;
+    if (p.cursor < scrollTop) scrollTop = p.cursor;
+    for (let r = 0; r < visible; r++) {
+      const idx = scrollTop + r;
+      const entry = entries[idx];
+      const rowHtml = entry
+        ? m11RowHtml(entry, innerW, idx === p.cursor, p.selected.has(entry.rel))
+        : m11Esc(m11PadEnd('', innerW));
+      out += '<div class="m11row" data-row="' + idx + '"><span style="color:' + border + '">║</span><span>' + rowHtml + '</span><span style="color:' + border + '">║</span></div>';
+    }
+  }
+  out += '<div class="m11row" style="color:' + border + '">╚' + '═'.repeat(innerW) + '╝</div>';
+  host.innerHTML = out;
+}
+function m11Render() {
+  if (!m11) return;
+  const d0 = m11.panels[m11.active].data || m11.panels[0].data;
+  if (!d0) { m11RenderPanel(0, 6); m11RenderPanel(1, 6); return; }
+  document.getElementById('m11TopLeft').textContent = 'M11  ' + d0.display_path;
+  document.getElementById('m11TopRight').textContent = d0.volume;
+  const screenH = document.getElementById('m11Screen').clientHeight || 300;
+  const visible = Math.max(3, Math.floor(screenH / m11LineHeight()) - 6);
+  m11RenderPanel(0, visible);
+  m11RenderPanel(1, visible);
+  const counts = d0.counts || {};
+  const activePanel = m11.panels[m11.active];
+  let status = ' ' + counts.files + ' File   ' + counts.dirs + ' Dir   ' + (counts.bytes_text || '0') + ' Byte   ' +
+    (counts.free_text || '0') + ' Free   Sel:' + activePanel.selected.size + '   Sort:' + (M11SORT[d0.sort] || d0.sort);
+  if (m11.hidden) status += '   Hidden';
+  if (activePanel.error) status = ' 오류: ' + activePanel.error;
+  document.getElementById('m11Status').textContent = status;
+  document.querySelectorAll('#m11Bar [data-m11-sort]').forEach(b => b.classList.toggle('on', b.dataset.m11Sort === m11.sort));
+  document.getElementById('m11Rev').textContent = m11.reverse ? '내림 ↓' : '오름 ↑';
+  document.getElementById('m11Rev').classList.toggle('on', m11.reverse);
+  document.getElementById('m11Hidden').textContent = m11.hidden ? '숨김: 표시' : '숨김: 숨김';
+  document.getElementById('m11Hidden').classList.toggle('on', m11.hidden);
+  document.getElementById('m11Menu').innerHTML =
+    '<span class="k">Tab</span>=Panel  <span class="k">↑↓/j k</span>=Move  <span class="k">PgUp/PgDn</span>=Page  ' +
+    '<span class="k">Enter</span>=Open  <span class="k">BS</span>=Parent  <span class="k">Space</span>=Select  ' +
+    '<span class="k">*</span>=Invert  <span class="k">U</span>=All  <span class="k">H</span>=Hidden  <span class="k">Esc</span>=Clear';
+}
+function m11Open(idx) {
+  const p = m11.panels[m11.active];
+  const entries = (p.data && p.data.entries) || [];
+  const entry = entries[idx];
+  if (!entry) return;
+  if (entry.is_up) { m11Parent(); return; }
+  if (entry.is_dir) { m11Load(m11.active, entry.rel); return; }
+  document.getElementById('m11Msg').textContent = '읽기 전용: 파일 실행은 터미널 m11에서 합니다.';
+  m11Render();
+}
+function m11Parent() {
+  const p = m11.panels[m11.active];
+  if (!p.data || p.data.parent === null || p.data.parent === undefined) {
+    document.getElementById('m11Msg').textContent = '저장소 루트보다 위로는 갈 수 없습니다.';
+    return;
+  }
+  const cur = p.path ? p.path.split('/').pop() : '';
+  m11Load(m11.active, p.data.parent, cur);
+}
+function m11ToggleSelect() {
+  const p = m11.panels[m11.active];
+  const entries = (p.data && p.data.entries) || [];
+  const entry = entries[p.cursor];
+  if (!entry || entry.is_up) return;
+  if (p.selected.has(entry.rel)) p.selected.delete(entry.rel); else p.selected.add(entry.rel);
+  if (p.cursor < entries.length - 1) p.cursor++;
+  m11Render();
+}
+function m11SelectAll() {
+  const p = m11.panels[m11.active];
+  const entries = (p.data && p.data.entries) || [];
+  const all = entries.filter(e => !e.is_up);
+  if (all.length && all.every(e => p.selected.has(e.rel))) p.selected.clear();
+  else { p.selected.clear(); for (const e of all) p.selected.add(e.rel); }
+  m11Render();
+}
+function m11InvertSelect() {
+  const p = m11.panels[m11.active];
+  const entries = (p.data && p.data.entries) || [];
+  const next = new Set();
+  for (const e of entries) if (!e.is_up && !p.selected.has(e.rel)) next.add(e.rel);
+  p.selected.clear();
+  for (const r of next) p.selected.add(r);
+  m11Render();
+}
+function m11ReloadBoth() {
+  m11Load(0, m11.panels[0].path);
+  m11Load(1, m11.panels[1].path);
+}
+function m11Key(e) {
+  const p = m11.panels[m11.active];
+  const entries = (p.data && p.data.entries) || [];
+  const k = e.key;
+  if (k === 'ArrowUp' || k === 'k') { p.cursor = Math.max(0, p.cursor - 1); m11Render(); e.preventDefault(); return true; }
+  if (k === 'ArrowDown' || k === 'j') { p.cursor = Math.min(entries.length - 1, p.cursor + 1); m11Render(); e.preventDefault(); return true; }
+  if (k === 'PageUp') { p.cursor = Math.max(0, p.cursor - 20); m11Render(); e.preventDefault(); return true; }
+  if (k === 'PageDown') { p.cursor = Math.min(entries.length - 1, p.cursor + 20); m11Render(); e.preventDefault(); return true; }
+  if (k === 'Home') { p.cursor = 0; m11Render(); e.preventDefault(); return true; }
+  if (k === 'End') { p.cursor = Math.max(0, entries.length - 1); m11Render(); e.preventDefault(); return true; }
+  if (k === 'Enter') { m11Open(p.cursor); e.preventDefault(); return true; }
+  if (k === 'Backspace') { m11Parent(); e.preventDefault(); return true; }
+  if (k === ' ') { m11ToggleSelect(); e.preventDefault(); return true; }
+  if (k === '*') { m11InvertSelect(); e.preventDefault(); return true; }
+  if (k === 'u' || k === 'U') { m11SelectAll(); e.preventDefault(); return true; }
+  if (k === 'h' || k === 'H') { m11.hidden = !m11.hidden; m11ReloadBoth(); e.preventDefault(); return true; }
+  if (k === 'Escape') { if (p.selected.size) { p.selected.clear(); m11Render(); } e.preventDefault(); return true; }
+  return false;
+}
+document.querySelectorAll('#m11Bar [data-m11-sort]').forEach(btn => {
+  btn.onclick = () => { m11.sort = btn.dataset.m11Sort; m11ReloadBoth(); };
+});
+document.getElementById('m11Rev').onclick = () => { m11.reverse = !m11.reverse; m11ReloadBoth(); };
+document.getElementById('m11Hidden').onclick = () => { m11.hidden = !m11.hidden; m11ReloadBoth(); };
+document.getElementById('m11Refresh').onclick = () => m11ReloadBoth();
+document.getElementById('m11Panels').addEventListener('click', e => {
+  const panelEl = e.target.closest('.m11panel');
+  if (!panelEl) return;
+  const idx = panelEl.id === 'm11Panel0' ? 0 : 1;
+  m11.active = idx;
+  const rowEl = e.target.closest('[data-row]');
+  if (rowEl) {
+    const row = Number(rowEl.dataset.row);
+    if (!Number.isNaN(row)) { m11.panels[idx].cursor = row; m11Open(row); return; }
+  }
+  m11Render();
+});
+window.addEventListener('resize', () => { if (view === 'm11') m11Render(); });
+if (view === 'm11') refreshM11();

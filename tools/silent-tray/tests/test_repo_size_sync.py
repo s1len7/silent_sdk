@@ -254,7 +254,7 @@ class RepoSizeApiTest(RepoSizeFixtureMixin, unittest.TestCase):
 
 class RepoSizePageHtmlTest(unittest.TestCase):
     def test_storage_summary_and_detail_inside_monitor_without_extra_tab(self):
-        page = (ROOT / "web" / "page.html").read_text(encoding="utf-8")
+        page = tui_page.build_page_source()
         # 별도 Storage 탭 삭제 → Monitor 안 요약 + 상세 토글
         self.assertNotIn('<button data-view="repo">Storage</button>', page)
         self.assertIn('data-view="main"', page)

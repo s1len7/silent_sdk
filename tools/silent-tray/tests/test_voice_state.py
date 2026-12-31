@@ -17,6 +17,7 @@ if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
 
 import core  # noqa: E402
+from page_source import page_source  # noqa: E402
 
 spec = importlib.util.spec_from_file_location(
     "monitor_server_voice_state", HERE / "monitor-server.py")
@@ -95,7 +96,7 @@ class VoiceStateWiringTest(unittest.TestCase):
         self.assertIn("core.VOICE_STATES", tui_text)
 
     def test_page_syncs_server_voice_state_without_overwriting_local_mic(self):
-        page = (HERE / "web" / "page.html").read_text(encoding="utf-8")
+        page = page_source()
         self.assertIn("applyServerVoiceState(data.voice_state)", page)
         self.assertIn("applyServerVoiceState(monVoiceData.voice_state)", page)
         self.assertIn("localVoiceBusy", page)

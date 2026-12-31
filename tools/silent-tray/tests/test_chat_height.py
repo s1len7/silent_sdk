@@ -19,6 +19,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 import core  # noqa: E402
 import tui  # noqa: E402
+from page_source import page_source  # noqa: E402
 
 
 def plain(frame):
@@ -317,7 +318,7 @@ class ChatHeightDocsAndWebParityTest(unittest.TestCase):
         self.assertIn("core.get_tui_chat_height", tui_page)
 
     def test_page_html_has_height_slash_drag_and_ch_param(self):
-        page = (ROOT / "web" / "page.html").read_text(encoding="utf-8")
+        page = page_source()
         for needle in ("nexusChatH", "q.set('ch'", "nexusBorderHit", "pointerdown",
                        "pointermove", "saveNexusChatH", "'/height'", "'/높이'",
                        "chatHeight", "clampNexusChatH"):

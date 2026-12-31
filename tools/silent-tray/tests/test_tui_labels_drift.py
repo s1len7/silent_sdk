@@ -9,6 +9,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 import tui  # noqa: E402
+from page_source import page_source  # noqa: E402
 
 FAKE_LABELS = ("HANDS-FREE", "VISION", "PILOT", "[1/2/3]", "1/2/3")
 CORE_RE = re.compile(r"\x1b\[(?:1;)?38;2;240;255;240m(.)")
@@ -63,7 +64,7 @@ class FakeLabelRemovalTest(unittest.TestCase):
         self.assertNotIn('key in ("1", "2", "3")', src)
 
     def test_web_page_has_no_dead_names_tag_or_fake_mode_labels(self):
-        page = (ROOT / "web" / "page.html").read_text(encoding="utf-8")
+        page = page_source()
         self.assertNotIn("namesTag", page)
         self.assertNotIn("refreshNames", page)
         self.assertNotIn("HANDS-FREE", page)

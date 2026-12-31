@@ -2,8 +2,16 @@
 
 silent-tray 웹 서브모듈입니다. 모니터 서버(`../monitor-server.py`, 8777)가 아래 페이지를 서빙합니다.
 
-- `page.html`: TUI 웹 페이지(Nexus·Monitor·M11·Settings 4탭, Storage는 Monitor 안 요약/상세). 상수는 서버가 `../tui.py`에서 주입합니다.
-- `tui_page.py`: 페이지 조립, 프레임 렌더링, 상태·시스템 리소스(CPU·RAM·Disk·UP) 스냅샷 배경 갱신, Storage 페이로드(`repo_size_payload`), M11 읽기 전용 목록(`m11_payload`·`m11_listing`, `REPO_ROOT` 경계 검증), M11 색 정본(`tools/m11-opentui/src/theme.ts`) 주입, `/api/resources` 응답.
+- `page.html`: TUI 웹 페이지 셸(Nexus·Monitor·M11·Settings 4탭, Storage는 Monitor 안 요약/상세). 상수는 서버가 `../tui.py`에서 주입합니다. 스타일·스크립트 자리(`__PAGE_CSS__`·`__PAGE_JS__`)는 `tui_page.build_page_source()`가 채웁니다.
+- `page.css`: `<style>` 안에 들어가는 페이지 스타일(`--base-font`는 `__BASE_FONT__` 자리표시자).
+- `page_*.js`: 페이지 스크립트를 역할별로 나눈 조각. `PAGE_JS_FILES` 순서가 곧 실행 순서이고, `tui_page.build_page_source()`가 이어 붙여 `<script>` 하나에 넣습니다.
+  - `page_core.js`: 부트 상태·프레임 루프(`display`·`fetcher`)·터미널 그리기·`size()`·Nexus 레이아웃 상태 헬퍼
+  - `page_controls.js`: 상단 바 버튼·테마 선택·마이크/TTS·채팅 패널·키보드/마우스·채팅창 경계선 드래그
+  - `page_monitor.js`: Monitor 탭(서비스·SSH·예약 작업·에이전트 프로세스)과 Storage 요약/상세(`/api/repo-size`)
+  - `page_settings.js`: Settings 탭(로그인·토큰·음성 백엔드·화면 전환키·코드레인 기본값·테마)
+  - `page_m11.js`: M11 탭(읽기 전용 듀얼 패널, `/api/m11/list`)
+  - `page_boot.js`: Monitor 서비스 목록 키보드 제어와 `requestAnimationFrame(display)` 시작
+- `tui_page.py`: 페이지 조립(`build_page_source` — `page.html` 셸에 `page.css`·`page_*.js`를 끼워 원문 하나로 만들고 서버가 그대로 서빙), 프레임 렌더링, 상태·시스템 리소스(CPU·RAM·Disk·UP) 스냅샷 배경 갱신, Storage 페이로드(`repo_size_payload`), M11 읽기 전용 목록(`m11_payload`·`m11_listing`, `REPO_ROOT` 경계 검증), M11 색 정본(`tools/m11-opentui/src/theme.ts`) 주입, `/api/resources` 응답.
 
 탭 구성: `Nexus` · `Monitor` · `M11` · `Settings` (`SS["views"]`와 1:1, 숫자키 `1~4`). `Storage`는 별도 탭이 아니라 `Monitor` 안의 가벼운 요약과 상세 토글(`d` 또는 요약 클릭, 옛 `?view=repo` 호환)입니다. 독립 채팅 탭은 없앴고 채팅은 `Nexus` 패널에만 있습니다. 구 GUI 모니터 탭은 없앴고 서비스 제어·업데이트·SSH·예약 작업·에이전트 프로세스는 `Monitor` 탭으로, 음성 백엔드·로그인/토큰 인증은 `Settings` 탭으로 옮겼습니다.
 

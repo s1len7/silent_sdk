@@ -244,7 +244,7 @@ class WebViewSwitchTest(unittest.TestCase):
     def test_ss_views_have_no_screensaver_and_match_tab_buttons(self):
         # 숫자키 n은 SS.views[n-1]을 setView하므로 views는 실제 data-view 버튼과 1:1이어야 한다
         ss = self._ss(tui_page.page_html(8777))
-        page = (ROOT / "web" / "page.html").read_text(encoding="utf-8")
+        page = tui_page.build_page_source()
         buttons = re.findall(r'<button[^>]*data-view="([^"]+)"', page)
         self.assertNotIn("screensaver", ss["views"])
         self.assertTrue(buttons)
@@ -252,7 +252,7 @@ class WebViewSwitchTest(unittest.TestCase):
 
     def test_number_key_handler_bounds_to_existing_views(self):
         # 5개 탭만 있을 때 6을 누르면 없는 뷰의 버튼을 찾아 TypeError가 나므로 범위를 views 길이로 묶는다
-        page = (ROOT / "web" / "page.html").read_text(encoding="utf-8")
+        page = tui_page.build_page_source()
         self.assertNotIn("e.key <= '6'", page)
         self.assertIn("e.key <= String(VIEWS.length)", page)
 
@@ -270,7 +270,7 @@ class WebViewSwitchTest(unittest.TestCase):
         self.assertIn("core.load_tui_keybindings(config_path=config_path, base_dir=TRAY)", text)
 
     def test_page_html_references_ss_keybindings_and_maps_event_keys(self):
-        page = (ROOT / "web" / "page.html").read_text(encoding="utf-8")
+        page = tui_page.build_page_source()
         self.assertIn("SS.keybindings", page)
         self.assertIn("KEYBINDINGS.prevView", page)
         self.assertIn("KEYBINDINGS.nextView", page)

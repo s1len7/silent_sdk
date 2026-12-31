@@ -19,7 +19,28 @@ import silent_log  # noqa: E402
 import core  # noqa: E402
 import tui  # noqa: E402
 
-PAGE = (Path(__file__).parent / "page.html").read_text(encoding="utf-8")
+WEB_DIR = Path(__file__).parent
+# page.html은 셸이고, 스타일은 page.css, 스크립트는 아래 page_*.js에 나뉘어 있다.
+# 나열 순서가 실행 순서다. <script> 하나 안에 이어 붙는 원래 스크립트와 같은 텍스트가 된다.
+PAGE_JS_FILES = (
+    "page_core.js",
+    "page_controls.js",
+    "page_monitor.js",
+    "page_settings.js",
+    "page_m11.js",
+    "page_boot.js",
+)
+
+
+def build_page_source():
+    """page.html 셸에 page.css·page_*.js를 끼워 넣어 서빙용 HTML 원문을 만든다."""
+    html = (WEB_DIR / "page.html").read_text(encoding="utf-8")
+    css = (WEB_DIR / "page.css").read_text(encoding="utf-8")
+    js = "".join((WEB_DIR / name).read_text(encoding="utf-8") for name in PAGE_JS_FILES)
+    return html.replace("__PAGE_CSS__", css).replace("__PAGE_JS__", js)
+
+
+PAGE = build_page_source()
 
 SNAPSHOT_INTERVAL_SECONDS = 5
 _status_snapshot = {"services": []}
