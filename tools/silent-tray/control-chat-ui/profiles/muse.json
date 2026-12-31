@@ -47,7 +47,7 @@
     "automation_id_regex": "",
     "name_regex": "^메시지 받아쓰기$"
   },
-  "speak_name": "뮤즈",
+  "speak_name": "에이전트",
   "reply_signal_glob": [
     "%LOCALAPPDATA%/Packages/Facebook.Muse_*/LocalState/HatchEmbedDurableCache/chat-main-transcript.bin",
     "%LOCALAPPDATA%/Packages/Facebook.Muse_*/LocalState/logs/events.jsonl"

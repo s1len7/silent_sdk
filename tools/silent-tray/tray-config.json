@@ -252,7 +252,7 @@
     }
   ],
   "voice": {
-    "backend": "glassist",
+    "backend": "builtin",
     "backends": {
       "builtin": {
         "service": "wakeword@control-chat-ui"
@@ -263,7 +263,7 @@
     }
   },
   "tui": {
-    "theme": "crt-green",
+    "theme": "codec",
     "rain": true,
     "keybindings": {
       "prevView": "left",

@@ -38,26 +38,13 @@ silent_sdk 개선 작업 목록입니다.
 - [ ] GLaSSIST·HA 음성 설정 백업: setup-glassist 보장값을 실제 값(임계값 0.75/0.75, 대화 타임아웃 30초, 침묵 종료 1.5초, 노이즈 게이트 10dB)으로 맞추고, sherpa-test 파이프라인·에이전트 프롬프트 구성을 저장소 문서에 기록
 - [ ] silent-tray 기능추가 - 매크로 입력기능 - 사용자가 지정한 값을 봇이 자동으로 입력수행하는 기능
 
-- wakeword 엔진 테스트
-  - [ ] openwakeword
-  - [ ] microWakeWord
-
-- [ ] control-chat-ui 신규기능추가: 음성인식 기능 바로켜기 (뮤즈부터 구현)
-  - [ ] 1. 뮤즈 음성인식 기능 바로 켜기 
-  - [ ] 2. 피클 음성인식 기능 바로 켜기
-
-
-
-- [ ] TODO: 장비 계층화 리팩토링 - devices/<device_name> 구조를 devices/generic-window/<device_name>, devices/generic-ubuntu/<device_name>, devices/mac-os/<device_name> 으로 os별 계층화한다.
-
 - [ ] TODO: 워크스페이스 리브랜딩 - silent_sdk > silent-adk
-
-
 
 - [ ] tools/* 각각 디렉토리 구조 리팩토링 하기(현재는 *.log, *.json, *.py, *.txt등 너무 여러 성격의 파일들이 섞여있음)
 - 예: tools/*/test   # test 관련파일
 - 예: tools/*/config # 설정파일
   ...
+- [ ] 
 
 
 ## Completed
@@ -124,3 +111,10 @@ silent_sdk 개선 작업 목록입니다.
 - [x] TODO: git mv로 tools/channel-purge ->  tools/channel-ops/channel-purge 로 이동 + 깨진링크 맞추기
 - [x] `Win + Z` 같이 자주쓰는 단축키 치트시트 페이지 만들기 (2026-12-30 `docs/guides/shortcuts-cheatsheet.md`)
 - [x] control-chat-ui에 wake word engine 심기 -> wake word 감지시 음성인식기능 바로켜기
+- [x] control-chat-ui 신규기능추가: 음성인식 기능 바로켜기 (뮤즈부터 구현)
+  - [x] 1. 뮤즈 음성인식 기능 바로 켜기 
+  - [x] 2. 피클 음성인식 기능 바로 켜기
+- [x] TODO: 장비 계층화 리팩토링 - devices/<device_name> 구조를 devices/generic-window/<device_name>, devices/generic-ubuntu/<device_name>, devices/mac-os/<device_name> 으로 os별 계층화한다.
+- wakeword 엔진 테스트
+  - [x] openwakeword
+  - [x] microWakeWord
