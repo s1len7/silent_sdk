@@ -161,19 +161,28 @@ for name in device_names:
     # 1. 셋업 단계 순서와 README Setup 링크 순서 일치
     entries = [d / 'setup.ps1', d / 'setup.sh', d / 'setup_host.sh']
     entries += sorted(d.glob('vm/*/setup_vm.sh'))
-    readme_links = [pathlib.PurePosixPath(m.group(1)).name
-                    for m in re.finditer(r'- Setup: \[[^\]]*\]\(([^)]+)\)', full_text)]
+    link_pattern = re.compile(r'- Setup: \[[^\]]*\]\(([^)]+)\)')
+    readme_links = [pathlib.PurePosixPath(m.group(1)).name for m in link_pattern.finditer(full_text)]
+    # 순서는 문서마다 따로 본다. 카테고리별로 나뉜 docs/*.md는 파일을 이어 붙이면
+    # 단계 순서와 비교할 수 없어 각 문서 안의 상대 순서만 setup 단계 순서와 대조한다.
+    doc_link_lists = [('README', [pathlib.PurePosixPath(m.group(1)).name for m in link_pattern.finditer(text)])]
+    for p in sorted(d.glob('docs/*.md')):
+        doc_text = re.sub(r'<!--.*?-->', '', p.read_text(encoding='utf-8'), flags=re.S)
+        doc_link_lists.append((p.relative_to(d).as_posix(), [pathlib.PurePosixPath(m.group(1)).name
+                                                              for m in link_pattern.finditer(doc_text)]))
     for entry in entries:
         if not entry.exists():
             continue
         steps = entry_steps(entry)
-        common_steps = [s for s in steps if s in readme_links]
-        common_links = [s for s in readme_links if s in steps]
-        if common_steps != common_links:
-            for a, b in zip(common_steps, common_links):
-                if a != b:
-                    report(where, f'{entry.name} 단계 순서와 README 순서가 다름: 단계는 {a}, README는 {b} 위치')
-                    break
+        unique_steps = list(dict.fromkeys(steps))
+        for label, links in doc_link_lists:
+            common_steps = [s for s in unique_steps if s in links]
+            common_links = [s for s in dict.fromkeys(links) if s in steps]
+            if common_steps != common_links:
+                for a, b in zip(common_steps, common_links):
+                    if a != b:
+                        report(where, f'{entry.name} 단계 순서와 {label} 순서가 다름: 단계는 {a}, README는 {b} 위치')
+                        break
         for s in steps:
             if s not in readme_links and s not in full_text:
                 report(where, f'{entry.name} 단계 {s}가 README에 없음')
