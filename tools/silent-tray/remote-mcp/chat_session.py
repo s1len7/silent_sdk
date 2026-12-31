@@ -370,8 +370,16 @@ class ChatSessionManager:
         result = self.worker("status", timeout_seconds=self._remaining(deadline))
         if not result.get("ok"):
             return {"ok": False, "error": result.get("error", "status failed")}
-        if result.get("quota_limited") or not result.get("can_send", True):
+        if result.get("quota_limited"):
             return {"ok": False, "error": "quota_limited"}
+        if not result.get("can_send", True):
+            # 입력 요소 미발견 등 한도와 무관한 전송 불가를 quota로 뭉개지 않는다.
+            return {
+                "ok": False,
+                "error": "cannot_send",
+                "reason": result.get("reason", ""),
+                "has_input": result.get("has_input"),
+            }
         return None
 
     def _send_and_wait(

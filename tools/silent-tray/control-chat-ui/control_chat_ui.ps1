@@ -307,7 +307,10 @@ function Get-RoomButtonList($elements, $prof) {
 function Test-QuotaLimited($elements, $prof) {
     $pat = if ($prof.quota_pattern) { [string]$prof.quota_pattern } else { "" }
     if (-not $pat) { return $false }
+    # 채팅 메시지 본문에 문구가 인용돼도 한도로 오인하지 않게 메시지 행은 제외한다.
+    $rowClasses = if ($prof.chat_row -and $prof.chat_row.class_names) { @($prof.chat_row.class_names) } else { @() }
     foreach ($el in $elements) {
+        if ($rowClasses -contains $el.Current.ClassName) { continue }
         if ($el.Current.Name -match $pat) { return $true }
     }
     return $false
