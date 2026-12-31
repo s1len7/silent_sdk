@@ -7,7 +7,7 @@
 - 공통 도구 목차: [tools/README.md](tools/README.md)
 - 에셋 안내: [assets/README.md](assets/README.md)
 - 에이전트 작업 규칙: [AGENTS.md](AGENTS.md)
-- 개선 작업 목록은 [TODO.md](TODO.md)
+- 개선 작업 목록은 [TODO.md](TODO.md) (완료 항목 아카이브: [TODO-archive.md](TODO-archive.md))
 
 ## 구조
 

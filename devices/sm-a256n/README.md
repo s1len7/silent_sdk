@@ -41,7 +41,7 @@
 
 ### Sunshine 확장 모니터
 
-- desktop [Sunshine](../desktop/README.md#sunshine-폰-확장-모니터) 서버에 [Artemis](https://github.com/ClassicOldSong/moonlight-android) 클라이언트로 붙어 세로 확장 모니터로 시험 중
+- desktop [Sunshine](../desktop/docs/setup-network.md#sunshine-폰-확장-모니터) 서버에 [Artemis](https://github.com/ClassicOldSong/moonlight-android) 클라이언트로 붙어 세로 확장 모니터로 시험 중
   - 가상 모니터 해상도는 `354x768`, 소리는 폰이 아니라 PC에서만 나게 함
   - 다시 실행 시: 앱 설치와 페어링은 수동
 
