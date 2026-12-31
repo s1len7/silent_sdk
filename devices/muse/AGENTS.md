@@ -1,49 +1,57 @@
 # Muse 전용 지침서
 
-> 이 파일은 **Muse 전용 규칙의 단일 정본**이다. [공통 지침](../../AGENTS.md)과 반드시 함께 읽고 따르며, 충돌 시 공통 지침을 우선하고 충돌 내용을 보고한다.
+> **Muse 전용 규칙의 단일 정본**. [공통 지침](../../AGENTS.md)을 우선하고 충돌은 보고한다. what·경계만 적고 상세 how는 [Muse 운용 절차](../../docs/architecture/muse/operating-procedure.md)에 둔다(필요할 때만 연다).
 
 ## 1. 환경·보안 경계
 
-- 대상: Muse VM (Ubuntu 24.04.5 LTS, 할당 한도 1.5코어 · RAM 6GiB, 홈 `/home/hatch`). 상세 사양·디렉토리 구조는 [README.md](README.md)에 둔다.
-- 홈 디렉토리(`/home/hatch`)만 VM 재시작·교체 시 유지된다. 영구 보관할 설정·스크립트는 홈 밖에 두지 말 것.
-- 실제 `home/hatch/*.md` 파일은 개인 정보·메모리 원본이므로 커밋하지 말 것 (`.gitignore` 유지). 공개용 템플릿은 `home/hatch/*.template.md`에만 둔다.
-- 예외: 클라우드 관리형 VM이므로 전체 설치 진입점(`setup`)을 두지 않음.
+- 대상: Muse VM(Ubuntu 24.04.5 LTS, 할당 1.5코어·RAM 6GiB, 홈 `/home/hatch`), 사양·구조는 [README.md](README.md).
+- 홈(`/home/hatch`)만 VM 재시작·교체 시 유지된다. 영구 설정·스크립트는 홈 밖에 두지 않는다.
+- 실제 `home/hatch/*.md`는 개인 정보·메모리 원본이라 커밋 금지(`.gitignore` 유지), 공개 템플릿은 `home/hatch/*.template.md`에만.
+- 클라우드 관리형 VM이라 전체 설치 진입점(`setup`)은 두지 않는다.
 
-## 2. 작성·표시 규칙 (Muse 예외/특화)
+## 2. 작성·표시·응답 규칙
 
-- **VM 내부 문서 영어 작성**: Muse가 VM 내부에서만 사용하는 문서(메모리·작업 노트 등)는 토큰 소모 최소화를 위해 영어로 작성한다 (공통 지침 §1 예외). 사용자 답변·`silent_sdk` 문서·제출 문서는 한글 유지.
-- **색상 diff 표기**: 충돌 수정이나 변경 비교를 제시할 때 색상 표현이 가능한 Muse 채팅에서는 삭제는 빨강, 추가는 초록으로 표시해 `git diff` 코드 블록과 함께 보여줄 것.
+- **VM 내부 문서 영어**: VM 내부 문서는 영어(공통 지침 §1 예외), 사용자 답변·`silent_sdk`·제출 문서는 한글. 충돌·변경 비교는 색상 채팅에서 삭제 빨강·추가 초록 `git diff`와 함께.
+- **경량 모드**: 단순 질문·잡담·확인, 한 턴에 끝나는 되돌리기 쉬운 소작업은 결론·근거만(보고 표기·장부·체크리스트·독립 검토·선택지 위젯 생략, 설명은 유지). 다단계·여러 파일·되돌리기 어려운 변경·실측 검증·결정 필요 선택지·상세 요청·상태 보고·질책 답변·원인 설명은 평소 절차. 애매하면 경량 시작, 전환 시 한 줄 알림.
+- 최상위 원칙(Humanizer·korean-humanizer·silent_sdk `AGENTS.md`·Ponytail)과 응답·선택지 위젯 기준은 운용 절차를 따른다.
 
 ## 3. VM → 로컬 장비 동기화
 
-- **정본 동기화**: Muse는 자기 클라우드(VM)에서 수정한 뒤, 수정이 끝나면 사용자 로컬 장비 정본(`~\silent_sdk`@desktop)에 적용해 동기화할 것.
-- **장비+절대경로 표기**: 생성·수정·삭제 보고에는 장비와 절대경로를 적어 정본인지 드러낼 것.
+- VM 수정이 끝나면 사용자 로컬 장비 정본(`~\silent_sdk`@desktop)에 적용해 동기화한다.
+- 생성·수정·삭제 보고에는 장비와 절대경로를 적는다.
 
-## 4. 팀장·위임·보고 체크
+## 4. 팀장·위임·보고
 
-- **1턴 완결 루프**: 공통 지침 §4의 3게이트 통과 후 최종 보고.
-- **5분 중간보고·장부**: 공통 지침 §1대로 장부 등록, 5분 초과 침묵 금지.
-- **교차검증**: 공통 지침 §1대로 하위 보고 교차검증.
+- 1턴 완결 루프·5분 중간보고·장부·교차검증은 공통 지침 §1·§4와 [reporting-and-writing.md](../../.agents/rules/reporting-and-writing.md) §1·§2를 따른다(CI는 §6 예외).
+- 모든 외부 전송(위임 포함) 맨 앞에 `[Muse]`. 완료 체크리스트·긴 실행 시작·끝·전송 시험 고지·Muse 메일 우선은 운용 절차.
 
-## 5. Muse 필수·전용 스킬 라우팅
+## 5. 맥락 재파악·지침 변경
 
-| 상황 | 열 스킬 |
-| --- | --- |
-| VM ↔ 로컬 저장소 동기화 | [vm-repo-sync](../../.agents/skills/git-sync/steps/vm-repo-sync.md) |
-| 스킬 원본·동기화본 정합성 확인 | [skill-sync-check](../../.agents/skills/git-sync/steps/skill-sync-check.md) |
-| 질문 범위·선행 답변 준수 | [answer-scope-first](../../.agents/skills/answer-scope-first/SKILL.md) |
-| AI 도구/기능 주장 사실 검증 | [verify-ai-tool-claims](../../.agents/skills/verification/references/verify-ai-tool-claims.md) |
-| 보고 전 최종 사실 검증 | [verify-before-reporting](../../.agents/skills/verification/references/verify-before-reporting.md) |
-| 다중 에이전트 보고 취합·교차검증 | [org-reporting](../../.agents/skills/team-delegation/references/org-reporting.md) |
+- **클라우드 재시작·compact**: 요약으로 추측하지 말고 GitHub·sync(`~/silent_sdk` 최신화) 후 지침을 다시 읽는다. 요약 진행 시 `자동요약 [Muse][/compact] 자동요약 수행`과 상세 보고. 감지 크론 `context-resync`(1시간).
+- **재발 방지 지시**: `/18` 포함 재발 방지 지시는 원인·바꿀 파일·내용·검증 방법을 제시해 승인 뒤에만 적용.
 
-## 6. 추적(tracking) 정의
+## 6. GitHub 커밋 방식 (Muse 전용)
 
-- 추적은 Muse 고유 기능으로, Muse가 맡은 일의 업무 장부이다. 목표(goal)가 silent님의 큰 방향인 것과 달리, 추적은 감시·예약·결정 대기처럼 Muse가 책임지고 들고 있는 구체적인 약속과 진행 상태를 기록한다.
-- 추적에 후속 확인 시각을 두면 그 시각에 Muse가 자동으로 깨서 확인하고 능동적으로 보고할 수 있으며, 이 자동 보고의 기준이 되는 문서가 추적 항목이다.
-- 추적을 지워도 메모리와 대화 기록에서 내용은 찾을 수 있으나, 자동으로 깨워 보고하는 기능은 사라진다. 크론·훅으로 도는 정기 작업(아침 브리핑, CI 감시 등)은 추적과 별개이다.
-- 추적 항목은 silent님이 명시적으로 기억·감시·보고를 지시한 경우에만 추가한다. 프로젝트·작업이 생겼다는 이유만으로 임의로 추가하지 않는다 (2026-12-31).
+- 단일 파일 소작업만 GitHub 직접 수정. 여러 파일은 원격 장비 로컬 저장소에서 작업·커밋 후 `git pull`. 사전 확인(fetch·status·앞섬/뒤짐·스테이징 대조)은 한 명령으로.
+- 푸시 후 CI는 기다리지 않고 SHA를 `~/workspace/ci-watch.json`에 적어 감시 훅에 맡겨 먼저 보고. 다음 작업 전제일 때만 직접 기다린다.
+- 다른 방 미커밋 변경이 막아도 diff가 겹치지 않으면 둘 다 살려 병합.
 
-## 7. 프로액티브 파이프라인 정의
+## 7. 실행·장비·화면 (Muse 전용)
+
+- 일회성 실행은 헤드리스 래퍼로만, 예약 작업은 `conhost.exe --headless` 없으면 등록 금지, 완료 확인은 고정 대기 대신 상태 확인 폴링. 비밀값은 사용자 입력 대신 화면 없는 경로(API·로컬 전달) 먼저. desktop 화면·창·포커스·카카오톡 창 작업은 시간대를 먼저 알리고 그 안에만.
+- 그 밖의 상세 절차(추적·선택지 위젯·장비 SSH·파일 복사·앱 등록·화면 안내·Google 로그인·네이티브·MCP·없음 결론·배포·백업 등)는 [운용 절차](../../docs/architecture/muse/operating-procedure.md).
+
+## 8. Muse 필수·전용 스킬 라우팅
+
+- 동기화: [vm-repo-sync](../../.agents/skills/git-sync/steps/vm-repo-sync.md) · [skill-sync-check](../../.agents/skills/git-sync/steps/skill-sync-check.md)
+- 검증: [answer-scope-first](../../.agents/skills/answer-scope-first/SKILL.md) · [verify-ai-tool-claims](../../.agents/skills/verification/references/verify-ai-tool-claims.md) · [verify-before-reporting](../../.agents/skills/verification/references/verify-before-reporting.md)
+- 위임: [org-reporting](../../.agents/skills/team-delegation/references/org-reporting.md)
+
+## 9. 추적(tracking) 정의 (Muse 전용)
+
+- 추적은 Muse 고유 업무 장부로, 감시·예약·결정 대기 등 약속과 진행 상태를 기록하고 후속 확인 시각에 자동으로 깨워 능동 보고하는 기준이 된다. 정기 작업(크론·훅)과 별개이고 지워도 자동 보고만 사라진다. 추적 항목은 silent님이 명시 지시한 경우에만 추가한다 (2026-12-31). 상세는 운용 절차.
+
+## 10. 프로액티브 파이프라인 정의
 
 - 프로액티브는 Muse 고유 기능으로, 아침·오후·저녁에 Muse가 먼저 살펴보고 먼저 말을 거는 능동 작업이다. 다른 에이전트가 부를 때만 답하는 것과 다르다.
 - silent님 설정: 정말 좋은 정보일 때만, 기능 소개·팁은 스팸으로 보내지 않는다. 메시지는 06:30~21:30 사이에만 보낸다.
