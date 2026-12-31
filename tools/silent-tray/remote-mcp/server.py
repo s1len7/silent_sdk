@@ -90,7 +90,10 @@ def make_handler(
     caption_enabled: bool | None = None,
 ):
     chat_manager = chat_session.ChatSessionManager(
-        state_path=chat_state_path or chat_session.DEFAULT_STATE_PATH
+        state_path=chat_state_path or chat_session.DEFAULT_STATE_PATH,
+        sender_prefix=config.get(
+            "sender_prefix", chat_session.DEFAULT_SENDER_PREFIX
+        ),
     )
     hermes_manager_box: dict[str, Any] = {}
     hermes_manager_lock = threading.Lock()

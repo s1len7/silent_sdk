@@ -1,17 +1,18 @@
 #!/usr/bin/env python3
-"""KakaoTalk for Windows read-only backend for control-chat-ui.
+"""KakaoTalk for Windows backend for control-chat-ui.
 
 Adapted from agent-kakao by seunggabi (MIT License):
 https://github.com/seunggabi/agent-kakao
 including the KakaoTalk 26.11 fixes from fork s1len7/agent-kakao
 branch fix/kakaotalk-26.11-main (edit control class RICHEDIT50W -> Edit,
-chip bar position). Only the read path is ported: find the main window,
-search the chat list, open a room, copy its messages with Ctrl+A/Ctrl+C
-and parse the copied text. Sending is not implemented.
+chip bar position). Read path: find the main window, search the chat list, open a room,
+copy its messages with Ctrl+A/Ctrl+C and parse the copied text.
+Send path: open the room whose title matches exactly, set the input
+edit text and press Enter. Sending requires an exact room title.
 
 Worker protocol (same as control_chat_ui.ps1): argv[1] is a request JSON
 file {action, profile, result_file, count, room}; the result JSON is
-written to result_file. Actions: status, inspect, read. send is refused.
+written to result_file. Actions: status, inspect, read, list_rooms, send.
 """
 
 import ctypes
@@ -103,6 +104,9 @@ class Win32:
         u.IsIconic.argtypes = [w.HWND]
         u.GetForegroundWindow.restype = w.HWND
         u.SetForegroundWindow.argtypes = [w.HWND]
+        u.BringWindowToTop.argtypes = [w.HWND]
+        u.SetWindowPos.argtypes = [w.HWND, w.HWND, ctypes.c_int, ctypes.c_int,
+                                   ctypes.c_int, ctypes.c_int, w.UINT]
         u.SetFocus.argtypes = [w.HWND]
         u.GetWindowThreadProcessId.argtypes = [w.HWND, ctypes.POINTER(w.DWORD)]
         u.AttachThreadInput.argtypes = [w.DWORD, w.DWORD, w.BOOL]
@@ -128,6 +132,11 @@ class Win32:
         u.CountClipboardFormats.restype = ctypes.c_int
         u.keybd_event.argtypes = [ctypes.c_ubyte, ctypes.c_ubyte, w.DWORD, ctypes.c_size_t]
         u.keybd_event.restype = None
+        u.SendInput.argtypes = [w.UINT, ctypes.c_void_p, ctypes.c_int]
+        u.SetCursorPos.argtypes = [ctypes.c_int, ctypes.c_int]
+        u.GetCursorPos.argtypes = [ctypes.POINTER(w.POINT)]
+        u.mouse_event.argtypes = [w.DWORD, w.DWORD, w.DWORD, w.DWORD, ctypes.c_size_t]
+        u.mouse_event.restype = None
         k.GetCurrentThreadId.argtypes = []
         k.GetCurrentThreadId.restype = w.DWORD
         k.GlobalAlloc.argtypes = [w.UINT, ctypes.c_size_t]
@@ -240,10 +249,63 @@ class Win32:
         en_change = (0x0300 << 16) | self.u.GetDlgCtrlID(edit)
         self._send(self.u.GetParent(edit), 0x0111, en_change, edit, required)
 
+    def _click(self, hwnd):
+        """Real click at the control center, restoring the cursor after.
+        A click activates KakaoTalk's send state; WM_SETTEXT alone leaves
+        the send button disabled and Enter ignored."""
+        rect = w.RECT()
+        self.u.GetWindowRect(hwnd, ctypes.byref(rect))
+        cursor = w.POINT()
+        self.u.GetCursorPos(ctypes.byref(cursor))
+        self.u.SetCursorPos((rect.left + rect.right) // 2,
+                            (rect.top + rect.bottom) // 2)
+        self.u.mouse_event(0x0002, 0, 0, 0, 0)  # LEFTDOWN
+        time.sleep(WAIT_TINY)
+        self.u.mouse_event(0x0004, 0, 0, 0, 0)  # LEFTUP
+        self.u.SetCursorPos(cursor.x, cursor.y)
+        time.sleep(WAIT_SHORT)
+
+    def _type_text(self, text):
+        """Type text as real unicode key input. WM_SETTEXT bypasses
+        KakaoTalk's change tracking, leaving its send button disabled."""
+        class KeybdInput(ctypes.Structure):
+            _fields_ = [("wVk", w.WORD), ("wScan", w.WORD), ("dwFlags", w.DWORD),
+                        ("time", w.DWORD), ("dwExtraInfo", ctypes.c_size_t)]
+
+        class Input(ctypes.Structure):
+            _fields_ = [("type", w.DWORD), ("ki", KeybdInput),
+                        ("padding", ctypes.c_ubyte * 8)]
+
+        for char in text:
+            for flags in (0x0004, 0x0004 | 0x0002):  # UNICODE, UNICODE|KEYUP
+                event = Input(1, KeybdInput(0, ord(char), flags, 0, 0))
+                self.u.SendInput(1, ctypes.byref(event), ctypes.sizeof(Input))
+            time.sleep(WAIT_TINY)
+
     def _double_click(self, hwnd, x, y):
         point = (y << 16) | x
         for message, wparam in ((0x0201, 1), (0x0202, 0), (0x0203, 1), (0x0202, 0)):
             self._send(hwnd, message, wparam, point)
+
+    def _bring_forward(self, main):
+        """Bring the main window to the foreground, working around the
+        foreground lock: a background process may not steal focus, but an
+        Alt key tap plus AttachThreadInput (done by the caller) unlocks it.
+        A topmost toggle is the last resort."""
+        for attempt in range(10):
+            self.u.ShowWindow(main, 9 if self.u.IsIconic(main) else 5)
+            if attempt:
+                self._tap(0x12)  # VK_MENU: unlocks SetForegroundWindow
+            if attempt == 5:
+                # HWND_TOPMOST then HWND_NOTOPMOST, SWP_NOMOVE|SWP_NOSIZE
+                self.u.SetWindowPos(main, -1, 0, 0, 0, 0, 0x0003)
+                self.u.SetWindowPos(main, -2, 0, 0, 0, 0, 0x0003)
+            self.u.BringWindowToTop(main)
+            self.u.SetForegroundWindow(main)
+            time.sleep(WAIT_MEDIUM if attempt == 0 else WAIT_SHORT)
+            if self.u.GetForegroundWindow() == main:
+                return True
+        return False
 
     def open_room(self, title):
         """Search the chat list and open the room whose window title matches exactly.
@@ -266,13 +328,15 @@ class Win32:
             self.u.AttachThreadInput(me, thread, True)
         edit, others = None, []
         try:
-            self.u.ShowWindow(main, 9 if self.u.IsIconic(main) else 5)
-            self.u.SetForegroundWindow(main)
-            time.sleep(WAIT_MEDIUM)
-            if self.u.GetForegroundWindow() != main:
+            if not self._bring_forward(main):
+                fg = self.u.GetForegroundWindow()
                 raise KakaoError(
                     "focus_failed",
-                    "could not bring KakaoTalk's main window forward; nothing opened",
+                    "could not bring KakaoTalk's main window forward; nothing opened "
+                    f"(foreground={self._text(self.u.GetWindowTextW, fg) if fg else None!r} "
+                    f"class={self._text(self.u.GetClassNameW, fg) if fg else None!r} "
+                    f"main_visible={bool(self.u.IsWindowVisible(main))} "
+                    f"main_iconic={bool(self.u.IsIconic(main))})",
                 )
             edit = self._search_edit(main)
             plain = " ".join(re.sub(r"[^\w\s]", " ", title).split())
@@ -397,6 +461,137 @@ class Win32:
         finally:
             self.u.CloseClipboard()
 
+    def send_text(self, hwnd, text):
+        """Set the room input edit to text and press Enter; verify it cleared."""
+        edits = []
+        for child in self._children(hwnd):
+            if self._text(self.u.GetClassNameW, child) in EDIT_CLASSES and self.u.IsWindowVisible(child):
+                rect = w.RECT()
+                self.u.GetWindowRect(child, ctypes.byref(rect))
+                edits.append((rect.top, child))
+        if not edits:
+            raise KakaoError("input_not_found", "no visible edit control in the room window")
+        edit = max(edits)[1]
+        # The edit ignores WM_SETTEXT while its window is not foreground
+        # (open_room restored the previous foreground window), so bring the
+        # room forward and focus the edit first.
+        me = self.k.GetCurrentThreadId()
+        target = self.u.GetWindowThreadProcessId(hwnd, None)
+        attached = target != me and self.u.AttachThreadInput(me, target, True)
+        try:
+            if not self._bring_forward(hwnd):
+                raise KakaoError(
+                    "focus_failed",
+                    "could not bring the room window forward; nothing sent",
+                )
+            self.u.SetFocus(edit)
+            self._click(edit)
+            # RichEdit text is not readable cross-process with GetWindowText
+            # (it returns ""), so verify by WM_GETTEXTLENGTH instead.
+            # A leading @mention opens KakaoTalk's autocomplete, whose first
+            # Enter only picks the mention (and drops the rest), so stage it:
+            # set the mention, Enter to pick, append the remainder, Enter.
+            mention = re.match(r"(@\S+)(\s+.*)?$", text, re.S)
+            first = mention[1] if mention and mention[2] else text
+            # Clear any leftover, then type for real so KakaoTalk's send
+            # state activates (WM_SETTEXT leaves the send button disabled).
+            self.u.keybd_event(self.VK_CONTROL, 0, 0, 0)
+            try:
+                self._tap(ord("A"))
+            finally:
+                self.u.keybd_event(self.VK_CONTROL, 0, 2, 0)
+            self._tap(0x08)  # Backspace
+            time.sleep(WAIT_SHORT)
+            self._type_text(first)
+            time.sleep(WAIT_MEDIUM)
+            length = self._send(edit, 0x000E, 0, 0)
+            if length != len(first):
+                raise KakaoError(
+                    "input_set_failed",
+                    "input text did not take; nothing sent "
+                    f"(edit_class={self._text(self.u.GetClassNameW, edit)!r} "
+                    f"length={length} expected={len(first)})",
+                )
+            staged = length
+            if first != text:
+                self._tap(0x0D)  # pick the mention from autocomplete
+                time.sleep(WAIT_WINDOW)
+                if not self._send(edit, 0x000E, 0, 0, required=False):
+                    raise KakaoError(
+                        "mention_pick_failed",
+                        "Enter sent instead of picking the mention; remainder not sent",
+                    )
+                self._tap(0x23)  # End: caret after the mention chip
+                self._type_text(mention[2])
+                time.sleep(WAIT_MEDIUM)
+            staged = self._send(edit, 0x000E, 0, 0, required=False)
+
+            def sent():
+                # A sent message empties the input; a short leftover fragment
+                # can remain, so any shrink from the staged length counts.
+                for _ in range(20):
+                    time.sleep(WAIT_SHORT)
+                    length = self._send(edit, 0x000E, 0, 0, required=False)
+                    if length is not None and staged and length < staged:
+                        if length:
+                            self.u.keybd_event(self.VK_CONTROL, 0, 0, 0)
+                            try:
+                                self._tap(ord("A"))
+                            finally:
+                                self.u.keybd_event(self.VK_CONTROL, 0, 2, 0)
+                            self._tap(0x08)  # clear the leftover fragment
+                        return True
+                return False
+
+            # KakaoTalk ignores a posted Enter; a real key tap while the
+            # room is foreground and the edit focused sends the message.
+            self._tap(0x0D)
+            if sent():
+                return
+            # Enter-to-send may be off in KakaoTalk settings; try Ctrl+Enter.
+            self.u.keybd_event(self.VK_CONTROL, 0, 0, 0)
+            try:
+                self._tap(0x0D)
+            finally:
+                self.u.keybd_event(self.VK_CONTROL, 0, 2, 0)
+            if sent():
+                return
+            # The send button is custom-drawn at the input's bottom right.
+            rect = w.RECT()
+            self.u.GetWindowRect(edit, ctypes.byref(rect))
+            cursor = w.POINT()
+            self.u.GetCursorPos(ctypes.byref(cursor))
+            self.u.SetCursorPos(rect.right - 25, rect.bottom - 20)
+            self.u.mouse_event(0x0002, 0, 0, 0, 0)
+            time.sleep(WAIT_TINY)
+            self.u.mouse_event(0x0004, 0, 0, 0, 0)
+            self.u.SetCursorPos(cursor.x, cursor.y)
+            if sent():
+                return
+            fg = self.u.GetForegroundWindow()
+            children = []
+            for child in self._children(hwnd):
+                if not self.u.IsWindowVisible(child):
+                    continue
+                rect = w.RECT()
+                self.u.GetWindowRect(child, ctypes.byref(rect))
+                children.append(
+                    f"{self._text(self.u.GetClassNameW, child)}"
+                    f"#{self.u.GetDlgCtrlID(child)}"
+                    f"@{rect.left},{rect.top},{rect.right - rect.left}x{rect.bottom - rect.top}"
+                )
+            raise KakaoError(
+                "send_unverified",
+                "input did not clear after Enter "
+                f"(length={self._send(edit, 0x000E, 0, 0, required=False)} "
+                f"staged={staged} "
+                f"foreground={self._text(self.u.GetWindowTextW, fg) if fg else None!r} "
+                f"room_foreground={fg == hwnd} children={children})",
+            )
+        finally:
+            if attached:
+                self.u.AttachThreadInput(me, target, False)
+
     def read_raw(self, hwnd):
         """Copy the room's loaded messages via Ctrl+A/Ctrl+C; restore the clipboard."""
         if self.u.CountClipboardFormats() and not self.u.IsClipboardFormatAvailable(
@@ -428,13 +623,12 @@ def handle(request):
     action = request.get("action", "")
     profile = request.get("profile") or {}
     if action == "send":
-        return {
-            "ok": False,
-            "action": action,
-            "profile": profile.get("name", "kakao"),
-            "error": "kakao profile is read-only; sending is not implemented",
-            "can_send": False,
-        }
+        if not str(request.get("room") or "").strip():
+            return {"ok": False, "action": action, "profile": profile.get("name", "kakao"),
+                    "error": "room is required; exact room title only", "can_send": True}
+        if not str(request.get("text") or "").strip():
+            return {"ok": False, "action": action, "profile": profile.get("name", "kakao"),
+                    "error": "text is empty", "can_send": True}
     win = Win32()
     main = win.main_window()
     rooms = profile.get("rooms") or []
@@ -446,8 +640,8 @@ def handle(request):
             "running": bool(main),
             "open_rooms": sorted(win.chat_windows()) if main else [],
             "rooms": rooms,
-            "can_send": False,
-            "read_only": True,
+            "can_send": True,
+            "read_only": False,
             "window_minimized": bool(main and win.u.IsIconic(main)),
             "login_screen": bool(main and not win.chat_windows() and win._search_edit(main) is None),
             "login_state": "login" if main and not win.chat_windows() and win._search_edit(main) is None else "none",
@@ -479,6 +673,22 @@ def handle(request):
             "profile": profile.get("name", "kakao"),
             "controls": controls,
         }
+    if action == "list_rooms":
+        return {
+            "ok": True,
+            "action": action,
+            "profile": profile.get("name", "kakao"),
+            "rooms": rooms,
+            "open_rooms": sorted(win.chat_windows()),
+        }
+    if action == "send":
+        room = str(request.get("room") or "").strip()
+        text = str(request.get("text") or "").strip()
+        title = resolve_room(profile, room) or room
+        hwnd = win.open_room(title)
+        win.send_text(hwnd, text)
+        return {"ok": True, "action": action, "profile": profile.get("name", "kakao"),
+                "room": title, "text_length": len(text)}
     if action == "read":
         room = str(request.get("room") or "").strip()
         if not room:

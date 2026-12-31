@@ -554,7 +554,11 @@ def call_tool(name: str, arguments: dict, default_profile: str = "") -> dict:
         text = str(arguments.get("text", "")).strip()
         if not text:
             return _attach_error_code({"ok": False, "profile": profile, "error": "text is empty"})
-        return _attach_error_code(run_worker("send", profile, text=text))
+        room = str(arguments.get("room", "")).strip()
+        if load_profile(profile).get("backend") == "kakao_win32" and not room:
+            return _attach_error_code({"ok": False, "profile": profile,
+                                       "error": "room is required; exact room title only"})
+        return _attach_error_code(run_worker("send", profile, text=text, room=room))
     if name == "chat_ask":
         text = str(arguments.get("text", "")).strip()
         if not text:

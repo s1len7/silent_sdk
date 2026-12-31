@@ -6,14 +6,14 @@
   "process_names": [
     "KakaoTalk"
   ],
-  "read_only": true,
+  "read_only": false,
   "rooms": [
     {
-      "alias": "kb",
-      "title": "KB증권"
+      "alias": "아빠",
+      "title": "아빠"
     }
   ],
-  "send_enabled": false,
+  "send_enabled": true,
   "window_title_regex": "^카카오톡$",
   "speak_name": "카카오톡"
 }
