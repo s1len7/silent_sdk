@@ -44,7 +44,7 @@ else:
 LOG_ATTEMPTS = {}  # ip -> [수신 횟수, 창 시작 시각]
 LOG_GLOBAL = [0, time.time()]  # 전체 수신 횟수, 창 시작 시각
 MAX_BODY = 5 * 1024 * 1024
-# 셋업 로그 보관 정책 (docs/architecture/setup-log-reporting.md)
+# 셋업 로그 보관 정책 (.agents/architecture/setup-log-reporting.md)
 LOG_MAX_BYTES = 5 * 1024 * 1024
 LOG_QUARANTINE_DAYS = 3
 LOG_READ_DAYS = 30

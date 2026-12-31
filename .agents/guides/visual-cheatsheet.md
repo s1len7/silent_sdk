@@ -62,7 +62,7 @@ silent_sdk/
 ├─ <a href="../../.agents/README.md">.agents/</a>
 │  ├─ <a href="../../.agents/rules/legal-reference.md">rules/legal-reference.md</a>
 │  └─ skills/
-└─ <a href="../README.md">docs/</a>
+└─ <a href="../../docs/README.md">docs/</a>
 </pre>
 
 ### 변경 전/후 비교 (`diff`)
@@ -317,7 +317,7 @@ mindmap
     문서
       AGENTS.md
       .agents/rules
-      docs/guides
+      .agents/guides
     브리지
       Discord
       Slack

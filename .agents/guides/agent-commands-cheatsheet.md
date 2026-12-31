@@ -1,7 +1,7 @@
 # AI 에이전트 명령어 치트시트
 
 > `silent_sdk`에 등록된 각 에이전트의 **설치 스크립트 · CLI 바이너리 · 헤드리스(단발) 실행 명령**을 한눈에 보는 문서다.
-> 기준 출처: `tools/silent-tray/agent-bridge/config.example.json`, `devices/desktop/scripts/setup-*.ps1`, `docs/architecture/agent-profiles.md`.
+> 기준 출처: `tools/silent-tray/agent-bridge/config.example.json`, `devices/desktop/scripts/setup-*.ps1`, `.agents/architecture/agent-profiles.md`.
 >
 > [!NOTE]
 > 에이전트별 직책·담당은 [조직도 정본](../architecture/org-chart.md), 모델 특성·커넥터 지원은 [agent-profiles.md](../architecture/agent-profiles.md)를 본다.

@@ -59,7 +59,7 @@
 - 그 밖의 도구도 자체 구현이 있다. 예: `tools/agent-auto-resume/poll-worker.ps1`.
 - 이스케이프가 없다. bash·PowerShell 모두 값 안의 `"`·`\`·개행을 처리하지 않아, 공백이나 따옴표가 든 `reason`·오류 문장이 파싱을 깨뜨릴 수 있다.
 - 모듈 내부 출력은 자유 형식이다. `Write-Host`를 쓰는 `.ps1`이 125개, `echo`를 쓰는 스크립트가 130개다. 전부 바꾸지 않는다.
-- 기존 초안 `docs/architecture/setup-log-format.md`는 bash 셋업만 다룬다. 수준도 `info`·`warn`·`error` 3개로 적혀 있어, 규칙 문서 `.agents/rules/coding-and-logging.md`의 4개(`debug` 포함)와 어긋난다.
+- 기존 초안 `.agents/architecture/setup-log-format.md`는 bash 셋업만 다룬다. 수준도 `info`·`warn`·`error` 3개로 적혀 있어, 규칙 문서 `.agents/rules/coding-and-logging.md`의 4개(`debug` 포함)와 어긋난다.
 
 ## 2. 원칙
 

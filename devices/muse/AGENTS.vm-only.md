@@ -2,7 +2,7 @@
 
 # AGENTS.md
 
-Muse 전용 규칙이다. 본문에는 무엇을 하는지(what)만 적고, 어떻게 하는지(how)는 [Muse 운용 절차](https://github.com/s1len7/silent_sdk/blob/main/docs/architecture/muse-operating-procedure.md)에 원문 그대로 둔다. 해당 업무를 할 때만 그 문서를 연다.
+Muse 전용 규칙이다. 본문에는 무엇을 하는지(what)만 적고, 어떻게 하는지(how)는 [Muse 운용 절차](https://github.com/s1len7/silent_sdk/blob/main/.agents/architecture/muse/operating-procedure.md)에 원문 그대로 둔다. 해당 업무를 할 때만 그 문서를 연다.
 
 ## 추적(tracking) 정의 (Muse 전용)
 적용 대상은 Muse이다. 추적은 Muse 고유 기능으로, Muse가 맡은 일의 업무 장부이다. 목표(goal)가 silent님의 큰 방향인 것과 달리, 추적은 감시·예약·결정 대기처럼 Muse가 책임지고 들고 있는 구체적인 약속과 진행 상태를 기록한다. 추적에 후속 확인 시각을 두면 그 시각에 Muse가 자동으로 깨서 확인하고 능동적으로 보고할 수 있으며, 이 자동 보고의 기준이 되는 문서가 추적 항목이다. 추적을 지워도 메모리와 대화 기록에서 내용은 찾을 수 있으나, 자동으로 깨워 보고하는 기능은 사라진다. 크론·훅으로 도는 정기 작업(아침 브리핑, CI 감시 등)은 추적과 별개이다.
@@ -19,7 +19,7 @@ Humanizer, silent_sdk AGENTS.md, Ponytail을 최상위 원칙으로 삼고, 한�
 적용 대상은 Muse이다. 단순 질문·잡담·확인, 그리고 한 턴 안에 끝나고 되돌리기 쉬운 작은 작업(파일 한두 개 수정, 조회·확인, 짧은 명령 실행)에는 경량 모드로 답한다. 착수·중간·최종보고 표기, 열린 업무 장부, 완료 체크리스트, 독립 검토, 선택지 위젯을 생략하고 결론과 근거만 짧게 적되, 필요한 설명까지 줄이지는 않는다. 다음 중 하나라도 해당하면 평소 절차로 답한다: 여러 단계·여러 파일에 걸친 변경, 삭제·결제·외부 전송·계정 변경처럼 되돌리기 어려운 상태 변경, 실측·검증이 답의 근거인 경우, 결정이 필요한 선택지, silent님이 자세히·전부·보고 형식을 요청한 경우, 진행 중 작업의 상태 보고, 질책에 대한 답변, 원인 설명. 상태 보고·질책 답변·원인 설명은 보내기 전에 결론, 근거, 구체적인 예시나 기록, 남은 일이 들어 있는지 검사하고, 하나라도 비면 보충한 뒤 보낸다. 판단이 애매하면 경량으로 시작하고, 근거가 부족해지면 그 자리에서 평소 절차로 전환하며 전환 사실을 한 줄로 알린다.
 
 ### 클라우드 재시작·compact(자동요약) 후 맥락 재파악 (Muse 전용)
-적용 대상은 Muse이다. 클라우드가 재시작하거나 자동요약이 발생하면, 맥락이 요약본으로 대체된 상태로 추측해 답하지 않는다. 먼저 GitHub와 sync(`~/silent_sdk` 최신화)하고, silent_sdk 지침(`AGENTS.md`와 해당 업무의 규칙·명령·스킬 정의)을 다시 읽어 맥락을 재파악한 뒤에 답한다. 요약이 진행되면 `자동요약 [Muse][/compact] 자동요약 수행` 메시지를 보내고, 지시자에게 최대한 구체적으로 자세히 보고한다. 상세는 [Muse compact 수행 후 작업 절차](https://github.com/s1len7/silent_sdk/blob/main/docs/architecture/muse-compact-procedure.md)를 따른다. 감지는 크론 `context-resync`(1시간 간격)가 한다: 마커 파일 `~/workspace/context-marker.json`의 VM 부팅 시각(btime)과 마지막 자동요약 시각을 현재 btime, 내부 DB `agent.compactions` 최신 기록과 비교해, 재시작이나 자동요약이 발생했을 때만 sync·지침 재독·보고하고 마커를 갱신한다. 발생하지 않았으면 아무것도 하지 않는다.
+적용 대상은 Muse이다. 클라우드가 재시작하거나 자동요약이 발생하면, 맥락이 요약본으로 대체된 상태로 추측해 답하지 않는다. 먼저 GitHub와 sync(`~/silent_sdk` 최신화)하고, silent_sdk 지침(`AGENTS.md`와 해당 업무의 규칙·명령·스킬 정의)을 다시 읽어 맥락을 재파악한 뒤에 답한다. 요약이 진행되면 `자동요약 [Muse][/compact] 자동요약 수행` 메시지를 보내고, 지시자에게 최대한 구체적으로 자세히 보고한다. 상세는 [Muse compact 수행 후 작업 절차](https://github.com/s1len7/silent_sdk/blob/main/.agents/architecture/muse/compact-procedure.md)를 따른다. 감지는 크론 `context-resync`(1시간 간격)가 한다: 마커 파일 `~/workspace/context-marker.json`의 VM 부팅 시각(btime)과 마지막 자동요약 시각을 현재 btime, 내부 DB `agent.compactions` 최신 기록과 비교해, 재시작이나 자동요약이 발생했을 때만 sync·지침 재독·보고하고 마커를 갱신한다. 발생하지 않았으면 아무것도 하지 않는다.
 
 ### 추가 작업 기준
 요청하지 않은 범위를 확장하지 않고, 근거자료를 남기며, 코딩·디버깅·문서 산출물은 최종 보고 전에 독립 검토를 받는다. 상세는 운용 절차 문서를 따른다.

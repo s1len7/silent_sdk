@@ -9,3 +9,4 @@
 | [agents-md-sync.md](agents-md-sync.md) | 알고리즘 | 원격 `~/AGENTS.md` 동기화 알고리즘 |
 | [compact-procedure.md](compact-procedure.md) | 절차 | `compact`(자동 요약) 수행 후 작업 절차 |
 | [current-scheduler.md](current-scheduler.md) | 현황 스펙 | 현재 Slack 확인 스케줄러 스펙 |
+| [agent-operating-principles.md](agent-operating-principles.md) | 운용 원칙 (전파용) | 다른 에이전트에 전파 적용 가능한 Muse 운용 원칙 |

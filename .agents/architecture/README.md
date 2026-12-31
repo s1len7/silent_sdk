@@ -1,12 +1,13 @@
-# docs/architecture
+# .agents/architecture
 
 `silent_sdk`의 시스템·에이전트·협업·인프라 아키텍처 문서를 보관하는 폴더다.
-문서가 어떤 계층(`AGENTS.md` / `.agents/rules/` / `.agents/skills/` / `docs/architecture/`)에 속하는지 헷갈릴 때는 아래 분류를 따른다.
+문서가 어떤 계층(`AGENTS.md` / `.agents/rules/` / `.agents/skills/` / `.agents/architecture/` / `docs/`)에 속하는지 헷갈릴 때는 아래 분류를 따른다.
 
 - **`AGENTS.md`**: 세션 시작 시 항상 로드되는 핵심 불변 원칙과 라우팅 목차
 - **`.agents/rules/*.md`**: 상황별 제약·금지·형식(How)
 - **`.agents/skills/*/SKILL.md`**: 필요 시 펼치는 실행 절차·명령어 레시피
-- **`docs/architecture/`**: 설계 근거(Why), 시스템 구조, 프로토콜 규격, 에이전트 런타임 제약
+- **`.agents/architecture/`**: 설계 근거(Why), 시스템 구조, 프로토콜 규격, 에이전트 런타임 제약
+- **`docs/`**: 사람·지시자만 읽는 안내·학습 가이드·단축키·의존성 관제판 (에이전트 문서는 `.agents/`에 둔다)
 
 ---
 
@@ -38,6 +39,7 @@
 | [muse-agents-md-sync.md](muse/agents-md-sync.md) | Muse 원격 `~/AGENTS.md` 동기화 알고리즘 |
 | [muse-compact-procedure.md](muse/compact-procedure.md) | Muse compact 수행 후 작업 절차 |
 | [muse-current-scheduler.md](muse/current-scheduler.md) | Muse 현재 Slack 확인 스케줄러 스펙 |
+| [muse-agent-operating-principles.md](muse/agent-operating-principles.md) | 다른 에이전트에 전파 적용 가능한 Muse 운용 원칙 |
 | [pickle.md](pickle.md) | Pickle 런타임 제약 및 Slack 폴링 구조 |
 
 ## 3. 인프라·워크스페이스·로그 설계
@@ -58,9 +60,11 @@
 | [agent-free-quota-resets.md](agent-free-quota-resets.md) | 에이전트별 무료 사용량 한도·리셋 시간 정리 |
 | [token-usage.md](token-usage.md) | 토큰 사용량 최소화 판단 기준 |
 
-## 5. 가이드·템플릿 (이동 완료)
+## 5. 가이드·템플릿
 
-아키텍처 문서가 아닌 실무 가이드·템플릿은 [`docs/guides/`](../guides/README.md)로 분리했다.
+아키텍처 문서가 아닌 실무 가이드·템플릿은 [`.agents/guides/`](../guides/README.md)에 둔다.
 
 - [agent-report-template.md](../guides/agent-report-template.md) — AI 에이전트 보고서 · 채널 공지 양식 (서면 · 채팅 · `[공지]`)
 - [visual-cheatsheet.md](../guides/visual-cheatsheet.md) — GitHub 문서 시각화 치트시트 (`plain markdown` · `mermaid` 12.3.0 · `SVG`)
+- [design-patterns.md](../guides/design-patterns.md) — `silent_sdk` 예시로 보는 디자인 패턴 16종
+- [agent-commands-cheatsheet.md](../guides/agent-commands-cheatsheet.md) — 에이전트별 CLI·헤드리스 실행 명령 치트시트

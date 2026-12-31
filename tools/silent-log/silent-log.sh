@@ -27,7 +27,7 @@ compose_running() {
 }
 
 # ---------------- 공용 로그 형식 함수 (logfmt) ----------------
-# 설계: docs/architecture/setup-log-format.md
+# 설계: .agents/architecture/setup-log-format.md
 # 콘솔은 datetime > 앱 > 모듈 > 메시지, 파일 로그는 logfmt 원본 한 줄을 함께 남긴다.
 
 # 앱 이름. 다른 프로그램에서 쓸 때는 환경변수로 바꿔 끼운다.

@@ -7,7 +7,7 @@
 #   없으면 <device_dir>/<modules_dir>/<entry>.sh
 # - 실행 후 run_failed(실패 수), run_skipped(SKIP 수)를 남김 (진입점이 재부팅 판단 등에 사용)
 
-# 로그 형식 함수는 tools/silent-log/silent-log.sh가 원본이다 (설계: docs/architecture/setup-log-format.md)
+# 로그 형식 함수는 tools/silent-log/silent-log.sh가 원본이다 (설계: .agents/architecture/setup-log-format.md)
 # 라이브러리를 못 찾으면 셋업을 멈추지 않고 콘솔 출력만으로 계속한다.
 # shellcheck source=tools/silent-log/silent-log.sh
 if ! source "$(dirname "${BASH_SOURCE[0]}")/../../tools/silent-log/silent-log.sh" 2>/dev/null; then
@@ -65,7 +65,7 @@ run_modules() {
     echo "Log: $log_dir/setup.log"
     log_setup_summary "${#summary[@]}" "$skipped" "$failed"
 
-    # 실패한 모듈이 있으면 로그를 NAS로 자동 전송 (설계: docs/architecture/setup-log-reporting.md)
+    # 실패한 모듈이 있으면 로그를 NAS로 자동 전송 (설계: .agents/architecture/setup-log-reporting.md)
     if (( failed )); then
         local joined; joined=$(IFS=,; echo "${failed_names[*]}")
         bash "$shared_dir/setup_log_shipper.sh" --log-dir "$log_dir" \

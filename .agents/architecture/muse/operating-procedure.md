@@ -197,7 +197,7 @@ Your operating manual for this workspace, written by you. Your main instructions
 
 ## Conventions
 
-업무별 자세한 규칙과 절차는 공통 지침 `AGENTS.md`의 문서 라우팅과 [.agents/rules/README.md](../../../.agents/rules/README.md)를 따른다. 에이전트는 해당 업무를 할 때만 그 문서를 연다.
+업무별 자세한 규칙과 절차는 공통 지침 `AGENTS.md`의 문서 라우팅과 [.agents/rules/README.md](../../rules/README.md)를 따른다. 에이전트는 해당 업무를 할 때만 그 문서를 연다.
 
 ## 관련 문서
 

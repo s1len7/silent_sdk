@@ -43,10 +43,11 @@ silent_sdk/
 ├─ <a href="tools/README.md">tools/</a>                    장비에 묶이지 않는 도구 (목차는 tools/README.md)
 ├─ <a href="assets/README.md">assets/</a>                   아이콘·리소스 (목차는 assets/README.md)
 ├─ <a href="config/README.md">config/</a>                   저장소 공통 설정 (ddns.example.json, 비밀값 제외)
-├─ <a href="docs/README.md">docs/</a>                     설계·계획·에이전트 구조 문서
-│  ├─ architecture/          설계·결정 기록
-│  └─ <a href="docs/guides/README.md">guides/</a>                작성 가이드·템플릿
-├─ <a href=".agents/README.md">.agents/</a>                  AI 에이전트 공통 자산 원본
+├─ <a href="docs/README.md">docs/</a>                     사람·지시자 문서 (문서 지도·의존성 관제판)
+│  └─ guides/                사람용 학습 가이드·단축키 (shortcuts-cheatsheet.md 등)
+├─ <a href=".agents/README.md">.agents/</a>                  AI 에이전트가 읽는 문서·자산 원본
+│  ├─ <a href=".agents/architecture/README.md">architecture/</a>          설계 근거·시스템 구조·프로토콜 규격 (Why)
+│  ├─ <a href=".agents/guides/README.md">guides/</a>                 실무 가이드·템플릿
 │  ├─ <a href=".agents/rules/README.md">rules/</a>                 주제별 상세 규칙·절차
 │  ├─ skills/                업무별 실행 절차 (셋업 시 `.claude/skills` 링크 생성)
 │  ├─ agents/                서브에이전트 정의 (docs-reviewer.md)
@@ -194,7 +195,7 @@ curl -fsSL https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/imac
 ## 개발
 
 - 작성 원칙: [AGENTS.md](AGENTS.md) 참고 (장비 전용 규칙은 각 `devices/<장비>/AGENTS.md`, CLAUDE.md·GEMINI.md는 AGENTS.md를 불러오기만 함)
-- AI 에이전트 문서 구조: [docs/architecture/agent-workspace-structure.md](docs/architecture/agent-workspace-structure.md) (에이전트 문서 구조와 로딩 방식, Claude Code `.claude/` 구조를 다른 에이전트와 공통으로 쓸 수 있는 범위)
+- AI 에이전트 문서 구조: [.agents/architecture/agent-workspace-structure.md](.agents/architecture/agent-workspace-structure.md) (에이전트 문서 구조와 로딩 방식, Claude Code `.claude/` 구조를 다른 에이전트와 공통으로 쓸 수 있는 범위)
 - 정적 검사: push와 pull request마다 [.github/workflows/static-checks.yml](.github/workflows/static-checks.yml)이 bash 문법, 줄바꿈, ShellCheck, PSScriptAnalyzer, docker compose 설정을 검사함. 기존 경고는 `.github/static-checks/`의 베이스라인 파일에 있고, 새로 생긴 경고만 실패함. 경고를 고치면 베이스라인 줄도 같이 지울 것
 - VS Code 워크스페이스 설정: [.vscode/README.md](.vscode/README.md) (이 저장소를 열 때만 적용되고 사용자 설정보다 우선)
 - clone 후 커밋 전 검사를 켜다: `git config core.hooksPath .githooks`

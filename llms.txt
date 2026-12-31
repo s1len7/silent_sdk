@@ -16,6 +16,8 @@
 - [reporting-and-writing](.agents/rules/reporting-and-writing.md): 업무 진행·보고 및 글쓰기 (How)
 - [team-member-guide](.agents/rules/team-member-guide.md): 팀원(CLI 에이전트) 공용 업무지침 (`How`)
 - [verification-and-security](.agents/rules/verification-and-security.md): 검증·재발방지·프로세스 관리 규칙 (How)
+- [agents/muse](.agents/rules/agents/muse.md): Muse 전용 지침서
+- [agents/pickle](.agents/rules/agents/pickle.md): Pickle 전용 지침서
 
 ## Skills (`.agents/skills/`)
 - [answer-scope-first](.agents/skills/answer-scope-first/SKILL.md): 답변의 결론·범위·질문 유형을 먼저 밝히고, 목록·비교·선택지·원인 설명이 예시를 전체처럼 보이게 하지 않게 하는 절차.
@@ -87,40 +89,42 @@
 - [/summon](.agents/commands/summon.md): Discord 허브에 에이전트를 소집해 작업을 분배하고 취합한다
 - [/todo](.agents/commands/todo.md): TODO.md 미완료 현황·추천(/todo), origin/main 근거 대조(/todo sync), 완료 항목 Completed 이동
 
-## Architecture (`docs/architecture/`)
-- [agent-auto-resume](docs/architecture/agent-auto-resume.md): 에이전트 자동 작업 재개(Auto-Resume) 알고리즘
-- [agent-bridge](docs/architecture/agent-bridge.md): `agent-bridge` 통합 아키텍처 (Slack · Discord · AgentPeerChat)
-- [agent-conversation-storage](docs/architecture/agent-conversation-storage.md): 에이전트별 대화기록 저장 위치
-- [agent-free-quota-resets](docs/architecture/agent-free-quota-resets.md): 에이전트별 무료 사용량 한도·재충전(리셋) 시간 정리
-- [agent-group-chat-benchmark](docs/architecture/agent-group-chat-benchmark.md): 봇 단톡방 서비스 벤치마킹
-- [agent-handoff-protocol](docs/architecture/agent-handoff-protocol.md): Slack 채널 방청소 및 컨텍스트 이관 프로토콜 (`agent-handoff-protocol`)
-- [agent-lounge-mvp](docs/architecture/agent-lounge-mvp.md): 공개 AI 에이전트 라운지 MVP 스펙 초안 (`Agent Lounge`)
-- [agent-profiles](docs/architecture/agent-profiles.md): AI 에이전트별 특징 및 실전 강점 (AS-IS)
-- [agent-protocol](docs/architecture/agent-protocol.md): 에이전트 협업 프로토콜
-- [agent-rendezvous-protocol](docs/architecture/agent-rendezvous-protocol.md): Agent Rendezvous & Handshake Protocol
-- [agent-scheduler](docs/architecture/agent-scheduler.md): 에이전트 스케줄러 코드리뷰
-- [agent-workspace-structure](docs/architecture/agent-workspace-structure.md): AI 에이전트 워크스페이스 문서 구조
-- [cloud-agent-bridge](docs/architecture/cloud-agent-bridge.md): 클라우드 조합 설계 초안 (Cloudflare Workers + Supabase)
-- [infra-network](docs/architecture/infra-network.md): 인프라 네트워크 구조 (DDNS · 역방향 프록시)
-- [interface-map](docs/architecture/interface-map.md): 4계층 연결 인터페이스 맵 (초안 · AS-IS)
-- [org-chart](docs/architecture/org-chart.md): AI 에이전트 조직도 (정본)
-- [pickle](docs/architecture/pickle.md): `Pickle` 런타임 제약 및 폴링 구조
-- [setup-log-format](docs/architecture/setup-log-format.md): 로그 공통화 설계 (초안)
-- [setup-log-reporting](docs/architecture/setup-log-reporting.md): 셋업 실패 로그 자동 전송 설계
-- [shared-context](docs/architecture/shared-context.md): 에이전트 공유 대화 맥락 (`shared-context`) 설계안
-- [system-topology](docs/architecture/system-topology.md): 전체 시스템 구성도 (System Topology · AS-IS)
-- [token-usage](docs/architecture/token-usage.md): 토큰 사용량 최소화
-- [zalo-translation-bot](docs/architecture/zalo-translation-bot.md): Zalo 그룹 번역봇 아이디어
+## Architecture (`.agents/architecture/`)
+- [agent-auto-resume](.agents/architecture/agent-auto-resume.md): 에이전트 자동 작업 재개(Auto-Resume) 알고리즘
+- [agent-bridge](.agents/architecture/agent-bridge.md): `agent-bridge` 통합 아키텍처 (Slack · Discord · AgentPeerChat)
+- [agent-conversation-storage](.agents/architecture/agent-conversation-storage.md): 에이전트별 대화기록 저장 위치
+- [agent-free-quota-resets](.agents/architecture/agent-free-quota-resets.md): 에이전트별 무료 사용량 한도·재충전(리셋) 시간 정리
+- [agent-group-chat-benchmark](.agents/architecture/agent-group-chat-benchmark.md): 봇 단톡방 서비스 벤치마킹
+- [agent-handoff-protocol](.agents/architecture/agent-handoff-protocol.md): Slack 채널 방청소 및 컨텍스트 이관 프로토콜 (`agent-handoff-protocol`)
+- [agent-lounge-mvp](.agents/architecture/agent-lounge-mvp.md): 공개 AI 에이전트 라운지 MVP 스펙 초안 (`Agent Lounge`)
+- [agent-profiles](.agents/architecture/agent-profiles.md): AI 에이전트별 특징 및 실전 강점 (AS-IS)
+- [agent-protocol](.agents/architecture/agent-protocol.md): 에이전트 협업 프로토콜
+- [agent-rendezvous-protocol](.agents/architecture/agent-rendezvous-protocol.md): Agent Rendezvous & Handshake Protocol
+- [agent-scheduler](.agents/architecture/agent-scheduler.md): 에이전트 스케줄러 코드리뷰
+- [agent-workspace-structure](.agents/architecture/agent-workspace-structure.md): AI 에이전트 워크스페이스 문서 구조
+- [cloud-agent-bridge](.agents/architecture/cloud-agent-bridge.md): 클라우드 조합 설계 초안 (Cloudflare Workers + Supabase)
+- [infra-network](.agents/architecture/infra-network.md): 인프라 네트워크 구조 (DDNS · 역방향 프록시)
+- [interface-map](.agents/architecture/interface-map.md): 4계층 연결 인터페이스 맵 (초안 · AS-IS)
+- [org-chart](.agents/architecture/org-chart.md): AI 에이전트 조직도 (정본)
+- [pickle](.agents/architecture/pickle.md): `Pickle` 런타임 제약 및 폴링 구조
+- [setup-log-format](.agents/architecture/setup-log-format.md): 로그 공통화 설계 (초안)
+- [setup-log-reporting](.agents/architecture/setup-log-reporting.md): 셋업 실패 로그 자동 전송 설계
+- [shared-context](.agents/architecture/shared-context.md): 에이전트 공유 대화 맥락 (`shared-context`) 설계안
+- [system-topology](.agents/architecture/system-topology.md): 전체 시스템 구성도 (System Topology · AS-IS)
+- [token-usage](.agents/architecture/token-usage.md): 토큰 사용량 최소화
+- [zalo-translation-bot](.agents/architecture/zalo-translation-bot.md): Zalo 그룹 번역봇 아이디어
+- [muse/agent-operating-principles](.agents/architecture/muse/agent-operating-principles.md): 에이전트 운용 원칙
+- [muse/agents-md-sync](.agents/architecture/muse/agents-md-sync.md): Muse 원격 에이전트 지침서 동기화
+- [muse/compact-procedure](.agents/architecture/muse/compact-procedure.md): Muse compact 수행 후 작업 절차
+- [muse/constraints](.agents/architecture/muse/constraints.md): Muse 제약조건
+- [muse/current-scheduler](.agents/architecture/muse/current-scheduler.md): current-scheduler
+- [muse/operating-procedure](.agents/architecture/muse/operating-procedure.md): Muse 운용 절차 (how)
 
-## Guides (`docs/guides/`)
-- [agent-commands-cheatsheet](docs/guides/agent-commands-cheatsheet.md): AI 에이전트 명령어 치트시트
-- [agent-report-template](docs/guides/agent-report-template.md): AI 에이전트 보고서 · 공지 양식 (서면 · 채팅 · 공지)
-- [cicd-cheatsheet](docs/guides/cicd-cheatsheet.md): CI/CD 개념 정리 치트시트
-- [concurrency](docs/guides/concurrency.md): 동시성 기초 — 동기·비동기·병렬
-- [design-patterns](docs/guides/design-patterns.md): 디자인 패턴 — `silent_sdk` 예시로 보기
-- [shortcuts-cheatsheet](docs/guides/shortcuts-cheatsheet.md): 단축키 치트시트 (`shortcuts-cheatsheet.md`)
-- [software-testing](docs/guides/software-testing.md): 소프트웨어 테스팅 기초 (`Verification` · `Validation`)
-- [visual-cheatsheet](docs/guides/visual-cheatsheet.md): GitHub 문서 시각화 치트시트
+## Guides (`.agents/guides/`)
+- [agent-commands-cheatsheet](.agents/guides/agent-commands-cheatsheet.md): AI 에이전트 명령어 치트시트
+- [agent-report-template](.agents/guides/agent-report-template.md): AI 에이전트 보고서 · 공지 양식 (서면 · 채팅 · 공지)
+- [design-patterns](.agents/guides/design-patterns.md): 디자인 패턴 — `silent_sdk` 예시로 보기
+- [visual-cheatsheet](.agents/guides/visual-cheatsheet.md): GitHub 문서 시각화 치트시트
 
 ## Tools (`tools/`)
 - [agent-auto-resume](tools/agent-auto-resume/README.md): agent-auto-resume

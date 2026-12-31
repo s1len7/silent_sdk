@@ -158,7 +158,7 @@ if ($failedCount -gt 0) {
     # Bundle, encrypt, queue and send the logs to the NAS receive-only HTTPS
     # endpoint. Queued bundles retry on the next run until the NAS receipt
     # echoes the bundle hash. The logon retry task is off by default.
-    # See docs/architecture/setup-log-reporting.md
+    # See .agents/architecture/setup-log-reporting.md
     $failedSteps = @($results | Where-Object Result -eq 'FAIL' | ForEach-Object { $_.Step }) -join ','
     & "$g\setup-log-shipper.ps1" -LogDir $logDir -FailedSteps $failedSteps -Device 'titan-s260'
 } elseif ([Environment]::UserInteractive -and -not [Console]::IsInputRedirected) {

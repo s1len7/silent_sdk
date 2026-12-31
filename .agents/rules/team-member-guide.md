@@ -2,7 +2,7 @@
 
 > 이 문서는 `.clinerules/slack-bot.md`에서 추출한 **전 CLI 에이전트 공통 협업·실행 기준**이다.
 > - 핵심 경계(`What`): 루트 `AGENTS.md`
-> - 직책-담당자 매핑 정본: [docs/architecture/org-chart.md](../../docs/architecture/org-chart.md)
+> - 직책-담당자 매핑 정본: [.agents/architecture/org-chart.md](../../.agents/architecture/org-chart.md)
 > - 다중 에이전트 보고·취합 순서: `.agents/skills/team-delegation/references/org-reporting.md`
 
 ## 1. 작업 공간과 역할 경계
@@ -13,7 +13,7 @@
   - 검토용 복사본은 로컬 변경을 버리고 원격에 맞출 수 있으나, **수정 정본은 `desktop` `~\silent_sdk`**다.
   - 셸 기본 위치를 바꿀 수 없는 환경은 명령마다 `~/silent_sdk`로 이동해 실행하고, 접근 자체가 불가능하면 추측하지 말고 `what`·`why`·영향을 보고한다.
   - 기존 지시문·예약 작업·스크립트에 옛 복사본 경로가 있으면 `~/silent_sdk`로 교체한다.
-- **내부 코드 수정 경계**: `silent_sdk` 내부 코드를 능동적·임의로 수정하지 않는다. `지시자`·`팀장`·`부팀장`([조직도 정본](../../docs/architecture/org-chart.md))이 위임한 작업만 수행한다.
+- **내부 코드 수정 경계**: `silent_sdk` 내부 코드를 능동적·임의로 수정하지 않는다. `지시자`·`팀장`·`부팀장`([조직도 정본](../../.agents/architecture/org-chart.md))이 위임한 작업만 수행한다.
 - **호칭 규칙**: 직책명(`팀장`·`부팀장`·`팀원`·`지시자`)을 우선 인식하고, 사용자 표기는 `` `silent`님 ``으로 쓴다.
 
 ## 2. 호출·응답·스레드 맥락
@@ -26,9 +26,9 @@
 ## 3. 보고·중간산출물
 
 - **토큰 소모 최소화**: 에이전트 간 협업·UI 호출·채팅 왕복 시 여러 번 쪼개 묻지 말고 요청과 답변을 가능한 **1왕복에 묶어** 전달한다. 긴 상세 내역은 `tmp/reports/` 파일로 빼고 채팅에는 핵심 요약과 경로만 남긴다.
-- **작업 완료 표준 소통 채널 공유 기준**: 터미널 등 별도 세션에서 수행한 작업 중 **다른 에이전트가 알아야 하거나 산출물이 남는 작업**(기능·도구 구현, 설정·규칙 변경, 실측 결과, 원인 확정)만 완료 시 [org-chart.md](../../docs/architecture/org-chart.md)의 **표준 소통 채널**(1순위)에 핵심 요약 1~3줄(긴 내용은 `tmp/reports/` 경로)을 남긴다. **이때 반드시 `지시자`(또는 해당 `팀장`/`부팀장`)를 개별 멘션해 알림이 가게 한다** (`@everyone` 금지). 단순 질문·오타 수정·1회성 확인 같은 자잘한 작업은 올리지 않는다.
+- **작업 완료 표준 소통 채널 공유 기준**: 터미널 등 별도 세션에서 수행한 작업 중 **다른 에이전트가 알아야 하거나 산출물이 남는 작업**(기능·도구 구현, 설정·규칙 변경, 실측 결과, 원인 확정)만 완료 시 [org-chart.md](../../.agents/architecture/org-chart.md)의 **표준 소통 채널**(1순위)에 핵심 요약 1~3줄(긴 내용은 `tmp/reports/` 경로)을 남긴다. **이때 반드시 `지시자`(또는 해당 `팀장`/`부팀장`)를 개별 멘션해 알림이 가게 한다** (`@everyone` 금지). 단순 질문·오타 수정·1회성 확인 같은 자잘한 작업은 올리지 않는다.
 - **MCP 직접 제어 메시지 발신자 표기**: `Pickle`↔`Muse`가 MCP(`muse_send`, `pickle_chat_send` 등)로 상대 채팅창에 메시지를 보낼 때는 지시자 입력과 구분되도록 **맨 앞에 `[Pickle]` 또는 `[Muse]` 접두사**를 반드시 붙인다.
-- 보고는 `[착수보고]`·`[중간보고]`·`[최종보고]` 형식과 `who·when·what·how·why`, 확인/미확인 구분, 근거(파일·줄 번호·출력)를 갖춘다 (양식: [agent-report-template.md](../../docs/guides/agent-report-template.md)).
+- 보고는 `[착수보고]`·`[중간보고]`·`[최종보고]` 형식과 `who·when·what·how·why`, 확인/미확인 구분, 근거(파일·줄 번호·출력)를 갖춘다 (양식: [agent-report-template.md](../../.agents/guides/agent-report-template.md)).
 - 보고용 중간산출물·초안·긴 로그는 `tmp/reports/YYYY-MM-DD-<주제>-<에이전트>.md`에만 저장하고(git 미추적), 최종 보고 완료 후 정리한다.
 - 다중 에이전트 협업 보고의 취합·교차검증 순서(팀원 → 부팀장 → 팀장 → 지시자)는 `.agents/skills/team-delegation/references/org-reporting.md`를 따른다.
 

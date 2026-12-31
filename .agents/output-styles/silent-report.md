@@ -17,4 +17,4 @@ keep-coding-instructions: true
   - 구조·의존성·분기 → **Mermaid `flowchart`**
 - 확인한 사실과 미확인 사항을 섞지 않고 구분한다.
 - 영어는 `Humanizer`, 한국어는 `korean-humanizer` 기준으로 상투어·번역체·과장을 피한다.
-- 상세 기준: [.agents/rules/reporting-and-writing.md](../rules/reporting-and-writing.md), [문서 시각화 치트시트](../../docs/guides/visual-cheatsheet.md).
+- 상세 기준: [.agents/rules/reporting-and-writing.md](../rules/reporting-and-writing.md), [문서 시각화 치트시트](../../.agents/guides/visual-cheatsheet.md).

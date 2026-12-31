@@ -1,7 +1,7 @@
 # 소프트웨어 테스팅 기초 (`Verification` · `Validation`)
 
 `silent_sdk`에서 테스트·검증을 **정적 테스트**와 **동적 테스트**로 나눠 부르고 맡기는 기준이다.
-담당 에이전트 배정은 [agent-profiles.md](../architecture/agent-profiles.md#한눈에-보는-역할)를 따른다.
+담당 에이전트 배정은 [agent-profiles.md](../../.agents/architecture/agent-profiles.md#한눈에-보는-역할)를 따른다.
 
 ## 1. 정적 vs 동적 한눈 비교
 
@@ -33,6 +33,6 @@ flowchart LR
 
 ## 4. 관련 문서
 
-- 담당 역할 정본: [docs/architecture/agent-profiles.md](../architecture/agent-profiles.md)
+- 담당 역할 정본: [.agents/architecture/agent-profiles.md](../../.agents/architecture/agent-profiles.md)
 - 시험·진단 절차: [`.agents/skills/test-method/SKILL.md`](../../.agents/skills/test-method/SKILL.md)
 - 검증·보안 규칙: [`.agents/rules/verification-and-security.md`](../../.agents/rules/verification-and-security.md)
