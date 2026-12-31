@@ -1,5 +1,7 @@
 #!/usr/bin/env sh
-# Verify root llms.txt matches tools/gen-llms-txt/gen_llms_txt.py output.
+# Verify generated indexes match their generators:
+#   root llms.txt      <- tools/gen-llms-txt/gen_llms_txt.py
+#   docs/index.html    <- tools/gen-llms-txt/gen_deps.py
 set -eu
 
 # Windows Store 스텁은 존재 검사만 통과하고 실행하면 실패하므로,
@@ -20,3 +22,4 @@ if [ ! -f tools/gen-llms-txt/gen_llms_txt.py ]; then
 fi
 
 $PY tools/gen-llms-txt/gen_llms_txt.py --check
+$PY tools/gen-llms-txt/gen_deps.py --check

@@ -127,7 +127,7 @@ if [ $# -eq 0 ]; then
     if printf '%s\n' "$staged_all" | grep -qE '^(\.agents/|docs/|tools/gen-llms-txt/|llms\.txt$)'; then
         sh .githooks/check-llms-txt.sh || fail=1
     fi
-    if printf '%s\n' "$staged_all" | grep -qE '^docs/architecture/'; then
+    if printf '%s\n' "$staged_all" | grep -qE '^.agents/architecture/'; then
         sh .githooks/check-org-drift.sh || fail=1
     sh .githooks/check-mcp-targets.sh || fail=1
     fi

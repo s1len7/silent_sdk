@@ -11,7 +11,7 @@
 | `check-headless.sh` | 콘솔 창을 띄우는 실행 패턴 차단 |
 | `check-duplicate-files.sh` | 같은 이름 스크립트 중복 시 공용 모듈 검토 경고 (차단 안 함) |
 | `check-dir-readme.sh` | 새로 추가된 디렉터리에 `README.md`가 없으면 커밋 차단 |
-| `check-llms-txt.sh` | 루트 `llms.txt` 목차가 `gen_llms_txt.py` 출력과 일치하는지 검사 |
+| `check-llms-txt.sh` | 루트 `llms.txt`(`gen_llms_txt.py`)와 `docs/index.html`(`gen_deps.py`)이 생성기 출력과 일치하는지 검사 |
 | `check-rename-residue.sh` | 삭제된 파일 이름(확장자 제외)이 추적 파일에 남아 있으면 커밋 차단 (`README`·`SKILL`처럼 규격 고정 파일명은 제외) |
 | `check-skill-metadata.sh` | `SKILL.md` metadata(author·origin)·`.agents/README.md` 등록·`skills-lock.json`과 스킬 README 최신성(`list_skills.py --check`) 검사 |
 | `check-silent-log.sh` | 셋업 스크립트의 `tools/silent-log` 사용, 도구의 직접 로그 파일 쓰기, 스테이징된 코드의 `print`·`Write-Host`·`echo` 우회와 무음 `except`·빈 `catch {}` 검사 |
