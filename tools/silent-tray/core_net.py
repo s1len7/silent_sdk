@@ -2,6 +2,7 @@
 # Python standard library only. core.py가 모든 공개 이름을 재수출한다.
 import json
 import os
+import shutil
 import subprocess
 import urllib.error
 import urllib.request
@@ -24,10 +25,7 @@ def get_pair_urls(port=8777, token=None, tailscale_ip=None, lan_ip=None):
 
     ts_ip = tailscale_ip
     if ts_ip is None:
-        exe = shutil.which("tailscale") if "shutil" in globals() else None
-        if exe is None:
-            import shutil as _sh
-            exe = _sh.which("tailscale")
+        exe = shutil.which("tailscale")
         if exe:
             try:
                 kwargs = {"capture_output": True, "text": True, "timeout": 3}
