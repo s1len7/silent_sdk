@@ -69,7 +69,7 @@ function speak(text) {
   speechSynthesis.speak(u);
 }
 
-// TUI 채팅 템플릿: 터미널 로그 스타일, 답은 템플릿 에코
+// Nexus 채팅 DOM 기록: 첫 로딩은 영속 로그(GET /api/chat)를 읽어 채우고, 전송은 POST /api/chat을 쓴다
 const chatLog = document.getElementById('chatLog');
 const chatInput = document.getElementById('chatInput');
 function drawChatFrame() {
@@ -83,21 +83,41 @@ function fitChat() {
   document.getElementById('chat').style.height = h + 'px';
   chatLog.style.height = (h - 84) + 'px';
 }
-function chatAdd(cls, who, text) {
-  const d = new Date(), pad = n => String(n).padStart(2, '0');
+function chatAdd(cls, who, text, ts) {
+  const d = ts ? new Date(Number(ts) * 1000) : new Date(), pad = n => String(n).padStart(2, '0');
   const el = document.createElement('div');
   el.className = cls;
   el.innerHTML = '<span class="mSys">[' + pad(d.getHours()) + ':' + pad(d.getMinutes()) + ']</span> <b>' +
-                 who + '</b> ' + esc(text);
+                 esc(String(who)) + '</b> ' + esc(String(text == null ? '' : text));
   chatLog.appendChild(el);
   chatLog.scrollTop = chatLog.scrollHeight;
   return el;
 }
 let chatSeeded = false;
-function seedChat() {
+function chatEntryClass(entry) {
+  if (entry.role === 'user') return 'mUser';
+  if (entry.role === 'assistant') return 'mBot';
+  return 'mSys';
+}
+function chatEntryWho(entry) {
+  if (entry.role === 'user') return 'silent>';
+  if (entry.role === 'assistant') return (entry.who || 'agent-bridge') + '>';
+  return entry.who || 'sys';
+}
+async function seedChat() {
   if (chatSeeded) return; chatSeeded = true;
-  chatAdd('mSys', 'sys', 'agent-bridge(junie)에 연결됐습니다.');
-  chatAdd('mBot', 'agent-bridge.local/junie-lite>', '안녕하세요. 무엇을 도와드릴까요?');
+  try {
+    const r = await fetch('/api/chat?limit=' + (SS.chatMax || 100) + (token ? '&t=' + encodeURIComponent(token) : ''));
+    const d = await r.json();
+    const entries = (r.ok && d.entries) ? d.entries : [];
+    if (!entries.length) {
+      chatAdd('mSys', 'sys', 'agent-bridge(junie)에 연결됐습니다.');
+      return;
+    }
+    for (const e of entries) chatAdd(chatEntryClass(e), chatEntryWho(e), e.text, e.ts);
+  } catch (err) {
+    chatAdd('mSys', 'sys', 'agent-bridge(junie)에 연결됐습니다.');
+  }
 }
 async function sendChat() {
   const text = chatInput.value.trim();

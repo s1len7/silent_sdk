@@ -714,7 +714,26 @@ def run_tui(config_path, screensaver_img=None):
                 with repo_lock:
                     repo_scanning = False
         threading.Thread(target=work, daemon=True).start()
-    chat_log = ["[sys] agent-bridge 채팅에 연결됩니다. (/monitor로 모니터 이동)"]
+    chat_log = core.chat_log_lines(limit=core.CHAT_LOG_DISPLAY_LIMIT,
+                                   config_path=config_path, base_dir=base_dir)
+    if not chat_log:
+        chat_log = ["[sys] agent-bridge 채팅에 연결됩니다. (/monitor로 모니터 이동)"]
+
+    def append_chat(lines, persist=True):
+        """채팅 로그에 줄을 더해 최근 100줄만 남기고, 영속 로그(tmp/nexus-chat.jsonl)에도 기록한다."""
+        items = [str(line) for line in (lines or [])]
+        if not items:
+            return
+        chat_log.extend(items)
+        del chat_log[:-core.CHAT_LOG_DISPLAY_LIMIT]
+        if not persist:
+            return
+        try:
+            core.chat_log_append(items, config_path=config_path, base_dir=base_dir)
+        except (OSError, ValueError) as err:  # 저장에 실패해도 이번 화면 대화는 계속 보여 준다
+            chat_log.append(f"[sys] 채팅 로그 저장 실패: {err}")
+            del chat_log[:-core.CHAT_LOG_DISPLAY_LIMIT]
+
     chat_results = []  # background agent-bridge replies waiting to append
     chat_input = ""
     nexus_minimized = False  # Nexus 채팅 패널 최소화 상태([_] ↔ [□])
@@ -947,8 +966,7 @@ def run_tui(config_path, screensaver_img=None):
                 done, results[:] = results[:], []
                 chat_done, chat_results[:] = chat_results[:], []
             if chat_done:
-                chat_log.extend(chat_done)
-                del chat_log[:-100]
+                append_chat(chat_done)
             for msg, new_status, new_update in done:
                 if msg:
                     message = msg
@@ -998,7 +1016,7 @@ def run_tui(config_path, screensaver_img=None):
                         try:
                             core.save_tui_chat_height(chat_height, config_path=config_path)
                         except (OSError, ValueError) as err:
-                            chat_log.append(f"[sys] 채팅창 높이 저장 실패: {err}")
+                            append_chat([f"[sys] 채팅창 높이 저장 실패: {err}"])
                 names = [s["name"] for s in all_services if s.get("alive")]
                 # VUI 화면과 같은 커스텀 아트를 Nexus VUI에도 넣는다(최소화 시 동일 화면)
                 custom_art = load_screensaver_art(ss_img, target_width=max(24, min(sw - 6, 56))) if ss_img else None
@@ -1049,7 +1067,7 @@ def run_tui(config_path, screensaver_img=None):
                     nexus_minimized, nexus_focused = r["minimized"], r["focused"]
                     nexus_sys_minimized = r.get("sys_minimized", nexus_sys_minimized)
                     if r["append"]:
-                        chat_log.extend(r["append"])
+                        append_chat(r["append"])
                     if r.get("send"):
                         send_chat(r["send"])
                     if r["command"] == "exit":
@@ -1058,10 +1076,10 @@ def run_tui(config_path, screensaver_img=None):
                         nexus = False  # 모니터 화면(TUI Monitor)으로 바로가기
                     elif r["command"] == "rain":
                         ss_show_rain = not ss_show_rain
-                        chat_log.append(f"[sys] 코드레인 {'ON' if ss_show_rain else 'OFF'}")
+                        append_chat([f"[sys] 코드레인 {'ON' if ss_show_rain else 'OFF'}"])
                     elif r["command"] == "sys":
                         nexus_sys_minimized = not nexus_sys_minimized
-                        chat_log.append(f"[sys] SYS 패널 {'접힘' if nexus_sys_minimized else '펼침'}")
+                        append_chat([f"[sys] SYS 패널 {'접힘' if nexus_sys_minimized else '펼침'}"])
                     elif r["command"] == "repo_size":
                         nexus = False
                         repo_size_view = True
@@ -1072,31 +1090,31 @@ def run_tui(config_path, screensaver_img=None):
                         if action == "set" and arg in core.THEMES:
                             try:
                                 active_theme = core.set_tui_theme(arg, config_path=config_path, base_dir=base_dir)
-                                chat_log.append(f"[sys] 테마 전환: {active_theme}")
+                                append_chat([f"[sys] 테마 전환: {active_theme}"])
                             except (ValueError, OSError) as err:
-                                chat_log.append(f"[sys] 테마 저장 실패: {err}")
+                                append_chat([f"[sys] 테마 저장 실패: {err}"])
                         elif action == "set" and arg:
-                            chat_log.append(f"[sys] 알 수 없는 테마: {arg} (사용 가능: {', '.join(core.THEME_NAMES)})")
+                            append_chat([f"[sys] 알 수 없는 테마: {arg} (사용 가능: {', '.join(core.THEME_NAMES)})"])
                         else:
-                            chat_log.append(f"[sys] 테마: {', '.join(core.THEME_NAMES)} (현재: {active_theme}) · /theme <이름>")
+                            append_chat([f"[sys] 테마: {', '.join(core.THEME_NAMES)} (현재: {active_theme}) · /theme <이름>"])
                     elif r["command"] == "height":
                         hv = r.get("height")
                         if hv == "invalid":
-                            chat_log.append(f"[sys] 사용법: /height <{NEXUS_CHAT_MIN_HEIGHT} 이상 정수> · /height auto")
+                            append_chat([f"[sys] 사용법: /height <{NEXUS_CHAT_MIN_HEIGHT} 이상 정수> · /height auto"])
                         elif hv is None:
                             chat_height = None
                             try:
                                 core.save_tui_chat_height(None, config_path=config_path)
-                                chat_log.append("[sys] 채팅창 높이: 자동")
+                                append_chat(["[sys] 채팅창 높이: 자동"])
                             except (OSError, ValueError) as err:
-                                chat_log.append(f"[sys] 채팅창 높이 저장 실패: {err}")
+                                append_chat([f"[sys] 채팅창 높이 저장 실패: {err}"])
                         else:
                             chat_height = clamp_nexus_chat_height(hv, nexus_body_h)
                             try:
                                 core.save_tui_chat_height(chat_height, config_path=config_path)
-                                chat_log.append(f"[sys] 채팅창 높이: {chat_height}줄")
+                                append_chat([f"[sys] 채팅창 높이: {chat_height}줄"])
                             except (OSError, ValueError) as err:
-                                chat_log.append(f"[sys] 채팅창 높이 저장 실패: {err}")
+                                append_chat([f"[sys] 채팅창 높이 저장 실패: {err}"])
                 continue
 
             if screensaver:

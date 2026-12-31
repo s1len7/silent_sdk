@@ -475,12 +475,36 @@ def m11_payload(query, root=None):
     return m11_listing(raw_path, root=root, sort=sort, reverse=reverse, show_hidden=show_hidden)
 
 
-chat_log = ["[sys] agent-bridge(junie)에 연결됐습니다."]
+CHAT_DEFAULT_LINE = "[sys] agent-bridge(junie)에 연결됐습니다."
+chat_log = [CHAT_DEFAULT_LINE]
+# 서버가 쓰는 채팅 로그 설정 경로(monitor-server.make_handler가 configure_chat_log로 지정)
+_chat_config_path = None
+_chat_base_dir = None
+
+
+def configure_chat_log(config_path=None, base_dir=None):
+    """영속 채팅 로그(tmp/nexus-chat.jsonl)에서 최근 대화를 불러와 chat_log를 채운다."""
+    global _chat_config_path, _chat_base_dir
+    _chat_config_path = config_path
+    _chat_base_dir = base_dir
+    try:
+        loaded = core.chat_log_lines(limit=core.CHAT_LOG_DISPLAY_LIMIT,
+                                     config_path=config_path, base_dir=base_dir)
+    except Exception as exc:  # 로그를 못 읽어도 기본 안내 한 줄로 화면은 계속 그린다
+        silent_log.log("warn", "chat log load failed", error=str(exc))
+        loaded = []
+    chat_log[:] = loaded or [CHAT_DEFAULT_LINE]
 
 
 def add_chat(line):
-    chat_log.append(line)
-    del chat_log[:-100]
+    """채팅 줄을 화면 목록에 더하고 영속 로그(tmp/nexus-chat.jsonl)에도 남긴다."""
+    text = str(line)
+    chat_log.append(text)
+    del chat_log[:-core.CHAT_LOG_DISPLAY_LIMIT]
+    try:
+        core.chat_log_append_line(text, config_path=_chat_config_path, base_dir=_chat_base_dir)
+    except OSError as exc:  # 저장에 실패해도 이번 화면 표시는 그대로 유지한다
+        silent_log.log("warn", "chat log append failed", error=str(exc))
 
 
 def _collapse(frame):
@@ -619,6 +643,8 @@ def page_html(port, config_path=None):
         "chatHeight": core.get_tui_chat_height(config_path=config_path, base_dir=TRAY),
         "chatMinH": tui.NEXUS_CHAT_MIN_HEIGHT,
         "chatReserveTop": tui.NEXUS_CHAT_TOP_RESERVE,
+        # 웹 Nexus 채팅 이력(GET /api/chat)과 화면 유지 줄 수 — core 채팅 로그 정본
+        "chatMax": core.CHAT_LOG_DISPLAY_LIMIT,
         # M11 탭 색 정본(tools/m11-opentui/src/theme.ts)을 그대로 주입한다
         "m11": {
             "extColors": dict(M11_EXT_COLORS),

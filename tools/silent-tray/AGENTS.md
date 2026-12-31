@@ -13,7 +13,8 @@ README는 비개발자 표현으로 쓰고, 기술적인 내용은 이 문서에
 
 ## 공용 코어 모듈 구조
 
-- `core.py`는 진입점·재수출 파사드다. 구현은 책임별 `core_config.py`(경로·메타·설정 IO)·`core_update.py`(버전·업데이트)·`core_status.py`(프로세스·작업·포트·SSH·스냅샷, `_lock`/`_cache`)·`core_service.py`(시작/중지)·`core_voice.py`(음성 상태·진단·캡션·레벨)·`core_voice_backend.py`(음성 백엔드 전환)·`core_net.py`(페어링 주소·agent-bridge 채팅)·`core_tui_settings.py`(테마·전환키·앱 쉘·채팅 높이·Settings)에 나뉘고, `core.py`가 모든 공개/비공개 이름을 그대로 재수출한다. 외부·웹·테스트는 계속 `core.<이름>`을 쓴다.
+- `core.py`는 진입점·재수출 파사드다. 구현은 책임별 `core_config.py`(경로·메타·설정 IO)·`core_update.py`(버전·업데이트)·`core_status.py`(프로세스·작업·포트·SSH·스냅샷, `_lock`/`_cache`)·`core_service.py`(시작/중지)·`core_voice.py`(음성 상태·진단·캡션·레벨)·`core_voice_backend.py`(음성 백엔드 전환)·`core_net.py`(페어링 주소·agent-bridge 채팅)·`core_chat.py`(Nexus 채팅 로그 JSONL 영속화·마스킹·조회)·`core_tui_settings.py`(테마·전환키·앱 쉘·채팅 높이·Settings)에 나뉘고, `core.py`가 모든 공개/비공개 이름을 그대로 재수출한다. 외부·웹·테스트는 계속 `core.<이름>`을 쓴다.
+- Nexus 채팅 로그의 정본은 `core_chat.py`와 `tmp/nexus-chat.jsonl`이다. TUI(`tui.py`)와 웹 서버(`monitor-server.py`·`web/tui_page.py`), `GET /api/chat`이 모두 같은 저장소를 쓰고, 넣기 전·읽을 때 비밀값/토큰을 `mask_chat_secrets`로 가린다. 화면별 메모리 목록을 따로 영속화하지 말고 `core.chat_log_append`·`chat_log_load`·`chat_log_lines`를 거친다.
 - 하위 `core_*.py`는 다른 하위 모듈의 함수나 기본 경로(`HERE`)를 호출할 때 `core` 파사드를 호출 시점에(`_core()`) 거친다. 그래서 테스트가 `core.list_processes`·`core.stop_service`·`core.HERE`·`core.read_voice_level` 등을 몽키패치해도 예전처럼 동작한다.
 
 ## 화면 전환키
@@ -61,7 +62,7 @@ README는 비개발자 표현으로 쓰고, 기술적인 내용은 이 문서에
 - 모든 요청에 `?t=` 토큰이 필요합니다. 토큰은 `monitor-token.txt`(gitignore)에 처음 실행 때 생성되고, 트레이 메뉴의 URL 복사·열기가 이 파일을 읽습니다. 토큰 값을 문서·커밋·채팅에 넣지 않습니다.
 - 상태 판정은 트레이와 같습니다. `tray-config.json`의 `process`+`match`로 프로세스를 찾고, 포트가 있으면 응답까지 확인합니다. 상태 조회는 Win32 API(ctypes)로 프로세스 명령줄을 직접 읽어 수십 ms 안에 끝나고 1초 캐시합니다. 예약 작업 상태만 PowerShell로 15초마다 배경 갱신합니다.
 - 켜기는 예약 작업 시작입니다. 작업이 Disabled면 시작 자체가 안 되므로, 켤 때만 Enable하고 시작 직후 다시 Disable해 로그인 자동 시작 설정을 원래대로 둡니다. 끄기는 예약 작업 중지 후 match 프로세스 종료입니다. 이름은 설정에 있는 것만 허용하고, 트레이 자신과 서버 자신은 대상에서 제외합니다.
-- API는 `GET /`(모바일 페이지), `GET /api/status`, `POST /api/start`, `POST /api/stop`, `GET /api/m11/list`, `GET`/`POST /api/settings`, `GET`/`POST /api/theme`, `GET`/`POST /api/voice`, `GET /api/frame`, `GET /api/repo-size`, `GET /api/resources`입니다. 페이지는 외부 리소스 없이 인라인 CSS/JS만 쓰고 5초마다 새로고침합니다.
+- API는 `GET /`(모바일 페이지), `GET /api/status`, `POST /api/start`, `POST /api/stop`, `GET /api/m11/list`, `GET`/`POST /api/settings`, `GET`/`POST /api/theme`, `GET`/`POST /api/voice`, `GET`/`POST /api/chat`(조회·전송), `GET /api/frame`, `GET /api/repo-size`, `GET /api/resources`입니다. 페이지는 외부 리소스 없이 인라인 CSS/JS만 쓰고 5초마다 새로고침합니다.
 
 ## 저장소 용량 서브기능
 

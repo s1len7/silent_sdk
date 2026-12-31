@@ -54,6 +54,7 @@
 - 채팅 입력란을 클릭하면 입력 포커스를 얻고, 채팅창 바깥(VUI)을 클릭하면 포커스가 풀리며 1줄 바로 접힙니다. 포커스가 풀린 상태에서는 `m`(TUI Monitor 이동), `r`(코드레인 켜기/끄기), `←`/`→`(화면 전환)가 바로 동작합니다.
 - 슬래시 명령: `/monitor`·`/mon`·`/모니터` → TUI Monitor, `/storage`·`/용량`(하위 호환 `/repo`·`/disk`·`/디스크`) → Monitor 안 Storage 상세, `/rain`·`/레인` → 코드레인 켜기/끄기, `/sys`·`/리소스` → SYS 리소스 패널 접기/펼치기, `/theme`·`/테마 [이름]` → 테마 전환(이름 생략 시 목록), `/height`·`/높이 <N|auto|reset>` → 채팅창 높이 조절.
 - 보낸 메시지는 `core.send_agent_chat()`이 agent-bridge 채팅 API로 보내고 답장을 채팅창에 붙입니다. TUI와 웹이 같은 함수를 씁니다.
+- 최근 대화(최대 100줄)는 `tmp/nexus-chat.jsonl`에 영속 저장됩니다(`core_chat.py` 정본, 최대 200항목 유지·원자적 `os.replace` 기록·비밀값/토큰 마스킹). TUI 재기동이나 웹 페이지 새로고침·탭 전환 뒤에도 최근 대화가 이어집니다. 웹 조회는 `GET /api/chat?limit=<1..200>`(기본 100)입니다.
 
 ### TUI Monitor (서비스 목록·제어)
 
@@ -157,6 +158,7 @@ python tools/silent-tray/term_image.py assets/preview.png --protocol kitty --col
 | `core_voice.py` | 음성 상태(`voice-state`)·진단·캡션 계약(`CAPTION_*`·`write_voice_caption`/`read_voice_caption`)·공용 캡션 윈도우 헬퍼(`spawn_caption_window`·`stop_caption_window`, PID 파일 `tmp/voice-caption.pid`)·실측 레벨(`voice-level.json`·`resolve_voice_energy`) 공유 파일 정본 |
 | `core_voice_backend.py` | 음성 백엔드(`builtin`/`glassist`) 읽기·배타 전환·복구(`get_voice_status`·`switch_voice_backend`·`ensure_voice_backend`) |
 | `core_net.py` | 폰 페어링 주소(`get_pair_urls`)와 `agent-bridge` 채팅 HTTP(`load_agent_bridge_target`·`send_agent_chat`) |
+| `core_chat.py` | Nexus 채팅 로그 정본: JSONL 영속화(`tmp/nexus-chat.jsonl`), 원자적 기록·상한(200)·비밀값 마스킹(`chat_log_append`·`chat_log_load`·`chat_log_lines`·`mask_chat_secrets`) |
 | `core_tui_settings.py` | TUI·웹 공통 설정 정본: 테마 팔레트(`THEMES`·`THEME_NAMES`·`get_tui_theme`/`set_tui_theme`), 화면 전환키(`load_tui_keybindings`), 앱 쉘(`get_tui_shell_config`), 코드레인(`get_tui_rain`), 채팅창 높이(`get_tui_chat_height`·`save_tui_chat_height`), 통합 설정(`get_tui_settings`·`save_tui_settings`) |
 | `tui.py` | TUI 진입점. 콘솔 입력·메인 루프·CLI를 맡고, 화면 모듈의 공개 이름을 그대로 재수출합니다. Windows에서는 `ReadConsoleInputW`로 키·마우스 이벤트를 직접 읽습니다 |
 | `tui_style.py` | 터미널 크기·폭 계산, ANSI 색·박스 조립, 배너·그라데이션·테마(`SS_*`가 아닌 공용 상수) |
@@ -174,8 +176,9 @@ python tools/silent-tray/term_image.py assets/preview.png --protocol kitty --col
 | `term_image.py` | 터미널 이미지 프로토콜 감지(`detect_protocol`)와 미리보기 렌더(`render_image`) 정본(Kitty·iTerm2·Sixel·하프블록) |
 
 - **음성 상태(`voice-state`)**: `tmp/voice-state.txt`에 `IDLE`/`LISTENING`/`PROCESSING`을 쓰고, TUI·웹이 `core.read_voice_state()`로 읽습니다. 30초 넘게 갱신이 없으면 `IDLE`로 봅니다. 정본은 `core_voice.py`의 `write_voice_state()`/`read_voice_state()` 한 곳이며 `core.py`가 그대로 재수출합니다.
-- **코어 모듈 분리**: `core.py`는 진입점·재수출 파사드로 남고 구현은 `core_config.py`·`core_update.py`·`core_status.py`·`core_service.py`·`core_voice.py`·`core_voice_backend.py`·`core_net.py`·`core_tui_settings.py`로 나뉩니다. 하위 모듈은 서로를 호출하거나 기본 경로(`HERE`)를 읽을 때 `core` 파사드를 호출 시점에 거치므로 `core.<이름>`·`core.HERE` 몽키패치가 예전처럼 동작합니다.
+- **코어 모듈 분리**: `core.py`는 진입점·재수출 파사드로 남고 구현은 `core_config.py`·`core_update.py`·`core_status.py`·`core_service.py`·`core_voice.py`·`core_voice_backend.py`·`core_net.py`·`core_chat.py`·`core_tui_settings.py`로 나뉩니다. 하위 모듈은 서로를 호출하거나 기본 경로(`HERE`)를 읽을 때 `core` 파사드를 호출 시점에 거치므로 `core.<이름>`·`core.HERE` 몽키패치가 예전처럼 동작합니다.
 - **agent-bridge 채팅**: TUI Nexus와 웹 Nexus가 같은 `core.send_agent_chat()`을 씁니다. 토큰과 주소는 `core.load_agent_bridge_target()`이 `agent-bridge` 설정에서 찾습니다.
+- **채팅 로그 영속화**: `core_chat.py`의 `chat_log_append()`/`chat_log_load()`/`chat_log_lines()`가 `tmp/nexus-chat.jsonl`에 채팅 줄을 마스킹해 저장하고 최근 항목만 유지합니다. `core.py`가 그대로 재수출하며 TUI(`tui.py`)·웹 서버(`monitor-server.py`·`web/tui_page.py`)·웹 페이지(`GET /api/chat`)가 함께 씁니다.
 - **TUI 화면 모듈**: 화면별 렌더링은 `tui_screensaver.py`·`tui_voice.py`·`tui_nexus.py`·`tui_monitor.py`·`tui_repo.py`·`tui_m11.py`·`tui_shell.py`로 나뉘고, 공용 상수·스타일은 `tui_style.py`, 키 규칙은 `tui_keys.py`에 있습니다. `tui.py`는 진입점으로 남아 모든 공개 이름(`render_frame`, `render_nexus_frame`, `SS_*` 등)을 재수출하므로 웹(`web/tui_page.py`)·CLI·테스트는 예전처럼 `tui.<이름>`을 그대로 씁니다.
 - **Windows 콘솔 입력**: `tui.py`는 Windows에서 `ReadConsoleInputW`로 키·마우스 이벤트(화살표 `VK 0x25`/`0x27`, 마우스 클릭)를 읽습니다. 파이프 입력이 아닐 때 Nexus 입력이 멈추던 문제를 없앴고, POSIX에서는 기존 `termios`·이스케이프 파싱을 씁니다.
 
@@ -279,7 +282,7 @@ Get-ScheduledTask -TaskName 'silent-tray' | Select-Object TaskName, State
 
 ## 파일
 
-- `core.py`: 서비스·프로세스·SSH 상태 조회, 제어, 버전 계산(git CalVer)·자체 업데이트(`check_update`, `apply_update`), 페어링 주소(`get_pair_urls`), 음성 상태(`voice-state`), agent-bridge 채팅(`send_agent_chat`), 음성 백엔드(`get_voice_status`/`switch_voice_backend`), 화면 전환 설정(`load_tui_keybindings`), OS 어댑터 재노출, 시스템 리소스 조회(`get_system_resources`)가 모인 공용 코어 진입점입니다 (표준 라이브러리 전용, CLI·TUI·웹·트레이 공용). 구현은 책임별 `core_config.py`·`core_update.py`·`core_status.py`·`core_service.py`·`core_voice.py`·`core_voice_backend.py`·`core_net.py`·`core_tui_settings.py`로 나뉘고 `core.py`가 모든 공개/비공개 이름을 재수출합니다.
+- `core.py`: 서비스·프로세스·SSH 상태 조회, 제어, 버전 계산(git CalVer)·자체 업데이트(`check_update`, `apply_update`), 페어링 주소(`get_pair_urls`), 음성 상태(`voice-state`), agent-bridge 채팅(`send_agent_chat`), Nexus 채팅 로그 영속화(`chat_log_append`·`chat_log_load`), 음성 백엔드(`get_voice_status`/`switch_voice_backend`), 화면 전환 설정(`load_tui_keybindings`), OS 어댑터 재노출, 시스템 리소스 조회(`get_system_resources`)가 모인 공용 코어 진입점입니다 (표준 라이브러리 전용, CLI·TUI·웹·트레이 공용). 구현은 책임별 `core_config.py`·`core_update.py`·`core_status.py`·`core_service.py`·`core_voice.py`·`core_voice_backend.py`·`core_net.py`·`core_chat.py`·`core_tui_settings.py`로 나뉘고 `core.py`가 모든 공개/비공개 이름을 재수출합니다.
 - `cli.py`: `core.py` 위의 경량 CLI 진입점입니다 (`python cli.py status|ssh|start|stop|version|check-update|pair|voice-status|voice-switch|voice-ensure|theme|theme-set|image-preview|detect-protocol [--json]`).
 - `term_image.py`: 터미널 이미지 미리보기의 단일 정본 모듈입니다. `detect_protocol()`(환경 변수 기반 Kitty·iTerm2·Sixel·하프블록 감지)과 `render_image()`(프로토콜별 직렬화), 단독 CLI(`python term_image.py <path> [--protocol auto|kitty|iterm2|sixel|halfblock] [--cols N] [--rows N] [--detect]`)를 제공합니다. `Pillow`는 있으면 쓰고 없으면 하프블록은 안내 문구를, Kitty는 PNG 직접 전송을 씁니다.
 - `tui.py`: `core.py` 위의 무의존성 경량 TUI의 진입점입니다 (`python tui.py [--once|--screensaver-once|--voice-once]`). Nexus·TUI Monitor(Storage 상세 포함)·M11·Settings 화면, 두벌식 한글 단축키(`[한]/[EN]` 배지), 공용 터미널 크기 클램핑, 코드레인·뉴럴 오브, Windows `ReadConsoleInputW` 입력을 지원합니다. 화면 렌더링은 `tui_style.py`·`tui_screensaver.py`·`tui_voice.py`·`tui_nexus.py`·`tui_monitor.py`·`tui_repo.py`·`tui_m11.py`·`tui_shell.py`로 나뉘어 있고, `tui.py`가 모든 공개 이름을 재수출합니다.

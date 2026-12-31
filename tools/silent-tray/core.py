@@ -13,6 +13,7 @@
 #   core_voice.py         voice-state·진단·캡션·레벨 공유 파일 계약
 #   core_voice_backend.py 음성 백엔드(builtin ↔ glassist) 배타 전환
 #   core_net.py           폰 페어링 주소·agent-bridge 채팅 HTTP
+#   core_chat.py          Nexus 채팅 로그 JSONL 영속화(원자적 기록·상한·마스킹)·조회
 #   core_tui_settings.py  테마(THEMES)·전환키·앱 쉘·코드레인·채팅창 높이·Settings
 import json
 import math
@@ -76,6 +77,20 @@ from core_net import (
     get_pair_urls,
     load_agent_bridge_target,
     send_agent_chat,
+)
+from core_chat import (
+    CHAT_LOG_DISPLAY_LIMIT,
+    CHAT_LOG_ENTRY_TEXT_MAX,
+    CHAT_LOG_FILENAME,
+    CHAT_LOG_MAX_ENTRIES,
+    chat_log_append,
+    chat_log_append_line,
+    chat_log_lines,
+    chat_log_load,
+    chat_log_path,
+    format_chat_line,
+    mask_chat_secrets,
+    parse_chat_line,
 )
 from core_voice import (
     CAPTION_DEFAULT_TTL,
