@@ -2,17 +2,25 @@
 
 `.agents/skills/<이름>/SKILL.md` 스킬을 출처(`origin`)별로 묶은 표다. 이 문서는 `tools/list-skills/list_skills.py --write`가 각 `SKILL.md` frontmatter와 `.agents/skills-lock.json`에서 생성한다. 직접 고치지 말고 원본을 고친 뒤 다시 생성한다.
 
-- 전체 30개 — external 1 · adapted 3 · custom 26
+- 전체 38개 — external 9 · adapted 3 · custom 26
 - 조회: `python3 tools/list-skills/list_skills.py --origin external|adapted|custom|all`
 - JSON: `python3 tools/list-skills/list_skills.py --format json`
 - 최신성 검사: `python3 tools/list-skills/list_skills.py --check`
 - 스킬 추가·관리 규칙: [.agents/README.md](../README.md)
 
-## external (1)
+## external (9)
 
 | 이름 | 설명 | 출처/라이선스 | `skills-lock.json` 등록 여부 |
 | --- | --- | --- | --- |
+| [code-review](code-review/SKILL.md) | 기준점(커밋·브랜치·태그) 이후 변경을 Standards(저장소 표준 준수)와 Spec(요구사항 일치) 두 축으로 병렬 리뷰해 나란히 보고할 때 쓴다. '이 브랜치/PR 리뷰해 줘', 'X 이후 리뷰' 요청에 사용. | [mattpocock/skills](https://github.com/mattpocock/skills) · MIT | 등록 |
+| [codebase-design](codebase-design/SKILL.md) | 모듈을 deep module로 설계·개선할 때 쓰는 공통 어휘(module·interface·depth·seam·adapter·leverage·locality). 모듈 인터페이스 설계, seam 결정, 테스트하기 쉬운 구조 검토에 사용. | [mattpocock/skills](https://github.com/mattpocock/skills) · MIT | 등록 |
+| [grilling](grilling/SKILL.md) | 계획·결정·아이디어를 질문 라운드로 캐물어 합의에 이르는 인터뷰 절차(grilling). 설계 검토·요구사항 정리에서 '캐묻어·그릴링'이라고 할 때 쓰고, 결정을 질문 트리로 나눠 추천 답과 함께 라운드별로 묻는다. | [mattpocock/skills](https://github.com/mattpocock/skills) · MIT | 등록 |
+| [pr](pr/SKILL.md) | PR 본문을 작성할 때 쓰는 템플릿. Summary(가장 작은 도식·요약), Evidence(전후 증거), Merge Danger(되돌리기 가능성·영향 범위)로 구성한다. | [mattpocock/skills](https://github.com/mattpocock/skills) · MIT | 등록 |
+| [prototype](prototype/SKILL.md) | 설계 질문에 답하기 위한 버려질 프로토타입을 만들 때 쓴다. 상태 모델·로직이 자연스러운지(LOGIC.md) 또는 UI 모습(UI.md)을 빠르게 확인하고 버릴 코드로 남긴다. | [mattpocock/skills](https://github.com/mattpocock/skills) · MIT | 등록 |
+| [tdd](tdd/SKILL.md) | 테스트 우선(red-green-refactor)으로 기능을 만들거나 버그를 고칠 때 쓰는 TDD 절차. seam 정하기·테스트 품질·mocking 기준·안티패턴(tests.md·mocking.md) 참고에 사용. | [mattpocock/skills](https://github.com/mattpocock/skills) · MIT | 등록 |
 | [tui-design](tui-design/SKILL.md) | 터미널 UI(TUI)를 설계·목업·구현·검토할 때 쓴다(전체 화면 TUI, 대화형 CLI·피커, tmux·Neovim·k9s·lazygit 같은 호스트 안의 플러그인 패널·팝업 포함). 레이아웃·키바인딩·상태·색을 코드·실행 캡처·스크린샷에서 리뷰하거나 재설계할 때, .mock 프레임 목업과 HTML 갤러리를 만들 때, Ink·Textual·Bubble Tea·Ratatui·gum으로 구현·수정할 때, Catppuccin·Dracula·Nord·Gruvbox·Tokyo Night·Rosé Pine 같은 색 체계를 토큰에 매핑하고 대비를 검사할 때, 글리프 정렬·깜빡임·NO_COLOR·종료 코드·시그널·파이프 문제를 고칠 때 사용한다. 웹·네이티브 GUI, 터미널 에뮬레이터·에디터·셸 프롬프트 테마에는 쓰지 않는다. | [diegomarino/tui-design](https://github.com/diegomarino/tui-design) · MIT | 등록 |
+| [wizard](wizard/SKILL.md) | 사람만 할 수 있는 수동 절차(자격증명·CI 비밀값·외부 대시보드·마이그레이션)를 단계별 대화형 bash 마법사로 만들 때 쓴다. template.sh 기반으로 단계만 채운다. | [mattpocock/skills](https://github.com/mattpocock/skills) · MIT | 등록 |
+| [writing-for-agents](writing-for-agents/SKILL.md) | 에이전트가 읽는 문서(SKILL.md·AGENTS.md·포인터 문서)를 쓰거나 고칠 때 쓰는 작성 원칙. 컨텍스트 부담·정보 계층·progressive disclosure·leading word·pruning을 점검할 때 사용. | [mattpocock/skills](https://github.com/mattpocock/skills) · MIT | 등록 |
 
 ## adapted (3)
 

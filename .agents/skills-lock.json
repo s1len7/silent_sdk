@@ -33,6 +33,70 @@
       "license": "MIT",
       "adopted": "2026-12-31",
       "local_sha256": "8b8d6a9cb42d6b7ae10a38f481a2c56f6eb247674f1df2381f176f3446c2c373"
+    },
+    {
+      "name": "grilling",
+      "kind": "external",
+      "source_commit": "558baad362af1352fb24c7998d758ba15ed8d581",
+      "license": "MIT",
+      "adopted": "2026-12-31",
+      "local_sha256": "c8aa8bf7fb3c4a4140ffcc5a08fc5710aa5b9c7358eea68169df94180dd1734f"
+    },
+    {
+      "name": "writing-for-agents",
+      "kind": "external",
+      "source_commit": "558baad362af1352fb24c7998d758ba15ed8d581",
+      "license": "MIT",
+      "adopted": "2026-12-31",
+      "local_sha256": "5169a49baaa8276834d4b41f1d4d0393c57aafd7e9cbaa0febc272f8fd8a9d42"
+    },
+    {
+      "name": "codebase-design",
+      "kind": "external",
+      "source_commit": "558baad362af1352fb24c7998d758ba15ed8d581",
+      "license": "MIT",
+      "adopted": "2026-12-31",
+      "local_sha256": "07a46bbcaf445a8c71e96ed41b79c85b6b5e54df964447571461a5b8f4a0fe51"
+    },
+    {
+      "name": "tdd",
+      "kind": "external",
+      "source_commit": "558baad362af1352fb24c7998d758ba15ed8d581",
+      "license": "MIT",
+      "adopted": "2026-12-31",
+      "local_sha256": "56fe7688844841da2c14f0ce0790a6a4f60113ae05225264575171e7ec3c322b"
+    },
+    {
+      "name": "code-review",
+      "kind": "external",
+      "source_commit": "558baad362af1352fb24c7998d758ba15ed8d581",
+      "license": "MIT",
+      "adopted": "2026-12-31",
+      "local_sha256": "7b0d6bcbc345be1420430f46e10c38a0e8cd9272a0afd323ff3a4d858b92966a"
+    },
+    {
+      "name": "prototype",
+      "kind": "external",
+      "source_commit": "558baad362af1352fb24c7998d758ba15ed8d581",
+      "license": "MIT",
+      "adopted": "2026-12-31",
+      "local_sha256": "a5bc599e5526233238ea45f2bcec0bd97bebd4b81e0f9bc5a50d1c78aa2be128"
+    },
+    {
+      "name": "wizard",
+      "kind": "external",
+      "source_commit": "558baad362af1352fb24c7998d758ba15ed8d581",
+      "license": "MIT",
+      "adopted": "2026-12-31",
+      "local_sha256": "5be0752b6c822ba3faf79c9de9f940a05cf6766f9aec54b0dd577ac9fb12f025"
+    },
+    {
+      "name": "pr",
+      "kind": "external",
+      "source_commit": "558baad362af1352fb24c7998d758ba15ed8d581",
+      "license": "MIT",
+      "adopted": "2026-12-31",
+      "local_sha256": "65995a676ef09312127fad58ba6d28e93005345a24bb60dd9f0abbb2380ed18e"
     }
   ]
 }
