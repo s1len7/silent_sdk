@@ -135,6 +135,7 @@ ssh -i "$env:USERPROFILE\.ssh\oracle-vm.key" ubuntu@<공인 IP>
 - 목적: 상시 온라인 앵커. desktop이 꺼져 있어도 Muse의 Reason 발송 출구와 새 장비 가입 경로가 유지되게 함
 - 방식: 서버를 여는 것이 아니라 이 VM을 기존 `silent` 네트워크 멤버로 가입시키는 것. 데몬이 상주함
 - Setup: 없음 (설치 모듈 미작성, 2026-12-25 수동 설치). 진행 순서 기록
+- 다시 실행 시: 해당 없음 (수동 설치, 설치 모듈 미작성)
   - 1. 공식 설치 스크립트([install.sh](https://reasonmachines.com/install.sh), [공식 문서](https://docs.reason.bot/docs/network))로 Reason CLI 설치 (`~/.local/bin/reason`, PATH는 `~/.bashrc`에 추가됨). 아무 디렉토리에서 실행 가능
 
 ```bash

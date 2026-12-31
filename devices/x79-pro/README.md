@@ -11,3 +11,7 @@
 | VGA | GeForce 9600 GT |
 | 파워 | 미확인 |
 | 저장장치 | SATA SSD 256GB |
+
+## 기능
+
+- 전체 Setup 없음 (설치 모듈 미작성, [AGENTS.md](AGENTS.md)의 장비 전용 예외 참고)

@@ -30,3 +30,4 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/asus-b85m-g
 ### tailremote
 
 - Setup: [generic-windows/scripts/setup-tailremote.ps1](../generic-windows/scripts/setup-tailremote.ps1) (공통 모듈, standard 프로필에는 없고 이 장비만 호출. TailRemote 원격 데스크톱 호스트를 설치해 폰·다른 PC 브라우저로 이 장비 화면을 봄. Tailscale 주소(7443)와 내부망 주소(7444) 모두 사용, 방화벽은 내부망과 tailnet 범위로 좁히고, 잠금 화면·UAC에서도 키 입력이 되도록 Remote Unlock 보조 서비스를 켬. 관리자 권한 필요)
+- 다시 실행 시: 설치돼 있고 호스트가 Ready이고 Direct Network가 켜져 있고 방화벽 규칙이 좁혀져 있고 자동 시작이 등록돼 있고 Remote Unlock 서비스가 실행 중이면 건너뜀

@@ -26,12 +26,14 @@
 
 ### PhoneBox 클라이언트
 
+- Setup: 없음 (수동 설치, 모듈 미작성)
 - [PhoneBox](https://github.com/ersinkoc/phonebox) 클라이언트 설치, desktop·NAS 서버와 Wi-Fi 페어링 완료
   - 홈 화면 모드, 세로 화면, 위례 날씨, 12시간제
   - 다시 실행 시: 앱 설치와 페어링은 수동
 
 ### AndroidMic 마이크
 
+- Setup: 없음 (수동 설치, 모듈 미작성)
 - [AndroidMic](https://github.com/teamclouday/AndroidMic) 2.2.12 설치, desktop PC 마이크로 사용
   - 마이크·알림·로컬 네트워크 권한 허용, Wi-Fi TCP로 desktop에 연결
   - desktop 쪽은 VB-CABLE 가상 장치를 쓰고, PC 앱 출력은 `CABLE Input`, 방화벽 규칙은 `AndroidMic LAN`
@@ -41,12 +43,14 @@
 
 ### Sunshine 확장 모니터
 
+- Setup: 없음 (수동 설치, 모듈 미작성)
 - desktop [Sunshine](../desktop/docs/setup-network.md#sunshine-폰-확장-모니터) 서버에 [Artemis](https://github.com/ClassicOldSong/moonlight-android) 클라이언트로 붙어 세로 확장 모니터로 시험 중
   - 가상 모니터 해상도는 `354x768`, 소리는 폰이 아니라 PC에서만 나게 함
   - 다시 실행 시: 앱 설치와 페어링은 수동
 
 ### Ava Pro 음성 비서 (시험)
 
+- Setup: 없음 (수동 설치, 모듈 미작성)
 - [Ava Pro](https://github.com/knoop7/ava-pro) 0.7.8 시험 설치, 호출어는 Hey Jarvis
   - 블루투스 프록시는 버그로 끈 상태
   - 다시 실행 시: 앱 설치와 권한 설정은 수동
@@ -54,6 +58,8 @@
 
 ### Telegram
 
+- Setup: 없음 (Google Play에서 수동 설치)
+- 다시 실행 시: 해당 없음 (수동 설치)
 - Telegram 앱을 설치하고 로그인해 둡니다.
 - 설치: [Google Play](https://play.google.com/store/apps/details?id=org.telegram.messenger)
 

@@ -42,8 +42,6 @@ complete (standard + VS Code 확장):
 
 ### openssh
 - Setup: [scripts/setup-openssh-server.ps1](scripts/setup-openssh-server.ps1) (OpenSSH 서버 켜기. 공식 Win32-OpenSSH zip으로 설치. 관리자 권한이 있을 때만 적용하고, 관리자 계정이 없으면 건너뜀. 관리자 계정인데 승격 안 된 세션이면 UAC 승인 후 관리자 권한으로 다시 실행. 공개키는 저장소에 넣지 않고 셋업 때 [github.com/s1len7.keys](https://github.com/s1len7.keys)에서 Ed25519 키와 Muse 에이전트 공개 키를 등록하므로 desktop과 에이전트에서 비밀번호 없이 접속 가능. 기본 셸은 PowerShell. Cleanup 때 가져온 키만 골라 지움, 임시 로컬 관리자 계정 agent는 기본으로 만들지 않고 `-CreateAgentAccount`를 줄 때만 생성(키 로그인용, 정리 시 삭제))
-- Setup: [scripts/setup-upnp-ssh.ps1](scripts/setup-upnp-ssh.ps1) (UPnP 포트포워딩. 기본으로 열지 않고 `-OpenExternalPort`를 줄 때만 외부 2222를 이 장비 SSH 22로 연결. 관리자 권한과 공유기 로그인 불필요. 규칙이 이미 있으면 건너뜀)
-- 다시 실행 시: 규칙이 이미 있으면 건너뜀
 - 다시 실행 시: 서버가 켜져 있고 자동 시작·방화벽·기본 셸·등록된 키가 GitHub 현재 키와 모두 같으면 건너뜀. 키가 바뀌었으면 가져온 키만 동기화
 
 ### tailscale
@@ -65,6 +63,10 @@ complete (standard + VS Code 확장):
 ### korean-language
 - Setup: [scripts/setup-korean-language.ps1](scripts/setup-korean-language.ps1) (`-Profile standard` 이상에서만 실행하고 lite에서는 건너뜀. 표시 언어가 한국어가 아니면 한국어 언어팩을 설치해 표시 언어를 한국어로 바꾸고, 입력 언어에 한국어가 없으면 한국어 입력을 추가. Windows 10 20H2 이상과 Windows 11은 Install-Language, 그보다 오래된 Windows 10은 Language.Basic 기능으로 설치하며 언어팩 다운로드는 보통 5~15분 걸려 진행 시간을 15초마다 출력. 언어팩 설치는 관리자 권한이 있을 때만 적용하고 없으면 입력만 적용한 뒤 건너뜀. Home Single Language 에디션은 표시 언어를 바꿀 수 없어 입력만 적용. 표시 언어 변경은 로그아웃 후 다시 로그인해야 적용됨)
 - 다시 실행 시: 표시 언어가 이미 한국어이고 입력 언어에 한국어가 있으면 건너뜀. 하나만 돼 있으면 빠진 부분만 적용
+
+### upnp-ssh
+- Setup: [scripts/setup-upnp-ssh.ps1](scripts/setup-upnp-ssh.ps1) (UPnP 포트포워딩. 기본으로 열지 않고 `-OpenExternalPort`를 줄 때만 외부 2222를 이 장비 SSH 22로 연결. 관리자 권한과 공유기 로그인 불필요. 규칙이 이미 있으면 건너뜀)
+- 다시 실행 시: 규칙이 이미 있으면 건너뜀
 
 ### desktop-icons
 - Setup: [scripts/setup-desktop-icons.ps1](scripts/setup-desktop-icons.ps1) (Windows 공통 스크립트, desktop·titan-s260도 사용. 바탕화면 아이콘 5개 표시. 현재 사용자 설정이라 관리자 권한 불필요)

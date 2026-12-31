@@ -20,3 +20,5 @@ devices/pi5: 모듈 scripts/setup_memory_cgroup.sh가 어느 README에도 없음
 devices/pi5: 모듈 scripts/setup_portainer.sh가 어느 README에도 없음
 # 깨진 글자 확인 방법을 설명하는 문장 속 표기라 실제 깨짐이 아님
 .agents/skills/skill-creator/SKILL.md: 깨진 글자 있음
+# 장비가 아니라 운영 기록·설계 폴더라 ## 기능·사양표 형식 대상이 아님 (루트 README에 장비 아님으로 표기)
+devices/kakao-bots/README.md: ## 기능 섹션 없음

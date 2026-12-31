@@ -20,6 +20,12 @@
 - CPU와 메모리는 VM 안에서 보이는 값보다 실제 할당 한도가 작다. 다른 작업과 나눠 쓰는 구조다.
 - 홈 디렉토리는 VM 재시작·교체에도 유지된다. 홈 밖(`/usr/local`, `/etc` 등)은 사라질 수 있다.
 
+## 기능
+
+- `Muse` 에이전트가 동작하는 클라우드 관리형 VM (전체 설치 진입점 없음, [AGENTS.md](AGENTS.md))
+- 홈 `/home/hatch`은 VM 재시작·교체에도 유지돼 지침·메모리·맞춤 커넥터·스킬·목표 폴더를 보존하고, 시스템 영역(`/opt/muse`, `/opt/hatch`)은 배포마다 교체되는 읽기 전용
+- Tailscale로 desktop·NAS에 SSH 접속, 브라우저·음성 받아쓰기·음성 메모 사용 (제약은 [constraints.md](../../docs/architecture/muse/constraints.md))
+
 <details>
 <summary>## 전체구조</summary>
 
