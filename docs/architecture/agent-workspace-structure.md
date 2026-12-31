@@ -88,6 +88,8 @@ Claude Code 워크스페이스 문서는 읽는 시점과 강제 여부로 나�
 - `.claude/workflows/*.js`: 여러 서브에이전트를 조율하는 실행 스크립트다.
 - `.claude/agent-memory/<이름>/MEMORY.md`: 서브에이전트 전용 메모리다.
 
+워크플로와 서브에이전트 메모리는 Claude Code 자체 기능이라 `.agents/`에 같은 이름의 예약 폴더를 두지 않는다(쓰지 않으면 만들지 않는다).
+
 ### 강제 설정
 
 - `.claude/settings.json`: 공유하는 권한, 훅, 환경변수, 모델 기본값이다.

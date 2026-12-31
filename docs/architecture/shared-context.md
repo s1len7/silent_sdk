@@ -24,14 +24,14 @@ flowchart LR
 
     SC --> R["컨텍스트 로더<br/>(최근 N턴 + 요약, 문자 수 상한)"]
     R --> OAR["agent-bridge<br/>(2단계: GET/POST /v1/context)"]
-    R --> M["장기 요약 메모리<br/>(3단계: .agents/agent-memory/, gitignore)"]
+    R --> M["장기 요약 메모리<br/>(3단계: 미구현, 저장 위치 미정)"]
 ```
 
 | 단계 | 범위 | 저장소 / API | 핵심 효과 |
 | --- | --- | --- | --- |
 | **1단계 (권장 · 최소)** | 공용 JSONL 로그 + 읽기/쓰기 모듈 | `tmp/shared-context/<conversation_id>.jsonl` (`git` 제외) | DB·서버 변경 없이 입구 간 최근 대화 즉시 공유 |
 | **2단계 (중앙화)** | `agent-bridge` 엔드포인트 추가 | `GET /v1/context/{id}`, `POST /v1/context/{id}` | 원격·다중 장비에서 동일 `conversation_id` 조회 |
-| **3단계 (장기 기억)** | 주기적 요약본(Compact) | `.agents/agent-memory/<agent>/MEMORY.md` (`gitignore`) | 토큰 폭증 없이 핵심 결정·선호만 장기 공유 |
+| **3단계 (장기 기억)** | 주기적 요약본(Compact) | 미구현 (저장 위치 추후 결정, `gitignore`) | 토큰 폭증 없이 핵심 결정·선호만 장기 공유 |
 
 ## 3. 데이터 형식 (1단계 JSONL 스키마)
 
@@ -79,7 +79,7 @@ flowchart LR
 - tmp/shared-context/*.jsonl 파일을 git에 커밋하지 말 것.
 - 기존 discord/bridge.py, slack/bridge.mjs, agentpeerchat/bridge.py의 실행 중 프로세스를 재시작하거나 설정 파일(config.json)의 토큰을 출력하지 말 것.
 - 승인 없이 커밋·푸시하지 말 것 (구현·테스트 통과 후 diff와 결과만 보고).
-- agent-bridge /v1/context API(2단계)와 .agents/agent-memory 요약기(3단계)는 이번 범위 밖.
+- agent-bridge /v1/context API(2단계)와 장기 요약 메모리(3단계)는 이번 범위 밖.
 
 검증 명령:
 python -m unittest discover -s tools/silent-tray/agent-bridge/tests -p test_shared_context.py
