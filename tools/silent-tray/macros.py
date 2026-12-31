@@ -3,7 +3,9 @@
 
 Executes ordered typing sequences (text, secret, key, sleep) using Win32
 SendInput (KEYEVENTF_UNICODE) on Windows so paste-blocked login forms work
-without putting passwords in git or clipboard.
+without putting passwords in git or clipboard. Key steps accept a single key
+(tab, enter, ...) or a '+'-joined modifier combo such as ctrl+a, shift+tab,
+or ctrl+shift+t.
 
 Default mode is dry-run; pass --apply to actually emit keystrokes.
 Secret values are never logged or printed.
@@ -68,6 +70,19 @@ ALLOWED_KEYS = {
     "right": 0x27,
 }
 
+MODIFIER_KEYS = {
+    "ctrl": 0x11,
+    "shift": 0x10,
+    "alt": 0x12,
+}
+MODIFIER_ALIASES = {
+    "ctrl": "ctrl",
+    "control": "ctrl",
+    "shift": "shift",
+    "alt": "alt",
+    "menu": "alt",
+}
+
 ALLOWED_STEP_TYPES = {"text", "secret", "key", "sleep"}
 MAX_SLEEP_MS = 30_000
 MAX_DELAY_SEC = 60.0
@@ -75,6 +90,84 @@ MAX_DELAY_SEC = 60.0
 
 class MacroError(RuntimeError):
     """Raised when macro configuration, validation, or execution fails."""
+
+
+def _key_vk(key_name: str) -> int:
+    """Return the virtual-key code for a normalized base key name."""
+    if key_name in ALLOWED_KEYS:
+        return ALLOWED_KEYS[key_name]
+    if len(key_name) == 1 and ("a" <= key_name <= "z" or "0" <= key_name <= "9"):
+        return ord(key_name.upper())
+    raise MacroError(f"unsupported key: {key_name!r}")
+
+
+def _parse_key_combo(raw: object) -> tuple[tuple[str, ...], str]:
+    """Validate a key or '+'-joined modifier combo and return (modifiers, base key)."""
+    if not isinstance(raw, str):
+        raise MacroError(f"key must be a string: {raw!r}")
+    combo = raw.strip().lower()
+    if not combo:
+        raise MacroError("key must not be empty")
+    parts = [part.strip() for part in combo.split("+")]
+    if any(not part for part in parts):
+        raise MacroError(f"key combo has an empty part: {raw!r}")
+    if len(parts) == 1:
+        if parts[0] in MODIFIER_ALIASES:
+            raise MacroError(f"modifier needs a main key: {raw!r}")
+        _key_vk(parts[0])
+        return (), parts[0]
+
+    modifiers: list[str] = []
+    for part in parts[:-1]:
+        canonical = MODIFIER_ALIASES.get(part)
+        if canonical is None:
+            raise MacroError(f"unsupported modifier: {part!r}")
+        if canonical in modifiers:
+            raise MacroError(f"duplicate modifier: {part!r}")
+        modifiers.append(canonical)
+    main_key = parts[-1]
+    if main_key in MODIFIER_ALIASES:
+        raise MacroError(f"modifier needs a main key: {raw!r}")
+    _key_vk(main_key)
+    return tuple(modifiers), main_key
+
+
+def normalize_key_combo(raw: object) -> str:
+    """Validate and canonicalize a key combo (e.g. 'Control+Shift+T' -> 'ctrl+shift+t')."""
+    modifiers, main_key = _parse_key_combo(raw)
+    return "+".join((*modifiers, main_key))
+
+
+def key_combo_vks(key_combo: str) -> tuple[list[int], int]:
+    """Return (modifier virtual keys in order, main key virtual key)."""
+    modifiers, main_key = _parse_key_combo(key_combo)
+    return [MODIFIER_KEYS[name] for name in modifiers], _key_vk(main_key)
+
+
+def send_key_combo(key_combo: str, send_vk: Callable[[int, bool], None]) -> None:
+    """Send a key combo: modifiers down, main key down/up, modifiers up in reverse.
+
+    send_vk(vk, is_up) is injected so the exact event order is testable off Windows.
+    The finally block releases any modifier already pressed so a failure mid-combo
+    never leaves a modifier stuck down.
+    """
+    modifier_vks, main_vk = key_combo_vks(key_combo)
+    pressed: list[int] = []
+    try:
+        for vk in modifier_vks:
+            send_vk(vk, False)
+            pressed.append(vk)
+        send_vk(main_vk, False)
+        send_vk(main_vk, True)
+    finally:
+        release_errors: list[BaseException] = []
+        for vk in reversed(pressed):
+            try:
+                send_vk(vk, True)
+            except Exception as exc:
+                release_errors.append(exc)
+        if release_errors and sys.exc_info()[0] is None:
+            raise release_errors[0]
 
 
 def _validate_secret_ref(ref: object) -> str:
@@ -115,9 +208,10 @@ def validate_macro(name: str, spec: object) -> list[dict]:
             ref = _validate_secret_ref(step.get("ref"))
             normalized.append({"type": "secret", "ref": ref})
         elif step_type == "key":
-            key_name = str(step.get("key", "")).strip().lower()
-            if key_name not in ALLOWED_KEYS:
-                raise MacroError(f"macro '{name}' step[{idx}] has unsupported key: {key_name!r}")
+            try:
+                key_name = normalize_key_combo(step.get("key", ""))
+            except MacroError as exc:
+                raise MacroError(f"macro '{name}' step[{idx}] {exc}") from exc
             normalized.append({"type": "key", "key": key_name})
         elif step_type == "sleep":
             ms = step.get("ms")
@@ -285,21 +379,18 @@ class _Win32Typer:
             )
             self._send_inputs([down, up])
 
+    def _send_vk(self, vk: int, is_up: bool) -> None:
+        flags = KEYEVENTF_KEYUP if is_up else 0
+        event = self._INPUT(
+            type=INPUT_KEYBOARD,
+            union=self._INPUT._fields_[1][1](
+                ki=self._KEYBDINPUT(wVk=vk, wScan=0, dwFlags=flags, time=0, dwExtraInfo=None)
+            ),
+        )
+        self._send_inputs([event])
+
     def send_key(self, key_name: str) -> None:
-        vk = ALLOWED_KEYS[key_name]
-        down = self._INPUT(
-            type=INPUT_KEYBOARD,
-            union=self._INPUT._fields_[1][1](
-                ki=self._KEYBDINPUT(wVk=vk, wScan=0, dwFlags=0, time=0, dwExtraInfo=None)
-            ),
-        )
-        up = self._INPUT(
-            type=INPUT_KEYBOARD,
-            union=self._INPUT._fields_[1][1](
-                ki=self._KEYBDINPUT(wVk=vk, wScan=0, dwFlags=KEYEVENTF_KEYUP, time=0, dwExtraInfo=None)
-            ),
-        )
-        self._send_inputs([down, up])
+        send_key_combo(key_name, self._send_vk)
 
 
 def _validate_delay_sec(value: object) -> float:
