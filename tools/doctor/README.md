@@ -15,7 +15,7 @@ python tools/doctor/doctor.py
 - 루트 README 장비 표와 `devices/` 폴더 대조, 중복 섹션
 - 장비별 README·AGENTS·CLAUDE·GEMINI 존재와 CLAUDE·GEMINI 동일 여부
 - README 전체 구조(장비명, 사양표, `## 기능`, 전체 설치 명령 위치, 기능별 Setup·다시 실행 줄)
-- 셋업 단계 목록과 README 순서 일치, README에 없는 모듈
+- 셋업 단계 목록과 문서별 순서 일치(README와 카테고리 `docs/*.md` 각각 안의 순서를 단계 순서와 대조), README에 없는 모듈
 - 깨진 상대 링크, 깨진 글자, 줄바꿈(.sh는 LF, .ps1은 CRLF)
 
 ## 기준선

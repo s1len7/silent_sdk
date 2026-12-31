@@ -1,6 +1,14 @@
-# 2. 개발 도구 · 런타임 · 보안 (12개 항목)
+# 2. 개발 도구 · 런타임 · 보안 (13개 항목)
 
 > `devices/desktop/README.md`에서 분리한 셋업 상세 문서입니다. 전체 설치·공통 안내는 [README.md](../README.md), 문서 목록은 [README.md](README.md)를 봅니다.
+
+## scrcpy
+
+- Setup: [generic-windows/scripts/setup-scrcpy.ps1](../../generic-windows/scripts/setup-scrcpy.ps1) (winget `Genymobile.scrcpy`와 `Google.PlatformTools`(adb) 설치. 안드로이드 폰 화면을 desktop 창에 띄워 마우스·키보드로 제어. 전체 Setup에서 Sysinternals 다음에 실행)
+  - 다시 실행 시: `scrcpy --version`과 `adb --version`이 모두 동작하면 건너뜀. 빠진 쪽만 설치
+  - 텔레메트리: 없음. 연결한 폰하고만 통신
+  - 업데이트: `winget upgrade --id Genymobile.scrcpy -e`와 `winget upgrade --id Google.PlatformTools -e`
+  - 장비 연결: `tools\silent-tray\scrcpy\connect-scrcpy.ps1` 실행. 폰 무선 디버깅을 켜고 같은 Wi-Fi에 두면 찾아서 연결하고 창을 띄움. 처음 한 번만 폰의 페어링 코드 입력이 필요하고 이후에는 코드 없이 연결됨. 특정 폰만 열려면 `-Serial <시리얼에 포함된 글자> -Name <창 제목>` 지정 (시리얼에 그 글자가 포함된 폰이 전부 열리므로 겹치지 않을 만큼만 적으면 됨). 충전 중에는 화면이 꺼지지 않게 유지(`--stay-awake`)해 화면 꺼짐으로 무선 연결이 끊기는 것을 막음. 마우스 오른쪽 클릭은 뒤로 가기, 가운데 클릭은 홈
 
 ## Git
 
@@ -99,14 +107,6 @@
   - 텔레메트리: 없음. diff 텍스트를 읽어 로컬 HTML 파일만 만듦
   - 업데이트: `npm i -g diff2html-cli@latest`
 
-## scrcpy
-
-- Setup: [generic-windows/scripts/setup-scrcpy.ps1](../../generic-windows/scripts/setup-scrcpy.ps1) (winget `Genymobile.scrcpy`와 `Google.PlatformTools`(adb) 설치. 안드로이드 폰 화면을 desktop 창에 띄워 마우스·키보드로 제어. 전체 Setup에서 Sysinternals 다음에 실행)
-  - 다시 실행 시: `scrcpy --version`과 `adb --version`이 모두 동작하면 건너뜀. 빠진 쪽만 설치
-  - 텔레메트리: 없음. 연결한 폰하고만 통신
-  - 업데이트: `winget upgrade --id Genymobile.scrcpy -e`와 `winget upgrade --id Google.PlatformTools -e`
-  - 장비 연결: `tools\silent-tray\scrcpy\connect-scrcpy.ps1` 실행. 폰 무선 디버깅을 켜고 같은 Wi-Fi에 두면 찾아서 연결하고 창을 띄움. 처음 한 번만 폰의 페어링 코드 입력이 필요하고 이후에는 코드 없이 연결됨. 특정 폰만 열려면 `-Serial <시리얼에 포함된 글자> -Name <창 제목>` 지정 (시리얼에 그 글자가 포함된 폰이 전부 열리므로 겹치지 않을 만큼만 적으면 됨). 충전 중에는 화면이 꺼지지 않게 유지(`--stay-awake`)해 화면 꺼짐으로 무선 연결이 끊기는 것을 막음. 마우스 오른쪽 클릭은 뒤로 가기, 가운데 클릭은 홈
-
 ## Bitwarden CLI
 
 - Setup: [scripts/setup-bitwarden-cli.ps1](../scripts/setup-bitwarden-cli.ps1) (공식 네이티브 실행 파일(Windows x64 zip)을 `~/.local/bin/bw.exe`에 설치하고, `.env`의 `VAULTWARDEN_URL`을 Vaultwarden 서버로 설정. Node.js는 필요 없음. 전체 Setup에서 Node.js 다음, OpenCode·에이전트 설치보다 먼저 실행)
@@ -123,3 +123,10 @@
   - 다시 실행 시: 앱이 설치돼 있고 서버가 `VAULTWARDEN_URL`과 같으며 OpenSSH Authentication Agent 서비스가 비활성화 상태면 건너뜀. 빠진 부분만 처리. `.env`가 없으면 예시에서 만들고, `VAULTWARDEN_URL`이 비어 있거나 예시 값이면 URL을 입력할 때까지 서버 설정만 SKIP. 앱이 실행 중이면 설정 파일이 덮어써지므로 앱을 닫고 다시 실행
   - 첫 실행 때 로그인한 뒤, 설정(Settings) > 앱 설정(App settings) > SSH 에이전트 사용(Enable SSH agent)을 직접 켬. 에이전트는 볼트가 풀려 있을 때만 키를 제공
   - 업데이트: 앱 자체 자동 업데이트를 따름
+
+
+## Go (m11 빌드용)
+
+- 설치: [scripts/setup-go.ps1](../scripts/setup-go.ps1) (Go 1.22 이상 설치. 전체 Setup 단계에는 넣지 않고 m11처럼 Go 기반 도구를 Windows에서 빌드·테스트할 때 직접 실행. 관리자 세션은 go.dev 공식 MSI로 `C:\Program Files\Go`에 시스템 전체 설치하고, 일반 세션은 공식 windows-amd64 zip을 `%LOCALAPPDATA%\Programs\Go`에 풀어 사용자 PATH에만 등록)
+  - 다시 실행 시: Go 1.22 이상이 이미 있으면 설치를 건너뛰고 PATH만 점검해 빠진 곳을 보완
+  - 업데이트: 새 버전이 필요하면 설치 폴더를 지우고 이 스크립트를 다시 실행

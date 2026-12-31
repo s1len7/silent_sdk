@@ -62,22 +62,6 @@
   - 다시 실행 시: 예약 작업 설정과 자동 compact 작업, 게이트웨이 실행 상태, `.env` 토큰 키 이름이 모두 맞고 Hermes 로그인 항목이 없으면 건너뜀. Hermes 업데이트가 로그인 항목을 되돌렸으면 백업하고 지움. Hermes 게이트웨이 런처가 없으면 건너뜀
 - 채널에서 `/invite @Hermes_Bot`으로 봇을 초대해야 응답함
 
-## Vaaya CLI
-
-- Setup: [scripts/setup-vaaya-cli.ps1](../scripts/setup-vaaya-cli.ps1) (Vaaya CLI 설치. 계정·API 키는 설정하지 않음)
-  - 무료 LLM API: https://vaaya.ai/free-llm-api
-  - 다시 실행 시: 이미 설치돼 있으면 건너뜀
-
-## Happy CLI (아이폰 원격 제어)
-
-- Setup: [scripts/setup-happy-cli.ps1](../scripts/setup-happy-cli.ps1) (Happy CLI 설치, 로그인 시 데몬 자동시작 등록. 전체 셋업에서는 페어링을 건너뜀)
-  - 페어링만 따로:
-
-    ```powershell
-    powershell -NoProfile -ExecutionPolicy Bypass -File "$HOME\silent_sdk\devices\desktop\scripts\setup-happy-cli.ps1" -PairOnly
-    ```
-  - 다시 실행 시: 이미 설치·페어링돼 있으면 건너뜀
-
 ## silent-tray (백그라운드 서비스 트레이 표시)
 
 - Setup: [scripts/setup-silent-tray.ps1](../scripts/setup-silent-tray.ps1) (로그온 때 자동 시작하는 백그라운드 서비스 상태를 트레이 신호등 점으로 표시. 예약 작업 `silent-tray`가 `tools/silent-tray/platform-windows/tray-status.ps1`을 창 없이 실행. 메뉴에 서비스별 포트 응답·실행 시간·마지막 종료 시각이 나오고 멈춘 항목은 클릭해 재시작)
@@ -91,6 +75,22 @@
   - 다시 실행 시: 예약 작업 설정·실행 상태·포트 수신이 모두 있으면 건너뜀. 수동 기동 프로세스가 포트를 잡고 있으면 중복 기동하지 않고 알림
 - 재시작은 `tools/silent-tray/remote-mcp/restart-bridge.ps1` (분리 실행 뒤 예약 작업으로 다시 띄움)
 - 방화벽 규칙과 `config.json`의 `host` 값은 이 셋업 범위 밖이라 장비에서 따로 맞춘다
+
+## Happy CLI (아이폰 원격 제어)
+
+- Setup: [scripts/setup-happy-cli.ps1](../scripts/setup-happy-cli.ps1) (Happy CLI 설치, 로그인 시 데몬 자동시작 등록. 전체 셋업에서는 페어링을 건너뜀)
+  - 페어링만 따로:
+
+    ```powershell
+    powershell -NoProfile -ExecutionPolicy Bypass -File "$HOME\silent_sdk\devices\desktop\scripts\setup-happy-cli.ps1" -PairOnly
+    ```
+  - 다시 실행 시: 이미 설치·페어링돼 있으면 건너뜀
+
+## Vaaya CLI
+
+- Setup: [scripts/setup-vaaya-cli.ps1](../scripts/setup-vaaya-cli.ps1) (Vaaya CLI 설치. 계정·API 키는 설정하지 않음)
+  - 무료 LLM API: https://vaaya.ai/free-llm-api
+  - 다시 실행 시: 이미 설치돼 있으면 건너뜀
 
 ## Codyssey Claude
 

@@ -22,7 +22,6 @@
 - 업데이트: `npm i -g --allow-scripts=@kilocode/cli @kilocode/cli@latest`
 
 
-<!--
 ## Copilot CLI
 
 - Setup: [generic-windows/scripts/setup-copilot-cli.ps1](../../generic-windows/scripts/setup-copilot-cli.ps1) ([GitHub Copilot CLI](https://github.com/features/copilot/)를 winget `GitHub.Copilot`으로 설치. PowerShell 7이 없으면 함께 설치)
@@ -32,6 +31,7 @@
 - 업데이트: `winget upgrade --id GitHub.Copilot -e`
 
 
+<!--
 ## Gemini CLI
 
 - Setup: [scripts/setup-gemini-cli.ps1](../scripts/setup-gemini-cli.ps1) ([Gemini CLI](https://github.com/google-gemini/gemini-cli)를 npm `@google/gemini-cli` 최신으로 설치. 앞선 Node.js 단계에서 설치한 Node.js 사용)
@@ -122,6 +122,13 @@
 
 
 
+## ChatGPT (공식 앱)
+
+- Setup: [scripts/setup-chatgpt.ps1](../scripts/setup-chatgpt.ps1) (OpenAI가 winget에 올린 `OpenAI.ChatGPT` 패키지(MSIX)를 설치. 패키지 이름은 `OpenAI.Codex`이며 ChatGPT 앱에 Codex가 합쳐진 배포본임)
+  - 다시 실행 시: `OpenAI.Codex` 패키지가 있으면 건너뜀
+- 텔레메트리·데이터: 로컬에서 끌 설정은 확인하지 못함. 모델 학습 사용은 계정 설정이라 이 단계에서 바꾸지 않음
+- 첫 실행 때 시작 메뉴에서 ChatGPT를 열어 로그인함
+
 ## OpenClaw Companion (원격 Gateway 연결)
 
 - Setup: [scripts/setup-openclaw-remote.ps1](../scripts/setup-openclaw-remote.ps1) (이 PC에는 Gateway·OpenClaw CLI를 설치하지 않음, 공식 GitHub 릴리스([openclaw-windows-node](https://github.com/openclaw/openclaw-windows-node))의 per-user EXE 설치, NAS의 원격 Gateway에 연결, 로컬 Gateway 자동 복구 끄기, 트레이 앱의 페어링 요청(operator, node)을 Gateway 장비에서 ssh로 승인)
@@ -160,14 +167,6 @@
 
 
 - 애드온 등록 대상은 [AGENTS.md](../AGENTS.md)의 정본 표를 따르고, 감지는 설정 폴더가 아니라 실행 파일 존재 기준입니다. 설정 폴더만 있고 실행 파일이 없으면 등록을 건너뛰고 경고를 남깁니다.
-
-
-## ChatGPT (공식 앱)
-
-- Setup: [scripts/setup-chatgpt.ps1](../scripts/setup-chatgpt.ps1) (OpenAI가 winget에 올린 `OpenAI.ChatGPT` 패키지(MSIX)를 설치. 패키지 이름은 `OpenAI.Codex`이며 ChatGPT 앱에 Codex가 합쳐진 배포본임)
-  - 다시 실행 시: `OpenAI.Codex` 패키지가 있으면 건너뜀
-- 텔레메트리·데이터: 로컬에서 끌 설정은 확인하지 못함. 모델 학습 사용은 계정 설정이라 이 단계에서 바꾸지 않음
-- 첫 실행 때 시작 메뉴에서 ChatGPT를 열어 로그인함
 
 
 ## Claude (공식 앱)
