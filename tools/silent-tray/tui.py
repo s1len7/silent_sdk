@@ -282,7 +282,7 @@ def render_spectrum_bars(bands, width, height=2, palette=None, rainbow=False):
     if max(vals) <= 0.0:
         return ""
     max_bars = max(1, (width + 1) // 2)  # 막대 n개 + 간격 n-1칸 <= width
-    count = min(len(vals), max_bars)
+    count = max_bars  # 대역이 적어도 폭 전체로 보간해 한 행을 채운다
     vals = _resample_spectrum_bands(vals, count)
     pal = _theme_palette(palette)
     # 기본은 테마 팔레트 색. rainbow=True를 명시한 호출만 레인보우 그라데이션을 쓴다.
@@ -807,6 +807,15 @@ def render_screensaver_frame(
         clk = f" {tag}  ·  {now_str}  ·  ● {voice_state} " if tag else f" {now_str}  ·  ● {voice_state} "
         clk_line = _compose_top_line(width, clk, left=_version_tag(version), right=_fps_tag(fps))
         lines[0] = _rgb(clk_line, *pal["clock"], color_on, bold=True)
+        if voice_state == "LISTENING" and color_on:
+            # 녹음 중 표시는 테마와 별개로 빨간색 (● LISTENING 부분만)
+            marker = "● LISTENING"
+            pos = clk_line.find(marker)
+            if pos >= 0:
+                before = _rgb(clk_line[:pos], *pal["clock"], color_on, bold=True)
+                mid = _rgb(marker, 255, 48, 48, color_on, bold=True)
+                after = _rgb(clk_line[pos + len(marker):], *pal["clock"], color_on, bold=True)
+                lines[0] = before + mid + after
         hint = _clip(SS_HINT_SUFFIX, width)
         pad_x = max(0, (width - _disp_width(hint)) // 2)
         plain_line = (" " * pad_x) + hint
@@ -1074,7 +1083,7 @@ def nexus_sys_click_action(x, y, width, height, minimized=False, sys_minimized=F
     return None
 
 
-NEXUS_SPECTRUM_MAX_WIDTH_RATIO = 0.72
+NEXUS_SPECTRUM_MAX_WIDTH_RATIO = 1.0
 NEXUS_SPECTRUM_MIN_WIDTH = 16
 NEXUS_SPECTRUM_SAFE_LEFT_MIN = 8
 
@@ -1541,6 +1550,12 @@ def render_nexus_frame(width=78, height=24, frame_no=0, names=None, color=None,
     # VUI 최소 높이(12)보다 낮은 터미널에서도 채팅 바가 잘리지 않게 줄 수를 맞춘다
     top_lines = top.split("\n")[:vui_h]
     if top_lines:
+        caption = core.voice_caption()
+        if caption and len(top_lines) > 3:
+            cap = _clip(caption, max(0, width - 4))
+            col = max(1, (width - _disp_width(cap)) // 2)
+            r = len(top_lines) - 3
+            top_lines[r] = _overlay_ansi(top_lines[r], col, _disp_width(cap), cap)
         diag = core.voice_diagnostics_line()
         r = 1 if len(top_lines) > 2 else 0
         top_lines[r] = _overlay_ansi(top_lines[r], 1, min(len(diag), max(0, width - 2)), diag)
@@ -1595,7 +1610,8 @@ def render_nexus_frame(width=78, height=24, frame_no=0, names=None, color=None,
         lines.append("│" + _pad(_clip(entry, inner), inner) + "│")
     while len(lines) < chat_h - 2:
         lines.append("│" + " " * inner + "│")
-    lines.append("│" + _pad(_clip("silent> " + chat_input + "▌", inner), inner) + "│")
+    cursor = "_" if (frame_no // 10) % 2 == 0 else " "  # 20fps 기준 0.5초 깜빡임
+    lines.append("│" + _pad(_clip("silent> " + chat_input + cursor, inner), inner) + "│")
     if not focused:
         left = "silent> " + chat_input
         gap = inner - _disp_width(left) - _disp_width(NEXUS_BLUR_HINT)

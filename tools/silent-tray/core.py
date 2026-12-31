@@ -764,6 +764,32 @@ def read_voice_diagnostics(base_dir=None):
         return None
 
 
+CAPTION_STAGES = {
+    "recording": "녹음 중",
+    "speech_ended": "발화 종료",
+    "recognizing": "인식 중",
+    "asking": "답변 대기 중",
+    "speaking": "답변 재생 중",
+    "no_speech": "음성이 감지되지 않았습니다",
+    "no_reply": "답변 없음",
+}
+
+
+def voice_caption(now=None, base_dir=None):
+    """TUI 캡션 한 줄. 최근 단계만 보여 준다."""
+    d = read_voice_diagnostics(base_dir)
+    if not d:
+        return ""
+    now = time.time() if now is None else now
+    if now - float(d.get("updated_at") or now) > 30:
+        return ""
+    stage = d.get("stage") or ""
+    text = (d.get("text") or "").strip()
+    if stage in ("recognized", "asking", "speaking") and text:
+        return text
+    return CAPTION_STAGES.get(stage, "")
+
+
 def voice_diagnostics_line(now=None, base_dir=None):
     """진단 한 줄. 기록이 없으면 그 사실을 그대로 말한다."""
     d = read_voice_diagnostics(base_dir)
@@ -774,7 +800,11 @@ def voice_diagnostics_line(now=None, base_dir=None):
     mic = "mic ok" if age <= 10 else f"mic stale {age}s"
     last = d.get("last_detected_at")
     last_txt = time.strftime("%H:%M:%S", time.localtime(last)) if last else "never"
-    return (f"voice diag: {mic} score={d.get('last_score')} thr={d.get('threshold')} "
+    stage = d.get("stage") or "-"
+    text = (d.get("text") or "").strip()
+    if text:
+        return f"voice diag: stage={stage} text={text}"
+    return (f"voice diag: stage={stage} {mic} score={d.get('last_score')} thr={d.get('threshold')} "
             f"last={last_txt} backend={d.get('backend', 'builtin')}")
 
 

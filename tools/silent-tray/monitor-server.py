@@ -729,6 +729,11 @@ def main():
     except Exception:
         pass
     tui_page.start_snapshot_loop(args.config, HERE)
+    try:
+        import glassist_state
+        glassist_state.start_glassist_state_loop()
+    except Exception as exc:
+        silent_log.log("warn", "glassist state loop failed", error=str(exc))
     tui_page.start_sys_loop(HERE)
     server = ThreadingHTTPServer(("0.0.0.0", args.port),
                                  make_handler(args.config, token, args.auth_file, args.port))

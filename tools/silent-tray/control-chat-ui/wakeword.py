@@ -1,6 +1,6 @@
 # /// script
 # requires-python = ">=3.10"
-# dependencies = ["openwakeword", "edge-tts", "piper-tts", "miniaudio", "sounddevice", "soundfile", "numpy"]
+# dependencies = ["openwakeword", "sherpa-onnx", "edge-tts", "piper-tts", "miniaudio", "sounddevice", "soundfile", "numpy"]
 # ///
 """Wake word listener for control-chat-ui.
 
@@ -35,6 +35,13 @@ SAMPLE_RATE = 16000
 FRAME = SAMPLE_RATE * 80 // 1000  # 80ms
 BEEP_HZ = 880
 BEEP_MS = 200
+RECORD_MAX_SECONDS = 10.0
+RECORD_SILENCE_SECONDS = 1.2
+RECORD_SPEECH_RMS = 300
+VOICE_LEVEL_BANDS = 16
+VOICE_LEVEL_GAIN = 4.0
+VOICE_BAND_GAIN = 0.08
+INT16_SCALE = 32768.0
 
 
 # 커뮤니티 모델 출처. 파일은 저장소에 넣지 않고 처음 한 번 내려받는다.
@@ -145,7 +152,86 @@ def unavailable_reason(status: dict) -> str:
     return ""
 
 
-def trigger_voice(profile: str, dry_run: bool) -> dict:
+
+_recognizer = None
+
+
+
+_stage = {"last_score": None, "threshold": None, "last_detected_at": None}
+
+
+def set_stage(stage, **extra):
+    """중간 단계를 진단 파일과 캡션에 표시한다."""
+    _stage.update(extra)
+    try:
+        core.write_voice_diagnostics({
+            "updated_at": time.time(),
+            "stage": stage,
+            "last_score": _stage.get("last_score"),
+            "threshold": _stage.get("threshold"),
+            "last_detected_at": _stage.get("last_detected_at"),
+            "backend": "builtin",
+            "model": "ok_nabu",
+            "text": _stage.get("text"),
+        })
+    except Exception:
+        pass
+    silent_log.log("info", "voice stage", stage=stage)
+
+def record_utterance(stream, max_seconds=RECORD_MAX_SECONDS, silence_seconds=RECORD_SILENCE_SECONDS):
+    """호출어 뒤 발화를 녹음한다. 말한 뒤 침묵이 이어지면 멈춘다."""
+    import numpy as np
+
+    frames = []
+    silence = 0.0
+    spoke = False
+    elapsed = 0.0
+    while elapsed < max_seconds:
+        frame, _ = stream.read(FRAME)
+        frames.append(frame[:, 0].copy())
+        elapsed += FRAME / SAMPLE_RATE
+        rms = float(np.sqrt(np.mean(frame.astype("float32") ** 2)))
+        if rms > RECORD_SPEECH_RMS:
+            spoke = True
+            silence = 0.0
+        elif spoke:
+            silence += FRAME / SAMPLE_RATE
+            if silence >= silence_seconds:
+                break
+    import numpy as np
+    audio = np.concatenate(frames).astype("float32") / INT16_SCALE if frames else np.zeros(0, dtype="float32")
+    return audio, spoke
+
+
+def transcribe(audio):
+    global _recognizer
+    import stt
+
+    if _recognizer is None:
+        _recognizer = stt.create_recognizer()
+    return stt.transcribe_samples(_recognizer, audio, SAMPLE_RATE)
+
+
+
+def _foreground_window():
+    try:
+        import ctypes
+        return ctypes.windll.user32.GetForegroundWindow()
+    except Exception:
+        return None
+
+
+def _restore_foreground(hwnd):
+    if not hwnd:
+        return
+    try:
+        import ctypes
+        if ctypes.windll.user32.GetForegroundWindow() != hwnd:
+            ctypes.windll.user32.SetForegroundWindow(hwnd)
+    except Exception:
+        pass
+
+def trigger_voice(profile: str, dry_run: bool, stream=None, dummy_message: bool = False) -> dict:
     if dry_run:
         return {"ok": True, "dry_run": True, "profile": profile}
     import server
@@ -159,19 +245,53 @@ def trigger_voice(profile: str, dry_run: bool) -> dict:
         speak(message)
         return {"ok": False, "unavailable": True, "reason": reason, "status": status}
     name = speak_name(profile)
+    focus_before = _foreground_window()
     # 기본은 메인 방에서 채팅한다. 사이드 방은 설정 chat_room.mode="side"일 때만 쓴다.
     room_cfg = profile_config(profile).get("chat_room") or {}
     if room_cfg.get("mode") == "side" and room_cfg.get("side_room"):
         server.call_tool("chat_select_room", {"profile": profile, "room": room_cfg["side_room"]})
     elif room_cfg.get("mode", "main") == "main":
         server.call_tool("chat_select_room", {"profile": profile, "room": "__main__"})
-    show_caption(f"{name} 받아쓰기 켜는 중")
-    voice = server.call_tool("chat_voice", {"profile": profile})
-    show_caption(f"{name} 답변 대기 중", seconds=120)
-    import datetime
+    if dummy_message:
+        # 테스트 기능: 음성 인식 없이 더미 메시지를 보낸다 (기존 동작 유지)
+        show_caption(f"{name} 답변 대기 중", seconds=120)
+        import datetime
 
-    stamp = datetime.datetime.now().strftime("%H%M%S")
-    result = server.call_tool("chat_ask", {"profile": profile, "text": f"테스트 메시지입니다 {stamp}"})
+        stamp = datetime.datetime.now().strftime("%H%M%S")
+        result = server.call_tool("chat_ask", {"profile": profile, "text": f"테스트 메시지입니다 {stamp}"})
+        _restore_foreground(focus_before)
+        reply = (result.get("reply") or "").strip()
+        if reply:
+            show_caption(f"{name} 답변 재생 중")
+            speak(reply)
+        return {"dummy": True, "ask": result}
+    if stream is None:
+        return {"ok": False, "error": "no mic stream for STT"}
+    show_caption(f"{name} 녹음 중")
+    set_stage("recording")
+    audio, spoke = record_utterance(stream)
+    set_stage("speech_ended" if spoke else "no_speech")
+    if not spoke:
+        show_caption(f"{name} 음성이 감지되지 않았습니다")
+        return {"ok": False, "error": "no speech detected"}
+    core.write_voice_state("PROCESSING")
+    show_caption(f"{name} 발화 종료, 인식 중")
+    set_stage("recognizing")
+    stt_result = transcribe(audio)
+    set_stage("recognized", text=(stt_result.get("text") or "").strip())
+    text = (stt_result.get("text") or "").strip()
+    silent_log.log("info", "stt result", text=text, elapsed_ms=stt_result.get("elapsed_ms"))
+    if not text:
+        show_caption(f"{name} 인식된 말이 없습니다")
+        set_stage("uncertain", text=text)
+        return {"ok": False, "error": "empty transcription", "stt": stt_result}
+    show_caption(f"{name} 인식: {text}")
+    show_caption(f"{name} 답변 대기 중", seconds=120)
+    set_stage("asking")
+    # Muse 앱 UIA 경유는 느리고 포커스를 뺏으므로 agent-bridge 콘솔로 직접 묻는다
+    chat = core.send_agent_chat(text)
+    result = {"ok": True, "reply": chat.get("reply") or "", "model": chat.get("model")}
+    set_stage("speaking" if result["reply"].strip() else "no_reply")
     reply = (result.get("reply") or "").strip()
     if reply:
         show_caption(f"{name} 답변 수신, 음성 변환 중")
@@ -179,7 +299,7 @@ def trigger_voice(profile: str, dry_run: bool) -> dict:
         speak(reply)
     else:
         show_caption(f"{name} 답변 없음")
-    return {"voice": voice, "ask": result}
+    return {"stt": stt_result, "text": text, "ask": result}
 
 
 def run_wav(args) -> int:
@@ -208,6 +328,26 @@ def run_wav(args) -> int:
     return 1
 
 
+
+def write_voice_level(frame):
+    """실제 마이크 프레임의 FFT 대역 에너지를 voice-level.json에 쓴다."""
+    import json as _json
+    import numpy as np
+
+    samples = frame[:, 0].astype("float32") / INT16_SCALE
+    level = float(min(1.0, np.sqrt(np.mean(samples ** 2)) * VOICE_LEVEL_GAIN))
+    spectrum = np.abs(np.fft.rfft(samples * np.hanning(len(samples))))
+    bands = []
+    edges = np.geomspace(2, len(spectrum), VOICE_LEVEL_BANDS + 1).astype(int)
+    for i in range(VOICE_LEVEL_BANDS):
+        seg = spectrum[edges[i]:max(edges[i] + 1, edges[i + 1])]
+        bands.append(float(min(1.0, (seg.mean() if len(seg) else 0.0) * VOICE_BAND_GAIN)))
+    path = core.voice_level_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(_json.dumps({"ts": time.time(), "level": level, "bands": bands}), encoding="utf-8")
+    os.replace(tmp, path)
+
 def run_mic(args) -> int:
     import sounddevice as sd
 
@@ -221,6 +361,10 @@ def run_mic(args) -> int:
     with sd.InputStream(samplerate=SAMPLE_RATE, channels=1, dtype="int16", blocksize=FRAME) as stream:
         while True:
             frame, _ = stream.read(FRAME)
+            try:
+                write_voice_level(frame)
+            except Exception:
+                pass
             pred = model.predict(frame[:, 0])
             score = max(pred.values())
             if score >= 0.1:  # 후보 점수는 판단할 때마다 남긴다
@@ -250,7 +394,7 @@ def run_mic(args) -> int:
                 except Exception:
                     pass
                 try:
-                    result = trigger_voice(args.profile, args.dry_run)
+                    result = trigger_voice(args.profile, args.dry_run, stream=stream, dummy_message=args.dummy_message)
                 except Exception as exc:  # 한 번의 실패로 리스너가 멈추지 않게 기록하고 계속
                     silent_log.log("error", "voice trigger failed", error=str(exc))
                     result = {"ok": False, "error": str(exc)}
@@ -270,6 +414,8 @@ def main() -> int:
     parser.add_argument("--cooldown", type=float, default=5.0, help="Seconds between triggers")
     parser.add_argument("--wav", default="", help="Test with a wav file instead of the microphone")
     parser.add_argument("--dry-run", action="store_true", help="Detect only, do not start voice dictation")
+    parser.add_argument("--dummy-message", action="store_true",
+                        help="Test mode: send a dummy message instead of speech recognition")
     args = parser.parse_args()
     if args.wav:
         return run_wav(args)
