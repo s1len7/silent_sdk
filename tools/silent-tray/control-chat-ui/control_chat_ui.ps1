@@ -174,6 +174,36 @@ function Get-AppPackageInfo($prof) {
     return Get-AppxPackage -Name $prof.package_name -ErrorAction SilentlyContinue | Select-Object -First 1
 }
 
+# 창 제목 별칭은 config/agent-aliases.json 한 곳에만 둔다(server.py가 profile.agent_aliases로 넘겨준다).
+function Get-AgentAliasList($prof) {
+    if ($prof -and $prof.agent_aliases) { return @($prof.agent_aliases | ForEach-Object { [string]$_ }) }
+    $key = if ($prof -and $prof.name) { [string]$prof.name } else { "" }
+    if (-not $key) { return @() }
+    $registryPath = Join-Path $PSScriptRoot '..\..\..\config\agent-aliases.json'
+    try {
+        if (-not (Test-Path -LiteralPath $registryPath)) { return @() }
+        $registry = Get-Content -LiteralPath $registryPath -Raw -Encoding UTF8 | ConvertFrom-Json
+        $entry = $registry.agents.$key
+        if ($entry -and $entry.aliases) { return @($entry.aliases | ForEach-Object { [string]$_ }) }
+    } catch {
+        Write-Verbose "alias registry read skipped: $($_.Exception.Message)"
+    }
+    return @()
+}
+
+function Test-AgentAliasTitle([string]$Title, [string[]]$Aliases) {
+    if (-not $Title -or -not $Aliases) { return $false }
+    foreach ($alias in $Aliases) {
+        if ($alias -and $Title -like "*$alias*") { return $true }
+    }
+    return $false
+}
+
+function Get-VisibleWindowList {
+    $items = @(Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 -and $_.MainWindowTitle } | ForEach-Object { "$($_.ProcessName): $($_.MainWindowTitle)" })
+    return @($items | Select-Object -First 30)
+}
+
 function Find-AppWindow($prof) {
     $pkg = Get-AppPackageInfo $prof
     $pkgInstall = if ($pkg) { $pkg.InstallLocation } else { $null }
@@ -181,6 +211,7 @@ function Find-AppWindow($prof) {
     if ($prof.process_names) { $exactNames = @($prof.process_names) }
     $procRegex = if ($prof.process_name_regex) { [string]$prof.process_name_regex } else { "" }
     $titleRegex = if ($prof.window_title_regex) { [string]$prof.window_title_regex } else { "" }
+    $aliasNames = @(Get-AgentAliasList $prof)
 
     $browserNames = @("chrome", "msedge", "firefox", "brave", "opera", "vivaldi", "whale", "arc", "waterfox", "librewolf")
 
@@ -192,6 +223,7 @@ function Find-AppWindow($prof) {
             elseif ($procRegex -and $p.ProcessName -match $procRegex) { $tier = 2 }
             elseif ($pkgInstallPath -and $p.Path -and $p.Path.StartsWith($pkgInstallPath, [StringComparison]::OrdinalIgnoreCase)) { $tier = 3 }
             elseif ($titleRegex -and $p.MainWindowTitle -match $titleRegex -and ($browserNames -notcontains $p.ProcessName.ToLowerInvariant())) { $tier = 4 }
+            elseif ((Test-AgentAliasTitle -Title $p.MainWindowTitle -Aliases $aliasNames) -and ($browserNames -notcontains $p.ProcessName.ToLowerInvariant())) { $tier = 5 }
             if ($tier -gt 0) {
                 [PSCustomObject]@{ Tier = $tier; Proc = $p }
             }
@@ -518,6 +550,8 @@ try {
 
     if (-not $ctx.proc -or -not $ctx.win) {
         $result.running = $false
+        # 실패 원인을 찾을 수 있게 실제로 열려 있는 창 목록을 남긴다.
+        $result.visible_windows = @(Get-VisibleWindowList)
         if ($req.action -eq "status") {
             $result.ok = $true
             $result.can_send = $false

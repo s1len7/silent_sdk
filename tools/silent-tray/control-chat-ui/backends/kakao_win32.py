@@ -23,10 +23,14 @@ import time
 from ctypes import wintypes as w
 from pathlib import Path
 
+HERE = Path(__file__).resolve().parent
+if str(HERE.parent) not in sys.path:
+    sys.path.insert(0, str(HERE.parent))
+import agent_aliases  # noqa: E402
+
 CHAT_CLASS = "EVA_Window_Dblclk"
 LIST_CLASS = "EVA_VH_ListControl_Dblclk"
 EDIT_CLASSES = ("RICHEDIT50W", "Edit")  # 26.11 renamed the edit class to plain Edit
-MAIN_TITLES = ("카카오톡", "KakaoTalk")
 CHAT_PANEL_ID, SEARCH_EDIT_ID, ROOM_LIST_ID = 1150, 100, 1003
 ROW_FIRST_Y, ROW_HEIGHT, MAX_ROWS_TRIED = 36, 72, 5
 SEND_TIMEOUT_MS = 15_000
@@ -83,7 +87,9 @@ class Win32:
     WM_KEYDOWN, WM_KEYUP = 0x0100, 0x0101
     VK_CONTROL, CF_UNICODETEXT = 0x11, 13
 
-    def __init__(self):
+    def __init__(self, main_titles=None):
+        # 메인 창 제목 후보는 별칭 레지스트리(config/agent-aliases.json)에서 받는다.
+        self.main_titles = [str(title) for title in (main_titles or []) if str(title).strip()]
         self.u = u = ctypes.WinDLL("user32", use_last_error=True)
         self.k = k = ctypes.WinDLL("kernel32", use_last_error=True)
         self.enum_proc = ctypes.WINFUNCTYPE(w.BOOL, w.HWND, w.LPARAM)
@@ -182,7 +188,7 @@ class Win32:
 
     def main_window(self):
         return next(
-            (h for t in MAIN_TITLES if (h := self.u.FindWindowW(CHAT_CLASS, t))), None
+            (h for t in self.main_titles if (h := self.u.FindWindowW(CHAT_CLASS, t))), None
         )
 
     def chat_windows(self):
@@ -629,7 +635,8 @@ def handle(request):
         if not str(request.get("text") or "").strip():
             return {"ok": False, "action": action, "profile": profile.get("name", "kakao"),
                     "error": "text is empty", "can_send": True}
-    win = Win32()
+    titles = profile.get("agent_aliases") or agent_aliases.aliases_for(str(profile.get("name") or ""))
+    win = Win32(main_titles=titles)
     main = win.main_window()
     rooms = profile.get("rooms") or []
     if action == "status":

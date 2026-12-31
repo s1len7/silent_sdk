@@ -28,6 +28,10 @@ import uuid
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+if str(HERE) not in sys.path:
+    sys.path.insert(0, str(HERE))
+import agent_aliases  # noqa: E402
+
 PROFILES_DIR = HERE / "profiles"
 WORKER = HERE / "control_chat_ui.ps1"
 TASK_NAME = "control-chat-ui worker"
@@ -155,6 +159,8 @@ def load_profile(name: str) -> dict:
     data = json.loads(path.read_text(encoding="utf-8"))
     if not isinstance(data, dict) or not data.get("name"):
         raise ValueError(f"invalid profile schema: {path.name}")
+    # 창 제목 매칭은 프로필 이름으로 별칭 레지스트리(config/agent-aliases.json)에서 읽어 넘긴다.
+    data["agent_aliases"] = agent_aliases.aliases_for(str(data["name"]))
     return data
 
 

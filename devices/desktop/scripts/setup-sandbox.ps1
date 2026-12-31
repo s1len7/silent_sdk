@@ -12,6 +12,7 @@
 #            - install.ps1   : 샌드박스 안에서 Pickle·winget·Firefox·Muse를 설치·실행
 #            - setup-winget.ps1     : 공용 winget 셋업 사본 (샌드박스 안에서 실행)
 #            - setup-muse.ps1       : Muse 셋업 사본 (winget으로 Store 앱 설치)
+#            - agent-aliases.json   : 창 제목 별칭 정본 사본 (config/agent-aliases.json)
 #       3. pickle.com/download/windows에서 최신 Pickle 설치 파일(.msix)을 받는다
 #       4. 로그인할 때 샌드박스가 자동으로 열리게 예약 작업을 등록한다
 #
@@ -60,8 +61,10 @@ $launcherScript = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('I
 $installPath = Join-Path $sandboxDir 'install.ps1'
 $wingetSrc = Join-Path $repoRoot 'devices\generic-windows\scripts\setup-winget.ps1'
 $museSrc = Join-Path $PSScriptRoot 'setup-muse.ps1'
+$aliasSrc = Join-Path $repoRoot 'config\agent-aliases.json'
 $wingetDest = Join-Path $sandboxDir 'setup-winget.ps1'
 $museDest = Join-Path $sandboxDir 'setup-muse.ps1'
+$aliasDest = Join-Path $sandboxDir 'agent-aliases.json'
 
 # =====================================================================
 # 3단계: 샌드박스 안에서 돌 설치 스크립트 내용
@@ -145,6 +148,46 @@ function Write-Step([string]$Msg) {
         $script:stepState['LAUNCH'] = 'done'
         Show-Progress 'done'
     }
+}
+# Agent window names come from the shared registry (config/agent-aliases.json,
+# copied here as agent-aliases.json). No window-title literals live in this script.
+$script:agentAliases = @{}
+$script:agentProcesses = @{}
+try {
+    $aliasData = Get-Content -LiteralPath "$sandboxHome\agent-aliases.json" -Raw -Encoding UTF8 | ConvertFrom-Json
+    foreach ($entry in $aliasData.agents.PSObject.Properties) {
+        $script:agentAliases[$entry.Name] = @($entry.Value.aliases | ForEach-Object { [string]$_ })
+        if ($entry.Value.process) { $script:agentProcesses[$entry.Name] = [string]$entry.Value.process }
+    }
+} catch {
+    Write-Step "ALIASES load failed: $($_.Exception.Message)"
+}
+# Find an app window: process name first, then a window-title alias (either language).
+function Get-AgentWindow([string[]]$Agents) {
+    $names = @()
+    $terms = @()
+    foreach ($agent in $Agents) {
+        if ($script:agentProcesses.ContainsKey($agent)) { $names += $script:agentProcesses[$agent] }
+        if ($script:agentAliases.ContainsKey($agent)) { $terms += $script:agentAliases[$agent] }
+    }
+    $candidates = @(Get-Process -ErrorAction SilentlyContinue | Where-Object {
+        $_.MainWindowHandle -ne 0 -and $_.MainWindowTitle -and ($_.MainWindowTitle -notlike 'Sandbox setup*')
+    })
+    foreach ($name in $names) {
+        $hit = $candidates | Where-Object { $_.ProcessName -eq $name } | Select-Object -First 1
+        if ($hit) { return $hit }
+    }
+    foreach ($proc in $candidates) {
+        $title = $proc.MainWindowTitle
+        foreach ($term in $terms) {
+            if ($term -and $title -like "*$term*") { return $proc }
+        }
+    }
+    return $null
+}
+function Get-VisibleWindowInfo {
+    $items = @(Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 -and $_.MainWindowTitle } | ForEach-Object { "$($_.ProcessName): $($_.MainWindowTitle)" })
+    return (@($items | Select-Object -First 30) -join ' | ')
 }
 # Make this console easy to spot: bigger window, brought to the front.
 try { $Host.UI.RawUI.WindowSize = New-Object Management.Automation.Host.Size(64, 14) } catch { <# silent-log-exception: best effort cleanup #> }
@@ -339,12 +382,7 @@ try {
             # Maximize repeatedly: the first window can be the splash, and
             # the real main window opens later at normal size.
             for ($try = 0; $try -lt 6; $try++) {
-                # Window title is localized (피클 in Korean), match both.
-                $pickleWindow = Get-Process | Where-Object {
-                    $_.MainWindowHandle -ne 0 -and
-                    ($_.MainWindowTitle -like '*Pickle*' -or $_.MainWindowTitle -like '*피클*') -and
-                    $_.MainWindowTitle -notlike 'Sandbox setup*'
-                } | Select-Object -First 1
+                $pickleWindow = Get-AgentWindow @('pickle')
                 if ($pickleWindow) {
                     [void][SandboxProgress.Win32]::ShowWindow($pickleWindow.MainWindowHandle, 3)  # SW_MAXIMIZE
                     [void][SandboxProgress.Win32]::SetForegroundWindow($pickleWindow.MainWindowHandle)
@@ -353,6 +391,9 @@ try {
                     Write-Step 'LAUNCH Pickle window not found yet'
                 }
                 Start-Sleep -Seconds 5
+            }
+            if (-not $pickleWindow) {
+                Write-Step "INFO windows: $(Get-VisibleWindowInfo)"
             }
         } catch { <# silent-log-exception: best effort cleanup #> }
         # Back up the Pickle app state to the mapped host folder every
@@ -396,10 +437,7 @@ try {
             # Keep Muse out of the way: minimize its window once it appears.
             for ($i = 0; $i -lt 15; $i++) {
                 Start-Sleep -Seconds 2
-                $museWindow = Get-Process | Where-Object {
-                    $_.MainWindowHandle -ne 0 -and $_.MainWindowTitle -like '*Muse*' -and
-                    $_.MainWindowTitle -notlike 'Sandbox setup*'
-                } | Select-Object -First 1
+                $museWindow = Get-AgentWindow @('muse')
                 if ($museWindow) {
                     # Maximize first so it fills the sandbox when restored,
                     # then minimize it out of Pickle's way.
@@ -409,6 +447,9 @@ try {
                     Write-Step 'MUSE window maximized then minimized'
                     break
                 }
+            }
+            if (-not $museWindow) {
+                Write-Step "INFO windows: $(Get-VisibleWindowInfo)"
             }
         } catch {
             Write-Step "MUSE FAILED: $($_.Exception.Message)"
@@ -471,6 +512,7 @@ function Test-FileContent([string]$Path, [string]$Expected) {
 $filesOk = (Test-FileContent $wsbPath $wsbContent) -and (Test-FileContent $installPath $installScript) -and
     (Test-FileContent $wingetDest (Get-Content -LiteralPath $wingetSrc -Raw)) -and
     (Test-FileContent $museDest (Get-Content -LiteralPath $museSrc -Raw)) -and
+    (Test-FileContent $aliasDest (Get-Content -LiteralPath $aliasSrc -Raw)) -and
     (Test-FileContent $launcherPath $launcherScript)
 $msixInDir = Get-ChildItem (Join-Path $sandboxDir '*.msix') -ErrorAction SilentlyContinue |
     Sort-Object LastWriteTime -Descending | Select-Object -First 1
@@ -542,6 +584,7 @@ Set-Content -LiteralPath $wsbPath -Value $wsbContent -Encoding utf8
 Set-Content -LiteralPath $installPath -Value $installScript -Encoding utf8
 Copy-Item -LiteralPath $wingetSrc -Destination $wingetDest -Force
 Copy-Item -LiteralPath $museSrc -Destination $museDest -Force
+Copy-Item -LiteralPath $aliasSrc -Destination $aliasDest -Force
 Set-Content -LiteralPath $launcherPath -Value $launcherScript -Encoding utf8
 if (-not (Test-Path -LiteralPath $windowConfigPath)) {
     @'

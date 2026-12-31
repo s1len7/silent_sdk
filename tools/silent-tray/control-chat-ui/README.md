@@ -8,6 +8,7 @@ Windows 데스크톱 채팅 앱(`Pickle`, `Muse`, `ChatGPT`, `Claude` 등)을 **
 - `control_chat_ui.ps1`: 프로필 기반 통합 워커 (`uia_patterns` 비포커스 + `legacy`)
 - [`backends/`](backends/README.md): 전송 방식별 워커 (`legacy_focus.ps1` — 기존 `Pickle` 세션 워커)
 - `profiles/`: 앱별 셀렉터·규칙 JSON (`muse.json`, `pickle.json`, `kakao.json`)
+- `agent_aliases.py`: 창 제목 별칭 정본(`config/agent-aliases.json`) 로더. 한·영 이름(`Pickle`/`피클` 등) 매칭에만 쓴다
 - `backends/kakao_win32.py`: 카카오톡 전용 읽기 전용 백엔드 (agent-kakao MIT 기반, 출처는 파일 머리말)
 
 ## 지원 프로필 (`profiles/`)
@@ -18,7 +19,7 @@ Windows 데스크톱 채팅 앱(`Pickle`, `Muse`, `ChatGPT`, `Claude` 등)을 **
 | `muse` | `Facebook.Muse` MSIX (`Muse.Root`, WebView2) | `webview2` 자식 프로세스 렌더 호스트 UIA + `uia_patterns` 비포커스 전송 |
 | `kakao` | 카카오톡 PC (`KakaoTalk`) | 읽기 전용. `backend: kakao_win32`, `send_enabled: false`. 방은 `rooms` 허용 목록(별칭+정확한 제목)만 읽는다 |
 
-새 앱(예: `chatgpt.json`, `claude.json`)을 추가할 때는 `profiles/<이름>.json` 파일 1개만 만들면 된다.
+새 앱(예: `chatgpt.json`, `claude.json`)을 추가할 때는 `profiles/<이름>.json` 파일 1개만 만들면 된다. 창 제목으로 창을 찾을 때(프로세스 이름·설치 경로·`window_title_regex`로 못 찾았을 때)는 `config/agent-aliases.json`에서 프로필 이름의 한·영 별칭을 읽어 매칭하므로, 새 프로필을 추가하면 그 이름의 별칭도 레지스트리에 등록한다.
 
 ## 도구
 
