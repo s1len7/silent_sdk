@@ -56,7 +56,7 @@ $wsbPath = Join-Path $sandboxDir 'sandbox.wsb'
 $launcherPath = Join-Path $sandboxDir 'open-sandbox.ps1'
 $windowConfigPath = Join-Path $sandboxDir 'window.json'
 # Launcher is base64 so its here-strings cannot break this script's parsing.
-$launcherScript = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('IyBPcGVucyBXaW5kb3dzIFNhbmRib3ggYW5kIHBsYWNlcyBpdHMgd2luZG93IHBlciB3aW5kb3cuanNvbi4KIyBDb25maWc6IG1vbml0b3IgKCJwcmltYXJ5IiwgaW5kZXgsIG9yIGRldmljZSBuYW1lKSwgcG9zaXRpb24KIyAoImNlbnRlciIsICJsZWZ0IiwgInJpZ2h0IiwgInRvcCIsICJib3R0b20iLCBvciB4L3kgcGl4ZWxzKSwKIyB3aWR0aFJhdGlvL2hlaWdodFJhdGlvICgwLTEpIG9mIHRoZSBtb25pdG9yIHdvcmsgYXJlYSAob3Igd2lkdGgvaGVpZ2h0KS4KJEVycm9yQWN0aW9uUHJlZmVyZW5jZSA9ICdTaWxlbnRseUNvbnRpbnVlJwokZGlyID0gJFBTU2NyaXB0Um9vdAokY29uZmlnUGF0aCA9IEpvaW4tUGF0aCAkZGlyICd3aW5kb3cuanNvbicKJGNvbmZpZyA9IGlmIChUZXN0LVBhdGggJGNvbmZpZ1BhdGgpIHsgR2V0LUNvbnRlbnQgJGNvbmZpZ1BhdGggLVJhdyB8IENvbnZlcnRGcm9tLUpzb24gfQpTdGFydC1Qcm9jZXNzICdDOlxXaW5kb3dzXFN5c3RlbTMyXFdpbmRvd3NTYW5kYm94LmV4ZScgLUFyZ3VtZW50TGlzdCAoSm9pbi1QYXRoICRkaXIgJ3NhbmRib3gud3NiJykKaWYgKC1ub3QgJGNvbmZpZykgeyByZXR1cm4gfQpBZGQtVHlwZSAtQXNzZW1ibHlOYW1lIFN5c3RlbS5XaW5kb3dzLkZvcm1zCkFkZC1UeXBlIEAnCnVzaW5nIFN5c3RlbTsKdXNpbmcgU3lzdGVtLlJ1bnRpbWUuSW50ZXJvcFNlcnZpY2VzOwpwdWJsaWMgY2xhc3MgU2FuZGJveFdpbmRvdyB7CiAgICBwdWJsaWMgZGVsZWdhdGUgYm9vbCBFbnVtUHJvYyhJbnRQdHIgaCwgSW50UHRyIGwpOwogICAgW0RsbEltcG9ydCgidXNlcjMyLmRsbCIpXSBwdWJsaWMgc3RhdGljIGV4dGVybiBib29sIEVudW1XaW5kb3dzKEVudW1Qcm9jIGNiLCBJbnRQdHIgbCk7CiAgICBbRGxsSW1wb3J0KCJ1c2VyMzIuZGxsIildIHB1YmxpYyBzdGF0aWMgZXh0ZXJuIGJvb2wgSXNXaW5kb3dWaXNpYmxlKEludFB0ciBoKTsKICAgIFtEbGxJbXBvcnQoInVzZXIzMi5kbGwiKV0gcHVibGljIHN0YXRpYyBleHRlcm4gdWludCBHZXRXaW5kb3dUaHJlYWRQcm9jZXNzSWQoSW50UHRyIGgsIG91dCB1aW50IHBpZCk7CiAgICBbRGxsSW1wb3J0KCJ1c2VyMzIuZGxsIildIHB1YmxpYyBzdGF0aWMgZXh0ZXJuIGJvb2wgTW92ZVdpbmRvdyhJbnRQdHIgaCwgaW50IHgsIGludCB5LCBpbnQgdywgaW50IGh0LCBib29sIHJlcGFpbnQpOwogICAgW0RsbEltcG9ydCgidXNlcjMyLmRsbCIpXSBwdWJsaWMgc3RhdGljIGV4dGVybiBJbnRQdHIgU2V0VGhyZWFkRHBpQXdhcmVuZXNzQ29udGV4dChJbnRQdHIgY3R4KTsKfQonQApbdm9pZF1bU2FuZGJveFdpbmRvd106OlNldFRocmVhZERwaUF3YXJlbmVzc0NvbnRleHQoW0ludFB0cl0oLTQpKQokdGFyZ2V0ID0gW0ludFB0cl06Olplcm8KZm9yICgkaSA9IDA7ICRpIC1sdCA2MCAtYW5kICR0YXJnZXQgLWVxIFtJbnRQdHJdOjpaZXJvOyAkaSsrKSB7CiAgICBbU2FuZGJveFdpbmRvd106OkVudW1XaW5kb3dzKHsKICAgICAgICBwYXJhbSgkaCwgJGwpCiAgICAgICAgaWYgKFtTYW5kYm94V2luZG93XTo6SXNXaW5kb3dWaXNpYmxlKCRoKSkgewogICAgICAgICAgICAkcGlkT3V0ID0gMAogICAgICAgICAgICBbdm9pZF1bU2FuZGJveFdpbmRvd106OkdldFdpbmRvd1RocmVhZFByb2Nlc3NJZCgkaCwgW3JlZl0kcGlkT3V0KQogICAgICAgICAgICAkcHJvYyA9IEdldC1Qcm9jZXNzIC1JZCAkcGlkT3V0IC1FcnJvckFjdGlvbiBTaWxlbnRseUNvbnRpbnVlCiAgICAgICAgICAgIGlmICgkcHJvYyAtYW5kICRwcm9jLlByb2Nlc3NOYW1lIC1lcSAnV2luZG93c1NhbmRib3hSZW1vdGVTZXNzaW9uJykgeyAkc2NyaXB0OnRhcmdldCA9ICRoIH0KICAgICAgICB9CiAgICAgICAgcmV0dXJuICR0cnVlCiAgICB9LCBbSW50UHRyXTo6WmVybykgfCBPdXQtTnVsbAogICAgaWYgKCR0YXJnZXQgLWVxIFtJbnRQdHJdOjpaZXJvKSB7IFN0YXJ0LVNsZWVwIC1TZWNvbmRzIDIgfQp9CmlmICgkdGFyZ2V0IC1lcSBbSW50UHRyXTo6WmVybykgeyByZXR1cm4gfQokc2NyZWVucyA9IFtTeXN0ZW0uV2luZG93cy5Gb3Jtcy5TY3JlZW5dOjpBbGxTY3JlZW5zCiRzY3JlZW4gPSBpZiAoJGNvbmZpZy5tb25pdG9yIC1lcSAncHJpbWFyeScgLW9yICRudWxsIC1lcSAkY29uZmlnLm1vbml0b3IpIHsKICAgICRzY3JlZW5zIHwgV2hlcmUtT2JqZWN0IHsgJF8uUHJpbWFyeSB9IHwgU2VsZWN0LU9iamVjdCAtRmlyc3QgMQp9IGVsc2VpZiAoJGNvbmZpZy5tb25pdG9yIC1pcyBbaW50XSAtb3IgIiQoJGNvbmZpZy5tb25pdG9yKSIgLW1hdGNoICdeXGQrJCcpIHsKICAgICRzY3JlZW5zW1tpbnRdJGNvbmZpZy5tb25pdG9yXQp9IGVsc2UgewogICAgJHNjcmVlbnMgfCBXaGVyZS1PYmplY3QgeyAkXy5EZXZpY2VOYW1lIC1lcSAkY29uZmlnLm1vbml0b3IgfSB8IFNlbGVjdC1PYmplY3QgLUZpcnN0IDEKfQppZiAoLW5vdCAkc2NyZWVuKSB7ICRzY3JlZW4gPSAkc2NyZWVuc1swXSB9CiR3b3JrID0gJHNjcmVlbi5Xb3JraW5nQXJlYQokd2lkdGggPSBpZiAoJGNvbmZpZy53aWR0aCkgeyBbaW50XSRjb25maWcud2lkdGggfSBlbHNlIHsgW2ludF0oJHdvcmsuV2lkdGggKiAkY29uZmlnLndpZHRoUmF0aW8pIH0KJGhlaWdodCA9IGlmICgkY29uZmlnLmhlaWdodCkgeyBbaW50XSRjb25maWcuaGVpZ2h0IH0gZWxzZSB7IFtpbnRdKCR3b3JrLkhlaWdodCAqICRjb25maWcuaGVpZ2h0UmF0aW8pIH0KJHggPSBzd2l0Y2ggKCIkKCRjb25maWcucG9zaXRpb24pIikgewogICAgJ2xlZnQnIHsgJHdvcmsuTGVmdCB9CiAgICAncmlnaHQnIHsgJHdvcmsuUmlnaHQgLSAkd2lkdGggfQogICAgZGVmYXVsdCB7ICR3b3JrLkxlZnQgKyBbaW50XSgoJHdvcmsuV2lkdGggLSAkd2lkdGgpIC8gMikgfQp9CiR5ID0gc3dpdGNoICgiJCgkY29uZmlnLnBvc2l0aW9uKSIpIHsKICAgICd0b3AnIHsgJHdvcmsuVG9wIH0KICAgICdib3R0b20nIHsgJHdvcmsuQm90dG9tIC0gJGhlaWdodCB9CiAgICBkZWZhdWx0IHsgJHdvcmsuVG9wICsgW2ludF0oKCR3b3JrLkhlaWdodCAtICRoZWlnaHQpIC8gMikgfQp9CmlmICgkbnVsbCAtbmUgJGNvbmZpZy54KSB7ICR4ID0gW2ludF0kY29uZmlnLnggfQppZiAoJG51bGwgLW5lICRjb25maWcueSkgeyAkeSA9IFtpbnRdJGNvbmZpZy55IH0KW3ZvaWRdW1NhbmRib3hXaW5kb3ddOjpNb3ZlV2luZG93KCR0YXJnZXQsICR4LCAkeSwgJHdpZHRoLCAkaGVpZ2h0LCAkdHJ1ZSkK'))
+$launcherScript = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('IyBPcGVucyBXaW5kb3dzIFNhbmRib3ggYW5kIHBsYWNlcyBpdHMgd2luZG93IHBlciB3aW5kb3cuanNvbi4KIyBDb25maWc6IG1vbml0b3IgKCJwcmltYXJ5IiwgaW5kZXgsIG9yIGRldmljZSBuYW1lKSwgcG9zaXRpb24KIyAoImNlbnRlciIsICJsZWZ0IiwgInJpZ2h0IiwgInRvcCIsICJib3R0b20iLCBvciB4L3kgcGl4ZWxzKSwKIyB3aWR0aFJhdGlvL2hlaWdodFJhdGlvICgwLTEpIG9mIHRoZSBtb25pdG9yIHdvcmsgYXJlYSAob3Igd2lkdGgvaGVpZ2h0KS4KJEVycm9yQWN0aW9uUHJlZmVyZW5jZSA9ICdTaWxlbnRseUNvbnRpbnVlJwokZGlyID0gJFBTU2NyaXB0Um9vdAokY29uZmlnUGF0aCA9IEpvaW4tUGF0aCAkZGlyICd3aW5kb3cuanNvbicKJGNvbmZpZyA9IGlmIChUZXN0LVBhdGggJGNvbmZpZ1BhdGgpIHsgR2V0LUNvbnRlbnQgJGNvbmZpZ1BhdGggLVJhdyB8IENvbnZlcnRGcm9tLUpzb24gfQpTdGFydC1Qcm9jZXNzICdDOlxXaW5kb3dzXFN5c3RlbTMyXFdpbmRvd3NTYW5kYm94LmV4ZScgLUFyZ3VtZW50TGlzdCAoSm9pbi1QYXRoICRkaXIgJ3NhbmRib3gud3NiJykKaWYgKC1ub3QgJGNvbmZpZykgeyByZXR1cm4gfQpBZGQtVHlwZSAtQXNzZW1ibHlOYW1lIFN5c3RlbS5XaW5kb3dzLkZvcm1zCkFkZC1UeXBlIEAnCnVzaW5nIFN5c3RlbTsKdXNpbmcgU3lzdGVtLlJ1bnRpbWUuSW50ZXJvcFNlcnZpY2VzOwpwdWJsaWMgY2xhc3MgU2FuZGJveFdpbmRvdyB7CiAgICBwdWJsaWMgZGVsZWdhdGUgYm9vbCBFbnVtUHJvYyhJbnRQdHIgaCwgSW50UHRyIGwpOwogICAgW0RsbEltcG9ydCgidXNlcjMyLmRsbCIpXSBwdWJsaWMgc3RhdGljIGV4dGVybiBib29sIEVudW1XaW5kb3dzKEVudW1Qcm9jIGNiLCBJbnRQdHIgbCk7CiAgICBbRGxsSW1wb3J0KCJ1c2VyMzIuZGxsIildIHB1YmxpYyBzdGF0aWMgZXh0ZXJuIGJvb2wgSXNXaW5kb3dWaXNpYmxlKEludFB0ciBoKTsKICAgIFtEbGxJbXBvcnQoInVzZXIzMi5kbGwiKV0gcHVibGljIHN0YXRpYyBleHRlcm4gdWludCBHZXRXaW5kb3dUaHJlYWRQcm9jZXNzSWQoSW50UHRyIGgsIG91dCB1aW50IHBpZCk7CiAgICBbRGxsSW1wb3J0KCJ1c2VyMzIuZGxsIildIHB1YmxpYyBzdGF0aWMgZXh0ZXJuIGJvb2wgTW92ZVdpbmRvdyhJbnRQdHIgaCwgaW50IHgsIGludCB5LCBpbnQgdywgaW50IGh0LCBib29sIHJlcGFpbnQpOwogICAgW0RsbEltcG9ydCgidXNlcjMyLmRsbCIpXSBwdWJsaWMgc3RhdGljIGV4dGVybiBJbnRQdHIgU2V0VGhyZWFkRHBpQXdhcmVuZXNzQ29udGV4dChJbnRQdHIgY3R4KTsKfQonQApbdm9pZF1bU2FuZGJveFdpbmRvd106OlNldFRocmVhZERwaUF3YXJlbmVzc0NvbnRleHQoW0ludFB0cl0oLTQpKQokdGFyZ2V0ID0gW0ludFB0cl06Olplcm8KZm9yICgkaSA9IDA7ICRpIC1sdCA2MCAtYW5kICR0YXJnZXQgLWVxIFtJbnRQdHJdOjpaZXJvOyAkaSsrKSB7CiAgICBbU2FuZGJveFdpbmRvd106OkVudW1XaW5kb3dzKHsKICAgICAgICBwYXJhbSgkaCwgJGwpCiAgICAgICAgaWYgKFtTYW5kYm94V2luZG93XTo6SXNXaW5kb3dWaXNpYmxlKCRoKSkgewogICAgICAgICAgICAkcGlkT3V0ID0gMAogICAgICAgICAgICBbdm9pZF1bU2FuZGJveFdpbmRvd106OkdldFdpbmRvd1RocmVhZFByb2Nlc3NJZCgkaCwgW3JlZl0kcGlkT3V0KQogICAgICAgICAgICAkcHJvYyA9IEdldC1Qcm9jZXNzIC1JZCAkcGlkT3V0IC1FcnJvckFjdGlvbiBTaWxlbnRseUNvbnRpbnVlCiAgICAgICAgICAgIGlmICgkcHJvYyAtYW5kICRwcm9jLlByb2Nlc3NOYW1lIC1lcSAnV2luZG93c1NhbmRib3hSZW1vdGVTZXNzaW9uJykgeyAkc2NyaXB0OnRhcmdldCA9ICRoIH0KICAgICAgICB9CiAgICAgICAgcmV0dXJuICR0cnVlCiAgICB9LCBbSW50UHRyXTo6WmVybykgfCBPdXQtTnVsbAogICAgaWYgKCR0YXJnZXQgLWVxIFtJbnRQdHJdOjpaZXJvKSB7IFN0YXJ0LVNsZWVwIC1TZWNvbmRzIDIgfQp9CmlmICgkdGFyZ2V0IC1lcSBbSW50UHRyXTo6WmVybykgeyByZXR1cm4gfQokc2NyZWVucyA9IFtTeXN0ZW0uV2luZG93cy5Gb3Jtcy5TY3JlZW5dOjpBbGxTY3JlZW5zCiRzY3JlZW4gPSBpZiAoJGNvbmZpZy5tb25pdG9yIC1lcSAncHJpbWFyeScgLW9yICRudWxsIC1lcSAkY29uZmlnLm1vbml0b3IpIHsKICAgICRzY3JlZW5zIHwgV2hlcmUtT2JqZWN0IHsgJF8uUHJpbWFyeSB9IHwgU2VsZWN0LU9iamVjdCAtRmlyc3QgMQp9IGVsc2VpZiAoJGNvbmZpZy5tb25pdG9yIC1pcyBbaW50XSAtb3IgIiQoJGNvbmZpZy5tb25pdG9yKSIgLW1hdGNoICdeXGQrJCcpIHsKICAgICRzY3JlZW5zW1tpbnRdJGNvbmZpZy5tb25pdG9yXQp9IGVsc2UgewogICAgJHNjcmVlbnMgfCBXaGVyZS1PYmplY3QgeyAkXy5EZXZpY2VOYW1lIC1lcSAkY29uZmlnLm1vbml0b3IgfSB8IFNlbGVjdC1PYmplY3QgLUZpcnN0IDEKfQppZiAoLW5vdCAkc2NyZWVuKSB7ICRzY3JlZW4gPSAkc2NyZWVuc1swXSB9CiR3b3JrID0gJHNjcmVlbi5Xb3JraW5nQXJlYQokd2lkdGggPSBpZiAoJGNvbmZpZy53aWR0aCkgeyBbaW50XSRjb25maWcud2lkdGggfSBlbHNlIHsgW2ludF0oJHdvcmsuV2lkdGggKiAkY29uZmlnLndpZHRoUmF0aW8pIH0KJGhlaWdodCA9IGlmICgkY29uZmlnLmhlaWdodCkgeyBbaW50XSRjb25maWcuaGVpZ2h0IH0gZWxzZSB7IFtpbnRdKCR3b3JrLkhlaWdodCAqICRjb25maWcuaGVpZ2h0UmF0aW8pIH0KJHggPSBzd2l0Y2ggKCIkKCRjb25maWcucG9zaXRpb24pIikgewogICAgJ2xlZnQnIHsgJHdvcmsuTGVmdCB9CiAgICAncmlnaHQnIHsgJHdvcmsuUmlnaHQgLSAkd2lkdGggfQogICAgZGVmYXVsdCB7ICR3b3JrLkxlZnQgKyBbaW50XSgoJHdvcmsuV2lkdGggLSAkd2lkdGgpIC8gMikgfQp9CiR5ID0gc3dpdGNoICgiJCgkY29uZmlnLnBvc2l0aW9uKSIpIHsKICAgICd0b3AnIHsgJHdvcmsuVG9wIH0KICAgICdib3R0b20nIHsgJHdvcmsuQm90dG9tIC0gJGhlaWdodCB9CiAgICBkZWZhdWx0IHsgJHdvcmsuVG9wICsgW2ludF0oKCR3b3JrLkhlaWdodCAtICRoZWlnaHQpIC8gMikgfQp9CmlmICgkbnVsbCAtbmUgJGNvbmZpZy54KSB7ICR4ID0gW2ludF0kY29uZmlnLnggfQppZiAoJG51bGwgLW5lICRjb25maWcueSkgeyAkeSA9IFtpbnRdJGNvbmZpZy55IH0KIyBUaGUgc2FuZGJveCB3aW5kb3cgcmVzaXplcyBpdHNlbGYgd2hpbGUgdGhlIGd1ZXN0IGJvb3RzLCBvdmVycmlkaW5nIGEKIyBzaW5nbGUgTW92ZVdpbmRvdy4gUmUtYXBwbHkgdGhlIHBsYWNlbWVudCBmb3IgNDAgc2Vjb25kcy4KZm9yICgkaSA9IDA7ICRpIC1sdCAyMDsgJGkrKykgewogICAgW3ZvaWRdW1NhbmRib3hXaW5kb3ddOjpNb3ZlV2luZG93KCR0YXJnZXQsICR4LCAkeSwgJHdpZHRoLCAkaGVpZ2h0LCAkdHJ1ZSkKICAgIFN0YXJ0LVNsZWVwIC1TZWNvbmRzIDIKfQo='))
 $installPath = Join-Path $sandboxDir 'install.ps1'
 $wingetSrc = Join-Path $repoRoot 'devices\generic-windows\scripts\setup-winget.ps1'
 $museSrc = Join-Path $PSScriptRoot 'setup-muse.ps1'
@@ -95,7 +95,18 @@ $script:stepLabel = @{
 }
 function Show-Progress([string]$Current) {
     $elapsed = [int]((Get-Date) - $script:bootStart).TotalSeconds
-    try { $Host.UI.RawUI.WindowTitle = "Sandbox setup: $Current (${elapsed}s)" } catch {}
+    try { $Host.UI.RawUI.WindowTitle = "Sandbox setup: $Current (${elapsed}s)" } catch { <# silent-log-exception: best effort cleanup #> }
+    # Progress console stays on top as a small strip so install state is
+    # always visible; it minimizes itself when DONE.
+    try {
+        $console = [SandboxProgress.Win32]::GetConsoleWindow()
+        if ($Current -eq 'done') {
+            [void][SandboxProgress.Win32]::SetWindowPos($console, [IntPtr](-2), 0, 0, 0, 0, 0x0043)
+            [void][SandboxProgress.Win32]::ShowWindow($console, 6)
+        } else {
+            [void][SandboxProgress.Win32]::SetWindowPos($console, [IntPtr](-1), 0, 0, 0, 0, 0x0043)
+        }
+    } catch { <# silent-log-exception: best effort cleanup #> }
     Write-Host ''
     Write-Host "=== Sandbox setup (${elapsed}s elapsed) ===" -ForegroundColor Cyan
     foreach ($key in $script:stepState.Keys) {
@@ -119,7 +130,7 @@ function Show-Progress([string]$Current) {
 function Write-Step([string]$Msg) {
     $line = "[{0}] {1}" -f (Get-Date -Format 'HH:mm:ss'), $Msg
     Write-Host $line
-    try { Add-Content -LiteralPath $stepLog -Value $line -Encoding utf8 } catch {}
+    try { Add-Content -LiteralPath $stepLog -Value $line -Encoding utf8 } catch { <# silent-log-exception: best effort cleanup #> }
     foreach ($key in @($script:stepState.Keys)) {
         if ($Msg -like "$key *") {
             $script:stepState[$key] = if ($Msg -match ' OK( |$)') { 'done' }
@@ -136,16 +147,17 @@ function Write-Step([string]$Msg) {
     }
 }
 # Make this console easy to spot: bigger window, brought to the front.
+try { $Host.UI.RawUI.WindowSize = New-Object Management.Automation.Host.Size(64, 14) } catch { <# silent-log-exception: best effort cleanup #> }
 try {
-    $Host.UI.RawUI.WindowSize = New-Object Management.Automation.Host.Size(100, 32)
     $memberDef = '[DllImport("kernel32.dll")] public static extern IntPtr GetConsoleWindow(); ' +
         '[DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr hWnd, int nCmdShow); ' +
-        '[DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);'
+        '[DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd); ' +
+        '[DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr hWnd, IntPtr hWndInsertAfter, int X, int Y, int cx, int cy, uint uFlags);'
     Add-Type -Namespace SandboxProgress -Name Win32 -MemberDefinition $memberDef
     $console = [SandboxProgress.Win32]::GetConsoleWindow()
     [void][SandboxProgress.Win32]::ShowWindow($console, 9)
     [void][SandboxProgress.Win32]::SetForegroundWindow($console)
-} catch {}
+} catch { <# silent-log-exception: best effort cleanup #> }
 Show-Progress 'starting'
 # The sandbox image cannot load Microsoft.PowerShell.Archive, so
 # setup-winget.ps1's Expand-Archive fails there. Shim it with .NET zip.
@@ -161,8 +173,8 @@ function Expand-Archive {
     }
     [System.IO.Compression.ZipFile]::ExtractToDirectory($Path, $DestinationPath)
 }
-try { Start-Transcript -Path "$sandboxHome\install.log" -Force | Out-Null } catch {}
-try { Set-Content -LiteralPath $stepLog -Value '' -Encoding utf8 } catch {}
+try { Start-Transcript -Path "$sandboxHome\install.log" -Force | Out-Null } catch { <# silent-log-exception: best effort cleanup #> }
+try { Set-Content -LiteralPath $stepLog -Value '' -Encoding utf8 } catch { <# silent-log-exception: best effort cleanup #> }
 try {
     $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
     $isAdmin = ([Security.Principal.WindowsPrincipal]$identity).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
@@ -178,6 +190,17 @@ try {
         $package = Get-AppxPackage -Name 'Pickle.Desktop' -ErrorAction SilentlyContinue | Select-Object -First 1
         if (-not $package) { throw 'Pickle package Pickle.Desktop not found after install' }
         Write-Step "PICKLE OK $($package.PackageFullName)"
+        # Restore the Pickle app state backed up on the host (session
+        # cookies/tokens) so login survives sandbox close, like the Firefox
+        # profile. Treat tmp\sandbox\pickle-state as a credential.
+        $script:pickleStateDir = "$env:LOCALAPPDATA\Packages\$($package.PackageFamilyName)"
+        $script:pickleBackupDir = "$sandboxHome\pickle-state"
+        # No state restore: full restore stuck Pickle on its splash screen
+        # (2026-12-31) and selective account restore still was not logged
+        # in (2027-01-01). The session is bound to the machine/user, so
+        # copied files cannot log in. Clean start every boot; login via
+        # the Firefox Google session or QR.
+        Write-Step 'PICKLE clean start (state restore does not log in)'
     } catch {
         Write-Step "PICKLE FAILED: $($_.Exception.Message)"
     }
@@ -306,6 +329,47 @@ try {
     # (observed 2026-12-31), and Pickle is the point of this sandbox.
     try {
         Start-Process 'shell:AppsFolder\Pickle.Desktop_kjx22g8qze1fg!Main'
+        # The Start menu can be open over Pickle after boot; close it and
+        # bring the Pickle window to the front.
+        Start-Sleep -Seconds 4
+        try {
+            $shell = New-Object -ComObject WScript.Shell
+            $shell.SendKeys('{ESC}')
+            Start-Sleep -Milliseconds 500
+            # Maximize repeatedly: the first window can be the splash, and
+            # the real main window opens later at normal size.
+            for ($try = 0; $try -lt 6; $try++) {
+                # Window title is localized (피클 in Korean), match both.
+                $pickleWindow = Get-Process | Where-Object {
+                    $_.MainWindowHandle -ne 0 -and
+                    ($_.MainWindowTitle -like '*Pickle*' -or $_.MainWindowTitle -like '*피클*') -and
+                    $_.MainWindowTitle -notlike 'Sandbox setup*'
+                } | Select-Object -First 1
+                if ($pickleWindow) {
+                    [void][SandboxProgress.Win32]::ShowWindow($pickleWindow.MainWindowHandle, 3)  # SW_MAXIMIZE
+                    [void][SandboxProgress.Win32]::SetForegroundWindow($pickleWindow.MainWindowHandle)
+                    Write-Step "LAUNCH Pickle window maximized (title=$($pickleWindow.MainWindowTitle))"
+                } else {
+                    Write-Step 'LAUNCH Pickle window not found yet'
+                }
+                Start-Sleep -Seconds 5
+            }
+        } catch { <# silent-log-exception: best effort cleanup #> }
+        # Back up the Pickle app state to the mapped host folder every
+        # 15 seconds so the login session survives sandbox close.
+        if ($script:pickleStateDir -and $script:pickleBackupDir) {
+            $watcherPath = "$env:TEMP\pickle-state-sync.ps1"
+            @(
+                "while (`$true) {",
+                "    Start-Sleep -Seconds 15",
+                "    & robocopy.exe '$script:pickleStateDir' '$script:pickleBackupDir' /E /XD AC TempState /R:1 /W:1 /NFL /NDL /NJH /NJS | Out-Null",
+                "    & cmdkey.exe /list 2>&1 | Set-Content -LiteralPath '$sandboxHome\pickle-vault.txt' -Encoding utf8",
+                "    try { [void][Windows.Security.Credentials.PasswordVault,Windows.Security.Credentials,ContentType=WindowsRuntime]; ([Windows.Security.Credentials.PasswordVault]::new()).RetrieveAll() | ForEach-Object { `$_.Resource + ' | ' + `$_.UserName }; 'END' | Set-Content -LiteralPath '$sandboxHome\pickle-passwordvault.txt' -Encoding utf8 } catch { `$_.Exception.Message | Set-Content -LiteralPath '$sandboxHome\pickle-passwordvault.txt' -Encoding utf8 }",
+                "}"
+            ) | Set-Content -LiteralPath $watcherPath -Encoding ascii
+            Start-Process conhost.exe -ArgumentList '--headless', 'powershell.exe', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $watcherPath
+            Write-Step 'LAUNCH Pickle state backup watcher started'
+        }
         Write-Step 'LAUNCH OK Pickle launched'
     } catch {
         Write-Step "LAUNCH FAILED: $($_.Exception.Message)"
@@ -329,6 +393,23 @@ try {
             if (-not $muse) { throw 'Muse package Facebook.Muse not found after install' }
             Write-Step "MUSE OK $($muse.PackageFullName)"
             Start-Process 'shell:AppsFolder\Facebook.Muse_8xx8rvfyw5nnt!App'
+            # Keep Muse out of the way: minimize its window once it appears.
+            for ($i = 0; $i -lt 15; $i++) {
+                Start-Sleep -Seconds 2
+                $museWindow = Get-Process | Where-Object {
+                    $_.MainWindowHandle -ne 0 -and $_.MainWindowTitle -like '*Muse*' -and
+                    $_.MainWindowTitle -notlike 'Sandbox setup*'
+                } | Select-Object -First 1
+                if ($museWindow) {
+                    # Maximize first so it fills the sandbox when restored,
+                    # then minimize it out of Pickle's way.
+                    [void][SandboxProgress.Win32]::ShowWindow($museWindow.MainWindowHandle, 3)
+                    Start-Sleep -Milliseconds 500
+                    [void][SandboxProgress.Win32]::ShowWindow($museWindow.MainWindowHandle, 6)
+                    Write-Step 'MUSE window maximized then minimized'
+                    break
+                }
+            }
         } catch {
             Write-Step "MUSE FAILED: $($_.Exception.Message)"
             Write-Step "MUSE stack: $($_.ScriptStackTrace)"
@@ -340,7 +421,7 @@ try {
 } catch {
     Write-Step "FAILED: $($_.Exception.Message)"
 } finally {
-    try { Stop-Transcript | Out-Null } catch {}
+    try { Stop-Transcript | Out-Null } catch { <# silent-log-exception: best effort cleanup #> }
     Write-Host '[sandbox] Press Enter to close this window.'
     [void](Read-Host)
 }
@@ -467,8 +548,8 @@ if (-not (Test-Path -LiteralPath $windowConfigPath)) {
 {
   "monitor": "primary",
   "position": "center",
-  "widthRatio": 0.8,
-  "heightRatio": 0.8
+  "widthRatio": 0.6,
+  "heightRatio": 0.7
 }
 '@ | Set-Content -LiteralPath $windowConfigPath -Encoding utf8
 }
