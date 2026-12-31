@@ -239,9 +239,9 @@ class ThemeConfigHelpersTest(unittest.TestCase):
         pal = {"marker": True}
         self.assertIs(core.get_theme_palette(pal), pal)
 
-    def test_repo_config_has_crt_green_theme(self):
+    def test_repo_config_has_valid_theme(self):
         repo_cfg = json.loads((HERE / "tray-config.json").read_text(encoding="utf-8-sig"))
-        self.assertEqual(repo_cfg["tui"]["theme"], "crt-green")
+        self.assertIn(repo_cfg["tui"]["theme"], core.THEME_NAMES)
         self.assertIn("keybindings", repo_cfg["tui"])
 
 

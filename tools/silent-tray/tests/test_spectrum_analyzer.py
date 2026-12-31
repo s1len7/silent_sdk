@@ -233,15 +233,16 @@ class RenderSpectrumBarsTest(unittest.TestCase):
     def test_bars_are_centered_horizontally(self):
         out = tui.render_spectrum_bars([0.9] * 3, 40, 1)
         row = plain(out)
-        self.assertEqual(tui._disp_width(row.strip()), 5)  # 막대 3 + 간격 2
+        # 대역이 적어도 폭 전체로 보간하므로 막대 20 + 간격 19 = 39칸
+        self.assertEqual(tui._disp_width(row.strip()), 39)
         left = len(row) - len(row.lstrip(" "))
-        self.assertEqual(left, (40 - 5) // 2)
+        self.assertEqual(left, (40 - 39) // 2)
         self.assertTrue(row.strip().startswith("▇"))
         # 폭을 꽉 채울 때도 오버플로 없이 시작 열이 왼쪽 정렬 기준과 같다
         wide = tui.render_spectrum_bars([0.9] * 16, 60, 1)
         wrow = plain(wide)
-        w_content = 16 * 2 - 1
-        self.assertEqual(len(wrow) - len(wrow.lstrip(" ")), (60 - w_content) // 2)
+        self.assertEqual(tui._disp_width(wrow.strip()), 59)
+        self.assertEqual(len(wrow) - len(wrow.lstrip(" ")), (60 - 59) // 2)
         self.assertLessEqual(tui._disp_width(wrow), 60)
 
     def test_rainbow_gradient_uses_multiple_ansi_colors(self):
