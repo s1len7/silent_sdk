@@ -103,6 +103,8 @@
 
 `main_plus_side` 확정 규칙: 방 미지정 → 메인 방, 방 명시 또는 헤드리스 `--thread` → 사이드 방, 사용자가 다른 방 사용 중 → UI 전환 없이 중단·보고.
 
+UI는 활성 방 1개만 보여 주므로 읽기 결과가 어느 방에서 온 것인지 결과에 남긴다: `room_state`(`main`/`side`)·`room_expected`(프로필 `chat_room.mode`)·`room_mismatch`. 판정은 `rooms.default_button_name_regex` 버튼(예: `기본 채팅으로 돌아가기`) 유무로 한다. 이 필드가 없으면 사이드 방을 메인 방으로 오독해 회신 누락으로 보고하게 된다(2026-12-31 `muse_read` 사고).
+
 ## 관련 문서
 
 - [agent-protocol.md](agent-protocol.md)

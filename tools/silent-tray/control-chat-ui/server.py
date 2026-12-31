@@ -204,28 +204,61 @@ def ensure_task(request_file: Path, profile_data: dict | None = None) -> None:
 
 MAX_READ_ROW_CHARS = 300
 MAX_READ_TOTAL_CHARS = 8000
+# remote-mcp는 출력을 16384바이트에서 자르므로, 그보다 작은 ASCII 문자 수로 JSON을 완결한다.
+MAX_CLI_ASCII_CHARS = 12000
 
 
 def _compact_read_result(data: dict) -> dict:
-    """Truncate read message rows so bridge 16KB output limit never splits JSON."""
+    """Truncate read message rows so bridge 16KB output limit never splits JSON.
+
+    행을 앞에서부터 버리므로, 몇 개를 버렸는지 `rows_dropped`로 반드시 보고한다.
+    보고가 없으면 호출자는 잘린 목록을 전체 대화로 오독한다(회신 누락 사고의 원인).
+    """
     msgs = data.get("messages")
     if not isinstance(msgs, list):
         return data
     compacted: list[str] = []
-    truncated = False
+    row_chars_truncated = 0
     for m in msgs:
         s = str(m)
         if len(s) > MAX_READ_ROW_CHARS:
             s = s[:MAX_READ_ROW_CHARS] + "..."
-            truncated = True
+            row_chars_truncated += 1
         compacted.append(s)
+    dropped = 0
     # Also ensure serialized ASCII JSON fits safely inside 16KB bridge cap
     while compacted and len(json.dumps(compacted, ensure_ascii=True)) > MAX_READ_TOTAL_CHARS:
         compacted.pop(0)
-        truncated = True
+        dropped += 1
     out = dict(data)
     out["messages"] = compacted
-    if truncated:
+    if dropped:
+        out["rows_dropped"] = dropped
+    if row_chars_truncated:
+        out["row_chars_truncated"] = row_chars_truncated
+    if dropped or row_chars_truncated:
+        out["truncated"] = True
+    return out
+
+
+def _fit_list_result(data: dict, key: str) -> dict:
+    """Keep action payloads (inspect items, room titles) valid JSON under the bridge cap.
+
+    앞쪽 항목(창 크롬·내비게이션)부터 버리고, 버린 수를 `items_dropped`로 보고한다.
+    잘린 JSON(`...[truncated]`)은 호출자가 파싱할 수 없어 진단을 막는다.
+    """
+    items = data.get(key)
+    if not isinstance(items, list) or not items:
+        return data
+    out = dict(data)
+    kept = list(items)
+    dropped = 0
+    while kept and len(json.dumps(dict(out, **{key: kept}), ensure_ascii=True)) > MAX_CLI_ASCII_CHARS:
+        kept.pop(0)
+        dropped += 1
+    if dropped:
+        out[key] = kept
+        out["items_dropped"] = dropped
         out["truncated"] = True
     return out
 
@@ -277,8 +310,12 @@ def run_worker(
         if result_file.exists():
             try:
                 data = json.loads(result_file.read_text(encoding="utf-8-sig"))
-                if action == "read" and isinstance(data, dict):
+                if isinstance(data, dict) and action == "read":
                     data = _compact_read_result(data)
+                elif isinstance(data, dict) and action == "inspect":
+                    data = _fit_list_result(data, "items")
+                elif isinstance(data, dict) and action in ("list_rooms", "select_room"):
+                    data = _fit_list_result(data, "rooms")
                 _log(f"worker done profile={profile_name} action={action} ok={data.get('ok')}")
                 (STATE_DIR / f"launch-{request_file.stem}.vbs").unlink(missing_ok=True)
                 return data

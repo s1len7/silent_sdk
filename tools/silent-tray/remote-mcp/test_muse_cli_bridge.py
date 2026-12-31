@@ -19,9 +19,14 @@ class TestMuseCliBridge(unittest.TestCase):
         defaults.update(kw)
         return argparse.Namespace(**defaults)
 
-    def test_status_and_chats(self):
+    def test_status_and_threads(self):
         self.assertEqual(muse_cli_bridge.build_command(self._ns(cmd="status"), "muse-cli"), ["muse-cli", "status"])
-        self.assertEqual(muse_cli_bridge.build_command(self._ns(cmd="chats"), "muse-cli"), ["muse-cli", "chats"])
+        self.assertEqual(muse_cli_bridge.build_command(self._ns(cmd="threads"), "muse-cli"), ["muse-cli", "threads"])
+
+    def test_allowlist_matches_installed_cli(self):
+        """설치본 muse-cli에는 방 목록 명령이 `threads`다. 없는 `chats`를 허용하면 exit 2로 실패한다."""
+        self.assertIn("threads", muse_cli_bridge.ALLOWED_CMDS)
+        self.assertNotIn("chats", muse_cli_bridge.ALLOWED_CMDS)
 
     def test_send_with_thread_and_wait(self):
         cmd = muse_cli_bridge.build_command(
