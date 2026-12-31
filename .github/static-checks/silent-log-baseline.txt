@@ -6,7 +6,6 @@
 1|console|echo|tools/silent-tray/agent-bridge/telegram/handler.sh
 1|console|write-host|tools/channel-ops/register-task.ps1
 1|console|write-host|tools/reverse-api-engineer/rae.ps1
-1|console|write-host|tools/silent-tray/restart-tray.ps1
 1|print|tools/channel-ops/channel-purge/discord/purge_channel.py
 1|print|tools/channel-ops/channel-purge/slack/purge_channel.py
 1|print|tools/quick-tunnel/quick_tunnel.py
@@ -17,12 +16,6 @@
 1|print|tools/silent-tray/repo-size.py
 1|print|tools/silent-tray/term_image.py
 1|print|tools/silent-tray/vm-ssh-heartbeat.py
-1|swallow|devices/desktop/scripts/setup-sandbox.ps1|empty catch block: try { $Host.UI.RawUI.WindowTitle = "Sandbox setup: $Current (${elapsed}s)" } catch {}
-1|swallow|devices/desktop/scripts/setup-sandbox.ps1|empty catch block: try { Add-Content -LiteralPath $stepLog -Value $line -Encoding utf8 } catch {}
-1|swallow|devices/desktop/scripts/setup-sandbox.ps1|empty catch block: try { Set-Content -LiteralPath $stepLog -Value '' -Encoding utf8 } catch {}
-1|swallow|devices/desktop/scripts/setup-sandbox.ps1|empty catch block: try { Start-Transcript -Path "$sandboxHome\install.log" -Force | Out-Null } catch {}
-1|swallow|devices/desktop/scripts/setup-sandbox.ps1|empty catch block: try { Stop-Transcript | Out-Null } catch {}
-1|swallow|devices/desktop/scripts/setup-sandbox.ps1|empty catch block: } catch {}
 1|swallow|devices/ds218plus/projects/silent-inbox/check_log_arrivals.py|except with pass-only body: except json.JSONDecodeError:
 1|swallow|devices/generic-windows/setup.ps1|empty catch block: } catch {}
 1|swallow|devices/pi4-display/toggle_rotate/auto_rotate.py|except with pass-only body: except Exception:
