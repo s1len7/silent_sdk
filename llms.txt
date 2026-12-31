@@ -135,6 +135,7 @@
 - [headless-agent](tools/headless-agent/README.md): headless-agent
 - [headless-duckapi](tools/headless-duckapi/README.md): headless-duckapi
 - [hermes-headless](tools/hermes-headless/README.md): hermes-headless
+- [list-skills](tools/list-skills/README.md): list-skills
 - [m11](tools/m11/README.md): m11
 - [m11-opentui](tools/m11-opentui/README.md): m11-opentui
 - [migrate-tools-layout](tools/migrate-tools-layout/README.md): migrate-tools-layout

@@ -1,6 +1,12 @@
-# 테스트 (`tests/test_channel_ops.py`)
+# 테스트
 
-`tools/channel-ops/channel_ops.py`의 단위·엔드투엔드 테스트다. 외부 네트워크와 실제 Discord 채널을 쓰지 않는다.
+`tests/`의 단위 테스트다. 외부 네트워크와 실제 서비스를 쓰지 않는다.
+
+| 파일 | 대상 |
+| --- | --- |
+| `test_channel_ops.py` | `tools/channel-ops/channel_ops.py`의 백업·회전·마스킹 동작 |
+| `test_stale_paths.py` | `tools/` 기본 경로 회귀 검사 |
+| `test_list_skills.py` | `tools/list-skills/list_skills.py`의 출처별 그룹·필터·README 최신성 |
 
 ## 실행
 
