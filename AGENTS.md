@@ -1,7 +1,7 @@
 # AI 에이전트 지침서
 
 > 이 문서는 `silent_sdk`와 파생 프로젝트의 최상위 공통 규칙이다. 충돌 시 이 문서를 우선하고 충돌 내용을 보고한다.
-> **Muse 필수**: Muse는 이 문서와 함께 [devices/muse/AGENTS.md](devices/muse/AGENTS.md)를 반드시 함께 읽고 따른다.
+> **Muse 필수**: Muse는 이 문서와 함께 [.agents/rules/agents/muse.md](.agents/rules/agents/muse.md)를 반드시 함께 읽고 따른다.
 
 ## 정의
 
@@ -25,6 +25,7 @@
 | --- | --- |
 | 보고·선택지·상태 변경 계획/승인·시각화·글쓰기·오픈소스 소개 전 | [reporting-and-writing.md][r] |
 | CLI 팀원 협업·응답·브랜치 격리 시 | [team-member-guide.md](.agents/rules/team-member-guide.md) |
+| `Pickle` 전용 규칙(역할·보고·실행 환경·가족 피클 협업) 확인 시 | [pickle.md](.agents/rules/agents/pickle.md) |
 | 다중 에이전트 보고 취합·교차검증 시 | [team-delegation](.agents/skills/team-delegation/SKILL.md) |
 | 문서 통합·폴더화·분리 리팩토링 전 | [doc-refactor](.agents/skills/doc-refactor/SKILL.md) |
 | 커밋·푸시·브랜치·CI·파일명·파생 프로젝트 작업 전 | [git-and-repo.md][g] |
@@ -171,7 +172,7 @@
 - **외부 에이전트 stdin 닫기**: stdin 닫기·외부 타임아웃·잔여 0개 확인 ([기준][d] §1).
 - **안드로이드 기기 찾기**: 안드로이드 기기를 찾을 때는 USB 연결과 무선 디버깅(`adb mdns services`)을 둘 다 확인한 뒤에야 사용자에게 연결을 요청할 것.
 - **원격·장비**: 정본 desktop `~\silent_sdk`, `~/silent_sdk`에서만 작업 ([기준][d] §1).
-- **에이전트별 동기화**: 클라우드/VM 작업 후 로컬 장비 정본 동기화 규칙은 각 장비 `AGENTS.md`(예: [devices/muse/AGENTS.md](devices/muse/AGENTS.md))를 따를 것.
+- **에이전트별 동기화**: 클라우드/VM 작업 후 로컬 장비 정본 동기화 규칙은 각 장비 `AGENTS.md`(예: [.agents/rules/agents/muse.md](.agents/rules/agents/muse.md))를 따를 것.
 - **경로·위치**: 장비+경로 함께 표기(길면 `...` 축약). 메뉴 위치 안내 시 접근 순서와 클릭 링크 함께 제공.
 - **설치·문서**: 공식 배포·기존 공통 모듈 패턴 준수(장비별 분기 금지). 사용자 커스텀 기본값 반영 검토. 다이어그램·표는 원본 그대로 저장, 이동 시 `add+remove` 동시 수행. 지침서 임계치(루트 30,000자/기타 20,000자) 경고, 원본·동기화본 동시 갱신, 스킬 작성 전 타 에이전트 검토.
 - **AI 모델·보안**: 무료+도구 호출 필수. 데이터 외부 이용 가능 모델에는 공개 자료만 맡기고 학습 설정 OFF. 종료일 있는 에이전트부터 소모하고, 토큰 소모가 큰 에이전트는 폴링을 멈추고 재개를 예약한다. 어느 에이전트·모델이 해당인지는 [에이전트 프로파일 정본](docs/architecture/agent-profiles.md)에서 관리한다.
