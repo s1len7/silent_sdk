@@ -44,11 +44,11 @@
 | [messaging-ops](messaging-ops/SKILL.md) | Discord·Slack·Telegram 메시징 채널 운영 절차 묶음. 채널 백업·아카이브·회전, Discord 봇 연결·운영 장애 진단, 텔레그램 메시지 전송·수정·정리·명령 메뉴를 다룬다. | 자체 작성 (author: silent) | 미등록 |
 | [network-addressing](network-addressing/SKILL.md) | 장비에 이름과 주소를 정하거나 주소 충돌·이름 해석 실패를 진단할 때 사용. hostname 원칙, AdGuard 이름 등록, DHCP 고정 예약, 방별 대역, 내부망 우선·Tailscale 보조의 순서와 판단 기준. | 자체 작성 (author: silent) | 미등록 |
 | [openclaw-ops](openclaw-ops/SKILL.md) | 로컬 OpenClaw Gateway(desktop)를 점검·운영할 때 사용. Gateway·텔레그램 상태 확인, 꺼진 작업 복구, 모델·대체 모델 변경, 시험용 대화를 만들고 흔적 없이 지우는 법, 텔레그램 알림 보내기. | 자체 작성 (author: silent) | 미등록 |
-| [oss-review](oss-review/SKILL.md) | 오픈소스(라이브러리, CLI, 앱, 확장, 컨테이너 이미지)를 새로 고르거나 추천·소개·비교·도입 제안할 때, 이미 쓰는 것을 설치·업데이트·제거하기 전에 사용. 공식 여부, 인기, 유지보수 상태, 같은 이름의 다른 프로젝트, 공식 설치 방법을 확인하는 절차. | 자체 작성 (author: silent) | 미등록 |
+| [oss-review](oss-review/SKILL.md) | 오픈소스(라이브러리, CLI, 앱, 확장, 컨테이너 이미지)나 에이전트 스킬(skills.sh)을 새로 고르거나 추천·소개·비교·도입 제안할 때, 이미 쓰는 것을 설치·업데이트·제거하기 전에 사용. 공식 여부, 인기, 유지보수 상태, 같은 이름의 다른 프로젝트, 공식 설치 방법을 확인하는 절차. | 자체 작성 (author: silent) | 미등록 |
 | [reason-network-ops](reason-network-ops/SKILL.md) | Reason Network 원격 MCP/OAuth 연결, `list_team`의 `push`/`pull` tier 확인, `check_inbox`/`send_message` 점검, 회전형 `refresh_token` 보호 절차가 필요할 때 쓴다. | 자체 작성 (author: silent) | 미등록 |
 | [remote-control](remote-control/SKILL.md) | TailRemote 원격제어를 점검·복구할 때 사용. 연결은 되는데 키 입력이 안 될 때, 잠금 화면·UAC에서 입력이 막힐 때, Remote Unlock 보조 서비스를 켤 때, 호스트가 Ready가 아닐 때, 방화벽 범위를 확인할 때. 화면 확인·브라우저 조작·데스크톱 자동화 도구(skydive, Windows-MCP, OpenCLI Browser, Chrome DevTools MCP, Playwright, agent-browser, Aside 등)를 고를 때도 사용. | 자체 작성 (author: silent) | 미등록 |
 | [team-delegation](team-delegation/SKILL.md) | 지시문을 누락·왜곡 없이 다듬어 다른 에이전트에 1왕복 위임 프롬프트로 넘기고, 팀원 → 부팀장 → 팀장 → 지시자 순으로 보고를 취합·교차검증할 때 쓴다. | 자체 작성 (author: silent) | 미등록 |
 | [test-method](test-method/SKILL.md) | 시험, 진단, 원인 찾기를 할 때 쓰는 절차. 후보를 세우고, 후보를 가르는 테스트를 실행해 좁히고, 원인이 확정되면 해결을 시작하고, 시험으로 바꾼 것을 원래대로 정리한 뒤 보고한다. | 자체 작성 (author: silent) | 미등록 |
 | [todo](todo/SKILL.md) | silent_sdk TODO.md의 미완료 항목을 짧게 조회·추천하거나(/todo), origin/main 실근거와 대조해 완료 후보를 점검하거나(/todo sync), 완료된 Active 항목을 Completed 맨 밑으로 옮길 때 | 자체 작성 (author: silent) | 미등록 |
-| [verification](verification/SKILL.md) | 보고 전 검증과 주장 사실 확인 절차 묶음. 설치·변경·문서의 실제 사용 검증과 위임·외부 에이전트 감독, AI 도구·서비스의 무료 여부·기능 주장 검증, 클론·브리지 상세 검사를 다룬다. | 자체 작성 (author: silent) | 미등록 |
+| [verification](verification/SKILL.md) | 보고 전 검증과 주장 사실 확인 절차 묶음. 설치·변경·문서의 실제 사용 검증과 위임·외부 에이전트 감독, AI 도구·서비스의 무료 여부·기능 주장 검증, 클론·브리지 상세 검사, 구매 부품 목록의 실제 리스팅 검증, 코드 리뷰 피드백의 대조 검증을 다룬다. | 자체 작성 (author: silent) | 미등록 |
 | [windows-headless](windows-headless/SKILL.md) | 장비 작업(특히 Windows)을 사용자 화면·키보드 포커스를 방해하지 않고 창 없이 실행하거나, 상시 서비스·예약 작업·.bat/.ps1 래퍼를 작성·점검할 때 사용. | 자체 작성 (author: silent) | 미등록 |
