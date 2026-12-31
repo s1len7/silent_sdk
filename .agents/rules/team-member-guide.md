@@ -1,7 +1,7 @@
 # 팀원(CLI 에이전트) 공용 업무지침 (`How`)
 
 > 이 문서는 `.clinerules/slack-bot.md`에서 추출한 **전 CLI 에이전트 공통 협업·실행 기준**이다.
-> - 핵심 경계(`What`): `AGENTS.md`
+> - 핵심 경계(`What`): 루트 `AGENTS.md`
 > - 직책-담당자 매핑 정본: [docs/architecture/org-chart.md](../../docs/architecture/org-chart.md)
 > - 다중 에이전트 보고·취합 순서: `.agents/skills/team-delegation/references/org-reporting.md`
 
