@@ -12,7 +12,10 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-import numpy as np
+try:
+    import numpy as np
+except ImportError:  # CI의 의존성 없는 unittest 실행 환경에는 numpy가 없다
+    np = None
 
 TOOL_DIR = Path(__file__).resolve().parents[1]
 TRAY_DIR = TOOL_DIR.parent
@@ -72,6 +75,7 @@ class TickingStream:
         return frame, None
 
 
+@unittest.skipIf(np is None, "numpy is not installed")
 class VoiceLevelFeedTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
