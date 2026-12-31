@@ -50,6 +50,13 @@
 - [supabase](https://supabase.com/)
 | [E-R 다이어그램](projects/kakao-skill/README.md)
 
+### gmail-watch-webhook
+
+- Setup: 없음. desktop 클론에서 `devices/vm-cloudflare/projects/gmail-watch-webhook`의 `wrangler deploy`로 배포
+- Gmail `users.watch()` → Pub/Sub 푸시를 받아 `WEBHOOK_URL`로 서명된 JSON을 넘기는 Worker 뼈대(플랜 B). 아직 배포 전
+- 비밀값: `PUBSUB_PUSH_TOKEN`·`WEBHOOK_URL`·`WEBHOOK_SECRET` 등은 Worker secret에만 둠
+- 토큰: Vaultwarden `CLOUDFLARE_API_TOKEN` 사용
+
 ## 참고
 
 - 무료 한도: Workers·D1 무료 등급 안. 유료 전환 없음
