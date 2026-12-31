@@ -140,8 +140,8 @@ def extract_page(html_text):
     parser = _TextExtractor()
     try:
         parser.feed(html_text or "")
-    except Exception:
-        pass
+    except Exception as e:
+        log("warn", "html parse failed", error=str(e)[:120])
     title = " ".join("".join(parser.title_parts).split())[:200]
     lines = [" ".join(line.split()) for line in "".join(parser.body_parts).splitlines()]
     body = "\n".join(line for line in lines if len(line) >= 2)
