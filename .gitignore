@@ -283,3 +283,6 @@ wrangler.toml
 .reverse-api/
 *.har
 chrome-cdp-profile/
+
+# assets/audio: 내려받는 MP3는 커밋하지 않음 (assets/audio/download.sh·download.ps1로 내려받음)
+assets/audio/*.mp3
