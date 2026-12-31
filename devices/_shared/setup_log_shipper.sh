@@ -36,6 +36,9 @@ YP0BoUSIWqEbXcfEPgpp8+q6fVuS212jY7kxe+rb6Igpl8Y7sjsnlj7cdR2n1ZVHc97MVe1U8nym
 G3blKDpbXv54AmsDimRRm1DnAgMBAAE=
 -----END PUBLIC KEY-----'
 queue_dir="${SILENT_SDK_LOG_QUEUE:-${XDG_DATA_HOME:-$HOME/.local/share}/silent-sdk/log-queue}"
+# 보조 채널 sendm8: 무료·익명·비로그인. 폼 ID는 공개 식별자이며 비밀값이 아님.
+# 끄려면 SILENT_LOG_SENDM8_FORM=off
+sendm8_form="${SILENT_LOG_SENDM8_FORM:-k5bxm5rbvq}"
 
 hex_to_bin() {
     local hex="$1" i
@@ -234,6 +237,31 @@ send_one() {
     return $ok
 }
 
+send_via_sendm8() {
+    local info="$1" code sha resp status
+    [[ -n "$sendm8_form" && "$sendm8_form" != off ]] || return 1
+    grep -q '"sendm8_sent"' "$info" && return 1
+    code=$(json_field "$info" receipt); sha=$(json_field "$info" sha256)
+    [[ -f "$queue_dir/$code.enc" ]] || return 1
+    resp=$(mktemp)
+    status=$(curl -s -m 60 -o "$resp" -w '%{http_code}' \
+        -H 'Accept: application/json' \
+        -F "_subject=[silent-sdk log] $code" \
+        -F "message=silent-inbox delivery failed; encrypted setup log bundle attached. receipt=$code sha256=$sha" \
+        -F "receipt=$code" \
+        -F "sha256=$sha" \
+        -F "attachment=@$queue_dir/$code.enc;filename=$code.enc;type=application/octet-stream" \
+        "https://sendm8.com/f/$sendm8_form") || status='000'
+    rm -f "$resp"
+    if [[ "$status" == 200 ]]; then
+        # 대기열 파일은 지우지 않음: 다음 실행 때 NAS 재전송을 계속함
+        sed -i "s/}$/,\"sendm8_sent\":\"$(date +%Y-%m-%dT%H:%M:%S%z)\"}/" "$info"
+        echo "Setup log fallback sent via sendm8. Receipt code: $code" >&2
+        return 0
+    fi
+    return 1
+}
+
 limit_queue() {
     # 대기열 상한 10건, 보관 7일
     find "$queue_dir" -name '*.json' -mtime +7 -print0 2>/dev/null |
@@ -278,6 +306,10 @@ send_queue() {
         [[ -e "${pending[0]}" ]] || break
         [[ $attempt -lt 3 ]] && sleep $((5 * attempt))
     done
+    local pending=("$queue_dir"/*.json)
+    if [[ -e "${pending[0]}" ]]; then
+        for info in "${pending[@]}"; do send_via_sendm8 "$info" || true; done
+    fi
     rmdir "$lock" 2>/dev/null; trap - EXIT
     printf '%s' "$sent"
 }

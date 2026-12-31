@@ -36,5 +36,5 @@ if (-not (Test-Path $key)) { New-Item -Path $key -Force | Out-Null }
 Set-ItemProperty -Path $key -Name $hideFileExt -Value 0 -Type DWord
 Write-LogConsole 'setup-show-file-extensions' "File extensions shown (previous: $previous)"
 
-. (Join-Path $PSScriptRoot '..\_shared\lib-explorer.ps1')
+. (Join-Path $PSScriptRoot '..\..\_shared\lib-explorer.ps1')
 Restart-Explorer -Module 'setup-show-file-extensions'

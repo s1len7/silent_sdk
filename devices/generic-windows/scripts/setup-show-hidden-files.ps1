@@ -36,5 +36,5 @@ if (-not (Test-Path $key)) { New-Item -Path $key -Force | Out-Null }
 Set-ItemProperty -Path $key -Name $hideFileEx -Value 0 -Type DWord
 Write-LogConsole 'setup-show-hidden-files' "Hidden files and folders shown (previous: $previous)"
 
-. (Join-Path $PSScriptRoot '..\_shared\lib-explorer.ps1')
+. (Join-Path $PSScriptRoot '..\..\_shared\lib-explorer.ps1')
 Restart-Explorer -Module 'setup-show-hidden-files'
