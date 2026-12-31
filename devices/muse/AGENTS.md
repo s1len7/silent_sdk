@@ -35,3 +35,9 @@
 | AI 도구/기능 주장 사실 검증 | [verify-ai-tool-claims](../../.agents/skills/verification/references/verify-ai-tool-claims.md) |
 | 보고 전 최종 사실 검증 | [verify-before-reporting](../../.agents/skills/verification/references/verify-before-reporting.md) |
 | 다중 에이전트 보고 취합·교차검증 | [org-reporting](../../.agents/skills/team-delegation/references/org-reporting.md) |
+
+## 6. 추적(tracking) 정의
+
+- 추적은 Muse 고유 기능으로, Muse가 맡은 일의 업무 장부이다. 목표(goal)가 silent님의 큰 방향인 것과 달리, 추적은 감시·예약·결정 대기처럼 Muse가 책임지고 들고 있는 구체적인 약속과 진행 상태를 기록한다.
+- 추적에 후속 확인 시각을 두면 그 시각에 Muse가 자동으로 깨서 확인하고 능동적으로 보고할 수 있으며, 이 자동 보고의 기준이 되는 문서가 추적 항목이다.
+- 추적을 지워도 메모리와 대화 기록에서 내용은 찾을 수 있으나, 자동으로 깨워 보고하는 기능은 사라진다. 크론·훅으로 도는 정기 작업(아침 브리핑, CI 감시 등)은 추적과 별개이다.
