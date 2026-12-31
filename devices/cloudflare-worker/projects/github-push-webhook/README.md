@@ -26,7 +26,7 @@ GitHub → 이 Worker → `LOCAL_UPDATE_URL` 순서로 알림이 흐른다.
 2. 컴퓨터의 desktop 클론에서 이 폴더로 가 비밀값을 넣고 배포한다.
 
 ```text
-cd devices/vm-cloudflare/projects/github-push-webhook
+cd devices/cloudflare-worker/projects/github-push-webhook
 cp wrangler.toml.example wrangler.toml
 wrangler secret put GITHUB_WEBHOOK_SECRET
 wrangler secret put LOCAL_UPDATE_URL

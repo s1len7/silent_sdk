@@ -1,4 +1,4 @@
-# Email Routing → Webhook Worker 뼈대. desktop 클론에서 배포한다(vm-cloudflare 규칙).
+# Email Routing → Webhook Worker 뼈대. desktop 클론에서 배포한다(cloudflare-worker 규칙).
 # 비밀값은 `wrangler secret put`으로만 넣고 여기 저장소에 적지 않는다:
 #   wrangler secret put WEBHOOK_URL
 #   wrangler secret put WEBHOOK_SECRET

@@ -43,7 +43,7 @@ export default {
     let body = {};
     try {
       body = await request.json();
-    } catch {}
+    } catch {} // not JSON: treat as empty body (GET probe or malformed request)
     const senderId = body?.userRequest?.user?.id ?? "";
     const utterance = body?.userRequest?.utterance ?? "";
 

@@ -1,6 +1,6 @@
 # kakao-bots
 
-카카오톡 봇 운영 방법을 고민하고 기록하는 폴더다. 물리 장비가 아니라 카카오가 제공하는 봇 경로 두 가지, 채널봇과 단톡봇의 특징과 제약을 한곳에 모아 둔다. 실행 서버 쪽 기록은 [vm-cloudflare](../vm-cloudflare/README.md)에 있다.
+카카오톡 봇 운영 방법을 고민하고 기록하는 폴더다. 물리 장비가 아니라 카카오가 제공하는 봇 경로 두 가지, 채널봇과 단톡봇의 특징과 제약을 한곳에 모아 둔다. 실행 서버 쪽 기록은 [cloudflare-worker](../cloudflare-worker/README.md)에 있다.
 
 - 방향: 데스크탑 장비 없이 클라우드 서비스(Cloudflare, Oracle, Azure 등) 기반으로 운영한다. 좋은 방안이 안 나오면 그때 NAS 투입을 검토한다.
 - 지향: 단순 번역봇 같은 뻔한 기능이 아니라, 기술적으로 파고들 가치가 있는 활용을 찾는다.
@@ -39,7 +39,7 @@
 
 ### 현재 상태 (2026-12-28 확인)
 
-- 채널 챗봇과 스킬 서버 Worker([vm-cloudflare](../vm-cloudflare/README.md)의 kakao-skill)가 만들어져 있고, 본인만 허용하는 로직과 Azure 번역기를 붙인 한→베 번역 답장까지 시험했다.
+- 채널 챗봇과 스킬 서버 Worker([cloudflare-worker](../cloudflare-worker/README.md)의 kakao-skill)가 만들어져 있고, 본인만 허용하는 로직과 Azure 번역기를 붙인 한→베 번역 답장까지 시험했다.
 - 채널은 비공개로 끊어 둔 상태라 현재 답장은 나가지 않는다. 봇과 스킬 설정은 지우지 않았다.
 - 받은 메시지는 Supabase에 30일 보관 후 자동 삭제하도록 해 뒀다.
 
@@ -94,4 +94,4 @@
 
 - [카카오톡 봇 이해하기](https://developers.kakao.com/docs/ko/bot/common)
 - [카카오비즈니스가이드 챗봇 관리자센터](https://kakaobusiness.gitbook.io/main/tool/chatbot)
-- 실행 서버: [vm-cloudflare](../vm-cloudflare/README.md)
+- 실행 서버: [cloudflare-worker](../cloudflare-worker/README.md)

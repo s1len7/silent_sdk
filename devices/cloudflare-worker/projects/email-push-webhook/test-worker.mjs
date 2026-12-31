@@ -1,5 +1,5 @@
 // email-push-webhook 단위 테스트. 의존성 없이 Node 22 내장 node:test만 쓴다.
-// 실행: node --test devices/vm-cloudflare/projects/email-push-webhook/test-worker.mjs
+// 실행: node --test devices/cloudflare-worker/projects/email-push-webhook/test-worker.mjs
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";

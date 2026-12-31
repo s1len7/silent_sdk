@@ -1,4 +1,4 @@
-# vm-cloudflare
+# cloudflare-worker
 
 - 제조사: Cloudflare
 - 모델명: Workers + D1 (서버리스, VM 아님)
@@ -28,14 +28,14 @@
 
 ### silent-inbox wrapping
 
-- Setup: 없음. desktop 클론에서 `devices/vm-cloudflare/projects/silent-inbox-proxy`의 `wrangler deploy`로 배포
+- Setup: 없음. desktop 클론에서 `devices/cloudflare-worker/projects/silent-inbox-proxy`의 `wrangler deploy`로 배포
 - 주소: https://silent-inbox.s1lentium.workers.dev
 - silent-inbox 공개 주소를 감싸는 프록시 Worker. 실제 NAS 주소는 Worker secret `ORIGIN_URL`에만 두고 저장소에 적지 않음
 - 토큰: Vaultwarden `CLOUDFLARE_API_TOKEN` 항목
 
 ### kakao-skill
 
-- Setup: 없음. desktop 클론에서 `devices/vm-cloudflare/projects/kakao-skill`로 `wrangler deploy`해 배포
+- Setup: 없음. desktop 클론에서 `devices/cloudflare-worker/projects/kakao-skill`로 `wrangler deploy`해 배포
 - 주소: https://kakao-skill.s1lentium.workers.dev
 - 카카오톡 채널 `silent`(@silentium) 챗봇 스킬 서버. 개발 채널만 연결해 배포 없이 사용, 검색 허용 꺼짐. 보낸 사람 식별값으로 본인만 허용하는 로직 포함
 - 토큰: Vaultwarden `CLOUDFLARE_API_TOKEN` 사용
@@ -52,20 +52,20 @@
 
 ### email-push-webhook
 
-- Setup: 없음(뼈대만 있음, 미배포). 배포하면 desktop 클론에서 `devices/vm-cloudflare/projects/email-push-webhook`으로 `wrangler deploy`
+- Setup: 없음(뼈대만 있음, 미배포). 배포하면 desktop 클론에서 `devices/cloudflare-worker/projects/email-push-webhook`으로 `wrangler deploy`
 - Email Routing으로 받은 메일 메타데이터와 짧은 미리보기를 서명된 JSON 웹훅으로 POST
 - 비밀값: `WEBHOOK_URL`·`WEBHOOK_SECRET`은 Worker secret에만 두고 저장소에 적지 않음
 
 ### gmail-watch-webhook
 
-- Setup: 없음. desktop 클론에서 `devices/vm-cloudflare/projects/gmail-watch-webhook`의 `wrangler deploy`로 배포
+- Setup: 없음. desktop 클론에서 `devices/cloudflare-worker/projects/gmail-watch-webhook`의 `wrangler deploy`로 배포
 - Gmail `users.watch()` → Pub/Sub 푸시를 받아 `WEBHOOK_URL`로 서명된 JSON을 넘기는 Worker 뼈대(플랜 B). 아직 배포 전
 - 비밀값: `PUBSUB_PUSH_TOKEN`·`WEBHOOK_URL`·`WEBHOOK_SECRET` 등은 Worker secret에만 둠
 - 토큰: Vaultwarden `CLOUDFLARE_API_TOKEN` 사용
 
 ### github-push-webhook
 
-- Setup: 없음(뼈대만 있음, 미배포). 배포하면 desktop 클론에서 `devices/vm-cloudflare/projects/github-push-webhook`으로 `wrangler deploy`
+- Setup: 없음(뼈대만 있음, 미배포). 배포하면 desktop 클론에서 `devices/cloudflare-worker/projects/github-push-webhook`으로 `wrangler deploy`
 - GitHub push 웹훅을 받아 `LOCAL_UPDATE_URL`로 서명된 JSON을 넘기는 Worker 뼈대(플랜 B). 아직 배포 전
 - 로컬 갱신은 같은 저장소의 `tools/silent-tray/safe_pull.py`가 깨끗하고 뒤처졌을 때만 fast-forward로 당긴다
 - 비밀값: `GITHUB_WEBHOOK_SECRET`·`LOCAL_UPDATE_URL`·`LOCAL_UPDATE_TOKEN` 등은 Worker secret에만 둠

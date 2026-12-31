@@ -1,4 +1,4 @@
-# silent-inbox wrapping proxy. Deploy from the desktop clone (vm-cloudflare rule).
+# silent-inbox wrapping proxy. Deploy from the desktop clone (cloudflare-worker rule).
 # The real NAS origin is injected as a secret, never written here:
 #   wrangler secret put ORIGIN_URL
 # Telemetry: none. Ads: none.

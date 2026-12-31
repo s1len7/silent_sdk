@@ -15,11 +15,11 @@ silent-inbox 공개 주소를 한 번 더 감싸는 Cloudflare Worker 프록시�
 
 ## 배포
 
-desktop 클론에서 배포하고, 배포 뒤 주소 응답을 확인한다(vm-cloudflare 규칙).
+desktop 클론에서 배포하고, 배포 뒤 주소 응답을 확인한다(cloudflare-worker 규칙).
 토큰은 Vaultwarden `CLOUDFLARE_API_TOKEN` 항목에서 읽고 저장소·채팅에 적지 않는다.
 
 ```powershell
-cd devices\vm-cloudflare\projects\silent-inbox-proxy
+cd devices\cloudflare-worker\projects\silent-inbox-proxy
 wrangler secret put ORIGIN_URL
 wrangler deploy
 ```
