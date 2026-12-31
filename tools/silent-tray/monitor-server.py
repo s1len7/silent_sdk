@@ -268,6 +268,9 @@ def _ha_chats():
 
 
 def make_handler(config_path, token, auth_path, port=8777, repo_root=None):
+    # 재기동 후에도 Nexus 최근 대화를 이어 보여 주도록 영속 채팅 로그를 먼저 읽는다
+    tui_page.configure_chat_log(config_path=config_path, base_dir=HERE)
+
     class Handler(BaseHTTPRequestHandler):
         protocol_version = "HTTP/1.1"
 
@@ -375,6 +378,21 @@ def make_handler(config_path, token, auth_path, port=8777, repo_root=None):
                 except Exception as exc:
                     silent_log.log("error", "ha history failed", error=str(exc))
                     return self.send_json(200, {"entries": []}, extra)
+            if parsed.path == "/api/chat":
+                # Nexus 채팅 로그 조회(영속 JSONL, 최근 것부터 제한) — 쓰기는 POST /api/chat
+                if not self.read_allowed(query):
+                    return self.send_json(401, {"error": "unauthorized"})
+                try:
+                    limit = int((query.get("limit") or [core.CHAT_LOG_DISPLAY_LIMIT])[0])
+                except (TypeError, ValueError):
+                    limit = core.CHAT_LOG_DISPLAY_LIMIT
+                limit = max(1, min(limit, core.CHAT_LOG_MAX_ENTRIES))
+                try:
+                    entries = core.chat_log_load(limit=limit, config_path=config_path, base_dir=HERE)
+                except OSError as exc:
+                    silent_log.log("warn", "chat history failed", error=str(exc))
+                    entries = []
+                return self.send_json(200, {"entries": entries}, extra)
             if parsed.path == "/api/names":
                 if not (self.read_allowed(query) or self.client_address[0] in ("127.0.0.1", "::1")):
                     return self.send_json(401, {"error": "unauthorized"})
