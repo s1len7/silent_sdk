@@ -1,7 +1,7 @@
 # Muse 운용 절차 (how)
 
 > VM `~/AGENTS.md`의 Muse 전용 절에는 무엇을 하는지(what)만 남기고, 어떻게 하는지(how)는 이 문서에 원문 그대로 둔다. 해당 업무를 할 때만 이 문서를 연다.
-> Muse 전용 규칙 정본: [devices/muse/AGENTS.md](../../../devices/muse/AGENTS.md) · 런타임 제약: [constraints.md](constraints.md) · compact 절차: [compact-procedure.md](compact-procedure.md)
+> Muse 전용 규칙 정본: [.agents/rules/agents/muse.md](../../../.agents/rules/agents/muse.md) · 런타임 제약: [constraints.md](constraints.md) · compact 절차: [compact-procedure.md](compact-procedure.md)
 
 ## 원문 머리말
 
@@ -201,7 +201,7 @@ Your operating manual for this workspace, written by you. Your main instructions
 
 ## 관련 문서
 
-- [devices/muse/AGENTS.md](../../../devices/muse/AGENTS.md) — Muse 전용 규칙 정본
+- [.agents/rules/agents/muse.md](../../../.agents/rules/agents/muse.md) — Muse 전용 규칙 정본
 - [compact-procedure.md](compact-procedure.md) — compact 수행 후 작업 절차
 - [constraints.md](constraints.md) — Muse 런타임 제약
 - [agents-md-sync.md](agents-md-sync.md) — VM `~/AGENTS.md` 동기화
