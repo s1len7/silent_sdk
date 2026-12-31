@@ -1,0 +1,24 @@
+# Gmail watch Pub/Sub push webhook (Plan B skeleton). Deploy from the desktop clone (vm-cloudflare rule).
+# Copy to wrangler.toml, then inject secrets with wrangler secret put; never write real values here:
+#   wrangler secret put PUBSUB_PUSH_TOKEN
+#   wrangler secret put WEBHOOK_URL
+#   wrangler secret put WEBHOOK_SECRET
+#   wrangler secret put ALLOWED_EMAIL           (optional: forward one mailbox only)
+#   wrangler secret put GMAIL_WATCH_RENEW_URL   (optional: users.watch() renewal endpoint)
+#   wrangler secret put GMAIL_WATCH_RENEW_TOKEN (optional: bearer token for the renewal endpoint)
+# Telemetry: none. Ads: none.
+name = "gmail-watch-webhook"
+main = "worker.js"
+compatibility_date = "2026-12-31"
+workers_dev = true
+
+[vars]
+# Optional non-secret tunables (seconds in worker; values below are milliseconds).
+# FORWARD_TIMEOUT_MS = "5000"
+# RENEW_TIMEOUT_MS = "10000"
+
+# Gmail users.watch() expires after 7 days. This weekly cron (Monday 03:00 UTC)
+# calls GMAIL_WATCH_RENEW_URL when it is set; when unset the worker logs
+# event=watch_renew_skipped and returns without failing.
+[triggers]
+crons = ["0 3 * * 1"]
