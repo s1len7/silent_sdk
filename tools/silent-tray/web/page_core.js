@@ -2,7 +2,8 @@ const RAIN = __RAIN_GLYPHS_JSON__, SIL = __SILHOUETTE_JSON__, SS = __SS_JSON__;
 const params = new URLSearchParams(location.search);
 const _pv = params.get('view');
 let repoOpen = _pv === 'repo';  // 옛 Storage URL은 Monitor 안 상세 뷰로 연다
-let view = ['main', 'nexus', 'm11', 'settings'].includes(_pv) ? _pv : (_pv === 'repo' ? 'main' : 'nexus');
+const FRAME_VIEWS = SS.views.filter(v => v !== 'm11' && v !== 'settings');
+let view = SS.views.includes(_pv) ? _pv : (_pv === 'repo' ? 'main' : 'nexus');
 let state = ['IDLE', 'LISTENING', 'PROCESSING', 'SPEAKING'].includes(params.get('state')) ? params.get('state') : 'IDLE';
 let orb = params.get('orb') !== '0';
 let rain = params.has('rain') ? params.get('rain') !== '0' : SS.rain !== false;
@@ -167,7 +168,7 @@ function reset() {
   fetchFrame = 0;
   ssStart = performance.now();
   nextShow = ssStart;
-  scr.style.display = (view === 'main' || view === 'nexus') ? 'block' : 'none';
+  scr.style.display = FRAME_VIEWS.includes(view) ? 'block' : 'none';
   document.getElementById('main').style.display = view === 'main' ? 'block' : 'none';
   document.getElementById('repo').style.display = (view === 'main' && repoOpen) ? 'block' : 'none';
   if (view === 'main') {
@@ -186,7 +187,7 @@ function reset() {
   if (view === 'nexus' && nexusFocus) chatInput.focus();
   else if (document.activeElement === chatInput) chatInput.blur();
   if (view === 'nexus') fitChat();
-  if (view === 'main' || view === 'nexus') fetcher(generation);
+  if (FRAME_VIEWS.includes(view)) fetcher(generation);
 }
 let nextShow = 0;
 // Nexus 채팅창 최소화/복원([_] ↔ [□]·Tab)과 포커스(채팅 입력란) 상태.
@@ -261,7 +262,7 @@ function nexusInChat(e) {
   return c.row >= nexusBtn.chat_row && c.row < nexusBtn.height;
 }
 function display(now) {
-  const interval = view === 'main' ? SS.mainMs : SS.frameMs;
+  const interval = view === 'nexus' ? SS.frameMs : SS.mainMs;
   if (now >= nextShow - 1) {
     nextShow += interval;
     if (nextShow < now - interval) nextShow = now;

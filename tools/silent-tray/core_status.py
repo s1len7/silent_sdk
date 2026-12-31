@@ -263,6 +263,36 @@ def read_ssh_status(config_path, base_dir=None):
             "staleSeconds": stale_seconds, "devices": devices}
 
 
+_SECRET_RE = None
+
+
+def summarize_cmd(cmd):
+    """명령줄을 스크립트명·주요 인자로 요약하고 민감값을 마스킹한다."""
+    global _SECRET_RE
+    import re
+    if _SECRET_RE is None:
+        _SECRET_RE = re.compile(
+            r"(?i)(token|secret|password|passwd|api[_-]?key|auth|bearer)"
+            r"(\s*[=:]\s*|\s+)(\S+)")
+    text = _SECRET_RE.sub(r"\1\2***", str(cmd or ""))
+    text = re.sub(r"\b[A-Za-z0-9_\-]{32,}\b", "***", text)
+    parts = re.findall(r'"([^"]+)"|(\S+)', text)
+    tokens = [a or b for a, b in parts]
+    if not tokens:
+        return ""
+    exe = tokens[0].replace("\\", "/").rsplit("/", 1)[-1]
+    rest = []
+    for tok in tokens[1:]:
+        base = tok.replace("\\", "/").rsplit("/", 1)[-1]
+        if base.lower().endswith((".py", ".ps1", ".js", ".mjs", ".exe", ".bat", ".cmd")):
+            rest.append(base)
+        elif tok.startswith("-") and len(rest) < 4:
+            rest.append(tok)
+        elif len(rest) < 4 and not tok.startswith("-"):
+            rest.append(base)
+    return " ".join([exe] + rest[:4])
+
+
 def refresh_overview():
     script = (
         "$keep=@('bw-session-unlock','control-chat-ui worker','pickle-chat worker','OpenUltron Server');"
@@ -275,10 +305,13 @@ def refresh_overview():
         "if(-not $hide){ @{name=$_.TaskName;state=[string]$_.State;"
         "last=if($info -and $info.LastRunTime){$info.LastRunTime.ToString('MM-dd HH:mm')}else{''}} } });"
         "$kw='silent_sdk|agent-bridge|junie|cline|aside|hermes|freebuff|kilo|opencode|devin|dosbox';"
-        "$procs=@(Get-CimInstance Win32_Process -ErrorAction SilentlyContinue |"
-        "Where-Object { $_.CommandLine -match $kw } |"
+        "$all=@(Get-CimInstance Win32_Process -ErrorAction SilentlyContinue);"
+        "$byId=@{};foreach($a in $all){$byId[[int]$a.ProcessId]=[string]$a.Name};"
+        "$procs=@($all | Where-Object { $_.CommandLine -match $kw } |"
         "ForEach-Object { @{name=$_.Name;pid=$_.ProcessId;"
-        "mem=[math]::Round($_.WorkingSetSize/1MB)} });"
+        "mem=[math]::Round($_.WorkingSetSize/1MB);cmd=[string]$_.CommandLine;"
+        "parent=[string]$byId[[int]$_.ParentProcessId];"
+        "started=if($_.CreationDate){$_.CreationDate.ToString('MM-dd HH:mm')}else{''}} });"
         "@{tasks=$tasks;processes=$procs}|ConvertTo-Json -Depth 4 -Compress")
     data = json.loads(run_ps(script, timeout=30) or "{}")
     for key in ("tasks", "processes"):
@@ -286,6 +319,8 @@ def refresh_overview():
             data[key] = [data[key]]
         data[key] = data.get(key) or []
     data["tasks"].sort(key=lambda t: (t["state"] != "Running", t["name"]))
+    for proc in data["processes"]:
+        proc["summary"] = summarize_cmd(proc.pop("cmd", ""))
     data["processes"].sort(key=lambda x: -x["mem"])
     return data
 

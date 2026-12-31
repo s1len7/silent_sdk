@@ -329,3 +329,8 @@ Get-ScheduledTask -TaskName 'silent-tray' | Select-Object TaskName, State
 - `tray-config.json`: 지켜보는 프로그램 목록, 확인 간격, 음성 백엔드, TUI 공통 설정(`tui.keybindings`, `tui.theme`, `tui.rain`)입니다.
 
 새 백그라운드 프로그램을 만들면 지켜보는 목록에도 넣어야 합니다. 개발·유지보수 규칙은 [AGENTS.md](AGENTS.md)에 있습니다.
+
+## YouTube 미디어 키 제어
+
+- `GET /media`: 재생/일시정지·다음/이전 곡·볼륨 버튼 페이지. NAS PhoneBox 단축키/웹사이트 위젯에 `http://silent-desktop.tail77a702.ts.net:8777/media`를 등록해 연다.
+- `POST /api/media-key` `{action}`: `play-pause|next|prev|stop|volume-up|volume-down|mute`. 인증 필요(토큰/쿠키). 트레이 메뉴와 같은 공통 스크립트 `youtube/youtube-singleton.ps1`을 호출한다. `play-pause`는 유튜브가 없으면 열고 재생하고, 있으면 토글한다.

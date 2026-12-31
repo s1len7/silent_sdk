@@ -26,6 +26,10 @@ const checks = {
   chat: `document.getElementById('chatLog').textContent.includes('agent-bridge')`,
   monitor: `document.getElementById('monitor').style.display !== 'none'`,
   nexus: `document.getElementById('chatLog').textContent.includes('agent-bridge') && document.getElementById('scr').textContent.includes('● ')`,
+  services: `document.body.textContent.includes('Services')`,
+  ssh: `document.body.textContent.includes('SSH')`,
+  tasks: `document.body.textContent.includes('Tasks')`,
+  agents: `document.body.textContent.includes('Agents')`,
   visualizer: `(() => { const cv = document.getElementById('cv');
     const d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data;
     let lit = 0; for (let i = 0; i < d.length; i += 16) if (d[i + 1] > 40) lit++;
