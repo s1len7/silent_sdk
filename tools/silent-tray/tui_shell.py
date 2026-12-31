@@ -26,23 +26,28 @@ from tui_style import (
 
 
 # --- Settings 탭 ---
-def render_settings_frame(width=78, height=24, *, theme=None, theme_name="crt-green",
-                          rain=True, voice_backend="", keybindings=None, color=None):
-    """TUI Settings 탭: 현재 설정을 읽기 전용으로 요약하고 변경은 웹에 안내한다."""
+SETTINGS_ROWS = ("theme", "rain", "voice", "prevView", "nextView")
+
+
+def render_settings_frame(width=78, height=24, *, theme=None, theme_name=None,
+                          rain=True, voice_backend="", keybindings=None, color=None,
+                          selected=0, capture=None):
+    """TUI Settings 탭: j/k 선택, Enter/Space 변경 (저장은 core 정본 재사용)."""
     pal = _theme_palette(theme)
     color_on = _use_color(color)
     border_code = _fg_code(pal["border"])
     width, height = _clamp_size(width, height)
     inner_w = max(8, width - 4)
     kb = keybindings if isinstance(keybindings, dict) else core.DEFAULT_TUI_KEYBINDINGS
-    rows = [
+    values = [
         f"Theme       {theme_name}",
         f"Code rain   {'ON' if rain else 'OFF'}",
         f"Voice       {voice_backend or '-'}",
-        f"Keys        prev {kb.get('prevView')} / next {kb.get('nextView')}",
-        "",
-        "웹 Settings 탭에서 변경할 수 있습니다.",
+        f"Prev key    {kb.get('prevView')}",
+        f"Next key    {kb.get('nextView')}",
     ]
+    rows = [("> " if i == selected else "  ") + v for i, v in enumerate(values)]
+    rows += ["", "j/k 선택 · Enter/Space 변경" + (" · 새 키를 누르세요" if capture else "")]
     lines = [_box_rule("╭", "─", "╮", inner_w, color_on, border_code)]
     for row in rows:
         lines.append(_box_line(_clip(row, inner_w), inner_w, color_on, border_code))
@@ -56,11 +61,16 @@ def render_settings_frame(width=78, height=24, *, theme=None, theme_name="crt-gr
 # 좌표·탭 히트박스는 app_shell_layout() 한 곳에서만 계산하고 render_app_shell()과
 # app_shell_click_tab()이 그 결과를 그대로 쓴다. tray-config.json tui.shell.menuBar로
 # 4단(True, 기본)과 3단(False)을 전환하며, menuBar 슬롯은 좌표에 이미 포함돼 있다.
-APP_SHELL_TABS = (
-    {"view": "nexus", "label": "Nexus", "short": "Nx"},
-    {"view": "monitor", "label": "Monitor", "short": "Mon"},
-    {"view": "m11", "label": "M11", "short": "M11"},
-    {"view": "settings", "label": "Settings", "short": "Set"},
+_TAB_LABELS = {
+    "nexus": ("Nexus", "Nx"), "monitor": ("Monitor", "Mon"),
+    "services": ("Services", "Svc"), "ssh": ("SSH", "SSH"),
+    "tasks": ("Tasks", "Tsk"), "agents": ("Agents", "Agt"),
+    "m11": ("M11", "M11"), "settings": ("Settings", "Set"),
+}
+# 순서는 core.VIEW_ORDER 정본 하나만 쓴다 (표시·클릭·방향키·웹·숫자키 공통)
+APP_SHELL_TABS = tuple(
+    {"view": v, "label": _TAB_LABELS[v][0], "short": _TAB_LABELS[v][1]}
+    for v in core.VIEW_ORDER
 )
 # Storage는 Monitor 안의 하위 뷰(d/클릭)라 별도 탭이 없다. 옛 이름은 Monitor로 별칭 처리한다.
 APP_SHELL_VIEW_ALIASES = {"main": "monitor", "repo": "monitor", "repo_size": "monitor"}

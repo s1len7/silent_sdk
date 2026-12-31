@@ -22,7 +22,7 @@ const themeSel = document.getElementById('themeSel');
   o.value = name; o.textContent = (SS.themeLabels && SS.themeLabels[name]) || name;
   themeSel.appendChild(o);
 });
-themeSel.value = SS.themeName || 'crt-green';
+themeSel.value = SS.themeName || (SS.themeNames||[])[0];
 themeSel.onchange = async () => {
   const want = themeSel.value;
   try {
@@ -30,7 +30,7 @@ themeSel.onchange = async () => {
                           { method: 'POST', headers: {'Content-Type': 'application/json'},
                             body: JSON.stringify({ theme: want }) });
     const d = await r.json();
-    if (!r.ok) { msg.textContent = d.error || '테마 변경 실패'; themeSel.value = SS.themeName || 'crt-green'; return; }
+    if (!r.ok) { msg.textContent = d.error || '테마 변경 실패'; themeSel.value = SS.themeName || (SS.themeNames||[])[0]; return; }
     SS.themeName = d.theme;
     if (d.palette) SS.themePalette = d.palette;
     applyThemePalette(SS.themePalette);
@@ -39,7 +39,7 @@ themeSel.onchange = async () => {
     reset();
   } catch (e) {
     msg.textContent = '테마 변경 실패';
-    themeSel.value = SS.themeName || 'crt-green';
+    themeSel.value = SS.themeName || (SS.themeNames||[])[0];
   }
 };
 let ttsOn = false;
