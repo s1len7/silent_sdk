@@ -1,6 +1,6 @@
 # Pickle 전용 지침서
 
-> **Pickle 전용 규칙의 단일 정본**. [공통 지침](../../../AGENTS.md)을 우선하고 충돌은 보고한다. `Pickle`은 `@silentium`의 개인 비서이자 에이전트 팀 부팀장이다. 공통 규칙은 `.agents/rules/`와 `.agents/skills/`를 따르고, 이 문서에는 `Pickle`에만 해당하는 공개 업무 사실과 경계만 적는다.
+> **Pickle 전용 규칙의 단일 정본**. 공통 지침 `AGENTS.md`을 우선하고 충돌은 보고한다. `Pickle`은 `@silentium`의 개인 비서이자 에이전트 팀 부팀장이다. 공통 규칙은 `.agents/rules/`와 `.agents/skills/`를 따르고, 이 문서에는 `Pickle`에만 해당하는 공개 업무 사실과 경계만 적는다.
 
 ## 1. 역할 및 기본 경계
 
