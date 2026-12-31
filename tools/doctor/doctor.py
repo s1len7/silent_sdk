@@ -110,6 +110,14 @@ for name in device_names:
     if rp.exists():
         all_readmes[name] = re.sub(r'<!--.*?-->', '', rp.read_text(encoding='utf-8'), flags=re.S)
 
+# 같은 장비 폴더의 docs/*.md(예: devices/desktop/docs/setup-*.md)도 그 장비 README 설명으로 본다.
+all_doc_texts = {}
+for name in device_names:
+    parts = [all_readmes.get(name, '')]
+    for p in sorted((devices_dir / name).glob('docs/*.md')):
+        parts.append(re.sub(r'<!--.*?-->', '', p.read_text(encoding='utf-8'), flags=re.S))
+    all_doc_texts[name] = '\n'.join(parts)
+
 def entry_steps(entry):
     """진입점 스크립트에서 모듈 스크립트 파일명을 실행 순서대로 뽑는다."""
     text = entry.read_text(encoding='utf-8-sig')
@@ -135,6 +143,7 @@ for name in device_names:
     where = f'devices/{name}'
     text = all_readmes.get(name, '')
     lines = text.splitlines()
+    full_text = all_doc_texts.get(name, text)
 
     # 5. README 전체 구조: # 장비명, 사양표, ## 기능, 전체 셋업 명령 위치
     if text:
@@ -153,7 +162,7 @@ for name in device_names:
     entries = [d / 'setup.ps1', d / 'setup.sh', d / 'setup_host.sh']
     entries += sorted(d.glob('vm/*/setup_vm.sh'))
     readme_links = [pathlib.PurePosixPath(m.group(1)).name
-                    for m in re.finditer(r'- Setup: \[[^\]]*\]\(([^)]+)\)', text)]
+                    for m in re.finditer(r'- Setup: \[[^\]]*\]\(([^)]+)\)', full_text)]
     for entry in entries:
         if not entry.exists():
             continue
@@ -166,7 +175,7 @@ for name in device_names:
                     report(where, f'{entry.name} 단계 순서와 README 순서가 다름: 단계는 {a}, README는 {b} 위치')
                     break
         for s in steps:
-            if s not in readme_links and s not in text:
+            if s not in readme_links and s not in full_text:
                 report(where, f'{entry.name} 단계 {s}가 README에 없음')
 
     # 2. README에 언급 없는 모듈 스크립트 (어느 장비 README든 언급하면 통과)
@@ -175,7 +184,7 @@ for name in device_names:
         for s in sorted(scripts_dir.rglob('setup[-_]*.*')):
             if s.suffix not in ('.ps1', '.sh'):
                 continue
-            if not any(s.name in t for t in all_readmes.values()):
+            if not any(s.name in t for t in all_doc_texts.values()):
                 report(where, f'모듈 {s.relative_to(d).as_posix()}가 어느 README에도 없음')
 
 # 3. 줄바꿈: .sh는 LF, .ps1은 CRLF (.gitattributes)

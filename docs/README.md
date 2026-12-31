@@ -72,4 +72,6 @@ flowchart LR
 ## 5. 진행 목록 및 관련 문서
 
 - [TODO.md](../TODO.md) — 개선 작업 목록
-- 관련 저장소 문서: [devices/desktop/README.md](../devices/desktop/README.md) · [tools/silent-tray/agent-bridge/README.md](../tools/silent-tray/agent-bridge/README.md)
+- [TODO-archive.md](../TODO-archive.md) — 완료(`- [x]`)된 작업 아카이브
+- [devices/desktop/README.md](../devices/desktop/README.md) — desktop 셋업 안내 (상세 문서 목차: [devices/desktop/docs/README.md](../devices/desktop/docs/README.md))
+- 관련 저장소 문서: [tools/silent-tray/agent-bridge/README.md](../tools/silent-tray/agent-bridge/README.md)

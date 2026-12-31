@@ -140,7 +140,7 @@ ssh silent-nas.local 'python3 - list' < devices/ds218plus/scripts/synoproj.py
 - 프로젝트: [projects/openclaw/compose.yaml](projects/openclaw/compose.yaml) (NAS에서 실행되는 주 Gateway, 포트 18789, 메모리 상한 1.5GiB, `restart: unless-stopped`, host 네트워크: LAN 직접 접속과 Tailscale Serve 접속을 구분하기 위함)
 - 기본 모델: `freellmapi/auto` (home-assistant 프로젝트의 FreeLLMAPI 경유, 통합 키는 NAS `/volume1/docker/openclaw/.env`의 `FREELLMAPI_API_KEY`, 형식은 [projects/openclaw/.env.example](projects/openclaw/.env.example))
 - 채널: 텔레그램 폴링 (NAS에서만 실행, 다른 장비에서 같은 봇을 켜면 충돌)
-- desktop Companion: 집 내부망 `ws://silent-nas.local:18789`로 연결 (desktop 쪽 설정은 [../desktop/README.md](../desktop/README.md)의 OpenClaw Companion 섹션)
+- desktop Companion: 집 내부망 `ws://silent-nas.local:18789`로 연결 (desktop 쪽 설정은 [../desktop/docs/setup-agents.md](../desktop/docs/setup-agents.md)의 OpenClaw Companion 섹션)
 - 아이폰 앱: Tailscale Serve 주소 `wss://silent-nas-ts.tail77a702.ts.net`로 연결 (아이폰에서 Tailscale을 켜야 닿음)
 - 설정·스킬·workspace: NAS `/volume1/docker/openclaw/home/node/.openclaw/` (compose가 컨테이너 `/home/node/.openclaw`에 연결), Gateway 토큰은 NAS `.env`의 `OPENCLAW_GATEWAY_TOKEN` (git에 올리지 않음)
 
