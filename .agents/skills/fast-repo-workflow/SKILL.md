@@ -19,7 +19,8 @@ metadata:
 
 ## 2. 대용량 파일은 필요한 구간만 1회 열람
 
-- `tui.py`, `page.html`처럼 큰 파일은 전체·반복 열람하지 않는다.
+- `tui.py`(1,500여 줄)나 `agent-bridge/middleware_cli_adapters.py`(920여 줄)처럼 큰 파일은 전체·반복 열람하지 않는다.
+- 예전 대용량 파일은 모듈로 나뉘어 있으니 진입점 파사드 대신 바꿀 모듈을 먼저 찾는다: `core.py`(184줄 파사드 + `core_*.py` 8개 모듈), `page.html`(139줄 셸 + `page.css`·`page_*.js`), `middleware.py`(154줄 진입점 + `middleware_*.py`), `tui.py`(화면은 `tui_*.py` 9개 모듈, `tui.py`는 재수출).
 - `grep -n "패턴" 파일`로 줄 위치만 찾고, `read_file`의 offset/limit이나 `sed -n 'a,bp'`로 필요한 범위만 1회 읽는다.
 - 문서도 헤딩·목차 검색으로 위치를 잡은 뒤 해당 절만 읽는다.
 
@@ -35,7 +36,7 @@ metadata:
 
 - `.github/workflows/static-checks.yml`의 `concurrency: cancel-in-progress: true` 때문에 짧은 간격의 연속 푸시는 앞선 CI 런을 취소한다.
 - 작은 수정을 쪼개 여러 번 푸시하지 말고 기능 단위로 묶어 한 번에 푸시한다.
-- 병렬 작업 시 `tui.py`, `page.html` 같은 큰 파일이 겹치지 않게 파일·모듈 단위로 분담한다.
+- 병렬 작업 시 `tui.py` 같은 큰 파일이나 같은 모듈(`tui_*.py`, `core_*.py`, `page_*.js`, `middleware_*.py`)이 겹치지 않게 파일·모듈 단위로 분담한다.
 
 ## 푸시 전 체크리스트
 
@@ -43,7 +44,7 @@ metadata:
 - [ ] 마크다운 변경 시 상대 링크 검사 통과 (pre-commit이 `check-links.sh`를 함께 실행)
 - [ ] `.agents/`·`llms.txt` 변경 시 `python3 tools/gen-llms-txt/gen_llms_txt.py --check` 통과 (또는 `sh .githooks/check-llms-txt.sh`)
 - [ ] 새 스킬은 frontmatter `name`(폴더 이름과 일치)·`description`·`metadata(author, origin)`를 넣고 `.agents/README.md` 목록에 등록
-- [ ] `node --check`를 못 쓰는 환경에서 JS(`page.html` 등)를 고쳤으면 최상위 `const`/`let` 선행 참조(TDZ)와 `getElementById` 대상 id 누락을 정적 스캔으로 확인한다(TDZ 1건으로 스크립트 전체가 죽어 로딩 스피너·탭 이동이 함께 막힘)
+- [ ] `node --check`를 못 쓰는 환경에서 JS(`web/page_*.js` 등)를 고쳤으면 최상위 `const`/`let` 선행 참조(TDZ)와 `getElementById` 대상 id 누락을 정적 스캔으로 확인한다(TDZ 1건으로 스크립트 전체가 죽어 로딩 스피너·탭 이동이 함께 막힘)
 - [ ] 커밋 작성자는 `silent <20176737+s1len7@users.noreply.github.com>`, AI 공동 작성자 줄 없음, 커밋 메시지는 영어
 
 ## CI 확인 타이밍
