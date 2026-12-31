@@ -12,7 +12,7 @@
 | 2. 개발 도구 · 런타임 · 보안 | [docs/setup-devtools.md](docs/setup-devtools.md) | Git, Python, VS Code, Cursor, Docker, Node.js, Bitwarden |
 | 3. 네트워크 · VPN · 원격 제어 | [docs/setup-network.md](docs/setup-network.md) | Tailscale, TailRemote, Sunshine, Proton VPN |
 | 4. AI 에이전트 · CLI · 공통 규칙 | [docs/setup-agents.md](docs/setup-agents.md) | OpenCode, Kilo, Gemini, Cline, Hermes (CLI·Desktop), Junie, Claude Code, Codex |
-| 5. 스킬 · 플러그인 · MCP · 자동화 | [docs/setup-skills-mcp.md](docs/setup-skills-mcp.md) | Humanizer, Superpowers, Context7/Playwright MCP, OpenCLI |
+| 5. 스킬 · 플러그인 · MCP · 자동화 | [docs/setup-skills-mcp.md](docs/setup-skills-mcp.md) | Humanizer, Superpowers, mattpocock/skills, Context7/Playwright MCP, OpenCLI |
 | 6. 서비스 · 대시보드 · 봇 · API · 알림 | [docs/setup-services.md](docs/setup-services.md) | Obsidian, Discord, Aside, PhoneBox, Slack Hermes, Vaaya, Happy, Codyssey, 텔레그램 |
 
 ## 기능
@@ -35,6 +35,7 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
 | 애드온 | 등록 대상 | 비고 |
 | --- | --- | --- |
 | Superpowers·Anthropic 스킬 | Claude Code, OpenCode, Kilo, Devin CLI, OpenClaw | Devin CLI는 플러그인이 없고 공용 `~/.agents/skills`를 읽어 그 폴더에 설치 (skills CLI의 devin 대상은 Windows에서 안 읽는 `~/.config/devin/skills`에 씀) |
+| [mattpocock/skills](scripts/setup-mattpocock-skills.ps1) | Claude Code, Codex, Copilot CLI, Gemini CLI, OpenCode, Kilo, Devin CLI, OpenClaw | Claude Code·Codex·Copilot CLI는 공식 플러그인, Gemini CLI는 `gemini skills install`로 engineering·productivity 두 폴더, 나머지는 skills CLI로 공개 27종을 공용 `~/.agents/skills`(OpenClaw는 `~/.openclaw/skills`)에 설치 |
 | Ponytail | Claude Code, OpenCode, Kilo, OpenClaw | Devin용 플러그인이 없고 skills CLI 설치 경로는 확인되지 않아 제외 |
 | Arena 스킬 | Junie CLI | 전역 `~/.junie/skills/arena`; 원본 실행부는 Claude Code Agent 도구에 의존 |
 | Humanizer·korean-humanizer·find-skills | 전역 `~/.agents/skills` | 에이전트별 등록 없음. 공용 스킬 폴더를 읽는 에이전트(Devin CLI 포함)가 사용 |

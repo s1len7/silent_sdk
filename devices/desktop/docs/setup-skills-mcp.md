@@ -1,4 +1,4 @@
-# 5. 스킬 · 플러그인 · MCP · 자동화 (21개 항목)
+# 5. 스킬 · 플러그인 · MCP · 자동화 (22개 항목)
 
 > `devices/desktop/README.md`에서 분리한 셋업 상세 문서입니다. 전체 설치·공통 안내는 [README.md](../README.md), 문서 목록은 [README.md](README.md)를 봅니다.
 
@@ -64,6 +64,20 @@
   - OpenCode·Kilo·Devin CLI·OpenClaw: `npx skills`로 `home-assistant-best-practices` 스킬 설치
   - silent 환경 전용 규칙은 저장소 스킬 `.agents/skills/home-assistant`에 쌓음
   - 다시 실행 시: Claude Code 플러그인이 설치돼 있고 스킬 폴더에 `SKILL.md`가 있으면 건너뜀. 빠진 부분만 설치
+
+
+## mattpocock/skills
+
+- Setup: [scripts/setup-mattpocock-skills.ps1](../scripts/setup-mattpocock-skills.ps1) ([mattpocock/skills](https://github.com/mattpocock/skills) (MIT)의 공식 플러그인 `mattpocock-skills` 27종(engineering 20·productivity 7)을 설치된 에이전트에 맞는 방식으로 설치. 저장소 `.agents/skills/`에는 그중 8종(`grilling`·`writing-for-agents`·`codebase-design`·`tdd`·`code-review`·`prototype`·`wizard`·`pr`)을 external로 추려 두었고, 이 단계는 원본 전체를 전역에 설치하는 용도)
+  - Claude Code: 공식 마켓플레이스 `claude-plugins-official`의 `mattpocock-skills` 플러그인 (사용자 범위)
+  - Codex: `codex plugin marketplace add mattpocock/skills` 후 `codex plugin add mattpocock-skills@mattpocock`
+  - Copilot CLI: `copilot plugin marketplace add mattpocock/skills` 후 `copilot plugin install mattpocock-skills@mattpocock`, `~\.copilot\settings.json`의 `extraKnownMarketplaces.mattpocock` 등록
+  - Gemini CLI: `gemini skills install https://github.com/mattpocock/skills.git --path skills/engineering`와 `--path skills/productivity` (업데이트도 같은 명령 재실행)
+  - OpenCode·Kilo·Devin CLI·OpenClaw: `npx skills`로 27종을 전역(`~\.agents\skills`, OpenClaw는 `~\.openclaw\skills`)에 설치. Devin CLI는 공용 `~\.agents\skills`를 읽어 그 폴더에 설치
+  - 다시 실행 시: Claude Code·Codex·Copilot CLI는 플러그인 목록에 있고, OpenCode·Kilo·Devin CLI·OpenClaw는 각 폴더에 27개 `SKILL.md`가 있으면 건너뜀. Gemini CLI는 매번 두 폴더를 다시 설치(업데이트)
+- 텔레메트리: 스킬 자체는 텔레메트리가 없음. 설치 도구 `npx skills`의 익명 사용 데이터 전송은 `DISABLE_TELEMETRY=1`·`DO_NOT_TRACK=1`로 끄고 실행
+- 업데이트: Claude Code `claude plugin update mattpocock-skills@claude-plugins-official`, Codex·Copilot CLI는 설치 명령 재실행, Gemini CLI는 `gemini skills install` 재실행, `npx skills update -g`
+- Codex·Copilot CLI·Gemini CLI 설치는 [원본 README](https://github.com/mattpocock/skills#installation-30-second-setup)의 안내를 따른 것이며 desktop 실기기에서의 동작은 검증 전임
 
 
 ## Arena 스킬 (Junie)
