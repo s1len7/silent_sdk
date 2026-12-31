@@ -20,9 +20,7 @@ from __future__ import annotations
 import argparse
 import glob
 import os
-import queue
 import sys
-import threading
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -44,10 +42,6 @@ VOICE_LEVEL_BANDS = 16
 VOICE_LEVEL_GAIN = 4.0
 VOICE_BAND_GAIN = 0.08
 INT16_SCALE = 32768.0
-# 리더 스레드가 밀린 프레임을 버리며 유지하는 큐 길이(80ms 프레임 기준 약 0.64초)
-VOICE_FRAME_QUEUE_MAX = 8
-MIC_QUEUE_WAIT_SECONDS = 0.5
-MIC_READER_JOIN_SECONDS = 2.0
 
 
 # 커뮤니티 모델 출처. 파일은 저장소에 넣지 않고 처음 한 번 내려받는다.
@@ -200,107 +194,23 @@ def set_stage(stage, speaker="", text=None, seconds=None):
     return record
 
 
-class MicFrameReader:
-    """마이크 입력을 전담하는 리더 스레드와 프레임 큐.
-
-    리더 스레드가 stream.read(FRAME)을 계속 호출해 매 프레임 실측 레벨을 쓰므로
-    상태 확인·STT·답변 대기 중에도 tmp/voice-level.json이 끊기지 않는다.
-    읽은 프레임은 큐에 넣고 웨이크워드 루프와 record_utterance가 꺼내 쓴다.
-    """
-
-    def __init__(self, stream, max_frames=VOICE_FRAME_QUEUE_MAX):
-        self._stream = stream
-        self._queue = queue.Queue(maxsize=max_frames)
-        self._stop = threading.Event()
-        self._thread = threading.Thread(target=self._run, name="mic-frame-reader", daemon=True)
-
-    def start(self):
-        self._thread.start()
-        return self
-
-    def is_alive(self):
-        return self._thread.is_alive()
-
-    def _run(self):
-        while not self._stop.is_set():
-            try:
-                frame, _ = self._stream.read(FRAME)
-            except Exception as exc:  # 스트림이 닫히면 리더를 끝낸다 (정상 종료는 finally의 stop이 표시)
-                if not self._stop.is_set():
-                    silent_log.log("warn", "mic read failed", error=str(exc))
-                break
-            try:
-                write_voice_level(frame)
-            except Exception as exc:  # 레벨 기록 실패가 마이크 읽기와 웨이크워드를 멈추지 않게 한다
-                silent_log.log("warn", "voice level write failed", error=str(exc))
-            self._push_latest(frame)
-
-    def _push_latest(self, frame):
-        """큐가 가득 차면 가장 오래된 프레임을 버리고 최신 프레임을 넣는다(리더는 블록하지 않는다)."""
-        try:
-            self._queue.put_nowait(frame)
-            return
-        except queue.Full:  # 소비자가 밀려 있으면 가장 오래된 프레임부터 버린다
-            pass
-        try:
-            self._queue.get_nowait()
-        except queue.Empty:  # 소비자가 그사이 비웠으면 바로 넣는다
-            pass
-        try:
-            self._queue.put_nowait(frame)
-        except queue.Full:  # 이번 프레임도 못 넣으면 버린다 (레벨은 이미 기록됨)
-            pass
-
-    def read_frame(self, timeout=MIC_QUEUE_WAIT_SECONDS):
-        """큐에서 다음 프레임을 꺼낸다. 시간 안에 들어오지 않으면 None."""
-        try:
-            return self._queue.get(timeout=timeout)
-        except queue.Empty:  # 아직 새 프레임이 들어오지 않음
-            return None
-
-    def drain(self):
-        """밀린 프레임을 모두 버린다(대화 중 소비되지 않은 과거 소리)."""
-        while True:
-            try:
-                self._queue.get_nowait()
-            except queue.Empty:  # 비었으면 완료
-                return
-
-    def stop(self):
-        """리더 스레드를 멈추고 잠시 기다린다(진행 중인 read가 끝나면 스스로 종료)."""
-        self._stop.set()
-        if self._thread.is_alive():
-            self._thread.join(timeout=MIC_READER_JOIN_SECONDS)
-        if self._thread.is_alive():
-            silent_log.log("warn", "mic reader did not stop in time")
-
-
 def record_utterance(stream, max_seconds=RECORD_MAX_SECONDS, silence_seconds=RECORD_SILENCE_SECONDS):
     """호출어 뒤 발화를 녹음한다. 말한 뒤 침묵이 이어지면 멈춘다.
 
-    MicFrameReader를 넘기면 리더 스레드가 레벨을 대신 기록하므로 큐에서 프레임만 꺼내고,
-    일반 마이크 스트림을 넘기면 여기서 직접 읽어 매 프레임 레벨도 기록한다(단독 호출·테스트용).
+    마이크 프레임을 읽을 때마다 실측 레벨(tmp/voice-level.json)도 함께 기록한다.
     """
     import numpy as np
 
-    from_reader = isinstance(stream, MicFrameReader)
     frames = []
     silence = 0.0
     spoke = False
     elapsed = 0.0
     while elapsed < max_seconds:
-        if from_reader:
-            frame = stream.read_frame()
-            if frame is None:
-                if not stream.is_alive():
-                    break
-                continue
-        else:
-            frame, _ = stream.read(FRAME)
-            try:
-                write_voice_level(frame)
-            except Exception as exc:  # 레벨 기록 실패가 녹음을 멈추지 않게 로그만 남긴다
-                silent_log.log("warn", "voice level write failed", error=str(exc))
+        frame, _ = stream.read(FRAME)
+        try:
+            write_voice_level(frame)
+        except Exception as exc:  # 레벨 기록 실패가 녹음을 멈추지 않게 로그만 남긴다
+            silent_log.log("warn", "voice level write failed", error=str(exc))
         frames.append(frame[:, 0].copy())
         elapsed += FRAME / SAMPLE_RATE
         rms = float(np.sqrt(np.mean(frame.astype("float32") ** 2)))
@@ -461,51 +371,48 @@ def run_mic(args) -> int:
     last_diag_at = 0.0
     last_detected_at = None
     with sd.InputStream(samplerate=SAMPLE_RATE, channels=1, dtype="int16", blocksize=FRAME) as stream:
-        reader = MicFrameReader(stream).start()
-        try:
-            while True:
-                frame = reader.read_frame()
-                if frame is None:  # 아직 새 프레임이 없으면 다음 차례에 다시 확인한다
-                    continue
-                pred = model.predict(frame[:, 0])
-                score = max(pred.values())
-                if score >= 0.1:  # 후보 점수는 판단할 때마다 남긴다
-                    silent_log.log("debug", "wake score", score=round(float(score), 4))
-                if time.time() - last_diag_at >= 5.0 or score >= 0.1:
-                    last_diag_at = time.time()
-                    _stage["last_score"] = round(float(score), 4)
-                    _stage["threshold"] = args.threshold
-                    _stage["last_detected_at"] = last_detected_at
-                    _stage["model"] = args.model
-                    _write_diagnostics()
-                if score >= args.threshold and time.time() - last_trigger > args.cooldown:
-                    last_trigger = time.time()
-                    last_detected_at = last_trigger
-                    _stage["last_score"] = round(float(score), 4)
-                    _stage["threshold"] = args.threshold
-                    _stage["last_detected_at"] = last_detected_at
-                    _stage["model"] = args.model
-                    core.write_voice_state("LISTENING")
-                    silent_log.log("info", "wake word detected", score=round(float(score), 4), profile=args.profile)
-                    set_stage("listening", speaker=speak_name(args.profile))
-                    try:
-                        import winsound
-                        winsound.Beep(BEEP_HZ, BEEP_MS)
-                    except Exception:  # 비프는 없는 OS(테스트·리눅스)에서만 건너뛴다
-                        pass
-                    try:
-                        result = trigger_voice(args.profile, args.dry_run, stream=reader, dummy_message=args.dummy_message)
-                    except Exception as exc:  # 한 번의 실패로 리스너가 멈추지 않게 기록하고 계속
-                        silent_log.log("error", "voice trigger failed", error=str(exc))
-                        set_stage("error", speaker=speak_name(args.profile))
-                        result = {"ok": False, "error": str(exc)}
-                    finally:
-                        core.write_voice_state("IDLE")
-                    silent_log.log("info", "voice trigger result", result=str(result))
-                    reader.drain()  # 대화 중 쌓인 프레임을 버리고 다음 호출어를 기다린다
-                    model.reset()
-        finally:
-            reader.stop()
+        while True:
+            frame, _ = stream.read(FRAME)
+            try:
+                write_voice_level(frame)
+            except Exception:
+                pass
+            pred = model.predict(frame[:, 0])
+            score = max(pred.values())
+            if score >= 0.1:  # 후보 점수는 판단할 때마다 남긴다
+                silent_log.log("debug", "wake score", score=round(float(score), 4))
+            if time.time() - last_diag_at >= 5.0 or score >= 0.1:
+                last_diag_at = time.time()
+                _stage["last_score"] = round(float(score), 4)
+                _stage["threshold"] = args.threshold
+                _stage["last_detected_at"] = last_detected_at
+                _stage["model"] = args.model
+                _write_diagnostics()
+            if score >= args.threshold and time.time() - last_trigger > args.cooldown:
+                last_trigger = time.time()
+                last_detected_at = last_trigger
+                _stage["last_score"] = round(float(score), 4)
+                _stage["threshold"] = args.threshold
+                _stage["last_detected_at"] = last_detected_at
+                _stage["model"] = args.model
+                core.write_voice_state("LISTENING")
+                silent_log.log("info", "wake word detected", score=round(float(score), 4), profile=args.profile)
+                set_stage("listening", speaker=speak_name(args.profile))
+                try:
+                    import winsound
+                    winsound.Beep(BEEP_HZ, BEEP_MS)
+                except Exception:
+                    pass
+                try:
+                    result = trigger_voice(args.profile, args.dry_run, stream=stream, dummy_message=args.dummy_message)
+                except Exception as exc:  # 한 번의 실패로 리스너가 멈추지 않게 기록하고 계속
+                    silent_log.log("error", "voice trigger failed", error=str(exc))
+                    set_stage("error", speaker=speak_name(args.profile))
+                    result = {"ok": False, "error": str(exc)}
+                finally:
+                    core.write_voice_state("IDLE")
+                silent_log.log("info", "voice trigger result", result=str(result))
+                model.reset()
 
 
 def main() -> int:
