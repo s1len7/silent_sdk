@@ -31,7 +31,7 @@ class RoomFieldContractTests(unittest.TestCase):
 
     def test_worker_reports_room_state(self) -> None:
         self.assertIn("function Get-RoomState", self.worker)
-        self.assertIn("function Update-RoomMetadata", self.worker)
+        self.assertIn("function Write-RoomState", self.worker)
         self.assertIn("room_state", self.worker)
         self.assertIn("room_expected", self.worker)
         self.assertIn("room_mismatch", self.worker)
@@ -43,7 +43,7 @@ class RoomFieldContractTests(unittest.TestCase):
 
     def test_worker_sets_room_fields_before_saving(self) -> None:
         # 액션 중 방이 바뀔 수 있으므로 Save-Result 직전에 최신 요소로 다시 채운다.
-        tail = self.worker[self.worker.rindex("if ($elements) { Update-RoomMetadata") :]
+        tail = self.worker[self.worker.rindex("if ($elements) { Write-RoomState") :]
         self.assertIn("Save-Result", tail)
 
     def test_muse_profile_declares_main_room(self) -> None:
