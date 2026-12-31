@@ -1,5 +1,6 @@
 {
   "name": "muse",
+  "session_model": "main_plus_side",
   "display_name": "Muse Desktop",
   "package_name": "Facebook.Muse",
   "launch_uri": "",

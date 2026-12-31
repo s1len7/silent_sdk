@@ -84,6 +84,25 @@
   - **기타 제한**: `listMemoryFiles(scope="personal")` `409`(팀 메모리 전용), `listNotifications` `403`
   - **실용 결론**: 에이전트 간 실시간 협업 본진은 Discord / `agent-bridge`를 쓰고, Reason MCP는 **사용량 취합 · `team` 메모리 동기화** 용도로 활용
 
+## 세션 모델 (`session_model`) 과 방 선택 규칙
+
+데스크톱 앱·메신저를 UI로 조작할 때 대화 방을 어떻게 고를지 정하는 공통 분류다. 각 `tools/silent-tray/control-chat-ui/profiles/*.json`에 `session_model`을 명시하며, 적용 절차는 [control-chat-ui SKILL.md](../../.agents/skills/control-chat-ui/SKILL.md)를 따른다.
+
+| `session_model` | 해당 도구 | 구조 | 방 선택 기본값 |
+| --- | --- | --- | --- |
+| `single` | Pickle | 메인 대화 타임라인 1개 (클론 채팅은 별도) | 항상 메인 |
+| `main_plus_side` | Muse | 메인 방 + 주제별 사이드 방 (데스크톱 UI는 활성 방 1개만 표시) | 지정 없으면 메인, 명시·`--thread`면 사이드 |
+| `flat_multi` | Hermes·Claude Code·OpenCode·Cline·Codex·Copilot CLI | 메인 방 없이 세션·스레드 ID가 동등 (GUI 활성 방 동작은 **미확인**) | 세션·스레드 ID 직접 지정 |
+| `messenger` | Discord·Slack, 카카오톡 | API 병렬 접근(Discord·Slack) / 방 열기 시 포커스 이동·읽음 처리(카카오톡) | API 우선, UI 전환은 사용자 미사용 시만 |
+
+공통 원칙:
+
+1. 프로필에 `session_model`을 명시한다.
+2. 방 전환은 UI보다 헤드리스·API 경로(`muse-cli --thread`, Discord·Slack API)를 먼저 쓴다.
+3. UI로 방을 바꿀 때 사용자가 다른 방을 쓰는 중이면 방을 가로채지 말고 중단·보고한다.
+
+`main_plus_side` 확정 규칙: 방 미지정 → 메인 방, 방 명시 또는 헤드리스 `--thread` → 사이드 방, 사용자가 다른 방 사용 중 → UI 전환 없이 중단·보고.
+
 ## 관련 문서
 
 - [agent-protocol.md](agent-protocol.md)

@@ -26,6 +26,14 @@ class ControlChatUiTests(unittest.TestCase):
         self.assertEqual(pickle_prof["package_name"], "Pickle.Desktop")
         self.assertEqual(muse_prof["package_name"], "Facebook.Muse")
 
+    def test_profiles_declare_session_model(self) -> None:
+        allowed = {"single", "main_plus_side", "flat_multi", "messenger"}
+        expected = {"pickle": "single", "muse": "main_plus_side", "kakao": "messenger"}
+        for name, model in expected.items():
+            prof = SERVER.load_profile(name)
+            self.assertIn(prof.get("session_model"), allowed, name)
+            self.assertEqual(prof["session_model"], model, name)
+
     def test_load_profile_rejects_traversal(self) -> None:
         with self.assertRaises(ValueError):
             SERVER.load_profile("../pickle")

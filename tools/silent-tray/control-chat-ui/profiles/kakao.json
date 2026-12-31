@@ -2,6 +2,7 @@
   "backend": "kakao_win32",
   "display_name": "KakaoTalk for Windows",
   "name": "kakao",
+  "session_model": "messenger",
   "process_names": [
     "KakaoTalk"
   ],
