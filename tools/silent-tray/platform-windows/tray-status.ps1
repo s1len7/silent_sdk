@@ -404,13 +404,15 @@ function Get-PeriodicTaskInfo {
         try {
             $info = Get-ScheduledTaskInfo -TaskName $name -ErrorAction Stop
             $last = $info.LastRunTime.ToString('MM-dd HH:mm')
-            $result = if ($info.LastTaskResult -eq 0) { 'ok' } else { "result $($info.LastTaskResult)" }
+            $isOk = ($info.LastTaskResult -eq 0)
+            $result = if ($isOk) { 'ok' } else { "result $($info.LastTaskResult)" }
             $next = if ($info.NextRunTime) { ", next $($info.NextRunTime.ToString('HH:mm'))" } else { '' }
             $text = "$([char]::ConvertFromUtf32(0x1F550)) $label - last $last $result$next"
         } catch {
+            $isOk = $false
             $text = "$([char]::ConvertFromUtf32(0x1F550)) $label - task not found"
         }
-        $infos += @{ Text = $text }
+        $infos += @{ Text = $text; Ok = $isOk }
     }
     return $infos
 }
@@ -702,8 +704,11 @@ function Sync-TrayIcon {
     # 상태가 그대로면 메뉴를 다시 만들지 않는다. 매번 새로 만들면 열릴 때
     # 크기가 다시 계산돼 크게 한 번, 작게 한 번 두 번 그려진다.
     $voiceBackend = Get-VoiceBackend
+    # 예약 작업은 실패한 것만 경고로 보여 준다.
+    $periodic = @(Get-PeriodicTaskInfo | Where-Object { -not $_.Ok })
     $menuSig = ($infos | ForEach-Object { $_.Text }) -join '|'
     $menuSig += "|$sshText|voice=$voiceBackend"
+    $menuSig += '|' + (($periodic | ForEach-Object { $_.Text }) -join '|')
     if ($script:lastMenuSig -eq $menuSig -and $menu.Items.Count -gt 0) { return }
     $script:lastMenuSig = $menuSig
     # Dispose old items instead of only clearing; Clear alone leaks handles
@@ -711,11 +716,13 @@ function Sync-TrayIcon {
     $menu.SuspendLayout()
     foreach ($oldItem in @($menu.Items)) { $oldItem.Dispose() }
     $menu.Items.Clear()
-    foreach ($info in $infos) {
-        $label = $info.Text
-        if (-not $info.Alive -and $info.Service.Task) { $label += ' (click to restart)' }
-        $item = $menu.Items.Add($label)
+    # 개별 프로세스 목록은 TUI로 넘기고 메뉴에는 요약 1줄과 이상 경고만 남긴다.
+    $summaryItem = $menu.Items.Add("실행 중 $ok / $($counted.Count)")
+    $summaryItem.Enabled = $false
+    $problemInfos = @($infos | Where-Object { (-not $_.ExpectedOff) -and ((-not $_.Alive) -or (-not $_.PortOk)) })
+    foreach ($info in $problemInfos) {
         if (-not $info.Alive -and $info.Service.Task) {
+            $item = $menu.Items.Add("⚠ $($info.Service.Name) - 중지됨 (클릭해 재시작)")
             $taskName = $info.Service.Task
             $logPath = Join-Path $scriptDir 'tray-events.log'
             $item.Add_Click({
@@ -765,14 +772,15 @@ $timer.Stop(); $timer.Dispose()
                 $timer.Start()
             }.GetNewClosure())
         } else {
+            $detail = if (-not $info.Alive) { '중지됨' } else { "포트 $($info.Service.Port) 무응답" }
+            $item = $menu.Items.Add("⚠ $($info.Service.Name) - $detail")
             $item.Enabled = $false
         }
     }
-    $periodic = Get-PeriodicTaskInfo
-    if (@($periodic).Count -gt 0) {
+    if ($periodic.Count -gt 0) {
         $menu.Items.Add('-') | Out-Null
         foreach ($p in $periodic) {
-            $item = $menu.Items.Add($p.Text)
+            $item = $menu.Items.Add("⚠ $($p.Text)")
             $item.Enabled = $false
         }
     }
