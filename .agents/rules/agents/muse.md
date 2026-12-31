@@ -1,6 +1,6 @@
 # Muse 전용 지침서
 
-> **Muse 전용 규칙의 단일 정본**. [공통 지침](../../../AGENTS.md)을 우선하고 충돌은 보고한다. what·경계만 적고 상세 how는 [Muse 운용 절차](../../../docs/architecture/muse/operating-procedure.md)에 둔다(필요할 때만 연다).
+> **Muse 전용 규칙의 단일 정본**. 공통 지침 `AGENTS.md`을 우선하고 충돌은 보고한다. what·경계만 적고 상세 how는 [Muse 운용 절차](../../../docs/architecture/muse/operating-procedure.md)에 둔다(필요할 때만 연다).
 
 ## 1. 환경·보안 경계
 

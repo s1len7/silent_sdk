@@ -1,6 +1,6 @@
 # .agents
 
-특정 에이전트에 묶지 않는 AI 에이전트 공통 자산(규칙 상세·스킬)과 Claude Code 전용 자산의 원본을 두는 폴더다. 핵심 원칙(`What`)은 루트 [AGENTS.md](../AGENTS.md)에 있고, 상세 규칙(`How`)은 `.agents/rules/`에, 실행 절차는 `.agents/skills/`에 둔다. 지침·스킬·서브에이전트·MCP 등록 구조는 [AI 에이전트 워크스페이스 문서 구조](../docs/architecture/agent-workspace-structure.md)를 본다.
+특정 에이전트에 묶지 않는 AI 에이전트 공통 자산(규칙 상세·스킬)과 Claude Code 전용 자산의 원본을 두는 폴더다. 핵심 원칙(`What`)은 루트 [AGENTS.md](../AGENTS.md)에 있고, 상세 규칙(`How`)은 `.agents/rules/`에, 실행 절차는 `.agents/skills/`에 둔다. 지침·스킬·서브에이전트·MCP 등록 구조는 AI 에이전트 워크스페이스 문서 구조(`docs/architecture/agent-workspace-structure.md`)를 본다.
 
 ## 구조
 
@@ -34,7 +34,7 @@
 | `agents/` | Claude Code 전용 | 추적 | Claude Code (`.claude/agents` 정션) | 서브에이전트 정의 원본 ([`docs-reviewer`](agents/docs-reviewer.md)) |
 | `output-styles/` | Claude Code 전용 | 추적 | Claude Code (`.claude/output-styles`) | 출력 스타일 정의 ([`silent-report`](output-styles/silent-report.md)) |
 
-- `.claude/` 정션 연결, 전역(`~/`) 연동, 에이전트별 읽기·복사 방식의 전체 설계는 [AI 에이전트 워크스페이스 문서 구조](../docs/architecture/agent-workspace-structure.md)를 본다.
+- `.claude/` 정션 연결, 전역(`~/`) 연동, 에이전트별 읽기·복사 방식의 전체 설계는 AI 에이전트 워크스페이스 문서 구조(`docs/architecture/agent-workspace-structure.md`)를 본다.
 - 스킬을 쓰는 스크립트는 이 폴더가 없어도 실패하지 않게 만든다.
 
 ## 규칙 목록 (`.agents/rules/`)
