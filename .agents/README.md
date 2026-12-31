@@ -85,8 +85,18 @@
 | [gmail-inbox-action](skills/gmail-inbox-action/SKILL.md) | Gmail 수신 메일을 읽고 판단해 보고하거나 넘길 때 | 자체 작성 |
 | [answer-scope-first](skills/answer-scope-first/SKILL.md) | 답변 결론·범위·선택지 제시 형식을 맞출 때 | 자체 작성 |
 | [tui-design](skills/tui-design/SKILL.md) | 터미널 UI(TUI) 설계·목업(.mock 프레임·HTML 갤러리)·구현(Ink·Textual·Bubble Tea·Ratatui·gum)·대비·테마·감사할 때 | [diegomarino/tui-design](https://github.com/diegomarino/tui-design) (`skills/tui-design`, MIT, 커밋 bc81639c) |
+| [grilling](skills/grilling/SKILL.md) | 계획·결정·아이디어를 질문 라운드로 캐물어 합의에 이를 때 | [mattpocock/skills](https://github.com/mattpocock/skills) (`skills/productivity/grilling`, MIT, 커밋 558baad3) |
+| [writing-for-agents](skills/writing-for-agents/SKILL.md) | 에이전트가 읽는 문서(SKILL.md·AGENTS.md·포인터) 작성 원칙 | [mattpocock/skills](https://github.com/mattpocock/skills) (`skills/productivity/writing-for-agents`, MIT, 커밋 558baad3) |
+| [codebase-design](skills/codebase-design/SKILL.md) | deep module 설계 어휘(module·interface·seam·adapter) | [mattpocock/skills](https://github.com/mattpocock/skills) (`skills/engineering/codebase-design`, MIT, 커밋 558baad3) |
+| [tdd](skills/tdd/SKILL.md) | 테스트 우선(red-green-refactor) 기능 구현·버그 수정 | [mattpocock/skills](https://github.com/mattpocock/skills) (`skills/engineering/tdd`, MIT, 커밋 558baad3) |
+| [code-review](skills/code-review/SKILL.md) | 기준점 이후 변경을 Standards·Spec 두 축으로 리뷰 | [mattpocock/skills](https://github.com/mattpocock/skills) (`skills/engineering/code-review`, MIT, 커밋 558baad3) |
+| [prototype](skills/prototype/SKILL.md) | 설계 질문에 답하는 버려질 프로토타입 제작 | [mattpocock/skills](https://github.com/mattpocock/skills) (`skills/engineering/prototype`, MIT, 커밋 558baad3) |
+| [wizard](skills/wizard/SKILL.md) | 사람만 하는 수동 절차를 대화형 bash 마법사로 제작 | [mattpocock/skills](https://github.com/mattpocock/skills) (`skills/engineering/wizard`, MIT, 커밋 558baad3) |
+| [pr](skills/pr/SKILL.md) | PR 본문(Summary·Evidence·Merge Danger) 작성 템플릿 | [mattpocock/skills](https://github.com/mattpocock/skills) (`skills/engineering/pr`, MIT, 커밋 558baad3) |
 
 `skill-creator`는 이름이 같은 스킬이 둘 있다. Claude Code는 전역 플러그인 원본(`example-skills:skill-creator`)을 참조하고, 나머지 에이전트는 이 저장소 공유본을 참조한다. 전역 `~/.agents/skills/skill-creator/` 원본은 공유본보다 우선하지 않는다.
+
+`mattpocock/skills`에서 가져온 8개 스킬은 desktop 셀업([`setup-mattpocock-skills.ps1`](../devices/desktop/scripts/setup-mattpocock-skills.ps1))이 원본 플러그인 27종을 전역에도 설치하므로 전역 `~/.agents/skills/`와 저장소 `.agents/skills/`에 같은 이름이 함께 있을 수 있다. silent_sdk 안에서는 저장소 사본을 정본으로 본다.
 
 ## 새 스킬을 추가할 때
 
