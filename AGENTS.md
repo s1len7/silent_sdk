@@ -105,6 +105,7 @@
 - 주소는 IP 대신 **호스트명(hostname)** 기본 (영문 소문자·숫자·하이픈만).
 - 주석은 한글, 로그·콘솔 출력은 영어로 작성할 것 (장비 `AGENTS.md` 예외 우선).
 - 파일 로그는 `logfmt` 원본, 수준은 `debug`·`info`·`warn`·`error` 4개만 사용할 것. 파일 로그는 `silent-log` 모듈(`Write-LogfmtFile` 등)로만 쓰고 직접 이어 붙이지 말 것 (`.githooks/check-silent-log.sh` 검사, 예외는 사유 주석).
+- **필수 로그 4지점**: 시작·종료, 상태 전환·분기, 외부 경계 호출(결과 코드·소요 ms), 실패·예외·폴백에서 반드시 로그를 남길 것 (상세: [coding-and-logging.md §6](.agents/rules/coding-and-logging.md)).
 - 한글 리터럴 `.ps1`은 UTF-8 BOM 저장, 한글 인자는 UTF-8 파일로 전달할 것 (`.githooks/pre-commit` 검사).
 - 탐색기 더블클릭용 `.ps1`에는 같은 이름의 `.bat` 래퍼와 마지막 줄 `pause`를 함께 둘 것.
 - **언제 열 것**: 코드·설정·호스트명·주석·로그(`logfmt`)·`.ps1`/`.bat` 수정 전에 [.agents/rules/coding-and-logging.md](.agents/rules/coding-and-logging.md), 새 설정·상태 파일(`config.json`·`state.json`) 생성 시 [config-hygiene 스킬](.agents/skills/config-hygiene/SKILL.md), `.env`·비밀값 주입 코드 작성 시 [dotenv-secret 스킬](.agents/skills/dotenv-secret/SKILL.md)을 열 것.

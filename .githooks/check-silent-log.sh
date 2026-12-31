@@ -3,11 +3,18 @@
 # (또는 간접 로드되는 lib.sh / lib.ps1)를 실제로 로드·호출하는지 검사한다.
 # 또 tools/**/*.ps1 및 tools/**/*.py가 파일 로그를 직접 이어 붙이지 않는지 검사한다.
 # 스테이징되거나 인자로 지정된 tools/**/*.py가 print()를 쓰면서 silent_log를 안 쓰면 막는다.
+# 스테이징된 추가 줄의 무음 예외 처리(bare `except:`, 본문이 `pass`뿐인 except, 빈 `catch {}`)와
+# tools/ PowerShell·Bash가 silent-log 대신 Write-Host·echo로 콘솔 출력을 하는 경우를 막는다.
 # 결과 출력·JSONL 기록 등 본래 목적인 경우는 같은 줄에 'silent-log-exception: 사유' 주석을 단다.
 # 사용법:
-#   check-silent-log.sh              전체 셋업/로그 직접 쓰기 + 스테이징된 Python print() 검사
+#   check-silent-log.sh              전체 셋업/로그 직접 쓰기 + 스테이징된 파일 검사
+#   check-silent-log.sh --all        no-arg와 같음 (CI의 pre-commit --all에서 호출)
 #   check-silent-log.sh <파일>...    지정한 파일만 검사
 set -eu
+
+if [ "$#" -gt 0 ] && [ "$1" = "--all" ]; then
+    shift
+fi
 
 if [ $# -gt 0 ]; then
     files=""
@@ -96,6 +103,112 @@ for f in $py_candidates; do
         echo "print without silent-log: $f (use silent_log from tools/silent-log, or add silent-log-exception comment)"
         fail=1
     fi
+done
+
+# 무음 예외 삼키기 검사: 인자가 있으면 해당 파일 전체, 없으면 스테이징된 추가 줄만 본다.
+if [ $# -gt 0 ]; then
+    exc_candidates="$*"
+else
+    exc_candidates=$(git diff --cached --name-only --diff-filter=ACMR -- 'tools/*' 'devices/*' 2>/dev/null || true)
+fi
+for f in $exc_candidates; do
+    case "$f" in
+        tools/silent-log/*|*/upstream/*|*/tests/*|*/test/*|*/node_modules/*) continue ;;
+        */test_*.py|*_test.py|*.test.ts|*.test.js|*.test.mjs) continue ;;
+        tools/*.py|devices/*.py|tools/*.ps1|devices/*.ps1|tools/*.js|tools/*.mjs|tools/*.ts|tools/*.jsx|tools/*.tsx|devices/*.js|devices/*.mjs|devices/*.ts) ;;
+        *) continue ;;
+    esac
+    [ -f "$f" ] || continue
+    added=""
+    if [ $# -eq 0 ]; then
+        added=$(git diff --cached -U0 -- "$f" | awk '
+            /^@@ / {
+                split($3, hunk, ",")
+                start = substr(hunk[1], 2) + 0
+                count = (hunk[2] == "" ? 1 : hunk[2] + 0)
+                for (i = 0; i < count; i++) printf "%d ", start + i
+            }
+        ')
+        [ -n "$added" ] || continue
+    fi
+    hits=$(LC_ALL=C awk -v nums="$added" -v path="$f" '
+        function trim(s) { sub(/^[ \t\r]+/, "", s); sub(/[ \t\r]+$/, "", s); return s }
+        function has_reason(s) { return s ~ /(#|\/\/)[ \t]*[^ \t\r]/ }
+        function strip_comment(s) {
+            if (path ~ /\.(js|jsx|ts|tsx|mjs)$/) sub(/\/\/.*/, "", s)
+            else sub(/#.*/, "", s)
+            return s
+        }
+        BEGIN {
+            if (nums != "") {
+                n = split(nums, list, " ")
+                for (i = 1; i <= n; i++) want[list[i] + 0] = 1
+            }
+        }
+        { lines[NR] = $0 }
+        END {
+            for (ln = 1; ln <= NR; ln++) {
+                if (nums != "" && !(ln in want)) continue
+                cur = lines[ln]
+                nxt = (ln < NR) ? lines[ln + 1] : ""
+                body = strip_comment(cur)
+                next_body = strip_comment(nxt)
+                if (path ~ /\.py$/) {
+                    if (cur ~ /^[ \t]*except[ \t]*:/) {
+                        if (!has_reason(cur)) printf "line %d: silent bare except: %s\n", ln, trim(cur)
+                        continue
+                    }
+                    if (cur ~ /^[ \t]*except([ \t(]|:)/) {
+                        if (body ~ /:[ \t]*pass[ \t]*$/ || (body ~ /:[ \t]*$/ && trim(next_body) == "pass")) {
+                            if (!has_reason(cur) && !has_reason(nxt)) printf "line %d: except with pass-only body: %s\n", ln, trim(cur)
+                        }
+                    }
+                } else {
+                    if (body ~ /catch([ \t]*\[[^]]*\])?([ \t]*\([^)]*\))?[ \t]*\{[ \t]*\}/) {
+                        if (!has_reason(cur)) printf "line %d: empty catch block: %s\n", ln, trim(cur)
+                        continue
+                    }
+                    if (body ~ /catch([ \t]*\[[^]]*\])?([ \t]*\([^)]*\))?[ \t]*\{[ \t]*$/ && trim(nxt) ~ /^\}/) {
+                        if (!has_reason(cur) && !has_reason(nxt)) printf "line %d: empty catch block: %s\n", ln, trim(cur)
+                    }
+                }
+            }
+        }
+    ' "$f")
+    if [ -n "$hits" ]; then
+        echo "silent exception swallow: $f (log the failure, or add a reason comment or silent-log-exception)"
+        echo "$hits"
+        fail=1
+    fi
+done
+
+# PowerShell·Bash 콘솔 출력 우회 검사: 인자가 있으면 해당 파일, 없으면 스테이징된 파일만 검사
+if [ $# -gt 0 ]; then
+    console_candidates="$*"
+else
+    console_candidates=$(git diff --cached --name-only --diff-filter=ACMR -- 'tools/*' 2>/dev/null || true)
+fi
+for f in $console_candidates; do
+    case "$f" in
+        tools/silent-log/*|*/upstream/*|*/tests/*|*/test/*|*/test_*|*.test.*) continue ;;
+        tools/*.ps1|tools/*.sh) ;;
+        *) continue ;;
+    esac
+    [ -f "$f" ] || continue
+    case "$f" in
+        *.ps1)
+            if grep -qE '^[[:space:]]*Write-Host\b' "$f" && ! grep -qE 'Write-LogConsole|Write-Logfmt|silent-log\.ps1|silent_log' "$f" && ! grep -qE 'silent-log-exception:[[:space:]]*[^[:space:]]' "$f"; then
+                echo "Write-Host without silent-log: $f (use Write-LogConsole from tools/silent-log, or add silent-log-exception comment)"
+                fail=1
+            fi
+            ;;
+        *.sh)
+            if grep -qE '^[[:space:]]*echo([[:space:]]|$)' "$f" && ! grep -qE 'log_console|silent-log\.sh|silent_log' "$f" && ! grep -qE 'silent-log-exception:[[:space:]]*[^[:space:]]' "$f"; then
+                echo "echo without silent-log: $f (use log_console from tools/silent-log, or add silent-log-exception comment)"
+                fail=1
+            fi
+            ;;
+    esac
 done
 
 exit "$fail"
