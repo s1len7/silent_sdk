@@ -244,7 +244,7 @@ python "$HOME\silent_sdk\tools\silent-tray\monitor-server.py" --remove-user <아
 
 넥서스 화면의 음성 반응 오브는 말소리 크기(에너지)에 따라 부드럽게 밝아지고 커집니다. 오브 아래·채팅창 위 중앙에는 스펙트럼 애널라이저가 `▁▂▃▄▅▆▇█` 막대그래프로 나오며, 기본값은 현재 테마 팔레트 추종입니다(옵션으로 레인보우 그라데이션 가능).
 
-- 실측 레벨: 음성 인식 쪽이 `core.write_voice_level(level, bands)`로 `tmp/voice-level.json`에 `0.0~1.0` 값을 원자적 UTF-8 JSON(`ts`, `level`, `bands`)으로 씁니다. TUI·웹 넥서스는 `core.read_voice_level()`로 2초 이내의 신선한 값만 읽고, 파일이 없거나 오래됐거나 파손됐으면 `None`으로 봅니다.
+- 실측 레벨: 음성 인식 쪽(`wakeword.py`)의 마이크 리더 스레드가 `core.write_voice_level(level, bands)`로 `tmp/voice-level.json`에 `0.0~1.0` 값을 원자적 UTF-8 JSON(`ts`, `level`, `bands`)으로 씁니다. 호출어 대기뿐 아니라 상태 확인·STT 녹음 중에도 매 프레임 갱신되어 실측이 끊기지 않습니다. TUI·웹 넥서스는 `core.read_voice_level()`로 2초 이내의 신선한 값만 읽고, 파일이 없거나 오래됐거나 파손됐으면 `None`으로 봅니다.
 - 실측(`source="live"`)이 있으면 그 레벨·대역을 그대로 쓰고(실측이 0.0이면 0.0 그대로), 없으면 화면 상태에 따른 결정론적 파형(`source="simulated"`)을 씁니다. `IDLE`(마이크 꺼짐·무음)은 레벨 0.0·대역 모두 0.0이라 스펙트럼이 아예 표시되지 않고, `LISTENING`·`PROCESSING`·`SPEAKING`은 활발한 파형입니다.
 - `core.resolve_voice_energy(state, frame, num_bars=16)`가 막대 수에 맞춘 `(level, bands, source)`를 돌려주고, 콘솔 `run_tui()`와 웹 `/api/frame`(`web/tui_page.py`)이 같은 결과를 `render_nexus_frame(..., voice_level=..., voice_bands=...)`에 넘겨 터미널과 웹이 1:1로 같게 표시합니다.
 - 막대는 `tui.render_spectrum_bars()`가 폭·높이에 맞춰 막대 수를 줄이고 `▁▂▃▄▅▆▇█` 높이로 그리며, 막대 묶음은 할당 영역(화면) 기준 좌우 가운데 정렬입니다. 모든 대역이 0 이하(완전 무음)이면 낮은 막대(`▁`)조차 그리지 않고 빈 출력을 돌려줘 아무것도 표시되지 않습니다. 화면이 좁거나 낮으면 1줄로 줄어들거나 생략되고, SYS 패널·채팅창과는 겹치지 않습니다.
