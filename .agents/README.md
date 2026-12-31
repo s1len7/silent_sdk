@@ -48,6 +48,30 @@
   - 도구·우회 경로를 몰라 못 함 → **스킬** 보강 (검증 명령·절차)
   - 어느 규칙·스킬을 읽을지 못 찾음 → **지침** 보강 (`AGENTS.md` 라우팅)
 
+```mermaid
+flowchart TB
+    G["지침 (AGENTS.md)<br/>최상위 라우팅 · 전역 불변 원칙"]
+    subgraph RULES["규칙 (rules/) — 무엇이 되고 / 안 되는지"]
+        R1["R1 보고 · 표기 · 선택지"]
+        R2["R2 검증 · 보안 · 실장비"]
+        R3["R3 커밋 · 저장소"]
+    end
+    subgraph SKILLS["스킬 (skills/) — 어떻게 하는지"]
+        S1["S1 git-sync"]
+        S2["S2 verification"]
+        S3["S3 team-delegation"]
+    end
+    G -->|라우팅| RULES
+    G -->|라우팅| SKILLS
+    R1 -.->|제약| S1
+    R1 -.->|제약| S2
+    R2 -.->|제약| S1
+    R2 -.->|제약| S2
+    R2 -.->|제약| S3
+    R3 -.->|제약| S1
+    R3 -.->|제약| S3
+```
+
 ## 규칙 목록 (`.agents/rules/`)
 
 | 파일 | 주제 |
