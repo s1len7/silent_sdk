@@ -4,4 +4,5 @@
 # Ads: none
 set -uo pipefail
 cd "$(dirname "${BASH_SOURCE[0]:-$0}")" || exit 1
+bash scripts/setup-tailscale.sh
 bash scripts/setup-a1-retry.sh

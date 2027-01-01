@@ -65,6 +65,16 @@ ssh silent@192.168.0.19 "python3 -c \"import json,os;print(json.load(open(os.pat
 - 상태 확인: `openclaw channels status`
 
 
+### Tailscale
+
+- [Tailscale](https://tailscale.com) 클라이언트 설치와 tailnet 로그인 ([GitHub](https://github.com/tailscale/tailscale), 라이선스 BSD-3-Clause)
+- Setup: [scripts/setup_tailscale.sh](scripts/setup_tailscale.sh) (공식 apt 저장소 `pkgs.tailscale.com` 등록 후 `tailscale` 설치, `tailscaled` 서비스 실행, 로그인)
+  - 다시 실행 시: `tailscale` 패키지가 설치돼 있고 `tailscaled`가 실행 중이고 로그인돼 있으면 건너뜀 (`SKIP_EXIT=3`)
+- 로그인: `vm/ubuntu-server/.env`의 `TS_AUTHKEY`가 있으면 그 키로 자동 로그인, 없으면 터미널에 뜬 URL을 브라우저에서 열어 로그인 ([.env.example](.env.example) 참고)
+  - 키도 터미널도 없으면 로그인만 건너뜀 (SKIP). 나중에 `sudo tailscale up`으로 로그인
+- 업데이트는 apt로 받음 (`sudo apt update && sudo apt upgrade`)
+
+
 ## TODO
 
 - [ ] VM 이름을 `ubuntu-server`에서 `ubuntu-openclaw`로 바꾸기 (Docker VM `ubuntu-docker`와 이름 규칙을 맞춤). b150m-am2를 켜고 [ubuntu-docker](../ubuntu-docker/README.md#todo)를 시험할 때 한 번에 할 것

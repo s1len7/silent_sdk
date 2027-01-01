@@ -55,6 +55,14 @@ class ListSkillsTest(unittest.TestCase):
             name = path.parent.name
             self.assertIn(f"| [{name}]({name}/SKILL.md) |", result.stdout)
 
+    def test_markdown_has_official_site_column(self):
+        result = run_script()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("| 이름 | 설명 | 공식 사이트 | 출처/라이선스 |", result.stdout)
+        self.assertIn("[aihero.dev/skills](https://www.aihero.dev/skills)", result.stdout)
+        self.assertIn("— (GitHub가 공식)", result.stdout)
+        self.assertIn("라이선스 미기재 (소스 저장소 기준)", result.stdout)
+
     def test_readme_is_up_to_date(self):
         result = run_script("--check")
         self.assertEqual(result.returncode, 0, result.stderr)

@@ -32,7 +32,7 @@ ssh -i "$env:USERPROFILE\.ssh\oracle-vm.key" ubuntu@<공인 IP>
 
 ## 기능
 
-- 전체 Setup 없음 (설치 모듈 미작성)
+- 전체 Setup 스크립트: [setup.sh](setup.sh) (Tailscale 설치, A1 생성 재시도만 실행. 나머지는 ssh에서 개별 스크립트 실행, 설치 모듈 일부 미작성)
 
 ### DDNS 자동 갱신
 
@@ -73,6 +73,16 @@ ssh -i "$env:USERPROFILE\.ssh\oracle-vm.key" ubuntu@<공인 IP>
   - 텔레그램 알림 연결 완료 (2026-12-22). 감시 6개 전부에 연결, 시험 알림 전송 확인
     - 봇 토큰과 채팅 ID는 볼트에서 VM `~/.telegram-notify`(권한 600)로 옮긴 값을 씀. 저장소와 채팅에 넣지 않음
     - 설정 전 DB 백업: VM `~/uptime-kuma/data/kuma.db.bak-20261222-telegram`
+
+### Tailscale
+
+- [Tailscale](https://tailscale.com) 클라이언트 설치와 tailnet 로그인 ([GitHub](https://github.com/tailscale/tailscale), 라이선스 BSD-3-Clause)
+- Setup: [scripts/setup-tailscale.sh](scripts/setup-tailscale.sh) (공식 apt 저장소 `pkgs.tailscale.com` 등록 후 `tailscale` 설치, `tailscaled` 서비스 실행, 로그인)
+  - 다시 실행 시: `tailscale` 패키지가 설치돼 있고 `tailscaled`가 실행 중이고 로그인돼 있으면 건너뜀 (`SKIP_EXIT=3`)
+- 로그인: `.env`의 `TS_AUTHKEY`가 있으면 그 키로 자동 로그인, 없으면 터미널에 뜬 URL을 브라우저에서 열어 로그인 ([.env.example](.env.example) 참고)
+  - 키도 터미널도 없으면 로그인만 건너뜀 (SKIP). 나중에 `sudo tailscale up`으로 로그인
+- 업데이트는 apt로 받음 (`sudo apt update && sudo apt upgrade`)
+- 이 VM은 tailnet에 `silent-oracle-1`으로 가입돼 있음. 출구 노드 설정은 아래 [Tailscale 출구 노드](#tailscale-출구-노드) 참고
 
 ### Tailscale 출구 노드
 

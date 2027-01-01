@@ -79,6 +79,16 @@ curl -fsSL https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/b150
 - 상태 확인: `ip -br addr show`, `ip rule`, `ip route show table 100`, `journalctl -u wpa_supplicant@wlp3s0`
 
 
+### Tailscale (호스트)
+
+- [Tailscale](https://tailscale.com) 클라이언트 설치와 tailnet 로그인 ([GitHub](https://github.com/tailscale/tailscale), 라이선스 BSD-3-Clause)
+- Setup: [scripts/host/setup_tailscale.sh](scripts/host/setup_tailscale.sh) (공식 apt 저장소 `pkgs.tailscale.com` 등록 후 `tailscale` 설치, `tailscaled` 서비스 실행, 로그인)
+  - 다시 실행 시: `tailscale` 패키지가 설치돼 있고 `tailscaled`가 실행 중이고 로그인돼 있으면 건너뜀 (`SKIP_EXIT=3`)
+- 로그인: `devices/b150m-am2/.env`의 `TS_AUTHKEY`가 있으면 그 키로 자동 로그인, 없으면 터미널에 뜬 URL을 브라우저에서 열어 로그인 ([.env.example](.env.example) 참고)
+  - 키도 터미널도 없으면 로그인만 건너뜀 (SKIP). 나중에 `tailscale up`으로 로그인
+- 업데이트는 apt로 받음 (`apt update && apt upgrade`)
+
+
 ### Ubuntu VM 생성 (호스트)
 
 - Setup: [scripts/host/setup_vm_ubuntu_server.sh](scripts/host/setup_vm_ubuntu_server.sh) ([공식 Cloud-Init 방식](https://pve.proxmox.com/wiki/Cloud-Init_Support))
@@ -154,6 +164,15 @@ python3 -c "import json,os;print(json.load(open(os.path.expanduser('~/.openclaw/
 - 허용 ID 한 명만 봇에게 말을 걸 수 있고 그룹 대화는 꺼짐 ([공식 문서](https://docs.openclaw.ai/channels/telegram/access-control))
 - 토큰은 `~/.openclaw/telegram-bot-token`(권한 600)에 두고 설정에는 파일 경로만 넣음
 - 봇 하나는 한 곳에서만 메시지를 받을 수 있으므로, 같은 봇을 다른 OpenClaw에서 동시에 쓰지 않음
+
+### Tailscale (VM)
+
+- [Tailscale](https://tailscale.com) 클라이언트 설치와 tailnet 로그인 ([GitHub](https://github.com/tailscale/tailscale), 라이선스 BSD-3-Clause)
+- Setup: [vm/ubuntu-server/scripts/setup_tailscale.sh](vm/ubuntu-server/scripts/setup_tailscale.sh) (OpenClaw VM), [vm/ubuntu-docker/scripts/setup_tailscale.sh](vm/ubuntu-docker/scripts/setup_tailscale.sh) (Docker VM) — 공식 apt 저장소 `pkgs.tailscale.com` 등록 후 `tailscale` 설치, `tailscaled` 서비스 실행, 로그인
+  - 다시 실행 시: `tailscale` 패키지가 설치돼 있고 `tailscaled`가 실행 중이고 로그인돼 있으면 건너뜀 (`SKIP_EXIT=3`)
+- 로그인: 각 VM 폴더의 `.env`(`vm/ubuntu-server/.env`, `vm/ubuntu-docker/.env`)에 `TS_AUTHKEY`가 있으면 그 키로 자동 로그인, 없으면 터미널에 뜬 URL을 브라우저에서 열어 로그인 ([ubuntu-server .env.example](vm/ubuntu-server/.env.example), [ubuntu-docker .env.example](vm/ubuntu-docker/.env.example) 참고)
+  - 키도 터미널도 없으면 로그인만 건너뜀 (SKIP). 나중에 `sudo tailscale up`으로 로그인
+- 업데이트는 apt로 받음 (`sudo apt update && sudo apt upgrade`)
 
 ### mDNS (Docker VM)
 

@@ -11,6 +11,7 @@ import hmac
 import json
 import locale
 import os
+import re
 import subprocess
 import threading
 import sys
@@ -93,6 +94,13 @@ COMPACT_STRIP_FIELDS = frozenset(
 # compact 모드에서 muse_read 응답이 이 길이를 넘으면 오래된 항목부터 잘라 최신 꼬리를 남긴다.
 COMPACT_MUSE_READ_MAX_CHARS = 4000
 TOOL_GROUP_NAMES = frozenset({"muse", "core", "chat"})
+# control-chat-ui 워커가 정상 진행 상황을 stderr에 남기는 정보 로그 2줄.
+# 이 형식과 정확히 일치하는 줄만으로 이뤄진 stderr만 compact 응답에서 생략한다.
+_BENIGN_WORKER_LOG_RE = re.compile(
+    r"^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{3} "
+    r"\[silent_sdk\]\[control-chat-ui\] "
+    r"worker (?:start profile=\S+ action=\S+|done profile=\S+ action=\S+ ok=True)$"
+)
 
 
 def _tool_matches_group(tool_name: str, group: str) -> bool:
@@ -113,6 +121,20 @@ def filter_tools_by_group(tools: list[dict[str, Any]], group: str | None) -> lis
     if key not in TOOL_GROUP_NAMES:
         return tools
     return [tool for tool in tools if _tool_matches_group(str(tool.get("name", "")), key)]
+
+
+def is_benign_worker_stderr(stderr: Any) -> bool:
+    """stderr가 control-chat-ui 워커의 정상 start/done(ok=True) 정보 로그뿐인지 판정한다.
+
+    한 줄이라도 다른 내용(경고·오류·ok=False·timeout 등)이 있으면 False를 돌려주어
+    원본 stderr를 통째로 보존하게 한다.
+    """
+    if not isinstance(stderr, str):
+        return False
+    lines = [line.rstrip("\r") for line in stderr.split("\n") if line.strip()]
+    if not lines:
+        return False
+    return all(_BENIGN_WORKER_LOG_RE.fullmatch(line) for line in lines)
 
 
 def _compact_json_size(value: Any) -> int:
@@ -183,8 +205,9 @@ def compact_action_payload(
     elif isinstance(stdout, str) and stdout:
         compact["stdout"] = _trim_text_tail(stdout, max_chars) if action_name == "muse-read" else stdout
     # 성공이어도 비어 있지 않은 stderr는 경고 신호라 버리지 않는다.
+    # 단, control-chat-ui 워커의 정상 start/done(ok=True) 정보 로그뿐이면 생략한다.
     stderr = payload.get("stderr")
-    if isinstance(stderr, str) and stderr.strip():
+    if isinstance(stderr, str) and stderr.strip() and not is_benign_worker_stderr(stderr):
         compact["stderr"] = stderr
     return compact
 
@@ -195,7 +218,7 @@ def compact_tool_payload(payload: dict[str, Any]) -> dict[str, Any] | None:
         return None
     compact = {key: value for key, value in payload.items() if key not in COMPACT_STRIP_FIELDS}
     stderr = payload.get("stderr")
-    if isinstance(stderr, str) and stderr.strip():
+    if isinstance(stderr, str) and stderr.strip() and not is_benign_worker_stderr(stderr):
         compact["stderr"] = stderr
     return compact
 

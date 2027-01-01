@@ -62,7 +62,7 @@ function Test-TaskShape {
     if ($task.Principal.UserId -and $task.Principal.UserId -notlike "*\$env:USERNAME" -and
         $task.Principal.UserId -ne $env:USERNAME) { return $false }
     if ($task.Settings.MultipleInstances -ne 'IgnoreNew') { return $false }
-    if ($task.Settings.RestartCount -ne 999) { return $false }
+    if ($task.Settings.RestartCount -ne 3) { return $false }
     if ("$($task.Settings.RestartInterval)" -ne 'PT1M') { return $false }
     if ("$($task.Settings.ExecutionTimeLimit)" -ne 'PT0S') { return $false }
     return $true
@@ -91,7 +91,7 @@ if ($shapeOk -and $enabled -and $running -and $listening) {
 if (-not $shapeOk) {
     Register-AutostartTask -TaskName $taskName -Execute 'conhost.exe' -Argument $taskArgs `
         -TriggerUser $env:USERNAME -LogonType Interactive -RunLevel Limited `
-        -MultipleInstances IgnoreNew -RestartCount 999 -RestartIntervalMinutes 1 `
+        -MultipleInstances IgnoreNew -RestartCount 3 -RestartIntervalMinutes 1 `
         -ExecutionTimeLimit ([TimeSpan]::Zero) -AllowStartIfOnBatteries `
         -DontStopIfGoingOnBatteries -StartWhenAvailable
     Write-LogConsole 'setup-pickle-remote-bridge' "Scheduled task registered: $taskName (at logon, headless, restart on failure)"
