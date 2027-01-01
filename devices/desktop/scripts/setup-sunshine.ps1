@@ -20,10 +20,11 @@ $ErrorActionPreference = 'Stop'
 $heartbeatLib = Join-Path $PSScriptRoot '..\..\_shared\lib-heartbeat.ps1'
 if (Test-Path -LiteralPath $heartbeatLib) { . $heartbeatLib }
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-$sunshineExe = 'C:\Program Files\Sunshine\Sunshine.exe'
-$sunshineConf = 'C:\Program Files\Sunshine\config\sunshine.conf'
-$sunshineLog = 'C:\Program Files\Sunshine\config\sunshine.log'
-$vddDir = 'C:\VirtualDisplayDriver'
+$sunshineExe = Join-Path $env:ProgramFiles 'Sunshine\Sunshine.exe'
+$sunshineConf = Join-Path $env:ProgramFiles 'Sunshine\config\sunshine.conf'
+$sunshineLog = Join-Path $env:ProgramFiles 'Sunshine\config\sunshine.log'
+$systemDrive = if ($env:SystemDrive) { $env:SystemDrive -replace '\\+$', '' } else { 'C:' }
+$vddDir = Join-Path "$systemDrive\" 'VirtualDisplayDriver'
 $vddSettings = Join-Path $vddDir 'vdd_settings.xml'
 $targetWidth = 354
 $targetHeight = 768

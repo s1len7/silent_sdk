@@ -26,8 +26,8 @@ $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot '..\..\_shared\lib-autostart.ps1')
 [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 
-$exe = 'C:\Program Files\TailRemote\TailRemote.exe'
-$cli = 'C:\Program Files\TailRemote\tailremote.com'
+$exe = Join-Path $env:ProgramFiles 'TailRemote\TailRemote.exe'
+$cli = Join-Path $env:ProgramFiles 'TailRemote\tailremote.com'
 $fwScope = @('LocalSubnet', '100.64.0.0/10', 'fd7a:115c:a1e0::/48') # secret-ok: intentional, tracked in improvement item 1.1
 
 function Get-HostStatus {

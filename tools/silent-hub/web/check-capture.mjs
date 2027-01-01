@@ -4,11 +4,22 @@
 // 폰 크기: WIN_SIZE=390,844 환경변수로 실행한다.
 // all이면 세 화면의 표시 내용을 검사하고 실패 시 종료 코드 1.
 import { spawn } from 'node:child_process';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 const here = dirname(fileURLToPath(import.meta.url));
-const chromePath = process.env.CHROME_PATH || 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
+const chromeCandidates = [
+  process.env.PROGRAMFILES && join(process.env.PROGRAMFILES, 'Google', 'Chrome', 'Application', 'chrome.exe'),
+  process.env['PROGRAMFILES(X86)'] && join(process.env['PROGRAMFILES(X86)'], 'Google', 'Chrome', 'Application', 'chrome.exe'),
+  '/usr/bin/google-chrome',
+  '/usr/bin/chromium',
+  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+];
+const chromePath = process.env.CHROME_PATH || chromeCandidates.find(p => p && existsSync(p));
+if (!chromePath) {
+  console.error('Chrome not found: set CHROME_PATH to a Chrome/Chromium executable');
+  process.exit(1);
+}
 const view = process.argv[2] || 'all';
 const portIdx = process.argv.indexOf('--port');
 const port = portIdx >= 0 ? process.argv[portIdx + 1] : '8777';
