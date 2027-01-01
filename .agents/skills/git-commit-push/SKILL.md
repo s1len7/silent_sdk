@@ -1,6 +1,6 @@
 ---
 name: git-commit-push
-description: silent_sdk(또는 그 파생 저장소)에서 커밋·푸시를 요청받았을 때 사용. 작성자 설정, 여러 작업이 섞인 파일에서 일부만 커밋하는 법, 푸시 전 동기화 절차를 담음.
+description: silent_sdk(또는 그 파생 저장소)에서 커밋·푸시를 요청받았을 때 사용. 작성자 설정, 여러 작업이 섞인 파일에서 일부만 커밋하는 법, 작업 브랜치 푸시와 PR 절차를 담음.
 metadata:
   author: silent
   origin: custom
@@ -51,11 +51,15 @@ metadata:
 
 ## 푸시
 
-1. `git fetch origin` 후 `git log --oneline HEAD..origin/main`으로 원격에 새 커밋이 있는지 본다
-2. 새 커밋이 있으면 `git merge origin/main` (또는 `git pull`). 충돌 파일은 `git diff --name-only --diff-filter=U`로 확인한다
-3. `git push origin main`
-4. 푸시 후 CI를 확인한다. 실패하면 신규 실패와 기존 실패를 구분해 보고하고, 고칠 수 있으면 고쳐 다시 푸시한다
-5. 보고: 커밋 해시, 담긴 파일, 일부러 뺀 변경, 남은 미커밋 변경, CI 결과
+`main`에는 직접 푸시하지 않는다. 작업 브랜치(`<기여자 GitHub 아이디>/<기능명>`, 예: `yushan610131/skill-slimming`)에 푸시하고 PR로 합친다.
+
+1. `git branch --show-current`로 현재 브랜치를 본다. `main`이거나 비어 있으면 작업 브랜치를 만든다 (`git switch -c <브랜치>`)
+2. `git fetch origin` 후 `git log --oneline HEAD..origin/main`으로 원격에 새 커밋이 있는지 본다
+3. 새 커밋이 있으면 `git merge origin/main` (또는 `git pull origin main`). 충돌 파일은 `git diff --name-only --diff-filter=U`로 확인한다
+4. `git push -u origin <브랜치>`로 푸시한다
+5. PR이 없으면 만든다 (`gh pr create --base main --title "<영어 제목>" --body-file <본문 파일>`). 이미 PR이 있으면 푸시로 갱신된다
+6. 푸시 후 CI와 PR 리뷰(CodeRabbit 등)를 확인한다. 실패하면 신규 실패와 기존 실패를 구분해 보고하고, 고칠 수 있으면 고쳐 다시 푸시한다. 필수 검사가 모두 통과하면 머지한다
+7. 보고: 브랜치·PR 주소, 커밋 해시, 담긴 파일, 일부러 뺀 변경, 남은 미커밋 변경, CI 결과
 
 ## 훅 실패 시
 

@@ -1,6 +1,6 @@
 ---
 name: config-hygiene
-description: "새 도구나 스크립트에 JSON/YAML/TOML/ENV 등 설정 파일·런타임 상태 파일을 만들 때 사용한다. *.example.* 템플릿에 실제 값 대신 placeholder만 넣고, 같은 커밋에서 실제 설정·상태 파일을 .gitignore에 등록하며 검증한다."
+description: 새 도구·스크립트의 설정·런타임 상태 파일(JSON/YAML/TOML/ENV)을 만들 때 사용. *.example.* 템플릿에는 placeholder만, 실제 설정·상태 파일은 같은 커밋에서 .gitignore에 등록해 검증한다.
 metadata:
   author: silent
   origin: custom

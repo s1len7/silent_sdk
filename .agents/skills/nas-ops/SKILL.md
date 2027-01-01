@@ -1,6 +1,6 @@
 ---
 name: nas-ops
-description: Synology NAS(ds218plus, DSM 7.4) 일상 조작·진단·보안 점검과 NAS docker 서비스 신설·이전 배포 절차 묶음. DSM이 관리하는 상태는 synowebapi 공식 API로만 바꾸고, compose 정본 작성부터 DSM API 배포, 역프록시·인증서, Homepage 등록, 백업 확인까지 다룬다.
+description: Synology NAS(ds218plus, DSM 7.4) 조작·진단·보안 점검과 docker 서비스 신설·이전 배포 절차. DSM 관리 상태는 synowebapi 공식 API로 바꾸고, compose 정본부터 배포, 역프록시·인증서, Homepage 등록, 백업까지 다룬다.
 metadata:
   author: silent
   origin: adapted

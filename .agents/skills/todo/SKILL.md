@@ -1,6 +1,6 @@
 ---
 name: todo
-description: silent_sdk TODO.md의 미완료 항목을 짧게 조회·추천하거나(/todo), origin/main 실근거와 대조해 완료 후보를 점검하거나(/todo sync), 완료된 Active 항목을 Completed 맨 밑으로 옮길 때
+description: silent_sdk TODO.md 미완료 항목 조회·추천(/todo), origin/main 실근거와 대조한 완료 후보 점검(/todo sync), 완료 Active 항목을 Completed 맨 밑으로 이동할 때.
 metadata:
   author: silent
   origin: custom

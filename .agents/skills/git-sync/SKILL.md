@@ -1,6 +1,6 @@
 ---
 name: git-sync
-description: /git-sync 명령의 단계별 실행 절차 묶음. git 상태 확인, 원격 최신화·병합, 충돌 해결, 푸시·CI 확인, (Muse 전용) VM 사본 최신화·스킬 대조, 결과 보고 순서로 로컬과 원격 main을 수렴시킬 때 쓴다.
+description: /git-sync 명령의 단계별 실행 절차 묶음. 상태 확인, 원격 최신화·병합, 충돌 해결, 브랜치 푸시·PR·CI 확인, (Muse 전용) VM 사본·스킬 대조, 보고 순서로 로컬과 원격 main을 수렴시킬 때 쓴다.
 metadata:
   author: silent
   origin: custom
@@ -8,7 +8,7 @@ metadata:
 
 # git-sync 단계 절차
 
-로컬과 원격 `main`을 같은 상태로 수렴시키는 `/git-sync` 명령의 단계별 절차다. 각 단계 절차의 정본은 아래 파일이며, 순서대로 연다. 규칙의 이유와 경계는 [git-and-repo.md](../../rules/git-and-repo.md)가 정본이다.
+로컬과 원격 `main`을 같은 상태로 수렴시키는 `/git-sync` 명령의 단계별 절차다. `main`에는 직접 푸시하지 않는다. 현재 브랜치가 작업 브랜치이면 그 브랜치의 앞선 커밋은 PR로 올리고, 로컬 `main`은 `origin/main`에 맞춘다. 각 단계 절차의 정본은 아래 파일이며, 순서대로 연다. 규칙의 이유와 경계는 [git-and-repo.md](../../rules/git-and-repo.md)가 정본이다.
 
 | 순서 | 단계 | 문서 | 실행 조건 |
 | --- | --- | --- | --- |
