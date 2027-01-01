@@ -229,7 +229,8 @@ def load_macros(config_path: Path | str | None = None) -> dict[str, dict]:
     if not path.is_file():
         raise MacroError(f"macro config not found: {path}")
     try:
-        raw = json.loads(path.read_text(encoding="utf-8"))
+        # PowerShell 5.1이 저장한 UTF-8 BOM 파일도 읽는다(web_apply_enabled·core_config와 같은 방식).
+        raw = json.loads(path.read_text(encoding="utf-8-sig"))
     except Exception as exc:
         raise MacroError(f"failed to parse macro config {path}: {exc}") from exc
 
@@ -301,7 +302,8 @@ def load_summary(config_path: Path | str | None = None) -> dict:
         info["error"] = "macro config not found"
         return info
     try:
-        raw = json.loads(path.read_text(encoding="utf-8"))
+        # PowerShell 5.1이 저장한 UTF-8 BOM 파일도 읽는다(web_apply_enabled·core_config와 같은 방식).
+        raw = json.loads(path.read_text(encoding="utf-8-sig"))
     except Exception:
         info["error"] = "macro config parse error"
         return info

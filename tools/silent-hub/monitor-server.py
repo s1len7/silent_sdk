@@ -136,6 +136,13 @@ def make_cookie(secret):
     return "%s.%s" % (payload, sig)
 
 
+def secure_equals(given, expected):
+    """두 문자열을 상수 시간으로 비교한다. UTF-8 바이트로 인코딩해 비ASCII 입력에도 TypeError가 없다."""
+    if not isinstance(given, str) or not isinstance(expected, str):
+        return False
+    return hmac.compare_digest(given.encode("utf-8"), expected.encode("utf-8"))
+
+
 def cookie_ok(secret, value):
     try:
         version, expiry, sig = value.split(".", 2)
@@ -146,7 +153,7 @@ def cookie_ok(secret, value):
     expected = hmac.new(secret.encode("utf-8"),
                         ("v1." + expiry).encode("ascii"),
                         hashlib.sha256).hexdigest()
-    return hmac.compare_digest(sig, expected)
+    return secure_equals(sig, expected)
 
 
 
@@ -347,14 +354,14 @@ def make_handler(config_path, token, auth_path, port=None, repo_root=None, macro
 
         def token_ok(self, query):
             given = (query.get("t") or [""])[0]
-            return bool(given) and hmac.compare_digest(given, token)
+            return bool(given) and secure_equals(given, token)
 
         def media_token(self):
             return hmac.new(token.encode(), b"media-key", hashlib.sha256).hexdigest()[:32]
 
         def media_ok(self, query):
             given = (query.get("mt") or [""])[0]
-            return bool(given) and hmac.compare_digest(given, self.media_token())
+            return bool(given) and secure_equals(given, self.media_token())
 
         def read_allowed(self, query):
             if self.client_address and self.client_address[0] in ("127.0.0.1", "::1"):
@@ -706,8 +713,7 @@ def make_handler(config_path, token, auth_path, port=None, repo_root=None, macro
             if parsed.path == "/api/login":
                 body = self.read_json()
                 given_token = str(body.get("token") or "")
-                ok = bool(given_token) and hmac.compare_digest(given_token,
-                                                               token)
+                ok = bool(given_token) and secure_equals(given_token, token)
                 if not ok:
                     ok = check_password(auth_path, str(body.get("id") or ""),
                                         str(body.get("password") or ""))
