@@ -39,12 +39,10 @@ silent_sdk 개선 작업 목록입니다.
 
 - [ ] TODO: 워크스페이스 리브랜딩 - silent_sdk > silent-adk
 
- - [ ] tools/* 각각 디렉토리 구조 리팩토링 하기(현재는 *.log, *.json, *.py, *.txt등 너무 여러 성격의 파일들이 섞여있음)
+- [ ] tools/* 각각 디렉토리 구조 리팩토링 하기(현재는 *.log, *.json, *.py, *.txt등 너무 여러 성격의 파일들이 섞여있음)
 - 예: tools/*/test   # test 관련파일
 - 예: tools/*/config # 설정파일
   ...
-- [ ] silent-hub 기능추가 - 매크로 입력기능 - 사용자가 지정한 값을 봇이 자동으로 입력수행하는 기능
-   - 테스트용 매크로 템플릿
- ---
+---
 
 완료된 항목(`- [x]`)은 [TODO-archive.md](TODO-archive.md)에 모아 둡니다.

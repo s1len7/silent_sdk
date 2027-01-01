@@ -217,6 +217,12 @@ function Expand-Archive {
     [System.IO.Compression.ZipFile]::ExtractToDirectory($Path, $DestinationPath)
 }
 try { Start-Transcript -Path "$sandboxHome\install.log" -Force | Out-Null } catch { <# silent-log-exception: best effort cleanup #> }
+# Reset the step log at the start of each run so old entries do not pile up.
+try {
+    $stepLogDir = Split-Path -Parent $stepLog
+    if ($stepLogDir -and -not (Test-Path -LiteralPath $stepLogDir)) { New-Item -ItemType Directory -Force -Path $stepLogDir | Out-Null }
+    Set-Content -LiteralPath $stepLog -Value '' -Encoding utf8
+} catch { <# silent-log-exception: best effort cleanup #> }
 try {
     $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
     $isAdmin = ([Security.Principal.WindowsPrincipal]$identity).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
@@ -227,10 +233,16 @@ try {
         New-Item -Path $personalize -Force | Out-Null
         Set-ItemProperty -Path $personalize -Name AppsUseLightTheme -Value 0 -Type DWord
         Set-ItemProperty -Path $personalize -Name SystemUsesLightTheme -Value 0 -Type DWord
-        Set-ItemProperty -Path 'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\VisualEffects' -Name VisualFXSetting -Value 2 -Type DWord
-        Write-Step 'THEME dark applied, visual effects off'
-
+        Write-Step 'THEME dark applied'
     } catch { Write-Step "THEME failed: $($_.Exception.Message)" }
+    # VisualEffects may be missing on a fresh profile; create the key so a
+    # missing key does not report the dark theme above as failed.
+    try {
+        $visualEffects = 'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\VisualEffects'
+        New-Item -Path $visualEffects -Force | Out-Null
+        Set-ItemProperty -Path $visualEffects -Name VisualFXSetting -Value 2 -Type DWord
+        Write-Step 'THEME visual effects off'
+    } catch { Write-Step "THEME visual effects failed: $($_.Exception.Message)" }
 
     # Step 1: Pickle
     try {
