@@ -35,7 +35,7 @@ silent_sdk 개선 작업 목록입니다.
 - [ ] desktop figma 테스트
 - [ ] desktop lovable 테스트
 - [ ] GLaSSIST·HA 음성 설정 백업: setup-glassist 보장값을 실제 값(임계값 0.75/0.75, 대화 타임아웃 30초, 침묵 종료 1.5초, 노이즈 게이트 10dB)으로 맞추고, sherpa-test 파이프라인·에이전트 프롬프트 구성을 저장소 문서에 기록
-- [ ] `silent-hub/stt.py`에 [voxtype](https://github.com/peteonrails/voxtype) `--oneshot` 방식 검토: 유휴 RAM 0MB 절약 vs 호출 시 모델 재로딩 지연 실측·비교 (도입 전 라이선스 확인) (2026-12-31)
+- [ ] `tools/silent-hub/control-chat-ui/stt.py`에 [voxtype](https://github.com/peteonrails/voxtype) `--oneshot` 방식 검토: 유휴 RAM 0MB 절약 vs 호출 시 모델 재로딩 지연 실측·비교 (도입 전 라이선스 확인) (2026-12-31)
 
 - [ ] TODO: 워크스페이스 리브랜딩 - silent_sdk > silent-adk
 
