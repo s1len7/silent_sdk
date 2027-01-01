@@ -34,7 +34,7 @@
 | `guides/` | 공통 | 추적 | 필요할 때 에이전트가 직접 연다 | 실무 가이드·템플릿 (`llms.txt` 색인) |
 | `rules/` | 공통 | 추적 | Claude Code (`.claude/rules` 정션) | 타 에이전트는 루트 `AGENTS.md` 포인터로 진입 |
 | `skills/` | 공통 | 추적 | Codex·OpenCode·Kilo·Gemini CLI·Antigravity·Kiro CLI·Junie | Claude Code는 `.claude/skills` 정션, OpenClaw 등은 setup 복사 |
-| `commands/` | Claude Code 전용 | 추적 | Claude Code (`.claude/commands` 정션) | 슬래시 커맨드 원본 ([`/audit-docs`](commands/audit-docs.md), [`/init-dir`](commands/init-dir.md)) |
+| `commands/` | Claude Code 전용 | 추적 | Claude Code (`.claude/commands` 정션) | 슬래시 커맨드 원본 (전체 목록 [commands/README.md](commands/README.md), [`/audit-docs`](commands/audit-docs.md), [`/init-dir`](commands/init-dir.md)) |
 | `agents/` | Claude Code 전용 | 추적 | Claude Code (`.claude/agents` 정션) | 서브에이전트 정의 원본 ([`docs-reviewer`](agents/docs-reviewer.md)) |
 | `output-styles/` | Claude Code 전용 | 추적 | Claude Code (`.claude/output-styles`) | 출력 스타일 정의 ([`silent-report`](output-styles/silent-report.md)) |
 

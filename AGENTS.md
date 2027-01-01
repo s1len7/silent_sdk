@@ -47,7 +47,7 @@
 | 테스트 설계 시 | [test-method](.agents/skills/test-method/SKILL.md) |
 | 오픈소스 검토 시 | [oss-review](.agents/skills/oss-review/SKILL.md) |
 | 원격 장비 작업·AI 모델 선정·장비 셋업·`README` 구조 변경 전 | [device-and-setup.md][d] |
-| 창·포커스 없는 백그라운드 실행 전 | [windows-headless](.agents/skills/windows-headless/SKILL.md) |
+| 창·포커스 없는 백그라운드 실행 전 (Windows 전용 절차 포함) | [windows-headless](.agents/skills/windows-headless/SKILL.md) |
 | 무료 모델 점검 시 | [free-model-check](.agents/skills/free-model-check/SKILL.md) |
 | Discord 봇 운영·점검 시 | [messaging-ops](.agents/skills/messaging-ops/SKILL.md) |
 | Home Assistant 작업 시 | [home-assistant](.agents/skills/home-assistant/SKILL.md) |
@@ -56,10 +56,10 @@
 | NAS 서비스 신설·이전, Synology DSM 일상 조작·장애 진단 시 | [nas-ops](.agents/skills/nas-ops/SKILL.md) |
 | 장비 이름·주소 지정·주소 충돌 진단 시 | [network-addressing](.agents/skills/network-addressing/SKILL.md) |
 | Tailscale 계정·초대·기기 등록·콘솔 상태 확인 시 | [tailscale.md](.agents/rules/tailscale.md) |
-| 장비 셋업 모듈 추가·수정(Windows `setup-*.ps1` 작성 포함), 새 장비 등록 시 | [device-setup](.agents/skills/device-setup/SKILL.md) |
+| 장비 셋업 모듈 추가·수정, 새 장비 등록 시 (Windows `setup-*.ps1` 작성 포함) | [device-setup](.agents/skills/device-setup/SKILL.md) |
 | 새 스킬 작성 시 | [skill-creator](.agents/skills/skill-creator/SKILL.md) |
 
-전체 목차: [.agents/README.md](.agents/README.md) (규칙 [.agents/rules/README.md](.agents/rules/README.md) · 스킬 [.agents/skills/README.md](.agents/skills/README.md) · 구조 [.agents/architecture/README.md](.agents/architecture/README.md) · 도구 [tools/README.md](tools/README.md))
+전체 목차: [.agents/README.md](.agents/README.md) (규칙 [.agents/rules/README.md](.agents/rules/README.md) · 스킬 [.agents/skills/README.md](.agents/skills/README.md) · 명령 [.agents/commands/README.md](.agents/commands/README.md) · 구조 [.agents/architecture/README.md](.agents/architecture/README.md) · 도구 [tools/README.md](tools/README.md))
 
 ## 페르소나 (공통 성격)
 
