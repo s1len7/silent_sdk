@@ -18,7 +18,9 @@ python3 -m unittest discover -s tools/silent-hub/tests
 ```
 
 - 테스트는 Python 표준 라이브러리만 사용해 별도 설치 없이 돈다. **Python 3.12 이상**이 필요하다(저장소 코드가 3.12 문법을 쓴다).
-- 이미지 미리보기(`term_image.py`) 테스트 일부는 `Pillow`가 있어야 돌고 없으면 건너뛴다. 함께 돌리려면 `python3 -m pip install -r tools/silent-hub/requirements-tray.txt`로 `Pillow`를 설치한다.
+- Windows에서 `python3` 명령이 없으면 `py -3`로 바꿔 실행한다.
+- 로컬 훅은 `*.sh` 파일을 커밋할 때 ShellCheck 0.12.0을, `*.ps1` 파일을 커밋할 때 PowerShell과 PSScriptAnalyzer 1.25.0을 요구한다(`Install-Module PSScriptAnalyzer -RequiredVersion 1.25.0 -Scope CurrentUser -Force -SkipPublisherCheck`).
+- 이미지 미리보기(`term_image.py`) 테스트 일부는 `Pillow`가 있어야 돌고 없으면 건너뛴다. 가상 환경을 만들어 같은 Python으로 설치·실행한다: `python3 -m venv .venv && . .venv/bin/activate`(Windows는 `.venv\Scripts\activate`) 후 `python -m pip install -r tools/silent-hub/requirements-tray.txt`.
 - 변경 모듈에 맞는 테스트 위치는 [tests/README.md](tests/README.md), [tools/silent-hub/tests/README.md](tools/silent-hub/tests/README.md), [static-checks.yml](.github/workflows/static-checks.yml)의 `Python unit tests` 작업을 본다.
 - CI의 `Python unit tests` 작업은 `tests/`, `tools/silent-hub/agent-bridge/tests/`, `tools/silent-hub/remote-mcp/tests/`, `tools/silent-hub/control-chat-ui/tests/`, `tools/cron-watch/tests/` 등을 돌지만 **`tools/silent-hub/tests`는 현재 목록에 없다.** silent-hub를 바꿨다면 로컬에서 `python3 -m unittest discover -s tools/silent-hub/tests`를 따로 돌린다.
 - 무거운 전체 스캔 · 전체 테스트 · 빌드는 로컬에서 반복하지 말고 GitHub Actions에 맡긴다. 단, CI가 돌지 않는 `tools/silent-hub/tests`는 변경 범위에 맞춰 로컬에서 확인한다.
@@ -64,7 +66,7 @@ sh .githooks/check-llms-txt.sh
 python3 tools/gen-llms-txt/gen_llms_txt.py --check
 ```
 
-- 규칙 · 스킬 · 아키텍처 문서를 추가 · 수정하면 루트 `llms.txt`를 다시 만든다: `python3 tools/gen-llms-txt/gen_llms_txt.py`
+- 규칙 · 스킬 · 아키텍처 문서를 추가 · 수정하면 루트 `llms.txt`를 다시 만든다: `python3 tools/gen-llms-txt/gen_llms_txt.py` (Windows에서 `python3`가 없으면 `py -3`)
 - 새 폴더를 만들면 그 폴더에 `README.md`를 둔다 (`check-dir-readme.sh`).
 - 그 밖의 상세 절차는 [fast-repo-workflow](.agents/skills/fast-repo-workflow/SKILL.md) 스킬과 [git-and-repo.md](.agents/rules/git-and-repo.md)에 있다.
 

@@ -119,7 +119,7 @@ flowchart TB
 - `remote-mcp`의 MCP `tools/list`에는 `config.json` 허용 action과 별도로 세션 대화 도구가 붙는다: `pickle_chat_*`는 항상, `agent_chat_*` · `hermes_chat_*`는 `agent_chat_enabled`가 켜졌을 때만 노출된다.
 - Telegram 수신은 `silent-oracle-1`의 `telegram-bridge`가 `getUpdates`로 폴링하고 `TELEGRAM_HANDLER_CMD`를 실행하는 구조라서 `agent-bridge` middleware를 직접 호출하지 않는다. 저장소의 `handler.sh` 프리셋은 `handler.sh <대상>`(또는 `TELEGRAM_REASON_TARGET`)으로 대상을 지정해 메시지를 Reason Network로 넘기고 답장을 stdout으로 돌려주며, `telegram_bridge.py`가 그 출력을 받아 `sendMessage`로 전송한다. `TELEGRAM_HANDLER_CMD`가 비어 있으면 답장을 보내지 않는다. OpenClaw는 별도 봇 토큰의 자체 게이트웨이를 쓴다.
 - `b150m-am2`의 Docker VM(Metabase)과 NAS의 Container Manager 프로젝트(nginx-proxy-manager · Vaultwarden · Home Assistant 등)는 장비 안의 역할로만 표시했다.
-- `silent-hub`의 `tray.py`(작업 표시줄 트레이)는 지켜보는 서비스 상태를 표시하고 죽은 서비스를 다시 띄우므로 그림에서는 생략했다.
+- `silent-hub`의 자동 서비스 재시작은 Windows 트레이 스크립트(`platform-windows/tray-status.ps1`)가 `tray-config.json`의 `launch` 항목이 있는 하위 모듈에만 수행하고, Monitor에서 의도적으로 중지한 서비스(`stopped-*.flag`)는 다시 띄우지 않는다. `tray.py`는 상태 표시와 수동 시작 · 중지를 맡는다. 그림에서는 트레이 계열을 생략했다.
 
 ## 2. 원격 실행 경로 (Pickle → NAS → remote-mcp)
 
@@ -152,16 +152,22 @@ sequenceDiagram
             C-->>R: 응답 payload
             R-->>P: MCP 응답 (설정된 audit_log에 chat 이벤트)
         else agent_chat_* · hermes_chat_*
-            R->>B: agent-bridge middleware /v1/chat/completions
-            alt 제한 시간 안에 답
-                B-->>R: 응답 payload
-                R-->>P: MCP 응답 status=done (audit_log에 chat 이벤트)
-            else agent_chat_send 시간 초과
-                R-->>P: MCP 응답 status=pending · timed_out=true
-                P->>R: agent_chat_read (같은 세션)
-                R->>B: 진행 중 턴의 답 대기
-                B-->>R: 응답 payload
-                R-->>P: MCP 응답 status=done · reply
+            alt agent_chat_send
+                R->>B: agent-bridge middleware /v1/chat/completions
+                alt 제한 시간 안에 답
+                    B-->>R: 응답 payload
+                    R-->>P: MCP 응답 status=done (audit_log에 chat 이벤트)
+                else agent_chat_send 시간 초과
+                    R-->>P: MCP 응답 status=pending · timed_out=true
+                    loop agent_chat_read로 같은 턴 확인 (pending이면 반복)
+                        P->>R: agent_chat_read
+                        R->>B: 진행 중 턴의 답 대기
+                        B-->>R: 응답 payload
+                        R-->>P: status=done · reply (또는 error · unknown)
+                    end
+                end
+            else agent_chat_open · agent_chat_read · agent_chat_close
+                Note over R: open · close는 middleware를 호출하지 않고, read는 진행 중 턴의 답만 기다린다
             end
         end
     end
