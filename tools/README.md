@@ -11,7 +11,7 @@
 - 소문자 kebab-case만 쓴다. 앱 내부 모듈(`silent-hub/<module>`)은 도구로 승격하지 않고 모듈로만 문서화한다.
 - **동결 예외(legacy, 개명 금지)**: 참조가 많거나 장비 런타임·외부 명칭에 묶인 이름은 그대로 둔다 — `silent-log`, `silent-hub`, `bw-session`, `fluent-korean`, `m11`, `m11-opentui`, `diff-html`, `list-skills`, `gen-llms-txt`, `cron-watch`, `reverse-api-engineer`, `codyssey`, `decrypt-log`, `channel-ops`, `headless-duckapi`, `happy`, `agent-auto-resume`, `agent-sessions`, `agent-lounge`, `bank-statement-ocr`, `gmail-ci-cleanup`, `wyoming-moonshine-ko`, `migrate-tools-layout`, `quick-tunnel`, `ddns`, `claude-switch`.
 
-**상태 표기**: `m11-opentui` — PoC(테마·설정·표시형식 정본) · `wyoming-moonshine-ko` — 시험(trial) · `agent-lounge` — MVP 테스트(미사용 시 삭제).
+**상태 표기**: `m11-opentui` — PoC(확장자색·표시형식 정본) · `wyoming-moonshine-ko` — 시험(trial) · `agent-lounge` — MVP 테스트(미사용 시 삭제).
 
 ```mermaid
 flowchart LR
@@ -76,7 +76,7 @@ Slack 브리지는 최상위 도구가 아니라 `silent-hub`의 `agent-bridge/s
 | [list-skills](list-skills/README.md) | `.agents/skills` 스킬을 출처(`external`·`adapted`·`custom`)별로 조회하고 스킬 README 생성·검사 |
 | [migrate-tools-layout](migrate-tools-layout/README.md) | 일회용 `tools/*` 레이아웃 이전 도구 |
 | [m11](m11/README.md) | Mdir III 감성 터미널 파일 관리자 |
-| [m11-opentui](m11-opentui/README.md) | Mdir III 감성 듀얼 패널 OpenTUI PoC (Bun + TypeScript). **상태:** PoC · `silent-hub` M11 탭 테마·설정·표시형식 정본 |
+| [m11-opentui](m11-opentui/README.md) | Mdir III 감성 듀얼 패널 OpenTUI PoC (Bun + TypeScript). **상태:** PoC · `silent-hub` M11 탭의 확장자색·표시형식(`src/theme.ts`, `src/config.ts`, `src/fs.ts`) 정본 |
 | [bank-statement-ocr](bank-statement-ocr/README.md) | 은행 거래내역 스캔 로컬 OCR → 엑셀 변환 |
 | [gmail-ci-cleanup](gmail-ci-cleanup/README.md) | Gmail 오래된 CI 실패 알림·스팸 피싱 메일 정리와 광고·소식 메일 자동 수신거부 Apps Script |
 | [codyssey](codyssey/README.md) | Codyssey 도구·문서 모음 (cli · proxy · docs) |

@@ -1,6 +1,6 @@
 # m11-opentui
 
-> **상태:** PoC — `silent-hub` M11 탭이 쓰는 테마·설정·표시형식(`src/theme.ts`, `src/config.ts`, `src/fs.ts`)의 정본을 겸한다.
+> **상태:** PoC — `silent-hub` M11 탭이 쓰는 확장자색·표시형식(`src/theme.ts`, `src/config.ts`, `src/fs.ts`)의 정본을 겸한다(UI 테마 자체는 `silent-hub` `core.THEMES`가 정본).
 
 ## 목적
 
