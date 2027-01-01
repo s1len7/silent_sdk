@@ -24,7 +24,9 @@ source "$(dirname "$0")/lib.sh"
 
 PATH="$LOCAL_BIN:$PATH"
 
+did_work=0
 set_shell_env GRAPHIFY_QUERY_LOG_DISABLE 1
+if (( shell_env_changed )); then did_work=1; fi
 
 if ! command -v graphify >/dev/null 2>&1; then
     if ! command -v uv >/dev/null 2>&1; then
@@ -41,6 +43,7 @@ if ! command -v graphify >/dev/null 2>&1; then
         log_console 'setup_graphify' "graphify not found after install: $LOCAL_BIN/graphify" >&2
         exit 1
     fi
+    did_work=1
 fi
 
 graphify --version
@@ -48,22 +51,26 @@ graphify --version
 # 감지는 설정 폴더가 아니라 실행 파일 기준 (lib.sh agent_exe_path).
 # 폴더만 있고 실행 파일이 없으면 등록이 빠진 것이므로 경고로 남김.
 # agents는 공용 ~/.agents/skills 폴더 자체라 폴더 기준으로 둠.
+# 스킬 파일 위치는 graphify 설치 코드(install.py _platform_skill_destination)의
+# 사용자 범위 기본 경로다. 이미 스킬 파일이 있는 플랫폼은 다시 등록하지 않는다.
 registered=""
 for pair in \
-    "claude:claude:$HOME/.claude" \
-    "codex:codex:$HOME/.codex" \
-    "opencode:opencode:$HOME/.config/opencode" \
-    "kilo:kilo:$HOME/.config/kilo" \
-    "gemini:gemini:$HOME/.gemini" \
-    "antigravity:agy:$HOME/.gemini/antigravity-cli" \
-    "cursor:cursor:$HOME/.cursor" \
-    "copilot:copilot:$HOME/.copilot" \
-    "agents::$HOME/.agents"
+    "claude:claude:$HOME/.claude:${CLAUDE_CONFIG_DIR:-$HOME/.claude}/skills/graphify/SKILL.md" \
+    "codex:codex:$HOME/.codex:$HOME/.codex/skills/graphify/SKILL.md" \
+    "opencode:opencode:$HOME/.config/opencode:$HOME/.config/opencode/skills/graphify/SKILL.md" \
+    "kilo:kilo:$HOME/.config/kilo:$HOME/.config/kilo/skills/graphify/SKILL.md" \
+    "gemini:gemini:$HOME/.gemini:$HOME/.gemini/skills/graphify/SKILL.md" \
+    "antigravity:agy:$HOME/.gemini/antigravity-cli:$HOME/.gemini/config/skills/graphify/SKILL.md" \
+    "cursor:cursor:$HOME/.cursor:.cursor/rules/graphify.mdc" \
+    "copilot:copilot:$HOME/.copilot:$HOME/.copilot/skills/graphify/SKILL.md" \
+    "agents::$HOME/.agents:$HOME/.agents/skills/graphify/SKILL.md"
 do
     platform="${pair%%:*}"
     rest="${pair#*:}"
     exe="${rest%%:*}"
-    dir="${rest#*:}"
+    rest="${rest#*:}"
+    dir="${rest%%:*}"
+    skill="${rest#*:}"
     installed=0
     if [[ -n "$exe" ]]; then
         if agent_exe_path "$exe" >/dev/null 2>&1; then installed=1; fi
@@ -71,8 +78,13 @@ do
         installed=1
     fi
     if (( installed )); then
-        log_console 'setup_graphify' "Registering the graphify skill: $platform"
-        graphify install --platform "$platform"
+        if [[ -f "$skill" ]]; then
+            log_console 'setup_graphify' "graphify: $platform skill is already registered"
+        else
+            log_console 'setup_graphify' "Registering the graphify skill: $platform"
+            graphify install --platform "$platform"
+            did_work=1
+        fi
         registered="$registered $platform"
     elif [[ -n "$exe" && -d "$dir" ]]; then
         log_console 'setup_graphify' "Warning: graphify: $platform config exists ($dir) but the $exe command was not found, registration skipped" >&2
@@ -83,6 +95,9 @@ done
 if [[ -z "$registered" ]]; then
     log_console 'setup_graphify' "No agent executable found. Run the agent steps first" >&2
     exit 1
+fi
+if (( ! did_work )); then
+    skip_done "graphify is already installed and registered"
 fi
 log_console 'setup_graphify' "graphify setup done (skill:$registered)"
 echo "Update: uv tool upgrade graphifyy, then rerun this step to refresh the skill"

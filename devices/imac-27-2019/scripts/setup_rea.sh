@@ -23,12 +23,75 @@ source "$(dirname "$0")/lib.sh"
 
 PATH="$LOCAL_BIN:$PATH"
 
+rea_json_has_entry() {
+    [ -f "$1" ] && grep -Eq '"rea"[[:space:]]*:' "$1"
+}
+
+# rea setup이 등록한 MCP 항목이 해당 에이전트의 사용자 설정에 있는지 확인한다.
+# 경로는 rea 문서(docs/getting-started/client-configuration.md)의 사용자 범위 기본 경로다.
+rea_registered() {
+    case "$1" in
+        claude)
+            rea_json_has_entry "${CLAUDE_CONFIG_DIR:-$HOME}/.claude.json"
+            ;;
+        codex)
+            [ -f "$HOME/.codex/config.toml" ] && grep -Eq '^[[:space:]]*\[mcp_servers\.rea(\]|\.)' "$HOME/.codex/config.toml"
+            ;;
+        opencode)
+            rea_json_has_entry "$HOME/.config/opencode/opencode.json" || rea_json_has_entry "$HOME/.config/opencode/opencode.jsonc"
+            ;;
+        kilo)
+            local file
+            for file in "$HOME/.config/kilo/config.json" "$HOME/.config/kilo/kilo.json" "$HOME/.config/kilo/kilo.jsonc" \
+                "$HOME/.config/kilo/opencode.json" "$HOME/.config/kilo/opencode.jsonc"; do
+                if rea_json_has_entry "$file"; then
+                    return 0
+                fi
+            done
+            return 1
+            ;;
+        gemini)
+            rea_json_has_entry "${GEMINI_CLI_HOME:-$HOME}/.gemini/settings.json"
+            ;;
+        agy)
+            rea_json_has_entry "$HOME/.gemini/config/mcp_config.json"
+            ;;
+        cursor)
+            rea_json_has_entry "$HOME/.cursor/mcp.json"
+            ;;
+        copilot)
+            rea_json_has_entry "${COPILOT_HOME:-$HOME/.copilot}/mcp-config.json"
+            ;;
+        *)
+            return 0
+            ;;
+    esac
+}
+
+did_work=0
 if ! command -v rea >/dev/null 2>&1; then
     log_console 'setup_rea' "Installing REA (npm, latest)"
     npm_global_install rea-agents@latest rea
+    did_work=1
 fi
 
 rea --version
+
+detected=""
+missing=""
+for exe in claude codex opencode kilo gemini agy cursor copilot; do
+    if agent_exe_path "$exe" >/dev/null 2>&1; then
+        detected="$detected $exe"
+        if ! rea_registered "$exe"; then
+            missing="$missing $exe"
+        fi
+    fi
+done
+
+if [ "$did_work" = 0 ] && [ -n "$detected" ] && [ -z "$missing" ]; then
+    skip_done "REA is already installed and registered"
+fi
+
 # 감지된 에이전트 전체에 MCP 서버와 스킬 등록. 다시 실행해도 안전함 (기존 설정 백업)
 rea setup --yes --all-detected
 log_console 'setup_rea' "REA setup done: restart the agents to load the REA MCP server"

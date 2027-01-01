@@ -1,6 +1,6 @@
 # 셋업 스크립트 멱등성 계약 (`--dry-run` · `SKIP`)
 
-`devices/*/setup*` 셋업 스크립트가 지킬 최소 계약과, 현재 `devices/` 셋업 스크립트의 지원 현황을 읽기 전용으로 정리한 문서다. 기준일: 2027-01-01 (`main` @ `8a6b484`).
+`devices/*/setup*` 셋업 스크립트가 지킬 최소 계약과, 현재 `devices/` 셋업 스크립트의 지원 현황을 읽기 전용으로 정리한 문서다. 기준일: 2027-01-01 (`main` @ `7a968c6f`, 12개 `SKIP` 누락 모듈 보완 반영).
 
 ## 1. 계약 (모듈 공통, 최소 4개)
 
@@ -85,19 +85,19 @@ Write-LogConsole 'setup-mytool' 'mytool setup done'
 
 ## 2. 기존 `devices/*/setup*` 현황 (읽기 전용 점검)
 
-`main` @ `8a6b484`의 파일 내용만 읽어 확인했다(실기 실행 없음). 판정 기준: bash 모듈은 `skip_done`·`SKIP_EXIT`·`exit 3` 호출, PowerShell 모듈은 `$global:SetupStepSkipped`, dry-run은 `--dry-run`·`-CheckOnly`·`-DryRun`·`/dryrun` 인자 처리.
+`main` @ `7a968c6f` 기준 파일 내용으로 확인했다(실기 실행 없음 — `silent-oracle-1`·`imac-27-2019` bash 8개는 로컬 목으로 `SKIP`과 부분 복구 경로를 확인). 판정 기준: bash 모듈은 `skip_done`·`SKIP_EXIT`·`exit 3` 호출, PowerShell 모듈은 `$global:SetupStepSkipped`, dry-run은 `--dry-run`·`-CheckOnly`·`-DryRun`·`/dryrun` 인자 처리.
 
 | 장비 | 진입점 | 설치 모듈 | SKIP 지원 | dry-run / 상태 확인 | 미지원·비고 |
 | --- | --- | --- | --- | --- | --- |
 | `generic-ubuntu` | `setup.sh` | 4 (bash) | 4/4 (`exit 3`) | 없음 (`setup.sh --dry-run`은 `--cleanup` 전용) | — |
-| `imac-27-2019` | `setup.sh` | 44 (bash) | 42/44 | 없음 | `setup_rea.sh`·`setup_graphify.sh`는 SKIP 코드 없이 재등록만 함 |
+| `imac-27-2019` | `setup.sh` | 44 (bash) | 44/44 | 없음 | `setup_rea.sh`·`setup_graphify.sh`는 설치·등록 상태를 확인해 이미 되어 있으면 `SKIP`(3), 빠진 에이전트만 등록 |
 | `jetson-nano-b01` | `setup.sh` | 3 (bash) | 3/3 | 없음 | — |
 | `pi4-2gb` | `setup.sh` | 3 (bash) | 3/3 | 없음 | — |
 | `pi4-display` | `setup.sh` | 17 (bash) | 17/17 | 없음 | — |
 | `pi5` | `setup.sh` | 6 (bash) | 6/6 | 없음 | — |
 | `b150m-am2` | `setup_host.sh`, `vm/*/setup_vm.sh` | 10 (bash) | 10/10 | 없음 | — |
-| `silent-oracle-1` | `setup.sh` | 6 (bash) | 0/6 | 없음 | 일부는 "SKIP" 문구만 출력하고 `exit 0`, `exit 3` 미사용 |
-| `desktop` | `setup.ps1` | 92 (PowerShell) | 88/92 (`SetupStepSkipped`) | `-CheckOnly` 5개 (`aside`·`discord`·`glassist`·`hermes-agent-bridge`·`hermes-desktop`) | `setup-graphify.ps1`·`setup-rea.ps1`·`setup-github-mcp.ps1`·`setup-fastsh.ps1`은 SKIP 플래그 없음 |
+| `silent-oracle-1` | `setup.sh` | 6 (bash) | 6/6 (`exit 3`) | 없음 | 진입점 `setup.sh`는 `setup-a1-retry.sh` 1개만 실행하고 나머지는 ssh에서 개별 실행. `setup-exit-node.sh`는 sysctl 값·`tailscale debug prefs`로 상태 확인 |
+| `desktop` | `setup.ps1` | 92 (PowerShell) | 92/92 (`SetupStepSkipped`) | `-CheckOnly` 5개 (`aside`·`discord`·`glassist`·`hermes-agent-bridge`·`hermes-desktop`) | — |
 | `generic-windows` | `setup.ps1`, `setup.cmd` | 35 (PowerShell) | 34/35 (`SetupStepSkipped`) | `setup.cmd /dryrun` 전체 실행 · `-CheckOnly` 1개 (`setup-hermes-agent.ps1`) · `setup.ps1 -DryRun`은 `-Cleanup` 전용 | `setup-log-shipper.ps1`은 설치 단계가 아닌 로그 전송 헬퍼 |
 | `thinkpad-s2-2g` | `setup.ps1` | 1 (PowerShell) | 1/1 | 없음 | — |
 | `titan-s260` | `setup.ps1` | 2 (PowerShell) | 2/2 | 없음 | — |
@@ -107,7 +107,7 @@ Write-LogConsole 'setup-mytool' 'mytool setup done'
 
 요약:
 
-- **`SKIP_EXIT=3`을 쓰는 bash 모듈**: 85/93 (나머지 8개는 `silent-oracle-1` 6개, `imac-27-2019` 2개).
-- **`SetupStepSkipped`를 쓰는 PowerShell 설치 모듈**: 125/129 (미지원 4개는 `desktop`의 graphify·rea·github-mcp·fastsh. 설치 단계가 아닌 로그 전송 헬퍼 1개와 `sm-t330` 페어링 보조 1개는 제외).
+- **`SKIP_EXIT=3`을 쓰는 bash 모듈**: 93/93.
+- **`SetupStepSkipped`를 쓰는 PowerShell 설치 모듈**: 129/129 (설치 단계가 아닌 로그 전송 헬퍼 1개와 `sm-t330` 페어링 보조 1개는 제외).
 - **`--dry-run`/`/dryrun`을 지원하는 셋업 진입점**: `generic-windows/setup.cmd`의 `/dryrun` 1개. `generic-ubuntu/setup.sh --dry-run`과 `generic-windows/setup.ps1 -DryRun`은 `--cleanup`/`-Cleanup` 전용이라 설치 단계는 확인하지 않는다.
 - **모듈 단위 상태 확인 스위치**: bash 모듈 0개, PowerShell 모듈 6개(`-CheckOnly`, `desktop` 5 + `generic-windows` 1). 모듈 단위 `--dry-run` 계약을 갖춘 셋업 모듈은 아직 없다.

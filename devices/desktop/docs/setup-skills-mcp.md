@@ -127,7 +127,7 @@
 ## REA MCP
 
 - Setup: [scripts/setup-rea.ps1](../scripts/setup-rea.ps1) ([REA](https://github.com/morluto/rea)를 npm `rea-agents` 최신으로 설치하고, `rea setup --yes --all-detected`로 감지된 에이전트 전체에 MCP 서버와 번들 스킬을 등록. 에이전트와 Node.js 설치 뒤에 실행)
-  - 다시 실행 시: `rea` 명령이 있으면 설치는 건너뛰고 등록만 다시 맞춤 (기존 설정은 REA가 백업)
+  - 다시 실행 시: `rea` 명령이 있고 감지된 에이전트 설정에 `rea` MCP 항목이 모두 있으면 건너뜀(`SetupStepSkipped`). 빠진 에이전트가 있으면 `rea setup`만 다시 실행(기존 설정은 REA가 백업)
 - 텔레메트리: 분석이 로컬에서 돌고 텔레메트리가 없어 끌 것이 없음
 - 소스 코드 없는 앱(네이티브 바이너리, Electron, .NET, APK, 웹사이트)을 에이전트가 분석하게 하는 MCP 도구. 분석은 로컬에서 하고 앱을 외부로 올리지 않음
 - Hopper(네이티브 심층 분석)는 설치하지 않음. JS/Electron·.NET 분석은 없이 동작
@@ -223,13 +223,13 @@ irm https://reasonmachines.com/network/install.ps1 | iex
 ## fastsh
 
 - Setup: [scripts/setup-fastsh.ps1](../scripts/setup-fastsh.ps1) ([fastsh](https://github.com/QwinkleTee/fastsh) 최신 릴리스를 SHA256SUMS.txt로 검증해 설치하고, 설치된 에이전트에 MCP 서버(run, run_batch, session)만 등록. 규칙과 PreToolUse 훅은 넣지 않음)
-  - 다시 실행 시: 최신 릴리스를 다시 받아 검증하고 등록을 갱신 (멱등, 새로 설치된 에이전트도 등록)
+  - 다시 실행 시: `fastsh.exe`와 감지된 에이전트의 MCP 등록이 모두 있으면 다운로드·설치 없이 건너뜀(`SetupStepSkipped`). 빠진 에이전트가 있으면 최신 릴리스를 다시 받아 검증하고 등록을 갱신
   - 텔레메트리: 외부 전송 없음 (소스 확인), 대시보드는 localhost에서만 들음
 
 ## graphify
 
 - Setup: [scripts/setup-graphify.ps1](../scripts/setup-graphify.ps1) ([graphify](https://github.com/Graphify-Labs/graphify)를 uv tool로 설치하고(PyPI 패키지명은 `graphifyy`, uv가 없으면 공식 standalone installer로 `~/.local/bin`에 함께 설치), `graphify install --platform <이름>`으로 감지된 에이전트 전체에 스킬을 등록. 에이전트 설치 뒤에 실행)
-  - 다시 실행 시: `graphify` 명령이 있으면 설치는 건너뛰고 스킬 등록만 다시 맞춤
+  - 다시 실행 시: `graphify` 명령, `GRAPHIFY_QUERY_LOG_DISABLE=1`, 사용자 PATH의 `~/.local/bin`, 감지된 플랫폼의 스킬 파일이 모두 있으면 건너뜀(`SetupStepSkipped`). 빠진 플랫폼만 `graphify install --platform`으로 등록
 - 텔레메트리: 텔레메트리가 없음. 로컬 질의 로그(`~/.cache/graphify-queries.log`)는 사용자 환경 변수 `GRAPHIFY_QUERY_LOG_DISABLE=1`로 끔
 - 코드베이스를 지식 그래프로 바꿔 에이전트가 grep 대신 그래프에 질의하게 하는 도구. 코드 추출은 로컬에서 하고 LLM·API 키가 필요 없음
 - 사용법: `graphify update <프로젝트 폴더>`로 그래프를 만들고, 에이전트에서는 `/graphify .`로 질의

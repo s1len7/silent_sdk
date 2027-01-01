@@ -2,6 +2,7 @@
 # 사용률이 기준 미만으로 떨어지면 텔레그램으로 알린다 (Oracle 유휴 회수 방지 감시).
 # 토큰과 채팅 ID는 Bitwarden(`TELEGRAM_BOT_TOKEN` / `TELEGRAM_CHAT_ID`) 우선, 폴백은 VM ~/.telegram-notify 파일(권한 600).
 set -eu
+SKIP_EXIT=3
 
 # 로그 형식 함수(log_console)는 tools/silent-log/silent-log.sh가 원본이다.
 # 라이브러리를 못 찾으면(파일만 복사해 배포·curl 실행 등) 기존 echo와 같은 출력으로 계속한다.
@@ -12,7 +13,8 @@ if ! declare -F log_console >/dev/null 2>&1; then
     fi
 fi
 
-cat > ~/low-usage-alert.sh <<'EOF'
+script="$HOME/low-usage-alert.sh"
+wanted="$(cat <<'EOF'
 #!/bin/bash
 # CPU와 메모리 사용률이 둘 다 기준(기본 20%) 미만이면 하루 한 번 텔레그램으로 알린다.
 set -u
@@ -60,12 +62,34 @@ curl -s -o /dev/null -w "telegram %{http_code}\n" \
   --data-urlencode "text=${msg}"
 echo "$today" > "$STATE"
 EOF
-chmod +x ~/low-usage-alert.sh
-# 1시간마다 실행하는 크론 등록 (이미 있으면 건너뜀)
-if crontab -l 2>/dev/null | grep -q 'low-usage-alert.sh'; then
-  log_console 'setup-low-usage-alert' "cron already registered"
-else
-  (crontab -l 2>/dev/null; echo '0 * * * * ~/low-usage-alert.sh >> ~/low-usage-alert.log 2>&1') | crontab -
-  log_console 'setup-low-usage-alert' "cron registered: hourly"
+)"
+
+script_ok=0
+if [ -x "$script" ] && diff -q <(printf '%s\n' "$wanted") "$script" >/dev/null 2>&1; then
+  script_ok=1
 fi
+cron_ok=0
+if crontab -l 2>/dev/null | grep -q 'low-usage-alert.sh'; then
+  cron_ok=1
+fi
+
+if [ "$script_ok" = 1 ] && [ "$cron_ok" = 1 ]; then
+  log_console 'setup-low-usage-alert' "low usage alert is already installed, skipped"
+  exit "$SKIP_EXIT"
+fi
+
+if [ "$script_ok" = 0 ]; then
+  printf '%s\n' "$wanted" > "$script"
+  chmod +x "$script"
+  log_console 'setup-low-usage-alert' "installed: $script"
+fi
+
+# 1시간마다 실행하는 크론 등록 (이미 있으면 건너뜀)
+if [ "$cron_ok" = 0 ]; then
+  (crontab -l 2>/dev/null || true; echo '0 * * * * ~/low-usage-alert.sh >> ~/low-usage-alert.log 2>&1') | crontab -
+  log_console 'setup-low-usage-alert' "cron registered: hourly"
+else
+  log_console 'setup-low-usage-alert' "cron already registered"
+fi
+
 ~/low-usage-alert.sh

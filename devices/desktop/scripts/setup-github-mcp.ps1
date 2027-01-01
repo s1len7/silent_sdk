@@ -28,8 +28,9 @@ $mcpCommand = @('docker', 'run', '-i', '--rm', '-e', 'GITHUB_PERSONAL_ACCESS_TOK
 
 $docker = Get-CommandPath 'docker'
 if (-not $docker) {
-    Write-Output 'SKIP: docker not found (install Docker Desktop or use gh CLI instead)'
-    exit 0
+    # A missing prerequisite is not "already set up": report it clearly and do not set the SKIP flag
+    Write-LogConsole 'setup-github-mcp' 'docker not found: install Docker Desktop first (setup-docker.ps1), then rerun this step'
+    throw 'docker not found (the github MCP server runs in the ghcr.io/github/github-mcp-server Docker image)'
 }
 
 $script:didWork = $false
@@ -58,8 +59,11 @@ function Register-GithubMcp {
     Write-LogConsole 'setup-github-mcp' "$Label`: registered the $serverName MCP server"
 }
 
+$clientCount = 0
+
 $claude = Get-CommandPath 'claude'
 if ($claude) {
+    $clientCount += 1
     try {
         Register-GithubMcp 'Claude Code' $claude (@('mcp', 'add', '--scope', 'user', $serverName, '-e', 'GITHUB_PERSONAL_ACCESS_TOKEN', '--') + $mcpCommand) ''
     } catch {
@@ -69,6 +73,7 @@ if ($claude) {
 
 $codex = Get-CommandPath 'codex'
 if ($codex) {
+    $clientCount += 1
     try {
         Register-GithubMcp 'Codex' $codex (@('mcp', 'add', $serverName, '--env', 'GITHUB_PERSONAL_ACCESS_TOKEN', '--') + $mcpCommand) ''
     } catch {
@@ -78,6 +83,7 @@ if ($codex) {
 
 $gemini = Get-CommandPath 'gemini'
 if ($gemini) {
+    $clientCount += 1
     try {
         Register-GithubMcp 'Gemini CLI' $gemini (@('mcp', 'add', '--scope', 'user', '-e', 'GITHUB_PERSONAL_ACCESS_TOKEN', $serverName) + $mcpCommand) "$HOME\.gemini\settings.json"
     } catch {
@@ -89,6 +95,14 @@ if ($failures.Count -gt 0) {
     throw ("GitHub MCP registration failed: " + ($failures -join '; '))
 }
 
-if (-not $script:didWork) {
-    Write-Output 'SKIP: github MCP already registered or no supported CLI detected'
+if ($clientCount -eq 0) {
+    throw 'No supported agent CLI found (claude, codex, gemini): GitHub MCP registration skipped'
 }
+
+if (-not $script:didWork) {
+    Write-LogConsole 'setup-github-mcp' 'github MCP is already registered for the detected agents, skipped'
+    $global:SetupStepSkipped = $true
+    return
+}
+
+Write-LogConsole 'setup-github-mcp' 'GitHub MCP setup done'
