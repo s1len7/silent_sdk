@@ -16,6 +16,7 @@
 
 | 문서 | 한 줄 요약 |
 | --- | --- |
+| [github-tips.md](github-tips.md) | GitHub 기능 치트시트 (Secrets·Actions·Pages·Issues 등 기능을 쉬운 말로, `silent_sdk` 사용 여부와 함께 자주 쓰는 순 정리) |
 | [quickstart.md](quickstart.md) | 1분 퀵스타트: 시작 문서·정본 레지스트리(`config/`)·오픈소스 출처·슬래시 명령/훅·로컬 동기화/PR 흐름 |
 | [cicd-cheatsheet.md](cicd-cheatsheet.md) | CI/CD 개념 정리 (CI vs CD, Mermaid 흐름도, `silent_sdk` 현재 상태) |
 | [concurrency.md](concurrency.md) | 동시성 기초: 동기·비동기·병렬·블로킹 차이와 에이전트 위임 사례 |

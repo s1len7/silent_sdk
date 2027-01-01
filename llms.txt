@@ -134,6 +134,7 @@
 - [concurrency](docs/guides/concurrency.md): 동시성 기초 — 동기·비동기·병렬
 - [container-images-oss](docs/guides/container-images-oss.md): 컨테이너 이미지 오픈소스 출처·라이선스
 - [design-patterns](docs/guides/design-patterns.md): 디자인 패턴 — `silent_sdk` 예시로 보기
+- [github-tips](docs/guides/github-tips.md): GitHub 기능 치트시트
 - [pr-labeling-and-size](docs/guides/pr-labeling-and-size.md): PR 크기·영역 자동 라벨 설계
 - [quickstart](docs/guides/quickstart.md): 1분 퀵스타트 (새 사람·에이전트용)
 - [release-notes-automation](docs/guides/release-notes-automation.md): 릴리스 노트·CHANGELOG 자동화 설계
