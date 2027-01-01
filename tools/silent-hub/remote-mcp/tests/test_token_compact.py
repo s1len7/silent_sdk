@@ -74,6 +74,65 @@ print("warning: slow response", file=sys.stderr)
 print("plain-ok")
 """
 
+WORKER_BENIGN_STDERR = (
+    "2027-01-02 00:08:03.959 [silent_sdk][control-chat-ui] worker start profile=muse action=status\r\n"
+    "2027-01-02 00:08:07.465 [silent_sdk][control-chat-ui] worker done profile=muse action=status ok=True\r\n"
+)
+
+WORKER_LOG_STATUS_SCRIPT = """
+import json
+import sys
+print(json.dumps({
+    "ok": True,
+    "focus_stolen": False,
+    "send_button_enabled": False,
+    "running": True,
+    "pid": 23108,
+    "process_name": "Muse.Root",
+    "quota_limited": False,
+    "can_send": True,
+    "login_screen": False,
+    "has_send_button": False,
+    "room_expected": "main",
+    "installed": True,
+    "window_minimized": False,
+    "login_state": "none",
+    "has_input": True,
+    "room_mismatch": False,
+    "room_state": "main",
+    "profile": "muse",
+    "window_title": "Muse",
+}))
+sys.stderr.buffer.write(
+    b"2027-01-02 00:08:03.959 [silent_sdk][control-chat-ui] worker start profile=muse action=status\\r\\n"
+    b"2027-01-02 00:08:07.465 [silent_sdk][control-chat-ui] worker done profile=muse action=status ok=True\\r\\n"
+)
+sys.stderr.buffer.flush()
+"""
+
+WORKER_MIXED_WARN_SCRIPT = """
+import json
+import sys
+print(json.dumps({"ok": True, "running": True, "room_state": "main"}))
+sys.stderr.buffer.write(
+    b"2027-01-02 00:08:03.959 [silent_sdk][control-chat-ui] worker start profile=muse action=status\\r\\n"
+    b"warning: slow response\\n"
+    b"2027-01-02 00:08:07.465 [silent_sdk][control-chat-ui] worker done profile=muse action=status ok=True\\r\\n"
+)
+sys.stderr.buffer.flush()
+"""
+
+WORKER_DONE_FALSE_SCRIPT = """
+import json
+import sys
+print(json.dumps({"ok": True, "running": True, "room_state": "main"}))
+sys.stderr.buffer.write(
+    b"2027-01-02 00:08:03.959 [silent_sdk][control-chat-ui] worker start profile=muse action=status\\r\\n"
+    b"2027-01-02 00:08:07.465 [silent_sdk][control-chat-ui] worker done profile=muse action=status ok=False\\r\\n"
+)
+sys.stderr.buffer.flush()
+"""
+
 
 def _write_script(directory: Path, name: str, source: str) -> str:
     path = directory / name
@@ -158,6 +217,9 @@ class RemoteMcpTokenCompactTest(_ServerHarness):
         read = _write_script(self.dir, "muse_read.py", MUSE_READ_SCRIPT)
         fail = _write_script(self.dir, "fail_action.py", FAIL_ACTION_SCRIPT)
         warn = _write_script(self.dir, "warn_ok.py", WARN_OK_SCRIPT)
+        worker_status = _write_script(self.dir, "worker_status.py", WORKER_LOG_STATUS_SCRIPT)
+        worker_mixed = _write_script(self.dir, "worker_mixed_warn.py", WORKER_MIXED_WARN_SCRIPT)
+        worker_done_false = _write_script(self.dir, "worker_done_false.py", WORKER_DONE_FALSE_SCRIPT)
         config = {
             "timeout_sec": 10,
             "max_output_bytes": 65536,
@@ -169,6 +231,9 @@ class RemoteMcpTokenCompactTest(_ServerHarness):
                 },
                 "fail-action": {"cmd": [sys.executable, fail]},
                 "warn-ok": {"cmd": [sys.executable, warn]},
+                "worker-status": {"cmd": [sys.executable, worker_status]},
+                "worker-warn-mixed": {"cmd": [sys.executable, worker_mixed]},
+                "worker-done-false": {"cmd": [sys.executable, worker_done_false]},
                 "git-status": {"cmd": [sys.executable, "-c", "print('## main')"]},
             },
         }
@@ -226,6 +291,55 @@ class RemoteMcpTokenCompactTest(_ServerHarness):
         self.assertEqual(parsed["ok"], True)
         self.assertEqual(parsed["stdout"], "plain-ok\n")
         self.assertIn("warning: slow response", parsed["stderr"])
+
+    def test_compact_success_drops_benign_worker_log_stderr(self):
+        full, full_bytes = self._call("/mcp", "worker_status")
+        self.assertEqual(full["structuredContent"]["stderr"], WORKER_BENIGN_STDERR)
+        compact, compact_bytes = self._call("/mcp?compact=1", "worker_status")
+        self.assertNotIn("structuredContent", compact)
+        parsed = json.loads(compact["content"][0]["text"])
+        self.assertEqual(parsed["ok"], True)
+        self.assertEqual(parsed["action"], "worker-status")
+        self.assertNotIn("stderr", parsed)
+        self.assertEqual(parsed["running"], True)
+        self.assertEqual(parsed["room_state"], "main")
+        # 라이브 실측(795 B)과 같은 모양에서 stderr 2줄이 빠져 600 B 미만으로 줄어든다.
+        self.assertLess(compact_bytes, 600)
+        self.assertLess(compact_bytes, full_bytes * 0.4)
+
+    def test_compact_keeps_stderr_when_warning_line_mixed_with_worker_log(self):
+        full, _ = self._call("/mcp", "worker_warn_mixed")
+        compact, _ = self._call("/mcp?compact=1", "worker_warn_mixed")
+        parsed = json.loads(compact["content"][0]["text"])
+        self.assertIn("warning: slow response", parsed["stderr"])
+        self.assertEqual(parsed["stderr"], full["structuredContent"]["stderr"])
+
+    def test_compact_keeps_stderr_when_worker_done_ok_false(self):
+        full, _ = self._call("/mcp", "worker_done_false")
+        compact, _ = self._call("/mcp?compact=1", "worker_done_false")
+        parsed = json.loads(compact["content"][0]["text"])
+        self.assertIn("worker done profile=muse action=status ok=False", parsed["stderr"])
+        self.assertEqual(parsed["stderr"], full["structuredContent"]["stderr"])
+
+    def test_verbose_and_default_keep_benign_worker_log_stderr(self):
+        default, _ = self._call("/mcp", "worker_status")
+        self.assertEqual(default["structuredContent"]["stderr"], WORKER_BENIGN_STDERR)
+        verbose, _ = self._call("/mcp?compact=1&verbose=1", "worker_status")
+        self.assertIn("structuredContent", verbose)
+        self.assertEqual(verbose["structuredContent"]["stderr"], WORKER_BENIGN_STDERR)
+
+    def test_is_benign_worker_stderr_strict_matching(self):
+        self.assertTrue(mod.is_benign_worker_stderr(WORKER_BENIGN_STDERR))
+        for bad in (
+            "",
+            "   \n",
+            "worker start profile=muse action=status\n",
+            "2027-01-02 00:08:03.959 [silent_sdk][control-chat-ui] worker start profile=muse action=status extra\n",
+            "2027-01-02 00:08:03.959 [silent_sdk][control-chat-ui] worker done profile=muse action=status ok=False\n",
+            "2027-01-02 00:08:03.959 [silent_sdk][control-chat-ui] worker timeout profile=muse action=status\n",
+            WORKER_BENIGN_STDERR + "warning: slow response\n",
+        ):
+            self.assertFalse(mod.is_benign_worker_stderr(bad), msg=bad)
 
     def test_compact_failure_returns_full_stderr_and_structured_content(self):
         result, _ = self._call("/mcp?compact=1", "fail_action")

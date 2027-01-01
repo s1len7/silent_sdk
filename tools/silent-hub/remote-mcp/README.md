@@ -48,7 +48,7 @@ curl -fsS -X POST "https://<도메인>/mcp?compact=1&group=muse" \
   -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"muse_status"}}'
 ```
 
-- **compact 성공 시**: `structuredContent` 중복 복사본을 빼고 `content`의 한 줄 JSON에만 `{ok, action, exit_code, ...}`를 싣는다. `stdout`이 JSON이면 본문 필드를 펼치고 `stderr`, `elapsed_ms`, `focus_before`, `focus_after`, `child_windows`, `package_name`, `element_count`, `visible_windows` 같은 디버그 필드를 뺀다. 성공이어도 `stderr`가 비어 있지 않으면 경고일 수 있어 남긴다. `stdout` JSON의 `ok`가 `false`면 축약하지 않는다.
+- **compact 성공 시**: `structuredContent` 중복 복사본을 빼고 `content`의 한 줄 JSON에만 `{ok, action, exit_code, ...}`를 싣는다. `stdout`이 JSON이면 본문 필드를 펼치고 `stderr`, `elapsed_ms`, `focus_before`, `focus_after`, `child_windows`, `package_name`, `element_count`, `visible_windows` 같은 디버그 필드를 뺀다. 성공이어도 `stderr`가 비어 있지 않으면 경고일 수 있어 남기되, `control-chat-ui` 워커의 정상 `worker start` / `worker done ... ok=True` 정보 로그 줄만으로 이뤄진 경우에만 `stderr`를 뺀다(다른 경고·오류 줄이 한 줄이라도 섞이면 원본 `stderr` 전체 보존). `stdout` JSON의 `ok`가 `false`면 축약하지 않는다.
 - **실패 시(항상 전체)**: `ok: false`, `exit_code != 0`, 400/504 오류, 또는 `verbose: true`면 기존과 똑같이 `content` + `structuredContent` + 전체 `stderr`·필드를 돌려준다.
 - **요청 인자 `compact: true` / `verbose: true`**: JSON-RPC `params.compact`, `params._meta.compact`, 또는 `arguments.compact`(해당 action이 `compact`/`verbose` 이름의 인자를 선언하지 않은 경우만 인자에서 빼서 제어 플래그로 씀)를 받는다.
 - **`muse_read` 안전 상한**: `compact` 모드에서 `muse-read` 응답이 `4000`자를 넘으면 오래된 메시지부터 잘라 최신 꼬리만 남기고 `truncated`에 `[truncated N earlier messages from start]` 표시를 붙인다(텍스트 출력이면 `[truncated N chars from start]` 머리말). 기본 비-compact 읽기는 그대로 전체를 돌려준다.
