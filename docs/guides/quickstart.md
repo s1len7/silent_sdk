@@ -22,7 +22,7 @@
 | --- | --- | --- |
 | [config/ports.md](../../config/ports.md) | `tools/`·`devices/`가 열거나 노출하는 수신 포트와 충돌 | 새 서비스·포트 변경 시 원본과 함께 수정 |
 | [config/bots.md](../../config/bots.md) | 저장소 봇(자동화 계정) 이름·플랫폼·역할·비밀값 **이름**·정본 위치 | 봇 추가·변경 시 |
-| [config/env.md](../../config/env.md) | `tools/`·`devices/`가 읽는 환경변수 키 348개(값은 적지 않음) | 키 추가·이름 변경 시 `.env.example`과 함께 |
+| [config/env.md](../../config/env.md) | `tools/`·`devices/`가 읽는 환경변수 키 349개(값은 적지 않음) | 키 추가·이름 변경 시 `.env.example`과 함께 |
 | [config/runners.md](../../config/runners.md) | 원샷 실행 래퍼·CLI·셋업 진입점 115개(경로·OS·실행 예·멱등성·로그) | 진입점 추가·변경 시 |
 | [config/health-schema.md](../../config/health-schema.md) | 상시 HTTP 서비스 `/health` 공통 5필드 계약 (`ok`·`service`·`version`·`uptime_s`·`degraded`) | `/health` 응답 변경 시 |
 

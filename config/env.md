@@ -7,7 +7,7 @@
 - `.env.example` 열의 `예`는 같은 폴더 또는 상위의 `*.env.example`에 키가 문서화(주석 처리 포함)됐다는 뜻이다. `아니오`는 코드가 읽지만 아직 예시 파일에 없는 키다.
 - **필수** 열은 값이 비면 해당 기능이 기동·동작하지 않는 키, **선택**은 기본값이 있거나 미설정 시 건너뛰는 키다.
 - 수집 기준: `main` @ `134e0e7` (2027-01-02). `devices/`·`tools/` 코드, 34개 `*.env.example`, [bots.md](bots.md), [ports.md](ports.md)를 훑어 실제로 읽는 키만 넣었다. 일회성 테스트 전용 키와 업스트림 벤더 스킬 내부 키는 뺐다.
-- 개수: **348개** — 저장소가 정의·소비하는 키 322개 + OS가 제공하는 표준 변수 26개.
+- 개수: **349개** — 저장소가 정의·소비하는 키 323개 + OS가 제공하는 표준 변수 26개.
 
 ## 1. Core/Paths
 
@@ -29,6 +29,7 @@
 | `SILENT_SDK_OPENSSL` | openssl 실행 파일 경로 재정의. | `devices/_shared/setup_log_shipper.sh` | 선택 | 아니오 |
 | `SILENT_LOG_SENDM8_FORM` | 셋업 로그 업로드에 쓰는 sendm8 form id(기본값 내장, `off`로 비활성). | `devices/_shared/setup_log_shipper.sh`, `devices/generic-windows/scripts/setup-log-shipper.ps1` | 선택 | 아니오 |
 | `SILENT_STT_MODEL_DIR` | control-chat-ui STT 모델 디렉터리. | `tools/silent-hub/control-chat-ui/stt.py` | 선택 | 아니오 |
+| `SILENT_MUSE_BACKEND` | muse 프로필의 control-chat-ui 백엔드 선택(`ui` 기본·`muse-cli`·`auto`, `--backend`가 우선). `auto`는 muse-cli 설치·인증 정상일 때만 쓰고 아니면 UI로 폴백한다. | `tools/silent-hub/control-chat-ui/server.py` | 선택 | 예 |
 | `SILENT_MACRO_DPAPI_FILE` | 내부용. `macros.py`가 DPAPI 비밀값 파일 경로를 PowerShell 자식에 넘길 때만 설정한다. | `tools/silent-hub/macros.py` | 선택 | 아니오 |
 | `SILENT_SDK_CLAUDE_JSON` | 내부용. `lib-agent-rules.ps1`이 Claude 설정 JSON 경로를 자식 Python에 넘긴다. | `devices/desktop/scripts/lib-agent-rules.ps1` | 선택 | 아니오 |
 | `SILENT_SDK_TRUST_HOME` | 내부용. Claude trust 홈 경로를 자식 Python에 넘긴다. | `devices/desktop/scripts/lib-agent-rules.ps1` | 선택 | 아니오 |
