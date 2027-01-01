@@ -37,7 +37,7 @@
 
 | 이름 | 설명 | 출처/라이선스 | `skills-lock.json` 등록 여부 |
 | --- | --- | --- | --- |
-| [answer-scope-first](answer-scope-first/SKILL.md) | 답변의 결론·범위·질문 유형을 먼저 밝히고, 목록·비교·선택지·원인 설명이 예시를 전체처럼 보이게 하지 않게 하는 절차. | 자체 작성 (author: silent) | 미등록 |
+| [answer-scope-first](answer-scope-first/SKILL.md) | 답변의 결론·범위·질문 유형 원칙 위에 목록·부분 결과 표기, 원인·설명 구성, 지시 판단과 근거 분리, 명령·선택지 전달, 문서·규칙 리팩토링 파일럿, 보내기 전 확인 절차를 담은 답변 형식 스킬. 답변 형식·전달 절차를 점검할 때 쓴다. | 자체 작성 (author: silent) | 미등록 |
 | [ci-debug](ci-debug/SKILL.md) | silent_sdk static-checks CI 실패 분석 및 PSScriptAnalyzer·BOM·ASCII·baseline 원샷 해결 절차. | 자체 작성 (author: silent) | 미등록 |
 | [config-hygiene](config-hygiene/SKILL.md) | 새 도구나 스크립트에 JSON/YAML/TOML/ENV 등 설정 파일·런타임 상태 파일을 만들 때 사용한다. *.example.* 템플릿에 실제 값 대신 placeholder만 넣고, 같은 커밋에서 실제 설정·상태 파일을 .gitignore에 등록하며 검증한다. | 자체 작성 (author: silent) | 미등록 |
 | [control-chat-ui](control-chat-ui/SKILL.md) | Windows 데스크톱 채팅 앱(Pickle·Muse·카카오톡 등)의 프로필별 UI 자동화 MCP(chat_status·chat_inspect·chat_read·chat_send)로 읽고 메시지를 보내는 절차. 앱으로 직접 지시하거나 대화·한도 상태를 확인할 때 사용. | 자체 작성 (author: silent) | 미등록 |

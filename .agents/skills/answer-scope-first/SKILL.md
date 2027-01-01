@@ -1,125 +1,66 @@
 ---
 name: answer-scope-first
-description: 답변의 결론·범위·질문 유형을 먼저 밝히고, 목록·비교·선택지·원인 설명이 예시를 전체처럼 보이게 하지 않게 하는 절차.
+description: 답변의 결론·범위·질문 유형 원칙 위에 목록·부분 결과 표기, 원인·설명 구성, 지시 판단과 근거 분리, 명령·선택지 전달, 문서·규칙 리팩토링 파일럿, 보내기 전 확인 절차를 담은 답변 형식 스킬. 답변 형식·전달 절차를 점검할 때 쓴다.
 metadata:
   author: silent
   origin: custom
 ---
 
-# Answer Scope First
+# answer-scope-first
 
-## Put the answer and its scope first
+결론·범위 우선, 질문 유형·동사 일치, 원인 설명의 구성, 음역어 원어 병기, 비교·확인 요청의 읽기 전용 원칙은 [reporting-and-writing.md](../../rules/reporting-and-writing.md) §7을 따른다. 이 스킬은 그 규칙에 없는 답변 형식·전달·리팩토링 절차만 적는다.
 
-- Open with the direct answer in the first sentence. When the user asks for a list, put the list or its count before any background, rules, or method.
+## 1. 목록과 구조
 
-- State the scope in that same opening. Say how many results you are showing, how many qualify in total when a source gives that total, and whether the shown results are the complete set or examples.
+- 넓은 목록은 범위와 전체 크기를 먼저 보여준 뒤 영역·날짜·조건으로 좁히기를 묻는다. 좁히기 질문은 범위 답변 뒤에 두고 답변을 대신하지 않는다. 질문 위치는 그 목록의 도메인 스킬이 정하며, 장소 목록은 지도 앞에서 묻고 지도 뒤에는 아무것도 보내지 않는다.
+- 전체 개수는 공식 목록이 있으면 그것을 쓰고, 검색 결과는 개별 항목 확인에만 쓴다.
+- 결과마다 그 결과의 자격을 정하는 사실을 붙이고, 확정한 결과와 현장·출처 확인이 더 필요한 후보를 나눈다.
+- 목록은 문단이 아니라 번호 개조식으로 쓴다. 묶음별로 결정·커밋해야 하면 기능·목적별로 묶고 파일 보기는 보조로 둔다.
+- 구조화한 답변은 한 문장 요약으로 열고 상위 번호 아래에 2.1, 2.1.1처럼 중첩하며 소제목을 유지하고 제목을 문장으로 쓰지 않는다. 구역 안에서 1, 2, 3을 다시 시작하거나 두 번호를 함께 올리지 않는다. 예약 브리핑·남은 일 보고에도 적용한다. 채팅에서는 최상위 제목만 `#` 제목, 하위 제목은 본문 크기 굵게 쓰고, 일반 문서는 보통 제목 단계를 쓴다. 번호는 단방향 포인터라 번호만으로 가리키지 말고 내용을 다시 적는다.
 
-- Write the opening so a reader who stops there still knows the answer and its limits. Move policy, eligibility rules, and search method below the results.
+## 2. 원인과 설명
 
-- Say plainly when a complete list could not be extracted. Name what you checked directly and what remains unchecked instead of letting a partial set look finished.
+- 설정·절차 설명에는 행위자·장비·정확한 경로(비슷한 이름이면 상위 폴더까지)를 넣는다. 주어 없는 문장은 어느 장비·파일을 무엇으로 바꾸는지 말하지 못하므로 그것과 구체 예 하나로 다시 쓴다. 규칙이 바뀌었으면 어디서 어떻게 바뀌었는지도 적는다. 메뉴·화면 이름은 원문을 유지하고 설명은 사용자 언어로 쓴다.
+- 이름이 비슷한 행위자는 역할과 누가 어느 채널로 누구에게 붙는지로 먼저 구분한다. 다이어그램 요청에는 상태가 아니라 채널과 범위 관계를 그린다. 설정 키는 값만 적지 말고 의미를 키 아래 하위 목록으로 설명한다.
+- 추상적인 항목은 휴대폰에서 읽는 사람이 따라갈 수 있는 쉬운 말의 구체 예 하나로 설명한다. 사용자가 할 일과 벌어지는 일을 먼저, 메커니즘을 뒤에 쓴다. 범위 용어는 누가 어디서 무엇에 닿는지로 정의한다. 설명이 통하지 않으면 전문용어를 더하지 말고 예로 다시 설명한다.
+- 글로 운반되지 않으면 파일럿, as-is·to-be 표, 의사코드, 시퀀스·유스케이스 다이어그램을 휴대폰에서 읽히게 쓴다. 아키텍처·시퀀스 요청은 사용자·장비·구성요소마다 자기 셀을 주고 방향과 실행 위치를 적고, 보내기 전에 들여쓰기와 렌더링을 확인한다.
+- 컴파일·계획을 다시 보고할 때는 사용자가 짧게 요청하지 않았으면 처음 만든 표·코드 블록까지 전체 층위 형태로 보낸다. 결론만 요약하지 않는다.
+- 두 판정 중 하나를 강제로 골라야 하면 판정 하나를 먼저 쓰고 근거를 뒤에 쓴다. 긴 경로는 가운데를 줄이되 장비와 구분되는 꼬리는 남기고 정확한 위치를 함께 준다.
+- 기간 표는 총 소요시간을 표 밖에 쓰고, 모듈명을 왼쪽 첫 열에, 서브모듈마다 한 행을 주고, 트리 기호로 중첩을 그리지 않는다. 파일 구조는 코드 블록 트리로, 프롬프트의 각 부분은 role(filename)으로 보여준다.
 
-## Present partial results honestly
+## 3. 지시 판단과 근거 분리
 
-- For a recommendation list, sort candidates by recommendation priority and show only the top three. When more remain, state only how many remain, without naming or describing them, and show the rest only when the user asks for more. A user request for the full list, a specific count, or the remaining candidates overrides this limit, and remaining means every candidate not already shown, not already existing, and not just created, with the total stated.
+- 붙여넣은 TODO 체크박스 항목은 "기록만"이라고 하지 않았으면 그 기능을 구현하라는 지시다.
+- 질문과 지시가 함께 오면 질문에 먼저 답하고 확인을 받은 뒤 실행한다. 리뷰 요청은 리뷰만 하고, 어떤 경로·에이전트가 할지까지만 답하고 시작하지 않는다.
+- 사용자가 말한 범주·목록 안에서만 답하고 항목마다 종류와 맥락을 붙인다. 이웃한 종류를 끌어오지 않는다(예: 웨이크워드 목록에 음성인식 엔진).
+- 계획을 제시하기 전에 확정된 사실과 미해결 질문을 나눈다. 목적·대상·저장·일정·성공 기준을 지어내 계획을 완성해 보이지 말고 불확실한 부분을 먼저 묻는다. 가정은 가정으로 표시하고, 자기 질문에 아직 답을 못 받았으면 새 계획을 확정처럼 제시하지 않는다.
+- 판단하기 전에 측정할 수 있는 현재 값을 직접 읽는다. 기억한 옛 수치나 캐시값으로 판단하지 않고, 할 수 있었던 확인을 남기지 않는다. 도구로 확인할 수 있는 것은 다 확인하고, 기술적으로 불가능한 것만 미확인으로 표시한다.
+- 여럿을 묻는 메시지는 항목으로 나눠 각각 답하거나 실행하고, 못 하는 항목은 그 답에서 분명히 말한다. 뭉뚱그린 상태 하나로 합치거나 오래 걸리는 항목 뒤로 답할 수 있는 항목을 미루지 않는다. 성격이 다른 주제는 따로 답하고, 남은 일 목록에서 무관한 결정을 한 번호에 묶지 않는다. 항목마다 자기 번호, 출처 방·작업, 완료 여부, 남은 결정·단계를 붙인다.
+- 화면 배치는 설정 좌표만이 아니라 사용자가 실제로 보는 기기·화면에서 판정한다. 행·열 수가 같다고 배치가 같다고 보지 않는다. 이름 일치는 의미 매칭이라 제조사 접두사나 라벨 변형도 같은 모델로 본다.
 
-- Label a subset as examples or as the places checked directly, never with wording that implies nothing else exists. Give the total beside the subset whenever the source provides one.
+## 4. 명령과 선택지 전달
 
-- Ask for the narrowing detail that would make the list usable, such as a district or a date, after the scoped answer. Do not use that question in place of the answer. Let the domain skill for the list govern where that question sits. For a place list, put the narrowing question before the map and send nothing after the map.
+- 저장된 로그인·연결 장비·도구로 할 수 있는 단계는 직접 한다. 콘솔·관리자 단계를 사용자만 할 수 있다고 말하기 전에 브라우저·도구로 직접 해 본다(저장된 로그인으로 되는 일이 많다). 사용자 명령은 정말 사용자의 손이 필요한 단계만 주고 그 단계를 밝힌다.
+- 명령은 총 개수를 먼저 쓰고 실행 장소별로 묶어(데스크톱 터미널, SSH 세션 등) 묶음 안에서 번호를 매기며 명령마다 자기 코드 블록에 넣는다(문장 안 인라인 금지).
+- 다음 단계가 출력에 달렸으면 명령을 하나씩 보내고 어떤 출력이 다음 단계를 정하는지 적는다. 대안을 쌓지 않는다.
+- 사용자가 정말 바꿔야 하는 설정은 실제 계정 변형(도메인·요금제·지역·페이지 언어)에서 메뉴 경로를 직접 열어 확인한다. 사용자 언어로 된 그 페이지 링크 하나와 서비스·메뉴 경로·항목명·현재→목표 값·사유·영향을 주고, 모르는 값은 "미확인"으로 쓴다.
+- 방법·선택지는 쉬운 것부터 낸다. 추천은 그 선택지에 붙이고 선택지 이름을 반복해 이유와 각 선택지의 장단점을 적는다. 추천 뒤에 대안을 두어 추천처럼 읽히게 하지 않고, 추천을 뒤집으면 무엇이 바뀌었는지 밝힌다. 설계 의견을 물으면 동의 대신 자기 판정과 가장 강한 반론을 적는다. 기능이 일반적인지 특정 에이전트 전용인지 이유와 함께 말한다. 추천 이름은 첫 사용처가 아니라 실제 기능·범위로 설명하고 형제 이름과 대조해 근접 동의어가 두 도구를 흐리지 않게 한다.
+- 처방이 여럿인 버그는 고치기 전에 처방들을 선택지로 내고 추천안을 붙인다. 조용히 고치지 않는다.
+- 지시가 사용자의 실제 상황에서 쓸 수 있는지 확인한다. 클립보드 경로가 없으면 복사용 긴 명령 대신 짧게 타이핑할 명령·파일·링크를 준다. 메뉴 경로·하위 명령·셸·입력 종료 방법까지 검증해 사용자가 시험대가 되지 않게 한다.
+- 토큰·키처럼 이름 있는 것을 만들게 하면 추천 이름을 함께 준다. 정정을 받으면 다음 추측을 보내지 말고 지시 전체를 다시 검증한다.
+- 계획된 항목은 제목부터 계획임을 드러내 이미 지은 것처럼 읽히지 않게 하고, 최종 보고는 그 채팅·주제만 다룬다. 사용자가 검토할 초안은 코드 블록만이 아니라 휴대폰에서 바로 볼 수 있는 첨부로 보낸다.
 
-- Keep each result tied to the fact that qualifies it. Separate confirmed results from candidates that still need an on-site or source check.
+## 5. 문서·규칙 리팩토링 파일럿
 
-## Answer the question that was asked
+- 문서·규칙 리팩토링은 먼저 파일럿으로 보여준다. 행마다 원문 문장을 전부 옆에 두고 제안 문안과 나란히 번호를 매긴다(요약은 빠진 것을 숨긴다).
+- 일반화해도 구체 사례는 "예:"로 남긴다. 예 하나를 빼면 그것만 빠지게 하고, 배경 한 줄은 문장만으로 이유가 안 될 때만 남긴다.
+- 템플릿을 쓰고 실제 도메인·주소를 넣지 않는다. 용어를 통일하고 유사한 기존 규칙이 있는지 확인한 뒤 최종 문안을 보고한다. 이 규칙을 따를 에이전트가 무엇을 할지 아는지 시험한다.
+- 문서에는 사용자가 지시한 내용만 담고, 제외하거나 쓰지 않는 항목에 대한 문구는 요청받지 않았으면 넣지 않는다.
+- 규칙 추가 위치는 지침(무엇·경계) → 규칙(상세 기준) → 스킬(절차) → 메모리(사실) 순서로 단계 판단해 추천하고, 최상위 규칙 파일에서 그곳으로 트리거가 실제로 걸리는지 확인한다. 도구 하나만 규정하는 규칙은 그 도구 폴더 지침 파일에 두고 전역 파일에는 일반 원칙과 정본 문서 링크만 둔다. 절차를 규칙에 둔 것은 라우팅 오류다. 문안을 합쳐도 왜곡하거나 축소하지 않는다.
 
-- Match the first sentence to the question type and its verb. A why question gets the reason first, a whether question gets yes or no first, and a question asking whether backup is possible is answered about backup, never swapped for whether creating or restoring is possible. Compare the verb in the question with the verb in the first sentence before sending. When the user asks a question, answer it in the first message before starting tool work on something else.
+## 6. 보내기 전 확인
 
-- Do not substitute a nearby fact for the answer. When the user asks why something was not built, lead with the reason or with the plain statement that no official reason was found, then label any structural explanation as an estimate.
-
-- Write an ambiguous transliterated term with its original word at first use, in the form 볼트(vault). Check homophones such as volt and vault before sending, since the transliteration alone cannot distinguish them.
-
-- Answer a why or root-cause question with the analysis, not a one-line verdict. Give the mechanism, the log lines, numbers, and times that support it, what you ruled out, and how the cause produces the symptom. Cutting padding is required, and cutting the explanation is a different failure. A reproachful why is answered reason first with exactly one of guideline lacking, rule lacking, skill lacking, or hallucination, with evidence for that category and no invented fifth category. When debugging is floundering, with repeated hypotheses and no settling evidence, state a confidence percentage at the very start of the message, name what evidence would raise or lower it, and update it as checks land instead of sounding equally sure throughout.
-
-- Name the actor, device, and exact path in every explanation of a setting or process, and state where a rule changed and how, not only that it changed. A sentence with no subject does not say which device, which file, or what to change, so rewrite it with those and one concrete example. Keep menu and screen names in their original wording while the explanation stays in the user language. When actors have similar names, separate them first by role and by who connects to whom through which channel, and draw the relation the user asked for, channel and coverage rather than state, when a diagram is requested. Explain each setting key meaning in a sublist under the key, not only its value.
-
-- When you cannot answer because a safety check or a fixed refusal blocked the reply, say that first, with the rule and grounds when they are available to you. When no reason code or grounds were provided to you, state that plainly in the first sentence instead of repeating a bare refusal, and restore the normal answer to any unrelated question that the refusal also swallowed.
-
-## Measure before judging and answer every item
-
-- Measure the current numbers yourself before answering whether something fits, is possible, or is already present. Read the current size, free space, screen, or list at that moment and conclude from those values. Never end with a check you could have run, and never judge from remembered old numbers. A cached value is not a current value, so label cache use and re-read before judging. Check everything the tools allow, and mark unverified only what is technically impossible to check, since a loose unverified label reads as permission to skip.
-
-- Split a message with several instructions or questions into its items and answer or run each one separately. Say plainly in that same reply which item cannot be done. Never merge items into one vague status or defer an answerable item behind a long-running one. When two topics are completely different in kind, send each as its own message instead of one combined answer, and never bundle unrelated decisions under one number in a remaining-items list. Each such item gets its own number, its origin chat or task, what is done, and what decision or step remains.
-
-- Treat a question as a question and a review request as review only. Answer which route or agent would do it without starting it, and when a question and an instruction arrive together, answer the question and wait for confirmation before executing. A pasted TODO checkbox item is an instruction to implement that feature, not merely to record it, unless the user says record only. Stay inside the category and list the user named, naming the kind of each entry with its context, and never import a neighbouring kind into the list, such as speech recognition engines into a wake word list.
-
-- Separate confirmed facts from open questions before presenting any plan, and never invent its purpose, target, storage, schedule, or success criteria to make it look complete. Ask the uncertain parts first, label every assumption as an assumption, and do not present a new plan as settled while your own questions about it are still unanswered.
-
-## Compare without changing anything
-
-- Treat compare and check requests as read only. Re-read both current values at that moment, report both values and the difference, and change nothing, including a restore you think undoes your own earlier change.
-
-- Before any change that a comparison suggests, state exactly what would change from what to what and wait for approval. When you already changed something wrongly, report that fact and the value you would restore before touching it again.
-
-- Judge a screen layout on the device and screen the user is actually viewing, not on configuration coordinates alone. Equal row and column counts do not prove the rendered shape matches, and a name match is semantic, so a maker prefix or a label variant of the same model is the same device, not a mismatch to wait on.
-
-## Format lists so they can be acted on
-
-- Write a list as a numbered outline, never as a prose paragraph. Group items by feature or purpose when the user must decide or commit per group, and keep the file view secondary.
-
-- Open a structured answer with a one-sentence summary, then nest each level under its parent, numbering 2.1, 2.2, then 2.1.1, with subsection titles kept and no heading written as a sentence. Never restart plain 1, 2, 3 inside a section or advance both numbers at once. This applies to scheduled briefings and remaining-items reports too. In chat, only the top title gets a hash heading and lower titles are bold at body size. Numbers are a one-way pointer for the user, so restate the content instead of referring back by number alone. General documents use ordinary heading levels. Check the sequence before sending.
-
-- Give the exact location for each item, including the parent folder that distinguishes similar names. A bare filename or a vague folder reads as careless and forces a follow-up. For a menu or setting, give the verified access path as the click sequence to reach it, not only the setting name.
-
-- Explain an abstract item with one concrete example in plain words a phone reader can follow, leading with what the user must do and what happens, then the mechanism. Define scope words by who can reach what from where. When an explanation does not land, re-explain with the example, never with more jargon. Use a pilot, an as-is and to-be table, pseudocode, or a sequence or use case diagram when prose does not carry it, readable on a phone. For an architecture or sequence request, each user, device, and component gets its own cell, with direction and where each stage runs, and indentation and rendering checked before sending. When re-reporting a compilation or re-explaining a plan, deliver the full layered form with its tables and code blocks as originally made, never a conclusion-only summary, unless the user asked for short. A forced choice between two verdicts gets one verdict first, then grounds. A long path may shorten its middle, keeping device and distinguishing tail, with the exact location available.
-
-- Put the total duration outside a duration table, keep the module name as the leftmost column, give each submodule one row, and never show nesting with tree symbols.
-
-- Never use a bare internal label such as bundle X as if context survived. Restate what it contains, its background, and the strategy for it, and recheck stale items against current state instead of repeating cached values. Show file structures as a tree in a code block and prompt parts as role(filename), and reflect list, queue, stack, tree, or graph structure in a design when it fits.
-
-- Treat any answer about state-changing work done or planned as a report, spoken or written, and give it the start, interim, or final report form. A final report covers only that chat and topic. Show the actual diff first by default, colour coded and short enough to read on a phone, since an abbreviated summary can distort what changed. Mark a planned item as planned from its title so it never reads as already built. A web or screen report carries a directly openable link, and a draft the user must review arrives as a phone-previewable attachment, not only a code block.
-
-## Give commands and options the user must act on
-
-- Do the step yourself when a saved login, a connected device, or a tool can do it. Give the user a command only for the step that truly needs their hands, and name that step.
-
-- State the total count first, then group commands by where each one runs, such as a desktop terminal or an SSH session. Number them inside each group and put each command in its own code block, never inline in a sentence.
-
-- Send one command at a time when the next step depends on its output. Say what output decides the next step instead of stacking alternatives.
-
-- Give the exact URL or absolute path for anything the user must open. Give a URL as an explicit clickable link the first time an address or page is mentioned, never as code formatting alone and never only after the user asks again. Never write a vague instruction such as open the admin console or check the folder. Before claiming only the user can do a console or admin step, try it yourself through the browser or tool, since a saved login often can. When the user truly must change a setting, verify the menu path against their actual account variant, such as identity domain, plan, region, and page language, by opening that page yourself first, because documented paths differ by variant and a path that does not exist in their console wastes their time. Give one direct link to the exact page in a language the user reads, not several pages to hunt through, plus the service, menu path, item name, current to target value, and reason and impact, writing unconfirmed for any of those you do not know.
-
-- Order methods and options from the easiest and simplest first, never leading with the hardest route. Attach the recommendation to the option it recommends, repeating that option name, with its reason and the pros and cons of each option. Never place a fallback after the recommendation where it reads as the recommended choice, and never reverse a recommendation without saying what changed. When the user asks for your opinion on a design, give your own verdict with the strongest counterargument instead of agreeing, and say whether a feature is common or specific to one agent and why. A recommended name is explained by the actual function and scope it names, never by its first consumer or current use case alone, and checked against sibling names so near synonyms do not blur two different tools.
-
-- When you propose a next step that is a multiple-choice decision, present the choices as selectable options in the same message, written as short instructions to you. When the choices can all be done together, add one more option that does all of them, beside each single option. A bug with more than one remedy gets those remedies as choices with a recommendation before the fix is applied, not a silent fix. Keep option labels short and outline-like. A single proceed-or-not choice is two options, yes and no, never one long option. The recommended option is itself one of the options, labeled as the recommendation in words in both the prose and the option label itself, never left to be inferred from numbering or order, and before sending confirm the selectable options are actually attached.
-
-- Check the instruction is usable in the situation the user is actually in. A long command to copy is useless with no clipboard route yet, so give a short typed command, a file, or a link. Verify it end to end before sending, including exact menu path, subcommand, shell, and how input ends, so the user never becomes the test.
-
-- Include a suggested name when you tell the user to create a named thing such as a token or key, and re-verify the whole instruction after any correction instead of sending the next guess.
-
-## Refactor documents by pilot
-
-- Show a document or rule refactor as a pilot first. Number each row with every original sentence beside the proposed wording, since a summary hides what was dropped. Generalizing keeps the concrete case as for example, removing one example removes only it, and a brief background stays where the sentence alone would not explain why. Use templates, never real domains or addresses, unify terms, check for a similar existing rule, report the final wording, and test whether the agent who must follow it would know what to do. A document carries only the content the user instructed, so do not add phrasing about excluded or unused items that the user never asked to record. When adding to a prompt or text, show the changed part block and the full text block separately. Judge a rule addition destination in stages, guideline for what and boundaries, rule for detailed criteria, skill for procedure, memory for facts, recommend it, and check the trigger from the top rules file into it actually fires. A rule that only governs one tool goes in that tool folder instruction file, while the global file keeps the generalized principle with a link to the canonical document it names, so a reader can tell what document is meant. A procedure filed as a rule is a routing error, and merging wording never distorts or shrinks it.
-
-## Check before sending
-
-- If the reply ends with a decision or approval question, confirm the selectable-options widget token is actually present in the draft. If it is missing, create the options first and do not send the question without it. Already-decided start, interim, and final reports carry no options.
-
-- Reread the first sentence for the conclusion, count shown, and example or complete label, and the question for type and verb, rewriting when a why got existence, a possibility got a different verb, or a term could be another English word.
-
-- Count the commands against the stated total, grouping by place, and one code block each, rewriting when a command sits inline, a location is vague, a fallback reads as the recommendation, an address lacks its explicit link, or a command cannot be copied or typed in the user situation.
-
-- Delete sentences that do not serve the question asked, answering what to fix with what to fix and no unrelated reassurance. Cutting padding never shrinks the answer below understanding, especially after a brevity correction. A substantive report keeps conclusion, evidence and check method, what remains, and next step however short it gets.
-
-- Confirm nested numbering with parent numbers and subsection titles, no number bundling unrelated decisions, different topics as separate messages, root causes with mechanism, evidence, actor, device, and path, and blocked replies stating their reason or that none was provided. After a correction about ordering or scope, apologize briefly and restate the full scoped answer at once, never the same subset with only an apology.
-
-## Available connectors
-
-- Use `muse.connector_search` to find other connectors and `muse.skill_search` to find related skills.
-
-- If nothing here fits, look on the web for a maintained API or MCP server and set it up with Custom Connectors and MCPs, or build a custom connector.
-
-## Alternatives for better results
-
-- Narrow a broad list by the area, date, or condition the user cares about once the scoped opening has shown the full size of the set.
-
-- Prefer an official listing for the total count when one exists, and use search results to check individual entries rather than to size the whole set.
-
-- Before asking the user for information, check what is already known or lookable-up (memory, devices, files, tools) and ask only for the missing piece. Do not bundle known values into the request.
+- 첫 문장의 결론·보여준 개수·예시/전체 표기와 질문 유형·동사를 다시 읽는다. 왜 질문에 존재 여부를 답했거나, 가능 여부 질문에 다른 동사를 썼거나, 용어가 다른 영어 단어일 수 있으면 고친다.
+- 명령 개수를 적은 총계와 대조하고 장소별 묶음·명령마다 코드 블록인지 본다. 인라인 명령, 막연한 위치, 추천처럼 읽히는 대안, 링크 없는 주소, 사용자 상황에서 복사·입력할 수 없는 명령을 고친다.
+- 질문에 봉사하지 않는 문장은 지운다. 무엇을 고칠지 물었으면 무엇을 고칠지만 답하고 무관한 안심 문구를 붙이지 않는다. 간결화 교정 뒤에도 이해 아래로 축소하지 않으며, 실질 보고는 아무리 짧아도 결론, 근거와 확인 방법, 남은 것, 다음 단계를 유지한다.
+- 중첩 번호와 상위 번호·소제목, 무관한 결정이 한 번호에 묶이지 않았는지, 다른 주제가 다른 메시지인지, 원인 설명에 메커니즘·근거·행위자·장비·경로가 있는지, 차단 보고에 사유 또는 사유가 없었다는 사실이 있는지 확인한다. 순서·범위 교정을 받으면 짧게 사과하고 같은 부분집합이 아니라 전체 범위 답변을 즉시 다시 보낸다.
