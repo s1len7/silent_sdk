@@ -32,7 +32,7 @@
 | `Storage` | 저장소 폴더별 용량(독립 탭) | 화면 전환키 · Services에서 `d` · Nexus 채팅에서 `/storage`·`/용량`(`/repo`·`/disk`·`/디스크` 하위 호환) · 웹 `Storage` 탭 |
 | `Reason` | Reason Network에 연결된 장비·에이전트와 온라인/오프라인·`unreachable`·`push`/`pull` 상태 | TUI `Reason` 탭 · 웹 `Reason` 탭 |
 | `Phones` | 무선·USB 안드로이드 폰 목록(연결 상태)과 선택 연결(scrcpy 창 열기) | TUI `Phones` 탭 · 웹 `Phones` 탭 |
-| `M11` | Mdir III 스타일 듀얼 패널 파일 탐색·안전 쓰기(복사·이동·폴더·삭제 확인)·CLI 에이전트 연동 | TUI `M11` 탭 · 웹 `M11` 탭 |
+| `M11` | Mdir III 스타일 파일 탐색(TUI 단일 창 다중 열 그리드, 웹 듀얼 패널)·안전 쓰기(복사·이동·폴더·삭제 확인)·CLI 에이전트 연동 | TUI `M11` 탭 · 웹 `M11` 탭 |
 | `Macros` | 등록된 키보드 매크로 목록·설정 검증 상태와 안전한 dry-run 미리보기(실제 입력은 확인 후) | TUI `Macros` 탭 · 웹 `Macros` 탭 |
 | `Settings` | 테마·음성 백엔드·화면 전환키·코드레인 기본값·인증 통합 설정 (TUI는 읽기 전용 요약) | 웹 `Settings` 탭 · TUI `Settings` 탭 |
 
@@ -91,9 +91,11 @@
 - SSH·예약 작업·에이전트 프로세스는 각각 `SSH`·`Tasks`·`Agents` 탭에서 같은 `tui_pages` 목록 모델로 보여 줍니다.
 - 구 `tui_monitor.render_frame`(장식 없는 3단 미니멀 모니터, 폭 54칸 미만 2줄 카드, 높이 18줄 미만 1줄 압축)은 `tui.py --once`와 기존 호출 호환용으로 남아 있습니다.
 
-### M11 (듀얼 패널 파일 탐색·안전 쓰기·CLI 에이전트 연동)
+### M11 (파일 탐색·안전 쓰기·CLI 에이전트 연동)
 
-- TUI `M11` 탭은 웹과 같은 `tui_page.m11_listing()` 목록을 터미널에 듀얼 패널로 직접 그립니다. `j`/`k`·`↑`/`↓` 이동, `Enter`/`l` 폴더 열기, `Backspace`/`h` 상위, `Space` 선택, `Tab` 패널 전환, `t` 정렬 순환, `o` 정렬 방향(오름/내림), `x` 숨김 파일, `r` 새로고침, `b` 외부 터미널 `m11` 실행(있으면: `tools/m11-opentui`의 `bun run start` 또는 `tools/m11` Go 바이너리/스크립트), `Esc`/`q` 복귀입니다.
+- TUI `M11` 탭은 웹과 같은 `tui_page.m11_listing()` 목록을 터미널의 **단일 창 다중 열 그리드**로 직접 그립니다(좌/우 듀얼 패널이 아닙니다). 열 수는 화면 폭이 허용하는 최대와 항목 수에 맞는 필요한 열 수 중 작은 값(1에서 6열)이고, 5~6열에서는 크기 열을 생략합니다. 목록은 열 우선(위→아래, 다음 열)으로 채우고 화면을 넘으면 우측 스크롤바로 페이지를 넘깁니다. 목록 맨 끝에는 `[-A-] [-B-] …` 드라이브 버튼이 붙어 선택막대를 올리고 `Enter`로 그 루트로 전환합니다(`[`/`]`는 드라이브 버튼 사이 이동). 하단은 원작 펑션키 바(`F1=도움말`, `F10=MCD`, `F11=QCD`, `F12=메뉴`, `Alt+X=나가기`)이고, 전체 단축키 표는 `F1` 도움말에 있습니다.
+- TUI `M11` 조작: `↑`/`↓`·`j`/`k` 행 이동, `←`/`→` 한 열 이동(M11에서는 탭 전환보다 그리드 이동이 우선이고, 탭 전환은 `Shift+←`/`→` 또는 숫자키 `1`~`9`), `Home`/`End`/`PageUp`/`PageDown`, `Enter`/`l` 폴더·드라이브 열기, `Backspace`/`h` 상위, `Space` 선택, `t` 정렬 순환, `o` 정렬 방향(오름/내림), `x` 숨김 파일, `r` 새로고침, `b` 외부 터미널 `m11` 실행(있으면: `tools/m11-opentui`의 `bun run start` 또는 `tools/m11` Go 바이너리/스크립트), `Esc`/`Alt+X` 복귀(`q`는 이제 빠른 찾기 문자)입니다. `Alt+C`/`Alt+M`/`Alt+K`/`Alt+R`/`Alt+D`/`Alt+V`는 기존 파일 작업 키(`c`/`m`/`K`/`R`/`d`/`v`)의 별칭입니다.
+- TUI 키 입력 디코더(Windows `ReadConsoleInputW` 수정키 비트·POSIX ESC 시퀀스)는 `Alt+문자`(`alt+<c>`), `F1`/`F4`/`F9`~`F12`, `Shift+←`/`→`, `Ctrl+I`(Windows)·`Ctrl+Z`(M11 탭에 있는 동안만 POSIX `ISIG`를 꺼 키로 수신)를 키 토큰으로 돌려줍니다. POSIX에서 `Ctrl+I`는 `Tab`(0x09)과 같은 바이트라 `Tab`과 `Alt+I`를 찾기로 봅니다(`tui_m11.normalize_m11_key`).
 - M11 1단계(읽기 전용 확장, TUI·웹 공통): 영문자 빠른 찾기(`/` 입력 모드, `Ctrl-L`/`n` 다음 결과, 이름 부분일치·대소문자 무시), `a`/`Alt-U`(TUI `a`) 전체 선택·해제와 `*` 선택 반전(`..` 상위 항목 제외), `o`/버튼으로 정렬 오름/내림 전환(상태줄 `Sort:Name ↑`/`↓`), `[`/`]`로 드라이브·루트 순환(Windows 드라이브 문자, POSIX `/`·홈·저장소 루트), `v`/`F3` 파일 미리보기(최대 64KB·200줄, UTF-8 치환 디코드, 바이너리는 415로 거부).
 - M11 2단계(안전한 파일 쓰기, TUI·웹 공통): 복사 `c`/`F5`, 이동 `m`/`F6`, 이름 변경 `R`/`F2`, 폴더 만들기 `K`/`F7`, 삭제 `d`/`F8`입니다. 복사·이동·폴더·이름은 대상 경로 입력 모달(기본값은 현재 패널 경로, `Enter` 실행·`Esc` 취소), 이름 변경은 현재 이름을 미리 채운 입력 모달입니다. 삭제는 `y` 확인을 한 번 더 받은 뒤에만 실행하고(단일 키 삭제 불가), 대상에 폴더가 있으면 내용까지 삭제한다고 안내합니다. 선택(`Space`)이 있으면 선택 항목 전체, 없으면 커서 항목이 대상입니다.
 - 2단계 안전 경계: 모든 작업은 1단계와 같은 허용 루트 경계(`..` 400, 루트 밖 절대 경로·심볼릭 링크 이탈 403, 없음 404)를 그대로 쓰고, **루트 디렉터리 자체는 복사·이동·삭제할 수 없습니다**. 덮어쓰기는 하지 않고 대상이 이미 있으면 409로 알립니다. 디렉터리를 자기 자신 안으로 복사·이동하면 400, 비어 있지 않은 폴더는 `recursive` 없이 삭제하면 409입니다. 권한 거부·없는 경로·충돌은 TUI·서버를 멈추지 않고 상태줄/응답 메시지로 보여 줍니다.
@@ -213,7 +215,7 @@ python tools/silent-hub/term_image.py assets/preview.png --protocol kitty --cols
 | `tui_nexus.py` | Nexus 레이아웃(`nexus_chat_layout`·`nexus_sys_layout` 등)·슬래시 명령·입력 처리·프레임 렌더 |
 | `tui_monitor.py` | 구 Monitor 화면 렌더(`tui.py --once`·호환용, 서비스 요약·필터·로그 패널)와 로딩 화면 렌더 |
 | `tui_repo.py` | Storage 용량 뷰: `core_repo_size.py` 스캔 결과의 목록·요약·드릴다운 렌더 |
-| `tui_m11.py` | M11 탭(듀얼 패널 렌더)과 2단계 파일 쓰기 정본(`m11_copy`·`m11_move`·`m11_rename`·`m11_mkdir`·`m11_delete`), 3단계 에이전트 실행 정본(`m11_run_agent`·`m11_list_agents`·`m11_agent_message`·`m11_clip_reply`), 외부 m11 실행 |
+| `tui_m11.py` | M11 탭(단일 창 다중 열 그리드·드라이브 버튼·키 정규화 `normalize_m11_key`)과 2단계 파일 쓰기 정본(`m11_copy`·`m11_move`·`m11_rename`·`m11_mkdir`·`m11_delete`), 3단계 에이전트 실행 정본(`m11_run_agent`·`m11_list_agents`·`m11_agent_message`·`m11_clip_reply`), 외부 m11 실행 |
 | `tui_macros.py` | Macros 탭(목록·검증 상태·dry-run 미리보기). 매크로 로드·검증·실행은 `macros.py` 정본을 그대로 씁니다 |
 | `tui_shell.py` | 공통 앱 쉘(메뉴 바·탭 바·상태표시줄)·Settings 탭 렌더 |
 | `web/tui_page.py`·`web/page.html`·`web/page.css`·`web/page_*.js` | 서버가 그린 프레임을 웹에 표시하고 입력·탭·Storage(`/api/repo-size`) 요청을 전달합니다 |

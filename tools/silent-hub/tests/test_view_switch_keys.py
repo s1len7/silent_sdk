@@ -381,7 +381,9 @@ class TuiWiringTest(unittest.TestCase):
         self.assertIn('0x25: "left"', src)
         self.assertIn('0x27: "right"', src)
         self.assertIn('"K": "left", "M": "right"', src)
-        self.assertGreaterEqual(src.count('"[D": "left", "[C": "right"'), 2)
+        self.assertIn('"[D": "left", "[C": "right"', src)
+        # msvcrt 폴백·POSIX 경로가 같은 ESC 시퀀스 디코더를 쓴다(Alt+문자·F10~F12·Shift+화살표 포함)
+        self.assertGreaterEqual(src.count("return _decode_esc_sequence(seq)"), 2)
 
 
 if __name__ == "__main__":

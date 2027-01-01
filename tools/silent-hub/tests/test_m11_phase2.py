@@ -105,8 +105,14 @@ class M11WriteHelpersTest(unittest.TestCase):
                                      notice="복사 1개 완료: b.txt")
         plain = tui.ANSI_RE.sub("", frame)
         self.assertIn("복사 1개 완료: b.txt", plain)
-        self.assertIn("c/F5=복사", plain)
-        self.assertIn("d/F8=삭제", plain)
+        # 하단 F키 바: 원작 펑션키만 두고 자세한 단축키는 F1 도움말로 옮겼다
+        self.assertIn("F1=도움말", plain)
+        self.assertIn("F10=MCD", plain)
+        self.assertIn("F11=QCD", plain)
+        self.assertIn("F12=메뉴", plain)
+        self.assertIn("Alt+X=나가기", plain)
+        self.assertNotIn("Left", plain)
+        self.assertNotIn("Right", plain)
         # 좁은 폭에서도 작업 오류 안내가 지표보다 먼저 보인다
         long_listing = dict(listing, counts={"files": 123, "dirs": 12,
                                              "bytes_text": "12.3M", "free_text": "1.2G"})

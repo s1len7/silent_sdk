@@ -679,9 +679,13 @@ class M11TuiAndWebSchemaTest(unittest.TestCase):
             self.assertIn("README", plain)
             self.assertIn("MD", plain)
             self.assertIn("docs", plain)
+        # 좌/우 듀얼 패널을 없앤 단일 창 다중 열 그리드다
         wide = tui.render_m11_frame(data, width=100, height=20)
-        self.assertIn("Left", wide)
-        self.assertIn("Right", wide)
+        wide_plain = tui.ANSI_RE.sub("", wide)
+        self.assertNotIn("Left", wide_plain)
+        self.assertNotIn("Right", wide_plain)
+        self.assertIn("M11 · Mdir III", wide_plain)
+        self.assertIn("F10=MCD", wide_plain)
         # 오류 상태도 안내 문구만 남기지 않고 렌더된다
         err = tui.render_m11_frame(None, width=80, height=16, error="path not found")
         self.assertIn("path not found", err)

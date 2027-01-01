@@ -998,8 +998,13 @@ class M11Phase3WiringTest(unittest.TestCase):
         self.assertEqual(tui_m11.M11_AGENT_OP_MENU_ITEMS,
                          (("Enter", "실행"), ("Tab", "에이전트"), ("Esc", "취소")))
 
+        # 하단 바에는 원작 펑션키만 보이고, 전체 단축키(e=에이전트 포함)는 F1 도움말에 있다
         default_frame = tui.render_m11_frame(listing, width=140, height=16, color=False)
-        self.assertIn("e=에이전트", tui.ANSI_RE.sub("", default_frame))
+        self.assertIn("F1=도움말", tui.ANSI_RE.sub("", default_frame))
+        help_frame = tui.render_m11_frame(
+            listing, width=120, height=16, color=False,
+            help_lines=tui_m11.m11_help_lines(110))
+        self.assertIn("e=에이전트", tui.ANSI_RE.sub("", help_frame))
 
         agent = {"agent": "devin", "paths": ["docs/a.txt", "a.txt"],
                  "reply": "첫 줄\n둘째 줄", "truncated": True, "line_count": 2,
