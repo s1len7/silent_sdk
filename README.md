@@ -7,6 +7,8 @@
 - 공통 도구 목차: [tools/README.md](tools/README.md)
 - 에셋 안내: [assets/README.md](assets/README.md)
 - 에이전트 작업 규칙: [AGENTS.md](AGENTS.md)
+- 기여·온보딩 가이드: [CONTRIBUTING.md](CONTRIBUTING.md)
+- 시스템 아키텍처 한눈에 보기: [.agents/architecture/overview-diagram.md](.agents/architecture/overview-diagram.md)
 - 보안 정책·취약점 제보: [SECURITY.md](SECURITY.md)
 - 개선 작업 목록은 [TODO.md](TODO.md) (완료 항목 아카이브: [TODO-archive.md](TODO-archive.md))
 
@@ -71,6 +73,7 @@ silent_sdk/
 ├─ <a href="SOUL.md">SOUL.md</a>                     공통 페르소나 (Who)
 ├─ <a href="IDENTITY.md">IDENTITY.md</a>             공통 정체성 사실값 (Who)
 ├─ <a href="SECURITY.md">SECURITY.md</a>             보안 정책·취약점 제보
+├─ <a href="CONTRIBUTING.md">CONTRIBUTING.md</a>       기여·온보딩 가이드
 ├─ .env.example              환경 변수 예시 (비밀값 제외)
 ├─ .gitattributes            줄바꿈 규칙
 ├─ .gitignore                git 제외 목록
@@ -198,6 +201,7 @@ curl -fsSL https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/imac
 
 ## 개발
 
+- 기여·온보딩·브랜치·PR 흐름: [CONTRIBUTING.md](CONTRIBUTING.md)
 - 작성 원칙: [AGENTS.md](AGENTS.md) 참고 (장비 전용 규칙은 각 `devices/<장비>/AGENTS.md`, CLAUDE.md·GEMINI.md는 AGENTS.md를 불러오기만 함)
 - AI 에이전트 문서 구조: [.agents/architecture/agent-workspace-structure.md](.agents/architecture/agent-workspace-structure.md) (에이전트 문서 구조와 로딩 방식, Claude Code `.claude/` 구조를 다른 에이전트와 공통으로 쓸 수 있는 범위)
 - 정적 검사: push와 pull request마다 [.github/workflows/static-checks.yml](.github/workflows/static-checks.yml)이 bash 문법, 줄바꿈, ShellCheck, PSScriptAnalyzer, docker compose 설정을 검사함. 기존 경고는 `.github/static-checks/`의 베이스라인 파일에 있고, 새로 생긴 경고만 실패함. 경고를 고치면 베이스라인 줄도 같이 지울 것

@@ -47,6 +47,7 @@ def build() -> str:
         "- [IDENTITY.md](IDENTITY.md): Common identity facts — name, character, vibe, and signature emoji (Who)",
         "- [SECURITY.md](SECURITY.md): Security policy — vulnerability reporting, secret handling, boundaries, external input defense (How)",
         "- [README.md](README.md): Repository overview, devices, and usage",
+        "- [CONTRIBUTING.md](CONTRIBUTING.md): 3-minute onboarding — setup, tests, branch/PR flow, and local checks",
         "- [TODO.md](TODO.md): Active backlog",
         "",
         "## Rules (`.agents/rules/`)",
