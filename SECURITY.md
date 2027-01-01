@@ -19,8 +19,8 @@
 
 | 항목 | 기준 |
 | --- | --- |
-| 저장 위치 | `.env`(git 무시), Bitwarden/Vaultwarden(`tools/bw-session/Get-SilentSecret.ps1`), `secrets.local.json`(git 무시). 저장소에는 빈 `.env.example`·`*.example.*`만 둔다 |
-| 로드 우선순위 | ① Bitwarden CLI(`bw get item <변수명>`) → ② `.env` → ③ OS 환경변수. Bitwarden 항목명은 환경변수명과 같게 유지한다 |
+| 저장 위치 | `.env`(git 무시), Bitwarden/Vaultwarden(`tools/bw-session/Get-SilentSecret.ps1`), `secrets.local.json`(해당 폴더 `.gitignore`에 등록한 경우만 무시). 저장소에는 빈 `.env.example`·`*.example.*`만 둔다 |
+| 로드 우선순위 | 신규·수정 스크립트 기본 순서는 ① Bitwarden CLI(`bw get item <변수명>`) → ② `.env` → ③ OS 환경변수(Bitwarden 항목명은 환경변수명과 같게 유지). 공용 `Get-SilentSecret.ps1`은 기존 구현상 OS 환경변수 → Bitwarden → `.env` 순으로 읽으므로, 오래된 환경변수 값이 최신 Bitwarden 값보다 우선하지 않게 관리한다 |
 | 로더 | 파싱 코드를 새로 쓰지 않고 [dotenv-secret](.agents/skills/dotenv-secret/SKILL.md)(`dotenv.ps1`·`dotenv.sh`)와 `Get-SilentSecret.ps1`을 쓴다 |
 | 확인 순서 | "비밀값이 없다"고 판단하기 전에 `bw sync` 후 다시 조회한다. 사용자에게 잠금 해제·입력을 요청하기 전에 기존 자동화 로더가 닿는지 먼저 확인한다 |
 | 값 비노출 | 값을 콘솔·로그·에러 메시지·예외·문서·채팅에 남기지 않는다. `read` 도구로 `.env`를 열지 않고, 출력은 존재 여부·길이·비교 결과 같은 불리언으로 바꾼다. `.env`·`set`/`env` 전체를 덤프하지 않는다 |
