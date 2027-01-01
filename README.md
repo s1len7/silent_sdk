@@ -7,6 +7,7 @@
 - 공통 도구 목차: [tools/README.md](tools/README.md)
 - 에셋 안내: [assets/README.md](assets/README.md)
 - 에이전트 작업 규칙: [AGENTS.md](AGENTS.md)
+- 보안 정책·취약점 제보: [SECURITY.md](SECURITY.md)
 - 개선 작업 목록은 [TODO.md](TODO.md) (완료 항목 아카이브: [TODO-archive.md](TODO-archive.md))
 
 ## 구조
@@ -67,6 +68,9 @@ silent_sdk/
 ├─ <a href="AGENTS.md">AGENTS.md</a>                 작성 원칙 (장비 공통)
 ├─ <a href="CLAUDE.md">CLAUDE.md</a>                 AGENTS.md를 불러옴 (<code>@./AGENTS.md</code>)
 ├─ <a href="GEMINI.md">GEMINI.md</a>                 AGENTS.md를 불러옴 (<code>@./AGENTS.md</code>)
+├─ <a href="SOUL.md">SOUL.md</a>                     공통 페르소나 (Who)
+├─ <a href="IDENTITY.md">IDENTITY.md</a>             공통 정체성 사실값 (Who)
+├─ <a href="SECURITY.md">SECURITY.md</a>             보안 정책·취약점 제보
 ├─ .env.example              환경 변수 예시 (비밀값 제외)
 ├─ .gitattributes            줄바꿈 규칙
 ├─ .gitignore                git 제외 목록
