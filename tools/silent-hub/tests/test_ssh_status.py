@@ -15,6 +15,9 @@ monitor_server = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(monitor_server)
 from page_source import page_source  # noqa: E402
 
+import core  # noqa: E402
+import tui_pages  # noqa: E402
+
 
 class SshStatusTest(unittest.TestCase):
     def setUp(self):
@@ -61,9 +64,19 @@ class SshStatusTest(unittest.TestCase):
         self.assertEqual(status["devices"], [])
 
     def test_page_has_ssh_section(self):
+        # SSH 상태는 Monitor 내장 DOM이 아니라 독립 TUI 페이지(ssh 뷰)로 렌더한다
         page = page_source()
-        self.assertIn("장비별 SSH 상태", page)
-        self.assertIn('id="monSsh"', page)
+        self.assertNotIn('id="monSsh"', page)
+        self.assertIn("ssh", core.VIEW_ORDER)
+        self.assertEqual(tui_pages.PAGE_TITLES["ssh"], "장비별 SSH 상태")
+        self.write_status(30)
+        ssh = monitor_server.read_ssh_status(str(self.config))
+        frame = tui_pages.render_page_frame("ssh", {"ssh": ssh}, width=100, height=20, color=False)
+        self.assertIn("[장비별 SSH 상태]", frame)
+        self.assertIn("desktop", frame)
+        self.assertIn("SSH 연결됨", frame)
+        self.assertIn("samsung", frame)
+        self.assertIn("SSH 실패", frame)
 
 
 if __name__ == "__main__":

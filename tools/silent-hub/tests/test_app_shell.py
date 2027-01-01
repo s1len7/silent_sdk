@@ -20,7 +20,7 @@ if str(HERE) not in sys.path:
 import core  # noqa: E402
 import tui  # noqa: E402
 
-TABS = ["nexus", "monitor", "m11", "settings"]
+TABS = [t["view"] for t in tui.APP_SHELL_TABS]
 VERSION = "v2026.12.31.0339"
 WIDTHS = (40, 50, 60, 78, 80, 100, 132, 200)
 HEIGHTS = (10, 12, 24, 30, 50)
@@ -60,7 +60,9 @@ class AppShellLayoutTest(unittest.TestCase):
         self.assertEqual(lay["tabs"], [])
 
     def test_tabs_cover_all_four_views_without_overlap(self):
-        for width in (40, 60, 80, 132):
+        # 탭 순서·구성은 core.VIEW_ORDER에서 파생한 APP_SHELL_TABS가 정본이다
+        self.assertEqual(TABS, list(core.VIEW_ORDER))
+        for width in (60, 80, 132):
             for show_menu in (False, True):
                 lay = tui.app_shell_layout(width, 24, show_menu_bar=show_menu)
                 tabs = lay["tabs"]
@@ -75,6 +77,17 @@ class AppShellLayoutTest(unittest.TestCase):
                     self.assertGreaterEqual(tab["x1"], tab["x0"])
                     self.assertLess(tab["x1"], width)
                     prev_x1 = tab["x1"]
+        # 좁은 폭에서는 왼쪽부터 들어가는 탭만 남는다(VIEW_ORDER의 prefix, 넘침 0)
+        for width in (40, 50):
+            for show_menu in (False, True):
+                lay = tui.app_shell_layout(width, 24, show_menu_bar=show_menu)
+                views = [t["view"] for t in lay["tabs"]]
+                self.assertTrue(views, f"width={width}")
+                self.assertEqual(views, TABS[:len(views)], f"width={width}")
+                for tab in lay["tabs"]:
+                    self.assertLess(tab["x1"], width, f"width={width}")
+                for a, b in zip(lay["tabs"], lay["tabs"][1:]):
+                    self.assertEqual(b["x0"], a["x1"] + 2)
 
     def test_layout_has_no_overflow_at_any_size(self):
         for width in WIDTHS:
@@ -164,7 +177,8 @@ class RenderAppShellTest(unittest.TestCase):
     def test_tab_bar_uses_exact_spec_order_wide(self):
         lines = _plain(self._render(100, 24, True))
         tab_line = lines[1]
-        self.assertIn("[Nexus]│ Monitor │ M11 │ Settings", tab_line)
+        self.assertIn("[Nexus]│ Monitor │ Services │ SSH │ Tasks │ Agents │ M11 │ Macros │ Settings",
+                      tab_line)
         self.assertNotIn("Storage", tab_line)
         self.assertNotIn("Chat", tab_line)
 
@@ -174,9 +188,14 @@ class RenderAppShellTest(unittest.TestCase):
         self.assertNotIn("Nexus", tab_line)      # 짧은 라벨(Nx)
         self.assertIn("Nx", tab_line)
         self.assertIn("Mon", tab_line)
-        self.assertIn("Set", tab_line)
+        # 폭 30에는 앞쪽 5탭(Nx/Mon/Svc/SSH/Tsk)까지만 들어가고 Set은 잘린다
+        self.assertNotIn("Set", tab_line)
         self.assertNotIn(VERSION, tab_line)
         self.assertLessEqual(tui._disp_width(tab_line), 30)
+        # 폭 52에서는 9탭 짧은 라벨이 모두 들어간다
+        wide_enough = _plain(self._render(52, 24, True))[1]
+        self.assertIn("Set", wide_enough)
+        self.assertLessEqual(tui._disp_width(wide_enough), 52)
 
     def test_version_right_aligned_when_space(self):
         for show_menu in (False, True):
