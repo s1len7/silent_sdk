@@ -208,7 +208,7 @@ from tui_m11 import (
     m11_toggle_reverse,
     render_m11_frame,
 )
-from tui_pages import PAGE_TITLES, render_page_frame
+from tui_pages import PAGE_TITLES, handle_page_key, render_page_frame
 from tui_macros import render_macros_frame
 from tui_shell import (
     APP_SHELL_MENU_ITEMS,
@@ -688,6 +688,8 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
     settings_selected = 0
     settings_capture = None
     page_view = None  # services/ssh/tasks/agents TUI 페이지
+    page_selected = 0
+    page_message = ""
     refreshing = False
     repo_size_view = False
     repo_root = repo_size_root()
@@ -1358,7 +1360,8 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
                 main_view = "monitor"  # Storage는 Monitor 안 하위 뷰므로 Monitor 탭이 활성
             elif page_view:
                 body = render_page_frame(page_view, status, width=vw, height=main_body_h,
-                                         theme=active_theme)
+                                         theme=active_theme, selected=page_selected,
+                                         message=page_message)
                 main_view = page_view
             elif macros_view:
                 body = render_macros_frame(
@@ -1818,6 +1821,32 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
                     else:
                         message = "찾는 항목 없음: " + m11_ext["search"]
                     continue
+                continue
+            if page_view:
+                if key == "esc" or kl == "q":
+                    apply_view("monitor")
+                    continue
+                page_selected, page_action = handle_page_key(
+                    page_view, key, page_selected, status)
+                if page_action:
+                    kind, value = page_action
+                    if kind == "toggle":
+                        svc = next((x for x in services if x["name"] == value), None)
+                        if svc is not None and value not in pending:
+                            service_action(
+                                "start" if svc.get("sandbox") or not svc.get("alive")
+                                else "stop", value)
+                            page_message = f"{value}: Processing..."
+                    elif kind == "refresh":
+                        refreshing = True
+                        run_bg(lambda: ("Refreshed",
+                                        core.build_status(config_path, force=True,
+                                                          base_dir=base_dir,
+                                                          include_overview=True),
+                                        None))
+                        page_message = "새로고침 중"
+                    else:
+                        page_message = str(value)
                 continue
             if kl == "q" or key == "esc":
                 break

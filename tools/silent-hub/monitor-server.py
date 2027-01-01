@@ -568,7 +568,8 @@ def make_handler(config_path, token, auth_path, port=None, repo_root=None, macro
                         (query.get("orb") or ["1"])[0] != "0",
                         chat_input=(query.get("input") or [""])[0][:200],
                         minimized=minimized, focused=focused, show_rain=show_rain,
-                        theme=theme, sys_minimized=sys_minimized, chat_height=chat_height)
+                        theme=theme, sys_minimized=sys_minimized, chat_height=chat_height,
+                        page_selected=max(0, num("sel", 0)))
                 except Exception as exc:
                     return self.send_json(500, {"error": str(exc)})
                 payload = {"ansi": ansi, "voice_state": core.read_voice_state(base_dir=HERE)}
