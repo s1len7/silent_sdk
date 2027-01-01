@@ -135,7 +135,11 @@ def _agent_model_alias(model_id, prefix, aliases):
 
 
 def _agent_bridge_working_dirs(alias, base_dir=None):
-    """agent-bridge config.json에서 별칭과 fallback_models route들의 유효 working_directory 목록."""
+    """agent-bridge config.json에서 별칭과 실행 가능한 직접 fallback route들의 working_directory 목록.
+
+    bridge의 _complete_response와 같게 직접 fallback_models만 보고(재귀 없음),
+    비활성·없는·디렉터리가 없는 fallback은 건너뛴다.
+    """
     bridge_dir = os.path.join(os.path.abspath(base_dir or _core().HERE), "agent-bridge")
     try:
         with open(os.path.join(bridge_dir, "config.json"), encoding="utf-8-sig") as fh:
@@ -145,31 +149,36 @@ def _agent_bridge_working_dirs(alias, base_dir=None):
     models = raw.get("models") if isinstance(raw, dict) else None
     if not isinstance(models, dict):
         return []
+
+    def resolve(value):
+        if not isinstance(value, str) or not value.strip():
+            return None
+        expanded = re.sub(r"%([A-Za-z_][A-Za-z0-9_]*)%",
+                          lambda m: os.environ.get(m.group(1), m.group(0)), value)
+        expanded = os.path.expandvars(os.path.expanduser(expanded))
+        path = Path(expanded)
+        if not path.is_absolute():
+            path = Path(bridge_dir) / path
+        return os.path.realpath(str(path))
+
+    route = models.get(alias)
+    if not isinstance(route, dict):
+        return []
     out = []
-    stack = [alias]
-    seen = set()
-    while stack:
-        name = stack.pop()
-        if not isinstance(name, str) or name in seen:
-            continue
-        seen.add(name)
-        route = models.get(name)
-        if not isinstance(route, dict):
-            continue
-        value = route.get("working_directory")
-        if isinstance(value, str) and value.strip():
-            expanded = re.sub(r"%([A-Za-z_][A-Za-z0-9_]*)%",
-                              lambda m: os.environ.get(m.group(1), m.group(0)), value)
-            expanded = os.path.expandvars(os.path.expanduser(expanded))
-            path = Path(expanded)
-            if not path.is_absolute():
-                path = Path(bridge_dir) / path
-            resolved = os.path.realpath(str(path))
-            if resolved not in out:
+    primary = resolve(route.get("working_directory"))
+    if primary:
+        out.append(primary)
+    fallbacks = route.get("fallback_models")
+    if isinstance(fallbacks, list):
+        for fb_alias in fallbacks:
+            if not isinstance(fb_alias, str) or fb_alias == alias:
+                continue
+            fb_route = models.get(fb_alias)
+            if not isinstance(fb_route, dict) or fb_route.get("enabled") is not True:
+                continue
+            resolved = resolve(fb_route.get("working_directory"))
+            if resolved and os.path.isdir(resolved) and resolved not in out:
                 out.append(resolved)
-        fallbacks = route.get("fallback_models")
-        if isinstance(fallbacks, list):
-            stack.extend(fallbacks)
     return out
 
 

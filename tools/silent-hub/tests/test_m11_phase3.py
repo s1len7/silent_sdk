@@ -363,6 +363,24 @@ class M11AgentListTest(_RootFixture):
         self.assertEqual(
             core.agent_bridge_working_directories("devin", base_dir=str(fb_hub)),
             [os.path.realpath(str(self.root)), os.path.realpath(str(self.outside))])
+        # 비활성 fallback은 bridge가 건너뛰므로 검사에서도 제외한다
+        raw["models"]["claude"]["enabled"] = False
+        cfg.write_text(json.dumps(raw), encoding="utf-8")
+        self.assertEqual(
+            core.agent_bridge_working_directories("devin", base_dir=str(fb_hub)),
+            [os.path.realpath(str(self.root))])
+        # fallback의 fallback은 bridge가 펼치지 않으므로 검사하지 않는다
+        raw["models"]["claude"]["enabled"] = True
+        raw["models"]["claude"]["working_directory"] = str(self.root)
+        third = self.base / "third"
+        third.mkdir()
+        raw["models"]["claude"]["fallback_models"] = ["third"]
+        raw["models"]["third"] = {"adapter": "cli", "enabled": True,
+                                   "working_directory": str(third)}
+        cfg.write_text(json.dumps(raw), encoding="utf-8")
+        self.assertEqual(
+            core.agent_bridge_working_directories("devin", base_dir=str(fb_hub)),
+            [os.path.realpath(str(self.root))])
 
 
 class M11AgentRunTest(_RootFixture):
