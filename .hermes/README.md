@@ -2,7 +2,7 @@
 
 Hermes Agent가 이 저장소에서 읽는 위치와, Hermes 홈 폴더 구조를 정리한 문서다.
 
-이 폴더에는 지금 이 `README.md`만 있다. Hermes 전용 프로젝트 스킬이 필요해지면 `.hermes/skills/` 아래에 둔다. 공통 스킬 원본은 [`.agents/skills/`](../.agents/skills/)이며, 같은 스킬을 양쪽에 중복해서 두지 않는다.
+이 폴더에는 지금 이 `README.md`만 있다. Hermes 전용 프로젝트 스킬이 필요해지면 `.hermes/skills/` 아래에 둔다. 공통 스킬 원본은 [`.agents/skills/`](../.agents/skills/)이고, `.hermes/skills/`는 Hermes 전용 프로젝트 스킬 자리다.
 
 <!-- 
 ## silent-shortcut

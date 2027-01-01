@@ -4,7 +4,7 @@ GitHub 저장소에 push가 들어오면 Cloudflare Worker가 서명을 확인�
 GitHub → 이 Worker → `LOCAL_UPDATE_URL` 순서로 알림이 흐른다.
 
 - 텔레메트리·광고 없음
-- 실제 도메인·저장소 이름·토큰은 저장소에 두지 않는다. 비밀값은 `wrangler secret put`으로만 넣는다.
+- 실제 도메인·저장소 이름·토큰은 저장소에 두지 않고, 비밀값은 `wrangler secret put`으로 Cloudflare에 넣는다.
 
 ## 동작
 
@@ -49,7 +49,7 @@ node --test test-worker.mjs
 
 ## 배포 시 주의
 
-- `wrangler.toml`·`.wrangler/`·`wrangler-account.json`은 `.gitignore`에 등록돼 있다. 커밋하지 않는다.
+- `wrangler.toml`·`.wrangler/`·`wrangler-account.json`은 `.gitignore`에 등록돼 있어 git이 추적하지 않는다.
 - `LOCAL_UPDATE_URL`은 예시(`https://local-update.example.com/update`)가 아니라 실제 수신 주소를 secret으로 넣는다.
-- Cloudflare 토큰은 Vaultwarden `CLOUDFLARE_API_TOKEN` 항목을 쓰고 저장소·채팅에 적지 않는다.
+- Cloudflare 토큰은 Vaultwarden `CLOUDFLARE_API_TOKEN` 항목에서 읽는다(비밀값 취급 기준: [SECURITY.md](../../../../SECURITY.md)).
 - 이 Worker는 알림만 넘긴다. 실제로 안전하게 당기는 일은 `tools/silent-hub/safe_pull.py`가 맡는다(깨끗하고 뒤처졌을 때만 fast-forward).

@@ -73,7 +73,7 @@ Claude Code v2.1.277부터 AGENTS.md를 직접 읽습니다. 다만 기본 설�
 
 .agents/ 폴더와 AGENTS.local.md, AGENTS.override.md는 Claude Code가 읽지 않습니다. 그래서 silent_sdk처럼 .agents/skills/에 스킬 원본을 두면 Claude Code용으로 .claude/skills/ 연결이 따로 필요합니다.
 
-silent_sdk에 대입하면 현재 방식이 맞습니다. 여러 에이전트가 함께 읽는 규칙은 AGENTS.md를 원본으로 두고, CLAUDE.md에는 @./AGENTS.md만 두는 편이 안전합니다. .claude/rules/에 같은 규칙을 또 만들면 Claude Code 전용 사본이 생겨 내용이 어긋날 수 있습니다. rules/가 쓸모 있는 경우는 `**/*.ps1`이나 `**/*.sh`처럼 확장자별로만 불러오고 싶은 Claude Code 전용 규칙이 있을 때입니다.
+silent_sdk는 여러 에이전트가 함께 읽는 규칙을 AGENTS.md에 원본으로 두고 CLAUDE.md에는 `@./AGENTS.md`만 둔다. `.claude/rules/`에 같은 규칙 사본을 따로 만들면 Claude Code 전용 사본이 생겨 내용이 어긋날 수 있다([device-and-setup.md §3](../docs/agent/rules/device-and-setup.md#3-silent_sdk-구조-및-에이전트-파일)). rules/가 쓸모 있는 경우는 `**/*.ps1`이나 `**/*.sh`처럼 확장자별로만 불러오고 싶은 Claude Code 전용 규칙이 있을 때입니다.
 
 이 AGENTS.md 직접 읽기 조건은 메모리에 업데이트했습니다.
 
