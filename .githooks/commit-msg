@@ -1,14 +1,58 @@
 #!/bin/sh
-# 커밋 메시지의 한글 깨짐을 막는 검사.
+# 커밋 메시지 검사 훅 (새 커밋에만 적용, 과거 커밋은 다시 쓰지 않는다).
+# 1) 한글 깨짐을 막는 검사.
 # PowerShell 5.1이 BOM 없는 UTF-8 .ps1을 ANSI로 읽으면 커밋 메시지가
 # `?앹뾽`처럼 물음표와 깨진 음절이 섞인 형태로 들어간다.
 # 막는 패턴:
 #   1. "?" 바로 뒤에 비ASCII 바이트가 붙은 경우 (깨진 한글 음절)
 #   2. `??` 연속 (깨진 글자가 물음표로 치환된 경우)
 #   3. U+FFFD 대체 문자
+# 2) 영문 전용 검사: 제목·본문 줄에 한글·CJK 문자가 있으면 막는다.
+#    git이 남기는 주석 줄과 GitHub가 만드는 Merge·Revert 제목 줄은 예외다.
 msg_file=$1
 
-if LC_ALL=C awk '
+# git이 주석·스커시저 줄에 쓰는 문자를 정한다.
+#   - core.commentChar가 한 글자면 그 문자.
+#   - `auto`(또는 미설정)이면: 1) 메시지에 `git commit -v` 스커시저 줄이 있으면 그 첫 글자가
+#     git이 고른 주석 문자다. 2) 없으면 git builtin/commit.c adjust_comment_line_char와 같은 규칙으로
+#     고른다: 메시지에 `#`이 없으면 `#`, 있으면 줄 첫 글자로 쓰이지 않은 후보를 `#;@!$%^&|:` 순서에서.
+comment_char=$(git config --get core.commentChar 2>/dev/null || true)
+case "$comment_char" in
+    "") comment_char='#' ;;
+    auto)
+        comment_char=$(awk '
+            { sub(/\015$/, "") }
+            /^.[ ]-+ >8 -+$/ { print substr($0, 1, 1); exit }
+        ' "$msg_file")
+        if [ -z "$comment_char" ]; then
+            comment_char=$(awk '
+                { sub(/\015$/, ""); text = text $0 "\n" }
+                END {
+                    if (index(text, "#") == 0) { print "#"; exit }
+                    cand = "#;@!$%^&|:"
+                    n = split(text, lines, "\n")
+                    for (i = 1; i <= n; i++) {
+                        c = substr(lines[i], 1, 1)
+                        if (c != "" && index(cand, c) > 0) used[c] = 1
+                    }
+                    for (i = 1; i <= length(cand); i++) {
+                        c = substr(cand, i, 1)
+                        if (!(c in used)) { print c; exit }
+                    }
+                    print "#"
+                }
+            ' "$msg_file")
+        fi
+        [ -n "$comment_char" ] || comment_char='#'
+        ;;
+    ?) ;;
+    *) comment_char='#' ;;
+ esac
+
+if COMMENT_CHAR="$comment_char" LC_ALL=C awk '
+    BEGIN { cc = ENVIRON["COMMENT_CHAR"] }
+    { sub(/\015$/, "") }
+    substr($0, 1, length(cc)) == cc && substr($0, length(cc) + 1) ~ /^ -+ >8 -+$/ { exit }
     /\?[\200-\377]/ { bad = 1 }
     /\?\?/ { bad = 1 }
     /\357\277\275/ { bad = 1 }
@@ -20,11 +64,36 @@ if LC_ALL=C awk '
     exit 1
 fi
 
-# Commit messages must be English-only across all repositories (including silent_sdk).
-if LC_ALL=C awk '/[\352-\355][\200-\277][\200-\277]/ { bad = 1 } END { exit !bad }' "$msg_file"; then
-    echo "commit message must be English only:" >&2
-    head -n 1 "$msg_file" >&2
+# 영문 전용 검사(LC_ALL=C 바이트 비교, 프로세스 1개·수 ms). silent_sdk 포함 모든 저장소에 적용한다.
+#   - 한글 자모: U+1100–11FF (E1 84 80–E1 87 BF)
+#   - CJK 문장부호·가나·반각 가나·호환 자모·한자·호환 한자: U+3000–3FFF (E3), U+4000–9FFF (E4–E9), U+F900–FAFF (EF A4–AB), U+FF00–FFFF (EF BC–BF)
+#   - 한글 음절·확장 자모: U+A800–D7FF (EA–ED, 한글 음절 U+AC00–D7A3 포함)
+# 첫 줄의 GitHub 자동 생성 Merge·Revert 제목, 주석 줄(`core.commentChar`, 기본 `#`),
+# 그리고 `git commit -v`가 붙이는 스커시저 줄(`# ---- >8 ----`) 아래의 diff는 검사하지 않는다.
+# (한계: -m/-F 메시지에 스커시저 줄을 직접 넣으면 그 아래는 검사하지 않는다.)
+violations=$(COMMENT_CHAR="$comment_char" LC_ALL=C awk '
+    BEGIN { cc = ENVIRON["COMMENT_CHAR"] }
+    { sub(/\015$/, "") }
+    substr($0, 1, length(cc)) == cc && substr($0, length(cc) + 1) ~ /^ -+ >8 -+$/ { exit }
+    substr($0, 1, length(cc)) == cc { next }
+    NR == 1 && (/^Merge (pull request #[0-9]+ from |branch |remote-tracking branch |tag )/ || /^Revert "/) { next }
+    /[\341][\204-\207][\200-\277]/ ||
+    /[\343][\200-\277][\200-\277]/ ||
+    /[\344-\351][\200-\277][\200-\277]/ ||
+    /[\352-\355][\200-\277][\200-\277]/ ||
+    /[\357][\244-\253][\200-\277]/ ||
+    /[\357][\274-\277][\200-\277]/ {
+        n++
+        if (n <= 3) printf "  line %d: %s\n", NR, $0
+    }
+    END { if (n > 0) exit 1 }
+' "$msg_file") || {
+    echo "commit message must be English only (non-English text found):" >&2
+    printf '%s\n' "$violations" >&2
+    echo "Fix: rewrite the subject and body in English, save them as UTF-8, then commit with:" >&2
+    echo "  git commit -F <message-file>" >&2
+    echo "Comment lines (core.commentChar, default '#'), git commit -v diffs, and GitHub Merge/Revert subjects are exempt." >&2
     exit 1
-fi
+}
 
 exit 0
