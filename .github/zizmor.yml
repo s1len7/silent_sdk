@@ -1,3 +1,8 @@
 # zizmor configuration. All workflow actions are pinned to full commit
 # SHAs (Dependabot keeps them updated), so no unpinned-uses ignores.
-rules: {}
+rules:
+  artipacked:
+    # version-tag.yml pushes the CalVer tag, so checkout must persist
+    # credentials there. It uploads no artifacts.
+    ignore:
+      - version-tag.yml
