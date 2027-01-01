@@ -4,10 +4,15 @@
 build_status의 별도 sandbox 키로만 싣는다. TUI Monitor·Services 페이지
 맨 아래에 상태(실행 중/꺼짐)와 Enter/s 실행 항목으로 보여 준다.
 """
+import importlib.util
 import json
 import sys
 import tempfile
+import threading
 import unittest
+import urllib.error
+import urllib.request
+from http.server import ThreadingHTTPServer
 from pathlib import Path
 from unittest import mock
 
@@ -125,6 +130,64 @@ class SandboxRenderTest(unittest.TestCase):
                                   width=100, height=20, color=False)
         self.assertIn("실행 중", alive)
         self.assertIn("[Enter] 이미 실행 중", alive)
+
+
+class SandboxApiTest(unittest.TestCase):
+    """웹 페이지 Enter가 샌드박스 행에서 부르는 /api/start·/api/stop 계약."""
+    TOKEN = "test-sandbox-token"  # secret-ok
+
+    def setUp(self):
+        spec = importlib.util.spec_from_file_location(
+            "monitor_server_sandbox", HERE / "monitor-server.py")
+        self.server = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(self.server)
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.dir = Path(self.tmp.name)
+        config = self.dir / "tray-config.json"
+        config.write_text(json.dumps({
+            "appName": "silent-hub", "services": [],
+        }), encoding="utf-8")
+        handler = self.server.make_handler(
+            str(config), self.TOKEN, str(self.dir / "monitor-auth.json"), 0)
+        self.httpd = ThreadingHTTPServer(("127.0.0.1", 0), handler)
+        self.httpd.daemon_threads = True
+        self.thread = threading.Thread(target=self.httpd.serve_forever, daemon=True)
+        self.thread.start()
+        self.addCleanup(self._stop_server)
+        host, port = self.httpd.server_address[:2]
+        self.base = "http://%s:%d" % (host, port)
+
+    def _stop_server(self):
+        self.httpd.shutdown()
+        self.httpd.server_close()
+        self.thread.join(timeout=5)
+
+    def _post(self, path, body):
+        req = urllib.request.Request(
+            self.base + path + "?t=" + self.TOKEN,
+            data=json.dumps(body).encode("utf-8"),
+            headers={"Content-Type": "application/json"}, method="POST")
+        try:
+            with urllib.request.urlopen(req, timeout=5) as resp:
+                return resp.status, json.loads(resp.read().decode("utf-8"))
+        except urllib.error.HTTPError as err:
+            return err.code, json.loads(err.read().decode("utf-8"))
+
+    def test_start_routes_sandbox_to_start_sandbox(self):
+        with mock.patch.object(core, "start_sandbox", return_value="started") as start:
+            status, data = self._post("/api/start", {"name": core.SANDBOX_NAME})
+        self.assertEqual(status, 200)
+        self.assertTrue(data["ok"])
+        self.assertEqual(data["state"], "started")
+        start.assert_called_once_with()
+
+    def test_stop_does_not_close_sandbox(self):
+        with mock.patch.object(core, "start_sandbox") as start:
+            status, data = self._post("/api/stop", {"name": core.SANDBOX_NAME})
+        self.assertEqual(status, 400)
+        self.assertIn("sandbox", data["error"])
+        start.assert_not_called()
 
 
 if __name__ == "__main__":
