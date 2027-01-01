@@ -119,13 +119,16 @@ class CaptionWindowHelperTest(unittest.TestCase):
     def test_stop_skips_taskkill_outside_windows_but_cleans_pid(self):
         self.pid_path.parent.mkdir(parents=True, exist_ok=True)
         self.pid_path.write_text("777\n", encoding="utf-8")
+        # POSIX stop은 platform_ops.iter_processes()로 PID의 명령줄을 확인한다(psutil 또는 `ps` 폴백).
+        # 조회 결과를 고정해 psutil 설치 여부와 무관하게 taskkill 호출이 없음을 검증한다.
         with mock.patch.object(core_voice, "_is_windows", return_value=False), \
-                mock.patch.object(core_voice.subprocess, "run") as run, \
-                mock.patch.object(platform_ops, "iter_processes", return_value=iter([])), \
-                mock.patch.object(core_voice.os, "kill") as kill:
+                mock.patch.object(platform_ops, "iter_processes", return_value=iter(())) as iter_procs, \
+                mock.patch.object(core_voice.os, "kill") as kill, \
+                mock.patch.object(core_voice.subprocess, "run") as run:
             core.stop_caption_window(base_dir=self.tray)
-        run.assert_not_called()  # 비-Windows에서는 taskkill을 부르지 않는다
-        kill.assert_not_called()  # caption_posix.py 프로세스가 아니면 신호를 보내지 않는다
+        run.assert_not_called()
+        iter_procs.assert_called_once_with()
+        kill.assert_not_called()
         self.assertFalse(self.pid_path.exists())
 
     def test_stop_ignores_corrupt_pid_file(self):

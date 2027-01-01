@@ -145,6 +145,40 @@ class YouTubeLauncherUnificationTest(unittest.TestCase):
         self.assertNotIn("Chrome_WidgetWin_1", self.opener)
         self.assertNotIn("function Find-WidgetWindow", self.opener)
 
+    def test_open_web_widget_defaults_to_390x844_centered_on_primary_monitor(self):
+        self.assertIn("[int]$Width = 390,", self.opener)
+        self.assertIn("[int]$Height = 844,", self.opener)
+        self.assertNotIn("[int]$Width = 420,", self.opener)
+        self.assertNotIn("[int]$Height = 760,", self.opener)
+        self.assertIn("Add-Type -AssemblyName System.Windows.Forms", self.opener)
+        self.assertIn(
+            "$area = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea",
+            self.opener,
+        )
+        self.assertIn(
+            "$x = $area.X + [Math]::Max(0, [int](($area.Width - $Width) / 2))",
+            self.opener,
+        )
+        self.assertIn(
+            "$y = $area.Y + [Math]::Max(0, [int](($area.Height - $Height) / 2))",
+            self.opener,
+        )
+        self.assertIn('"--window-position=$x,$y"', self.opener)
+        start_line = [line for line in self.opener.splitlines() if "Start-Process" in line]
+        self.assertEqual(len(start_line), 1)
+        self.assertIn('"--window-position=$x,$y"', start_line[0])
+
+    def test_other_widget_entry_points_share_390x844_default_size(self):
+        for rel in ("platform-windows/launch-widget.ps1", "home-assistant/open-ha-widget.ps1"):
+            text = read(HUB / rel)
+            self.assertIn("[int]$Width = 390,", text, rel)
+            self.assertIn("[int]$Height = 844", text, rel)
+            self.assertNotIn("420", text, rel)
+            self.assertNotIn("760", text, rel)
+        ops = read(HUB / "platform_ops.py")
+        self.assertIn('WIDGET_WINDOW_SIZE = "390,844"', ops)
+        self.assertIn("width=390, height=844", ops)
+
     def test_chrome_window_enumeration_has_single_source(self):
         owners = set()
         for path in HUB.rglob("*.ps1"):

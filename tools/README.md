@@ -55,7 +55,7 @@ Slack 브리지는 최상위 도구가 아니라 `silent-hub`의 `agent-bridge/s
 | [remote-mcp](silent-hub/remote-mcp/README.md) | 허용된 액션만 HTTPS로 원격 실행하는 경량 브리지 서버. MCP 세션 도구로 Pickle 및 agent-bridge 에이전트들과 half-duplex 대화도 제공 |
 | [control-chat-ui](silent-hub/control-chat-ui/README.md) | Windows 데스크톱 채팅 앱(`Pickle`·`Muse`·`ChatGPT`·`Claude` 등) 공통 UI 자동화 MCP 서버 (`backends/` × `profiles/`) |
 | [youtube](silent-hub/youtube/README.md) | 유튜브 위젯 싱글톤 재생·일시정지와 광고 스킵 감시 공용 모듈 |
-| [home-assistant](silent-hub/home-assistant/README.md) | Home Assistant 대시보드를 세로 폰 비율 Chrome 앱 창(기본 420×760) 위젯으로 열기 |
+| [home-assistant](silent-hub/home-assistant/README.md) | Home Assistant 대시보드를 세로 폰 해상도 Chrome 앱 창(기본 390×844) 위젯으로 열기 |
 | [platform-windows](silent-hub/platform-windows/README.md) | Windows 트레이 전용 구현(`tray-status.ps1`)과 웹 위젯 창 공용 실행기(`open-web-widget.ps1`) |
 | [scrcpy](silent-hub/scrcpy/README.md) | 안드로이드 폰 화면을 PC 창에 띄워 마우스·키보드로 제어(무선 디버깅·USB 연결) |
 | [web](silent-hub/web/README.md) | 모니터 서버가 서빙하는 TUI 웹 페이지(`page.html`·`page_*.js`·`tui_page.py`) |

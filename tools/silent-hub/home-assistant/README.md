@@ -1,11 +1,11 @@
 # home-assistant (위젯 창)
 
-공용 싱글톤 웹 위젯 실행기([`../platform-windows/open-web-widget.ps1`](../platform-windows/open-web-widget.ps1))로 Home Assistant 대시보드를 세로 폰 화면 비율(`420×760` 기본값)의 Chrome 앱 창(`--app=`)으로 연다.
+공용 싱글톤 웹 위젯 실행기([`../platform-windows/open-web-widget.ps1`](../platform-windows/open-web-widget.ps1))로 Home Assistant 대시보드를 세로 폰 해상도(`390×844` 기본값, 1번 메인모니터 정중앙)의 Chrome 앱 창(`--app=`)으로 연다.
 
 ## 실행 방법
 
 ```powershell
-# URL 직접 지정 (기본 420x760 세로 위젯)
+# URL 직접 지정 (기본 390x844 세로 위젯)
 .\open-ha-widget.ps1 -Url 'https://ha.example.com/lovelace/0'
 
 # 크기 지정
