@@ -51,7 +51,7 @@ flowchart TB
 - 기본 봇 `@Relay`의 `/<모델명> <질문>` 형식과 전용 봇 멘션을 함께 쓴다.
 - 같은 Slack 토큰으로 두 프로세스가 동시에 수신하면 멘션마다 중복 응답하므로, 전용 봇을 공통 포트로 옮길 때는 옛 프로세스를 먼저 멈추고 전환한다.
 - `hermes` 프로필은 `/v1/runs` 경로와 Socket Mode 승인 버튼 카드(`relay_approval_allow` / `relay_approval_deny`)를 연결해 실사용 검증을 통과했다 (2026-12-25 `#main-hub`).
-- 실행·재설치 절차: [tools/silent-hub/agent-bridge/slack/README.md](../../tools/silent-hub/agent-bridge/slack/README.md)
+- 실행 절차: [tools/silent-hub/agent-bridge/slack/README.md](../../tools/silent-hub/agent-bridge/slack/README.md) · 재설치·복구 절차: [messaging-ops `slack-ops`](../../.agents/skills/messaging-ops/references/slack-ops.md)
 
 ### 2.2 Discord (`tools/silent-hub/agent-bridge/discord/`)
 
