@@ -1192,12 +1192,100 @@ function Show-TrayBusyTip {
     } catch { Write-Verbose $_.Exception.Message }
 }
 
+function Invoke-HubRelaunchProcess {
+    # Restart helper must leave the tray Child Job Object: its KILL_ON_JOB_CLOSE
+    # teardown would otherwise kill the helper the moment the tray exits and the
+    # hub would never come back (no error shown). CREATE_BREAKAWAY_FROM_JOB is
+    # allowed by the job's JOB_OBJECT_LIMIT_BREAKAWAY_OK, and CREATE_NO_WINDOW
+    # keeps the relaunch headless without conhost.
+    param([string]$Arguments)
+    $logPath = Join-Path $repoRoot 'tmp\logs\tray-events.log'
+    $psExe = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
+    $cmdLine = "`"$psExe`" -NoProfile -ExecutionPolicy Bypass $Arguments"
+    try {
+        if (-not ('SilentHub.Breakaway' -as [type])) {
+            Add-Type -TypeDefinition @"
+using System;
+using System.Runtime.InteropServices;
+using System.Text;
+namespace SilentHub {
+    public static class Breakaway {
+        [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+        struct STARTUPINFO {
+            public int cb;
+            public IntPtr lpReserved;
+            public IntPtr lpDesktop;
+            public IntPtr lpTitle;
+            public int dwX;
+            public int dwY;
+            public int dwXSize;
+            public int dwYSize;
+            public int dwXCountChars;
+            public int dwYCountChars;
+            public int dwFillAttribute;
+            public int dwFlags;
+            public short wShowWindow;
+            public short cbReserved2;
+            public IntPtr lpReserved2;
+            public IntPtr hStdInput;
+            public IntPtr hStdOutput;
+            public IntPtr hStdError;
+        }
+        [StructLayout(LayoutKind.Sequential)]
+        struct PROCESS_INFORMATION {
+            public IntPtr hProcess;
+            public IntPtr hThread;
+            public int dwProcessId;
+            public int dwThreadId;
+        }
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+        static extern bool CreateProcess(string lpApplicationName, StringBuilder lpCommandLine, IntPtr lpProcessAttributes, IntPtr lpThreadAttributes, bool bInheritHandles, uint dwCreationFlags, IntPtr lpEnvironment, string lpCurrentDirectory, ref STARTUPINFO lpStartupInfo, out PROCESS_INFORMATION lpProcessInformation);
+        [DllImport("kernel32.dll", SetLastError = true)]
+        static extern bool CloseHandle(IntPtr hObject);
+        public static int Start(string commandLine, string workingDirectory) {
+            var si = new STARTUPINFO();
+            si.cb = Marshal.SizeOf(typeof(STARTUPINFO));
+            PROCESS_INFORMATION pi;
+            // CREATE_BREAKAWAY_FROM_JOB (0x01000000) | CREATE_NO_WINDOW (0x08000000)
+            const uint flags = 0x01000000u | 0x08000000u;
+            bool ok = CreateProcess(null, new StringBuilder(commandLine), IntPtr.Zero, IntPtr.Zero, false, flags, IntPtr.Zero, workingDirectory, ref si, out pi);
+            if (!ok) return -Marshal.GetLastWin32Error();
+            int pid = pi.dwProcessId;
+            CloseHandle(pi.hProcess);
+            CloseHandle(pi.hThread);
+            return pid;
+        }
+    }
+}
+"@
+        }
+        $launchedPid = [SilentHub.Breakaway]::Start($cmdLine, $coreDir)
+        if ($launchedPid -gt 0) {
+            Write-LogConsole 'silent-hub' "relaunch helper started pid=$launchedPid breakaway=1"
+            try { Write-LogfmtFile $logPath 'info' 'relaunch-breakaway' @{ pid = $launchedPid } } catch { $null = $_ }
+            return $true
+        }
+        $errCode = -$launchedPid
+        Write-LogConsole 'silent-hub' "WARN relaunch breakaway failed win32=$errCode"
+        try { Write-LogfmtFile $logPath 'error' 'relaunch-breakaway-failed' @{ win32 = $errCode } } catch { $null = $_ }
+        return $false
+    } catch {
+        Write-LogConsole 'silent-hub' "WARN relaunch breakaway error=$($_.Exception.Message)"
+        try { Write-LogfmtFile $logPath 'error' 'relaunch-breakaway-error' @{ error = $_.Exception.Message } } catch { $null = $_ }
+        return $false
+    }
+}
+
 function Invoke-HubRelaunch {
     # 재시작은 restart-hub.ps1 한 곳에 맡긴다: 공식 종료 확인, 이전 인스턴스가 완전히
     # 끝날 때까지 대기(예약 작업 MultipleInstances=IgnoreNew·싱글톤 락 경합 회피),
     # 예약 작업 재시작과 모니터 응답 확인까지 처리한다.
     $helper = Join-Path $coreDir 'restart-hub.ps1'
     if (Test-Path -LiteralPath $helper) {
+        if (Invoke-HubRelaunchProcess -Arguments "-File `"$helper`"") {
+            return
+        }
+        # Breakaway launch failed (logged to tmp\logs\tray-events.log); try the old headless launch.
         Start-Process conhost.exe -ArgumentList '--headless', 'powershell.exe',
             '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $helper
         return
@@ -1205,6 +1293,9 @@ function Invoke-HubRelaunch {
     $task = $script:taskName.Replace("'", "''")
     $trayPath = $PSCommandPath.Replace("'", "''")
     $relaunchCmd = "for (`$i = 0; `$i -lt 60; `$i++) { `$t = Get-ScheduledTask -TaskName '$task' -ErrorAction SilentlyContinue; if (-not `$t -or [string]`$t.State -ne 'Running') { break }; Start-Sleep -Milliseconds 250 }; if (`$t) { Start-ScheduledTask -TaskName '$task' } else { Start-Process conhost.exe -ArgumentList '--headless','powershell.exe','-NoProfile','-ExecutionPolicy','Bypass','-File','$trayPath' }"
+    if (Invoke-HubRelaunchProcess -Arguments "-Command `"$relaunchCmd`"") {
+        return
+    }
     Start-Process conhost.exe -ArgumentList '--headless', 'powershell.exe',
         '-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', $relaunchCmd
 }
