@@ -94,7 +94,7 @@ class MacroSummaryHelpersTest(unittest.TestCase):
         self.assertEqual([m["name"] for m in summary], ["example-site-login", "env-login"])
         first = summary[0]
         self.assertEqual(first["steps"], 5)
-        self.assertEqual(first["types"], {"text": 1, "secret": 1, "key": 2, "sleep": 1})
+        self.assertEqual(first["types"], {"text": 1, "secret": 1, "key": 2, "sleep": 1, "voice": 0})
         self.assertTrue(first["hasSecret"])
         self.assertEqual(first["description"], "Template login macro")
         dumped = json.dumps(summary, ensure_ascii=False)
