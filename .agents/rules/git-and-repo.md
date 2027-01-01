@@ -85,6 +85,7 @@
   - 로그 파일, 콘솔 출력, 에러 메시지에 비밀값을 남기지 말 것 (`.env` 값이나 `set`·`env` 전체를 로그로 덤프하지 않기)
 - 커밋 작성자는 `silent <20176737+s1len7@users.noreply.github.com>`을 쓰고, 실제 이메일이 커밋에 들어가지 않게 할 것
 - 커밋 메시지는 영어만 허용할 것 (`silent_sdk` 포함, `.githooks/commit-msg` 검사)
+- GitHub 이슈 및 이슈 댓글은 영어로 작성할 것 (제목·본문·댓글 포함)
 - 커밋 메시지와 PR에 `Co-Authored-By: Claude` 같은 AI 공동 작성자 줄을 넣지 말 것
 
 ## 6. 오픈소스·라이선스
