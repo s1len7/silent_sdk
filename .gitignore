@@ -273,7 +273,7 @@ devices/desktop/docker/*/data/
 
 MEMO.md
 IDENTITY.md
-SOUL.md
+# SOUL.md
 
 # Cloudflare Worker local config (real URLs/IDs); keep the example
 wrangler.toml
