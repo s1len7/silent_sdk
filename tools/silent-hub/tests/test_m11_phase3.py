@@ -581,15 +581,27 @@ class M11AgentRunTest(_RootFixture):
             self.assertEqual(status, 400)
             self.assertIn("working directory", message)
             self.assertEqual(calls, [])
+            # fallback이 활성 별칭 목록에 없으면(어댑터 미등록) bridge가 건너뛰므로 통과한다
+            calls, chat_fn = self._spy()
+            res = tui_m11.m11_run_agent(
+                "devin", "hi", ["hello.txt"], root=str(self.root), base_dir=str(hub),
+                chat_fn=chat_fn, agents_fn=lambda base_dir=None: ["devin"])
+            self.assertTrue(res["ok"])
+            self.assertEqual(len(calls), 1)
         finally:
             core.HERE = old_here
-        # fallback이 활성 별칭 목록에 없으면(어댑터 미등록) bridge가 건너뛰므로 통과한다
+        # M11 표시 별칭 형식 밖(_로 시작)이지만 bridge가 실행하는 fallback도 검사한다
+        raw["models"]["devin"]["fallback_models"] = ["_backup"]
+        raw["models"]["_backup"] = {"adapter": "cli", "enabled": True,
+                                     "working_directory": str(other)}
+        cfg.write_text(json.dumps(raw), encoding="utf-8")
         calls, chat_fn = self._spy()
-        res = tui_m11.m11_run_agent(
-            "devin", "hi", ["hello.txt"], root=str(self.root),
-            chat_fn=chat_fn, agents_fn=lambda base_dir=None: ["devin"])
-        self.assertTrue(res["ok"])
-        self.assertEqual(len(calls), 1)
+        status, message = _status_of(lambda: tui_m11.m11_run_agent(
+            "devin", "hi", ["hello.txt"], root=str(self.root), base_dir=str(hub),
+            chat_fn=chat_fn, agents_fn=lambda base_dir=None: ["devin", "_backup"]))
+        self.assertEqual(status, 400)
+        self.assertIn("working directory", message)
+        self.assertEqual(calls, [])
 
     def test_validation_errors_before_chat(self):
         calls, chat_fn = self._spy()

@@ -338,21 +338,43 @@ def _m11_agent_normalize(raw):
     return agents
 
 
+def _m11_agent_raw_aliases(raw):
+    """agents_fn 결과에서 M11 표시용 형식 필터 전의 활성 별칭(=bridge가 실행할 수 있는 별칭)을 모은다."""
+    out = []
+    for item in raw or []:
+        if isinstance(item, str):
+            alias = item.strip()
+        elif isinstance(item, dict):
+            alias = str(item.get("alias") or item.get("id") or "").strip()
+        else:
+            continue
+        if alias and alias not in out:
+            out.append(alias)
+    return out
+
+
 def m11_list_agents(base_dir=None, agents_fn=None):
     """agent-bridge /v1/models의 활성 별칭 목록. 브리지가 없으면 bridge:false로 화면을 유지한다."""
     fn = agents_fn or core.list_agent_models
     try:
         raw = fn(base_dir)
     except Exception:  # 설정 없음·연결 실패·인증 실패는 모두 '브리지 없음'으로 안내한다
-        return {"bridge": False, "agents": [], "default": "", "error": "agent bridge unavailable"}
+        return {"bridge": False, "agents": [], "default": "", "active_aliases": [],
+                "error": "agent bridge unavailable"}
     if isinstance(raw, dict) and isinstance(raw.get("agents"), list):
-        agents = _m11_agent_normalize(raw.get("agents"))
+        raw_items = raw.get("agents")
+        agents = _m11_agent_normalize(raw_items)
+        active = raw.get("active_aliases")
+        active_aliases = ([str(a).strip() for a in active if str(a).strip()]
+                          if isinstance(active, list) else _m11_agent_raw_aliases(raw_items))
         default = str(raw.get("default") or "").strip()
         return {"bridge": bool(raw.get("bridge", True)), "agents": agents,
-                "default": default or (agents[0]["alias"] if agents else "")}
+                "default": default or (agents[0]["alias"] if agents else ""),
+                "active_aliases": active_aliases}
     agents = _m11_agent_normalize(raw)
     return {"bridge": True, "agents": agents,
-            "default": agents[0]["alias"] if agents else ""}
+            "default": agents[0]["alias"] if agents else "",
+            "active_aliases": _m11_agent_raw_aliases(raw)}
 
 
 def m11_clip_reply(text):
@@ -392,8 +414,10 @@ def m11_run_agent(agent, prompt, paths, *, root=None, base_dir=None,
     allowed = {str(a.get("alias") or "") for a in info.get("agents") or []}
     if agent not in allowed:
         raise _m11_error(400, "agent is not available: " + agent)
+    # 표시 목록은 M11 형식만 남기지만, fallback 실행 가능 여부는 bridge의 전체 활성 별칭으로 판단한다
+    active_aliases = set(info.get("active_aliases") or allowed)
     expected_dirs = core.agent_bridge_working_directories(
-        agent, base_dir=base_dir, active_aliases=allowed)
+        agent, base_dir=base_dir, active_aliases=active_aliases)
     if any(os.path.normcase(d) != os.path.normcase(str(root_path)) for d in expected_dirs):
         raise _m11_error(400, "root does not match the agent working directory")
     fn = chat_fn or core.send_agent_chat
