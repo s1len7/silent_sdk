@@ -9,3 +9,5 @@ tray-events.log
 ssh-status.json
 # Standard isolated runtime directory (macros.local.json, DPAPI blobs, logs)
 .runtime/
+# Web TUI captures are verification artifacts; keep them in repo tmp/ only
+web/tui-web-cdp-*.png
