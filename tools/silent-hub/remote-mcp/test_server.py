@@ -74,6 +74,10 @@ class RemoteBridgeTests(unittest.TestCase):
         code, data = self._request("GET", "/health")
         self.assertEqual(code, 200)
         self.assertTrue(data["ok"])
+        self.assertEqual(data["service"], "remote-mcp")
+        self.assertIsInstance(data["version"], str)
+        self.assertIsInstance(data["uptime_s"], int)
+        self.assertEqual(data["degraded"], [])
         self.assertEqual(data["actions"], ["echo-ok", "utf8-ok"])
 
     def test_run_requires_valid_bearer_token(self) -> None:
