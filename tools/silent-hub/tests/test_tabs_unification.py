@@ -36,7 +36,7 @@ spec.loader.exec_module(monitor_server)
 
 TOKEN = "test-tabs-token"  # secret-ok
 PAGE = tui_page.build_page_source()
-FINAL_VIEWS = ["nexus", "main", "services", "ssh", "tasks", "agents", "scrcpy", "m11", "macros", "settings"]
+FINAL_VIEWS = ["nexus", "main", "services", "ssh", "tasks", "agents", "reason", "scrcpy", "m11", "macros", "settings"]
 
 
 def _tui_source(base):
@@ -46,7 +46,7 @@ def _tui_source(base):
     """
     files = [base / "tui.py"] + sorted(base.glob("tui_*.py"))
     return "\n".join(path.read_text(encoding="utf-8") for path in files)
-FINAL_LABELS = ["Nexus", "Monitor", "Services", "SSH", "Tasks", "Agents", "Phones", "M11", "Macros", "Settings"]
+FINAL_LABELS = ["Nexus", "Monitor", "Services", "SSH", "Tasks", "Agents", "Reason", "Phones", "M11", "Macros", "Settings"]
 
 
 def _ss(html):
@@ -152,6 +152,7 @@ class TabLayoutTest(unittest.TestCase):
         self.assertEqual(tui_pages.PAGE_TITLES, {
             "services": "서비스 제어", "ssh": "장비별 SSH 상태",
             "tasks": "예약 작업", "agents": "에이전트 프로세스",
+            "reason": "Reason 네트워크",
             "scrcpy": "안드로이드 폰 연결"})
         status = {
             "services": [{"name": "svc-a", "alive": True, "port": 8080, "portOk": True, "pids": [11]}],
@@ -634,7 +635,7 @@ class M11PageWiringTest(unittest.TestCase):
         readme = (HERE / "README.md").read_text(encoding="utf-8")
         for needle in ("M11", "Settings", "Macros", "READ-ONLY", "/api/m11/list", "/api/settings",
                        "tui.rain", "REPO_ROOT",
-                       "`Nexus` · `Monitor` · `Services` · `SSH` · `Tasks` · `Agents` · `Phones` · `M11` · `Macros` · `Settings`"):
+                       "`Nexus` · `Monitor` · `Services` · `SSH` · `Tasks` · `Agents` · `Reason` · `Phones` · `M11` · `Macros` · `Settings`"):
             self.assertIn(needle, readme, needle)
         web_readme = (HERE / "web" / "README.md").read_text(encoding="utf-8")
         for needle in ("M11", "Settings", "/api/m11/list", "/api/settings", "Monitor"):

@@ -65,6 +65,7 @@ _TAB_LABELS = {
     "nexus": ("Nexus", "Nx"), "monitor": ("Monitor", "Mon"),
     "services": ("Services", "Svc"), "ssh": ("SSH", "SSH"),
     "tasks": ("Tasks", "Tsk"), "agents": ("Agents", "Agt"),
+    "reason": ("Reason", "Rsn"),
     "scrcpy": ("Phones", "Phn"),
     "m11": ("M11", "M11"), "macros": ("Macros", "Mac"), "settings": ("Settings", "Set"),
 }

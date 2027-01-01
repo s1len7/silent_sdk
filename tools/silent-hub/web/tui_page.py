@@ -61,11 +61,15 @@ class PageActionError(Exception):
 
 
 def _page_status(view):
-    """페이지 렌더·선택 메타가 같은 스냅샷을 쓰게 한다(scrcpy는 공용 캐시 목록을 합친다)."""
+    """페이지 렌더·선택 메타가 같은 스냅샷을 쓰게 한다(scrcpy·reason은 공용 캐시를 합친다)."""
     snapshot = _status_snapshot
     if view == "scrcpy":
         merged = dict(snapshot or {})
         merged["scrcpy"] = core.scrcpy_cached_list()
+        return merged
+    if view == "reason":
+        merged = dict(snapshot or {})
+        merged["reason"] = core.reason_cached_status()
         return merged
     return snapshot
 

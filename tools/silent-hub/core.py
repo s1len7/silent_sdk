@@ -11,6 +11,7 @@
 #   core_status.py        프로세스·예약 작업·포트·SSH·대시보드 스냅샷(캐시·_lock)
 #   core_service.py       예약 작업 시작/중지·감독형 서비스 정지 표시
 #   core_scrcpy.py        scrcpy 폰 목록 조회·연결(shell=False·시리얼 검증·캐시)
+#   core_reason.py        Reason Network 팀 상태(로컬 CLI/MCP만·회전형 토큰 미호출·캐시)
 #   core_voice.py         voice-state·진단·캡션·레벨 공유 파일 계약
 #   core_voice_backend.py 음성 백엔드(builtin ↔ glassist) 배타 전환
 #   core_net.py           폰 페어링 주소·agent-bridge 채팅 HTTP
@@ -109,6 +110,21 @@ scrcpy_cached_list = cached_list
 scrcpy_refresh_async = refresh_async
 scrcpy_start_connect = start_connect
 scrcpy_connect_status = connect_status
+from core_reason import (
+    REASON_CACHE_SECONDS,
+    REASON_TIMEOUT_SECONDS,
+    ReasonError,
+    _reset_cache as _reset_reason_cache,
+    build_command as build_reason_command,
+    cached_status as reason_cached_status,
+    detect_reason_binaries,
+    detect_reason_binary,
+    list_team,
+    list_team_cli,
+    list_team_mcp,
+    parse_reason_who,
+    refresh_async as reason_refresh_async,
+)
 from core_net import (
     DEFAULT_AGENT_CHAT_MODEL,
     agent_bridge_working_directories,
@@ -233,7 +249,7 @@ def monitor_port(config_path=None):
     except Exception:
         return 8777
 MONITOR_PORT = monitor_port()
-VIEW_ORDER = ("nexus", "monitor", "services", "ssh", "tasks", "agents", "scrcpy", "m11", "macros", "settings")
+VIEW_ORDER = ("nexus", "monitor", "services", "ssh", "tasks", "agents", "reason", "scrcpy", "m11", "macros", "settings")
 
 
 # --- 크로스플랫폼 OS 어댑터(platform_ops.py) 얇은 연결 ---

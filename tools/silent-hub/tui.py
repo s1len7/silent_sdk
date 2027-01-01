@@ -1595,6 +1595,9 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
                         page_message = "연결 중..."
                     elif page_message == "연결 중...":
                         page_message = cst.get("message") or ""
+                elif page_view == "reason":
+                    # Reason 상태는 로컬 CLI/MCP 캐시에서 읽는다(원격 OAuth·refresh_token 미호출)
+                    page_status = dict(status, reason=core.reason_cached_status())
                 body = render_page_frame(page_view, page_status, width=vw, height=main_body_h,
                                          theme=active_theme, selected=page_selected,
                                          message=page_message, checked=page_checked_marks)
@@ -2235,6 +2238,8 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
                 if page_view == "scrcpy":
                     page_status = dict(status, scrcpy=core.scrcpy_cached_list())
                     page_checked_marks = page_checked
+                elif page_view == "reason":
+                    page_status = dict(status, reason=core.reason_cached_status())
                 page_selected, page_action = handle_page_key(
                     page_view, key, page_selected, page_status, checked=page_checked_marks)
                 if page_action:
@@ -2267,6 +2272,8 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
                         refreshing = True
                         if page_view == "scrcpy":
                             core.scrcpy_refresh_async()
+                        elif page_view == "reason":
+                            core.reason_refresh_async()
                         run_bg(lambda: ("Refreshed",
                                         core.build_status(config_path, force=True,
                                                           base_dir=base_dir,

@@ -95,11 +95,11 @@ class LoadTuiKeybindingsTest(unittest.TestCase):
 
 class ViewOrderTest(unittest.TestCase):
     def test_view_order_constants(self):
-        # 10탭(Nexus·Monitor·Services·SSH·Tasks·Agents·Phones·M11·Macros·Settings) 순환.
+        # 11탭(Nexus·Monitor·Services·SSH·Tasks·Agents·Reason·Phones·M11·Macros·Settings) 순환.
         # Storage는 Monitor 안 하위 뷰다.
         self.assertEqual(core.VIEW_ORDER,
                          ("nexus", "monitor", "services", "ssh", "tasks", "agents",
-                          "scrcpy", "m11", "macros", "settings"))
+                          "reason", "scrcpy", "m11", "macros", "settings"))
         self.assertNotIn("repo_size", core.VIEW_ORDER)
         self.assertNotIn("screensaver", core.VIEW_ORDER)
 
@@ -107,8 +107,8 @@ class ViewOrderTest(unittest.TestCase):
         seq = [core.step_view("nexus", 1, core.VIEW_ORDER)]
         for _ in range(len(core.VIEW_ORDER) - 1):
             seq.append(core.step_view(seq[-1], 1, core.VIEW_ORDER))
-        self.assertEqual(seq, ["monitor", "services", "ssh", "tasks", "agents", "scrcpy",
-                              "m11", "macros", "settings", "nexus"])
+        self.assertEqual(seq, ["monitor", "services", "ssh", "tasks", "agents", "reason",
+                              "scrcpy", "m11", "macros", "settings", "nexus"])
         self.assertEqual(core.step_view("settings", 1), "nexus")
 
     def test_backward_cycle_wraps_start_to_end(self):
@@ -116,6 +116,8 @@ class ViewOrderTest(unittest.TestCase):
         self.assertEqual(core.step_view("monitor", -1), "nexus")
         self.assertEqual(core.step_view("services", -1), "monitor")
         self.assertEqual(core.step_view("macros", -1), "m11")
+        self.assertEqual(core.step_view("reason", -1), "agents")
+        self.assertEqual(core.step_view("scrcpy", -1), "reason")
         self.assertEqual(core.step_view("settings", -1), "macros")
 
     def test_unknown_view_falls_back_to_first(self):
@@ -333,11 +335,11 @@ class TuiWiringTest(unittest.TestCase):
         self.assertIn('cur_view = (page_view or ("macros" if macros_view else "settings" if settings_view',
                       src)
         self.assertIn('apply_view(core.step_view(cur_view, step))', src)
-        # Storage는 Monitor 안에서 d/클릭으로 열고 ←/→는 9탭을 돈다
+        # Storage는 Monitor 안에서 d/클릭으로 열고 ←/→는 11탭을 돈다
         self.assertIn('APP_SHELL_VIEW_ALIASES', src)
         self.assertEqual([t["view"] for t in tui.APP_SHELL_TABS],
-                         ["nexus", "monitor", "services", "ssh", "tasks", "agents", "scrcpy",
-                          "m11", "macros", "settings"])
+                         ["nexus", "monitor", "services", "ssh", "tasks", "agents", "reason",
+                          "scrcpy", "m11", "macros", "settings"])
         # repo_size 뷰: ←/→는 화면 전환, 폴더 이동은 Enter/l·Backspace/h 유지
         self.assertIn('elif kl in ("enter", "l") and entries:', src)
         self.assertIn('elif kl in ("h", "backspace") and repo_path_parts:', src)

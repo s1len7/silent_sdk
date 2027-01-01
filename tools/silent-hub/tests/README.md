@@ -28,3 +28,5 @@ remote-mcp 쪽은 `tools/silent-hub/remote-mcp/tests/test_contract_matrix.py`가
 서비스 상위 의존(`dependsOn`) 회귀 테스트(`test_depends_on_status.py`): 하위 브리지(`slack@agent-bridge`·`agentpeerchat@agent-bridge`·`discord@agent-bridge`·`reason@agent-bridge`)가 `dependsOn: agent-bridge`를 갖는지와 스키마의 `dependsOn` 검증·`load_config` 전달을 확인하고, `build_status`가 상위 꺼짐일 때 `dependencyDown=True`(상위 켜짐·상위 없음·`dependsOn` 없음은 `False`)를 계산하는지, `! WARN` 배지와 `· 상위 꺼짐 (<상위명>)` 문구가 Services 페이지·Monitor(넓은 화면·카드·1줄)에 표시되며 기존 서비스 표시는 바뀌지 않는지 검증합니다.
 
 Run in CI by the `Python unit tests` job (`.github/workflows/static-checks.yml`) with `python3 -m unittest discover -s tools/silent-hub/tests`.
+
+Reason Network TUI·웹 공용 페이지 회귀 테스트(`test_reason_tui.py`): `core_reason.py`의 로컬 CLI 미설치 안내, `reason network who`/MCP `list_team` JSON·텍스트 혼합 파싱(`status`·`unreachable`·`tier`), 타임아웃·오류 출력 방어, 짧은 캐시, 원격 OAuth·`refresh_token` 미호출 경계, `page_items("reason", ...)` 계약·`Enter`/`R` 동작, Reason 탭의 `core.VIEW_ORDER`·`APP_SHELL_TABS`·웹 프레임 배선, services·ssh·tasks·agents·reason 페이지의 `_pad()` 열 정렬과 긴 이름 상한 클립을 실제 CLI·네트워크 없이 검증합니다(로컬 `reason network who` 실기 출력은 미검증).

@@ -19,6 +19,11 @@ STATUS = {
         "tasks": [{"name": "t1", "state": "Ready"}, {"name": "t2", "state": "Running"}],
         "processes": [{"name": "p1", "pid": 7}, {"name": "p2", "pid": 8}],
     },
+    "reason": {"ok": True, "installed": True, "state": "ok", "source": "mcp list_team",
+               "error": "", "members": [
+                   {"name": "r1", "status": "online", "unreachable": 0, "tier": "push"},
+                   {"name": "r2", "status": "offline", "unreachable": 2, "tier": "pull"},
+               ]},
     "scrcpy": {"devices": [
         {"serial": "adb-W1AAA-11111", "kind": "wireless", "address": "192.168.0.11:37001",
          "adbTarget": "adb-W1AAA-11111._adb-tls-connect._tcp", "connected": True},
@@ -56,7 +61,7 @@ class PageKeyTest(unittest.TestCase):
                          (1, ("toggle", "b")))
         self.assertEqual(tui_pages.handle_page_key("services", "enter", 2, STATUS),
                          (2, ("toggle", "Sandbox")))
-        for view in ("ssh", "tasks", "agents"):
+        for view in ("ssh", "tasks", "agents", "reason"):
             _, action = tui_pages.handle_page_key(view, "enter", 0, STATUS)
             self.assertEqual(action[0], "detail", view)
             self.assertTrue(action[1], view)

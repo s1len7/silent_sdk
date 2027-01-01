@@ -20,12 +20,12 @@ README는 비개발자 표현으로 쓰고, 기술적인 내용은 이 문서에
 - 웹 페이지의 TUI 화면(Nexus·TUI Monitor·VUI)은 콘솔 TUI와 같은 배치·키·수치를 따르고, 둥근 모서리 같은 GUI 장식을 넣지 않는다. 프레임은 박스 드로잉으로 완전히 닫는다.
 - 테마 컬러는 `core.THEMES`(`crt-green`·`ega`·`codec`)가 단일 정본이고, 설정은 `tray-config.json`의 `tui.theme`(기본 `crt-green`)다. `core.get_tui_theme`/`set_tui_theme`/`get_theme_palette`로 읽고 쓰며, 화면 코드에 색을 직접 박지 않는다. TUI `/theme <이름>`, CLI `theme`/`theme-set`, 웹 `/api/theme`·상단 테마 셀렉트, `/api/frame?theme=`가 모두 같은 정본을 쓴다. `ega` 팔레트는 IBM EGA 16색(`core.EGA_16`) 밖의 색을 쓰지 않고, `codec`의 무전 태그(`140.85 · PTT`)는 `headerTag` 메타데이터가 있는 테마에만 붙는다.
 - TUI 화면 렌더링은 `tui.py`와 그 화면 모듈(`tui_style.py`·`tui_screensaver.py`·`tui_voice.py`·`tui_nexus.py`·`tui_monitor.py`·`tui_repo.py`·`tui_m11.py`·`tui_macros.py`·`tui_shell.py`)에서만 한다. `tui.py`는 진입점으로 남아 공개 이름을 재수출하므로 외부·웹은 계속 `tui.<이름>`을 쓴다. 웹은 서버 프레임을 표시만 하고, 같은 화면을 자바스크립트로 다시 그리지 않는다.
-- 탭·화면 이름도 이 구분을 드러낸다. 콘솔 화면 이름은 `TUI Monitor`(웹 탭 라벨은 `Monitor`, `data-view="main"`)다. 구 `GUI Monitor` 탭은 없앴고 그 기능은 `Monitor` 탭과 `Settings` 탭으로 합쳤다. 웹·TUI 탭과 순서는 `core.VIEW_ORDER`(`nexus`·`monitor`·`services`·`ssh`·`tasks`·`agents`·`scrcpy`·`m11`·`macros`·`settings`)가 단일 정본이고, `APP_SHELL_TABS`·웹 탭 버튼·`SS["views"]`·상태바 탭 수가 모두 거기서 파생한다. 탭 라벨은 `tui_shell._TAB_LABELS` → `APP_SHELL_TABS`가 정본이며 `web/tui_page.py`에 라벨을 따로 적지 않는다(새 탭은 `VIEW_ORDER`와 `_TAB_LABELS`에만 추가). 독립 채팅 탭은 없앴고 채팅은 `Nexus` 패널에만 있다. `Storage`는 별도 탭이 아니라 `Monitor` 안의 요약과 상세 뷰(`d`/클릭, `/storage`·`/용량`·`/repo`·`/disk`·`/디스크`)다.
+- 탭·화면 이름도 이 구분을 드러낸다. 콘솔 화면 이름은 `TUI Monitor`(웹 탭 라벨은 `Monitor`, `data-view="main"`)다. 구 `GUI Monitor` 탭은 없앴고 그 기능은 `Monitor` 탭과 `Settings` 탭으로 합쳤다. 웹·TUI 탭과 순서는 `core.VIEW_ORDER`(`nexus`·`monitor`·`services`·`ssh`·`tasks`·`agents`·`reason`·`scrcpy`·`m11`·`macros`·`settings`)가 단일 정본이고, `APP_SHELL_TABS`·웹 탭 버튼·`SS["views"]`·상태바 탭 수가 모두 거기서 파생한다. 탭 라벨은 `tui_shell._TAB_LABELS` → `APP_SHELL_TABS`가 정본이며 `web/tui_page.py`에 라벨을 따로 적지 않는다(새 탭은 `VIEW_ORDER`와 `_TAB_LABELS`에만 추가). 독립 채팅 탭은 없앴고 채팅은 `Nexus` 패널에만 있다. `Storage`는 별도 탭이 아니라 `Monitor` 안의 요약과 상세 뷰(`d`/클릭, `/storage`·`/용량`·`/repo`·`/disk`·`/디스크`)다.
 - 스크린세이버는 코드레인 전용이다. `tui_screensaver.render_screensaver_frame`은 오브 없이 코드레인만 그리며 `show_orb`·`voice_level` 인자를 받지 않는다. 뉴럴 오브는 Nexus 상단 VUI(`render_vui_frame` → `tui_nexus.render_nexus_frame`)에만 남기고, 스크린세이버의 오브 표시·오브 on/off 토글(`ss_show_orb`, `a`/클릭 키, 힌트 문구, 웹 `오브` 버튼·`orb` 쿼리)은 두지 않는다. 스크린세이버 힌트(`SS_HINT_SUFFIX`)는 `[Space]상태 [r]레인 [Esc]복귀`다.
 
 ## 공용 코어 모듈 구조
 
-- `core.py`는 진입점·재수출 파사드다. 구현은 책임별 `core_config.py`(경로·메타·설정 IO)·`core_update.py`(버전·업데이트)·`core_status.py`(프로세스·작업·포트·SSH·스냅샷, `_lock`/`_cache`)·`core_service.py`(시작/중지)·`core_scrcpy.py`(scrcpy 폰 목록 조회·연결, `shell=False`·시리얼 검증·캐시)·`core_voice.py`(음성 상태·진단·캡션·레벨)·`core_voice_backend.py`(음성 백엔드 전환)·`core_net.py`(페어링 주소·agent-bridge 채팅)·`core_chat.py`(Nexus 채팅 로그 JSONL 영속화·마스킹·조회)·`core_tui_settings.py`(테마·전환키·앱 쉘·채팅 높이·Settings)에 나뉘고, `core.py`가 모든 공개/비공개 이름을 그대로 재수출한다. 외부·웹·테스트는 계속 `core.<이름>`을 쓴다.
+- `core.py`는 진입점·재수출 파사드다. 구현은 책임별 `core_config.py`(경로·메타·설정 IO)·`core_update.py`(버전·업데이트)·`core_status.py`(프로세스·작업·포트·SSH·스냅샷, `_lock`/`_cache`)·`core_service.py`(시작/중지)·`core_scrcpy.py`(scrcpy 폰 목록 조회·연결, `shell=False`·시리얼 검증·캐시)·`core_reason.py`(Reason Network 팀 상태, 로컬 CLI/MCP만·회전형 `refresh_token` 미호출·캐시)·`core_voice.py`(음성 상태·진단·캡션·레벨)·`core_voice_backend.py`(음성 백엔드 전환)·`core_net.py`(페어링 주소·agent-bridge 채팅)·`core_chat.py`(Nexus 채팅 로그 JSONL 영속화·마스킹·조회)·`core_tui_settings.py`(테마·전환키·앱 쉘·채팅 높이·Settings)에 나뉘고, `core.py`가 모든 공개/비공개 이름을 그대로 재수출한다. 외부·웹·테스트는 계속 `core.<이름>`을 쓴다.
 - Nexus 채팅 로그의 정본은 `core_chat.py`와 `tmp/nexus-chat.jsonl`이다. TUI(`tui.py`)와 웹 서버(`monitor-server.py`·`web/tui_page.py`), `GET /api/chat`이 모두 같은 저장소를 쓰고, 넣기 전·읽을 때 비밀값/토큰을 `mask_chat_secrets`로 가린다. 화면별 메모리 목록을 따로 영속화하지 말고 `core.chat_log_append`·`chat_log_load`·`chat_log_lines`를 거친다.
 - 하위 `core_*.py`는 다른 하위 모듈의 함수나 기본 경로(`HERE`)를 호출할 때 `core` 파사드를 호출 시점에(`_core()`) 거친다. 그래서 테스트가 `core.list_processes`·`core.stop_service`·`core.HERE`·`core.read_voice_level` 등을 몽키패치해도 예전처럼 동작한다.
 
@@ -36,6 +36,12 @@ README는 비개발자 표현으로 쓰고, 기술적인 내용은 이 문서에
 - TUI·웹 공통 화면 전환키는 `tray-config.json`의 `tui.keybindings`(`prevView`/`nextView`, 기본 `left`/`right`)가 단일 정본이다. `core.load_tui_keybindings()`가 기본값과 병합해 읽고(TUI `run_tui`와 웹 `web/tui_page.py` → `SS.keybindings`), 잘못된 설정은 기본값으로 폴백한다.
 - TUI는 `core.VIEW_ORDER` 순서로 순환한다. Nexus 채팅 입력란 포커스 중(`nexus_focused and not nexus_minimized`)에는 방향키를 빼앗지 않고, 포커스가 없으면 채팅창이 1줄 바로 자동 접힌다(1줄 바 클릭·`Tab`·`Enter`·`/`로 펼침+포커스). Monitor 안 Storage 상세의 폴더 진입·상위 이동은 `Enter`/`l`, `Backspace`/`h`로 유지한다.
 - 웹은 상단 탭(`data-view`)을 같은 설정 키로 순환 전환하며 `<input>`/`<textarea>` 포커스 중에는 가로채지 않는다. `M11` 탭에서는 `Tab`(패널 전환)·`↑`/`↓`·`Enter`·`Backspace` 등 M11 파일 탐색 키를 먼저 처리한다.
+
+## Reason 탭 (Reason Network 연결 상태)
+
+- `Reason` 탭(`view` 이름 `reason`)은 `tui_pages.page_items("reason", status)` 하나를 TUI와 웹이 공유한다. 표시 열은 장비/에이전트·상태·`unreachable`·`push`/`pull`(tier)이며 확인된 필드만 그대로 보여 주고 없는 값은 `-`다(`유휴`/`작업중` 같은 전용 필드는 가정하지 않는다).
+- 조회 정본은 `core_reason.py`다. 로컬 `reason-network`/`reason` 바이너리만 감지해 로컬 MCP stdio `list_team` 또는 `reason network who`를 `shell=False`·5초 타임아웃으로 실행하고 짧게 캐시한다. **원격 OAuth 엔드포인트와 1회용 회전형 `refresh_token`은 절대 호출하지 않는다**(폴링이 토큰을 소진하지 않게). 바이너리가 없으면 크래시 없이 `"미설치"` 상태를 돌려준다.
+- tui.py·web/tui_page.py는 `core.reason_cached_status()` 캐시를 페이지 상태에 합치고, TUI `R`는 `core.reason_refresh_async()`로 다시 조회한다.
 
 ## M11 탭 (듀얼 패널·안전 쓰기·CLI 에이전트)
 
