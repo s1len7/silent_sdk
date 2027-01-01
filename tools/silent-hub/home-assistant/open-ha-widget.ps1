@@ -4,8 +4,8 @@ param(
     [string]$Url = '',
     [string]$ConfigPath = '',
     [string]$TitlePattern = 'Home Assistant',
-    [int]$Width = 420,
-    [int]$Height = 760
+    [int]$Width = 390,
+    [int]$Height = 844
 )
 
 $ErrorActionPreference = 'Stop'

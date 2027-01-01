@@ -415,7 +415,7 @@ class OpenWebWidgetTest(unittest.TestCase):
         self.assertEqual(result["opened"], "app-window")
         self.assertEqual(result["pid"], 4242)
         self.assertEqual(captured["argv"], [
-            "/usr/bin/google-chrome", "--app=https://example.org/ha", "--window-size=420,760"])
+            "/usr/bin/google-chrome", "--app=https://example.org/ha", "--window-size=390,844"])
         self.assertTrue(captured["kwargs"]["start_new_session"])
         self.assertNotIn("shell", captured["kwargs"])
 
@@ -468,6 +468,9 @@ class OpenWebWidgetTest(unittest.TestCase):
                                    "Bypass", "-File", str(script)])
         self.assertIn("-Url", cmd)
         self.assertIn("-MatchTab", cmd)
+        self.assertEqual(cmd[cmd.index("-Width") + 1], "390")
+        self.assertEqual(cmd[cmd.index("-Height") + 1], "844")
+        self.assertEqual(platform_ops.WIDGET_WINDOW_SIZE, "390,844")
         self.assertIn("creationflags", calls[0][1])
 
     def test_windows_missing_script_returns_clear_error(self):

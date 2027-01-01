@@ -701,7 +701,7 @@ def get_platform_adapter(os_name=None):
 
 # --- 웹 위젯 창 열기·포커스 (Windows PowerShell 위젯 실행기의 크로스플랫폼 대응) ---
 
-WIDGET_WINDOW_SIZE = "420,760"
+WIDGET_WINDOW_SIZE = "390,844"
 _CHROME_CANDIDATES = (
     "google-chrome",
     "google-chrome-stable",
@@ -757,7 +757,7 @@ def _focus_window(window, runner=None, key=None):
     return False
 
 
-def open_web_widget(url, title_pattern="", match_tab=False, *, width=420, height=760,
+def open_web_widget(url, title_pattern="", match_tab=False, *, width=390, height=844,
                     base_dir=None, platform_name=None, which=None, runner=None,
                     popen=None, finder=None, opener=None):
     """웹 위젯 창(세로 Chrome `--app=`)을 열거나 이미 있으면 포커스한다.

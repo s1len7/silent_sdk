@@ -128,7 +128,7 @@ Windows Sandbox는 상시 감독 서비스가 아니므로 `tray-config.json`의
 
 ## 웹 위젯 창·유튜브 공용 실행 경로
 
-- Chrome 위젯 창(`--app=`)·탭 탐색과 포커스 이동은 `platform-windows/web-widget.ps1`(`Find-WebWidgetWindow`·`Select-WebWidgetWindow`), 창 열기는 `platform-windows/open-web-widget.ps1` 한 곳만 쓴다. Home Assistant(`home-assistant/open-ha-widget.ps1`)와 YouTube(`youtube/youtube-singleton.ps1`)가 이 실행기를 거친다.
+- Chrome 위젯 창(`--app=`)·탭 탐색과 포커스 이동은 `platform-windows/web-widget.ps1`(`Find-WebWidgetWindow`·`Select-WebWidgetWindow`), 창 열기는 `platform-windows/open-web-widget.ps1` 한 곳만 쓴다. Home Assistant(`home-assistant/open-ha-widget.ps1`)와 YouTube(`youtube/youtube-singleton.ps1`)가 이 실행기를 거친다. 새 창 기본값은 세로 폰 해상도 `390×844`이고 1번 메인모니터 `WorkingArea` 정중앙(`--window-position`)에 연다.
 - `youtube-singleton.ps1`의 `play`/`on`/`toggle`과 `widget` 모드는 유튜브 창이 없을 때 모두 `open-web-widget.ps1 -Url <youtube.url> -TitlePattern 'YouTube' -MatchTab`로 세로 Chrome 앱 창을 연다. `Start-Process $Url`로 기본 브라우저의 일반 Chrome 창·탭을 여는 경로를 다시 만들지 않는다.
 
 ## 기존 기능 유지
