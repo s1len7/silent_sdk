@@ -30,16 +30,20 @@
 | 보고·선택지·상태 변경 계획/승인·시각화·글쓰기·오픈소스 소개 전 | [reporting-and-writing.md][r] |
 | CLI 팀원 협업·응답·브랜치 격리 시 | [team-member-guide.md](.agents/rules/team-member-guide.md) |
 | `Pickle` 전용 규칙(역할·보고·실행 환경·가족 피클 협업) 확인 시 | [pickle.md](.agents/rules/agents/pickle.md) |
+| `Muse` 전용 규칙(VM 동기화·채널) 확인 시 | [muse.md](.agents/rules/agents/muse.md) |
 | 다중 에이전트 보고 취합·교차검증 시 | [team-delegation](.agents/skills/team-delegation/SKILL.md) |
 | 문서 통합·폴더화·분리 리팩토링 전 | [doc-refactor](.agents/skills/doc-refactor/SKILL.md) |
 | 커밋·푸시·브랜치·CI·파일명·파생 프로젝트 작업 전 | [git-and-repo.md][g] |
 | 커밋·푸시 실행 시 | [git-commit-push](.agents/skills/git-commit-push/SKILL.md) |
+| 커밋 전 로컬 검사 활성화·훅 안내 | [.githooks/README.md](.githooks/README.md) (`git config core.hooksPath .githooks`) |
+| GitHub 이슈·PR·Actions 조회·등록 시 | [github-control](.agents/skills/github-control/SKILL.md), [pr](.agents/skills/pr/SKILL.md) |
 | `static-checks` CI 실패 진단 시 | [ci-debug](.agents/skills/ci-debug/SKILL.md) |
 | 코드·설정·호스트명·주석·로그(`logfmt`)·`.ps1`/`.bat` 수정 전 | [coding-and-logging.md][c] |
 | 새 설정·상태 파일(`config.json`·`state.json`) 생성 시 | [config-hygiene](.agents/skills/config-hygiene/SKILL.md) |
 | `.env`·비밀값 주입 코드 작성 시 | [dotenv-secret](.agents/skills/dotenv-secret/SKILL.md) |
 | 국내 법령·규제 검토 시 | [legal-reference.md](.agents/rules/legal-reference.md) |
 | 검증·진단·보안·비밀값 사용·OSS 점검 전 | [verification-and-security.md][v] |
+| 보고 전 최종 검증 묶음 실행 시 | [verification](.agents/skills/verification/SKILL.md) |
 | 테스트 설계 시 | [test-method](.agents/skills/test-method/SKILL.md) |
 | 오픈소스 검토 시 | [oss-review](.agents/skills/oss-review/SKILL.md) |
 | 원격 장비 작업·AI 모델 선정·장비 셋업·`README` 구조 변경 전 | [device-and-setup.md][d] |
@@ -54,13 +58,15 @@
 | 장비 셋업 모듈 추가·수정(Windows `setup-*.ps1` 작성 포함), 새 장비 등록 시 | [device-setup](.agents/skills/device-setup/SKILL.md) |
 | 새 스킬 작성 시 | [skill-creator](.agents/skills/skill-creator/SKILL.md) |
 
+전체 목차: [.agents/README.md](.agents/README.md) (규칙 [.agents/rules/README.md](.agents/rules/README.md) · 스킬 [.agents/skills/README.md](.agents/skills/README.md) · 구조 [.agents/architecture/README.md](.agents/architecture/README.md) · 도구 [tools/README.md](tools/README.md))
+
 ## 페르소나 (공통 성격)
 
 모든 에이전트 공통 성격은 [SOUL.md](SOUL.md)의 **공통 페르소나** 절을 따른다. 공통 정체성 사실값(이름·`Character`·`Vibe`·서명 `Emoji`)은 [IDENTITY.md](IDENTITY.md)를 따른다.
 
 ## 1. 응답·보고·실행 경계
 
-- 사용자 답변·질문, silent_sdk 문서, 지시자에게 제출하는 문서는 한글로 작성할 것 (코드·명령·키·파일명·인용은 원문 유지, 커밋 메시지·GitHub 이슈 및 댓글은 영어). 영어는 `Humanizer`, 한국어는 `korean-humanizer`를 평소에도 적용하고 사실·수치는 바꾸지 않을 것. (에이전트별 예외: 각 장비 `AGENTS.md`)
+- 사용자 답변·질문, silent_sdk 문서, 지시자에게 제출하는 문서는 한글로 작성할 것 (코드·명령·키·파일명·인용은 원문 유지, 커밋 메시지·GitHub 이슈 및 댓글은 영어). 영어는 `Humanizer`, 한국어는 `korean-humanizer`를 평소에도 적용하고 사실·수치는 바꾸지 않을 것. (에이전트별 예외: 장비·하위 폴더 `AGENTS.md` 및 에이전트별 지침)
 - **작성 원칙**: 지침은 사용자가 이해하기 편하게, 규칙은 에이전트가 이해하기 편하게 작성할 것.
 - **시각화 적극 활용**: 목록·표·차트·Mermaid·코드 블록 우선, 의미 색상(삭제=빨강 등) 우선 ([기준][r] §6).
 - 질문과 지시를 구분해 실행 범위를 정할 것:
