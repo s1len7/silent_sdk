@@ -9,6 +9,7 @@
 - [IDENTITY.md](IDENTITY.md): Common identity facts — name, character, vibe, and signature emoji (Who)
 - [SECURITY.md](SECURITY.md): Security policy — vulnerability reporting, secret handling, boundaries, external input defense (How)
 - [README.md](README.md): Repository overview, devices, and usage
+- [CONTRIBUTING.md](CONTRIBUTING.md): 3-minute onboarding — setup, tests, branch/PR flow, and local checks
 - [TODO.md](TODO.md): Active backlog
 
 ## Rules (`.agents/rules/`)
@@ -115,6 +116,7 @@
 - [infra-network](.agents/architecture/infra-network.md): 인프라 네트워크 구조 (DDNS · 역방향 프록시)
 - [interface-map](.agents/architecture/interface-map.md): 4계층 연결 인터페이스 맵 (초안 · AS-IS)
 - [org-chart](.agents/architecture/org-chart.md): AI 에이전트 조직도 (정본)
+- [overview-diagram](.agents/architecture/overview-diagram.md): 전체 아키텍처 한눈에 보기 (Overview Diagram · AS-IS)
 - [pickle-ui](.agents/architecture/pickle-ui.md): Pickle 앱 UI(GUI) 기능 표
 - [pickle](.agents/architecture/pickle.md): `Pickle` 런타임 제약 및 폴링 구조
 - [setup-log-format](.agents/architecture/setup-log-format.md): 로그 공통화 설계 (초안)
