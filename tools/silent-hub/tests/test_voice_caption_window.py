@@ -13,6 +13,7 @@ if str(TRAY_DIR) not in sys.path:
 
 import core  # noqa: E402
 import core_voice  # noqa: E402
+import platform_ops  # noqa: E402
 
 
 class CaptionWindowHelperTest(unittest.TestCase):
@@ -119,9 +120,12 @@ class CaptionWindowHelperTest(unittest.TestCase):
         self.pid_path.parent.mkdir(parents=True, exist_ok=True)
         self.pid_path.write_text("777\n", encoding="utf-8")
         with mock.patch.object(core_voice, "_is_windows", return_value=False), \
-                mock.patch.object(core_voice.subprocess, "run") as run:
+                mock.patch.object(core_voice.subprocess, "run") as run, \
+                mock.patch.object(platform_ops, "iter_processes", return_value=iter([])), \
+                mock.patch.object(core_voice.os, "kill") as kill:
             core.stop_caption_window(base_dir=self.tray)
-        run.assert_not_called()
+        run.assert_not_called()  # 비-Windows에서는 taskkill을 부르지 않는다
+        kill.assert_not_called()  # caption_posix.py 프로세스가 아니면 신호를 보내지 않는다
         self.assertFalse(self.pid_path.exists())
 
     def test_stop_ignores_corrupt_pid_file(self):
