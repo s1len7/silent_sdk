@@ -8,12 +8,18 @@
 #   2. `??` 연속 (깨진 글자가 물음표로 치환된 경우)
 #   3. U+FFFD 대체 문자
 # 2) 영문 전용 검사: 제목·본문 줄에 한글·CJK 문자가 있으면 막는다.
-#    git이 남기는 `#` 주석 줄과 GitHub가 만드는 Merge·Revert 제목 줄은 예외다.
+#    git이 남기는 주석 줄과 GitHub가 만드는 Merge·Revert 제목 줄은 예외다.
 msg_file=$1
 
-if LC_ALL=C awk '
+# git이 주석·스커시저 줄에 쓰는 문자. core.commentChar가 한 글자면 그 문자를 쓴다 (기본 `#`, `auto`는 `#`).
+comment_char=$(git config --get core.commentChar 2>/dev/null || true)
+if [ "${#comment_char}" -ne 1 ]; then
+    comment_char='#'
+fi
+
+if LC_ALL=C awk -v cc="$comment_char" '
     { sub(/\015$/, "") }
-    /^# -+ >8 -+$/ { exit }
+    substr($0, 1, length(cc)) == cc && substr($0, length(cc) + 1) ~ /^ -+ >8 -+$/ { exit }
     /\?[\200-\377]/ { bad = 1 }
     /\?\?/ { bad = 1 }
     /\357\277\275/ { bad = 1 }
@@ -29,13 +35,13 @@ fi
 #   - 한글 자모: U+1100–11FF (E1 84 80–E1 87 BF)
 #   - CJK 문장부호·가나·반각 가나·호환 자모·한자·호환 한자: U+3000–3FFF (E3), U+4000–9FFF (E4–E9), U+F900–FAFF (EF A4–AB), U+FF00–FFFF (EF BC–BF)
 #   - 한글 음절·확장 자모: U+A800–D7FF (EA–ED, 한글 음절 U+AC00–D7A3 포함)
-# 첫 줄의 GitHub 자동 생성 Merge·Revert 제목, `#`로 시작하는 주석 줄,
+# 첫 줄의 GitHub 자동 생성 Merge·Revert 제목, 주석 줄(`core.commentChar`, 기본 `#`),
 # 그리고 `git commit -v`가 붙이는 스커시저 줄(`# ---- >8 ----`) 아래의 diff는 검사하지 않는다.
 # (한계: -m/-F 메시지에 스커시저 줄을 직접 넣으면 그 아래는 검사하지 않는다.)
-violations=$(LC_ALL=C awk '
+violations=$(LC_ALL=C awk -v cc="$comment_char" '
     { sub(/\015$/, "") }
-    /^# -+ >8 -+$/ { exit }
-    /^#/ { next }
+    substr($0, 1, length(cc)) == cc && substr($0, length(cc) + 1) ~ /^ -+ >8 -+$/ { exit }
+    substr($0, 1, length(cc)) == cc { next }
     NR == 1 && (/^Merge (pull request #[0-9]+ from |branch |remote-tracking branch |tag )/ || /^Revert "/) { next }
     /[\341][\204-\207][\200-\277]/ ||
     /[\343][\200-\277][\200-\277]/ ||
@@ -52,7 +58,7 @@ violations=$(LC_ALL=C awk '
     printf '%s\n' "$violations" >&2
     echo "Fix: rewrite the subject and body in English, save them as UTF-8, then commit with:" >&2
     echo "  git commit -F <message-file>" >&2
-    echo "Comment lines starting with '#' and GitHub Merge/Revert subjects are exempt." >&2
+    echo "Comment lines (core.commentChar, default '#'), git commit -v diffs, and GitHub Merge/Revert subjects are exempt." >&2
     exit 1
 }
 

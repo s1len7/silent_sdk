@@ -1,5 +1,6 @@
 """commit-msg 훅의 영문 전용 커밋 메시지 검사 회귀 테스트."""
 
+import os
 import shutil
 import subprocess
 import tempfile
@@ -9,6 +10,15 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 HOOK = ROOT / ".githooks" / "commit-msg"
 HAVE_SH = shutil.which("sh") is not None
+HAVE_GIT = shutil.which("git") is not None
+
+
+def isolated_env():
+    """호스트 git 설정(core.commentChar 등)이 테스트에 끼어들지 않게 한다."""
+    env = os.environ.copy()
+    env["GIT_CONFIG_GLOBAL"] = os.devnull
+    env["GIT_CONFIG_SYSTEM"] = os.devnull
+    return env
 
 
 @unittest.skipUnless(HAVE_SH, "sh is required")
@@ -20,12 +30,19 @@ class CommitMsgHookTest(unittest.TestCase):
     def tearDown(self):
         self._tmp.cleanup()
 
+    def git(self, *args):
+        return subprocess.run(
+            ["git", *args], cwd=self.dir, env=isolated_env(), capture_output=True, text=True
+        )
+
     def run_hook(self, message):
         path = self.dir / "COMMIT_EDITMSG"
         # Windows에서도 줄바꿈이 LF로 유지되도록 바이트로 쓴다 (CRLF면 스커시저 줄이 안 맞는다).
         path.write_bytes(message.encode("utf-8"))
         return subprocess.run(
             ["sh", str(HOOK), str(path)],
+            cwd=self.dir,
+            env=isolated_env(),
             capture_output=True,
             text=True,
             encoding="utf-8",
@@ -131,6 +148,25 @@ class CommitMsgHookTest(unittest.TestCase):
             "+?\uc557\ubfbd diff line\n"
             "+const value = a ?? b;\n"
         )
+
+    @unittest.skipUnless(HAVE_GIT, "git is required")
+    def test_custom_comment_char_is_used_for_comments_and_scissors(self):
+        self.assertEqual(self.git("init", "-q").returncode, 0)
+        self.assertEqual(self.git("config", "core.commentChar", ";").returncode, 0)
+        self.assert_passes(
+            "fix: english subject\n"
+            "; Please enter the commit message. 한글 주석\n"
+            "; ------------------------ >8 ------------------------\n"
+            "+한글 문서\n"
+        )
+        self.assert_blocked(
+            "fix: 한글 제목\n"
+            "; ------------------------ >8 ------------------------\n"
+            "+diff text\n",
+            "line 1: fix: 한글 제목",
+        )
+        # `;`가 주석 문자일 때는 `#`로 시작하는 줄이 주석이 아니라 본문이다.
+        self.assert_blocked("# 한글 주석\nfix: english subject\n", "line 1: # 한글 주석")
 
 
 if __name__ == "__main__":
