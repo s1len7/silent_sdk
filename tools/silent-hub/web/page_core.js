@@ -4,8 +4,9 @@ const _pv = params.get('view');
 let repoOpen = _pv === 'repo';  // 옛 Storage URL은 Monitor 안 상세 뷰로 연다
 const FRAME_VIEWS = SS.views.filter(v => v !== 'm11' && v !== 'settings' && v !== 'macros');
 let view = SS.views.includes(_pv) ? _pv : (_pv === 'repo' ? 'main' : 'nexus');
-const PAGE_VIEWS = ['services', 'ssh', 'tasks', 'agents'];
+const PAGE_VIEWS = Array.isArray(SS.pageViews) ? SS.pageViews : ['services', 'ssh', 'tasks', 'agents']; // 서버 tui_pages.PAGE_TITLES 정본
 let pageSel = 0; // PAGE_VIEWS 공통 선택 하나 (콘솔 page_selected와 같은 규칙, 서버 렌더 sel과 같은 값)
+let scrcpyChecked = new Set(); // scrcpy 다중 선택 표시(시리얼) — 프레임에 chk로 넘겨 서버가 [x]/[ ]를 그린다
 let tuiStatus = null, tuiAuth = false; // /api/status 스냅샷·인증 여부(페이지 항목 목록의 원천)
 let pageMeta = null; // 마지막으로 그린 페이지 프레임의 {view,count,sel,item}(서버 스냅샷)
 let state = ['IDLE', 'LISTENING', 'PROCESSING', 'SPEAKING'].includes(params.get('state')) ? params.get('state') : 'IDLE';
@@ -146,6 +147,7 @@ async function fetcher(gen) {
       const q = new URLSearchParams({view, frame: fetchFrame, w, h, state, orb: orb ? '1' : '0', rain: rain ? '1' : '0', input: chatInput.value});
       if (view === 'nexus') { if (effNexusMin()) q.set('min', '1'); if (!nexusFocus) q.set('focus', '0'); if (nexusSysMin) q.set('sysmin', '1'); if (nexusChatH != null) q.set('ch', String(nexusChatH)); }
       if (PAGE_VIEWS.includes(view)) q.set('sel', String(clampPageSel()));
+      if (view === 'scrcpy') q.set('chk', Array.from(scrcpyChecked).join(','));
       if (token) q.set('t', token);
       const r = await fetch('/api/frame?' + q);
       if (r.status === 401) {

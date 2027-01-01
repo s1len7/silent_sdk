@@ -116,6 +116,19 @@ tools/silent-hub/scrcpy/connect-scrcpy.sh --list
 - 이미 같은 폰(`adbTarget`)으로 `scrcpy`가 실행 중이면 중복 실행하지 않고 건너뜁니다(`ps`로 확인).
 - macOS 기본 `/bin/bash`(bash 3.2)에서도 동작합니다. scrcpy 창은 백그라운드로 띄우고 스크립트는 바로 끝납니다.
 
+## TUI·웹 `Phones` 페이지
+
+silent-hub의 TUI(`tui.py`)와 웹 모니터(`/tui`)에는 `Phones` 탭이 있습니다. `core_scrcpy.py`가 이 폴더의 `connect-scrcpy.ps1 -ListOnly`(Windows) 또는 `connect-scrcpy.sh --list`(macOS·Linux)를 `shell=False`와 시리얼 토큰 정규식 검증으로 실행해, 위 JSON 목록을 공용 `tui_pages.page_items()` 모델로 보여 줍니다. 웹 화면도 같은 서버 렌더링을 쓰므로 별도 웹 전용 기능이 없습니다.
+
+- `w`/`s`·`↑`/`↓`: 폰 선택
+- `Space`: 현재 폰 다중 선택 표시(`[x]`/`[ ]`)
+- `Enter`: 선택한 폰이 있으면 모두 연결, 없으면 커서의 폰 하나 연결
+- `a`: 발견된 모든 폰 연결
+- `r`: 폰 목록 새로고침
+- `Esc`/`q`: Monitor로 복귀
+
+폰 목록은 5초 캐시하고 오래되면 배경에서 갱신하며, 연결은 백그라운드에서 실행해 화면을 막지 않습니다. `adb`가 없거나 발견된 폰이 없으면 페이지 안에 안내 문구를 보여 줍니다.
+
 ## 파일
 
 - `connect-scrcpy.ps1`: 무선 디버깅 폰(mDNS)과 USB 폰을 찾아 페어링(처음만)·연결하고 scrcpy 창을 띄웁니다. 전체 연결·`-Serial` 다중/단일 선택·`-ListOnly` 목록 출력을 지원합니다. 화면 없는 세션(SSH)에서 실행해도 창은 로그인한 사용자 화면에 뜹니다.

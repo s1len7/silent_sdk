@@ -10,6 +10,7 @@
 #   core_update.py        git CalVer 버전 조회·자동 업데이트
 #   core_status.py        프로세스·예약 작업·포트·SSH·대시보드 스냅샷(캐시·_lock)
 #   core_service.py       예약 작업 시작/중지·감독형 서비스 정지 표시
+#   core_scrcpy.py        scrcpy 폰 목록 조회·연결(shell=False·시리얼 검증·캐시)
 #   core_voice.py         voice-state·진단·캡션·레벨 공유 파일 계약
 #   core_voice_backend.py 음성 백엔드(builtin ↔ glassist) 배타 전환
 #   core_net.py           폰 페어링 주소·agent-bridge 채팅 HTTP
@@ -81,6 +82,33 @@ from core_service import (
     start_service,
     stop_service,
 )
+from core_scrcpy import (
+    CONNECT_TIMEOUT_SECONDS,
+    CREATE_NO_WINDOW,
+    LIST_CACHE_SECONDS,
+    LIST_TIMEOUT_SECONDS,
+    MAX_SERIALS,
+    SERIAL_MAX_LEN,
+    SERIAL_RE,
+    ScrcpyError,
+    _reset_cache,
+    build_command,
+    cached_list,
+    connect_devices,
+    connect_status,
+    list_devices,
+    parse_device_list,
+    refresh_async,
+    scrcpy_dir,
+    start_connect,
+    validate_serial,
+    validate_serials,
+)
+# TUI·웹이 쓰는 별칭(다른 코어 모듈 이름과 겹치지 않게 scrcpy_ 접두사를 붙인다)
+scrcpy_cached_list = cached_list
+scrcpy_refresh_async = refresh_async
+scrcpy_start_connect = start_connect
+scrcpy_connect_status = connect_status
 from core_net import (
     DEFAULT_AGENT_CHAT_MODEL,
     agent_bridge_working_directories,
@@ -205,7 +233,7 @@ def monitor_port(config_path=None):
     except Exception:
         return 8777
 MONITOR_PORT = monitor_port()
-VIEW_ORDER = ("nexus", "monitor", "services", "ssh", "tasks", "agents", "m11", "macros", "settings")
+VIEW_ORDER = ("nexus", "monitor", "services", "ssh", "tasks", "agents", "scrcpy", "m11", "macros", "settings")
 
 
 # --- 크로스플랫폼 OS 어댑터(platform_ops.py) 얇은 연결 ---

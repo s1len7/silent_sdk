@@ -11,14 +11,24 @@ PAGE_TITLES = {
     "ssh": "장비별 SSH 상태",
     "tasks": "예약 작업",
     "agents": "에이전트 프로세스",
+    "scrcpy": "안드로이드 폰 연결",
 }
 
 # 하단 안내. 콘솔은 R로 새로고침하지만 웹은 R이 비(rain) 토글이라 새로고침 키를 안내하지 않는다.
+# scrcpy 페이지는 웹에서도 R이 목록 새로고침이어서 같은 안내를 쓴다.
 PAGE_HINT = "[W/S·↑/↓] 선택  [Enter] 실행  [R] 새로고침"
 WEB_PAGE_HINT = "[W/S·↑/↓] 선택  [Enter] 실행"
+SCRCPY_PAGE_HINT = "[Space] 선택  [Enter] 연결  [A] 전체 연결  [R] 새로고침"
 
 
-def _rows(view, status, pal, color_on):
+def page_hint(view, web=False):
+    """페이지별 하단 안내 줄. scrcpy는 TUI·웹이 같은 키를 쓴다."""
+    if view == "scrcpy":
+        return SCRCPY_PAGE_HINT
+    return WEB_PAGE_HINT if web else PAGE_HINT
+
+
+def _rows(view, status, pal, color_on, checked=None):
     if view == "services":
         out = []
         for sv in status.get("services") or []:
@@ -53,6 +63,36 @@ def _rows(view, status, pal, color_on):
                 sub += f" · {dev['error']}"
             out.append(f"{mark} {dev.get('name','')}  {sub}")
         return out
+    if view == "scrcpy":
+        sc = status.get("scrcpy") if isinstance(status.get("scrcpy"), dict) else {}
+        items = page_items("scrcpy", status, checked)
+        out = []
+        if sc.get("error"):
+            out.append(_c("x ", _fg_code(pal["down"], True), color_on) + str(sc["error"]))
+        elif sc.get("loading") and not items:
+            out.append(_c("- ", _fg_code(pal["text_dim"]), color_on) + "폰 목록을 찾는 중...")
+        elif not items:
+            out.append(_c("- ", _fg_code(pal["text_dim"]), color_on)
+                       + "발견된 폰 없음 · 폰에서 무선 디버깅을 켜거나 USB로 연결하세요")
+        else:
+            picked = sum(1 for dev in items if dev.get("checked"))
+            out.append(_c("- ", _fg_code(pal["text_dim"]), color_on)
+                       + f"폰 {len(items)}대 · 선택 {picked}대")
+        for dev in items:
+            mark = "[x]" if dev.get("checked") else "[ ]"
+            kind = "무선" if dev.get("kind") == "wireless" else "USB"
+            serial = str(dev.get("serial") or "")
+            address = str(dev.get("address") or "")
+            if dev.get("connected"):
+                state = _c("연결됨", _fg_code(pal["ok"], True), color_on)
+            else:
+                state = _c("미연결", _fg_code(pal["text_dim"]), color_on)
+            sub = f"[{kind}] {serial}"
+            if dev.get("kind") != "usb" and address and address != serial:
+                sub += f" · {address}"
+            sub += f" · {state}"
+            out.append(f"{mark} {sub}")
+        return out
     ov = status.get("overview") or {}
     if view == "tasks":
         out = []
@@ -78,8 +118,12 @@ def _rows(view, status, pal, color_on):
     return out
 
 
-def page_items(view, status):
-    """페이지에서 선택 가능한 항목 목록(렌더링 행과 같은 순서)."""
+def page_items(view, status, checked=None):
+    """페이지에서 선택 가능한 항목 목록(렌더링 행과 같은 순서).
+
+    scrcpy 장치는 status["scrcpy"]["devices"]를 그대로 쓰고, checked(시리얼 모음)에
+    든 장치에 checked=True를 붙여 TUI·웹이 같은 항목 모양을 쓴다.
+    """
     status = status or {}
     if view == "services":
         items = list(status.get("services") or [])
@@ -89,6 +133,20 @@ def page_items(view, status):
         return items
     if view == "ssh":
         return list((status.get("ssh") or {}).get("devices") or [])
+    if view == "scrcpy":
+        sc = status.get("scrcpy") if isinstance(status.get("scrcpy"), dict) else {}
+        if isinstance(checked, str):
+            marks = {checked}
+        else:
+            marks = set(checked or ())
+        out = []
+        for dev in sc.get("devices") or []:
+            if not isinstance(dev, dict):
+                continue
+            item = dict(dev)
+            item["checked"] = str(item.get("serial") or "") in marks
+            out.append(item)
+        return out
     ov = status.get("overview") or {}
     if view == "tasks":
         return list(ov.get("tasks") or [])
@@ -100,21 +158,34 @@ def find_page_service(status, name):
     return next((x for x in page_items("services", status) if str(x.get("name") or "") == name), None)
 
 
-def handle_page_key(view, key, selected, status):
-    """네 페이지 공통 키 처리. (선택 인덱스, 동작) 반환.
+def handle_page_key(view, key, selected, status, checked=None):
+    """페이지 공통 키 처리. (선택 인덱스, 동작) 반환.
 
     동작: None | ("toggle", 이름) 서비스 시작/정지 | ("detail", 문구) |
-    ("refresh", None). 이동은 WASD·방향키 공통(list_step).
+    ("refresh", None) | scrcpy: ("mark", 시리얼) | ("connect", [시리얼]) |
+    ("connect_all", None). 이동은 WASD·방향키 공통(list_step).
     """
-    items = page_items(view, status)
+    items = page_items(view, status, checked)
+    if normalize_hotkey(key) == "r":
+        sel = max(0, min(selected, len(items) - 1)) if items else 0
+        return sel, ("refresh", None)
     if not items:
         return 0, None
     selected = max(0, min(selected, len(items) - 1))
     step = list_step(key)
     if step:
         return (selected + step) % len(items), None
-    if normalize_hotkey(key) == "r":
-        return selected, ("refresh", None)
+    if view == "scrcpy":
+        if key in (" ", "space"):
+            return selected, ("mark", str(items[selected].get("serial") or ""))
+        if key == "enter":
+            picked = [str(it.get("serial") or "") for it in items if it.get("checked")]
+            if not picked:
+                picked = [str(items[selected].get("serial") or "")]
+            return selected, ("connect", picked)
+        if normalize_hotkey(key) == "a":
+            return selected, ("connect_all", None)
+        return selected, None
     if key == "enter":
         item = items[selected]
         name = str(item.get("name") or "")
@@ -130,13 +201,15 @@ def handle_page_key(view, key, selected, status):
 
 
 def render_page_frame(view, status, width=100, height=30, color=True, theme=None,
-                      selected=0, message="", hint=PAGE_HINT):
+                      selected=0, message="", hint=None, checked=None):
     pal = _theme_palette(theme)
     color_on = _use_color(color)
     title = PAGE_TITLES.get(view, view)
+    if hint is None:
+        hint = page_hint(view, web=False)
     lines = [_c(f"[{title}]", _fg_code(pal["border"], True), color_on), ""]
-    rows = _rows(view, status or {}, pal, color_on)
-    items = page_items(view, status)
+    rows = _rows(view, status or {}, pal, color_on, checked)
+    items = page_items(view, status, checked)
     offset = len(rows) - len(items)  # ssh 상태 머리줄처럼 선택 불가 행 수
     if rows:
         sel = max(0, min(selected, len(items) - 1)) if items else -1

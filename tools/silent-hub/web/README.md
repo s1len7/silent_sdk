@@ -14,7 +14,7 @@ silent-hub 웹 서브모듈입니다. 모니터 서버(`../monitor-server.py`, 8
   - `page_boot.js`: 활성 테마 팔레트 적용과 `requestAnimationFrame(display)` 시작
 - `tui_page.py`: 페이지 조립(`build_page_source` — `page.html` 셸에 `page.css`·`page_*.js`를 끼워 원문 하나로 만들고 서버가 그대로 서빙), 프레임 렌더링, 상태·시스템 리소스(CPU·RAM·Disk·UP) 스냅샷 배경 갱신, Nexus 채팅 로그(`configure_chat_log`·`add_chat`, `core_chat.py` JSONL 정본 연동), Storage 페이로드(`repo_size_payload`), M11 목록(`m11_payload`·`m11_listing`, `REPO_ROOT` 경계 검증)·파일 미리보기(`m11_preview_payload`·`m11_preview`)·2단계 쓰기 응답(`m11_write_payload`, 허용 루트 목록 `m11_roots`, 조작 정본은 `tui_m11.py`)·3단계 에이전트 응답(`m11_agents_payload`·`m11_agent_payload`, 실행 정본은 `tui_m11.py`의 `m11_list_agents`·`m11_run_agent`), M11 확장자색 정본(`tools/m11-opentui/src/theme.ts`) 주입, 활성 테마 팔레트(`SS.themePalette`), `/api/resources` 응답.
 
-탭 구성: `Nexus` · `Monitor` · `Services` · `SSH` · `Tasks` · `Agents` · `M11` · `Macros` · `Settings` (`core.VIEW_ORDER` 정본 순서, `SS["views"]`·상단 탭 버튼·숫자키 `1~9`와 1:1). `Storage`는 별도 탭이 아니라 `Monitor` 안의 가벼운 요약과 상세 토글(`d` 또는 요약 클릭, 옛 `?view=repo` 호환)입니다. 독립 채팅 탭은 없앴고 채팅은 `Nexus` 패널에만 있습니다. 구 GUI 모니터 탭은 없앴고 서비스 제어·업데이트·SSH·예약 작업·에이전트 프로세스는 `Monitor` 탭으로, 음성 백엔드·로그인/토큰 인증은 `Settings` 탭으로 옮겼습니다.
+탭 구성: `Nexus` · `Monitor` · `Services` · `SSH` · `Tasks` · `Agents` · `Phones` · `M11` · `Macros` · `Settings` (`core.VIEW_ORDER` 정본 순서, `SS["views"]`·상단 탭 버튼·숫자키 `1~10`와 1:1). `Storage`는 별도 탭이 아니라 `Monitor` 안의 가벼운 요약과 상세 토글(`d` 또는 요약 클릭, 옛 `?view=repo` 호환)입니다. 독립 채팅 탭은 없앴고 채팅은 `Nexus` 패널에만 있습니다. 구 GUI 모니터 탭은 없앴고 서비스 제어·업데이트·SSH·예약 작업·에이전트 프로세스는 `Monitor` 탭으로, 음성 백엔드·로그인/토큰 인증은 `Settings` 탭으로 옮겼습니다.
 
 - 로딩 화면: 첫 데이터가 오기 전에는 화면 중앙에 `SILENT` 배너 + 스피너 + 하트비트 `LOADING`(`@keyframes loadingPulse` CSS 사인파 근사)을 보여 주고 로드 완료 시 바로 숨깁니다. 평소 Monitor에는 배너가 없습니다.
 - Nexus 채팅창은 입력 포커스가 있을 때만 펼쳐지고, 바깥 클릭 등으로 포커스가 풀리면 1줄 바(`[□]`)로 자동 접힙니다. 바 클릭·`Tab`·`Enter`·`/`로 포커스를 잡으면 다시 펼쳐집니다.
@@ -24,6 +24,7 @@ silent-hub 웹 서브모듈입니다. 모니터 서버(`../monitor-server.py`, 8
 - `Settings` 탭: `tray-config.json` 단일 정본 편집. 테마(`/api/theme`), 음성 백엔드(`/api/voice`), 화면 전환키·저사양 코드레인 기본값(`GET`/`POST /api/settings`, `core.save_tui_settings` 원자적 UTF-8 저장, POST는 `authenticated(query)` 검증).
 - `Monitor` 탭: 미니멀 3단(요약 1줄·상태 점 목록·Storage 요약). 선택한 항목만 상세/제어 버튼을 보여 주고, Storage는 요약 클릭/`d`로 상세 드릴다운을 펼칩니다(`/api/repo-size`는 종전 경로 유지).
 - `Services`·`SSH`·`Tasks`·`Agents` 페이지: `w`/`s`·`k`/`j`·`↑`/`↓`로 선택(`pageSel`)을 옮기고 `Enter`로 실행합니다. 선택 값은 서버가 프레임을 그릴 때 쓰는 `sel` 하나뿐이라 강조된 행과 `Enter` 대상이 항상 같습니다. `Services` 맨 끝 `Windows Sandbox` 행의 `Enter`는 `/api/start`로 샌드박스만 실행하며(이미 실행 중이면 `already-running`) `/api/stop`은 거부합니다.
+- `Phones` 페이지(scrcpy): 프레임은 TUI와 같은 `tui_pages.render_page_frame`·`page_items`가 그리고, 웹 JS는 키(`Space`·`Enter`·`a`·`r`)와 선택(`pageSel`)·다중 선택(`scrcpyChecked`, 프레임에 `chk=`로 전달)만 서버 `POST /api/page/action`에 넘깁니다. 어떤 폰을 연결할지는 공용 `tui_pages.handle_page_key`와 `core_scrcpy.start_connect`가 정하므로 웹 전용 연결 로직이 없습니다. `POST /api/page/action`은 `_origin_ok()` 403 → `authenticated(query)` 401 뒤에 `tui_page.page_action_payload`를 실행합니다.
 - `Macros` 탭: `GET /api/macros`로 설정 검증 상태와 목록 요약(이름·스텝 수·설명·`hasSecret`, 텍스트 값·비밀값·ref 없음)을 받고 `미리보기` 버튼이 `POST /api/macros/<name>/run`(기본 dry-run)의 마스킹 trace로 표시합니다. 실제 키 입력은 `tray-config.json`의 `macros.webApply: true`일 때만 버튼이 나타나고 2단계 confirm + `X-Silent-Tray-Action: macros-apply` 헤더를 붙입니다. 모든 POST는 `Origin`↔`Host`를 검사합니다.
 
 인증: 테일넷 안 기기는 로그인 없이 허용하고, 그 밖은 토큰·쿠키·아이디 로그인을 씁니다.

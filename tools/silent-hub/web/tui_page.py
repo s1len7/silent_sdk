@@ -51,6 +51,85 @@ _status_snapshot = {"services": []}
 _started = False
 
 
+class PageActionError(Exception):
+    """웹 페이지 동작 요청이 잘못됐을 때의 HTTP 상태·메시지."""
+
+    def __init__(self, status, message):
+        super().__init__(message)
+        self.status = status
+        self.message = message
+
+
+def _page_status(view):
+    """페이지 렌더·선택 메타가 같은 스냅샷을 쓰게 한다(scrcpy는 공용 캐시 목록을 합친다)."""
+    snapshot = _status_snapshot
+    if view == "scrcpy":
+        merged = dict(snapshot or {})
+        merged["scrcpy"] = core.scrcpy_cached_list()
+        return merged
+    return snapshot
+
+
+def parse_page_checked(raw):
+    """scrcpy 다중 선택 표시(시리얼 목록)를 검증해 돌려준다. 잘못된 토큰은 버린다."""
+    if isinstance(raw, (list, tuple, set)):
+        parts = [str(x) for x in raw]
+    else:
+        parts = str(raw or "").split(",")
+    out = []
+    for part in parts:
+        token = part.strip()
+        if (token and len(token) <= core.SERIAL_MAX_LEN
+                and core.SERIAL_RE.fullmatch(token) and token not in out):
+            out.append(token)
+    return out
+
+
+def page_action_payload(body):
+    """웹 페이지 키(Enter/A/R/Space)를 공용 tui_pages 모델로 해석해 실행한다.
+
+    웹 JS는 키와 선택 상태만 넘기고, 어떤 폰을 연결할지는 이 함수가
+    handle_page_key 한 곳에서 결정한다(웹 전용 연결 로직 없음).
+    """
+    if not isinstance(body, dict):
+        raise PageActionError(400, "invalid body")
+    view = str(body.get("view") or "")
+    if view != "scrcpy" or view not in tui_pages.PAGE_TITLES:
+        raise PageActionError(400, "unsupported page view")
+    key = str(body.get("key") or "").strip().lower()
+    if key not in ("enter", "a", "r", "space"):
+        raise PageActionError(400, "unsupported page key")
+    try:
+        selected = max(0, int(body.get("sel") or 0))
+    except (TypeError, ValueError):
+        raise PageActionError(400, "invalid sel")
+    checked = parse_page_checked(body.get("checked") or [])
+    if len(checked) > core.MAX_SERIALS:
+        raise PageActionError(400, "too many checked devices")
+    _, action = tui_pages.handle_page_key(view, key, selected, _page_status(view), checked=checked)
+    if not action:
+        raise PageActionError(400, "no action for key")
+    kind, value = action
+    if kind == "mark":
+        serial = str(value or "")
+        mark_on = serial not in checked
+        message = f"{serial}: {'선택' if mark_on else '선택 해제'}"
+        return {"ok": True, "action": "mark", "serial": serial, "checked": mark_on,
+                "message": message}
+    if kind == "connect":
+        serials = list(value or [])
+        started, message = core.scrcpy_start_connect(serials)
+        return {"ok": bool(started), "action": "connect", "serials": serials,
+                "message": message}
+    if kind == "connect_all":
+        started, message = core.scrcpy_start_connect(None)
+        return {"ok": bool(started), "action": "connect_all", "message": message}
+    if kind == "refresh":
+        core.scrcpy_refresh_async()
+        return {"ok": True, "action": "refresh", "message": "새로고침 중"}
+    raise PageActionError(400, "unsupported action")
+
+
 def start_snapshot_loop(config_path, base_dir):
     """상태 조회는 배경 스레드가 갱신하고 프레임 요청은 스냅샷만 읽는다."""
     global _started
@@ -785,7 +864,7 @@ def _collapse(frame):
 
 def render(view, frame_no, width, height, state, show_orb, chat_input="", minimized=False,
            focused=True, show_rain=True, theme=None, sys_minimized=False, chat_height=None,
-           page_selected=0):
+           page_selected=0, page_checked=None):
     if state not in tui.VOICE_STATES:
         state = "PROCESSING"
     if view == "main":
@@ -805,10 +884,12 @@ def render(view, frame_no, width, height, state, show_orb, chat_input="", minimi
                                 max_width=width, max_height=height, theme=theme,
                                 sys_info=sys_snapshot(), storage_summary=storage)
     if view in tui.PAGE_TITLES:
-        # 웹에서는 R이 비 토글이라 콘솔의 [R] 새로고침 안내를 그대로 보여 주지 않는다
-        return tui.render_page_frame(view, _status_snapshot, width=width, height=height,
+        # 페이지 행·안내는 TUI와 같은 tui_pages 정본이 그린다. 웹의 R은 비 토글이지만
+        # scrcpy 페이지는 웹에서도 R이 폰 목록 새로고침이라 page_hint가 매체별로 나눈다.
+        return tui.render_page_frame(view, _page_status(view), width=width, height=height,
                                      color=True, theme=theme, selected=page_selected,
-                                     hint=tui_pages.WEB_PAGE_HINT)
+                                     hint=tui_pages.page_hint(view, web=True),
+                                     checked=page_checked)
     if view == "voice":
         return tui.render_voice_frame(width=width, height=height,
                                       frame_no=frame_no, state=state, color=True, theme=theme)
@@ -837,15 +918,15 @@ def render(view, frame_no, width, height, state, show_orb, chat_input="", minimi
     return _collapse(frame)
 
 
-def page_sel_meta(view, selected=0):
+def page_sel_meta(view, selected=0, checked=None):
     """프레임을 그린 스냅샷과 같은 목록에서 현재 선택 항목을 돌려준다(웹 Enter 대상 일치).
 
-    페이지 뷰가 아니면 None. `count`·`sel`·`item`은 모두 `_status_snapshot` 하나에서
+    페이지 뷰가 아니면 None. `count`·`sel`·`item`은 모두 같은 스냅샷 하나에서
     나오므로 화면에 강조된 행과 웹 Enter가 다루는 항목이 같은 스냅샷을 쓴다.
     """
     if view not in tui.PAGE_TITLES:
         return None
-    items = tui_pages.page_items(view, _status_snapshot)
+    items = tui_pages.page_items(view, _page_status(view), checked)
     count = len(items)
     sel = max(0, min(selected, count - 1)) if count else -1
     return {"view": view, "count": count, "sel": sel,
@@ -911,6 +992,7 @@ def page_html(port, config_path=None):
         "baseFont": tui.BASE_FONT_PX,
         "states": list(tui.VOICE_STATES),
         "views": web_views,
+        "pageViews": list(tui_pages.PAGE_TITLES),
         "banner": list(tui.COMPACT_BANNER),
         # 저사양 코드레인 기본값(tray-config.json tui.rain)
         "rain": core.get_tui_rain(config_path=config_path, base_dir=TRAY),

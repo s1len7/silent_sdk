@@ -20,11 +20,11 @@ README는 비개발자 표현으로 쓰고, 기술적인 내용은 이 문서에
 - 웹 페이지의 TUI 화면(Nexus·TUI Monitor·VUI)은 콘솔 TUI와 같은 배치·키·수치를 따르고, 둥근 모서리 같은 GUI 장식을 넣지 않는다. 프레임은 박스 드로잉으로 완전히 닫는다.
 - 테마 컬러는 `core.THEMES`(`crt-green`·`ega`·`codec`)가 단일 정본이고, 설정은 `tray-config.json`의 `tui.theme`(기본 `crt-green`)다. `core.get_tui_theme`/`set_tui_theme`/`get_theme_palette`로 읽고 쓰며, 화면 코드에 색을 직접 박지 않는다. TUI `/theme <이름>`, CLI `theme`/`theme-set`, 웹 `/api/theme`·상단 테마 셀렉트, `/api/frame?theme=`가 모두 같은 정본을 쓴다. `ega` 팔레트는 IBM EGA 16색(`core.EGA_16`) 밖의 색을 쓰지 않고, `codec`의 무전 태그(`140.85 · PTT`)는 `headerTag` 메타데이터가 있는 테마에만 붙는다.
 - TUI 화면 렌더링은 `tui.py`와 그 화면 모듈(`tui_style.py`·`tui_screensaver.py`·`tui_voice.py`·`tui_nexus.py`·`tui_monitor.py`·`tui_repo.py`·`tui_m11.py`·`tui_macros.py`·`tui_shell.py`)에서만 한다. `tui.py`는 진입점으로 남아 공개 이름을 재수출하므로 외부·웹은 계속 `tui.<이름>`을 쓴다. 웹은 서버 프레임을 표시만 하고, 같은 화면을 자바스크립트로 다시 그리지 않는다.
-- 탭·화면 이름도 이 구분을 드러낸다. 콘솔 화면 이름은 `TUI Monitor`(웹 탭 라벨은 `Monitor`, `data-view="main"`)다. 구 `GUI Monitor` 탭은 없앴고 그 기능은 `Monitor` 탭과 `Settings` 탭으로 합쳤다. 웹·TUI 탭과 순서는 `core.VIEW_ORDER`(`nexus`·`monitor`·`services`·`ssh`·`tasks`·`agents`·`m11`·`macros`·`settings`)가 단일 정본이고, `APP_SHELL_TABS`·웹 탭 버튼·`SS["views"]`·상태바 탭 수가 모두 거기서 파생한다. 탭 라벨은 `tui_shell._TAB_LABELS` → `APP_SHELL_TABS`가 정본이며 `web/tui_page.py`에 라벨을 따로 적지 않는다(새 탭은 `VIEW_ORDER`와 `_TAB_LABELS`에만 추가). 독립 채팅 탭은 없앴고 채팅은 `Nexus` 패널에만 있다. `Storage`는 별도 탭이 아니라 `Monitor` 안의 요약과 상세 뷰(`d`/클릭, `/storage`·`/용량`·`/repo`·`/disk`·`/디스크`)다.
+- 탭·화면 이름도 이 구분을 드러낸다. 콘솔 화면 이름은 `TUI Monitor`(웹 탭 라벨은 `Monitor`, `data-view="main"`)다. 구 `GUI Monitor` 탭은 없앴고 그 기능은 `Monitor` 탭과 `Settings` 탭으로 합쳤다. 웹·TUI 탭과 순서는 `core.VIEW_ORDER`(`nexus`·`monitor`·`services`·`ssh`·`tasks`·`agents`·`scrcpy`·`m11`·`macros`·`settings`)가 단일 정본이고, `APP_SHELL_TABS`·웹 탭 버튼·`SS["views"]`·상태바 탭 수가 모두 거기서 파생한다. 탭 라벨은 `tui_shell._TAB_LABELS` → `APP_SHELL_TABS`가 정본이며 `web/tui_page.py`에 라벨을 따로 적지 않는다(새 탭은 `VIEW_ORDER`와 `_TAB_LABELS`에만 추가). 독립 채팅 탭은 없앴고 채팅은 `Nexus` 패널에만 있다. `Storage`는 별도 탭이 아니라 `Monitor` 안의 요약과 상세 뷰(`d`/클릭, `/storage`·`/용량`·`/repo`·`/disk`·`/디스크`)다.
 
 ## 공용 코어 모듈 구조
 
-- `core.py`는 진입점·재수출 파사드다. 구현은 책임별 `core_config.py`(경로·메타·설정 IO)·`core_update.py`(버전·업데이트)·`core_status.py`(프로세스·작업·포트·SSH·스냅샷, `_lock`/`_cache`)·`core_service.py`(시작/중지)·`core_voice.py`(음성 상태·진단·캡션·레벨)·`core_voice_backend.py`(음성 백엔드 전환)·`core_net.py`(페어링 주소·agent-bridge 채팅)·`core_chat.py`(Nexus 채팅 로그 JSONL 영속화·마스킹·조회)·`core_tui_settings.py`(테마·전환키·앱 쉘·채팅 높이·Settings)에 나뉘고, `core.py`가 모든 공개/비공개 이름을 그대로 재수출한다. 외부·웹·테스트는 계속 `core.<이름>`을 쓴다.
+- `core.py`는 진입점·재수출 파사드다. 구현은 책임별 `core_config.py`(경로·메타·설정 IO)·`core_update.py`(버전·업데이트)·`core_status.py`(프로세스·작업·포트·SSH·스냅샷, `_lock`/`_cache`)·`core_service.py`(시작/중지)·`core_scrcpy.py`(scrcpy 폰 목록 조회·연결, `shell=False`·시리얼 검증·캐시)·`core_voice.py`(음성 상태·진단·캡션·레벨)·`core_voice_backend.py`(음성 백엔드 전환)·`core_net.py`(페어링 주소·agent-bridge 채팅)·`core_chat.py`(Nexus 채팅 로그 JSONL 영속화·마스킹·조회)·`core_tui_settings.py`(테마·전환키·앱 쉘·채팅 높이·Settings)에 나뉘고, `core.py`가 모든 공개/비공개 이름을 그대로 재수출한다. 외부·웹·테스트는 계속 `core.<이름>`을 쓴다.
 - Nexus 채팅 로그의 정본은 `core_chat.py`와 `tmp/nexus-chat.jsonl`이다. TUI(`tui.py`)와 웹 서버(`monitor-server.py`·`web/tui_page.py`), `GET /api/chat`이 모두 같은 저장소를 쓰고, 넣기 전·읽을 때 비밀값/토큰을 `mask_chat_secrets`로 가린다. 화면별 메모리 목록을 따로 영속화하지 말고 `core.chat_log_append`·`chat_log_load`·`chat_log_lines`를 거친다.
 - 하위 `core_*.py`는 다른 하위 모듈의 함수나 기본 경로(`HERE`)를 호출할 때 `core` 파사드를 호출 시점에(`_core()`) 거친다. 그래서 테스트가 `core.list_processes`·`core.stop_service`·`core.HERE`·`core.read_voice_level` 등을 몽키패치해도 예전처럼 동작한다.
 
@@ -53,6 +53,11 @@ README는 비개발자 표현으로 쓰고, 기술적인 내용은 이 문서에
 
 - `Settings` 탭은 `tray-config.json`을 단일 정본으로 테마(`tui.theme`)·음성 백엔드(`voice.backend`)·화면 전환키(`tui.keybindings`)·저사양 코드레인 기본값(`tui.rain`)·인증(로그인/토큰)을 한곳에서 편집한다.
 - `GET /api/settings`는 `read_allowed(query)`, `POST /api/settings`는 `authenticated(query)`를 검증한다. 저장은 `core.save_tui_settings()`가 검증 후 `_save_raw_config()`로 원자적 UTF-8(`.tmp` → `os.replace`) 저장하며, 잘못된 값은 400이고 파일을 바꾸지 않는다. 테마·전환키·`rain`의 읽기/쓰기 정본은 `core_tui_settings.py` 한 곳이다.
+
+## Phones 탭 (안드로이드 폰 연결·scrcpy)
+
+- `Phones` 탭(`view` 이름 `scrcpy`)은 `tui_pages.page_items("scrcpy", status)` 항목 모델 하나를 TUI와 웹이 공유한다. 폰 목록은 `core_scrcpy.py`가 `scrcpy/connect-scrcpy.ps1 -ListOnly`(Windows) 또는 `scrcpy/connect-scrcpy.sh --list`(macOS·Linux)를 `shell=False` argv(`build_command`)로 실행해 JSON을 파싱하고, 5초 캐시(`scrcpy_cached_list`)를 프레임이 읽는다. 시리얼 토큰은 `SERIAL_RE`로 검증하고 연결은 `scrcpy_start_connect`로 배경 실행한다.
+- 키는 `Space`(다중 선택 표시 `[x]`/`[ ]`), `Enter`(선택 폰 연결, 없으면 커서 폰), `a`(전체 연결), `r`(목록 새로고침)이고 해석은 `tui_pages.handle_page_key` 한 곳이 맡는다. 웹은 같은 키를 `POST /api/page/action`(`_origin_ok()` 403 → `authenticated(query)` 401 → `tui_page.page_action_payload`)으로 넘기고, 다중 선택 표시는 `chk=` 쿼리로 프레임에 전달한다. 웹 JS에 연결 로직을 따로 두지 않는다.
 
 ## 싱글톤 구조
 

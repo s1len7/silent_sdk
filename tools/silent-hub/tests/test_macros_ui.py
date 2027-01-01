@@ -647,7 +647,7 @@ class MacrosTuiLoopTest(unittest.TestCase):
 
 class MacrosWebWiringTest(unittest.TestCase):
     def test_view_order_is_canonical_for_tui_and_web(self):
-        expected = ["nexus", "monitor", "services", "ssh", "tasks", "agents", "m11", "macros", "settings"]
+        expected = ["nexus", "monitor", "services", "ssh", "tasks", "agents", "scrcpy", "m11", "macros", "settings"]
         self.assertEqual(list(core.VIEW_ORDER), expected)
         self.assertEqual([t["view"] for t in tui.APP_SHELL_TABS], expected)
         labels = {t["view"]: t["label"] for t in tui.APP_SHELL_TABS}

@@ -121,6 +121,7 @@ function pageItems(v) {
   if (v === 'ssh') return ((st.ssh || {}).devices || []).slice();
   if (v === 'tasks') return ((st.overview || {}).tasks || []).slice();
   if (v === 'agents') return ((st.overview || {}).processes || []).slice();
+  if (v === 'scrcpy') return ((st.scrcpy || {}).devices || []).slice();
   return [];
 }
 // 화면에 그려진 프레임의 항목 수(pageMeta)를 우선 쓰고, 없을 때만 /api/status 목록을 본다.
@@ -143,6 +144,7 @@ function pageStep(step) {
 function pageEnter() {
   if (!PAGE_VIEWS.includes(view)) return;
   clampPageSel();
+  if (view === 'scrcpy') { pageScrcpyKey('enter'); return; }
   const meta = pageMeta && pageMeta.view === view ? pageMeta : null;
   const sv = (meta && meta.item) || pageItems(view)[pageSel];
   if (!sv) return;
@@ -155,6 +157,25 @@ function pageEnter() {
   if (view === 'ssh') msg.textContent = sv.name + ': SSH ' + (sv.ok ? '연결됨' : '실패');
   else if (view === 'tasks') msg.textContent = sv.name + ': ' + (sv.state || '');
   else msg.textContent = sv.name + ': PID ' + (sv.pid == null ? '' : sv.pid);
+}
+// scrcpy 페이지 키는 서버 /api/page/action으로 넘겨 공용 tui_pages.handle_page_key가
+// 대상을 정하게 한다(웹에 연결 로직을 따로 두지 않는다).
+async function pageScrcpyKey(key) {
+  if (view !== 'scrcpy') return;
+  try {
+    const r = await fetch('/api/page/action' + (token ? '?t=' + encodeURIComponent(token) : ''), {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ view: 'scrcpy', key, sel: clampPageSel(), checked: Array.from(scrcpyChecked) }),
+    });
+    const d = await r.json();
+    if (!r.ok) { msg.textContent = d.error || ('동작 실패: ' + r.status); return; }
+    if (d.action === 'mark' && d.serial) {
+      if (d.checked) scrcpyChecked.add(d.serial); else scrcpyChecked.delete(d.serial);
+      reset();
+    }
+    msg.textContent = d.message || '완료';
+    if (d.action === 'refresh' || d.action === 'connect' || d.action === 'connect_all') setTimeout(reset, 600);
+  } catch (e) { msg.textContent = '연결 실패'; }
 }
 async function monAct(name, action) {
   monPending[name] = action;

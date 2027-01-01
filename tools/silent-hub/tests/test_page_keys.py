@@ -19,6 +19,12 @@ STATUS = {
         "tasks": [{"name": "t1", "state": "Ready"}, {"name": "t2", "state": "Running"}],
         "processes": [{"name": "p1", "pid": 7}, {"name": "p2", "pid": 8}],
     },
+    "scrcpy": {"devices": [
+        {"serial": "adb-W1AAA-11111", "kind": "wireless", "address": "192.168.0.11:37001",
+         "adbTarget": "adb-W1AAA-11111._adb-tls-connect._tcp", "connected": True},
+        {"serial": "U3CCC", "kind": "usb", "address": "U3CCC",
+         "adbTarget": "U3CCC", "connected": True},
+    ], "error": ""},
 }
 
 
@@ -54,6 +60,8 @@ class PageKeyTest(unittest.TestCase):
             _, action = tui_pages.handle_page_key(view, "enter", 0, STATUS)
             self.assertEqual(action[0], "detail", view)
             self.assertTrue(action[1], view)
+        self.assertEqual(tui_pages.handle_page_key("scrcpy", "enter", 1, STATUS),
+                         (1, ("connect", ["U3CCC"])))
 
     def test_refresh_and_empty(self):
         for view in tui_pages.PAGE_TITLES:
@@ -68,7 +76,10 @@ class PageKeyTest(unittest.TestCase):
                                                 color=False, selected=1)
             marked = [ln for ln in frame.split("\n") if ln.startswith("> ")]
             self.assertEqual(len(marked), 1, (view, frame))
-            self.assertIn("[Enter] 실행", frame, view)
+            if view == "scrcpy":
+                self.assertIn("[Enter] 연결", frame, view)
+            else:
+                self.assertIn("[Enter] 실행", frame, view)
 
 
 class SelectionEnterAlignmentTest(unittest.TestCase):
@@ -86,11 +97,14 @@ class SelectionEnterAlignmentTest(unittest.TestCase):
                 with self.subTest(view=view, sel=sel):
                     frame = tui_pages.render_page_frame(
                         view, STATUS, width=120, height=24, color=False, selected=sel)
-                    self.assertIn(items[sel]["name"], self._highlighted(frame))
+                    label = items[sel].get("name") if view != "scrcpy" else items[sel]["serial"]
+                    self.assertIn(label, self._highlighted(frame))
                     got_sel, action = tui_pages.handle_page_key(view, "enter", sel, STATUS)
                     self.assertEqual(got_sel, sel)
                     if view == "services":
                         self.assertEqual(action, ("toggle", items[sel]["name"]))
+                    elif view == "scrcpy":
+                        self.assertEqual(action, ("connect", [items[sel]["serial"]]))
                     else:
                         self.assertEqual(action[0], "detail")
                         self.assertIn(items[sel]["name"], action[1])

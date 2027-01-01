@@ -1,0 +1,354 @@
+# scrcpy 폰 연결 공용 코어 — connect-scrcpy.ps1(-ListOnly)/connect-scrcpy.sh(--list)의
+# JSON 목록을 파싱하고, 검증된 시리얼로만 연결 명령을 만든다(shell=False).
+# TUI(tui.py)와 웹(monitor-server.py·web/tui_page.py)이 모두 이 모듈 하나를 쓴다.
+# core.py가 모든 공개/비공개 이름을 그대로 재수출한다.
+# silent-log-exception: 오류는 반환값(message/error)으로 돌려주고 print를 쓰지 않는다
+import json
+import os
+import re
+import shutil
+import subprocess
+import threading
+import time
+from pathlib import Path
+
+LIST_CACHE_SECONDS = 5.0
+LIST_TIMEOUT_SECONDS = 15
+CONNECT_TIMEOUT_SECONDS = 120
+CREATE_NO_WINDOW = 0x08000000  # Windows pythonw에서 콘솔 창을 띄우지 않는다
+
+# 시리얼/시리얼 조각 토큰: 영문·숫자·`.`·`_`·`:`·`-`만 허용한다.
+# 공백·따옴표·셸 메타문자(`; & | $ ` 등)·쉼표·선행 하이픈(옵션 위장)을 막는다.
+SERIAL_RE = re.compile(r"^[A-Za-z0-9._:][A-Za-z0-9._:-]*$")
+SERIAL_MAX_LEN = 128
+MAX_SERIALS = 64
+
+
+class ScrcpyError(Exception):
+    """scrcpy 명령 준비·시리얼 검증 실패."""
+
+
+def _core():
+    """core 진입점(facade)을 호출 시점에 읽는다 — core.HERE 패치와 순환 import를 피한다."""
+    import core  # noqa: PLC0415
+    return core
+
+
+def scrcpy_dir(base_dir=None):
+    root = Path(base_dir) if base_dir else _core().HERE
+    return Path(root) / "scrcpy"
+
+
+def validate_serial(serial):
+    """시리얼 토큰 하나를 검증한다. 허용 문자 밖이면 ScrcpyError."""
+    if not isinstance(serial, str) or not serial or len(serial) > SERIAL_MAX_LEN:
+        raise ScrcpyError(f"invalid serial: {serial!r}")
+    if not SERIAL_RE.fullmatch(serial):
+        raise ScrcpyError(f"invalid serial: {serial!r}")
+    return serial
+
+
+def validate_serials(serials):
+    """시리얼 목록(문자열 하나 또는 나열)을 검증·중복 제거해 돌려준다."""
+    if serials is None:
+        return []
+    if isinstance(serials, str):
+        serials = [serials]
+    out = []
+    for serial in serials:
+        value = validate_serial(serial)
+        if value not in out:
+            out.append(value)
+    if len(out) > MAX_SERIALS:
+        raise ScrcpyError("too many serials")
+    return out
+
+
+def build_command(serials=None, list_only=False, *, base_dir=None, platform=None, which=None):
+    """scrcpy 스크립트 argv를 만든다. 셸 문자열은 만들지 않는다(shell=False 전용).
+
+    Windows: pwsh(있으면) 또는 powershell + connect-scrcpy.ps1 (-ListOnly / -Serial a,b)
+    POSIX:   connect-scrcpy.sh (--list / --serial a,b)
+    """
+    plat = platform or ("win32" if os.name == "nt" else "posix")
+    clean = validate_serials(serials)
+    folder = scrcpy_dir(base_dir)
+    if plat == "win32":
+        lookup = which or shutil.which
+        exe = lookup("pwsh") or lookup("powershell") or lookup("powershell.exe")
+        if not exe:
+            raise ScrcpyError("PowerShell(pwsh 또는 powershell)을 찾을 수 없습니다.")
+        script = folder / "connect-scrcpy.ps1"
+        argv = [exe, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
+                "-File", str(script)]
+        if list_only:
+            argv.append("-ListOnly")
+        if clean:
+            argv.extend(["-Serial", ",".join(clean)])
+        return argv
+    script = folder / "connect-scrcpy.sh"
+    argv = [str(script)]
+    if list_only:
+        argv.append("--list")
+    if clean:
+        argv.extend(["--serial", ",".join(clean)])
+    return argv
+
+
+def _friendly_error(text, returncode=None):
+    raw = str(text or "").replace("\r\n", "\n").replace("\r", "\n").strip()
+    low = raw.lower()
+    if "adb not found" in low or "adb or scrcpy not found" in low:
+        return ("adb를 찾을 수 없습니다. Android platform-tools를 설치하고 PATH에 추가하세요 "
+                "(Windows: setup-scrcpy.ps1, macOS: brew install android-platform-tools, "
+                "Debian/Ubuntu: sudo apt install adb).")
+    noise = ("at line:", "categoryinfo", "fullyqualifiederrorid", "~~~", "+ ")
+    for line in raw.split("\n"):
+        line = line.strip()
+        if not line or line.startswith("+"):
+            continue
+        low_line = line.lower()
+        if low_line.startswith(noise) or line.startswith("~~~"):
+            continue
+        if low_line.startswith("exception:"):
+            line = line.split(":", 1)[1].strip()
+            if not line:
+                continue
+        return line[:240]
+    return f"scrcpy 스크립트 실행 실패 (exit {returncode})"
+
+
+def parse_device_list(text):
+    """스크립트가 출력한 JSON 배열을 정규화된 장치 목록으로 바꾼다.
+
+    각 항목: {serial, kind, address, adbTarget, connected}. 허용 문자 밖의
+    시리얼 항목은 연결 대상으로 쓰지 않도록 건너뛴다.
+    """
+    raw = str(text or "").lstrip("\ufeff").strip()
+    if not raw:
+        raise ScrcpyError("폰 목록 응답이 비어 있습니다.")
+    try:
+        data = json.loads(raw)
+    except ValueError as exc:
+        raise ScrcpyError(f"폰 목록 JSON을 해석할 수 없습니다: {exc}")
+    if isinstance(data, dict):
+        data = [data]
+    if not isinstance(data, list):
+        raise ScrcpyError("폰 목록 응답이 JSON 배열이 아닙니다.")
+    devices = []
+    seen = set()
+    for row in data:
+        if not isinstance(row, dict):
+            raise ScrcpyError("폰 목록 항목이 객체가 아닙니다.")
+        try:
+            serial = validate_serial(row.get("serial"))
+        except ScrcpyError:
+            continue
+        if serial in seen:
+            continue
+        seen.add(serial)
+        kind = str(row.get("kind") or "").strip().lower()
+        if kind not in ("wireless", "usb"):
+            kind = "usb"
+        address = str(row.get("address") or serial)[:240]
+        default_target = serial if kind == "usb" else serial + "._adb-tls-connect._tcp"
+        adb_target = str(row.get("adbTarget") or default_target)[:240]
+        devices.append({
+            "serial": serial,
+            "kind": kind,
+            "address": address,
+            "adbTarget": adb_target,
+            "connected": bool(row.get("connected")),
+        })
+    return devices
+
+
+def _run(argv, runner=None, timeout=LIST_TIMEOUT_SECONDS):
+    run = runner or subprocess.run
+    kwargs = {
+        "capture_output": True,
+        "text": True,
+        "encoding": "utf-8",
+        "errors": "replace",
+        "timeout": timeout,
+        "shell": False,
+    }
+    if os.name == "nt":
+        kwargs["creationflags"] = CREATE_NO_WINDOW  # 0x08000000 headless: 콘솔 창 없음
+    return run(argv, **kwargs)
+
+
+def list_devices(serials=None, *, runner=None, base_dir=None, platform=None,
+                 which=None, timeout=LIST_TIMEOUT_SECONDS):
+    """폰 목록을 조회한다. 예외 대신 {ok, devices, error}를 돌려준다."""
+    try:
+        argv = build_command(serials=serials, list_only=True, base_dir=base_dir,
+                             platform=platform, which=which)
+    except ScrcpyError as exc:
+        return {"ok": False, "devices": [], "error": str(exc)}
+    try:
+        proc = _run(argv, runner=runner, timeout=timeout)
+    except FileNotFoundError:
+        return {"ok": False, "devices": [],
+                "error": "scrcpy 연결 스크립트를 찾을 수 없습니다: " + str(argv[-1] if argv else "")}
+    except subprocess.TimeoutExpired:
+        return {"ok": False, "devices": [], "error": "폰 목록 조회 시간이 초과되었습니다."}
+    except OSError as exc:
+        return {"ok": False, "devices": [], "error": f"scrcpy 스크립트를 실행할 수 없습니다: {exc}"}
+    out = getattr(proc, "stdout", "") or ""
+    err = getattr(proc, "stderr", "") or ""
+    if getattr(proc, "returncode", 1) != 0:
+        return {"ok": False, "devices": [], "error": _friendly_error(err or out, proc.returncode)}
+    try:
+        devices = parse_device_list(out)
+    except ScrcpyError as exc:
+        return {"ok": False, "devices": [], "error": str(exc)}
+    return {"ok": True, "devices": devices, "error": ""}
+
+
+def connect_devices(serials=None, *, runner=None, base_dir=None, platform=None,
+                    which=None, timeout=CONNECT_TIMEOUT_SECONDS):
+    """검증한 시리얼(또는 전체)로 scrcpy 연결 스크립트를 실행한다."""
+    try:
+        clean = validate_serials(serials)
+        argv = build_command(serials=clean, list_only=False, base_dir=base_dir,
+                             platform=platform, which=which)
+    except ScrcpyError as exc:
+        return {"ok": False, "serials": [], "message": str(exc), "error": str(exc)}
+    try:
+        proc = _run(argv, runner=runner, timeout=timeout)
+    except FileNotFoundError:
+        msg = "scrcpy 연결 스크립트를 찾을 수 없습니다."
+        return {"ok": False, "serials": clean, "message": msg, "error": msg}
+    except subprocess.TimeoutExpired:
+        msg = "폰 연결 시간이 초과되었습니다."
+        return {"ok": False, "serials": clean, "message": msg, "error": msg}
+    except OSError as exc:
+        msg = f"scrcpy 스크립트를 실행할 수 없습니다: {exc}"
+        return {"ok": False, "serials": clean, "message": msg, "error": msg}
+    out = getattr(proc, "stdout", "") or ""
+    err = getattr(proc, "stderr", "") or ""
+    if getattr(proc, "returncode", 1) != 0:
+        msg = _friendly_error(err or out, proc.returncode)
+        return {"ok": False, "serials": clean, "message": msg, "error": msg}
+    lines = [ln.strip() for ln in out.replace("\r", "\n").split("\n") if ln.strip()]
+    if lines:
+        msg = lines[-1][-240:]
+    elif clean:
+        msg = f"{len(clean)}대 연결 요청 완료"
+    else:
+        msg = "전체 연결 요청 완료"
+    return {"ok": True, "serials": clean, "message": msg}
+
+
+# --- TUI·웹 공용 캐시: 프레임 요청은 캐시만 읽고, 오래되면 배경에서 갱신한다 ---
+_cache_lock = threading.Lock()
+_list_cache = {"at": 0.0, "data": None, "refreshing": False}
+_connect = {"running": False, "message": "", "serials": [], "at": 0.0}
+
+
+def _copy_list(data):
+    if not data:
+        return {"ok": True, "devices": [], "error": "", "loading": True}
+    out = dict(data)
+    out["devices"] = [dict(d) for d in data.get("devices") or []]
+    out["loading"] = False
+    return out
+
+
+def _store_list(result):
+    with _cache_lock:
+        _list_cache["data"] = result
+        _list_cache["at"] = time.monotonic()
+        _list_cache["refreshing"] = False
+        return _copy_list(result)
+
+
+def cached_list(force=False, *, runner=None, base_dir=None, platform=None, which=None):
+    """캐시된 폰 목록. force=True면 지금 동기 조회, 아니면 오래됐을 때만 배경 갱신."""
+    kw = {"runner": runner, "base_dir": base_dir, "platform": platform, "which": which}
+    if force:
+        try:
+            result = list_devices(**kw)
+        except Exception as exc:  # 목록 조회 실패는 화면에 오류로 보여 준다
+            result = {"ok": False, "devices": [], "error": str(exc)}
+        return _store_list(result)
+    now = time.monotonic()
+    with _cache_lock:
+        data = _list_cache["data"]
+        stale = data is None or (now - _list_cache["at"] >= LIST_CACHE_SECONDS)
+        spawn = stale and not _list_cache["refreshing"]
+        if spawn:
+            _list_cache["refreshing"] = True
+        out = _copy_list(data)
+    if spawn:
+        def work():
+            try:
+                result = list_devices(**kw)
+            except Exception as exc:
+                result = {"ok": False, "devices": [], "error": str(exc)}
+            _store_list(result)
+        threading.Thread(target=work, daemon=True).start()
+    return out
+
+
+def refresh_async(*, runner=None, base_dir=None, platform=None, which=None):
+    """폰 목록을 배경에서 강제로 다시 조회한다. 이미 갱신 중이면 False."""
+    with _cache_lock:
+        if _list_cache["refreshing"]:
+            return False
+        _list_cache["refreshing"] = True
+    kw = {"runner": runner, "base_dir": base_dir, "platform": platform, "which": which}
+    def work():
+        try:
+            result = list_devices(**kw)
+        except Exception as exc:
+            result = {"ok": False, "devices": [], "error": str(exc)}
+        _store_list(result)
+    threading.Thread(target=work, daemon=True).start()
+    return True
+
+
+def start_connect(serials=None, *, runner=None, base_dir=None, platform=None, which=None):
+    """배경에서 폰을 연결한다. 연결이 끝나면 목록 캐시도 새로 고친다.
+
+    반환: (시작 여부, 안내 문구). 시리얼이 잘못되면 실행하지 않고 사유를 돌려준다.
+    """
+    try:
+        clean = validate_serials(serials)
+    except ScrcpyError as exc:
+        return False, str(exc)
+    with _cache_lock:
+        if _connect["running"]:
+            return False, "이미 연결 중입니다"
+        _connect["running"] = True
+        _connect["message"] = "연결 중..."
+        _connect["serials"] = list(clean)
+    kw = {"runner": runner, "base_dir": base_dir, "platform": platform, "which": which}
+    def work():
+        try:
+            result = connect_devices(clean or None, **kw)
+            msg = result.get("message") or ("연결 요청 완료" if result.get("ok") else "연결 실패")
+        except Exception as exc:
+            msg = f"연결 실패: {exc}"
+        with _cache_lock:
+            _connect["running"] = False
+            _connect["message"] = msg
+            _connect["at"] = time.monotonic()
+        refresh_async()
+    threading.Thread(target=work, daemon=True).start()
+    return True, "연결 중..."
+
+
+def connect_status():
+    """마지막 연결 작업 상태(진행 중 여부·안내 문구·대상 시리얼) 복사본."""
+    with _cache_lock:
+        return {"running": _connect["running"], "message": _connect["message"],
+                "serials": list(_connect["serials"])}
+
+
+def _reset_cache():
+    """테스트용 캐시 초기화."""
+    with _cache_lock:
+        _list_cache.update({"at": 0.0, "data": None, "refreshing": False})
+        _connect.update({"running": False, "message": "", "serials": [], "at": 0.0})
