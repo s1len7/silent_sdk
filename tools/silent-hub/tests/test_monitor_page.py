@@ -68,7 +68,10 @@ class MonitorPageTest(unittest.TestCase):
         self.assertIn('id="monUpdBtn"', page)
         self.assertIn('id="monUpdMsg"', page)
         self.assertLess(page.index('id="monUpdBtn"'), page.index('id="monUpdMsg"'))
-        self.assertLess(page.index('id="monUpdMsg"'), page.index('id="monList"'))
+        # 업데이트 메시지는 #monUpd 박스 안, Monitor의 다음 섹션(Storage 요약) 앞에 온다
+        box = page[page.index('id="monUpd"'):page.index('id="storageSummary"')]
+        self.assertIn('id="monUpdMsg"', box)
+        self.assertLess(page.index('id="monUpdMsg"'), page.index('id="storageSummary"'))
 
 
 if __name__ == "__main__":

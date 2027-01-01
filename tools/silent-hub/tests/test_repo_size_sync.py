@@ -3,7 +3,7 @@
 - tui.py: /repo·/disk·/디스크 슬래시 명령 → command "repo_size", repo_size_listing 단일 정본
 - monitor-server.py: /api/repo-size (read_allowed 인증 + repo-size.py 단일 정본 스캔)
 - web/tui_page.py: repo_size_payload가 tui.repo_size_listing을 재사용
-- web/page.html: data-view="repo" 탭·/api/repo-size 연동
+- web/page.html: Monitor 탭 안 Storage 요약·상세(data-view="main")·/api/repo-size 연동
 """
 import importlib.util
 import json
@@ -255,9 +255,10 @@ class RepoSizeApiTest(RepoSizeFixtureMixin, unittest.TestCase):
 class RepoSizePageHtmlTest(unittest.TestCase):
     def test_storage_summary_and_detail_inside_monitor_without_extra_tab(self):
         page = tui_page.build_page_source()
+        html = tui_page.page_html(8777)
         # 별도 Storage 탭 삭제 → Monitor 안 요약 + 상세 토글
-        self.assertNotIn('<button data-view="repo">Storage</button>', page)
-        self.assertIn('data-view="main"', page)
+        self.assertNotIn('<button data-view="repo">Storage</button>', html)
+        self.assertIn('data-view="main"', html)
         self.assertIn("storageSummary", page)
         self.assertIn("storageOpen", page)
         self.assertIn("toggleStorage", page)
@@ -268,13 +269,15 @@ class RepoSizePageHtmlTest(unittest.TestCase):
         self.assertIn("repoGit", page)
         self.assertIn("repoSort", page)
         self.assertIn("repoRescan", page)
-        # 4탭 URL 화이트리스트(옛 ?view=repo는 Monitor 안 Storage 상세로 연다)
-        self.assertIn("['main', 'nexus', 'm11', 'settings']", page)
+        # 탭 URL 화이트리스트는 SS.views에서 파생한다(옛 ?view=repo는 Monitor 안 Storage 상세로 연다)
+        self.assertIn("SS.views.includes(_pv)", page)
+        self.assertIn("const FRAME_VIEWS = SS.views.filter(", page)
+        self.assertNotIn("['main', 'nexus', 'm11', 'settings']", page)
         self.assertIn("repoOpen = _pv === 'repo'", page)
         self.assertNotIn("'monitor'", page)
-        self.assertNotIn('data-view="chat"', page)
-        self.assertNotIn('data-view="repo"', page)
-        self.assertLess(page.index('data-view="main"'), page.index('data-view="m11"'))
+        self.assertNotIn('data-view="chat"', html)
+        self.assertNotIn('data-view="repo"', html)
+        self.assertLess(html.index('data-view="main"'), html.index('data-view="m11"'))
         # Nexus 슬래시 명령도 TUI와 같은 별칭을 받는다 → Monitor + Storage 상세
         for cmd in ("'/storage'", "'/용량'", "'/repo'", "'/disk'", "'/디스크'"):
             self.assertIn(cmd, page)
