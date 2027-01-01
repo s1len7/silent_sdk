@@ -352,6 +352,17 @@ class M11AgentListTest(_RootFixture):
         plain = self.base / "plainhub"
         _write_bridge_config(plain, 1)
         self.assertIsNone(core.agent_bridge_working_directory("devin", base_dir=str(plain)))
+        # fallback_models route의 working_directory까지 함께 돌려준다
+        fb_hub = self.base / "fbhub"
+        _write_bridge_config(fb_hub, 1, working_directory=str(self.root))
+        cfg = fb_hub / "agent-bridge" / "config.json"
+        raw = json.loads(cfg.read_text(encoding="utf-8"))
+        raw["models"]["devin"]["fallback_models"] = ["claude"]
+        raw["models"]["claude"]["working_directory"] = str(self.outside)
+        cfg.write_text(json.dumps(raw), encoding="utf-8")
+        self.assertEqual(
+            core.agent_bridge_working_directories("devin", base_dir=str(fb_hub)),
+            [os.path.realpath(str(self.root)), os.path.realpath(str(self.outside))])
 
 
 class M11AgentRunTest(_RootFixture):
@@ -502,6 +513,29 @@ class M11AgentRunTest(_RootFixture):
         self.assertEqual(status, 400)
         self.assertIn("working directory", message)
         self.assertEqual(calls, [])
+
+    def test_fallback_route_working_directory_mismatch_is_400(self):
+        other = self.base / "other-fallback"
+        other.mkdir()
+        hub = self.base / "hub-fallback"
+        _write_bridge_config(hub, 1, working_directory=str(self.root))
+        cfg = hub / "agent-bridge" / "config.json"
+        raw = json.loads(cfg.read_text(encoding="utf-8"))
+        raw["models"]["devin"]["fallback_models"] = ["claude"]
+        raw["models"]["claude"]["working_directory"] = str(other)
+        cfg.write_text(json.dumps(raw), encoding="utf-8")
+        old_here = core.HERE
+        core.HERE = str(hub)
+        try:
+            calls, chat_fn = self._spy()
+            status, message = _status_of(lambda: tui_m11.m11_run_agent(
+                "devin", "hi", ["hello.txt"], root=str(self.root),
+                chat_fn=chat_fn, agents_fn=self.agents_fn))
+            self.assertEqual(status, 400)
+            self.assertIn("working directory", message)
+            self.assertEqual(calls, [])
+        finally:
+            core.HERE = old_here
 
     def test_validation_errors_before_chat(self):
         calls, chat_fn = self._spy()
