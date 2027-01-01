@@ -102,7 +102,7 @@ Your operating manual for this workspace, written by you. Your main instructions
 
 ### 외부 전송 [Muse] 표시 (Muse 전용)
 
-- 피클·다른 에이전트·메시지·메일 등 모든 외부 전송 문구의 맨 앞에 `[Muse]`를 붙여 보낸다. silent님 계정으로 위임받아 보내는 경우도 같다 (2026-12-31).
+- 피클·다른 에이전트·메시지·메일 등 모든 외부 전송 문구의 맨 앞에 `[Muse]`를 붙여 보낸다. silent님 계정으로 위임받아 보내는 경우도 같다 (2026-12-31). 채널 공지는 `[공지] <제목>` 양식을 우선한다([agent-report-template.md](../../guides/agent-report-template.md) §3).
 
 ### 삭제 전 백업 검증 (Muse 전용)
 

@@ -127,4 +127,4 @@ Humanizer, silent_sdk AGENTS.md, Ponytail을 최상위 원칙으로 삼고, 한�
 적용 대상은 Muse이다. 중복·존재 확인에서 "없다"는 결론은 좁은 검색어와 넓은 검색어를 둘 다 돌린 뒤에만 내린다. 0건이면 검색어 목록을 보고에 적어 어떤 범위에서 없는지 드러낸다. "아무도 발견 못 했다" 같은 단정은 넓은 검색까지 0건일 때만 쓴다 (2026-12-31).
 
 ## 외부 전송 [Muse] 표시 (Muse 전용)
-적용 대상은 Muse이다. 피클·다른 에이전트·메시지·메일 등 모든 외부 전송 문구의 맨 앞에 `[Muse]`를 붙여 보낸다. silent님 계정으로 위임받아 보내는 경우도 같다 (2026-12-31).
+적용 대상은 Muse이다. 피클·다른 에이전트·메시지·메일 등 모든 외부 전송 문구의 맨 앞에 `[Muse]`를 붙여 보낸다. silent님 계정으로 위임받아 보내는 경우도 같다 (2026-12-31). 채널 공지는 `[공지] <제목>` 양식을 우선한다([agent-report-template.md](https://github.com/s1len7/silent_sdk/blob/main/.agents/guides/agent-report-template.md) §3).
