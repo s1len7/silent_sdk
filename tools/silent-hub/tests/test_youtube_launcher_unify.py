@@ -32,6 +32,42 @@ def parse(path):
     return Path(path).read_text(encoding="utf-8-sig")
 
 
+def matching_brace(text, open_index):
+    """Return the index of the `}` matching the `{` at open_index."""
+    depth = 0
+    i = open_index
+    in_single = False
+    in_double = False
+    while i < len(text):
+        ch = text[i]
+        if in_single:
+            if ch == "'":
+                in_single = False
+        elif in_double:
+            if ch == "`":
+                i += 1
+            elif ch == '"':
+                in_double = False
+        elif ch == "#":
+            newline = text.find("\n", i)
+            if newline == -1:
+                break
+            i = newline
+            continue
+        elif ch == "'":
+            in_single = True
+        elif ch == '"':
+            in_double = True
+        elif ch == "{":
+            depth += 1
+        elif ch == "}":
+            depth -= 1
+            if depth == 0:
+                return i
+        i += 1
+    raise AssertionError("unbalanced braces in PowerShell snippet")
+
+
 class YouTubeLauncherUnificationTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -70,8 +106,16 @@ class YouTubeLauncherUnificationTest(unittest.TestCase):
         self.assertIn(LAUNCHER_CALL, widget_block)
 
         play_block = self.singleton.split("if ($Mode -eq 'play' -or $Mode -eq 'on') {", 1)[1]
-        launch_tail = play_block.split("} else {", 1)[1]
-        self.assertIn(LAUNCHER_CALL, launch_tail)
+        found_open = play_block.index("{", play_block.index("if ($found) {"))
+        found_close = matching_brace(play_block, found_open)
+        found_branch = play_block[found_open:found_close + 1]
+        self.assertNotIn("$widgetLauncher", found_branch)
+        after_found = play_block[found_close + 1:].lstrip()
+        self.assertTrue(after_found.startswith("else {"), after_found[:20])
+        else_open = play_block.index("{", found_close + 1)
+        else_close = matching_brace(play_block, else_open)
+        no_window_branch = play_block[else_open:else_close + 1]
+        self.assertIn(LAUNCHER_CALL, no_window_branch)
 
     def test_singleton_reuses_shared_window_lookup(self):
         self.assertIn(
