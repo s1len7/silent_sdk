@@ -288,3 +288,9 @@ chrome-cdp-profile/
 
 # assets/audio: 내려받는 MP3는 커밋하지 않음 (assets/audio/download.sh·download.ps1로 내려받음)
 assets/audio/*.mp3
+
+# AI 에이전트 저장소 메모리(.silent/memory/): 계속 쌓이는 로컬 기록은 기본 무시, 정제된 공용 파일만 추적
+/.silent/memory/*
+!/.silent/memory/README.md
+!/.silent/memory/TEMPLATE.md
+!/.silent/memory/SHARED.md

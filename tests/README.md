@@ -17,6 +17,7 @@
 | `test_commit_msg_hook.py` | `.githooks/commit-msg`의 영문 전용 커밋 메시지 검사: 영문·이모지·`#` 주석·GitHub `Merge`/`Revert` 제목 줄 통과, 한글·자모·CJK 제목·본문 차단과 수정 안내 |
 | `test_hardcoded_paths.py` | 저장소 코드·스크립트(`.ps1`·`.psm1`·`.bat`·`.cmd`·`.sh`·`.py`·`.mjs`·`.js`·`.ts`)의 하드코딩된 `Program Files`·사용자 홈 경로 회귀 검사(허용 예외는 사유 명시) |
 | `test_gitignore_rotated_logs.py` | 회전된 실행 로그(`*.log.1`~`.log.3` 등 `*.log.[0-9]*`)가 루트·`tools/silent-hub/.gitignore`에서 무시되는지 `git check-ignore`로 검증 |
+| `test_gitignore_silent_memory.py` | `.silent/memory/`의 누적 로컬 기록(일지·캐시·원시 로그·초안)이 `.gitignore`로 무시되고 정제 공용 파일만 추적되는지 `git check-ignore`·`git ls-files`로 검증 |
 | `test_prune_tmp.py` | `tools/repo-doctor/doctor.py --prune-tmp`의 기본 드라이런(삭제 없음)·`--apply` 7일 초과만 삭제·`tmp/reports`/`tmp/logs`/숨김 보호·심볼릭 링크 탈출 방어 |
 | `test_workflow_scripts.py` | `.github/workflows/*.yml`의 `actions/github-script` `script:` 블록 JS 구문 회귀 검사: YAML `#` 주석 오삽입(템플릿 리터럴·문자열·블록 주석·`#privateField` 오탐 제외)과 `node --check`(설치 시) 구문 검증 |
 

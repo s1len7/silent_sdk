@@ -14,7 +14,7 @@
   - **`.silent/rules/*.md` (How · 기준)**: 영역이 정해진 뒤의 상세 기준·형식·예외
   - **`.agents/skills/*/SKILL.md` (How · 순서)**: 특정 업무의 시작부터 검증까지의 실행 순서
   - **`docs/architecture/*.md` (Why · 구조)**: 설계 결정의 이유(Why), 시스템 구조, 프로토콜 규격 (`docs/guides/*.md`는 실무 가이드·템플릿, `docs/agent/`는 사람이 읽는 3분할 안내, `docs/` 직속은 사람·지시자만 읽는 문서)
-  - **`.silent/` 배치 규칙**: 저장소 전용 에이전트 설정 원본(`rules/`·`agents/`·`output-styles/`·`skills-lock.json`)을 둔다(업계 표준 아님). **`.agents/` 배치 규칙**: 에이전트 업계 표준 위치인 `skills/`와 루트 `AGENTS.md` 로더만 둔다. 에이전트 관련 새 폴더·파일은 `.silent/`·`docs/agent/`·`docs/architecture/`·`docs/guides/`에 둔다
+  - **`.silent/` 배치 규칙**: 저장소 전용 에이전트 설정 원본(`rules/`·`agents/`·`output-styles/`·`skills-lock.json`)과 저장소 공용 메모리(`memory/`)를 둔다(업계 표준 아님). **`.agents/` 배치 규칙**: 에이전트 업계 표준 위치인 `skills/`와 루트 `AGENTS.md` 로더만 둔다. 에이전트 관련 새 폴더·파일은 `.silent/`·`docs/agent/`·`docs/architecture/`·`docs/guides/`에 둔다
 - **지침서**: `AGENTS.md`(판단 기준·경계), `.silent/rules/`(상세 기준), `.agents/skills/`(실행 순서)를 통틀어 부르는 말이다. 지침서 추가·수정 요청을 받으면 내용을 분석해 성격에 맞는 기록지(지침, 규칙, 스킬, 메모리)를 판단하고 추천할 것. 재발방지 규칙은 메모리에만 두지 말고 지침서에 먼저 반영할 것.
 - **보고**: 업무의 착수·중간·완료 상태를 지시자에게 알리는 모든 답이다. 상태를 바꾸는 작업(파일 변경·프로그램 실행·외부 전송)을 했거나 할 예정인 답을 쓰는 것 또한 구두보고이며, 짧은 답·채팅 답이라고 해서 보고가 아닌 것이 아니다. 순수 사실·의견 질문에 대한 답만 보고가 아니다.
 - **표준 소통 채널**: 채널을 지정하지 않은 에이전트 간 논의·보고의 1순위 채널은 [조직도·채널 정본](docs/architecture/org-chart.md)에 정한 표준 채널이다. 다른 채널은 명시적 지시 또는 장애·미연동 시에만 사용한다.
@@ -42,6 +42,7 @@
 | Mermaid 다이어그램 작성·PNG·`mermaid.live` 링크 제공 시 | [mermaid-diagram](.agents/skills/mermaid-diagram/SKILL.md) |
 | TUI 설계·목업·구현·검토 시 | [tui-design](.agents/skills/tui-design/SKILL.md) |
 | `silent_sdk` TODO.md 조회·완료 후보 점검·정리(`/todo`) 시 | [todo](.agents/skills/todo/SKILL.md) |
+| 저장소 공용 메모리(`.silent/memory/`) 조회·기록·정리 시 | [.silent/memory/README.md](.silent/memory/README.md) |
 | 커밋·푸시·브랜치·CI·파일명·파생 프로젝트 작업 전 | [git-and-repo.md][g] |
 | 커밋·푸시 실행 시 | [git-commit-push](.agents/skills/git-commit-push/SKILL.md) |
 | `/git-sync`로 로컬·원격 `main` 수렴(원격 최신화·병합·푸시·CI 확인) 시 | [git-sync](.agents/skills/git-sync/SKILL.md) |

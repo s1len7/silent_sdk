@@ -39,6 +39,7 @@
 - 슬래시 커맨드: `.agents/skills/` 스킬로 통합(`/<명령>` 트리거, 별칭 포함) ([목차](../.agents/skills/README.md))
 - 서브에이전트·출력 스타일: `.silent/agents/` ([목차](../.silent/agents/README.md)) · `.silent/output-styles/` ([목차](../.silent/output-styles/README.md))
 - 저장소 전용 에이전트 설정 원본 구성: [.silent/README.md](../.silent/README.md)
+- 저장소 공용 메모리: `.silent/memory/` ([목차](../.silent/memory/README.md))
 - 설계 근거·구조(`Why`): `docs/architecture/` ([목차](architecture/README.md))
 - 실무 가이드·템플릿: `docs/guides/` ([목차](guides/README.md))
 - 전체 색인: [llms.txt](../llms.txt) · 3분할 구조 안내: [docs/agent/README.md](agent/README.md)

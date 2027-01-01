@@ -10,7 +10,7 @@
 | `tools/` | 장비에 묶이지 않는 도구 (`agent-`·`repo-`·`channel-` 접두사와 독립 앱·래퍼) | [tools/README.md](tools/README.md) |
 | `docs/` | 사람 문서 + 에이전트 운영 안내(`agent/` 3분할 안내, `architecture/` 설계 근거, `guides/` 가이드) | [docs/README.md](docs/README.md) |
 | `.agents/` | 에이전트 표준 위치: 스킬(`skills/`)과 루트 `AGENTS.md` 로더 | [.agents/README.md](.agents/README.md) |
-| `.silent/` | 저장소 전용 에이전트 설정 원본(업계 표준 아님): 규칙(`rules/`)·서브에이전트(`agents/`)·출력 스타일(`output-styles/`)·스킬 장부(`skills-lock.json`) | [.silent/README.md](.silent/README.md) · [docs/agent/README.md](docs/agent/README.md) |
+| `.silent/` | 저장소 전용 에이전트 설정 원본(업계 표준 아님): 규칙(`rules/`)·서브에이전트(`agents/`)·출력 스타일(`output-styles/`)·스킬 장부(`skills-lock.json`)·공용 메모리(`memory/`) | [.silent/README.md](.silent/README.md) · [docs/agent/README.md](docs/agent/README.md) |
 | `.githooks/` · `.github/` | 커밋 전 로컬 검사 훅과 GitHub Actions CI | [.githooks/README.md](.githooks/README.md) · [.github/INDEX.md](.github/INDEX.md) |
 
 **빠른 시작**
@@ -73,6 +73,7 @@ silent_sdk/
 │  ├─ rules/                 주제별 상세 규칙 + rules/agents/ 에이전트별 지침
 │  ├─ agents/                Claude Code 서브에이전트 정의
 │  ├─ output-styles/         Claude Code 출력 스타일
+│  ├─ <a href=".silent/memory/README.md">memory/</a>              저장소 공용 메모리 (정제 공용 파일만 추적, 로컬 누적은 git 제외)
 │  └─ skills-lock.json       adapted/external 스킬 장부 (루트 skills-lock.json과 별개)
 ├─ <a href=".claude/README.md">.claude/</a>                  Claude Code 설정 템플릿 (settings.template.json)
 ├─ <a href=".clinerules/README.md">.clinerules/</a>              Cline 규칙 연결 파일

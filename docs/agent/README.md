@@ -9,7 +9,7 @@
 | 위치 | 분류 | 무엇을 두나 | 시작점 |
 | --- | --- | --- | --- |
 | `.agents/` | de-jure (업계 표준) | 다른 도구가 기본으로 탐색하는 `AGENTS.md` 로더와 `skills/<이름>/SKILL.md` | [.agents/README.md](../../.agents/README.md) |
-| `.silent/` | de-facto (저장소 자체 규약 · 업계 표준 아님) | 비표준 에이전트 설정 원본: `rules/`(상세 규칙), `agents/`(Claude Code 서브에이전트), `output-styles/`(Claude Code 출력 스타일), `skills-lock.json`(adapted/external 스킬 장부) | [.silent/README.md](../../.silent/README.md) |
+| `.silent/` | de-facto (저장소 자체 규약 · 업계 표준 아님) | 비표준 에이전트 설정 원본: `rules/`(상세 규칙), `agents/`(Claude Code 서브에이전트), `output-styles/`(Claude Code 출력 스타일), `skills-lock.json`(adapted/external 스킬 장부), `memory/`(저장소 공용 메모리 — 정제 공용 파일만 추적, 로컬 누적은 git 제외) | [.silent/README.md](../../.silent/README.md) |
 | `docs/agent/` | 사람이 읽는 설명 | 이 문서(3분할 개념·진입점 안내)만 둔다 | 이 문서 |
 
 핵심 원칙(`What`)은 루트 [AGENTS.md](../../AGENTS.md), 공통 성격(`Who`)은 루트 [SOUL.md](../../SOUL.md), 공통 정체성 사실값은 루트 [IDENTITY.md](../../IDENTITY.md)에 있다. 설계 근거(`Why`)는 [docs/architecture/](../../docs/architecture/README.md), 실무 가이드·템플릿은 [docs/guides/](../../docs/guides/README.md), 사람·지시자만 읽는 문서는 `docs/` 직속에 둔다.
@@ -20,6 +20,7 @@
 ├─ rules/             # 주제별 상세 규칙 (How) + rules/agents/ (에이전트별 전용 지침)
 ├─ agents/            # 서브에이전트 정의 — Claude Code 전용
 ├─ output-styles/     # 출력 스타일 정의(silent-report.md) — Claude Code 전용
+├─ memory/            # 저장소 공용 메모리 (정제 공용 파일만 추적, 로컬 누적은 git 제외)
 └─ skills-lock.json   # adapted/external 스킬 장부 (루트 skills-lock.json과 별개)
 docs/
 ├─ agent/             # 이 문서 — 사람이 읽는 3분할 안내
@@ -73,6 +74,6 @@ flowchart TB
 
 ## 관련 문서
 
-- [`.silent/README.md`](../../.silent/README.md) — 규칙·서브에이전트(`.silent/agents/docs-reviewer.md`)·출력 스타일(`.silent/output-styles/silent-report.md`)·`skills-lock.json` 구성
+- [`.silent/README.md`](../../.silent/README.md) — 규칙·서브에이전트(`.silent/agents/docs-reviewer.md`)·출력 스타일(`.silent/output-styles/silent-report.md`)·공용 메모리(`.silent/memory/`)·`skills-lock.json` 구성
 - [`.agents/README.md`](../../.agents/README.md) — 표준 위치 진입점
 - [agent-workspace-structure.md](../architecture/agent-workspace-structure.md) — 3계층 구조·도구별 로딩 설계
