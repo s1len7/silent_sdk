@@ -114,6 +114,7 @@ flowchart TB
 | [mermaid-diagram](skills/mermaid-diagram/SKILL.md) | Mermaid 작성, PNG·`mermaid.live` 동시 제공, 실물 검수 및 보안 마스킹 절차 | 자체 작성 |
 | [nas-ops](skills/nas-ops/SKILL.md) | Synology DSM 일상 조작·진단·보안 점검, NAS docker 프로젝트 신설·이전 배포 (`references/synology-ops.md`·`nas-service-deploy.md`) | 각색 (`adapted`) ([akari-sora/synology-nas-cli](https://github.com/akari-sora/synology-nas-cli), MIT) |
 | [network-addressing](skills/network-addressing/SKILL.md) | 장비 호스트명·AdGuard·DHCP 예약·내부망 우선 주소 정책 및 진단 시 | 자체 작성 |
+| [ssh-ops](skills/ssh-ops/SKILL.md) | SSH 접속 끊김·진단·복구, config·프록시 경로·이름 변경 별칭 등록 시 (Muse VM 접속 기준) | 자체 작성 |
 | [openclaw-ops](skills/openclaw-ops/SKILL.md) | 로컬 OpenClaw Gateway(desktop)를 점검·운영할 때 | 자체 작성 |
 | [team-delegation](skills/team-delegation/SKILL.md) | 지시문을 다듬어 1왕복 위임 프롬프트로 넘기거나, 팀원 → 부팀장 → 팀장 순으로 보고를 취합·교차검증할 때 (`references/prompt-trim-and-delegate.md`·`org-reporting.md`) | 자체 작성 |
 | [oss-review](skills/oss-review/SKILL.md) | 오픈소스를 새로 고르거나 추천·소개·비교·도입 제안할 때, 이미 쓰는 것을 설치·업데이트·제거하기 전 | 자체 작성 |
