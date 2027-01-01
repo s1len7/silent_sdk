@@ -13,11 +13,14 @@
 """
 
 import argparse
+import hashlib
 import re
 import shutil
 import subprocess
 import sys
 from pathlib import Path
+
+MAX_TASK_SLUG = 40
 
 VIEWPORT = '<meta name="viewport" content="width=device-width, initial-scale=1">'
 
@@ -60,12 +63,18 @@ def diff2html_command() -> list[str]:
 
 
 def default_task(repo: Path) -> str:
-    """현재 브랜치(분리 HEAD면 짧은 커밋 해시)에서 작업별 출력 폴더 이름을 만든다."""
-    ref = run_git(repo, ["rev-parse", "--abbrev-ref", "HEAD"]).decode("utf-8", "replace").strip()
-    if not ref or ref == "HEAD":
-        ref = run_git(repo, ["rev-parse", "--short", "HEAD"]).decode("utf-8", "replace").strip() or "task"
-    slug = re.sub(r"[^A-Za-z0-9._-]+", "-", ref).strip("-")
-    return slug or "task"
+    """현재 브랜치(분리 HEAD·커밋 없는 저장소는 짧은 해시)에서 작업별 출력 폴더 이름을 만든다."""
+    ref = ""
+    for git_args in (["symbolic-ref", "--quiet", "--short", "HEAD"], ["rev-parse", "--short", "HEAD"]):
+        result = subprocess.run(["git", "-C", str(repo), *git_args], capture_output=True)
+        if result.returncode == 0:
+            ref = result.stdout.decode("utf-8", "replace").strip()
+            if ref:
+                break
+    raw = ref or "task"
+    slug = re.sub(r"[^A-Za-z0-9._-]+", "-", raw).strip("-")[:MAX_TASK_SLUG].strip("-") or "task"
+    digest = hashlib.sha256(raw.encode("utf-8")).hexdigest()[:8]
+    return f"{slug}-{digest}"
 
 
 def main() -> int:
