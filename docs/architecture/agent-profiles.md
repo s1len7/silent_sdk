@@ -127,7 +127,7 @@ UI는 활성 방 1개만 보여 주므로 읽기 결과가 어느 방에서 온 
 | ChatGPT | iOS<br>Android | - **양방향 실시간 음성대화(ChatGPT Voice)** |
 | Gemini  | iOS<br>Android | - **양방향 실시간 음성대화(Gemini Live)**   |
 | Pickle  | iOS<br>Android<br>PC | - **양방향 실시간 음성대화**<br>- 실시간 전화 송신 |
-| Muse    | iOS<br>Android<br>PC<br>web-browser | - SSH 서버(PC) 접속 제어 가능 |
+| Muse    | iOS<br>Android<br>PC<br>web-browser | - SSH 서버(PC) 접속 제어 가능<br>- 발신 채널 인지: 휴대폰 앱·데스크탑 앱·웹사이트·브라우저 확장·WhatsApp 구분 가능. 음성 입력인지 타이핑인지는 구분 불가 |
 | Claude Code | PC | - **silent_sdk 저장소 운영 본진(전역 규칙·스킬·MCP)**<br>- 셋업·문서·코드 작업 |
 | OpenCode | PC<br>iOS<br>Android | - **무료 모델 CLI 작업(fallback 자동 전환)**<br>- `GEMINI_API_KEY` 연결 시 Gemini 모델 사용<br>- 공식 모바일: `opencode pair --remote` QR ([opencode.ai/mobile](https://opencode.ai/mobile)) |
 | Kilo | PC<br>iOS<br>Android | - **OpenCode 차순위 폴백(2순위)**<br>- `/connect`로 계정·모델 연결<br>- 공식 모바일: CLI 원격·PR 리뷰 ([kilo.ai/mobile](https://kilo.ai/mobile)) |
