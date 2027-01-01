@@ -271,6 +271,22 @@ class TrayWiringAndDocsTest(unittest.TestCase):
         self.assertIsInstance(ad_skip.get("enabled"), bool)
         self.assertGreaterEqual(int(ad_skip.get("pollSeconds", 0)), 1)
 
+    def test_tray_menu_has_no_ad_skip_toggle(self):
+        # 트레이 우클릭 메뉴의 YouTube 광고 스킵 토글은 제거되었다.
+        self.assertNotIn("YouTube 광고 스킵", self.tray)
+        self.assertNotIn("$adSkipItem", self.tray)
+        self.assertNotIn("Start-AdSkipWatcher }", self.tray)
+
+    def test_tray_autostarts_watcher_at_boot(self):
+        self.assertIn(
+            "if ($null -ne $bootCfg -and $null -ne $bootCfg.youtube -and $null -ne $bootCfg.youtube.adSkip -and $bootCfg.youtube.adSkip.enabled) {\n"
+            "    Start-AdSkipWatcher\n"
+            "}",
+            self.tray,
+        )
+        self.assertIn("function Start-AdSkipWatcher {", self.tray)
+        self.assertIn("function Stop-AdSkipWatcher {", self.tray)
+
     def test_readme_documents_matching_and_diagnostics(self):
         for needle in ("Google Chrome", "--app=", "-Diagnose", "youtube-like window title not matched", "건너뛰기"):
             with self.subTest(needle=needle):
