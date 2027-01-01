@@ -95,13 +95,15 @@ namespace SilentHub {
 
         const int JobObjectExtendedLimitInformation = 9;
         const uint JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE = 0x00002000;
+        // BREAKAWAY_OK lets the /api/update relaunch helper escape Job teardown.
+        const uint JOB_OBJECT_LIMIT_BREAKAWAY_OK = 0x00000800;
         IntPtr _handle;
 
         public ChildJob() {
             _handle = CreateJobObject(IntPtr.Zero, null);
             if (_handle == IntPtr.Zero) return;
             var info = new EXTENDED();
-            info.Basic.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+            info.Basic.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE | JOB_OBJECT_LIMIT_BREAKAWAY_OK;
             int size = Marshal.SizeOf(typeof(EXTENDED));
             IntPtr ptr = Marshal.AllocHGlobal(size);
             try {
@@ -1083,8 +1085,7 @@ $timer.Stop(); $timer.Dispose()
     $restartItem.Add_Click({
         try {
             Show-TrayNotice '트레이를 재시작합니다...' 'Info'
-            $relaunchCmd = "Start-Sleep -Seconds 2; if (Get-ScheduledTask -TaskName '$script:taskName' -ErrorAction SilentlyContinue) { Start-ScheduledTask -TaskName '$script:taskName' }"
-            Start-Process conhost.exe -ArgumentList '--headless', 'powershell.exe', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', $relaunchCmd
+            Invoke-HubRelaunch
             try { Stop-MonitorServer; Stop-ModuleTree } catch { Write-Verbose $_.Exception.Message }
             $icon.Visible = $false
             [System.Windows.Forms.Application]::Exit()
@@ -1125,7 +1126,7 @@ $script:elapsed = 0
 $timer.Add_Tick({
     try {
         # 공식 종료 요청 파일: 재시작 스크립트가 만들면 정리 후 종료한다
-        $exitFlag = Join-Path $coreDir 'tmp\tray-exit.flag'
+        $exitFlag = Join-Path $repoRoot 'tmp\tray-exit.flag'
         if (Test-Path $exitFlag) {
             Remove-Item $exitFlag -Force -ErrorAction SilentlyContinue
             try { Stop-MonitorServer; Stop-ModuleTree } catch { Write-Verbose $_.Exception.Message }
@@ -1191,6 +1192,23 @@ function Show-TrayBusyTip {
     } catch { Write-Verbose $_.Exception.Message }
 }
 
+function Invoke-HubRelaunch {
+    # 재시작은 restart-hub.ps1 한 곳에 맡긴다: 공식 종료 확인, 이전 인스턴스가 완전히
+    # 끝날 때까지 대기(예약 작업 MultipleInstances=IgnoreNew·싱글톤 락 경합 회피),
+    # 예약 작업 재시작과 모니터 응답 확인까지 처리한다.
+    $helper = Join-Path $coreDir 'restart-hub.ps1'
+    if (Test-Path -LiteralPath $helper) {
+        Start-Process conhost.exe -ArgumentList '--headless', 'powershell.exe',
+            '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $helper
+        return
+    }
+    $task = $script:taskName.Replace("'", "''")
+    $trayPath = $PSCommandPath.Replace("'", "''")
+    $relaunchCmd = "for (`$i = 0; `$i -lt 60; `$i++) { `$t = Get-ScheduledTask -TaskName '$task' -ErrorAction SilentlyContinue; if (-not `$t -or [string]`$t.State -ne 'Running') { break }; Start-Sleep -Milliseconds 250 }; if (`$t) { Start-ScheduledTask -TaskName '$task' } else { Start-Process conhost.exe -ArgumentList '--headless','powershell.exe','-NoProfile','-ExecutionPolicy','Bypass','-File','$trayPath' }"
+    Start-Process conhost.exe -ArgumentList '--headless', 'powershell.exe',
+        '-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', $relaunchCmd
+}
+
 function Invoke-TraySelfUpdate {
     if ($script:updating) {
         Show-TrayNotice '이미 업데이트 확인 중입니다...' 'Info'
@@ -1234,10 +1252,7 @@ function Invoke-TraySelfUpdate {
             Write-LogConsole 'silent-hub' "restarting for update from=$script:trayVersion to=$($localVer.Label)"
             Show-TrayNotice "새 버전 적용을 위해 재시작합니다: $($localVer.Label)" 'Info'
             # Intentionally NOT assigned to Job Object so the relaunch helper survives tray exit.
-            $relaunchCmd = "Start-Sleep -Seconds 2; if (Get-ScheduledTask -TaskName '$script:taskName' -ErrorAction SilentlyContinue) { Start-ScheduledTask -TaskName '$script:taskName' } else { Start-Process conhost.exe -ArgumentList '--headless','powershell.exe','-NoProfile','-ExecutionPolicy','Bypass','-File','$PSCommandPath' }"
-            Start-Process conhost.exe -ArgumentList '--headless', 'powershell.exe',
-                '-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command',
-                $relaunchCmd
+            Invoke-HubRelaunch
             Close-TuiProcess
             Stop-AdSkipWatcher
             Stop-AutoResumeWatcher

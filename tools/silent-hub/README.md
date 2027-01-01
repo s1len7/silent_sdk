@@ -265,7 +265,7 @@ python tools/silent-hub/tray.py
   - `resolve_powershell()`·`run_powershell()`: Windows는 `powershell.exe`, macOS·Linux는 `pwsh`(PowerShell 7)가 있으면 실행하고, 없으면 `PlatformUnsupportedError`로 설치 안내를 담아 명확히 알립니다. `core.run_ps()`도 POSIX에서는 이 경로를 거칩니다.
   - `terminate_process(pid)`: Windows는 `taskkill`, POSIX는 `SIGTERM`/`SIGKILL`. 예약 작업 서비스 시작·중지(`core_service`)도 비Windows에서는 `get_platform_adapter()`의 `start_task`/`stop_task`로 위임합니다.
   - `open_web_widget(url, title_pattern=...)`: Windows는 기존 `platform-windows/open-web-widget.ps1`에 그대로 위임하고, macOS·Linux는 `window_probe`로 기존 창을 찾아 `osascript`/`wmctrl`/`xdotool`로 포커스하거나, 없으면 Chrome 계열을 `--app=<url> --window-size=390,844`로 띄우고, 브라우저가 없으면 기본 브라우저로 엽니다. `platform-windows/launch_widget.py`도 POSIX에서는 이 도우미로 폴백합니다.
-  - `restart_tray()`: Windows는 기존 `restart-hub.ps1`에 맡기고, POSIX는 실행 중인 `tray.py`를 종료한 뒤 새로 띄웁니다. 찾지 못하면 재시작하지 않고 안내 문구를 돌려줍니다.
+  - `restart_tray()`: Windows는 `restart-hub.ps1`에 맡기고(공식 종료 플래그 → 이전 인스턴스가 완전히 끝날 때까지 대기 → 예약 작업 재시작 → 모니터 응답 확인, 최대 120초), POSIX는 실행 중인 `tray.py`를 종료한 뒤 새로 띄웁니다. 찾지 못하면 재시작하지 않고 안내 문구를 돌려줍니다.
   - 비Windows 프로세스 조회(`core_status.list_processes`)는 Linux `/proc`가 없으면 `ps` 기반 `iter_processes()`로 폴백하고, 예약 작업 상태는 launchd/systemd 어댑터에서 읽습니다.
 
 ### 창 캡션·UI 탐지 어댑터 (`control-chat-ui/window_probe.py`)
@@ -286,12 +286,12 @@ Windows의 `caption.ps1`과 같은 `tmp/voice-caption.json` 계약(`label`·`ton
 
 ### 검증 상태
 
-- Windows 기존 경로(`caption.ps1`·`control_chat_ui.ps1`·`restart-hub.ps1`)는 동작·인자를 바꾸지 않았고, `open-web-widget.ps1`은 기본 크기를 390×844로 바꾸고 1번 메인모니터 `WorkingArea` 정중앙(`--window-position`)에 열도록 갱신했으며 회귀 테스트를 같은 기준으로 갱신해 통과합니다.
+- Windows 기존 경로(`caption.ps1`·`control_chat_ui.ps1`)는 동작·인자를 바꾸지 않았고, `restart-hub.ps1`은 재시작 경합(IgnoreNew·싱글톤 락)을 막도록 이전 인스턴스 종료를 기다렸다가 시작하는 방식으로 보강했으며, `open-web-widget.ps1`은 기본 크기를 390×844로 바꾸고 1번 메인모니터 `WorkingArea` 정중앙(`--window-position`)에 열도록 갱신했고 회귀 테스트를 같은 기준으로 갱신해 통과합니다.
 - macOS·Linux 백엔드는 모의 `subprocess` 출력으로 파싱·폴백을 단위 검증했지만, 실제 macOS/Linux GUI(데스크톱 세션·Accessibility 권한·WM)에서의 실행은 이 환경에 해당 GUI가 없어 **실기 미검증**입니다.
 
 ### Windows 전용으로 남은 것
 
-`platform-windows/tray-status.ps1`(Windows 작업 표시줄 네이티브 트레이)은 `tray.py`의 Windows 실기 전환이 확인될 때까지 그대로 둡니다. WinForms 메뉴, Job Object(`KILL_ON_JOB_CLOSE`), WMI 이벤트 감시, `tray-config.json` 목록 감시는 이 파일에만 있습니다.
+`platform-windows/tray-status.ps1`(Windows 작업 표시줄 네이티브 트레이)은 `tray.py`의 Windows 실기 전환이 확인될 때까지 그대로 둡니다. WinForms 메뉴, Job Object(`KILL_ON_JOB_CLOSE` + `BREAKAWAY_OK`), WMI 이벤트 감시, `tray-config.json` 목록 감시는 이 파일에만 있습니다.
 
 그 밖에 Windows API가 본질적으로 필요한 기능은 명확한 오류/미지원 안내로만 남깁니다: `control-chat-ui` UIA 워커의 읽기·전송·음성 버튼 조작, `macros.py`의 `SendInput` 실제 키 입력과 DPAPI 비밀값 복호화, `monitor-server.py`의 Windows 계정 인증(`LogonUserW`)과 미디어 키, Windows Sandbox.
 

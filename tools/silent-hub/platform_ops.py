@@ -868,7 +868,9 @@ def restart_tray(config_path=None, base_dir=None, *, runner=None, popen=None,
                     "message": "PowerShell is not available on this OS"}
         cmd = [exe, "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", script]
         run = runner or subprocess.run
-        kwargs = {"capture_output": True, "text": True, "timeout": 90}
+        # restart-hub.ps1 waits for the old tray to exit (up to ~20s), relaunches,
+        # then polls the monitor endpoint for up to 45s.
+        kwargs = {"capture_output": True, "text": True, "timeout": 120}
         if os.name == "nt":
             kwargs["creationflags"] = 0x08000000
         try:
