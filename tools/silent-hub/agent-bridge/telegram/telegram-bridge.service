@@ -1,6 +1,9 @@
 [Unit]
 Description=Generic Telegram bot bridge
 After=network-online.target
+# §5 재시작 상한: 5분 안에 3회까지만 시작하고, 그래도 실패하면 재시작을 멈춘다 (RestartSec=5 백오프).
+StartLimitIntervalSec=300
+StartLimitBurst=3
 
 [Service]
 WorkingDirectory=%h/telegram-bridge

@@ -36,7 +36,9 @@ user_unit_dir="$target_home/.config/systemd/user"
 if pkgs_installed gmediarender gstreamer1.0-plugins-ugly \
     && [[ -f /etc/systemd/system/bluetooth-unblock.service ]] \
     && [[ -f "$user_unit_dir/gmediarender.service" ]] \
-    && [[ -f "$user_unit_dir/bluetooth-speaker-reconnect.service" ]]; then
+    && [[ -f "$user_unit_dir/bluetooth-speaker-reconnect.service" ]] \
+    && grep -q '^StartLimitBurst=3$' "$user_unit_dir/gmediarender.service" \
+    && grep -q '^StartLimitBurst=3$' "$user_unit_dir/bluetooth-speaker-reconnect.service"; then
     skip_done "bluetooth speaker bridge is already installed"
 fi
 
@@ -75,6 +77,7 @@ ENV
 cat > "$config_dir/reconnect.sh" <<'LOOP'
 #!/usr/bin/env bash
 # 스피커 연결이 끊기면 30초 간격으로 재연결한다.
+# (§5 의도적 예외: 끊긴 스피커를 30초 간격으로 계속 재연결하는 감시 루프 — run-phonebox-nas-tunnel.ps1과 같은 상시 재연결)
 set -u
 source "$HOME/.config/bluetooth-speaker-bridge/env" 2>/dev/null || true
 [[ -n "${BT_SPEAKER_MAC:-}" ]] || exit 0
@@ -92,6 +95,8 @@ cat > "$user_unit_dir/gmediarender.service" <<'UNIT'
 [Unit]
 Description=DLNA renderer for Bluetooth speaker (Home Assistant media_player)
 After=pipewire.service wireplumber.service bluetooth-speaker-reconnect.service
+StartLimitIntervalSec=300
+StartLimitBurst=3
 
 [Service]
 EnvironmentFile=%h/.config/bluetooth-speaker-bridge/env
@@ -107,6 +112,8 @@ cat > "$user_unit_dir/bluetooth-speaker-reconnect.service" <<'UNIT'
 [Unit]
 Description=Reconnect Bluetooth speaker
 After=bluetooth.target
+StartLimitIntervalSec=300
+StartLimitBurst=3
 
 [Service]
 ExecStart=%h/.config/bluetooth-speaker-bridge/reconnect.sh

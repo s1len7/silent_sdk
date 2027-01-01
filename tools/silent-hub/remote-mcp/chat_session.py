@@ -17,6 +17,7 @@ from __future__ import annotations
 import difflib
 import json
 import subprocess
+import sys
 import tempfile
 import threading
 import time
@@ -26,6 +27,9 @@ from pathlib import Path
 from typing import Any, Callable
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "silent-log"))
+import silent_log  # noqa: E402
+
 DEFAULT_STATE_PATH = HERE / "chat_session.json"
 READ_COUNT = 50
 # 역방향 프록시가 약 60초에서 끊으므로 도구 호출 전체(상태 확인, 기준선
@@ -111,7 +115,9 @@ _task_ready = False
 
 def _log_worker(line: str) -> None:
     try:
-        with (HERE / "chat_worker.log").open("a", encoding="utf-8") as fh:
+        log_path = HERE / "chat_worker.log"
+        silent_log.rotate_if_needed(str(log_path))
+        with log_path.open("a", encoding="utf-8") as fh:
             fh.write(f"{_now_iso()} {line}\n")
     except OSError:
         pass

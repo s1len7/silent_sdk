@@ -1,7 +1,9 @@
 ﻿# Token is loaded via env -> Bitwarden CLI (bw-session).
-# -Supervise: 서버가 종료하면 잠시 쉬고 다시 띄운다. 예약 작업 동작은
-# conhost --headless라 자식 종료 코드가 작업 결과에 전파되지 않아(실측
-# LastTaskResult=0), 작업의 실패 재시작만으로는 감독이 되지 않는다.
+# -Supervise: 서버가 종료하면 1s → 5s → 30s 백오프로 최대 3회 다시 띄운다.
+# 예약 작업 동작은 conhost --headless라 자식 종료 코드가 작업 결과에 전파되지
+# 않아(실측 LastTaskResult=0), 작업의 실패 재시작만으로는 감독이 되지 않는다.
+# 3회째 재시작도 실패하면 자동 재시작을 멈추고 실패를 한 번만 기록한다 (§5).
+# 60초 이상 정상 동작한 뒤의 종료는 새 실패로 세지 않고 실패 횟수를 초기화한다.
 param([switch]$Supervise)
 
 $ErrorActionPreference = 'Stop'
@@ -23,6 +25,7 @@ function Invoke-BridgeOnce {
         $owner = Get-CimInstance Win32_Process -Filter "ProcessId=$($already[0].OwningProcess)" -ErrorAction SilentlyContinue
         if ($owner -and $owner.Name -in @('python.exe', 'pythonw.exe') -and $owner.CommandLine -like '*server.py*') {
             Write-LogConsole 'remote-mcp' "SKIP: bridge already listening on port $bridgePort (pid=$($already[0].OwningProcess)), not starting a duplicate."
+            $script:BridgeSkipped = $true
             return 0
         }
         Write-LogConsole 'remote-mcp' "ERROR: port $bridgePort is already in use by another process (pid=$($already[0].OwningProcess))."
@@ -66,7 +69,11 @@ function Invoke-BridgeOnce {
     return $serverExit
 }
 
-while ($true) {
+$backoffSeconds = @(1, 5, 30)
+$healthySeconds = 60
+$failures = 0
+while ($failures -le $backoffSeconds.Count) {
+    $startedAt = Get-Date
     $script:BridgeSkipped = $false
     $code = Invoke-BridgeOnce
     if ($code -eq 0 -and $script:BridgeSkipped) {
@@ -78,6 +85,14 @@ while ($true) {
         if ($code -eq 0) { exit 1 }
         exit $code
     }
-    Write-LogConsole 'remote-mcp' "supervise: restarting server in 5s (last exit=$code)"
-    Start-Sleep -Seconds 5
+    $ranSeconds = [int]((Get-Date) - $startedAt).TotalSeconds
+    if ($ranSeconds -ge $healthySeconds) { $failures = 0 }
+    if ($failures -ge $backoffSeconds.Count) {
+        Write-LogConsole 'remote-mcp' "supervise: giving up after $($backoffSeconds.Count) restarts (last exit=$code, ran ${ranSeconds}s)"
+        exit 1
+    }
+    $wait = $backoffSeconds[$failures]
+    $failures++
+    Write-LogConsole 'remote-mcp' "supervise: restarting server in ${wait}s (attempt $failures of $($backoffSeconds.Count), last exit=$code, ran ${ranSeconds}s)"
+    Start-Sleep -Seconds $wait
 }

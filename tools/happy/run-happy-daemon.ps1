@@ -18,6 +18,6 @@ if (Test-Path $getSecret) {
     $env:ANTHROPIC_AUTH_TOKEN = Get-SilentSecret -Name 'FREELLMAPI_AUTH_TOKEN'
 }
 Write-LogConsole 'happy' 'starting happy daemon with FreeLLMAPI env'
+# 로그는 공용 상한(1 MB × 3개 보관 · 회전본 14일 삭제)으로 회전한다 (silent-log Write-LogfmtFile).
 $log = Join-Path $PSScriptRoot 'happy.log'
-if ((Test-Path $log) -and (Get-Item $log).Length -gt 1MB) { Move-Item $log "$log.1" -Force }
-happy daemon start *>> $log
+happy daemon start 2>&1 | ForEach-Object { Write-LogfmtFile $log 'info' ([string]$_) @{ module = 'happy' } }
