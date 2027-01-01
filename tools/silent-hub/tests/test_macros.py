@@ -509,6 +509,47 @@ class VoiceStepTests(unittest.TestCase):
             state.write_text("IDLE", encoding="utf-8")
             self.assertTrue(adapter.is_done())
 
+    def test_state_file_adapter_idle_wins_over_stale_speaking_stage(self):
+        # 빌트인 웨이크워드 경로: voice-state.txt는 IDLE인데 진단 stage는 speaking으로 남는다
+        with tempfile.TemporaryDirectory() as tmp:
+            state = Path(tmp) / "voice-state.txt"
+            diag = Path(tmp) / "voice-diagnostics.json"
+            state.write_text("LISTENING", encoding="utf-8")
+            diag.write_text(json.dumps({"stage": "speaking"}), encoding="utf-8")
+            adapter = macros.StateFileVoiceAdapter(state_path=state, diagnostics_path=diag)
+            adapter.start()
+            state.write_text("PROCESSING", encoding="utf-8")
+            self.assertFalse(adapter.is_done())
+            state.write_text("IDLE", encoding="utf-8")
+            self.assertTrue(adapter.is_done())
+            self.assertTrue(adapter.is_done())  # stage가 그대로여도 계속 완료
+
+    def test_state_file_adapter_start_uses_idle_over_stale_stage(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            state = Path(tmp) / "voice-state.txt"
+            diag = Path(tmp) / "voice-diagnostics.json"
+            state.write_text("IDLE", encoding="utf-8")
+            diag.write_text(json.dumps({"stage": "speaking"}), encoding="utf-8")
+            adapter = macros.StateFileVoiceAdapter(state_path=state, diagnostics_path=diag)
+            adapter.start()
+            # 시작 시점 state가 IDLE이면 오래된 stage=speaking을 활성으로 보지 않는다
+            self.assertFalse(adapter.is_done())
+            state.write_text("LISTENING", encoding="utf-8")
+            self.assertFalse(adapter.is_done())
+            state.write_text("IDLE", encoding="utf-8")
+            self.assertTrue(adapter.is_done())
+
+    def test_state_file_adapter_falls_back_to_stage_when_state_missing(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            state = Path(tmp) / "voice-state.txt"
+            diag = Path(tmp) / "voice-diagnostics.json"
+            diag.write_text(json.dumps({"stage": "listening"}), encoding="utf-8")
+            adapter = macros.StateFileVoiceAdapter(state_path=state, diagnostics_path=diag)
+            adapter.start()
+            self.assertFalse(adapter.is_done())
+            diag.write_text(json.dumps({"stage": "no_reply"}), encoding="utf-8")
+            self.assertTrue(adapter.is_done())
+
     def test_register_custom_backend(self):
         macros.register_voice_backend("test-custom", lambda step: macros.DummyVoiceAdapter(0))
         try:

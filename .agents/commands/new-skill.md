@@ -28,4 +28,4 @@ metadata:
 1. ...
 ```
 
-4. `.agents/README.md` 스킬 표에 1줄 추가하고 `check-dir-readme.sh` · `check-references.sh` · `check-links.sh`를 확인한다.
+4. `python3 tools/list-skills/list_skills.py --write`로 `.agents/skills/README.md`를 다시 생성하고 `check-dir-readme.sh` · `check-references.sh` · `check-links.sh`를 확인한다.

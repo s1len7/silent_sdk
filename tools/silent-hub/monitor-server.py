@@ -571,6 +571,7 @@ def make_handler(config_path, token, auth_path, port=None, repo_root=None, macro
                     theme_req = str((query.get("theme") or [""])[0]).strip().lower()
                     theme = (theme_req if theme_req in core.THEMES
                              else core.get_tui_theme(config_path=config_path, base_dir=HERE))
+                    page_sel = max(0, num("sel", 0))
                     ansi = tui_page.render(
                         view, frame_no, fw, fh,
                         (query.get("state") or ["IDLE"])[0],
@@ -578,10 +579,13 @@ def make_handler(config_path, token, auth_path, port=None, repo_root=None, macro
                         chat_input=(query.get("input") or [""])[0][:200],
                         minimized=minimized, focused=focused, show_rain=show_rain,
                         theme=theme, sys_minimized=sys_minimized, chat_height=chat_height,
-                        page_selected=max(0, num("sel", 0)))
+                        page_selected=page_sel)
                 except Exception as exc:
                     return self.send_json(500, {"error": str(exc)})
                 payload = {"ansi": ansi, "voice_state": core.read_voice_state(base_dir=HERE)}
+                page_meta = tui_page.page_sel_meta(view, page_sel)
+                if page_meta:
+                    payload["page"] = page_meta
                 if view == "nexus":
                     payload["btn"] = tui_page.nexus_button(fw, fh, minimized, chat_height=chat_height)
                     payload["sys_btn"] = tui_page.nexus_sys_button(fw, fh, minimized, sys_minimized,
@@ -866,6 +870,20 @@ def make_handler(config_path, token, auth_path, port=None, repo_root=None, macro
             if not self.authenticated(query):
                 return self.send_json(401, {"error": "unauthorized"})
             name = str(body.get("name") or "") or (query.get("name") or [""])[0]
+            if name == core.SANDBOX_NAME:
+                # 샌드박스는 tray-config services에 없고 예약 작업으로만 연다(TUI와 같은 규칙).
+                if parsed.path == "/api/stop":
+                    return self.send_json(400, {"error": "sandbox is closed from its own window"})
+                try:
+                    state = core.start_sandbox()
+                except Exception as exc:
+                    return self.send_json(500, {
+                        "error": str(exc),
+                        "log": os.path.join(HERE, "tray-events.log")})
+                with core._lock:
+                    core._cache["data"] = None
+                return self.send_json(200, {"ok": True, "name": name, "action": "start",
+                                            "state": state})
             svc = find_service(config_path, name)
             if svc is None:
                 return self.send_json(404, {"error": "unknown service"})

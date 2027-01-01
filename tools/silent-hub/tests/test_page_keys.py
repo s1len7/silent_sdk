@@ -7,6 +7,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import tui_keys  # noqa: E402
 import tui_pages  # noqa: E402
+from page_source import page_source  # noqa: E402
 
 STATUS = {
     "services": [{"name": "a", "alive": True, "port": 0, "portOk": False, "expectedOff": False}, {"name": "b", "alive": False, "port": 0, "portOk": False, "expectedOff": False}],
@@ -66,6 +67,93 @@ class PageKeyTest(unittest.TestCase):
             marked = [ln for ln in frame.split("\n") if ln.startswith("> ")]
             self.assertEqual(len(marked), 1, (view, frame))
             self.assertIn("[Enter] 실행", frame, view)
+
+
+class SelectionEnterAlignmentTest(unittest.TestCase):
+    """서버가 강조한 sel 행과 Enter 동작 대상이 같은 항목인지(샌드박스 포함) 검증."""
+
+    def _highlighted(self, frame):
+        marked = [ln for ln in frame.split("\n") if ln.startswith("> ")]
+        self.assertEqual(len(marked), 1, frame)
+        return marked[0]
+
+    def test_every_highlighted_row_is_the_enter_target(self):
+        for view in tui_pages.PAGE_TITLES:
+            items = tui_pages.page_items(view, STATUS)
+            for sel in range(len(items)):
+                with self.subTest(view=view, sel=sel):
+                    frame = tui_pages.render_page_frame(
+                        view, STATUS, width=120, height=24, color=False, selected=sel)
+                    self.assertIn(items[sel]["name"], self._highlighted(frame))
+                    got_sel, action = tui_pages.handle_page_key(view, "enter", sel, STATUS)
+                    self.assertEqual(got_sel, sel)
+                    if view == "services":
+                        self.assertEqual(action, ("toggle", items[sel]["name"]))
+                    else:
+                        self.assertEqual(action[0], "detail")
+                        self.assertIn(items[sel]["name"], action[1])
+
+    def test_sandbox_is_last_row_and_over_range_sel_clamps_together(self):
+        items = tui_pages.page_items("services", STATUS)
+        self.assertEqual([i["name"] for i in items], ["a", "b", "Sandbox"])
+        frame = tui_pages.render_page_frame(
+            "services", STATUS, width=120, height=24, color=False, selected=99)
+        self.assertIn("Sandbox", self._highlighted(frame))
+        sel, action = tui_pages.handle_page_key("services", "enter", 99, STATUS)
+        self.assertEqual(sel, len(items) - 1)
+        self.assertEqual(action, ("toggle", "Sandbox"))
+
+
+class PageSelMetaTest(unittest.TestCase):
+    """프레임 응답의 page 메타가 그 프레임에 강조된 행과 같은 스냅샷인지 검증."""
+
+    def test_meta_item_matches_rendered_highlight_including_sandbox(self):
+        import web.tui_page as tui_page
+        old = tui_page._status_snapshot
+        tui_page._status_snapshot = STATUS
+        try:
+            meta = tui_page.page_sel_meta("services", 99)
+            frame = tui_page.render("services", 0, 120, 24, "IDLE", True,
+                                    page_selected=99)
+        finally:
+            tui_page._status_snapshot = old
+        self.assertEqual(meta["view"], "services")
+        self.assertEqual(meta["count"], 3)
+        self.assertEqual(meta["sel"], 2)
+        self.assertEqual(meta["item"]["name"], "Sandbox")
+        self.assertIn("Sandbox", [ln for ln in frame.split("\n") if ln.startswith("> ")][0])
+        self.assertIsNone(tui_page.page_sel_meta("nexus", 0))
+
+
+class WebPageSelectionTest(unittest.TestCase):
+    """웹 Services 페이지도 같은 선택 상태 하나와 같은 항목 목록을 쓰는지 검증."""
+
+    def setUp(self):
+        self.page = page_source()
+
+    def test_single_selection_state_has_no_duplicate_key_handler(self):
+        # page_boot.js의 별도 tuiSel/키 핸들러가 남아 있지 않다
+        self.assertNotIn("tuiSel", self.page)
+        self.assertNotIn("tuiServices", self.page)
+        self.assertEqual(self.page.count("pageStep(-1)"), 1)
+        self.assertEqual(self.page.count("pageStep(1)"), 1)
+        self.assertEqual(self.page.count("function pageEnter()"), 1)
+        self.assertEqual(self.page.count("pageEnter();"), 1)
+
+    def test_web_item_list_matches_server_page_items(self):
+        # services 목록 뒤에 샌드박스를 붙여 서버 tui_pages.page_items와 순서를 맞춘다
+        self.assertIn("items.push(st.sandbox)", self.page)
+        for name in ('v === \'ssh\'', 'v === \'tasks\'', 'v === \'agents\'', "st.ssh",
+                     "st.overview"):
+            self.assertIn(name, self.page)
+        # Enter는 화면에 그려진 프레임과 같은 스냅샷의 강조 항목(pageMeta.item)을 쓴다
+        self.assertIn("pageMeta && pageMeta.view === view", self.page)
+        self.assertIn("(meta && meta.item) || pageItems(view)[pageSel]", self.page)
+        self.assertIn("if (fr.page) pageMeta = fr.page", self.page)
+        self.assertIn("monAct(sv.name, 'start')", self.page)
+        # 예전 무제한 증가(pageSel += 1)와 중복 선택 값(tuiSel) 없이 범위 안으로 자른다
+        self.assertNotIn("pageSel += 1", self.page)
+        self.assertIn("Math.min(pageSel + step, n - 1)", self.page)
 
 
 if __name__ == "__main__":

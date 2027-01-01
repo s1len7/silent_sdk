@@ -113,7 +113,7 @@ if [ $# -eq 0 ]; then
         sh .githooks/check-silent-log-drift.sh || fail=1
         sh .githooks/check-project-registration.sh || fail=1
     fi
-    # 모든 SKILL.md는 metadata(author·origin)와 .agents/README.md 등록이 있어야 한다.
+    # 모든 SKILL.md는 metadata(author·origin)와 .agents/skills/README.md 목록 등록이 있어야 한다.
     if printf '%s\n' "$staged_all" | grep -qE '^\.agents/(skills/|README\.md|skills-lock\.json)'; then
         sh .githooks/check-skill-metadata.sh || fail=1
         # SKILL.md가 과도하게 길어지면 경고만 출력한다(차단 안 함).

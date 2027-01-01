@@ -4,7 +4,10 @@ const _pv = params.get('view');
 let repoOpen = _pv === 'repo';  // 옛 Storage URL은 Monitor 안 상세 뷰로 연다
 const FRAME_VIEWS = SS.views.filter(v => v !== 'm11' && v !== 'settings' && v !== 'macros');
 let view = SS.views.includes(_pv) ? _pv : (_pv === 'repo' ? 'main' : 'nexus');
-let pageSel = 0; // services/ssh/tasks/agents 공통 선택 (콘솔 page_selected와 같은 규칙)
+const PAGE_VIEWS = ['services', 'ssh', 'tasks', 'agents'];
+let pageSel = 0; // PAGE_VIEWS 공통 선택 하나 (콘솔 page_selected와 같은 규칙, 서버 렌더 sel과 같은 값)
+let tuiStatus = null, tuiAuth = false; // /api/status 스냅샷·인증 여부(페이지 항목 목록의 원천)
+let pageMeta = null; // 마지막으로 그린 페이지 프레임의 {view,count,sel,item}(서버 스냅샷)
 let state = ['IDLE', 'LISTENING', 'PROCESSING', 'SPEAKING'].includes(params.get('state')) ? params.get('state') : 'IDLE';
 let orb = params.get('orb') !== '0';
 let rain = params.has('rain') ? params.get('rain') !== '0' : SS.rain !== false;
@@ -142,7 +145,7 @@ async function fetcher(gen) {
       const [w, h] = size();
       const q = new URLSearchParams({view, frame: fetchFrame, w, h, state, orb: orb ? '1' : '0', rain: rain ? '1' : '0', input: chatInput.value});
       if (view === 'nexus') { if (effNexusMin()) q.set('min', '1'); if (!nexusFocus) q.set('focus', '0'); if (nexusSysMin) q.set('sysmin', '1'); if (nexusChatH != null) q.set('ch', String(nexusChatH)); }
-      if (['services','ssh','tasks','agents'].includes(view)) q.set('sel', String(pageSel));
+      if (PAGE_VIEWS.includes(view)) q.set('sel', String(clampPageSel()));
       if (token) q.set('t', token);
       const r = await fetch('/api/frame?' + q);
       if (r.status === 401) {
@@ -154,7 +157,7 @@ async function fetcher(gen) {
       if (data.btn) nexusBtn = data.btn;
       if (data.sys_btn) nexusSysBtn = data.sys_btn;
       if (data.voice_state) applyServerVoiceState(data.voice_state);
-      queue.push(data.ansi);
+      queue.push({ansi: data.ansi, page: data.page || null});
       fetchFrame += 1;  // 콘솔과 같은 프레임당 1
     } catch (e) {
       msg.textContent = '연결 실패, 다시 시도 중…';
@@ -180,6 +183,7 @@ function reset() {
   } else if (view !== 'nexus') {
     hideLoading();
   }
+  if (PAGE_VIEWS.includes(view)) refreshMonitor();
   document.getElementById('m11').style.display = view === 'm11' ? 'block' : 'none';
   if (view === 'm11') refreshM11();
   document.getElementById('settings').style.display = view === 'settings' ? 'block' : 'none';
@@ -271,7 +275,9 @@ function display(now) {
     nextShow += interval;
     if (nextShow < now - interval) nextShow = now;
     if (queue.length) {
-      drawAnsi(queue.shift());
+      const fr = queue.shift();
+      if (fr.page) pageMeta = fr.page;
+      drawAnsi(fr.ansi);
       shown++;
       fetcher(generation);
     } else if (shown) {
