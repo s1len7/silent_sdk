@@ -20,6 +20,17 @@ wanted="$(cat <<'EOF'
 set -u
 THRESHOLD=${THRESHOLD:-20}
 STATE=~/.low-usage-alert-state
+# 로그 회전: silent-log 기준(1 MB × 3개 보관, 회전본 14일 삭제)과 같은 상한.
+LOG=~/low-usage-alert.log
+if [ -f "$LOG" ] && [ "$(wc -c < "$LOG" | tr -d ' ')" -ge 1000000 ]; then
+  rm -f "$LOG.3"
+  [ -f "$LOG.2" ] && mv -f "$LOG.2" "$LOG.3"
+  [ -f "$LOG.1" ] && mv -f "$LOG.1" "$LOG.2"
+  mv -f "$LOG" "$LOG.1"
+fi
+for i in 1 2 3; do
+  [ -f "$LOG.$i" ] && find "$LOG.$i" -mtime +14 -exec rm -f {} \; 2>/dev/null
+done
 # CPU 사용률: /proc/stat 1초 간격 두 번 측정
 read -r _ u1 n1 s1 i1 w1 q1 sq1 _ < /proc/stat
 sleep 1

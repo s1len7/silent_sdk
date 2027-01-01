@@ -37,7 +37,10 @@ if ($PSCmdlet.ParameterSetName -eq 'Script') {
     if ($CommandLine -notmatch '>') {
         $logDir = Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) 'tmp'
         New-Item -ItemType Directory -Force $logDir | Out-Null
-        $CommandLine = "$CommandLine >> `"$logDir\agent-headless-$TaskName.log`" 2>&1"
+        $logPath = Join-Path $logDir "agent-headless-$TaskName.log"
+        $rotateHelper = Join-Path $PSScriptRoot 'rotate-log.ps1'
+        # 실행 전에 1 MB × 3개 보관 · 회전본 14일 삭제(silent-log Invoke-LogRotation)로 회전한다.
+        $CommandLine = "powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$rotateHelper`" -Path `"$logPath`" & $CommandLine >> `"$logPath`" 2>&1"
     }
     $argument = "--headless cmd.exe /c $cd$CommandLine"
     if ($oneShot) { $argument += " & schtasks /delete /tn `"$TaskName`" /f >nul 2>&1" }

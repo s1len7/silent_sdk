@@ -123,7 +123,8 @@ function Test-AutostartTask {
     $action = $task.Actions | Select-Object -First 1
     $trigger = $task.Triggers | Select-Object -First 1
     return $action.Execute -match 'conhost' -and $action.Arguments -like "*$exe*service start*" -and
-        $trigger.CimClass.CimClassName -eq 'MSFT_TaskLogonTrigger'
+        $trigger.CimClass.CimClassName -eq 'MSFT_TaskLogonTrigger' -and
+        $task.Settings.RestartCount -eq 3 -and "$($task.Settings.RestartInterval)" -eq 'PT1M'
 }
 function Test-ServiceRunning {
     try { return ((& $exe service status 2>$null) -join ' ') -match '127\.0\.0\.1' } catch { return $false }
@@ -133,7 +134,8 @@ function Invoke-Autostart {
     $changed = $false
     if (-not (Test-AutostartTask)) {
         Register-AutostartTask -TaskName $autostartTaskName -Execute 'conhost.exe' `
-            -Argument "--headless `"$exe`" service start" -TriggerUser $env:USERNAME
+            -Argument "--headless `"$exe`" service start" -TriggerUser $env:USERNAME `
+            -RestartCount 3 -RestartIntervalMinutes 1
         Write-LogConsole 'setup-opencode' "Registered logon autostart task '$autostartTaskName'"
         $changed = $true
     }

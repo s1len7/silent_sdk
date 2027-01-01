@@ -8,14 +8,6 @@ $installDir = Join-Path $HOME 'OpenUltron'
 $configDir = Join-Path $HOME '.openjarvis'
 $configPath = Join-Path $configDir 'cloud-keys.env'
 
-if ($Serve) {
-    # 예약 작업이 사용자 세션에서 헤드리스로 부르는 서버 실행 경로. 콘솔 창은 뜨지 않고, PC 제어로 여는 앱·웹 창만 화면에 뜬다.
-    if (-not (Test-Path $configDir)) { New-Item -ItemType Directory -Force $configDir | Out-Null }
-    Set-Location $installDir
-    & (Join-Path $installDir '.venv\Scripts\python.exe') -m ultron.cli serve --host 127.0.0.1 --port 8000 *>> (Join-Path $configDir 'server.log')
-    return
-}
-
 # 상태 줄은 silent-log로 보낸다. 단독 실행이면 여기서 불러오고, 없으면 Write-Host로 대체한다.
 if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
     $silentLogPath = if ($PSScriptRoot) { Join-Path $PSScriptRoot '..\..\..\tools\silent-log\silent-log.ps1' }
@@ -23,6 +15,21 @@ if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
     if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
         function Write-LogConsole([string]$Module, [string]$Msg) { Write-Host $Msg }
     }
+}
+
+if ($Serve) {
+    # 예약 작업이 사용자 세션에서 헤드리스로 부르는 서버 실행 경로. 콘솔 창은 뜨지 않고, PC 제어로 여는 앱·웹 창만 화면에 뜬다.
+    if (-not (Test-Path $configDir)) { New-Item -ItemType Directory -Path $configDir -Force | Out-Null }
+    Set-Location $installDir
+    $serverLog = Join-Path $configDir 'server.log'
+    $serverExe = Join-Path $installDir '.venv\Scripts\python.exe'
+    if (Get-Command Write-LogfmtFile -ErrorAction SilentlyContinue) {
+        # 서버 출력도 공용 상한(1 MB × 3개 보관 · 회전본 14일 삭제)으로 회전한다.
+        & $serverExe -m ultron.cli serve --host 127.0.0.1 --port 8000 2>&1 | ForEach-Object { Write-LogfmtFile $serverLog 'info' ([string]$_) @{ module = 'openultron' } }
+    } else {
+        & $serverExe -m ultron.cli serve --host 127.0.0.1 --port 8000 *>> $serverLog
+    }
+    return
 }
 
 $ErrorActionPreference = 'Stop'
@@ -444,10 +451,11 @@ $modulePath = Join-Path $PSScriptRoot 'setup-openultron.ps1'
 $desiredArgument = "--headless powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$modulePath`" -Serve"
 $task = Get-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue
 $hasTrigger = $task -and @($task.Triggers | Where-Object { $_.CimClass.CimClassName }).Count -gt 0
-$taskOk = $task -and -not $hasTrigger -and $task.Principal.LogonType -eq 'Interactive' -and @($task.Actions | Where-Object { $_.Arguments -eq $desiredArgument }).Count -gt 0
+$taskOk = $task -and -not $hasTrigger -and $task.Principal.LogonType -eq 'Interactive' -and @($task.Actions | Where-Object { $_.Arguments -eq $desiredArgument }).Count -gt 0 -and
+    $task.Settings.RestartCount -eq 3 -and "$($task.Settings.RestartInterval)" -eq 'PT1M'
 if (-not $taskOk) {
     Register-AutostartTask -TaskName $taskName -Execute 'conhost.exe' -Argument $desiredArgument `
-        -Trigger None -LogonType Interactive -RunLevel Limited
+        -Trigger None -LogonType Interactive -RunLevel Limited -RestartCount 3 -RestartIntervalMinutes 1
     Write-LogConsole $module "Scheduled task '$taskName' registered (manual start, autostart off)"
     $changed = $true
 }

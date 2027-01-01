@@ -201,7 +201,9 @@ python tools/silent-hub/term_image.py assets/preview.png --protocol kitty --cols
 | `tui_macros.py` | Macros 탭(목록·검증 상태·dry-run 미리보기). 매크로 로드·검증·실행은 `macros.py` 정본을 그대로 씁니다 |
 | `tui_shell.py` | 공통 앱 쉘(메뉴 바·탭 바·상태표시줄)·Settings 탭 렌더 |
 | `web/tui_page.py`·`web/page.html`·`web/page.css`·`web/page_*.js` | 서버가 그린 프레임을 웹에 표시하고 입력·탭·Monitor 내 Storage 요청을 전달합니다 |
-| `platform_ops.py` | 크로스플랫폼 OS 어댑터(`psutil` 조회 + OS별 예약 작업 제어) |
+| `platform_ops.py` | 크로스플랫폼 OS 어댑터(`psutil` 조회 + OS별 예약 작업 제어 + 공통 PowerShell·웹 위젯·트레이 재시작 도우미) |
+| `control-chat-ui/window_probe.py` | 창 제목(캡션) 조회·검색 단일 어댑터(`list_windows`·`find_window_by_caption`·`platform_backend`: Windows PowerShell / macOS osascript / Linux wmctrl·xdotool·AT-SPI) |
+| `control-chat-ui/caption_posix.py` | POSIX 데스크톱 공용 캡션 오버레이(Windows `caption.ps1`과 같은 `tmp/voice-caption.json` 계약, tkinter) |
 | `tray.py` | `pystray` 기반 크로스플랫폼 트레이 런처 |
 | `term_image.py` | 터미널 이미지 프로토콜 감지(`detect_protocol`)와 미리보기 렌더(`render_image`) 정본(Kitty·iTerm2·Sixel·하프블록) |
 
@@ -230,20 +232,49 @@ python tools/silent-hub/tray.py
 
 ### `platform_ops.py` (OS 어댑터)
 
-`get_platform_adapter(os_name=None)`가 `os.name`(`nt`/`darwin`/`posix`)에 맞는 어댑터를 돌려줍니다. 공통 인터페이스는 `name`, `list_scheduled_tasks()`, `start_task(name)`, `stop_task(name)`입니다.
+`get_platform_adapter(os_name=None)`가 현재 OS에 맞는 어댑터를 돌려줍니다. 인자를 생략하면 `os.name`이 아니라 `sys.platform`까지 보는 `platform_key()`(`windows`·`macos`·`linux`·`unsupported`)를 쓰므로, `os.name`이 `posix`인 macOS도 `MacOSAdapter`로 올바르게 갑니다. 공통 인터페이스는 `name`, `list_scheduled_tasks()`, `start_task(name)`, `stop_task(name)`입니다.
 
-| OS (`os.name`) | 어댑터 | 예약 작업 조회 | 시작·중지 |
+| OS (`platform_key()`) | 어댑터 | 예약 작업 조회 | 시작·중지 |
 | --- | --- | --- | --- |
-| Windows (`nt`) | `WindowsAdapter` | PowerShell `Get-ScheduledTask` (기존 `core.run_ps` 위임) | `Start-ScheduledTask`/`Stop-ScheduledTask` (Disabled 작업은 잠깐 Enable했다가 원래대로 되돌림) |
-| macOS (`darwin`) | `MacOSAdapter` | `launchctl list` + `~/Library/LaunchAgents/*.plist` | `launchctl bootstrap/bootout`(`gui/<uid>`), 구형·실패 시 `launchctl load -w`/`unload -w` |
-| Linux (`posix`) | `LinuxAdapter` | `systemctl --user list-units/list-timers --output=json`(미지원 시 텍스트 폴백) + `crontab -l` | `systemctl --user start/stop` (crontab 항목은 제어 대상이 아님) |
+| Windows (`windows`) | `WindowsAdapter` | PowerShell `Get-ScheduledTask` (기존 `core.run_ps` 위임) | `Start-ScheduledTask`/`Stop-ScheduledTask` (Disabled 작업은 잠깐 Enable했다가 원래대로 되돌림) |
+| macOS (`macos`) | `MacOSAdapter` | `launchctl list` + `~/Library/LaunchAgents/*.plist` | `launchctl bootstrap/bootout`(`gui/<uid>`), 구형·실패 시 `launchctl load -w`/`unload -w` |
+| Linux (`linux`) | `LinuxAdapter` | `systemctl --user list-units/list-timers --output=json`(미지원 시 텍스트 폴백) + `crontab -l` | `systemctl --user start/stop` (crontab 항목은 제어 대상이 아님) |
 
 - 공통 조회 함수: `iter_processes()`(프로세스 목록), `find_listening_ports()`(리스닝 포트), `has_psutil()`(설치 여부). `core.get_platform_adapter()` 등으로 `core`에서도 그대로 부릅니다.
 - `psutil`이 있으면 프로세스 목록·리스닝 포트를 `psutil`로 먼저 읽고, 없거나 권한이 없으면 `ps`(macOS·Linux) / PowerShell CIM(Windows), `ss`·`lsof`·`netstat`으로 안전하게 폴백합니다. 명령줄 매칭은 기존 `core.find_matches()`가 맡습니다.
+- Windows 전용이던 나머지 실행 도우미도 `platform_ops.py`에 크로스플랫폼 대응을 둡니다.
+  - `resolve_powershell()`·`run_powershell()`: Windows는 `powershell.exe`, macOS·Linux는 `pwsh`(PowerShell 7)가 있으면 실행하고, 없으면 `PlatformUnsupportedError`로 설치 안내를 담아 명확히 알립니다. `core.run_ps()`도 POSIX에서는 이 경로를 거칩니다.
+  - `terminate_process(pid)`: Windows는 `taskkill`, POSIX는 `SIGTERM`/`SIGKILL`. 예약 작업 서비스 시작·중지(`core_service`)도 비Windows에서는 `get_platform_adapter()`의 `start_task`/`stop_task`로 위임합니다.
+  - `open_web_widget(url, title_pattern=...)`: Windows는 기존 `platform-windows/open-web-widget.ps1`에 그대로 위임하고, macOS·Linux는 `window_probe`로 기존 창을 찾아 `osascript`/`wmctrl`/`xdotool`로 포커스하거나, 없으면 Chrome 계열을 `--app=<url> --window-size=420,760`으로 띄우고, 브라우저가 없으면 기본 브라우저로 엽니다. `platform-windows/launch_widget.py`도 POSIX에서는 이 도우미로 폴백합니다.
+  - `restart_tray()`: Windows는 기존 `restart-tray.ps1`에 맡기고, POSIX는 실행 중인 `tray.py`를 종료한 뒤 새로 띄웁니다. 찾지 못하면 재시작하지 않고 안내 문구를 돌려줍니다.
+  - 비Windows 프로세스 조회(`core_status.list_processes`)는 Linux `/proc`가 없으면 `ps` 기반 `iter_processes()`로 폴백하고, 예약 작업 상태는 launchd/systemd 어댑터에서 읽습니다.
+
+### 창 캡션·UI 탐지 어댑터 (`control-chat-ui/window_probe.py`)
+
+`control-chat-ui`·`remote-mcp`가 창 제목(캡션)으로 대상을 찾을 때 쓰는 단일 어댑터입니다. 공개 API는 `list_windows()`, `find_window_by_caption(pattern)`, `platform_backend()` 세 가지입니다.
+
+| OS | 백엔드 | 동작 |
+| --- | --- | --- |
+| Windows | PowerShell/Win32 | 기존 `Get-Process` `MainWindowTitle` 조회 경로 그대로(동작 변경 없음). `control_chat_ui.ps1` UIA 워커도 그대로 Windows 전용 경로로 남습니다 |
+| macOS | `osascript` | System Events로 앱별 창 제목을 읽습니다. 손쉬운 사용(Accessibility) 권한이 없으면 빈 목록으로 폴백합니다 |
+| Linux | `wmctrl -lp` → `xdotool search` → AT-SPI(`pyatspi`) | 도구가 없거나 헤드리스 세션이면 빈 목록으로 폴백합니다 |
+
+모든 외부 실행은 `shell=False` argv와 타임아웃을 쓰며, 도구·권한이 없어도 예외를 내지 않습니다. `control-chat-ui/server.py`는 비Windows에서 `status`를 이 캡션 탐색으로 응답하고, 나머지 UIA 동작(`inspect`·`read`·`send`·`voice`)은 "only available on Windows" 안내와 `platform_unsupported` 오류 코드를 돌려줍니다.
+
+### 공용 캡션 오버레이 (`control-chat-ui/caption_posix.py`)
+
+Windows의 `caption.ps1`과 같은 `tmp/voice-caption.json` 계약(`label`·`tone`·`expires_at`)을 읽는 POSIX 데스크톱 오버레이입니다. `core.spawn_caption_window()`가 Windows에서는 기존 `caption.ps1`을, POSIX에서는 `caption_posix.py`가 있을 때 tkinter 창을 띄웁니다. tkinter가 없거나 디스플레이에 닿지 못하면 조용히 종료하고 TUI Nexus 캡션은 그대로 동작합니다.
+
+### 검증 상태
+
+- Windows 기존 경로(`caption.ps1`·`control_chat_ui.ps1`·`open-web-widget.ps1`·`restart-tray.ps1`)는 동작·인자를 바꾸지 않았고 기존 회귀 테스트가 그대로 통과합니다.
+- macOS·Linux 백엔드는 모의 `subprocess` 출력으로 파싱·폴백을 단위 검증했지만, 실제 macOS/Linux GUI(데스크톱 세션·Accessibility 권한·WM)에서의 실행은 이 환경에 해당 GUI가 없어 **실기 미검증**입니다.
 
 ### Windows 전용으로 남은 것
 
 `platform-windows/tray-status.ps1`(Windows 작업 표시줄 네이티브 트레이)은 `tray.py`의 Windows 실기 전환이 확인될 때까지 그대로 둡니다. WinForms 메뉴, Job Object(`KILL_ON_JOB_CLOSE`), WMI 이벤트 감시, `tray-config.json` 목록 감시는 이 파일에만 있습니다.
+
+그 밖에 Windows API가 본질적으로 필요한 기능은 명확한 오류/미지원 안내로만 남깁니다: `control-chat-ui` UIA 워커의 읽기·전송·음성 버튼 조작, `macros.py`의 `SendInput` 실제 키 입력과 DPAPI 비밀값 복호화, `monitor-server.py`의 Windows 계정 인증(`LogonUserW`)과 미디어 키, Windows Sandbox.
 
 ## 아이폰 모니터 페이지
 
@@ -355,7 +386,9 @@ Get-ScheduledTask -TaskName 'silent-hub' | Select-Object TaskName, State
 - `tui.py`: `core.py` 위의 무의존성 경량 TUI의 진입점입니다 (`python tui.py [--once|--screensaver-once|--voice-once]`). Nexus·TUI Monitor(Storage 상세 포함)·M11·Settings 화면, 두벌식 한글 단축키(`[한]/[EN]` 배지), 공용 터미널 크기 클램핑, 코드레인·뉴럴 오브, Windows `ReadConsoleInputW` 입력을 지원합니다. 화면 렌더링은 `tui_style.py`·`tui_screensaver.py`·`tui_voice.py`·`tui_nexus.py`·`tui_monitor.py`·`tui_repo.py`·`tui_m11.py`·`tui_shell.py`로 나뉘어 있고, `tui.py`가 모든 공개 이름을 재수출합니다.
 - `tui_doom.py`: TUI의 숨은 이스터 에그(`iddqd`) 감지기(`IddqdDetector`)와 `doom-ascii` 런처(`launch_doom`)입니다. 에셋 탐색(`~/.silent-hub/doom/`·`SILENT_HUB_DOOM_DIR`·`SILENT_HUB_DOOM_WAD`), 실행 인자 구성(`build_doom_command`), 안내 화면, `y` 동의 시에만 공식 릴리스에서 `doom_ascii` 받기(`download_doom_ascii`)를 맡습니다. 바이너리·WAD는 저장소에 넣지 않습니다.
 - `tray.py`: `pystray` 기반 크로스플랫폼 트레이 런처입니다. 서비스 상태·시작/중지, 음성 백엔드 전환, 테마(가능할 때), Nexus 웹 열기, 종료를 `core.py` 호출로 제공합니다.
-- `platform_ops.py`: 크로스플랫폼 OS 어댑터입니다. `psutil` 우선 조회(`iter_processes`, `find_listening_ports`, `has_psutil`)와 Windows·macOS·Linux 예약 작업 어댑터(`get_platform_adapter`)를 제공합니다. 시스템 리소스 조회(`get_system_resources`)도 여기 있습니다.
+- `platform_ops.py`: 크로스플랫폼 OS 어댑터입니다. `psutil` 우선 조회(`iter_processes`, `find_listening_ports`, `has_psutil`), Windows·macOS·Linux 예약 작업 어댑터(`get_platform_adapter`), 공통 실행 도우미(`run_powershell`, `terminate_process`, `open_web_widget`, `restart_tray`)를 제공합니다. 시스템 리소스 조회(`get_system_resources`)도 여기 있습니다.
+- `control-chat-ui/window_probe.py`: 창 캡션 조회·검색 단일 어댑터(`list_windows`, `find_window_by_caption`, `platform_backend`)입니다. Windows는 기존 PowerShell 조회, macOS는 `osascript`, Linux는 `wmctrl`/`xdotool`/AT-SPI 폴백을 씁니다.
+- `control-chat-ui/caption_posix.py`: POSIX 데스크톱용 공용 캡션 오버레이입니다(Windows `caption.ps1`과 같은 `tmp/voice-caption.json` 계약).
 - `requirements-tray.txt`: `tray.py`·`platform_ops.py`의 선택 의존성(`pystray`, `Pillow`, `psutil`)입니다.
 - `platform-windows/tray-status.ps1`: Windows 네이티브 아이콘 프로그램 본체입니다. Windows Job Object(`KILL_ON_JOB_CLOSE`)로 강제 종료 시 고아 프로세스를 방지하며, 더블클릭 시 TUI를 열고 업데이트 확인 시 로딩 툴팁/풍선 알림과 기존 TUI 자동 종료를 처리합니다. 트레이 메뉴에는 상태 요약 1줄과 이상 경고만 두고 개별 프로세스 목록은 두지 않습니다.
 - `repo-size.py`: 저장소 폴더별 용량을 깊이 조절해 보여 주는 서브기능입니다.

@@ -79,6 +79,9 @@ def start_service(svc):
         raise RuntimeError("no scheduled task for this service")
     if svc["task"] in _core().PROTECTED_TASKS:
         raise RuntimeError("protected task")
+    if os.name != "nt":
+        # macOS launchctl·Linux systemctl 어댑터로 위임한다(같은 공통 인터페이스).
+        return _core().get_platform_adapter().start_task(svc["task"])
     out = _core().run_ps(
         "$t=Get-ScheduledTask -TaskName %s -ErrorAction Stop;"
         "if([string]$t.State -eq 'Running'){'already-running';return};"
@@ -104,6 +107,12 @@ def stop_service(config_path, svc):
         procs, _ = _core().query_system(services)
     pids = [m["pid"] for m in _core().find_matches(svc, procs)
             if m["pid"] != os.getpid()]
+    if os.name != "nt":
+        if svc["task"]:
+            _core().get_platform_adapter().stop_task(svc["task"])
+        for pid in pids:
+            _core().terminate_process(pid)
+        return pids
     parts = []
     if svc["task"]:
         parts.append("Stop-ScheduledTask -TaskName %s "

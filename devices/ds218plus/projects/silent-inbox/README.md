@@ -11,7 +11,7 @@
 | 파일 | 역할 |
 | --- | --- |
 | `server.py` | 서버 본체 (비밀 톡방, 로그 수신 `POST /api/log`, 상태 확인 `GET /healthz`) |
-| `run.sh` | 감시 루프. 이미 떠 있으면 바로 종료하고, 서버가 죽으면 5초 뒤 다시 띄움 |
+| `run.sh` | 감시 루프. 이미 떠 있으면 바로 종료하고, 서버가 죽으면 1s → 5s → 30s 백오프로 최대 3회 다시 띄운 뒤 멈추고 실패를 한 번 기록함. `server.log`는 1 MB × 3개 회전, 회전본 14일 삭제 |
 | `decrypt-log.py` | 셋업 로그 복호화 도구. 저장소 원본은 [tools/decrypt-log](../../../../tools/decrypt-log/README.md), NAS 배포본은 이 폴더에 둠 (개인키 필요) |
 | `check_log_arrivals.py` | VM에서 도는 도착 감시. NAS 도착 기록에서 새 건만 골라 assistant에게 알림 |
 | `telegram-notify.env.example` | 텔레그램 알림 설정 형식 (값은 NAS의 `telegram-notify.env`에만 둠) |

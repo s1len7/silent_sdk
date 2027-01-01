@@ -21,6 +21,7 @@ import shutil
 import subprocess
 import sys
 import time
+import webbrowser
 
 try:  # 선택 의존성: requirements-tray.txt (없어도 OS 명령 폴백으로 동작)
     import psutil  # type: ignore
@@ -87,6 +88,92 @@ def _json_or_none(text):
         return json.loads(text)
     except (ValueError, TypeError):
         return None
+
+
+# --- OS 분류·도우미 실행 (플랫폼 공통 단일 정본) ---
+
+
+class PlatformUnsupportedError(OSError):
+    """이 OS에는 해당 도우미가 없다는 명확한 오류(임포트·메뉴 렌더를 깨지 않는다)."""
+
+
+def platform_key(platform_name=None):
+    """플랫폼 이름을 `windows`/`macos`/`linux`/`unsupported`로 정규화한다.
+
+    `os.name`은 macOS에서도 `posix`라서 darwin 구분은 `sys.platform`으로 한다.
+    인자로 `nt`/`darwin`/`posix` 같은 이름을 직접 넘길 수도 있다.
+    """
+    if platform_name is not None:
+        key = str(platform_name).strip().lower()
+        if key in ("nt", "windows", "win32"):
+            return "windows"
+        if key in ("darwin", "macos", "mac", "osx"):
+            return "macos"
+        if key in ("posix", "linux", "linux2", "freebsd", "openbsd", "netbsd"):
+            return "linux"
+        return "unsupported"
+    if os.name == "nt":
+        return "windows"
+    if sys.platform == "darwin":
+        return "macos"
+    if sys.platform.startswith("linux"):
+        return "linux"
+    return "unsupported"
+
+
+def resolve_powershell():
+    """사용할 PowerShell 실행 파일 경로. Windows는 powershell(.exe), POSIX는 pwsh."""
+    if os.name == "nt":
+        return (shutil.which("powershell.exe") or shutil.which("powershell")
+                or shutil.which("pwsh"))
+    return shutil.which("pwsh")
+
+
+def run_powershell(script, timeout=30):
+    """PowerShell 스크립트를 OS 공통으로 실행한다(없으면 명확한 오류)."""
+    exe = resolve_powershell()
+    if not exe:
+        raise PlatformUnsupportedError(
+            "PowerShell is not available on this OS; install pwsh (PowerShell 7) "
+            "or use the native platform adapter")
+    kwargs = {
+        "capture_output": True,
+        "text": True,
+        "errors": "replace",
+        "timeout": timeout,
+    }
+    if os.name == "nt":
+        kwargs["creationflags"] = 0x08000000
+    res = subprocess.run(
+        [exe, "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", str(script)],
+        **kwargs,
+    )
+    if res.returncode != 0:
+        detail = (res.stderr or res.stdout or "").strip()[:400]
+        raise RuntimeError(detail or "PowerShell command failed")
+    return (res.stdout or "").strip()
+
+
+def terminate_process(pid, force=True):
+    """프로세스를 종료한다. Windows는 taskkill, POSIX는 SIGTERM/SIGKILL."""
+    try:
+        pid = int(pid)
+    except (TypeError, ValueError):
+        return False
+    if pid <= 0 or pid == os.getpid():
+        return False
+    if os.name == "nt":
+        cmd = ["taskkill", "/PID", str(pid), "/T"]
+        if force:
+            cmd.append("/F")
+        rc, _out, _err = _run_capture(cmd, timeout=10)
+        return rc == 0
+    import signal  # noqa: PLC0415
+    try:
+        os.kill(pid, signal.SIGKILL if force else signal.SIGTERM)
+        return True
+    except OSError:  # 이미 종료됐거나 권한이 없으면 False
+        return False
 
 
 # --- 프로세스·리스닝 포트 공통 조회 (psutil 우선, 미설치 시 OS 명령 폴백) ---
@@ -596,14 +683,231 @@ class LinuxAdapter:
 
 
 def get_platform_adapter(os_name=None):
-    """os.name(`nt`/`darwin`/`posix`)에 맞는 OS 어댑터를 돌려준다."""
-    key = str(os_name if os_name is not None else os.name).strip().lower()
-    if key in ("nt", "windows", "win32"):
-        return WindowsAdapter()
-    if key in ("darwin", "macos", "mac"):
-        return MacOSAdapter()
-    return LinuxAdapter()
+    """현재 OS에 맞는 예약 작업 어댑터를 돌려준다.
 
+    인자를 생략하면 `os.name`이 아니라 `sys.platform`까지 보는 `platform_key()`를
+    쓴다(macOS는 `os.name`이 `posix`라서 darwin 구분이 필요하다).
+    """
+    key = platform_key(os_name) if os_name is not None else platform_key()
+    if key == "windows":
+        return WindowsAdapter()
+    if key == "macos":
+        return MacOSAdapter()
+    if key == "linux":
+        return LinuxAdapter()
+    raise PlatformUnsupportedError(
+        f"scheduled-task adapter is not available on this platform: {sys.platform!r}")
+
+
+# --- 웹 위젯 창 열기·포커스 (Windows PowerShell 위젯 실행기의 크로스플랫폼 대응) ---
+
+WIDGET_WINDOW_SIZE = "420,760"
+_CHROME_CANDIDATES = (
+    "google-chrome",
+    "google-chrome-stable",
+    "chromium",
+    "chromium-browser",
+    "chrome",
+    "microsoft-edge",
+    "microsoft-edge-stable",
+    "brave-browser",
+)
+
+
+def _safe_processes():
+    """iter_processes()의 예외를 빈 목록으로 바꾼다(메뉴·재시작을 깨지 않는다)."""
+    try:
+        yield from iter_processes()
+    except Exception:  # 프로세스 조회 실패는 호출자가 빈 목록으로 폴백한다
+        return
+
+
+def _escape_applescript(value):
+    """AppleScript 문자열 리터럴 안의 따옴표·역슬래시를 이스케이프한다."""
+    return str(value).replace("\\", "\\\\").replace('"', '\\"')
+
+
+def _focus_window(window, runner=None, key=None):
+    """이미 열린 위젯 창을 포커스한다(가능할 때만). 성공 여부를 돌려준다."""
+    key = key or platform_key()
+    if runner is not None:  # 테스트 주입: (argv) -> (rc, stdout, stderr)
+        run_capture = runner
+    else:
+        run_capture = lambda argv: _run_capture(argv, timeout=10)  # noqa: E731
+    if key == "macos":
+        app = str((window or {}).get("app") or "").strip()
+        if not app or not shutil.which("osascript"):
+            return False
+        script = f'tell application "{_escape_applescript(app)}" to activate'
+        rc, _out, _err = run_capture(["osascript", "-e", script])
+        return rc == 0
+    if key == "linux":
+        wid = str((window or {}).get("id") or "").strip()
+        if not wid:
+            return False
+        wmctrl = shutil.which("wmctrl")
+        if wmctrl:
+            rc, _out, _err = run_capture([wmctrl, "-ia", wid])
+            if rc == 0:
+                return True
+        xdotool = shutil.which("xdotool")
+        if xdotool:
+            rc, _out, _err = run_capture([xdotool, "windowactivate", "--sync", wid])
+            return rc == 0
+    return False
+
+
+def open_web_widget(url, title_pattern="", match_tab=False, *, width=420, height=760,
+                    base_dir=None, platform_name=None, which=None, runner=None,
+                    popen=None, finder=None, opener=None):
+    """웹 위젯 창(세로 Chrome `--app=`)을 열거나 이미 있으면 포커스한다.
+
+    Windows는 기존 `platform-windows/open-web-widget.ps1`에 그대로 위임한다.
+    macOS·Linux는 window_probe 캡션 탐색으로 기존 창을 찾고, 없으면 Chrome 계열
+    브라우저를 `--app=<url>`로 띄우며, 브라우저가 없으면 기본 브라우저로 연다.
+    모든 외부 실행은 shell=False argv다.
+    """
+    url = str(url or "").strip()
+    if not url:
+        return {"ok": False, "opened": "none", "message": "url is required"}
+    key = platform_key(platform_name) if platform_name is not None else platform_key()
+    here = os.path.abspath(base_dir) if base_dir else HERE
+    if key == "windows":
+        script = os.path.join(here, "platform-windows", "open-web-widget.ps1")
+        if not os.path.isfile(script):
+            return {"ok": False, "opened": "none",
+                    "message": f"open-web-widget.ps1 not found: {script}"}
+        exe = resolve_powershell()
+        if not exe:
+            return {"ok": False, "opened": "none",
+                    "message": "PowerShell is not available on this OS"}
+        cmd = [exe, "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", script,
+               "-Url", url, "-TitlePattern", str(title_pattern or url),
+               "-Width", str(int(width)), "-Height", str(int(height))]
+        if match_tab:
+            cmd.append("-MatchTab")
+        run = runner or subprocess.run
+        kwargs = {"capture_output": True, "text": True, "timeout": 60}
+        if os.name == "nt":
+            kwargs["creationflags"] = 0x08000000
+        try:
+            res = run(cmd, **kwargs)
+        except (OSError, subprocess.SubprocessError) as exc:
+            return {"ok": False, "opened": "none", "message": str(exc)[:200]}
+        rc = int(getattr(res, "returncode", 1))
+        out = (getattr(res, "stdout", "") or getattr(res, "stderr", "") or "").strip()
+        return {"ok": rc == 0, "opened": "widget" if rc == 0 else "none",
+                "message": out[:200]}
+    pattern = str(title_pattern or url)
+    if finder is not None:
+        found = finder(pattern)
+    else:
+        found = None
+        try:
+            probe_dir = os.path.join(here, "control-chat-ui")
+            if probe_dir not in sys.path:
+                sys.path.insert(0, probe_dir)
+            import window_probe  # noqa: PLC0415
+            found = window_probe.find_window_by_caption(pattern)
+        except Exception:  # 캡션 탐색 도우미가 없거나 실패하면 새 창 열기로 폴백
+            found = None
+    if found:
+        focused = _focus_window(found, runner=runner, key=key)
+        return {"ok": True, "opened": "focused", "focused": bool(focused), "window": found}
+    lookup = which or shutil.which
+    browser = None
+    for name in _CHROME_CANDIDATES:
+        found_bin = lookup(name)
+        if found_bin:
+            browser = found_bin
+            break
+    if browser:
+        spawn = popen or subprocess.Popen
+        try:
+            proc = spawn(
+                [browser, f"--app={url}", f"--window-size={int(width)},{int(height)}"],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                start_new_session=True,
+            )
+        except OSError as exc:
+            return {"ok": False, "opened": "none", "message": str(exc)[:200]}
+        return {"ok": True, "opened": "app-window", "browser": browser,
+                "pid": getattr(proc, "pid", None)}
+    open_url = opener or webbrowser.open
+    try:
+        opened = bool(open_url(url))
+    except Exception as exc:  # 기본 브라우저 열기 실패는 안내만 돌려준다
+        return {"ok": False, "opened": "none", "message": str(exc)[:200]}
+    return {"ok": True, "opened": "browser" if opened else "none",
+            "message": "" if opened else "no browser could be opened"}
+
+
+# --- 트레이 재시작 (Windows restart-tray.ps1 + POSIX tray.py 재기동) ---
+
+
+def restart_tray(config_path=None, base_dir=None, *, runner=None, popen=None,
+                 processes=None):
+    """트레이를 다시 시작한다.
+
+    Windows는 기존 `restart-tray.ps1`(예약 작업 재시작)에 그대로 맡긴다.
+    POSIX는 실행 중인 `tray.py`(pystray)를 종료하고 새로 띄운다. 찾지 못하면
+    명확한 안내를 결과에 담아 돌려준다(예외로 메뉴·HTTP 핸들러를 깨지 않는다).
+    """
+    here = os.path.abspath(base_dir) if base_dir else HERE
+    config_path = os.path.abspath(config_path) if config_path else os.path.join(
+        here, "tray-config.json")
+    if os.name == "nt":
+        script = os.path.join(here, "restart-tray.ps1")
+        if not os.path.isfile(script):
+            return {"ok": False, "restarted": False,
+                    "message": f"restart-tray.ps1 not found: {script}"}
+        exe = resolve_powershell()
+        if not exe:
+            return {"ok": False, "restarted": False,
+                    "message": "PowerShell is not available on this OS"}
+        cmd = [exe, "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", script]
+        run = runner or subprocess.run
+        kwargs = {"capture_output": True, "text": True, "timeout": 90}
+        if os.name == "nt":
+            kwargs["creationflags"] = 0x08000000
+        try:
+            res = run(cmd, **kwargs)
+        except (OSError, subprocess.SubprocessError) as exc:
+            return {"ok": False, "restarted": False, "message": str(exc)[:200]}
+        rc = int(getattr(res, "returncode", 1))
+        out = (getattr(res, "stdout", "") or getattr(res, "stderr", "") or "").strip()
+        return {"ok": rc == 0, "restarted": rc == 0, "message": out[:200]}
+    tray_script = os.path.join(here, "tray.py")
+    if not os.path.isfile(tray_script):
+        return {"ok": False, "restarted": False,
+                "message": f"tray.py not found: {tray_script}"}
+    procs = list(processes) if processes is not None else list(_safe_processes())
+    pids = []
+    for proc in procs:
+        cmd = str(proc.get("cmd") or "")
+        name = os.path.basename(str(proc.get("name") or ""))
+        if "tray.py" not in cmd and name != "tray.py":
+            continue
+        pid = int(proc.get("pid") or 0)
+        if pid > 0 and pid != os.getpid():
+            pids.append(pid)
+    if not pids:
+        return {"ok": False, "restarted": False, "pids": [],
+                "message": "no running tray.py process found; start it manually"}
+    for pid in pids:
+        terminate_process(pid)
+    spawn = popen or subprocess.Popen
+    kwargs = {"stdout": subprocess.DEVNULL, "stderr": subprocess.DEVNULL}
+    if os.name != "nt":
+        kwargs["start_new_session"] = True
+    try:
+        proc = spawn([sys.executable, tray_script, "--config", config_path], **kwargs)
+    except OSError as exc:
+        return {"ok": False, "restarted": False, "pids": pids,
+                "message": f"failed to start tray: {exc}"[:200]}
+    return {"ok": True, "restarted": True, "pids": pids,
+            "pid": getattr(proc, "pid", None), "message": "tray restarted"}
 
 # ---------------------------------------------------------------------------
 # 시스템 리소스(CPU·RAM·디스크·가동시간) 조회 단일 정본

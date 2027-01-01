@@ -130,6 +130,9 @@ cat > "$plist" <<EOF
     <true/>
     <key>KeepAlive</key>
     <true/>
+    <!-- launchd에는 재시작 횟수 상한이 없어, 대신 재기동 간격을 30초로 제한한다 (§5 백오프) -->
+    <key>ThrottleInterval</key>
+    <integer>30</integer>
     <key>StandardOutPath</key>
     <string>$proxy_dir/proxy.log</string>
     <key>StandardErrorPath</key>
