@@ -98,8 +98,10 @@ concurrency:
 
 ### 5.2 `SILENT_INBOX_TOKEN` 회전
 
-- [ ] 인박스 서버에서 쓰기 토큰을 새로 발급하고, `devices/` 하드코딩 제거 때 폐기 대상이 된 옛 토큰을 막는다(옛 값은 git 히스토리에 남아 있다: `c5eef833`, `55648f15`, `e29f23d4`).
-- [ ] 각 장비의 `.env`(또는 Bitwarden)에 새 `SILENT_INBOX_TOKEN`을 넣고 셋업 로그 번들 1건이 전송되는지, 옛 토큰은 거부되는지 확인한다. 사용처: `devices/_shared/setup_log_shipper.sh`, `devices/generic-windows/scripts/setup-log-shipper.ps1`, `devices/generic-windows/scripts/setup-debug-inbox.ps1`. [`.env.example`](../.env.example)에는 `SILENT_INBOX_URL`만 있고 토큰 항목이 없다(빈 `# SILENT_INBOX_TOKEN=` 추가는 코드 PR로 가능).
+- [ ] 인박스 서버(NAS `silent-inbox/log-token.txt`)의 쓰기 전용 토큰을 새 값으로 바꾼다. 옛 값은 `devices/` 하드코딩 제거 때 폐기 대상이었고 git 히스토리에 남아 있다(`c5eef833`, `55648f15`, `e29f23d4`).
+- [ ] 서버를 재시작해야 새 토큰이 적용된다 — `server.py`는 시작할 때만 `log-token.txt`를 읽는다. 절차는 [silent-inbox README](../devices/ds218plus/projects/silent-inbox/README.md)의 배포 절을 따른다: `ssh silent-nas.local 'pkill -f "python3 server.py"; sleep 6; curl -s http://127.0.0.1:6874/healthz'` (`run.sh` 감시 루프가 5초 뒤 다시 띄움).
+- [ ] 각 장비에 새 값을 넣는다. 아래 스크립트들은 Bitwarden을 읽지 않고 **환경변수 또는 상위 폴더의 `.env`**(스크립트 위치에서 위로 올라가며 탐색)만 읽으며, 환경변수에 옛 값이 있으면 그 값이 우선한다. 사용처: `devices/_shared/setup_log_shipper.sh`, `devices/generic-windows/scripts/setup-log-shipper.ps1`, `devices/generic-windows/scripts/setup-debug-inbox.ps1`. [`.env.example`](../.env.example)에는 `SILENT_INBOX_URL`만 있고 토큰 항목이 없다(빈 `# SILENT_INBOX_TOKEN=` 추가는 코드 PR로 가능).
+- [ ] 새 토큰으로 셋업 로그 번들 1건이 전송되는지, 옛 토큰은 거부되는지 확인한다.
 
 ## 6. 문서 색인 (`llms.txt`)
 
