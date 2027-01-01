@@ -43,6 +43,7 @@ flowchart TD
 │  ├─ rules/                  ← 주제별 상세 규칙 (How) · 법령 참고 포함
 │  ├─ agents/                 ← 서브에이전트 정의
 │  ├─ output-styles/          ← 출력 스타일
+│  ├─ memory/                 ← 저장소 공용 메모리 (정제 공용 파일만 추적, 로컬 누적은 git 제외)
 │  └─ skills-lock.json        ← adapted/external 스킬 장부
 ├─ docs/                      ← 사람·지시자 문서 + 에이전트 운영 안내 (Git 추적)
 │  ├─ agent/                  ← 사람이 읽는 3분할 안내

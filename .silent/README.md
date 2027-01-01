@@ -11,6 +11,7 @@
 | `rules/` | 주제별 상세 규칙(How)과 에이전트별 전용 지침(`rules/agents/`) | [rules/README.md](rules/README.md) |
 | `agents/` | Claude Code 전용 서브에이전트 정의 | [agents/README.md](agents/README.md) |
 | `output-styles/` | Claude Code 전용 출력 스타일 정의 | [output-styles/README.md](output-styles/README.md) |
+| `memory/` | 저장소 공용 메모리 — 정제된 공용 파일만 추적, 누적 로컬 기록은 git 제외 | [memory/README.md](memory/README.md) |
 | `skills-lock.json` | adapted/external 스킬 출처·라이선스·로컬 해시 장부 | 아래 "두 `skills-lock.json`의 차이" |
 | `README.md` | 이 문서 — `.silent/` 구성과 진입점 안내 | — |
 
@@ -20,6 +21,7 @@
 ├─ rules/               # 주제별 상세 규칙 (How) + agents/ (에이전트별 전용 지침)
 ├─ agents/              # Claude Code 서브에이전트 정의 (docs-reviewer.md)
 ├─ output-styles/       # Claude Code 출력 스타일 (silent-report.md)
+├─ memory/              # 저장소 공용 메모리 (정제 공용 파일만 추적, 로컬 누적은 git 제외)
 └─ skills-lock.json     # adapted/external 스킬 기록
 ```
 
@@ -45,6 +47,7 @@
 
 ## 관련 문서
 
+- 저장소 공용 메모리: [memory/README.md](memory/README.md)
 - 사람이 읽는 3분할 안내: [docs/agent/README.md](../docs/agent/README.md)
 - 에이전트 표준 위치(`AGENTS.md` 로더·스킬): [.agents/README.md](../.agents/README.md)
 - 정션·도구별 로딩 설계: [docs/architecture/agent-workspace-structure.md](../docs/architecture/agent-workspace-structure.md)

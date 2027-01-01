@@ -41,7 +41,7 @@ AI 에이전트 작업 공간의 진입점 폴더다. 업계 표준 위치인 �
 
 ## 관련 문서
 
-- 규칙(`.silent/rules/`)·서브에이전트(`.silent/agents/`)·출력 스타일(`.silent/output-styles/`)·`skills-lock.json` 구성: [.silent/README.md](../.silent/README.md)
+- 규칙(`.silent/rules/`)·서브에이전트(`.silent/agents/`)·출력 스타일(`.silent/output-styles/`)·공용 메모리(`.silent/memory/`)·`skills-lock.json` 구성: [.silent/README.md](../.silent/README.md)
 - 3분할(`.agents/`·`.silent/`·`docs/agent/`) 개념과 폴더 배치 안내: [docs/agent/README.md](../docs/agent/README.md)
 - 에이전트별 로딩 방식과 `.claude/` 정션 설계: [agent-workspace-structure.md](../docs/architecture/agent-workspace-structure.md)
 - 규칙·스킬·지침의 상하관계: [docs/agent/README.md](../docs/agent/README.md#지침규칙스킬-상하관계)
