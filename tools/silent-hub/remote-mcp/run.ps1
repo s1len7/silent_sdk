@@ -12,6 +12,7 @@ $ErrorActionPreference = 'Stop'
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..')).Path
 . (Join-Path $repoRoot 'tools\silent-log\silent-log.ps1')
 . (Join-Path $repoRoot 'tools\bw-session\Get-SilentSecret.ps1')
+. (Join-Path $repoRoot 'devices\_shared\lib-python.ps1')
 
 function Invoke-BridgeOnce {
     # 이미 떠 있으면 중복 기동하지 않는다 (예약 작업 수동 실행·재시작 겹침 방지)
@@ -40,30 +41,15 @@ function Invoke-BridgeOnce {
     $env:REMOTE_BRIDGE_TOKEN = $token
 
     Set-Location $PSScriptRoot
-    $candidates = @(
-        (Join-Path $env:LOCALAPPDATA 'Programs\Python\Python312\python.exe'),
-        (Join-Path $env:LOCALAPPDATA 'Programs\Python\Python313\python.exe'),
-        (Join-Path $env:LOCALAPPDATA 'Programs\Python\Python311\python.exe')
-    )
-    $python = $candidates | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
+    $python = Resolve-PythonExe
     if (-not $python) {
-        $cmd = Get-Command python -ErrorAction SilentlyContinue
-        if ($cmd -and $cmd.Source -notlike '*\WindowsApps\*') {
-            $python = $cmd.Source
-        }
-    }
-    if (-not $python) {
-        $pyLauncher = Get-Command py -ErrorAction SilentlyContinue
-        if ($pyLauncher) {
-            Write-LogConsole 'remote-mcp' 'starting server.py via py -3'
-            & $pyLauncher.Source -3 server.py
-            return $LASTEXITCODE
-        }
-        Write-LogConsole 'remote-mcp' 'ERROR: real Python executable not found (checked LOCALAPPDATA Python311-313, PATH non-WindowsApps, and py -3).'
+        Write-LogConsole 'remote-mcp' 'ERROR: real Python executable not found (checked .venv, Python installs, py -3, python3/python on PATH without WindowsApps).'
         return 1
     }
-    Write-LogConsole 'remote-mcp' "starting server.py via $python"
-    & $python server.py
+    Write-LogConsole 'remote-mcp' "starting server.py via $($python.Exe)"
+    $pyExe = $python.Exe
+    $pyArgs = @($python.Args)
+    & $pyExe @pyArgs server.py
     $serverExit = $LASTEXITCODE
     Write-LogConsole 'remote-mcp' "server.py exited with code $serverExit"
     return $serverExit

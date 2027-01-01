@@ -18,6 +18,7 @@ $scriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 $coreDir = Split-Path -Parent $scriptDir
 $repoRoot = Split-Path -Parent (Split-Path -Parent $coreDir)
 . (Join-Path $repoRoot 'tools\silent-log\silent-log.ps1')
+. (Join-Path $repoRoot 'devices\_shared\lib-python.ps1')
 $configPath = Join-Path $coreDir 'tray-config.json'
 $script:appName = 'silent-hub'
 $script:taskName = ''
@@ -187,15 +188,14 @@ function Start-MonitorServer {
         $iar = $client.BeginConnect('127.0.0.1', $script:monitorPort, $null, $null)
         if ($iar.AsyncWaitHandle.WaitOne(300)) { $client.EndConnect($iar); return }
     } catch { Write-Verbose $_.Exception.Message } finally { $client.Close() }
-    $pythonw = Get-ChildItem "$env:LOCALAPPDATA\Programs\Python\Python3*\pythonw.exe" -ErrorAction SilentlyContinue |
-        Sort-Object FullName -Descending | Select-Object -First 1
+    $pythonw = Resolve-PythonExe -Windowed
     if (-not $pythonw) {
         Write-LogConsole 'silent-hub' 'WARN pythonw.exe not found, monitor server skipped'
         return
     }
     if ($PSCmdlet.ShouldProcess('monitor-server.py', 'Start')) {
         Get-MonitorToken | Out-Null
-        $script:monitorProc = Start-Process -FilePath $pythonw.FullName `
+        $script:monitorProc = Start-Process -FilePath $pythonw.Exe `
             -ArgumentList "`"$monitorScript`" --port $script:monitorPort" `
             -PassThru
         Register-ChildProcess -Proc $script:monitorProc -Label 'monitor-server'
@@ -339,6 +339,7 @@ function Test-ModuleRunning {
 function Invoke-ModuleEnsure {
     $cfg = Get-TrayConfig
     if ($null -eq $cfg -or $null -eq $cfg.services) { return }
+    $python = Resolve-PythonExe
     $inactiveVoice = @{}
     if ($null -ne $cfg.voice -and $null -ne $cfg.voice.backends) {
         $activeVoice = [string]$cfg.voice.backend
@@ -357,8 +358,16 @@ function Invoke-ModuleEnsure {
                 $script:moduleProcs.Remove($name)
                 Write-LogConsole 'silent-hub' "voice backend stopped (inactive) name=$name"
             } elseif (Test-ModuleRunning $svc) {
-                try { & python (Join-Path $coreDir 'cli.py') stop $name 2>$null | Out-Null } catch { Write-Verbose $_.Exception.Message }
-                Write-LogConsole 'silent-hub' "voice backend stopped via cli (inactive) name=$name"
+                if ($python) {
+                    try {
+                        $pyExe = $python.Exe
+                        $pyArgs = @($python.Args)
+                        & $pyExe @pyArgs (Join-Path $coreDir 'cli.py') stop $name 2>$null | Out-Null
+                        Write-LogConsole 'silent-hub' "voice backend stopped via cli (inactive) name=$name"
+                    } catch { Write-Verbose $_.Exception.Message }
+                } else {
+                    Write-LogConsole 'silent-hub' "WARN python executable not found, voice backend stop skipped name=$name"
+                }
             }
             continue
         }
@@ -371,7 +380,10 @@ function Invoke-ModuleEnsure {
             $file = [string]$svc.launch.file
             $argStr = [string]$svc.launch.args
             $exe = switch ($file) {
-                'pythonw' { (Get-Command pythonw.exe -ErrorAction SilentlyContinue).Source }
+                'pythonw' {
+                    $windowed = Resolve-PythonExe -Windowed
+                    if ($windowed) { $windowed.Exe }
+                }
                 'powershell' { 'conhost.exe' }
                 'cmd' { 'conhost.exe' }
                 default { $file }
@@ -850,19 +862,38 @@ $timer.Stop(); $timer.Dispose()
             $script:voiceSwitchBusy = $true
             $clickedItem = $this
             $clickedItem.Enabled = $false
+            $target = [string]$voiceTarget
             $voiceLogPath = Join-Path $scriptDir 'tray-events.log'
-            Write-LogfmtFile $voiceLogPath 'info' 'voice-switch-click' @{ backend = $voiceTarget }
+            Write-LogfmtFile $voiceLogPath 'info' 'voice-switch-click' @{ backend = $target }
+            $python = Resolve-PythonExe
+            if (-not $python) {
+                $script:voiceSwitchBusy = $false
+                $clickedItem.Enabled = $true
+                Write-LogfmtFile $voiceLogPath 'error' 'voice-switch-failed' @{ backend = $target; error = 'python executable not found' }
+                [System.Windows.Forms.MessageBox]::Show(
+                    "음성 백엔드 전환 실패 ($target).`n`nPython 실행 파일을 찾지 못했습니다.`nLog: $voiceLogPath",
+                    $script:appName,
+                    [System.Windows.Forms.MessageBoxButtons]::OK,
+                    [System.Windows.Forms.MessageBoxIcon]::Error) | Out-Null
+                return
+            }
+            $voicePythonExe = [string]$python.Exe
+            $voicePythonArgs = @($python.Args)
+            Write-LogfmtFile $voiceLogPath 'info' 'voice-switch-python' @{ backend = $target; exe = $voicePythonExe; args = ($voicePythonArgs -join ' ') }
             try {
                 $job = Start-Job -ScriptBlock {
                     $dir = $using:coreDir
-                    $backend = $using:voiceTarget
-                    $out = & python (Join-Path $dir 'cli.py') voice-switch $backend 2>&1
-                    return @{ code = $LASTEXITCODE; out = (($out | Out-String).Trim()) }
+                    $backend = $using:target
+                    $exe = $using:voicePythonExe
+                    $prefixArgs = @($using:voicePythonArgs)
+                    $out = & $exe @prefixArgs (Join-Path $dir 'cli.py') voice-switch $backend 2>&1
+                    $code = if ($null -ne $LASTEXITCODE) { $LASTEXITCODE } else { -1 }
+                    return @{ code = $code; out = (($out | Out-String).Trim()) }
                 }
             } catch {
                 $script:voiceSwitchBusy = $false
                 $clickedItem.Enabled = $true
-                Write-LogfmtFile $voiceLogPath 'error' 'voice-switch-failed' @{ backend = $voiceTarget; error = $_.Exception.Message }
+                Write-LogfmtFile $voiceLogPath 'error' 'voice-switch-failed' @{ backend = $target; error = $_.Exception.Message }
                 return
             }
             $voiceTimer = New-Object System.Windows.Forms.Timer
@@ -872,18 +903,22 @@ $timer.Stop(); $timer.Dispose()
                 $voiceTimer.Stop(); $voiceTimer.Dispose()
                 try {
                     $res = Receive-Job $job -ErrorAction Stop
-                    if ($res.code -eq 0) {
-                        Write-LogfmtFile $voiceLogPath 'info' 'voice-switch' @{ backend = $voiceTarget }
+                    if ($res -and $res.code -eq 0) {
+                        Write-LogfmtFile $voiceLogPath 'info' 'voice-switch' @{ backend = $target }
                     } else {
-                        Write-LogfmtFile $voiceLogPath 'error' 'voice-switch-failed' @{ backend = $voiceTarget; code = $res.code; error = $res.out }
+                        $code = if ($res) { $res.code } else { 'unknown' }
+                        $detail = if ($res -and $res.out) { $res.out } else { '(no output)' }
+                        Write-LogfmtFile $voiceLogPath 'error' 'voice-switch-failed' @{ backend = $target; code = $code; error = $detail }
                         [System.Windows.Forms.MessageBox]::Show(
-                            "음성 백엔드 전환 실패 ($voiceTarget).`n`n$($res.out)`nLog: $voiceLogPath",
-                            $script:appName) | Out-Null
+                            "음성 백엔드 전환 실패 ($target, exit $code).`n`n$detail`nLog: $voiceLogPath",
+                            $script:appName,
+                            [System.Windows.Forms.MessageBoxButtons]::OK,
+                            [System.Windows.Forms.MessageBoxIcon]::Error) | Out-Null
                     }
                 } catch {
-                    Write-LogfmtFile $voiceLogPath 'error' 'voice-switch-failed' @{ backend = $voiceTarget; error = $_.Exception.Message }
+                    Write-LogfmtFile $voiceLogPath 'error' 'voice-switch-failed' @{ backend = $target; error = $_.Exception.Message }
                     [System.Windows.Forms.MessageBox]::Show(
-                        "음성 백엔드 전환 실패 ($voiceTarget).`n`nError: $($_.Exception.Message)`nLog: $voiceLogPath",
+                        "음성 백엔드 전환 실패 ($target).`n`nError: $($_.Exception.Message)`nLog: $voiceLogPath",
                         $script:appName,
                         [System.Windows.Forms.MessageBoxButtons]::OK,
                         [System.Windows.Forms.MessageBoxIcon]::Error) | Out-Null
@@ -1203,12 +1238,17 @@ function Close-TuiProcess {
 
 function Open-Tui {
     try {
-        $python = Get-ChildItem "$env:LOCALAPPDATA\Programs\Python\Python3*\python.exe" -ErrorAction SilentlyContinue |
-            Sort-Object FullName -Descending | Select-Object -First 1
-        $pythonCmd = if ($python) { $python.FullName } else { 'python' }
+        $python = Resolve-PythonExe
+        if (-not $python) {
+            Write-LogConsole 'silent-hub' 'WARN python executable not found, TUI not started'
+            return
+        }
         $tuiScript = Join-Path $coreDir 'tui.py'
+        $commandParts = @("& '$($python.Exe)'")
+        foreach ($prefixArg in @($python.Args)) { $commandParts += "'$prefixArg'" }
+        $commandParts += "'$tuiScript'"
         # headless-ok: user-clicked console
-        $proc = Start-Process powershell.exe -PassThru -ArgumentList '-NoProfile', '-Command', "& '$pythonCmd' '$tuiScript'"
+        $proc = Start-Process powershell.exe -PassThru -ArgumentList '-NoProfile', '-Command', ($commandParts -join ' ')
         if ($null -ne $proc) { $script:tuiProcs += $proc }
     } catch { Write-TrayError 'tui' $_ }
 }

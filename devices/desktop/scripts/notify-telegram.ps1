@@ -30,6 +30,7 @@ $ErrorActionPreference = 'Stop'
 # Load Read-BwSession and the bw path resolution from tools/bw-session
 $repoRoot = Split-Path (Split-Path (Split-Path $PSScriptRoot))
 . (Join-Path $repoRoot 'tools\bw-session\bw-session.ps1')
+. (Join-Path $repoRoot 'devices\_shared\lib-python.ps1')
 
 $message = "[$HostName][$Agent] $Text"
 if ($message.Length -gt 4096) { $message = $message.Substring(0, 4093) + '...' }
@@ -39,18 +40,14 @@ if (-not $session) { $session = Read-BwSession }
 
 $bridgeScript = Join-Path $repoRoot 'tools\silent-hub\agent-bridge\telegram\telegram_bridge.py'
 $envFile = Join-Path (Split-Path $PSScriptRoot) '.env'
-# Prefer the py launcher: bare 'python' often resolves to the Microsoft
+# Resolve a real interpreter: bare 'python' often resolves to the Microsoft
 # Store stub (WindowsApps) which cannot run scripts.
-$pythonCmd = Get-Command py -ErrorAction SilentlyContinue
-$pythonArgs = @('-3')
-if (-not $pythonCmd) {
-    $pythonCmd = Get-Command python -ErrorAction SilentlyContinue |
-        Where-Object { $_.Source -notlike '*\WindowsApps\*' }
-    $pythonArgs = @()
-}
-if ((Test-Path -LiteralPath $bridgeScript) -and $pythonCmd) {
+$python = Resolve-PythonExe
+if ((Test-Path -LiteralPath $bridgeScript) -and $python) {
     if ($session) { $env:BW_SESSION = $session }
-    & $pythonCmd.Source @pythonArgs $bridgeScript --send $message --env-file $envFile
+    $pyExe = $python.Exe
+    $pyArgs = @($python.Args)
+    & $pyExe @pyArgs $bridgeScript --send $message --env-file $envFile
     if ($LASTEXITCODE -eq 0) {
         Write-LogConsole 'notify-telegram' 'Notification sent via telegram_bridge.py'
     } else {

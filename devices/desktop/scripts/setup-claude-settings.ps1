@@ -34,6 +34,7 @@ $repoPath = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..')).Path.Replace('\'
 # Claude Code has no installer step here; its shared rules are applied by this step
 . (Join-Path $PSScriptRoot 'lib-agent-rules.ps1')
 . (Join-Path $PSScriptRoot 'lib-addon.ps1')
+. (Join-Path $PSScriptRoot '..\..\_shared\lib-python.ps1')
 
 # Global settings check first: empty home gets a CLAUDE.md import of the
 # repo copy; an existing home is zipped to silent-inbox for manual import
@@ -85,8 +86,12 @@ if ((Test-Path $silentLogSource) -and
     Write-LogConsole 'setup-claude-settings' "Claude Code: installed silent_log $silentLogPath"
     $guardChanged = $true
 }
-$python = (Get-Command py.exe -ErrorAction SilentlyContinue).Source
-$guardCommand = if ($python) { "py -3 `"$guardPath`"" } else { "python `"$guardPath`"" }
+$python = Resolve-PythonExe
+if (-not $python) { throw 'Python executable not found; run setup-python first (the guard hook needs a real interpreter).' }
+$guardExe = $python.Exe
+$guardPrefix = ''
+foreach ($prefixArg in @($python.Args)) { $guardPrefix += " $prefixArg" }
+$guardCommand = "`"$guardExe`"$guardPrefix `"$guardPath`""
 if ($source.PSObject.Properties['hooks']) {
     foreach ($entry in @($source.hooks.PreToolUse)) {
         foreach ($hook in @($entry.hooks)) {

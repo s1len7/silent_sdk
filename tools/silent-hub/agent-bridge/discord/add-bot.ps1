@@ -10,6 +10,7 @@ $ErrorActionPreference = 'Continue'
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..\..')).Path
 . (Join-Path $root 'tools\silent-log\silent-log.ps1')
+. (Join-Path $root 'devices\_shared\lib-python.ps1')
 $tokenEnv = "DISCORD_$($Name.ToUpper())_TOKEN"
 
 & (Join-Path $root 'tools\bw-session\set-secret-from-clipboard.ps1') -Name $tokenEnv
@@ -19,7 +20,11 @@ if ($LASTEXITCODE -ne 0) { throw 'token save failed' }
 Get-BwSession | Out-Null
 $env:DISCORD_BOT_TOKEN_TMP = (& bw get password $tokenEnv 2>$null | Out-String).Trim()
 try {
-    py -3 (Join-Path $PSScriptRoot 'add_bot.py') $Name $ApplicationId
+    $python = Resolve-PythonExe
+    if (-not $python) { throw 'Python executable not found (checked .venv, installed Python, py -3, python3/python on PATH without WindowsApps).' }
+    $pyExe = $python.Exe
+    $pyArgs = @($python.Args)
+    & $pyExe @pyArgs (Join-Path $PSScriptRoot 'add_bot.py') $Name $ApplicationId
 } finally {
     Remove-Item Env:DISCORD_BOT_TOKEN_TMP -ErrorAction SilentlyContinue
 }
