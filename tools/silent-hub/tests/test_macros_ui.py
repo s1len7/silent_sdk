@@ -563,6 +563,13 @@ class MacrosTuiLoopTest(unittest.TestCase):
                            "appName": "silent-hub"}
             upd_stub = {"update_available": False, "fetch_error": None,
                         "running": {"label": "v1"}, "remote": {"label": "v1"}}
+            self.frames = []
+            real_render = tui._FrameDiffer.render
+
+            def spy_render(differ_self, frame, size=None):
+                self.frames.append(frame)
+                return real_render(differ_self, frame, size=size)
+
             with mock.patch.object(tui, "_read_key", side_effect=lambda timeout=0.0: next(key_iter)), \
                     mock.patch.object(tui, "last_mouse_position",
                                       side_effect=lambda: next(click_iter, (0, 0))), \
@@ -573,6 +580,7 @@ class MacrosTuiLoopTest(unittest.TestCase):
                     mock.patch.object(core, "read_voice_state", return_value="IDLE"), \
                     mock.patch.object(core, "get_system_resources", return_value=None), \
                     mock.patch.object(macros, "run_macro", side_effect=spy_run), \
+                    mock.patch.object(tui._FrameDiffer, "render", spy_render), \
                     mock.patch.object(sys, "stdout", FakeOut()), \
                     mock.patch.object(sys, "stdin", io.StringIO()):
                 tui.run_tui(str(cfg), macros_config=str(mac_cfg))
@@ -618,6 +626,23 @@ class MacrosTuiLoopTest(unittest.TestCase):
         out = self._run_loop(steps, spy_run)
         self.assertEqual(calls, [("example-site-login", True)])
         self.assertIn("APPLIED", out)
+
+    def test_run_tui_returning_to_macros_discards_armed_prompt(self):
+        def spy_run(name, loaded, *, apply=False, **kw):
+            return []
+
+        # a(확인 대기) → Monitor 탭 → Macros 탭 복귀 → Esc → q
+        steps = [("click", "macros"), ("key", "a"), ("click", "monitor"),
+                 ("click", "macros"), ("key", "esc"), ("key", "q")]
+        self._run_loop(steps, spy_run)
+        macro_frames = [tui.ANSI_RE.sub("", f) for f in self.frames
+                        if "Macros · DRY-RUN ONLY" in tui.ANSI_RE.sub("", f)]
+        self.assertTrue(macro_frames)
+        # a를 누른 직후에는 확인 안내가 보인다
+        self.assertTrue(any("실제 키 입력:" in f for f in macro_frames))
+        # 돌아온 뒤 마지막 Macros 화면에는 남은 확인 안내가 없다
+        self.assertNotIn("실제 키 입력:", macro_frames[-1])
+        self.assertNotIn("다른 키 취소", macro_frames[-1])
 
 
 class MacrosWebWiringTest(unittest.TestCase):
