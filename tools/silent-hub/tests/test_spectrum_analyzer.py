@@ -272,10 +272,10 @@ class RenderSpectrumBarsTest(unittest.TestCase):
 
 class RenderNexusVoiceReactiveTest(unittest.TestCase):
     def test_orb_brightness_and_size_grow_with_voice_level(self):
-        dim = tui.render_screensaver_frame(width=90, height=30, frame_no=5, color=True,
-                                            show_rain=False, show_orb=True, voice_level=0.0)
-        bright = tui.render_screensaver_frame(width=90, height=30, frame_no=5, color=True,
-                                               show_rain=False, show_orb=True, voice_level=1.0)
+        dim = tui.render_vui_frame(width=90, height=30, frame_no=5, color=True,
+                                   show_rain=False, show_orb=True, voice_level=0.0)
+        bright = tui.render_vui_frame(width=90, height=30, frame_no=5, color=True,
+                                      show_rain=False, show_orb=True, voice_level=1.0)
         self.assertNotEqual(dim, bright)
         core_re = re.compile(r"\x1b\[(?:1;)?38;2;(\d+);(\d+);(\d+)m([@*])")
         dim_core = [tuple(int(x) for x in m[:3]) for m in core_re.findall(dim)]
@@ -291,9 +291,9 @@ class RenderNexusVoiceReactiveTest(unittest.TestCase):
 
     def test_silent_zero_level_keeps_original_orb_brightness_and_size(self):
         kw = dict(width=90, height=30, frame_no=5, color=True, show_rain=False, show_orb=True)
-        zero = tui.render_screensaver_frame(voice_level=0.0, **kw)
-        none = tui.render_screensaver_frame(voice_level=None, **kw)
-        bright = tui.render_screensaver_frame(voice_level=1.0, **kw)
+        zero = tui.render_vui_frame(voice_level=0.0, **kw)
+        none = tui.render_vui_frame(voice_level=None, **kw)
+        bright = tui.render_vui_frame(voice_level=1.0, **kw)
         core_re = re.compile(r"\x1b\[(?:1;)?38;2;(\d+);(\d+);(\d+)m([@*])")
         zc = [tuple(int(x) for x in m[:3]) for m in core_re.findall(zero)]
         nc = [tuple(int(x) for x in m[:3]) for m in core_re.findall(none)]
@@ -416,7 +416,7 @@ class SpectrumWiringAndDocsTest(unittest.TestCase):
             tray = Path(tmp) / "tools" / "silent-hub"
             tray.mkdir(parents=True)
             with mock.patch.object(core, "HERE", str(tray)):
-                ansi = tui_page.render("nexus", 0, 78, 24, "LISTENING", True)
+                ansi = tui_page.render("nexus", 0, 78, 24, "LISTENING")
         self.assertIn("\x1b[", ansi)
         self.assertTrue(any(ch in plain(ansi) for ch in "▁▂▃▄▅▆▇█"))
 

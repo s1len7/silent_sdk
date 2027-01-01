@@ -452,7 +452,7 @@ class TuiAndWebParityTest(unittest.TestCase):
                                              "ok": True, "loading": False}), \
                 mock.patch.object(tui_page, "_status_snapshot", {"services": []}):
             meta = tui_page.page_sel_meta("scrcpy", 1, checked=["R5CM1234"])
-            web_frame = tui_page.render("scrcpy", 0, 80, 24, "IDLE", True,
+            web_frame = tui_page.render("scrcpy", 0, 80, 24, "IDLE",
                                         page_selected=1,
                                         page_checked=["R5CM1234"])
         self.assertEqual(meta["view"], "scrcpy")

@@ -349,12 +349,12 @@ class TuiWiringTest(unittest.TestCase):
         self.assertGreaterEqual(src.count(art_line), 2)  # screensaver 분기 + nexus 분기
         self.assertIn("version=version_tag, art_lines=custom_art, theme=active_theme)", src)
 
-    def test_render_nexus_frame_forwards_art_lines_to_screensaver_renderer(self):
+    def test_render_nexus_frame_forwards_art_lines_to_vui_renderer(self):
         art = ["  ARTLINE-ONE  ", "  ARTLINE-TWO  "]
-        with mock.patch.object(tui, "render_screensaver_frame", return_value="x") as rs:
+        with mock.patch.object(tui, "render_vui_frame", return_value="x") as rs:
             tui.render_nexus_frame(width=80, height=24, frame_no=3, color=False, art_lines=art)
         self.assertIs(rs.call_args.kwargs["art_lines"], art)
-        with mock.patch.object(tui, "render_screensaver_frame", return_value="x") as rs:
+        with mock.patch.object(tui, "render_vui_frame", return_value="x") as rs:
             tui.render_nexus_frame(width=80, height=24, frame_no=3, color=False)
         self.assertIsNone(rs.call_args.kwargs["art_lines"])
 

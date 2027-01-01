@@ -1,5 +1,7 @@
-# 코드레인 스크린세이버(VUI)와 스펙트럼 애널라이저 렌더링.
+# 코드레인 스크린세이버·VUI(뉴럴 오브 + 코드레인)와 스펙트럼 애널라이저 렌더링.
 # SS_*·SPECTRUM_* 상수의 정본이며 웹 캔버스도 이 값을 주입받는다.
+# 스크린세이버(render_screensaver_frame)는 코드레인 전용(오브 없음)이고,
+# 오브는 Nexus 상단 VUI(render_vui_frame)에만 있다.
 
 
 from __future__ import annotations
@@ -66,7 +68,7 @@ SPECTRUM_RAINBOW_SATURATION = 0.85
 SPECTRUM_RAINBOW_HUE_SPAN = 0.82
 # 하위 호환용 기본 테마(crt-green) 팔레트. 실제 렌더는 core.THEMES[테마] 정본을 쓴다.
 SS_COLORS = core.THEMES[core.DEFAULT_TUI_THEME]
-SS_HINT_SUFFIX = "[Space]상태 [a]오브/아트 [r]레인 [Esc]복귀"
+SS_HINT_SUFFIX = "[Space]상태 [r]레인 [Esc]복귀"
 SS_POS_SEED_STEP = 97
 SS_RAIN_HEAD_RANGE = 2  # heads start in [0, height * this]
 SS_RAIN_WRAP_EXTRA = 8  # heads wrap at height + this
@@ -173,7 +175,7 @@ def render_spectrum_bars(bands, width, height=2, palette=None, rainbow=False):
     return "\n".join(rows)
 
 
-# --- 스크린세이버 아트·오브 유영 ---
+# --- 스크린세이버 아트·VUI 오브 유영 ---
 # Original sunglasses-suit agent silhouette (safe generic motif, no movie still)
 AGENT_SILHOUETTE = [
     "              .:===++===:.              ",
@@ -280,8 +282,8 @@ def _orb_drift_center(t_frame, width, height, max_r):
     return cx, cy
 
 
-# --- 코드레인 스크린세이버 프레임 ---
-def render_screensaver_frame(
+# --- VUI(뉴럴 오브 + 코드레인) 프레임 ---
+def render_vui_frame(
     width=78,
     height=24,
     frame_no=0,
@@ -297,7 +299,11 @@ def render_screensaver_frame(
     theme=None,
     voice_level=None,
 ):
-    """Render unified green code-rain screensaver with optional neural voice orb."""
+    """Render the Nexus VUI: green code rain with the neural voice orb overlay.
+
+    오브는 이 VUI(뉴럴 오브 + 코드레인)에만 있다. 스크린세이버는 render_screensaver_frame을
+    쓰며 오브 없이 코드레인만 그린다.
+    """
     pal = _theme_palette(theme)
     color_on = _use_color(color)
     width, height = _clamp_size(width, height)
@@ -442,3 +448,40 @@ def render_screensaver_frame(
         plain_line = (" " * pad_x) + hint
         lines[-1] = _rgb(plain_line, *pal["hint"], color_on, bold=True)
     return "\n".join(lines)
+
+
+# --- 코드레인 전용 스크린세이버 프레임 ---
+def render_screensaver_frame(
+    width=78,
+    height=24,
+    frame_no=0,
+    names=None,
+    color=None,
+    seed=SS_SEED,
+    art_lines=None,
+    voice_state="PROCESSING",
+    show_rain=True,
+    fps=None,
+    version=None,
+    theme=None,
+):
+    """Render the code-rain-only screensaver frame (no orb, no orb toggle).
+
+    스크린세이버에는 오브가 없다. 오브가 있는 VUI는 render_vui_frame(Nexus 상단)이다.
+    show_orb·voice_level 인자를 받지 않는다.
+    """
+    return render_vui_frame(
+        width=width,
+        height=height,
+        frame_no=frame_no,
+        names=names,
+        color=color,
+        seed=seed,
+        art_lines=art_lines,
+        voice_state=voice_state,
+        show_orb=False,
+        show_rain=show_rain,
+        fps=fps,
+        version=version,
+        theme=theme,
+    )

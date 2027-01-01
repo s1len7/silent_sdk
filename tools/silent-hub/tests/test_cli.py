@@ -182,11 +182,11 @@ class CliCoreTest(unittest.TestCase):
         self.assertEqual(len(lines), 80)
         self.assertGreaterEqual(max(tui._disp_width(ln) for ln in lines), 290)
 
-    def test_screensaver_orb_uses_background_green_palette(self):
-        # 오브는 배경 코드레인과 같은 그린 톤이어야 하고 붉은 색이 남으면 안 된다
+    def test_vui_orb_uses_background_green_palette(self):
+        # 오브(Nexus VUI)는 배경 코드레인과 같은 그린 톤이어야 하고 붉은 색이 남으면 안 된다
         red_codes = ("255;232;210", "255;92;62", "180;72;64", "200;72;56", "110;52;48")
         for state, body in (("PROCESSING", "96;255;144"), ("IDLE", "44;162;78")):
-            frame = tui.render_screensaver_frame(
+            frame = tui.render_vui_frame(
                 width=100, height=30, frame_no=5, color=True, voice_state=state
             )
             self.assertIn(f"38;2;{body}", frame, f"{state} orb body is not background green")
@@ -195,7 +195,17 @@ class CliCoreTest(unittest.TestCase):
             # 배경 코드레인은 오브보다 어둡게 톤다운돼야 오브가 부각된다
             for code in ("72;138;88", "22;92;44", "9;48;22"):
                 self.assertIn(f"38;2;{code}", frame, f"{state} background rain is not toned down ({code})")
-        # 비 속도는 프레임률과 무관하게 초당 12.5행이다
+
+    def test_screensaver_rain_only_uses_toned_down_green_palette(self):
+        # 스크린세이버는 코드레인만 그린다: 오브 색 없이 톤다운된 레인 색만 나온다
+        frame = tui.render_screensaver_frame(
+            width=100, height=30, frame_no=5, color=True, voice_state="PROCESSING"
+        )
+        for code in ("72;138;88", "22;92;44", "9;48;22"):
+            self.assertIn(f"38;2;{code}", frame, f"background rain missing ({code})")
+        for body in ("240;255;240", "96;255;144", "56;214;104"):
+            self.assertNotIn(f"38;2;{body}", frame, f"screensaver still draws orb color {body}")
+        # 비 속도는 프레임률과 무관하게 초당 20행이다
         self.assertEqual(tui._rain_head_offset(tui.SS_TARGET_FPS), 20)  # 1초에 20행
 
     def test_fps_tag_shown_on_all_frames(self):
