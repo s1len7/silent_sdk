@@ -55,6 +55,7 @@
 | 원격제어(TailRemote) 연결·키 입력·잠금 화면 문제 시 | [remote-control](.agents/skills/remote-control/SKILL.md) |
 | NAS 서비스 신설·이전, Synology DSM 일상 조작·장애 진단 시 | [nas-ops](.agents/skills/nas-ops/SKILL.md) |
 | 장비 이름·주소 지정·주소 충돌 진단 시 | [network-addressing](.agents/skills/network-addressing/SKILL.md) |
+| Tailscale 계정·초대·기기 등록·콘솔 상태 확인 시 | [tailscale.md](.agents/rules/tailscale.md) |
 | 장비 셋업 모듈 추가·수정(Windows `setup-*.ps1` 작성 포함), 새 장비 등록 시 | [device-setup](.agents/skills/device-setup/SKILL.md) |
 | 새 스킬 작성 시 | [skill-creator](.agents/skills/skill-creator/SKILL.md) |
 
