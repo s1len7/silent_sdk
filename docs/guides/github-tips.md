@@ -56,7 +56,7 @@ GitHub에서 기본 Git 저장소(코드 백업·버전 관리) 말고도 쓸 �
 ### 8. GitHub Pages
 
 - **쉬운 말**: 저장소 안의 HTML·문서를 무료 인터넷 주소로 바로 띄워 주는 웹 호스팅.
-- **우리 저장소**: 사용 중. `main`의 `/docs` 폴더가 원본이고 주소는 <https://s1len7.github.io/silent_sdk/>다. 의존성 관제판 `docs/index.html`과 대시보드 `docs/dashboard.html`이 이 주소로 열린다.
+- **우리 저장소**: 사용 중. `main`의 `/docs` 폴더가 원본이고 주소는 <https://s1len7.github.io/silent_sdk/>다. 의존성 관제판 `docs/index.html`이 이 주소로 열린다.
 
 ### 9. Gists
 
