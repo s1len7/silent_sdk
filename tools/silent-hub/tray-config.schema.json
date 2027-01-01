@@ -149,9 +149,25 @@
             "pollSeconds": {"type": "integer", "minimum": 1}
           }
         },
+        "autoResume": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "youtube-auto-resume.ps1: continue-watching prompt dismissal and inactive-tab ad pause resume.",
+          "properties": {
+            "enabled": {"type": "boolean"},
+            "pollSeconds": {"type": "integer", "minimum": 1},
+            "retrySeconds": {"type": "integer", "minimum": 1},
+            "adMaxDurationSeconds": {"type": "integer", "minimum": 1},
+            "adTitlePatterns": {
+              "type": "array",
+              "items": {"type": "string"}
+            }
+          }
+        },
         "resumePrompt": {
           "type": "object",
           "additionalProperties": false,
+          "description": "Deprecated legacy key for autoResume; youtube-auto-resume.ps1 still reads it when autoResume is absent.",
           "properties": {
             "enabled": {"type": "boolean"},
             "retrySeconds": {"type": "integer", "minimum": 1},

@@ -110,6 +110,14 @@
       "source": "tools/silent-hub/youtube"
     },
     {
+      "name": "youtube-auto-resume",
+      "process": "powershell",
+      "match": "youtube-auto-resume.ps1",
+      "port": 0,
+      "task": "",
+      "source": "tools/silent-hub/youtube"
+    },
+    {
       "name": "headless-duckapi",
       "process": "powershell",
       "match": "headless-duckapi\\run.ps1",
@@ -249,8 +257,9 @@
       "enabled": true,
       "pollSeconds": 1
     },
-    "resumePrompt": {
+    "autoResume": {
       "enabled": true,
+      "pollSeconds": 1,
       "retrySeconds": 10,
       "adMaxDurationSeconds": 180,
       "adTitlePatterns": [

@@ -95,6 +95,7 @@
   - `devices/desktop/scripts/run-phonebox-nas-tunnel.ps1`: conhost가 자식 종료 코드를 잃어 Task Scheduler 재시작이 동작하지 않으므로, NAS 재부팅·네트워크 단절 뒤에도 ssh 터널을 5초 간격으로 계속 재연결해야 한다(각 시도는 새 연결이라 실패 횟수로 누적하지 않음).
   - `devices/pi4-display/scripts/setup_bluetooth_speaker_bridge.sh`의 `reconnect.sh`: 스피커가 끊길 때마다 30초 간격으로 다시 연결하는 재연결 감시 루프.
   - `tools/silent-hub/youtube/youtube-ad-skip.ps1`: 창을 주기적으로 폴링하는 감시 루프(재시작 루프 아님).
+  - `tools/silent-hub/youtube/youtube-auto-resume.ps1`: 이어서 시청 팝업·비활성 탭 광고 일시정지를 폴링하는 감시 루프(재시작 루프 아님).
   - `tools/silent-hub/platform-windows/tray-status.ps1`의 모듈 감독: `pollSeconds` 간격으로 죽은 하위 모듈을 다시 띄우는 의도적 자가 복구이며, Monitor에서 수동 중지한 모듈(`stopped-*.flag`)은 다시 띄우지 않는다.
   - `devices/silent-oracle-1/projects/kakao-bot-worker/worker.py`: 감사 로그는 README에 정한 90일 보관(`LOG_RETENTION_DAYS`)이 회전본 14일 기본값보다 우선한다.
   - `devices/imac-27-2019/scripts/setup_codyssey_proxy.sh`의 `proxy.log`: launchd `StandardOutPath`는 회전 기능이 없어 third-party uvicorn(warning 수준) 출력을 그대로 받는다.

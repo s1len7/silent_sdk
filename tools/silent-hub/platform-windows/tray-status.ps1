@@ -46,7 +46,7 @@ function Write-TrayError {
 })
 
 # Child process Job Object: ties owned helper processes (monitor-server.py,
-# youtube-ad-skip.ps1) to this tray process so Windows terminates them and
+# youtube-ad-skip.ps1, youtube-auto-resume.ps1) to this tray process so Windows terminates them and
 # their descendants automatically even on Stop-ScheduledTask, taskkill /F, or crash.
 $script:childJob = $null
 function Initialize-ChildJobObject {
@@ -246,6 +246,54 @@ function Stop-AdSkipWatcher {
         }
     }
     $script:adSkipProc = $null
+}
+# YouTube auto-resume watcher (youtube-auto-resume.ps1): dismisses the
+# continue-watching prompt (SMTC play first, foreground 예/Yes button fallback)
+# and resumes ads paused in an inactive tab. Autostarts with the tray when
+# youtube.autoResume.enabled is true (legacy youtube.resumePrompt.enabled is
+# also accepted; no tray menu toggle).
+$script:autoResumeProc = $null
+$autoResumeScript = Join-Path $coreDir 'youtube\youtube-auto-resume.ps1'
+
+function Test-AutoResumeWatcher {
+    return ($script:autoResumeProc -and -not $script:autoResumeProc.HasExited)
+}
+
+# youtube.autoResume.enabled 우선, 없으면 전환 호환용 youtube.resumePrompt.enabled.
+function Test-YouTubeAutoResumeEnabled {
+    param($YouTubeCfg)
+    if ($null -eq $YouTubeCfg) { return $false }
+    if ($null -ne $YouTubeCfg.autoResume -and $null -ne $YouTubeCfg.autoResume.enabled) {
+        return [bool]$YouTubeCfg.autoResume.enabled
+    }
+    if ($null -ne $YouTubeCfg.resumePrompt -and $null -ne $YouTubeCfg.resumePrompt.enabled) {
+        return [bool]$YouTubeCfg.resumePrompt.enabled
+    }
+    return $false
+}
+
+function Start-AutoResumeWatcher {
+    [CmdletBinding(SupportsShouldProcess)]
+    param()
+    if ((Test-AutoResumeWatcher) -or -not (Test-Path $autoResumeScript)) { return }
+    if ($PSCmdlet.ShouldProcess('youtube-auto-resume.ps1', 'Start')) {
+        $script:autoResumeProc = Start-Process conhost.exe -PassThru -ArgumentList '--headless', 'powershell.exe',
+            '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $autoResumeScript, '-ConfigPath', $configPath
+        Register-ChildProcess -Proc $script:autoResumeProc -Label 'youtube-auto-resume'
+        Write-LogConsole 'silent-hub' "youtube auto-resume watcher started pid=$($script:autoResumeProc.Id)"
+    }
+}
+
+function Stop-AutoResumeWatcher {
+    [CmdletBinding(SupportsShouldProcess)]
+    param()
+    if (Test-AutoResumeWatcher) {
+        if ($PSCmdlet.ShouldProcess('youtube-auto-resume.ps1', 'Stop')) {
+            & taskkill.exe /PID $script:autoResumeProc.Id /T /F 2>$null | Out-Null
+            Write-LogConsole 'silent-hub' "youtube auto-resume watcher stopped pid=$($script:autoResumeProc.Id)"
+        }
+    }
+    $script:autoResumeProc = $null
 }
 $lastExit = @{}
 
@@ -1192,6 +1240,7 @@ function Invoke-TraySelfUpdate {
                 $relaunchCmd
             Close-TuiProcess
             Stop-AdSkipWatcher
+            Stop-AutoResumeWatcher
             Stop-MonitorServer
             $icon.Visible = $false
             [System.Windows.Forms.Application]::Exit()
@@ -1256,6 +1305,9 @@ $bootCfg = Get-TrayConfig
 if ($null -ne $bootCfg -and $null -ne $bootCfg.youtube -and $null -ne $bootCfg.youtube.adSkip -and $bootCfg.youtube.adSkip.enabled) {
     Start-AdSkipWatcher
 }
+if ($null -ne $bootCfg -and $null -ne $bootCfg.youtube -and (Test-YouTubeAutoResumeEnabled $bootCfg.youtube)) {
+    Start-AutoResumeWatcher
+}
 function Invoke-LayoutFix {
     # PowerToys Workspaces: put the work-set windows back in place.
     # Already-running apps are moved, not relaunched (move-existing-windows).
@@ -1300,6 +1352,7 @@ Write-LogConsole 'silent-hub' "tray started services=$($script:services.Count) m
 [System.Windows.Forms.Application]::Run()
 try { [LayoutFixHotkeyForm]::UnregisterHotKey($script:hotkeyForm.Handle, 1) | Out-Null; $script:hotkeyForm.Dispose() } catch { Write-Verbose $_.Exception.Message }
 Stop-AdSkipWatcher
+Stop-AutoResumeWatcher
 Stop-MonitorServer
 $timer.Stop(); $timer.Dispose()
 foreach ($w in $watchers) { $w.Stop(); $w.Dispose() }

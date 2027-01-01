@@ -3,10 +3,13 @@
 - 창 제목 판정: 일반 Chrome 탭 창("... - Google Chrome", "... - Chrome")과
   Chrome --app= 위젯 창("YouTube", "<영상 제목> - YouTube")을 모두 유튜브 창으로
   인정하고, YouTube Studio·YouTube Music·검색 결과 같은 다른 제목은 제외한다.
-  (예전에는 제목이 "YouTube - Chrome"으로 끝나는 창만 찾아 두 창 모두를 놓쳤다.)
+  판정 규칙은 공용 youtube/youtube-common.ps1 한 곳에 있고 두 감시 프로그램이
+  dot-source로 함께 쓴다.
 - 건너뛰기 버튼 이름 판정: 한국어·영어 이름과 "Skip in 3" 카운트다운을 받아들이고
   "Skip navigation" 같은 다른 버튼은 제외한다. 빠른 UIA 조건에 쓰는 이름 목록도
   같은 규칙을 따른다.
+- 분리 확인: 이어서 시청 팝업 해제와 비활성 탭 광고 일시정지 자동 재개 로직은
+  youtube-auto-resume.ps1로 빠졌고 youtube-ad-skip.ps1에는 남아 있지 않다.
 - 정적 안전 검사: 포커스를 바꾸는 API·포커스 탈취 호출이 없고, 버튼 누름 실패를
   삼키지 않고 로그로 남기며, 창 판정 결과를 로그로 남긴다. -Diagnose는 읽기 전용이고
   싱글톤 잠금을 잡지 않는다. 트레이 설정·실행 인자 연결도 확인한다.
@@ -19,6 +22,8 @@ from pathlib import Path
 HUB = Path(__file__).resolve().parents[1]
 YOUTUBE = HUB / "youtube"
 SCRIPT_PATH = YOUTUBE / "youtube-ad-skip.ps1"
+COMMON_PATH = YOUTUBE / "youtube-common.ps1"
+AUTO_RESUME_PATH = YOUTUBE / "youtube-auto-resume.ps1"
 README = YOUTUBE / "README.md"
 TRAY = HUB / "platform-windows" / "tray-status.ps1"
 CONFIG = HUB / "tray-config.json"
@@ -50,7 +55,9 @@ class YouTubeWindowTitleTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.script = read(SCRIPT_PATH)
-        cls.pattern = extract_pattern(cls.script, "youTubeTitlePattern")
+        cls.common = read(COMMON_PATH)
+        cls.auto_resume = read(AUTO_RESUME_PATH)
+        cls.pattern = extract_pattern(cls.common, "youTubeTitlePattern")
         cls.regex = re.compile(cls.pattern, re.IGNORECASE)
 
     def assertTitle(self, expected, title):
@@ -94,16 +101,23 @@ class YouTubeWindowTitleTest(unittest.TestCase):
 
     def test_old_hardcoded_title_check_is_gone(self):
         # 예전 버그: "YouTube - Chrome"으로 끝나는 제목만 찾았다.
-        self.assertNotIn("YouTube - Chrome$", self.script)
-        self.assertNotIn('EndsWith("YouTube - Chrome")', self.script)
+        for script in (self.script, self.common, self.auto_resume):
+            self.assertNotIn("YouTube - Chrome$", script)
+            self.assertNotIn('EndsWith("YouTube - Chrome")', script)
 
     def test_window_title_predicate_is_shared(self):
-        self.assertIn("function Test-YouTubeWindowTitle", self.script)
-        self.assertIn("[ForegroundCheck]::FindYouTubeWindow($youTubeTitlePattern)", self.script)
-        self.assertIn("IsYouTubeTitle(WindowTitle(hWnd), pattern)", self.script)
-        self.assertIn("$fgIsYouTube = Test-YouTubeWindowTitle", self.script)
+        # 판정 규칙은 공용 youtube-common.ps1 한 곳에만 둔다.
+        self.assertIn("function Test-YouTubeWindowTitle", self.common)
+        self.assertIn("[ForegroundCheck]::FindYouTubeWindow($youTubeTitlePattern)", self.common)
+        self.assertIn("IsYouTubeTitle(WindowTitle(hWnd), pattern)", self.common)
+        self.assertIn("$fgIsYouTube = Test-YouTubeWindowTitle", self.common)
         self.assertIn("if (-not (Test-YouTubeWindowTitle $winTitle))", self.script)
-        self.assertIn("if (Test-YouTubeWindowTitle ([string]$script:ytWindow.Current.Name))", self.script)
+        self.assertIn("if (Test-YouTubeWindowTitle ([string]$script:ytWindow.Current.Name))", self.common)
+        for script in (self.script, self.auto_resume):
+            with self.subTest(script=str(script)):
+                self.assertIn(". (Join-Path $scriptDir 'youtube-common.ps1')", script)
+                self.assertNotIn("$youTubeTitlePattern = '", script)
+                self.assertNotIn("function Test-YouTubeWindowTitle", script)
 
 
 class SkipButtonNameTest(unittest.TestCase):
@@ -167,7 +181,7 @@ class SkipButtonNameTest(unittest.TestCase):
         self.assertIn("$script:buttonCond = New-Object System.Windows.Automation.PropertyCondition(", self.script)
         self.assertIn("$script:skipCond = New-Object System.Windows.Automation.AndCondition(", self.script)
         self.assertIn("(New-Object System.Windows.Automation.OrCondition($skipNameConds)))", self.script)
-        # 알려진 이름으로 못 찾을 때만 retrySeconds 간격으로 버튼 전체를 정규식 재검사한다.
+        # 알려진 이름으로 못 찾을 때만 정해진 간격으로 버튼 전체를 정규식 재검사한다.
         self.assertIn("$script:lastDeepSkipScan", self.script)
         self.assertIn("Test-SkipButtonName $candName", self.script)
         self.assertIn(
@@ -177,15 +191,86 @@ class SkipButtonNameTest(unittest.TestCase):
         self.assertIn("youtube skip-like button names not matched", self.script)
 
 
+class AdSkipSeparationTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.script = read(SCRIPT_PATH)
+        cls.common = read(COMMON_PATH)
+        cls.auto_resume = read(AUTO_RESUME_PATH)
+
+    def test_ad_skip_has_no_resume_prompt_or_ad_pause_logic(self):
+        # 주석은 분리된 기능을 설명할 수 있으므로 코드 줄만 검사한다.
+        code = "\n".join(
+            line for line in self.script.splitlines() if not line.lstrip().startswith("#")
+        )
+        for needle in (
+            "resumeTextPattern",
+            "Invoke-ResumePlay",
+            "TryPlayAsync",
+            "Invoke-AdPausedResume",
+            "Test-AdTitle",
+            "resumePrompt",
+            "resumeRetrySeconds",
+            "adMaxDurationSeconds",
+            "adTitlePatterns",
+            "Continue watching",
+            "이어서 시청",
+            "동영상이 일시중지되었습니다",
+        ):
+            with self.subTest(needle=needle):
+                self.assertNotIn(needle, code)
+
+    def test_ad_skip_config_reads_only_ad_skip(self):
+        code = "\n".join(
+            line for line in self.script.splitlines() if not line.lstrip().startswith("#")
+        )
+        self.assertIn("$json.youtube.adSkip", code)
+        self.assertNotIn("youtube.autoResume", code)
+        self.assertNotIn("youtube.resumePrompt", code)
+        # 폴링 중에는 미디어 세션을 조회하지 않는다(-Diagnose의 상태 출력만 예외).
+        once = self.script.split("function Invoke-AdSkipOnce {", 1)[1].split("function Invoke-AdSkipDiagnose {", 1)[0]
+        self.assertNotIn("Get-ChromeMediaSession", once)
+        self.assertNotIn("Wait-WinRt", once)
+
+    def test_shared_helpers_live_only_in_common(self):
+        for needle in (
+            "function Wait-WinRt",
+            "function Get-ChromeMediaSession",
+            "function Get-YouTubeWindow",
+            "function Write-YouTubeWindowLog",
+            "function Write-UnmatchedYouTubeWindowLog",
+            "function Enter-YouTubeWatcherLock",
+            "function Read-TrayConfigCached",
+            "public static class ForegroundCheck",
+        ):
+            with self.subTest(needle=needle):
+                self.assertIn(needle, self.common)
+                self.assertNotIn(needle, self.script)
+                self.assertNotIn(needle, self.auto_resume)
+        for script in (self.script, self.auto_resume):
+            with self.subTest(script=str(script)):
+                self.assertIn("$script:watcherLogPath = $logPath", script)
+
+    def test_ad_skip_keeps_skip_behavior(self):
+        for needle in ("$skipNamePattern", "function Test-SkipButtonName", "function Invoke-AdSkipOnce", "function Invoke-AdSkipDiagnose"):
+            with self.subTest(needle=needle):
+                self.assertIn(needle, self.script)
+        self.assertIn("youtube-ad-skip.log", self.script)
+        self.assertIn("youtube-ad-skip.lock", self.script)
+
+
 class WatcherSafetyStaticTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.raw = read_bytes(SCRIPT_PATH)
         cls.script = read(SCRIPT_PATH)
+        cls.common_raw = read_bytes(COMMON_PATH)
+        cls.common = read(COMMON_PATH)
 
     def test_script_has_utf8_bom_and_crlf(self):
-        self.assertTrue(self.raw.startswith(b"\xef\xbb\xbf"))
-        self.assertNotIn(b"\n", self.raw.replace(b"\r\n", b""))
+        for raw in (self.raw, self.common_raw):
+            self.assertTrue(raw.startswith(b"\xef\xbb\xbf"))
+            self.assertNotIn(b"\n", raw.replace(b"\r\n", b""))
 
     def test_does_not_steal_focus_or_send_input(self):
         for token in (
@@ -202,6 +287,7 @@ class WatcherSafetyStaticTest(unittest.TestCase):
         ):
             with self.subTest(token=token):
                 self.assertNotIn(token, self.script)
+                self.assertNotIn(token, self.common)
 
     def test_clicks_only_when_window_is_foreground(self):
         block = self.script.split("$btn = $null", 1)[1].split("if ($btn) {", 1)[0]
@@ -217,25 +303,31 @@ class WatcherSafetyStaticTest(unittest.TestCase):
             r"\$invoke = \$btn\.GetCurrentPattern\(\[System\.Windows\.Automation\.InvokePattern\]::Pattern\)\s*\n"
             r"\s*\$invoke\.Invoke\(\)\s*\n"
             r"\s*\$actions\+\+\s*\n"
-            r'\s*Write-WatcherLog "youtube ad skipped button=[^\n]*\n'
+            r'\s*Write-YouTubeWatcherLog "youtube ad skipped button=[^\n]*\n'
             r'\s*\} catch \{\s*\n'
-            r'\s*Write-WatcherLog "youtube ad skip invoke failed button=',
+            r'\s*Write-YouTubeWatcherLog "youtube ad skip invoke failed button=',
         )
 
     def test_window_and_button_diagnostics_are_logged(self):
+        # 창 판정 로그는 공용 모듈이, 건너뛰기 판정 로그는 이 스크립트가 남긴다.
         for needle in (
             "youtube window matched hwnd=",
             "youtube-like window title not matched",
             "youtube window not found",
             "youtube window open failed",
+        ):
+            with self.subTest(needle=needle):
+                self.assertIn(needle, self.common)
+        for needle in (
             "youtube window title no longer matched",
             "youtube skip button not enabled yet button=",
             "youtube ad-skip watcher started pollSeconds=",
+            "Write-YouTubeWindowLog -Handle",
         ):
             with self.subTest(needle=needle):
                 self.assertIn(needle, self.script)
         # 같은 창 판정을 폴링마다 반복 기록하지 않는다.
-        self.assertIn("if ($script:lastWindowLog -eq $key) { return }", self.script)
+        self.assertIn("if ($script:lastWindowLog -eq $key) { return }", self.common)
 
     def test_diagnose_is_read_only_and_lock_free(self):
         self.assertIn("[switch]$Diagnose", self.script)
@@ -252,6 +344,7 @@ class WatcherSafetyStaticTest(unittest.TestCase):
         # Chrome 창 클래스 이름은 platform-windows/web-widget.ps1 한 곳에만 둔다
         # (test_youtube_launcher_unify의 단일 출처 계약 유지).
         self.assertNotIn("Chrome_WidgetWin_1", self.script)
+        self.assertNotIn("Chrome_WidgetWin_1", self.common)
 
 
 class TrayWiringAndDocsTest(unittest.TestCase):

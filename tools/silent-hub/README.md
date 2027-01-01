@@ -332,6 +332,8 @@ python "$HOME\silent_sdk\tools\silent-hub\repo-size.py" assets
 
 `tray-config.json`의 `youtube.adSkip.enabled`가 켜져 있으면 트레이와 함께 광고 스킵 감시가 자동으로 시작되어, 광고의 건너뛰기 버튼이 나타날 때 자동으로 눌러 줍니다(트레이 메뉴에는 이 항목이 없습니다). 화면을 건드리지 않고, 못 건너뛰는 광고는 그대로 재생됩니다. 일반 Chrome 탭 창(`... - Google Chrome`)과 `--app=` 위젯 창(`... - YouTube`)을 모두 유튜브 창으로 인식하고, 건너뛰기 버튼은 한국어·영어 이름을 정규식으로 비교합니다. 실제 창 제목·버튼 이름은 `-Diagnose`로 출력해 확인할 수 있습니다. 실행 중인 감시 프로세스는 서비스 탭의 `youtube-ad-skip` 항목에서 확인할 수 있습니다. 확인 간격은 `youtube.adSkip.pollSeconds`로 바꿀 수 있습니다.
 
+`tray-config.json`의 `youtube.autoResume.enabled`가 켜져 있으면 이어서 시청 팝업 자동 해제·비활성 탭 광고 일시정지 자동 재개 감시(`youtube-auto-resume.ps1`, 별도 프로세스, 트레이 메뉴 항목 없음)도 트레이와 함께 시작됩니다. 이어서 시청 팝업("동영상이 일시중지되었습니다. 이어서 시청하시겠어요?")은 먼저 미디어 세션(SMTC) 재생으로 시도하고, 재생이 재개되지 않고 유튜브 창이 이미 전면일 때만 `예`/`Yes` 버튼을 눌러 닫습니다. 배경 창이면 포커스를 뺏지 않도록 누르지 않습니다. 예전 `youtube.resumePrompt` 키도 전환 호환으로 읽습니다. 실행 중인 감시 프로세스는 서비스 탭의 `youtube-auto-resume` 항목에서 확인할 수 있습니다.
+
 ## 키보드 매크로 (`macros.py`)
 
 붙여넣기가 막힌 로그인 창처럼 키보드 입력을 순서대로 넣어야 하는 곳을 위해, 입력 순서를 파일로 적어 두고 실행하는 로컬 매크로 도구입니다. 표준 라이브러리만 쓰고, Windows에서는 Win32 `SendInput`으로 키를 보내며 클립보드를 건드리지 않습니다.
@@ -394,7 +396,7 @@ Get-ScheduledTask -TaskName 'silent-hub' | Select-Object TaskName, State
 - `platform-windows/tray-status.ps1`: Windows 네이티브 아이콘 프로그램 본체입니다. Windows Job Object(`KILL_ON_JOB_CLOSE`)로 강제 종료 시 고아 프로세스를 방지하며, 더블클릭 시 TUI를 열고 업데이트 확인 시 로딩 툴팁/풍선 알림과 기존 TUI 자동 종료를 처리합니다. 트레이 메뉴에는 상태 요약 1줄과 이상 경고만 두고 개별 프로세스 목록은 두지 않습니다.
 - `repo-size.py`: 저장소 폴더별 용량을 깊이 조절해 보여 주는 서브기능입니다.
 - `safe_pull.py`: 깨끗하고 뒤처졌을 때만 fast-forward로 당기는 안전한 로컬 pull 헬퍼입니다. 작업 트리가 더러우면 `dirty`, 앞서거나 갈라졌으면 `diverged`로 멈추고 병합·리베이스하지 않습니다. 기본은 미리보기(`behind`)이고 `--apply`를 줘야 실제로 당깁니다(`updated`). 결과는 JSON 한 줄로 출력하고, 실행 중인 서버에는 자동으로 연결하지 않습니다. `python tools/silent-hub/safe_pull.py --repo <경로> --branch main [--apply]`
-- 유튜브 위젯 싱글톤 자동재생·일시정지와 광고 스킵 감시는 공용 모듈 `tools/silent-hub/youtube/`를 씁니다 (PhoneBox와 공용).
+- 유튜브 위젯 싱글톤 자동재생·일시정지와 광고 스킵·자동 재개 감시는 공용 모듈 `tools/silent-hub/youtube/`를 씁니다 (PhoneBox와 공용).
 - `scrcpy/`: 안드로이드 폰 화면을 PC 창에 띄워 마우스·키보드로 제어하는 서브모듈입니다. 폰 무선 디버깅을 켜고 같은 Wi-Fi에 두면 찾아서 연결합니다. 아이콘 오른쪽 클릭 메뉴의 `📱 안드로이드 폰 연결`로도 실행할 수 있습니다. 사용법은 [scrcpy/README.md](scrcpy/README.md)를 보세요.
 - `monitor-server.py`: 아이폰 모니터 페이지 서버입니다. 아이콘 프로그램이 함께 띄웁니다. TUI 웹 페이지(Nexus·Monitor·M11·Settings 4탭, Storage는 Monitor 안)도 같은 서버의 `/tui` 경로로 서빙합니다.
 - `web/`: 웹 서브모듈입니다. `web/tui_page.py`가 TUI 웹 페이지와 프레임 렌더링, Storage·M11 목록(`m11_payload`)·미리보기·2단계 쓰기 응답(`m11_write_payload`, 허용 루트 경계 검증)·3단계 에이전트 응답(`m11_agents_payload`·`m11_agent_payload`)을 맡고, 인증·포트는 모니터 서버와 같습니다. 자세한 내용은 [web/README.md](web/README.md)에 있습니다.

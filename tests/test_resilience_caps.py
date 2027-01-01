@@ -52,6 +52,8 @@ UNBOUNDED_LOOP_EXEMPT = {
         "intentional 30s Bluetooth speaker reconnect watcher",
     "tools/silent-hub/youtube/youtube-ad-skip.ps1":
         "window polling watcher, not a restart loop",
+    "tools/silent-hub/youtube/youtube-auto-resume.ps1":
+        "prompt and ad-pause polling watcher, not a restart loop",
     "devices/desktop/scripts/setup-codyssey-claude.ps1":
         "interactive API key prompt loop",
     "devices/desktop/scripts/setup-hostname.ps1":

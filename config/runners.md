@@ -76,6 +76,7 @@
 | `tools/silent-hub/cli.py` | 크로스플랫폼(Python) | `python tools/silent-hub/cli.py status --json` | 읽기 위주 경량 CLI(`pair`, `start`, `stop` 등) | 콘솔(JSON 출력) |
 | `tools/silent-hub/agent-bridge/middleware.py` | 크로스플랫폼(Python) | `python tools/silent-hub/agent-bridge/middleware.py` (예약 작업 `agent-bridge`) | 127.0.0.1에만 바인딩, 첫 실행 시 config 생성·토큰 자동 발급 | `tools/silent-hub/agent-bridge/usage.log` |
 | `tools/silent-hub/youtube/youtube-ad-skip.ps1` | Windows | `powershell -File tools\silent-hub\youtube\youtube-ad-skip.ps1 -Diagnose` | 감시 프로그램, `-Diagnose`는 읽기 전용 진단 | `tools/silent-hub/youtube/youtube-ad-skip.log` |
+| `tools/silent-hub/youtube/youtube-auto-resume.ps1` | Windows | `powershell -File tools\silent-hub\youtube\youtube-auto-resume.ps1 -Diagnose` | 이어서 시청 팝업·비활성 탭 광고 일시정지 자동 재개 감시, `-Diagnose`는 읽기 전용 진단 | `tools/silent-hub/youtube/youtube-auto-resume.log` |
 | `tools/silent-hub/control-chat-ui/server.py` | Windows | `python tools/silent-hub/control-chat-ui/server.py --cli status --profile muse` | MCP/CLI 워커 진입점, 프로필별 상태·읽기·전송 | 콘솔 |
 | `tools/silent-hub/macros.py` | 크로스플랫폼(Python, 실제 입력은 Windows) | `python tools/silent-hub/macros.py run <name>` (기본 dry-run, `--apply`만 실제 입력) | 기본 dry-run, 실제 입력은 `--apply`와 확인 뒤에만 | 콘솔 |
 | `tools/silent-hub/safe_pull.py` | 크로스플랫폼(Python) | `python tools/silent-hub/safe_pull.py --repo <경로> --branch main` | 기본은 `behind` 미리보기, `--apply`일 때만 fast-forward | JSON stdout |
