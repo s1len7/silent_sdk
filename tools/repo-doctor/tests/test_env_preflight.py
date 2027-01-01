@@ -131,7 +131,7 @@ class EnvPreflightTest(unittest.TestCase):
             root = pathlib.Path(tmp)
             self._write_ports(
                 root,
-                "### 1. host-a TCP 9100 overlap (documented)\n\n"
+                "### 1. host-a TCP `9100` overlap (documented)\n\n"
                 "- reference: `x/compose.yaml:9200`",
             )
             code, out = run_main(
@@ -251,6 +251,26 @@ class EnvExampleCheckTest(unittest.TestCase):
             self.assertEqual(len(findings), 1)
             self.assertEqual(findings[0]["example"], "sub/.env.example")
             self.assertEqual(sorted(findings[0]["missing"]), ["SUB_NEW"])
+
+    def test_unreadable_source_file_fails_the_scan(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            (root / ".env.example").write_text("DOC_KEY=1\n", encoding="utf-8")
+            (root / "app.py").write_text(
+                "import os\nA = os.getenv('DOC_KEY')\n", encoding="utf-8"
+            )
+            real_read = env_example_check._read_text
+
+            def fake_read(path):
+                if path.name == "app.py":
+                    raise PermissionError("denied")
+                return real_read(path)
+
+            with mock.patch.object(env_example_check, "_read_text", side_effect=fake_read):
+                code, out = run_main(env_example_check, root)
+        self.assertEqual(code, 1)
+        self.assertIn("- unreadable file skipped: app.py", out)
+        self.assertIn("scan incomplete: 1 unreadable file(s)", out)
 
 
 class DoctorCliDispatchTest(unittest.TestCase):

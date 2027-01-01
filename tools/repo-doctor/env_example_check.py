@@ -39,6 +39,10 @@ _JS_READS = (
 _PS_SECRET_NAME = re.compile(r"Get-SilentSecret\s+-Name\s+[\"']([A-Za-z_][A-Za-z0-9_]*)[\"']")
 
 
+def _read_text(path):
+    return path.read_text(encoding="utf-8", errors="replace")
+
+
 def documented_keys(example_path):
     """Keys declared in an example file, including commented-out `# KEY=` entries."""
     keys = set()
@@ -105,13 +109,14 @@ def _scope_for(path, suffix, root, example_dirs, sub_example_dirs):
     return _nearest_example_dir(path, sub_example_dirs)
 
 
-def check(root):
-    """Return findings: one dict per example file with keys missing from it."""
+def scan(root):
+    """Return (findings, unreadable): findings per example file, skipped unreadable files."""
     root = pathlib.Path(root)
     examples = find_examples(root)
     example_dirs = {example.parent for example in examples}
     sub_example_dirs = example_dirs - {root}
     refs = {example.parent: {} for example in examples}
+    unreadable = []
     for path in _iter_files(root):
         if path.name.endswith(EXAMPLE_SUFFIX):
             continue
@@ -124,8 +129,9 @@ def check(root):
         if scope is None:
             continue
         try:
-            text = path.read_text(encoding="utf-8", errors="replace")
+            text = _read_text(path)
         except OSError:
+            unreadable.append(path.relative_to(root).as_posix())
             continue
         keys = set()
         if suffix == ".ps1":
@@ -147,12 +153,17 @@ def check(root):
         }
         if missing:
             findings.append({"example": example.relative_to(root).as_posix(), "missing": missing})
-    return findings
+    return findings, unreadable
+
+
+def check(root):
+    """Return findings: one dict per example file with keys missing from it."""
+    return scan(root)[0]
 
 
 def main(root):
     root = pathlib.Path(root)
-    findings = check(root)
+    findings, unreadable = scan(root)
     print("env.example drift check (read-only)")
     total_missing = 0
     for finding in findings:
@@ -163,5 +174,9 @@ def main(root):
             sources = missing[key]
             suffix = " ..." if len(sources) > 3 else ""
             print(f"  - {key}: {', '.join(sources[:3])}{suffix}")
+    for path in unreadable:
+        print(f"- unreadable file skipped: {path}")
+    if unreadable:
+        print(f"scan incomplete: {len(unreadable)} unreadable file(s)")
     print(f"checked {len(find_examples(root))} example file(s), {total_missing} missing key(s)")
-    return 1 if total_missing else 0
+    return 1 if total_missing or unreadable else 0

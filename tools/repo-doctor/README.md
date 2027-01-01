@@ -39,7 +39,7 @@ python tools/repo-doctor/doctor.py --env
 
 ## doctor.py --check-env-example — .env.example 누락 키 대조
 
-코드가 읽는 env 키와 `*.env.example`에 적힌 키를 읽기 전용으로 대조해 누락 키를 알립니다. 누락이 있으면 종료 코드 1입니다.
+코드가 읽는 env 키와 `*.env.example`에 적힌 키를 읽기 전용으로 대조해 누락 키를 알립니다. 누락이 있거나 읽을 수 없는 지원 파일이 있으면 종료 코드 1입니다.
 
 ```bash
 python tools/repo-doctor/doctor.py --check-env-example

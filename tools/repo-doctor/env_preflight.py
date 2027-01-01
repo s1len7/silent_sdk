@@ -169,11 +169,12 @@ def parse_ports_registry(path):
             }
         )
     # 충돌 절의 제목 줄(`###`)에 적힌 포트만 문서화된 충돌로 본다. 본문의 `file.ps1:53` 같은
-    # 출처 줄 번호는 포트가 아니므로 제외한다.
+    # 출처 줄 번호는 포트가 아니므로 제외한다. 숫자만 적힌 인라인 코드(`9100`)는 살리고
+    # 파일·줄 참조처럼 보이는 코드 조각만 지운다.
     for line in conflict_lines:
         if not line.startswith("#"):
             continue
-        plain = re.sub(r"`[^`]*`", "", line)
+        plain = re.sub(r"`([^`]*)`", lambda m: m.group(1) if m.group(1).isdigit() else " ", line)
         for match in re.findall(r"(?<![\w:./-])(\d{2,5})(?![\w.])", plain):
             if 10 <= int(match) <= 65535:
                 documented.add(int(match))
