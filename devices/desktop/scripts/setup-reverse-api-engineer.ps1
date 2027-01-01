@@ -100,11 +100,12 @@ function Set-ConfigGuaranteed {
 
 
 # 에이전트 스킬도 함께 설치한다: npx skills add kalil0321/reverse-api-engineer
-# 전역(~/.agents/skills)에 넣으면 OpenCode·Kilo 등이 읽는다.
+# 프로젝트 범위(저장소 .agents/skills, 커밋 대상)에 넣으면 OpenCode·Kilo 등이 읽는다.
 # Telemetry: npx skills 설치기는 익명 사용 데이터를 보내므로 DISABLE_TELEMETRY와
 # DO_NOT_TRACK으로 끈다(find-skills 모듈과 같은 방식).
 function Install-RaeSkill {
-    $skillFile = Join-Path $HOME '.agents\skills\reverse-api-engineer\SKILL.md'
+    $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..\')).Path
+    $skillFile = Join-Path $repoRoot '.agents\skills\reverse-api-engineer\SKILL.md'
     if (Test-Path -LiteralPath $skillFile) {
         Write-LogConsole 'setup-reverse-api-engineer' "reverse-api-engineer skill is already installed, skipped: $skillFile"
         return $true
@@ -116,13 +117,14 @@ function Install-RaeSkill {
     }
     $env:DISABLE_TELEMETRY = '1'
     $env:DO_NOT_TRACK = '1'
-    Write-LogConsole 'setup-reverse-api-engineer' 'Installing reverse-api-engineer skill (npx skills add kalil0321/reverse-api-engineer -g)'
+    Write-LogConsole 'setup-reverse-api-engineer' 'Installing reverse-api-engineer skill (npx skills add kalil0321/reverse-api-engineer, project scope)'
     $skillLog = Join-Path $logDir 'reverse-api-engineer-skill-install.log'
     $previous = $ErrorActionPreference
     $ErrorActionPreference = 'Continue'
     try {
-        & $npx --yes skills add kalil0321/reverse-api-engineer -g -a '*' -y 2>&1 | Tee-Object -FilePath $skillLog
-    } finally { $ErrorActionPreference = $previous }
+        Push-Location $repoRoot
+        & $npx --yes skills add kalil0321/reverse-api-engineer -a '*' -y 2>&1 | Tee-Object -FilePath $skillLog
+    } finally { Pop-Location; $ErrorActionPreference = $previous }
     if ($LASTEXITCODE -ne 0) {
         Write-LogConsole 'setup-reverse-api-engineer' "WARN: skill install failed: exit code $LASTEXITCODE (log: $skillLog)"
         return $false

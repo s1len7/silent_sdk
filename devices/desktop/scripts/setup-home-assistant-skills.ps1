@@ -34,11 +34,13 @@ foreach ($dir in "$env:ProgramFiles\nodejs", "$env:LOCALAPPDATA\Programs\nodejs"
 
 $claudeHome = "$HOME\.claude"
 $openCodeHome = "$HOME\.config\opencode"
-# The skills CLI installs global skills to ~\.agents\skills. OpenCode and Kilo both read it.
-$agentsSkills = "$HOME\.agents\skills"
+# Project scope: skills install into the repo-root .agents\skills (committed),
+# which OpenCode, Kilo, Devin and OpenClaw all read as universal project skills.
+$repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..\')).Path
+$agentsSkills = Join-Path $repoRoot '.agents\skills'
 $kiloHome = "$HOME\.config\kilo"
 $openClawHome = "$HOME\.openclaw"
-$openClawSkills = "$openClawHome\skills"
+$openClawSkills = $agentsSkills
 
 $homeAssistantSkills = @('home-assistant-best-practices')
 
@@ -75,9 +77,10 @@ function Invoke-Captured {
 
 # Run an installer, show its output, and append it to the install log
 function Invoke-Logged {
-    param([string]$File, [string[]]$Arguments)
+    param([string]$File, [string[]]$Arguments, [string]$WorkingDirectory)
     $previous = $ErrorActionPreference
     $ErrorActionPreference = 'Continue'
+    if ($WorkingDirectory) { Push-Location $WorkingDirectory }
     try {
         & $File @Arguments 2>&1 | ForEach-Object {
             Write-Host $_
@@ -85,6 +88,7 @@ function Invoke-Logged {
         }
         return $LASTEXITCODE
     } finally {
+        if ($WorkingDirectory) { Pop-Location }
         $ErrorActionPreference = $previous
     }
 }
@@ -110,7 +114,7 @@ function Get-ClaudePluginId {
     if (-not $text) { return @() }
     try {
         $items = $text | ConvertFrom-Json
-        @($items | ForEach-Object { "$($_.id)" })
+        @($items | Where-Object { $_.scope -eq 'project' } | ForEach-Object { "$($_.id)" })
     } catch {
         throw "Could not parse claude plugin list --json: $($_.Exception.Message)"
     }
@@ -122,10 +126,10 @@ function Install-ClaudePlugin {
         Write-LogConsole 'setup-home-assistant-skills' "Claude Code: plugin $Id is already installed"
         return
     }
-    $code = Invoke-Logged $Claude @('plugin', 'marketplace', 'add', $Marketplace)
+    $code = Invoke-Logged $Claude @('plugin', 'marketplace', 'add', $Marketplace, '--scope', 'project') -WorkingDirectory $repoRoot
     Assert-ExitCode $code "claude plugin marketplace add $Marketplace"
     # -y is needed because setup runs without a TTY when a plugin declares an install command
-    $code = Invoke-Logged $Claude @('plugin', 'install', $Id, '-y')
+    $code = Invoke-Logged $Claude @('plugin', 'install', $Id, '--scope', 'project', '-y') -WorkingDirectory $repoRoot
     Assert-ExitCode $code "claude plugin install $Id"
     if (-not (@(Get-ClaudePluginId $Claude) -contains $Id)) {
         throw "plugin $Id was not listed after install"
@@ -136,8 +140,8 @@ function Install-ClaudePlugin {
 
 function Install-SkillSet {
     param([string]$Npx, [string]$Agent, [string]$Source, [string[]]$SkillArgs)
-    $arguments = @('--yes', 'skills@latest', 'add', $Source, '-g', '-a', $Agent, '-y') + $SkillArgs
-    $code = Invoke-Logged $Npx $arguments
+    $arguments = @('--yes', 'skills@latest', 'add', $Source, '-a', $Agent, '-y') + $SkillArgs
+    $code = Invoke-Logged $Npx $arguments -WorkingDirectory $repoRoot
     Assert-ExitCode $code "npx skills add $Source for $Agent"
     $script:didWork = $true
 }
@@ -168,7 +172,7 @@ function Sync-SkillSet {
 
 $npx = Get-CommandPath 'npx'
 
-# Claude Code: install the Home Assistant skills plugin at user scope
+# Claude Code: install the Home Assistant skills plugin at project scope
 if ((Test-Path $claudeHome) -or (Get-AgentExePath 'claude')) {
     $claude = Get-AgentExePath 'claude'
     if (-not $claude) {
@@ -203,7 +207,7 @@ if ((Test-Path $kiloHome) -or (Get-AgentExePath 'kilo')) {
     Write-LogConsole 'setup-home-assistant-skills' "Kilo is not installed (no command or config folder), registration skipped"
 }
 
-# Devin CLI: no plugin. It reads the shared ~\.agents\skills folder, so the skills go there;
+# Devin CLI: no plugin. It reads the repo .agents\skills folder, so the skills go there;
 $devinHome = "$env:APPDATA\devin"
 # the skills CLI devin target writes ~\.config\devin\skills, which Devin on Windows does not read
 if ((Test-Path $devinHome) -or (Get-AgentExePath 'devin')) {

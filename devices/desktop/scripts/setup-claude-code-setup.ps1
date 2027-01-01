@@ -24,6 +24,7 @@ New-Item -ItemType Directory -Force $logDir | Out-Null
 $installLog = Join-Path $logDir 'claude-code-setup-install.log'
 $env:DISABLE_TELEMETRY = '1'
 
+$repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..\')).Path
 $pluginId = 'claude-code-setup@claude-plugins-official'
 $marketplace = 'anthropics/claude-plugins-official'
 
@@ -41,8 +42,12 @@ function Get-ClaudePath {
 # Run an installer, show its output, and append it to the install log
 function Test-PluginInstalled {
     param([string]$Claude)
-    $result = Invoke-Captured $Claude @('plugin', 'list')
-    return ($result.Out + $result.Err) -match [regex]::Escape($pluginId)
+    $result = Invoke-Captured $Claude @('plugin', 'list', '--json') -WorkingDirectory $repoRoot
+    if ($result.Code -ne 0 -or -not $result.Out.Trim()) { return $false }
+    try {
+        $items = $result.Out | ConvertFrom-Json
+        return @($items | Where-Object { $_.id -eq $pluginId -and $_.scope -eq 'project' }).Count -gt 0
+    } catch { return $false }
 }
 
 $claudeHome = Join-Path $HOME '.claude'
@@ -61,10 +66,10 @@ if (Test-PluginInstalled $claude) {
 }
 
 Write-LogConsole 'setup-claude-code-setup' "Installing the Claude Code Setup plugin ($pluginId)"
-$code = Invoke-Logged $claude @('plugin', 'marketplace', 'add', $marketplace)
+$code = Invoke-Logged $claude @('plugin', 'marketplace', 'add', $marketplace, '--scope', 'project') -WorkingDirectory $repoRoot
 if ($code -ne 0) { throw "claude plugin marketplace add $marketplace failed: exit code $code (log: $installLog)" }
 # -y is needed because setup runs without a TTY when a plugin declares an install command
-$code = Invoke-Logged $claude @('plugin', 'install', $pluginId, '-y')
+$code = Invoke-Logged $claude @('plugin', 'install', $pluginId, '--scope', 'project', '-y') -WorkingDirectory $repoRoot
 if ($code -ne 0) { throw "claude plugin install $pluginId failed: exit code $code (log: $installLog)" }
 if (-not (Test-PluginInstalled $claude)) {
     throw "$pluginId was not listed after installing it (log: $installLog)"

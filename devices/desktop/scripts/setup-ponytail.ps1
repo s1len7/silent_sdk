@@ -33,11 +33,13 @@ foreach ($dir in "$env:ProgramFiles\nodejs", "$env:LOCALAPPDATA\Programs\nodejs"
 
 $claudeHome = "$HOME\.claude"
 $openCodeHome = "$HOME\.config\opencode"
-# The skills CLI installs global skills to ~\.agents\skills. OpenCode and Kilo both read it.
-$agentsSkills = "$HOME\.agents\skills"
+# Project scope: skills install into the repo-root .agents\skills (committed),
+# which OpenCode, Kilo, Devin and OpenClaw all read as universal project skills.
+$repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..\')).Path
+$agentsSkills = Join-Path $repoRoot '.agents\skills'
 $kiloHome = "$HOME\.config\kilo"
 $openClawHome = "$HOME\.openclaw"
-$openClawSkills = "$openClawHome\skills"
+$openClawSkills = $agentsSkills
 
 $ponytailSkills = @(
     'ponytail', 'ponytail-audit', 'ponytail-debt', 'ponytail-gain', 'ponytail-help',
@@ -99,7 +101,7 @@ function Get-ClaudePluginId {
     if (-not $text) { return @() }
     try {
         $items = $text | ConvertFrom-Json
-        @($items | ForEach-Object { "$($_.id)" })
+        @($items | Where-Object { $_.scope -eq 'project' } | ForEach-Object { "$($_.id)" })
     } catch {
         throw "Could not parse claude plugin list --json: $($_.Exception.Message)"
     }
@@ -111,10 +113,10 @@ function Install-ClaudePlugin {
         Write-LogConsole 'setup-ponytail' "Claude Code: plugin $Id is already installed"
         return
     }
-    $code = Invoke-Logged $Claude @('plugin', 'marketplace', 'add', $Marketplace)
+    $code = Invoke-Logged $Claude @('plugin', 'marketplace', 'add', $Marketplace, '--scope', 'project') -WorkingDirectory $repoRoot
     Assert-ExitCode $code "claude plugin marketplace add $Marketplace"
     # -y is needed because setup runs without a TTY when a plugin declares an install command
-    $code = Invoke-Logged $Claude @('plugin', 'install', $Id, '-y')
+    $code = Invoke-Logged $Claude @('plugin', 'install', $Id, '--scope', 'project', '-y') -WorkingDirectory $repoRoot
     Assert-ExitCode $code "claude plugin install $Id"
     if (-not (@(Get-ClaudePluginId $Claude) -contains $Id)) {
         throw "plugin $Id was not listed after install"
@@ -127,13 +129,13 @@ function Install-OpenCodePlugin {
     param([string]$OpenCode, [string]$Entry)
     $major = Get-MajorVersion $OpenCode
     if ($major -ge 2) {
-        $code = Invoke-Logged $OpenCode @('plugin', 'add', $Entry)
+        $code = Invoke-Logged $OpenCode @('plugin', 'add', $Entry) -WorkingDirectory $repoRoot
         Assert-ExitCode $code "opencode plugin add $Entry"
     } else {
         # OpenCode V1 has no plugin add command and reads the older "plugin" key
-        $configPath = "$openCodeHome\opencode.json"
-        if (-not (Test-Path $configPath) -and (Test-Path "$openCodeHome\opencode.jsonc")) {
-            throw "V1 uses $openCodeHome\opencode.jsonc; add this entry to its plugin array by hand: $Entry"
+        $configPath = Join-Path $repoRoot 'opencode.json'
+        if (-not (Test-Path $configPath) -and (Test-Path (Join-Path $repoRoot 'opencode.jsonc'))) {
+            throw "V1 uses the repo opencode.jsonc; add this entry to its plugin array by hand: $Entry"
         }
         Add-PluginEntry $configPath 'plugin' $Entry
     }
@@ -163,7 +165,8 @@ function Install-ClawHubSkill {
         Write-LogConsole 'setup-ponytail' "OpenClaw: skill $slug is already installed"
         return
     }
-    $code = Invoke-Logged $ClawHub @('install', $slug, '--workdir', $openClawHome, '--dir', 'skills', '--no-input')
+    # ClawHub project scope: repo root workdir, skills land in .agents\skills
+    $code = Invoke-Logged $ClawHub @('install', $slug, '--workdir', $repoRoot, '--dir', '.agents/skills', '--no-input')
     Assert-ExitCode $code "clawhub install $slug"
     if (-not (Test-Path (Join-Path $skillDir 'SKILL.md'))) {
         throw "$slug was not found after install: $skillDir"
@@ -172,7 +175,7 @@ function Install-ClawHubSkill {
     Write-LogConsole 'setup-ponytail' "OpenClaw: installed skill $slug"
 }
 
-# Claude Code: install the Ponytail plugin at user scope
+# Claude Code: install the Ponytail plugin at project scope
 if ((Test-Path $claudeHome) -or (Get-AgentExePath 'claude')) {
     $claude = Get-AgentExePath 'claude'
     if (-not $claude) {
@@ -199,7 +202,7 @@ if ((Test-Path $openCodeHome) -or (Get-AgentExePath 'opencode')) {
     if (-not $openCode) {
         Write-Warning "OpenCode config exists but the opencode command was not found, skipped"
     } else {
-        $configPaths = @("$openCodeHome\opencode.json", "$openCodeHome\opencode.jsonc")
+        $configPaths = @((Join-Path $repoRoot 'opencode.json'), (Join-Path $repoRoot 'opencode.jsonc'), (Join-Path $repoRoot '.opencode\opencode.json'))
         $configKeys = @('plugins', 'plugin')
         foreach ($plugin in @(
             @{ Entry = '@dietrichgebert/ponytail'; Pattern = '^@dietrichgebert/ponytail(@|$)' }
@@ -225,10 +228,10 @@ if ((Test-Path $openCodeHome) -or (Get-AgentExePath 'opencode')) {
 # Kilo: Ponytail as a plugin
 if ((Test-Path $kiloHome) -or (Get-AgentExePath 'kilo')) {
     $kilo = Get-AgentExePath 'kilo'
+    # Project scope: kilo plugin without --global writes the repo .kilo config.
     $kiloConfigs = @(
-        "$kiloHome\kilo.jsonc", "$kiloHome\kilo.json",
-        "$kiloHome\opencode.json", "$kiloHome\opencode.jsonc",
-        "$kiloHome\tui.json", "$kiloHome\tui.jsonc"
+        (Join-Path $repoRoot '.kilo\opencode.json'), (Join-Path $repoRoot '.kilo\kilo.jsonc'),
+        (Join-Path $repoRoot 'kilo.jsonc'), (Join-Path $repoRoot 'kilo.json')
     )
     $ponytailPattern = '^@dietrichgebert/ponytail(@|$)'
     if (Test-PluginEntry $kiloConfigs @('plugin') $ponytailPattern) {
@@ -237,7 +240,7 @@ if ((Test-Path $kiloHome) -or (Get-AgentExePath 'kilo')) {
         $failures += 'Kilo: kilo command not found. Run setup-kilo-cli.ps1 first'
     } else {
         try {
-            $code = Invoke-Logged $kilo @('plugin', '@dietrichgebert/ponytail', '--global')
+            $code = Invoke-Logged $kilo @('plugin', '@dietrichgebert/ponytail') -WorkingDirectory $repoRoot
             Assert-ExitCode $code 'kilo plugin @dietrichgebert/ponytail'
             if (-not (Test-PluginEntry $kiloConfigs @('plugin') $ponytailPattern)) {
                 throw 'ponytail was not found in the config after install'

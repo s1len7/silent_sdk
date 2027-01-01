@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # korean-humanizer 스킬 설치 (한국어 AI 글쓰기 흔적 제거 스킬)
-# - npx skills로 NomaDamas/k-skill의 korean-humanizer를 전역 설치해 Claude Code와 OpenCode에서 /korean-humanizer로 사용
+# - npx skills로 NomaDamas/k-skill의 korean-humanizer를 프로젝트 범위(저장소 .agents/skills, 커밋 대상) 설치해 Claude Code와 OpenCode에서 /korean-humanizer로 사용
 # - 이미 설치돼 있으면 건너뜀
 # - Node.js가 먼저 설치돼 있어야 함 (setup_nodejs)
 set -euo pipefail
@@ -19,7 +19,8 @@ fi
 
 source "$(dirname "$0")/lib.sh"
 
-skill_dir="$HOME/.agents/skills/korean-humanizer"
+repo_root="$(cd "$(dirname "$0")/../../.." && pwd)"
+skill_dir="$repo_root/.agents/skills/korean-humanizer"
 skill_file="$skill_dir/SKILL.md"
 
 if [[ -f "$skill_file" ]]; then
@@ -30,7 +31,7 @@ fi
 export DISABLE_TELEMETRY=1
 export DO_NOT_TRACK=1
 # npx가 skills 패키지를 자동으로 받게 함
-PATH="$LOCAL_BIN:$PATH" npx --yes skills add NomaDamas/k-skill --skill korean-humanizer -g -a '*' -y
+(cd "$repo_root" && PATH="$LOCAL_BIN:$PATH" npx --yes skills add NomaDamas/k-skill --skill korean-humanizer -a '*' -y)
 if [[ ! -f "$skill_file" ]]; then
     log_console 'setup_korean_humanizer' "korean-humanizer skill is not installed after running npx skills" >&2
     exit 1

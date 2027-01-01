@@ -215,7 +215,10 @@ if ($asideExe) {
     Add-DuckDuckGoSearchEngine
     Add-AsideProjectWorkspace
     $analyticsOff = Disable-AsideAnalytic -Cli $asideCli
-    & $asideCli skills install
+    # Exception: aside skills install has no project-scope option (checked
+        # --help; installs into coding agents globally) and Aside is proprietary,
+        # so this stays global and its skill body is not committed.
+        & $asideCli skills install
     $skillsOk = ($LASTEXITCODE -eq 0)
     if (-not $skillsOk) {
         Write-SetupLog "skills install failed: exit code $LASTEXITCODE, will retry next run"
@@ -282,5 +285,8 @@ Write-SetupLog "Aside installed: $asideExe (version $version)"
 Add-DuckDuckGoSearchEngine
 Add-AsideProjectWorkspace
 Disable-AsideAnalytic -Cli $asideCli
-& $asideCli skills install
+# Exception: aside skills install has no project-scope option (checked
+        # --help; installs into coding agents globally) and Aside is proprietary,
+        # so this stays global and its skill body is not committed.
+        & $asideCli skills install
 Write-SetupLog 'next step (user): start Aside and sign in'

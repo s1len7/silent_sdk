@@ -4,44 +4,50 @@
 
 ## Humanizer 스킬
 
-- Setup: [scripts/setup-humanizer.ps1](../scripts/setup-humanizer.ps1) ([blader/humanizer](https://github.com/blader/humanizer) 스킬을 `npx skills`로 전역 설치해 `~\.agents\skills\humanizer`에 두고 Claude Code와 OpenCode에서 `/humanizer`로 사용. 앞선 Node.js 단계에서 설치한 Node.js 사용)
-  - 다시 실행 시: `~\.agents\skills\humanizer\SKILL.md`가 있으면 건너뜀
+- Setup: [scripts/setup-humanizer.ps1](../scripts/setup-humanizer.ps1) ([blader/humanizer](https://github.com/blader/humanizer) 스킬을 `npx skills`로 프로젝트 범위로 설치해 저장소 `.agents\skills\humanizer`에 두고 Claude Code와 OpenCode에서 `/humanizer`로 사용. 앞선 Node.js 단계에서 설치한 Node.js 사용)
+  - 다시 실행 시: 저장소 `.agents\skills\humanizer\SKILL.md`가 있으면 건너뜀
 - 텔레메트리: 스킬 자체는 텔레메트리가 없음. 설치 도구 `npx skills`의 익명 사용 데이터 전송은 `DISABLE_TELEMETRY=1`로 끄고 실행
-- 업데이트: `npx skills update -g`
+- 업데이트: `npx skills update -p`(저장소 루트에서)
 
 
 ## korean-humanizer 스킬
 
-- Setup: [scripts/setup-korean-humanizer.ps1](../scripts/setup-korean-humanizer.ps1) ([NomaDamas/k-skill](https://github.com/NomaDamas/k-skill)의 korean-humanizer 스킬을 `npx skills`로 전역 설치해 `~\.agents\skills\korean-humanizer`에 두고 Claude Code와 OpenCode에서 `/korean-humanizer`로 사용. 한국어 글에서 AI 티가 나는 표현(번역체, AI 상투어 등)을 걷어내는 스킬. 앞선 Node.js 단계에서 설치한 Node.js 사용)
-  - 다시 실행 시: `~\.agents\skills\korean-humanizer\SKILL.md`가 있으면 건너뜀
+- Setup: [scripts/setup-korean-humanizer.ps1](../scripts/setup-korean-humanizer.ps1) ([NomaDamas/k-skill](https://github.com/NomaDamas/k-skill)의 korean-humanizer 스킬을 `npx skills`로 프로젝트 범위로 설치해 저장소 `.agents\skills\korean-humanizer`에 두고 Claude Code와 OpenCode에서 `/korean-humanizer`로 사용. 한국어 글에서 AI 티가 나는 표현(번역체, AI 상투어 등)을 걷어내는 스킬. 앞선 Node.js 단계에서 설치한 Node.js 사용)
+  - 다시 실행 시: 저장소 `.agents\skills\korean-humanizer\SKILL.md`가 있으면 건너뜀
 - 텔레메트리: 스킬 자체는 텔레메트리가 없음. 설치 도구 `npx skills`의 익명 사용 데이터 전송은 `DISABLE_TELEMETRY=1`로 끄고 실행
-- 업데이트: `npx skills update -g`
+- 업데이트: `npx skills update -p`(저장소 루트에서)
 
 
 ## find-skills 스킬
 
-- Setup: [scripts/setup-find-skills.ps1](../scripts/setup-find-skills.ps1) ([vercel-labs/skills](https://github.com/vercel-labs/skills)의 find-skills 스킬을 `npx skills`로 전역 설치해 `~\.agents\skills\find-skills`에 두고, 에이전트가 skills.sh에서 설치할 스킬을 찾아 설치 수와 출처를 보고 추천하게 함. 앞선 Node.js 단계에서 설치한 Node.js 사용)
-  - 다시 실행 시: `~\.agents\skills\find-skills\SKILL.md`가 있으면 건너뜀
+- Setup: [scripts/setup-find-skills.ps1](../scripts/setup-find-skills.ps1) ([vercel-labs/skills](https://github.com/vercel-labs/skills)의 find-skills 스킬을 `npx skills`로 프로젝트 범위로 설치해 저장소 `.agents\skills\find-skills`에 두고, 에이전트가 skills.sh에서 설치할 스킬을 찾아 설치 수와 출처를 보고 추천하게 함. 앞선 Node.js 단계에서 설치한 Node.js 사용)
+  - 다시 실행 시: 저장소 `.agents\skills\find-skills\SKILL.md`가 있으면 건너뜀
 - 텔레메트리: 스킬 자체는 텔레메트리가 없음. 설치 도구 `npx skills`의 익명 사용 데이터 전송은 `DISABLE_TELEMETRY=1`로 끄고 실행. 에이전트가 나중에 직접 돌리는 `npx skills find`에는 이 설정이 적용되지 않음
-- 업데이트: `npx skills update -g`
+- 업데이트: `npx skills update -p`(저장소 루트에서)
 - 주의: 찾은 스킬은 에이전트 권한 전체로 실행되므로 설치 전에 스킬 내용과 출처를 확인할 것
 
+
+
+## 인기 스킬 3종
+
+- Setup: [scripts/setup-popular-skills.ps1](../scripts/setup-popular-skills.ps1) (web-design-guidelines·vercel-react-best-practices는 [vercel-labs/agent-skills](https://github.com/vercel-labs/agent-skills)(MIT), supabase-postgres-best-practices는 [supabase/agent-skills](https://github.com/supabase/agent-skills)(MIT). `npx skills`로 프로젝트 범위에 설치해 저장소 `.agents\skills`에 두고 본문은 원본 그대로 커밋 대상)
+  - 다시 실행 시: 세 스킬의 `SKILL.md`가 모두 있으면 건너뜀
 
 ## Superpowers
 
 - Setup: [scripts/setup-superpowers.ps1](../scripts/setup-superpowers.ps1) ([Superpowers](https://github.com/obra/superpowers) 스킬·플러그인을 설치된 에이전트에 맞는 방식으로 설치)
-  - Claude Code: 공식 마켓플레이스에서 `superpowers` 플러그인을 사용자 범위로 설치
+  - Claude Code: 공식 마켓플레이스에서 `superpowers` 플러그인을 프로젝트 범위로 설치
   - OpenCode: `superpowers`를 플러그인으로 설치
   - Kilo·Devin CLI·OpenClaw: 공식 플러그인이 없어 스킬만 `npx skills`로 설치 (OpenCode·Kilo는 `~\.agents\skills`, Devin CLI는 공용 `~\.agents\skills`를 읽음, OpenClaw는 `~\.openclaw\skills`)
   - 다시 실행 시: 각 에이전트의 플러그인이 설정에 있고 스킬 폴더에 `SKILL.md`가 모두 있으면 건너뜀. 빠진 부분만 설치
 - 텔레메트리: 스킬·플러그인 자체는 텔레메트리가 없음. 설치 도구 `npx skills`의 익명 사용 데이터 전송은 `DISABLE_TELEMETRY=1`로 끄고 실행
-  - 업데이트: Claude Code `claude plugin update superpowers@claude-plugins-official`, OpenCode `opencode plugin update`, `npx skills update -g`
+  - 업데이트: Claude Code `claude plugin update superpowers@claude-plugins-official`, OpenCode `opencode plugin update`, `npx skills update -p`(저장소 루트에서)
 
 
 ## Ponytail
 
 - Setup: [scripts/setup-ponytail.ps1](../scripts/setup-ponytail.ps1) ([Ponytail](https://github.com/DietrichGebert/ponytail) 스킬·플러그인을 설치된 에이전트에 맞는 방식으로 설치)
-  - Claude Code: 공식 마켓플레이스에서 `ponytail` 플러그인을 사용자 범위로 설치
+  - Claude Code: 공식 마켓플레이스에서 `ponytail` 플러그인을 프로젝트 범위로 설치
   - OpenCode·Kilo: `ponytail`을 플러그인으로 설치
   - OpenClaw: `ponytail`과 관련 명령 5개를 ClawHub로 설치
   - 다시 실행 시: 각 에이전트의 플러그인이 설정에 있고 OpenClaw 스킬이 모두 있으면 건너뜀. 빠진 부분만 설치
@@ -52,15 +58,15 @@
 ## Anthropic 스킬
 
 - Setup: [scripts/setup-anthropic-skills.ps1](../scripts/setup-anthropic-skills.ps1) ([Anthropic 스킬](https://github.com/anthropics/skills)을 설치된 에이전트에 맞는 방식으로 설치)
-  - Claude Code: 공식 마켓플레이스에서 `document-skills`, `example-skills` 플러그인을 사용자 범위로 설치
+  - Claude Code: 공식 마켓플레이스에서 `document-skills`, `example-skills` 플러그인을 프로젝트 범위로 설치
   - OpenCode·Kilo·Devin CLI·OpenClaw: `npx skills`로 설치 (OpenCode·Kilo는 `~\.agents\skills`, Devin CLI는 공용 `~\.agents\skills`를 읽음, OpenClaw는 `~\.openclaw\skills`)
   - 스킬 구성: `document-skills`의 xlsx·docx·pptx·pdf와 `example-skills`의 12개 스킬. 문서 스킬은 처음 사용할 때 필요한 Python·npm 패키지를 설치해야 할 수 있음
   - 다시 실행 시: Claude Code 플러그인이 설치돼 있고 스킬 폴더에 `SKILL.md`가 모두 있으면 건너뜀. 빠진 부분만 설치
 - 텔레메트리: 스킬 자체는 텔레메트리가 없음. 설치 도구 `npx skills`의 익명 사용 데이터 전송은 `DISABLE_TELEMETRY=1`로 끄고 실행
-  - 업데이트: Claude Code `claude plugin update <플러그인 ID>`, `npx skills update -g`
+  - 업데이트: Claude Code `claude plugin update <플러그인 ID>`, `npx skills update -p`(저장소 루트에서)
 
 - Setup: [scripts/setup-home-assistant-skills.ps1](../scripts/setup-home-assistant-skills.ps1) ([Home Assistant 스킬](https://github.com/homeassistant-ai/skills)을 설치된 에이전트에 맞는 방식으로 설치)
-  - Claude Code: 공식 마켓플레이스에서 `home-assistant-skills` 플러그인을 사용자 범위로 설치
+  - Claude Code: 공식 마켓플레이스에서 `home-assistant-skills` 플러그인을 프로젝트 범위로 설치
   - OpenCode·Kilo·Devin CLI·OpenClaw: `npx skills`로 `home-assistant-best-practices` 스킬 설치
   - silent 환경 전용 규칙은 저장소 스킬 `.agents/skills/home-assistant`에 쌓음
   - 다시 실행 시: Claude Code 플러그인이 설치돼 있고 스킬 폴더에 `SKILL.md`가 있으면 건너뜀. 빠진 부분만 설치
@@ -68,15 +74,15 @@
 
 ## mattpocock/skills
 
-- Setup: [scripts/setup-mattpocock-skills.ps1](../scripts/setup-mattpocock-skills.ps1) ([mattpocock/skills](https://github.com/mattpocock/skills) (MIT)의 공식 플러그인 `mattpocock-skills` 27종(engineering 20·productivity 7)을 설치된 에이전트에 맞는 방식으로 설치. 저장소 `.agents/skills/`에는 그중 8종(`grilling`·`writing-for-agents`·`codebase-design`·`tdd`·`code-review`·`prototype`·`wizard`·`pr`)을 external로 추려 두었고, 이 단계는 원본 전체를 전역에 설치하는 용도)
-  - Claude Code: 공식 마켓플레이스 `claude-plugins-official`의 `mattpocock-skills` 플러그인 (사용자 범위)
+- Setup: [scripts/setup-mattpocock-skills.ps1](../scripts/setup-mattpocock-skills.ps1) ([mattpocock/skills](https://github.com/mattpocock/skills) (MIT)의 공식 플러그인 `mattpocock-skills` 27종(engineering 20·productivity 7)을 설치된 에이전트에 맞는 방식으로 설치. 저장소 `.agents/skills/`에는 그중 8종(`grilling`·`writing-for-agents`·`codebase-design`·`tdd`·`code-review`·`prototype`·`wizard`·`pr`)을 external로 추려 두었고, 이 단계는 원본 전체를 프로젝트 범위에 설치하는 용도. Codex·Copilot CLI 플러그인은 프로젝트 범위 옵션이 없어 사용자 범위 예외)
+  - Claude Code: 공식 마켓플레이스 `claude-plugins-official`의 `mattpocock-skills` 플러그인 (프로젝트 범위)
   - Codex: `codex plugin marketplace add mattpocock/skills` 후 `codex plugin add mattpocock-skills@mattpocock`
   - Copilot CLI: `copilot plugin marketplace add mattpocock/skills` 후 `copilot plugin install mattpocock-skills@mattpocock`, `~\.copilot\settings.json`의 `extraKnownMarketplaces.mattpocock` 등록
   - Gemini CLI: `gemini skills install https://github.com/mattpocock/skills.git --path skills/engineering`와 `--path skills/productivity` (업데이트도 같은 명령 재실행)
   - OpenCode·Kilo·Devin CLI·OpenClaw: `npx skills`로 27종을 전역(`~\.agents\skills`, OpenClaw는 `~\.openclaw\skills`)에 설치. Devin CLI는 공용 `~\.agents\skills`를 읽어 그 폴더에 설치
   - 다시 실행 시: Claude Code·Codex·Copilot CLI는 플러그인 목록에 있고, OpenCode·Kilo·Devin CLI·OpenClaw는 각 폴더에 27개 `SKILL.md`가 있으면 건너뜀. Gemini CLI는 매번 두 폴더를 다시 설치(업데이트)
 - 텔레메트리: 스킬 자체는 텔레메트리가 없음. 설치 도구 `npx skills`의 익명 사용 데이터 전송은 `DISABLE_TELEMETRY=1`·`DO_NOT_TRACK=1`로 끄고 실행
-- 업데이트: Claude Code `claude plugin update mattpocock-skills@claude-plugins-official`, Codex·Copilot CLI는 설치 명령 재실행, Gemini CLI는 `gemini skills install` 재실행, `npx skills update -g`
+- 업데이트: Claude Code `claude plugin update mattpocock-skills@claude-plugins-official`, Codex·Copilot CLI는 설치 명령 재실행, Gemini CLI는 `gemini skills install` 재실행, `npx skills update -p`(저장소 루트에서)
 - Codex·Copilot CLI·Gemini CLI 설치는 [원본 README](https://github.com/mattpocock/skills#installation-30-second-setup)의 안내를 따른 것이며 desktop 실기기에서의 동작은 검증 전임
 
 
@@ -186,7 +192,7 @@
   - 스킬: OpenCode·Kilo가 같이 읽는 `~\.agents\skills`와 OpenClaw `~\.openclaw\skills`에 `npx skills add vercel-labs/agent-browser`로 설치. Claude Code는 플러그인 `agent-browser@agent-browser`로 설치
   - 다시 실행 시: CLI와 각 에이전트의 스킬이 모두 있으면 건너뜀. 빠진 것만 설치
 - 텔레메트리: 텔레메트리가 없어 끌 것이 없음
-  - 업데이트: `npm i -g agent-browser@latest` 후 `agent-browser install`, 스킬은 `npx skills update -g`, Claude Code는 `claude plugin update agent-browser@agent-browser`
+  - 업데이트: `npm i -g agent-browser@latest` 후 `agent-browser install`, 스킬은 `npx skills update -p`(저장소 루트에서), Claude Code는 `claude plugin update agent-browser@agent-browser`
 
 
 <!-- ### Codyssey 프록시 -->

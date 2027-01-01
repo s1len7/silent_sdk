@@ -34,18 +34,19 @@ irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/desktop/set
 
 | 애드온 | 등록 대상 | 비고 |
 | --- | --- | --- |
-| Superpowers·Anthropic 스킬 | Claude Code, OpenCode, Kilo, Devin CLI, OpenClaw | Devin CLI는 플러그인이 없고 공용 `~/.agents/skills`를 읽어 그 폴더에 설치 (skills CLI의 devin 대상은 Windows에서 안 읽는 `~/.config/devin/skills`에 씀) |
-| [mattpocock/skills](scripts/setup-mattpocock-skills.ps1) | Claude Code, Codex, Copilot CLI, Gemini CLI, OpenCode, Kilo, Devin CLI, OpenClaw | Claude Code·Codex·Copilot CLI는 공식 플러그인, Gemini CLI는 `gemini skills install`로 engineering·productivity 두 폴더, 나머지는 skills CLI로 공개 27종을 공용 `~/.agents/skills`(OpenClaw는 `~/.openclaw/skills`)에 설치 |
+| Superpowers·Anthropic 스킬 | Claude Code, OpenCode, Kilo, Devin CLI, OpenClaw | Devin CLI는 플러그인이 없고 저장소 `.agents/skills`(프로젝트 범위, 본문 커밋 대상)에 설치 |
+| [mattpocock/skills](scripts/setup-mattpocock-skills.ps1) | Claude Code, Codex, Copilot CLI, Gemini CLI, OpenCode, Kilo, Devin CLI, OpenClaw | Claude Code·Codex·Copilot CLI는 공식 플러그인, Gemini CLI는 `gemini skills install`로 engineering·productivity 두 폴더, 나머지는 skills CLI로 공개 27종을 저장소 `.agents/skills`(프로젝트 범위)에 설치. Codex·Copilot CLI 플러그인은 프로젝트 범위 옵션이 없어 사용자 범위 예외 |
+| [popular skills](scripts/setup-popular-skills.ps1) | skills CLI | web-design-guidelines, vercel-react-best-practices, supabase-postgres-best-practices를 `.agents/skills`(프로젝트 범위)에 설치 |
 | Ponytail | Claude Code, OpenCode, Kilo, OpenClaw | Devin용 플러그인이 없고 skills CLI 설치 경로는 확인되지 않아 제외 |
 | Arena 스킬 | Junie CLI | 전역 `~/.junie/skills/arena`; 원본 실행부는 Claude Code Agent 도구에 의존 |
-| Humanizer·korean-humanizer·find-skills | 전역 `~/.agents/skills` | 에이전트별 등록 없음. 공용 스킬 폴더를 읽는 에이전트(Devin CLI 포함)가 사용 |
+| Humanizer·korean-humanizer·find-skills·인기 스킬 3종(web-design-guidelines·vercel-react-best-practices·supabase-postgres-best-practices) | 저장소 `.agents/skills` (프로젝트 범위) | 에이전트별 등록 없음. 공용 스킬 폴더를 읽는 에이전트(Devin CLI 포함)가 사용. 외부 스킬 본문은 원본 그대로 커밋 대상 |
 | Claude Code Setup | Claude Code | Claude Code 전용 플러그인 |
 | Chrome DevTools·Context7·Playwright MCP | Claude Code, OpenCode, Codex, Gemini CLI, Kilo, Devin CLI, OpenClaw | Devin CLI는 `%APPDATA%\devin\mcp_config.json`의 `mcpServers`에 직접 추가. Cline·Antigravity·Kiro·Freebuff·Hermes·Junie는 MCP 등록 경로를 공식 문서로 확인하기 전에는 제외 |
 | REA | REA CLI가 감지하는 에이전트 전체 | 감지·등록을 REA CLI에 위임 (`rea setup --all-detected`) |
 | graphify | Claude Code, Codex, OpenCode, Kilo, Gemini CLI, Antigravity CLI, Cursor, Copilot, 공용 agents | graphify가 지원하는 hermes·kiro 플랫폼은 대상 확대라 별도 결정 후 추가 |
-| Obsidian | 앱 설치 + 전역 스킬 (`-a '*'`) | 에이전트별 등록 없음 |
-| agent-browser | OpenCode·OpenClaw 스킬, Claude Code 플러그인 | Kilo·Devin CLI는 공용 스킬 폴더(`~/.agents/skills`)를 읽어 별도 등록 없음 |
-| OpenCLI | 없음 | 도구 설치만. 스킬 파일이 없으면 경고 |
+| Obsidian | 앱 설치 + 프로젝트 범위 스킬 (`-a '*'`) | 에이전트별 등록 없음 |
+| agent-browser | OpenCode·OpenClaw 스킬, Claude Code 플러그인 | Kilo·Devin CLI는 저장소 `.agents/skills`를 읽어 별도 등록 없음 |
+| OpenCLI | 없음 | 도구 설치만. 스킬은 앱이 전역 설치(프로젝트 범위 경로 없음, 예외). 스킬 파일이 없으면 경고 |
 | Reason Network | Reason CLI 자체 등록 + Kilo, Cline CLI, Devin CLI, OpenClaw | 자체 등록 대상은 Reason CLI가 정함. Devin CLI는 `%APPDATA%\devin\mcp_config.json`의 `mcpServers`에 직접 추가 |
 
 ## 백업 대상

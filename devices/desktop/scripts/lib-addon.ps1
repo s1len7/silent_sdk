@@ -13,12 +13,17 @@ function Get-CommandPath {
     return $null
 }
 
+function Get-SilentRepoRoot {
+    (Resolve-Path (Join-Path $PSScriptRoot '..\..\..')).Path
+}
+
 function Invoke-Captured {
-    param([string]$File, [string[]]$Arguments)
+    param([string]$File, [string[]]$Arguments, [string]$WorkingDirectory)
     $stdout = [IO.Path]::GetTempFileName()
     $stderr = [IO.Path]::GetTempFileName()
     $previous = $ErrorActionPreference
     $ErrorActionPreference = 'Continue'
+    if ($WorkingDirectory) { Push-Location $WorkingDirectory }
     try {
         & $File @Arguments 1> $stdout 2> $stderr
         $code = $LASTEXITCODE
@@ -26,16 +31,18 @@ function Invoke-Captured {
         $errText = if (Test-Path $stderr) { Get-Content $stderr -Raw -ErrorAction SilentlyContinue } else { '' }
         [pscustomobject]@{ Code = $code; Out = "$outText"; Err = "$errText" }
     } finally {
+        if ($WorkingDirectory) { Pop-Location }
         $ErrorActionPreference = $previous
         Remove-Item $stdout, $stderr -Force -ErrorAction SilentlyContinue
     }
 }
 
 function Invoke-Logged {
-    param([string]$File, [string[]]$Arguments, [string]$LogFile)
+    param([string]$File, [string[]]$Arguments, [string]$LogFile, [string]$WorkingDirectory)
     if (-not $LogFile) { $LogFile = $installLog }
     $previous = $ErrorActionPreference
     $ErrorActionPreference = 'Continue'
+    if ($WorkingDirectory) { Push-Location $WorkingDirectory }
     try {
         & $File @Arguments 2>&1 | ForEach-Object {
             Write-Host $_
@@ -43,6 +50,7 @@ function Invoke-Logged {
         }
         return $LASTEXITCODE
     } finally {
+        if ($WorkingDirectory) { Pop-Location }
         $ErrorActionPreference = $previous
     }
 }

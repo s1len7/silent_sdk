@@ -32,6 +32,7 @@ $installLog = Join-Path $logDir 'chrome-devtools-mcp-install.log'
 $env:DISABLE_TELEMETRY = '1'
 . (Join-Path $PSScriptRoot 'lib-telemetry.ps1')
 . (Join-Path $PSScriptRoot 'lib-addon.ps1')
+$repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..\')).Path
 $script:McpModule = 'setup-chrome-devtools-mcp'
 . (Join-Path $PSScriptRoot 'lib-mcp-register.ps1')
 
@@ -92,7 +93,7 @@ function Get-ClaudePluginId {
     if (-not $text) { return @() }
     try {
         $items = $text | ConvertFrom-Json
-        @($items | ForEach-Object { "$($_.id)" })
+        @($items | Where-Object { $_.scope -eq 'project' } | ForEach-Object { "$($_.id)" })
     } catch {
         throw "Could not parse claude plugin list --json: $($_.Exception.Message)"
     }
@@ -104,10 +105,10 @@ function Install-ClaudePlugin {
         Write-LogConsole 'setup-chrome-devtools-mcp' "Claude Code: plugin $claudePlugin is already installed"
         return
     }
-    $code = Invoke-Logged $Claude @('plugin', 'marketplace', 'add', $claudeMarketplace)
+    $code = Invoke-Logged $Claude @('plugin', 'marketplace', 'add', $claudeMarketplace, '--scope', 'project') -WorkingDirectory $repoRoot
     Assert-ExitCode $code "claude plugin marketplace add $claudeMarketplace"
     # -y is needed because setup runs without a TTY when a plugin declares an install command
-    $code = Invoke-Logged $Claude @('plugin', 'install', $claudePlugin, '-y')
+    $code = Invoke-Logged $Claude @('plugin', 'install', $claudePlugin, '--scope', 'project', '-y') -WorkingDirectory $repoRoot
     Assert-ExitCode $code "claude plugin install $claudePlugin"
     if (-not (@(Get-ClaudePluginId $Claude) -contains $claudePlugin)) {
         throw "plugin $claudePlugin was not listed after install"

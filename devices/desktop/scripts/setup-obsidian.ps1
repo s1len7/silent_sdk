@@ -33,8 +33,9 @@ $env:DO_NOT_TRACK = '1'
 
 # Obsidian installs per user under %LOCALAPPDATA%\Programs\Obsidian
 $obsidianExe = "$env:LOCALAPPDATA\Programs\Obsidian\Obsidian.exe"
+$repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..\')).Path
 $skills = @('defuddle', 'json-canvas', 'knap', 'obsidian-bases', 'obsidian-cli', 'obsidian-headless', 'obsidian-markdown')
-$skillsInstalled = -not ($skills | Where-Object { -not (Test-Path (Join-Path $HOME ".agents\skills\$_\SKILL.md")) })
+$skillsInstalled = -not ($skills | Where-Object { -not (Test-Path (Join-Path $repoRoot ".agents\skills\$_\SKILL.md")) })
 if ((Test-Path $obsidianExe) -and $skillsInstalled) {
     Write-LogConsole 'setup-obsidian' "Obsidian and obsidian-skills are already installed, skipped: $obsidianExe"
     $global:SetupStepSkipped = $true
@@ -70,7 +71,7 @@ Write-LogConsole 'setup-obsidian' "Obsidian $version`: $obsidianExe"
 
 # obsidian-skills: 7 skills teaching agents the Obsidian file formats and CLI.
 # Installed only when a skill is missing; delete one skill folder under
-# ~/.agents/skills and rerun this step to refresh them all.
+# the repo .agents/skills and rerun this step to refresh them all.
 if ($skillsInstalled) {
     Write-LogConsole 'setup-obsidian' "Obsidian $version setup done (skills already installed: $($skills -join ', '))"
     Write-Host 'Create a vault by hand on first run. The obsidian CLI only works while the app is running'
@@ -80,13 +81,13 @@ $npx = (Get-Command npx.cmd -ErrorAction SilentlyContinue).Source
 if (-not $npx) {
     throw 'npx not found. Run setup-nodejs.ps1 first to install Node.js'
 }
-Write-LogConsole 'setup-obsidian' 'Installing obsidian-skills (npx skills add obsidianmd/obsidian-skills -g)'
+Write-LogConsole 'setup-obsidian' 'Installing obsidian-skills (npx skills add obsidianmd/obsidian-skills, project scope)'
 $skillsLog = Join-Path $logDir 'obsidian-skills-install.log'
-$code = Invoke-Logged $npx @('--yes', 'skills', 'add', 'obsidianmd/obsidian-skills', '-g', '-a', '*', '-y') $skillsLog
+$code = Invoke-Logged $npx @('--yes', 'skills', 'add', 'obsidianmd/obsidian-skills', '-a', '*', '-y') $skillsLog -WorkingDirectory $repoRoot
 if ($code -ne 0) { throw "npx skills add obsidianmd/obsidian-skills failed: exit code $code (log: $skillsLog)" }
 
 foreach ($skill in $skills) {
-    $skillFile = Join-Path $HOME ".agents\skills\$skill\SKILL.md"
+    $skillFile = Join-Path $repoRoot ".agents\skills\$skill\SKILL.md"
     if (-not (Test-Path $skillFile)) {
         throw "obsidian-skills is not fully installed after running npx skills (expected: $skillFile)"
     }

@@ -1,8 +1,8 @@
 # Setup agent-browser (Vercel Labs, npm): a browser automation CLI for AI agents.
 # Run as admin, after the Node.js step (setup-nodejs.ps1). Installs the CLI, downloads
 # Chrome for Testing (agent-browser install, first time only), and registers the
-# agent-browser skill for the agents that read ~/.agents/skills (OpenCode, Kilo) and
-# for OpenClaw. Claude Code gets the same skill through its plugin marketplace
+# agent-browser skill for the agents that read the repo .agents/skills (OpenCode, Kilo, OpenClaw,
+# project scope, committed). Claude Code gets the same skill through its plugin marketplace
 # (agent-browser@agent-browser from vercel-labs/agent-browser).
 # Docs: https://github.com/vercel-labs/agent-browser
 
@@ -22,6 +22,7 @@ $ErrorActionPreference = 'Stop'
 $logDir = if ($env:SILENT_SDK_LOG_DIR) { $env:SILENT_SDK_LOG_DIR } else { $env:TEMP }
 New-Item -ItemType Directory -Force $logDir | Out-Null
 . (Join-Path $PSScriptRoot 'lib-agent-detect.ps1')
+$repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..\')).Path
 $env:DISABLE_TELEMETRY = '1'
 
 # Node.js and the npm global bin in this session too (a fresh install only updates PATH for new processes)
@@ -40,10 +41,11 @@ function Get-AgentBrowserPath {
 }
 
 function Invoke-Logged {
-    param([string]$File, [string[]]$Arguments, [string]$LogName)
+    param([string]$File, [string[]]$Arguments, [string]$LogName, [string]$WorkingDirectory)
     $log = Join-Path $logDir $LogName
     $previous = $ErrorActionPreference
     $ErrorActionPreference = 'Continue'
+    if ($WorkingDirectory) { Push-Location $WorkingDirectory }
     try {
         & $File @Arguments 2>&1 | ForEach-Object {
             Write-Host $_
@@ -51,6 +53,7 @@ function Invoke-Logged {
         }
         return $LASTEXITCODE
     } finally {
+        if ($WorkingDirectory) { Pop-Location }
         $ErrorActionPreference = $previous
     }
 }
@@ -83,11 +86,11 @@ Write-LogConsole 'setup-agent-browser' 'Checking the agent-browser Chrome downlo
 $code = Invoke-Logged $agentBrowserPath @('install') 'agent-browser-chrome-install.log'
 if ($code -ne 0) { throw "agent-browser install failed: exit code $code" }
 
-# 3. agent-browser skill for the agents that read ~/.agents/skills, and for OpenClaw
+# 3. agent-browser skill at project scope (repo .agents/skills, universal)
 $npx = (Get-Command npx.cmd -ErrorAction SilentlyContinue).Source
 $skillTargets = @(
-    @{ Agent = 'opencode'; Exe = 'opencode'; SkillFile = "$HOME\.agents\skills\agent-browser\SKILL.md" }
-    @{ Agent = 'openclaw'; Exe = 'openclaw'; SkillFile = "$HOME\.openclaw\skills\agent-browser\SKILL.md" }
+    @{ Agent = 'opencode'; Exe = 'opencode'; SkillFile = (Join-Path $repoRoot '.agents\skills\agent-browser\SKILL.md') }
+    @{ Agent = 'openclaw'; Exe = 'openclaw'; SkillFile = (Join-Path $repoRoot '.agents\skills\agent-browser\SKILL.md') }
 )
 foreach ($target in $skillTargets) {
     if (-not (Get-AgentExePath $target.Exe)) {
@@ -102,7 +105,7 @@ foreach ($target in $skillTargets) {
         throw 'npx not found. Run setup-nodejs.ps1 first to install Node.js'
     }
     Write-LogConsole 'setup-agent-browser' "Installing the agent-browser skill for $($target.Agent)"
-    $code = Invoke-Logged $npx @('--yes', 'skills@latest', 'add', 'vercel-labs/agent-browser', '-g', '-a', $target.Agent, '-y') "agent-browser-skill-$($target.Agent).log"
+    $code = Invoke-Logged $npx @('--yes', 'skills@latest', 'add', 'vercel-labs/agent-browser', '-a', $target.Agent, '-y') "agent-browser-skill-$($target.Agent).log" -WorkingDirectory $repoRoot
     if ($code -ne 0) { throw "npx skills add vercel-labs/agent-browser for $($target.Agent) failed: exit code $code" }
     if (-not (Test-Path $target.SkillFile)) {
         throw "agent-browser skill for $($target.Agent) was not found at $($target.SkillFile) after install"
@@ -121,16 +124,16 @@ if ((Test-Path "$HOME\.claude") -or (Get-AgentExePath 'claude')) {
         $listJson = (& $claude plugin list --json) -join "`n"
         if ($LASTEXITCODE -ne 0) { throw "claude plugin list failed: exit code $LASTEXITCODE" }
         if ($listJson.Trim()) {
-            $installed = @(($listJson | ConvertFrom-Json) | ForEach-Object { "$($_.id)" })
+            $installed = @(($listJson | ConvertFrom-Json) | Where-Object { $_.scope -eq 'project' } | ForEach-Object { "$($_.id)" })
         }
         if ($installed -contains $pluginId) {
             Write-LogConsole 'setup-agent-browser' "Claude Code: plugin $pluginId is already installed"
         } else {
             Write-LogConsole 'setup-agent-browser' "Installing the Claude Code plugin $pluginId"
-            $code = Invoke-Logged $claude @('plugin', 'marketplace', 'add', 'vercel-labs/agent-browser') 'agent-browser-claude-marketplace.log'
+            $code = Invoke-Logged $claude @('plugin', 'marketplace', 'add', 'vercel-labs/agent-browser', '--scope', 'project') 'agent-browser-claude-marketplace.log' -WorkingDirectory $repoRoot
             if ($code -ne 0) { throw "claude plugin marketplace add vercel-labs/agent-browser failed: exit code $code" }
             # -y is needed because setup runs without a TTY when a plugin declares an install command
-            $code = Invoke-Logged $claude @('plugin', 'install', $pluginId, '-y') 'agent-browser-claude-plugin.log'
+            $code = Invoke-Logged $claude @('plugin', 'install', $pluginId, '--scope', 'project', '-y') 'agent-browser-claude-plugin.log' -WorkingDirectory $repoRoot
             if ($code -ne 0) { throw "claude plugin install $pluginId failed: exit code $code" }
             $didWork = $true
         }

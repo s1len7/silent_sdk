@@ -34,11 +34,13 @@ foreach ($dir in "$env:ProgramFiles\nodejs", "$env:LOCALAPPDATA\Programs\nodejs"
 
 $claudeHome = "$HOME\.claude"
 $openCodeHome = "$HOME\.config\opencode"
-# The skills CLI installs global skills to ~\.agents\skills. OpenCode and Kilo both read it.
-$agentsSkills = "$HOME\.agents\skills"
+# Project scope: skills install into the repo-root .agents\skills (committed),
+# which OpenCode, Kilo, Devin and OpenClaw all read as universal project skills.
+$repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..\')).Path
+$agentsSkills = Join-Path $repoRoot '.agents\skills'
 $kiloHome = "$HOME\.config\kilo"
 $openClawHome = "$HOME\.openclaw"
-$openClawSkills = "$openClawHome\skills"
+$openClawSkills = $agentsSkills
 
 # Skills installed by each source. A missing SKILL.md means that source is not fully installed.
 $superpowersSkills = @(
@@ -111,7 +113,7 @@ function Get-ClaudePluginId {
     if (-not $text) { return @() }
     try {
         $items = $text | ConvertFrom-Json
-        @($items | ForEach-Object { "$($_.id)" })
+        @($items | Where-Object { $_.scope -eq 'project' } | ForEach-Object { "$($_.id)" })
     } catch {
         throw "Could not parse claude plugin list --json: $($_.Exception.Message)"
     }
@@ -123,10 +125,10 @@ function Install-ClaudePlugin {
         Write-LogConsole 'setup-superpowers' "Claude Code: plugin $Id is already installed"
         return
     }
-    $code = Invoke-Logged $Claude @('plugin', 'marketplace', 'add', $Marketplace)
+    $code = Invoke-Logged $Claude @('plugin', 'marketplace', 'add', $Marketplace, '--scope', 'project') -WorkingDirectory $repoRoot
     Assert-ExitCode $code "claude plugin marketplace add $Marketplace"
     # -y is needed because setup runs without a TTY when a plugin declares an install command
-    $code = Invoke-Logged $Claude @('plugin', 'install', $Id, '-y')
+    $code = Invoke-Logged $Claude @('plugin', 'install', $Id, '--scope', 'project', '-y') -WorkingDirectory $repoRoot
     Assert-ExitCode $code "claude plugin install $Id"
     if (-not (@(Get-ClaudePluginId $Claude) -contains $Id)) {
         throw "plugin $Id was not listed after install"
@@ -139,13 +141,13 @@ function Install-OpenCodePlugin {
     param([string]$OpenCode, [string]$Entry)
     $major = Get-MajorVersion $OpenCode
     if ($major -ge 2) {
-        $code = Invoke-Logged $OpenCode @('plugin', 'add', $Entry)
+        $code = Invoke-Logged $OpenCode @('plugin', 'add', $Entry) -WorkingDirectory $repoRoot
         Assert-ExitCode $code "opencode plugin add $Entry"
     } else {
         # OpenCode V1 has no plugin add command and reads the older "plugin" key
-        $configPath = "$openCodeHome\opencode.json"
-        if (-not (Test-Path $configPath) -and (Test-Path "$openCodeHome\opencode.jsonc")) {
-            throw "V1 uses $openCodeHome\opencode.jsonc; add this entry to its plugin array by hand: $Entry"
+        $configPath = Join-Path $repoRoot 'opencode.json'
+        if (-not (Test-Path $configPath) -and (Test-Path (Join-Path $repoRoot 'opencode.jsonc'))) {
+            throw "V1 uses the repo opencode.jsonc; add this entry to its plugin array by hand: $Entry"
         }
         Add-PluginEntry $configPath 'plugin' $Entry
     }
@@ -155,8 +157,8 @@ function Install-OpenCodePlugin {
 
 function Install-SkillSet {
     param([string]$Npx, [string]$Agent, [string]$Source, [string[]]$SkillArgs)
-    $arguments = @('--yes', 'skills@latest', 'add', $Source, '-g', '-a', $Agent, '-y') + $SkillArgs
-    $code = Invoke-Logged $Npx $arguments
+    $arguments = @('--yes', 'skills@latest', 'add', $Source, '-a', $Agent, '-y') + $SkillArgs
+    $code = Invoke-Logged $Npx $arguments -WorkingDirectory $repoRoot
     Assert-ExitCode $code "npx skills add $Source for $Agent"
     $script:didWork = $true
 }
@@ -187,7 +189,7 @@ function Ensure-SkillSet {
 
 $npx = Get-CommandPath 'npx'
 
-# Claude Code: install the Superpowers plugin at user scope
+# Claude Code: install the Superpowers plugin at project scope
 if ((Test-Path $claudeHome) -or (Get-AgentExePath 'claude')) {
     $claude = Get-AgentExePath 'claude'
     if (-not $claude) {
@@ -214,7 +216,7 @@ if ((Test-Path $openCodeHome) -or (Get-AgentExePath 'opencode')) {
     if (-not $openCode) {
         Write-Warning "OpenCode config exists but the opencode command was not found, skipped"
     } else {
-        $configPaths = @("$openCodeHome\opencode.json", "$openCodeHome\opencode.jsonc")
+        $configPaths = @((Join-Path $repoRoot 'opencode.json'), (Join-Path $repoRoot 'opencode.jsonc'), (Join-Path $repoRoot '.opencode\opencode.json'))
         $configKeys = @('plugins', 'plugin')
         foreach ($plugin in @(
             @{ Entry = 'superpowers@git+https://github.com/obra/superpowers.git'; Pattern = '^superpowers(@|$)' }
@@ -244,7 +246,7 @@ if ((Test-Path $kiloHome) -or (Get-AgentExePath 'kilo')) {
     Write-LogConsole 'setup-superpowers' "Kilo is not installed (no command or config folder), registration skipped"
 }
 
-# Devin CLI: no plugin. It reads the shared ~\.agents\skills folder, so the skills go there;
+# Devin CLI: no plugin. It reads the repo .agents\skills folder, so the skills go there;
 $devinHome = "$env:APPDATA\devin"
 # the skills CLI devin target writes ~\.config\devin\skills, which Devin on Windows does not read
 if ((Test-Path $devinHome) -or (Get-AgentExePath 'devin')) {

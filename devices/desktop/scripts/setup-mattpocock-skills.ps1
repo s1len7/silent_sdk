@@ -41,9 +41,11 @@ $geminiHome = "$HOME\.gemini"
 $openCodeHome = "$HOME\.config\opencode"
 $kiloHome = "$HOME\.config\kilo"
 $openClawHome = "$HOME\.openclaw"
-$openClawSkills = "$openClawHome\skills"
-# The skills CLI installs global skills to ~\.agents\skills. OpenCode and Kilo both read it.
-$agentsSkills = "$HOME\.agents\skills"
+# Project scope: skills install into the repo-root .agents\skills (committed),
+# which OpenCode, Kilo, Devin and OpenClaw all read as universal project skills.
+$repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..\')).Path
+$agentsSkills = Join-Path $repoRoot '.agents\skills'
+$openClawSkills = $agentsSkills
 
 # The 27 skills in the official mattpocock-skills plugin (engineering 20 + productivity 7)
 $mattPocockSkills = @(
@@ -73,7 +75,7 @@ function Get-ClaudePluginId {
     if (-not $text) { return @() }
     try {
         $items = $text | ConvertFrom-Json
-        @($items | ForEach-Object { "$($_.id)" })
+        @($items | Where-Object { $_.scope -eq 'project' } | ForEach-Object { "$($_.id)" })
     } catch {
         throw "Could not parse claude plugin list --json: $($_.Exception.Message)"
     }
@@ -85,10 +87,10 @@ function Install-ClaudePlugin {
         Write-LogConsole 'setup-mattpocock-skills' "Claude Code: plugin $Id is already installed"
         return
     }
-    $code = Invoke-Logged -File $Claude -Arguments @('plugin', 'marketplace', 'add', $Marketplace)
+    $code = Invoke-Logged -File $Claude -Arguments @('plugin', 'marketplace', 'add', $Marketplace, '--scope', 'project') -WorkingDirectory $repoRoot
     Assert-ExitCode -Code $code -What "claude plugin marketplace add $Marketplace"
     # -y is needed because setup runs without a TTY when a plugin declares an install command
-    $code = Invoke-Logged -File $Claude -Arguments @('plugin', 'install', $Id, '-y')
+    $code = Invoke-Logged -File $Claude -Arguments @('plugin', 'install', $Id, '--scope', 'project', '-y') -WorkingDirectory $repoRoot
     Assert-ExitCode -Code $code -What "claude plugin install $Id"
     if (-not (@(Get-ClaudePluginId -Claude $Claude) -contains $Id)) {
         throw "plugin $Id was not listed after install"
@@ -151,8 +153,8 @@ function Add-CopilotMarketplaceSetting {
 
 function Install-SkillSet {
     param([string]$Npx, [string]$Agent, [string]$Source, [string[]]$SkillArgs)
-    $arguments = @('--yes', 'skills@latest', 'add', $Source, '-g', '-a', $Agent, '-y') + $SkillArgs
-    $code = Invoke-Logged -File $Npx -Arguments $arguments
+    $arguments = @('--yes', 'skills@latest', 'add', $Source, '-a', $Agent, '-y') + $SkillArgs
+    $code = Invoke-Logged -File $Npx -Arguments $arguments -WorkingDirectory $repoRoot
     Assert-ExitCode -Code $code -What "npx skills add $Source for $Agent"
     $script:didWork = $true
 }
@@ -199,7 +201,8 @@ if ((Test-Path $claudeHome) -or (Get-AgentExePath -Name 'claude')) {
     Write-LogConsole 'setup-mattpocock-skills' 'Claude Code is not installed (no command or config folder), registration skipped'
 }
 
-# Codex: its own plugin marketplace (codex plugin marketplace add / plugin add)
+# Codex: its own plugin marketplace. Exception: codex plugin add has no
+# project-scope option (checked --help), so this stays user scope.
 if ((Test-Path $codexHome) -or (Get-AgentExePath -Name 'codex')) {
     $codex = Get-AgentExePath -Name 'codex'
     if (-not $codex) {
@@ -215,7 +218,8 @@ if ((Test-Path $codexHome) -or (Get-AgentExePath -Name 'codex')) {
     Write-LogConsole 'setup-mattpocock-skills' 'Codex is not installed (no command or config folder), registration skipped'
 }
 
-# Copilot CLI: marketplace entry in settings.json plus the plugin
+# Copilot CLI: marketplace entry in settings.json plus the plugin.
+# Exception: copilot plugin install has no project-scope option, stays user scope.
 if ((Test-Path $copilotHome) -or (Get-AgentExePath -Name 'copilot')) {
     try {
         if (Add-CopilotMarketplaceSetting -Path (Join-Path $copilotHome 'settings.json')) { $script:didWork = $true }
@@ -241,7 +245,7 @@ if ((Test-Path $geminiHome) -or (Get-AgentExePath -Name 'gemini')) {
     } else {
         try {
             foreach ($folder in @('skills/engineering', 'skills/productivity')) {
-                $code = Invoke-Logged -File $gemini -Arguments @('skills', 'install', 'https://github.com/mattpocock/skills.git', '--path', $folder, '--consent')
+                $code = Invoke-Logged -File $gemini -Arguments @('skills', 'install', 'https://github.com/mattpocock/skills.git', '--path', $folder, '--scope', 'workspace', '--consent') -WorkingDirectory $repoRoot
                 Assert-ExitCode -Code $code -What "gemini skills install ($folder)"
             }
             $script:didWork = $true
@@ -254,21 +258,21 @@ if ((Test-Path $geminiHome) -or (Get-AgentExePath -Name 'gemini')) {
     Write-LogConsole 'setup-mattpocock-skills' 'Gemini CLI is not installed (no command or config folder), registration skipped'
 }
 
-# OpenCode: the skills CLI writes ~\.agents\skills, which OpenCode reads natively
+# OpenCode: the skills CLI writes the repo .agents\skills, which OpenCode reads natively
 if ((Test-Path $openCodeHome) -or (Get-AgentExePath -Name 'opencode')) {
     Install-SkillsForAgent -Label 'OpenCode' -Dir $agentsSkills -Agent 'opencode' -Source 'mattpocock/skills' -Names $mattPocockSkills
 } else {
     Write-LogConsole 'setup-mattpocock-skills' 'OpenCode is not installed (no command or config folder), registration skipped'
 }
 
-# Kilo: the skills CLI writes ~\.agents\skills, which Kilo reads natively
+# Kilo: the skills CLI writes the repo .agents\skills, which Kilo reads natively
 if ((Test-Path $kiloHome) -or (Get-AgentExePath -Name 'kilo')) {
     Install-SkillsForAgent -Label 'Kilo' -Dir $agentsSkills -Agent 'kilo' -Source 'mattpocock/skills' -Names $mattPocockSkills
 } else {
     Write-LogConsole 'setup-mattpocock-skills' 'Kilo is not installed (no command or config folder), registration skipped'
 }
 
-# Devin CLI: no plugin. It reads the shared ~\.agents\skills folder, so the skills go there;
+# Devin CLI: no plugin. It reads the repo .agents\skills folder, so the skills go there;
 $devinHome = "$env:APPDATA\devin"
 # the skills CLI devin target writes ~\.config\devin\skills, which Devin on Windows does not read
 if ((Test-Path $devinHome) -or (Get-AgentExePath -Name 'devin')) {
@@ -282,7 +286,7 @@ if ((Test-Path $devinHome) -or (Get-AgentExePath -Name 'devin')) {
     Write-LogConsole 'setup-mattpocock-skills' 'Devin CLI is not installed (no command or config folder), registration skipped'
 }
 
-# OpenClaw: the skills CLI writes ~\.openclaw\skills
+# OpenClaw: the skills CLI writes the repo .agents\skills (universal)
 if ((Test-Path $openClawHome) -or (Get-AgentExePath -Name 'openclaw')) {
     Install-SkillsForAgent -Label 'OpenClaw' -Dir $openClawSkills -Agent 'openclaw' -Source 'mattpocock/skills' -Names $mattPocockSkills
 } else {

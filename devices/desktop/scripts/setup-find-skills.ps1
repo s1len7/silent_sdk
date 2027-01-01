@@ -1,5 +1,5 @@
 # Setup the find-skills skill (vercel-labs/skills) for AI agents via npx skills.
-# Installs the skill globally into ~/.agents/skills so agents can search skills.sh for installable skills.
+# Installs the skill at project scope into the repo .agents/skills (committed) so agents can search skills.sh for installable skills.
 # Run as admin, after the Node.js step (setup-nodejs.ps1).
 # Same process as devices/imac-27-2019/scripts/setup_find_skills.sh.
 # Docs: https://github.com/vercel-labs/skills
@@ -24,7 +24,8 @@ New-Item -ItemType Directory -Force $logDir | Out-Null
 $env:DISABLE_TELEMETRY = '1'
 $env:DO_NOT_TRACK = '1'
 
-$skillDir = Join-Path $HOME '.agents\skills\find-skills'
+$repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..\')).Path
+$skillDir = Join-Path $repoRoot '.agents\skills\find-skills'
 $skillFile = Join-Path $skillDir 'SKILL.md'
 
 if (Test-Path $skillFile) {
@@ -38,13 +39,15 @@ if (-not $npx) {
     throw 'npx not found. Run setup-nodejs.ps1 first to install Node.js'
 }
 
-Write-LogConsole 'setup-find-skills' 'Installing the find-skills skill (npx skills add vercel-labs/skills --skill find-skills -g)'
+Write-LogConsole 'setup-find-skills' 'Installing the find-skills skill (npx skills add vercel-labs/skills --skill find-skills (project scope))'
 $installLog = Join-Path $logDir 'find-skills-install.log'
 $previous = $ErrorActionPreference
 $ErrorActionPreference = 'Continue'
 try {
-    & $npx --yes skills add vercel-labs/skills --skill find-skills -g -a '*' -y 2>&1 | Tee-Object -FilePath $installLog
+    Push-Location $repoRoot
+    & $npx --yes skills add vercel-labs/skills --skill find-skills -a '*' -y 2>&1 | Tee-Object -FilePath $installLog
 } finally {
+    Pop-Location
     $ErrorActionPreference = $previous
 }
 if ($LASTEXITCODE -ne 0) { throw "npx skills add vercel-labs/skills failed: exit code $LASTEXITCODE (log: $installLog)" }

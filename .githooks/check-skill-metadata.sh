@@ -8,6 +8,8 @@ readme=".agents/README.md"
 for sk in .agents/skills/*/SKILL.md; do
     [ -f "$sk" ] || continue
     name=$(basename "$(dirname "$sk")")
+    # skills CLI로 설치한 외부 스킬(루트 skills-lock.json 기록)은 원본 그대로라 metadata 검사를 건너뛴다.
+    if [ -f skills-lock.json ] && grep -q "\"$name\"" skills-lock.json; then continue; fi
     if ! awk -v expected="$name" '
         NR == 1 && $0 == "---" { infm = 1; next }
         infm && $0 == "---" { infm = 0; exit }

@@ -99,6 +99,10 @@ flowchart TB
 | --- | --- | --- |
 | [skill-creator](skills/skill-creator/SKILL.md) | 새 스킬을 만들거나 기존 스킬을 크게 고칠 때 | [anthropics/skills](https://github.com/anthropics/skills) (`skills/skill-creator`, Apache-2.0) |
 | [home-assistant](skills/home-assistant/SKILL.md) | NAS(ds218plus)의 Home Assistant를 점검·수정할 때 | 자체 작성 (참고: [homeassistant-ai/skills](https://github.com/homeassistant-ai/skills)) |
+| [skill-update](skills/skill-update/SKILL.md) | 설치된 외부 스킬·플러그인 업데이트 확인·적용 | 자체 작성 |
+| [web-design-guidelines](skills/web-design-guidelines/SKILL.md) | UI 코드 웹 인터페이스 가이드라인 검토 | [vercel-labs/agent-skills](https://github.com/vercel-labs/agent-skills) (MIT) |
+| [vercel-react-best-practices](skills/vercel-react-best-practices/SKILL.md) | React·Next.js 성능 가이드라인 | [vercel-labs/agent-skills](https://github.com/vercel-labs/agent-skills) (MIT) |
+| [supabase-postgres-best-practices](skills/supabase-postgres-best-practices/SKILL.md) | Postgres 모범 사례 | [supabase/agent-skills](https://github.com/supabase/agent-skills) (MIT) |
 | [messaging-ops](skills/messaging-ops/SKILL.md) | Discord·Slack 채널 백업·아카이브·새 채널 생성, Discord 봇 연결·장애 진단, 텔레그램 메시지 전송·정리 시 (`references/channel-ops.md`·`discord-bot-ops.md`·`telegram-ops.md`) | 자체 작성 |
 | [ci-debug](skills/ci-debug/SKILL.md) | `static-checks` CI 실패 분석 및 `PSScriptAnalyzer`·BOM·ASCII·`baseline` 수정 시 | 자체 작성 |
 | [config-hygiene](skills/config-hygiene/SKILL.md) | 새 설정·상태 파일(`config.json`, `state.json`) 추가 시 placeholder 분리 및 `.gitignore` 동시 등록 | 자체 작성 |

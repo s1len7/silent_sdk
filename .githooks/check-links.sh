@@ -20,8 +20,16 @@ import sys
 import urllib.parse
 
 bad = 0
+import json
+try:
+    ext = set(json.load(open("skills-lock.json", encoding="utf-8")).get("skills", {}))
+except Exception:
+    ext = set()
 for f in sys.argv[1:]:
     if "/upstream/" in f or f.startswith("tmp/"):
+        continue
+    parts = f.split("/")
+    if len(parts) > 2 and parts[0] == ".agents" and parts[1] == "skills" and parts[2] in ext:
         continue
     try:
         text = open(f, encoding="utf-8", errors="ignore").read()

@@ -1,5 +1,5 @@
 # Setup the Humanizer skill (blader/humanizer) for AI agents via npx skills.
-# Installs the skill globally into ~/.agents/skills so Claude Code and OpenCode can use /humanizer.
+# Installs the skill at project scope into the repo .agents/skills (committed) so Claude Code and OpenCode can use /humanizer.
 # Run as admin, after the Node.js step (setup-nodejs.ps1).
 # Same process as devices/imac-27-2019/scripts/setup_humanizer.sh.
 # Docs: https://github.com/blader/humanizer
@@ -24,7 +24,8 @@ New-Item -ItemType Directory -Force $logDir | Out-Null
 $env:DISABLE_TELEMETRY = '1'
 $env:DO_NOT_TRACK = '1'
 
-$skillDir = Join-Path $HOME '.agents\skills\humanizer'
+$repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..\')).Path
+$skillDir = Join-Path $repoRoot '.agents\skills\humanizer'
 $skillFile = Join-Path $skillDir 'SKILL.md'
 
 if (Test-Path $skillFile) {
@@ -38,13 +39,15 @@ if (-not $npx) {
     throw 'npx not found. Run setup-nodejs.ps1 first to install Node.js'
 }
 
-Write-LogConsole 'setup-humanizer' 'Installing the Humanizer skill (npx skills add blader/humanizer -g)'
+Write-LogConsole 'setup-humanizer' 'Installing the Humanizer skill (npx skills add blader/humanizer (project scope))'
 $installLog = Join-Path $logDir 'humanizer-install.log'
 $previous = $ErrorActionPreference
 $ErrorActionPreference = 'Continue'
 try {
-    & $npx --yes skills add blader/humanizer -g -a '*' -y 2>&1 | Tee-Object -FilePath $installLog
+    Push-Location $repoRoot
+    & $npx --yes skills add blader/humanizer -a '*' -y 2>&1 | Tee-Object -FilePath $installLog
 } finally {
+    Pop-Location
     $ErrorActionPreference = $previous
 }
 if ($LASTEXITCODE -ne 0) { throw "npx skills add blader/humanizer failed: exit code $LASTEXITCODE (log: $installLog)" }

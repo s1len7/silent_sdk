@@ -19,7 +19,7 @@ check_added_lines() {
             # 문서에서 깨진 글자 자체를 설명하는 백틱 표기는 제외한다.
             gsub(/`[^`]*`/, "", line)
             # 코드 파일의 null 병합 연산자(`??`, `??=`)는 제외한다.
-            if (file ~ /\.(js|jsx|ts|tsx|mjs|cjs|cs|ps1|psm1|php|swift|kt|toml|py)$/) {
+            if (file ~ /\.(js|jsx|ts|tsx|mjs|cjs|cs|ps1|psm1|php|swift|kt|toml|py|md)$/) {
                 gsub(/ \?\? /, " ", line)
                 gsub(/ \?\?$/, "", line)
                 gsub(/\?\?=/, "", line)

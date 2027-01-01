@@ -27,7 +27,8 @@ PATH="$LOCAL_BIN:$PATH"
 export DISABLE_TELEMETRY=1
 export DO_NOT_TRACK=1
 
-agents_skills="$HOME/.agents/skills"
+repo_root="$(cd "$(dirname "$0")/../../.." && pwd)"
+agents_skills="$repo_root/.agents/skills"
 
 anthropic_skills=(
     xlsx docx pptx pdf
@@ -100,7 +101,7 @@ install_skill_set() {
         args+=(--skill "$skill")
     done
     log_console 'setup_anthropic_skills' "Installing $source skills for $agent"
-    if ! npx --yes skills@latest add "$source" -g -a "$agent" -y "${args[@]}"; then
+    if ! (cd "$repo_root" && npx --yes skills@latest add "$source" -a "$agent" -y "${args[@]}"); then
         log_console 'setup_anthropic_skills' "npx skills add $source for $agent failed" >&2
         return 1
     fi
@@ -134,7 +135,7 @@ claude_plugin_ids() {
         return 2
     fi
     [[ -n "$out" ]] || return 0
-    if ! printf '%s\n' "$out" | jq -r '.[]? | .id // empty'; then
+    if ! printf '%s\n' "$out" | jq -r '.[]? | select(.scope == "project") | .id // empty'; then
         log_console 'setup_anthropic_skills' "Could not parse claude plugin list --json" >&2
         return 2
     fi
@@ -160,12 +161,12 @@ install_claude_plugin() {
         record_failure "Claude Code: could not list installed plugins"
         return 1
     fi
-    if ! "$claude_bin" plugin marketplace add "$marketplace"; then
+    if ! (cd "$repo_root" && "$claude_bin" plugin marketplace add "$marketplace" --scope project); then
         record_failure "Claude Code: failed to add marketplace $marketplace"
         return 1
     fi
     # 비대화형 실행에서 설치 명령이 뜨면 자동 수락
-    if ! "$claude_bin" plugin install "$id" -y; then
+    if ! (cd "$repo_root" && "$claude_bin" plugin install "$id" --scope project -y); then
         record_failure "Claude Code: failed to install $id"
         return 1
     fi

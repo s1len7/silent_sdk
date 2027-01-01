@@ -36,6 +36,10 @@ function Write-ExtensionHint {
     }
 }
 
+# Exception: OpenCLIApp installs the opencli-browser skill globally into
+# ~/.agents/skills itself; opencli skills has no install/add command (only
+# list/read, checked --help), so there is no project-scope route. The skill
+# body is not committed from here.
 # opencli-browser agent skill under ~/.agents/skills
 $opencliBrowserSkillDir = Join-Path $HOME '.agents\skills\opencli-browser'
 $opencliBrowserSkillFile = Join-Path $opencliBrowserSkillDir 'SKILL.md'
