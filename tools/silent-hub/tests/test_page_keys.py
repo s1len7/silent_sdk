@@ -182,6 +182,11 @@ class PageServiceLookupTest(unittest.TestCase):
         # 백그라운드 상태 폴링 결과는 명시적 새로고침 완료로 보지 않는다
         self.assertIn('if refreshing and (msg == "Refreshed" or (msg and msg.startswith("failed:"))):',
                       done_loop)
+        # 완료 결과는 작업 이름으로 구분해 다른 서비스의 대기·안내를 건드리지 않는다
+        pending_loop = done_loop[done_loop.index("for name in list(pending):"):]
+        self.assertIn('if msg.startswith(name + ":"):', pending_loop)
+        self.assertNotIn('msg.startswith("failed:")', pending_loop)
+        self.assertIn("run_bg(fn, svc_name)", tui_src)
 
 
 if __name__ == "__main__":

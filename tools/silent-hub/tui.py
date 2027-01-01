@@ -940,12 +940,14 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
     results = []  # (message, new_status or None, new_update_info or None)
     results_lock = threading.Lock()
 
-    def run_bg(fn):
+    def run_bg(fn, label=""):
         def work():
             try:
                 msg, new_status, new_update = fn()
             except Exception as err:
-                msg, new_status, new_update = f"failed: {err}", None, None
+                # 이름을 붙이면 완료 처리에서 그 작업의 안내만 지울 수 있다
+                prefix = f"{label}: failed" if label else "failed"
+                msg, new_status, new_update = f"{prefix}: {err}", None, None
             with results_lock:
                 results.append((msg, new_status, new_update))
         threading.Thread(target=work, daemon=True).start()
@@ -982,7 +984,7 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
             new_status = core.build_status(config_path, force=True, base_dir=base_dir, include_overview=False)
             return msg, new_status, None
         pending[svc_name] = True
-        run_bg(fn)
+        run_bg(fn, svc_name)
 
     def apply_view(view_name):
         """탭(core.VIEW_ORDER)과 내부 저장소 뷰로 TUI 화면 상태를 전환한다."""
@@ -1140,7 +1142,7 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
                     if page_message == "새로고침 중":
                         page_message = ""
                 for name in list(pending):
-                    if msg.startswith(name + ":") or msg.startswith("failed:"):
+                    if msg.startswith(name + ":"):
                         pending.pop(name, None)
                         if page_message in (f"{name}: Processing...", f"{name}: 처리 중"):
                             page_message = ""
