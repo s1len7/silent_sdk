@@ -202,7 +202,7 @@ def monitor_port(config_path=None):
     except Exception:
         return 8777
 MONITOR_PORT = monitor_port()
-VIEW_ORDER = ("nexus", "monitor", "services", "ssh", "tasks", "agents", "m11", "settings")
+VIEW_ORDER = ("nexus", "monitor", "services", "ssh", "tasks", "agents", "m11", "macros", "settings")
 
 
 # --- 크로스플랫폼 OS 어댑터(platform_ops.py) 얇은 연결 ---

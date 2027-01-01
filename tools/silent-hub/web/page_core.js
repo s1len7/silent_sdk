@@ -2,7 +2,7 @@ const RAIN = __RAIN_GLYPHS_JSON__, SIL = __SILHOUETTE_JSON__, SS = __SS_JSON__;
 const params = new URLSearchParams(location.search);
 const _pv = params.get('view');
 let repoOpen = _pv === 'repo';  // 옛 Storage URL은 Monitor 안 상세 뷰로 연다
-const FRAME_VIEWS = SS.views.filter(v => v !== 'm11' && v !== 'settings');
+const FRAME_VIEWS = SS.views.filter(v => v !== 'm11' && v !== 'settings' && v !== 'macros');
 let view = SS.views.includes(_pv) ? _pv : (_pv === 'repo' ? 'main' : 'nexus');
 let state = ['IDLE', 'LISTENING', 'PROCESSING', 'SPEAKING'].includes(params.get('state')) ? params.get('state') : 'IDLE';
 let orb = params.get('orb') !== '0';
@@ -182,6 +182,8 @@ function reset() {
   if (view === 'm11') refreshM11();
   document.getElementById('settings').style.display = view === 'settings' ? 'block' : 'none';
   if (view === 'settings') refreshSettings();
+  document.getElementById('macros').style.display = view === 'macros' ? 'block' : 'none';
+  if (view === 'macros') refreshMacros();
   document.getElementById('chat').style.display = view === 'nexus' ? 'block' : 'none';
   document.body.classList.toggle('nexus', view === 'nexus');
   if (view === 'nexus' && nexusFocus) chatInput.focus();

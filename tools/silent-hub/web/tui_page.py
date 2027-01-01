@@ -1,7 +1,7 @@
-# silent-hub 웹 서브모듈: TUI 웹 페이지(Nexus·Monitor(Storage 포함)·M11·Settings 4탭).
+# silent-hub 웹 서브모듈: TUI 웹 페이지(Nexus·Monitor·M11·Macros·Settings 등 탭).
 # 모니터 서버(monitor-server.py)가 /tui 경로로 이 페이지를 서빙하고,
 # /api/frame·/api/names도 같은 서버·같은 인증으로 제공한다.
-# 상수는 tui.py에서 주입받아 콘솔과 어긋나지 않는다.
+# 탭 순서·라벨은 core.VIEW_ORDER·tui.APP_SHELL_TABS 정본에서 그대로 파생한다.
 import functools
 import json
 import os
@@ -17,6 +17,7 @@ sys.path.insert(0, str(TRAY))
 sys.path.insert(0, str(TRAY.parent / "silent-log"))
 import silent_log  # noqa: E402
 import core  # noqa: E402
+import macros  # noqa: E402
 import tui  # noqa: E402
 
 WEB_DIR = Path(__file__).parent
@@ -28,6 +29,7 @@ PAGE_JS_FILES = (
     "page_monitor.js",
     "page_settings.js",
     "page_m11.js",
+    "page_macros.js",
     "page_boot.js",
 )
 
@@ -611,6 +613,7 @@ def nexus_chat_command(text):
 
 def page_html(port, config_path=None):
     active_theme = core.get_tui_theme(config_path=config_path, base_dir=TRAY)
+    web_views = ["main" if v == "monitor" else v for v in core.VIEW_ORDER]
     ss = {
         "frameMs": tui.SS_FRAME_INTERVAL * 1000,
         "mainMs": tui.MAIN_INTERVAL * 1000,
@@ -639,7 +642,7 @@ def page_html(port, config_path=None):
         "theme": tui.THEME,
         "baseFont": tui.BASE_FONT_PX,
         "states": list(tui.VOICE_STATES),
-        "views": ["main" if v == "monitor" else v for v in core.VIEW_ORDER],
+        "views": web_views,
         "banner": list(tui.COMPACT_BANNER),
         # 저사양 코드레인 기본값(tray-config.json tui.rain)
         "rain": core.get_tui_rain(config_path=config_path, base_dir=TRAY),
@@ -657,6 +660,10 @@ def page_html(port, config_path=None):
             "sortDefault": M11_DEFAULT_SORT,
             "sortModes": list(M11_SORT_MODES),
         },
+        # Macros 탭: 웹 실행(apply)은 tray-config.json macros.webApply=true일 때만 허용
+        "macros": {
+            "webApply": macros.web_apply_enabled(config_path or os.path.join(str(TRAY), "tray-config.json")),
+        },
         "minW": tui.MIN_TERM_W,
         "minH": tui.MIN_TERM_H,
         "padW": tui.VIEWPORT_PAD_W,
@@ -673,8 +680,12 @@ def page_html(port, config_path=None):
         # M11 등 웹 DOM 화면의 크롬·패널 색이 따를 활성 테마 팔레트(core.THEMES 정본 그대로)
         "themePalette": core.get_theme_palette(active_theme),
     }
-    labels={"nexus":"Nexus","monitor":"Monitor","services":"Services","ssh":"SSH","tasks":"Tasks","agents":"Agents","m11":"M11","settings":"Settings"}
-    tabs="\n".join(f'  <button data-view="{"main" if v=="monitor" else v}"{" class=\"on\"" if v=="nexus" else ""}>{labels.get(v,v)}</button>' for v in core.VIEW_ORDER)
+    # 탭 버튼은 core.VIEW_ORDER → tui.APP_SHELL_TABS 정본에서 파생한다(라벨 드리프트 방지).
+    tab_defs = [{"view": wv, "label": t["label"]}
+                for wv, t in zip(web_views, tui.APP_SHELL_TABS)]
+    tabs = "\n".join(
+        f'  <button data-view="{t["view"]}"{" class=\"on\"" if i == 0 else ""}>{t["label"]}</button>'
+        for i, t in enumerate(tab_defs))
     theme_btns="\n".join(f'    <button data-set-theme="{n}" aria-pressed="false">{core.THEMES[n].get("label",n)} ({n})</button>' for n in core.THEME_NAMES)
     return (PAGE.replace("__VIEW_TABS__",tabs).replace("__THEME_BUTTONS__",theme_btns)
             .replace("__RAIN_GLYPHS_JSON__", json.dumps(tui.RAIN_GLYPHS))

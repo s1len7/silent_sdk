@@ -8,8 +8,8 @@ README는 비개발자 표현으로 쓰고, 기술적인 내용은 이 문서에
 - GUI(GUI Monitor, GUI 탭 등)는 플랜 B다. TUI로 되는 일을 GUI로 대체하지 않고, GUI에만 있는 기능을 만들지 않는다. GUI 쪽은 나중에 모아 별도로 분리할 수 있게 경계를 유지한다.
 - 웹 페이지의 TUI 화면(Nexus·TUI Monitor·VUI)은 콘솔 TUI와 같은 배치·키·수치를 따르고, 둥근 모서리 같은 GUI 장식을 넣지 않는다. 프레임은 박스 드로잉으로 완전히 닫는다.
 - 테마 컬러는 `core.THEMES`(`crt-green`·`ega`·`codec`)가 단일 정본이고, 설정은 `tray-config.json`의 `tui.theme`(기본 `crt-green`)다. `core.get_tui_theme`/`set_tui_theme`/`get_theme_palette`로 읽고 쓰며, 화면 코드에 색을 직접 박지 않는다. TUI `/theme <이름>`, CLI `theme`/`theme-set`, 웹 `/api/theme`·상단 테마 셀렉트, `/api/frame?theme=`가 모두 같은 정본을 쓴다. `ega` 팔레트는 IBM EGA 16색(`core.EGA_16`) 밖의 색을 쓰지 않고, `codec`의 무전 태그(`140.85 · PTT`)는 `headerTag` 메타데이터가 있는 테마에만 붙는다.
-- TUI 화면 렌더링은 `tui.py`와 그 화면 모듈(`tui_style.py`·`tui_screensaver.py`·`tui_voice.py`·`tui_nexus.py`·`tui_monitor.py`·`tui_repo.py`·`tui_m11.py`·`tui_shell.py`)에서만 한다. `tui.py`는 진입점으로 남아 공개 이름을 재수출하므로 외부·웹은 계속 `tui.<이름>`을 쓴다. 웹은 서버 프레임을 표시만 하고, 같은 화면을 자바스크립트로 다시 그리지 않는다.
-- 탭·화면 이름도 이 구분을 드러낸다. 콘솔 화면 이름은 `TUI Monitor`(웹 탭 라벨은 `Monitor`, `data-view="main"`)다. 구 `GUI Monitor` 탭은 없앴고 그 기능은 `Monitor` 탭과 `Settings` 탭으로 합쳤다. 웹·TUI 탭은 `Nexus`·`Monitor`·`M11`·`Settings` 4개이며 `SS["views"]`와 1:1로 맞춘다(독립 채팅 탭은 없앴고 채팅은 `Nexus` 패널에만 있다). `Storage`는 별도 탭이 아니라 `Monitor` 안의 요약과 상세 뷰(`d`/클릭, `/storage`·`/용량`·`/repo`·`/disk`·`/디스크`)다.
+- TUI 화면 렌더링은 `tui.py`와 그 화면 모듈(`tui_style.py`·`tui_screensaver.py`·`tui_voice.py`·`tui_nexus.py`·`tui_monitor.py`·`tui_repo.py`·`tui_m11.py`·`tui_macros.py`·`tui_shell.py`)에서만 한다. `tui.py`는 진입점으로 남아 공개 이름을 재수출하므로 외부·웹은 계속 `tui.<이름>`을 쓴다. 웹은 서버 프레임을 표시만 하고, 같은 화면을 자바스크립트로 다시 그리지 않는다.
+- 탭·화면 이름도 이 구분을 드러낸다. 콘솔 화면 이름은 `TUI Monitor`(웹 탭 라벨은 `Monitor`, `data-view="main"`)다. 구 `GUI Monitor` 탭은 없앴고 그 기능은 `Monitor` 탭과 `Settings` 탭으로 합쳤다. 웹·TUI 탭과 순서는 `core.VIEW_ORDER`(`nexus`·`monitor`·`services`·`ssh`·`tasks`·`agents`·`m11`·`macros`·`settings`)가 단일 정본이고, `APP_SHELL_TABS`·웹 탭 버튼·`SS["views"]`·상태바 탭 수가 모두 거기서 파생한다. 탭 라벨은 `tui_shell._TAB_LABELS` → `APP_SHELL_TABS`가 정본이며 `web/tui_page.py`에 라벨을 따로 적지 않는다(새 탭은 `VIEW_ORDER`와 `_TAB_LABELS`에만 추가). 독립 채팅 탭은 없앴고 채팅은 `Nexus` 패널에만 있다. `Storage`는 별도 탭이 아니라 `Monitor` 안의 요약과 상세 뷰(`d`/클릭, `/storage`·`/용량`·`/repo`·`/disk`·`/디스크`)다.
 
 ## 공용 코어 모듈 구조
 
@@ -20,7 +20,7 @@ README는 비개발자 표현으로 쓰고, 기술적인 내용은 이 문서에
 ## 화면 전환키
 
 - TUI·웹 공통 화면 전환키는 `tray-config.json`의 `tui.keybindings`(`prevView`/`nextView`, 기본 `left`/`right`)가 단일 정본이다. `core.load_tui_keybindings()`가 기본값과 병합해 읽고(TUI `run_tui`와 웹 `web/tui_page.py` → `SS.keybindings`), 잘못된 설정은 기본값으로 폴백한다.
-- TUI는 `core.VIEW_ORDER`(nexus → monitor → m11 → settings) 4탭 순으로 순환한다. Nexus 채팅 입력란 포커스 중(`nexus_focused and not nexus_minimized`)에는 방향키를 빼앗지 않고, 포커스가 없으면 채팅창이 1줄 바로 자동 접힌다(1줄 바 클릭·`Tab`·`Enter`·`/`로 펼침+포커스). Monitor 안 Storage 상세의 폴더 진입·상위 이동은 `Enter`/`l`, `Backspace`/`h`로 유지한다.
+- TUI는 `core.VIEW_ORDER` 순서로 순환한다. Nexus 채팅 입력란 포커스 중(`nexus_focused and not nexus_minimized`)에는 방향키를 빼앗지 않고, 포커스가 없으면 채팅창이 1줄 바로 자동 접힌다(1줄 바 클릭·`Tab`·`Enter`·`/`로 펼침+포커스). Monitor 안 Storage 상세의 폴더 진입·상위 이동은 `Enter`/`l`, `Backspace`/`h`로 유지한다.
 - 웹은 상단 탭(`data-view`)을 같은 설정 키로 순환 전환하며 `<input>`/`<textarea>` 포커스 중에는 가로채지 않는다. `M11` 탭에서는 `Tab`(패널 전환)·`↑`/`↓`·`Enter`·`Backspace` 등 M11 파일 탐색 키를 먼저 처리한다.
 
 ## M11 탭 (읽기 전용)
@@ -29,6 +29,12 @@ README는 비개발자 표현으로 쓰고, 기술적인 내용은 이 문서에
 - M11의 크롬·패널 바탕·테두리·머리글·상태줄·단축키줄 색은 현재 활성 테마(`core.THEMES`의 `bg`·`top_bg`·`border`·`border_bright`·`accent`·`sel_bg`·`sel_fg`·`label_bg`·`label_fg`·`text_dim`·`text_bright`·`down`)를 따른다. TUI `tui_m11.render_m11_frame(theme=...)`와 웹 `SS.themePalette`→CSS 변수 `--m11-*`(`applyThemePalette`)가 같은 역할 이름을 쓴다. **파일명 확장자색(목록 항목의 `color`/`SS.m11.extColors`)만은 테마와 무관하게 오리지널 Mdir III 색을 그대로 유지한다.**
 - 서버 API `GET /api/m11/list`는 `read_allowed(query)` 인증과 `REPO_ROOT`(저장소 루트) 경계 검증을 함께 한다. `..` 세그먼트는 400, 심볼릭 링크 등으로 루트를 벗어나면 403, 없으면 404, 디렉터리가 아니면 400이다.
 - 웹 1차는 읽기 전용이다. 복사·이동·삭제·이름 변경·폴더 만들기·파일 실행·드라이브 전환·MCD·QCD·에이전트 슬롯은 넣지 않고 `READ-ONLY` 배지와 안내 문구로만 표시한다(가짜 버튼 금지).
+
+## Macros 탭 (키보드 매크로)
+
+- `Macros` 탭(`tui_macros.py`·`web/page_macros.js`)은 `macros.py`의 `load_macros`·`validate_macro`·`run_macro`·`list_summary`·`load_summary`·`public_trace`를 그대로 쓰고 매크로 파싱·실행 로직을 다시 구현하지 않는다.
+- 기본 동작은 dry-run 미리보기다(`run_macro(..., apply=False)`, 비밀값 미해석·부작용 없음). 실제 키 입력은 명시적 확인 뒤에만 한다 — 웹은 `tray-config.json` `macros.webApply: true` + 2단계 confirm + `X-Silent-Tray-Action: macros-apply` 헤더, TUI는 `a` → `y` 확인.
+- `GET /api/macros`는 설정 검증 상태와 요약만 돌려주고 텍스트 값·비밀값·`secret_ref`를 싣지 않는다. `POST /api/macros/<name>/run`은 `Origin`↔`Host` 검사 → 인증(`apply`는 `authenticated`, dry-run은 `read_allowed`) → apply 3중 가드 → 설정 로드 순으로 처리한다. trace의 secret 스텝은 `public_trace`로 `length`를 빼고 `value:"***"`만 남긴다.
 
 ## Settings 탭
 
@@ -63,7 +69,7 @@ README는 비개발자 표현으로 쓰고, 기술적인 내용은 이 문서에
 - 모든 요청에 `?t=` 토큰이 필요합니다. 토큰은 `monitor-token.txt`(gitignore)에 처음 실행 때 생성되고, 트레이 메뉴의 URL 복사·열기가 이 파일을 읽습니다. 토큰 값을 문서·커밋·채팅에 넣지 않습니다.
 - 상태 판정은 트레이와 같습니다. `tray-config.json`의 `process`+`match`로 프로세스를 찾고, 포트가 있으면 응답까지 확인합니다. 상태 조회는 Win32 API(ctypes)로 프로세스 명령줄을 직접 읽어 수십 ms 안에 끝나고 1초 캐시합니다. 예약 작업 상태만 PowerShell로 15초마다 배경 갱신합니다.
 - 켜기는 예약 작업 시작입니다. 작업이 Disabled면 시작 자체가 안 되므로, 켤 때만 Enable하고 시작 직후 다시 Disable해 로그인 자동 시작 설정을 원래대로 둡니다. 끄기는 예약 작업 중지 후 match 프로세스 종료입니다. 이름은 설정에 있는 것만 허용하고, 트레이 자신과 서버 자신은 대상에서 제외합니다.
-- API는 `GET /`(모바일 페이지), `GET /api/status`, `POST /api/start`, `POST /api/stop`, `GET /api/m11/list`, `GET`/`POST /api/settings`, `GET`/`POST /api/theme`, `GET`/`POST /api/voice`, `GET`/`POST /api/chat`(조회·전송), `GET /api/frame`, `GET /api/repo-size`, `GET /api/resources`입니다. 페이지는 외부 리소스 없이 인라인 CSS/JS만 쓰고 5초마다 새로고침합니다.
+- API는 `GET /`(모바일 페이지), `GET /api/status`, `POST /api/start`, `POST /api/stop`, `GET /api/m11/list`, `GET /api/macros`, `POST /api/macros/<name>/run`, `GET`/`POST /api/settings`, `GET`/`POST /api/theme`, `GET`/`POST /api/voice`, `GET`/`POST /api/chat`(조회·전송), `GET /api/frame`, `GET /api/repo-size`, `GET /api/resources`입니다. 페이지는 외부 리소스 없이 인라인 CSS/JS만 쓰고 5초마다 새로고침합니다.
 
 ## 저장소 용량 서브기능
 

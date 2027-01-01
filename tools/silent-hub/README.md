@@ -21,7 +21,7 @@
 
 ## 화면 구성 (TUI·웹 공통)
 
-콘솔의 `tui.py`와 모니터 서버가 `/tui`로 서빙하는 웹 페이지는 같은 화면을 씁니다. 화면은 4탭 `Nexus` → `TUI Monitor` → `M11` → `Settings` 순서로 돌고, 끝에서 다음으로 넘기면 처음으로 돌아옵니다. 화면 전환키는 기본 `←`/`→`이고 `tray-config.json`의 `tui.keybindings`로 바꿉니다.
+콘솔의 `tui.py`와 모니터 서버가 `/tui`로 서빙하는 웹 페이지는 같은 화면을 씁니다. 화면은 `core.VIEW_ORDER` 정본 순서인 9탭 `Nexus` → `TUI Monitor` → `Services` → `SSH` → `Tasks` → `Agents` → `M11` → `Macros` → `Settings` 순서로 돌고, 끝에서 다음으로 넘기면 처음으로 돌아옵니다. 화면 전환키는 기본 `←`/`→`이고 `tray-config.json`의 `tui.keybindings`로 바꿉니다.
 
 | 화면 | 무엇을 보여 주나 | 들어가는 곳 |
 | --- | --- | --- |
@@ -29,13 +29,14 @@
 | `TUI Monitor` | 지켜보는 프로그램 목록·상태·제어·업데이트·예약 작업·에이전트 프로세스·SSH 상태, 가벼운 Storage 요약 | 화면 전환키 · Nexus 채팅에서 `/monitor` · 웹 `Monitor` 탭 |
 | `Storage` | 저장소 폴더별 용량 (Monitor 안 요약에서 `d`/클릭으로 상세 확대) | TUI Monitor에서 `d` · Nexus 채팅에서 `/storage`·`/용량`(`/repo`·`/disk` 하위 호환) · 웹 Monitor의 Storage 요약/상세 |
 | `M11` | Mdir III 스타일 읽기 전용 듀얼 패널 파일 탐색 | TUI `M11` 탭 · 웹 `M11` 탭 |
+| `Macros` | 등록된 키보드 매크로 목록·설정 검증 상태와 안전한 dry-run 미리보기(실제 입력은 확인 후) | TUI `Macros` 탭 · 웹 `Macros` 탭 |
 | `Settings` | 테마·음성 백엔드·화면 전환키·코드레인 기본값·인증 통합 설정 (TUI는 읽기 전용 요약) | 웹 `Settings` 탭 · TUI `Settings` 탭 |
 
-탭은 `Nexus` · `Monitor` · `M11` · `Settings` 네 개입니다(웹 숫자키 `1~4`, `SS["views"]`와 1:1). `Storage`는 별도 탭이 아니라 `Monitor` 안의 요약과 상세 뷰입니다. 독립 채팅 탭은 없앴고 채팅은 `Nexus` 패널에만 있습니다. 구 GUI 모니터 탭은 없앴고 그 기능은 `Monitor`·`Settings` 탭으로 옮겼습니다.
+탭은 `Nexus` · `Monitor` · `Services` · `SSH` · `Tasks` · `Agents` · `M11` · `Macros` · `Settings` 아홉 개입니다 — 순서는 `core.VIEW_ORDER` 하나가 정본이고 웹 탭 버튼·`SS["views"]`·숫자키 `1~9`·TUI 탭 바·`←`/`→` 순환이 모두 여기서 파생됩니다. `Storage`는 별도 탭이 아니라 `Monitor` 안의 요약과 상세 뷰입니다. 독립 채팅 탭은 없앴고 채팅은 `Nexus` 패널에만 있습니다. 구 GUI 모니터 탭은 없앴고 그 기능은 `Monitor`·`Settings` 탭으로 옮겼습니다.
 
 ### 공통 앱 쉘 (3단 / 확장형 4단)
 
-콘솔 TUI 화면(Nexus·Monitor·M11·Settings, Monitor 안 Storage 상세 포함)은 공통 앱 쉘로 감쌉니다. 기본은 **4단(메뉴바 + 탭 바 + 본문 + 상태표시줄)**이고, `tray-config.json`의 `tui.shell.menuBar`를 `false`로 바꾸면 **3단(탭 바 + 본문 + 상태표시줄)**으로 바로 전환됩니다.
+콘솔 TUI 화면(Nexus·Monitor·M11·Macros·Settings, Monitor 안 Storage 상세 포함)은 공통 앱 쉘로 감쌉니다. 기본은 **4단(메뉴바 + 탭 바 + 본문 + 상태표시줄)**이고, `tray-config.json`의 `tui.shell.menuBar`를 `false`로 바꾸면 **3단(탭 바 + 본문 + 상태표시줄)**으로 바로 전환됩니다.
 
 | 단 | 구성 | 켜는 법 |
 | --- | --- | --- |
@@ -43,8 +44,8 @@
 | 3단 | 탭 바 + 본문 + 상태표시줄 | `tui.shell.menuBar: false` |
 
 - **좌표 정본 `app_shell_layout(width, height, *, show_menu_bar=False, show_tab_bar=True, show_status_bar=True)`**: `menu_row`·`tab_row`·`content_top`·`content_height`·`status_row`·`tabs`(각 `{view, label, x0, x1}` 클릭 히트박스)를 반환합니다. `menu_row` 슬롯이 이미 계산돼 있어 `tui.shell.menuBar`만 켜면 레이아웃을 다시 쓰지 않고 4단으로 바뀝니다.
-- **렌더 `render_app_shell(...)`**: 켜진 줄만 그려 정확히 `height`줄·`width`칸 안에 맞춥니다. 1행 메뉴바는 `File  View  Theme  Voice  Help` 라벨 바만 보여 줍니다(가짜 드롭다운 없음). 탭 바는 `[Nexus] │ Monitor │ M11 │ Settings`이고 활성 탭은 `[ ]`로 강조하며 오른쪽에 버전(`core.get_version()`)을 보여 줍니다. 폭이 좁으면 짧은 라벨로 자동 축약하고 버전은 자리가 있을 때만 표시해 넘침이 없습니다. 하단 상태표시줄은 `◀/▶ 전환 · 1-4 탭 · {state} · {theme} · {voice} · {HH:MM}`입니다.
-- **탭 클릭 `app_shell_click_tab(col, row, layout)`**: 탭 바의 0-based 열·행이 히트박스 안이면 해당 `view`를 반환합니다. TUI는 이 결과로 `Nexus`·`Monitor`·`M11`·`Settings` 화면을 바로 전환합니다(`Settings`는 현재 설정을 읽기 전용으로 보여 주고 변경은 웹 `Settings` 탭에서 합니다).
+- **렌더 `render_app_shell(...)`**: 켜진 줄만 그려 정확히 `height`줄·`width`칸 안에 맞춥니다. 1행 메뉴바는 `File  View  Theme  Voice  Help` 라벨 바만 보여 줍니다(가짜 드롭다운 없음). 탭 바는 `[Nexus] │ Monitor │ Services │ SSH │ Tasks │ Agents │ M11 │ Macros │ Settings`이고 활성 탭은 `[ ]`로 강조하며 오른쪽에 버전(`core.get_version()`)을 보여 줍니다. 폭이 좁으면 짧은 라벨로 자동 축약하고 버전은 자리가 있을 때만 표시해 넘침이 없습니다. 하단 상태표시줄은 `◀/▶ 전환 · 1-9 탭 · {state} · {theme} · {voice} · {HH:MM}`입니다(탭 수는 `APP_SHELL_TABS` 길이로 계산).
+- **탭 클릭 `app_shell_click_tab(col, row, layout)`**: 탭 바의 0-based 열·행이 히트박스 안이면 해당 `view`를 반환합니다. TUI는 이 결과로 `Nexus`·`Monitor`·`M11`·`Macros`·`Settings` 화면을 바로 전환합니다(`Settings`는 현재 설정을 읽기 전용으로 보여 주고 변경은 웹 `Settings` 탭에서 합니다).
 - 좌표와 테마는 활성 탭과 무관하게 고정됩니다(활성 `[label]`과 비활성 ` label `은 같은 폭). 스크린세이버(VUI)는 앱 쉘 없이 전체 화면으로 그립니다.
 
 ### Nexus (음성 HUD + 채팅)
@@ -79,6 +80,12 @@
 - 읽기 전용 1차: 복사·이동·삭제·이름 변경·폴더 만들기·파일 실행·드라이브 전환·MCD·QCD·에이전트 슬롯은 웹에 넣지 않았고 화면에 `READ-ONLY` 배지와 안내로 표시만 합니다(가짜 버튼 없음). 그 기능들은 터미널 `m11`에서 합니다.
 - API: `GET /api/m11/list?path=<REPO_ROOT 기준 경로>&sort=...&reverse=0|1&hidden=0|1`(인증은 모니터 서버와 같음). 경로는 저장소 루트(`REPO_ROOT`) 안으로 엄격히 제한해 `..`는 400, 심볼릭 링크 등으로 경계를 벗어나면 403, 없으면 404를 돌려줍니다.
 
+### Macros (키보드 매크로 목록·미리보기)
+
+- TUI `Macros` 탭은 `macros.load_macros()`로 검증한 목록(이름·스텝 수·설명·`[secret]` 표시)과 검증 상태를 보여 줍니다. `j`/`k`·`↑`/`↓` 선택, `Enter` 선택 매크로 dry-run 미리보기(비밀값 미해석), `r` 다시 읽기, `a` 실제 키 입력은 `y` 확인 뒤에만 실행, `Esc`/`q` 복귀입니다.
+- 웹 `Macros` 탭은 같은 목록·검증 상태를 보여 주고 행마다 `미리보기` 버튼으로 dry-run trace(텍스트는 길이만, 비밀값은 `***`)를 표시합니다. 실제 키 입력 버튼은 `tray-config.json`의 `macros.webApply: true`일 때만 그려지고 2단계 confirm 뒤 `X-Silent-Tray-Action: macros-apply` 헤더로 실행합니다(기본은 꺼짐).
+- API: `GET /api/macros`(설정 검증 상태·목록 요약, 텍스트 값·비밀값·ref 없음)와 `POST /api/macros/<name>/run`(기본 dry-run, `apply:true`는 `webApply` 설정 + 인증 + 전용 헤더 3중 가드, Origin↔Host 검사). `monitor-server.py --macros-config <경로>`로 설정 파일을 지정합니다.
+
 ### Settings (통합 설정)
 
 - 웹 `Settings` 탭은 `tray-config.json`을 단일 정본으로 다음을 편집합니다: **테마**(`crt-green`/`ega`/`codec`, `POST /api/theme` 또는 `POST /api/settings`), **음성 백엔드**(`builtin`/`glassist`, `GET`/`POST /api/voice`), **화면 전환키**(`tui.keybindings.prevView`/`nextView`), **저사양 모드 코드레인 기본값**(`tui.rain`), **인증(로그인/토큰/로그아웃)**.
@@ -106,7 +113,7 @@ TUI·웹·트레이가 함께 읽는 설정입니다.
 | `tui.shell.statusBar` | `true`(기본) · `false` | 공통 앱 쉘 하단 상태표시줄 1행 표시 |
 | `voice.backend` | `builtin` · `glassist` | 지금 켜 둘 음성 백엔드 |
 
-- **화면 전환키**: `core.load_tui_keybindings()`가 기본값에 설정을 합칩니다. 잘못된 값은 기본값으로 돌아갑니다. 4탭 `Nexus` → `Monitor` → `M11` → `Settings` 순서로 돌고, Nexus 채팅 입력란에 포커스가 있을 때는 방향키를 입력에 쓰고, 포커스가 없거나 1줄 바로 접혔을 때만 화면을 바꿉니다. Monitor 안 Storage 상세의 폴더 이동(`Enter`/`l`, `Backspace`/`h`)은 그대로입니다.
+- **화면 전환키**: `core.load_tui_keybindings()`가 기본값에 설정을 합칩니다. 잘못된 값은 기본값으로 돌아갑니다. `core.VIEW_ORDER` 순서(Nexus → Monitor → … → M11 → Macros → Settings)로 돌고, Nexus 채팅 입력란에 포커스가 있을 때는 방향키를 입력에 쓰고, 포커스가 없거나 1줄 바로 접혔을 때만 화면을 바꿉니다. Monitor 안 Storage 상세의 폴더 이동(`Enter`/`l`, `Backspace`/`h`)은 그대로입니다.
 - **테마(`tui.theme`)**: 값은 `crt-green`(기본, 기존 초록 CRT)·`ega`(IBM EGA 16색)·`codec`(무전 태그 풍) 세 가지입니다. 색 팔레트의 정본은 `core.THEMES`이고 설정은 `tray-config.json`의 `tui.theme`입니다(`d4b260ba`에서 반영). 바꾸는 곳은 TUI Nexus의 `/theme`·`/테마`(이름을 붙이면 바로 전환, 생략하면 목록), CLI `python cli.py theme-set <crt-green|ega|codec>`(현재 값은 `python cli.py theme`), 웹 상단 `테마` 선택 상자와 `GET`/`POST /api/theme`, `tray.py`의 `🎨 테마` 메뉴입니다. 모두 `core.get_tui_theme()`/`core.set_tui_theme()`를 씁니다. 웹은 `/api/frame?theme=<이름>`으로 그 프레임만 다른 테마로 받을 수도 있습니다.
 - **음성 백엔드**: `builtin`(내장 음성, `wakeword@control-chat-ui`)과 `glassist`(GLaSSIST) 중 하나만 켜집니다. 전환은 `python cli.py voice-switch <builtin|glassist>`(현재 값은 `voice-status`), 웹 `Settings` 탭과 `GET`/`POST /api/voice`, 트레이 메뉴 `🎤 음성 백엔드`에서 합니다. 다른 백엔드는 끄고 고른 쪽만 켭니다.
 - **저사양 코드레인 기본값(`tui.rain`)**: `core.get_tui_rain()`이 읽고 TUI `run_tui`의 `ss_show_rain` 초기값과 웹 `SS.rain`이 이것을 씁니다. 바꾸는 곳은 웹 `Settings` 탭(저사양 모드 토글, `POST /api/settings {"rain": false}`)이고, TUI·웹 안에서 누르는 `r`/`/rain`/레인 버튼은 그 세션의 토글입니다.
@@ -172,6 +179,7 @@ python tools/silent-hub/term_image.py assets/preview.png --protocol kitty --cols
 | `tui_monitor.py` | TUI Monitor 화면(서비스 목록·필터·로그 패널)과 로딩 화면 렌더 |
 | `tui_repo.py` | Storage 용량 뷰: `repo-size.py` 스캔 결과의 목록·요약·드릴다운 렌더 |
 | `tui_m11.py` | M11 탭(읽기 전용 듀얼 패널)과 외부 m11 실행 |
+| `tui_macros.py` | Macros 탭(목록·검증 상태·dry-run 미리보기). 매크로 로드·검증·실행은 `macros.py` 정본을 그대로 씁니다 |
 | `tui_shell.py` | 공통 앱 쉘(메뉴 바·탭 바·상태표시줄)·Settings 탭 렌더 |
 | `web/tui_page.py`·`web/page.html`·`web/page.css`·`web/page_*.js` | 서버가 그린 프레임을 웹에 표시하고 입력·탭·Monitor 내 Storage 요청을 전달합니다 |
 | `platform_ops.py` | 크로스플랫폼 OS 어댑터(`psutil` 조회 + OS별 예약 작업 제어) |
@@ -282,6 +290,7 @@ python "$HOME\silent_sdk\tools\silent-hub\repo-size.py" assets
 - 명령: `list`(목록) · `validate`(검사) · `run <name>`(기본 dry-run) · `run <name> --apply`(실제 입력). 공통 옵션은 `--config <경로>`·`--json`입니다.
 - 비밀값: `secret`의 `ref`는 `env:<환경변수>` 또는 `dpapi:<이름>`만 받습니다(`dpapi:`는 `.runtime/state/secrets/<이름>.dpapi`, 없으면 `tools/bw-session/Get-SilentSecret.ps1`). 결과·로그·`--json` 출력에는 비밀값 대신 `***`만 남고, dry-run은 비밀값을 읽지 않습니다.
 - 실제 키 입력(`SendInput`)과 `dpapi:` 복호화는 Windows 전용이고 다른 OS에서는 `validate`·`list`·dry-run만 되며, Windows 실기 입력은 아직 미검증입니다.
+- TUI·웹 `Macros` 탭에서도 이 도구를 그대로 씁니다(목록·검증 상태·dry-run 미리보기, 실제 입력은 명시적 확인 뒤에만). 웹 실행은 `tray-config.json`의 `macros.webApply`가 `true`일 때만 켜집니다.
 
 ```bash
 mkdir -p tools/silent-hub/.runtime/state

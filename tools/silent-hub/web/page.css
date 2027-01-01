@@ -29,7 +29,7 @@
   .prompt { color:#7dff9a; white-space:pre; }
   #chatInput { flex:1; background:transparent; color:#eaffef; border:0;
                padding:2px 0; font:inherit; outline:none; caret-color:#7dff9a; }
-  #main, #settings { display:none; }
+  #main, #settings, #macros { display:none; }
   #main h2, #settings h2 { font-size:var(--base-font); color:#7dff9a; margin:14px 0 6px; }
   #main { padding-bottom:8px; }
   .msum { color:#7dff9a; margin:2px 0 6px; }
@@ -105,5 +105,15 @@
   .m11menu { background:var(--m11-menu-bg); color:var(--m11-menu-fg); white-space:pre; overflow:hidden; padding:0 2px; }
   .m11menu .k { color:var(--m11-key); font-weight:bold; }
   #m11Note { color:#ffd9a0; margin:4px 0; }
+  #macros { padding-bottom:8px; }
+  #macBar { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:6px; }
+  #macBar .m11badge { background:#AA0000; color:#FFFFFF; font-weight:bold; padding:1px 6px; }
+  #macBar .m11badge.armed { background:#8a3b00; }
+  #macBar button { padding:2px 4px; }
+  #macMsg { color:#ffd9a0; }
+  #macList .mrow { flex-wrap:wrap; }
+  #macList .mrow .msub { flex:1 1 auto; }
+  #macList .mrow button { padding:2px 4px; }
+  #macTrace { color:#c8f5d2; }
   body.nexus #cv { position:fixed; left:8px; }
   body.nexus #chat { position:fixed; left:0; bottom:0; height:1px; opacity:0; pointer-events:none; }

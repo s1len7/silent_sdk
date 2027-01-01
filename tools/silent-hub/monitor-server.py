@@ -16,6 +16,7 @@ import ctypes.wintypes as wt
 import hmac
 import json
 import os
+import re
 import secrets
 import socket
 import subprocess
@@ -24,11 +25,12 @@ import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import parse_qs, unquote, urlparse
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "silent-log"))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import core  # noqa: E402
+import macros  # noqa: E402
 import silent_log  # noqa: E402
 from web import tui_page  # noqa: E402
 
@@ -40,6 +42,7 @@ CACHE_SECONDS = core.CACHE_SECONDS
 COOKIE_NAME = "tray_monitor_auth"
 COOKIE_DAYS = 180
 PBKDF2_ROUNDS = 200_000
+MACRO_NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
 TASK_CACHE_SECONDS = core.TASK_CACHE_SECONDS
 
 ps_quote = core.ps_quote
@@ -305,9 +308,11 @@ def _service_port(name):
     import json as _j
     cfg=_j.loads((Path(__file__).parent/"tray-config.json").read_text(encoding="utf-8"))
     return next(int(s["port"]) for s in cfg["services"] if s.get("name")==name)
-def make_handler(config_path, token, auth_path, port=None, repo_root=None):
+def make_handler(config_path, token, auth_path, port=None, repo_root=None, macros_config=None):
     # 재기동 후에도 Nexus 최근 대화를 이어 보여 주도록 영속 채팅 로그를 먼저 읽는다
     tui_page.configure_chat_log(config_path=config_path, base_dir=HERE)
+    macros_path = Path(macros_config) if macros_config else macros.DEFAULT_CONFIG_PATH
+    apply_lock = threading.Lock()
 
     class Handler(BaseHTTPRequestHandler):
         protocol_version = "HTTP/1.1"
@@ -388,6 +393,19 @@ def make_handler(config_path, token, auth_path, port=None, repo_root=None):
                 return data if isinstance(data, dict) else {}
             except ValueError:
                 return {}
+
+        def _origin_ok(self):
+            """Origin 헤더가 있으면 Host와 같은 출처(http/https)인지 확인한다(CSRF 방지)."""
+            origin = self.headers.get("Origin")
+            if not origin:
+                return True
+            host = (self.headers.get("Host") or "").strip().lower()
+            try:
+                parsed_origin = urlparse(origin)
+            except ValueError:
+                return False
+            return (parsed_origin.scheme in ("http", "https") and bool(host)
+                    and parsed_origin.netloc.lower() == host)
 
         def do_GET(self):
             parsed = urlparse(self.path)
@@ -477,6 +495,14 @@ def make_handler(config_path, token, auth_path, port=None, repo_root=None):
                     return self.send_json(exc.status, {"error": exc.message})
                 except Exception as exc:
                     return self.send_json(500, {"error": str(exc)[:300]})
+                return self.send_json(200, data, extra)
+            if parsed.path == "/api/macros":
+                # Macros 탭: 설정 검증 상태와 매크로 요약(값·비밀값·ref 없음)만 반환한다
+                if not self.read_allowed(query):
+                    return self.send_json(401, {"error": "unauthorized"})
+                data = macros.load_summary(macros_path)
+                data["webApply"] = macros.web_apply_enabled(config_path)
+                data["authenticated"] = self.authenticated(query)
                 return self.send_json(200, data, extra)
             if parsed.path == "/api/settings":
                 # Settings 탭: tray-config.json 단일 정본 읽기(read_allowed → authenticated 검증 포함)
@@ -580,6 +606,51 @@ def make_handler(config_path, token, auth_path, port=None, repo_root=None):
         def do_POST(self):
             parsed = urlparse(self.path)
             query = parse_qs(parsed.query)
+            if parsed.path.startswith("/api/macros/") and parsed.path.endswith("/run"):
+                # Macros 탭: 기본 dry-run(비밀값 미해석·부작용 없음), apply는 3중 가드 뒤에만
+                if not self._origin_ok():
+                    return self.send_json(403, {"error": "bad origin"})
+                name = unquote(parsed.path[len("/api/macros/"):-len("/run")])
+                if not MACRO_NAME_RE.fullmatch(name):
+                    return self.send_json(400, {"error": "invalid macro name"})
+                body = self.read_json()
+                apply = body.get("apply", False)
+                if not isinstance(apply, bool):
+                    return self.send_json(400, {"error": "apply must be boolean"})
+                if apply:
+                    if not self.authenticated(query):
+                        return self.send_json(401, {"error": "unauthorized"})
+                    if not macros.web_apply_enabled(config_path):
+                        return self.send_json(403, {"error": "apply is disabled on web"})
+                    if (self.headers.get("X-Silent-Tray-Action") or "") != "macros-apply":
+                        return self.send_json(403, {"error": "apply confirmation header missing"})
+                elif not self.read_allowed(query):
+                    return self.send_json(401, {"error": "unauthorized"})
+                try:
+                    loaded = macros.load_macros(macros_path)
+                except macros.MacroError:
+                    return self.send_json(409, {"error": "macro config not available"})
+                if name not in loaded:
+                    return self.send_json(404, {"error": "macro not found"})
+                try:
+                    if apply:
+                        with apply_lock:
+                            trace = macros.run_macro(name, loaded, apply=True)
+                    else:
+                        trace = macros.run_macro(name, loaded, apply=False)
+                except macros.MacroError as exc:
+                    return self.send_json(409, {"error": macros._safe_error_text(str(exc), macros_path)})
+                except Exception as exc:
+                    silent_log.log("error", "macro run failed", macro=name,
+                                   applied=apply, error=str(exc)[:200])
+                    return self.send_json(500, {"error": str(exc)[:300]})
+                trace = macros.public_trace(trace)
+                silent_log.log("info", "macro run via web", macro=name,
+                               applied=apply, steps=len(trace))
+                return self.send_json(200, {
+                    "ok": True, "macro": name, "applied": apply,
+                    "dryRun": not apply, "trace": trace,
+                })
             if parsed.path == "/api/muse-send":
                 if not self.authenticated(query):
                     return self.send_json(401, {"error": "unauthorized"})
@@ -803,6 +874,8 @@ def main():
                         default=os.path.join(HERE, "monitor-token.txt"))
     parser.add_argument("--auth-file",
                         default=os.path.join(HERE, "monitor-auth.json"))
+    parser.add_argument("--macros-config",
+                        default=str(macros.DEFAULT_CONFIG_PATH))
     parser.add_argument("--set-user", metavar="ID",
                         help="create/update a login ID (password prompt), "
                              "then exit")
@@ -838,7 +911,8 @@ def main():
     if args.port is None:
         args.port = core.MONITOR_PORT
     server = ThreadingHTTPServer(("0.0.0.0", args.port),
-                                 make_handler(args.config, token, args.auth_file, args.port))
+                                 make_handler(args.config, token, args.auth_file, args.port,
+                                              macros_config=args.macros_config))
     server.daemon_threads = True
     silent_log.log("info", f"listening on http://0.0.0.0:{args.port}")
     server.serve_forever()

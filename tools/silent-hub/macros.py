@@ -242,6 +242,96 @@ def load_macros(config_path: Path | str | None = None) -> dict[str, dict]:
     return macros
 
 
+def list_summary(macros: dict[str, dict]) -> list[dict]:
+    """목록 표시용 요약: 이름·설명·스텝 수·타입별 개수·hasSecret만 담는다.
+
+    텍스트 값·비밀값·secret ref는 싣지 않는다. load_macros()로 검증된 dict를 받는다.
+    """
+    summary: list[dict] = []
+    for name, spec in macros.items():
+        raw_steps = spec.get("steps") if isinstance(spec, dict) else None
+        steps = raw_steps if isinstance(raw_steps, list) else []
+        types = {kind: 0 for kind in ("text", "secret", "key", "sleep")}
+        for step in steps:
+            kind = str(step.get("type", "")).strip().lower() if isinstance(step, dict) else ""
+            if kind in types:
+                types[kind] += 1
+        summary.append({
+            "name": str(name),
+            "description": str(spec.get("description", "")) if isinstance(spec, dict) else "",
+            "steps": len(steps),
+            "types": types,
+            "hasSecret": types["secret"] > 0,
+        })
+    return summary
+
+
+def public_trace(trace: list[dict]) -> list[dict]:
+    """비밀값 길이 등 내부 정보를 뺀 공개용 trace 복사본(원본 불변)."""
+    out: list[dict] = []
+    for row in trace or []:
+        item = dict(row) if isinstance(row, dict) else {"value": row}
+        if item.get("type") == "secret":
+            item.pop("length", None)
+        out.append(item)
+    return out
+
+
+def _safe_error_text(message: str, config_path: Path | str | None = None) -> str:
+    """오류 문구에서 설정 파일 절대경로를 파일 이름으로 바꾸고 300자로 자른다."""
+    text = str(message or "")
+    if config_path is not None:
+        path = Path(config_path)
+        for token in (str(path), str(path.resolve())):
+            if token:
+                text = text.replace(token, path.name)
+    return text[:300]
+
+
+def load_summary(config_path: Path | str | None = None) -> dict:
+    """설정 파일 상태를 예외 없이 요약한다(웹·TUI 목록/검증 상태용).
+
+    반환: {"available", "macros", "error", "configFile", "dryRunDefault"}.
+    파일 없음/파싱 실패/검증 실패는 사유를 정규화하고 절대경로를 숨긴다.
+    """
+    path = Path(config_path) if config_path else DEFAULT_CONFIG_PATH
+    info = {"available": False, "macros": [], "error": None,
+            "configFile": path.name, "dryRunDefault": True}
+    if not path.is_file():
+        info["error"] = "macro config not found"
+        return info
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+    except Exception:
+        info["error"] = "macro config parse error"
+        return info
+    macros = raw.get("macros") if isinstance(raw, dict) else None
+    if not isinstance(macros, dict):
+        info["error"] = "macro config invalid: macro config must contain a top-level 'macros' object"
+        return info
+    try:
+        for name, spec in macros.items():
+            validate_macro(name, spec)
+    except MacroError as exc:
+        info["error"] = ("macro config invalid: " + _safe_error_text(str(exc), path))[:300]
+        return info
+    info["available"] = True
+    info["macros"] = list_summary(macros)
+    return info
+
+
+def web_apply_enabled(config_path: Path | str | None = None) -> bool:
+    """tray-config.json의 macros.webApply가 정확히 true인지(기본 false)."""
+    if not config_path:
+        return False
+    try:
+        cfg = json.loads(Path(config_path).read_text(encoding="utf-8-sig"))
+    except Exception:
+        return False
+    macros_cfg = cfg.get("macros") if isinstance(cfg, dict) else None
+    return isinstance(macros_cfg, dict) and macros_cfg.get("webApply") is True
+
+
 def _resolve_dpapi_secret(name: str, dpapi_dir: Path | None = None) -> str:
     if sys.platform != "win32":
         raise MacroError(f"dpapi secret '{name}' can only be decrypted on Windows")
@@ -515,11 +605,11 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "list":
             summary = [
                 {
-                    "name": k,
-                    "description": str(v.get("description", "")),
-                    "steps": len(v.get("steps", [])),
+                    "name": item["name"],
+                    "description": item["description"],
+                    "steps": item["steps"],
                 }
-                for k, v in macros.items()
+                for item in list_summary(macros)
             ]
             lines = [f"{item['name']} ({item['steps']} steps) - {item['description']}" for item in summary]
             _emit({"macros": summary}, args.json, lines or ["(no macros configured)"])

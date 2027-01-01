@@ -65,7 +65,7 @@ _TAB_LABELS = {
     "nexus": ("Nexus", "Nx"), "monitor": ("Monitor", "Mon"),
     "services": ("Services", "Svc"), "ssh": ("SSH", "SSH"),
     "tasks": ("Tasks", "Tsk"), "agents": ("Agents", "Agt"),
-    "m11": ("M11", "M11"), "settings": ("Settings", "Set"),
+    "m11": ("M11", "M11"), "macros": ("Macros", "Mac"), "settings": ("Settings", "Set"),
 }
 # 순서는 core.VIEW_ORDER 정본 하나만 쓴다 (표시·클릭·방향키·웹·숫자키 공통)
 APP_SHELL_TABS = tuple(
@@ -237,7 +237,7 @@ def render_app_shell(
         now_hm = datetime.datetime.now().strftime("%H:%M")
         state_s = str(state or "IDLE")
         voice_s = str(voice_backend or "-")
-        status_text = f"◀/▶ 전환 · 1-4 탭 · {state_s} · {_app_shell_theme_name(theme)} · {voice_s} · {now_hm}"
+        status_text = f"◀/▶ 전환 · 1-{len(APP_SHELL_TABS)} 탭 · {state_s} · {_app_shell_theme_name(theme)} · {voice_s} · {now_hm}"
         if hint:
             status_text += f" · {hint}"
         status_text = _pad(_clip(" " + status_text, width), width)

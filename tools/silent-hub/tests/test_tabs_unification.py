@@ -599,8 +599,9 @@ class M11PageWiringTest(unittest.TestCase):
 
     def test_readme_documents_m11_and_settings(self):
         readme = (HERE / "README.md").read_text(encoding="utf-8")
-        for needle in ("M11", "Settings", "READ-ONLY", "/api/m11/list", "/api/settings",
-                       "tui.rain", "REPO_ROOT", "Nexus` · `Monitor` · `M11` · `Settings`"):
+        for needle in ("M11", "Settings", "Macros", "READ-ONLY", "/api/m11/list", "/api/settings",
+                       "tui.rain", "REPO_ROOT",
+                       "`Nexus` · `Monitor` · `Services` · `SSH` · `Tasks` · `Agents` · `M11` · `Macros` · `Settings`"):
             self.assertIn(needle, readme, needle)
         web_readme = (HERE / "web" / "README.md").read_text(encoding="utf-8")
         for needle in ("M11", "Settings", "/api/m11/list", "/api/settings", "Monitor"):

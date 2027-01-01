@@ -15,6 +15,7 @@ import time
 import webbrowser
 
 import core
+import macros
 
 from tui_keys import (
     KO_TO_EN_KEY,
@@ -202,6 +203,7 @@ from tui_m11 import (
     render_m11_frame,
 )
 from tui_pages import PAGE_TITLES, render_page_frame
+from tui_macros import render_macros_frame
 from tui_shell import (
     APP_SHELL_MENU_ITEMS,
     APP_SHELL_TABS,
@@ -643,7 +645,7 @@ class _FrameDiffer:
 
 
 # --- 메인 루프: 입력 → 상태 조회 → 프레임 렌더 ---
-def run_tui(config_path, screensaver_img=None):
+def run_tui(config_path, screensaver_img=None, macros_config=None):
     config_path = os.path.abspath(config_path)
     base_dir = os.path.dirname(config_path)
     keybindings = core.load_tui_keybindings(config_path=config_path, base_dir=base_dir)
@@ -702,6 +704,40 @@ def run_tui(config_path, screensaver_img=None):
     m11_listing_data = None
     m11_error = ""
     m11_active_panel = 0
+    # Macros 탭: 등록된 매크로 목록·검증 상태·기본 dry-run 미리보기(실제 실행은 확인 후)
+    macros_view = False
+    macros_config_path = str(macros_config) if macros_config else str(macros.DEFAULT_CONFIG_PATH)
+    macros_loaded = None
+    macros_summary = None
+    macros_cursor = 0
+    macros_trace = None
+    macros_preview_name = ""
+    macros_message = ""
+    macros_error = ""
+    macros_confirm_apply = False
+
+    def load_macros_tab():
+        """macros.py 정본으로 설정을 검증하고 목록·검증 상태를 읽는다(없거나 무효면 사유 표시)."""
+        nonlocal macros_loaded, macros_summary, macros_cursor, macros_error
+        try:
+            loaded = macros.load_macros(macros_config_path)
+        except macros.MacroError:
+            macros_loaded = None
+            macros_summary = macros.load_summary(macros_config_path)
+            macros_error = str(macros_summary.get("error") or "macro config invalid")
+            macros_cursor = 0
+            return
+        macros_loaded = loaded
+        macros_error = ""
+        macros_summary = {
+            "available": True,
+            "macros": macros.list_summary(loaded),
+            "error": None,
+            "configFile": os.path.basename(macros_config_path),
+            "dryRunDefault": True,
+        }
+        macros_cursor = max(0, min(macros_cursor, len(macros_summary["macros"]) - 1)) \
+            if macros_summary["macros"] else 0
 
     def load_m11_listing(path=None):
         nonlocal m11_listing_data, m11_error, m11_cursor
@@ -878,8 +914,8 @@ def run_tui(config_path, screensaver_img=None):
         run_bg(fn)
 
     def apply_view(view_name):
-        """4탭(nexus·monitor·m11·settings)과 내부 저장소 뷰로 TUI 화면 상태를 전환한다."""
-        nonlocal nexus, screensaver, repo_size_view, m11_view, settings_view, page_view
+        """탭(core.VIEW_ORDER)과 내부 저장소 뷰로 TUI 화면 상태를 전환한다."""
+        nonlocal nexus, screensaver, repo_size_view, m11_view, macros_view, settings_view, page_view
         nonlocal m11_cursor, ss_frame, nexus_minimized, nexus_focused, chat_drag_active
         chat_drag_active = False
         view_name = APP_SHELL_VIEW_ALIASES.get(view_name, view_name)
@@ -888,6 +924,7 @@ def run_tui(config_path, screensaver_img=None):
         settings_view = view_name == "settings"
         repo_size_view = view_name in ("repo_size", "repo")
         m11_view = view_name == "m11"
+        macros_view = view_name == "macros"
         page_view = view_name if view_name in PAGE_TITLES else None
         if nexus:
             # 전환키로 Nexus에 들어오면 포커스가 없어 채팅창이 1줄 바(최소화)로 접힌다
@@ -904,6 +941,8 @@ def run_tui(config_path, screensaver_img=None):
             m11_selected.clear()
             m11_cursor = 0
             load_m11_listing(m11_path)
+        elif macros_view:
+            load_macros_tab()
 
     def _shell_flags():
         return {
@@ -945,7 +984,7 @@ def run_tui(config_path, screensaver_img=None):
     def _switch_tab_view(view_name):
         """탭 바 클릭 결과를 TUI 뷰로 전환한다. M11은 터미널 읽기 전용 듀얼 패널로 연다."""
         nonlocal message
-        if view_name in ("nexus", "monitor", "repo_size", "m11", "settings") or view_name in PAGE_TITLES:
+        if view_name in ("nexus", "monitor", "repo_size", "m11", "macros", "settings") or view_name in PAGE_TITLES:
             apply_view(view_name)
             return True
         label = next((t["label"] for t in APP_SHELL_TABS if t["view"] == view_name), view_name)
@@ -1244,6 +1283,19 @@ def run_tui(config_path, screensaver_img=None):
                 body = render_page_frame(page_view, status, width=vw, height=main_body_h,
                                          theme=active_theme)
                 main_view = page_view
+            elif macros_view:
+                body = render_macros_frame(
+                    macros_summary,
+                    width=vw,
+                    height=main_body_h,
+                    cursor=macros_cursor,
+                    trace=macros_trace,
+                    preview_name=macros_preview_name,
+                    message=macros_message,
+                    error=macros_error,
+                    theme=active_theme,
+                )
+                main_view = "macros"
             elif settings_view:
                 body = render_settings_frame(
                     width=vw,
@@ -1329,7 +1381,8 @@ def run_tui(config_path, screensaver_img=None):
             kl = normalize_hotkey(key)
             step = view_switch_step(key, keybindings)
             if step is not None:
-                cur_view = (page_view or ("settings" if settings_view else "m11" if m11_view else "monitor"))
+                cur_view = (page_view or ("macros" if macros_view else "settings" if settings_view
+                                          else "m11" if m11_view else "monitor"))
                 apply_view(core.step_view(cur_view, step))
                 continue
             if key == "click":
@@ -1339,7 +1392,7 @@ def run_tui(config_path, screensaver_img=None):
                     _switch_tab_view(tab_view)
                     continue
                 # Monitor 안 Storage 요약 줄 클릭 → 상세 용량 트리로 확대 (d 키와 같은 동작)
-                if not (repo_size_view or m11_view or settings_view):
+                if not (repo_size_view or m11_view or macros_view or settings_view):
                     row_rel = (int(my) - 1) - main_lay["content_top"]
                     body_rows = body.split("\n") if isinstance(body, str) else []
                     if 0 <= row_rel < len(body_rows):
@@ -1424,6 +1477,57 @@ def run_tui(config_path, screensaver_img=None):
                     elif kl in ("h", "backspace") and repo_path_parts:
                         repo_path_parts.pop()
                         repo_selected = 0
+                continue
+            if macros_view:
+                items = (macros_summary or {}).get("macros") or []
+                if macros_confirm_apply:
+                    macros_confirm_apply = False
+                    if kl == "y":
+                        name = items[macros_cursor]["name"] if items else ""
+                        try:
+                            trace = macros.run_macro(name, macros_loaded or {}, apply=True)
+                            macros_trace = macros.public_trace(trace)
+                            macros_preview_name = name
+                            macros_message = f"실행 완료: {name}"
+                            macros_error = ""
+                        except macros.MacroError as err:
+                            macros_error = str(err)[:200]
+                            macros_message = ""
+                    else:
+                        macros_message = "실행 취소"
+                    continue
+                if key == "esc" or kl == "q":
+                    apply_view("monitor")
+                    continue
+                if kl == "r":
+                    load_macros_tab()
+                    macros_message = "목록 새로고침"
+                    continue
+                if kl == "j" or key == "down":
+                    if items:
+                        macros_cursor = (macros_cursor + 1) % len(items)
+                    continue
+                if kl == "k" or key == "up":
+                    if items:
+                        macros_cursor = (macros_cursor - 1) % len(items)
+                    continue
+                if key == "enter" and items and macros_loaded is not None:
+                    name = items[macros_cursor]["name"]
+                    try:
+                        trace = macros.run_macro(name, macros_loaded, apply=False)
+                        macros_trace = macros.public_trace(trace)
+                        macros_preview_name = name
+                        macros_message = "미리보기 완료 (키 입력 없음)"
+                        macros_error = ""
+                    except macros.MacroError as err:
+                        macros_error = str(err)[:200]
+                        macros_message = ""
+                    continue
+                if kl == "a" and items:
+                    macros_confirm_apply = True
+                    macros_message = (f"실제 키 입력: {items[macros_cursor]['name']} — "
+                                      "현재 포커스 창에 입력됩니다. y 확인, 다른 키 취소")
+                    continue
                 continue
             if m11_view:
                 entries = (m11_listing_data or {}).get("entries") or []
@@ -1607,6 +1711,7 @@ def main(argv=None):
     parser.add_argument("--screensaver-once", action="store_true", help="Print one code-rain screensaver frame and exit")
     parser.add_argument("--screensaver-img", default=None, help="Local image or .txt art file for screensaver (uses ascii-image-converter)")
     parser.add_argument("--voice-once", action="store_true", help="Print one neural voice HUD frame and exit")
+    parser.add_argument("--macros-config", default=None, help="Path to macros.local.json")
     parser.add_argument("--color", action="store_true", help="Force ANSI TrueColor output")
     args = parser.parse_args(argv)
     if args.voice_once:
@@ -1635,7 +1740,8 @@ def main(argv=None):
         print(render_frame(status, selected=0, update_info=update_info, color=True if args.color else None,
                            theme=theme))
         return 0
-    return run_tui(args.config, screensaver_img=args.screensaver_img)
+    return run_tui(args.config, screensaver_img=args.screensaver_img,
+                   macros_config=args.macros_config)
 
 
 if __name__ == "__main__":
