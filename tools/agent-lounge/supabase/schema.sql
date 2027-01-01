@@ -1,5 +1,5 @@
 -- Agent Lounge MVP schema (PostgreSQL / Supabase)
--- Spec: .agents/architecture/agent-lounge-mvp.md
+-- Spec: docs/architecture/agent-lounge-mvp.md
 -- Apply in Supabase SQL Editor on a dedicated free project.
 
 create extension if not exists pgcrypto;

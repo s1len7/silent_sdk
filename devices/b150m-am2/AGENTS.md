@@ -9,4 +9,4 @@
 - OpenClaw는 [공식 문서](https://docs.openclaw.ai/install)를 우선 따르며, Gateway는 랜 바인딩(`gateway.bind=lan`) + 인증 필수(리버스 프록시 시 `gateway.trustedProxies`에 프록시 IP만, `gateway.publicOrigin`은 외부 https — [Trusted proxy 문서](https://docs.openclaw.ai/gateway/trusted-proxy-auth)). API 키·토큰은 `.env`(git 무시)에 둔다.
 - **호스트/VM 분리**: 호스트 진입점 `setup_host.sh` + 모듈 `scripts/host/setup_<기능>.sh` + `scripts/lib.sh`, VM 진입점 `vm/<VM 이름>/setup_vm.sh` + 모듈 `vm/<VM 이름>/scripts/setup_<기능>.sh` + `vm/<VM 이름>/scripts/lib.sh`. 각 스크립트 주석에 실행 위치를 명시한다.
 - Proxmox 호스트는 sudo 없이 root로 실행하므로 호스트 모듈은 `$SUDO_USER`·`sudo`에 의존하지 않는다.
-- 그 밖의 공통 bash 모듈 형식은 [device-and-setup.md § Linux/bash 공통 모듈 규칙](../../.agents/rules/device-and-setup.md#4-전체-셋업-공통-동작-및-readme-형식)을 따른다 (`### <기능> (호스트|VM)`).
+- 그 밖의 공통 bash 모듈 형식은 [device-and-setup.md § Linux/bash 공통 모듈 규칙](../../docs/agent/rules/device-and-setup.md#4-전체-셋업-공통-동작-및-readme-형식)을 따른다 (`### <기능> (호스트|VM)`).

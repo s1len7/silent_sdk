@@ -1,6 +1,6 @@
 # `silent_sdk` 문서 안내 (`docs/`)
 
-사람(`silent`님·지시자)이 읽는 문서만 두는 폴더다. 에이전트가 업무 중 읽는 설계·규칙·가이드는 전부 `.agents/` 아래에 있다(안내: [.agents/README.md](../.agents/README.md)).
+사람(`silent`님·지시자)이 읽는 문서와, 업계 표준 위치가 아닌 에이전트 문서(`docs/agent/`·`docs/architecture/`·`docs/guides/`)를 함께 두는 폴더다. 에이전트 스킬만 표준 위치인 `.agents/skills/`에 둔다(안내: [docs/agent/README.md](agent/README.md)).
 
 ## 사람·지시자 문서
 
@@ -25,12 +25,14 @@
 - 그래서 `docs/index.html`과 `docs/robots.txt`는 이 위치에 둔다(옮기면 설정도 바꿔야 한다).
 - 관제판 주소: <https://s1len7.github.io/silent_sdk/>
 
-## 에이전트 문서 (`.agents/`)
+## 에이전트 문서
 
-에이전트가 읽는 문서는 모두 `.agents/`에 있다.
+에이전트 표준 위치인 스킬만 `.agents/`에 두고, 나머지 에이전트 문서는 `docs/` 아래에 있다.
 
-- 설계 근거·구조(`Why`): `.agents/architecture/` ([목차](../.agents/architecture/README.md))
-- 실무 가이드·템플릿: `.agents/guides/` ([목차](../.agents/guides/README.md))
-- 규칙(`How`): `.agents/rules/` ([목차](../.agents/rules/README.md))
-- 실행 절차: `.agents/skills/`
-- 전체 색인: [llms.txt](../llms.txt) · 구조 안내: [.agents/README.md](../.agents/README.md)
+- 실행 절차(스킬): `.agents/skills/` ([목차](../.agents/skills/README.md))
+- 규칙(`How`): `docs/agent/rules/` ([목차](agent/rules/README.md))
+- 슬래시 커맨드: `docs/agent/commands/` ([목차](agent/commands/README.md))
+- 서브에이전트·출력 스타일: `docs/agent/agents/` ([목차](agent/agents/README.md)) · `docs/agent/output-styles/` ([목차](agent/output-styles/README.md))
+- 설계 근거·구조(`Why`): `docs/architecture/` ([목차](architecture/README.md))
+- 실무 가이드·템플릿: `docs/guides/` ([목차](guides/README.md))
+- 전체 색인: [llms.txt](../llms.txt) · 구조 안내: [docs/agent/README.md](agent/README.md)

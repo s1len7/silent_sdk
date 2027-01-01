@@ -50,17 +50,17 @@ def build() -> str:
         "- [CONTRIBUTING.md](CONTRIBUTING.md): 3-minute onboarding — setup, tests, branch/PR flow, and local checks",
         "- [TODO.md](TODO.md): Active backlog",
         "",
-        "## Rules (`.agents/rules/`)",
+        "## Rules (`docs/agent/rules/`)",
     ]
 
-    for p in sorted((ROOT / ".agents" / "rules").glob("*.md")):
+    for p in sorted((ROOT / "docs" / "agent" / "rules").glob("*.md")):
         if p.name == "README.md":
             continue
-        lines.append(f"- [{p.stem}](.agents/rules/{p.name}): {_first_heading(p)}")
-    for p in sorted((ROOT / ".agents" / "rules" / "agents").glob("*.md")):
+        lines.append(f"- [{p.stem}](docs/agent/rules/{p.name}): {_first_heading(p)}")
+    for p in sorted((ROOT / "docs" / "agent" / "rules" / "agents").glob("*.md")):
         if p.name == "README.md":
             continue
-        lines.append(f"- [agents/{p.stem}](.agents/rules/agents/{p.name}): {_first_heading(p)}")
+        lines.append(f"- [agents/{p.stem}](docs/agent/rules/agents/{p.name}): {_first_heading(p)}")
 
     lines.extend(["", "## Skills (`.agents/skills/`)"])
     for sk in sorted((ROOT / ".agents" / "skills").glob("*/SKILL.md")):
@@ -69,29 +69,29 @@ def build() -> str:
         desc = fm.get("description", "").replace("\n", " ").strip()
         lines.append(f"- [{name}](.agents/skills/{sk.parent.name}/SKILL.md): {desc}")
 
-    lines.extend(["", "## Commands (`.agents/commands/`)"])
-    for p in sorted((ROOT / ".agents" / "commands").glob("*.md")):
+    lines.extend(["", "## Commands (`docs/agent/commands/`)"])
+    for p in sorted((ROOT / "docs" / "agent" / "commands").glob("*.md")):
         if p.name == "README.md":
             continue
         fm = _frontmatter(p)
         desc = fm.get("description", _first_heading(p)).replace("\n", " ").strip()
-        lines.append(f"- [/{p.stem}](.agents/commands/{p.name}): {desc}")
+        lines.append(f"- [/{p.stem}](docs/agent/commands/{p.name}): {desc}")
 
-    lines.extend(["", "## Architecture (`.agents/architecture/`)"])
-    for p in sorted((ROOT / ".agents" / "architecture").glob("*.md")):
+    lines.extend(["", "## Architecture (`docs/architecture/`)"])
+    for p in sorted((ROOT / "docs" / "architecture").glob("*.md")):
         if p.name == "README.md":
             continue
-        lines.append(f"- [{p.stem}](.agents/architecture/{p.name}): {_first_heading(p)}")
-    for p in sorted((ROOT / ".agents" / "architecture" / "muse").glob("*.md")):
+        lines.append(f"- [{p.stem}](docs/architecture/{p.name}): {_first_heading(p)}")
+    for p in sorted((ROOT / "docs" / "architecture" / "muse").glob("*.md")):
         if p.name == "README.md":
             continue
-        lines.append(f"- [muse/{p.stem}](.agents/architecture/muse/{p.name}): {_first_heading(p)}")
+        lines.append(f"- [muse/{p.stem}](docs/architecture/muse/{p.name}): {_first_heading(p)}")
 
-    lines.extend(["", "## Guides (`.agents/guides/`)"])
-    for p in sorted((ROOT / ".agents" / "guides").glob("*.md")):
+    lines.extend(["", "## Guides (`docs/guides/`)"])
+    for p in sorted((ROOT / "docs" / "guides").glob("*.md")):
         if p.name == "README.md":
             continue
-        lines.append(f"- [{p.stem}](.agents/guides/{p.name}): {_first_heading(p)}")
+        lines.append(f"- [{p.stem}](docs/guides/{p.name}): {_first_heading(p)}")
 
     lines.extend(["", "## Tools (`tools/`)"])
     for d in sorted((ROOT / "tools").iterdir()):
@@ -177,7 +177,7 @@ def build_html(md_text: str) -> str:
       <h1>silent_sdk</h1>
       <p class="lead"><code>llms.txt</code>에서 자동 생성된 검색형 문서 포털</p>
       <div class="pills">
-        <a class="pill" href="https://github.com/s1len7/silent_sdk/blob/main/.agents/architecture/org-chart.md">조직도</a>
+        <a class="pill" href="https://github.com/s1len7/silent_sdk/blob/main/docs/architecture/org-chart.md">조직도</a>
         <a class="pill" href="https://github.com/s1len7/silent_sdk/blob/main/llms.txt">llms.txt</a>
         <a class="pill" href="https://github.com/s1len7/silent_sdk">GitHub</a>
       </div>

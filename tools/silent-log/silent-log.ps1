@@ -6,7 +6,7 @@
 #                      A step reports "already set up" by setting $global:SetupStepSkipped = $true before returning
 #   Write-SetupSummary print the result table
 
-# 공용 로그 형식 (설계: .agents/architecture/setup-log-format.md)
+# 공용 로그 형식 (설계: docs/architecture/setup-log-format.md)
 # 콘솔은 datetime > 앱 > 모듈 > 메시지, 파일 로그는 logfmt 원본 한 줄을 함께 남긴다.
 # 앱 이름은 환경변수 SILENT_LOG_APP으로 바꿔 끼우고, 없으면 silent_sdk다.
 

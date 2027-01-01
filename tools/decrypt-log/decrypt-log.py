@@ -3,7 +3,7 @@
 
 사용법: decrypt-log.py <파일.enc> <출력 폴더> [개인키 경로]
 
-형식 (.agents/architecture/setup-log-reporting.md):
+형식 (docs/architecture/setup-log-reporting.md):
 - silent-log-v3 (옛 이름 SILENTSDK-LOG-3도 읽는다): 머리글, RSA-OAEP(SHA-256)로 감싼 AES 키, IV,
   AES-256-CBC 암호문, HMAC-SHA256 태그를 base64 한 줄씩.
   MAC 키는 SHA256(aesKey || 'silent-sdk-log-mac-v3')이고 태그는

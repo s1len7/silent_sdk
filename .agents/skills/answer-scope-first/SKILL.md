@@ -8,7 +8,7 @@ metadata:
 
 # answer-scope-first
 
-결론·범위 우선, 질문 유형·동사 일치, 원인 설명의 구성, 음역어 원어 병기, 비교·확인 요청의 읽기 전용 원칙은 [reporting-and-writing.md](../../rules/reporting-and-writing.md) §7을 따른다. 이 스킬은 그 규칙에 없는 답변 형식·전달·리팩토링 절차만 적는다.
+결론·범위 우선, 질문 유형·동사 일치, 원인 설명의 구성, 음역어 원어 병기, 비교·확인 요청의 읽기 전용 원칙은 [reporting-and-writing.md](../../../docs/agent/rules/reporting-and-writing.md) §7을 따른다. 이 스킬은 그 규칙에 없는 답변 형식·전달·리팩토링 절차만 적는다.
 
 ## 1. 목록과 구조
 

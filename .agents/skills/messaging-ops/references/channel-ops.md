@@ -1,12 +1,12 @@
 # 채널 운영 자동화 절차 (`channel-ops`)
 
-> 이 문서는 실행 순서(`How · 순서`)를 다룬다. 현재 담당자(정/부)와 채널명 명명법 정본은 [.agents/architecture/org-chart.md](../../../../.agents/architecture/org-chart.md)를 따른다.
+> 이 문서는 실행 순서(`How · 순서`)를 다룬다. 현재 담당자(정/부)와 채널명 명명법 정본은 [docs/architecture/org-chart.md](../../../../docs/architecture/org-chart.md)를 따른다.
 > **절대 원칙**: 기존 채널 및 메시지는 **절대 삭제하지 않는다**. 백업 → 아카이브 이름 변경 → 새 채널 생성만 수행한다.
 
 ## 1. 실행 주기 및 트리거
 
 - **주기**: 매일 `04:00 KST` (0토큰 스크립트 우선, AI 요약은 필요 시 1회)
-- **대상**: [org-chart.md](../../../../.agents/architecture/org-chart.md)의 표준 소통 채널(`hub-main` 등) 및 운영 채널(`ops-*`, `proj-*`)
+- **대상**: [org-chart.md](../../../../docs/architecture/org-chart.md)의 표준 소통 채널(`hub-main` 등) 및 운영 채널(`ops-*`, `proj-*`)
 - **회전 조건**: 메시지 **200건 초과** 또는 생성 후 **7일 경과**
 
 ## 2. 작업 순서
@@ -33,7 +33,7 @@ flowchart LR
    - 채널 및 과거 메시지는 그대로 보존한다.
 4. **새 채널 생성 및 안내 게시**:
    - 원래 이름(`hub-main` 등)으로 새 채널을 생성한다 (기존 카테고리·공개 범위 유지).
-   - 새 채널 첫 메시지로 `[공지]` 양식([agent-report-template.md](../../../../.agents/guides/agent-report-template.md))을 써서 **이전 아카이브 채널 링크**를 안내하고 고정한다.
+   - 새 채널 첫 메시지로 `[공지]` 양식([agent-report-template.md](../../../../docs/guides/agent-report-template.md))을 써서 **이전 아카이브 채널 링크**를 안내하고 고정한다.
 5. **감시 대상 ID 갱신 보고**:
    - 채널 ID가 바뀌었으므로 새 채널 ID를 **표준 채널/보고선**으로 공유해, ID 고정 폴링 봇(`Pickle` 등)의 설정이 누락되지 않게 한다.
    - `allowed_channel_ids`가 비어 있는(`[]`) `agent-bridge` 봇들은 공개 채널 생성 시 별도 초대 없이 자동 연결된다.

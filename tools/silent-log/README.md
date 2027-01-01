@@ -1,6 +1,6 @@
 # silent-log
 
-silent_sdk 공통 로그 라이브러리다. 설계는 `.agents/architecture/setup-log-format.md`를 따른다.
+silent_sdk 공통 로그 라이브러리다. 설계는 `docs/architecture/setup-log-format.md`를 따른다.
 파일 원본은 `logfmt` 한 줄로 두고, 사람용 표시는 콘솔 형식이 맡는다.
 
 ## 파일

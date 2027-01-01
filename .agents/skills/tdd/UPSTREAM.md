@@ -20,10 +20,10 @@
 
 ## 원문과 silent_sdk 규칙의 차이(기록용)
 
-- **본문 언어**: `.agents/README.md`는 새 스킬 본문을 한글로 쓰라고 하지만, 외부 스킬 원문은 고치지 않고 영어 그대로 둔다. 한글 진입점 `SKILL.md`만 이 폴더에 따로 둔다.
+- **본문 언어**: `docs/agent/README.md`는 새 스킬 본문을 한글로 쓰라고 하지만, 외부 스킬 원문은 고치지 않고 영어 그대로 둔다. 한글 진입점 `SKILL.md`만 이 폴더에 따로 둔다.
 - **언어·프레임워크**: 원문 예시는 TypeScript/Jest 계열이다. 이 저장소 테스트는 Python `unittest`다.
 - **test-method와 겹침**: `test-method`가 TDD를 한 줄 규칙으로 다루지만, seam·테스트 품질·mocking 기준은 원문이 더 자세히 다룬다.
 
 ## 갱신 방법
 
-새 커밋으로 올릴 때: `upstream/`을 새 `skills/engineering/tdd/`으로 통째로 교체하고, 이 파일의 커밋 SHA·날짜와 `.agents/skills-lock.json`의 `source_commit`·`local_sha256`을 갱신한 뒤 `sh .githooks/pre-commit --all`을 돌린다. 원문과 다르게 고친 파일이 생기면 여기에 파일과 사유를 적는다.
+새 커밋으로 올릴 때: `upstream/`을 새 `skills/engineering/tdd/`으로 통째로 교체하고, 이 파일의 커밋 SHA·날짜와 `docs/agent/skills-lock.json`의 `source_commit`·`local_sha256`을 갱신한 뒤 `sh .githooks/pre-commit --all`을 돌린다. 원문과 다르게 고친 파일이 생기면 여기에 파일과 사유를 적는다.

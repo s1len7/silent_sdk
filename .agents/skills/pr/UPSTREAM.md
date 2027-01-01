@@ -20,10 +20,10 @@
 
 ## 원문과 silent_sdk 규칙의 차이(기록용)
 
-- **본문 언어**: `.agents/README.md`는 새 스킬 본문을 한글로 쓰라고 하지만, 외부 스킬 원문은 고치지 않고 영어 그대로 둔다. 한글 진입점 `SKILL.md`만 이 폴더에 따로 둔다.
+- **본문 언어**: `docs/agent/README.md`는 새 스킬 본문을 한글로 쓰라고 하지만, 외부 스킬 원문은 고치지 않고 영어 그대로 둔다. 한글 진입점 `SKILL.md`만 이 폴더에 따로 둔다.
 - **도메인 언어 문서**: 원문은 `GLOSSARY.md`를 참조한다. 이 저장소에는 없으므로 용어는 각 문서·규칙의 이름을 따른다.
 - **공개 범위**: Evidence에 넣는 출력·스크린샷은 저장소 규칙대로 비밀값·개인정보를 가린다.
 
 ## 갱신 방법
 
-새 커밋으로 올릴 때: `upstream/`을 새 `skills/engineering/pr/`으로 통째로 교체하고, 이 파일의 커밋 SHA·날짜와 `.agents/skills-lock.json`의 `source_commit`·`local_sha256`을 갱신한 뒤 `sh .githooks/pre-commit --all`을 돌린다. 원문과 다르게 고친 파일이 생기면 여기에 파일과 사유를 적는다.
+새 커밋으로 올릴 때: `upstream/`을 새 `skills/engineering/pr/`으로 통째로 교체하고, 이 파일의 커밋 SHA·날짜와 `docs/agent/skills-lock.json`의 `source_commit`·`local_sha256`을 갱신한 뒤 `sh .githooks/pre-commit --all`을 돌린다. 원문과 다르게 고친 파일이 생기면 여기에 파일과 사유를 적는다.

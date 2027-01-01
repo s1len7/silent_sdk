@@ -94,7 +94,7 @@ concurrency:
 - [ ] `tray-status.ps1` + `core_service.py`: 정지 플래그 경로 통일(PR #18, `891d7996`) — 트레이에서 정지·재시작을 1회 실행해 정지 플래그가 정상 동작하는지 확인.
 - [ ] `devices/desktop/scripts/setup-sandbox.ps1` (`10b7db0e`): 1회 실행해 `install-steps.log`가 실행마다 새로 시작되는지, `VisualEffects` 키가 없는 프로필에서 `THEME failed`가 거짓 기록되지 않는지 확인.
 - [ ] M11 파일 조작 키 `F2`(이름 변경)·`F5`(복사)·`F6`(이동)·`F7`(폴더)·`F8`(삭제 확인 모달) — TUI는 Windows 터미널, 웹은 브라우저에서 확인. 삭제가 `y` 확인 뒤에만 실행되는지 포함.
-- [ ] `.agents/` → `docs/agent/` 이행 뒤 `.claude/` 정션 점검 — `devices/desktop/scripts/lib-agent-rules.ps1`이 만든 `.claude/{skills,rules,commands,agents}` 정션이 `.agents/*`를 가리킨다. 이행 뒤 끊어진 정션(dangling junction)이 남지 않도록 setup을 다시 돌리고 정션 대상을 확인한다(배경: [agent-workspace-structure.md](../.agents/architecture/agent-workspace-structure.md)).
+- [ ] `.agents/` → `docs/agent/` 이행 뒤 `.claude/` 정션 점검 (Windows 실기) — `devices/desktop/scripts/lib-agent-rules.ps1`이 `.claude/skills` → `.agents/skills`, `.claude/{rules,commands,agents,output-styles}` → `docs/agent/*` 정션을 다시 만든다. 옛 `.agents/{rules,commands,agents}`를 가리키던 정션이 끊어진 정션(dangling junction)으로 남지 않는지 setup을 다시 돌려 확인한다(배경: [agent-workspace-structure.md](architecture/agent-workspace-structure.md)).
 
 ### 5.2 `SILENT_INBOX_TOKEN` 회전
 
@@ -105,5 +105,5 @@ concurrency:
 
 ## 6. 문서 색인 (`llms.txt`)
 
-- `llms.txt`는 `.agents/`와 `tools/*/README.md`만 담고 `docs/`는 담지 않는다. 이 문서를 추가해도 재생성은 필요 없다.
-- `.agents/`의 규칙·스킬을 바꾼 뒤에는 `python3 tools/gen-llms-txt/gen_llms_txt.py`로 재생성하고 `sh .githooks/check-llms-txt.sh`로 확인한다.
+- `llms.txt`는 `.agents/skills/`, `docs/agent/rules/`, `docs/agent/commands/`, `docs/architecture/`, `docs/guides/`, `tools/*/README.md`를 담고, 사람 전용 문서(`docs/README.md`·`docs/admin-checklist.md` 등)는 담지 않는다. 이 문서를 추가해도 재생성은 필요 없다.
+- 위 폴더의 규칙·스킬·문서를 바꾼 뒤에는 `python3 tools/gen-llms-txt/gen_llms_txt.py`로 재생성하고 `sh .githooks/check-llms-txt.sh`로 확인한다.

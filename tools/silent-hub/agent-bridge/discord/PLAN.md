@@ -2,7 +2,7 @@
 
 2026-12-25 00:22 KST 지시로 시작한 밤샘 과제다. 코드 구현까지 풀자동으로 하고,
 실기기 테스트는 silent님이 컴퓨터를 제어할 수 있을 때 함께 한다.
-선정 근거는 `.agents/architecture/agent-group-chat-benchmark.md`(Discord 1순위)다.
+선정 근거는 `docs/architecture/agent-group-chat-benchmark.md`(Discord 1순위)다.
 사용법과 설정 순서는 [README.md](README.md)를 본다.
 
 ## 확인한 현재 상태 (2026-12-25 00:23 KST, desktop SSH 읽기 전용)

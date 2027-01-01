@@ -13,7 +13,7 @@ metadata:
 ## 1. 단일 작업 트리 재사용
 
 - 작업마다 새 클론을 만들지 말고 기존 작업 트리(`/workspace/silent_sdk`, 장비에서는 `~/silent_sdk`)를 재사용한다.
-- 시작 전 `git status`로 깨끗한지 확인하고 `git fetch origin main && git pull --ff-only origin main`으로 최신화한다. 뒤처짐만 있으면 fast-forward, 양쪽이 갈렸으면 규칙([git-and-repo.md](../../rules/git-and-repo.md))대로 병합한다.
+- 시작 전 `git status`로 깨끗한지 확인하고 `git fetch origin main && git pull --ff-only origin main`으로 최신화한다. 뒤처짐만 있으면 fast-forward, 양쪽이 갈렸으면 규칙([git-and-repo.md](../../../docs/agent/rules/git-and-repo.md))대로 병합한다.
 - 푸시 직전에도 `git fetch origin main && git pull --ff-only origin main`으로 원격 최신을 반영한다.
 - 미커밋 변경이 있으면 다른 작업과 겹치는지 확인하고, 자동 `stash` 없이 보고한다.
 
@@ -42,7 +42,7 @@ metadata:
 
 - [ ] 변경 파일 대상 `sh .githooks/pre-commit <변경 파일...>` 통과 (`--no-verify` 금지)
 - [ ] 마크다운 변경 시 상대 링크 검사 통과 (pre-commit이 `check-links.sh`를 함께 실행)
-- [ ] `.agents/`·`llms.txt` 변경 시 `python3 tools/gen-llms-txt/gen_llms_txt.py --check` 통과 (또는 `sh .githooks/check-llms-txt.sh`)
+- [ ] `docs/agent/`·`docs/architecture/`·`docs/guides/`·`.agents/skills/`·`llms.txt` 변경 시 `python3 tools/gen-llms-txt/gen_llms_txt.py --check` 통과 (또는 `sh .githooks/check-llms-txt.sh`)
 - [ ] 새 스킬은 frontmatter `name`(폴더 이름과 일치)·`description`·`metadata(author, origin)`를 넣고 `python3 tools/list-skills/list_skills.py --write`로 `.agents/skills/README.md`를 갱신
 - [ ] `node --check`를 못 쓰는 환경에서 JS(`web/page_*.js` 등)를 고쳤으면 최상위 `const`/`let` 선행 참조(TDZ)와 `getElementById` 대상 id 누락을 정적 스캔으로 확인한다(TDZ 1건으로 스크립트 전체가 죽어 로딩 스피너·탭 이동이 함께 막힘)
 - [ ] 커밋 작성자는 `silent <20176737+s1len7@users.noreply.github.com>`, AI 공동 작성자 줄 없음, 커밋 메시지는 영어

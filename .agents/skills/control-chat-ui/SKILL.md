@@ -20,7 +20,7 @@ metadata:
 
 ## 2. 세션 모델(`session_model`)과 방 선택
 
-프로필마다 `session_model`을 명시한다. 비교표는 [agent-profiles.md](../../../.agents/architecture/agent-profiles.md)의 "세션 모델" 절 참고.
+프로필마다 `session_model`을 명시한다. 비교표는 [agent-profiles.md](../../../docs/architecture/agent-profiles.md)의 "세션 모델" 절 참고.
 
 - `single`: Pickle. 메인 대화 타임라인 1개(클론 채팅은 별도).
 - `main_plus_side`: Muse. 메인 방 + 주제별 사이드 방, 데스크톱 UI에는 활성 방 1개만 보인다.

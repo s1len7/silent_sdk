@@ -1,5 +1,5 @@
 # Send failed setup logs to the NAS receive-only HTTPS endpoint.
-# ASCII-only (Windows PowerShell 5.1, no BOM). Design: .agents/architecture/setup-log-reporting.md
+# ASCII-only (Windows PowerShell 5.1, no BOM). Design: docs/architecture/setup-log-reporting.md
 # - Bundle: setup.log + *-install.log (secrets redacted) + meta.json, zipped,
 #   AES-256 encrypted, key wrapped with the NAS public key (encrypt-only).
 # - The encrypted bundle is queued under %LOCALAPPDATA%\silent-sdk\log-queue
