@@ -9,6 +9,7 @@ import argparse
 import ctypes
 import os
 import shutil
+import subprocess
 import sys
 import threading
 import time
@@ -917,6 +918,7 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
         """탭(core.VIEW_ORDER)과 내부 저장소 뷰로 TUI 화면 상태를 전환한다."""
         nonlocal nexus, screensaver, repo_size_view, m11_view, macros_view, settings_view, page_view
         nonlocal m11_cursor, ss_frame, nexus_minimized, nexus_focused, chat_drag_active
+        nonlocal macros_confirm_apply
         chat_drag_active = False
         view_name = APP_SHELL_VIEW_ALIASES.get(view_name, view_name)
         nexus = view_name == "nexus"
@@ -925,6 +927,9 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
         repo_size_view = view_name in ("repo_size", "repo")
         m11_view = view_name == "m11"
         macros_view = view_name == "macros"
+        if not macros_view:
+            # Macros 탭을 떠나면 대기 중인 y 확인을 버린다(돌아왔을 때 첫 키가 확인 응답으로 삼켜지지 않게).
+            macros_confirm_apply = False
         page_view = view_name if view_name in PAGE_TITLES else None
         if nexus:
             # 전환키로 Nexus에 들어오면 포커스가 없어 채팅창이 1줄 바(최소화)로 접힌다
@@ -1490,7 +1495,11 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
                             macros_preview_name = name
                             macros_message = f"실행 완료: {name}"
                             macros_error = ""
-                        except macros.MacroError as err:
+                        except subprocess.TimeoutExpired:
+                            # dpapi 비밀값 조회가 제한 시간을 넘겨도 TUI를 죽이지 않고 사유만 표시한다.
+                            macros_error = "실행 실패: 제한 시간 초과 (비밀값 조회)"
+                            macros_message = ""
+                        except (macros.MacroError, OSError) as err:
                             macros_error = str(err)[:200]
                             macros_message = ""
                     else:

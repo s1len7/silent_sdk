@@ -399,6 +399,18 @@ class MacrosTests(unittest.TestCase):
                 rc = macros.main(["--config", str(cfg), "run", "m1", "--delay-sec", "61"])
             self.assertEqual(rc, 1)
 
+    def test_utf8_bom_config_loads_for_load_macros_and_load_summary(self):
+        # PowerShell 5.1이 저장한 UTF-8 BOM 설정도 파싱 오류 없이 읽는다.
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg = Path(tmp) / "macros.local.json"
+            payload = {"macros": {"demo": {"steps": [{"type": "text", "value": "hi"}]}}}
+            cfg.write_bytes(b"\xef\xbb\xbf" + json.dumps(payload).encode("utf-8"))
+            self.assertIn("demo", macros.load_macros(cfg))
+            summary = macros.load_summary(cfg)
+            self.assertTrue(summary["available"])
+            self.assertIsNone(summary["error"])
+            self.assertEqual([m["name"] for m in summary["macros"]], ["demo"])
+
 
 if __name__ == "__main__":
     unittest.main()

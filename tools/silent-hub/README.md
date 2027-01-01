@@ -286,7 +286,7 @@ python "$HOME\silent_sdk\tools\silent-hub\repo-size.py" assets
 붙여넣기가 막힌 로그인 창처럼 키보드 입력을 순서대로 넣어야 하는 곳을 위해, 입력 순서를 파일로 적어 두고 실행하는 로컬 매크로 도구입니다. 표준 라이브러리만 쓰고, Windows에서는 Win32 `SendInput`으로 키를 보내며 클립보드를 건드리지 않습니다.
 
 - 단계 4종: `text`(문자열 `value` 입력), `secret`(비밀값 `ref` 입력), `key`(키 한 번 — `tab`·`enter`·`space`·`backspace`·`escape`·방향키), `sleep`(밀리초 대기, 최대 30000). `macros.example.json` 형식의 `{"macros": {이름: {"description": "...", "steps": [...]}}}`로 정의합니다.
-- 설정 파일 기본 경로는 `tools/silent-hub/.runtime/state/macros.local.json`(git 추적 제외)입니다. `macros.example.json`을 복사해 값을 채웁니다.
+- 설정 파일 기본 경로는 `tools/silent-hub/.runtime/state/macros.local.json`(git 추적 제외)입니다. `macros.example.json`을 복사해 값을 채웁니다. 설정 파일은 UTF-8이며 PowerShell 5.1이 붙인 BOM이 있어도 읽습니다.
 - 명령: `list`(목록) · `validate`(검사) · `run <name>`(기본 dry-run) · `run <name> --apply`(실제 입력). 공통 옵션은 `--config <경로>`·`--json`입니다.
 - 비밀값: `secret`의 `ref`는 `env:<환경변수>` 또는 `dpapi:<이름>`만 받습니다(`dpapi:`는 `.runtime/state/secrets/<이름>.dpapi`, 없으면 `tools/bw-session/Get-SilentSecret.ps1`). 결과·로그·`--json` 출력에는 비밀값 대신 `***`만 남고, dry-run은 비밀값을 읽지 않습니다.
 - 실제 키 입력(`SendInput`)과 `dpapi:` 복호화는 Windows 전용이고 다른 OS에서는 `validate`·`list`·dry-run만 되며, Windows 실기 입력은 아직 미검증입니다.

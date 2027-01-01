@@ -10,6 +10,7 @@ import io
 import json
 import os
 import re
+import subprocess
 import sys
 import tempfile
 import threading
@@ -524,6 +525,99 @@ class MacrosTuiLoopTest(unittest.TestCase):
             self.assertIn("APPLIED", out)
             # Enter는 dry-run 1번, a→n 취소는 실행 없음, a→y 확인 뒤에만 apply=True 1번
             self.assertEqual(calls, [("example-site-login", False), ("example-site-login", True)])
+
+    def _run_loop(self, steps, spy_run):
+        """('click', 탭 view)·('key', 키) 목록을 run_tui 입력으로 재생하고 화면 출력을 돌려준다."""
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg = Path(tmp) / "tray-config.json"
+            mac_cfg = Path(tmp) / "macros.local.json"
+            _write_tray_config(cfg)
+            _write_macros(mac_cfg, SAMPLE_MACROS)
+            ts = os.terminal_size((90, 28))
+            vw, vh = tui._viewport_size(ts)
+            lay = tui.app_shell_layout(vw, vh, show_menu_bar=True, show_tab_bar=True,
+                                       show_status_bar=True)
+            tab_points = {t["view"]: ((t["x0"] + t["x1"]) // 2 + 1, lay["tab_row"] + 1)
+                          for t in lay["tabs"]}
+            keys, click_points = [], []
+            for kind, value in steps:
+                if kind == "click":
+                    keys.append("click")
+                    click_points.append(tab_points[value])
+                else:
+                    keys.append(value)
+            key_iter, click_iter = iter(keys), iter(click_points)
+            written = io.StringIO()
+
+            class FakeOut:
+                def write(self, s):
+                    return written.write(s)
+
+                def flush(self):
+                    pass
+
+                def isatty(self):
+                    return True
+
+            status_stub = {"services": [], "ssh": {}, "version": {"label": "v1"},
+                           "appName": "silent-hub"}
+            upd_stub = {"update_available": False, "fetch_error": None,
+                        "running": {"label": "v1"}, "remote": {"label": "v1"}}
+            with mock.patch.object(tui, "_read_key", side_effect=lambda timeout=0.0: next(key_iter)), \
+                    mock.patch.object(tui, "last_mouse_position",
+                                      side_effect=lambda: next(click_iter, (0, 0))), \
+                    mock.patch.object(tui, "_detect_ime_lang", return_value="EN"), \
+                    mock.patch.object(tui.shutil, "get_terminal_size", return_value=ts), \
+                    mock.patch.object(core, "build_status", return_value=status_stub), \
+                    mock.patch.object(core, "check_update", return_value=upd_stub), \
+                    mock.patch.object(core, "read_voice_state", return_value="IDLE"), \
+                    mock.patch.object(core, "get_system_resources", return_value=None), \
+                    mock.patch.object(macros, "run_macro", side_effect=spy_run), \
+                    mock.patch.object(sys, "stdout", FakeOut()), \
+                    mock.patch.object(sys, "stdin", io.StringIO()):
+                tui.run_tui(str(cfg), macros_config=str(mac_cfg))
+            return tui.ANSI_RE.sub("", written.getvalue())
+
+    def test_run_tui_apply_timeout_and_os_error_show_reason_without_crashing(self):
+        real_run = macros.run_macro
+        failures = iter([subprocess.TimeoutExpired(cmd=["secret-store"], timeout=15),
+                         OSError(2, "No such file or directory", "secret-store")])
+        calls = []
+
+        def spy_run(name, loaded, *, apply=False, **kw):
+            calls.append((name, apply))
+            if apply:
+                raise next(failures)
+            return real_run(name, loaded, apply=False)
+
+        steps = [("click", "macros"), ("key", "a"), ("key", "y"),
+                 ("key", "a"), ("key", "y"), ("key", "esc"), ("key", "q")]
+        out = self._run_loop(steps, spy_run)
+        self.assertEqual(calls, [("example-site-login", True), ("example-site-login", True)])
+        self.assertIn("실행 실패: 제한 시간 초과 (비밀값 조회)", out)
+        self.assertIn("No such file or directory", out)
+        # 두 번의 실패 뒤에도 TUI는 Macros 화면을 그린 채 계속 돌다가 q로 종료한다
+        self.assertIn("Macros · DRY-RUN ONLY", out)
+
+    def test_run_tui_leaving_macros_view_discards_pending_confirm(self):
+        real_run = macros.run_macro
+        calls = []
+
+        def spy_run(name, loaded, *, apply=False, **kw):
+            calls.append((name, apply))
+            if apply:
+                return real_run(name, loaded, apply=True,
+                                sender_text=lambda s: None, sender_key=lambda k: None,
+                                sleeper=lambda s: None, secret_resolver=lambda r: "s3cr3t")
+            return real_run(name, loaded, apply=False)
+
+        # a(확인 대기) → Monitor 탭 → Macros 탭 복귀 → a → y.
+        # 복귀 후 첫 a가 남아 있던 확인 대기 응답으로 삼켜지면 실행이 안 된다.
+        steps = [("click", "macros"), ("key", "a"), ("click", "monitor"),
+                 ("click", "macros"), ("key", "a"), ("key", "y"), ("key", "esc"), ("key", "q")]
+        out = self._run_loop(steps, spy_run)
+        self.assertEqual(calls, [("example-site-login", True)])
+        self.assertIn("APPLIED", out)
 
 
 class MacrosWebWiringTest(unittest.TestCase):

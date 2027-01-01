@@ -67,6 +67,13 @@ def _truncate(text: str, limit: int) -> str:
     return raw[:limit].decode("utf-8", errors="ignore") + "\n...[truncated]"
 
 
+def _secure_equals(given: Any, expected: Any) -> bool:
+    """두 문자열을 UTF-8 바이트로 상수 시간 비교한다(비ASCII 입력은 TypeError 없이 False)."""
+    if not isinstance(given, str) or not isinstance(expected, str):
+        return False
+    return hmac.compare_digest(given.encode("utf-8"), expected.encode("utf-8"))
+
+
 def append_audit(log_path: Path | None, entry: dict[str, Any]) -> None:
     if not log_path:
         return
@@ -471,7 +478,7 @@ def make_handler(
             if not header.startswith("Bearer "):
                 return False
             supplied = header[7:].strip()
-            return bool(supplied) and hmac.compare_digest(supplied, token)
+            return bool(supplied) and _secure_equals(supplied, token)
 
         def _client_ip(self) -> str:
             forwarded = self.headers.get("X-Forwarded-For", "").strip()
