@@ -2,7 +2,9 @@
 import os
 import sys
 import unittest
+from pathlib import Path
 
+HERE = Path(__file__).resolve().parents[1]
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import tui_keys  # noqa: E402
@@ -154,6 +156,70 @@ class WebPageSelectionTest(unittest.TestCase):
         # 예전 무제한 증가(pageSel += 1)와 중복 선택 값(tuiSel) 없이 범위 안으로 자른다
         self.assertNotIn("pageSel += 1", self.page)
         self.assertIn("Math.min(pageSel + step, n - 1)", self.page)
+
+
+class PageServiceLookupTest(unittest.TestCase):
+    def test_find_page_service_uses_unfiltered_status(self):
+        self.assertEqual(tui_pages.find_page_service(STATUS, "b")["name"], "b")
+        self.assertEqual(tui_pages.find_page_service(STATUS, "Sandbox")["name"], "Sandbox")
+        self.assertIsNone(tui_pages.find_page_service(STATUS, "missing"))
+        self.assertIsNone(tui_pages.find_page_service({}, "a"))
+
+    def test_tui_page_message_reset_and_unfiltered_toggle(self):
+        tui_src = (HERE / "tui.py").read_text(encoding="utf-8")
+        apply_view = tui_src[tui_src.index("def apply_view(view_name):"):tui_src.index("def _shell_flags():")]
+        self.assertIn("page_selected = 0", apply_view)
+        self.assertIn('page_message = ""', apply_view)
+        # 페이지 토글 대상은 Monitor 필터를 적용한 services가 아닌 status 원본에서 찾는다
+        self.assertIn("svc = find_page_service(status, value)", tui_src)
+        self.assertNotIn('for x in services if x["name"] == value', tui_src)
+        self.assertIn('page_message = f"{value}: 처리 중"', tui_src)
+        # 비동기 토글·새로고침이 끝나면 남아 있던 페이지 문구를 지운다
+        done_loop = tui_src[tui_src.index("for msg, new_status, new_update in done:"):
+                            tui_src.index('for svc in status.get("services")')]
+        self.assertIn('if page_message == "새로고침 중":', done_loop)
+        self.assertIn('if page_message in (f"{name}: Processing...", f"{name}: 처리 중"):', done_loop)
+        # 백그라운드 상태 폴링 결과는 명시적 새로고침 완료로 보지 않는다
+        self.assertIn('if refreshing and (msg == "Refreshed" or (msg and msg.startswith("failed:"))):',
+                      done_loop)
+        # 완료 결과는 작업 이름으로 구분해 다른 서비스의 대기·안내를 건드리지 않는다
+        pending_loop = done_loop[done_loop.index("for name in list(pending):"):]
+        self.assertIn('if msg.startswith(name + ":"):', pending_loop)
+        self.assertNotIn('msg.startswith("failed:")', pending_loop)
+        self.assertIn('if ": failed: " in msg:', pending_loop)
+        self.assertIn('page_message = "" if msg == "Refreshed" else msg', done_loop)
+        self.assertIn("run_bg(fn, svc_name)", tui_src)
+        self.assertIn("def run_bg(fn, label=None):", tui_src)
+        self.assertIn("if label is not None else", tui_src)
+
+    def test_render_keeps_notice_row_when_rows_overflow(self):
+        services = [{"name": f"svc{i}", "alive": True, "port": 0, "portOk": False,
+                     "expectedOff": False} for i in range(15)]
+        status = {"services": services, "sandbox": STATUS["sandbox"],
+                  "ssh": {}, "overview": {}}
+        frame = tui_pages.render_page_frame("services", status, width=80, height=12,
+                                            color=False, message="svc0: Processing...")
+        lines = frame.split("\n")
+        self.assertEqual(len(lines), 12)
+        self.assertIn("svc0: Processing...", lines[-1])
+
+    def test_render_scrolls_to_selected_row_while_keeping_notice(self):
+        services = [{"name": f"svc{i}", "alive": True, "port": 0, "portOk": False,
+                     "expectedOff": False} for i in range(15)]
+        status = {"services": services, "sandbox": STATUS["sandbox"],
+                  "ssh": {}, "overview": {}}
+        frame = tui_pages.render_page_frame("services", status, width=80, height=12,
+                                            color=False, selected=15,
+                                            message="svc0: Processing...")
+        lines = frame.split("\n")
+        self.assertEqual(len(lines), 12)
+        self.assertIn("svc0: Processing...", lines[-1])
+        self.assertTrue(lines[-2].startswith("> "), lines)
+        self.assertIn("Sandbox", lines[-2])
+        # 빈 SSH 목록에서는 표시할 항목이 없으므로 헤더를 선택 행으로 강조하지 않는다
+        empty_ssh = tui_pages.render_page_frame("ssh", {"ssh": {"state": "none", "devices": []}},
+                                                width=80, height=12, color=False)
+        self.assertNotIn("> ", empty_ssh)
 
 
 if __name__ == "__main__":

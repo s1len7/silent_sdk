@@ -217,7 +217,7 @@ from tui_m11 import (
     m11_toggle_reverse,
     render_m11_frame,
 )
-from tui_pages import PAGE_TITLES, handle_page_key, render_page_frame
+from tui_pages import PAGE_TITLES, find_page_service, handle_page_key, render_page_frame
 from tui_macros import render_macros_frame
 from tui_shell import (
     APP_SHELL_MENU_ITEMS,
@@ -1024,12 +1024,14 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
     results = []  # (message, new_status or None, new_update_info or None)
     results_lock = threading.Lock()
 
-    def run_bg(fn):
+    def run_bg(fn, label=None):
         def work():
             try:
                 msg, new_status, new_update = fn()
             except Exception as err:
-                msg, new_status, new_update = f"failed: {err}", None, None
+                # 이름을 붙이면 완료 처리에서 그 작업의 안내만 지울 수 있다
+                prefix = f"{label}: failed" if label is not None else "failed"
+                msg, new_status, new_update = f"{prefix}: {err}", None, None
             with results_lock:
                 results.append((msg, new_status, new_update))
         threading.Thread(target=work, daemon=True).start()
@@ -1066,13 +1068,13 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
             new_status = core.build_status(config_path, force=True, base_dir=base_dir, include_overview=False)
             return msg, new_status, None
         pending[svc_name] = True
-        run_bg(fn)
+        run_bg(fn, svc_name)
 
     def apply_view(view_name):
         """탭(core.VIEW_ORDER)과 내부 저장소 뷰로 TUI 화면 상태를 전환한다."""
         nonlocal nexus, screensaver, repo_size_view, m11_view, macros_view, settings_view, page_view
         nonlocal m11_cursor, ss_frame, nexus_minimized, nexus_focused, chat_drag_active
-        nonlocal macros_confirm_apply, macros_message
+        nonlocal macros_confirm_apply, macros_message, page_selected, page_message
         chat_drag_active = False
         view_name = APP_SHELL_VIEW_ALIASES.get(view_name, view_name)
         nexus = view_name == "nexus"
@@ -1088,6 +1090,9 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
                 macros_message = ""
             macros_confirm_apply = False
         page_view = view_name if view_name in PAGE_TITLES else None
+        # 페이지를 옮기면 이전 페이지에서 남긴 선택과 안내 문구를 버린다
+        page_selected = 0
+        page_message = ""
         if nexus:
             # 전환키로 Nexus에 들어오면 포커스가 없어 채팅창이 1줄 바(최소화)로 접힌다
             nexus_minimized = True
@@ -1216,11 +1221,18 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
                     status = new_status
                 if new_update is not None:
                     update_info = new_update
-                if refreshing and (new_status is not None or (msg and msg.startswith("failed:"))):
+                if refreshing and (msg == "Refreshed" or (msg and msg.startswith("failed:"))):
                     refreshing = False
+                    if page_message == "새로고침 중":
+                        # 성공하면 키 안내로 돌아가고, 실패는 페이지 안내로 남긴다
+                        page_message = "" if msg == "Refreshed" else msg
                 for name in list(pending):
-                    if msg.startswith(name + ":") or msg.startswith("failed:"):
+                    if msg.startswith(name + ":"):
                         pending.pop(name, None)
+                        if ": failed: " in msg:
+                            page_message = msg
+                        elif page_message in (f"{name}: Processing...", f"{name}: 처리 중"):
+                            page_message = ""
             for svc in status.get("services") or []:
                 svc["pending"] = svc["name"] in pending
             _sandbox = status.get("sandbox")
@@ -1996,8 +2008,13 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
                 if page_action:
                     kind, value = page_action
                     if kind == "toggle":
-                        svc = next((x for x in services if x["name"] == value), None)
-                        if svc is not None and value not in pending:
+                        # Monitor 필터(query)와 무관하게 status의 서비스·샌드박스에서 대상 찾기
+                        svc = find_page_service(status, value)
+                        if svc is None:
+                            page_message = f"{value}: 서비스를 찾을 수 없음"
+                        elif value in pending:
+                            page_message = f"{value}: 처리 중"
+                        else:
                             service_action(
                                 "start" if svc.get("sandbox") or not svc.get("alive")
                                 else "stop", value)

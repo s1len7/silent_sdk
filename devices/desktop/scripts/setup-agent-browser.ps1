@@ -121,7 +121,9 @@ if ((Test-Path "$HOME\.claude") -or (Get-AgentExePath 'claude')) {
     } else {
         $pluginId = 'agent-browser@agent-browser'
         $installed = @()
-        $listJson = (& $claude plugin list --json) -join "`n"
+        # Project-scope plugins are listed from the repo root (setup may run from %TEMP%)
+        Push-Location $repoRoot
+        try { $listJson = (& $claude plugin list --json) -join "`n" } finally { Pop-Location }
         if ($LASTEXITCODE -ne 0) { throw "claude plugin list failed: exit code $LASTEXITCODE" }
         if ($listJson.Trim()) {
             $installed = @(($listJson | ConvertFrom-Json) | Where-Object { $_.scope -eq 'project' } | ForEach-Object { "$($_.id)" })

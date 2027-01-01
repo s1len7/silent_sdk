@@ -58,11 +58,12 @@ function Get-CommandPath {
 
 # Run a command and capture stdout and stderr separately (UTF-8 or UTF-16 with BOM)
 function Invoke-Captured {
-    param([string]$File, [string[]]$Arguments)
+    param([string]$File, [string[]]$Arguments, [string]$WorkingDirectory)
     $stdout = [IO.Path]::GetTempFileName()
     $stderr = [IO.Path]::GetTempFileName()
     $previous = $ErrorActionPreference
     $ErrorActionPreference = 'Continue'
+    if ($WorkingDirectory) { Push-Location $WorkingDirectory }
     try {
         & $File @Arguments 1> $stdout 2> $stderr
         $code = $LASTEXITCODE
@@ -70,6 +71,7 @@ function Invoke-Captured {
         $errText = if (Test-Path $stderr) { Get-Content $stderr -Raw -ErrorAction SilentlyContinue } else { '' }
         [pscustomobject]@{ Code = $code; Out = "$outText"; Err = "$errText" }
     } finally {
+        if ($WorkingDirectory) { Pop-Location }
         $ErrorActionPreference = $previous
         Remove-Item $stdout, $stderr -Force -ErrorAction SilentlyContinue
     }
@@ -108,7 +110,7 @@ function Test-SkillSet {
 
 function Get-ClaudePluginId {
     param([string]$Claude)
-    $result = Invoke-Captured $Claude @('plugin', 'list', '--json')
+    $result = Invoke-Captured $Claude @('plugin', 'list', '--json') -WorkingDirectory $repoRoot
     if ($result.Code -ne 0) { throw "claude plugin list failed: $($result.Err.Trim())" }
     $text = $result.Out.Trim()
     if (-not $text) { return @() }

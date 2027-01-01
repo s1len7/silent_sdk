@@ -4,13 +4,13 @@
 
 ## Obsidian
 
-- Setup: [scripts/setup-obsidian.ps1](../scripts/setup-obsidian.ps1) (desktop 전용. [Obsidian](https://obsidian.md) 앱을 공식 GitHub 릴리스([obsidian-releases](https://github.com/obsidianmd/obsidian-releases))의 per-user EXE로 설치하고, 공식 스킬 묶음 [obsidian-skills](https://github.com/obsidianmd/obsidian-skills)를 `npx skills add obsidianmd/obsidian-skills -g -a '*'`로 에이전트 전체에 설치. Node.js 설치 뒤에 실행)
+- Setup: [scripts/setup-obsidian.ps1](../scripts/setup-obsidian.ps1) (desktop 전용. [Obsidian](https://obsidian.md) 앱을 공식 GitHub 릴리스([obsidian-releases](https://github.com/obsidianmd/obsidian-releases))의 per-user EXE로 설치하고, 공식 스킬 묶음 [obsidian-skills](https://github.com/obsidianmd/obsidian-skills)를 `npx skills add obsidianmd/obsidian-skills -a '*' -y`(프로젝트 범위)로 저장소 `.agents\skills`에 설치. Node.js 설치 뒤에 실행)
   - 다시 실행 시: 앱과 스킬 7개가 모두 있으면 건너뜀. 일부만 있으면 빠진 부분만 처리
 - 텔레메트리: 앱은 텔레메트리를 수집하지 않음. 설치 도구 `npx skills`의 익명 사용 데이터 전송은 `DISABLE_TELEMETRY=1`로 끄고 실행
 - 마크다운 메모 앱. 메모는 내 컴퓨터 폴더에 `.md` 파일로 저장되고, 이 폴더를 볼트(vault)라고 함. 볼트(vault)는 설치 단계에서 만들지 않으므로 첫 실행 때 직접 만들어야 함
 - 스킬 7개: defuddle, json-canvas, knap, obsidian-bases, obsidian-cli, obsidian-headless, obsidian-markdown
 - `obsidian` CLI는 앱이 실행 중일 때만 동작함. obsidian-markdown, obsidian-bases, json-canvas 스킬은 파일 문법 안내라 앱 없이 바로 쓸 수 있음
-- 업데이트: 앱은 자체 업데이트. 스킬은 `~/.agents/skills` 아래 스킬 폴더 중 하나를 지우고 이 단계를 다시 실행
+- 업데이트: 앱은 자체 업데이트. 스킬은 저장소 `.agents\skills` 아래 스킬 폴더 중 하나를 지우고 이 단계를 다시 실행
 
 
 ## Discord

@@ -91,6 +91,11 @@ def page_items(view, status):
     return list(ov.get("processes") or [])
 
 
+def find_page_service(status, name):
+    """서비스 페이지에서 이름으로 항목을 찾는다(샌드박스 포함, Monitor 필터와 무관한 원본)."""
+    return next((x for x in page_items("services", status) if str(x.get("name") or "") == name), None)
+
+
 def handle_page_key(view, key, selected, status):
     """네 페이지 공통 키 처리. (선택 인덱스, 동작) 반환.
 
@@ -131,8 +136,18 @@ def render_page_frame(view, status, width=100, height=30, color=True, theme=None
     offset = len(rows) - len(items)  # ssh 상태 머리줄처럼 선택 불가 행 수
     if rows:
         sel = max(0, min(selected, len(items) - 1)) if items else -1
-        for idx, row in enumerate(rows):
-            if idx - offset == sel:
+        header = rows[:offset]
+        options = rows[offset:]
+        # 제목 1 + 빈 줄 1 + 안내 1 줄을 빼고 선택 항목이 보일 수 있는 행 수
+        capacity = max(0, height - 3 - len(header))
+        start = 0
+        if capacity > 0 and sel >= capacity:
+            # 선택 항목이 화면 밖으로 밀리지 않도록 행을 스크롤한다
+            start = min(sel - capacity + 1, max(0, len(options) - capacity))
+        for row in header:
+            lines.append("  " + row)
+        for pos, row in enumerate(options[start:start + capacity] if capacity > 0 else []):
+            if start + pos == sel:
                 plain = row
                 if color_on:
                     plain = f"\x1b[{_bg_fg_code(pal['sel_bg'], pal['sel_fg'], True)}m{row}\x1b[0m"
@@ -142,8 +157,12 @@ def render_page_frame(view, status, width=100, height=30, color=True, theme=None
     else:
         lines.append("없음")
     hint = "[W/S·↑/↓] 선택  [Enter] 실행  [R] 새로고침"
-    lines.append(message or hint)
-    lines = [_pad(_clip(ln, width), width) for ln in lines[:height]]
+    # 안내·메시지 줄은 행이 넘쳐도 창 맨 아래에 남기도록 한 줄을 비워 둔다
+    notice = _pad(_clip(message or hint, width), width)
+    body = lines[:max(0, height - 1)] if height > 0 else []
+    lines = [_pad(_clip(ln, width), width) for ln in body]
+    if height > 0:
+        lines.append(notice)
     while len(lines) < height:
         lines.append(" " * width)
-    return "\n".join(lines)
+    return "\n".join(lines[:height])

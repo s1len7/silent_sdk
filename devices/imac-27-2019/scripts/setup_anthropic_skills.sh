@@ -130,7 +130,7 @@ ensure_anthropic_skills() {
 
 claude_plugin_ids() {
     local out
-    if ! out="$("$claude_bin" plugin list --json 2>/dev/null)"; then
+    if ! out="$(cd "$repo_root" && "$claude_bin" plugin list --json 2>/dev/null)"; then
         log_console 'setup_anthropic_skills' "claude plugin list --json failed" >&2
         return 2
     fi
