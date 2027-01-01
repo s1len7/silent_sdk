@@ -39,7 +39,7 @@
 | `silent_sdk` TODO.md 조회·완료 후보 점검·정리(`/todo`) 시 | [todo](.agents/skills/todo/SKILL.md) |
 | 커밋·푸시·브랜치·CI·파일명·파생 프로젝트 작업 전 | [git-and-repo.md][g] |
 | 커밋·푸시 실행 시 | [git-commit-push](.agents/skills/git-commit-push/SKILL.md) |
-| git 상태 확인·원격 최신화·충돌 해결·푸시·CI 확인(`/git-sync`) 시 | [git-sync](.agents/skills/git-sync/SKILL.md) |
+| `/git-sync`로 로컬·원격 `main` 수렴(원격 최신화·병합·푸시·CI 확인) 시 | [git-sync](.agents/skills/git-sync/SKILL.md) |
 | 커밋 전 로컬 검사 활성화·훅 안내 | [.githooks/README.md](.githooks/README.md) (`git config core.hooksPath .githooks`) |
 | GitHub 이슈·PR·Actions 조회·등록 시 | [github-control](.agents/skills/github-control/SKILL.md), [pr](.agents/skills/pr/SKILL.md) |
 | 브랜치·PR 변경 코드 리뷰(Standards·Spec) 시 | [code-review](.agents/skills/code-review/SKILL.md) |
