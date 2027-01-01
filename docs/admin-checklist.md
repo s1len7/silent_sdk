@@ -75,7 +75,7 @@ concurrency:
 - [ ] **Secret scanning** + **Push protection** — gitleaks는 푸시 뒤 CI에서 잡지만, Push protection은 토큰·키가 든 푸시 자체를 막는다.
 - [ ] **Private vulnerability reporting** — [SECURITY.md](../SECURITY.md)가 제보 경로로 "Security → Report a vulnerability"를 안내하므로 함께 켠다.
 - [ ] **CodeQL Code Scanning**(default setup) — Bandit은 Python(`tools/`)만 본다. JS·Actions·스크립트 사각지대를 보완한다.
-- [ ] (선택) **Discussions** — 현재 꺼져 있음(`has_discussions: false`). Q&A·공지 공간이 필요할 때만 Settings → Features → Discussions.
+- **Discussions — 끄기 확정**(2027-01-01 확인: `has_discussions: false`). 질문·건의는 Issues로 충분하므로 켜지 않는다. 결정 근거는 §7.3.
 
 ## 4. Community Standards — Insights → Community Standards
 
@@ -107,3 +107,55 @@ concurrency:
 
 - `llms.txt`는 `.agents/skills/`, `docs/agent/rules/`, `docs/agent/commands/`, `docs/architecture/`, `docs/guides/`, `tools/*/README.md`를 담고, 사람 전용 문서(`docs/README.md`·`docs/admin-checklist.md` 등)는 담지 않는다. 이 문서를 추가해도 재생성은 필요 없다.
 - 위 폴더의 규칙·스킬·문서를 바꾼 뒤에는 `python3 tools/gen-llms-txt/gen_llms_txt.py`로 재생성하고 `sh .githooks/check-llms-txt.sh`로 확인한다.
+
+## 7. GitHub 기능 결정 — Projects · Releases · Wiki · Discussions
+
+2027-01-01 확정 사항이다. 현재 상태는 같은 날 `main` `ac974f39` 기준으로 GitHub API(`repos/s1len7/silent_sdk`)·`gh`·`git ls-remote`에서 확인했다: `has_wiki: true`, `has_discussions: false`, `has_projects: true`, 저장소 Projects v2 0개, GitHub Release 0개, timestamp 태그 875개.
+
+### 7.1 GitHub Projects — 보드 1개 도입 (소유자 `s1len7`가 UI에서 생성)
+
+사용자 소유 Projects v2 보드는 협업자 토큰으로 만들 수 없어 `@s1len7` 계정 화면에서 한다.
+
+- [ ] **보드 1개 생성** — 저장소 → Projects → New project → **Board**. 이름 예: `silent_sdk roadmap`.
+- [ ] **Status 필드 열 4개 구성** — 기본 `Todo`·`In Progress`·`Done`에 `Review`를 추가하고 이름·순서를 아래대로 맞춘다.
+
+| 순서 | 열 이름 | 의미 |
+| --- | --- | --- |
+| 1 | `Backlog (대기)` | 아직 착수하지 않은 이슈·PR |
+| 2 | `In Progress (진행)` | 작업 중 |
+| 3 | `Review (리뷰)` | PR 리뷰·CI 확인 중 |
+| 4 | `Done (완료)` | 머지·종료 |
+
+- [ ] **자동 추가 규칙** — 프로젝트 → Settings → Workflows → **Auto-add to project**를 켜고 필터에 `is:open repo:s1len7/silent_sdk`를 넣는다. 화면이 항목 종류를 요구하면 이슈용 `is:issue is:open repo:s1len7/silent_sdk`와 PR용 `is:pr is:open repo:s1len7/silent_sdk` 두 규칙으로 나눠 넣는다.
+- [ ] **뷰 3개 구성** — 아래 뷰를 둔다.
+  - `Board`(Board 레이아웃) — Status 기준으로 묶어 위 표의 열 순서 그대로.
+  - `By area`(Table 레이아웃) — Label 기준으로 묶기. `area/*` 라벨(예: `area/hub`, `area/devices`, `area/ci`, `area/docs`)이 없으면 그룹이 비어 보이므로 먼저 만든다.
+  - `By size`(Table 레이아웃) — Label 기준으로 묶기. `size/*` 라벨(예: `size/S`, `size/M`, `size/L`)을 먼저 만든다.
+
+2027-01-01 현재 저장소 라벨 16개(`accessibility` `bug` `documentation` `duplicate` `enhancement` `good first issue` `help wanted` `invalid` `question` `wontfix` `dependencies` `github_actions` `triage` `automation` `ci` `security`)에는 `area/*`·`size/*`가 없다. 두 Table 뷰를 쓰려면 라벨부터 만든다.
+
+### 7.2 GitHub Releases — 마일스톤 semver 릴리스
+
+설계, 복사용 조각, 운영 절차는 이미 머지된 [릴리스 노트·CHANGELOG 자동화 설계](guides/release-notes-automation.md)(PR #38, `a9ef8efa`)에 있다. 여기에는 관리자가 실제로 할 일만 적는다.
+
+- [ ] `.github/release.yml`을 가이드 §4 그대로 추가 — PR 라벨 기준 릴리스 노트 분류(필수).
+- [ ] (선택) `feat` `fix` `docs` `refactor` `test` `chore` 라벨 6개를 만들고 `.github/workflows/pr-label.yml` 추가 — 가이드 §5. 라벨러가 없어도 기존 라벨(`enhancement`·`bug`·`documentation` 등)만으로 분류된다.
+- [ ] (선택) `.github/workflows/release.yml` 추가 — 가이드 §6. 새 워크플로의 `actions/checkout`은 SHA로 고정하거나 `.github/zizmor.yml`의 `unpinned-uses.ignore`에 `release.yml`을 넣는다.
+- [ ] **첫 마일스톤 릴리스 `v1.0.0`** — 초안으로 만들어 노트를 확인한 뒤 게시한다(가이드 §7):
+
+```bash
+gh release create v1.0.0 --target "$(git rev-parse origin/main)" --generate-notes --draft --title "v1.0.0"
+gh release edit v1.0.0 --draft=false
+```
+
+- [ ] **timestamp 태그 875개는 릴리스로 만들지 않는다** — `version-tag.yml`이 `main` 푸시마다 찍는 `vYYYY.MM.DD.HHMM` 태그는 롤백 지점으로 그대로 두고, GitHub Release는 마일스톤 semver(`vMAJOR.MINOR.PATCH`)에만 만든다(`v2027.01.01.2106` 같은 태그 875개를 전부 릴리스로 만들지 않는다).
+
+### 7.3 GitHub Wiki·Discussions — 끄기 확정
+
+| 기능 | 현재(2027-01-01 확인) | 결정 | 처리 |
+| --- | --- | --- | --- |
+| Wiki | 기능 켜짐(`has_wiki: true`), 위키 저장소 미초기화(`silent_sdk.wiki.git` not found, 페이지 0장) | **끈다** | Settings → Features → **Wikis** 체크 해제 |
+| Discussions | 꺼짐(`has_discussions: false`) | **끈 상태 유지** | 할 일 없음 |
+
+- **Wiki를 끄는 이유**: `docs/`가 이미 문서 자체이자 GitHub Pages 소스([docs/README.md](README.md))이고, 전체 색인 [llms.txt](../llms.txt)가 함께 갱신된다. Wiki는 Pages·`llms.txt`와 따로 노는 두 번째 문서 저장소라 같은 내용이 두 군데로 갈라져 어긋나게 된다. Wiki는 초기화되지 않아 끄면서 잃을 내용도 없다.
+- **Discussions를 켜지 않는 이유**: 질문·건의 공간은 Issues로 충분하다. 3번의 Discussions 항목은 이 결정으로 닫혔다.
