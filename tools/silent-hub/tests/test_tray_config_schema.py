@@ -193,6 +193,142 @@ class TrayConfigSchemaTest(unittest.TestCase):
             with self.subTest(case=case):
                 self.assertNotEqual(validate(case, schema), [])
 
+    def test_all_theme_and_voice_backend_values_validate(self):
+        schema = load_schema()
+        for theme in ("crt-green", "ega", "codec"):
+            self.assertEqual(validate({"tui": {"theme": theme}}, schema), [], theme)
+        for backend in ("builtin", "glassist"):
+            self.assertEqual(validate({"voice": {"backend": backend}}, schema), [], backend)
+
+    def test_boundary_values_are_accepted(self):
+        schema = load_schema()
+        cases = [
+            {"pollSeconds": 0},
+            {"monitorPort": 1},
+            {"monitorPort": 65535},
+            {"services": [{"name": "svc", "port": 0}]},
+            {"services": [{"name": "svc", "port": 65535}]},
+            {"youtube": {"adSkip": {"enabled": True, "pollSeconds": 1}}},
+            {"sshStatus": {"staleSeconds": 1}},
+            {"tui": {"chatHeight": None}},
+            {"tui": {"chatHeight": 4}},
+            {"services": []},
+            {"monitor": {"tailscaleAllowedUsers": []}},
+            {"youtube": {"resumePrompt": {"enabled": False, "adTitlePatterns": []}}},
+        ]
+        for case in cases:
+            with self.subTest(case=case):
+                self.assertEqual(validate(case, schema), [])
+
+    def test_nested_unknown_properties_are_rejected(self):
+        schema = load_schema()
+        cases = [
+            {"tui": {"bogus": 1}},
+            {"tui": {"keybindings": {"prevView": "left", "other": "x"}}},
+            {"tui": {"shell": {"menuBar": True, "extra": False}}},
+            {"voice": {"backends": {"other": {"service": "x"}}}},
+            {"voice": {"backends": {"builtin": {"service": "x", "extra": 1}}}},
+            {"services": [{"name": "svc", "extra": True}]},
+            {"services": [{"name": "svc", "launch": {"file": "x", "extra": "y"}}]},
+            {"youtube": {"adSkip": {"enabled": True, "extra": 1}}},
+            {"youtube": {"resumePrompt": {"enabled": True, "extra": 1}}},
+            {"sshStatus": {"file": "x.json", "extra": 1}},
+            {"monitor": {"allowOsAuth": True, "extra": 1}},
+            {"macros": {"webApply": True, "extra": 1}},
+            {"scrcpy": {"devices": [{"name": "p", "serial": "S1", "extra": 1}]}},
+            {"homeAssistant": {"url": "http://x", "extra": 1}},
+            {"shortcuts": [{"target": "x", "extra": 1}]},
+            {"periodicTasks": [{"task": "T", "extra": 1}]},
+        ]
+        for case in cases:
+            with self.subTest(case=case):
+                self.assertNotEqual(validate(case, schema), [])
+
+    def test_missing_nested_required_fields_are_rejected(self):
+        schema = load_schema()
+        cases = [
+            {"periodicTasks": [{"name": "x"}]},
+            {"exemptSources": [{"source": "x"}]},
+            {"exemptMatches": [{"reason": "x"}]},
+            {"exemptProcesses": [{"reason": "x"}]},
+            {"shortcuts": [{"name": "x"}]},
+            {"services": [{"name": "svc", "launch": {"args": "x"}}]},
+            {"scrcpy": {"devices": [{"name": "p"}]}},
+            {"scrcpy": {"devices": [{"serial": "S1"}]}},
+        ]
+        for case in cases:
+            with self.subTest(case=case):
+                self.assertNotEqual(validate(case, schema), [])
+
+    def test_more_invalid_types_and_ranges_are_rejected(self):
+        schema = load_schema()
+        cases = [
+            {"pollSeconds": True},
+            {"pollSeconds": 1.5},
+            {"monitorPort": 0},
+            {"monitorPort": True},
+            {"appName": 5},
+            {"appName": ""},
+            {"services": {"name": "svc"}},
+            {"services": [{"name": ""}]},
+            {"services": [{"name": "svc", "launch": {"file": ""}}]},
+            {"exemptTasks": [{"task": "T", "reason": ""}]},
+            {"tui": {"keybindings": {"prevView": ""}}},
+            {"tui": {"shell": {"menuBar": "yes"}}},
+            {"tui": {"chatHeight": 3}},
+            {"tui": {"chatHeight": "12"}},
+            {"voice": {"backends": {"builtin": {"service": 5}}}},
+            {"youtube": {"resumePrompt": {"enabled": True, "adTitlePatterns": [1]}}},
+            {"youtube": {"resumePrompt": {"enabled": True, "adTitlePatterns": "x"}}},
+            {"macros": {"webApply": "yes"}},
+            {"shortcuts": [{"target": ""}]},
+        ]
+        for case in cases:
+            with self.subTest(case=case):
+                self.assertNotEqual(validate(case, schema), [])
+
+    def test_stdlib_fallback_validator_works_without_jsonschema(self):
+        """jsonschema가 설치된 CI에서도 추가 의존성 없는 대체 검증기의 규칙을 고정한다."""
+        schema = load_schema()
+        self.assertEqual(_validate_basic(load_repo_config(), schema), [])
+        self.assertEqual(_validate_basic({"pollSeconds": 60}, schema), [])
+        for case in (
+            {"pollSeconds": "60"},
+            {"unknownKey": True},
+            {"tui": {"bogus": 1}},
+            {"voice": {"backends": {"other": {}}}},
+            {"services": [{"name": "svc", "launch": {"args": "x"}}]},
+            {"scrcpy": {"devices": [{"name": "p"}]}},
+            {"tui": {"chatHeight": 3}},
+            {"tui": {"theme": "neon"}},
+        ):
+            with self.subTest(case=case):
+                self.assertNotEqual(_validate_basic(case, schema), [], case)
+
+    def test_schema_uses_only_keywords_supported_by_stdlib_fallback(self):
+        supported = {
+            "$schema", "title", "description", "type", "additionalProperties",
+            "properties", "items", "required", "minimum", "maximum", "minLength",
+            "enum", "const",
+        }
+        used = set()
+
+        def walk(node):
+            if isinstance(node, dict):
+                for key, value in node.items():
+                    if key in ("properties",):
+                        for sub in value.values():
+                            walk(sub)
+                        continue
+                    used.add(key)
+                    walk(value)
+            elif isinstance(node, list):
+                for item in node:
+                    walk(item)
+
+        walk(load_schema())
+        self.assertEqual(used - supported, set())
+
 
 if __name__ == "__main__":
     unittest.main()
