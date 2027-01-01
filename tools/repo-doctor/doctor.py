@@ -3,12 +3,16 @@
 # 사용법: python tools/repo-doctor/doctor.py [저장소 루트]  (생략하면 이 파일 기준 저장소 루트)
 #        python tools/repo-doctor/doctor.py --env [저장소 루트]  (1초 사전점검: 훅 경로·경로 재정의·env 키 유무·포트 겹침)
 #        python tools/repo-doctor/doctor.py --check-env-example [저장소 루트]  (코드 env 키 ↔ .env.example 누락 대조)
+#        python tools/repo-doctor/doctor.py --prune-tmp [저장소 루트] [--apply] [--ttl-days N]  (tmp/ 7일 TTL 정리, 기본 비활성화=드라이런 보고)
 # 의도적 상태는 doctor-baseline.txt에 한 줄씩 적어 보고에서 제외한다.
 import pathlib, re, sys
 
 _argv = sys.argv[1:]
-if '--env' in _argv or '--check-env-example' in _argv:
+if '--env' in _argv or '--check-env-example' in _argv or '--prune-tmp' in _argv:
     sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+    if '--prune-tmp' in _argv:
+        import prune_tmp
+        sys.exit(prune_tmp.main(_argv))
     _rest = [a for a in _argv if a not in ('--env', '--check-env-example')]
     _flag_root = pathlib.Path(_rest[0]) if _rest else pathlib.Path(__file__).resolve().parents[2]
     if '--env' in _argv:
