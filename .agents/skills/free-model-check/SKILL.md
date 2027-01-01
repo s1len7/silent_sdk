@@ -1,6 +1,6 @@
 ---
 name: free-model-check
-description: 에이전트(OpenClaw, OpenCode 등)에 쓸 AI 모델을 고르거나 바꾸기 전에 사용. 무료로 답하는지와 도구 호출을 지원하는지 실제 요청으로 시험하고, 공통 규칙의 "AI 모델 선택" 순서로 비교·보고하는 절차.
+description: 에이전트(OpenClaw, OpenCode 등)에 쓸 AI 모델을 고르거나 바꾸기 전에 사용. 무료 응답 여부와 도구 호출 지원을 실제 요청으로 시험하고, 공통 규칙의 "AI 모델 선택" 순서로 비교·보고한다.
 metadata:
   author: silent
   origin: custom

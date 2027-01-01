@@ -1,6 +1,6 @@
 ---
 name: home-assistant
-description: NAS(ds218plus)의 Home Assistant를 점검·수정할 때 사용. 자동화·헬퍼·엔티티를 만들거나 고칠 때, .storage 파일을 편집할 때, Assist 파이프라인과 검색 도구를 다룰 때, HA 업데이트와 재시작을 할 때.
+description: NAS(ds218plus)의 Home Assistant를 점검·수정할 때 사용. 자동화·헬퍼·엔티티 생성·수정, .storage 편집, Assist 파이프라인·검색 도구, HA 업데이트·재시작을 다룬다.
 metadata:
   author: silent
   origin: adapted

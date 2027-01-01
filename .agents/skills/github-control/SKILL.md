@@ -1,6 +1,6 @@
 ---
 name: github-control
-description: GitHub를 제어할 때 접근 방법과 도구 사용 우선순위를 정하는 절차. 이슈 등록·댓글, PR 생성·리뷰·머지, Discussion 읽기·댓글, Actions 확인, 릴리스, 저장소 검색처럼 GitHub 원격 상태를 읽거나 바꿀 때 쓴다. GitHub 주소(이슈·PR·Discussion 등)를 주고 내용이 뭔지 확인해 달라는 요청도 포함한다. "깃허브에 이슈 등록해", "PR 올려줘", "CI 결과 확인해", "이 Discussion 내용 알려줘" 같은 지시에 사용한다. 로컬 저장소의 커밋·푸시만 하는 작업은 git-commit-push 스킬을 쓴다. GitHub 개념만 묻는 질문과 로컬 git 이력 조회에는 쓰지 않는다.
+description: GitHub 원격 상태(이슈·댓글, PR 생성·리뷰·머지, Discussion, Actions·CI, 릴리스, 검색)를 읽거나 바꿀 때의 절차와 도구 우선순위. "깃허브에 이슈 등록해", "PR 올려줘", "CI 결과 확인해" 같은 지시와 주소로 내용 확인 요청에 사용. 로컬 커밋·푸시는 git-commit-push, 개념 질문은 제외.
 metadata:
   author: silent
   origin: custom
