@@ -1,0 +1,29 @@
+# CodeRabbit configuration aligned with AGENTS.md.
+language: en-US
+reviews:
+  profile: chill
+  request_changes_workflow: false
+  high_level_summary: true
+  poem: false
+  review_status: true
+  collapse_walkthrough: true
+  auto_review:
+    enabled: true
+    drafts: false
+  path_filters:
+    - "!**/*.lock"
+    - "!skills-lock.json"
+    - "!.agents/skills/**"
+    - "!docs/llms.txt"
+  path_instructions:
+    - path: "**/*"
+      instructions: |
+        Review concisely and only flag actionable issues.
+        Repo conventions from AGENTS.md: commit messages, issues, and PR
+        comments in English; when a feature changes, the related README.md
+        files must be updated in the same change; no hardcoded addresses,
+        paths, or names (use parameters/hostnames); shared logic lives in
+        one canonical module, no duplicated copies; existing features must
+        not be removed or distorted when adding variants.
+chat:
+  auto_reply: true
