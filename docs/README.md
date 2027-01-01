@@ -21,7 +21,6 @@
 | [guides/setup-idempotency-contract.md](guides/setup-idempotency-contract.md) | 셋업 스크립트 멱등성 계약(`--dry-run`·`-CheckOnly`·`SKIP` 종료 코드 3)과 기존 `devices/*/setup*` 지원 현황 |
 | [guides/tools-and-devices-oss.md](guides/tools-and-devices-oss.md) | 장비 셋업 도구·스킬 애드온·`tools/` 의존성 121건 오픈소스 출처(공식 사이트·GitHub·라이선스) 단일 정본 |
 | [index.html](index.html) | 외부 서비스·에이전트 의존성 관제판 (GitHub Pages, `tools/gen-llms-txt/gen_deps.py` 생성) |
-| [dashboard.html](dashboard.html) | 장비·포트·봇·서비스 연결 맵, 오픈소스 라이선스 차트, 자동화 흐름 카드를 담은 인터랙티브 시각화 대시보드 (GitHub Pages, `tools/gen-llms-txt/gen_dashboard.py` 생성) |
 | [robots.txt](robots.txt) | GitHub Pages 크롤링 차단 (`Disallow: /`) |
 
 ## GitHub Pages
@@ -29,7 +28,6 @@
 - 이 저장소의 GitHub Pages는 `main` 브랜치 `/docs` 폴더를 소스로 쓴다.
 - 그래서 `docs/index.html`과 `docs/robots.txt`는 이 위치에 둔다(옮기면 설정도 바꿔야 한다).
 - 관제판 주소: <https://s1len7.github.io/silent_sdk/>
-- 시각화 대시보드 주소: <https://s1len7.github.io/silent_sdk/dashboard.html>
 
 ## 에이전트 문서
 

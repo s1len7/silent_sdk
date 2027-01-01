@@ -441,7 +441,6 @@ def build() -> tuple[str, int]:
       <p class="lead"><code>org-chart.md</code> 정본에서 자동 생성한 외부 서비스·에이전트 관제판</p>
       <div class="nav">
         <a class="btn primary" href="https://github.com/s1len7/silent_sdk">GitHub</a>
-        <a class="btn" href="dashboard.html">시각화 대시보드</a>
         <a class="btn" href="https://github.com/s1len7/silent_sdk/blob/main/llms.txt">llms.txt</a>
       </div>
     </header>
