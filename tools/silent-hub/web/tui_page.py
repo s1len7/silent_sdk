@@ -760,8 +760,10 @@ def render(view, frame_no, width, height, state, show_orb, chat_input="", minimi
                                 max_width=width, max_height=height, theme=theme,
                                 sys_info=sys_snapshot(), storage_summary=storage)
     if view in tui.PAGE_TITLES:
+        # 웹에서는 R이 비 토글이라 콘솔의 [R] 새로고침 안내를 그대로 보여 주지 않는다
         return tui.render_page_frame(view, _status_snapshot, width=width, height=height,
-                                     color=True, theme=theme, selected=page_selected)
+                                     color=True, theme=theme, selected=page_selected,
+                                     hint=tui_pages.WEB_PAGE_HINT)
     if view == "voice":
         return tui.render_voice_frame(width=width, height=height,
                                       frame_no=frame_no, state=state, color=True, theme=theme)
