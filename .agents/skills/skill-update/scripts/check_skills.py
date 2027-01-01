@@ -50,10 +50,10 @@ def main():
 
     project_lock = lock_names(load_json(repo / "skills-lock.json"))
     global_lock = lock_names(load_json(home / ".agents" / ".skill-lock.json"))
-    own_lock = lock_names(load_json(repo / "docs" / "agent" / "skills-lock.json"))
+    own_lock = lock_names(load_json(repo / ".silent" / "skills-lock.json"))
     print(f"project lock (skills-lock.json): {len(project_lock)} {project_lock}")
     print(f"global lock (~/.agents/.skill-lock.json): {len(global_lock)} {global_lock}")
-    print(f"own record (docs/agent/skills-lock.json): {len(own_lock)} {own_lock}")
+    print(f"own record (.silent/skills-lock.json): {len(own_lock)} {own_lock}")
 
     skills_dir = repo / ".agents" / "skills"
     if skills_dir.is_dir():

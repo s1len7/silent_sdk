@@ -8,7 +8,7 @@ metadata:
 
 # `/audit-rules`
 
-루트 `AGENTS.md`의 지시와 `docs/agent/rules/`, `.agents/skills/` 연결이 실제로 열리는지 점검한다. 읽기 전용이다.
+루트 `AGENTS.md`의 지시와 `.silent/rules/`, `.agents/skills/` 연결이 실제로 열리는지 점검한다. 읽기 전용이다.
 
 1. `AGENTS.md`의 `언제 열 것` 항목마다 가리키는 파일이 존재하는지, 경로가 맞는지 확인한다.
 2. 규칙·스킬 파일 중 어느 지침에서도 열리지 않는 고아 파일을 찾는다.

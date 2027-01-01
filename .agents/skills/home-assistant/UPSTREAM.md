@@ -5,4 +5,4 @@
 - 원본 스킬: `home-assistant-best-practices` (`skills/home-assistant-best-practices/`)
 - 라이선스: MIT
 - 도입일: 2026-12-20. 원본 스킬을 참고해 이 저장소의 NAS(ds218plus) 환경 전용 규칙만 담는 `adapted`(참고) 스킬로 각색했다. 일반 모범 사례는 원본 `home-assistant-best-practices`를 먼저 따른다.
-- 기록: `docs/agent/skills-lock.json` (`kind: reference`, `source_commit: 참고`, `license: MIT`)
+- 기록: `.silent/skills-lock.json` (`kind: reference`, `source_commit: 참고`, `license: MIT`)

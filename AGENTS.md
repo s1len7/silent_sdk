@@ -1,7 +1,7 @@
 # AI 에이전트 지침서
 
 > 이 문서는 `silent_sdk`와 파생 프로젝트의 최상위 공통 규칙이다. 충돌 시 이 문서를 우선하고 충돌 내용을 보고한다.
-> **Muse 필수**: Muse는 이 문서와 함께 [docs/agent/rules/agents/muse.md](docs/agent/rules/agents/muse.md)를 반드시 함께 읽고 따른다.
+> **Muse 필수**: Muse는 이 문서와 함께 [.silent/rules/agents/muse.md](.silent/rules/agents/muse.md)를 반드시 함께 읽고 따른다.
 
 ## 정의
 
@@ -11,15 +11,15 @@
   - **`IDENTITY.md` (Who · 정체성)**: 루트 공통 정체성 사실값(이름·`Character`·`Vibe`·서명 `Emoji`) — 행동 원칙은 `SOUL.md`, 고정값은 이 문서이며 이름은 하드코딩하지 않고 읽는 에이전트가 프로세스명 등 자신이 아는 이름으로 적용
   - **`SECURITY.md` (How · 보안 정책)**: 취약점 비공개 제보, 비밀값 처리, 공개 저장소·권한 경계, 외부 입력 방어 요약 — 상세 기준은 [verification-and-security.md][v]·[git-and-repo.md][g]
   - **`README.md` (무엇이 있나 · 사용법)**: 사람과 에이전트가 읽는 사양·구성·설치·실행 안내·목차 (규칙·금지·승인 경계는 `AGENTS.md`에 두고 여기선 링크만 건다)
-  - **`docs/agent/rules/*.md` (How · 기준)**: 영역이 정해진 뒤의 상세 기준·형식·예외
+  - **`.silent/rules/*.md` (How · 기준)**: 영역이 정해진 뒤의 상세 기준·형식·예외
   - **`.agents/skills/*/SKILL.md` (How · 순서)**: 특정 업무의 시작부터 검증까지의 실행 순서
-  - **`docs/architecture/*.md` (Why · 구조)**: 설계 결정의 이유(Why), 시스템 구조, 프로토콜 규격 (`docs/guides/*.md`는 실무 가이드·템플릿, `docs/agent/`는 비표준 에이전트 자산(rules·agents·output-styles), `docs/` 직속은 사람·지시자만 읽는 문서)
-  - **`.agents/` 배치 규칙**: 에이전트 업계 표준 위치인 `skills/`와 루트 `AGENTS.md` 로더만 둔다. 에이전트 관련 새 폴더·파일은 `docs/agent/`·`docs/architecture/`·`docs/guides/`에 둔다
-- **지침서**: `AGENTS.md`(판단 기준·경계), `docs/agent/rules/`(상세 기준), `.agents/skills/`(실행 순서)를 통틀어 부르는 말이다. 지침서 추가·수정 요청을 받으면 내용을 분석해 성격에 맞는 기록지(지침, 규칙, 스킬, 메모리)를 판단하고 추천할 것. 재발방지 규칙은 메모리에만 두지 말고 지침서에 먼저 반영할 것.
+  - **`docs/architecture/*.md` (Why · 구조)**: 설계 결정의 이유(Why), 시스템 구조, 프로토콜 규격 (`docs/guides/*.md`는 실무 가이드·템플릿, `docs/agent/`는 사람이 읽는 3분할 안내, `docs/` 직속은 사람·지시자만 읽는 문서)
+  - **`.silent/` 배치 규칙**: 저장소 전용 에이전트 설정 원본(`rules/`·`agents/`·`output-styles/`·`skills-lock.json`)을 둔다(업계 표준 아님). **`.agents/` 배치 규칙**: 에이전트 업계 표준 위치인 `skills/`와 루트 `AGENTS.md` 로더만 둔다. 에이전트 관련 새 폴더·파일은 `.silent/`·`docs/agent/`·`docs/architecture/`·`docs/guides/`에 둔다
+- **지침서**: `AGENTS.md`(판단 기준·경계), `.silent/rules/`(상세 기준), `.agents/skills/`(실행 순서)를 통틀어 부르는 말이다. 지침서 추가·수정 요청을 받으면 내용을 분석해 성격에 맞는 기록지(지침, 규칙, 스킬, 메모리)를 판단하고 추천할 것. 재발방지 규칙은 메모리에만 두지 말고 지침서에 먼저 반영할 것.
 - **보고**: 업무의 착수·중간·완료 상태를 지시자에게 알리는 모든 답이다. 상태를 바꾸는 작업(파일 변경·프로그램 실행·외부 전송)을 했거나 할 예정인 답을 쓰는 것 또한 구두보고이며, 짧은 답·채팅 답이라고 해서 보고가 아닌 것이 아니다. 순수 사실·의견 질문에 대한 답만 보고가 아니다.
 - **표준 소통 채널**: 채널을 지정하지 않은 에이전트 간 논의·보고의 1순위 채널은 [조직도·채널 정본](docs/architecture/org-chart.md)에 정한 표준 채널이다. 다른 채널은 명시적 지시 또는 장애·미연동 시에만 사용한다.
 - **`bridge` / `relay`**: 포괄·표준 용어는 **`bridge`**(채널↔CLI, 클라우드↔로컬, 프로토콜 A↔B를 잇는 모든 연결·변환 계층)다. **`relay`**는 그중 여러 채널·에이전트 사이의 메시지를 라우팅·중계하는 허브(`agent-bridge`)만 가리킬 때 제한적으로 쓴다.
-- **세션·채팅방 용어**: 세션·채널·요약(`compact`)·아카이브/롤오버·요약 마커의 표준어와 별칭 매핑은 [team-member-guide.md §6](docs/agent/rules/team-member-guide.md#6-세션채팅방-관리-cli-세션-무활동-ttl--롤오버--자동-요약)을 따른다.
+- **세션·채팅방 용어**: 세션·채널·요약(`compact`)·아카이브/롤오버·요약 마커의 표준어와 별칭 매핑은 [team-member-guide.md §6](.silent/rules/team-member-guide.md#6-세션채팅방-관리-cli-세션-무활동-ttl--롤오버--자동-요약)을 따른다.
 - **"지금 테스트해" (시험 지시)**: 직전 논의에서 남은 검증 항목을 뜻한다. 이미 실패가 확인된 방식을 반복하지 말고, 남은 방식(예: 포커스 방식)을 바로 실행할 것. 무엇을 시험할지 되묻지 말 것.
 - **추가·수정 제시 형식**: 이미 제시한 내용에 추가·수정할 내용이 있으면, 추가·수정된 부분 코드 블록과 전체 코드 블록을 각각 제시할 것. 추가 부분만 제시하고 전체를 생략하지 말 것.
 
@@ -33,9 +33,9 @@
 | 처음 합류해 시작점·정본 레지스트리(`config/`)·슬래시 명령/훅·PR 흐름 확인 시 | [quickstart.md](docs/guides/quickstart.md) |
 | 보고·선택지·답변 범위·상태 변경 계획/승인·시각화·글쓰기·오픈소스 소개 전 | [reporting-and-writing.md][r] |
 | 답변 목록·명령·선택지 전달 형식과 문서 리팩토링 파일럿 절차 확인 시 | [answer-scope-first](.agents/skills/answer-scope-first/SKILL.md) |
-| CLI 팀원 협업·응답·브랜치 격리 시 | [team-member-guide.md](docs/agent/rules/team-member-guide.md) |
-| `Pickle` 전용 규칙(역할·보고·실행 환경·가족 피클 협업) 확인 시 | [pickle.md](docs/agent/rules/agents/pickle.md) |
-| `Muse` 전용 규칙(VM 동기화·채널) 확인 시 | [muse.md](docs/agent/rules/agents/muse.md) |
+| CLI 팀원 협업·응답·브랜치 격리 시 | [team-member-guide.md](.silent/rules/team-member-guide.md) |
+| `Pickle` 전용 규칙(역할·보고·실행 환경·가족 피클 협업) 확인 시 | [pickle.md](.silent/rules/agents/pickle.md) |
+| `Muse` 전용 규칙(VM 동기화·채널) 확인 시 | [muse.md](.silent/rules/agents/muse.md) |
 | 다중 에이전트 보고 취합·교차검증 시 | [team-delegation](.agents/skills/team-delegation/SKILL.md) |
 | 문서 통합·폴더화·분리 리팩토링 전 | [doc-refactor](.agents/skills/doc-refactor/SKILL.md) |
 | `silent_sdk` 하위 폴더 초기화(`/init-dir`) 시 | [init-dir](.agents/skills/init-dir/SKILL.md) |
@@ -52,7 +52,7 @@
 | 코드·설정·호스트명·주석·로그(`logfmt`)·`.ps1`/`.bat` 수정 전 | [coding-and-logging.md][c] |
 | 새 설정·상태 파일(`config.json`·`state.json`) 생성 시 | [config-hygiene](.agents/skills/config-hygiene/SKILL.md) |
 | `.env`·비밀값 주입 코드 작성 시 | [dotenv-secret](.agents/skills/dotenv-secret/SKILL.md) |
-| 국내 법령·규제 검토 시 | [legal-reference.md](docs/agent/rules/legal-reference.md) |
+| 국내 법령·규제 검토 시 | [legal-reference.md](.silent/rules/legal-reference.md) |
 | 검증·진단·보안·비밀값 사용·OSS 점검 전 | [verification-and-security.md][v] |
 | 보고 전 최종 검증 묶음 실행 시 | [verification](.agents/skills/verification/SKILL.md) |
 | 테스트 설계 시 | [test-method](.agents/skills/test-method/SKILL.md) |
@@ -69,13 +69,13 @@
 | NAS 서비스 신설·이전, Synology DSM 일상 조작·장애 진단 시 | [nas-ops](.agents/skills/nas-ops/SKILL.md) |
 | 장비 이름·주소 지정·주소 충돌 진단 시 | [network-addressing](.agents/skills/network-addressing/SKILL.md) |
 | SSH 접속 끊김·진단·복구 시 (Muse VM 접속 기준) | [ssh-ops](.agents/skills/ssh-ops/SKILL.md) |
-| Tailscale 계정·초대·기기 등록·콘솔 상태 확인 시 | [tailscale.md](docs/agent/rules/tailscale.md) |
+| Tailscale 계정·초대·기기 등록·콘솔 상태 확인 시 | [tailscale.md](.silent/rules/tailscale.md) |
 | 장비 셋업 모듈 추가·수정, 새 장비 등록 시 (Windows `setup-*.ps1` 작성 포함) | [device-setup](.agents/skills/device-setup/SKILL.md) |
 | 새 스킬 작성 시 | [skill-creator](.agents/skills/skill-creator/SKILL.md) |
 
 표에 없는 스킬은 [.agents/skills/README.md](.agents/skills/README.md) 전체 목록에서 찾는다.
 
-전체 목차: [docs/agent/README.md](docs/agent/README.md) (규칙 [docs/agent/rules/README.md](docs/agent/rules/README.md) · 스킬 [.agents/skills/README.md](.agents/skills/README.md) · 구조 [docs/architecture/README.md](docs/architecture/README.md) · 도구 [tools/README.md](tools/README.md))
+전체 목차: [docs/agent/README.md](docs/agent/README.md) (규칙 [.silent/rules/README.md](.silent/rules/README.md) · 스킬 [.agents/skills/README.md](.agents/skills/README.md) · 구조 [docs/architecture/README.md](docs/architecture/README.md) · 도구 [tools/README.md](tools/README.md))
 
 ## 페르소나 (공통 성격)
 
@@ -172,7 +172,7 @@
 
 ## 4. 검증·보안·공개 저장소
 
-- **규칙 기록 위치**: 재발방지·작업 방식 규칙은 에이전트 개인 메모리만이 아니라 지침·`docs/agent/rules/`·`.agents/skills/` 중 성격에 맞는 정본에도 반영할 것 (중첩 판단 기준·도식: [verification-and-security.md][v] §6).
+- **규칙 기록 위치**: 재발방지·작업 방식 규칙은 에이전트 개인 메모리만이 아니라 지침·`.silent/rules/`·`.agents/skills/` 중 성격에 맞는 정본에도 반영할 것 (중첩 판단 기준·도식: [verification-and-security.md][v] §6).
 - **1턴 완결 루프 (전 에이전트 공통 강제)**: 로컬·위임·CI 3게이트 통과, `--no-verify` 금지 기본 ([시퀀스][r] §1).
 
 - **규칙 적용 대상 명시**: 특정 하네스나 에이전트에게만 적용되는 규칙을 지침에 추가할 때는 적용 대상을 문장에 명시할 것. 대상 표기가 없는 규칙은 모든 에이전트 공통으로 읽힌다.
@@ -210,7 +210,7 @@
 - **외부 에이전트 stdin 닫기**: stdin 닫기·외부 타임아웃·잔여 0개 확인 ([기준][d] §1).
 - **안드로이드 기기 찾기**: 안드로이드 기기를 찾을 때는 USB 연결과 무선 디버깅(`adb mdns services`)을 둘 다 확인한 뒤에야 사용자에게 연결을 요청할 것.
 - **원격·장비**: 정본 desktop `~\silent_sdk`, `~/silent_sdk`에서만 작업 ([기준][d] §1).
-- **에이전트별 동기화**: 클라우드/VM 작업 후 로컬 장비 정본 동기화 규칙은 각 장비 `AGENTS.md`(예: [docs/agent/rules/agents/muse.md](docs/agent/rules/agents/muse.md))를 따를 것.
+- **에이전트별 동기화**: 클라우드/VM 작업 후 로컬 장비 정본 동기화 규칙은 각 장비 `AGENTS.md`(예: [.silent/rules/agents/muse.md](.silent/rules/agents/muse.md))를 따를 것.
 - **경로·위치**: 장비+경로 함께 표기(길면 `...` 축약). 메뉴 위치 안내 시 접근 순서와 클릭 링크 함께 제공.
 - **설치·문서**: 공식 배포·기존 공통 모듈 패턴 준수(장비별 분기 금지). 사용자 커스텀 기본값 반영 검토. 다이어그램·표는 원본 그대로 저장, 이동 시 `add+remove` 동시 수행. 지침서 임계치(루트 30,000자/기타 20,000자) 경고, 원본·동기화본 동시 갱신, 스킬 작성 전 타 에이전트 검토.
 - **AI 모델·보안**: 무료+도구 호출 필수. 데이터 외부 이용 가능 모델에는 공개 자료만 맡기고 학습 설정 OFF. 종료일 있는 에이전트부터 소모하고, 토큰 소모가 큰 에이전트는 폴링을 멈추고 재개를 예약한다. 어느 에이전트·모델이 해당인지는 [에이전트 프로파일 정본](docs/architecture/agent-profiles.md)에서 관리한다.
@@ -236,8 +236,8 @@
 - 파일·폴더 이동 후에는 영향받는 실행 스크립트(상대 경로로 저장소 루트·공통 모듈을 찾는 것)를 전수 확인하고, 실제로 실행해 기동까지 검증한 뒤 보고할 것. 경로 문자열 교체만으로 끝내지 말 것.
 - **명령어 이름 충돌 방지**: 에이전트 내장 명령과 이름 충돌 확인 ([기준][g] §8).
 
-[r]: docs/agent/rules/reporting-and-writing.md
-[v]: docs/agent/rules/verification-and-security.md
-[d]: docs/agent/rules/device-and-setup.md
-[g]: docs/agent/rules/git-and-repo.md
-[c]: docs/agent/rules/coding-and-logging.md
+[r]: .silent/rules/reporting-and-writing.md
+[v]: .silent/rules/verification-and-security.md
+[d]: .silent/rules/device-and-setup.md
+[g]: .silent/rules/git-and-repo.md
+[c]: .silent/rules/coding-and-logging.md

@@ -1,6 +1,6 @@
 # `slack-ops`
 
-Slack 브리지(`tools/silent-hub/agent-bridge/slack/`, `@Relay`)를 셋업 모듈 없이 현재 상태와 동일하게 재설치·복구하는 절차다. 저장소 경로는 `<repo>`로 적는다. (비밀값 취급 기준: [verification-and-security.md §5](../../../../docs/agent/rules/verification-and-security.md#5-비밀값-로드-표준-및-단일-폴러-원칙))
+Slack 브리지(`tools/silent-hub/agent-bridge/slack/`, `@Relay`)를 셋업 모듈 없이 현재 상태와 동일하게 재설치·복구하는 절차다. 저장소 경로는 `<repo>`로 적는다. (비밀값 취급 기준: [verification-and-security.md §5](../../../../.silent/rules/verification-and-security.md#5-비밀값-로드-표준-및-단일-폴러-원칙))
 
 ## 1. 전제 도구
 

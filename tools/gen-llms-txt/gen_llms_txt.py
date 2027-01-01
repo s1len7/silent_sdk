@@ -50,17 +50,17 @@ def build() -> str:
         "- [CONTRIBUTING.md](CONTRIBUTING.md): 3-minute onboarding — setup, tests, branch/PR flow, and local checks",
         "- [TODO.md](TODO.md): Active backlog",
         "",
-        "## Rules (`docs/agent/rules/`)",
+        "## Rules (`.silent/rules/`)",
     ]
 
-    for p in sorted((ROOT / "docs" / "agent" / "rules").glob("*.md")):
+    for p in sorted((ROOT / ".silent" / "rules").glob("*.md")):
         if p.name == "README.md":
             continue
-        lines.append(f"- [{p.stem}](docs/agent/rules/{p.name}): {_first_heading(p)}")
-    for p in sorted((ROOT / "docs" / "agent" / "rules" / "agents").glob("*.md")):
+        lines.append(f"- [{p.stem}](.silent/rules/{p.name}): {_first_heading(p)}")
+    for p in sorted((ROOT / ".silent" / "rules" / "agents").glob("*.md")):
         if p.name == "README.md":
             continue
-        lines.append(f"- [agents/{p.stem}](docs/agent/rules/agents/{p.name}): {_first_heading(p)}")
+        lines.append(f"- [agents/{p.stem}](.silent/rules/agents/{p.name}): {_first_heading(p)}")
 
     lines.extend(["", "## Skills (`.agents/skills/`)"])
     for sk in sorted((ROOT / ".agents" / "skills").glob("*/SKILL.md")):

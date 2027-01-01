@@ -27,7 +27,7 @@ if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
 
 $script:AgentRulesPath = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..\AGENTS.md')).Path.Replace('\', '/')
 $script:AgentRulesAgentsDir = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..\..\.agents'))
-$script:AgentRulesDocsAgentDir = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..\..\docs\agent'))
+$script:AgentRulesSilentDir = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..\..\.silent'))
 $script:AgentRulesSkillsSource = [IO.Path]::GetFullPath((Join-Path $script:AgentRulesAgentsDir 'skills'))
 $script:AgentRulesClaudeSkills = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..\..\.claude\skills'))
 $script:AgentRulesHasSkills = Test-Path $script:AgentRulesSkillsSource
@@ -48,7 +48,7 @@ $script:AgentRulesHermesHome = if ($env:HERMES_HOME) { $env:HERMES_HOME } else {
 # Skills: optional skills folder that gets the shared skills (only for agents that cannot read the repo skills).
 # Links: optional personal skills folder that gets a junction to every repo skill
 #        (only for agents that do NOT natively read ~/.agents/skills/, to avoid duplicate skill conflicts).
-# FolderLinks: optional array of repo subfolder names (skills under .agents\skills, other assets under docs\agent\, fallback .claude\) to junction into Home (e.g. rules, agents).
+# FolderLinks: optional array of repo subfolder names (skills under .agents\skills, other assets under .silent\, fallback .claude\) to junction into Home (e.g. rules, agents).
 # Existing real folders are left alone with a warning so personal settings are never overwritten.
 $script:AgentRulesTable = @{
     'Claude Code'     = @{ Name = 'Claude Code'; Home = $script:AgentRulesClaudeHome; File = "$script:AgentRulesClaudeHome\CLAUDE.md"; Import = $true; Links = "$script:AgentRulesClaudeHome\skills"; FolderLinks = @('rules', 'agents') }
@@ -175,15 +175,15 @@ function Get-AgentRulesOpenClawWorkspace {
     $workspace
 }
 
-# Repo source folder for an agent asset name: skills stay in .agents\skills (the standard location), the rest live in docs\agent\<folder>
+# Repo source folder for an agent asset name: skills stay in .agents\skills (the standard location), the rest live in .silent\<folder>
 function Get-AgentRulesFolderSource($folderName) {
-    $dir = if ($folderName -eq 'skills') { Join-Path $script:AgentRulesAgentsDir 'skills' } else { Join-Path $script:AgentRulesDocsAgentDir $folderName }
+    $dir = if ($folderName -eq 'skills') { Join-Path $script:AgentRulesAgentsDir 'skills' } else { Join-Path $script:AgentRulesSilentDir $folderName }
     if (Test-Path -LiteralPath $dir) { return [IO.Path]::GetFullPath($dir) }
     return $null
 }
 
 # Claude Code reads repo resources from <repo>\.claude\<folder>, so link each shared folder to its source.
-# skills link to .agents\skills and the other agent assets link to docs\agent\<folder>.
+# skills link to .agents\skills and the other agent assets link to .silent\<folder>.
 # A real folder there is left alone (warned about) so local Claude-only files are never lost.
 # A junction pointing elsewhere, including an old one left dangling by a folder move, is replaced.
 # Slash commands were consolidated into skills, so an old dangling commands junction is removed.
@@ -416,7 +416,7 @@ function Invoke-AgentRules([string]$Name) {
         $changed = $true
     }
 
-    # Optional repo folder junctions (skills in .agents\skills, other assets in docs\agent\<name>; fallback .claude\<name> -> agent Home)
+    # Optional repo folder junctions (skills in .agents\skills, other assets in .silent\<name>; fallback .claude\<name> -> agent Home)
     foreach ($folderName in @($agent.FolderLinks | Where-Object { $_ })) {
         $sourceDir = Get-AgentRulesFolderSource $folderName
         if (-not $sourceDir) {

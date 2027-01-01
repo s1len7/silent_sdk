@@ -12,17 +12,17 @@
 - [CONTRIBUTING.md](CONTRIBUTING.md): 3-minute onboarding — setup, tests, branch/PR flow, and local checks
 - [TODO.md](TODO.md): Active backlog
 
-## Rules (`docs/agent/rules/`)
-- [coding-and-logging](docs/agent/rules/coding-and-logging.md): 코딩·주소·주석·로그 규칙 (How)
-- [device-and-setup](docs/agent/rules/device-and-setup.md): 장비 작업·AI 모델·저장소 구조·셋업 규칙 (How)
-- [git-and-repo](docs/agent/rules/git-and-repo.md): 작업 범위·설계·Git·저장소 규칙 (How)
-- [legal-reference](docs/agent/rules/legal-reference.md): 국내 법령·판례 참고 기준 (How)
-- [reporting-and-writing](docs/agent/rules/reporting-and-writing.md): 업무 진행·보고 및 글쓰기 (How)
-- [tailscale](docs/agent/rules/tailscale.md): Tailscale 규칙 (How)
-- [team-member-guide](docs/agent/rules/team-member-guide.md): 팀원(CLI 에이전트) 공용 업무지침 (`How`)
-- [verification-and-security](docs/agent/rules/verification-and-security.md): 검증·재발방지·프로세스 관리 규칙 (How)
-- [agents/muse](docs/agent/rules/agents/muse.md): Muse 전용 지침서
-- [agents/pickle](docs/agent/rules/agents/pickle.md): Pickle 전용 지침서
+## Rules (`.silent/rules/`)
+- [coding-and-logging](.silent/rules/coding-and-logging.md): 코딩·주소·주석·로그 규칙 (How)
+- [device-and-setup](.silent/rules/device-and-setup.md): 장비 작업·AI 모델·저장소 구조·셋업 규칙 (How)
+- [git-and-repo](.silent/rules/git-and-repo.md): 작업 범위·설계·Git·저장소 규칙 (How)
+- [legal-reference](.silent/rules/legal-reference.md): 국내 법령·판례 참고 기준 (How)
+- [reporting-and-writing](.silent/rules/reporting-and-writing.md): 업무 진행·보고 및 글쓰기 (How)
+- [tailscale](.silent/rules/tailscale.md): Tailscale 규칙 (How)
+- [team-member-guide](.silent/rules/team-member-guide.md): 팀원(CLI 에이전트) 공용 업무지침 (`How`)
+- [verification-and-security](.silent/rules/verification-and-security.md): 검증·재발방지·프로세스 관리 규칙 (How)
+- [agents/muse](.silent/rules/agents/muse.md): Muse 전용 지침서
+- [agents/pickle](.silent/rules/agents/pickle.md): Pickle 전용 지침서
 
 ## Skills (`.agents/skills/`)
 - [18](.agents/skills/18/SKILL.md): /18 별칭 — 강한 질책을 받으면 /prevent 스킬을 그대로 수행한다 (/18 → prevent).

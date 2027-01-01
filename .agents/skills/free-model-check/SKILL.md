@@ -8,7 +8,7 @@ metadata:
 
 # 무료 모델 시험
 
-고르는 기준과 순서는 [device-and-setup.md §2](../../../docs/agent/rules/device-and-setup.md#2-ai-모델-선택)를 따른다. 모델별 무료 한도·리셋 시각·데이터 학습 약관 현황은 [agent-free-quota-resets.md](../../../docs/architecture/agent-free-quota-resets.md)를 먼저 확인하고, 이 문서는 실제 요청 시험 방법만 담는다.
+고르는 기준과 순서는 [device-and-setup.md §2](../../../.silent/rules/device-and-setup.md#2-ai-모델-선택)를 따른다. 모델별 무료 한도·리셋 시각·데이터 학습 약관 현황은 [agent-free-quota-resets.md](../../../docs/architecture/agent-free-quota-resets.md)를 먼저 확인하고, 이 문서는 실제 요청 시험 방법만 담는다.
 
 ## 키
 

@@ -1,6 +1,6 @@
 # `silent_sdk` 문서 안내 (`docs/`)
 
-사람(`silent`님·지시자)이 읽는 문서와, 업계 표준 위치가 아닌 에이전트 문서(`docs/agent/`·`docs/architecture/`·`docs/guides/`)를 함께 두는 폴더다. 에이전트 스킬만 표준 위치인 `.agents/skills/`에 둔다(안내: [.agents/README.md](../.agents/README.md) · [docs/agent/README.md](agent/README.md)).
+사람(`silent`님·지시자)이 읽는 문서와, 에이전트 운영 안내(`docs/agent/`·`docs/architecture/`·`docs/guides/`)를 함께 두는 폴더다. 에이전트 스킬은 업계 표준 위치인 `.agents/skills/`에, 저장소 전용 에이전트 설정 원본은 `.silent/`에 둔다(안내: [.agents/README.md](../.agents/README.md) · [.silent/README.md](../.silent/README.md) · [docs/agent/README.md](agent/README.md)).
 
 ## 사람·지시자 문서
 
@@ -31,13 +31,14 @@
 
 ## 에이전트 문서
 
-에이전트 표준 위치인 스킬만 `.agents/`에 두고, 나머지 에이전트 문서는 `docs/` 아래에 있다.
+에이전트 자산은 성격에 따라 `.agents/`(표준 위치)·`.silent/`(저장소 전용 설정 원본)·`docs/`(사람 문서·설계 근거·가이드)로 나뉜다.
 
 - 에이전트 작업 공간(`.agents/`): [.agents/README.md](../.agents/README.md)
 - 실행 절차(스킬): `.agents/skills/` ([목차](../.agents/skills/README.md))
-- 규칙(`How`): `docs/agent/rules/` ([목차](agent/rules/README.md))
+- 규칙(`How`): `.silent/rules/` ([목차](../.silent/rules/README.md))
 - 슬래시 커맨드: `.agents/skills/` 스킬로 통합(`/<명령>` 트리거, 별칭 포함) ([목차](../.agents/skills/README.md))
-- 서브에이전트·출력 스타일: `docs/agent/agents/` ([목차](agent/agents/README.md)) · `docs/agent/output-styles/` ([목차](agent/output-styles/README.md))
+- 서브에이전트·출력 스타일: `.silent/agents/` ([목차](../.silent/agents/README.md)) · `.silent/output-styles/` ([목차](../.silent/output-styles/README.md))
+- 저장소 전용 에이전트 설정 원본 구성: [.silent/README.md](../.silent/README.md)
 - 설계 근거·구조(`Why`): `docs/architecture/` ([목차](architecture/README.md))
 - 실무 가이드·템플릿: `docs/guides/` ([목차](guides/README.md))
-- 전체 색인: [llms.txt](../llms.txt) · 구조 안내: [docs/agent/README.md](agent/README.md)
+- 전체 색인: [llms.txt](../llms.txt) · 3분할 구조 안내: [docs/agent/README.md](agent/README.md)

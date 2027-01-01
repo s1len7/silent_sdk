@@ -1,6 +1,6 @@
 # .agents
 
-AI 에이전트 작업 공간의 진입점 폴더다. 업계 표준 위치인 실행 절차(스킬)와 루트 지침 로더만 두고, 규칙·설계 근거·가이드 같은 비표준 자산은 [`docs/`](../docs/README.md) 아래에 둔다.
+AI 에이전트 작업 공간의 진입점 폴더다. 업계 표준 위치인 실행 절차(스킬)와 루트 지침 로더만 두고, 규칙·서브에이전트·출력 스타일·스킬 장부 같은 저장소 전용 에이전트 설정 원본은 [`.silent/`](../.silent/README.md)에, 설계 근거·가이드와 사람이 읽는 문서는 [`docs/`](../docs/README.md) 아래에 둔다.
 
 ## 구성
 
@@ -29,7 +29,7 @@ AI 에이전트 작업 공간의 진입점 폴더다. 업계 표준 위치인 �
 
 ## 스킬 목록
 
-스킬별 쓰는 때·출처·라이선스 표는 [skills/README.md](skills/README.md)가 단일 정본이다. 이 문서는 `python3 tools/list-skills/list_skills.py --write`가 각 `SKILL.md` frontmatter와 `docs/agent/skills-lock.json`, 루트 `skills-lock.json`에서 생성한다(조회: `python3 tools/list-skills/list_skills.py --origin <origin>`, 최신성 검사: `--check`). 직접 고치지 말고 원본을 고친 뒤 다시 생성한다.
+스킬별 쓰는 때·출처·라이선스 표는 [skills/README.md](skills/README.md)가 단일 정본이다. 이 문서는 `python3 tools/list-skills/list_skills.py --write`가 각 `SKILL.md` frontmatter와 `.silent/skills-lock.json`, 루트 `skills-lock.json`에서 생성한다(조회: `python3 tools/list-skills/list_skills.py --origin <origin>`, 최신성 검사: `--check`). 직접 고치지 말고 원본을 고친 뒤 다시 생성한다.
 
 `skill-creator`는 이름이 같은 스킬이 둘 있다. Claude Code는 전역 플러그인 원본(`example-skills:skill-creator`)을 참조하고, 나머지 에이전트는 이 저장소 공유본을 참조한다. 전역 `~/.agents/skills/skill-creator/` 원본은 공유본보다 우선하지 않는다.
 
@@ -37,10 +37,11 @@ AI 에이전트 작업 공간의 진입점 폴더다. 업계 표준 위치인 �
 
 ## 새 스킬을 추가할 때
 
-새 스킬 규칙(원본 위치, frontmatter, 묶음 스킬 구조, `skills-lock`·`upstream/` 배치, `description` 범위, 목록 생성)은 [device-and-setup.md §3](../docs/agent/rules/device-and-setup.md#3-silent_sdk-구조-및-에이전트-파일)에, 만드는 절차는 [skill-creator](skills/skill-creator/SKILL.md)에 있다.
+새 스킬 규칙(원본 위치, frontmatter, 묶음 스킬 구조, `skills-lock`·`upstream/` 배치, `description` 범위, 목록 생성)은 [device-and-setup.md §3](../.silent/rules/device-and-setup.md#3-silent_sdk-구조-및-에이전트-파일)에, 만드는 절차는 [skill-creator](skills/skill-creator/SKILL.md)에 있다.
 
 ## 관련 문서
 
-- 규칙(`docs/agent/rules/`)·서브에이전트(`docs/agent/agents/`)·출력 스타일(`docs/agent/output-styles/`)·`skills-lock.json`과 폴더 배치 안내: [docs/agent/README.md](../docs/agent/README.md)
+- 규칙(`.silent/rules/`)·서브에이전트(`.silent/agents/`)·출력 스타일(`.silent/output-styles/`)·`skills-lock.json` 구성: [.silent/README.md](../.silent/README.md)
+- 3분할(`.agents/`·`.silent/`·`docs/agent/`) 개념과 폴더 배치 안내: [docs/agent/README.md](../docs/agent/README.md)
 - 에이전트별 로딩 방식과 `.claude/` 정션 설계: [agent-workspace-structure.md](../docs/architecture/agent-workspace-structure.md)
 - 규칙·스킬·지침의 상하관계: [docs/agent/README.md](../docs/agent/README.md#지침규칙스킬-상하관계)

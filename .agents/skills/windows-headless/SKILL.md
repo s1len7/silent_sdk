@@ -8,7 +8,7 @@ metadata:
 
 # 헤드리스·비방해 장비 작업 절차
 
-원칙은 [device-and-setup.md §1](../../../docs/agent/rules/device-and-setup.md#1-장비-작업-방식)을 따른다. 이 문서는 구체적인 실행 방법·금지 패턴·예외 표식을 원문 그대로 담는다.
+원칙은 [device-and-setup.md §1](../../../.silent/rules/device-and-setup.md#1-장비-작업-방식)을 따른다. 이 문서는 구체적인 실행 방법·금지 패턴·예외 표식을 원문 그대로 담는다.
 
 ## 실행 방법 우선순위
 

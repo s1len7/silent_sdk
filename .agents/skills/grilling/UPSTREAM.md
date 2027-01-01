@@ -26,4 +26,4 @@
 
 ## 갱신 방법
 
-새 커밋으로 올릴 때: `upstream/`을 새 `skills/productivity/grilling/`으로 통째로 교체하고, 이 파일의 커밋 SHA·날짜와 `docs/agent/skills-lock.json`의 `source_commit`·`local_sha256`을 갱신한 뒤 `sh .githooks/pre-commit --all`을 돌린다. 원문과 다르게 고친 파일이 생기면 여기에 파일과 사유를 적는다.
+새 커밋으로 올릴 때: `upstream/`을 새 `skills/productivity/grilling/`으로 통째로 교체하고, 이 파일의 커밋 SHA·날짜와 `.silent/skills-lock.json`의 `source_commit`·`local_sha256`을 갱신한 뒤 `sh .githooks/pre-commit --all`을 돌린다. 원문과 다르게 고친 파일이 생기면 여기에 파일과 사유를 적는다.

@@ -26,7 +26,7 @@ Update(caneff)와 dotfiles 부트스트랩 전제의 Skills Maintenance(bengous)
 | 프로젝트 락 | 저장소 루트 `skills-lock.json` | 프로젝트 범위 외부 스킬 목록·해시 |
 | 전역 락 | `~/.agents/.skill-lock.json` | 전역 범위 외부 스킬 (예외 항목 포함) |
 | 플러그인 목록 | `~/.claude/plugins/installed_plugins.json`, `claude plugin list --json` | 플러그인 버전·범위(project/user) |
-| 자체 기록 | `docs/agent/skills-lock.json` | external/adapted 스킬 출처·라이선스 기록 |
+| 자체 기록 | `.silent/skills-lock.json` | external/adapted 스킬 출처·라이선스 기록 |
 
 ## 구분
 

@@ -174,4 +174,4 @@
 - [env.md](env.md) — 환경변수 정본
 - [ports.md](ports.md) — 수신 포트 정본
 - [../docs/guides/setup-idempotency-contract.md](../docs/guides/setup-idempotency-contract.md) — 셋업 멱등성 계약과 모듈별 현황
-- [../docs/agent/rules/coding-and-logging.md](../docs/agent/rules/coding-and-logging.md) — `tools/` 원샷 실행 래퍼 규칙(§9)
+- [../.silent/rules/coding-and-logging.md](../.silent/rules/coding-and-logging.md) — `tools/` 원샷 실행 래퍼 규칙(§9)

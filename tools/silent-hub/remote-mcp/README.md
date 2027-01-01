@@ -66,7 +66,7 @@ curl -fsS -X POST "https://<도메인>/mcp?compact=1&group=muse" \
 | `pickle_chat_read` | 워터마크 이후 새 메시지만 읽기 |
 | `pickle_chat_close` | 종료 메시지 후 세션 닫기. 닫힌 ID 재사용 불가 |
 
-호출 규칙(포커스·클립보드 주의, `desktop` 사용 중 호출 금지, 두 통로 동시 사용 금지)은 [control-chat-ui 스킬](../../../.agents/skills/control-chat-ui/SKILL.md)과 [device-and-setup.md §1](../../../docs/agent/rules/device-and-setup.md#1-장비-작업-방식)에 있다.
+호출 규칙(포커스·클립보드 주의, `desktop` 사용 중 호출 금지, 두 통로 동시 사용 금지)은 [control-chat-ui 스킬](../../../.agents/skills/control-chat-ui/SKILL.md)과 [device-and-setup.md §1](../../../.silent/rules/device-and-setup.md#1-장비-작업-방식)에 있다.
 
 - 세션 상태는 `chat_session.json`(git 제외)에 저장한다.
 - 전송은 창 포커스와 클립보드를 건드린다.

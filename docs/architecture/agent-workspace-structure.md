@@ -1,10 +1,11 @@
 # AI 에이전트 워크스페이스 문서 구조
 
-공통 규칙 원본은 루트 `AGENTS.md`와 `docs/agent/rules/`, 공통 절차 원본은
+공통 규칙 원본은 루트 `AGENTS.md`와 `.silent/rules/`, 공통 절차 원본은
 `.agents/skills/`에 둔다. 에이전트 스킬은 업계 표준 위치인 `.agents/skills/`에
-그대로 두고, 표준 위치가 아닌 에이전트 자산(`rules`·`agents`·
-`output-styles`)과 설계·가이드 문서는 `docs/agent/`·`docs/architecture/`·
-`docs/guides/`에 둔다. Claude Code의 `.claude/` 구조는 그대로 다른 에이전트의
+그대로 두고, 표준 위치가 아닌 에이전트 설정(`rules`·`agents`·
+`output-styles`·`skills-lock.json`)은 `.silent/`, 설계·가이드 문서와 사람이 읽는
+에이전트 운영 안내는 `docs/agent/`·`docs/architecture/`·`docs/guides/`에 둔다.
+Claude Code의 `.claude/` 구조는 그대로 다른 에이전트의
 공통 구조가 되지 않으므로, 에이전트 전용 파일은 연결 파일이나 설치 모듈의 등록
 결과로만 둔다.
 
@@ -13,7 +14,7 @@
 ```mermaid
 flowchart TD
     L1["1. 사용자 전역 (PC 전체 · ~/)<br/>~/.claude · ~/.config/opencode · ~/.codex · ~/.gemini · ~/.junie ...<br/>전역 AGENTS.md / CLAUDE.md + 전역 rules · skills · agents"]
-    L2["2. 프로젝트 루트 (저장소 공통 · silent_sdk/)<br/>AGENTS.md (핵심 원칙 What)<br/>.agents/skills/ (표준 위치) + docs/{agent, architecture, guides}/ (에이전트 문서 원본)<br/>.claude/{skills, rules, agents, output-styles} → .agents/skills·docs/agent/* (정션, git 제외)"]
+    L2["2. 프로젝트 루트 (저장소 공통 · silent_sdk/)<br/>AGENTS.md (핵심 원칙 What)<br/>.agents/skills/ (표준 위치) + .silent/{rules, agents, output-styles} (저장소 전용 설정 원본)<br/>docs/{agent, architecture, guides}/ (사람 안내·설계·가이드)<br/>.claude/{skills, rules, agents, output-styles} → .agents/skills·.silent/* (정션, git 제외)"]
     L3["3. 서브디렉토리 (특정 모듈 전용 · &lt;subdir&gt;/)<br/>&lt;subdir&gt;/AGENTS.md 또는 README.md (모듈 특화 규칙)<br/>&lt;subdir&gt;/.agents/skills/ (해당 모듈 전용 절차)"]
 
     L1 -->|"lib-agent-rules.ps1<br/>정션/포인터 연결"| L2
@@ -38,17 +39,18 @@ flowchart TD
 │  ├─ README.md               ← .agents/ 구조·스킬 목록 진입점
 │  ├─ skills/                 ← 작업별 실행 절차 (SKILL.md, 업계 표준 위치)
 │  └─ AGENTS.md               ← 루트 AGENTS.md 로더 (@../AGENTS.md)
-├─ docs/                      ← 사람·지시자 문서 + 비표준 에이전트 문서 (Git 추적)
-│  ├─ agent/                  ← 에이전트 공통 자산 원본
-│  │  ├─ rules/               ← 주제별 상세 규칙 (How) · 법령 참고 포함
-│  │  ├─ agents/              ← 서브에이전트 정의
-│  │  ├─ output-styles/       ← 출력 스타일
-│  │  └─ skills-lock.json     ← adapted/external 스킬 기록
+├─ .silent/                   ← 저장소 전용 에이전트 설정 원본 (Git 추적, 업계 표준 아님)
+│  ├─ rules/                  ← 주제별 상세 규칙 (How) · 법령 참고 포함
+│  ├─ agents/                 ← 서브에이전트 정의
+│  ├─ output-styles/          ← 출력 스타일
+│  └─ skills-lock.json        ← adapted/external 스킬 장부
+├─ docs/                      ← 사람·지시자 문서 + 에이전트 운영 안내 (Git 추적)
+│  ├─ agent/                  ← 사람이 읽는 3분할 안내
 │  ├─ architecture/           ← 설계 근거·시스템 구조·프로토콜 규격 (Why)
 │  └─ guides/                 ← 실무 가이드·템플릿 + 사람용 학습 가이드
 └─ .claude/                   ← .gitignore (PC 로컬 정션만 존재)
    └─ {skills, rules, agents, output-styles}
-        ──► ../.agents/skills · ../docs/agent/{rules, agents, output-styles}
+        ──► ../.agents/skills · ../.silent/{rules, agents, output-styles}
 
 [3. 서브디렉토리 <subdir>/]  (예: tools/silent-hub/agent-bridge/slack/, devices/desktop/)
 ├─ AGENTS.md / README.md      ← 해당 폴더·도구에만 해당하는 규칙/실행법
@@ -57,7 +59,7 @@ flowchart TD
 
 - 규칙은 폴더마다 `AGENTS.md`에 쓴다. 하위 폴더 파일을 읽는 시점은 에이전트마다 다르므로, 하위 폴더 규칙만으로 공통 규칙을 대신하지 않는다.
 - `CLAUDE.md`와 `GEMINI.md`에는 규칙 본문을 복사하지 않는다. 불러오기만 두어 원본이 하나로 유지되게 한다.
-- `.claude/`는 이 저장소에서 git에 올리지 않으며, `devices/desktop/scripts/lib-agent-rules.ps1`이 `.claude/skills` → `.agents/skills`, `.claude/{rules,agents,output-styles}` → `docs/agent/{rules,agents,output-styles}` 정션(junction)을 자동 생성하고, 옛 `.claude/commands` 정션이 끊어졌으면 제거한다. 슬래시 명령은 모두 `.agents/skills/` 스킬로 통합했다. Claude Code 전용 설정을 공유해야 할 일이 생기면 올릴 파일과 이유를 먼저 확인한다.
+- `.claude/`는 이 저장소에서 git에 올리지 않으며, `devices/desktop/scripts/lib-agent-rules.ps1`이 `.claude/skills` → `.agents/skills`, `.claude/{rules,agents,output-styles}` → `.silent/{rules,agents,output-styles}` 정션(junction)을 자동 생성하고, 옛 `.claude/commands` 정션이 끊어졌으면 제거한다. 슬래시 명령은 모두 `.agents/skills/` 스킬로 통합했다. Claude Code 전용 설정을 공유해야 할 일이 생기면 올릴 파일과 이유를 먼저 확인한다.
 - 저장소 밖에서 일하는 에이전트(예: OpenClaw)에는 장비 setup이 그 에이전트의 스킬 폴더로 복사한다.
 - 폴더별 추적 여부, 전체 규칙 카탈로그, 새 스킬 추가 체크리스트는 [docs/agent/README.md](../agent/README.md)와 [.agents/README.md](../../.agents/README.md)를 본다.
 
@@ -92,7 +94,7 @@ Claude Code 워크스페이스 문서는 읽는 시점과 강제 여부로 나�
   참고 파일을 같은 폴더에 둘 수 있다. Claude Code는 `.agents/`를
   읽지 않으므로 `.claude/skills` 링크를 통해 같은 원본을 읽는다.
 
-아래는 Claude Code 전용이라 공통 에이전트 표준 위치가 없어 원본을 `docs/agent/`에 둔다(Claude Code는 `.claude/` 정션으로 읽는다).
+아래는 Claude Code 전용이라 공통 에이전트 표준 위치가 없어 원본을 `.silent/`에 둔다(Claude Code는 `.claude/` 정션으로 읽는다).
 
 - `.agents/skills/` 스킬이 슬래시 명령(`/<스킬-이름>`)으로 동작한다. 옛 `commands/*.md` 방식은 쓰지 않으며, 옛 `.claude/commands` 정션은 `lib-agent-rules.ps1`이 정리한다.
 - `.claude/agents/*.md`: 서브에이전트 정의다. 역할 설명, 쓸 수 있는 도구,
@@ -101,7 +103,7 @@ Claude Code 워크스페이스 문서는 읽는 시점과 강제 여부로 나�
 - `.claude/workflows/*.js`: 여러 서브에이전트를 조율하는 실행 스크립트다.
 - `.claude/agent-memory/<이름>/MEMORY.md`: 서브에이전트 전용 메모리다.
 
-워크플로와 서브에이전트 메모리는 Claude Code 자체 기능이라 공통 에이전트 폴더(`.agents/skills/`, `docs/agent/`)에 같은 이름의 예약 폴더를 두지 않는다(쓰지 않으면 만들지 않는다).
+워크플로와 서브에이전트 메모리는 Claude Code 자체 기능이라 공통 에이전트 폴더(`.agents/skills/`, `.silent/`)에 같은 이름의 예약 폴더를 두지 않는다(쓰지 않으면 만들지 않는다).
 
 ### 강제 설정
 
@@ -175,10 +177,10 @@ Kiro, Junie) 기준이다. 새 에이전트를 추가할 때는 그 에이전트
   모든 에이전트가 매번 읽어 토큰을 쓴다.
 - `docs/README.md`·`docs/admin-checklist.md`·`docs/index.html`·`docs/robots.txt`:
   사람·지시자만 읽는 문서 지도·체크리스트·의존성 관제판.
-- 에이전트 문서: 업계 표준 위치인 스킬만 `.agents/skills/`에 두고, 나머지
-  자산(`rules`·`agents`·`output-styles`·`skills-lock.json`)은
-  `docs/agent/`, 설계 근거는 `docs/architecture/`, 실무 가이드는 `docs/guides/`에
-  둔다(안내: [.agents/README.md](../../.agents/README.md), [docs/agent/README.md](../agent/README.md)).
+- 에이전트 자산: 업계 표준 위치인 스킬만 `.agents/skills/`에 두고, 나머지
+  설정(`rules`·`agents`·`output-styles`·`skills-lock.json`)은
+  `.silent/`, 설계 근거는 `docs/architecture/`, 실무 가이드는 `docs/guides/`에
+  둔다(안내: [.agents/README.md](../../.agents/README.md), [.silent/README.md](../../.silent/README.md), [docs/agent/README.md](../agent/README.md)).
 - 이 문서(`docs/architecture/agent-workspace-structure.md`): 구조의 배경,
   로딩 방식,
   에이전트별 차이를 설명한다. 필요할 때만 읽는다.

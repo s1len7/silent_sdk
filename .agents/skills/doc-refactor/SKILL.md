@@ -26,4 +26,4 @@ metadata:
 3. 새 디렉터리를 만들면 `README.md`를 함께 추가한다(`.githooks/check-dir-readme.sh` 통과).
 4. 기존 원문의 사실·수치·명령·제약이 빠지지 않았는지 대조하고, 긴 산문은 표·목록·코드·Mermaid로 바꾼다.
 5. 상대 링크 `[...](상대경로)` 전수 존재 검사를 통과한 뒤 **기능별 커밋으로 분리**해 푸시한다.
-6. 상세 규칙: [docs/agent/rules/reporting-and-writing.md](../../../docs/agent/rules/reporting-and-writing.md)
+6. 상세 규칙: [.silent/rules/reporting-and-writing.md](../../../.silent/rules/reporting-and-writing.md)

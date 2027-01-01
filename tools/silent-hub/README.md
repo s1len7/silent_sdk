@@ -420,7 +420,7 @@ Get-ScheduledTask -TaskName 'silent-hub' | Select-Object TaskName, State
 - `monitor-token.txt`, `monitor-auth.json`: 토큰과 로그인 계정 해시가 들어 있는 로컬 파일입니다. 처음 실행·계정 생성 때 만들어지고 git에 올리지 않습니다.
 - `tray-config.json`: 지켜보는 프로그램 목록, 확인 간격, 음성 백엔드, TUI 공통 설정(`tui.keybindings`, `tui.theme`, `tui.rain`)입니다. 필드 계약은 `tray-config.schema.json`입니다.
 
-새 백그라운드 프로그램의 지켜보는 목록(`tray-config.json`) 등록 기준은 [device-and-setup.md §1](../../docs/agent/rules/device-and-setup.md#1-장비-작업-방식)에 있습니다. 개발·유지보수 규칙은 [AGENTS.md](AGENTS.md)에 있습니다.
+새 백그라운드 프로그램의 지켜보는 목록(`tray-config.json`) 등록 기준은 [device-and-setup.md §1](../../.silent/rules/device-and-setup.md#1-장비-작업-방식)에 있습니다. 개발·유지보수 규칙은 [AGENTS.md](AGENTS.md)에 있습니다.
 
 ## YouTube 미디어 키 제어
 

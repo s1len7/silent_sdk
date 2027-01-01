@@ -14,9 +14,9 @@
 - 문서·규칙·코드 상태를 판단해 답하거나 수정 제안을 하기 전에는 로컬 파일만 믿지 말고 `git fetch origin` 후 `git show origin/main:<경로>`로 원격 최신본과 대조할 것 (로컬 미커밋 변경은 보존)
 - VM에서 수행하는 에이전트는 자기 장비(VM) 안에서 일하고 수정·커밋은 GitHub 원격에서 직접 하며, 로컬 테스트가 필요할 때만 `pull`로 최신화한 뒤 테스트할 것 (실기 확인·장비 상태 변경은 예외)
 - `Muse`와 `Pickle`은 상대 에이전트가 전체 토큰 소모로 비활성화됐음을 인지하면 다음 활성화 시점까지 Slack 폴링을 `pause`하고, `resume` 시점은 상대 토큰 충전 시점으로 예약할 것
-- 세부 실행 파라미터(`conhost.exe --headless`, 예외 표식, `tray-config.json`, 훅 검사)는 [windows-headless 스킬](../../../.agents/skills/windows-headless/SKILL.md)을 따름
+- 세부 실행 파라미터(`conhost.exe --headless`, 예외 표식, `tray-config.json`, 훅 검사)는 [windows-headless 스킬](../../.agents/skills/windows-headless/SKILL.md)을 따름
 - **비방해 실행**: 사용자가 장비를 쓸 때는 화면·창·키보드 포커스를 뺏지 않고 보이지 않게 실행할 것 (위임 지시 필수 항목). desktop 자동화는 창 표시·포커스 이동 여부를 검증 항목에 넣고, 콘솔 창이 뜨는 실행 방식(`--headless` 없는 `conhost` 직접 실행, `.bat`/`.cmd` 직접 실행 등)은 금지하며 숨김 실행(`conhost.exe --headless`, `wscript` SW_HIDE 등)을 쓸 것. `-WindowStyle Hidden` 단독 사용은 창이 잠깐 뜰 수 있어 금지한다 (`.githooks/check-headless.sh` 검사). 레거시를 가져올 때 비방해 원칙과 대조하고, 포커스·화면을 뺏는 동작은 대체 수단으로 바꾼다.
-- **채팅 앱 UI 자동화 호출**: `desktop`을 쓰는 중에는 창 포커스·클립보드를 건드리는 전송 경로(`control-chat-ui`의 `send_mode` 미지정 `chat_send`, `remote-mcp`의 `pickle_chat_*`)와 창을 앞으로 가져오는 방 열기(카카오톡 등)를 호출하지 않는다. `control-chat-ui`(로컬 MCP)와 `remote-mcp`는 잠금을 공유하지 않으므로 두 통로를 동시에 쓰지 말고 한 번에 한 통로만 쓰며, 도구별 절차는 [control-chat-ui 스킬](../../../.agents/skills/control-chat-ui/SKILL.md)을 따른다.
+- **채팅 앱 UI 자동화 호출**: `desktop`을 쓰는 중에는 창 포커스·클립보드를 건드리는 전송 경로(`control-chat-ui`의 `send_mode` 미지정 `chat_send`, `remote-mcp`의 `pickle_chat_*`)와 창을 앞으로 가져오는 방 열기(카카오톡 등)를 호출하지 않는다. `control-chat-ui`(로컬 MCP)와 `remote-mcp`는 잠금을 공유하지 않으므로 두 통로를 동시에 쓰지 말고 한 번에 한 통로만 쓰며, 도구별 절차는 [control-chat-ui 스킬](../../.agents/skills/control-chat-ui/SKILL.md)을 따른다.
 - **외부 에이전트 stdin 닫기**: SSH·파이프로 외부 에이전트 CLI를 헤드리스 실행할 때는 stdin을 닫을 것 (`< NUL` 등). 닫지 않으면 입력 대기에 걸려 무출력으로 멈춘다. 에이전트 자체 타임아웃 옵션은 강제되지 않을 수 있어 외부 타임아웃을 따로 걸고, 중단 시 프로세스 트리 잔여 0개를 확인할 것.
 - **원격·장비**: 수정 정본은 `~\silent_sdk`@desktop (수정 후 `git status` 확인). 모든 에이전트는 `~/silent_sdk`에서만 작업(없으면 클론, 작업 전 `git fetch origin main`, 복사본 금지, 불가 시 예외 보고). 내부망 우선(실패 시 Tailscale). SSH 설치 후 새 세션 PATH 확인, 명령 진단(설치 → PATH → 권한), 설정 API UTF-8 검증, 테스트 산출물 청소.
 - **능동적 자동화의 원칙**: 지시를 한 번 처리하는 데서 멈추지 말고, 반복 가능한 업무는 스크립트·예약 실행(예약 작업·스케줄러)·감시(웹훅·모니터링) 중 업무에 맞는 형태로 자동화할 것. 매번 사용자 확인을 요구하는 수동 처리로 남기지 말고, 자동화가 불가능하면 사유와 다음 자동화 방안을 기록·보고할 것. 자동화 생성은 승인 범위 안에서 하고, 사용자가 반복 실행을 명시 승인하지 않은 상태 변경·삭제·결제·권한 변경의 확인 절차는 없애지 말 것.
@@ -35,10 +35,10 @@
   4. 입력 데이터 보관 기간이 짧을 것 (보관 안 함 → 30일 보관 순)
   5. 응답 속도가 빠를 것
   6. 추가 API 키나 계정이 필요 없을 것
-- **참고사항**: 입력 데이터를 모델 학습에 쓰지 않을 것 (단, **민감 데이터·개인정보·비공개 코드**가 포함되면 학습·제3자 판매 약관이 있는 무료 모델은 금지. 모델별 약관은 [agent-free-quota-resets.md](../../architecture/agent-free-quota-resets.md) 참고)
+- **참고사항**: 입력 데이터를 모델 학습에 쓰지 않을 것 (단, **민감 데이터·개인정보·비공개 코드**가 포함되면 학습·제3자 판매 약관이 있는 무료 모델은 금지. 모델별 약관은 [agent-free-quota-resets.md](../../docs/architecture/agent-free-quota-resets.md) 참고)
 - **데이터 제공 정책이 있는 에이전트**: Junie·Cline·Freebuff처럼 데이터 제공 정책이 있는 에이전트에게는 비공개·민감 자료를 보내지 말고 공개·무위험 자료만 보낸다.
 - **채팅 첨부 파일**: 채팅 브리지는 첨부 파일의 이름·종류·크기·URL을 모델 프롬프트에 붙여 전달하므로 첨부 URL이 모델 제공자에게도 전달된다. 비밀값·개인정보가 든 파일은 채팅 채널에 올리지 않는다.
-- **동적 선택 원칙 (하드코딩 금지)**: 셋업 시 특정 무료 모델명을 고정하지 말고, 가용 모델 목록을 실행 시점에 조회해 무료(`free` / `$0`) + 도구 호출 가능 후보 중 위 우선순위 1위를 선택한다([free-model-check 스킬](../../../.agents/skills/free-model-check/SKILL.md)). 목록 조회 API/명령이 없는 CLI만 현재 확인된 무료 1위 + 재확인 주석을 폴백으로 둔다.
+- **동적 선택 원칙 (하드코딩 금지)**: 셋업 시 특정 무료 모델명을 고정하지 말고, 가용 모델 목록을 실행 시점에 조회해 무료(`free` / `$0`) + 도구 호출 가능 후보 중 위 우선순위 1위를 선택한다([free-model-check 스킬](../../.agents/skills/free-model-check/SKILL.md)). 목록 조회 API/명령이 없는 CLI만 현재 확인된 무료 1위 + 재확인 주석을 폴백으로 둔다.
 
 ## 위임·모니터링
 
@@ -55,14 +55,14 @@
 - 공통 규칙 사본을 `.claude/` 같은 에이전트 전용 폴더에 만들지 말 것
 - **스킬 원본 위치**: `.agents/skills/<이름>/SKILL.md` (`.claude/`는 git 미추적, `.claude/skills`는 `.agents/skills`를 가리키는 junction)
   - frontmatter에 `name`(폴더명과 동일, 영문 소문자·숫자·`-`), `description`(쓰는 작업을 좁고 구체적으로. 넓으면 상관없는 작업에서도 본문을 불러와 토큰이 낭비됨), `metadata`(`author`·`origin`: `custom` / `adapted` / `external`, 외부·참고 시 `source` URL)를 넣고 본문은 한글로 쓸 것
-  - 스킬에는 규칙을 다시 적지 말고 **절차만** 담을 것. 스킬과 규칙·지침이 충돌하면 `지침(AGENTS.md) > 규칙(docs/agent/rules/) > 스킬(.agents/skills/)` 우선순위를 따르고, 충돌을 보고한 뒤 스킬을 고칠 것. 실제 작업에서 얻은 것만 담고, 모델이 이미 아는 일반 지식이나 해보지 않은 추측은 넣지 않으며, 처음 하는 작업은 스킬 없이 진행한 뒤 반복된 절차·함정·확인한 명령을 사용자 확인 후 추가할 것
+  - 스킬에는 규칙을 다시 적지 말고 **절차만** 담을 것. 스킬과 규칙·지침이 충돌하면 `지침(AGENTS.md) > 규칙(.silent/rules/) > 스킬(.agents/skills/)` 우선순위를 따르고, 충돌을 보고한 뒤 스킬을 고칠 것. 실제 작업에서 얻은 것만 담고, 모델이 이미 아는 일반 지식이나 해보지 않은 추측은 넣지 않으며, 처음 하는 작업은 스킬 없이 진행한 뒤 반복된 절차·함정·확인한 명령을 사용자 확인 후 추가할 것
   - 같은 도메인의 절차가 여러 개면 도메인 묶음 스킬 하나에 `SKILL.md`(색인)와 `steps/`·`references/`로 나눠 두고, 묶음 `SKILL.md`의 표에서 각 파일로 링크할 것. 단계·참고 파일은 `SKILL.md`가 아니므로 frontmatter `name` 일치 검사 대상이 아니다
-  - 외부에서 가져온 스킬(`adapted`·`external`)은 `docs/agent/skills-lock.json`에 이름·출처 커밋·라이선스·도입일·로컬 해시를 등록할 것 (출처 URL 정본은 frontmatter `source`). skills CLI로 프로젝트 범위에 설치한 외부 스킬은 원본 그대로 두고 루트 `skills-lock.json`에만 기록하며 frontmatter `metadata`를 고치지 말 것(`list-skills`는 이 기록을 `external`(락 등록)로 분류)
+  - 외부에서 가져온 스킬(`adapted`·`external`)은 `.silent/skills-lock.json`에 이름·출처 커밋·라이선스·도입일·로컬 해시를 등록할 것 (출처 URL 정본은 frontmatter `source`). skills CLI로 프로젝트 범위에 설치한 외부 스킬은 원본 그대로 두고 루트 `skills-lock.json`에만 기록하며 frontmatter `metadata`를 고치지 말 것(`list-skills`는 이 기록을 `external`(락 등록)로 분류)
   - 외부 원본을 고치지 않고 그대로 두는 스킬은 `.agents/skills/<이름>/upstream/`에 원문을, 같은 폴더의 `SKILL.md`에는 한글 진입점과 `metadata.source`를, `UPSTREAM.md`에는 출처 커밋·라이선스·검토 결과를 둘 것(`SKILL_DIR`은 `upstream/`)
   - 스킬을 쓰는 스크립트는 `.agents/skills/`가 없어도 실패하지 않게 만들 것
-  - 스킬 목록(`.agents/skills/README.md`)은 `python3 tools/list-skills/list_skills.py --write`가 각 `SKILL.md` frontmatter와 `docs/agent/skills-lock.json`, 루트 `skills-lock.json`에서 자동 생성한다. 직접 고치지 말고 원본을 고친 뒤 다시 생성할 것(조회 `--origin`, JSON `--format json`, 최신성 `--check`)
-  - `skill-creator`는 Claude Code는 전역 플러그인 원본(`example-skills:skill-creator`), 나머지 에이전트는 저장소 공유본(`.agents/skills/skill-creator/`)을 참조할 것. 만드는 절차는 [skill-creator](../../../.agents/skills/skill-creator/SKILL.md)를 따른다
-- 새 에이전트를 추가하거나 지침·스킬·서브에이전트·MCP 등록 구조를 바꿀 때는 [AI 에이전트 워크스페이스 문서 구조](../../architecture/agent-workspace-structure.md)를 먼저 읽고 바뀐 구조를 반영할 것
+  - 스킬 목록(`.agents/skills/README.md`)은 `python3 tools/list-skills/list_skills.py --write`가 각 `SKILL.md` frontmatter와 `.silent/skills-lock.json`, 루트 `skills-lock.json`에서 자동 생성한다. 직접 고치지 말고 원본을 고친 뒤 다시 생성할 것(조회 `--origin`, JSON `--format json`, 최신성 `--check`)
+  - `skill-creator`는 Claude Code는 전역 플러그인 원본(`example-skills:skill-creator`), 나머지 에이전트는 저장소 공유본(`.agents/skills/skill-creator/`)을 참조할 것. 만드는 절차는 [skill-creator](../../.agents/skills/skill-creator/SKILL.md)를 따른다
+- 새 에이전트를 추가하거나 지침·스킬·서브에이전트·MCP 등록 구조를 바꿀 때는 [AI 에이전트 워크스페이스 문서 구조](../../docs/architecture/agent-workspace-structure.md)를 먼저 읽고 바뀐 구조를 반영할 것
 - **AI 에이전트 애드온**:
   - 에이전트 설치 모듈과 애드온 모듈을 나누고, CLI 동반 애드온(`OpenCLI`, `agent-browser` 등)은 `setup-<도구>` 모듈 하나로 묶어 중복 등록하지 말 것
   - 지침서(공통 규칙 연결)는 공용 라이브러리(`lib-agent-rules.ps1`)에 본문·대상표를 두고 각 에이전트 설치 모듈이 자기 규칙만 적용할 것
@@ -73,7 +73,7 @@
 ## 4. 전체 셋업 공통 동작 및 `README` 형식
 
 - **전체 셋업**: 스크립트는 기능별 모듈로 나누고, 재실행 시 완료 항목은 안전하게 `SKIP`(일부 누락 시 빠진 부분만 복구)하며, 하나가 실패해도 계속 진행해 끝에 `OK`/`SKIP`/`FAIL` 요약을 보여줄 것
-- 세부 작성 기준(진입점 나열, 로그 경로, SKIP 판정·권한·PATH·환경 분기)은 [ps-setup-module 스킬](../../../.agents/skills/device-setup/references/ps-setup-module.md)을 따름
+- 세부 작성 기준(진입점 나열, 로그 경로, SKIP 판정·권한·PATH·환경 분기)은 [ps-setup-module 스킬](../../.agents/skills/device-setup/references/ps-setup-module.md)을 따름
 - **Linux/bash 공통 모듈 규칙**:
   - 기능 하나당 `scripts/setup_<기능>.sh` 모듈 하나로 만들고, `setup.sh`의 `modules` 목록(와일드카드 금지)과 `README.md`(`### <기능>`, `- Setup:`, `다시 실행 시:`)에 함께 추가
   - `#!/usr/bin/env bash`, `set -euo pipefail`, 멱등 실행, 대화형 질문 금지(`DEBIAN_FRONTEND=noninteractive`)

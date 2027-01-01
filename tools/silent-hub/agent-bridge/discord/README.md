@@ -126,7 +126,7 @@ Copilot CLI는 데스크톱 로컬 실행이고 SSH 헤드리스 실행이 안 �
 - 채널 전체 응답이 필요하면 `config.json`에서 `respond_to_all_channel_messages`를 `true`로 바꾸고,
   각 봇의 Developer Portal `Bot` 페이지에서 `MESSAGE_CONTENT` 인텐트도 켠다.
   한쪽만 켜면 Gateway가 종료 코드 `4014`로 닫힌다.
-- 첨부 파일이 있는 메시지는 파일 이름·종류·크기·URL을 프롬프트에 붙여 에이전트에게 전달한다. 첨부 URL은 모델 제공자에게도 전달된다(민감 파일 첨부 기준: [device-and-setup.md §2](../../../../docs/agent/rules/device-and-setup.md#2-ai-모델-선택)).
+- 첨부 파일이 있는 메시지는 파일 이름·종류·크기·URL을 프롬프트에 붙여 에이전트에게 전달한다. 첨부 URL은 모델 제공자에게도 전달된다(민감 파일 첨부 기준: [device-and-setup.md §2](../../../../.silent/rules/device-and-setup.md#2-ai-모델-선택)).
 - 발신자와 답글 대상 맥락을 프롬프트 앞에 붙인다. 그 밖의 대화 이력은 전달하지 않는 무상태 방식이다.
 - 10분보다 오래된 메시지는 뒤늦게 답하지 않고 건너뛴다. 전송에 실패한 메시지는 resume 재전송 때 다시 시도할 수 있다.
 - 에이전트 답장에 `[[attach: 파일명]]` 줄이 있으면 첨부 파일로 보낸다.
@@ -178,7 +178,7 @@ Copilot CLI는 데스크톱 로컬 실행이고 SSH 헤드리스 실행이 안 �
 ## `@everyone`·`@here` 정책 및 운영 제약
 
 - **지시자 `@everyone`·`@here`**: 관리자급(`respond_to_everyone: true`) 프로필만 확인 답장하고, 나머지 에이전트는 `contextual_participation`이 켜져 있어도 답하지 않는다. 개별 멘션·답글이 함께 있으면 해당 봇은 개별 지정으로 답한다.
-- **에이전트 봇 `@everyone`**: 브리지에서 봇이 보낸 `mention_everyone`은 멘션으로 인정하지 않는다(`skip_bot_no_mention`). 봇의 `@everyone`·`@here` 금지 규칙은 [team-member-guide.md §2](../../../../docs/agent/rules/team-member-guide.md#2-호출응답스레드-맥락)에 있다.
+- **에이전트 봇 `@everyone`**: 브리지에서 봇이 보낸 `mention_everyone`은 멘션으로 인정하지 않는다(`skip_bot_no_mention`). 봇의 `@everyone`·`@here` 금지 규칙은 [team-member-guide.md §2](../../../../.silent/rules/team-member-guide.md#2-호출응답스레드-맥락)에 있다.
 - **권한 상속 함정**: 봇 통합 역할에서 "모든 사람 멘션"을 꺼도 **서버 기본 `@everyone` 역할 권한이 켜져 있으면 봇이 이를 상속**한다. 서버 설정 → 역할 → `@everyone` → "모든 사람 멘션"을 꺼야 봇의 `@everyone` 발송이 실제로 차단된다 (서버 소유자는 끈 뒤에도 사용 가능).
 - **중복 실행 방지**: `bridge.py`를 상대 경로로 실행하면 프로세스 탐지 정규식과 어긋나 옛 프로세스가 남고 브리지가 중복 기동될 수 있다(`offline` 안내가 2회 출력되는 원인). 재시작 확인 절차는 [discord-bot-ops](../../../../.agents/skills/messaging-ops/references/discord-bot-ops.md)에 있다.
 

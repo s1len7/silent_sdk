@@ -1,4 +1,4 @@
-"""Layout regression tests for the `.agents/` (skills only) vs `docs/` (agent + human docs) split."""
+"""Layout regression tests for the `.agents/` (standard) / `.silent/` (repo settings) / `docs/` (human docs) split."""
 
 import importlib.util
 import re
@@ -9,9 +9,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 THIS_FILE = Path(__file__).resolve().relative_to(ROOT).as_posix()
 
-# Non-standard .agents/ paths that moved under docs/ (architecture -> docs/architecture, guides -> docs/guides,
-# rules/agents/output-styles/skills-lock.json -> docs/agent/), plus the retired commands directory
-# that must stay consolidated into `.agents/skills/`. `.agents/README.md` stays in place as the .agents/ entry point.
+# Non-standard .agents/ paths that moved under docs/ (architecture -> docs/architecture, guides -> docs/guides)
+# and then under .silent/ (rules/agents/output-styles/skills-lock.json -> .silent/), plus the retired commands
+# directory that must stay consolidated into `.agents/skills/`. `.agents/README.md` stays in place as the .agents/
+# entry point and `docs/agent/` keeps only its human-readable README.
 STALE_AGENT_PREFIXES = (
     ".agents/architecture",
     ".agents/guides",
@@ -21,6 +22,10 @@ STALE_AGENT_PREFIXES = (
     ".agents/output-styles",
     ".agents/skills-lock.json",
     "docs/agent/commands",
+    "docs/agent/rules",
+    "docs/agent/agents",
+    "docs/agent/output-styles",
+    "docs/agent/skills-lock.json",
 )
 
 # Every former slash command in docs/agent/commands/ maps to a skill of the same name (alias skills keep the
@@ -83,9 +88,9 @@ class DocsLayoutTest(unittest.TestCase):
     def test_llms_txt_indexes_agent_docs(self):
         text = _gen_llms_txt_module().build()
         for expected in (
-            "- [agents/muse](docs/agent/rules/agents/muse.md):",
-            "- [agents/pickle](docs/agent/rules/agents/pickle.md):",
-            "## Rules (`docs/agent/rules/`)",
+            "- [agents/muse](.silent/rules/agents/muse.md):",
+            "- [agents/pickle](.silent/rules/agents/pickle.md):",
+            "## Rules (`.silent/rules/`)",
             "## Skills (`.agents/skills/`)",
             "## Architecture (`docs/architecture/`)",
             "## Guides (`docs/guides/`)",
@@ -105,10 +110,11 @@ class DocsLayoutTest(unittest.TestCase):
     def test_moved_agent_doc_dirs_have_readme(self):
         for rel in (
             ".agents/README.md",
+            ".silent/README.md",
             "docs/agent/README.md",
-            "docs/agent/rules/README.md",
-            "docs/agent/agents/README.md",
-            "docs/agent/output-styles/README.md",
+            ".silent/rules/README.md",
+            ".silent/agents/README.md",
+            ".silent/output-styles/README.md",
             "docs/architecture/README.md",
             "docs/guides/README.md",
         ):
@@ -120,10 +126,11 @@ class DocsLayoutTest(unittest.TestCase):
             "docs/architecture",
             "docs/guides",
             "docs/agent",
-            "docs/agent/rules",
-            "docs/agent/rules/agents",
-            "docs/agent/agents",
-            "docs/agent/output-styles",
+            ".silent",
+            ".silent/rules",
+            ".silent/rules/agents",
+            ".silent/agents",
+            ".silent/output-styles",
         )
         for rel in index_dirs:
             folder = ROOT / rel
@@ -183,6 +190,27 @@ class DocsLayoutTest(unittest.TestCase):
             for prefix in STALE_AGENT_PREFIXES:
                 if prefix in text:
                     hits.append(f"{rel}: {prefix}")
+        self.assertEqual([], hits)
+
+    def test_no_stale_split_docs_agent_path_components(self):
+        # Catch pathlib-style joins like `"docs" / "agent" / "rules"` that plain string scanning misses.
+        listed = subprocess.run(
+            ["git", "ls-files", "-z", "--", "*.py", "*.sh", "*.ps1"],
+            cwd=ROOT,
+            capture_output=True,
+            check=True,
+        ).stdout.decode("utf-8", errors="replace")
+        pattern = re.compile(r"""["']docs["']\s*[/,+]\s*["']agent["']""")
+        hits = []
+        for rel in listed.split("\0"):
+            if not rel or rel == THIS_FILE:
+                continue
+            path = ROOT / rel
+            if not path.is_file():
+                continue
+            text = path.read_bytes().decode("utf-8", errors="ignore")
+            if pattern.search(text):
+                hits.append(rel)
         self.assertEqual([], hits)
 
 

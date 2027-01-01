@@ -51,7 +51,7 @@
   2. **상태 전환·분기** (`info`): `event=state_change`, `from`→`to`와 이유
   3. **외부 경계 호출** (`info`·`debug`): HTTP·프로세스·파일·UI 호출의 결과 코드와 소요 `ms`
   4. **실패·예외·폴백** (`warn`·`error`): 대상·원인·`reason` 포함. 무음 `except`·`catch` 금지 (사유 주석·`silent-log-exception:` 없이 비우지 않음, `.githooks/check-silent-log.sh` 검사)
-- 설계 정본: [`docs/architecture/setup-log-format.md`](../../architecture/setup-log-format.md) / 강제 검사: [`.githooks/check-silent-log.sh`](../../../.githooks/check-silent-log.sh)
+- 설계 정본: [`docs/architecture/setup-log-format.md`](../../docs/architecture/setup-log-format.md) / 강제 검사: [`.githooks/check-silent-log.sh`](../../.githooks/check-silent-log.sh)
 - 로그와 콘솔 출력 메시지는 모두 영어로 작성할 것
 - 수준은 **4개만** 사용: `debug`(문제 분석용 상세), `info`(정상 진행), `warn`(계속 진행 가능한 이상), `error`(작업 실패). `trace`·`fatal` 등은 쓰지 않음 (프로그램 종료 오류도 `error`를 남기고 종료)
 - 메시지는 한 줄로 무엇을 했고 결과가 어떤지 대상 이름·값과 함께 쓸 것 (비밀값 금지)

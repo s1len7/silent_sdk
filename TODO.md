@@ -6,7 +6,7 @@ silent_sdk 개선 작업 목록입니다.
 ## Ongoing(상시)
 <!-- 상시 항목은 완료체크하지 않는다. 상시이기때문 -->
 - [ ] `AGENTS.md` refactoring
-- [ ] `docs/agent/rules/` refactoring
+- [ ] `.silent/rules/` refactoring
 - [ ] `.agents/skills/` refactoring
 
 ## Active

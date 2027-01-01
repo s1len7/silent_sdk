@@ -15,7 +15,7 @@
 
 | 키 | 용도 | 범위·사용처 | 필수 | `.env.example` |
 | --- | --- | --- | --- | --- |
-| `SILENT_SDK_DIR` | 저장소 루트 경로 재정의(기본 `$HOME/silent_sdk`). 환경변수 → `SUDO_USER` 홈 → `$HOME` 순으로 해석한다. | `tools/repo-doctor/env_preflight.py`, `docs/agent/rules/coding-and-logging.md` §11 | 선택 | 아니오 |
+| `SILENT_SDK_DIR` | 저장소 루트 경로 재정의(기본 `$HOME/silent_sdk`). 환경변수 → `SUDO_USER` 홈 → `$HOME` 순으로 해석한다. | `tools/repo-doctor/env_preflight.py`, `.silent/rules/coding-and-logging.md` §11 | 선택 | 아니오 |
 | `SILENT_SDK_ROOT` | silent-hub Slack 브리지가 저장소 루트를 찾는 재정의(기본값은 스크립트 기준 상대 경로). | `tools/silent-hub/agent-bridge/slack/bridge.mjs` | 선택 | 아니오 |
 | `SILENT_LOG_APP` | 로그 앱 이름(기본 `silent_sdk`). | `tools/silent-log/silent-log.sh`, `tools/silent-log/silent-log.ps1`, Python `silent_log.py` | 선택 | 아니오 |
 | `SILENT_LOG_FILE` | `logfmt_file`이 경로 인자를 받지 못할 때 쓰는 기본 로그 파일. | `tools/silent-log/silent-log.sh` | 선택 | 아니오 |
