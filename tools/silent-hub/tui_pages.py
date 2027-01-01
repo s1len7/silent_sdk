@@ -154,11 +154,11 @@ def render_page_frame(view, status, width=100, height=30, color=True, theme=None
             if start + pos == sel:
                 plain = row
                 if color_on:
-                    # 배지 색을 닫는 행 안의 \x1b[0m이 선택 배경을 끊지 않도록 지우고,
-                    # 줄 끝까지 배경을 칠한다 (tui_monitor의 선택 행과 같은 방식)
+                    # 배지 색을 닫는 행 안의 \x1b[0m이 선택 배경·전경을 끊지 않도록
+                    # 같은 선택 색을 다시 걸고, 줄 끝까지 배경을 칠한다 (tui_monitor의 선택 행과 같은 방식)
+                    sel = f"\x1b[{_bg_fg_code(pal['sel_bg'], pal['sel_fg'], True)}m"
                     inner = max(0, width - 2)
-                    plain = _pad(_clip(row, inner).replace("\x1b[0m", ""), inner)
-                    plain = f"\x1b[{_bg_fg_code(pal['sel_bg'], pal['sel_fg'], True)}m{plain}\x1b[0m"
+                    plain = sel + _pad(_clip(row, inner).replace("\x1b[0m", sel), inner) + "\x1b[0m"
                 lines.append("> " + plain)
             else:
                 lines.append("  " + row)

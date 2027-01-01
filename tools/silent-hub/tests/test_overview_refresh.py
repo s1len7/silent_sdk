@@ -48,6 +48,14 @@ class OverviewRefreshTest(unittest.TestCase):
         return core.build_status(str(self.config), force=True, base_dir=str(self.dir),
                                  include_overview=include_overview)
 
+    def _wait_refresh_idle(self):
+        for _ in range(100):
+            with core_status._lock:
+                if not core_status._overview["refreshing"]:
+                    return True
+            time.sleep(0.02)
+        return False
+
     def test_include_overview_refreshes_cached_overview_now(self):
         with mock.patch.object(core_status, "refresh_overview",
                                return_value=dict(NEW)) as refresh:
@@ -77,14 +85,36 @@ class OverviewRefreshTest(unittest.TestCase):
             self.assertTrue(called.wait(2))
         # 폴링 응답은 기다리지 않고 이전 캐시값을 돌려준다
         self.assertEqual(status["overview"]["tasks"], OLD["tasks"])
-        for _ in range(100):
-            with core_status._lock:
-                if core_status._overview["data"].get("tasks") == NEW["tasks"]:
-                    break
-            time.sleep(0.02)
+        # 워커가 데이터를 출판한 뒤 refreshing을 내려놓을 때까지 기다린다
+        self.assertTrue(self._wait_refresh_idle())
         with core_status._lock:
             self.assertEqual(core_status._overview["data"]["tasks"], NEW["tasks"])
-            self.assertFalse(core_status._overview["refreshing"])
+
+    def test_background_result_older_than_forced_does_not_overwrite(self):
+        core_status._overview.update({"at": 0.0, "data": dict(OLD)})
+        started = threading.Event()
+        release = threading.Event()
+        older = {"tasks": [{"name": "stale-task", "state": "Ready"}],
+                 "processes": [{"name": "stale.exe", "pid": 3, "mem": 3, "summary": ""}]}
+
+        def slow_refresh():
+            started.set()
+            release.wait(2)
+            return dict(older)
+
+        with mock.patch.object(core_status, "refresh_overview", side_effect=slow_refresh):
+            # 폴링이 오래된 상태를 읽는 백그라운드 갱신을 시작한다
+            self._build(include_overview=False)
+            self.assertTrue(started.wait(2))
+            # 백그라운드 갱신이 끝나기 전에 [R] 새로고침이 새 값을 저장한다
+            with mock.patch.object(core_status, "refresh_overview",
+                                   return_value=dict(NEW)):
+                status = self._build(include_overview=True)
+            self.assertEqual(status["overview"]["tasks"], NEW["tasks"])
+            release.set()
+            self.assertTrue(self._wait_refresh_idle())
+        with core_status._lock:
+            self.assertEqual(core_status._overview["data"]["tasks"], NEW["tasks"])
 
     def test_include_overview_failure_keeps_cached_overview(self):
         with mock.patch.object(core_status, "refresh_overview",
