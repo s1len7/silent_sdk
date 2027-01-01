@@ -1086,7 +1086,7 @@ $timer.Stop(); $timer.Dispose()
         try {
             Show-TrayNotice '트레이를 재시작합니다...' 'Info'
             Invoke-HubRelaunch
-            try { Stop-MonitorServer; Stop-ModuleTree } catch { Write-Verbose $_.Exception.Message }
+            try { Stop-MonitorServer; Stop-ModuleTree; Close-TuiProcess } catch { Write-Verbose $_.Exception.Message }
             $icon.Visible = $false
             [System.Windows.Forms.Application]::Exit()
         } catch { Write-TrayError 'restart' $_ }
@@ -1097,7 +1097,7 @@ $timer.Stop(); $timer.Dispose()
     Update-TrayMenuTheme
     $menu.ResumeLayout($false)
     $menu.PerformLayout()
-    $e.Add_Click({ try { Stop-MonitorServer } catch { Write-TrayError 'exit' $_ }; $icon.Visible = $false; [System.Windows.Forms.Application]::Exit() })
+    $e.Add_Click({ try { Close-TuiProcess; Stop-MonitorServer } catch { Write-TrayError 'exit' $_ }; $icon.Visible = $false; [System.Windows.Forms.Application]::Exit() })
 }
 
 Read-ServiceList
@@ -1129,7 +1129,7 @@ $timer.Add_Tick({
         $exitFlag = Join-Path $repoRoot 'tmp\tray-exit.flag'
         if (Test-Path $exitFlag) {
             Remove-Item $exitFlag -Force -ErrorAction SilentlyContinue
-            try { Stop-MonitorServer; Stop-ModuleTree } catch { Write-Verbose $_.Exception.Message }
+            try { Stop-MonitorServer; Stop-ModuleTree; Close-TuiProcess } catch { Write-Verbose $_.Exception.Message }
             $icon.Visible = $false
             [System.Windows.Forms.Application]::Exit()
             return
@@ -1274,18 +1274,51 @@ function Invoke-TraySelfUpdate {
 
 $script:tuiProcs = @()
 
+function Show-TuiWindow {
+    # Bring an existing TUI console to the front: SW_RESTORE (9) un-minimizes it,
+    # then SetForegroundWindow gives it keyboard focus.
+    param([System.Diagnostics.Process]$Proc)
+    try {
+        $Proc.Refresh()
+        $hwnd = $Proc.MainWindowHandle
+        if ($hwnd -eq [IntPtr]::Zero) {
+            # Hidden or just-starting console: never spawn a duplicate, only log once.
+            Write-LogConsole 'silent-hub' "tui alive but window handle is 0, skip relaunch pid=$($Proc.Id)"
+            return
+        }
+        if (-not ('SilentHub.TuiWindow' -as [type])) {
+            Add-Type -TypeDefinition @"
+using System;
+using System.Runtime.InteropServices;
+namespace SilentHub {
+    public static class TuiWindow {
+        [DllImport("user32.dll")] public static extern bool ShowWindowAsync(IntPtr hWnd, int nCmdShow);
+        // headless-ok: user double-click on the tray icon focuses the existing TUI console
+        [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);
+    }
+}
+"@
+        }
+        [void][SilentHub.TuiWindow]::ShowWindowAsync($hwnd, 9)
+        # headless-ok: user double-click on the tray icon focuses the existing TUI console
+        [void][SilentHub.TuiWindow]::SetForegroundWindow($hwnd)
+        Write-LogConsole 'silent-hub' "tui focused pid=$($Proc.Id)"
+    } catch { Write-TrayError 'tui-focus' $_ }
+}
+
 function Close-TuiProcess {
     foreach ($p in $script:tuiProcs) {
         try {
             if ($null -ne $p -and -not $p.HasExited) {
-                $p.Kill()
+                # /T also kills the python tui.py child running inside the console wrapper.
+                & taskkill.exe /PID $p.Id /T /F 2>$null | Out-Null
             }
         } catch { Write-Verbose $_.Exception.Message }
     }
     $script:tuiProcs = @()
-    # Also stop any manually started tui.py under this repo folder.
+    # Also stop any manually started tui.py under this repo folder (python child and console wrapper).
     try {
-        Get-CimInstance Win32_Process -Filter "Name='python.exe' OR Name='pythonw.exe'" -ErrorAction SilentlyContinue |
+        Get-CimInstance Win32_Process -Filter "Name='python.exe' OR Name='pythonw.exe' OR Name='powershell.exe'" -ErrorAction SilentlyContinue |
             Where-Object { $_.CommandLine -like '*silent-hub*tui.py*' } |
             ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
     } catch { Write-Verbose $_.Exception.Message }
@@ -1293,6 +1326,13 @@ function Close-TuiProcess {
 
 function Open-Tui {
     try {
+        # Drop dead handles first so a closed TUI window does not block a new one.
+        $script:tuiProcs = @($script:tuiProcs | Where-Object { $null -ne $_ -and -not $_.HasExited })
+        if ($script:tuiProcs.Count -gt 0) {
+            # Singleton: focus the existing TUI instead of opening a second console.
+            Show-TuiWindow -Proc $script:tuiProcs[0]
+            return
+        }
         $python = Resolve-PythonExe
         if (-not $python) {
             Write-LogConsole 'silent-hub' 'WARN python executable not found, TUI not started'
@@ -1304,7 +1344,12 @@ function Open-Tui {
         $commandParts += "'$tuiScript'"
         # headless-ok: user-clicked console
         $proc = Start-Process powershell.exe -PassThru -ArgumentList '-NoProfile', '-Command', ($commandParts -join ' ')
-        if ($null -ne $proc) { $script:tuiProcs += $proc }
+        if ($null -ne $proc) {
+            $script:tuiProcs += $proc
+            # Job Object: closing the tray (even crash/force kill) closes the TUI tree too.
+            Register-ChildProcess -Proc $proc -Label 'tui'
+            Write-LogConsole 'silent-hub' "tui started pid=$($proc.Id)"
+        }
     } catch { Write-TrayError 'tui' $_ }
 }
 
@@ -1366,6 +1411,7 @@ Sync-TrayIcon
 Write-LogConsole 'silent-hub' "tray started services=$($script:services.Count) monitor_port=$script:monitorPort"
 [System.Windows.Forms.Application]::Run()
 try { [LayoutFixHotkeyForm]::UnregisterHotKey($script:hotkeyForm.Handle, 1) | Out-Null; $script:hotkeyForm.Dispose() } catch { Write-Verbose $_.Exception.Message }
+Close-TuiProcess
 Stop-AdSkipWatcher
 Stop-AutoResumeWatcher
 Stop-MonitorServer
