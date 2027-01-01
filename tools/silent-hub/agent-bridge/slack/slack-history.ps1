@@ -1,6 +1,6 @@
 ﻿# slack-history helper: read recent Slack channel/thread history for Cline_Bot context
 # Usage:
-#   . "tools/slack-history.ps1"
+#   . "tools/silent-hub/agent-bridge/slack/slack-history.ps1"
 #   Get-SlackHistory -Channel C0CU80HNZC5 -Limit 20
 #   Get-SlackHistory -Channel C0CU80HNZC5 -ThreadTs "1752291590.123456" -Limit 20
 #
@@ -15,10 +15,11 @@
 
 param()
 $script:SlackApiBase = "https://slack.com/api"
-. (Join-Path (Resolve-Path (Join-Path $PSScriptRoot "bw-session")).Path "Get-SilentSecret.ps1")
+$repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..\..')).Path
+. (Join-Path $repoRoot 'tools\bw-session\Get-SilentSecret.ps1')
 
 function Get-SlackBotToken {
-    $envPath = Join-Path -Path $PSScriptRoot -ChildPath "..\.env"
+    $envPath = Join-Path -Path $repoRoot -ChildPath ".env"
     $token = Get-SilentSecret -Name "CLINE_SLACK_BOT_TOKEN" -EnvPath $envPath
     if (-not $token) {
         throw "slack-history: CLINE_SLACK_BOT_TOKEN not found (env, Bitwarden, or .env)"

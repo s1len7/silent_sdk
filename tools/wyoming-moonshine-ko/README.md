@@ -1,5 +1,7 @@
 # wyoming-moonshine-ko
 
+> **상태:** 시험(trial) — HA 한국어 STT 파이프라인 채택 여부를 판정할 때까지 유지한다.
+
 Moonshine tiny-ko(27M, 한국어 전용) STT를 HA Wyoming 연동으로 붙이는 시험 서버.
 
 ## 상태

@@ -26,6 +26,12 @@ Slack (#main-hub)
 표시만 붙으므로, 무응답으로 보이면 스레드를 먼저 확인하십시오. Cline은
 `acp_command`로 ACP 모드에서 실행되며, 브리지는 `/v1/runs`의 완료를 폴링합니다.
 
+## 채널 기록 조회 (`slack-history.ps1`)
+
+같은 폴더의 `slack-history.ps1`을 dot-source하면 `Get-SlackHistory -Channel <ID> [-ThreadTs <ts>] [-Limit N]`로 최근 채널·스레드 기록을 조회할 수 있습니다. 토큰은 `run.ps1`과 같은 순서(환경 변수 → `bw-session` → 저장소 루트 `.env`)로 `CLINE_SLACK_BOT_TOKEN`을 읽습니다.
+
+> 현재 `CLINE_SLACK_BOT_TOKEN`은 Cline 봇 앱 삭제(2026-12-27)로 무효라 그대로는 동작하지 않습니다. 사용하려면 해당 채널에 접근 권한이 있는 유효한 봇 토큰을 `CLINE_SLACK_BOT_TOKEN` 이름으로 공급해야 합니다(스크립트가 읽는 토큰 이름은 이것 하나뿐).
+
 ## 환경 변수
 
 시크릿은 `run.ps1`이 환경 변수 → Bitwarden(`bw-session`) → 저장소 루트

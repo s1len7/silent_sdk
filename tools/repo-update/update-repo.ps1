@@ -17,44 +17,44 @@ if ($RepoRoot -and (Test-Path -LiteralPath $RepoRoot)) {
 Set-Location -LiteralPath $repoRoot
 . (Join-Path $repoRoot 'tools\silent-log\silent-log.ps1')
 
-Write-LogConsole 'update-repository' "Repo: $repoRoot"
-Write-LogConsole 'update-repository' "Fetching $Remote/$Branch ..."
+Write-LogConsole 'repo-update' "Repo: $repoRoot"
+Write-LogConsole 'repo-update' "Fetching $Remote/$Branch ..."
 & git fetch $Remote $Branch
 if ($LASTEXITCODE -ne 0) {
-    Write-LogConsole 'update-repository' 'git fetch failed. Check network or credentials.'
+    Write-LogConsole 'repo-update' 'git fetch failed. Check network or credentials.'
     exit 1
 }
 
 $localHead = (& git rev-parse HEAD).Trim()
 $remoteHead = (& git rev-parse "$Remote/$Branch").Trim()
 if ($localHead -eq $remoteHead) {
-    Write-LogConsole 'update-repository' "Already up to date ($($localHead.Substring(0, 7)))."
+    Write-LogConsole 'repo-update' "Already up to date ($($localHead.Substring(0, 7)))."
     exit 0
 }
 
-Write-LogConsole 'update-repository' "Attempting safe fast-forward pull ..."
+Write-LogConsole 'repo-update' "Attempting safe fast-forward pull ..."
 & git pull --ff-only $Remote $Branch
 if ($LASTEXITCODE -eq 0) {
     $newHead = (& git rev-parse --short HEAD).Trim()
-    Write-LogConsole 'update-repository' "Updated cleanly to $newHead."
+    Write-LogConsole 'repo-update' "Updated cleanly to $newHead."
     exit 0
 }
 
 $trackedDirty = (& git status --porcelain --untracked-files=no)
 if (-not $trackedDirty) {
-    Write-LogConsole 'update-repository' "Trying safe automatic rebase (no tracked local edits) ..."
+    Write-LogConsole 'repo-update' "Trying safe automatic rebase (no tracked local edits) ..."
     & git pull --rebase $Remote $Branch
     if ($LASTEXITCODE -eq 0) {
         $newHead = (& git rev-parse --short HEAD).Trim()
-        Write-LogConsole 'update-repository' "Rebased cleanly onto $Remote/$Branch ($newHead)."
+        Write-LogConsole 'repo-update' "Rebased cleanly onto $Remote/$Branch ($newHead)."
         exit 0
     }
-    Write-LogConsole 'update-repository' "Automatic rebase hit a conflict; aborting safely ..."
+    Write-LogConsole 'repo-update' "Automatic rebase hit a conflict; aborting safely ..."
     & git rebase --abort | Out-Null
 }
 
 Write-Host ''
-Write-LogConsole 'update-repository' 'Fast-forward was not possible (local changes or diverged history).'
+Write-LogConsole 'repo-update' 'Fast-forward was not possible (local changes or diverged history).'
 Write-Host 'Modified / untracked files:' -ForegroundColor Cyan
 & git status --short
 Write-Host ''
@@ -68,21 +68,21 @@ $choice = Read-Host 'Select [1-4]'
 switch ($choice.Trim()) {
     '1' {
         $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
-        Write-LogConsole 'update-repository' "Stashing local changes (update-repo-$stamp) ..."
+        Write-LogConsole 'repo-update' "Stashing local changes (update-repo-$stamp) ..."
         & git stash push -u -m "update-repo-$stamp"
         if ($LASTEXITCODE -ne 0) { exit 1 }
         & git pull --ff-only $Remote $Branch
         if ($LASTEXITCODE -ne 0) {
-            Write-LogConsole 'update-repository' 'pull --ff-only still failed. Changes remain safely in git stash.'
+            Write-LogConsole 'repo-update' 'pull --ff-only still failed. Changes remain safely in git stash.'
             exit 1
         }
-        Write-LogConsole 'update-repository' 'Restoring stashed changes ...'
+        Write-LogConsole 'repo-update' 'Restoring stashed changes ...'
         & git stash pop
         if ($LASTEXITCODE -ne 0) {
-            Write-LogConsole 'update-repository' 'Merge conflict during stash pop. Resolve conflicts manually or rerun and choose [2].'
+            Write-LogConsole 'repo-update' 'Merge conflict during stash pop. Resolve conflicts manually or rerun and choose [2].'
             exit 1
         }
-        Write-LogConsole 'update-repository' 'Updated and local changes reapplied.'
+        Write-LogConsole 'repo-update' 'Updated and local changes reapplied.'
     }
     '2' {
         $agent = $null
@@ -93,11 +93,11 @@ switch ($choice.Trim()) {
             }
         }
         if (-not $agent) {
-            Write-LogConsole 'update-repository' 'No local agent CLI found (checked: junie, claude, cline).'
+            Write-LogConsole 'repo-update' 'No local agent CLI found (checked: junie, claude, cline).'
             exit 1
         }
         $prompt = "Safely sync this repository with $Remote/$Branch while preserving local edits. Inspect git status and git log --oneline -5 before changing anything. Do not force-push or discard local work."
-        Write-LogConsole 'update-repository' "Handing off to '$agent' ..."
+        Write-LogConsole 'repo-update' "Handing off to '$agent' ..."
         if ($agent -eq 'junie') {
             & junie -p $prompt
         } elseif ($agent -eq 'claude') {
@@ -107,12 +107,12 @@ switch ($choice.Trim()) {
         }
     }
     '3' {
-        Write-LogConsole 'update-repository' "Commits on $Remote/$Branch not in HEAD:"
+        Write-LogConsole 'repo-update' "Commits on $Remote/$Branch not in HEAD:"
         & git --no-pager log --oneline "HEAD..$Remote/$Branch"
-        Write-LogConsole 'update-repository' "Local commits not on ${Remote}/${Branch}:"
+        Write-LogConsole 'repo-update' "Local commits not on ${Remote}/${Branch}:"
         & git --no-pager log --oneline "$Remote/${Branch}..HEAD"
     }
     default {
-        Write-LogConsole 'update-repository' 'Cancelled. No changes made.'
+        Write-LogConsole 'repo-update' 'Cancelled. No changes made.'
     }
 }
