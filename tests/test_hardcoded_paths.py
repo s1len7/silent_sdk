@@ -89,6 +89,21 @@ ALLOWED = {
         "user-home",
         _p("/home", "user"),
     ): "generic placeholder in a unit test fixture",
+    (
+        "tools/silent-hub/tests/test_repo_task_filter.py",
+        "program-files",
+        _p("C:", "Program Files"),
+    ): "synthetic Windows scheduled-task fixture (third-party task paths) in a unit test",
+    (
+        "tools/silent-hub/tests/test_repo_task_filter.py",
+        "user-home",
+        _p("C:", "Users", "user"),
+    ): "generic placeholder in a unit test fixture",
+    (
+        "tools/silent-hub/tests/test_repo_task_filter.py",
+        "user-home",
+        _p("C:", "Users", "me"),
+    ): "generic placeholder in a unit test fixture",
 }
 
 
