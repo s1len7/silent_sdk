@@ -31,7 +31,7 @@ if (( shell_env_changed )); then did_work=1; fi
 if ! command -v graphify >/dev/null 2>&1; then
     if ! command -v uv >/dev/null 2>&1; then
         log_console 'setup_graphify' "Installing uv (official installer, ~/.local/bin)"
-        curl -LsSf https://astral.sh/uv/install.sh | sh
+        curl -LsSf --max-time 60 https://astral.sh/uv/install.sh | sh
         if ! command -v uv >/dev/null 2>&1; then
             log_console 'setup_graphify' "uv not found after install: $LOCAL_BIN/uv" >&2
             exit 1

@@ -74,7 +74,7 @@ else
     apt-get update
     DEBIAN_FRONTEND=noninteractive apt-get install -y ca-certificates curl
     install -m 0755 -d /etc/apt/keyrings
-    curl -fsSL https://download.docker.com/linux/debian/gpg -o "$keyring"
+    curl -fsSL --max-time 30 https://download.docker.com/linux/debian/gpg -o "$keyring"
     chmod a+r "$keyring"
     printf '%s\n' \
         "Types: deb" \

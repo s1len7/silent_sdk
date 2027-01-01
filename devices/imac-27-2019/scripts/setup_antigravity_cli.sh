@@ -41,7 +41,7 @@ else
         *) log_console 'setup_antigravity_cli' "Unsupported architecture: $(uname -m)" >&2; exit 1 ;;
     esac
 
-    manifest="$(curl -fsSL "$manifest_base/manifests/${os}_${arch}.json")"
+    manifest="$(curl -fsSL --max-time 30 "$manifest_base/manifests/${os}_${arch}.json")"
     # jq 없이 매니페스트에서 값만 꺼냄 (macOS 기본 환경)
     json_value() {
         printf '%s\n' "$1" | sed -n 's/.*"'"$2"'"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p'
@@ -58,7 +58,7 @@ else
     trap 'rm -rf "$tmp_dir"' EXIT
     payload="$tmp_dir/download"
     log_console 'setup_antigravity_cli' "Downloading Antigravity CLI $version"
-    curl -fsSL "$url" -o "$payload"
+    curl -fsSL --max-time 600 "$url" -o "$payload"
 
     actual="$(shasum -a 512 "$payload" | cut -d' ' -f1)"
     if [[ "$actual" != "$sha512" ]]; then

@@ -41,7 +41,7 @@ if [[ -L "$bw_path" || ! -x "$bw_path" ]]; then
     log_console 'setup_bitwarden_cli' "Installing the Bitwarden CLI (official native executable, ~/.local/bin)"
     work_dir="$(mktemp -d)"
     trap 'rm -rf "$work_dir"' EXIT
-    curl -fL --progress-bar -o "$work_dir/bw.zip" 'https://bitwarden.com/download/?app=cli&platform=macos'
+    curl -fL --progress-bar --max-time 600 -o "$work_dir/bw.zip" 'https://bitwarden.com/download/?app=cli&platform=macos'
     log_console 'setup_bitwarden_cli' "Extracting bw.zip"
     unzip -o -q "$work_dir/bw.zip" -d "$work_dir/extract"
     extracted="$work_dir/extract/bw"

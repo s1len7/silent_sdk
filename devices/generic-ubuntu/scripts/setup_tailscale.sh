@@ -59,8 +59,8 @@ else
     repo_url="https://pkgs.tailscale.com/stable/$repo_name/$codename"
     log_console 'setup_tailscale' "[1/3] Adding the Tailscale repository ($repo_url) and installing tailscale"
     run_root mkdir -p --mode=0755 /usr/share/keyrings
-    curl -fsSL "$repo_url.noarmor.gpg" | run_root tee "$keyring" >/dev/null
-    curl -fsSL "$repo_url.tailscale-keyring.list" | run_root tee "$sources_list" >/dev/null
+    curl -fsSL --max-time 30 "$repo_url.noarmor.gpg" | run_root tee "$keyring" >/dev/null
+    curl -fsSL --max-time 30 "$repo_url.tailscale-keyring.list" | run_root tee "$sources_list" >/dev/null
     run_root apt-get update
     DEBIAN_FRONTEND=noninteractive run_root apt-get install -y tailscale
 fi

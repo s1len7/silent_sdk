@@ -90,8 +90,9 @@ fi
 
 # 1. Ubuntu 공식 cloud 이미지 다운로드와 체크섬 확인
 log_console 'setup_vm_ubuntu_docker' "[1/5] Downloading the Ubuntu 24.04 cloud image"
-curl -fL --retry 3 -o "$work/image.img" "$image_url"
-expected="$(curl -fsSL "$sums_url" | awk '$2 == "*noble-server-cloudimg-amd64.img" { print $1 }')"
+# 600MB cloud image: allow up to 30 minutes
+curl -fL --retry 3 --max-time 1800 -o "$work/image.img" "$image_url"
+expected="$(curl -fsSL --max-time 30 "$sums_url" | awk '$2 == "*noble-server-cloudimg-amd64.img" { print $1 }')"
 actual="$(sha256sum "$work/image.img" | awk '{ print $1 }')"
 if [[ -z "$expected" || "$expected" != "$actual" ]]; then
     log_console 'setup_vm_ubuntu_docker' "Checksum mismatch for the cloud image (expected ${expected:-none}, got $actual)" >&2

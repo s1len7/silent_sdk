@@ -102,7 +102,7 @@ if ($kiroPath -and -not $userPathHasBin) {
 
 Write-LogConsole 'setup-kiro-cli' 'Installing Kiro CLI (official installer)'
 $installer = Join-Path $env:TEMP 'kiro-cli-install.ps1'
-Invoke-WebRequest 'https://cli.kiro.dev/install.ps1' -OutFile $installer -UseBasicParsing
+Invoke-WebRequest 'https://cli.kiro.dev/install.ps1' -OutFile $installer -UseBasicParsing -TimeoutSec 60
 $installLog = Join-Path $logDir 'kiro-cli-install.log'
 $previous = $ErrorActionPreference
 $ErrorActionPreference = 'Continue'

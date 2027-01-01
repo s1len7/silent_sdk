@@ -55,7 +55,7 @@ if (-not (Test-Path $exe)) {
     $exe = Join-Path $HOME "Desktop\$exeName"
     if (-not (Test-Path $exe)) {
         $zip = Join-Path $env:TEMP 'AutoLogon.zip'
-        Invoke-WebRequest 'https://download.sysinternals.com/files/AutoLogon.zip' -OutFile $zip
+        Invoke-WebRequest 'https://download.sysinternals.com/files/AutoLogon.zip' -OutFile $zip -TimeoutSec 300
         $dir = Join-Path $env:TEMP 'AutoLogon'
         Expand-Archive $zip -DestinationPath $dir -Force
         Copy-Item (Join-Path $dir $exeName) $exe -Force

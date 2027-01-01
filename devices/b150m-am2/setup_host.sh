@@ -38,8 +38,8 @@ if [[ ! -f "${BASH_SOURCE[0]:-}" ]]; then
         module_dir="$(mktemp -d)"
         raw_url=https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/b150m-am2/scripts
         mkdir -p "$module_dir/host"
-        if ! curl -fsSL "$raw_url/lib.sh" -o "$module_dir/lib.sh" \
-            || ! curl -fsSL "$raw_url/host/setup_pve_repo.sh" -o "$module_dir/host/setup_pve_repo.sh"; then
+        if ! curl -fsSL --max-time 60 "$raw_url/lib.sh" -o "$module_dir/lib.sh" \
+            || ! curl -fsSL --max-time 60 "$raw_url/host/setup_pve_repo.sh" -o "$module_dir/host/setup_pve_repo.sh"; then
             rm -rf "$module_dir"
             log_console 'setup_host' "Failed to download the repository setup module" >&2
             exit 1

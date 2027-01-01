@@ -156,7 +156,7 @@ if ($UserScope -and (Test-Path "$machineDir\node.exe")) {
 
 # 최신 LTS를 고름. zip과 MSI가 같은 버전을 쓰게 함
 $fileKind = if ($UserScope) { 'win-x64-zip' } else { 'win-x64-msi' }
-$index = Invoke-RestMethod 'https://nodejs.org/dist/index.json' -UseBasicParsing
+$index = Invoke-RestMethod 'https://nodejs.org/dist/index.json' -UseBasicParsing -TimeoutSec 30
 $release = $index | Where-Object { $_.lts -and $_.files -contains $fileKind } | Select-Object -First 1
 if (-not $release) { throw "no Node.js LTS release with $fileKind found" }
 

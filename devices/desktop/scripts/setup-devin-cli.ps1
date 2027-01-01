@@ -99,7 +99,7 @@ if ($devinPath -and -not $userPathHasBin) {
 
 Write-LogConsole 'setup-devin-cli' 'Installing Devin CLI (official installer)'
 $installer = Join-Path $env:TEMP 'devin-cli-install.ps1'
-Invoke-WebRequest 'https://static.devin.ai/cli/setup.ps1' -OutFile $installer -UseBasicParsing
+Invoke-WebRequest 'https://static.devin.ai/cli/setup.ps1' -OutFile $installer -UseBasicParsing -TimeoutSec 60
 # The official installer ends by running the interactive 'devin setup' login
 # wizard, which hangs an unattended setup and mixes install with sign-in.
 # Remove that one line; sign-in stays a separate first-use step. If the line

@@ -56,7 +56,7 @@ if [ -z "${TELEGRAM_BOT_TOKEN:-}" ] || [ -z "${TELEGRAM_CHAT_ID:-}" ]; then
   exit 0
 fi
 msg="[silent-oracle-1] 사용률 낮음: CPU ${cpu}%, 메모리 ${mem}% (기준 ${THRESHOLD}% 미만). 유휴 회수 조건에 가까워질 수 있습니다."
-curl -s -o /dev/null -w "telegram %{http_code}\n" \
+curl -s --max-time 30 -o /dev/null -w "telegram %{http_code}\n" \
   "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" \
   --data-urlencode "chat_id=${TELEGRAM_CHAT_ID}" \
   --data-urlencode "text=${msg}"

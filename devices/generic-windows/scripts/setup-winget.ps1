@@ -49,7 +49,7 @@ if ($version) {
 }
 
 # Bundle, dependencies and the license file (its name contains a hash) from the latest release
-$release = Invoke-RestMethod https://api.github.com/repos/microsoft/winget-cli/releases/latest -UseBasicParsing
+$release = Invoke-RestMethod https://api.github.com/repos/microsoft/winget-cli/releases/latest -UseBasicParsing -TimeoutSec 30
 $asset = @{}
 foreach ($pattern in '*.msixbundle', 'DesktopAppInstaller_Dependencies.zip', '*_License1.xml') {
     $asset[$pattern] = $release.assets | Where-Object name -like $pattern | Select-Object -First 1
