@@ -69,6 +69,8 @@ def build() -> str:
 
     lines.extend(["", "## Commands (`.agents/commands/`)"])
     for p in sorted((ROOT / ".agents" / "commands").glob("*.md")):
+        if p.name == "README.md":
+            continue
         fm = _frontmatter(p)
         desc = fm.get("description", _first_heading(p)).replace("\n", " ").strip()
         lines.append(f"- [/{p.stem}](.agents/commands/{p.name}): {desc}")
