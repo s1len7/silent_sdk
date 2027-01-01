@@ -380,7 +380,7 @@ def _m11_copy_file_exclusive(src, target):
     except Exception:
         try:
             os.unlink(str(target))
-        except OSError:
+        except OSError:  # cleanup failure must not hide the original copy error
             pass
         raise
     shutil.copystat(str(src), str(target))
