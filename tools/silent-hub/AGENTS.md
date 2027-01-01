@@ -28,6 +28,8 @@ README는 비개발자 표현으로 쓰고, 기술적인 내용은 이 문서에
 - Nexus 채팅 로그의 정본은 `core_chat.py`와 `tmp/nexus-chat.jsonl`이다. TUI(`tui.py`)와 웹 서버(`monitor-server.py`·`web/tui_page.py`), `GET /api/chat`이 모두 같은 저장소를 쓰고, 넣기 전·읽을 때 비밀값/토큰을 `mask_chat_secrets`로 가린다. 화면별 메모리 목록을 따로 영속화하지 말고 `core.chat_log_append`·`chat_log_load`·`chat_log_lines`를 거친다.
 - 하위 `core_*.py`는 다른 하위 모듈의 함수나 기본 경로(`HERE`)를 호출할 때 `core` 파사드를 호출 시점에(`_core()`) 거친다. 그래서 테스트가 `core.list_processes`·`core.stop_service`·`core.HERE`·`core.read_voice_level` 등을 몽키패치해도 예전처럼 동작한다.
 
+- 예약 작업 목록(TUI·웹 `tasks` 화면)은 `core_status.refresh_overview()`가 만든다. Windows에서는 작업 스케줄러 루트 폴더에서 읽되 `is_repo_task()`로 저장소 소속 작업만 표시한다: (1) `tray-config.json`의 `taskName`·`services[].task`·`periodicTasks[].task`·`exemptTasks[].task`(대소문자·공백 무시 이름 일치), (2) 저장소 스크립트가 등록하는 이름(`_REPO_TASK_NAMES`) 또는 `silent_sdk-`·`silent-sdk-` 접두사, (3) 작업 `Actions`(`Execute`·`Arguments`·`WorkingDirectory`)에 저장소 루트 경로나 `silent_sdk`가 포함. OneDrive처럼 무관한 루트 작업은 목록에서 뺀다(블랙리스트가 아닌 허용 목록). 표시 필드는 기존처럼 `name`·`state`·`last`만 유지한다.
+
 ## 화면 전환키
 
 - TUI·웹 공통 화면 전환키는 `tray-config.json`의 `tui.keybindings`(`prevView`/`nextView`, 기본 `left`/`right`)가 단일 정본이다. `core.load_tui_keybindings()`가 기본값과 병합해 읽고(TUI `run_tui`와 웹 `web/tui_page.py` → `SS.keybindings`), 잘못된 설정은 기본값으로 폴백한다.
