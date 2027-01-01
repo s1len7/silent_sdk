@@ -102,16 +102,12 @@
 - Setup: [scripts/setup-powertoys.ps1](../scripts/setup-powertoys.ps1) (최신 버전)
   - 다시 실행 시: 설치돼 있고 아래 설정이 모두 맞으면 건너뜀. 어긋난 설정만 고침
   - 설치 후 환영 창, 새로운 기능(What's new) 창을 띄우지 않음
-  - ZoomIt 활성화 (정책으로 켜서 PowerToys 설정에서 끌 수 없음)
-  - 자동 시작 켜고 FancyZones 활성화
+  - 자동 시작 켜고 FancyZones·ZoomIt·Workspaces 활성화 (설정 파일 `settings.json`이라 PowerToys 설정에서 끌 수 있음)
   - 3번 모니터(Samsung U32J59x 세로 `2160×3840`) 배율 175%, FancyZones 2행 칸(첫 행 2열·둘째 행 1열, 행·열 비율 50/50, 간격 16) 보장. 모니터 식별값은 실행할 때 장비에서 읽어 공개 저장소에 적지 않음. 배율·비율·간격은 [scripts/powertoys.json](../scripts/powertoys.json)에서 바꿈
+  - 배율은 레지스트리 저장값이 아니라 실제 표시 배율을 확인해 다를 때만 적용. 재부팅 때 Windows가 권장 배율로 되돌리는 경우가 있어, 로그온 30초 뒤 동기화만 다시 실행하는 예약 작업 `silent-powertoys-sync`(창·포커스 없음)를 등록함
+  - Workspaces 작업 세트 `work-set`: Muse 3번 모니터 첫 행 왼쪽, 피클 첫 행 오른쪽, Visual Studio Code 3번 모니터 최대화. 이미 켜진 앱은 새로 켜지 않고 창만 제자리로 옮김. 세트 정의(앱 이름·앱 ID·좌표)는 [scripts/powertoys.json](../scripts/powertoys.json)의 `workspace` 절이 정본이고, 셋업이 PowerToys 내부 파일(`%LOCALAPPDATA%\Microsoft\PowerToys\Workspaces\workspaces.json`)과 바탕화면 바로가기 `작업 세트.lnk`로 동기화함. 모니터 구성·창 제목은 실행할 때 캡처해 채우므로 저장소에 적지 않음
+  - 작업 세트 실행 방법: ① 바탕화면 바로가기 `작업 세트` 더블클릭(작업 표시줄·시작 메뉴 고정 가능) ② PowerToys 설정 → Workspaces → 세트 실행 버튼 ③ 커맨드 `PowerToys.WorkspacesCLI.exe launch --name work-set` (목록은 `list`) ④ 단축키는 Workspaces 자체에 없고, 바로가기 속성 → 바로 가기 키에 원하는 키(예: `Ctrl+Alt+W`)를 지정하면 됨. 다른 경로의 설정 파일을 파라미터로 넘겨 실행하는 방법은 없고, PowerToys는 내부 파일만 읽음
 
-<!--
-## ZoomIt
-
-- Setup: [scripts/setup-zoomit.ps1](../scripts/setup-zoomit.ps1) (Program Files 설치, 시작 메뉴 바로가기)
-  - 다시 실행 시: 프로그램과 시작 메뉴 바로가기가 있으면 건너뜀
- -->
 
 ## WinGet
 

@@ -5,9 +5,68 @@
   "layout": {
     "uuid": "{B7E3A1C2-4D5F-4A6B-8C7D-9E0F1A2B3C4D}",
     "name": "monitor3-2rows-top2",
-    "rowsPercentage": [5000, 5000],
-    "columnsPercentage": [5000, 5000],
-    "cellChildMap": [[0, 1], [2, 2]],
+    "rowsPercentage": [
+      5000,
+      5000
+    ],
+    "columnsPercentage": [
+      5000,
+      5000
+    ],
+    "cellChildMap": [
+      [
+        0,
+        1
+      ],
+      [
+        2,
+        2
+      ]
+    ],
     "spacing": 16
+  },
+  "workspace": {
+    "name": "work-set",
+    "shortcutName": "작업 세트",
+    "moveExistingWindows": true,
+    "applications": [
+      {
+        "application": "Muse",
+        "appUserModelId": "Facebook.Muse_8xx8rvfyw5nnt!App",
+        "monitor": 3,
+        "position": {
+          "x": 2576,
+          "y": -1307,
+          "width": 1056,
+          "height": 1850
+        },
+        "maximized": false
+      },
+      {
+        "application": "피클",
+        "appUserModelId": "Pickle.Desktop_kjx22g8qze1fg!Main",
+        "monitor": 3,
+        "position": {
+          "x": 3648,
+          "y": -1307,
+          "width": 1056,
+          "height": 1850
+        },
+        "maximized": false
+      },
+      {
+        "application": "Visual Studio Code",
+        "appUserModelId": "Microsoft.VisualStudioCode",
+        "applicationPath": "%ProgramFiles%\\Microsoft VS Code\\Code.exe",
+        "monitor": 3,
+        "position": {
+          "x": 2552,
+          "y": -1331,
+          "width": 2176,
+          "height": 3856
+        },
+        "maximized": true
+      }
+    ]
   }
 }
