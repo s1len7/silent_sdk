@@ -224,6 +224,7 @@ from core_tui_settings import (
     THEME_NAMES,
     THEMES,
     TUI_CHAT_HEIGHT_MIN,
+    VIEW_ALIASES,
     _is_valid_chat_height,
     _theme_config_path,
     _tui_state_path,
@@ -234,6 +235,7 @@ from core_tui_settings import (
     get_tui_shell_config,
     get_tui_theme,
     load_tui_keybindings,
+    normalize_view,
     save_tui_chat_height,
     save_tui_settings,
     set_tui_theme,
@@ -241,7 +243,8 @@ from core_tui_settings import (
 )
 
 # 탭 순서 단일 정본: 콘솔 표시·클릭·방향키 순환·웹 탭 버튼·숫자키가 전부 이 순서를 쓴다.
-# Storage는 Monitor 안의 하위 뷰(d 키/클릭)라 목록에 없다.
+# 구 Monitor 탭은 Services 탭으로 흡수됐고(VIEW_ALIASES: main/monitor → services),
+# 저장소 용량은 독립 Storage 탭이다(VIEW_ALIASES: repo/repo_size → storage).
 def monitor_port(config_path=None):
     try:
         cfg=json.loads(Path(config_path or DEFAULT_CONFIG_PATH).read_text(encoding="utf-8-sig"))
@@ -249,7 +252,7 @@ def monitor_port(config_path=None):
     except Exception:
         return 8777
 MONITOR_PORT = monitor_port()
-VIEW_ORDER = ("nexus", "monitor", "services", "ssh", "tasks", "agents", "reason", "scrcpy", "m11", "macros", "settings")
+VIEW_ORDER = ("nexus", "services", "storage", "ssh", "tasks", "agents", "reason", "scrcpy", "m11", "macros", "settings")
 
 
 # --- 크로스플랫폼 OS 어댑터(platform_ops.py) 얇은 연결 ---

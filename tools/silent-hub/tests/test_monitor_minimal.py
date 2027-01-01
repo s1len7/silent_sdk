@@ -1,4 +1,4 @@
-"""Monitor 미니멀 개편·로딩 전용 SILENT 배너·4탭·Monitor 내 Storage 통합 회귀 테스트."""
+"""Services 흡수·Storage 독립 탭·로딩 전용 SILENT 배너 회귀 테스트."""
 import json
 import re
 import sys
@@ -32,24 +32,30 @@ def _ss(html):
 
 
 class FourTabLayoutTest(unittest.TestCase):
-    def test_web_tabs_are_four_without_storage(self):
+    def test_web_tabs_take_view_order_with_storage_and_without_monitor(self):
         html = tui_page.page_html(8777)
         buttons = re.findall(r'<button[^>]*data-view="([^"]+)"[^>]*>([^<]+)</button>', html)
-        # 웹 뷰 이름은 core.VIEW_ORDER의 monitor를 main으로 바꾼 것이다(Storage는 Monitor 하위)
-        expected = ["main" if v == "monitor" else v for v in core.VIEW_ORDER]
+        # 웹 뷰 이름은 core.VIEW_ORDER 그대로다(구 Monitor의 main 뷰는 없다)
+        expected = list(core.VIEW_ORDER)
         self.assertEqual([b[0] for b in buttons], expected)
         self.assertEqual([b[1] for b in buttons], [t["label"] for t in tui.APP_SHELL_TABS])
         ss = _ss(html)
         self.assertEqual(ss["views"], expected)
+        self.assertIn("storage", ss["views"])
+        self.assertNotIn("main", ss["views"])
+        self.assertNotIn("monitor", ss["views"])
         self.assertNotIn("repo", ss["views"])
+        self.assertEqual(ss["viewAliases"], {"main": "services", "monitor": "services",
+                                             "repo": "storage", "repo_size": "storage"})
         # 숫자키는 VIEWS 길이(탭 수)까지만 동작한다
         self.assertIn("e.key <= String(VIEWS.length)", PAGE)
-        self.assertIn('VIEW_ORDER = ("nexus", "monitor", "services", "ssh", "tasks", "agents", '
+        self.assertIn('VIEW_ORDER = ("nexus", "services", "storage", "ssh", "tasks", "agents", '
                       '"reason", "scrcpy", "m11", "macros", "settings")',
                       (HERE / "core.py").read_text(encoding="utf-8"))
 
-    def test_tui_cycle_order_matches_four_tabs(self):
-        order = ("nexus", "monitor", "services", "ssh", "tasks", "agents", "reason", "scrcpy", "m11", "macros", "settings")
+    def test_tui_cycle_order_matches_tabs(self):
+        order = ("nexus", "services", "storage", "ssh", "tasks", "agents", "reason", "scrcpy",
+                 "m11", "macros", "settings")
         self.assertEqual(core.VIEW_ORDER, order)
         self.assertEqual([t["view"] for t in tui.APP_SHELL_TABS], list(order))
         for cur, nxt in zip(order, order[1:] + order[:1]):
@@ -57,23 +63,29 @@ class FourTabLayoutTest(unittest.TestCase):
         self.assertEqual(core.step_view("settings", 1), "nexus")
         src = _tui_source(HERE)
         for needle in ("def render_settings_frame(", "settings_view", "APP_SHELL_TABS",
-                       'cur_view = (page_view or ("macros" if macros_view else "settings" if settings_view'):
+                       'cur_view = (page_view or ("storage" if storage_view'):
             self.assertIn(needle, src, needle)
 
-    def test_monitor_storage_summary_and_detail_toggle_are_inside_monitor(self):
-        main_start = PAGE.index('<div id="main">')
+    def test_storage_is_its_own_tab_with_repo_browser(self):
+        services_start = PAGE.index('<div id="services">')
+        storage_start = PAGE.index('<div id="storage">')
         m11_start = PAGE.index('<div id="m11">')
-        main_html = PAGE[main_start:m11_start]
-        self.assertIn('id="storageSummary"', main_html)
-        self.assertIn('id="repo"', main_html)
-        self.assertIn('id="repoList"', main_html)
-        self.assertLess(main_html.index('id="storageSummary"'),
-                        main_html.index('id="repo"'))
-        self.assertIn("toggleStorage", PAGE)
-        self.assertIn("setRepoOpen", PAGE)
-        self.assertIn("view === 'main') toggleStorage()", PAGE)
-        self.assertIn("repoOpen = true; setView('main')", PAGE)
-        self.assertIn("repoOpen = _pv === 'repo'", PAGE)
+        self.assertLess(services_start, storage_start)
+        self.assertLess(storage_start, m11_start)
+        storage_html = PAGE[storage_start:m11_start]
+        for needle in ('id="storageBar"', 'id="repoPath"', 'id="repoUp"', 'id="repoGit"',
+                       'id="repoSort"', 'id="repoRescan"', 'id="repoInfo"', 'id="repoList"'):
+            self.assertIn(needle, storage_html, needle)
+        # Monitor 안 Storage 요약·토글 잔재는 없어졌다
+        self.assertNotIn('id="storageSummary"', PAGE)
+        self.assertNotIn("toggleStorage", PAGE)
+        self.assertNotIn("repoOpen", PAGE)
+        self.assertIn("view === 'storage' ? 'block' : 'none'", PAGE)
+        self.assertIn("if (view === 'storage') refreshRepo(false);", PAGE)
+        # Services 탭에는 인증 배너·업데이트 확인 박스가 남는다
+        services_html = PAGE[services_start:storage_start]
+        self.assertIn('id="tuiAuthBanner"', services_html)
+        self.assertIn('id="monUpd"', services_html)
         # 내부 API 경로(`/api/repo-size`)·`core_repo_size.py` 호환 유지
         self.assertTrue((HERE / "core_repo_size.py").is_file())
         self.assertIn("/api/repo-size", (HERE / "monitor-server.py").read_text(encoding="utf-8"))
@@ -99,7 +111,7 @@ class LoadingBannerTest(unittest.TestCase):
     def test_web_shows_loading_until_monitor_data_arrives_and_spinner_advances(self):
         for needle in ("function showLoading()", "function hideLoading()",
                        "buildLoadingBanner()", "if (!monLoaded) showLoading(); else hideLoading();",
-                       "monLoaded = true;", "if (view !== 'main' || monLoaded) hideLoading();",
+                       "monLoaded = true;", "if (view !== 'services' || monLoaded) hideLoading();",
                        "loadingFrames", "loadingSpin", "classList.remove('hide')",
                        "classList.add('hide')"):
             self.assertIn(needle, PAGE, needle)
@@ -154,7 +166,7 @@ class NexusFocusCollapseWiringTest(unittest.TestCase):
 
 class MonitorMinimalWebToneTest(unittest.TestCase):
     def test_web_monitor_is_minimal_and_selected_row_only_detail(self):
-        main = PAGE[PAGE.index('<div id="main">'):PAGE.index('<div id="m11">')]
+        main = PAGE[PAGE.index('<div id="services">'):PAGE.index('<div id="storage">')]
         # 큰 카드 장식(둥근 모서리·큰 패딩) 없이 얇은 행
         self.assertNotIn("border-radius:10px", main)
         page_css = PAGE[PAGE.index("<style>"):PAGE.index("</style>")]

@@ -36,7 +36,7 @@ spec.loader.exec_module(monitor_server)
 
 TOKEN = "test-tabs-token"  # secret-ok
 PAGE = tui_page.build_page_source()
-FINAL_VIEWS = ["nexus", "main", "services", "ssh", "tasks", "agents", "reason", "scrcpy", "m11", "macros", "settings"]
+FINAL_VIEWS = ["nexus", "services", "storage", "ssh", "tasks", "agents", "reason", "scrcpy", "m11", "macros", "settings"]
 
 
 def _tui_source(base):
@@ -46,7 +46,7 @@ def _tui_source(base):
     """
     files = [base / "tui.py"] + sorted(base.glob("tui_*.py"))
     return "\n".join(path.read_text(encoding="utf-8") for path in files)
-FINAL_LABELS = ["Nexus", "Monitor", "Services", "SSH", "Tasks", "Agents", "Reason", "Phones", "M11", "Macros", "Settings"]
+FINAL_LABELS = ["Nexus", "Services", "Storage", "SSH", "Tasks", "Agents", "Reason", "Phones", "M11", "Macros", "Settings"]
 
 
 def _ss(html):
@@ -80,7 +80,8 @@ class TabLayoutTest(unittest.TestCase):
         self.assertEqual([b[1] for b in buttons], FINAL_LABELS)
         import tui
         self.assertEqual(FINAL_LABELS, [t["label"] for t in tui.APP_SHELL_TABS])
-        self.assertEqual(FINAL_VIEWS, ["main" if v == "monitor" else v for v in core.VIEW_ORDER])
+        self.assertEqual(FINAL_VIEWS, list(core.VIEW_ORDER))
+        self.assertEqual(FINAL_LABELS, [t["label"] for t in tui.APP_SHELL_TABS])
 
     def test_gui_monitor_tab_is_removed_everywhere(self):
         self.assertNotIn('data-view="monitor"', PAGE)
@@ -143,7 +144,7 @@ class TabLayoutTest(unittest.TestCase):
         self.assertLess(decl_pos, main.index("let rain ="))
 
     def test_monitor_tab_holds_folded_gui_monitor_features(self):
-        main = PAGE[PAGE.index('<div id="main">'):PAGE.index('<div id="m11">')]
+        main = PAGE[PAGE.index('<div id="services">'):PAGE.index('<div id="storage">')]
         for needle in ('id="tuiAuthBanner"', 'id="monUpd"', 'id="monUpdBtn"', 'id="monUpdMsg"'):
             self.assertIn(needle, main, needle)
         # 서비스·SSH·예약 작업·프로세스 표는 별도 TUI 페이지(tui_pages.py)가 그린다
@@ -635,7 +636,7 @@ class M11PageWiringTest(unittest.TestCase):
         readme = (HERE / "README.md").read_text(encoding="utf-8")
         for needle in ("M11", "Settings", "Macros", "READ-ONLY", "/api/m11/list", "/api/settings",
                        "tui.rain", "REPO_ROOT",
-                       "`Nexus` · `Monitor` · `Services` · `SSH` · `Tasks` · `Agents` · `Reason` · `Phones` · `M11` · `Macros` · `Settings`"):
+                       "`Nexus` · `Services` · `Storage` · `SSH` · `Tasks` · `Agents` · `Reason` · `Phones` · `M11` · `Macros` · `Settings`"):
             self.assertIn(needle, readme, needle)
         web_readme = (HERE / "web" / "README.md").read_text(encoding="utf-8")
         for needle in ("M11", "Settings", "/api/m11/list", "/api/settings", "Monitor"):
@@ -661,7 +662,8 @@ class M11TuiAndWebSchemaTest(unittest.TestCase):
         self.assertIn("m11_view = view_name == \"m11\"", src)
         block = src[src.index("def _switch_tab_view"):]
         block = block[:block.index("old_attrs = None")]
-        self.assertIn('"m11"', block)
+        self.assertIn("core.VIEW_ORDER", block)
+        self.assertIn("APP_SHELL_VIEW_ALIASES", block)
         self.assertNotIn("웹 전용", block)
 
         data = tui_page.m11_listing("", root=str(self.root))

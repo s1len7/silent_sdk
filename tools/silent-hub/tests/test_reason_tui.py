@@ -220,7 +220,7 @@ class ReasonCoreTest(unittest.TestCase):
             self.assertNotIn(forbidden, src, forbidden)
         # 기본으로 켜지는 TUI·웹 경로는 core_reason 캐시만 읽는다
         tui_src = (HERE / "tui.py").read_text(encoding="utf-8")
-        self.assertGreaterEqual(tui_src.count("core.reason_cached_status()"), 2)
+        self.assertGreaterEqual(tui_src.count("core.reason_cached_status()"), 1)
         self.assertIn("core.reason_refresh_async()", tui_src)
         web_src = (HERE / "web" / "tui_page.py").read_text(encoding="utf-8")
         self.assertIn('if view == "reason":', web_src)

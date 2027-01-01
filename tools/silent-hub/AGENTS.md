@@ -17,10 +17,11 @@ README는 비개발자 표현으로 쓰고, 기술적인 내용은 이 문서에
 
 - 이 도구의 기본 UI는 TUI(터미널)이다. 새 화면·기능은 반드시 터미널에서 먼저 동작하게 만들고, 웹·GUI는 그 다음이다.
 - GUI(GUI Monitor, GUI 탭 등)는 플랜 B다. TUI로 되는 일을 GUI로 대체하지 않고, GUI에만 있는 기능을 만들지 않는다. GUI 쪽은 나중에 모아 별도로 분리할 수 있게 경계를 유지한다.
-- 웹 페이지의 TUI 화면(Nexus·TUI Monitor·VUI)은 콘솔 TUI와 같은 배치·키·수치를 따르고, 둥근 모서리 같은 GUI 장식을 넣지 않는다. 프레임은 박스 드로잉으로 완전히 닫는다.
+- 웹 페이지의 TUI 화면(Nexus·Services·Storage·VUI)은 콘솔 TUI와 같은 배치·키·수치를 따르고, 둥근 모서리 같은 GUI 장식을 넣지 않는다. 프레임은 박스 드로잉으로 완전히 닫는다.
 - 테마 컬러는 `core.THEMES`(`crt-green`·`ega`·`codec`)가 단일 정본이고, 설정은 `tray-config.json`의 `tui.theme`(기본 `crt-green`)다. `core.get_tui_theme`/`set_tui_theme`/`get_theme_palette`로 읽고 쓰며, 화면 코드에 색을 직접 박지 않는다. TUI `/theme <이름>`, CLI `theme`/`theme-set`, 웹 `/api/theme`·상단 테마 셀렉트, `/api/frame?theme=`가 모두 같은 정본을 쓴다. `ega` 팔레트는 IBM EGA 16색(`core.EGA_16`) 밖의 색을 쓰지 않고, `codec`의 무전 태그(`140.85 · PTT`)는 `headerTag` 메타데이터가 있는 테마에만 붙는다.
 - TUI 화면 렌더링은 `tui.py`와 그 화면 모듈(`tui_style.py`·`tui_screensaver.py`·`tui_voice.py`·`tui_nexus.py`·`tui_monitor.py`·`tui_repo.py`·`tui_m11.py`·`tui_macros.py`·`tui_shell.py`)에서만 한다. `tui.py`는 진입점으로 남아 공개 이름을 재수출하므로 외부·웹은 계속 `tui.<이름>`을 쓴다. 웹은 서버 프레임을 표시만 하고, 같은 화면을 자바스크립트로 다시 그리지 않는다.
-- 탭·화면 이름도 이 구분을 드러낸다. 콘솔 화면 이름은 `TUI Monitor`(웹 탭 라벨은 `Monitor`, `data-view="main"`)다. 구 `GUI Monitor` 탭은 없앴고 그 기능은 `Monitor` 탭과 `Settings` 탭으로 합쳤다. 웹·TUI 탭과 순서는 `core.VIEW_ORDER`(`nexus`·`monitor`·`services`·`ssh`·`tasks`·`agents`·`reason`·`scrcpy`·`m11`·`macros`·`settings`)가 단일 정본이고, `APP_SHELL_TABS`·웹 탭 버튼·`SS["views"]`·상태바 탭 수가 모두 거기서 파생한다. 탭 라벨은 `tui_shell._TAB_LABELS` → `APP_SHELL_TABS`가 정본이며 `web/tui_page.py`에 라벨을 따로 적지 않는다(새 탭은 `VIEW_ORDER`와 `_TAB_LABELS`에만 추가). 독립 채팅 탭은 없앴고 채팅은 `Nexus` 패널에만 있다. `Storage`는 별도 탭이 아니라 `Monitor` 안의 요약과 상세 뷰(`d`/클릭, `/storage`·`/용량`·`/repo`·`/disk`·`/디스크`)다.
+- 탭·화면 이름도 이 구분을 드러낸다. 단위 기능별로 `Services`(서비스 제어)·`Storage`(저장소 용량)·`SSH`·`Tasks`·`Agents`·`Reason`·`Phones`·`M11`·`Macros`·`Settings` 탭이 하나씩 맡는다. 구 `Monitor` 탭(`data-view="main"`)은 중복이라 없앴고 그 기능(상단 요약 `OK`/`WARN`/`DOWN`·필터·업데이트 배지·로그 꼬리 5줄·SSH 한 줄 요약)은 `Services` 탭이 흡수했다. `Storage`는 `Monitor` 안 `d` 키 상세에서 독립 `Storage` 탭으로 되살렸다. 웹·TUI 탭과 순서는 `core.VIEW_ORDER`(`nexus`·`services`·`storage`·`ssh`·`tasks`·`agents`·`reason`·`scrcpy`·`m11`·`macros`·`settings`)가 단일 정본이고, `APP_SHELL_TABS`·웹 탭 버튼·`SS["views"]`·상태바 탭 수가 모두 거기서 파생한다. 탭 라벨은 `tui_shell._TAB_LABELS` → `APP_SHELL_TABS`가 정본이며 `web/tui_page.py`에 라벨을 따로 적지 않는다(새 탭은 `VIEW_ORDER`와 `_TAB_LABELS`에만 추가). 독립 채팅 탭은 없앴고 채팅은 `Nexus` 패널에만 있다.
+- **전환 호환**: 옛 화면 이름·URL·API(`main`·`monitor`→`services`, `repo`·`repo_size`→`storage`)은 `core.VIEW_ALIASES` 한 곳에서 별칭 처리한다(`tui_shell.APP_SHELL_VIEW_ALIASES`·`SS.viewAliases`가 파생, `core.step_view`·`core.normalize_view`·웹 `tui_page.render`/`page_sel_meta`·TUI `apply_view`·`/api/frame`이 같은 별칭을 쓴다). Nexus 슬래시 명령 이름(`/monitor`→`services`·`repo_size`→`storage`)과 `tui_monitor.render_frame`(`--once`·호환용)은 그대로 둔다.
 - 스크린세이버는 코드레인 전용이다. `tui_screensaver.render_screensaver_frame`은 오브 없이 코드레인만 그리며 `show_orb`·`voice_level` 인자를 받지 않는다. 뉴럴 오브는 Nexus 상단 VUI(`render_vui_frame` → `tui_nexus.render_nexus_frame`)에만 남기고, 스크린세이버의 오브 표시·오브 on/off 토글(`ss_show_orb`, `a`/클릭 키, 힌트 문구, 웹 `오브` 버튼·`orb` 쿼리)은 두지 않는다. 스크린세이버 힌트(`SS_HINT_SUFFIX`)는 `[Space]상태 [r]레인 [Esc]복귀`다.
 
 ## 공용 코어 모듈 구조
@@ -34,7 +35,7 @@ README는 비개발자 표현으로 쓰고, 기술적인 내용은 이 문서에
 ## 화면 전환키
 
 - TUI·웹 공통 화면 전환키는 `tray-config.json`의 `tui.keybindings`(`prevView`/`nextView`, 기본 `left`/`right`)가 단일 정본이다. `core.load_tui_keybindings()`가 기본값과 병합해 읽고(TUI `run_tui`와 웹 `web/tui_page.py` → `SS.keybindings`), 잘못된 설정은 기본값으로 폴백한다.
-- TUI는 `core.VIEW_ORDER` 순서로 순환한다. Nexus 채팅 입력란 포커스 중(`nexus_focused and not nexus_minimized`)에는 방향키를 빼앗지 않고, 포커스가 없으면 채팅창이 1줄 바로 자동 접힌다(1줄 바 클릭·`Tab`·`Enter`·`/`로 펼침+포커스). Monitor 안 Storage 상세의 폴더 진입·상위 이동은 `Enter`/`l`, `Backspace`/`h`로 유지한다.
+- TUI는 `core.VIEW_ORDER` 순서로 순환한다. Nexus 채팅 입력란 포커스 중(`nexus_focused and not nexus_minimized`)에는 방향키를 빼앗지 않고, 포커스가 없으면 채팅창이 1줄 바로 자동 접힌다(1줄 바 클릭·`Tab`·`Enter`·`/`로 펼침+포커스). `Storage` 탭의 폴더 진입·상위 이동은 `Enter`/`l`, `Backspace`/`h`로 유지한다. `Services` 탭은 구 `Monitor`의 키(`/` 필터·`l` 로그 꼬리·`u` 업데이트·`d` Storage 이동·`Space`/`m` 스크린세이버·`Esc`/`q` 종료)를 흡수하고, 다른 탭의 `Esc`/`q`는 `Services`로 돌아온다.
 - 웹은 상단 탭(`data-view`)을 같은 설정 키로 순환 전환하며 `<input>`/`<textarea>` 포커스 중에는 가로채지 않는다. `M11` 탭에서는 `Tab`(패널 전환)·`↑`/`↓`·`Enter`·`Backspace` 등 M11 파일 탐색 키를 먼저 처리한다.
 
 ## Reason 탭 (Reason Network 연결 상태)
@@ -101,7 +102,7 @@ README는 비개발자 표현으로 쓰고, 기술적인 내용은 이 문서에
 
 ## 저장소 용량 서브기능
 
-- `core_repo_size.py`는 Python 표준 라이브러리만 쓰는 단일 파일이며 `core.py` 파사드 밖에서 `tui_repo._load_repo_size_module()`이 importlib으로 직접 불러옵니다. 깊이는 사용자가 실행할 때 정하는 값(`--depth N|all`, 생략 시 무제한)이며 코드에 상한을 두지 않습니다. 화면 정본은 TUI·웹 `Monitor` 안의 Storage 요약·상세(TUI Monitor `d`, 웹 Monitor `d`/요약 클릭, Nexus `/storage`·`/용량`, 하위 호환 `/repo`·`/disk`·`/디스크`)이며, 윈도우 트레이의 구 `Repository size` 서브메뉴와 그 스크립트 호출은 없앴습니다. (스크립트 자체는 `monitor-server.py`·`tui.py`·웹이 계속 쓰므로 남깁니다.)
+- `core_repo_size.py`는 Python 표준 라이브러리만 쓰는 단일 파일이며 `core.py` 파사드 밖에서 `tui_repo._load_repo_size_module()`이 importlib으로 직접 불러옵니다. 깊이는 사용자가 실행할 때 정하는 값(`--depth N|all`, 생략 시 무제한)이며 코드에 상한을 두지 않습니다. 화면 정본은 독립 `Storage` 탭(TUI `render_repo_size_frame`·웹 `#storage` 저장소 브라우저·`GET /api/frame?view=storage`, 진입은 `d`·`/storage`·`/용량`, 하위 호환 `/repo`·`/disk`·`/디스크`·`?view=repo`)이며, 윈도우 트레이의 구 `Repository size` 서브메뉴와 그 스크립트 호출은 없앴습니다. (스크립트 자체는 `monitor-server.py`·`tui.py`·웹이 계속 쓰므로 남깁니다.)
 - `.git` 히스토리는 작업트리 트리에서 빼고 따로 표시합니다. 사용자가 `.git` 자체를 경로로 지정하면 그대로 보여줍니다.
 - 표시량은 깊이가 아니라 `--top`(단계별 상위 N개, 기본 10)과 `--min-ratio`(전체 대비 % 미만 접기, 기본 1)로 조절하고, `--all`이면 둘 다 끕니다. 심볼릭 링크는 따라가지 않습니다.
 
@@ -115,7 +116,7 @@ README는 비개발자 표현으로 쓰고, 기술적인 내용은 이 문서에
 
 ## 감시 목록 유지
 
-Windows Sandbox는 상시 감독 서비스가 아니므로 `tray-config.json`의 `services`(트레이 메뉴·감독 대상)에 넣지 않습니다. 상태는 `core.build_status`의 별도 `sandbox` 키(`core_service.sandbox_entry`)로만 싣고, TUI Monitor·Services 페이지 맨 아래 실행 항목(`Enter` → `core.start_sandbox` → 예약 작업 `Sandbox`)으로만 보여 줍니다. 이미 실행 중이면 창을 건드리지 않고 `already-running`을 반환하며, 종료는 TUI에서 하지 않습니다.
+Windows Sandbox는 상시 감독 서비스가 아니므로 `tray-config.json`의 `services`(트레이 메뉴·감독 대상)에 넣지 않습니다. 상태는 `core.build_status`의 별도 `sandbox` 키(`core_service.sandbox_entry`)로만 싣고, TUI·웹 Services 탭 맨 아래 실행 항목(`Enter` → `core.start_sandbox` → 예약 작업 `Sandbox`)으로만 보여 줍니다. 이미 실행 중이면 창을 건드리지 않고 `already-running`을 반환하며, 종료는 TUI에서 하지 않습니다.
 
 헤드리스 상시 서비스나 로그인 예약 작업을 새로 만들면 같은 작업에서 `tray-config.json`의 `services`에 추가합니다. 상시 서비스가 아닌 1회성·주기 실행 작업은 `exemptTasks`에, 아직 가동하지 않는 Slack 브리지는 `exemptSources`에 이유와 함께 적습니다. `.githooks/check-tray-services.sh`가 `tools/slack-*/run*.ps1` 실행기와 예약 작업 등록 스크립트를 대조해, 목록에도 예외에도 없는 항목이 있으면 커밋과 CI를 막습니다.
 

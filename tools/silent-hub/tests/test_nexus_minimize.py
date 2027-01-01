@@ -651,7 +651,7 @@ class NexusMinimizeWebParityTest(unittest.TestCase):
         self.assertIn("'/monitor'", page)
         self.assertIn("'/mon'", page)
         self.assertIn("'/모니터'", page)
-        self.assertIn("setView('main')", page)
+        self.assertIn("setView('services')", page)
         self.assertIn("focused=focused", tui_page)
         self.assertIn('query.get("focus")', server)
         self.assertIn("nexus_chat_command", tui_page)

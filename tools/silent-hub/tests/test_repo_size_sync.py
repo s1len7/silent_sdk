@@ -3,7 +3,7 @@
 - tui.py: /repo·/disk·/디스크 슬래시 명령 → command "repo_size", repo_size_listing 단일 정본
 - monitor-server.py: /api/repo-size (read_allowed 인증 + core_repo_size.py 단일 정본 스캔)
 - web/tui_page.py: repo_size_payload가 tui.repo_size_listing을 재사용
-- web/page.html: Monitor 탭 안 Storage 요약·상세(data-view="main")·/api/repo-size 연동
+- web/page.html: 독립 Storage 탭(data-view="storage", #storage)·/api/repo-size 연동
 """
 import importlib.util
 import json
@@ -63,7 +63,9 @@ class NexusRepoCommandTest(unittest.TestCase):
     def test_tui_run_loop_wires_repo_size_command(self):
         src = _tui_source(ROOT)
         self.assertIn('elif r["command"] == "repo_size":', src)
-        self.assertIn("repo_size_view = True", src)
+        # 슬래시 명령(/storage·/용량·/repo·/disk·/디스크)은 독립 Storage 탭으로 이동한다
+        self.assertIn('apply_view("storage")', src)
+        self.assertIn("storage_view = view_name == \"storage\"", src)
         self.assertIn("start_repo_scan()", src)
         # 렌더 프레임과 TUI 키 이동이 같은 목록 함수를 쓴다
         self.assertIn("repo_size_listing(", src)
@@ -253,37 +255,42 @@ class RepoSizeApiTest(RepoSizeFixtureMixin, unittest.TestCase):
 
 
 class RepoSizePageHtmlTest(unittest.TestCase):
-    def test_storage_summary_and_detail_inside_monitor_without_extra_tab(self):
+    def test_storage_is_independent_tab_with_repo_browser(self):
         page = tui_page.build_page_source()
         html = tui_page.page_html(8777)
-        # 별도 Storage 탭 삭제 → Monitor 안 요약 + 상세 토글
-        self.assertNotIn('<button data-view="repo">Storage</button>', html)
-        self.assertIn('data-view="main"', html)
-        self.assertIn("storageSummary", page)
-        self.assertIn("storageOpen", page)
-        self.assertIn("toggleStorage", page)
-        self.assertIn("/api/repo-size", page)
+        # 독립 Storage 탭: VIEW_ORDER의 storage가 탭 버튼·SS.views에 그대로 있다
+        self.assertIn('<button data-view="storage">Storage</button>', html)
+        self.assertNotIn('<button data-view="repo">', html)
+        self.assertNotIn('<button data-view="main">', html)
+        self.assertNotIn("<div id=\"main\">", html)
+        self.assertIn('<div id="storage">', page)
         self.assertIn("refreshRepo", page)
         self.assertIn("renderRepo", page)
         self.assertIn("repoUp", page)
         self.assertIn("repoGit", page)
         self.assertIn("repoSort", page)
         self.assertIn("repoRescan", page)
-        # 탭 URL 화이트리스트는 SS.views에서 파생한다(옛 ?view=repo는 Monitor 안 Storage 상세로 연다)
+        # 탭 URL 화이트리스트는 SS.views에서 파생하고, 옛 ?view=repo·repo_size는 Storage로 이어진다
         self.assertIn("SS.views.includes(_pv)", page)
+        self.assertIn("const VIEW_ALIASES = SS.viewAliases", page)
         self.assertIn("const FRAME_VIEWS = SS.views.filter(", page)
         self.assertNotIn("['main', 'nexus', 'm11', 'settings']", page)
-        self.assertIn("repoOpen = _pv === 'repo'", page)
-        self.assertNotIn("'monitor'", page)
+        self.assertIn("v !== 'storage'", page)
+        self.assertNotIn("repoOpen", page)
+        self.assertNotIn("toggleStorage", page)
+        self.assertNotIn("storageSummary", page)
         self.assertNotIn('data-view="chat"', html)
-        self.assertNotIn('data-view="repo"', html)
-        self.assertLess(html.index('data-view="main"'), html.index('data-view="m11"'))
-        # Nexus 슬래시 명령도 TUI와 같은 별칭을 받는다 → Monitor + Storage 상세
+        self.assertLess(html.index('data-view="services"'), html.index('data-view="storage"'))
+        self.assertLess(html.index('data-view="storage"'), html.index('data-view="m11"'))
+        # Nexus 슬래시 명령도 TUI와 같은 별칭을 받는다 → 독립 Storage 탭
         for cmd in ("'/storage'", "'/용량'", "'/repo'", "'/disk'", "'/디스크'"):
             self.assertIn(cmd, page)
-        self.assertIn("repoOpen = true; setView('main')", page)
-        # TUI의 d 키와 같은 진입 단축키
-        self.assertIn("view === 'main') toggleStorage()", page)
+        self.assertIn("setView('storage')", page)
+        # TUI의 d 키와 같은 진입 단축키(서비스 화면 → Storage 탭)
+        self.assertIn("view === 'services') setView('storage')", page)
+        # 옛 Monitor URL(?view=main·monitor)은 Services로 이어지고 옛 Storage URL은 Storage로 이어진다
+        self.assertIn("repo: 'storage'", page)
+        self.assertIn("monitor: 'services'", page)
 
 
 if __name__ == "__main__":

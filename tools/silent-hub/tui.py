@@ -13,7 +13,6 @@ import subprocess
 import sys
 import threading
 import time
-import webbrowser
 
 import core
 import macros
@@ -223,7 +222,14 @@ from tui_m11 import (
     m11_toggle_reverse,
     render_m11_frame,
 )
-from tui_pages import PAGE_TITLES, find_page_service, handle_page_key, render_page_frame
+from tui_pages import (
+    PAGE_TITLES,
+    filter_services_status,
+    find_page_service,
+    handle_page_key,
+    page_hint,
+    render_page_frame,
+)
 from tui_macros import render_macros_frame
 from tui_doom import IddqdDetector, launch_doom
 from tui_shell import (
@@ -718,7 +724,6 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
         except Exception:
             ss_img = None
 
-    selected = 0
     message = ""
     query = ""
     filtering = False
@@ -728,12 +733,12 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
     settings_view = False
     settings_selected = 0
     settings_capture = None
-    page_view = None  # services/ssh/tasks/agents/scrcpy TUI 페이지
+    page_view = None  # services/ssh/tasks/agents/reason/scrcpy TUI 페이지
     page_selected = 0
     page_message = ""
     page_checked = set()  # scrcpy 페이지 다중 선택(시리얼)
     refreshing = False
-    repo_size_view = False
+    storage_view = False  # Storage 탭(저장소 용량): 구 Monitor 안 d 키 상세 뷰에서 독립 탭으로 승격
     repo_root = repo_size_root()
     repo_mod = None
     repo_tree = None
@@ -1167,16 +1172,21 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
         run_bg(fn, svc_name)
 
     def apply_view(view_name):
-        """탭(core.VIEW_ORDER)과 내부 저장소 뷰로 TUI 화면 상태를 전환한다."""
-        nonlocal nexus, screensaver, repo_size_view, m11_view, macros_view, settings_view, page_view
+        """탭(core.VIEW_ORDER)으로 TUI 화면 상태를 전환한다.
+
+        구 Monitor 탭 별칭(main·monitor)은 Services로, 구 Storage 하위 뷰(repo·repo_size)는
+        독립 Storage 탭으로 이어진다(APP_SHELL_VIEW_ALIASES = core.VIEW_ALIASES).
+        """
+        nonlocal nexus, screensaver, storage_view, m11_view, macros_view, settings_view, page_view
         nonlocal m11_cursor, ss_frame, nexus_minimized, nexus_focused, chat_drag_active
         nonlocal macros_confirm_apply, macros_message, page_selected, page_message, page_checked
+        nonlocal message
         chat_drag_active = False
         view_name = APP_SHELL_VIEW_ALIASES.get(view_name, view_name)
         nexus = view_name == "nexus"
         screensaver = view_name == "screensaver"
         settings_view = view_name == "settings"
-        repo_size_view = view_name in ("repo_size", "repo")
+        storage_view = view_name == "storage"
         m11_view = view_name == "m11"
         macros_view = view_name == "macros"
         if not macros_view:
@@ -1190,6 +1200,7 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
         page_selected = 0
         page_message = ""
         page_checked.clear()
+        message = ""
         if nexus:
             # 전환키로 Nexus에 들어오면 포커스가 없어 채팅창이 1줄 바(최소화)로 접힌다
             nexus_minimized = True
@@ -1197,9 +1208,7 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
             ss_frame = 0
         elif screensaver:
             ss_frame = 0
-        elif view_name == "monitor" and repo_tree is None:
-            start_repo_scan()
-        elif repo_size_view and repo_tree is None:
+        elif storage_view and repo_tree is None:
             start_repo_scan()
         elif m11_view:
             m11_selected.clear()
@@ -1235,21 +1244,24 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
         # last_mouse_position()은 1-based, app_shell_click_tab은 0-based 좌표
         return app_shell_click_tab(int(x) - 1, int(y) - 1, layout)
 
-    def _monitor_storage_summary():
-        with repo_lock:
-            r_tree, r_scan, r_mod = repo_tree, repo_scanning, repo_mod
-        if r_tree is None:
-            return {"repo": repo_root.name, "scanning": True}
-        try:
-            return repo_size_summary(r_tree, r_mod.fmt if r_mod else None,
-                                     repo_root.name, scanning=r_scan)
-        except Exception:
-            return None
+    def _page_status_for(view):
+        """페이지 렌더과 키 처리(선택·실행 대상)가 같은 스냅샷을 쓰게 한다."""
+        st = status
+        if view == "scrcpy":
+            # 폰 목록은 core_scrcpy 캐시에서 읽는다
+            return dict(st, scrcpy=core.scrcpy_cached_list())
+        if view == "reason":
+            # Reason 상태는 로컬 CLI/MCP 캐시에서 읽는다(원격 OAuth·refresh_token 미호출)
+            return dict(st, reason=core.reason_cached_status())
+        if view == "services" and query:
+            return filter_services_status(st, query)
+        return st
 
     def _switch_tab_view(view_name):
         """탭 바 클릭 결과를 TUI 뷰로 전환한다. M11은 터미널 읽기 전용 듀얼 패널로 연다."""
         nonlocal message
-        if view_name in ("nexus", "monitor", "repo_size", "m11", "macros", "settings") or view_name in PAGE_TITLES:
+        view_name = APP_SHELL_VIEW_ALIASES.get(view_name, view_name)
+        if view_name in core.VIEW_ORDER:
             apply_view(view_name)
             return True
         label = next((t["label"] for t in APP_SHELL_TABS if t["view"] == view_name), view_name)
@@ -1352,6 +1364,8 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
             for msg, new_status, new_update in done:
                 if msg:
                     message = msg
+                    if page_message == "Checking update...":
+                        page_message = msg
                 if new_status is not None:
                     status = new_status
                 if new_update is not None:
@@ -1367,7 +1381,7 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
                         if ": failed: " in msg:
                             page_message = msg
                         elif page_message in (f"{name}: Processing...", f"{name}: 처리 중"):
-                            page_message = ""
+                            page_message = msg
             for svc in status.get("services") or []:
                 svc["pending"] = svc["name"] in pending
             _sandbox = status.get("sandbox")
@@ -1380,19 +1394,6 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
                 fps_count = 0
                 fps_window_start = time.monotonic()
             all_services = status.get("services") or []
-            # 선택 목록은 서비스 + 샌드박스 실행 항목(Monitor·Services 페이지 공통)
-            _sandbox = status.get("sandbox")
-            all_rows = list(all_services) + ([_sandbox] if isinstance(_sandbox, dict)
-                                              and _sandbox.get("name") else [])
-            if query:
-                ql = query.lower()
-                services = [s for s in all_rows if ql in s["name"].lower() or ql in str(s.get("port", ""))]
-            else:
-                services = all_rows
-            if services:
-                selected = max(0, min(selected, len(services) - 1))
-            else:
-                selected = 0
 
             if nexus:
                 ts = shutil.get_terminal_size((78, 24))
@@ -1467,9 +1468,9 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
                     if r.get("send"):
                         send_chat(r["send"])
                     if r["command"] == "exit":
-                        nexus = False
+                        apply_view("services")
                     elif r["command"] == "monitor":
-                        nexus = False  # 모니터 화면(TUI Monitor)으로 바로가기
+                        apply_view("services")  # 구 Monitor 화면은 Services 탭으로 흡수됐다
                     elif r["command"] == "rain":
                         ss_show_rain = not ss_show_rain
                         append_chat([f"[sys] 코드레인 {'ON' if ss_show_rain else 'OFF'}"])
@@ -1477,10 +1478,7 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
                         nexus_sys_minimized = not nexus_sys_minimized
                         append_chat([f"[sys] SYS 패널 {'접힘' if nexus_sys_minimized else '펼침'}"])
                     elif r["command"] == "repo_size":
-                        nexus = False
-                        repo_size_view = True
-                        if repo_tree is None:
-                            start_repo_scan()
+                        apply_view("storage")  # 저장소 용량은 독립 Storage 탭이다
                     elif r["command"] == "theme":
                         action, arg = r.get("theme_action"), r.get("theme")
                         if action == "set" and arg in core.THEMES:
@@ -1566,7 +1564,7 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
             if now_mono - last_ime_check >= 0.5:
                 ime_lang = _detect_ime_lang(ime_lang)
                 last_ime_check = now_mono
-            if repo_size_view:
+            if storage_view:
                 with repo_lock:
                     r_tree, r_scan, r_err, r_mod = repo_tree, repo_scanning, repo_error, repo_mod
                 body = render_repo_size_frame(
@@ -1582,25 +1580,33 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
                     width=vw,
                     height=main_body_h,
                 )
-                main_view = "monitor"  # Storage는 Monitor 안 하위 뷰므로 Monitor 탭이 활성
+                main_view = "storage"
             elif page_view:
-                page_status = status
+                page_status = _page_status_for(page_view)
                 page_checked_marks = ()
                 if page_view == "scrcpy":
                     # 폰 목록은 core_scrcpy 캐시에서 읽고(오래되면 배경 갱신), 선택 표시를 넘긴다
-                    page_status = dict(status, scrcpy=core.scrcpy_cached_list())
                     page_checked_marks = page_checked
                     cst = core.scrcpy_connect_status()
                     if cst.get("running"):
                         page_message = "연결 중..."
                     elif page_message == "연결 중...":
                         page_message = cst.get("message") or ""
-                elif page_view == "reason":
-                    # Reason 상태는 로컬 CLI/MCP 캐시에서 읽는다(원격 OAuth·refresh_token 미호출)
-                    page_status = dict(status, reason=core.reason_cached_status())
-                body = render_page_frame(page_view, page_status, width=vw, height=main_body_h,
-                                         theme=active_theme, selected=page_selected,
-                                         message=page_message, checked=page_checked_marks)
+                if page_view == "services":
+                    # 구 Monitor 탭의 요약·필터·업데이트 배지·로그 꼬리·SSH 한 줄을 Services가 흡수한다
+                    with sys_lock:
+                        sys_info = dict(sys_cache["info"]) if sys_cache["info"] else None
+                    body = render_page_frame(page_view, page_status, width=vw, height=main_body_h,
+                                             theme=active_theme, selected=page_selected,
+                                             message=page_message, checked=page_checked_marks,
+                                             update_info=update_info, query=query,
+                                             filtering=filtering, log_lines=logs,
+                                             show_logs=show_logs, sys_info=sys_info,
+                                             ime_lang=ime_lang, full_status=status)
+                else:
+                    body = render_page_frame(page_view, page_status, width=vw, height=main_body_h,
+                                             theme=active_theme, selected=page_selected,
+                                             message=page_message, checked=page_checked_marks)
                 main_view = page_view
             elif macros_view:
                 body = render_macros_frame(
@@ -1657,28 +1663,17 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
                 )
                 main_view = "m11"
             else:
+                # 안전 폴백: 활성 탭이 없으면 기본 탭인 Services를 그린다(구 Monitor 자리).
+                page_status = _page_status_for("services")
                 with sys_lock:
                     sys_info = dict(sys_cache["info"]) if sys_cache["info"] else None
-                body = render_frame(
-                    status,
-                    selected=selected,
-                    message=message,
-                    update_info=update_info,
-                    query=query,
-                    show_logs=show_logs,
-                    log_lines=logs,
-                    filtering=filtering,
-                    max_width=vw,
-                    max_height=main_body_h,
-                    ime_lang=ime_lang,
-                    fps=fps_value,
-                    theme=active_theme,
-                    loading=refreshing,
-                    loading_frame=int(time.monotonic() * 12.5),
-                    sys_info=sys_info,
-                    storage_summary=_monitor_storage_summary(),
-                )
-                main_view = "monitor"
+                body = render_page_frame("services", page_status, width=vw, height=main_body_h,
+                                         theme=active_theme, selected=page_selected,
+                                         message=page_message, update_info=update_info,
+                                         query=query, filtering=filtering, log_lines=logs,
+                                         show_logs=show_logs, sys_info=sys_info,
+                                         ime_lang=ime_lang, full_status=status)
+                main_view = "services"
             frame = _wrap_shell(main_view, body, vw, vh, VOICE_STATES[voice_state_idx])
             _write_frame(frame, main_view, (vw, vh))
 
@@ -1697,10 +1692,10 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
                 if key == "esc":
                     query = ""
                     filtering = False
-                    message = "필터 해제"
+                    page_message = "필터 해제"
                 elif key == "enter":
                     filtering = False
-                    message = f"필터 적용: '{query}'" if query else "필터 해제"
+                    page_message = f"필터 적용: '{query}'" if query else "필터 해제"
                 elif key == "backspace":
                     query = query[:-1]
                 elif len(key) == 1 and key.isprintable():
@@ -1717,8 +1712,9 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
                     m11_ext.get("op") is not None
                     or m11_ext.get("agent_op") is not None
                     or m11_ext.get("agent_out") is not None)):
-                cur_view = (page_view or ("macros" if macros_view else "settings" if settings_view
-                                          else "m11" if m11_view else "monitor"))
+                cur_view = (page_view or ("storage" if storage_view
+                                          else "macros" if macros_view else "settings" if settings_view
+                                          else "m11" if m11_view else "services"))
                 apply_view(core.step_view(cur_view, step))
                 continue
             if key == "click":
@@ -1727,17 +1723,6 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
                 if tab_view:
                     _switch_tab_view(tab_view)
                     continue
-                # Monitor 안 Storage 요약 줄 클릭 → 상세 용량 트리로 확대 (d 키와 같은 동작)
-                if not (repo_size_view or m11_view or macros_view or settings_view):
-                    row_rel = (int(my) - 1) - main_lay["content_top"]
-                    body_rows = body.split("\n") if isinstance(body, str) else []
-                    if 0 <= row_rel < len(body_rows):
-                        plain_row = ANSI_RE.sub("", body_rows[row_rel])
-                        if "Storage" in plain_row and "[d]" in plain_row:
-                            repo_size_view = True
-                            if repo_tree is None:
-                                start_repo_scan()
-                            continue
             if settings_view:
                 if settings_capture:
                     if key != "esc":
@@ -1748,7 +1733,7 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
                     settings_capture = None
                     continue
                 if key == "esc" or kl == "q":
-                    apply_view("monitor")
+                    apply_view("services")
                 elif kl == "j" or key == "down":
                     settings_selected = (settings_selected + 1) % len(SETTINGS_ROWS)
                 elif kl == "k" or key == "up":
@@ -1777,9 +1762,9 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
                     except Exception as exc:
                         message = f"설정 실패: {exc}"
                 continue
-            if repo_size_view:
-                if kl in ("q", "d") or key == "esc":
-                    repo_size_view = False
+            if storage_view:
+                if kl == "q" or key == "esc":
+                    apply_view("services")
                     continue
                 if kl == "r":
                     start_repo_scan()
@@ -1837,7 +1822,7 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
                         macros_message = "실행 취소"
                     continue
                 if key == "esc" or kl == "q":
-                    apply_view("monitor")
+                    apply_view("services")
                     continue
                 if kl == "r":
                     load_macros_tab()
@@ -2033,10 +2018,10 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
                         m11_ext["search"] = ""
                         m11_ext["search_mode"] = False
                         continue
-                    m11_view = False
+                    apply_view("services")
                     continue
                 if kl == "q":
-                    m11_view = False
+                    apply_view("services")
                     continue
                 if key == "tab":
                     m11_active_panel = (m11_active_panel + 1) % 2
@@ -2230,16 +2215,52 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
                     continue
                 continue
             if page_view:
-                if key == "esc" or kl == "q":
-                    apply_view("monitor")
+                page_status = _page_status_for(page_view)
+                page_checked_marks = page_checked if page_view == "scrcpy" else ()
+                if page_view == "services":
+                    # 구 Monitor 탭의 키(iddqd·필터·로그 꼬리·업데이트·Storage 이동·종료)를 Services가 흡수한다
+                    if iddqd.feed(key):
+                        page_message = launch_doom(suspend_terminal=_doom_suspend_terminal,
+                                                   resume_terminal=_doom_resume_terminal,
+                                                   read_key=_read_key)
+                        continue
+                    if iddqd.pending:
+                        # 시퀀스가 맞아가는 키(예: iddq의 q)는 종료·단축키로 처리하지 않고 다음 키를 기다린다
+                        continue
+                    if key == "/":
+                        filtering = True
+                        page_message = "필터 입력 중 (Enter 확정 / Esc 해제)"
+                        continue
+                    if kl == "l":
+                        show_logs = not show_logs
+                        page_message = "로그 패널 표시" if show_logs else "로그 패널 숨김"
+                        continue
+                    if kl == "u":
+                        page_message = "Checking update..."
+                        def _update():
+                            info = core.check_update(base_dir, fetch=True)
+                            if info["fetch_error"]:
+                                msg = f"fetch failed: {info['fetch_error']}"
+                            elif info["update_available"]:
+                                msg = f"update available: {info['remote']['label']}"
+                            else:
+                                msg = f"up to date: {info['running']['label']}"
+                            return msg, None, info
+                        run_bg(_update)
+                        continue
+                    if kl == "d":
+                        # 구 Monitor d 키(Storage 상세)와 같은 진입: 독립 Storage 탭으로 이동
+                        apply_view("storage")
+                        continue
+                    if key == " " or kl == "m":
+                        screensaver = True
+                        ss_frame = 0
+                        continue
+                    if key == "esc" or kl == "q":
+                        break
+                elif key == "esc" or kl == "q":
+                    apply_view("services")
                     continue
-                page_status = status
-                page_checked_marks = ()
-                if page_view == "scrcpy":
-                    page_status = dict(status, scrcpy=core.scrcpy_cached_list())
-                    page_checked_marks = page_checked
-                elif page_view == "reason":
-                    page_status = dict(status, reason=core.reason_cached_status())
                 page_selected, page_action = handle_page_key(
                     page_view, key, page_selected, page_status, checked=page_checked_marks)
                 if page_action:
@@ -2257,7 +2278,7 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
                     elif kind == "connect_all":
                         _, page_message = core.scrcpy_start_connect(None)
                     elif kind == "toggle":
-                        # Monitor 필터(query)와 무관하게 status의 서비스·샌드박스에서 대상 찾기
+                        # Services 필터(query)와 무관하게 status의 서비스·샌드박스에서 대상 찾기
                         svc = find_page_service(status, value)
                         if svc is None:
                             page_message = f"{value}: 서비스를 찾을 수 없음"
@@ -2282,91 +2303,6 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
                         page_message = "새로고침 중"
                     else:
                         page_message = str(value)
-                continue
-            # 숨은 이스터 에그: 일반 명령 화면에서만 iddqd 입력을 감지한다(필터·프롬프트 입력 중에는 부르지 않는다)
-            if iddqd.feed(key):
-                message = launch_doom(suspend_terminal=_doom_suspend_terminal,
-                                      resume_terminal=_doom_resume_terminal,
-                                      read_key=_read_key)
-                continue
-            if iddqd.pending:
-                # 시퀀스가 맞아가는 키(예: iddq의 q)는 종료·단축키로 처리하지 않고 다음 키를 기다린다
-                continue
-            if kl == "q" or key == "esc":
-                break
-            if kl == "w":
-                webbrowser.open(f"http://127.0.0.1:{core.MONITOR_PORT}/tui?view=nexus")
-                continue
-            if kl == "d":
-                repo_size_view = True
-                if repo_tree is None:
-                    start_repo_scan()
-                continue
-            if kl == "n":
-                nexus = True
-                nexus_minimized = False
-                nexus_focused = True
-                ss_frame = 0
-                continue
-            if kl == "m" or key == " ":
-                screensaver = True
-                ss_frame = 0
-                continue
-            if key == "/":
-                filtering = True
-                message = "필터 입력 중 (Enter 확정 / Esc 해제)"
-                continue
-            if kl == "l":
-                show_logs = not show_logs
-                message = "로그 패널 표시" if show_logs else "로그 패널 숨김"
-                continue
-            if kl == "j" or key == "down":
-                if services:
-                    selected = (selected + 1) % len(services)
-                continue
-            if kl == "k" or key == "up":
-                if services:
-                    selected = (selected - 1) % len(services)
-                continue
-            if kl == "r":
-                message = ""
-                refreshing = True
-                run_bg(lambda: ("Refreshed",
-                                core.build_status(config_path, force=True, base_dir=base_dir, include_overview=False),
-                                None))
-                continue
-            if kl == "u":
-                message = "Checking update..."
-                def _update():
-                    info = core.check_update(base_dir, fetch=True)
-                    if info["fetch_error"]:
-                        msg = f"fetch failed: {info['fetch_error']}"
-                    elif info["update_available"]:
-                        msg = f"update available: {info['remote']['label']}"
-                    else:
-                        msg = f"up to date: {info['running']['label']}"
-                    return msg, None, info
-                run_bg(_update)
-                continue
-            if key == "enter" and services:
-                svc = services[selected]
-                if svc["name"] not in pending:
-                    # 샌드박스는 토글이 아니라 실행만 한다(이미 실행 중이면 그대로 둔다)
-                    service_action("start" if svc.get("sandbox") or not svc.get("alive")
-                                   else "stop", svc["name"])
-                    message = f"{svc['name']}: Processing..."
-                continue
-            if kl == "s" and services:
-                svc = services[selected]
-                if svc["name"] not in pending:
-                    service_action("start", svc["name"])
-                    message = f"{svc['name']}: Processing..."
-                continue
-            if kl == "x" and services:
-                svc = services[selected]
-                if svc["name"] not in pending:
-                    service_action("stop", svc["name"])
-                    message = f"{svc['name']}: Processing..."
                 continue
     finally:
         _restore_vt_on_windows()

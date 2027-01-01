@@ -1,7 +1,8 @@
-# silent-hub 웹 서브모듈: TUI 웹 페이지(Nexus·Monitor·M11·Macros·Settings 등 탭).
+# silent-hub 웹 서브모듈: TUI 웹 페이지(Nexus·Services·Storage·M11·Macros·Settings 등 탭).
 # 모니터 서버(monitor-server.py)가 /tui 경로로 이 페이지를 서빙하고,
 # /api/frame·/api/names도 같은 서버·같은 인증으로 제공한다.
 # 탭 순서·라벨은 core.VIEW_ORDER·tui.APP_SHELL_TABS 정본에서 그대로 파생한다.
+# 전환 호환: 구 Monitor 탭(main·monitor)은 Services로, 구 Storage 하위 뷰(repo·repo_size)는 Storage로 이어진다.
 import functools
 import json
 import os
@@ -62,6 +63,7 @@ class PageActionError(Exception):
 
 def _page_status(view):
     """페이지 렌더·선택 메타가 같은 스냅샷을 쓰게 한다(scrcpy·reason은 공용 캐시를 합친다)."""
+    view = core.normalize_view(view)
     snapshot = _status_snapshot
     if view == "scrcpy":
         merged = dict(snapshot or {})
@@ -218,6 +220,31 @@ def sys_payload(base_dir=None):
         str(base_dir) if base_dir else str(TRAY))
 
 
+# 업데이트 배지 스냅샷: 웹 Services 프레임 요약의 ^ UPDATE/* UP TO DATE 배지를 위해
+# git 조회(core.check_update, fetch 없음)를 60초에 한 번만 돌린다.
+_update_lock = threading.Lock()
+_update_cache = {"at": 0.0, "info": None}
+_UPDATE_CACHE_SECONDS = 60.0
+
+
+def update_info_snapshot():
+    """캐시된 업데이트 확인 결과(dict) 또는 없으면 지금 조회한 값. 성공 결과는 60초 캐시한다."""
+    now = time.time()
+    with _update_lock:
+        cached = _update_cache["info"]
+        if cached is not None and now - _update_cache["at"] < _UPDATE_CACHE_SECONDS:
+            return cached
+    try:
+        info = core.check_update(str(TRAY), fetch=False)
+    except Exception as exc:
+        silent_log.log("warn", "update snapshot failed", error=str(exc))
+        info = None
+    with _update_lock:
+        _update_cache["info"] = info
+        _update_cache["at"] = now
+    return info
+
+
 # 저장소 용량(repo-size) 스캔 상태: TUI와 같은 core_repo_size.py.scan() 결과를
 # 배경 스레드로 캐시해 /api/repo-size 요청이 스캔을 기다리지 않게 한다.
 _repo_lock = threading.Lock()
@@ -319,6 +346,23 @@ def repo_size_payload(query, root=None):
         "scanning": scanning,
         "error": error,
     }
+
+
+def _storage_frame(width, height):
+    """Storage 탭의 ANSI 프레임(API 호환). 웹 화면 자체는 #storage DOM 저장소 브라우저가 맡는다."""
+    target = str(repo_size_root())
+    with _repo_lock:
+        tree = _repo_state["tree"] if _repo_state["root"] == target else None
+        fmt = _repo_state["fmt"] if _repo_state["root"] == target else None
+        scanning = _repo_state["scanning"]
+        error = _repo_state["error"] if _repo_state["root"] == target else ""
+    if tree is None and not scanning and not error:
+        start_repo_scan(target)
+        scanning = True
+    return tui.render_repo_size_frame(tree, rel_parts=(), selected=0, include_git=False,
+                                      sort_by="size", scanning=scanning, error=error,
+                                      repo_name=Path(target).name, fmt_fn=fmt,
+                                      width=width, height=height)
 
 
 # --- M11 탭: Mdir III 스타일 듀얼 패널 파일 탐색 ---
@@ -868,32 +912,25 @@ def _collapse(frame):
 
 def render(view, frame_no, width, height, state, chat_input="", minimized=False,
            focused=True, show_rain=True, theme=None, sys_minimized=False, chat_height=None,
-           page_selected=0, page_checked=None):
+           page_selected=0, page_checked=None, show_logs=False):
+    view = core.normalize_view(view)
     if state not in tui.VOICE_STATES:
         state = "PROCESSING"
-    if view == "main":
-        storage = None
-        try:
-            data = repo_size_payload({})
-            if data.get("total_pretty") or data.get("scanning"):
-                storage = {
-                    "repo": data.get("repo") or "repo",
-                    "total_text": data.get("total_pretty") or "-",
-                    "git_text": data.get("git_pretty") or "-",
-                    "scanning": bool(data.get("scanning")),
-                }
-        except Exception:
-            storage = None
-        return tui.render_frame(_status_snapshot, color=True,
-                                max_width=width, max_height=height, theme=theme,
-                                sys_info=sys_snapshot(), storage_summary=storage)
     if view in tui.PAGE_TITLES:
         # 페이지 행·안내는 TUI와 같은 tui_pages 정본이 그린다. 웹의 R은 비 토글이지만
         # scrcpy 페이지는 웹에서도 R이 폰 목록 새로고침이라 page_hint가 매체별로 나눈다.
+        # Services 페이지는 구 Monitor 탭의 요약·업데이트 배지·로그 꼬리 5줄을 흡수했다.
+        extra = {}
+        if view == "services":
+            extra = dict(update_info=update_info_snapshot(),
+                         log_lines=(tui._read_tail_logs(str(TRAY), limit=5) if show_logs else None),
+                         show_logs=show_logs, sys_info=sys_snapshot())
         return tui.render_page_frame(view, _page_status(view), width=width, height=height,
                                      color=True, theme=theme, selected=page_selected,
                                      hint=tui_pages.page_hint(view, web=True),
-                                     checked=page_checked)
+                                     checked=page_checked, **extra)
+    if view == "storage":
+        return _storage_frame(width, height)
     if view == "voice":
         return tui.render_voice_frame(width=width, height=height,
                                       frame_no=frame_no, state=state, color=True, theme=theme)
@@ -928,6 +965,7 @@ def page_sel_meta(view, selected=0, checked=None):
     페이지 뷰가 아니면 None. `count`·`sel`·`item`은 모두 같은 스냅샷 하나에서
     나오므로 화면에 강조된 행과 웹 Enter가 다루는 항목이 같은 스냅샷을 쓴다.
     """
+    view = core.normalize_view(view)
     if view not in tui.PAGE_TITLES:
         return None
     items = tui_pages.page_items(view, _page_status(view), checked)
@@ -966,7 +1004,7 @@ def nexus_chat_command(text):
 
 def page_html(port, config_path=None):
     active_theme = core.get_tui_theme(config_path=config_path, base_dir=TRAY)
-    web_views = ["main" if v == "monitor" else v for v in core.VIEW_ORDER]
+    web_views = list(core.VIEW_ORDER)
     ss = {
         "frameMs": tui.SS_FRAME_INTERVAL * 1000,
         "mainMs": tui.MAIN_INTERVAL * 1000,
@@ -995,6 +1033,7 @@ def page_html(port, config_path=None):
         "baseFont": tui.BASE_FONT_PX,
         "states": list(tui.VOICE_STATES),
         "views": web_views,
+        "viewAliases": dict(core.VIEW_ALIASES),
         "pageViews": list(tui_pages.PAGE_TITLES),
         "banner": list(tui.COMPACT_BANNER),
         # 저사양 코드레인 기본값(tray-config.json tui.rain)

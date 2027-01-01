@@ -1,6 +1,6 @@
 // 헤드리스 Chrome을 실제 시간으로 기다려 캡처·점검한다.
 // 가상 시간 모드(--virtual-time-budget)는 fetch를 멈춰 로딩 화면만 찍히므로 쓰지 않는다.
-// 사용: node tools/silent-hub/web/check-capture.mjs [main|screensaver|chat|monitor|nexus|visualizer|all] [--port 8777]
+// 사용: node tools/silent-hub/web/check-capture.mjs [services|storage|screensaver|chat|nexus|visualizer|all] [--port 8777]
 // 폰 크기: WIN_SIZE=390,844 환경변수로 실행한다.
 // all이면 세 화면의 표시 내용을 검사하고 실패 시 종료 코드 1.
 import { spawn } from 'node:child_process';
@@ -31,13 +31,12 @@ const chrome = spawn(chromePath, [
 ], { stdio: 'ignore' });
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const checks = {
-  main: `document.getElementById('scr').textContent.includes('silent-hub')`,
+  services: `document.getElementById('scr').textContent.includes('서비스 제어') && document.getElementById('services').style.display !== 'none'`,
+  storage: `document.getElementById('storage').style.display !== 'none' && document.getElementById('repoList').textContent.length > 0`,
   // 스크린세이버에 시계·상태 줄('● ')이 그려졌는지 확인한다(오브 없이 코드레인만)
   screensaver: `document.getElementById('scr').textContent.includes('● ')`,
   chat: `document.getElementById('chatLog').textContent.includes('agent-bridge')`,
-  monitor: `document.getElementById('monitor').style.display !== 'none'`,
   nexus: `document.getElementById('chatLog').textContent.includes('agent-bridge') && document.getElementById('scr').textContent.includes('● ')`,
-  services: `document.body.textContent.includes('Services')`,
   ssh: `document.body.textContent.includes('SSH')`,
   tasks: `document.body.textContent.includes('Tasks')`,
   agents: `document.body.textContent.includes('Agents')`,
