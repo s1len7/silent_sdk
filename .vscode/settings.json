@@ -15,15 +15,29 @@
   "git.autofetch": "all",
   "git.confirmForcePush": true,
   "git.inputValidationSubjectLength": 72,
+  // 탐색기에서 숨김: Python 바이트코드와 회전 로그 꼬리(`*.log.1`~). 추적 중인 파일과 겹치지 않음
+  "files.exclude": {
+    "**/__pycache__": true,
+    "**/*.pyc": true,
+    "**/*.log.[0-9]*": true
+  },
+  // 자동 생성 파일 실수 편집 방지. 내용이 달라지면 tools/gen-llms-txt/gen_llms_txt.py를 다시 실행할 것
+  "files.readonlyInclude": {
+    "llms.txt": true
+  },
   "files.watcherExclude": {
     "**/logs/**": true,
     "**/tmp/**": true,
-    "**/node_modules/**": true
+    "**/node_modules/**": true,
+    "**/__pycache__/**": true,
+    "**/*.log.[0-9]*": true
   },
   "search.exclude": {
     "logs/**": true,
     "tmp/**": true,
-    "**/node_modules": true
+    "**/node_modules": true,
+    "**/__pycache__/**": true,
+    "**/*.log.[0-9]*": true
   },
   "[markdown]": {
     "files.eol": "\n",

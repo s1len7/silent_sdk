@@ -1,0 +1,10 @@
+{
+  "recommendations": [
+    "ms-vscode.powershell",
+    "ms-python.python",
+    "timonwong.shellcheck",
+    "editorconfig.editorconfig",
+    "tamasfe.even-better-toml",
+    "redhat.vscode-yaml"
+  ]
+}
