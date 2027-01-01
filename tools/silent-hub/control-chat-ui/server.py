@@ -32,6 +32,7 @@ if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
 import agent_aliases  # noqa: E402
 import window_probe  # noqa: E402
+import backends.muse_cli as muse_cli  # noqa: E402
 
 PROFILES_DIR = HERE / "profiles"
 WORKER = HERE / "control_chat_ui.ps1"
@@ -39,6 +40,19 @@ TASK_NAME = "control-chat-ui worker"
 STATE_DIR = Path(tempfile.gettempdir()) / "control-chat-ui"
 TIMEOUT_SECONDS = 90
 PROFILE_NAME_RE = re.compile(r"^[a-z0-9][a-z0-9_-]*$")
+BACKEND_ENV = "SILENT_MUSE_BACKEND"
+BACKEND_CHOICES = ("ui", "muse-cli", "auto")
+DEFAULT_BACKEND = "ui"
+MUSE_CLI_ACTIONS = frozenset({
+    "chat_status", "chat_read", "chat_list_rooms", "chat_select_room", "chat_send", "chat_ask",
+})
+# auto 모드에서 UI 백엔드로 되돌릴 수 있는 실패 코드. send는 재전송 중복 위험 때문에
+# 설치·인증 실패만 폴백하고 타임아웃·게이트웨이 오류는 그대로 보고한다.
+AUTO_READ_FALLBACK_CODES = frozenset({
+    "muse_cli_not_installed", "muse_cli_not_authenticated", "muse_cli_unsupported_action",
+    "muse_cli_invalid_json", "muse_cli_failed", "transient_timeout",
+})
+AUTO_SEND_FALLBACK_CODES = frozenset({"muse_cli_not_installed", "muse_cli_not_authenticated"})
 
 TOOLS = [
     {
@@ -142,6 +156,22 @@ def _log(msg: str) -> None:
     ts = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S.%f")[:-3]
     sys.stderr.write(f"{ts} [silent_sdk][control-chat-ui] {msg}\n")
     sys.stderr.flush()
+
+
+def resolve_backend(value: str = "") -> str:
+    """Resolve the muse-profile backend: explicit flag > SILENT_MUSE_BACKEND > ui."""
+    raw = str(value or "").strip()
+    if not raw:
+        raw = os.environ.get(BACKEND_ENV, "").strip()
+    raw = raw.lower()
+    if not raw or raw == "ui":
+        return DEFAULT_BACKEND
+    if raw in ("muse-cli", "muse_cli"):
+        return "muse-cli"
+    if raw == "auto":
+        return "auto"
+    _log(f"unknown backend={raw!r}; using {DEFAULT_BACKEND} backend")
+    return DEFAULT_BACKEND
 
 
 def list_profiles() -> list[str]:
@@ -584,24 +614,180 @@ def ask_and_wait(profile: str, text: str, timeout: float = 120.0, quiet_seconds:
     })
 
 
-def call_tool(name: str, arguments: dict, default_profile: str = "") -> dict:
+def _apply_room_contract(result: dict, profile_data: dict) -> dict:
+    """Attach room_state/room_expected/room_mismatch like the UI worker does."""
+    if not isinstance(result, dict):
+        return result
+    out = dict(result)
+    room_cfg = profile_data.get("chat_room") if isinstance(profile_data.get("chat_room"), dict) else {}
+    expected = str(room_cfg.get("mode") or "main")
+    state = out.get("room_state")
+    if state not in ("main", "side"):
+        state = "side" if str(out.get("thread") or "").strip() else "main"
+    out["room_state"] = state
+    out["room_expected"] = expected
+    out["room_mismatch"] = state != expected
+    return out
+
+
+def _resolve_muse_thread(arguments: dict) -> tuple[bool, str | None, dict | None]:
+    """Map an explicit thread/room argument; None means use the active selection."""
+    thread = arguments.get("thread")
+    if isinstance(thread, str) and not thread.strip():
+        thread = None
+    room = str(arguments.get("room") or "").strip()
+    if room and not thread:
+        if room == "__main__":
+            return True, "__main__", None
+        selected = muse_cli.select_room(room)
+        if not selected.get("ok"):
+            return False, None, selected
+        return True, selected.get("thread") or "__main__", None
+    return True, thread, None
+
+
+def _muse_read_invoke(arguments: dict) -> dict:
+    try:
+        count = int(arguments.get("count", 10))
+    except (TypeError, ValueError):
+        count = 10
+    count = max(1, min(count, 50))
+    ok, thread, err = _resolve_muse_thread(arguments)
+    if not ok:
+        return err
+    return muse_cli.read_history(count, thread)
+
+
+def _muse_send_invoke(text: str, arguments: dict, wait_override=None) -> dict:
+    ok, thread, err = _resolve_muse_thread(arguments)
+    if not ok:
+        return err
+    wait = arguments.get("wait_seconds", arguments.get("wait"))
+    if wait_override is not None:
+        wait = wait_override
+    if wait is None:
+        wait = muse_cli.DEFAULT_WAIT_SECONDS
+    return muse_cli.send(text, thread=thread, wait_seconds=wait)
+
+
+def _muse_ask_invoke(text: str, arguments: dict) -> dict:
+    try:
+        timeout = float(arguments.get("timeout") or 120)
+    except (TypeError, ValueError):
+        timeout = 120.0
+    wait = int(max(0, min(timeout, muse_cli.MAX_WAIT_SECONDS)))
+    result = _muse_send_invoke(text, arguments, wait_override=wait)
+    if not result.get("ok"):
+        return result
+    base = {
+        "action": "ask", "profile": "muse", "backend": "muse-cli", "sent": True,
+        "thread": result.get("thread", ""), "room_state": result.get("room_state", "main"),
+        "signal_used": False, "focus_stolen": False,
+    }
+    if result.get("reply"):
+        base.update({
+            "ok": True, "reply": result.get("reply"), "reply_done": True,
+            "reply_message": result.get("reply_message"),
+        })
+        return base
+    base.update({
+        "ok": False, "reply": "", "reply_done": False,
+        "error": "reply timeout", "error_code": "reply_timeout",
+    })
+    return base
+
+
+def _muse_try(action: str, profile: str, backend: str, invoke, *, send: bool = False) -> dict | None:
+    """Run the headless muse-cli backend; return None to continue with the UI path."""
+    if profile != "muse":
+        return None
+    mode = resolve_backend(backend)
+    if mode == "ui":
+        return None
+    if action not in MUSE_CLI_ACTIONS:
+        if mode == "muse-cli":
+            return {
+                "ok": False, "action": action, "profile": profile, "backend": "muse-cli",
+                "error": f"action '{action}' is not supported by muse-cli backend",
+                "error_code": "muse_cli_unsupported_action",
+            }
+        _log(f"backend auto: muse-cli unsupported action={action} profile={profile}; falling back to ui backend")
+        return None
+    try:
+        profile_data = load_profile(profile)
+    except (ValueError, FileNotFoundError):
+        return None  # UI 경로가 기존 프로필 오류 응답을 그대로 만든다
+    if mode == "auto" and action != "chat_status":
+        availability = muse_cli.check_availability(timeout_s=muse_cli.AVAILABILITY_TIMEOUT_S)
+        if not availability.get("available"):
+            _log(
+                f"backend auto: muse-cli unavailable action={action} profile={profile} "
+                f"error_code={availability.get('error_code')}; falling back to ui backend"
+            )
+            return None
+    try:
+        result = invoke()
+    except Exception as err:  # 백엔드 예외가 서버를 멈추지 않게 오류 결과나 UI 폴백으로 바꾼다
+        result = {
+            "ok": False, "action": action, "profile": profile, "backend": "muse-cli",
+            "error": f"muse-cli backend error: {err}", "error_code": "muse_cli_failed",
+        }
+    result = _apply_room_contract(result, profile_data)
+    if action == "chat_read" and result.get("ok"):
+        result = _compact_read_result(result)
+    if action in ("chat_list_rooms", "chat_select_room") and isinstance(result.get("rooms"), list):
+        result = _fit_list_result(result, "rooms")
+    result = _attach_error_code(result)
+    if mode == "auto" and not result.get("ok"):
+        codes = AUTO_SEND_FALLBACK_CODES if send else AUTO_READ_FALLBACK_CODES
+        if result.get("error_code") in codes:
+            _log(
+                f"backend auto: muse-cli failed action={action} profile={profile} "
+                f"error_code={result.get('error_code')}; falling back to ui backend"
+            )
+            return None
+    return result
+
+
+def call_tool(name: str, arguments: dict, default_profile: str = "", backend: str = "") -> dict:
     profile = str(arguments.get("profile") or default_profile).strip()
     if not profile:
         return _attach_error_code({"ok": False, "error": "profile is required"})
     if name == "chat_status":
+        status_timeout = (
+            muse_cli.AVAILABILITY_TIMEOUT_S if resolve_backend(backend) == "auto" else muse_cli.AGENT_TIMEOUT_S
+        )
+        routed = _muse_try("chat_status", profile, backend, lambda: muse_cli.status(timeout_s=status_timeout))
+        if routed is not None:
+            return routed
         return run_worker_with_retry("status", profile)
     if name == "chat_inspect":
+        routed = _muse_try("chat_inspect", profile, backend, lambda: None)
+        if routed is not None:
+            return routed
         return run_worker_with_retry("inspect", profile, limit=arguments.get("limit", 60))
     if name == "chat_list_rooms":
+        routed = _muse_try("chat_list_rooms", profile, backend, lambda: muse_cli.list_rooms())
+        if routed is not None:
+            return routed
         return run_worker_with_retry("list_rooms", profile)
     if name == "chat_select_room":
         room = str(arguments.get("room", "")).strip()
         if not room:
             return _attach_error_code({"ok": False, "error": "room is empty"})
+        routed = _muse_try("chat_select_room", profile, backend, lambda: muse_cli.select_room(room))
+        if routed is not None:
+            return routed
         return _attach_error_code(run_worker("select_room", profile, room=room))
     if name == "chat_voice":
+        routed = _muse_try("chat_voice", profile, backend, lambda: None)
+        if routed is not None:
+            return routed
         return run_worker_with_retry("voice", profile)
     if name == "chat_read":
+        routed = _muse_try("chat_read", profile, backend, lambda: _muse_read_invoke(arguments))
+        if routed is not None:
+            return routed
         return run_worker_with_retry("read", profile, count=arguments.get("count", 10), room=arguments.get("room", ""))
     if name == "chat_send":
         try:
@@ -621,17 +807,23 @@ def call_tool(name: str, arguments: dict, default_profile: str = "") -> dict:
         if load_profile(profile).get("backend") == "kakao_win32" and not room:
             return _attach_error_code({"ok": False, "profile": profile,
                                        "error": "room is required; exact room title only"})
+        routed = _muse_try("chat_send", profile, backend, lambda: _muse_send_invoke(text, arguments), send=True)
+        if routed is not None:
+            return routed
         return _attach_error_code(run_worker("send", profile, text=text, room=room))
     if name == "chat_ask":
         text = str(arguments.get("text", "")).strip()
         if not text:
             return _attach_error_code({"ok": False, "profile": profile, "error": "text is empty"})
+        routed = _muse_try("chat_ask", profile, backend, lambda: _muse_ask_invoke(text, arguments), send=True)
+        if routed is not None:
+            return routed
         quiet = float(arguments.get("quiet_seconds") or 0.0)
         return ask_and_wait(profile, text, float(arguments.get("timeout") or 120), quiet_seconds=quiet)
     return _attach_error_code({"ok": False, "error": f"unknown tool: {name}"})
 
 
-def handle(request: dict, default_profile: str = "") -> dict | None:
+def handle(request: dict, default_profile: str = "", backend: str = "") -> dict | None:
     method = request.get("method", "")
     req_id = request.get("id")
     if method == "initialize":
@@ -654,6 +846,7 @@ def handle(request: dict, default_profile: str = "") -> dict | None:
             params.get("name", ""),
             params.get("arguments", {}),
             default_profile=default_profile,
+            backend=backend,
         )
         return {
             "jsonrpc": "2.0",
@@ -680,6 +873,8 @@ def run_cli(argv: list[str]) -> int:
     parser.add_argument("--limit", type=int, default=60)
     parser.add_argument("--text", type=str, default="")
     parser.add_argument("--room", type=str, default="")
+    parser.add_argument("--backend", choices=list(BACKEND_CHOICES), default=None,
+                        help="Backend for the muse profile: ui (default), muse-cli, or auto")
     args = parser.parse_args(argv)
 
     if args.action == "profiles":
@@ -693,6 +888,7 @@ def run_cli(argv: list[str]) -> int:
     result = call_tool(
         tool_name,
         {"profile": args.profile, "count": args.count, "limit": args.limit, "text": args.text, "room": args.room},
+        backend=args.backend or "",
     )
     sys.stdout.write(json.dumps(result, ensure_ascii=True) + "\n")
     sys.stdout.flush()
@@ -705,6 +901,8 @@ def main() -> None:
 
     parser = argparse.ArgumentParser(description="Generic desktop chat app UI Automation MCP server")
     parser.add_argument("--profile", type=str, default="", help="Default app profile name")
+    parser.add_argument("--backend", choices=list(BACKEND_CHOICES), default=None,
+                        help="Backend for the muse profile: ui (default), muse-cli, or auto")
     args = parser.parse_args()
 
     for line in sys.stdin:
@@ -715,7 +913,7 @@ def main() -> None:
             request = json.loads(line)
         except json.JSONDecodeError:
             continue
-        response = handle(request, default_profile=args.profile)
+        response = handle(request, default_profile=args.profile, backend=args.backend or "")
         if response is not None:
             sys.stdout.write(json.dumps(response, ensure_ascii=True) + "\n")
             sys.stdout.flush()

@@ -6,7 +6,7 @@ Windows 데스크톱 채팅 앱(`Pickle`, `Muse`, `ChatGPT`, `Claude` 등)을 **
 
 - `server.py`: 공통 MCP·CLI·프로필 로더
 - `control_chat_ui.ps1`: 프로필 기반 통합 워커 (`uia_patterns` 비포커스 + `legacy`)
-- [`backends/`](backends/README.md): 전송 방식별 워커 (`legacy_focus.ps1` — 기존 `Pickle` 세션 워커)
+- [`backends/`](backends/README.md): 전송 방식별 워커 (`legacy_focus.ps1` — 기존 `Pickle` 세션 워커, `muse_cli.py` — 헤드리스 `muse-cli` 백엔드)
 - `profiles/`: 앱별 셀렉터·규칙 JSON (`muse.json`, `pickle.json`, `kakao.json`)
 - `agent_aliases.py`: 창 제목 별칭 정본(`config/agent-aliases.json`) 로더. 한·영 이름(`Pickle`/`피클` 등) 매칭에만 쓴다
 - `backends/kakao_win32.py`: 카카오톡 전용 읽기 전용 백엔드 (agent-kakao MIT 기반, 출처는 파일 머리말)
@@ -37,6 +37,19 @@ Windows 데스크톱 채팅 앱(`Pickle`, `Muse`, `ChatGPT`, `Claude` 등)을 **
 | `kakao` | 카카오톡 PC (`KakaoTalk`) | 읽기 전용. `backend: kakao_win32`, `send_enabled: false`. 방은 `rooms` 허용 목록(별칭+정확한 제목)만 읽는다 |
 
 새 앱(예: `chatgpt.json`, `claude.json`)을 추가할 때는 `profiles/<이름>.json` 파일 1개만 만들면 된다. 창 제목으로 창을 찾을 때(프로세스 이름·설치 경로·`window_title_regex`로 못 찾았을 때)는 `config/agent-aliases.json`에서 프로필 이름의 한·영 별칭을 읽어 매칭하므로, 새 프로필을 추가하면 그 이름의 별칭도 레지스트리에 등록한다.
+
+## 플랜 B: 헤드리스 muse-cli 백엔드
+
+기본값은 기존 앱 UI 자동화(`--backend ui`) 그대로다. `--profile muse`에서만 선택적으로 헤드리스 `muse-cli` 백엔드를 쓸 수 있다.
+
+- **흐름 한 줄**: **muse-cli가 설치·인증 정상(available)이면 `muse-cli`, 아니면(미설치·쿠키 만료/인증 실패·미지원 액션) 로그 1줄을 남기고 기존 `ui` 백엔드로 안전 폴백**한다(`auto`).
+- 외부 도구: `muse-cli` — muse.ai 개인 에이전트용 비공식 터미널 클라이언트. 공식 웹사이트 <https://muse-cli-web.web.app>, GitHub [nikships/muse-cli](https://github.com/nikships/muse-cli), 라이선스 **MIT**(PyPI `muse-cli`).
+- 선택 방법: `--backend ui|muse-cli|auto`(CLI·MCP 공용) 또는 환경변수 `SILENT_MUSE_BACKEND`(같은 값, 기본 `ui`). 우선순위는 `--backend` > `SILENT_MUSE_BACKEND` > `ui`이며 `ui`는 기존 동작을 100% 그대로 둔다.
+- 지원 액션: `status`, `list-rooms`, `select-room`, `read`, `send`, `ask`가 창 포커스·클립보드 없이 헤드리스로 동작한다. `inspect`·`voice`는 지원하지 않으며 명시 `muse-cli` 모드에서는 `muse_cli_unsupported_action` 오류, `auto`에서는 UI 폴백한다.
+- 선결 조건(실기): `devices/desktop/scripts/setup-muse-cli.ps1`(또는 업스트림 설치 스크립트)로 설치한 뒤 한 번 로그인해야 한다. Firefox에서 <https://muse.ai/>에 로그인한 뒤 `muse-cli auth export`(또는 `--browser firefox`)를 실행하고 `muse-cli status`로 확인한다. 미설치·쿠키 만료 시 오류 메시지에 같은 안내가 담긴다.
+- 안전 호출: 모든 외부 호출은 `shell=False` argv, UTF-8 고정, `MUSE_NO_UPDATE_CHECK=1` 주입, 에이전트 타임아웃 `60s`를 쓴다. `auto`의 가용성 확인은 `10s` 짧은 타임아웃과 `60s` 파일 캐시(시스템 임시 폴더 아래 `control-chat-ui/muse-cli-availability.json`)로 로그인이 만료된 환경에서도 UI 폴백이 빠르게 일어나게 한다. `send` 타임아웃은 `wait`+30초(최소 60초)다.
+- 방 선택: `select-room`은 `muse-cli threads`의 `session_id`/제목을 검증해 활성 스레드를 시스템 임시 폴더 아래 `control-chat-ui/muse-cli-active.json`에 기억하고, 이후 `read`/`send`는 선택된 스레드에 `--thread`를 붙인다(`__main__`은 메인 채팅).
+- 실기 검증: 실계정·쿠키가 없는 Linux 환경에서는 모의 subprocess 단위 테스트만 검증했으며 실제 muse.ai 계정 라이브 송수신은 **미검증**이다.
 
 ## 도구
 
@@ -74,6 +87,10 @@ uv run tools/silent-hub/control-chat-ui/wakeword.py --profile muse --wav sample.
 `.onnx` 경로를 쓴다. 한국어 호출어 모델은 내장돼 있지 않다.
 python tools/silent-hub/control-chat-ui/server.py --cli list-rooms --profile muse
 python tools/silent-hub/control-chat-ui/server.py --cli select-room --profile muse --room silent-sdk
+# 플랜 B 헤드리스 muse-cli 백엔드 (기본값 ui는 위 예시와 동일)
+python tools/silent-hub/control-chat-ui/server.py --cli status --profile muse --backend auto
+python tools/silent-hub/control-chat-ui/server.py --cli read --profile muse --count 5 --backend muse-cli
+python tools/silent-hub/control-chat-ui/server.py --cli send --profile muse --text "hello" --backend auto
 python tools/silent-hub/control-chat-ui/server.py --cli status --profile kakao
 python tools/silent-hub/control-chat-ui/server.py --cli read --profile kakao
 python tools/silent-hub/control-chat-ui/server.py --cli read --profile kakao --room kb --count 5
