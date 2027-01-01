@@ -68,7 +68,7 @@ case "$(uname -m)" in
     *) log_console 'setup_nodejs' "Unsupported CPU: $(uname -m)" >&2; exit 1 ;;
 esac
 
-version="$(curl -fsSL "$dist_url/index.json" | jq -r '[.[] | select(.lts)][0].version')"
+version="$(curl -fsSL --max-time 30 "$dist_url/index.json" | jq -r '[.[] | select(.lts)][0].version')"
 if [[ -z "$version" || "$version" == null ]]; then
     log_console 'setup_nodejs' "Failed to find the latest Node.js LTS version from $dist_url/index.json" >&2
     exit 1
@@ -79,8 +79,8 @@ work_dir="$(mktemp -d)"
 trap 'rm -rf "$work_dir"' EXIT
 
 log_console 'setup_nodejs' "Downloading Node.js $version ($file)"
-curl -fsSL "$dist_url/$version/$file" -o "$work_dir/$file"
-expected="$(curl -fsSL "$dist_url/$version/SHASUMS256.txt" | awk -v f="$file" '$2 == f { print $1 }')"
+curl -fsSL --max-time 600 "$dist_url/$version/$file" -o "$work_dir/$file"
+expected="$(curl -fsSL --max-time 30 "$dist_url/$version/SHASUMS256.txt" | awk -v f="$file" '$2 == f { print $1 }')"
 actual="$(shasum -a 256 "$work_dir/$file" | awk '{ print $1 }')"
 if [[ -z "$expected" || "$expected" != "$actual" ]]; then
     log_console 'setup_nodejs' "SHA-256 check failed for $file" >&2

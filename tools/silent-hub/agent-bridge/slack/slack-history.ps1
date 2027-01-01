@@ -46,7 +46,7 @@ function Get-SlackHistory {
     }
 
     try {
-        $resp = Invoke-RestMethod -Method Get -Uri $url -Headers $headers -ErrorAction Stop
+        $resp = Invoke-RestMethod -Method Get -Uri $url -Headers $headers -ErrorAction Stop -TimeoutSec 30
     } catch {
         throw "slack-history: Slack API call failed: $($_.Exception.Message)"
     }

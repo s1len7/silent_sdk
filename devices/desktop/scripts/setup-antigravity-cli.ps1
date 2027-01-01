@@ -75,7 +75,7 @@ if ($agyPath -and -not $userPathHasBin) {
 
 Write-LogConsole 'setup-antigravity-cli' 'Downloading the Antigravity CLI installer'
 $installer = "$env:TEMP\antigravity-cli-install.ps1"
-Invoke-WebRequest 'https://antigravity.google/cli/install.ps1' -OutFile $installer -UseBasicParsing
+Invoke-WebRequest 'https://antigravity.google/cli/install.ps1' -OutFile $installer -UseBasicParsing -TimeoutSec 60
 
 # Run in a child process: the installer calls exit on failure, which would end this setup step early
 Write-LogConsole 'setup-antigravity-cli' 'Installing the Antigravity CLI (official installer, latest)'

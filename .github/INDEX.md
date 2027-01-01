@@ -4,7 +4,7 @@ GitHub Actions 워크플로와 CI 정적 검사 설정을 두는 폴더다.
 
 ## 하위 폴더
 
-- [workflows/](workflows/) — `static-checks`, `security`, `version-tag`, `dependabot-auto-merge` 자동화 워크플로. Dependabot 패치·마이너 업데이트는 필수 검사 통과 후 자동 머지되고, 메이저 업데이트는 사람이 검토한다
+- [workflows/](workflows/) — GitHub Actions 워크플로 7개: `static-checks`(push · PR 정적 검사) · `security`(gitleaks · bandit · agentaudit · zizmor) · `codeql`(CodeQL 분석) · `lychee`(주 1회 · 수동 외부 링크 검사) · `silent-sdk-bot`(이슈 · PR 생성 시 `triage` 라벨 · 안내 댓글) · `version-tag`(`main` 푸시 CalVer 태그) · `dependabot-auto-merge`(Dependabot 패치 · 마이너 자동 승인 · 머지, 메이저는 사람 검토). 실행 조건 · 권한 · 결과 표는 [config/bots.md](../config/bots.md)
 - [static-checks/](static-checks/README.md) — CI 정적 검사 보조 스크립트·설정
 
 ## 저장소 규칙 (비개발자용)

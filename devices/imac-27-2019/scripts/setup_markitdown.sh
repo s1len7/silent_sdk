@@ -57,7 +57,7 @@ fi
 if [[ "$installed_version" != "$markitdown_version" || "$extras_ok" != "1" ]]; then
     if ! command -v uv >/dev/null 2>&1; then
         log_console 'setup_markitdown' "Installing uv (official installer, ~/.local/bin)"
-        curl -LsSf https://astral.sh/uv/install.sh | sh
+        curl -LsSf --max-time 60 https://astral.sh/uv/install.sh | sh
         if ! command -v uv >/dev/null 2>&1; then
             log_console 'setup_markitdown' "uv not found after install: $LOCAL_BIN/uv" >&2
             exit 1

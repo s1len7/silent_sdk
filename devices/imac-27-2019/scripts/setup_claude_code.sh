@@ -128,7 +128,7 @@ fi
 
 if (( ! installed )); then
     log_console 'setup_claude_code' "Installing Claude Code with the official native installer"
-    curl -fsSL https://claude.ai/install.sh | bash
+    curl -fsSL --max-time 60 https://claude.ai/install.sh | bash
     if ! command -v claude >/dev/null 2>&1; then
         log_console 'setup_claude_code' "claude not found after install" >&2
         exit 1

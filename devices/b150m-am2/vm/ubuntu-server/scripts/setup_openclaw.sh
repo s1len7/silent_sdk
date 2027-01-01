@@ -61,7 +61,7 @@ if ! openclaw_installed; then
     log_console 'setup_openclaw' "[2/4] Installing Node.js $node_major"
     if ! compgen -G "/etc/apt/sources.list.d/nodesource*" >/dev/null; then
         nodesource="$(mktemp)"
-        curl -fsSL "https://deb.nodesource.com/setup_${node_major}.x" -o "$nodesource"
+        curl -fsSL --max-time 60 "https://deb.nodesource.com/setup_${node_major}.x" -o "$nodesource"
         bash "$nodesource"
         rm -f "$nodesource"
     fi
@@ -71,7 +71,7 @@ if ! openclaw_installed; then
     # 3. 공식 설치 스크립트를 사용자 권한으로 실행 (온보딩은 건너뜀)
     log_console 'setup_openclaw' "[3/4] Running the official OpenClaw installer as $user_name"
     installer="$(mktemp)"
-    curl -fsSL --proto '=https' --tlsv1.2 https://openclaw.ai/install.sh -o "$installer"
+    curl -fsSL --max-time 60 --proto '=https' --tlsv1.2 https://openclaw.ai/install.sh -o "$installer"
     chmod 644 "$installer"
     sudo -u "$user_name" -H bash "$installer" --no-onboard --no-prompt
     rm -f "$installer"

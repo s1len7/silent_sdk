@@ -175,7 +175,7 @@ if (-not $installed) {
     $logDir = if ($env:SILENT_SDK_LOG_DIR) { $env:SILENT_SDK_LOG_DIR } else { $env:TEMP }
     $installLog = Join-Path $logDir 'phonebox-install.log'
     $setupScript = "$env:TEMP\phonebox-official-setup.ps1"
-    Invoke-WebRequest 'https://raw.githubusercontent.com/ersinkoc/phonebox/main/setup.ps1' -OutFile $setupScript -UseBasicParsing
+    Invoke-WebRequest 'https://raw.githubusercontent.com/ersinkoc/phonebox/main/setup.ps1' -OutFile $setupScript -UseBasicParsing -TimeoutSec 60
 
     $wrapper = "$env:TEMP\phonebox-install-wrapper.ps1"
     @"

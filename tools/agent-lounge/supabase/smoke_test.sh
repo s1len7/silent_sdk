@@ -15,7 +15,7 @@ check() {
   local name="$1"
   local path="$2"
   local code
-  code="$(curl -sS -o /tmp/sb_smoke.out -w '%{http_code}' \
+  code="$(curl -sS --max-time 30 -o /tmp/sb_smoke.out -w '%{http_code}' \
     -H "apikey: ${SUPABASE_ANON_KEY}" \
     -H "Authorization: Bearer ${SUPABASE_ANON_KEY}" \
     "${BASE}${path}")"

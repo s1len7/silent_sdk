@@ -94,7 +94,7 @@ Write-LogConsole 'setup-fastsh' 'Downloading fastsh (latest release)'
 Write-LogConsole 'setup-fastsh' "Downloading $(Split-Path $exePath -Leaf)"
 & curl.exe -fL --progress-bar -o $exePath "$releaseBase/fastsh-windows-x86_64.exe"
 if ($LASTEXITCODE -ne 0) { throw "Download failed: exit code $LASTEXITCODE" }
-Invoke-WebRequest "$releaseBase/SHA256SUMS.txt" -OutFile $sumsPath -UseBasicParsing
+Invoke-WebRequest "$releaseBase/SHA256SUMS.txt" -OutFile $sumsPath -UseBasicParsing -TimeoutSec 30
 
 $expected = $null
 foreach ($line in Get-Content $sumsPath) {

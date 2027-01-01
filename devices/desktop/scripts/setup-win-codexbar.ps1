@@ -141,7 +141,7 @@ if ($installed -and $nousEnabled -and $hermesConfigured -and $phoneBoxState.Conf
 if (-not $installed) {
     New-Item -ItemType Directory -Force $logDir | Out-Null
     Write-LogConsole 'setup-win-codexbar' 'Checking the latest Win-CodexBar release on GitHub'
-    $release = Invoke-RestMethod 'https://api.github.com/repos/nesszer/Win-CodexBar/releases/latest' -UseBasicParsing
+    $release = Invoke-RestMethod 'https://api.github.com/repos/nesszer/Win-CodexBar/releases/latest' -UseBasicParsing -TimeoutSec 30
     $asset = $release.assets | Where-Object name -match '^CodexBar-[\d.]+-Setup\.exe$' | Select-Object -First 1
     if (-not $asset) { throw 'Win-CodexBar setup installer was not found in the latest GitHub release' }
     if ($asset.browser_download_url -notmatch '^https://github\.com/nesszer/Win-CodexBar/releases/download/') {
@@ -155,7 +155,7 @@ if (-not $installed) {
         $checksumAsset = $release.assets | Where-Object name -eq "$($asset.name).sha256" | Select-Object -First 1
         if (-not $checksumAsset) { throw 'Win-CodexBar installer SHA-256 was not published with the release' }
         $checksumPath = Join-Path $env:TEMP $checksumAsset.name
-        Invoke-WebRequest $checksumAsset.browser_download_url -OutFile $checksumPath -UseBasicParsing
+        Invoke-WebRequest $checksumAsset.browser_download_url -OutFile $checksumPath -UseBasicParsing -TimeoutSec 30
         $checksumText = [IO.File]::ReadAllText($checksumPath)
         $checksumMatch = [regex]::Match($checksumText, '^\s*([a-fA-F0-9]{64})(?:\s+\*?\S+)?\s*$')
         if (-not $checksumMatch.Success) { throw 'Win-CodexBar release SHA-256 file has an unsupported format' }

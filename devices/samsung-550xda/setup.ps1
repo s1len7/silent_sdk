@@ -16,7 +16,7 @@ $genericSetup = "$HOME\silent_sdk\devices\generic-windows\setup.ps1"
 if (Test-Path $genericSetup) {
     & $genericSetup -Profile lite
 } else {
-    $script = Invoke-RestMethod https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/generic-windows/setup.ps1
+    $script = Invoke-RestMethod https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/generic-windows/setup.ps1 -TimeoutSec 60
     & ([scriptblock]::Create($script)) -Profile lite
 }
 

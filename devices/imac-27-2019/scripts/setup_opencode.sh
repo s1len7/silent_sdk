@@ -83,7 +83,7 @@ fi
 
 if (( ! installed )); then
     log_console 'setup_opencode' "Installing OpenCode v2 (official install script)"
-    curl -fsSL https://opencode.ai/v2/install | bash
+    curl -fsSL --max-time 60 https://opencode.ai/v2/install | bash
     mkdir -p "$LOCAL_BIN"
     ln -sf "$HOME/.opencode/bin/opencode" "$LOCAL_BIN/opencode"
     "$HOME/.opencode/bin/opencode" --version

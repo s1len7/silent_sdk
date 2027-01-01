@@ -32,7 +32,7 @@ else
     log_console 'setup_hermes_agent' "Installing Hermes Agent (official installer, non-interactive)"
     installer="$(mktemp)"
     trap 'rm -f "$installer"' EXIT
-    curl -fsSL https://hermesagent.com/install.sh -o "$installer"
+    curl -fsSL --max-time 60 https://hermesagent.com/install.sh -o "$installer"
     bash "$installer" --non-interactive --no-gateway-service
 fi
 

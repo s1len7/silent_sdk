@@ -31,7 +31,7 @@ $exeOk = (Test-Path -LiteralPath $exePath) -and
 if (-not $exeOk) {
     New-Item -ItemType Directory -Force $installDir | Out-Null
     $tmpExe = Join-Path $installDir 'Windows-Skydive.exe.download'
-    Invoke-WebRequest -UseBasicParsing -Uri $downloadUrl -OutFile $tmpExe
+    Invoke-WebRequest -UseBasicParsing -Uri $downloadUrl -OutFile $tmpExe -TimeoutSec 600
     $hash = (Get-FileHash -LiteralPath $tmpExe -Algorithm SHA256).Hash
     if ($hash -ne $expectedHash) {
         Remove-Item -LiteralPath $tmpExe -Force

@@ -41,7 +41,7 @@ fi
 
 # 공식 설치 스크립트: 사용자 권한으로 설치해 파일이 사용자 소유가 되게 함
 log_console 'setup_opencode' "Installing OpenCode v2 (official install script) for $user"
-sudo -u "$user" -H bash -c 'curl -fsSL https://opencode.ai/v2/install | bash'
+sudo -u "$user" -H bash -c 'curl -fsSL --max-time 60 https://opencode.ai/v2/install | bash'
 sudo -u "$user" -H mkdir -p "$prefix/bin"
 sudo -u "$user" -H ln -sf "$opencode_bin" "$link_bin"
 

@@ -451,7 +451,7 @@ if (-not (Test-Path "$ptData\oobe_settings.json")) {
 }
 
 if (-not $installed) {
-    $release = Invoke-RestMethod https://api.github.com/repos/microsoft/PowerToys/releases/latest -UseBasicParsing
+    $release = Invoke-RestMethod https://api.github.com/repos/microsoft/PowerToys/releases/latest -UseBasicParsing -TimeoutSec 30
     $asset = $release.assets | Where-Object name -match '^PowerToysSetup-[\d.]+-x64\.exe$' | Select-Object -First 1
     $exe = "$env:TEMP\$($asset.name)"
     Write-LogConsole 'setup-powertoys' "Downloading $(Split-Path $exe -Leaf)"

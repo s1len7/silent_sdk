@@ -51,14 +51,14 @@ if (Test-Path $python) {
     Write-LogConsole 'setup-python' "Python $minor is already installed, installing missing packages: $($missing -join ', ')"
 } else {
     $base = 'https://www.python.org/ftp/python'
-    $html = (Invoke-WebRequest "$base/" -UseBasicParsing).Content
+    $html = (Invoke-WebRequest "$base/" -UseBasicParsing -TimeoutSec 60).Content
     $versions = [regex]::Matches($html, "href=""($([regex]::Escape($minor))\.\d+)/""") |
         ForEach-Object { [version]$_.Groups[1].Value } | Sort-Object -Descending -Unique
 
     $version = $null
     foreach ($v in $versions) {
         try {
-            Invoke-WebRequest "$base/$v/python-$v-amd64.exe" -Method Head -UseBasicParsing | Out-Null
+            Invoke-WebRequest "$base/$v/python-$v-amd64.exe" -Method Head -UseBasicParsing -TimeoutSec 30 | Out-Null
             $version = $v
             break
         } catch {

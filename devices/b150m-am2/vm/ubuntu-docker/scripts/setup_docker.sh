@@ -43,7 +43,7 @@ if [[ ! -s "$keyring" || ! -f "$source_file" ]]; then
     apt-get update
     DEBIAN_FRONTEND=noninteractive apt-get install -y ca-certificates curl
     install -m 0755 -d /etc/apt/keyrings
-    curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o "$keyring"
+    curl -fsSL --max-time 30 https://download.docker.com/linux/ubuntu/gpg -o "$keyring"
     chmod a+r "$keyring"
     codename="$(. /etc/os-release && echo "${UBUNTU_CODENAME:-$VERSION_CODENAME}")"
     cat > "$source_file" <<EOF

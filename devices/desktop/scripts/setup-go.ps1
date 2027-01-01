@@ -104,7 +104,7 @@ foreach ($dir in $candidates) {
     }
 }
 
-$releases = Invoke-RestMethod 'https://go.dev/dl/?mode=json' -UseBasicParsing
+$releases = Invoke-RestMethod 'https://go.dev/dl/?mode=json' -UseBasicParsing -TimeoutSec 30
 $stable = $releases | Where-Object { $_.stable } | Select-Object -First 1
 if (-not $stable) { throw 'No stable Go release found from go.dev/dl/?mode=json' }
 

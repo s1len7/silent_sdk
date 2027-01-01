@@ -157,7 +157,7 @@ if ($git -and $editionSatisfied) {
     if ($git) {
         Write-LogConsole 'setup-git' "Existing Git is $existingEdition but $Edition was requested, installing $Edition instead of skipping"
     }
-    $release = Invoke-RestMethod https://api.github.com/repos/git-for-windows/git/releases/latest -UseBasicParsing
+    $release = Invoke-RestMethod https://api.github.com/repos/git-for-windows/git/releases/latest -UseBasicParsing -TimeoutSec 30
     $pattern = if ($Edition -eq 'Full') { '^PortableGit-[\d.]+-64-bit\.7z\.exe$' } else { '^MinGit-[\d.]+-64-bit\.zip$' }
     $asset = $release.assets | Where-Object name -match $pattern | Select-Object -First 1
     if (-not $asset) { throw "$Edition asset not found in release $($release.tag_name)" }
