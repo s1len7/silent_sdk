@@ -38,7 +38,7 @@
 
 ### 2.2 (필수) `static-checks.yml` Python unit tests에 `tools/silent-hub/tests` 추가
 
-이 폴더가 순회 목록에서 빠져 실패 테스트 21건이 CI 밖에 있었다. `static-checks.yml` 194~195행 사이에 1줄을 넣는다.
+이 폴더가 순회 목록에서 빠져 실패 테스트 21건이 CI 밖에 있었다. 2027-01-01 현재 `python3 -m unittest discover -s tools/silent-hub/tests`는 696 tests OK(skipped 2)다. `static-checks.yml` 194~195행 사이에 1줄을 넣는다. 이 job은 필수 검사이므로 직접 `main`에 커밋하지 말고 PR로 넣어 `Python unit tests` 통과를 확인한 뒤 머지한다.
 
 ```diff
              tools/silent-hub/control-chat-ui/tests \
@@ -99,7 +99,7 @@ concurrency:
 ### 5.2 `SILENT_INBOX_TOKEN` 회전
 
 - [ ] 인박스 서버(NAS `silent-inbox/log-token.txt`)의 쓰기 전용 토큰을 새 값으로 바꾼다. 옛 값은 `devices/` 하드코딩 제거 때 폐기 대상이었고 git 히스토리에 남아 있다(`c5eef833`, `55648f15`, `e29f23d4`).
-- [ ] 서버를 재시작해야 새 토큰이 적용된다 — `server.py`는 시작할 때만 `log-token.txt`를 읽는다. 절차는 [silent-inbox README](../devices/ds218plus/projects/silent-inbox/README.md)의 배포 절을 따른다: `ssh silent-nas.local 'pkill -f "python3 server.py"; sleep 6; curl -s http://127.0.0.1:6874/healthz'` (`run.sh` 감시 루프가 5초 뒤 다시 띄움).
+- [ ] 서버를 재시작해야 새 토큰이 적용된다 — `server.py`는 시작할 때만 `log-token.txt`를 읽는다. 절차는 [silent-inbox README](../devices/ds218plus/projects/silent-inbox/README.md)의 배포 절을 따른다: `ssh silent-nas.local 'pkill -f "[p]ython3 server.py"; sleep 6; curl -s http://127.0.0.1:6874/healthz'` (`[p]` 대괄호 패턴은 원격 셸 자신이 `pkill`에 함께 걸리지 않게 하고, `run.sh` 감시 루프가 5초 뒤 다시 띄운다. README 81행의 같은 명령도 대괄호 패턴으로 바꾸는 게 안전하다).
 - [ ] 각 장비에 새 값을 넣는다. 아래 스크립트들은 Bitwarden을 읽지 않고 **환경변수 또는 상위 폴더의 `.env`**(스크립트 위치에서 위로 올라가며 탐색)만 읽으며, 환경변수에 옛 값이 있으면 그 값이 우선한다. 사용처: `devices/_shared/setup_log_shipper.sh`, `devices/generic-windows/scripts/setup-log-shipper.ps1`, `devices/generic-windows/scripts/setup-debug-inbox.ps1`. [`.env.example`](../.env.example)에는 `SILENT_INBOX_URL`만 있고 토큰 항목이 없다(빈 `# SILENT_INBOX_TOKEN=` 추가는 코드 PR로 가능).
 - [ ] 새 토큰으로 셋업 로그 번들 1건이 전송되는지, 옛 토큰은 거부되는지 확인한다.
 
