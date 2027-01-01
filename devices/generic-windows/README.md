@@ -121,7 +121,7 @@ complete (standard + VS Code 확장):
 
 
 ### nodejs
-- Setup: [scripts/setup-nodejs.ps1](scripts/setup-nodejs.ps1) (Windows 공통 스크립트, desktop·samsung-550xda도 사용. 관리자 세션이면 nodejs.org 공식 MSI로 시스템 전체 설치, 아니면 공식 win-x64 zip을 `%LOCALAPPDATA%\Programs\nodejs`에 설치하고 사용자 PATH에 등록. lite·standard·complete 프로필 단계는 아니고, npm이 필요한 장비가 직접 호출)
+- Setup: [scripts/setup-nodejs.ps1](scripts/setup-nodejs.ps1) (Windows 공통 스크립트, desktop·550xda도 사용. 관리자 세션이면 nodejs.org 공식 MSI로 시스템 전체 설치, 아니면 공식 win-x64 zip을 `%LOCALAPPDATA%\Programs\nodejs`에 설치하고 사용자 PATH에 등록. lite·standard·complete 프로필 단계는 아니고, npm이 필요한 장비가 직접 호출)
 - 다시 실행 시: Node.js 22 이상과 npm·npx가 동작하면 건너뜀. PATH만 빠졌으면 PATH만 복구
 
 ### diff2html
@@ -134,7 +134,7 @@ complete (standard + VS Code 확장):
 - 장비 연결: [tools/silent-hub/scrcpy/connect-scrcpy.ps1](../../tools/silent-hub/scrcpy/connect-scrcpy.ps1) 실행 (셋업이 아니라 평소 쓰는 도구라 silent-hub 서브모듈에 둠). 폰의 개발자 옵션에서 무선 디버깅을 켜고 PC와 같은 Wi-Fi에 두면 mDNS로 찾아 연결하고 scrcpy 창을 띄움. 처음 한 번은 폰의 "페어링 코드로 기기 페어링" 화면을 열어 두고 6자리 코드를 입력해야 하며, 이후에는 코드 없이 연결됨. `-Serial <시리얼에 포함된 글자>`로 시리얼에 그 글자가 포함된 폰만(자리수 제한 없음, 겹치면 전부 열림), `-Name <이름>`으로 창 제목 지정. USB 연결 폰도 무선 폰이 없을 때 사용. 충전 중에는 화면이 꺼지지 않게 유지(`--stay-awake`)해 화면 꺼짐으로 무선 연결이 끊기는 것을 막음. 마우스 오른쪽 클릭은 뒤로 가기, 가운데 클릭은 홈
 
 ### kilo-cli
-- Setup: [scripts/setup-kilo-cli.ps1](scripts/setup-kilo-cli.ps1) (Windows 공통 스크립트, desktop·samsung-550xda도 사용. npm `@kilocode/cli` 최신 설치, 앞선 nodejs 단계 필요. 로그인 없이 익명 무료 모델 사용 가능, `~/.config/kilo/kilo.jsonc`에 텔레메트리 끄기를 넣음. 프로필 단계는 아니고 쓰는 장비가 직접 호출)
+- Setup: [scripts/setup-kilo-cli.ps1](scripts/setup-kilo-cli.ps1) (Windows 공통 스크립트, desktop·550xda도 사용. npm `@kilocode/cli` 최신 설치, 앞선 nodejs 단계 필요. 로그인 없이 익명 무료 모델 사용 가능, `~/.config/kilo/kilo.jsonc`에 텔레메트리 끄기를 넣음. 프로필 단계는 아니고 쓰는 장비가 직접 호출)
 - 다시 실행 시: Kilo가 설치돼 있고 텔레메트리가 꺼져 있으면 건너뜀
 
 ### hermes-agent
@@ -149,23 +149,23 @@ complete (standard + VS Code 확장):
 - 학습 옵트아웃: 계정 설정이라 자동화 불가. [Copilot 설정](https://github.com/settings/copilot/features)에서 학습 사용을 끌 것
 
 ### wake-on-lan
-- Setup: [scripts/setup-wake-on-lan.ps1](scripts/setup-wake-on-lan.ps1) (Windows 공통 스크립트, samsung-550xda도 사용. 유선·무선 물리 랜카드의 매직 패킷·패턴 깨우기, 종료 상태(S5) 깨우기, 모던 스탠바이 깨우기를 켜고 빠른 시작을 끔. 무선 깨우기는 절전에서만 되고 종료 상태에서는 안 됨. 프로필 단계는 아니고 쓰는 장비가 직접 호출, 관리자 권한 필요)
+- Setup: [scripts/setup-wake-on-lan.ps1](scripts/setup-wake-on-lan.ps1) (Windows 공통 스크립트, 550xda도 사용. 유선·무선 물리 랜카드의 매직 패킷·패턴 깨우기, 종료 상태(S5) 깨우기, 모던 스탠바이 깨우기를 켜고 빠른 시작을 끔. 무선 깨우기는 절전에서만 되고 종료 상태에서는 안 됨. 프로필 단계는 아니고 쓰는 장비가 직접 호출, 관리자 권한 필요)
 - 다시 실행 시: 깨우기 설정이 모두 켜져 있고 빠른 시작이 꺼져 있으면 건너뜀
 
 ### optimization
-- Setup: [scripts/setup-optimization.ps1](scripts/setup-optimization.ps1) (Windows 공통 스크립트, desktop·samsung-550xda도 사용. 잠금화면 위젯·팁, 시작·설정 제안과 광고, 자동 설치 제안 앱, 뉴스 피드, 검색창 웹 검색, Copilot, 광고 ID, Game DVR, 투명 효과를 끔. 현재 사용자 설정만 바꾸고 관리자 권한 불필요. 프로필 단계는 아니고 쓰는 장비가 직접 호출)
+- Setup: [scripts/setup-optimization.ps1](scripts/setup-optimization.ps1) (Windows 공통 스크립트, desktop·550xda도 사용. 잠금화면 위젯·팁, 시작·설정 제안과 광고, 자동 설치 제안 앱, 뉴스 피드, 검색창 웹 검색, Copilot, 광고 ID, Game DVR, 투명 효과를 끔. 현재 사용자 설정만 바꾸고 관리자 권한 불필요. 프로필 단계는 아니고 쓰는 장비가 직접 호출)
 - 다시 실행 시: 설정이 모두 적용돼 있으면 건너뜀
 
 ### autologon
-- Setup: [scripts/setup-autologon.ps1](scripts/setup-autologon.ps1) (Windows 공통 스크립트, desktop·samsung-550xda도 사용. Sysinternals Autologon으로 재부팅 후 자동로그인, Microsoft 계정도 됨. 비밀번호는 암호화 저장소에 들어가고 사용자가 직접 입력. 프로필 단계는 아니고 쓰는 장비가 직접 호출)
+- Setup: [scripts/setup-autologon.ps1](scripts/setup-autologon.ps1) (Windows 공통 스크립트, desktop·550xda도 사용. Sysinternals Autologon으로 재부팅 후 자동로그인, Microsoft 계정도 됨. 비밀번호는 암호화 저장소에 들어가고 사용자가 직접 입력. 프로필 단계는 아니고 쓰는 장비가 직접 호출)
 - 다시 실행 시: 자동로그인이 이미 켜져 있으면 건너뜀
 
 ### reason-network
-- Setup: [scripts/setup-reason-network.ps1](scripts/setup-reason-network.ps1) (Windows 공통 스크립트, desktop·samsung-550xda도 사용. Reason CLI 설치와 네트워크 가입, Kilo·Cline·Devin·OpenClaw에 Reason Network MCP 등록. 첫 실행 때 브라우저 로그인. 프로필 단계는 아니고 쓰는 장비가 직접 호출)
+- Setup: [scripts/setup-reason-network.ps1](scripts/setup-reason-network.ps1) (Windows 공통 스크립트, desktop·550xda도 사용. Reason CLI 설치와 네트워크 가입, Kilo·Cline·Devin·OpenClaw에 Reason Network MCP 등록. 첫 실행 때 브라우저 로그인. 프로필 단계는 아니고 쓰는 장비가 직접 호출)
 - 다시 실행 시: 이미 가입돼 있고 MCP가 등록돼 있으면 건너뜀
 
 ### tailremote
-- Setup: [scripts/setup-tailremote.ps1](scripts/setup-tailremote.ps1) (Windows 공통 스크립트, desktop·samsung-550xda도 사용. TailRemote 원격 데스크톱 호스트 설치. GitHub releases 최신 설치 파일을 SHA-256과 코드 서명 확인 후 설치하고 Tailscale Serve HTTPS 7443과 내부망 Direct Network 7444를 모두 켬. 방화벽 규칙은 LocalSubnet과 tailnet 범위로 좁히고, 잠금 화면·UAC에서도 키 입력이 되도록 Remote Unlock 보조 서비스를 켬. 프로필 단계는 아니고 쓰는 장비가 직접 호출, 관리자 권한 필요(관리자 계정이면 UAC 승인 후 다시 실행, 관리자 권한이 없으면 건너뜀))
+- Setup: [scripts/setup-tailremote.ps1](scripts/setup-tailremote.ps1) (Windows 공통 스크립트, desktop·550xda도 사용. TailRemote 원격 데스크톱 호스트 설치. GitHub releases 최신 설치 파일을 SHA-256과 코드 서명 확인 후 설치하고 Tailscale Serve HTTPS 7443과 내부망 Direct Network 7444를 모두 켬. 방화벽 규칙은 LocalSubnet과 tailnet 범위로 좁히고, 잠금 화면·UAC에서도 키 입력이 되도록 Remote Unlock 보조 서비스를 켬. 프로필 단계는 아니고 쓰는 장비가 직접 호출, 관리자 권한 필요(관리자 계정이면 UAC 승인 후 다시 실행, 관리자 권한이 없으면 건너뜀))
 - 다시 실행 시: 설치돼 있고 호스트가 Ready이고 Direct Network가 켜져 있고 방화벽 규칙이 좁혀져 있고 자동 시작이 등록돼 있고 Remote Unlock 서비스가 실행 중이면 건너뜀. 일부만 있으면 빠진 부분만 처리
 
 

@@ -76,7 +76,7 @@ README는 비개발자 표현으로 쓰고, 기술적인 내용은 이 문서에
 
 ## SSH 연결 상태 표시
 
-- Muse VM에서 desktop으로 SSH가 닿는지는 desktop 혼자 알 수 없으므로, VM에서 도는 `vm-ssh-heartbeat.py`가 1분마다 장비별(desktop·nas·oracle·samsung) SSH 접속을 확인하고 결과를 desktop의 `ssh-status.json`(gitignore)에 scp로 갱신합니다. VM→desktop 경로가 끊기면 파일 갱신이 멈추므로, 오래된 파일 자체가 끊김 신호입니다.
+- Muse VM에서 desktop으로 SSH가 닿는지는 desktop 혼자 알 수 없으므로, VM에서 도는 `vm-ssh-heartbeat.py`가 1분마다 장비별(desktop·nas·oracle·550xda) SSH 접속을 확인하고 결과를 desktop의 `ssh-status.json`(gitignore)에 scp로 갱신합니다. VM→desktop 경로가 끊기면 파일 갱신이 멈추므로, 오래된 파일 자체가 끊김 신호입니다.
 - 판정은 트레이와 모니터가 같습니다. 파일 없음 `none`, `tray-config.json`의 `sshStatus.staleSeconds`(기본 180초 = 3회 누락)보다 오래되면 `stale`, 신선하면 desktop 항목의 성공 여부로 `ok`/`fail`입니다. 트레이 배지는 ok 파랑, stale·fail 빨강, none 회색이며, 서비스 폴링과 별도로 15초마다 상태 변화를 확인해 배지를 바꿉니다. 모니터 페이지는 장비별로 초록 연결, 빨강 실패, 회색 오래됨으로 표시합니다.
 - heartbeat는 VM 재시작 시 함께 죽으므로 다시 켜야 합니다. 그 전까지는 stale로 표시되는 것이 정상 동작입니다. 장비 목록·간격·대상 경로는 스크립트 인자(`--device`, `--interval`, `--target-host`, `--target-path`)로 바꿉니다.
 

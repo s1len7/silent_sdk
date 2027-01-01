@@ -104,7 +104,7 @@ Write-LogConsole 'setup-mytool' 'mytool setup done'
 | `thinkpad-s2-2g` | `setup.ps1` | 1 (PowerShell) | 1/1 | 없음 | — |
 | `titan-s260` | `setup.ps1` | 2 (PowerShell) | 2/2 | 없음 | — |
 | `asus-b85m-g` | `setup.ps1` | 0 | 공용 모듈 따름 | 공용 모듈 따름 | `generic-windows` standard와 공용 `setup-tailremote.ps1` 호출만 함 |
-| `samsung-550xda` | `setup.ps1` | 0 | 공용 모듈 따름 | 공용 모듈 따름 | `generic-windows` lite와 공용 모듈 호출만 함 |
+| `550xda` | `setup.ps1` | 0 | 공용 모듈 따름 | 공용 모듈 따름 | `generic-windows` lite와 공용 모듈 호출만 함 |
 | `sm-t330` | 없음 | 1 (PowerShell) | 0/1 | 없음 | `scripts/setup-phonebox-pairing.ps1`은 `-Serial` 필수인 페어링 보조 스크립트로 설치 모듈이 아님 |
 
 요약:

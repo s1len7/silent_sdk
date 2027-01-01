@@ -2,6 +2,7 @@
 
 - 제조사: [Samsung](https://www.samsung.com/)
 - 모델명: SM-T330 (Galaxy Tab 4 8.0)
+- 별칭: 갤럭시탭4, 갤탭4, Galaxy Tab 4 8.0
 - 지원OS: Android 5.1.1
 
 | 항목 | 사양 |

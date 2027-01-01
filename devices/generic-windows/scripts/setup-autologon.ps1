@@ -2,7 +2,7 @@
 # Local accounts: the password is asked in the console and verified before
 # Autologon runs. Microsoft accounts: the Autologon window is opened in the
 # interactive session and the user types the password there (verified on
-# samsung-550xda, 2026-12-27). This module never stores the password.
+# 550xda, 2026-12-27). This module never stores the password.
 # Autologon stores the password encrypted as an LSA secret, not as plain text in the registry.
 # Uses Sysinternals Suite when installed; otherwise downloads the official
 # Autologon zip and checks its signature.

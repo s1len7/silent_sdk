@@ -2,6 +2,7 @@
 
 - 제조사: [Samsung](https://www.samsung.com/)
 - 모델명: SM-A256N (Galaxy A25 5G)
+- 별칭: 갤럭시 A25 5G, a25, A25
 - 지원OS: Android 17
 
 | 항목 | 사양 |

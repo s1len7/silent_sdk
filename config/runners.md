@@ -127,7 +127,7 @@
 | `devices/thinkpad-s2-2g/setup.ps1` | Windows | `irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/thinkpad-s2-2g/setup.ps1 | iex` | 설치 모듈 1개(PowerShell), 1/1 `SetupStepSkipped` | `logs/thinkpad-s2-2g-<시각>/setup.log` |
 | `devices/titan-s260/setup.ps1` | Windows | `irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/titan-s260/setup.ps1 | iex` | 설치 모듈 2개(PowerShell), 2/2 `SetupStepSkipped` | `logs/titan-s260-<시각>/setup.log` |
 | `devices/asus-b85m-g/setup.ps1` | Windows | `irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/asus-b85m-g/setup.ps1 | iex` | `generic-windows` standard 프로필 + 공용 TailRemote 모듈 호출 | `generic-windows` 진입점의 `logs/generic-windows-<시각>/setup.log` |
-| `devices/samsung-550xda/setup.ps1` | Windows | `irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/samsung-550xda/setup.ps1 | iex` | `generic-windows` lite 프로필 + 공용 모듈 호출 | `generic-windows` 진입점의 `logs/generic-windows-<시각>/setup.log` |
+| `devices/550xda/setup.ps1` | Windows | `irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/550xda/setup.ps1 | iex` | `generic-windows` lite 프로필 + 공용 모듈 호출 | `generic-windows` 진입점의 `logs/generic-windows-<시각>/setup.log` |
 | `devices/byt-t1/scripts/setup_tailscale.sh` | Linux(Ubuntu Server) | `bash devices/byt-t1/scripts/setup_tailscale.sh` | 진입점 없이 직접 실행, 단일 모듈 1/1 `SKIP_EXIT=3` | 콘솔 |
 | `devices/silent-gcp-1/scripts/setup_tailscale.sh` | Linux(GCP) | `bash devices/silent-gcp-1/scripts/setup_tailscale.sh` | 진입점 없이 직접 실행, 단일 모듈 1/1 `SKIP_EXIT=3` | 콘솔 |
 | `devices/sm-t330/scripts/setup-phonebox-pairing.ps1` | Windows(PC에서 폰 페어링) | `powershell -File devices\sm-t330\scripts\setup-phonebox-pairing.ps1 -Serial <시리얼>` | 설치 모듈 아님, `-Serial` 필수, `SKIP_EXIT=3` 대상 아님 | 콘솔 |
@@ -161,7 +161,7 @@
 | `thinkpad-s2-2g` | `devices/thinkpad-s2-2g/setup.ps1` | 1 (PowerShell) | 1/1 (`SetupStepSkipped`) | |
 | `titan-s260` | `devices/titan-s260/setup.ps1` | 2 (PowerShell) | 2/2 (`SetupStepSkipped`) | |
 | `asus-b85m-g` | `devices/asus-b85m-g/setup.ps1` | 0 | 공용 모듈 따름 | `generic-windows` standard와 공용 모듈 호출 |
-| `samsung-550xda` | `devices/samsung-550xda/setup.ps1` | 0 | 공용 모듈 따름 | `generic-windows` lite와 공용 모듈 호출 |
+| `550xda` | `devices/550xda/setup.ps1` | 0 | 공용 모듈 따름 | `generic-windows` lite와 공용 모듈 호출 |
 | `sm-t330` | 없음 | 1 (PowerShell) | 0/1 | `devices/sm-t330/scripts/setup-phonebox-pairing.ps1`은 페어링 보조 |
 
 - **bash 모듈**: 103/103이 `SKIP_EXIT=3`을 쓴다.

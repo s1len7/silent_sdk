@@ -20,7 +20,7 @@
 # scripts/setup-tailremote.ps1 are common modules that devices call
 # directly when they need npm/Kilo/Hermes/Copilot/diff2html, Wake-on-LAN, optimization, autologon,
 # Reason Network or the TailRemote remote desktop host (desktop and
-# samsung-550xda do); no profile installs them by default.
+# 550xda do); no profile installs them by default.
 # scripts/setup-debug-inbox.ps1 is not a profile step either: setup.ps1
 # calls it only after a FAIL in an interactive run.
 

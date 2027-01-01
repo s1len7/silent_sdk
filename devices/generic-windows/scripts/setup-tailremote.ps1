@@ -1,5 +1,5 @@
 # Setup TailRemote (LewisOrton/tailremote) remote desktop host. Shared Windows module:
-# desktop and samsung-550xda call it directly; it is not a generic-windows profile step.
+# desktop and 550xda call it directly; it is not a generic-windows profile step.
 # Both access paths are enabled: Tailscale Serve HTTPS 7443 (tailnet only, set up by the
 # host itself) and Direct Network LAN listener 7444 (passcode in the share URL).
 # The installer creates firewall allow rules for any remote address, so this module narrows

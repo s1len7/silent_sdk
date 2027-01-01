@@ -2,6 +2,7 @@
 
 - 제조사: Samsung
 - 모델명: 550XDA
+- 별칭: 삼성노트북, Samsung 550XDA
 - 지원OS: Windows 10 Pro Education (64-bit)
 
 | 항목 | 사양 |
@@ -18,7 +19,7 @@
 - 전체 Setup: PowerShell에서 이 한 줄만 실행 ([setup.ps1](setup.ps1)):
 
 ```powershell
-irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/samsung-550xda/setup.ps1 | iex
+irm https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/550xda/setup.ps1 | iex
 ```
 
 - 전체 셋업 구성: generic-windows lite 프로필 + Tailscale + Node.js + Kilo + Wake-on-LAN + 최적화 + 자동로그인 + Reason Network + TailRemote. OpenCode는 lite 프로필에 포함됨

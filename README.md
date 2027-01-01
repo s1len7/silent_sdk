@@ -15,7 +15,7 @@
 **빠른 시작**
 
 - **처음 합류** — [docs/guides/quickstart.md](docs/guides/quickstart.md) (1분 요약: 시작 문서·정본 레지스트리·슬래시 명령·훅·PR 흐름). **최근 변경** — [CHANGELOG.md](CHANGELOG.md).
-- **설치** — 아래 [전체 설치](#전체-설치)의 장비별 명령을 복사해 실행한다. 목록에 없는 장비([samsung-550xda](devices/samsung-550xda/README.md) · [asus-b85m-g](devices/asus-b85m-g/README.md) · 클라우드 VM [silent-oracle-1](devices/silent-oracle-1/README.md) · [silent-gcp-1](devices/silent-gcp-1/README.md))는 [devices/README.md](devices/README.md)에서 장비별 안내를 찾는다.
+- **설치** — 아래 [전체 설치](#전체-설치)의 장비별 명령을 복사해 실행한다. 목록에 없는 장비([550xda](devices/550xda/README.md) · [asus-b85m-g](devices/asus-b85m-g/README.md) · 클라우드 VM [silent-oracle-1](devices/silent-oracle-1/README.md) · [silent-gcp-1](devices/silent-gcp-1/README.md))는 [devices/README.md](devices/README.md)에서 장비별 안내를 찾는다.
 - **커밋 전 로컬 검사** — 클론한 저장소 폴더에서 `git config core.hooksPath .githooks` ([.githooks/README.md](.githooks/README.md)).
 - **기여 흐름(브랜치·커밋·PR)** — [CONTRIBUTING.md](CONTRIBUTING.md). **도구 실행법** — [tools/README.md](tools/README.md).
 
@@ -29,7 +29,7 @@ silent_sdk/
 │  ├─ <a href="devices/desktop/README.md">desktop/</a>               Windows 데스크탑, Windows 공통 스크립트 (titan-s260·thinkpad-s2-2g도 사용)
 │  ├─ <a href="devices/generic-windows/README.md">generic-windows/</a>       일반 Windows PC용 최소 설치 (git·vscode·winget·opencode)
 │  ├─ <a href="devices/thinkpad-s2-2g/README.md">thinkpad-s2-2g/</a>        Lenovo ThinkPad S2 2G, Windows 10 Pro
-│  ├─ <a href="devices/samsung-550xda/README.md">samsung-550xda/</a>        Samsung 550XDA, Windows 10 Pro Education
+│  ├─ <a href="devices/550xda/README.md">550xda/</a>                Samsung 550XDA, Windows 10 Pro Education
 │  ├─ <a href="devices/titan-s260/README.md">titan-s260/</a>            SAM4S TITAN-S260 POS, Windows 10 IoT LTSC 2021
 │  ├─ <a href="devices/x79-pro/README.md">x79-pro/</a>               X79_PRO V2.21, Windows 11 Pro (전체 설치 없음)
 │  ├─ <a href="devices/asus-b85m-g/README.md">asus-b85m-g/</a>        ASUS B85M-G (i3-4150), Windows 10 Home

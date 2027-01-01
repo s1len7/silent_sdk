@@ -8,7 +8,7 @@ metadata:
 
 # 원격제어 (TailRemote, silent 환경)
 
-원격제어 호스트는 TailRemote다. desktop과 samsung-550xda가 `devices/generic-windows/scripts/setup-tailremote.ps1` 공통 모듈로 설치하고, Tailscale Serve HTTPS 7443과 내부망 Direct Network 7444를 모두 쓴다. 이 스킬은 진단 순서와 복구 절차만 쌓는다. 설치 자체는 모듈이 정본이다.
+원격제어 호스트는 TailRemote다. desktop과 550xda가 `devices/generic-windows/scripts/setup-tailremote.ps1` 공통 모듈로 설치하고, Tailscale Serve HTTPS 7443과 내부망 Direct Network 7444를 모두 쓴다. 이 스킬은 진단 순서와 복구 절차만 쌓는다. 설치 자체는 모듈이 정본이다.
 
 | 문서 | 쓰는 때 |
 | --- | --- |
@@ -46,7 +46,7 @@ metadata:
 
 ## Remote Unlock 켜기
 
-검증된 방법(2026-12-27, samsung-550xda)은 설치 프로그램 재실행이다.
+검증된 방법(2026-12-27, 550xda)은 설치 프로그램 재실행이다.
 
 1. 접속 코드가 바뀌지 않았는지 대조할 수 있게, 실행 전에 `settings.json`의 토큰 해시만 기록한다. 값 자체를 출력하거나 백업본을 남기지 않는다. 백업이 필요하면 같은 폴더에 두고 작업 후 지운다.
 2. 공식 설치 파일을 SHA-256과 코드 서명 확인 후 관리자 권한으로 실행한다. 인자는 `/VERYSILENT /SUPPRESSMSGBOXES /NORESTART --remote-unlock`이다.

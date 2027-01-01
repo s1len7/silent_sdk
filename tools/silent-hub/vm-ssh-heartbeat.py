@@ -26,7 +26,8 @@ DEFAULT_DEVICES = [
     ("desktop", "silent-desktop"),
     ("nas", "silent-nas-ts"),
     ("oracle", "silent-oracle-1"),
-    ("samsung", "samsung-550xda"),
+    # (display name, SSH config alias): the laptop's SSH alias is still samsung-550xda.
+    ("550xda", "samsung-550xda"),
 ]
 
 

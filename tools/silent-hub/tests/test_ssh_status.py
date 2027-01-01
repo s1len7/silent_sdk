@@ -38,7 +38,7 @@ class SshStatusTest(unittest.TestCase):
             "updatedAt": int(time.time()) - age_seconds,
             "devices": [
                 {"name": "desktop", "ok": True, "ms": 123, "error": ""},
-                {"name": "samsung", "ok": False, "ms": 8000,
+                {"name": "550xda", "ok": False, "ms": 8000,
                  "error": "timeout"},
             ],
         }), encoding="utf-8")
@@ -48,7 +48,7 @@ class SshStatusTest(unittest.TestCase):
         status = monitor_server.read_ssh_status(str(self.config))
         self.assertEqual(status["state"], "fresh")
         self.assertEqual([d["name"] for d in status["devices"]],
-                         ["desktop", "samsung"])
+                         ["desktop", "550xda"])
         self.assertTrue(status["devices"][0]["ok"])
         self.assertFalse(status["devices"][1]["ok"])
 
@@ -75,7 +75,7 @@ class SshStatusTest(unittest.TestCase):
         self.assertIn("[장비별 SSH 상태]", frame)
         self.assertIn("desktop", frame)
         self.assertIn("SSH 연결됨", frame)
-        self.assertIn("samsung", frame)
+        self.assertIn("550xda", frame)
         self.assertIn("SSH 실패", frame)
 
 
