@@ -2,7 +2,7 @@
 import json, subprocess
 from pathlib import Path
 def _known_ports():
-    cfg=json.loads((Path(__file__).parent/"tray-config.json").read_text(encoding="utf-8"))
+    cfg=json.loads((Path(__file__).parent/"tray-config.json").read_text(encoding="utf-8-sig"))
     ports={22:"SSH", int(cfg.get("monitorPort") or 0):"silent-hub"}
     for s in cfg.get("services",[]):
         if s.get("port"): ports[int(s["port"])]=s.get("name","")

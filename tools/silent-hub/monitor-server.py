@@ -172,7 +172,7 @@ def load_tailscale_allowed_users(config_path):
     if raw_env:
         return {u.strip().lower() for u in raw_env.split(",") if u.strip()}
     try:
-        cfg = json.loads(Path(config_path).read_text(encoding="utf-8"))
+        cfg = json.loads(Path(config_path).read_text(encoding="utf-8-sig"))
         users = ((cfg.get("monitor") or {}).get("tailscaleAllowedUsers")) or []
         return {str(u).strip().lower() for u in users if str(u).strip()}
     except (OSError, json.JSONDecodeError, AttributeError):
@@ -192,7 +192,7 @@ def tailscale_user_ok(client_ip, header_value, allowed_users):
 def load_os_auth_enabled(config_path):
     """Return True only when monitor.allowOsAuth is explicitly true."""
     try:
-        cfg = json.loads(Path(config_path).read_text(encoding="utf-8"))
+        cfg = json.loads(Path(config_path).read_text(encoding="utf-8-sig"))
         return bool((cfg.get("monitor") or {}).get("allowOsAuth", False))
     except (OSError, json.JSONDecodeError, AttributeError):
         return False
@@ -320,7 +320,7 @@ document.getElementById('s').textContent=r.ok?a+' 전송됨':'실패 '+r.status+
 
 def _service_port(name):
     import json as _j
-    cfg=_j.loads((Path(__file__).parent/"tray-config.json").read_text(encoding="utf-8"))
+    cfg=_j.loads((Path(__file__).parent/"tray-config.json").read_text(encoding="utf-8-sig"))
     return next(int(s["port"]) for s in cfg["services"] if s.get("name")==name)
 def make_handler(config_path, token, auth_path, port=None, repo_root=None, macros_config=None):
     # 재기동 후에도 Nexus 최근 대화를 이어 보여 주도록 영속 채팅 로그를 먼저 읽는다
