@@ -37,7 +37,7 @@ if ($PSCmdlet.ParameterSetName -eq 'Script') {
     if ($CommandLine -notmatch '>') {
         $logDir = Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) 'tmp'
         New-Item -ItemType Directory -Force $logDir | Out-Null
-        $CommandLine = "$CommandLine >> `"$logDir\headless-agent-$TaskName.log`" 2>&1"
+        $CommandLine = "$CommandLine >> `"$logDir\agent-headless-$TaskName.log`" 2>&1"
     }
     $argument = "--headless cmd.exe /c $cd$CommandLine"
     if ($oneShot) { $argument += " & schtasks /delete /tn `"$TaskName`" /f >nul 2>&1" }
@@ -48,5 +48,5 @@ Register-AutostartTask -TaskName $TaskName -Execute 'conhost.exe' -Argument $arg
 $task = Get-ScheduledTask -TaskName $TaskName
 $expectedLogon = if ($UserSession) { 'Interactive' } else { 'S4U' }
 if ($task.Principal.LogonType -ne $expectedLogon) { throw "LogonType is $($task.Principal.LogonType), expected $expectedLogon" }
-Write-LogConsole 'headless-agent' "registered $TaskName LogonType=$expectedLogon"
-if ($Start) { Start-ScheduledTask -TaskName $TaskName; Write-LogConsole 'headless-agent' "started $TaskName" }
+Write-LogConsole 'agent-headless' "registered $TaskName LogonType=$expectedLogon"
+if ($Start) { Start-ScheduledTask -TaskName $TaskName; Write-LogConsole 'agent-headless' "started $TaskName" }

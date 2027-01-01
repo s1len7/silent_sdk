@@ -23,6 +23,6 @@ if ($after) {
 }
 exit $code
 } catch {
-    Write-Error "[hermes-headless] failed: $($_.Exception.Message)"
+    Write-Error "[agent-headless] failed: $($_.Exception.Message)"
     exit 1
 }
