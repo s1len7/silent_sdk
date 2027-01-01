@@ -8,6 +8,6 @@
 - [legal-reference.md](legal-reference.md) — 국내 법령·판례·자치법규·행정규칙 참고 기준
 - [coding-and-logging.md](coding-and-logging.md) — 가독성·오캄의 면도날, 호스트명 규칙, 주석 언어, Python·PowerShell·Bash·Docker 스타일, 로그·`logfmt`·필수 로그 4지점, 경로 규칙(문서 상대링크·`SILENT_SDK_DIR`)
 - [verification-and-security.md](verification-and-security.md) — 직접 확인·동일 조건 검증, 원인 특정 순서, 재발방지 대책, 좀비 프로세스 방지
-- [device-and-setup.md](device-and-setup.md) — 장비 작업 방식·비방해·VM 경계·폴링 pause, AI 모델 선택, `silent_sdk` 구조·스킬·애드온, 전체 셋업 공통 동작, `README` 형식
+- [device-and-setup.md](device-and-setup.md) — 장비 작업 방식·비방해·VM 경계·폴링 pause, AI 모델 선택, `silent_sdk` 구조·스킬·애드온, 전체 셋업 공통 동작, `README` 형식, 상시 운영 신뢰성 기준(백오프·타임아웃·로그 상한)
 - [agents/](agents/README.md) — 에이전트별 전용 지침 단일 정본(`muse.md`·`pickle.md`). `.agents/agents/`는 서브에이전트 정의용이며 섞지 않는다
 - [tailscale.md](tailscale.md) — Tailscale 전용: Joined 등 표시 상태 전제, 사용자 자격과 기기 등록 구분
