@@ -29,3 +29,4 @@
 | [shortcuts-cheatsheet.md](shortcuts-cheatsheet.md) | `Win + Z` 등 자주 쓰는 단축키 (Windows·브라우저·터미널·macOS·`silent-hub` TUI) |
 | [software-testing.md](software-testing.md) | 소프트웨어 테스팅 기초 (`Verification`·`Validation`)와 `Pickle`/`Muse` 담당 기준 |
 | [web-service-connection-methods.md](web-service-connection-methods.md) | 웹 서비스 연결 방식 비교 (웹훅·API 키·OAuth·기본 커넥터·MCP·브라우저 세션의 제약·장단점·토큰 소모) |
+| [muse-cli-api.md](muse-cli-api.md) | `muse-cli` v0.3.44 API·게이트웨이 프로토콜·CLI 명령 JSON 입출력·오류/재시도·457개 메서드 분류 명세 (쿠키·토큰 값·개인 VM 식별자 제외) |
