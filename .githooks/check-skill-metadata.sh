@@ -1,9 +1,9 @@
 #!/bin/sh
-# 모든 .agents/skills/*/SKILL.md의 머리말 name이 폴더 이름과 같고, metadata(author·origin)와 .agents/README.md 목차 등록이 있는지 검사한다.
+# 모든 .agents/skills/*/SKILL.md의 머리말 name이 폴더 이름과 같고, metadata(author·origin)와 .agents/skills/README.md 목록 등록이 있는지 검사한다.
 set -eu
 
 fail=0
-readme=".agents/README.md"
+readme=".agents/skills/README.md"
 
 for sk in .agents/skills/*/SKILL.md; do
     [ -f "$sk" ] || continue
@@ -22,7 +22,7 @@ for sk in .agents/skills/*/SKILL.md; do
         echo "skill name mismatch or missing metadata (author/origin): $sk (folder: $name)"
         fail=1
     fi
-    if [ -f "$readme" ] && ! grep -qF "(skills/$name/SKILL.md)" "$readme"; then
+    if [ -f "$readme" ] && ! grep -qF "($name/SKILL.md)" "$readme"; then
         echo "skill not listed in $readme: $name"
         fail=1
     fi

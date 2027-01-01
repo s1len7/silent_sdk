@@ -78,68 +78,13 @@ flowchart TB
     R3 -.->|제약| S3
 ```
 
-## 규칙 목록 (`.agents/rules/`)
+## 규칙 목록
 
-| 파일 | 주제 |
-| --- | --- |
-| [reporting-and-writing.md](rules/reporting-and-writing.md) | 소통·보고 형식·선택지 제시·선택 카드 순서·안전 검사 차단 대응·글쓰기(Humanizer) |
-| [team-member-guide.md](rules/team-member-guide.md) | 전 CLI 팀원 공용 업무지침 (내부 코드 경계·호출/스레드·브랜치 격리·UTF-8·보안) |
-| [coding-and-logging.md](rules/coding-and-logging.md) | 코드 스타일·주석·UTF-8·`.bat` 래퍼·로그(`logfmt`)·문서화 |
-| [verification-and-security.md](rules/verification-and-security.md) | 검증·진단·보안·비밀값·좀비 프로세스 방지 |
-| [device-and-setup.md](rules/device-and-setup.md) | 장비 작업·AI 모델·저장소 구조·전체 셋업(PS/bash)·`README` 형식 |
-| [git-and-repo.md](rules/git-and-repo.md) | 파생 프로젝트·설계 승인·커밋/푸시/CI·파일명·라이선스·OSS |
-| [legal-reference.md](rules/legal-reference.md) | 국내 법령·판례·자치법규·행정규칙 공식 참고 자료 |
-| [agents/](rules/agents/README.md) | 에이전트별 전용 지침 단일 정본 (`.agents/agents/`는 서브에이전트 정의용) |
+규칙 파일과 주제 목록은 [rules/README.md](rules/README.md)가 단일 정본이다.
 
 ## 스킬 목록
 
-출처(`external`·`adapted`·`custom`)별 요약표는 [skills/README.md](skills/README.md)에 있고, `python3 tools/list-skills/list_skills.py --origin <origin>`로 조회한다. 아래 표는 스킬별 쓰는 때와 원본이다.
-
-| 스킬 | 쓰는 때 | 원본 |
-| --- | --- | --- |
-| [skill-creator](skills/skill-creator/SKILL.md) | 새 스킬을 만들거나 기존 스킬을 크게 고칠 때 | [anthropics/skills](https://github.com/anthropics/skills) (`skills/skill-creator`, Apache-2.0) |
-| [home-assistant](skills/home-assistant/SKILL.md) | NAS(ds218plus)의 Home Assistant를 점검·수정할 때 | 자체 작성 (참고: [homeassistant-ai/skills](https://github.com/homeassistant-ai/skills)) |
-| [skill-update](skills/skill-update/SKILL.md) | 설치된 외부 스킬·플러그인 업데이트 확인·적용 | 자체 작성 |
-| [web-design-guidelines](skills/web-design-guidelines/SKILL.md) | UI 코드 웹 인터페이스 가이드라인 검토 | [vercel-labs/agent-skills](https://github.com/vercel-labs/agent-skills) (MIT) |
-| [vercel-react-best-practices](skills/vercel-react-best-practices/SKILL.md) | React·Next.js 성능 가이드라인 | [vercel-labs/agent-skills](https://github.com/vercel-labs/agent-skills) (MIT) |
-| [supabase-postgres-best-practices](skills/supabase-postgres-best-practices/SKILL.md) | Postgres 모범 사례 | [supabase/agent-skills](https://github.com/supabase/agent-skills) (MIT) |
-| [messaging-ops](skills/messaging-ops/SKILL.md) | Discord·Slack 채널 백업·아카이브·새 채널 생성, Discord 봇 연결·장애 진단, 텔레그램 메시지 전송·정리 시 (`references/channel-ops.md`·`discord-bot-ops.md`·`telegram-ops.md`) | 자체 작성 |
-| [ci-debug](skills/ci-debug/SKILL.md) | `static-checks` CI 실패 분석 및 `PSScriptAnalyzer`·BOM·ASCII·`baseline` 수정 시 | 자체 작성 |
-| [config-hygiene](skills/config-hygiene/SKILL.md) | 새 설정·상태 파일(`config.json`, `state.json`) 추가 시 placeholder 분리 및 `.gitignore` 동시 등록 | 자체 작성 |
-| [device-setup](skills/device-setup/SKILL.md) | 장비 셋업 모듈 추가·수정, 새 장비 등록, Windows `setup-<기능>.ps1` 작성 시 (`references/device-setup-modules.md`·`ps-setup-module.md`) | 자체 작성 |
-| [doc-refactor](skills/doc-refactor/SKILL.md) | 문서 통합·폴더화·분리(4기준), 계층 정리, 상대 링크 전수 검증 시 | 자체 작성 |
-| [dotenv-secret](skills/dotenv-secret/SKILL.md) | 스크립트가 `.env` 비밀값을 화면·로그·문서에 남기지 않고 읽어 쓸 때 | 자체 작성 |
-| [fast-repo-workflow](skills/fast-repo-workflow/SKILL.md) | 저장소 작업·테스트·푸시가 느려질 때(새 클론·대용량 파일 반복 열람·전체 테스트·쪼갠 연속 푸시 회피) | 자체 작성 |
-| [free-model-check](skills/free-model-check/SKILL.md) | 에이전트에 쓸 AI 모델을 고르거나 바꾸기 전에 무료 여부와 도구 호출을 실제 요청으로 시험할 때 | 자체 작성 |
-| [git-commit-push](skills/git-commit-push/SKILL.md) | silent_sdk나 파생 저장소에서 커밋·푸시를 요청받았을 때 | 자체 작성 |
-| [git-sync](skills/git-sync/SKILL.md) | `/git-sync` 단계 실행 시. 상태 확인·최신화·충돌 해결·푸시/CI·(Muse 전용) VM 사본 동기화·스킬 대조·결과 보고 (`steps/git-state.md` 외 6개) | 자체 작성 |
-| [github-control](skills/github-control/SKILL.md) | GitHub 제어(이슈·PR·댓글·Actions·릴리스) 시 접근 우선순위: gh CLI, 없으면 GitHub MCP, 없으면 브라우저 | 자체 작성 |
-| [init-dir](skills/init-dir/SKILL.md) | 하위 폴더 초기화(`README.md`, 조건부 `AGENTS.md`·`.gitkeep`·`.gitignore`) 및 검증 시 | 자체 작성 |
-| [mermaid-diagram](skills/mermaid-diagram/SKILL.md) | Mermaid 작성, PNG·`mermaid.live` 동시 제공, 실물 검수 및 보안 마스킹 절차 | 자체 작성 |
-| [nas-ops](skills/nas-ops/SKILL.md) | Synology DSM 일상 조작·진단·보안 점검, NAS docker 프로젝트 신설·이전 배포 (`references/synology-ops.md`·`nas-service-deploy.md`) | 각색 (`adapted`) ([akari-sora/synology-nas-cli](https://github.com/akari-sora/synology-nas-cli), MIT) |
-| [network-addressing](skills/network-addressing/SKILL.md) | 장비 호스트명·AdGuard·DHCP 예약·내부망 우선 주소 정책 및 진단 시 | 자체 작성 |
-| [ssh-ops](skills/ssh-ops/SKILL.md) | SSH 접속 끊김·진단·복구, config·프록시 경로·이름 변경 별칭 등록 시 (Muse VM 접속 기준) | 자체 작성 |
-| [openclaw-ops](skills/openclaw-ops/SKILL.md) | 로컬 OpenClaw Gateway(desktop)를 점검·운영할 때 | 자체 작성 |
-| [team-delegation](skills/team-delegation/SKILL.md) | 지시문을 다듬어 1왕복 위임 프롬프트로 넘기거나, 팀원 → 부팀장 → 팀장 순으로 보고를 취합·교차검증할 때 (`references/prompt-trim-and-delegate.md`·`org-reporting.md`) | 자체 작성 |
-| [oss-review](skills/oss-review/SKILL.md) | 오픈소스를 새로 고르거나 추천·소개·비교·도입 제안할 때, 이미 쓰는 것을 설치·업데이트·제거하기 전 | 자체 작성 |
-| [reason-network-ops](skills/reason-network-ops/SKILL.md) | Reason Network MCP/OAuth 점검, `tier`(`push`/`pull`) 확인, 회전형 토큰 보호 절차 | 자체 작성 |
-| [remote-control](skills/remote-control/SKILL.md) | TailRemote 원격제어 점검·복구 및 화면·브라우저 자동화 도구 선택 시 | 자체 작성 |
-| [test-method](skills/test-method/SKILL.md) | 시험·진단·원인 찾기를 할 때 | 자체 작성 |
-| [todo](skills/todo/SKILL.md) | `TODO.md` 현황 조회·추천(`/todo`) 및 `origin/main` 완료 후보 대조(`/todo sync`) 시 | 자체 작성 |
-| [control-chat-ui](skills/control-chat-ui/SKILL.md) | Pickle·Muse 등 데스크톱 채팅 앱의 프로필별 UI 자동화 MCP로 읽고 메시지를 보낼 때 | 자체 작성 |
-| [windows-headless](skills/windows-headless/SKILL.md) | 장비 작업을 사용자 화면·키보드 포커스를 방해하지 않고 창 없이 실행할 때 | 자체 작성 |
-| [verification](skills/verification/SKILL.md) | 보고 전 실제 사용 검증, 위임·외부 에이전트 감독, AI 도구·서비스 주장 검증, 클론·브리지 상세 검사 (`references/verify-before-reporting.md`·`verify-ai-tool-claims.md`·`detail-bridges-and-clones.md`) | 자체 작성 |
-| [gmail-inbox-action](skills/gmail-inbox-action/SKILL.md) | Gmail 수신 메일을 읽고 판단해 보고하거나 넘길 때 | 자체 작성 |
-| [answer-scope-first](skills/answer-scope-first/SKILL.md) | 답변 결론·범위·선택지 제시 형식을 맞출 때 | 자체 작성 |
-| [tui-design](skills/tui-design/SKILL.md) | 터미널 UI(TUI) 설계·목업(.mock 프레임·HTML 갤러리)·구현(Ink·Textual·Bubble Tea·Ratatui·gum)·대비·테마·감사할 때 | [diegomarino/tui-design](https://github.com/diegomarino/tui-design) (`skills/tui-design`, MIT, 커밋 bc81639c) |
-| [grilling](skills/grilling/SKILL.md) | 계획·결정·아이디어를 질문 라운드로 캐물어 합의에 이를 때 | [mattpocock/skills](https://github.com/mattpocock/skills) (`skills/productivity/grilling`, MIT, 커밋 558baad3) |
-| [writing-for-agents](skills/writing-for-agents/SKILL.md) | 에이전트가 읽는 문서(SKILL.md·AGENTS.md·포인터) 작성 원칙 | [mattpocock/skills](https://github.com/mattpocock/skills) (`skills/productivity/writing-for-agents`, MIT, 커밋 558baad3) |
-| [codebase-design](skills/codebase-design/SKILL.md) | deep module 설계 어휘(module·interface·seam·adapter) | [mattpocock/skills](https://github.com/mattpocock/skills) (`skills/engineering/codebase-design`, MIT, 커밋 558baad3) |
-| [tdd](skills/tdd/SKILL.md) | 테스트 우선(red-green-refactor) 기능 구현·버그 수정 | [mattpocock/skills](https://github.com/mattpocock/skills) (`skills/engineering/tdd`, MIT, 커밋 558baad3) |
-| [code-review](skills/code-review/SKILL.md) | 기준점 이후 변경을 Standards·Spec 두 축으로 리뷰 | [mattpocock/skills](https://github.com/mattpocock/skills) (`skills/engineering/code-review`, MIT, 커밋 558baad3) |
-| [prototype](skills/prototype/SKILL.md) | 설계 질문에 답하는 버려질 프로토타입 제작 | [mattpocock/skills](https://github.com/mattpocock/skills) (`skills/engineering/prototype`, MIT, 커밋 558baad3) |
-| [wizard](skills/wizard/SKILL.md) | 사람만 하는 수동 절차를 대화형 bash 마법사로 제작 | [mattpocock/skills](https://github.com/mattpocock/skills) (`skills/engineering/wizard`, MIT, 커밋 558baad3) |
-| [pr](skills/pr/SKILL.md) | PR 본문(Summary·Evidence·Merge Danger) 작성 템플릿 | [mattpocock/skills](https://github.com/mattpocock/skills) (`skills/engineering/pr`, MIT, 커밋 558baad3) |
+스킬별 쓰는 때·출처·라이선스 표는 [skills/README.md](skills/README.md)가 단일 정본이다. `python3 tools/list-skills/list_skills.py --write`가 각 `SKILL.md` frontmatter와 `.agents/skills-lock.json`에서 자동 생성하므로 직접 고치지 않는다(조회: `python3 tools/list-skills/list_skills.py --origin <origin>`).
 
 `skill-creator`는 이름이 같은 스킬이 둘 있다. Claude Code는 전역 플러그인 원본(`example-skills:skill-creator`)을 참조하고, 나머지 에이전트는 이 저장소 공유본을 참조한다. 전역 `~/.agents/skills/skill-creator/` 원본은 공유본보다 우선하지 않는다.
 
