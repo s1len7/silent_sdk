@@ -205,10 +205,16 @@ parse_devices() {
     done <<< "$raw"
 }
 
-is_adb_connected() {
+# Print the adb serial currently in "device" state matching the target
+# name (mDNS service name for wireless) or the alternate address (ip:port).
+# Wireless debugging can be listed by adb under either form: auto-connect
+# uses the mDNS name while "adb connect ip:port" uses the address.
+adb_connected_serial() {
     local target=$1
-    local target_key raw line re serial state
+    local alternate=${2:-}
+    local target_key alternate_key raw line re serial state serial_key
     target_key=$(lower "$target")
+    alternate_key=$(lower "$alternate")
     raw=$(run_adb devices)
     re='^([^[:space:]*][^[:space:]]*)[[:space:]]+([^[:space:]]+)'
     while IFS= read -r line; do
@@ -217,9 +223,16 @@ is_adb_connected() {
             "List of devices"*) continue ;;
         esac
         if [[ $line =~ $re ]]; then
-            serial=$(lower "${BASH_REMATCH[1]}")
+            serial=${BASH_REMATCH[1]}
             state=$(lower "${BASH_REMATCH[2]}")
-            if [ "$serial" = "$target_key" ] && [ "$state" = "device" ]; then
+            [ "$state" = "device" ] || continue
+            serial_key=$(lower "$serial")
+            if [ "$serial_key" = "$target_key" ]; then
+                printf '%s' "$serial"
+                return 0
+            fi
+            if [ -n "$alternate_key" ] && [ "$serial_key" = "$alternate_key" ]; then
+                printf '%s' "$serial"
                 return 0
             fi
         fi
@@ -227,9 +240,14 @@ is_adb_connected() {
     return 1
 }
 
+is_adb_connected() {
+    adb_connected_serial "$1" "${2:-}" >/dev/null
+}
+
 scrcpy_running_pid() {
-    local target=$1
-    local line pid args
+    local line pid args target
+    [ "$#" -gt 0 ] || return 1
+    command -v ps >/dev/null 2>&1 || return 1
     while IFS= read -r line; do
         [ -n "$line" ] || continue
         pid=${line%%[[:space:]]*}
@@ -239,9 +257,12 @@ scrcpy_running_pid() {
             scrcpy|scrcpy\ *|*/scrcpy|*/scrcpy\ *) ;;
             *) continue ;;
         esac
-        case "$args" in
-            *"$target"*) printf '%s\n' "$pid"; return 0 ;;
-        esac
+        for target in "$@"; do
+            [ -n "$target" ] || continue
+            case "$args" in
+                *"$target"*) printf '%s\n' "$pid"; return 0 ;;
+            esac
+        done
     done < <(ps -eo pid=,args= 2>/dev/null || true)
     return 1
 }
@@ -356,18 +377,6 @@ done
 # and exits without connecting or opening a window, so callers can
 # inspect what is there before choosing.
 if [ "$list_only" -eq 1 ]; then
-    devices_raw=$(run_adb devices)
-    device_serials=()
-    device_states=()
-    parse_devices "$devices_raw"
-    connected_keys=" "
-    count=${#device_serials[@]}
-    for (( i = 0; i < count; i++ )); do
-        if [ "$(lower "${device_states[$i]}")" = "device" ]; then
-            connected_keys="$connected_keys$(lower "${device_serials[$i]}") "
-        fi
-    done
-
     count=${#sel_guids[@]}
     if [ "$count" -eq 0 ]; then
         printf '[]\n'
@@ -380,20 +389,27 @@ if [ "$list_only" -eq 1 ]; then
         kind=${sel_kinds[$i]}
         address=${sel_addresses[$i]}
         adb_target=$(adb_target_for "$guid" "$kind" "$address")
-        if [ "$kind" = "usb" ]; then
+        alternate=""
+        if [ "$kind" != "usb" ]; then
+            alternate=$address
+        fi
+        if [ "$kind" = "usb" ] || adb_connected_serial "$adb_target" "$alternate" >/dev/null; then
             connected=true
         else
-            case "$connected_keys" in
-                *" $(lower "$adb_target") "*) connected=true ;;
-                *) connected=false ;;
-            esac
+            connected=false
+        fi
+        if scrcpy_running_pid "$adb_target" "$address" >/dev/null; then
+            running=true
+        else
+            running=false
         fi
         printf '  {\n'
         printf '    "serial": "%s",\n' "$(json_escape "$guid")"
         printf '    "kind": "%s",\n' "$(json_escape "$kind")"
         printf '    "address": "%s",\n' "$(json_escape "$address")"
         printf '    "adbTarget": "%s",\n' "$(json_escape "$adb_target")"
-        printf '    "connected": %s\n' "$connected"
+        printf '    "connected": %s,\n' "$connected"
+        printf '    "scrcpyRunning": %s\n' "$running"
         if [ "$i" -eq "$last" ]; then
             printf '  }\n'
         else
@@ -440,17 +456,25 @@ connect_target() {
 
     adb_target=$(adb_target_for "$guid" "$kind" "$address")
     guid_key=$(lower "$guid")
+    alternate=""
+    if [ "$kind" != "usb" ]; then
+        alternate=$address
+    fi
+    connected_serial=""
 
-    if ! is_adb_connected "$adb_target"; then
+    if ! is_adb_connected "$adb_target" "$alternate"; then
         if [ "$kind" = "usb" ]; then
             last_error="USB phone $guid is not available over adb"
             return 1
         fi
         log_console 'connect-scrcpy' "Connecting $guid at $address"
         run_adb connect "$address" >/dev/null
+        connected_serial=$(adb_connected_serial "$adb_target" "$alternate" || true)
+    else
+        connected_serial=$(adb_connected_serial "$adb_target" "$alternate" || true)
     fi
 
-    if ! is_adb_connected "$adb_target"; then
+    if [ -z "$connected_serial" ]; then
         # Not paired with this computer yet: the phone must show the pairing
         # dialog, which broadcasts a pairing service with the same guid.
         pairing_addr=""
@@ -485,11 +509,14 @@ connect_target() {
         esac
         log_console 'connect-scrcpy' "Paired $guid"
         run_adb connect "$address" >/dev/null
-        if ! is_adb_connected "$adb_target"; then
+        connected_serial=$(adb_connected_serial "$adb_target" "$alternate" || true)
+        if [ -z "$connected_serial" ]; then
             last_error="Paired, but connecting to $address still failed. Check the phone screen for an allow prompt and run again"
             return 1
         fi
     fi
+    # Drive the exact adb entry that is attached (mDNS name or ip:port).
+    adb_target=$connected_serial
 
     model=$(run_adb -s "$adb_target" shell getprop ro.product.model)
     model=$(trim "$model")
@@ -519,7 +546,24 @@ connect_target() {
     # works; the default sdk mode drops Hangul composition. The phone
     # physical-keyboard layout must be set to Korean once (Alt+k in the
     # scrcpy window opens that settings page).
-    "$scrcpy" -s "$adb_target" --stay-awake --keyboard=uhid --window-title "$title" >/dev/null 2>&1 < /dev/null &
+    # Android 9 and older deny shell access to /dev/uhid (scrcpy stops
+    # with UhidManager.open EACCES), so those phones use SDK input; audio
+    # forwarding needs Android 11 (API 30). Unknown version keeps the
+    # existing UHID default.
+    sdk=$(run_adb -s "$adb_target" shell getprop ro.build.version.sdk)
+    sdk=$(trim "$sdk")
+    scrcpy_args=(-s "$adb_target" --stay-awake)
+    if [[ $sdk =~ ^[0-9]+$ ]] && [ "$sdk" -lt 29 ]; then
+        scrcpy_args+=(--keyboard=sdk --mouse=sdk)
+        log_console 'connect-scrcpy' "Android API $sdk: using --keyboard=sdk --mouse=sdk (UHID needs API 29+)"
+    else
+        scrcpy_args+=(--keyboard=uhid)
+    fi
+    if [[ $sdk =~ ^[0-9]+$ ]] && [ "$sdk" -lt 30 ]; then
+        scrcpy_args+=(--no-audio)
+    fi
+    scrcpy_args+=(--window-title "$title")
+    "$scrcpy" "${scrcpy_args[@]}" >/dev/null 2>&1 < /dev/null &
     log_console 'connect-scrcpy' "scrcpy window opened for $title ($adb_target)"
     return 0
 }

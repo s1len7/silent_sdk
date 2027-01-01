@@ -47,14 +47,16 @@
     "kind": "wireless",
     "address": "192.168.0.11:37001",
     "adbTarget": "adb-R3KLAAA-abcde._adb-tls-connect._tcp",
-    "connected": false
+    "connected": false,
+    "scrcpyRunning": false
   },
   {
     "serial": "R5CM1234",
     "kind": "usb",
     "address": "R5CM1234",
     "adbTarget": "R5CM1234",
-    "connected": true
+    "connected": true,
+    "scrcpyRunning": true
   }
 ]
 ```
@@ -67,6 +69,7 @@
 - 마우스 오른쪽 클릭은 뒤로 가기, 가운데 클릭은 홈입니다.
 - 충전 중에는 화면이 꺼지지 않게 유지합니다(`--stay-awake`). 화면 꺼짐으로 무선 연결이 끊기는 것을 막기 위해서입니다.
 - 키보드는 물리 키보드 방식(`--keyboard=uhid`)으로 보냅니다. 기본 방식은 한글 조합 입력이 안 됩니다. 처음 한 번은 폰 설정 → 일반 → 언어 및 입력 → 물리 키보드에서 한국어 레이아웃을 골라야 합니다(scrcpy 창에서 Alt+k를 누르면 그 설정 화면이 열립니다). 한/영 전환은 한/영 키가 아니라 Shift+Space를 쓰고, 폰에 중국어 등 다른 언어가 함께 있으면 Shift+Space를 누를 때마다 언어가 순환하므로 한국어가 나올 때까지 눌러야 합니다. PC에서 복사한 한글은 scrcpy 창에서 Ctrl+V로 붙여넣을 수도 있습니다. 입력할 때마다 화면 키보드가 오르내리며 레이아웃이 흔들리는 것을 막기 위해, 연결 스크립트가 폰의 `스크린 키보드 표시`를 자동으로 끕니다(`show_ime_with_hard_keyboard=0`). 이 설정은 물리 키보드가 붙어 있을 때만 적용되므로, scrcpy를 끊고 폰으로 가면 화면 키보드는 정상적으로 뜹니다.
+- 안드로이드 버전은 `ro.build.version.sdk`로 읽습니다. API 28 이하(안드로이드 9 이하)는 `/dev/uhid` 권한이 없어 `--keyboard=uhid`가 `UhidManager.open` EACCES로 죽으므로 `--keyboard=sdk --mouse=sdk`로 자동 전환하고, API 30 미만(안드로이드 11 미만)은 `--no-audio`를 붙입니다. 버전을 읽지 못하면 기존처럼 `--keyboard=uhid`를 씁니다. 무선 폰은 adb가 mDNS 이름으로 붙잡든 `ip:port`로 붙잡든 실제로 붙은 쪽을 찾아 scrcpy에 넘깁니다. TUI `Phones` 목록은 `연결됨`(scrcpy 창 실행 중)·`adb 연결됨`(adb만 연결)·`연결 실패`(마지막 시도 실패)·`미연결`로 구분합니다.
 
 ### macOS·Linux (`connect-scrcpy.sh`)
 
@@ -98,14 +101,16 @@ tools/silent-hub/scrcpy/connect-scrcpy.sh --list
     "kind": "wireless",
     "address": "192.168.0.11:37001",
     "adbTarget": "adb-R3KLAAA-abcde._adb-tls-connect._tcp",
-    "connected": false
+    "connected": false,
+    "scrcpyRunning": false
   },
   {
     "serial": "R5CM1234",
     "kind": "usb",
     "address": "R5CM1234",
     "adbTarget": "R5CM1234",
-    "connected": true
+    "connected": true,
+    "scrcpyRunning": true
   }
 ]
 ```

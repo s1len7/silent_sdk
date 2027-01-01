@@ -83,11 +83,20 @@ function Get-AdbDeviceList {
     return $devices
 }
 
-function Test-AdbConnected([string]$Target) {
+function Find-AdbDeviceSerial([string]$Target, [string]$Alternate = '') {
+    # Wireless debugging can be listed by adb under either its mDNS name
+    # (auto-connect) or its ip:port address ("adb connect ip:port"). Return
+    # the serial that is actually attached so callers drive that exact entry.
     foreach ($device in @(Get-AdbDeviceList)) {
-        if ($device.Serial -eq $Target -and $device.State -eq 'device') { return $true }
+        if ($device.State -ne 'device') { continue }
+        if ($device.Serial -eq $Target) { return $device.Serial }
+        if ($Alternate -and $device.Serial -eq $Alternate) { return $device.Serial }
     }
-    return $false
+    return $null
+}
+
+function Test-AdbConnected([string]$Target, [string]$Alternate = '') {
+    return [bool](Find-AdbDeviceSerial -Target $Target -Alternate $Alternate)
 }
 
 function Get-AdbTarget([pscustomobject]$Target) {
@@ -95,6 +104,25 @@ function Get-AdbTarget([pscustomobject]$Target) {
     # survives address and port changes; a USB phone uses its serial.
     if ($Target.Kind -eq 'usb') { return $Target.Address }
     return "$($Target.Guid)._adb-tls-connect._tcp"
+}
+
+function Get-ScrcpyProcess([string[]]$Targets) {
+    # Win32_Process exists only on Windows; the -ListOnly path also runs
+    # under Linux pwsh, where no scrcpy.exe process can be running.
+    if (-not (Get-Command Get-CimInstance -ErrorAction SilentlyContinue)) { return @() }
+    try {
+        $processes = @(Get-CimInstance Win32_Process -Filter "Name='scrcpy.exe'" -ErrorAction SilentlyContinue)
+    } catch {
+        return @()
+    }
+    return @($processes | Where-Object {
+        $cmd = $_.CommandLine
+        if (-not $cmd) { return $false }
+        foreach ($candidate in $Targets) {
+            if ($candidate -and $cmd -like "*$candidate*") { return $true }
+        }
+        return $false
+    })
 }
 
 # Discover every phone: wireless-debugging services from mDNS and
@@ -153,20 +181,19 @@ if ($patterns.Count -gt 0) {
 # and exits without connecting or opening a window, so callers can
 # inspect what is there before choosing.
 if ($ListOnly) {
-    $connectedSerials = @()
-    foreach ($device in @(Get-AdbDeviceList)) {
-        if ($device.State -eq 'device') { $connectedSerials += $device.Serial }
-    }
     $listed = @()
     foreach ($target in $targets) {
         $adbTarget = Get-AdbTarget -Target $target
-        $isConnected = ($target.Kind -eq 'usb') -or ($connectedSerials -contains $adbTarget)
+        $alternate = if ($target.Kind -eq 'usb') { '' } else { $target.Address }
+        $isConnected = ($target.Kind -eq 'usb') -or (Test-AdbConnected -Target $adbTarget -Alternate $alternate)
+        $running = @(Get-ScrcpyProcess -Targets @($adbTarget, $target.Address))
         $listed += [pscustomobject]@{
             serial = $target.Guid
             kind = $target.Kind
             address = $target.Address
             adbTarget = $adbTarget
             connected = $isConnected
+            scrcpyRunning = ($running.Count -gt 0)
         }
     }
     if ($listed.Count -eq 0) {
@@ -188,14 +215,16 @@ $failures = @()
 foreach ($target in $targets) {
   try {
     $adbTarget = Get-AdbTarget -Target $target
-    if (-not (Test-AdbConnected -Target $adbTarget)) {
+    $alternate = if ($target.Kind -eq 'usb') { '' } else { $target.Address }
+    if (-not (Test-AdbConnected -Target $adbTarget -Alternate $alternate)) {
         if ($target.Kind -eq 'usb') {
             throw "USB phone $($target.Guid) is not available over adb"
         }
         Write-LogConsole 'connect-scrcpy' "Connecting $($target.Guid) at $($target.Address)"
         Invoke-Adb @('connect', $target.Address) | Out-Null
     }
-    if (-not (Test-AdbConnected -Target $adbTarget)) {
+    $connectedSerial = Find-AdbDeviceSerial -Target $adbTarget -Alternate $alternate
+    if (-not $connectedSerial) {
         # Not paired with this PC yet: the phone must show the pairing
         # dialog, which broadcasts a pairing service with the same guid
         $pairing = $services | Where-Object { $_.Kind -eq 'pairing' -and $_.Guid -eq $target.Guid } | Select-Object -First 1
@@ -210,10 +239,13 @@ foreach ($target in $targets) {
         if ($pairOut -notmatch 'Successfully paired') { throw "Pairing failed: $pairOut" }
         Write-LogConsole 'connect-scrcpy' "Paired $($target.Guid)"
         Invoke-Adb @('connect', $target.Address) | Out-Null
-        if (-not (Test-AdbConnected -Target $adbTarget)) {
+        $connectedSerial = Find-AdbDeviceSerial -Target $adbTarget -Alternate $alternate
+        if (-not $connectedSerial) {
             throw "Paired, but connecting to $($target.Address) still failed. Check the phone screen for an allow prompt and run again"
         }
     }
+    # Drive the exact adb entry that is attached (mDNS name or ip:port).
+    $adbTarget = $connectedSerial
 
     $model = Invoke-Adb @('-s', $adbTarget, 'shell', 'getprop', 'ro.product.model')
     $title = if ($Name -and $targets.Count -eq 1) { $Name } elseif ($model) { $model } else { $target.Guid }
@@ -225,9 +257,8 @@ foreach ($target in $targets) {
     # still appears when scrcpy is disconnected.
     Invoke-Adb @('-s', $adbTarget, 'shell', 'settings', 'put', 'secure', 'show_ime_with_hard_keyboard', '0') | Out-Null
 
-    $running = Get-CimInstance Win32_Process -Filter "Name='scrcpy.exe'" -ErrorAction SilentlyContinue |
-        Where-Object { $_.CommandLine -like "*$adbTarget*" }
-    if ($running) {
+    $running = @(Get-ScrcpyProcess -Targets @($adbTarget))
+    if ($running.Count -gt 0) {
         Write-LogConsole 'connect-scrcpy' "scrcpy for $title is already running (pid $($running[0].ProcessId)), skipped"
         continue
     }
@@ -238,7 +269,22 @@ foreach ($target in $targets) {
     # works; the default sdk mode drops Hangul composition. The phone
     # physical-keyboard layout must be set to Korean once (Alt+k in the
     # scrcpy window opens that settings page).
-    $scrcpyArgs = "-s $adbTarget --stay-awake --keyboard=uhid --window-title `"$title`""
+    # Android 9 and older deny shell access to /dev/uhid (scrcpy stops
+    # with UhidManager.open EACCES), so those phones use SDK input; audio
+    # forwarding needs Android 11 (API 30). Unknown version keeps the
+    # existing UHID default.
+    $sdkText = (Invoke-Adb @('-s', $adbTarget, 'shell', 'getprop', 'ro.build.version.sdk')).Trim()
+    $sdk = 0
+    $hasSdk = [int]::TryParse($sdkText, [ref]$sdk)
+    $inputArgs = ' --keyboard=uhid'
+    if ($hasSdk -and $sdk -lt 29) {
+        Write-LogConsole 'connect-scrcpy' "Android API ${sdk}: using --keyboard=sdk --mouse=sdk (UHID needs API 29+)"
+        $inputArgs = ' --keyboard=sdk --mouse=sdk'
+    }
+    if ($hasSdk -and $sdk -lt 30) {
+        $inputArgs += ' --no-audio'
+    }
+    $scrcpyArgs = "-s $adbTarget --stay-awake$inputArgs --window-title `"$title`""
     if ([Diagnostics.Process]::GetCurrentProcess().SessionId -ne 0) {
         Start-Process -FilePath $scrcpy -ArgumentList $scrcpyArgs
     } else {
@@ -256,9 +302,8 @@ foreach ($target in $targets) {
             $deadline = (Get-Date).AddSeconds(15)
             while (-not $started -and (Get-Date) -lt $deadline) {
                 Start-Sleep -Milliseconds 500
-                $started = Get-CimInstance Win32_Process -Filter "Name='scrcpy.exe'" -ErrorAction SilentlyContinue |
-                    Where-Object { $_.CommandLine -like "*$adbTarget*" -and $_.SessionId -ne 0 } |
-                    Select-Object -First 1
+                $started = Get-ScrcpyProcess -Targets @($adbTarget) |
+                    Where-Object { $_.SessionId -ne 0 } | Select-Object -First 1
             }
         } finally {
             Unregister-ScheduledTask -TaskName $taskName -Confirm:$false
@@ -272,4 +317,10 @@ foreach ($target in $targets) {
     Write-LogConsole 'connect-scrcpy' "Failed for $($target.Guid): $($_.Exception.Message)"
   }
 }
-if ($failures.Count -gt 0) { throw ($failures -join '; ') }
+if ($failures.Count -gt 0) {
+    $summary = $failures -join '; '
+    # Write the reason plainly before throwing so callers (TUI/웹) see the
+    # actual failure message instead of only the throw location line.
+    [Console]::Error.WriteLine($summary)
+    throw $summary
+}

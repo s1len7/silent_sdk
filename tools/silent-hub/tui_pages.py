@@ -83,8 +83,14 @@ def _rows(view, status, pal, color_on, checked=None):
             kind = "무선" if dev.get("kind") == "wireless" else "USB"
             serial = str(dev.get("serial") or "")
             address = str(dev.get("address") or "")
-            if dev.get("connected"):
+            # "연결됨"은 실제 scrcpy 창이 살아 있을 때만 붙인다. adb에만
+            # 붙어 있는 상태(connected)와 마지막 연결 시도 실패를 구분한다.
+            if dev.get("scrcpyRunning"):
                 state = _c("연결됨", _fg_code(pal["ok"], True), color_on)
+            elif dev.get("connectFailed"):
+                state = _c("연결 실패", _fg_code(pal["down"], True), color_on)
+            elif dev.get("connected"):
+                state = _c("adb 연결됨", _fg_code(pal["warn"], True), color_on)
             else:
                 state = _c("미연결", _fg_code(pal["text_dim"]), color_on)
             sub = f"[{kind}] {serial}"
