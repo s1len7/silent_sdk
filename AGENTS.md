@@ -33,10 +33,16 @@
 | `Muse` 전용 규칙(VM 동기화·채널) 확인 시 | [muse.md](.agents/rules/agents/muse.md) |
 | 다중 에이전트 보고 취합·교차검증 시 | [team-delegation](.agents/skills/team-delegation/SKILL.md) |
 | 문서 통합·폴더화·분리 리팩토링 전 | [doc-refactor](.agents/skills/doc-refactor/SKILL.md) |
+| `silent_sdk` 하위 폴더 초기화(`/init-dir`) 시 | [init-dir](.agents/skills/init-dir/SKILL.md) |
+| Mermaid 다이어그램 작성·PNG·`mermaid.live` 링크 제공 시 | [mermaid-diagram](.agents/skills/mermaid-diagram/SKILL.md) |
+| TUI 설계·목업·구현·검토 시 | [tui-design](.agents/skills/tui-design/SKILL.md) |
+| `silent_sdk` TODO.md 조회·완료 후보 점검·정리(`/todo`) 시 | [todo](.agents/skills/todo/SKILL.md) |
 | 커밋·푸시·브랜치·CI·파일명·파생 프로젝트 작업 전 | [git-and-repo.md][g] |
 | 커밋·푸시 실행 시 | [git-commit-push](.agents/skills/git-commit-push/SKILL.md) |
+| git 상태 확인·원격 최신화·충돌 해결·푸시·CI 확인(`/git-sync`) 시 | [git-sync](.agents/skills/git-sync/SKILL.md) |
 | 커밋 전 로컬 검사 활성화·훅 안내 | [.githooks/README.md](.githooks/README.md) (`git config core.hooksPath .githooks`) |
 | GitHub 이슈·PR·Actions 조회·등록 시 | [github-control](.agents/skills/github-control/SKILL.md), [pr](.agents/skills/pr/SKILL.md) |
+| 브랜치·PR 변경 코드 리뷰(Standards·Spec) 시 | [code-review](.agents/skills/code-review/SKILL.md) |
 | `static-checks` CI 실패 진단 시 | [ci-debug](.agents/skills/ci-debug/SKILL.md) |
 | 코드·설정·호스트명·주석·로그(`logfmt`)·`.ps1`/`.bat` 수정 전 | [coding-and-logging.md][c] |
 | 새 설정·상태 파일(`config.json`·`state.json`) 생성 시 | [config-hygiene](.agents/skills/config-hygiene/SKILL.md) |
@@ -45,6 +51,7 @@
 | 검증·진단·보안·비밀값 사용·OSS 점검 전 | [verification-and-security.md][v] |
 | 보고 전 최종 검증 묶음 실행 시 | [verification](.agents/skills/verification/SKILL.md) |
 | 테스트 설계 시 | [test-method](.agents/skills/test-method/SKILL.md) |
+| 테스트 우선(TDD)으로 기능 구현·버그 수정 시 | [tdd](.agents/skills/tdd/SKILL.md) |
 | 오픈소스 검토 시 | [oss-review](.agents/skills/oss-review/SKILL.md) |
 | 원격 장비 작업·AI 모델 선정·장비 셋업·`README` 구조 변경 전 | [device-and-setup.md][d] |
 | 창·포커스 없는 백그라운드 실행 전 (Windows 전용 절차 포함) | [windows-headless](.agents/skills/windows-headless/SKILL.md) |
@@ -53,12 +60,15 @@
 | Home Assistant 작업 시 | [home-assistant](.agents/skills/home-assistant/SKILL.md) |
 | OpenClaw 운영 시 | [openclaw-ops](.agents/skills/openclaw-ops/SKILL.md) |
 | 원격제어(TailRemote) 연결·키 입력·잠금 화면 문제 시 | [remote-control](.agents/skills/remote-control/SKILL.md) |
+| 데스크톱 채팅 앱(Pickle·Muse·카카오톡) UI 자동화 MCP로 읽기·전송 시 | [control-chat-ui](.agents/skills/control-chat-ui/SKILL.md) |
 | NAS 서비스 신설·이전, Synology DSM 일상 조작·장애 진단 시 | [nas-ops](.agents/skills/nas-ops/SKILL.md) |
 | 장비 이름·주소 지정·주소 충돌 진단 시 | [network-addressing](.agents/skills/network-addressing/SKILL.md) |
 | SSH 접속 끊김·진단·복구 시 (Muse VM 접속 기준) | [ssh-ops](.agents/skills/ssh-ops/SKILL.md) |
 | Tailscale 계정·초대·기기 등록·콘솔 상태 확인 시 | [tailscale.md](.agents/rules/tailscale.md) |
 | 장비 셋업 모듈 추가·수정, 새 장비 등록 시 (Windows `setup-*.ps1` 작성 포함) | [device-setup](.agents/skills/device-setup/SKILL.md) |
 | 새 스킬 작성 시 | [skill-creator](.agents/skills/skill-creator/SKILL.md) |
+
+표에 없는 스킬은 [.agents/skills/README.md](.agents/skills/README.md) 전체 목록에서 찾는다.
 
 전체 목차: [.agents/README.md](.agents/README.md) (규칙 [.agents/rules/README.md](.agents/rules/README.md) · 스킬 [.agents/skills/README.md](.agents/skills/README.md) · 명령 [.agents/commands/README.md](.agents/commands/README.md) · 구조 [.agents/architecture/README.md](.agents/architecture/README.md) · 도구 [tools/README.md](tools/README.md))
 
@@ -107,8 +117,8 @@
 - **왜 질문**: "왜"라고 물으면 이유부터 답할 것. 지침서 기록 위치를 물으면 성격 판단 근거(판단 기준은 지침, 상세 기준은 규칙, 실행 순서는 스킬)를 함께 제시할 것.
 
 - **표 칸 의미**: 표를 채울 때는 열 제목의 의미에 맞는 값을 넣을 것. 양은 양 칸에, 주기는 주기 칸에 적고 설명으로 칸을 대신하지 않을 것. 실수를 지적받으면 원인·방법 변경·규칙 기록안을 같은 자리에서 제시하고 지시자의 결재를 요청할 것.
-- **인자 매칭 방식 명시**: 명령·인자 사용법을 적을 때는 값의 매칭 방식(포함·정확히 일치·접두사 등)과 겹칠 때의 동작(전부 대상인지, 오류인지)을 함께 적을 것. "일부"라고만 적어 자리수·매칭 방식을 추측하게 하지 말 것.
-- **수동 설정 자동화·기록**: 장비 설정을 수동으로 바꿔 문제를 해결하면, 같은 턴에 스크립트로 자동화하거나 자동화가 안 되면 README에 수동 설정으로 기록할 것. 설명만 남기고 끝내지 말 것.
+- **인자 매칭 방식 명시**: 명령·인자 사용법에는 값의 매칭 방식과 겹칠 때의 동작을 함께 적을 것 ([기준][r] §6).
+- **수동 설정 자동화·기록**: 수동으로 바꾼 장비 설정은 같은 턴에 자동화하거나 기록할 것 ([기준][d] §1).
 
 - **질책성 질문 답변**: 왜 그랬는지 질책성 질문을 받으면 지침 부족, 규칙 부족, 스킬 부족, 환각 중 무엇이 이유인지 분류해 답할 것.
 
@@ -159,7 +169,7 @@
 - **원인 단정 금지**: 프로그램이 안 될 때 소스코드·이슈·로그를 먼저 확인하지 않고 권한·설정 같은 흔한 원인을 넘겨짚어 안내하지 말 것. 확인한 근거와 미확인 가설을 구분해 말할 것.
 - **찌꺼기 전수 대조**: 패턴이 아닌 전체 목록 기준 전수 대조 ([기준][v] §7).
 - 결과는 사용자 보고 전 AI가 직접 확인(동일 권한·세션·터미널 조건)하고, 확인/미확인을 구분해 보고할 것.
-- 상주 프로세스가 쓰는 코드를 고칠 때는 기존 프로세스 트리를 먼저 내리고 잔여 0개 확인 후 수정·재시작하며, 프로세스 시작 시각이 파일 수정 시각보다 뒤인지 대조할 것 (예시: [verification-and-security.md][v] §6).
+- **상주 프로세스 수명**: 상주 프로세스가 쓰는 코드는 먼저 내린 뒤 잔여 0개를 확인하고 수정·재시작할 것 ([기준][v] §6).
 - **애니메이션·스트리밍 검증**: 프레임 간격 분포(최대 간격 포함) 측정, 주기적 지연은 실패 ([기준][v] §1).
 - **기존 UI 이식 동등화**: 기존 UI를 다른 매체(웹·캔버스 등)로 옮길 때는 원본의 갱신 간격·레이아웃 재배치 규칙(크기 범위, 자르기·정렬 기준)을 먼저 확인해 같게 맞추고, 다르게 만든 부분은 목록으로 보고할 것. 부드럽게 만드는 보간은 평균 속도를 바꾸지 않는 범위에서만 할 것.
 - **화면 캡처 확인**: 화면·UI 작업은 코드 검사만으로 완료 보고하지 말고, 실제 화면 캡처 이미지를 직접 열어 표시 내용·크기 맞춤을 확인한 뒤 그 캡처를 보고에 첨부할 것. 캡처 도구의 가상 시간 모드는 네트워크 요청을 멈출 수 있으므로 실제 시간 대기로 캡처할 것. 화면·위젯 작업 완료 보고는 API·설정 확인만으로 하지 말고, 사용자가 보는 실제 화면(폰·브라우저)에서 표시와 동작을 직접 확인한 뒤에만 하며, 확인 못 한 부분은 미확인으로 구분할 것.
