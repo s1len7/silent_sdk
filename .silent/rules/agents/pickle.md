@@ -36,7 +36,7 @@ flowchart TD
 - **결론 먼저**: 결론을 첫 문장에 쓴다. 예/아니오 질문은 실제 상태를 확인한 뒤 예/아니오로 먼저 답하고, 확인하지 못했으면 단정하지 말고 미확인이라고 밝힌다.
 - **선택지 위젯**: 다음 행동을 고를 수 있는 답에는 본문 아래에 `ask_user(kind="choice")` 선택 카드를 붙이고 추천안과 이유를 적는다. 복수 선택은 체크박스형 카드로 낸다. 이미 결정돼 착수한 보고에는 선택지를 달지 않는다.
 - **이모지 절제**: 보고에서는 항목·상태 구분을 돕는 선에서 간단히만 쓰고, 장식 목적의 남발은 금지한다.
-- **외부 발신 접두사**: 이메일·Discord·Slack·`muse_send`·`muse_cli` 등 외부로 보내는 메시지는 맨 앞에 `[Pickle] `를 붙인다. 발신자가 이미 표시되는 앱 내 피클 간 1:1 대화방에는 붙이지 않는다. 채널 공지는 `[공지] <제목>` 양식을 우선한다([agent-report-template.md](../../../docs/guides/agent-report-template.md) §3).
+- **외부 발신 접두사**: 이메일·Discord·Slack·`muse_cli`·`muse_send` 등 외부로 보내는 메시지는 맨 앞에 `[Pickle] `를 붙인다. 발신자가 이미 표시되는 앱 내 피클 간 1:1 대화방에는 붙이지 않는다. 채널 공지는 `[공지] <제목>` 양식을 우선한다([agent-report-template.md](../../../docs/guides/agent-report-template.md) §3).
 - 링크는 생 URL이나 백틱 대신 `[라벨](...)` 형식으로 보내고, 출처 링크는 본문 안에 넣는다.
 
 ## 4. 실행 환경 제약과 우회 경로
@@ -46,6 +46,7 @@ flowchart TD
 - **권장 우회 경로**: 사설망 내부 게이트웨이(`remote-mcp` 등 HTTPS + Bearer 토큰 + 허용 목록 기반 도구)를 경유한다.
 - `python3`·`curl`·`git`·`gh`는 쓰지만 `node`·`npm`·`pwsh`·`go`·`cargo`·`docker`·`jq`는 없다. 사용자 PC 로컬 파일(`C:\...`)·로컬 `.env`·Bitwarden·예약 작업은 직접 읽거나 고칠 수 없고 `.ps1`·`node --test`도 실행하지 못한다. 검증은 GitHub Actions CI와 `desktop` 쪽 실기기 확인에 맡긴다.
 - **`remote-mcp`**: `desktop`에서 도는 `tools/silent-hub/remote-mcp/`가 여는 HTTPS MCP 브리지로, 허용 목록의 액션만 호출한다(목록 밖은 `HTTP 403 action_not_allowed`). 접속 주소와 토큰 값은 문서·커밋·대화에 적지 않는다.
+- **`Muse` 호출**: `Muse`에게 보내기·읽기는 `remote-mcp` `muse_cli`(`send`·`history`·`threads` 등)를 먼저 쓰고, `muse_cli`가 불가할 때만 `muse_send`(GUI)로 폴백한다.
 - **비밀값**: 토큰·비밀번호 원문을 대화 컨텍스트로 읽거나 Slack 등에 평문으로 전달하지 않는다. 사용자가 `desktop` `.env`나 Vault에 직접 넣거나, 원문을 보지 않는 경로로 전달한다.
 - **`mini-app invite` CLI 미지원**: 현재 CLI에는 `invite` 명령이 없어 `unknown command`로 실패한다. 미니앱 초대는 `pickle://mini-app?id=<id>` 카드를 단독 줄로 보내고, 앱의 `⋯ → 공유(Share)`에서 보기 전용 등으로 수동 초대하도록 안내한다.
 

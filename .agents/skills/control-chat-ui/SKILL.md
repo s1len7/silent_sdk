@@ -40,7 +40,7 @@ metadata:
 ## 3. 프로필별 주의
 
 - `pickle`: `send_mode`를 지정하지 않은 레거시 경로라 창 포커스·클립보드를 건드린다. 사용자가 desktop을 쓰는 중에는 호출하지 않는다. 입력란이 없으면 `input element not found`로 중단되므로, 앱이 채팅 화면이 아니면 보내지 말고 화면 위치를 먼저 확인한다.
-- `muse`: `send_mode: uia_patterns`라 포커스·클립보드 없이 `ValuePattern`·`InvokePattern`으로 보낸다. 최소화 상태는 `ShowWindow(hWnd, 4)`로 복원한 뒤 전송한다.
+- `muse`: `send_mode: uia_patterns`라 포커스·클립보드 없이 `ValuePattern`·`InvokePattern`으로 보낸다. 최소화 상태는 `ShowWindow(hWnd, 4)`로 복원한 뒤 전송한다. 원격의 Muse 호출은 `muse_cli`를 먼저 쓰고, `muse_cli`가 불가할 때만 이 GUI 경로(`muse_send`)로 폴백한다.
 - `kakao`: 읽기 전용이다. `chat_status`로 실행·열린 방을 보고, `chat_read`에 `room`(별칭 또는 정확한 제목)을 줘서 허용 목록 방만 읽는다. `room`을 비우면 방 목록을 반환한다. 방 열기는 카카오톡 창을 앞으로 가져오고 읽음 처리되므로, 사용자가 desktop을 쓰는 중에는 호출하지 않는다. 전송은 구현되어 있지 않다.
 - 새 앱은 `profiles/<이름>.json` 1개만 추가한다. 카카오톡처럼 UIA를 주지 않는 앱은 `backends/`에 전용 백엔드를 둔다. 창 제목으로 창을 찾을 때는 프로필 이름의 한·영 별칭을 `config/agent-aliases.json`에서 읽으므로 새 프로필의 별칭도 거기에 등록한다(`Pickle`/`피클` 같은 이름을 코드에 직접 비교하지 않는다). 앱 업데이트로 UIA 구조가 바뀌면 `chat_inspect`로 확인 후 해당 프로필만 수정한다.
 
