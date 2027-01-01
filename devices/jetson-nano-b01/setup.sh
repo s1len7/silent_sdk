@@ -104,6 +104,7 @@ modules=(
     setup_cuda_path
     setup_jtop
     setup_swap
+    setup_tailscale
 )
 source "$repo/devices/_shared/run_modules.sh"
 run_modules "$device_dir" scripts 24 "${modules[@]}"

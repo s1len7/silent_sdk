@@ -299,6 +299,7 @@ modules=(
     setup_vscode
     setup_opencode
     setup_korean_input
+    setup_tailscale
 )
 
 source "$repo/devices/_shared/run_modules.sh"
