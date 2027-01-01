@@ -54,6 +54,15 @@ def validate_serials(serials):
         return []
     if isinstance(serials, str):
         serials = [serials]
+    elif isinstance(serials, (dict, bytes, bytearray)):
+        # 매핑·바이트열은 시리얼 목록이 아니다(딕셔너리는 키가 시리얼로 통과해 버린다).
+        raise ScrcpyError(f"invalid serial: {serials!r}")
+    else:
+        try:
+            serials = list(serials)
+        except TypeError:
+            # 반복 불가능한 값도 예외를 흘리지 않고 같은 ScrcpyError로 거절한다.
+            raise ScrcpyError(f"invalid serial: {serials!r}") from None
     out = []
     for serial in serials:
         value = validate_serial(serial)
