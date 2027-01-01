@@ -538,6 +538,7 @@ async function m11OpenAgentOp() {
   m11ClosePreview();
   m11CloseOp();
   m11.agentOp = { targets, root: m11.rootPath || '' };
+  const op = m11.agentOp;
   const el = document.getElementById('m11AgentOp');
   const sel = document.getElementById('m11AgSel');
   const inp = document.getElementById('m11AgPrompt');
@@ -552,7 +553,7 @@ async function m11OpenAgentOp() {
   if (inp) inp.focus();
   try {
     const d = await m11LoadAgents();
-    if (!m11.agentOp) return;
+    if (m11.agentOp !== op) return;
     const agents = d.agents || [];
     if (sel) {
       sel.innerHTML = '';
@@ -578,7 +579,7 @@ async function m11OpenAgentOp() {
     if (send) send.disabled = false;
     if (inp) inp.focus();
   } catch (err) {
-    if (!m11.agentOp) return;
+    if (m11.agentOp !== op) return;
     m11AgentOpMsg('에이전트 목록 실패: ' + err.message);
     if (send) send.disabled = true;
   }
@@ -592,7 +593,7 @@ function m11CloseAgentOp() {
 }
 async function m11SubmitAgent() {
   const op = m11.agentOp;
-  if (!op) return;
+  if (!op || op.running) return;
   const limits = m11AgentLimits();
   const sel = document.getElementById('m11AgSel');
   const inp = document.getElementById('m11AgPrompt');
@@ -601,7 +602,7 @@ async function m11SubmitAgent() {
   const prompt = inp ? String(inp.value || '').trim() : '';
   if (!agent) { m11AgentOpMsg('에이전트를 선택하세요.'); return; }
   if (!prompt) { m11AgentOpMsg('프롬프트를 입력하세요.'); return; }
-  if (prompt.length > limits.maxPrompt) {
+  if ([...prompt].length > limits.maxPrompt) {
     m11AgentOpMsg('프롬프트가 너무 깁니다(최대 ' + limits.maxPrompt + '자).');
     return;
   }
@@ -609,6 +610,8 @@ async function m11SubmitAgent() {
     m11AgentOpMsg('첨부 경로가 너무 많습니다(최대 ' + limits.maxPaths + '개).');
     return;
   }
+  op.running = true;
+  const gen = m11.rootGen;
   if (send) send.disabled = true;
   m11AgentOpMsg('에이전트 실행 중…');
   const q = new URLSearchParams();
@@ -620,11 +623,17 @@ async function m11SubmitAgent() {
     });
     const d = await r.json();
     if (!r.ok) throw new Error(d.error || r.status);
+    // 루트가 바뀌었거나 다른 모달이 열렸으면 낡은 응답은 버린다
+    if (gen !== m11.rootGen) return;
     if (m11.agentOp === op) m11CloseAgentOp();
+    if (m11.agentOp) return;
     m11.agentOut = d;
     m11OpenAgentOut();
     document.getElementById('m11Msg').textContent = '에이전트 응답 완료: ' + d.agent;
   } catch (err) {
+    if (gen !== m11.rootGen) return;
+    op.running = false;
+    if (m11.agentOp !== op) return;
     m11AgentOpMsg('에이전트 실패: ' + err.message);
     if (send) send.disabled = false;
   }
@@ -632,7 +641,6 @@ async function m11SubmitAgent() {
 function m11OpenAgentOut() {
   const out = m11.agentOut;
   if (!out) return;
-  m11CloseAgentOp();
   m11ClosePreview();
   const title = document.getElementById('m11AgOutTitle');
   const body = document.getElementById('m11AgOutBody');
@@ -821,6 +829,7 @@ const m11AgPrompt = document.getElementById('m11AgPrompt');
 if (m11AgPrompt) {
   m11AgPrompt.addEventListener('keydown', e => {
     e.stopPropagation();
+    if (e.isComposing || e.keyCode === 229) return;
     if (e.key === 'Enter') { e.preventDefault(); m11SubmitAgent(); }
     else if (e.key === 'Escape') { e.preventDefault(); m11CloseAgentOp(); }
   });
@@ -829,6 +838,7 @@ const m11AgSel = document.getElementById('m11AgSel');
 if (m11AgSel) {
   m11AgSel.addEventListener('keydown', e => {
     e.stopPropagation();
+    if (e.isComposing || e.keyCode === 229) return;
     if (e.key === 'Enter') { e.preventDefault(); m11SubmitAgent(); }
     else if (e.key === 'Escape') { e.preventDefault(); m11CloseAgentOp(); }
   });
@@ -837,7 +847,7 @@ const m11AgBody = document.getElementById('m11AgBody');
 if (m11AgBody) {
   m11AgBody.addEventListener('mousedown', e => {
     const tag = e.target && e.target.tagName ? e.target.tagName.toLowerCase() : '';
-    if (tag === 'select' || tag === 'button') return;
+    if (tag === 'input' || tag === 'textarea' || tag === 'select' || tag === 'button') return;
     e.preventDefault();
     const inp = document.getElementById('m11AgPrompt');
     if (inp) inp.focus();
@@ -849,6 +859,8 @@ const m11AgSend = document.getElementById('m11AgSend');
 if (m11AgSend) m11AgSend.onclick = () => m11SubmitAgent();
 const m11AgCancel = document.getElementById('m11AgCancel');
 if (m11AgCancel) m11AgCancel.onclick = () => m11CloseAgentOp();
+const m11AgOutClose = document.getElementById('m11AgOutClose');
+if (m11AgOutClose) m11AgOutClose.onclick = () => m11CloseAgentOut();
 document.getElementById('m11Panels').addEventListener('click', e => {
   const panelEl = e.target.closest('.m11panel');
   if (!panelEl) return;

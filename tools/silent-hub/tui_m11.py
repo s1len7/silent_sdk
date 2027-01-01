@@ -299,7 +299,7 @@ def _m11_agent_paths(paths, root):
         resolved = page._m11_resolve_inside(text, root_path)
         if resolved == root_path:
             raise _m11_error(400, "repository root cannot be attached")
-        rel = resolved.relative_to(root_path).as_posix()
+        rel = _m11_agent_check_path_text(resolved.relative_to(root_path).as_posix())
         if rel not in out:
             out.append(rel)
     return out
@@ -392,6 +392,9 @@ def m11_run_agent(agent, prompt, paths, *, root=None, base_dir=None,
     allowed = {str(a.get("alias") or "") for a in info.get("agents") or []}
     if agent not in allowed:
         raise _m11_error(400, "agent is not available: " + agent)
+    expected_cwd = core.agent_bridge_working_directory(agent, base_dir=base_dir)
+    if expected_cwd and os.path.normcase(expected_cwd) != os.path.normcase(str(root_path)):
+        raise _m11_error(400, "root does not match the agent working directory")
     fn = chat_fn or core.send_agent_chat
     if not M11_AGENT_LOCK.acquire(blocking=False):
         raise _m11_error(409, "agent is already running")

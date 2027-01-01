@@ -44,7 +44,8 @@ def _write_config(path):
     }, ensure_ascii=False, indent=2), encoding="utf-8")
 
 
-def _write_bridge_config(hub_dir, port, token=BRIDGE_TOKEN, prefix="", models=("devin", "claude")):
+def _write_bridge_config(hub_dir, port, token=BRIDGE_TOKEN, prefix="", models=("devin", "claude"),
+                         working_directory=None):
     bridge_dir = Path(hub_dir) / "agent-bridge"
     bridge_dir.mkdir(parents=True, exist_ok=True)
     raw = {
@@ -53,6 +54,9 @@ def _write_bridge_config(hub_dir, port, token=BRIDGE_TOKEN, prefix="", models=("
         "default_model": "devin",
         "models": {name: {"adapter": "cli", "enabled": True} for name in models},
     }
+    if working_directory is not None:
+        for route in raw["models"].values():
+            route["working_directory"] = str(working_directory)
     if prefix:
         raw["model_id_prefix"] = prefix
     (bridge_dir / "config.json").write_text(json.dumps(raw), encoding="utf-8")
@@ -168,6 +172,12 @@ class _RootFixture(unittest.TestCase):
             os.symlink(str(self.root / "hello.txt"), str(self.root / "link_in"))
         except (OSError, NotImplementedError):
             self.has_symlink = False
+        # 개발 머신에 실제 agent-bridge/config.json이 있어도 단위 테스트는 격리된 빈 hub를 본다
+        self.empty_hub = self.base / "empty-hub"
+        self.empty_hub.mkdir()
+        old_here = core.HERE
+        core.HERE = str(self.empty_hub)
+        self.addCleanup(lambda: setattr(core, "HERE", old_here))
 
     def agents_fn(self, base_dir=None):
         return ["devin", "claude"]
@@ -259,8 +269,25 @@ class M11AgentPathTest(_RootFixture):
         self.assertEqual(status, 403)
         self.assertEqual(tui_m11._m11_agent_paths(["link_in"], self.root), ["hello.txt"])
 
+    def test_normalized_symlink_target_with_backtick_is_rejected(self):
+        # 이름이 멀쩡한 심볼릭 링크라도 루트 안 실제 대상 파일명에 백틱·제어문자가 있으면 400
+        try:
+            weird = self.root / "we`ird.txt"
+            weird.write_text("x", encoding="utf-8")
+            os.symlink(str(weird), str(self.root / "safe_alias"))
+        except (OSError, NotImplementedError):
+            self.skipTest("weird filename or symlink unavailable")
+        status, _ = _status_of(lambda: tui_m11._m11_agent_paths(["safe_alias"], self.root))
+        self.assertEqual(status, 400)
+
 
 class M11AgentListTest(_RootFixture):
+    def setUp(self):
+        super().setUp()
+        patcher = mock.patch.dict(os.environ, {"AGENT_BRIDGE_TOKEN": BRIDGE_TOKEN})
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
     def test_normalizes_and_filters_active_aliases(self):
         info = tui_m11.m11_list_agents(agents_fn=lambda base_dir=None: [
             {"alias": "devin", "id": "devin"}, "claude", {"alias": "bad alias"},
@@ -315,8 +342,27 @@ class M11AgentListTest(_RootFixture):
         self.assertEqual(core_net._agent_model_alias("unrelated", "pre", ["devin"]), "unrelated")
         self.assertEqual(core_net._agent_model_alias("", "pre", ["devin"]), "")
 
+    def test_working_directory_helper(self):
+        hub = self.base / "wdhub"
+        _write_bridge_config(hub, 1, working_directory=str(self.base))
+        self.assertEqual(core.agent_bridge_working_directory("devin", base_dir=str(hub)),
+                         os.path.realpath(str(self.base)))
+        self.assertIsNone(core.agent_bridge_working_directory("other", base_dir=str(hub)))
+        self.assertIsNone(core.agent_bridge_working_directory("devin", base_dir=str(self.base / "nope")))
+        plain = self.base / "plainhub"
+        _write_bridge_config(plain, 1)
+        self.assertIsNone(core.agent_bridge_working_directory("devin", base_dir=str(plain)))
+
 
 class M11AgentRunTest(_RootFixture):
+    def setUp(self):
+        super().setUp()
+        self.hub = self.base / "hub"
+        _write_bridge_config(self.hub, 1, working_directory=str(self.root))
+        old_here = core.HERE
+        core.HERE = str(self.hub)
+        self.addCleanup(lambda: setattr(core, "HERE", old_here))
+
     def _spy(self, reply="답변입니다", raise_exc=None):
         calls = []
 
@@ -445,6 +491,18 @@ class M11AgentRunTest(_RootFixture):
         finally:
             tui_m11.M11_AGENT_LOCK.release()
 
+    def test_working_directory_mismatch_is_400(self):
+        other = self.base / "other-repo"
+        other.mkdir()
+        (other / "hello.txt").write_text("other", encoding="utf-8")
+        calls, chat_fn = self._spy()
+        status, message = _status_of(lambda: tui_m11.m11_run_agent(
+            "devin", "hi", ["hello.txt"], root=str(other),
+            chat_fn=chat_fn, agents_fn=self.agents_fn))
+        self.assertEqual(status, 400)
+        self.assertIn("working directory", message)
+        self.assertEqual(calls, [])
+
     def test_validation_errors_before_chat(self):
         calls, chat_fn = self._spy()
         for args, expected in (
@@ -554,8 +612,11 @@ class M11AgentApiTest(unittest.TestCase):
             self.has_symlink = False
         self.bridge = _DummyBridge(reply="에이전트 답변입니다").start()
         self.addCleanup(self.bridge.stop)
+        patcher = mock.patch.dict(os.environ, {"AGENT_BRIDGE_TOKEN": BRIDGE_TOKEN})
+        patcher.start()
+        self.addCleanup(patcher.stop)
         self.hub = self.base / "hub"
-        _write_bridge_config(self.hub, self.bridge.port)
+        _write_bridge_config(self.hub, self.bridge.port, working_directory=str(self.root))
         old_here = core.HERE
         core.HERE = str(self.hub)
         self.addCleanup(lambda: setattr(core, "HERE", old_here))
@@ -694,7 +755,7 @@ class M11AgentApiTest(unittest.TestCase):
         self.assertIn("```text\nhello.txt\ndocs/a.txt\n```", content)
         self.assertEqual(self.bridge.calls[0]["auth"], "Bearer " + BRIDGE_TOKEN)
 
-        # 응답·로그에 브리지 토큰·프롬프트·답변 본문이 없다
+        # 응답에는 브리지 토큰이, 로그에는 프롬프트·답변 본문·토큰이 없다(응답의 reply는 클램프한 답변)
         self.assertNotIn(BRIDGE_TOKEN, json.dumps(data, ensure_ascii=False))
         self.assertNotIn(TOKEN, json.dumps(data, ensure_ascii=False))
         records = [r for r in logs if r[1] == "m11 agent via web"]
@@ -741,6 +802,17 @@ class M11AgentApiTest(unittest.TestCase):
         self.assertEqual(status, 403, data)
         status, data = send({"root": False})
         self.assertEqual(status, 400, data)
+        # 선택한 루트가 에이전트 working_directory와 다르면 400(허용된 조상 루트로 시험)
+        roots = tui_page.m11_roots(str(self.root))
+        alt_root = next((p for p in roots
+                         if os.path.realpath(p) != os.path.realpath(str(self.root))
+                         and os.path.realpath(str(self.root)).startswith(os.path.realpath(p))), None)
+        if alt_root is None:
+            self.skipTest("no allowed ancestor root for working-directory mismatch test")
+        status, data = self._post(q, {"root": alt_root, "agent": "devin", "prompt": "hi",
+                                      "paths": [str(self.root / "hello.txt")]})
+        self.assertEqual(status, 400, data)
+        self.assertIn("working directory", data.get("error", ""))
         status, data = self._post(q, {"agent": "devin", "prompt": "hi", "paths": "hello.txt"})
         self.assertEqual(status, 400, data)
         self.assertEqual(self.bridge.calls, [])
@@ -800,6 +872,8 @@ class M11Phase3WiringTest(unittest.TestCase):
             'm11_ext["agent_op"]', 'm11_ext["agent_out"]', 'm11_ext["agent_offset"]',
             'm11_ext["agent_last"]', 'm11_ext.get("agent_last")',
             "agent_op is not None", "agent_out is not None",
+            "root_gen", 'out.get("_root_gen")', 'out.get("_root")',
+            'picked.get("root") or m11_ext["root"]', "run_root",
             'if key == "tab":', 'if key == "enter":', 'if kl == "e":', 'if kl == "g":',
             "start_m11_agent(picked.get(\"agent\")", "m11_agent_done, m11_agent_results[:]",
         ):
@@ -809,6 +883,7 @@ class M11Phase3WiringTest(unittest.TestCase):
         self.assertIn("보낼 항목이 없습니다.", src)
         self.assertIn("에이전트 실행 중:", src)
         self.assertIn("에이전트 결과가 없습니다.", src)
+        self.assertIn("에이전트 결과를 버렸습니다(루트 변경)", src)
 
     def test_agent_overlay_render_and_menu(self):
         listing = {
@@ -875,8 +950,8 @@ class M11Phase3WiringTest(unittest.TestCase):
         for needle in ('id="m11AgentOp"', 'id="m11AgSel"', 'id="m11AgPrompt"',
                        'id="m11AgSend"', 'id="m11AgCancel"', 'id="m11AgMsg"',
                        'id="m11AgTargets"', 'id="m11Agent"', 'id="m11AgOutBody"',
-                       'id="m11AgOutTitle"', 'id="m11AgentBtn"', 'id="m11AgentBadge"',
-                       ">AGENT<", "에이전트에 보내기"):
+                       'id="m11AgOutTitle"', 'id="m11AgOutClose"', 'id="m11AgentBtn"',
+                       'id="m11AgentBadge"', ">AGENT<", "에이전트에 보내기"):
             self.assertIn(needle, page, needle)
         js = (HERE / "web" / "page_m11.js").read_text(encoding="utf-8")
         for needle in (
@@ -885,8 +960,10 @@ class M11Phase3WiringTest(unittest.TestCase):
             "function m11AgentScroll", "'/api/m11/agents'", "'/api/m11/agent'",
             "k === 'e' || k === 'E' || k === 'F9'", "k === 'g' || k === 'G'",
             "m11.agentOp", "m11.agentOut", "m11.agentOpen", "m11.agentOut = null",
-            "maxPaths", "maxPrompt", "e/F9</span>=Agent", "g</span>=결과",
-            "m11AgPrompt", "m11AgSend", "m11AgCancel",
+            "maxPaths", "maxPrompt", "[...prompt].length", "op.running", "gen !== m11.rootGen",
+            "m11.agentOp !== op", "m11.agentOp === op", "e.isComposing",
+            "e/F9</span>=Agent", "g</span>=결과",
+            "m11AgPrompt", "m11AgSend", "m11AgCancel", "m11AgOutClose",
         ):
             self.assertIn(needle, js, needle)
         css = (HERE / "web" / "page.css").read_text(encoding="utf-8")

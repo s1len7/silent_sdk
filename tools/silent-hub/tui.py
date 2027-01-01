@@ -761,6 +761,7 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
         "agent_last": None,
         "agent_offset": 0,
         "agent_running": "",
+        "root_gen": 0,
         "notice": "",
     }
     # Macros 탭: 등록된 매크로 목록·검증 상태·기본 dry-run 미리보기(실제 실행은 확인 후)
@@ -849,6 +850,7 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
         m11_error = ""
         m11_selected.clear()
         m11_ext["agent_last"] = None
+        m11_ext["root_gen"] = int(m11_ext.get("root_gen") or 0) + 1
         m11_reset_view_state()
         load_m11_listing("")
 
@@ -960,23 +962,31 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
         m11_ext["agent_op"] = {
             "agent": default if default in aliases else aliases[0],
             "agents": aliases, "targets": list(targets), "input": "",
+            "root": m11_ext["root"],
         }
         m11_ext["notice"] = ""
 
-    def start_m11_agent(agent, prompt_text, targets):
-        """비차단 실행: 백그라운드 스레드가 m11_run_agent를 부르고 메인 루프 drain이 결과를 받는다."""
+    def start_m11_agent(agent, prompt_text, targets, root=None):
+        """비차단 실행: 백그라운드 스레드가 m11_run_agent를 부르고 메인 루프 drain이 결과를 받는다.
+
+        제출 순간의 루트와 루트 세대를 고정해, 실행 중 루트가 바뀌면 낡은 결과를 버린다.
+        """
+        run_root = str(root if root is not None else m11_ext["root"])
+        run_gen = int(m11_ext.get("root_gen") or 0)
         m11_ext["agent_running"] = str(agent)
         m11_ext["notice"] = f"에이전트 실행 중: {agent}…"
 
         def work():
             try:
                 res = m11_run_agent(agent, prompt_text, targets,
-                                    root=m11_ext["root"], base_dir=base_dir)
+                                    root=run_root, base_dir=base_dir)
                 out = dict(res)
             except Exception as err:
                 out = {"agent": str(agent), "error": str(getattr(err, "message", "") or err),
                        "paths": list(targets), "reply": "", "truncated": False,
                        "line_count": 0, "bytes": 0, "elapsed_ms": 0}
+            out["_root"] = run_root
+            out["_root_gen"] = run_gen
             with results_lock:
                 m11_agent_results.append(out)
 
@@ -1294,15 +1304,19 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
             if m11_agent_done:
                 out = m11_agent_done[-1]
                 m11_ext["agent_running"] = ""
-                m11_ext["agent_out"] = out
-                m11_ext["agent_last"] = out
-                m11_ext["agent_offset"] = 0
-                m11_ext["preview"] = None
-                m11_ext["preview_offset"] = 0
-                if out.get("error"):
-                    m11_ext["notice"] = "에이전트 오류: " + str(out.get("error"))
+                if (out.get("_root_gen") == int(m11_ext.get("root_gen") or 0)
+                        and out.get("_root") == m11_ext.get("root")):
+                    m11_ext["agent_out"] = out
+                    m11_ext["agent_last"] = out
+                    m11_ext["agent_offset"] = 0
+                    m11_ext["preview"] = None
+                    m11_ext["preview_offset"] = 0
+                    if out.get("error"):
+                        m11_ext["notice"] = "에이전트 오류: " + str(out.get("error"))
+                    else:
+                        m11_ext["notice"] = "에이전트 응답: " + str(out.get("agent") or "")
                 else:
-                    m11_ext["notice"] = "에이전트 응답: " + str(out.get("agent") or "")
+                    m11_ext["notice"] = "에이전트 결과를 버렸습니다(루트 변경)"
             for msg, new_status, new_update in done:
                 if msg:
                     message = msg
@@ -1843,7 +1857,8 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
                         m11_ext["preview"] = None
                         m11_ext["preview_offset"] = 0
                         start_m11_agent(picked.get("agent"), prompt_text,
-                                        list(picked.get("targets") or []))
+                                        list(picked.get("targets") or []),
+                                        picked.get("root") or m11_ext["root"])
                         continue
                     if key == "backspace":
                         agent_op["input"] = str(agent_op.get("input") or "")[:-1]

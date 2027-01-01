@@ -2,10 +2,12 @@
 # Python standard library only. core.py가 모든 공개 이름을 재수출한다.
 import json
 import os
+import re
 import shutil
 import subprocess
 import urllib.error
 import urllib.request
+from pathlib import Path
 
 
 def _core():
@@ -130,6 +132,32 @@ def _agent_model_alias(model_id, prefix, aliases):
                 return alias
         return ""
     return text
+
+
+def agent_bridge_working_directory(alias, base_dir=None):
+    """agent-bridge config.json에서 별칭의 유효 working_directory(realpath)를 읽는다. 없으면 None."""
+    bridge_dir = os.path.join(os.path.abspath(base_dir or _core().HERE), "agent-bridge")
+    try:
+        with open(os.path.join(bridge_dir, "config.json"), encoding="utf-8-sig") as fh:
+            raw = json.load(fh)
+    except (OSError, ValueError):
+        return None
+    if not isinstance(raw, dict):
+        return None
+    models = raw.get("models")
+    route = models.get(alias) if isinstance(models, dict) else None
+    if not isinstance(route, dict):
+        return None
+    value = route.get("working_directory")
+    if not isinstance(value, str) or not value.strip():
+        return None
+    expanded = re.sub(r"%([A-Za-z_][A-Za-z0-9_]*)%",
+                      lambda m: os.environ.get(m.group(1), m.group(0)), value)
+    expanded = os.path.expandvars(os.path.expanduser(expanded))
+    path = Path(expanded)
+    if not path.is_absolute():
+        path = Path(bridge_dir) / path
+    return os.path.realpath(str(path))
 
 
 def list_agent_models(base_dir=None, timeout=3):
