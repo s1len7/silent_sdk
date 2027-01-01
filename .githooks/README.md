@@ -6,6 +6,7 @@
 
 | 파일 | 역할 |
 | --- | --- |
+| `commit-msg` | 새 커밋 메시지 검사: 한글 깨짐(모지바케) 차단, 한글·CJK 문자 금지(영문 전용). 주석 줄(`core.commentChar`, 기본 `#`), GitHub가 만든 `Merge …`·`Revert "…"` 제목 줄, `git commit -v`의 스커시저 줄 아래 diff는 예외이며 과거 커밋은 다시 쓰지 않는다 |
 | `pre-commit` | 한글 깨짐, BOM, 백업 파일, PSScriptAnalyzer, ShellCheck, 헤드리스 실행, 안전 보고, 새 폴더 `README.md` 누락 등 일괄 검사 |
 | `post-merge` | Windows에서 pull 뒤 바뀐 브리지 코드에 해당하는 예약 작업만 재시작 (`tools/silent-hub/agent-bridge/restart-changed-bridges.ps1` 호출, 끄기: `SILENT_SDK_SKIP_BRIDGE_RESTART=1`) |
 | `check-headless.sh` | 콘솔 창을 띄우는 실행 패턴 차단 |

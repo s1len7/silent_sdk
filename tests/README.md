@@ -10,6 +10,7 @@
 | `test_check_silent_log_hook.py` | `.githooks/check-silent-log.sh`의 무음 예외(`except`·`catch {}`)·콘솔 출력 우회 검사 |
 | `test_docs_layout.py` | `docs/`(사람 문서)·`.agents/`(에이전트 문서) 분리 회귀 검사: `llms.txt` 색인 범위와 옛 아키텍처·가이드 문서 경로 잔여 참조 0건 |
 | `test_bat_log.py` | `tools/silent-log/bat-log.bat` 공통 진행 로그 헬퍼와 `tools/**/*.bat` 25개의 헬퍼 경로·로그 지점·인코딩·줄바꿈·괄호·레이블 정적 검사 |
+| `test_commit_msg_hook.py` | `.githooks/commit-msg`의 영문 전용 커밋 메시지 검사: 영문·이모지·`#` 주석·GitHub `Merge`/`Revert` 제목 줄 통과, 한글·자모·CJK 제목·본문 차단과 수정 안내 |
 
 ## 실행
 

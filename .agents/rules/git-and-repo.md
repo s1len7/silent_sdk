@@ -130,3 +130,4 @@ sequenceDiagram
 
 - 브랜치 이름: `<기여자 GitHub 아이디>/<기능명>` (예: `yushan610131/m11-search`). 기능명은 영문 소문자·숫자·하이픈만 쓴다.
 - 승인되어 main에 합쳐진 브랜치는 자동 삭제한다 (저장소 설정 delete_branch_on_merge 켜짐, 2027-01-01).
+- `main`에는 직접 푸시하지 말고 브랜치 PR로만 합칠 것. `--no-verify`를 예외적으로 썼다면 머지 전에 PR CI가 모두 통과했는지 확인할 것.
