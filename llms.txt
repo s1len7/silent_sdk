@@ -24,7 +24,7 @@
 - [agents/pickle](.agents/rules/agents/pickle.md): Pickle 전용 지침서
 
 ## Skills (`.agents/skills/`)
-- [answer-scope-first](.agents/skills/answer-scope-first/SKILL.md): 답변의 결론·범위·질문 유형을 먼저 밝히고, 목록·비교·선택지·원인 설명이 예시를 전체처럼 보이게 하지 않게 하는 절차.
+- [answer-scope-first](.agents/skills/answer-scope-first/SKILL.md): 답변의 결론·범위·질문 유형 원칙 위에 목록·부분 결과 표기, 원인·설명 구성, 지시 판단과 근거 분리, 명령·선택지 전달, 문서·규칙 리팩토링 파일럿, 보내기 전 확인 절차를 담은 답변 형식 스킬. 답변 형식·전달 절차를 점검할 때 쓴다.
 - [ci-debug](.agents/skills/ci-debug/SKILL.md): silent_sdk static-checks CI 실패 분석 및 PSScriptAnalyzer·BOM·ASCII·baseline 원샷 해결 절차.
 - [code-review](.agents/skills/code-review/SKILL.md): 기준점(커밋·브랜치·태그) 이후 변경을 Standards(저장소 표준 준수)와 Spec(요구사항 일치) 두 축으로 병렬 리뷰해 나란히 보고할 때 쓴다. '이 브랜치/PR 리뷰해 줘', 'X 이후 리뷰' 요청에 사용.
 - [codebase-design](.agents/skills/codebase-design/SKILL.md): 모듈을 deep module로 설계·개선할 때 쓰는 공통 어휘(module·interface·depth·seam·adapter·leverage·locality). 모듈 인터페이스 설계, seam 결정, 테스트하기 쉬운 구조 검토에 사용.

@@ -29,7 +29,8 @@
 | 공통 성격·태도·말투 기준 확인 시 | [SOUL.md](SOUL.md) |
 | 공통 정체성(이름·`Character`·`Vibe`·서명 `Emoji`) 확인 시 | [IDENTITY.md](IDENTITY.md) |
 | 보안 정책·취약점 제보·비밀값 처리·권한 경계 확인 시 | [SECURITY.md](SECURITY.md) |
-| 보고·선택지·상태 변경 계획/승인·시각화·글쓰기·오픈소스 소개 전 | [reporting-and-writing.md][r] |
+| 보고·선택지·답변 범위·상태 변경 계획/승인·시각화·글쓰기·오픈소스 소개 전 | [reporting-and-writing.md][r] |
+| 답변 목록·명령·선택지 전달 형식과 문서 리팩토링 파일럿 절차 확인 시 | [answer-scope-first](.agents/skills/answer-scope-first/SKILL.md) |
 | CLI 팀원 협업·응답·브랜치 격리 시 | [team-member-guide.md](.agents/rules/team-member-guide.md) |
 | `Pickle` 전용 규칙(역할·보고·실행 환경·가족 피클 협업) 확인 시 | [pickle.md](.agents/rules/agents/pickle.md) |
 | `Muse` 전용 규칙(VM 동기화·채널) 확인 시 | [muse.md](.agents/rules/agents/muse.md) |
