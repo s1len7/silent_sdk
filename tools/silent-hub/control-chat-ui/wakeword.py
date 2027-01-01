@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import argparse
 import glob
+import math
 import os
 import shutil
 import sys
@@ -43,6 +44,38 @@ VOICE_LEVEL_BANDS = 16
 VOICE_LEVEL_GAIN = 4.0
 VOICE_BAND_GAIN = 0.08
 INT16_SCALE = 32768.0
+
+# 중단 발화. 공백·구두점·대소문자를 무시하고 비교하므로 'STOP!'도 'stop'과 같다.
+CANCEL_PHRASES = (
+    "취소", "취소해", "취소해줘",
+    "그만", "그만해", "그만둬", "그만해줘",
+    "중지", "중지해", "중단", "중단해",
+    "정지", "멈춰", "멈춤", "스톱", "스탑",
+    "cancel", "stop", "abort", "halt", "never mind",
+)
+
+
+def _compact_phrase(text: str) -> str:
+    """비교용으로 공백·구두점을 뺀 소문자 키를 만든다."""
+    return "".join(ch for ch in str(text or "").casefold() if ch.isalnum())
+
+
+_CANCEL_KEYS = frozenset(_compact_phrase(phrase) for phrase in CANCEL_PHRASES)
+
+
+def is_cancel_phrase(text: str) -> bool:
+    """'취소'·'그만'·'stop'처럼 요청을 보내지 않고 끊는 중단 발화인지 판정한다."""
+    key = _compact_phrase(text)
+    return bool(key) and key in _CANCEL_KEYS
+
+
+def should_trigger(score: float, threshold: float, now: float, last_trigger: float | None, cooldown: float) -> bool:
+    """호출어 점수가 문턱 이상이고 쿨다운이 지났는지 판단한다(첫 감지는 항상 허용)."""
+    if score < threshold:
+        return False
+    if last_trigger is None:
+        return True
+    return now - last_trigger > cooldown
 
 
 # 커뮤니티 모델 출처. 파일은 저장소에 넣지 않고 처음 한 번 내려받는다.
@@ -127,7 +160,13 @@ def _show_caption_window() -> None:
 
 
 def clear_caption() -> None:
-    """공유 캡션과 윈도우 오버레이를 함께 지운다."""
+    """공유 캡션과 윈도우 오버레이를 지우고 진단 단계도 비운다.
+
+    재생이 끝난 뒤 diagnostics의 stage가 speaking으로 남지 않게 한다.
+    """
+    _stage["stage"] = None
+    _stage["text"] = None
+    _write_diagnostics()
     core.clear_voice_caption()
     _stop_caption_window()
 
@@ -136,9 +175,22 @@ def speak(text: str) -> None:
     import speak as speak_module
     import sounddevice as sd
 
-    audio, sample_rate = speak_module.synthesize(text, speak_module.DEFAULT_VOICE)
-    sd.play(audio, sample_rate)
-    sd.wait()
+    audio, sample_rate = speak_module.synthesize_with_fallback(text, speak_module.DEFAULT_VOICE)
+    try:
+        sd.play(audio, sample_rate)
+        sd.wait()
+    finally:
+        sd.stop()
+
+
+def announce(text: str) -> bool:
+    """TTS 재생 실패가 호출어 리스너 전체를 끊지 않게 로그만 남기고 성공 여부를 돌려준다."""
+    try:
+        speak(text)
+        return True
+    except (Exception, SystemExit) as exc:
+        silent_log.log("warn", "tts failed", error=str(exc))
+        return False
 
 
 def unavailable_reason(status: dict) -> str:
@@ -247,7 +299,11 @@ def transcribe(audio):
     import stt
 
     if _recognizer is None:
-        _recognizer = stt.create_recognizer()
+        try:
+            _recognizer = stt.create_recognizer()
+        except Exception as exc:
+            silent_log.log("error", "stt model load failed", error=str(exc))
+            raise
     return stt.transcribe_samples(_recognizer, audio, SAMPLE_RATE)
 
 
@@ -270,6 +326,16 @@ def _restore_foreground(hwnd):
     except Exception:
         pass
 
+
+def _speak_reply(reply: str, speaker: str, text: str | None = None) -> bool:
+    """답변을 재생한다. 성공하면 캡션을 지우고, 실패하면 오류 단계를 남긴다."""
+    if announce(reply):
+        clear_caption()
+        return True
+    set_stage("error", speaker=speaker, text=text)
+    return False
+
+
 def trigger_voice(profile: str, dry_run: bool, stream=None, dummy_message: bool = False) -> dict:
     if dry_run:
         return {"ok": True, "dry_run": True, "profile": profile}
@@ -282,7 +348,7 @@ def trigger_voice(profile: str, dry_run: bool, stream=None, dummy_message: bool 
         message = f"현재 {name}은 {reason} 대화할 수 없습니다."
         silent_log.log("warn", message, profile=profile, reason=reason)
         set_stage("unavailable", speaker=name)
-        speak(message)
+        announce(message)
         clear_caption()
         return {"ok": False, "unavailable": True, "reason": reason, "status": status}
     focus_before = _foreground_window()
@@ -303,8 +369,9 @@ def trigger_voice(profile: str, dry_run: bool, stream=None, dummy_message: bool 
         reply = (result.get("reply") or "").strip()
         if reply:
             set_stage("speaking", speaker=name, seconds=core.caption_speech_seconds(reply))
-            speak(reply)
-            clear_caption()
+            _speak_reply(reply, name)
+        else:
+            set_stage("no_reply", speaker=name)
         return {"dummy": True, "ask": result}
     if stream is None:
         return {"ok": False, "error": "no mic stream for STT"}
@@ -315,22 +382,35 @@ def trigger_voice(profile: str, dry_run: bool, stream=None, dummy_message: bool 
         return {"ok": False, "error": "no speech detected"}
     core.write_voice_state("PROCESSING")
     set_stage("recognizing", speaker=name)
-    stt_result = transcribe(audio)
+    try:
+        stt_result = transcribe(audio)
+    except Exception as exc:
+        silent_log.log("error", "stt failed", error=str(exc))
+        set_stage("error", speaker=name)
+        return {"ok": False, "error": f"stt failed: {exc}", "stage": "error"}
     text = (stt_result.get("text") or "").strip()
     silent_log.log("info", "stt result", text=text, elapsed_ms=stt_result.get("elapsed_ms"))
     if not text:
         set_stage("uncertain", speaker=name)
         return {"ok": False, "error": "empty transcription", "stt": stt_result}
+    if is_cancel_phrase(text):
+        silent_log.log("info", "voice request cancelled by stop phrase", text=text)
+        set_stage("cancelled", speaker=name, text=text)
+        return {"ok": True, "cancelled": True, "text": text, "stt": stt_result}
     # 인식 문구를 따로 띄우지 않고 대기 캡션 본문에 붙인다(오버레이가 곧바로 바뀌어 깜박이지 않게)
     set_stage("asking", speaker=name, text=text)
     # Muse 앱 UIA 경유는 느리고 포커스를 뺏으므로 agent-bridge 콘솔로 직접 묻는다
-    chat = core.send_agent_chat(text)
+    try:
+        chat = core.send_agent_chat(text)
+    except Exception as exc:
+        silent_log.log("error", "agent chat failed", error=str(exc))
+        set_stage("error", speaker=name, text=text)
+        return {"ok": False, "error": f"agent chat failed: {exc}", "text": text}
     result = {"ok": True, "reply": chat.get("reply") or "", "model": chat.get("model")}
     reply = (result.get("reply") or "").strip()
     if reply:
         set_stage("speaking", speaker=name, text=text, seconds=core.caption_speech_seconds(reply))
-        speak(reply)
-        clear_caption()
+        _speak_reply(reply, name, text=text)
     else:
         set_stage("no_reply", speaker=name, text=text)
     return {"stt": stt_result, "text": text, "ask": result}
@@ -384,67 +464,105 @@ def run_mic(args) -> int:
     silent_log.log("info", "listening", model=args.model, threshold=args.threshold,
                    vad_threshold=args.vad_threshold, profile=args.profile)
     print("say the wake word now", flush=True)
-    last_trigger = 0.0
+    last_trigger = None
     last_diag_at = 0.0
     last_detected_at = None
-    with sd.InputStream(samplerate=SAMPLE_RATE, channels=1, dtype="int16", blocksize=FRAME) as stream:
-        while True:
-            frame, _ = stream.read(FRAME)
-            try:
-                write_voice_level(frame)
-            except Exception:
-                pass
-            pred = model.predict(frame[:, 0])
-            score = max(pred.values())
-            if score >= 0.1:  # 후보 점수는 판단할 때마다 남긴다
-                silent_log.log("debug", "wake score", score=round(float(score), 4))
-            if time.time() - last_diag_at >= 5.0 or score >= 0.1:
-                last_diag_at = time.time()
-                _stage["last_score"] = round(float(score), 4)
-                _stage["threshold"] = args.threshold
-                _stage["last_detected_at"] = last_detected_at
-                _stage["model"] = args.model
-                _write_diagnostics()
-            if score >= args.threshold and time.time() - last_trigger > args.cooldown:
-                last_trigger = time.time()
-                last_detected_at = last_trigger
-                _stage["last_score"] = round(float(score), 4)
-                _stage["threshold"] = args.threshold
-                _stage["last_detected_at"] = last_detected_at
-                _stage["model"] = args.model
-                core.write_voice_state("LISTENING")
-                silent_log.log("info", "wake word detected", score=round(float(score), 4), profile=args.profile)
-                set_stage("listening", speaker=speak_name(args.profile))
+    try:
+        with sd.InputStream(samplerate=SAMPLE_RATE, channels=1, dtype="int16", blocksize=FRAME) as stream:
+            while True:
                 try:
-                    import winsound
-                    winsound.Beep(BEEP_HZ, BEEP_MS)
+                    frame, _ = stream.read(FRAME)
+                except KeyboardInterrupt:
+                    raise
+                except Exception as exc:
+                    silent_log.log("error", "mic read failed", error=str(exc))
+                    set_stage("error", speaker=speak_name(args.profile))
+                    return 1
+                try:
+                    write_voice_level(frame)
                 except Exception:
                     pass
-                try:
-                    result = trigger_voice(args.profile, args.dry_run, stream=stream, dummy_message=args.dummy_message)
-                except Exception as exc:  # 한 번의 실패로 리스너가 멈추지 않게 기록하고 계속
-                    silent_log.log("error", "voice trigger failed", error=str(exc))
-                    set_stage("error", speaker=speak_name(args.profile))
-                    result = {"ok": False, "error": str(exc)}
-                finally:
-                    core.write_voice_state("IDLE")
-                silent_log.log("info", "voice trigger result", result=str(result))
-                model.reset()
+                pred = model.predict(frame[:, 0])
+                score = max(pred.values()) if pred else 0.0
+                if score >= 0.1:  # 후보 점수는 판단할 때마다 남긴다
+                    silent_log.log("debug", "wake score", score=round(float(score), 4))
+                if time.time() - last_diag_at >= 5.0 or score >= 0.1:
+                    last_diag_at = time.time()
+                    _stage["last_score"] = round(float(score), 4)
+                    _stage["threshold"] = args.threshold
+                    _stage["last_detected_at"] = last_detected_at
+                    _stage["model"] = args.model
+                    _write_diagnostics()
+                if should_trigger(score, args.threshold, time.monotonic(), last_trigger, args.cooldown):
+                    last_trigger = time.monotonic()
+                    last_detected_at = time.time()
+                    _stage["last_score"] = round(float(score), 4)
+                    _stage["threshold"] = args.threshold
+                    _stage["last_detected_at"] = last_detected_at
+                    _stage["model"] = args.model
+                    core.write_voice_state("LISTENING")
+                    silent_log.log("info", "wake word detected", score=round(float(score), 4), profile=args.profile)
+                    set_stage("listening", speaker=speak_name(args.profile))
+                    try:
+                        import winsound
+                        winsound.Beep(BEEP_HZ, BEEP_MS)
+                    except Exception:
+                        pass
+                    try:
+                        result = trigger_voice(args.profile, args.dry_run, stream=stream, dummy_message=args.dummy_message)
+                    except Exception as exc:  # 한 번의 실패로 리스너가 멈추지 않게 기록하고 계속
+                        silent_log.log("error", "voice trigger failed", error=str(exc))
+                        set_stage("error", speaker=speak_name(args.profile))
+                        result = {"ok": False, "error": str(exc)}
+                    finally:
+                        core.write_voice_state("IDLE")
+                    silent_log.log("info", "voice trigger result", result=str(result))
+                    model.reset()
+    except KeyboardInterrupt:
+        silent_log.log("info", "listener stopped", profile=args.profile)
+        return 0
+    except Exception as exc:
+        silent_log.log("error", "mic stream failed", error=str(exc))
+        set_stage("error", speaker=speak_name(args.profile))
+        print(f"microphone unavailable: {exc}", file=sys.stderr)
+        return 1
+    finally:
+        core.write_voice_state("IDLE")
 
 
-def main() -> int:
+def _unit_interval(value: str) -> float:
+    try:
+        num = float(value)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError(f"not a number: {value!r}") from exc
+    if not math.isfinite(num) or not 0.0 <= num <= 1.0:
+        raise argparse.ArgumentTypeError(f"must be between 0 and 1: {value!r}")
+    return num
+
+
+def _non_negative_float(value: str) -> float:
+    try:
+        num = float(value)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError(f"not a number: {value!r}") from exc
+    if not math.isfinite(num) or num < 0.0:
+        raise argparse.ArgumentTypeError(f"must be 0 or greater: {value!r}")
+    return num
+
+
+def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description="Wake word listener that starts chat voice dictation")
     parser.add_argument("--profile", default="muse", help="App profile name (muse, pickle)")
     parser.add_argument("--model", default="ok_nabu", help="openWakeWord model name or .onnx path")
-    parser.add_argument("--threshold", type=float, default=0.5)
-    parser.add_argument("--vad-threshold", type=float, default=0.75,
+    parser.add_argument("--threshold", type=_unit_interval, default=0.5)
+    parser.add_argument("--vad-threshold", type=_unit_interval, default=0.75,
                         help="Silero VAD gate threshold; 0 disables the gate")
-    parser.add_argument("--cooldown", type=float, default=5.0, help="Seconds between triggers")
+    parser.add_argument("--cooldown", type=_non_negative_float, default=5.0, help="Seconds between triggers")
     parser.add_argument("--wav", default="", help="Test with a wav file instead of the microphone")
     parser.add_argument("--dry-run", action="store_true", help="Detect only, do not start voice dictation")
     parser.add_argument("--dummy-message", action="store_true",
                         help="Test mode: send a dummy message instead of speech recognition")
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     if args.wav:
         return run_wav(args)
     return run_mic(args)

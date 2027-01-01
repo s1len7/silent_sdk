@@ -31,6 +31,8 @@ silent_log.configure(module="control-chat-ui/speak")
 DEFAULT_VOICE = "ko-KR-SunHiNeural"
 PIPER_VOICE_NAME = "ko_KR-kss-medium"
 PIPER_VOICE_BASE = "https://huggingface.co/rhasspy/piper-voices/resolve/main/ko/ko_KR/kss/medium"
+# Edge 합성은 온라인 연결이 필요하다. 네트워크가 끊긴 채 무한 대기하지 않게 제한한다.
+EDGE_TTS_TIMEOUT_SECONDS = 15.0
 
 
 async def _synthesize_mp3(text: str, voice: str) -> bytes:
@@ -44,13 +46,20 @@ async def _synthesize_mp3(text: str, voice: str) -> bytes:
     return b"".join(chunks)
 
 
-def synthesize(text: str, voice: str):
+async def _synthesize_mp3_with_timeout(text: str, voice: str, timeout: float) -> bytes:
+    return await asyncio.wait_for(_synthesize_mp3(text, voice), timeout=timeout)
+
+
+def synthesize(text: str, voice: str, timeout: float = EDGE_TTS_TIMEOUT_SECONDS):
+    try:
+        mp3 = asyncio.run(_synthesize_mp3_with_timeout(text, voice, timeout))
+    except (asyncio.TimeoutError, TimeoutError) as exc:
+        raise TimeoutError(f"edge tts timed out after {timeout}s") from exc
+    if not mp3:
+        raise SystemExit("tts produced no audio")
     import miniaudio
     import numpy as np
 
-    mp3 = asyncio.run(_synthesize_mp3(text, voice))
-    if not mp3:
-        raise SystemExit("tts produced no audio")
     decoded = miniaudio.decode(mp3, output_format=miniaudio.SampleFormat.SIGNED16)
     audio = np.frombuffer(decoded.samples, dtype=np.int16)
     if decoded.nchannels > 1:
@@ -77,6 +86,33 @@ def _download_file(url: str, path: str, timeout: int = 30) -> None:
             os.remove(part)
 
 
+def piper_model_paths() -> list[str]:
+    """Local Piper voice files (model + config) expected under models/."""
+    model_dir = os.path.join(HERE, "models")
+    return [os.path.join(model_dir, f"{PIPER_VOICE_NAME}{suffix}") for suffix in (".onnx", ".onnx.json")]
+
+
+def piper_available() -> bool:
+    """True when the local Piper voice is already downloaded (no download attempted)."""
+    return all(os.path.isfile(path) for path in piper_model_paths())
+
+
+def synthesize_with_fallback(text: str, voice: str = DEFAULT_VOICE, timeout: float = EDGE_TTS_TIMEOUT_SECONDS):
+    """Synthesize with Edge TTS, falling back to local Piper when Edge fails.
+
+    The fallback only runs when the Piper model files are already present so an
+    offline failure never blocks on a large model download; otherwise the
+    original Edge error is raised.
+    """
+    try:
+        return synthesize(text, voice, timeout=timeout)
+    except (Exception, SystemExit) as exc:
+        if not piper_available():
+            raise
+        silent_log.log("warn", "edge tts failed, falling back to piper", error=str(exc))
+        return synthesize_piper(text)
+
+
 def synthesize_piper(text: str):
     import numpy as np
     from piper import PiperVoice
@@ -99,19 +135,19 @@ def synthesize_piper(text: str):
     return np.concatenate(chunks), sample_rate
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Speak agent text with Edge TTS")
     parser.add_argument("text", nargs="*", help="Text to speak (default: read stdin)")
     parser.add_argument("--voice", default=DEFAULT_VOICE, help="Edge voice name")
     parser.add_argument("--engine", choices=["edge", "piper"], default="edge", help="TTS engine (piper = offline)")
     parser.add_argument("--wav", default="", help="Save to wav file instead of playing")
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
 
     text = " ".join(args.text).strip() or sys.stdin.read().strip()
     if not text:
         raise SystemExit("no text given")
 
-    audio, sample_rate = synthesize_piper(text) if args.engine == "piper" else synthesize(text, args.voice)
+    audio, sample_rate = synthesize_piper(text) if args.engine == "piper" else synthesize_with_fallback(text, args.voice)
     if args.wav:
         import soundfile as sf
 
@@ -121,7 +157,10 @@ def main() -> int:
         import sounddevice as sd
 
         sd.play(audio, sample_rate)
-        sd.wait()
+        try:
+            sd.wait()
+        finally:
+            sd.stop()
         silent_log.log("info", "tts spoke", voice=args.voice, seconds=round(len(audio) / sample_rate, 1))
     return 0
 

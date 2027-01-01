@@ -124,6 +124,19 @@ uv run tools/silent-hub/control-chat-ui/speak.py --wav out.wav "작업이 끝났
 Piper 한국어 음성 모델(`ko_KR-kss-medium`, 약 63MB)은 처음 한 번 내려받아
 `tools/silent-hub/control-chat-ui/models/`에 둔다. Edge 엔진은 온라인 합성이다.
 
+- Edge 합성은 15초(`EDGE_TTS_TIMEOUT_SECONDS`) 안에 끝나지 않으면 시간 초과로 실패한다.
+- Edge 합성이 실패하거나 무음만 나오면 `models/`에 Piper 모델 파일 두 개(`.onnx`·`.onnx.json`)가 **이미 있을 때만** 로컬 Piper로 대신 합성한다. 모델 내려받기는 폴백에서 시작하지 않으므로 오프라인 실패가 큰 다운로드로 멈추지 않는다.
+- 재생(`sd.play`/`sd.wait`)은 예외로 끊겨도 `sd.stop()`으로 장치를 정리한다.
+
+## 빌트인 음성 파이프라인 안정성
+
+- **중단 발화**: STT 결과가 `취소`·`그만`·`중지`·`멈춰`·`스톱`·`cancel`·`stop`·`never mind` 등 중단 문구이면(공백·구두점·대소문자 무시) 요청을 보내지 않고 `cancelled`(취소했습니다) 캡션을 3초 띄운다.
+- **인식문 정리**: SenseVoice 특수 토큰(`<|ko|>` 등)과 제어문자를 지우고 공백을 한 줄로 접는다. 문장부호·기호만 있고 글자·숫자가 없는 잡음 결과는 빈 인식문(`uncertain`)으로 본다.
+- **STT 길이 제한**: 한 번에 전사하는 오디오는 `MAX_TRANSCRIBE_SECONDS`(60초)로 자르고 `truncated: true`를 남긴다. 모델 파일 누락·`sherpa-onnx` 미설치·모델 로드 실패는 원인을 담은 오류로 알린다.
+- **마이크 오류·종료**: 마이크를 열지 못하거나 읽는 중 예외가 나면 `mic stream failed`/`mic read failed` 로그와 `error` 캡션을 남기고 종료하며, 종료 시 `voice-state.txt`를 `IDLE`로 되돌린다. Ctrl+C도 정상 종료(코드 0)한다.
+- **쿨다운**: 쿨다운 판정은 모노토닉 시계를 쓰고 첫 감지는 항상 허용한다. `--threshold`·`--vad-threshold`는 0~1, `--cooldown`은 0 이상만 받는다.
+- **TTS 실패**: 재생이 실패하면 리스너를 끊지 않고 `error` 캡션을 6초 띄운다. 재생이 끝나 캡션을 지우면 `voice-diagnostics.json`의 `stage`도 비운다(재생 후 `speaking`이 남지 않음).
+
 ## 동작 테스트 기록
 
 | 앱 | 테스트한 버전 | 테스트 일시 | 확인한 기능 |
@@ -142,7 +155,7 @@ Piper 한국어 음성 모델(`ko_KR-kss-medium`, 약 63MB)은 처음 한 번 �
 같은 파일의 `label`·`tone`·`expires_at`을 읽어 문구·점 색(녹음 중만 빨강)·표시 시간이
 같다. 문구·최대 길이(64자)·단계별 표시 시간·줄바꿈 정규화는 `core.py` 한 곳에만 둔다.
 단계는 `listening`·`recording`·`recognizing`·`asking`·`speaking`·`no_speech`·
-`uncertain`·`no_reply`·`unavailable`·`error`이고, `asking`/`speaking`/`recognized`는
+`uncertain`·`no_reply`·`cancelled`·`unavailable`·`error`이고, `asking`/`speaking`/`recognized`는
 인식된 말을 캡션 뒤에 덧붙인다. TTS 재생이 끝나면 두 화면의 캡션을 함께 지운다.
 윈도우 오버레이 실행은 `core.spawn_caption_window()`·`core.stop_caption_window()`
 공용 헬퍼가 맡는다(이전 창 PID는 `tmp/voice-caption.pid`로 기록해 트리째 닫고,

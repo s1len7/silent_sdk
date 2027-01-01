@@ -202,7 +202,7 @@ def _validate_secret_ref(ref: object) -> str:
 VOICE_STATES = {"IDLE", "LISTENING", "PROCESSING"}
 VOICE_ACTIVE_STATES = {"LISTENING", "PROCESSING"}
 VOICE_ACTIVE_STAGES = {"listening", "recording", "speech_ended", "recognizing", "asking", "speaking"}
-VOICE_TERMINAL_STAGES = {"recognized", "no_speech", "uncertain", "no_reply", "unavailable", "error"}
+VOICE_TERMINAL_STAGES = {"recognized", "no_speech", "uncertain", "no_reply", "cancelled", "unavailable", "error"}
 
 
 class VoiceAdapter:

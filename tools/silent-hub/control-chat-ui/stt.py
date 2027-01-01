@@ -17,6 +17,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import sys
 import time
 from pathlib import Path
@@ -40,6 +41,12 @@ DEFAULT_SAMPLE_RATE = 16000
 DEFAULT_MODEL_DIR = HERE / ".runtime" / "models" / "sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17"
 DEFAULT_MODEL_FILE = "model.int8.onnx"
 DEFAULT_TOKENS_FILE = "tokens.txt"
+# 한 번의 전사에 넘기는 최대 오디오 길이(초). 비정상적으로 긴 입력이 디코더를 붙잡지 않게 자른다.
+MAX_TRANSCRIBE_SECONDS = 60.0
+# SenseVoice가 결과에 섞어 보내는 특수 토큰(예: <|ko|>, <|NEUTRAL|>)과 제어문자 정리.
+_SPECIAL_TOKEN_RE = re.compile(r"<\|[^|]*\|>")
+_CONTROL_RE = re.compile(r"[\x00-\x1f\x7f]+")
+_WHITESPACE_RE = re.compile(r"\s+")
 
 
 def _log(level: str, event: str, **fields: Any) -> None:
@@ -79,19 +86,49 @@ def create_recognizer(
     """Create a sherpa-onnx SenseVoice OfflineRecognizer."""
     model_path, tokens_path = resolve_model_files(model_dir)
     if sherpa_module is None:
-        import sherpa_onnx  # type: ignore[import-not-found]
+        try:
+            import sherpa_onnx  # type: ignore[import-not-found]
+        except ImportError as exc:
+            raise RuntimeError(
+                "sherpa-onnx is not installed. Run this script with `uv run` "
+                "(tools/silent-hub/control-chat-ui/stt.py) so its dependencies are installed."
+            ) from exc
 
         sherpa_module = sherpa_onnx
 
-    recognizer = sherpa_module.OfflineRecognizer.from_sense_voice(
-        model=str(model_path),
-        tokens=str(tokens_path),
-        num_threads=num_threads,
-        language=language,
-        use_itn=use_itn,
-    )
+    try:
+        recognizer = sherpa_module.OfflineRecognizer.from_sense_voice(
+            model=str(model_path),
+            tokens=str(tokens_path),
+            num_threads=num_threads,
+            language=language,
+            use_itn=use_itn,
+        )
+    except Exception as exc:
+        raise RuntimeError(f"failed to load STT model from {model_path}: {exc}") from exc
     _log("info", "stt_model_loaded", model=str(model_path), language=language, threads=num_threads)
     return recognizer
+
+
+def normalize_transcript(text: Any) -> str:
+    """Clean a raw recognizer transcript into one printable line.
+
+    Removes SenseVoice special tokens such as ``<|ko|>``, folds control
+    characters and repeated whitespace into single spaces, and trims edges.
+    """
+    value = "" if text is None else str(text)
+    value = _SPECIAL_TOKEN_RE.sub(" ", value)
+    value = _CONTROL_RE.sub(" ", value)
+    return _WHITESPACE_RE.sub(" ", value).strip()
+
+
+def has_meaningful_text(text: Any) -> bool:
+    """True when the transcript has at least one letter or digit.
+
+    Punctuation-only or symbol-only recognizer output ("...", "!!") is ambient
+    noise, not an utterance, so callers treat it as empty.
+    """
+    return any(ch.isalnum() for ch in str(text or ""))
 
 
 def normalize_audio_samples(samples: Any, sample_rate: int) -> tuple[list[float], int]:
@@ -121,19 +158,33 @@ def transcribe_samples(recognizer: Any, samples: Any, sample_rate: int) -> dict[
     mono, sr = normalize_audio_samples(samples, sample_rate)
     if not mono:
         return {"text": "", "elapsed_ms": 0, "sample_rate": sr, "samples": 0}
+    truncated = False
+    max_samples = int(sr * MAX_TRANSCRIBE_SECONDS)
+    if len(mono) > max_samples:
+        _log("warn", "stt_audio_truncated", sample_rate=sr, samples=len(mono), max_samples=max_samples)
+        mono = mono[:max_samples]
+        truncated = True
     t0 = time.perf_counter()
     stream = recognizer.create_stream()
     stream.accept_waveform(sr, mono)
     recognizer.decode_stream(stream)
     elapsed_ms = int((time.perf_counter() - t0) * 1000)
-    text = (getattr(stream.result, "text", "") or "").strip()
+    raw_text = getattr(stream.result, "text", "") or ""
+    text = normalize_transcript(raw_text)
+    if not has_meaningful_text(text):
+        if text:
+            _log("info", "stt_noise_filtered", chars=len(text), sample_rate=sr)
+        text = ""
     _log("info", "stt_transcribed", elapsed_ms=elapsed_ms, chars=len(text), sample_rate=sr)
-    return {
+    result: dict[str, Any] = {
         "text": text,
         "elapsed_ms": elapsed_ms,
         "sample_rate": sr,
         "samples": len(mono),
     }
+    if truncated:
+        result["truncated"] = True
+    return result
 
 
 def transcribe_wav(
@@ -190,6 +241,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--no-itn", action="store_true", help="Disable inverse text normalization")
     parser.add_argument("--json", action="store_true", help="Print JSON output")
     args = parser.parse_args(argv)
+    if args.mic and args.seconds <= 0:
+        parser.error("--seconds must be positive")
+    if args.sample_rate <= 0:
+        parser.error("--sample-rate must be positive")
+    if args.threads <= 0:
+        parser.error("--threads must be positive")
 
     recognizer = create_recognizer(
         args.model_dir,
