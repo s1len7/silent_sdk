@@ -31,6 +31,30 @@ curl -fsS -X POST https://<도메인>/run \
   -d '{"action":"status"}'
 ```
 
+## 토큰 경량화 · 도구 그룹 필터 (옵트인)
+
+기본 `/mcp` 응답은 기존과 100% 같다(전체 도구 35개, `content` + `structuredContent` 유지). 아래 옵션을 명시했을 때만 달라진다.
+
+| 옵션 | 위치 | 효과 |
+|---|---|---|
+| `compact=1` | 쿼리 `?compact=1` 또는 요청 인자 `compact: true` | 성공 응답을 한 줄 경량 JSON으로 축약 |
+| `verbose=1` | 쿼리 `?verbose=1` 또는 요청 인자 `verbose: true` | `compact`와 함께여도 항상 원본 전체 반환 |
+| `group=muse\|core\|chat` | 쿼리 `?group=muse` | `tools/list`에서 해당 그룹 도구만 노출 |
+
+```bash
+# 성공 응답 축약 + 그룹 도구만 조회
+curl -fsS -X POST "https://<도메인>/mcp?compact=1&group=muse" \
+  -H "Authorization: Bearer $REMOTE_BRIDGE_TOKEN" -H "Content-Type: application/json" \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"muse_status"}}'
+```
+
+- **compact 성공 시**: `structuredContent` 중복 복사본을 빼고 `content`의 한 줄 JSON에만 `{ok, action, exit_code, ...}`를 싣는다. `stdout`이 JSON이면 본문 필드를 펼치고 `stderr`, `elapsed_ms`, `focus_before`, `focus_after`, `child_windows`, `package_name`, `element_count`, `visible_windows` 같은 디버그 필드를 뺀다. 성공이어도 `stderr`가 비어 있지 않으면 경고일 수 있어 남긴다. `stdout` JSON의 `ok`가 `false`면 축약하지 않는다.
+- **실패 시(항상 전체)**: `ok: false`, `exit_code != 0`, 400/504 오류, 또는 `verbose: true`면 기존과 똑같이 `content` + `structuredContent` + 전체 `stderr`·필드를 돌려준다.
+- **요청 인자 `compact: true` / `verbose: true`**: JSON-RPC `params.compact`, `params._meta.compact`, 또는 `arguments.compact`(해당 action이 `compact`/`verbose` 이름의 인자를 선언하지 않은 경우만 인자에서 빼서 제어 플래그로 씀)를 받는다.
+- **`muse_read` 안전 상한**: `compact` 모드에서 `muse-read` 응답이 `4000`자를 넘으면 오래된 메시지부터 잘라 최신 꼬리만 남기고 `truncated`에 `[truncated N earlier messages from start]` 표시를 붙인다(텍스트 출력이면 `[truncated N chars from start]` 머리말). 기본 비-compact 읽기는 그대로 전체를 돌려준다.
+- **그룹 필터**: `muse` = `muse_*`, `status`, `git_status`, `git_pull` / `core` = `status`, `git_status`, `git_pull`, `relay_health`, `bridge_restart` / `chat` = `kakao_*`, `pickle_chat_*`, `agent_chat_*`, `hermes_chat_*`, `discord_status`, `peerchat_status`. 그룹은 `tools/list` 표시만 거르며(호출은 그대로 허용), 모르는 값이나 빈 값은 안전하게 전체 도구를 돌려준다.
+- 이 옵션은 데스크톱의 `remote-mcp` 프로세스가 새 `server.py`를 반영해야 실제로 동작한다(`git pull` 후 브리지 재시작).
+
 ## Pickle 세션 대화 도구 (MCP)
 
 `config.json`의 `actions`와 별도로, MCP `tools/list`에 세션형 대화 도구 4개가 항상 붙는다. 실제 UI 조작은 `tools/silent-hub/control-chat-ui/backends/legacy_focus.ps1` 워커를 재사용한다.
@@ -103,4 +127,5 @@ MCP 요청이 들어오면 `tools/silent-hub/core.py`의 공유 캡션 계약(`t
 
 ```bash
 python3 -m unittest discover -s tools/silent-hub/remote-mcp -p 'test_*.py'
+python3 -m unittest discover -s tools/silent-hub/remote-mcp/tests -p 'test_*.py'
 ```
