@@ -6,6 +6,7 @@
 
 | 문서 | 내용 |
 | --- | --- |
+| [guides/quickstart.md](guides/quickstart.md) | 1분 퀵스타트 치트시트 (시작점·정본 레지스트리·오픈소스 출처·슬래시 명령·훅·로컬 동기화/PR 흐름) |
 | [admin-checklist.md](admin-checklist.md) | `@s1len7` 관리자 전용 체크리스트 (브랜치 보호·워크플로 수정·보안 설정·라이선스 등 협업자 권한 밖 항목) |
 | [guides/shortcuts-cheatsheet.md](guides/shortcuts-cheatsheet.md) | `Win + Z` 등 자주 쓰는 단축키 (Windows·브라우저·터미널·macOS·`silent-hub` TUI) |
 | [guides/concurrency.md](guides/concurrency.md) | 동시성 기초: 동기·비동기·병렬·블로킹 차이와 에이전트 위임 사례 |

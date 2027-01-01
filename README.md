@@ -14,11 +14,12 @@
 
 **빠른 시작**
 
+- **처음 합류** — [docs/guides/quickstart.md](docs/guides/quickstart.md) (1분 요약: 시작 문서·정본 레지스트리·슬래시 명령·훅·PR 흐름). **최근 변경** — [CHANGELOG.md](CHANGELOG.md).
 - **설치** — 아래 [전체 설치](#전체-설치)의 장비별 명령을 복사해 실행한다. 목록에 없는 장비([samsung-550xda](devices/samsung-550xda/README.md) · [asus-b85m-g](devices/asus-b85m-g/README.md) · 클라우드 VM [silent-oracle-1](devices/silent-oracle-1/README.md) · [silent-gcp-1](devices/silent-gcp-1/README.md))는 [devices/README.md](devices/README.md)에서 장비별 안내를 찾는다.
 - **커밋 전 로컬 검사** — 클론한 저장소 폴더에서 `git config core.hooksPath .githooks` ([.githooks/README.md](.githooks/README.md)).
 - **기여 흐름(브랜치·커밋·PR)** — [CONTRIBUTING.md](CONTRIBUTING.md). **도구 실행법** — [tools/README.md](tools/README.md).
 
-**기준 문서** — [AGENTS.md](AGENTS.md) (작성 원칙·문서 라우팅) · [SOUL.md](SOUL.md) (공통 페르소나) · [IDENTITY.md](IDENTITY.md) (정체성 사실값) · [SECURITY.md](SECURITY.md) (보안 정책·취약점 제보) · [overview-diagram.md](docs/architecture/overview-diagram.md) (시스템 아키텍처 한눈에 보기) · [tools/README.md](tools/README.md) (도구 목차) · [docs/README.md](docs/README.md) (문서 전체 지도) · [assets/README.md](assets/README.md) (에셋 안내) · [TODO.md](TODO.md) (개선 작업, 완료: [TODO-archive.md](TODO-archive.md))
+**기준 문서** — [AGENTS.md](AGENTS.md) (작성 원칙·문서 라우팅) · [SOUL.md](SOUL.md) (공통 페르소나) · [IDENTITY.md](IDENTITY.md) (정체성 사실값) · [SECURITY.md](SECURITY.md) (보안 정책·취약점 제보) · [overview-diagram.md](docs/architecture/overview-diagram.md) (시스템 아키텍처 한눈에 보기) · [docs/guides/quickstart.md](docs/guides/quickstart.md) (1분 퀵스타트) · [CHANGELOG.md](CHANGELOG.md) (최근 변경 요약) · [tools/README.md](tools/README.md) (도구 목차) · [docs/README.md](docs/README.md) (문서 전체 지도) · [assets/README.md](assets/README.md) (에셋 안내) · [TODO.md](TODO.md) (개선 작업, 완료: [TODO-archive.md](TODO-archive.md))
 
 ## 구조
 
@@ -81,6 +82,7 @@ silent_sdk/
 ├─ <a href="IDENTITY.md">IDENTITY.md</a>             공통 정체성 사실값 (Who)
 ├─ <a href="SECURITY.md">SECURITY.md</a>             보안 정책·취약점 제보
 ├─ <a href="CONTRIBUTING.md">CONTRIBUTING.md</a>       기여·온보딩 가이드
+├─ <a href="CHANGELOG.md">CHANGELOG.md</a>           병합된 PR 기준 주요 변경 이력
 ├─ .env.example              환경 변수 예시 (비밀값 제외)
 ├─ .gitattributes            줄바꿈 규칙
 ├─ .gitignore                git 제외 목록
