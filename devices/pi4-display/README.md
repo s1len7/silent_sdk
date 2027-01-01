@@ -187,6 +187,18 @@ python3 toggle_rotate/toggle_rotate.py
 - `~/.config/autostart/uxplay.desktop` 설정 파일로 자동실행
 
 
+### bluetooth-speaker-bridge
+
+- Setup: [scripts/setup_bluetooth_speaker_bridge.sh](scripts/setup_bluetooth_speaker_bridge.sh)
+  - 다시 실행 시: `gmediarender` 패키지와 서비스 파일이 있으면 건너뜀
+
+블루투스 스피커(기가지니 등)를 DLNA 렌더러로 노출해 Home Assistant `dlna_dmr` 통합이 `media_player`로 자동 발견하게 함. 부팅 시 rfkill 블루투스 차단을 풀고, 스피커 연결이 끊기면 30초 간격으로 재연결함.
+
+- 스피커 MAC: `~/.config/bluetooth-speaker-bridge/env`의 `BT_SPEAKER_MAC`에 지정 (페어링은 최초 1회 수동)
+- 렌더러 이름: 같은 파일의 `DLNA_RENDERER_NAME`
+- 참고: [Bluetooth Audio Bridge](https://github.com/dcybeldesign/ha-mpd-bluetooth-bridge) (HAOS 애드온이라 pi 단독 구성에는 같은 방식의 DLNA 렌더러만 가져옴)
+
+
 ### docker
 
 - Setup: [scripts/setup_docker.sh](scripts/setup_docker.sh)
