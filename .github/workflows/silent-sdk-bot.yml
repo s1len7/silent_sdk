@@ -1,0 +1,35 @@
+name: silent-sdk-bot
+
+on:
+  issues:
+    types: [opened]
+  pull_request:
+    types: [opened]
+
+permissions:
+  contents: read
+  issues: write
+  pull-requests: write
+
+jobs:
+  greet:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/github-script@v7
+        with:
+          script: |
+            const isPr = !!context.payload.pull_request;
+            const number = isPr ? context.payload.pull_request.number : context.payload.issue.number;
+            const kind = isPr ? 'PR' : '이슈';
+            await github.rest.issues.addLabels({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: number,
+              labels: ['triage'],
+            });
+            await github.rest.issues.createComment({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: number,
+              body: `[silent-sdk-bot] 새 ${kind} 감사합니다. triage 라벨을 붙였습니다. CI 결과를 확인해 주세요.`,
+            });
