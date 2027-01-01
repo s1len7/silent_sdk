@@ -8,7 +8,8 @@
 # - 텔레메트리: 사용 지표와 오류 보고가 기본 켜짐. 원본 env의 DISABLE_TELEMETRY와
 #   DISABLE_ERROR_REPORTING으로 끔. env는 키 단위로 병합해 사용자 env 값은 그대로 둠
 # - 위험 명령 차단: 원본 permissions deny·ask 규칙을 사용자 규칙과 합치고,
-#   PreToolUse 훅(_shared/hooks/claude-guard.py)을 ~/.claude/hooks에 복사해 등록함
+#   PreToolUse 훅(_shared/hooks/claude-guard.py)과 그것이 import하는
+#   silent_log.py를 ~/.claude/hooks에 복사해 등록함
 # - 둘 다 돼 있고 규칙 블록까지 최신이면 SKIP, 하나만 돼 있으면 빠진 것만 처리
 set -euo pipefail
 # silent-log 공통 로그(log_console). 못 찾으면 기존 echo와 같은 출력으로 폴백해 셋업이 멈추지 않음
@@ -72,6 +73,18 @@ if [[ ! -f "$guard_path" ]] || ! cmp -s "$guard_source" "$guard_path"; then
     guard_changed=1
 fi
 guard_command="python3 \"$guard_path\""
+
+# claude-guard.py는 같은 폴더의 silent_log를 import한다. 복사본도 함께 설치한다
+# (desktop setup-claude-settings.ps1의 같은 블록과 같은 조건·순서)
+silent_log_source="$script_dir/../../_shared/hooks/silent_log.py"
+silent_log_path="$guard_dir/silent_log.py"
+if [[ -f "$silent_log_source" ]] &&
+    { [[ ! -f "$silent_log_path" ]] || ! cmp -s "$silent_log_source" "$silent_log_path"; }; then
+    mkdir -p "$guard_dir"
+    cp "$silent_log_source" "$silent_log_path"
+    log_console 'setup_claude_code' "Claude Code: installed silent_log $silent_log_path"
+    guard_changed=1
+fi
 
 # 원본 키를 덮어쓰되 env·permissions 규칙·hooks는 사용자 값과 합치고,
 # 저장소 루트가 없으면 additionalDirectories에 추가한 결과
