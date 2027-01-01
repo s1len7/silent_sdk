@@ -22,6 +22,10 @@ indent_size = 4
 [*.md]
 trim_trailing_whitespace = false
 
+# Batch `set /p` prompts end with a meaningful trailing space
+[*.{bat,cmd}]
+trim_trailing_whitespace = false
+
 # PowerShell: CRLF working tree per .gitattributes; UTF-8 BOM for Korean text
 [*.ps1]
 charset = utf-8-bom

@@ -16,6 +16,7 @@
 | **Bun** | **1.3.14 이상 권장**. `tools/m11-opentui` **전용** (`bun install`·`bun run src/app.ts`·`bun test`) | 로컬만 (CI 작업 없음) | Bun 공식 설치. 사용법은 [tools/m11-opentui/README.md](../../tools/m11-opentui/README.md) |
 | **Go** | **1.22 이상**. `tools/m11` **전용** (`go test ./...`·`go build`, [tools/m11/go.mod](../../tools/m11/go.mod)) | 로컬만 (CI 작업 없음) | go.dev 배포판 또는 [setup-go.ps1](../../devices/desktop/scripts/setup-go.ps1) |
 | **Bitwarden CLI (`bw`)** | **선택**. Windows 시크릿 로더 [tools/bw-session/](../../tools/bw-session/README.md)(DPAPI 세션 키·Vaultwarden). 없으면 환경 변수·`.env`로 대체 | 로컬(Windows)만 | [setup-bitwarden-cli.ps1](../../devices/desktop/scripts/setup-bitwarden-cli.ps1) (Node.js 불필요) |
+| **Tesseract OCR** | **선택(도구 한정)**. `tools/bank-statement-ocr`의 기본 엔진 구성(`rapidocr` + `tesseract`, `kor+eng`)이 요구한다. `tesseract` 실행 파일이 PATH나 Windows 기본 설치 경로에 없으면 변환에 실패한다 (기록된 버전 5.4.0.20240606) | 로컬(Windows)의 `tools/bank-statement-ocr` 실행 시만 | Windows용 Tesseract 설치. 학습 데이터(`tessdata_best`)는 `tools/bank-statement-ocr/scripts/download-models.ps1`로 내려받는다 |
 | **Docker + docker compose** | **선택**. `*compose.yaml`을 로컬에서 검증할 때. CI는 저장소의 모든 compose 파일을 `docker compose config`로 검사 | 로컬(compose 수정 시) + CI (`docker compose config` 작업) | Docker Desktop(Windows) 또는 Docker Engine(Linux) |
 
 ## 2. CI 전용 도구 (로컬 설치 불필요)
