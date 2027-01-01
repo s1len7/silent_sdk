@@ -7,6 +7,7 @@ git ls-files -- '*.ps1' '*.py' '*.sh' | awk -F/ '
   name ~ /^setup[-_.]/ || name ~ /^lib[-_.]/ || name ~ /^test_/ || name ~ /_test\./ { next }
   name == "conftest.py" || name == "__init__.py" || name == "run.ps1" || name == "run.sh" { next }
   name == "server.py" || name == "bridge.py" || name == "register-task.ps1" { next }
+  name == "silent_log.py" { next }  # 배포 복사본, 정합성은 check-silent-log-drift가 보장
   { count[name]++; paths[name] = paths[name] " " $0 }
   END {
     for (n in count) if (count[n] > 1)

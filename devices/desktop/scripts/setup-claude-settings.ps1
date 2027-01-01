@@ -74,6 +74,17 @@ if (-not (Test-Path $guardPath) -or
     Write-LogConsole 'setup-claude-settings' "Claude Code: installed guard hook $guardPath"
     $guardChanged = $true
 }
+# claude-guard.py imports silent_log from its own folder; install the copy too
+$silentLogSource = Join-Path (Split-Path $guardSource -Parent) 'silent_log.py'
+$silentLogPath = Join-Path $guardDir 'silent_log.py'
+if ((Test-Path $silentLogSource) -and
+    (-not (Test-Path $silentLogPath) -or
+     (Get-FileHash $silentLogSource).Hash -ne (Get-FileHash $silentLogPath).Hash)) {
+    New-Item -ItemType Directory -Force $guardDir | Out-Null
+    Copy-Item $silentLogSource $silentLogPath -Force
+    Write-LogConsole 'setup-claude-settings' "Claude Code: installed silent_log $silentLogPath"
+    $guardChanged = $true
+}
 $python = (Get-Command py.exe -ErrorAction SilentlyContinue).Source
 $guardCommand = if ($python) { "py -3 `"$guardPath`"" } else { "python `"$guardPath`"" }
 if ($source.PSObject.Properties['hooks']) {

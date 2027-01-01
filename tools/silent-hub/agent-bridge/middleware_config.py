@@ -13,7 +13,9 @@ import sys
 import threading
 from pathlib import Path
 
-import silent_log
+# 공통 로그 라이브러리 정본(tools/silent-log)을 불러온다
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "silent-log"))
+import silent_log  # noqa: E402
 
 silent_log.configure(module="agent-bridge")
 

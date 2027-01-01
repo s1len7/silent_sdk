@@ -1,8 +1,10 @@
 import json
+from pathlib import Path
 import subprocess
 import sys
 
-# silent_log.py 복사본이 같은 폴더에 없으면 기존 print 출력으로 계속한다.
+# silent_log.py 복사본은 부모 폴더(toggle_rotate)에 있다. 없으면 print로 계속한다.
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 try:
     import silent_log
     silent_log.configure(module="test_rotation_toggle", file="")

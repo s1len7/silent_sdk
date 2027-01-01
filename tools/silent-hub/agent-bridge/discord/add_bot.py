@@ -11,8 +11,8 @@ import urllib.request
 BASE = pathlib.Path(__file__).resolve().parent
 PERMISSIONS = 274878008320
 
-# 공통 로그 라이브러리(tools/silent-hub/agent-bridge/silent_log.py)를 같은 도구 안에서 불러온다
-sys.path.insert(0, str(BASE.parent))
+# 공통 로그 라이브러리 정본(tools/silent-log)을 불러온다
+sys.path.insert(0, str(BASE.parents[2] / "silent-log"))
 import silent_log  # noqa: E402
 
 silent_log.configure(module="discord", file="")
