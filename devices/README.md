@@ -34,6 +34,8 @@
 - [mi-pad-4](mi-pad-4/README.md) — Xiaomi Mi Pad 4, Android 8.1.0
 - [sm-a256n](sm-a256n/README.md) — Samsung Galaxy A25 5G (SM-A256N), Android 17
 - [gmk87](gmk87/README.md) — ZUOYA GMK87 기계식 키보드 (VIA 키 매핑)
+- [ct1102](ct1102/README.md) — KT 기가지니2 (CT1102, Android 5.1.1 계열)
+- [ki1100](ki1100/README.md) — KT 기가지니3 (ki1100 추정, Android TV 11, HA 블루투스 스피커)
 - [_shared](_shared/README.md) — 여러 장비 공용 라이브러리·훅
 
 ## 사용 중단 장비 (참고용)

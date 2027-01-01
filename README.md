@@ -40,6 +40,8 @@ silent_sdk/
 │  ├─ <a href="devices/jetson-nano-b01/README.md">jetson-nano-b01/</a>       Jetson Nano B01, JetPack 4.6.6
 │  ├─ <a href="devices/b150m-am2/README.md">b150m-am2/</a>             Proxmox VE 9 + Ubuntu VM 2개 (OpenClaw·Metabase)
 │  ├─ <a href="devices/gmk87/README.md">gmk87/</a>                 ZUOYA GMK87 키보드 (VIA 키 매핑·백업, 전체 설치 없음)
+├─ <a href="devices/ct1102/README.md">ct1102/</a>                KT 기가지니2 (CT1102, 전체 설치 없음)
+├─ <a href="devices/ki1100/README.md">ki1100/</a>                KT 기가지니3 (ki1100 추정, HA 블루투스 스피커, 전체 설치 없음)
 │  ├─ <a href="devices/ds218plus/README.md">ds218plus/</a>             Synology NAS, Container Manager 프로젝트 (전체 설치 없음)
 │  ├─ <a href="devices/imac-27-2019/README.md">imac-27-2019/</a>          Apple iMac 27형 2019, macOS (bash 3.2)
 │  ├─ <a href="devices/sm-t330/README.md">sm-t330/</a>               Galaxy Tab 4 8.0, PhoneBox·Tailscale 클라이언트 (전체 설치 없음)

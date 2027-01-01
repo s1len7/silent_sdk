@@ -1,0 +1,32 @@
+# GiGA Genie 3 (ki1100)
+
+- KT 기가지니3(지니 TV 셋톱박스 3)의 장비 정보와 활용 기록 문서입니다.
+- 모델명: ki1100 (추정, 실물 미확인)
+- 운영체제: Android TV 11
+- 블루투스: 5.0, 이름 `GiGA Genie 3_E3B1`
+- 제약: KT 인터넷 서비스 고객 전용이며 유선 인터넷과 기기 인증이 필요합니다. 현재 인터넷과 TV 화면이 없는 상태입니다.
+
+## 현재 용도 (브릿지는 pi4-display에 설치, 기가지니에는 설치 없음)
+
+- 설치 위치: 브릿지 프로그램은 pi4-display에 설치했고, 이 기가지니에는 아무것도 설치하지 않았습니다. 기가지니는 블루투스 스피커로만 씁니다. (2027-01-01 실측)
+- pi4-display 블루투스 연결 + DLNA 렌더러 다리로 Home Assistant 스피커로 사용합니다.
+- 다리 프로그램: [gmrender-resurrect](https://github.com/hzeller/gmrender-resurrect) (GPL-2.0, 공식 사이트는 GitHub 저장소)
+- HA 엔티티: `media_player.bluetooth_speaker`
+- TTS 공지와 시계알람 음성 안내 재생을 실기로 확인했습니다.
+- 설치 모듈: [devices/pi4-display](../pi4-display/README.md)의 bluetooth-speaker-bridge
+
+## 확인된 한계
+
+- 마이크: 통화용 프로필(HFP/HSP)을 광고하지 않아 블루투스 마이크를 쓸 수 없습니다.
+- Windows 직결: 인텔 블루투스와 BARROT 5.4 동글 모두 A2DP 재생 연결을 거부합니다. 폰에서는 정상 재생됩니다.
+- SDK: KT API Link 개인 가입이 막혀 있고(파트너 전용) 개발키를 받을 수 없습니다. 2027-01-01에 문의 메일을 보냈고 답변 대기 중입니다.
+
+## 디렉터리 구조
+
+```text
+ki1100/
+├── README.md
+├── AGENTS.md
+├── CLAUDE.md
+└── GEMINI.md
+```
