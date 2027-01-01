@@ -56,7 +56,7 @@
 | NAS 서비스 신설·이전, Synology DSM 일상 조작·장애 진단 시 | [nas-ops](.agents/skills/nas-ops/SKILL.md) |
 | 장비 이름·주소 지정·주소 충돌 진단 시 | [network-addressing](.agents/skills/network-addressing/SKILL.md) |
 | Tailscale 계정·초대·기기 등록·콘솔 상태 확인 시 | [tailscale.md](.agents/rules/tailscale.md) |
-| 장비 셋업 모듈 추가·수정, 새 장비 등록 시 (Windows `setup-*.ps1` 작성 시) | [device-setup](.agents/skills/device-setup/SKILL.md) |
+| 장비 셋업 모듈 추가·수정, 새 장비 등록 시 (Windows `setup-*.ps1` 작성 포함) | [device-setup](.agents/skills/device-setup/SKILL.md) |
 | 새 스킬 작성 시 | [skill-creator](.agents/skills/skill-creator/SKILL.md) |
 
 전체 목차: [.agents/README.md](.agents/README.md) (규칙 [.agents/rules/README.md](.agents/rules/README.md) · 스킬 [.agents/skills/README.md](.agents/skills/README.md) · 명령 [.agents/commands/README.md](.agents/commands/README.md) · 구조 [.agents/architecture/README.md](.agents/architecture/README.md) · 도구 [tools/README.md](tools/README.md))
