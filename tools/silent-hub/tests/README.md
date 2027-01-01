@@ -4,4 +4,6 @@ Monitor page, SSH status, Nexus SYS resource panel, terminal image preview, safe
 
 YouTube 위젯 창 실행 경로 공통화(트레이 메뉴·PhoneBox·monitor·remote-mcp가 모두 같은 `youtube-singleton.ps1`과 `open-web-widget.ps1`을 거치는지, 창 탐색 중복이 없는지) 테스트.
 
+scrcpy 폰 연결 스크립트(`scrcpy/connect-scrcpy.ps1`) 연결 모드 회귀 테스트: 전체 연결(무선 mDNS + USB, USB 2대 이상 포함), `-Serial` 쉼표 구분·문자열 배열 다중 선택, 단일 선택과 `-Name`, `-ListOnly` JSON 목록, 중복 항목 정리, 이미 실행 중인 scrcpy 창 건너뛰기. pwsh가 있는 POSIX 환경에서는 가짜 `adb`/`scrcpy`로 스크립트를 실제 실행해 검증하고, 그 밖에서는 같은 계약을 원문 정적으로 검사합니다.
+
 Run in CI by the `Python unit tests` job (`.github/workflows/static-checks.yml`) with `python3 -m unittest discover -s tools/silent-hub/tests`.
