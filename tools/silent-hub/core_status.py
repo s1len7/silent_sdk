@@ -694,7 +694,14 @@ def build_status(config_path, force=False, base_dir=None, include_overview=True)
             "taskState": tasks.get(state_key, "") if state_key else "",
             "expectedOff": (not alive and tasks.get(state_key) == "Disabled"),
             "pids": [m["pid"] for m in matches],
+            "dependsOn": svc.get("dependsOn", ""),
         })
+    # 상위 서비스가 설정에 있고 꺼져 있으면, 자식 프로세스가 살아 있어도 정상이 아니다.
+    by_name = {s["name"]: s for s in out}
+    for svc in out:
+        dep = svc.get("dependsOn") or ""
+        parent = by_name.get(dep)
+        svc["dependencyDown"] = bool(dep and parent is not None and not parent.get("alive"))
     data = {
         "appName": _core().load_meta(config_path)["appName"],
         "version": _core().get_version(base_dir or _core().HERE),

@@ -63,6 +63,7 @@
       "match": "agent-bridge\\slack\\bridge.mjs",
       "port": 0,
       "task": "",
+      "dependsOn": "agent-bridge",
       "source": "tools/silent-hub/agent-bridge/slack",
       "launch": {
         "file": "powershell",
@@ -75,6 +76,7 @@
       "match": "agent-bridge\\agentpeerchat\\",
       "port": 0,
       "task": "",
+      "dependsOn": "agent-bridge",
       "source": "tools/silent-hub/agent-bridge/agentpeerchat"
     },
     {
@@ -83,6 +85,7 @@
       "match": "agent-bridge\\discord\\",
       "port": 0,
       "task": "",
+      "dependsOn": "agent-bridge",
       "source": "tools/silent-hub/agent-bridge/discord",
       "launch": {
         "file": "powershell",
@@ -95,6 +98,7 @@
       "match": "agent-bridge\\reason\\bridge.py",
       "port": 0,
       "task": "",
+      "dependsOn": "agent-bridge",
       "source": "tools/silent-hub/agent-bridge/reason",
       "launch": {
         "file": "powershell",

@@ -51,6 +51,7 @@ def load_config(path):
             "port": int(svc.get("port") or 0),
             "task": str(svc.get("task", "")),
             "unit": str(svc.get("unit", "")),
+            "dependsOn": str(svc.get("dependsOn") or ""),
             "launch": svc.get("launch") or None,
         })
     return services
