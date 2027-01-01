@@ -52,6 +52,7 @@
 - [reason-network-ops](.agents/skills/reason-network-ops/SKILL.md): Reason Network 원격 MCP/OAuth 연결, `list_team`의 `push`/`pull` tier 확인, `check_inbox`/`send_message` 점검, 회전형 `refresh_token` 보호 절차가 필요할 때 쓴다.
 - [remote-control](.agents/skills/remote-control/SKILL.md): TailRemote 원격제어를 점검·복구할 때 사용. 연결은 되는데 키 입력이 안 될 때, 잠금 화면·UAC에서 입력이 막힐 때, Remote Unlock 보조 서비스를 켤 때, 호스트가 Ready가 아닐 때, 방화벽 범위를 확인할 때. 화면 확인·브라우저 조작·데스크톱 자동화 도구(skydive, Windows-MCP, OpenCLI Browser, Chrome DevTools MCP, Playwright, agent-browser, Aside 등)를 고를 때도 사용.
 - [skill-creator](.agents/skills/skill-creator/SKILL.md): 새 에이전트 스킬(SKILL.md)을 만들거나, 원본 스킬을 대상 에이전트용으로 각색하거나, 기존 스킬을 크게 고칠 때 쓴다. 설치 전에 다른 에이전트 검토와 시험을 거친다. "스킬 만들어줘", "이 워크플로를 스킬로 만들어", 트리거가 잘못되는 스킬 수정 요청에 사용한다. 기존 스킬을 찾아 그대로 설치하는 경우(find-skills 담당), 오타·링크 같은 사소한 편집, 새 스킬이 필요 없는 일반 작업에는 쓰지 않는다.
+- [ssh-ops](.agents/skills/ssh-ops/SKILL.md): 장비 SSH 접속이 끊겼거나 안 될 때, SSH 경로·설정(~/.ssh/config, ProxyCommand, 심볼릭 링크)을 만들거나 고칠 때, 장비 이름이 바뀌어 접속 별칭을 등록할 때 사용. "SSH 끊겼다", "SSH 접속이 안 돼", "또 끊겼다", scp 실패 같은 보고를 받으면 장비·네트워크·권한 설정을 탓하기 전에 이 절차로 진단한다. 일반 SSH 개념 질문에는 쓰지 않는다.
 - [tdd](.agents/skills/tdd/SKILL.md): 테스트 우선(red-green-refactor)으로 기능을 만들거나 버그를 고칠 때 쓰는 TDD 절차. seam 정하기·테스트 품질·mocking 기준·안티패턴(tests.md·mocking.md) 참고에 사용.
 - [team-delegation](.agents/skills/team-delegation/SKILL.md): 지시문을 누락·왜곡 없이 다듬어 다른 에이전트에 1왕복 위임 프롬프트로 넘기고, 팀원 → 부팀장 → 팀장 → 지시자 순으로 보고를 취합·교차검증할 때 쓴다.
 - [test-method](.agents/skills/test-method/SKILL.md): 시험, 진단, 원인 찾기를 할 때 쓰는 절차. 후보를 세우고, 후보를 가르는 테스트를 실행해 좁히고, 원인이 확정되면 해결을 시작하고, 시험으로 바꾼 것을 원래대로 정리한 뒤 보고한다.
