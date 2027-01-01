@@ -70,7 +70,7 @@
 | 9000 | Portainer 웹 UI | pi5 | HTTP · 0.0.0.0 | `devices/pi5/docker/portainer/docker-compose.yml:13` |
 | 9001 | Portainer Agent | pi4-display | TCP · 0.0.0.0 | `devices/pi4-display/scripts/setup_docker.sh:138` |
 | 9120 | Hermes Mobile gateway Webapp | 데스크톱 | HTTP · LAN IP (방화벽 LocalSubnet) | `devices/desktop/scripts/setup-hermes-mobile.ps1:34` |
-| 9223 | headless Chrome CDP (check-capture) | 데스크톱 | HTTP · 127.0.0.1 | `tools/silent-hub/web/check-capture.mjs:19` |
+| 9223 | headless Chrome CDP (check-capture) | 데스크톱 | HTTP · 127.0.0.1 | `tools/silent-hub/web/check-capture.mjs:30` |
 | 10200 | Wyoming Piper (한국어 TTS) | ds218plus (NAS) | TCP · 0.0.0.0 | `devices/ds218plus/projects/home-assistant/compose.yaml:44` |
 | 10300 | Wyoming Whisper (한국어 STT) | ds218plus (NAS) | TCP · 0.0.0.0 | `devices/ds218plus/projects/home-assistant/compose.yaml:29` |
 | 10300 | faster-whisper | pi4-display | TCP · 0.0.0.0 | `devices/pi4-display/docker/faster-whisper/docker-compose.yml:17` |
