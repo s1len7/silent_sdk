@@ -175,7 +175,7 @@ function Find-ResumeConfirmButton {
 }
 
 # 예/Yes 버튼을 못 찾았을 때 로그에 남길 비슷한 이름(최대 5개).
-function Get-ResumeLikeButtonNames {
+function Get-ResumeLikeButtonLabel {
     param($Window)
     $names = @()
     foreach ($cand in $Window.FindAll([System.Windows.Automation.TreeScope]::Descendants, $script:buttonCond)) {
@@ -213,7 +213,7 @@ function Invoke-ResumePrompt {
     }
     $btn = Find-ResumeConfirmButton -Window $Window
     if (-not $btn) {
-        $nearMiss = @(Get-ResumeLikeButtonNames -Window $Window)
+        $nearMiss = @(Get-ResumeLikeButtonLabel -Window $Window)
         Write-ResumePromptLog "youtube resume prompt: path=dialog-not-found detail=$($play.Detail) nearMiss=[$($nearMiss -join ' | ')] prompt=[$PromptText] title=[$WindowTitle]" 'warn'
         return $false
     }
