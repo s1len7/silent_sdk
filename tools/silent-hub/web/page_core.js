@@ -1,11 +1,15 @@
 const RAIN = __RAIN_GLYPHS_JSON__, SIL = __SILHOUETTE_JSON__, SS = __SS_JSON__;
 const params = new URLSearchParams(location.search);
-const _pv = params.get('view');
-let repoOpen = _pv === 'repo';  // 옛 Storage URL은 Monitor 안 상세 뷰로 연다
-const FRAME_VIEWS = SS.views.filter(v => v !== 'm11' && v !== 'settings' && v !== 'macros');
-let view = SS.views.includes(_pv) ? _pv : (_pv === 'repo' ? 'main' : 'nexus');
+// 전환 호환: 옛 Monitor URL(?view=main·monitor)은 Services로, 옛 Storage URL(?view=repo·repo_size)은 Storage로 연다.
+// 별칭의 정본은 core.VIEW_ALIASES → SS.viewAliases다.
+const VIEW_ALIASES = SS.viewAliases || {main: 'services', monitor: 'services', repo: 'storage', repo_size: 'storage'};
+const _pvRaw = params.get('view');
+const _pv = VIEW_ALIASES[_pvRaw] || _pvRaw;
+const FRAME_VIEWS = SS.views.filter(v => v !== 'm11' && v !== 'settings' && v !== 'macros' && v !== 'storage');
+let view = SS.views.includes(_pv) ? _pv : 'nexus';
 const PAGE_VIEWS = Array.isArray(SS.pageViews) ? SS.pageViews : ['services', 'ssh', 'tasks', 'agents']; // 서버 tui_pages.PAGE_TITLES 정본
 let pageSel = 0; // PAGE_VIEWS 공통 선택 하나 (콘솔 page_selected와 같은 규칙, 서버 렌더 sel과 같은 값)
+let showLogs = false; // Services 페이지 로그 꼬리 5줄(L 토글, /api/frame?logs=1)
 let scrcpyChecked = new Set(); // scrcpy 다중 선택 표시(시리얼) — 프레임에 chk로 넘겨 서버가 [x]/[ ]를 그린다
 let tuiStatus = null, tuiAuth = false; // /api/status 스냅샷·인증 여부(페이지 항목 목록의 원천)
 let pageMeta = null; // 마지막으로 그린 페이지 프레임의 {view,count,sel,item}(서버 스냅샷)
@@ -134,7 +138,7 @@ function drawAnsi(s) {
   }
   if (term.cols !== w || term.rows !== h) term.resize(w, h);
   term.write('\x1b[H' + s.replace(/\n/g, '\r\n'));
-  if (view !== 'main' || monLoaded) hideLoading();
+  if (view !== 'services' || monLoaded) hideLoading();
 }
 
 async function fetcher(gen) {
@@ -146,6 +150,7 @@ async function fetcher(gen) {
       const q = new URLSearchParams({view, frame: fetchFrame, w, h, state, rain: rain ? '1' : '0', input: chatInput.value});
       if (view === 'nexus') { if (effNexusMin()) q.set('min', '1'); if (!nexusFocus) q.set('focus', '0'); if (nexusSysMin) q.set('sysmin', '1'); if (nexusChatH != null) q.set('ch', String(nexusChatH)); }
       if (PAGE_VIEWS.includes(view)) q.set('sel', String(clampPageSel()));
+      if (view === 'services' && showLogs) q.set('logs', '1');
       if (view === 'scrcpy') q.set('chk', Array.from(scrcpyChecked).join(','));
       if (token) q.set('t', token);
       const r = await fetch('/api/frame?' + q);
@@ -175,16 +180,15 @@ function reset() {
   ssStart = performance.now();
   nextShow = ssStart;
   scr.style.display = FRAME_VIEWS.includes(view) ? 'block' : 'none';
-  document.getElementById('main').style.display = view === 'main' ? 'block' : 'none';
-  document.getElementById('repo').style.display = (view === 'main' && repoOpen) ? 'block' : 'none';
-  if (view === 'main') {
+  document.getElementById('services').style.display = view === 'services' ? 'block' : 'none';
+  document.getElementById('storage').style.display = view === 'storage' ? 'block' : 'none';
+  if (view === 'services') {
     if (!monLoaded) showLoading(); else hideLoading();
-    refreshMonitor();
-    if (repoOpen) refreshRepo(false);
   } else if (view !== 'nexus') {
     hideLoading();
   }
   if (PAGE_VIEWS.includes(view)) refreshMonitor();
+  if (view === 'storage') refreshRepo(false);
   document.getElementById('m11').style.display = view === 'm11' ? 'block' : 'none';
   if (view === 'm11') refreshM11();
   document.getElementById('settings').style.display = view === 'settings' ? 'block' : 'none';

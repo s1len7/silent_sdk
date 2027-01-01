@@ -29,9 +29,9 @@
   .prompt { color:#7dff9a; white-space:pre; }
   #chatInput { flex:1; background:transparent; color:#eaffef; border:0;
                padding:2px 0; font:inherit; outline:none; caret-color:#7dff9a; }
-  #main, #settings, #macros { display:none; }
-  #main h2, #settings h2 { font-size:var(--base-font); color:#7dff9a; margin:14px 0 6px; }
-  #main { padding-bottom:8px; }
+  #services, #storage, #settings, #macros { display:none; }
+  #services h2, #settings h2 { font-size:var(--base-font); color:#7dff9a; margin:14px 0 6px; }
+  #services, #storage { padding-bottom:8px; }
   .msum { color:#7dff9a; margin:2px 0 6px; }
   .msec-title { color:#6f9a7d; margin:10px 0 2px; }
   .mrow { display:flex; align-items:center; gap:8px; background:transparent;
@@ -43,10 +43,18 @@
   .msub { color:#6f9a7d; }
   .mdetail { display:flex; gap:8px; align-items:center; flex-wrap:wrap;
              padding:0 4px 4px 20px; color:#6f9a7d; }
-  #storageSummary { display:flex; gap:8px; align-items:center; flex-wrap:wrap;
-                    margin:10px 0 2px; padding:2px 4px; cursor:pointer; }
-  #storageSummary .suname { color:#7dff9a; }
-  #storageInfo { color:#9fe8b4; }
+  #storageBar { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:6px; }
+  #storageBar button { padding:2px 4px; }
+  #storageBar button:disabled { opacity:.45; cursor:default; }
+  #storage #repoPath { color:#7dff9a; white-space:nowrap; }
+  #storage .rrow { display:flex; align-items:center; gap:8px; padding:4px 6px;
+                   border-bottom:1px solid #1d3a28; cursor:default; }
+  #storage .rrow.dir { cursor:pointer; }
+  #storage .rrow.dir:hover { background:#0a1a10; }
+  #storage .rname { flex:1; color:#eaffef; word-break:break-all; }
+  #storage .rbar { color:#40e870; white-space:nowrap; }
+  #storage .rsize { color:#9fe8b4; white-space:nowrap; }
+  #storage .rpct { color:#6f9a7d; width:5.5em; text-align:right; white-space:nowrap; }
   #loading { position:fixed; inset:0; background:#050807; color:#40e870; font-family:monospace;
              display:flex; flex-direction:column; align-items:center; justify-content:center;
              z-index:100; white-space:pre; }
@@ -58,26 +66,13 @@
   @keyframes loadingPulse { 0%,100% { opacity:.35; filter:brightness(.55); }
                             50% { opacity:1; filter:brightness(1.25); } }
   #tuiAuthBanner { background:#1f1a08; border:1px solid #ff9f0a; color:#ffd9a0; padding:8px 10px; margin:6px 0; }
-  #main input, #settings input { background:#0a1a10; color:#eaffef; border:1px solid #1f5c38;
+  #services input, #settings input { background:#0a1a10; color:#eaffef; border:1px solid #1f5c38;
                    border-radius:0; padding:7px 10px; font-size:var(--base-font); margin:3px 0; }
   #setVoice .vrow { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin:4px 0; }
   #setVoice button { padding:2px 6px; }
   #setVoice button:disabled { opacity:.45; cursor:default; }
   #setVoiceMsg { color:#ffd9a0; }
   #setVoiceInfo { color:#6f9a7d; margin:4px 0; word-break:break-all; }
-  #repo { margin-top:4px; }
-  #repoBar { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:6px; }
-  #repoBar button { padding:2px 4px; }
-  #repoBar button:disabled { opacity:.45; cursor:default; }
-  #repoPath { color:#7dff9a; white-space:nowrap; }
-  #repo .rrow { display:flex; align-items:center; gap:8px; padding:4px 6px;
-                border-bottom:1px solid #1d3a28; cursor:default; }
-  #repo .rrow.dir { cursor:pointer; }
-  #repo .rrow.dir:hover { background:#0a1a10; }
-  #repo .rname { flex:1; color:#eaffef; word-break:break-all; }
-  #repo .rbar { color:#40e870; white-space:nowrap; }
-  #repo .rsize { color:#9fe8b4; white-space:nowrap; }
-  #repo .rpct { color:#6f9a7d; width:5.5em; text-align:right; white-space:nowrap; }
   #settings .setRow { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin:4px 0; }
   #settings button:disabled, #setThemes button:disabled { opacity:.45; cursor:default; }
   #setThemes button { padding:2px 6px; }

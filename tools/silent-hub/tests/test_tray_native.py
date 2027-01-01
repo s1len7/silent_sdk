@@ -66,7 +66,8 @@ class TrayNativeTest(unittest.TestCase):
             self.assertIn(fn, tui)
         self.assertIn("render_nexus_frame", tui_page)
         self.assertIn("render_screensaver_frame", tui_page)
-        self.assertIn("render_frame", tui_page)
+        # 웹 Services는 구 Monitor render_frame 대신 공용 페이지 렌더(render_page_frame)를 쓴다
+        self.assertIn("render_page_frame", tui_page)
         # 오브 on/off 토글은 스크린세이버·웹 모두에서 제거됐다(마우스 클릭은 Nexus 포커스·최소화만)
         self.assertIn('"click"', tui)
         self.assertNotIn("ss_show_orb", tui)

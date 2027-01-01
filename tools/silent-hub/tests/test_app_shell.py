@@ -160,8 +160,9 @@ class RenderAppShellTest(unittest.TestCase):
         self.assertIn("Nx", three[0])
 
     def test_tab_bar_active_highlight_and_labels(self):
-        for active, label in (("nexus", "Nexus"), ("monitor", "Monitor"),
-                              ("m11", "M11"), ("settings", "Settings")):
+        for active, label in (("nexus", "Nexus"), ("services", "Services"),
+                              ("storage", "Storage"), ("m11", "M11"),
+                              ("settings", "Settings")):
             lines = _plain(self._render(100, 24, True, active_view=active))
             tab_line = lines[1]
             self.assertIn(f"[{label}]", tab_line)
@@ -169,17 +170,18 @@ class RenderAppShellTest(unittest.TestCase):
                 if tab != active:
                     other = next(t["label"] for t in tui.APP_SHELL_TABS if t["view"] == tab)
                     self.assertNotIn(f"[{other}]", tab_line)
-        # 별칭(main/repo/repo_size)도 Monitor 탭을 활성으로 표시한다
-        self.assertIn("[Monitor]", _plain(self._render(100, 24, True, active_view="main"))[1])
-        self.assertIn("[Monitor]", _plain(self._render(100, 24, True, active_view="repo"))[1])
-        self.assertIn("[Monitor]", _plain(self._render(100, 24, True, active_view="repo_size"))[1])
+        # 전환 호환 별칭: 구 Monitor(main·monitor)는 Services를, 구 Storage(repo·repo_size)는 Storage를 강조한다
+        self.assertIn("[Services]", _plain(self._render(100, 24, True, active_view="main"))[1])
+        self.assertIn("[Services]", _plain(self._render(100, 24, True, active_view="monitor"))[1])
+        self.assertIn("[Storage]", _plain(self._render(100, 24, True, active_view="repo"))[1])
+        self.assertIn("[Storage]", _plain(self._render(100, 24, True, active_view="repo_size"))[1])
 
     def test_tab_bar_uses_exact_spec_order_wide(self):
         lines = _plain(self._render(100, 24, True))
         tab_line = lines[1]
-        self.assertIn("[Nexus]│ Monitor │ Services │ SSH │ Tasks │ Agents │ Reason │ Phones │ M11 │ Macros │ Settings",
+        self.assertIn("[Nexus]│ Services │ Storage │ SSH │ Tasks │ Agents │ Reason │ Phones │ M11 │ Macros │ Settings",
                       tab_line)
-        self.assertNotIn("Storage", tab_line)
+        self.assertNotIn("Monitor", tab_line)
         self.assertNotIn("Chat", tab_line)
 
     def test_narrow_width_abbreviates_tabs_and_drops_version(self):
@@ -187,13 +189,15 @@ class RenderAppShellTest(unittest.TestCase):
         tab_line = lines[1]
         self.assertNotIn("Nexus", tab_line)      # 짧은 라벨(Nx)
         self.assertIn("Nx", tab_line)
-        self.assertIn("Mon", tab_line)
-        # 폭 30에는 앞쪽 5탭(Nx/Mon/Svc/SSH/Tsk)까지만 들어가고 Set은 잘린다
+        self.assertIn("Svc", tab_line)
+        # 폭 30에는 앞쪽 5탭(Nx/Svc/Stg/SSH/Tsk)까지만 들어가고 Set은 잘린다
         self.assertNotIn("Set", tab_line)
+        self.assertIn("Stg", tab_line)
         self.assertNotIn(VERSION, tab_line)
         self.assertLessEqual(tui._disp_width(tab_line), 30)
         # 폭 64에서는 11탭 짧은 라벨이 모두 들어간다
         wide_enough = _plain(self._render(64, 24, True))[1]
+        self.assertIn("Stg", wide_enough)
         self.assertIn("Rsn", wide_enough)
         self.assertIn("Phn", wide_enough)
         self.assertIn("Set", wide_enough)

@@ -1,5 +1,7 @@
-// Monitor 안 Storage 요약·상세: 같은 core_repo_size.py 스캔 결과를 /api/repo-size로 받아 드릴다운한다.
-let repoRel = '', repoGit = false, repoSort = 'size', repoTimer = null, repoSummaryTimer = null;
+// Services/Storage 탭: 서비스 제어 데이터와 Storage 용량 브라우저.
+// Storage는 독립 탭(#storage)이며 같은 core_repo_size.py 스캔 결과를 /api/repo-size로 받아 드릴다운한다.
+// Services의 서비스 행 표시는 TUI와 같은 tui_pages.render_page_frame이 그린다.
+let repoRel = '', repoGit = false, repoSort = 'size', repoTimer = null;
 function repoQs(rescan) {
   const q = new URLSearchParams({ rel: repoRel, git: repoGit ? '1' : '0', sort: repoSort });
   if (rescan) q.set('rescan', '1');
@@ -7,7 +9,7 @@ function repoQs(rescan) {
   return q;
 }
 async function refreshRepo(rescan) {
-  if (view !== 'main' || !repoOpen) return;
+  if (view !== 'storage') return;
   try {
     const r = await fetch('/api/repo-size?' + repoQs(rescan));
     const d = await r.json();
@@ -71,37 +73,6 @@ document.getElementById('repoSort').onclick = () => {
   refreshRepo(false);
 };
 document.getElementById('repoRescan').onclick = () => refreshRepo(true);
-async function refreshStorageSummary() {
-  if (view !== 'main') return;
-  if (repoSummaryTimer) { clearTimeout(repoSummaryTimer); repoSummaryTimer = null; }
-  try {
-    const q = new URLSearchParams({ rel: '', git: '0', sort: 'size' });
-    if (token) q.set('t', token);
-    const r = await fetch('/api/repo-size?' + q);
-    const d = await r.json();
-    if (!r.ok) throw new Error(d.error || r.status);
-    document.getElementById('storageInfo').textContent = d.scanning
-      ? (d.repo + ' 스캔 중…')
-      : (d.repo + ' · ' + (d.repo_total_pretty || '-') + ' · .git ' + (d.git_pretty || '-'));
-    document.getElementById('storageOpen').textContent = repoOpen ? '접기' : '상세';
-    if (d.scanning) repoSummaryTimer = setTimeout(refreshStorageSummary, 700);
-  } catch (e) {
-    document.getElementById('storageInfo').textContent = '연결 실패';
-  }
-}
-function setRepoOpen(open) {
-  repoOpen = !!open;
-  const el = document.getElementById('repo');
-  el.style.display = (view === 'main' && repoOpen) ? 'block' : 'none';
-  document.getElementById('storageOpen').textContent = repoOpen ? '접기' : '상세';
-  if (view === 'main' && repoOpen) refreshRepo(false);
-  if (view === 'main') refreshStorageSummary();
-}
-function toggleStorage() { setRepoOpen(!repoOpen); }
-document.getElementById('storageSummary').onclick = (e) => {
-  const id = e.target && e.target.id;
-  if (id === 'storageOpen' || id === 'storageInfo' || id === 'storageSummary' || (e.target && e.target.className === 'suname')) toggleStorage();
-};
 
 document.querySelectorAll('[data-view]').forEach(x => x.classList.toggle('on', x.dataset.view === view));
 document.getElementById('rain').classList.toggle('on', rain);
@@ -197,16 +168,16 @@ async function monAct(name, action) {
   delete monPending[name]; setTimeout(refreshMonitor, 1200);
 }
 async function refreshMonitor() {
-  if (view !== 'main' && !PAGE_VIEWS.includes(view)) return;
+  if (view === 'storage') { refreshRepo(false); return; }
+  if (!PAGE_VIEWS.includes(view)) return;
   try {
     const r = await fetch('/api/status');
     if (!r.ok) throw new Error(r.status);
     const d = await r.json();
     tuiStatus = d; tuiAuth = !!d.authenticated;
-    if (PAGE_VIEWS.includes(view)) clampPageSel();
+    clampPageSel();
     monLoaded = true;
     hideLoading();
-    if (view === 'main') { refreshStorageSummary(); if (repoOpen) refreshRepo(false); }
   } catch (e) { /* 첫 로딩 중에는 중앙 로딩 배너를 유지한다 */ }
 }
 setInterval(() => { if (!document.hidden) refreshMonitor(); }, 5000);

@@ -594,13 +594,15 @@ def make_handler(config_path, token, auth_path, port=None, repo_root=None, macro
                              else core.get_tui_theme(config_path=config_path, base_dir=HERE))
                     page_sel = max(0, num("sel", 0))
                     page_checked = tui_page.parse_page_checked((query.get("chk") or [""])[0])
+                    # Services 탭 로그 꼬리 5줄(L 토글): ?logs=1일 때만 읽어 프레임에 싣는다
+                    show_logs = (query.get("logs") or ["0"])[0] == "1"
                     ansi = tui_page.render(
                         view, frame_no, fw, fh,
                         (query.get("state") or ["IDLE"])[0],
                         chat_input=(query.get("input") or [""])[0][:200],
                         minimized=minimized, focused=focused, show_rain=show_rain,
                         theme=theme, sys_minimized=sys_minimized, chat_height=chat_height,
-                        page_selected=page_sel, page_checked=page_checked)
+                        page_selected=page_sel, page_checked=page_checked, show_logs=show_logs)
                 except Exception as exc:
                     return self.send_json(500, {"error": str(exc)})
                 payload = {"ansi": ansi, "voice_state": core.read_voice_state(base_dir=HERE)}

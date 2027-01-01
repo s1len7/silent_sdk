@@ -292,8 +292,8 @@ class VoicePageAndTrayTest(unittest.TestCase):
         self.assertIn("fetch('/api/voice')", page)
         self.assertIn("fetch('/api/voice', { method: 'POST'", page)
         self.assertIn("monVoiceSwitch", page)
-        # 구 GUI Monitor 탭의 음성 UI 는 settings 밖(#main)에 남아 있지 않다
-        main = page[page.index('<div id="main">'):page.index('<div id="m11">')]
+        # 구 GUI Monitor 탭의 음성 UI 는 settings 밖(#services)에 남아 있지 않다
+        main = page[page.index('<div id="services">'):page.index('<div id="storage">')]
         self.assertNotIn('data-voice=', main)
 
     def test_voice_section_uses_no_external_resources(self):

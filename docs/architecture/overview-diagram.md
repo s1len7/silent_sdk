@@ -23,9 +23,9 @@ flowchart TB
 
     subgraph Hub["2. silent-hub (desktop)"]
         direction LR
-        TUI["TUI<br/>tui.py · 9탭"]
+        TUI["TUI<br/>tui.py · 11탭"]
         WEB["Web<br/>monitor-server.py · :8777"]
-        MON["TUI Monitor<br/>서비스 감시 · 제어"]
+        MON["Services<br/>서비스 감시 · 제어 · Storage"]
         M11["M11<br/>듀얼 패널 파일 관리"]
     end
 
@@ -70,9 +70,9 @@ flowchart TB
     DESKTOP --> WEB
     DESKTOP --> AB
     DESKTOP --> RMCP
-    TUI -->|"Monitor 탭"| MON
+    TUI -->|"Services 탭"| MON
     TUI -->|"M11 탭"| M11
-    WEB -->|"Monitor 탭"| MON
+    WEB -->|"Services 탭"| MON
     WEB -->|"M11 탭"| M11
     MON -.->|"상태 확인 · 시작/중지"| DESKTOP
     MUSE -->|"SSH · Tailscale"| DESKTOP
@@ -108,7 +108,7 @@ flowchart TB
 | 계층 | 구성 | 정본 · 근거 |
 | --- | --- | --- |
 | 1. 장비 | `desktop`(메인 허브) · `imac-27-2019`(macOS) · `ds218plus`(NAS) · `b150m-am2`(Proxmox) · `muse`(Muse Cloud VM) · `silent-oracle-1` · `silent-gcp-1`(클라우드 VM) | [devices/README.md](../../devices/README.md), 장비별 `README.md` |
-| 2. `silent-hub` | `tui.py`(TUI 9탭) · `monitor-server.py`(웹 `/tui`, `tray-config.json`의 `monitorPort` `8777`) · `tray.py`(트레이) · Monitor(서비스 감시 · 제어) · M11(듀얼 패널 파일 관리) · Nexus(음성 HUD · 채팅) | [tools/silent-hub/README.md](../../tools/silent-hub/README.md) |
+| 2. `silent-hub` | `tui.py`(TUI 11탭) · `monitor-server.py`(웹 `/tui`, `tray-config.json`의 `monitorPort` `8777`) · `tray.py`(트레이) · Services(서비스 감시 · 제어) · Storage(저장소 용량) · M11(듀얼 패널 파일 관리) · Nexus(음성 HUD · 채팅) | [tools/silent-hub/README.md](../../tools/silent-hub/README.md) |
 | 3. 브리지 | `agent-bridge`(`middleware.py`, OpenAI 호환 `/v1/chat/completions`, `tray-config.json` 기준 `14674`) · `remote-mcp`(기본 바인딩 `127.0.0.1:8790`, `/run`과 MCP 설정 action은 `config.json` 허용 목록만 실행, 감사 로그는 `config.json`의 `audit_log` 경로 — 추적 설정 예 `tmp/remote-mcp-audit.jsonl`, 미설정 시 기록 안 함) · `control-chat-ui`(`pickle_chat_*` 세션 대화 도구가 쓰는 채팅 UI 워커) | [agent-bridge](../../tools/silent-hub/agent-bridge/README.md) · [remote-mcp](../../tools/silent-hub/remote-mcp/README.md) · [control-chat-ui](../../tools/silent-hub/control-chat-ui/README.md) |
 | 4. AI · 채널 | 로컬 CLI 에이전트(어댑터 경유) · Pickle(클라우드 AI) · Discord · Slack · AgentPeerChat(Cloudflare Workers + D1) · Reason Network · Telegram(`silent-oracle-1`의 `telegram-bridge` → `TELEGRAM_HANDLER_CMD`) · Kakao 채널봇(Cloudflare Worker `kakao-skill`, 개발 채널 연결) | [system-topology.md](system-topology.md) · [telegram](../../tools/silent-hub/agent-bridge/telegram/README.md) · [cloudflare-worker](../../devices/cloudflare-worker/README.md) · [kakao-bots](../../devices/kakao-bots/README.md) |
 | 5. GitHub CI/CD · 훅 | `.githooks`(`pre-commit` · `commit-msg` · `pre-push`) · Actions `static-checks`(push · PR) · `security`(PR · main 푸시 · 수동) · `codeql`(PR · main 푸시 · 주 1회) · `lychee`(주 1회 · 수동 외부 링크 검사) · `silent-sdk-bot`(이슈 · PR 생성) · `version-tag`(main 푸시) · `dependabot-auto-merge`(Dependabot PR) · GitHub Pages(`main`의 `/docs`, `docs/index.html`) | [.github/INDEX.md](../../.github/INDEX.md) · [.githooks/README.md](../../.githooks/README.md) |
@@ -119,7 +119,7 @@ flowchart TB
 - `remote-mcp`의 MCP `tools/list`에는 `config.json` 허용 action과 별도로 세션 대화 도구가 붙는다: `pickle_chat_*`는 항상, `agent_chat_*` · `hermes_chat_*`는 `agent_chat_enabled`가 켜졌을 때만 노출된다.
 - Telegram 수신은 `silent-oracle-1`의 `telegram-bridge`가 `getUpdates`로 폴링하고 `TELEGRAM_HANDLER_CMD`를 실행하는 구조라서 `agent-bridge` middleware를 직접 호출하지 않는다. 저장소의 `handler.sh` 프리셋은 `handler.sh <대상>`(또는 `TELEGRAM_REASON_TARGET`)으로 대상을 지정해 메시지를 Reason Network로 넘기고 답장을 stdout으로 돌려주며, `telegram_bridge.py`가 그 출력을 받아 `sendMessage`로 전송한다. `TELEGRAM_HANDLER_CMD`가 비어 있으면 답장을 보내지 않는다. OpenClaw는 별도 봇 토큰의 자체 게이트웨이를 쓴다.
 - `b150m-am2`의 Docker VM(Metabase)과 NAS의 Container Manager 프로젝트(nginx-proxy-manager · Vaultwarden · Home Assistant 등)는 장비 안의 역할로만 표시했다.
-- `silent-hub`의 자동 서비스 재시작은 Windows 트레이 스크립트(`platform-windows/tray-status.ps1`)가 `tray-config.json`의 `launch` 항목이 있는 하위 모듈에만 수행하고, Monitor에서 의도적으로 중지한 서비스(`stopped-*.flag`)는 다시 띄우지 않는다. `tray.py`는 상태 표시와 수동 시작 · 중지를 맡는다. 그림에서는 트레이 계열을 생략했다.
+- `silent-hub`의 자동 서비스 재시작은 Windows 트레이 스크립트(`platform-windows/tray-status.ps1`)가 `tray-config.json`의 `launch` 항목이 있는 하위 모듈에만 수행하고, Services에서 의도적으로 중지한 서비스(`stopped-*.flag`)는 다시 띄우지 않는다. `tray.py`는 상태 표시와 수동 시작 · 중지를 맡는다. 그림에서는 트레이 계열을 생략했다.
 
 ## 2. 원격 실행 경로 (Pickle → NAS → remote-mcp)
 

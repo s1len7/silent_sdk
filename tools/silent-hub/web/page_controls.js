@@ -143,13 +143,13 @@ chatInput.addEventListener('keydown', e => {
   if (e.key === 'Enter') {
     const cmd = chatInput.value.trim().toLowerCase();
     if (view === 'nexus' && (cmd === '/monitor' || cmd === '/mon' || cmd === '/모니터')) {
-      chatInput.value = ''; setView('main'); return;
+      chatInput.value = ''; setView('services'); return;
     }
     if (view === 'nexus' && (cmd === '/rain' || cmd === '/레인')) {
       chatInput.value = ''; document.getElementById('rain').click(); return;
     }
     if (view === 'nexus' && (cmd === '/storage' || cmd === '/용량' || cmd === '/repo' || cmd === '/disk' || cmd === '/디스크')) {
-      chatInput.value = ''; repoOpen = true; setView('main'); return;
+      chatInput.value = ''; setView('storage'); return;
     }
     if (view === 'nexus' && (cmd === '/sys' || cmd === '/리소스')) {
       chatInput.value = ''; toggleNexusSys(); return;
@@ -299,6 +299,10 @@ addEventListener('keydown', e => {
     if (k === 'w' || k === 'k' || k === 'ArrowUp') { e.preventDefault(); pageStep(-1); reset(); return; }
     if (k === 's' || k === 'j' || k === 'ArrowDown') { e.preventDefault(); pageStep(1); reset(); return; }
     if (e.key === 'Enter') { e.preventDefault(); pageEnter(); return; }
+    if (view === 'services') {
+      if (k === 'l') { e.preventDefault(); showLogs = !showLogs; reset(); return; }
+      if (k === 'd') { e.preventDefault(); setView('storage'); return; }
+    }
     if (view === 'scrcpy') {
       if (e.key === ' ') { e.preventDefault(); pageScrcpyKey('space'); return; }
       if (k === 'a') { e.preventDefault(); pageScrcpyKey('a'); return; }
@@ -308,9 +312,9 @@ addEventListener('keydown', e => {
   if (e.key === ' ') { e.preventDefault(); setStateManual(STATES[(STATES.indexOf(state) + 1) % STATES.length]); }
   else if (e.key >= '1' && e.key <= String(VIEWS.length)) setView(VIEWS[Number(e.key) - 1]);
   else if (e.key === 'r' || e.key === 'R') document.getElementById('rain').click();
-  else if ((e.key === 'm' || e.key === 'M') && view === 'nexus' && !nexusFocus) setView('main');
-  else if ((e.key === 'd' || e.key === 'D') && view === 'main') toggleStorage();
-  else if (e.key === 'Escape') setView('main');
+  else if ((e.key === 'm' || e.key === 'M') && view === 'nexus' && !nexusFocus) setView('services');
+  else if ((e.key === 'd' || e.key === 'D') && view === 'services') setView('storage');
+  else if (e.key === 'Escape') setView('services');
   else if (e.key === 'f' || e.key === 'F') document.documentElement.requestFullscreen?.();
 });
 // 마우스: Nexus에서는 [_]/[□]=최소화·복원, 채팅창 안=포커스, 바깥=포커스 해제, 더블클릭=전체화면, 휠=상태 전환

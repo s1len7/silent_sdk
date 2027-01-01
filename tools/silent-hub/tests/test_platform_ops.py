@@ -637,7 +637,7 @@ class ReadmeFeatureTest(unittest.TestCase):
         self.web_readme = (HERE / "web" / "README.md").read_text(encoding="utf-8")
 
     def test_readme_covers_current_screens_and_shared_config(self):
-        for needle in ("Nexus", "TUI Monitor", "Storage", "tui.keybindings", "prevView", "nextView",
+        for needle in ("Nexus", "Services", "Storage", "tui.keybindings", "prevView", "nextView",
                        "tui.theme", "crt-green", "ega", "codec", "builtin", "glassist",
                        "[_]", "[□]", "/monitor", "/repo", "/disk", "/storage", "/용량"):
             self.assertIn(needle, self.readme, needle)
@@ -660,7 +660,7 @@ class ReadmeFeatureTest(unittest.TestCase):
         self.assertNotIn("아직 반영되지 않았습니다", self.readme)
 
     def test_web_readme_lists_current_tabs_without_vui(self):
-        for tab in ("Nexus", "Monitor", "Storage", "M11", "Settings"):
+        for tab in ("Nexus", "Services", "Storage", "M11", "Settings"):
             self.assertIn(tab, self.web_readme)
         self.assertNotIn("Chatting", self.web_readme)
         self.assertNotIn("VUI", self.web_readme)

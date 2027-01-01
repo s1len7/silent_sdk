@@ -62,8 +62,9 @@ def render_settings_frame(width=78, height=24, *, theme=None, theme_name=None,
 # app_shell_click_tab()이 그 결과를 그대로 쓴다. tray-config.json tui.shell.menuBar로
 # 4단(True, 기본)과 3단(False)을 전환하며, menuBar 슬롯은 좌표에 이미 포함돼 있다.
 _TAB_LABELS = {
-    "nexus": ("Nexus", "Nx"), "monitor": ("Monitor", "Mon"),
-    "services": ("Services", "Svc"), "ssh": ("SSH", "SSH"),
+    "nexus": ("Nexus", "Nx"),
+    "services": ("Services", "Svc"), "storage": ("Storage", "Stg"),
+    "ssh": ("SSH", "SSH"),
     "tasks": ("Tasks", "Tsk"), "agents": ("Agents", "Agt"),
     "reason": ("Reason", "Rsn"),
     "scrcpy": ("Phones", "Phn"),
@@ -74,8 +75,8 @@ APP_SHELL_TABS = tuple(
     {"view": v, "label": _TAB_LABELS[v][0], "short": _TAB_LABELS[v][1]}
     for v in core.VIEW_ORDER
 )
-# Storage는 Monitor 안의 하위 뷰(d/클릭)라 별도 탭이 없다. 옛 이름은 Monitor로 별칭 처리한다.
-APP_SHELL_VIEW_ALIASES = {"main": "monitor", "repo": "monitor", "repo_size": "monitor"}
+# 전환 호환 별칭: 구 Monitor 탭(main·monitor) → Services, 구 Storage 하위 뷰(repo·repo_size) → Storage.
+APP_SHELL_VIEW_ALIASES = dict(core.VIEW_ALIASES)
 APP_SHELL_MENU_ITEMS = ("File", "View", "Theme", "Voice", "Help")
 
 

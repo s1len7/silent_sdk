@@ -95,11 +95,12 @@ class LoadTuiKeybindingsTest(unittest.TestCase):
 
 class ViewOrderTest(unittest.TestCase):
     def test_view_order_constants(self):
-        # 11탭(Nexus·Monitor·Services·SSH·Tasks·Agents·Reason·Phones·M11·Macros·Settings) 순환.
-        # Storage는 Monitor 안 하위 뷰다.
+        # 11탭(Nexus·Services·Storage·SSH·Tasks·Agents·Reason·Phones·M11·Macros·Settings) 순환.
+        # 구 Monitor 탭은 Services로 흡수됐고, Storage는 독립 탭이다.
         self.assertEqual(core.VIEW_ORDER,
-                         ("nexus", "monitor", "services", "ssh", "tasks", "agents",
+                         ("nexus", "services", "storage", "ssh", "tasks", "agents",
                           "reason", "scrcpy", "m11", "macros", "settings"))
+        self.assertNotIn("monitor", core.VIEW_ORDER)
         self.assertNotIn("repo_size", core.VIEW_ORDER)
         self.assertNotIn("screensaver", core.VIEW_ORDER)
 
@@ -107,18 +108,28 @@ class ViewOrderTest(unittest.TestCase):
         seq = [core.step_view("nexus", 1, core.VIEW_ORDER)]
         for _ in range(len(core.VIEW_ORDER) - 1):
             seq.append(core.step_view(seq[-1], 1, core.VIEW_ORDER))
-        self.assertEqual(seq, ["monitor", "services", "ssh", "tasks", "agents", "reason",
+        self.assertEqual(seq, ["services", "storage", "ssh", "tasks", "agents", "reason",
                               "scrcpy", "m11", "macros", "settings", "nexus"])
         self.assertEqual(core.step_view("settings", 1), "nexus")
 
     def test_backward_cycle_wraps_start_to_end(self):
         self.assertEqual(core.step_view("nexus", -1), "settings")
-        self.assertEqual(core.step_view("monitor", -1), "nexus")
-        self.assertEqual(core.step_view("services", -1), "monitor")
+        self.assertEqual(core.step_view("services", -1), "nexus")
+        self.assertEqual(core.step_view("storage", -1), "services")
         self.assertEqual(core.step_view("macros", -1), "m11")
         self.assertEqual(core.step_view("reason", -1), "agents")
         self.assertEqual(core.step_view("scrcpy", -1), "reason")
         self.assertEqual(core.step_view("settings", -1), "macros")
+
+    def test_legacy_view_aliases_keep_navigation_working(self):
+        # 전환 호환: 구 Monitor(main·monitor) → Services, 구 Storage(repo·repo_size) → Storage
+        self.assertEqual(core.VIEW_ALIASES, {"main": "services", "monitor": "services",
+                                             "repo": "storage", "repo_size": "storage"})
+        self.assertEqual(core.normalize_view("monitor"), "services")
+        self.assertEqual(core.normalize_view("main"), "services")
+        self.assertEqual(core.normalize_view("repo"), "storage")
+        self.assertEqual(core.step_view("monitor", 1), "storage")
+        self.assertEqual(core.step_view("backend", 1), "nexus")
 
     def test_unknown_view_falls_back_to_first(self):
         self.assertEqual(core.step_view("nope", 1), "nexus")
@@ -332,13 +343,12 @@ class TuiWiringTest(unittest.TestCase):
         self.assertIn("nexus_allows_view_switch(nexus_focused, nexus_minimized)", src)
         self.assertIn('core.step_view("nexus", step)', src)
         self.assertIn('core.step_view("screensaver", step)', src)
-        self.assertIn('cur_view = (page_view or ("macros" if macros_view else "settings" if settings_view',
-                      src)
+        self.assertIn('cur_view = (page_view or ("storage" if storage_view', src)
         self.assertIn('apply_view(core.step_view(cur_view, step))', src)
-        # Storage는 Monitor 안에서 d/클릭으로 열고 ←/→는 11탭을 돈다
+        # Storage는 독립 Storage 탭이고 ←/→는 11탭을 돈다(구 Monitor 별칭은 Services로)
         self.assertIn('APP_SHELL_VIEW_ALIASES', src)
         self.assertEqual([t["view"] for t in tui.APP_SHELL_TABS],
-                         ["nexus", "monitor", "services", "ssh", "tasks", "agents", "reason",
+                         ["nexus", "services", "storage", "ssh", "tasks", "agents", "reason",
                           "scrcpy", "m11", "macros", "settings"])
         # repo_size 뷰: ←/→는 화면 전환, 폴더 이동은 Enter/l·Backspace/h 유지
         self.assertIn('elif kl in ("enter", "l") and entries:', src)

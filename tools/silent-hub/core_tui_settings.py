@@ -44,11 +44,28 @@ def load_tui_keybindings(config_path=None, base_dir=None):
     return merged
 
 
+# 전환 호환: 구 Monitor 탭은 Services로 흡수됐고, 구 Storage 하위 뷰(repo_size)는 독립 탭이다.
+# 옛 화면 이름·웹 URL(?view=main/repo)·API(/api/frame?view=monitor)가 모두 같은 탭으로 이어진다.
+VIEW_ALIASES = {
+    "main": "services",
+    "monitor": "services",
+    "repo": "storage",
+    "repo_size": "storage",
+}
+
+
+def normalize_view(view, order=None):
+    """옛 화면 이름(별칭)을 현재 VIEW_ORDER 이름으로 바꾼다(모르는 이름은 그대로)."""
+    name = str(view or "")
+    return VIEW_ALIASES.get(name, name)
+
+
 def step_view(view, step, order=None):
     """VIEW_ORDER에서 step만큼 이동한 화면 이름을 반환한다(끝→처음 순환)."""
     seq = tuple(order) if order else _core().VIEW_ORDER
     if not seq:
         return view
+    view = normalize_view(view)
     if view not in seq:
         return seq[0]
     return seq[(seq.index(view) + int(step)) % len(seq)]

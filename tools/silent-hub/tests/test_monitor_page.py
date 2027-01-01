@@ -68,10 +68,12 @@ class MonitorPageTest(unittest.TestCase):
         self.assertIn('id="monUpdBtn"', page)
         self.assertIn('id="monUpdMsg"', page)
         self.assertLess(page.index('id="monUpdBtn"'), page.index('id="monUpdMsg"'))
-        # 업데이트 메시지는 #monUpd 박스 안, Monitor의 다음 섹션(Storage 요약) 앞에 온다
-        box = page[page.index('id="monUpd"'):page.index('id="storageSummary"')]
+        # 업데이트 메시지는 Services 탭의 #monUpd 박스 안, 다음 섹션(Storage 탭) 앞에 온다
+        services = page[page.index('<div id="services">'):page.index('<div id="storage">')]
+        self.assertIn('id="monUpd"', services)
+        box = services[services.index('id="monUpd"'):]
         self.assertIn('id="monUpdMsg"', box)
-        self.assertLess(page.index('id="monUpdMsg"'), page.index('id="storageSummary"'))
+        self.assertLess(page.index('id="monUpdMsg"'), page.index('<div id="storage">'))
 
 
 if __name__ == "__main__":

@@ -1,9 +1,10 @@
-# Monitor 하위 섹션(서비스·SSH·예약 작업·에이전트 프로세스) TUI 페이지 렌더링.
+# 서비스·SSH·예약 작업·에이전트 프로세스·Reason·Phones 페이지 TUI 렌더링.
 # 웹 HTML 레거시를 대체한다. 데이터는 core.build_status 스냅샷(services/ssh/overview) 재사용.
 from __future__ import annotations
 
 from tui_keys import list_step, normalize_hotkey
 from tui_monitor import _status_badge
+from tui_nexus import _nexus_fmt_pct
 from tui_style import _bg_fg_code, _c, _clip, _disp_width, _fg_code, _pad, _theme_palette, _use_color
 
 PAGE_TITLES = {
@@ -17,16 +18,102 @@ PAGE_TITLES = {
 
 # 하단 안내. 콘솔은 R로 새로고침하지만 웹은 R이 비(rain) 토글이라 새로고침 키를 안내하지 않는다.
 # scrcpy 페이지는 웹에서도 R이 목록 새로고침이어서 같은 안내를 쓴다.
+# Services는 구 Monitor 탭의 필터(/)·로그 꼬리(L)·업데이트(U)·Storage 이동(D)을 흡수했다.
 PAGE_HINT = "[W/S·↑/↓] 선택  [Enter] 실행  [R] 새로고침"
+SERVICES_PAGE_HINT = ("[W/S·↑/↓] 선택  [Enter] 실행  [R] 새로고침  [/] 필터  "
+                      "[L] 로그  [U] 업데이트  [D] Storage  [Esc/Q] 종료")
+# 80칼럼 터미널에서도 안내가 잘리지 않는 짧은 판(종료는 Esc/Q 공통 키라 빼다)
+SERVICES_PAGE_HINT_COMPACT = ("[W/S] 선택 [Enter] 실행 [R] 새로고침 [/] 필터 "
+                              "[L] 로그 [U] 업데이트 [D] Storage")
 WEB_PAGE_HINT = "[W/S·↑/↓] 선택  [Enter] 실행"
+SERVICES_WEB_PAGE_HINT = "[W/S·↑/↓] 선택  [Enter] 실행  [L] 로그  [D] Storage"
 SCRCPY_PAGE_HINT = "[Space] 선택  [Enter] 연결  [A] 전체 연결  [R] 새로고침"
+SERVICES_LOG_TAIL = 5
 
 
-def page_hint(view, web=False):
-    """페이지별 하단 안내 줄. scrcpy는 TUI·웹이 같은 키를 쓴다."""
+def page_hint(view, web=False, width=None):
+    """페이지별 하단 안내 줄. scrcpy는 TUI·웹이 같은 키를 쓰고, Services는 흡수한 키를 함께 안내한다."""
     if view == "scrcpy":
         return SCRCPY_PAGE_HINT
+    if view == "services":
+        if web:
+            return SERVICES_WEB_PAGE_HINT
+        if width is not None and width < _disp_width(SERVICES_PAGE_HINT):
+            return SERVICES_PAGE_HINT_COMPACT
+        return SERVICES_PAGE_HINT
     return WEB_PAGE_HINT if web else PAGE_HINT
+
+
+def filter_services_status(status, query):
+    """Services 탭 필터(구 Monitor 필터): 이름·포트에 query가 든 서비스와 샌드박스만 남긴다.
+
+    `page_items("services", ...)` 와 선택 인덱스가 같은 필터된 목록을 쓰도록 status 스냅샷을
+    복사해 돌려준다(원본 status 는 건드리지 않는다).
+    """
+    status = status or {}
+    ql = str(query or "").strip().lower()
+    if not ql:
+        return status
+
+    def _hit(svc):
+        if not isinstance(svc, dict):
+            return False
+        return ql in str(svc.get("name") or "").lower() or ql in str(svc.get("port", ""))
+
+    filtered = dict(status)
+    filtered["services"] = [sv for sv in (status.get("services") or []) if _hit(sv)]
+    sandbox = status.get("sandbox")
+    if isinstance(sandbox, dict) and sandbox.get("name"):
+        filtered["sandbox"] = sandbox if _hit(sandbox) else None
+    return filtered
+
+
+def _services_summary(status, pal, color_on, *, update_info=None, query="", filtering=False,
+                      sys_info=None, ime_lang=""):
+    """Services 탭 상단 1줄 요약: 장비 · UP/WARN/DOWN · CPU/RAM · SSH · IME · 업데이트 · 필터.
+
+    구 Monitor 탭(tui_monitor.render_frame)이 보여 주던 요약을 Services 페이지가 그대로 쓴다.
+    """
+    services = status.get("services") or []
+    sandbox = status.get("sandbox")
+    all_rows = list(services) + ([sandbox] if isinstance(sandbox, dict)
+                                  and sandbox.get("name") else [])
+    ok_cnt = sum(1 for s in all_rows if s.get("alive") and (s.get("port", 0) <= 0 or s.get("portOk"))
+                 and not s.get("dependencyDown"))
+    warn_cnt = sum(1 for s in all_rows if s.get("alive") and (
+        not (s.get("port", 0) <= 0 or s.get("portOk")) or s.get("dependencyDown")))
+    down_cnt = sum(1 for s in all_rows if not s.get("alive") and not s.get("expectedOff"))
+    ssh = status.get("ssh") or {}
+    ssh_devices = ssh.get("devices") or []
+    host = "local"
+    if ssh_devices and isinstance(ssh_devices[0], dict) and ssh_devices[0].get("name"):
+        host = ssh_devices[0]["name"]
+    parts = [str(host),
+             _c(f"UP {ok_cnt}/{len(all_rows)}", _fg_code(pal["ok"], True), color_on)]
+    if warn_cnt:
+        parts.append(_c(f"WARN {warn_cnt}", _fg_code(pal["warn"], True), color_on))
+    if down_cnt:
+        parts.append(_c(f"DOWN {down_cnt}", _fg_code(pal["down"], True), color_on))
+    if isinstance(sys_info, dict):
+        cpu = sys_info.get("cpu_pct")
+        ram = sys_info.get("ram_pct")
+        if cpu is not None:
+            parts.append(f"CPU {_nexus_fmt_pct(cpu)}")
+        if ram is not None:
+            parts.append(f"RAM {_nexus_fmt_pct(ram)}")
+    ssh_state = ssh.get("state", "none")
+    ssh_age = ssh.get("ageSeconds")
+    parts.append(f"SSH: {ssh_state}" + (f" ({ssh_age}s)" if ssh_age is not None else ""))
+    if ime_lang:
+        parts.append(f"[{ime_lang}]")
+    if update_info:
+        if update_info.get("update_available"):
+            parts.append(_c("^ UPDATE", _fg_code(pal["warn"], True), color_on))
+        else:
+            parts.append(_c("* UP TO DATE", _fg_code(pal["ok"]), color_on))
+    if query or filtering:
+        parts.append(f"FILTER /{query}{'_' if filtering else ''}")
+    return " · ".join(parts)
 
 
 # 이름 열 정렬 폭 상한. 너무 긴 이름은 상한에서 _clip으로 잘라 열을 무너뜨리지 않는다.
@@ -348,23 +435,50 @@ def handle_page_key(view, key, selected, status, checked=None):
     return selected, None
 
 
+def _services_log_block(log_lines, pal, color_on, width):
+    """Services 탭 로그 꼬리(기본 5줄, 구 Monitor 로그 패널 흡수)."""
+    out = [_c("Logs", _fg_code(pal["accent"], True), color_on)]
+    tail = [str(ln) for ln in (log_lines or [])][-SERVICES_LOG_TAIL:]
+    if not tail:
+        out.append(_c("  (표시할 로그 없음)", _fg_code(pal["off"]), color_on))
+        return out
+    for ln in tail:
+        out.append(_c("  " + _clip(ln, max(4, width - 4)), _fg_code(pal["text_dim"]), color_on))
+    return out
+
+
 def render_page_frame(view, status, width=100, height=30, color=True, theme=None,
-                      selected=0, message="", hint=None, checked=None):
+                      selected=0, message="", hint=None, checked=None,
+                      update_info=None, query="", filtering=False,
+                      log_lines=None, show_logs=False, sys_info=None, ime_lang="",
+                      full_status=None):
     pal = _theme_palette(theme)
     color_on = _use_color(color)
     title = PAGE_TITLES.get(view, view)
     if hint is None:
-        hint = page_hint(view, web=False)
+        hint = page_hint(view, web=False, width=width)
     lines = [_c(f"[{title}]", _fg_code(pal["border"], True), color_on), ""]
+    if view == "services":
+        # 구 Monitor 탭의 상단 요약(OK/WARN/DOWN · CPU/RAM · SSH · IME · 업데이트 배지 · 필터)을 흡수한다.
+        # 요약 집계는 필터 전 전체 목록(full_status) 기준이다(구 Monitor와 같은 규칙).
+        summary = _services_summary(full_status or status or {}, pal, color_on, update_info=update_info,
+                                    query=query, filtering=filtering,
+                                    sys_info=sys_info, ime_lang=ime_lang)
+        lines.append(_clip(summary, width))
     rows = _rows(view, status or {}, pal, color_on, checked)
     items = page_items(view, status, checked)
     offset = len(rows) - len(items)  # ssh 상태 머리줄처럼 선택 불가 행 수
+    # Services 로그 꼬리 5줄(L 토글): 안내·메시지 줄 위에 고정한다.
+    log_block = []
+    if view == "services" and show_logs:
+        log_block = _services_log_block(log_lines, pal, color_on, width)
+    fixed = 1 + len(log_block)  # 안내·메시지 1줄 + 로그 블록
     if rows:
         sel = max(0, min(selected, len(items) - 1)) if items else -1
         header = rows[:offset]
         options = rows[offset:]
-        # 제목 1 + 빈 줄 1 + 안내 1 줄을 빼고 선택 항목이 보일 수 있는 행 수
-        capacity = max(0, height - 3 - len(header))
+        # 제목·요약·빈 줄·머리줄·로그·안내 줄을 빼고 선택 항목이 보일 수 있는 행 수
+        capacity = max(0, height - len(lines) - len(header) - fixed)
         start = 0
         if capacity > 0 and sel >= capacity:
             # 선택 항목이 화면 밖으로 밀리지 않도록 행을 스크롤한다
@@ -384,7 +498,11 @@ def render_page_frame(view, status, width=100, height=30, color=True, theme=None
             else:
                 lines.append("  " + row)
     else:
-        lines.append("없음")
+        if view == "services" and query:
+            lines.append("  " + _c(_clip(f"(필터 '{query}' 결과 없음)", width), _fg_code(pal["off"]), color_on))
+        else:
+            lines.append("없음")
+    lines.extend(log_block)
     # 안내·메시지 줄은 행이 넘쳐도 창 맨 아래에 남기도록 한 줄을 비워 둔다
     notice = _pad(_clip(message or hint, width), width)
     body = lines[:max(0, height - 1)] if height > 0 else []

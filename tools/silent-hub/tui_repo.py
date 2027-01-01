@@ -62,7 +62,7 @@ def repo_size_listing(tree, rel_parts=(), include_git=False, sort_by="size"):
 
 
 def repo_size_summary(tree, fmt_fn=None, repo_name="repo", scanning=False):
-    """Monitor 안 Storage 요약 1줄용 데이터(TUI·웹 공통 단일 정본)."""
+    """저장소 용량 요약 1줄용 데이터(TUI·웹·API 공통 단일 정본, 전환 호환으로 유지)."""
     if fmt_fn is None:
         fmt_fn = lambda n: f"{n}B"
     display_total, cur_total, items, git_size = repo_size_listing(
@@ -142,5 +142,11 @@ def render_repo_size_frame(
     while len(lines) < height - 2:
         lines.append("")
     lines.append("─" * inner_w)
-    lines.append(_clip(" [↑↓/jk] 이동  [Enter/l] 열기  [Bksp/h] 상위  [←→] 화면  [g] .git  [t] 정렬  [r] 스캔  [d/q] 복귀", inner_w))
+    if inner_w >= 104:
+        hint = " [↑↓/jk] 이동  [Enter/l] 열기  [Bksp/h] 상위  [←→] 화면  [g] .git  [t] 정렬  [r] 스캔  [Esc/q] Services"
+    elif inner_w >= 86:
+        hint = " [↑↓/jk] 이동 [Enter/l] 열기 [Bksp/h] 상위 [g] .git [t] 정렬 [r] 스캔 [Esc/q] Services"
+    else:
+        hint = "[↑↓] 이동 [Enter] 열기 [Bksp] 상위 [g] .git [t] 정렬 [r] 스캔 [Esc/q] Services"
+    lines.append(_clip(hint, inner_w))
     return "\n".join(lines)

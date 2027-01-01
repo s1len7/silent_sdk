@@ -455,8 +455,8 @@ class MacrosTuiRenderTest(unittest.TestCase):
         self.assertNotIn("SendInput", src)
         tui_src = (HERE / "tui.py").read_text(encoding="utf-8")
         self.assertIn('macros_view = view_name == "macros"', tui_src)
-        self.assertIn('"macros"', tui_src[tui_src.index("def _switch_tab_view"):
-                                            tui_src.index("old_attrs = None")])
+        self.assertIn("core.VIEW_ORDER", tui_src[tui_src.index("def _switch_tab_view"):
+                                                 tui_src.index("old_attrs = None")])
         self.assertIn('elif macros_view:', tui_src)
 
 
@@ -619,9 +619,9 @@ class MacrosTuiLoopTest(unittest.TestCase):
                                 sleeper=lambda s: None, secret_resolver=lambda r: "s3cr3t")
             return real_run(name, loaded, apply=False)
 
-        # a(확인 대기) → Monitor 탭 → Macros 탭 복귀 → a → y.
+        # a(확인 대기) → Services 탭 → Macros 탭 복귀 → a → y.
         # 복귀 후 첫 a가 남아 있던 확인 대기 응답으로 삼켜지면 실행이 안 된다.
-        steps = [("click", "macros"), ("key", "a"), ("click", "monitor"),
+        steps = [("click", "macros"), ("key", "a"), ("click", "services"),
                  ("click", "macros"), ("key", "a"), ("key", "y"), ("key", "esc"), ("key", "q")]
         out = self._run_loop(steps, spy_run)
         self.assertEqual(calls, [("example-site-login", True)])
@@ -631,8 +631,8 @@ class MacrosTuiLoopTest(unittest.TestCase):
         def spy_run(name, loaded, *, apply=False, **kw):
             return []
 
-        # a(확인 대기) → Monitor 탭 → Macros 탭 복귀 → Esc → q
-        steps = [("click", "macros"), ("key", "a"), ("click", "monitor"),
+        # a(확인 대기) → Services 탭 → Macros 탭 복귀 → Esc → q
+        steps = [("click", "macros"), ("key", "a"), ("click", "services"),
                  ("click", "macros"), ("key", "esc"), ("key", "q")]
         self._run_loop(steps, spy_run)
         macro_frames = [tui.ANSI_RE.sub("", f) for f in self.frames
@@ -647,13 +647,13 @@ class MacrosTuiLoopTest(unittest.TestCase):
 
 class MacrosWebWiringTest(unittest.TestCase):
     def test_view_order_is_canonical_for_tui_and_web(self):
-        expected = ["nexus", "monitor", "services", "ssh", "tasks", "agents", "reason", "scrcpy", "m11", "macros", "settings"]
+        expected = ["nexus", "services", "storage", "ssh", "tasks", "agents", "reason", "scrcpy", "m11", "macros", "settings"]
         self.assertEqual(list(core.VIEW_ORDER), expected)
         self.assertEqual([t["view"] for t in tui.APP_SHELL_TABS], expected)
         labels = {t["view"]: t["label"] for t in tui.APP_SHELL_TABS}
         self.assertEqual(labels["macros"], "Macros")
         ss = _ss(tui_page.page_html(8777))
-        web_views = ["main" if v == "monitor" else v for v in expected]
+        web_views = list(expected)
         self.assertEqual(ss["views"], web_views)
         buttons = re.findall(r'<button[^>]*data-view="([^"]+)"[^>]*>([^<]+)</button>', PAGE)
         self.assertEqual([b[0] for b in buttons], web_views)
