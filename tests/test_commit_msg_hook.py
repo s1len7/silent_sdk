@@ -1,0 +1,99 @@
+"""commit-msg 훅의 영문 전용 커밋 메시지 검사 회귀 테스트."""
+
+import shutil
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+HOOK = ROOT / ".githooks" / "commit-msg"
+HAVE_SH = shutil.which("sh") is not None
+
+
+@unittest.skipUnless(HAVE_SH, "sh is required")
+class CommitMsgHookTest(unittest.TestCase):
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.dir = Path(self._tmp.name)
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def run_hook(self, message):
+        path = self.dir / "COMMIT_EDITMSG"
+        path.write_text(message, encoding="utf-8")
+        return subprocess.run(
+            ["sh", str(HOOK), str(path)], capture_output=True, text=True
+        )
+
+    def assert_passes(self, message):
+        result = self.run_hook(message)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def assert_blocked(self, message, *expected):
+        result = self.run_hook(message)
+        self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
+        for text in expected:
+            self.assertIn(text, result.stderr)
+        return result
+
+    def test_english_subject_and_body_pass(self):
+        self.assert_passes("feat(hooks): add english-only guard\n\nBody in English.\n")
+
+    def test_emoji_in_english_message_passes(self):
+        self.assert_passes("fix: stop \U0001f41b crash on empty input\n")
+
+    def test_hangul_subject_is_blocked_with_fix_hint(self):
+        self.assert_blocked(
+            "docs: 한글 제목\n",
+            "must be English only",
+            "line 1: docs: 한글 제목",
+            "git commit -F",
+        )
+
+    def test_hangul_body_line_reports_line_number(self):
+        self.assert_blocked(
+            "fix: english subject\n\n본문에 한글이 있음\n",
+            "line 3: 본문에 한글이 있음",
+        )
+
+    def test_hangul_jamo_and_cjk_are_blocked(self):
+        for label, message in (
+            ("compat jamo", "fix: \u3131\u314f 자모\n"),
+            ("hanzi", "fix: \u6f22\u5b57 subject\n"),
+            ("kana", "fix: \u3053\u3093\u306b\u3061\u306f\n"),
+        ):
+            with self.subTest(label):
+                self.assert_blocked(message, "must be English only")
+
+    def test_comment_lines_are_exempt(self):
+        self.assert_passes(
+            "# Please enter the commit message. 커밋 메시지를 입력하세요\n"
+            "# 한글 주석 줄\n"
+            "fix: english subject\n"
+        )
+
+    def test_github_merge_and_revert_subjects_are_exempt(self):
+        for message in (
+            "Merge pull request #24 from s1len7/yushan610131/feature\n",
+            "Merge branch 'main' into 기능\n",
+            "Revert \"한글 제목\"\n",
+        ):
+            with self.subTest(message.splitlines()[0]):
+                self.assert_passes(message)
+
+    def test_merge_like_body_line_is_not_exempt(self):
+        self.assert_blocked(
+            "fix: english subject\n\nMerge 한글 body line\n",
+            "line 3: Merge 한글 body line",
+        )
+
+    def test_mojibake_check_still_blocks(self):
+        # 깨진 한글 샘플은 검사기에 걸리지 않게 escape로 만든다 (원문: `?앹뾽`).
+        broken = "fix: ?\uc579\ubfbd broken text\n"
+        self.assert_blocked(broken, "mojibake")
+
+
+if __name__ == "__main__":
+    unittest.main()

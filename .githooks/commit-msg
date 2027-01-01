@@ -1,11 +1,14 @@
 #!/bin/sh
-# 커밋 메시지의 한글 깨짐을 막는 검사.
+# 커밋 메시지 검사 훅 (새 커밋에만 적용, 과거 커밋은 다시 쓰지 않는다).
+# 1) 한글 깨짐을 막는 검사.
 # PowerShell 5.1이 BOM 없는 UTF-8 .ps1을 ANSI로 읽으면 커밋 메시지가
 # `?앹뾽`처럼 물음표와 깨진 음절이 섞인 형태로 들어간다.
 # 막는 패턴:
 #   1. "?" 바로 뒤에 비ASCII 바이트가 붙은 경우 (깨진 한글 음절)
 #   2. `??` 연속 (깨진 글자가 물음표로 치환된 경우)
 #   3. U+FFFD 대체 문자
+# 2) 영문 전용 검사: 제목·본문 줄에 한글·CJK 문자가 있으면 막는다.
+#    git이 남기는 `#` 주석 줄과 GitHub가 만드는 Merge·Revert 제목 줄은 예외다.
 msg_file=$1
 
 if LC_ALL=C awk '
@@ -20,11 +23,29 @@ if LC_ALL=C awk '
     exit 1
 fi
 
-# Commit messages must be English-only across all repositories (including silent_sdk).
-if LC_ALL=C awk '/[\352-\355][\200-\277][\200-\277]/ { bad = 1 } END { exit !bad }' "$msg_file"; then
-    echo "commit message must be English only:" >&2
-    head -n 1 "$msg_file" >&2
+# 영문 전용 검사(LC_ALL=C 바이트 비교, 프로세스 1개·수 ms). silent_sdk 포함 모든 저장소에 적용한다.
+#   - 한글 자모: U+1100–11FF (E1 84 80–E1 87 BF)
+#   - CJK 문장부호·가나·호환 자모·한자: U+3000–31BF (E3 80 80–E3 86 BF), U+4000–9FFF (E4–E9)
+#   - 한글 음절·확장 자모: U+A800–D7FF (EA–ED, 한글 음절 U+AC00–D7A3 포함)
+# 첫 줄의 GitHub 자동 생성 Merge·Revert 제목과 `#`로 시작하는 주석 줄은 검사하지 않는다.
+violations=$(LC_ALL=C awk '
+    /^#/ { next }
+    NR == 1 && (/^Merge (pull request #[0-9]+ from |branch |remote-tracking branch |tag )/ || /^Revert "/) { next }
+    /[\341][\204-\207][\200-\277]/ ||
+    /[\343][\200-\206][\200-\277]/ ||
+    /[\344-\351][\200-\277][\200-\277]/ ||
+    /[\352-\355][\200-\277][\200-\277]/ {
+        n++
+        if (n <= 3) printf "  line %d: %s\n", NR, $0
+    }
+    END { if (n > 0) exit 1 }
+' "$msg_file") || {
+    echo "commit message must be English only (non-English text found):" >&2
+    printf '%s\n' "$violations" >&2
+    echo "Fix: rewrite the subject and body in English, save them as UTF-8, then commit with:" >&2
+    echo "  git commit -F <message-file>" >&2
+    echo "Comment lines starting with '#' and GitHub Merge/Revert subjects are exempt." >&2
     exit 1
-fi
+}
 
 exit 0
