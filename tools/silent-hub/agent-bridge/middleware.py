@@ -64,7 +64,6 @@ from middleware_config import (
     _json_bytes,
     _load_local_secrets,
     _make_config,
-    _project_path,
     expand_path,
     facade_attribute,
     load_config,

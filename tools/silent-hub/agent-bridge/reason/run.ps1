@@ -4,8 +4,10 @@ $here = Split-Path -Parent $MyInvocation.MyCommand.Path
 $repoRoot = (Resolve-Path (Join-Path $here '..\..\..\..')).Path
 . (Join-Path $repoRoot 'tools\silent-log\silent-log.ps1')
 . (Join-Path $repoRoot 'devices\_shared\lib-python.ps1')
-$bridgeLog = Join-Path $here 'bridge.log'
-$errorLog = Join-Path $here 'bridge-error.log'
+$logDir = Join-Path $repoRoot 'tmp\logs'
+if (-not (Test-Path -LiteralPath $logDir)) { New-Item -ItemType Directory -Force -Path $logDir | Out-Null }
+$bridgeLog = Join-Path $logDir 'reason-bridge.log'
+$errorLog = Join-Path $logDir 'reason-bridge-error.log'
 try {
     if (-not $env:RELAY_TOKEN) {
         $oarConfig = Join-Path (Split-Path -Parent $here) 'config.json'

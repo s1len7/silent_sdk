@@ -3,8 +3,10 @@ monitor-token.txt
 # Monitor page login accounts (hashed), created locally
 monitor-auth.json
 silent-hub.lock
-# Tray click/restart debug log
+# Tray click/restart debug log (legacy path; runtime logs moved to <repo>/tmp/logs/)
 tray-events.log
+# Rotated runtime logs (*.log.1, *.log.2, ...) from silent-log 1 MB rotation
+*.log.[0-9]*
 # Muse VM SSH heartbeat status, written by vm-ssh-heartbeat.py
 ssh-status.json
 # Standard isolated runtime directory (macros.local.json, DPAPI blobs, logs)

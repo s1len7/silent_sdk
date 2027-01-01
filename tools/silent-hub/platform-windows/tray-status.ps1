@@ -814,7 +814,7 @@ function Sync-TrayIcon {
         if (-not $info.Alive -and $info.Service.Task) {
             $item = $menu.Items.Add("⚠ $($info.Service.Name) - 중지됨 (클릭해 재시작)")
             $taskName = $info.Service.Task
-            $logPath = Join-Path $scriptDir 'tray-events.log'
+            $logPath = Join-Path $repoRoot 'tmp\logs\tray-events.log'
             $item.Add_Click({
                 # Async: Get/Start-ScheduledTask on the UI thread froze the
                 # menu for seconds. Show a starting label at once, run the
@@ -911,7 +911,7 @@ $timer.Stop(); $timer.Dispose()
             $clickedItem = $this
             $clickedItem.Enabled = $false
             $target = [string]$voiceTarget
-            $voiceLogPath = Join-Path $scriptDir 'tray-events.log'
+            $voiceLogPath = Join-Path $repoRoot 'tmp\logs\tray-events.log'
             Write-LogfmtFile $voiceLogPath 'info' 'voice-switch-click' @{ backend = $target }
             $python = Resolve-PythonExe
             if (-not $python) {

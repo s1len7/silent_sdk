@@ -37,6 +37,9 @@ JUNIE_READ_ONLY_TOOLS = ("Read", "Glob", "Grep")
 JUNIE_ALLOWED_TOOLS = frozenset(JUNIE_READ_ONLY_TOOLS + ("Bash",))
 STREAM_KEEPALIVE_SECONDS = 10
 PROJECT_ROOT = Path(__file__).resolve().parent
+REPO_ROOT = PROJECT_ROOT.parents[2]
+DEFAULT_USAGE_LOG = "../../../tmp/logs/usage.log"
+LEGACY_USAGE_LOG = "usage.log"
 
 # Freebuff 어댑터가 라우트에 모델이 없을 때 쓰는 기본 모델
 FREEBUFF_DEFAULT_MODEL = "freebuff-deepseek-v4-flash"
@@ -89,7 +92,7 @@ class AppConfig:
     models: dict
     max_concurrent: int = 1
     request_timeout_seconds: int = 300
-    usage_log: str = "usage.log"
+    usage_log: str = DEFAULT_USAGE_LOG
     config_path: str = ""
     model_id_prefix: str = ""
 
@@ -178,6 +181,7 @@ class UsageLogger:
         line = silent_log.format_line("info", "Request completed", fields) + "\n"
         try:
             with self._lock:
+                self.path.parent.mkdir(parents=True, exist_ok=True)
                 silent_log.rotate_if_needed(self.path)
                 with self.path.open("a", encoding="utf-8", newline="\n") as log_file:
                     log_file.write(line)
@@ -190,13 +194,22 @@ def _console_print(message, stream):
         print(message, file=stream)
 
 
-def _project_path(value, description):
+def _usage_log_path(value):
+    """Resolve usage_log inside the project or the repo tmp/logs directory.
+
+    Old generated configs still say "usage.log", which used to land next to the
+    source files; map that legacy default to tmp/logs/usage.log.
+    """
+    if value == LEGACY_USAGE_LOG:
+        value = DEFAULT_USAGE_LOG
     candidate = (PROJECT_ROOT / value).resolve()
-    try:
-        candidate.relative_to(PROJECT_ROOT)
-    except ValueError as error:
-        raise ValueError(f"{description} must stay inside the project directory.") from error
-    return candidate
+    for root in (PROJECT_ROOT, REPO_ROOT / "tmp" / "logs"):
+        try:
+            candidate.relative_to(root)
+            return candidate
+        except ValueError:
+            continue
+    raise ValueError("Usage log must stay inside the project directory or tmp/logs.")
 
 
 def _load_local_secrets(config_path):
@@ -369,10 +382,10 @@ def _make_config(raw, generated_token, config_path="", local_secrets=None):
         if not isinstance(value, int) or isinstance(value, bool) or value < 1:
             raise ValueError(f"{name} must be a positive integer.")
 
-    usage_log = raw.get("usage_log", "usage.log")
+    usage_log = raw.get("usage_log", DEFAULT_USAGE_LOG)
     if not isinstance(usage_log, str) or not usage_log:
         raise ValueError("usage_log must be a project-relative path.")
-    usage_path = _project_path(usage_log, "Usage log")
+    usage_path = _usage_log_path(usage_log)
     model_id_prefix = raw.get("model_id_prefix", "")
     if not isinstance(model_id_prefix, str):
         raise ValueError("model_id_prefix must be a string.")
