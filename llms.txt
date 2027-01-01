@@ -138,8 +138,10 @@
 - [cicd-cheatsheet](docs/guides/cicd-cheatsheet.md): CI/CD 개념 정리 치트시트
 - [concurrency](docs/guides/concurrency.md): 동시성 기초 — 동기·비동기·병렬
 - [design-patterns](docs/guides/design-patterns.md): 디자인 패턴 — `silent_sdk` 예시로 보기
+- [pr-labeling-and-size](docs/guides/pr-labeling-and-size.md): PR 크기·영역 자동 라벨 설계
 - [release-notes-automation](docs/guides/release-notes-automation.md): 릴리스 노트·CHANGELOG 자동화 설계
 - [runtime-requirements](docs/guides/runtime-requirements.md): 런타임·도구 요구사항 (단일 정본)
+- [setup-idempotency-contract](docs/guides/setup-idempotency-contract.md): 셋업 스크립트 멱등성 계약 (`--dry-run` · `SKIP`)
 - [shortcuts-cheatsheet](docs/guides/shortcuts-cheatsheet.md): 단축키 치트시트 (`shortcuts-cheatsheet.md`)
 - [software-testing](docs/guides/software-testing.md): 소프트웨어 테스팅 기초 (`Verification` · `Validation`)
 - [visual-cheatsheet](docs/guides/visual-cheatsheet.md): GitHub 문서 시각화 치트시트
