@@ -63,7 +63,7 @@ Cloudflare Email Routing으로 받은 메일을 요약해 웹훅으로 POST하�
    Copy-Item wrangler.toml.example wrangler.toml
    wrangler deploy
    ```
-3. 비밀값은 대화·저장소에 적지 말고 Cloudflare에만 넣는다(Vaultwarden에 보관).
+3. 비밀값은 Cloudflare Worker secret에만 넣는다(Vaultwarden에 보관; 취급 기준은 [SECURITY.md](../../../../SECURITY.md)).
    ```powershell
    wrangler secret put WEBHOOK_URL
    wrangler secret put WEBHOOK_SECRET

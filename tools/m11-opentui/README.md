@@ -26,7 +26,7 @@ bun run src/app.ts [시작-디렉터리]   # 인자를 생략하면 현재 디�
 - `bun run start`는 현재 디렉터리에서 시작한다.
 - Windows x64에서는 `bun install`이 선택적 의존성 `@opentui/core-win32-x64`를 함께 설치한다.
   다른 OS는 `@opentui/core-linux-x64`, `@opentui/core-darwin-x64`, arm64용 패키지가 같은 방식으로 붙는다.
-- `node_modules/`는 `.gitignore` 대상이라 커밋하지 않는다. 잠금 파일 `bun.lock`은 커밋한다.
+- `node_modules/`는 `.gitignore` 대상이고, 잠금 파일 `bun.lock`은 저장소에 포함돼 있다.
 
 ### 검사
 
@@ -114,7 +114,7 @@ tools/m11-opentui/
 | 설정 | `M11.CFG` 읽기, `M.CFG` 일부 해석 | `config.go` 기본값만 내장 |
 | 에이전트 연동 | F2~F9 슬롯 | 미구현 |
 
-`tools/m11/` Go 원본은 이 PoC 작업에서 수정하지 않는다.
+이 PoC는 `tools/m11/` Go 원본을 수정하지 않고 별도 폴더(`tools/m11-opentui/`)에 만든 구현이다.
 
 ## 미구현과 향후 계획
 

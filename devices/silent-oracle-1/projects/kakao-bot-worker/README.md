@@ -49,7 +49,7 @@
 
 ## 환경 파일
 
-VM `~/kakao-bot-worker/.env` (권한 600)에만 둔다. 저장소와 채팅에 넣지 않는다.
+VM `~/kakao-bot-worker/.env` (권한 600)에만 둔다(비밀값 취급 기준: [SECURITY.md](../../../../SECURITY.md)).
 
 - `SUPABASE_URL`
 - `SUPABASE_SERVICE_ROLE_KEY`: Vaultwarden `SUPABASE_SERVICE_ROLE_KEY`

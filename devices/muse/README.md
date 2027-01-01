@@ -234,7 +234,7 @@ tools/muse/
 
 - 맞춤 커넥터·스킬 운용본은 VM에, 소스 백업은 silent_sdk `tools/muse/`에 둔다.
 - 개인 주소는 백업본에서 플레이스홀더로 바꾼다. 복원할 때 실제 주소로 되돌린다.
-- 비밀값은 코드에 두지 않는다. 자격증명은 Muse 보안 저장소에 등록한다.
+- 자격증명은 Muse 보안 저장소(Secure Vault)에 등록한다. 비밀값 취급 규칙은 [muse.md §1](../../docs/agent/rules/agents/muse.md#1-환경보안-경계)에 있다.
 
 ## 프롬프트 주입 순서
 

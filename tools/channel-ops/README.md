@@ -3,7 +3,7 @@
 Discord 채널 운영(일일 백업 → 필요 시 아카이브 이름 변경 → 새 채널 생성 → `[공지]` 게시·고정)을 **0토큰**으로 수행하는 도구입니다.
 LLM 호출 없이 Discord REST API만 사용하며, **기본은 드라이런**이고 `--apply` 없이는 채널을 바꾸지 않습니다.
 
-- 절대 원칙: 기존 채널과 메시지는 **삭제하지 않는다**. 삭제 API는 구현하지 않았다.
+- 삭제 API는 구현하지 않았다. 기존 채널과 메시지는 지우지 않고 아카이브 이름 변경으로 회전하는 설계다([messaging-ops `channel-ops`](../../.agents/skills/messaging-ops/references/channel-ops.md)).
 - 회전 시 순서: 새 채널 생성 → 원래 채널을 `archive-YYYY-MM-<이름>`으로 이름 변경 → 새 채널에 `[공지]` 게시 후 고정.
 - 같은 이름의 새 채널이 이미 있으면 새로 만들지 않는다(멱등). 아카이브 이름이 이미 쓰이면 중단하고 보고한다.
 
@@ -165,7 +165,7 @@ Unregister-ScheduledTask -TaskName SilentChannelOps -Confirm:$false
 - 스케줄 트리거의 04:00은 **PC 로컬 시간**이다. PC가 KST가 아니면 `-Time`을 KST 04:00에 맞게 조정한다.
 - 로그: `tmp/channel-ops/channel-ops.log`. 수동 실행은 `Start-ScheduledTask` 후 로그와 종료 코드(`Get-ScheduledTaskInfo`)로 확인한다.
 - 등록 스크립트의 기본 경로는 `tools/channel-ops` 기준 저장소 루트의 `tmp/`를 쓴다. 다른 위치에 두려면 `-ArchiveDir`·`-LogFile`로 지정한다.
-- 실제 `#hub-main` 등 운영 채널은 지시 후에만 `--apply`로 돌린다. 등록만으로는 바뀌지 않는다(드라이런 기본값).
+- 실제 `#hub-main` 등 운영 채널에 적용하는 기준은 [messaging-ops `channel-ops`](../../.agents/skills/messaging-ops/references/channel-ops.md)에 있다. 등록만으로는 바뀌지 않는다(드라이런 기본값).
 
 ## 9. 테스트
 

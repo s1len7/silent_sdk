@@ -4,7 +4,7 @@ Gmail `users.watch()` 푸시(플랜 B)를 받는 Cloudflare Worker 뼈대다.
 Gmail → Google Cloud Pub/Sub → 이 Worker → `WEBHOOK_URL` 순서로 알림이 흐른다.
 
 - 텔레메트리·광고 없음
-- 실제 도메인·이메일·GCP 프로젝트 ID·토큰은 저장소에 두지 않는다. 비밀값은 `wrangler secret put`으로만 넣는다.
+- 실제 도메인·이메일·GCP 프로젝트 ID·토큰은 저장소에 두지 않고, 비밀값은 `wrangler secret put`으로 Cloudflare에 넣는다.
 
 ## 동작
 
@@ -52,6 +52,6 @@ node --test test-worker.mjs
 
 ## 배포 시 주의
 
-- `wrangler.toml`·`.wrangler/`·`wrangler-account.json`은 `.gitignore`에 등록돼 있다. 커밋하지 않는다.
+- `wrangler.toml`·`.wrangler/`·`wrangler-account.json`은 `.gitignore`에 등록돼 있어 git이 추적하지 않는다.
 - `WEBHOOK_URL`은 예시(`https://hooks.example.com/gmail`)가 아니라 실제 수신 주소를 secret으로 넣는다.
-- Cloudflare 토큰은 Vaultwarden `CLOUDFLARE_API_TOKEN` 항목을 쓰고 저장소·채팅에 적지 않는다.
+- Cloudflare 토큰은 Vaultwarden `CLOUDFLARE_API_TOKEN` 항목에서 읽는다(비밀값 취급 기준: [SECURITY.md](../../../../SECURITY.md)).

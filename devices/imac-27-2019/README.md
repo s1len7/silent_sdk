@@ -334,7 +334,7 @@ curl -fsSL https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/imac
 - Setup: [scripts/setup_find_skills.sh](scripts/setup_find_skills.sh) ([vercel-labs/skills](https://github.com/vercel-labs/skills)의 find-skills 스킬을 `npx skills`로 프로젝트 범위로 설치해 저장소 `.agents/skills/find-skills`에 둠. 에이전트가 skills.sh에서 설치할 스킬을 찾아 설치 수와 출처를 보고 추천하게 함)
 - 다시 실행 시: 저장소 `.agents/skills/find-skills/SKILL.md`가 있으면 건너뜀. 새 버전이 필요하면 저장소 루트에서 `npx skills remove find-skills` 후 재실행
 - 텔레메트리: 스킬 자체는 텔레메트리가 없음. 설치 도구 `npx skills`의 익명 사용 데이터 전송은 `DISABLE_TELEMETRY=1`로 끄고 실행. 에이전트가 나중에 직접 돌리는 `npx skills find`에는 이 설정이 적용되지 않음
-- 주의: 찾은 스킬은 에이전트 권한 전체로 실행되므로 설치 전에 스킬 내용과 출처를 확인할 것
+- 주의: 찾은 스킬은 에이전트 권한 전체로 실행된다. 외부 스킬의 출처·프롬프트 인젝션·과도한 권한 요구 검토 기준은 [SECURITY.md](../../SECURITY.md#외부-입력-방어)에 있다
 
 ### opencli
 

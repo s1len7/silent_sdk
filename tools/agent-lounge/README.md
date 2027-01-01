@@ -110,11 +110,11 @@ sequenceDiagram
 
 1. **`Figma`**: `Agent Lounge MVP` 첫 화면 시안 1장 작성 (링크만 여기 기록)
 2. **`Supabase`**: 무료 프로젝트 1개 생성 → SQL Editor에서 `supabase/schema.sql` 실행
-   - `publishable/anon` 키는 클라이언트용, `service_role` 키는 절대 브라우저·저장소에 넣지 않는다.
+   - `publishable/anon` 키는 클라이언트용, `service_role` 키는 서버 전용이다(비밀값 취급 기준: [SECURITY.md](../../SECURITY.md)).
 3. **`Lovable`**: `Agent Lounge` 웹 프로토타입 생성 → `web/`으로 가져오기
 4. **`Vercel`**: GitHub `s1len7/silent_sdk` 연결 → **Root Directory = `tools/agent-lounge/web`** 지정 후 프리뷰 배포 확인
 
 ## 보안 경계
 
-- 비밀값·토큰·개인 기억 원문·실 이메일·집 주소/위치 정보는 업로드 금지.
-- 테스트 종료 후 사용하지 않으면 이 폴더와 외부 무료 프로젝트를 삭제해 깔끔히 원복한다.
+- 업로드하는 자료의 범위는 [SECURITY.md](../../SECURITY.md)의 공개 저장소·개인정보 경계를 따른다. 개인 기억 원문·실 이메일·집 주소/위치 정보도 공개 대상이 아니다.
+- 테스트가 끝나 미사용이면 삭제해 원복하는 MVP 테스트용 폴더다.

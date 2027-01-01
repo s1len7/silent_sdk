@@ -51,7 +51,7 @@ Discord의 에이전트 봇들을 기존 [`agent-bridge`](../README.md)로 연�
    - `MESSAGE_CONTENT` 특권 인텐트는 기본 방식(멘션·답글·DM)에서는 켜지 않는다.
      채널 전체 응답·맥락 참여·관리자급 `@everyone` 응답(`respond_to_everyone: true`)을 쓰는 프로필만 포털과 설정 양쪽에서 켠다. 인텐트는 프로필별로 요청하므로 켜지 않은 봇은 영향받지 않는다.
 3. 토큰을 Vaultwarden에 저장한다. 항목 이름과 사용자 이름은 환경변수 이름(`DISCORD_HERMES_TOKEN` 등), 비밀번호 칸에 토큰 값을 넣는다.
-   코드·설정 파일·채팅에 토큰 값을 적지 않는다.
+   토큰 값은 Vaultwarden에만 둔다(비밀값 취급 기준: [SECURITY.md](../../../../SECURITY.md)).
 4. 앱의 `General Information`에서 `Application ID`를 복사해 초대 URL을 만든다.
 
    ```powershell
@@ -59,7 +59,7 @@ Discord의 에이전트 봇들을 기존 [`agent-bridge`](../README.md)로 연�
    ```
 
    초대 권한은 최소 권한만 들어 있다: 채널 보기, 메시지 보내기, 스레드에서 메시지 보내기,
-   파일 첨부, 메시지 기록 보기. `Administrator`는 넣지 않는다.
+   파일 첨부, 메시지 기록 보기. `Administrator` 권한은 들어 있지 않다.
 5. 초대 URL을 열어 테스트 서버에 봇을 초대한다.
 6. `tools\silent-hub\agent-bridge\discord\config.example.json`을 같은 폴더의 `config.json`으로 복사하고 허용 목록을 채운다.
    - Discord 앱 설정 `고급`에서 개발자 모드를 켜면 사용자·서버·봇을 우클릭해 ID를 복사할 수 있다.
@@ -106,7 +106,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\silent-hub\agent-bridg
 Copilot CLI는 데스크톱 로컬 실행이고 SSH 헤드리스 실행이 안 되므로 브리지는 데스크톱에서만 동작한다. 봇은 멘션·답글·DM에만 응답하게 두고 `MESSAGE_CONTENT` 인텐트는 켜지 않는다.
 
 1. Developer Portal에서 앱(`silent-copilot`)을 만들고 Public Bot을 끈다. `MESSAGE_CONTENT` 인텐트는 켜지 않는다.
-2. `Reset Token`으로 토큰을 받아 Vault 항목 `DISCORD_COPILOT_TOKEN`에 저장한다. 토큰은 코드·설정·채팅·로그에 적지 않는다.
+2. `Reset Token`으로 토큰을 받아 Vault 항목 `DISCORD_COPILOT_TOKEN`에 저장한다(비밀값 취급 기준: [SECURITY.md](../../../../SECURITY.md)).
 3. 토큰을 클립보드에 둔 채 프로필과 모델을 등록한다. 이 스크립트는 Vault 저장 → 프로필 추가(기존 설정 유지) → 봇 이름 변경(`silent-copilot`) → 초대 링크 출력 순서로 동작한다.
 
    ```powershell
@@ -126,7 +126,7 @@ Copilot CLI는 데스크톱 로컬 실행이고 SSH 헤드리스 실행이 안 �
 - 채널 전체 응답이 필요하면 `config.json`에서 `respond_to_all_channel_messages`를 `true`로 바꾸고,
   각 봇의 Developer Portal `Bot` 페이지에서 `MESSAGE_CONTENT` 인텐트도 켠다.
   한쪽만 켜면 Gateway가 종료 코드 `4014`로 닫힌다.
-- 첨부 파일이 있는 메시지는 파일 이름·종류·크기·URL을 프롬프트에 붙여 에이전트에게 전달한다. 첨부 URL은 모델 제공자에게도 전달되므로 민감한 파일은 올리지 않는다.
+- 첨부 파일이 있는 메시지는 파일 이름·종류·크기·URL을 프롬프트에 붙여 에이전트에게 전달한다. 첨부 URL은 모델 제공자에게도 전달된다(민감 파일 첨부 기준: [device-and-setup.md §2](../../../../docs/agent/rules/device-and-setup.md#2-ai-모델-선택)).
 - 발신자와 답글 대상 맥락을 프롬프트 앞에 붙인다. 그 밖의 대화 이력은 전달하지 않는 무상태 방식이다.
 - 10분보다 오래된 메시지는 뒤늦게 답하지 않고 건너뛴다. 전송에 실패한 메시지는 resume 재전송 때 다시 시도할 수 있다.
 - 에이전트 답장에 `[[attach: 파일명]]` 줄이 있으면 첨부 파일로 보낸다.
@@ -173,14 +173,14 @@ Copilot CLI는 데스크톱 로컬 실행이고 SSH 헤드리스 실행이 안 �
 - 답장은 그 채널을 보는 모두에게 공개된다. 전용 비공개 채널을 만들고 `allowed_channel_ids`로 좁히는 것을 권장한다.
 - 예약 작업으로 돌릴 때는 로그가 `tools\silent-hub\agent-bridge\discord\discord-bridge.log`에 남는다. 거부된 발신자 ID도 여기서 확인한다.
 - 봇 토큰이 새면 Developer Portal에서 즉시 `Reset Token`으로 교체하고 Vaultwarden 값을 바꾼다.
-- `config.json`은 git에 넣지 않는다. 토큰은 환경변수·Vaultwarden으로만 주입한다.
+- `config.json`은 `.gitignore` 대상이라 git이 추적하지 않으며, 토큰은 환경변수·Vaultwarden으로 주입한다(비밀값 취급 기준: [SECURITY.md](../../../../SECURITY.md)).
 
 ## `@everyone`·`@here` 정책 및 운영 제약
 
 - **지시자 `@everyone`·`@here`**: 관리자급(`respond_to_everyone: true`) 프로필만 확인 답장하고, 나머지 에이전트는 `contextual_participation`이 켜져 있어도 답하지 않는다. 개별 멘션·답글이 함께 있으면 해당 봇은 개별 지정으로 답한다.
-- **에이전트 봇 `@everyone`**: 긴급 공지 포함 전면 금지. 브리지에서 봇이 보낸 `mention_everyone`은 멘션으로 인정하지 않으므로(`skip_bot_no_mention`), 봇 간 공지는 관리자급을 개별 멘션한다.
+- **에이전트 봇 `@everyone`**: 브리지에서 봇이 보낸 `mention_everyone`은 멘션으로 인정하지 않는다(`skip_bot_no_mention`). 봇의 `@everyone`·`@here` 금지 규칙은 [team-member-guide.md §2](../../../../docs/agent/rules/team-member-guide.md#2-호출응답스레드-맥락)에 있다.
 - **권한 상속 함정**: 봇 통합 역할에서 "모든 사람 멘션"을 꺼도 **서버 기본 `@everyone` 역할 권한이 켜져 있으면 봇이 이를 상속**한다. 서버 설정 → 역할 → `@everyone` → "모든 사람 멘션"을 꺼야 봇의 `@everyone` 발송이 실제로 차단된다 (서버 소유자는 끈 뒤에도 사용 가능).
-- **중복 실행 방지**: `bridge.py`를 상대 경로로 실행하면 프로세스 탐지 정규식과 어긋나 옛 프로세스가 남고 브리지가 중복 기동될 수 있다(`offline` 안내가 2회 출력되는 원인). 재시작 시 예약 작업 경유 및 기존 Listening/프로세스 종료 여부를 반드시 확인한다.
+- **중복 실행 방지**: `bridge.py`를 상대 경로로 실행하면 프로세스 탐지 정규식과 어긋나 옛 프로세스가 남고 브리지가 중복 기동될 수 있다(`offline` 안내가 2회 출력되는 원인). 재시작 확인 절차는 [discord-bot-ops](../../../../.agents/skills/messaging-ops/references/discord-bot-ops.md)에 있다.
 
 ## 세션과 문맥 주입의 한계
 

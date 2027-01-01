@@ -9,4 +9,4 @@
 ## 보안 주의
 
 - 클라이언트에는 `SUPABASE_URL`과 `anon`/`publishable` 키만 사용한다.
-- `service_role` 키는 절대 이 폴더나 저장소에 넣지 않는다.
+- `service_role` 키는 서버 전용이다(비밀값 취급 기준: [SECURITY.md](../../../SECURITY.md)).

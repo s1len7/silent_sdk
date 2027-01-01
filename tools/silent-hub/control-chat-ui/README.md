@@ -114,7 +114,7 @@ Piper 한국어 음성 모델(`ko_KR-kss-medium`, 약 63MB)은 처음 한 번 �
 | Pickle (`Pickle.Desktop`) | 2026.1225.2347.0 | 2026-12-29 | status(한도·최소화·로그인 상태), inspect, voice 버튼 감지(한도 중 비활성 차단), 웨이크워드 TTS 안내 |
 | 카카오톡 | 26.11.0.5380 | 2026-12-29 | status(최소화·로그인 상태), 방 목록, 읽기 전용 거부 |
 
-앱이 업데이트되면 이 표의 버전과 일시를 갱신한다.
+표 갱신 기준은 [control-chat-ui 스킬](../../../.agents/skills/control-chat-ui/SKILL.md)에 있다.
 
 ## 음성 캡션(윈도우 오버레이·TUI 공통)
 

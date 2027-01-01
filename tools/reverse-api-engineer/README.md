@@ -24,7 +24,7 @@ desktop 셋업 모듈이 설치와 설정을 보장한다.
 
 보장값은 템플릿이 정본이고, 모듈이 실제 데이터 폴더의 `config.json`에 반영한다. 템플릿에 없는 키는 사용자가 바꾼 값을 그대로 둔다.
 
-- `sdk: opencode`, `opencode_model: big-pickle` — 무료 OpenCode 경로가 기본이다. 도구 기본값인 Claude(로그인·유료)는 쓰지 않는다.
+- `sdk: opencode`, `opencode_model: big-pickle` — 무료 OpenCode 경로가 설정 기본값이다(도구 기본값인 Claude 로그인·유료 경로 대신; 모델 선택 기준은 [device-and-setup.md §2](../../docs/agent/rules/device-and-setup.md#2-ai-모델-선택)).
 - `hide_credentials: true` — 쿠키·토큰·키·비밀번호를 모델에게 가려서 보여준다.
 - `agent_provider: chrome-mcp`, `output_language: python`
 
@@ -50,7 +50,7 @@ reverse-api-engineer purge --all
 ## 4. 주의
 
 - 텔레메트리: 자체 코드에 텔레메트리·분석 전송이 없음을 2026-12-29 격리 실측으로 확인했다. 모델 호출은 설정한 에이전트 쪽으로 나간다.
-- 자격증명 가리기는 완전하지 않다. 스크린샷·페이지 내용·도구 오류로는 비밀값이 모델에 보일 수 있다고 공식 문서가 밝힌다. 프롬프트와 시작 URL에 비밀값을 넣지 않는다.
-- 로그인한 사이트를 다룬 뒤에는 `purge`로 기록을 지우는 습관을 들인다. 생성 클라이언트의 `.env`도 실제 값이 든 파일로 취급한다.
+- 자격증명 가리기는 완전하지 않다. 스크린샷·페이지 내용·도구 오류로는 비밀값이 모델에 보일 수 있다고 공식 문서가 밝힌다. 비밀값 취급 기준은 [SECURITY.md](../../SECURITY.md)에 있다.
+- 로그인한 사이트를 다룬 뒤에는 `purge`로 기록을 지울 수 있다. 생성 클라이언트의 `.env`에는 실제 값이 들어간다.
 - 실제 탐색·클라이언트 생성은 아직 미확인이다(2026-12-29 기준 설치·dry-run까지 실측). 무료 OpenCode 경로로 실제 생성이 되는지는 첫 실사용 때 확인한다.
 - 업데이트: 버전을 올릴 때는 모듈의 `$raeVersion`을 바꾸고 다시 실행한다.
