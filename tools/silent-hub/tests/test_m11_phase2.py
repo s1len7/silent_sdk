@@ -599,8 +599,9 @@ class M11Phase2WiringTest(unittest.TestCase):
         self.assertIn("root: m11.rootPath || ''", js)
         self.assertIn("const payload = { root: op.root || '' };", js)
         self.assertIn("if (m11.op) m11CloseOp();", js)
-        # 늦게 온 목록 응답은 버리고, 조작 단축키는 수정키와 겹칠 때 가로채지 않는다
-        self.assertIn("seq !== p.seq || reqRoot !== m11.rootPath", js)
+        # 늦게 온 목록 응답은 버리고, 첫 두 패널 응답은 루트 세대(rootGen)가 그대로라 둘 다 반영된다
+        self.assertIn("seq !== p.seq || gen !== m11.rootGen", js)
+        self.assertIn("m11.rootGen = (m11.rootGen || 0) + 1;", js)
         self.assertIn("if (!e.ctrlKey && !e.metaKey && !e.altKey) {", js)
         css = (HERE / "web" / "page.css").read_text(encoding="utf-8")
         self.assertIn("#m11Op {", css)
