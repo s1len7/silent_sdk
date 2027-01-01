@@ -150,6 +150,7 @@ flowchart TB
 - 같은 도메인의 절차가 여러 개면 도메인 묶음 스킬 하나에 `SKILL.md`(색인)와 `steps/`·`references/`로 나눠 두고, 묶음 `SKILL.md`의 표에서 각 파일로 링크한다. 단계·참고 파일은 `SKILL.md`가 아니므로 frontmatter `name` 일치 검사 대상이 아니다.
 - 원본은 `.agents/skills/<이름>/SKILL.md`에 둔다. frontmatter에 `name`(폴더 이름과 같게, 영문 소문자·숫자·하이픈), `description`, `metadata`(`author`·`origin`: `custom` / `adapted` / `external`, 외부·참고 시 `source` URL)를 넣고, 본문은 한글로 쓴다.
 - 외부에서 가져온 스킬(`adapted`·`external`)은 `.agents/skills-lock.json`에 이름·출처 커밋·라이선스·도입일·로컬 해시를 등록한다(출처 URL은 frontmatter `source`가 정본).
+- skills CLI로 프로젝트 범위에 설치한 외부 스킬은 원본 그대로 두고 루트 `skills-lock.json`에만 기록한다(frontmatter `metadata`를 고치지 않는다). `list-skills`는 이 기록을 `external`(락 등록)로 분류한다.
 - 외부 원본을 고치지 않고 그대로 두는 스킬은 `.agents/skills/<이름>/upstream/`에 원문을, 같은 폴더의 `SKILL.md`에는 한글 진입점과 `metadata.source`를, `UPSTREAM.md`에는 출처 커밋·라이선스·검토 결과를 둔다. `SKILL_DIR`은 `upstream/`이다.
 - `description`은 쓰는 작업을 좁고 구체적으로 적는다. 넓으면 상관없는 작업에서도 본문을 불러와 토큰이 낭비된다.
 - 스킬에는 규칙을 다시 적지 말고 절차만 담는다. 스킬과 규칙·지침이 충돌하면 위 `지침·규칙·스킬 상하관계`의 우선순위를 따르고, 충돌을 보고한 뒤 스킬을 고친다.
