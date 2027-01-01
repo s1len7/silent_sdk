@@ -92,14 +92,19 @@ def find_m11_launcher(root=None):
         cand = m11_dir / rel
         if cand.is_file():
             return {"kind": "m11-go", "cmd": [str(cand)], "cwd": str(root_path)}
-    for rel in ("run.ps1", "m11.ps1"):
-        cand = m11_dir / rel
-        if cand.is_file():
-            return {"kind": "m11-script", "cmd": ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(cand)], "cwd": str(root_path)}
-    for rel in ("run.sh", "m11.sh"):
-        cand = m11_dir / rel
-        if cand.is_file():
-            return {"kind": "m11-script", "cmd": ["sh", str(cand)], "cwd": str(root_path)}
+    script_groups = (("run.ps1", "m11.ps1"), ("run.sh", "m11.sh"))
+    if os.name != "nt":
+        script_groups = (("run.sh", "m11.sh"), ("run.ps1", "m11.ps1"))
+    for group in script_groups:
+        for rel in group:
+            cand = m11_dir / rel
+            if not cand.is_file():
+                continue
+            if rel.endswith(".ps1"):
+                cmd = ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(cand)]
+            else:
+                cmd = ["sh", str(cand)]
+            return {"kind": "m11-script", "cmd": cmd, "cwd": str(root_path)}
     return None
 
 

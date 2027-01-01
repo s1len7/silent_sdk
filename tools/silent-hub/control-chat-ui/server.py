@@ -31,6 +31,7 @@ HERE = Path(__file__).resolve().parent
 if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
 import agent_aliases  # noqa: E402
+import window_probe  # noqa: E402
 
 PROFILES_DIR = HERE / "profiles"
 WORKER = HERE / "control_chat_ui.ps1"
@@ -269,6 +270,55 @@ def _fit_list_result(data: dict, key: str) -> dict:
     return out
 
 
+def platform_window_status(profile_data: dict) -> dict:
+    """Non-Windows status using caption-based window detection (no UI Automation)."""
+    backend = window_probe.platform_backend()
+    patterns = []
+    regex = str(profile_data.get("window_title_regex") or "").strip()
+    if regex:
+        patterns.append(regex)
+    for alias in profile_data.get("agent_aliases") or []:
+        alias_text = str(alias or "").strip()
+        if alias_text:
+            patterns.append(re.escape(alias_text))
+    found = None
+    for pattern in patterns:
+        found = window_probe.find_window_by_caption(pattern)
+        if found:
+            break
+    result = {
+        "ok": bool(found),
+        "action": "status",
+        "profile": str(profile_data.get("name") or ""),
+        "platform": backend,
+        "platform_supported": False,
+        "window_found": bool(found),
+        "window_title": found["title"] if found else "",
+        "send_supported": False,
+        "note": "caption detection only; inspect/read/send/voice need Windows UI Automation",
+    }
+    if found:
+        result["window"] = found
+    else:
+        result["error"] = "window not found"
+        result["error_code"] = "window_missing"
+    return result
+
+
+def _run_worker_unavailable(action: str, profile_name: str, profile_data: dict) -> dict:
+    if action == "status":
+        return platform_window_status(profile_data)
+    return {
+        "ok": False,
+        "action": action,
+        "profile": profile_name,
+        "platform": window_probe.platform_backend(),
+        "platform_supported": False,
+        "error": f"UI automation action '{action}' is only available on Windows",
+        "error_code": "platform_unsupported",
+    }
+
+
 def run_worker(
     action: str,
     profile_name: str,
@@ -282,6 +332,11 @@ def run_worker(
         profile_data = load_profile(profile_name)
     except (ValueError, FileNotFoundError) as err:
         return {"ok": False, "action": action, "profile": profile_name, "error": str(err)}
+
+    if os.name != "nt":
+        # Windows UIA 워커/PowerShell은 Windows 전용이다. 다른 OS는 크래시 대신
+        # window_probe 캡션 탐색(status) 또는 명확한 미지원 안내를 돌려준다.
+        return _run_worker_unavailable(action, profile_name, profile_data)
 
     STATE_DIR.mkdir(parents=True, exist_ok=True)
     token = uuid.uuid4().hex
@@ -426,6 +481,8 @@ def classify_error_code(error_msg: str) -> str:
         return "empty_room"
     if "unknown tool" in msg:
         return "unknown_tool"
+    if "only available on windows" in msg or "platform unsupported" in msg:
+        return "platform_unsupported"
     if any(hint in msg for hint in TRANSIENT_ERROR_HINTS):
         return "transient_timeout"
     return "send_failed"

@@ -12,4 +12,6 @@ scrcpy 폰 연결 스크립트(`scrcpy/connect-scrcpy.sh`) macOS·Linux 회귀 �
 
 scrcpy TUI·웹 공용 페이지 테스트(`test_scrcpy_tui.py`, `core_scrcpy.py`·`tui_pages.py`·`web/tui_page.py`): JSON 목록 파싱과 오류 안내, 시리얼 토큰 정규식 거부, Windows/POSIX 명령 구성(`shell=False`·시리얼 검증), 목록 캐시·비동기 연결 상태, `page_items("scrcpy")`의 TUI·웹 공통 항목과 `[x]`/`[ ]` 표시, `Space`/`Enter`/`a`/`r` 키 동작(단일·다중·전체 연결), TUI 배선과 웹 `POST /api/page/action` 인증·Origin 검사를 실제 `adb` 없이 검증합니다.
 
+크로스플랫폼 어댑터 회귀 테스트(`test_cross_platform_adapters.py`): `platform_ops.py`의 `platform_key`/macOS `os.name=posix` 구분·`resolve_powershell`/`run_powershell` 폴백·`terminate_process`·`open_web_widget`·`restart_tray`, `control-chat-ui/window_probe.py`의 Windows/macOS/Linux 모의 출력 파싱과 도구·권한 부재 시 빈 목록 폴백, `caption_posix.py` 공용 캡션 계약과 POSIX PID 처리, `core_status`/`core_service` 비Windows 폴백, `control-chat-ui/server.py` 비Windows 응답, README의 실기 미검증 표기, `shell=True` 부재를 모의 `subprocess` 출력으로 검증합니다(실제 macOS/Linux GUI 실기는 미검증).
+
 Run in CI by the `Python unit tests` job (`.github/workflows/static-checks.yml`) with `python3 -m unittest discover -s tools/silent-hub/tests`.

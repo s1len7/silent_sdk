@@ -245,10 +245,16 @@ def _ha_chats():
     try:
         token = _ha_token
     except NameError:
-        token = subprocess.check_output(
-            ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass",
-             "-Command", f". '{Path(__file__).resolve().parents[1] / 'bw-session' / 'Get-SilentSecret.ps1'}'; Get-SilentSecret -Name 'HA_SILENT_TRAY_TOKEN'"],
-            text=True, timeout=60, creationflags=subprocess.CREATE_NO_WINDOW).strip()
+        token = os.environ.get("HA_SILENT_TRAY_TOKEN", "").strip()
+        if not token:
+            if os.name != "nt":
+                raise RuntimeError(
+                    "HA chat requires HA_SILENT_TRAY_TOKEN on this OS "
+                    "(PowerShell secret lookup is Windows-only)")
+            token = subprocess.check_output(
+                ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass",
+                 "-Command", f". '{Path(__file__).resolve().parents[1] / 'bw-session' / 'Get-SilentSecret.ps1'}'; Get-SilentSecret -Name 'HA_SILENT_TRAY_TOKEN'"],
+                text=True, timeout=60, creationflags=subprocess.CREATE_NO_WINDOW).strip()
         _ha_token = token
     url = _ha_url()
     host = url.split("://", 1)[1].strip("/").split(":")[0]
@@ -860,6 +866,12 @@ def make_handler(config_path, token, auth_path, port=None, repo_root=None, macro
                                     creationflags=flags,
                                     close_fds=True,
                                 )
+                    except Exception as exc:
+                        res["restart_error"] = str(exc)[:200]
+                elif res.get("restart_needed"):
+                    # POSIX: platform_ops.restart_tray가 실행 중인 tray.py를 재기동한다.
+                    try:
+                        res["restart"] = core.restart_tray(config_path=config_path)
                     except Exception as exc:
                         res["restart_error"] = str(exc)[:200]
                 return self.send_json(200 if res.get("ok") else 409, res)
