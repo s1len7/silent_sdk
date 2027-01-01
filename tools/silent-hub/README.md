@@ -286,7 +286,7 @@ python "$HOME\silent_sdk\tools\silent-hub\repo-size.py" assets
 
 ## 유튜브 자동재생·일시정지
 
-아이콘을 오른쪽 클릭해 `▶ YouTube 재생`을 누르면, 이미 열린 유튜브 탭이 있으면 그 탭으로 이동해 재생하고 없을 때만 설정된 재생목록 주소를 새로 엽니다. 탭이 겹쳐 열리지 않습니다. `⏸ YouTube 일시정지`는 화면을 건드리지 않고 재생을 일시정지합니다. 재생 주소는 `tray-config.json`의 `youtube.url`에서 바꿀 수 있습니다.
+아이콘을 오른쪽 클릭해 `▶ YouTube 재생`을 누르면, 이미 열린 유튜브 창·탭이 있으면 미디어 세션으로 재생하고(화면을 뺏지 않습니다), 없을 때만 설정된 재생목록 주소를 세로 위젯 창(Chrome 앱 창)으로 새로 엽니다. `🪟 YouTube 위젯 창`과 `▶ YouTube 재생`은 같은 공용 위젯 실행기로 같은 싱글톤 창을 열어 창이 겹치지 않습니다. `⏸ YouTube 일시정지`는 화면을 건드리지 않고 재생을 일시정지합니다. 재생 주소는 `tray-config.json`의 `youtube.url`에서 바꿀 수 있습니다.
 
 `⏭ YouTube 광고 스킵`을 켜면 광고의 건너뛰기 버튼이 나타날 때 자동으로 눌러 줍니다. 화면을 건드리지 않고, 못 건너뛰는 광고는 그대로 재생됩니다. 켜고 끄는 상태는 메뉴 체크 표시로 보이며, `tray-config.json`의 `youtube.adSkip.enabled`가 켜져 있으면 트레이와 함께 자동으로 시작합니다. 확인 간격은 `youtube.adSkip.pollSeconds`로 바꿀 수 있습니다.
 
@@ -340,7 +340,7 @@ Get-ScheduledTask -TaskName 'silent-hub' | Select-Object TaskName, State
 - `platform-windows/tray-status.ps1`: Windows 네이티브 아이콘 프로그램 본체입니다. Windows Job Object(`KILL_ON_JOB_CLOSE`)로 강제 종료 시 고아 프로세스를 방지하며, 더블클릭 시 TUI를 열고 업데이트 확인 시 로딩 툴팁/풍선 알림과 기존 TUI 자동 종료를 처리합니다. 트레이 메뉴에는 상태 요약 1줄과 이상 경고만 두고 개별 프로세스 목록은 두지 않습니다.
 - `repo-size.py`: 저장소 폴더별 용량을 깊이 조절해 보여 주는 서브기능입니다.
 - `safe_pull.py`: 깨끗하고 뒤처졌을 때만 fast-forward로 당기는 안전한 로컬 pull 헬퍼입니다. 작업 트리가 더러우면 `dirty`, 앞서거나 갈라졌으면 `diverged`로 멈추고 병합·리베이스하지 않습니다. 기본은 미리보기(`behind`)이고 `--apply`를 줘야 실제로 당깁니다(`updated`). 결과는 JSON 한 줄로 출력하고, 실행 중인 서버에는 자동으로 연결하지 않습니다. `python tools/silent-hub/safe_pull.py --repo <경로> --branch main [--apply]`
-- 유튜브 탭 싱글톤 자동재생·일시정지와 광고 스킵 감시는 공용 모듈 `tools/silent-hub/youtube/`를 씁니다 (PhoneBox와 공용).
+- 유튜브 위젯 싱글톤 자동재생·일시정지와 광고 스킵 감시는 공용 모듈 `tools/silent-hub/youtube/`를 씁니다 (PhoneBox와 공용).
 - `scrcpy/`: 안드로이드 폰 화면을 PC 창에 띄워 마우스·키보드로 제어하는 서브모듈입니다. 폰 무선 디버깅을 켜고 같은 Wi-Fi에 두면 찾아서 연결합니다. 아이콘 오른쪽 클릭 메뉴의 `📱 안드로이드 폰 연결`로도 실행할 수 있습니다. 사용법은 [scrcpy/README.md](scrcpy/README.md)를 보세요.
 - `monitor-server.py`: 아이폰 모니터 페이지 서버입니다. 아이콘 프로그램이 함께 띄웁니다. TUI 웹 페이지(Nexus·Monitor·M11·Settings 4탭, Storage는 Monitor 안)도 같은 서버의 `/tui` 경로로 서빙합니다.
 - `web/`: 웹 서브모듈입니다. `web/tui_page.py`가 TUI 웹 페이지와 프레임 렌더링, Storage·M11 목록(`m11_payload`)·미리보기·2단계 쓰기 응답(`m11_write_payload`, 허용 루트 경계 검증)·3단계 에이전트 응답(`m11_agents_payload`·`m11_agent_payload`)을 맡고, 인증·포트는 모니터 서버와 같습니다. 자세한 내용은 [web/README.md](web/README.md)에 있습니다.
@@ -353,4 +353,4 @@ Get-ScheduledTask -TaskName 'silent-hub' | Select-Object TaskName, State
 ## YouTube 미디어 키 제어
 
 - `GET /media`: 재생/일시정지·다음/이전 곡·볼륨 버튼 페이지. NAS PhoneBox 단축키/웹사이트 위젯에 `http://silent-desktop.tail77a702.ts.net:8777/media`를 등록해 연다.
-- `POST /api/media-key` `{action}`: `play-pause|next|prev|stop|volume-up|volume-down|mute`. 인증 필요(토큰/쿠키). 트레이 메뉴와 같은 공통 스크립트 `youtube/youtube-singleton.ps1`을 호출한다. `play-pause`는 유튜브가 없으면 열고 재생하고, 있으면 토글한다.
+- `POST /api/media-key` `{action}`: `play-pause|next|prev|stop|volume-up|volume-down|mute`. 인증 필요(토큰/쿠키). 트레이 메뉴와 같은 공통 스크립트 `youtube/youtube-singleton.ps1`을 호출한다. `play-pause`는 유튜브가 없으면 공용 위젯 실행기로 위젯 창을 열어 재생하고, 있으면 토글한다.

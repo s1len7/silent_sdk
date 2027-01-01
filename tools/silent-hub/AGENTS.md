@@ -2,6 +2,16 @@
 
 README는 비개발자 표현으로 쓰고, 기술적인 내용은 이 문서에 적습니다.
 
+## 모든 기능의 기본 탑재 기준
+
+새 기능·수정은 아래 5개를 모두 만족해야 "탑재"로 본다. 세부 정본은 각 절과 루트 `AGENTS.md`다.
+
+1. **TUI·웹 동시 반영·단일 정본**: 같은 기능을 두 번 구현하지 말고 로직은 기존 정본 모듈(`core_*.py`, `macros.py` 등)이나 새 경로의 전용 모듈 하나에 두고, 화면은 `tui_*.py`·`web/`, 실행 경로는 공용 함수 하나를 쓴다. TUI·웹이 같은 선택 상태(`tui_pages.page_items`·`pageSel`→서버 `sel`)와 실행 대상을 공유하게 하고, 키 바인딩이 매체·플랫폼마다 다르면 힌트 줄도 같은 정본에서 나눈다(`PAGE_HINT`/`WEB_PAGE_HINT`처럼).
+2. **보안·인증·경계 기본값**: `GET`은 `read_allowed`, `POST`는 `_origin_ok()` → `authenticated()`를 기본으로 하고, 경로 입력은 `_m11_pick_root`·`_m11_resolve_inside` 같은 허용 루트 경계(`..`·심볼릭 링크 이탈 차단)를 재사용한다. 외부 CLI는 `shell=False` 허용 목록 경로 하나만 쓰고 토큰·프롬프트·응답 본문은 로그에 남기지 않는다.
+3. **비차단·경합·오류 가시성**: 느린 I/O·외부 호출은 비차단으로 처리하고 `rootGen`·`seq` 같은 세대·소유권 가드로 늦은 응답이 현재 상태를 덮지 않게 한다. 예외는 `except ...: pass`로 삼키지 않고(`silent-log` 준수) 안내 줄·로그로 원인을 드러낸다.
+4. **터미널·웹 UI 품질**: 80×24·60칼럼에서도 안내 줄과 선택 행이 밀리지 않게 한다. 선택 행 내부 `\x1b[0m`이 배경색을 끊지 않게 하고, 빈 목록 헤더는 강조하지 않으며, 웹 입력의 IME 조합(`isComposing`)·Ctrl/Cmd/Alt 단축키를 가로채지 않는다.
+5. **테스트·문서·검증**: 회귀 테스트를 `tests/`에 실제 CLI·외부 호출 없이(주입·더미 서버) 추가하고, 연관 `README.md`(`README.md`·`web/README.md`·`tests/README.md`)를 같은 커밋에서 고친다. JS 런타임이 없는 환경에서는 브라우저 실실행·Windows 실기 입력처럼 못 한 검증을 보고에 명시한다. 로컬 훅은 변경 파일 초경량, 전체 검증은 CI에서 한다.
+
 ## UI 원칙: TUI가 기본, GUI는 플랜 B
 
 - 이 도구의 기본 UI는 TUI(터미널)이다. 새 화면·기능은 반드시 터미널에서 먼저 동작하게 만들고, 웹·GUI는 그 다음이다.
@@ -41,7 +51,7 @@ README는 비개발자 표현으로 쓰고, 기술적인 내용은 이 문서에
 ## Settings 탭
 
 - `Settings` 탭은 `tray-config.json`을 단일 정본으로 테마(`tui.theme`)·음성 백엔드(`voice.backend`)·화면 전환키(`tui.keybindings`)·저사양 코드레인 기본값(`tui.rain`)·인증(로그인/토큰)을 한곳에서 편집한다.
-- `GET /api/settings`는 `read_allowed(query)`, `POST /api/settings`는 `authenticated(query)`를 검증한다. 저장은 `core.save_tui_settings()`가 검증 후 `_save_raw_config()`로 원자적 UTF-8(`.tmp` → `os.replace`) 저장하며, 잘못된 값은 400이고 파일을 바꾸지 않는다. 테마·전환키·`rain`의 읽기/쓰기 정본은 `core_tui_settings.py` 한 곳이고 `core.py`가 그대로 재수출한다.
+- `GET /api/settings`는 `read_allowed(query)`, `POST /api/settings`는 `authenticated(query)`를 검증한다. 저장은 `core.save_tui_settings()`가 검증 후 `_save_raw_config()`로 원자적 UTF-8(`.tmp` → `os.replace`) 저장하며, 잘못된 값은 400이고 파일을 바꾸지 않는다. 테마·전환키·`rain`의 읽기/쓰기 정본은 `core_tui_settings.py` 한 곳이다.
 
 ## 싱글톤 구조
 
@@ -95,9 +105,14 @@ Windows Sandbox는 상시 감독 서비스가 아니므로 `tray-config.json`의
 
 ## 음성 캡션 공유 계약
 
-- 음성 캡션의 정본은 `core_voice.py`의 캡션 계약(`CAPTION_STAGES`·`CAPTION_TTL`·`format_caption`·`write_voice_caption`/`read_voice_caption`/`clear_voice_caption`)과 공유 파일 `tmp/voice-caption.json`이다(`core.py`가 재수출). `wakeword.py`의 `set_stage`가 `stage`·`speaker`·`text`로 기록하고, 윈도우 오버레이 `control-chat-ui/caption.ps1`(인자 `-StatePath`, 상태 파일에서 `label`·`tone`·`expires_at`을 읽음)과 TUI Nexus 캡션(`tui.render_nexus_frame` → `core.voice_caption`)이 같은 기록을 읽는다.
+- 음성 캡션의 정본은 `core_voice.py`의 캡션 계약(`CAPTION_STAGES`·`CAPTION_TTL`·`format_caption`·`write_voice_caption`/`read_voice_caption`/`clear_voice_caption`)과 공유 파일 `tmp/voice-caption.json`이다. `wakeword.py`의 `set_stage`가 `stage`·`speaker`·`text`로 기록하고, 윈도우 오버레이 `control-chat-ui/caption.ps1`(인자 `-StatePath`, 상태 파일에서 `label`·`tone`·`expires_at`을 읽음)과 TUI Nexus 캡션(`tui.render_nexus_frame` → `core.voice_caption`)이 같은 기록을 읽는다.
 - 문구·발화자 접두사·최대 길이(`CAPTION_MAX_CHARS`=64)·줄바꿈 정규화·단계별 표시 시간·점 색(`recording`만 빨강)을 `wakeword.py`나 `caption.ps1`, `tui.py`에 따로 적지 않는다. 새 단계는 `CAPTION_STAGES`/`CAPTION_TTL`에만 추가한다.
 - TUI 캡션 줄은 `tui.nexus_caption_layout`이 스펙트럼·SYS 패널·시계·진단·힌트 줄을 피해 정하고 다른 오버레이들 뒤에 마지막으로 그린다. `caption.ps1`은 UTF-8 BOM + CRLF를 유지하고, 포커스 없음(`ShowWithoutActivation`·WS_EX_NOACTIVATE)과 클릭 통과(WS_EX_TRANSPARENT)를 핸들 생성 시점에 정한다.
+
+## 웹 위젯 창·유튜브 공용 실행 경로
+
+- Chrome 위젯 창(`--app=`)·탭 탐색과 포커스 이동은 `platform-windows/web-widget.ps1`(`Find-WebWidgetWindow`·`Select-WebWidgetWindow`), 창 열기는 `platform-windows/open-web-widget.ps1` 한 곳만 쓴다. Home Assistant(`home-assistant/open-ha-widget.ps1`)와 YouTube(`youtube/youtube-singleton.ps1`)가 이 실행기를 거친다.
+- `youtube-singleton.ps1`의 `play`/`on`/`toggle`과 `widget` 모드는 유튜브 창이 없을 때 모두 `open-web-widget.ps1 -Url <youtube.url> -TitlePattern 'YouTube' -MatchTab`로 세로 Chrome 앱 창을 연다. `Start-Process $Url`로 기본 브라우저의 일반 Chrome 창·탭을 여는 경로를 다시 만들지 않는다.
 
 ## 기존 기능 유지
 
