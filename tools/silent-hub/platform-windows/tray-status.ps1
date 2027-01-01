@@ -1265,7 +1265,10 @@ function Invoke-LayoutFix {
         if ($null -ne $cfg -and $null -ne $cfg.layoutFix -and $cfg.layoutFix.workspace) { $wsName = [string]$cfg.layoutFix.workspace }
         $cli = "$env:ProgramFiles\PowerToys\PowerToys.WorkspacesCLI.exe"
         if (-not (Test-Path -LiteralPath $cli)) { Show-TrayNotice 'PowerToys WorkspacesCLI를 찾지 못했습니다.' 'Warning'; return }
-        Start-Process conhost.exe -ArgumentList '--headless', $cli, 'launch', '--name', $wsName, '--timeout', '60'
+        # layout-fix.ps1 launches the workspace (move), then adjusts each
+        # window to its saved rect (cross-DPI moves rescale the size).
+        $fixScript = Join-Path $coreDir 'platform-windows\layout-fix.ps1'
+        Start-Process conhost.exe -ArgumentList '--headless', 'powershell.exe', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $fixScript, '-Workspace', $wsName
     } catch { Write-TrayError 'layout-fix' $_ }
 }
 
