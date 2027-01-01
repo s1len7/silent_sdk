@@ -38,7 +38,7 @@ Hermes Agent가 이 저장소에서 읽는 위치와, Hermes 홈 폴더 구조�
 ├─ config.yaml           # 설정 (모델·터미널·TTS 등, 비밀값 제외)
 ├─ .env                         # API 키와 비밀값
 ├─ auth.json               # OAuth 자격 증명 (Nous Portal 등)
-├─ SOUL.md                   # 에이전트 정체성·말투 (시스템 프롬프트 1번 자리)
+├─ SOUL.md                   # Hermes 홈 로컬 페르소나 (매 실행 시 읽음, 저장소 루트 SOUL.md와 별개·자동 동기화 없음)
 ├─ memories/               # 영구 기억 (MEMORY.md, USER.md)
 ├─ skills/                   # 스킬 (<분류>/<이름>/SKILL.md)
 ├─ cron/                       # 예약 작업
@@ -65,7 +65,8 @@ Hermes Agent가 이 저장소에서 읽는 위치와, Hermes 홈 폴더 구조�
 
 - 우선순위는 `.hermes.md`(`HERMES.md`도 같은 파일) → `AGENTS.override.md` → `AGENTS.md` → `CLAUDE.md` → `.cursorrules` 순이며, 세션마다 하나만 읽는다.
 - `AGENTS.md`는 루트부터 작업 폴더까지, 하위 폴더 것을 순서대로 합쳐 읽는다.
-- `SOUL.md`는 프로젝트에 두지 않는다. Hermes 홈 폴더 것만 읽는다.
+- Hermes는 프로젝트 폴더의 `SOUL.md`를 읽지 않는다. Hermes가 읽는 `SOUL.md`는 Hermes 홈 폴더 것(`%LOCALAPPDATA%\hermes\SOUL.md`, `HERMES_HOME`이 있으면 그 폴더) 하나뿐이다.
+- 저장소 루트 [`SOUL.md`](../SOUL.md)는 모든 에이전트 공통 페르소나 정본이지만 Hermes용 파일이 아니며, Hermes 홈 `SOUL.md`와 자동으로 동기화되지 않는다. 루트 `SOUL.md`의 `공통 페르소나`를 Hermes에 적용하려면 Hermes 홈 `SOUL.md`에 사람이 직접 반영해야 한다.
 
 ## 참고
 
