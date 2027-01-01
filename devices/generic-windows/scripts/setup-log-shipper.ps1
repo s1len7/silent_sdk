@@ -34,16 +34,25 @@ $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot '..\..\_shared\lib-sdk-prefix.ps1')
 . (Join-Path $PSScriptRoot '..\..\_shared\lib-env-file.ps1')
 
-# Receive endpoint comes from SILENT_INBOX_URL (env or repo .env); never hardcode the real address.
+# Receive endpoint and write-only token come from env or repo .env; never hardcode them.
+# Write-only token: it can submit a log, never read one back.
 $script:LogUrl = $env:SILENT_INBOX_URL
-if (-not $script:LogUrl) {
+$script:LogToken = $env:SILENT_INBOX_TOKEN
+if (-not $script:LogUrl -or -not $script:LogToken) {
     $dir = $PSScriptRoot
     while ($dir) {
         $envFile = Join-Path $dir '.env'
         [void](Initialize-EnvFile -EnvFile $envFile)
         if (Test-Path $envFile) {
-            $line = Get-Content $envFile | Where-Object { $_ -match '^SILENT_INBOX_URL=' } | Select-Object -First 1
-            if ($line) { $script:LogUrl = $line -replace '^SILENT_INBOX_URL=', ''; break }
+            if (-not $script:LogUrl) {
+                $line = Get-Content $envFile | Where-Object { $_ -match '^SILENT_INBOX_URL=' } | Select-Object -First 1
+                if ($line) { $script:LogUrl = ($line -replace '^SILENT_INBOX_URL=', '').Trim().Trim('"').Trim("'") }
+            }
+            if (-not $script:LogToken) {
+                $line = Get-Content $envFile | Where-Object { $_ -match '^SILENT_INBOX_TOKEN=' } | Select-Object -First 1
+                if ($line) { $script:LogToken = ($line -replace '^SILENT_INBOX_TOKEN=', '').Trim().Trim('"').Trim("'") }
+            }
+            if ($script:LogUrl -and $script:LogToken) { break }
         }
         $parent = Split-Path $dir -Parent
         if ($parent -eq $dir) { break }
@@ -54,12 +63,6 @@ if (-not $script:LogUrl) {
 if ($script:LogUrl -and $script:LogUrl.Contains('<synology-ddns>')) {
     $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..')).Path
     $script:LogUrl = $script:LogUrl.Replace('<synology-ddns>', (Get-LeetSdkPrefix $repoRoot))
-}
-# Default endpoint is the public wrapping entry point (not a personal
-# address), so a fresh device without .env still ships its log instead of
-# leaving it queued. SILENT_INBOX_URL above still wins when set.
-if (-not $script:LogUrl) {
-    $script:LogUrl = 'https://silent-inbox.s1lentium.workers.dev/api/log'
 }
 # Debug session id left by setup-debug-inbox.ps1 (id only, no code), so the
 # arrival notice can name the session. Stale ids older than 24h are ignored.
@@ -74,8 +77,6 @@ if (Test-Path $sessionFile) {
         }
     } catch { $script:DebugSession = '' }
 }
-# Write-only token: it can submit a log, never read one back.
-$script:LogToken = 'zdXTcDCuZ09cDs_NmJ9pOsVRXL7NE8Wf' # secret-ok: intentional, tracked in improvement item 1.1
 $script:PublicKeyModulus = '1lNA+kA4BaPBX2xTDs3SJh38gVwF+bcd0G6y6j6TJqualzCVEW9954is/Wh/EysmyEIM8FGbEYf+NpDVZGPat2x1TUJkDQ+SOnaZQixmhEE45bvcCg6aQbKz07bb4VCpeDPKtjTinRRS3LMYTL0O+eOpzB82JznmqUum4+slDZWTIv77wecNQbRZMxcDzXI8CfyY+Xd80nXXIhI5s+HLtMPUQxTlcCN6MTErDdcmOCGpscvc7Rdgie8h/rB0/MG0nPeDQ30PmuJTaL5lO/cZxUqzfYO017RD8qyL1QIgQA0Z4SQ3mDQM9qFudXdI3IFiMNwX8A26ChZsnTGBYP0BoUSIWqEbXcfEPgpp8+q6fVuS212jY7kxe+rb6Igpl8Y7sjsnlj7cdR2n1ZVHc97MVe1U8nym3N20D1iJmc3gB2Fc1ZCAVKvXDg0GtR9suMuzZrXGu319yGGOycpuA033hnuHKXAaymS7ifetDumBG3blKDpbXv54AmsDimRRm1Dn'
 $script:Sendm8Form = if ($env:SILENT_LOG_SENDM8_FORM) { $env:SILENT_LOG_SENDM8_FORM } else { 'k5bxm5rbvq' }
 $script:QueueDir = Join-Path $env:LOCALAPPDATA 'silent-sdk\log-queue'
@@ -203,6 +204,7 @@ function ConvertTo-LogBundle([string]$SourceDir, [string]$Failed) {
 
 function Send-QueuedLog($InfoFile) {
     if (-not $script:LogUrl) { Write-Host 'Setup log: SILENT_INBOX_URL not set; bundle stays queued'; return $false }
+    if (-not $script:LogToken) { Write-Host 'Setup log: SILENT_INBOX_TOKEN not set; bundle stays queued'; return $false }
     $info = [IO.File]::ReadAllText($InfoFile.FullName) | ConvertFrom-Json
     $payloadFile = Join-Path $script:QueueDir "$($info.receipt).enc"
     if (-not (Test-Path $payloadFile)) {

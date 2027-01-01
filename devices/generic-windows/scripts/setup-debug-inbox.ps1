@@ -24,20 +24,27 @@ if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
     }
 }
 
-# Public wrapping entry point (not a personal address). Override with
-# -InboxUrl or SILENT_INBOX_URL (env or repo .env); SILENT_INBOX_URL wins
-# over the default, -InboxUrl wins over both.
-$defaultInboxUrl = 'https://silent-inbox.s1lentium.workers.dev'
+# Inbox URL comes from -InboxUrl or SILENT_INBOX_URL (env or repo .env);
+# -InboxUrl wins when both are set. The write-only log token comes from
+# SILENT_INBOX_TOKEN (env or repo .env). Never hardcode either value.
 if (-not $InboxUrl) { $InboxUrl = $env:SILENT_INBOX_URL }
-if (-not $InboxUrl) {
+$logToken = $env:SILENT_INBOX_TOKEN
+if (-not $InboxUrl -or -not $logToken) {
     . (Join-Path $PSScriptRoot '..\..\_shared\lib-env-file.ps1')
     $dir = $PSScriptRoot
     while ($dir) {
         $envFile = Join-Path $dir '.env'
         [void](Initialize-EnvFile -EnvFile $envFile)
         if (Test-Path $envFile) {
-            $line = Get-Content $envFile | Where-Object { $_ -match '^SILENT_INBOX_URL=' } | Select-Object -First 1
-            if ($line) { $InboxUrl = $line -replace '^SILENT_INBOX_URL=', ''; break }
+            if (-not $InboxUrl) {
+                $line = Get-Content $envFile | Where-Object { $_ -match '^SILENT_INBOX_URL=' } | Select-Object -First 1
+                if ($line) { $InboxUrl = ($line -replace '^SILENT_INBOX_URL=', '').Trim().Trim('"').Trim("'") }
+            }
+            if (-not $logToken) {
+                $line = Get-Content $envFile | Where-Object { $_ -match '^SILENT_INBOX_TOKEN=' } | Select-Object -First 1
+                if ($line) { $logToken = ($line -replace '^SILENT_INBOX_TOKEN=', '').Trim().Trim('"').Trim("'") }
+            }
+            if ($InboxUrl -and $logToken) { break }
         }
         $parent = Split-Path $dir -Parent
         if ($parent -eq $dir) { break }
@@ -49,8 +56,18 @@ if ($InboxUrl -and $InboxUrl.Contains('<synology-ddns>')) {
     $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..')).Path
     $InboxUrl = $InboxUrl.Replace('<synology-ddns>', (Get-LeetSdkPrefix $repoRoot))
 }
-$InboxUrl = $InboxUrl.Trim().Trim('"').Trim("'")
-if (-not $InboxUrl) { $InboxUrl = $defaultInboxUrl }
+if ($InboxUrl) { $InboxUrl = $InboxUrl.Trim().Trim('"').Trim("'") }
+if ($logToken) { $logToken = $logToken.Trim().Trim('"').Trim("'") }
+if (-not $InboxUrl) {
+    Write-LogConsole 'debug-inbox' 'SKIP (SILENT_INBOX_URL not set)'
+    $global:SetupStepSkipped = $true
+    return
+}
+if (-not $logToken) {
+    Write-LogConsole 'debug-inbox' 'SKIP (SILENT_INBOX_TOKEN not set)'
+    $global:SetupStepSkipped = $true
+    return
+}
 # SILENT_INBOX_URL may point at the log endpoint; the page base is its origin.
 $InboxUrl = $InboxUrl -replace '/api/log$', ''
 $InboxUrl = $InboxUrl.TrimEnd('/')
@@ -65,13 +82,6 @@ try {
     if ($InboxUrl -notmatch '^https://' -and $InboxUrl -notmatch '^http://(127\.0\.0\.1|localhost)(:|/|$)') {
         throw 'inbox URL must be https'
     }
-    # Write-only token lives in the sibling shipper; read it from there so
-    # the value exists in exactly one file. Never print it.
-    $shipper = Join-Path $PSScriptRoot 'setup-log-shipper.ps1'
-    $match = Select-String -Path $shipper -Pattern "LogToken = '([^']+)'" | Select-Object -First 1
-    if (-not $match) { throw 'log token not found in setup-log-shipper.ps1' }
-    $logToken = $match.Matches[0].Groups[1].Value
-
     $bytes = New-Object byte[] 18
     [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
     $code = [Convert]::ToBase64String($bytes).Replace('+', '-').Replace('/', '_').TrimEnd('=')
