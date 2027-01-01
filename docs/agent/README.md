@@ -43,20 +43,12 @@ docs/
 
 - 슬래시 명령(`/<명령>`)은 모두 `.agents/skills/` 스킬로 통합했다. `.agents/skills/<명령>/SKILL.md`를 부르며 별칭(`/18` → `prevent`, `/pend` → `pending-commits` 등)도 별칭 스킬로 남아 있다.
 - `.claude/` 정션 연결, 전역(`~/`) 연동, 에이전트별 읽기·복사 방식의 전체 설계는 AI 에이전트 워크스페이스 문서 구조(`docs/architecture/agent-workspace-structure.md`)를 본다.
-- 스킬을 쓰는 스크립트는 `.agents/skills/`가 없어도 실패하지 않게 만든다.
 
 ## 지침·규칙·스킬 상하관계
 
-- **충돌 시 우선순위 (강제력 3단계)**: `지침(AGENTS.md) > 규칙(rules/) > 스킬(skills/)`. 스킬 안의 편의 절차가 규칙·지침과 충돌하면 항상 상위(규칙·지침)가 우선한다.
-- **공통 성격(SOUL.md)**: 루트 [SOUL.md](../../SOUL.md)의 `공통 페르소나` 절은 모든 에이전트에 공통으로 적용한다. 에이전트별 페르소나 문서(장비별 `SOUL.md`·`IDENTITY.md` 등)와 어긋나면 루트 `SOUL.md`를 우선한다.
-- **공통 정체성(IDENTITY.md)**: 루트 [IDENTITY.md](../../IDENTITY.md)는 이름·`Character`·`Vibe`·서명 `Emoji` 같은 정체성 사실값을 담는다. 이름은 문서에 하드코딩하지 않고 읽는 에이전트가 프로세스명 등 자신이 아는 이름으로 적용한다.
-- **폴더·참조 구조 (병렬 N:M)**: `지침(AGENTS.md)` 아래 `(규칙 | 스킬)`이 병렬로 놓인다.
-  - 지침 라우팅 표가 상황에 맞는 규칙과 작업용 스킬을 각각 가리킨다.
-  - 스킬은 특정 규칙 하나에만 종속되지 않고 여러 규칙의 제약을 동시에 받는다.
-- **"가능한데 미확인으로 끝난" 문제 진단 기준**:
-  - 방법은 아는데 생략함 → **규칙** 보강 (완료·검증 조건)
-  - 도구·우회 경로를 몰라 못 함 → **스킬** 보강 (검증 명령·절차)
-  - 어느 규칙·스킬을 읽을지 못 찾음 → **지침** 보강 (`AGENTS.md` 라우팅)
+`지침(AGENTS.md)` 아래 `규칙(docs/agent/rules/)`과 `스킬(.agents/skills/)`이 병렬로 놓인다. 지침 라우팅 표가 상황에 맞는 규칙과 작업용 스킬을 각각 가리키며, 스킬은 특정 규칙 하나에만 종속되지 않고 여러 규칙의 제약을 동시에 받는다.
+
+충돌 시 우선순위와 "가능한데 미확인으로 끝난" 문제의 진단 기준은 [verification-and-security.md §6](rules/verification-and-security.md#6-규칙-기록-판단-및-상주-프로세스-수명)에, 문서 계층 정의와 공통 성격·정체성 기준은 [AGENTS.md](../../AGENTS.md)·[SOUL.md](../../SOUL.md)·[IDENTITY.md](../../IDENTITY.md)에 있다.
 
 ```mermaid
 flowchart TB
@@ -88,7 +80,7 @@ flowchart TB
 
 ## 스킬 목록
 
-스킬별 쓰는 때·출처·라이선스 표는 [skills/README.md](../../.agents/skills/README.md)가 단일 정본이다. `python3 tools/list-skills/list_skills.py --write`가 각 `SKILL.md` frontmatter와 `docs/agent/skills-lock.json`에서 자동 생성하므로 직접 고치지 않는다(조회: `python3 tools/list-skills/list_skills.py --origin <origin>`).
+스킬별 쓰는 때·출처·라이선스 표는 [skills/README.md](../../.agents/skills/README.md)가 단일 정본이다. 이 문서는 `python3 tools/list-skills/list_skills.py --write`가 각 `SKILL.md` frontmatter와 `docs/agent/skills-lock.json`, 루트 `skills-lock.json`에서 생성한다(조회: `python3 tools/list-skills/list_skills.py --origin <origin>`).
 
 `skill-creator`는 이름이 같은 스킬이 둘 있다. Claude Code는 전역 플러그인 원본(`example-skills:skill-creator`)을 참조하고, 나머지 에이전트는 이 저장소 공유본을 참조한다. 전역 `~/.agents/skills/skill-creator/` 원본은 공유본보다 우선하지 않는다.
 
@@ -96,12 +88,4 @@ flowchart TB
 
 ## 새 스킬을 추가할 때
 
-- 같은 도메인의 절차가 여러 개면 도메인 묶음 스킬 하나에 `SKILL.md`(색인)와 `steps/`·`references/`로 나눠 두고, 묶음 `SKILL.md`의 표에서 각 파일로 링크한다. 단계·참고 파일은 `SKILL.md`가 아니므로 frontmatter `name` 일치 검사 대상이 아니다.
-- 원본은 `.agents/skills/<이름>/SKILL.md`에 둔다. frontmatter에 `name`(폴더 이름과 같게, 영문 소문자·숫자·하이픈), `description`, `metadata`(`author`·`origin`: `custom` / `adapted` / `external`, 외부·참고 시 `source` URL)를 넣고, 본문은 한글로 쓴다.
-- 외부에서 가져온 스킬(`adapted`·`external`)은 `docs/agent/skills-lock.json`에 이름·출처 커밋·라이선스·도입일·로컬 해시를 등록한다(출처 URL은 frontmatter `source`가 정본).
-- skills CLI로 프로젝트 범위에 설치한 외부 스킬은 원본 그대로 두고 루트 `skills-lock.json`에만 기록한다(frontmatter `metadata`를 고치지 않는다). `list-skills`는 이 기록을 `external`(락 등록)로 분류한다.
-- 외부 원본을 고치지 않고 그대로 두는 스킬은 `.agents/skills/<이름>/upstream/`에 원문을, 같은 폴더의 `SKILL.md`에는 한글 진입점과 `metadata.source`를, `UPSTREAM.md`에는 출처 커밋·라이선스·검토 결과를 둔다. `SKILL_DIR`은 `upstream/`이다.
-- `description`은 쓰는 작업을 좁고 구체적으로 적는다. 넓으면 상관없는 작업에서도 본문을 불러와 토큰이 낭비된다.
-- 스킬에는 규칙을 다시 적지 말고 절차만 담는다. 스킬과 규칙·지침이 충돌하면 위 `지침·규칙·스킬 상하관계`의 우선순위를 따르고, 충돌을 보고한 뒤 스킬을 고친다.
-- 내용은 실제 작업에서 얻은 것만 담는다. 모델이 이미 아는 일반 지식이나 해보지 않은 추측은 넣지 않는다.
-- 만드는 절차는 [skill-creator](../../.agents/skills/skill-creator/SKILL.md)를 따른다.
+새 스킬 규칙(원본 위치, frontmatter, 묶음 스킬 구조, `skills-lock`·`upstream/` 배치, `description` 범위, 목록 생성)은 [device-and-setup.md §3](rules/device-and-setup.md#3-silent_sdk-구조-및-에이전트-파일)에, 만드는 절차는 [skill-creator](../../.agents/skills/skill-creator/SKILL.md)에 있다.

@@ -42,13 +42,15 @@ curl -fsS -X POST https://<도메인>/run \
 | `pickle_chat_read` | 워터마크 이후 새 메시지만 읽기 |
 | `pickle_chat_close` | 종료 메시지 후 세션 닫기. 닫힌 ID 재사용 불가 |
 
+호출 규칙(포커스·클립보드 주의, `desktop` 사용 중 호출 금지, 두 통로 동시 사용 금지)은 [control-chat-ui 스킬](../../../.agents/skills/control-chat-ui/SKILL.md)과 [device-and-setup.md §1](../../../docs/agent/rules/device-and-setup.md#1-장비-작업-방식)에 있다.
+
 - 세션 상태는 `chat_session.json`(git 제외)에 저장한다.
-- 전송은 창 포커스와 클립보드를 건드린다. 사용자가 desktop을 쓰는 중에는 호출하지 않는다.
+- 전송은 창 포커스와 클립보드를 건드린다.
 - 사용량 한도(매일 04:00 KST 충전) 중에는 `quota_limited` 오류를 돌려준다.
 - 역방향 프록시가 약 60초에서 끊으므로 도구 호출 전체(상태 확인·기준선 읽기·전송·답 폴링)에 55초 마감 시간을 건다. `timeout_seconds`(기본 30초, 최대 45초)는 그 예산 안에서 답을 기다리는 시간이다. 답이 늦으면 `timed_out=true`로 돌아오고 `pickle_chat_read`로 이어 읽는다. 화면 확인 간격(`poll_seconds`) 기본값은 3초다.
 - 세션 상태는 전송 전에 먼저 저장한다. 전송 결과가 불명(워커 제한 시간 초과)이면 `send_unknown=true`로 돌아오고 세션이 유지돼, 다시 열어도 중복 전송되지 않는다. 전송이 확실히 실패한 경우에만 세션을 되돌린다.
 - 워커 요청마다 식별자(`request_id`)를 넣고 결과 파일도 식별자별로 나눠 대조하므로, 제한 시간을 넘긴 이전 워커의 낡은 결과가 다음 호출에 섞이지 않는다. 전송은 중복 실행을 막기 위해 다시 깨우지 않는다. 요청·결과 임시 파일은 본문이 남지 않게 사용 후 지우고, 제한 시간 초과 시 요청 파일은 본문 없는 무효 요청으로 덮는다.
-- 주의: 로컬 `control-chat-ui` MCP와는 잠금이 공유되지 않는다. 두 통로를 동시에 쓰면 같은 피클 창에 붙여넣기가 끼어들 수 있으니 한 번에 한 통로만 쓴다.
+- 주의: 로컬 `control-chat-ui` MCP와는 잠금이 공유되지 않는다. 두 통로를 동시에 쓰면 같은 피클 창에 붙여넣기가 끼어들 수 있다.
 - 입력란에 사용자가 쓰던 글이 있으면 워커가 `input_not_empty`로 중단하고 붙여넣지 않는다.
 - 워커 예약 작업 `pickle-chat worker`는 고정 요청 파일(`%TEMP%\pickle-chat\request.json`)을 가리키게 한 번만 등록한다. 브리지 프로세스(Medium 토큰)는 SSH(High)에서 만든 예약 작업을 수정할 수 없어, 요청마다 작업을 다시 등록하는 방식은 통하지 않는다. 등록이 없으면 도구가 등록을 시도하고, 권한이 막히면 `chat worker task not registered` 오류를 돌려준다. 그때는 관리자 권한 또는 SSH 세션에서 아래를 한 번 실행한다.
 
@@ -79,7 +81,7 @@ half-duplex 흐름은 `open` → `send` → (pending이면 `read` 폴링) → �
 - 전송 중복 방지: 진행 중인 턴이 있으면 새 전송을 `turn_in_progress`로 거부한다. `client_turn_id`(멱등 키)가 같은 재시도는 재전송 없이 현재 상태를 돌려준다(최근 20개 턴까지 기억). 상태는 전송 전에 먼저 저장한다.
 - 브리지가 재시작돼 워커 스레드가 사라진 턴은 `status=unknown`, `error=interrupted_by_restart`로 표시하고 자동 재전송하지 않는다. 실패(error/unknown)한 턴의 사용자 메시지는 다음 전송 이력에서 제외되므로 같은 지시가 두 번 실행되지 않는다. 세션은 유지되므로 다음 메시지를 새로 보낼 수 있다. 에이전트별 제한 시간(agent-bridge 설정, 기본 300초)에 여유를 더한 마감 시간을 넘긴 pending 턴도 `unknown`으로 만료 처리한다. 만료·강제 종료 뒤에는 옛 에이전트 호출이 아직 돌고 있을 수 있어 새 턴과 겹칠 수 있다.
 - middleware 토큰은 `tools/silent-hub/agent-bridge`의 기존 값(환경변수 `AGENT_BRIDGE_TOKEN` → `secrets.local.json` → `config.json` 순)을 읽기만 하고, 로그·감사 기록에 남기지 않는다. 감사 로그에는 시각·도구 이름·성공 여부·클라이언트 IP만 남고 본문·토큰은 남지 않는다. `config.json`에 `"agent_chat_enabled": false`를 넣으면 에이전트 도구를 노출하지 않는다. `agent_chat_enabled`가 없으면 옛 이름 `hermes_chat_enabled`를 따르고, 둘 다 있으면 `agent_chat_enabled`가 우선한다.
-- Hermes 기본 모델이 `agent-bridge` 모델로 설정돼 있으면 순환 호출이 된다. 기본 모델은 agent-bridge 밖의 모델이어야 한다. Junie·Cline·Freebuff처럼 데이터 제공 정책이 있는 에이전트에게는 공개·무위험 자료만 보낸다.
+- Hermes 기본 모델이 `agent-bridge` 모델로 설정돼 있으면 순환 호출이 된다. 기본 모델은 agent-bridge 밖의 모델이어야 한다.
 
 ## MCP 클라이언트 캡션(연결·실행·해제)
 

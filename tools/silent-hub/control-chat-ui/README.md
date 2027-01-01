@@ -77,11 +77,13 @@ python tools/silent-hub/control-chat-ui/server.py --cli read --profile kakao --r
 
 ## 주의
 
-- **기본 전송 경로(`send_mode` 미지정 프로필)**: 창을 앞으로 가져와 포커스하고 클립보드를 덮는 방식이다 (`ShowWindow(hWnd, 9)` + `SetForegroundWindow` + `SendKeys`). 사용자가 `desktop`을 쓰는 중에는 이 경로를 쓰는 `chat_send`를 호출하지 않는다.
+호출 규칙(포커스·클립보드 주의, `desktop` 사용 중 호출 금지, 프로필 수정 범위)은 [control-chat-ui 스킬](../../../.agents/skills/control-chat-ui/SKILL.md)에 있다.
+
+- **기본 전송 경로(`send_mode` 미지정 프로필)**: 창을 앞으로 가져와 포커스하고 클립보드를 덮는 방식이다 (`ShowWindow(hWnd, 9)` + `SetForegroundWindow` + `SendKeys`).
 - **비포커스 대안**: 최소화 해제는 `ShowWindow(hWnd, 4)`(`SW_SHOWNOACTIVATE`)로 포커스 없이 시도할 수 있고, 프로필에 `"send_mode": "uia_patterns"`를 두면 `ValuePattern.SetValue`·`InvokePattern.Invoke`로 포커스·클립보드 없이 전송한다 (`muse` 적용, 앱별 지원 여부는 `inspect` 실측 필요). 최소화 상태의 WebView2는 `Invoke`를 무시하므로 `uia_patterns` 전송은 먼저 `ShowWindow(hWnd, 4)`로 활성화 없이 창을 복원한다.
 - **WebView2(Composition) 앱**: `profiles/<이름>.json`에 `"webview2": true`를 두면 앱의 자식 `msedgewebview2.exe` 프로세스가 소유한 숨은 `Chrome_RenderWidgetHostHWND`를 찾아 `WM_GETOBJECT`로 UIA 트리를 읽는다. `--force-renderer-accessibility`나 `--remote-debugging-port`(CDP)는 필요 없다.
 - **비포커스 전송(`send_mode: "uia_patterns"`)**: 입력란 `ValuePattern.SetValue`와 전송 버튼 `InvokePattern.Invoke`로 창 포커스·클립보드·마우스 좌표를 쓰지 않고 전송한다 (`muse` 프로필 적용). WebView2 UIA는 `SetValue` 한 호출이 한 박자 늦게 반영되므로 입력·복원 모두 같은 값을 두 번 호출해 반영하고, 입력 직후 재렌더로 DOM 노드가 교체될 수 있어 전송 버튼을 `Invoke` 직전에 한 번 더 조회한다. 전송 준비 실패는 `input value mismatch`·`send button missing`·`send button not enabled`·`send button not invokable`로 구분해 반환하고, 기존 초안이 있으면 실패 후 원래 값으로 복원한다. 채팅 행은 `chat_row.name_regex`로 고르고 `strip_prefix_regex`로 화자 접두사를 뺄 수 있다. 접두사 없는 최신 말풍선·구성 요소 메시지는 `chat_row.group_rules`의 `class_regex`(선택: `require_button_name_regex`로 메시지 그룹 확인, `exclude_text_regex`로 라벨·토큰 표시 제외)로 읽는다. 기존 프로필은 기본 포커스·클립보드 경로를 유지한다.
-- 앱 업데이트로 UIA 구조가 바뀔 수 있으므로, 전송 실패 시 `inspect`로 실제 컨트롤을 확인한 뒤 해당 `profiles/<이름>.json`만 수정한다.
+- 앱 업데이트로 UIA 구조가 바뀔 수 있다. `inspect`는 실제 컨트롤을 덤프해 프로필(`profiles/<이름>.json`) 셀렉터를 확인하는 도구다.
 - **전송 진단(`diagnostics`)**: `chat_send` 결과에 단계별 진단 배열이 함께 온다 (창·입력란·버튼 발견, 패턴 목록, 포그라운드·포커스, 붙여넣기 후 입력란 일치, 전송 동작, 검증 결과, 클립보드 복원). 본문은 남기지 않고 길이·해시만 기록한다. 레거시 경로는 창을 포그라운드로 못 가져오면 붙여넣기 전에 중단하고, 붙여넣기가 입력란에 닿지 않으면 전송 버튼을 누르지 않고 중단한다. `Pickle` 입력란(`RichEditBox`)은 `Text`·`ScrollItem` 패턴만 있어 비포커스 전송이 불가능하고 레거시 경로만 쓸 수 있다 (2026-12-27 실측).
 
 ## 카카오톡 프로필 주의
@@ -89,7 +91,7 @@ python tools/silent-hub/control-chat-ui/server.py --cli read --profile kakao --r
 - 카카오톡은 UIA 컨트롤 트리를 주지 않아 전용 백엔드(`backends/kakao_win32.py`)를 쓴다. 채팅 목록 검색으로 방을 열고, Ctrl+A·Ctrl+C 복사 텍스트를 파싱한다. 방을 열면 읽음 처리된다.
 - 읽기 전용이다. `chat_send`는 서버와 백엔드 양쪽에서 거부한다.
 - `chat_read`에 `room`(별칭 또는 정확한 제목)을 주면 그 방을 읽고, 비우면 허용 목록과 열린 방 목록을 반환한다. 허용 목록에 없는 방은 읽지 않는다.
-- 방 열기는 카카오톡 창을 앞으로 가져온다. 사용자가 desktop을 쓰는 중에는 호출하지 않는다.
+- 방 열기는 카카오톡 창을 앞으로 가져온다.
 - 카카오톡 26.11 기준(입력칸 클래스 `Edit`, 칩 바 위치 변동 대응). 앱 업데이트로 깨지면 `chat_inspect`로 자식 창 클래스를 확인한다.
 
 
@@ -130,9 +132,9 @@ MCP 캡션(`remote-mcp/mcp_caption.py`)과 같은 PID 파일을 쓴다).
 
 ## 웨이크워드 답변 인지 흐름
 
-답변 도착은 폴링만으로 확인하지 않는다. 프로필 `reply_signal_glob` 파일
+답변 인지는 폴링과 별개로 프로필 `reply_signal_glob` 파일
 (뮤즈: `%LOCALAPPDATA%/Packages/Facebook.Muse_*/LocalState/HatchEmbedDurableCache/chat-main-transcript.bin`)의
-변경(mtime·크기)을 신호로 쓰고, 내용은 읽지 않는다. 신호가 오면 `read`를 한 번만 돌려
+변경(mtime·크기)을 신호로 쓴다. 내용은 읽지 않는다. 신호가 오면 `read`를 한 번만 돌려
 새 답인지 확인하고, 10초 동안 신호가 없으면 기존 폴링으로 복귀한다.
 이 신호 파일은 메인 대화 전용이다. 2026-12-30 실기 시험에서 사이드 채팅 전송·답장으로는
 갱신되지 않아, 사이드 채팅 답변 인지는 폴링 폴백으로 동작한다.
