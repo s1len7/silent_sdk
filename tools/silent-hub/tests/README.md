@@ -25,4 +25,6 @@ remote-mcp 쪽은 `tools/silent-hub/remote-mcp/tests/test_contract_matrix.py`가
 
 빈 match 전체 프로세스 매칭·살상 방지 회귀 테스트(`test_empty_match_guard.py`): `tray-config.json`의 `OpenUltron`·`windows-mcp`처럼 `process`·`match`가 모두 빈 서비스가 명령줄이 있는 모든 프로세스와 일치해 무관한 프로세스를 종료할 수 있던 문제를 고정합니다. 빈·공백 `match`에서 `core_status.find_matches`가 항상 `[]`를 돌려주는지, `build_status`가 포트 전용 서비스에 다른 프로세스 pid를 싣지 않는지, `core_service.stop_service`가 빈 `match` 서비스의 pid를 계산·종료하지 않고(Windows 분기에서도 `Stop-Process` 미생성, task 중지는 유지) 포트·match·task 교차 제약을 `tray-config.schema.json`이 검사하는지, 트레이 `Test-ModuleRunning`·`Get-ServiceInfo`와 코어 liveness 규칙이 일치하는지 검증합니다.
 
+서비스 상위 의존(`dependsOn`) 회귀 테스트(`test_depends_on_status.py`): 하위 브리지(`slack@agent-bridge`·`agentpeerchat@agent-bridge`·`discord@agent-bridge`·`reason@agent-bridge`)가 `dependsOn: agent-bridge`를 갖는지와 스키마의 `dependsOn` 검증·`load_config` 전달을 확인하고, `build_status`가 상위 꺼짐일 때 `dependencyDown=True`(상위 켜짐·상위 없음·`dependsOn` 없음은 `False`)를 계산하는지, `! WARN` 배지와 `· 상위 꺼짐 (<상위명>)` 문구가 Services 페이지·Monitor(넓은 화면·카드·1줄)에 표시되며 기존 서비스 표시는 바뀌지 않는지 검증합니다.
+
 Run in CI by the `Python unit tests` job (`.github/workflows/static-checks.yml`) with `python3 -m unittest discover -s tools/silent-hub/tests`.

@@ -33,6 +33,8 @@ def _rows(view, status, pal, color_on, checked=None):
         out = []
         for sv in status.get("services") or []:
             sub = "켜짐" if sv.get("alive") else ("꺼짐(의도적)" if sv.get("expectedOff") else "꺼짐")
+            if sv.get("dependencyDown"):
+                sub += f" · 상위 꺼짐 ({sv.get('dependsOn') or '-'})"
             if sv.get("port"):
                 sub += f" · 포트 {sv['port']}" + (" 응답" if sv.get("portOk") else " 무응답")
             if sv.get("taskState"):

@@ -47,6 +47,8 @@ def _status_badge(svc, color_on=False, palette=None):
     if svc.get("pending"):
         return _c("~ PROC", _fg_code(pal["warn"], True), color_on)
     if svc["alive"] and (svc["port"] <= 0 or svc["portOk"]):
+        if svc.get("dependencyDown"):
+            return _c("! WARN", _fg_code(pal["warn"], True), color_on)
         return _c("* OK  ", _fg_code(pal["ok"], True), color_on)
     if svc["alive"]:
         return _c("! WARN", _fg_code(pal["warn"], True), color_on)
@@ -216,8 +218,10 @@ def render_frame(
     now_full = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     now_short = datetime.datetime.now().strftime("%H:%M:%S")
 
-    ok_cnt = sum(1 for s in all_rows if s["alive"] and (s["port"] <= 0 or s["portOk"]))
-    warn_cnt = sum(1 for s in all_rows if s["alive"] and not (s["port"] <= 0 or s["portOk"]))
+    ok_cnt = sum(1 for s in all_rows if s["alive"] and (s["port"] <= 0 or s["portOk"])
+                 and not s.get("dependencyDown"))
+    warn_cnt = sum(1 for s in all_rows if s["alive"] and (
+        not (s["port"] <= 0 or s["portOk"]) or s.get("dependencyDown")))
     down_cnt = sum(1 for s in all_rows if not s["alive"] and not s["expectedOff"])
 
     if update_info:
@@ -273,11 +277,16 @@ def render_frame(
         "off": _fg_code(pal["off"]),
     }
 
+    def _dep_note(svc):
+        if svc.get("dependencyDown"):
+            return f" · 상위 꺼짐 ({svc.get('dependsOn') or '-'})"
+        return ""
+
     def _svc_dot(svc):
         if svc.get("pending"):
             return "warn"
         if svc["alive"] and (svc["port"] <= 0 or svc["portOk"]):
-            return "ok"
+            return "warn" if svc.get("dependencyDown") else "ok"
         if svc["alive"]:
             return "warn"
         if svc.get("expectedOff"):
@@ -300,7 +309,7 @@ def render_frame(
             name_text = _clip(svc["name"], max(4, inner_w - 4))
             raw1 = f"{sel_prefix} ● {name_text}"
             line1 = f"{pointer} {dot} {name_text}"
-            detail_plain = f"    {port_s}  {_clip(task_s, 16)}"
+            detail_plain = f"    {port_s}  {_clip(task_s, 16)}{_dep_note(svc)}"
             if is_sel and color_on:
                 line1 = f"\x1b[{sel_bg}m{_pad(raw1, inner_w)}\x1b[0m"
                 detail = f"\x1b[{sel_bg}m{_pad(detail_plain, inner_w)}\x1b[0m"
@@ -311,17 +320,19 @@ def render_frame(
                 _box_line(detail, inner_w, color_on, border_code),
             ])
         elif narrow:
-            name_text = _clip(svc["name"], max(4, inner_w - 6))
-            raw = f"{sel_prefix} ● {name_text}"
-            line1 = f"{pointer} {dot} {name_text}"
+            note = _dep_note(svc)
+            name_text = _clip(svc["name"], max(4, inner_w - 6 - _disp_width(note)))
+            raw = f"{sel_prefix} ● {name_text}{note}"
+            line1 = f"{pointer} {dot} {name_text}{note}"
             if is_sel and color_on:
                 line1 = f"\x1b[{sel_bg}m{_pad(raw, inner_w)}\x1b[0m"
             row_blocks.append([_box_line(line1, inner_w, color_on, border_code)])
         else:
+            note = _dep_note(svc)
             name_text = _pad(_clip(svc["name"], name_w), name_w)
             task_text = _pad(_clip(task_s, 10), 10)
-            raw = f"{sel_prefix} ● {_pad(_clip(svc['name'], name_w), name_w)}  {_pad(port_s, 6)}  {task_text}"
-            row_plain = f"{pointer} {dot} {name_text}  {_pad(port_s, 6)}  {task_text}"
+            raw = f"{sel_prefix} ● {_pad(_clip(svc['name'], name_w), name_w)}  {_pad(port_s, 6)}  {task_text}{note}"
+            row_plain = f"{pointer} {dot} {name_text}  {_pad(port_s, 6)}  {task_text}{note}"
             if is_sel and color_on:
                 row_plain = f"\x1b[{sel_bg}m{_pad(raw, inner_w)}\x1b[0m"
             row_blocks.append([_box_line(row_plain, inner_w, color_on, border_code)])
@@ -365,6 +376,7 @@ def render_frame(
         else:
             action_label = "끄기" if sel_svc.get("alive") else "켜기"
             detail_plain = f"{sel_svc['name']} · port {port_s} · task {task_s}{pid_s} · [Enter] {action_label}"
+        detail_plain += _dep_note(sel_svc)
         detail_line = _c(_clip(" " + detail_plain, inner_w), _fg_code(pal["text_dim"]), color_on)
 
     # 가벼운 Storage 요약 1줄 ([d] 또는 클릭으로 상세 트리 확대)

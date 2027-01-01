@@ -57,6 +57,7 @@
           "match": {"type": "string", "description": "Substring of the process command line; empty string allowed only when port > 0 or task is set. An empty match never matches any process."},
           "port": {"type": "integer", "minimum": 0, "maximum": 65535, "description": "TCP port checked for liveness; 0 means no port check."},
           "task": {"type": "string", "description": "Scheduled task name when the service is task-backed."},
+          "dependsOn": {"type": "string", "minLength": 1, "pattern": "\\S", "description": "Name of the parent service this service depends on. When the parent is down, a running child is reported as WARN instead of OK."},
           "source": {"type": "string", "description": "Repository path of the setup script or source folder."},
           "launch": {
             "type": "object",
