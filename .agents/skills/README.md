@@ -2,7 +2,7 @@
 
 `.agents/skills/<이름>/SKILL.md` 스킬을 출처(`origin`)별로 묶은 표다. 이 문서는 `tools/list-skills/list_skills.py --write`가 각 `SKILL.md` frontmatter와 `.silent/skills-lock.json`, 루트 `skills-lock.json`에서 생성한다. 직접 고치지 말고 원본을 고친 뒤 다시 생성한다.
 
-- 전체 68개 — external 12 · adapted 3 · custom 53
+- 전체 69개 — external 12 · adapted 3 · custom 54
 - 조회: `python3 tools/list-skills/list_skills.py --origin external|adapted|custom|all`
 - JSON: `python3 tools/list-skills/list_skills.py --format json`
 - 최신성 검사: `python3 tools/list-skills/list_skills.py --check`
@@ -33,7 +33,7 @@
 | [nas-ops](nas-ops/SKILL.md) | Synology NAS(ds218plus, DSM 7.4) 조작·진단·보안 점검과 docker 서비스 신설·이전 배포 절차. DSM 관리 상태는 synowebapi 공식 API로 바꾸고, compose 정본부터 배포, 역프록시·인증서, Homepage 등록, 백업까지 다룬다. | — (GitLab 정본 저장소가 공식: [gitlab.com/aa22396584/synology-nas-cli](https://gitlab.com/aa22396584/synology-nas-cli)) | [akari-sora/synology-nas-cli](https://github.com/akari-sora/synology-nas-cli) · MIT | 등록 |
 | [skill-creator](skill-creator/SKILL.md) | 새 스킬(SKILL.md) 작성(`/new-skill`), 원본 스킬 각색, 큰 수정 요청("스킬 만들어줘", "이 워크플로를 스킬로 만들어", 트리거 오류 수정)에 쓴다. 설치 전 다른 에이전트 검토와 시험을 거친다. 기존 스킬 그대로 설치, 사소한 편집은 제외. | — (GitHub가 공식) | [anthropics/skills](https://github.com/anthropics/skills) · Apache-2.0 | 등록 |
 
-## custom (53)
+## custom (54)
 
 | 이름 | 설명 | 공식 사이트 | 출처/라이선스 | `skills-lock.json` 등록 여부 |
 | --- | --- | --- | --- | --- |
@@ -80,6 +80,7 @@
 | [quota-check](quota-check/SKILL.md) | /quota-check 별칭 — 무료 모델·에이전트의 한도·종료일·도구 호출 가능 여부를 점검한다. free-model-check 스킬을 따른다. | — | 자체 작성 (author: silent) | 미등록 |
 | [reason-network-ops](reason-network-ops/SKILL.md) | Reason Network 원격 MCP/OAuth 연결과 `list_team`의 push/pull tier 확인, `check_inbox`/`send_message` 점검, 회전형 `refresh_token` 보호가 필요할 때 쓴다. | — | 자체 작성 (author: silent) | 미등록 |
 | [remote-control](remote-control/SKILL.md) | TailRemote 원격제어 점검·복구 절차. 키 입력이 안 될 때(잠금 화면·UAC, Remote Unlock), 호스트가 Ready가 아닐 때, 방화벽 범위 확인에 사용. 화면·브라우저·데스크톱 도구(skydive, Windows-MCP, OpenCLI Browser, Playwright 등) 선택에도 쓴다. | — | 자체 작성 (author: silent) | 미등록 |
+| [remote-mcp](remote-mcp/SKILL.md) | remote-mcp HTTPS MCP 브리지(desktop 허용 목록 원격 실행)에 붙어 도구를 조회·호출하고 상태를 진단할 때 쓴다. /health 무인증 5필드와 Bearer 인증, ?compact=1&group=muse\|core\|chat 토큰 경량화, bridge_restart 직후 끊김, muse_status 필드 해석을 다룬다. | — | 자체 작성 (author: silent) | 미등록 |
 | [resolve-conflict](resolve-conflict/SKILL.md) | /resolve-conflict 별칭 — 진행 중인 병합 충돌만 해결한다. git-sync 스킬의 충돌 해결 단계를 따른다. | — | 자체 작성 (author: silent) | 미등록 |
 | [signup-service](signup-service/SKILL.md) | 무료 서비스에 가입하고 키를 발급받아 Vaultwarden에 저장한다 (`/signup-service`). | — | 자체 작성 (author: silent) | 미등록 |
 | [skill-update](skill-update/SKILL.md) | 설치된 외부 스킬·플러그인의 업데이트를 확인해 원본으로 덮어써 적용할 때 사용. skills-lock.json·전역 락·Claude 플러그인 목록과 대조하고 커스텀 스킬은 제외. "스킬 업데이트해", "스킬 최신인지 확인해" 요청에 사용. | — | 자체 작성 (author: silent) | 미등록 |

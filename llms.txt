@@ -75,6 +75,7 @@
 - [quota-check](.agents/skills/quota-check/SKILL.md): /quota-check 별칭 — 무료 모델·에이전트의 한도·종료일·도구 호출 가능 여부를 점검한다. free-model-check 스킬을 따른다.
 - [reason-network-ops](.agents/skills/reason-network-ops/SKILL.md): Reason Network 원격 MCP/OAuth 연결과 `list_team`의 push/pull tier 확인, `check_inbox`/`send_message` 점검, 회전형 `refresh_token` 보호가 필요할 때 쓴다.
 - [remote-control](.agents/skills/remote-control/SKILL.md): TailRemote 원격제어 점검·복구 절차. 키 입력이 안 될 때(잠금 화면·UAC, Remote Unlock), 호스트가 Ready가 아닐 때, 방화벽 범위 확인에 사용. 화면·브라우저·데스크톱 도구(skydive, Windows-MCP, OpenCLI Browser, Playwright 등) 선택에도 쓴다.
+- [remote-mcp](.agents/skills/remote-mcp/SKILL.md): remote-mcp HTTPS MCP 브리지(desktop 허용 목록 원격 실행)에 붙어 도구를 조회·호출하고 상태를 진단할 때 쓴다. /health 무인증 5필드와 Bearer 인증, ?compact=1&group=muse|core|chat 토큰 경량화, bridge_restart 직후 끊김, muse_status 필드 해석을 다룬다.
 - [resolve-conflict](.agents/skills/resolve-conflict/SKILL.md): /resolve-conflict 별칭 — 진행 중인 병합 충돌만 해결한다. git-sync 스킬의 충돌 해결 단계를 따른다.
 - [signup-service](.agents/skills/signup-service/SKILL.md): 무료 서비스에 가입하고 키를 발급받아 Vaultwarden에 저장한다 (`/signup-service`).
 - [skill-creator](.agents/skills/skill-creator/SKILL.md): 새 스킬(SKILL.md) 작성(`/new-skill`), 원본 스킬 각색, 큰 수정 요청("스킬 만들어줘", "이 워크플로를 스킬로 만들어", 트리거 오류 수정)에 쓴다. 설치 전 다른 에이전트 검토와 시험을 거친다. 기존 스킬 그대로 설치, 사소한 편집은 제외.
