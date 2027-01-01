@@ -93,6 +93,16 @@ def start_service(svc):
     return out.strip()
 
 
+def _can_scope_process_kill(svc):
+    """프로세스 종료 범위를 특정할 수 있는 서비스인지(core_status.find_matches와 같은 규칙).
+
+    빈 match는 명령줄이 있는 모든 프로세스와 일치한다(`needle in cmd` 항상 참).
+    빈 match·빈 process 서비스(예: 포트 전용 OpenUltron·windows-mcp)는 pid를
+    계산하지 않아 감시 대상이 아닌 프로세스를 죽이는 일을 원천 차단한다.
+    """
+    return bool(str(svc.get("match") or "").strip())
+
+
 def stop_service(config_path, svc):
     if svc.get("launch"):
         flag = _stopped_flag(svc)
@@ -100,13 +110,17 @@ def stop_service(config_path, svc):
         flag.write_text("stopped", encoding="utf-8")
     if svc["task"] in _core().PROTECTED_TASKS:
         raise RuntimeError("protected task")
-    services = _core().load_config(config_path)
-    try:
-        procs = _core().list_processes([s["process"] for s in services if s["process"]])
-    except Exception:
-        procs, _ = _core().query_system(services)
-    pids = [m["pid"] for m in _core().find_matches(svc, procs)
-            if m["pid"] != os.getpid()]
+    # 이중 방어: find_matches()가 빈 match에서 []를 돌려주지만 여기서도 pid 계산과
+    # 프로세스 조회를 건너뛰어 종료 대상을 만들지 않는다. task 중지는 별개로 유지한다.
+    pids = []
+    if _can_scope_process_kill(svc):
+        services = _core().load_config(config_path)
+        try:
+            procs = _core().list_processes([s["process"] for s in services if s["process"]])
+        except Exception:
+            procs, _ = _core().query_system(services)
+        pids = [m["pid"] for m in _core().find_matches(svc, procs)
+                if m["pid"] != os.getpid()]
     if os.name != "nt":
         if svc["task"]:
             _core().get_platform_adapter().stop_task(svc["task"])

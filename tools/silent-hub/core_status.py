@@ -305,15 +305,22 @@ def port_ok(port):
 
 
 def find_matches(svc, procs):
-    needle = svc["match"].lower()
-    if not svc["process"]:
+    # 빈 match(공백만 포함)는 `needle in cmd`가 명령줄이 있는 모든 프로세스에 참이
+    # 된다. 빈 process와 겹치면(OpenUltron·windows-mcp가 이 설정이었다) 감시 대상이
+    # 아닌 프로세스까지 전부 일치로 잡혀 stop_service가 무관한 프로세스를 종료한다.
+    # match가 비어 있으면 프로세스 매칭 자체를 하지 않고 즉시 빈 목록을 돌려준다.
+    needle = str(svc.get("match") or "").strip().lower()
+    if not needle:
+        return []
+    proc_name = str(svc.get("process") or "").strip()
+    if not proc_name:
         allowed_exes = set()
     elif os.name == "nt":
-        allowed_exes = expand_proc_names([svc["process"]])
+        allowed_exes = expand_proc_names([proc_name])
     else:
         # Linux 이름은 .exe 없이 오지만, 크로스플랫폼 테스트·설정 호환을 위해 원래 이름과
         # python/pythonw 별칭·.exe 접미사도 함께 허용한다.
-        allowed_exes = {svc["process"].lower()} | expand_proc_names([svc["process"]])
+        allowed_exes = {proc_name.lower()} | expand_proc_names([proc_name])
     found = []
     for proc in procs:
         if allowed_exes and proc.get("name", "").lower() not in allowed_exes:
