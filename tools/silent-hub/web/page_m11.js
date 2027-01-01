@@ -8,6 +8,7 @@ var m11 = {
   searchAt: 0,
   rootPath: '',
   rootIndex: 0,
+  rootGen: 0,
   roots: [],
   preview: null,
   op: null,
@@ -81,15 +82,15 @@ function m11Qs(path) {
 async function m11Load(index, path, focusName) {
   if (!m11) return;
   const p = m11.panels[index];
-  const reqRoot = m11.rootPath;
+  const gen = m11.rootGen;
   const seq = (p.seq || 0) + 1;
   p.seq = seq;
   p.loading = true;
   try {
     const r = await fetch('/api/m11/list?' + m11Qs(path || ''));
     const d = await r.json();
-    // 더 새 요청이 떴거나 루트가 바뀌었으면 이전 응답은 버린다(낡은 루트로 되돌리지 않음)
-    if (seq !== p.seq || reqRoot !== m11.rootPath) return;
+    // 더 새 요청이 떴거나 루트 선택이 바뀌었으면 이전 응답은 버린다(낡은 루트로 되돌리지 않음)
+    if (seq !== p.seq || gen !== m11.rootGen) return;
     if (!r.ok) throw new Error(d.error || r.status);
     p.data = d; p.path = d.path || ''; p.error = '';
     if (Array.isArray(d.roots)) m11.roots = d.roots;
@@ -103,7 +104,7 @@ async function m11Load(index, path, focusName) {
     p.selected.clear();
     document.getElementById('m11Msg').textContent = '';
   } catch (e) {
-    if (seq !== p.seq || reqRoot !== m11.rootPath) return;
+    if (seq !== p.seq || gen !== m11.rootGen) return;
     p.error = e.message;
     document.getElementById('m11Msg').textContent = '읽기 실패: ' + e.message;
   }
@@ -327,6 +328,7 @@ function m11CycleRoot(step) {
   const n = m11.roots.length;
   m11.rootIndex = ((m11.rootIndex + (step >= 0 ? 1 : -1)) % n + n) % n;
   m11.rootPath = m11.roots[m11.rootIndex].path;
+  m11.rootGen = (m11.rootGen || 0) + 1;
   m11.search = '';
   m11.searchAt = 0;
   const searchInput = document.getElementById('m11Search');
