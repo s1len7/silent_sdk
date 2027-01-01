@@ -27,9 +27,9 @@ jobs:
               issue_number: number,
               labels: ['triage'],
             });
-            await github.rest.issues.createComment({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              issue_number: number,
-              body: `[silent-sdk-bot] 새 ${kind} 감사합니다. triage 라벨을 붙였습니다. CI 결과를 확인해 주세요.`,
-            });
+            # await github.rest.issues.createComment({
+            #   owner: context.repo.owner,
+            #   repo: context.repo.repo,
+            #   issue_number: number,
+            #   body: `[silent-sdk-bot] 새 ${kind} 감사합니다. triage 라벨을 붙였습니다. CI 결과를 확인해 주세요.`,
+            # });
