@@ -526,7 +526,7 @@ class RestartTrayTest(unittest.TestCase):
         self.assertFalse(result["ok"])
         self.assertIn("tray.py not found", result["message"])
 
-    def test_windows_delegates_to_restart_tray_ps1(self):
+    def test_windows_delegates_to_restart_hub_ps1(self):
         calls = []
 
         def fake_runner(cmd, **kwargs):
@@ -534,13 +534,13 @@ class RestartTrayTest(unittest.TestCase):
             return types.SimpleNamespace(returncode=0, stdout="restarted", stderr="")
 
         with tempfile.TemporaryDirectory() as td:
-            (Path(td) / "restart-tray.ps1").write_text("# stub", encoding="utf-8")
+            (Path(td) / "restart-hub.ps1").write_text("# stub", encoding="utf-8")
             with mock.patch.object(platform_ops.os, "name", "nt"), \
                     mock.patch.object(platform_ops, "resolve_powershell", return_value="powershell.exe"):
                 result = platform_ops.restart_tray(base_dir=td, runner=fake_runner)
         self.assertTrue(result["ok"])
         self.assertEqual(calls[0][0][:6], ["powershell.exe", "-NoProfile", "-ExecutionPolicy",
-                                          "Bypass", "-File", str(Path(td) / "restart-tray.ps1")])
+                                          "Bypass", "-File", str(Path(td) / "restart-hub.ps1")])
         self.assertEqual(calls[0][1]["creationflags"], 0x08000000)
 
 

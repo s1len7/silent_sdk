@@ -74,5 +74,5 @@
 - wakeword 엔진 테스트
   - [x] openwakeword
   - [x] microWakeWord
-- [x] 모든 실행 스크립트 `*/*.bat`(예: tools/silent-hub/restart-tray.bat) 에 실행과정 로그심어서 진행상황 시각화하기(당연히 공통화 적용) (2027-01-01 `tools/silent-log/bat-log.bat` 공통 헬퍼 추가, `.bat` 25개 적용)
+- [x] 모든 실행 스크립트 `*/*.bat`(예: tools/silent-hub/restart-hub.bat) 에 실행과정 로그심어서 진행상황 시각화하기(당연히 공통화 적용) (2027-01-01 `tools/silent-log/bat-log.bat` 공통 헬퍼 추가, `.bat` 25개 적용)
 - [x] silent-hub 기능추가 - 매크로 입력기능 - 사용자가 지정한 값을 봇이 자동으로 입력수행하는 기능 (2027-01-01 `24a68af4` Macros 탭 dry-run 미리보기·명시 확인 적용 구현, `macros.example.json` 테스트용 템플릿)

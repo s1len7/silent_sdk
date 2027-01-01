@@ -1,7 +1,7 @@
 """TUI·Nexus·웹 Repo Size 공통화 회귀 테스트.
 
 - tui.py: /repo·/disk·/디스크 슬래시 명령 → command "repo_size", repo_size_listing 단일 정본
-- monitor-server.py: /api/repo-size (read_allowed 인증 + repo-size.py 단일 정본 스캔)
+- monitor-server.py: /api/repo-size (read_allowed 인증 + core_repo_size.py 단일 정본 스캔)
 - web/tui_page.py: repo_size_payload가 tui.repo_size_listing을 재사용
 - web/page.html: Monitor 탭 안 Storage 요약·상세(data-view="main")·/api/repo-size 연동
 """
@@ -244,8 +244,8 @@ class RepoSizeApiTest(RepoSizeFixtureMixin, unittest.TestCase):
         self.assertIn("self.read_allowed(query)", block)
         self.assertIn("tui_page.repo_size_payload(", block)
         self.assertIn("repo_root", block)
-        # 스캔·목록 로직은 tui_page(→ repo-size.py·tui.py)에만 있고 서버가 다시 구현하지 않는다
-        self.assertNotIn("repo-size.py", server)
+        # 스캔·목록 로직은 tui_page(→ core_repo_size.py·tui.py)에만 있고 서버가 다시 구현하지 않는다
+        self.assertNotIn("core_repo_size.py", server)
         page_src = (ROOT / "web" / "tui_page.py").read_text(encoding="utf-8")
         self.assertIn("tui._load_repo_size_module()", page_src)
         self.assertIn("tui.repo_size_listing(", page_src)

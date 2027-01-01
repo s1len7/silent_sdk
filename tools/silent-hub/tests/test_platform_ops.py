@@ -628,7 +628,7 @@ class TrayMissingDepsTest(unittest.TestCase):
             with contextlib.redirect_stderr(buf):
                 rc = tray.main([])
         self.assertNotEqual(rc, 0)
-        self.assertIn("pip install -r tools/silent-hub/requirements-tray.txt", buf.getvalue())
+        self.assertIn("pip install -r tools/silent-hub/requirements-hub.txt", buf.getvalue())
 
 
 class ReadmeFeatureTest(unittest.TestCase):
@@ -649,7 +649,7 @@ class ReadmeFeatureTest(unittest.TestCase):
     def test_readme_covers_shared_structure_and_cross_platform(self):
         for needle in ("voice-state", "send_agent_chat", "ReadConsoleInputW", "art_lines",
                        "tray.py", "platform_ops.py", "pystray", "psutil", "launchctl",
-                       "systemctl --user", "crontab", "requirements-tray.txt", "tray-status.ps1"):
+                       "systemctl --user", "crontab", "requirements-hub.txt", "tray-status.ps1"):
             self.assertIn(needle, self.readme, needle)
 
     def test_readme_marks_theme_status_accurately(self):

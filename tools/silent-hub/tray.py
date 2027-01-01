@@ -26,7 +26,7 @@ import core  # noqa: E402
 
 import core as _core
 NEXUS_URL = f"http://127.0.0.1:{_core.MONITOR_PORT}/tui?view=nexus"
-INSTALL_HINT = "pip install -r tools/silent-hub/requirements-tray.txt"
+INSTALL_HINT = "pip install -r tools/silent-hub/requirements-hub.txt"
 # core에 THEME_NAMES가 아직 없을 때 메뉴에 보여 줄 예정 테마 이름(병렬 작업 반영 시 core 값 우선)
 DEFAULT_THEME_NAMES = _core.THEME_NAMES
 VOICE_LABELS = {"builtin": "내장 음성 (builtin)", "glassist": "GLaSSIST (glassist)"}

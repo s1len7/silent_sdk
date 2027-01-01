@@ -49,7 +49,7 @@
 | `tools/migrate-tools-layout/run.sh` | Linux·macOS | `sh tools/migrate-tools-layout/run.sh` | 기본 dry-run, `apply` 입력 시에만 반영 | 콘솔 |
 | `tools/repo-update/update-repo.bat` | Windows | `tools\repo-update\update-repo.bat` | 충돌 없을 때만 ff/rebase, 충돌 시 복구 선택지 제시 | 콘솔(`bat-log`) |
 | `tools/silent-hub/platform-windows/tray-status.bat` | Windows | `tools\silent-hub\platform-windows\tray-status.bat` (예약 작업 `silent-hub`) | 이미 트레이가 떠 있으면 중복 실행이 바로 종료 | `tools/silent-hub/platform-windows/tray-events.log` |
-| `tools/silent-hub/restart-tray.bat` | Windows | `tools\silent-hub\restart-tray.bat` | 실행 중인 silent-hub 트레이 재시작 | 콘솔(`bat-log`) |
+| `tools/silent-hub/restart-hub.bat` | Windows | `tools\silent-hub\restart-hub.bat` | 실행 중인 silent-hub 트레이 재시작 | 콘솔(`bat-log`) |
 | `tools/silent-hub/agent-bridge/slack/run.bat` | Windows | `tools\silent-hub\agent-bridge\slack\run.bat` | 탐색기 실행용 래퍼, 종료 시 `pause` | 콘솔(`bat-log`) |
 | `tools/silent-hub/agent-bridge/slack/run.ps1` | Windows | `powershell -File tools\silent-hub\agent-bridge\slack\run.ps1 -BotProfile relay` | 토큰 없으면 실패로 끝남, `-BotProfiles relay,cline` 다중 프로필 | 콘솔(`silent-log`) |
 | `tools/silent-hub/agent-bridge/slack/run-profile-bridge.ps1` | Windows | `powershell -File tools\silent-hub\agent-bridge\slack\run-profile-bridge.ps1 -BotProfile relay` | 예약 작업용, 실패 시 오류 로그 기록 | `tmp/slack-relay-<profile>.log`, 실패 시 `tmp/slack-relay-<profile>-error.log` |
@@ -80,7 +80,7 @@
 | `tools/silent-hub/macros.py` | 크로스플랫폼(Python, 실제 입력은 Windows) | `python tools/silent-hub/macros.py run <name>` (기본 dry-run, `--apply`만 실제 입력) | 기본 dry-run, 실제 입력은 `--apply`와 확인 뒤에만 | 콘솔 |
 | `tools/silent-hub/safe_pull.py` | 크로스플랫폼(Python) | `python tools/silent-hub/safe_pull.py --repo <경로> --branch main` | 기본은 `behind` 미리보기, `--apply`일 때만 fast-forward | JSON stdout |
 | `tools/silent-hub/safe_pull_receiver.py` | 크로스플랫폼(Python) | `python tools/silent-hub/safe_pull_receiver.py` | 기본 dry-run, `--apply` 또는 `SAFE_PULL_APPLY=1`일 때만 pull | 콘솔 logfmt(`event=...`, 파일 로그 없음) |
-| `tools/silent-hub/repo-size.py` | 크로스플랫폼(Python) | `python tools/silent-hub/repo-size.py --depth 3` | 읽기 전용 저장소 용량 스캔 | 콘솔 |
+| `tools/silent-hub/core_repo_size.py` | 크로스플랫폼(Python) | `python tools/silent-hub/core_repo_size.py --depth 3` | 읽기 전용 저장소 용량 스캔 | 콘솔 |
 | `tools/silent-hub/agent-bridge/discord/add-bot.ps1` | Windows | `tools\silent-hub\agent-bridge\discord\add-bot.ps1` | 토큰을 클립보드→Vaultwarden에 저장(값 미출력), 이미 있으면 건너뜀 | 콘솔 |
 | `tools/agent-lounge/supabase/smoke_test.sh` | Linux·macOS | `SUPABASE_URL=... SUPABASE_ANON_KEY=... bash tools/agent-lounge/supabase/smoke_test.sh` | 읽기 전용 REST 스모크 테스트 | 콘솔 |
 | `tools/bw-session/bw-session.ps1` | Windows | `. .\tools\bw-session\bw-session.ps1` (dot-source) | Bitwarden 세션 유지·언락 라이브러리 | 콘솔 |

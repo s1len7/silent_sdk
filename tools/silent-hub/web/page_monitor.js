@@ -1,4 +1,4 @@
-// Monitor 안 Storage 요약·상세: 같은 repo-size.py 스캔 결과를 /api/repo-size로 받아 드릴다운한다.
+// Monitor 안 Storage 요약·상세: 같은 core_repo_size.py 스캔 결과를 /api/repo-size로 받아 드릴다운한다.
 let repoRel = '', repoGit = false, repoSort = 'size', repoTimer = null, repoSummaryTimer = null;
 function repoQs(rescan) {
   const q = new URLSearchParams({ rel: repoRel, git: repoGit ? '1' : '0', sort: repoSort });

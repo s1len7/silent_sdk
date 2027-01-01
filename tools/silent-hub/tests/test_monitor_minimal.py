@@ -74,8 +74,8 @@ class FourTabLayoutTest(unittest.TestCase):
         self.assertIn("view === 'main') toggleStorage()", PAGE)
         self.assertIn("repoOpen = true; setView('main')", PAGE)
         self.assertIn("repoOpen = _pv === 'repo'", PAGE)
-        # 내부 API 경로·repo-size.py 호환 유지
-        self.assertTrue((HERE / "repo-size.py").is_file())
+        # 내부 API 경로(`/api/repo-size`)·`core_repo_size.py` 호환 유지
+        self.assertTrue((HERE / "core_repo_size.py").is_file())
         self.assertIn("/api/repo-size", (HERE / "monitor-server.py").read_text(encoding="utf-8"))
         self.assertIn("/api/repo-size", PAGE)
 
