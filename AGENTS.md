@@ -7,6 +7,7 @@
 
 - **문서 계층**:
   - **`AGENTS.md` (What · 경계)**: 항상 적용되는 판단 기준·금지·승인 경계와 문서 라우팅(언제 어느 문서를 열지)
+  - **`SOUL.md` (Who · 페르소나)**: 모든 에이전트 공통 성격·태도·말투 (에이전트별 `SOUL.md`·`IDENTITY.md`와 어긋나면 이 문서를 우선)
   - **`README.md` (무엇이 있나 · 사용법)**: 사람과 에이전트가 읽는 사양·구성·설치·실행 안내·목차 (규칙·금지·승인 경계는 `AGENTS.md`에 두고 여기선 링크만 건다)
   - **`.agents/rules/*.md` (How · 기준)**: 영역이 정해진 뒤의 상세 기준·형식·예외
   - **`.agents/skills/*/SKILL.md` (How · 순서)**: 특정 업무의 시작부터 검증까지의 실행 순서
@@ -23,6 +24,7 @@
 
 | 상황 | 문서 |
 | --- | --- |
+| 공통 성격·태도·말투 기준 확인 시 | [SOUL.md](SOUL.md) |
 | 보고·선택지·상태 변경 계획/승인·시각화·글쓰기·오픈소스 소개 전 | [reporting-and-writing.md][r] |
 | CLI 팀원 협업·응답·브랜치 격리 시 | [team-member-guide.md](.agents/rules/team-member-guide.md) |
 | `Pickle` 전용 규칙(역할·보고·실행 환경·가족 피클 협업) 확인 시 | [pickle.md](.agents/rules/agents/pickle.md) |
