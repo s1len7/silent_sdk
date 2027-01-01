@@ -20,6 +20,7 @@
 | [concurrency.md](concurrency.md) | 동시성 기초: 동기·비동기·병렬·블로킹 차이와 에이전트 위임 사례 |
 | [release-notes-automation.md](release-notes-automation.md) | 릴리스 노트·CHANGELOG 자동화 설계 (timestamp 태그 + 마일스톤 semver GitHub Release) |
 | [runtime-requirements.md](runtime-requirements.md) | 런타임·도구 요구사항 단일 정본 (Python·Pillow·ShellCheck·PSScriptAnalyzer·Node·Bun·Go·gh·bw, 로컬 vs CI) |
+| [tools-and-devices-oss.md](tools-and-devices-oss.md) | 장비 셋업 도구·스킬 애드온·`tools/` 의존성 121건 오픈소스 출처(공식 사이트·GitHub·라이선스) 단일 정본 |
 | [shortcuts-cheatsheet.md](shortcuts-cheatsheet.md) | `Win + Z` 등 자주 쓰는 단축키 (Windows·브라우저·터미널·macOS·`silent-hub` TUI) |
 | [software-testing.md](software-testing.md) | 소프트웨어 테스팅 기초 (`Verification`·`Validation`)와 `Pickle`/`Muse` 담당 기준 |
 | [web-service-connection-methods.md](web-service-connection-methods.md) | 웹 서비스 연결 방식 비교 (웹훅·API 키·OAuth·기본 커넥터·MCP·브라우저 세션의 제약·장단점·토큰 소모) |

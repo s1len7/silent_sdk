@@ -140,6 +140,7 @@
 - [setup-idempotency-contract](docs/guides/setup-idempotency-contract.md): 셋업 스크립트 멱등성 계약 (`--dry-run` · `SKIP`)
 - [shortcuts-cheatsheet](docs/guides/shortcuts-cheatsheet.md): 단축키 치트시트 (`shortcuts-cheatsheet.md`)
 - [software-testing](docs/guides/software-testing.md): 소프트웨어 테스팅 기초 (`Verification` · `Validation`)
+- [tools-and-devices-oss](docs/guides/tools-and-devices-oss.md): 장비·도구·의존성 오픈소스 출처 (단일 정본)
 - [visual-cheatsheet](docs/guides/visual-cheatsheet.md): GitHub 문서 시각화 치트시트
 - [web-service-connection-methods](docs/guides/web-service-connection-methods.md): 웹 서비스 연결 방식 비교
 
