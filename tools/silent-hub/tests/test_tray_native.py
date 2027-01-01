@@ -3,11 +3,16 @@
 항목 여백을 커스텀하면 메뉴 크기 재계산으로 두 번 그려진다.
 네이티브 기본 여백을 유지하는지 검사한다.
 """
+import json
 import pathlib
+import sys
 import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
 from page_source import page_source  # noqa: E402
+import core  # noqa: E402
 
 
 class TrayNativeTest(unittest.TestCase):
@@ -101,6 +106,41 @@ class TrayNativeTest(unittest.TestCase):
     def test_web_does_not_render_screensaver_itself(self):
         page = page_source()
         self.assertNotIn("drawScreensaver(now)", page)
+
+    def test_discord_match_ignores_discord_desktop_app(self):
+        # Discord 데스크톱 앱(Discord.exe)이 떠 있어도 python Discord 브리지가 없으면
+        # 꺼진 것으로 판정해야 한다 — match는 브리지 모듈 경로로 한정한다.
+        cfg = json.loads((ROOT / "tray-config.json").read_text(encoding="utf-8-sig"))
+        svc = next(s for s in cfg["services"] if s["name"] == "discord@agent-bridge")
+        self.assertIn("agent-bridge\\discord\\", svc["match"].lower())
+        procs = [
+            {"pid": 1, "name": "Discord.exe",
+             "cmd": r'"C:\Users\me\AppData\Local\Discord\app-1.0.9001\Discord.exe" --type=renderer'},
+            {"pid": 2, "name": "python.exe",
+             "cmd": r"python.exe bridge.py --profile all --config C:\repo\tools\silent-hub\agent-bridge\discord\config.json"},
+        ]
+        self.assertEqual([m["pid"] for m in core.find_matches(svc, procs)], [2])
+
+    def test_agent_bridge_matches_are_not_bare_words(self):
+        # process 필터만 믿지 않고 match도 서비스 경로·스크립트 이름으로 한정한다.
+        cfg = json.loads((ROOT / "tray-config.json").read_text(encoding="utf-8-sig"))
+        svcs = {s["name"]: s for s in cfg["services"]}
+        self.assertNotEqual(svcs["agent-bridge"]["match"].strip().lower(), "middleware")
+        self.assertNotEqual(svcs["discord@agent-bridge"]["match"].strip().lower(), "discord")
+        self.assertIn("agent-bridge\\agentpeerchat\\",
+                      svcs["agentpeerchat@agent-bridge"]["match"].lower())
+
+    def test_tray_module_running_filters_by_process(self):
+        # Test-ModuleRunning은 core.find_matches처럼 process(실행 파일 이름)를 먼저
+        # 거르고, 포트가 설정된 서비스는 포트 응답도 생존으로 인정해야 한다.
+        text = (ROOT / "platform-windows" / "tray-status.ps1").read_text(encoding="utf-8-sig")
+        body = text[text.index("function Test-ModuleRunning"):text.index("function Invoke-ModuleEnsure")]
+        self.assertIn("$Svc.process", body)
+        self.assertIn("python.exe", body)
+        self.assertIn("pythonw.exe", body)
+        self.assertIn("$_.Name", body)
+        self.assertIn("monitor-server.py", body)
+        self.assertIn("Test-Port", body)
 
 
 if __name__ == "__main__":

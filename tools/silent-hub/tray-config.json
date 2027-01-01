@@ -48,7 +48,7 @@
     {
       "name": "agent-bridge",
       "process": "pythonw",
-      "match": "middleware",
+      "match": "middleware.py",
       "port": 14674,
       "task": "",
       "launch": {
@@ -71,7 +71,7 @@
     {
       "name": "agentpeerchat@agent-bridge",
       "process": "python",
-      "match": "bridge.py --profile all",
+      "match": "agent-bridge\\agentpeerchat\\",
       "port": 0,
       "task": "",
       "source": "tools/silent-hub/agent-bridge/agentpeerchat"
@@ -79,7 +79,7 @@
     {
       "name": "discord@agent-bridge",
       "process": "python",
-      "match": "discord",
+      "match": "agent-bridge\\discord\\",
       "port": 0,
       "task": "",
       "source": "tools/silent-hub/agent-bridge/discord",

@@ -302,8 +302,37 @@ function Test-ModuleRunning {
     param($Svc)
     $match = ([string]$Svc.match).ToLowerInvariant()
     if (-not $match) { return $true }
+    # Port-first liveness like Get-ServiceInfo/core.build_status: a listening
+    # port proves the module is alive even when its command line is unreadable
+    # or it was started outside the tray (for example pickle@remote-bridge).
+    if ($null -ne $Svc.port -and [int]$Svc.port -gt 0 -and (Test-Port ([int]$Svc.port))) { return $true }
+    # Filter by executable name like core_status.find_matches (python/pythonw
+    # expand to both interpreters) so an unrelated app whose path contains the
+    # match word, such as Discord.exe with match "discord", is never counted.
+    # Empty process keeps the old all-process fallback.
+    $procNames = @()
+    foreach ($item in @($Svc.process)) {
+        foreach ($part in (([string]$item) -split '[,;\s]+')) {
+            $name = $part.Trim().ToLowerInvariant()
+            if (-not $name) { continue }
+            if ($name.EndsWith('.exe')) { $name = $name.Substring(0, $name.Length - 4) }
+            if ($name -eq 'python' -or $name -eq 'pythonw') {
+                $procNames += 'python.exe'
+                $procNames += 'pythonw.exe'
+            } else {
+                $procNames += "$name.exe"
+            }
+        }
+    }
+    $procNames = @($procNames | Select-Object -Unique)
     $found = Get-CimInstance Win32_Process -ErrorAction SilentlyContinue |
-        Where-Object { $_.CommandLine -and $_.CommandLine.ToLowerInvariant().Contains($match) } |
+        Where-Object {
+            (-not $procNames -or $procNames -contains ([string]$_.Name).ToLowerInvariant()) -and
+            ($cmd = ([string]$_.CommandLine).ToLowerInvariant()) -and
+            $cmd -notlike '*monitor-server.py*' -and
+            $cmd -notlike '*tray-status.ps1*' -and
+            $cmd.Contains($match)
+        } |
         Select-Object -First 1
     return ($null -ne $found)
 }
