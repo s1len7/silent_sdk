@@ -9,7 +9,7 @@
 | `devices/` | 장비별 설치 스크립트·셋업 기록과 공용 헬퍼(`devices/_shared/`) | [devices/README.md](devices/README.md) |
 | `tools/` | 장비에 묶이지 않는 도구 (`agent-`·`repo-`·`channel-` 접두사와 독립 앱·래퍼) | [tools/README.md](tools/README.md) |
 | `docs/` | 사람 문서 + 에이전트 문서(`agent/` 규칙·명령·서브에이전트·출력 스타일, `architecture/` 설계 근거, `guides/` 가이드) | [docs/README.md](docs/README.md) |
-| `.agents/` | 에이전트 표준 위치: 스킬(`skills/`)과 루트 `AGENTS.md` 로더 | [AGENTS.md](AGENTS.md) · [docs/agent/README.md](docs/agent/README.md) |
+| `.agents/` | 에이전트 표준 위치: 스킬(`skills/`)과 루트 `AGENTS.md` 로더 | [.agents/README.md](.agents/README.md) · [docs/agent/README.md](docs/agent/README.md) |
 | `.githooks/` · `.github/` | 커밋 전 로컬 검사 훅과 GitHub Actions CI | [.githooks/README.md](.githooks/README.md) · [.github/INDEX.md](.github/INDEX.md) |
 
 **빠른 시작**

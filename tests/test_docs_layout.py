@@ -10,8 +10,8 @@ ROOT = Path(__file__).resolve().parents[1]
 THIS_FILE = Path(__file__).resolve().relative_to(ROOT).as_posix()
 
 # Non-standard .agents/ paths that moved under docs/ (architecture -> docs/architecture, guides -> docs/guides,
-# rules/agents/output-styles/skills-lock.json/README.md -> docs/agent/), plus the retired commands directory
-# that must stay consolidated into `.agents/skills/`.
+# rules/agents/output-styles/skills-lock.json -> docs/agent/), plus the retired commands directory
+# that must stay consolidated into `.agents/skills/`. `.agents/README.md` stays in place as the .agents/ entry point.
 STALE_AGENT_PREFIXES = (
     ".agents/architecture",
     ".agents/guides",
@@ -20,7 +20,6 @@ STALE_AGENT_PREFIXES = (
     ".agents/commands",
     ".agents/output-styles",
     ".agents/skills-lock.json",
-    ".agents/README.md",
     "docs/agent/commands",
 )
 
@@ -101,10 +100,11 @@ class DocsLayoutTest(unittest.TestCase):
 
     def test_agents_dir_only_holds_standard_entries(self):
         entries = sorted(p.name for p in (ROOT / ".agents").iterdir())
-        self.assertEqual(entries, ["AGENTS.md", "skills"])
+        self.assertEqual(entries, ["AGENTS.md", "README.md", "skills"])
 
     def test_moved_agent_doc_dirs_have_readme(self):
         for rel in (
+            ".agents/README.md",
             "docs/agent/README.md",
             "docs/agent/rules/README.md",
             "docs/agent/agents/README.md",

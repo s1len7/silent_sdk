@@ -35,6 +35,7 @@ flowchart TD
 ├─ IDENTITY.md                ← 공통 정체성 사실값 (Who, 이름·Character·Vibe·서명 Emoji)
 ├─ CLAUDE.md / GEMINI.md      ← @./AGENTS.md 불러오기만 함
 ├─ .agents/                   ← 에이전트 표준 위치 (Git 추적)
+│  ├─ README.md               ← .agents/ 구조·스킬 목록 진입점
 │  ├─ skills/                 ← 작업별 실행 절차 (SKILL.md, 업계 표준 위치)
 │  └─ AGENTS.md               ← 루트 AGENTS.md 로더 (@../AGENTS.md)
 ├─ docs/                      ← 사람·지시자 문서 + 비표준 에이전트 문서 (Git 추적)
@@ -58,7 +59,7 @@ flowchart TD
 - `CLAUDE.md`와 `GEMINI.md`에는 규칙 본문을 복사하지 않는다. 불러오기만 두어 원본이 하나로 유지되게 한다.
 - `.claude/`는 이 저장소에서 git에 올리지 않으며, `devices/desktop/scripts/lib-agent-rules.ps1`이 `.claude/skills` → `.agents/skills`, `.claude/{rules,agents,output-styles}` → `docs/agent/{rules,agents,output-styles}` 정션(junction)을 자동 생성하고, 옛 `.claude/commands` 정션이 끊어졌으면 제거한다. 슬래시 명령은 모두 `.agents/skills/` 스킬로 통합했다. Claude Code 전용 설정을 공유해야 할 일이 생기면 올릴 파일과 이유를 먼저 확인한다.
 - 저장소 밖에서 일하는 에이전트(예: OpenClaw)에는 장비 setup이 그 에이전트의 스킬 폴더로 복사한다.
-- 폴더별 추적 여부, 전체 규칙·스킬 카탈로그, 새 스킬 추가 체크리스트는 [docs/agent/README.md](../agent/README.md)를 본다.
+- 폴더별 추적 여부, 전체 규칙 카탈로그, 새 스킬 추가 체크리스트는 [docs/agent/README.md](../agent/README.md)와 [.agents/README.md](../../.agents/README.md)를 본다.
 
 ## Claude Code 구조
 
@@ -177,7 +178,7 @@ Kiro, Junie) 기준이다. 새 에이전트를 추가할 때는 그 에이전트
 - 에이전트 문서: 업계 표준 위치인 스킬만 `.agents/skills/`에 두고, 나머지
   자산(`rules`·`agents`·`output-styles`·`skills-lock.json`)은
   `docs/agent/`, 설계 근거는 `docs/architecture/`, 실무 가이드는 `docs/guides/`에
-  둔다(안내: `docs/agent/README.md`).
+  둔다(안내: [.agents/README.md](../../.agents/README.md), [docs/agent/README.md](../agent/README.md)).
 - 이 문서(`docs/architecture/agent-workspace-structure.md`): 구조의 배경,
   로딩 방식,
   에이전트별 차이를 설명한다. 필요할 때만 읽는다.

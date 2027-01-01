@@ -1,6 +1,6 @@
 # `silent_sdk` 문서 안내 (`docs/`)
 
-사람(`silent`님·지시자)이 읽는 문서와, 업계 표준 위치가 아닌 에이전트 문서(`docs/agent/`·`docs/architecture/`·`docs/guides/`)를 함께 두는 폴더다. 에이전트 스킬만 표준 위치인 `.agents/skills/`에 둔다(안내: [docs/agent/README.md](agent/README.md)).
+사람(`silent`님·지시자)이 읽는 문서와, 업계 표준 위치가 아닌 에이전트 문서(`docs/agent/`·`docs/architecture/`·`docs/guides/`)를 함께 두는 폴더다. 에이전트 스킬만 표준 위치인 `.agents/skills/`에 둔다(안내: [.agents/README.md](../.agents/README.md) · [docs/agent/README.md](agent/README.md)).
 
 ## 사람·지시자 문서
 
@@ -33,6 +33,7 @@
 
 에이전트 표준 위치인 스킬만 `.agents/`에 두고, 나머지 에이전트 문서는 `docs/` 아래에 있다.
 
+- 에이전트 작업 공간(`.agents/`): [.agents/README.md](../.agents/README.md)
 - 실행 절차(스킬): `.agents/skills/` ([목차](../.agents/skills/README.md))
 - 규칙(`How`): `docs/agent/rules/` ([목차](agent/rules/README.md))
 - 슬래시 커맨드: `.agents/skills/` 스킬로 통합(`/<명령>` 트리거, 별칭 포함) ([목차](../.agents/skills/README.md))
