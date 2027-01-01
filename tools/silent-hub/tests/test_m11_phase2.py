@@ -107,6 +107,13 @@ class M11WriteHelpersTest(unittest.TestCase):
         self.assertIn("복사 1개 완료: b.txt", plain)
         self.assertIn("c/F5=복사", plain)
         self.assertIn("d/F8=삭제", plain)
+        # 좁은 폭에서도 작업 오류 안내가 지표보다 먼저 보인다
+        long_listing = dict(listing, counts={"files": 123, "dirs": 12,
+                                             "bytes_text": "12.3M", "free_text": "1.2G"})
+        err = tui.render_m11_frame(long_listing, width=78, height=16, color=False,
+                                   root_label="silent_sdk",
+                                   notice="오류: destination already exists: docs/a.txt")
+        self.assertIn("오류: destination already exists", tui.ANSI_RE.sub("", err))
 
 
 class M11CopyMoveTest(_RootFixture):
@@ -144,6 +151,21 @@ class M11CopyMoveTest(_RootFixture):
             ["hello.txt", "docs/a.txt"], "docs/", root=str(self.root)))
         self.assertEqual(status, 409)
         self.assertFalse((self.root / "docs" / "hello.txt").exists())
+
+    def test_duplicate_destinations_are_rejected(self):
+        (self.root / "d1").mkdir()
+        (self.root / "d2").mkdir()
+        (self.root / "out").mkdir()
+        (self.root / "d1" / "same.txt").write_text("one", encoding="utf-8")
+        (self.root / "d2" / "same.txt").write_text("two", encoding="utf-8")
+        for op in (tui_m11.m11_copy, tui_m11.m11_move):
+            status, message = _status_of(lambda o=op: o(
+                ["d1/same.txt", "d2/same.txt"], "out/", root=str(self.root)))
+            self.assertEqual(status, 409)
+            self.assertIn("duplicate destination", message)
+            self.assertFalse((self.root / "out" / "same.txt").exists())
+        self.assertTrue((self.root / "d1" / "same.txt").exists())
+        self.assertTrue((self.root / "d2" / "same.txt").exists())
 
     def test_copy_boundary_and_errors(self):
         self.assertEqual(_status_of(lambda: tui_m11.m11_copy("../x", "y.txt", root=str(self.root)))[0], 400)
@@ -193,6 +215,29 @@ class M11CopyMoveTest(_RootFixture):
         self.assertEqual(res["moved"], ["sub_moved"])
         self.assertTrue((self.root / "sub_moved" / "deep.txt").exists())
         self.assertFalse((self.root / "docs" / "sub").exists())
+
+    def test_rename_is_exact_target(self):
+        res = tui_m11.m11_rename("hello.txt", "renamed.txt", root=str(self.root))
+        self.assertEqual(res["moved"], ["renamed.txt"])
+        self.assertEqual(res["from"], "hello.txt")
+        self.assertTrue((self.root / "renamed.txt").exists())
+        self.assertFalse((self.root / "hello.txt").exists())
+        # 기존 폴더 이름으로 이름 변경하면 컨테이너로 해석하지 않고 409
+        (self.root / "taken").mkdir()
+        status, message = _status_of(lambda: tui_m11.m11_rename(
+            "renamed.txt", "taken", root=str(self.root)))
+        self.assertEqual(status, 409)
+        self.assertIn("already exists", message)
+        self.assertFalse((self.root / "taken" / "renamed.txt").exists())
+        self.assertTrue((self.root / "renamed.txt").exists())
+        self.assertEqual(_status_of(lambda: tui_m11.m11_rename(
+            "renamed.txt", "bad/name", root=str(self.root)))[0], 400)
+        self.assertEqual(_status_of(lambda: tui_m11.m11_rename(
+            ".", "x", root=str(self.root)))[0], 400)
+        self.assertEqual(_status_of(lambda: tui_m11.m11_rename(
+            "missing.txt", "x", root=str(self.root)))[0], 404)
+        self.assertEqual(_status_of(lambda: tui_m11.m11_rename(
+            ["renamed.txt"], "x", root=str(self.root)))[0], 400)
 
     def test_move_guards(self):
         # 루트 이동 금지
@@ -288,8 +333,9 @@ class M11DeleteTest(_RootFixture):
             self.assertEqual(_status_of(lambda: tui_m11.m11_delete(
                 "escape", root=str(self.root), confirm=True))[0], 403)
             self.assertTrue((self.outside / "secret.txt").exists())
-            # 루트 안을 가리키는 심볼릭 링크 삭제는 링크만 지운다
-            tui_m11.m11_delete("link_in", root=str(self.root), confirm=True)
+            # 루트 안을 가리키는 심볼릭 링크 삭제는 링크만 지우고, 응답에는 링크 경로를 적는다
+            res = tui_m11.m11_delete("link_in", root=str(self.root), confirm=True)
+            self.assertEqual(res["deleted"], ["link_in"])
             self.assertFalse((self.root / "link_in").is_symlink())
             self.assertTrue((self.root / "hello.txt").exists())
 
@@ -330,12 +376,16 @@ class M11WritePayloadTest(_RootFixture):
             "move", {"src": "made/copy.txt", "dest": "made/moved.txt"}, root=str(self.root))
         self.assertEqual(data["moved"], ["made/moved.txt"])
 
+        data = tui_page.m11_write_payload(
+            "rename", {"src": "made/moved.txt", "name": "final.txt"}, root=str(self.root))
+        self.assertEqual(data["moved"], ["made/final.txt"])
+
         status, _ = _status_of(lambda: tui_page.m11_write_payload(
-            "delete", {"src": "made/moved.txt", "confirm": False}, root=str(self.root)))
+            "delete", {"src": "made/final.txt", "confirm": False}, root=str(self.root)))
         self.assertEqual(status, 400)
         data = tui_page.m11_write_payload(
-            "delete", {"src": "made/moved.txt", "confirm": True}, root=str(self.root))
-        self.assertEqual(data["deleted"], ["made/moved.txt"])
+            "delete", {"src": "made/final.txt", "confirm": True}, root=str(self.root))
+        self.assertEqual(data["deleted"], ["made/final.txt"])
 
     def test_payload_rejects_bad_root_and_op(self):
         status, _ = _status_of(lambda: tui_page.m11_write_payload(
@@ -404,6 +454,7 @@ class M11WriteApiTest(unittest.TestCase):
             ("/api/m11/mkdir", {"dest": "x"}),
             ("/api/m11/copy", {"src": "hello.txt", "dest": "copy.txt"}),
             ("/api/m11/move", {"src": "hello.txt", "dest": "moved.txt"}),
+            ("/api/m11/rename", {"src": "hello.txt", "name": "renamed.txt"}),
             ("/api/m11/delete", {"src": "hello.txt", "confirm": True}),
         ):
             status, data = self._post(path, payload)
@@ -441,15 +492,27 @@ class M11WriteApiTest(unittest.TestCase):
         self.assertFalse((self.root / "docs" / "newdir" / "copy.txt").exists())
         self.assertTrue((self.root / "docs" / "newdir" / "renamed.txt").exists())
 
-        # 확인 없는 삭제는 400이고 파일은 남는다
-        status, data = self._post("/api/m11/delete" + q, {"src": "docs/newdir/renamed.txt"})
-        self.assertEqual(status, 400, data)
-        self.assertTrue((self.root / "docs" / "newdir" / "renamed.txt").exists())
-        status, data = self._post("/api/m11/delete" + q,
-                                  {"src": "docs/newdir/renamed.txt", "confirm": True})
+        # 이름 변경은 정확한 대상 경로라 같은 폴더에 이미 있는 이름·폴더면 409
+        status, data = self._post("/api/m11/mkdir" + q, {"dest": "docs/newdir/taken"})
         self.assertEqual(status, 200, data)
-        self.assertEqual(data["deleted"], ["docs/newdir/renamed.txt"])
-        self.assertFalse((self.root / "docs" / "newdir" / "renamed.txt").exists())
+        status, data = self._post("/api/m11/rename" + q,
+                                  {"src": "docs/newdir/renamed.txt", "name": "taken"})
+        self.assertEqual(status, 409, data)
+        self.assertFalse((self.root / "docs" / "newdir" / "taken" / "renamed.txt").exists())
+        status, data = self._post("/api/m11/rename" + q,
+                                  {"src": "docs/newdir/renamed.txt", "name": "final.txt"})
+        self.assertEqual(status, 200, data)
+        self.assertTrue((self.root / "docs" / "newdir" / "final.txt").exists())
+
+        # 확인 없는 삭제는 400이고 파일은 남는다
+        status, data = self._post("/api/m11/delete" + q, {"src": "docs/newdir/final.txt"})
+        self.assertEqual(status, 400, data)
+        self.assertTrue((self.root / "docs" / "newdir" / "final.txt").exists())
+        status, data = self._post("/api/m11/delete" + q,
+                                  {"src": "docs/newdir/final.txt", "confirm": True})
+        self.assertEqual(status, 200, data)
+        self.assertEqual(data["deleted"], ["docs/newdir/final.txt"])
+        self.assertFalse((self.root / "docs" / "newdir" / "final.txt").exists())
 
         # 읽기 API는 그대로 동작한다
         status, listed = self._get("/api/m11/list" + q)
@@ -476,14 +539,21 @@ class M11Phase2WiringTest(unittest.TestCase):
     def test_tui_dispatch_wiring(self):
         src = (HERE / "tui.py").read_text(encoding="utf-8")
         for needle in (
-            "m11_copy", "m11_move", "m11_mkdir", "m11_delete", "m11_op_targets",
-            "m11_dir_input", "m11_rename_target", "m11_apply_op", "m11_apply_delete",
+            "m11_copy", "m11_move", "m11_mkdir", "m11_delete", "m11_rename", "m11_op_targets",
+            "m11_dir_input", "m11_apply_op", "m11_apply_delete",
             "m11_op_prompt", 'm11_ext["op"]', "m11_ext[\"notice\"]",
             "key == \"f5\" or kl == \"c\"", "key == \"f6\" or kl == \"m\"",
             "key == \"f7\" or key == \"K\"", "key == \"f2\" or key == \"R\"",
             "key == \"f8\" or kl == \"d\"", 'if key in ("y", "Y"):',
         ):
             self.assertIn(needle, src, needle)
+        # Windows·POSIX 입력 디코더가 F2·F5~F8을 실제 키 이름으로 돌려준다
+        self.assertEqual(tui.WIN_VK_TO_KEY[0x71], "f2")
+        for code, name in ((0x74, "f5"), (0x75, "f6"), (0x76, "f7"), (0x77, "f8")):
+            self.assertEqual(tui.WIN_VK_TO_KEY[code], name)
+        for seq, name in (("[12~", "f2"), ("[15~", "f5"), ("[17~", "f6"),
+                          ("[18~", "f7"), ("[19~", "f8")):
+            self.assertEqual(tui.POSIX_ESC_KEYS[seq], name)
 
     def test_web_page_js_css_and_server_wiring(self):
         page = tui_page.build_page_source()
@@ -493,18 +563,23 @@ class M11Phase2WiringTest(unittest.TestCase):
         js = (HERE / "web" / "page_m11.js").read_text(encoding="utf-8")
         for needle in ("function m11OpTargets", "function m11DirInput", "function m11OpenOp",
                        "function m11CloseOp", "function m11OpStart", "function m11SubmitOp",
-                       "'/api/m11/'", "m11.op", "payload.confirm = true"):
+                       "'/api/m11/'", "m11.op", "payload.confirm = true", "; path += 'rename'"):
             self.assertIn(needle, js, needle)
+        # 대화상자에 열었던 루트를 고정해 제출하고, 루트를 바꾸면 대화상자를 닫는다
+        self.assertIn("root: m11.rootPath || ''", js)
+        self.assertIn("const payload = { root: op.root || '' };", js)
+        self.assertIn("if (m11.op) m11CloseOp();", js)
         css = (HERE / "web" / "page.css").read_text(encoding="utf-8")
         self.assertIn("#m11Op {", css)
         server = (HERE / "monitor-server.py").read_text(encoding="utf-8")
         for needle in ("M11_WRITE_ROUTES", '"/api/m11/copy"', '"/api/m11/move"',
-                       '"/api/m11/mkdir"', '"/api/m11/delete"'):
+                       '"/api/m11/rename"', '"/api/m11/mkdir"', '"/api/m11/delete"'):
             self.assertIn(needle, server, needle)
         block = server[server.index("if parsed.path in M11_WRITE_ROUTES:"):]
-        block = block[:700]
+        block = block[:800]
         self.assertIn("self._origin_ok()", block)
         self.assertIn("self.authenticated(query)", block)
+        self.assertIn("with m11_write_lock:", block)
         self.assertIn("tui_page.m11_write_payload(op, body, root=repo_root)", block)
         self.assertNotIn("self.read_allowed(query)", block)
 

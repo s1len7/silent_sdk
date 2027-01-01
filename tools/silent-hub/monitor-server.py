@@ -47,6 +47,7 @@ MACRO_NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
 M11_WRITE_ROUTES = {
     "/api/m11/copy": "copy",
     "/api/m11/move": "move",
+    "/api/m11/rename": "rename",
     "/api/m11/mkdir": "mkdir",
     "/api/m11/delete": "delete",
 }
@@ -327,6 +328,7 @@ def make_handler(config_path, token, auth_path, port=None, repo_root=None, macro
     tui_page.configure_chat_log(config_path=config_path, base_dir=HERE)
     macros_path = Path(macros_config) if macros_config else macros.DEFAULT_CONFIG_PATH
     apply_lock = threading.Lock()
+    m11_write_lock = threading.Lock()
 
     class Handler(BaseHTTPRequestHandler):
         protocol_version = "HTTP/1.1"
@@ -686,7 +688,8 @@ def make_handler(config_path, token, auth_path, port=None, repo_root=None, macro
                 body = self.read_json()
                 op = M11_WRITE_ROUTES[parsed.path]
                 try:
-                    data = tui_page.m11_write_payload(op, body, root=repo_root)
+                    with m11_write_lock:
+                        data = tui_page.m11_write_payload(op, body, root=repo_root)
                 except tui_page.M11PathError as exc:
                     return self.send_json(exc.status, {"error": exc.message})
                 except Exception as exc:

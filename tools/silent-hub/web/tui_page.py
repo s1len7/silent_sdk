@@ -651,6 +651,8 @@ def m11_write_payload(op, body, root=None):
         data = tui_m11.m11_copy(body.get("src"), body.get("dest"), root=chosen_s)
     elif op == "move":
         data = tui_m11.m11_move(body.get("src"), body.get("dest"), root=chosen_s)
+    elif op == "rename":
+        data = tui_m11.m11_rename(body.get("src"), body.get("name"), root=chosen_s)
     elif op == "mkdir":
         data = tui_m11.m11_mkdir(body.get("dest"), root=chosen_s)
     else:

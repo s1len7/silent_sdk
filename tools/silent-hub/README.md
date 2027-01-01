@@ -84,7 +84,7 @@
 - 정렬은 `N 이름`·`E 확장자`·`S 크기`·`T 날짜`·`O 없음` 버튼과 `오름/내림` 버튼(API `sort`·`reverse`), 숨김 파일은 `H`/버튼(API `hidden`), 루트는 `[`/`]` 버튼(API `root`)입니다. 디렉터리는 방향과 무관하게 파일보다 먼저 옵니다.
 - 읽기 전용 1단계의 `READ-ONLY` 배지와 안내는 2단계에서 `SAFE WRITE` 배지와 작업 모달(`#m11Op`)로 바뀌었습니다. 파일 실행·MCD·QCD·에이전트 슬롯은 여전히 웹에 없고 터미널 `m11` 소관입니다. 드라이브/루트 전환은 허용된 루트 목록(`/api/m11/list`의 `roots`) 사이에서만 순환합니다.
 - API(읽기): `GET /api/m11/list?path=<루트 기준 경로>&sort=...&reverse=0|1&hidden=0|1&root=<허용 루트>`(인증은 모니터 서버와 같음). 경로는 선택한 루트(`REPO_ROOT` 기본) 안으로 엄격히 제한해 `..`는 400, 심볼릭 링크 등으로 경계를 벗어나면 403, 없으면 404를 돌려줍니다. `GET /api/m11/preview?path=<파일>&root=<허용 루트>`는 같은 인증·경계 검사로 최대 64KB·200줄의 읽기 전용 텍스트 미리보기(`lines`·`truncated`)를 돌려주고 바이너리는 415입니다.
-- API(쓰기, 2단계): `POST /api/m11/copy`(`src`·`dest`), `POST /api/m11/move`(`src`·`dest`), `POST /api/m11/mkdir`(`dest`), `POST /api/m11/delete`(`src`·`confirm:true`·선택 `recursive:true`)입니다. 모두 `Origin`↔`Host` 검사와 **`authenticated(query)`**(다른 변경 라우트와 같은 쓰기 인증 — 토큰·로그인 쿠키·테일넷)를 요구하고, `read_allowed`(루프백 허용)만으로는 쓰지 못합니다. 경계 검증과 파일 조작 정본은 `tui_m11.py`(`m11_copy`·`m11_move`·`m11_mkdir`·`m11_delete`)이고 `web/tui_page.py:m11_write_payload`가 허용 루트 목록을 적용합니다. 삭제는 `confirm: true`가 없으면 400입니다.
+- API(쓰기, 2단계): `POST /api/m11/copy`(`src`·`dest`), `POST /api/m11/move`(`src`·`dest`), `POST /api/m11/rename`(`src`·`name`, 정확한 새 이름만 허용 — 기존 이름·폴더면 409), `POST /api/m11/mkdir`(`dest`), `POST /api/m11/delete`(`src`·`confirm:true`·선택 `recursive:true`)입니다. 모두 `Origin`↔`Host` 검사와 **`authenticated(query)`**(다른 변경 라우트와 같은 쓰기 인증 — 토큰·로그인 쿠키·테일넷)를 요구하고, `read_allowed`(루프백 허용)만으로는 쓰지 못합니다. 서버는 쓰기 요청을 한 번에 하나씩 직렬화하고, 파일 복사는 `O_EXCL`로 새 파일만 만들어 덮어쓰기를 막습니다. 경계 검증과 파일 조작 정본은 `tui_m11.py`(`m11_copy`·`m11_move`·`m11_rename`·`m11_mkdir`·`m11_delete`)이고 `web/tui_page.py:m11_write_payload`가 허용 루트 목록을 적용합니다. 삭제는 `confirm: true`가 없으면 400입니다.
 
 ### Macros (키보드 매크로 목록·미리보기)
 
@@ -185,7 +185,7 @@ python tools/silent-hub/term_image.py assets/preview.png --protocol kitty --cols
 | `tui_nexus.py` | Nexus 레이아웃(`nexus_chat_layout`·`nexus_sys_layout` 등)·슬래시 명령·입력 처리·프레임 렌더 |
 | `tui_monitor.py` | TUI Monitor 화면(서비스 목록·필터·로그 패널)과 로딩 화면 렌더 |
 | `tui_repo.py` | Storage 용량 뷰: `repo-size.py` 스캔 결과의 목록·요약·드릴다운 렌더 |
-| `tui_m11.py` | M11 탭(듀얼 패널 렌더)과 2단계 파일 쓰기 정본(`m11_copy`·`m11_move`·`m11_mkdir`·`m11_delete`), 외부 m11 실행 |
+| `tui_m11.py` | M11 탭(듀얼 패널 렌더)과 2단계 파일 쓰기 정본(`m11_copy`·`m11_move`·`m11_rename`·`m11_mkdir`·`m11_delete`), 외부 m11 실행 |
 | `tui_macros.py` | Macros 탭(목록·검증 상태·dry-run 미리보기). 매크로 로드·검증·실행은 `macros.py` 정본을 그대로 씁니다 |
 | `tui_shell.py` | 공통 앱 쉘(메뉴 바·탭 바·상태표시줄)·Settings 탭 렌더 |
 | `web/tui_page.py`·`web/page.html`·`web/page.css`·`web/page_*.js` | 서버가 그린 프레임을 웹에 표시하고 입력·탭·Monitor 내 Storage 요청을 전달합니다 |

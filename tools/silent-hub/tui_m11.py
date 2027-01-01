@@ -40,8 +40,8 @@ M11_PREVIEW_MENU_ITEMS = (
 )
 M11_OP_MENU_ITEMS = (("Enter", "실행"), ("Esc", "취소"), ("Bksp", "지우기"))
 M11_DELETE_MENU_ITEMS = (("y", "삭제 확인"), ("그 외", "취소"))
-# 2단계 파일 쓰기: 허용 루트 경계 안에서만 복사·이동·폴더 만들기·삭제를 한다.
-M11_WRITE_OPS = ("copy", "move", "mkdir", "delete")
+# 2단계 파일 쓰기: 허용 루트 경계 안에서만 복사·이동·이름 변경·폴더 만들기·삭제를 한다.
+M11_WRITE_OPS = ("copy", "move", "rename", "mkdir", "delete")
 M11_FALLBACK_FILE_RGB = (170, 170, 170)  # theme.ts gray (#AAAAAA) — listing.color가 없을 때만
 M11_FALLBACK_DIR_RGB = (170, 85, 0)      # theme.ts brown (#AA5500)
 
@@ -352,18 +352,38 @@ def _m11_plan_sources(src, dest_raw, root):
     if dest_trailing and not into_dir:
         raise _m11_error(404, "destination directory not found")
     plan = []
+    seen_targets = set()
     for raw in items:
         src_lex, src_res = _m11_source_path(raw, root)
         target = (dest_candidate / src_lex.name) if into_dir else dest_candidate
         target_rel = _m11_rel_label(target, root)
+        target_key = os.path.normcase(os.path.abspath(str(target)))
+        if target_key in seen_targets:
+            raise _m11_error(409, "duplicate destination: " + target_rel)
         if target.exists() or target.is_symlink():
             raise _m11_error(409, "destination already exists: " + target_rel)
         if src_res.is_dir() and not src_lex.is_symlink():
             target_parent_real = Path(os.path.realpath(str(target.parent)))
             if target_parent_real == src_res or src_res in target_parent_real.parents:
                 raise _m11_error(400, "cannot copy or move a directory into itself")
+        seen_targets.add(target_key)
         plan.append((src_lex, src_res, target, target_rel))
     return plan
+
+
+def _m11_copy_file_exclusive(src, target):
+    """대상 파일을 O_EXCL로 새로 만들어 복사한다(이미 있으면 FileExistsError)."""
+    fd = os.open(str(target), os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o666)
+    try:
+        with os.fdopen(fd, "wb") as dst, open(str(src), "rb") as fsrc:
+            shutil.copyfileobj(fsrc, dst)
+    except Exception:
+        try:
+            os.unlink(str(target))
+        except OSError:
+            pass
+        raise
+    shutil.copystat(str(src), str(target))
 
 
 def m11_copy(src, dest, *, root=None):
@@ -378,7 +398,7 @@ def m11_copy(src, dest, *, root=None):
             elif src_res.is_dir():
                 shutil.copytree(str(src_lex), str(target), symlinks=True)
             else:
-                shutil.copy2(str(src_lex), str(target))
+                _m11_copy_file_exclusive(src_lex, target)
         except OSError as exc:
             raise _m11_fs_error(exc, "copy", target_rel)
         copied.append(target_rel)
@@ -401,6 +421,31 @@ def m11_move(src, dest, *, root=None):
         moved.append(target_rel)
     return {"ok": True, "op": "move", "moved": moved, "count": len(moved),
             "root": str(root_path)}
+
+
+def m11_rename(src, new_name, *, root=None):
+    """같은 폴더 안에서 이름만 바꿔다. 새 이름이 이미 있으면 409(컨테이너 해석 안 함)."""
+    if not isinstance(src, str):
+        raise _m11_error(400, "src must be a single path")
+    root_path = _m11_root_path(root)
+    src_lex, src_res = _m11_source_path(src, root_path)
+    src_rel = _m11_rel_label(src_lex, root_path)
+    dest_rel = m11_rename_target(src_rel, new_name)
+    target = root_path.joinpath(*dest_rel.split("/"))
+    if target.exists() or target.is_symlink():
+        raise _m11_error(409, "destination already exists: " + dest_rel)
+    if src_res.is_dir() and not src_lex.is_symlink():
+        parent_real = Path(os.path.realpath(str(target.parent)))
+        if parent_real == src_res or src_res in parent_real.parents:
+            raise _m11_error(400, "cannot copy or move a directory into itself")
+    try:
+        shutil.move(str(src_lex), str(target))
+    except OSError as exc:
+        raise _m11_fs_error(exc, "rename", dest_rel)
+    except shutil.Error as exc:
+        raise _m11_error(400, "rename failed: " + str(exc)[:160])
+    return {"ok": True, "op": "rename", "from": src_rel, "moved": [dest_rel],
+            "count": 1, "root": str(root_path)}
 
 
 def m11_mkdir(dest, *, root=None):
@@ -426,7 +471,7 @@ def m11_delete(src, *, root=None, confirm=False, recursive=False):
     resolved_paths = []
     for raw in _m11_src_list(src):
         src_lex, src_res = _m11_source_path(raw, root_path)
-        rel = _m11_rel_label(src_res, root_path)
+        rel = _m11_rel_label(src_lex, root_path)
         if any(src_res == other or other in src_res.parents or src_res in other.parents
                for other in resolved_paths):
             raise _m11_error(400, "overlapping delete targets")
@@ -644,7 +689,7 @@ def render_m11_frame(listing, *, width=78, height=24, cursor=0, selected=None,
     if search:
         status += "  Find:" + str(search)
     if notice:
-        status += "  " + str(notice)
+        status = " " + str(notice) + "  " + status.lstrip()
     if prompt is not None:
         status = " " + str(prompt)
         status_fg = pal["text_bright"]

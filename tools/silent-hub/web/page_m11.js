@@ -326,6 +326,7 @@ function m11CycleRoot(step) {
   const searchInput = document.getElementById('m11Search');
   if (searchInput) searchInput.value = '';
   for (const p of m11.panels) { p.path = ''; p.cursor = 0; p.selected.clear(); p.error = ''; p.data = null; }
+  if (m11.op) m11CloseOp();
   m11ClosePreview();
   m11Load(0, '');
   m11Load(1, '');
@@ -356,7 +357,7 @@ function m11OpenOp(kind, targets, input) {
   const entries = (p.data && p.data.entries) || [];
   const dirSet = new Set(entries.filter(e => e.is_dir && !e.is_up).map(e => String(e.rel || '')));
   const recursive = (targets || []).some(r => dirSet.has(r));
-  m11.op = { kind, targets: targets || [], input: input || '', recursive };
+  m11.op = { kind, targets: targets || [], input: input || '', recursive, root: m11.rootPath || '' };
   const el = document.getElementById('m11Op');
   const title = document.getElementById('m11OpTitle');
   const text = document.getElementById('m11OpText');
@@ -414,21 +415,19 @@ async function m11SubmitOp() {
   const inp = document.getElementById('m11OpInput');
   const value = inp ? inp.value : '';
   m11CloseOp();
-  const payload = { root: m11.rootPath || '' };
+  const payload = { root: op.root || '' };
   let path = '/api/m11/';
   if (op.kind === 'copy' || op.kind === 'move') {
     payload.src = op.targets; payload.dest = value; path += op.kind;
   } else if (op.kind === 'mkdir') {
     payload.dest = value; path += 'mkdir';
   } else if (op.kind === 'rename') {
-    const rel = op.targets[0] || '';
-    const base = rel.includes('/') ? rel.slice(0, rel.lastIndexOf('/')) : '';
     const name = String(value || '').trim();
     if (!name || name === '.' || name === '..' || name.includes('/') || name.includes('\\')) {
       document.getElementById('m11Msg').textContent = '이름이 올바르지 않습니다.';
       return;
     }
-    payload.src = op.targets; payload.dest = base ? base + '/' + name : name; path += 'move';
+    payload.src = op.targets[0] || ''; payload.name = name; path += 'rename';
   } else if (op.kind === 'delete') {
     payload.src = op.targets; payload.confirm = true; payload.recursive = !!op.recursive;
     path += 'delete';

@@ -212,7 +212,7 @@ from tui_m11 import (
     m11_move,
     m11_op_targets,
     m11_quick_jump,
-    m11_rename_target,
+    m11_rename,
     m11_select_all,
     m11_toggle_reverse,
     render_m11_frame,
@@ -335,7 +335,19 @@ WIN_VK_TO_KEY = {
     0x28: "down",       # VK_DOWN
     0x25: "left",       # VK_LEFT
     0x27: "right",      # VK_RIGHT
+    0x71: "f2",         # VK_F2 (M11 이름 변경)
     0x72: "f3",         # VK_F3 (M11 파일 미리보기)
+    0x74: "f5",         # VK_F5 (M11 복사)
+    0x75: "f6",         # VK_F6 (M11 이동)
+    0x76: "f7",         # VK_F7 (M11 폴더 만들기)
+    0x77: "f8",         # VK_F8 (M11 삭제)
+}
+# POSIX 이스케이프 시퀀스 → 키 이름(F1~F4·F5~F9 포함)
+POSIX_ESC_KEYS = {
+    "[A": "up", "[B": "down", "[D": "left", "[C": "right",
+    "OP": "f1", "OQ": "f2", "OR": "f3", "OS": "f4",
+    "[11~": "f1", "[12~": "f2", "[13~": "f3", "[14~": "f4",
+    "[15~": "f5", "[17~": "f6", "[18~": "f7", "[19~": "f8", "[20~": "f9",
 }
 WIN_POLL_INTERVAL_S = 0.002
 
@@ -558,13 +570,19 @@ def _read_key(timeout=1.0):
             if seq.startswith("[<"):
                 if seq[-1] in "Mm":
                     break
-            elif len(seq) >= 2:
+                continue
+            if seq.startswith("["):
+                # CSI는 파라미터(0-9;?) 뒤 마지막 바이트(@~)에서 끝난다
+                if len(seq) >= 2 and "@" <= seq[-1] <= "~":
+                    break
+                continue
+            if len(seq) >= 2:
                 break
         if seq.startswith("[<"):
             return _parse_sgr_mouse(seq)
         if not seq:
             return "esc"
-        return {"[A": "up", "[B": "down", "[D": "left", "[C": "right", "OR": "f3"}.get(seq, "")
+        return POSIX_ESC_KEYS.get(seq, "")
     if ch == "\t":
         return "tab"
     if ch in ("\x7f", "\x08"):
@@ -874,9 +892,8 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
                 res = m11_mkdir(value, root=root)
                 notice = "폴더 생성: " + str(res.get("path") or "")
             elif kind == "rename":
-                dest = m11_rename_target(targets[0], value) if targets else value
-                res = m11_move(targets[:1], dest, root=root)
-                moved = (res.get("moved") or [""])[0]
+                res = m11_rename(targets[0], value, root=root) if targets else None
+                moved = ((res or {}).get("moved") or [""])[0]
                 notice = f"이름 변경: {targets[0]} → {moved}" if targets else "이름 변경 완료"
             else:
                 notice = "알 수 없는 작업"
