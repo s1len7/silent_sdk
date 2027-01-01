@@ -50,7 +50,7 @@ function Test-TaskCorrect {
     if ($task.Principal.RunLevel -ne 'Limited') { return $false }
     if (-not $task.Settings.Enabled) { return $false }
     if ($task.Settings.MultipleInstances -ne 'IgnoreNew') { return $false }
-    if ($task.Settings.RestartCount -lt 1) { return $false }
+    if ($task.Settings.RestartCount -ne 3) { return $false }
     if ($task.Settings.ExecutionTimeLimit -ne 'PT0S') { return $false }
     return $true
 }
@@ -128,7 +128,7 @@ if (-not $taskCorrect) {
     }
     Register-AutostartTask -TaskName $taskName -Execute 'conhost.exe' -Argument $taskArgs `
         -TriggerUser $env:USERNAME -LogonType Interactive -RunLevel Limited `
-        -MultipleInstances IgnoreNew -RestartCount 999 -RestartIntervalMinutes 1 `
+        -MultipleInstances IgnoreNew -RestartCount 3 -RestartIntervalMinutes 1 `
         -ExecutionTimeLimit ([TimeSpan]::Zero) -AllowStartIfOnBatteries `
         -DontStopIfGoingOnBatteries -StartWhenAvailable
     Write-LogConsole 'setup-phonebox-nas-tunnel' "Scheduled task registered: $taskName (at logon, wrapper reconnects ssh on exit)"

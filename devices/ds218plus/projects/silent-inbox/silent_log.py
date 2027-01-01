@@ -1,7 +1,7 @@
 """silent_sdk 공통 로그 라이브러리 (Python).
 
 원본: https://github.com/s1len7/silent_sdk/blob/main/tools/silent-log/silent_log.py
-버전: 2026.12.25.1
+버전: 2027.01.01.1
 다른 프로그램에서는 이 파일 하나를 복사해 쓴다. 규격은
 docs/architecture/setup-log-format.md를 따른다: 파일 원본은 logfmt 한 줄,
 콘솔은 `YYYY-MM-DD HH:MM:SS.mmm [<app>][<module>] <msg>` 형식이다.
@@ -13,6 +13,7 @@ import os
 import re
 import socket
 import sys
+import time
 
 _LEVELS = {"debug": 10, "info": 20, "warn": 30, "error": 40}
 _KEY_RE = re.compile(r"^[A-Za-z0-9_]+$")
@@ -103,9 +104,29 @@ def log(level, msg, **fields):
 
 MAX_LOG_BYTES = 1_000_000
 LOG_KEEP = 3
+LOG_KEEP_DAYS = 14
+_SECONDS_PER_DAY = 24 * 60 * 60
 
 
-def rotate_if_needed(path, max_bytes=MAX_LOG_BYTES, keep=LOG_KEEP):
+def prune_rotated(path, keep=LOG_KEEP, keep_days=LOG_KEEP_DAYS, now=None):
+    """회전본(path.1 ~ path.<keep>) 중 keep_days일이 지난 파일을 지운다."""
+    if keep_days <= 0:
+        return 0
+    cutoff = (time.time() if now is None else now) - keep_days * _SECONDS_PER_DAY
+    removed = 0
+    for index in range(1, keep + 1):
+        rotated = f"{path}.{index}"
+        try:
+            if os.path.getmtime(rotated) < cutoff:
+                os.remove(rotated)
+                removed += 1
+        except OSError:
+            continue  # 없는 파일이나 동시 삭제 경합은 다음 기록 때 다시 확인한다.
+    return removed
+
+
+def rotate_if_needed(path, max_bytes=MAX_LOG_BYTES, keep=LOG_KEEP, keep_days=LOG_KEEP_DAYS):
+    prune_rotated(path, keep=keep, keep_days=keep_days)
     try:
         if os.path.getsize(path) < max_bytes:
             return False

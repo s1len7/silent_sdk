@@ -53,11 +53,57 @@ function Write-Logfmt([string]$Level, [string]$Msg, $Fields) {
     Write-Host (Format-LogfmtLine -Level $Level -Msg $Msg -Fields $Fields)
 }
 
-# logfmt 한 줄을 파일에 덧붙인다. 폴더가 없으면 만든다.
+# 파일 로그 회전 상한: 1 MB × 3개 보관, 회전본 보관 기간 14일
+# (silent_log.py의 MAX_LOG_BYTES·LOG_KEEP·LOG_KEEP_DAYS와 같은 기준)
+$script:LogMaxBytes = 1000000
+$script:LogKeep = 3
+$script:LogKeepDays = 14
+
+# 상한에 닿은 로그 파일을 회전하고 보관 기간이 지난 회전본을 지운다.
+# 회전본은 <FullPath>.1(가장 최근) ~ <FullPath>.<Keep>이고, 원본은 <FullPath>.1로 옮긴다.
+function Invoke-LogRotation {
+    param(
+        [Parameter(Mandatory = $true)][string]$FullPath,
+        [long]$MaxBytes = $script:LogMaxBytes,
+        [int]$Keep = $script:LogKeep,
+        [int]$KeepDays = $script:LogKeepDays
+    )
+    try {
+        if ($KeepDays -gt 0) {
+            $cutoff = (Get-Date).AddDays(-$KeepDays)
+            for ($index = 1; $index -le $Keep; $index++) {
+                $rotated = "${FullPath}.$index"
+                if (-not [System.IO.File]::Exists($rotated)) { continue }
+                if ([System.IO.File]::GetLastWriteTime($rotated) -lt $cutoff) {
+                    [System.IO.File]::Delete($rotated)
+                }
+            }
+        }
+        if (-not [System.IO.File]::Exists($FullPath)) { return $false }
+        if ((New-Object System.IO.FileInfo($FullPath)).Length -lt $MaxBytes) { return $false }
+        for ($index = $Keep - 1; $index -ge 1; $index--) {
+            $src = "${FullPath}.$index"
+            if (-not [System.IO.File]::Exists($src)) { continue }
+            $dst = "${FullPath}.$($index + 1)"
+            if ([System.IO.File]::Exists($dst)) { [System.IO.File]::Delete($dst) }
+            [System.IO.File]::Move($src, $dst)
+        }
+        $first = "${FullPath}.1"
+        if ([System.IO.File]::Exists($first)) { [System.IO.File]::Delete($first) }
+        [System.IO.File]::Move($FullPath, $first)
+        return $true
+    } catch {
+        Write-Verbose "Log rotation failed for ${FullPath}: $($_.Exception.Message)"
+        return $false
+    }
+}
+
+# logfmt 한 줄을 파일에 덧붙인다. 폴더가 없으면 만들고, 상한을 넘으면 먼저 회전한다.
 function Write-LogfmtFile([string]$Path, [string]$Level, [string]$Msg, $Fields) {
     $dir = Split-Path -Parent $Path
     if ($dir -and -not (Test-Path $dir)) { New-Item -ItemType Directory -Path $dir -Force | Out-Null }
     $fullPath = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Path)
+    Invoke-LogRotation -FullPath $fullPath
     [System.IO.File]::AppendAllText($fullPath, (Format-LogfmtLine -Level $Level -Msg $Msg -Fields $Fields) + "`n", (New-Object System.Text.UTF8Encoding($false)))
 }
 
