@@ -19,7 +19,7 @@ param(
     [switch]$Apply,
     [string]$TaskName,
     [string]$ScriptPath = (Join-Path $PSScriptRoot 'channel_ops.py'),
-    [string]$PythonPath = 'python.exe',
+    [string]$PythonPath = '',
     [string]$Time = '04:00',
     [string]$ArchiveDir = (Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) 'tmp/channel-archive'),
     [string]$LogFile = (Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) 'tmp/channel-ops/channel-ops.log')
@@ -27,6 +27,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot '..\..\devices\_shared\lib-autostart.ps1')
+. (Join-Path $PSScriptRoot '..\..\devices\_shared\lib-python.ps1')
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 
 if (-not (Test-Path -LiteralPath $ScriptPath)) {
@@ -46,6 +47,16 @@ foreach ($dir in @((Split-Path -Parent $ArchiveDir), (Split-Path -Parent $LogFil
 
 $mode = if ($Apply) { '--apply' } else { '--dry-run' }
 $arguments = '--guild-id {0} --archive-dir "{1}" --log-file "{2}" {3}' -f $GuildId, $ArchiveDir, $LogFile, $mode
+
+# Default: resolve a real interpreter (bare python.exe may be the Microsoft Store stub).
+if (-not $PythonPath) {
+    $python = Resolve-PythonExe
+    if (-not $python) {
+        throw 'Python executable not found (checked .venv, installed Python, py -3, python3/python on PATH without WindowsApps).'
+    }
+    $PythonPath = '"' + $python.Exe + '"'
+    foreach ($prefixArg in @($python.Args)) { $PythonPath += ' ' + $prefixArg }
+}
 
 # conhost --headless keeps the console window and focus out of sight.
 Register-AutostartTask -TaskName $TaskName -Execute 'conhost.exe' `

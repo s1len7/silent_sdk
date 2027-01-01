@@ -18,9 +18,13 @@ if (-not (Get-Item -Path "Env:$envName" -ErrorAction SilentlyContinue)) {
     if (-not $token) { throw "Token for profile '$BotProfile' not found." }
     Set-Item -Path "Env:$envName" -Value $token
 }
-$python = (Get-Command py -ErrorAction SilentlyContinue).Source
+. (Join-Path $repoRoot 'devices\_shared\lib-python.ps1')
 $sendArgs = @((Join-Path $PSScriptRoot 'send.py'), '--profile', $BotProfile, '--channel', $Channel)
 foreach ($m in $Mention) { $sendArgs += @('--mention', $m) }
 $sendArgs += $Text
-if ($python) { & $python -3 @sendArgs } else { & python @sendArgs }
+$python = Resolve-PythonExe
+if (-not $python) { throw 'Python executable not found (checked .venv, installed Python, py -3, python3, python).' }
+$pyExe = $python.Exe
+$pyArgs = @($python.Args)
+& $pyExe @pyArgs @sendArgs
 exit $LASTEXITCODE

@@ -20,6 +20,7 @@ $ErrorActionPreference = 'Stop'
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..')).Path
 $repoRoot = $repo
 . (Join-Path $repoRoot 'tools\bw-session\bw-session.ps1')
+. (Join-Path $repoRoot 'devices\_shared\lib-python.ps1')
 $session = $env:BW_SESSION
 if (-not $session) { $session = Read-BwSession }
 if (-not $session -or -not (Test-BwSession $session)) {
@@ -37,19 +38,21 @@ if (-not $openaiKey) {
 }
 
 # Python must be available (run setup-python.ps1 first)
-$python = Get-Command python -ErrorAction SilentlyContinue
+$python = Resolve-PythonExe
 if (-not $python) {
     Write-LogConsole 'setup-codyssey-proxy' "python not found, skipped. Run setup-python first."
     $global:SetupStepSkipped = $true
     return
 }
+$pyExe = $python.Exe
+$pyArgs = @($python.Args)
 
 $proxyDir = Join-Path $HOME '.codyssey-proxy'
 if (-not (Test-Path $proxyDir)) { New-Item -ItemType Directory -Path $proxyDir -Force | Out-Null }
 
 # Install the tool (editable from repo)
 $prevEAP = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
-& python -m pip install -e (Join-Path $repo 'tools\codyssey\codyssey-proxy') --quiet 2>$null | Out-Null
+& $pyExe @pyArgs -m pip install -e (Join-Path $repo 'tools\codyssey\codyssey-proxy') --quiet 2>$null | Out-Null
 $pipExit = $LASTEXITCODE
 $ErrorActionPreference = $prevEAP
 if ($pipExit -ne 0) { throw "pip install codyssey-proxy failed (exit $pipExit)" }
@@ -68,10 +71,13 @@ PROXY_PORT=8082
 
 # Launcher that runs the proxy hidden
 $launcher = Join-Path $proxyDir 'run-proxy.ps1'
+$launcherExe = $python.Exe.Replace("'", "''")
+$launcherPrefix = ''
+foreach ($prefixArg in $pyArgs) { $launcherPrefix += " '" + $prefixArg.Replace("'", "''") + "'" }
 $launcherContent = @"
 `$env:PYTHONIOENCODING = 'utf-8'
 Set-Location '$proxyDir'
-& python -m codyssey_proxy 2>&1 | Out-Null
+& '$launcherExe'$launcherPrefix -m codyssey_proxy 2>&1 | Out-Null
 "@
 [IO.File]::WriteAllText($launcher, $launcherContent, (New-Object Text.UTF8Encoding($false)))
 

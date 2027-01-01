@@ -3,6 +3,7 @@ $ErrorActionPreference = 'Stop'
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
 $repoRoot = (Resolve-Path (Join-Path $here '..\..\..\..')).Path
 . (Join-Path $repoRoot 'tools\silent-log\silent-log.ps1')
+. (Join-Path $repoRoot 'devices\_shared\lib-python.ps1')
 $bridgeLog = Join-Path $here 'bridge.log'
 $errorLog = Join-Path $here 'bridge-error.log'
 try {
@@ -15,7 +16,11 @@ try {
     }
     # Native stderr must not become a terminating error under Stop (PS 5.1).
     $ErrorActionPreference = 'Continue'
-    & py -3 (Join-Path $here 'bridge.py') 2>&1 | ForEach-Object { Write-LogfmtFile $bridgeLog 'info' ([string]$_) @{ module = 'reason-bridge' } }
+    $python = Resolve-PythonExe
+    if (-not $python) { throw 'Python executable not found (checked .venv, installed Python, py -3, python3/python on PATH without WindowsApps).' }
+    $pyExe = $python.Exe
+    $pyArgs = @($python.Args)
+    & $pyExe @pyArgs (Join-Path $here 'bridge.py') 2>&1 | ForEach-Object { Write-LogfmtFile $bridgeLog 'info' ([string]$_) @{ module = 'reason-bridge' } }
     $code = $LASTEXITCODE
     $ErrorActionPreference = 'Stop'
     if ($code -ne 0) { throw "bridge.py exited with code $code" }

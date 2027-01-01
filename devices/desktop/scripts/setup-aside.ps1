@@ -8,6 +8,8 @@ param([switch]$CheckOnly)
 $ErrorActionPreference = 'Stop'
 $heartbeatLib = Join-Path $PSScriptRoot '..\..\_shared\lib-heartbeat.ps1'
 if (Test-Path -LiteralPath $heartbeatLib) { . $heartbeatLib }
+$pythonLib = Join-Path $PSScriptRoot '..\..\_shared\lib-python.ps1'
+if (Test-Path -LiteralPath $pythonLib) { . $pythonLib }
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
 # Status lines go through silent-log (fallback keeps standalone run working)
@@ -66,15 +68,13 @@ function Add-DuckDuckGoSearchEngine {
         Write-SetupLog 'search engine: no Web Data yet (first run pending), skipped'
         return
     }
-    $python = Get-ChildItem -Path (Join-Path $env:LOCALAPPDATA 'Programs\Python') -Directory -Filter 'Python3*' -ErrorAction SilentlyContinue |
-        Sort-Object Name -Descending |
-        ForEach-Object { Join-Path $_.FullName 'python.exe' } |
-        Where-Object { Test-Path -LiteralPath $_ } |
-        Select-Object -First 1
+    $python = Resolve-PythonExe
     if (-not $python) {
         Write-SetupLog 'search engine: python not found, DuckDuckGo registration skipped'
         return
     }
+    $pyExe = $python.Exe
+    $pyArgs = @($python.Args)
     $script = Join-Path $env:TEMP 'aside-duckduckgo.py'
     @'
 import sqlite3
@@ -113,7 +113,7 @@ else:
     conn.commit()
     print('added')
 '@ | Set-Content -LiteralPath $script -Encoding utf8
-    $result = & $python $script $webData
+    $result = & $pyExe @pyArgs $script $webData
     Remove-Item -LiteralPath $script -Force -ErrorAction SilentlyContinue
     if ($LASTEXITCODE -ne 0) { throw "DuckDuckGo registration failed: exit code $LASTEXITCODE" }
     Write-SetupLog "search engine: DuckDuckGo $result"
@@ -137,15 +137,13 @@ function Add-AsideProjectWorkspace {
         return
     }
     $workspace = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..\..\..')).Path
-    $python = Get-ChildItem -Path (Join-Path $env:LOCALAPPDATA 'Programs\Python') -Directory -Filter 'Python3*' -ErrorAction SilentlyContinue |
-        Sort-Object Name -Descending |
-        ForEach-Object { Join-Path $_.FullName 'python.exe' } |
-        Where-Object { Test-Path -LiteralPath $_ } |
-        Select-Object -First 1
+    $python = Resolve-PythonExe
     if (-not $python) {
         Write-SetupLog 'project workspace: python not found, silent_sdk registration skipped'
         return
     }
+    $pyExe = $python.Exe
+    $pyArgs = @($python.Args)
     $script = Join-Path $env:TEMP 'aside-project-workspace.py'
     @'
 import sqlite3
@@ -168,7 +166,7 @@ else:
     conn.commit()
     print('added')
 '@ | Set-Content -LiteralPath $script -Encoding utf8
-    $result = & $python $script $stateDb $workspace
+    $result = & $pyExe @pyArgs $script $stateDb $workspace
     Remove-Item -LiteralPath $script -Force -ErrorAction SilentlyContinue
     if ($LASTEXITCODE -ne 0) { throw "Aside project workspace registration failed: exit code $LASTEXITCODE" }
     Write-SetupLog "project workspace: silent_sdk $result"

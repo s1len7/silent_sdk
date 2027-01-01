@@ -14,6 +14,7 @@ $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..\..')).Path
 $envFile = Join-Path $repoRoot '.env'
 . (Join-Path $repoRoot 'tools\silent-log\silent-log.ps1')
 . (Join-Path $repoRoot 'tools\bw-session\Get-SilentSecret.ps1')
+. (Join-Path $repoRoot 'devices\_shared\lib-python.ps1')
 
 function Write-BridgeLog {
     param([string]$Message)
@@ -93,36 +94,20 @@ if ($relayToken) {
 }
 
 Set-Location $PSScriptRoot
-$python = $null
-foreach ($cand in @(
-    (Join-Path $env:LOCALAPPDATA 'Programs\Python\Python315\python.exe'),
-    (Join-Path $env:LOCALAPPDATA 'Programs\Python\Python314\python.exe'),
-    (Join-Path $env:LOCALAPPDATA 'Programs\Python\Python312\python.exe'),
-    (Join-Path $env:LOCALAPPDATA 'Programs\Python\Python313\python.exe'),
-    (Join-Path $env:LOCALAPPDATA 'Programs\Python\Python311\python.exe')
-)) {
-    if (Test-Path -LiteralPath $cand) {
-        $python = $cand
-        break
-    }
-}
+$python = Resolve-PythonExe
 if (-not $python) {
-    $cmd = Get-Command python -ErrorAction SilentlyContinue
-    if ($cmd -and $cmd.Source -notlike '*WindowsApps*') {
-        $python = $cmd.Source
-    }
+    throw 'Python executable not found (checked .venv, Python installs, py -3, python3/python on PATH without WindowsApps).'
 }
-if (-not $python) {
-    throw 'Python executable not found (checked Python315/314/312/313/311 and non-Store PATH).'
-}
+$pyExe = $python.Exe
+$pyArgs = @($python.Args)
 if ($CheckConfig) {
-    & $python bridge.py --check-config --config $resolvedConfig
+    & $pyExe @pyArgs bridge.py --check-config --config $resolvedConfig
 }
 else {
     $bridgeArgs = @('bridge.py', '--profile', $BotProfile, '--config', $resolvedConfig)
     if ($LogPath) {
         $bridgeArgs += @('--log-file', $LogPath)
     }
-    & $python @bridgeArgs
+    & $pyExe @pyArgs @bridgeArgs
 }
 exit $LASTEXITCODE
