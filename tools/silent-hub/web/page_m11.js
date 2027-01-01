@@ -4,6 +4,12 @@ var m11 = {
   sort: (SS.m11 && SS.m11.sortDefault) || 'name',
   reverse: false,
   hidden: false,
+  search: '',
+  searchAt: 0,
+  rootPath: '',
+  rootIndex: 0,
+  roots: [],
+  preview: null,
   panels: [
     { path: '', data: null, cursor: 0, selected: new Set(), error: '', loading: false },
     { path: '', data: null, cursor: 0, selected: new Set(), error: '', loading: false },
@@ -67,6 +73,7 @@ function m11Color(entry) {
 }
 function m11Qs(path) {
   const q = new URLSearchParams({ path, sort: m11.sort, reverse: m11.reverse ? '1' : '0', hidden: m11.hidden ? '1' : '0' });
+  if (m11.rootPath) q.set('root', m11.rootPath);
   if (token) q.set('t', token);
   return q;
 }
@@ -79,6 +86,9 @@ async function m11Load(index, path, focusName) {
     const d = await r.json();
     if (!r.ok) throw new Error(d.error || r.status);
     p.data = d; p.path = d.path || ''; p.error = '';
+    if (Array.isArray(d.roots)) m11.roots = d.roots;
+    if (typeof d.root_index === 'number') m11.rootIndex = d.root_index;
+    if (d.root) m11.rootPath = d.root;
     p.cursor = 0;
     if (focusName) {
       const found = (d.entries || []).findIndex(e => e.name === focusName);
@@ -187,11 +197,15 @@ function m11Render() {
   m11RenderPanel(1, visible);
   const counts = d0.counts || {};
   const activePanel = m11.panels[m11.active];
+  const sortLabel = (M11SORT[d0.sort] || d0.sort) + (m11.reverse ? ' ↓' : ' ↑');
   let status = ' ' + counts.files + ' File   ' + counts.dirs + ' Dir   ' + (counts.bytes_text || '0') + ' Byte   ' +
-    (counts.free_text || '0') + ' Free   Sel:' + activePanel.selected.size + '   Sort:' + (M11SORT[d0.sort] || d0.sort);
+    (counts.free_text || '0') + ' Free   Sel:' + activePanel.selected.size + '   Sort:' + sortLabel +
+    '   Root:' + (d0.root_label || '');
   if (m11.hidden) status += '   Hidden';
+  if (m11.search) status += '   Find:' + m11.search;
   if (activePanel.error) status = ' 오류: ' + activePanel.error;
   document.getElementById('m11Status').textContent = status;
+  document.getElementById('m11Root').textContent = '루트: ' + (d0.root_label || '');
   document.querySelectorAll('#m11Bar [data-m11-sort]').forEach(b => b.classList.toggle('on', b.dataset.m11Sort === m11.sort));
   document.getElementById('m11Rev').textContent = m11.reverse ? '내림 ↓' : '오름 ↑';
   document.getElementById('m11Rev').classList.toggle('on', m11.reverse);
@@ -200,7 +214,15 @@ function m11Render() {
   document.getElementById('m11Menu').innerHTML =
     '<span class="k">Tab</span>=Panel  <span class="k">↑↓/j k</span>=Move  <span class="k">PgUp/PgDn</span>=Page  ' +
     '<span class="k">Enter</span>=Open  <span class="k">BS</span>=Parent  <span class="k">Space</span>=Select  ' +
-    '<span class="k">*</span>=Invert  <span class="k">U</span>=All  <span class="k">H</span>=Hidden  <span class="k">Esc</span>=Clear';
+    '<span class="k">*</span>=Invert  <span class="k">a/Alt-U</span>=All  <span class="k">o</span>=Sort dir  ' +
+    '<span class="k">/</span>=Find  <span class="k">^L/n</span>=Next  <span class="k">v/F3</span>=Preview  ' +
+    '<span class="k">[ ]</span>=Root  <span class="k">H</span>=Hidden  <span class="k">Esc</span>=Clear';
+}
+function m11ClearSearch() {
+  m11.search = '';
+  m11.searchAt = 0;
+  const inp = document.getElementById('m11Search');
+  if (inp) inp.value = '';
 }
 function m11Open(idx) {
   const p = m11.panels[m11.active];
@@ -208,7 +230,7 @@ function m11Open(idx) {
   const entry = entries[idx];
   if (!entry) return;
   if (entry.is_up) { m11Parent(); return; }
-  if (entry.is_dir) { m11Load(m11.active, entry.rel); return; }
+  if (entry.is_dir) { m11ClearSearch(); m11Load(m11.active, entry.rel); return; }
   document.getElementById('m11Msg').textContent = '읽기 전용: 파일 실행은 터미널 m11에서 합니다.';
   m11Render();
 }
@@ -219,6 +241,7 @@ function m11Parent() {
     return;
   }
   const cur = p.path ? p.path.split('/').pop() : '';
+  m11ClearSearch();
   m11Load(m11.active, p.data.parent, cur);
 }
 function m11ToggleSelect() {
@@ -251,10 +274,124 @@ function m11ReloadBoth() {
   m11Load(0, m11.panels[0].path);
   m11Load(1, m11.panels[1].path);
 }
-function m11Key(e) {
+function m11QuickIndices(entries, query) {
+  const needle = String(query || '').trim().toLowerCase();
+  if (!needle) return [];
+  const out = [];
+  for (let i = 0; i < entries.length; i++) {
+    const e = entries[i];
+    if (!e || e.is_up) continue;
+    if (String(e.name || '').toLowerCase().includes(needle)) out.push(i);
+  }
+  return out;
+}
+function m11QuickJump(entries, query, start) {
+  const hits = m11QuickIndices(entries, query);
+  if (!hits.length || !entries.length) return -1;
+  const hitSet = new Set(hits);
+  const s = (((Number(start) || 0) % entries.length) + entries.length) % entries.length;
+  for (let off = 0; off < entries.length; off++) {
+    const idx = (s + off) % entries.length;
+    if (hitSet.has(idx)) return idx;
+  }
+  return -1;
+}
+function m11SearchApply(fromTop) {
   const p = m11.panels[m11.active];
   const entries = (p.data && p.data.entries) || [];
+  const idx = m11QuickJump(entries, m11.search, fromTop ? 0 : p.cursor + 1);
+  if (idx >= 0) {
+    p.cursor = idx;
+    document.getElementById('m11Msg').textContent = '';
+  } else if (m11.search) {
+    document.getElementById('m11Msg').textContent = '찾는 항목 없음: ' + m11.search;
+  }
+  m11Render();
+  return idx;
+}
+function m11NextMatch() {
+  if (!m11.search) return false;
+  m11SearchApply(false);
+  return true;
+}
+function m11CycleRoot(step) {
+  if (!m11.roots.length) return;
+  const n = m11.roots.length;
+  m11.rootIndex = ((m11.rootIndex + (step >= 0 ? 1 : -1)) % n + n) % n;
+  m11.rootPath = m11.roots[m11.rootIndex].path;
+  m11.search = '';
+  m11.searchAt = 0;
+  const searchInput = document.getElementById('m11Search');
+  if (searchInput) searchInput.value = '';
+  for (const p of m11.panels) { p.path = ''; p.cursor = 0; p.selected.clear(); p.error = ''; p.data = null; }
+  m11ClosePreview();
+  m11Load(0, '');
+  m11Load(1, '');
+}
+function m11ClosePreview() {
+  m11.preview = null;
+  const el = document.getElementById('m11Preview');
+  if (el) el.style.display = 'none';
+}
+async function m11OpenPreview() {
+  const p = m11.panels[m11.active];
+  const entries = (p.data && p.data.entries) || [];
+  const entry = entries[p.cursor];
+  if (!entry || entry.is_up) return;
+  if (entry.is_dir) {
+    document.getElementById('m11Msg').textContent = '미리보기는 파일에서만 엽니다.';
+    m11Render();
+    return;
+  }
+  const q = new URLSearchParams({ path: String(entry.rel || entry.name || '') });
+  if (m11.rootPath) q.set('root', m11.rootPath);
+  if (token) q.set('t', token);
+  try {
+    const r = await fetch('/api/m11/preview?' + q.toString());
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error || r.status);
+    m11.preview = d;
+  } catch (err) {
+    m11.preview = { name: entry.name, error: err.message, lines: [] };
+  }
+  const el = document.getElementById('m11Preview');
+  const body = document.getElementById('m11PvBody');
+  const title = document.getElementById('m11PvTitle');
+  if (!m11.preview.error) {
+    title.textContent = 'Preview: ' + m11.preview.name + '  ' + (m11.preview.size_text || '') +
+      '  Lines:' + (m11.preview.line_count || 0) + (m11.preview.truncated ? '  Truncated' : '');
+    body.innerHTML = (m11.preview.lines || []).map((ln, i) =>
+      '<span class="pvln">' + String(i + 1).padStart(4, ' ') + ' │ </span>' + m11Esc(ln)).join('\n');
+  } else {
+    title.textContent = 'Preview 오류: ' + m11.preview.name;
+    body.textContent = String(m11.preview.error);
+  }
+  body.scrollTop = 0;
+  el.style.display = 'flex';
+  document.getElementById('m11Msg').textContent = '';
+}
+function m11PreviewScroll(lines) {
+  const body = document.getElementById('m11PvBody');
+  if (!body) return;
+  const lh = m11LineHeight() || 16;
+  body.scrollTop = Math.max(0, body.scrollTop + lines * lh);
+}
+function m11Key(e) {
   const k = e.key;
+  if (m11.preview) {
+    if (k === 'Escape' || k === 'v' || k === 'V' || k === 'F3') { m11ClosePreview(); e.preventDefault(); return true; }
+    if (k === 'ArrowDown' || k === 'j') { m11PreviewScroll(1); e.preventDefault(); return true; }
+    if (k === 'ArrowUp' || k === 'k') { m11PreviewScroll(-1); e.preventDefault(); return true; }
+    if (k === 'PageDown' || k === ' ') { m11PreviewScroll(10); e.preventDefault(); return true; }
+    if (k === 'PageUp') { m11PreviewScroll(-10); e.preventDefault(); return true; }
+    if (k === 'Home') { const b = document.getElementById('m11PvBody'); if (b) b.scrollTop = 0; e.preventDefault(); return true; }
+    if (k === 'End') { const b = document.getElementById('m11PvBody'); if (b) b.scrollTop = b.scrollHeight; e.preventDefault(); return true; }
+    e.preventDefault();
+    return true;
+  }
+  const p = m11.panels[m11.active];
+  const entries = (p.data && p.data.entries) || [];
+  if ((e.ctrlKey || e.metaKey) && (k === 'l' || k === 'L')) { m11NextMatch(); e.preventDefault(); return true; }
   if (k === 'ArrowUp' || k === 'k') { p.cursor = Math.max(0, p.cursor - 1); m11Render(); e.preventDefault(); return true; }
   if (k === 'ArrowDown' || k === 'j') { p.cursor = Math.min(entries.length - 1, p.cursor + 1); m11Render(); e.preventDefault(); return true; }
   if (k === 'PageUp') { p.cursor = Math.max(0, p.cursor - 20); m11Render(); e.preventDefault(); return true; }
@@ -265,9 +402,43 @@ function m11Key(e) {
   if (k === 'Backspace') { m11Parent(); e.preventDefault(); return true; }
   if (k === ' ') { m11ToggleSelect(); e.preventDefault(); return true; }
   if (k === '*') { m11InvertSelect(); e.preventDefault(); return true; }
-  if (k === 'u' || k === 'U') { m11SelectAll(); e.preventDefault(); return true; }
+  if (k === 'u' || k === 'U' || k === 'a' || k === 'A' || (e.altKey && e.code === 'KeyU')) { m11SelectAll(); e.preventDefault(); return true; }
+  if (k === 'o' || k === 'O') { m11.reverse = !m11.reverse; m11ReloadBoth(); e.preventDefault(); return true; }
+  if (k === '[') { m11CycleRoot(-1); e.preventDefault(); return true; }
+  if (k === ']') { m11CycleRoot(1); e.preventDefault(); return true; }
+  if (k === 'v' || k === 'V' || k === 'F3') { m11OpenPreview(); e.preventDefault(); return true; }
+  if (k === 'n' || k === 'N') { m11NextMatch(); e.preventDefault(); return true; }
   if (k === 'h' || k === 'H') { m11.hidden = !m11.hidden; m11ReloadBoth(); e.preventDefault(); return true; }
-  if (k === 'Escape') { if (p.selected.size) { p.selected.clear(); m11Render(); } e.preventDefault(); return true; }
+  if (k === '/') {
+    const inp = document.getElementById('m11Search');
+    if (inp) { inp.focus(); inp.select(); }
+    e.preventDefault();
+    return true;
+  }
+  if (k === 'Escape') {
+    if (m11.search) {
+      m11.search = '';
+      const inp = document.getElementById('m11Search');
+      if (inp) inp.value = '';
+      m11Render();
+      e.preventDefault();
+      return true;
+    }
+    if (p.selected.size) { p.selected.clear(); m11Render(); }
+    e.preventDefault();
+    return true;
+  }
+  if (k.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey && k !== ' ' && /[\x21-\x7e]/.test(k)) {
+    const now = Date.now();
+    if (now - (m11.searchAt || 0) > 1500) m11.search = '';
+    m11.search += k;
+    m11.searchAt = now;
+    const inp = document.getElementById('m11Search');
+    if (inp) inp.value = m11.search;
+    m11SearchApply(true);
+    e.preventDefault();
+    return true;
+  }
   return false;
 }
 document.querySelectorAll('#m11Bar [data-m11-sort]').forEach(btn => {
@@ -276,6 +447,27 @@ document.querySelectorAll('#m11Bar [data-m11-sort]').forEach(btn => {
 document.getElementById('m11Rev').onclick = () => { m11.reverse = !m11.reverse; m11ReloadBoth(); };
 document.getElementById('m11Hidden').onclick = () => { m11.hidden = !m11.hidden; m11ReloadBoth(); };
 document.getElementById('m11Refresh').onclick = () => m11ReloadBoth();
+document.getElementById('m11RootPrev').onclick = () => m11CycleRoot(-1);
+document.getElementById('m11RootNext').onclick = () => m11CycleRoot(1);
+const m11SearchInput = document.getElementById('m11Search');
+if (m11SearchInput) {
+  m11SearchInput.addEventListener('input', () => {
+    m11.search = m11SearchInput.value;
+    m11.searchAt = Date.now();
+    m11SearchApply(true);
+  });
+  m11SearchInput.addEventListener('keydown', e => {
+    e.stopPropagation();
+    if (e.key === 'Enter') { e.preventDefault(); m11NextMatch(); m11SearchInput.blur(); }
+    else if (e.key === 'Escape') {
+      e.preventDefault();
+      m11.search = '';
+      m11SearchInput.value = '';
+      m11SearchInput.blur();
+      m11Render();
+    }
+  });
+}
 document.getElementById('m11Panels').addEventListener('click', e => {
   const panelEl = e.target.closest('.m11panel');
   if (!panelEl) return;

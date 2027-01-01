@@ -27,7 +27,12 @@ M11_TUI_SORTS = ("name", "ext", "size", "date", "none")
 M11_TUI_SORT_LABELS = {"name": "Name", "ext": "Ext", "size": "Size", "date": "Date", "none": "None"}
 M11_MENU_ITEMS = (
     ("Enter/l", "열기"), ("Bksp/h", "상위"), ("↑↓/jk", "이동"), ("Space", "선택"),
-    ("t", "정렬"), ("x", "숨김"), ("r", "새로고침"), ("b", "터미널 m11"), ("Esc/q", "복귀"),
+    ("a", "전체"), ("*", "반전"), ("t", "정렬"), ("o", "방향"), ("x", "숨김"),
+    ("/·영문", "찾기"), ("^L/n", "다음"), ("v/F3", "보기"), ("[ ]", "루트"),
+    ("r", "새로고침"), ("b", "터미널 m11"), ("Esc/q", "복귀"),
+)
+M11_PREVIEW_MENU_ITEMS = (
+    ("v/Esc", "닫기"), ("↑↓/jk", "스크롤"), ("PgUp/PgDn", "페이지"),
 )
 M11_FALLBACK_FILE_RGB = (170, 170, 170)  # theme.ts gray (#AAAAAA) — listing.color가 없을 때만
 M11_FALLBACK_DIR_RGB = (170, 85, 0)      # theme.ts brown (#AA5500)
@@ -83,6 +88,94 @@ def launch_m11(root=None, *, run=False):
         spec = dict(spec)
         spec["launched"] = True
     return spec
+
+
+def m11_quick_indices(entries, query):
+    """이름에 query가 부분일치(대소문자 무시)하는 항목 인덱스. '..' 상위 항목은 제외."""
+    needle = str(query or "").strip().lower()
+    if not needle:
+        return []
+    out = []
+    for idx, entry in enumerate(entries or []):
+        if not isinstance(entry, dict) or entry.get("is_up"):
+            continue
+        if needle in str(entry.get("name") or "").lower():
+            out.append(idx)
+    return out
+
+
+def m11_quick_jump(entries, query, start=0):
+    """start(포함)부터 순환하며 query와 맞는 첫 항목 인덱스. 없으면 -1."""
+    hits = m11_quick_indices(entries, query)
+    if not hits or not entries:
+        return -1
+    hit_set = set(hits)
+    total = len(entries)
+    start = int(start) % total
+    for offset in range(total):
+        idx = (start + offset) % total
+        if idx in hit_set:
+            return idx
+    return -1
+
+
+def _m11_selectable_rels(entries):
+    out = []
+    for entry in entries or []:
+        if not isinstance(entry, dict) or entry.get("is_up"):
+            continue
+        rel = str(entry.get("rel") or entry.get("name") or "")
+        if rel:
+            out.append(rel)
+    return out
+
+
+def m11_select_all(entries, selected):
+    """전체 선택/해제 토글('..' 제외). 모두 선택돼 있으면 해제, 아니면 전체 선택."""
+    picked = set(selected or ())
+    rels = _m11_selectable_rels(entries)
+    if rels and all(rel in picked for rel in rels):
+        for rel in rels:
+            picked.discard(rel)
+    else:
+        for rel in rels:
+            picked.add(rel)
+    return picked
+
+
+def m11_invert_selection(entries, selected):
+    """선택 반전('..' 제외)."""
+    picked = set(selected or ())
+    for rel in _m11_selectable_rels(entries):
+        if rel in picked:
+            picked.discard(rel)
+        else:
+            picked.add(rel)
+    return picked
+
+
+def m11_toggle_reverse(reverse):
+    """정렬 오름/내림차순 전환."""
+    return not bool(reverse)
+
+
+def m11_sort_indicator(sort, reverse):
+    """상태줄 정렬 표시(예: 'Name ↓')."""
+    label = M11_TUI_SORT_LABELS.get(str(sort or "name"), str(sort or "name"))
+    return label + (" ↓" if reverse else " ↑")
+
+
+def m11_cycle_root(roots, current, step):
+    """roots 목록에서 current의 앞/뒤 루트로 순환한다. 반환은 (index, root)."""
+    items = list(roots or [])
+    if not items:
+        return 0, current
+    try:
+        idx = items.index(current)
+    except ValueError:
+        idx = 0
+    idx = (idx + (1 if int(step) >= 0 else -1)) % len(items)
+    return idx, items[idx]
 
 
 def _m11_left_pad(text, width):
@@ -174,12 +267,13 @@ def _m11_panel_side(lines, entries, *, panel_w, cursor, selected, show_cursor, t
     lines.append(_m11_paint(bottom, bg, border_rgb, color_on, active))
 
 
-def _m11_menu_line(pal, color_on):
+def _m11_menu_line(pal, color_on, items=None):
     """하단 단축키 안내줄을 그린다. 키 이름은 강조색, 설명은 메뉴 배경색."""
+    items = M11_MENU_ITEMS if items is None else items
     if not color_on:
-        return " " + "  ".join(f"{key}={label}" for key, label in M11_MENU_ITEMS)
+        return " " + "  ".join(f"{key}={label}" for key, label in items)
     parts = [_m11_paint(" ", pal["label_bg"], pal["label_fg"], True)]
-    for index, (key, label) in enumerate(M11_MENU_ITEMS):
+    for index, (key, label) in enumerate(items):
         if index:
             parts.append(_m11_paint("  ", pal["label_bg"], pal["label_fg"], True))
         parts.append(_m11_paint(key, pal["label_bg"], pal["accent"], True, True))
@@ -187,8 +281,46 @@ def _m11_menu_line(pal, color_on):
     return "".join(parts)
 
 
+def _m11_preview_block(preview, width, height, offset, pal, color_on):
+    """파일 미리보기 창을 width칸·height줄로 그린다(테두리 포함)."""
+    bg = pal["bg"]
+    border_rgb = pal["border_bright"]
+    inner = max(4, width - 2)
+    name = str(preview.get("name") or preview.get("path") or "")
+    if preview.get("error"):
+        title_text = "Preview 오류 "
+        body_lines = ["  " + str(preview.get("error"))]
+        offset = 0
+    else:
+        title_text = "Preview: %s " % name
+        body_lines = [str(line) for line in (preview.get("lines") or [])]
+    total = len(body_lines)
+    row_count = max(1, height - 2)
+    start = max(0, min(int(offset or 0), max(0, total - row_count)))
+    left_part = _clip("═ " + title_text, inner)
+    rest = max(0, inner - _disp_width(left_part))
+    top = _pad(_clip("╔" + left_part + "═" * rest + "╗", width), width)
+    bottom = _pad(_clip("╚" + "═" * inner + "╝", width), width)
+    lines = [_m11_paint(top, bg, border_rgb, color_on, True)]
+    bar = _m11_paint("║", bg, border_rgb, color_on)
+    for i in range(row_count):
+        idx = start + i
+        if idx < total:
+            content = "%4d │ %s" % (idx + 1, body_lines[idx])
+            content = _clip(content.replace("\t", "    "), inner)
+            content = _pad(content, inner)
+            row = bar + _m11_paint(content, bg, pal["text_bright"], color_on) + bar
+        else:
+            row = bar + _m11_bg_fill(inner, bg, color_on) + bar
+        lines.append(row)
+    lines.append(_m11_paint(bottom, bg, border_rgb, color_on, True))
+    return lines[:height]
+
+
 def render_m11_frame(listing, *, width=78, height=24, cursor=0, selected=None,
-                     error="", active_panel=0, theme=None, color=None):
+                     error="", active_panel=0, theme=None, color=None,
+                     reverse=False, search="", preview=None, preview_offset=0,
+                     root_label=""):
     """M11 탭 터미널 본문: tui_page.m11_listing() 결과를 읽기 전용 듀얼 패널로 그린다.
 
     크롬·테두리·머리글·상태줄·단축키줄은 theme(기본 crt-green) 팔레트를 따르고,
@@ -226,16 +358,46 @@ def render_m11_frame(listing, *, width=78, height=24, cursor=0, selected=None,
 
     sort_name = str((listing or {}).get("sort") or "name")
     status = (f" {counts.get('files', 0)} File  {counts.get('dirs', 0)} Dir  {counts.get('bytes_text', '0')} Byte"
-              f"  {counts.get('free_text', '0')} Free  Sel:{len(selected)}  Sort:{M11_TUI_SORT_LABELS.get(sort_name, sort_name)}")
+              f"  {counts.get('free_text', '0')} Free  Sel:{len(selected)}  "
+              f"Sort:{m11_sort_indicator(sort_name, reverse)}")
     if (listing or {}).get("show_hidden"):
         status += "  Hidden"
+    if root_label:
+        status += "  Root:" + str(root_label)
+    if search:
+        status += "  Find:" + str(search)
     if error:
         status = " 오류: " + str(error)
     status_fg = pal["down"] if error else pal["sel_fg"]
     status_line = _m11_paint(_pad(_clip(status, width), width), pal["sel_bg"], status_fg, color_on, True)
-    menu_line = _m11_fit(_m11_menu_line(pal, color_on), width, pal["label_bg"], color_on)
+    if preview is not None:
+        menu_line = _m11_fit(_m11_menu_line(pal, color_on, M11_PREVIEW_MENU_ITEMS),
+                             width, pal["label_bg"], color_on)
+    else:
+        menu_line = _m11_fit(_m11_menu_line(pal, color_on), width, pal["label_bg"], color_on)
 
     panel_area_h = max(3, height - 3)  # 위 경로줄 · 아래 상태줄·키안내줄을 뺀 패널 영역
+    if preview is not None:
+        preview_lines = _m11_preview_block(preview, width, panel_area_h, preview_offset,
+                                          pal, color_on)
+        if preview.get("error"):
+            pv_status = " 미리보기 오류: " + str(preview.get("error"))
+            pv_fg = pal["down"]
+        else:
+            pv_status = (f" Preview: {preview.get('name', '')}  {preview.get('size_text', '')}"
+                         f"  Lines:{preview.get('line_count', 0)}")
+            if preview.get("truncated"):
+                pv_status += "  Truncated"
+            pv_fg = pal["sel_fg"]
+        pv_status_line = _m11_paint(_pad(_clip(pv_status, width), width), pal["sel_bg"],
+                                    pv_fg, color_on, True)
+        out = [top_line] + preview_lines + [pv_status_line, menu_line]
+        if len(out) > height:
+            out = out[:height - 2] + [pv_status_line, menu_line]
+        blank_full = _m11_bg_fill(width, pal["bg"], color_on)
+        while len(out) < height:
+            out.insert(len(out) - 2, blank_full)
+        return "\n".join(_pad(_clip(line, width), width) for line in out)
     dual = width >= 76
     gap = 3 if dual else 0
     panel_w = (width - gap) // 2 if dual else width
