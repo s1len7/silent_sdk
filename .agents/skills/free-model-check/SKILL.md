@@ -1,6 +1,6 @@
 ---
 name: free-model-check
-description: 에이전트(OpenClaw, OpenCode 등)에 쓸 AI 모델을 고르거나 바꾸기 전에 사용. 무료 응답 여부와 도구 호출 지원을 실제 요청으로 시험하고, 공통 규칙의 "AI 모델 선택" 순서로 비교·보고한다.
+description: 에이전트(OpenClaw, OpenCode 등)에 쓸 AI 모델을 고르거나 바꾸기 전에 사용(`/quota-check`: 무료 모델·에이전트 한도·종료일·도구 호출 가능 여부 읽기 전용 점검). 무료 응답 여부와 도구 호출 지원을 실제 요청으로 시험하고, 공통 규칙의 "AI 모델 선택" 순서로 비교·보고한다.
 metadata:
   author: silent
   origin: custom
@@ -48,3 +48,12 @@ Invoke-RestMethod "https://generativelanguage.googleapis.com/v1beta/models/<mode
 - 문서로 확인한 한도·약관과 직접 시험한 결과를 구분해 적는다
 - **학습·제3자 판매·무제한 광고 프로파일링 약관**이 있는 모델은 민감 데이터·비공개 코드에 쓰지 않도록 별도 경고한다
 - OpenClaw에 적용하면 `openclaw-ops` 스킬의 모델 절차와 `setup-openclaw-gateway.ps1`도 함께 맞춘다
+
+## `/quota-check` — 무료 한도·종료일 점검 (읽기 전용)
+
+무료로 쓰는 모델과 에이전트의 현재 상태를 점검한다.
+
+1. 대상과 정본은 [에이전트 프로파일](../../../docs/architecture/agent-profiles.md)과 이 스킬을 따른다.
+2. 항목마다 무료 사용량과 초기화 주기, 성능·도구 호출 가능 여부, 상시 무료인지 종료일이 있는지, 데이터 보관·학습·광고 여부, 계정·카드·키 필요 여부, 속도를 확인한다.
+3. 공식 수치가 없으면 `미공개`로 적는다. 이름만으로 모델·제공자·가격을 추정하지 않는다.
+4. 보고 형식: 표 한 장 뒤에 종료일이 가까운 순서와 지금 소모할 순서를 한 줄로 붙인다.

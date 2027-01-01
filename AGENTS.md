@@ -13,7 +13,7 @@
   - **`README.md` (무엇이 있나 · 사용법)**: 사람과 에이전트가 읽는 사양·구성·설치·실행 안내·목차 (규칙·금지·승인 경계는 `AGENTS.md`에 두고 여기선 링크만 건다)
   - **`docs/agent/rules/*.md` (How · 기준)**: 영역이 정해진 뒤의 상세 기준·형식·예외
   - **`.agents/skills/*/SKILL.md` (How · 순서)**: 특정 업무의 시작부터 검증까지의 실행 순서
-  - **`docs/architecture/*.md` (Why · 구조)**: 설계 결정의 이유(Why), 시스템 구조, 프로토콜 규격 (`docs/guides/*.md`는 실무 가이드·템플릿, `docs/agent/`는 비표준 에이전트 자산(rules·commands·agents·output-styles), `docs/` 직속은 사람·지시자만 읽는 문서)
+  - **`docs/architecture/*.md` (Why · 구조)**: 설계 결정의 이유(Why), 시스템 구조, 프로토콜 규격 (`docs/guides/*.md`는 실무 가이드·템플릿, `docs/agent/`는 비표준 에이전트 자산(rules·agents·output-styles), `docs/` 직속은 사람·지시자만 읽는 문서)
   - **`.agents/` 배치 규칙**: 에이전트 업계 표준 위치인 `skills/`와 루트 `AGENTS.md` 로더만 둔다. 에이전트 관련 새 폴더·파일은 `docs/agent/`·`docs/architecture/`·`docs/guides/`에 둔다
 - **지침서**: `AGENTS.md`(판단 기준·경계), `docs/agent/rules/`(상세 기준), `.agents/skills/`(실행 순서)를 통틀어 부르는 말이다. 지침서 추가·수정 요청을 받으면 내용을 분석해 성격에 맞는 기록지(지침, 규칙, 스킬, 메모리)를 판단하고 추천할 것. 재발방지 규칙은 메모리에만 두지 말고 지침서에 먼저 반영할 것.
 - **보고**: 업무의 착수·중간·완료 상태를 지시자에게 알리는 모든 답이다. 상태를 바꾸는 작업(파일 변경·프로그램 실행·외부 전송)을 했거나 할 예정인 답을 쓰는 것 또한 구두보고이며, 짧은 답·채팅 답이라고 해서 보고가 아닌 것이 아니다. 순수 사실·의견 질문에 대한 답만 보고가 아니다.
@@ -74,7 +74,7 @@
 
 표에 없는 스킬은 [.agents/skills/README.md](.agents/skills/README.md) 전체 목록에서 찾는다.
 
-전체 목차: [docs/agent/README.md](docs/agent/README.md) (규칙 [docs/agent/rules/README.md](docs/agent/rules/README.md) · 스킬 [.agents/skills/README.md](.agents/skills/README.md) · 명령 [docs/agent/commands/README.md](docs/agent/commands/README.md) · 구조 [docs/architecture/README.md](docs/architecture/README.md) · 도구 [tools/README.md](tools/README.md))
+전체 목차: [docs/agent/README.md](docs/agent/README.md) (규칙 [docs/agent/rules/README.md](docs/agent/rules/README.md) · 스킬 [.agents/skills/README.md](.agents/skills/README.md) · 구조 [docs/architecture/README.md](docs/architecture/README.md) · 도구 [tools/README.md](tools/README.md))
 
 ## 페르소나 (공통 성격)
 
@@ -102,6 +102,8 @@
 - **추천 목록**: 추천할 때는 후보를 추천 우선순위순으로 정렬해 상위 3개만 표시할 것. 나머지는 바로 적지 않고 남은 후보 수만 먼저 알리고, 사용자가 추가 확인을 요청하면 그때 나머지를 표시할 것. 사용자가 전체 목록이나 표시 개수를 직접 지정하면 그 지시를 우선할 것.
 - **오픈소스 링크**: 공식 사이트+GitHub 저장소 링크 필수 ([oss-review](.agents/skills/oss-review/SKILL.md)).
 - **명령 규칙 위치**: 명령별 보고 형식·절차는 해당 명령 정의에 기록하고, 이 지침에는 모든 업무에 공통인 원칙만 남길 것.
+- **슬래시 명령(`/<명령>`) 우선 조회**: 사용자가 `/<명령>`을 보내면 추측하지 않고 `.agents/skills/<명령>/SKILL.md`(별칭 `/18` → `prevent` 포함)를 먼저 읽어 그대로 수행한다.
+- **병렬 슬롯 대기 사유 명시**: 병렬 슬롯을 비우거나 작업을 대기시킬 때는 충돌·의존성 이유를 1줄로 명시한다.
 - **위임 중간보고**: 5분 침묵 금지·착수 시 장부 등록 필수 ([기준][r] §1·§2).
 - 지시자에게 직접 해야 하는 일을 요청할 때는 해당 페이지 링크와 그 페이지에서 찾을 항목·메뉴 경로를 함께 제시할 것. 링크로 바로 열 수 없는 화면이면 가장 가까운 링크와 이후 클릭 순서를 적을 것.
 - **맥락 복원**: 내부 분류명·항목 번호(예: 개선안 묶음 X)를 처음 언급할 때는 출처 문서와 정의를 한 줄로 병기할 것. compact(자동요약) 뒤 첫 보고에서는 진행 중이던 작업의 배경·현재 상태·남은 결정을 먼저 복원해 제시할 것. 작업 묶음·개선안을 설명할 때는 배경과 함께 추진전략(순서·방식·검증·커밋 단위)을 같이 제시할 것.
@@ -174,6 +176,7 @@
 
 - **규칙 적용 대상 명시**: 특정 하네스나 에이전트에게만 적용되는 규칙을 지침에 추가할 때는 적용 대상을 문장에 명시할 것. 대상 표기가 없는 규칙은 모든 에이전트 공통으로 읽힌다.
 - **원인 단정 금지**: 프로그램이 안 될 때 소스코드·이슈·로그를 먼저 확인하지 않고 권한·설정 같은 흔한 원인을 넘겨짚어 안내하지 말 것. 확인한 근거와 미확인 가설을 구분해 말할 것.
+- **착수·추천 전 실상태 선확인**: 파일·브랜치·이슈·PR·크기의 존재나 상태를 말하거나 추천·위임하기 전에 이전 기억/요약에 의존하지 않고 반드시 `gh api`·파일 조회 등으로 현재 실상태를 1회 먼저 확인한다.
 - **찌꺼기 전수 대조**: 패턴이 아닌 전체 목록 기준 전수 대조 ([기준][v] §7).
 - 결과는 사용자 보고 전 AI가 직접 확인(동일 권한·세션·터미널 조건)하고, 확인/미확인을 구분해 보고할 것.
 - **상주 프로세스 수명**: 상주 프로세스가 쓰는 코드는 먼저 내린 뒤 잔여 0개를 확인하고 수정·재시작할 것 ([기준][v] §6).

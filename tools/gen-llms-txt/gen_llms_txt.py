@@ -69,14 +69,6 @@ def build() -> str:
         desc = fm.get("description", "").replace("\n", " ").strip()
         lines.append(f"- [{name}](.agents/skills/{sk.parent.name}/SKILL.md): {desc}")
 
-    lines.extend(["", "## Commands (`docs/agent/commands/`)"])
-    for p in sorted((ROOT / "docs" / "agent" / "commands").glob("*.md")):
-        if p.name == "README.md":
-            continue
-        fm = _frontmatter(p)
-        desc = fm.get("description", _first_heading(p)).replace("\n", " ").strip()
-        lines.append(f"- [/{p.stem}](docs/agent/commands/{p.name}): {desc}")
-
     lines.extend(["", "## Architecture (`docs/architecture/`)"])
     for p in sorted((ROOT / "docs" / "architecture").glob("*.md")):
         if p.name == "README.md":

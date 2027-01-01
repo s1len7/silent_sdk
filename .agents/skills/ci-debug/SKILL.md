@@ -1,6 +1,6 @@
 ---
 name: ci-debug
-description: silent_sdk static-checks CI 실패 분석 및 PSScriptAnalyzer·BOM·ASCII·baseline 원샷 해결 절차.
+description: silent_sdk CI 실패 분석·해결 절차 (`/ci`: 최근 실패 GitHub Actions 로그 핵심 원인 요약, ci-debug: static-checks PSScriptAnalyzer·BOM·ASCII·baseline 원샷 해결).
 metadata:
   author: silent
   origin: custom
@@ -9,6 +9,14 @@ metadata:
 # `ci-debug`
 
 `silent_sdk`의 `static-checks` 또는 `version-tag` CI가 실패했을 때 따른다.
+
+## `/ci` — 실패 로그 핵심 원인 요약
+
+[github-control 스킬](../github-control/SKILL.md) 우선순위와 이 스킬의 절차에 따라 실패한 워크플로 로그를 조회한다.
+
+- 실패 run·job 이름, 실패 단계, 핵심 에러 **5줄 이내**, 이번 변경과의 관련 여부(`유관 / 무관`)를 보고한다.
+- 승인 전에는 `.github/workflows/`나 코드를 임의로 수정하지 않는다.
+- 푸시 직후 확인이면 해당 커밋의 워크플로가 끝날 때까지 기다렸다가 성공·실패를 구분해 보고한다. 실패가 이번 변경과 무관한 기존 실패인지 함께 밝힌다.
 
 ## 1. 실패 원인 분리
 

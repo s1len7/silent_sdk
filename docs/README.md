@@ -31,7 +31,7 @@
 
 - 실행 절차(스킬): `.agents/skills/` ([목차](../.agents/skills/README.md))
 - 규칙(`How`): `docs/agent/rules/` ([목차](agent/rules/README.md))
-- 슬래시 커맨드: `docs/agent/commands/` ([목차](agent/commands/README.md))
+- 슬래시 커맨드: `.agents/skills/` 스킬로 통합(`/<명령>` 트리거, 별칭 포함) ([목차](../.agents/skills/README.md))
 - 서브에이전트·출력 스타일: `docs/agent/agents/` ([목차](agent/agents/README.md)) · `docs/agent/output-styles/` ([목차](agent/output-styles/README.md))
 - 설계 근거·구조(`Why`): `docs/architecture/` ([목차](architecture/README.md))
 - 실무 가이드·템플릿: `docs/guides/` ([목차](guides/README.md))

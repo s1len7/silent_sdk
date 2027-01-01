@@ -1,6 +1,6 @@
 # AI 에이전트 문서 (`docs/agent/`)
 
-특정 에이전트에 묶지 않는 AI 에이전트 공통 자산(규칙 상세·명령·서브에이전트·출력 스타일)의 원본과 에이전트 문서 구조 안내를 두는 폴더다. 핵심 원칙(`What`)은 루트 [AGENTS.md](../../AGENTS.md)에 있고, 공통 성격(`Who`)은 루트 [SOUL.md](../../SOUL.md)에, 공통 정체성 사실값(`Who`)은 루트 [IDENTITY.md](../../IDENTITY.md)에 있으며, 상세 규칙(`How`)은 `docs/agent/rules/`에, 실행 절차는 `.agents/skills/`에, 설계 근거(`Why`)는 `docs/architecture/`에, 실무 가이드·템플릿은 `docs/guides/`에 둔다. 사람·지시자만 읽는 문서도 `docs/`에 둔다. 지침·스킬·서브에이전트·MCP 등록 구조는 AI 에이전트 워크스페이스 문서 구조(`docs/architecture/agent-workspace-structure.md`)를 본다.
+특정 에이전트에 묶지 않는 AI 에이전트 공통 자산(규칙 상세·서브에이전트·출력 스타일)의 원본과 에이전트 문서 구조 안내를 두는 폴더다. 핵심 원칙(`What`)은 루트 [AGENTS.md](../../AGENTS.md)에 있고, 공통 성격(`Who`)은 루트 [SOUL.md](../../SOUL.md)에, 공통 정체성 사실값(`Who`)은 루트 [IDENTITY.md](../../IDENTITY.md)에 있으며, 상세 규칙(`How`)은 `docs/agent/rules/`에, 실행 절차는 `.agents/skills/`에, 설계 근거(`Why`)는 `docs/architecture/`에, 실무 가이드·템플릿은 `docs/guides/`에 둔다. 사람·지시자만 읽는 문서도 `docs/`에 둔다. 지침·스킬·서브에이전트·MCP 등록 구조는 AI 에이전트 워크스페이스 문서 구조(`docs/architecture/agent-workspace-structure.md`)를 본다.
 
 ## 폴더 배치
 
@@ -23,7 +23,6 @@
 docs/
 ├─ agent/
 │  ├─ rules/          # 주제별 상세 규칙 (How) — 공통
-│  ├─ commands/       # 슬래시 커맨드 정의 — Claude Code 전용
 │  ├─ agents/         # 서브에이전트 정의 — Claude Code 전용
 │  ├─ output-styles/  # 출력 스타일 정의 (silent-report.md) — Claude Code 전용
 │  └─ skills-lock.json # adapted/external 스킬 기록
@@ -31,7 +30,7 @@ docs/
 └─ guides/            # 실무 가이드·템플릿 + 사람용 학습 가이드 — 공통
 ```
 
-`skills/`·`AGENTS.md`·`docs/agent/rules/`·`docs/architecture/`·`docs/guides/`는 모든 에이전트가 함께 쓰는 공통 자산이고, `docs/agent/commands/`·`docs/agent/agents/`·`docs/agent/output-styles/`는 Claude Code 전용 형식의 원본이다(다른 에이전트는 읽지 않는다).
+`skills/`·`AGENTS.md`·`docs/agent/rules/`·`docs/architecture/`·`docs/guides/`는 모든 에이전트가 함께 쓰는 공통 자산이고, `docs/agent/agents/`·`docs/agent/output-styles/`는 Claude Code 전용 형식의 원본이다(다른 에이전트는 읽지 않는다).
 
 | 경로 | 구분 | Git 추적 | 직접 읽는 에이전트 | 비고 |
 | --- | --- | --- | --- | --- |
@@ -39,10 +38,10 @@ docs/
 | `docs/agent/rules/` | 공통 | 추적 | Claude Code (`.claude/rules` 정션) | 타 에이전트는 루트 `AGENTS.md` 포인터로 진입 |
 | `docs/architecture/` | 공통 | 추적 | 필요할 때 에이전트가 직접 연다 | 설계 근거·구조·프로토콜 규격 (`llms.txt` 색인) |
 | `docs/guides/` | 공통 | 추적 | 필요할 때 에이전트가 직접 연다 | 실무 가이드·템플릿과 사람용 학습 가이드 (`llms.txt` 색인) |
-| `docs/agent/commands/` | Claude Code 전용 | 추적 | Claude Code (`.claude/commands` 정션) | 슬래시 커맨드 원본 (전체 목록 [commands/README.md](commands/README.md), [`/audit-docs`](commands/audit-docs.md), [`/init-dir`](commands/init-dir.md)) |
 | `docs/agent/agents/` | Claude Code 전용 | 추적 | Claude Code (`.claude/agents` 정션) | 서브에이전트 정의 원본 ([`docs-reviewer`](agents/docs-reviewer.md)) |
 | `docs/agent/output-styles/` | Claude Code 전용 | 추적 | Claude Code (`.claude/output-styles` 정션) | 출력 스타일 정의 ([`silent-report`](output-styles/silent-report.md)) |
 
+- 슬래시 명령(`/<명령>`)은 모두 `.agents/skills/` 스킬로 통합했다. `.agents/skills/<명령>/SKILL.md`를 부르며 별칭(`/18` → `prevent`, `/pend` → `pending-commits` 등)도 별칭 스킬로 남아 있다.
 - `.claude/` 정션 연결, 전역(`~/`) 연동, 에이전트별 읽기·복사 방식의 전체 설계는 AI 에이전트 워크스페이스 문서 구조(`docs/architecture/agent-workspace-structure.md`)를 본다.
 - 스킬을 쓰는 스크립트는 `.agents/skills/`가 없어도 실패하지 않게 만든다.
 
