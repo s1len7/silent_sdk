@@ -1,4 +1,5 @@
 {
+  "$schema": "./tray-config.schema.json",
   "appName": "silent-hub",
   "taskName": "silent-hub",
   "pollSeconds": 60,

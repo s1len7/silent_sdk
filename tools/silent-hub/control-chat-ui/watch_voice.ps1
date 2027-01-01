@@ -10,8 +10,8 @@ $win = $root.FindFirst([System.Windows.Automation.TreeScope]::Children, $winCond
 $btnCond = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::AutomationIdProperty, "dictation")
 $btn = $win.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $btnCond)
 if (-not $btn) { Write-Output "voice button not found"; exit 1 }
-$log = Join-Path $PSScriptRoot "..\..\..\..\tmp\watch-voice.log"
-. (Join-Path $PSScriptRoot "..\..\..\silent-log\silent-log.ps1")
+$log = Join-Path $PSScriptRoot "..\..\..\tmp\watch-voice.log"
+. (Join-Path $PSScriptRoot "..\..\silent-log\silent-log.ps1")
 Write-LogfmtFile -Path $log -Level info -Msg "watching" -Fields @{ profile = $ProfileName; name = $btn.Current.Name }
 $handler = [System.Windows.Automation.AutomationPropertyChangedEventHandler]{
     param($eventSender, $e)

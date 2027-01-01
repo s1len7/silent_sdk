@@ -128,6 +128,7 @@ TUI·웹·트레이가 함께 읽는 설정입니다.
 - **앱 쉘(`tui.shell`)**: `core.get_tui_shell_config()`가 `tui.shell`을 기본값(`menuBar: true`, `tabBar: true`, `statusBar: true`)과 병합해 돌려주고 `run_tui`가 `app_shell_layout()`·`render_app_shell()`에 넘깁니다. 없는 키와 불리언이 아닌 값은 기본값을 씁니다.
 - **채팅창 높이(`tmp/tui-state.json`의 `chatHeight`)**: `core.get_tui_chat_height()`가 읽고(없거나 4 미만·정수가 아니면 `None`=자동) `core.save_tui_chat_height()`가 검증해 원자적 UTF-8로 저장합니다. 높이는 `tui.clamp_nexus_chat_height()`가 [4줄, 화면 높이 - 6줄]로 클램프해 창을 줄여도 VUI 상단 여유와 채팅 최소 4줄을 지킵니다. 바꾸는 곳은 Nexus 채팅창 경계선 드래그, `/height <N>`·`/높이 <N>`·`/height auto`, 웹 Nexus 경계선 드래그·같은 명령, `POST /api/settings {"chatHeight": N|null}`입니다.
 - **UTF-8 BOM 설정 파일**: PowerShell 5.1이 저장한 것처럼 UTF-8 BOM으로 시작하는 `tray-config.json`도 모든 Python 리더(`core.monitor_port`, `monitor-server.py`, `connections.py`, `core_config.py`, `macros.py` 등)가 `encoding="utf-8-sig"`로 파싱합니다.
+- **JSON Schema**: `tray-config.schema.json`이 이 파일의 필드·타입 계약(Draft 2020-12)입니다. `tray-config.json`은 `"$schema": "./tray-config.schema.json"`으로 연결하고 `tests/test_tray_config_schema.py`가 실제 설정 파일과 계약을 대조합니다. 새 설정 키를 넣으면 스키마와 테스트를 같은 변경에서 갱신합니다.
 
 ## 저사양 모드 (코드레인 켜기/끄기)
 
@@ -177,6 +178,7 @@ python tools/silent-hub/term_image.py assets/preview.png --protocol kitty --cols
 | `core_voice.py` | 음성 상태(`voice-state`)·진단·캡션 계약(`CAPTION_*`·`write_voice_caption`/`read_voice_caption`)·공용 캡션 윈도우 헬퍼(`spawn_caption_window`·`stop_caption_window`, PID 파일 `tmp/voice-caption.pid`)·실측 레벨(`voice-level.json`·`resolve_voice_energy`) 공유 파일 정본 |
 | `core_voice_backend.py` | 음성 백엔드(`builtin`/`glassist`) 읽기·배타 전환·복구(`get_voice_status`·`switch_voice_backend`·`ensure_voice_backend`) |
 | `core_net.py` | 폰 페어링 주소(`get_pair_urls`)와 `agent-bridge` 채팅 HTTP(`load_agent_bridge_target`·`send_agent_chat`) |
+| `health_contract.py` | 상시 HTTP 서비스 `/health` 공통 5필드 기준 계약(`build_health`·`validate_health_payload`, 정본 문서 `config/health-schema.md`) |
 | `core_chat.py` | Nexus 채팅 로그 정본: JSONL 영속화(`tmp/nexus-chat.jsonl`), 원자적 기록·상한(200)·비밀값 마스킹(`chat_log_append`·`chat_log_load`·`chat_log_lines`·`mask_chat_secrets`) |
 | `core_tui_settings.py` | TUI·웹 공통 설정 정본: 테마 팔레트(`THEMES`·`THEME_NAMES`·`get_tui_theme`/`set_tui_theme`), 화면 전환키(`load_tui_keybindings`), 앱 쉘(`get_tui_shell_config`), 코드레인(`get_tui_rain`), 채팅창 높이(`get_tui_chat_height`·`save_tui_chat_height`), 통합 설정(`get_tui_settings`·`save_tui_settings`) |
 | `tui.py` | TUI 진입점. 콘솔 입력·메인 루프·CLI를 맡고, 화면 모듈의 공개 이름을 그대로 재수출합니다. Windows에서는 `ReadConsoleInputW`로 키·마우스 이벤트를 직접 읽습니다 |
@@ -346,7 +348,7 @@ Get-ScheduledTask -TaskName 'silent-hub' | Select-Object TaskName, State
 - `web/`: 웹 서브모듈입니다. `web/tui_page.py`가 TUI 웹 페이지와 프레임 렌더링, Storage·M11 목록(`m11_payload`)·미리보기·2단계 쓰기 응답(`m11_write_payload`, 허용 루트 경계 검증)·3단계 에이전트 응답(`m11_agents_payload`·`m11_agent_payload`)을 맡고, 인증·포트는 모니터 서버와 같습니다. 자세한 내용은 [web/README.md](web/README.md)에 있습니다.
 - `vm-ssh-heartbeat.py`: Muse VM에서 도는 SSH 상태 확인기입니다. 1분마다 장비별 SSH 접속을 확인해 이 컴퓨터에 `ssh-status.json`을 갱신합니다. VM이 재시작되면 다시 켜야 합니다.
 - `monitor-token.txt`, `monitor-auth.json`: 토큰과 로그인 계정 해시가 들어 있는 로컬 파일입니다. 처음 실행·계정 생성 때 만들어지고 git에 올리지 않습니다.
-- `tray-config.json`: 지켜보는 프로그램 목록, 확인 간격, 음성 백엔드, TUI 공통 설정(`tui.keybindings`, `tui.theme`, `tui.rain`)입니다.
+- `tray-config.json`: 지켜보는 프로그램 목록, 확인 간격, 음성 백엔드, TUI 공통 설정(`tui.keybindings`, `tui.theme`, `tui.rain`)입니다. 필드 계약은 `tray-config.schema.json`입니다.
 
 새 백그라운드 프로그램을 만들면 지켜보는 목록에도 넣어야 합니다. 개발·유지보수 규칙은 [AGENTS.md](AGENTS.md)에 있습니다.
 

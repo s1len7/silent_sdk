@@ -24,7 +24,14 @@ from urllib.parse import urlsplit
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "silent-log"))
 import silent_log  # noqa: E402
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import health_contract  # noqa: E402
+
 silent_log.configure(module="remote-mcp", file="")
+
+SERVICE_NAME = "remote-mcp"
+SERVICE_VERSION = "1.0.0"
+STARTED_AT = time.monotonic()
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import chat_session  # noqa: E402
@@ -492,7 +499,12 @@ def make_handler(
                 _reload_if_changed()
                 self._send_json(
                     200,
-                    {"ok": True, "actions": sorted(state["actions"].keys()), "mcp": True},
+                    health_contract.build_health(
+                        SERVICE_NAME,
+                        version=SERVICE_VERSION,
+                        started_at=STARTED_AT,
+                        extra={"actions": sorted(state["actions"].keys()), "mcp": True},
+                    ),
                 )
                 return
             self._send_json(404, {"ok": False, "error": "not_found"})

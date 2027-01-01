@@ -34,6 +34,13 @@ from middleware_config import (
 )
 from middleware_models import _model_response, resolve_model_request
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import health_contract  # noqa: E402
+
+SERVICE_NAME = "agent-bridge"
+SERVICE_VERSION = "0.1"
+STARTED_AT = time.monotonic()
+
 
 class DynamicSlots:
     """설정 파일의 max_concurrent를 요청마다 다시 읽는 동시 실행 제한."""
@@ -217,20 +224,24 @@ def create_server(config, adapters, usage_logger=None, approval_store=None, run_
                 usage_logger.record(model, duration, failure.result, failure.message if failure.status >= 500 else None)
 
         def _health_payload(self):
-            return {
-                "ok": True,
-                "adapters": sorted(adapters.keys()),
-                "models": {
-                    alias: {
-                        "adapter": route.adapter,
-                        "enabled": route.enabled,
-                        "registered": route.adapter in adapters,
-                        "fallback_models": list(route.fallback_models),
-                    }
-                    for alias, route in sorted(config.models.items())
+            return health_contract.build_health(
+                SERVICE_NAME,
+                version=SERVICE_VERSION,
+                started_at=STARTED_AT,
+                extra={
+                    "adapters": sorted(adapters.keys()),
+                    "models": {
+                        alias: {
+                            "adapter": route.adapter,
+                            "enabled": route.enabled,
+                            "registered": route.adapter in adapters,
+                            "fallback_models": list(route.fallback_models),
+                        }
+                        for alias, route in sorted(config.models.items())
+                    },
+                    "max_concurrent": self.server.execution_slots.limit,
                 },
-                "max_concurrent": self.server.execution_slots.limit,
-            }
+            )
 
         def do_GET(self):
             started = time.monotonic()
