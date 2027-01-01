@@ -1086,7 +1086,7 @@ $timer.Stop(); $timer.Dispose()
         try {
             Show-TrayNotice '트레이를 재시작합니다...' 'Info'
             Invoke-HubRelaunch
-            try { Stop-MonitorServer; Stop-ModuleTree } catch { Write-Verbose $_.Exception.Message }
+            try { Stop-MonitorServer; Stop-ModuleTree; Close-TuiProcess } catch { Write-Verbose $_.Exception.Message }
             $icon.Visible = $false
             [System.Windows.Forms.Application]::Exit()
         } catch { Write-TrayError 'restart' $_ }
@@ -1097,7 +1097,7 @@ $timer.Stop(); $timer.Dispose()
     Update-TrayMenuTheme
     $menu.ResumeLayout($false)
     $menu.PerformLayout()
-    $e.Add_Click({ try { Stop-MonitorServer } catch { Write-TrayError 'exit' $_ }; $icon.Visible = $false; [System.Windows.Forms.Application]::Exit() })
+    $e.Add_Click({ try { Close-TuiProcess; Stop-MonitorServer } catch { Write-TrayError 'exit' $_ }; $icon.Visible = $false; [System.Windows.Forms.Application]::Exit() })
 }
 
 Read-ServiceList
@@ -1129,7 +1129,7 @@ $timer.Add_Tick({
         $exitFlag = Join-Path $repoRoot 'tmp\tray-exit.flag'
         if (Test-Path $exitFlag) {
             Remove-Item $exitFlag -Force -ErrorAction SilentlyContinue
-            try { Stop-MonitorServer; Stop-ModuleTree } catch { Write-Verbose $_.Exception.Message }
+            try { Stop-MonitorServer; Stop-ModuleTree; Close-TuiProcess } catch { Write-Verbose $_.Exception.Message }
             $icon.Visible = $false
             [System.Windows.Forms.Application]::Exit()
             return
@@ -1192,12 +1192,100 @@ function Show-TrayBusyTip {
     } catch { Write-Verbose $_.Exception.Message }
 }
 
+function Invoke-HubRelaunchProcess {
+    # Restart helper must leave the tray Child Job Object: its KILL_ON_JOB_CLOSE
+    # teardown would otherwise kill the helper the moment the tray exits and the
+    # hub would never come back (no error shown). CREATE_BREAKAWAY_FROM_JOB is
+    # allowed by the job's JOB_OBJECT_LIMIT_BREAKAWAY_OK, and CREATE_NO_WINDOW
+    # keeps the relaunch headless without conhost.
+    param([string]$Arguments)
+    $logPath = Join-Path $repoRoot 'tmp\logs\tray-events.log'
+    $psExe = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
+    $cmdLine = "`"$psExe`" -NoProfile -ExecutionPolicy Bypass $Arguments"
+    try {
+        if (-not ('SilentHub.Breakaway' -as [type])) {
+            Add-Type -TypeDefinition @"
+using System;
+using System.Runtime.InteropServices;
+using System.Text;
+namespace SilentHub {
+    public static class Breakaway {
+        [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+        struct STARTUPINFO {
+            public int cb;
+            public IntPtr lpReserved;
+            public IntPtr lpDesktop;
+            public IntPtr lpTitle;
+            public int dwX;
+            public int dwY;
+            public int dwXSize;
+            public int dwYSize;
+            public int dwXCountChars;
+            public int dwYCountChars;
+            public int dwFillAttribute;
+            public int dwFlags;
+            public short wShowWindow;
+            public short cbReserved2;
+            public IntPtr lpReserved2;
+            public IntPtr hStdInput;
+            public IntPtr hStdOutput;
+            public IntPtr hStdError;
+        }
+        [StructLayout(LayoutKind.Sequential)]
+        struct PROCESS_INFORMATION {
+            public IntPtr hProcess;
+            public IntPtr hThread;
+            public int dwProcessId;
+            public int dwThreadId;
+        }
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+        static extern bool CreateProcess(string lpApplicationName, StringBuilder lpCommandLine, IntPtr lpProcessAttributes, IntPtr lpThreadAttributes, bool bInheritHandles, uint dwCreationFlags, IntPtr lpEnvironment, string lpCurrentDirectory, ref STARTUPINFO lpStartupInfo, out PROCESS_INFORMATION lpProcessInformation);
+        [DllImport("kernel32.dll", SetLastError = true)]
+        static extern bool CloseHandle(IntPtr hObject);
+        public static int Start(string commandLine, string workingDirectory) {
+            var si = new STARTUPINFO();
+            si.cb = Marshal.SizeOf(typeof(STARTUPINFO));
+            PROCESS_INFORMATION pi;
+            // CREATE_BREAKAWAY_FROM_JOB (0x01000000) | CREATE_NO_WINDOW (0x08000000)
+            const uint flags = 0x01000000u | 0x08000000u;
+            bool ok = CreateProcess(null, new StringBuilder(commandLine), IntPtr.Zero, IntPtr.Zero, false, flags, IntPtr.Zero, workingDirectory, ref si, out pi);
+            if (!ok) return -Marshal.GetLastWin32Error();
+            int pid = pi.dwProcessId;
+            CloseHandle(pi.hProcess);
+            CloseHandle(pi.hThread);
+            return pid;
+        }
+    }
+}
+"@
+        }
+        $launchedPid = [SilentHub.Breakaway]::Start($cmdLine, $coreDir)
+        if ($launchedPid -gt 0) {
+            Write-LogConsole 'silent-hub' "relaunch helper started pid=$launchedPid breakaway=1"
+            try { Write-LogfmtFile $logPath 'info' 'relaunch-breakaway' @{ pid = $launchedPid } } catch { $null = $_ }
+            return $true
+        }
+        $errCode = -$launchedPid
+        Write-LogConsole 'silent-hub' "WARN relaunch breakaway failed win32=$errCode"
+        try { Write-LogfmtFile $logPath 'error' 'relaunch-breakaway-failed' @{ win32 = $errCode } } catch { $null = $_ }
+        return $false
+    } catch {
+        Write-LogConsole 'silent-hub' "WARN relaunch breakaway error=$($_.Exception.Message)"
+        try { Write-LogfmtFile $logPath 'error' 'relaunch-breakaway-error' @{ error = $_.Exception.Message } } catch { $null = $_ }
+        return $false
+    }
+}
+
 function Invoke-HubRelaunch {
     # 재시작은 restart-hub.ps1 한 곳에 맡긴다: 공식 종료 확인, 이전 인스턴스가 완전히
     # 끝날 때까지 대기(예약 작업 MultipleInstances=IgnoreNew·싱글톤 락 경합 회피),
     # 예약 작업 재시작과 모니터 응답 확인까지 처리한다.
     $helper = Join-Path $coreDir 'restart-hub.ps1'
     if (Test-Path -LiteralPath $helper) {
+        if (Invoke-HubRelaunchProcess -Arguments "-File `"$helper`"") {
+            return
+        }
+        # Breakaway launch failed (logged to tmp\logs\tray-events.log); try the old headless launch.
         Start-Process conhost.exe -ArgumentList '--headless', 'powershell.exe',
             '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $helper
         return
@@ -1205,6 +1293,9 @@ function Invoke-HubRelaunch {
     $task = $script:taskName.Replace("'", "''")
     $trayPath = $PSCommandPath.Replace("'", "''")
     $relaunchCmd = "for (`$i = 0; `$i -lt 60; `$i++) { `$t = Get-ScheduledTask -TaskName '$task' -ErrorAction SilentlyContinue; if (-not `$t -or [string]`$t.State -ne 'Running') { break }; Start-Sleep -Milliseconds 250 }; if (`$t) { Start-ScheduledTask -TaskName '$task' } else { Start-Process conhost.exe -ArgumentList '--headless','powershell.exe','-NoProfile','-ExecutionPolicy','Bypass','-File','$trayPath' }"
+    if (Invoke-HubRelaunchProcess -Arguments "-Command `"$relaunchCmd`"") {
+        return
+    }
     Start-Process conhost.exe -ArgumentList '--headless', 'powershell.exe',
         '-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', $relaunchCmd
 }
@@ -1274,18 +1365,51 @@ function Invoke-TraySelfUpdate {
 
 $script:tuiProcs = @()
 
+function Show-TuiWindow {
+    # Bring an existing TUI console to the front: SW_RESTORE (9) un-minimizes it,
+    # then SetForegroundWindow gives it keyboard focus.
+    param([System.Diagnostics.Process]$Proc)
+    try {
+        $Proc.Refresh()
+        $hwnd = $Proc.MainWindowHandle
+        if ($hwnd -eq [IntPtr]::Zero) {
+            # Hidden or just-starting console: never spawn a duplicate, only log once.
+            Write-LogConsole 'silent-hub' "tui alive but window handle is 0, skip relaunch pid=$($Proc.Id)"
+            return
+        }
+        if (-not ('SilentHub.TuiWindow' -as [type])) {
+            Add-Type -TypeDefinition @"
+using System;
+using System.Runtime.InteropServices;
+namespace SilentHub {
+    public static class TuiWindow {
+        [DllImport("user32.dll")] public static extern bool ShowWindowAsync(IntPtr hWnd, int nCmdShow);
+        // headless-ok: user double-click on the tray icon focuses the existing TUI console
+        [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);
+    }
+}
+"@
+        }
+        [void][SilentHub.TuiWindow]::ShowWindowAsync($hwnd, 9)
+        # headless-ok: user double-click on the tray icon focuses the existing TUI console
+        [void][SilentHub.TuiWindow]::SetForegroundWindow($hwnd)
+        Write-LogConsole 'silent-hub' "tui focused pid=$($Proc.Id)"
+    } catch { Write-TrayError 'tui-focus' $_ }
+}
+
 function Close-TuiProcess {
     foreach ($p in $script:tuiProcs) {
         try {
             if ($null -ne $p -and -not $p.HasExited) {
-                $p.Kill()
+                # /T also kills the python tui.py child running inside the console wrapper.
+                & taskkill.exe /PID $p.Id /T /F 2>$null | Out-Null
             }
         } catch { Write-Verbose $_.Exception.Message }
     }
     $script:tuiProcs = @()
-    # Also stop any manually started tui.py under this repo folder.
+    # Also stop any manually started tui.py under this repo folder (python child and console wrapper).
     try {
-        Get-CimInstance Win32_Process -Filter "Name='python.exe' OR Name='pythonw.exe'" -ErrorAction SilentlyContinue |
+        Get-CimInstance Win32_Process -Filter "Name='python.exe' OR Name='pythonw.exe' OR Name='powershell.exe'" -ErrorAction SilentlyContinue |
             Where-Object { $_.CommandLine -like '*silent-hub*tui.py*' } |
             ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
     } catch { Write-Verbose $_.Exception.Message }
@@ -1293,6 +1417,13 @@ function Close-TuiProcess {
 
 function Open-Tui {
     try {
+        # Drop dead handles first so a closed TUI window does not block a new one.
+        $script:tuiProcs = @($script:tuiProcs | Where-Object { $null -ne $_ -and -not $_.HasExited })
+        if ($script:tuiProcs.Count -gt 0) {
+            # Singleton: focus the existing TUI instead of opening a second console.
+            Show-TuiWindow -Proc $script:tuiProcs[0]
+            return
+        }
         $python = Resolve-PythonExe
         if (-not $python) {
             Write-LogConsole 'silent-hub' 'WARN python executable not found, TUI not started'
@@ -1304,7 +1435,12 @@ function Open-Tui {
         $commandParts += "'$tuiScript'"
         # headless-ok: user-clicked console
         $proc = Start-Process powershell.exe -PassThru -ArgumentList '-NoProfile', '-Command', ($commandParts -join ' ')
-        if ($null -ne $proc) { $script:tuiProcs += $proc }
+        if ($null -ne $proc) {
+            $script:tuiProcs += $proc
+            # Job Object: closing the tray (even crash/force kill) closes the TUI tree too.
+            Register-ChildProcess -Proc $proc -Label 'tui'
+            Write-LogConsole 'silent-hub' "tui started pid=$($proc.Id)"
+        }
     } catch { Write-TrayError 'tui' $_ }
 }
 
@@ -1366,6 +1502,7 @@ Sync-TrayIcon
 Write-LogConsole 'silent-hub' "tray started services=$($script:services.Count) monitor_port=$script:monitorPort"
 [System.Windows.Forms.Application]::Run()
 try { [LayoutFixHotkeyForm]::UnregisterHotKey($script:hotkeyForm.Handle, 1) | Out-Null; $script:hotkeyForm.Dispose() } catch { Write-Verbose $_.Exception.Message }
+Close-TuiProcess
 Stop-AdSkipWatcher
 Stop-AutoResumeWatcher
 Stop-MonitorServer

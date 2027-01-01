@@ -84,6 +84,47 @@ class HubRestartTest(unittest.TestCase):
         self.assertIn(flag_line, hub)
         self.assertIn("$repoRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)", hub)
 
+    def test_tray_relaunch_breaks_away_from_child_job(self):
+        # 메뉴 재시작 도우미가 트레이 Child Job Object 안에 남면 KILL_ON_JOB_CLOSE가
+        # 트레이 종료와 함께 도우미를 죽여 "꺼지고 안 켜지는" 증상이 난다.
+        tray = _read(TRAY_SCRIPT)
+        self.assertIn("function Invoke-HubRelaunchProcess", tray)
+        self.assertIn("if (-not ('SilentHub.Breakaway' -as [type]))", tray)
+        self.assertEqual(tray.count("class Breakaway"), 1)
+        self.assertIn("CREATE_BREAKAWAY_FROM_JOB (0x01000000) | CREATE_NO_WINDOW (0x08000000)", tray)
+        self.assertIn("const uint flags = 0x01000000u | 0x08000000u;", tray)
+        self.assertIn("static extern bool CreateProcess(", tray)
+        self.assertIn("[SilentHub.Breakaway]::Start($cmdLine, $coreDir)", tray)
+        start = tray.index("function Invoke-HubRelaunch {")
+        end = tray.index("function Invoke-TraySelfUpdate {", start)
+        relaunch = tray[start:end]
+        self.assertIn("Invoke-HubRelaunchProcess -Arguments \"-File `\"$helper`\"\"", relaunch)
+        self.assertIn("Invoke-HubRelaunchProcess -Arguments \"-Command `\"$relaunchCmd`\"\"", relaunch)
+        # 분리 실행이 우선이고 예전 Start-Process conhost는 실패 시 폴백으로만 남는다.
+        self.assertLess(
+            relaunch.index("Invoke-HubRelaunchProcess -Arguments"),
+            relaunch.index("Start-Process conhost.exe"),
+        )
+        # 분리 실행 실패는 조용히 넘어가지 않고 tray-events.log에 남긴다.
+        self.assertIn("tmp\\logs\\tray-events.log", tray)
+        self.assertIn("'relaunch-breakaway-failed' @{ win32 = $errCode }", tray)
+        self.assertIn("'relaunch-breakaway-error' @{ error = $_.Exception.Message }", tray)
+
+    def test_restart_hub_narrows_tray_process_match(self):
+        hub = _read(RESTART_SCRIPT)
+        pattern = "$_.Name -match '^(powershell|pwsh)(\\.exe)?$' -and $_.CommandLine -like '*tray-status.ps1*'"
+        self.assertIn(pattern, hub)
+        self.assertGreaterEqual(hub.count(pattern), 2)
+        self.assertNotIn("Where-Object { $_.CommandLine -like '*tray-status.ps1*' }", hub)
+
+    def test_restart_hub_removes_flag_only_after_tray_exited(self):
+        hub = _read(RESTART_SCRIPT)
+        self.assertEqual(hub.count("Remove-Item $flag"), 1)
+        wait_idx = hub.index("for ($i = 0; $i -lt 80; $i++)")
+        wait_end = hub.index("\n}\n", wait_idx)
+        remove_idx = hub.index("Remove-Item $flag")
+        self.assertGreater(remove_idx, wait_end)
+
     def test_restart_hub_constant_points_to_existing_script(self):
         self.assertEqual(Path(core.RESTART_HUB_PS1), RESTART_SCRIPT)
         self.assertTrue(RESTART_SCRIPT.is_file())

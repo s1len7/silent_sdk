@@ -18,7 +18,7 @@ function Test-TrayRunning {
         } catch { Write-Verbose $_.Exception.Message }
     }
     $proc = Get-CimInstance Win32_Process -ErrorAction SilentlyContinue |
-        Where-Object { $_.CommandLine -like '*tray-status.ps1*' } |
+        Where-Object { $_.Name -match '^(powershell|pwsh)(\.exe)?$' -and $_.CommandLine -like '*tray-status.ps1*' } |
         Select-Object -First 1
     return ($null -ne $proc)
 }
@@ -40,18 +40,18 @@ for ($i = 0; $i -lt 12; $i++) {
 if (-not $down) {
     # 플래그를 모르는 구버전 트레이 폴백: 강제 종료 후 재시작한다.
     Get-CimInstance Win32_Process -ErrorAction SilentlyContinue |
-        Where-Object { $_.CommandLine -like '*tray-status.ps1*' } |
+        Where-Object { $_.Name -match '^(powershell|pwsh)(\.exe)?$' -and $_.CommandLine -like '*tray-status.ps1*' } |
         ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
     Start-Sleep -Milliseconds 800
 }
-if (Test-Path $flag) { Remove-Item $flag -Force -ErrorAction SilentlyContinue }
-
 # 2) 예약 작업은 MultipleInstances=IgnoreNew라서 이전 인스턴스가 Running이면
 #    새 시작 요청이 무시된다. 이전 트레이(와 싱글톤 락)가 끝날 때까지 기다린다.
 for ($i = 0; $i -lt 80; $i++) {
     if (-not (Test-TrayRunning)) { break }
     Start-Sleep -Milliseconds 250
 }
+# 이전 트레이가 완전히 끝난 뒤에만 종료 요청 플래그를 지운다.
+if (Test-Path $flag) { Remove-Item $flag -Force -ErrorAction SilentlyContinue }
 
 # 3) 다시 시작: 예약 작업이 있으면 상태를 확인하며 재요청하고, 없으면 직접 띄운다.
 if ($taskExists) {
