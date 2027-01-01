@@ -1,16 +1,24 @@
 # silent_sdk
 
-장비별 기본 설정 자동화
+장비별 기본 설정 자동화 — 지원 장비(Windows·Ubuntu·macOS·Raspberry Pi·Proxmox)는 새 장비를 받으면 설치 스크립트 한 줄로 개발 도구와 설정을 맞추고, 장비에 묶이지 않는 도구(`tools/`)와 AI 에이전트용 문서(`.agents/`)를 한 저장소에서 관리한다.
 
-- 문서 전체 지도: [docs/README.md](docs/README.md)
-- 장비 목록: [devices/README.md](devices/README.md)
-- 공통 도구 목차: [tools/README.md](tools/README.md)
-- 에셋 안내: [assets/README.md](assets/README.md)
-- 에이전트 작업 규칙: [AGENTS.md](AGENTS.md)
-- 기여·온보딩 가이드: [CONTRIBUTING.md](CONTRIBUTING.md)
-- 시스템 아키텍처 한눈에 보기: [.agents/architecture/overview-diagram.md](.agents/architecture/overview-diagram.md)
-- 보안 정책·취약점 제보: [SECURITY.md](SECURITY.md)
-- 개선 작업 목록은 [TODO.md](TODO.md) (완료 항목 아카이브: [TODO-archive.md](TODO-archive.md))
+## 한눈에
+
+| 영역 | 내용 | 시작점 |
+| --- | --- | --- |
+| `devices/` | 장비별 설치 스크립트·셋업 기록과 공용 헬퍼(`devices/_shared/`) | [devices/README.md](devices/README.md) |
+| `tools/` | 장비에 묶이지 않는 도구 (`agent-`·`ops-`·`repo-`·`channel-`·`log-` 접두사) | [tools/README.md](tools/README.md) |
+| `.agents/` | AI 에이전트 작업 규칙·설계 근거(`architecture/`)·실행 절차(`skills/`) | [AGENTS.md](AGENTS.md) · [.agents/README.md](.agents/README.md) |
+| `docs/` | 사람이 읽는 가이드·치트시트·의존성 관제판 | [docs/README.md](docs/README.md) |
+| `.githooks/` · `.github/` | 커밋 전 로컬 검사 훅과 GitHub Actions CI | [.githooks/README.md](.githooks/README.md) · [.github/INDEX.md](.github/INDEX.md) |
+
+**빠른 시작**
+
+- **설치** — 아래 [전체 설치](#전체-설치)의 장비별 명령을 복사해 실행한다. 목록에 없는 장비([samsung-550xda](devices/samsung-550xda/README.md) · [asus-b85m-g](devices/asus-b85m-g/README.md) · 클라우드 VM [silent-oracle-1](devices/silent-oracle-1/README.md) · [silent-gcp-1](devices/silent-gcp-1/README.md))는 [devices/README.md](devices/README.md)에서 장비별 안내를 찾는다.
+- **커밋 전 로컬 검사** — 클론한 저장소 폴더에서 `git config core.hooksPath .githooks` ([.githooks/README.md](.githooks/README.md)).
+- **기여 흐름(브랜치·커밋·PR)** — [CONTRIBUTING.md](CONTRIBUTING.md). **도구 실행법** — [tools/README.md](tools/README.md).
+
+**기준 문서** — [AGENTS.md](AGENTS.md) (작성 원칙·문서 라우팅) · [SOUL.md](SOUL.md) (공통 페르소나) · [IDENTITY.md](IDENTITY.md) (정체성 사실값) · [SECURITY.md](SECURITY.md) (보안 정책·취약점 제보) · [overview-diagram.md](.agents/architecture/overview-diagram.md) (시스템 아키텍처 한눈에 보기) · [tools/README.md](tools/README.md) (도구 목차) · [docs/README.md](docs/README.md) (문서 전체 지도) · [assets/README.md](assets/README.md) (에셋 안내) · [TODO.md](TODO.md) (개선 작업, 완료: [TODO-archive.md](TODO-archive.md))
 
 ## 구조
 
@@ -44,6 +52,9 @@ silent_sdk/
 │  ├─ _shared/               공용 헬퍼·훅·설정 (lib-heartbeat.ps1, lib-path-verify.ps1, hooks/, config/)
 │  └─ <a href="devices/pi5/README.md">pi5/</a>                   사용 중단 (참고용)
 ├─ <a href="tools/README.md">tools/</a>                    장비에 묶이지 않는 도구 (목차는 tools/README.md)
+│  ├─ <a href="tools/repo-doctor/README.md">repo-doctor/</a>            저장소 구조·문서 검사, 셋업 모듈 SKIP 판정 검사 (doctor·skip-audit 통합)
+│  ├─ <a href="tools/repo-update/README.md">repo-update/</a>            저장소를 origin/main으로 최신화 (silent-update-repository에서 개명)
+│  └─ <a href="tools/agent-headless/README.md">agent-headless/</a>         세션 0 예약 작업 등록·백업 검증 삭제·Hermes 래퍼 (headless-agent에서 개명, safe-delete·hermes-headless 통합)
 ├─ <a href="assets/README.md">assets/</a>                   아이콘·리소스 (목차는 assets/README.md)
 ├─ <a href="config/README.md">config/</a>                   저장소 공통 설정 (ddns.example.json, 비밀값 제외)
 ├─ <a href="docs/README.md">docs/</a>                     사람·지시자 문서 (문서 지도·의존성 관제판)
