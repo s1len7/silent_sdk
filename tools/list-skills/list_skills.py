@@ -31,6 +31,30 @@ ROOT_LOCK_PATH = ROOT / "skills-lock.json"
 README_PATH = SKILLS_DIR / "README.md"
 ORIGINS = ("external", "adapted", "custom")
 
+# 업스트림 스킬의 공식 사이트 열 값. 각 원본 저장소의 GitHub 홈페이지·README에서 2027-01-02 확인했다.
+# skills CLI로 설치한 external 스킬은 원본 그대로 두어야 해서(폴더 해시 보존) 공식 사이트를 SKILL.md에
+# 넣을 수 없으므로, 이 표가 생성 README의 공식 사이트 열 정본이다. 별도 사이트가 없는 원본은
+# "— (GitHub가 공식)"으로 표시하고, 여기 없는 출처는 "—"로 둔다(추정하지 않는다).
+OFFICIAL_SITES = {
+    "https://github.com/mattpocock/skills": "[aihero.dev/skills](https://www.aihero.dev/skills)",
+    "https://github.com/supabase/agent-skills": (
+        "[supabase.com/docs/guides/ai-tools/ai-skills]"
+        "(https://supabase.com/docs/guides/ai-tools/ai-skills)"
+    ),
+    "https://github.com/vercel-labs/agent-skills": (
+        "[skills.sh/vercel-labs/agent-skills](https://skills.sh/vercel-labs/agent-skills)"
+    ),
+    "https://github.com/diegomarino/tui-design": (
+        "[diegomarino.github.io/tui-design](https://diegomarino.github.io/tui-design/)"
+    ),
+    "https://github.com/homeassistant-ai/skills": "— (GitHub가 공식)",
+    "https://github.com/anthropics/skills": "— (GitHub가 공식)",
+    "https://github.com/akari-sora/synology-nas-cli": (
+        "— (GitLab 정본 저장소가 공식: "
+        "[gitlab.com/aa22396584/synology-nas-cli](https://gitlab.com/aa22396584/synology-nas-cli))"
+    ),
+}
+
 
 def _unquote(value: str) -> str:
     value = value.strip()
@@ -167,12 +191,16 @@ def _source_label(url: str) -> str:
     return label
 
 
+def _official_site_cell(record: dict) -> str:
+    return OFFICIAL_SITES.get(record["source"], "—")
+
+
 def _source_license_cell(record: dict) -> str:
     source = record["source"]
     license_name = record["license"]
     if source:
         cell = f"[{_source_label(source)}]({source})"
-        cell += f" · {license_name}" if license_name else " · 라이선스 미기재"
+        cell += f" · {license_name}" if license_name else " · 라이선스 미기재 (소스 저장소 기준)"
         return cell
     if record["origin"] == "custom":
         cell = "자체 작성"
@@ -209,15 +237,16 @@ def render_groups_markdown(grouped: dict[str, list[dict]]) -> str:
         lines = [
             f"## {origin} ({len(items)})",
             "",
-            "| 이름 | 설명 | 출처/라이선스 | `skills-lock.json` 등록 여부 |",
-            "| --- | --- | --- | --- |",
+            "| 이름 | 설명 | 공식 사이트 | 출처/라이선스 | `skills-lock.json` 등록 여부 |",
+            "| --- | --- | --- | --- | --- |",
         ]
         for record in items:
             lines.append(
-                "| [{name}]({dir}/SKILL.md) | {desc} | {source} | {lock} |".format(
+                "| [{name}]({dir}/SKILL.md) | {desc} | {site} | {source} | {lock} |".format(
                     name=record["name"],
                     dir=record["dir"],
                     desc=_md_cell(record["description"]),
+                    site=_md_cell(_official_site_cell(record)),
                     source=_md_cell(_source_license_cell(record)),
                     lock="등록" if record["lock_registered"] else "미등록",
                 )
@@ -247,7 +276,7 @@ def build_readme(records: list[dict]) -> str:
             "- 조회: `python3 tools/list-skills/list_skills.py --origin external|adapted|custom|all`",
             "- JSON: `python3 tools/list-skills/list_skills.py --format json`",
             "- 최신성 검사: `python3 tools/list-skills/list_skills.py --check`",
-            "- 스킬 추가·관리 규칙: `docs/agent/README.md`",
+            "- 스킬 추가·관리 규칙: `docs/agent/rules/device-and-setup.md` §3",
         ]
     )
     return header + "\n\n" + render_groups_markdown(grouped) + "\n"
@@ -265,6 +294,7 @@ def build_json(grouped: dict[str, list[dict]], origin_filter: str) -> dict:
                 "origin": record["origin"],
                 "author": record["author"],
                 "source": record["source"],
+                "official_site": _official_site_cell(record),
                 "license": record["license"],
                 "lock_registered": record["lock_registered"],
                 "lock": record["lock"],
