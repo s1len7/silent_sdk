@@ -103,3 +103,16 @@
 - **파라미터 설계**:
   - 기존·외부 프로그램 설정 백업/연동: 원본 형식·단위·키 이름을 변환하지 말고 그대로 둔다 (예: PowerToys `rows-percentage`는 합 10000 정수 그대로). 단, 경로·사용자명·비밀값만 환경 치환(`~`, `%USERPROFILE%`, 환경변수/Vault)을 허용하고, 버전 의존값은 `_source` 등으로 출처를 남긴다.
   - 신규 자체 파라미터: 이름에 단위를 포함(`timeout_s`, `poll_ms`, `max_bytes`, `retry_count`)하고, 표준 형식(`ISO 8601`, `bool` 등)·안전한 기본값·시작 시 검증(실패 시 즉시 에러)을 둔다. 일반 설정(`config.json`/`config.example.json`)과 비밀값(환경변수/`secrets.local.json`)을 분리하며, 실제로 바뀔 값만 뺀다.
+
+## 11. 경로 규칙 (문서 링크·스크립트)
+
+- **마크다운 문서 링크**: 문서끼리 가리키는 링크는 **상대경로(`../...md`)를 유지**한다 (GitHub·로컬 편집기·브랜치 미리보기·오프라인에서 모두 동작). 루트 기준 절대경로(`/docs/...`)나 `blob/main/...` URL로 바꾸지 않는다.
+- **장비 전역 경로**: 장비·사용자 전역 설정·캐시·훅(`~/.claude/`, `~/.ssh/`, `~/.config/` 등)은 **`$HOME` 기준**으로 쓴다 (Windows PowerShell은 `$HOME` 또는 `$env:USERPROFILE`).
+- **저장소 내부 경로 (`SILENT_SDK_DIR`)**: 저장소 안 리소스(`tools/...`, `devices/...`)를 참조하는 스크립트(신규 작성·리팩토링 대상)는 기본값을 **`$HOME/silent_sdk/`**로 두고, 예외 환경에서만 환경변수 **`SILENT_SDK_DIR`**로 재정의한다.
+  - **해석 순서**: `SILENT_SDK_DIR`가 있으면 최우선, 없으면 `$HOME/silent_sdk/` (PowerShell은 `$env:SILENT_SDK_DIR` → `$HOME`/`$env:USERPROFILE` 아래 `silent_sdk`).
+  - **재정의 대상**: 다른 드라이브·임시 클론(`tmp/silent_sdk_*`)·CI처럼 기본값과 다른 위치에서 실행할 때만 쓴다. CI에서는 `SILENT_SDK_DIR="$GITHUB_WORKSPACE"`로 지정한다.
+  - **기본값은 한 곳에서만 계산**: 같은 경로 계산을 스크립트마다 복붙하지 말고 공통 상수·헬퍼 1곳에 둔다.
+- **금지·회피**:
+  - 깊은 형제 상대경로(`..\silent-log`, `..\..\bw-session` 등)를 새로 쓰지 않는다. 자기 스크립트 폴더 안의 리소스만 스크립트 위치 기준 상대경로로 쓴다.
+  - OS 사용자별 절대경로(`C:\Users\<user>\...`)를 하드코딩하지 않는다.
+  - 기존 스크립트의 깊은 상대경로는 별도 이관 작업에서 바꾸며, 이 규칙 적용과 함께 전면 교체하지 않는다.
