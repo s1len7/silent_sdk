@@ -17,6 +17,7 @@
 | [guides/container-images-oss.md](guides/container-images-oss.md) | compose가 쓰는 컨테이너 이미지 53종의 공식 사이트·GitHub 저장소·라이선스 단일 표 |
 | [guides/pr-labeling-and-size.md](guides/pr-labeling-and-size.md) | PR 크기(`size/*`)·영역(`area/*`) 자동 라벨 설계: 변경 줄 수 기준·경로 매핑·`.github/labeler.yml`·워크플로 복사용 조각 |
 | [guides/setup-idempotency-contract.md](guides/setup-idempotency-contract.md) | 셋업 스크립트 멱등성 계약(`--dry-run`·`-CheckOnly`·`SKIP` 종료 코드 3)과 기존 `devices/*/setup*` 지원 현황 |
+| [guides/tools-and-devices-oss.md](guides/tools-and-devices-oss.md) | 장비 셋업 도구·스킬 애드온·`tools/` 의존성 121건 오픈소스 출처(공식 사이트·GitHub·라이선스) 단일 정본 |
 | [index.html](index.html) | 외부 서비스·에이전트 의존성 관제판 (GitHub Pages, `tools/gen-llms-txt/gen_deps.py` 생성) |
 | [robots.txt](robots.txt) | GitHub Pages 크롤링 차단 (`Disallow: /`) |
 
