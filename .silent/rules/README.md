@@ -9,5 +9,5 @@
 - [coding-and-logging.md](coding-and-logging.md) — 가독성·오캄의 면도날, 호스트명 규칙, 주석 언어, Python·PowerShell·Bash·Docker 스타일, 개발환경·버전·호환성, 로그·`logfmt`·필수 로그 4지점, `tools/` 설정·폴더 구조 표준, `README.md` 최신성·디렉터리별 `README.md`, 도구 표시명·태스크명·실행 래퍼, 파라미터 설계, 경로 규칙(문서 상대링크·`SILENT_SDK_DIR`)
 - [verification-and-security.md](verification-and-security.md) — 직접 확인·동일 조건 검증, 원인 특정 순서, 재발방지 대책, 좀비 프로세스 방지, 비밀값 로드 표준·단일 폴러 원칙, 규칙 기록 판단·상주 프로세스 수명, 찌꺼기 전수 대조
 - [device-and-setup.md](device-and-setup.md) — 장비 작업 방식·비방해·VM 경계·폴링 pause, AI 모델 선택·채팅 첨부 파일, 위임·모니터링, `silent_sdk` 구조·스킬·애드온, 전체 셋업 공통 동작, `README` 형식, 상시 운영 신뢰성 기준(백오프·타임아웃·로그 상한), 장비·에이전트 추가 체크리스트, 사용량 초과 회복 시점 기록
-- [agents/](agents/README.md) — 에이전트별 전용 지침 단일 정본(`muse.md`·`pickle.md`). `docs/agent/agents/`는 서브에이전트 정의용이며 섞지 않는다
+- [agents/](agents/README.md) — 에이전트별 전용 지침 단일 정본(`muse.md`·`pickle.md`). `.silent/agents/`는 서브에이전트 정의용이며 섞지 않는다
 - [tailscale.md](tailscale.md) — Tailscale 전용: Joined 등 표시 상태 전제, 사용자 자격과 기기 등록 구분

@@ -12,7 +12,7 @@ tools: Read, Grep, Glob, Bash
 
 | 항목 | 기준 |
 | --- | --- |
-| 계층 적합성 | `AGENTS.md`(What·경계·라우팅) / `docs/agent/rules/`(How·기준) / `.agents/skills/`(How·순서) / `docs/architecture/`(Why·구조) / `docs/guides/`(가이드·템플릿) |
+| 계층 적합성 | `AGENTS.md`(What·경계·라우팅) / `.silent/rules/`(How·기준) / `.agents/skills/`(How·순서) / `docs/architecture/`(Why·구조) / `docs/guides/`(가이드·템플릿) |
 | 깨진 상대 링크 | `[텍스트](상대경로)` 대상 파일이 실제 존재하는지 전수 확인 (코드·예시 플레이스홀더 제외) |
 | 중복·비대화 | 동일 원칙의 반복 기재, 임계치(`AGENTS.md` 30,000자, 기타 20,000자) 초과 여부 |
 | 시각화 누락 | 40줄 이상 설계·프로토콜·절차 문서 중 표·코드·Mermaid 다이어그램 없이 문단만 긴 문서 |

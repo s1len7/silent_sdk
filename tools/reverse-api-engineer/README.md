@@ -24,7 +24,7 @@ desktop 셋업 모듈이 설치와 설정을 보장한다.
 
 보장값은 템플릿이 정본이고, 모듈이 실제 데이터 폴더의 `config.json`에 반영한다. 템플릿에 없는 키는 사용자가 바꾼 값을 그대로 둔다.
 
-- `sdk: opencode`, `opencode_model: big-pickle` — 무료 OpenCode 경로가 설정 기본값이다(도구 기본값인 Claude 로그인·유료 경로 대신; 모델 선택 기준은 [device-and-setup.md §2](../../docs/agent/rules/device-and-setup.md#2-ai-모델-선택)).
+- `sdk: opencode`, `opencode_model: big-pickle` — 무료 OpenCode 경로가 설정 기본값이다(도구 기본값인 Claude 로그인·유료 경로 대신; 모델 선택 기준은 [device-and-setup.md §2](../../.silent/rules/device-and-setup.md#2-ai-모델-선택)).
 - `hide_credentials: true` — 쿠키·토큰·키·비밀번호를 모델에게 가려서 보여준다.
 - `agent_provider: chrome-mcp`, `output_language: python`
 

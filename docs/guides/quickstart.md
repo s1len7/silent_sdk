@@ -1,6 +1,6 @@
 # 1분 퀵스타트 (새 사람·에이전트용)
 
-`silent_sdk`에 처음 들어온 사람과 AI 에이전트가 **1분 안에** 읽을 시작점·정본·작업 흐름을 한 장에 모은다. 규칙 원문은 복사하지 않고 정본을 링크한다. 충돌하면 [AGENTS.md](../../AGENTS.md)와 [docs/agent/rules/](../agent/rules/README.md)가 우선한다.
+`silent_sdk`에 처음 들어온 사람과 AI 에이전트가 **1분 안에** 읽을 시작점·정본·작업 흐름을 한 장에 모은다. 규칙 원문은 복사하지 않고 정본을 링크한다. 충돌하면 [AGENTS.md](../../AGENTS.md)와 [.silent/rules/](../../.silent/rules/README.md)가 우선한다.
 
 ## 1. 먼저 읽을 문서
 
@@ -73,7 +73,7 @@ git config core.hooksPath .githooks
 
 ### 저장소 경로 (`SILENT_SDK_DIR`)
 
-스크립트는 저장소 루트를 기본값 **`$HOME/silent_sdk/`** 로 잡고, 다른 위치(다른 드라이브·임시 클론·CI)에서는 환경변수 **`SILENT_SDK_DIR`** 로 재정의한다. 해석 순서는 `SILENT_SDK_DIR` → `SUDO_USER` 홈 → `$HOME`이다([coding-and-logging.md §11](../agent/rules/coding-and-logging.md)).
+스크립트는 저장소 루트를 기본값 **`$HOME/silent_sdk/`** 로 잡고, 다른 위치(다른 드라이브·임시 클론·CI)에서는 환경변수 **`SILENT_SDK_DIR`** 로 재정의한다. 해석 순서는 `SILENT_SDK_DIR` → `SUDO_USER` 홈 → `$HOME`이다([coding-and-logging.md §11](../../.silent/rules/coding-and-logging.md)).
 
 ### 작업 순서
 
@@ -92,6 +92,6 @@ git config core.hooksPath .githooks
    ```
 
    문서·스킬을 추가·수정해 `llms.txt`가 바뀌면 `python3 tools/gen-llms-txt/gen_llms_txt.py`로 다시 만든다.
-6. `main` 대상 PR을 열고 CI와 CodeRabbit 리뷰를 확인·반영한 뒤 병합한다. 상세 절차는 [git-and-repo.md](../agent/rules/git-and-repo.md)와 [git-commit-push 스킬](../../.agents/skills/git-commit-push/SKILL.md)을 본다.
+6. `main` 대상 PR을 열고 CI와 CodeRabbit 리뷰를 확인·반영한 뒤 병합한다. 상세 절차는 [git-and-repo.md](../../.silent/rules/git-and-repo.md)와 [git-commit-push 스킬](../../.agents/skills/git-commit-push/SKILL.md)을 본다.
 
 - 릴리스 태그는 `main` 푸시마다 CalVer `vYYYY.MM.DD.HHMM`이 자동으로 찍힌다. 마일스톤 릴리스 설계는 [release-notes-automation.md](release-notes-automation.md), 변경 이력은 [CHANGELOG.md](../../CHANGELOG.md)를 본다.

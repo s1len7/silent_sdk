@@ -8,7 +8,7 @@ metadata:
 
 # 검증 절차
 
-보고 전 검증과 주장 사실 확인 절차다. 규칙 정본은 [verification-and-security.md](../../../docs/agent/rules/verification-and-security.md), 시험 설계는 [test-method 스킬](../test-method/SKILL.md)을 따른다.
+보고 전 검증과 주장 사실 확인 절차다. 규칙 정본은 [verification-and-security.md](../../../.silent/rules/verification-and-security.md), 시험 설계는 [test-method 스킬](../test-method/SKILL.md)을 따른다.
 
 | 문서 | 쓰는 때 |
 | --- | --- |
@@ -20,7 +20,7 @@ metadata:
 
 ## `/qa` 테스트 체크리스트
 
-[docs/agent/rules/verification-and-security.md](../../../docs/agent/rules/verification-and-security.md) §1과 [references/verify-before-reporting.md](references/verify-before-reporting.md) 절차에 따라 대상 변경을 검증한다.
+[.silent/rules/verification-and-security.md](../../../.silent/rules/verification-and-security.md) §1과 [references/verify-before-reporting.md](references/verify-before-reporting.md) 절차에 따라 대상 변경을 검증한다.
 
 - **정적 (`Pickle`)**: 문법·훅 8종·단위 테스트·`.gitignore`·비밀값 미노출 확인
 - **동적 (`Muse`)**: `git pull` → **실행 중 서비스 종료·재시작** → 실 사용 시나리오 확인

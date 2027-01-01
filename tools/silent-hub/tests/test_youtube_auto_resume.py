@@ -29,7 +29,7 @@ TESTS_README = HUB / "tests" / "README.md"
 GITIGNORE = YOUTUBE / ".gitignore"
 TRAY = HUB / "platform-windows" / "tray-status.ps1"
 CONFIG = HUB / "tray-config.json"
-RULES = HUB.parents[1] / "docs" / "agent" / "rules" / "device-and-setup.md"
+RULES = HUB.parents[1] / ".silent" / "rules" / "device-and-setup.md"
 
 
 def read_bytes(path):

@@ -1,12 +1,12 @@
 # 스킬 목록
 
-`.agents/skills/<이름>/SKILL.md` 스킬을 출처(`origin`)별로 묶은 표다. 이 문서는 `tools/list-skills/list_skills.py --write`가 각 `SKILL.md` frontmatter와 `docs/agent/skills-lock.json`, 루트 `skills-lock.json`에서 생성한다. 직접 고치지 말고 원본을 고친 뒤 다시 생성한다.
+`.agents/skills/<이름>/SKILL.md` 스킬을 출처(`origin`)별로 묶은 표다. 이 문서는 `tools/list-skills/list_skills.py --write`가 각 `SKILL.md` frontmatter와 `.silent/skills-lock.json`, 루트 `skills-lock.json`에서 생성한다. 직접 고치지 말고 원본을 고친 뒤 다시 생성한다.
 
 - 전체 68개 — external 12 · adapted 3 · custom 53
 - 조회: `python3 tools/list-skills/list_skills.py --origin external|adapted|custom|all`
 - JSON: `python3 tools/list-skills/list_skills.py --format json`
 - 최신성 검사: `python3 tools/list-skills/list_skills.py --check`
-- 스킬 추가·관리 규칙: `docs/agent/rules/device-and-setup.md` §3
+- 스킬 추가·관리 규칙: `.silent/rules/device-and-setup.md` §3
 
 ## external (12)
 

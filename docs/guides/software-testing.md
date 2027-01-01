@@ -35,4 +35,4 @@ flowchart LR
 
 - 담당 역할 정본: [docs/architecture/agent-profiles.md](../architecture/agent-profiles.md)
 - 시험·진단 절차: [`.agents/skills/test-method/SKILL.md`](../../.agents/skills/test-method/SKILL.md)
-- 검증·보안 규칙: [`docs/agent/rules/verification-and-security.md`](../agent/rules/verification-and-security.md)
+- 검증·보안 규칙: [`.silent/rules/verification-and-security.md`](../../.silent/rules/verification-and-security.md)

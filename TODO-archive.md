@@ -9,10 +9,10 @@
 - [x] 리눅스·macOS bash 모듈 의미 점검: 파일 존재만이 아니라 PATH, 실행 권한, 서비스 등록, 그룹 소속까지 확인하는지 모듈별로 본다. (82개 `setup[-_]*.sh` 전수 정적 점검 완료, `setup_codyssey_proxy.sh` `launchctl list` 확인 보강)
 - [x] 로그 포맷 통일: 모듈 출력 첫 줄 형식(환경 정보, 분기 결과, 완료·SKIP·FAIL 사유), 전체 셋업 요약 표 형식(모듈명, 결과, 소요시간, 사유), 파일 로그 logfmt를 맞춘다. 공용 로깅 함수에 형식 함수를 넣고 모듈이 손봐질 때마다 옮기는 방식.
 - [x] 문서 리팩토링1: 루트 및 각 장비별 README.md와 AGENTS.md의 역할을 구체화한다. 기존 README.md에 적힌 내용중 AGENTS.md에 적는것이 더 적합할 경우, 그 내용을 이동시킨다. 그 반대의 경우도 마찬가지다.
-- [x] 문서 리팩토링2: docs/agent/rules/*.md 와 docs/architecture/*.md의 역할이 겹치는 면이 있다. docs/와 .agents/ 부터 각 하위구조별 역할 재정의와 재배분해야한다. 배분 후 변경된 링크 반영도 필수다.
+- [x] 문서 리팩토링2: .silent/rules/*.md 와 docs/architecture/*.md의 역할이 겹치는 면이 있다. docs/와 .agents/ 부터 각 하위구조별 역할 재정의와 재배분해야한다. 배분 후 변경된 링크 반영도 필수다.
 - [x] 문서 리팩토링3: AGENTS.md 최상단에 정의(definition) 섹션 추가 (2026-12-27 `## 정의` 섹션으로 통합 정리)
 - [x] 문서 리팩토링4: TODO.md 문서 최신화. 일부 완료된것들이 비완료로 표시되고 있음 (2026-12-27 코드·문서 대조 반영)
-- [x] 문서 리팩토링5: SKILLS 중 지침·규칙 성격 문장을 규칙 파일로 분리 (2026-12-27 `git-commit-push` → `docs/agent/rules/git-and-repo.md` 반영 완료)
+- [x] 문서 리팩토링5: SKILLS 중 지침·규칙 성격 문장을 규칙 파일로 분리 (2026-12-27 `git-commit-push` → `.silent/rules/git-and-repo.md` 반영 완료)
 - [x] 로컬 CLI 에이전트에 Context7, Github MCP 설치 기능 추가하기 (setup-context7-mcp.ps1, setup-github-mcp.ps1)
 - [x] Muse, Pickle 아키텍처 다이어그램 문서화 (`docs/architecture/interface-map.md`, `system-topology.md`, `pickle.md`, `devices/muse/README.md`)
 - [x] desktop Aside 셋업기능 추가 (setup-aside.ps1, Project 등록 포함)

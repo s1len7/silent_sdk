@@ -8,7 +8,7 @@ metadata:
 
 # 오픈소스 확인
 
-고르는 기준과 보고·확인이 필요한 경우는 루트 AGENTS.md의 오픈소스 규칙을 따른다. 이 문서는 확인하는 방법만 담는다. 추천·소개·비교·도입 제안 보고의 링크 형식은 [reporting-and-writing.md](../../../docs/agent/rules/reporting-and-writing.md) §6을 따른다.
+고르는 기준과 보고·확인이 필요한 경우는 루트 AGENTS.md의 오픈소스 규칙을 따른다. 이 문서는 확인하는 방법만 담는다. 추천·소개·비교·도입 제안 보고의 링크 형식은 [reporting-and-writing.md](../../../.silent/rules/reporting-and-writing.md) §6을 따른다.
 
 ## 절차
 

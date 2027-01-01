@@ -1,6 +1,6 @@
 # tools
 
-장비 셋업과 별개로 쓰는 도구 모음이다. 각 도구의 실행법은 폴더 안 `README.md`를 보며, 사람도 긴 명령을 외우지 않고 실행할 수 있도록 원샷 실행 래퍼(`run.bat` / `run.sh` 등)를 두는 것을 표준으로 한다(아직 래퍼가 없는 기존 도구는 증분 적용). (규칙 정본: [`docs/agent/rules/coding-and-logging.md`](../docs/agent/rules/coding-and-logging.md) §7~§9)
+장비 셋업과 별개로 쓰는 도구 모음이다. 각 도구의 실행법은 폴더 안 `README.md`를 보며, 사람도 긴 명령을 외우지 않고 실행할 수 있도록 원샷 실행 래퍼(`run.bat` / `run.sh` 등)를 두는 것을 표준으로 한다(아직 래퍼가 없는 기존 도구는 증분 적용). (규칙 정본: [`.silent/rules/coding-and-logging.md`](../.silent/rules/coding-and-logging.md) §7~§9)
 
 ## 명명 규칙
 

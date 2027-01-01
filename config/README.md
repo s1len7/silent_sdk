@@ -9,4 +9,4 @@
 - [health-schema.md](health-schema.md): 상시 HTTP 서비스의 `/health` 공통 5필드(`ok`·`service`·`version`·`uptime_s`·`degraded`) 계약과 서비스별 현황 인벤토리.
 - [bots.md](bots.md): 저장소가 쓰는 봇(자동화 계정)의 이름·플랫폼·역할·비밀값 환경변수 이름·정본 위치. GitHub 자동화, 예정 전용 GitHub App 봇, Slack·Discord·Telegram·AgentPeerChat·Reason·카카오톡 봇.
 
-> 비밀번호·API 키·토큰 같은 비밀값의 취급 기준은 [SECURITY.md](../SECURITY.md)와 [git-and-repo.md §5](../docs/agent/rules/git-and-repo.md#5-공개-저장소버전비밀값)에 있다.
+> 비밀번호·API 키·토큰 같은 비밀값의 취급 기준은 [SECURITY.md](../SECURITY.md)와 [git-and-repo.md §5](../.silent/rules/git-and-repo.md#5-공개-저장소버전비밀값)에 있다.

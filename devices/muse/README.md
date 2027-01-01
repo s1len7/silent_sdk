@@ -22,7 +22,7 @@
 
 ## 기능
 
-- `Muse` 에이전트가 동작하는 클라우드 관리형 VM (전체 설치 진입점 없음, [Muse 전용 지침](../../docs/agent/rules/agents/muse.md))
+- `Muse` 에이전트가 동작하는 클라우드 관리형 VM (전체 설치 진입점 없음, [Muse 전용 지침](../../.silent/rules/agents/muse.md))
 - 홈 `/home/hatch`은 VM 재시작·교체에도 유지돼 지침·메모리·맞춤 커넥터·스킬·목표 폴더를 보존하고, 시스템 영역(`/opt/muse`, `/opt/hatch`)은 배포마다 교체되는 읽기 전용
 - Tailscale로 desktop·NAS에 SSH 접속, 브라우저·음성 받아쓰기·음성 메모 사용 (제약은 [constraints.md](../../docs/architecture/muse/constraints.md))
 
@@ -234,7 +234,7 @@ tools/muse/
 
 - 맞춤 커넥터·스킬 운용본은 VM에, 소스 백업은 silent_sdk `tools/muse/`에 둔다.
 - 개인 주소는 백업본에서 플레이스홀더로 바꾼다. 복원할 때 실제 주소로 되돌린다.
-- 자격증명은 Muse 보안 저장소(Secure Vault)에 등록한다. 비밀값 취급 규칙은 [muse.md §1](../../docs/agent/rules/agents/muse.md#1-환경보안-경계)에 있다.
+- 자격증명은 Muse 보안 저장소(Secure Vault)에 등록한다. 비밀값 취급 규칙은 [muse.md §1](../../.silent/rules/agents/muse.md#1-환경보안-경계)에 있다.
 
 ## 프롬프트 주입 순서
 

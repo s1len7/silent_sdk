@@ -1,6 +1,6 @@
 # 장비 폴더 공통 규칙
 
-> 이 폴더의 규칙은 [공통 규칙](../AGENTS.md)을 우선하고, 상세 기준은 [device-and-setup.md](../docs/agent/rules/device-and-setup.md)를 따른다.
+> 이 폴더의 규칙은 [공통 규칙](../AGENTS.md)을 우선하고, 상세 기준은 [device-and-setup.md](../.silent/rules/device-and-setup.md)를 따른다.
 
 ## 장비명 명명 규칙
 

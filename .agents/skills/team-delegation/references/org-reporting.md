@@ -1,6 +1,6 @@
 # 조직 보고 및 취합 절차 (`org-reporting`)
 
-> 이 문서는 실행 순서(`How · 순서`)를 다룬다. 기본 경계(`What`)는 루트 `AGENTS.md`, 보고 형식·실행 경로·중간산출물 기준(`How · 기준`)은 [docs/agent/rules/reporting-and-writing.md](../../../../docs/agent/rules/reporting-and-writing.md), CLI 팀원 공용 업무지침은 [docs/agent/rules/team-member-guide.md](../../../../docs/agent/rules/team-member-guide.md), **직책-담당 에이전트 매핑 정본**은 [docs/architecture/org-chart.md](../../../../docs/architecture/org-chart.md)를 따른다.
+> 이 문서는 실행 순서(`How · 순서`)를 다룬다. 기본 경계(`What`)는 루트 `AGENTS.md`, 보고 형식·실행 경로·중간산출물 기준(`How · 기준`)은 [.silent/rules/reporting-and-writing.md](../../../../.silent/rules/reporting-and-writing.md), CLI 팀원 공용 업무지침은 [.silent/rules/team-member-guide.md](../../../../.silent/rules/team-member-guide.md), **직책-담당 에이전트 매핑 정본**은 [docs/architecture/org-chart.md](../../../../docs/architecture/org-chart.md)를 따른다.
 
 ## 1. 보고 흐름 (시퀀스)
 
@@ -96,7 +96,7 @@ def run_org_reporting(task, members, deputy_lead, team_lead):
 
 ## 5. 보고 수준 표기 (로그 표준 통합)
 
-- **정본 참조**: [docs/agent/rules/coding-and-logging.md](../../../../docs/agent/rules/coding-and-logging.md) §6의 4단계(`debug` / `info` / `warn` / `error`)를 그대로 재사용한다. 별도 태그(`[STOP]`·`fatal` 등)를 새로 만들지 않는다.
+- **정본 참조**: [.silent/rules/coding-and-logging.md](../../../../.silent/rules/coding-and-logging.md) §6의 4단계(`debug` / `info` / `warn` / `error`)를 그대로 재사용한다. 별도 태그(`[STOP]`·`fatal` 등)를 새로 만들지 않는다.
 - **터미널·CLI 안전 원칙**: 소문자 ASCII 대괄호 태그만 사용한다(이모지 금지, `cp949`/PowerShell 깨짐 방지).
   - `[error]` — **즉시 중단·오방향·잘못된 화면** (일반 설명보다 맨 위 첫 줄 + 다음 줄에 취할 행동 1줄)
   - `[warn]` — 진행은 가능하나 주의·재확인 필요

@@ -1,6 +1,6 @@
 # Security Policy
 
-`silent_sdk`와 파생 프로젝트의 보안 정책 요약이다. 상세 절차는 [AGENTS.md](AGENTS.md) §4, [verification-and-security.md](docs/agent/rules/verification-and-security.md) §5, [git-and-repo.md](docs/agent/rules/git-and-repo.md) §5를 따르고, 충돌하면 `AGENTS.md`를 우선한다.
+`silent_sdk`와 파생 프로젝트의 보안 정책 요약이다. 상세 절차는 [AGENTS.md](AGENTS.md) §4, [verification-and-security.md](.silent/rules/verification-and-security.md) §5, [git-and-repo.md](.silent/rules/git-and-repo.md) §5를 따르고, 충돌하면 `AGENTS.md`를 우선한다.
 
 ## Reporting a Vulnerability
 
@@ -45,7 +45,7 @@
 - **승인 경계**: 파일 변경, 외부 전송, 삭제, 결제, 계정·권한·비밀값 변경은 계획(목적·대상 경로·순서·검증·하지 않을 것)을 제시해 승인받은 뒤 실행한다. 읽기 전용 조사는 승인 없이 한다. 승인 범위는 좁게 해석하고 대리 결재를 하지 않는다.
 - **수정 범위**: 요청받은 파일·기능만 고친다. 내부 코드를 임의로 수정하거나 위임 범위를 넓히지 않는다.
 - **보호 경로**: `AGENTS.md`, `CLAUDE.md`, `SOUL.md`, `.env`는 에이전트 승인 게이트의 보호 경로이고, `AGENTS.md`·`SECURITY.md`·`.githooks/`·`.github/` 변경은 [CODEOWNERS](.github/CODEOWNERS)로 저장소 소유자 검토를 받는다.
-- **실행 환경 경계**: 에이전트별 격리 컨테이너·VM·장비 제약은 전용 지침(`docs/agent/rules/agents/`)을 따른다. 허용 목록 밖 액션(예: `remote-mcp`의 `HTTP 403 action_not_allowed`)이나 막힌 경로를 추측으로 우회하지 않는다. 접속 주소·토큰 값은 문서·커밋·대화에 적지 않는다.
+- **실행 환경 경계**: 에이전트별 격리 컨테이너·VM·장비 제약은 전용 지침(`.silent/rules/agents/`)을 따른다. 허용 목록 밖 액션(예: `remote-mcp`의 `HTTP 403 action_not_allowed`)이나 막힌 경로를 추측으로 우회하지 않는다. 접속 주소·토큰 값은 문서·커밋·대화에 적지 않는다.
 - **위험한 git 동작 금지**: 강제 푸시, 로컬 커밋 삭제, 자동 `stash`, `--no-verify` 우회는 금지한다. 검사가 실패하면 원인을 고치거나 실패 원인을 보고한다.
 - **권한 설정 요청 5항목**: 권한 부족으로 사용자 설정을 요청할 때는 서비스·대상, 페이지 경로·URL, 항목명, 변경 값(`현재 → 목표`), 사유·영향을 모두 적는다(모르면 `미확인`).
 

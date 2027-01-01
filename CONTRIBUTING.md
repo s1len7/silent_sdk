@@ -1,7 +1,7 @@
 # 기여 가이드 (CONTRIBUTING)
 
 `silent_sdk`에 처음 합류한 사람과 AI 에이전트가 **3분 안에** 작업을 시작할 수 있게 정리한 온보딩 문서다.
-상세 규칙은 여기 복사하지 않고 정본 문서를 링크한다. 충돌하면 [AGENTS.md](AGENTS.md)와 [docs/agent/rules/](docs/agent/rules/README.md)가 우선한다.
+상세 규칙은 여기 복사하지 않고 정본 문서를 링크한다. 충돌하면 [AGENTS.md](AGENTS.md)와 [.silent/rules/](.silent/rules/README.md)가 우선한다.
 
 ## 1. 3분 시작하기
 
@@ -32,7 +32,7 @@ python3 -m unittest discover -s tools/silent-hub/tests
 | [AGENTS.md](AGENTS.md) | 최상위 원칙 · 문서 라우팅 · 작업 경계 (항상 먼저) |
 | [SOUL.md](SOUL.md) · [IDENTITY.md](IDENTITY.md) | 공통 성격 · 정체성 (`Who`) |
 | [SECURITY.md](SECURITY.md) | 비밀값 처리 · 공개 저장소 경계 · 취약점 비공개 제보 |
-| [docs/agent/rules/README.md](docs/agent/rules/README.md) | 상황별 상세 규칙 (`How`) — Git · 검증 · 보고 · 로깅 등 |
+| [.silent/rules/README.md](.silent/rules/README.md) | 상황별 상세 규칙 (`How`) — Git · 검증 · 보고 · 로깅 등 |
 | [docs/architecture/README.md](docs/architecture/README.md) | 설계 근거 · 시스템 구조 (`Why`) — [overview-diagram.md](docs/architecture/overview-diagram.md)부터 |
 | [.agents/skills/README.md](.agents/skills/README.md) | 필요할 때 펼치는 실행 절차 · 명령 레시피 |
 | [docs/README.md](docs/README.md) | 사람이 읽는 안내 · 가이드 |
@@ -67,7 +67,7 @@ python3 tools/gen-llms-txt/gen_llms_txt.py --check
 
 - 규칙 · 스킬 · 아키텍처 문서를 추가 · 수정하면 루트 `llms.txt`를 다시 만든다: `python3 tools/gen-llms-txt/gen_llms_txt.py` (Windows에서 `python3`가 없으면 `py -3`)
 - 새 폴더를 만들면 그 폴더에 `README.md`를 둔다 (`check-dir-readme.sh`).
-- 그 밖의 상세 절차는 [fast-repo-workflow](.agents/skills/fast-repo-workflow/SKILL.md) 스킬과 [git-and-repo.md](docs/agent/rules/git-and-repo.md)에 있다.
+- 그 밖의 상세 절차는 [fast-repo-workflow](.agents/skills/fast-repo-workflow/SKILL.md) 스킬과 [git-and-repo.md](.silent/rules/git-and-repo.md)에 있다.
 
 ## 5. 자주 걸리는 규칙
 
@@ -75,7 +75,7 @@ python3 tools/gen-llms-txt/gen_llms_txt.py --check
 - 마크다운 문서 본문은 한글로 쓰고, 코드 · 명령 · 파일명 · 직접 인용은 원문을 유지한다.
 - 비밀번호 · 토큰 · 키 · 실제 도메인/URL · 실 이메일 · 숫자 ID · 로컬 사용자 경로를 저장소에 넣지 않는다. 예시는 `.env.example` · `*.example.*`에 플레이스홀더로만 둔다.
 - 작업 중 만든 임시 파일은 저장소 루트 `tmp/`에 두고 작업이 끝나면 지운다.
-- 긴 규칙을 새 문서에 복사하지 말고 정본(`AGENTS.md` · `docs/agent/rules/`)을 링크한다.
+- 긴 규칙을 새 문서에 복사하지 말고 정본(`AGENTS.md` · `.silent/rules/`)을 링크한다.
 
 ## 6. 도움이 필요할 때
 

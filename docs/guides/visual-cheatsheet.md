@@ -59,10 +59,10 @@
 <pre>
 silent_sdk/
 ├─ <a href="../../AGENTS.md">AGENTS.md</a>
-├─ <a href="../../docs/README.md">docs/</a>
-│  ├─ <a href="../../docs/agent/README.md">agent/</a>
-│  │  └─ <a href="../../docs/agent/rules/legal-reference.md">rules/legal-reference.md</a>
-│  └─ guides/
+├─ <a href="../README.md">docs/</a>
+│  └─ <a href="../agent/README.md">agent/</a>
+├─ <a href="../../.silent/README.md">.silent/</a>
+│  └─ <a href="../../.silent/rules/legal-reference.md">rules/legal-reference.md</a>
 └─ .agents/
    └─ skills/
 </pre>
@@ -318,7 +318,7 @@ mindmap
   root((silent_sdk))
     문서
       AGENTS.md
-      docs/agent/rules
+      .silent/rules
       docs/guides
     브리지
       Discord

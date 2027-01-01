@@ -8,7 +8,7 @@ metadata:
 
 # `/audit-docs`
 
-[`docs-reviewer`](../../../docs/agent/agents/docs-reviewer.md) 기준에 따라 현재 저장소 문서를 **읽기 전용**으로 점검한다. 파일을 수정·커밋하지 않는다.
+[`docs-reviewer`](../../../.silent/agents/docs-reviewer.md) 기준에 따라 현재 저장소 문서를 **읽기 전용**으로 점검한다. 파일을 수정·커밋하지 않는다.
 
 ## 실행 순서
 
