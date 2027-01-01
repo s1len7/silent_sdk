@@ -42,7 +42,7 @@ __PAGE_CSS__</style><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@x
 </div>
 <div id="m11">
   <div id="m11Bar">
-    <span class="m11badge">READ-ONLY</span>
+    <span class="m11badge">SAFE WRITE</span>
     <span class="m11lbl">정렬</span>
     <button data-m11-sort="name">N 이름</button>
     <button data-m11-sort="ext">E 확장자</button>
@@ -70,8 +70,19 @@ __PAGE_CSS__</style><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@x
       <div id="m11PvTop"><span id="m11PvTitle"></span><span id="m11PvHint">Esc/v 닫기 · j/k 스크롤</span></div>
       <pre id="m11PvBody"></pre>
     </div>
+    <div id="m11Op" style="display:none">
+      <div id="m11OpTop"><span id="m11OpTitle"></span><span id="m11OpHint">Enter 확인 · Esc 취소</span></div>
+      <div id="m11OpBody">
+        <div id="m11OpText"></div>
+        <input id="m11OpInput" type="text" autocomplete="off" spellcheck="false"/>
+        <div id="m11OpBtns">
+          <button id="m11OpOk">확인</button>
+          <button id="m11OpCancel">취소</button>
+        </div>
+      </div>
+    </div>
   </div>
-  <div id="m11Note">읽기 전용 1차: 폴더 이동·선택·정렬·숨김 표시·빠른 찾기·파일 미리보기(F3/v)·드라이브/루트 전환([ ])만 됩니다. 복사(F5/Alt-C)·이동(F6/Alt-M)·삭제(F8/Alt-D)·이름 변경(F2/Alt-R)·폴더 만들기(F7/Alt-K)·파일 실행은 터미널 <b>m11</b>에서 합니다.</div>
+  <div id="m11Note">2단계: 복사(c · F5)·이동(m · F6)·이름 변경(R · F2)·폴더 만들기(K · F7)·삭제(d · F8, 확인 후)가 됩니다. 모든 작업은 허용 루트 경계 안에서만 하고 덮어쓰지는 않으며, 루트 디렉터리 자체는 바꾸거나 지울 수 없습니다. 파일 실행은 터미널 <b>m11</b>에서 합니다.</div>
 </div>
 <div id="settings">
   <h2>테마</h2>

@@ -43,6 +43,13 @@ COOKIE_NAME = "tray_monitor_auth"
 COOKIE_DAYS = 180
 PBKDF2_ROUNDS = 200_000
 MACRO_NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
+# M11 2단계 파일 쓰기 라우트(POST): 모두 authenticated(query) + Origin 검사를 통과해야 한다.
+M11_WRITE_ROUTES = {
+    "/api/m11/copy": "copy",
+    "/api/m11/move": "move",
+    "/api/m11/mkdir": "mkdir",
+    "/api/m11/delete": "delete",
+}
 TASK_CACHE_SECONDS = core.TASK_CACHE_SECONDS
 
 ps_quote = core.ps_quote
@@ -670,6 +677,23 @@ def make_handler(config_path, token, auth_path, port=None, repo_root=None, macro
                     "ok": True, "macro": name, "applied": apply,
                     "dryRun": not apply, "trace": trace,
                 })
+            if parsed.path in M11_WRITE_ROUTES:
+                # M11 2단계: 경계 안 파일 쓰기. 다른 변경 라우트와 같은 인증 + Origin 검사.
+                if not self._origin_ok():
+                    return self.send_json(403, {"error": "bad origin"})
+                if not self.authenticated(query):
+                    return self.send_json(401, {"error": "unauthorized"})
+                body = self.read_json()
+                op = M11_WRITE_ROUTES[parsed.path]
+                try:
+                    data = tui_page.m11_write_payload(op, body, root=repo_root)
+                except tui_page.M11PathError as exc:
+                    return self.send_json(exc.status, {"error": exc.message})
+                except Exception as exc:
+                    silent_log.log("error", "m11 write failed", op=op, error=str(exc)[:200])
+                    return self.send_json(500, {"error": str(exc)[:300]})
+                silent_log.log("info", "m11 write via web", op=op, count=data.get("count"))
+                return self.send_json(200, data)
             if parsed.path == "/api/muse-send":
                 if not self.authenticated(query):
                     return self.send_json(401, {"error": "unauthorized"})

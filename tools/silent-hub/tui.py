@@ -194,6 +194,8 @@ from tui_repo import (
     repo_size_summary,
 )
 from tui_m11 import (
+    M11_DELETE_MENU_ITEMS,
+    M11_OP_MENU_ITEMS,
     M11_TUI_SORT_LABELS,
     M11_TUI_SORTS,
     _load_tui_page_module,
@@ -201,9 +203,16 @@ from tui_m11 import (
     _m11_panel_side,
     find_m11_launcher,
     launch_m11,
+    m11_copy,
     m11_cycle_root,
+    m11_delete,
+    m11_dir_input,
     m11_invert_selection,
+    m11_mkdir,
+    m11_move,
+    m11_op_targets,
     m11_quick_jump,
+    m11_rename_target,
     m11_select_all,
     m11_toggle_reverse,
     render_m11_frame,
@@ -713,7 +722,7 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
     m11_listing_data = None
     m11_error = ""
     m11_active_panel = 0
-    # M11 1단계 읽기 전용 확장 상태: 루트 목록·빠른 찾기·미리보기
+    # M11 1단계(읽기 확장)·2단계(파일 쓰기) 상태: 루트 목록·빠른 찾기·미리보기·작업 모달
     m11_ext = {
         "root": str(repo_root),
         "roots": [],
@@ -723,6 +732,8 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
         "search_at": 0.0,
         "preview": None,
         "preview_offset": 0,
+        "op": None,
+        "notice": "",
     }
     # Macros 탭: 등록된 매크로 목록·검증 상태·기본 dry-run 미리보기(실제 실행은 확인 후)
     macros_view = False
@@ -793,6 +804,7 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
         m11_ext["search_mode"] = False
         m11_ext["preview"] = None
         m11_ext["preview_offset"] = 0
+        m11_ext["op"] = None
 
     def switch_m11_root(step):
         """'[' / ']' : 드라이브/루트 목록을 순환하고 새 루트를 다시 읽는다."""
@@ -827,6 +839,61 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
             }
         m11_ext["preview_offset"] = 0
         return None
+
+    def m11_op_prompt():
+        """진행 중인 파일 작업 모달의 상태줄 문구. 없으면 None."""
+        op = m11_ext.get("op")
+        if not op:
+            return None
+        kind = op.get("kind")
+        targets = list(op.get("targets") or [])
+        if kind == "delete":
+            names = ", ".join(targets[:3]) + (" …" if len(targets) > 3 else "")
+            tail = " (폴더는 내용까지 삭제)" if op.get("recursive") else ""
+            return f"삭제 확인: {names}{tail} — y 확인 / 다른 키 취소"
+        label = {"copy": "복사", "move": "이동", "mkdir": "폴더", "rename": "이름"}.get(kind, kind)
+        return f"{label} 대상 경로: {op.get('input') or ''}▏ (Enter 실행 · Esc 취소)"
+
+    def m11_reload_after_op():
+        m11_selected.clear()
+        m11_ext["search"] = ""
+        load_m11_listing(m11_path)
+
+    def m11_apply_op(kind, value, op):
+        """입력을 확정한 M11 파일 작업을 실행하고 결과를 m11_ext['notice']에 남긴다."""
+        root = m11_ext["root"]
+        targets = list(op.get("targets") or [])
+        try:
+            if kind == "copy":
+                res = m11_copy(targets, value, root=root)
+                notice = f"복사 {res.get('count', 0)}개 완료: {', '.join(res.get('copied') or [])}"
+            elif kind == "move":
+                res = m11_move(targets, value, root=root)
+                notice = f"이동 {res.get('count', 0)}개 완료: {', '.join(res.get('moved') or [])}"
+            elif kind == "mkdir":
+                res = m11_mkdir(value, root=root)
+                notice = "폴더 생성: " + str(res.get("path") or "")
+            elif kind == "rename":
+                dest = m11_rename_target(targets[0], value) if targets else value
+                res = m11_move(targets[:1], dest, root=root)
+                moved = (res.get("moved") or [""])[0]
+                notice = f"이름 변경: {targets[0]} → {moved}" if targets else "이름 변경 완료"
+            else:
+                notice = "알 수 없는 작업"
+        except Exception as err:
+            notice = "오류: " + str(getattr(err, "message", "") or err)
+        m11_ext["notice"] = notice
+        m11_reload_after_op()
+
+    def m11_apply_delete(targets, recursive):
+        try:
+            res = m11_delete(targets, root=m11_ext["root"], confirm=True,
+                             recursive=bool(recursive))
+            notice = f"삭제 {res.get('count', 0)}개 완료: {', '.join(res.get('deleted') or [])}"
+        except Exception as err:
+            notice = "오류: " + str(getattr(err, "message", "") or err)
+        m11_ext["notice"] = notice
+        m11_reload_after_op()
 
     def start_repo_scan():
         nonlocal repo_scanning, repo_error, repo_mod
@@ -1410,6 +1477,12 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
                     preview=m11_ext["preview"],
                     preview_offset=m11_ext["preview_offset"],
                     root_label=root_label,
+                    notice=m11_ext.get("notice") or "",
+                    prompt=m11_op_prompt(),
+                    menu_items=(None if m11_ext.get("op") is None else
+                                (M11_DELETE_MENU_ITEMS
+                                 if m11_ext["op"].get("kind") == "delete"
+                                 else M11_OP_MENU_ITEMS)),
                 )
                 main_view = "m11"
             else:
@@ -1469,7 +1542,7 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
                 ime_lang = "EN"
             kl = normalize_hotkey(key)
             step = view_switch_step(key, keybindings)
-            if step is not None:
+            if step is not None and not (m11_view and m11_ext.get("op") is not None):
                 cur_view = (page_view or ("macros" if macros_view else "settings" if settings_view
                                           else "m11" if m11_view else "monitor"))
                 apply_view(core.step_view(cur_view, step))
@@ -1624,6 +1697,35 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
                 continue
             if m11_view:
                 entries = (m11_listing_data or {}).get("entries") or []
+                # 파일 작업 입력·삭제 확인 모달이 열려 있으면 그 키만 처리한다
+                op = m11_ext.get("op")
+                if op is not None:
+                    kind = op.get("kind")
+                    if kind == "delete":
+                        targets = list(op.get("targets") or [])
+                        recursive = bool(op.get("recursive"))
+                        m11_ext["op"] = None
+                        if key in ("y", "Y"):
+                            m11_apply_delete(targets, recursive)
+                        else:
+                            m11_ext["notice"] = "삭제 취소"
+                        continue
+                    if key == "esc":
+                        m11_ext["op"] = None
+                        m11_ext["notice"] = "취소"
+                        continue
+                    if key == "enter":
+                        value = str(op.get("input") or "")
+                        m11_ext["op"] = None
+                        m11_apply_op(kind, value, op)
+                        continue
+                    if key == "backspace":
+                        op["input"] = str(op.get("input") or "")[:-1]
+                        continue
+                    if key and len(key) == 1 and key.isprintable() and key != "\t":
+                        op["input"] = str(op.get("input") or "") + key
+                        continue
+                    continue
                 # 미리보기 창이 열려 있으면 닫기·스크롤만 처리한다
                 if m11_ext["preview"] is not None:
                     preview_data = m11_ext["preview"]
@@ -1698,6 +1800,52 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
                     continue
                 if key == "tab":
                     m11_active_panel = (m11_active_panel + 1) % 2
+                    continue
+                # 2단계 파일 작업: c/F5 복사, m/F6 이동, K/F7 폴더, R/F2 이름, d/F8 삭제(확인 후)
+                if key == "f5" or kl == "c":
+                    targets = m11_op_targets(entries, m11_cursor, m11_selected)
+                    if not targets:
+                        message = "복사할 항목이 없습니다."
+                    else:
+                        m11_ext["op"] = {"kind": "copy", "targets": targets,
+                                         "input": m11_dir_input(m11_path)}
+                        m11_ext["notice"] = ""
+                    continue
+                if key == "f6" or kl == "m":
+                    targets = m11_op_targets(entries, m11_cursor, m11_selected)
+                    if not targets:
+                        message = "이동할 항목이 없습니다."
+                    else:
+                        m11_ext["op"] = {"kind": "move", "targets": targets,
+                                         "input": m11_dir_input(m11_path)}
+                        m11_ext["notice"] = ""
+                    continue
+                if key == "f7" or key == "K":
+                    m11_ext["op"] = {"kind": "mkdir", "targets": [],
+                                     "input": m11_dir_input(m11_path)}
+                    m11_ext["notice"] = ""
+                    continue
+                if key == "f2" or key == "R":
+                    entry = entries[m11_cursor] if entries and 0 <= m11_cursor < len(entries) else None
+                    if not entry or entry.get("is_up"):
+                        message = "이름을 바꿀 항목이 없습니다."
+                    else:
+                        rel = str(entry.get("rel") or entry.get("name") or "")
+                        m11_ext["op"] = {"kind": "rename", "targets": [rel],
+                                         "input": str(entry.get("name") or "")}
+                        m11_ext["notice"] = ""
+                    continue
+                if key == "f8" or kl == "d":
+                    targets = m11_op_targets(entries, m11_cursor, m11_selected)
+                    if not targets:
+                        message = "삭제할 항목이 없습니다."
+                    else:
+                        picked = set(targets)
+                        recursive = any(e.get("is_dir") and str(e.get("rel") or "") in picked
+                                        for e in entries)
+                        m11_ext["op"] = {"kind": "delete", "targets": targets,
+                                         "recursive": recursive}
+                        m11_ext["notice"] = ""
                     continue
                 if kl == "j" or key == "down":
                     if entries:

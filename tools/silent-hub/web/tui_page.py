@@ -19,6 +19,7 @@ import silent_log  # noqa: E402
 import core  # noqa: E402
 import macros  # noqa: E402
 import tui  # noqa: E402
+import tui_m11  # noqa: E402
 
 WEB_DIR = Path(__file__).parent
 # page.html은 셸이고, 스타일은 page.css, 스크립트는 아래 page_*.js에 나뉘어 있다.
@@ -236,9 +237,10 @@ def repo_size_payload(query, root=None):
     }
 
 
-# --- M11 탭: Mdir III 스타일 읽기 전용 듀얼 패널 파일 탐색 ---
+# --- M11 탭: Mdir III 스타일 듀얼 패널 파일 탐색 ---
 # 색·레이아웃·표시 형식의 정본은 tools/m11-opentui/src/{theme,config,fs}.ts 다.
-# REPO_ROOT 경계 안의 목록 읽기만 제공하고 복사·이동·삭제 같은 파괴적 조작은 하지 않는다.
+# 허용 루트(REPO_ROOT 기본) 경계 안에서 목록·미리보기와 2단계 파일 쓰기(복사·이동·
+# 폴더 만들기·확인 후 삭제)를 제공한다. 경계 검증과 쓰기 로직 정본은 tui_m11.py다.
 M11_EXT_COLORS = {
     "com": "#55FF55", "exe": "#55FF55",
     "bat": "#FFFF55", "cmd": "#FFFF55",
@@ -625,6 +627,36 @@ def m11_preview_payload(query, root=None):
     roots, chosen = _m11_pick_root(query, repo_root)
     raw_path = str((query.get("path") or [""])[0] or "")
     data = m11_preview(raw_path, root=str(chosen))
+    data["roots"] = [{"path": p, "label": m11_root_label(p)} for p in roots]
+    data["root_label"] = m11_root_label(chosen)
+    return data
+
+
+def m11_write_payload(op, body, root=None):
+    """M11 2단계 쓰기(복사·이동·폴더 만들기·삭제) 응답(dict).
+
+    읽기와 같은 허용 루트 목록(_m11_pick_root)·경계 검증을 그대로 쓰고,
+    삭제는 confirm=true 없이는 400으로 막힌다.
+    """
+    op = str(op or "").strip().lower()
+    if op not in tui_m11.M11_WRITE_OPS:
+        raise M11PathError(404, "unknown operation")
+    body = body if isinstance(body, dict) else {}
+    repo_root = m11_root(root)
+    raw_root = str(body.get("root") or "").strip()
+    query = {"root": [raw_root]} if raw_root else {}
+    roots, chosen = _m11_pick_root(query, repo_root)
+    chosen_s = str(chosen)
+    if op == "copy":
+        data = tui_m11.m11_copy(body.get("src"), body.get("dest"), root=chosen_s)
+    elif op == "move":
+        data = tui_m11.m11_move(body.get("src"), body.get("dest"), root=chosen_s)
+    elif op == "mkdir":
+        data = tui_m11.m11_mkdir(body.get("dest"), root=chosen_s)
+    else:
+        data = tui_m11.m11_delete(body.get("src"), root=chosen_s,
+                                  confirm=body.get("confirm") is True,
+                                  recursive=body.get("recursive") is True)
     data["roots"] = [{"path": p, "label": m11_root_label(p)} for p in roots]
     data["root_label"] = m11_root_label(chosen)
     return data
