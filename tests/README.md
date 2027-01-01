@@ -9,6 +9,7 @@
 | `test_list_skills.py` | `tools/list-skills/list_skills.py`의 출처별 그룹·필터·README 최신성 |
 | `test_check_silent_log_hook.py` | `.githooks/check-silent-log.sh`의 무음 예외(`except`·`catch {}`)·콘솔 출력 우회 검사 |
 | `test_docs_layout.py` | `docs/`(사람 문서)·`.agents/`(에이전트 문서) 분리 회귀 검사: `llms.txt` 색인 범위와 옛 아키텍처·가이드 문서 경로 잔여 참조 0건 |
+| `test_bat_log.py` | `tools/silent-log/bat-log.bat` 공통 진행 로그 헬퍼와 `tools/**/*.bat` 25개의 헬퍼 경로·로그 지점·인코딩·줄바꿈·괄호·레이블 정적 검사 |
 
 ## 실행
 

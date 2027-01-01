@@ -9,7 +9,12 @@ if "%PROFILE%"=="" set "PROFILE=all"
 set "CONFIG=%~2"
 if "%CONFIG%"=="" set "CONFIG=config.json"
 
+set "BAT_LOG=%~dp0..\..\..\silent-log\bat-log.bat"
+if exist "%BAT_LOG%" call "%BAT_LOG%" start "discord" "Start the Discord bridge"
 echo [silent_sdk][discord] profile=%PROFILE% config=%CONFIG%
+if exist "%BAT_LOG%" call "%BAT_LOG%" step 1 1 "Starting the bridge via run.ps1"
 powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0run.ps1" -BotProfile "%PROFILE%" -ConfigPath "%CONFIG%"
+set "BAT_RC=%ERRORLEVEL%"
+if exist "%BAT_LOG%" call "%BAT_LOG%" end %BAT_RC% "Discord bridge stopped"
 echo.
 pause

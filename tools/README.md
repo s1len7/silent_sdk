@@ -52,7 +52,7 @@ flowchart LR
 | [m11-opentui](m11-opentui/README.md) | Mdir III 감성 듀얼 패널 OpenTUI PoC (Bun + TypeScript) |
 | [bank-statement-ocr](bank-statement-ocr/README.md) | 은행 거래내역 스캔 로컬 OCR → 엑셀 변환 |
 | [gmail-ci-cleanup](gmail-ci-cleanup/README.md) | Gmail 오래된 CI 실패 알림·스팸 피싱 메일 정리와 광고·소식 메일 자동 수신거부 Apps Script |
-| [silent-log](silent-log/README.md) | bash·PowerShell·Python 공통 로그 라이브러리 |
+| [silent-log](silent-log/README.md) | bash·PowerShell·Python·배치 공통 로그 라이브러리 |
 | [codyssey](codyssey/README.md) | Codyssey 도구·문서 모음 (cli · proxy · docs) |
 | [agent-lounge](agent-lounge/README.md) | 공개 AI 에이전트 라운지 MVP 뼈대 (`Supabase` · `Vercel` · `Figma` · `Lovable` 통합 테스트) |
 | [hermes-headless](hermes-headless/README.md) | 세션 0 Hermes 실행 후 잔여 게이트웨이 정리 래퍼 |

@@ -1,6 +1,8 @@
 @echo off
 setlocal
 cd /d "%~dp0"
+set "BAT_LOG=%~dp0..\..\..\silent-log\bat-log.bat"
+if exist "%BAT_LOG%" call "%BAT_LOG%" start "channel-purge-slack" "Purge messages from a Slack channel"
 set "PYTHON_CMD="
 if exist "%LOCALAPPDATA%\Programs\Python\Python312\python.exe" (
     set "PYTHON_CMD="%LOCALAPPDATA%\Programs\Python\Python312\python.exe""
@@ -16,16 +18,23 @@ if exist "%LOCALAPPDATA%\Programs\Python\Python312\python.exe" (
         set "PYTHON_CMD=python"
     )
 )
+if exist "%BAT_LOG%" call "%BAT_LOG%" step 1 3 "Python runtime detected"
+if exist "%BAT_LOG%" call "%BAT_LOG%" step 2 3 "Reading channel ID and mode from input"
 set /p CHANNEL_ID=Slack channel ID: 
 if "%CHANNEL_ID%"=="" (
   echo canceled: empty channel ID
+  if exist "%BAT_LOG%" call "%BAT_LOG%" err "canceled: empty channel ID"
   pause
   exit /b 1
 )
 set /p MODE=Mode [dry-run / apply] (default dry-run): 
 if /i "%MODE%"=="apply" (
+  if exist "%BAT_LOG%" call "%BAT_LOG%" step 3 3 "Running purge_channel.py with apply"
   %PYTHON_CMD% purge_channel.py --channel "%CHANNEL_ID%" --apply
 ) else (
+  if exist "%BAT_LOG%" call "%BAT_LOG%" step 3 3 "Running purge_channel.py in dry-run"
   %PYTHON_CMD% purge_channel.py --channel "%CHANNEL_ID%"
 )
+set "BAT_RC=%ERRORLEVEL%"
+if exist "%BAT_LOG%" call "%BAT_LOG%" end %BAT_RC% "purge_channel.py finished"
 pause

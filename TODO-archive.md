@@ -74,3 +74,4 @@
 - wakeword 엔진 테스트
   - [x] openwakeword
   - [x] microWakeWord
+- [x] 모든 실행 스크립트 `*/*.bat`(예: tools/silent-hub/restart-tray.bat) 에 실행과정 로그심어서 진행상황 시각화하기(당연히 공통화 적용) (2027-01-01 `tools/silent-log/bat-log.bat` 공통 헬퍼 추가, `.bat` 25개 적용)
