@@ -7,6 +7,7 @@ required·properties·additionalProperties·items·minimum·maximum·minLength)�
 검사하는 최소 검증기를 쓴다.
 """
 import json
+import re
 import unittest
 from pathlib import Path
 
@@ -46,6 +47,8 @@ def _validate_basic(value, schema, path="$"):
         errors.append(f"{path}: expected const {schema['const']!r}, got {value!r}")
     if "enum" in schema and value not in schema["enum"]:
         errors.append(f"{path}: {value!r} is not one of {schema['enum']!r}")
+    if isinstance(value, str) and "pattern" in schema and not re.search(schema["pattern"], value):
+        errors.append(f"{path}: {value!r} does not match pattern {schema['pattern']!r}")
     if isinstance(value, (int, float)) and not isinstance(value, bool):
         if "minimum" in schema and value < schema["minimum"]:
             errors.append(f"{path}: {value!r} < minimum {schema['minimum']!r}")
@@ -66,6 +69,10 @@ def _validate_basic(value, schema, path="$"):
     if isinstance(value, list) and "items" in schema:
         for index, item in enumerate(value):
             errors.extend(_validate_basic(item, schema["items"], f"{path}[{index}]"))
+    if "anyOf" in schema:
+        branches = [_validate_basic(value, sub, path) for sub in schema["anyOf"]]
+        if all(branch_errors for branch_errors in branches):
+            errors.append(f"{path}: does not satisfy any of the allowed alternatives")
     return errors
 
 
@@ -184,6 +191,11 @@ class TrayConfigSchemaTest(unittest.TestCase):
             {"services": [{"process": "python"}]},
             {"services": [{"name": "svc", "port": "14674"}]},
             {"services": [{"name": "svc", "launch": {"args": "x"}}]},
+            {"services": [{"name": "svc"}]},
+            {"services": [{"name": "svc", "port": 0}]},
+            {"services": [{"name": "svc", "process": "python", "match": "", "port": 0, "task": ""}]},
+            {"services": [{"name": "svc", "port": 0, "match": "   "}]},
+            {"services": [{"name": "svc", "port": 0, "task": "   "}]},
             {"voice": {"backend": "other"}},
             {"tui": {"theme": "neon"}},
             {"youtube": {"adSkip": {"enabled": True, "pollSeconds": 0}}},
@@ -200,13 +212,36 @@ class TrayConfigSchemaTest(unittest.TestCase):
         for backend in ("builtin", "glassist"):
             self.assertEqual(validate({"voice": {"backend": backend}}, schema), [], backend)
 
+    def test_service_requires_a_liveness_signal(self):
+        schema = load_schema()
+        valid = (
+            {"name": "port-only", "process": "", "match": "", "port": 8000},
+            {"name": "task-only", "task": "SomeTask"},
+            {"name": "match-only", "process": "python", "match": "bridge.py", "port": 0},
+        )
+        for svc in valid:
+            with self.subTest(svc=svc):
+                self.assertEqual(validate({"services": [svc]}, schema), [])
+        invalid = (
+            {"name": "empty"},
+            {"name": "empty", "process": "", "match": "", "port": 0, "task": ""},
+            {"name": "empty", "process": "python", "match": "", "port": 0},
+            {"name": "blank-match", "match": "   ", "port": 0},
+            {"name": "blank-task", "task": "   ", "port": 0},
+        )
+        for svc in invalid:
+            with self.subTest(svc=svc):
+                self.assertNotEqual(validate({"services": [svc]}, schema), [])
+
     def test_boundary_values_are_accepted(self):
         schema = load_schema()
         cases = [
             {"pollSeconds": 0},
             {"monitorPort": 1},
             {"monitorPort": 65535},
-            {"services": [{"name": "svc", "port": 0}]},
+            {"services": [{"name": "svc", "port": 0, "task": "svc-task"}]},
+            {"services": [{"name": "svc", "port": 0, "match": "svc.py"}]},
+            {"services": [{"name": "svc", "port": 0, "task": "svc-task", "match": ""}]},
             {"services": [{"name": "svc", "port": 65535}]},
             {"youtube": {"adSkip": {"enabled": True, "pollSeconds": 1}}},
             {"sshStatus": {"staleSeconds": 1}},
@@ -298,6 +333,8 @@ class TrayConfigSchemaTest(unittest.TestCase):
             {"tui": {"bogus": 1}},
             {"voice": {"backends": {"other": {}}}},
             {"services": [{"name": "svc", "launch": {"args": "x"}}]},
+            {"services": [{"name": "svc", "port": 0}]},
+            {"services": [{"name": "svc", "process": "", "match": ""}]},
             {"scrcpy": {"devices": [{"name": "p"}]}},
             {"tui": {"chatHeight": 3}},
             {"tui": {"theme": "neon"}},
@@ -309,7 +346,7 @@ class TrayConfigSchemaTest(unittest.TestCase):
         supported = {
             "$schema", "title", "description", "type", "additionalProperties",
             "properties", "items", "required", "minimum", "maximum", "minLength",
-            "enum", "const",
+            "enum", "const", "pattern", "anyOf",
         }
         used = set()
 
