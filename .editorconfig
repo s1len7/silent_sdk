@@ -1,0 +1,29 @@
+# Editor defaults for silent_sdk.
+# Line endings mirror .gitattributes: LF everywhere, CRLF only for *.ps1.
+# VS Code workspace settings live in .vscode/settings.json.
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+indent_style = space
+indent_size = 2
+
+# Python, Shell (including the extensionless .githooks scripts)
+[*.{py,sh}]
+indent_size = 4
+
+[.githooks/*]
+indent_size = 4
+
+# Markdown: trailing spaces are kept, same as the [markdown] block in .vscode/settings.json
+[*.md]
+trim_trailing_whitespace = false
+
+# PowerShell: CRLF working tree per .gitattributes; UTF-8 BOM for Korean text
+[*.ps1]
+charset = utf-8-bom
+end_of_line = crlf
+indent_size = 4
