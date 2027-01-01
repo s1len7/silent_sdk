@@ -505,7 +505,7 @@ $wsbContent = @"
     </MappedFolder>
   </MappedFolders>
   <LogonCommand>
-    <Command>conhost.exe powershell.exe -ExecutionPolicy Bypass -File C:\Users\WDAGUtilityAccount\sandbox\install.ps1</Command>
+    <Command>cmd.exe /c "reg add HKCU\Console /v DelegationConsole /t REG_SZ /d {B23D10C0-E52E-411E-9D5B-C09FDF709C7D} /f &amp; reg add HKCU\Console /v DelegationTerminal /t REG_SZ /d {B23D10C0-E52E-411E-9D5B-C09FDF709C7D} /f &amp; powershell.exe -ExecutionPolicy Bypass -File C:\Users\WDAGUtilityAccount\sandbox\install.ps1"</Command>
   </LogonCommand>
 </Configuration>
 "@
