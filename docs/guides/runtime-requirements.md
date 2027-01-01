@@ -20,7 +20,7 @@
 | **Tesseract OCR** | **선택(도구 한정)**. `tools/bank-statement-ocr`의 기본 엔진 구성(`rapidocr` + `tesseract`, `kor+eng`)이 요구한다. `tesseract` 실행 파일이 PATH나 Windows 기본 설치 경로에 없으면 변환에 실패한다 (기록된 버전 5.4.0.20240606) | 로컬(Windows)의 `tools/bank-statement-ocr` 실행 시만 | Windows용 Tesseract 설치. 그 다음 `tools/bank-statement-ocr` 폴더에서 `py -3 -m venv .venv` → `.venv\Scripts\python.exe -m pip install -e .`(의존성 포함 설치, [pyproject.toml](../../tools/bank-statement-ocr/pyproject.toml)) → `scripts\download-models.ps1`(학습 데이터 `tessdata_best` 등) 실행 | [tesseract-ocr.github.io](https://tesseract-ocr.github.io/) | [tesseract-ocr/tesseract](https://github.com/tesseract-ocr/tesseract) · [tessdata_best](https://github.com/tesseract-ocr/tessdata_best) | `Apache-2.0` |
 | **Docker + docker compose** | **선택**. `*compose.yaml`을 로컬에서 검증할 때. CI는 저장소의 모든 compose 파일을 `docker compose config`로 검사 | 로컬(compose 수정 시) + CI (`docker compose config` 작업) | Docker Desktop(Windows) 또는 Docker Engine(Linux) | [docs.docker.com](https://docs.docker.com/) | [moby/moby](https://github.com/moby/moby) · [docker/compose](https://github.com/docker/compose) | `Apache-2.0` (Engine·Compose; Docker Desktop은 별도 약관) |
 
-라이선스 열은 SPDX 식별자 기준이고, OSS가 아닌 구성요소·별도 약관은 괄호로 표시한다.
+라이선스 열은 SPDX 식별자 기준이고, OSS가 아닌 구성요소·별도 약관은 괄호로 표시한다. compose 파일이 쓰는 컨테이너 이미지 53종의 공식 사이트·GitHub 저장소·라이선스는 [container-images-oss.md](container-images-oss.md)에 정리한다.
 
 ## 2. CI 전용 도구
 
