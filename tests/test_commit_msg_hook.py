@@ -24,7 +24,10 @@ class CommitMsgHookTest(unittest.TestCase):
         path = self.dir / "COMMIT_EDITMSG"
         path.write_text(message, encoding="utf-8")
         return subprocess.run(
-            ["sh", str(HOOK), str(path)], capture_output=True, text=True
+            ["sh", str(HOOK), str(path)],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
         )
 
     def assert_passes(self, message):
@@ -60,7 +63,7 @@ class CommitMsgHookTest(unittest.TestCase):
 
     def test_hangul_jamo_and_cjk_are_blocked(self):
         for label, message in (
-            ("compat jamo", "fix: \u3131\u314f 자모\n"),
+            ("compat jamo", "fix: \u3131\u314f jamo\n"),
             ("hanzi", "fix: \u6f22\u5b57 subject\n"),
             ("kana", "fix: \u3053\u3093\u306b\u3061\u306f\n"),
         ):
@@ -84,9 +87,10 @@ class CommitMsgHookTest(unittest.TestCase):
                 self.assert_passes(message)
 
     def test_merge_like_body_line_is_not_exempt(self):
+        # 1번 줄 전용 예외인지 확인한다: 본문 줄이 Merge 접두사와 같아도 차단되어야 한다.
         self.assert_blocked(
-            "fix: english subject\n\nMerge 한글 body line\n",
-            "line 3: Merge 한글 body line",
+            "fix: english subject\n\nMerge branch 'main' into 기능\n",
+            "line 3: Merge branch 'main' into 기능",
         )
 
     def test_mojibake_check_still_blocks(self):
