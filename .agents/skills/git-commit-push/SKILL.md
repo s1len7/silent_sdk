@@ -1,6 +1,6 @@
 ---
 name: git-commit-push
-description: silent_sdk(또는 그 파생 저장소)에서 커밋·푸시를 요청받았을 때 사용. 작성자 설정, 여러 작업이 섞인 파일에서 일부만 커밋하는 법, 작업 브랜치 푸시와 PR 절차를 담음.
+description: silent_sdk(또는 그 파생 저장소)에서 커밋·푸시(`/commit`)를 요청받았을 때 사용. 작성자 설정, 여러 작업이 섞인 파일에서 일부만 커밋하는 법, 작업 브랜치 푸시와 PR 절차를 담음.
 metadata:
   author: silent
   origin: custom
@@ -9,6 +9,9 @@ metadata:
 # 커밋과 푸시
 
 > 규칙(승인 경계·자동 진행 조건·커밋 대기 리스트 형식·비밀값 처리·작성자·공동 작성자 줄·충돌 처리)은 루트 `AGENTS.md`와 [docs/agent/rules/git-and-repo.md](../../../docs/agent/rules/git-and-repo.md)를 따른다. 이 문서는 **실행 절차**만 담는다.
+
+- `/commit` 묶음 커밋·푸시 빠른 고정 절차: [references/commit-fast-path.md](references/commit-fast-path.md)
+- 커밋 대기 목록(`/pending-commits`, `/pend`): [pending-commits 스킬](../pending-commits/SKILL.md)
 
 ## 작성자 지정
 

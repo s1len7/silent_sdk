@@ -1,6 +1,6 @@
 ---
 name: skill-creator
-description: 새 스킬(SKILL.md) 작성, 원본 스킬 각색, 큰 수정 요청("스킬 만들어줘", "이 워크플로를 스킬로 만들어", 트리거 오류 수정)에 쓴다. 설치 전 다른 에이전트 검토와 시험을 거친다. 기존 스킬 그대로 설치, 사소한 편집은 제외.
+description: 새 스킬(SKILL.md) 작성(`/new-skill`), 원본 스킬 각색, 큰 수정 요청("스킬 만들어줘", "이 워크플로를 스킬로 만들어", 트리거 오류 수정)에 쓴다. 설치 전 다른 에이전트 검토와 시험을 거친다. 기존 스킬 그대로 설치, 사소한 편집은 제외.
 license: Apache-2.0
 metadata:
   author: anthropics
@@ -20,6 +20,7 @@ metadata:
 | --- | --- |
 | [references/source-audit.md](references/source-audit.md) | 원본 스킬을 임시 폴더에서 검사하고 라이선스·텔레메트리·위험 지시를 확인할 때 |
 | [references/skill-testing.md](references/skill-testing.md) | 내용 시험·트리거 시험·압박 시나리오로 스킬을 검증할 때 |
+| [references/new-skill-template.md](references/new-skill-template.md) | `/new-skill <스킬-이름>`으로 metadata 표준 템플릿을 만들고 목록·링크를 검증할 때 |
 
 ## 의도, 대상, 승인 범위 확인
 

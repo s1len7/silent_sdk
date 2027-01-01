@@ -1,6 +1,6 @@
 ---
 name: team-delegation
-description: 지시문을 누락·왜곡 없이 다듬어 다른 에이전트에 1왕복 위임 프롬프트로 넘기고, 팀원 → 부팀장 → 팀장 → 지시자 순으로 보고를 취합·교차검증할 때 쓴다.
+description: 지시문을 누락·왜곡 없이 다듬어 다른 에이전트에 1왕복 위임 프롬프트로 넘기고(`/delegate-prompt`), 팀원 → 부팀장 → 팀장 → 지시자 순으로 보고를 취합·교차검증할 때 쓴다.
 metadata:
   author: silent
   origin: custom
@@ -14,6 +14,13 @@ metadata:
 | [references/org-reporting.md](references/org-reporting.md) | 다중 에이전트 업무에서 팀원 → 부팀장 → 팀장 → silent님 순으로 보고를 취합·교차검증할 때 |
 
 - 보고 형식·실행 경로 기준은 [reporting-and-writing.md](../../../docs/agent/rules/reporting-and-writing.md), CLI 팀원 공용 업무지침은 [team-member-guide.md](../../../docs/agent/rules/team-member-guide.md), 직책-담당 매핑 정본은 [org-chart.md](../../../docs/architecture/org-chart.md)를 따른다.
+
+## `/delegate-prompt`
+
+[references/prompt-trim-and-delegate.md](references/prompt-trim-and-delegate.md) 템플릿에 따라 복붙용 1왕복 위임 프롬프트를 작성한다.
+
+- **형식**: `Objective` / `How` / `How to report` 3단 (금지 문구 중복 금지)
+- 비밀값·실 토큰·절대 사용자 경로를 넣지 않고, 동적 테스트 위임이면 `git pull` + 서비스 종료·재시작을 포함한다.
 
 ## 병렬 파견 (독립 문제)
 

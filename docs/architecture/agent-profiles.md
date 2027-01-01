@@ -153,18 +153,18 @@ UI는 활성 방 1개만 보여 주므로 읽기 결과가 어느 방에서 온 
 | Gemini | 미확인 | 미확인 | 클라우드 중심 | 미확인 | 미확인 |
 | Pickle | 앱·음성 단일 장기 메모리 (`memory/`) | 앱·음성 단일 대화 기록 공유 | 격리 컨테이너 · 클라우드 커넥터/Vault 분리 (`desktop`은 `/mcp` 화이트리스트) | 단일 무료 토큰 풀 (매일 `04:00 KST` 리셋) | 저장소 직접 조회 (로컬 정션 미적용) |
 | Muse | 미확인 | 단일 채팅 · 5분 폴링 기반(즉시 응답은 `[VOICE_RELAY]`) | 클라우드 보안 게이트 + SSH 원격 제어 분리 | 미확인 | 미확인 |
-| Claude Code | 로컬 별도 (`~/.claude/projects/<프로젝트>/memory`) | 미확인 | 로컬 셸/파일 실행 (원격 클라우드 커넥터 별도) | 프로파일별 분리 (`claude-switch`) | `CLAUDE.md` + `skills`·`rules`·`commands`·`agents` 정션 |
-| OpenCode | 로컬 별도 | 미확인 | 로컬 셸/파일 실행 | 무료/API 키별 (`GEMINI_API_KEY` 등) | `AGENTS.md` + `~/.agents/skills/` 기본 인식 + `rules`·`commands`·`agents` 정션 |
-| Kilo | 로컬 별도 | 미확인 | 로컬 셸/파일 실행 | `/connect` 연결 계정·모델별 | `AGENTS.md` + `~/.agents/skills/` 기본 인식 + `rules`·`commands`·`agents` 정션 |
-| Cline | 로컬 별도 | 미확인 | 로컬 셸/파일 실행 | 무료 호스팅 모델 (`2027-01-15` 종료 예정) | `~/.agents/AGENTS.md` + `~/.agents/skills/` 기본 인식 + `rules`·`commands`·`agents` 정션 |
+| Claude Code | 로컬 별도 (`~/.claude/projects/<프로젝트>/memory`) | 미확인 | 로컬 셸/파일 실행 (원격 클라우드 커넥터 별도) | 프로파일별 분리 (`claude-switch`) | `CLAUDE.md` + `skills`·`rules`·`agents` 정션 |
+| OpenCode | 로컬 별도 | 미확인 | 로컬 셸/파일 실행 | 무료/API 키별 (`GEMINI_API_KEY` 등) | `AGENTS.md` + `~/.agents/skills/` 기본 인식 + `rules`·`agents` 정션 |
+| Kilo | 로컬 별도 | 미확인 | 로컬 셸/파일 실행 | `/connect` 연결 계정·모델별 | `AGENTS.md` + `~/.agents/skills/` 기본 인식 + `rules`·`agents` 정션 |
+| Cline | 로컬 별도 | 미확인 | 로컬 셸/파일 실행 | 무료 호스팅 모델 (`2027-01-15` 종료 예정) | `~/.agents/AGENTS.md` + `~/.agents/skills/` 기본 인식 + `rules`·`agents` 정션 |
 | Hermes | 로컬 `SOUL.md` 중심 (스레드별 세션 격리) | PC↔모바일 게이트웨이 접속 (내부망) | 로컬 셸/파일 실행 | 미확인 | `SOUL.md` + `skills` 정션 |
-| Junie | 로컬 별도 | 미확인 | 로컬 셸/파일 실행 | 무료 Lite (`2026-12-31` 종료 예정) | `AGENTS.md` + `skills`·`rules`·`commands`·`agents` 정션 |
-| Kiro | 로컬 별도 | 미확인 | 로컬 셸/파일 실행 | AWS 무료 크레딧(월 50) | `steering/AGENTS.md` + `~/.agents/skills/` 기본 인식 + `rules`·`commands`·`agents` 정션 |
-| Devin | 클라우드 별도 | 미확인 | 클라우드 실행 (무료 등급은 비공개 코드 금지) | 무료 등급 별도 | `AGENTS.md` + `~/.agents/skills/` 기본 인식 + `rules`·`commands`·`agents` 정션 |
-| Grok Build | 로컬 별도 | 미확인 | 로컬 셸/파일 실행 | 무료 등급 별도 | `AGENTS.md` + `~/.agents/skills/` 기본 인식 + `rules`·`commands`·`agents` 정션 |
-| Codex | 로컬 별도 | 미확인 | 로컬 관리자 권한 샌드박스 | OpenAI 계정 기반 | `AGENTS.md` + `~/.agents/skills/` 기본 인식 + `rules`·`commands`·`agents` 정션 |
+| Junie | 로컬 별도 | 미확인 | 로컬 셸/파일 실행 | 무료 Lite (`2026-12-31` 종료 예정) | `AGENTS.md` + `skills`·`rules`·`agents` 정션 |
+| Kiro | 로컬 별도 | 미확인 | 로컬 셸/파일 실행 | AWS 무료 크레딧(월 50) | `steering/AGENTS.md` + `~/.agents/skills/` 기본 인식 + `rules`·`agents` 정션 |
+| Devin | 클라우드 별도 | 미확인 | 클라우드 실행 (무료 등급은 비공개 코드 금지) | 무료 등급 별도 | `AGENTS.md` + `~/.agents/skills/` 기본 인식 + `rules`·`agents` 정션 |
+| Grok Build | 로컬 별도 | 미확인 | 로컬 셸/파일 실행 | 무료 등급 별도 | `AGENTS.md` + `~/.agents/skills/` 기본 인식 + `rules`·`agents` 정션 |
+| Codex | 로컬 별도 | 미확인 | 로컬 관리자 권한 샌드박스 | OpenAI 계정 기반 | `AGENTS.md` + `~/.agents/skills/` 기본 인식 + `rules`·`agents` 정션 |
 | Copilot CLI | 미확인 | 미확인 | 로컬 셸/파일 실행 (도구별 승인, `--allow-tool`로 사전 허용 가능) | GitHub Copilot Free (AI 크레딧 월 한도, 수치 비공개) | `AGENTS.md`·`CLAUDE.md`·`GEMINI.md` 인식 + `~/.agents/skills/` 개인 스킬 인식 |
-| Antigravity | 로컬 별도 | 미확인 | 로컬 셸/파일 실행 | Google 계정 기반 | `~/.gemini/AGENTS.md` + `skills`·`rules`·`commands`·`agents` 정션 |
+| Antigravity | 로컬 별도 | 미확인 | 로컬 셸/파일 실행 | Google 계정 기반 | `~/.gemini/AGENTS.md` + `skills`·`rules`·`agents` 정션 |
 | Freebuff | 로컬 별도 | 미확인 | 로컬 셸/파일 실행 (공개 자료만) | 광고 기반 상시 무료 (계정당 활성 세션 3개 한도) | 미적용 (`lib-agent-rules.ps1` 미등록) |
 | OpenClaw | 로컬/NAS 게이트웨이 별도 | 텔레그램 원격 조작 (NAS Gateway 연결) | NAS/원격 게이트웨이 경유 | 무료 모델 운용 | `workspace/AGENTS.md` + `skills` 복사본 동기화 |
 

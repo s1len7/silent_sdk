@@ -26,7 +26,7 @@ Hermes Agent가 이 저장소에서 읽는 위치와, Hermes 홈 폴더 구조�
 - 프로젝트 루트는 `.git`이 있는 가장 가까운 상위 폴더이다.
 - 프로젝트 스킬은 처음에 자동으로 읽지 않는다. `hermes skills trust`로 저장소를 한 번 신뢰해야 하며, 신뢰 목록은 Hermes 홈 `config.yaml`의 `skills.trusted_project_dirs`에 저장된다.
 - 프로젝트 스킬이 홈 스킬보다 우선한다. 같은 이름이면 저장소 쪽이 이긴다.
-- `docs/agent/commands/`, `docs/agent/rules/`처럼 스킬이 아닌 폴더는 Hermes가 읽지 않는다. 필요한 내용은 루트 [`AGENTS.md`](../AGENTS.md)에 경로를 적어 안내한다.
+- `docs/agent/rules/`처럼 스킬이 아닌 폴더는 Hermes가 읽지 않는다. 필요한 내용은 루트 [`AGENTS.md`](../AGENTS.md)에 경로를 적어 안내한다.
 - 이 폴더의 설정·기억 파일은 읽지 않는다. 설정과 기억은 Hermes 홈 폴더 것만 읽는다.
 
 ## Hermes 홈 폴더 구조

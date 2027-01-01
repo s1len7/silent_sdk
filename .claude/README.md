@@ -23,7 +23,6 @@ project/
    ├─ CLAUDE.md              # 루트 CLAUDE.md 대신 둘 수 있는 위치
    ├─ rules/*.md
    ├─ skills/<이름>/SKILL.md
-   ├─ commands/*.md
    ├─ agents/*.md
    ├─ output-styles/*.md
    ├─ workflows/*.js
@@ -47,7 +46,7 @@ project/
 ### 2. 필요할 때만 쓰는 절차와 역할
 
 - .claude/skills/<이름>/SKILL.md: 반복 작업 절차입니다. /이름으로 직접 부르거나, 작업 내용이 맞을 때 Claude가 골라 읽습니다. 보조 스크립트와 참고 파일을 같은 폴더에 둘 수 있습니다.
-- .claude/commands/*.md: 파일 하나로 만든 옛 방식의 슬래시 명령입니다. 지금은 스킬과 같은 방식으로 동작합니다.
+- .claude/commands/*.md: 파일 하나로 만든 옛 방식의 슬래시 명령입니다. 이 저장소는 슬래시 명령을 `.agents/skills/` 스킬로 통합해 `.claude/commands` 디렉터리를 쓰지 않으며, 옛 `.claude/commands` 정션은 setup(`lib-agent-rules.ps1`)이 정리합니다.
 - .claude/agents/*.md: 서브에이전트 정의입니다. 파일마다 역할 설명, 쓸 수 있는 도구, 모델을 정하고, 실행될 때 별도 컨텍스트에서 돕니다.
 - .claude/output-styles/*.md: 답변 방식과 작업 태도를 바꾸는 문서입니다.
 - .claude/workflows/*.js: 여러 서브에이전트를 스크립트로 조율하는 파일이라 문서가 아니라 실행 코드입니다.

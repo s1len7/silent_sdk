@@ -1,6 +1,6 @@
 ---
 name: github-control
-description: GitHub 원격 상태(이슈·댓글, PR 생성·리뷰·머지, Discussion, Actions·CI, 릴리스, 검색)를 읽거나 바꿀 때의 절차와 도구 우선순위. "깃허브에 이슈 등록해", "PR 올려줘", "CI 결과 확인해" 같은 지시와 주소로 내용 확인 요청에 사용. 로컬 커밋·푸시는 git-commit-push, 개념 질문은 제외.
+description: GitHub 원격 상태(이슈·댓글, PR 생성·리뷰·머지, Discussion, Actions·CI, 릴리스, 검색)를 읽거나 바꿀 때의 절차와 도구 우선순위(`/gh`). "깃허브에 이슈 등록해", "PR 올려줘", "CI 결과 확인해" 같은 지시와 주소로 내용 확인 요청에 사용. 로컬 커밋·푸시는 git-commit-push, 개념 질문은 제외.
 metadata:
   author: silent
   origin: custom
@@ -66,3 +66,13 @@ gh auth status
 - 순위를 바꿔 재시도하기 전에, 앞 순위에서 이미 게시·생성됐는지 원격 상태를 확인한다. 성공 여부가 불확실한 쓰기를 다음 순위에서 그대로 반복하지 않는다.
 - 다른 에이전트에게 위임하는 것이 `gh` CLI 직접 실행보다 싸다고 가정하지 않는다. 위임에는 지시문, 감독, 결과 검증 비용이 붙는다.
 - 보고에는 사용한 순위와 그 이유, 결과 URL, 확인 방법을 적는다.
+
+## `/gh` 명령 요약
+
+GitHub 작업은 `gh` CLI를 먼저 쓴다. 없으면 GitHub MCP, 그다음 브라우저 순서이다. 명령은 실제 `gh` 패턴으로 쓴다.
+
+1. 조회: `gh issue list`, `gh issue view <번호>`, `gh pr list`, `gh pr view <번호>`, `gh pr checks <번호>`, `gh run list`, `gh run view <id> --log-failed`
+2. 댓글: `gh issue comment <번호> --body-file <파일>`, `gh pr comment <번호> --body-file <파일>`. 본문은 파일로 넘겨 인코딩 깨짐을 막는다.
+3. 닫기·병합: `gh issue close <번호>`, `gh pr merge <번호>`. 되돌리기 어려운 동작은 승인 후에만 한다.
+4. 중복 확인: 새 이슈를 만들기 전에 `gh issue list --search <키워드>`로 같은 내용이 있는지 본다.
+5. 보고: 이슈·PR 번호와 링크, 처리 결과, 남은 항목을 적는다.

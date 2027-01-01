@@ -23,6 +23,8 @@ for f in $deleted; do
     [ -n "$remaining" ] && continue
     stem=${base%.*}
     [ ${#stem} -ge 4 ] || continue
+    # 명령 문서를 같은 이름의 스킬로 통합한 경우는 이름 잔여가 아니다.
+    if git ls-files -- ".agents/skills/$stem/SKILL.md" | grep -q .; then continue; fi
     # SKILL.md는 스킬 규격의 고정 파일명이라 스킬 폴더를 통합·삭제해도 이름 잔여가 아니다.
     case "$stem" in README|index|main|test|__init__|setup|config|kakao|stop|restart-bridge|SKILL) continue ;; esac
     hits=$(git grep -l -F -- "$stem" -- . ':!llms.txt' || true)

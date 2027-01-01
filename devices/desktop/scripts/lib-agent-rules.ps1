@@ -48,33 +48,33 @@ $script:AgentRulesHermesHome = if ($env:HERMES_HOME) { $env:HERMES_HOME } else {
 # Skills: optional skills folder that gets the shared skills (only for agents that cannot read the repo skills).
 # Links: optional personal skills folder that gets a junction to every repo skill
 #        (only for agents that do NOT natively read ~/.agents/skills/, to avoid duplicate skill conflicts).
-# FolderLinks: optional array of repo subfolder names (skills under .agents\skills, other assets under docs\agent\, fallback .claude\) to junction into Home (e.g. rules, commands, agents).
+# FolderLinks: optional array of repo subfolder names (skills under .agents\skills, other assets under docs\agent\, fallback .claude\) to junction into Home (e.g. rules, agents).
 # Existing real folders are left alone with a warning so personal settings are never overwritten.
 $script:AgentRulesTable = @{
-    'Claude Code'     = @{ Name = 'Claude Code'; Home = $script:AgentRulesClaudeHome; File = "$script:AgentRulesClaudeHome\CLAUDE.md"; Import = $true; Links = "$script:AgentRulesClaudeHome\skills"; FolderLinks = @('rules', 'commands', 'agents') }
+    'Claude Code'     = @{ Name = 'Claude Code'; Home = $script:AgentRulesClaudeHome; File = "$script:AgentRulesClaudeHome\CLAUDE.md"; Import = $true; Links = "$script:AgentRulesClaudeHome\skills"; FolderLinks = @('rules', 'agents') }
     # OpenCode, Kilo, Codex, Gemini CLI, Cline CLI, Kiro CLI, Devin CLI, Grok Build CLI,
     # and Copilot CLI
     # read ~/.agents/skills/ natively; omitting Links avoids duplicate "Skill conflict detected" warnings.
-    'OpenCode'        = @{ Name = 'OpenCode'; Home = "$env:USERPROFILE\.config\opencode"; File = "$env:USERPROFILE\.config\opencode\AGENTS.md"; Import = $false; Config = "$env:USERPROFILE\.config\opencode\opencode.json"; FolderLinks = @('rules', 'commands', 'agents') }
-    'Kilo'            = @{ Name = 'Kilo'; Home = "$HOME\.config\kilo"; File = "$HOME\.config\kilo\AGENTS.md"; Import = $false; FolderLinks = @('rules', 'commands', 'agents') }
+    'OpenCode'        = @{ Name = 'OpenCode'; Home = "$env:USERPROFILE\.config\opencode"; File = "$env:USERPROFILE\.config\opencode\AGENTS.md"; Import = $false; Config = "$env:USERPROFILE\.config\opencode\opencode.json"; FolderLinks = @('rules', 'agents') }
+    'Kilo'            = @{ Name = 'Kilo'; Home = "$HOME\.config\kilo"; File = "$HOME\.config\kilo\AGENTS.md"; Import = $false; FolderLinks = @('rules', 'agents') }
     'OpenClaw'        = @{ Name = 'OpenClaw'; Home = "$HOME\.openclaw"; File = "$HOME\.openclaw\workspace\AGENTS.md"; Import = $false; Skills = "$HOME\.openclaw\skills" }
-    'Codex'           = @{ Name = 'Codex'; Home = "$HOME\.codex"; File = "$HOME\.codex\AGENTS.md"; Import = $false; FolderLinks = @('rules', 'commands', 'agents') }
-    'Gemini CLI'      = @{ Name = 'Gemini CLI'; Home = "$HOME\.gemini"; File = "$HOME\.gemini\GEMINI.md"; Import = $false; FolderLinks = @('rules', 'commands', 'agents') }
+    'Codex'           = @{ Name = 'Codex'; Home = "$HOME\.codex"; File = "$HOME\.codex\AGENTS.md"; Import = $false; FolderLinks = @('rules', 'agents') }
+    'Gemini CLI'      = @{ Name = 'Gemini CLI'; Home = "$HOME\.gemini"; File = "$HOME\.gemini\GEMINI.md"; Import = $false; FolderLinks = @('rules', 'agents') }
     # Cline CLI reads its global rules from ~\.agents\AGENTS.md
-    'Cline CLI'       = @{ Name = 'Cline CLI'; Home = "$HOME\.cline"; File = "$HOME\.agents\AGENTS.md"; Import = $false; FolderLinks = @('rules', 'commands', 'agents') }
+    'Cline CLI'       = @{ Name = 'Cline CLI'; Home = "$HOME\.cline"; File = "$HOME\.agents\AGENTS.md"; Import = $false; FolderLinks = @('rules', 'agents') }
     # Antigravity CLI reads its global rules from ~\.gemini\AGENTS.md and skills from ~\.gemini\antigravity-cli\skills
-    'Antigravity CLI' = @{ Name = 'Antigravity CLI'; Home = "$HOME\.gemini\antigravity-cli"; File = "$HOME\.gemini\AGENTS.md"; Import = $false; Links = "$HOME\.gemini\antigravity-cli\skills"; FolderLinks = @('rules', 'commands', 'agents') }
+    'Antigravity CLI' = @{ Name = 'Antigravity CLI'; Home = "$HOME\.gemini\antigravity-cli"; File = "$HOME\.gemini\AGENTS.md"; Import = $false; Links = "$HOME\.gemini\antigravity-cli\skills"; FolderLinks = @('rules', 'agents') }
     'Hermes Agent'    = @{ Name = 'Hermes Agent'; Home = $script:AgentRulesHermesHome; File = "$script:AgentRulesHermesHome\SOUL.md"; Import = $false; Links = "$script:AgentRulesHermesHome\skills" }
     # Kiro CLI reads global steering from ~/.kiro/steering/AGENTS.md
-    'Kiro CLI'        = @{ Name = 'Kiro CLI'; Home = "$HOME\.kiro"; File = "$HOME\.kiro\steering\AGENTS.md"; Import = $false; FolderLinks = @('rules', 'commands', 'agents') }
+    'Kiro CLI'        = @{ Name = 'Kiro CLI'; Home = "$HOME\.kiro"; File = "$HOME\.kiro\steering\AGENTS.md"; Import = $false; FolderLinks = @('rules', 'agents') }
     # Devin CLI reads global rules from %APPDATA%\devin\AGENTS.md on Windows
-    'Devin CLI'       = @{ Name = 'Devin CLI'; Home = "$env:APPDATA\devin"; File = "$env:APPDATA\devin\AGENTS.md"; Import = $false; FolderLinks = @('rules', 'commands', 'agents') }
+    'Devin CLI'       = @{ Name = 'Devin CLI'; Home = "$env:APPDATA\devin"; File = "$env:APPDATA\devin\AGENTS.md"; Import = $false; FolderLinks = @('rules', 'agents') }
     # Grok Build CLI reads global rules from ~/.grok/AGENTS.md
-    'Grok Build CLI'  = @{ Name = 'Grok Build CLI'; Home = "$HOME\.grok"; File = "$HOME\.grok\AGENTS.md"; Import = $false; FolderLinks = @('rules', 'commands', 'agents') }
+    'Grok Build CLI'  = @{ Name = 'Grok Build CLI'; Home = "$HOME\.grok"; File = "$HOME\.grok\AGENTS.md"; Import = $false; FolderLinks = @('rules', 'agents') }
     # Junie CLI stores config under ~/.junie/
-    'Junie CLI'       = @{ Name = 'Junie CLI'; Home = "$HOME\.junie"; File = "$HOME\.junie\AGENTS.md"; Import = $false; Links = "$HOME\.junie\skills"; FolderLinks = @('rules', 'commands', 'agents') }
+    'Junie CLI'       = @{ Name = 'Junie CLI'; Home = "$HOME\.junie"; File = "$HOME\.junie\AGENTS.md"; Import = $false; Links = "$HOME\.junie\skills"; FolderLinks = @('rules', 'agents') }
     # Copilot CLI reads global instructions from ~/.copilot/copilot-instructions.md
-    'Copilot CLI'     = @{ Name = 'Copilot CLI'; Home = "$HOME\.copilot"; File = "$HOME\.copilot\copilot-instructions.md"; Import = $false; FolderLinks = @('rules', 'commands', 'agents') }
+    'Copilot CLI'     = @{ Name = 'Copilot CLI'; Home = "$HOME\.copilot"; File = "$HOME\.copilot\copilot-instructions.md"; Import = $false; FolderLinks = @('rules', 'agents') }
 }
 
 function Get-AgentRulesBlock($agent) {
@@ -186,10 +186,11 @@ function Get-AgentRulesFolderSource($folderName) {
 # skills link to .agents\skills and the other agent assets link to docs\agent\<folder>.
 # A real folder there is left alone (warned about) so local Claude-only files are never lost.
 # A junction pointing elsewhere, including an old one left dangling by a folder move, is replaced.
+# Slash commands were consolidated into skills, so an old dangling commands junction is removed.
 # Returns $true when any junction was created or replaced.
 function Update-AgentRulesClaudeRepoLink {
     $changed = $false
-    foreach ($folderName in @('skills', 'rules', 'commands', 'agents', 'output-styles')) {
+    foreach ($folderName in @('skills', 'rules', 'agents', 'output-styles')) {
         $sourceDir = Get-AgentRulesFolderSource $folderName
         if (-not $sourceDir) { continue }
         $linkPath = Join-Path $script:AgentRulesClaudeDir $folderName
@@ -208,6 +209,21 @@ function Update-AgentRulesClaudeRepoLink {
         New-Item -ItemType Junction -Path $linkPath -Target $sourceDir | Out-Null
         Write-LogConsole 'lib-agent-rules' "Claude Code: linked $linkPath to $sourceDir"
         $changed = $true
+    }
+    # Slash commands were consolidated into skills; remove an old dangling commands junction
+    $legacyCommands = Join-Path $script:AgentRulesClaudeDir 'commands'
+    $legacyItem = Get-Item -LiteralPath $legacyCommands -Force -ErrorAction SilentlyContinue
+    if ($legacyItem) {
+        if ($legacyItem.LinkType -ne 'Junction') {
+            Write-Warning "Claude Code: $legacyCommands is a real folder, left as is. Slash commands now live in .agents\skills; move its contents and remove it"
+        } else {
+            $legacyTarget = @($legacyItem.Target)[0]
+            if (-not (Test-Path -LiteralPath $legacyTarget)) {
+                $legacyItem.Delete()
+                Write-LogConsole 'lib-agent-rules' "Claude Code: removed old junction $legacyCommands"
+                $changed = $true
+            }
+        }
     }
     $changed
 }
@@ -423,6 +439,18 @@ function Invoke-AgentRules([string]$Name) {
         New-Item -ItemType Junction -Path $link -Target $sourceDir | Out-Null
         Write-LogConsole 'lib-agent-rules' "$Name`: linked folder $link to $sourceDir"
         $changed = $true
+    }
+
+    # Drop an old commands junction in the agent Home (commands were consolidated into skills)
+    $legacyLink = Join-Path $agent.Home 'commands'
+    $legacyItem = Get-Item -LiteralPath $legacyLink -Force -ErrorAction SilentlyContinue
+    if ($legacyItem -and $legacyItem.LinkType -eq 'Junction') {
+        $legacyTarget = @($legacyItem.Target)[0]
+        if (-not (Test-Path -LiteralPath $legacyTarget)) {
+            $legacyItem.Delete()
+            Write-LogConsole 'lib-agent-rules' "$Name`: removed old junction $legacyLink"
+            $changed = $true
+        }
     }
 
     if (Set-AgentFolderTrust $Name) { $changed = $true }
