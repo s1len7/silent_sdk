@@ -112,18 +112,40 @@ def _friendly_error(text, returncode=None):
                 "(Windows: setup-scrcpy.ps1, macOS: brew install android-platform-tools, "
                 "Debian/Ubuntu: sudo apt install adb).")
     noise = ("at line:", "categoryinfo", "fullyqualifiederrorid", "~~~", "+ ")
-    for line in raw.split("\n"):
-        line = line.strip()
-        if not line or line.startswith("+"):
+    lines = [ln.strip() for ln in raw.split("\n")]
+    candidates = []
+    for line in lines:
+        if not line:
             continue
         low_line = line.lower()
-        if low_line.startswith(noise) or line.startswith("~~~"):
+        if low_line.startswith(noise) or line.startswith("~~~") or line.startswith("+ "):
             continue
+        # PowerShell 7 prints the throw location first and puts the real
+        # message on a later "| message" line. Skip the location header
+        # (script.ps1:275) and the "Line |" block markers so the caller
+        # sees the reason instead of a file:line reference.
+        if line.lower() == "line |":
+            continue
+        if re.fullmatch(r"(?:exception:\s*)?(?:[A-Za-z]:)?[^\s]*\.ps1:\d+", line, re.IGNORECASE):
+            continue
+        if re.match(r"^\d+\s*\|", line):
+            continue
+        if line.startswith("|"):
+            pipe_text = line[1:].strip()
+            if pipe_text and set(pipe_text) != {"~"}:
+                candidates.append(pipe_text)
+            continue
+        # Windows PowerShell 5.1 prints "C:\\...\\script.ps1 : message".
+        match = re.match(r"^[^\s]*\.ps1\s*:\s*(.+)$", line, re.IGNORECASE)
+        if match:
+            line = match.group(1).strip()
         if low_line.startswith("exception:"):
             line = line.split(":", 1)[1].strip()
-            if not line:
-                continue
-        return line[:240]
+        if not line:
+            continue
+        candidates.append(line)
+    if candidates:
+        return candidates[0][:240]
     return f"scrcpy 스크립트 실행 실패 (exit {returncode})"
 
 
@@ -168,6 +190,7 @@ def parse_device_list(text):
             "address": address,
             "adbTarget": adb_target,
             "connected": bool(row.get("connected")),
+            "scrcpyRunning": bool(row.get("scrcpyRunning")),
         })
     return devices
 
@@ -253,7 +276,7 @@ def connect_devices(serials=None, *, runner=None, base_dir=None, platform=None,
 # --- TUI·웹 공용 캐시: 프레임 요청은 캐시만 읽고, 오래되면 배경에서 갱신한다 ---
 _cache_lock = threading.Lock()
 _list_cache = {"at": 0.0, "data": None, "refreshing": False}
-_connect = {"running": False, "message": "", "serials": [], "at": 0.0}
+_connect = {"running": False, "message": "", "serials": [], "at": 0.0, "ok": None}
 
 
 def _copy_list(data):
@@ -273,6 +296,30 @@ def _store_list(result):
         return _copy_list(result)
 
 
+def _apply_connect_state(result):
+    """TUI 목록 사본에 마지막 연결 시도 실패 여부를 붙인다.
+
+    JSON의 connected는 adb가 폰을 붙잡고 있다는 뜻일 뿐 scrcpy 창이
+    살아 있다는 뜻이 아니다. scrcpyRunning(실제 scrcpy 프로세스)과
+    connectFailed(마지막 연결 시도 실패)를 따로 실어 표시부가
+    "연결됨"을 거짓으로 보여 주지 않게 한다.
+    """
+    if not result:
+        return result
+    devices = result.get("devices") or []
+    if not devices:
+        return result
+    with _cache_lock:
+        failed = (not _connect.get("running")) and _connect.get("ok") is False
+        serials = list(_connect.get("serials") or [])
+    for dev in devices:
+        if not isinstance(dev, dict):
+            continue
+        dev["scrcpyRunning"] = bool(dev.get("scrcpyRunning"))
+        dev["connectFailed"] = bool(failed and (not serials or dev.get("serial") in serials))
+    return result
+
+
 def cached_list(force=False, *, runner=None, base_dir=None, platform=None, which=None):
     """캐시된 폰 목록. force=True면 지금 동기 조회, 아니면 오래됐을 때만 배경 갱신."""
     kw = {"runner": runner, "base_dir": base_dir, "platform": platform, "which": which}
@@ -281,7 +328,7 @@ def cached_list(force=False, *, runner=None, base_dir=None, platform=None, which
             result = list_devices(**kw)
         except Exception as exc:  # 목록 조회 실패는 화면에 오류로 보여 준다
             result = {"ok": False, "devices": [], "error": str(exc)}
-        return _store_list(result)
+        return _apply_connect_state(_store_list(result))
     now = time.monotonic()
     with _cache_lock:
         data = _list_cache["data"]
@@ -298,7 +345,7 @@ def cached_list(force=False, *, runner=None, base_dir=None, platform=None, which
                 result = {"ok": False, "devices": [], "error": str(exc)}
             _store_list(result)
         threading.Thread(target=work, daemon=True).start()
-    return out
+    return _apply_connect_state(out)
 
 
 def refresh_async(*, runner=None, base_dir=None, platform=None, which=None):
@@ -337,12 +384,15 @@ def start_connect(serials=None, *, runner=None, base_dir=None, platform=None, wh
     def work():
         try:
             result = connect_devices(clean or None, **kw)
-            msg = result.get("message") or ("연결 요청 완료" if result.get("ok") else "연결 실패")
+            ok = bool(result.get("ok"))
+            msg = result.get("message") or ("연결 요청 완료" if ok else "연결 실패")
         except Exception as exc:
+            ok = False
             msg = f"연결 실패: {exc}"
         with _cache_lock:
             _connect["running"] = False
             _connect["message"] = msg
+            _connect["ok"] = ok
             _connect["at"] = time.monotonic()
         refresh_async()
     threading.Thread(target=work, daemon=True).start()
@@ -353,11 +403,11 @@ def connect_status():
     """마지막 연결 작업 상태(진행 중 여부·안내 문구·대상 시리얼) 복사본."""
     with _cache_lock:
         return {"running": _connect["running"], "message": _connect["message"],
-                "serials": list(_connect["serials"])}
+                "serials": list(_connect["serials"]), "ok": _connect.get("ok")}
 
 
 def _reset_cache():
     """테스트용 캐시 초기화."""
     with _cache_lock:
         _list_cache.update({"at": 0.0, "data": None, "refreshing": False})
-        _connect.update({"running": False, "message": "", "serials": [], "at": 0.0})
+        _connect.update({"running": False, "message": "", "serials": [], "at": 0.0, "ok": None})

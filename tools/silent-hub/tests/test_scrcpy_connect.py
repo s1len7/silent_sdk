@@ -89,8 +89,34 @@ class StaticContractTests(unittest.TestCase):
 
     def test_duplicate_window_is_skipped(self):
         self.assertIn("Get-CimInstance Win32_Process -Filter \"Name='scrcpy.exe'\"", self.script)
-        self.assertIn('-like "*$adbTarget*"', self.script)
+        self.assertIn("function Get-ScrcpyProcess", self.script)
+        self.assertIn('-like "*$candidate*"', self.script)
         self.assertIn("is already running (pid $($running[0].ProcessId)), skipped", self.script)
+
+    def test_old_android_falls_back_to_sdk_input_and_no_audio(self):
+        self.assertIn("ro.build.version.sdk", self.script)
+        self.assertIn("[int]::TryParse($sdkText, [ref]$sdk)", self.script)
+        self.assertIn("$sdk -lt 29", self.script)
+        self.assertIn("$sdk -lt 30", self.script)
+        self.assertIn("$inputArgs = ' --keyboard=sdk --mouse=sdk'", self.script)
+        self.assertIn("$inputArgs = ' --keyboard=uhid'", self.script)
+        self.assertIn("$inputArgs += ' --no-audio'", self.script)
+        self.assertIn("scrcpyRunning = ($running.Count -gt 0)", self.script)
+
+    def test_wireless_phone_listed_by_ip_port_is_recognized_and_used(self):
+        self.assertIn("function Find-AdbDeviceSerial([string]$Target, [string]$Alternate = '')",
+                      self.script)
+        self.assertIn("$alternate = if ($target.Kind -eq 'usb') { '' } else { $target.Address }",
+                      self.script)
+        self.assertIn("$adbTarget = $connectedSerial", self.script)
+        self.assertIn("Find-AdbDeviceSerial -Target $adbTarget -Alternate $alternate", self.script)
+
+    def test_failure_summary_is_written_plain_before_throw(self):
+        self.assertIn("[Console]::Error.WriteLine($summary)", self.script)
+        self.assertLess(
+            self.script.index("[Console]::Error.WriteLine($summary)"),
+            self.script.index("throw $summary"),
+        )
 
     def test_readme_documents_all_modes_and_list_only(self):
         readme = README.read_text(encoding="utf-8")
@@ -225,6 +251,13 @@ class ListOnlyBehaviorTests(unittest.TestCase):
         proc = self.run_script("-ListOnly", "-Serial", "NOPE")
         self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
         self.assertEqual(json.loads(proc.stdout), [])
+
+    def test_wireless_phone_listed_by_ip_port_is_reported_connected(self):
+        self.write_fixture(devices="List of devices attached\n192.168.0.12:37002\tdevice\n")
+        rows = {row["serial"]: row for row in self.listed("-ListOnly")}
+        self.assertTrue(rows["adb-W2BBB-22222"]["connected"])
+        self.assertIn("scrcpyRunning", rows["adb-W2BBB-22222"])
+        self.assertFalse(rows["adb-W2BBB-22222"]["scrcpyRunning"])
 
     def test_connect_mode_reports_detected_phones_when_serial_matches_none(self):
         proc = self.run_script("-Serial", "NOPE")

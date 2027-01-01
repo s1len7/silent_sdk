@@ -159,6 +159,29 @@ class FriendlyErrorEdgeTest(unittest.TestCase):
         self.assertIn("adb를 찾을 수 없습니다",
                       core_scrcpy._friendly_error("wrapper: adb or scrcpy not found: x", 1))
 
+    def test_powershell7_location_header_is_skipped_for_real_message(self):
+        text = (
+            "Exception: C:\\repo\\tools\\silent-hub\\scrcpy\\connect-scrcpy.ps1:275\n"
+            "Line |\n"
+            " 275 | if ($failures.Count -gt 0) { throw ($failures -join '; ') }\n"
+            "     | ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~\n"
+            "     | Phone adb-R5CWC3255KY-bOnbfx is not paired with this PC.\n"
+        )
+        message = core_scrcpy._friendly_error(text, 1)
+        self.assertEqual(message, "Phone adb-R5CWC3255KY-bOnbfx is not paired with this PC.")
+        self.assertNotIn("connect-scrcpy.ps1", message)
+
+    def test_powershell51_location_line_keeps_message_text(self):
+        text = (
+            "C:\\repo\\connect-scrcpy.ps1 : Phone adb-X is not paired with this PC.\n"
+            "At line:1 char:1\n"
+            "+ .\\connect-scrcpy.ps1 -Serial adb-X\n"
+            "+ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~\n"
+            "    + CategoryInfo          : OperationStopped: (:) [], Exception\n"
+        )
+        self.assertEqual(core_scrcpy._friendly_error(text, 1),
+                         "Phone adb-X is not paired with this PC.")
+
 
 class ListAndConnectEdgeTest(unittest.TestCase):
     def setUp(self):

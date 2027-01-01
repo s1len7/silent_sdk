@@ -38,22 +38,25 @@ DEVICES_JSON = """[
     "kind": "wireless",
     "address": "192.168.0.11:37001",
     "adbTarget": "adb-R3KLAAA-abcde._adb-tls-connect._tcp",
-    "connected": false
+    "connected": false,
+    "scrcpyRunning": false
   },
   {
     "serial": "R5CM1234",
     "kind": "usb",
     "address": "R5CM1234",
     "adbTarget": "R5CM1234",
-    "connected": true
+    "connected": true,
+    "scrcpyRunning": false
   }
 ]"""
 
 DEVICES = [
     {"serial": "adb-R3KLAAA-abcde", "kind": "wireless", "address": "192.168.0.11:37001",
-     "adbTarget": "adb-R3KLAAA-abcde._adb-tls-connect._tcp", "connected": False},
+     "adbTarget": "adb-R3KLAAA-abcde._adb-tls-connect._tcp", "connected": False,
+     "scrcpyRunning": False},
     {"serial": "R5CM1234", "kind": "usb", "address": "R5CM1234",
-     "adbTarget": "R5CM1234", "connected": True},
+     "adbTarget": "R5CM1234", "connected": True, "scrcpyRunning": False},
 ]
 
 STATUS = {"services": [], "sandbox": None, "ssh": {"devices": []}, "overview": {},
@@ -268,6 +271,27 @@ class CacheAndConnectStateTest(unittest.TestCase):
         self.assertEqual(len(runner.calls), 1)  # 캐시가 신선하면 다시 실행하지 않는다
         self.assertEqual(second["devices"][0]["serial"], "adb-R3KLAAA-abcde")
 
+    def test_cached_list_marks_connect_failure_only_for_attempted_serial(self):
+        core_scrcpy._connect.update({"running": False, "message": "연결 실패",
+                                     "serials": ["R5CM1234"], "ok": False})
+        res = core.cached_list(force=True,
+                               runner=FakeRunner(_proc(stdout=DEVICES_JSON)),
+                               platform="posix", base_dir=self.tmp)
+        by_serial = {d["serial"]: d for d in res["devices"]}
+        self.assertTrue(by_serial["R5CM1234"]["connectFailed"])
+        self.assertFalse(by_serial["adb-R3KLAAA-abcde"]["connectFailed"])
+        # 캐시 원본은 건드리지 않고 사본에만 상태를 붙인다.
+        cached = core_scrcpy._list_cache["data"]["devices"][1]
+        self.assertNotIn("connectFailed", cached)
+
+    def test_cached_list_clears_connect_failure_after_success(self):
+        core_scrcpy._connect.update({"running": False, "message": "connected",
+                                     "serials": ["R5CM1234"], "ok": True})
+        res = core.cached_list(force=True,
+                               runner=FakeRunner(_proc(stdout=DEVICES_JSON)),
+                               platform="posix", base_dir=self.tmp)
+        self.assertFalse(res["devices"][1]["connectFailed"])
+
     def test_cached_list_background_refresh_marks_loading(self):
         done = threading.Event()
 
@@ -353,7 +377,8 @@ class PageModelTest(unittest.TestCase):
         self.assertIn("192.168.0.11:37001", plain)
         self.assertIn("[x] [USB] R5CM1234", plain)
         self.assertIn("미연결", plain)
-        self.assertIn("연결됨", plain)
+        # adb에만 붙어 있는 USB 폰은 "연결됨"이 아니라 "adb 연결됨"이다.
+        self.assertIn("adb 연결됨", plain)
         self.assertIn("폰 2대 · 선택 1대", plain)
         self.assertIn(tui_pages.SCRCPY_PAGE_HINT, plain)
         self.assertIn("[Space] 선택", plain)
@@ -363,6 +388,30 @@ class PageModelTest(unittest.TestCase):
         marked = [ln for ln in lines if ln.startswith("> ")]
         self.assertEqual(len(marked), 1)
         self.assertIn("adb-R3KLAAA-abcde", marked[0])
+
+    def test_render_labels_distinguish_scrcpy_session_adb_and_failure(self):
+        status = {"scrcpy": {"error": "", "loading": False, "devices": [
+            {"serial": "W1", "kind": "wireless", "address": "192.168.0.11:37001",
+             "connected": True, "scrcpyRunning": True, "connectFailed": False},
+            {"serial": "U1", "kind": "usb", "address": "U1",
+             "connected": True, "scrcpyRunning": False, "connectFailed": False},
+            {"serial": "U2", "kind": "usb", "address": "U2",
+             "connected": True, "scrcpyRunning": False, "connectFailed": True},
+            {"serial": "U3", "kind": "usb", "address": "U3",
+             "connected": False, "scrcpyRunning": False, "connectFailed": False},
+        ]}}
+        frame = tui_pages.render_page_frame("scrcpy", status, width=100, height=14, color=False)
+        lines = frame.split("\n")
+        w1 = next(ln for ln in lines if "[무선] W1" in ln)
+        self.assertIn("· 연결됨", w1)
+        self.assertNotIn("adb 연결됨", w1)
+        u1 = next(ln for ln in lines if "[USB] U1" in ln)
+        self.assertIn("· adb 연결됨", u1)
+        u2 = next(ln for ln in lines if "[USB] U2" in ln)
+        self.assertIn("· 연결 실패", u2)
+        self.assertNotIn("연결됨", u2)
+        u3 = next(ln for ln in lines if "[USB] U3" in ln)
+        self.assertIn("· 미연결", u3)
 
     def test_render_60_columns_stays_in_bounds_with_color(self):
         long_status = {"scrcpy": {"devices": [

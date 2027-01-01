@@ -97,6 +97,11 @@ case "$1" in
     if [ "$3" = "shell" ] && [ "$4" = "getprop" ] && [ "$5" = "ro.product.model" ]; then
         printf '%s\n' "${FAKE_ADB_MODEL:-Pixel 7}"
     fi
+    if [ "$3" = "shell" ] && [ "$4" = "getprop" ] && [ "$5" = "ro.build.version.sdk" ]; then
+        if [ -n "${FAKE_ADB_SDK:-}" ]; then
+            printf '%s\n' "$FAKE_ADB_SDK"
+        fi
+    fi
     exit 0
     ;;
 esac
@@ -157,6 +162,11 @@ class StaticContractTests(unittest.TestCase):
             "--list",
             "--stay-awake",
             "--keyboard=uhid",
+            "--keyboard=sdk",
+            "--mouse=sdk",
+            "--no-audio",
+            "ro.build.version.sdk",
+            "scrcpyRunning",
             "--window-title",
             "show_ime_with_hard_keyboard",
             "_adb-tls-connect._tcp",
@@ -274,7 +284,7 @@ class BehaviorTests(unittest.TestCase):
         for row in rows:
             self.assertEqual(
                 list(row.keys()),
-                ["serial", "kind", "address", "adbTarget", "connected"],
+                ["serial", "kind", "address", "adbTarget", "connected", "scrcpyRunning"],
             )
         by_serial = {row["serial"]: row for row in rows}
         self.assertEqual(
@@ -285,6 +295,7 @@ class BehaviorTests(unittest.TestCase):
                 "address": "192.168.0.11:37001",
                 "adbTarget": "adb-W1AAA-11111._adb-tls-connect._tcp",
                 "connected": True,
+                "scrcpyRunning": False,
             },
         )
         self.assertEqual(
@@ -295,6 +306,7 @@ class BehaviorTests(unittest.TestCase):
                 "address": "192.168.0.12:37002",
                 "adbTarget": "adb-W2BBB-22222._adb-tls-connect._tcp",
                 "connected": False,
+                "scrcpyRunning": False,
             },
         )
         self.assertEqual(by_serial["U3CCC"]["kind"], "usb")
@@ -580,6 +592,81 @@ class BehaviorTests(unittest.TestCase):
         proc = self.run_script("--help")
         self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
         self.assertIn("Usage: connect-scrcpy.sh", proc.stdout)
+
+    def test_old_android_api_22_switches_to_sdk_input_and_no_audio(self):
+        proc = self.run_script("--serial", "U3CCC", env_extra={"FAKE_ADB_SDK": "22"})
+        output = proc.stdout + proc.stderr
+        self.assertEqual(proc.returncode, 0, output)
+        calls = self.scrcpy_call_lines(1)
+        self.assertEqual(
+            calls,
+            [["-s", "U3CCC", "--stay-awake", "--keyboard=sdk", "--mouse=sdk",
+              "--no-audio", "--window-title", "Pixel 7"]],
+        )
+        adb_calls = parse_calls(self.adb_calls)
+        self.assertIn(["-s", "U3CCC", "shell", "getprop", "ro.build.version.sdk"], adb_calls)
+        self.assertIn("UHID needs API 29+", output)
+
+    def test_android_10_api_29_keeps_uhid_and_adds_no_audio(self):
+        proc = self.run_script("--serial", "U3CCC", env_extra={"FAKE_ADB_SDK": "29"})
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        calls = self.scrcpy_call_lines(1)
+        self.assertEqual(
+            calls,
+            [["-s", "U3CCC", "--stay-awake", "--keyboard=uhid",
+              "--no-audio", "--window-title", "Pixel 7"]],
+        )
+
+    def test_modern_android_api_34_keeps_existing_args(self):
+        proc = self.run_script("--serial", "U3CCC", env_extra={"FAKE_ADB_SDK": "34"})
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        calls = self.scrcpy_call_lines(1)
+        self.assertEqual(
+            calls,
+            [["-s", "U3CCC", "--stay-awake", "--keyboard=uhid",
+              "--window-title", "Pixel 7"]],
+        )
+
+    def test_getprop_failure_and_garbage_keep_existing_args(self):
+        for sdk in ("", "not-a-number"):
+            with self.subTest(sdk=sdk):
+                if self.scrcpy_calls.exists():
+                    self.scrcpy_calls.unlink()
+                proc = self.run_script("--serial", "U3CCC", env_extra={"FAKE_ADB_SDK": sdk})
+                self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+                calls = self.scrcpy_call_lines(1)
+                self.assertEqual(
+                    calls,
+                    [["-s", "U3CCC", "--stay-awake", "--keyboard=uhid",
+                      "--window-title", "Pixel 7"]],
+                )
+
+    def test_wireless_phone_listed_by_ip_port_is_connected_and_used(self):
+        self.write_fixture(
+            devices=("List of devices attached\n"
+                     "192.168.0.12:37002\tdevice\n"),
+        )
+        rows = self.listed("--serial", "W2BBB")
+        self.assertEqual(len(rows), 1)
+        self.assertTrue(rows[0]["connected"])
+        proc = self.run_script(
+            "--serial", "W2BBB", env_extra={"FAKE_ADB_AUTO_CONNECT": "0"})
+        output = proc.stdout + proc.stderr
+        self.assertEqual(proc.returncode, 0, output)
+        self.assertNotIn("not paired", output)
+        calls = self.scrcpy_call_lines(1)
+        self.assertEqual(calls[0][1], "192.168.0.12:37002")
+
+    def test_list_reports_scrcpy_running_from_process_list(self):
+        self.make_fake_tool(self.bin_dir, "ps", FAKE_PS)
+        self.ps_output.write_text(
+            "4242 scrcpy -s U3CCC --stay-awake --keyboard=uhid --window-title Pixel 7\n",
+            encoding="utf-8",
+        )
+        rows = {row["serial"]: row for row in self.listed()}
+        self.assertTrue(rows["U3CCC"]["scrcpyRunning"])
+        self.assertFalse(rows["U4DDD"]["scrcpyRunning"])
+        self.assertFalse(rows["adb-W1AAA-11111"]["scrcpyRunning"])
 
 
 if __name__ == "__main__":
