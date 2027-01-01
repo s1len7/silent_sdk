@@ -437,12 +437,12 @@ export function parseApprovalAction(payload) {
   return null;
 }
 
-class SlackRelayBridge {
+export class SlackRelayBridge {
   constructor({
     profileName = "relay",
     botToken,
     appToken,
-    relayUrl = "http://127.0.0.1:8787",
+    relayUrl = "http://127.0.0.1:14674",
     relayToken = "",
     defaultModel = "",
     prefixModel = true,

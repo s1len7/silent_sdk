@@ -16,12 +16,18 @@ import {
   sanitizeDebugText,
   buildApprovalBlocks,
   parseApprovalAction,
+  SlackRelayBridge,
 } from "./bridge.mjs";
 
 test("parseDotEnv parses values and strips quotes", () => {
   const parsed = parseDotEnv(`RELAY_DEFAULT_MODEL="devin"\n# skip\nexport OPEN_AGENT_RELAY_URL='http://127.0.0.1:8787'`);
   assert.equal(parsed.RELAY_DEFAULT_MODEL, "devin");
   assert.equal(parsed.OPEN_AGENT_RELAY_URL, "http://127.0.0.1:8787");
+});
+
+test("SlackRelayBridge default relayUrl uses the agent-bridge port 14674", () => {
+  const bridge = new SlackRelayBridge({ botToken: "xoxb-test", appToken: "xapp-test" });
+  assert.equal(bridge.relayUrl, "http://127.0.0.1:14674");
 });
 
 test("resolveAllowedUsersConfig stays empty when unset (fail closed)", () => {

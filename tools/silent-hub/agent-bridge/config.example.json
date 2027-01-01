@@ -1,6 +1,6 @@
 {
   "host": "127.0.0.1",
-  "port": 0,
+  "port": 14674,
   "token": "",
   "max_concurrent": 5,
   "request_timeout_seconds": 300,
