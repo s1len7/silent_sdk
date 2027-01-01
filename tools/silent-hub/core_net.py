@@ -4,6 +4,7 @@ import json
 import os
 import re
 import shutil
+import socket
 import subprocess
 import urllib.error
 import urllib.request
@@ -134,11 +135,12 @@ def _agent_model_alias(model_id, prefix, aliases):
     return text
 
 
-def _agent_bridge_working_dirs(alias, base_dir=None):
+def _agent_bridge_working_dirs(alias, base_dir=None, active_aliases=None):
     """agent-bridge config.json에서 별칭과 실행 가능한 직접 fallback route들의 working_directory 목록.
 
     bridge의 _complete_response와 같게 직접 fallback_models만 보고(재귀 없음),
-    비활성·없는·디렉터리가 없는 fallback은 건너뛴다.
+    비활성·없는·디렉터리가 없는 fallback은 건너뛴다. active_aliases가 있으면
+    /v1/models에 활성으로 노출된(=어댑터가 등록된) 별칭만 실행 가능한 fallback으로 본다.
     """
     bridge_dir = os.path.join(os.path.abspath(base_dir or _core().HERE), "agent-bridge")
     try:
@@ -176,21 +178,44 @@ def _agent_bridge_working_dirs(alias, base_dir=None):
             fb_route = models.get(fb_alias)
             if not isinstance(fb_route, dict) or fb_route.get("enabled") is not True:
                 continue
+            if active_aliases is not None and fb_alias not in active_aliases:
+                continue
             resolved = resolve(fb_route.get("working_directory"))
             if resolved and os.path.isdir(resolved) and resolved not in out:
                 out.append(resolved)
     return out
 
 
-def agent_bridge_working_directory(alias, base_dir=None):
+def agent_bridge_working_directory(alias, base_dir=None, active_aliases=None):
     """agent-bridge config.json에서 별칭의 유효 working_directory(realpath)를 읽는다. 없으면 None."""
-    dirs = _agent_bridge_working_dirs(alias, base_dir=base_dir)
+    dirs = _agent_bridge_working_dirs(alias, base_dir=base_dir, active_aliases=active_aliases)
     return dirs[0] if dirs else None
 
 
-def agent_bridge_working_directories(alias, base_dir=None):
-    """별칭 route와 fallback_models route들의 유효 working_directory(realpath) 목록."""
-    return _agent_bridge_working_dirs(alias, base_dir=base_dir)
+def agent_bridge_working_directories(alias, base_dir=None, active_aliases=None):
+    """별칭 route와 실행 가능한 직접 fallback_models route들의 유효 working_directory(realpath) 목록."""
+    return _agent_bridge_working_dirs(alias, base_dir=base_dir, active_aliases=active_aliases)
+
+
+def _agent_models_from_health(base_url, timeout, original):
+    """차가운 /v1/models(모델 태그 탐색으로 지연)가 타임아웃되면 /health의 활성 별칭으로 대체한다."""
+    try:
+        request = urllib.request.Request(base_url + "/health", method="GET")
+        with urllib.request.urlopen(request, timeout=timeout) as resp:
+            health = json.loads(resp.read().decode("utf-8"))
+        models = health.get("models") if isinstance(health, dict) else None
+        if not isinstance(models, dict):
+            raise ValueError("agent-bridge health response is invalid")
+        out = []
+        for alias in sorted(models.keys()):
+            info = models.get(alias)
+            if (not isinstance(info, dict) or not info.get("enabled")
+                    or not info.get("registered")):
+                continue
+            out.append({"alias": alias, "id": alias, "label": alias})
+        return out
+    except Exception as exc:
+        raise original from exc
 
 
 def list_agent_models(base_dir=None, timeout=3):
@@ -198,6 +223,7 @@ def list_agent_models(base_dir=None, timeout=3):
 
     설정이 없거나 연결/인증이 실패하면 예외를 그대로 올린다(호출자가 브리지 없음으로 처리).
     model_id_prefix가 있으면 id(prefix/alias-tag)를 같은 별칭으로 접어 중복 별칭은 하나만 남긴다.
+    차가운 모델 태그 탐색으로 /v1/models가 timeout을 넘기면 /health의 활성 별칭으로 대체한다.
     """
     chat_url, token, _default = load_agent_bridge_target(base_dir=base_dir)
     base_url = (chat_url.rsplit("/chat/completions", 1)[0]
@@ -207,8 +233,15 @@ def list_agent_models(base_dir=None, timeout=3):
         headers={"Authorization": "Bearer " + token},
         method="GET",
     )
-    with urllib.request.urlopen(request, timeout=timeout) as resp:
-        data = json.loads(resp.read().decode("utf-8"))
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+    except (TimeoutError, socket.timeout) as exc:
+        return _agent_models_from_health(base_url, timeout, exc)
+    except urllib.error.URLError as exc:
+        if isinstance(getattr(exc, "reason", None), (TimeoutError, socket.timeout)):
+            return _agent_models_from_health(base_url, timeout, exc)
+        raise
     items = data.get("data") if isinstance(data, dict) else None
     if not isinstance(items, list):
         raise ValueError("agent-bridge models response is invalid")

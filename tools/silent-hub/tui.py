@@ -340,6 +340,10 @@ WIN_VK_TO_KEY = {
     0x28: "down",       # VK_DOWN
     0x25: "left",       # VK_LEFT
     0x27: "right",      # VK_RIGHT
+    0x21: "pageup",     # VK_PRIOR
+    0x22: "pagedown",   # VK_NEXT
+    0x24: "home",       # VK_HOME
+    0x23: "end",        # VK_END
     0x71: "f2",         # VK_F2 (M11 이름 변경)
     0x72: "f3",         # VK_F3 (M11 파일 미리보기)
     0x74: "f5",         # VK_F5 (M11 복사)
@@ -350,6 +354,9 @@ WIN_VK_TO_KEY = {
 # POSIX 이스케이프 시퀀스 → 키 이름(F1~F4·F5~F9 포함)
 POSIX_ESC_KEYS = {
     "[A": "up", "[B": "down", "[D": "left", "[C": "right",
+    "[5~": "pageup", "[6~": "pagedown",
+    "[H": "home", "[1~": "home", "[7~": "home", "OH": "home",
+    "[F": "end", "[4~": "end", "[8~": "end", "OF": "end",
     "OP": "f1", "OQ": "f2", "OR": "f3", "OS": "f4",
     "[11~": "f1", "[12~": "f2", "[13~": "f3", "[14~": "f4",
     "[15~": "f5", "[17~": "f6", "[18~": "f7", "[19~": "f8", "[20~": "f9",

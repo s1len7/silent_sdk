@@ -392,7 +392,8 @@ def m11_run_agent(agent, prompt, paths, *, root=None, base_dir=None,
     allowed = {str(a.get("alias") or "") for a in info.get("agents") or []}
     if agent not in allowed:
         raise _m11_error(400, "agent is not available: " + agent)
-    expected_dirs = core.agent_bridge_working_directories(agent, base_dir=base_dir)
+    expected_dirs = core.agent_bridge_working_directories(
+        agent, base_dir=base_dir, active_aliases=allowed)
     if any(os.path.normcase(d) != os.path.normcase(str(root_path)) for d in expected_dirs):
         raise _m11_error(400, "root does not match the agent working directory")
     fn = chat_fn or core.send_agent_chat

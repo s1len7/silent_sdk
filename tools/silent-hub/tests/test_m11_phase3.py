@@ -11,6 +11,7 @@ import socket
 import sys
 import tempfile
 import threading
+import time
 import unittest
 import urllib.error
 import urllib.request
@@ -89,11 +90,20 @@ class _BridgeHandler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(raw)))
         self.end_headers()
-        self.wfile.write(raw)
+        try:
+            self.wfile.write(raw)
+        except OSError:
+            return
 
     def do_GET(self):
+        if self.path in ("/health", "/v1/health"):
+            return self._send(200, {"ok": True, "models": {
+                m: {"adapter": "cli", "enabled": True, "registered": True}
+                for m in self.server.bridge_models}})
         if self.path != "/v1/models":
             return self._send(404, {"error": {"message": "not found"}})
+        if self.server.bridge_models_delay:
+            time.sleep(self.server.bridge_models_delay)
         if not self._authorized():
             return self._send(401, {"error": {"message": "unauthorized"}})
         self._send(200, {"object": "list", "data": [{"id": i} for i in self.server.bridge_models]})
@@ -123,7 +133,7 @@ class _DummyBridge:
     """로컬 더미 agent-bridge HTTP 서버(/v1/models·/v1/chat/completions)."""
 
     def __init__(self, token=BRIDGE_TOKEN, models=("devin", "claude"),
-                 reply="더미 답변", mode="ok"):
+                 reply="더미 답변", mode="ok", models_delay=0):
         self.httpd = ThreadingHTTPServer(("127.0.0.1", 0), _BridgeHandler)
         self.httpd.daemon_threads = True
         self.httpd.bridge_token = token
@@ -131,6 +141,7 @@ class _DummyBridge:
         self.httpd.bridge_calls = []
         self.httpd.bridge_reply = reply
         self.httpd.bridge_mode = mode
+        self.httpd.bridge_models_delay = models_delay
         self.port = self.httpd.server_address[1]
         self.thread = threading.Thread(target=self.httpd.serve_forever, daemon=True)
 
@@ -322,6 +333,17 @@ class M11AgentListTest(_RootFixture):
         self.assertEqual(models[0]["label"], "devin")
         self.assertEqual(models[1]["id"], "agent-bridge/claude-sonnet-4")
 
+    def test_list_agent_models_falls_back_to_health_on_cold_timeout(self):
+        bridge = _DummyBridge(models=("devin", "claude"), models_delay=1.0).start()
+        self.addCleanup(bridge.stop)
+        hub = self.base / "hub-cold"
+        _write_bridge_config(hub, bridge.port)
+        started = time.monotonic()
+        models = core.list_agent_models(base_dir=str(hub), timeout=0.25)
+        elapsed = time.monotonic() - started
+        self.assertEqual([m["alias"] for m in models], ["claude", "devin"])
+        self.assertLess(elapsed, 0.9)
+
     def test_list_agent_models_without_prefix_and_missing_config(self):
         bridge = _DummyBridge(models=("devin", "claude")).start()
         self.addCleanup(bridge.stop)
@@ -380,6 +402,13 @@ class M11AgentListTest(_RootFixture):
         cfg.write_text(json.dumps(raw), encoding="utf-8")
         self.assertEqual(
             core.agent_bridge_working_directories("devin", base_dir=str(fb_hub)),
+            [os.path.realpath(str(self.root))])
+        # 어댑터가 등록되지 않아 /v1/models 활성 목록에 없는 fallback은 제외한다
+        raw["models"]["claude"]["working_directory"] = str(self.outside)
+        cfg.write_text(json.dumps(raw), encoding="utf-8")
+        self.assertEqual(
+            core.agent_bridge_working_directories(
+                "devin", base_dir=str(fb_hub), active_aliases=["devin"]),
             [os.path.realpath(str(self.root))])
 
 
@@ -554,6 +583,13 @@ class M11AgentRunTest(_RootFixture):
             self.assertEqual(calls, [])
         finally:
             core.HERE = old_here
+        # fallback이 활성 별칭 목록에 없으면(어댑터 미등록) bridge가 건너뛰므로 통과한다
+        calls, chat_fn = self._spy()
+        res = tui_m11.m11_run_agent(
+            "devin", "hi", ["hello.txt"], root=str(self.root),
+            chat_fn=chat_fn, agents_fn=lambda base_dir=None: ["devin"])
+        self.assertTrue(res["ok"])
+        self.assertEqual(len(calls), 1)
 
     def test_validation_errors_before_chat(self):
         calls, chat_fn = self._spy()
@@ -971,6 +1007,14 @@ class M11Phase3WiringTest(unittest.TestCase):
         self.assertIn("2 │ 둘째 줄", plain)
         self.assertIn("Esc=닫기", plain)
         self.assertIn("스크롤", plain)
+        # 오버레이가 안내하는 페이지·홈/엔드 키가 터미널 입력 디코더에서 실제 키 이름으로 나온다
+        self.assertEqual(tui.WIN_VK_TO_KEY[0x21], "pageup")
+        self.assertEqual(tui.WIN_VK_TO_KEY[0x22], "pagedown")
+        self.assertEqual(tui.WIN_VK_TO_KEY[0x24], "home")
+        self.assertEqual(tui.WIN_VK_TO_KEY[0x23], "end")
+        for seq, name in (("[5~", "pageup"), ("[6~", "pagedown"),
+                          ("[H", "home"), ("[1~", "home"), ("[F", "end"), ("[4~", "end")):
+            self.assertEqual(tui.POSIX_ESC_KEYS[seq], name, seq)
 
         # 스크롤 오프셋: 긴 답변에서 시작 줄이 offset을 따른다
         long_agent = dict(agent, reply="\n".join("line %d" % i for i in range(1, 41)),
