@@ -113,6 +113,7 @@ modules=(
     setup_auto_rotate
     setup_shairport_sync
     setup_uxplay
+    setup_bluetooth_speaker_bridge
     # Docker 컨테이너 모듈(dozzle, magic_mirror, theengs_gateway)보다 먼저
     setup_docker
     setup_dozzle

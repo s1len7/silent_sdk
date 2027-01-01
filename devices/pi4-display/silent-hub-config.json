@@ -1,0 +1,9 @@
+{
+  "appName": "silent-hub",
+  "taskName": "",
+  "pollSeconds": 60,
+  "services": [
+    {"name": "gmediarender (Bluetooth Speaker)", "process": "gmediarender", "match": "gmediarender", "port": 0, "task": "", "unit": "gmediarender.service"},
+    {"name": "bluetooth-speaker-reconnect", "process": "bash", "match": "bluetooth-speaker", "port": 0, "task": "", "unit": "bluetooth-speaker-reconnect.service"}
+  ]
+}

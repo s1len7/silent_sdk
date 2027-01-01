@@ -65,6 +65,8 @@ $aliasSrc = Join-Path $repoRoot 'config\agent-aliases.json'
 $wingetDest = Join-Path $sandboxDir 'setup-winget.ps1'
 $museDest = Join-Path $sandboxDir 'setup-muse.ps1'
 $aliasDest = Join-Path $sandboxDir 'agent-aliases.json'
+$logSrc = Join-Path $repoRoot 'tools\silent-log\silent-log.ps1'
+$logDest = Join-Path $sandboxDir 'silent-log.ps1'
 
 # =====================================================================
 # 3단계: 샌드박스 안에서 돌 설치 스크립트 내용
@@ -79,6 +81,7 @@ $installScript = @'
 $ErrorActionPreference = 'Stop'
 $sandboxHome = 'C:\Users\WDAGUtilityAccount\sandbox'
 $stepLog = "$sandboxHome\install-steps.log"
+. "$sandboxHome\silent-log.ps1"
 # Progress checklist shown in this console window so the current step is
 # visible inside the sandbox without reading install-steps.log on the host.
 $script:bootStart = Get-Date
@@ -131,9 +134,9 @@ function Show-Progress([string]$Current) {
     Write-Host ''
 }
 function Write-Step([string]$Msg) {
-    $line = "[{0}] {1}" -f (Get-Date -Format 'HH:mm:ss'), $Msg
-    Write-Host $line
-    try { Add-Content -LiteralPath $stepLog -Value $line -Encoding utf8 } catch { <# silent-log-exception: best effort cleanup #> }
+    $level = if ($Msg -match ' FAILED') { 'error' } elseif ($Msg -match ' SKIPPED') { 'warn' } else { 'info' }
+    Write-LogConsole 'sandbox-install' $Msg
+    try { Write-LogfmtFile $stepLog $level $Msg @{} } catch { <# silent-log-exception: best effort cleanup #> }
     foreach ($key in @($script:stepState.Keys)) {
         if ($Msg -like "$key *") {
             $script:stepState[$key] = if ($Msg -match ' OK( |$)') { 'done' }
@@ -198,9 +201,19 @@ try {
         '[DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr hWnd, IntPtr hWndInsertAfter, int X, int Y, int cx, int cy, uint uFlags);'
     Add-Type -Namespace SandboxProgress -Name Win32 -MemberDefinition $memberDef
     $console = [SandboxProgress.Win32]::GetConsoleWindow()
-    [void][SandboxProgress.Win32]::ShowWindow($console, 9)
+    Write-Step "CONSOLE handle=$console"
+    [void][SandboxProgress.Win32]::ShowWindow($console, 5)
+    [void][SandboxProgress.Win32]::SetWindowPos($console, [IntPtr](-1), 0, 0, 900, 400, 0x0040)
     [void][SandboxProgress.Win32]::SetForegroundWindow($console)
 } catch { <# silent-log-exception: best effort cleanup #> }
+# LogonCommand runs hidden, so show progress in a second console window.
+try {
+    $tailPath = "$env:TEMP\sandbox-progress.ps1"
+    [IO.File]::WriteAllText($tailPath, [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('CiRIb3N0LlVJLlJhd1VJLldpbmRvd1RpdGxlID0gJ1NhbmRib3ggc2V0dXAgcHJvZ3Jlc3MnCiRsb2dQYXRoID0gJ0M6XFVzZXJzXFdEQUdVdGlsaXR5QWNjb3VudFxzYW5kYm94XGluc3RhbGwtc3RlcHMubG9nJwokYm9vdFN0YXJ0ID0gR2V0LURhdGUKJHNlZW4gPSAwCldyaXRlLUhvc3QgJ1NhbmRib3ggc2V0dXAgcHJvZ3Jlc3MnCmZvciAoJGkgPSAwOyAkaSAtbHQgMTUwOyAkaSsrKSB7CiAgICBpZiAoVGVzdC1QYXRoICRsb2dQYXRoKSB7CiAgICAgICAgJGxpbmVzID0gQChHZXQtQ29udGVudCAkbG9nUGF0aCAtRXJyb3JBY3Rpb24gU2lsZW50bHlDb250aW51ZSkKICAgICAgICBpZiAoJGxpbmVzLkNvdW50IC1ndCAkc2VlbikgewogICAgICAgICAgICAkbGluZXNbJHNlZW4uLigkbGluZXMuQ291bnQgLSAxKV0gfCBGb3JFYWNoLU9iamVjdCB7IFdyaXRlLUhvc3QgJF8gfQogICAgICAgICAgICAkc2VlbiA9ICRsaW5lcy5Db3VudAogICAgICAgICAgICBpZiAoJGxpbmVzWy0xXSAtbWF0Y2ggJ0RPTkUkJykgeyBicmVhayB9CiAgICAgICAgfQogICAgfQogICAgU3RhcnQtU2xlZXAgLVNlY29uZHMgMgp9ClN0YXJ0LVNsZWVwIC1TZWNvbmRzIDUK')))
+    # headless-ok: progress console inside the sandbox guest, not the host desktop
+    Start-Process powershell.exe -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $tailPath
+    Write-Step 'PROGRESS console started'
+} catch { Write-Step "PROGRESS console failed: $($_.Exception.Message)" }
 Show-Progress 'starting'
 # The sandbox image cannot load Microsoft.PowerShell.Archive, so
 # setup-winget.ps1's Expand-Archive fails there. Shim it with .NET zip.
@@ -538,6 +551,7 @@ $filesOk = (Test-FileContent $wsbPath $wsbContent) -and (Test-FileContent $insta
     (Test-FileContent $wingetDest (Get-Content -LiteralPath $wingetSrc -Raw)) -and
     (Test-FileContent $museDest (Get-Content -LiteralPath $museSrc -Raw)) -and
     (Test-FileContent $aliasDest (Get-Content -LiteralPath $aliasSrc -Raw)) -and
+    (Test-FileContent $logDest (Get-Content -LiteralPath $logSrc -Raw)) -and
     (Test-FileContent $launcherPath $launcherScript)
 $msixInDir = Get-ChildItem (Join-Path $sandboxDir '*.msix') -ErrorAction SilentlyContinue |
     Sort-Object LastWriteTime -Descending | Select-Object -First 1
@@ -610,6 +624,7 @@ Set-Content -LiteralPath $installPath -Value $installScript -Encoding utf8
 Copy-Item -LiteralPath $wingetSrc -Destination $wingetDest -Force
 Copy-Item -LiteralPath $museSrc -Destination $museDest -Force
 Copy-Item -LiteralPath $aliasSrc -Destination $aliasDest -Force
+Copy-Item -LiteralPath $logSrc -Destination $logDest -Force
 Set-Content -LiteralPath $launcherPath -Value $launcherScript -Encoding utf8
 if (-not (Test-Path -LiteralPath $windowConfigPath)) {
     @'

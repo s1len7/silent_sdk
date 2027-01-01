@@ -171,6 +171,10 @@
   ],
   "exemptTasks": [
     {
+      "task": "silent-powertoys-sync",
+      "reason": "PowerToys settings sync at logon, not a resident service"
+    },
+    {
       "task": "silent-hub",
       "reason": "\ud2b8\ub808\uc774 \uc778\ub514\ucf00\uc774\ud130 \uc790\uc2e0"
     },

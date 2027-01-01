@@ -4,8 +4,10 @@
 # Also guarantees the desktop monitor 3 setup so a reinstall restores it:
 #   - Samsung U32J59x (portrait 2160x3840) DPI scale 175% (recommended 150% + 1 step)
 #   - FancyZones custom grid layout "monitor3-2rows-top2": row 1 has 2 columns, row 2 has 1 column (50/50 rows, 50/50 columns), spacing 16
-#   - PowerToys autostart on, FancyZones enabled
+#   - PowerToys autostart on, FancyZones, ZoomIt and Workspaces enabled (settings.json, user can toggle)
 # Monitor identity (instance, serial) is read from the device at runtime, never hardcoded.
+
+param([switch]$SyncOnly)
 
 # Status lines go through silent-log (loaded by the setup entry point; load
 # it here when run alone, plain Write-Host fallback when it is missing)
@@ -27,7 +29,9 @@ $logDir = if ($env:SILENT_SDK_LOG_DIR) { $env:SILENT_SDK_LOG_DIR } else { $env:T
 
 # PowerToys policies (HKLM\SOFTWARE\Policies\PowerToys, read by PowerToys at startup):
 #   DoNotShowWhatsNewAfterUpdates: no "What's new" window on first run or after updates
-#   ConfigureEnabledUtilityZoomIt: ZoomIt always enabled
+# ZoomIt is enabled in settings.json instead of a policy, so it can be toggled
+# in the PowerToys settings UI; a legacy ConfigureEnabledUtilityZoomIt policy
+# value is removed below.
 $policy = 'HKLM:\SOFTWARE\Policies\PowerToys'
 $ptData = "$env:LOCALAPPDATA\Microsoft\PowerToys"
 $fzData = "$ptData\FancyZones"
@@ -37,7 +41,7 @@ $fzData = "$ptData\FancyZones"
 # to change DPI scale or layout ratios without touching code.
 $configPath = Join-Path $PSScriptRoot 'powertoys.json'
 if (-not (Test-Path $configPath)) { throw "config not found: $configPath" }
-$config = Get-Content $configPath -Raw | ConvertFrom-Json
+$config = Get-Content $configPath -Raw -Encoding UTF8 | ConvertFrom-Json
 $monitorModel = $config.monitorModel
 $dpiTarget = $config.dpiScalePercent
 $dpiScaleRel = $config.dpiScaleRel   # steps above the recommended scale for this monitor
@@ -89,13 +93,15 @@ function Sync-PowerToysSetting {
     if (-not $settings.enabled) {
         $settings | Add-Member -NotePropertyName enabled -NotePropertyValue ([pscustomobject]@{}) -Force
     }
-    if ($settings.enabled.FancyZones -ne $true) {
-        $settings.enabled | Add-Member -NotePropertyName FancyZones -NotePropertyValue $true -Force
-        $dirty = $true
+    foreach ($utility in @('FancyZones', 'ZoomIt', 'Workspaces')) {
+        if ($settings.enabled.$utility -ne $true) {
+            $settings.enabled | Add-Member -NotePropertyName $utility -NotePropertyValue $true -Force
+            $dirty = $true
+        }
     }
     if ($dirty) {
         Write-JsonFile $path $settings
-        Write-LogConsole 'setup-powertoys' 'PowerToys settings: startup on, FancyZones enabled'
+        Write-LogConsole 'setup-powertoys' 'PowerToys settings: startup on, FancyZones, ZoomIt and Workspaces enabled'
     }
     # Autostart registration (the settings flag alone does not register it)
     $exe = "$env:ProgramFiles\PowerToys\PowerToys.exe"
@@ -200,14 +206,9 @@ function Sync-FancyZonesLayout($Monitor) {
 
 function Sync-MonitorDpi($Monitor) {
     if (-not $Monitor) { return }
-    # Registry DpiValue is the step offset from the recommended scale
-    $perMonitor = 'HKCU:\Control Panel\Desktop\PerMonitorSettings'
-    $key = Get-ChildItem $perMonitor -ErrorAction SilentlyContinue |
-        Where-Object { $_.PSChildName -like "$($Monitor.Code)*" } | Select-Object -First 1
-    if ($key -and (Get-ItemProperty $key.PSPath).DpiValue -eq $dpiScaleRel) {
-        Write-LogConsole 'setup-powertoys' "Monitor $monitorModel DPI already $dpiTarget%"
-        return
-    }
+    # Do not trust the registry DpiValue: after a reboot it can stay at the
+    # target step while Windows displays the recommended scale. Compare
+    # against the actual current scale from DisplayConfig instead.
     # Undocumented DisplayConfig DPI scale packets; needs the interactive session
     Add-Type -TypeDefinition @'
 using System;
@@ -234,10 +235,14 @@ public static class SilentDispCfg {
     [StructLayout(LayoutKind.Sequential)] public struct DPI_SCALE_SET {
         public DEV_HEADER header; public int scaleRel;
     }
+    [StructLayout(LayoutKind.Sequential)] public struct DPI_SCALE_GET {
+        public DEV_HEADER header; public int minScaleRel; public int curScaleRel; public int maxScaleRel;
+    }
     [DllImport("user32.dll")] public static extern int GetDisplayConfigBufferSizes(uint flags, out uint numPath, out uint numMode);
     [DllImport("user32.dll")] public static extern int QueryDisplayConfig(uint flags, ref uint numPath, [Out] PATH_INFO[] paths, ref uint numMode, [Out] MODE_INFO[] modes, IntPtr topologyId);
     [DllImport("user32.dll")] public static extern int DisplayConfigGetDeviceInfo(ref TARGET_NAME request);
     [DllImport("user32.dll")] public static extern int DisplayConfigSetDeviceInfo(ref DPI_SCALE_SET request);
+    [DllImport("user32.dll")] public static extern int DisplayConfigGetDeviceInfo(ref DPI_SCALE_GET request);
 }
 '@
     $numPath = 0; $numMode = 0
@@ -259,6 +264,16 @@ public static class SilentDispCfg {
         $tn.header = $h
         [void][SilentDispCfg]::DisplayConfigGetDeviceInfo([ref]$tn)
         if ($tn.monitorFriendlyDeviceName -ne $monitorModel) { continue }
+        $dg = New-Object 'SilentDispCfg+DPI_SCALE_GET'
+        $h3 = New-Object 'SilentDispCfg+DEV_HEADER'
+        $h3.type = -3; $h3.size = [Runtime.InteropServices.Marshal]::SizeOf($dg)
+        $h3.adapterId = $p.sourceInfo.adapterId; $h3.id = $p.sourceInfo.id
+        $dg.header = $h3
+        $rc = [SilentDispCfg]::DisplayConfigGetDeviceInfo([ref]$dg)
+        if ($rc -eq 0 -and $dg.curScaleRel -eq $dpiScaleRel) {
+            Write-LogConsole 'setup-powertoys' "Monitor $monitorModel DPI already $dpiTarget%"
+            return
+        }
         $ds = New-Object 'SilentDispCfg+DPI_SCALE_SET'
         $h2 = New-Object 'SilentDispCfg+DEV_HEADER'
         $h2.type = -4; $h2.size = [Runtime.InteropServices.Marshal]::SizeOf($ds)
@@ -274,16 +289,154 @@ public static class SilentDispCfg {
     Write-LogConsole 'setup-powertoys' "WARN monitor $monitorModel not in active display paths, DPI skipped"
 }
 
+# Guarantee the Workspaces set defined in powertoys.json (workspace section).
+# The definition in git holds only app name, app user model id and position;
+# monitor configuration and packaged-app paths are captured on this device
+# with the snapshot tool, so nothing device-specific is committed.
+function Sync-Workspace {
+    $def = $config.workspace
+    if (-not $def) { return }
+    $wsDir = "$ptData\Workspaces"
+    $wsFile = "$wsDir\workspaces.json"
+    $tempFile = "$wsDir\temp-workspaces.json"
+    $snapExe = "$env:ProgramFiles\PowerToys\PowerToys.WorkspacesSnapshotTool.exe"
+    if (-not (Test-Path $snapExe)) { $snapExe = "$env:LOCALAPPDATA\PowerToys\PowerToys.WorkspacesSnapshotTool.exe" }
+    if (-not (Test-Path $snapExe)) {
+        Write-LogConsole 'setup-powertoys' 'WARN Workspaces snapshot tool not found, set not synced'
+        return
+    }
+    New-Item -ItemType Directory -Force $wsDir | Out-Null
+    Remove-Item $tempFile -ErrorAction SilentlyContinue
+    $snap = Start-Process $snapExe -PassThru
+    if (-not $snap.WaitForExit(30000)) { $snap.Kill(); Write-LogConsole 'setup-powertoys' 'WARN Workspaces snapshot timeout, set not synced'; return }
+    if (-not (Test-Path $tempFile)) { Write-LogConsole 'setup-powertoys' 'WARN Workspaces snapshot missing, set not synced'; return }
+    # Captured Korean app names may be CP949; try strict UTF-8 first
+    $rawBytes = [IO.File]::ReadAllBytes($tempFile)
+    try { $raw = (New-Object Text.UTF8Encoding($false, $true)).GetString($rawBytes) }
+    catch { $raw = [Text.Encoding]::GetEncoding(949).GetString($rawBytes) }
+    $captured = $raw | ConvertFrom-Json
+
+    $apps = @()
+    foreach ($want in $def.applications) {
+        $hit = @($captured.applications | Where-Object { $_.'app-user-model-id' -eq $want.appUserModelId } | Select-Object -First 1)
+        if ($hit) {
+            $app = $hit[0]
+            $app.title = $want.application
+        } else {
+            $app = [pscustomobject][ordered]@{
+                id = '{' + [guid]::NewGuid().ToString().ToUpper() + '}'
+                application = $want.application
+                'application-path' = $(if ($want.applicationPath) { [Environment]::ExpandEnvironmentVariables($want.applicationPath) } else { '' })
+                title = $want.application
+                'package-full-name' = ''
+                'app-user-model-id' = $want.appUserModelId
+                'pwa-app-id' = ''
+                'command-line-arguments' = ''
+                'is-elevated' = $false
+                'can-launch-elevated' = $true
+                minimized = $false
+                maximized = $false
+                position = $null
+                monitor = 0
+                version = '1'
+            }
+        }
+        if ($want.applicationPath) { $app.'application-path' = [Environment]::ExpandEnvironmentVariables($want.applicationPath) }
+        $app.position = [pscustomobject]@{ X = $want.position.x; Y = $want.position.y; width = $want.position.width; height = $want.position.height }
+        $app.monitor = $want.monitor
+        $app.maximized = [bool]$want.maximized
+        $app.minimized = $false
+        $apps += $app
+    }
+
+    $existing = @()
+    $current = $null
+    if (Test-Path $wsFile) {
+        $existing = @((Read-JsonFile $wsFile).workspaces)
+        $current = $existing | Where-Object { $_.name -eq $def.name } | Select-Object -First 1
+    }
+    $same = $false
+    if ($current -and @($current.applications).Count -eq $apps.Count) {
+        $same = $true
+        foreach ($want in $def.applications) {
+            $cur = $current.applications | Where-Object { $_.'app-user-model-id' -eq $want.appUserModelId } | Select-Object -First 1
+            if (-not $cur -or $cur.monitor -ne $want.monitor -or $cur.maximized -ne [bool]$want.maximized -or
+                $cur.position.X -ne $want.position.x -or $cur.position.Y -ne $want.position.y -or
+                $cur.position.width -ne $want.position.width -or $cur.position.height -ne $want.position.height) { $same = $false }
+        }
+    }
+    # PowerToys rewrites this file as one line; restore the indented form
+    if ($same -and (Get-Content $wsFile -Raw -Encoding UTF8) -notmatch "`n") { $same = $false }
+    if (-not $same) {
+        $project = [pscustomobject][ordered]@{
+            id = $(if ($current) { $current.id } else { '{' + [guid]::NewGuid().ToString().ToUpper() + '}' })
+            'creation-time' = $(if ($current) { $current.'creation-time' } else { [int][DateTimeOffset]::UtcNow.ToUnixTimeSeconds() })
+            name = $def.name
+            'is-shortcut-needed' = $true
+            'move-existing-windows' = [bool]$def.moveExistingWindows
+            'monitor-configuration' = $captured.'monitor-configuration'
+            applications = $apps
+        }
+        $others = @($existing | Where-Object { $_.name -ne $def.name })
+        Write-JsonFile $wsFile ([ordered]@{ workspaces = @($others + $project) })
+        Write-LogConsole 'setup-powertoys' "Workspaces set '$($def.name)' synced ($($apps.Count) apps)"
+    }
+
+    if ($def.shortcutName) {
+        $lnk = Join-Path ([Environment]::GetFolderPath('Desktop')) "$($def.shortcutName).lnk"
+        $cli = "$env:ProgramFiles\PowerToys\PowerToys.WorkspacesCLI.exe"
+        if (-not (Test-Path $cli)) { $cli = "$env:LOCALAPPDATA\PowerToys\PowerToys.WorkspacesCLI.exe" }
+        $needLnk = $true
+        if (Test-Path $lnk) {
+            $shell = New-Object -ComObject WScript.Shell
+            $cur = $shell.CreateShortcut($lnk)
+            if ($cur.TargetPath -eq $cli -and $cur.Arguments -eq "launch --name $($def.name) --timeout 60") { $needLnk = $false }
+        }
+        if ($needLnk) {
+            $shell = New-Object -ComObject WScript.Shell
+            $sc = $shell.CreateShortcut($lnk)
+            $sc.TargetPath = $cli
+            $sc.Arguments = "launch --name $($def.name) --timeout 60"
+            $sc.Save()
+            $script:changed++
+            Write-LogConsole 'setup-powertoys' "Workspaces shortcut '$($def.shortcutName).lnk' created"
+        }
+    }
+}
+
+
+function Confirm-LogonSyncTask {
+    # Windows can revert the monitor scale on reboot while the saved value
+    # stays, so re-run the sync part at every logon (headless, no focus).
+    $taskName = 'silent-powertoys-sync'
+    $scriptPath = Join-Path $PSScriptRoot 'setup-powertoys.ps1'
+    $arg = "--headless powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$scriptPath`" -SyncOnly"
+    $existing = Get-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue
+    if ($existing -and $existing.Actions[0].Execute -eq 'conhost.exe' -and $existing.Actions[0].Arguments -eq $arg) { return }
+    $action = New-ScheduledTaskAction -Execute 'conhost.exe' -Argument $arg
+    $trigger = New-ScheduledTaskTrigger -AtLogOn -User $env:USERNAME
+    $trigger.Delay = 'PT30S'
+    $principal = New-ScheduledTaskPrincipal -UserId $env:USERNAME -LogonType Interactive -RunLevel Limited
+    Register-ScheduledTask -TaskName $taskName -Action $action -Trigger $trigger -Principal $principal -Force | Out-Null
+    $script:changed++
+    Write-LogConsole 'setup-powertoys' "Logon sync task $taskName registered"
+}
+
+if (-not $SyncOnly) {
 # Already installed (machine-wide or per-user; the machine-wide installer fails over a per-user one)
 $installed = (Test-Path "$env:ProgramFiles\PowerToys\PowerToys.exe") -or (Test-Path "$env:LOCALAPPDATA\PowerToys\PowerToys.exe")
 
 # Settings first, so the installer's first launch already sees them
 $values = Get-ItemProperty $policy -ErrorAction SilentlyContinue
-if ($values.DoNotShowWhatsNewAfterUpdates -ne 1 -or $values.ConfigureEnabledUtilityZoomIt -ne 1) {
+if ($values.DoNotShowWhatsNewAfterUpdates -ne 1 -or $null -ne $values.ConfigureEnabledUtilityZoomIt) {
     try {
         if (-not (Test-Path $policy)) { New-Item $policy | Out-Null }
-        Set-ItemProperty $policy DoNotShowWhatsNewAfterUpdates 1 -Type DWord
-        Set-ItemProperty $policy ConfigureEnabledUtilityZoomIt 1 -Type DWord
+        if ($values.DoNotShowWhatsNewAfterUpdates -ne 1) {
+            Set-ItemProperty $policy DoNotShowWhatsNewAfterUpdates 1 -Type DWord
+        }
+        if ($null -ne $values.ConfigureEnabledUtilityZoomIt) {
+            Remove-ItemProperty $policy -Name ConfigureEnabledUtilityZoomIt
+        }
         $script:changed++
     } catch {
         Write-LogConsole 'setup-powertoys' "WARN PowerToys policy not written (admin required): $($_.Exception.Message)"
@@ -311,11 +464,15 @@ if (-not $installed) {
     Write-LogConsole 'setup-powertoys' "PowerToys $($release.tag_name) installed"
 }
 
+}
+
 # Guaranteed desktop settings (repair only what differs, every run)
-Sync-PowerToysSetting
+if (-not $SyncOnly) { Sync-PowerToysSetting }
 $monitor = Get-TargetMonitor
 Sync-FancyZonesLayout $monitor
 Sync-MonitorDpi $monitor
+Sync-Workspace
+Confirm-LogonSyncTask
 
 if ($script:changed -eq 0) {
     # PowerToys keeps itself up to date

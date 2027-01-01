@@ -914,6 +914,8 @@ $timer.Stop(); $timer.Dispose()
     })
     $tuiItem = $menu.Items.Add('TUI 열기')
     $tuiItem.Add_Click({ Open-Tui })
+    $layoutItem = $menu.Items.Add('🧩 레이아웃 바로잡기 (Ctrl+Alt+W)')
+    $layoutItem.Add_Click({ Invoke-LayoutFix })
     # YouTube singleton (tools/silent-hub/youtube/youtube-singleton.ps1): play focuses the existing YouTube
     # tab or opens the configured autoplay URL once; pause uses the
     # Windows media session so focus is not stolen.
@@ -1223,9 +1225,46 @@ $bootCfg = Get-TrayConfig
 if ($null -ne $bootCfg -and $null -ne $bootCfg.youtube -and $null -ne $bootCfg.youtube.adSkip -and $bootCfg.youtube.adSkip.enabled) {
     Start-AdSkipWatcher
 }
+function Invoke-LayoutFix {
+    # PowerToys Workspaces: put the work-set windows back in place.
+    # Already-running apps are moved, not relaunched (move-existing-windows).
+    try {
+        $cfg = Get-TrayConfig
+        $wsName = 'work-set'
+        if ($null -ne $cfg -and $null -ne $cfg.layoutFix -and $cfg.layoutFix.workspace) { $wsName = [string]$cfg.layoutFix.workspace }
+        $cli = "$env:ProgramFiles\PowerToys\PowerToys.WorkspacesCLI.exe"
+        if (-not (Test-Path -LiteralPath $cli)) { Show-TrayNotice 'PowerToys WorkspacesCLI를 찾지 못했습니다.' 'Warning'; return }
+        Start-Process conhost.exe -ArgumentList '--headless', $cli, 'launch', '--name', $wsName, '--timeout', '60'
+    } catch { Write-TrayError 'layout-fix' $_ }
+}
+
+# Global hotkey Ctrl+Alt+W for Invoke-LayoutFix (hidden message window)
+Add-Type -ReferencedAssemblies System.Windows.Forms -TypeDefinition @"
+using System;
+using System.Runtime.InteropServices;
+using System.Windows.Forms;
+public class LayoutFixHotkeyForm : Form {
+  [DllImport("user32.dll")] public static extern bool RegisterHotKey(IntPtr hWnd, int id, uint fsModifiers, uint vk);
+  [DllImport("user32.dll")] public static extern bool UnregisterHotKey(IntPtr hWnd, int id);
+  public event EventHandler HotkeyPressed;
+  protected override void WndProc(ref Message m) {
+    if (m.Msg == 0x0312 && HotkeyPressed != null) HotkeyPressed(this, EventArgs.Empty);
+    base.WndProc(ref m);
+  }
+  protected override void SetVisibleCore(bool value) { base.SetVisibleCore(false); }
+}
+"@
+$script:hotkeyForm = New-Object LayoutFixHotkeyForm
+$script:hotkeyForm.Add_HotkeyPressed({ Invoke-LayoutFix })
+# MOD_ALT 0x0001 | MOD_CONTROL 0x0002 | MOD_NOREPEAT 0x4000, VK_W 0x57
+if (-not [LayoutFixHotkeyForm]::RegisterHotKey($script:hotkeyForm.Handle, 1, 0x4003, 0x57)) {
+    Write-LogConsole 'silent-hub' 'WARN Ctrl+Alt+W hotkey registration failed (already in use?)'
+}
+
 Sync-TrayIcon
 Write-LogConsole 'silent-hub' "tray started services=$($script:services.Count) monitor_port=$script:monitorPort"
 [System.Windows.Forms.Application]::Run()
+try { [LayoutFixHotkeyForm]::UnregisterHotKey($script:hotkeyForm.Handle, 1) | Out-Null; $script:hotkeyForm.Dispose() } catch { Write-Verbose $_.Exception.Message }
 Stop-AdSkipWatcher
 Stop-MonitorServer
 $timer.Stop(); $timer.Dispose()

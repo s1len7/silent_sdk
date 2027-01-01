@@ -48,8 +48,7 @@ python3 -m unittest discover -s tools/silent-hub/tests
    ```
 3. 커밋 메시지 · PR 제목 · 본문 · 이슈 · 이슈 댓글은 **영어**로 쓴다 (`.githooks/commit-msg`가 새 커밋 메시지의 한글 · CJK 문자를 막고, GitHub의 `Merge …` · `Revert "…"` 제목 줄과 주석 줄은 예외로 둔다).
 4. `Co-Authored-By: Claude` 같은 **AI 공동 작성자 줄을 넣지 않는다**.
-5. PR을 열 때 [PR 템플릿](.github/pull_request_template.md)을 채우고 변경 범위 · 검증 결과 · 미확인 사항을 적는다.
-6. **CI와 CodeRabbit을 기다린다.** 필수 상태 검사가 통과하고 CodeRabbit 리뷰 코멘트를 확인 · 반영한 뒤에만 병합한다. 병합된 브랜치는 자동 삭제된다.
+5. **CI와 CodeRabbit을 기다린다.** 필수 상태 검사가 통과하고 CodeRabbit 리뷰 코멘트를 확인 · 반영한 뒤에만 병합한다. 병합된 브랜치는 자동 삭제된다.
    - 필수 검사: `bash syntax, line endings, ShellCheck` · `PSScriptAnalyzer` · `docker compose config` · `broken text and headless check` · `Python unit tests` · `Secret scan (gitleaks)` · `Bandit (high severity and confidence)` · `Agent config audit (agentaudit)`
    - 함께 도는 검사: `Workflow syntax check (actionlint)` · `Workflow security audit (zizmor)` · `CodeRabbit`
 

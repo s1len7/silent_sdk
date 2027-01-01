@@ -14,6 +14,7 @@
 | [guides/software-testing.md](guides/software-testing.md) | 소프트웨어 테스팅 기초 (`Verification`·`Validation`)와 `Pickle`/`Muse` 담당 기준 |
 | [guides/web-service-connection-methods.md](guides/web-service-connection-methods.md) | 웹 서비스 연결 방식 비교 (웹훅·API 키·OAuth·기본 커넥터·MCP·브라우저 세션의 제약·장단점·토큰 소모) |
 | [guides/runtime-requirements.md](guides/runtime-requirements.md) | 런타임·도구 요구사항 단일 정본 (Python·Pillow·ShellCheck·PSScriptAnalyzer·Node·Bun·Go·gh·bw, 로컬 vs CI) |
+| [guides/container-images-oss.md](guides/container-images-oss.md) | compose가 쓰는 컨테이너 이미지 53종의 공식 사이트·GitHub 저장소·라이선스 단일 표 |
 | [guides/pr-labeling-and-size.md](guides/pr-labeling-and-size.md) | PR 크기(`size/*`)·영역(`area/*`) 자동 라벨 설계: 변경 줄 수 기준·경로 매핑·`.github/labeler.yml`·워크플로 복사용 조각 |
 | [guides/setup-idempotency-contract.md](guides/setup-idempotency-contract.md) | 셋업 스크립트 멱등성 계약(`--dry-run`·`-CheckOnly`·`SKIP` 종료 코드 3)과 기존 `devices/*/setup*` 지원 현황 |
 | [index.html](index.html) | 외부 서비스·에이전트 의존성 관제판 (GitHub Pages, `tools/gen-llms-txt/gen_deps.py` 생성) |

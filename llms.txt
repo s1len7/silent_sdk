@@ -132,6 +132,7 @@
 - [agent-report-template](docs/guides/agent-report-template.md): AI 에이전트 보고서 · 공지 양식 (서면 · 채팅 · 공지)
 - [cicd-cheatsheet](docs/guides/cicd-cheatsheet.md): CI/CD 개념 정리 치트시트
 - [concurrency](docs/guides/concurrency.md): 동시성 기초 — 동기·비동기·병렬
+- [container-images-oss](docs/guides/container-images-oss.md): 컨테이너 이미지 오픈소스 출처·라이선스
 - [design-patterns](docs/guides/design-patterns.md): 디자인 패턴 — `silent_sdk` 예시로 보기
 - [pr-labeling-and-size](docs/guides/pr-labeling-and-size.md): PR 크기·영역 자동 라벨 설계
 - [release-notes-automation](docs/guides/release-notes-automation.md): 릴리스 노트·CHANGELOG 자동화 설계
