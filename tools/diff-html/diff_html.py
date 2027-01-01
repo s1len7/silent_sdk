@@ -13,6 +13,7 @@
 """
 
 import argparse
+import re
 import shutil
 import subprocess
 import sys
@@ -58,16 +59,31 @@ def diff2html_command() -> list[str]:
     raise SystemExit("diff2html not found. Run setup-diff2html.ps1 or install diff2html-cli")
 
 
+def default_task(repo: Path) -> str:
+    """현재 브랜치(분리 HEAD면 짧은 커밋 해시)에서 작업별 출력 폴더 이름을 만든다."""
+    ref = run_git(repo, ["rev-parse", "--abbrev-ref", "HEAD"]).decode("utf-8", "replace").strip()
+    if not ref or ref == "HEAD":
+        ref = run_git(repo, ["rev-parse", "--short", "HEAD"]).decode("utf-8", "replace").strip() or "task"
+    slug = re.sub(r"[^A-Za-z0-9._-]+", "-", ref).strip("-")
+    return slug or "task"
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="git diff를 색상 HTML로 만든다")
     parser.add_argument("--repo", default=".", help="저장소 경로 (기본: 현재 폴더)")
     parser.add_argument("--base", default="HEAD", help="비교 기준 (기본: HEAD)")
-    parser.add_argument("--output", help="출력 HTML (기본: <repo>/tmp/diff-html/diff-preview.html)")
+    parser.add_argument(
+        "--output",
+        help="출력 HTML (기본: <repo>/tmp/diff-html-<작업명>/diff-preview.html, 작업명은 현재 브랜치)",
+    )
     parser.add_argument("paths", nargs="*", help="대상 경로 (기본: 전체)")
     args = parser.parse_args()
 
     repo = Path(args.repo).resolve()
-    output = Path(args.output).resolve() if args.output else repo / "tmp" / "diff-html" / "diff-preview.html"
+    if args.output:
+        output = Path(args.output).resolve()
+    else:
+        output = repo / "tmp" / f"diff-html-{default_task(repo)}" / "diff-preview.html"
 
     patch = collect_patch(repo, args.base, args.paths)
     if not patch.strip():
