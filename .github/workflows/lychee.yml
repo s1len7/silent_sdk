@@ -1,0 +1,23 @@
+name: lychee
+
+# External link checking. Relative links stay covered by
+# .githooks/check-links.sh in pre-commit/static-checks; this workflow
+# only adds http(s) checking, weekly and on demand, so transient
+# external outages do not block pull requests.
+on:
+  schedule:
+    - cron: "0 19 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  link-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2
+        with:
+          args: --no-progress --exclude-path .agents/skills './**/*.md'
+          fail: true

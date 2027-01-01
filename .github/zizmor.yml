@@ -1,9 +1,3 @@
-# zizmor 예외 목록. pinact 단계에서 액션을 SHA 고정하며 하나씩 지운다.
-rules:
-  unpinned-uses:
-    # 태그 고정 액션 12건. SHA 일괄 고정은 pinact 별도 단계에서 처리한다.
-    ignore:
-      - dependabot-auto-merge.yml
-      - security.yml
-      - static-checks.yml
-      - version-tag.yml
+# zizmor configuration. All workflow actions are pinned to full commit
+# SHAs (Dependabot keeps them updated), so no unpinned-uses ignores.
+rules: {}
