@@ -1,0 +1,201 @@
+# control-chat-ui
+
+Windows 데스크톱 채팅 앱(`Pickle`, `Muse`, `ChatGPT`, `Claude` 등)을 **전송 방식(`backends/`) × 앱 설정(`profiles/`)**으로 분리해 붙이는 공통 UI 자동화(UIA) MCP 서버 및 CLI다. 새 앱은 `profiles/<이름>.json` 1개만 추가하면 된다.
+
+## 구조
+
+- `server.py`: 공통 MCP·CLI·프로필 로더
+- `control_chat_ui.ps1`: 프로필 기반 통합 워커 (`uia_patterns` 비포커스 + `legacy`)
+- [`backends/`](backends/README.md): 전송 방식별 워커 (`legacy_focus.ps1` — 기존 `Pickle` 세션 워커)
+- `profiles/`: 앱별 셀렉터·규칙 JSON (`muse.json`, `pickle.json`, `kakao.json`)
+- `agent_aliases.py`: 창 제목 별칭 정본(`config/agent-aliases.json`) 로더. 한·영 이름(`Pickle`/`피클` 등) 매칭에만 쓴다
+- `backends/kakao_win32.py`: 카카오톡 전용 읽기 전용 백엔드 (agent-kakao MIT 기반, 출처는 파일 머리말)
+
+## 지원 프로필 (`profiles/`)
+
+| 프로필 | 대상 앱 | 비고 |
+| --- | --- | --- |
+| `pickle` | `Pickle.Desktop` MSIX (`PickleWindows`) | Pickle 셀렉터 (포커스+클립보드 레거시 백엔드) |
+| `muse` | `Facebook.Muse` MSIX (`Muse.Root`, WebView2) | `webview2` 자식 프로세스 렌더 호스트 UIA + `uia_patterns` 비포커스 전송 |
+| `kakao` | 카카오톡 PC (`KakaoTalk`) | 읽기 전용. `backend: kakao_win32`, `send_enabled: false`. 방은 `rooms` 허용 목록(별칭+정확한 제목)만 읽는다 |
+
+새 앱(예: `chatgpt.json`, `claude.json`)을 추가할 때는 `profiles/<이름>.json` 파일 1개만 만들면 된다. 창 제목으로 창을 찾을 때(프로세스 이름·설치 경로·`window_title_regex`로 못 찾았을 때)는 `config/agent-aliases.json`에서 프로필 이름의 한·영 별칭을 읽어 매칭하므로, 새 프로필을 추가하면 그 이름의 별칭도 레지스트리에 등록한다.
+
+## 도구
+
+| 도구 | 하는 일 |
+| --- | --- |
+| `chat_status` | 패키지 설치 여부, 실행 창 제목/PID, 한도 상태, 전송 가능 여부 |
+| `chat_inspect` | 창 UIA 컨트롤 요약 덤프 (최대 150개, 셀렉터 검증용) |
+| `chat_read` | 최근 채팅 텍스트 행 `count`개 읽기 (1~50, 기본 10) |
+| `chat_list_rooms` | 사이드바 방 목록 조회 (프로필 `rooms.button_name_regex`, muse 적용) |
+| `chat_select_room` | 방 제목으로 전환 (`InvokePattern`, 비포커스) |
+| `chat_send` | 메시지 전송 후 화면 확인 (창 포커스·클립보드 덮어쓰기 주의) |
+
+## 사용법
+
+```powershell
+# CLI 모드 (remote-mcp /mcp 화이트리스트에서 호출)
+python tools/silent-hub/control-chat-ui/server.py --cli profiles
+python tools/silent-hub/control-chat-ui/server.py --cli status --profile muse
+python tools/silent-hub/control-chat-ui/server.py --cli inspect --profile muse --limit 60
+python tools/silent-hub/control-chat-ui/server.py --cli read --profile muse --count 10
+python tools/silent-hub/control-chat-ui/server.py --cli send --profile muse --text "hello"
+python tools/silent-hub/control-chat-ui/server.py --cli voice --profile muse
+python tools/silent-hub/control-chat-ui/server.py --cli voice --profile pickle
+
+웨이크워드로 음성인식 바로 켜기 (`wakeword.py`, openWakeWord):
+
+```powershell
+uv run tools/silent-hub/control-chat-ui/wakeword.py --profile muse
+uv run tools/silent-hub/control-chat-ui/wakeword.py --profile pickle --model ok_nabu --threshold 0.5
+uv run tools/silent-hub/control-chat-ui/wakeword.py --profile muse --wav sample.wav --dry-run
+```
+
+마이크로 호출어(기본 `ok_nabu`, "오케이 나부")를 듣다가 감지되면 위 `voice` 액션을 실행해
+대상 앱의 받아쓰기를 켠다. 모델은 openWakeWord 내장 이름이나 직접 학습한
+`.onnx` 경로를 쓴다. 한국어 호출어 모델은 내장돼 있지 않다.
+python tools/silent-hub/control-chat-ui/server.py --cli list-rooms --profile muse
+python tools/silent-hub/control-chat-ui/server.py --cli select-room --profile muse --room silent-sdk
+python tools/silent-hub/control-chat-ui/server.py --cli status --profile kakao
+python tools/silent-hub/control-chat-ui/server.py --cli read --profile kakao
+python tools/silent-hub/control-chat-ui/server.py --cli read --profile kakao --room kb --count 5
+```
+
+## 등록 예시 (로컬 stdio MCP)
+
+```json
+{
+  "mcpServers": {
+    "control-chat-ui": {
+      "command": "python",
+      "args": ["tools/silent-hub/control-chat-ui/server.py", "--profile", "muse"]
+    }
+  }
+}
+```
+
+## 주의
+
+- **기본 전송 경로(`send_mode` 미지정 프로필)**: 창을 앞으로 가져와 포커스하고 클립보드를 덮는 방식이다 (`ShowWindow(hWnd, 9)` + `SetForegroundWindow` + `SendKeys`). 사용자가 `desktop`을 쓰는 중에는 이 경로를 쓰는 `chat_send`를 호출하지 않는다.
+- **비포커스 대안**: 최소화 해제는 `ShowWindow(hWnd, 4)`(`SW_SHOWNOACTIVATE`)로 포커스 없이 시도할 수 있고, 프로필에 `"send_mode": "uia_patterns"`를 두면 `ValuePattern.SetValue`·`InvokePattern.Invoke`로 포커스·클립보드 없이 전송한다 (`muse` 적용, 앱별 지원 여부는 `inspect` 실측 필요). 최소화 상태의 WebView2는 `Invoke`를 무시하므로 `uia_patterns` 전송은 먼저 `ShowWindow(hWnd, 4)`로 활성화 없이 창을 복원한다.
+- **WebView2(Composition) 앱**: `profiles/<이름>.json`에 `"webview2": true`를 두면 앱의 자식 `msedgewebview2.exe` 프로세스가 소유한 숨은 `Chrome_RenderWidgetHostHWND`를 찾아 `WM_GETOBJECT`로 UIA 트리를 읽는다. `--force-renderer-accessibility`나 `--remote-debugging-port`(CDP)는 필요 없다.
+- **비포커스 전송(`send_mode: "uia_patterns"`)**: 입력란 `ValuePattern.SetValue`와 전송 버튼 `InvokePattern.Invoke`로 창 포커스·클립보드·마우스 좌표를 쓰지 않고 전송한다 (`muse` 프로필 적용). WebView2 UIA는 `SetValue` 한 호출이 한 박자 늦게 반영되므로 입력·복원 모두 같은 값을 두 번 호출해 반영하고, 입력 직후 재렌더로 DOM 노드가 교체될 수 있어 전송 버튼을 `Invoke` 직전에 한 번 더 조회한다. 전송 준비 실패는 `input value mismatch`·`send button missing`·`send button not enabled`·`send button not invokable`로 구분해 반환하고, 기존 초안이 있으면 실패 후 원래 값으로 복원한다. 채팅 행은 `chat_row.name_regex`로 고르고 `strip_prefix_regex`로 화자 접두사를 뺄 수 있다. 접두사 없는 최신 말풍선·구성 요소 메시지는 `chat_row.group_rules`의 `class_regex`(선택: `require_button_name_regex`로 메시지 그룹 확인, `exclude_text_regex`로 라벨·토큰 표시 제외)로 읽는다. 기존 프로필은 기본 포커스·클립보드 경로를 유지한다.
+- 앱 업데이트로 UIA 구조가 바뀔 수 있으므로, 전송 실패 시 `inspect`로 실제 컨트롤을 확인한 뒤 해당 `profiles/<이름>.json`만 수정한다.
+- **전송 진단(`diagnostics`)**: `chat_send` 결과에 단계별 진단 배열이 함께 온다 (창·입력란·버튼 발견, 패턴 목록, 포그라운드·포커스, 붙여넣기 후 입력란 일치, 전송 동작, 검증 결과, 클립보드 복원). 본문은 남기지 않고 길이·해시만 기록한다. 레거시 경로는 창을 포그라운드로 못 가져오면 붙여넣기 전에 중단하고, 붙여넣기가 입력란에 닿지 않으면 전송 버튼을 누르지 않고 중단한다. `Pickle` 입력란(`RichEditBox`)은 `Text`·`ScrollItem` 패턴만 있어 비포커스 전송이 불가능하고 레거시 경로만 쓸 수 있다 (2026-12-27 실측).
+
+## 카카오톡 프로필 주의
+
+- 카카오톡은 UIA 컨트롤 트리를 주지 않아 전용 백엔드(`backends/kakao_win32.py`)를 쓴다. 채팅 목록 검색으로 방을 열고, Ctrl+A·Ctrl+C 복사 텍스트를 파싱한다. 방을 열면 읽음 처리된다.
+- 읽기 전용이다. `chat_send`는 서버와 백엔드 양쪽에서 거부한다.
+- `chat_read`에 `room`(별칭 또는 정확한 제목)을 주면 그 방을 읽고, 비우면 허용 목록과 열린 방 목록을 반환한다. 허용 목록에 없는 방은 읽지 않는다.
+- 방 열기는 카카오톡 창을 앞으로 가져온다. 사용자가 desktop을 쓰는 중에는 호출하지 않는다.
+- 카카오톡 26.11 기준(입력칸 클래스 `Edit`, 칩 바 위치 변동 대응). 앱 업데이트로 깨지면 `chat_inspect`로 자식 창 클래스를 확인한다.
+
+
+에이전트 답변을 음성으로 듣기 (`speak.py`, 기본 Edge SunHi 여성 음성, `--engine piper`로 오프라인 Piper 호환):
+
+```powershell
+uv run tools/silent-hub/control-chat-ui/speak.py "작업이 끝났습니다"
+echo "작업이 끝났습니다" | uv run tools/silent-hub/control-chat-ui/speak.py
+uv run tools/silent-hub/control-chat-ui/speak.py --wav out.wav "작업이 끝났습니다"
+```
+
+Piper 한국어 음성 모델(`ko_KR-kss-medium`, 약 63MB)은 처음 한 번 내려받아
+`tools/silent-hub/control-chat-ui/models/`에 둔다. Edge 엔진은 온라인 합성이다.
+
+## 동작 테스트 기록
+
+| 앱 | 테스트한 버전 | 테스트 일시 | 확인한 기능 |
+|---|---|---|---|
+| Muse (`Facebook.Muse`) | 7.19.0.0 | 2026-12-29 | status, inspect, read, voice(받아쓰기 켜기), 웨이크워드 감지 후 받아쓰기 |
+| Pickle (`Pickle.Desktop`) | 2026.1225.2347.0 | 2026-12-29 | status(한도·최소화·로그인 상태), inspect, voice 버튼 감지(한도 중 비활성 차단), 웨이크워드 TTS 안내 |
+| 카카오톡 | 26.11.0.5380 | 2026-12-29 | status(최소화·로그인 상태), 방 목록, 읽기 전용 거부 |
+
+앱이 업데이트되면 이 표의 버전과 일시를 갱신한다.
+
+## 음성 캡션(윈도우 오버레이·TUI 공통)
+
+웨이크워드 진행 단계는 `wakeword.py`의 `set_stage(stage, speaker, text, seconds)`가
+`core.py`의 캡션 계약으로 `tmp/voice-caption.json`에 원자적으로 쓴다. 윈도우 하단
+오버레이(`caption.ps1 -StatePath`)와 TUI Nexus 내부 캡션(`tui.render_nexus_frame`)은
+같은 파일의 `label`·`tone`·`expires_at`을 읽어 문구·점 색(녹음 중만 빨강)·표시 시간이
+같다. 문구·최대 길이(64자)·단계별 표시 시간·줄바꿈 정규화는 `core.py` 한 곳에만 둔다.
+단계는 `listening`·`recording`·`recognizing`·`asking`·`speaking`·`no_speech`·
+`uncertain`·`no_reply`·`unavailable`·`error`이고, `asking`/`speaking`/`recognized`는
+인식된 말을 캡션 뒤에 덧붙인다. TTS 재생이 끝나면 두 화면의 캡션을 함께 지운다.
+윈도우 오버레이 실행은 `core.spawn_caption_window()`·`core.stop_caption_window()`
+공용 헬퍼가 맡는다(이전 창 PID는 `tmp/voice-caption.pid`로 기록해 트리째 닫고,
+MCP 캡션(`remote-mcp/mcp_caption.py`)과 같은 PID 파일을 쓴다).
+
+## 웨이크워드 답변 인지 흐름
+
+답변 도착은 폴링만으로 확인하지 않는다. 프로필 `reply_signal_glob` 파일
+(뮤즈: `%LOCALAPPDATA%/Packages/Facebook.Muse_*/LocalState/HatchEmbedDurableCache/chat-main-transcript.bin`)의
+변경(mtime·크기)을 신호로 쓰고, 내용은 읽지 않는다. 신호가 오면 `read`를 한 번만 돌려
+새 답인지 확인하고, 10초 동안 신호가 없으면 기존 폴링으로 복귀한다.
+이 신호 파일은 메인 대화 전용이다. 2026-12-30 실기 시험에서 사이드 채팅 전송·답장으로는
+갱신되지 않아, 사이드 채팅 답변 인지는 폴링 폴백으로 동작한다.
+
+```mermaid
+sequenceDiagram
+    participant U as 사용자
+    participant W as wakeword.py
+    participant C as caption.ps1 + voice-caption.json
+    participant S as server.py chat_ask
+    participant A as 뮤즈 앱
+    participant F as transcript 캐시 파일
+    participant T as speak.py TTS
+
+    U->>W: "오케이 나부" 발화
+    W->>C: 단계 listening · 캡션 "뮤즈 듣는 중"
+    W->>S: chat_status 확인
+    S->>A: UIA 상태 조회
+    A-->>S: 대화 가능
+    W->>C: 단계 recording · 캡션 "뮤즈 녹음 중"
+    W->>C: 단계 recognizing · 캡션 "뮤즈 인식 중"
+    W->>C: 단계 asking · 캡션 "뮤즈 답변 대기 중 · 인식문"
+    W->>S: chat_ask 테스트 메시지 전송
+    S->>A: 메시지 입력·전송
+    S->>F: 신호 파일 서명 기록 (mtime·크기)
+    A-->>F: 답 도착 시 캐시 파일 갱신
+    F-->>S: 변경 감지 (0.2초 간격 확인)
+    Note over S: 10초 무신호면 폴링 폴백
+    S->>A: read 1회로 새 답 확인
+    A-->>S: 답변 텍스트
+    S-->>W: reply 반환
+    W->>C: 단계 speaking · 캡션 "뮤즈 답변 재생 중 · 인식문"
+    W->>T: 답변 TTS 재생
+    T-->>U: 음성 출력
+```
+
+### 메인 방과 사이드 방 차이
+
+기본값은 메인 방 채팅이다. 프로필 설정 `chat_room.mode`가 `main`(기본)이면
+웨이크워드 트리거 때 `__main__`을 선택해 기본 채팅으로 돌아가고, 답변 인지는
+transcript 파일 신호를 쓴다. `mode`가 `side`이고 `side_room`에 방 제목이 있으면
+그 사이드 방을 선택한다. 사이드 방 읽기는 기능 검증용이며, 신호 파일이 갱신되지
+않아 답변 인지는 2초 폴백 폴링으로 동작한다.
+
+```mermaid
+sequenceDiagram
+    participant W as wakeword.py
+    participant S as server.py
+    participant A as 뮤즈 앱
+    participant F as transcript 캐시 파일
+
+    alt chat_room.mode = main (기본)
+        W->>S: chat_select_room "__main__"
+        S->>A: "기본 채팅으로 돌아가기" 버튼 클릭
+        W->>S: chat_ask 전송
+        A-->>F: 답 도착 시 파일 갱신
+        F-->>S: 변경 감지, read 1회 확인
+    else chat_room.mode = side (검증용)
+        W->>S: chat_select_room side_room 제목
+        S->>A: 사이드 방 버튼 클릭
+        W->>S: chat_ask 전송
+        Note over S,F: 파일 갱신 없음
+        S->>A: 2초 폴백 폴링 read 반복
+        A-->>S: 새 답 확인
+    end
+```

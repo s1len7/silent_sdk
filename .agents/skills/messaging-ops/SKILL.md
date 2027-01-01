@@ -12,4 +12,4 @@ metadata:
 | --- | --- |
 | [references/channel-ops.md](references/channel-ops.md) | Discord·Slack 채널 일일 백업, 아카이브(이름 변경·삭제 금지), 새 채널 생성·안내 게시 자동화 |
 | [references/discord-bot-ops.md](references/discord-bot-ops.md) | Discord 봇 초기 연결(최소 권한 초대, `MESSAGE_CONTENT` 인텐트, 허용 목록)과 운영·장애 진단 |
-| [references/telegram-ops.md](references/telegram-ops.md) | `tools/silent-tray/agent-bridge/telegram`과 장비별 알림 스크립트로 텔레그램 메시지 전송·수정·청소·고정·리액션·파일 전송·명령 메뉴 |
+| [references/telegram-ops.md](references/telegram-ops.md) | `tools/silent-hub/agent-bridge/telegram`과 장비별 알림 스크립트로 텔레그램 메시지 전송·수정·청소·고정·리액션·파일 전송·명령 메뉴 |

@@ -187,13 +187,13 @@ jobs:
         run: |
           set -e
           for d in \
-            tools/silent-tray/agent-bridge/tests \
-            tools/silent-tray/agent-bridge/discord/tests \
-            tools/silent-tray/agent-bridge/agentpeerchat/tests \
-            tools/silent-tray/agent-bridge/reason/tests \
-            tools/silent-tray/control-chat-ui/tests \
+            tools/silent-hub/agent-bridge/tests \
+            tools/silent-hub/agent-bridge/discord/tests \
+            tools/silent-hub/agent-bridge/agentpeerchat/tests \
+            tools/silent-hub/agent-bridge/reason/tests \
+            tools/silent-hub/control-chat-ui/tests \
             tools/cron-watch/tests \
-            tools/silent-tray/remote-mcp/tests \
+            tools/silent-hub/remote-mcp/tests \
             tests \
             devices/silent-oracle-1/projects/a1-capacity-alert; do
             echo "== $d"

@@ -7,7 +7,7 @@
 #     -> providers.agent-bridge in %LOCALAPPDATA%\hermes\config.yaml
 #        (key_env AGENT_BRIDGE_API_KEY in %LOCALAPPDATA%\hermes\.env)
 #     -> agent-bridge middleware on 127.0.0.1 (agent-bridge logon task,
-#        tools/silent-tray/agent-bridge/config.json token and enabled models)
+#        tools/silent-hub/agent-bridge/config.json token and enabled models)
 #     -> junie / kilo adapters, freebuff adapter -> freebuff-bridge (7799)
 # The old provider name custom:agent-relay is migrated to
 # custom:agent-bridge: the agent-relay block and its .env keys are removed.
@@ -42,7 +42,7 @@ $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot '..\..\_shared\lib-autostart.ps1')
 $module = 'setup-hermes-agent-bridge'
 $repoRoot = Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $PSScriptRoot))
-$bridgeDir = Join-Path $repoRoot 'tools\silent-tray\agent-bridge'
+$bridgeDir = Join-Path $repoRoot 'tools\silent-hub\agent-bridge'
 $bridgeConfigPath = Join-Path $bridgeDir 'config.json'
 $bridgeExamplePath = Join-Path $bridgeDir 'config.example.json'
 $hermesHome = if ($env:HERMES_HOME) { $env:HERMES_HOME } else { Join-Path $env:LOCALAPPDATA 'hermes' }
@@ -570,13 +570,13 @@ function Sync-HermesEnvToken([string]$Token) {
 
 # The freebuff model answers only while the separate freebuff-bridge task
 # serves its endpoint. Installing that bridge stays optional
-# (tools/silent-tray/agent-bridge/setup-freebuff-bridge.ps1); when its task exists and
+# (tools/silent-hub/agent-bridge/setup-freebuff-bridge.ps1); when its task exists and
 # is enabled, this step starts it if it stopped. A disabled task is the
 # user's intentional off and is left alone.
 function Sync-FreebuffBridge([string]$BridgeUrl) {
     $task = Get-ScheduledTask -TaskName 'freebuff-bridge' -ErrorAction SilentlyContinue
     if (-not $task) {
-        Write-LogConsole $module 'freebuff-bridge task not found; the freebuff model will not answer until tools/silent-tray/agent-bridge/setup-freebuff-bridge.ps1 is run'
+        Write-LogConsole $module 'freebuff-bridge task not found; the freebuff model will not answer until tools/silent-hub/agent-bridge/setup-freebuff-bridge.ps1 is run'
         $script:dependencyWarning = $true
         return $false
     }

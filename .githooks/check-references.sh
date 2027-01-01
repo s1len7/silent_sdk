@@ -4,7 +4,7 @@
 # 사용법: check-references.sh [저장소 루트]  (생략하면 현재 폴더)
 #
 # 검사 대상:
-#   1. tools/silent-tray/tray-config.json의 "source" 폴더
+#   1. tools/silent-hub/tray-config.json의 "source" 폴더
 #   2. 추적 파일 안에 적힌 tools/... , devices/... 경로 중
 #      확장자가 있거나 /로 끝나는 것 (자리표시자 <...>와 * 포함은 제외)
 
@@ -13,7 +13,7 @@ cd "$root" || exit 1
 fail=0
 checked=0
 
-config="tools/silent-tray/tray-config.json"
+config="tools/silent-hub/tray-config.json"
 if [ -f "$config" ]; then
     sources=$(grep -oE '"source"[[:space:]]*:[[:space:]]*"[^"]+"' "$config" |
         sed -E 's/.*"source"[[:space:]]*:[[:space:]]*"//; s/"$//' | sort -u)

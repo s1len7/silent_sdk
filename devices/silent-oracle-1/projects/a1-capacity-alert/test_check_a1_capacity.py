@@ -88,7 +88,7 @@ class CapacityAlertTests(unittest.TestCase):
                          "existing_a1_instance")
         notifier.assert_called_once()
 
-    def test_telegram_credentials_uses_shared_silent_tray_bridge(self):
+    def test_telegram_credentials_uses_shared_silent_hub_bridge(self):
         env_file = pathlib.Path(self.temp.name) / ".telegram-notify"
         env_file.write_text(
             "TELEGRAM_BOT_TOKEN=123:abc\nTELEGRAM_ALLOW_CHAT_IDS=456,789\n",

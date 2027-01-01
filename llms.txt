@@ -154,8 +154,8 @@
 - [quick-tunnel](tools/quick-tunnel/README.md): quick-tunnel
 - [reverse-api-engineer](tools/reverse-api-engineer/README.md): reverse-api-engineer
 - [safe-delete](tools/safe-delete/README.md): safe-delete
+- [silent-hub](tools/silent-hub/README.md): silent-hub
 - [silent-log](tools/silent-log/README.md): silent-log
-- [silent-tray](tools/silent-tray/README.md): silent-tray
 - [silent-update-repository](tools/silent-update-repository/README.md): silent-update-repository
 - [skip-audit](tools/skip-audit/README.md): skip-audit
 - [ssh-key-backup](tools/ssh-key-backup/README.md): ssh-key-backup

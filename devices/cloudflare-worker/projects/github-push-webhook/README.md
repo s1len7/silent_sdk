@@ -52,4 +52,4 @@ node --test test-worker.mjs
 - `wrangler.toml`·`.wrangler/`·`wrangler-account.json`은 `.gitignore`에 등록돼 있다. 커밋하지 않는다.
 - `LOCAL_UPDATE_URL`은 예시(`https://local-update.example.com/update`)가 아니라 실제 수신 주소를 secret으로 넣는다.
 - Cloudflare 토큰은 Vaultwarden `CLOUDFLARE_API_TOKEN` 항목을 쓰고 저장소·채팅에 적지 않는다.
-- 이 Worker는 알림만 넘긴다. 실제로 안전하게 당기는 일은 `tools/silent-tray/safe_pull.py`가 맡는다(깨끗하고 뒤처졌을 때만 fast-forward).
+- 이 Worker는 알림만 넘긴다. 실제로 안전하게 당기는 일은 `tools/silent-hub/safe_pull.py`가 맡는다(깨끗하고 뒤처졌을 때만 fast-forward).

@@ -1,5 +1,5 @@
 ﻿# remote-mcp 상시 기동 보장: 예약 작업 'Remote Bridge'를 등록·활성화하고
-# 로그온 때 창 없이(conhost --headless) tools/silent-tray/remote-mcp/run.ps1을 띄운다.
+# 로그온 때 창 없이(conhost --headless) tools/silent-hub/remote-mcp/run.ps1을 띄운다.
 # 실패하면 1분 간격으로 다시 시작한다. 이미 올바르게 떠 있으면 SKIP한다.
 # Telemetry: none. 이 스크립트는 로컬 예약 작업만 다루고 외부로 데이터를 보내지 않는다.
 
@@ -17,7 +17,7 @@ $ErrorActionPreference = 'Stop'
 
 $taskName = 'Remote Bridge'
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..')).Path
-$bridgeDir = Join-Path $repoRoot 'tools\silent-tray\remote-mcp'
+$bridgeDir = Join-Path $repoRoot 'tools\silent-hub\remote-mcp'
 $runScript = Join-Path $bridgeDir 'run.ps1'
 $configFile = Join-Path $bridgeDir 'config.json'
 $configExample = Join-Path $bridgeDir 'config.example.json'
@@ -113,7 +113,7 @@ if (-not $running) {
     if ($owner) {
         if (Test-BridgeListening) {
             # 수동 기동 프로세스가 포트를 잡고 있다. 감독 인계가 안 된 상태를 성공으로 숨기지 않는다.
-            throw "Port $bridgePort is held by a manually started bridge (pid=$($owner.ProcessId)) while task '$taskName' is not running. Run tools\silent-tray\remote-mcp\restart-bridge.ps1 to hand over supervision to the task."
+            throw "Port $bridgePort is held by a manually started bridge (pid=$($owner.ProcessId)) while task '$taskName' is not running. Run tools\silent-hub\remote-mcp\restart-bridge.ps1 to hand over supervision to the task."
         }
         throw "Port $bridgePort is held by another process (pid=$($owner.ProcessId), $($owner.Name))."
     }

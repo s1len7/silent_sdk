@@ -6,7 +6,7 @@
 
 | 문서 | 내용 |
 | --- | --- |
-| [guides/shortcuts-cheatsheet.md](guides/shortcuts-cheatsheet.md) | `Win + Z` 등 자주 쓰는 단축키 (Windows·브라우저·터미널·macOS·`silent-tray` TUI) |
+| [guides/shortcuts-cheatsheet.md](guides/shortcuts-cheatsheet.md) | `Win + Z` 등 자주 쓰는 단축키 (Windows·브라우저·터미널·macOS·`silent-hub` TUI) |
 | [guides/concurrency.md](guides/concurrency.md) | 동시성 기초: 동기·비동기·병렬·블로킹 차이와 에이전트 위임 사례 |
 | [guides/cicd-cheatsheet.md](guides/cicd-cheatsheet.md) | CI/CD 개념 정리 (CI vs CD, Mermaid 흐름도, `silent_sdk` 현재 상태) |
 | [guides/software-testing.md](guides/software-testing.md) | 소프트웨어 테스팅 기초 (`Verification`·`Validation`)와 `Pickle`/`Muse` 담당 기준 |

@@ -73,7 +73,7 @@
 - Setup: 없음(뼈대만 있음, 미배포). 배포하면 desktop 클론에서 `devices/cloudflare-worker/projects/github-push-webhook`으로 `wrangler deploy`
 - 다시 실행 시: 해당 없음 (미배포 뼈대). 배포한 뒤에는 desktop 클론에서 `wrangler deploy`로 다시 배포
 - GitHub push 웹훅을 받아 `LOCAL_UPDATE_URL`로 서명된 JSON을 넘기는 Worker 뼈대(플랜 B). 아직 배포 전
-- 로컬 갱신은 같은 저장소의 `tools/silent-tray/safe_pull.py`가 깨끗하고 뒤처졌을 때만 fast-forward로 당긴다
+- 로컬 갱신은 같은 저장소의 `tools/silent-hub/safe_pull.py`가 깨끗하고 뒤처졌을 때만 fast-forward로 당긴다
 - 비밀값: `GITHUB_WEBHOOK_SECRET`·`LOCAL_UPDATE_URL`·`LOCAL_UPDATE_TOKEN` 등은 Worker secret에만 둠
 - 토큰: Vaultwarden `CLOUDFLARE_API_TOKEN` 사용
 

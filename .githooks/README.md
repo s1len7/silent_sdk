@@ -7,7 +7,7 @@
 | 파일 | 역할 |
 | --- | --- |
 | `pre-commit` | 한글 깨짐, BOM, 백업 파일, PSScriptAnalyzer, ShellCheck, 헤드리스 실행, 안전 보고, 새 폴더 `README.md` 누락 등 일괄 검사 |
-| `post-merge` | Windows에서 pull 뒤 바뀐 브리지 코드에 해당하는 예약 작업만 재시작 (`tools/silent-tray/agent-bridge/restart-changed-bridges.ps1` 호출, 끄기: `SILENT_SDK_SKIP_BRIDGE_RESTART=1`) |
+| `post-merge` | Windows에서 pull 뒤 바뀐 브리지 코드에 해당하는 예약 작업만 재시작 (`tools/silent-hub/agent-bridge/restart-changed-bridges.ps1` 호출, 끄기: `SILENT_SDK_SKIP_BRIDGE_RESTART=1`) |
 | `check-headless.sh` | 콘솔 창을 띄우는 실행 패턴 차단 |
 | `check-duplicate-files.sh` | 같은 이름 스크립트 중복 시 공용 모듈 검토 경고 (차단 안 함) |
 | `check-dir-readme.sh` | 새로 추가된 디렉터리에 `README.md`가 없으면 커밋 차단 |

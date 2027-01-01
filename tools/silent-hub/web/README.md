@@ -1,0 +1,26 @@
+# web
+
+silent-hub 웹 서브모듈입니다. 모니터 서버(`../monitor-server.py`, 8777)가 아래 페이지를 서빙합니다.
+
+- `page.html`: TUI 웹 페이지 셸(Nexus·Monitor·M11·Settings 4탭, Storage는 Monitor 안 요약/상세). 상수는 서버가 `../tui.py`에서 주입합니다. 스타일·스크립트 자리(`__PAGE_CSS__`·`__PAGE_JS__`)는 `tui_page.build_page_source()`가 채웁니다.
+- `page.css`: `<style>` 안에 들어가는 페이지 스타일(`--base-font`는 `__BASE_FONT__` 자리표시자).
+- `page_*.js`: 페이지 스크립트를 역할별로 나눈 조각. `PAGE_JS_FILES` 순서가 곧 실행 순서이고, `tui_page.build_page_source()`가 이어 붙여 `<script>` 하나에 넣습니다.
+  - `page_core.js`: 부트 상태·프레임 루프(`display`·`fetcher`)·터미널 그리기·`size()`·Nexus 레이아웃 상태 헬퍼
+  - `page_controls.js`: 상단 바 버튼·테마 선택(팔레트 적용)·마이크/TTS·채팅 패널(첫 로딩은 `GET /api/chat` 영속 이력, 전송은 `POST /api/chat`)·키보드/마우스·채팅창 경계선 드래그
+  - `page_monitor.js`: Monitor 탭(서비스·SSH·예약 작업·에이전트 프로세스)과 Storage 요약/상세(`/api/repo-size`)
+  - `page_settings.js`: Settings 탭(로그인·토큰·음성 백엔드·화면 전환키·코드레인 기본값·테마)
+  - `page_m11.js`: M11 탭(읽기 전용 듀얼 패널, `/api/m11/list`). 크롬·테두리·머리글·상태줄·메뉴 색은 활성 테마 팔레트(`SS.themePalette`)를 CSS 변수(`--m11-*`)로 적용하고, 파일명 확장자색(`m11Color`)은 오리지널 Mdir III 색(`SS.m11`) 그대로 둔다
+  - `page_boot.js`: Monitor 서비스 목록 키보드 제어와 `requestAnimationFrame(display)` 시작
+- `tui_page.py`: 페이지 조립(`build_page_source` — `page.html` 셸에 `page.css`·`page_*.js`를 끼워 원문 하나로 만들고 서버가 그대로 서빙), 프레임 렌더링, 상태·시스템 리소스(CPU·RAM·Disk·UP) 스냅샷 배경 갱신, Nexus 채팅 로그(`configure_chat_log`·`add_chat`, `core_chat.py` JSONL 정본 연동), Storage 페이로드(`repo_size_payload`), M11 읽기 전용 목록(`m11_payload`·`m11_listing`, `REPO_ROOT` 경계 검증), M11 확장자색 정본(`tools/m11-opentui/src/theme.ts`) 주입, 활성 테마 팔레트(`SS.themePalette`), `/api/resources` 응답.
+
+탭 구성: `Nexus` · `Monitor` · `M11` · `Settings` (`SS["views"]`와 1:1, 숫자키 `1~4`). `Storage`는 별도 탭이 아니라 `Monitor` 안의 가벼운 요약과 상세 토글(`d` 또는 요약 클릭, 옛 `?view=repo` 호환)입니다. 독립 채팅 탭은 없앴고 채팅은 `Nexus` 패널에만 있습니다. 구 GUI 모니터 탭은 없앴고 서비스 제어·업데이트·SSH·예약 작업·에이전트 프로세스는 `Monitor` 탭으로, 음성 백엔드·로그인/토큰 인증은 `Settings` 탭으로 옮겼습니다.
+
+- 로딩 화면: 첫 데이터가 오기 전에는 화면 중앙에 `SILENT` 배너 + 스피너 + 하트비트 `LOADING`(`@keyframes loadingPulse` CSS 사인파 근사)을 보여 주고 로드 완료 시 바로 숨깁니다. 평소 Monitor에는 배너가 없습니다.
+- Nexus 채팅창은 입력 포커스가 있을 때만 펼쳐지고, 바깥 클릭 등으로 포커스가 풀리면 1줄 바(`[□]`)로 자동 접힙니다. 바 클릭·`Tab`·`Enter`·`/`로 포커스를 잡으면 다시 펼쳐집니다.
+
+- `M11` 탭: Mdir III 스타일 듀얼 패널 읽기 전용 탐색기. `GET /api/m11/list?path=...`(read_allowed 인증, `REPO_ROOT` 경계 강제 — `..` 400·경계 이탈 403)만 쓰고 복사·이동·삭제 같은 파괴적 조작은 넣지 않습니다(`READ-ONLY` 배지로 표시). 크롬·패널·헤더·상태줄 색은 활성 테마(`SS.themePalette` → CSS 변수 `--m11-*`)를 따르고, 파일명 확장자색은 오리지널 Mdir III 색을 유지합니다.
+- Nexus 채팅 로그: `GET /api/chat?limit=N`(읽기 허용 검증, 기본 100·최대 200)이 `tmp/nexus-chat.jsonl`의 마스킹된 최근 대화를 돌려주고, `POST /api/chat`이 대화를 보내고 사용자·답장 줄을 같은 파일에 기록합니다. TUI(`tui.py`)와 같은 `core_chat.py` 정본을 씁니다.
+- `Settings` 탭: `tray-config.json` 단일 정본 편집. 테마(`/api/theme`), 음성 백엔드(`/api/voice`), 화면 전환키·저사양 코드레인 기본값(`GET`/`POST /api/settings`, `core.save_tui_settings` 원자적 UTF-8 저장, POST는 `authenticated(query)` 검증).
+- `Monitor` 탭: 미니멀 3단(요약 1줄·상태 점 목록·Storage 요약). 선택한 항목만 상세/제어 버튼을 보여 주고, Storage는 요약 클릭/`d`로 상세 드릴다운을 펼칩니다(`/api/repo-size`는 종전 경로 유지).
+
+인증: 테일넷 안 기기는 로그인 없이 허용하고, 그 밖은 토큰·쿠키·아이디 로그인을 씁니다.

@@ -21,7 +21,7 @@ metadata:
 
 ## 상시 서비스·트레이 감시 등록
 
-- 헤드리스로 상시 도는 서비스나 로그인 예약 작업을 새로 만들 때는 같은 작업에서 `tools/silent-tray/tray-config.json` 감시 목록(`services`)에도 추가할 것. 상시 서비스가 아닌 1회성·주기 실행 작업과 아직 가동하지 않는 브리지는 같은 파일의 `exemptTasks`·`exemptSources`에 이유와 함께 적을 것. `.githooks/check-tray-services.sh`가 커밋과 CI에서 누락을 막음
+- 헤드리스로 상시 도는 서비스나 로그인 예약 작업을 새로 만들 때는 같은 작업에서 `tools/silent-hub/tray-config.json` 감시 목록(`services`)에도 추가할 것. 상시 서비스가 아닌 1회성·주기 실행 작업과 아직 가동하지 않는 브리지는 같은 파일의 `exemptTasks`·`exemptSources`에 이유와 함께 적을 것. `.githooks/check-tray-services.sh`가 커밋과 CI에서 누락을 막음
 
 ## 외부·서브에이전트 위임 및 사용자 입력
 

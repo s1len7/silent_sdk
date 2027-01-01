@@ -10,7 +10,7 @@
    `status=waiting_reset`이고 `now >= resume_after`인 작업을 찾습니다.
    없으면 LLM 호출 없이 즉시 종료합니다.
 2. 2단: due 작업 1건을 `running`으로 잠그고 시도 횟수를 올린 뒤,
-   agent-bridge(`tools/silent-tray/agent-bridge`, `127.0.0.1`)의
+   agent-bridge(`tools/silent-hub/agent-bridge`, `127.0.0.1`)의
    `/v1/chat/completions`로 `junie` → `kilo` → `freebuff` 순서로 시도합니다.
    작업에 `fallback_models`가 있으면 그 순서를 씁니다.
 3. 성공하면 `status=done`과 `last_result`를 큐에 남깁니다.
