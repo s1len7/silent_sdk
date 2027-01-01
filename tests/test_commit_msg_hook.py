@@ -168,6 +168,20 @@ class CommitMsgHookTest(unittest.TestCase):
         # `;`가 주석 문자일 때는 `#`로 시작하는 줄이 주석이 아니라 본문이다.
         self.assert_blocked("# 한글 주석\nfix: english subject\n", "line 1: # 한글 주석")
 
+    @unittest.skipUnless(HAVE_GIT, "git is required")
+    def test_backslash_comment_char_is_passed_verbatim(self):
+        # `\\`를 awk -v로 넘기면 이스케이프로 사라지므로 ENVIRON으로 전달한다.
+        self.assertEqual(self.git("init", "-q").returncode, 0)
+        result = self.git("config", "core.commentChar", "\\")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assert_blocked("fix: 한글 제목\n", "line 1: fix: 한글 제목")
+        self.assert_passes(
+            "fix: english subject\n"
+            "\\ 한글 주석\n"
+            "\\ ------------------------ >8 ------------------------\n"
+            "+한글 문서\n"
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

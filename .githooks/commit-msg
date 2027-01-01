@@ -17,7 +17,8 @@ if [ "${#comment_char}" -ne 1 ]; then
     comment_char='#'
 fi
 
-if LC_ALL=C awk -v cc="$comment_char" '
+if COMMENT_CHAR="$comment_char" LC_ALL=C awk '
+    BEGIN { cc = ENVIRON["COMMENT_CHAR"] }
     { sub(/\015$/, "") }
     substr($0, 1, length(cc)) == cc && substr($0, length(cc) + 1) ~ /^ -+ >8 -+$/ { exit }
     /\?[\200-\377]/ { bad = 1 }
@@ -38,7 +39,8 @@ fi
 # 첫 줄의 GitHub 자동 생성 Merge·Revert 제목, 주석 줄(`core.commentChar`, 기본 `#`),
 # 그리고 `git commit -v`가 붙이는 스커시저 줄(`# ---- >8 ----`) 아래의 diff는 검사하지 않는다.
 # (한계: -m/-F 메시지에 스커시저 줄을 직접 넣으면 그 아래는 검사하지 않는다.)
-violations=$(LC_ALL=C awk -v cc="$comment_char" '
+violations=$(COMMENT_CHAR="$comment_char" LC_ALL=C awk '
+    BEGIN { cc = ENVIRON["COMMENT_CHAR"] }
     { sub(/\015$/, "") }
     substr($0, 1, length(cc)) == cc && substr($0, length(cc) + 1) ~ /^ -+ >8 -+$/ { exit }
     substr($0, 1, length(cc)) == cc { next }
