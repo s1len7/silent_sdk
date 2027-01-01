@@ -4,22 +4,65 @@
 
 ## 쓰는 법
 
-1. 폰에서 개발자 옵션 → 무선 디버깅을 켜고, PC와 같은 Wi-Fi에 둡니다.
+1. 폰에서 개발자 옵션 → 무선 디버깅을 켜고, PC와 같은 Wi-Fi에 둡니다. USB로 붙인 폰은 그대로 두면 함께 잡힙니다.
 2. silent-hub 아이콘 오른쪽 클릭 메뉴의 `📱 안드로이드 폰 연결`을 누르거나, `connect-scrcpy.bat`을 더블클릭하거나, 아래 명령을 실행하면 폰을 찾아 연결하고 화면 창을 띄웁니다. 폰별로 메뉴를 나누고 싶으면 `tools/silent-hub/tray-config.json`에 `scrcpy.devices` 목록(`{"name": "<이름>", "serial": "<시리얼에 포함된 글자>"}`)을 추가합니다.
 
 ```powershell
 & "$HOME\silent_sdk\tools\silent-hub\scrcpy\connect-scrcpy.ps1"
 ```
 
-특정 폰만 이름 붙여 열려면 이렇게 실행합니다.
+### 연결 방식 세 가지
+
+**1. 전체 연결** — 인자 없이 실행하면 발견된 폰을 전부 엽니다. 무선 디버깅 폰(mDNS)과 USB로 붙은 폰을 함께 찾으므로 무선 폰이 있어도 USB 폰이 빠지지 않고, USB 폰이 여러 대여도 모두 열립니다.
 
 ```powershell
-& "$HOME\silent_sdk\tools\silent-hub\scrcpy\connect-scrcpy.ps1" -Serial <시리얼에 포함된 글자> -Name <이름>
+& "$HOME\silent_sdk\tools\silent-hub\scrcpy\connect-scrcpy.ps1"
+```
+
+**2. 선택적 다중 연결** — `-Serial`에 시리얼 조각을 쉼표로 이어 붙이거나 문자열 배열로 넘기면, 그중 하나라도 시리얼에 포함된 폰을 모두 엽니다.
+
+```powershell
+& "$HOME\silent_sdk\tools\silent-hub\scrcpy\connect-scrcpy.ps1" -Serial R3KL,R5CM
+& "$HOME\silent_sdk\tools\silent-hub\scrcpy\connect-scrcpy.ps1" -Serial @('R3KL', 'R5CM')
+```
+
+**3. 특정 장비 단일 선택 연결** — 한 폰만 잡히도록 `-Serial`을 주고 `-Name`으로 창 제목을 정합니다.
+
+```powershell
+& "$HOME\silent_sdk\tools\silent-hub\scrcpy\connect-scrcpy.ps1" -Serial R3KL -Name <이름>
+```
+
+### 연결 전 목록 확인
+
+`-ListOnly`는 연결하거나 창을 띄우지 않고 지금 잡히는 폰 목록을 JSON 배열로 출력합니다. `-Serial`과 함께 쓰면 걸러진 결과만 보여 줍니다. 스크립트·TUI·웹에서 무엇이 잡혔는지 먼저 보고 고를 때 씁니다.
+
+```powershell
+& "$HOME\silent_sdk\tools\silent-hub\scrcpy\connect-scrcpy.ps1" -ListOnly
+```
+
+```json
+[
+  {
+    "serial": "adb-R3KLAAA-abcde",
+    "kind": "wireless",
+    "address": "192.168.0.11:37001",
+    "adbTarget": "adb-R3KLAAA-abcde._adb-tls-connect._tcp",
+    "connected": false
+  },
+  {
+    "serial": "R5CM1234",
+    "kind": "usb",
+    "address": "R5CM1234",
+    "adbTarget": "R5CM1234",
+    "connected": true
+  }
+]
 ```
 
 - 처음 한 번만 폰의 "페어링 코드로 기기 페어링" 화면을 열어 두고 6자리 코드를 입력합니다. 이후에는 코드 없이 연결됩니다.
-- 폰이 여러 대면 기본은 발견된 폰을 전부 엽니다. 하나만 열려면 `-Serial <시리얼에 포함된 글자>`를 붙입니다. 시리얼에 그 글자가 포함된 폰이 전부 열리므로, 다른 폰과 겹치지 않을 만큼만 적으면 됩니다. 자리수는 정해져 있지 않습니다. 창 제목은 `-Name <이름>`으로 정합니다.
-- 무선 폰이 안 보이면 USB로 붙은 폰을 대신 사용합니다.
+- `-Serial`은 시리얼에 그 글자가 포함된 폰을 고릅니다. 다른 폰과 겹치지 않을 만큼만 적으면 되고 자리수는 정해져 있지 않습니다. 무선 폰은 mDNS 이름(`adb-...`)에서, USB 폰은 시리얼 번호에서 찾습니다. 여러 폰이 걸리면 `-Name`은 쓰이지 않고 창 제목은 폰 모델명이 됩니다.
+- 같은 폰이 mDNS와 USB 양쪽에 보이면 한 번만 엽니다(mDNS 항목을 쓰고 USB 항목은 건너뜁니다).
+- `-Serial`에 맞는 폰이 없으면 `-ListOnly`는 `[]`를 출력하고, 연결 모드는 어떤 폰이 잡혔는지 알려 주며 멈춥니다.
 - 이미 창이 떠 있는 폰은 중복 실행하지 않습니다.
 - 마우스 오른쪽 클릭은 뒤로 가기, 가운데 클릭은 홈입니다.
 - 충전 중에는 화면이 꺼지지 않게 유지합니다(`--stay-awake`). 화면 꺼짐으로 무선 연결이 끊기는 것을 막기 위해서입니다.
@@ -27,5 +70,5 @@
 
 ## 파일
 
-- `connect-scrcpy.ps1`: 무선 디버깅 폰을 mDNS로 찾아 페어링(처음만)·연결하고 scrcpy 창을 띄웁니다. 화면 없는 세션(SSH)에서 실행해도 창은 로그인한 사용자 화면에 뜹니다.
-- `connect-scrcpy.bat`: 탐색기에서 더블클릭해 실행하는 래퍼입니다. 인자는 그대로 넘어가므로 `connect-scrcpy.bat -Serial <시리얼에 포함된 글자> -Name <이름>`처럼 쓸 수도 있습니다.
+- `connect-scrcpy.ps1`: 무선 디버깅 폰(mDNS)과 USB 폰을 찾아 페어링(처음만)·연결하고 scrcpy 창을 띄웁니다. 전체 연결·`-Serial` 다중/단일 선택·`-ListOnly` 목록 출력을 지원합니다. 화면 없는 세션(SSH)에서 실행해도 창은 로그인한 사용자 화면에 뜹니다.
+- `connect-scrcpy.bat`: 탐색기에서 더블클릭해 실행하는 래퍼입니다. 인자는 그대로 넘어가므로 `connect-scrcpy.bat -Serial R3KL,R5CM`이나 `connect-scrcpy.bat -Serial <시리얼에 포함된 글자> -Name <이름>`처럼 쓸 수도 있습니다.

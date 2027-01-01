@@ -1,8 +1,9 @@
 ﻿# silent-hub submodule: connect an Android phone with scrcpy.
 # Discover wireless debugging over
-# mDNS, pair when needed, connect with adb, and open the scrcpy window
-# in the logged-on user session (also when this script itself runs in
-# session 0 over SSH, where a GUI window would not be visible).
+# mDNS, plus USB-attached phones, pair when needed, connect with adb, and
+# open the scrcpy window in the logged-on user session (also when this
+# script itself runs in session 0 over SSH, where a GUI window would not
+# be visible).
 #
 # The phone needs developer options > wireless debugging on, on the same
 # Wi-Fi as this PC. First time only: open "Pair device with pairing
@@ -10,18 +11,20 @@
 # the pairing is remembered and connecting needs no code.
 #
 # Examples:
-#   .\connect-scrcpy.ps1                  # every discovered phone
-#   .\connect-scrcpy.ps1 -Serial R3KL     # substring match: every phone
-#                                         # whose serial contains R3KL;
-#                                         # any length, use enough to
-#                                         # tell phones apart
-#   .\connect-scrcpy.ps1 -Serial R3KL -Name dan-s26   # window title
-# A USB-connected phone works too when no wireless phone is found.
+#   .\connect-scrcpy.ps1                           # every phone (wireless + USB)
+#   .\connect-scrcpy.ps1 -Serial R3KL              # every phone whose serial
+#                                                  # contains R3KL (any length,
+#                                                  # use enough to tell phones apart)
+#   .\connect-scrcpy.ps1 -Serial R3KL,R5CM         # any listed substring matches
+#   .\connect-scrcpy.ps1 -Serial @('R3KL','R5CM')  # same, as a string array
+#   .\connect-scrcpy.ps1 -Serial R3KL -Name dan-s26   # one phone, window title
+#   .\connect-scrcpy.ps1 -ListOnly                 # detected phones as JSON, no window
 # Mouse: right click = back, middle click = home.
 
 param(
-    [string]$Serial = '',
-    [string]$Name = ''
+    [string[]]$Serial = @(),
+    [string]$Name = '',
+    [switch]$ListOnly
 )
 
 if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
@@ -47,7 +50,7 @@ function Get-ToolPath([string]$ToolName, [string]$PackageGlob, [string]$Relative
 
 $adb = Get-ToolPath -ToolName 'adb' -PackageGlob 'Google.PlatformTools_*' -RelativeExe 'platform-tools\adb.exe'
 $scrcpy = Get-ToolPath -ToolName 'scrcpy' -PackageGlob 'Genymobile.scrcpy_*' -RelativeExe 'scrcpy-win64-*\scrcpy.exe'
-if (-not $adb -or -not $scrcpy) {
+if (-not $adb -or (-not $ListOnly -and -not $scrcpy)) {
     throw 'adb or scrcpy not found. Run devices\generic-windows\scripts\setup-scrcpy.ps1 first'
 }
 
@@ -68,43 +71,131 @@ function Get-MdnsServiceList {
     return $services
 }
 
-function Test-AdbConnected([string]$Target) {
+function Get-AdbDeviceList {
+    $devices = @()
     foreach ($line in ((Invoke-Adb @('devices')) -split "`r?`n")) {
-        if ($line -match '^(\S+)\s+device$' -and $Matches[1] -eq $Target) { return $true }
+        if ($line -match '^List of devices') { continue }
+        # Skip daemon chatter such as "* daemon started successfully"
+        if ($line -match '^([^\s*]\S*)\s+(\S+)') {
+            $devices += [pscustomobject]@{ Serial = $Matches[1]; State = $Matches[2] }
+        }
+    }
+    return $devices
+}
+
+function Test-AdbConnected([string]$Target) {
+    foreach ($device in @(Get-AdbDeviceList)) {
+        if ($device.Serial -eq $Target -and $device.State -eq 'device') { return $true }
     }
     return $false
 }
 
-# Targets: wireless-debugging phones from mDNS, narrowed by -Serial.
-# The adb target for a paired phone is its mDNS name, which survives
-# address and port changes; the raw address works for connecting.
-$services = Get-MdnsServiceList
-$targets = @($services | Where-Object { $_.Kind -eq 'connect' })
-if ($Serial) { $targets = @($targets | Where-Object { $_.Guid -like "*$Serial*" }) }
+function Get-AdbTarget([pscustomobject]$Target) {
+    # The adb target for a paired wireless phone is its mDNS name, which
+    # survives address and port changes; a USB phone uses its serial.
+    if ($Target.Kind -eq 'usb') { return $Target.Address }
+    return "$($Target.Guid)._adb-tls-connect._tcp"
+}
+
+# Discover every phone: wireless-debugging services from mDNS and
+# USB-attached adb devices. Wireless phones never hide USB phones.
+$services = @(Get-MdnsServiceList)
+
+$wirelessTargets = @()
+$seenWireless = @{}
+foreach ($service in @($services | Where-Object { $_.Kind -eq 'connect' })) {
+    if ($seenWireless.ContainsKey($service.Guid)) { continue }
+    $seenWireless[$service.Guid] = $true
+    $wirelessTargets += [pscustomobject]@{ Guid = $service.Guid; Kind = 'wireless'; Address = $service.Address }
+}
+
+$usbTargets = @()
+$seenUsb = @{}
+foreach ($device in @(Get-AdbDeviceList)) {
+    if ($device.State -ne 'device') { continue }
+    # ip:port and mDNS names (already covered above) contain ':' or '.'
+    if ($device.Serial -match '[:.]') { continue }
+    if ($seenUsb.ContainsKey($device.Serial)) { continue }
+    $seenUsb[$device.Serial] = $true
+    $alreadyWireless = $false
+    foreach ($wireless in $wirelessTargets) {
+        if ($wireless.Guid -like "*$($device.Serial)*") { $alreadyWireless = $true; break }
+    }
+    if ($alreadyWireless) { continue }
+    $usbTargets += [pscustomobject]@{ Guid = $device.Serial; Kind = 'usb'; Address = $device.Serial }
+}
+
+$discovered = @($wirelessTargets + $usbTargets)
+
+# -Serial takes substrings: comma-separated in one string or a string
+# array. A phone matches when any substring is part of its serial (mDNS
+# name for wireless, serial number for USB).
+$patterns = @()
+foreach ($item in @($Serial)) {
+    foreach ($part in ("$item" -split ',')) {
+        $trimmed = $part.Trim()
+        if ($trimmed) { $patterns += $trimmed }
+    }
+}
+
+$targets = $discovered
+if ($patterns.Count -gt 0) {
+    $matched = @()
+    foreach ($candidate in $discovered) {
+        foreach ($pattern in $patterns) {
+            if ($candidate.Guid -like "*$pattern*") { $matched += $candidate; break }
+        }
+    }
+    $targets = @($matched)
+}
+
+# -ListOnly prints the detected phones (after -Serial filtering) as JSON
+# and exits without connecting or opening a window, so callers can
+# inspect what is there before choosing.
+if ($ListOnly) {
+    $connectedSerials = @()
+    foreach ($device in @(Get-AdbDeviceList)) {
+        if ($device.State -eq 'device') { $connectedSerials += $device.Serial }
+    }
+    $listed = @()
+    foreach ($target in $targets) {
+        $adbTarget = Get-AdbTarget -Target $target
+        $isConnected = ($target.Kind -eq 'usb') -or ($connectedSerials -contains $adbTarget)
+        $listed += [pscustomobject]@{
+            serial = $target.Guid
+            kind = $target.Kind
+            address = $target.Address
+            adbTarget = $adbTarget
+            connected = $isConnected
+        }
+    }
+    if ($listed.Count -eq 0) {
+        Write-Output '[]'
+    } else {
+        Write-Output (ConvertTo-Json -InputObject @($listed) -Depth 4)
+    }
+    return
+}
 
 if ($targets.Count -eq 0) {
-    # No wireless phone: fall back to an attached USB device
-    $usb = @()
-    foreach ($line in ((Invoke-Adb @('devices')) -split "`r?`n")) {
-        if ($line -match '^(\S+)\s+device$' -and $Matches[1] -notmatch '[:.]') { $usb += $Matches[1] }
-    }
-    if ($Serial) { $usb = @($usb | Where-Object { $_ -like "*$Serial*" }) }
-    if ($usb.Count -eq 1) {
-        $targets = @([pscustomobject]@{ Guid = $usb[0]; Kind = 'usb'; Address = $usb[0] })
-    } else {
+    if ($discovered.Count -eq 0) {
         throw 'No phone found. Turn on wireless debugging on the phone (same Wi-Fi as this PC) or connect it by USB, then run again'
     }
+    throw "No phone matched -Serial $($patterns -join ', '). Detected: $($discovered.Guid -join ', ')"
 }
 
 $failures = @()
 foreach ($target in $targets) {
   try {
-    $adbTarget = if ($target.Kind -eq 'usb') { $target.Address } else { "$($target.Guid)._adb-tls-connect._tcp" }
-    if (-not (Test-AdbConnected $adbTarget)) {
+    $adbTarget = Get-AdbTarget -Target $target
+    if (-not (Test-AdbConnected -Target $adbTarget)) {
+        if ($target.Kind -eq 'usb') {
+            throw "USB phone $($target.Guid) is not available over adb"
+        }
         Write-LogConsole 'connect-scrcpy' "Connecting $($target.Guid) at $($target.Address)"
         Invoke-Adb @('connect', $target.Address) | Out-Null
     }
-    if (-not (Test-AdbConnected $adbTarget)) {
+    if (-not (Test-AdbConnected -Target $adbTarget)) {
         # Not paired with this PC yet: the phone must show the pairing
         # dialog, which broadcasts a pairing service with the same guid
         $pairing = $services | Where-Object { $_.Kind -eq 'pairing' -and $_.Guid -eq $target.Guid } | Select-Object -First 1
@@ -119,7 +210,7 @@ foreach ($target in $targets) {
         if ($pairOut -notmatch 'Successfully paired') { throw "Pairing failed: $pairOut" }
         Write-LogConsole 'connect-scrcpy' "Paired $($target.Guid)"
         Invoke-Adb @('connect', $target.Address) | Out-Null
-        if (-not (Test-AdbConnected $adbTarget)) {
+        if (-not (Test-AdbConnected -Target $adbTarget)) {
             throw "Paired, but connecting to $($target.Address) still failed. Check the phone screen for an allow prompt and run again"
         }
     }
