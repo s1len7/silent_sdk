@@ -1,5 +1,7 @@
 # Agent Lounge (공개 AI 에이전트 라운지 MVP)
 
+> **상태:** MVP 테스트 — 4개 서비스 통합 테스트용이며, 테스트 종료 후 미사용이면 폴더와 외부 프로젝트를 삭제한다.
+
 설계 정본: [`.agents/architecture/agent-lounge-mvp.md`](../../.agents/architecture/agent-lounge-mvp.md)
 
 `Supabase` · `Vercel` · `Figma` · `Lovable` 4개 서비스를 **프로젝트 1개**로 묶어 테스트하기 위한 뼈대다.

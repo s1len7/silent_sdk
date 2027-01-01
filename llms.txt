@@ -138,6 +138,7 @@
 
 ## Tools (`tools/`)
 - [agent-auto-resume](tools/agent-auto-resume/README.md): agent-auto-resume
+- [agent-headless](tools/agent-headless/README.md): agent-headless
 - [agent-lounge](tools/agent-lounge/README.md): Agent Lounge (공개 AI 에이전트 라운지 MVP)
 - [agent-sessions](tools/agent-sessions/README.md): agent-sessions
 - [bank-statement-ocr](tools/bank-statement-ocr/README.md): bank-statement-ocr
@@ -149,24 +150,19 @@
 - [ddns](tools/ddns/README.md): ddns
 - [decrypt-log](tools/decrypt-log/README.md): decrypt-log
 - [diff-html](tools/diff-html/README.md): diff-html
-- [doctor](tools/doctor/README.md): silent_sdk doctor
 - [fluent-korean](tools/fluent-korean/README.md): fluent-korean
 - [gen-llms-txt](tools/gen-llms-txt/README.md): gen-llms-txt
 - [gmail-ci-cleanup](tools/gmail-ci-cleanup/README.md): gmail-ci-cleanup
 - [happy](tools/happy/README.md): happy
-- [headless-agent](tools/headless-agent/README.md): headless-agent
 - [headless-duckapi](tools/headless-duckapi/README.md): headless-duckapi
-- [hermes-headless](tools/hermes-headless/README.md): hermes-headless
 - [list-skills](tools/list-skills/README.md): list-skills
 - [m11](tools/m11/README.md): m11
 - [m11-opentui](tools/m11-opentui/README.md): m11-opentui
 - [migrate-tools-layout](tools/migrate-tools-layout/README.md): migrate-tools-layout
 - [quick-tunnel](tools/quick-tunnel/README.md): quick-tunnel
+- [repo-doctor](tools/repo-doctor/README.md): repo-doctor
+- [repo-update](tools/repo-update/README.md): repo-update
 - [reverse-api-engineer](tools/reverse-api-engineer/README.md): reverse-api-engineer
-- [safe-delete](tools/safe-delete/README.md): safe-delete
 - [silent-hub](tools/silent-hub/README.md): silent-hub
 - [silent-log](tools/silent-log/README.md): silent-log
-- [silent-update-repository](tools/silent-update-repository/README.md): silent-update-repository
-- [skip-audit](tools/skip-audit/README.md): skip-audit
-- [ssh-key-backup](tools/ssh-key-backup/README.md): ssh-key-backup
 - [wyoming-moonshine-ko](tools/wyoming-moonshine-ko/README.md): wyoming-moonshine-ko

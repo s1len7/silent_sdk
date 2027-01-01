@@ -8,9 +8,9 @@
   and creates SSH key items for the rest. Key values are never printed.
   The vault is locked again when done.
 .EXAMPLE
-  .\backup-ssh-keys-to-vaultwarden.ps1 -CheckOnly
-  .\backup-ssh-keys-to-vaultwarden.ps1
-  .\backup-ssh-keys-to-vaultwarden.ps1 -SshDir D:\keys -Exclude 'old_*'
+  .\backup-ssh-keys.ps1 -CheckOnly
+  .\backup-ssh-keys.ps1
+  .\backup-ssh-keys.ps1 -SshDir D:\keys -Exclude 'old_*'
 #>
 [CmdletBinding()]
 param(
@@ -101,29 +101,29 @@ function Invoke-Backup {
   foreach ($file in (Find-PrivateKey -Dir $SshDir -Exclude $Exclude)) {
     $pub = Get-PublicKey -PrivateKeyPath $file.FullName
     if (-not $pub) {
-      Write-LogConsole 'ssh-key-backup' ("FAIL  {0} : cannot read key (passphrase?)" -f $file.Name)
+      Write-LogConsole 'backup-ssh-keys' ("FAIL  {0} : cannot read key (passphrase?)" -f $file.Name)
       continue
     }
     $hosts = @($usage[$file.Name])
     $keys += [pscustomobject]@{
       File = $file; PublicKey = $pub; Fingerprint = Get-KeyFingerprint $pub; Hosts = $hosts
     }
-    Write-LogConsole 'ssh-key-backup' ("KEY   {0}  {1}  hosts: {2}" -f $file.Name, (Get-KeyFingerprint $pub), ($hosts -join ', '))
+    Write-LogConsole 'backup-ssh-keys' ("KEY   {0}  {1}  hosts: {2}" -f $file.Name, (Get-KeyFingerprint $pub), ($hosts -join ', '))
   }
-  if ($CheckOnly) { Write-LogConsole 'ssh-key-backup' 'CheckOnly: no vault access.'; return }
-  if (-not $keys) { Write-LogConsole 'ssh-key-backup' 'No keys found.'; return }
+  if ($CheckOnly) { Write-LogConsole 'backup-ssh-keys' 'CheckOnly: no vault access.'; return }
+  if (-not $keys) { Write-LogConsole 'backup-ssh-keys' 'No keys found.'; return }
 
   Write-Host ''
   Write-Host 'Unlock vault (master password input):'
   $session = bw unlock --raw
-  if ($LASTEXITCODE -ne 0 -or -not $session) { Write-LogConsole 'ssh-key-backup' 'Unlock failed.'; return }
+  if ($LASTEXITCODE -ne 0 -or -not $session) { Write-LogConsole 'backup-ssh-keys' 'Unlock failed.'; return }
   $env:BW_SESSION = $session
   try {
     bw sync | Out-Null
     $existing = Get-VaultFingerprintMap
     foreach ($key in $keys) {
       if ($existing.ContainsKey($key.Fingerprint)) {
-        Write-LogConsole 'ssh-key-backup' ("SKIP  {0} : already in vault as '{1}'" -f $key.File.Name, $existing[$key.Fingerprint])
+        Write-LogConsole 'backup-ssh-keys' ("SKIP  {0} : already in vault as '{1}'" -f $key.File.Name, $existing[$key.Fingerprint])
         continue
       }
       $name = $NamePrefix + $key.File.Name
@@ -133,7 +133,7 @@ function Invoke-Backup {
       $privateKey = Get-Content -LiteralPath $key.File.FullName -Raw
       $ok = New-VaultSshKeyItem -Name $name -Notes $notes -PrivateKey $privateKey `
               -PublicKey $key.PublicKey -Fingerprint $key.Fingerprint
-      Write-LogConsole 'ssh-key-backup' ("{0}  {1} -> '{2}'" -f $(if ($ok) { 'OK  ' } else { 'FAIL' }), $key.File.Name, $name)
+      Write-LogConsole 'backup-ssh-keys' ("{0}  {1} -> '{2}'" -f $(if ($ok) { 'OK  ' } else { 'FAIL' }), $key.File.Name, $name)
       $privateKey = $null
     }
   } finally {
@@ -142,7 +142,7 @@ function Invoke-Backup {
     $session = $null
   }
   Write-Host ''
-  Write-LogConsole 'ssh-key-backup' 'Done. Vault locked.'
+  Write-LogConsole 'backup-ssh-keys' 'Done. Vault locked.'
 }
 
 Invoke-Backup -SshDir $SshDir -Exclude $Exclude -NamePrefix $NamePrefix -CheckOnly:$CheckOnly

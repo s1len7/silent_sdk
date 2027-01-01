@@ -106,7 +106,7 @@ Your operating manual for this workspace, written by you. Your main instructions
 
 ### 삭제 전 백업 검증 (Muse 전용)
 
-- 예약 작업 삭제는 `tools/safe-delete/remove-scheduled-task.ps1`로만 한다. 백업 파일이 실제로 있고 비어 있지 않은 것을 확인한 뒤에만 삭제하며, 백업 실패 시 삭제를 중단한다.
+- 예약 작업 삭제는 `tools/agent-headless/remove-scheduled-task.ps1`로만 한다. 백업 파일이 실제로 있고 비어 있지 않은 것을 확인한 뒤에만 삭제하며, 백업 실패 시 삭제를 중단한다.
 
 ### 재발 방지 지시와 지침 변경 승인 (Muse 전용)
 
@@ -121,7 +121,7 @@ Your operating manual for this workspace, written by you. Your main instructions
 ### 앱 실행 해석·세션0 상주 정리 (Muse 전용)
 
 - 앱을 실행해 달라는 요청은 사용자 세션에 창을 띄우는 것으로 해석한다.
-- 세션 0에서 상주 게이트웨이를 띄우는 CLI(Hermes 등)는 GUI 앱이 실행 중이면 직접 돌리지 않는다. 필요하면 `tools/hermes-headless/run-hermes-headless.ps1`로 실행해 세션 0 잔여 게이트웨이가 0개인지 확인한 뒤 보고한다.
+- 세션 0에서 상주 게이트웨이를 띄우는 CLI(Hermes 등)는 GUI 앱이 실행 중이면 직접 돌리지 않는다. 필요하면 `tools/agent-headless/run-hermes-headless.ps1`로 실행해 세션 0 잔여 게이트웨이가 0개인지 확인한 뒤 보고한다.
 
 ### 자동 실행 위치 백업 금지 (Muse 전용)
 

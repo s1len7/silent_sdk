@@ -1,5 +1,7 @@
 # m11-opentui
 
+> **상태:** PoC — `silent-hub` M11 탭이 쓰는 확장자색·표시형식(`src/theme.ts`, `src/config.ts`, `src/fs.ts`)의 정본을 겸한다(UI 테마 자체는 `silent-hub` `core.THEMES`가 정본).
+
 ## 목적
 
 Mdir III 감성의 듀얼 패널 터미널 파일 관리자를 OpenTUI(`@opentui/core`)로 다시 만들어 보는 PoC다.
