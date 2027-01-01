@@ -64,11 +64,35 @@ class CommitMsgHookTest(unittest.TestCase):
     def test_hangul_jamo_and_cjk_are_blocked(self):
         for label, message in (
             ("compat jamo", "fix: \u3131\u314f jamo\n"),
+            ("enclosed hangul", "fix: x \u321c\n"),
+            ("cjk ext a", "fix: x \u3400\n"),
             ("hanzi", "fix: \u6f22\u5b57 subject\n"),
+            ("cjk compat ideograph", "fix: x \uf900\n"),
             ("kana", "fix: \u3053\u3093\u306b\u3061\u306f\n"),
+            ("halfwidth kana", "fix: x \uff76\n"),
         ):
             with self.subTest(label):
                 self.assert_blocked(message, "must be English only")
+
+    def test_verbose_diff_below_scissors_line_is_exempt(self):
+        self.assert_passes(
+            "fix: english subject\n"
+            "\n"
+            "# Please enter the commit message. 커밋 메시지를 입력하세요\n"
+            "# ------------------------ >8 ------------------------\n"
+            "# Do not modify or remove the line above.\n"
+            "diff --git a/a.md b/a.md\n"
+            "+한글 문서\n"
+            "-旧 텍스트\n"
+        )
+
+    def test_violation_above_scissors_line_is_still_blocked(self):
+        self.assert_blocked(
+            "fix: 한글 제목\n"
+            "# ------------------------ >8 ------------------------\n"
+            "+diff text\n",
+            "line 1: fix: 한글 제목",
+        )
 
     def test_comment_lines_are_exempt(self):
         self.assert_passes(
