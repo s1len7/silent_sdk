@@ -178,7 +178,10 @@ class PageServiceLookupTest(unittest.TestCase):
         done_loop = tui_src[tui_src.index("for msg, new_status, new_update in done:"):
                             tui_src.index('for svc in status.get("services")')]
         self.assertIn('if page_message == "새로고침 중":', done_loop)
-        self.assertIn('if page_message.startswith(name + ":"):', done_loop)
+        self.assertIn('if page_message in (f"{name}: Processing...", f"{name}: 처리 중"):', done_loop)
+        # 백그라운드 상태 폴링 결과는 명시적 새로고침 완료로 보지 않는다
+        self.assertIn('if refreshing and (msg == "Refreshed" or (msg and msg.startswith("failed:"))):',
+                      done_loop)
 
 
 if __name__ == "__main__":

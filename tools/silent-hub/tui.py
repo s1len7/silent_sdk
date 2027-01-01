@@ -1135,14 +1135,14 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
                     status = new_status
                 if new_update is not None:
                     update_info = new_update
-                if refreshing and (new_status is not None or (msg and msg.startswith("failed:"))):
+                if refreshing and (msg == "Refreshed" or (msg and msg.startswith("failed:"))):
                     refreshing = False
                     if page_message == "새로고침 중":
                         page_message = ""
                 for name in list(pending):
                     if msg.startswith(name + ":") or msg.startswith("failed:"):
                         pending.pop(name, None)
-                        if page_message.startswith(name + ":"):
+                        if page_message in (f"{name}: Processing...", f"{name}: 처리 중"):
                             page_message = ""
             for svc in status.get("services") or []:
                 svc["pending"] = svc["name"] in pending
