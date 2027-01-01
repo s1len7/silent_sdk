@@ -29,7 +29,7 @@
 | `Nexus` | 음성 HUD와 `agent-bridge` 채팅 | TUI 첫 화면 · 웹 첫 탭 · TUI Monitor에서 `n` |
 | `TUI Monitor` | 지켜보는 프로그램 목록·상태·제어·업데이트·예약 작업·에이전트 프로세스·SSH 상태, 가벼운 Storage 요약 | 화면 전환키 · Nexus 채팅에서 `/monitor` · 웹 `Monitor` 탭 |
 | `Storage` | 저장소 폴더별 용량 (Monitor 안 요약에서 `d`/클릭으로 상세 확대) | TUI Monitor에서 `d` · Nexus 채팅에서 `/storage`·`/용량`(`/repo`·`/disk` 하위 호환) · 웹 Monitor의 Storage 요약/상세 |
-| `M11` | Mdir III 스타일 듀얼 패널 파일 탐색·안전 쓰기(복사·이동·폴더·삭제 확인) | TUI `M11` 탭 · 웹 `M11` 탭 |
+| `M11` | Mdir III 스타일 듀얼 패널 파일 탐색·안전 쓰기(복사·이동·폴더·삭제 확인)·CLI 에이전트 연동 | TUI `M11` 탭 · 웹 `M11` 탭 |
 | `Macros` | 등록된 키보드 매크로 목록·설정 검증 상태와 안전한 dry-run 미리보기(실제 입력은 확인 후) | TUI `Macros` 탭 · 웹 `Macros` 탭 |
 | `Settings` | 테마·음성 백엔드·화면 전환키·코드레인 기본값·인증 통합 설정 (TUI는 읽기 전용 요약) | 웹 `Settings` 탭 · TUI `Settings` 탭 |
 
@@ -70,19 +70,21 @@
 - 웹 `Monitor` 탭도 같은 미니멀 톤으로 서비스 목록을 보여 주고, 선택/클릭한 항목에만 상세와 켜기/끄기 버튼(`/api/start`·`/api/stop`)을 보여 줍니다. 업데이트(`/api/update-check`·`/api/update`), SSH·예약 작업·에이전트 프로세스, Storage 요약/상세(`d` 또는 클릭)를 함께 담고, 인증 전에는 켜기/끄기·업데이트가 잠기며 `Settings` 탭 로그인 안내를 보여 줍니다. 첫 데이터가 오기 전에는 중앙 `SILENT` 배너 로딩 화면을 보여 줍니다.
 - 화면 크기에 따라 배치가 바뀝니다. 폭이 54칸보다 좁으면 프로그램마다 2줄 카드(1행: 상태 점·이름, 2행: 포트·작업)로 보여 주고, 높이가 18줄보다 낮으면 1줄로 압축합니다. 남는 세로 공간은 목록 영역으로 흡수하고 하단 경계·단축키를 아래에 고정하므로, 하단에 의도치 않은 빈 줄이 생기지 않습니다(`VIEWPORT_PAD_H = 0`).
 
-### M11 (듀얼 패널 파일 탐색·안전 쓰기)
+### M11 (듀얼 패널 파일 탐색·안전 쓰기·CLI 에이전트 연동)
 
 - TUI `M11` 탭은 웹과 같은 `tui_page.m11_listing()` 목록을 터미널에 듀얼 패널로 직접 그립니다. `j`/`k`·`↑`/`↓` 이동, `Enter`/`l` 폴더 열기, `Backspace`/`h` 상위, `Space` 선택, `Tab` 패널 전환, `t` 정렬 순환, `o` 정렬 방향(오름/내림), `x` 숨김 파일, `r` 새로고침, `b` 외부 터미널 `m11` 실행(있으면: `tools/m11-opentui`의 `bun run start` 또는 `tools/m11` Go 바이너리/스크립트), `Esc`/`q` 복귀입니다.
 - M11 1단계(읽기 전용 확장, TUI·웹 공통): 영문자 빠른 찾기(`/` 입력 모드, `Ctrl-L`/`n` 다음 결과, 이름 부분일치·대소문자 무시), `a`/`Alt-U`(TUI `a`) 전체 선택·해제와 `*` 선택 반전(`..` 상위 항목 제외), `o`/버튼으로 정렬 오름/내림 전환(상태줄 `Sort:Name ↑`/`↓`), `[`/`]`로 드라이브·루트 순환(Windows 드라이브 문자, POSIX `/`·홈·저장소 루트), `v`/`F3` 파일 미리보기(최대 64KB·200줄, UTF-8 치환 디코드, 바이너리는 415로 거부).
 - M11 2단계(안전한 파일 쓰기, TUI·웹 공통): 복사 `c`/`F5`, 이동 `m`/`F6`, 이름 변경 `R`/`F2`, 폴더 만들기 `K`/`F7`, 삭제 `d`/`F8`입니다. 복사·이동·폴더·이름은 대상 경로 입력 모달(기본값은 현재 패널 경로, `Enter` 실행·`Esc` 취소), 이름 변경은 현재 이름을 미리 채운 입력 모달입니다. 삭제는 `y` 확인을 한 번 더 받은 뒤에만 실행하고(단일 키 삭제 불가), 대상에 폴더가 있으면 내용까지 삭제한다고 안내합니다. 선택(`Space`)이 있으면 선택 항목 전체, 없으면 커서 항목이 대상입니다.
 - 2단계 안전 경계: 모든 작업은 1단계와 같은 허용 루트 경계(`..` 400, 루트 밖 절대 경로·심볼릭 링크 이탈 403, 없음 404)를 그대로 쓰고, **루트 디렉터리 자체는 복사·이동·삭제할 수 없습니다**. 덮어쓰기는 하지 않고 대상이 이미 있으면 409로 알립니다. 디렉터리를 자기 자신 안으로 복사·이동하면 400, 비어 있지 않은 폴더는 `recursive` 없이 삭제하면 409입니다. 권한 거부·없는 경로·충돌은 TUI·서버를 멈추지 않고 상태줄/응답 메시지로 보여 줍니다.
+- M11 3단계(CLI 에이전트 연동, TUI·웹 공통): 새 셸 실행기를 만들지 않고 기존 **`agent-bridge`**(OpenAI 호환 `/v1/chat/completions`, 별칭별 `shell=False` argv 어댑터)만 유일한 실행 경로로 재사용합니다. TUI에서 `e`(한글 자모 `ㄷ` 포함)를 누르면 프롬프트 모달이 열려 선택(없으면 커서) 항목을 루트 상대 경로로 첨부하고, `Tab`으로 활성 별칭을 고르고 `Enter`로 보냅니다(비차단 실행, 상태줄 `에이전트 실행 중: <별칭>…`). 웹은 `e`/`E`/`F9` 또는 `에이전트` 버튼으로 `#m11AgentOp` 모달을 열고 `보내기`/`Enter`로 보냅니다. 답변은 줄번호·스크롤·잘림 표시가 있는 오버레이(`#m11Agent`/TUI `agent_out`)에서 보고, `g`로 마지막 결과를 다시 열 수 있습니다. 에이전트는 agent-bridge/CLI 설정 권한으로 저장소를 읽거나 고칠 수 있습니다(hub는 명령 문자열을 받지 않습니다). 경로는 `..` 400 / 루트 이탈·심볼릭 링크 탈출 403 / 없음 404 / 루트 자체·NUL·제어문자·백틱 400으로 검증해 정규화한 루트 상대 POSIX 경로만 코드 펜스 안에 줄당 하나로 넣습니다. 상한은 `paths` 20개(초과 413), `prompt` 2000자(초과 413), 최종 메시지 8KB(초과 413), 요청 타임아웃 120초(504), 표시 답변 32KB·200줄(잘림 시 `truncated:true`), 서버 프로세스 전역 실행 락 1건(점유 중 409)이며 agent-bridge 429는 429로 전달합니다(브리지 불가 503, 잘못된/미등록 별칭 400, 기타 브리지 실패 502). 프롬프트·답변 본문과 브리지 토큰은 응답·로그에 남기지 않습니다.
 - 웹 `M11` 탭은 Mdir III 감성의 듀얼 패널(좌/우) 파일 탐색기입니다. 표시 형식은 `tools/m11-opentui/src/theme.ts`·`config.ts`·`fs.ts`를 그대로 따릅니다: 확장자색(`exe/com` `#55FF55`, `bat/cmd` `#FFFF55`, `doc/txt/md/hlp` `#00AAAA`, 기본 `#AAAAAA`, 디렉터리 `#AA5500`).
 - M11의 크롬·패널 바탕·테두리·머리글·상태줄·단축키줄은 현재 활성 테마(`crt-green`/`ega`/`codec`, `core.THEMES`)를 따릅니다(TUI·웹 공통). 파일명 확장자색만은 오리지널 Mdir III 색을 그대로 유지합니다.
 - 표시: 상단 경로 바(`Path <경로>/*.*`, 오른쪽 `Volume [ROOT]`/`Volume [C_DRIVE]`), 패널 제목·머리글(`Name`/`Ext`/`Size`/`Modified`), 행(`mark`+이름+확장자+크기+수정일 `YY-MM-DD HH:mm`, 디렉터리 `[ SubDir ]`, 상위 `..` `[ Up-Dir ]`), 상태줄(`N File  N Dir  N Byte  N Free  Sel:N  Sort:Name ↑  Root:<라벨>`), 하단 키 안내줄.
 - 조작: `Tab` 패널 전환, `↑`/`↓`·`j`/`k` 이동, `PageUp`/`PageDown`·`Home`/`End`, `Enter` 또는 클릭으로 폴더 진입(파일은 안내만), `Backspace` 상위 이동, `Space` 선택, `*` 선택 반전, `U`/`a` 전체 선택, `o` 정렬 방향, `[`/`]` 루트 전환, `v`/`F3` 파일 미리보기, `H` 숨김 파일 표시, `Esc` 선택·찾기 해제. 마우스로 행을 클릭해 폴더 진입·`..` 상위 이동도 됩니다. 파일 작업은 복사 `C`/`F5`, 이동 `M`/`F6`, 이름 변경 `R`/`F2`, 폴더 만들기 `K`/`F7`, 삭제 `D`/`F8`(확인 모달의 `삭제` 버튼·`Enter`/`y` 뒤에만 실행)입니다.
 - 빠른 찾기: 목록에서 영문자를 치면 검색어가 쌓이며 이름이 부분일치하는 첫 항목으로 이동하고, `/`는 검색 입력 모드(어떤 글자든 검색어로 입력), `Ctrl-L`·`n`은 다음 일치 항목으로 이동합니다. `Esc`는 검색어만 지우고 미리보기가 열려 있으면 먼저 닫습니다.
 - 정렬은 `N 이름`·`E 확장자`·`S 크기`·`T 날짜`·`O 없음` 버튼과 `오름/내림` 버튼(API `sort`·`reverse`), 숨김 파일은 `H`/버튼(API `hidden`), 루트는 `[`/`]` 버튼(API `root`)입니다. 디렉터리는 방향과 무관하게 파일보다 먼저 옵니다.
-- 읽기 전용 1단계의 `READ-ONLY` 배지와 안내는 2단계에서 `SAFE WRITE` 배지와 작업 모달(`#m11Op`)로 바뀌었습니다. 파일 실행·MCD·QCD·에이전트 슬롯은 여전히 웹에 없고 터미널 `m11` 소관입니다. 드라이브/루트 전환은 허용된 루트 목록(`/api/m11/list`의 `roots`) 사이에서만 순환합니다.
+- 읽기 전용 1단계의 `READ-ONLY` 배지와 안내는 2단계에서 `SAFE WRITE` 배지와 작업 모달(`#m11Op`)로 바뀌었고, 3단계에서 `AGENT` 배지와 에이전트 모달(`#m11AgentOp`)·결과 오버레이(`#m11Agent`)가 더해졌습니다. 에이전트 실행은 agent-bridge 하나로만 하며 임의 셸 명령 실행·명령 템플릿 입력 경로는 없습니다. 파일 실행·MCD·QCD·에이전트 슬롯은 여전히 웹에 없고 터미널 `m11` 소관입니다. 드라이브/루트 전환은 허용된 루트 목록(`/api/m11/list`의 `roots`) 사이에서만 순환하고, 루트를 바꾸면 에이전트 결과 오버레이를 닫습니다.
+- API(에이전트, 3단계): `GET /api/m11/agents?root=<허용 루트>`는 `read_allowed(query)`로 agent-bridge `/v1/models`의 활성 별칭 목록(`agents:[{alias,id,label}]`·`default`·`limits`)을 돌려주며(모델 id는 `model_id_prefix` 규칙으로 별칭에 접어 중복 별칭은 하나만), 브리지가 없으면 200 `{ok:true, bridge:false, agents:[], error:"agent bridge unavailable"}`로 화면을 유지합니다. `POST /api/m11/agent`는 본문 `{root?, agent, prompt, paths}`만 받고 쓰기 라우트와 같은 순서로 `Origin`↔`Host` 검사(403) → **`authenticated(query)`**(401, 루프백 `read_allowed`만으로는 통과 불가) → 검증·실행 순으로 처리합니다. 응답은 `{ok, agent, reply, truncated, line_count, bytes, paths, elapsed_ms, root, root_label, roots}`이며 오류는 400/401/403/404/409/413/429/502/503/504입니다. 서버 로그는 `m11 agent via web`으로 별칭·경로 수·소요 시간만 남깁니다.
 - API(읽기): `GET /api/m11/list?path=<루트 기준 경로>&sort=...&reverse=0|1&hidden=0|1&root=<허용 루트>`(인증은 모니터 서버와 같음). 경로는 선택한 루트(`REPO_ROOT` 기본) 안으로 엄격히 제한해 `..`는 400, 심볼릭 링크 등으로 경계를 벗어나면 403, 없으면 404를 돌려줍니다. `GET /api/m11/preview?path=<파일>&root=<허용 루트>`는 같은 인증·경계 검사로 최대 64KB·200줄의 읽기 전용 텍스트 미리보기(`lines`·`truncated`)를 돌려주고 바이너리는 415입니다.
 - API(쓰기, 2단계): `POST /api/m11/copy`(`src`·`dest`), `POST /api/m11/move`(`src`·`dest`), `POST /api/m11/rename`(`src`·`name`, 정확한 새 이름만 허용 — 기존 이름·폴더면 409), `POST /api/m11/mkdir`(`dest`), `POST /api/m11/delete`(`src`·`confirm:true`·선택 `recursive:true`)입니다. 모두 `Origin`↔`Host` 검사와 **`authenticated(query)`**(다른 변경 라우트와 같은 쓰기 인증 — 토큰·로그인 쿠키·테일넷)를 요구하고, `read_allowed`(루프백 허용)만으로는 쓰지 못합니다. 서버는 쓰기 요청을 한 번에 하나씩 직렬화하고, 파일 복사는 `O_EXCL`로 새 파일만 만들어 덮어쓰기를 막습니다. 경계 검증과 파일 조작 정본은 `tui_m11.py`(`m11_copy`·`m11_move`·`m11_rename`·`m11_mkdir`·`m11_delete`)이고 `web/tui_page.py:m11_write_payload`가 허용 루트 목록을 적용합니다. 삭제는 `confirm: true`가 없으면 400입니다.
 
@@ -185,7 +187,7 @@ python tools/silent-hub/term_image.py assets/preview.png --protocol kitty --cols
 | `tui_nexus.py` | Nexus 레이아웃(`nexus_chat_layout`·`nexus_sys_layout` 등)·슬래시 명령·입력 처리·프레임 렌더 |
 | `tui_monitor.py` | TUI Monitor 화면(서비스 목록·필터·로그 패널)과 로딩 화면 렌더 |
 | `tui_repo.py` | Storage 용량 뷰: `repo-size.py` 스캔 결과의 목록·요약·드릴다운 렌더 |
-| `tui_m11.py` | M11 탭(듀얼 패널 렌더)과 2단계 파일 쓰기 정본(`m11_copy`·`m11_move`·`m11_rename`·`m11_mkdir`·`m11_delete`), 외부 m11 실행 |
+| `tui_m11.py` | M11 탭(듀얼 패널 렌더)과 2단계 파일 쓰기 정본(`m11_copy`·`m11_move`·`m11_rename`·`m11_mkdir`·`m11_delete`), 3단계 에이전트 실행 정본(`m11_run_agent`·`m11_list_agents`·`m11_agent_message`·`m11_clip_reply`), 외부 m11 실행 |
 | `tui_macros.py` | Macros 탭(목록·검증 상태·dry-run 미리보기). 매크로 로드·검증·실행은 `macros.py` 정본을 그대로 씁니다 |
 | `tui_shell.py` | 공통 앱 쉘(메뉴 바·탭 바·상태표시줄)·Settings 탭 렌더 |
 | `web/tui_page.py`·`web/page.html`·`web/page.css`·`web/page_*.js` | 서버가 그린 프레임을 웹에 표시하고 입력·탭·Monitor 내 Storage 요청을 전달합니다 |
@@ -195,7 +197,7 @@ python tools/silent-hub/term_image.py assets/preview.png --protocol kitty --cols
 
 - **음성 상태(`voice-state`)**: `tmp/voice-state.txt`에 `IDLE`/`LISTENING`/`PROCESSING`을 쓰고, TUI·웹이 `core.read_voice_state()`로 읽습니다. 30초 넘게 갱신이 없으면 `IDLE`로 봅니다. 정본은 `core_voice.py`의 `write_voice_state()`/`read_voice_state()` 한 곳이며 `core.py`가 그대로 재수출합니다.
 - **코어 모듈 분리**: `core.py`는 진입점·재수출 파사드로 남고 구현은 `core_config.py`·`core_update.py`·`core_status.py`·`core_service.py`·`core_voice.py`·`core_voice_backend.py`·`core_net.py`·`core_chat.py`·`core_tui_settings.py`로 나뉩니다. 하위 모듈은 서로를 호출하거나 기본 경로(`HERE`)를 읽을 때 `core` 파사드를 호출 시점에 거치므로 `core.<이름>`·`core.HERE` 몽키패치가 예전처럼 동작합니다.
-- **agent-bridge 채팅**: TUI Nexus와 웹 Nexus가 같은 `core.send_agent_chat()`을 씁니다. 토큰과 주소는 `core.load_agent_bridge_target()`이 `agent-bridge` 설정에서 찾습니다.
+- **agent-bridge 채팅**: TUI Nexus와 웹 Nexus가 같은 `core.send_agent_chat()`을 씁니다. 토큰과 주소는 `core.load_agent_bridge_target()`이 `agent-bridge` 설정에서 찾습니다. M11 3단계의 활성 별칭 목록은 `core.list_agent_models()`가 같은 설정·토큰으로 `/v1/models`를 읽어 `{alias,id,label}`로 정규화합니다.
 - **채팅 로그 영속화**: `core_chat.py`의 `chat_log_append()`/`chat_log_load()`/`chat_log_lines()`가 `tmp/nexus-chat.jsonl`에 채팅 줄을 마스킹해 저장하고 최근 항목만 유지합니다. `core.py`가 그대로 재수출하며 TUI(`tui.py`)·웹 서버(`monitor-server.py`·`web/tui_page.py`)·웹 페이지(`GET /api/chat`)가 함께 씁니다.
 - **TUI 화면 모듈**: 화면별 렌더링은 `tui_screensaver.py`·`tui_voice.py`·`tui_nexus.py`·`tui_monitor.py`·`tui_repo.py`·`tui_m11.py`·`tui_shell.py`로 나뉘고, 공용 상수·스타일은 `tui_style.py`, 키 규칙은 `tui_keys.py`에 있습니다. `tui.py`는 진입점으로 남아 모든 공개 이름(`render_frame`, `render_nexus_frame`, `SS_*` 등)을 재수출하므로 웹(`web/tui_page.py`)·CLI·테스트는 예전처럼 `tui.<이름>`을 그대로 씁니다.
 - **Windows 콘솔 입력**: `tui.py`는 Windows에서 `ReadConsoleInputW`로 키·마우스 이벤트(화살표 `VK 0x25`/`0x27`, 마우스 클릭)를 읽습니다. 파이프 입력이 아닐 때 Nexus 입력이 멈추던 문제를 없앴고, POSIX에서는 기존 `termios`·이스케이프 파싱을 씁니다.
@@ -341,7 +343,7 @@ Get-ScheduledTask -TaskName 'silent-hub' | Select-Object TaskName, State
 - 유튜브 탭 싱글톤 자동재생·일시정지와 광고 스킵 감시는 공용 모듈 `tools/silent-hub/youtube/`를 씁니다 (PhoneBox와 공용).
 - `scrcpy/`: 안드로이드 폰 화면을 PC 창에 띄워 마우스·키보드로 제어하는 서브모듈입니다. 폰 무선 디버깅을 켜고 같은 Wi-Fi에 두면 찾아서 연결합니다. 아이콘 오른쪽 클릭 메뉴의 `📱 안드로이드 폰 연결`로도 실행할 수 있습니다. 사용법은 [scrcpy/README.md](scrcpy/README.md)를 보세요.
 - `monitor-server.py`: 아이폰 모니터 페이지 서버입니다. 아이콘 프로그램이 함께 띄웁니다. TUI 웹 페이지(Nexus·Monitor·M11·Settings 4탭, Storage는 Monitor 안)도 같은 서버의 `/tui` 경로로 서빙합니다.
-- `web/`: 웹 서브모듈입니다. `web/tui_page.py`가 TUI 웹 페이지와 프레임 렌더링, Storage·M11 목록(`m11_payload`)·미리보기·2단계 쓰기 응답(`m11_write_payload`, 허용 루트 경계 검증)을 맡고, 인증·포트는 모니터 서버와 같습니다. 자세한 내용은 [web/README.md](web/README.md)에 있습니다.
+- `web/`: 웹 서브모듈입니다. `web/tui_page.py`가 TUI 웹 페이지와 프레임 렌더링, Storage·M11 목록(`m11_payload`)·미리보기·2단계 쓰기 응답(`m11_write_payload`, 허용 루트 경계 검증)·3단계 에이전트 응답(`m11_agents_payload`·`m11_agent_payload`)을 맡고, 인증·포트는 모니터 서버와 같습니다. 자세한 내용은 [web/README.md](web/README.md)에 있습니다.
 - `vm-ssh-heartbeat.py`: Muse VM에서 도는 SSH 상태 확인기입니다. 1분마다 장비별 SSH 접속을 확인해 이 컴퓨터에 `ssh-status.json`을 갱신합니다. VM이 재시작되면 다시 켜야 합니다.
 - `monitor-token.txt`, `monitor-auth.json`: 토큰과 로그인 계정 해시가 들어 있는 로컬 파일입니다. 처음 실행·계정 생성 때 만들어지고 git에 올리지 않습니다.
 - `tray-config.json`: 지켜보는 프로그램 목록, 확인 간격, 음성 백엔드, TUI 공통 설정(`tui.keybindings`, `tui.theme`, `tui.rain`)입니다.

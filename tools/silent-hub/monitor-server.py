@@ -51,6 +51,8 @@ M11_WRITE_ROUTES = {
     "/api/m11/mkdir": "mkdir",
     "/api/m11/delete": "delete",
 }
+# M11 3단계 CLI 에이전트 라우트(POST): 쓰기 라우트와 같은 순서로 Origin → authenticated 검사.
+M11_AGENT_ROUTES = {"/api/m11/agent": "agent"}
 TASK_CACHE_SECONDS = core.TASK_CACHE_SECONDS
 
 ps_quote = core.ps_quote
@@ -525,6 +527,17 @@ def make_handler(config_path, token, auth_path, port=None, repo_root=None, macro
                 except Exception as exc:
                     return self.send_json(500, {"error": str(exc)[:300]})
                 return self.send_json(200, data, extra)
+            if parsed.path == "/api/m11/agents":
+                # M11 3단계: agent-bridge의 활성 별칭 목록(목록 조회는 read_allowed, 브리지가 없으면 bridge:false)
+                if not self.read_allowed(query):
+                    return self.send_json(401, {"error": "unauthorized"})
+                try:
+                    data = tui_page.m11_agents_payload(query, root=repo_root)
+                except tui_page.M11PathError as exc:
+                    return self.send_json(exc.status, {"error": exc.message})
+                except Exception as exc:
+                    return self.send_json(500, {"error": str(exc)[:300]})
+                return self.send_json(200, data, extra)
             if parsed.path == "/api/macros":
                 # Macros 탭: 설정 검증 상태와 매크로 요약(값·비밀값·ref 없음)만 반환한다
                 if not self.read_allowed(query):
@@ -702,6 +715,25 @@ def make_handler(config_path, token, auth_path, port=None, repo_root=None, macro
                     silent_log.log("error", "m11 write failed", op=op, error=str(exc)[:200])
                     return self.send_json(500, {"error": str(exc)[:300]})
                 silent_log.log("info", "m11 write via web", op=op, count=data.get("count"))
+                return self.send_json(200, data)
+            if parsed.path in M11_AGENT_ROUTES:
+                # M11 3단계: 선택 항목을 agent-bridge의 CLI 에이전트에 보낸다(쓰기 인증 + Origin 검사).
+                if not self._origin_ok():
+                    return self.send_json(403, {"error": "bad origin"})
+                if not self.authenticated(query):
+                    return self.send_json(401, {"error": "unauthorized"})
+                body = self.read_json()
+                try:
+                    data = tui_page.m11_agent_payload(body, root=repo_root)
+                except tui_page.M11PathError as exc:
+                    return self.send_json(exc.status, {"error": exc.message})
+                except Exception as exc:
+                    silent_log.log("error", "m11 agent failed", error=str(exc)[:200])
+                    return self.send_json(500, {"error": str(exc)[:300]})
+                # 프롬프트·답변 본문, 브리지 토큰은 남기지 않는다(별칭·경로 수·소요 시간만)
+                silent_log.log("info", "m11 agent via web", agent=data.get("agent"),
+                               paths=len(data.get("paths") or []),
+                               elapsed_ms=data.get("elapsed_ms"))
                 return self.send_json(200, data)
             if parsed.path == "/api/muse-send":
                 if not self.authenticated(query):

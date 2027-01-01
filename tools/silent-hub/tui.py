@@ -194,6 +194,8 @@ from tui_repo import (
     repo_size_summary,
 )
 from tui_m11 import (
+    M11_AGENT_OP_MENU_ITEMS,
+    M11_AGENT_PROMPT_MAX,
     M11_DELETE_MENU_ITEMS,
     M11_OP_MENU_ITEMS,
     M11_TUI_SORT_LABELS,
@@ -203,16 +205,19 @@ from tui_m11 import (
     _m11_panel_side,
     find_m11_launcher,
     launch_m11,
+    m11_agent_targets,
     m11_copy,
     m11_cycle_root,
     m11_delete,
     m11_dir_input,
     m11_invert_selection,
+    m11_list_agents,
     m11_mkdir,
     m11_move,
     m11_op_targets,
     m11_quick_jump,
     m11_rename,
+    m11_run_agent,
     m11_select_all,
     m11_toggle_reverse,
     render_m11_frame,
@@ -751,6 +756,11 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
         "preview": None,
         "preview_offset": 0,
         "op": None,
+        "agent_op": None,
+        "agent_out": None,
+        "agent_last": None,
+        "agent_offset": 0,
+        "agent_running": "",
         "notice": "",
     }
     # Macros 탭: 등록된 매크로 목록·검증 상태·기본 dry-run 미리보기(실제 실행은 확인 후)
@@ -823,6 +833,9 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
         m11_ext["preview"] = None
         m11_ext["preview_offset"] = 0
         m11_ext["op"] = None
+        m11_ext["agent_op"] = None
+        m11_ext["agent_out"] = None
+        m11_ext["agent_offset"] = 0
 
     def switch_m11_root(step):
         """'[' / ']' : 드라이브/루트 목록을 순환하고 새 루트를 다시 읽는다."""
@@ -835,6 +848,7 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
         m11_cursor = 0
         m11_error = ""
         m11_selected.clear()
+        m11_ext["agent_last"] = None
         m11_reset_view_state()
         load_m11_listing("")
 
@@ -912,6 +926,67 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
         m11_ext["notice"] = notice
         m11_reload_after_op()
 
+    def m11_agent_prompt():
+        """진행 중인 에이전트 프롬프트 모달의 상태줄 문구. 없으면 None."""
+        op = m11_ext.get("agent_op")
+        if not op:
+            return None
+        return (f"에이전트[{op.get('agent') or ''}]에 보내기({len(op.get('targets') or [])}개): "
+                f"{op.get('input') or ''}▏ (Tab 에이전트 · Enter 실행 · Esc 취소)")
+
+    def m11_active_prompt():
+        return m11_agent_prompt() if m11_ext.get("agent_op") is not None else m11_op_prompt()
+
+    def m11_active_menu_items():
+        if m11_ext.get("agent_op") is not None:
+            return M11_AGENT_OP_MENU_ITEMS
+        if m11_ext.get("op") is None:
+            return None
+        return (M11_DELETE_MENU_ITEMS if m11_ext["op"].get("kind") == "delete"
+                else M11_OP_MENU_ITEMS)
+
+    def m11_open_agent_prompt(targets):
+        """활성 별칭 목록을 읽어 에이전트 프롬프트 모달을 연다. 브리지가 없으면 안내만 남긴다."""
+        if m11_ext.get("agent_running"):
+            m11_ext["notice"] = f"에이전트 실행 중: {m11_ext['agent_running']}…"
+            return
+        info = m11_list_agents(base_dir=base_dir)
+        aliases = [str(a.get("alias") or "") for a in (info.get("agents") or [])
+                   if a.get("alias")]
+        if not info.get("bridge") or not aliases:
+            m11_ext["notice"] = "에이전트 브리지를 사용할 수 없습니다."
+            return
+        default = str(info.get("default") or "")
+        m11_ext["agent_op"] = {
+            "agent": default if default in aliases else aliases[0],
+            "agents": aliases, "targets": list(targets), "input": "",
+        }
+        m11_ext["notice"] = ""
+
+    def start_m11_agent(agent, prompt_text, targets):
+        """비차단 실행: 백그라운드 스레드가 m11_run_agent를 부르고 메인 루프 drain이 결과를 받는다."""
+        m11_ext["agent_running"] = str(agent)
+        m11_ext["notice"] = f"에이전트 실행 중: {agent}…"
+
+        def work():
+            try:
+                res = m11_run_agent(agent, prompt_text, targets,
+                                    root=m11_ext["root"], base_dir=base_dir)
+                out = dict(res)
+            except Exception as err:
+                out = {"agent": str(agent), "error": str(getattr(err, "message", "") or err),
+                       "paths": list(targets), "reply": "", "truncated": False,
+                       "line_count": 0, "bytes": 0, "elapsed_ms": 0}
+            with results_lock:
+                m11_agent_results.append(out)
+
+        threading.Thread(target=work, daemon=True).start()
+
+    def m11_agent_lines(agent_out):
+        if not isinstance(agent_out, dict) or agent_out.get("error"):
+            return []
+        return str(agent_out.get("reply") or "").splitlines()
+
     def start_repo_scan():
         nonlocal repo_scanning, repo_error, repo_mod
         with repo_lock:
@@ -955,6 +1030,7 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
             del chat_log[:-core.CHAT_LOG_DISPLAY_LIMIT]
 
     chat_results = []  # background agent-bridge replies waiting to append
+    m11_agent_results = []  # background M11 agent runs waiting for the main loop drain
     chat_input = ""
     nexus_minimized = False  # Nexus 채팅 패널 최소화 상태([_] ↔ [□])
     nexus_sys_minimized = False  # Nexus SYS 리소스 패널 최소화 상태([_] ↔ [□], 초기 펼침)
@@ -1212,8 +1288,21 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
             with results_lock:
                 done, results[:] = results[:], []
                 chat_done, chat_results[:] = chat_results[:], []
+                m11_agent_done, m11_agent_results[:] = m11_agent_results[:], []
             if chat_done:
                 append_chat(chat_done)
+            if m11_agent_done:
+                out = m11_agent_done[-1]
+                m11_ext["agent_running"] = ""
+                m11_ext["agent_out"] = out
+                m11_ext["agent_last"] = out
+                m11_ext["agent_offset"] = 0
+                m11_ext["preview"] = None
+                m11_ext["preview_offset"] = 0
+                if out.get("error"):
+                    m11_ext["notice"] = "에이전트 오류: " + str(out.get("error"))
+                else:
+                    m11_ext["notice"] = "에이전트 응답: " + str(out.get("agent") or "")
             for msg, new_status, new_update in done:
                 if msg:
                     message = msg
@@ -1507,11 +1596,10 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
                     preview_offset=m11_ext["preview_offset"],
                     root_label=root_label,
                     notice=m11_ext.get("notice") or "",
-                    prompt=m11_op_prompt(),
-                    menu_items=(None if m11_ext.get("op") is None else
-                                (M11_DELETE_MENU_ITEMS
-                                 if m11_ext["op"].get("kind") == "delete"
-                                 else M11_OP_MENU_ITEMS)),
+                    prompt=m11_active_prompt(),
+                    menu_items=m11_active_menu_items(),
+                    agent=m11_ext.get("agent_out"),
+                    agent_offset=m11_ext.get("agent_offset", 0),
                 )
                 main_view = "m11"
             else:
@@ -1571,7 +1659,10 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
                 ime_lang = "EN"
             kl = normalize_hotkey(key)
             step = view_switch_step(key, keybindings)
-            if step is not None and not (m11_view and m11_ext.get("op") is not None):
+            if step is not None and not (m11_view and (
+                    m11_ext.get("op") is not None
+                    or m11_ext.get("agent_op") is not None
+                    or m11_ext.get("agent_out") is not None)):
                 cur_view = (page_view or ("macros" if macros_view else "settings" if settings_view
                                           else "m11" if m11_view else "monitor"))
                 apply_view(core.step_view(cur_view, step))
@@ -1726,6 +1817,71 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
                 continue
             if m11_view:
                 entries = (m11_listing_data or {}).get("entries") or []
+                # 에이전트 프롬프트 모달이 열려 있으면 그 키만 처리한다
+                agent_op = m11_ext.get("agent_op")
+                if agent_op is not None:
+                    if key == "esc":
+                        m11_ext["agent_op"] = None
+                        m11_ext["notice"] = "취소"
+                        continue
+                    if key == "tab":
+                        aliases = list(agent_op.get("agents") or [])
+                        if aliases:
+                            cur = str(agent_op.get("agent") or "")
+                            idx = aliases.index(cur) if cur in aliases else -1
+                            agent_op["agent"] = aliases[(idx + 1) % len(aliases)]
+                        continue
+                    if key == "enter":
+                        prompt_text = str(agent_op.get("input") or "").strip()
+                        if not prompt_text:
+                            m11_ext["notice"] = "프롬프트를 입력하세요."
+                            continue
+                        picked = m11_ext["agent_op"]
+                        m11_ext["agent_op"] = None
+                        m11_ext["agent_out"] = None
+                        m11_ext["agent_offset"] = 0
+                        m11_ext["preview"] = None
+                        m11_ext["preview_offset"] = 0
+                        start_m11_agent(picked.get("agent"), prompt_text,
+                                        list(picked.get("targets") or []))
+                        continue
+                    if key == "backspace":
+                        agent_op["input"] = str(agent_op.get("input") or "")[:-1]
+                        continue
+                    if (key and len(key) == 1 and key.isprintable() and key != "\t"
+                            and len(str(agent_op.get("input") or "")) < M11_AGENT_PROMPT_MAX):
+                        agent_op["input"] = str(agent_op.get("input") or "") + key
+                        continue
+                    continue
+                # 마지막 에이전트 결과 오버레이가 열려 있으면 닫기·스크롤만 처리한다
+                agent_out = m11_ext.get("agent_out")
+                if agent_out is not None:
+                    total_lines = len(m11_agent_lines(agent_out))
+                    if key == "esc" or kl == "q":
+                        m11_ext["agent_out"] = None
+                        m11_ext["agent_offset"] = 0
+                        continue
+                    if kl == "j" or key == "down":
+                        m11_ext["agent_offset"] = min(max(0, total_lines - 1),
+                                                      m11_ext["agent_offset"] + 1)
+                        continue
+                    if kl == "k" or key == "up":
+                        m11_ext["agent_offset"] = max(0, m11_ext["agent_offset"] - 1)
+                        continue
+                    if key == " " or key == "pagedown":
+                        m11_ext["agent_offset"] = min(max(0, total_lines - 1),
+                                                      m11_ext["agent_offset"] + 10)
+                        continue
+                    if key == "pageup":
+                        m11_ext["agent_offset"] = max(0, m11_ext["agent_offset"] - 10)
+                        continue
+                    if key == "home":
+                        m11_ext["agent_offset"] = 0
+                        continue
+                    if key == "end":
+                        m11_ext["agent_offset"] = max(0, total_lines - 1)
+                        continue
+                    continue
                 # 파일 작업 입력·삭제 확인 모달이 열려 있으면 그 키만 처리한다
                 op = m11_ext.get("op")
                 if op is not None:
@@ -1875,6 +2031,25 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
                         m11_ext["op"] = {"kind": "delete", "targets": targets,
                                          "recursive": recursive}
                         m11_ext["notice"] = ""
+                    continue
+                # 3단계 CLI 에이전트: e 프롬프트 모달, g 마지막 결과 다시 열기
+                if kl == "e":
+                    targets = m11_agent_targets(entries, m11_cursor, m11_selected)
+                    if not targets:
+                        m11_ext["notice"] = "보낼 항목이 없습니다."
+                    else:
+                        m11_open_agent_prompt(targets)
+                    continue
+                if kl == "g":
+                    last_out = m11_ext.get("agent_last")
+                    if last_out is not None:
+                        m11_ext["agent_out"] = dict(last_out)
+                        m11_ext["agent_offset"] = 0
+                        m11_ext["preview"] = None
+                        m11_ext["preview_offset"] = 0
+                        m11_ext["notice"] = ""
+                    else:
+                        m11_ext["notice"] = "에이전트 결과가 없습니다."
                     continue
                 if kl == "j" or key == "down":
                     if entries:

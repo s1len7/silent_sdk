@@ -100,6 +100,72 @@ def load_agent_bridge_target(base_dir=None):
     return f"http://127.0.0.1:{port}/v1/chat/completions", token, default_model
 
 
+def _agent_bridge_config_meta(base_dir=None):
+    """agent-bridge config.json에서 (model_id_prefix, 별칭 목록)만 읽는다. 실패 시 빈 값."""
+    bridge_dir = os.path.join(os.path.abspath(base_dir or _core().HERE), "agent-bridge")
+    try:
+        with open(os.path.join(bridge_dir, "config.json"), encoding="utf-8-sig") as fh:
+            raw = json.load(fh)
+    except (OSError, ValueError):
+        return "", []
+    if not isinstance(raw, dict):
+        return "", []
+    prefix = str(raw.get("model_id_prefix") or "").strip().strip("/")
+    models = raw.get("models")
+    aliases = sorted(models.keys(), key=len, reverse=True) if isinstance(models, dict) else []
+    return prefix, aliases
+
+
+def _agent_model_alias(model_id, prefix, aliases):
+    """model_id_prefix 형식 id(prefix/alias-tag)를 별칭으로 접는다(resolve_model_alias 규칙)."""
+    text = str(model_id or "").strip()
+    if not text:
+        return ""
+    if text in aliases:
+        return text
+    if prefix and text.startswith(prefix + "/"):
+        rest = text[len(prefix) + 1:]
+        for alias in aliases:
+            if rest == alias or rest.startswith(alias + "-"):
+                return alias
+        return ""
+    return text
+
+
+def list_agent_models(base_dir=None, timeout=3):
+    """agent-bridge GET /v1/models의 활성 모델을 [{alias, id, label}]로 돌려준다.
+
+    설정이 없거나 연결/인증이 실패하면 예외를 그대로 올린다(호출자가 브리지 없음으로 처리).
+    model_id_prefix가 있으면 id(prefix/alias-tag)를 같은 별칭으로 접어 중복 별칭은 하나만 남긴다.
+    """
+    chat_url, token, _default = load_agent_bridge_target(base_dir=base_dir)
+    base_url = (chat_url.rsplit("/chat/completions", 1)[0]
+                if chat_url.endswith("/chat/completions") else chat_url.rstrip("/"))
+    request = urllib.request.Request(
+        base_url + "/models",
+        headers={"Authorization": "Bearer " + token},
+        method="GET",
+    )
+    with urllib.request.urlopen(request, timeout=timeout) as resp:
+        data = json.loads(resp.read().decode("utf-8"))
+    items = data.get("data") if isinstance(data, dict) else None
+    if not isinstance(items, list):
+        raise ValueError("agent-bridge models response is invalid")
+    prefix, aliases = _agent_bridge_config_meta(base_dir=base_dir)
+    out = []
+    seen = set()
+    for item in items:
+        model_id = str(item.get("id") or "").strip() if isinstance(item, dict) else ""
+        if not model_id:
+            continue
+        alias = _agent_model_alias(model_id, prefix, aliases)
+        if not alias or alias in seen:
+            continue
+        seen.add(alias)
+        out.append({"alias": alias, "id": model_id, "label": alias})
+    return out
+
+
 def send_agent_chat(message, model=None, base_dir=None, timeout=180):
     """Send one chat message to agent-bridge and return {'reply', 'model'}.
 

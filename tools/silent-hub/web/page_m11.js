@@ -12,6 +12,10 @@ var m11 = {
   roots: [],
   preview: null,
   op: null,
+  agents: null,
+  agentOp: null,
+  agentOut: null,
+  agentOpen: false,
   panels: [
     { path: '', data: null, cursor: 0, selected: new Set(), error: '', loading: false, seq: 0 },
     { path: '', data: null, cursor: 0, selected: new Set(), error: '', loading: false, seq: 0 },
@@ -226,7 +230,9 @@ function m11Render() {
     '<span class="k">/</span>=Find  <span class="k">^L/n</span>=Next  <span class="k">v/F3</span>=Preview  ' +
     '<span class="k">[ ]</span>=Root  <span class="k">H</span>=Hidden  <span class="k">c/F5</span>=Copy  ' +
     '<span class="k">m/F6</span>=Move  <span class="k">R/F2</span>=Rename  <span class="k">K/F7</span>=Mkdir  ' +
-    '<span class="k">d/F8</span>=Delete  <span class="k">Esc</span>=Clear';
+    '<span class="k">d/F8</span>=Delete  <span class="k">e/F9</span>=Agent' +
+    (m11.agentOut ? '  <span class="k">g</span>=결과' : '') +
+    '  <span class="k">Esc</span>=Clear';
 }
 function m11ClearSearch() {
   m11.search = '';
@@ -335,6 +341,9 @@ function m11CycleRoot(step) {
   if (searchInput) searchInput.value = '';
   for (const p of m11.panels) { p.path = ''; p.cursor = 0; p.selected.clear(); p.error = ''; p.data = null; }
   if (m11.op) m11CloseOp();
+  m11CloseAgentOp();
+  m11CloseAgentOut();
+  m11.agentOut = null;
   m11ClosePreview();
   m11Load(0, '');
   m11Load(1, '');
@@ -501,8 +510,184 @@ function m11PreviewScroll(lines) {
   const lh = m11LineHeight() || 16;
   body.scrollTop = Math.max(0, body.scrollTop + lines * lh);
 }
+function m11AgentLimits() {
+  const a = (SS.m11 && SS.m11.agent) || {};
+  return { maxPaths: a.maxPaths || 20, maxPrompt: a.maxPrompt || 2000, timeoutSeconds: a.timeoutSeconds || 120 };
+}
+async function m11LoadAgents() {
+  const q = new URLSearchParams();
+  if (m11.rootPath) q.set('root', m11.rootPath);
+  if (token) q.set('t', token);
+  const r = await fetch('/api/m11/agents' + (q.toString() ? '?' + q.toString() : ''));
+  const d = await r.json();
+  if (!r.ok) throw new Error(d.error || r.status);
+  m11.agents = d;
+  return d;
+}
+function m11AgentOpMsg(text) {
+  const el = document.getElementById('m11AgMsg');
+  if (el) el.textContent = text || '';
+}
+async function m11OpenAgentOp() {
+  const targets = m11OpTargets();
+  if (!targets.length) {
+    document.getElementById('m11Msg').textContent = '보낼 항목이 없습니다.';
+    m11Render();
+    return;
+  }
+  m11ClosePreview();
+  m11CloseOp();
+  m11.agentOp = { targets, root: m11.rootPath || '' };
+  const el = document.getElementById('m11AgentOp');
+  const sel = document.getElementById('m11AgSel');
+  const inp = document.getElementById('m11AgPrompt');
+  const send = document.getElementById('m11AgSend');
+  document.getElementById('m11AgTargets').textContent = '첨부: ' + targets.join(', ');
+  if (sel) sel.innerHTML = '';
+  if (inp) inp.value = '';
+  if (send) send.disabled = true;
+  m11AgentOpMsg('에이전트 목록 불러오는 중…');
+  el.style.display = 'flex';
+  document.getElementById('m11Msg').textContent = '';
+  if (inp) inp.focus();
+  try {
+    const d = await m11LoadAgents();
+    if (!m11.agentOp) return;
+    const agents = d.agents || [];
+    if (sel) {
+      sel.innerHTML = '';
+      for (const a of agents) {
+        const opt = document.createElement('option');
+        opt.value = a.alias;
+        opt.textContent = a.label || a.alias;
+        sel.appendChild(opt);
+      }
+      if (d.default) sel.value = d.default;
+    }
+    if (!d.bridge) {
+      m11AgentOpMsg('에이전트 브리지를 사용할 수 없습니다.');
+      if (send) send.disabled = true;
+      return;
+    }
+    if (!agents.length) {
+      m11AgentOpMsg('활성 에이전트가 없습니다.');
+      if (send) send.disabled = true;
+      return;
+    }
+    m11AgentOpMsg('');
+    if (send) send.disabled = false;
+    if (inp) inp.focus();
+  } catch (err) {
+    if (!m11.agentOp) return;
+    m11AgentOpMsg('에이전트 목록 실패: ' + err.message);
+    if (send) send.disabled = true;
+  }
+}
+function m11CloseAgentOp() {
+  m11.agentOp = null;
+  const el = document.getElementById('m11AgentOp');
+  if (el) el.style.display = 'none';
+  const inp = document.getElementById('m11AgPrompt');
+  if (inp) inp.blur();
+}
+async function m11SubmitAgent() {
+  const op = m11.agentOp;
+  if (!op) return;
+  const limits = m11AgentLimits();
+  const sel = document.getElementById('m11AgSel');
+  const inp = document.getElementById('m11AgPrompt');
+  const send = document.getElementById('m11AgSend');
+  const agent = sel ? String(sel.value || '') : '';
+  const prompt = inp ? String(inp.value || '').trim() : '';
+  if (!agent) { m11AgentOpMsg('에이전트를 선택하세요.'); return; }
+  if (!prompt) { m11AgentOpMsg('프롬프트를 입력하세요.'); return; }
+  if (prompt.length > limits.maxPrompt) {
+    m11AgentOpMsg('프롬프트가 너무 깁니다(최대 ' + limits.maxPrompt + '자).');
+    return;
+  }
+  if (op.targets.length > limits.maxPaths) {
+    m11AgentOpMsg('첨부 경로가 너무 많습니다(최대 ' + limits.maxPaths + '개).');
+    return;
+  }
+  if (send) send.disabled = true;
+  m11AgentOpMsg('에이전트 실행 중…');
+  const q = new URLSearchParams();
+  if (token) q.set('t', token);
+  try {
+    const r = await fetch('/api/m11/agent' + (q.toString() ? '?' + q.toString() : ''), {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ root: op.root || '', agent, prompt, paths: op.targets }),
+    });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error || r.status);
+    if (m11.agentOp === op) m11CloseAgentOp();
+    m11.agentOut = d;
+    m11OpenAgentOut();
+    document.getElementById('m11Msg').textContent = '에이전트 응답 완료: ' + d.agent;
+  } catch (err) {
+    m11AgentOpMsg('에이전트 실패: ' + err.message);
+    if (send) send.disabled = false;
+  }
+}
+function m11OpenAgentOut() {
+  const out = m11.agentOut;
+  if (!out) return;
+  m11CloseAgentOp();
+  m11ClosePreview();
+  const title = document.getElementById('m11AgOutTitle');
+  const body = document.getElementById('m11AgOutBody');
+  const el = document.getElementById('m11Agent');
+  if (out.error) {
+    title.textContent = 'Agent 오류: ' + out.error;
+    body.textContent = String(out.error || '');
+  } else {
+    title.textContent = 'Agent: ' + (out.agent || '') + '  Paths:' + ((out.paths || []).length) +
+      '  ' + (out.elapsed_ms || 0) + 'ms' + (out.truncated ? '  Truncated' : '');
+    const lines = String(out.reply || '').split('\n');
+    body.innerHTML = lines.map((ln, i) =>
+      '<span class="pvln">' + String(i + 1).padStart(4, ' ') + ' │ </span>' + m11Esc(ln)).join('\n');
+  }
+  body.scrollTop = 0;
+  el.style.display = 'flex';
+  m11.agentOpen = true;
+  document.getElementById('m11Msg').textContent = '';
+  m11Render();
+}
+function m11CloseAgentOut() {
+  m11.agentOpen = false;
+  const el = document.getElementById('m11Agent');
+  if (el) el.style.display = 'none';
+}
+function m11AgentScroll(lines) {
+  const body = document.getElementById('m11AgOutBody');
+  if (!body) return;
+  const lh = m11LineHeight() || 16;
+  body.scrollTop = Math.max(0, body.scrollTop + lines * lh);
+}
 function m11Key(e) {
   const k = e.key;
+  if (m11.agentOp) {
+    if (k === 'Escape') { e.preventDefault(); m11CloseAgentOp(); return true; }
+    const targetTag = (e.target && e.target.tagName ? e.target.tagName.toLowerCase() : '');
+    if (targetTag === 'input' || targetTag === 'textarea' || targetTag === 'select' || targetTag === 'button') return true;
+    if (k.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      const inp = document.getElementById('m11AgPrompt');
+      if (inp) { inp.focus(); inp.value += k; }
+    }
+    e.preventDefault();
+    return true;
+  }
+  if (m11.agentOpen) {
+    if (k === 'Escape' || k === 'q' || k === 'Q') { m11CloseAgentOut(); e.preventDefault(); return true; }
+    if (k === 'ArrowDown' || k === 'j') { m11AgentScroll(1); e.preventDefault(); return true; }
+    if (k === 'ArrowUp' || k === 'k') { m11AgentScroll(-1); e.preventDefault(); return true; }
+    if (k === 'PageDown' || k === ' ') { m11AgentScroll(10); e.preventDefault(); return true; }
+    if (k === 'PageUp') { m11AgentScroll(-10); e.preventDefault(); return true; }
+    if (k === 'Home') { const b = document.getElementById('m11AgOutBody'); if (b) b.scrollTop = 0; e.preventDefault(); return true; }
+    if (k === 'End') { const b = document.getElementById('m11AgOutBody'); if (b) b.scrollTop = b.scrollHeight; e.preventDefault(); return true; }
+    e.preventDefault();
+    return true;
+  }
   if (m11.op) {
     if (m11.op.kind === 'delete') {
       if (k === 'y' || k === 'Y' || k === 'Enter') { e.preventDefault(); m11SubmitOp(); return true; }
@@ -552,6 +737,13 @@ function m11Key(e) {
   if (k === '[') { m11CycleRoot(-1); e.preventDefault(); return true; }
   if (k === ']') { m11CycleRoot(1); e.preventDefault(); return true; }
   if (k === 'v' || k === 'V' || k === 'F3') { m11OpenPreview(); e.preventDefault(); return true; }
+  if (k === 'e' || k === 'E' || k === 'F9') { m11OpenAgentOp(); e.preventDefault(); return true; }
+  if (k === 'g' || k === 'G') {
+    if (m11.agentOut) m11OpenAgentOut();
+    else document.getElementById('m11Msg').textContent = '에이전트 결과가 없습니다.';
+    e.preventDefault();
+    return true;
+  }
   if (k === 'n' || k === 'N') { m11NextMatch(); e.preventDefault(); return true; }
   if (k === 'h' || k === 'H') { m11.hidden = !m11.hidden; m11ReloadBoth(); e.preventDefault(); return true; }
   if (k === '/') {
@@ -625,6 +817,38 @@ const m11OpOk = document.getElementById('m11OpOk');
 if (m11OpOk) m11OpOk.onclick = () => m11SubmitOp();
 const m11OpCancel = document.getElementById('m11OpCancel');
 if (m11OpCancel) m11OpCancel.onclick = () => m11CloseOp();
+const m11AgPrompt = document.getElementById('m11AgPrompt');
+if (m11AgPrompt) {
+  m11AgPrompt.addEventListener('keydown', e => {
+    e.stopPropagation();
+    if (e.key === 'Enter') { e.preventDefault(); m11SubmitAgent(); }
+    else if (e.key === 'Escape') { e.preventDefault(); m11CloseAgentOp(); }
+  });
+}
+const m11AgSel = document.getElementById('m11AgSel');
+if (m11AgSel) {
+  m11AgSel.addEventListener('keydown', e => {
+    e.stopPropagation();
+    if (e.key === 'Enter') { e.preventDefault(); m11SubmitAgent(); }
+    else if (e.key === 'Escape') { e.preventDefault(); m11CloseAgentOp(); }
+  });
+}
+const m11AgBody = document.getElementById('m11AgBody');
+if (m11AgBody) {
+  m11AgBody.addEventListener('mousedown', e => {
+    const tag = e.target && e.target.tagName ? e.target.tagName.toLowerCase() : '';
+    if (tag === 'select' || tag === 'button') return;
+    e.preventDefault();
+    const inp = document.getElementById('m11AgPrompt');
+    if (inp) inp.focus();
+  });
+}
+const m11AgentBtn = document.getElementById('m11AgentBtn');
+if (m11AgentBtn) m11AgentBtn.onclick = () => m11OpenAgentOp();
+const m11AgSend = document.getElementById('m11AgSend');
+if (m11AgSend) m11AgSend.onclick = () => m11SubmitAgent();
+const m11AgCancel = document.getElementById('m11AgCancel');
+if (m11AgCancel) m11AgCancel.onclick = () => m11CloseAgentOp();
 document.getElementById('m11Panels').addEventListener('click', e => {
   const panelEl = e.target.closest('.m11panel');
   if (!panelEl) return;

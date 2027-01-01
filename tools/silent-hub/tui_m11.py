@@ -9,12 +9,18 @@ from __future__ import annotations
 from pathlib import Path
 import errno
 import os
+import re
 import shutil
+import socket
 import stat
 import subprocess
 import sys
 import tempfile
+import threading
+import time
+import urllib.error
 
+import core
 from tui_repo import repo_size_root
 from tui_style import (
     _bg_code,
@@ -33,7 +39,7 @@ M11_TUI_SORT_LABELS = {"name": "Name", "ext": "Ext", "size": "Size", "date": "Da
 M11_MENU_ITEMS = (
     ("Enter/l", "열기"), ("Bksp/h", "상위"), ("↑↓/jk", "이동"), ("Space", "선택"),
     ("c/F5", "복사"), ("m/F6", "이동"), ("K/F7", "폴더"), ("R/F2", "이름"), ("d/F8", "삭제"),
-    ("v/F3", "보기"), ("[ ]", "루트"), ("/·영문", "찾기"), ("^L/n", "다음"),
+    ("v/F3", "보기"), ("e", "에이전트"), ("[ ]", "루트"), ("/·영문", "찾기"), ("^L/n", "다음"),
     ("t", "정렬"), ("o", "방향"), ("x", "숨김"), ("a", "전체"), ("*", "반전"),
     ("r", "새로고침"), ("b", "터미널 m11"), ("Esc/q", "복귀"),
 )
@@ -42,8 +48,20 @@ M11_PREVIEW_MENU_ITEMS = (
 )
 M11_OP_MENU_ITEMS = (("Enter", "실행"), ("Esc", "취소"), ("Bksp", "지우기"))
 M11_DELETE_MENU_ITEMS = (("y", "삭제 확인"), ("그 외", "취소"))
+M11_AGENT_MENU_ITEMS = (("Esc", "닫기"), ("↑↓/jk", "스크롤"), ("PgUp/PgDn", "페이지"))
+M11_AGENT_OP_MENU_ITEMS = (("Enter", "실행"), ("Tab", "에이전트"), ("Esc", "취소"))
 # 2단계 파일 쓰기: 허용 루트 경계 안에서만 복사·이동·이름 변경·폴더 만들기·삭제를 한다.
 M11_WRITE_OPS = ("copy", "move", "rename", "mkdir", "delete")
+# 3단계 CLI 에이전트 연동: 새 셸 실행기를 만들지 않고 agent-bridge(/v1/chat/completions)만 쓴다.
+M11_AGENT_MAX_PATHS = 20
+M11_AGENT_PROMPT_MAX = 2000
+M11_AGENT_MESSAGE_MAX_BYTES = 8 * 1024
+M11_AGENT_REPLY_MAX_BYTES = 32 * 1024
+M11_AGENT_REPLY_MAX_LINES = 200
+M11_AGENT_TIMEOUT = 120
+M11_AGENT_ALIAS_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
+# 서버 프로세스 전역 실행 락: 동시에 1건만 실행하고 점유 중이면 409.
+M11_AGENT_LOCK = threading.Lock()
 M11_FALLBACK_FILE_RGB = (170, 170, 170)  # theme.ts gray (#AAAAAA) — listing.color가 없을 때만
 M11_FALLBACK_DIR_RGB = (170, 85, 0)      # theme.ts brown (#AA5500)
 
@@ -226,6 +244,190 @@ def m11_cycle_root(roots, current, step):
         idx = 0
     idx = (idx + (1 if int(step) >= 0 else -1)) % len(items)
     return idx, items[idx]
+
+
+def m11_agent_targets(entries, cursor, selected):
+    """에이전트에게 보낼 대상 rel 목록: Phase 2 m11_op_targets와 같은 규칙(선택 우선, 없으면 커서)."""
+    return m11_op_targets(entries, cursor, selected)
+
+
+def _m11_agent_prompt_text(prompt):
+    if not isinstance(prompt, str):
+        raise _m11_error(400, "prompt must be a string")
+    text = prompt.strip()
+    if not text:
+        raise _m11_error(400, "prompt is required")
+    if len(text) > M11_AGENT_PROMPT_MAX:
+        raise _m11_error(413, "prompt is too long")
+    return text
+
+
+def _m11_agent_path_items(paths):
+    if isinstance(paths, str) or not isinstance(paths, (list, tuple)):
+        raise _m11_error(400, "paths must be a list of strings")
+    items = list(paths)
+    if not items:
+        raise _m11_error(400, "paths are required")
+    if len(items) > M11_AGENT_MAX_PATHS:
+        raise _m11_error(413, "too many paths")
+    for value in items:
+        if not isinstance(value, str):
+            raise _m11_error(400, "paths must be a list of strings")
+    return items
+
+
+def _m11_agent_check_path_text(raw):
+    """경로 문자열에 NUL·제어문자·백틱이 있으면 400(원시 문자열을 펜스에 넣지 않는다)."""
+    text = str(raw if raw is not None else "")
+    if not text.strip():
+        raise _m11_error(400, "path is required")
+    if "`" in text or any(ord(ch) < 32 or ord(ch) == 127 for ch in text):
+        raise _m11_error(400, "invalid path")
+    return text
+
+
+def _m11_agent_paths(paths, root):
+    """paths를 1·2단계 경계(_m11_resolve_inside)로 검증해 루트 상대 POSIX 경로로 정규화한다.
+
+    '..' 400, 루트 이탈·심볼릭 링크 탈출 403, 없음 404, 루트 자체·빈 값 400.
+    """
+    root_path = Path(root) if root is not None else _m11_root_path(None)
+    page = _m11_page_mod()
+    out = []
+    for raw in _m11_agent_path_items(paths):
+        text = _m11_agent_check_path_text(raw)
+        resolved = page._m11_resolve_inside(text, root_path)
+        if resolved == root_path:
+            raise _m11_error(400, "repository root cannot be attached")
+        rel = resolved.relative_to(root_path).as_posix()
+        if rel not in out:
+            out.append(rel)
+    return out
+
+
+def m11_agent_message(prompt, paths):
+    """프롬프트와 정규화된 경로 목록으로 최종 메시지를 만든다(경로는 코드 펜스 안에 줄당 하나)."""
+    text = _m11_agent_prompt_text(prompt)
+    items = [str(p) for p in (paths or [])]
+    if not items:
+        raise _m11_error(400, "paths are required")
+    message = (text + "\n\n"
+               + "Attached paths (relative to the allowed root):\n"
+               + "```text\n" + "\n".join(items) + "\n```")
+    if len(message.encode("utf-8")) > M11_AGENT_MESSAGE_MAX_BYTES:
+        raise _m11_error(413, "message is too large")
+    return message
+
+
+def _m11_agent_normalize(raw):
+    """agents_fn 결과(문자열·dict 목록)를 {alias, id, label} 목록으로 정규화한다."""
+    agents = []
+    seen = set()
+    for item in raw or []:
+        if isinstance(item, str):
+            alias, model_id = item.strip(), item.strip()
+        elif isinstance(item, dict):
+            alias = str(item.get("alias") or item.get("id") or "").strip()
+            model_id = str(item.get("id") or alias).strip()
+        else:
+            continue
+        if not alias or alias in seen or not M11_AGENT_ALIAS_RE.fullmatch(alias):
+            continue
+        seen.add(alias)
+        agents.append({"alias": alias, "id": model_id or alias, "label": alias})
+    return agents
+
+
+def m11_list_agents(base_dir=None, agents_fn=None):
+    """agent-bridge /v1/models의 활성 별칭 목록. 브리지가 없으면 bridge:false로 화면을 유지한다."""
+    fn = agents_fn or core.list_agent_models
+    try:
+        raw = fn(base_dir)
+    except Exception:  # 설정 없음·연결 실패·인증 실패는 모두 '브리지 없음'으로 안내한다
+        return {"bridge": False, "agents": [], "default": "", "error": "agent bridge unavailable"}
+    if isinstance(raw, dict) and isinstance(raw.get("agents"), list):
+        agents = _m11_agent_normalize(raw.get("agents"))
+        default = str(raw.get("default") or "").strip()
+        return {"bridge": bool(raw.get("bridge", True)), "agents": agents,
+                "default": default or (agents[0]["alias"] if agents else "")}
+    agents = _m11_agent_normalize(raw)
+    return {"bridge": True, "agents": agents,
+            "default": agents[0]["alias"] if agents else ""}
+
+
+def m11_clip_reply(text):
+    """에이전트 답변을 32KB·200줄로 자른다(truncated·line_count·bytes 포함)."""
+    raw = "" if text is None else str(text)
+    truncated = False
+    data = raw.encode("utf-8")
+    if len(data) > M11_AGENT_REPLY_MAX_BYTES:
+        raw = data[:M11_AGENT_REPLY_MAX_BYTES].decode("utf-8", "ignore")
+        truncated = True
+    lines = raw.splitlines()
+    if len(lines) > M11_AGENT_REPLY_MAX_LINES:
+        lines = lines[:M11_AGENT_REPLY_MAX_LINES]
+        raw = "\n".join(lines)
+        truncated = True
+    return {"text": raw, "truncated": truncated,
+            "line_count": len(lines), "bytes": len(raw.encode("utf-8"))}
+
+
+def m11_run_agent(agent, prompt, paths, *, root=None, base_dir=None,
+                  timeout=M11_AGENT_TIMEOUT, chat_fn=None, agents_fn=None):
+    """허용된 별칭·경로로 agent-bridge에 프롬프트 하나를 보내고 답변을 클램프해 돌려준다.
+
+    실행 경로는 agent-bridge 하나뿐이다(hub는 셸 명령을 만들지 않는다).
+    전역 락으로 동시 1건만 실행하며 점유 중이면 409다. 프롬프트·답변 본문은 로그에 남기지 않는다.
+    """
+    root_path = _m11_root_path(root)
+    if not isinstance(agent, str) or not M11_AGENT_ALIAS_RE.fullmatch(agent.strip()):
+        raise _m11_error(400, "invalid agent alias")
+    agent = agent.strip()
+    text = _m11_agent_prompt_text(prompt)
+    normalized = _m11_agent_paths(paths, root_path)
+    message = m11_agent_message(text, normalized)
+    info = m11_list_agents(base_dir=base_dir, agents_fn=agents_fn)
+    if not info.get("bridge"):
+        raise _m11_error(503, "agent bridge unavailable")
+    allowed = {str(a.get("alias") or "") for a in info.get("agents") or []}
+    if agent not in allowed:
+        raise _m11_error(400, "agent is not available: " + agent)
+    fn = chat_fn or core.send_agent_chat
+    if not M11_AGENT_LOCK.acquire(blocking=False):
+        raise _m11_error(409, "agent is already running")
+    started = time.monotonic()
+    path_error = _m11_page_mod().M11PathError
+    try:
+        try:
+            res = fn(message, model=agent, base_dir=base_dir, timeout=timeout)
+        except path_error:
+            raise
+        except urllib.error.HTTPError as exc:
+            if exc.code == 429:
+                raise _m11_error(429, "agent bridge is busy")
+            raise _m11_error(502, "agent bridge error (HTTP %d)" % int(exc.code or 502))
+        except (TimeoutError, socket.timeout):
+            raise _m11_error(504, "agent timed out")
+        except urllib.error.URLError as exc:
+            reason = getattr(exc, "reason", None)
+            if isinstance(reason, (TimeoutError, socket.timeout)):
+                raise _m11_error(504, "agent timed out")
+            raise _m11_error(502, "agent bridge unavailable")
+        except Exception:
+            raise _m11_error(502, "agent failed")
+    finally:
+        M11_AGENT_LOCK.release()
+    elapsed_ms = int(round((time.monotonic() - started) * 1000))
+    reply = res.get("reply") if isinstance(res, dict) else res
+    if reply is None:
+        raise _m11_error(502, "invalid agent reply")
+    clipped = m11_clip_reply(reply)
+    return {
+        "ok": True, "agent": agent, "reply": clipped["text"],
+        "truncated": clipped["truncated"], "line_count": clipped["line_count"],
+        "bytes": clipped["bytes"], "paths": normalized,
+        "elapsed_ms": elapsed_ms, "root": str(root_path),
+    }
 
 
 def _m11_page_mod():
@@ -666,10 +868,50 @@ def _m11_preview_block(preview, width, height, offset, pal, color_on):
     return lines[:height]
 
 
+def _m11_agent_block(agent, width, height, offset, pal, color_on):
+    """에이전트 결과 오버레이를 width칸·height줄로 그린다(미리보기와 같은 테두리·줄번호)."""
+    bg = pal["bg"]
+    border_rgb = pal["border_bright"]
+    inner = max(4, width - 2)
+    alias = str(agent.get("agent") or "")
+    paths = list(agent.get("paths") or [])
+    if agent.get("error"):
+        title_text = "Agent 오류: %s " % str(agent.get("error"))
+        body_lines = []
+        offset = 0
+    else:
+        title_text = "Agent: %s  Paths:%d  %sms%s " % (
+            alias, len(paths), agent.get("elapsed_ms", 0),
+            "  Truncated" if agent.get("truncated") else "")
+        body_lines = str(agent.get("reply") or "").splitlines()
+    total = len(body_lines)
+    row_count = max(1, height - 2)
+    start = max(0, min(int(offset or 0), max(0, total - row_count)))
+    left_part = _clip("═ " + title_text, inner)
+    rest = max(0, inner - _disp_width(left_part))
+    top = _pad(_clip("╔" + left_part + "═" * rest + "╗", width), width)
+    bottom = _pad(_clip("╚" + "═" * inner + "╝", width), width)
+    lines = [_m11_paint(top, bg, border_rgb, color_on, True)]
+    bar = _m11_paint("║", bg, border_rgb, color_on)
+    for i in range(row_count):
+        idx = start + i
+        if idx < total:
+            content = "%4d │ %s" % (idx + 1, body_lines[idx])
+            content = _clip(content.replace("\t", "    "), inner)
+            content = _pad(content, inner)
+            row = bar + _m11_paint(content, bg, pal["text_bright"], color_on) + bar
+        else:
+            row = bar + _m11_bg_fill(inner, bg, color_on) + bar
+        lines.append(row)
+    lines.append(_m11_paint(bottom, bg, border_rgb, color_on, True))
+    return lines[:height]
+
+
 def render_m11_frame(listing, *, width=78, height=24, cursor=0, selected=None,
                      error="", active_panel=0, theme=None, color=None,
                      reverse=False, search="", preview=None, preview_offset=0,
-                     root_label="", notice="", prompt=None, menu_items=None):
+                     root_label="", notice="", prompt=None, menu_items=None,
+                     agent=None, agent_offset=0):
     """M11 탭 터미널 본문: tui_page.m11_listing() 결과를 읽기 전용 듀얼 패널로 그린다.
 
     크롬·테두리·머리글·상태줄·단축키줄은 theme(기본 crt-green) 팔레트를 따르고,
@@ -731,6 +973,9 @@ def render_m11_frame(listing, *, width=78, height=24, cursor=0, selected=None,
     if preview is not None:
         menu_line = _m11_fit(_m11_menu_line(pal, color_on, M11_PREVIEW_MENU_ITEMS),
                              width, pal["label_bg"], color_on)
+    elif agent is not None:
+        menu_line = _m11_fit(_m11_menu_line(pal, color_on, M11_AGENT_MENU_ITEMS),
+                             width, pal["label_bg"], color_on)
     elif menu_items is not None:
         menu_line = _m11_fit(_m11_menu_line(pal, color_on, menu_items),
                              width, pal["label_bg"], color_on)
@@ -755,6 +1000,28 @@ def render_m11_frame(listing, *, width=78, height=24, cursor=0, selected=None,
         out = [top_line] + preview_lines + [pv_status_line, menu_line]
         if len(out) > height:
             out = out[:height - 2] + [pv_status_line, menu_line]
+        blank_full = _m11_bg_fill(width, pal["bg"], color_on)
+        while len(out) < height:
+            out.insert(len(out) - 2, blank_full)
+        return "\n".join(_pad(_clip(line, width), width) for line in out)
+    if agent is not None:
+        agent_lines = _m11_agent_block(agent, width, panel_area_h, agent_offset,
+                                       pal, color_on)
+        if agent.get("error"):
+            ag_status = " Agent 오류: " + str(agent.get("error"))
+            ag_fg = pal["down"]
+        else:
+            ag_status = (" Agent: %s  Paths:%d  %sms  Lines:%s  Bytes:%s" % (
+                agent.get("agent", ""), len(agent.get("paths") or []),
+                agent.get("elapsed_ms", 0), agent.get("line_count", 0), agent.get("bytes", 0)))
+            if agent.get("truncated"):
+                ag_status += "  Truncated"
+            ag_fg = pal["sel_fg"]
+        ag_status_line = _m11_paint(_pad(_clip(ag_status, width), width), pal["sel_bg"],
+                                    ag_fg, color_on, True)
+        out = [top_line] + agent_lines + [ag_status_line, menu_line]
+        if len(out) > height:
+            out = out[:height - 2] + [ag_status_line, menu_line]
         blank_full = _m11_bg_fill(width, pal["bg"], color_on)
         while len(out) < height:
             out.insert(len(out) - 2, blank_full)

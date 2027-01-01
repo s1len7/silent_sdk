@@ -43,6 +43,7 @@ __PAGE_CSS__</style><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@x
 <div id="m11">
   <div id="m11Bar">
     <span class="m11badge">SAFE WRITE</span>
+    <span class="m11badge agent" id="m11AgentBadge">AGENT</span>
     <span class="m11lbl">정렬</span>
     <button data-m11-sort="name">N 이름</button>
     <button data-m11-sort="ext">E 확장자</button>
@@ -56,6 +57,7 @@ __PAGE_CSS__</style><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@x
     <span id="m11Root" class="m11lbl">루트</span>
     <input id="m11Search" type="text" placeholder="찾기 (/)" autocomplete="off" spellcheck="false"/>
     <button id="m11Refresh">새로고침</button>
+    <button id="m11AgentBtn" title="에이전트에 보내기 (e/F9)">에이전트</button>
     <span id="m11Msg"></span>
   </div>
   <div id="m11Screen">
@@ -81,8 +83,26 @@ __PAGE_CSS__</style><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@x
         </div>
       </div>
     </div>
+    <div id="m11AgentOp" style="display:none">
+      <div id="m11AgTop"><span id="m11AgTitle">에이전트에 보내기</span><span id="m11AgHint">Enter 보내기 · Esc 취소</span></div>
+      <div id="m11AgBody">
+        <div id="m11AgTargets"></div>
+        <label for="m11AgSel">에이전트</label>
+        <select id="m11AgSel"></select>
+        <input id="m11AgPrompt" type="text" placeholder="에이전트에게 보낼 요청" autocomplete="off" spellcheck="false"/>
+        <div id="m11AgBtns">
+          <button id="m11AgSend">보내기</button>
+          <button id="m11AgCancel">취소</button>
+        </div>
+        <div id="m11AgMsg"></div>
+      </div>
+    </div>
+    <div id="m11Agent" style="display:none">
+      <div id="m11AgOutTop"><span id="m11AgOutTitle"></span><span id="m11AgOutHint">Esc/q 닫기 · j/k 스크롤</span></div>
+      <pre id="m11AgOutBody"></pre>
+    </div>
   </div>
-  <div id="m11Note">2단계: 복사(c · F5)·이동(m · F6)·이름 변경(R · F2)·폴더 만들기(K · F7)·삭제(d · F8, 확인 후)가 됩니다. 모든 작업은 허용 루트 경계 안에서만 하고 덮어쓰지는 않으며, 루트 디렉터리 자체는 바꾸거나 지울 수 없습니다. 파일 실행은 터미널 <b>m11</b>에서 합니다.</div>
+  <div id="m11Note">2단계: 복사(c · F5)·이동(m · F6)·이름 변경(R · F2)·폴더 만들기(K · F7)·삭제(d · F8, 확인 후)가 됩니다. 모든 작업은 허용 루트 경계 안에서만 하고 덮어쓰지는 않으며, 루트 디렉터리 자체는 바꾸거나 지울 수 없습니다. 3단계: <b>e</b>/<b>F9</b>로 에이전트 프롬프트 모달을 열어 선택(없으면 커서) 항목을 agent-bridge의 CLI 에이전트에 보내고, 답변은 <b>g</b>로 다시 봅니다. 에이전트는 agent-bridge/CLI 권한으로 저장소를 읽거나 고칠 수 있고, 루트 전환 시 결과 오버레이는 닫힙니다. 파일 실행은 터미널 <b>m11</b>에서 합니다.</div>
 </div>
 <div id="settings">
   <h2>테마</h2>
