@@ -132,6 +132,7 @@ sequenceDiagram
     participant R as remote-mcp (desktop :8790)
     participant D as desktop 실행 환경
     participant C as control-chat-ui 워커
+    participant B as agent-bridge middleware
 
     P->>N: HTTPS :443 /run 또는 /mcp (Bearer 토큰)
     N->>R: HTTP :8790 (TLS 종료 · NAS에서만 인바운드 허용)
@@ -145,9 +146,14 @@ sequenceDiagram
             R-->>P: 응답 (설정된 audit_log에 기록)
         end
     else MCP 세션 대화 도구 (pickle_chat_* · agent_chat_*)
-        Note over R: tools/list: pickle_chat_* 항상<br/>agent_chat_*: agent_chat_enabled일 때<br/>tools/call: config.json action 검사 없이 별도 분기<br/>pickle_chat_* → control-chat-ui<br/>agent_chat_* → agent-bridge middleware
-        R->>C: pickle_chat_* 채팅 UI 워커 호출
-        C-->>R: 응답 payload
+        Note over R: tools/list: pickle_chat_* 항상<br/>agent_chat_*: agent_chat_enabled일 때<br/>tools/call: config.json action 검사 없이 별도 분기
+        alt pickle_chat_*
+            R->>C: 채팅 UI 워커 호출
+            C-->>R: 응답 payload
+        else agent_chat_* · hermes_chat_*
+            R->>B: agent-bridge middleware /v1/chat/completions
+            B-->>R: 응답 payload
+        end
         R-->>P: MCP 응답 (설정된 audit_log에 chat 이벤트)
     end
 ```
@@ -193,7 +199,7 @@ flowchart LR
     PC --> CM["commit-msg<br/>영어 커밋 메시지"]
     CM --> PP["pre-push<br/>check-secrets · check-private-files"]
     PP -->|"git push · PR"| GH["GitHub s1len7/silent_sdk"]
-    GH -->|"push (모든 브랜치) · PR"| SC["static-checks<br/>bash · ShellCheck · PSScriptAnalyzer<br/>compose · Python tests · actionlint"]
+    GH -->|"push (모든 브랜치) · PR"| SC["static-checks<br/>bash · ShellCheck · PSScriptAnalyzer<br/>compose · Python tests (선택 스위트) · actionlint"]
     GH -->|"PR · main 푸시"| SEC["security<br/>gitleaks · Bandit · agentaudit · zizmor"]
     GH -->|"main 푸시만"| VT["version-tag<br/>CalVer 태그"]
     GH -->|"main /docs"| PG["pages<br/>GitHub Pages · docs/index.html"]
@@ -201,7 +207,7 @@ flowchart LR
     GH -->|"Dependabot PR"| DAM["dependabot-auto-merge<br/>패치 · 마이너 자동 승인 · 자동 머지"]
 ```
 
-- 로컬 훅은 변경 파일 대상 초경량 검사만 두고, 전체 스캔 · 전체 테스트 같은 무거운 검증은 GitHub Actions에서 실행한다(`.agents/rules/git-and-repo.md` §3).
+- 로컬 훅은 변경 파일 대상 초경량 검사만 두고, 전체 스캔 · 전체 테스트 같은 무거운 검증은 GitHub Actions에서 실행한다(`.agents/rules/git-and-repo.md` §3). 다만 `Python unit tests` 작업은 `.github/workflows/static-checks.yml`에 적힌 선택 스위트만 돌고 `tools/silent-hub/tests`는 현재 목록에 없으므로, 그 스위트는 로컬에서 따로 확인한다.
 - `static-checks`는 push(모든 브랜치)와 PR, `security`는 PR과 `main` 푸시(+수동 실행), `version-tag`는 `main` 푸시에서만 돈다.
 - `static-checks`는 [static-checks.yml](../../.github/workflows/static-checks.yml), `security`는 [security.yml](../../.github/workflows/security.yml), `version-tag`는 [version-tag.yml](../../.github/workflows/version-tag.yml)에 있다. `silent-sdk-bot`과 `dependabot-auto-merge` 워크플로도 같은 폴더에 있다.
 - `pages`는 별도 워크플로 파일 없이 GitHub Pages가 `main`의 `/docs` 폴더를 그대로 서빙한다. `docs/index.html`은 [gen_deps.py](../../tools/gen-llms-txt/gen_deps.py)가 생성하고, `llms.txt`는 [gen_llms_txt.py](../../tools/gen-llms-txt/gen_llms_txt.py)가 생성한다. 둘 다 `check-llms-txt.sh`가 최신성 여부를 검사한다.
