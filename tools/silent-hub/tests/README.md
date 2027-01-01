@@ -20,4 +20,6 @@ scrcpy TUI·웹 공용 페이지 테스트(`test_scrcpy_tui.py`, `core_scrcpy.py
 
 remote-mcp 쪽은 `tools/silent-hub/remote-mcp/tests/test_contract_matrix.py`가 기본 `/mcp` vs `?compact=1` vs `?group=muse|core|chat`의 도구 수·바이트 감소 불변식, `verbose: true` 전체 보존, 실패 경로의 전체 `stderr` 보존, 워커 정보 로그 생략(PR #71), 세션형 도구 compact 경로, `agent_chat_enabled` 게이팅, MCP 프로토콜/HTTP 표면을 고정하고 `remote-mcp/tests/test_health_contract.py`가 `/health` 5필드 기준(PR #50)과 설정 리로드 반영을 검증합니다.
 
+저장소 소속 예약 작업 필터 테스트(`test_repo_task_filter.py`): `core_status.is_repo_task`·`_repo_overview_tasks`가 Windows 루트 예약 작업 중 `tray-config.json` 등록 이름·저장소 스크립트 등록 이름(`silent_sdk-*`·`silent-sdk-*` 등)·실행 인자(`Execute`·`Arguments`·`WorkingDirectory`)의 저장소 경로(`silent_sdk`) 기준으로 저장소 소속 작업만 남기고 OneDrive 같은 타사 루트 작업은 제외하는지, 화면 필드(`name`·`state`·`last`)와 정렬을 유지하는지, `_refresh_overview_windows`가 Actions를 읽어 거르는지 실제 `tray-config.json`과 모의 PowerShell 출력으로 검증합니다(Windows 실기 예약 작업 조회는 미검증).
+
 Run in CI by the `Python unit tests` job (`.github/workflows/static-checks.yml`) with `python3 -m unittest discover -s tools/silent-hub/tests`.

@@ -429,9 +429,123 @@ def _refresh_overview_posix():
     return {"tasks": tasks, "processes": processes}
 
 
-def refresh_overview():
-    if os.name != "nt":
-        return _refresh_overview_posix()
+# --- "예약 작업" 목록: 저장소 소속 작업만 표시 ---
+# Windows 작업 스케줄러 루트 폴더의 작업을 이름을 가리지 않고 모두 긁으면 OneDrive처럼
+# 저장소와 무관한 타사 작업까지 섞인다. 그래서 아래 중 하나에 해당하는 작업만 남긴다(허용 목록).
+#   1) tray-config.json에 등록된 작업 이름(taskName·services.task·periodicTasks.task·exemptTasks.task)
+#   2) 저장소 스크립트가 등록하는 이름(_REPO_TASK_NAMES)이나 silent_sdk-/silent-sdk- 접두사
+#   3) Actions(Execute·Arguments·WorkingDirectory)에 저장소 경로나 저장소 이름(silent_sdk)이 있음
+_REPO_TASK_NAMES = frozenset({
+    "agent-bridge",
+    "bw-session-unlock",
+    "control-chat-ui worker",
+    "happy cli daemon",
+    "headless-duckapi",
+    "openclaw gateway",
+    "pickle-chat worker",
+    "remote bridge",
+    "remote-bridge",
+})
+_REPO_TASK_PREFIXES = ("silent_sdk-", "silent-sdk-")
+_REPO_PATH_MARKER = "silent_sdk"
+
+
+def _normalize_task_name(value):
+    return " ".join(str(value or "").split()).lower()
+
+
+def _repo_task_names(config_path=None):
+    """tray-config.json에 등록된 예약 작업 이름(소문자) 모음.
+
+    설정을 못 읽으면 빈 집합을 돌려주고 경로·접두사 기준으로만 거른다.
+    """
+    path = config_path or _core().DEFAULT_CONFIG_PATH
+    try:
+        with open(path, encoding="utf-8-sig") as fh:
+            cfg = json.load(fh)
+    except Exception:  # 설정 파일이 없거나 깨졌으면 이름 기준 없이 진행
+        cfg = {}
+    names = set()
+    if isinstance(cfg, dict):
+        names.add(_normalize_task_name(cfg.get("taskName")))
+        for key in ("services", "periodicTasks", "exemptTasks"):
+            items = cfg.get(key)
+            if not isinstance(items, list):
+                continue
+            for item in items:
+                if isinstance(item, dict):
+                    names.add(_normalize_task_name(item.get("task")))
+    names.discard("")
+    return names
+
+
+def _repo_task_roots():
+    """저장소 루트 경로 후보. core.HERE(tools/silent-hub)의 두 단계 위가 저장소 루트다."""
+    here = str(getattr(_core(), "HERE", "") or "")
+    if not here:
+        return []
+    root = os.path.dirname(os.path.dirname(os.path.normpath(here)))
+    return [root] if root else []
+
+
+def _task_action_text(task):
+    """작업 Actions의 Execute·Arguments·WorkingDirectory를 한 문자열로 합친다."""
+    actions = task.get("actions")
+    if actions is None:
+        actions = task.get("action")
+    if isinstance(actions, (str, dict)):
+        actions = [actions]
+    if not isinstance(actions, (list, tuple)):
+        return ""
+    parts = []
+    for action in actions:
+        if isinstance(action, dict):
+            parts.extend(str(action.get(key) or "") for key in
+                         ("execute", "arguments", "workingDirectory", "workingdirectory"))
+        else:
+            parts.append(str(action or ""))
+    return " ".join(parts).replace("\\", "/").lower()
+
+
+def is_repo_task(task, names=None, roots=None):
+    """예약 작업이 이 저장소(silent_sdk·tray-config.json) 소속인지 판정한다."""
+    if not isinstance(task, dict):
+        return False
+    name = _normalize_task_name(task.get("name"))
+    if name and (name in _REPO_TASK_NAMES or name in (names or ())
+                 or name.startswith(_REPO_TASK_PREFIXES)):
+        return True
+    text = _task_action_text(task)
+    if not text:
+        return False
+    if _REPO_PATH_MARKER in text:
+        return True
+    for root in (_repo_task_roots() if roots is None else roots):
+        norm = str(root or "").replace("\\", "/").rstrip("/").lower()
+        if norm and norm in text:
+            return True
+    return False
+
+
+def _repo_overview_tasks(tasks, config_path=None, roots=None):
+    """Windows 루트 예약 작업 중 저장소 소속만 골라 화면용 필드만 남긴다."""
+    names = _repo_task_names(config_path)
+    if roots is None:
+        roots = _repo_task_roots()
+    kept = []
+    for task in tasks:
+        if not is_repo_task(task, names=names, roots=roots):
+            continue
+        kept.append({
+            "name": str(task.get("name") or ""),
+            "state": str(task.get("state") or ""),
+            "last": str(task.get("last") or ""),
+        })
+    return kept
+
+
+def _refresh_overview_windows():
+    """Windows 대시보드 스냅샷: 저장소 소속 루트 예약 작업 + 프로세스 요약."""
     script = (
         "$keep=@('bw-session-unlock','control-chat-ui worker','pickle-chat worker','OpenUltron Server');"
         "$tasks=@(Get-ScheduledTask | Where-Object { $_.TaskPath -eq '\\' } |"
@@ -441,7 +555,8 @@ def refresh_overview():
         "$keepTask=($keep -contains $_.TaskName);"
         "$hide=([string]$_.State -eq 'Ready' -and -not ($info -and $info.NextRunTime) -and $oneShot -and -not $keepTask);"
         "if(-not $hide){ @{name=$_.TaskName;state=[string]$_.State;"
-        "last=if($info -and $info.LastRunTime){$info.LastRunTime.ToString('MM-dd HH:mm')}else{''}} } });"
+        "last=if($info -and $info.LastRunTime){$info.LastRunTime.ToString('MM-dd HH:mm')}else{''};"
+        "actions=@($_.Actions | ForEach-Object { [string]$_.Execute + ' ' + [string]$_.Arguments + ' ' + [string]$_.WorkingDirectory })} } });"
         "$kw='silent_sdk|agent-bridge|junie|cline|aside|hermes|freebuff|kilo|opencode|devin|dosbox';"
         "$all=@(Get-CimInstance Win32_Process -ErrorAction SilentlyContinue);"
         "$byId=@{};foreach($a in $all){$byId[[int]$a.ProcessId]=[string]$a.Name};"
@@ -456,11 +571,18 @@ def refresh_overview():
         if isinstance(data.get(key), dict):
             data[key] = [data[key]]
         data[key] = data.get(key) or []
+    data["tasks"] = _repo_overview_tasks(data["tasks"])
     data["tasks"].sort(key=lambda t: (t["state"] != "Running", t["name"]))
     for proc in data["processes"]:
         proc["summary"] = summarize_cmd(proc.pop("cmd", ""))
     data["processes"].sort(key=lambda x: -x["mem"])
     return data
+
+
+def refresh_overview():
+    if os.name != "nt":
+        return _refresh_overview_posix()
+    return _refresh_overview_windows()
 
 
 def _store_overview(fresh, gen):
