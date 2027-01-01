@@ -359,6 +359,15 @@ Copy-Item "$HOME\silent_sdk\tools\silent-hub\macros.example.json" "$HOME\silent_
 python "$HOME\silent_sdk\tools\silent-hub\macros.py" validate
 ```
 
+## 숨겨진 이스터 에그 (DOOM)
+
+TUI Monitor 화면에서 `iddqd`를 빠르게 입력하면 터미널용 오리지널 둠(`doom-ascii`)이 실행됩니다. `doom-ascii`는 소리를 지원하지 않으며, 실행 파일과 게임 데이터(WAD)는 저장소에 넣지 않습니다.
+
+- 준비물: `doom_ascii` 실행 파일(Windows는 `doom_ascii.exe`)과 본인 소유의 `DOOM.WAD`(또는 무료 shareware `doom1.wad`)를 `~/.silent-hub/doom/`(Windows `%USERPROFILE%\.silent-hub\doom\`)에 둡니다.
+- 폴더·파일 위치는 환경변수 `SILENT_HUB_DOOM_DIR`·`SILENT_HUB_DOOM_WAD`로 바꿀 수 있고, 글자 크기는 `SILENT_HUB_DOOM_SCALING`(기본 3, Windows 구형 `cmd.exe`는 4)으로 정합니다.
+- 공식 내려받기: https://github.com/wojciech-graj/doom-ascii/releases
+- 준비물이 없으면 안내 화면이 뜨고, 거기서 `y`를 눌렀을 때만 공식 릴리스에서 `doom_ascii` 실행 파일을 내려받습니다(WAD는 직접 준비). 아무 키나 누르면 TUI로 돌아옵니다.
+
 ## 실행
 
 로그인할 때 자동으로 켜지도록 Windows 작업 스케줄러에 `silent-hub` 작업을 등록해 두었습니다. 이미 떠 있으면 두 번째 실행은 바로 종료되어 아이콘이 겹치지 않습니다.
@@ -375,6 +384,7 @@ Get-ScheduledTask -TaskName 'silent-hub' | Select-Object TaskName, State
 - `cli.py`: `core.py` 위의 경량 CLI 진입점입니다 (`python cli.py status|ssh|start|stop|version|check-update|pair|voice-status|voice-switch|voice-ensure|theme|theme-set|image-preview|detect-protocol [--json]`).
 - `term_image.py`: 터미널 이미지 미리보기의 단일 정본 모듈입니다. `detect_protocol()`(환경 변수 기반 Kitty·iTerm2·Sixel·하프블록 감지)과 `render_image()`(프로토콜별 직렬화), 단독 CLI(`python term_image.py <path> [--protocol auto|kitty|iterm2|sixel|halfblock] [--cols N] [--rows N] [--detect]`)를 제공합니다. `Pillow`는 있으면 쓰고 없으면 하프블록은 안내 문구를, Kitty는 PNG 직접 전송을 씁니다.
 - `tui.py`: `core.py` 위의 무의존성 경량 TUI의 진입점입니다 (`python tui.py [--once|--screensaver-once|--voice-once]`). Nexus·TUI Monitor(Storage 상세 포함)·M11·Settings 화면, 두벌식 한글 단축키(`[한]/[EN]` 배지), 공용 터미널 크기 클램핑, 코드레인·뉴럴 오브, Windows `ReadConsoleInputW` 입력을 지원합니다. 화면 렌더링은 `tui_style.py`·`tui_screensaver.py`·`tui_voice.py`·`tui_nexus.py`·`tui_monitor.py`·`tui_repo.py`·`tui_m11.py`·`tui_shell.py`로 나뉘어 있고, `tui.py`가 모든 공개 이름을 재수출합니다.
+- `tui_doom.py`: TUI의 숨은 이스터 에그(`iddqd`) 감지기(`IddqdDetector`)와 `doom-ascii` 런처(`launch_doom`)입니다. 에셋 탐색(`~/.silent-hub/doom/`·`SILENT_HUB_DOOM_DIR`·`SILENT_HUB_DOOM_WAD`), 실행 인자 구성(`build_doom_command`), 안내 화면, `y` 동의 시에만 공식 릴리스에서 `doom_ascii` 받기(`download_doom_ascii`)를 맡습니다. 바이너리·WAD는 저장소에 넣지 않습니다.
 - `tray.py`: `pystray` 기반 크로스플랫폼 트레이 런처입니다. 서비스 상태·시작/중지, 음성 백엔드 전환, 테마(가능할 때), Nexus 웹 열기, 종료를 `core.py` 호출로 제공합니다.
 - `platform_ops.py`: 크로스플랫폼 OS 어댑터입니다. `psutil` 우선 조회(`iter_processes`, `find_listening_ports`, `has_psutil`), Windows·macOS·Linux 예약 작업 어댑터(`get_platform_adapter`), 공통 실행 도우미(`run_powershell`, `terminate_process`, `open_web_widget`, `restart_tray`)를 제공합니다. 시스템 리소스 조회(`get_system_resources`)도 여기 있습니다.
 - `control-chat-ui/window_probe.py`: 창 캡션 조회·검색 단일 어댑터(`list_windows`, `find_window_by_caption`, `platform_backend`)입니다. Windows는 기존 PowerShell 조회, macOS는 `osascript`, Linux는 `wmctrl`/`xdotool`/AT-SPI 폴백을 씁니다.

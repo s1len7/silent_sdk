@@ -224,6 +224,7 @@ from tui_m11 import (
 )
 from tui_pages import PAGE_TITLES, find_page_service, handle_page_key, render_page_frame
 from tui_macros import render_macros_frame
+from tui_doom import IddqdDetector, launch_doom
 from tui_shell import (
     APP_SHELL_MENU_ITEMS,
     APP_SHELL_TABS,
@@ -1110,6 +1111,7 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
     version_tag = _version_tag(status.get("version"))  # 시작 시 1회 — 프레임마다 git을 부르지 않는다
     pending = {}  # name -> True (Processing 표시)
     differ = _FrameDiffer()
+    iddqd = IddqdDetector()  # 숨은 이스터 에그: 일반 명령 화면의 iddqd 입력 감지기
     status_polling = False
     status_poll_lock = threading.Lock()
     last_status_poll = time.monotonic()
@@ -1272,6 +1274,27 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
             if out:
                 sys.stdout.write(out)
                 sys.stdout.flush()
+
+        def _doom_suspend_terminal():
+            """DOOM 실행 동안 TUI 터미널 상태(마우스 추적·커서·입력 모드)를 잠시 되돌린다."""
+            _restore_vt_on_windows()
+            if posix_mouse:
+                sys.stdout.write("\x1b[?1006l\x1b[?1002l")
+            sys.stdout.write("\x1b[?25h\x1b[0m")
+            sys.stdout.flush()
+            if old_attrs is not None:
+                termios.tcsetattr(sys.stdin.fileno(), termios.TCSADRAIN, old_attrs)
+
+        def _doom_resume_terminal():
+            """DOOM 종료 뒤 TUI 화면과 입력 상태를 다시 켠다."""
+            _enable_vt_on_windows()
+            if old_attrs is not None:
+                tty.setcbreak(sys.stdin.fileno())
+            if posix_mouse:
+                sys.stdout.write("\x1b[?1002h\x1b[?1006h")
+            sys.stdout.write("\x1b[H\x1b[J\x1b[?25l")
+            sys.stdout.flush()
+            differ.reset()
 
         def _poll_status_bg():
             nonlocal status_polling, last_status_poll
@@ -2258,6 +2281,15 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
                         page_message = "새로고침 중"
                     else:
                         page_message = str(value)
+                continue
+            # 숨은 이스터 에그: 일반 명령 화면에서만 iddqd 입력을 감지한다(필터·프롬프트 입력 중에는 부르지 않는다)
+            if iddqd.feed(key):
+                message = launch_doom(suspend_terminal=_doom_suspend_terminal,
+                                      resume_terminal=_doom_resume_terminal,
+                                      read_key=_read_key)
+                continue
+            if iddqd.pending:
+                # 시퀀스가 맞아가는 키(예: iddq의 q)는 종료·단축키로 처리하지 않고 다음 키를 기다린다
                 continue
             if kl == "q" or key == "esc":
                 break
