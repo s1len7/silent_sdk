@@ -6,6 +6,7 @@
 
 | 문서 | 내용 |
 | --- | --- |
+| [admin-checklist.md](admin-checklist.md) | `@s1len7` 관리자 전용 체크리스트 (브랜치 보호·워크플로 수정·보안 설정·라이선스 등 협업자 권한 밖 항목) |
 | [guides/shortcuts-cheatsheet.md](guides/shortcuts-cheatsheet.md) | `Win + Z` 등 자주 쓰는 단축키 (Windows·브라우저·터미널·macOS·`silent-hub` TUI) |
 | [guides/concurrency.md](guides/concurrency.md) | 동시성 기초: 동기·비동기·병렬·블로킹 차이와 에이전트 위임 사례 |
 | [guides/cicd-cheatsheet.md](guides/cicd-cheatsheet.md) | CI/CD 개념 정리 (CI vs CD, Mermaid 흐름도, `silent_sdk` 현재 상태) |
