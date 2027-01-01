@@ -3,8 +3,8 @@
 param(
     [Parameter(Mandatory = $true)][ValidateSet('home-assistant', 'youtube')][string]$Target,
     [string]$Url = '',
-    [int]$Width = 420,
-    [int]$Height = 760
+    [int]$Width = 390,
+    [int]$Height = 844
 )
 
 $ErrorActionPreference = 'Stop'
