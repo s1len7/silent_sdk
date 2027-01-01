@@ -98,6 +98,56 @@ logfmt() {
     printf '\n'
 }
 
+# ---------------- 파일 로그 회전 ----------------
+# 회전 상한은 silent_log.py의 MAX_LOG_BYTES·LOG_KEEP·LOG_KEEP_DAYS와 같은 기준이다.
+# 파일당 1 MB에 닿으면 회전하고 회전본 3개를 유지하며 14일이 지난 회전본은 지운다.
+: "${SILENT_LOG_MAX_BYTES:=1000000}"
+: "${SILENT_LOG_KEEP:=3}"
+: "${SILENT_LOG_KEEP_DAYS:=14}"
+
+# 회전본(<path>.1 ~ <path>.<keep>) 중 보관 기간(기본 14일)이 지난 파일을 지운다.
+log_prune_rotated() {
+    local path="$1" keep="${2:-$SILENT_LOG_KEEP}" days="${3:-$SILENT_LOG_KEEP_DAYS}"
+    (( days > 0 )) || return 0
+    local index rotated
+    for (( index = 1; index <= keep; index++ )); do
+        rotated="$path.$index"
+        [[ -e "$rotated" ]] || continue
+        # -mmin +N은 N분을 넘긴 파일만 찾는다 (POSIX find, GNU·BSD 공통).
+        find "$rotated" -mmin "+$(( days * 1440 ))" -exec rm -f -- {} + 2>/dev/null || true
+    done
+}
+
+# 파일이 상한(1 MB)에 닿으면 회전한다: <path> → <path>.1, <path>.1 → .2 ... 최대 keep개 보관
+log_rotate() {
+    local path="$1" max="${2:-$SILENT_LOG_MAX_BYTES}" keep="${3:-$SILENT_LOG_KEEP}" days="${4:-$SILENT_LOG_KEEP_DAYS}"
+    log_prune_rotated "$path" "$keep" "$days"
+    [[ -f "$path" ]] || return 0
+    local size
+    size=$(wc -c < "$path" 2>/dev/null) || return 0
+    (( size >= max )) || return 0
+    local index
+    for (( index = keep - 1; index >= 1; index-- )); do
+        if [[ -e "$path.$index" ]]; then
+            mv -f -- "$path.$index" "$path.$((index + 1))" || return 1
+        fi
+    done
+    mv -f -- "$path" "$path.1"
+}
+
+# logfmt 한 줄을 파일에 덧붙인다. 폴더가 없으면 만들고, 상한을 넘으면 먼저 회전한다.
+logfmt_file() {
+    local path="${1:-${SILENT_LOG_FILE:-}}"
+    if (( $# >= 1 )); then shift; fi
+    [[ -n "$path" ]] || return 1
+    local dir="${path%/*}"
+    if [[ "$dir" != "$path" && -n "$dir" && ! -d "$dir" ]]; then
+        mkdir -p -- "$dir"
+    fi
+    log_rotate "$path" || true
+    logfmt "$@" >> "$path"
+}
+
 # 모듈 시작 첫 줄
 log_step_start() {
     local name="$1"

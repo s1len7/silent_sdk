@@ -7,11 +7,11 @@ silent_sdk 공통 로그 라이브러리다. 설계는 `docs/architecture/setup-
 
 | 파일 | 역할 |
 | --- | --- |
-| `silent-log.sh` | bash 구현. `source`해서 `logfmt`, `log_step_start`, `log_step_finish`를 쓴다 |
+| `silent-log.sh` | bash 구현. `source`해서 `logfmt`, `logfmt_file`, `log_step_start`, `log_step_finish`를 쓴다 |
 | `silent-log.ps1` | PowerShell 구현. dot-source해서 `Write-Logfmt`, `Write-LogfmtFile`, `Invoke-Step`을 쓴다 |
 | `silent_log.py` | Python 구현. 파일 하나를 복사해 `log(level, msg, **fields)`를 쓴다 |
 | `bat-log.bat` | Windows `.bat` 래퍼용 진행 로그 공통 헬퍼. `start`·`step`·`info`·`ok`·`warn`·`err`·`end` |
-| `test_log_golden.py` | 세 구현이 같은 이스케이프 결과를 내는지 검사하는 골든 테스트 |
+| `test_log_golden.py` | 세 구현이 같은 이스케이프 결과를 내는지 검사하는 골든 테스트와 로그 회전·14일 보관 삭제 테스트 |
 | `../tests/test_bat_log.py` | `tools/**/*.bat`가 `bat-log.bat`를 쓰는지, 경로·인코딩·레이블을 정적으로 검사 |
 
 ## 사용
@@ -30,7 +30,21 @@ silent_sdk 공통 로그 라이브러리다. 설계는 `docs/architecture/setup-
   if exist "%BAT_LOG%" call "%BAT_LOG%" end %BAT_RC% "restart-tray.ps1 finished"
   ```
 
-## 골든 테스트
+## 파일 로그 회전·보관
+
+상시 로그가 무한히 커지지 않게 세 구현 모두 같은 상한을 쓴다 (규칙: `docs/agent/rules/device-and-setup.md` §5).
+
+- 파일이 **1 MB**(`1000000` 바이트, `MAX_LOG_BYTES`)에 닿으면 기록을 시작하기 전에 회전한다. 회전본은 `<로그>.1`(가장 최근) ~ `<로그>.3`까지 **3개**(`LOG_KEEP`)를 유지하고, 그보다 오래된 회전본은 밀려나며 사라진다.
+- 회전본은 마지막으로 쓰인 지 **14일**(`LOG_KEEP_DAYS`)이 지나면 지운다. 이 확인은 기록할 때마다 하므로 로그가 더 커지지 않아도 오래된 회전본은 정리된다.
+- 회전은 파일 이름 변경으로 처리해 원본·회전본을 같은 폴더에 두고, 실패해도 기록 자체는 계속한다.
+
+| 구현 | 쓰는 함수 | 조정 값 |
+| --- | --- | --- |
+| bash | `logfmt_file <경로> <수준> <메시지> [키=값 ...]` | 환경변수 `SILENT_LOG_MAX_BYTES`·`SILENT_LOG_KEEP`·`SILENT_LOG_KEEP_DAYS`, `log_rotate` 인자 |
+| PowerShell | `Write-LogfmtFile -Path ... -Level ... -Msg ... -Fields ...` | `$script:LogMaxBytes`·`$script:LogKeep`·`$script:LogKeepDays`, `Invoke-LogRotation` 인자 |
+| Python | `log(...)` (파일 설정 시), `rotate_if_needed`·`prune_rotated` | `MAX_LOG_BYTES`·`LOG_KEEP`·`LOG_KEEP_DAYS`와 함수 인자 |
+
+## 골든·회전 테스트
 
 ```bash
 python3 -m unittest tools/silent-log/test_log_golden.py
