@@ -9,6 +9,7 @@
   - **`AGENTS.md` (What · 경계)**: 항상 적용되는 판단 기준·금지·승인 경계와 문서 라우팅(언제 어느 문서를 열지)
   - **`SOUL.md` (Who · 페르소나)**: 모든 에이전트 공통 성격·태도·말투 (에이전트별 `SOUL.md`·`IDENTITY.md`와 어긋나면 이 문서를 우선)
   - **`IDENTITY.md` (Who · 정체성)**: 루트 공통 정체성 사실값(이름·`Character`·`Vibe`·서명 `Emoji`) — 행동 원칙은 `SOUL.md`, 고정값은 이 문서이며 이름은 하드코딩하지 않고 읽는 에이전트가 프로세스명 등 자신이 아는 이름으로 적용
+  - **`SECURITY.md` (How · 보안 정책)**: 취약점 비공개 제보, 비밀값 처리, 공개 저장소·권한 경계, 외부 입력 방어 요약 — 상세 기준은 [verification-and-security.md][v]·[git-and-repo.md][g]
   - **`README.md` (무엇이 있나 · 사용법)**: 사람과 에이전트가 읽는 사양·구성·설치·실행 안내·목차 (규칙·금지·승인 경계는 `AGENTS.md`에 두고 여기선 링크만 건다)
   - **`.agents/rules/*.md` (How · 기준)**: 영역이 정해진 뒤의 상세 기준·형식·예외
   - **`.agents/skills/*/SKILL.md` (How · 순서)**: 특정 업무의 시작부터 검증까지의 실행 순서
@@ -27,6 +28,7 @@
 | --- | --- |
 | 공통 성격·태도·말투 기준 확인 시 | [SOUL.md](SOUL.md) |
 | 공통 정체성(이름·`Character`·`Vibe`·서명 `Emoji`) 확인 시 | [IDENTITY.md](IDENTITY.md) |
+| 보안 정책·취약점 제보·비밀값 처리·권한 경계 확인 시 | [SECURITY.md](SECURITY.md) |
 | 보고·선택지·상태 변경 계획/승인·시각화·글쓰기·오픈소스 소개 전 | [reporting-and-writing.md][r] |
 | CLI 팀원 협업·응답·브랜치 격리 시 | [team-member-guide.md](.agents/rules/team-member-guide.md) |
 | `Pickle` 전용 규칙(역할·보고·실행 환경·가족 피클 협업) 확인 시 | [pickle.md](.agents/rules/agents/pickle.md) |
@@ -185,7 +187,7 @@
 - 구현·수정·설정 작업은 최소 문서화(무엇을·어디에·명령·순서·검증 결과)를 기본 포함할 것.
 - 실수·장애 수정 후에는 **① 원칙 1줄 + ② 자동 차단(`pre-commit`·CI·테스트·스킬)** 중 최소 1개를 추가할 것. 재발 방지 불가 시 한계 사유와 환각 여부를 근거와 함께 보고할 것.
 - 긴 작업에는 짧은 타임아웃을 걸고, 중단 시 프로세스 트리 종료 후 잔여 0개·잠금 해제까지 두 번 확인할 것. 간격·시각은 딱 떨어지는 값(5분, 15분 등)을 쓸 것.
-- **비밀값·공개 저장소**: 비밀값·개인정보 금지, 자동 로더(`Get-SilentSecret.ps1`) 우선 ([기준][v] §5).
+- **비밀값·공개 저장소**: 비밀값·개인정보 금지, 자동 로더(`Get-SilentSecret.ps1`) 우선, [SECURITY.md](SECURITY.md)의 보안 정책 준수 ([기준][v] §5).
 - 버전은 `CalVer`, 커밋 작성자는 `silent` noreply 주소(AI 공동 작성자 줄 금지). 외부 자산 라이선스를 확인하고 공식·활발한 OSS를 우선할 것.
 
 ## 5. 장비 작업·AI 모델
