@@ -99,18 +99,22 @@ class OverviewRefreshTest(unittest.TestCase):
 
         def slow_refresh():
             started.set()
-            release.wait(2)
+            release.wait()
             return dict(older)
 
-        with mock.patch.object(core_status, "refresh_overview", side_effect=slow_refresh):
-            # 폴링이 오래된 상태를 읽는 백그라운드 갱신을 시작한다
-            self._build(include_overview=False)
-            self.assertTrue(started.wait(2))
-            # 백그라운드 갱신이 끝나기 전에 [R] 새로고침이 새 값을 저장한다
-            with mock.patch.object(core_status, "refresh_overview",
-                                   return_value=dict(NEW)):
-                status = self._build(include_overview=True)
-            self.assertEqual(status["overview"]["tasks"], NEW["tasks"])
+        try:
+            with mock.patch.object(core_status, "refresh_overview", side_effect=slow_refresh):
+                # 폴링이 오래된 상태를 읽는 백그라운드 갱신을 시작한다
+                self._build(include_overview=False)
+                self.assertTrue(started.wait(2))
+                # 백그라운드 갱신이 끝나기 전에 [R] 새로고침이 새 값을 저장한다
+                with mock.patch.object(core_status, "refresh_overview",
+                                       return_value=dict(NEW)):
+                    status = self._build(include_overview=True)
+                self.assertEqual(status["overview"]["tasks"], NEW["tasks"])
+                # 백그라운드 갱신을 이제 풀어 준다 (뒤늦은 결과는 버려져야 한다)
+                release.set()
+        finally:
             release.set()
             self.assertTrue(self._wait_refresh_idle())
         with core_status._lock:
