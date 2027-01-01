@@ -173,7 +173,8 @@ class ProcessAndTaskFallbackTest(unittest.TestCase):
         with mock.patch.object(platform_ops, "get_platform_adapter", return_value=fake_adapter), \
                 mock.patch.object(platform_ops, "iter_processes", return_value=iter(procs)):
             data = core_status._refresh_overview_posix()
-        self.assertEqual(data["tasks"], [{"name": "agent.service", "state": "Running", "last": "tomorrow"}])
+        self.assertEqual(data["tasks"], [{"name": "agent.service", "state": "Running",
+                                         "last": "tomorrow", "next": "tomorrow"}])
         self.assertEqual(len(data["processes"]), 1)
         self.assertEqual(data["processes"][0]["pid"], 10)
         self.assertIn("summary", data["processes"][0])

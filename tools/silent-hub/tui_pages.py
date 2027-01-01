@@ -135,6 +135,132 @@ def _cell(text, width):
     return _pad(_clip(str(text or ""), width), width)
 
 
+# 예약 작업 LastTaskResult 중 실패가 아닌 성공/대기 상태(스케줄러 S_ 코드)
+_TASK_RESULT_NEUTRAL = frozenset({0x41300, 0x41301, 0x41302, 0x41303, 0x41304, 0x41305})
+
+
+def session_label(session_id):
+    """Windows 세션 번호 표기: 0은 서비스(S0), 1 이상은 사용자 세션(S1+)."""
+    if session_id is None or isinstance(session_id, bool):
+        return ""
+    try:
+        sid = int(session_id)
+    except (TypeError, ValueError):
+        return ""
+    if sid == 0:
+        return "S0"
+    if sid >= 1:
+        return "S1+"
+    return ""
+
+
+def short_user(user):
+    """`DOMAIN\\user` 실행 계정을 `user`로 줄인다(SYSTEM은 그대로)."""
+    text = str(user or "").strip()
+    if not text:
+        return ""
+    if "\\" in text:
+        text = text.rsplit("\\", 1)[-1]
+    return "SYSTEM" if text.upper() == "SYSTEM" else text
+
+
+def format_uptime(seconds):
+    """가동 시간을 간결하게 표기한다(예: `2h15m`, `3d4h`, `5m30s`)."""
+    try:
+        total = int(float(seconds))
+    except (TypeError, ValueError):
+        return "-"
+    total = max(0, total)
+    days, rem = divmod(total, 86400)
+    hours, rem = divmod(rem, 3600)
+    minutes, secs = divmod(rem, 60)
+    if days:
+        return f"{days}d{hours}h" if hours else f"{days}d"
+    if hours:
+        return f"{hours}h{minutes}m" if minutes else f"{hours}h"
+    if minutes:
+        return f"{minutes}m{secs}s" if secs else f"{minutes}m"
+    return f"{secs}s"
+
+
+def format_cpu(seconds):
+    """누적 CPU 시간을 간결하게 표기한다(예: `12.3s`, `1m20s`)."""
+    try:
+        value = float(seconds)
+    except (TypeError, ValueError):
+        return "-"
+    value = max(0.0, value)
+    if value < 60:
+        return f"{value:.1f}s"
+    total = int(value)
+    minutes, secs = divmod(total, 60)
+    if minutes < 60:
+        return f"{minutes}m{secs}s"
+    hours, minutes = divmod(minutes, 60)
+    return f"{hours}h{minutes}m"
+
+
+def task_result_code(value):
+    if value is None or value == "" or isinstance(value, bool):
+        return None
+    if isinstance(value, int):
+        return value
+    if isinstance(value, float):
+        return int(value)
+    text = str(value).strip()
+    if not text:
+        return None
+    try:
+        return int(text, 0)
+    except ValueError:
+        try:
+            return int(text)
+        except ValueError:
+            return None
+
+
+def format_task_result(value):
+    """LastTaskResult를 `0x0`·`0x1` 같은 16진수 코드로 표기한다."""
+    code = task_result_code(value)
+    if code is None:
+        return "-"
+    if code < 0:
+        return f"-{abs(code)}"
+    return "0x%x" % code
+
+
+def task_result_kind(value):
+    """LastTaskResult 분류: `ok`(0x0)·`neutral`(대기/실행 중)·`fail`(그 밖)·빈 값."""
+    code = task_result_code(value)
+    if code is None:
+        return ""
+    if code == 0:
+        return "ok"
+    if code in _TASK_RESULT_NEUTRAL:
+        return "neutral"
+    return "fail"
+
+
+def _battery_text(value):
+    if value is None or isinstance(value, bool):
+        return "-"
+    try:
+        pct = int(str(value).strip())
+    except (TypeError, ValueError):
+        return "-"
+    return f"{pct}%" if 0 <= pct <= 100 else "-"
+
+
+def _api_text(value):
+    if value is None or isinstance(value, bool):
+        return "-"
+    try:
+        api = int(str(value).strip())
+    except (TypeError, ValueError):
+        return "-"
+    return str(api) if api > 0 else "-"
+
+
 def _reason_status_text(member):
     status = str(member.get("status") or "").strip()
     if status:
@@ -303,6 +429,8 @@ def _rows(view, status, pal, color_on, checked=None):
             if dev.get("kind") != "usb" and address and address != serial:
                 sub += f" · {address}"
             sub += f" · {state}"
+            sub += (f" · 배터리 {_battery_text(dev.get('battery'))}"
+                    f" · API {_api_text(dev.get('api'))}")
             out.append(f"{mark} {sub}")
         return out
     ov = status.get("overview") or {}
@@ -316,6 +444,19 @@ def _rows(view, status, pal, color_on, checked=None):
             sub = str(tk.get("state") or "")
             if tk.get("last"):
                 sub += f" · 마지막 {tk['last']}"
+            if "next" in tk:
+                sub += f" · 다음 {tk.get('next') or '-'}"
+            if "lastResult" in tk:
+                result_text = f"결과 {format_task_result(tk.get('lastResult'))}"
+                kind = task_result_kind(tk.get("lastResult"))
+                if kind == "fail":
+                    sub += " · " + _c(f"! {result_text}", _fg_code(pal["down"], True), color_on)
+                elif kind == "ok":
+                    sub += " · " + _c(result_text, _fg_code(pal["ok"]), color_on)
+                else:
+                    sub += f" · {result_text}"
+            if "principal" in tk:
+                sub += f" · 계정 {tk.get('principal') or '-'}"
             out.append(f"{mark} {_cell(tk.get('name', ''), name_w)}  {sub}")
         return out
     processes = ov.get("processes") or []
@@ -323,6 +464,21 @@ def _rows(view, status, pal, color_on, checked=None):
     out = []
     for pr in processes:
         sub = f"PID {pr.get('pid','')} · {pr.get('mem','')}MB"
+        sid = session_label(pr.get("sessionId"))
+        if sid:
+            sub += f" · {sid}"
+        user = short_user(pr.get("user"))
+        if user:
+            sub += f" · {user}"
+        if pr.get("uptimeSeconds") is not None:
+            sub += f" · 가동 {format_uptime(pr.get('uptimeSeconds'))}"
+        if pr.get("cpuSeconds") is not None:
+            sub += f" · CPU {format_cpu(pr.get('cpuSeconds'))}"
+        ports = pr.get("ports") or []
+        if ports:
+            sub += " · 포트 " + ",".join(f":{p}" for p in ports)
+        if pr.get("orphan"):
+            sub += " · " + _c("! 고아", _fg_code(pal["warn"], True), color_on)
         if pr.get("summary"):
             sub += f" · {pr['summary']}"
         if pr.get("parent"):
@@ -418,7 +574,14 @@ def handle_page_key(view, key, selected, status, checked=None):
             state = "연결됨" if item.get("ok") else "실패"
             return selected, ("detail", f"{name}: SSH {state}")
         if view == "tasks":
-            return selected, ("detail", f"{name}: {item.get('state') or ''}")
+            parts = [f"{name}: {item.get('state') or ''}"]
+            if item.get("next"):
+                parts.append(f"다음 {item['next']}")
+            if "lastResult" in item:
+                parts.append(f"결과 {format_task_result(item.get('lastResult'))}")
+            if item.get("principal"):
+                parts.append(f"계정 {item['principal']}")
+            return selected, ("detail", " · ".join(parts))
         if view == "reason":
             parts = []
             status_text = _reason_status_text(item)
