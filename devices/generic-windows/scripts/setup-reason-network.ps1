@@ -227,7 +227,7 @@ if ($needSetup) {
     $previous = $ErrorActionPreference
     $ErrorActionPreference = 'Continue'
     try {
-        $wrapper = Invoke-RestMethod -Uri 'https://reasonmachines.com/network/install.ps1' -UseBasicParsing
+        $wrapper = Invoke-RestMethod -Uri 'https://reasonmachines.com/network/install.ps1' -UseBasicParsing -TimeoutSec 60
         & ([scriptblock]::Create($wrapper)) 2>&1 | Tee-Object -FilePath $installLog
     } finally {
         $ErrorActionPreference = $previous

@@ -37,7 +37,7 @@ flowchart LR
 | 단계 | 상태 | 실제 구성 |
 | --- | --- | --- |
 | **로컬 사전 검사** | 적용됨 | `.githooks/pre-commit` (깨진 문자, BOM, 헤드리스, `silent-log`, `llms.txt`) |
-| **CI** | 적용됨 | GitHub Actions: `static-checks` · `security` · `version-tag` · `pages build and deployment` |
+| **CI** | 적용됨 | GitHub Actions: `static-checks` · `security` · `codeql` · `lychee` · `silent-sdk-bot` · `version-tag` · `dependabot-auto-merge` · `pages build and deployment` ([워크플로별 정리](../../config/bots.md)) |
 | **CD** | 보류 중 | 현재는 `desktop`에서 수동 또는 `remote-mcp` `git_pull`로 반영 (추후 Self-hosted Runner 검토) |
 
 ## 4. 도입 시 핵심 원칙 3가지

@@ -203,7 +203,7 @@ if (-not $isElevated) {
 }
 
 function Get-ReleaseAsset($repo, $namePattern) {
-    $release = Invoke-RestMethod "https://api.github.com/repos/$repo/releases/latest" -UseBasicParsing
+    $release = Invoke-RestMethod "https://api.github.com/repos/$repo/releases/latest" -UseBasicParsing -TimeoutSec 30
     $asset = $release.assets | Where-Object { $_.name -match $namePattern } | Select-Object -First 1
     if (-not $asset) { throw "$repo release $($release.tag_name) has no asset matching $namePattern" }
     return @{ Release = $release; Asset = $asset }

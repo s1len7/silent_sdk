@@ -255,7 +255,7 @@ install_reason_cli() {
     # macOS용 공식 설치 명령 (desktop의 https://reasonmachines.com/network/install.ps1 실행과 같은 구조)
     local install_log
     install_log="$(mktemp "${TMPDIR:-/tmp}/reason-network-install.XXXXXX.log")"
-    if ! curl -fsSL https://reasonmachines.com/install.sh | bash -s -- network > "$install_log" 2>&1; then
+    if ! curl -fsSL --max-time 60 https://reasonmachines.com/install.sh | bash -s -- network > "$install_log" 2>&1; then
         log_console 'setup_reason_network' "Reason Network setup failed (log: $install_log)" >&2
         cat "$install_log" >&2
         return 1

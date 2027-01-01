@@ -68,7 +68,7 @@ function Invoke-SlackApiGet {
     param([string]$Path, [string]$Token)
     $url = "$script:SlackApiBase/$Path"
     $headers = @{ Authorization = "Bearer $Token" }
-    try { $resp = Invoke-RestMethod -Method Get -Uri $url -Headers $headers -ErrorAction Stop }
+    try { $resp = Invoke-RestMethod -Method Get -Uri $url -Headers $headers -ErrorAction Stop -TimeoutSec 30 }
     catch { throw "Get-SlackAllowedUsers: Slack API call failed ($Path): $($_.Exception.Message)" }
     if (-not $resp.ok) { throw "Get-SlackAllowedUsers: Slack API returned error ($Path): $($resp.error)" }
     return $resp

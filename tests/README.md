@@ -6,9 +6,11 @@
 | --- | --- |
 | `test_channel_ops.py` | `tools/channel-ops/channel_ops.py`의 백업·회전·마스킹 동작 |
 | `test_stale_paths.py` | `tools/` 기본 경로 회귀 검사 |
+| `test_http_timeouts.py` | `tools/`·`devices/`의 Python·셸·PowerShell HTTP 호출 타임아웃 누락 회귀 검사 |
 | `test_list_skills.py` | `tools/list-skills/list_skills.py`의 출처별 그룹·필터·README 최신성 |
 | `test_check_silent_log_hook.py` | `.githooks/check-silent-log.sh`의 무음 예외(`except`·`catch {}`)·콘솔 출력 우회 검사 |
 | `test_docs_layout.py` | `.agents/`(스킬만)·`docs/`(에이전트+사람 문서) 배치 회귀 검사: `llms.txt` 색인 범위, `.agents/`에 표준 항목만 존재, 이관한 옛 `.agents/` 경로 잔여 참조 0건 |
+| `test_tools_readme.py` | `tools/README.md` 최신성 회귀 검사: 모든 도구·`silent-hub` 모듈 폴더 링크, 명명 규칙 표·예약 접두사·동결 예외 목록이 실제 도구 폴더와 일치 |
 | `test_bat_log.py` | `tools/silent-log/bat-log.bat` 공통 진행 로그 헬퍼와 `tools/**/*.bat` 25개의 헬퍼 경로·로그 지점·인코딩·줄바꿈·괄호·레이블 정적 검사 |
 | `test_commit_msg_hook.py` | `.githooks/commit-msg`의 영문 전용 커밋 메시지 검사: 영문·이모지·`#` 주석·GitHub `Merge`/`Revert` 제목 줄 통과, 한글·자모·CJK 제목·본문 차단과 수정 안내 |
 

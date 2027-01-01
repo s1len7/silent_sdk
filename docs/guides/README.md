@@ -16,10 +16,14 @@
 
 | 문서 | 한 줄 요약 |
 | --- | --- |
+| [quickstart.md](quickstart.md) | 1분 퀵스타트: 시작 문서·정본 레지스트리(`config/`)·오픈소스 출처·슬래시 명령/훅·로컬 동기화/PR 흐름 |
 | [cicd-cheatsheet.md](cicd-cheatsheet.md) | CI/CD 개념 정리 (CI vs CD, Mermaid 흐름도, `silent_sdk` 현재 상태) |
 | [concurrency.md](concurrency.md) | 동시성 기초: 동기·비동기·병렬·블로킹 차이와 에이전트 위임 사례 |
 | [release-notes-automation.md](release-notes-automation.md) | 릴리스 노트·CHANGELOG 자동화 설계 (timestamp 태그 + 마일스톤 semver GitHub Release) |
+| [pr-labeling-and-size.md](pr-labeling-and-size.md) | PR 크기(`size/*`)·영역(`area/*`) 자동 라벨 설계 (변경 줄 수 기준·경로 매핑·`.github/labeler.yml`·워크플로 복사용 조각) |
 | [runtime-requirements.md](runtime-requirements.md) | 런타임·도구 요구사항 단일 정본 (Python·Pillow·ShellCheck·PSScriptAnalyzer·Node·Bun·Go·gh·bw, 로컬 vs CI) |
+| [setup-idempotency-contract.md](setup-idempotency-contract.md) | 셋업 스크립트 멱등성 계약(`--dry-run`·`-CheckOnly`·`SKIP` 종료 코드 3)과 `devices/*/setup*` 지원 현황 |
+| [container-images-oss.md](container-images-oss.md) | compose가 쓰는 컨테이너 이미지 53종의 공식 사이트·GitHub 저장소·라이선스 단일 표 |
 | [tools-and-devices-oss.md](tools-and-devices-oss.md) | 장비 셋업 도구·스킬 애드온·`tools/` 의존성 121건 오픈소스 출처(공식 사이트·GitHub·라이선스) 단일 정본 |
 | [shortcuts-cheatsheet.md](shortcuts-cheatsheet.md) | `Win + Z` 등 자주 쓰는 단축키 (Windows·브라우저·터미널·macOS·`silent-hub` TUI) |
 | [software-testing.md](software-testing.md) | 소프트웨어 테스팅 기초 (`Verification`·`Validation`)와 `Pickle`/`Muse` 담당 기준 |

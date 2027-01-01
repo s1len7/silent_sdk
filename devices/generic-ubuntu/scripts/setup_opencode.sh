@@ -28,7 +28,7 @@ if [[ -x "$opencode_bin" ]] && [[ "$("$opencode_bin" --version 2>/dev/null)" == 
 fi
 
 log_console 'setup_opencode' "Installing OpenCode v2 (official install script)"
-curl -fsSL https://opencode.ai/v2/install | bash
+curl -fsSL --max-time 60 https://opencode.ai/v2/install | bash
 
 if [[ ! -x "$opencode_bin" ]]; then
     log_console 'setup_opencode' "opencode not found after install: $opencode_bin" >&2

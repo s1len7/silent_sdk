@@ -20,6 +20,7 @@ import argparse
 import asyncio
 import io
 import os
+import shutil
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -57,9 +58,26 @@ def synthesize(text: str, voice: str):
     return audio, decoded.sample_rate
 
 
-def synthesize_piper(text: str):
+def _download_file(url: str, path: str, timeout: int = 30) -> None:
+    """Download url to path with an explicit read timeout.
+
+    urlretrieve has no timeout option. Voice models are large downloads, so this
+    call site sets an explicit 30s per-read limit instead of the 5s external
+    default (device-and-setup.md section 5).
+    """
     import urllib.request
 
+    part = f"{path}.part"
+    try:
+        with urllib.request.urlopen(url, timeout=timeout) as resp, open(part, "wb") as out:
+            shutil.copyfileobj(resp, out)
+        os.replace(part, path)
+    finally:
+        if os.path.exists(part):
+            os.remove(part)
+
+
+def synthesize_piper(text: str):
     import numpy as np
     from piper import PiperVoice
 
@@ -69,7 +87,7 @@ def synthesize_piper(text: str):
         path = os.path.join(model_dir, f"{PIPER_VOICE_NAME}{suffix}")
         if not os.path.isfile(path):
             silent_log.log("info", "downloading voice model", voice=f"{PIPER_VOICE_NAME}{suffix}")
-            urllib.request.urlretrieve(f"{PIPER_VOICE_BASE}/{PIPER_VOICE_NAME}{suffix}", path)
+            _download_file(f"{PIPER_VOICE_BASE}/{PIPER_VOICE_NAME}{suffix}", path)
     voice = PiperVoice.load(os.path.join(model_dir, f"{PIPER_VOICE_NAME}.onnx"))
     chunks = []
     sample_rate = voice.config.sample_rate

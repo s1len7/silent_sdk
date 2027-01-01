@@ -59,7 +59,7 @@ if (( ! installed )); then
     trap 'rm -rf "$work_dir"' EXIT
     dmg="$work_dir/discord.dmg"
     log_console 'setup_discord' "Downloading Discord"
-    curl -fL -o "$dmg" "https://discord.com/api/download?platform=osx"
+    curl -fL --max-time 600 -o "$dmg" "https://discord.com/api/download?platform=osx"
     log_console 'setup_discord' "Mounting Discord installer"
     hdiutil attach "$dmg" -nobrowse -quiet
     trap 'hdiutil detach /Volumes/Discord -quiet 2>/dev/null || true; rm -rf "$work_dir"' EXIT

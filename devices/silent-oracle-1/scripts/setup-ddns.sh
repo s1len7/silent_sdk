@@ -24,7 +24,7 @@ wanted="$(cat <<'EOS'
 set -euo pipefail
 url_file="$HOME/.freedns-update-url"
 [ -f "$url_file" ] || exit 0
-curl -fsS "$(cat "$url_file")" >/dev/null
+curl -fsS --max-time 30 "$(cat "$url_file")" >/dev/null
 EOS
 )"
 

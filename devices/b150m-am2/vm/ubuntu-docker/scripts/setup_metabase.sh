@@ -54,7 +54,7 @@ docker compose -f "$compose_file" up -d
 # 첫 시작은 DB 준비에 1~2분 걸리므로 상태 확인 주소가 ok를 줄 때까지 기다림
 log_console 'setup_metabase' "Waiting for Metabase to become healthy (up to 5 minutes)"
 for _ in $(seq 60); do
-    if curl -fsS "$health_url" 2>/dev/null | grep -q '"ok"'; then
+    if curl -fsS --max-time 5 "$health_url" 2>/dev/null | grep -q '"ok"'; then
         log_console 'setup_metabase' "Metabase is running: http://$(hostname).local:3000"
         exit 0
     fi

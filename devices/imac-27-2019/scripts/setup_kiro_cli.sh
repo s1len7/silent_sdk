@@ -30,7 +30,7 @@ else
     log_console 'setup_kiro_cli' "Installing Kiro CLI (official installer)"
     installer="$(mktemp "${TMPDIR:-/tmp}/kiro-install.XXXXXX")" || exit 1
     trap 'rm -f "$installer"' EXIT
-    curl -fsSL https://cli.kiro.dev/install -o "$installer"
+    curl -fsSL --max-time 60 https://cli.kiro.dev/install -o "$installer"
     bash "$installer"
 fi
 

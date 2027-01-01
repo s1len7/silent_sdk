@@ -126,7 +126,7 @@ flowchart LR
 | `devin` | `cli` | `enabled: true` | — |
 | `duckapi` | `cli` | `enabled: true` | 상시 무료 |
 | `antigravity` | `cli` | `enabled: true` | — |
-| `claude` | `cli` | `enabled: true` | `claude-switch` 2프로필 연동 가능 |
+| `claude` | `cli` | `enabled: true` | `claude-switch`로 4모드(FreeLLMAPI·Codyssey·Aclide·Default) 전환 가능 |
 | `opencode` | `cli` | `enabled: true` | — |
 | `kiro` | `cli` | `enabled: true` | — |
 | `grok` | `cli` | `enabled: true` | — |

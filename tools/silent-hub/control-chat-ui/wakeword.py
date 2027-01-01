@@ -20,6 +20,7 @@ from __future__ import annotations
 import argparse
 import glob
 import os
+import shutil
 import sys
 import time
 
@@ -50,6 +51,24 @@ MODEL_SOURCES = {
 }
 
 
+def _download_file(url: str, path: str, timeout: int = 30) -> None:
+    """Download url to path with an explicit read timeout.
+
+    urlretrieve has no timeout option; this call site sets an explicit 30s
+    per-read limit for the model file (device-and-setup.md section 5).
+    """
+    import urllib.request
+
+    part = f"{path}.part"
+    try:
+        with urllib.request.urlopen(url, timeout=timeout) as resp, open(part, "wb") as out:
+            shutil.copyfileobj(resp, out)
+        os.replace(part, path)
+    finally:
+        if os.path.exists(part):
+            os.remove(part)
+
+
 def resolve_model_path(model: str) -> str:
     if os.path.isfile(model):
         return model
@@ -58,11 +77,9 @@ def resolve_model_path(model: str) -> str:
     if os.path.isfile(local):
         return local
     if model in MODEL_SOURCES:
-        import urllib.request
-
         os.makedirs(os.path.dirname(local), exist_ok=True)
         silent_log.log("info", "downloading wake word model", model=model, url=MODEL_SOURCES[model])
-        urllib.request.urlretrieve(MODEL_SOURCES[model], local)
+        _download_file(MODEL_SOURCES[model], local)
         return local
     import openwakeword
 
