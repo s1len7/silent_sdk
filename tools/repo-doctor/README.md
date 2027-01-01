@@ -33,9 +33,9 @@ python tools/repo-doctor/doctor.py --env
 ```
 
 - `core.hooksPath`: `.githooks`면 OK, 다르거나 없으면 WARN과 설정 명령을 출력합니다.
-- `SILENT_SDK_DIR`: 환경변수 재정의를 기본값보다 우선 해석해 경로와 출처(`env override`/`default`)를 보여 주고, 폴더가 없으면 WARN을 냅니다. 기본값은 `$HOME/silent_sdk`(`USERPROFILE\silent_sdk`)입니다.
+- `SILENT_SDK_DIR`: 해석 순서는 환경변수 재정의 → `SUDO_USER`가 있으면 그 사용자 홈 아래 `silent_sdk`(`sudo`로 실행할 때 `/root` 대신) → `$HOME/silent_sdk`(`USERPROFILE\silent_sdk`)입니다. 경로·출처(`env override`/`sudo default`/`default`)를 보여 주고 폴더가 없으면 WARN을 냅니다.
 - env 키: `OPEN_AGENT_RELAY_URL`·`OPEN_AGENT_RELAY_TOKEN`·`SILENT_INBOX_URL`·`SILENT_INBOX_TOKEN`과 루트 `.env.example`에 적힌 키를 프로세스 환경변수·루트 `.env`·`$SILENT_SDK_DIR/.env`에서 확인합니다. **값은 절대 출력하지 않고 `SET`/`MISSING`만** 표시합니다.
-- 포트 겹침: `config/ports.md` 수신 포트 표에서 같은 포트·같은 장비(범위)·같은 프로토콜(TCP/UDP)이 두 번 이상 나오면 알립니다. `## 충돌·불일치` 절에 이미 기록된 포트는 WARN, 기록에 없는 새 겹침은 ERROR이며 ERROR가 있으면 종료 코드가 1입니다. 기존 기본 검사 모드에는 영향을 주지 않습니다.
+- 포트 겹침: `config/ports.md` 수신 포트 표에서 같은 포트·같은 장비(범위)·같은 프로토콜(TCP/UDP)이 두 번 이상 나오면 알립니다. `## 충돌·불일치` 절의 제목(`###`)에 포트가 적힌 충돌은 WARN, 제목에 없는 새 겹침은 ERROR이며 ERROR가 있으면 종료 코드가 1입니다(본문의 `file.ps1:53` 같은 출처 줄 번호는 포트로 보지 않습니다). 기존 기본 검사 모드에는 영향을 주지 않습니다.
 
 ## doctor.py --check-env-example — .env.example 누락 키 대조
 

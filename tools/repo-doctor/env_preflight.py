@@ -70,12 +70,29 @@ def load_dotenv_values(path):
     return values
 
 
+def _home_for_user(username):
+    """Home directory of a local user from the POSIX passwd database; empty if unknown."""
+    try:
+        import pwd
+    except ImportError:
+        return ""
+    try:
+        return pwd.getpwnam(username).pw_dir or ""
+    except KeyError:
+        return ""
+
+
 def resolve_silent_sdk_dir(environ=None):
-    """Return (path, source): SILENT_SDK_DIR override wins, else $HOME/silent_sdk."""
+    """Return (path, source): SILENT_SDK_DIR override, then SUDO_USER home, then $HOME."""
     env = os.environ if environ is None else environ
     override = (env.get("SILENT_SDK_DIR") or "").strip()
     if override:
         return pathlib.Path(override), "env override"
+    sudo_user = (env.get("SUDO_USER") or "").strip()
+    if sudo_user:
+        sudo_home = _home_for_user(sudo_user)
+        if sudo_home:
+            return pathlib.Path(sudo_home) / "silent_sdk", "sudo default"
     home = (env.get("HOME") or env.get("USERPROFILE") or "").strip()
     if not home:
         home = str(pathlib.Path.home())
@@ -151,8 +168,15 @@ def parse_ports_registry(path):
                 "source": cells[4].strip("`"),
             }
         )
+    # 충돌 절의 제목 줄(`###`)에 적힌 포트만 문서화된 충돌로 본다. 본문의 `file.ps1:53` 같은
+    # 출처 줄 번호는 포트가 아니므로 제외한다.
     for line in conflict_lines:
-        documented.update(int(m) for m in re.findall(r"\b(\d{2,5})\b", line))
+        if not line.startswith("#"):
+            continue
+        plain = re.sub(r"`[^`]*`", "", line)
+        for match in re.findall(r"(?<![\w:./-])(\d{2,5})(?![\w.])", plain):
+            if 10 <= int(match) <= 65535:
+                documented.add(int(match))
     return rows, documented
 
 

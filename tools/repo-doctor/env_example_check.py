@@ -21,17 +21,20 @@ IGNORED_OS_KEYS = {
     "PATH", "SystemRoot", "windir", "ProgramFiles", "ProgramData",
     "COMPUTERNAME", "USERNAME", "USERDOMAIN", "LANG", "LC_ALL", "TZ",
 }
+CODE_SUFFIXES = {".ps1", ".yml", ".yaml", ".py", ".js", ".mjs", ".cjs", ".ts", ".tsx"}
 
 _EXAMPLE_KEY_LINE = re.compile(r"^(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=")
 _COMPOSE_VAR = re.compile(r"(?<!\$)\$\{([A-Za-z_][A-Za-z0-9_]*)(?:(:?[-?+])([^}]*))?\}")
 _PY_REQUIRED_READS = (
     re.compile(r"os\.environ\.get\(\s*[\"']([A-Za-z_][A-Za-z0-9_]*)[\"']\s*\)(?!\s*or\b)"),
     re.compile(r"os\.getenv\(\s*[\"']([A-Za-z_][A-Za-z0-9_]*)[\"']\s*\)(?!\s*or\b)"),
-    re.compile(r"os\.environ\[\s*[\"']([A-Za-z_][A-Za-z0-9_]*)[\"']\s*\](?!\s*=)"),
+    re.compile(r"os\.environ\[\s*[\"']([A-Za-z_][A-Za-z0-9_]*)[\"']\s*\](?!\s*=(?!=))"),
 )
+# Assignment, update, and || / ?? fallback expressions do not require the key.
+_JS_NOT_REQUIRED = r"(?!\s*(?:[+\-*/%]?=[^=]|\+\+|--|\|\||\?\?))"
 _JS_READS = (
-    re.compile(r"process\.env\.([A-Za-z_][A-Za-z0-9_]*)\b(?!\s*(?:[+\-*/%]?=[^=]|\+\+|--))"),
-    re.compile(r"process\.env\[\s*[\"']([A-Za-z_][A-Za-z0-9_]*)[\"']\s*\](?!\s*(?:[+\-*/%]?=[^=]|\+\+|--))"),
+    re.compile(r"process\.env\.([A-Za-z_][A-Za-z0-9_]*)\b" + _JS_NOT_REQUIRED),
+    re.compile(r"process\.env\[\s*[\"']([A-Za-z_][A-Za-z0-9_]*)[\"']\s*\]" + _JS_NOT_REQUIRED),
 )
 _PS_SECRET_NAME = re.compile(r"Get-SilentSecret\s+-Name\s+[\"']([A-Za-z_][A-Za-z0-9_]*)[\"']")
 
@@ -92,6 +95,16 @@ def _code_required_keys(path, text):
     return keys - IGNORED_OS_KEYS
 
 
+def _scope_for(path, suffix, root, example_dirs, sub_example_dirs):
+    if suffix == ".ps1":
+        return root if root in example_dirs else None
+    if suffix in (".yml", ".yaml"):
+        return path.parent if path.parent in example_dirs else None
+    if path.parent == root:
+        return root if root in example_dirs else None
+    return _nearest_example_dir(path, sub_example_dirs)
+
+
 def check(root):
     """Return findings: one dict per example file with keys missing from it."""
     root = pathlib.Path(root)
@@ -105,24 +118,23 @@ def check(root):
         if path.name.startswith("test_") or path.name.endswith((".test.mjs", ".test.js")):
             continue
         suffix = path.suffix.lower()
-        text = path.read_text(encoding="utf-8", errors="replace")
+        if suffix not in CODE_SUFFIXES:
+            continue
+        scope = _scope_for(path, suffix, root, example_dirs, sub_example_dirs)
+        if scope is None:
+            continue
+        try:
+            text = path.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            continue
         keys = set()
-        scope = None
         if suffix == ".ps1":
             keys.update(match.group(1) for match in _PS_SECRET_NAME.finditer(text))
-            scope = root if root in example_dirs else None
         elif suffix in (".yml", ".yaml"):
-            if path.parent in example_dirs and "services:" in text:
+            if "services:" in text:
                 keys.update(_compose_required_keys(text))
-                scope = path.parent
-        elif suffix == ".py" or suffix in (".js", ".mjs", ".cjs", ".ts", ".tsx"):
+        else:
             keys.update(_code_required_keys(path, text))
-            if path.parent == root:
-                scope = root if root in example_dirs else None
-            else:
-                scope = _nearest_example_dir(path, sub_example_dirs)
-        if scope is None or not keys:
-            continue
         for key in keys:
             refs[scope].setdefault(key, set()).add(path.relative_to(root).as_posix())
     findings = []

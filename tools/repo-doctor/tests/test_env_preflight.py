@@ -7,6 +7,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 TOOL_DIR = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(TOOL_DIR))
@@ -79,6 +80,16 @@ class EnvPreflightTest(unittest.TestCase):
         path, source = env_preflight.resolve_silent_sdk_dir({"USERPROFILE": "/win/user"})
         self.assertEqual(path, pathlib.Path("/win/user/silent_sdk"))
         self.assertEqual(source, "default")
+        with mock.patch.object(env_preflight, "_home_for_user", return_value="/home/operator"):
+            path, source = env_preflight.resolve_silent_sdk_dir(
+                {"HOME": "/root", "SUDO_USER": "operator"}
+            )
+        self.assertEqual(path, pathlib.Path("/home/operator/silent_sdk"))
+        self.assertEqual(source, "sudo default")
+        with mock.patch.object(env_preflight, "_home_for_user", return_value=""):
+            path, source = env_preflight.resolve_silent_sdk_dir({"HOME": "/root", "SUDO_USER": "unknown"})
+        self.assertEqual(path, pathlib.Path("/root/silent_sdk"))
+        self.assertEqual(source, "default")
 
     def test_silent_sdk_dir_override_shown_in_report(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -118,7 +129,11 @@ class EnvPreflightTest(unittest.TestCase):
     def test_port_overlap_documented_warns_and_undocumented_errors(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = pathlib.Path(tmp)
-            self._write_ports(root, "### 1. host-a TCP 9100 overlap (documented)")
+            self._write_ports(
+                root,
+                "### 1. host-a TCP 9100 overlap (documented)\n\n"
+                "- reference: `x/compose.yaml:9200`",
+            )
             code, out = run_main(
                 env_preflight, root, environ={"HOME": tmp}, git_config=lambda _r: ".githooks"
             )
@@ -133,7 +148,10 @@ class EnvPreflightTest(unittest.TestCase):
     def test_port_overlap_all_documented_exits_zero(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = pathlib.Path(tmp)
-            self._write_ports(root, "9100 and 9200 are documented collisions")
+            self._write_ports(
+                root,
+                "### 1. host-a TCP 9100 overlap\n\n### 2. host-a TCP 9200 overlap",
+            )
             code, out = run_main(
                 env_preflight, root, environ={"HOME": tmp}, git_config=lambda _r: ".githooks"
             )
@@ -156,15 +174,21 @@ class EnvExampleCheckTest(unittest.TestCase):
                 "C = os.environ.get('FALLBACK_PY') or 'x'\n"
                 "D = os.environ.get('DOC_KEY')\n"
                 "os.environ['ASSIGNED_KEY'] = 'x'\n"
-                "E = os.environ['HARD_PY']\n",
+                "E = os.environ['HARD_PY']\n"
+                "if os.environ['COMPARED_PY'] == 'x':\n"
+                "    pass\n",
                 encoding="utf-8",
             )
             (root / "web.mjs").write_text(
                 "const a = process.env.REQUIRED_JS;\n"
                 "process.env.ASSIGNED_JS = '1';\n"
-                "const b = process.env['DOC_KEY'];\n",
+                "const b = process.env['DOC_KEY'];\n"
+                "const c = process.env.OPTIONAL_JS || 'x';\n"
+                "const d = process.env['OPTIONAL_JS2'] ?? 'x';\n"
+                "const e = process.env.COMPARED_JS === 'x';\n",
                 encoding="utf-8",
             )
+            (root / "unrelated.bin").write_bytes(b"\x00\xff\xfe binary")
             (root / "compose.yaml").write_text(
                 "services:\n"
                 "  app:\n"
@@ -180,15 +204,34 @@ class EnvExampleCheckTest(unittest.TestCase):
             )
             code, out = run_main(env_example_check, root)
             self.assertEqual(code, 1)
-            for key in ("REQUIRED_PY", "HARD_PY", "REQUIRED_JS", "REQ_COMPOSE", "ROOT_SECRET"):
+            for key in (
+                "REQUIRED_PY",
+                "HARD_PY",
+                "COMPARED_PY",
+                "REQUIRED_JS",
+                "COMPARED_JS",
+                "REQ_COMPOSE",
+                "ROOT_SECRET",
+            ):
                 self.assertIn(f"  - {key}:", out)
-            for key in ("OPTIONAL_PY", "FALLBACK_PY", "ASSIGNED_KEY", "ASSIGNED_JS", "OPT_COMPOSE", "DOC_KEY", "DISABLED_KEY"):
+            for key in (
+                "OPTIONAL_PY",
+                "FALLBACK_PY",
+                "ASSIGNED_KEY",
+                "ASSIGNED_JS",
+                "OPTIONAL_JS",
+                "OPTIONAL_JS2",
+                "OPT_COMPOSE",
+                "DOC_KEY",
+                "DISABLED_KEY",
+            ):
                 self.assertNotIn(f"  - {key}:", out)
-            self.assertIn("checked 1 example file(s), 5 missing key(s)", out)
+            self.assertIn("checked 1 example file(s), 7 missing key(s)", out)
 
             (root / ".env.example").write_text(
                 "DOC_KEY=1\n# DISABLED_KEY=\n"
-                "REQUIRED_PY=\nHARD_PY=\nREQUIRED_JS=\nREQ_COMPOSE=\n# ROOT_SECRET=\n",
+                "REQUIRED_PY=\nHARD_PY=\nCOMPARED_PY=\n"
+                "REQUIRED_JS=\nCOMPARED_JS=\nREQ_COMPOSE=\n# ROOT_SECRET=\n",
                 encoding="utf-8",
             )
             code, out = run_main(env_example_check, root)
