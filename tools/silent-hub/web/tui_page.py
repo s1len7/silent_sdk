@@ -682,6 +682,51 @@ def m11_write_payload(op, body, root=None):
     return data
 
 
+def m11_agents_payload(query, root=None, *, agents_fn=None):
+    """/api/m11/agents 응답(dict). 허용 루트를 고르고 agent-bridge의 활성 별칭 목록을 돌려준다.
+
+    브리지가 없거나 설정이 없으면 200 {ok:true, bridge:false, agents:[], error}로 화면을 유지한다.
+    """
+    repo_root = m11_root(root)
+    _roots, chosen = _m11_pick_root(query, repo_root)
+    info = tui_m11.m11_list_agents(agents_fn=agents_fn)
+    data = {
+        "ok": True,
+        "bridge": bool(info.get("bridge")),
+        "agents": list(info.get("agents") or []),
+        "default": info.get("default") or "",
+        "root": str(chosen),
+        "root_label": m11_root_label(chosen),
+        "limits": {
+            "maxPaths": tui_m11.M11_AGENT_MAX_PATHS,
+            "maxPrompt": tui_m11.M11_AGENT_PROMPT_MAX,
+            "timeoutSeconds": tui_m11.M11_AGENT_TIMEOUT,
+        },
+    }
+    if not data["bridge"]:
+        data["error"] = info.get("error") or "agent bridge unavailable"
+    return data
+
+
+def m11_agent_payload(body, root=None, *, chat_fn=None, agents_fn=None):
+    """/api/m11/agent 응답(dict). 허용 루트 경계·별칭 허용 목록·상한은 m11_run_agent가 강제한다."""
+    body = body if isinstance(body, dict) else {}
+    repo_root = m11_root(root)
+    raw_root = body.get("root")
+    if raw_root is None:
+        raw_root = ""
+    elif not isinstance(raw_root, str) or "\0" in raw_root:
+        raise M11PathError(400, "invalid root")
+    query = {"root": [raw_root]} if raw_root else {}
+    roots, chosen = _m11_pick_root(query, repo_root)
+    data = tui_m11.m11_run_agent(
+        body.get("agent"), body.get("prompt"), body.get("paths"),
+        root=str(chosen), chat_fn=chat_fn, agents_fn=agents_fn)
+    data["roots"] = [{"path": p, "label": m11_root_label(p)} for p in roots]
+    data["root_label"] = m11_root_label(chosen)
+    return data
+
+
 CHAT_DEFAULT_LINE = "[sys] agent-bridge(junie)에 연결됐습니다."
 chat_log = [CHAT_DEFAULT_LINE]
 # 서버가 쓰는 채팅 로그 설정 경로(monitor-server.make_handler가 configure_chat_log로 지정)
@@ -884,6 +929,12 @@ def page_html(port, config_path=None):
             "sortModes": list(M11_SORT_MODES),
             "previewMaxBytes": M11_PREVIEW_MAX_BYTES,
             "previewMaxLines": M11_PREVIEW_MAX_LINES,
+            # 3단계 CLI 에이전트 연동 한도(서버 m11_run_agent와 같은 상수를 주입한다)
+            "agent": {
+                "maxPaths": tui_m11.M11_AGENT_MAX_PATHS,
+                "maxPrompt": tui_m11.M11_AGENT_PROMPT_MAX,
+                "timeoutSeconds": tui_m11.M11_AGENT_TIMEOUT,
+            },
         },
         # Macros 탭: 웹 실행(apply)은 tray-config.json macros.webApply=true일 때만 허용
         "macros": {

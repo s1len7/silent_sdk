@@ -94,6 +94,7 @@
   #m11Bar button { padding:2px 4px; }
   #m11Bar .m11btn { display:inline-block; padding:2px 6px; border:1px solid var(--m11-border); color:var(--m11-text-bright); cursor:pointer; }
   #m11Bar .m11badge { background:#AA0000; color:#FFFFFF; font-weight:bold; padding:1px 6px; }
+  #m11Bar .m11badge.agent { background:var(--m11-status-bg); color:var(--m11-status-fg); }
   #m11Bar .m11lbl { color:#6f9a7d; }
   #m11Msg { color:#ffd9a0; }
   #m11Screen { display:flex; flex-direction:column; height:calc(100vh - 210px); min-height:300px;
@@ -125,6 +126,29 @@
                 padding:4px 6px; font-family:inherit; font-size:inherit; }
   #m11OpBtns { display:flex; gap:8px; }
   #m11OpBtns button { padding:3px 10px; }
+  #m11AgentOp { position:absolute; inset:0; display:none; flex-direction:column; background:var(--m11-bg);
+                color:var(--m11-text-bright); border:1px solid var(--m11-border-bright); z-index:7; }
+  #m11AgTop { display:flex; justify-content:space-between; gap:8px; background:var(--m11-top-bg);
+              color:var(--m11-top-fg); padding:0 4px; white-space:pre; overflow:hidden; }
+  #m11AgBody { display:flex; flex-direction:column; gap:8px; padding:10px; }
+  #m11AgTargets { white-space:pre-wrap; word-break:break-all; color:var(--m11-text-dim); }
+  #m11AgBody label { color:var(--m11-text-dim); }
+  #m11AgSel { background:var(--m11-bg); color:var(--m11-text-bright); border:1px solid var(--m11-border);
+              padding:4px 6px; font-family:inherit; font-size:inherit; }
+  #m11AgPrompt { background:var(--m11-bg); color:var(--m11-text-bright); border:1px solid var(--m11-border);
+                 padding:4px 6px; font-family:inherit; font-size:inherit; }
+  #m11AgBtns { display:flex; gap:8px; }
+  #m11AgBtns button { padding:3px 10px; }
+  #m11AgBtns button:disabled { opacity:.45; cursor:default; }
+  #m11AgMsg { color:var(--m11-status-fg); white-space:pre-wrap; word-break:break-word; }
+  #m11Agent { position:absolute; inset:0; display:none; flex-direction:column; background:var(--m11-bg);
+              color:var(--m11-text-bright); border:1px solid var(--m11-border-bright); z-index:5; }
+  #m11AgOutTop { display:flex; justify-content:space-between; gap:8px; background:var(--m11-top-bg);
+                 color:var(--m11-top-fg); padding:0 4px; white-space:pre; overflow:hidden; }
+  #m11AgOutTop button { padding:0 4px; color:inherit; }
+  #m11AgOutBody { margin:0; flex:1 1 auto; overflow:auto; white-space:pre; padding:2px 6px;
+                  font-family:inherit; font-size:inherit; }
+  #m11AgOutBody .pvln { color:var(--m11-text-dim); }
   #macros { padding-bottom:8px; }
   #macBar { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:6px; }
   #macBar .m11badge { background:#AA0000; color:#FFFFFF; font-weight:bold; padding:1px 6px; }

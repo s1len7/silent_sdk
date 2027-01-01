@@ -595,12 +595,12 @@ class M11PageWiringTest(unittest.TestCase):
         self.assertIn("SAFE WRITE", sec)
         self.assertIn("확인 후", sec)
         self.assertIn('id="m11Op"', sec)
-        # m11 컨트롤 버튼은 정렬 5개 + 방향·숨김·새로고침 + 작업 모달 확인/취소뿐이다
+        # m11 컨트롤 버튼은 정렬 5개 + 방향·숨김·새로고침 + 에이전트 모달 + 작업 모달 확인/취소 + 에이전트 모달·결과 닫기 버튼뿐이다
         buttons = re.findall(r"<button([^>]*)>([^<]*)</button>", sec)
-        self.assertEqual(len(buttons), 10)
+        self.assertEqual(len(buttons), 14)
         for attrs, label in buttons:
             self.assertRegex(attrs.strip(),
-                             r'^(data-m11-sort="[a-z]+"|id="m11(Rev|Hidden|Refresh|OpOk|OpCancel)")$',
+                             r'^(data-m11-sort="[a-z]+"|id="m11(Rev|Hidden|Refresh|OpOk|OpCancel|AgSend|AgCancel|AgOutClose)"|id="m11AgentBtn" title="[^"]*")$',
                              label)
         # 안내 문구에 2단계 파일 조작 키와 루트 경계를 적는다
         self.assertIn("c · F5", sec)

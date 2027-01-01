@@ -83,7 +83,10 @@ from core_service import (
 )
 from core_net import (
     DEFAULT_AGENT_CHAT_MODEL,
+    agent_bridge_working_directories,
+    agent_bridge_working_directory,
     get_pair_urls,
+    list_agent_models,
     load_agent_bridge_target,
     send_agent_chat,
 )
