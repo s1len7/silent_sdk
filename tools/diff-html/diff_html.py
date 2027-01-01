@@ -13,10 +13,14 @@
 """
 
 import argparse
+import hashlib
+import re
 import shutil
 import subprocess
 import sys
 from pathlib import Path
+
+MAX_TASK_SLUG = 40
 
 VIEWPORT = '<meta name="viewport" content="width=device-width, initial-scale=1">'
 
@@ -58,16 +62,37 @@ def diff2html_command() -> list[str]:
     raise SystemExit("diff2html not found. Run setup-diff2html.ps1 or install diff2html-cli")
 
 
+def default_task(repo: Path) -> str:
+    """현재 브랜치(분리 HEAD·커밋 없는 저장소는 짧은 해시)에서 작업별 출력 폴더 이름을 만든다."""
+    ref = ""
+    for git_args in (["symbolic-ref", "--quiet", "--short", "HEAD"], ["rev-parse", "--short", "HEAD"]):
+        result = subprocess.run(["git", "-C", str(repo), *git_args], capture_output=True)
+        if result.returncode == 0:
+            ref = result.stdout.decode("utf-8", "replace").strip()
+            if ref:
+                break
+    raw = ref or "task"
+    slug = re.sub(r"[^A-Za-z0-9._-]+", "-", raw).strip("-")[:MAX_TASK_SLUG].strip("-") or "task"
+    digest = hashlib.sha256(raw.encode("utf-8")).hexdigest()[:8]
+    return f"{slug}-{digest}"
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="git diff를 색상 HTML로 만든다")
     parser.add_argument("--repo", default=".", help="저장소 경로 (기본: 현재 폴더)")
     parser.add_argument("--base", default="HEAD", help="비교 기준 (기본: HEAD)")
-    parser.add_argument("--output", help="출력 HTML (기본: <repo>/tmp/diff-preview.html)")
+    parser.add_argument(
+        "--output",
+        help="출력 HTML (기본: <repo>/tmp/diff-html-<작업명>/diff-preview.html, 작업명은 현재 브랜치)",
+    )
     parser.add_argument("paths", nargs="*", help="대상 경로 (기본: 전체)")
     args = parser.parse_args()
 
     repo = Path(args.repo).resolve()
-    output = Path(args.output).resolve() if args.output else repo / "tmp" / "diff-preview.html"
+    if args.output:
+        output = Path(args.output).resolve()
+    else:
+        output = repo / "tmp" / f"diff-html-{default_task(repo)}" / "diff-preview.html"
 
     patch = collect_patch(repo, args.base, args.paths)
     if not patch.strip():

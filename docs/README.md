@@ -13,6 +13,7 @@
 | [guides/release-notes-automation.md](guides/release-notes-automation.md) | 릴리스 노트·CHANGELOG 자동화 설계: timestamp 태그 유지 + 마일스톤 semver GitHub Release, `.github/release.yml`·워크플로 복사용 조각 |
 | [guides/software-testing.md](guides/software-testing.md) | 소프트웨어 테스팅 기초 (`Verification`·`Validation`)와 `Pickle`/`Muse` 담당 기준 |
 | [guides/web-service-connection-methods.md](guides/web-service-connection-methods.md) | 웹 서비스 연결 방식 비교 (웹훅·API 키·OAuth·기본 커넥터·MCP·브라우저 세션의 제약·장단점·토큰 소모) |
+| [guides/runtime-requirements.md](guides/runtime-requirements.md) | 런타임·도구 요구사항 단일 정본 (Python·Pillow·ShellCheck·PSScriptAnalyzer·Node·Bun·Go·gh·bw, 로컬 vs CI) |
 | [index.html](index.html) | 외부 서비스·에이전트 의존성 관제판 (GitHub Pages, `tools/gen-llms-txt/gen_deps.py` 생성) |
 | [robots.txt](robots.txt) | GitHub Pages 크롤링 차단 (`Disallow: /`) |
 
