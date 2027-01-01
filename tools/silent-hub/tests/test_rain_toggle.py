@@ -154,7 +154,11 @@ class RainToggleWiringTest(unittest.TestCase):
         self.assertIn("ss_show_rain = core.get_tui_rain(config_path=config_path, base_dir=base_dir)", text)
         self.assertIn("show_rain=ss_show_rain", text)
         self.assertIn('elif r["command"] == "rain":', text)
-        self.assertIn('elif kl == "r":', text)
+        # 스크린세이버 분기의 r(레인) 토글: Space/Enter 상태 전환을 없애 if kl == "r"로 시작한다
+        start = text.index("if screensaver:\n")
+        branch = text[start:text.index("screensaver = False", start)]
+        self.assertIn('if kl == "r":', branch)
+        self.assertIn("ss_show_rain = not ss_show_rain", branch)
 
     def test_tui_page_passes_show_rain(self):
         text = (ROOT / "web" / "tui_page.py").read_text(encoding="utf-8")

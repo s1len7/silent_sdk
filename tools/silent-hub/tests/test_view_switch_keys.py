@@ -354,21 +354,25 @@ class TuiWiringTest(unittest.TestCase):
         self.assertIn('elif kl in ("enter", "l") and entries:', src)
         self.assertIn('elif kl in ("h", "backspace") and repo_path_parts:', src)
 
-    def test_run_tui_nexus_passes_custom_art_to_vui(self):
-        # Nexus VUI도 순환 화면(VUI)과 같은 커스텀 아트를 써야 최소화 시 같은 화면이 된다
+    def test_run_tui_has_no_undrawn_art_plumbing(self):
+        # 실루엣/그림 아트는 계산만 되고 그려지지 않았다: 설정·CLI·렌더 인자를 남기지 않는다
         src = (ROOT / "tui.py").read_text(encoding="utf-8")
-        art_line = "custom_art = load_screensaver_art(ss_img, target_width=max(24, min(sw - 6, 56))) if ss_img else None"
-        self.assertGreaterEqual(src.count(art_line), 2)  # screensaver 분기 + nexus 분기
-        self.assertIn("version=version_tag, art_lines=custom_art, theme=active_theme)", src)
+        for gone in ("screensaverImage", "--screensaver-img", "load_screensaver_art",
+                     "art_lines", "custom_art"):
+            self.assertNotIn(gone, src)
+        saver_src = (ROOT / "tui_screensaver.py").read_text(encoding="utf-8")
+        for gone in ("AGENT_SILHOUETTE", "load_screensaver_art", "art_lines"):
+            self.assertNotIn(gone, saver_src)
 
-    def test_render_nexus_frame_forwards_art_lines_to_vui_renderer(self):
-        art = ["  ARTLINE-ONE  ", "  ARTLINE-TWO  "]
-        with mock.patch.object(tui, "render_vui_frame", return_value="x") as rs:
-            tui.render_nexus_frame(width=80, height=24, frame_no=3, color=False, art_lines=art)
-        self.assertIs(rs.call_args.kwargs["art_lines"], art)
+    def test_render_nexus_frame_passes_empty_vui_hint(self):
+        # Nexus VUI에는 스크린세이버 전용 힌트([Space]상태·[Esc]복귀)를 그리지 않는다
         with mock.patch.object(tui, "render_vui_frame", return_value="x") as rs:
             tui.render_nexus_frame(width=80, height=24, frame_no=3, color=False)
-        self.assertIsNone(rs.call_args.kwargs["art_lines"])
+        self.assertEqual(rs.call_args.kwargs["hint"], "")
+        self.assertNotIn("art_lines", rs.call_args.kwargs)
+        frame = tui.ANSI_RE.sub("", tui.render_nexus_frame(width=100, height=24, frame_no=3, color=False))
+        self.assertNotIn("[Space]상태", frame)
+        self.assertNotIn(tui.SS_HINT_SUFFIX, frame)
 
     def test_render_nexus_frame_keeps_positional_signature_compatible(self):
         # 기존 호출(위치 인자 14개까지)이 그대로 동작해야 한다

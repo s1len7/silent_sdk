@@ -1,4 +1,4 @@
-const RAIN = __RAIN_GLYPHS_JSON__, SIL = __SILHOUETTE_JSON__, SS = __SS_JSON__;
+const RAIN = __RAIN_GLYPHS_JSON__, SS = __SS_JSON__;
 const params = new URLSearchParams(location.search);
 // 전환 호환: 옛 Monitor URL(?view=main·monitor)은 Services로, 옛 Storage URL(?view=repo·repo_size)은 Storage로 연다.
 // 별칭의 정본은 core.VIEW_ALIASES → SS.viewAliases다.

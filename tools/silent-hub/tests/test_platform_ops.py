@@ -647,10 +647,13 @@ class ReadmeFeatureTest(unittest.TestCase):
             self.assertIn(needle, self.readme, needle)
 
     def test_readme_covers_shared_structure_and_cross_platform(self):
-        for needle in ("voice-state", "send_agent_chat", "ReadConsoleInputW", "art_lines",
+        for needle in ("voice-state", "send_agent_chat", "ReadConsoleInputW",
                        "tray.py", "platform_ops.py", "pystray", "psutil", "launchctl",
                        "systemctl --user", "crontab", "requirements-hub.txt", "tray-status.ps1"):
             self.assertIn(needle, self.readme, needle)
+        # 그리지 않던 screensaverImage/--screensaver-img(art_lines) 안내는 README에서 뺀다
+        self.assertNotIn("art_lines", self.readme)
+        self.assertNotIn("screensaverImage", self.readme)
 
     def test_readme_marks_theme_status_accurately(self):
         # d4b260ba 테마 시스템이 main에 반영된 상태를 README에 정확히 적는다

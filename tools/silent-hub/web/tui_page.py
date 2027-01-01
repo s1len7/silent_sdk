@@ -1009,8 +1009,6 @@ def page_html(port, config_path=None):
         "frameMs": tui.SS_FRAME_INTERVAL * 1000,
         "mainMs": tui.MAIN_INTERVAL * 1000,
         "seed": tui.SS_SEED,
-        "cycleLen": tui.SS_CYCLE_LEN,
-        "fadeFrames": tui.SS_FADE_FRAMES,
         "aspect": tui.SS_ASPECT,
         "rainRowsPerFrame": tui.SS_RAIN_ROWS_PER_SEC * tui.SS_BASE_INTERVAL,
         "baseMs": tui.SS_BASE_INTERVAL * 1000,
@@ -1022,11 +1020,8 @@ def page_html(port, config_path=None):
         "drift": tui.SS_DRIFT,
         "colors": tui.SS_COLORS,
         "hintSuffix": tui.SS_HINT_SUFFIX,
-        "posSeedStep": tui.SS_POS_SEED_STEP,
         "rainHeadRange": tui.SS_RAIN_HEAD_RANGE,
         "rainWrapExtra": tui.SS_RAIN_WRAP_EXTRA,
-        "silAlphaMin": tui.SS_SIL_ALPHA_MIN,
-        "silEyeChars": tui.SS_SIL_EYE_CHARS,
         "glyphs": tui.SS_GLYPHS,
         "formula": tui.SS_FORMULA,
         "theme": tui.THEME,
@@ -1089,7 +1084,6 @@ def page_html(port, config_path=None):
     theme_btns="\n".join(f'    <button data-set-theme="{n}" aria-pressed="false">{core.THEMES[n].get("label",n)} ({n})</button>' for n in core.THEME_NAMES)
     return (PAGE.replace("__VIEW_TABS__",tabs).replace("__THEME_BUTTONS__",theme_btns)
             .replace("__RAIN_GLYPHS_JSON__", json.dumps(tui.RAIN_GLYPHS))
-            .replace("__SILHOUETTE_JSON__", json.dumps(tui.AGENT_SILHOUETTE, ensure_ascii=False))
             .replace("__SS_JSON__", json.dumps(ss, ensure_ascii=False))
             .replace("__MONITOR_PORT__", str(port))
             .replace("__PORT__", str(port))

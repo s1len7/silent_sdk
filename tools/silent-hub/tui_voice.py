@@ -23,9 +23,6 @@ from tui_style import (
 VOICE_SPEED_DEFAULT = 0.3
 VOICE_PULSE_AMP = {"IDLE": 0.08, "LISTENING": 0.16, "default": 0.22}
 VOICE_PALETTES = core.THEMES[core.DEFAULT_TUI_THEME]["voice_states"]
-VOICE_COLORS = {"header": core.THEMES[core.DEFAULT_TUI_THEME]["voice_header"],
-                "sub": core.THEMES[core.DEFAULT_TUI_THEME]["voice_sub"],
-                "footer": core.THEMES[core.DEFAULT_TUI_THEME]["voice_footer"]}
 VOICE_ORB = {"max_r_w": 0.44, "max_r_h": 0.48, "outer_r": 0.96,
              "inner_r": 0.72, "core_r": 0.42, "core_inner": 0.48,
              "core_mid": 0.85, "core_outer": 1.15, "inner_width": 0.38,
@@ -42,7 +39,7 @@ VOICE_FORMULA = {"wobble1": 0.18, "wobble_ang1": 5, "wobble_t1": 1.4,
 VOICE_SUBTITLE = "NEURAL VOICE INTERFACE"
 
 
-VOICE_FOOTER = "[Space] 상태전환  [a] 오브  [Esc/아무 키] 복귀"
+VOICE_FOOTER = "정적 HUD · --voice-once 미리보기"
 
 
 def render_voice_frame(

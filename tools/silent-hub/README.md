@@ -28,15 +28,15 @@
 | 화면 | 무엇을 보여 주나 | 들어가는 곳 |
 | --- | --- | --- |
 | `Nexus` | 음성 HUD와 `agent-bridge` 채팅 | TUI 첫 화면 · 웹 첫 탭 · 화면 전환키 |
-| `Services` | 지켜보는 프로그램 목록·상태·제어. 상단 1줄 요약(`UP`/`WARN`/`DOWN`·CPU/RAM·SSH·IME·업데이트 배지), 필터(`/`), 로그 꼬리 5줄(`l`) | 화면 전환키 · Nexus 채팅에서 `/monitor`(구 Monitor 탭은 Services로 흡수) · 웹 `Services` 탭 |
+| `Services` | 지켜보는 프로그램 목록·상태·제어. 상단 1줄 요약(`UP`/`WARN`/`DOWN`·CPU/RAM·SSH·IME·업데이트 배지), 필터(`/`), 로그 꼬리 5줄(`l`, 저장소 `tmp/logs/*.log` 최신) | 화면 전환키 · Nexus 채팅에서 `/monitor`(구 Monitor 탭은 Services로 흡수) · 웹 `Services` 탭 |
 | `Storage` | 저장소 폴더별 용량(독립 탭) | 화면 전환키 · Services에서 `d` · Nexus 채팅에서 `/storage`·`/용량`(`/repo`·`/disk`·`/디스크` 하위 호환) · 웹 `Storage` 탭 |
 | `Reason` | Reason Network에 연결된 장비·에이전트와 온라인/오프라인·`unreachable`·`push`/`pull` 상태 | TUI `Reason` 탭 · 웹 `Reason` 탭 |
 | `Phones` | 무선·USB 안드로이드 폰 목록(연결 상태)과 선택 연결(scrcpy 창 열기) | TUI `Phones` 탭 · 웹 `Phones` 탭 |
 | `M11` | Mdir III 스타일 파일 탐색(TUI 단일 창 다중 열 그리드, 웹 듀얼 패널)·안전 쓰기(복사·이동·폴더·삭제 확인)·CLI 에이전트 연동 | TUI `M11` 탭 · 웹 `M11` 탭 |
 | `Macros` | 등록된 키보드 매크로 목록·설정 검증 상태와 안전한 dry-run 미리보기(실제 입력은 확인 후) | TUI `Macros` 탭 · 웹 `Macros` 탭 |
-| `Settings` | 테마·음성 백엔드·화면 전환키·코드레인 기본값·인증 통합 설정 (TUI는 읽기 전용 요약) | 웹 `Settings` 탭 · TUI `Settings` 탭 |
+| `Settings` | 테마·음성 백엔드·화면 전환키·코드레인 기본값·인증 통합 설정 (TUI에서도 테마·코드레인·음성 백엔드·전환키를 바로 바꿈) | 웹 `Settings` 탭 · TUI `Settings` 탭 |
 
-탭은 `Nexus` · `Services` · `Storage` · `SSH` · `Tasks` · `Agents` · `Reason` · `Phones` · `M11` · `Macros` · `Settings` 열한 개입니다 — 순서는 `core.VIEW_ORDER` 하나가 정본이고 웹 탭 버튼·`SS["views"]`·숫자키 `1~11`·TUI 탭 바·`←`/`→` 순환이 모두 여기서 파생됩니다. 구 `Monitor` 탭의 서비스 목록·요약·필터·업데이트 배지·로그 꼬리·SSH 요약은 `Services` 탭 하나로 합쳤고, 숨어 있던 저장소 용량 화면은 `Storage` 독립 탭으로 되살렸습니다. 옛 이름(`main`·`monitor`→`services`, `repo`·`repo_size`→`storage`)은 `core.VIEW_ALIASES` 별칭으로 계속 동작합니다. 독립 채팅 탭은 없앴고 채팅은 `Nexus` 패널에만 있습니다. 구 GUI 모니터 탭의 기능은 `Services`·`Settings` 탭에 있습니다.
+탭은 `Nexus` · `Services` · `Storage` · `SSH` · `Tasks` · `Agents` · `Reason` · `Phones` · `M11` · `Macros` · `Settings` 열한 개입니다 — 순서는 `core.VIEW_ORDER` 하나가 정본이고 웹 탭 버튼·`SS["views"]`·숫자키(웹 `1~11`, TUI `1~9`)·TUI 탭 바·`←`/`→` 순환이 모두 여기서 파생됩니다. 구 `Monitor` 탭의 서비스 목록·요약·필터·업데이트 배지·로그 꼬리·SSH 요약은 `Services` 탭 하나로 합쳤고, 숨어 있던 저장소 용량 화면은 `Storage` 독립 탭으로 되살렸습니다. 옛 이름(`main`·`monitor`→`services`, `repo`·`repo_size`→`storage`)은 `core.VIEW_ALIASES` 별칭으로 계속 동작합니다. 독립 채팅 탭은 없앴고 채팅은 `Nexus` 패널에만 있습니다. 구 GUI 모니터 탭의 기능은 `Services`·`Settings` 탭에 있습니다.
 
 ### 공통 앱 쉘 (3단 / 확장형 4단)
 
@@ -48,13 +48,14 @@
 | 3단 | 탭 바 + 본문 + 상태표시줄 | `tui.shell.menuBar: false` |
 
 - **좌표 정본 `app_shell_layout(width, height, *, show_menu_bar=False, show_tab_bar=True, show_status_bar=True)`**: `menu_row`·`tab_row`·`content_top`·`content_height`·`status_row`·`tabs`(각 `{view, label, x0, x1}` 클릭 히트박스)를 반환합니다. `menu_row` 슬롯이 이미 계산돼 있어 `tui.shell.menuBar`만 켜면 레이아웃을 다시 쓰지 않고 4단으로 바뀝니다.
-- **렌더 `render_app_shell(...)`**: 켜진 줄만 그려 정확히 `height`줄·`width`칸 안에 맞춥니다. 1행 메뉴바는 `File  View  Theme  Voice  Help` 라벨 바만 보여 줍니다(가짜 드롭다운 없음). 탭 바는 `[Nexus] │ Services │ Storage │ SSH │ Tasks │ Agents │ Reason │ Phones │ M11 │ Macros │ Settings`이고 활성 탭은 `[ ]`로 강조하며 오른쪽에 버전(`core.get_version()`)을 보여 줍니다. 폭이 좁으면 짧은 라벨로 자동 축약하고 버전은 자리가 있을 때만 표시해 넘침이 없습니다. 하단 상태표시줄은 `◀/▶ 전환 · 1-11 탭 · {state} · {theme} · {voice} · {HH:MM}`입니다(탭 수는 `APP_SHELL_TABS` 길이로 계산).
-- **탭 클릭 `app_shell_click_tab(col, row, layout)`**: 탭 바의 0-based 열·행이 히트박스 안이면 해당 `view`를 반환합니다. TUI는 이 결과로 모든 탭(`Nexus`·`Services`·`Storage`·`SSH`·`Tasks`·`Agents`·`Reason`·`Phones`·`M11`·`Macros`·`Settings`)을 바로 전환합니다(`Settings`는 현재 설정을 읽기 전용으로 보여 주고 변경은 웹 `Settings` 탭에서 합니다).
+- **렌더 `render_app_shell(...)`**: 켜진 줄만 그려 정확히 `height`줄·`width`칸 안에 맞춥니다. 1행 메뉴바는 `File  View  Theme  Voice  Help` 라벨 바만 보여 줍니다(가짜 드롭다운 없음). 탭 바는 `[Nexus] │ Services │ Storage │ SSH │ Tasks │ Agents │ Reason │ Phones │ M11 │ Macros │ Settings`이고 활성 탭은 `[ ]`로 강조하며 오른쪽에 버전(`core.get_version()`)을 보여 줍니다. 폭이 좁으면 짧은 라벨로 자동 축약하고 버전은 자리가 있을 때만 표시해 넘침이 없습니다. 하단 상태표시줄은 `◀/▶ 전환 · 1-9 탭 · {state} · {theme} · {voice} · {HH:MM}`입니다(TUI 숫자키 `1~9`가 바로 가는 탭 범위로, `min(9, APP_SHELL_TABS 길이)`로 계산합니다. 10·11번째 탭은 `←`/`→`·탭 클릭·Shift+→로 갑니다).
+- **탭 클릭 `app_shell_click_tab(col, row, layout)`**: 탭 바의 0-based 열·행이 히트박스 안이면 해당 `view`를 반환합니다. TUI는 이 결과로 모든 탭(`Nexus`·`Services`·`Storage`·`SSH`·`Tasks`·`Agents`·`Reason`·`Phones`·`M11`·`Macros`·`Settings`)을 바로 전환합니다(`Settings`는 `j`/`k` 선택·`Enter`/`Space`로 테마·코드레인 기본값·음성 백엔드·전환키를 바꾸고 결과나 실패 안내를 화면 안에 보여 줍니다).
+- **숫자키 `1~9`**: 콘솔 TUI는 `1`~`9`로 앞의 아홉 탭(`Nexus`~`M11`)을 바로 엽니다(웹은 숫자키 `1~11`). 탭의 `message`/알림(`테마: ega`, `설정 실패: …`, `스크린세이버 종료`, M11 안내)은 Settings 탭은 값 목록 아래, 페이지·Macros·M11·Storage는 하단/상태 안내 줄에, Nexus는 상태표시줄에 보입니다.
 - 좌표와 테마는 활성 탭과 무관하게 고정됩니다(활성 `[label]`과 비활성 ` label `은 같은 폭). 스크린세이버(코드레인)는 앱 쉘 없이 전체 화면으로 그립니다.
 
 ### Nexus (음성 HUD + 채팅)
 
-- 화면 대부분이 음성 HUD입니다. 코드 레인·중앙 뉴럴 오브·음성 상태(`IDLE`/`LISTENING`/`PROCESSING`)를 보여 주고, `screensaverImage`나 `--screensaver-img`로 지정한 그림·ASCII 아트(`art_lines`)가 있으면 VUI 위에 함께 그립니다.
+- 화면 대부분이 음성 HUD입니다. 코드 레인·중앙 뉴럴 오브·음성 상태(`IDLE`/`LISTENING`/`PROCESSING`)를 보여 줍니다. VUI 아래쪽에는 스크린세이버 전용 키 안내를 그리지 않고, 채팅 입력줄 오른쪽의 `[클릭] 채팅 포커스 · [m] 모니터 · [r] 레인` 힌트가 키 안내를 맡습니다.
 - 채팅창은 입력 포커스가 있을 때만 펼쳐 보이고, 바깥 클릭 등으로 포커스가 풀리면 1줄 바(기존 최소화 상태)로 자동 접힙니다. 1줄 바 클릭·`Tab`·`Enter`·`/`로 포커스를 잡으면 다시 펼쳐집니다. 제목줄의 `[_]`/`[□]` 버튼으로도 접고 펼칠 수 있고, 접히면 VUI가 화면 전체를 씁니다.
 - 채팅창 높이 조절: 채팅창 맨 윗줄 경계선(제목줄, `[_]` 버튼 3칸 제외)을 마우스로 드래그하면 높이가 실시간으로 바뀌고 버튼을 떼면 `tmp/tui-state.json`의 `chatHeight`에 저장됩니다 (추적 설정에 넣지 않음). 슬래시 명령 `/height <N>`·`/높이 <N>`(4줄 이상, 상단 VUI 최소 6줄 여유)은 즉시 적용·저장, `/height auto`·`/height reset`은 자동 높이(높이의 24%, 최소 5줄)로 되돌리고 `null`을 저장합니다. 웹 Nexus도 같은 명령과 경계선 마우스 드래그(상단 경계선을 잡고 위/아래로)와 `/api/frame?ch=<N>`·`POST /api/settings {"chatHeight": N}`을 지원합니다.
 - 채팅 입력란을 클릭하면 입력 포커스를 얻고, 채팅창 바깥(VUI)을 클릭하면 포커스가 풀리며 1줄 바로 접힙니다. 포커스가 풀린 상태에서는 `m`(Services 이동), `r`(코드레인 켜기/끄기), `←`/`→`(화면 전환)가 바로 동작합니다.
@@ -66,7 +67,7 @@
 
 - TUI에서 60초 동안 입력이 없거나 Services 화면에서 `Space`/`m`을 누르면 전체 화면 코드레인 스크린세이버가 열립니다. 웹에서는 주소에 `?view=screensaver`를 붙여 봅니다.
 - 스크린세이버에는 **코드레인만** 나옵니다. 뉴럴 오브는 Nexus 화면에만 있고, 스크린세이버에는 오브 표시와 오브 끄고 켜기 키가 없습니다.
-- 조작: `Space`/`Enter` 상태 전환, `r`(두벌식 `ㄱ`) 코드레인 켜기/끄기, `←`/`→` 화면 전환, 그 밖의 키(`Esc` 포함)는 복귀입니다.
+- 조작: `r`(두벌식 `ㄱ`) 코드레인 켜기/끄기, `←`/`→` 화면 전환, 그 밖의 키(`Esc`·`Space`·`Enter` 포함)는 복귀입니다. 하단 힌트는 `[r]레인 [Esc]복귀`입니다.
 
 ### Reason (Reason Network 연결 상태)
 
@@ -83,7 +84,7 @@
 ### Services (서비스 목록·제어)
 
 - 구 `Monitor` 탭을 흡수한 하나의 서비스 화면입니다. **상단 1줄 요약**에는 장비명·`UP x/y`·`WARN n`·`DOWN n`·CPU/RAM·`SSH: 상태 (나이)`·IME·업데이트 배지(`^ UPDATE`/`* UP TO DATE`)·필터 표시가 나오고, **본문**에는 상태 배지(`* OK`/`! WARN`/`~ PROC`/`- OFF`/`x DOWN`)·이름·상태/포트/작업/PID가 열에 맞춰 정렬됩니다. 요약 집계는 필터 전 전체 목록 기준입니다.
-- 조작: `w`/`s`·`↑`/`↓`·`j`/`k` 선택, `Enter` 켜기/끄기 토글, `r` 새로고침, `/` 필터(이름·포트), `l` 로그 꼬리 5줄, `u` 업데이트 확인, `d` `Storage` 탭 이동, `Space`/`m` 스크린세이버, `Esc`/`q` 종료입니다. `Esc`/`q`로 다른 탭에서 돌아오면 Services로 옵니다.
+- 조작: `w`/`s`·`↑`/`↓`·`j`/`k` 선택, `Enter` 켜기/끄기 토글, `r` 새로고침, `/` 필터(이름·포트), `l` 로그 꼬리 5줄(저장소 `tmp/logs/*.log`의 최신 5줄), `u` 업데이트 확인, `d` `Storage` 탭 이동, `Space`/`m` 스크린세이버, `Esc`/`q` 종료입니다. `Esc`/`q`로 다른 탭에서 돌아오면 Services로 옵니다.
 - 응답 없는 포트는 `! WARN`으로 표시하고, 켜려고 하면 시작, 끄면 중지합니다. `dependsOn` 상위가 꺼져 있으면 `! WARN`과 `· 상위 꺼짐 (<상위명>)`이 함께 붙습니다.
 - `SILENT` 배너는 로딩 중에만 화면 중앙에 스피너(`⠋⠙⠹…`)·`LOADING`과 함께 보이고, 로드가 끝나면 바로 사라집니다. `LOADING` 글자는 프레임마다 사인파로 밝기가 0.35→1.0으로 부드럽게 오르내립니다(제한 팔레트 EGA는 팔레트 안의 어두운/밝은 단계 전환).
 - 목록 맨 아래에는 `Windows Sandbox`(샌드박스) 실행 항목이 함께 나옵니다. 상태는 실행 중(`Running`)·꺼짐(`Off`)으로 보여 주고, 선택한 뒤 `Enter`를 누르면 로그인 자동 실행과 같은 예약 작업 `Sandbox`로 샌드박스(`tmp\sandbox\sandbox.wsb`)를 엽니다. 이미 실행 중이면 창을 건드리지 않고 이미 실행 중이라고만 알려 줍니다. 종료는 안쪽 작업이 사라지므로 TUI에서 하지 않고 샌드박스 창에서 직접 닫습니다. 샌드박스는 상시 감독 서비스가 아니라서 트레이 메뉴에는 나오지 않습니다.
@@ -211,7 +212,7 @@ python tools/silent-hub/term_image.py assets/preview.png --protocol kitty --cols
 | `tui_style.py` | 터미널 크기·폭 계산, ANSI 색·박스 조립, 배너·그라데이션·테마(`SS_*`가 아닌 공용 상수) |
 | `tui_keys.py` | 두벌식 한글 자모 ↔ 물리 키 매핑과 화면 전환키 판정 |
 | `tui_screensaver.py` | 코드레인 스크린세이버·Nexus VUI(뉴럴 오브 + 코드레인)·스펙트럼 애널라이저 렌더와 `SS_*`·`SPECTRUM_*` 상수 정본 (`render_screensaver_frame`은 오브 없는 코드레인 전용, 오브는 `render_vui_frame`) |
-| `tui_voice.py` | Voice HUD(뉴럴 오브·상태 표시·키바) 렌더 |
+| `tui_voice.py` | Voice HUD(뉴럴 오브·상태 표시·하단 정적 라벨) 렌더 |
 | `tui_nexus.py` | Nexus 레이아웃(`nexus_chat_layout`·`nexus_sys_layout` 등)·슬래시 명령·입력 처리·프레임 렌더 |
 | `tui_monitor.py` | 구 Monitor 화면 렌더(`tui.py --once`·호환용, 서비스 요약·필터·로그 패널)와 로딩 화면 렌더 |
 | `tui_repo.py` | Storage 용량 뷰: `core_repo_size.py` 스캔 결과의 목록·요약·드릴다운 렌더 |
