@@ -62,7 +62,7 @@
 | 8770 | PhoneBox NAS 터널 (`ssh -L 8770:127.0.0.1:8770`) | 데스크톱 | TCP · 127.0.0.1 → NAS 8770 | `devices/desktop/scripts/run-phonebox-nas-tunnel.ps1:19` |
 | 8777 | silent-hub 모니터·웹 TUI | 데스크톱 | HTTP · 0.0.0.0 (방화벽 LocalSubnet) | `tools/silent-hub/core.py:207` |
 | 8788 | safe_pull_receiver | 공용 (tools) | HTTP · 127.0.0.1 (기본) | `tools/silent-hub/safe_pull_receiver.py:34` |
-| 8790 | pickle@remote-bridge (remote-mcp) | 데스크톱 | HTTP · 0.0.0.0 (추적 config.json; 예시 기본 127.0.0.1) | `tools/silent-hub/remote-mcp/config.json:3` |
+| 8790 | pickle@remote-bridge (remote-mcp) | 데스크톱 | HTTP · 0.0.0.0 (추적 config.json, NAS 리버스 프록시용 의도된 바인딩; 예시 기본 127.0.0.1, 방화벽으로 프록시 장비만 허용) | `tools/silent-hub/remote-mcp/config.json:3` |
 | 8899 | Vector (grafana 프로젝트) | ds218plus (NAS) | TCP · 0.0.0.0 | `devices/ds218plus/projects/grafana/compose.yaml:9` |
 | 8899 | wallpad-ezville (EW11 TCP 수신) | ds218plus (NAS) | TCP · 0.0.0.0 | `devices/ds218plus/projects/wallpad-ezville/compose.yaml:8` |
 | 8907 | MMPM MM 상태·모듈 중계 (Socket.IO) | pi4-display | TCP · 0.0.0.0 | `devices/pi4-display/docker/magic_mirror/docker-compose.yml:47` |
@@ -138,16 +138,7 @@
 
 - 두 프로젝트가 모두 `51820:51820/udp`를 공개한다: `devices/ds218plus/projects/wg-easy/compose.yaml:15`, `devices/ds218plus/projects/wireguard/compose.yaml:26`. README 기준 둘 다 미사용·멈춤이다 (`devices/ds218plus/README.md:65`). 둘을 같이 켜면 충돌한다.
 
-### 5. agent-bridge 기본 포트 표기 불일치 (14674 vs 8787 vs 0)
-
-- 실제 데스크톱 기본 포트는 `14674`다: `devices/desktop/scripts/setup-hermes-agent-bridge.ps1:53`, `tools/silent-hub/tray-config.json:52`, `tools/silent-hub/agent-bridge/README.md:149`.
-- 그러나 `tools/silent-hub/agent-bridge/slack/bridge.mjs:445`의 기본 `relayUrl`과 `tools/silent-hub/remote-mcp/config.example.json:22`의 `relay-health` curls는 `127.0.0.1:8787`을 가리킨다 (옛 번호로 보임). `tools/silent-hub/agent-bridge/config.example.json:3`은 `"port": 0`(OS 임의 배정)이라 README의 "desktop 기본 14674"와 다르다.
-
-### 6. remote-mcp 바인딩 불일치 (8790)
-
-- 추적 중인 `tools/silent-hub/remote-mcp/config.json:2`은 `"host": "0.0.0.0"`이고, 예시 설정 `config.example.json:2`과 `tools/silent-hub/remote-mcp/README.md:9`의 기본값은 `127.0.0.1`이다. `0.0.0.0`으로 둘 때는 문서대로 Windows 방화벽 인바운드를 프록시 장비 주소만 허용해야 한다.
-
-### 7. 포트는 아니지만 함께 확인할 문서 표기
+### 5. 포트는 아니지만 함께 확인할 문서 표기
 
 - `devices/ds218plus/projects/homepage/app/config/services.yaml`은 옮겨 간 Open WebUI(38080)·멈춘 code-server(38081)·Uptime Kuma(3001)를 그대로 나열한다. 실제 compose 위치와 상태는 각 행의 `Source file`을 따른다.
 - `tools/silent-hub/agent-bridge/config.example.json:30`과 `:208`은 각각 freebuff(7799), headless-duckapi(14675/v1)를 기본 `bridge_url`로 둔다.
@@ -162,4 +153,4 @@
 - `homeassistant.local:8123` — Home Assistant — `tools/silent-hub/monitor-server.py:238`
 - `host.docker.internal:11434` — desktop Open WebUI → Ollama 컨테이너 — `devices/desktop/docker/open-webui/compose.yaml:16`
 - `watchtower:8080` — desktop FreeLLMAPI Docker 내부 주소 — `devices/desktop/docker/freellmapi/docker-compose.yml:11`
-- `127.0.0.1:8787` — agent-bridge 옛 기본값으로 남은 참조 (위 5번) — `tools/silent-hub/remote-mcp/config.example.json:22`
+- `127.0.0.1:14674` — agent-bridge 기본 포트 참조 (Slack 브리지 `relayUrl` 기본값·remote-mcp `relay-health` 예시) — `tools/silent-hub/agent-bridge/slack/bridge.mjs:445`, `tools/silent-hub/remote-mcp/config.example.json:22`
