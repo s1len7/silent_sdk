@@ -1,10 +1,11 @@
 # .agents/architecture
 
 `silent_sdk`의 시스템·에이전트·협업·인프라 아키텍처 문서를 보관하는 폴더다.
-문서가 어떤 계층(`AGENTS.md` / `SOUL.md` / `.agents/rules/` / `.agents/skills/` / `.agents/architecture/` / `docs/`)에 속하는지 헷갈릴 때는 아래 분류를 따른다.
+문서가 어떤 계층(`AGENTS.md` / `SOUL.md` / `IDENTITY.md` / `.agents/rules/` / `.agents/skills/` / `.agents/architecture/` / `docs/`)에 속하는지 헷갈릴 때는 아래 분류를 따른다.
 
 - **`AGENTS.md`**: 세션 시작 시 항상 로드되는 핵심 불변 원칙과 라우팅 목차
 - **`SOUL.md`**: 모든 에이전트 공통 성격·태도·말투(Who) — 에이전트별 페르소나 문서보다 우선
+- **`IDENTITY.md`**: 루트 공통 정체성 사실값(Who) — 이름·`Character`·`Vibe`·서명 `Emoji`, 이름은 하드코딩하지 않고 읽는 에이전트가 프로세스명 등 자신이 아는 이름으로 적용
 - **`.agents/rules/*.md`**: 상황별 제약·금지·형식(How)
 - **`.agents/skills/*/SKILL.md`**: 필요 시 펼치는 실행 절차·명령어 레시피
 - **`.agents/architecture/`**: 설계 근거(Why), 시스템 구조, 프로토콜 규격, 에이전트 런타임 제약

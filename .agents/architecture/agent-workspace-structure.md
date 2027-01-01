@@ -28,6 +28,7 @@ flowchart TD
 [2. 프로젝트 루트 silent_sdk/]  ◄─────────────────────────────────────────────────────────┘
 ├─ AGENTS.md                  ← 핵심 원칙 (What, 모든 에이전트 공통 진입점)
 ├─ SOUL.md                    ← 공통 성격·태도·말투 (Who, 모든 에이전트 공통)
+├─ IDENTITY.md                ← 공통 정체성 사실값 (Who, 이름·Character·Vibe·서명 Emoji)
 ├─ CLAUDE.md / GEMINI.md      ← @./AGENTS.md 불러오기만 함
 ├─ .agents/                   ← 단일 원본 (Git 추적)
 │  ├─ architecture/           ← 설계 근거·시스템 구조·프로토콜 규격 (Why)

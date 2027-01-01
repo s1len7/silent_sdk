@@ -1,6 +1,6 @@
 # .agents
 
-특정 에이전트에 묶지 않는 AI 에이전트 공통 자산(규칙 상세·스킬·설계 문서)과 Claude Code 전용 자산의 원본을 두는 폴더다. 핵심 원칙(`What`)은 루트 [AGENTS.md](../AGENTS.md)에 있고, 공통 성격(`Who`)은 루트 [SOUL.md](../SOUL.md)에 있으며, 상세 규칙(`How`)은 `.agents/rules/`에, 실행 절차는 `.agents/skills/`에, 설계 근거(`Why`)는 `.agents/architecture/`에, 실무 가이드·템플릿은 `.agents/guides/`에 둔다. 사람·지시자만 읽는 문서는 `docs/`에 둔다. 지침·스킬·서브에이전트·MCP 등록 구조는 AI 에이전트 워크스페이스 문서 구조(`.agents/architecture/agent-workspace-structure.md`)를 본다.
+특정 에이전트에 묶지 않는 AI 에이전트 공통 자산(규칙 상세·스킬·설계 문서)과 Claude Code 전용 자산의 원본을 두는 폴더다. 핵심 원칙(`What`)은 루트 [AGENTS.md](../AGENTS.md)에 있고, 공통 성격(`Who`)은 루트 [SOUL.md](../SOUL.md)에, 공통 정체성 사실값(`Who`)은 루트 [IDENTITY.md](../IDENTITY.md)에 있으며, 상세 규칙(`How`)은 `.agents/rules/`에, 실행 절차는 `.agents/skills/`에, 설계 근거(`Why`)는 `.agents/architecture/`에, 실무 가이드·템플릿은 `.agents/guides/`에 둔다. 사람·지시자만 읽는 문서는 `docs/`에 둔다. 지침·스킬·서브에이전트·MCP 등록 구조는 AI 에이전트 워크스페이스 문서 구조(`.agents/architecture/agent-workspace-structure.md`)를 본다.
 
 ## 구조
 
@@ -45,6 +45,7 @@
 
 - **충돌 시 우선순위 (강제력 3단계)**: `지침(AGENTS.md) > 규칙(rules/) > 스킬(skills/)`. 스킬 안의 편의 절차가 규칙·지침과 충돌하면 항상 상위(규칙·지침)가 우선한다.
 - **공통 성격(SOUL.md)**: 루트 [SOUL.md](../SOUL.md)의 `공통 페르소나` 절은 모든 에이전트에 공통으로 적용한다. 에이전트별 페르소나 문서(장비별 `SOUL.md`·`IDENTITY.md` 등)와 어긋나면 루트 `SOUL.md`를 우선한다.
+- **공통 정체성(IDENTITY.md)**: 루트 [IDENTITY.md](../IDENTITY.md)는 이름·`Character`·`Vibe`·서명 `Emoji` 같은 정체성 사실값을 담는다. 이름은 문서에 하드코딩하지 않고 읽는 에이전트가 프로세스명 등 자신이 아는 이름으로 적용한다.
 - **폴더·참조 구조 (병렬 N:M)**: `지침(AGENTS.md)` 아래 `(규칙 | 스킬)`이 병렬로 놓인다.
   - 지침 라우팅 표가 상황에 맞는 규칙과 작업용 스킬을 각각 가리킨다.
   - 스킬은 특정 규칙 하나에만 종속되지 않고 여러 규칙의 제약을 동시에 받는다.

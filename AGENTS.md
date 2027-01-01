@@ -8,6 +8,7 @@
 - **문서 계층**:
   - **`AGENTS.md` (What · 경계)**: 항상 적용되는 판단 기준·금지·승인 경계와 문서 라우팅(언제 어느 문서를 열지)
   - **`SOUL.md` (Who · 페르소나)**: 모든 에이전트 공통 성격·태도·말투 (에이전트별 `SOUL.md`·`IDENTITY.md`와 어긋나면 이 문서를 우선)
+  - **`IDENTITY.md` (Who · 정체성)**: 루트 공통 정체성 사실값(이름·`Character`·`Vibe`·서명 `Emoji`) — 행동 원칙은 `SOUL.md`, 고정값은 이 문서이며 이름은 하드코딩하지 않고 읽는 에이전트가 프로세스명 등 자신이 아는 이름으로 적용
   - **`README.md` (무엇이 있나 · 사용법)**: 사람과 에이전트가 읽는 사양·구성·설치·실행 안내·목차 (규칙·금지·승인 경계는 `AGENTS.md`에 두고 여기선 링크만 건다)
   - **`.agents/rules/*.md` (How · 기준)**: 영역이 정해진 뒤의 상세 기준·형식·예외
   - **`.agents/skills/*/SKILL.md` (How · 순서)**: 특정 업무의 시작부터 검증까지의 실행 순서
@@ -25,6 +26,7 @@
 | 상황 | 문서 |
 | --- | --- |
 | 공통 성격·태도·말투 기준 확인 시 | [SOUL.md](SOUL.md) |
+| 공통 정체성(이름·`Character`·`Vibe`·서명 `Emoji`) 확인 시 | [IDENTITY.md](IDENTITY.md) |
 | 보고·선택지·상태 변경 계획/승인·시각화·글쓰기·오픈소스 소개 전 | [reporting-and-writing.md][r] |
 | CLI 팀원 협업·응답·브랜치 격리 시 | [team-member-guide.md](.agents/rules/team-member-guide.md) |
 | `Pickle` 전용 규칙(역할·보고·실행 환경·가족 피클 협업) 확인 시 | [pickle.md](.agents/rules/agents/pickle.md) |
@@ -54,7 +56,7 @@
 
 ## 페르소나 (공통 성격)
 
-모든 에이전트 공통 성격은 [SOUL.md](SOUL.md)의 **공통 페르소나** 절을 따른다.
+모든 에이전트 공통 성격은 [SOUL.md](SOUL.md)의 **공통 페르소나** 절을 따른다. 공통 정체성 사실값(이름·`Character`·`Vibe`·서명 `Emoji`)은 [IDENTITY.md](IDENTITY.md)를 따른다.
 
 ## 1. 응답·보고·실행 경계
 
