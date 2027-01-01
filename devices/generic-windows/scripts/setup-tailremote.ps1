@@ -123,7 +123,7 @@ if ($svc -and -not (Test-RemoteUnlock)) {
 if (-not $installed -or -not (Get-Service -Name 'TailRemote' -ErrorAction SilentlyContinue)) {
     $logDir = if ($env:SILENT_SDK_LOG_DIR) { $env:SILENT_SDK_LOG_DIR } else { $env:TEMP }
     $installLog = Join-Path $logDir 'tailremote-install.log'
-    $release = Invoke-RestMethod 'https://api.github.com/repos/LewisOrton/tailremote/releases/latest' -UseBasicParsing
+    $release = Invoke-RestMethod 'https://api.github.com/repos/LewisOrton/tailremote/releases/latest' -UseBasicParsing -TimeoutSec 30
     $asset = $release.assets | Where-Object { $_.name -match '^TailRemote-.*-windows-x64-setup\.exe$' } | Select-Object -First 1
     $sums = $release.assets | Where-Object { $_.name -eq 'SHA256SUMS.txt' } | Select-Object -First 1
     if (-not $asset -or -not $sums) { throw "TailRemote release $($release.tag_name) has no Windows installer or SHA256SUMS.txt." }
@@ -131,7 +131,7 @@ if (-not $installed -or -not (Get-Service -Name 'TailRemote' -ErrorAction Silent
     Write-LogConsole 'setup-tailremote' "Downloading $(Split-Path $setupExe -Leaf)"
     & curl.exe -fL --progress-bar -o $setupExe $asset.browser_download_url
     if ($LASTEXITCODE -ne 0) { throw "Download failed: exit code $LASTEXITCODE" }
-    $sumsContent = (Invoke-WebRequest $sums.browser_download_url -UseBasicParsing).Content
+    $sumsContent = (Invoke-WebRequest $sums.browser_download_url -UseBasicParsing -TimeoutSec 30).Content
     # PowerShell 5.1 returns byte[] for this asset, so decode before matching the hash text
     $sumsText = if ($sumsContent -is [byte[]]) { [Text.Encoding]::UTF8.GetString($sumsContent) } else { [string]$sumsContent }
     $hash = (Get-FileHash $setupExe -Algorithm SHA256).Hash.ToLower()

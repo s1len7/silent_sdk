@@ -45,7 +45,7 @@ if (Test-Path $cursor) {
 
 # The download page lists the newest release first and its links carry a major.minor version,
 # which the update endpoint maps to the newest patch (3.27 -> 3.27.22)
-$page = Invoke-WebRequest -Uri 'https://cursor.com/download' -UseBasicParsing
+$page = Invoke-WebRequest -Uri 'https://cursor.com/download' -UseBasicParsing -TimeoutSec 60
 $version = ([regex]::Match($page.Content, 'win32-x64-user/cursor/([0-9.]+)')).Groups[1].Value
 if (-not $version) { throw 'Could not find the Cursor download link on https://cursor.com/download' }
 $url = "https://api2.cursor.sh/updates/download/golden/win32-x64-user/cursor/$version"

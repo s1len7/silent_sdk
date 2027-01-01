@@ -73,7 +73,7 @@ foreach ($m in $models) {
     }
 
     Write-LogConsole 'bank-statement-ocr' "downloading: $name"
-    Invoke-WebRequest -Uri $m.url -OutFile $m.out
+    Invoke-WebRequest -Uri $m.url -OutFile $m.out -TimeoutSec 600
 
     if ($m.sha256) {
         $actual = (Get-FileHash $m.out -Algorithm SHA256).Hash

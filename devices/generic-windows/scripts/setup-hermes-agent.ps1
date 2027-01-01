@@ -243,7 +243,7 @@ if ($hermesPath) {
 
 Write-LogConsole 'setup-hermes-agent' 'Installing Hermes Agent (official installer, non-interactive)'
 $installer = Join-Path $env:TEMP 'hermes-install.ps1'
-Invoke-WebRequest 'https://hermesagent.com/install.ps1' -OutFile $installer -UseBasicParsing
+Invoke-WebRequest 'https://hermesagent.com/install.ps1' -OutFile $installer -UseBasicParsing -TimeoutSec 60
 $installLog = Join-Path $logDir 'hermes-agent-install.log'
 $previous = $ErrorActionPreference
 $ErrorActionPreference = 'Continue'

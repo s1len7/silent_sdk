@@ -47,7 +47,7 @@ if (Test-Path $obsidianExe) {
 } else {
     # Per-user installer asset of the latest release (not the -allusers one);
     # the plain Obsidian-<version>.exe is x64, ARM64 has an -arm64 suffix
-    $release = Invoke-RestMethod https://api.github.com/repos/obsidianmd/obsidian-releases/releases/latest -UseBasicParsing
+    $release = Invoke-RestMethod https://api.github.com/repos/obsidianmd/obsidian-releases/releases/latest -UseBasicParsing -TimeoutSec 30
     $pattern = if ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64') { '^Obsidian-[\d.]+-arm64\.exe$' } else { '^Obsidian-[\d.]+\.exe$' }
     $asset = $release.assets | Where-Object name -match $pattern | Select-Object -First 1
     if (-not $asset) { throw "No per-user Windows installer in Obsidian release $($release.tag_name) (pattern: $pattern)" }

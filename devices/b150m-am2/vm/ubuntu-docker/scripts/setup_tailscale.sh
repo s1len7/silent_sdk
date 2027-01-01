@@ -59,8 +59,8 @@ else
     esac
     repo_url="https://pkgs.tailscale.com/stable/$repo_name/$codename"
     log_console 'setup_tailscale' "[1/3] Adding the Tailscale repository ($repo_url) and installing tailscale"
-    curl -fsSL "$repo_url.noarmor.gpg" -o "$keyring"
-    curl -fsSL "$repo_url.tailscale-keyring.list" -o "$sources_list"
+    curl -fsSL --max-time 30 "$repo_url.noarmor.gpg" -o "$keyring"
+    curl -fsSL --max-time 30 "$repo_url.tailscale-keyring.list" -o "$sources_list"
     apt-get update
     DEBIAN_FRONTEND=noninteractive apt-get install -y tailscale
 fi

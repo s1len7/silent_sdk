@@ -64,6 +64,23 @@ def release_asset():
     return f"cloudflared-linux-{arch}", "cloudflared"
 
 
+def download_file(url, target, timeout=30):
+    """Download url to target with an explicit per-read timeout.
+
+    urlretrieve has no timeout option. Large binaries stream slowly, so this
+    call site sets an explicit 30s limit instead of the 5s external default
+    (device-and-setup.md section 5).
+    """
+    part = target.with_name(target.name + ".part")
+    try:
+        with urllib.request.urlopen(url, timeout=timeout) as resp, part.open("wb") as out:
+            shutil.copyfileobj(resp, out)
+        part.replace(target)
+    finally:
+        if part.exists():
+            part.unlink()
+
+
 def ensure_cloudflared():
     found = shutil.which("cloudflared")
     if found:
@@ -76,7 +93,7 @@ def ensure_cloudflared():
     url = f"{RELEASE_BASE}/{asset}"
     log("info", f"downloading cloudflared from {url}")
     tmp = target.parent / asset
-    urllib.request.urlretrieve(url, tmp)
+    download_file(url, tmp)
     if asset.endswith(".tgz"):
         with tarfile.open(tmp) as tar:
             tar.extract(binary, target.parent)

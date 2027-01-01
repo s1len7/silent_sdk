@@ -88,7 +88,7 @@ if ($juniePath -and -not $userPathHasBin) {
 
 Write-LogConsole 'setup-junie-cli' 'Installing Junie CLI (official installer)'
 $installer = Join-Path $env:TEMP 'junie-install.ps1'
-Invoke-WebRequest 'https://junie.jetbrains.com/install.ps1' -OutFile $installer -UseBasicParsing
+Invoke-WebRequest 'https://junie.jetbrains.com/install.ps1' -OutFile $installer -UseBasicParsing -TimeoutSec 60
 $installLog = Join-Path $logDir 'junie-cli-install.log'
 $previous = $ErrorActionPreference
 $ErrorActionPreference = 'Continue'

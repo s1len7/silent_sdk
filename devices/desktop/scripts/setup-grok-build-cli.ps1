@@ -108,7 +108,7 @@ if ($grokPath -and -not $userPathHasBin) {
 
 Write-LogConsole 'setup-grok-build-cli' 'Installing Grok Build CLI (official installer)'
 $installer = Join-Path $env:TEMP 'grok-build-cli-install.ps1'
-Invoke-WebRequest 'https://x.ai/cli/unified/install.ps1' -OutFile $installer -UseBasicParsing
+Invoke-WebRequest 'https://x.ai/cli/unified/install.ps1' -OutFile $installer -UseBasicParsing -TimeoutSec 60
 $installLog = Join-Path $logDir 'grok-build-cli-install.log'
 $previous = $ErrorActionPreference
 $ErrorActionPreference = 'Continue'

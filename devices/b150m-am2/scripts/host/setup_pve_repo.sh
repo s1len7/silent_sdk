@@ -66,7 +66,7 @@ if ! no_subscription_added; then
     [[ -s "$no_sub_file" ]] && echo >> "$no_sub_file"
     cat >> "$no_sub_file" <<EOF
 Types: deb
-URIs: http://download.proxmox.com/debian/pve
+URIs: https://download.proxmox.com/debian/pve
 Suites: $codename
 Components: pve-no-subscription
 Signed-By: /usr/share/keyrings/proxmox-archive-keyring.gpg

@@ -95,7 +95,7 @@ if ($needsInstall) {
             $installerUrl = "https://github.com/SmolinskiP/GLaSSIST/releases/download/$tag/GLaSSIST-Setup.exe"
             try {
                 Write-LogConsole $module "Downloading GLaSSIST $Version installer"
-                Invoke-WebRequest -Uri $installerUrl -OutFile $installerPath -UseBasicParsing
+                Invoke-WebRequest -Uri $installerUrl -OutFile $installerPath -UseBasicParsing -TimeoutSec 600
                 $downloaded = $true
                 break
             } catch {

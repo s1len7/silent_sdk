@@ -147,7 +147,7 @@ if launchctl list com.silent.codyssey-proxy >/dev/null 2>&1; then
 else
     log_console 'setup_codyssey_proxy' "LaunchAgent not listed in launchctl: com.silent.codyssey-proxy" >&2
 fi
-http_code="$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8082/ || true)"
+http_code="$(curl -s --max-time 5 -o /dev/null -w '%{http_code}' http://localhost:8082/ || true)"
 if [ "$http_code" = "200" ]; then
     log_console 'setup_codyssey_proxy' "Codyssey proxy running on http://localhost:8082"
 else

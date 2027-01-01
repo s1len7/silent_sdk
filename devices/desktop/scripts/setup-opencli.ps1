@@ -59,7 +59,7 @@ if (Test-Command) {
 
 # 1. OpenCLIApp (per-user install, silent)
 if (-not (Test-Path $appExe)) {
-    $manifest = Invoke-RestMethod $manifestUrl -UseBasicParsing
+    $manifest = Invoke-RestMethod $manifestUrl -UseBasicParsing -TimeoutSec 30
     $url = $manifest.platforms.'windows-x86_64'.url
     if (-not $url) { throw "No Windows installer in $manifestUrl" }
     $exe = "$env:TEMP\OpenCLIApp-setup.exe"
