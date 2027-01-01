@@ -214,7 +214,7 @@ def sys_payload(base_dir=None):
         str(base_dir) if base_dir else str(TRAY))
 
 
-# 저장소 용량(repo-size) 스캔 상태: TUI와 같은 repo-size.py.scan() 결과를
+# 저장소 용량(repo-size) 스캔 상태: TUI와 같은 core_repo_size.py.scan() 결과를
 # 배경 스레드로 캐시해 /api/repo-size 요청이 스캔을 기다리지 않게 한다.
 _repo_lock = threading.Lock()
 _repo_state = {"tree": None, "fmt": None, "root": None, "scanning": False, "error": ""}

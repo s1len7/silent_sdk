@@ -23,11 +23,11 @@ silent_sdk 공통 로그 라이브러리다. 설계는 `docs/architecture/setup-
 
   ```bat
   set "BAT_LOG=%~dp0..\silent-log\bat-log.bat"
-  if exist "%BAT_LOG%" call "%BAT_LOG%" start "restart-tray" "Restart the silent-hub tray"
-  if exist "%BAT_LOG%" call "%BAT_LOG%" step 1 1 "Running restart-tray.ps1"
-  powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0restart-tray.ps1"
+  if exist "%BAT_LOG%" call "%BAT_LOG%" start "restart-hub" "Restart the silent-hub tray"
+  if exist "%BAT_LOG%" call "%BAT_LOG%" step 1 1 "Running restart-hub.ps1"
+  powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0restart-hub.ps1"
   set "BAT_RC=%ERRORLEVEL%"
-  if exist "%BAT_LOG%" call "%BAT_LOG%" end %BAT_RC% "restart-tray.ps1 finished"
+  if exist "%BAT_LOG%" call "%BAT_LOG%" end %BAT_RC% "restart-hub.ps1 finished"
   ```
 
 ## 파일 로그 회전·보관

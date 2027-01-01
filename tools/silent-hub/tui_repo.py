@@ -1,4 +1,4 @@
-# Repository Storage 용량 뷰: repo-size.py 스캔 결과의 목록·요약·드릴다운 렌더.
+# Repository Storage 용량 뷰: core_repo_size.py 스캔 결과의 목록·요약·드릴다운 렌더.
 
 
 from __future__ import annotations
@@ -9,9 +9,9 @@ from tui_style import _clamp_size, _clip
 
 
 def _load_repo_size_module():
-    """Load sibling repo-size.py dynamically without duplicating scan/fmt logic."""
+    """Load sibling core_repo_size.py dynamically without duplicating scan/fmt logic."""
     import importlib.util
-    path = Path(__file__).resolve().parent / "repo-size.py"
+    path = Path(__file__).resolve().parent / "core_repo_size.py"
     spec = importlib.util.spec_from_file_location("silent_hub_repo_size", path)
     if spec is None or spec.loader is None:
         raise RuntimeError(f"cannot load {path}")

@@ -94,7 +94,7 @@ README는 비개발자 표현으로 쓰고, 기술적인 내용은 이 문서에
 
 ## 저장소 용량 서브기능
 
-- `repo-size.py`는 Python 표준 라이브러리만 쓰는 단일 파일입니다. 깊이는 사용자가 실행할 때 정하는 값(`--depth N|all`, 생략 시 무제한)이며 코드에 상한을 두지 않습니다. 화면 정본은 TUI·웹 `Monitor` 안의 Storage 요약·상세(TUI Monitor `d`, 웹 Monitor `d`/요약 클릭, Nexus `/storage`·`/용량`, 하위 호환 `/repo`·`/disk`·`/디스크`)이며, 윈도우 트레이의 구 `Repository size` 서브메뉴와 그 스크립트 호출은 없앴습니다. (스크립트 자체는 `monitor-server.py`·`tui.py`·웹이 계속 쓰므로 남깁니다.)
+- `core_repo_size.py`는 Python 표준 라이브러리만 쓰는 단일 파일이며 `core.py` 파사드 밖에서 `tui_repo._load_repo_size_module()`이 importlib으로 직접 불러옵니다. 깊이는 사용자가 실행할 때 정하는 값(`--depth N|all`, 생략 시 무제한)이며 코드에 상한을 두지 않습니다. 화면 정본은 TUI·웹 `Monitor` 안의 Storage 요약·상세(TUI Monitor `d`, 웹 Monitor `d`/요약 클릭, Nexus `/storage`·`/용량`, 하위 호환 `/repo`·`/disk`·`/디스크`)이며, 윈도우 트레이의 구 `Repository size` 서브메뉴와 그 스크립트 호출은 없앴습니다. (스크립트 자체는 `monitor-server.py`·`tui.py`·웹이 계속 쓰므로 남깁니다.)
 - `.git` 히스토리는 작업트리 트리에서 빼고 따로 표시합니다. 사용자가 `.git` 자체를 경로로 지정하면 그대로 보여줍니다.
 - 표시량은 깊이가 아니라 `--top`(단계별 상위 N개, 기본 10)과 `--min-ratio`(전체 대비 % 미만 접기, 기본 1)로 조절하고, `--all`이면 둘 다 끕니다. 심볼릭 링크는 따라가지 않습니다.
 

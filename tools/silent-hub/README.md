@@ -115,7 +115,7 @@
 
 ### Monitor 안 Storage (저장소 용량)
 
-- 별도 `Storage` 탭을 없앴습니다. TUI Monitor의 Storage 요약에서 `d`를 누르거나, Nexus에서 `/storage`·`/용량`(하위 호환 `/repo`·`/disk`·`/디스크`)을 보내면 Monitor 안에서 상세 용량 트리로 확대됩니다. 웹에서는 Monitor 안 Storage 요약을 클릭하거나 `d`를 누르면 상세가 펼쳐집니다. 세곳 모두 `repo-size.py`의 같은 스캔 결과를 씁니다.
+- 별도 `Storage` 탭을 없앴습니다. TUI Monitor의 Storage 요약에서 `d`를 누르거나, Nexus에서 `/storage`·`/용량`(하위 호환 `/repo`·`/disk`·`/디스크`)을 보내면 Monitor 안에서 상세 용량 트리로 확대됩니다. 웹에서는 Monitor 안 Storage 요약을 클릭하거나 `d`를 누르면 상세가 펼쳐집니다. 세곳 모두 `core_repo_size.py`의 같은 스캔 결과를 씁니다.
 - `j`/`k` 이동, `Enter`/`l` 폴더 열기, `h`/`Backspace` 상위 폴더, `g` `.git` 포함, `t` 정렬(용량/이름), `r` 다시 스캔, `q`/`Esc`/`d` 닫기입니다.
 
 ## 공통 설정 (`tray-config.json`)
@@ -202,7 +202,7 @@ python tools/silent-hub/term_image.py assets/preview.png --protocol kitty --cols
 | `tui_voice.py` | Voice HUD(뉴럴 오브·상태 표시·키바) 렌더 |
 | `tui_nexus.py` | Nexus 레이아웃(`nexus_chat_layout`·`nexus_sys_layout` 등)·슬래시 명령·입력 처리·프레임 렌더 |
 | `tui_monitor.py` | TUI Monitor 화면(서비스 목록·필터·로그 패널)과 로딩 화면 렌더 |
-| `tui_repo.py` | Storage 용량 뷰: `repo-size.py` 스캔 결과의 목록·요약·드릴다운 렌더 |
+| `tui_repo.py` | Storage 용량 뷰: `core_repo_size.py` 스캔 결과의 목록·요약·드릴다운 렌더 |
 | `tui_m11.py` | M11 탭(듀얼 패널 렌더)과 2단계 파일 쓰기 정본(`m11_copy`·`m11_move`·`m11_rename`·`m11_mkdir`·`m11_delete`), 3단계 에이전트 실행 정본(`m11_run_agent`·`m11_list_agents`·`m11_agent_message`·`m11_clip_reply`), 외부 m11 실행 |
 | `tui_macros.py` | Macros 탭(목록·검증 상태·dry-run 미리보기). 매크로 로드·검증·실행은 `macros.py` 정본을 그대로 씁니다 |
 | `tui_shell.py` | 공통 앱 쉘(메뉴 바·탭 바·상태표시줄)·Settings 탭 렌더 |
@@ -231,11 +231,11 @@ Windows·macOS·Linux에서 도는 트레이 프로그램입니다. 기능은 `c
 - 설치와 실행:
 
 ```bash
-pip install -r tools/silent-hub/requirements-tray.txt
+pip install -r tools/silent-hub/requirements-hub.txt
 python tools/silent-hub/tray.py
 ```
 
-- `pystray`·`Pillow`가 없으면 설치 안내(`pip install -r tools/silent-hub/requirements-tray.txt`)를 출력하고 0이 아닌 코드로 끝납니다. `psutil`은 있으면 쓰고 없으면 OS 명령으로 폴백합니다.
+- `pystray`·`Pillow`가 없으면 설치 안내(`pip install -r tools/silent-hub/requirements-hub.txt`)를 출력하고 0이 아닌 코드로 끝납니다. `psutil`은 있으면 쓰고 없으면 OS 명령으로 폴백합니다.
 
 ### `platform_ops.py` (OS 어댑터)
 
@@ -253,7 +253,7 @@ python tools/silent-hub/tray.py
   - `resolve_powershell()`·`run_powershell()`: Windows는 `powershell.exe`, macOS·Linux는 `pwsh`(PowerShell 7)가 있으면 실행하고, 없으면 `PlatformUnsupportedError`로 설치 안내를 담아 명확히 알립니다. `core.run_ps()`도 POSIX에서는 이 경로를 거칩니다.
   - `terminate_process(pid)`: Windows는 `taskkill`, POSIX는 `SIGTERM`/`SIGKILL`. 예약 작업 서비스 시작·중지(`core_service`)도 비Windows에서는 `get_platform_adapter()`의 `start_task`/`stop_task`로 위임합니다.
   - `open_web_widget(url, title_pattern=...)`: Windows는 기존 `platform-windows/open-web-widget.ps1`에 그대로 위임하고, macOS·Linux는 `window_probe`로 기존 창을 찾아 `osascript`/`wmctrl`/`xdotool`로 포커스하거나, 없으면 Chrome 계열을 `--app=<url> --window-size=420,760`으로 띄우고, 브라우저가 없으면 기본 브라우저로 엽니다. `platform-windows/launch_widget.py`도 POSIX에서는 이 도우미로 폴백합니다.
-  - `restart_tray()`: Windows는 기존 `restart-tray.ps1`에 맡기고, POSIX는 실행 중인 `tray.py`를 종료한 뒤 새로 띄웁니다. 찾지 못하면 재시작하지 않고 안내 문구를 돌려줍니다.
+  - `restart_tray()`: Windows는 기존 `restart-hub.ps1`에 맡기고, POSIX는 실행 중인 `tray.py`를 종료한 뒤 새로 띄웁니다. 찾지 못하면 재시작하지 않고 안내 문구를 돌려줍니다.
   - 비Windows 프로세스 조회(`core_status.list_processes`)는 Linux `/proc`가 없으면 `ps` 기반 `iter_processes()`로 폴백하고, 예약 작업 상태는 launchd/systemd 어댑터에서 읽습니다.
 
 ### 창 캡션·UI 탐지 어댑터 (`control-chat-ui/window_probe.py`)
@@ -274,7 +274,7 @@ Windows의 `caption.ps1`과 같은 `tmp/voice-caption.json` 계약(`label`·`ton
 
 ### 검증 상태
 
-- Windows 기존 경로(`caption.ps1`·`control_chat_ui.ps1`·`open-web-widget.ps1`·`restart-tray.ps1`)는 동작·인자를 바꾸지 않았고 기존 회귀 테스트가 그대로 통과합니다.
+- Windows 기존 경로(`caption.ps1`·`control_chat_ui.ps1`·`open-web-widget.ps1`·`restart-hub.ps1`)는 동작·인자를 바꾸지 않았고 기존 회귀 테스트가 그대로 통과합니다.
 - macOS·Linux 백엔드는 모의 `subprocess` 출력으로 파싱·폴백을 단위 검증했지만, 실제 macOS/Linux GUI(데스크톱 세션·Accessibility 권한·WM)에서의 실행은 이 환경에 해당 GUI가 없어 **실기 미검증**입니다.
 
 ### Windows 전용으로 남은 것
@@ -328,8 +328,8 @@ TUI·웹 `Monitor` 안 Storage 요약에서 상세를 열거나(TUI Monitor에�
 명령으로 직접 볼 수도 있습니다(깊이는 `--depth N|all`, 생략 시 무제한).
 
 ```powershell
-python "$HOME\silent_sdk\tools\silent-hub\repo-size.py" --depth 3
-python "$HOME\silent_sdk\tools\silent-hub\repo-size.py" assets
+python "$HOME\silent_sdk\tools\silent-hub\core_repo_size.py" --depth 3
+python "$HOME\silent_sdk\tools\silent-hub\core_repo_size.py" assets
 ```
 
 ## 유튜브 자동재생·일시정지
@@ -396,9 +396,9 @@ Get-ScheduledTask -TaskName 'silent-hub' | Select-Object TaskName, State
 - `platform_ops.py`: 크로스플랫폼 OS 어댑터입니다. `psutil` 우선 조회(`iter_processes`, `find_listening_ports`, `has_psutil`), Windows·macOS·Linux 예약 작업 어댑터(`get_platform_adapter`), 공통 실행 도우미(`run_powershell`, `terminate_process`, `open_web_widget`, `restart_tray`)를 제공합니다. 시스템 리소스 조회(`get_system_resources`)도 여기 있습니다.
 - `control-chat-ui/window_probe.py`: 창 캡션 조회·검색 단일 어댑터(`list_windows`, `find_window_by_caption`, `platform_backend`)입니다. Windows는 기존 PowerShell 조회, macOS는 `osascript`, Linux는 `wmctrl`/`xdotool`/AT-SPI 폴백을 씁니다.
 - `control-chat-ui/caption_posix.py`: POSIX 데스크톱용 공용 캡션 오버레이입니다(Windows `caption.ps1`과 같은 `tmp/voice-caption.json` 계약).
-- `requirements-tray.txt`: `tray.py`·`platform_ops.py`의 선택 의존성(`pystray`, `Pillow`, `psutil`)입니다.
+- `requirements-hub.txt`: `tray.py`·`platform_ops.py`의 선택 의존성(`pystray`, `Pillow`, `psutil`)입니다.
 - `platform-windows/tray-status.ps1`: Windows 네이티브 아이콘 프로그램 본체입니다. Windows Job Object(`KILL_ON_JOB_CLOSE`)로 강제 종료 시 고아 프로세스를 방지하며, 더블클릭 시 TUI를 열고 업데이트 확인 시 로딩 툴팁/풍선 알림과 기존 TUI 자동 종료를 처리합니다. 트레이 메뉴에는 상태 요약 1줄과 이상 경고만 두고 개별 프로세스 목록은 두지 않습니다.
-- `repo-size.py`: 저장소 폴더별 용량을 깊이 조절해 보여 주는 서브기능입니다.
+- `core_repo_size.py`: 저장소 폴더별 용량을 깊이 조절해 보여 주는 서브기능입니다.
 - `safe_pull.py`: 깨끗하고 뒤처졌을 때만 fast-forward로 당기는 안전한 로컬 pull 헬퍼입니다. 작업 트리가 더러우면 `dirty`, 앞서거나 갈라졌으면 `diverged`로 멈추고 병합·리베이스하지 않습니다. 기본은 미리보기(`behind`)이고 `--apply`를 줘야 실제로 당깁니다(`updated`). 결과는 JSON 한 줄로 출력하고, 실행 중인 서버에는 자동으로 연결하지 않습니다. `python tools/silent-hub/safe_pull.py --repo <경로> --branch main [--apply]`
 - 유튜브 위젯 싱글톤 자동재생·일시정지와 광고 스킵 감시는 공용 모듈 `tools/silent-hub/youtube/`를 씁니다 (PhoneBox와 공용).
 - `scrcpy/`: 안드로이드 폰 화면을 PC 창에 띄워 마우스·키보드로 제어하는 서브모듈입니다. 폰 무선 디버깅을 켜고 같은 Wi-Fi에 두면 찾아서 연결합니다. 아이콘 오른쪽 클릭 메뉴의 `📱 안드로이드 폰 연결`로도 실행할 수 있습니다. 사용법은 [scrcpy/README.md](scrcpy/README.md)를 보세요.

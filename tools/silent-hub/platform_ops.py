@@ -23,7 +23,7 @@ import sys
 import time
 import webbrowser
 
-try:  # 선택 의존성: requirements-tray.txt (없어도 OS 명령 폴백으로 동작)
+try:  # 선택 의존성: requirements-hub.txt (없어도 OS 명령 폴백으로 동작)
     import psutil  # type: ignore
 except Exception:  # pragma: no cover - 설치 여부는 실행 환경마다 다르다
     psutil = None
@@ -843,14 +843,14 @@ def open_web_widget(url, title_pattern="", match_tab=False, *, width=420, height
             "message": "" if opened else "no browser could be opened"}
 
 
-# --- 트레이 재시작 (Windows restart-tray.ps1 + POSIX tray.py 재기동) ---
+# --- 트레이 재시작 (Windows restart-hub.ps1 + POSIX tray.py 재기동) ---
 
 
 def restart_tray(config_path=None, base_dir=None, *, runner=None, popen=None,
                  processes=None):
     """트레이를 다시 시작한다.
 
-    Windows는 기존 `restart-tray.ps1`(예약 작업 재시작)에 그대로 맡긴다.
+    Windows는 기존 `restart-hub.ps1`(예약 작업 재시작)에 그대로 맡긴다.
     POSIX는 실행 중인 `tray.py`(pystray)를 종료하고 새로 띄운다. 찾지 못하면
     명확한 안내를 결과에 담아 돌려준다(예외로 메뉴·HTTP 핸들러를 깨지 않는다).
     """
@@ -858,10 +858,10 @@ def restart_tray(config_path=None, base_dir=None, *, runner=None, popen=None,
     config_path = os.path.abspath(config_path) if config_path else os.path.join(
         here, "tray-config.json")
     if os.name == "nt":
-        script = os.path.join(here, "restart-tray.ps1")
+        script = os.path.join(here, "restart-hub.ps1")
         if not os.path.isfile(script):
             return {"ok": False, "restarted": False,
-                    "message": f"restart-tray.ps1 not found: {script}"}
+                    "message": f"restart-hub.ps1 not found: {script}"}
         exe = resolve_powershell()
         if not exe:
             return {"ok": False, "restarted": False,

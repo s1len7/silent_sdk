@@ -1,7 +1,7 @@
 """탭 통합 회귀 테스트: GUI Monitor 삭제 → Monitor·Settings 흡수, M11 읽기 전용 탭, Settings 통합.
 
 - web/page.html: 최종 탭 5개(Nexus·Monitor·Repo Size·M11·Settings)와 SS["views"] 1:1, 독립 Chat 탭 없음
-- 윈도우 트레이 구 `Repository size` 서브메뉴 없음(repo-size.py 본체는 유지)
+- 윈도우 트레이 구 `Repository size` 서브메뉴 없음(core_repo_size.py 본체는 유지)
 - TUI M11 탭은 터미널에서 읽기 전용 듀얼 패널로 실제 렌더되고, 웹 m11_payload 스키마와 page.html JS가 일치
 - GUI Monitor(data-view="monitor")·#monitor DOM 잔재 없음, TUI Monitor 버튼 라벨 → Monitor
 - Monitor 탭: 서비스 제어·업데이트·SSH·예약 작업·에이전트 프로세스·미인증 배너
@@ -124,10 +124,10 @@ class TabLayoutTest(unittest.TestCase):
         self.assertNotIn("$sizeMenu", ps1)
         self.assertNotIn("Depth 1", ps1)
         self.assertNotIn("TrayWindowPos", ps1)
-        # repo-size.py 본체와 이를 쓰는 TUI·웹은 그대로다
-        self.assertTrue((HERE / "repo-size.py").is_file())
+        # core_repo_size.py 본체와 이를 쓰는 TUI·웹은 그대로다
+        self.assertTrue((HERE / "core_repo_size.py").is_file())
         self.assertIn("tui_page.repo_size_payload", (HERE / "monitor-server.py").read_text(encoding="utf-8"))
-        self.assertIn("repo-size.py", _tui_source(HERE))
+        self.assertIn("core_repo_size.py", _tui_source(HERE))
         self.assertIn("tui_page.m11_payload", (HERE / "monitor-server.py").read_text(encoding="utf-8"))
 
     def test_main_script_declares_ss_before_reading_ss_rain(self):

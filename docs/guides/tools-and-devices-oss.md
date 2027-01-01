@@ -114,8 +114,8 @@
 
 | # | 항목 | 쓰이는 곳 | 공식 사이트 | GitHub | 라이선스 |
 | ---: | --- | --- | --- | --- | --- |
-| 1 | **pystray** | [silent-hub/requirements-tray.txt](../../tools/silent-hub/requirements-tray.txt) · [silent-hub/README.md](../../tools/silent-hub/README.md) | — (GitHub가 공식) | [moses-palmer/pystray](https://github.com/moses-palmer/pystray) | `LGPL-3.0` |
-| 2 | **psutil** | [silent-hub/requirements-tray.txt](../../tools/silent-hub/requirements-tray.txt) · [silent-hub/README.md](../../tools/silent-hub/README.md) | [psutil.io](https://psutil.io/) | [giampaolo/psutil](https://github.com/giampaolo/psutil) | `BSD-3-Clause` |
+| 1 | **pystray** | [silent-hub/requirements-hub.txt](../../tools/silent-hub/requirements-hub.txt) · [silent-hub/README.md](../../tools/silent-hub/README.md) | — (GitHub가 공식) | [moses-palmer/pystray](https://github.com/moses-palmer/pystray) | `LGPL-3.0` |
+| 2 | **psutil** | [silent-hub/requirements-hub.txt](../../tools/silent-hub/requirements-hub.txt) · [silent-hub/README.md](../../tools/silent-hub/README.md) | [psutil.io](https://psutil.io/) | [giampaolo/psutil](https://github.com/giampaolo/psutil) | `BSD-3-Clause` |
 | 3 | **diff2html / diff2html-cli** | [diff-html/README.md](../../tools/diff-html/README.md) · [desktop/docs/setup-devtools.md](../../devices/desktop/docs/setup-devtools.md) | [diff2html.xyz](https://diff2html.xyz/) | [rtfpessoa/diff2html](https://github.com/rtfpessoa/diff2html) · [rtfpessoa/diff2html-cli](https://github.com/rtfpessoa/diff2html-cli) | `MIT` |
 | 4 | **Bubble Tea** | [m11/README.md](../../tools/m11/README.md) · [m11/go.mod](../../tools/m11/go.mod) | — (GitHub가 공식) | [charmbracelet/bubbletea](https://github.com/charmbracelet/bubbletea) | `MIT` |
 | 5 | **Lip Gloss** | [m11/README.md](../../tools/m11/README.md) · [m11/go.mod](../../tools/m11/go.mod) | — (GitHub가 공식) | [charmbracelet/lipgloss](https://github.com/charmbracelet/lipgloss) | `MIT` |
