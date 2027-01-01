@@ -1,14 +1,19 @@
-# M11 탭(읽기 전용 듀얼 패널): 웹 M11 탭과 같은 web/tui_page.m11_listing() 목록을 그린다.
+# M11 탭(듀얼 패널): 웹 M11 탭과 같은 web/tui_page.m11_listing() 목록을 그린다.
 # 크롬·테두리·머리글·상태줄·단축키줄은 활성 테마 팔레트(core.THEMES)를 따르고,
 # 파일명 확장자색은 오리지날 Mdir III 색(tui_page.M11_EXT_COLORS, theme.ts 정본)을 그대로 쓴다.
+# 2단계 파일 쓰기(복사·이동·폴더 만들기·확인 후 삭제)의 핵심 로직도 이 모듈에 둔다.
 
 
 from __future__ import annotations
 
 from pathlib import Path
+import errno
+import os
 import shutil
+import stat
 import subprocess
 import sys
+import tempfile
 
 from tui_repo import repo_size_root
 from tui_style import (
@@ -27,13 +32,18 @@ M11_TUI_SORTS = ("name", "ext", "size", "date", "none")
 M11_TUI_SORT_LABELS = {"name": "Name", "ext": "Ext", "size": "Size", "date": "Date", "none": "None"}
 M11_MENU_ITEMS = (
     ("Enter/l", "열기"), ("Bksp/h", "상위"), ("↑↓/jk", "이동"), ("Space", "선택"),
-    ("a", "전체"), ("*", "반전"), ("t", "정렬"), ("o", "방향"), ("x", "숨김"),
-    ("/·영문", "찾기"), ("^L/n", "다음"), ("v/F3", "보기"), ("[ ]", "루트"),
+    ("c/F5", "복사"), ("m/F6", "이동"), ("K/F7", "폴더"), ("R/F2", "이름"), ("d/F8", "삭제"),
+    ("v/F3", "보기"), ("[ ]", "루트"), ("/·영문", "찾기"), ("^L/n", "다음"),
+    ("t", "정렬"), ("o", "방향"), ("x", "숨김"), ("a", "전체"), ("*", "반전"),
     ("r", "새로고침"), ("b", "터미널 m11"), ("Esc/q", "복귀"),
 )
 M11_PREVIEW_MENU_ITEMS = (
     ("v/Esc", "닫기"), ("↑↓/jk", "스크롤"), ("PgUp/PgDn", "페이지"),
 )
+M11_OP_MENU_ITEMS = (("Enter", "실행"), ("Esc", "취소"), ("Bksp", "지우기"))
+M11_DELETE_MENU_ITEMS = (("y", "삭제 확인"), ("그 외", "취소"))
+# 2단계 파일 쓰기: 허용 루트 경계 안에서만 복사·이동·이름 변경·폴더 만들기·삭제를 한다.
+M11_WRITE_OPS = ("copy", "move", "rename", "mkdir", "delete")
 M11_FALLBACK_FILE_RGB = (170, 170, 170)  # theme.ts gray (#AAAAAA) — listing.color가 없을 때만
 M11_FALLBACK_DIR_RGB = (170, 85, 0)      # theme.ts brown (#AA5500)
 
@@ -165,6 +175,46 @@ def m11_sort_indicator(sort, reverse):
     return label + (" ↓" if reverse else " ↑")
 
 
+def m11_op_targets(entries, cursor, selected):
+    """파일 작업 대상 rel 목록: 선택 항목이 있으면 선택, 없으면 커서 항목('..' 제외)."""
+    entries = list(entries or [])
+    valid = {str(e.get("rel") or "") for e in entries
+             if isinstance(e, dict) and not e.get("is_up")}
+    valid.discard("")
+    picked = [str(r) for r in (selected or ()) if str(r) in valid]
+    if picked:
+        return picked
+    try:
+        idx = int(cursor)
+    except (TypeError, ValueError):
+        idx = -1
+    if 0 <= idx < len(entries):
+        entry = entries[idx]
+        if isinstance(entry, dict) and not entry.get("is_up"):
+            rel = str(entry.get("rel") or "")
+            if rel in valid:
+                return [rel]
+    return []
+
+
+def m11_dir_input(panel_path=""):
+    """복사·이동·폴더 만들기 입력칸 기본값: 현재 패널 경로(끝에 '/')."""
+    text = str(panel_path or "").replace("\\", "/").strip("/")
+    return (text + "/") if text else "./"
+
+
+def m11_rename_target(rel, new_name):
+    """같은 폴더 안에서 이름만 바꾼 대상 rel 경로. 이름에 경로 구분자는 허용하지 않는다."""
+    name = str(new_name or "").strip()
+    if (not name or name in (".", "..") or "/" in name or "\\" in name
+            or ":" in name or "\0" in name):
+        raise _m11_error(400, "invalid name")
+    base = str(rel or "").replace("\\", "/").strip("/")
+    if "/" in base:
+        return base.rsplit("/", 1)[0] + "/" + name
+    return name
+
+
 def m11_cycle_root(roots, current, step):
     """roots 목록에서 current의 앞/뒤 루트로 순환한다. 반환은 (index, root)."""
     items = list(roots or [])
@@ -176,6 +226,305 @@ def m11_cycle_root(roots, current, step):
         idx = 0
     idx = (idx + (1 if int(step) >= 0 else -1)) % len(items)
     return idx, items[idx]
+
+
+def _m11_page_mod():
+    return _load_tui_page_module()
+
+
+def _m11_error(status, message):
+    return _m11_page_mod().M11PathError(status, message)
+
+
+def _m11_root_path(root=None):
+    return _m11_page_mod().m11_root(root)
+
+
+def _m11_raw_parts(raw, *, label="path", allow_current=False):
+    """쓰기 경로 문자열을 '/' 구분 조각으로 나눈다. '..' 400, 빈 경로 400."""
+    text = "" if raw is None else str(raw)
+    if not text.strip():
+        raise _m11_error(400, "%s is required" % label)
+    if "\0" in text:
+        raise _m11_error(400, "invalid path")
+    text = text.replace("\\", "/")
+    parts = [p for p in text.split("/") if p not in ("", ".")]
+    if any(p == ".." for p in parts):
+        raise _m11_error(400, "parent traversal is not allowed")
+    if not parts and not allow_current:
+        raise _m11_error(400, "%s is required" % label)
+    return text, parts
+
+
+def _m11_candidate(text, parts, root):
+    if text.startswith("/") or (len(text) > 1 and text[1] == ":"):
+        return Path(text)
+    return root.joinpath(*parts)
+
+
+def _m11_inside(path, root):
+    return path == root or root in path.parents
+
+
+def _m11_rel_label(path, root):
+    try:
+        return Path(path).relative_to(root).as_posix()
+    except ValueError:
+        return Path(path).name
+
+
+def _m11_source_path(raw, root):
+    """쓰기 원본 경로 하나를 검증한다. 반환은 (작업용 경로, 해석된 실제 경로)."""
+    page = _m11_page_mod()
+    text, parts = _m11_raw_parts(raw)
+    lexical = _m11_candidate(text, parts, root)
+    if lexical.is_symlink():
+        # 끊어진 심볼릭 링크도 링크 자체는 지우거나 이름을 바꿀 수 있다(경계만 검사).
+        real = Path(os.path.realpath(str(lexical)))
+        if not _m11_inside(real, root):
+            raise _m11_error(403, "path escapes repository root")
+        return lexical, real
+    resolved = page._m11_resolve_inside(raw, root)  # '..' 400, 경계 이탈 403, 없음 404
+    if resolved == root:
+        raise _m11_error(400, "repository root cannot be modified")
+    return lexical, resolved
+
+
+def _m11_dest_info(raw, root):
+    """쓰기 대상 경로(아직 없어도 됨)를 검증한다.
+
+    반환은 (작업용 경로, 이미 존재하는지, 존재하는 디렉터리인지, 끝 슬래시 여부).
+    """
+    text, parts = _m11_raw_parts(raw, label="destination", allow_current=True)
+    trailing = text.endswith("/")
+    if not parts:
+        # '.' 또는 './'는 현재 루트 디렉터리 자체를 가리킨다. '/' 등은 아래 부모 검사에서 403.
+        return (root, True, True, True) if text in (".", "./") else _m11_check_dest(Path(text), root, trailing)
+    return _m11_check_dest(_m11_candidate(text, parts, root), root, trailing)
+
+
+def _m11_check_dest(candidate, root, trailing):
+    parent_real = Path(os.path.realpath(str(candidate.parent)))
+    if not _m11_inside(parent_real, root):
+        raise _m11_error(403, "path escapes repository root")
+    if not parent_real.is_dir():
+        raise _m11_error(404, "destination directory not found")
+    exists = candidate.exists() or candidate.is_symlink()
+    if exists and not _m11_inside(Path(os.path.realpath(str(candidate))), root):
+        raise _m11_error(403, "path escapes repository root")
+    is_dir = bool(exists and candidate.is_dir())
+    return candidate, exists, is_dir, trailing
+
+
+def _m11_src_list(src):
+    if isinstance(src, str):
+        raw = [src]
+    elif isinstance(src, (list, tuple)):
+        raw = list(src)
+    else:
+        raise _m11_error(400, "src is required")
+    if not raw:
+        raise _m11_error(400, "src is required")
+    items = []
+    for value in raw:
+        if not isinstance(value, str):
+            raise _m11_error(400, "src must be a string or list of strings")
+        if value not in items:
+            items.append(value)
+    return items
+
+
+def _m11_fs_error(exc, action, rel=""):
+    """OSError를 HTTP 상태가 있는 M11PathError로 바꾼다."""
+    code = getattr(exc, "errno", None)
+    label = (" " + rel) if rel else ""
+    if isinstance(exc, FileExistsError) or code == errno.EEXIST:
+        return _m11_error(409, "destination already exists:" + label)
+    if isinstance(exc, PermissionError) or code in (errno.EACCES, errno.EPERM, errno.EROFS):
+        return _m11_error(403, "permission denied:" + label)
+    if code == errno.ENOTEMPTY:
+        return _m11_error(409, "directory is not empty:" + label)
+    if code == errno.ENOENT:
+        return _m11_error(404, "path not found:" + label)
+    if isinstance(exc, (IsADirectoryError, NotADirectoryError)) or code in (
+            errno.EISDIR, errno.ENOTDIR, errno.EINVAL, errno.ENAMETOOLONG):
+        return _m11_error(400, "%s failed: invalid target" % action + label)
+    return _m11_error(500, "%s failed:" % action + label + " " + str(exc)[:160])
+
+
+def _m11_plan_sources(src, dest_raw, root):
+    """copy/move 계획을 검증한다. 덮어쓰기는 하지 않는다(대상이 있으면 409)."""
+    items = _m11_src_list(src)
+    dest_candidate, dest_exists, dest_is_dir, dest_trailing = _m11_dest_info(dest_raw, root)
+    into_dir = bool(dest_exists and dest_is_dir)
+    if len(items) > 1 and not into_dir:
+        raise _m11_error(400, "destination must be an existing directory for multiple sources")
+    if dest_trailing and not into_dir:
+        raise _m11_error(404, "destination directory not found")
+    plan = []
+    seen_targets = set()
+    for raw in items:
+        src_lex, src_res = _m11_source_path(raw, root)
+        target = (dest_candidate / src_lex.name) if into_dir else dest_candidate
+        target_rel = _m11_rel_label(target, root)
+        target_key = os.path.normcase(os.path.abspath(str(target)))
+        if target_key in seen_targets:
+            raise _m11_error(409, "duplicate destination: " + target_rel)
+        if target.exists() or target.is_symlink():
+            raise _m11_error(409, "destination already exists: " + target_rel)
+        if src_res.is_dir() and not src_lex.is_symlink():
+            target_parent_real = Path(os.path.realpath(str(target.parent)))
+            if target_parent_real == src_res or src_res in target_parent_real.parents:
+                raise _m11_error(400, "cannot copy or move a directory into itself")
+        seen_targets.add(target_key)
+        plan.append((src_lex, src_res, target, target_rel))
+    return plan
+
+
+def _m11_copy_file_exclusive(src, target):
+    """대상 파일을 O_EXCL로 새로 만들어 복사한다(이미 있으면 FileExistsError)."""
+    fd = os.open(str(target), os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o666)
+    try:
+        with os.fdopen(fd, "wb") as dst, open(str(src), "rb") as fsrc:
+            shutil.copyfileobj(fsrc, dst)
+    except Exception:
+        try:
+            os.unlink(str(target))
+        except OSError:  # cleanup failure must not hide the original copy error
+            pass
+        raise
+    shutil.copystat(str(src), str(target))
+
+
+def _m11_copy_tree_exclusive(src, target):
+    """같은 부모의 임시 폴더에 복사한 뒤 rename해 실패 시 반쪽 대상이 남지 않게 한다."""
+    tmp = Path(tempfile.mkdtemp(prefix=".m11copy-", dir=str(target.parent)))
+    try:
+        shutil.copytree(str(src), str(tmp), symlinks=True, dirs_exist_ok=True)
+        os.rename(str(tmp), str(target))
+    except Exception:
+        shutil.rmtree(str(tmp), ignore_errors=True)
+        raise
+
+
+def m11_copy(src, dest, *, root=None):
+    """허용 루트 안에서 파일·폴더를 복사한다(덮어쓰기 없음)."""
+    root_path = _m11_root_path(root)
+    plan = _m11_plan_sources(src, dest, root_path)
+    copied = []
+    for src_lex, src_res, target, target_rel in plan:
+        try:
+            if src_lex.is_symlink():
+                os.symlink(os.readlink(str(src_lex)), str(target))
+            elif src_res.is_dir():
+                _m11_copy_tree_exclusive(src_lex, target)
+            else:
+                mode = os.stat(str(src_lex)).st_mode
+                if not stat.S_ISREG(mode):
+                    raise _m11_error(400, "not a regular file: " + target_rel)
+                _m11_copy_file_exclusive(src_lex, target)
+        except OSError as exc:
+            raise _m11_fs_error(exc, "copy", target_rel)
+        copied.append(target_rel)
+    return {"ok": True, "op": "copy", "copied": copied, "count": len(copied),
+            "root": str(root_path)}
+
+
+def m11_move(src, dest, *, root=None):
+    """허용 루트 안에서 파일·폴더를 이동·이름 변경한다(덮어쓰기 없음)."""
+    root_path = _m11_root_path(root)
+    plan = _m11_plan_sources(src, dest, root_path)
+    moved = []
+    for src_lex, src_res, target, target_rel in plan:
+        try:
+            shutil.move(str(src_lex), str(target))
+        except OSError as exc:
+            raise _m11_fs_error(exc, "move", target_rel)
+        except shutil.Error as exc:
+            raise _m11_error(400, "move failed: " + str(exc)[:160])
+        moved.append(target_rel)
+    return {"ok": True, "op": "move", "moved": moved, "count": len(moved),
+            "root": str(root_path)}
+
+
+def m11_rename(src, new_name, *, root=None):
+    """같은 폴더 안에서 이름만 바꿔다. 새 이름이 이미 있으면 409(컨테이너 해석 안 함)."""
+    if not isinstance(src, str):
+        raise _m11_error(400, "src must be a single path")
+    root_path = _m11_root_path(root)
+    src_lex, src_res = _m11_source_path(src, root_path)
+    src_rel = _m11_rel_label(src_lex, root_path)
+    dest_rel = m11_rename_target(src_rel, new_name)
+    target = root_path.joinpath(*dest_rel.split("/"))
+    parent_real = Path(os.path.realpath(str(target.parent)))
+    if not _m11_inside(parent_real, root_path):
+        raise _m11_error(403, "path escapes repository root")
+    if target.exists() or target.is_symlink():
+        raise _m11_error(409, "destination already exists: " + dest_rel)
+    if src_res.is_dir() and not src_lex.is_symlink():
+        if parent_real == src_res or src_res in parent_real.parents:
+            raise _m11_error(400, "cannot copy or move a directory into itself")
+    try:
+        shutil.move(str(src_lex), str(target))
+    except OSError as exc:
+        raise _m11_fs_error(exc, "rename", dest_rel)
+    except shutil.Error as exc:
+        raise _m11_error(400, "rename failed: " + str(exc)[:160])
+    return {"ok": True, "op": "rename", "from": src_rel, "moved": [dest_rel],
+            "count": 1, "root": str(root_path)}
+
+
+def m11_mkdir(dest, *, root=None):
+    """허용 루트 안에 새 폴더 하나를 만든다(부모 폴더는 이미 있어야 한다)."""
+    root_path = _m11_root_path(root)
+    candidate, exists, _is_dir, _trailing = _m11_dest_info(dest, root_path)
+    rel = _m11_rel_label(candidate, root_path)
+    if candidate == root_path or exists:
+        raise _m11_error(409, "destination already exists: " + (rel or "."))
+    try:
+        os.mkdir(str(candidate))
+    except OSError as exc:
+        raise _m11_fs_error(exc, "mkdir", rel)
+    return {"ok": True, "op": "mkdir", "path": rel, "root": str(root_path)}
+
+
+def m11_delete(src, *, root=None, confirm=False, recursive=False):
+    """확인(confirm=True)을 받은 뒤에만 삭제한다. 비어 있지 않은 폴더는 recursive=True가 필요하다."""
+    if confirm is not True:
+        raise _m11_error(400, "delete requires explicit confirmation")
+    root_path = _m11_root_path(root)
+    items = []
+    resolved_paths = []
+    for raw in _m11_src_list(src):
+        src_lex, src_res = _m11_source_path(raw, root_path)
+        rel = _m11_rel_label(src_lex, root_path)
+        key = Path(os.path.abspath(str(src_lex))) if src_lex.is_symlink() else src_res
+        if any(key == other or other in key.parents or key in other.parents
+               for other in resolved_paths):
+            raise _m11_error(400, "overlapping delete targets")
+        resolved_paths.append(key)
+        if not src_lex.is_symlink() and src_res.is_dir():
+            try:
+                non_empty = any(src_lex.iterdir())
+            except OSError as exc:
+                raise _m11_fs_error(exc, "delete", rel)
+            if non_empty and not recursive:
+                raise _m11_error(409, "directory is not empty: " + rel)
+        items.append((src_lex, rel))
+    deleted = []
+    for src_lex, rel in items:
+        try:
+            if src_lex.is_symlink() or not src_lex.is_dir():
+                os.unlink(str(src_lex))
+            elif recursive:
+                shutil.rmtree(str(src_lex))
+            else:
+                os.rmdir(str(src_lex))
+        except OSError as exc:
+            raise _m11_fs_error(exc, "delete", rel)
+        deleted.append(rel)
+    return {"ok": True, "op": "delete", "deleted": deleted, "count": len(deleted),
+            "root": str(root_path)}
 
 
 def _m11_left_pad(text, width):
@@ -320,7 +669,7 @@ def _m11_preview_block(preview, width, height, offset, pal, color_on):
 def render_m11_frame(listing, *, width=78, height=24, cursor=0, selected=None,
                      error="", active_panel=0, theme=None, color=None,
                      reverse=False, search="", preview=None, preview_offset=0,
-                     root_label=""):
+                     root_label="", notice="", prompt=None, menu_items=None):
     """M11 탭 터미널 본문: tui_page.m11_listing() 결과를 읽기 전용 듀얼 패널로 그린다.
 
     크롬·테두리·머리글·상태줄·단축키줄은 theme(기본 crt-green) 팔레트를 따르고,
@@ -347,7 +696,7 @@ def render_m11_frame(listing, *, width=78, height=24, cursor=0, selected=None,
     else:
         cursor = 0
 
-    top_left = " M11 · READ-ONLY  " + str((listing or {}).get("display_path") or "")
+    top_left = " M11 · WRITE  " + str((listing or {}).get("display_path") or "")
     top_right = str((listing or {}).get("volume") or "")
     rw = _disp_width(top_right)
     if rw and _disp_width(top_left) + rw + 1 <= width:
@@ -366,12 +715,24 @@ def render_m11_frame(listing, *, width=78, height=24, cursor=0, selected=None,
         status += "  Root:" + str(root_label)
     if search:
         status += "  Find:" + str(search)
-    if error:
+    if notice:
+        status = " " + str(notice) + "  " + status.lstrip()
+    if prompt is not None:
+        status = " " + str(prompt)
+        status_fg = pal["text_bright"]
+    elif error:
         status = " 오류: " + str(error)
-    status_fg = pal["down"] if error else pal["sel_fg"]
+        status_fg = pal["down"]
+    elif str(notice).startswith("오류"):
+        status_fg = pal["down"]
+    else:
+        status_fg = pal["sel_fg"]
     status_line = _m11_paint(_pad(_clip(status, width), width), pal["sel_bg"], status_fg, color_on, True)
     if preview is not None:
         menu_line = _m11_fit(_m11_menu_line(pal, color_on, M11_PREVIEW_MENU_ITEMS),
+                             width, pal["label_bg"], color_on)
+    elif menu_items is not None:
+        menu_line = _m11_fit(_m11_menu_line(pal, color_on, menu_items),
                              width, pal["label_bg"], color_on)
     else:
         menu_line = _m11_fit(_m11_menu_line(pal, color_on), width, pal["label_bg"], color_on)

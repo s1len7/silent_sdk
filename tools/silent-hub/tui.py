@@ -194,6 +194,8 @@ from tui_repo import (
     repo_size_summary,
 )
 from tui_m11 import (
+    M11_DELETE_MENU_ITEMS,
+    M11_OP_MENU_ITEMS,
     M11_TUI_SORT_LABELS,
     M11_TUI_SORTS,
     _load_tui_page_module,
@@ -201,14 +203,21 @@ from tui_m11 import (
     _m11_panel_side,
     find_m11_launcher,
     launch_m11,
+    m11_copy,
     m11_cycle_root,
+    m11_delete,
+    m11_dir_input,
     m11_invert_selection,
+    m11_mkdir,
+    m11_move,
+    m11_op_targets,
     m11_quick_jump,
+    m11_rename,
     m11_select_all,
     m11_toggle_reverse,
     render_m11_frame,
 )
-from tui_pages import PAGE_TITLES, handle_page_key, render_page_frame
+from tui_pages import PAGE_TITLES, find_page_service, handle_page_key, render_page_frame
 from tui_macros import render_macros_frame
 from tui_shell import (
     APP_SHELL_MENU_ITEMS,
@@ -326,7 +335,19 @@ WIN_VK_TO_KEY = {
     0x28: "down",       # VK_DOWN
     0x25: "left",       # VK_LEFT
     0x27: "right",      # VK_RIGHT
+    0x71: "f2",         # VK_F2 (M11 이름 변경)
     0x72: "f3",         # VK_F3 (M11 파일 미리보기)
+    0x74: "f5",         # VK_F5 (M11 복사)
+    0x75: "f6",         # VK_F6 (M11 이동)
+    0x76: "f7",         # VK_F7 (M11 폴더 만들기)
+    0x77: "f8",         # VK_F8 (M11 삭제)
+}
+# POSIX 이스케이프 시퀀스 → 키 이름(F1~F4·F5~F9 포함)
+POSIX_ESC_KEYS = {
+    "[A": "up", "[B": "down", "[D": "left", "[C": "right",
+    "OP": "f1", "OQ": "f2", "OR": "f3", "OS": "f4",
+    "[11~": "f1", "[12~": "f2", "[13~": "f3", "[14~": "f4",
+    "[15~": "f5", "[17~": "f6", "[18~": "f7", "[19~": "f8", "[20~": "f9",
 }
 WIN_POLL_INTERVAL_S = 0.002
 
@@ -549,13 +570,19 @@ def _read_key(timeout=1.0):
             if seq.startswith("[<"):
                 if seq[-1] in "Mm":
                     break
-            elif len(seq) >= 2:
+                continue
+            if seq.startswith("["):
+                # CSI는 파라미터(0-9;?) 뒤 마지막 바이트(@~)에서 끝난다
+                if len(seq) >= 2 and "@" <= seq[-1] <= "~":
+                    break
+                continue
+            if len(seq) >= 2:
                 break
         if seq.startswith("[<"):
             return _parse_sgr_mouse(seq)
         if not seq:
             return "esc"
-        return {"[A": "up", "[B": "down", "[D": "left", "[C": "right", "OR": "f3"}.get(seq, "")
+        return POSIX_ESC_KEYS.get(seq, "")
     if ch == "\t":
         return "tab"
     if ch in ("\x7f", "\x08"):
@@ -713,7 +740,7 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
     m11_listing_data = None
     m11_error = ""
     m11_active_panel = 0
-    # M11 1단계 읽기 전용 확장 상태: 루트 목록·빠른 찾기·미리보기
+    # M11 1단계(읽기 확장)·2단계(파일 쓰기) 상태: 루트 목록·빠른 찾기·미리보기·작업 모달
     m11_ext = {
         "root": str(repo_root),
         "roots": [],
@@ -723,6 +750,8 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
         "search_at": 0.0,
         "preview": None,
         "preview_offset": 0,
+        "op": None,
+        "notice": "",
     }
     # Macros 탭: 등록된 매크로 목록·검증 상태·기본 dry-run 미리보기(실제 실행은 확인 후)
     macros_view = False
@@ -793,6 +822,7 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
         m11_ext["search_mode"] = False
         m11_ext["preview"] = None
         m11_ext["preview_offset"] = 0
+        m11_ext["op"] = None
 
     def switch_m11_root(step):
         """'[' / ']' : 드라이브/루트 목록을 순환하고 새 루트를 다시 읽는다."""
@@ -827,6 +857,60 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
             }
         m11_ext["preview_offset"] = 0
         return None
+
+    def m11_op_prompt():
+        """진행 중인 파일 작업 모달의 상태줄 문구. 없으면 None."""
+        op = m11_ext.get("op")
+        if not op:
+            return None
+        kind = op.get("kind")
+        targets = list(op.get("targets") or [])
+        if kind == "delete":
+            names = ", ".join(targets[:3]) + (" …" if len(targets) > 3 else "")
+            tail = " (폴더는 내용까지 삭제)" if op.get("recursive") else ""
+            return f"삭제 확인: {names}{tail} — y 확인 / 다른 키 취소"
+        label = {"copy": "복사", "move": "이동", "mkdir": "폴더", "rename": "이름"}.get(kind, kind)
+        return f"{label} 대상 경로: {op.get('input') or ''}▏ (Enter 실행 · Esc 취소)"
+
+    def m11_reload_after_op():
+        m11_selected.clear()
+        m11_ext["search"] = ""
+        load_m11_listing(m11_path)
+
+    def m11_apply_op(kind, value, op):
+        """입력을 확정한 M11 파일 작업을 실행하고 결과를 m11_ext['notice']에 남긴다."""
+        root = m11_ext["root"]
+        targets = list(op.get("targets") or [])
+        try:
+            if kind == "copy":
+                res = m11_copy(targets, value, root=root)
+                notice = f"복사 {res.get('count', 0)}개 완료: {', '.join(res.get('copied') or [])}"
+            elif kind == "move":
+                res = m11_move(targets, value, root=root)
+                notice = f"이동 {res.get('count', 0)}개 완료: {', '.join(res.get('moved') or [])}"
+            elif kind == "mkdir":
+                res = m11_mkdir(value, root=root)
+                notice = "폴더 생성: " + str(res.get("path") or "")
+            elif kind == "rename":
+                res = m11_rename(targets[0], value, root=root) if targets else None
+                moved = ((res or {}).get("moved") or [""])[0]
+                notice = f"이름 변경: {targets[0]} → {moved}" if targets else "이름 변경 완료"
+            else:
+                notice = "알 수 없는 작업"
+        except Exception as err:
+            notice = "오류: " + str(getattr(err, "message", "") or err)
+        m11_ext["notice"] = notice
+        m11_reload_after_op()
+
+    def m11_apply_delete(targets, recursive):
+        try:
+            res = m11_delete(targets, root=m11_ext["root"], confirm=True,
+                             recursive=bool(recursive))
+            notice = f"삭제 {res.get('count', 0)}개 완료: {', '.join(res.get('deleted') or [])}"
+        except Exception as err:
+            notice = "오류: " + str(getattr(err, "message", "") or err)
+        m11_ext["notice"] = notice
+        m11_reload_after_op()
 
     def start_repo_scan():
         nonlocal repo_scanning, repo_error, repo_mod
@@ -940,12 +1024,14 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
     results = []  # (message, new_status or None, new_update_info or None)
     results_lock = threading.Lock()
 
-    def run_bg(fn):
+    def run_bg(fn, label=None):
         def work():
             try:
                 msg, new_status, new_update = fn()
             except Exception as err:
-                msg, new_status, new_update = f"failed: {err}", None, None
+                # 이름을 붙이면 완료 처리에서 그 작업의 안내만 지울 수 있다
+                prefix = f"{label}: failed" if label is not None else "failed"
+                msg, new_status, new_update = f"{prefix}: {err}", None, None
             with results_lock:
                 results.append((msg, new_status, new_update))
         threading.Thread(target=work, daemon=True).start()
@@ -982,13 +1068,13 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
             new_status = core.build_status(config_path, force=True, base_dir=base_dir, include_overview=False)
             return msg, new_status, None
         pending[svc_name] = True
-        run_bg(fn)
+        run_bg(fn, svc_name)
 
     def apply_view(view_name):
         """탭(core.VIEW_ORDER)과 내부 저장소 뷰로 TUI 화면 상태를 전환한다."""
         nonlocal nexus, screensaver, repo_size_view, m11_view, macros_view, settings_view, page_view
         nonlocal m11_cursor, ss_frame, nexus_minimized, nexus_focused, chat_drag_active
-        nonlocal macros_confirm_apply, macros_message
+        nonlocal macros_confirm_apply, macros_message, page_selected, page_message
         chat_drag_active = False
         view_name = APP_SHELL_VIEW_ALIASES.get(view_name, view_name)
         nexus = view_name == "nexus"
@@ -1004,6 +1090,9 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
                 macros_message = ""
             macros_confirm_apply = False
         page_view = view_name if view_name in PAGE_TITLES else None
+        # 페이지를 옮기면 이전 페이지에서 남긴 선택과 안내 문구를 버린다
+        page_selected = 0
+        page_message = ""
         if nexus:
             # 전환키로 Nexus에 들어오면 포커스가 없어 채팅창이 1줄 바(최소화)로 접힌다
             nexus_minimized = True
@@ -1132,11 +1221,18 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
                     status = new_status
                 if new_update is not None:
                     update_info = new_update
-                if refreshing and (new_status is not None or (msg and msg.startswith("failed:"))):
+                if refreshing and (msg == "Refreshed" or (msg and msg.startswith("failed:"))):
                     refreshing = False
+                    if page_message == "새로고침 중":
+                        # 성공하면 키 안내로 돌아가고, 실패는 페이지 안내로 남긴다
+                        page_message = "" if msg == "Refreshed" else msg
                 for name in list(pending):
-                    if msg.startswith(name + ":") or msg.startswith("failed:"):
+                    if msg.startswith(name + ":"):
                         pending.pop(name, None)
+                        if ": failed: " in msg:
+                            page_message = msg
+                        elif page_message in (f"{name}: Processing...", f"{name}: 처리 중"):
+                            page_message = ""
             for svc in status.get("services") or []:
                 svc["pending"] = svc["name"] in pending
             _sandbox = status.get("sandbox")
@@ -1410,6 +1506,12 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
                     preview=m11_ext["preview"],
                     preview_offset=m11_ext["preview_offset"],
                     root_label=root_label,
+                    notice=m11_ext.get("notice") or "",
+                    prompt=m11_op_prompt(),
+                    menu_items=(None if m11_ext.get("op") is None else
+                                (M11_DELETE_MENU_ITEMS
+                                 if m11_ext["op"].get("kind") == "delete"
+                                 else M11_OP_MENU_ITEMS)),
                 )
                 main_view = "m11"
             else:
@@ -1469,7 +1571,7 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
                 ime_lang = "EN"
             kl = normalize_hotkey(key)
             step = view_switch_step(key, keybindings)
-            if step is not None:
+            if step is not None and not (m11_view and m11_ext.get("op") is not None):
                 cur_view = (page_view or ("macros" if macros_view else "settings" if settings_view
                                           else "m11" if m11_view else "monitor"))
                 apply_view(core.step_view(cur_view, step))
@@ -1624,6 +1726,35 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
                 continue
             if m11_view:
                 entries = (m11_listing_data or {}).get("entries") or []
+                # 파일 작업 입력·삭제 확인 모달이 열려 있으면 그 키만 처리한다
+                op = m11_ext.get("op")
+                if op is not None:
+                    kind = op.get("kind")
+                    if kind == "delete":
+                        targets = list(op.get("targets") or [])
+                        recursive = bool(op.get("recursive"))
+                        m11_ext["op"] = None
+                        if key in ("y", "Y"):
+                            m11_apply_delete(targets, recursive)
+                        else:
+                            m11_ext["notice"] = "삭제 취소"
+                        continue
+                    if key == "esc":
+                        m11_ext["op"] = None
+                        m11_ext["notice"] = "취소"
+                        continue
+                    if key == "enter":
+                        value = str(op.get("input") or "")
+                        m11_ext["op"] = None
+                        m11_apply_op(kind, value, op)
+                        continue
+                    if key == "backspace":
+                        op["input"] = str(op.get("input") or "")[:-1]
+                        continue
+                    if key and len(key) == 1 and key.isprintable() and key != "\t":
+                        op["input"] = str(op.get("input") or "") + key
+                        continue
+                    continue
                 # 미리보기 창이 열려 있으면 닫기·스크롤만 처리한다
                 if m11_ext["preview"] is not None:
                     preview_data = m11_ext["preview"]
@@ -1698,6 +1829,52 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
                     continue
                 if key == "tab":
                     m11_active_panel = (m11_active_panel + 1) % 2
+                    continue
+                # 2단계 파일 작업: c/F5 복사, m/F6 이동, K/F7 폴더, R/F2 이름, d/F8 삭제(확인 후)
+                if key == "f5" or kl == "c":
+                    targets = m11_op_targets(entries, m11_cursor, m11_selected)
+                    if not targets:
+                        message = "복사할 항목이 없습니다."
+                    else:
+                        m11_ext["op"] = {"kind": "copy", "targets": targets,
+                                         "input": m11_dir_input(m11_path)}
+                        m11_ext["notice"] = ""
+                    continue
+                if key == "f6" or kl == "m":
+                    targets = m11_op_targets(entries, m11_cursor, m11_selected)
+                    if not targets:
+                        message = "이동할 항목이 없습니다."
+                    else:
+                        m11_ext["op"] = {"kind": "move", "targets": targets,
+                                         "input": m11_dir_input(m11_path)}
+                        m11_ext["notice"] = ""
+                    continue
+                if key == "f7" or key == "K":
+                    m11_ext["op"] = {"kind": "mkdir", "targets": [],
+                                     "input": m11_dir_input(m11_path)}
+                    m11_ext["notice"] = ""
+                    continue
+                if key == "f2" or key == "R":
+                    entry = entries[m11_cursor] if entries and 0 <= m11_cursor < len(entries) else None
+                    if not entry or entry.get("is_up"):
+                        message = "이름을 바꿀 항목이 없습니다."
+                    else:
+                        rel = str(entry.get("rel") or entry.get("name") or "")
+                        m11_ext["op"] = {"kind": "rename", "targets": [rel],
+                                         "input": str(entry.get("name") or "")}
+                        m11_ext["notice"] = ""
+                    continue
+                if key == "f8" or kl == "d":
+                    targets = m11_op_targets(entries, m11_cursor, m11_selected)
+                    if not targets:
+                        message = "삭제할 항목이 없습니다."
+                    else:
+                        picked = set(targets)
+                        recursive = any(e.get("is_dir") and str(e.get("rel") or "") in picked
+                                        for e in entries)
+                        m11_ext["op"] = {"kind": "delete", "targets": targets,
+                                         "recursive": recursive}
+                        m11_ext["notice"] = ""
                     continue
                 if kl == "j" or key == "down":
                     if entries:
@@ -1831,8 +2008,13 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
                 if page_action:
                     kind, value = page_action
                     if kind == "toggle":
-                        svc = next((x for x in services if x["name"] == value), None)
-                        if svc is not None and value not in pending:
+                        # Monitor 필터(query)와 무관하게 status의 서비스·샌드박스에서 대상 찾기
+                        svc = find_page_service(status, value)
+                        if svc is None:
+                            page_message = f"{value}: 서비스를 찾을 수 없음"
+                        elif value in pending:
+                            page_message = f"{value}: 처리 중"
+                        else:
                             service_action(
                                 "start" if svc.get("sandbox") or not svc.get("alive")
                                 else "stop", value)

@@ -38,7 +38,7 @@
 - Setup: [scripts/setup-superpowers.ps1](../scripts/setup-superpowers.ps1) ([Superpowers](https://github.com/obra/superpowers) 스킬·플러그인을 설치된 에이전트에 맞는 방식으로 설치)
   - Claude Code: 공식 마켓플레이스에서 `superpowers` 플러그인을 프로젝트 범위로 설치
   - OpenCode: `superpowers`를 플러그인으로 설치
-  - Kilo·Devin CLI·OpenClaw: 공식 플러그인이 없어 스킬만 `npx skills`로 설치 (OpenCode·Kilo는 `~\.agents\skills`, Devin CLI는 공용 `~\.agents\skills`를 읽음, OpenClaw는 `~\.openclaw\skills`)
+  - Kilo·Devin CLI·OpenClaw: 공식 플러그인이 없어 스킬만 `npx skills`로 저장소 `.agents\skills`(프로젝트 범위)에 설치 (Devin CLI도 이 공용 폴더를 읽음)
   - 다시 실행 시: 각 에이전트의 플러그인이 설정에 있고 스킬 폴더에 `SKILL.md`가 모두 있으면 건너뜀. 빠진 부분만 설치
 - 텔레메트리: 스킬·플러그인 자체는 텔레메트리가 없음. 설치 도구 `npx skills`의 익명 사용 데이터 전송은 `DISABLE_TELEMETRY=1`로 끄고 실행
   - 업데이트: Claude Code `claude plugin update superpowers@claude-plugins-official`, OpenCode `opencode plugin update`, `npx skills update -p`(저장소 루트에서)
@@ -59,7 +59,7 @@
 
 - Setup: [scripts/setup-anthropic-skills.ps1](../scripts/setup-anthropic-skills.ps1) ([Anthropic 스킬](https://github.com/anthropics/skills)을 설치된 에이전트에 맞는 방식으로 설치)
   - Claude Code: 공식 마켓플레이스에서 `document-skills`, `example-skills` 플러그인을 프로젝트 범위로 설치
-  - OpenCode·Kilo·Devin CLI·OpenClaw: `npx skills`로 설치 (OpenCode·Kilo는 `~\.agents\skills`, Devin CLI는 공용 `~\.agents\skills`를 읽음, OpenClaw는 `~\.openclaw\skills`)
+  - OpenCode·Kilo·Devin CLI·OpenClaw: `npx skills`로 저장소 `.agents\skills`(프로젝트 범위)에 설치 (Devin CLI도 이 공용 폴더를 읽음)
   - 스킬 구성: `document-skills`의 xlsx·docx·pptx·pdf와 `example-skills`의 12개 스킬. 문서 스킬은 처음 사용할 때 필요한 Python·npm 패키지를 설치해야 할 수 있음
   - 다시 실행 시: Claude Code 플러그인이 설치돼 있고 스킬 폴더에 `SKILL.md`가 모두 있으면 건너뜀. 빠진 부분만 설치
 - 텔레메트리: 스킬 자체는 텔레메트리가 없음. 설치 도구 `npx skills`의 익명 사용 데이터 전송은 `DISABLE_TELEMETRY=1`로 끄고 실행
@@ -79,7 +79,7 @@
   - Codex: `codex plugin marketplace add mattpocock/skills` 후 `codex plugin add mattpocock-skills@mattpocock`
   - Copilot CLI: `copilot plugin marketplace add mattpocock/skills` 후 `copilot plugin install mattpocock-skills@mattpocock`, `~\.copilot\settings.json`의 `extraKnownMarketplaces.mattpocock` 등록
   - Gemini CLI: `gemini skills install https://github.com/mattpocock/skills.git --path skills/engineering`와 `--path skills/productivity` (업데이트도 같은 명령 재실행)
-  - OpenCode·Kilo·Devin CLI·OpenClaw: `npx skills`로 27종을 전역(`~\.agents\skills`, OpenClaw는 `~\.openclaw\skills`)에 설치. Devin CLI는 공용 `~\.agents\skills`를 읽어 그 폴더에 설치
+  - OpenCode·Kilo·Devin CLI·OpenClaw: `npx skills`로 27종을 저장소 `.agents\skills`(프로젝트 범위)에 설치. Devin CLI도 이 공용 폴더를 읽음
   - 다시 실행 시: Claude Code·Codex·Copilot CLI는 플러그인 목록에 있고, OpenCode·Kilo·Devin CLI·OpenClaw는 각 폴더에 27개 `SKILL.md`가 있으면 건너뜀. Gemini CLI는 매번 두 폴더를 다시 설치(업데이트)
 - 텔레메트리: 스킬 자체는 텔레메트리가 없음. 설치 도구 `npx skills`의 익명 사용 데이터 전송은 `DISABLE_TELEMETRY=1`·`DO_NOT_TRACK=1`로 끄고 실행
 - 업데이트: Claude Code `claude plugin update mattpocock-skills@claude-plugins-official`, Codex·Copilot CLI는 설치 명령 재실행, Gemini CLI는 `gemini skills install` 재실행, `npx skills update -p`(저장소 루트에서)
@@ -189,7 +189,7 @@
 
 - Setup: [scripts/setup-agent-browser.ps1](../scripts/setup-agent-browser.ps1) (Vercel Labs의 브라우저 자동화 CLI와 에이전트 스킬 설치. 에이전트 설치가 끝난 뒤 실행)
   - CLI: `npm install -g agent-browser@latest`, 이어서 `agent-browser install`로 Chrome for Testing 다운로드 (이미 받았으면 건너뜀). Node.js가 없으면 실패로 안내 (setup-nodejs 먼저 실행)
-  - 스킬: OpenCode·Kilo가 같이 읽는 `~\.agents\skills`와 OpenClaw `~\.openclaw\skills`에 `npx skills add vercel-labs/agent-browser`로 설치. Claude Code는 플러그인 `agent-browser@agent-browser`로 설치
+  - 스킬: OpenCode·Kilo·OpenClaw가 읽는 저장소 `.agents\skills`(프로젝트 범위)에 `npx skills add vercel-labs/agent-browser`로 설치. Claude Code는 플러그인 `agent-browser@agent-browser`로 프로젝트 범위 설치
   - 다시 실행 시: CLI와 각 에이전트의 스킬이 모두 있으면 건너뜀. 빠진 것만 설치
 - 텔레메트리: 텔레메트리가 없어 끌 것이 없음
   - 업데이트: `npm i -g agent-browser@latest` 후 `agent-browser install`, 스킬은 `npx skills update -p`(저장소 루트에서), Claude Code는 `claude plugin update agent-browser@agent-browser`
@@ -251,6 +251,6 @@ irm https://reasonmachines.com/network/install.ps1 | iex
   - 보장값: `sdk=opencode`(무료 OpenCode 경로, 모델 `big-pickle`), `hide_credentials=true`(쿠키·토큰을 모델에게 가림), `agent_provider=chrome-mcp`, `output_language=python`. 템플릿은 `tools/reverse-api-engineer/config.json`
 - 데이터 위치: 저장소 밖 `~/.reverse-api/`만 사용. 기록(HAR)과 생성 클라이언트 `.env`에 쿠키·토큰이 평문으로 남아 공개 저장소 안에 두지 않음. 다룬 뒤에는 `reverse-api-engineer purge`로 기록 삭제
 - 텔레메트리: 자체 코드에 없음(2026-12-29 격리 실측). 모델 호출은 설정한 에이전트 쪽으로 나감
-- 에이전트 스킬: `npx skills add kalil0321/reverse-api-engineer -g`로 전역(`~/.agents/skills/reverse-api-engineer`)에 함께 설치. 설치기 텔레메트리는 `DISABLE_TELEMETRY=1`·`DO_NOT_TRACK=1`로 끔
+- 에이전트 스킬: 저장소 루트에서 `npx skills add kalil0321/reverse-api-engineer -a '*' -y`(프로젝트 범위)로 저장소 `.agents\skills\reverse-api-engineer`에 함께 설치. 설치기 텔레메트리는 `DISABLE_TELEMETRY=1`·`DO_NOT_TRACK=1`로 끔
 - 사용법: `reverse-api-engineer agent --headless -u <url> -p "<원하는 것>"` 또는 `tools\reverse-api-engineer\rae.ps1` 래퍼. 실제 탐색에는 Node.js/npx와 Chrome 필요
 - 한계: 실제 탐색·클라이언트 생성은 미확인(설치·dry-run까지 실측). 자격증명 가리기는 스크린샷·도구 오류로 새어 나갈 수 있음

@@ -590,21 +590,22 @@ class M11PageWiringTest(unittest.TestCase):
     def _section(self):
         return PAGE[PAGE.index('<div id="m11">'):PAGE.index('<div id="settings">')]
 
-    def test_m11_tab_is_read_only_without_fake_buttons(self):
+    def test_m11_tab_is_safe_write_with_confirmed_delete(self):
         sec = self._section()
-        self.assertIn("READ-ONLY", sec)
-        self.assertIn("읽기 전용", sec)
-        # m11 컨트롤 버튼은 정렬 5개 + 방향·숨김·새로고침뿐이다(복사·이동·삭제 버튼 없음)
+        self.assertIn("SAFE WRITE", sec)
+        self.assertIn("확인 후", sec)
+        self.assertIn('id="m11Op"', sec)
+        # m11 컨트롤 버튼은 정렬 5개 + 방향·숨김·새로고침 + 작업 모달 확인/취소뿐이다
         buttons = re.findall(r"<button([^>]*)>([^<]*)</button>", sec)
-        self.assertEqual(len(buttons), 8)
+        self.assertEqual(len(buttons), 10)
         for attrs, label in buttons:
-            self.assertRegex(attrs.strip(), r'^(data-m11-sort="[a-z]+"|id="m11(Rev|Hidden|Refresh)")$', label)
-        for banned in ("복사", "이동", "삭제", "Mkdir", "Rename"):
-            for attrs, label in buttons:
-                self.assertNotIn(banned, label)
-        # 안내 문구에 미지원 기능이 터미널 m11 소관임을 적는다
-        self.assertIn("F5/Alt-C", sec)
-        self.assertIn("F8/Alt-D", sec)
+            self.assertRegex(attrs.strip(),
+                             r'^(data-m11-sort="[a-z]+"|id="m11(Rev|Hidden|Refresh|OpOk|OpCancel)")$',
+                             label)
+        # 안내 문구에 2단계 파일 조작 키와 루트 경계를 적는다
+        self.assertIn("c · F5", sec)
+        self.assertIn("d · F8", sec)
+        self.assertIn("루트 경계", sec)
 
     def test_m11_wiring_uses_single_api_and_theme_colors(self):
         # data-view 버튼은 page_html()이 __VIEW_TABS__ 자리표시자에 채운다
@@ -670,7 +671,7 @@ class M11TuiAndWebSchemaTest(unittest.TestCase):
                 self.assertLessEqual(tui._disp_width(ln), width)
             plain = tui.ANSI_RE.sub("", frame)
             self.assertIn("M11", plain)
-            self.assertIn("READ-ONLY", plain)
+            self.assertIn("WRITE", plain)
             self.assertIn("README", plain)
             self.assertIn("MD", plain)
             self.assertIn("docs", plain)

@@ -8,11 +8,13 @@ var m11 = {
   searchAt: 0,
   rootPath: '',
   rootIndex: 0,
+  rootGen: 0,
   roots: [],
   preview: null,
+  op: null,
   panels: [
-    { path: '', data: null, cursor: 0, selected: new Set(), error: '', loading: false },
-    { path: '', data: null, cursor: 0, selected: new Set(), error: '', loading: false },
+    { path: '', data: null, cursor: 0, selected: new Set(), error: '', loading: false, seq: 0 },
+    { path: '', data: null, cursor: 0, selected: new Set(), error: '', loading: false, seq: 0 },
   ],
 };
 const M11SORT = { name: 'Name', ext: 'Ext', size: 'Size', date: 'Date', none: 'None' };
@@ -80,10 +82,15 @@ function m11Qs(path) {
 async function m11Load(index, path, focusName) {
   if (!m11) return;
   const p = m11.panels[index];
+  const gen = m11.rootGen;
+  const seq = (p.seq || 0) + 1;
+  p.seq = seq;
   p.loading = true;
   try {
     const r = await fetch('/api/m11/list?' + m11Qs(path || ''));
     const d = await r.json();
+    // 더 새 요청이 떴거나 루트 선택이 바뀌었으면 이전 응답은 버린다(낡은 루트로 되돌리지 않음)
+    if (seq !== p.seq || gen !== m11.rootGen) return;
     if (!r.ok) throw new Error(d.error || r.status);
     p.data = d; p.path = d.path || ''; p.error = '';
     if (Array.isArray(d.roots)) m11.roots = d.roots;
@@ -97,6 +104,7 @@ async function m11Load(index, path, focusName) {
     p.selected.clear();
     document.getElementById('m11Msg').textContent = '';
   } catch (e) {
+    if (seq !== p.seq || gen !== m11.rootGen) return;
     p.error = e.message;
     document.getElementById('m11Msg').textContent = '읽기 실패: ' + e.message;
   }
@@ -216,7 +224,9 @@ function m11Render() {
     '<span class="k">Enter</span>=Open  <span class="k">BS</span>=Parent  <span class="k">Space</span>=Select  ' +
     '<span class="k">*</span>=Invert  <span class="k">a/Alt-U</span>=All  <span class="k">o</span>=Sort dir  ' +
     '<span class="k">/</span>=Find  <span class="k">^L/n</span>=Next  <span class="k">v/F3</span>=Preview  ' +
-    '<span class="k">[ ]</span>=Root  <span class="k">H</span>=Hidden  <span class="k">Esc</span>=Clear';
+    '<span class="k">[ ]</span>=Root  <span class="k">H</span>=Hidden  <span class="k">c/F5</span>=Copy  ' +
+    '<span class="k">m/F6</span>=Move  <span class="k">R/F2</span>=Rename  <span class="k">K/F7</span>=Mkdir  ' +
+    '<span class="k">d/F8</span>=Delete  <span class="k">Esc</span>=Clear';
 }
 function m11ClearSearch() {
   m11.search = '';
@@ -271,8 +281,7 @@ function m11InvertSelect() {
   m11Render();
 }
 function m11ReloadBoth() {
-  m11Load(0, m11.panels[0].path);
-  m11Load(1, m11.panels[1].path);
+  return Promise.all([m11Load(0, m11.panels[0].path), m11Load(1, m11.panels[1].path)]);
 }
 function m11QuickIndices(entries, query) {
   const needle = String(query || '').trim().toLowerCase();
@@ -319,11 +328,13 @@ function m11CycleRoot(step) {
   const n = m11.roots.length;
   m11.rootIndex = ((m11.rootIndex + (step >= 0 ? 1 : -1)) % n + n) % n;
   m11.rootPath = m11.roots[m11.rootIndex].path;
+  m11.rootGen = (m11.rootGen || 0) + 1;
   m11.search = '';
   m11.searchAt = 0;
   const searchInput = document.getElementById('m11Search');
   if (searchInput) searchInput.value = '';
   for (const p of m11.panels) { p.path = ''; p.cursor = 0; p.selected.clear(); p.error = ''; p.data = null; }
+  if (m11.op) m11CloseOp();
   m11ClosePreview();
   m11Load(0, '');
   m11Load(1, '');
@@ -332,6 +343,120 @@ function m11ClosePreview() {
   m11.preview = null;
   const el = document.getElementById('m11Preview');
   if (el) el.style.display = 'none';
+}
+function m11OpTargets() {
+  const p = m11.panels[m11.active];
+  const entries = (p.data && p.data.entries) || [];
+  const valid = new Set(entries.filter(e => !e.is_up).map(e => String(e.rel || '')));
+  valid.delete('');
+  const picked = Array.from(p.selected).filter(r => valid.has(r));
+  if (picked.length) return picked;
+  const cur = entries[p.cursor];
+  if (cur && !cur.is_up && valid.has(String(cur.rel || ''))) return [String(cur.rel)];
+  return [];
+}
+function m11DirInput() {
+  const p = m11.panels[m11.active];
+  const base = String(p.path || '').replace(/^\/+|\/+$/g, '');
+  return base ? base + '/' : './';
+}
+function m11OpenOp(kind, targets, input) {
+  const p = m11.panels[m11.active];
+  const entries = (p.data && p.data.entries) || [];
+  const dirSet = new Set(entries.filter(e => e.is_dir && !e.is_up).map(e => String(e.rel || '')));
+  const recursive = (targets || []).some(r => dirSet.has(r));
+  m11.op = { kind, targets: targets || [], input: input || '', recursive, root: m11.rootPath || '' };
+  const el = document.getElementById('m11Op');
+  const title = document.getElementById('m11OpTitle');
+  const text = document.getElementById('m11OpText');
+  const inp = document.getElementById('m11OpInput');
+  const hint = document.getElementById('m11OpHint');
+  const ok = document.getElementById('m11OpOk');
+  if (kind === 'delete') {
+    title.textContent = '삭제 확인';
+    hint.textContent = 'Enter/y 확인 · Esc 취소';
+    text.textContent = '정말 삭제할까요? ' + m11.op.targets.join(', ') +
+      (recursive ? ' (폴더는 내용까지 삭제)' : '');
+    inp.style.display = 'none';
+    ok.textContent = '삭제';
+  } else {
+    const label = { copy: '복사', move: '이동', mkdir: '폴더 만들기', rename: '이름 변경' }[kind] || kind;
+    title.textContent = label + (m11.op.targets.length ? ': ' + m11.op.targets.join(', ') : '');
+    hint.textContent = 'Enter 확인 · Esc 취소';
+    text.textContent = kind === 'mkdir' ? '새 폴더 경로:' : kind === 'rename' ? '새 이름:' : '대상 경로:';
+    inp.style.display = '';
+    inp.value = m11.op.input || '';
+    ok.textContent = '확인';
+  }
+  el.style.display = 'flex';
+  document.getElementById('m11Msg').textContent = '';
+  if (kind === 'delete') ok.focus();
+  else { inp.focus(); inp.select(); }
+}
+function m11CloseOp() {
+  m11.op = null;
+  const el = document.getElementById('m11Op');
+  if (el) el.style.display = 'none';
+  const inp = document.getElementById('m11OpInput');
+  if (inp) inp.blur();
+}
+function m11OpStart(kind) {
+  const targets = kind === 'mkdir' ? [] : m11OpTargets();
+  if (kind !== 'mkdir' && !targets.length) {
+    document.getElementById('m11Msg').textContent = '작업할 항목이 없습니다.';
+    m11Render();
+    return;
+  }
+  if (kind === 'rename') {
+    const p = m11.panels[m11.active];
+    const entries = (p.data && p.data.entries) || [];
+    const entry = entries[p.cursor];
+    if (!entry || entry.is_up) return;
+    m11OpenOp('rename', [String(entry.rel || entry.name)], String(entry.name || ''));
+    return;
+  }
+  m11OpenOp(kind, targets, m11DirInput());
+}
+async function m11SubmitOp() {
+  const op = m11.op;
+  if (!op) return;
+  const inp = document.getElementById('m11OpInput');
+  const value = inp ? inp.value : '';
+  m11CloseOp();
+  const payload = { root: op.root || '' };
+  let path = '/api/m11/';
+  if (op.kind === 'copy' || op.kind === 'move') {
+    payload.src = op.targets; payload.dest = value; path += op.kind;
+  } else if (op.kind === 'mkdir') {
+    payload.dest = value; path += 'mkdir';
+  } else if (op.kind === 'rename') {
+    const name = String(value || '').trim();
+    if (!name || name === '.' || name === '..' || name.includes('/') || name.includes('\\')) {
+      document.getElementById('m11Msg').textContent = '이름이 올바르지 않습니다.';
+      return;
+    }
+    payload.src = op.targets[0] || ''; payload.name = name; path += 'rename';
+  } else if (op.kind === 'delete') {
+    payload.src = op.targets; payload.confirm = true; payload.recursive = !!op.recursive;
+    path += 'delete';
+  }
+  const q = new URLSearchParams();
+  if (token) q.set('t', token);
+  let message = '';
+  try {
+    const r = await fetch(path + (q.toString() ? '?' + q.toString() : ''), {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error || r.status);
+    const label = { copy: '복사', move: '이동', mkdir: '폴더 생성', rename: '이름 변경', delete: '삭제' }[op.kind] || op.kind;
+    message = label + ' 완료';
+  } catch (err) {
+    message = '작업 실패: ' + err.message;
+  }
+  await m11ReloadBoth();
+  document.getElementById('m11Msg').textContent = message;
 }
 async function m11OpenPreview() {
   const p = m11.panels[m11.active];
@@ -378,6 +503,19 @@ function m11PreviewScroll(lines) {
 }
 function m11Key(e) {
   const k = e.key;
+  if (m11.op) {
+    if (m11.op.kind === 'delete') {
+      if (k === 'y' || k === 'Y' || k === 'Enter') { e.preventDefault(); m11SubmitOp(); return true; }
+      if (k === 'Escape') {
+        m11CloseOp();
+        document.getElementById('m11Msg').textContent = '삭제 취소';
+      }
+      e.preventDefault();
+      return true;
+    }
+    if (k === 'Escape') { e.preventDefault(); m11CloseOp(); return true; }
+    return true;
+  }
   if (m11.preview) {
     if (k === 'Escape' || k === 'v' || k === 'V' || k === 'F3') { m11ClosePreview(); e.preventDefault(); return true; }
     if (k === 'ArrowDown' || k === 'j') { m11PreviewScroll(1); e.preventDefault(); return true; }
@@ -391,6 +529,13 @@ function m11Key(e) {
   }
   const p = m11.panels[m11.active];
   const entries = (p.data && p.data.entries) || [];
+  if (!e.ctrlKey && !e.metaKey && !e.altKey) {
+    if (k === 'F5' || k === 'c' || k === 'C') { m11OpStart('copy'); e.preventDefault(); return true; }
+    if (k === 'F6' || k === 'm' || k === 'M') { m11OpStart('move'); e.preventDefault(); return true; }
+    if (k === 'F7' || k === 'K') { m11OpStart('mkdir'); e.preventDefault(); return true; }
+    if (k === 'F2' || k === 'R') { m11OpStart('rename'); e.preventDefault(); return true; }
+    if (k === 'F8' || k === 'd' || k === 'D') { m11OpStart('delete'); e.preventDefault(); return true; }
+  }
   if ((e.ctrlKey || e.metaKey) && (k === 'l' || k === 'L')) { m11NextMatch(); e.preventDefault(); return true; }
   if (k === 'ArrowUp' || k === 'k') { p.cursor = Math.max(0, p.cursor - 1); m11Render(); e.preventDefault(); return true; }
   if (k === 'ArrowDown' || k === 'j') { p.cursor = Math.min(entries.length - 1, p.cursor + 1); m11Render(); e.preventDefault(); return true; }
@@ -468,6 +613,18 @@ if (m11SearchInput) {
     }
   });
 }
+const m11OpInput = document.getElementById('m11OpInput');
+if (m11OpInput) {
+  m11OpInput.addEventListener('keydown', e => {
+    e.stopPropagation();
+    if (e.key === 'Enter') { e.preventDefault(); m11SubmitOp(); }
+    else if (e.key === 'Escape') { e.preventDefault(); m11CloseOp(); }
+  });
+}
+const m11OpOk = document.getElementById('m11OpOk');
+if (m11OpOk) m11OpOk.onclick = () => m11SubmitOp();
+const m11OpCancel = document.getElementById('m11OpCancel');
+if (m11OpCancel) m11OpCancel.onclick = () => m11CloseOp();
 document.getElementById('m11Panels').addEventListener('click', e => {
   const panelEl = e.target.closest('.m11panel');
   if (!panelEl) return;

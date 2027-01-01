@@ -87,7 +87,7 @@ function Register-Mcp {
 
 function Get-ClaudePluginId {
     param([string]$Claude)
-    $result = Invoke-Captured $Claude @('plugin', 'list', '--json')
+    $result = Invoke-Captured $Claude @('plugin', 'list', '--json') -WorkingDirectory $repoRoot
     if ($result.Code -ne 0) { throw "claude plugin list failed: $($result.Err.Trim())" }
     $text = $result.Out.Trim()
     if (-not $text) { return @() }
