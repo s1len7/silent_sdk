@@ -7,11 +7,11 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class StalePathRegressionTest(unittest.TestCase):
-    def test_poll_worker_default_relay_config_path_points_to_silent_tray(self):
+    def test_poll_worker_default_relay_config_path_points_to_silent_hub(self):
         worker = ROOT / "tools" / "agent-auto-resume" / "poll-worker.ps1"
         text = worker.read_text(encoding="utf-8-sig")
-        self.assertIn("'..\\silent-tray\\agent-bridge\\config.json'", text)
-        bridge_dir = (worker.parent / ".." / "silent-tray" / "agent-bridge").resolve()
+        self.assertIn("'..\\silent-hub\\agent-bridge\\config.json'", text)
+        bridge_dir = (worker.parent / ".." / "silent-hub" / "agent-bridge").resolve()
         self.assertTrue((bridge_dir / "config.example.json").is_file())
 
 

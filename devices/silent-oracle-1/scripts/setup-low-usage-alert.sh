@@ -36,9 +36,9 @@ if [ -f "$STATE" ] && [ "$(cat "$STATE")" = "$today" ]; then
   echo "already alerted today"
   exit 0
 fi
-if [ -f ~/silent_sdk/tools/silent-tray/agent-bridge/telegram/telegram_bridge.py ] && command -v python3 >/dev/null 2>&1; then
+if [ -f ~/silent_sdk/tools/silent-hub/agent-bridge/telegram/telegram_bridge.py ] && command -v python3 >/dev/null 2>&1; then
   msg="[silent-oracle-1] 사용률 낮음: CPU ${cpu}%, 메모리 ${mem}% (기준 ${THRESHOLD}% 미만). 유휴 회수 조건에 가까워질 수 있습니다."
-  if python3 ~/silent_sdk/tools/silent-tray/agent-bridge/telegram/telegram_bridge.py --send "$msg" --env-file ~/.telegram-notify; then
+  if python3 ~/silent_sdk/tools/silent-hub/agent-bridge/telegram/telegram_bridge.py --send "$msg" --env-file ~/.telegram-notify; then
     echo "$today" > "$STATE"
     exit 0
   fi

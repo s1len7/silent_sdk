@@ -1,0 +1,291 @@
+{
+  "appName": "silent-hub",
+  "taskName": "silent-hub",
+  "pollSeconds": 60,
+  "services": [
+    {
+      "name": "Happy CLI Daemon",
+      "process": "node",
+      "match": "happy\\dist\\index.mjs daemon",
+      "port": 0,
+      "task": "",
+      "source": "tools/happy",
+      "launch": {
+        "file": "powershell",
+        "args": "-NoProfile -ExecutionPolicy Bypass -File ..\\happy\\run-happy-daemon.ps1"
+      }
+    },
+    {
+      "name": "pickle@remote-bridge",
+      "process": "python",
+      "match": "remote-mcp",
+      "port": 8790,
+      "task": "",
+      "source": "tools/silent-hub/remote-mcp",
+      "launch": {
+        "file": "powershell",
+        "args": "-NoProfile -ExecutionPolicy Bypass -File remote-mcp\\run.ps1 -Supervise"
+      }
+    },
+    {
+      "name": "PhoneBox NAS Tunnel",
+      "process": "ssh",
+      "match": "8770",
+      "port": 8770,
+      "task": "PhoneBox NAS Tunnel"
+    },
+    {
+      "name": "Freebuff Bridge",
+      "process": "node",
+      "match": "server.ts",
+      "port": 7799,
+      "task": "",
+      "launch": {
+        "file": "cmd",
+        "args": "/c agent-bridge\\freebuff-bridge.cmd"
+      }
+    },
+    {
+      "name": "agent-bridge",
+      "process": "pythonw",
+      "match": "middleware",
+      "port": 14674,
+      "task": "",
+      "launch": {
+        "file": "pythonw",
+        "args": "agent-bridge\\middleware.py --config agent-bridge\\config.json"
+      }
+    },
+    {
+      "name": "slack@agent-bridge",
+      "process": "node",
+      "match": "agent-bridge\\slack\\bridge.mjs",
+      "port": 0,
+      "task": "",
+      "source": "tools/silent-hub/agent-bridge/slack",
+      "launch": {
+        "file": "powershell",
+        "args": "-NoProfile -ExecutionPolicy Bypass -File agent-bridge\\slack\\run-profile-bridge.ps1 -BotProfile relay"
+      }
+    },
+    {
+      "name": "agentpeerchat@agent-bridge",
+      "process": "python",
+      "match": "bridge.py --profile all",
+      "port": 0,
+      "task": "",
+      "source": "tools/silent-hub/agent-bridge/agentpeerchat"
+    },
+    {
+      "name": "discord@agent-bridge",
+      "process": "python",
+      "match": "discord",
+      "port": 0,
+      "task": "",
+      "source": "tools/silent-hub/agent-bridge/discord",
+      "launch": {
+        "file": "powershell",
+        "args": "-NoProfile -ExecutionPolicy Bypass -File agent-bridge\\discord\\run.ps1 -BotProfile all -ConfigPath config.json"
+      }
+    },
+    {
+      "name": "reason@agent-bridge",
+      "process": "python",
+      "match": "agent-bridge\\reason\\bridge.py",
+      "port": 0,
+      "task": "",
+      "source": "tools/silent-hub/agent-bridge/reason",
+      "launch": {
+        "file": "powershell",
+        "args": "-NoProfile -ExecutionPolicy Bypass -File agent-bridge\\reason\\run.ps1"
+      }
+    },
+    {
+      "name": "youtube-ad-skip",
+      "process": "powershell",
+      "match": "youtube-ad-skip.ps1",
+      "port": 0,
+      "task": "",
+      "source": "tools/silent-hub/youtube"
+    },
+    {
+      "name": "headless-duckapi",
+      "process": "powershell",
+      "match": "headless-duckapi\\run.ps1",
+      "task": "",
+      "launch": {
+        "file": "powershell",
+        "args": "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File ..\\headless-duckapi\\run.ps1"
+      }
+    },
+    {
+      "name": "wakeword@control-chat-ui",
+      "process": "python",
+      "match": "wakeword.py",
+      "port": 0,
+      "task": "",
+      "source": "tools/silent-hub/control-chat-ui",
+      "launch": {
+        "file": "powershell",
+        "args": "-NoProfile -ExecutionPolicy Bypass -Command uv run control-chat-ui/wakeword.py --profile muse"
+      }
+    },
+    {
+      "name": "glassist",
+      "process": "GLaSSIST",
+      "match": "GLaSSIST.exe",
+      "port": 6054,
+      "task": "",
+      "source": "devices/desktop/scripts/setup-glassist.ps1",
+      "launch": {
+        "file": "powershell",
+        "args": "-NoProfile -ExecutionPolicy Bypass -Command \"Start-Process (Join-Path $env:LOCALAPPDATA 'GLaSSIST\\GLaSSIST.exe')\""
+      }
+    },
+    {
+      "name": "OpenUltron",
+      "process": "",
+      "match": "",
+      "port": 8000
+    },
+    {
+      "name": "windows-mcp",
+      "process": "",
+      "match": "",
+      "port": 14676
+    }
+  ],
+  "periodicTasks": [
+    {
+      "task": "SilentAgentAutoResumePoll",
+      "name": "Agent Auto Resume Poll"
+    }
+  ],
+  "exemptSources": [],
+  "exemptMatches": [
+    {
+      "match": "happy\\dist\\index.mjs daemon",
+      "reason": "Happy\ub294 \uc800\uc7a5\uc18c \ubc16 npm \uc124\uce58\ubcf8\uc5d0\uc11c \uc2e4\ud589\ub418\ubbc0\ub85c match \uacbd\ub85c\uac00 \uc800\uc7a5\uc18c \uc548\uc5d0 \uc5c6\uc74c"
+    }
+  ],
+  "exemptTasks": [
+    {
+      "task": "silent-hub",
+      "reason": "\ud2b8\ub808\uc774 \uc778\ub514\ucf00\uc774\ud130 \uc790\uc2e0"
+    },
+    {
+      "task": "silent-run-autologon",
+      "reason": "1\ud68c\uc131 Autologon \ucc3d \uc2e4\ud589 \uc791\uc5c5"
+    },
+    {
+      "task": "silent_sdk-hermes-mobile",
+      "reason": "1\ud68c\uc131 \uad8c\ud55c \uac15\ub4f1 \uc2e4\ud589 \uc791\uc5c5"
+    },
+    {
+      "task": "silent_sdk-phonebox-start",
+      "reason": "1\ud68c\uc131 \uad8c\ud55c \uac15\ub4f1 \uc2e4\ud589 \uc791\uc5c5"
+    },
+    {
+      "task": "silent_sdk-phonebox-install",
+      "reason": "1\ud68c\uc131 \uad8c\ud55c \uac15\ub4f1 \uc2e4\ud589 \uc791\uc5c5"
+    },
+    {
+      "task": "silent_sdk-tailremote-launch",
+      "reason": "1\ud68c\uc131 \uad8c\ud55c \uac15\ub4f1 \uc2e4\ud589 \uc791\uc5c5"
+    },
+    {
+      "task": "silent-sdk-log-retry",
+      "reason": "\uc14b\uc5c5 \uc2e4\ud328 \ub85c\uadf8 \uc7ac\uc804\uc1a1\uc6a9 \uc784\uc2dc \uc791\uc5c5\uc774\uba70 \uae30\ubcf8 OFF"
+    },
+    {
+      "task": "OpenUltron Server",
+      "reason": "\uc790\ub3d9 \uc2dc\uc791 \uae30\ubcf8 \uaebc\uc9d0\uc778 \uc218\ub3d9 \uc2e4\ud589 \uc791\uc5c5\uc774\ub77c \uc0c1\uc2dc \uc11c\ube44\uc2a4 \uac10\uc2dc \ub300\uc0c1\uc774 \uc544\ub2d8"
+    },
+    {
+      "task": "SilentAgentAutoResumePoll",
+      "reason": "\uc8fc\uae30 \uc2e4\ud589\ub418\ub294 \uc790\ub3d9 \uc7ac\uac1c \ud3f4\ub9c1 \uc791\uc5c5\uc774\ub77c \uc0c1\uc2dc \uc11c\ube44\uc2a4 \uac10\uc2dc \ub300\uc0c1\uc774 \uc544\ub2d8"
+    },
+    {
+      "task": "Sandbox",
+      "reason": "\ub85c\uadf8\uc778 \uc2dc \uc0cc\ub4dc\ubc15\uc2a4 1\ud68c \uc2e4\ud589 \uc791\uc5c5"
+    },
+    {
+      "task": "discord-agent-bridge",
+      "reason": "silent-hub \uac10\ub3c5 \uc804\ud658 \ud6c4 \ubaa8\ub4c8\ubcc4 \uc608\uc57d \uc791\uc5c5 \uc81c\uac70, \uc14b\uc5c5 \uc2a4\ud06c\ub9bd\ud2b8 \uc794\uc5ec \ub4f1\ub85d\uba85"
+    },
+    {
+      "task": "freebuff-bridge",
+      "reason": "silent-hub \uac10\ub3c5 \uc804\ud658 \ud6c4 \ubaa8\ub4c8\ubcc4 \uc608\uc57d \uc791\uc5c5 \uc81c\uac70, \uc14b\uc5c5 \uc2a4\ud06c\ub9bd\ud2b8 \uc794\uc5ec \ub4f1\ub85d\uba85"
+    },
+    {
+      "task": "windows-mcp",
+      "reason": "user-session HTTP MCP server; must run in interactive session, not tray supervision"
+    },
+    {
+      "task": "OpenCode Service",
+      "reason": "user-session opencode service for phone app; logon task"
+    },
+    {
+      "task": "scrcpy-connect",
+      "reason": "manual connect tool, not a supervised service"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Process & autostart viewer (Autoruns)",
+      "target": "%ProgramFiles%\\Sysinternals\\Autoruns64.exe",
+      "installUrl": "https://learn.microsoft.com/en-us/sysinternals/downloads/autoruns",
+      "source": "devices/desktop/scripts/setup-sysinternals.ps1"
+    }
+  ],
+  "youtube": {
+    "url": "https://www.youtube.com/watch?v=QkL6ldYlkuY&list=RDQkL6ldYlkuY&start_radio=1",
+    "adSkip": {
+      "enabled": true,
+      "pollSeconds": 1
+    },
+    "resumePrompt": {
+      "enabled": true,
+      "retrySeconds": 10,
+      "adMaxDurationSeconds": 180,
+      "adTitlePatterns": [
+        "\\b\\d+s\\b.*\\b\\d{3,4}x\\d{3,4}\\b"
+      ]
+    }
+  },
+  "sshStatus": {
+    "file": "ssh-status.json",
+    "staleSeconds": 180
+  },
+  "exemptProcesses": [
+    {
+      "process": "monitor-server.py",
+      "reason": "\ud2b8\ub808\uc774 \uc790\uc2e0\uc774 \ub744\uc6b0\ub294 \ubaa8\ub2c8\ud130 \uc11c\ubc84\ub77c \uac10\uc2dc \ub300\uc0c1\uc774 \uc544\ub2d8"
+    }
+  ],
+  "voice": {
+    "backend": "builtin",
+    "backends": {
+      "builtin": {
+        "service": "wakeword@control-chat-ui"
+      },
+      "glassist": {
+        "service": "glassist"
+      }
+    }
+  },
+  "tui": {
+    "theme": "crt-green",
+    "rain": true,
+    "keybindings": {
+      "prevView": "left",
+      "nextView": "right"
+    },
+    "shell": {
+      "menuBar": true,
+      "tabBar": true,
+      "statusBar": true
+    }
+  },
+  "monitorPort": 8777
+}

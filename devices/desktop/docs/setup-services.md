@@ -18,7 +18,7 @@
 - Setup: [scripts/setup-discord.ps1](../scripts/setup-discord.ps1) (desktop 전용. [Discord](https://discord.com) 앱을 공식 배포 경로(`discord.com`)의 설치 파일로 사용자 단위 설치하고 코드 서명을 확인함. 계정 가입·로그인은 사용자가 함)
   - 다시 실행 시: `%LOCALAPPDATA%\Discord` 아래 `Discord.exe`가 있고 자동 실행 항목이 없으면 건너뜀. 자동 실행(HKCU Run `Discord`) 항목이 있으면 제거함
   - 상태만 확인: `setup-discord.ps1 -CheckOnly`는 설치·변경 없이 설치와 자동 실행 상태만 보고함
-- 에이전트 단체채팅 봇 브리지는 [`tools/silent-tray/agent-bridge/discord/`](../../../tools/silent-tray/agent-bridge/discord/README.md)에 있음. 봇 생성·토큰·초대·허용 목록 설정 순서는 그 README를 봄
+- 에이전트 단체채팅 봇 브리지는 [`tools/silent-hub/agent-bridge/discord/`](../../../tools/silent-hub/agent-bridge/discord/README.md)에 있음. 봇 생성·토큰·초대·허용 목록 설정 순서는 그 README를 봄
 - Copilot CLI 봇: `agent-bridge`의 `copilot` 프로필로 추가하며, 앱·토큰 등록 전에는 offline이다. 멘션·답글·DM에만 응답하고 `MESSAGE_CONTENT` 인텐트는 켜지 않는다. 설정 순서는 그 README의 "Copilot 추가 (멘션 전용)"을 따름
 - 업데이트: 앱은 자체 업데이트함
 
@@ -62,18 +62,18 @@
   - 다시 실행 시: 예약 작업 설정과 자동 compact 작업, 게이트웨이 실행 상태, `.env` 토큰 키 이름이 모두 맞고 Hermes 로그인 항목이 없으면 건너뜀. Hermes 업데이트가 로그인 항목을 되돌렸으면 백업하고 지움. Hermes 게이트웨이 런처가 없으면 건너뜀
 - 채널에서 `/invite @Hermes_Bot`으로 봇을 초대해야 응답함
 
-## silent-tray (백그라운드 서비스 트레이 표시)
+## silent-hub (백그라운드 서비스 트레이 표시)
 
-- Setup: [scripts/setup-silent-tray.ps1](../scripts/setup-silent-tray.ps1) (로그온 때 자동 시작하는 백그라운드 서비스 상태를 트레이 신호등 점으로 표시. 예약 작업 `silent-tray`가 `tools/silent-tray/platform-windows/tray-status.ps1`을 창 없이 실행. 메뉴에는 실행 중 개수 요약 1줄과 이상(중지·포트 무응답) 항목 경고만 나오고 중지된 항목은 클릭해 재시작. 서비스별 상세는 TUI·웹에서 확인)
+- Setup: [scripts/setup-silent-hub.ps1](../scripts/setup-silent-hub.ps1) (로그온 때 자동 시작하는 백그라운드 서비스 상태를 트레이 신호등 점으로 표시. 예약 작업 `silent-hub`가 `tools/silent-hub/platform-windows/tray-status.ps1`을 창 없이 실행. 메뉴에는 실행 중 개수 요약 1줄과 이상(중지·포트 무응답) 항목 경고만 나오고 중지된 항목은 클릭해 재시작. 서비스별 상세는 TUI·웹에서 확인)
   - 다시 실행 시: 예약 작업 설정과 실행 상태가 모두 있으면 건너뜀
-- 검증 폴링 간격은 `tools/silent-tray/tray-config.json`의 `pollSeconds`(기본 60, 0이면 끔)로 바꿈
+- 검증 폴링 간격은 `tools/silent-hub/tray-config.json`의 `pollSeconds`(기본 60, 0이면 끔)로 바꿈
 - 아이폰 모니터 페이지: 같은 와이파이 아이폰에서 서비스 목록을 보고 켜기/끄기 가능. 트레이 메뉴 `Copy iPhone monitor URL`로 토큰 포함 주소를 복사. 포트 8777, 방화벽은 같은 서브넷만 허용(셋업 모듈이 규칙 추가, 관리자 권한 필요)
 
 ## remote-mcp (원격 실행 브리지 상시 기동)
 
-- Setup: [scripts/setup-pickle-remote-bridge.ps1](../scripts/setup-pickle-remote-bridge.ps1) (예약 작업 `remote-bridge`를 등록·활성화해 로그온 때 `tools/silent-tray/remote-mcp/run.ps1`을 창 없이 실행. 실패하면 1분 간격으로 다시 시작)
+- Setup: [scripts/setup-pickle-remote-bridge.ps1](../scripts/setup-pickle-remote-bridge.ps1) (예약 작업 `remote-bridge`를 등록·활성화해 로그온 때 `tools/silent-hub/remote-mcp/run.ps1`을 창 없이 실행. 실패하면 1분 간격으로 다시 시작)
   - 다시 실행 시: 예약 작업 설정·실행 상태·포트 수신이 모두 있으면 건너뜀. 수동 기동 프로세스가 포트를 잡고 있으면 중복 기동하지 않고 알림
-- 재시작은 `tools/silent-tray/remote-mcp/restart-bridge.ps1` (분리 실행 뒤 예약 작업으로 다시 띄움)
+- 재시작은 `tools/silent-hub/remote-mcp/restart-bridge.ps1` (분리 실행 뒤 예약 작업으로 다시 띄움)
 - 방화벽 규칙과 `config.json`의 `host` 값은 이 셋업 범위 밖이라 장비에서 따로 맞춘다
 
 ## Happy CLI (아이폰 원격 제어)
@@ -143,7 +143,7 @@
 
 ## 텔레그램 알림
 
-- Setup: [scripts/notify-telegram.ps1](../scripts/notify-telegram.ps1) (공용 [`tools/silent-tray/agent-bridge/telegram/telegram_bridge.py`](../../../tools/silent-tray/agent-bridge/telegram/README.md) `--send` 래퍼)
+- Setup: [scripts/notify-telegram.ps1](../scripts/notify-telegram.ps1) (공용 [`tools/silent-hub/agent-bridge/telegram/telegram_bridge.py`](../../../tools/silent-hub/agent-bridge/telegram/README.md) `--send` 래퍼)
   - 메시지 형식: `[<호스트>][<에이전트>] <내용>` (4096자를 넘으면 자름)
   - 설정: 우선순위 ① Bitwarden 항목 `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` (`tools/bw-session`) → ② `.env` 파일
   - `getUpdates` 폴링은 `silent-oracle-1` 1곳에서만 실행 (중복 폴링 시 409 충돌)

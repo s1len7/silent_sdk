@@ -5,6 +5,7 @@
 하나씩 지운다. 429·5xx는 DiscordRestClient가 재시도한다.
 토큰은 환경변수에서만 읽고, 로그·예외에 값을 남기지 않는다.
 """
+# silent-log-exception: CLI stdout output is the interface, not a log record
 
 from __future__ import annotations
 
@@ -13,7 +14,7 @@ import os
 import sys
 from datetime import datetime, timedelta, timezone
 
-sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "..", "silent-tray", "agent-bridge", "discord")))
+sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "..", "silent-hub", "agent-bridge", "discord")))
 
 from bridge import DiscordAPIError, DiscordRestClient  # noqa: E402
 

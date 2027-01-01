@@ -1,0 +1,11 @@
+# Monitor page access token, generated locally on first run
+monitor-token.txt
+# Monitor page login accounts (hashed), created locally
+monitor-auth.json
+silent-hub.lock
+# Tray click/restart debug log
+tray-events.log
+# Muse VM SSH heartbeat status, written by vm-ssh-heartbeat.py
+ssh-status.json
+# Standard isolated runtime directory (macros.local.json, DPAPI blobs, logs)
+.runtime/

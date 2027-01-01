@@ -2,7 +2,7 @@
 # (Google.PlatformTools, for adb) via winget. Windows common script:
 # desktop calls it from its full setup. scrcpy mirrors and controls an
 # Android phone from a PC window over USB or wireless debugging; adb is
-# what pairs and discovers the phone (tools/silent-tray/scrcpy/
+# what pairs and discovers the phone (tools/silent-hub/scrcpy/
 # connect-scrcpy.ps1 does the connecting). scrcpy bundles its own adb.exe, but
 # platform-tools puts a standalone adb on PATH for pairing, mDNS
 # discovery, and every other Android tool.
@@ -104,4 +104,4 @@ foreach ($tool in $missing) {
 
 Write-LogConsole 'setup-scrcpy' "scrcpy $($tools[0].Version) and adb $($tools[1].Version) setup done"
 Write-Host 'Update: winget upgrade --id Genymobile.scrcpy -e; winget upgrade --id Google.PlatformTools -e'
-Write-Host 'Connect a phone: tools\silent-tray\scrcpy\connect-scrcpy.ps1 (wireless debugging must be on)'
+Write-Host 'Connect a phone: tools\silent-hub\scrcpy\connect-scrcpy.ps1 (wireless debugging must be on)'

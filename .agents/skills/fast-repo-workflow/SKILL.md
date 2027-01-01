@@ -27,8 +27,8 @@ metadata:
 ## 3. 변경 모듈 테스트 우선
 
 - 매번 전체 스위트(450개+ Python 테스트)를 돌리지 말고 변경된 모듈의 테스트만 먼저 실행한다(보통 1초 미만).
-  - 예: `python3 -m pytest tools/silent-tray/tests/test_cli.py -q`
-  - `PYTHONPATH`가 필요한 테스트는 해당 경로만 지정한다: `PYTHONPATH=tools/silent-tray python3 -m pytest ...`
+  - 예: `python3 -m pytest tools/silent-hub/tests/test_cli.py -q`
+  - `PYTHONPATH`가 필요한 테스트는 해당 경로만 지정한다: `PYTHONPATH=tools/silent-hub python3 -m pytest ...`
 - 문서·스킬만 바꾼 경우는 변경 파일 대상 `sh .githooks/pre-commit <파일...>`과 링크·스킬 메타·`llms.txt` 검사만 돌린다.
 - 전체 스위트는 대규모 리팩토링·최종 점검처럼 범위가 넓을 때만 실행한다.
 

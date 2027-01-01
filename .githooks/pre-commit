@@ -172,7 +172,7 @@ if [ $# -eq 0 ]; then
         exit $bad
     } || fail=1
     # 헤드리스 상시 서비스가 트레이 감시 목록에서 빠졌는지 검사한다.
-    if printf '%s\n' "$staged_all" | grep -qE '^(tools/silent-tray/|devices/)'; then
+    if printf '%s\n' "$staged_all" | grep -qE '^(tools/silent-hub/|devices/)'; then
         sh .githooks/check-tray-services.sh || fail=1
     fi
     # 루트 README와 generic-windows README의 프로필 설명이 같은지 검사한다.

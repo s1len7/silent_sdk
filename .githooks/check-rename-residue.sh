@@ -7,8 +7,16 @@ set -eu
 
 fail=0
 deleted=$(git diff --cached --diff-filter=D --name-only)
+added=$(git diff --cached --diff-filter=A --name-only)
 for f in $deleted; do
     base=$(basename "$f")
+    # 같은 파일명으로 새 경로에 추가된 파일은 폴더 이동이라 이름 잔여가 아니다.
+    # (작은 파일은 내용 변경이 겹치면 rename 유사도가 낮아 삭제+추가로 보인다.)
+    moved=0
+    for a in $added; do
+        if [ "$(basename "$a")" = "$base" ]; then moved=1; break; fi
+    done
+    [ "$moved" -eq 1 ] && continue
     stem=${base%.*}
     [ ${#stem} -ge 4 ] || continue
     # SKILL.md는 스킬 규격의 고정 파일명이라 스킬 폴더를 통합·삭제해도 이름 잔여가 아니다.

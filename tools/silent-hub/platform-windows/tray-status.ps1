@@ -1,0 +1,1210 @@
+﻿# Tray indicator for background services started at logon.
+# Hybrid: WMI process events update immediately, polling verifies periodically.
+# Watched services and poll interval live in tray-config.json (pollSeconds,
+# 0 disables polling). The config is re-read on every refresh, so adding a
+# service there shows up within one poll interval. A service whose process
+# name is new also needs a tray restart for its WMI event watcher.
+Add-Type -AssemblyName System.Windows.Forms
+Add-Type -AssemblyName System.Drawing
+Add-Type -AssemblyName System.Management
+# DPI 인식 없이 메뉴를 열면 큰 크기로 한 번, 배율 적용 크기로 다시 그려진다.
+try {
+    Add-Type -TypeDefinition 'using System.Runtime.InteropServices; public static class TrayDpi { [DllImport("user32.dll")] public static extern bool SetProcessDPIAware(); }'
+    [void][TrayDpi]::SetProcessDPIAware()
+} catch { $null = $_ }
+[System.Windows.Forms.Application]::EnableVisualStyles()
+
+$scriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
+$coreDir = Split-Path -Parent $scriptDir
+$repoRoot = Split-Path -Parent (Split-Path -Parent $coreDir)
+. (Join-Path $repoRoot 'tools\silent-log\silent-log.ps1')
+$configPath = Join-Path $coreDir 'tray-config.json'
+$script:appName = 'silent-hub'
+$script:taskName = ''
+try {
+    $metaCfg = Get-Content $configPath -Raw -Encoding UTF8 | ConvertFrom-Json
+    if ($metaCfg.appName) { $script:appName = [string]$metaCfg.appName }
+    if ($metaCfg.taskName) { $script:taskName = [string]$metaCfg.taskName }
+} catch { Write-Verbose $_.Exception.Message }
+# Event handlers run on the WinForms message loop; an unhandled exception
+# there pops a .NET Framework dialog on the desktop (seen 2026-12-27:
+# PipelineStoppedException from the timer tick). Guard every handler so a
+# failure only logs one line and the tray keeps running.
+function Write-TrayError {
+    param([string]$Where, $Err)
+    try {
+        $msg = if ($Err -is [System.Exception]) { $Err.Message } else { $Err.Exception.Message }
+        Write-LogConsole 'silent-hub' "WARN handler=$Where error=$msg"
+    } catch { $null = $_ }
+}
+[System.Windows.Forms.Application]::SetUnhandledExceptionMode([System.Windows.Forms.UnhandledExceptionMode]::CatchException)
+[System.Windows.Forms.Application]::add_ThreadException({
+    param($evtSender, $threadEventArgs)
+    $null = $evtSender
+    Write-TrayError 'thread' $threadEventArgs.Exception
+})
+
+# Child process Job Object: ties owned helper processes (monitor-server.py,
+# youtube-ad-skip.ps1) to this tray process so Windows terminates them and
+# their descendants automatically even on Stop-ScheduledTask, taskkill /F, or crash.
+$script:childJob = $null
+function Initialize-ChildJobObject {
+    if ($null -ne $script:childJob) { return }
+    try {
+        if (-not ('SilentHub.ChildJob' -as [type])) {
+            Add-Type -TypeDefinition @"
+using System;
+using System.Diagnostics;
+using System.Runtime.InteropServices;
+
+namespace SilentHub {
+    public sealed class ChildJob : IDisposable {
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+        static extern IntPtr CreateJobObject(IntPtr lpJobAttributes, string lpName);
+        [DllImport("kernel32.dll", SetLastError = true)]
+        static extern bool SetInformationJobObject(IntPtr hJob, int infoClass, IntPtr lpInfo, uint cbInfo);
+        [DllImport("kernel32.dll", SetLastError = true)]
+        static extern bool AssignProcessToJobObject(IntPtr hJob, IntPtr hProcess);
+        [DllImport("kernel32.dll", SetLastError = true)]
+        static extern bool CloseHandle(IntPtr hObject);
+
+        [StructLayout(LayoutKind.Sequential)]
+        struct BASIC {
+            public long PerProcessUserTimeLimit;
+            public long PerJobUserTimeLimit;
+            public uint LimitFlags;
+            public UIntPtr MinimumWorkingSetSize;
+            public UIntPtr MaximumWorkingSetSize;
+            public uint ActiveProcessLimit;
+            public UIntPtr Affinity;
+            public uint PriorityClass;
+            public uint SchedulingClass;
+        }
+        [StructLayout(LayoutKind.Sequential)]
+        struct IO_COUNTERS {
+            public ulong ReadOperationCount, WriteOperationCount, OtherOperationCount;
+            public ulong ReadTransferCount, WriteTransferCount, OtherTransferCount;
+        }
+        [StructLayout(LayoutKind.Sequential)]
+        struct EXTENDED {
+            public BASIC Basic;
+            public IO_COUNTERS Io;
+            public UIntPtr ProcessMemoryLimit, JobMemoryLimit, PeakProcessMemoryUsed, PeakJobMemoryUsed;
+        }
+
+        const int JobObjectExtendedLimitInformation = 9;
+        const uint JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE = 0x00002000;
+        IntPtr _handle;
+
+        public ChildJob() {
+            _handle = CreateJobObject(IntPtr.Zero, null);
+            if (_handle == IntPtr.Zero) return;
+            var info = new EXTENDED();
+            info.Basic.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+            int size = Marshal.SizeOf(typeof(EXTENDED));
+            IntPtr ptr = Marshal.AllocHGlobal(size);
+            try {
+                Marshal.StructureToPtr(info, ptr, false);
+                if (!SetInformationJobObject(_handle, JobObjectExtendedLimitInformation, ptr, (uint)size)) {
+                    CloseHandle(_handle);
+                    _handle = IntPtr.Zero;
+                }
+            } finally {
+                Marshal.FreeHGlobal(ptr);
+            }
+        }
+
+        public bool Assign(Process proc) {
+            if (_handle == IntPtr.Zero || proc == null || proc.HasExited) return false;
+            return AssignProcessToJobObject(_handle, proc.Handle);
+        }
+
+        public void Dispose() {
+            if (_handle != IntPtr.Zero) {
+                CloseHandle(_handle);
+                _handle = IntPtr.Zero;
+            }
+        }
+    }
+}
+"@
+        }
+        $script:childJob = New-Object SilentHub.ChildJob
+    } catch {
+        Write-LogConsole 'silent-hub' "WARN child job init failed error=$($_.Exception.Message)"
+        $script:childJob = $null
+    }
+}
+
+function Register-ChildProcess {
+    param([System.Diagnostics.Process]$Proc, [string]$Label)
+    if ($null -eq $Proc) { return }
+    # 세션 0에 뜨면 모니터가 명령줄을 못 읽어 죽은 것으로 표시되므로 경고한다
+    try {
+        if ($Proc.SessionId -eq 0) {
+            Write-LogConsole 'silent-hub' "WARN session0 child label=$Label pid=$($Proc.Id)"
+        }
+    } catch { Write-LogConsole 'silent-hub' "WARN session check failed label=$Label" }
+    Initialize-ChildJobObject
+    if ($null -ne $script:childJob) {
+        try {
+            $ok = $script:childJob.Assign($Proc)
+            if (-not $ok) {
+                Write-LogConsole 'silent-hub' "WARN job assign failed label=$Label pid=$($Proc.Id)"
+            }
+        } catch {
+            Write-LogConsole 'silent-hub' "WARN job assign error label=$Label pid=$($Proc.Id) error=$($_.Exception.Message)"
+        }
+    }
+}
+
+# Monitor page server (monitor-server.py): a phone on the same Wi-Fi can
+# see and start/stop the watched services. Started headless with the tray;
+# only the instance this tray started is stopped on exit.
+$script:monitorPort = [int]((Get-Content (Join-Path $coreDir 'tray-config.json') -Raw | ConvertFrom-Json).monitorPort)
+$script:monitorProc = $null
+$monitorScript = Join-Path $coreDir 'monitor-server.py'
+$monitorTokenPath = Join-Path $coreDir 'monitor-token.txt'
+
+function Get-MonitorToken {
+    if (Test-Path $monitorTokenPath) {
+        $token = (Get-Content $monitorTokenPath -Raw -Encoding UTF8).Trim()
+        if ($token) { return $token }
+    }
+    $bytes = New-Object byte[] 18
+    [System.Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
+    $token = [Convert]::ToBase64String($bytes).TrimEnd('=').Replace('+', '-').Replace('/', '_')
+    Set-Content -Path $monitorTokenPath -Value $token -Encoding ASCII
+    return $token
+}
+
+function Start-MonitorServer {
+    [CmdletBinding(SupportsShouldProcess)]
+    param()
+    if (-not (Test-Path $monitorScript)) { return }
+    $client = New-Object System.Net.Sockets.TcpClient
+    try {
+        $iar = $client.BeginConnect('127.0.0.1', $script:monitorPort, $null, $null)
+        if ($iar.AsyncWaitHandle.WaitOne(300)) { $client.EndConnect($iar); return }
+    } catch { Write-Verbose $_.Exception.Message } finally { $client.Close() }
+    $pythonw = Get-ChildItem "$env:LOCALAPPDATA\Programs\Python\Python3*\pythonw.exe" -ErrorAction SilentlyContinue |
+        Sort-Object FullName -Descending | Select-Object -First 1
+    if (-not $pythonw) {
+        Write-LogConsole 'silent-hub' 'WARN pythonw.exe not found, monitor server skipped'
+        return
+    }
+    if ($PSCmdlet.ShouldProcess('monitor-server.py', 'Start')) {
+        Get-MonitorToken | Out-Null
+        $script:monitorProc = Start-Process -FilePath $pythonw.FullName `
+            -ArgumentList "`"$monitorScript`" --port $script:monitorPort" `
+            -PassThru
+        Register-ChildProcess -Proc $script:monitorProc -Label 'monitor-server'
+        Write-LogConsole 'silent-hub' "monitor server started pid=$($script:monitorProc.Id) port=$script:monitorPort"
+    }
+}
+
+function Stop-MonitorServer {
+    [CmdletBinding(SupportsShouldProcess)]
+    param()
+    if ($script:monitorProc -and -not $script:monitorProc.HasExited) {
+        if ($PSCmdlet.ShouldProcess('monitor-server.py', 'Stop')) {
+            Stop-Process -Id $script:monitorProc.Id -Force -ErrorAction SilentlyContinue
+            Write-LogConsole 'silent-hub' "monitor server stopped pid=$($script:monitorProc.Id)"
+        }
+    }
+}
+# YouTube ad-skip watcher (youtube-ad-skip.ps1): polls the Chrome YouTube
+# window for the skip button and clicks it via UIAutomation InvokePattern,
+# without stealing focus. Toggled from the tray menu; autostarts with the
+# tray when tray-config.json youtube.adSkip.enabled is true.
+$script:adSkipProc = $null
+$adSkipScript = Join-Path $coreDir 'youtube\youtube-ad-skip.ps1'
+
+function Test-AdSkipWatcher {
+    return ($script:adSkipProc -and -not $script:adSkipProc.HasExited)
+}
+
+function Start-AdSkipWatcher {
+    [CmdletBinding(SupportsShouldProcess)]
+    param()
+    if ((Test-AdSkipWatcher) -or -not (Test-Path $adSkipScript)) { return }
+    if ($PSCmdlet.ShouldProcess('youtube-ad-skip.ps1', 'Start')) {
+        $script:adSkipProc = Start-Process conhost.exe -PassThru -ArgumentList '--headless', 'powershell.exe',
+            '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $adSkipScript, '-ConfigPath', $configPath
+        Register-ChildProcess -Proc $script:adSkipProc -Label 'youtube-ad-skip'
+        Write-LogConsole 'silent-hub' "youtube ad-skip watcher started pid=$($script:adSkipProc.Id)"
+    }
+}
+
+function Stop-AdSkipWatcher {
+    [CmdletBinding(SupportsShouldProcess)]
+    param()
+    if (Test-AdSkipWatcher) {
+        if ($PSCmdlet.ShouldProcess('youtube-ad-skip.ps1', 'Stop')) {
+            & taskkill.exe /PID $script:adSkipProc.Id /T /F 2>$null | Out-Null
+            Write-LogConsole 'silent-hub' "youtube ad-skip watcher stopped pid=$($script:adSkipProc.Id)"
+        }
+    }
+    $script:adSkipProc = $null
+}
+$lastExit = @{}
+
+# Singleton: one tray indicator per user. A second launch (task restart,
+# manual run, SSH session) exits instead of stacking another icon. A file
+# lock is used instead of a named mutex because Local\ mutexes are scoped
+# to a logon session, so an SSH launch would not see the desktop instance.
+$lockDir = $PSScriptRoot
+if (-not (Test-Path $lockDir)) { New-Item -ItemType Directory -Path $lockDir | Out-Null }
+try {
+    $script:singletonLock = [System.IO.File]::Open(
+        (Join-Path $lockDir 'silent-hub.lock'),
+        [System.IO.FileMode]::OpenOrCreate,
+        [System.IO.FileAccess]::ReadWrite,
+        [System.IO.FileShare]::None)
+} catch [System.IO.IOException] {
+    Write-LogConsole 'silent-hub' 'another tray instance is running, exiting'
+    return
+}
+
+# Fallback used only when tray-config.json is missing or has no services.
+$defaultServices = @(
+    @{ Name = 'Freebuff Bridge'; Process = 'node'; Match = 'server.ts'; Port = 7799; Task = 'Freebuff Bridge' },
+    @{ Name = 'agent-bridge'; Process = 'pythonw'; Match = 'middleware'; Port = 14674; Task = 'agent-bridge' },
+    @{ Name = 'PhoneBox NAS Tunnel'; Process = 'ssh'; Match = '8770'; Port = 8770; Task = 'PhoneBox NAS Tunnel' },
+    @{ Name = 'Hermes Gateway'; Process = 'python'; Match = 'hermes_cli.main gateway'; Port = 0; Task = '' }
+)
+$script:services = $defaultServices
+
+function Get-TrayConfig {
+    try {
+        return (Get-Content $configPath -Raw -Encoding UTF8 | ConvertFrom-Json)
+    } catch { Write-Verbose $_.Exception.Message }
+    return $null
+}
+
+function Get-VoiceBackend {
+    $cfg = Get-TrayConfig
+    if ($null -eq $cfg -or $null -eq $cfg.voice -or [string]::IsNullOrWhiteSpace([string]$cfg.voice.backend)) { return 'builtin' }
+    $name = ([string]$cfg.voice.backend).Trim().ToLowerInvariant()
+    if ($name -eq 'glassist') { return 'glassist' }
+    return 'builtin'
+}
+
+
+# Module supervisor: silent-hub launches every submodule that has a
+# "launch" entry in tray-config.json and relaunches it when it dies.
+# Only the silent-hub scheduled task remains; modules no longer have
+# their own tasks (a dead child used to go unnoticed). A module the user
+# stopped from the monitor page leaves a stopped-<name> flag file and is
+# not relaunched until started again.
+$script:moduleProcs = @{}
+function Test-ModuleRunning {
+    param($Svc)
+    $match = ([string]$Svc.match).ToLowerInvariant()
+    if (-not $match) { return $true }
+    $found = Get-CimInstance Win32_Process -ErrorAction SilentlyContinue |
+        Where-Object { $_.CommandLine -and $_.CommandLine.ToLowerInvariant().Contains($match) } |
+        Select-Object -First 1
+    return ($null -ne $found)
+}
+function Invoke-ModuleEnsure {
+    $cfg = Get-TrayConfig
+    if ($null -eq $cfg -or $null -eq $cfg.services) { return }
+    $inactiveVoice = @{}
+    if ($null -ne $cfg.voice -and $null -ne $cfg.voice.backends) {
+        $activeVoice = [string]$cfg.voice.backend
+        foreach ($prop in $cfg.voice.backends.PSObject.Properties) {
+            if ($prop.Name -ne $activeVoice -and $null -ne $prop.Value.service) {
+                $inactiveVoice[[string]$prop.Value.service] = $true
+            }
+        }
+    }
+    foreach ($svc in @($cfg.services)) {
+        $name = [string]$svc.name
+        if ($inactiveVoice.ContainsKey($name)) {
+            if ($script:moduleProcs.ContainsKey($name)) {
+                $oldProc = $script:moduleProcs[$name]
+                try { & taskkill.exe /PID $oldProc.Id /T /F 2>$null | Out-Null } catch { Write-Verbose $_.Exception.Message }
+                $script:moduleProcs.Remove($name)
+                Write-LogConsole 'silent-hub' "voice backend stopped (inactive) name=$name"
+            } elseif (Test-ModuleRunning $svc) {
+                try { & python (Join-Path $coreDir 'cli.py') stop $name 2>$null | Out-Null } catch { Write-Verbose $_.Exception.Message }
+                Write-LogConsole 'silent-hub' "voice backend stopped via cli (inactive) name=$name"
+            }
+            continue
+        }
+        if ($null -eq $svc.launch) { continue }
+        $flag = Join-Path $scriptDir ("stopped-" + ($name -replace '[^A-Za-z0-9_-]', '_') + ".flag")
+        if (Test-Path $flag) { continue }
+        if (Test-ModuleRunning $svc) { continue }
+        try {
+            $file = [string]$svc.launch.file
+            $argStr = [string]$svc.launch.args
+            $exe = switch ($file) {
+                'pythonw' { (Get-Command pythonw.exe -ErrorAction SilentlyContinue).Source }
+                'powershell' { 'conhost.exe' }
+                'cmd' { 'conhost.exe' }
+                default { $file }
+            }
+            if (-not $exe) { continue }
+            $argsList = if ($file -eq 'powershell') { @('--headless', 'powershell.exe') + ($argStr -split ' ') }
+                        elseif ($file -eq 'cmd') { @('--headless', 'cmd.exe') + ($argStr -split ' ') }
+                        else { $argStr -split ' ' }
+            $proc = Start-Process -FilePath $exe -PassThru -WorkingDirectory $coreDir -ArgumentList $argsList
+            if ($null -ne $proc) {
+                $script:moduleProcs[$name] = $proc
+                Register-ChildProcess -Proc $proc -Label $name
+                Write-LogConsole 'silent-hub' "module launched name=$name pid=$($proc.Id)"
+            }
+        } catch { Write-TrayError "module-$name" $_ }
+    }
+}
+
+
+# 트레이 종료 시 모듈 자손까지 먼저 끈다 (conhost 아래 powershell/uv/python 잔존 방지)
+function Stop-ModuleTree {
+    [CmdletBinding(SupportsShouldProcess)]
+    param()
+    if (-not $PSCmdlet.ShouldProcess('module processes', 'Stop')) { return }
+    foreach ($proc in @($script:moduleProcs.Values)) {
+        try { & taskkill.exe /PID $proc.Id /T /F 2>$null | Out-Null } catch { Write-Verbose $_.Exception.Message }
+    }
+    $script:moduleProcs = @{}
+}
+function Get-PollInterval {
+    $cfg = Get-TrayConfig
+    if ($null -ne $cfg -and $null -ne $cfg.pollSeconds) { return [int]$cfg.pollSeconds }
+    return 60
+}
+
+function Read-ServiceList {
+    $cfg = Get-TrayConfig
+    if ($null -eq $cfg -or $null -eq $cfg.services -or @($cfg.services).Count -eq 0) {
+        $script:services = $defaultServices
+        return
+    }
+    $script:services = @($cfg.services | ForEach-Object {
+        @{
+            Name = [string]$_.name
+            Process = [string]$_.process
+            Match = [string]$_.match
+            Port = if ($null -ne $_.port) { [int]$_.port } else { 0 }
+            Task = [string]$_.task
+        }
+    })
+}
+
+function Get-PeriodicTaskInfo {
+    $cfg = Get-TrayConfig
+    $infos = @()
+    if ($null -eq $cfg -or $null -eq $cfg.periodicTasks) { return $infos }
+    foreach ($t in @($cfg.periodicTasks)) {
+        $name = [string]$t.task
+        $label = if ($t.name) { [string]$t.name } else { $name }
+        try {
+            $info = Get-ScheduledTaskInfo -TaskName $name -ErrorAction Stop
+            $last = $info.LastRunTime.ToString('MM-dd HH:mm')
+            $isOk = ($info.LastTaskResult -eq 0)
+            $result = if ($isOk) { 'ok' } else { "result $($info.LastTaskResult)" }
+            $next = if ($info.NextRunTime) { ", next $($info.NextRunTime.ToString('HH:mm'))" } else { '' }
+            $text = "$([char]::ConvertFromUtf32(0x1F550)) $label - last $last $result$next"
+        } catch {
+            $isOk = $false
+            $text = "$([char]::ConvertFromUtf32(0x1F550)) $label - task not found"
+        }
+        $infos += @{ Text = $text; Ok = $isOk }
+    }
+    return $infos
+}
+
+# SSH reachability from the Muse VM (vm-ssh-heartbeat.py on the VM):
+# it SSHes to each device every minute and writes ssh-status.json here.
+# When the VM -> desktop path breaks the file stops updating, so a stale
+# file is itself the disconnected signal. State: ok / fail / stale / none
+# (desktop entry of a fresh file, stale file, or no file yet).
+function Get-SshStatus {
+    $staleSeconds = 180
+    $statusFile = 'ssh-status.json'
+    $cfg = Get-TrayConfig
+    if ($null -ne $cfg -and $null -ne $cfg.sshStatus) {
+        if ($cfg.sshStatus.staleSeconds) { $staleSeconds = [int]$cfg.sshStatus.staleSeconds }
+        if ($cfg.sshStatus.file) { $statusFile = [string]$cfg.sshStatus.file }
+    }
+    $path = if ([System.IO.Path]::IsPathRooted($statusFile)) { $statusFile } else { Join-Path $coreDir $statusFile }
+    try {
+        $raw = Get-Content $path -Raw -Encoding UTF8 -ErrorAction Stop | ConvertFrom-Json
+        $updatedAt = [DateTimeOffset]::FromUnixTimeSeconds([int64]$raw.updatedAt)
+        $age = [int]([DateTimeOffset]::Now - $updatedAt).TotalSeconds
+        if ($age -lt 0) { $age = 0 }
+        $devices = @($raw.devices)
+        $desktop = $devices | Where-Object { $_.name -eq 'desktop' } | Select-Object -First 1
+        $state = if ($age -gt $staleSeconds) { 'stale' }
+                 elseif ($desktop -and $desktop.ok) { 'ok' }
+                 else { 'fail' }
+        return @{ State = $state; AgeSeconds = $age; UpdatedAt = $updatedAt; Devices = $devices }
+    } catch {
+        return @{ State = 'none'; AgeSeconds = $null; UpdatedAt = $null; Devices = @() }
+    }
+}
+
+function Format-AgeText($ageSeconds) {
+    if ($null -eq $ageSeconds) { return '' }
+    if ($ageSeconds -lt 90) { return "${ageSeconds}s ago" }
+    return "$([int][Math]::Round($ageSeconds / 60))m ago"
+}
+
+function Test-Port([int]$port) {
+    if ($port -le 0) { return $true }
+    $client = New-Object System.Net.Sockets.TcpClient
+    try {
+        $iar = $client.BeginConnect('127.0.0.1', $port, $null, $null)
+        if ($iar.AsyncWaitHandle.WaitOne(150)) { $client.EndConnect($iar); return $true }
+        return $false
+    } catch { return $false } finally { $client.Close() }
+}
+
+function Format-Uptime($start) {
+    $span = (Get-Date) - $start
+    if ($span.TotalHours -ge 1) { return ('{0}h {1}m' -f [int]$span.TotalHours, $span.Minutes) }
+    return ('{0}m' -f [Math]::Max(0, [int]$span.TotalMinutes))
+}
+
+function Get-ServiceInfo {
+    $infos = @()
+    # Single WMI snapshot for all watched services instead of one query per service.
+    $allProcNames = @{}
+    foreach ($s in $script:services) {
+        if ($s.Process -in @('python', 'pythonw')) {
+            $allProcNames['python.exe'] = $true
+            $allProcNames['pythonw.exe'] = $true
+        } else {
+            $allProcNames["$($s.Process).exe"] = $true
+        }
+    }
+    $procSnapshot = @()
+    if ($allProcNames.Count -gt 0) {
+        $combinedFilter = ($allProcNames.Keys | ForEach-Object { "Name='$_'" }) -join ' OR '
+        $procSnapshot = @(Get-CimInstance Win32_Process -Filter $combinedFilter -ErrorAction SilentlyContinue)
+    }
+    foreach ($s in $script:services) {
+        $procNames = if ($s.Process -in @('python', 'pythonw')) { @('python.exe', 'pythonw.exe') } else { @("$($s.Process).exe") }
+        $needle = $s.Match.ToLowerInvariant()
+        $proc = $procSnapshot |
+            Where-Object {
+                $_.Name -in $procNames -and
+                ($cmd = ([string]$_.CommandLine).ToLowerInvariant()) -and
+                $cmd -notlike '*monitor-server.py*' -and
+                $cmd -notlike '*tray-status.ps1*' -and
+                $cmd.Contains($needle)
+            } | Select-Object -First 1
+
+        # Port-first liveness: processes in another session/privilege may hide CommandLine,
+        # so an open listening port proves the service is alive even without a process match.
+        $hasPort = ($s.Port -gt 0)
+        $portOk = if ($hasPort) { Test-Port $s.Port } else { $true }
+        # CommandLine can be unreadable across integrity levels, so a
+        # Running daemon task also proves liveness (slack@agent-bridge
+        # looked dead while running).
+        $taskRunning = $false
+        if (-not $proc -and $s.Task) {
+            try { $taskRunning = [string](Get-ScheduledTask -TaskName $s.Task -ErrorAction Stop).State -eq 'Running' }
+            catch { Write-Verbose $_.Exception.Message }
+        }
+        $alive = if ($hasPort) { $portOk -or [bool]$proc -or $taskRunning } else { [bool]$proc -or $taskRunning }
+
+        # A dead service whose task is disabled was turned off on purpose;
+        # it must not count as a failure in the tray total.
+        $expectedOff = $false
+        if (-not $alive -and $s.Task) {
+            try {
+                $task = Get-ScheduledTask -TaskName $s.Task -ErrorAction Stop
+                $expectedOff = -not $task.Settings.Enabled
+            } catch { Write-Verbose $_.Exception.Message }
+        }
+        if (-not $alive -and -not $lastExit.ContainsKey($s.Name)) { $lastExit[$s.Name] = Get-Date }
+        if ($alive) { $lastExit.Remove($s.Name) }
+        $dot = if ($alive -and $portOk) { [char]0x25CF } elseif ($alive) { [char]0x25D0 } else { [char]0x25CB }
+        $detail = if ($alive) {
+            $portText = if ($hasPort) {
+                if ($portOk) { "$($s.Port) ok" } else { "$($s.Port) no response" }
+            } else { 'process only' }
+            if ($proc) { "$portText, up $(Format-Uptime $proc.CreationDate)" } else { $portText }
+        } elseif ($expectedOff) {
+            'off (task disabled)'
+        } else {
+            "stopped since $($lastExit[$s.Name].ToString('HH:mm'))"
+        }
+        $infos += @{ Service = $s; Alive = $alive; PortOk = $portOk; ExpectedOff = $expectedOff; Text = "$dot $($s.Name) - $detail" }
+    }
+    return $infos
+}
+
+# Singleton per color: each dot icon is created once and reused for the
+# life of the process. The main dot keeps the service-health color
+# (gray/green/orange/red); the small badge at the bottom right carries
+# the Muse VM SSH state (blue ok / red stale-or-fail / gray no data),
+# so at most twelve combinations. Creating a new icon on every refresh
+# leaked GDI handles until the tray icon vanished.
+$script:dotIcons = @{}
+function Get-DotIcon([System.Drawing.Color]$color, [System.Drawing.Color]$badgeColor) {
+    $key = "$($color.ToArgb())-$($badgeColor.ToArgb())"
+    if ($script:dotIcons.ContainsKey($key)) { return $script:dotIcons[$key] }
+    $bmp = New-Object System.Drawing.Bitmap(16, 16)
+    $g = [System.Drawing.Graphics]::FromImage($bmp)
+    $brush = New-Object System.Drawing.SolidBrush($color)
+    $badgeBrush = New-Object System.Drawing.SolidBrush($badgeColor)
+    $badgePen = New-Object System.Drawing.Pen([System.Drawing.Color]::White, 1.5)
+    try {
+        $g.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::AntiAlias
+        $g.FillEllipse($brush, 1, 1, 14, 14)
+        $g.FillEllipse($badgeBrush, 9, 9, 6, 6)
+        $g.DrawEllipse($badgePen, 9, 9, 6, 6)
+        $dotIcon = [System.Drawing.Icon]::FromHandle($bmp.GetHicon())
+    } finally {
+        $g.Dispose(); $brush.Dispose(); $badgeBrush.Dispose(); $badgePen.Dispose(); $bmp.Dispose()
+    }
+    $script:dotIcons[$key] = $dotIcon
+    return $dotIcon
+}
+
+$icon = New-Object System.Windows.Forms.NotifyIcon
+$icon.Icon = Get-DotIcon ([System.Drawing.Color]::Gray) ([System.Drawing.Color]::Gray)
+$icon.Visible = $true
+$menu = New-Object System.Windows.Forms.ContextMenuStrip
+$menu.ShowImageMargin = $false
+$menu.Padding = New-Object System.Windows.Forms.Padding(0)
+$menu.Font = New-Object System.Drawing.Font('Segoe UI', 10)
+$icon.ContextMenuStrip = $menu
+# Menu styled after the running Windows version (detected by build) and
+# the system light/dark theme; WinForms default is always white.
+Add-Type -ReferencedAssemblies System.Windows.Forms,System.Drawing -TypeDefinition @"
+using System.Drawing;
+using System.Windows.Forms;
+public class TrayMenuColorTable : ProfessionalColorTable {
+  public Color Bg, Hover, Border, Sep;
+  public override Color ToolStripDropDownBackground { get { return Bg; } }
+  public override Color ImageMarginGradientBegin { get { return Bg; } }
+  public override Color ImageMarginGradientMiddle { get { return Bg; } }
+  public override Color ImageMarginGradientEnd { get { return Bg; } }
+  public override Color MenuItemSelected { get { return Hover; } }
+  public override Color MenuItemSelectedGradientBegin { get { return Hover; } }
+  public override Color MenuItemSelectedGradientEnd { get { return Hover; } }
+  public override Color MenuItemBorder { get { return Hover; } }
+  public override Color MenuBorder { get { return Border; } }
+  public override Color SeparatorDark { get { return Sep; } }
+  public override Color SeparatorLight { get { return Sep; } }
+}
+"@
+function Update-TrayMenuTheme {
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions','',Justification='UI theme only')]
+param()
+
+    $light = $true
+    try {
+        $v = Get-ItemPropertyValue 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize' -Name AppsUseLightTheme -ErrorAction Stop
+        $light = ($v -ne 0)
+    } catch { $null = $_ }
+    # Match the running environment: build 22000+ is Windows 11,
+    # 10240-21999 is Windows 10, older keeps the native WinForms look.
+    $build = [Environment]::OSVersion.Version.Build
+    if ($build -lt 10240) { return }
+    $isWin11 = $build -ge 22000
+    $ct = New-Object TrayMenuColorTable
+    if ($isWin11 -and $light) {
+        $ct.Bg=[System.Drawing.Color]::FromArgb(249,249,249); $ct.Hover=[System.Drawing.Color]::FromArgb(238,238,238)
+        $ct.Border=[System.Drawing.Color]::FromArgb(220,220,220); $ct.Sep=[System.Drawing.Color]::FromArgb(229,229,229)
+        $menu.ForeColor=[System.Drawing.Color]::FromArgb(27,27,27)
+    } elseif ($isWin11) {
+        $ct.Bg=[System.Drawing.Color]::FromArgb(44,44,44); $ct.Hover=[System.Drawing.Color]::FromArgb(62,62,62)
+        $ct.Border=[System.Drawing.Color]::FromArgb(62,62,62); $ct.Sep=[System.Drawing.Color]::FromArgb(62,62,62)
+        $menu.ForeColor=[System.Drawing.Color]::White
+    } elseif ($light) {
+        $ct.Bg=[System.Drawing.Color]::FromArgb(242,242,242); $ct.Hover=[System.Drawing.Color]::FromArgb(229,229,229)
+        $ct.Border=[System.Drawing.Color]::FromArgb(204,204,204); $ct.Sep=[System.Drawing.Color]::FromArgb(220,220,220)
+        $menu.ForeColor=[System.Drawing.Color]::Black
+    } else {
+        $ct.Bg=[System.Drawing.Color]::FromArgb(43,43,43); $ct.Hover=[System.Drawing.Color]::FromArgb(65,65,65)
+        $ct.Border=[System.Drawing.Color]::FromArgb(63,63,63); $ct.Sep=[System.Drawing.Color]::FromArgb(63,63,63)
+        $menu.ForeColor=[System.Drawing.Color]::White
+    }
+    # Cache renderer/font per environment+theme; recreating them on every
+    # refresh and menu opening makes the tray feel heavy.
+    $themeKey = "$build-$light"
+    if (-not $script:themeCache) { $script:themeCache = @{} }
+    if (-not $script:themeCache.ContainsKey($themeKey)) {
+        $fontName = if ($isWin11 -and [System.Drawing.FontFamily]::Families.Name -contains 'Segoe UI Variable Text') { 'Segoe UI Variable Text' } else { 'Segoe UI' }
+        $script:themeCache[$themeKey] = @{
+            Renderer = New-Object System.Windows.Forms.ToolStripProfessionalRenderer($ct)
+            Font = New-Object System.Drawing.Font($fontName, $(if ($isWin11) { 10 } else { 9 }))
+        }
+    }
+    $cached = $script:themeCache[$themeKey]
+    if ($script:appliedThemeKey -eq $themeKey -and $menu.Visible) { return }
+    $script:appliedThemeKey = $themeKey
+    $menu.BackColor=$ct.Bg
+    $menu.Renderer=$cached.Renderer
+    $menu.ShowImageMargin=$false
+    $menu.Padding=New-Object System.Windows.Forms.Padding(0)
+    $menu.Font=$cached.Font
+    # Walk every item recursively: a submenu dropdown is a separate
+    # ToolStripDropDownMenu and inherits neither renderer nor colors,
+    # so theming only the top level leaves submenu text unreadable.
+    $applyTheme = {
+        param($items)
+        foreach ($item in @($items)) {
+            $item.TextAlign=[System.Drawing.ContentAlignment]::MiddleLeft
+            $item.ForeColor=$menu.ForeColor
+            $item.BackColor=$ct.Bg
+            if ($item -is [System.Windows.Forms.ToolStripMenuItem] -and $item.HasDropDownItems) {
+                $drop = $item.DropDown
+                $drop.BackColor=$ct.Bg
+                $drop.ForeColor=$menu.ForeColor
+                $drop.Renderer=$cached.Renderer
+                $drop.ShowImageMargin=$false
+                $drop.Font=$menu.Font
+                $drop.Padding=New-Object System.Windows.Forms.Padding(0)
+                & $applyTheme $item.DropDownItems
+            }
+        }
+    }
+    & $applyTheme $menu.Items
+}
+$menu.Add_KeyDown({ if ($_.KeyCode -eq 'Escape') { $menu.Close() } })
+# Opening에서 테마를 다시 적용하면 메뉴가 두 번 그려진다.
+Update-TrayMenuTheme
+
+function Sync-TrayIcon {
+    # Do not rebuild items while the menu is open; disposing items
+    # under an open menu prevents outside-click/Esc closing.
+    if ($menu.Visible) { return }
+    Read-ServiceList
+    $infos = Get-ServiceInfo
+    $counted = @($infos | Where-Object { -not $_.ExpectedOff })
+    $ok = @($counted | Where-Object { $_.Alive -and $_.PortOk }).Count
+    $ssh = Get-SshStatus
+    $script:lastSshState = $ssh.State
+    $sshText = switch ($ssh.State) {
+        'ok' { "SSH ok $(Format-AgeText $ssh.AgeSeconds)" }
+        'stale' { "SSH stale $(Format-AgeText $ssh.AgeSeconds)" }
+        'fail' { 'SSH fail' }
+        default { 'SSH no data' }
+    }
+    $text = "Background services $ok/$($counted.Count) ok - $sshText"
+    if ($icon.Text -ne $text) { $icon.Text = $text }
+    $color = if ($ok -eq $counted.Count) { [System.Drawing.Color]::LimeGreen }
+             elseif ($ok -eq 0) { [System.Drawing.Color]::Red }
+             else { [System.Drawing.Color]::Orange }
+    $badgeColor = switch ($ssh.State) {
+        'ok' { [System.Drawing.Color]::DodgerBlue }
+        'none' { [System.Drawing.Color]::Gray }
+        default { [System.Drawing.Color]::Red }
+    }
+    $dotIcon = Get-DotIcon $color $badgeColor
+    if (-not [object]::ReferenceEquals($icon.Icon, $dotIcon)) { $icon.Icon = $dotIcon }
+    # 상태가 그대로면 메뉴를 다시 만들지 않는다. 매번 새로 만들면 열릴 때
+    # 크기가 다시 계산돼 크게 한 번, 작게 한 번 두 번 그려진다.
+    $voiceBackend = Get-VoiceBackend
+    # 예약 작업은 실패한 것만 경고로 보여 준다.
+    $periodic = @(Get-PeriodicTaskInfo | Where-Object { -not $_.Ok })
+    $menuSig = ($infos | ForEach-Object { $_.Text }) -join '|'
+    $menuSig += "|$sshText|voice=$voiceBackend"
+    $menuSig += '|' + (($periodic | ForEach-Object { $_.Text }) -join '|')
+    if ($script:lastMenuSig -eq $menuSig -and $menu.Items.Count -gt 0) { return }
+    $script:lastMenuSig = $menuSig
+    # Dispose old items instead of only clearing; Clear alone leaks handles
+    # the same way recreating the icon did.
+    $menu.SuspendLayout()
+    foreach ($oldItem in @($menu.Items)) { $oldItem.Dispose() }
+    $menu.Items.Clear()
+    # 개별 프로세스 목록은 TUI로 넘기고 메뉴에는 요약 1줄과 이상 경고만 남긴다.
+    $summaryItem = $menu.Items.Add("실행 중 $ok / $($counted.Count)")
+    $summaryItem.Enabled = $false
+    $problemInfos = @($infos | Where-Object { (-not $_.ExpectedOff) -and ((-not $_.Alive) -or (-not $_.PortOk)) })
+    foreach ($info in $problemInfos) {
+        if (-not $info.Alive -and $info.Service.Task) {
+            $item = $menu.Items.Add("⚠ $($info.Service.Name) - 중지됨 (클릭해 재시작)")
+            $taskName = $info.Service.Task
+            $logPath = Join-Path $scriptDir 'tray-events.log'
+            $item.Add_Click({
+                # Async: Get/Start-ScheduledTask on the UI thread froze the
+                # menu for seconds. Show a starting label at once, run the
+                # start in a background job, poll it with a timer, and pop
+                # up the error + log path when it fails.
+                $clickedItem = $this
+                $clickedItem.Text = "$taskName (starting...)"
+                $clickedItem.Enabled = $false
+                Write-LogfmtFile $logPath 'info' 'restart-click' @{ task = $taskName }
+                $job = Start-Job -ScriptBlock {
+                    $name = $using:taskName
+                    $t = Get-ScheduledTask -TaskName $name -ErrorAction Stop
+                    if ([string]$t.State -eq 'Running') { return 'already-running' }
+                    $wasDisabled = -not $t.Settings.Enabled
+                    if ($wasDisabled) { Enable-ScheduledTask -TaskName $name -ErrorAction Stop | Out-Null }
+                    try { Start-ScheduledTask -TaskName $name -ErrorAction Stop; return 'started' }
+                    finally { if ($wasDisabled) { Disable-ScheduledTask -TaskName $name | Out-Null } }
+                }
+                $timer = New-Object System.Windows.Forms.Timer
+                $timer.Interval = 300
+                $timer.Add_Tick({
+                    if ($job.State -in @('Running', 'NotStarted')) { return }
+                    Stop-ModuleTree
+$timer.Stop(); $timer.Dispose()
+                    try {
+                        $result = Receive-Job $job -ErrorAction Stop
+                        Write-LogfmtFile $logPath 'info' "restart-$result" @{ task = $taskName }
+                        if ($result -eq 'already-running') {
+                            [System.Windows.Forms.MessageBox]::Show(
+                                "$taskName is already running.`nLog: $logPath",
+                                $script:appName) | Out-Null
+                        }
+                    } catch {
+                        Write-LogfmtFile $logPath 'error' 'restart-failed' @{ task = $taskName; error = $_.Exception.Message }
+                        [System.Windows.Forms.MessageBox]::Show(
+                            "$taskName start failed.`n`nError: $($_.Exception.Message)`nLog: $logPath",
+                            $script:appName,
+                            [System.Windows.Forms.MessageBoxButtons]::OK,
+                            [System.Windows.Forms.MessageBoxIcon]::Error) | Out-Null
+                    } finally {
+                        Remove-Job $job -Force -ErrorAction SilentlyContinue
+                        Sync-TrayIcon
+                    }
+                }.GetNewClosure())
+                $timer.Start()
+            }.GetNewClosure())
+        } else {
+            $detail = if (-not $info.Alive) { '중지됨' } else { "포트 $($info.Service.Port) 무응답" }
+            $item = $menu.Items.Add("⚠ $($info.Service.Name) - $detail")
+            $item.Enabled = $false
+        }
+    }
+    if ($periodic.Count -gt 0) {
+        $menu.Items.Add('-') | Out-Null
+        foreach ($p in $periodic) {
+            $item = $menu.Items.Add("⚠ $($p.Text)")
+            $item.Enabled = $false
+        }
+    }
+    $menu.Items.Add('-') | Out-Null
+    # SSH status from the Muse VM (see Get-SshStatus): submenu lists
+    # every device; the icon badge only carries the desktop state.
+    $sshMenu = New-Object System.Windows.Forms.ToolStripMenuItem("$([char]::ConvertFromUtf32(0x1F50C)) SSH 연결 상태 - $sshText")
+    $sshHeaderText = if ($ssh.State -eq 'none') {
+        'Muse VM 갱신 기록 없음'
+    } elseif ($ssh.State -eq 'stale') {
+        "Muse VM 갱신 끊김, 마지막 $($ssh.UpdatedAt.ToString('HH:mm:ss')) ($(Format-AgeText $ssh.AgeSeconds))"
+    } else {
+        "Muse VM 확인 $($ssh.UpdatedAt.ToString('HH:mm:ss')) ($(Format-AgeText $ssh.AgeSeconds))"
+    }
+    $sshHeader = New-Object System.Windows.Forms.ToolStripMenuItem($sshHeaderText)
+    $sshHeader.Enabled = $false
+    $sshMenu.DropDownItems.Add($sshHeader) | Out-Null
+    foreach ($dev in @($ssh.Devices)) {
+        $dot = if ($ssh.State -ne 'stale' -and $ssh.State -ne 'none' -and $dev.ok) { [char]0x25CF } else { [char]0x25CB }
+        $detail = if ($dev.ok) { "ok $($dev.ms)ms" } else { "fail $($dev.error)" }
+        if ($ssh.State -eq 'stale') { $detail += ' (stale)' }
+        $devItem = New-Object System.Windows.Forms.ToolStripMenuItem("$dot $($dev.name) - $detail")
+        $devItem.Enabled = $false
+        $sshMenu.DropDownItems.Add($devItem) | Out-Null
+    }
+    $menu.Items.Add($sshMenu) | Out-Null
+    $menu.Items.Add('-') | Out-Null
+    # 음성 백엔드(내장/glassist) 배타 전환: 현재 활성 백엔드에 체크 표시하고,
+    # 클릭 시 cli.py voice-switch를 백그라운드 작업으로 실행해 트레이가 멈추지 않게 한다.
+    $voiceMenu = New-Object System.Windows.Forms.ToolStripMenuItem("$([char]::ConvertFromUtf32(0x1F3A4)) 음성 백엔드")
+    foreach ($voiceTarget in @('builtin', 'glassist')) {
+        $voiceLabel = switch ($voiceTarget) { 'builtin' { '내장 음성 (builtin)' } 'glassist' { 'GLaSSIST (glassist)' } }
+        $voiceItem = New-Object System.Windows.Forms.ToolStripMenuItem($voiceLabel)
+        $voiceItem.Checked = ($voiceBackend -eq $voiceTarget)
+        $voiceItem.Add_Click({
+            if ($script:voiceSwitchBusy) { return }
+            $script:voiceSwitchBusy = $true
+            $clickedItem = $this
+            $clickedItem.Enabled = $false
+            $voiceLogPath = Join-Path $scriptDir 'tray-events.log'
+            Write-LogfmtFile $voiceLogPath 'info' 'voice-switch-click' @{ backend = $voiceTarget }
+            try {
+                $job = Start-Job -ScriptBlock {
+                    $dir = $using:coreDir
+                    $backend = $using:voiceTarget
+                    $out = & python (Join-Path $dir 'cli.py') voice-switch $backend 2>&1
+                    return @{ code = $LASTEXITCODE; out = (($out | Out-String).Trim()) }
+                }
+            } catch {
+                $script:voiceSwitchBusy = $false
+                $clickedItem.Enabled = $true
+                Write-LogfmtFile $voiceLogPath 'error' 'voice-switch-failed' @{ backend = $voiceTarget; error = $_.Exception.Message }
+                return
+            }
+            $voiceTimer = New-Object System.Windows.Forms.Timer
+            $voiceTimer.Interval = 300
+            $voiceTimer.Add_Tick({
+                if ($job.State -in @('Running', 'NotStarted')) { return }
+                $voiceTimer.Stop(); $voiceTimer.Dispose()
+                try {
+                    $res = Receive-Job $job -ErrorAction Stop
+                    if ($res.code -eq 0) {
+                        Write-LogfmtFile $voiceLogPath 'info' 'voice-switch' @{ backend = $voiceTarget }
+                    } else {
+                        Write-LogfmtFile $voiceLogPath 'error' 'voice-switch-failed' @{ backend = $voiceTarget; code = $res.code; error = $res.out }
+                        [System.Windows.Forms.MessageBox]::Show(
+                            "음성 백엔드 전환 실패 ($voiceTarget).`n`n$($res.out)`nLog: $voiceLogPath",
+                            $script:appName) | Out-Null
+                    }
+                } catch {
+                    Write-LogfmtFile $voiceLogPath 'error' 'voice-switch-failed' @{ backend = $voiceTarget; error = $_.Exception.Message }
+                    [System.Windows.Forms.MessageBox]::Show(
+                        "음성 백엔드 전환 실패 ($voiceTarget).`n`nError: $($_.Exception.Message)`nLog: $voiceLogPath",
+                        $script:appName,
+                        [System.Windows.Forms.MessageBoxButtons]::OK,
+                        [System.Windows.Forms.MessageBoxIcon]::Error) | Out-Null
+                } finally {
+                    Remove-Job $job -Force -ErrorAction SilentlyContinue
+                    $script:voiceSwitchBusy = $false
+                    try { Invoke-ModuleEnsure } catch { Write-TrayError 'voice-switch-ensure' $_ }
+                    Sync-TrayIcon
+                }
+            }.GetNewClosure())
+            $voiceTimer.Start()
+        }.GetNewClosure())
+        $voiceMenu.DropDownItems.Add($voiceItem) | Out-Null
+    }
+    $menu.Items.Add($voiceMenu) | Out-Null
+    $menu.Items.Add('-') | Out-Null
+    $openMonitor = $menu.Items.Add('🌐 Nexus 웹 열기')
+    $openMonitor.Add_Click({
+        try { Start-Process "http://127.0.0.1:$script:monitorPort/tui?view=nexus&t=$(Get-MonitorToken)" }
+        catch { Write-TrayError 'open-monitor' $_ }
+    })
+    $copyMonitor = $menu.Items.Add('📋 Nexus 웹 주소 복사')
+    $copyMonitor.Add_Click({
+        try {
+            $hostName = $env:COMPUTERNAME.ToLower()
+            [System.Windows.Forms.Clipboard]::SetText("http://$hostName.local:$script:monitorPort/tui?view=nexus&t=$(Get-MonitorToken)")
+        } catch { Write-TrayError 'copy-monitor' $_ }
+    })
+    $tuiItem = $menu.Items.Add('TUI 열기')
+    $tuiItem.Add_Click({ Open-Tui })
+    # YouTube singleton (tools/silent-hub/youtube/youtube-singleton.ps1): play focuses the existing YouTube
+    # tab or opens the configured autoplay URL once; pause uses the
+    # Windows media session so focus is not stolen.
+    foreach ($ytMode in @('play', 'pause', 'find', 'widget')) {
+        $ytLabel = switch ($ytMode) { 'play' { '▶ YouTube 재생' } 'pause' { '⏸ YouTube 일시정지' } 'find' { '🔍 YouTube 창 찾기' } 'widget' { '🪟 YouTube 위젯 창' } }
+        $ytItem = $menu.Items.Add($ytLabel)
+        $ytItem.Add_Click({
+            try {
+                $ytScript = Join-Path $coreDir 'youtube\youtube-singleton.ps1'
+                $ytConfig = Join-Path $coreDir 'tray-config.json'
+                Start-Process conhost.exe -ArgumentList '--headless', 'powershell.exe', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $ytScript, '-Mode', $ytMode, '-ConfigPath', $ytConfig
+            } catch { Write-TrayError "youtube-$ytMode" $_ }
+        }.GetNewClosure())
+    }
+    $adSkipItem = New-Object System.Windows.Forms.ToolStripMenuItem('⏭ YouTube 광고 스킵')
+    $adSkipItem.CheckOnClick = $true
+    $adSkipItem.Checked = [bool](Test-AdSkipWatcher)
+    $adSkipItem.Add_Click({
+        try {
+            if (Test-AdSkipWatcher) { Stop-AdSkipWatcher } else { Start-AdSkipWatcher }
+        } catch { Write-TrayError 'youtube-ad-skip' $_ }
+    })
+    $menu.Items.Add($adSkipItem) | Out-Null
+    # Android phone connect (tools/silent-hub/scrcpy/connect-scrcpy.ps1):
+    # opens a console so a first-time pairing code can be typed there;
+    # the scrcpy window itself opens in this user session. Optional
+    # tray-config.json scrcpy.devices entries ({name, serial}) add one
+    # submenu item per phone; serial is a substring match on the phone
+    # serial, and every matching phone opens.
+    $scrcpyCfg = Get-TrayConfig
+    $scrcpyDevices = @()
+    if ($null -ne $scrcpyCfg -and $null -ne $scrcpyCfg.scrcpy -and $null -ne $scrcpyCfg.scrcpy.devices) {
+        $scrcpyDevices = @($scrcpyCfg.scrcpy.devices)
+    }
+    $openScrcpy = {
+        param([string]$Serial, [string]$Name)
+        try {
+            $scrcpyScript = Join-Path $coreDir 'scrcpy\connect-scrcpy.ps1'
+            $scrcpyArgs = @('-NoExit', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $scrcpyScript)
+            if ($Serial) { $scrcpyArgs += @('-Serial', $Serial) }
+            if ($Name) { $scrcpyArgs += @('-Name', $Name) }
+            # headless-ok: user-clicked console (pairing code prompt)
+            Start-Process powershell.exe -ArgumentList $scrcpyArgs
+        } catch { Write-TrayError 'scrcpy-connect' $_ }
+    }
+    if ($scrcpyDevices.Count -eq 0) {
+        $scrcpyItem = $menu.Items.Add('📱 안드로이드 폰 연결')
+        $scrcpyItem.Add_Click({ & $openScrcpy '' '' }.GetNewClosure())
+    } else {
+        $scrcpyMenu = New-Object System.Windows.Forms.ToolStripMenuItem('📱 안드로이드 폰 연결')
+        $allItem = New-Object System.Windows.Forms.ToolStripMenuItem('전체 연결')
+        $allItem.Add_Click({ & $openScrcpy '' '' }.GetNewClosure())
+        $scrcpyMenu.DropDownItems.Add($allItem) | Out-Null
+        foreach ($dev in $scrcpyDevices) {
+            $devName = [string]$dev.name
+            $devSerial = [string]$dev.serial
+            $devItem = New-Object System.Windows.Forms.ToolStripMenuItem($devName)
+            $devItem.Add_Click({ & $openScrcpy $devSerial $devName }.GetNewClosure())
+            $scrcpyMenu.DropDownItems.Add($devItem) | Out-Null
+        }
+        $menu.Items.Add($scrcpyMenu) | Out-Null
+    }
+    $cfg = Get-TrayConfig
+    if ($null -ne $cfg -and $null -ne $cfg.shortcuts) {
+        foreach ($sc in @($cfg.shortcuts)) {
+            $target = [Environment]::ExpandEnvironmentVariables([string]$sc.target)
+            $label = if ($sc.name) { [string]$sc.name } else { $target }
+            $item = $menu.Items.Add($label)
+            if (Test-Path -LiteralPath $target) {
+                $item.Add_Click({ try { Start-Process $target } catch { Write-TrayError 'shortcut' $_ } }.GetNewClosure())
+            } elseif ($sc.installUrl) {
+                $item.Text = "$label (not installed - open install page)"
+                $installUrl = [string]$sc.installUrl
+                $item.Add_Click({ try { Start-Process $installUrl } catch { Write-TrayError 'shortcut-install' $_ } }.GetNewClosure())
+            } else {
+                $item.Text = "$label (not installed)"
+                $item.Enabled = $false
+            }
+        }
+    }
+    $runningLabel = if ($script:trayVersion) { $script:trayVersion } else { 'unknown' }
+    $verItem = $menu.Items.Add("$script:appName $runningLabel")
+    $verItem.Enabled = $false
+    $updItem = $menu.Items.Add('🔄 업데이트 확인 / 재시작')
+    $updItem.Add_Click({
+        try {
+            Invoke-TraySelfUpdate
+        } catch { Write-TrayError 'update' $_ }
+    })
+    $restartItem = $menu.Items.Add('🔁 트레이 재시작')
+    $restartItem.Add_Click({
+        try {
+            Show-TrayNotice '트레이를 재시작합니다...' 'Info'
+            $relaunchCmd = "Start-Sleep -Seconds 2; if (Get-ScheduledTask -TaskName '$script:taskName' -ErrorAction SilentlyContinue) { Start-ScheduledTask -TaskName '$script:taskName' }"
+            Start-Process conhost.exe -ArgumentList '--headless', 'powershell.exe', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', $relaunchCmd
+            try { Stop-MonitorServer; Stop-ModuleTree } catch { Write-Verbose $_.Exception.Message }
+            $icon.Visible = $false
+            [System.Windows.Forms.Application]::Exit()
+        } catch { Write-TrayError 'restart' $_ }
+    })
+    $r = $menu.Items.Add('Refresh')
+    $r.Add_Click({ try { Sync-TrayIcon } catch { Write-TrayError 'refresh' $_ } })
+    $e = $menu.Items.Add('Exit indicator')
+    Update-TrayMenuTheme
+    $menu.ResumeLayout($false)
+    $menu.PerformLayout()
+    $e.Add_Click({ try { Stop-MonitorServer } catch { Write-TrayError 'exit' $_ }; $icon.Visible = $false; [System.Windows.Forms.Application]::Exit() })
+}
+
+Read-ServiceList
+$processNames = @($script:services | ForEach-Object {
+    if ($_.Process -in @('python', 'pythonw')) { 'python', 'pythonw' } else { $_.Process }
+} | Select-Object -Unique)
+$names = ($processNames | ForEach-Object { "TargetInstance.Name = '$_.exe'" }) -join ' OR '
+$watchers = @()
+foreach ($evt in '__InstanceCreationEvent', '__InstanceDeletionEvent') {
+    $query = "SELECT * FROM $evt WITHIN 2 WHERE TargetInstance ISA 'Win32_Process' AND ($names)"
+    $watcher = New-Object System.Management.ManagementEventWatcher($query)
+    Register-ObjectEvent -InputObject $watcher -EventName EventArrived -Action {
+        try {
+            $icon.ContextMenuStrip.BeginInvoke([Action]{
+                try { Sync-TrayIcon } catch { Write-TrayError 'wmi-event' $_ }
+            }) | Out-Null
+        } catch { Write-TrayError 'wmi-event' $_ }
+    } | Out-Null
+    $watcher.Start()
+    $watchers += $watcher
+}
+
+$timer = New-Object System.Windows.Forms.Timer
+$timer.Interval = 1000
+$script:elapsed = 0
+$timer.Add_Tick({
+    try {
+        # 공식 종료 요청 파일: 재시작 스크립트가 만들면 정리 후 종료한다
+        $exitFlag = Join-Path $coreDir 'tmp\tray-exit.flag'
+        if (Test-Path $exitFlag) {
+            Remove-Item $exitFlag -Force -ErrorAction SilentlyContinue
+            try { Stop-MonitorServer; Stop-ModuleTree } catch { Write-Verbose $_.Exception.Message }
+            $icon.Visible = $false
+            [System.Windows.Forms.Application]::Exit()
+            return
+        }
+        $script:elapsed++
+        $poll = Get-PollInterval
+        if ($poll -gt 0 -and $script:elapsed -ge $poll) {
+            $script:elapsed = 0
+            Invoke-ModuleEnsure
+            Sync-TrayIcon
+        } elseif ($script:elapsed % 15 -eq 0) {
+            # SSH badge must flip to stale even between service polls
+            # (and when polling is off): cheap file read every 15s.
+            if ((Get-SshStatus).State -ne $script:lastSshState) { Sync-TrayIcon }
+        }
+    } catch [System.Management.Automation.PipelineStoppedException] {
+        Write-TrayError 'timer' $_
+    } catch {
+        Write-TrayError 'timer' $_
+    }
+})
+$timer.Start()
+
+# Freeze running version at startup so later git pulls can be compared against it.
+function Get-GitTrayVersion {
+    param([string]$Ref = '')
+    try {
+        $argsList = @('-C', $coreDir, 'log', '-1')
+        if ($Ref) { $argsList += $Ref }
+        $argsList += @('--format=%cd %h', '--date=format-local:%Y.%m.%d.%H%M', '--', '.')
+        $out = & git @argsList 2>$null
+        if ($LASTEXITCODE -eq 0 -and $out) {
+            $parts = ($out.Trim() -split '\s+')
+            if ($parts.Count -eq 2) {
+                return @{ Version = $parts[0]; Commit = $parts[1]; Label = "v$($parts[0]) ($($parts[1]))" }
+            }
+        }
+    } catch { Write-Verbose $_.Exception.Message }
+    return @{ Version = 'unknown'; Commit = ''; Label = 'unknown' }
+}
+
+function Show-TrayNotice {
+    param([string]$Text, [string]$TipIcon = 'Info')
+    try {
+        $icon.BalloonTipTitle = $script:appName
+        $icon.BalloonTipText = $Text
+        $icon.BalloonTipIcon = $TipIcon
+        $icon.ShowBalloonTip(4000)
+    } catch { Write-Verbose $_.Exception.Message }
+}
+
+$script:updating = $false
+
+function Show-TrayBusyTip {
+    param([string]$Text)
+    try {
+        $safe = if ($Text.Length -gt 63) { $Text.Substring(0, 63) } else { $Text }
+        $icon.Text = $safe
+        [System.Windows.Forms.Application]::DoEvents()
+    } catch { Write-Verbose $_.Exception.Message }
+}
+
+function Invoke-TraySelfUpdate {
+    if ($script:updating) {
+        Show-TrayNotice '이미 업데이트 확인 중입니다...' 'Info'
+        return
+    }
+    $script:updating = $true
+    $prevTip = $icon.Text
+    $restarting = $false
+    try {
+        Show-TrayBusyTip "$script:appName · 업데이트 확인 중..."
+        Show-TrayNotice '원격 저장소에서 업데이트를 확인하는 중입니다...' 'Info'
+        [System.Windows.Forms.Application]::DoEvents()
+
+        $null = & git -C $repoRoot fetch origin main 2>$null
+        $localVer = Get-GitTrayVersion
+        $remoteVer = Get-GitTrayVersion -Ref 'origin/main'
+
+        $needPull = ($script:trayCommit -and $remoteVer.Commit -and $remoteVer.Commit -ne $localVer.Commit)
+        if ($needPull) {
+            $dirty = (& git -C $repoRoot status --porcelain -- tools/silent-hub 2>$null)
+            if ($dirty) {
+                Show-TrayNotice "로컬 변경 사항이 있어 자동 pull을 건너뛰었습니다.`n최신: $($remoteVer.Label)" 'Warning'
+                Write-LogConsole 'silent-hub' "WARN update skipped: dirty tools/silent-hub remote=$($remoteVer.Label)"
+                return
+            }
+            Show-TrayBusyTip "$script:appName · 업데이트 내려받는 중..."
+            Show-TrayNotice "새 버전 내려받는 중: $($remoteVer.Label)" 'Info'
+            [System.Windows.Forms.Application]::DoEvents()
+            $null = & git -C $repoRoot pull --ff-only origin main 2>$null
+            if ($LASTEXITCODE -ne 0) {
+                Show-TrayNotice "git pull --ff-only 실패. 수동 확인이 필요합니다." 'Warning'
+                Write-LogConsole 'silent-hub' "WARN update pull failed"
+                return
+            }
+            $localVer = Get-GitTrayVersion
+        }
+
+        if ($script:trayCommit -and $localVer.Commit -and $localVer.Commit -ne $script:trayCommit) {
+            $restarting = $true
+            Show-TrayBusyTip "$script:appName · 재시작 중..."
+            Write-LogConsole 'silent-hub' "restarting for update from=$script:trayVersion to=$($localVer.Label)"
+            Show-TrayNotice "새 버전 적용을 위해 재시작합니다: $($localVer.Label)" 'Info'
+            # Intentionally NOT assigned to Job Object so the relaunch helper survives tray exit.
+            $relaunchCmd = "Start-Sleep -Seconds 2; if (Get-ScheduledTask -TaskName '$script:taskName' -ErrorAction SilentlyContinue) { Start-ScheduledTask -TaskName '$script:taskName' } else { Start-Process conhost.exe -ArgumentList '--headless','powershell.exe','-NoProfile','-ExecutionPolicy','Bypass','-File','$PSCommandPath' }"
+            Start-Process conhost.exe -ArgumentList '--headless', 'powershell.exe',
+                '-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command',
+                $relaunchCmd
+            Close-TuiProcess
+            Stop-AdSkipWatcher
+            Stop-MonitorServer
+            $icon.Visible = $false
+            [System.Windows.Forms.Application]::Exit()
+            return
+        }
+
+        Show-TrayNotice "이미 최신 버전입니다: $script:trayVersion" 'Info'
+        Write-LogConsole 'silent-hub' "update check: up to date ($script:trayVersion)"
+    } finally {
+        $script:updating = $false
+        if (-not $restarting) {
+            Show-TrayBusyTip $prevTip
+        }
+    }
+}
+
+$script:tuiProcs = @()
+
+function Close-TuiProcess {
+    foreach ($p in $script:tuiProcs) {
+        try {
+            if ($null -ne $p -and -not $p.HasExited) {
+                $p.Kill()
+            }
+        } catch { Write-Verbose $_.Exception.Message }
+    }
+    $script:tuiProcs = @()
+    # Also stop any manually started tui.py under this repo folder.
+    try {
+        Get-CimInstance Win32_Process -Filter "Name='python.exe' OR Name='pythonw.exe'" -ErrorAction SilentlyContinue |
+            Where-Object { $_.CommandLine -like '*silent-hub*tui.py*' } |
+            ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+    } catch { Write-Verbose $_.Exception.Message }
+}
+
+function Open-Tui {
+    try {
+        $python = Get-ChildItem "$env:LOCALAPPDATA\Programs\Python\Python3*\python.exe" -ErrorAction SilentlyContinue |
+            Sort-Object FullName -Descending | Select-Object -First 1
+        $pythonCmd = if ($python) { $python.FullName } else { 'python' }
+        $tuiScript = Join-Path $coreDir 'tui.py'
+        # headless-ok: user-clicked console
+        $proc = Start-Process powershell.exe -PassThru -ArgumentList '-NoProfile', '-Command', "& '$pythonCmd' '$tuiScript'"
+        if ($null -ne $proc) { $script:tuiProcs += $proc }
+    } catch { Write-TrayError 'tui' $_ }
+}
+
+$icon.Add_DoubleClick({ Open-Tui })
+
+$bootVer = Get-GitTrayVersion
+$script:trayVersion = $bootVer.Label
+$script:trayCommit = $bootVer.Commit
+
+Start-MonitorServer
+Invoke-ModuleEnsure
+$bootCfg = Get-TrayConfig
+if ($null -ne $bootCfg -and $null -ne $bootCfg.youtube -and $null -ne $bootCfg.youtube.adSkip -and $bootCfg.youtube.adSkip.enabled) {
+    Start-AdSkipWatcher
+}
+Sync-TrayIcon
+Write-LogConsole 'silent-hub' "tray started services=$($script:services.Count) monitor_port=$script:monitorPort"
+[System.Windows.Forms.Application]::Run()
+Stop-AdSkipWatcher
+Stop-MonitorServer
+$timer.Stop(); $timer.Dispose()
+foreach ($w in $watchers) { $w.Stop(); $w.Dispose() }
+$icon.Visible = $false
+$icon.Dispose()
+$menu.Dispose()
+foreach ($dotIcon in $script:dotIcons.Values) { $dotIcon.Dispose() }
+if ($null -ne $script:childJob) { $script:childJob.Dispose() }
+$script:singletonLock.Dispose()
+Write-LogConsole 'silent-hub' 'tray stopped'
+

@@ -1,6 +1,6 @@
 # 단축키 치트시트 (`shortcuts-cheatsheet.md`)
 
-`Win + Z`처럼 자주 쓰지만 막상 헷갈리는 Windows·브라우저·터미널·macOS 대응·`silent-tray` TUI 단축키를 한 페이지에 모은 치트시트입니다.
+`Win + Z`처럼 자주 쓰지만 막상 헷갈리는 Windows·브라우저·터미널·macOS 대응·`silent-hub` TUI 단축키를 한 페이지에 모은 치트시트입니다.
 
 > 폰에서는 표를 좌우로 스크롤하지 않아도 되도록 2열로 단순화했습니다.
 
@@ -61,7 +61,7 @@
 | `Win + Shift + S` | `⌘ + Shift + 4` |
 | `Win + L` | `⌃ + ⌘ + Q` |
 
-## 5. `silent-tray` TUI (`tools/silent-tray/tui.py`)
+## 5. `silent-hub` TUI (`tools/silent-hub/tui.py`)
 
 한글(두벌식) 입력 상태여도 같은 위치의 영문 단축키로 동작합니다.
 

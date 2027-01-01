@@ -258,7 +258,7 @@ tmp/*
 # Personal DDNS domain list (contains personal identifiers)
 config/ddns.json
 
-tools/silent-tray/remote-mcp/audit.jsonl
+tools/silent-hub/remote-mcp/audit.jsonl
 
 # cron-watch runtime files (real URLs/IDs and local state)
 tools/cron-watch/config.json

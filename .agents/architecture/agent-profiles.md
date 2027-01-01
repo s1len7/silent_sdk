@@ -47,7 +47,7 @@
 - **한 줄 요약**: `silent_sdk` 저장소 옆에 붙어 바로 코드 고치고 돌리는 PC 작업자
 - **진짜 Wow 포인트**:
   - **로컬 코드·CLI 즉시 실행**: `silent_sdk` 안의 PowerShell/Node 스크립트를 직접 편집하고 로컬 환경에서 바로 돌려 검증함
-  - **커스텀 브리지 확장성**: `tools/silent-tray/agent-bridge/slack/bridge.mjs`처럼 어댑터를 직접 붙여 채널·스레드 맥락을 주입하고 출력 형식을 통제할 수 있음
+  - **커스텀 브리지 확장성**: `tools/silent-hub/agent-bridge/slack/bridge.mjs`처럼 어댑터를 직접 붙여 채널·스레드 맥락을 주입하고 출력 형식을 통제할 수 있음
 - **현재 한계 (AS-IS)**:
   - PC가 켜져 있어야 하며, 기본 CLI 어댑터는 스레드 격리·무멘션 끼어들기 문제가 있어 커스텀 브리지 검증 중
 
@@ -86,7 +86,7 @@
 
 ## 세션 모델 (`session_model`) 과 방 선택 규칙
 
-데스크톱 앱·메신저를 UI로 조작할 때 대화 방을 어떻게 고를지 정하는 공통 분류다. 각 `tools/silent-tray/control-chat-ui/profiles/*.json`에 `session_model`을 명시하며, 적용 절차는 `.agents/skills/control-chat-ui/SKILL.md`를 따른다.
+데스크톱 앱·메신저를 UI로 조작할 때 대화 방을 어떻게 고를지 정하는 공통 분류다. 각 `tools/silent-hub/control-chat-ui/profiles/*.json`에 `session_model`을 명시하며, 적용 절차는 `.agents/skills/control-chat-ui/SKILL.md`를 따른다.
 
 | `session_model` | 해당 도구 | 구조 | 방 선택 기본값 |
 | --- | --- | --- | --- |

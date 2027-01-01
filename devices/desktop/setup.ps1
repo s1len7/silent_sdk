@@ -150,7 +150,7 @@ $results += Invoke-Step 'remove-solitaire' { & "$s\setup-remove-solitaire.ps1" }
 $results += Invoke-Step 'remove-copilot' { & "$s\setup-remove-copilot.ps1" }
 $results += Invoke-Step 'remove-bing' { & "$s\setup-remove-bing.ps1" }
 $results += Invoke-Step 'sysinternals' { & "$s\setup-sysinternals.ps1" }
-# scrcpy + adb for mirroring/controlling Android phones (tools/silent-tray/scrcpy)
+# scrcpy + adb for mirroring/controlling Android phones (tools/silent-hub/scrcpy)
 $results += Invoke-Step 'scrcpy'       { & "$g\setup-scrcpy.ps1" }
 # Autologon right after Sysinternals, which provides Autologon64.exe; asks for the account password
 $results += Invoke-Step 'autologon'    { & "$g\setup-autologon.ps1" }
@@ -244,7 +244,7 @@ $results += Invoke-Step 'phonebox-server' { & "$s\setup-phonebox-server.ps1" }
 $results += Invoke-Step 'phonebox-nas-tunnel' { & "$s\setup-phonebox-nas-tunnel.ps1" }
 # Win-CodexBar updates the PhoneBox quotas widget after the server setup.
 $results += Invoke-Step 'win-codexbar' { & "$s\setup-win-codexbar.ps1" }
-$results += Invoke-Step 'silent-tray' { & "$s\setup-silent-tray.ps1" }
+$results += Invoke-Step 'silent-hub' { & "$s\setup-silent-hub.ps1" }
 $results += Invoke-Step 'pickle-remote-bridge' { & "$s\setup-pickle-remote-bridge.ps1" }
 $results += Invoke-Step 'headless-duckapi' { & "$s\setup-headless-duckapi.ps1" }
 $results += Invoke-Step 'happy-cli' { & "$s\setup-happy-cli.ps1" }

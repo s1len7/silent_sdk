@@ -3,6 +3,7 @@
 [TODO.md](TODO.md)에서 완료(`- [x]`)된 항목을 완료 순서대로 옮겨 둔 문서입니다.
 
 ## Completed
+- [x] silent-hub 리브랜딩 (폴더·참조·예약 작업·방화벽, `silent-manager` 폴백 통일) (2027-01-01)
 - [x] 리네이밍 잔여 정리: agent-bridge가 silent-tray 밑으로 이동한 뒤 남은 이름·경로·예약 작업 리네이밍을 silent-tray 방에서 이어서 처리 (2026-12-30 agent-bridge 방에서 이관)
  
 - [x] 리눅스·macOS bash 모듈 의미 점검: 파일 존재만이 아니라 PATH, 실행 권한, 서비스 등록, 그룹 소속까지 확인하는지 모듈별로 본다. (82개 `setup[-_]*.sh` 전수 정적 점검 완료, `setup_codyssey_proxy.sh` `launchctl list` 확인 보강)

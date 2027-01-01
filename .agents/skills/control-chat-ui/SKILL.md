@@ -8,7 +8,7 @@ metadata:
 
 # `control-chat-ui`
 
-`tools/silent-tray/control-chat-ui/`는 앱별 셀렉터·규칙을 `profiles/<이름>.json`에 두고, 전송 방식은 `backends/`와 프로필의 `send_mode`로 나누는 공통 워커다. Pickle은 `profiles/pickle.json`(포커스+클립보드 레거시), Muse는 `profiles/muse.json`(비포커스 UIA 패턴)을 쓴다. 평소 소통은 Slack·Discord 통로를 우선하고, 앱으로 직접 지시해야 할 때만 이 도구의 MCP를 쓴다.
+`tools/silent-hub/control-chat-ui/`는 앱별 셀렉터·규칙을 `profiles/<이름>.json`에 두고, 전송 방식은 `backends/`와 프로필의 `send_mode`로 나누는 공통 워커다. Pickle은 `profiles/pickle.json`(포커스+클립보드 레거시), Muse는 `profiles/muse.json`(비포커스 UIA 패턴)을 쓴다. 평소 소통은 Slack·Discord 통로를 우선하고, 앱으로 직접 지시해야 할 때만 이 도구의 MCP를 쓴다.
 
 ## 1. 순서
 

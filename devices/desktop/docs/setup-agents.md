@@ -233,12 +233,12 @@
 
 ## Hermes agent-bridge 연결
 
-- Setup: [scripts/setup-hermes-agent-bridge.ps1](../scripts/setup-hermes-agent-bridge.ps1) (Hermes에서 Junie·Kilo·Freebuff를 `/model custom:agent-bridge:junie`·`custom:agent-bridge:kilo`·`custom:agent-bridge:freebuff`로 쓰게 연결. `tools/silent-tray/agent-bridge/config.json`의 localhost 포트·토큰·세 모델 활성화, `agent-bridge` 로그온 작업, Hermes `config.yaml`의 `providers.agent-bridge`와 `.env`의 `AGENT_BRIDGE_API_KEY`를 보장하고, 옛 이름 `custom:agent-relay` 등록과 옛 `.env` 키는 지움. 토큰 값은 출력하지 않고, 고치는 설정 파일은 백업함. 저장소 안 파일 백업은 토큰이 커밋되지 않게 `%LOCALAPPDATA%\silent-sdk\backups`에 둠. `providers.agent-bridge`와 `model_overrides.custom:agent-bridge` 블록은 표준 형태로 덮어씀)
+- Setup: [scripts/setup-hermes-agent-bridge.ps1](../scripts/setup-hermes-agent-bridge.ps1) (Hermes에서 Junie·Kilo·Freebuff를 `/model custom:agent-bridge:junie`·`custom:agent-bridge:kilo`·`custom:agent-bridge:freebuff`로 쓰게 연결. `tools/silent-hub/agent-bridge/config.json`의 localhost 포트·토큰·세 모델 활성화, `agent-bridge` 로그온 작업, Hermes `config.yaml`의 `providers.agent-bridge`와 `.env`의 `AGENT_BRIDGE_API_KEY`를 보장하고, 옛 이름 `custom:agent-relay` 등록과 옛 `.env` 키는 지움. 토큰 값은 출력하지 않고, 고치는 설정 파일은 백업함. 저장소 안 파일 백업은 토큰이 커밋되지 않게 `%LOCALAPPDATA%\silent-sdk\backups`에 둠. `providers.agent-bridge`와 `model_overrides.custom:agent-bridge` 블록은 표준 형태로 덮어씀)
   - 다시 실행 시: 위 값이 모두 맞고 middleware `/v1/models`에 `junie`·`kilo`·`freebuff`가 보이면 건너뜀. 빠진 부분만 복구하고, bridge 설정을 고치면 middleware를 재시작해 다시 확인함. `agent-bridge` 작업을 일부러 꺼 뒀으면 되살리지 않음
-- 의존성: Python·Freebuff CLI·Kilo CLI·Hermes Agent·Junie CLI 단계 뒤에 실행함. 세 CLI 명령이 없으면 실패로 알리고, 로그인은 확인하지 않음. Freebuff 모델은 별도 freebuff-bridge(`127.0.0.1:7799`, [tools/silent-tray/agent-bridge/setup-freebuff-bridge.ps1](../../../tools/silent-tray/agent-bridge/setup-freebuff-bridge.ps1))도 떠 있어야 답함. 이 브리지 설치는 desktop 전체 셋업에 포함되지 않고, 작업이 이미 등록돼 켜져 있으면 이 단계가 멈춘 브리지를 다시 시작해 health를 확인함. 작업을 일부러 꺼 뒀으면 되살리지 않음
+- 의존성: Python·Freebuff CLI·Kilo CLI·Hermes Agent·Junie CLI 단계 뒤에 실행함. 세 CLI 명령이 없으면 실패로 알리고, 로그인은 확인하지 않음. Freebuff 모델은 별도 freebuff-bridge(`127.0.0.1:7799`, [tools/silent-hub/agent-bridge/setup-freebuff-bridge.ps1](../../../tools/silent-hub/agent-bridge/setup-freebuff-bridge.ps1))도 떠 있어야 답함. 이 브리지 설치는 desktop 전체 셋업에 포함되지 않고, 작업이 이미 등록돼 켜져 있으면 이 단계가 멈춘 브리지를 다시 시작해 health를 확인함. 작업을 일부러 꺼 뒀으면 되살리지 않음
 - 텔레메트리: 이 단계가 추가하는 수집은 없음. middleware는 `127.0.0.1`에만 바인딩하고 `usage.log`에 대화 본문과 토큰을 기록하지 않음
 - 적용: provider를 고친 뒤에는 Hermes 게이트웨이·Desktop 앱을 재시작해야 새 이름이 보이고, 기존 방에서는 `/model custom:agent-bridge:junie` 등으로 모델을 다시 골라야 함
-- 구조와 어댑터 설명: [tools/silent-tray/agent-bridge/README.md](../../../tools/silent-tray/agent-bridge/README.md)
+- 구조와 어댑터 설명: [tools/silent-hub/agent-bridge/README.md](../../../tools/silent-hub/agent-bridge/README.md)
 
 
 ## AI 에이전트 공통 규칙 연결
@@ -260,14 +260,14 @@
 | Hermes Agent | `%LOCALAPPDATA%\hermes\SOUL.md` (`HERMES_HOME`이 있으면 그 폴더) | 경로를 읽고 따르라는 문장 (매 실행 시 `SOUL.md`를 읽음) |
 | Kiro CLI | `~\.kiro\steering\AGENTS.md` | 경로를 읽고 따르라는 문장 (전역 steering으로 항상 포함됨) |
 | Devin CLI | `%APPDATA%\devin\AGENTS.md` | 경로를 읽고 따르라는 문장 (전역 규칙으로 자동으로 읽음) |
-| Junie CLI | (별도 전역 `AGENTS.md` 연결 없음 — `.junie/` 및 `agent-bridge` 연동) | `tools/silent-tray/agent-bridge/` `junie` 어댑터 경유 |
-| Freebuff | (별도 전역 `AGENTS.md` 연결 없음 — `Freebuff-OWUI` PTY 브리지) | `tools/silent-tray/agent-bridge/` `freebuff` 어댑터 경유 |
-| Grok Build | (별도 전역 `AGENTS.md` 연결 없음 — `agent-bridge` `cli` 어댑터) | `tools/silent-tray/agent-bridge/` 경유 |
+| Junie CLI | (별도 전역 `AGENTS.md` 연결 없음 — `.junie/` 및 `agent-bridge` 연동) | `tools/silent-hub/agent-bridge/` `junie` 어댑터 경유 |
+| Freebuff | (별도 전역 `AGENTS.md` 연결 없음 — `Freebuff-OWUI` PTY 브리지) | `tools/silent-hub/agent-bridge/` `freebuff` 어댑터 경유 |
+| Grok Build | (별도 전역 `AGENTS.md` 연결 없음 — `agent-bridge` `cli` 어댑터) | `tools/silent-hub/agent-bridge/` 경유 |
 | DuckChat (`duck.ai`) | (로컬 CLI 래퍼 — 별도 전역 규칙 없음) | `agent-bridge` `cli` 어댑터 경유 (`agent-bridge/slack` / `agent-bridge/agentpeerchat`) |
 
 - 전체 에이전트 통합표(무료 한도·리셋 시각·예약작업·데이터 학습·`as-is` 우선순위): [../../.agents/architecture/agent-free-quota-resets.md](../../../.agents/architecture/agent-free-quota-resets.md)
 - 공용 자동 작업 재개(Auto-Resume) 알고리즘: [../../.agents/architecture/agent-auto-resume.md](../../../.agents/architecture/agent-auto-resume.md)
-- 통합 중계기(`agent-bridge`) 어댑터 구조: [../../tools/silent-tray/agent-bridge/README.md](../../../tools/silent-tray/agent-bridge/README.md)
+- 통합 중계기(`agent-bridge`) 어댑터 구조: [../../tools/silent-hub/agent-bridge/README.md](../../../tools/silent-hub/agent-bridge/README.md)
 
 - 폴더 신뢰: 신뢰 확인 화면이 있는 에이전트는 홈 폴더를 신뢰 목록에 등록해 첫 실행 확인을 없앰 (`Set-AgentFolderTrust`). 대상은 Copilot CLI(`~\.copilot\config.json` `trustedFolders`), Gemini CLI(`~\.gemini\trustedFolders.json` `TRUST_FOLDER`), Antigravity CLI(`trustedWorkspaces`), Cline CLI(`~\.cline\data\settings\trusted-workspaces.json`), Codex(`~\.codex\config.toml` `trust_level`), Claude Code(`~\.claude.json` `hasTrustDialogAccepted`)이며, 다시 실행 시 등록 여부를 검사해 빠졌으면 복구하고 SKIP 판단에도 포함. Gemini·Copilot은 홈 등록으로 하위 폴더까지 신뢰되고, 나머지는 정확한 경로 단위라 홈에서 시작할 때만 적용됨. Kiro·Junie는 인증 마커 방식이라 자동 등록하지 않고, Devin·Grok Build는 저장 위치 미확인, OpenCode·Kilo·Hermes·OpenClaw·DuckChat은 신뢰 화면이 없음
 - 지침서와 `opencode.json`의 기존 내용은 그대로 둠

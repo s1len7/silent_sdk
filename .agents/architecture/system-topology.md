@@ -112,7 +112,7 @@ flowchart LR
 
 ### 2.2 `silent-desktop` 로컬 에이전트 (`agent-bridge` 등록 15종)
 
-> 기준: `tools/silent-tray/agent-bridge/config.example.json` (`models` 15종) · `tools/silent-tray/agent-bridge/discord/config.example.json` (Discord 프로필 17종 = `relay` + 14종 + `pickle` + `muse`)
+> 기준: `tools/silent-hub/agent-bridge/config.example.json` (`models` 15종) · `tools/silent-hub/agent-bridge/discord/config.example.json` (Discord 프로필 17종 = `relay` + 14종 + `pickle` + `muse`)
 
 | 에이전트 ID | 어댑터 | `config.example.json` 기본값 | 비고 |
 | --- | --- | --- | --- |

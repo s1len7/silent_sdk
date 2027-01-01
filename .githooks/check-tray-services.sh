@@ -1,12 +1,12 @@
 #!/bin/sh
-# 헤드리스 상시 서비스가 silent-tray 감시 목록에서 빠지는 것을 막는 검사.
+# 헤드리스 상시 서비스가 silent-hub 감시 목록에서 빠지는 것을 막는 검사.
 # 규칙 근거는 루트 AGENTS.md "장비 작업 방식" 절.
 # 사용법: check-tray-services.sh [저장소 루트]  (생략하면 현재 폴더)
 #
 # 검사 대상:
-#   1. tools/silent-tray/agent-bridge/*/run*.ps1 실행기가 있는 브리지는
-#      tools/silent-tray/tray-config.json의 services나 exemptSources에
-#      "source": "tools/silent-tray/agent-bridge/<이름>" 항목이 있어야 한다.
+#   1. tools/silent-hub/agent-bridge/*/run*.ps1 실행기가 있는 브리지는
+#      tools/silent-hub/tray-config.json의 services나 exemptSources에
+#      "source": "tools/silent-hub/agent-bridge/<이름>" 항목이 있어야 한다.
 #   2. Register-ScheduledTask로 예약 작업을 등록하는 스크립트의 작업 이름은
 #      같은 파일의 services(task)나 exemptTasks에 있어야 한다.
 #   3. 트레이가 직접 띄우는 상시 자식 프로세스(ShouldProcess '<파일>' Start)는
@@ -17,7 +17,7 @@
 # (Windows Git Bash에서 프로세스 기동 비용이 커서).
 
 root=${1:-.}
-config="$root/tools/silent-tray/tray-config.json"
+config="$root/tools/silent-hub/tray-config.json"
 if [ ! -f "$config" ]; then
     echo "tray: $config not found" >&2
     exit 1
@@ -69,11 +69,11 @@ LC_ALL=C awk -v root="$root" -v config="$config" '
         p = $0
         if (p == "") next
         rel = relof(p)
-        if (rel ~ /^tools\/silent-tray\/agent-bridge\/[^\/]+\/run[^\/]*[.]ps1$/) {
+        if (rel ~ /^tools\/silent-hub\/agent-bridge\/[^\/]+\/run[^\/]*[.]ps1$/) {
             name = rel
-            sub(/^tools\/silent-tray\/agent-bridge\//, "", name)
+            sub(/^tools\/silent-hub\/agent-bridge\//, "", name)
             sub(/\/.*/, "", name)
-            target = "\"tools/silent-tray/agent-bridge/" name "\""
+            target = "\"tools/silent-hub/agent-bridge/" name "\""
             if (index(cfgtext, target) == 0) {
                 runner_msgs[++nrun] = name
                 bad = 1
@@ -99,7 +99,7 @@ LC_ALL=C awk -v root="$root" -v config="$config" '
             for (j = i + 1; j <= nrun; j++)
                 if (runner_msgs[j] < runner_msgs[i]) { t = runner_msgs[i]; runner_msgs[i] = runner_msgs[j]; runner_msgs[j] = t }
         for (i = 1; i <= nrun; i++)
-            print "tray: tools/silent-tray/agent-bridge/" runner_msgs[i] " has a bridge runner but no entry in tray-config.json (add it to services, or to exemptSources with a reason)"
+            print "tray: tools/silent-hub/agent-bridge/" runner_msgs[i] " has a bridge runner but no entry in tray-config.json (add it to services, or to exemptSources with a reason)"
         nm = 0
         for (k in names) if (index(cfgtext, "\"" k "\"") == 0) missing[++nm] = k
         for (i = 1; i <= nm; i++)
@@ -175,7 +175,7 @@ LC_ALL=C awk -v config="$config" '
 
 while IFS= read -r rel && IFS= read -r m; do
     [ -n "$rel" ] || continue
-    if [ ! -e "$root/tools/$rel" ] && [ ! -e "$root/tools/silent-tray/$rel" ] && [ ! -e "$root/$rel" ]; then
+    if [ ! -e "$root/tools/$rel" ] && [ ! -e "$root/tools/silent-hub/$rel" ] && [ ! -e "$root/$rel" ]; then
         echo "tray: match pattern points to missing path: $m" >&2
         fail=1
     fi
@@ -188,7 +188,7 @@ done < "$matches_out"
 # 5. 메뉴 테마: 서브메뉴(DropDownItems)가 있으면 테마 적용이 드롭다운까지
 #    재귀해야 하고, 색상은 실행 환경(OS 빌드)을 감지해 골라야 한다.
 #    최상위 항목만 칠하면 서브메뉴 글자가 다크 모드에서 안 읽힌다.
-tray_ps1="$root/tools/silent-tray/platform-windows/tray-status.ps1"
+tray_ps1="$root/tools/silent-hub/platform-windows/tray-status.ps1"
 if [ -f "$tray_ps1" ]; then
     if ! LC_ALL=C awk -v config="$config" -v tray="$tray_ps1" '
         function add_name(line,   rest, m, v) {

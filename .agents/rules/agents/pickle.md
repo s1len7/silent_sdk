@@ -43,7 +43,7 @@ flowchart TD
 
 - Linux `x86_64` 격리 컨테이너에서 돈다. 아웃바운드 TCP는 `22, 43, 80, 443, 465, 587, 993`만 열리고 비표준 포트와 `*.local` 내부망은 닿지 않는다. 상주 서버·데몬·무한 루프·인바운드 웹훅은 띄울 수 없어 정기 감시는 `scheduled-actions` 폴링으로 한다([.agents/architecture/pickle.md](../../../.agents/architecture/pickle.md)).
 - `python3`·`curl`·`git`·`gh`는 쓰지만 `node`·`npm`·`pwsh`·`go`·`cargo`·`docker`·`jq`는 없다. 사용자 PC 로컬 파일(`C:\...`)·로컬 `.env`·Bitwarden·예약 작업은 직접 읽거나 고칠 수 없고 `.ps1`·`node --test`도 실행하지 못한다. 검증은 GitHub Actions CI와 `desktop` 쪽 실기기 확인에 맡긴다.
-- **`remote-mcp`**: `desktop`에서 도는 `tools/silent-tray/remote-mcp/`가 여는 HTTPS MCP 브리지로, 허용 목록의 액션만 호출한다(목록 밖은 `HTTP 403 action_not_allowed`). 접속 주소와 토큰 값은 문서·커밋·대화에 적지 않는다.
+- **`remote-mcp`**: `desktop`에서 도는 `tools/silent-hub/remote-mcp/`가 여는 HTTPS MCP 브리지로, 허용 목록의 액션만 호출한다(목록 밖은 `HTTP 403 action_not_allowed`). 접속 주소와 토큰 값은 문서·커밋·대화에 적지 않는다.
 - **비밀값**: 토큰·비밀번호 원문을 대화 컨텍스트로 읽거나 Slack 등에 평문으로 전달하지 않는다. 사용자가 `desktop` `.env`나 Vault에 직접 넣거나, 원문을 보지 않는 경로로 전달한다.
 - **`mini-app invite` CLI 미지원**: 현재 CLI에는 `invite` 명령이 없어 `unknown command`로 실패한다. 미니앱 초대는 `pickle://mini-app?id=<id>` 카드를 단독 줄로 보내고, 앱의 `⋯ → 공유(Share)`에서 보기 전용 등으로 수동 초대하도록 안내한다.
 
