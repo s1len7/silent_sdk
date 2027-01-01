@@ -37,7 +37,7 @@ flowchart LR
 | [channel-ops](channel-ops/README.md) | Discord 채널 백업·아카이브(삭제 없음)·새 채널 생성, 기본 드라이런 |
 | [fluent-korean](fluent-korean/README.md) | 에이전트별 전역 지침 파일에 완전한 한국어 문장 지침 블록을 넣고 빼는 도구 |
 | [happy](happy/README.md) | Happy CLI 데몬을 백그라운드로 실행 |
-| [reverse-api-engineer](reverse-api-engineer/README.md) | API 없는 웹사이트를 탐색해 API 클라이언트 코드를 생성. 설정·래퍼만 저장소에 두고 데이터는 저장소 밖 `~/.reverse-api` 사용 |
+| [reverse-api-engineer](reverse-api-engineer/README.md) | API 없는 웹사이트를 탐색해 API 클라이언트 코드를 생성. 설정·래퍼만 저장소에 두고 데이터는 저장소 밖 `~/.reverse-api` 사용. 오프라인 HAR 분석(`analyze_har.py`, OWASP CRS·gitleaks 룰 위임) 포함 |
 
 ## 2. Slack 브리지
 
