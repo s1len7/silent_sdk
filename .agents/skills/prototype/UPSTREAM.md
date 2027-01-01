@@ -1,6 +1,7 @@
 # prototype upstream
 
 - 원본 저장소: [mattpocock/skills](https://github.com/mattpocock/skills) (MIT, Copyright (c) 2026 Matt Pocock)
+- 공식 사이트: [aihero.dev/skills](https://www.aihero.dev/skills) (원본 저장소 GitHub 홈페이지에 등록된 공식 사이트)
 - 원본 경로: `skills/engineering/prototype/` (4개 파일)
 - 커밋: `558baad362af1352fb24c7998d758ba15ed8d581` (2026-12-28 10:13:12 -0600, `main`, 릴리스 `v1.3.2`)
 - 라이선스: MIT. 이 폴더의 [LICENSE](LICENSE)는 원본 루트 `LICENSE` 사본이다.
