@@ -146,21 +146,30 @@ sequenceDiagram
             R-->>P: 응답 (설정된 audit_log에 기록)
         end
     else MCP 세션 대화 도구 (pickle_chat_* · agent_chat_*)
-        Note over R: tools/list: pickle_chat_* 항상<br/>agent_chat_*: agent_chat_enabled일 때<br/>tools/call: config.json action 검사 없이 별도 분기
+        Note over R: tools/list: pickle_chat_* 항상<br/>agent_chat_*: agent_chat_enabled일 때<br/>tools/call: action 검사 없이 별도 분기
         alt pickle_chat_*
             R->>C: 채팅 UI 워커 호출
             C-->>R: 응답 payload
+            R-->>P: MCP 응답 (설정된 audit_log에 chat 이벤트)
         else agent_chat_* · hermes_chat_*
             R->>B: agent-bridge middleware /v1/chat/completions
-            B-->>R: 응답 payload
+            alt 제한 시간 안에 답
+                B-->>R: 응답 payload
+                R-->>P: MCP 응답 status=done (audit_log에 chat 이벤트)
+            else agent_chat_send 시간 초과
+                R-->>P: MCP 응답 status=pending · timed_out=true
+                P->>R: agent_chat_read (같은 세션)
+                R->>B: 진행 중 턴의 답 대기
+                B-->>R: 응답 payload
+                R-->>P: MCP 응답 status=done · reply
+            end
         end
-        R-->>P: MCP 응답 (설정된 audit_log에 chat 이벤트)
     end
 ```
 
 - 인증 토큰이 비어 있으면 서버가 기동하지 않는 fail-closed 방식이다.
 - `/run`과 MCP 설정 action은 `config.json`의 `actions` 허용 목록만 실행한다.
-- MCP 세션 대화 도구는 `config.json` action 허용 목록 검사를 거치지 않고 `tools/call`에서 별도로 분기한다. `pickle_chat_*`는 `control-chat-ui` 워커(`legacy_focus.ps1`)를, `agent_chat_*` · `hermes_chat_*`는 `agent-bridge` middleware를 호출한다.
+- MCP 세션 대화 도구는 `config.json` action 허용 목록 검사를 거치지 않고 `tools/call`에서 별도로 분기한다. `pickle_chat_*`는 `control-chat-ui` 워커(`legacy_focus.ps1`)를, `agent_chat_*` · `hermes_chat_*`는 `agent-bridge` middleware를 호출한다. `agent_chat_send`가 제한 시간 안에 답을 받지 못하면 `status=pending · timed_out=true`를 돌려주고, 호출자는 `agent_chat_read`로 같은 턴의 답을 이어 받는다.
 - 감사 로그는 `config.json`의 `audit_log` 경로가 설정돼 있고 기록에 성공할 때만 남는다(토큰 원문과 대화 본문은 기록하지 않는다). 허용되지 않은 `/run` action과 채팅 호출은 기록되지만, MCP의 알 수 없는 도구 오류는 감사 항목을 남기지 않는다.
 
 ## 3. 채팅 · 에이전트 실행 경로 (silent-hub · 채팅방 브리지 → agent-bridge → CLI 에이전트)
