@@ -109,7 +109,7 @@ flowchart TB
 | --- | --- | --- |
 | 1. 장비 | `desktop`(메인 허브) · `imac-27-2019`(macOS) · `ds218plus`(NAS) · `b150m-am2`(Proxmox) · `muse`(Muse Cloud VM) · `silent-oracle-1` · `silent-gcp-1`(클라우드 VM) | [devices/README.md](../../devices/README.md), 장비별 `README.md` |
 | 2. `silent-hub` | `tui.py`(TUI 9탭) · `monitor-server.py`(웹 `/tui`, `tray-config.json`의 `monitorPort` `8777`) · `tray.py`(트레이) · Monitor(서비스 감시 · 제어) · M11(듀얼 패널 파일 관리) · Nexus(음성 HUD · 채팅) | [tools/silent-hub/README.md](../../tools/silent-hub/README.md) |
-| 3. 브리지 | `agent-bridge`(`middleware.py`, OpenAI 호환 `/v1/chat/completions`, `tray-config.json` 기준 `14674`) · `remote-mcp`(기본 바인딩 `127.0.0.1:8790`, `/run`과 MCP 설정 action은 `config.json` 허용 목록만 실행, 감사 로그 `audit.jsonl`) · `control-chat-ui`(`pickle_chat_*` 세션 대화 도구가 쓰는 채팅 UI 워커) | [agent-bridge](../../tools/silent-hub/agent-bridge/README.md) · [remote-mcp](../../tools/silent-hub/remote-mcp/README.md) · [control-chat-ui](../../tools/silent-hub/control-chat-ui/README.md) |
+| 3. 브리지 | `agent-bridge`(`middleware.py`, OpenAI 호환 `/v1/chat/completions`, `tray-config.json` 기준 `14674`) · `remote-mcp`(기본 바인딩 `127.0.0.1:8790`, `/run`과 MCP 설정 action은 `config.json` 허용 목록만 실행, 감사 로그는 `config.json`의 `audit_log` 경로 — 추적 설정 예 `tmp/remote-mcp-audit.jsonl`, 미설정 시 기록 안 함) · `control-chat-ui`(`pickle_chat_*` 세션 대화 도구가 쓰는 채팅 UI 워커) | [agent-bridge](../../tools/silent-hub/agent-bridge/README.md) · [remote-mcp](../../tools/silent-hub/remote-mcp/README.md) · [control-chat-ui](../../tools/silent-hub/control-chat-ui/README.md) |
 | 4. AI · 채널 | 로컬 CLI 에이전트(어댑터 경유) · Pickle(클라우드 AI) · Discord · Slack · AgentPeerChat(Cloudflare Workers + D1) · Reason Network · Telegram(`silent-oracle-1`의 `telegram-bridge` → `TELEGRAM_HANDLER_CMD`) · Kakao 채널봇(Cloudflare Worker `kakao-skill`, 개발 채널 연결) | [system-topology.md](system-topology.md) · [telegram](../../tools/silent-hub/agent-bridge/telegram/README.md) · [cloudflare-worker](../../devices/cloudflare-worker/README.md) · [kakao-bots](../../devices/kakao-bots/README.md) |
 | 5. GitHub CI/CD · 훅 | `.githooks`(`pre-commit` · `commit-msg` · `pre-push`) · Actions `static-checks`(push · PR) · `security`(PR · main 푸시) · `version-tag`(main 푸시) · GitHub Pages(`main`의 `/docs`, `docs/index.html`) | [.github/INDEX.md](../../.github/INDEX.md) · [.githooks/README.md](../../.githooks/README.md) |
 
@@ -117,7 +117,7 @@ flowchart TB
 - 포트는 저장소에 추적된 `tools/silent-hub/tray-config.json` 값과 각 도구의 기본값을 기준으로 적었고, 실제 배포에서는 로컬 설정으로 바뀔 수 있다.
 - Kakao는 채널봇 스킬 서버(Cloudflare Worker)만 개발 채널에 연결돼 있고, 단톡봇은 2026-12-31 지식 파이프라인 MVP로 방향만 결정돼 있다.
 - `remote-mcp`의 MCP `tools/list`에는 `config.json` 허용 action과 별도로 세션 대화 도구가 붙는다: `pickle_chat_*`는 항상, `agent_chat_*` · `hermes_chat_*`는 `agent_chat_enabled`가 켜졌을 때만 노출된다.
-- Telegram 수신은 `silent-oracle-1`의 `telegram-bridge`가 `getUpdates`로 폴링하고 `TELEGRAM_HANDLER_CMD`(기본 `handler.sh`)를 실행하는 구조라서 `agent-bridge` middleware를 직접 호출하지 않는다. `handler.sh`는 메시지를 Reason Network 에이전트로 넘기고 답장을 `sendMessage`로 직접 보낸다. OpenClaw는 별도 봇 토큰의 자체 게이트웨이를 쓴다.
+- Telegram 수신은 `silent-oracle-1`의 `telegram-bridge`가 `getUpdates`로 폴링하고 `TELEGRAM_HANDLER_CMD`를 실행하는 구조라서 `agent-bridge` middleware를 직접 호출하지 않는다. 저장소의 `handler.sh` 프리셋은 `handler.sh <대상>`(또는 `TELEGRAM_REASON_TARGET`)으로 대상을 지정해 메시지를 Reason Network로 넘기고 답장을 stdout으로 돌려주며, `telegram_bridge.py`가 그 출력을 받아 `sendMessage`로 전송한다. `TELEGRAM_HANDLER_CMD`가 비어 있으면 답장을 보내지 않는다. OpenClaw는 별도 봇 토큰의 자체 게이트웨이를 쓴다.
 - `b150m-am2`의 Docker VM(Metabase)과 NAS의 Container Manager 프로젝트(nginx-proxy-manager · Vaultwarden · Home Assistant 등)는 장비 안의 역할로만 표시했다.
 - `silent-hub`의 `tray.py`(작업 표시줄 트레이)는 지켜보는 서비스 상태를 표시하고 죽은 서비스를 다시 띄우므로 그림에서는 생략했다.
 
@@ -142,24 +142,24 @@ sequenceDiagram
         else 허용된 action
             R->>D: shell 없이 등록된 명령 실행
             D-->>R: 출력 · 상태
-            R-->>P: 응답 (audit.jsonl 기록)
+            R-->>P: 응답 (설정된 audit_log에 기록)
         end
     else MCP 세션 대화 도구 (pickle_chat_* · agent_chat_*)
         Note over R: tools/list: pickle_chat_* 항상<br/>agent_chat_*: agent_chat_enabled일 때<br/>tools/call: config.json action 검사 없이 별도 분기<br/>pickle_chat_* → control-chat-ui<br/>agent_chat_* → agent-bridge middleware
         R->>C: pickle_chat_* 채팅 UI 워커 호출
         C-->>R: 응답 payload
-        R-->>P: MCP 응답 (audit.jsonl에 chat 이벤트)
+        R-->>P: MCP 응답 (설정된 audit_log에 chat 이벤트)
     end
 ```
 
 - 인증 토큰이 비어 있으면 서버가 기동하지 않는 fail-closed 방식이다.
 - `/run`과 MCP 설정 action은 `config.json`의 `actions` 허용 목록만 실행한다.
 - MCP 세션 대화 도구는 `config.json` action 허용 목록 검사를 거치지 않고 `tools/call`에서 별도로 분기한다. `pickle_chat_*`는 `control-chat-ui` 워커(`legacy_focus.ps1`)를, `agent_chat_*` · `hermes_chat_*`는 `agent-bridge` middleware를 호출한다.
-- 실행 · 거부 · 채팅 호출은 `audit.jsonl`에 남는다(토큰 원문과 대화 본문은 기록하지 않는다).
+- 감사 로그는 `config.json`의 `audit_log` 경로가 설정돼 있고 기록에 성공할 때만 남는다(토큰 원문과 대화 본문은 기록하지 않는다). 허용되지 않은 `/run` action과 채팅 호출은 기록되지만, MCP의 알 수 없는 도구 오류는 감사 항목을 남기지 않는다.
 
 ## 3. 채팅 · 에이전트 실행 경로 (silent-hub · 채팅방 브리지 → agent-bridge → CLI 에이전트)
 
-`silent-hub`의 Nexus 채팅과 Slack · Discord · AgentPeerChat · Reason(DuckChat) 채팅방 브리지는 `agent-bridge`의 OpenAI 호환 API를 호출한다. Telegram만 예외로, `silent-oracle-1`의 `telegram-bridge`가 `TELEGRAM_HANDLER_CMD`(기본 `handler.sh`)를 실행해 Reason Network로 넘긴다.
+`silent-hub`의 Nexus 채팅과 Slack · Discord · AgentPeerChat · Reason(DuckChat) 채팅방 브리지는 `agent-bridge`의 OpenAI 호환 API를 호출한다. Telegram만 예외로, `silent-oracle-1`의 `telegram-bridge`가 `TELEGRAM_HANDLER_CMD`(저장소 프리셋 `handler.sh <대상>`)를 실행해 Reason Network로 넘긴다.
 
 ```mermaid
 sequenceDiagram
@@ -182,7 +182,7 @@ sequenceDiagram
 ```
 
 - `agent-bridge` 미들웨어는 `127.0.0.1`에만 바인딩하고 Bearer 토큰을 요구한다.
-- Telegram은 `agent-bridge` middleware를 직접 호출하지 않는다. `silent-oracle-1`의 `telegram-bridge.service`가 `getUpdates`로 수신 → `TELEGRAM_HANDLER_CMD`(`handler.sh <대상>`) → Reason Network 에이전트 → 답장을 `sendMessage`로 직접 전송한다.
+- Telegram은 `agent-bridge` middleware를 직접 호출하지 않는다. `silent-oracle-1`의 `telegram-bridge.service`가 `getUpdates`로 수신 → `TELEGRAM_HANDLER_CMD`(저장소 프리셋 `handler.sh <대상>`은 메시지를 Reason Network 에이전트로 넘기고 답장을 stdout으로 반환) → `telegram_bridge.py`가 그 답장을 읽어 `sendMessage`로 전송한다. `TELEGRAM_HANDLER_CMD`가 비어 있으면 답장을 보내지 않는다.
 - OpenClaw는 별도 봇 토큰의 자체 게이트웨이를 쓴다.
 
 ## 4. GitHub CI/CD · 훅 흐름
