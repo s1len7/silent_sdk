@@ -91,6 +91,11 @@ def page_items(view, status):
     return list(ov.get("processes") or [])
 
 
+def find_page_service(status, name):
+    """서비스 페이지에서 이름으로 항목을 찾는다(샌드박스 포함, Monitor 필터와 무관한 원본)."""
+    return next((x for x in page_items("services", status) if str(x.get("name") or "") == name), None)
+
+
 def handle_page_key(view, key, selected, status):
     """네 페이지 공통 키 처리. (선택 인덱스, 동작) 반환.
 

@@ -2,7 +2,9 @@
 import os
 import sys
 import unittest
+from pathlib import Path
 
+HERE = Path(__file__).resolve().parents[1]
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import tui_keys  # noqa: E402
@@ -154,6 +156,29 @@ class WebPageSelectionTest(unittest.TestCase):
         # 예전 무제한 증가(pageSel += 1)와 중복 선택 값(tuiSel) 없이 범위 안으로 자른다
         self.assertNotIn("pageSel += 1", self.page)
         self.assertIn("Math.min(pageSel + step, n - 1)", self.page)
+
+
+class PageServiceLookupTest(unittest.TestCase):
+    def test_find_page_service_uses_unfiltered_status(self):
+        self.assertEqual(tui_pages.find_page_service(STATUS, "b")["name"], "b")
+        self.assertEqual(tui_pages.find_page_service(STATUS, "Sandbox")["name"], "Sandbox")
+        self.assertIsNone(tui_pages.find_page_service(STATUS, "missing"))
+        self.assertIsNone(tui_pages.find_page_service({}, "a"))
+
+    def test_tui_page_message_reset_and_unfiltered_toggle(self):
+        tui_src = (HERE / "tui.py").read_text(encoding="utf-8")
+        apply_view = tui_src[tui_src.index("def apply_view(view_name):"):tui_src.index("def _shell_flags():")]
+        self.assertIn("page_selected = 0", apply_view)
+        self.assertIn('page_message = ""', apply_view)
+        # 페이지 토글 대상은 Monitor 필터를 적용한 services가 아닌 status 원본에서 찾는다
+        self.assertIn("svc = find_page_service(status, value)", tui_src)
+        self.assertNotIn('for x in services if x["name"] == value', tui_src)
+        self.assertIn('page_message = f"{value}: 처리 중"', tui_src)
+        # 비동기 토글·새로고침이 끝나면 남아 있던 페이지 문구를 지운다
+        done_loop = tui_src[tui_src.index("for msg, new_status, new_update in done:"):
+                            tui_src.index('for svc in status.get("services")')]
+        self.assertIn('if page_message == "새로고침 중":', done_loop)
+        self.assertIn('if page_message.startswith(name + ":"):', done_loop)
 
 
 if __name__ == "__main__":

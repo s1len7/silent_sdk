@@ -10,6 +10,7 @@
 | [guides/concurrency.md](guides/concurrency.md) | 동시성 기초: 동기·비동기·병렬·블로킹 차이와 에이전트 위임 사례 |
 | [guides/cicd-cheatsheet.md](guides/cicd-cheatsheet.md) | CI/CD 개념 정리 (CI vs CD, Mermaid 흐름도, `silent_sdk` 현재 상태) |
 | [guides/software-testing.md](guides/software-testing.md) | 소프트웨어 테스팅 기초 (`Verification`·`Validation`)와 `Pickle`/`Muse` 담당 기준 |
+| [guides/web-service-connection-methods.md](guides/web-service-connection-methods.md) | 웹 서비스 연결 방식 비교 (웹훅·API 키·OAuth·기본 커넥터·MCP·브라우저 세션의 제약·장단점·토큰 소모) |
 | [index.html](index.html) | 외부 서비스·에이전트 의존성 관제판 (GitHub Pages, `tools/gen-llms-txt/gen_deps.py` 생성) |
 | [robots.txt](robots.txt) | GitHub Pages 크롤링 차단 (`Disallow: /`) |
 
