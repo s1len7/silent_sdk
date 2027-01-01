@@ -12,6 +12,8 @@
 msg_file=$1
 
 if LC_ALL=C awk '
+    { sub(/\015$/, "") }
+    /^# -+ >8 -+$/ { exit }
     /\?[\200-\377]/ { bad = 1 }
     /\?\?/ { bad = 1 }
     /\357\277\275/ { bad = 1 }
@@ -29,7 +31,9 @@ fi
 #   - 한글 음절·확장 자모: U+A800–D7FF (EA–ED, 한글 음절 U+AC00–D7A3 포함)
 # 첫 줄의 GitHub 자동 생성 Merge·Revert 제목, `#`로 시작하는 주석 줄,
 # 그리고 `git commit -v`가 붙이는 스커시저 줄(`# ---- >8 ----`) 아래의 diff는 검사하지 않는다.
+# (한계: -m/-F 메시지에 스커시저 줄을 직접 넣으면 그 아래는 검사하지 않는다.)
 violations=$(LC_ALL=C awk '
+    { sub(/\015$/, "") }
     /^# -+ >8 -+$/ { exit }
     /^#/ { next }
     NR == 1 && (/^Merge (pull request #[0-9]+ from |branch |remote-tracking branch |tag )/ || /^Revert "/) { next }

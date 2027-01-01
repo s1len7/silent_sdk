@@ -22,7 +22,8 @@ class CommitMsgHookTest(unittest.TestCase):
 
     def run_hook(self, message):
         path = self.dir / "COMMIT_EDITMSG"
-        path.write_text(message, encoding="utf-8")
+        # Windows에서도 줄바꿈이 LF로 유지되도록 바이트로 쓴다 (CRLF면 스커시저 줄이 안 맞는다).
+        path.write_bytes(message.encode("utf-8"))
         return subprocess.run(
             ["sh", str(HOOK), str(path)],
             capture_output=True,
@@ -121,6 +122,15 @@ class CommitMsgHookTest(unittest.TestCase):
         # 깨진 한글 샘플은 검사기에 걸리지 않게 escape로 만든다 (원문: `?앹뾽`).
         broken = "fix: ?\uc579\ubfbd broken text\n"
         self.assert_blocked(broken, "mojibake")
+
+    def test_mojibake_in_verbose_diff_is_exempt(self):
+        # `git commit -v`가 스커시저 줄 아래에 붙인 diff 줄은 메시지가 아니므로 통과한다.
+        self.assert_passes(
+            "fix: english subject\n"
+            "# ------------------------ >8 ------------------------\n"
+            "+?\uc557\ubfbd diff line\n"
+            "+const value = a ?? b;\n"
+        )
 
 
 if __name__ == "__main__":
