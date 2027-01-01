@@ -56,11 +56,11 @@ class LegacyNameTests(unittest.TestCase):
 
     def test_new_skill_and_readme_exist(self) -> None:
         skill = ROOT / ".agents/skills/control-chat-ui/SKILL.md"
-        readme = ROOT / ".agents/README.md"
+        readme = ROOT / ".agents/skills/README.md"
         self.assertTrue(skill.is_file(), "새 스킬 파일이 없습니다")
         self.assertTrue(readme.is_file(), "스킬 목록 README가 없습니다")
         self.assertIn("name: control-chat-ui", skill.read_text(encoding="utf-8"))
-        self.assertIn("skills/control-chat-ui/SKILL.md", readme.read_text(encoding="utf-8"))
+        self.assertIn("| [control-chat-ui](control-chat-ui/SKILL.md) |", readme.read_text(encoding="utf-8"))
 
 
 if __name__ == "__main__":
