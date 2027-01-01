@@ -313,7 +313,7 @@ try {
             Write-Step 'FIREFOX installing via winget'
             $wingetOut = & winget.exe install --id Mozilla.Firefox -e --source winget --silent --accept-source-agreements --accept-package-agreements 2>&1
             Write-Step "FIREFOX winget exit=$LASTEXITCODE $($wingetOut | Select-Object -Last 1)"
-            $firefoxExe = 'C:\Program Files\Mozilla Firefox\firefox.exe'
+            $firefoxExe = Join-Path $env:ProgramFiles 'Mozilla Firefox\firefox.exe'
             if (-not (Test-Path $firefoxExe)) {
                 # winget can fail silently in the sandbox; fall back to the
                 # official Mozilla installer, cached in the mapped folder.

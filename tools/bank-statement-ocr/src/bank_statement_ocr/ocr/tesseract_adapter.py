@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import os
 from pathlib import Path
 import shutil
 
@@ -24,10 +25,11 @@ def find_tesseract() -> str:
     exe = shutil.which("tesseract")
     if exe:
         return exe
-    for candidate in (
-        Path(r"C:\Program Files\Tesseract-OCR\tesseract.exe"),
-        Path(r"C:\Program Files (x86)\Tesseract-OCR\tesseract.exe"),
-    ):
+    for env_name in ("ProgramFiles", "ProgramFiles(x86)"):
+        base_dir = os.environ.get(env_name)
+        if not base_dir:
+            continue
+        candidate = Path(base_dir) / "Tesseract-OCR" / "tesseract.exe"
         if candidate.is_file():
             return str(candidate)
     raise FileNotFoundError("tesseract executable not found")

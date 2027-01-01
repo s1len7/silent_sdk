@@ -15,6 +15,7 @@
 | `test_tools_readme.py` | `tools/README.md` 최신성 회귀 검사: 모든 도구·`silent-hub` 모듈 폴더 링크, 명명 규칙 표·예약 접두사·동결 예외 목록이 실제 도구 폴더와 일치 |
 | `test_bat_log.py` | `tools/silent-log/bat-log.bat` 공통 진행 로그 헬퍼와 `tools/**/*.bat` 25개의 헬퍼 경로·로그 지점·인코딩·줄바꿈·괄호·레이블 정적 검사 |
 | `test_commit_msg_hook.py` | `.githooks/commit-msg`의 영문 전용 커밋 메시지 검사: 영문·이모지·`#` 주석·GitHub `Merge`/`Revert` 제목 줄 통과, 한글·자모·CJK 제목·본문 차단과 수정 안내 |
+| `test_hardcoded_paths.py` | 저장소 코드·스크립트(`.ps1`·`.psm1`·`.bat`·`.cmd`·`.sh`·`.py`·`.mjs`·`.js`·`.ts`)의 하드코딩된 `Program Files`·사용자 홈 경로 회귀 검사(허용 예외는 사유 명시) |
 
 ## 실행
 
