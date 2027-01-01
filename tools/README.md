@@ -49,7 +49,7 @@ Slack 브리지는 최상위 도구가 아니라 `silent-hub`의 `agent-bridge/s
 | [agent-bridge](silent-hub/agent-bridge/README.md) | 여러 CLI 에이전트를 OpenAI 호환 HTTP로 묶는 중계기. Hermes provider `custom:agent-bridge`로 Junie·Kilo·Freebuff를 Hermes 모델로 연결. 채팅방 층: slack·discord·agentpeerchat·reason·[telegram](silent-hub/agent-bridge/telegram/README.md)(Oracle 폴링) |
 | [remote-mcp](silent-hub/remote-mcp/README.md) | 허용된 액션만 HTTPS로 원격 실행하는 경량 브리지 서버. MCP 세션 도구로 Pickle 및 agent-bridge 에이전트들과 half-duplex 대화도 제공 |
 | [control-chat-ui](silent-hub/control-chat-ui/README.md) | Windows 데스크톱 채팅 앱(`Pickle`·`Muse`·`ChatGPT`·`Claude` 등) 공통 UI 자동화 MCP 서버 (`backends/` × `profiles/`) |
-| [youtube](silent-hub/youtube/README.md) | 유튜브 탭 싱글톤 재생·일시정지와 광고 스킵 감시 공용 모듈 |
+| [youtube](silent-hub/youtube/README.md) | 유튜브 위젯 싱글톤 재생·일시정지와 광고 스킵 감시 공용 모듈 |
 
 ## 4. 원격·인프라·보안
 

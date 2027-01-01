@@ -109,6 +109,11 @@ Windows Sandbox는 상시 감독 서비스가 아니므로 `tray-config.json`의
 - 문구·발화자 접두사·최대 길이(`CAPTION_MAX_CHARS`=64)·줄바꿈 정규화·단계별 표시 시간·점 색(`recording`만 빨강)을 `wakeword.py`나 `caption.ps1`, `tui.py`에 따로 적지 않는다. 새 단계는 `CAPTION_STAGES`/`CAPTION_TTL`에만 추가한다.
 - TUI 캡션 줄은 `tui.nexus_caption_layout`이 스펙트럼·SYS 패널·시계·진단·힌트 줄을 피해 정하고 다른 오버레이들 뒤에 마지막으로 그린다. `caption.ps1`은 UTF-8 BOM + CRLF를 유지하고, 포커스 없음(`ShowWithoutActivation`·WS_EX_NOACTIVATE)과 클릭 통과(WS_EX_TRANSPARENT)를 핸들 생성 시점에 정한다.
 
+## 웹 위젯 창·유튜브 공용 실행 경로
+
+- Chrome 위젯 창(`--app=`)·탭 탐색과 포커스 이동은 `platform-windows/web-widget.ps1`(`Find-WebWidgetWindow`·`Select-WebWidgetWindow`), 창 열기는 `platform-windows/open-web-widget.ps1` 한 곳만 쓴다. Home Assistant(`home-assistant/open-ha-widget.ps1`)와 YouTube(`youtube/youtube-singleton.ps1`)가 이 실행기를 거친다.
+- `youtube-singleton.ps1`의 `play`/`on`/`toggle`과 `widget` 모드는 유튜브 창이 없을 때 모두 `open-web-widget.ps1 -Url <youtube.url> -TitlePattern 'YouTube' -MatchTab`로 세로 Chrome 앱 창을 연다. `Start-Process $Url`로 기본 브라우저의 일반 Chrome 창·탭을 여는 경로를 다시 만들지 않는다.
+
 ## 기존 기능 유지
 
 - 새 백엔드·연동을 붙일 때 기존 빌트인 기능(웨이크워드, 상태 파일, 진단 등)을 변형·왜곡·삭제하지 않는다. 새 경로는 별도 모듈로 추가하고, 기존 경로의 동작·형식·기본값은 그대로 둔다. (2026-12-31 지시)
