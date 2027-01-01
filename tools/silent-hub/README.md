@@ -22,18 +22,19 @@
 
 ## 화면 구성 (TUI·웹 공통)
 
-콘솔의 `tui.py`와 모니터 서버가 `/tui`로 서빙하는 웹 페이지는 같은 화면을 씁니다. 화면은 `core.VIEW_ORDER` 정본 순서인 9탭 `Nexus` → `TUI Monitor` → `Services` → `SSH` → `Tasks` → `Agents` → `M11` → `Macros` → `Settings` 순서로 돌고, 끝에서 다음으로 넘기면 처음으로 돌아옵니다. 화면 전환키는 기본 `←`/`→`이고 `tray-config.json`의 `tui.keybindings`로 바꿉니다.
+콘솔의 `tui.py`와 모니터 서버가 `/tui`로 서빙하는 웹 페이지는 같은 화면을 씁니다. 화면은 `core.VIEW_ORDER` 정본 순서인 10탭 `Nexus` → `TUI Monitor` → `Services` → `SSH` → `Tasks` → `Agents` → `Phones` → `M11` → `Macros` → `Settings` 순서로 돌고, 끝에서 다음으로 넘기면 처음으로 돌아옵니다. 화면 전환키는 기본 `←`/`→`이고 `tray-config.json`의 `tui.keybindings`로 바꿉니다.
 
 | 화면 | 무엇을 보여 주나 | 들어가는 곳 |
 | --- | --- | --- |
 | `Nexus` | 음성 HUD와 `agent-bridge` 채팅 | TUI 첫 화면 · 웹 첫 탭 · TUI Monitor에서 `n` |
 | `TUI Monitor` | 지켜보는 프로그램 목록·상태·제어·업데이트·예약 작업·에이전트 프로세스·SSH 상태, 가벼운 Storage 요약 | 화면 전환키 · Nexus 채팅에서 `/monitor` · 웹 `Monitor` 탭 |
 | `Storage` | 저장소 폴더별 용량 (Monitor 안 요약에서 `d`/클릭으로 상세 확대) | TUI Monitor에서 `d` · Nexus 채팅에서 `/storage`·`/용량`(`/repo`·`/disk` 하위 호환) · 웹 Monitor의 Storage 요약/상세 |
+| `Phones` | 무선·USB 안드로이드 폰 목록(연결 상태)과 선택 연결(scrcpy 창 열기) | TUI `Phones` 탭 · 웹 `Phones` 탭 |
 | `M11` | Mdir III 스타일 듀얼 패널 파일 탐색·안전 쓰기(복사·이동·폴더·삭제 확인)·CLI 에이전트 연동 | TUI `M11` 탭 · 웹 `M11` 탭 |
 | `Macros` | 등록된 키보드 매크로 목록·설정 검증 상태와 안전한 dry-run 미리보기(실제 입력은 확인 후) | TUI `Macros` 탭 · 웹 `Macros` 탭 |
 | `Settings` | 테마·음성 백엔드·화면 전환키·코드레인 기본값·인증 통합 설정 (TUI는 읽기 전용 요약) | 웹 `Settings` 탭 · TUI `Settings` 탭 |
 
-탭은 `Nexus` · `Monitor` · `Services` · `SSH` · `Tasks` · `Agents` · `M11` · `Macros` · `Settings` 아홉 개입니다 — 순서는 `core.VIEW_ORDER` 하나가 정본이고 웹 탭 버튼·`SS["views"]`·숫자키 `1~9`·TUI 탭 바·`←`/`→` 순환이 모두 여기서 파생됩니다. `Storage`는 별도 탭이 아니라 `Monitor` 안의 요약과 상세 뷰입니다. 독립 채팅 탭은 없앴고 채팅은 `Nexus` 패널에만 있습니다. 구 GUI 모니터 탭은 없앴고 그 기능은 `Monitor`·`Settings` 탭으로 옮겼습니다.
+탭은 `Nexus` · `Monitor` · `Services` · `SSH` · `Tasks` · `Agents` · `Phones` · `M11` · `Macros` · `Settings` 열 개입니다 — 순서는 `core.VIEW_ORDER` 하나가 정본이고 웹 탭 버튼·`SS["views"]`·숫자키 `1~10`·TUI 탭 바·`←`/`→` 순환이 모두 여기서 파생됩니다. `Storage`는 별도 탭이 아니라 `Monitor` 안의 요약과 상세 뷰입니다. 독립 채팅 탭은 없앴고 채팅은 `Nexus` 패널에만 있습니다. 구 GUI 모니터 탭은 없앴고 그 기능은 `Monitor`·`Settings` 탭으로 옮겼습니다.
 
 ### 공통 앱 쉘 (3단 / 확장형 4단)
 
@@ -45,7 +46,7 @@
 | 3단 | 탭 바 + 본문 + 상태표시줄 | `tui.shell.menuBar: false` |
 
 - **좌표 정본 `app_shell_layout(width, height, *, show_menu_bar=False, show_tab_bar=True, show_status_bar=True)`**: `menu_row`·`tab_row`·`content_top`·`content_height`·`status_row`·`tabs`(각 `{view, label, x0, x1}` 클릭 히트박스)를 반환합니다. `menu_row` 슬롯이 이미 계산돼 있어 `tui.shell.menuBar`만 켜면 레이아웃을 다시 쓰지 않고 4단으로 바뀝니다.
-- **렌더 `render_app_shell(...)`**: 켜진 줄만 그려 정확히 `height`줄·`width`칸 안에 맞춥니다. 1행 메뉴바는 `File  View  Theme  Voice  Help` 라벨 바만 보여 줍니다(가짜 드롭다운 없음). 탭 바는 `[Nexus] │ Monitor │ Services │ SSH │ Tasks │ Agents │ M11 │ Macros │ Settings`이고 활성 탭은 `[ ]`로 강조하며 오른쪽에 버전(`core.get_version()`)을 보여 줍니다. 폭이 좁으면 짧은 라벨로 자동 축약하고 버전은 자리가 있을 때만 표시해 넘침이 없습니다. 하단 상태표시줄은 `◀/▶ 전환 · 1-9 탭 · {state} · {theme} · {voice} · {HH:MM}`입니다(탭 수는 `APP_SHELL_TABS` 길이로 계산).
+- **렌더 `render_app_shell(...)`**: 켜진 줄만 그려 정확히 `height`줄·`width`칸 안에 맞춥니다. 1행 메뉴바는 `File  View  Theme  Voice  Help` 라벨 바만 보여 줍니다(가짜 드롭다운 없음). 탭 바는 `[Nexus] │ Monitor │ Services │ SSH │ Tasks │ Agents │ Phones │ M11 │ Macros │ Settings`이고 활성 탭은 `[ ]`로 강조하며 오른쪽에 버전(`core.get_version()`)을 보여 줍니다. 폭이 좁으면 짧은 라벨로 자동 축약하고 버전은 자리가 있을 때만 표시해 넘침이 없습니다. 하단 상태표시줄은 `◀/▶ 전환 · 1-10 탭 · {state} · {theme} · {voice} · {HH:MM}`입니다(탭 수는 `APP_SHELL_TABS` 길이로 계산).
 - **탭 클릭 `app_shell_click_tab(col, row, layout)`**: 탭 바의 0-based 열·행이 히트박스 안이면 해당 `view`를 반환합니다. TUI는 이 결과로 `Nexus`·`Monitor`·`M11`·`Macros`·`Settings` 화면을 바로 전환합니다(`Settings`는 현재 설정을 읽기 전용으로 보여 주고 변경은 웹 `Settings` 탭에서 합니다).
 - 좌표와 테마는 활성 탭과 무관하게 고정됩니다(활성 `[label]`과 비활성 ` label `은 같은 폭). 스크린세이버(VUI)는 앱 쉘 없이 전체 화면으로 그립니다.
 
@@ -58,6 +59,12 @@
 - 슬래시 명령: `/monitor`·`/mon`·`/모니터` → TUI Monitor, `/storage`·`/용량`(하위 호환 `/repo`·`/disk`·`/디스크`) → Monitor 안 Storage 상세, `/rain`·`/레인` → 코드레인 켜기/끄기, `/sys`·`/리소스` → SYS 리소스 패널 접기/펼치기, `/theme`·`/테마 [이름]` → 테마 전환(이름 생략 시 목록), `/height`·`/높이 <N|auto|reset>` → 채팅창 높이 조절.
 - 보낸 메시지는 `core.send_agent_chat()`이 agent-bridge 채팅 API로 보내고 답장을 채팅창에 붙입니다. TUI와 웹이 같은 함수를 씁니다.
 - 최근 대화(최대 100줄)는 `tmp/nexus-chat.jsonl`에 영속 저장됩니다(`core_chat.py` 정본, 최대 200항목 유지·원자적 `os.replace` 기록·비밀값/토큰 마스킹). TUI 재기동이나 웹 페이지 새로고침·탭 전환 뒤에도 최근 대화가 이어집니다. 웹 조회는 `GET /api/chat?limit=<1..200>`(기본 100)입니다.
+
+### Phones (안드로이드 폰 연결)
+
+- TUI와 웹이 같은 `tui_pages.page_items()` 목록을 씁니다. `tools/silent-hub/core_scrcpy.py`가 `scrcpy/connect-scrcpy.ps1 -ListOnly`(Windows) 또는 `scrcpy/connect-scrcpy.sh --list`(macOS·Linux)를 `shell=False`와 검증된 시리얼 토큰으로만 실행해 발견된 폰을 보여 줍니다.
+- 조작: `w`/`s`·`↑`/`↓` 선택, `Space` 다중 선택 표시(`[x]`/`[ ]`), `Enter` 선택한 폰 연결(선택이 없으면 커서의 폰 하나), `a` 발견된 모든 폰 연결, `r` 목록 새로고침, `Esc`/`q` 복귀. 웹은 같은 키를 `POST /api/page/action`으로 넘겨 공용 페이지 모델이 대상을 정합니다.
+- 폰이 없거나 `adb`가 설치되어 있지 않으면 안내 문구를 보여 주고, 실행 중에는 상태줄에 연결 결과를 표시합니다. 실제 폰 화면(scrcpy 창) 열기는 이 PC에 `adb`·`scrcpy`가 설치된 환경에서만 동작합니다.
 
 ### TUI Monitor (서비스 목록·제어)
 
@@ -175,6 +182,7 @@ python tools/silent-hub/term_image.py assets/preview.png --protocol kitty --cols
 | `core_update.py` | git CalVer 버전 조회(`get_version`)와 자동 업데이트(`check_update`·`apply_update`) |
 | `core_status.py` | 프로세스·예약 작업·포트·SSH 상태 수집과 캐시된 대시보드 스냅샷(`list_processes`·`build_status`·`overview`·`read_ssh_status`, 캐시용 `_lock`·`_cache`) |
 | `core_service.py` | 예약 작업 시작/중지(`start_service`·`stop_service`), 감독형 서비스 정지 표시(`_stopped_flag`), Windows Sandbox 상태·실행(`sandbox_entry`·`start_sandbox`) |
+| `core_scrcpy.py` | scrcpy 폰 연결 공용 코어: `-ListOnly`/`--list` JSON 파싱(`parse_device_list`), 시리얼 토큰 검증(`SERIAL_RE`·`validate_serial`), `shell=False` argv(`build_command`), 목록 캐시(`cached_list`·`refresh_async`), 비동기 연결(`start_connect`·`connect_status`) |
 | `core_voice.py` | 음성 상태(`voice-state`)·진단·캡션 계약(`CAPTION_*`·`write_voice_caption`/`read_voice_caption`)·공용 캡션 윈도우 헬퍼(`spawn_caption_window`·`stop_caption_window`, PID 파일 `tmp/voice-caption.pid`)·실측 레벨(`voice-level.json`·`resolve_voice_energy`) 공유 파일 정본 |
 | `core_voice_backend.py` | 음성 백엔드(`builtin`/`glassist`) 읽기·배타 전환·복구(`get_voice_status`·`switch_voice_backend`·`ensure_voice_backend`) |
 | `core_net.py` | 폰 페어링 주소(`get_pair_urls`)와 `agent-bridge` 채팅 HTTP(`load_agent_bridge_target`·`send_agent_chat`) |

@@ -65,6 +65,7 @@ _TAB_LABELS = {
     "nexus": ("Nexus", "Nx"), "monitor": ("Monitor", "Mon"),
     "services": ("Services", "Svc"), "ssh": ("SSH", "SSH"),
     "tasks": ("Tasks", "Tsk"), "agents": ("Agents", "Agt"),
+    "scrcpy": ("Phones", "Phn"),
     "m11": ("M11", "M11"), "macros": ("Macros", "Mac"), "settings": ("Settings", "Set"),
 }
 # 순서는 core.VIEW_ORDER 정본 하나만 쓴다 (표시·클릭·방향키·웹·숫자키 공통)

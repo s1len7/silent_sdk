@@ -587,6 +587,7 @@ def make_handler(config_path, token, auth_path, port=None, repo_root=None, macro
                     theme = (theme_req if theme_req in core.THEMES
                              else core.get_tui_theme(config_path=config_path, base_dir=HERE))
                     page_sel = max(0, num("sel", 0))
+                    page_checked = tui_page.parse_page_checked((query.get("chk") or [""])[0])
                     ansi = tui_page.render(
                         view, frame_no, fw, fh,
                         (query.get("state") or ["IDLE"])[0],
@@ -594,11 +595,11 @@ def make_handler(config_path, token, auth_path, port=None, repo_root=None, macro
                         chat_input=(query.get("input") or [""])[0][:200],
                         minimized=minimized, focused=focused, show_rain=show_rain,
                         theme=theme, sys_minimized=sys_minimized, chat_height=chat_height,
-                        page_selected=page_sel)
+                        page_selected=page_sel, page_checked=page_checked)
                 except Exception as exc:
                     return self.send_json(500, {"error": str(exc)})
                 payload = {"ansi": ansi, "voice_state": core.read_voice_state(base_dir=HERE)}
-                page_meta = tui_page.page_sel_meta(view, page_sel)
+                page_meta = tui_page.page_sel_meta(view, page_sel, checked=page_checked)
                 if page_meta:
                     payload["page"] = page_meta
                 if view == "nexus":
@@ -698,6 +699,24 @@ def make_handler(config_path, token, auth_path, port=None, repo_root=None, macro
                     "ok": True, "macro": name, "applied": apply,
                     "dryRun": not apply, "trace": trace,
                 })
+            if parsed.path == "/api/page/action":
+                # 공용 페이지(scrcpy 등) 키 동작: Origin 검사 → 인증 → tui_pages 정본으로 해석
+                if not self._origin_ok():
+                    return self.send_json(403, {"error": "bad origin"})
+                if not self.authenticated(query):
+                    return self.send_json(401, {"error": "unauthorized"})
+                body = self.read_json()
+                try:
+                    data = tui_page.page_action_payload(body)
+                except tui_page.PageActionError as exc:
+                    return self.send_json(exc.status, {"error": exc.message})
+                except Exception as exc:
+                    silent_log.log("error", "page action failed", view=str(body.get("view") or ""),
+                                   error=str(exc)[:200])
+                    return self.send_json(500, {"error": str(exc)[:300]})
+                silent_log.log("info", "page action via web", view=str(body.get("view") or ""),
+                               key=str(body.get("key") or ""), action=data.get("action"))
+                return self.send_json(200, data)
             if parsed.path in M11_WRITE_ROUTES:
                 # M11 2단계: 경계 안 파일 쓰기. 다른 변경 라우트와 같은 인증 + Origin 검사.
                 if not self._origin_ok():

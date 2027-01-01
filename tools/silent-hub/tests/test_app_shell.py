@@ -157,7 +157,7 @@ class RenderAppShellTest(unittest.TestCase):
         three = _plain(self._render(80, 24, False))
         self.assertIn("File  View  Theme  Voice  Help", four[0])
         self.assertNotIn("File  View", three[0])
-        self.assertIn("Nexus", three[0])
+        self.assertIn("Nx", three[0])
 
     def test_tab_bar_active_highlight_and_labels(self):
         for active, label in (("nexus", "Nexus"), ("monitor", "Monitor"),
@@ -177,7 +177,7 @@ class RenderAppShellTest(unittest.TestCase):
     def test_tab_bar_uses_exact_spec_order_wide(self):
         lines = _plain(self._render(100, 24, True))
         tab_line = lines[1]
-        self.assertIn("[Nexus]│ Monitor │ Services │ SSH │ Tasks │ Agents │ M11 │ Macros │ Settings",
+        self.assertIn("[Nexus]│ Monitor │ Services │ SSH │ Tasks │ Agents │ Phones │ M11 │ Macros │ Settings",
                       tab_line)
         self.assertNotIn("Storage", tab_line)
         self.assertNotIn("Chat", tab_line)
@@ -192,17 +192,18 @@ class RenderAppShellTest(unittest.TestCase):
         self.assertNotIn("Set", tab_line)
         self.assertNotIn(VERSION, tab_line)
         self.assertLessEqual(tui._disp_width(tab_line), 30)
-        # 폭 52에서는 9탭 짧은 라벨이 모두 들어간다
-        wide_enough = _plain(self._render(52, 24, True))[1]
+        # 폭 58에서는 10탭 짧은 라벨이 모두 들어간다
+        wide_enough = _plain(self._render(58, 24, True))[1]
+        self.assertIn("Phn", wide_enough)
         self.assertIn("Set", wide_enough)
-        self.assertLessEqual(tui._disp_width(wide_enough), 52)
+        self.assertLessEqual(tui._disp_width(wide_enough), 58)
 
     def test_version_right_aligned_when_space(self):
         for show_menu in (False, True):
-            lines = _plain(self._render(100, 24, show_menu))
+            lines = _plain(self._render(120, 24, show_menu))
             tab_line = lines[lines.index(next(l for l in lines if "Nexus" in l))]
             self.assertTrue(tab_line.rstrip().endswith(VERSION), tab_line)
-            self.assertEqual(tui._disp_width(tab_line), 100)
+            self.assertEqual(tui._disp_width(tab_line), 120)
 
     def test_status_bar_fields_and_hint(self):
         lines = _plain(self._render(120, 24, True, hint="r:refresh"))

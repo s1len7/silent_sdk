@@ -45,11 +45,11 @@ class FourTabLayoutTest(unittest.TestCase):
         # 숫자키는 VIEWS 길이(탭 수)까지만 동작한다
         self.assertIn("e.key <= String(VIEWS.length)", PAGE)
         self.assertIn('VIEW_ORDER = ("nexus", "monitor", "services", "ssh", "tasks", "agents", '
-                      '"m11", "macros", "settings")',
+                      '"scrcpy", "m11", "macros", "settings")',
                       (HERE / "core.py").read_text(encoding="utf-8"))
 
     def test_tui_cycle_order_matches_four_tabs(self):
-        order = ("nexus", "monitor", "services", "ssh", "tasks", "agents", "m11", "macros", "settings")
+        order = ("nexus", "monitor", "services", "ssh", "tasks", "agents", "scrcpy", "m11", "macros", "settings")
         self.assertEqual(core.VIEW_ORDER, order)
         self.assertEqual([t["view"] for t in tui.APP_SHELL_TABS], list(order))
         for cur, nxt in zip(order, order[1:] + order[:1]):

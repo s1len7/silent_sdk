@@ -10,4 +10,6 @@ scrcpy 폰 연결 스크립트(`scrcpy/connect-scrcpy.ps1`) 연결 모드 회귀
 
 scrcpy 폰 연결 스크립트(`scrcpy/connect-scrcpy.sh`) macOS·Linux 회귀 테스트(`test_scrcpy_connect_sh.py`): `connect-scrcpy.ps1`과 같은 전체 연결(무선 mDNS + USB), `--serial` 쉼표·반복 다중 선택, 단일 선택과 `--name`, `--list` JSON 1:1 출력, 중복 정리, 이미 실행 중인 scrcpy 건너뛰기, 페어링 대화형(pty)/비대화형 처리를 가짜 `adb`/`scrcpy`/`ps`로 검증합니다. `bash`가 있는 POSIX 환경에서 실제 실행하고, 스크립트 계약은 정적으로도 검사합니다.
 
+scrcpy TUI·웹 공용 페이지 테스트(`test_scrcpy_tui.py`, `core_scrcpy.py`·`tui_pages.py`·`web/tui_page.py`): JSON 목록 파싱과 오류 안내, 시리얼 토큰 정규식 거부, Windows/POSIX 명령 구성(`shell=False`·시리얼 검증), 목록 캐시·비동기 연결 상태, `page_items("scrcpy")`의 TUI·웹 공통 항목과 `[x]`/`[ ]` 표시, `Space`/`Enter`/`a`/`r` 키 동작(단일·다중·전체 연결), TUI 배선과 웹 `POST /api/page/action` 인증·Origin 검사를 실제 `adb` 없이 검증합니다.
+
 Run in CI by the `Python unit tests` job (`.github/workflows/static-checks.yml`) with `python3 -m unittest discover -s tools/silent-hub/tests`.

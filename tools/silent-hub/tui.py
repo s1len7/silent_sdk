@@ -726,9 +726,10 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
     settings_view = False
     settings_selected = 0
     settings_capture = None
-    page_view = None  # services/ssh/tasks/agents TUI 페이지
+    page_view = None  # services/ssh/tasks/agents/scrcpy TUI 페이지
     page_selected = 0
     page_message = ""
+    page_checked = set()  # scrcpy 페이지 다중 선택(시리얼)
     refreshing = False
     repo_size_view = False
     repo_root = repo_size_root()
@@ -1167,7 +1168,7 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
         """탭(core.VIEW_ORDER)과 내부 저장소 뷰로 TUI 화면 상태를 전환한다."""
         nonlocal nexus, screensaver, repo_size_view, m11_view, macros_view, settings_view, page_view
         nonlocal m11_cursor, ss_frame, nexus_minimized, nexus_focused, chat_drag_active
-        nonlocal macros_confirm_apply, macros_message, page_selected, page_message
+        nonlocal macros_confirm_apply, macros_message, page_selected, page_message, page_checked
         chat_drag_active = False
         view_name = APP_SHELL_VIEW_ALIASES.get(view_name, view_name)
         nexus = view_name == "nexus"
@@ -1186,6 +1187,7 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
         # 페이지를 옮기면 이전 페이지에서 남긴 선택과 안내 문구를 버린다
         page_selected = 0
         page_message = ""
+        page_checked.clear()
         if nexus:
             # 전환키로 Nexus에 들어오면 포커스가 없어 채팅창이 1줄 바(최소화)로 접힌다
             nexus_minimized = True
@@ -1565,9 +1567,20 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
                 )
                 main_view = "monitor"  # Storage는 Monitor 안 하위 뷰므로 Monitor 탭이 활성
             elif page_view:
-                body = render_page_frame(page_view, status, width=vw, height=main_body_h,
+                page_status = status
+                page_checked_marks = ()
+                if page_view == "scrcpy":
+                    # 폰 목록은 core_scrcpy 캐시에서 읽고(오래되면 배경 갱신), 선택 표시를 넘긴다
+                    page_status = dict(status, scrcpy=core.scrcpy_cached_list())
+                    page_checked_marks = page_checked
+                    cst = core.scrcpy_connect_status()
+                    if cst.get("running"):
+                        page_message = "연결 중..."
+                    elif page_message == "연결 중...":
+                        page_message = cst.get("message") or ""
+                body = render_page_frame(page_view, page_status, width=vw, height=main_body_h,
                                          theme=active_theme, selected=page_selected,
-                                         message=page_message)
+                                         message=page_message, checked=page_checked_marks)
                 main_view = page_view
             elif macros_view:
                 body = render_macros_frame(
@@ -2200,11 +2213,28 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
                 if key == "esc" or kl == "q":
                     apply_view("monitor")
                     continue
+                page_status = status
+                page_checked_marks = ()
+                if page_view == "scrcpy":
+                    page_status = dict(status, scrcpy=core.scrcpy_cached_list())
+                    page_checked_marks = page_checked
                 page_selected, page_action = handle_page_key(
-                    page_view, key, page_selected, status)
+                    page_view, key, page_selected, page_status, checked=page_checked_marks)
                 if page_action:
                     kind, value = page_action
-                    if kind == "toggle":
+                    if kind == "mark":
+                        serial = str(value or "")
+                        if serial in page_checked:
+                            page_checked.discard(serial)
+                            page_message = f"{serial}: 선택 해제"
+                        else:
+                            page_checked.add(serial)
+                            page_message = f"{serial}: 선택"
+                    elif kind == "connect":
+                        _, page_message = core.scrcpy_start_connect(value)
+                    elif kind == "connect_all":
+                        _, page_message = core.scrcpy_start_connect(None)
+                    elif kind == "toggle":
                         # Monitor 필터(query)와 무관하게 status의 서비스·샌드박스에서 대상 찾기
                         svc = find_page_service(status, value)
                         if svc is None:
@@ -2218,6 +2248,8 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
                             page_message = f"{value}: Processing..."
                     elif kind == "refresh":
                         refreshing = True
+                        if page_view == "scrcpy":
+                            core.scrcpy_refresh_async()
                         run_bg(lambda: ("Refreshed",
                                         core.build_status(config_path, force=True,
                                                           base_dir=base_dir,

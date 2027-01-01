@@ -36,7 +36,7 @@ spec.loader.exec_module(monitor_server)
 
 TOKEN = "test-tabs-token"  # secret-ok
 PAGE = tui_page.build_page_source()
-FINAL_VIEWS = ["nexus", "main", "services", "ssh", "tasks", "agents", "m11", "macros", "settings"]
+FINAL_VIEWS = ["nexus", "main", "services", "ssh", "tasks", "agents", "scrcpy", "m11", "macros", "settings"]
 
 
 def _tui_source(base):
@@ -46,7 +46,7 @@ def _tui_source(base):
     """
     files = [base / "tui.py"] + sorted(base.glob("tui_*.py"))
     return "\n".join(path.read_text(encoding="utf-8") for path in files)
-FINAL_LABELS = ["Nexus", "Monitor", "Services", "SSH", "Tasks", "Agents", "M11", "Macros", "Settings"]
+FINAL_LABELS = ["Nexus", "Monitor", "Services", "SSH", "Tasks", "Agents", "Phones", "M11", "Macros", "Settings"]
 
 
 def _ss(html):
@@ -151,7 +151,8 @@ class TabLayoutTest(unittest.TestCase):
         import tui_pages
         self.assertEqual(tui_pages.PAGE_TITLES, {
             "services": "서비스 제어", "ssh": "장비별 SSH 상태",
-            "tasks": "예약 작업", "agents": "에이전트 프로세스"})
+            "tasks": "예약 작업", "agents": "에이전트 프로세스",
+            "scrcpy": "안드로이드 폰 연결"})
         status = {
             "services": [{"name": "svc-a", "alive": True, "port": 8080, "portOk": True, "pids": [11]}],
             "ssh": {"state": "fresh", "devices": [{"name": "desktop", "ok": True, "ms": 12}]},
@@ -173,7 +174,7 @@ class TabLayoutTest(unittest.TestCase):
             "", tui_pages.render_page_frame("agents", status, color=False)))
         # tui.py 메인 루프가 page_view를 render_page_frame으로 그린다
         src = _tui_source(HERE)
-        self.assertIn("render_page_frame(page_view, status,", src)
+        self.assertIn("render_page_frame(page_view, page_status,", src)
         self.assertIn("page_view = view_name if view_name in PAGE_TITLES else None", src)
         self.assertIn("Settings 탭에서 로그인", PAGE)
         self.assertIn("fetch('/api/status')", PAGE)
@@ -633,7 +634,7 @@ class M11PageWiringTest(unittest.TestCase):
         readme = (HERE / "README.md").read_text(encoding="utf-8")
         for needle in ("M11", "Settings", "Macros", "READ-ONLY", "/api/m11/list", "/api/settings",
                        "tui.rain", "REPO_ROOT",
-                       "`Nexus` · `Monitor` · `Services` · `SSH` · `Tasks` · `Agents` · `M11` · `Macros` · `Settings`"):
+                       "`Nexus` · `Monitor` · `Services` · `SSH` · `Tasks` · `Agents` · `Phones` · `M11` · `Macros` · `Settings`"):
             self.assertIn(needle, readme, needle)
         web_readme = (HERE / "web" / "README.md").read_text(encoding="utf-8")
         for needle in ("M11", "Settings", "/api/m11/list", "/api/settings", "Monitor"):

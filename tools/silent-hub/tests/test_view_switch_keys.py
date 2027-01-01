@@ -95,11 +95,11 @@ class LoadTuiKeybindingsTest(unittest.TestCase):
 
 class ViewOrderTest(unittest.TestCase):
     def test_view_order_constants(self):
-        # 9탭(Nexus·Monitor·Services·SSH·Tasks·Agents·M11·Macros·Settings) 순환.
+        # 10탭(Nexus·Monitor·Services·SSH·Tasks·Agents·Phones·M11·Macros·Settings) 순환.
         # Storage는 Monitor 안 하위 뷰다.
         self.assertEqual(core.VIEW_ORDER,
                          ("nexus", "monitor", "services", "ssh", "tasks", "agents",
-                          "m11", "macros", "settings"))
+                          "scrcpy", "m11", "macros", "settings"))
         self.assertNotIn("repo_size", core.VIEW_ORDER)
         self.assertNotIn("screensaver", core.VIEW_ORDER)
 
@@ -107,7 +107,7 @@ class ViewOrderTest(unittest.TestCase):
         seq = [core.step_view("nexus", 1, core.VIEW_ORDER)]
         for _ in range(len(core.VIEW_ORDER) - 1):
             seq.append(core.step_view(seq[-1], 1, core.VIEW_ORDER))
-        self.assertEqual(seq, ["monitor", "services", "ssh", "tasks", "agents",
+        self.assertEqual(seq, ["monitor", "services", "ssh", "tasks", "agents", "scrcpy",
                               "m11", "macros", "settings", "nexus"])
         self.assertEqual(core.step_view("settings", 1), "nexus")
 
@@ -336,7 +336,7 @@ class TuiWiringTest(unittest.TestCase):
         # Storage는 Monitor 안에서 d/클릭으로 열고 ←/→는 9탭을 돈다
         self.assertIn('APP_SHELL_VIEW_ALIASES', src)
         self.assertEqual([t["view"] for t in tui.APP_SHELL_TABS],
-                         ["nexus", "monitor", "services", "ssh", "tasks", "agents",
+                         ["nexus", "monitor", "services", "ssh", "tasks", "agents", "scrcpy",
                           "m11", "macros", "settings"])
         # repo_size 뷰: ←/→는 화면 전환, 폴더 이동은 Enter/l·Backspace/h 유지
         self.assertIn('elif kl in ("enter", "l") and entries:', src)

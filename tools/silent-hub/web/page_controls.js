@@ -302,6 +302,11 @@ addEventListener('keydown', e => {
     if (k === 'w' || k === 'k' || k === 'ArrowUp') { e.preventDefault(); pageStep(-1); reset(); return; }
     if (k === 's' || k === 'j' || k === 'ArrowDown') { e.preventDefault(); pageStep(1); reset(); return; }
     if (e.key === 'Enter') { e.preventDefault(); pageEnter(); return; }
+    if (view === 'scrcpy') {
+      if (e.key === ' ') { e.preventDefault(); pageScrcpyKey('space'); return; }
+      if (k === 'a') { e.preventDefault(); pageScrcpyKey('a'); return; }
+      if (k === 'r') { e.preventDefault(); pageScrcpyKey('r'); return; }
+    }
   }
   if (e.key === ' ') { e.preventDefault(); setStateManual(STATES[(STATES.indexOf(state) + 1) % STATES.length]); }
   else if (e.key >= '1' && e.key <= String(VIEWS.length)) setView(VIEWS[Number(e.key) - 1]);

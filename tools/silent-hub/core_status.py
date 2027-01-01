@@ -261,7 +261,9 @@ def find_matches(svc, procs):
     elif os.name == "nt":
         allowed_exes = expand_proc_names([svc["process"]])
     else:
-        allowed_exes = {svc["process"].lower()}
+        # Linux 이름은 .exe 없이 오지만, 크로스플랫폼 테스트·설정 호환을 위해 원래 이름과
+        # python/pythonw 별칭·.exe 접미사도 함께 허용한다.
+        allowed_exes = {svc["process"].lower()} | expand_proc_names([svc["process"]])
     found = []
     for proc in procs:
         if allowed_exes and proc.get("name", "").lower() not in allowed_exes:
