@@ -1,14 +1,14 @@
 # 스킬 목록
 
-`.agents/skills/<이름>/SKILL.md` 스킬을 출처(`origin`)별로 묶은 표다. 이 문서는 `tools/list-skills/list_skills.py --write`가 각 `SKILL.md` frontmatter와 `.agents/skills-lock.json`에서 생성한다. 직접 고치지 말고 원본을 고친 뒤 다시 생성한다.
+`.agents/skills/<이름>/SKILL.md` 스킬을 출처(`origin`)별로 묶은 표다. 이 문서는 `tools/list-skills/list_skills.py --write`가 각 `SKILL.md` frontmatter와 `.agents/skills-lock.json`, 루트 `skills-lock.json`에서 생성한다. 직접 고치지 말고 원본을 고친 뒤 다시 생성한다.
 
-- 전체 43개 — external 9 · adapted 3 · custom 28 · unknown 3
+- 전체 43개 — external 12 · adapted 3 · custom 28
 - 조회: `python3 tools/list-skills/list_skills.py --origin external|adapted|custom|all`
 - JSON: `python3 tools/list-skills/list_skills.py --format json`
 - 최신성 검사: `python3 tools/list-skills/list_skills.py --check`
 - 스킬 추가·관리 규칙: `.agents/README.md`
 
-## external (9)
+## external (12)
 
 | 이름 | 설명 | 출처/라이선스 | `skills-lock.json` 등록 여부 |
 | --- | --- | --- | --- |
@@ -17,8 +17,11 @@
 | [grilling](grilling/SKILL.md) | 계획·결정·아이디어를 질문 라운드로 캐물어 합의에 이르는 인터뷰 절차(grilling). 설계 검토·요구사항 정리에서 '캐묻어·그릴링'이라고 할 때 쓰고, 결정을 질문 트리로 나눠 추천 답과 함께 라운드별로 묻는다. | [mattpocock/skills](https://github.com/mattpocock/skills) · MIT | 등록 |
 | [pr](pr/SKILL.md) | PR 본문을 작성할 때 쓰는 템플릿. Summary(가장 작은 도식·요약), Evidence(전후 증거), Merge Danger(되돌리기 가능성·영향 범위)로 구성한다. | [mattpocock/skills](https://github.com/mattpocock/skills) · MIT | 등록 |
 | [prototype](prototype/SKILL.md) | 설계 질문에 답하기 위한 버려질 프로토타입을 만들 때 쓴다. 상태 모델·로직이 자연스러운지(LOGIC.md) 또는 UI 모습(UI.md)을 빠르게 확인하고 버릴 코드로 남긴다. | [mattpocock/skills](https://github.com/mattpocock/skills) · MIT | 등록 |
+| [supabase-postgres-best-practices](supabase-postgres-best-practices/SKILL.md) | Postgres best practices maintained by Supabase, for Postgres running anywhere. Load this skill BEFORE writing or changing anything that lives in a Postgres database: creating or altering tables and columns (including choosing column types), schema design, migrations and declarative schema files, RLS policies and the tests that verify them, indexes, triggers, database functions, queues and scheduled jobs (pg_cron, pgmq), vector/semantic search (pgvector), and restoring dumps (pg_restore) or importing data. Also load it when diagnosing slow queries, high CPU, timeouts, EXPLAIN plans, connection exhaustion, locking, bloat, or rows visible to the wrong user or tenant. This is not just a performance guide — schema, migration, security, and SQL authoring tasks need these rules too, even for a one-column change or a single query. | [supabase/agent-skills](https://github.com/supabase/agent-skills) · MIT | 등록 |
 | [tdd](tdd/SKILL.md) | 테스트 우선(red-green-refactor)으로 기능을 만들거나 버그를 고칠 때 쓰는 TDD 절차. seam 정하기·테스트 품질·mocking 기준·안티패턴(tests.md·mocking.md) 참고에 사용. | [mattpocock/skills](https://github.com/mattpocock/skills) · MIT | 등록 |
 | [tui-design](tui-design/SKILL.md) | 터미널 UI(TUI)를 설계·목업·구현·검토할 때 쓴다(전체 화면 TUI, 대화형 CLI·피커, tmux·Neovim·k9s·lazygit 같은 호스트 안의 플러그인 패널·팝업 포함). 레이아웃·키바인딩·상태·색을 코드·실행 캡처·스크린샷에서 리뷰하거나 재설계할 때, .mock 프레임 목업과 HTML 갤러리를 만들 때, Ink·Textual·Bubble Tea·Ratatui·gum으로 구현·수정할 때, Catppuccin·Dracula·Nord·Gruvbox·Tokyo Night·Rosé Pine 같은 색 체계를 토큰에 매핑하고 대비를 검사할 때, 글리프 정렬·깜빡임·NO_COLOR·종료 코드·시그널·파이프 문제를 고칠 때 사용한다. 웹·네이티브 GUI, 터미널 에뮬레이터·에디터·셸 프롬프트 테마에는 쓰지 않는다. | [diegomarino/tui-design](https://github.com/diegomarino/tui-design) · MIT | 등록 |
+| [vercel-react-best-practices](vercel-react-best-practices/SKILL.md) | React and Next.js performance optimization guidelines from Vercel Engineering. This skill should be used when writing, reviewing, or refactoring React/Next.js code to ensure optimal performance patterns. Triggers on tasks involving React components, Next.js pages, data fetching, bundle optimization, or performance improvements. | [vercel-labs/agent-skills](https://github.com/vercel-labs/agent-skills) · MIT | 등록 |
+| [web-design-guidelines](web-design-guidelines/SKILL.md) | Review UI code for Web Interface Guidelines compliance. Use when asked to "review my UI", "check accessibility", "audit design", "review UX", or "check my site against best practices". | [vercel-labs/agent-skills](https://github.com/vercel-labs/agent-skills) · 라이선스 미기재 | 등록 |
 | [wizard](wizard/SKILL.md) | 사람만 할 수 있는 수동 절차(자격증명·CI 비밀값·외부 대시보드·마이그레이션)를 단계별 대화형 bash 마법사로 만들 때 쓴다. template.sh 기반으로 단계만 채운다. | [mattpocock/skills](https://github.com/mattpocock/skills) · MIT | 등록 |
 | [writing-for-agents](writing-for-agents/SKILL.md) | 에이전트가 읽는 문서(SKILL.md·AGENTS.md·포인터 문서)를 쓰거나 고칠 때 쓰는 작성 원칙. 컨텍스트 부담·정보 계층·progressive disclosure·leading word·pruning을 점검할 때 사용. | [mattpocock/skills](https://github.com/mattpocock/skills) · MIT | 등록 |
 
@@ -62,11 +65,3 @@
 | [todo](todo/SKILL.md) | silent_sdk TODO.md의 미완료 항목을 짧게 조회·추천하거나(/todo), origin/main 실근거와 대조해 완료 후보를 점검하거나(/todo sync), 완료된 Active 항목을 Completed 맨 밑으로 옮길 때 | 자체 작성 (author: silent) | 미등록 |
 | [verification](verification/SKILL.md) | 보고 전 검증과 주장 사실 확인 절차 묶음. 설치·변경·문서의 실제 사용 검증과 위임·외부 에이전트 감독, AI 도구·서비스의 무료 여부·기능 주장 검증, 클론·브리지 상세 검사, 구매 부품 목록의 실제 리스팅 검증, 코드 리뷰 피드백의 대조 검증을 다룬다. | 자체 작성 (author: silent) | 미등록 |
 | [windows-headless](windows-headless/SKILL.md) | 장비 작업(특히 Windows)을 사용자 화면·키보드 포커스를 방해하지 않고 창 없이 실행하거나, 상시 서비스·예약 작업·.bat/.ps1 래퍼를 작성·점검할 때 사용. | 자체 작성 (author: silent) | 미등록 |
-
-## unknown (3)
-
-| 이름 | 설명 | 출처/라이선스 | `skills-lock.json` 등록 여부 |
-| --- | --- | --- | --- |
-| [supabase-postgres-best-practices](supabase-postgres-best-practices/SKILL.md) | Postgres best practices maintained by Supabase, for Postgres running anywhere. Load this skill BEFORE writing or changing anything that lives in a Postgres database: creating or altering tables and columns (including choosing column types), schema design, migrations and declarative schema files, RLS policies and the tests that verify them, indexes, triggers, database functions, queues and scheduled jobs (pg_cron, pgmq), vector/semantic search (pgvector), and restoring dumps (pg_restore) or importing data. Also load it when diagnosing slow queries, high CPU, timeouts, EXPLAIN plans, connection exhaustion, locking, bloat, or rows visible to the wrong user or tenant. This is not just a performance guide — schema, migration, security, and SQL authoring tasks need these rules too, even for a one-column change or a single query. | 출처 미기재 · MIT | 미등록 |
-| [vercel-react-best-practices](vercel-react-best-practices/SKILL.md) | React and Next.js performance optimization guidelines from Vercel Engineering. This skill should be used when writing, reviewing, or refactoring React/Next.js code to ensure optimal performance patterns. Triggers on tasks involving React components, Next.js pages, data fetching, bundle optimization, or performance improvements. | 출처 미기재 · MIT | 미등록 |
-| [web-design-guidelines](web-design-guidelines/SKILL.md) | Review UI code for Web Interface Guidelines compliance. Use when asked to "review my UI", "check accessibility", "audit design", "review UX", or "check my site against best practices". | 출처 미기재 | 미등록 |

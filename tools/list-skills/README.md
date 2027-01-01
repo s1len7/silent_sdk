@@ -1,6 +1,9 @@
 # list-skills
 
-`.agents/skills/*/SKILL.md` frontmatter와 `.agents/skills-lock.json`에서 스킬 목록을 읽어 출처(`external`·`adapted`·`custom`)별 표 또는 JSON으로 출력하고, [스킬 README](../../.agents/skills/README.md)를 생성·검사하는 도구다. 표준 라이브러리만 쓰며 다른 도구에 의존하지 않는다.
+`.agents/skills/*/SKILL.md` frontmatter와 `.agents/skills-lock.json`, 저장소 루트 `skills-lock.json`에서 스킬 목록을 읽어 출처(`external`·`adapted`·`custom`)별 표 또는 JSON으로 출력하고, [스킬 README](../../.agents/skills/README.md)를 생성·검사하는 도구다. 표준 라이브러리만 쓰며 다른 도구에 의존하지 않는다.
+
+- 출처는 `SKILL.md` frontmatter의 `metadata.origin`을 먼저 본다.
+- `metadata.origin`이 없어도 루트 `skills-lock.json`(skills CLI 프로젝트 범위 설치 기록)에 이름이 있으면 원본 그대로 설치한 외부 스킬로 보고 `external`·락 등록으로 분류한다. 출처가 `owner/repo` 형식이면 `https://github.com/owner/repo`로 편다.
 
 | 파일 | 역할 |
 | --- | --- |

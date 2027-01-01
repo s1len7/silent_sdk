@@ -2,9 +2,12 @@
 # silent-log-exception: CLI skill table/JSON output and drift stderr message
 """스킬 목록을 출처(origin)별로 묶어 표 또는 JSON으로 출력한다.
 
-`.agents/skills/*/SKILL.md` frontmatter와 `.agents/skills-lock.json`만 읽어
-값을 만들고, `.agents/skills/README.md` 생성(`--write`)과 최신성 검사(`--check`)도
-맡는다. 표준 라이브러리만 사용한다.
+`.agents/skills/*/SKILL.md` frontmatter와 `.agents/skills-lock.json`, 저장소 루트
+`skills-lock.json`(skills CLI 프로젝트 범위 설치 기록)만 읽어 값을 만들고,
+`.agents/skills/README.md` 생성(`--write`)과 최신성 검사(`--check`)도 맡는다.
+frontmatter에 `metadata.origin`이 없어도 루트 `skills-lock.json`에 등록된
+스킬은 원본 그대로 설치한 외부 스킬(`external`)로 분류한다.
+표준 라이브러리만 사용한다.
 
 사용법:
     python3 tools/list-skills/list_skills.py
@@ -24,6 +27,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 SKILLS_DIR = ROOT / ".agents" / "skills"
 LOCK_PATH = ROOT / ".agents" / "skills-lock.json"
+ROOT_LOCK_PATH = ROOT / "skills-lock.json"
 README_PATH = SKILLS_DIR / "README.md"
 ORIGINS = ("external", "adapted", "custom")
 
@@ -71,18 +75,57 @@ def parse_frontmatter(text: str) -> dict:
     return result
 
 
-def load_lock() -> dict:
-    if not LOCK_PATH.exists():
+def _read_json(path: Path) -> dict:
+    if not path.exists():
         return {}
     try:
-        data = json.loads(LOCK_PATH.read_text(encoding="utf-8"))
+        data = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError):
         return {}
-    return {entry.get("name"): entry for entry in data.get("skills", []) if entry.get("name")}
+    return data if isinstance(data, dict) else {}
+
+
+def load_lock() -> dict:
+    skills = _read_json(LOCK_PATH).get("skills", [])
+    if isinstance(skills, dict):
+        return {name: entry for name, entry in skills.items() if name and isinstance(entry, dict)}
+    if isinstance(skills, list):
+        return {
+            entry["name"]: entry
+            for entry in skills
+            if isinstance(entry, dict) and entry.get("name")
+        }
+    return {}
+
+
+def load_root_lock() -> dict:
+    """저장소 루트 `skills-lock.json`(skills CLI 프로젝트 범위 설치)을 이름별로 읽는다.
+
+    `skills`가 이름→항목 사전(version 2)이거나 name을 가진 항목 목록인 형식을 모두 받는다.
+    """
+    skills = _read_json(ROOT_LOCK_PATH).get("skills", {})
+    if isinstance(skills, dict):
+        return {name: entry for name, entry in skills.items() if name and isinstance(entry, dict)}
+    if isinstance(skills, list):
+        return {
+            entry["name"]: entry
+            for entry in skills
+            if isinstance(entry, dict) and entry.get("name")
+        }
+    return {}
+
+
+def _root_lock_source(entry: dict) -> str:
+    source = entry.get("source") or ""
+    source_type = entry.get("sourceType") or "github"
+    if source and "://" not in source and source_type == "github":
+        return f"https://github.com/{source}"
+    return source
 
 
 def collect_skills() -> list[dict]:
     lock = load_lock()
+    root_lock = load_root_lock()
     records: list[dict] = []
     if not SKILLS_DIR.is_dir():
         return records
@@ -93,17 +136,21 @@ def collect_skills() -> list[dict]:
         front = parse_frontmatter(skill_md.read_text(encoding="utf-8", errors="replace"))
         meta = front.get("metadata") or {}
         lock_entry = lock.get(folder.name)
+        root_entry = root_lock.get(folder.name)
+        # skills CLI로 프로젝트 범위에 설치한 스킬은 원본 그대로라 frontmatter에
+        # metadata.origin이 없다. 루트 skills-lock.json 기록을 external로 본다.
+        origin = meta.get("origin") or ("external" if root_entry is not None else "unknown")
         records.append(
             {
                 "name": front.get("name") or folder.name,
                 "dir": folder.name,
                 "description": front.get("description", ""),
-                "origin": meta.get("origin") or "unknown",
+                "origin": origin,
                 "author": meta.get("author", ""),
-                "source": meta.get("source", ""),
+                "source": meta.get("source") or _root_lock_source(root_entry or {}),
                 "license": front.get("license") or (lock_entry or {}).get("license", ""),
-                "lock_registered": lock_entry is not None,
-                "lock": lock_entry,
+                "lock_registered": lock_entry is not None or root_entry is not None,
+                "lock": lock_entry or root_entry,
             }
         )
     return records
@@ -193,7 +240,8 @@ def build_readme(records: list[dict]) -> str:
             "",
             "`.agents/skills/<이름>/SKILL.md` 스킬을 출처(`origin`)별로 묶은 표다. "
             "이 문서는 `tools/list-skills/list_skills.py --write`가 각 `SKILL.md` frontmatter와 "
-            "`.agents/skills-lock.json`에서 생성한다. 직접 고치지 말고 원본을 고친 뒤 다시 생성한다.",
+            "`.agents/skills-lock.json`, 루트 `skills-lock.json`에서 생성한다. "
+            "직접 고치지 말고 원본을 고친 뒤 다시 생성한다.",
             "",
             "- " + _summary_text(grouped),
             "- 조회: `python3 tools/list-skills/list_skills.py --origin external|adapted|custom|all`",
