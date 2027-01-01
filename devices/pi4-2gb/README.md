@@ -107,6 +107,16 @@ timeout 300s sudo docker run --rm -it --network flight_feeder_default \
 Plane Finder (`PLANEFINDER_SHARECODE`): [Create Sharecode](https://planefinder.net/sharing/create-sharecode)에서 발급, 무료 Premium은 Plane Finder 팀에 요청해야 함
 
 
+### Tailscale
+
+- [Tailscale](https://tailscale.com) 클라이언트 설치와 tailnet 로그인 ([GitHub](https://github.com/tailscale/tailscale), 라이선스 BSD-3-Clause)
+- Setup: [scripts/setup_tailscale.sh](scripts/setup_tailscale.sh) (공식 apt 저장소 `pkgs.tailscale.com` 등록 후 `tailscale` 설치, `tailscaled` 서비스 실행, 로그인)
+  - 다시 실행 시: `tailscale` 패키지가 설치돼 있고 `tailscaled`가 실행 중이고 로그인돼 있으면 건너뜀 (`SKIP_EXIT=3`)
+- 로그인: `.env`의 `TS_AUTHKEY`가 있으면 그 키로 자동 로그인, 없으면 터미널에 뜬 URL을 브라우저에서 열어 로그인 ([.env.example](.env.example) 참고)
+  - 키도 터미널도 없으면 로그인만 건너뜀 (SKIP). 나중에 `sudo tailscale up`으로 로그인
+- 업데이트는 apt로 받음 (`sudo apt update && sudo apt upgrade`)
+
+
 ## 반납 전 정리 (Cleanup)
 
 - [../pi4-display/scripts/cleanup.sh](../pi4-display/scripts/cleanup.sh) (라즈베리파이 공통 모듈, 설명은 [pi4-display README](../pi4-display/README.md#반납-전-정리-cleanup) 참고)

@@ -18,3 +18,17 @@
 | 오디오 | Realtek ALC662 (5.1채널) |
 | 전원 | DC 19V 3.42A 어댑터 (19V 모델) |
 
+
+## 기능
+
+- 전체 Setup 없음 (`scripts/setup_tailscale.sh`로 Tailscale 설치·로그인만 자동화)
+
+### Tailscale
+
+- [Tailscale](https://tailscale.com) 클라이언트 설치와 tailnet 로그인 ([GitHub](https://github.com/tailscale/tailscale), 라이선스 BSD-3-Clause)
+- Setup: [scripts/setup_tailscale.sh](scripts/setup_tailscale.sh) (공식 apt 저장소 `pkgs.tailscale.com` 등록 후 `tailscale` 설치, `tailscaled` 서비스 실행, 로그인)
+  - 다시 실행 시: `tailscale` 패키지가 설치돼 있고 `tailscaled`가 실행 중이고 로그인돼 있으면 건너뜀 (`SKIP_EXIT=3`)
+- 로그인: `.env`의 `TS_AUTHKEY`가 있으면 그 키로 자동 로그인, 없으면 터미널에 뜬 URL을 브라우저에서 열어 로그인 ([.env.example](.env.example) 참고)
+  - 키도 터미널도 없으면 로그인만 건너뜀 (SKIP). 나중에 `sudo tailscale up`으로 로그인
+- 업데이트는 apt로 받음 (`sudo apt update && sudo apt upgrade`)
+

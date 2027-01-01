@@ -107,6 +107,7 @@ modules=(
     # 저장소 설정과 패치를 먼저 한 뒤 (Wi-Fi 패키지 설치에 필요) Wi-Fi 연결, VM 생성 (OpenClaw VM, Docker VM)
     setup_pve_repo
     setup_wifi
+    setup_tailscale
     setup_vm_ubuntu_server
     setup_vm_ubuntu_docker
 )

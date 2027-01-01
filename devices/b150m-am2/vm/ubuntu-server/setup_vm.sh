@@ -108,6 +108,7 @@ modules=(
     setup_openclaw
     setup_openclaw_onboard
     setup_openclaw_telegram
+    setup_tailscale
 )
 source "$repo/devices/_shared/run_modules.sh"
 run_modules "$vm_dir" scripts 24 "${modules[@]}"
