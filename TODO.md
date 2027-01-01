@@ -40,11 +40,11 @@ silent_sdk 개선 작업 목록입니다.
 
 - [ ] TODO: 워크스페이스 리브랜딩 - silent_sdk > silent-adk
 
-- [ ] tools/* 각각 디렉토리 구조 리팩토링 하기(현재는 *.log, *.json, *.py, *.txt등 너무 여러 성격의 파일들이 섞여있음)
+ - [ ] tools/* 각각 디렉토리 구조 리팩토링 하기(현재는 *.log, *.json, *.py, *.txt등 너무 여러 성격의 파일들이 섞여있음)
 - 예: tools/*/test   # test 관련파일
 - 예: tools/*/config # 설정파일
   ...
-- [ ] 
+- [ ] 모든 실행 스크립트 `*/*.bat`(예: tools/silent-hub/restart-tray.bat) 에 실행과정 로그심어서 진행상황 시각화하기(당연히 공통화 적용)
 
 ---
 
