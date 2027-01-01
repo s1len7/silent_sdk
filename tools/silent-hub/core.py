@@ -35,6 +35,7 @@ from core_config import (
     DEFAULT_CONFIG_PATH,
     HERE,
     PROTECTED_TASKS,
+    RESTART_HUB_PS1,
     TASK_NAME,
     TRAY_STATUS_PS1,
     _DEFAULT_META,

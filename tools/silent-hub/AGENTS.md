@@ -116,6 +116,11 @@ README는 비개발자 표현으로 쓰고, 기술적인 내용은 이 문서에
 
 관리자 셋업이 등록한 예약 작업은 소유자가 Administrators이고 사용자 본인에게는 읽기(FR)만 있어, 일반 권한으로 도는 트레이가 클릭으로 활성화·시작하면 액세스 거부로 실패합니다. 감시 대상 작업에는 사용자 본인에게 전체 권한(FA) ACE를 부여해야 합니다. COM `Schedule.Service`의 `SetSecurityDescriptor`는 flags `0`으로 전체 SDDL을 넘겨야 동작합니다(flags `4`는 매개 변수 오류). 클릭·시작·실패는 헤드리스 콘솔 대신 `tmp/logs/tray-events.log`(gitignore)에 남깁니다.
 
+## 재시작 경로 계약
+
+- 트레이 재시작의 정본은 `restart-hub.ps1` 한 곳이다. 종료는 `tmp/tray-exit.flag`(저장소 루트 `tmp/`)로 공식 요청하고, 예약 작업이 `MultipleInstances=IgnoreNew`라서 이전 인스턴스가 `Running`이거나 싱글톤 락을 쥐고 있으면 새 시작이 무시되므로 반드시 이전 인스턴스가 끝나기를 기다린 뒤 시작합니다. `platform_ops.restart_tray`(Windows), 트레이 메뉴(`Invoke-HubRelaunch`), 웹 `POST /api/update`가 모두 이 스크립트를 호출합니다.
+- 트레이 Job Object는 `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE`와 함께 `JOB_OBJECT_LIMIT_BREAKAWAY_OK`(`0x00000800`)를 켜야 합니다. `/api/update`가 `CREATE_BREAKAWAY_FROM_JOB`으로 띄우는 재시작 도우미가 트레이 종료 시 Job 정리에서 함께 죽지 않습니다. 이 플래그가 없이 고정 대기(`Start-Sleep -Seconds 2`) 뒤 `Start-ScheduledTask`를 부르는 재시작 명령을 다시 넣지 않습니다.
+
 ## 감시 목록 유지
 
 Windows Sandbox는 상시 감독 서비스가 아니므로 `tray-config.json`의 `services`(트레이 메뉴·감독 대상)에 넣지 않습니다. 상태는 `core.build_status`의 별도 `sandbox` 키(`core_service.sandbox_entry`)로만 싣고, TUI·웹 Services 탭 맨 아래 실행 항목(`Enter` → `core.start_sandbox` → 예약 작업 `Sandbox`)으로만 보여 줍니다. 이미 실행 중이면 창을 건드리지 않고 `already-running`을 반환하며, 종료는 TUI에서 하지 않습니다.

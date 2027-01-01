@@ -58,9 +58,12 @@ class CliCoreTest(unittest.TestCase):
         expected = HERE / "platform-windows" / "tray-status.ps1"
         self.assertEqual(Path(core.TRAY_STATUS_PS1), expected)
         self.assertTrue(Path(core.TRAY_STATUS_PS1).is_file())
+        self.assertEqual(Path(core.RESTART_HUB_PS1), HERE / "restart-hub.ps1")
+        self.assertTrue(Path(core.RESTART_HUB_PS1).is_file())
         src = (HERE / "monitor-server.py").read_text(encoding="utf-8")
-        self.assertIn("core.TRAY_STATUS_PS1", src)
+        self.assertIn("core.RESTART_HUB_PS1", src)
         self.assertNotIn('os.path.join(HERE, "tray-status.ps1")', src)
+        self.assertNotIn('os.path.join(HERE, "restart-hub.ps1")', src)
 
     def test_cli_status_json(self):
         buf = io.StringIO()

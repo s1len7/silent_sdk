@@ -843,30 +843,25 @@ def make_handler(config_path, token, auth_path, port=None, repo_root=None, macro
                 res = core.apply_update(HERE)
                 if res.get("restart_needed") and os.name == "nt":
                     try:
-                        ps = core.TRAY_STATUS_PS1
-                        if os.path.isfile(ps):
-                            cmd = (
-                                "Start-Sleep -Seconds 1; "
-                                "Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -like '*tray-status.ps1*' } | "
-                                "ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }; "
-                                "Start-Sleep -Milliseconds 600; "
-                                f"Start-Process conhost.exe -ArgumentList '--headless','powershell','-NoProfile','-ExecutionPolicy','Bypass','-File','{ps}'"
-                            )
+                        helper = core.RESTART_HUB_PS1
+                        if os.path.isfile(helper):
+                            # restart-hub.ps1이 공식 종료 확인, 이전 인스턴스 종료 대기
+                            # (IgnoreNew·싱글톤 락 경합 회피), 예약 작업 재시작까지 맡는다.
+                            cmd = ["conhost.exe", "--headless", "powershell", "-NoProfile",
+                                   "-ExecutionPolicy", "Bypass", "-File", helper]
                             flags = 0x08000000 | 0x00000008 | 0x00000200
                             try:
                                 # Break away from tray Job Object so stopping tray does not kill relaunch helper.
                                 subprocess.Popen(
-                                    ["conhost.exe", "--headless", "powershell", "-NoProfile", "-Command", cmd],
+                                    cmd,
                                     creationflags=flags | 0x01000000,
                                     close_fds=True,
                                 )
                             except OSError:
                                 # Fallback for an older running tray without JOB_OBJECT_LIMIT_BREAKAWAY_OK.
-                                subprocess.Popen(
-                                    ["conhost.exe", "--headless", "powershell", "-NoProfile", "-Command", cmd],
-                                    creationflags=flags,
-                                    close_fds=True,
-                                )
+                                subprocess.Popen(cmd, creationflags=flags, close_fds=True)
+                        else:
+                            res["restart_error"] = f"restart-hub.ps1 not found: {helper}"
                     except Exception as exc:
                         res["restart_error"] = str(exc)[:200]
                 elif res.get("restart_needed"):
