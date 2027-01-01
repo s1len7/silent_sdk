@@ -17,6 +17,10 @@ for f in $deleted; do
         if [ "$(basename "$a")" = "$base" ]; then moved=1; break; fi
     done
     [ "$moved" -eq 1 ] && continue
+    # 같은 파일명의 추적 파일이 다른 경로에 남아 있으면(중복 사본 삭제 등)
+    # 이름 참조는 남은 파일을 가리키는 것이라 잔여가 아니다.
+    remaining=$(git ls-files -- "*/$base" "$base" | grep -vx "$f" || true)
+    [ -n "$remaining" ] && continue
     stem=${base%.*}
     [ ${#stem} -ge 4 ] || continue
     # SKILL.md는 스킬 규격의 고정 파일명이라 스킬 폴더를 통합·삭제해도 이름 잔여가 아니다.

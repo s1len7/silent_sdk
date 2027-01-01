@@ -918,7 +918,7 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
         """탭(core.VIEW_ORDER)과 내부 저장소 뷰로 TUI 화면 상태를 전환한다."""
         nonlocal nexus, screensaver, repo_size_view, m11_view, macros_view, settings_view, page_view
         nonlocal m11_cursor, ss_frame, nexus_minimized, nexus_focused, chat_drag_active
-        nonlocal macros_confirm_apply
+        nonlocal macros_confirm_apply, macros_message
         chat_drag_active = False
         view_name = APP_SHELL_VIEW_ALIASES.get(view_name, view_name)
         nexus = view_name == "nexus"
@@ -928,7 +928,10 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
         m11_view = view_name == "m11"
         macros_view = view_name == "macros"
         if not macros_view:
-            # Macros 탭을 떠나면 대기 중인 y 확인을 버린다(돌아왔을 때 첫 키가 확인 응답으로 삼켜지지 않게).
+            # Macros 탭을 떠나면 대기 중인 y 확인과 안내 문구를 함께 버린다
+            # (돌아왔을 때 첫 키가 삼켜지거나, 남은 안내가 y 확인을 기다리게 하지 않게).
+            if macros_confirm_apply:
+                macros_message = ""
             macros_confirm_apply = False
         page_view = view_name if view_name in PAGE_TITLES else None
         if nexus:

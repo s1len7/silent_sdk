@@ -10,3 +10,4 @@
 - [verification-and-security.md](verification-and-security.md) — 직접 확인·동일 조건 검증, 원인 특정 순서, 재발방지 대책, 좀비 프로세스 방지
 - [device-and-setup.md](device-and-setup.md) — 장비 작업 방식·비방해·VM 경계·폴링 pause, AI 모델 선택, `silent_sdk` 구조·스킬·애드온, 전체 셋업 공통 동작, `README` 형식
 - [agents/](agents/README.md) — 에이전트별 전용 지침 단일 정본(`muse.md`·`pickle.md`). `.agents/agents/`는 서브에이전트 정의용이며 섞지 않는다
+- [tailscale.md](tailscale.md) — Tailscale 전용: Joined 등 표시 상태 전제, 사용자 자격과 기기 등록 구분
