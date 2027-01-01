@@ -43,6 +43,8 @@ def build() -> str:
         "",
         "## Entrypoints",
         "- [AGENTS.md](AGENTS.md): What/boundaries and document routing (top-level rules)",
+        "- [SOUL.md](SOUL.md): Common persona, attitude, and tone for all agents (Who)",
+        "- [IDENTITY.md](IDENTITY.md): Common identity facts — name, character, vibe, and signature emoji (Who)",
         "- [README.md](README.md): Repository overview, devices, and usage",
         "- [TODO.md](TODO.md): Active backlog",
         "",
