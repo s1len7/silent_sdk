@@ -43,6 +43,7 @@ silent_sdk 개선 작업 목록입니다.
 - 예: tools/*/test   # test 관련파일
 - 예: tools/*/config # 설정파일
   ...
+- devices/desktop/scripts/setup-powertoys.ps1 기능추가: 순정 zoomit 삭제후 powertoy내의 zoomit 기능 활성화하기
 ---
 
 완료된 항목(`- [x]`)은 [TODO-archive.md](TODO-archive.md)에 모아 둡니다.
