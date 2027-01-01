@@ -1,0 +1,272 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "silent-hub tray-config",
+  "description": "Configuration contract for tools/silent-hub/tray-config.json. Readers treat most sections as optional; this schema lists every field and type consumed by the tray, TUI, monitor server, web UI, and helper scripts. Update this schema in the same change when a new key is added.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "description": "Relative path to this schema (./tray-config.schema.json)."
+    },
+    "appName": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Display name shown in the tray menu (default silent-hub)."
+    },
+    "taskName": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Scheduled task name for the tray indicator."
+    },
+    "pollSeconds": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Periodic status check interval in seconds; 0 disables polling."
+    },
+    "monitorPort": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 65535,
+      "description": "HTTP port of monitor-server.py (default 8777)."
+    },
+    "services": {
+      "type": "array",
+      "description": "Headless services watched and supervised by the tray and monitor.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name"],
+        "properties": {
+          "name": {"type": "string", "minLength": 1},
+          "process": {"type": "string", "description": "Process name matched for liveness (empty string allowed)."},
+          "match": {"type": "string", "description": "Substring of the process command line (empty string allowed)."},
+          "port": {"type": "integer", "minimum": 0, "maximum": 65535, "description": "TCP port checked for liveness; 0 means no port check."},
+          "task": {"type": "string", "description": "Scheduled task name when the service is task-backed."},
+          "source": {"type": "string", "description": "Repository path of the setup script or source folder."},
+          "launch": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["file"],
+            "properties": {
+              "file": {"type": "string", "minLength": 1, "description": "Executable name or interpreter (powershell, cmd, pythonw, ...)."},
+              "args": {"type": "string", "description": "Command line arguments passed to the executable."}
+            }
+          }
+        }
+      }
+    },
+    "periodicTasks": {
+      "type": "array",
+      "description": "Scheduled tasks shown in the tray menu with their last/next run time.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["task"],
+        "properties": {
+          "task": {"type": "string", "minLength": 1},
+          "name": {"type": "string", "description": "Menu label (defaults to task)."}
+        }
+      }
+    },
+    "exemptSources": {
+      "type": "array",
+      "description": "Bridge runners registered in setup scripts but intentionally not supervised, with a reason.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["source", "reason"],
+        "properties": {
+          "source": {"type": "string", "minLength": 1},
+          "reason": {"type": "string", "minLength": 1}
+        }
+      }
+    },
+    "exemptMatches": {
+      "type": "array",
+      "description": "Match patterns that point outside the repository (for example externally installed apps), with a reason.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["match", "reason"],
+        "properties": {
+          "match": {"type": "string", "minLength": 1},
+          "reason": {"type": "string", "minLength": 1}
+        }
+      }
+    },
+    "exemptTasks": {
+      "type": "array",
+      "description": "Scheduled tasks registered by setup scripts but intentionally not supervised, with a reason.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["task", "reason"],
+        "properties": {
+          "task": {"type": "string", "minLength": 1},
+          "reason": {"type": "string", "minLength": 1}
+        }
+      }
+    },
+    "exemptProcesses": {
+      "type": "array",
+      "description": "Resident child processes started by the tray but intentionally not watched, with a reason.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["process", "reason"],
+        "properties": {
+          "process": {"type": "string", "minLength": 1},
+          "reason": {"type": "string", "minLength": 1}
+        }
+      }
+    },
+    "shortcuts": {
+      "type": "array",
+      "description": "External tool shortcuts added to the tray menu.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["target"],
+        "properties": {
+          "name": {"type": "string"},
+          "target": {"type": "string", "minLength": 1, "description": "Executable path; environment variables like %ProgramFiles% are expanded."},
+          "installUrl": {"type": "string", "description": "Install page opened when target is missing."},
+          "source": {"type": "string"}
+        }
+      }
+    },
+    "youtube": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "url": {"type": "string", "description": "URL opened by the YouTube tray widget."},
+        "adSkip": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": {"type": "boolean"},
+            "pollSeconds": {"type": "integer", "minimum": 1}
+          }
+        },
+        "resumePrompt": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": {"type": "boolean"},
+            "retrySeconds": {"type": "integer", "minimum": 1},
+            "adMaxDurationSeconds": {"type": "integer", "minimum": 1},
+            "adTitlePatterns": {
+              "type": "array",
+              "items": {"type": "string"}
+            }
+          }
+        }
+      }
+    },
+    "sshStatus": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "file": {"type": "string", "minLength": 1, "description": "ssh-status.json path, relative to tools/silent-hub unless absolute."},
+        "staleSeconds": {"type": "integer", "minimum": 1, "description": "Age at which ssh-status.json is considered stale (default 180)."}
+      }
+    },
+    "voice": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "backend": {"type": "string", "enum": ["builtin", "glassist"]},
+        "backends": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "builtin": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {"service": {"type": "string"}}
+            },
+            "glassist": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {"service": {"type": "string"}}
+            }
+          }
+        }
+      }
+    },
+    "tui": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "theme": {"type": "string", "enum": ["crt-green", "ega", "codec"]},
+        "rain": {"type": "boolean", "description": "Low-spec code-rain default."},
+        "chatHeight": {
+          "type": ["integer", "null"],
+          "minimum": 4,
+          "description": "Legacy Nexus chat height (lines); current values live in tmp/tui-state.json."
+        },
+        "keybindings": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "prevView": {"type": "string", "minLength": 1},
+            "nextView": {"type": "string", "minLength": 1}
+          }
+        },
+        "shell": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "menuBar": {"type": "boolean"},
+            "tabBar": {"type": "boolean"},
+            "statusBar": {"type": "boolean"}
+          }
+        }
+      }
+    },
+    "monitor": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "tailscaleAllowedUsers": {
+          "type": "array",
+          "items": {"type": "string"}
+        },
+        "allowOsAuth": {"type": "boolean"}
+      }
+    },
+    "macros": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "webApply": {"type": "boolean", "description": "Allow real key input from the web Macros tab; defaults to false."}
+      }
+    },
+    "scrcpy": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "devices": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["name", "serial"],
+            "properties": {
+              "name": {"type": "string", "minLength": 1},
+              "serial": {"type": "string", "minLength": 1}
+            }
+          }
+        }
+      }
+    },
+    "homeAssistant": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "url": {"type": "string"}
+      }
+    }
+  }
+}
