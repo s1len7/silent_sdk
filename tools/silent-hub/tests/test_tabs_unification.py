@@ -717,7 +717,7 @@ class M11TuiAndWebSchemaTest(unittest.TestCase):
         for key in ("files", "dirs", "bytes_text", "free_text"):
             self.assertIn(key, data["counts"], key)
         # page.html M11 JS가 실제로 읽는 필드가 모두 페이로드에 있다
-        m11_js = PAGE[PAGE.index("// M11 탭: Mdir III"):PAGE.index("// Monitor의 TUI 제어")]
+        m11_js = PAGE[PAGE.index("// M11 탭: Mdir III"):PAGE.index("// 페이지 공통 목록 선택")]
         for needle in ("d0.display_path", "d0.volume", "d0.counts", "d0.sort",
                        "counts.files", "counts.dirs", "counts.bytes_text", "counts.free_text",
                        "entry.is_up", "entry.is_dir", "entry.name", "entry.ext",

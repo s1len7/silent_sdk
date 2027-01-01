@@ -109,8 +109,53 @@ document.getElementById('rain').classList.toggle('on', rain);
 reset();
 
 // 서비스 제어 데이터만 유지한다. 표시는 TUI 페이지(services/ssh/tasks/agents)가 맡는다.
-let tuiServices = [], tuiSel = 0, tuiAuth = false;
 const monPending = {};
+// 서버 tui_pages.page_items와 같은 순서의 선택 항목 목록(services는 샌드박스가 맨 끝).
+function pageItems(v) {
+  const st = tuiStatus || {};
+  if (v === 'services') {
+    const items = (st.services || []).slice();
+    if (st.sandbox && st.sandbox.name) items.push(st.sandbox);
+    return items;
+  }
+  if (v === 'ssh') return ((st.ssh || {}).devices || []).slice();
+  if (v === 'tasks') return ((st.overview || {}).tasks || []).slice();
+  if (v === 'agents') return ((st.overview || {}).processes || []).slice();
+  return [];
+}
+// 화면에 그려진 프레임의 항목 수(pageMeta)를 우선 쓰고, 없을 때만 /api/status 목록을 본다.
+function pageCount() {
+  const meta = pageMeta && pageMeta.view === view ? pageMeta : null;
+  return meta ? meta.count : pageItems(view).length;
+}
+// 서버 render_page_frame이 sel을 항목 수 안으로 자르듯 pageSel도 같은 범위로 맞춘다.
+function clampPageSel() {
+  const n = pageCount();
+  pageSel = n ? Math.max(0, Math.min(pageSel, n - 1)) : 0;
+  return pageSel;
+}
+function pageStep(step) {
+  const n = pageCount();
+  if (!n) { pageSel = 0; return; }
+  pageSel = Math.max(0, Math.min(pageSel + step, n - 1));
+}
+// Enter는 화면에 그려진 프레임과 같은 스냅샷에서 강조된 항목 하나에만 동작한다(샌드박스는 실행만).
+function pageEnter() {
+  if (!PAGE_VIEWS.includes(view)) return;
+  clampPageSel();
+  const meta = pageMeta && pageMeta.view === view ? pageMeta : null;
+  const sv = (meta && meta.item) || pageItems(view)[pageSel];
+  if (!sv) return;
+  if (view === 'services') {
+    if (!tuiAuth) { msg.textContent = '인증 필요: Settings 탭에서 로그인'; return; }
+    if (sv.sandbox) { monAct(sv.name, 'start'); return; }
+    if (!sv.alive || confirm(sv.name + ' 끌까요?')) monAct(sv.name, sv.alive ? 'stop' : 'start');
+    return;
+  }
+  if (view === 'ssh') msg.textContent = sv.name + ': SSH ' + (sv.ok ? '연결됨' : '실패');
+  else if (view === 'tasks') msg.textContent = sv.name + ': ' + (sv.state || '');
+  else msg.textContent = sv.name + ': PID ' + (sv.pid == null ? '' : sv.pid);
+}
 async function monAct(name, action) {
   monPending[name] = action;
   try {
@@ -122,13 +167,13 @@ async function monAct(name, action) {
   delete monPending[name]; setTimeout(refreshMonitor, 1200);
 }
 async function refreshMonitor() {
-  if (view !== 'main' && view !== 'services') return;
+  if (view !== 'main' && !PAGE_VIEWS.includes(view)) return;
   try {
     const r = await fetch('/api/status');
     if (!r.ok) throw new Error(r.status);
     const d = await r.json();
-    tuiServices = d.services || []; tuiAuth = !!d.authenticated;
-    if (tuiSel >= tuiServices.length) tuiSel = Math.max(0, tuiServices.length - 1);
+    tuiStatus = d; tuiAuth = !!d.authenticated;
+    if (PAGE_VIEWS.includes(view)) clampPageSel();
     monLoaded = true;
     hideLoading();
     if (view === 'main') { refreshStorageSummary(); if (repoOpen) refreshRepo(false); }

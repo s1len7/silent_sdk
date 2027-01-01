@@ -199,6 +199,7 @@ def _validate_secret_ref(ref: object) -> str:
 # 매크로 단계의 "backend" 값으로 고른다. 기본은 더미(가정 동작)이며,
 # "state-file"은 기존 공유 파일(tmp/voice-state.txt·voice-diagnostics.json)을 읽는다.
 
+VOICE_STATES = {"IDLE", "LISTENING", "PROCESSING"}
 VOICE_ACTIVE_STATES = {"LISTENING", "PROCESSING"}
 VOICE_ACTIVE_STAGES = {"listening", "recording", "speech_ended", "recognizing", "asking", "speaking"}
 VOICE_TERMINAL_STAGES = {"recognized", "no_speech", "uncertain", "no_reply", "unavailable", "error"}
@@ -250,10 +251,12 @@ class StateFileVoiceAdapter(VoiceAdapter):
         self._seen_active = False
 
     def _read_state(self) -> str:
+        """voice-state.txt의 현재 상태(대문자). 없거나 읽을 수 없거나 모르는 값이면 ''."""
         try:
-            return self.state_path.read_text(encoding="utf-8").strip().upper()
+            state = self.state_path.read_text(encoding="utf-8").strip().upper()
         except OSError:
-            return "IDLE"
+            return ""
+        return state if state in VOICE_STATES else ""
 
     def _read_stage(self) -> str:
         try:
@@ -263,14 +266,29 @@ class StateFileVoiceAdapter(VoiceAdapter):
         return str(data.get("stage", "")).strip().lower() if isinstance(data, dict) else ""
 
     def start(self) -> None:
-        self._seen_active = self._read_state() in VOICE_ACTIVE_STATES or self._read_stage() in VOICE_ACTIVE_STAGES
+        # voice-state.txt를 1차 신호로 삼고, 파일이 없거나 값이 이상할 때만 진단 stage를 본다.
+        state = self._read_state()
+        if state:
+            self._seen_active = state in VOICE_ACTIVE_STATES
+        else:
+            self._seen_active = self._read_stage() in VOICE_ACTIVE_STAGES
 
     def is_done(self) -> bool:
-        state, stage = self._read_state(), self._read_stage()
-        if state in VOICE_ACTIVE_STATES or stage in VOICE_ACTIVE_STAGES:
+        state = self._read_state()
+        if state:
+            if state in VOICE_ACTIVE_STATES:
+                self._seen_active = True
+                return False
+            if state == "IDLE":
+                # 빌트인 웨이크워드는 IDLE로 끝나면서 voice-diagnostics.json의 stage를
+                # speaking 등 활성 단계로 남겨 둔다. state가 있으면 stage는 보지 않는다.
+                return self._seen_active
+        # state 파일이 없거나 알 수 없는 값일 때만 진단 stage로 대신 판단한다.
+        stage = self._read_stage()
+        if stage in VOICE_ACTIVE_STAGES:
             self._seen_active = True
             return False
-        return self._seen_active and (state == "IDLE" or stage in VOICE_TERMINAL_STAGES)
+        return self._seen_active and stage in VOICE_TERMINAL_STAGES
 
 
 VOICE_BACKENDS: dict[str, Callable[[dict], VoiceAdapter]] = {
