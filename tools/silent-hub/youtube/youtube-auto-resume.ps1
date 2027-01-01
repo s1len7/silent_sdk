@@ -29,7 +29,10 @@ $scriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 $repoRoot = Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $scriptDir))
 . (Join-Path $repoRoot 'tools\silent-log\silent-log.ps1')
 if (-not $ConfigPath) { $ConfigPath = Join-Path $scriptDir '..\tray-config.json' }
-$logPath = Join-Path $scriptDir 'youtube-auto-resume.log'
+# 로그는 소스 폴더가 아니라 저장소 tmp\logs\에 남긴다(없으면 만든다).
+$logDir = Join-Path $repoRoot 'tmp\logs'
+if (-not (Test-Path -LiteralPath $logDir)) { New-Item -ItemType Directory -Path $logDir -Force | Out-Null }
+$logPath = Join-Path $logDir 'youtube-auto-resume.log'
 $script:watcherLogPath = $logPath
 . (Join-Path $scriptDir 'youtube-common.ps1')
 
@@ -129,6 +132,7 @@ function Test-AdTitle {
 
 $script:mainTitle = ''
 $script:lastAdCheck = [DateTime]::MinValue
+$script:lastAdPausedLog = ''
 # 비활성 탭이라 유튜브 창이 없어도 광고 일시정지는 여기서 잡는다.
 # 미디어 세션 조회는 재시도 간격으로만 한다.
 function Invoke-AdPausedResume {
@@ -140,13 +144,22 @@ function Invoke-AdPausedResume {
     if ($media.Status -eq 'Playing' -and
         $media.DurationSeconds -gt $cfg.adMaxDurationSeconds -and $media.Title) {
         $script:mainTitle = $media.Title
+        $script:lastAdPausedLog = ''
         return 0
     }
-    if ($media.Status -ne 'Paused') { return 0 }
-    if (-not (Test-AdTitle -media $media -cfg $cfg -mainTitle $script:mainTitle)) { return 0 }
+    if ($media.Status -ne 'Paused') { $script:lastAdPausedLog = ''; return 0 }
+    if (-not (Test-AdTitle -media $media -cfg $cfg -mainTitle $script:mainTitle)) {
+        $script:lastAdPausedLog = ''
+        return 0
+    }
     $play = Invoke-ResumePlay $media
     $path = if ($play.Resumed) { 'smtc-resumed' } else { 'smtc-not-resumed' }
-    Write-YouTubeWatcherLog "youtube ad paused: path=$path media-session $($play.Detail) title=$($media.Title) artist=$($media.Artist) duration=$([int]$media.DurationSeconds)s main=$($script:mainTitle)"
+    $msg = "youtube ad paused: path=$path media-session $($play.Detail) title=$($media.Title) artist=$($media.Artist) duration=$([int]$media.DurationSeconds)s main=$($script:mainTitle)"
+    # 같은 결과를 재시도 간격마다 반복 기록하지 않는다(결과가 바뀔 때만).
+    if ($script:lastAdPausedLog -ne $msg) {
+        $script:lastAdPausedLog = if ($play.Resumed) { '' } else { $msg }
+        Write-YouTubeWatcherLog $msg
+    }
     if ($play.Resumed) { return 1 }
     return 0
 }

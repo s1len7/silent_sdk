@@ -68,7 +68,10 @@ class AutoResumeScriptBasicsTest(unittest.TestCase):
     def test_dot_sources_silent_log_and_common(self):
         self.assertIn(". (Join-Path $repoRoot 'tools\\silent-log\\silent-log.ps1')", self.script)
         self.assertIn(". (Join-Path $scriptDir 'youtube-common.ps1')", self.script)
-        self.assertIn("$logPath = Join-Path $scriptDir 'youtube-auto-resume.log'", self.script)
+        self.assertIn("$logDir = Join-Path $repoRoot 'tmp\\logs'", self.script)
+        self.assertIn("if (-not (Test-Path -LiteralPath $logDir)) { New-Item -ItemType Directory -Path $logDir -Force | Out-Null }", self.script)
+        self.assertIn("$logPath = Join-Path $logDir 'youtube-auto-resume.log'", self.script)
+        self.assertNotIn("$scriptDir 'youtube-auto-resume.log'", self.script)
         self.assertIn("$script:watcherLogPath = $logPath", self.script)
 
     def test_parameters_once_and_diagnose(self):
@@ -217,6 +220,15 @@ class ResumeStrategyTest(unittest.TestCase):
             with self.subTest(token=token):
                 self.assertNotIn(token, self.script)
                 self.assertNotIn(token, self.common)
+
+    def test_repeated_status_logs_are_deduplicated(self):
+        # 같은 결과를 폴링·재시도마다 반복 기록하지 않는다.
+        self.assertIn("if ($script:lastPromptLog -eq $Msg) { return }", self.script)
+        self.assertIn("if ($script:lastWindowLog -eq $key) { return }", self.common)
+        ad_body = function_body(self.script, "Invoke-AdPausedResume")
+        self.assertIn("if ($script:lastAdPausedLog -ne $msg) {", ad_body)
+        self.assertIn("$script:lastAdPausedLog = if ($play.Resumed) { '' } else { $msg }", ad_body)
+        self.assertIn("$script:lastAdPausedLog = ''", ad_body)
 
     def test_prompt_absent_clears_last_log(self):
         once_body = function_body(self.script, "Invoke-AutoResumeOnce")
@@ -416,6 +428,8 @@ class TrayAndConfigWiringTest(unittest.TestCase):
             "path=dialog-clicked",
             "path=background-skipped",
             "youtube-auto-resume.ps1 -Diagnose",
+            "tmp/logs/youtube-ad-skip.log",
+            "tmp/logs/youtube-auto-resume.log",
             "예",
             "Yes",
         ):

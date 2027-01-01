@@ -255,8 +255,14 @@ class AdSkipSeparationTest(unittest.TestCase):
         for needle in ("$skipNamePattern", "function Test-SkipButtonName", "function Invoke-AdSkipOnce", "function Invoke-AdSkipDiagnose"):
             with self.subTest(needle=needle):
                 self.assertIn(needle, self.script)
-        self.assertIn("youtube-ad-skip.log", self.script)
+        self.assertIn("$logDir = Join-Path $repoRoot 'tmp\\logs'", self.script)
+        self.assertIn("$logPath = Join-Path $logDir 'youtube-ad-skip.log'", self.script)
+        self.assertIn("New-Item -ItemType Directory -Path $logDir -Force", self.script)
+        self.assertNotIn("$scriptDir 'youtube-ad-skip.log'", self.script)
         self.assertIn("youtube-ad-skip.lock", self.script)
+        # 비슷한 버튼 이름 목록은 바뀔 때만 남긴다(재검사 간격마다 반복하지 않는다).
+        self.assertIn("$script:lastSkipNearMissLog", self.script)
+        self.assertIn("$script:lastSkipNearMissLog -ne $nearKey", self.script)
 
 
 class WatcherSafetyStaticTest(unittest.TestCase):

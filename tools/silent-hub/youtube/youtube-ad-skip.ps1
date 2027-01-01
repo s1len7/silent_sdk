@@ -26,7 +26,10 @@ $scriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 $repoRoot = Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $scriptDir))
 . (Join-Path $repoRoot 'tools\silent-log\silent-log.ps1')
 if (-not $ConfigPath) { $ConfigPath = Join-Path $scriptDir '..\tray-config.json' }
-$logPath = Join-Path $scriptDir 'youtube-ad-skip.log'
+# 로그는 소스 폴더가 아니라 저장소 tmp\logs\에 남긴다(없으면 만든다).
+$logDir = Join-Path $repoRoot 'tmp\logs'
+if (-not (Test-Path -LiteralPath $logDir)) { New-Item -ItemType Directory -Path $logDir -Force | Out-Null }
+$logPath = Join-Path $logDir 'youtube-ad-skip.log'
 $script:watcherLogPath = $logPath
 . (Join-Path $scriptDir 'youtube-common.ps1')
 
@@ -70,6 +73,7 @@ $skipNames = @(
 )
 
 $script:lastDeepSkipScan = [DateTime]::MinValue
+$script:lastSkipNearMissLog = ''
 $script:lastSkipDisabledLog = [DateTime]::MinValue
 $script:ytPresent = $false
 # UIA conditions are built once and reused; rebuilding them per poll
@@ -128,8 +132,11 @@ function Invoke-AdSkipOnce {
                         $nearMiss += $candName
                     }
                 }
-                if (-not $btn -and $nearMiss.Count -gt 0) {
-                    Write-YouTubeWatcherLog "youtube skip-like button names not matched names=[$($nearMiss -join ' | ')]" 'debug'
+                # 같은 비슷한 이름 목록을 재검사 간격마다 반복 기록하지 않는다(목록이 바뀔 때만).
+                $nearKey = $nearMiss -join ' | '
+                if (-not $btn -and $nearMiss.Count -gt 0 -and $script:lastSkipNearMissLog -ne $nearKey) {
+                    $script:lastSkipNearMissLog = $nearKey
+                    Write-YouTubeWatcherLog "youtube skip-like button names not matched names=[$nearKey]" 'debug'
                 }
             }
         }

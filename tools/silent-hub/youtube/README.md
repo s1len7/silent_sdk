@@ -15,7 +15,7 @@ PhoneBox와 silent-hub가 함께 쓰는 유튜브 제어 모듈입니다.
 
 재생 주소와 감시 설정은 `tools/silent-hub/tray-config.json`의 `youtube` 항목에서 바꿀 수 있습니다.
 
-- 광고 스킵: `youtube.adSkip.enabled`가 켜져 있으면 트레이와 함께 광고 스킵 감시가 자동으로 시작하고, 확인 간격은 `youtube.adSkip.pollSeconds`입니다. 동작 기록은 `youtube-ad-skip.log`에 남습니다.
+- 광고 스킵: `youtube.adSkip.enabled`가 켜져 있으면 트레이와 함께 광고 스킵 감시가 자동으로 시작하고, 확인 간격은 `youtube.adSkip.pollSeconds`입니다. 동작 기록은 저장소 `tmp/logs/youtube-ad-skip.log`에 남습니다(폴더가 없으면 자동으로 만듭니다).
 - 자동 재개: `youtube.autoResume.{enabled, pollSeconds, retrySeconds, adMaxDurationSeconds, adTitlePatterns}`.
   - `enabled`: 자동 재개 감시 시작 여부(기본 켜짐).
   - `pollSeconds`: 폴링 간격(기본 1초).
@@ -23,14 +23,14 @@ PhoneBox와 silent-hub가 함께 쓰는 유튜브 제어 모듈입니다.
   - `adMaxDurationSeconds`: 이 길이(기본 180초)보다 짧은 미디어 세션만 광고로 봅니다.
   - `adTitlePatterns`: 본영상 제목을 모를 때 광고 소재 형식 제목을 고르는 정규식 배열.
   - **전환 호환**: 예전 `youtube.resumePrompt` 키만 남아 있으면 `youtube-auto-resume.ps1`과 트레이가 그 값을 대신 읽습니다. 둘 다 있으면 `youtube.autoResume`가 우선합니다.
-  - 동작 기록은 `youtube-auto-resume.log`에 남습니다.
+  - 동작 기록은 저장소 `tmp/logs/youtube-auto-resume.log`에 남습니다(폴더가 없으면 자동으로 만듭니다).
 
 ## 진단·기록
 
 두 감시 프로그램 모두 유튜브 창 판정 결과(`youtube window matched`), 제목에 YouTube가 들어가는데 유튜브 창으로 판정되지 않은 창(`youtube-like window title not matched`), 창을 못 찾음(`youtube window not found`)을 자기 로그에 남깁니다.
 
-- `youtube-ad-skip.ps1`: `youtube-ad-skip.log`에 건너뛰기와 비슷하지만 규칙에 맞지 않는 버튼 이름, 건너뛰기 버튼 누름·실패를 남깁니다. `-Diagnose`는 버튼을 누르지 않고 보이는 창 제목과 유튜브 창 판정, 버튼 이름, 미디어 세션을 출력합니다.
-- `youtube-auto-resume.ps1`: `youtube-auto-resume.log`에 실제 시도 경로를 남깁니다 — `path=smtc-resumed`(SMTC 재생으로 해제), `path=dialog-clicked`(전면 창에서 `예`/`Yes` 버튼 클릭), `path=background-skipped`(배경 창이라 클릭하지 않음), `path=dialog-not-found`(전면 창이지만 확인 버튼을 못 찾음, 비슷한 버튼 이름 포함), `path=dialog-click-failed`(버튼 클릭 실패). 비활성 탭 광고 일시정지 재개는 `youtube ad paused: path=smtc-resumed`로 남깁니다. `-Diagnose`는 버튼을 누르지 않고 보이는 창 제목과 유튜브 창 판정, 이어서 시청 팝업 문구(`resume prompt: FOUND [...]`), `예`/`Yes` 버튼 이름(`[RESUME-CONFIRM]`), 미디어 세션 상태를 출력합니다.
+- `youtube-ad-skip.ps1`: `tmp/logs/youtube-ad-skip.log`에 건너뛰기와 비슷하지만 규칙에 맞지 않는 버튼 이름, 건너뛰기 버튼 누름·실패를 남깁니다. `-Diagnose`는 버튼을 누르지 않고 보이는 창 제목과 유튜브 창 판정, 버튼 이름, 미디어 세션을 출력합니다.
+- `youtube-auto-resume.ps1`: `tmp/logs/youtube-auto-resume.log`에 실제 시도 경로를 남깁니다 — `path=smtc-resumed`(SMTC 재생으로 해제), `path=dialog-clicked`(전면 창에서 `예`/`Yes` 버튼 클릭), `path=background-skipped`(배경 창이라 클릭하지 않음), `path=dialog-not-found`(전면 창이지만 확인 버튼을 못 찾음, 비슷한 버튼 이름 포함), `path=dialog-click-failed`(버튼 클릭 실패). 비활성 탭 광고 일시정지 재개는 `youtube ad paused: path=smtc-resumed`로 남깁니다. `-Diagnose`는 버튼을 누르지 않고 보이는 창 제목과 유튜브 창 판정, 이어서 시청 팝업 문구(`resume prompt: FOUND [...]`), `예`/`Yes` 버튼 이름(`[RESUME-CONFIRM]`), 미디어 세션 상태를 출력합니다.
 - 한 번만 검사할 때는 두 스크립트 모두 `-Once`를 씁니다.
 
 ```powershell
