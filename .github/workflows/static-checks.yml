@@ -197,6 +197,7 @@ jobs:
         run: |
           set -e
           for d in \
+            tools/silent-hub/tests \
             tools/silent-hub/agent-bridge/tests \
             tools/silent-hub/agent-bridge/discord/tests \
             tools/silent-hub/agent-bridge/agentpeerchat/tests \
