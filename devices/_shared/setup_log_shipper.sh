@@ -11,20 +11,25 @@
 #           setup_log_shipper.sh --log-dir <폴더> --device <장비> --failed <쉼표 목록>
 set -uo pipefail
 
-# Receive endpoint comes from SILENT_INBOX_URL (env or repo .env); never hardcode the real address.
+# Receive endpoint and write-only token come from env or repo .env; never hardcode them.
+# 쓰기 전용 토큰: 로그 제출만 가능하고 읽어 올 수는 없음 (SILENT_INBOX_TOKEN)
 log_url="${SILENT_INBOX_URL:-}"
-if [[ -z "$log_url" ]]; then
+log_token="${SILENT_INBOX_TOKEN:-}"
+if [[ -z "$log_url" || -z "$log_token" ]]; then
     _dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
     while [[ "$_dir" != "/" ]]; do
         if [[ -f "$_dir/.env" ]]; then
-            log_url="$(sed -n 's/^SILENT_INBOX_URL=//p' "$_dir/.env" | head -1)"
-            [[ -n "$log_url" ]] && break
+            if [[ -z "$log_url" ]]; then
+                log_url="$(sed -n 's/^SILENT_INBOX_URL=//p' "$_dir/.env" | head -1)"
+            fi
+            if [[ -z "$log_token" ]]; then
+                log_token="$(sed -n 's/^SILENT_INBOX_TOKEN=//p' "$_dir/.env" | head -1)"
+            fi
+            [[ -n "$log_url" && -n "$log_token" ]] && break
         fi
         _dir="$(dirname "$_dir")"
     done
 fi
-# 쓰기 전용 토큰: 로그 제출만 가능하고 읽어 올 수는 없음
-log_token='zdXTcDCuZ09cDs_NmJ9pOsVRXL7NE8Wf' # secret-ok: intentional, tracked in improvement item 1.1
 public_key_pem='-----BEGIN PUBLIC KEY-----
 MIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEA1lNA+kA4BaPBX2xTDs3SJh38gVwF+bcd
 0G6y6j6TJqualzCVEW9954is/Wh/EysmyEIM8FGbEYf+NpDVZGPat2x1TUJkDQ+SOnaZQixmhEE4
@@ -216,6 +221,7 @@ json_field() {
 send_one() {
     local info="$1" code sha resp status
     [[ -n "$log_url" ]] || { echo "Setup log: SILENT_INBOX_URL not set; bundle stays queued"; return 1; }
+    [[ -n "$log_token" ]] || { echo "Setup log: SILENT_INBOX_TOKEN not set; bundle stays queued"; return 1; }
     code=$(json_field "$info" receipt); sha=$(json_field "$info" sha256)
     [[ -f "$queue_dir/$code.enc" ]] || { rm -f "$info"; return 0; }
     resp=$(mktemp)
