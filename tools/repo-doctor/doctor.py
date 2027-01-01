@@ -1,8 +1,21 @@
 # silent-log-exception: doctor CLI report stdout output (parsed by CI/humans)
 # silent_sdk doctor: 저장소 문서와 구조가 규칙과 어긋난 곳을 읽기 전용으로 검사한다.
 # 사용법: python tools/repo-doctor/doctor.py [저장소 루트]  (생략하면 이 파일 기준 저장소 루트)
+#        python tools/repo-doctor/doctor.py --env [저장소 루트]  (1초 사전점검: 훅 경로·경로 재정의·env 키 유무·포트 겹침)
+#        python tools/repo-doctor/doctor.py --check-env-example [저장소 루트]  (코드 env 키 ↔ .env.example 누락 대조)
 # 의도적 상태는 doctor-baseline.txt에 한 줄씩 적어 보고에서 제외한다.
 import pathlib, re, sys
+
+_argv = sys.argv[1:]
+if '--env' in _argv or '--check-env-example' in _argv:
+    sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+    _rest = [a for a in _argv if a not in ('--env', '--check-env-example')]
+    _flag_root = pathlib.Path(_rest[0]) if _rest else pathlib.Path(__file__).resolve().parents[2]
+    if '--env' in _argv:
+        import env_preflight
+        sys.exit(env_preflight.main(_flag_root))
+    import env_example_check
+    sys.exit(env_example_check.main(_flag_root))
 
 root = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else pathlib.Path(__file__).resolve().parents[2]
 problems = []
