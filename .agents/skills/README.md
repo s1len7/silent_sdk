@@ -58,7 +58,7 @@
 | [oss-review](oss-review/SKILL.md) | 오픈소스(라이브러리·CLI·앱·확장·컨테이너)나 에이전트 스킬을 고르기·비교·도입 제안 전, 이미 쓰는 것을 설치·업데이트·제거하기 전에 쓰는 절차. 공식 여부, 인기, 유지보수, 동명 프로젝트, 공식 설치 방법을 확인한다. | 자체 작성 (author: silent) | 미등록 |
 | [reason-network-ops](reason-network-ops/SKILL.md) | Reason Network 원격 MCP/OAuth 연결과 `list_team`의 push/pull tier 확인, `check_inbox`/`send_message` 점검, 회전형 `refresh_token` 보호가 필요할 때 쓴다. | 자체 작성 (author: silent) | 미등록 |
 | [remote-control](remote-control/SKILL.md) | TailRemote 원격제어 점검·복구 절차. 키 입력이 안 될 때(잠금 화면·UAC, Remote Unlock), 호스트가 Ready가 아닐 때, 방화벽 범위 확인에 사용. 화면·브라우저·데스크톱 도구(skydive, Windows-MCP, OpenCLI Browser, Playwright 등) 선택에도 쓴다. | 자체 작성 (author: silent) | 미등록 |
-| [skill-update](skill-update/SKILL.md) | 설치된 외부 스킬·플러그인의 업데이트를 확인해 원본으로 덮어써 적용할 때 사용. skills-lock.json·전역 락·Claude 플러그인 목록과 대조하고 커스텀 스킬은 제외. "스킬 업데이트해" 요청에 사용. | 자체 작성 (author: silent) | 미등록 |
+| [skill-update](skill-update/SKILL.md) | 설치된 외부 스킬·플러그인의 업데이트를 확인해 원본으로 덮어써 적용할 때 사용. skills-lock.json·전역 락·Claude 플러그인 목록과 대조하고 커스텀 스킬은 제외. "스킬 업데이트해", "스킬 최신인지 확인해" 요청에 사용. | 자체 작성 (author: silent) | 미등록 |
 | [ssh-ops](ssh-ops/SKILL.md) | 장비 SSH 접속이 끊겼거나 안 될 때, ~/.ssh/config·ProxyCommand·심볼릭 링크를 만들거나 고칠 때, 이름 변경 별칭 등록에 쓰는 진단·복구 절차. "SSH 끊겼다", scp 실패 보고 시 장비 탓 전에 진단. 일반 SSH 개념 질문은 제외. | 자체 작성 (author: silent) | 미등록 |
 | [team-delegation](team-delegation/SKILL.md) | 지시문을 누락·왜곡 없이 다듬어 다른 에이전트에 1왕복 위임 프롬프트로 넘기고, 팀원 → 부팀장 → 팀장 → 지시자 순으로 보고를 취합·교차검증할 때 쓴다. | 자체 작성 (author: silent) | 미등록 |
 | [test-method](test-method/SKILL.md) | 시험, 진단, 원인 찾기를 할 때 쓰는 절차. 후보를 세우고, 후보를 가르는 테스트를 실행해 좁히고, 원인이 확정되면 해결을 시작하고, 시험으로 바꾼 것을 원래대로 정리한 뒤 보고한다. | 자체 작성 (author: silent) | 미등록 |

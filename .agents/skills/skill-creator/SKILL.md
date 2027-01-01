@@ -41,6 +41,7 @@ metadata:
   스냅샷을 만들고 이름을 유지하며 diff를 보여 되돌릴 수 있게 한다. 스냅샷은
   `tmp/` 밖에 두고 사용자가 결과를 확인할 때까지 보관하며, 아래 정리
   규칙으로 지우지 않는다.
+- 원본 스킬을 각색하면 초안을 쓰기 전에 [references/source-audit.md](references/source-audit.md)의 절차를 끝낸다.
 
 ## 초안
 

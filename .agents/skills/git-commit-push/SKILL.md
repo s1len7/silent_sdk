@@ -58,7 +58,7 @@ metadata:
 3. 새 커밋이 있으면 `git merge origin/main` (또는 `git pull origin main`). 충돌 파일은 `git diff --name-only --diff-filter=U`로 확인한다
 4. `git push -u origin <브랜치>`로 푸시한다
 5. PR이 없으면 만든다 (`gh pr create --base main --title "<영어 제목>" --body-file <본문 파일>`). 이미 PR이 있으면 푸시로 갱신된다
-6. 푸시 후 CI와 PR 리뷰(CodeRabbit 등)를 확인한다. 실패하면 신규 실패와 기존 실패를 구분해 보고하고, 고칠 수 있으면 고쳐 다시 푸시한다. 필수 검사가 모두 통과하면 머지한다
+6. 푸시 후 CI와 PR 리뷰(CodeRabbit 등)를 확인한다. 실패하면 신규 실패와 기존 실패를 구분해 보고하고, 고칠 수 있으면 고쳐 다시 푸시한다. 머지는 사용자가 지시·승인한 경우에만 한다. 지시가 없으면 PR 주소와 CI 결과를 보고하고 머지하지 않는다
 7. 보고: 브랜치·PR 주소, 커밋 해시, 담긴 파일, 일부러 뺀 변경, 남은 미커밋 변경, CI 결과
 
 ## 훅 실패 시

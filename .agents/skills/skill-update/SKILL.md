@@ -1,6 +1,6 @@
 ---
 name: skill-update
-description: 설치된 외부 스킬·플러그인의 업데이트를 확인해 원본으로 덮어써 적용할 때 사용. skills-lock.json·전역 락·Claude 플러그인 목록과 대조하고 커스텀 스킬은 제외. "스킬 업데이트해" 요청에 사용.
+description: 설치된 외부 스킬·플러그인의 업데이트를 확인해 원본으로 덮어써 적용할 때 사용. skills-lock.json·전역 락·Claude 플러그인 목록과 대조하고 커스텀 스킬은 제외. "스킬 업데이트해", "스킬 최신인지 확인해" 요청에 사용.
 metadata:
   author: silent
   origin: custom

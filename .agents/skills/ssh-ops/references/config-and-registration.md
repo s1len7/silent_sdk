@@ -4,7 +4,7 @@
 
 ## 장비 이름 변경·신규 등록
 
-1. 새 이름을 기존 `Host` 줄에 별칭으로 추가하거나 새 블록을 만든다.
+1. 새 이름을 기존 `Host` 줄에 별칭으로 추가하거나 새 블록을 만든다. 새 블록의 `ProxyCommand`·`IdentityFile`·호스트 키 설정은 [diagnosis.md](diagnosis.md)의 config 규칙을 따른다.
    tailnet 이름이 실제로 바뀌었으면 `HostName`도 새 이름으로 갱신한다.
    tailnet 이름이 아직 정해지지 않았으면 그 사실을 주석으로 남기고 접속 검증
    전임을 보고한다.

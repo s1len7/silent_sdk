@@ -10,6 +10,8 @@ metadata:
 
 SSH 진단·복구 절차의 정본이며, 판단 기준은 저장소 `AGENTS.md`를 따른다. 충돌하면 `AGENTS.md`를 우선하고 충돌을 보고한다.
 
+이 스킬은 Muse VM에서 접속할 때만 적용한다. desktop 등 다른 장비에서 실행 중인 에이전트는 프록시·링크 절차를 적용하지 않는다.
+
 | 문서 | 쓰는 때 |
 | --- | --- |
 | [references/diagnosis.md](references/diagnosis.md) | 접속이 끊긴 것처럼 보이는 경로 구조, 증상 → 원인 진단 순서, config 규칙 |
