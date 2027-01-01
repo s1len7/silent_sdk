@@ -10,8 +10,10 @@ from pathlib import Path
 import errno
 import os
 import shutil
+import stat
 import subprocess
 import sys
+import tempfile
 
 from tui_repo import repo_size_root
 from tui_style import (
@@ -204,7 +206,8 @@ def m11_dir_input(panel_path=""):
 def m11_rename_target(rel, new_name):
     """같은 폴더 안에서 이름만 바꾼 대상 rel 경로. 이름에 경로 구분자는 허용하지 않는다."""
     name = str(new_name or "").strip()
-    if not name or name in (".", "..") or "/" in name or "\\" in name or "\0" in name:
+    if (not name or name in (".", "..") or "/" in name or "\\" in name
+            or ":" in name or "\0" in name):
         raise _m11_error(400, "invalid name")
     base = str(rel or "").replace("\\", "/").strip("/")
     if "/" in base:
@@ -273,11 +276,18 @@ def _m11_rel_label(path, root):
 def _m11_source_path(raw, root):
     """쓰기 원본 경로 하나를 검증한다. 반환은 (작업용 경로, 해석된 실제 경로)."""
     page = _m11_page_mod()
+    text, parts = _m11_raw_parts(raw)
+    lexical = _m11_candidate(text, parts, root)
+    if lexical.is_symlink():
+        # 끊어진 심볼릭 링크도 링크 자체는 지우거나 이름을 바꿀 수 있다(경계만 검사).
+        real = Path(os.path.realpath(str(lexical)))
+        if not _m11_inside(real, root):
+            raise _m11_error(403, "path escapes repository root")
+        return lexical, real
     resolved = page._m11_resolve_inside(raw, root)  # '..' 400, 경계 이탈 403, 없음 404
     if resolved == root:
         raise _m11_error(400, "repository root cannot be modified")
-    text, parts = _m11_raw_parts(raw)
-    return _m11_candidate(text, parts, root), resolved
+    return lexical, resolved
 
 
 def _m11_dest_info(raw, root):
@@ -386,6 +396,17 @@ def _m11_copy_file_exclusive(src, target):
     shutil.copystat(str(src), str(target))
 
 
+def _m11_copy_tree_exclusive(src, target):
+    """같은 부모의 임시 폴더에 복사한 뒤 rename해 실패 시 반쪽 대상이 남지 않게 한다."""
+    tmp = Path(tempfile.mkdtemp(prefix=".m11copy-", dir=str(target.parent)))
+    try:
+        shutil.copytree(str(src), str(tmp), symlinks=True, dirs_exist_ok=True)
+        os.rename(str(tmp), str(target))
+    except Exception:
+        shutil.rmtree(str(tmp), ignore_errors=True)
+        raise
+
+
 def m11_copy(src, dest, *, root=None):
     """허용 루트 안에서 파일·폴더를 복사한다(덮어쓰기 없음)."""
     root_path = _m11_root_path(root)
@@ -396,8 +417,11 @@ def m11_copy(src, dest, *, root=None):
             if src_lex.is_symlink():
                 os.symlink(os.readlink(str(src_lex)), str(target))
             elif src_res.is_dir():
-                shutil.copytree(str(src_lex), str(target), symlinks=True)
+                _m11_copy_tree_exclusive(src_lex, target)
             else:
+                mode = os.stat(str(src_lex)).st_mode
+                if not stat.S_ISREG(mode):
+                    raise _m11_error(400, "not a regular file: " + target_rel)
                 _m11_copy_file_exclusive(src_lex, target)
         except OSError as exc:
             raise _m11_fs_error(exc, "copy", target_rel)
@@ -432,10 +456,12 @@ def m11_rename(src, new_name, *, root=None):
     src_rel = _m11_rel_label(src_lex, root_path)
     dest_rel = m11_rename_target(src_rel, new_name)
     target = root_path.joinpath(*dest_rel.split("/"))
+    parent_real = Path(os.path.realpath(str(target.parent)))
+    if not _m11_inside(parent_real, root_path):
+        raise _m11_error(403, "path escapes repository root")
     if target.exists() or target.is_symlink():
         raise _m11_error(409, "destination already exists: " + dest_rel)
     if src_res.is_dir() and not src_lex.is_symlink():
-        parent_real = Path(os.path.realpath(str(target.parent)))
         if parent_real == src_res or src_res in parent_real.parents:
             raise _m11_error(400, "cannot copy or move a directory into itself")
     try:
@@ -472,10 +498,11 @@ def m11_delete(src, *, root=None, confirm=False, recursive=False):
     for raw in _m11_src_list(src):
         src_lex, src_res = _m11_source_path(raw, root_path)
         rel = _m11_rel_label(src_lex, root_path)
-        if any(src_res == other or other in src_res.parents or src_res in other.parents
+        key = Path(os.path.abspath(str(src_lex))) if src_lex.is_symlink() else src_res
+        if any(key == other or other in key.parents or key in other.parents
                for other in resolved_paths):
             raise _m11_error(400, "overlapping delete targets")
-        resolved_paths.append(src_res)
+        resolved_paths.append(key)
         if not src_lex.is_symlink() and src_res.is_dir():
             try:
                 non_empty = any(src_lex.iterdir())

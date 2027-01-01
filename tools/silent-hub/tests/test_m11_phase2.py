@@ -84,7 +84,7 @@ class M11WriteHelpersTest(unittest.TestCase):
         self.assertEqual(tui_m11.m11_dir_input("docs\\sub"), "docs/sub/")
         self.assertEqual(tui_m11.m11_rename_target("a.txt", "b.txt"), "b.txt")
         self.assertEqual(tui_m11.m11_rename_target("docs/a.txt", " b.txt "), "docs/b.txt")
-        for bad in ("", " ", ".", "..", "x/y", "x\\y"):
+        for bad in ("", " ", ".", "..", "x/y", "x\\y", "D:escape.txt", "a\0b"):
             self.assertEqual(_status_of(lambda b=bad: tui_m11.m11_rename_target("a.txt", b))[0], 400, bad)
 
     def test_render_shows_prompt_notice_and_delete_menu(self):
@@ -333,11 +333,28 @@ class M11DeleteTest(_RootFixture):
             self.assertEqual(_status_of(lambda: tui_m11.m11_delete(
                 "escape", root=str(self.root), confirm=True))[0], 403)
             self.assertTrue((self.outside / "secret.txt").exists())
-            # 루트 안을 가리키는 심볼릭 링크 삭제는 링크만 지우고, 응답에는 링크 경로를 적는다
-            res = tui_m11.m11_delete("link_in", root=str(self.root), confirm=True)
-            self.assertEqual(res["deleted"], ["link_in"])
+            # 링크와 그 링크 대상 파일을 함께 선택해도 서로 다른 항목이라 삭제된다
+            res = tui_m11.m11_delete(["link_in", "hello.txt"], root=str(self.root), confirm=True)
+            self.assertEqual(sorted(res["deleted"]), ["hello.txt", "link_in"])
             self.assertFalse((self.root / "link_in").is_symlink())
-            self.assertTrue((self.root / "hello.txt").exists())
+            self.assertFalse((self.root / "hello.txt").exists())
+            # 끊어진 심볼릭 링크도 루트 안이면 링크 자체를 지울 수 있다
+            dangling = self.root / "dangling"
+            os.symlink(str(self.root / "missing-target.txt"), str(dangling))
+            res = tui_m11.m11_delete("dangling", root=str(self.root), confirm=True)
+            self.assertEqual(res["deleted"], ["dangling"])
+            self.assertFalse(dangling.is_symlink())
+
+    def test_copy_special_file_is_rejected(self):
+        if not hasattr(os, "mkfifo"):
+            self.skipTest("mkfifo unavailable")
+        fifo = self.root / "pipe.fifo"
+        os.mkfifo(str(fifo))
+        status, message = _status_of(lambda: tui_m11.m11_copy(
+            "pipe.fifo", "pipe_copy", root=str(self.root)))
+        self.assertEqual(status, 400)
+        self.assertIn("not a regular file", message)
+        self.assertFalse((self.root / "pipe_copy").exists())
 
     @unittest.skipIf(os.name == "nt" or (hasattr(os, "geteuid") and os.geteuid() == 0),
                      "POSIX non-root permission test")
@@ -402,6 +419,19 @@ class M11WritePayloadTest(_RootFixture):
             "delete", {"src": "hello.txt", "confirm": "yes"}, root=str(self.root)))
         self.assertEqual(status, 400)
         self.assertTrue((self.root / "hello.txt").exists())
+        # 불리언·목록 같은 비문자열 경로값과 잘못된 root는 400
+        for op, payload in (
+            ("mkdir", {"dest": True}),
+            ("mkdir", {"dest": ["x"]}),
+            ("copy", {"src": "hello.txt", "dest": 7}),
+            ("rename", {"src": "hello.txt", "name": False}),
+            ("copy", {"src": ["hello.txt", 5], "dest": "x"}),
+            ("mkdir", {"root": False, "dest": "x"}),
+            ("mkdir", {"root": "bad\0root", "dest": "x"}),
+        ):
+            status, _ = _status_of(lambda o=op, p=payload: tui_page.m11_write_payload(
+                o, p, root=str(self.root)))
+            self.assertEqual(status, 400, (op, payload))
 
 
 class M11WriteApiTest(unittest.TestCase):
@@ -569,6 +599,9 @@ class M11Phase2WiringTest(unittest.TestCase):
         self.assertIn("root: m11.rootPath || ''", js)
         self.assertIn("const payload = { root: op.root || '' };", js)
         self.assertIn("if (m11.op) m11CloseOp();", js)
+        # 늦게 온 목록 응답은 버리고, 조작 단축키는 수정키와 겹칠 때 가로채지 않는다
+        self.assertIn("seq !== p.seq || reqRoot !== m11.rootPath", js)
+        self.assertIn("if (!e.ctrlKey && !e.metaKey && !e.altKey) {", js)
         css = (HERE / "web" / "page.css").read_text(encoding="utf-8")
         self.assertIn("#m11Op {", css)
         server = (HERE / "monitor-server.py").read_text(encoding="utf-8")

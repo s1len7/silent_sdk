@@ -633,6 +633,18 @@ def m11_preview_payload(query, root=None):
     return data
 
 
+def _m11_validate_write_types(body):
+    """쓰기 요청 본문의 타입을 검증한다(불리언·목록이 경로로 변환되지 않게)."""
+    src = body.get("src")
+    if src is not None and not (isinstance(src, str)
+                                or (isinstance(src, list) and all(isinstance(x, str) for x in src))):
+        raise M11PathError(400, "src must be a string or list of strings")
+    for key in ("dest", "name"):
+        value = body.get(key)
+        if value is not None and not isinstance(value, str):
+            raise M11PathError(400, "%s must be a string" % key)
+
+
 def m11_write_payload(op, body, root=None):
     """M11 2단계 쓰기(복사·이동·폴더 만들기·삭제) 응답(dict).
 
@@ -644,7 +656,12 @@ def m11_write_payload(op, body, root=None):
         raise M11PathError(404, "unknown operation")
     body = body if isinstance(body, dict) else {}
     repo_root = m11_root(root)
-    raw_root = str(body.get("root") or "").strip()
+    raw_root = body.get("root")
+    if raw_root is None:
+        raw_root = ""
+    elif not isinstance(raw_root, str) or "\0" in raw_root:
+        raise M11PathError(400, "invalid root")
+    _m11_validate_write_types(body)
     query = {"root": [raw_root]} if raw_root else {}
     roots, chosen = _m11_pick_root(query, repo_root)
     chosen_s = str(chosen)
