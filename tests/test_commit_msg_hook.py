@@ -182,6 +182,23 @@ class CommitMsgHookTest(unittest.TestCase):
             "+한글 문서\n"
         )
 
+    @unittest.skipUnless(HAVE_GIT, "git is required")
+    def test_auto_comment_char_avoids_hash_used_at_line_start(self):
+        self.assertEqual(self.git("init", "-q").returncode, 0)
+        self.assertEqual(self.git("config", "core.commentChar", "auto").returncode, 0)
+        # `#`이 줄 첫 글자로 있으면 git은 `;`를 고르므로 `;` 주석과 스커시저 줄을 예외로 본다.
+        self.assert_passes(
+            "fix: english subject\n"
+            "#123 issue reference\n"
+            "; 한글 주석\n"
+            "; ------------------------ >8 ------------------------\n"
+            "+한글 문서\n"
+        )
+        # 고른 주석 문자가 `;`이면 `#`으로 시작하는 줄은 주석이 아니라 본문이다.
+        self.assert_blocked("# 한글 텍스트\nfix: english subject\n", "line 1: # 한글 텍스트")
+        # `#`이 메시지 어디에도 없으면 git은 `#`을 고르므로 `;` 줄이 본문이 된다.
+        self.assert_blocked("; 한글 텍스트\nfix: english subject\n", "line 1: ; 한글 텍스트")
+
 
 if __name__ == "__main__":
     unittest.main()

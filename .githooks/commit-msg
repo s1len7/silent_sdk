@@ -11,11 +11,43 @@
 #    git이 남기는 주석 줄과 GitHub가 만드는 Merge·Revert 제목 줄은 예외다.
 msg_file=$1
 
-# git이 주석·스커시저 줄에 쓰는 문자. core.commentChar가 한 글자면 그 문자를 쓴다 (기본 `#`, `auto`는 `#`).
+# git이 주석·스커시저 줄에 쓰는 문자를 정한다.
+#   - core.commentChar가 한 글자면 그 문자.
+#   - `auto`(또는 미설정)이면: 1) 메시지에 `git commit -v` 스커시저 줄이 있으면 그 첫 글자가
+#     git이 고른 주석 문자다. 2) 없으면 git builtin/commit.c adjust_comment_line_char와 같은 규칙으로
+#     고른다: 메시지에 `#`이 없으면 `#`, 있으면 줄 첫 글자로 쓰이지 않은 후보를 `#;@!$%^&|:` 순서에서.
 comment_char=$(git config --get core.commentChar 2>/dev/null || true)
-if [ "${#comment_char}" -ne 1 ]; then
-    comment_char='#'
-fi
+case "$comment_char" in
+    "") comment_char='#' ;;
+    auto)
+        comment_char=$(awk '
+            { sub(/\015$/, "") }
+            /^.[ ]-+ >8 -+$/ { print substr($0, 1, 1); exit }
+        ' "$msg_file")
+        if [ -z "$comment_char" ]; then
+            comment_char=$(awk '
+                { sub(/\015$/, ""); text = text $0 "\n" }
+                END {
+                    if (index(text, "#") == 0) { print "#"; exit }
+                    cand = "#;@!$%^&|:"
+                    n = split(text, lines, "\n")
+                    for (i = 1; i <= n; i++) {
+                        c = substr(lines[i], 1, 1)
+                        if (c != "" && index(cand, c) > 0) used[c] = 1
+                    }
+                    for (i = 1; i <= length(cand); i++) {
+                        c = substr(cand, i, 1)
+                        if (!(c in used)) { print c; exit }
+                    }
+                    print "#"
+                }
+            ' "$msg_file")
+        fi
+        [ -n "$comment_char" ] || comment_char='#'
+        ;;
+    ?) ;;
+    *) comment_char='#' ;;
+ esac
 
 if COMMENT_CHAR="$comment_char" LC_ALL=C awk '
     BEGIN { cc = ENVIRON["COMMENT_CHAR"] }
