@@ -201,6 +201,11 @@ from tui_m11 import (
     _m11_panel_side,
     find_m11_launcher,
     launch_m11,
+    m11_cycle_root,
+    m11_invert_selection,
+    m11_quick_jump,
+    m11_select_all,
+    m11_toggle_reverse,
     render_m11_frame,
 )
 from tui_pages import PAGE_TITLES, render_page_frame
@@ -321,6 +326,7 @@ WIN_VK_TO_KEY = {
     0x28: "down",       # VK_DOWN
     0x25: "left",       # VK_LEFT
     0x27: "right",      # VK_RIGHT
+    0x72: "f3",         # VK_F3 (M11 파일 미리보기)
 }
 WIN_POLL_INTERVAL_S = 0.002
 
@@ -549,7 +555,7 @@ def _read_key(timeout=1.0):
             return _parse_sgr_mouse(seq)
         if not seq:
             return "esc"
-        return {"[A": "up", "[B": "down", "[D": "left", "[C": "right"}.get(seq, "")
+        return {"[A": "up", "[B": "down", "[D": "left", "[C": "right", "OR": "f3"}.get(seq, "")
     if ch == "\t":
         return "tab"
     if ch in ("\x7f", "\x08"):
@@ -705,6 +711,17 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
     m11_listing_data = None
     m11_error = ""
     m11_active_panel = 0
+    # M11 1단계 읽기 전용 확장 상태: 루트 목록·빠른 찾기·미리보기
+    m11_ext = {
+        "root": str(repo_root),
+        "roots": [],
+        "root_index": 0,
+        "search": "",
+        "search_mode": False,
+        "search_at": 0.0,
+        "preview": None,
+        "preview_offset": 0,
+    }
     # Macros 탭: 등록된 매크로 목록·검증 상태·기본 dry-run 미리보기(실제 실행은 확인 후)
     macros_view = False
     macros_config_path = str(macros_config) if macros_config else str(macros.DEFAULT_CONFIG_PATH)
@@ -745,7 +762,7 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
         target = m11_path if path is None else path
         try:
             page_mod = _load_tui_page_module()
-            data = page_mod.m11_listing(target, root=str(repo_root), sort=m11_sort,
+            data = page_mod.m11_listing(target, root=m11_ext["root"], sort=m11_sort,
                                         reverse=m11_reverse, show_hidden=m11_hidden)
         except Exception as err:
             m11_error = str(getattr(err, "message", "") or err)
@@ -757,6 +774,57 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
         entries = data.get("entries") or []
         m11_cursor = max(0, min(m11_cursor, len(entries) - 1)) if entries else 0
         return data
+
+    def load_m11_roots():
+        """드라이브/루트 전환 목록(저장소 루트 기준 허용 목록)을 한 번 읽는다."""
+        if not m11_ext["roots"]:
+            try:
+                page_mod = _load_tui_page_module()
+                roots = page_mod.m11_roots(str(repo_root))
+            except Exception:
+                roots = [str(repo_root)]
+            m11_ext["roots"] = list(roots) or [str(repo_root)]
+        return m11_ext["roots"]
+
+    def m11_reset_view_state():
+        m11_ext["search"] = ""
+        m11_ext["search_mode"] = False
+        m11_ext["preview"] = None
+        m11_ext["preview_offset"] = 0
+
+    def switch_m11_root(step):
+        """'[' / ']' : 드라이브/루트 목록을 순환하고 새 루트를 다시 읽는다."""
+        nonlocal m11_path, m11_cursor, m11_error
+        roots = load_m11_roots()
+        idx, chosen = m11_cycle_root(roots, m11_ext["root"], step)
+        m11_ext["root"] = chosen
+        m11_ext["root_index"] = idx
+        m11_path = ""
+        m11_cursor = 0
+        m11_error = ""
+        m11_selected.clear()
+        m11_reset_view_state()
+        load_m11_listing("")
+
+    def open_m11_preview(entries, index):
+        """현재 커서 파일을 읽기 전용으로 미리 본다. 폴더는 안내만 반환."""
+        entry = entries[index] if entries and 0 <= index < len(entries) else None
+        if not entry:
+            return None
+        if entry.get("is_up") or entry.get("is_dir"):
+            return "미리보기는 파일에서만 엽니다."
+        rel = str(entry.get("rel") or entry.get("name") or "")
+        try:
+            page_mod = _load_tui_page_module()
+            m11_ext["preview"] = page_mod.m11_preview(rel, root=m11_ext["root"])
+        except Exception as err:
+            m11_ext["preview"] = {
+                "name": str(entry.get("name") or rel),
+                "error": str(getattr(err, "message", "") or err),
+                "lines": [], "truncated": False,
+            }
+        m11_ext["preview_offset"] = 0
+        return None
 
     def start_repo_scan():
         nonlocal repo_scanning, repo_error, repo_mod
@@ -948,6 +1016,7 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
         elif m11_view:
             m11_selected.clear()
             m11_cursor = 0
+            m11_reset_view_state()
             load_m11_listing(m11_path)
         elif macros_view:
             load_macros_tab()
@@ -1320,6 +1389,10 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
             elif m11_view:
                 if m11_listing_data is None and not m11_error:
                     load_m11_listing(m11_path)
+                try:
+                    root_label = _load_tui_page_module().m11_root_label(m11_ext["root"])
+                except Exception:
+                    root_label = ""
                 body = render_m11_frame(
                     m11_listing_data,
                     width=vw,
@@ -1329,6 +1402,11 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
                     error=m11_error,
                     active_panel=m11_active_panel,
                     theme=active_theme,
+                    reverse=m11_reverse,
+                    search=m11_ext["search"],
+                    preview=m11_ext["preview"],
+                    preview_offset=m11_ext["preview_offset"],
+                    root_label=root_label,
                 )
                 main_view = "m11"
             else:
@@ -1543,7 +1621,76 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
                 continue
             if m11_view:
                 entries = (m11_listing_data or {}).get("entries") or []
-                if key == "esc" or kl == "q":
+                # 미리보기 창이 열려 있으면 닫기·스크롤만 처리한다
+                if m11_ext["preview"] is not None:
+                    preview_data = m11_ext["preview"]
+                    total_lines = len(preview_data.get("lines") or [])
+                    if key == "esc" or key == "f3" or kl == "v":
+                        m11_ext["preview"] = None
+                        m11_ext["preview_offset"] = 0
+                        continue
+                    if kl == "j" or key == "down":
+                        m11_ext["preview_offset"] = min(max(0, total_lines - 1),
+                                                        m11_ext["preview_offset"] + 1)
+                        continue
+                    if kl == "k" or key == "up":
+                        m11_ext["preview_offset"] = max(0, m11_ext["preview_offset"] - 1)
+                        continue
+                    if key == " " or key == "pagedown":
+                        m11_ext["preview_offset"] = min(max(0, total_lines - 1),
+                                                        m11_ext["preview_offset"] + 10)
+                        continue
+                    if key == "pageup":
+                        m11_ext["preview_offset"] = max(0, m11_ext["preview_offset"] - 10)
+                        continue
+                    if key == "home":
+                        m11_ext["preview_offset"] = 0
+                        continue
+                    if key == "end":
+                        m11_ext["preview_offset"] = max(0, total_lines - 1)
+                        continue
+                    continue
+                # '/' 로 연 찾기 입력 모드: 글자는 그대로 검색어에 쌓고 Esc/Enter로 빠져나간다
+                if m11_ext["search_mode"]:
+                    if key == "esc":
+                        m11_ext["search_mode"] = False
+                        m11_ext["search"] = ""
+                        continue
+                    if key == "enter":
+                        m11_ext["search_mode"] = False
+                        continue
+                    if key in ("up", "down"):
+                        m11_ext["search_mode"] = False
+                    elif key == "backspace":
+                        m11_ext["search"] = m11_ext["search"][:-1]
+                        if m11_ext["search"]:
+                            idx = m11_quick_jump(entries, m11_ext["search"], 0)
+                            if idx >= 0:
+                                m11_cursor = idx
+                        continue
+                    elif key in ("\x0c", "ctrl+l"):
+                        idx = m11_quick_jump(entries, m11_ext["search"], m11_cursor + 1)
+                        if idx >= 0:
+                            m11_cursor = idx
+                        continue
+                    elif key and len(key) == 1 and key.isprintable():
+                        m11_ext["search"] += key
+                        idx = m11_quick_jump(entries, m11_ext["search"], 0)
+                        if idx >= 0:
+                            m11_cursor = idx
+                        else:
+                            message = "찾는 항목 없음: " + m11_ext["search"]
+                        continue
+                    else:
+                        continue
+                if key == "esc":
+                    if m11_ext["search"]:
+                        m11_ext["search"] = ""
+                        m11_ext["search_mode"] = False
+                        continue
+                    m11_view = False
+                    continue
+                if kl == "q":
                     m11_view = False
                     continue
                 if key == "tab":
@@ -1565,10 +1712,12 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
                             if parent is not None:
                                 m11_path = parent
                                 m11_cursor = 0
+                                m11_reset_view_state()
                                 load_m11_listing(m11_path)
                         else:
                             m11_path = str(entry.get("rel") or "")
                             m11_cursor = 0
+                            m11_reset_view_state()
                             load_m11_listing(m11_path)
                     else:
                         message = "M11 읽기 전용: 파일 실행은 터미널 m11(b 키)에서 합니다."
@@ -1578,6 +1727,7 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
                     if parent is not None:
                         m11_path = parent
                         m11_cursor = 0
+                        m11_reset_view_state()
                         load_m11_listing(m11_path)
                     continue
                 if key == " ":
@@ -1592,9 +1742,22 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
                             if m11_cursor < len(entries) - 1:
                                 m11_cursor += 1
                     continue
+                if kl == "a":
+                    m11_selected = m11_select_all(entries, m11_selected)
+                    m11_ext["search"] = ""
+                    continue
+                if key == "*":
+                    m11_selected = m11_invert_selection(entries, m11_selected)
+                    m11_ext["search"] = ""
+                    continue
                 if kl == "t":
                     idx = M11_TUI_SORTS.index(m11_sort) if m11_sort in M11_TUI_SORTS else 0
                     m11_sort = M11_TUI_SORTS[(idx + 1) % len(M11_TUI_SORTS)]
+                    m11_cursor = 0
+                    load_m11_listing(m11_path)
+                    continue
+                if kl == "o":
+                    m11_reverse = m11_toggle_reverse(m11_reverse)
                     m11_cursor = 0
                     load_m11_listing(m11_path)
                     continue
@@ -1623,6 +1786,37 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
                             sys.stdout.write("\x1b[?25l")
                             sys.stdout.flush()
                             differ.reset()
+                    continue
+                if key in ("[", "]"):
+                    switch_m11_root(-1 if key == "[" else 1)
+                    continue
+                if kl == "v" or key == "f3":
+                    note = open_m11_preview(entries, m11_cursor)
+                    if note:
+                        message = note
+                    continue
+                if key in ("\x0c", "ctrl+l") or kl == "n":
+                    if m11_ext["search"]:
+                        idx = m11_quick_jump(entries, m11_ext["search"], m11_cursor + 1)
+                        if idx >= 0:
+                            m11_cursor = idx
+                    continue
+                if key == "/":
+                    m11_ext["search_mode"] = True
+                    m11_ext["search"] = ""
+                    message = "찾기: 글자 입력 (Ctrl-L/n 다음 결과, Esc 지우기)"
+                    continue
+                if key and len(key) == 1 and key.isprintable() and not key.isspace():
+                    now = time.monotonic()
+                    if now - m11_ext["search_at"] > 1.5:
+                        m11_ext["search"] = ""
+                    m11_ext["search"] += key
+                    m11_ext["search_at"] = now
+                    idx = m11_quick_jump(entries, m11_ext["search"], 0)
+                    if idx >= 0:
+                        m11_cursor = idx
+                    else:
+                        message = "찾는 항목 없음: " + m11_ext["search"]
                     continue
                 continue
             if kl == "q" or key == "esc":

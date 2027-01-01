@@ -503,6 +503,17 @@ def make_handler(config_path, token, auth_path, port=None, repo_root=None, macro
                 except Exception as exc:
                     return self.send_json(500, {"error": str(exc)[:300]})
                 return self.send_json(200, data, extra)
+            if parsed.path == "/api/m11/preview":
+                # M11 탭: 경계 안 일반 파일의 읽기 전용 미리보기(최대 64KB·200줄, 바이너리 거부)
+                if not self.read_allowed(query):
+                    return self.send_json(401, {"error": "unauthorized"})
+                try:
+                    data = tui_page.m11_preview_payload(query, root=repo_root)
+                except tui_page.M11PathError as exc:
+                    return self.send_json(exc.status, {"error": exc.message})
+                except Exception as exc:
+                    return self.send_json(500, {"error": str(exc)[:300]})
+                return self.send_json(200, data, extra)
             if parsed.path == "/api/macros":
                 # Macros 탭: 설정 검증 상태와 매크로 요약(값·비밀값·ref 없음)만 반환한다
                 if not self.read_allowed(query):
