@@ -19,7 +19,7 @@ import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urlsplit
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "silent-log"))
 import silent_log  # noqa: E402
@@ -72,6 +72,145 @@ def _truncate(text: str, limit: int) -> str:
     if len(raw) <= limit:
         return text
     return raw[:limit].decode("utf-8", errors="ignore") + "\n...[truncated]"
+
+
+# 토큰 경량화(옵트인) 설정. 기본 응답 경로는 기존과 100% 같게 둔다.
+COMPACT_TRUE_VALUES = frozenset({"1", "true", "yes", "on"})
+# 성공한 호출에서 토큰만 늘리는 디버그성 필드. 실패(ok != true 또는 exit_code != 0)나
+# verbose 요청에서는 지우지 않고 원본 그대로 돌려준다.
+COMPACT_STRIP_FIELDS = frozenset(
+    {
+        "stderr",
+        "elapsed_ms",
+        "focus_before",
+        "focus_after",
+        "child_windows",
+        "package_name",
+        "element_count",
+        "visible_windows",
+    }
+)
+# compact 모드에서 muse_read 응답이 이 길이를 넘으면 오래된 항목부터 잘라 최신 꼬리를 남긴다.
+COMPACT_MUSE_READ_MAX_CHARS = 4000
+TOOL_GROUP_NAMES = frozenset({"muse", "core", "chat"})
+
+
+def _tool_matches_group(tool_name: str, group: str) -> bool:
+    if group == "muse":
+        return tool_name.startswith("muse_") or tool_name in ("status", "git_status", "git_pull")
+    if group == "core":
+        return tool_name in ("status", "git_status", "git_pull", "relay_health", "bridge_restart")
+    if group == "chat":
+        return tool_name.startswith(
+            ("kakao_", "pickle_chat_", "agent_chat_", "hermes_chat_")
+        ) or tool_name in ("discord_status", "peerchat_status")
+    return True
+
+
+def filter_tools_by_group(tools: list[dict[str, Any]], group: str | None) -> list[dict[str, Any]]:
+    """알려진 group일 때만 tools/list를 거른다. 모르거나 비어 있으면 전체를 돌려준다(안전한 폴백)."""
+    key = (group or "").strip().lower()
+    if key not in TOOL_GROUP_NAMES:
+        return tools
+    return [tool for tool in tools if _tool_matches_group(str(tool.get("name", "")), key)]
+
+
+def _compact_json_size(value: Any) -> int:
+    return len(json.dumps(value, ensure_ascii=False, separators=(",", ":")))
+
+
+def _trim_text_tail(text: str, max_chars: int) -> str:
+    if max_chars <= 0 or len(text) <= max_chars:
+        return text
+    removed = len(text) - max_chars
+    return f"[truncated {removed} chars from start]\n" + text[-max_chars:]
+
+
+def _trim_newest_tail(payload: dict[str, Any], max_chars: int) -> dict[str, Any]:
+    """muse_read 응답이 상한을 넘으면 가장 오래된 항목부터 버려 최신 꼬리를 남긴다."""
+    if max_chars <= 0 or _compact_json_size(payload) <= max_chars:
+        return payload
+    for key in ("messages", "rows", "items"):
+        rows = payload.get(key)
+        if not isinstance(rows, list) or len(rows) <= 1:
+            continue
+        dropped = 0
+        while len(rows) > 1 and _compact_json_size(payload) > max_chars:
+            rows.pop(0)
+            dropped += 1
+        if dropped:
+            payload["truncated"] = f"[truncated {dropped} earlier {key} from start]"
+        if _compact_json_size(payload) <= max_chars:
+            return payload
+    if _compact_json_size(payload) > max_chars:
+        for key, value in list(payload.items()):
+            if key == "truncated" or not isinstance(value, str) or len(value) <= 200:
+                continue
+            payload[key] = _trim_text_tail(value, max(200, max_chars // 2))
+            if _compact_json_size(payload) <= max_chars:
+                break
+    return payload
+
+
+def compact_action_payload(
+    action_name: str, payload: dict[str, Any], max_chars: int = COMPACT_MUSE_READ_MAX_CHARS
+) -> dict[str, Any] | None:
+    """성공한 action 응답을 한 줄 경량 JSON으로 바꾼다. 실패·비성공이면 None(원본 유지)."""
+    if not isinstance(payload, dict) or payload.get("ok") is not True:
+        return None
+    if payload.get("exit_code", 0) != 0:
+        return None
+    compact: dict[str, Any] = {"ok": True, "action": action_name, "exit_code": 0}
+    stdout = payload.get("stdout")
+    parsed: Any = None
+    if isinstance(stdout, str):
+        stripped = stdout.strip()
+        if stripped.startswith("{") or stripped.startswith("["):
+            try:
+                parsed = json.loads(stripped)
+            except (TypeError, ValueError):
+                parsed = None
+    if isinstance(parsed, dict):
+        # stdout JSON이 실패를 알리면(ok=false) 성공으로 축약하지 않고 원본을 돌려준다.
+        if "ok" in parsed and parsed["ok"] is not True:
+            return None
+        for key, value in parsed.items():
+            if key in COMPACT_STRIP_FIELDS:
+                continue
+            compact.setdefault(key, value)
+        if action_name == "muse-read":
+            _trim_newest_tail(compact, max_chars)
+    elif isinstance(stdout, str) and stdout:
+        compact["stdout"] = _trim_text_tail(stdout, max_chars) if action_name == "muse-read" else stdout
+    # 성공이어도 비어 있지 않은 stderr는 경고 신호라 버리지 않는다.
+    stderr = payload.get("stderr")
+    if isinstance(stderr, str) and stderr.strip():
+        compact["stderr"] = stderr
+    return compact
+
+
+def compact_tool_payload(payload: dict[str, Any]) -> dict[str, Any] | None:
+    """세션형 대화 도구(chat/agent)의 성공 응답을 중복 structuredContent 없이 줄인다."""
+    if not isinstance(payload, dict) or not payload.get("ok", False):
+        return None
+    compact = {key: value for key, value in payload.items() if key not in COMPACT_STRIP_FIELDS}
+    stderr = payload.get("stderr")
+    if isinstance(stderr, str) and stderr.strip():
+        compact["stderr"] = stderr
+    return compact
+
+
+def build_compact_rpc_result(compact_payload: dict[str, Any]) -> dict[str, Any]:
+    """content에만 한 줄 JSON을 싣는다(structuredContent 중복 없음)."""
+    return {
+        "content": [
+            {
+                "type": "text",
+                "text": json.dumps(compact_payload, ensure_ascii=False, separators=(",", ":")),
+            }
+        ],
+        "isError": False,
+    }
 
 
 def _secure_equals(given: Any, expected: Any) -> bool:
@@ -327,6 +466,24 @@ def make_handler(
         method = req.get("method")
         req_id = req.get("id")
         session_id = handler_self.headers.get("Mcp-Session-Id") or str(uuid.uuid4())
+        # 옵트인 토큰 경량화·도구 그룹 필터. 아무 것도 없으면 기존과 똑같이 전체 응답.
+        query = parse_qs(urlsplit(handler_self.path).query)
+
+        def _query_flag(name: str) -> bool:
+            return any(str(v).strip().lower() in COMPACT_TRUE_VALUES for v in query.get(name, []))
+
+        def _request_flag(name: str) -> bool:
+            if req.get(name) is True:
+                return True
+            params_obj = req.get("params") if isinstance(req.get("params"), dict) else {}
+            if params_obj.get(name) is True:
+                return True
+            meta = params_obj.get("_meta") if isinstance(params_obj.get("_meta"), dict) else {}
+            return meta.get(name) is True
+
+        compact_opt_in = _query_flag("compact")
+        verbose_opt_in = _query_flag("verbose")
+        group_name = (query.get("group") or [""])[0]
 
         def send_rpc(result_obj: dict[str, Any]) -> None:
             body = json.dumps({"jsonrpc": "2.0", "id": req_id, "result": result_obj}, ensure_ascii=False).encode("utf-8")
@@ -392,19 +549,29 @@ def make_handler(
             if _agent_chat_enabled():
                 tools.extend(hermes_session.AGENT_TOOLS)
                 tools.extend(hermes_session.HERMES_TOOLS)
-            send_rpc({"tools": tools})
+            send_rpc({"tools": filter_tools_by_group(tools, group_name)})
             return
 
         if method == "tools/call":
             _reload_if_changed()
             params = req.get("params") if isinstance(req.get("params"), dict) else {}
             tool_name = params.get("name")
+            compact_req = compact_opt_in or _request_flag("compact")
+            verbose_req = verbose_opt_in or _request_flag("verbose")
             if isinstance(tool_name, str) and (
                 tool_name in chat_session.CHAT_TOOL_NAMES
                 or tool_name in hermes_session.HERMES_TOOL_NAMES
                 or tool_name in hermes_session.AGENT_TOOL_NAMES
             ):
-                arguments = params.get("arguments") if isinstance(params.get("arguments"), dict) else {}
+                arguments = dict(params.get("arguments")) if isinstance(params.get("arguments"), dict) else {}
+                # 세션형 도구는 compact/verbose를 인자로 받지 않으므로 제어 플래그로 빼낸다.
+                for control_key in ("compact", "verbose"):
+                    value = arguments.pop(control_key, None)
+                    if value is True:
+                        if control_key == "compact":
+                            compact_req = True
+                        else:
+                            verbose_req = True
                 if (
                     tool_name
                     in (hermes_session.HERMES_TOOL_NAMES | hermes_session.AGENT_TOOL_NAMES)
@@ -436,20 +603,36 @@ def make_handler(
                         "client_ip": handler_self._client_ip(),
                     },
                 )
-                send_rpc(
-                    {
-                        "content": [{"type": "text", "text": json.dumps(payload, ensure_ascii=False)}],
-                        "structuredContent": payload,
-                        "isError": not payload.get("ok", False),
-                    }
-                )
+                compacted = compact_tool_payload(payload) if compact_req and not verbose_req else None
+                if compacted is not None:
+                    send_rpc(build_compact_rpc_result(compacted))
+                else:
+                    send_rpc(
+                        {
+                            "content": [{"type": "text", "text": json.dumps(payload, ensure_ascii=False)}],
+                            "structuredContent": payload,
+                            "isError": not payload.get("ok", False),
+                        }
+                    )
                 return
             action_map = _mcp_action_map()
             if not isinstance(tool_name, str) or tool_name not in action_map:
                 send_rpc_err(-32602, f"Unknown tool: {tool_name}")
                 return
             action_name = action_map[tool_name]
-            arguments = params.get("arguments") if isinstance(params.get("arguments"), dict) else {}
+            arguments = dict(params.get("arguments")) if isinstance(params.get("arguments"), dict) else {}
+            arg_defs = state["actions"][action_name].get("args")
+            arg_defs = arg_defs if isinstance(arg_defs, dict) else {}
+            for control_key in ("compact", "verbose"):
+                # action이 같은 이름의 인자를 실제로 선언했으면 그대로 인자로 넘긴다.
+                if control_key in arg_defs:
+                    continue
+                value = arguments.pop(control_key, None)
+                if value is True:
+                    if control_key == "compact":
+                        compact_req = True
+                    else:
+                        verbose_req = True
             client = _mcp_client_label(handler_self, session_id)
             caption.running(client, tool_name)
             try:
@@ -457,13 +640,19 @@ def make_handler(
             finally:
                 caption.disconnected(client)
             is_err = (status_code != 200) or (not payload.get("ok", False))
-            send_rpc(
-                {
-                    "content": [{"type": "text", "text": json.dumps(payload, ensure_ascii=False)}],
-                    "structuredContent": payload,
-                    "isError": is_err,
-                }
-            )
+            compacted = None
+            if compact_req and not verbose_req and not is_err:
+                compacted = compact_action_payload(action_name, payload)
+            if compacted is not None:
+                send_rpc(build_compact_rpc_result(compacted))
+            else:
+                send_rpc(
+                    {
+                        "content": [{"type": "text", "text": json.dumps(payload, ensure_ascii=False)}],
+                        "structuredContent": payload,
+                        "isError": is_err,
+                    }
+                )
             return
 
         send_rpc_err(-32601, f"Method not found: {method}")
