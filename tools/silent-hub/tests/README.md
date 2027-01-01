@@ -12,4 +12,6 @@ scrcpy 폰 연결 스크립트(`scrcpy/connect-scrcpy.sh`) macOS·Linux 회귀 �
 
 scrcpy TUI·웹 공용 페이지 테스트(`test_scrcpy_tui.py`, `core_scrcpy.py`·`tui_pages.py`·`web/tui_page.py`): JSON 목록 파싱과 오류 안내, 시리얼 토큰 정규식 거부, Windows/POSIX 명령 구성(`shell=False`·시리얼 검증), 목록 캐시·비동기 연결 상태, `page_items("scrcpy")`의 TUI·웹 공통 항목과 `[x]`/`[ ]` 표시, `Space`/`Enter`/`a`/`r` 키 동작(단일·다중·전체 연결), TUI 배선과 웹 `POST /api/page/action` 인증·Origin 검사를 실제 `adb` 없이 검증합니다.
 
+숨은 이스터 에그(`iddqd` → `doom-ascii` 런처) 테스트(`test_tui_doom.py`): `IddqdDetector`의 대소문자 무시·오타 리셋·겹친 입력(`iiddqd`)·타임아웃·특수 키 리셋, 에셋 탐색 우선순위(`SILENT_HUB_DOOM_DIR` → `~/.silent-hub/doom/`, `SILENT_HUB_DOOM_WAD`, 대소문자 무시 WAD·`which` 폴백), `build_doom_command` 인자와 `SILENT_HUB_DOOM_SCALING`·Windows 레거시 기본값, `launch_doom`의 누락 안내 화면·`y` opt-in 다운로드·`subprocess.run` 호출과 터미널 suspend/resume 순서·예외 시 복귀, `download_doom_ascii`의 공식 릴리스 자산 선택·zip 안전 추출을 실제 바이너리·네트워크 없이 검증하고, `tui.py`의 감지기 연결 지점을 정적으로 확인합니다.
+
 Run in CI by the `Python unit tests` job (`.github/workflows/static-checks.yml`) with `python3 -m unittest discover -s tools/silent-hub/tests`.
