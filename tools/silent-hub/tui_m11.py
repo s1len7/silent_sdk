@@ -1,5 +1,5 @@
-# M11 탭(듀얼 패널): 웹 M11 탭과 같은 web/tui_page.m11_listing() 목록을 그린다.
-# 크롬·테두리·머리글·상태줄·단축키줄은 활성 테마 팔레트(core.THEMES)를 따르고,
+# M11 탭(단일 창 다중 열 그리드): 웹 M11 탭과 같은 web/tui_page.m11_listing() 목록을 그린다.
+# 크롬·테두리·상태줄·단축키줄은 활성 테마 팔레트(core.THEMES)를 따르고,
 # 파일명 확장자색은 오리지날 Mdir III 색(tui_page.M11_EXT_COLORS, theme.ts 정본)을 그대로 쓴다.
 # 2단계 파일 쓰기(복사·이동·폴더 만들기·확인 후 삭제)의 핵심 로직도 이 모듈에 둔다.
 
@@ -36,16 +36,48 @@ from tui_style import (
 
 M11_TUI_SORTS = ("name", "ext", "size", "date", "none")
 M11_TUI_SORT_LABELS = {"name": "Name", "ext": "Ext", "size": "Size", "date": "Date", "none": "None"}
+# F1 도움말 오버레이에 싣는 전체 단축키 표(하단 F키 바에는 원작 펑션키만 둔다).
 M11_MENU_ITEMS = (
-    ("Enter/l", "열기"), ("Bksp/h", "상위"), ("↑↓/jk", "이동"), ("Space", "선택"),
+    ("Enter/l", "열기"), ("Bksp/h", "상위"), ("↑↓←→/jk", "이동"), ("Space", "선택"),
     ("c/F5", "복사"), ("m/F6", "이동"), ("K/F7", "폴더"), ("R/F2", "이름"), ("d/F8", "삭제"),
-    ("v/F3", "보기"), ("e", "에이전트"), ("[ ]", "루트"), ("/·영문", "찾기"), ("^L/n", "다음"),
-    ("t", "정렬"), ("o", "방향"), ("x", "숨김"), ("a", "전체"), ("*", "반전"),
-    ("r", "새로고침"), ("b", "터미널 m11"), ("Esc/q", "복귀"),
+    ("v/F3", "보기"), ("e", "에이전트"), ("g", "결과"), ("[ ]", "드라이브"), ("/·영문", "찾기"),
+    ("^L/n", "다음"), ("t", "정렬"), ("o", "방향"), ("x", "숨김"), ("a", "전체"),
+    ("*", "반전"), ("r", "새로고침"), ("b", "터미널 m11"), ("Esc/Alt+X", "복귀"),
+)
+# 단일 창 그리드 하단의 F키 바(원작 Mdir III 펑션키).
+M11_FOOTER_ITEMS = (
+    ("F1", "도움말"), ("F10", "MCD"), ("F11", "QCD"), ("F12", "메뉴"), ("Alt+X", "나가기"),
+)
+M11_HELP_MENU_ITEMS = (
+    ("Esc/F1", "닫기"), ("↑↓/jk", "스크롤"), ("PgUp/PgDn", "페이지"),
 )
 M11_PREVIEW_MENU_ITEMS = (
     ("v/Esc", "닫기"), ("↑↓/jk", "스크롤"), ("PgUp/PgDn", "페이지"),
 )
+# 키 입력 디코더가 만든 토큰 → M11 논리 동작(원작 Mdir III 키 체계).
+# POSIX 터미널은 Ctrl+I가 Tab(0x09)과 같은 바이트라 Tab을 찾기로 보고 Alt+I도 같은 동작이다.
+M11_KEY_ACTIONS = {
+    "f1": "help",
+    "f10": "mcd",
+    "f11": "qcd",
+    "f12": "menu",
+    "alt+x": "quit",
+    "alt+c": "copy",
+    "alt+m": "move",
+    "alt+r": "rename",
+    "alt+k": "mkdir",
+    "alt+d": "delete",
+    "alt+v": "view",
+    "alt+i": "find",
+    "ctrl+i": "find",
+    "tab": "find",
+    "ctrl+z": "attrs",
+    "/": "command_line",
+}
+# 단일 창 다중 열 그리드: 최대 6열, 5~6열은 크기 열을 생략한다.
+M11_GRID_MAX_COLS = 6
+M11_GRID_MIN_CELL_W = 34       # 1~4열: mark+이름6+ext4+size8+time12
+M11_GRID_MIN_CELL_W_NOSIZE = 21  # 5~6열: mark+이름6+ext4+time8 (크기 열 생략)
 M11_OP_MENU_ITEMS = (("Enter", "실행"), ("Esc", "취소"), ("Bksp", "지우기"))
 M11_DELETE_MENU_ITEMS = (("y", "삭제 확인"), ("그 외", "취소"))
 M11_AGENT_MENU_ITEMS = (("Esc", "닫기"), ("↑↓/jk", "스크롤"), ("PgUp/PgDn", "페이지"))
@@ -124,13 +156,13 @@ def launch_m11(root=None, *, run=False):
 
 
 def m11_quick_indices(entries, query):
-    """이름에 query가 부분일치(대소문자 무시)하는 항목 인덱스. '..' 상위 항목은 제외."""
+    """이름에 query가 부분일치(대소문자 무시)하는 항목 인덱스. '..' 상위·드라이브 항목은 제외."""
     needle = str(query or "").strip().lower()
     if not needle:
         return []
     out = []
     for idx, entry in enumerate(entries or []):
-        if not isinstance(entry, dict) or entry.get("is_up"):
+        if not isinstance(entry, dict) or entry.get("is_up") or entry.get("is_drive"):
             continue
         if needle in str(entry.get("name") or "").lower():
             out.append(idx)
@@ -155,7 +187,7 @@ def m11_quick_jump(entries, query, start=0):
 def _m11_selectable_rels(entries):
     out = []
     for entry in entries or []:
-        if not isinstance(entry, dict) or entry.get("is_up"):
+        if not isinstance(entry, dict) or entry.get("is_up") or entry.get("is_drive"):
             continue
         rel = str(entry.get("rel") or entry.get("name") or "")
         if rel:
@@ -202,7 +234,7 @@ def m11_op_targets(entries, cursor, selected):
     """파일 작업 대상 rel 목록: 선택 항목이 있으면 선택, 없으면 커서 항목('..' 제외)."""
     entries = list(entries or [])
     valid = {str(e.get("rel") or "") for e in entries
-             if isinstance(e, dict) and not e.get("is_up")}
+             if isinstance(e, dict) and not e.get("is_up") and not e.get("is_drive")}
     valid.discard("")
     picked = [str(r) for r in (selected or ()) if str(r) in valid]
     if picked:
@@ -213,7 +245,7 @@ def m11_op_targets(entries, cursor, selected):
         idx = -1
     if 0 <= idx < len(entries):
         entry = entries[idx]
-        if isinstance(entry, dict) and not entry.get("is_up"):
+        if isinstance(entry, dict) and not entry.get("is_up") and not entry.get("is_drive"):
             rel = str(entry.get("rel") or "")
             if rel in valid:
                 return [rel]
@@ -249,6 +281,217 @@ def m11_cycle_root(roots, current, step):
         idx = 0
     idx = (idx + (1 if int(step) >= 0 else -1)) % len(items)
     return idx, items[idx]
+
+
+def m11_roots_match(a, b):
+    """두 루트 경로가 같은 곳을 가리키는지(대소문자·경로 구분자 정규화)."""
+    if a is None or b is None or str(a) == "" or str(b) == "":
+        return False
+    return os.path.normcase(os.path.abspath(str(a))) == os.path.normcase(os.path.abspath(str(b)))
+
+
+def m11_drive_letter(root_path, index=0):
+    """드라이브 버튼 문자: Windows 드라이브는 드라이브 문자, POSIX 루트는 A부터 순서대로."""
+    text = str(root_path or "")
+    if len(text) >= 2 and text[1] == ":" and text[0].isalpha():
+        return text[0].upper()
+    return chr(ord("A") + (int(index) % 26))
+
+
+def m11_drive_label(root_path):
+    """드라이브 버튼에 붙일 짧은 라벨(드라이브 문자·루트의 마지막 폴더명)."""
+    text = str(root_path or "")
+    if len(text) >= 2 and text[1] == ":":
+        return text[:2]
+    stripped = text.rstrip("/\\")
+    if not stripped:
+        return "/"
+    return stripped.replace("\\", "/").rsplit("/", 1)[-1] or stripped
+
+
+def m11_display_items(entries, roots=None, current_root=None):
+    """목록 항목 뒤에 [-A-] 드라이브 버튼 항목을 붙인 표시용 배열을 돌려준다.
+
+    드라이브 항목은 is_drive=True·is_dir=True이고 name='[-A-]'·display_name='[-A-] label'이다.
+    선택·파일 작업·빠른 찾기 대상에서는 제외된다.
+    """
+    items = list(entries or [])
+    for index, root in enumerate(roots or []):
+        root_text = str(root)
+        letter = m11_drive_letter(root_text, index)
+        label = m11_drive_label(root_text)
+        items.append({
+            "is_drive": True, "is_up": False, "is_dir": True, "is_symlink": False,
+            "hidden": False, "name": "[-%s-]" % letter, "label": label,
+            "display_name": "[-%s-] %s" % (letter, label),
+            "root_path": root_text, "rel": "",
+            "current": m11_roots_match(root_text, current_root),
+        })
+    return items
+
+
+def m11_drive_step(display_items, cursor, step):
+    """'['·']' : 선택막대를 드라이브 항목 사이로 이동한다(드라이브가 없으면 그대로)."""
+    items = list(display_items or [])
+    drives = [i for i, it in enumerate(items) if isinstance(it, dict) and it.get("is_drive")]
+    if not drives:
+        try:
+            return max(0, int(cursor or 0))
+        except (TypeError, ValueError):
+            return 0
+    try:
+        cur = int(cursor or 0)
+    except (TypeError, ValueError):
+        cur = 0
+    before = [d for d in drives if d <= cur]
+    if not before:
+        # 커서가 드라이브 앞(파일 목록)에 있으면 ]는 첫 드라이브, [는 마지막 드라이브로 간다
+        return drives[0] if int(step) >= 0 else drives[-1]
+    pos = drives.index(before[-1])
+    nxt = (pos + (1 if int(step) >= 0 else -1)) % len(drives)
+    return drives[nxt]
+
+
+def m11_grid_columns(entry_count, width, height):
+    """그리드 열 수(1~6): 화면 폭이 허용하는 최대 ∩ 항목 수에 맞는 필요한 열 수.
+
+    열 우선 배치에서 한 화면에 rows*cols개가 들어간다. rows = height - 5(상단·상태·메뉴 3줄 + 창 테두리 2줄).
+    5~6열은 크기 열을 생략한 좁은 칸을 허용한다.
+    """
+    width, height = max(20, int(width)), max(10, int(height))
+    rows = max(1, height - 5)
+    count = max(1, int(entry_count or 0))
+    inner = max(2, width - 2)
+    max_by_width = 1
+    for cols in range(1, M11_GRID_MAX_COLS + 1):
+        min_cell = M11_GRID_MIN_CELL_W_NOSIZE if cols >= 5 else M11_GRID_MIN_CELL_W
+        cell_w = (inner - (cols - 1)) // cols
+        if cell_w >= min_cell:
+            max_by_width = cols
+    needed = (count + rows - 1) // rows
+    return max(1, min(M11_GRID_MAX_COLS, max_by_width, needed))
+
+
+def m11_cell_layout(cols, cell_w):
+    """그리드 한 칸의 필드 폭을 정한다(cols>=5면 크기 열 생략, 좁으면 날짜·확장자 순으로 생략)."""
+    cols = max(1, min(M11_GRID_MAX_COLS, int(cols)))
+    cell_w = max(6, int(cell_w))
+    marker_w = 1
+    ext_w = 4
+    size_w = 0 if cols >= 5 else 8
+    time_w = 12 if cols <= 4 else 8
+
+    def _name_w(e, s, t):
+        used = marker_w + (1 + e if e else 0) + (1 + s if s else 0) + (1 + t if t else 0)
+        return cell_w - used
+
+    if _name_w(ext_w, size_w, time_w) < 6:
+        time_w = 0
+    if _name_w(ext_w, size_w, time_w) < 6:
+        ext_w = 0
+    if _name_w(ext_w, size_w, time_w) < 4:
+        size_w = 0
+    if _name_w(ext_w, size_w, time_w) < 4:
+        time_w = 0
+    return {"marker_w": marker_w, "name_w": max(1, _name_w(ext_w, size_w, time_w)),
+            "ext_w": ext_w, "size_w": size_w, "time_w": time_w}
+
+
+def m11_grid_pos(index, rows, cols):
+    """열 우선 배치의 (row, col) 위치. index는 0부터, col은 페이지 안에서 rows로 나눈 몫이다."""
+    rows = max(1, int(rows))
+    cols = max(1, int(cols))
+    idx = max(0, int(index or 0))
+    return idx % rows, (idx // rows) % cols
+
+
+def m11_grid_index(row, col, rows, cols=None, count=None):
+    """열 우선 배치의 (row, col) → 인덱스. 범위를 벗어나면 잘라 쓴다."""
+    rows = max(1, int(rows))
+    row = max(0, min(int(row), rows - 1))
+    col = max(0, int(col))
+    if cols is not None:
+        col = min(col, max(1, int(cols)) - 1)
+    idx = col * rows + row
+    if count is not None and int(count) > 0:
+        idx = min(idx, int(count) - 1)
+    return max(0, idx)
+
+
+def m11_grid_move(cursor, token, count, width, height):
+    """그리드 커서 이동: 좌우는 한 열(±rows), 상하는 ±1, Home/End/PgUp/PgDn(열 우선)."""
+    count = int(count or 0)
+    if count <= 0:
+        return 0
+    try:
+        cur = max(0, min(int(cursor or 0), count - 1))
+    except (TypeError, ValueError):
+        cur = 0
+    key = str(token or "").lower()
+    rows = max(1, int(height) - 5)
+    cols = m11_grid_columns(count, width, height)
+    if key == "left":
+        return max(0, cur - rows)
+    if key == "right":
+        return min(count - 1, cur + rows)
+    if key == "up":
+        return max(0, cur - 1)
+    if key == "down":
+        return min(count - 1, cur + 1)
+    if key == "home":
+        return 0
+    if key == "end":
+        return count - 1
+    if key == "pageup":
+        return max(0, cur - rows * cols)
+    if key == "pagedown":
+        return min(count - 1, cur + rows * cols)
+    return cur
+
+
+def m11_scroll_thumb(row_count, total, capacity, page):
+    """우측 스크롤바의 썸 위치(start)·길이(size). 한 화면에 다 들어가면 (0, 0)."""
+    row_count = max(1, int(row_count))
+    total = max(0, int(total))
+    capacity = max(1, int(capacity))
+    if total <= capacity:
+        return 0, 0
+    pages = (total + capacity - 1) // capacity
+    size = max(1, min(row_count, int(round(row_count * capacity / float(total))) or 1))
+    max_start = max(0, row_count - size)
+    page = max(0, min(int(page or 0), pages - 1))
+    start = int(round(max_start * (page / float(pages - 1)))) if pages > 1 else 0
+    return start, size
+
+
+def normalize_m11_key(token):
+    """키 토큰을 M11 동작 이름으로 정규화한다(매핑이 없으면 None).
+
+    POSIX 터미널은 Ctrl+I가 Tab(0x09)과 같은 바이트라 Tab·Alt+I를 모두 찾기로 본다.
+    Windows Ctrl+I는 디코더가 'ctrl+i' 토큰으로 구분한다.
+    """
+    text = str(token or "").strip().lower()
+    if not text:
+        return None
+    return M11_KEY_ACTIONS.get(text)
+
+
+def m11_help_lines(width=80, items=None):
+    """F1 도움말 오버레이에 넣을 단축키 안내 줄(화면 폭에 맞춰 이어 붙인다)."""
+    items = M11_MENU_ITEMS if items is None else items
+    width = max(20, int(width))
+    parts = ["%s=%s" % (key, label) for key, label in items]
+    lines, cur = [], ""
+    for part in parts:
+        sep = "   " if cur else ""
+        if cur and _disp_width(cur + sep + part) > width:
+            lines.append(cur)
+            cur = part
+        else:
+            cur += sep + part
+    if cur:
+        lines.append(cur)
+    return lines
 
 
 def m11_agent_targets(entries, cursor, selected):
@@ -796,64 +1039,81 @@ def _m11_fit(content, width, bg, color_on):
     return clipped + _m11_bg_fill(gap, bg, color_on)
 
 
-def _m11_panel_side(lines, entries, *, panel_w, cursor, selected, show_cursor, title_text,
-                    error="", pal=None, color_on=False, active=False,
-                    default_file_rgb=M11_FALLBACK_FILE_RGB, default_dir_rgb=M11_FALLBACK_DIR_RGB,
-                    start=0):
-    """M11 듀얼 패널 한 쪽(테두리 포함 panel_w칸)을 테마 색으로 채운다."""
-    pal = pal or _theme_palette(None)
+def _m11_grid_cell(entry, layout, *, is_cursor, is_selected, pal, bg, color_on,
+                   default_file_rgb, default_dir_rgb):
+    """그리드 한 칸(정확히 cell_w칸)에 항목 하나를 그린다. 파일명은 확장자색, 메타는 테마 글자색."""
+    name_w = layout["name_w"]
+    ext_w = layout["ext_w"]
+    size_w = layout["size_w"]
+    time_w = layout["time_w"]
+    mark = "▸" if is_cursor else " "
+    if is_selected:
+        mark = "*"
+    is_drive = bool(entry.get("is_drive"))
+    is_up = bool(entry.get("is_up"))
+    if is_up:
+        name = ".."
+    elif is_drive:
+        base = str(entry.get("name") or "[-?-]")
+        label = str(entry.get("label") or "")
+        full = base + (" " + label if label else "")
+        # 좁은 칸에서는 라벨을 포기하고 [-A-] 버튼만 보여 준다
+        name = full if _disp_width(full) <= name_w else base
+    else:
+        name = str(entry.get("name") or "")
+    ext = "" if (is_up or is_drive) else str(entry.get("ext") or "")
+    size_text = "" if (is_up or is_drive) else str(entry.get("size_text") or "")
+    time_text = "" if (is_up or is_drive) else str(entry.get("time") or "")
+    name_area = mark + _pad(_clip(name, name_w), name_w)
+    if ext_w:
+        name_area += " " + _pad(_clip(ext, ext_w), ext_w)
+    meta = ""
+    if size_w:
+        meta += " " + _m11_left_pad(_clip(size_text, size_w), size_w)
+    if time_w:
+        meta += " " + _pad(_clip(time_text, time_w), time_w)
+    fallback = default_dir_rgb if (entry.get("is_dir") or is_up or is_drive) else default_file_rgb
+    entry_rgb = _m11_hex_rgb(entry.get("color"), fallback)
+    if is_cursor:
+        return _m11_paint(name_area + meta, pal["sel_bg"], pal["sel_fg"], color_on, True)
+    if is_selected:
+        return (_m11_paint(name_area, bg, entry_rgb, color_on, True)
+                + _m11_paint(meta, bg, pal["text_bright"], color_on, True))
+    return (_m11_paint(name_area, bg, entry_rgb, color_on)
+            + _m11_paint(meta, bg, pal["text_dim"], color_on))
+
+
+def _m11_help_block(body_lines, width, height, offset, pal, color_on):
+    """F1 도움말 오버레이를 width칸·height줄로 그린다."""
     bg = pal["bg"]
-    border_rgb = pal["border_bright"] if active else pal["border"]
-    inner = max(4, panel_w - 2)
-    left_part = _clip(f"═ {title_text} ", inner)
+    border_rgb = pal["border_bright"]
+    inner = max(4, width - 2)
+    lines_in = [str(line) for line in (body_lines or [])] or ["(도움말 없음)"]
+    total = len(lines_in)
+    row_count = max(1, height - 2)
+    start = max(0, min(int(offset or 0), max(0, total - row_count)))
+    title_text = "Help · M11 키 안내 "
+    left_part = _clip("═ " + title_text, inner)
     rest = max(0, inner - _disp_width(left_part))
-    top = _pad(_clip("╔" + left_part + "═" * rest + "╗", panel_w), panel_w)
-    bottom = _pad(_clip("╚" + "═" * inner + "╝", panel_w), panel_w)
-    name_w = max(6, inner - 32)
-    head = (" " + _pad(_clip("Name", name_w), name_w) + " " + _pad("Ext", 4) + " "
-            + _m11_left_pad("Size", 10) + " " + _pad("Modified", 14))
-
-    def box_row(content):
-        bar = _m11_paint("║", bg, border_rgb, color_on, active)
-        return bar + _m11_fit(content, inner, bg, color_on) + bar
-
-    lines.append(_m11_paint(top, bg, border_rgb, color_on, active))
-    lines.append(box_row(_m11_paint(_pad(_clip(head, inner), inner), bg, pal["accent"], color_on, True)))
-    if error and not entries:
-        msg = _pad(_clip("  오류: " + str(error), inner), inner)
-        lines.append(box_row(_m11_paint(msg, bg, pal["down"], color_on, True)))
-    for offset, entry in enumerate(entries):
-        is_cursor = bool(show_cursor) and (start + offset) == cursor
-        mark = "▸" if is_cursor else " "
-        is_selected = bool(selected) and entry.get("rel") in selected
-        if is_selected:
-            mark = "*"
-        name = ".." if entry.get("is_up") else str(entry.get("name") or "")
-        ext = "" if entry.get("is_up") else str(entry.get("ext") or "")
-        size_text = str(entry.get("size_text") or "")
-        time_text = str(entry.get("time") or "")
-        name_area = (mark + _pad(_clip(name, name_w), name_w) + " "
-                     + _pad(_clip(ext, 4), 4))
-        meta_area = (" " + _m11_left_pad(_clip(size_text, 10), 10)
-                     + " " + _pad(_clip(time_text, 14), 14))
-        entry_fallback = default_dir_rgb if (entry.get("is_dir") or entry.get("is_up")) else default_file_rgb
-        entry_rgb = _m11_hex_rgb(entry.get("color"), entry_fallback)
-        if is_cursor:
-            # 현재 커서 행만 테마 선택 막대 색으로 강조한다(다른 행까지 칠하지 않는다)
-            row = _m11_paint(name_area + meta_area, pal["sel_bg"], pal["sel_fg"], color_on, True)
-        elif is_selected:
-            row = (_m11_paint(name_area, bg, entry_rgb, color_on, True)
-                   + _m11_paint(meta_area, bg, pal["text_bright"], color_on, True))
+    top = _pad(_clip("╔" + left_part + "═" * rest + "╗", width), width)
+    bottom = _pad(_clip("╚" + "═" * inner + "╝", width), width)
+    lines = [_m11_paint(top, bg, border_rgb, color_on, True)]
+    bar = _m11_paint("║", bg, border_rgb, color_on)
+    for i in range(row_count):
+        idx = start + i
+        if idx < total:
+            content = _pad(_clip("  " + lines_in[idx], inner), inner)
+            row = bar + _m11_paint(content, bg, pal["text_bright"], color_on) + bar
         else:
-            row = (_m11_paint(name_area, bg, entry_rgb, color_on)
-                   + _m11_paint(meta_area, bg, pal["text_dim"], color_on))
-        lines.append(box_row(row))
-    lines.append(_m11_paint(bottom, bg, border_rgb, color_on, active))
+            row = bar + _m11_bg_fill(inner, bg, color_on) + bar
+        lines.append(row)
+    lines.append(_m11_paint(bottom, bg, border_rgb, color_on, True))
+    return lines[:height]
 
 
 def _m11_menu_line(pal, color_on, items=None):
     """하단 단축키 안내줄을 그린다. 키 이름은 강조색, 설명은 메뉴 배경색."""
-    items = M11_MENU_ITEMS if items is None else items
+    items = M11_FOOTER_ITEMS if items is None else items
     if not color_on:
         return " " + "  ".join(f"{key}={label}" for key, label in items)
     parts = [_m11_paint(" ", pal["label_bg"], pal["label_fg"], True)]
@@ -941,14 +1201,15 @@ def _m11_agent_block(agent, width, height, offset, pal, color_on):
 
 
 def render_m11_frame(listing, *, width=78, height=24, cursor=0, selected=None,
-                     error="", active_panel=0, theme=None, color=None,
-                     reverse=False, search="", preview=None, preview_offset=0,
-                     root_label="", notice="", prompt=None, menu_items=None,
-                     agent=None, agent_offset=0):
-    """M11 탭 터미널 본문: tui_page.m11_listing() 결과를 읽기 전용 듀얼 패널로 그린다.
+                     error="", theme=None, color=None, reverse=False, search="",
+                     preview=None, preview_offset=0, root_label="", notice="",
+                     prompt=None, menu_items=None, agent=None, agent_offset=0,
+                     roots=None, current_root="", help_lines=None, help_offset=0):
+    """M11 탭 터미널 본문: tui_page.m11_listing() 결과를 단일 창 다중 열 그리드로 그린다.
 
-    크롬·테두리·머리글·상태줄·단축키줄은 theme(기본 crt-green) 팔레트를 따르고,
+    크롬·테두리·상태줄·단축키줄은 theme(기본 crt-green) 팔레트를 따르고,
     파일명 확장자색은 entry['color'](오리지널 Mdir III 색)를 그대로 쓴다.
+    목록 끝에는 [-A-] [-B-] … 드라이브 버튼 항목(roots)이 붙는다.
     반환값은 width칸·height줄 안에 맞춘 본문 문자열(앱 쉘 본문 높이에 맞춤).
     """
     width, height = max(20, int(width)), max(10, int(height))
@@ -964,10 +1225,13 @@ def render_m11_frame(listing, *, width=78, height=24, cursor=0, selected=None,
         default_file_rgb, default_dir_rgb = M11_FALLBACK_FILE_RGB, M11_FALLBACK_DIR_RGB
     counts = (listing or {}).get("counts") or {}
     entries = list((listing or {}).get("entries") or [])
+    if roots is None:
+        roots = (listing or {}).get("roots") or []
+    display = m11_display_items(entries, roots, current_root)
     if not error and listing is None:
         error = "목록을 불러오지 못했습니다."
-    if entries:
-        cursor = max(0, min(int(cursor), len(entries) - 1))
+    if display:
+        cursor = max(0, min(int(cursor), len(display) - 1))
     else:
         cursor = 0
 
@@ -990,18 +1254,25 @@ def render_m11_frame(listing, *, width=78, height=24, cursor=0, selected=None,
         status += "  Root:" + str(root_label)
     if search:
         status += "  Find:" + str(search)
-    if notice:
-        status = " " + str(notice) + "  " + status.lstrip()
+    drive_item = display[cursor] if 0 <= cursor < len(display) else None
+    is_drive_cursor = isinstance(drive_item, dict) and bool(drive_item.get("is_drive"))
     if prompt is not None:
         status = " " + str(prompt)
         status_fg = pal["text_bright"]
     elif error:
         status = " 오류: " + str(error)
         status_fg = pal["down"]
-    elif str(notice).startswith("오류"):
-        status_fg = pal["down"]
     else:
-        status_fg = pal["sel_fg"]
+        prefix = ""
+        if is_drive_cursor:
+            prefix = "Drive %s %s%s (Enter 전환)  " % (
+                drive_item.get("name") or "", drive_item.get("label") or "",
+                " [현재]" if drive_item.get("current") else "")
+        if notice:
+            prefix = str(notice) + "  " + prefix
+        if prefix:
+            status = " " + prefix + status.lstrip()
+        status_fg = pal["down"] if str(notice).startswith("오류") else pal["sel_fg"]
     status_line = _m11_paint(_pad(_clip(status, width), width), pal["sel_bg"], status_fg, color_on, True)
     if preview is not None:
         menu_line = _m11_fit(_m11_menu_line(pal, color_on, M11_PREVIEW_MENU_ITEMS),
@@ -1009,13 +1280,17 @@ def render_m11_frame(listing, *, width=78, height=24, cursor=0, selected=None,
     elif agent is not None:
         menu_line = _m11_fit(_m11_menu_line(pal, color_on, M11_AGENT_MENU_ITEMS),
                              width, pal["label_bg"], color_on)
+    elif help_lines is not None:
+        menu_line = _m11_fit(_m11_menu_line(pal, color_on, M11_HELP_MENU_ITEMS),
+                             width, pal["label_bg"], color_on)
     elif menu_items is not None:
         menu_line = _m11_fit(_m11_menu_line(pal, color_on, menu_items),
                              width, pal["label_bg"], color_on)
     else:
-        menu_line = _m11_fit(_m11_menu_line(pal, color_on), width, pal["label_bg"], color_on)
+        menu_line = _m11_fit(_m11_menu_line(pal, color_on, M11_FOOTER_ITEMS),
+                             width, pal["label_bg"], color_on)
 
-    panel_area_h = max(3, height - 3)  # 위 경로줄 · 아래 상태줄·키안내줄을 뺀 패널 영역
+    panel_area_h = max(3, height - 3)  # 위 경로줄 · 아래 상태줄·키안내줄을 뺀 창 영역
     if preview is not None:
         preview_lines = _m11_preview_block(preview, width, panel_area_h, preview_offset,
                                           pal, color_on)
@@ -1059,53 +1334,86 @@ def render_m11_frame(listing, *, width=78, height=24, cursor=0, selected=None,
         while len(out) < height:
             out.insert(len(out) - 2, blank_full)
         return "\n".join(_pad(_clip(line, width), width) for line in out)
-    dual = width >= 76
-    gap = 3 if dual else 0
-    panel_w = (width - gap) // 2 if dual else width
-    border_h = 3  # 위 테두리 + 머리글 줄 + 아래 테두리
-    row_count = max(1, panel_area_h - border_h)
-    start = 0
-    if cursor >= row_count:
-        start = cursor - row_count + 1
-    visible = entries[start:start + row_count]
+    if help_lines is not None:
+        help_block = _m11_help_block(help_lines, width, panel_area_h, help_offset, pal, color_on)
+        help_status = " Help · M11 키 안내 — Esc/F1 닫기"
+        help_status_line = _m11_paint(_pad(_clip(help_status, width), width), pal["sel_bg"],
+                                      pal["sel_fg"], color_on, True)
+        out = [top_line] + help_block + [help_status_line, menu_line]
+        if len(out) > height:
+            out = out[:height - 2] + [help_status_line, menu_line]
+        blank_full = _m11_bg_fill(width, pal["bg"], color_on)
+        while len(out) < height:
+            out.insert(len(out) - 2, blank_full)
+        return "\n".join(_pad(_clip(line, width), width) for line in out)
 
+    # 단일 창 다중 열 그리드: 열 우선(위→아래, 다음 열) 배치 + 우측 스크롤바.
+    bg = pal["bg"]
+    inner_w = max(4, width - 2)
+    inner_h = max(1, panel_area_h - 2)
+    count = len(display)
+    cols = m11_grid_columns(count or 1, width, height)
+    rows = inner_h
+    capacity = max(1, rows * cols)
+    page = cursor // capacity if capacity else 0
+    start_idx = page * capacity
+    page_items = display[start_idx:start_idx + capacity]
+    show_scroll = count > capacity
+    grid_w = inner_w - 1 if show_scroll else inner_w
+    cell_w = max(1, (grid_w - (cols - 1)) // cols)
+    layout = m11_cell_layout(cols, cell_w)
+    thumb_start, thumb_size = (m11_scroll_thumb(rows, count, capacity, page)
+                               if show_scroll else (0, 0))
+
+    border_rgb = pal["border_bright"]
     path_text = str((listing or {}).get("path") or "")
     base_title = path_text or "/"
+    left_part = _clip("═ M11 · Mdir III  " + base_title + " ", inner_w)
+    rest = max(0, inner_w - _disp_width(left_part))
+    win_top = _m11_paint(_pad(_clip("╔" + left_part + "═" * rest + "╗", width), width),
+                         bg, border_rgb, color_on, True)
+    win_bottom = _m11_paint(_pad(_clip("╚" + "═" * inner_w + "╝", width), width),
+                            bg, border_rgb, color_on, True)
+    side = _m11_paint("║", bg, border_rgb, color_on)
+    sep = _m11_paint("│", bg, pal["border"], color_on)
 
-    def side_block(show_cursor, side_title):
-        out = []
-        _m11_panel_side(out, visible, panel_w=panel_w, cursor=cursor, selected=selected,
-                        show_cursor=show_cursor, title_text=side_title, error=error,
-                        pal=pal, color_on=color_on, active=show_cursor,
-                        default_file_rgb=default_file_rgb, default_dir_rgb=default_dir_rgb,
-                        start=start)
-        while len(out) < border_h + row_count:
-            out.insert(len(out) - 1, "")
-        return out[:border_h + row_count]
+    def _wrap_win(content):
+        return side + _m11_fit(content, inner_w, bg, color_on) + side
 
-    bg = pal["bg"]
+    grid_lines = []
+    if error and not display:
+        msg = _pad(_clip("  오류: " + str(error), inner_w), inner_w)
+        grid_lines.append(_wrap_win(_m11_paint(msg, bg, pal["down"], color_on, True)))
+    for r in range(rows):
+        if len(grid_lines) >= rows:
+            break
+        cells = []
+        for c in range(cols):
+            local_idx = c * rows + r
+            if local_idx < len(page_items):
+                entry = page_items[local_idx]
+                g_idx = start_idx + local_idx
+                is_cursor = g_idx == cursor
+                is_selected = (bool(selected) and not entry.get("is_drive")
+                               and str(entry.get("rel") or "") in selected)
+                cells.append(_m11_grid_cell(
+                    entry, layout, is_cursor=is_cursor, is_selected=is_selected,
+                    pal=pal, bg=bg, color_on=color_on,
+                    default_file_rgb=default_file_rgb, default_dir_rgb=default_dir_rgb))
+            else:
+                cells.append(_m11_bg_fill(cell_w, bg, color_on))
+        row_content = sep.join(cells)
+        if show_scroll:
+            if thumb_start <= r < thumb_start + thumb_size:
+                row_content += _m11_paint("█", bg, pal["accent"], color_on, True)
+            else:
+                row_content += _m11_paint("│", bg, pal["border"], color_on)
+        grid_lines.append(_wrap_win(row_content))
+    while len(grid_lines) < rows:
+        grid_lines.append(_wrap_win(_m11_bg_fill(inner_w, bg, color_on)))
+    window_lines = [win_top] + grid_lines[:rows] + [win_bottom]
 
-    def blank_row(border_rgb=None):
-        bar = _m11_paint("║", bg, border_rgb or pal["border_bright"], color_on)
-        return bar + _m11_bg_fill(panel_w - 2, bg, color_on) + bar
-
-    if dual:
-        left = side_block(active_panel % 2 == 0, "Left  " + base_title)
-        right = side_block(active_panel % 2 == 1, "Right " + base_title)
-        left_border = pal["border_bright"] if active_panel % 2 == 0 else pal["border"]
-        right_border = pal["border_bright"] if active_panel % 2 == 1 else pal["border"]
-        blank_left = _m11_paint("║", bg, left_border, color_on) + _m11_bg_fill(panel_w - 2, bg, color_on) + _m11_paint("║", bg, left_border, color_on)
-        blank_right = _m11_paint("║", bg, right_border, color_on) + _m11_bg_fill(panel_w - 2, bg, color_on) + _m11_paint("║", bg, right_border, color_on)
-        sep = _m11_paint(" │ ", bg, pal["border"], color_on)
-        panel_lines = []
-        for l_line, r_line in zip(left, right):
-            l_text = blank_left if l_line == "" else l_line
-            r_text = blank_right if r_line == "" else r_line
-            panel_lines.append(_clip(l_text + sep + r_text, width))
-    else:
-        panel_lines = [blank_row() if line == "" else line for line in side_block(True, "M11  " + base_title)]
-
-    out = [top_line] + panel_lines + [status_line, menu_line]
+    out = [top_line] + window_lines + [status_line, menu_line]
     if len(out) > height:
         out = out[:height - 2] + [status_line, menu_line]
     blank_full = _m11_bg_fill(width, bg, color_on)

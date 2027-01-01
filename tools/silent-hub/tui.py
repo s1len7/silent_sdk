@@ -201,8 +201,6 @@ from tui_m11 import (
     M11_TUI_SORT_LABELS,
     M11_TUI_SORTS,
     _load_tui_page_module,
-    _m11_left_pad,
-    _m11_panel_side,
     find_m11_launcher,
     launch_m11,
     m11_agent_targets,
@@ -210,6 +208,11 @@ from tui_m11 import (
     m11_cycle_root,
     m11_delete,
     m11_dir_input,
+    m11_display_items,
+    m11_drive_step,
+    m11_grid_columns,
+    m11_grid_move,
+    m11_help_lines,
     m11_invert_selection,
     m11_list_agents,
     m11_mkdir,
@@ -217,9 +220,11 @@ from tui_m11 import (
     m11_op_targets,
     m11_quick_jump,
     m11_rename,
+    m11_roots_match,
     m11_run_agent,
     m11_select_all,
     m11_toggle_reverse,
+    normalize_m11_key,
     render_m11_frame,
 )
 from tui_pages import (
@@ -352,14 +357,26 @@ WIN_VK_TO_KEY = {
     0x22: "pagedown",   # VK_NEXT
     0x24: "home",       # VK_HOME
     0x23: "end",        # VK_END
+    0x70: "f1",         # VK_F1 (M11 도움말)
     0x71: "f2",         # VK_F2 (M11 이름 변경)
     0x72: "f3",         # VK_F3 (M11 파일 미리보기)
+    0x73: "f4",         # VK_F4
     0x74: "f5",         # VK_F5 (M11 복사)
     0x75: "f6",         # VK_F6 (M11 이동)
     0x76: "f7",         # VK_F7 (M11 폴더 만들기)
     0x77: "f8",         # VK_F8 (M11 삭제)
+    0x78: "f9",         # VK_F9
+    0x79: "f10",        # VK_F10 (M11 MCD)
+    0x7A: "f11",        # VK_F11 (M11 QCD)
+    0x7B: "f12",        # VK_F12 (M11 Menu)
 }
-# POSIX 이스케이프 시퀀스 → 키 이름(F1~F4·F5~F9 포함)
+# ReadConsoleInputW dwControlKeyState 수정키 비트
+WIN_ALT_PRESSED = 0x0001 | 0x0002    # RIGHT_ALT_PRESSED | LEFT_ALT_PRESSED
+WIN_CTRL_PRESSED = 0x0004 | 0x0008   # RIGHT_CTRL_PRESSED | LEFT_CTRL_PRESSED
+WIN_SHIFT_PRESSED = 0x0010           # SHIFT_PRESSED
+# Ctrl+문자 토큰: Windows는 Ctrl+I가 Tab(0x09)과 다른 키 이벤트라 구분해 받는다.
+WIN_CTRL_LETTER_TOKENS = {0x49: "ctrl+i", 0x5A: "ctrl+z"}  # VK 'I', VK 'Z'
+# POSIX 이스케이프 시퀀스 → 키 이름(F1~F12·Shift+화살표 포함)
 POSIX_ESC_KEYS = {
     "[A": "up", "[B": "down", "[D": "left", "[C": "right",
     "[5~": "pageup", "[6~": "pagedown",
@@ -368,7 +385,21 @@ POSIX_ESC_KEYS = {
     "OP": "f1", "OQ": "f2", "OR": "f3", "OS": "f4",
     "[11~": "f1", "[12~": "f2", "[13~": "f3", "[14~": "f4",
     "[15~": "f5", "[17~": "f6", "[18~": "f7", "[19~": "f8", "[20~": "f9",
+    "[21~": "f10", "[23~": "f11", "[24~": "f12",
+    "[1;2D": "shift+left", "[1;2C": "shift+right",
 }
+
+
+def _decode_esc_sequence(seq):
+    """ESC 뒤에 온 시퀀스(CSI/SS3 또는 ESC+문자)를 키 토큰으로 바꾼다."""
+    if not seq:
+        return "esc"
+    if seq in POSIX_ESC_KEYS:
+        return POSIX_ESC_KEYS[seq]
+    # POSIX Alt+문자: ESC 뒤 50ms 안에 온 글자 하나. '['·'O'는 시퀀스 접두라 제외한다.
+    if len(seq) == 1 and seq not in ("[", "O") and seq.isprintable() and not seq.isspace():
+        return "alt+" + (seq.lower() if seq.isalpha() else seq)
+    return ""
 WIN_POLL_INTERVAL_S = 0.002
 
 
@@ -445,18 +476,38 @@ def _win_console_input():
 
 
 def _win_record_key(record):
-    """INPUT_RECORD 하나를 해석한다. 키/클릭이면 키 문자열, 무시할 이벤트면 None."""
+    """INPUT_RECORD 하나를 해석한다. 키/클릭이면 키 문자열, 무시할 이벤트면 None.
+
+    Alt+문자는 'alt+<c>', Ctrl+I·Ctrl+Z는 'ctrl+i'·'ctrl+z', Shift+화살표는 'shift+left/right'로 돌려준다.
+    """
     if record.EventType == WIN_KEY_EVENT:
         key_event = record.Event.KeyEvent
         if not key_event.bKeyDown:
             return None  # 키 뗌
         vk = key_event.wVirtualKeyCode
-        if vk in WIN_VK_TO_KEY:
-            return WIN_VK_TO_KEY[vk]
+        state = int(key_event.dwControlKeyState or 0)
+        alt = bool(state & WIN_ALT_PRESSED)
+        ctrl = bool(state & WIN_CTRL_PRESSED)
+        shift = bool(state & WIN_SHIFT_PRESSED)
+        if ctrl and not alt and vk in WIN_CTRL_LETTER_TOKENS:
+            return WIN_CTRL_LETTER_TOKENS[vk]
+        base = WIN_VK_TO_KEY.get(vk)
         ch = key_event.uChar
-        if ch and ch != "\x00":
-            return ch  # 한글·영문·기호·Ctrl+C(0x03) 등
-        return None
+        if base is None:
+            if alt and (not ch or ch == "\x00") and 0x41 <= vk <= 0x5A:
+                ch = chr(vk)  # Alt+문자는 uChar가 비어 있을 수 있어 VK에서 글자를 얻는다
+            if ch and ch != "\x00":
+                base = ch  # 한글·영문·기호·Ctrl+C(0x03) 등
+        if base is None:
+            return None
+        if alt:
+            if len(base) == 1 and base.isprintable():
+                return "alt+" + (base.lower() if base.isalpha() else base)
+            if base != "enter":
+                return "alt+" + base
+        if shift and base in ("left", "right", "up", "down", "home", "end", "pageup", "pagedown"):
+            return "shift+" + base
+        return base
     if record.EventType == WIN_MOUSE_EVENT:
         mouse = record.Event.MouseEvent
         left = bool(mouse.dwButtonState & WIN_LEFT_BUTTON)
@@ -529,13 +580,16 @@ def _win_read_msvcrt_key(timeout):
                     if seq.startswith("[<"):
                         if seq[-1] in "Mm":
                             break
-                    elif len(seq) >= 2:
+                        continue
+                    if seq.startswith("["):
+                        if len(seq) >= 2 and "@" <= seq[-1] <= "~":
+                            break
+                        continue
+                    if len(seq) >= 2:
                         break
                 if seq.startswith("[<"):
                     return _parse_sgr_mouse(seq)
-                if not seq:
-                    return "esc"
-                return {"[A": "up", "[B": "down", "[D": "left", "[C": "right"}.get(seq, "")
+                return _decode_esc_sequence(seq)
             return ch
         time.sleep(min(0.005, max(0.0, deadline - time.monotonic())))
     return ""
@@ -600,11 +654,11 @@ def _read_key(timeout=1.0):
                 break
         if seq.startswith("[<"):
             return _parse_sgr_mouse(seq)
-        if not seq:
-            return "esc"
-        return POSIX_ESC_KEYS.get(seq, "")
+        return _decode_esc_sequence(seq)
     if ch == "\t":
-        return "tab"
+        return "tab"  # POSIX Ctrl+I는 Tab(0x09)과 같은 바이트다(tui_m11.normalize_m11_key가 찾기로 본다)
+    if ch == "\x1a":
+        return "ctrl+z"  # M11 탭에서만 ISIG를 꺼 Ctrl+Z를 키로 받는다
     if ch in ("\x7f", "\x08"):
         return "backspace"
     if ch in ("\r", "\n"):
@@ -749,7 +803,7 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
     repo_scanning = False
     repo_error = ""
     repo_lock = threading.Lock()
-    # M11 탭(터미널 읽기 전용 듀얼 패널): 웹 M11 탭과 같은 tui_page.m11_listing()을 쓴다
+    # M11 탭(터미널 단일 창 다중 열 그리드): 웹 M11 탭과 같은 tui_page.m11_listing()을 쓴다
     m11_view = False
     m11_path = ""
     m11_sort = "name"
@@ -759,7 +813,6 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
     m11_selected = set()
     m11_listing_data = None
     m11_error = ""
-    m11_active_panel = 0
     # M11 1단계(읽기 확장)·2단계(파일 쓰기) 상태: 루트 목록·빠른 찾기·미리보기·작업 모달
     m11_ext = {
         "root": str(repo_root),
@@ -770,6 +823,8 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
         "search_at": 0.0,
         "preview": None,
         "preview_offset": 0,
+        "help": False,
+        "help_offset": 0,
         "op": None,
         "agent_op": None,
         "agent_out": None,
@@ -778,6 +833,7 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
         "agent_running": "",
         "root_gen": 0,
         "notice": "",
+        "isig_off": False,
     }
     # Macros 탭: 등록된 매크로 목록·검증 상태·기본 dry-run 미리보기(실제 실행은 확인 후)
     macros_view = False
@@ -829,7 +885,8 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
         m11_error = ""
         m11_listing_data = data
         entries = data.get("entries") or []
-        m11_cursor = max(0, min(m11_cursor, len(entries) - 1)) if entries else 0
+        total = len(entries) + len(load_m11_roots())
+        m11_cursor = max(0, min(m11_cursor, total - 1)) if total else 0
         return data
 
     def load_m11_roots():
@@ -848,16 +905,26 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
         m11_ext["search_mode"] = False
         m11_ext["preview"] = None
         m11_ext["preview_offset"] = 0
+        m11_ext["help"] = False
+        m11_ext["help_offset"] = 0
         m11_ext["op"] = None
         m11_ext["agent_op"] = None
         m11_ext["agent_out"] = None
         m11_ext["agent_offset"] = 0
 
-    def switch_m11_root(step):
-        """'[' / ']' : 드라이브/루트 목록을 순환하고 새 루트를 다시 읽는다."""
+    def switch_m11_root(step=None, chosen=None):
+        """드라이브 전환: chosen(드라이브 버튼) 또는 step 순환으로 루트를 옮기고 다시 읽는다."""
         nonlocal m11_path, m11_cursor, m11_error
         roots = load_m11_roots()
-        idx, chosen = m11_cycle_root(roots, m11_ext["root"], step)
+        if chosen is not None:
+            idx = next((i for i, r in enumerate(roots) if m11_roots_match(r, chosen)), -1)
+            if idx < 0:
+                m11_ext["notice"] = "허용되지 않은 드라이브입니다."
+                return False
+            chosen = roots[idx]
+            m11_ext["notice"] = "드라이브 전환: " + str(chosen)
+        else:
+            idx, chosen = m11_cycle_root(roots, m11_ext["root"], 1 if step is None else step)
         m11_ext["root"] = chosen
         m11_ext["root_index"] = idx
         m11_path = ""
@@ -868,6 +935,7 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
         m11_ext["root_gen"] = int(m11_ext.get("root_gen") or 0) + 1
         m11_reset_view_state()
         load_m11_listing("")
+        return True
 
     def open_m11_preview(entries, index):
         """현재 커서 파일을 읽기 전용으로 미리 본다. 폴더는 안내만 반환."""
@@ -1274,6 +1342,26 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
         old_attrs = termios.tcgetattr(fd)
         tty.setcbreak(fd)
 
+    def _sync_m11_isig():
+        """M11 탭에 있는 동안만 POSIX ISIG를 꺼 Ctrl+Z를 키로 받고, 탭을 나가면 되돌린다."""
+        if os.name == "nt" or old_attrs is None:
+            return
+        want_off = bool(m11_view)
+        if bool(m11_ext.get("isig_off")) == want_off:
+            return
+        try:
+            fd = sys.stdin.fileno()
+            attrs = termios.tcgetattr(fd)
+            if want_off:
+                attrs[3] = attrs[3] & ~termios.ISIG
+            else:
+                # 원래 터미널 모드(old_attrs)의 ISIG 비트로 되돌린다
+                attrs[3] = (attrs[3] & ~termios.ISIG) | (old_attrs[3] & termios.ISIG)
+            termios.tcsetattr(fd, termios.TCSADRAIN, attrs)
+            m11_ext["isig_off"] = want_off
+        except Exception as err:  # 터미널 모드 변경 실패도 상태줄에 원인을 드러낸다
+            m11_ext["notice"] = ("ISIG 변경 실패: " + str(err))[:80]
+
     try:
         def _write_frame(frame_str, view_name, size):
             nonlocal last_view
@@ -1331,6 +1419,7 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
         sys.stdout.write("\x1b[?25l")
         sys.stdout.flush()
         while True:
+            _sync_m11_isig()
             try:
                 _st = core.read_voice_state(base_dir=base_dir, max_age=30.0)
                 if _st != "IDLE" or not screensaver:
@@ -1648,7 +1737,6 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
                     cursor=m11_cursor,
                     selected=m11_selected,
                     error=m11_error,
-                    active_panel=m11_active_panel,
                     theme=active_theme,
                     reverse=m11_reverse,
                     search=m11_ext["search"],
@@ -1660,6 +1748,10 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
                     menu_items=m11_active_menu_items(),
                     agent=m11_ext.get("agent_out"),
                     agent_offset=m11_ext.get("agent_offset", 0),
+                    roots=load_m11_roots(),
+                    current_root=m11_ext["root"],
+                    help_lines=m11_help_lines(vw) if m11_ext.get("help") else None,
+                    help_offset=m11_ext.get("help_offset", 0),
                 )
                 main_view = "m11"
             else:
@@ -1708,6 +1800,10 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
                 ime_lang = "EN"
             kl = normalize_hotkey(key)
             step = view_switch_step(key, keybindings)
+            if m11_view and key in ("left", "right"):
+                # M11 탭에서는 ←/→가 탭 전환보다 그리드 열 이동을 우선한다.
+                # 탭 전환은 Shift+←/→ 또는 숫자키로 한다.
+                step = None
             if step is not None and not (m11_view and (
                     m11_ext.get("op") is not None
                     or m11_ext.get("agent_op") is not None
@@ -1717,6 +1813,19 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
                                           else "m11" if m11_view else "services"))
                 apply_view(core.step_view(cur_view, step))
                 continue
+            if (len(key) == 1 and key in "123456789" and not settings_capture
+                    and not (m11_view and (
+                        m11_ext.get("op") is not None
+                        or m11_ext.get("agent_op") is not None
+                        or m11_ext.get("agent_out") is not None
+                        or m11_ext.get("preview") is not None
+                        or m11_ext.get("help")
+                        or m11_ext.get("search_mode")))):
+                # 숫자키 1~9는 탭 바로 가기다(1-11 탭 순서, 10·11은 Shift+→/클릭).
+                tab_idx = int(key) - 1
+                if tab_idx < len(core.VIEW_ORDER):
+                    apply_view(core.VIEW_ORDER[tab_idx])
+                    continue
             if key == "click":
                 mx, my = last_mouse_position()
                 tab_view = _tab_click_view(mx, my, main_lay)
@@ -1856,6 +1965,9 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
                 continue
             if m11_view:
                 entries = (m11_listing_data or {}).get("entries") or []
+                roots = load_m11_roots()
+                # 커서는 목록 항목 + 끝에 붙은 드라이브 버튼([-A-] …)을 함께 가리킨다
+                display_items = m11_display_items(entries, roots, m11_ext["root"])
                 # 에이전트 프롬프트 모달이 열려 있으면 그 키만 처리한다
                 agent_op = m11_ext.get("agent_op")
                 if agent_op is not None:
@@ -1980,6 +2092,34 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
                         m11_ext["preview_offset"] = max(0, total_lines - 1)
                         continue
                     continue
+                # F1 도움말 오버레이가 열려 있으면 닫기·스크롤만 처리한다
+                if m11_ext.get("help"):
+                    total_lines = len(m11_help_lines(vw))
+                    if key == "esc" or key == "f1" or normalize_m11_key(key) in ("help", "quit"):
+                        m11_ext["help"] = False
+                        m11_ext["help_offset"] = 0
+                        continue
+                    if kl == "j" or key == "down":
+                        m11_ext["help_offset"] = min(max(0, total_lines - 1),
+                                                      m11_ext["help_offset"] + 1)
+                        continue
+                    if kl == "k" or key == "up":
+                        m11_ext["help_offset"] = max(0, m11_ext["help_offset"] - 1)
+                        continue
+                    if key == " " or key == "pagedown":
+                        m11_ext["help_offset"] = min(max(0, total_lines - 1),
+                                                      m11_ext["help_offset"] + 10)
+                        continue
+                    if key == "pageup":
+                        m11_ext["help_offset"] = max(0, m11_ext["help_offset"] - 10)
+                        continue
+                    if key == "home":
+                        m11_ext["help_offset"] = 0
+                        continue
+                    if key == "end":
+                        m11_ext["help_offset"] = max(0, total_lines - 1)
+                        continue
+                    continue
                 # '/' 로 연 찾기 입력 모드: 글자는 그대로 검색어에 쌓고 Esc/Enter로 빠져나간다
                 if m11_ext["search_mode"]:
                     if key == "esc":
@@ -2020,15 +2160,38 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
                         continue
                     apply_view("services")
                     continue
-                if kl == "q":
+                # 디코더 토큰(Alt+문자·F1/F10~F12)을 M11 논리 동작으로 정규화한다
+                action = normalize_m11_key(key)
+                if action == "quit":
+                    # 원작 Alt+X는 M11 탭을 나간다(q는 빠른 찾기 문자다)
                     apply_view("services")
                     continue
-                if key == "tab":
-                    m11_active_panel = (m11_active_panel + 1) % 2
+                if action == "help":
+                    m11_ext["help"] = True
+                    m11_ext["help_offset"] = 0
+                    m11_ext["preview"] = None
+                    m11_ext["notice"] = ""
+                    continue
+                if action in ("mcd", "qcd", "menu"):
+                    m11_ext["notice"] = {
+                        "mcd": "MCD 트리 화면은 다음 개편에서 제공합니다.",
+                        "qcd": "QCD 즐겨찾기는 다음 개편에서 제공합니다.",
+                        "menu": "풀다운 메뉴는 다음 개편에서 제공합니다.",
+                    }[action]
+                    continue
+                m11_aliases = {"copy": "c", "move": "m", "mkdir": "K", "rename": "R",
+                               "delete": "d", "view": "v"}
+                if action in m11_aliases:
+                    # Alt+C/M/K/R/D/V는 기존 파일 작업 단축키의 별칭이다
+                    key = m11_aliases[action]
+                    kl = normalize_hotkey(key)
+                # 그리드 이동: ←/→는 한 열(행 수)씩, ↑/↓는 ±1, Home/End/PgUp/PgDn(열 우선)
+                if key in ("up", "down", "left", "right", "home", "end", "pageup", "pagedown"):
+                    m11_cursor = m11_grid_move(m11_cursor, key, len(display_items), vw, main_body_h)
                     continue
                 # 2단계 파일 작업: c/F5 복사, m/F6 이동, K/F7 폴더, R/F2 이름, d/F8 삭제(확인 후)
                 if key == "f5" or kl == "c":
-                    targets = m11_op_targets(entries, m11_cursor, m11_selected)
+                    targets = m11_op_targets(display_items, m11_cursor, m11_selected)
                     if not targets:
                         message = "복사할 항목이 없습니다."
                     else:
@@ -2037,7 +2200,7 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
                         m11_ext["notice"] = ""
                     continue
                 if key == "f6" or kl == "m":
-                    targets = m11_op_targets(entries, m11_cursor, m11_selected)
+                    targets = m11_op_targets(display_items, m11_cursor, m11_selected)
                     if not targets:
                         message = "이동할 항목이 없습니다."
                     else:
@@ -2051,8 +2214,9 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
                     m11_ext["notice"] = ""
                     continue
                 if key == "f2" or key == "R":
-                    entry = entries[m11_cursor] if entries and 0 <= m11_cursor < len(entries) else None
-                    if not entry or entry.get("is_up"):
+                    entry = (display_items[m11_cursor]
+                             if display_items and 0 <= m11_cursor < len(display_items) else None)
+                    if not entry or entry.get("is_up") or entry.get("is_drive"):
                         message = "이름을 바꿀 항목이 없습니다."
                     else:
                         rel = str(entry.get("rel") or entry.get("name") or "")
@@ -2061,7 +2225,7 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
                         m11_ext["notice"] = ""
                     continue
                 if key == "f8" or kl == "d":
-                    targets = m11_op_targets(entries, m11_cursor, m11_selected)
+                    targets = m11_op_targets(display_items, m11_cursor, m11_selected)
                     if not targets:
                         message = "삭제할 항목이 없습니다."
                     else:
@@ -2074,7 +2238,7 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
                     continue
                 # 3단계 CLI 에이전트: e 프롬프트 모달, g 마지막 결과 다시 열기
                 if kl == "e":
-                    targets = m11_agent_targets(entries, m11_cursor, m11_selected)
+                    targets = m11_agent_targets(display_items, m11_cursor, m11_selected)
                     if not targets:
                         m11_ext["notice"] = "보낼 항목이 없습니다."
                     else:
@@ -2091,16 +2255,17 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
                     else:
                         m11_ext["notice"] = "에이전트 결과가 없습니다."
                     continue
-                if kl == "j" or key == "down":
-                    if entries:
-                        m11_cursor = (m11_cursor + 1) % len(entries)
+                if kl == "j":
+                    m11_cursor = m11_grid_move(m11_cursor, "down", len(display_items), vw, main_body_h)
                     continue
-                if kl == "k" or key == "up":
-                    if entries:
-                        m11_cursor = (m11_cursor - 1) % len(entries)
+                if kl == "k":
+                    m11_cursor = m11_grid_move(m11_cursor, "up", len(display_items), vw, main_body_h)
                     continue
-                if kl in ("enter", "l") and entries:
-                    entry = entries[m11_cursor]
+                if kl in ("enter", "l") and display_items:
+                    entry = display_items[m11_cursor]
+                    if entry.get("is_drive"):
+                        switch_m11_root(chosen=entry.get("root_path"))
+                        continue
                     if entry.get("is_dir"):
                         if entry.get("is_up"):
                             parent = (m11_listing_data or {}).get("parent")
@@ -2126,15 +2291,15 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
                         load_m11_listing(m11_path)
                     continue
                 if key == " ":
-                    if entries:
-                        entry = entries[m11_cursor]
-                        if not entry.get("is_up"):
+                    if display_items:
+                        entry = display_items[m11_cursor]
+                        if not entry.get("is_up") and not entry.get("is_drive"):
                             rel = str(entry.get("rel") or entry.get("name") or "")
                             if rel in m11_selected:
                                 m11_selected.discard(rel)
                             else:
                                 m11_selected.add(rel)
-                            if m11_cursor < len(entries) - 1:
+                            if m11_cursor < len(display_items) - 1:
                                 m11_cursor += 1
                     continue
                 if kl == "a":
@@ -2178,15 +2343,21 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
                         finally:
                             if os.name != "nt" and sys.stdin.isatty():
                                 tty.setcbreak(sys.stdin.fileno())
+                            m11_ext["isig_off"] = False  # 외부 m11에서 돌아오면 M11 ISIG 설정을 다시 적용한다
+                            _sync_m11_isig()
                             sys.stdout.write("\x1b[?25l")
                             sys.stdout.flush()
                             differ.reset()
                     continue
                 if key in ("[", "]"):
-                    switch_m11_root(-1 if key == "[" else 1)
+                    # [ / ] : 선택막대를 드라이브 버튼 줄 사이로 옮긴다(Enter로 그 드라이브로 전환)
+                    if roots and display_items:
+                        target = m11_drive_step(display_items, m11_cursor,
+                                                -1 if key == "[" else 1)
+                        m11_cursor = max(0, min(target, len(display_items) - 1))
                     continue
                 if kl == "v" or key == "f3":
-                    note = open_m11_preview(entries, m11_cursor)
+                    note = open_m11_preview(display_items, m11_cursor)
                     if note:
                         message = note
                     continue

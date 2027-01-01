@@ -45,7 +45,12 @@ def view_switch_step(key, keybindings=None):
         bound = kb.get(name)
         if not isinstance(bound, str) or not bound.strip():
             bound = core.DEFAULT_TUI_KEYBINDINGS[name]
-        if pressed == _canonical_key(bound):
+        bound_key = _canonical_key(bound)
+        if pressed == bound_key:
+            return step
+        # 화면 전환키가 화살표면 Shift+화살표도 같은 방향의 전환키다
+        # (M11 탭은 ←/→를 그리드 이동에 쓰므로 탭 전환은 Shift+←/→로 유지한다).
+        if bound_key in ("left", "right") and pressed == "shift+" + bound_key:
             return step
     return None
 

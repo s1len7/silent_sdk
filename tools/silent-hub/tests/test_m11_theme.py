@@ -97,10 +97,12 @@ class M11ThemeTuiTest(unittest.TestCase):
             self.assertIn("48;2;%d;%d;%d;38;2;%d;%d;%d;1" % (pal["sel_bg"] + pal["sel_fg"]), frame)
 
     def test_file_extension_colors_stay_original_mdir_iii_in_every_theme(self):
+        names = [e["name"] for e in self.listing["entries"]]
         for name in core.THEME_NAMES:
-            plain, colors = _fg_by_char(self._frame(name))
             for label, hex_color in EXT_EXPECT.items():
-                # 오른쪽 패널(커서 강조 없는 쪽)의 같은 파일명 위치에서 확장자색을 본다
+                # 단일 창 그리드에서는 커서 행이 선택 막대로 칠해지므로 다른 행을 커서로 두고 색을 본다
+                other = next(i for i, n in enumerate(names) if n != label)
+                plain, colors = _fg_by_char(self._frame(name, cursor=other))
                 idx = plain.rindex(label)
                 self.assertEqual(colors[idx], _rgb(hex_color),
                                  f"{name}: '{label}' 확장자색이 오리지널 Mdir III 색과 다르다")
