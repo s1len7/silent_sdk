@@ -13,6 +13,10 @@ PAGE_TITLES = {
     "agents": "에이전트 프로세스",
 }
 
+# 하단 안내. 콘솔은 R로 새로고침하지만 웹은 R이 비(rain) 토글이라 새로고침 키를 안내하지 않는다.
+PAGE_HINT = "[W/S·↑/↓] 선택  [Enter] 실행  [R] 새로고침"
+WEB_PAGE_HINT = "[W/S·↑/↓] 선택  [Enter] 실행"
+
 
 def _rows(view, status, pal, color_on):
     if view == "services":
@@ -126,7 +130,7 @@ def handle_page_key(view, key, selected, status):
 
 
 def render_page_frame(view, status, width=100, height=30, color=True, theme=None,
-                      selected=0, message=""):
+                      selected=0, message="", hint=PAGE_HINT):
     pal = _theme_palette(theme)
     color_on = _use_color(color)
     title = PAGE_TITLES.get(view, view)
@@ -150,13 +154,16 @@ def render_page_frame(view, status, width=100, height=30, color=True, theme=None
             if start + pos == sel:
                 plain = row
                 if color_on:
-                    plain = f"\x1b[{_bg_fg_code(pal['sel_bg'], pal['sel_fg'], True)}m{row}\x1b[0m"
+                    # 배지 색을 닫는 행 안의 \x1b[0m이 선택 배경을 끊지 않도록 지우고,
+                    # 줄 끝까지 배경을 칠한다 (tui_monitor의 선택 행과 같은 방식)
+                    inner = max(0, width - 2)
+                    plain = _pad(_clip(row, inner).replace("\x1b[0m", ""), inner)
+                    plain = f"\x1b[{_bg_fg_code(pal['sel_bg'], pal['sel_fg'], True)}m{plain}\x1b[0m"
                 lines.append("> " + plain)
             else:
                 lines.append("  " + row)
     else:
         lines.append("없음")
-    hint = "[W/S·↑/↓] 선택  [Enter] 실행  [R] 새로고침"
     # 안내·메시지 줄은 행이 넘쳐도 창 맨 아래에 남기도록 한 줄을 비워 둔다
     notice = _pad(_clip(message or hint, width), width)
     body = lines[:max(0, height - 1)] if height > 0 else []

@@ -222,5 +222,61 @@ class PageServiceLookupTest(unittest.TestCase):
         self.assertNotIn("> ", empty_ssh)
 
 
+class SelectedRowHighlightTest(unittest.TestCase):
+    """선택 행은 배지 색 종료(\x1b[0m)에 배경이 끊기지 않고 줄 끝까지 배경이 칠해진다."""
+
+    def _selected_line(self, frame):
+        marked = [ln for ln in frame.split("\n") if ln.startswith("> ")]
+        self.assertEqual(len(marked), 1, frame)
+        return marked[0]
+
+    def test_selected_row_background_runs_full_width(self):
+        from tui_style import _bg_fg_code, _disp_width, _theme_palette
+        pal = _theme_palette(None)
+        sel = f"\x1b[{_bg_fg_code(pal['sel_bg'], pal['sel_fg'], True)}m"
+        for view in ("services", "ssh", "tasks", "agents"):
+            with self.subTest(view=view):
+                frame = tui_pages.render_page_frame(view, STATUS, width=60, height=16,
+                                                    color=True, selected=0)
+                line = self._selected_line(frame)
+                self.assertTrue(line.startswith("> " + sel), line)
+                self.assertTrue(line.endswith("\x1b[0m"), line)
+                # 강조 시작과 끝 사이에 배경을 끊는 reset이 없다
+                body = line[len("> ") + len(sel):-len("\x1b[0m")]
+                self.assertNotIn("\x1b[0m", body, line)
+                # 줄 끝까지 배경이 칠해지고, 배경 뒤에 빈칸 패딩이 남지 않는다
+                self.assertEqual(_disp_width(line), 60, line)
+
+    def test_empty_ssh_list_has_no_highlight_with_color(self):
+        frame = tui_pages.render_page_frame(
+            "ssh", {"ssh": {"state": "none", "devices": []}},
+            width=60, height=12, color=True)
+        self.assertNotIn("> ", frame)
+        self.assertNotIn("\x1b[48;", frame)
+
+
+class PageHintTest(unittest.TestCase):
+    """하단 안내: 콘솔은 R 새로고침을 안내하고, 웹은 R이 비 토글이라 안내하지 않는다."""
+
+    def test_console_hint_mentions_refresh(self):
+        frame = tui_pages.render_page_frame("services", STATUS, width=80, height=12,
+                                            color=False)
+        self.assertTrue(any("[R] 새로고침" in ln for ln in frame.split("\n")), frame)
+
+    def test_web_frame_hint_omits_console_only_refresh_key(self):
+        # 웹의 R 키는 새로고침이 아니라 비 토글에 묶여 있다
+        self.assertIn("e.key === 'r' || e.key === 'R') document.getElementById('rain').click()",
+                      page_source())
+        import web.tui_page as tui_page
+        old = tui_page._status_snapshot
+        tui_page._status_snapshot = STATUS
+        try:
+            frame = tui_page.render("services", 0, 80, 12, "IDLE", True, page_selected=0)
+        finally:
+            tui_page._status_snapshot = old
+        self.assertTrue(any("[Enter] 실행" in ln for ln in frame.split("\n")), frame)
+        self.assertNotIn("[R]", frame)
+
+
 if __name__ == "__main__":
     unittest.main()

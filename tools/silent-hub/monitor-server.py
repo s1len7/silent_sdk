@@ -75,7 +75,9 @@ def read_ssh_status(config_path):
 
 
 def build_status(config_path, force=False):
-    return core.build_status(config_path, force=force, base_dir=HERE)
+    # /api/status는 5초마다 폴링되므로 overview를 강제로 다시 조회하지 않는다(캐시값 사용).
+    return core.build_status(config_path, force=force, base_dir=HERE,
+                             include_overview=False)
 
 
 def load_auth(path):

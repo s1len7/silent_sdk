@@ -325,7 +325,34 @@ def refresh_overview():
     return data
 
 
-def overview():
+def _store_overview(fresh):
+    # 조회가 일시 실패해 빈 목록이 오면 이전 목록을 유지한다 (깜빡임 방지)
+    with _lock:
+        old = _overview["data"]
+        if old.get("tasks") and not fresh.get("tasks"):
+            fresh["tasks"] = old["tasks"]
+        if old.get("processes") and not fresh.get("processes"):
+            fresh["processes"] = old["processes"]
+        _overview["data"] = fresh
+        _overview["at"] = time.monotonic()
+    return fresh
+
+
+def overview(force=False):
+    """대시보드 스냅샷. force=True면 10초 캐시를 기다리지 않고 지금 다시 조회한다.
+
+    force=True는 [R] 같은 명시적 새로고침에서만 쓴다. 일반 폴링(force=False)은
+    캐시를 바로 돌려주고, 10초 넘게 오래됐을 때만 백그라운드로 갱신하므로
+    응답을 늦추지 않는다.
+    """
+    if force:
+        try:
+            fresh = refresh_overview()
+        except Exception:
+            with _lock:
+                _overview["at"] = time.monotonic()
+                return _overview["data"]
+        return _store_overview(fresh)
     now = time.monotonic()
     with _lock:
         stale = now - _overview["at"] > 10
@@ -336,16 +363,7 @@ def overview():
     if spawn:
         def work():
             try:
-                fresh = refresh_overview()
-                with _lock:
-                    # 조회가 일시 실패해 빈 목록이 오면 이전 목록을 유지한다 (깜빡임 방지)
-                    old = _overview["data"]
-                    if old.get("tasks") and not fresh.get("tasks"):
-                        fresh["tasks"] = old["tasks"]
-                    if old.get("processes") and not fresh.get("processes"):
-                        fresh["processes"] = old["processes"]
-                    _overview["data"] = fresh
-                    _overview["at"] = time.monotonic()
+                _store_overview(refresh_overview())
             except Exception:
                 with _lock:
                     _overview["at"] = time.monotonic()
@@ -406,7 +424,7 @@ def build_status(config_path, force=False, base_dir=None, include_overview=True)
         "services": out,
         "sandbox": _core().sandbox_entry(
             procs, tasks.get(_core().SANDBOX_TASK, "")),
-        "overview": overview(),  # 캐시된 값이라 include_overview와 무관하게 채운다 (빈 목록 캐시 덮어쓰기 방지)
+        "overview": overview(force=include_overview),  # include_overview=True([R])면 지금 다시 조회한다
         "ssh": read_ssh_status(config_path, base_dir=base_dir),
         "at": int(time.time()),
     }
