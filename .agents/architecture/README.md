@@ -44,6 +44,7 @@
 | [muse-current-scheduler.md](muse/current-scheduler.md) | Muse 현재 Slack 확인 스케줄러 스펙 |
 | [muse-agent-operating-principles.md](muse/agent-operating-principles.md) | 다른 에이전트에 전파 적용 가능한 Muse 운용 원칙 |
 | [pickle.md](pickle.md) | Pickle 런타임 제약 및 Slack 폴링 구조 |
+| [pickle-ui.md](pickle-ui.md) | Pickle 앱 UI(GUI) 기능 표 — 화면 경로·공식 확인/[미확인] 항목 |
 
 ## 3. 인프라·워크스페이스·로그 설계
 
