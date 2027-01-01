@@ -110,7 +110,8 @@
 - **장비 전역 경로**: 장비·사용자 전역 설정·캐시·훅(`~/.claude/`, `~/.ssh/`, `~/.config/` 등)은 **`$HOME` 기준**으로 쓴다 (Windows PowerShell은 `$HOME` 또는 `$env:USERPROFILE`).
 - **저장소 내부 경로 (`SILENT_SDK_DIR`)**: 저장소 안 리소스(`tools/...`, `devices/...`)를 참조하는 스크립트(신규 작성·리팩토링 대상)는 기본값을 **`$HOME/silent_sdk/`**로 두고, 예외 환경에서만 환경변수 **`SILENT_SDK_DIR`**로 재정의한다.
   - **해석 순서**: `SILENT_SDK_DIR`가 있으면 최우선, 없으면 `$HOME/silent_sdk/` (PowerShell은 `$env:SILENT_SDK_DIR` → `$HOME`/`$env:USERPROFILE` 아래 `silent_sdk`).
-  - **재정의 대상**: 다른 드라이브·임시 클론(`tmp/silent_sdk_*`)·CI처럼 기본값과 다른 위치에서 실행할 때만 쓴다. CI에서는 `SILENT_SDK_DIR="$GITHUB_WORKSPACE"`로 지정한다.
+  - **sudo 실행**: `sudo`는 `HOME`을 `/root`로 바꾸므로, `SUDO_USER`가 있으면 그 사용자 홈(`getent passwd "$SUDO_USER"`의 홈) 아래 `silent_sdk`를 기본값으로 삼는다(`devices/pi4-2gb/setup.sh` 방식). `sudo`는 사용자 지정 환경변수를 넘기지 않으므로 재정의는 `sudo SILENT_SDK_DIR=/path/to/silent_sdk bash ...`처럼 명령 앞에 붙여 넘긴다.
+  - **재정의 대상**: 다른 드라이브·임시 클론(`tmp/silent_sdk_*`)·CI처럼 기본값과 다른 위치에서 실행할 때만 쓴다. CI에서는 `export SILENT_SDK_DIR="$GITHUB_WORKSPACE"`(또는 워크플로 `env:`의 `${{ github.workspace }}`)처럼 실행 스크립트에 전달되게 지정한다.
   - **기본값은 한 곳에서만 계산**: 같은 경로 계산을 스크립트마다 복붙하지 말고 공통 상수·헬퍼 1곳에 둔다.
 - **금지·회피**:
   - 깊은 형제 상대경로(`..\silent-log`, `..\..\bw-session` 등)를 새로 쓰지 않는다. 자기 스크립트 폴더 안의 리소스만 스크립트 위치 기준 상대경로로 쓴다.
