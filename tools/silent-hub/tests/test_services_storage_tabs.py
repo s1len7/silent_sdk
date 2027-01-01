@@ -290,12 +290,17 @@ class ServicesTuiLoopTest(unittest.TestCase):
             cfg = Path(tmp) / "tray-config.json"
             cfg.write_text(json.dumps({"appName": "silent-hub", "services": [],
                                        "tui": {"theme": "crt-green"}}), encoding="utf-8")
-            (Path(tmp) / "tray-status.log").write_text(
-                "\n".join(f"tray log {i}" for i in range(1, 9)) + "\n", encoding="utf-8")
             # Storage 스캔 대상은 작은 임시 폴더로 고정한다(실제 저장소 스캔 방지)
             repo = Path(tmp) / "repo"
             (repo / "tools").mkdir(parents=True)
             (repo / "tools" / "a.txt").write_bytes(b"x" * 100)
+            # 실행 로그 정본은 저장소 tmp/logs/*.log다(옛 tray-status.log는 읽지 않는다)
+            logs_dir = repo / "tmp" / "logs"
+            logs_dir.mkdir(parents=True)
+            (logs_dir / "tray-events.log").write_text(
+                "\n".join(f"tray log {i}" for i in range(1, 9)) + "\n", encoding="utf-8")
+            (Path(tmp) / "tray-status.log").write_text("legacy log should not be read\n",
+                                                         encoding="utf-8")
             ts = os.terminal_size((100, 30))
             vw, vh = tui._viewport_size(ts)
             lay = tui.app_shell_layout(vw, vh, show_menu_bar=True, show_tab_bar=True, show_status_bar=True)
@@ -329,6 +334,7 @@ class ServicesTuiLoopTest(unittest.TestCase):
             with mock.patch.object(tui, "_read_key", side_effect=lambda timeout=0.0: next(key_it)), \
                     mock.patch.object(tui, "last_mouse_position", side_effect=lambda: next(click_it)), \
                     mock.patch.object(tui, "repo_size_root", return_value=repo), \
+                    mock.patch.object(core, "_runtime_tmp_dir", return_value=repo / "tmp"), \
                     mock.patch.object(tui, "_detect_ime_lang", return_value="EN"), \
                     mock.patch.object(tui.shutil, "get_terminal_size", return_value=ts), \
                     mock.patch.object(core, "build_status", return_value=status_stub), \
@@ -362,6 +368,9 @@ class ServicesTuiLoopTest(unittest.TestCase):
         for i in range(4, 9):
             self.assertIn(f"tray log {i}", after_log)
         self.assertNotIn("tray log 3", after_log)
+        # tmp/logs/*.log에서 읽고 옛 tray-status.log는 무시한다
+        self.assertIn("[tray-events.log]", after_log)
+        self.assertNotIn("legacy log should not be read", after_log)
         # 필터 적용: FILTER /svc-b 표시 + svc-b만 남고 svc-a는 사라진다
         filtered = [f for f in services_frames if "FILTER /svc-b" in f and "필터 적용" in f]
         self.assertTrue(filtered)

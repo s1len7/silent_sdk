@@ -213,8 +213,10 @@ class RenderAppShellTest(unittest.TestCase):
     def test_status_bar_fields_and_hint(self):
         lines = _plain(self._render(120, 24, True, hint="r:refresh"))
         status = lines[-1]
-        for needle in ("◀/▶ 전환", f"1-{len(tui.APP_SHELL_TABS)} 탭", "LISTENING", "ega", "builtin", "r:refresh"):
+        for needle in ("◀/▶ 전환", f"1-{min(9, len(tui.APP_SHELL_TABS))} 탭", "LISTENING", "ega", "builtin", "r:refresh"):
             self.assertIn(needle, status)
+        # TUI 숫자키는 1~9만 동작한다: 11탭 전체를 안내하지 않는다
+        self.assertNotIn("1-11 탭", status)
         self.assertRegex(status, r"\b\d{2}:\d{2}\b")
         self.assertEqual(tui._disp_width(lines[-1]), 120)
         # 좁은 폭에서도 안전 클립(넘침 0)

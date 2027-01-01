@@ -48,12 +48,17 @@ class FakeLabelRemovalTest(unittest.TestCase):
         self.assertEqual(line.count("·"), 1)  # 시계와 상태 구분점 하나만
 
     def test_hint_and_voice_footer_have_no_mode_keys(self):
-        self.assertEqual(tui.SS_HINT_SUFFIX, "[Space]상태 [r]레인 [Esc]복귀")
+        self.assertEqual(tui.SS_HINT_SUFFIX, "[r]레인 [Esc]복귀")
         self.assertNotIn("오브", tui.SS_HINT_SUFFIX)
+        self.assertNotIn("Space", tui.SS_HINT_SUFFIX)
         self.assertNotIn("1/2/3", tui.SS_HINT_SUFFIX)
         self.assertNotIn("모드", tui.SS_HINT_SUFFIX)
         self.assertNotIn("1/2/3", tui.VOICE_FOOTER)
         self.assertNotIn("모드", tui.VOICE_FOOTER)
+        # 삭제된 오브 토글·무동작 키 안내를 Voice HUD 하단에 남기지 않는다
+        self.assertNotIn("[a]", tui.VOICE_FOOTER)
+        self.assertNotIn("오브", tui.VOICE_FOOTER)
+        self.assertNotIn("Space", tui.VOICE_FOOTER)
         frame = tui.render_screensaver_frame(width=120, height=30, frame_no=0, color=False)
         self.assertEqual(frame.splitlines()[-1].strip(), tui.SS_HINT_SUFFIX)
 

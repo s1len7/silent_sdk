@@ -61,25 +61,6 @@ def repo_size_listing(tree, rel_parts=(), include_git=False, sort_by="size"):
     return display_total, cur_total, items, git_size
 
 
-def repo_size_summary(tree, fmt_fn=None, repo_name="repo", scanning=False):
-    """저장소 용량 요약 1줄용 데이터(TUI·웹·API 공통 단일 정본, 전환 호환으로 유지)."""
-    if fmt_fn is None:
-        fmt_fn = lambda n: f"{n}B"
-    display_total, cur_total, items, git_size = repo_size_listing(
-        tree, rel_parts=(), include_git=False, sort_by="size")
-    top = [{"name": name, "size": size, "text": fmt_fn(size)}
-           for name, size, _is_dir in items[:3]]
-    return {
-        "repo": repo_name,
-        "total": display_total,
-        "total_text": fmt_fn(display_total),
-        "git": git_size,
-        "git_text": fmt_fn(git_size),
-        "top": top,
-        "scanning": bool(scanning),
-    }
-
-
 def render_repo_size_frame(
     tree,
     rel_parts=(),
@@ -92,8 +73,12 @@ def render_repo_size_frame(
     fmt_fn=None,
     width=78,
     height=24,
+    message="",
 ):
-    """Render an ncdu-style drilldown frame for repository size."""
+    """Render an ncdu-style drilldown frame for repository size.
+
+    message가 있으면 하단 안내 줄을 대신해 알림을 보여 준다(page 프레임과 같은 규칙).
+    """
     if fmt_fn is None:
         fmt_fn = lambda n: f"{n}B"
     width, height = _clamp_size(width, height)
@@ -148,5 +133,5 @@ def render_repo_size_frame(
         hint = " [↑↓/jk] 이동 [Enter/l] 열기 [Bksp/h] 상위 [g] .git [t] 정렬 [r] 스캔 [Esc/q] Services"
     else:
         hint = "[↑↓] 이동 [Enter] 열기 [Bksp] 상위 [g] .git [t] 정렬 [r] 스캔 [Esc/q] Services"
-    lines.append(_clip(hint, inner_w))
+    lines.append(_clip(message or hint, inner_w))
     return "\n".join(lines)

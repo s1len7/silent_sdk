@@ -31,8 +31,11 @@ SETTINGS_ROWS = ("theme", "rain", "voice", "prevView", "nextView")
 
 def render_settings_frame(width=78, height=24, *, theme=None, theme_name=None,
                           rain=True, voice_backend="", keybindings=None, color=None,
-                          selected=0, capture=None):
-    """TUI Settings 탭: j/k 선택, Enter/Space 변경 (저장은 core 정본 재사용)."""
+                          selected=0, capture=None, message=""):
+    """TUI Settings 탭: j/k 선택, Enter/Space 변경 (저장은 core 정본 재사용).
+
+    message가 있으면 값 목록 아래 안내 줄로 보여 준다(변경·실패 알림).
+    """
     pal = _theme_palette(theme)
     color_on = _use_color(color)
     border_code = _fg_code(pal["border"])
@@ -47,7 +50,10 @@ def render_settings_frame(width=78, height=24, *, theme=None, theme_name=None,
         f"Next key    {kb.get('nextView')}",
     ]
     rows = [("> " if i == selected else "  ") + v for i, v in enumerate(values)]
-    rows += ["", "j/k 선택 · Enter/Space 변경" + (" · 새 키를 누르세요" if capture else "")]
+    rows += [""]
+    if message:
+        rows.append(str(message))
+    rows.append("j/k 선택 · Enter/Space 변경" + (" · 새 키를 누르세요" if capture else ""))
     lines = [_box_rule("╭", "─", "╮", inner_w, color_on, border_code)]
     for row in rows:
         lines.append(_box_line(_clip(row, inner_w), inner_w, color_on, border_code))
@@ -240,7 +246,10 @@ def render_app_shell(
         now_hm = datetime.datetime.now().strftime("%H:%M")
         state_s = str(state or "IDLE")
         voice_s = str(voice_backend or "-")
-        status_text = f"◀/▶ 전환 · 1-{len(APP_SHELL_TABS)} 탭 · {state_s} · {_app_shell_theme_name(theme)} · {voice_s} · {now_hm}"
+        # 숫자키 바로 가기는 TUI에서 1~9만 동작한다(10·11 탭은 ←/→·Shift+→·탭 클릭).
+        # 웹은 VIEWS 길이만큼 1~11 숫자키가 있지만 render_app_shell은 콘솔 TUI 전용이다.
+        num_tabs = min(9, len(APP_SHELL_TABS))
+        status_text = f"◀/▶ 전환 · 1-{num_tabs} 탭 · {state_s} · {_app_shell_theme_name(theme)} · {voice_s} · {now_hm}"
         if hint:
             status_text += f" · {hint}"
         status_text = _pad(_clip(" " + status_text, width), width)

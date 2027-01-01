@@ -680,7 +680,7 @@ def _vui_renderer():
 def render_nexus_frame(width=78, height=24, frame_no=0, names=None, color=None,
                        voice_state="PROCESSING", show_orb=True, show_rain=True, fps=None,
                        chat_log=None, chat_input="", minimized=False, focused=True,
-                       version=None, art_lines=None, theme=None,
+                       version=None, theme=None,
                        sys_info=None, sys_minimized=False, chat_height=None,
                        voice_level=None, voice_bands=None):
     """Nexus: 위쪽 VUI(오브+코드레인), 아래쪽 채팅 패널(완전한 박스 프레임).
@@ -722,10 +722,12 @@ def render_nexus_frame(width=78, height=24, frame_no=0, names=None, color=None,
     lay = nexus_chat_layout(width, height, minimized, chat_height=chat_height)
     width, height = lay["width"], lay["height"]
     chat_h, vui_h = lay["chat_h"], lay["vui_h"]
+    # VUI 하단 힌트(hint="")는 Nexus에서 그리지 않는다: 화면별 키 안내는 채팅 입력줄의
+    # NEXUS_BLUR_HINT가 맡고, [Space]상태·[Esc]복귀 같은 스크린세이버 전용 키는 Nexus에서 무동작이다.
     top = _vui_renderer()(width=width, height=vui_h, frame_no=frame_no,
                                    names=names, color=color, voice_state=voice_state,
                                    show_orb=show_orb, show_rain=show_rain, fps=fps, version=version,
-                                   art_lines=art_lines, theme=pal, voice_level=orb_arg)
+                                   theme=pal, voice_level=orb_arg, hint="")
     # VUI 최소 높이(12)보다 낮은 터미널에서도 채팅 바가 잘리지 않게 줄 수를 맞춘다
     top_lines = top.split("\n")[:vui_h]
     if top_lines:
