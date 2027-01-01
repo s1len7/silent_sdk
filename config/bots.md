@@ -98,6 +98,7 @@
 | 채널 기록 조회(도구) | — | `slack-history.ps1`의 `Get-SlackHistory`로 채널 · 스레드 기록 조회 | `CLINE_SLACK_BOT_TOKEN`(앱 삭제로 현재 무효) | `tools/silent-hub/agent-bridge/slack/slack-history.ps1` |
 
 - 2026-12-27에 Slack 앱을 `Relay`와 `Hermes`만 남기고 정리했다. Cline · Muse · Pickle · DuckChat 전용 앱(`@Cline_Bot` 등)은 삭제했으므로 전용 프로필(`--profile cline` 등)은 가동하지 않는다. 프로필 코드와 래퍼는 남아 있으나 토큰이 없어 동작하지 않으며, 삭제한 봇을 되살리지 않는다.
+- `@Hermes_Bot`은 2026-12-27 정리 때 남은 레거시가 아니라 의도적으로 유지하는 현역 운영 봇이다. `@Relay /hermes`로도 호출할 수 있지만, `agent-bridge`를 거치지 않고 Hermes 게이트웨이가 직접 Socket Mode로 수신(자체 세션 · 편한 바로 멘션)하는 구조가 다르므로 유지한다.
 - 전용 프로필용으로 이름만 있는 미발급 토큰: `JUNIE_SLACK_BOT_TOKEN`/`JUNIE_SLACK_APP_TOKEN`, `FREEBUFF_SLACK_BOT_TOKEN`/`FREEBUFF_SLACK_APP_TOKEN`, `OPENCODE_SLACK_BOT_TOKEN`/`OPENCODE_SLACK_APP_TOKEN`, `PICKLE_SLACK_BOT_TOKEN`/`PICKLE_SLACK_APP_TOKEN`.
 
 ---
