@@ -95,23 +95,28 @@ class LoadTuiKeybindingsTest(unittest.TestCase):
 
 class ViewOrderTest(unittest.TestCase):
     def test_view_order_constants(self):
-        # 4탭(Nexus·Monitor·M11·Settings) 순환. Storage는 Monitor 안 하위 뷰다.
-        self.assertEqual(core.VIEW_ORDER, ("nexus", "monitor", "m11", "settings"))
+        # 9탭(Nexus·Monitor·Services·SSH·Tasks·Agents·M11·Macros·Settings) 순환.
+        # Storage는 Monitor 안 하위 뷰다.
+        self.assertEqual(core.VIEW_ORDER,
+                         ("nexus", "monitor", "services", "ssh", "tasks", "agents",
+                          "m11", "macros", "settings"))
         self.assertNotIn("repo_size", core.VIEW_ORDER)
         self.assertNotIn("screensaver", core.VIEW_ORDER)
 
     def test_forward_cycle_wraps_end_to_start(self):
         seq = [core.step_view("nexus", 1, core.VIEW_ORDER)]
-        for _ in range(3):
+        for _ in range(len(core.VIEW_ORDER) - 1):
             seq.append(core.step_view(seq[-1], 1, core.VIEW_ORDER))
-        self.assertEqual(seq, ["monitor", "m11", "settings", "nexus"])
+        self.assertEqual(seq, ["monitor", "services", "ssh", "tasks", "agents",
+                              "m11", "macros", "settings", "nexus"])
         self.assertEqual(core.step_view("settings", 1), "nexus")
 
     def test_backward_cycle_wraps_start_to_end(self):
         self.assertEqual(core.step_view("nexus", -1), "settings")
         self.assertEqual(core.step_view("monitor", -1), "nexus")
-        self.assertEqual(core.step_view("m11", -1), "monitor")
-        self.assertEqual(core.step_view("settings", -1), "m11")
+        self.assertEqual(core.step_view("services", -1), "monitor")
+        self.assertEqual(core.step_view("macros", -1), "m11")
+        self.assertEqual(core.step_view("settings", -1), "macros")
 
     def test_unknown_view_falls_back_to_first(self):
         self.assertEqual(core.step_view("nope", 1), "nexus")
@@ -272,9 +277,9 @@ class WebViewSwitchTest(unittest.TestCase):
 
     def test_ss_views_have_no_screensaver_and_match_tab_buttons(self):
         # 숫자키 n은 SS.views[n-1]을 setView하므로 views는 실제 data-view 버튼과 1:1이어야 한다
-        ss = self._ss(tui_page.page_html(8777))
-        page = tui_page.build_page_source()
-        buttons = re.findall(r'<button[^>]*data-view="([^"]+)"', page)
+        html = tui_page.page_html(8777)
+        ss = self._ss(html)
+        buttons = re.findall(r'<button[^>]*data-view="([^"]+)"', html)
         self.assertNotIn("screensaver", ss["views"])
         self.assertTrue(buttons)
         self.assertEqual(ss["views"], buttons)
@@ -325,12 +330,14 @@ class TuiWiringTest(unittest.TestCase):
         self.assertIn("nexus_allows_view_switch(nexus_focused, nexus_minimized)", src)
         self.assertIn('core.step_view("nexus", step)', src)
         self.assertIn('core.step_view("screensaver", step)', src)
-        self.assertIn('cur_view = ("settings" if settings_view else "m11" if m11_view else "monitor")', src)
+        self.assertIn('cur_view = (page_view or ("macros" if macros_view else "settings" if settings_view',
+                      src)
         self.assertIn('apply_view(core.step_view(cur_view, step))', src)
-        # Storage는 Monitor 안에서 d/클릭으로 열고 ←/→는 4탭을 돈다
+        # Storage는 Monitor 안에서 d/클릭으로 열고 ←/→는 9탭을 돈다
         self.assertIn('APP_SHELL_VIEW_ALIASES', src)
         self.assertEqual([t["view"] for t in tui.APP_SHELL_TABS],
-                         ["nexus", "monitor", "m11", "settings"])
+                         ["nexus", "monitor", "services", "ssh", "tasks", "agents",
+                          "m11", "macros", "settings"])
         # repo_size 뷰: ←/→는 화면 전환, 폴더 이동은 Enter/l·Backspace/h 유지
         self.assertIn('elif kl in ("enter", "l") and entries:', src)
         self.assertIn('elif kl in ("h", "backspace") and repo_path_parts:', src)

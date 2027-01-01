@@ -36,7 +36,7 @@ spec.loader.exec_module(monitor_server)
 
 TOKEN = "test-tabs-token"  # secret-ok
 PAGE = tui_page.build_page_source()
-FINAL_VIEWS = ["nexus", "main", "m11", "settings"]
+FINAL_VIEWS = ["nexus", "main", "services", "ssh", "tasks", "agents", "m11", "macros", "settings"]
 
 
 def _tui_source(base):
@@ -46,7 +46,7 @@ def _tui_source(base):
     """
     files = [base / "tui.py"] + sorted(base.glob("tui_*.py"))
     return "\n".join(path.read_text(encoding="utf-8") for path in files)
-FINAL_LABELS = ["Nexus", "Monitor", "M11", "Settings"]
+FINAL_LABELS = ["Nexus", "Monitor", "Services", "SSH", "Tasks", "Agents", "M11", "Macros", "Settings"]
 
 
 def _ss(html):
@@ -72,11 +72,15 @@ def _write_config(path: Path, **tui):
 
 class TabLayoutTest(unittest.TestCase):
     def test_ss_views_match_final_tab_buttons_in_order(self):
-        ss = _ss(tui_page.page_html(8777, str(HERE / "tray-config.json")))
+        html = tui_page.page_html(8777, str(HERE / "tray-config.json"))
+        ss = _ss(html)
         self.assertEqual(ss["views"], FINAL_VIEWS)
-        buttons = re.findall(r'<button[^>]*data-view="([^"]+)"[^>]*>([^<]+)</button>', PAGE)
+        buttons = re.findall(r'<button[^>]*data-view="([^"]+)"[^>]*>([^<]+)</button>', html)
         self.assertEqual([b[0] for b in buttons], FINAL_VIEWS)
         self.assertEqual([b[1] for b in buttons], FINAL_LABELS)
+        import tui
+        self.assertEqual(FINAL_LABELS, [t["label"] for t in tui.APP_SHELL_TABS])
+        self.assertEqual(FINAL_VIEWS, ["main" if v == "monitor" else v for v in core.VIEW_ORDER])
 
     def test_gui_monitor_tab_is_removed_everywhere(self):
         self.assertNotIn('data-view="monitor"', PAGE)
@@ -90,7 +94,7 @@ class TabLayoutTest(unittest.TestCase):
         self.assertIn("e.key <= String(VIEWS.length)", PAGE)
         self.assertNotIn("e.key <= '5'", PAGE)
         self.assertNotIn("e.key <= '6'", PAGE)
-        self.assertEqual(len(FINAL_VIEWS), 4)
+        self.assertEqual(len(FINAL_VIEWS), len(core.VIEW_ORDER))
 
     def test_chat_tab_is_removed_everywhere(self):
         ss = _ss(tui_page.page_html(8777, str(HERE / "tray-config.json")))
@@ -105,7 +109,7 @@ class TabLayoutTest(unittest.TestCase):
         # TUI 앱 쉘 탭에도 chat이 없다
         import tui
         views = [t["view"] for t in tui.APP_SHELL_TABS]
-        self.assertEqual(views, ["nexus", "monitor", "m11", "settings"])
+        self.assertEqual(views, list(core.VIEW_ORDER))
         self.assertNotIn("chat", views)
         self.assertNotIn('{"view": "chat"', (HERE / "tui.py").read_text(encoding="utf-8"))
         for doc in ((HERE / "README.md"), (HERE / "web" / "README.md"), (HERE / "AGENTS.md")):
@@ -140,13 +144,37 @@ class TabLayoutTest(unittest.TestCase):
 
     def test_monitor_tab_holds_folded_gui_monitor_features(self):
         main = PAGE[PAGE.index('<div id="main">'):PAGE.index('<div id="m11">')]
-        for needle in ('id="tuiAuthBanner"', 'id="monUpd"', 'id="monUpdBtn"', 'id="monUpdMsg"',
-                       'id="monList"', 'id="monSsh"', 'id="monTasks"', 'id="monProcs"'):
+        for needle in ('id="tuiAuthBanner"', 'id="monUpd"', 'id="monUpdBtn"', 'id="monUpdMsg"'):
             self.assertIn(needle, main, needle)
-        self.assertIn("서비스 제어", main)
-        self.assertIn("장비별 SSH 상태", main)
-        self.assertIn("예약 작업", main)
-        self.assertIn("에이전트 프로세스", main)
+        # 서비스·SSH·예약 작업·프로세스 표는 별도 TUI 페이지(tui_pages.py)가 그린다
+        import tui
+        import tui_pages
+        self.assertEqual(tui_pages.PAGE_TITLES, {
+            "services": "서비스 제어", "ssh": "장비별 SSH 상태",
+            "tasks": "예약 작업", "agents": "에이전트 프로세스"})
+        status = {
+            "services": [{"name": "svc-a", "alive": True, "port": 8080, "portOk": True, "pids": [11]}],
+            "ssh": {"state": "fresh", "devices": [{"name": "desktop", "ok": True, "ms": 12}]},
+            "overview": {
+                "tasks": [{"name": "nightly", "state": "Running", "last": "1m"}],
+                "processes": [{"name": "proc-a", "pid": 2, "mem": 3}],
+            },
+        }
+        for view, title in tui_pages.PAGE_TITLES.items():
+            self.assertIn(f"[{title}]", tui.ANSI_RE.sub(
+                "", tui_pages.render_page_frame(view, status, width=100, height=20, color=False)))
+        self.assertIn("svc-a", tui.ANSI_RE.sub(
+            "", tui_pages.render_page_frame("services", status, color=False)))
+        self.assertIn("desktop", tui.ANSI_RE.sub(
+            "", tui_pages.render_page_frame("ssh", status, color=False)))
+        self.assertIn("nightly", tui.ANSI_RE.sub(
+            "", tui_pages.render_page_frame("tasks", status, color=False)))
+        self.assertIn("proc-a", tui.ANSI_RE.sub(
+            "", tui_pages.render_page_frame("agents", status, color=False)))
+        # tui.py 메인 루프가 page_view를 render_page_frame으로 그린다
+        src = _tui_source(HERE)
+        self.assertIn("render_page_frame(page_view, status,", src)
+        self.assertIn("page_view = view_name if view_name in PAGE_TITLES else None", src)
         self.assertIn("Settings 탭에서 로그인", PAGE)
         self.assertIn("fetch('/api/status')", PAGE)
         self.assertIn("fetch('/api/update-check')", PAGE)
@@ -156,7 +184,9 @@ class TabLayoutTest(unittest.TestCase):
         self.assertNotIn("refreshTuiCtl", PAGE)
 
     def test_settings_tab_holds_all_unified_controls(self):
-        settings = PAGE[PAGE.index('<div id="settings">'):PAGE.index("<script>", PAGE.index('<div id="settings">'))]
+        # 테마 버튼은 page_html()이 __THEME_BUTTONS__ 자리표시자에 채운다
+        html = tui_page.page_html(8777)
+        settings = html[html.index('<div id="settings">'):html.index("<script>", html.index('<div id="settings">'))]
         for needle in ('id="setThemes"', 'data-set-theme="crt-green"', 'data-set-theme="ega"',
                        'data-set-theme="codec"', 'id="setVoice"', 'data-voice="builtin"',
                        'data-voice="glassist"', 'id="setPrevView"', 'id="setNextView"',
@@ -577,7 +607,8 @@ class M11PageWiringTest(unittest.TestCase):
         self.assertIn("F8/Alt-D", sec)
 
     def test_m11_wiring_uses_single_api_and_theme_colors(self):
-        self.assertIn("data-view=\"m11\"", PAGE)
+        # data-view 버튼은 page_html()이 __VIEW_TABS__ 자리표시자에 채운다
+        self.assertIn('data-view="m11"', tui_page.page_html(8777))
         self.assertIn("fetch('/api/m11/list?'", PAGE)
         self.assertIn("m11SwitchPanel", PAGE)
         self.assertIn("e.key === 'Tab'", PAGE)

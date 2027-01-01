@@ -33,28 +33,31 @@ def _ss(html):
 
 class FourTabLayoutTest(unittest.TestCase):
     def test_web_tabs_are_four_without_storage(self):
-        buttons = re.findall(r'<button[^>]*data-view="([^"]+)"[^>]*>([^<]+)</button>', PAGE)
-        self.assertEqual([b[0] for b in buttons], ["nexus", "main", "m11", "settings"])
-        self.assertEqual([b[1] for b in buttons], ["Nexus", "Monitor", "M11", "Settings"])
-        ss = _ss(tui_page.page_html(8777))
-        self.assertEqual(ss["views"], ["nexus", "main", "m11", "settings"])
+        html = tui_page.page_html(8777)
+        buttons = re.findall(r'<button[^>]*data-view="([^"]+)"[^>]*>([^<]+)</button>', html)
+        # 웹 뷰 이름은 core.VIEW_ORDER의 monitor를 main으로 바꾼 것이다(Storage는 Monitor 하위)
+        expected = ["main" if v == "monitor" else v for v in core.VIEW_ORDER]
+        self.assertEqual([b[0] for b in buttons], expected)
+        self.assertEqual([b[1] for b in buttons], [t["label"] for t in tui.APP_SHELL_TABS])
+        ss = _ss(html)
+        self.assertEqual(ss["views"], expected)
         self.assertNotIn("repo", ss["views"])
-        # 숫자키는 VIEWS 길이(4)까지만 동작한다
+        # 숫자키는 VIEWS 길이(탭 수)까지만 동작한다
         self.assertIn("e.key <= String(VIEWS.length)", PAGE)
-        self.assertIn("VIEW_ORDER = (\"nexus\", \"monitor\", \"m11\", \"settings\")",
+        self.assertIn('VIEW_ORDER = ("nexus", "monitor", "services", "ssh", "tasks", "agents", '
+                      '"m11", "macros", "settings")',
                       (HERE / "core.py").read_text(encoding="utf-8"))
 
     def test_tui_cycle_order_matches_four_tabs(self):
-        self.assertEqual(core.VIEW_ORDER, ("nexus", "monitor", "m11", "settings"))
-        self.assertEqual([t["view"] for t in tui.APP_SHELL_TABS],
-                         ["nexus", "monitor", "m11", "settings"])
-        self.assertEqual(core.step_view("nexus", 1), "monitor")
-        self.assertEqual(core.step_view("monitor", 1), "m11")
-        self.assertEqual(core.step_view("m11", 1), "settings")
+        order = ("nexus", "monitor", "services", "ssh", "tasks", "agents", "m11", "macros", "settings")
+        self.assertEqual(core.VIEW_ORDER, order)
+        self.assertEqual([t["view"] for t in tui.APP_SHELL_TABS], list(order))
+        for cur, nxt in zip(order, order[1:] + order[:1]):
+            self.assertEqual(core.step_view(cur, 1), nxt)
         self.assertEqual(core.step_view("settings", 1), "nexus")
         src = _tui_source(HERE)
         for needle in ("def render_settings_frame(", "settings_view", "APP_SHELL_TABS",
-                       "cur_view = (\"settings\" if settings_view else \"m11\" if m11_view else \"monitor\")"):
+                       'cur_view = (page_view or ("macros" if macros_view else "settings" if settings_view'):
             self.assertIn(needle, src, needle)
 
     def test_monitor_storage_summary_and_detail_toggle_are_inside_monitor(self):
@@ -96,7 +99,7 @@ class LoadingBannerTest(unittest.TestCase):
     def test_web_shows_loading_until_monitor_data_arrives_and_spinner_advances(self):
         for needle in ("function showLoading()", "function hideLoading()",
                        "buildLoadingBanner()", "if (!monLoaded) showLoading(); else hideLoading();",
-                       "monLoaded = true;", "if (view === 'main') hideLoading();",
+                       "monLoaded = true;", "if (view !== 'main' || monLoaded) hideLoading();",
                        "loadingFrames", "loadingSpin", "classList.remove('hide')",
                        "classList.add('hide')"):
             self.assertIn(needle, PAGE, needle)
@@ -157,9 +160,16 @@ class MonitorMinimalWebToneTest(unittest.TestCase):
         page_css = PAGE[PAGE.index("<style>"):PAGE.index("</style>")]
         self.assertIn(".mrow { display:flex;", page_css)
         self.assertIn("background:transparent", page_css)
-        js = PAGE[PAGE.index("// Monitor 탭:"):PAGE.index("// Settings 탭:")]
-        self.assertIn("if (idx === tuiSel) list.append(monDetail(sv));", js)
-        self.assertIn("sel: idx === tuiSel,", js)
+        # 웹 Monitor의 선택 행 상세 DOM은 없어지고 TUI 모니터(tui_monitor.py)가 맡는다
+        monitor_py = (HERE / "tui_monitor.py").read_text(encoding="utf-8")
+        self.assertIn("# 선택된 항목만 상세/제어 안내를 한 줄로 보여 준다", monitor_py)
+        self.assertIn('sel_svc = shown[selected] if shown and 0 <= selected < len(shown) else None',
+                      monitor_py)
+        self.assertIn("detail_line = _c(_clip(\" \" + detail_plain, inner_w), "
+                      "_fg_code(pal[\"text_dim\"]), color_on)", monitor_py)
+        self.assertIn("if detail_line:", monitor_py)
+        self.assertIn("lines.append(_box_line(detail_line, inner_w, color_on, border_code))",
+                      monitor_py)
         self.assertIn("classList.toggle('on'", PAGE)
 
     def test_spectrum_default_follows_theme_palette(self):
