@@ -351,10 +351,17 @@ def run(args, api_factory=OciApi, notifier=send_alert, sleep=time.sleep):
         return 1
 
 
+def rotate_stdout_log():
+    """cron redirects stdout to ~/a1-capacity.log; keep the shared 1 MB x 3 / 14-day cap."""
+    log_path = os.environ.get("A1_CAPACITY_LOG") or str(pathlib.Path.home() / "a1-capacity.log")
+    silent_log.rotate_if_needed(log_path)
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description="Check OCI A1 capacity and alert on availability.")
     parser.add_argument("--dry-run", action="store_true", help="Skip OCI and Telegram network calls.")
     parser.add_argument("--dry-run-status", choices=("AVAILABLE", "UNAVAILABLE"), default="UNAVAILABLE")
+    rotate_stdout_log()
     return run(parser.parse_args(argv))
 
 

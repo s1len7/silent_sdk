@@ -65,10 +65,12 @@ $repo = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..')).Path
 $launcher = Join-Path $repo 'tools\happy\run-happy-daemon.ps1'
 $task = Get-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue
 $taskAction = if ($task) { $task.Actions | Select-Object -First 1 }
-$taskOk = $task -and $taskAction.Execute -match 'conhost' -and $taskAction.Arguments -like "*$launcher*"
+$taskOk = $task -and $taskAction.Execute -match 'conhost' -and $taskAction.Arguments -like "*$launcher*" -and
+    $task.Settings.RestartCount -eq 3 -and "$($task.Settings.RestartInterval)" -eq 'PT1M'
 if (-not $taskOk) {
     Register-AutostartTask -TaskName $taskName -Execute 'conhost.exe' `
-        -Argument "--headless powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$launcher`""
+        -Argument "--headless powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$launcher`"" `
+        -RestartCount 3 -RestartIntervalMinutes 1
     Write-LogConsole 'setup-happy-cli' 'Happy CLI autostart registered'
 }
 

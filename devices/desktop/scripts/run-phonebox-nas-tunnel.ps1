@@ -4,6 +4,8 @@
 # This wrapper restarts ssh itself whenever it exits, whatever the reason
 # (NAS reboot, sshd restart, network drop), and logs each exit.
 # Registered by setup-phonebox-nas-tunnel.ps1 in this folder.
+# Intentional exception to device-and-setup.md section 5: the tunnel must keep
+# reconnecting after a NAS reboot or network drop, so this loop never gives up.
 
 $ErrorActionPreference = 'Continue'
 

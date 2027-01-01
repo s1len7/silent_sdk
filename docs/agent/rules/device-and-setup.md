@@ -91,6 +91,14 @@
 - **Fail-fast 타임아웃 기본값**: 외부 경계 호출마다 제한 시간을 걸고 기본값은 아래 표를 따른다. 더 긴 시간이 필요한 작업은 호출부에서 상향을 명시(`timeout_s` 파라미터·설정·주석)하고, 암묵적인 무제한 대기는 금지한다.
 - **로그 보관·회전 상한**: 상시 장치·서비스 로그는 파일당 **1 MB**에 닿으면 회전하고 회전본을 **3개**(로그당 최대 약 4 MB)까지 유지하며, 회전본은 **14일**이 지나면 삭제한다. 1 MB·3개·14일은 `tools/silent-log` 세 구현(`silent_log.py`의 `MAX_LOG_BYTES`·`LOG_KEEP`·`LOG_KEEP_DAYS`, PowerShell `Write-LogfmtFile`, bash `logfmt_file`)이 같은 기준으로 회전·삭제한다. 감사 로그처럼 문서에 정한 보관 기간이 있으면 그 기간이 위 기본값(회전본 3개·14일 삭제)보다 우선한다. `bridge.log`·`install-steps.log`처럼 계속 커지는 로그를 상한 없이 두지 않는다.
 
+- **의도적 예외**: 아래는 위 상한의 예외로 인정한다. 새 예외를 만들면 이 목록과 `tests/test_resilience_caps.py`의 예외 목록에 사유를 함께 적는다.
+  - `devices/desktop/scripts/run-phonebox-nas-tunnel.ps1`: conhost가 자식 종료 코드를 잃어 Task Scheduler 재시작이 동작하지 않으므로, NAS 재부팅·네트워크 단절 뒤에도 ssh 터널을 5초 간격으로 계속 재연결해야 한다(각 시도는 새 연결이라 실패 횟수로 누적하지 않음).
+  - `devices/pi4-display/scripts/setup_bluetooth_speaker_bridge.sh`의 `reconnect.sh`: 스피커가 끊길 때마다 30초 간격으로 다시 연결하는 재연결 감시 루프.
+  - `tools/silent-hub/youtube/youtube-ad-skip.ps1`: 창을 주기적으로 폴링하는 감시 루프(재시작 루프 아님).
+  - `tools/silent-hub/platform-windows/tray-status.ps1`의 모듈 감독: `pollSeconds` 간격으로 죽은 하위 모듈을 다시 띄우는 의도적 자가 복구이며, Monitor에서 수동 중지한 모듈(`stopped-*.flag`)은 다시 띄우지 않는다.
+  - `devices/silent-oracle-1/projects/kakao-bot-worker/worker.py`: 감사 로그는 README에 정한 90일 보관(`LOG_RETENTION_DAYS`)이 회전본 14일 기본값보다 우선한다.
+  - `devices/imac-27-2019/scripts/setup_codyssey_proxy.sh`의 `proxy.log`: launchd `StandardOutPath`는 회전 기능이 없어 third-party uvicorn(warning 수준) 출력을 그대로 받는다.
+
 | 호출 대상 | 기본 제한 시간 |
 | --- | --- |
 | 내부·루프백 HTTP | `1s` |
