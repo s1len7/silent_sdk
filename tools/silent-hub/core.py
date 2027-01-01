@@ -242,6 +242,13 @@ VIEW_ORDER = ("nexus", "monitor", "services", "ssh", "tasks", "agents", "scrcpy"
 import platform_ops  # noqa: E402
 
 get_platform_adapter = platform_ops.get_platform_adapter
+platform_key = platform_ops.platform_key
+PlatformUnsupportedError = platform_ops.PlatformUnsupportedError
+resolve_powershell = platform_ops.resolve_powershell
+run_powershell = platform_ops.run_powershell
+terminate_process = platform_ops.terminate_process
+open_web_widget = platform_ops.open_web_widget
+restart_tray = platform_ops.restart_tray
 find_listening_ports = platform_ops.find_listening_ports
 iter_processes = platform_ops.iter_processes
 has_psutil = platform_ops.has_psutil

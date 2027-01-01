@@ -10,6 +10,23 @@ Windows 데스크톱 채팅 앱(`Pickle`, `Muse`, `ChatGPT`, `Claude` 등)을 **
 - `profiles/`: 앱별 셀렉터·규칙 JSON (`muse.json`, `pickle.json`, `kakao.json`)
 - `agent_aliases.py`: 창 제목 별칭 정본(`config/agent-aliases.json`) 로더. 한·영 이름(`Pickle`/`피클` 등) 매칭에만 쓴다
 - `backends/kakao_win32.py`: 카카오톡 전용 읽기 전용 백엔드 (agent-kakao MIT 기반, 출처는 파일 머리말)
+- `window_probe.py`: 창 캡션(제목) 조회·검색 크로스플랫폼 어댑터
+- `caption_posix.py`: POSIX 데스크톱용 공용 캡션 오버레이(`tmp/voice-caption.json` 계약)
+
+## 크로스플랫폼 창 탐지·캡션 어댑터
+
+`window_probe.py`는 창 제목으로 대상을 찾는 단일 API를 제공합니다: `list_windows()`, `find_window_by_caption(pattern)`, `platform_backend()`.
+
+| OS | 백엔드 | 창 목록·이름 매칭 |
+| --- | --- | --- |
+| Windows | PowerShell/Win32 | 기존 `Get-Process` `MainWindowTitle` 경로 그대로(동작 변경 없음) |
+| macOS | `osascript` | System Events로 창 목록 조회. Accessibility 권한이 없으면 빈 목록 |
+| Linux | `wmctrl -lp` → `xdotool search` → AT-SPI(`pyatspi`) | 도구·데스크톱 세션이 없으면 빈 목록 |
+
+- 외부 실행은 모두 `shell=False` argv와 타임아웃을 쓰며, 도구나 권한이 없어도 예외를 내지 않습니다.
+- `server.py`는 Windows가 아닌 OS에서 `status`를 `window_probe` 캡션 탐색으로 응답하고, 나머지 UI 자동화 동작(`inspect`·`read`·`send`·`voice`)은 "only available on Windows" 안내와 `platform_unsupported` 오류 코드로 돌아갑니다. Windows에서는 기존 UIA 워커 경로가 100% 그대로입니다.
+- 음성·MCP 공용 캡션 오버레이는 Windows에서 기존 `caption.ps1`을 쓰고, POSIX에서는 같은 `tmp/voice-caption.json`을 읽는 `caption_posix.py`(tkinter)를 `core.spawn_caption_window()`가 띄웁니다.
+- Windows·macOS·Linux 살아 있는 GUI 실기 검증 상태: Windows 기존 경로는 유지·회귀 테스트 완료, macOS/Linux 백엔드는 모의 출력 단위 테스트만 완료되어 **실기 미검증**입니다(실제 데스크톱 세션·권한 필요).
 
 ## 지원 프로필 (`profiles/`)
 
@@ -77,6 +94,7 @@ python tools/silent-hub/control-chat-ui/server.py --cli read --profile kakao --r
 
 ## 주의
 
+- 아래 주의사항과 UIA 셀렉터·전송 동작은 Windows UI Automation 기준입니다. 다른 OS는 창 제목 탐지(`window_probe.py`)까지만 제공합니다.
 호출 규칙(포커스·클립보드 주의, `desktop` 사용 중 호출 금지, 프로필 수정 범위)은 [control-chat-ui 스킬](../../../.agents/skills/control-chat-ui/SKILL.md)에 있다.
 
 - **기본 전송 경로(`send_mode` 미지정 프로필)**: 창을 앞으로 가져와 포커스하고 클립보드를 덮는 방식이다 (`ShowWindow(hWnd, 9)` + `SetForegroundWindow` + `SendKeys`).

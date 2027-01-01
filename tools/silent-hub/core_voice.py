@@ -5,6 +5,7 @@ import math
 import os
 import re
 import subprocess
+import sys
 import threading
 import time
 from pathlib import Path
@@ -86,6 +87,7 @@ VOICE_CAPTION_FILENAME = "voice-caption.json"
 VOICE_CAPTION_PID_FILENAME = "voice-caption.pid"
 CAPTION_SCRIPT_DIR = "control-chat-ui"
 CAPTION_SCRIPT_NAME = "caption.ps1"
+CAPTION_POSIX_SCRIPT_NAME = "caption_posix.py"
 CAPTION_MAX_CHARS = 64
 CAPTION_ELLIPSIS = "…"
 CAPTION_TONE_NORMAL = "normal"
@@ -157,6 +159,12 @@ def _caption_script_path(base_dir=None):
     return Path(base) / CAPTION_SCRIPT_DIR / CAPTION_SCRIPT_NAME
 
 
+def _posix_caption_script_path(base_dir=None):
+    """Return the POSIX caption overlay script path (<silent-hub>/control-chat-ui/caption_posix.py)."""
+    base = base_dir or _core().HERE
+    return Path(base) / CAPTION_SCRIPT_DIR / CAPTION_POSIX_SCRIPT_NAME
+
+
 def _is_windows():
     """캡션 오버레이는 윈도우에서만 띄운다(테스트에서 패치할 수 있게 분리)."""
     return os.name == "nt"
@@ -176,15 +184,18 @@ def stop_caption_window(base_dir=None):
         pid = int(path.read_text(encoding="utf-8").strip())
     except (OSError, ValueError):  # PID 파일이 없거나 값이 깨졌으면 닫을 창이 없다
         pid = 0
-    if pid > 0 and _is_windows():
-        try:
-            subprocess.run(
-                ["taskkill", "/PID", str(pid), "/T", "/F"],
-                capture_output=True,
-                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
-            )
-        except OSError:  # taskkill을 못 띄워도(이미 끝난 창 등) PID 파일 정리는 계속한다
-            pass
+    if pid > 0:
+        if _is_windows():
+            try:
+                subprocess.run(
+                    ["taskkill", "/PID", str(pid), "/T", "/F"],
+                    capture_output=True,
+                    creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+                )
+            except OSError:  # taskkill을 못 띄워도(이미 끝난 창 등) PID 파일 정리는 계속한다
+                pass
+        else:
+            _stop_posix_caption_pid(pid)
     try:
         path.unlink()
     except FileNotFoundError:  # 이미 지워진 PID 파일은 그대로 둔다
@@ -193,14 +204,64 @@ def stop_caption_window(base_dir=None):
         pass
 
 
-def spawn_caption_window(base_dir=None, state_path=None):
-    """공유 캡션 파일을 윈도우 하단 오버레이로 띄운다. 윈도우가 아니면 None.
+def _stop_posix_caption_pid(pid):
+    """POSIX에서는 cmd에 caption_posix.py가 있는 프로세스일 때만 SIGTERM을 보낸다."""
+    try:
+        import platform_ops  # noqa: PLC0415
+        procs = list(platform_ops.iter_processes())
+    except Exception:  # 프로세스 목록 조회 실패 시 다른 프로세스를 건드리지 않는다
+        return False
+    for proc in procs:
+        if int(proc.get("pid") or 0) != int(pid):
+            continue
+        if CAPTION_POSIX_SCRIPT_NAME not in str(proc.get("cmd") or ""):
+            continue
+        import signal  # noqa: PLC0415
+        try:
+            os.kill(int(pid), signal.SIGTERM)
+            return True
+        except OSError:  # 이미 종료된 프로세스는 그대로 둔다
+            return False
+    return False
 
-    이전 캡션 창(PID 파일)을 먼저 닫고 새 프로세스를 창 없이 비차단으로 띄운 뒤
-    PID를 원자적으로 기록한다.
+
+def _write_caption_pid(pid, base_dir=None):
+    """캡션 오버레이 PID를 원자적으로 기록한다(실패해도 이미 띄운 창은 그대로 둔다)."""
+    pid_path = caption_pid_path(base_dir)
+    try:
+        pid_path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = pid_path.with_name(f"{pid_path.name}.{os.getpid()}.tmp")
+        tmp.write_text(f"{int(pid)}\n", encoding="utf-8")
+        os.replace(tmp, pid_path)
+    except OSError:  # PID 기록 실패가 이미 띄운 창을 막지는 않는다(다음 stop은 PID 없이 지나간다)
+        pass
+
+
+def spawn_caption_window(base_dir=None, state_path=None):
+    """공유 캡션 파일을 데스크톱 오버레이로 띄운다.
+
+    Windows는 기존 caption.ps1(conhost --headless powershell) 경로를 그대로 쓰고,
+    POSIX는 caption_posix.py(tkinter)가 있을 때만 띄운다(없으면 None). 이전 캡션 창
+    (PID 파일)을 먼저 닫고 새 프로세스를 비차단으로 띄워 PID를 원자적으로 기록한다.
     """
     if not _is_windows():
-        return None
+        script = _posix_caption_script_path(base_dir)
+        if not script.is_file():
+            return None
+        with _caption_window_lock:
+            stop_caption_window(base_dir=base_dir)
+            path = state_path or voice_caption_path(base_dir)
+            try:
+                proc = subprocess.Popen(
+                    [sys.executable, str(script), "--state-path", str(path)],
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                    start_new_session=True,
+                )
+            except OSError:  # python/py 파일이 없어 창을 못 띄워도 캡션 기록은 남아 있다
+                return None
+            _write_caption_pid(proc.pid, base_dir=base_dir)
+            return proc
     with _caption_window_lock:
         stop_caption_window(base_dir=base_dir)
         script = _caption_script_path(base_dir)
@@ -223,14 +284,7 @@ def spawn_caption_window(base_dir=None, state_path=None):
             )
         except OSError:  # 콘솔·PowerShell이 없어 창을 못 띄워도 캡션 기록은 남아 있다
             return None
-        pid_path = caption_pid_path(base_dir)
-        try:
-            pid_path.parent.mkdir(parents=True, exist_ok=True)
-            tmp = pid_path.with_name(f"{pid_path.name}.{os.getpid()}.tmp")
-            tmp.write_text(f"{int(proc.pid)}\n", encoding="utf-8")
-            os.replace(tmp, pid_path)
-        except OSError:  # PID 기록 실패가 이미 띄운 창을 막지는 않는다(다음 stop은 PID 없이 지나간다)
-            pass
+        _write_caption_pid(proc.pid, base_dir=base_dir)
         return proc
 
 

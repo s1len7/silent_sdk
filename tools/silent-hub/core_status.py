@@ -3,6 +3,7 @@
 # Python standard library only. core.py가 모든 공개/비공개 이름을 재수출한다.
 import json
 import os
+import re
 import socket
 import subprocess
 import sys
@@ -46,7 +47,10 @@ def run_ps(script, timeout=20):
     # CREATE_NO_WINDOW: this core can run under pythonw in the interactive
     # session, so a plain powershell child would pop a console window.
     if os.name != "nt":
-        raise OSError("PowerShell execution is only available on Windows")
+        # POSIX는 pwsh(PowerShell 7)가 있으면 그대로 실행하고, 없으면 platform_ops가
+        # 설치 안내가 담긴 PlatformUnsupportedError를 올린다.
+        import platform_ops  # noqa: PLC0415
+        return platform_ops.run_powershell(script, timeout=timeout)
     result = subprocess.run(
         ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass",
          "-Command", script],
@@ -76,7 +80,9 @@ def list_processes(names):
     Raises OSError on failure or non-Windows so callers can fall back.
     """
     if os.name != "nt":
-        return _list_processes_linux(names)
+        if sys.platform.startswith("linux") and os.path.isdir("/proc"):
+            return _list_processes_linux(names)
+        return _list_processes_posix(names)
     if ctypes is None or wt is None:
         raise OSError("Win32 process listing is only available on Windows")
     wanted = expand_proc_names(names)
@@ -159,6 +165,45 @@ def _list_processes_linux(names):
     return found
 
 
+def _list_processes_posix(names):
+    """macOS 등 /proc가 없는 POSIX: `ps` 기반 platform_ops.iter_processes에서 이름으로 거른다."""
+    wanted = {str(n).lower() for n in names if n}
+    wanted |= {name[:-4] if name.endswith(".exe") else name for name in list(wanted)}
+    found = []
+    try:
+        import platform_ops  # noqa: PLC0415
+        for proc in platform_ops.iter_processes():
+            name = os.path.basename(str(proc.get("name") or "")).lower()
+            stem = name[:-4] if name.endswith(".exe") else name
+            if name in wanted or stem in wanted:
+                found.append(proc)
+    except Exception:  # 프로세스 조회 실패는 빈 목록으로 폴백(메뉴 렌더를 막지 않는다)
+        return []
+    return found
+
+
+def _adapter_task_states(task_names):
+    """비Windows(주로 macOS launchd) 어댑터에서 예약 작업 상태를 읽는다."""
+    wanted = set(task_names)
+    states = {}
+    try:
+        import platform_ops  # noqa: PLC0415
+        tasks = platform_ops.get_platform_adapter().list_scheduled_tasks()
+    except Exception:  # 어댑터 조회 실패는 작업 상태 없음으로 폴백
+        return {name: "Missing" for name in wanted}
+    for task in tasks:
+        name = str(task.get("name") or "")
+        if name not in wanted:
+            continue
+        state = str(task.get("state") or "")
+        if state == "Loaded":
+            state = "Ready"
+        states[name] = state or "Missing"
+    for name in wanted:
+        states.setdefault(name, "Missing")
+    return states
+
+
 def _systemd_unit_states(units):
     """Linux adapter: systemd user unit ActiveState, mapped to task states."""
     import subprocess
@@ -192,7 +237,12 @@ def refresh_task_states(task_names):
 def task_states(services):
     if os.name != "nt":
         units = sorted({s.get("unit", "") for s in services if s.get("unit")})
-        return _systemd_unit_states(units) if units else {}
+        if units:
+            return _systemd_unit_states(units)
+        names = sorted({s.get("task", "") for s in services if s.get("task")})
+        if not names:
+            return {}
+        return _adapter_task_states(names)
     names = sorted({s["task"] for s in services if s["task"]})
     if not names:
         return {}
@@ -342,7 +392,46 @@ def summarize_cmd(cmd):
     return " ".join([exe] + rest[:4])
 
 
+def _refresh_overview_posix():
+    """비Windows 대시보드 스냅샷: OS 어댑터의 예약 작업 + 프로세스 요약."""
+    import platform_ops  # noqa: PLC0415
+    tasks = []
+    try:
+        for task in platform_ops.get_platform_adapter().list_scheduled_tasks():
+            tasks.append({
+                "name": str(task.get("name") or ""),
+                "state": str(task.get("state") or ""),
+                "last": str(task.get("last") or task.get("next") or ""),
+            })
+    except Exception:  # 어댑터 실패는 빈 작업 목록으로 폴백
+        tasks = []
+    keyword = re.compile(
+        r"silent_sdk|agent-bridge|junie|cline|aside|hermes|freebuff|kilo|opencode|devin|dosbox",
+        re.IGNORECASE)
+    processes = []
+    try:
+        for proc in platform_ops.iter_processes():
+            cmd = str(proc.get("cmd") or "")
+            if not keyword.search(cmd):
+                continue
+            processes.append({
+                "name": str(proc.get("name") or ""),
+                "pid": int(proc.get("pid") or 0),
+                "mem": 0,
+                "summary": summarize_cmd(cmd),
+                "parent": "",
+                "started": "",
+            })
+    except Exception:  # 프로세스 조회 실패는 빈 목록으로 폴백
+        processes = []
+    tasks.sort(key=lambda t: (t["state"] != "Running", t["name"]))
+    processes.sort(key=lambda x: -int(x.get("mem") or 0))
+    return {"tasks": tasks, "processes": processes}
+
+
 def refresh_overview():
+    if os.name != "nt":
+        return _refresh_overview_posix()
     script = (
         "$keep=@('bw-session-unlock','control-chat-ui worker','pickle-chat worker','OpenUltron Server');"
         "$tasks=@(Get-ScheduledTask | Where-Object { $_.TaskPath -eq '\\' } |"
