@@ -17,6 +17,6 @@ metadata:
 - **절차 원문**: [upstream/SKILL.md](upstream/SKILL.md)을 먼저 읽고 그대로 따른다. 원문은 영어다.
 - **`SKILL_DIR` = `upstream/`**: 원문이 `SKILL_DIR/...`나 같은 폴더의 참고 파일을 가리키면 모두 `.agents/skills/writing-for-agents/upstream/` 아래 경로다.
 - **원문을 고치지 않는다.** 빠진 점·충돌·버그를 발견하면 사용자에게 알리고 [UPSTREAM.md](UPSTREAM.md)에 기록만 남긴다.
-- **충돌 시**: 원문과 저장소 규칙(`AGENTS.md`, [.agents/rules](../../rules/README.md))이 다르면 저장소 규칙을 따르고 충돌을 보고한다.
+- **충돌 시**: 원문과 저장소 규칙(`AGENTS.md`, [docs/agent/rules](../../../docs/agent/rules/README.md))이 다르면 저장소 규칙을 따르고 충돌을 보고한다.
 - **저장소 적용**: 새 스킬 작성 절차는 [skill-creator](../skill-creator/SKILL.md), 문서 통합 기준은 [doc-refactor](../doc-refactor/SKILL.md)와 함께 본다. 이 저장소의 스킬 본문은 한글, 외부 스킬 원문은 `upstream/`에 영어 그대로 둔다.
 - **원문 참고 파일**: frontmatter·호출 방식·라우터 스킬은 [upstream/SKILL-MECHANICS.md](upstream/SKILL-MECHANICS.md)를 본다.

@@ -26,11 +26,11 @@
 
 ## 원문과 silent_sdk 규칙의 차이(기록용)
 
-- **본문 언어**: `.agents/README.md`는 새 스킬 본문을 한글로 쓰라고 하지만, 외부 스킬 원문은 고치지 않고 영어 그대로 둔다. 한글 진입점 `SKILL.md`만 이 폴더에 따로 둔다.
+- **본문 언어**: `docs/agent/README.md`는 새 스킬 본문을 한글로 쓰라고 하지만, 외부 스킬 원문은 고치지 않고 영어 그대로 둔다. 한글 진입점 `SKILL.md`만 이 폴더에 따로 둔다.
 - **색상 헥스값**: 원문은 `references/themes/*.json`의 hex를 토큰 해석용 데이터로 쓰지만 저장소 규칙은 mock에 원시 색을 쓰지 말라고 한다. 원문의 `render_mockup.py --check`가 mock에서 hex 직접 사용을 막으므로 실사용 충돌은 없다.
 - **테마 라이선스**: 원본 `CREDITS.md` 기준으로 테마 색 값 출처는 대부분 MIT, Tokyo Night는 Apache-2.0 저장소의 MIT 헤더 파일, Dracula Alucard·Gruvbox는 원 저장소에 LICENSE 파일이 없어 원본이 "unclear"로 적어 두었다(색 값만 사용). 각 테마 JSON에 `license`·`sources` 필드가 들어 있다.
 - **환경 도구**: `uv`·`rsvg-convert`·`tmux`·`fc-match`가 없으면 PNG 렌더·캡처 단계는 실행할 수 없다(원문 스크립트가 설치 안내를 출력하고 중단).
 
 ## 갱신 방법
 
-새 커밋으로 올릴 때: `upstream/`을 새 `skills/tui-design/`으로 통째로 교체하고, 이 파일의 커밋 SHA·날짜와 `.agents/skills-lock.json`의 `source_commit`·`local_sha256`을 갱신한 뒤 `sh .githooks/pre-commit --all`을 돌린다. 원문과 다르게 고친 파일이 생기면 여기에 파일과 사유를 적는다.
+새 커밋으로 올릴 때: `upstream/`을 새 `skills/tui-design/`으로 통째로 교체하고, 이 파일의 커밋 SHA·날짜와 `docs/agent/skills-lock.json`의 `source_commit`·`local_sha256`을 갱신한 뒤 `sh .githooks/pre-commit --all`을 돌린다. 원문과 다르게 고친 파일이 생기면 여기에 파일과 사유를 적는다.

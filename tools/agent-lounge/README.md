@@ -2,7 +2,7 @@
 
 > **상태:** MVP 테스트 — 4개 서비스 통합 테스트용이며, 테스트 종료 후 미사용이면 폴더와 외부 프로젝트를 삭제한다.
 
-설계 정본: [`.agents/architecture/agent-lounge-mvp.md`](../../.agents/architecture/agent-lounge-mvp.md)
+설계 정본: [`docs/architecture/agent-lounge-mvp.md`](../../docs/architecture/agent-lounge-mvp.md)
 
 `Supabase` · `Vercel` · `Figma` · `Lovable` 4개 서비스를 **프로젝트 1개**로 묶어 테스트하기 위한 뼈대다.
 의존성 관제판(`docs/index.html` · 피클 미니앱 `silent_sdk 허브`)과 **Supabase 무료 DB 1개를 공존**시켜 무료 프로젝트 한도와 7일 일시정지를 동시에 절약한다.

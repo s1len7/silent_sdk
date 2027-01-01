@@ -1,10 +1,10 @@
 # 조직 보고 및 취합 절차 (`org-reporting`)
 
-> 이 문서는 실행 순서(`How · 순서`)를 다룬다. 기본 경계(`What`)는 루트 `AGENTS.md`, 보고 형식·실행 경로·중간산출물 기준(`How · 기준`)은 [.agents/rules/reporting-and-writing.md](../../../rules/reporting-and-writing.md), CLI 팀원 공용 업무지침은 [.agents/rules/team-member-guide.md](../../../rules/team-member-guide.md), **직책-담당 에이전트 매핑 정본**은 [.agents/architecture/org-chart.md](../../../../.agents/architecture/org-chart.md)를 따른다.
+> 이 문서는 실행 순서(`How · 순서`)를 다룬다. 기본 경계(`What`)는 루트 `AGENTS.md`, 보고 형식·실행 경로·중간산출물 기준(`How · 기준`)은 [docs/agent/rules/reporting-and-writing.md](../../../../docs/agent/rules/reporting-and-writing.md), CLI 팀원 공용 업무지침은 [docs/agent/rules/team-member-guide.md](../../../../docs/agent/rules/team-member-guide.md), **직책-담당 에이전트 매핑 정본**은 [docs/architecture/org-chart.md](../../../../docs/architecture/org-chart.md)를 따른다.
 
 ## 1. 보고 흐름 (시퀀스)
 
-> 현재 `팀장`·`부팀장`·`팀원`이 누구인지는 이 문서에 적지 않고 [조직도 정본](../../../../.agents/architecture/org-chart.md)을 참조한다.
+> 현재 `팀장`·`부팀장`·`팀원`이 누구인지는 이 문서에 적지 않고 [조직도 정본](../../../../docs/architecture/org-chart.md)을 참조한다.
 
 ```mermaid
 sequenceDiagram
@@ -31,7 +31,7 @@ sequenceDiagram
 1. 실행 위치가 `~/silent_sdk`(Windows: `~\silent_sdk`)인지 먼저 확인한다.
    - 접근 불가·읽기 권한 제한·셸 오류 등 예외가 있으면 억지로 추측하지 말고 `what`·`why`·영향을 포함해 즉시 예외 보고한다.
 2. 긴 분석 결과나 임시 파일은 `tmp/reports/YYYY-MM-DD-<주제>-<에이전트>.md`에 저장한다.
-3. 보고에는 근거(파일 경로·줄 번호·명령 출력·확인/미확인 구분)를 담고 [보고서 양식](../../../../.agents/guides/agent-report-template.md)(서면·채팅)을 따른다.
+3. 보고에는 근거(파일 경로·줄 번호·명령 출력·확인/미확인 구분)를 담고 [보고서 양식](../../../../docs/guides/agent-report-template.md)(서면·채팅)을 따른다.
 
 ### 3.2 [부팀장] 팀원 보고 취합 + 교차검증
 
@@ -96,7 +96,7 @@ def run_org_reporting(task, members, deputy_lead, team_lead):
 
 ## 5. 보고 수준 표기 (로그 표준 통합)
 
-- **정본 참조**: [.agents/rules/coding-and-logging.md](../../../rules/coding-and-logging.md) §6의 4단계(`debug` / `info` / `warn` / `error`)를 그대로 재사용한다. 별도 태그(`[STOP]`·`fatal` 등)를 새로 만들지 않는다.
+- **정본 참조**: [docs/agent/rules/coding-and-logging.md](../../../../docs/agent/rules/coding-and-logging.md) §6의 4단계(`debug` / `info` / `warn` / `error`)를 그대로 재사용한다. 별도 태그(`[STOP]`·`fatal` 등)를 새로 만들지 않는다.
 - **터미널·CLI 안전 원칙**: 소문자 ASCII 대괄호 태그만 사용한다(이모지 금지, `cp949`/PowerShell 깨짐 방지).
   - `[error]` — **즉시 중단·오방향·잘못된 화면** (일반 설명보다 맨 위 첫 줄 + 다음 줄에 취할 행동 1줄)
   - `[warn]` — 진행은 가능하나 주의·재확인 필요

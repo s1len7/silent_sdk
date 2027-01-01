@@ -8,7 +8,7 @@ metadata:
 
 # 검증 절차
 
-보고 전 검증과 주장 사실 확인 절차다. 규칙 정본은 [verification-and-security.md](../../rules/verification-and-security.md), 시험 설계는 [test-method 스킬](../test-method/SKILL.md)을 따른다.
+보고 전 검증과 주장 사실 확인 절차다. 규칙 정본은 [verification-and-security.md](../../../docs/agent/rules/verification-and-security.md), 시험 설계는 [test-method 스킬](../test-method/SKILL.md)을 따른다.
 
 | 문서 | 쓰는 때 |
 | --- | --- |

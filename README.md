@@ -1,6 +1,6 @@
 # silent_sdk
 
-장비별 기본 설정 자동화 — 지원 장비(Windows·Ubuntu·macOS·Raspberry Pi·Proxmox)는 새 장비를 받으면 설치 스크립트 한 줄로 개발 도구와 설정을 맞추고, 장비에 묶이지 않는 도구(`tools/`)와 AI 에이전트용 문서(`.agents/`)를 한 저장소에서 관리한다.
+장비별 기본 설정 자동화 — 지원 장비(Windows·Ubuntu·macOS·Raspberry Pi·Proxmox)는 새 장비를 받으면 설치 스크립트 한 줄로 개발 도구와 설정을 맞추고, 장비에 묶이지 않는 도구(`tools/`)와 AI 에이전트 문서·스킬을 한 저장소에서 관리한다.
 
 ## 한눈에
 
@@ -8,8 +8,8 @@
 | --- | --- | --- |
 | `devices/` | 장비별 설치 스크립트·셋업 기록과 공용 헬퍼(`devices/_shared/`) | [devices/README.md](devices/README.md) |
 | `tools/` | 장비에 묶이지 않는 도구 (`agent-`·`ops-`·`repo-`·`channel-`·`log-` 접두사) | [tools/README.md](tools/README.md) |
-| `.agents/` | AI 에이전트 작업 규칙·설계 근거(`architecture/`)·실행 절차(`skills/`) | [AGENTS.md](AGENTS.md) · [.agents/README.md](.agents/README.md) |
-| `docs/` | 사람이 읽는 가이드·치트시트·의존성 관제판 | [docs/README.md](docs/README.md) |
+| `docs/` | 사람 문서 + 에이전트 문서(`agent/` 규칙·명령·서브에이전트·출력 스타일, `architecture/` 설계 근거, `guides/` 가이드) | [docs/README.md](docs/README.md) |
+| `.agents/` | 에이전트 표준 위치: 스킬(`skills/`)과 루트 `AGENTS.md` 로더 | [AGENTS.md](AGENTS.md) · [docs/agent/README.md](docs/agent/README.md) |
 | `.githooks/` · `.github/` | 커밋 전 로컬 검사 훅과 GitHub Actions CI | [.githooks/README.md](.githooks/README.md) · [.github/INDEX.md](.github/INDEX.md) |
 
 **빠른 시작**
@@ -18,7 +18,7 @@
 - **커밋 전 로컬 검사** — 클론한 저장소 폴더에서 `git config core.hooksPath .githooks` ([.githooks/README.md](.githooks/README.md)).
 - **기여 흐름(브랜치·커밋·PR)** — [CONTRIBUTING.md](CONTRIBUTING.md). **도구 실행법** — [tools/README.md](tools/README.md).
 
-**기준 문서** — [AGENTS.md](AGENTS.md) (작성 원칙·문서 라우팅) · [SOUL.md](SOUL.md) (공통 페르소나) · [IDENTITY.md](IDENTITY.md) (정체성 사실값) · [SECURITY.md](SECURITY.md) (보안 정책·취약점 제보) · [overview-diagram.md](.agents/architecture/overview-diagram.md) (시스템 아키텍처 한눈에 보기) · [tools/README.md](tools/README.md) (도구 목차) · [docs/README.md](docs/README.md) (문서 전체 지도) · [assets/README.md](assets/README.md) (에셋 안내) · [TODO.md](TODO.md) (개선 작업, 완료: [TODO-archive.md](TODO-archive.md))
+**기준 문서** — [AGENTS.md](AGENTS.md) (작성 원칙·문서 라우팅) · [SOUL.md](SOUL.md) (공통 페르소나) · [IDENTITY.md](IDENTITY.md) (정체성 사실값) · [SECURITY.md](SECURITY.md) (보안 정책·취약점 제보) · [overview-diagram.md](docs/architecture/overview-diagram.md) (시스템 아키텍처 한눈에 보기) · [tools/README.md](tools/README.md) (도구 목차) · [docs/README.md](docs/README.md) (문서 전체 지도) · [assets/README.md](assets/README.md) (에셋 안내) · [TODO.md](TODO.md) (개선 작업, 완료: [TODO-archive.md](TODO-archive.md))
 
 ## 구조
 
@@ -57,18 +57,14 @@ silent_sdk/
 │  └─ <a href="tools/agent-headless/README.md">agent-headless/</a>         세션 0 예약 작업 등록·백업 검증 삭제·Hermes 래퍼 (headless-agent에서 개명, safe-delete·hermes-headless 통합)
 ├─ <a href="assets/README.md">assets/</a>                   아이콘·리소스 (목차는 assets/README.md)
 ├─ <a href="config/README.md">config/</a>                   저장소 공통 설정 (ddns.example.json, 비밀값 제외)
-├─ <a href="docs/README.md">docs/</a>                     사람·지시자 문서 (문서 지도·의존성 관제판)
-│  └─ guides/                사람용 학습 가이드·단축키 (shortcuts-cheatsheet.md 등)
-├─ <a href=".agents/README.md">.agents/</a>                  AI 에이전트가 읽는 문서·자산 원본
-│  ├─ <a href=".agents/architecture/README.md">architecture/</a>          설계 근거·시스템 구조·프로토콜 규격 (Why)
-│  ├─ <a href=".agents/guides/README.md">guides/</a>                 실무 가이드·템플릿
-│  ├─ <a href=".agents/rules/README.md">rules/</a>                 주제별 상세 규칙·절차
+├─ <a href="docs/README.md">docs/</a>                     문서 지도 + 사람 문서 + 에이전트 문서
+│  ├─ <a href="docs/agent/README.md">agent/</a>                에이전트 공통 자산 원본 (rules·commands·agents·output-styles·skills-lock.json)
+│  ├─ <a href="docs/architecture/README.md">architecture/</a>         설계 근거·시스템 구조·프로토콜 규격 (Why)
+│  ├─ <a href="docs/guides/README.md">guides/</a>               실무 가이드·템플릿 + 사람용 학습 가이드·단축키
+│  └─ admin-checklist.md     관리자 전용 체크리스트 (사람, 나머지 사람 문서는 docs/README.md)
+├─ <a href=".agents/">.agents/</a>                  에이전트 표준 위치 (스킬 + 로더)
 │  ├─ skills/                업무별 실행 절차 (셋업 시 `.claude/skills` 링크 생성)
-│  ├─ agents/                서브에이전트 정의 (docs-reviewer.md)
-│  ├─ commands/              슬래시 명령 (audit-docs.md)
-│  ├─ output-styles/         출력 스타일 (silent-report.md, Claude Code 전용)
-│  ├─ <a href=".agents/AGENTS.md">AGENTS.md</a>              루트 AGENTS.md를 불러옴
-│  └─ <a href=".agents/README.md">README.md</a>              .agents 구조 안내
+│  └─ <a href=".agents/AGENTS.md">AGENTS.md</a>              루트 AGENTS.md를 불러옴
 ├─ <a href=".claude/README.md">.claude/</a>                  Claude Code 설정 템플릿 (settings.template.json)
 ├─ <a href=".clinerules/README.md">.clinerules/</a>              Cline 규칙 연결 파일
 ├─ <a href=".githooks/README.md">.githooks/</a>                커밋 전 로컬 자동 검사 훅
@@ -214,7 +210,7 @@ curl -fsSL https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/imac
 
 - 기여·온보딩·브랜치·PR 흐름: [CONTRIBUTING.md](CONTRIBUTING.md)
 - 작성 원칙: [AGENTS.md](AGENTS.md) 참고 (장비 전용 규칙은 각 `devices/<장비>/AGENTS.md`, CLAUDE.md·GEMINI.md는 AGENTS.md를 불러오기만 함)
-- AI 에이전트 문서 구조: [.agents/architecture/agent-workspace-structure.md](.agents/architecture/agent-workspace-structure.md) (에이전트 문서 구조와 로딩 방식, Claude Code `.claude/` 구조를 다른 에이전트와 공통으로 쓸 수 있는 범위)
+- AI 에이전트 문서 구조: [docs/architecture/agent-workspace-structure.md](docs/architecture/agent-workspace-structure.md) (에이전트 문서 구조와 로딩 방식, Claude Code `.claude/` 구조를 다른 에이전트와 공통으로 쓸 수 있는 범위)
 - 정적 검사: push와 pull request마다 [.github/workflows/static-checks.yml](.github/workflows/static-checks.yml)이 bash 문법, 줄바꿈, ShellCheck, PSScriptAnalyzer, docker compose 설정을 검사함. 기존 경고는 `.github/static-checks/`의 베이스라인 파일에 있고, 새로 생긴 경고만 실패함. 경고를 고치면 베이스라인 줄도 같이 지울 것
 - VS Code 워크스페이스 설정: [.vscode/README.md](.vscode/README.md) (이 저장소를 열 때만 적용되고 사용자 설정보다 우선)
 - clone 후 커밋 전 검사를 켜다: `git config core.hooksPath .githooks`

@@ -1,6 +1,6 @@
 # `telegram-ops`
 
-공용 단일 소스 [`tools/silent-hub/agent-bridge/telegram/telegram_bridge.py`](../../../../tools/silent-hub/agent-bridge/telegram/README.md) 및 장비별 송신 스크립트 운영 절차다. (규칙 정본: [verification-and-security.md §5](../../../rules/verification-and-security.md#5-비밀값-로드-표준-및-단일-폴러-원칙))
+공용 단일 소스 [`tools/silent-hub/agent-bridge/telegram/telegram_bridge.py`](../../../../tools/silent-hub/agent-bridge/telegram/README.md) 및 장비별 송신 스크립트 운영 절차다. (규칙 정본: [verification-and-security.md §5](../../../../docs/agent/rules/verification-and-security.md#5-비밀값-로드-표준-및-단일-폴러-원칙))
 
 ## 1. 사전 경계·자격 증명
 

@@ -8,7 +8,7 @@
   (/v1/chat/completions)로 junie -> kilo -> freebuff 순서로 시도한다.
   전부 실패하면 지수 백오프로 waiting_reset 으로 되돌리고,
   max_attempts 에 닿으면 blocked_human 으로 전환한다.
-  스키마는 .agents/architecture/agent-auto-resume.md 를 따른다.
+  스키마는 docs/architecture/agent-auto-resume.md 를 따른다.
 #>
 [CmdletBinding()]
 param(

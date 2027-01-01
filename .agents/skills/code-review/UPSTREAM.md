@@ -20,10 +20,10 @@
 
 ## 원문과 silent_sdk 규칙의 차이(기록용)
 
-- **본문 언어**: `.agents/README.md`는 새 스킬 본문을 한글로 쓰라고 하지만, 외부 스킬 원문은 고치지 않고 영어 그대로 둔다. 한글 진입점 `SKILL.md`만 이 폴더에 따로 둔다.
+- **본문 언어**: `docs/agent/README.md`는 새 스킬 본문을 한글로 쓰라고 하지만, 외부 스킬 원문은 고치지 않고 영어 그대로 둔다. 한글 진입점 `SKILL.md`만 이 폴더에 따로 둔다.
 - **이슈 트래커 설정**: 원문은 `/setup-matt-pocock-skills`가 제공한 이슈 트래커 문서를 전제한다. 이 저장소에서는 진입점 `SKILL.md`의 메모대로 저장소 문서와 작업 brief를 spec/표준 출처로 쓴다.
 - **서브에이전트**: 원문은 병렬 서브에이전트를 요구한다. 에이전트에 서브에이전트 도구가 없으면 두 축을 순서대로 리뷰해 같은 두 제목으로 보고한다.
 
 ## 갱신 방법
 
-새 커밋으로 올릴 때: `upstream/`을 새 `skills/engineering/code-review/`으로 통째로 교체하고, 이 파일의 커밋 SHA·날짜와 `.agents/skills-lock.json`의 `source_commit`·`local_sha256`을 갱신한 뒤 `sh .githooks/pre-commit --all`을 돌린다. 원문과 다르게 고친 파일이 생기면 여기에 파일과 사유를 적는다.
+새 커밋으로 올릴 때: `upstream/`을 새 `skills/engineering/code-review/`으로 통째로 교체하고, 이 파일의 커밋 SHA·날짜와 `docs/agent/skills-lock.json`의 `source_commit`·`local_sha256`을 갱신한 뒤 `sh .githooks/pre-commit --all`을 돌린다. 원문과 다르게 고친 파일이 생기면 여기에 파일과 사유를 적는다.

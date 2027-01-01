@@ -17,6 +17,6 @@ metadata:
 - **절차 원문**: [upstream/SKILL.md](upstream/SKILL.md)을 먼저 읽고 그대로 따른다. 원문은 영어다.
 - **`SKILL_DIR` = `upstream/`**: 원문의 `SKILL_DIR/scripts/<name>`, `references/...`, `assets/...`는 모두 `.agents/skills/tui-design/upstream/` 아래 경로다. 예: `python3 .agents/skills/tui-design/upstream/scripts/render_mockup.py FILE --check`.
 - **원문을 고치지 않는다.** 빠진 점·충돌·버그를 발견하면 사용자에게 알리고 [UPSTREAM.md](UPSTREAM.md)에 기록만 남긴다.
-- **충돌 시**: 원문과 저장소 규칙(`AGENTS.md`, [.agents/rules](../../rules/README.md))이 다르면 저장소 규칙을 따르고 충돌을 보고한다. 산출물은 작업 디렉터리나 `tmp/`에 두고, 다른 저장소에 쓰기 전에는 묻는다.
+- **충돌 시**: 원문과 저장소 규칙(`AGENTS.md`, [docs/agent/rules](../../../docs/agent/rules/README.md))이 다르면 저장소 규칙을 따르고 충돌을 보고한다. 산출물은 작업 디렉터리나 `tmp/`에 두고, 다른 저장소에 쓰기 전에는 묻는다.
 - **의존 도구**: Python 3.11+, 일부 스크립트(`prep_screenshot.py`·`sample_colors.py`·`merge_description.py`)는 `uv`(jsonschema·numpy·pillow), PNG 렌더는 `rsvg-convert`, 캡처는 `tmux`·`fc-match`가 필요하다. 없으면 그 단계만 건너뛰고 사용자에게 알린다.
 - `check_versions.py --online`만 외부 레지스트리(npm·PyPI·crates.io·api.github.com·proxy.golang.org)에 접속한다. 환경변수 `GITHUB_TOKEN`이 있으면 api.github.com 요청에만 Bearer로 붙는다. 기본(오프라인) 실행은 저장소 파일만 읽는다.

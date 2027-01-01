@@ -38,7 +38,7 @@ import json
 import os
 import sys
 
-lock_path = ".agents/skills-lock.json"
+lock_path = "docs/agent/skills-lock.json"
 try:
     lock = json.load(open(lock_path, encoding="utf-8"))
 except Exception as e:

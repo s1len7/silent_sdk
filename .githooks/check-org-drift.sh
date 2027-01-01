@@ -1,5 +1,5 @@
 #!/bin/sh
-# Block stale 2-team org keywords outside .agents/architecture/org-chart.md.
+# Block stale 2-team org keywords outside docs/architecture/org-chart.md.
 # 파일마다 grep을 띄우지 않고 git ls-files 목록을 awk 한 번으로 읽는다
 # (Windows Git Bash에서 프로세스 기동 비용이 커서).
 set -eu
@@ -9,7 +9,7 @@ if ! git ls-files -- 'docs/*.md' 'docs/**/*.md' '.agents/*.md' '.agents/**/*.md'
 LC_ALL=C awk '
     {
         f = $0
-        if (f == "" || f == ".agents/architecture/org-chart.md") next
+        if (f == "" || f == "docs/architecture/org-chart.md") next
         flagged = 0
         n = 0
         while ((rc = (getline line < f)) > 0) {

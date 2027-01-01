@@ -2,7 +2,7 @@
 # silent-log-exception: CLI skill table/JSON output and drift stderr message
 """스킬 목록을 출처(origin)별로 묶어 표 또는 JSON으로 출력한다.
 
-`.agents/skills/*/SKILL.md` frontmatter와 `.agents/skills-lock.json`, 저장소 루트
+`.agents/skills/*/SKILL.md` frontmatter와 `docs/agent/skills-lock.json`, 저장소 루트
 `skills-lock.json`(skills CLI 프로젝트 범위 설치 기록)만 읽어 값을 만들고,
 `.agents/skills/README.md` 생성(`--write`)과 최신성 검사(`--check`)도 맡는다.
 frontmatter에 `metadata.origin`이 없어도 루트 `skills-lock.json`에 등록된
@@ -26,7 +26,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 SKILLS_DIR = ROOT / ".agents" / "skills"
-LOCK_PATH = ROOT / ".agents" / "skills-lock.json"
+LOCK_PATH = ROOT / "docs" / "agent" / "skills-lock.json"
 ROOT_LOCK_PATH = ROOT / "skills-lock.json"
 README_PATH = SKILLS_DIR / "README.md"
 ORIGINS = ("external", "adapted", "custom")
@@ -240,14 +240,14 @@ def build_readme(records: list[dict]) -> str:
             "",
             "`.agents/skills/<이름>/SKILL.md` 스킬을 출처(`origin`)별로 묶은 표다. "
             "이 문서는 `tools/list-skills/list_skills.py --write`가 각 `SKILL.md` frontmatter와 "
-            "`.agents/skills-lock.json`, 루트 `skills-lock.json`에서 생성한다. "
+            "`docs/agent/skills-lock.json`, 루트 `skills-lock.json`에서 생성한다. "
             "직접 고치지 말고 원본을 고친 뒤 다시 생성한다.",
             "",
             "- " + _summary_text(grouped),
             "- 조회: `python3 tools/list-skills/list_skills.py --origin external|adapted|custom|all`",
             "- JSON: `python3 tools/list-skills/list_skills.py --format json`",
             "- 최신성 검사: `python3 tools/list-skills/list_skills.py --check`",
-            "- 스킬 추가·관리 규칙: `.agents/README.md`",
+            "- 스킬 추가·관리 규칙: `docs/agent/README.md`",
         ]
     )
     return header + "\n\n" + render_groups_markdown(grouped) + "\n"

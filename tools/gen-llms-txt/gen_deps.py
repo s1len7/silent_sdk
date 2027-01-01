@@ -9,7 +9,7 @@ import re
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-ORG_CHART = ROOT / ".agents" / "architecture" / "org-chart.md"
+ORG_CHART = ROOT / "docs" / "architecture" / "org-chart.md"
 OUT = ROOT / "docs" / "index.html"
 
 LINK_ORDER: tuple[str, ...] = ("Site", "Docs", "GitHub", "Status")
@@ -75,7 +75,7 @@ ICON_DOMAINS: dict[str, str] = {
     "Muse": "muse.ai",
     "Pickle": "pickle.com",
 }
-DEFAULT_AGENT_LINK = [["Profiles", "https://github.com/s1len7/silent_sdk/blob/main/.agents/architecture/agent-profiles.md"]]
+DEFAULT_AGENT_LINK = [["Profiles", "https://github.com/s1len7/silent_sdk/blob/main/docs/architecture/agent-profiles.md"]]
 
 STATIC_GROUPS: list[dict] = [
     {
