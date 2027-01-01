@@ -412,5 +412,111 @@ class MacrosTests(unittest.TestCase):
             self.assertEqual([m["name"] for m in summary["macros"]], ["demo"])
 
 
+class VoiceStepTests(unittest.TestCase):
+    SPEC = {"voice-enter": {"steps": [
+        {"type": "key", "key": "ctrl+`"},
+        {"type": "voice", "backend": "dummy", "duration_ms": 500},
+        {"type": "key", "key": "enter"},
+    ]}}
+
+    def test_validate_voice_defaults_and_backtick_key(self):
+        steps = macros.validate_macro("voice-enter", self.SPEC["voice-enter"])
+        self.assertEqual(steps[0], {"type": "key", "key": "ctrl+`"})
+        self.assertEqual(macros.key_combo_vks("ctrl+`"), ([0x11], 0xC0))
+        self.assertEqual(steps[1]["backend"], "dummy")
+        self.assertEqual(steps[1]["timeout_ms"], macros.DEFAULT_VOICE_TIMEOUT_MS)
+        steps = macros.validate_macro("m", {"steps": [{"type": "voice"}]})
+        self.assertEqual(steps[0]["backend"], macros.DEFAULT_VOICE_BACKEND)
+
+    def test_validate_voice_rejects_unknown_backend_and_bad_ms(self):
+        with self.assertRaises(macros.MacroError):
+            macros.validate_macro("m", {"steps": [{"type": "voice", "backend": "nope"}]})
+        with self.assertRaises(macros.MacroError):
+            macros.validate_macro("m", {"steps": [{"type": "voice", "timeout_ms": 0}]})
+
+    def test_dry_run_voice_does_not_start_adapter(self):
+        called = []
+        trace = macros.run_macro("voice-enter", self.SPEC, apply=False,
+                                 voice_adapter_factory=lambda step: called.append(step))
+        self.assertEqual(called, [])
+        self.assertEqual(trace[1]["type"], "voice")
+        self.assertIsNone(trace[1]["elapsed_ms"])
+
+    def test_apply_waits_for_voice_between_keys(self):
+        events = []
+
+        class FakeAdapter(macros.VoiceAdapter):
+            name = "fake"
+            def __init__(self): self.polls = 0
+            def start(self): events.append("voice-start")
+            def is_done(self):
+                self.polls += 1
+                if self.polls >= 3:
+                    events.append("voice-done")
+                    return True
+                return False
+
+        trace = macros.run_macro(
+            "voice-enter", self.SPEC, apply=True,
+            sender_text=lambda t: events.append(("text", t)),
+            sender_key=lambda k: events.append(("key", k)),
+            sleeper=lambda sec: None,
+            voice_adapter_factory=lambda step: FakeAdapter(),
+        )
+        self.assertEqual(events, [("key", "ctrl+`"), "voice-start", "voice-done", ("key", "enter")])
+        self.assertEqual(trace[1]["backend"], "dummy")
+        self.assertIsNotNone(trace[1]["elapsed_ms"])
+
+    def test_voice_timeout_raises_and_enter_not_sent(self):
+        events = []
+
+        class NeverDone(macros.VoiceAdapter):
+            name = "never"
+            def start(self): pass
+            def is_done(self): return False
+
+        spec = {"m": {"steps": [
+            {"type": "voice", "backend": "dummy", "timeout_ms": 100, "poll_ms": 10},
+            {"type": "key", "key": "enter"},
+        ]}}
+        with self.assertRaises(macros.MacroError):
+            macros.run_macro("m", spec, apply=True,
+                             sender_text=lambda t: None,
+                             sender_key=lambda k: events.append(k),
+                             voice_adapter_factory=lambda step: NeverDone())
+        self.assertEqual(events, [])
+
+    def test_dummy_adapter_finishes_after_duration(self):
+        now = [100.0]
+        adapter = macros.DummyVoiceAdapter(500, clock=lambda: now[0])
+        self.assertFalse(adapter.is_done())
+        adapter.start()
+        now[0] += 0.4
+        self.assertFalse(adapter.is_done())
+        now[0] += 0.1
+        self.assertTrue(adapter.is_done())
+
+    def test_state_file_adapter_detects_active_then_idle(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            state = Path(tmp) / "voice-state.txt"
+            diag = Path(tmp) / "voice-diagnostics.json"
+            state.write_text("IDLE", encoding="utf-8")
+            adapter = macros.StateFileVoiceAdapter(state_path=state, diagnostics_path=diag)
+            adapter.start()
+            self.assertFalse(adapter.is_done())
+            state.write_text("LISTENING", encoding="utf-8")
+            self.assertFalse(adapter.is_done())
+            state.write_text("IDLE", encoding="utf-8")
+            self.assertTrue(adapter.is_done())
+
+    def test_register_custom_backend(self):
+        macros.register_voice_backend("test-custom", lambda step: macros.DummyVoiceAdapter(0))
+        try:
+            steps = macros.validate_macro("m", {"steps": [{"type": "voice", "backend": "test-custom"}]})
+            self.assertIsInstance(macros.create_voice_adapter(steps[0]), macros.DummyVoiceAdapter)
+        finally:
+            macros.VOICE_BACKENDS.pop("test-custom", None)
+
+
 if __name__ == "__main__":
     unittest.main()

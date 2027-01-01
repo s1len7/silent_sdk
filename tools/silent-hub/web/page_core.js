@@ -4,6 +4,7 @@ const _pv = params.get('view');
 let repoOpen = _pv === 'repo';  // 옛 Storage URL은 Monitor 안 상세 뷰로 연다
 const FRAME_VIEWS = SS.views.filter(v => v !== 'm11' && v !== 'settings' && v !== 'macros');
 let view = SS.views.includes(_pv) ? _pv : (_pv === 'repo' ? 'main' : 'nexus');
+let pageSel = 0; // services/ssh/tasks/agents 공통 선택 (콘솔 page_selected와 같은 규칙)
 let state = ['IDLE', 'LISTENING', 'PROCESSING', 'SPEAKING'].includes(params.get('state')) ? params.get('state') : 'IDLE';
 let orb = params.get('orb') !== '0';
 let rain = params.has('rain') ? params.get('rain') !== '0' : SS.rain !== false;
@@ -141,6 +142,7 @@ async function fetcher(gen) {
       const [w, h] = size();
       const q = new URLSearchParams({view, frame: fetchFrame, w, h, state, orb: orb ? '1' : '0', rain: rain ? '1' : '0', input: chatInput.value});
       if (view === 'nexus') { if (effNexusMin()) q.set('min', '1'); if (!nexusFocus) q.set('focus', '0'); if (nexusSysMin) q.set('sysmin', '1'); if (nexusChatH != null) q.set('ch', String(nexusChatH)); }
+      if (['services','ssh','tasks','agents'].includes(view)) q.set('sel', String(pageSel));
       if (token) q.set('t', token);
       const r = await fetch('/api/frame?' + q);
       if (r.status === 401) {

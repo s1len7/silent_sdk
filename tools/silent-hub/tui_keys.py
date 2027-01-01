@@ -53,3 +53,19 @@ def view_switch_step(key, keybindings=None):
 def nexus_allows_view_switch(focused, minimized):
     """Nexus 채팅 입력란 포커스 중에는 방향키를 화면 전환에 빼앗지 않는다."""
     return not (focused and not minimized)
+
+
+# 목록 이동 공통 규칙: WASD·방향키·한글 자모(ㅈㅁㄴㅇ)를 같은 방향으로 본다.
+_NAV_KEYS = {"w": "up", "a": "left", "s": "down", "d": "right",
+             "up": "up", "down": "down", "left": "left", "right": "right"}
+
+
+def nav_direction(key):
+    """키 입력이 목록 이동이면 up/down/left/right, 아니면 None."""
+    return _NAV_KEYS.get(_canonical_key(key))
+
+
+def list_step(key):
+    """목록 선택 이동량: 위 -1, 아래 +1, 그 외 0. (W/S·방향키·ㅈ/ㄴ 공통)"""
+    direction = nav_direction(key)
+    return -1 if direction == "up" else 1 if direction == "down" else 0

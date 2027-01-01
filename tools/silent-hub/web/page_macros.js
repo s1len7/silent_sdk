@@ -84,6 +84,8 @@ function macTraceText(d) {
       lines.push('  ' + row.index + ': key ' + row.key);
     } else if (row.type === 'sleep') {
       lines.push('  ' + row.index + ': sleep ' + row.ms + 'ms');
+    } else if (row.type === 'voice') {
+      lines.push('  ' + row.index + ': voice backend=' + row.backend + ' elapsed=' + row.elapsed_ms);
     } else if (row.type === 'secret') {
       lines.push('  ' + row.index + ': secret ' + row.ref + ' -> ' + (row.value || '***'));
     } else {

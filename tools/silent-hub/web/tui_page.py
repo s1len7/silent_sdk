@@ -687,7 +687,8 @@ def _collapse(frame):
     return "".join(out)
 
 def render(view, frame_no, width, height, state, show_orb, chat_input="", minimized=False,
-           focused=True, show_rain=True, theme=None, sys_minimized=False, chat_height=None):
+           focused=True, show_rain=True, theme=None, sys_minimized=False, chat_height=None,
+           page_selected=0):
     if state not in tui.VOICE_STATES:
         state = "PROCESSING"
     if view == "main":
@@ -708,7 +709,7 @@ def render(view, frame_no, width, height, state, show_orb, chat_input="", minimi
                                 sys_info=sys_snapshot(), storage_summary=storage)
     if view in tui.PAGE_TITLES:
         return tui.render_page_frame(view, _status_snapshot, width=width, height=height,
-                                     color=True, theme=theme)
+                                     color=True, theme=theme, selected=page_selected)
     if view == "voice":
         return tui.render_voice_frame(width=width, height=height,
                                       frame_no=frame_no, state=state, color=True, theme=theme)

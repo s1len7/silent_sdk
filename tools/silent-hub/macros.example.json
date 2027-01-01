@@ -18,6 +18,14 @@
         { "type": "secret", "ref": "env:EXAMPLE_MACRO_SECRET" },
         { "type": "key", "key": "enter" }
       ]
+    },
+    "voice-enter": {
+      "description": "Ctrl+` voice input (dummy adapter) then Enter; set backend to state-file or a registered backend for real voice",
+      "steps": [
+        { "type": "key", "key": "ctrl+`" },
+        { "type": "voice", "backend": "dummy", "duration_ms": 1000, "timeout_ms": 30000 },
+        { "type": "key", "key": "enter" }
+      ]
     }
   }
 }

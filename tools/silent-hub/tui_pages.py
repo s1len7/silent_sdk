@@ -2,8 +2,9 @@
 # 웹 HTML 레거시를 대체한다. 데이터는 core.build_status 스냅샷(services/ssh/overview) 재사용.
 from __future__ import annotations
 
+from tui_keys import list_step, normalize_hotkey
 from tui_monitor import _status_badge
-from tui_style import _c, _clip, _fg_code, _pad, _theme_palette, _use_color
+from tui_style import _bg_fg_code, _c, _clip, _fg_code, _pad, _theme_palette, _use_color
 
 PAGE_TITLES = {
     "services": "서비스 제어",
@@ -73,13 +74,75 @@ def _rows(view, status, pal, color_on):
     return out
 
 
-def render_page_frame(view, status, width=100, height=30, color=True, theme=None):
+def page_items(view, status):
+    """페이지에서 선택 가능한 항목 목록(렌더링 행과 같은 순서)."""
+    status = status or {}
+    if view == "services":
+        items = list(status.get("services") or [])
+        sandbox = status.get("sandbox")
+        if isinstance(sandbox, dict) and sandbox.get("name"):
+            items.append(sandbox)
+        return items
+    if view == "ssh":
+        return list((status.get("ssh") or {}).get("devices") or [])
+    ov = status.get("overview") or {}
+    if view == "tasks":
+        return list(ov.get("tasks") or [])
+    return list(ov.get("processes") or [])
+
+
+def handle_page_key(view, key, selected, status):
+    """네 페이지 공통 키 처리. (선택 인덱스, 동작) 반환.
+
+    동작: None | ("toggle", 이름) 서비스 시작/정지 | ("detail", 문구) |
+    ("refresh", None). 이동은 WASD·방향키 공통(list_step).
+    """
+    items = page_items(view, status)
+    if not items:
+        return 0, None
+    selected = max(0, min(selected, len(items) - 1))
+    step = list_step(key)
+    if step:
+        return (selected + step) % len(items), None
+    if normalize_hotkey(key) == "r":
+        return selected, ("refresh", None)
+    if key == "enter":
+        item = items[selected]
+        name = str(item.get("name") or "")
+        if view == "services":
+            return selected, ("toggle", name)
+        if view == "ssh":
+            state = "연결됨" if item.get("ok") else "실패"
+            return selected, ("detail", f"{name}: SSH {state}")
+        if view == "tasks":
+            return selected, ("detail", f"{name}: {item.get('state') or ''}")
+        return selected, ("detail", f"{name}: PID {item.get('pid', '')}")
+    return selected, None
+
+
+def render_page_frame(view, status, width=100, height=30, color=True, theme=None,
+                      selected=0, message=""):
     pal = _theme_palette(theme)
     color_on = _use_color(color)
     title = PAGE_TITLES.get(view, view)
     lines = [_c(f"[{title}]", _fg_code(pal["border"], True), color_on), ""]
     rows = _rows(view, status or {}, pal, color_on)
-    lines += rows or ["없음"]
+    items = page_items(view, status)
+    offset = len(rows) - len(items)  # ssh 상태 머리줄처럼 선택 불가 행 수
+    if rows:
+        sel = max(0, min(selected, len(items) - 1)) if items else -1
+        for idx, row in enumerate(rows):
+            if idx - offset == sel:
+                plain = row
+                if color_on:
+                    plain = f"\x1b[{_bg_fg_code(pal['sel_bg'], pal['sel_fg'], True)}m{row}\x1b[0m"
+                lines.append("> " + plain)
+            else:
+                lines.append("  " + row)
+    else:
+        lines.append("없음")
+    hint = "[W/S·↑/↓] 선택  [Enter] 실행  [R] 새로고침"
+    lines.append(message or hint)
     lines = [_pad(_clip(ln, width), width) for ln in lines[:height]]
     while len(lines) < height:
         lines.append(" " * width)

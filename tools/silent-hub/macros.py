@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Local keyboard macro runner for tools/silent-hub (stdlib only).
 
-Executes ordered typing sequences (text, secret, key, sleep) using Win32
+Executes ordered typing sequences (text, secret, key, sleep, voice) using Win32
 SendInput (KEYEVENTF_UNICODE) on Windows so paste-blocked login forms work
 without putting passwords in git or clipboard. Key steps accept a single key
 (tab, enter, ...) or a '+'-joined modifier combo such as ctrl+a, shift+tab,
@@ -68,6 +68,9 @@ ALLOWED_KEYS = {
     "left": 0x25,
     "arrowright": 0x27,
     "right": 0x27,
+    "`": 0xC0,  # VK_OEM_3 (grave/backtick)
+    "backtick": 0xC0,
+    "grave": 0xC0,
 }
 
 MODIFIER_KEYS = {
@@ -83,8 +86,15 @@ MODIFIER_ALIASES = {
     "menu": "alt",
 }
 
-ALLOWED_STEP_TYPES = {"text", "secret", "key", "sleep"}
+ALLOWED_STEP_TYPES = {"text", "secret", "key", "sleep", "voice"}
 MAX_SLEEP_MS = 30_000
+# voice 단계 기본값·상한. 백엔드는 어댑터로 교체한다(아래 VoiceAdapter 절).
+DEFAULT_VOICE_BACKEND = "dummy"
+DEFAULT_VOICE_TIMEOUT_MS = 30_000
+MAX_VOICE_TIMEOUT_MS = 120_000
+DEFAULT_VOICE_POLL_MS = 100
+DEFAULT_DUMMY_VOICE_MS = 1_000
+MAX_DUMMY_VOICE_MS = 60_000
 MAX_DELAY_SEC = 60.0
 
 
@@ -183,6 +193,133 @@ def _validate_secret_ref(ref: object) -> str:
     return f"{scheme}:{name}"
 
 
+# --- voice 단계 어댑터 -------------------------------------------------------
+# 음성 입력 방식이 아직 미정이라 시작/종료 인지 경계만 인터페이스로 분리한다.
+# 새 방식은 VoiceAdapter를 구현해 register_voice_backend()로 등록하고,
+# 매크로 단계의 "backend" 값으로 고른다. 기본은 더미(가정 동작)이며,
+# "state-file"은 기존 공유 파일(tmp/voice-state.txt·voice-diagnostics.json)을 읽는다.
+
+VOICE_ACTIVE_STATES = {"LISTENING", "PROCESSING"}
+VOICE_ACTIVE_STAGES = {"listening", "recording", "speech_ended", "recognizing", "asking", "speaking"}
+VOICE_TERMINAL_STAGES = {"recognized", "no_speech", "uncertain", "no_reply", "unavailable", "error"}
+
+
+class VoiceAdapter:
+    """음성 입력 어댑터 인터페이스: start()로 시작을 알리고 is_done()으로 종료를 인지한다."""
+
+    name = "base"
+
+    def start(self) -> None:
+        raise NotImplementedError
+
+    def is_done(self) -> bool:
+        raise NotImplementedError
+
+
+class DummyVoiceAdapter(VoiceAdapter):
+    """실제 음성 모듈 없이 duration_ms 뒤 종료된 것으로 가정하는 더미 어댑터."""
+
+    name = "dummy"
+
+    def __init__(self, duration_ms: int = DEFAULT_DUMMY_VOICE_MS, *, clock=time.monotonic):
+        self.duration_ms = duration_ms
+        self._clock = clock
+        self._deadline: float | None = None
+
+    def start(self) -> None:
+        self._deadline = self._clock() + self.duration_ms / 1000.0
+
+    def is_done(self) -> bool:
+        return self._deadline is not None and self._clock() >= self._deadline
+
+
+class StateFileVoiceAdapter(VoiceAdapter):
+    """기존 음성 공유 파일을 읽어 활성→종료 전이를 인지하는 어댑터.
+
+    시작 자체는 앞 단계 키 입력 등이 일으킨다고 가정하고, 이 어댑터는
+    LISTENING/PROCESSING(또는 진단 활성 단계)을 본 뒤 IDLE/종료 단계로
+    돌아오는 것만 기다린다. 활성 상태를 한 번도 못 보면 timeout으로 실패한다.
+    """
+
+    name = "state-file"
+
+    def __init__(self, *, state_path: Path | None = None, diagnostics_path: Path | None = None):
+        tmp_dir = REPO_ROOT / "tmp"
+        self.state_path = state_path or tmp_dir / "voice-state.txt"
+        self.diagnostics_path = diagnostics_path or tmp_dir / "voice-diagnostics.json"
+        self._seen_active = False
+
+    def _read_state(self) -> str:
+        try:
+            return self.state_path.read_text(encoding="utf-8").strip().upper()
+        except OSError:
+            return "IDLE"
+
+    def _read_stage(self) -> str:
+        try:
+            data = json.loads(self.diagnostics_path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return ""
+        return str(data.get("stage", "")).strip().lower() if isinstance(data, dict) else ""
+
+    def start(self) -> None:
+        self._seen_active = self._read_state() in VOICE_ACTIVE_STATES or self._read_stage() in VOICE_ACTIVE_STAGES
+
+    def is_done(self) -> bool:
+        state, stage = self._read_state(), self._read_stage()
+        if state in VOICE_ACTIVE_STATES or stage in VOICE_ACTIVE_STAGES:
+            self._seen_active = True
+            return False
+        return self._seen_active and (state == "IDLE" or stage in VOICE_TERMINAL_STAGES)
+
+
+VOICE_BACKENDS: dict[str, Callable[[dict], VoiceAdapter]] = {
+    "dummy": lambda step: DummyVoiceAdapter(step.get("duration_ms", DEFAULT_DUMMY_VOICE_MS)),
+    "state-file": lambda step: StateFileVoiceAdapter(),
+}
+
+
+def register_voice_backend(name: str, factory: Callable[[dict], VoiceAdapter]) -> None:
+    """새 음성 백엔드 팩토리를 등록한다(step dict를 받아 어댑터를 반환)."""
+    key = str(name or "").strip().lower()
+    if not key or not callable(factory):
+        raise MacroError(f"invalid voice backend registration: {name!r}")
+    VOICE_BACKENDS[key] = factory
+
+
+def create_voice_adapter(step: dict) -> VoiceAdapter:
+    backend = str(step.get("backend", DEFAULT_VOICE_BACKEND)).strip().lower()
+    factory = VOICE_BACKENDS.get(backend)
+    if factory is None:
+        raise MacroError(
+            f"unknown voice backend: {backend!r} (known: {', '.join(sorted(VOICE_BACKENDS))})"
+        )
+    return factory(step)
+
+
+def wait_voice_done(adapter: VoiceAdapter, *, timeout_ms: int, poll_ms: int,
+                    sleeper: Callable[[float], None] | None = None,
+                    clock=time.monotonic) -> int:
+    """어댑터 종료를 폴링으로 기다리고 경과 ms를 반환한다. timeout이면 MacroError."""
+    sleep_fn = sleeper or time.sleep
+    started = clock()
+    deadline = started + timeout_ms / 1000.0
+    while True:
+        if adapter.is_done():
+            return int(round((clock() - started) * 1000))
+        if clock() >= deadline:
+            raise MacroError(
+                f"voice input did not finish within {timeout_ms}ms (backend={adapter.name})"
+            )
+        sleep_fn(min(poll_ms, max(1, int((deadline - clock()) * 1000))) / 1000.0)
+
+
+def _validate_ms(value: object, name: str, idx: int, field: str, lo: int, hi: int) -> int:
+    if isinstance(value, bool) or not isinstance(value, int) or not lo <= value <= hi:
+        raise MacroError(f"macro '{name}' step[{idx}] '{field}' must be int in {lo}..{hi}")
+    return value
+
+
 def validate_macro(name: str, spec: object) -> list[dict]:
     """Validate a single macro entry and return normalized steps."""
     if not isinstance(spec, dict):
@@ -213,6 +350,23 @@ def validate_macro(name: str, spec: object) -> list[dict]:
             except MacroError as exc:
                 raise MacroError(f"macro '{name}' step[{idx}] {exc}") from exc
             normalized.append({"type": "key", "key": key_name})
+        elif step_type == "voice":
+            backend = str(step.get("backend", DEFAULT_VOICE_BACKEND)).strip().lower()
+            if backend not in VOICE_BACKENDS:
+                raise MacroError(
+                    f"macro '{name}' step[{idx}] unknown voice backend: {backend!r} "
+                    f"(known: {', '.join(sorted(VOICE_BACKENDS))})"
+                )
+            normalized.append({
+                "type": "voice",
+                "backend": backend,
+                "timeout_ms": _validate_ms(step.get("timeout_ms", DEFAULT_VOICE_TIMEOUT_MS),
+                                           name, idx, "timeout_ms", 100, MAX_VOICE_TIMEOUT_MS),
+                "poll_ms": _validate_ms(step.get("poll_ms", DEFAULT_VOICE_POLL_MS),
+                                        name, idx, "poll_ms", 10, 5_000),
+                "duration_ms": _validate_ms(step.get("duration_ms", DEFAULT_DUMMY_VOICE_MS),
+                                            name, idx, "duration_ms", 0, MAX_DUMMY_VOICE_MS),
+            })
         elif step_type == "sleep":
             ms = step.get("ms")
             if not isinstance(ms, int) or ms < 0 or ms > MAX_SLEEP_MS:
@@ -252,7 +406,7 @@ def list_summary(macros: dict[str, dict]) -> list[dict]:
     for name, spec in macros.items():
         raw_steps = spec.get("steps") if isinstance(spec, dict) else None
         steps = raw_steps if isinstance(raw_steps, list) else []
-        types = {kind: 0 for kind in ("text", "secret", "key", "sleep")}
+        types = {kind: 0 for kind in ("text", "secret", "key", "sleep", "voice")}
         for step in steps:
             kind = str(step.get("type", "")).strip().lower() if isinstance(step, dict) else ""
             if kind in types:
@@ -505,6 +659,7 @@ def run_macro(
     sender_key: Callable[[str], None] | None = None,
     sleeper: Callable[[float], None] | None = None,
     secret_resolver: Callable[[str], str] | None = None,
+    voice_adapter_factory: Callable[[dict], VoiceAdapter] | None = None,
 ) -> list[dict]:
     """Run (or dry-run) a named macro and return masked execution trace."""
     if name not in macros:
@@ -562,6 +717,18 @@ def run_macro(
             if apply:
                 sleep_fn(ms / 1000.0)
             trace.append({"index": idx, "type": "sleep", "ms": ms, "applied": apply})
+        elif step_type == "voice":
+            elapsed_ms = None
+            if apply:
+                adapter = (voice_adapter_factory or create_voice_adapter)(step)
+                adapter.start()
+                elapsed_ms = wait_voice_done(
+                    adapter, timeout_ms=step["timeout_ms"], poll_ms=step["poll_ms"],
+                    sleeper=sleep_fn,
+                )
+            trace.append({"index": idx, "type": "voice", "backend": step["backend"],
+                          "timeout_ms": step["timeout_ms"], "elapsed_ms": elapsed_ms,
+                          "applied": apply})
 
     _log("info", "macro finished", macro=name, steps=len(steps), applied=apply)
     return trace
@@ -644,6 +811,9 @@ def main(argv: list[str] | None = None) -> int:
                     lines.append(f"  {row['index']}: key {row['key']}")
                 elif row["type"] == "sleep":
                     lines.append(f"  {row['index']}: sleep {row['ms']}ms")
+                elif row["type"] == "voice":
+                    lines.append(f"  {row['index']}: voice backend={row['backend']} "
+                                 f"timeout={row['timeout_ms']}ms elapsed={row['elapsed_ms']}")
             _emit(
                 {
                     "macro": args.name,

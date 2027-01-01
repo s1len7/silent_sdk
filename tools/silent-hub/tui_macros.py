@@ -34,6 +34,8 @@ def _trace_rows(trace):
             rows.append(f"{idx}: key {row.get('key', '')}")
         elif kind == "sleep":
             rows.append(f"{idx}: sleep {row.get('ms', 0)}ms")
+        elif kind == "voice":
+            rows.append(f"{idx}: voice backend={row.get('backend', '')} elapsed={row.get('elapsed_ms')}")
         elif kind == "secret":
             rows.append(f"{idx}: secret {row.get('ref', '')} -> {row.get('value', '***')}")
     return rows

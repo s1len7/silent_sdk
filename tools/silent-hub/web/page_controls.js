@@ -297,6 +297,11 @@ addEventListener('keydown', e => {
     if (matchesBinding(e, KEYBINDINGS.nextView)) { e.preventDefault(); cycleView(1); return; }
   }
   if (typing) return;
+  if (['services','ssh','tasks','agents'].includes(view) && !typing) {
+    const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+    if (k === 'w' || k === 'ArrowUp') { e.preventDefault(); pageSel = Math.max(0, pageSel - 1); reset(); return; }
+    if (k === 's' || k === 'ArrowDown') { e.preventDefault(); pageSel += 1; reset(); return; }
+  }
   if (e.key === ' ') { e.preventDefault(); setStateManual(STATES[(STATES.indexOf(state) + 1) % STATES.length]); }
   else if (e.key >= '1' && e.key <= String(VIEWS.length)) setView(VIEWS[Number(e.key) - 1]);
   else if (e.key === 'a' || e.key === 'A') document.getElementById('orb').click();
