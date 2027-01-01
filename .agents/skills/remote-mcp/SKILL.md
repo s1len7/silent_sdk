@@ -61,7 +61,7 @@ curl -fsS -X POST "<remote-mcp-url>/mcp?compact=1&group=muse" \
   - `quota_limited`: 사용량 한도 소진(매일 04:00 KST 충전). `true`면 재시도하지 말고 보고만 하고 충전 뒤로 미룬다.
   - `room_state`: 데스크톱 UI에 떠 있는 활성 방(`main`/`side`). `room_mismatch`·`room_expected`와 함께 봐, 기대는 `main`인데 `side`면 읽은 행은 메인 방 대화가 아니다. "새 메시지 없음"으로 단정하지 말고 방 이름과 함께 보고한다.
   - `focus_stolen`: 호출 전후 포그라운드 창이 바뀌었는지. `false`면 사용자 화면을 뺏지 않았다는 뜻이고, `true`면 사용자가 desktop을 쓰는 중이니 반복 호출을 멈춘다.
-- **`muse-cli`가 플랜 B다.** UI 자동화(UIA)가 막히면 헤드리스 백엔드를 쓴다: `SILENT_MUSE_BACKEND=muse-cli|auto`(`auto`는 muse-cli 설치·인증이 정상일 때만 쓰고 아니면 UI로 폴백) 또는 remote-mcp 도구 `muse_cli`(허용 하위 명령 `status`·`threads`·`history`·`send`·`search` 등). 인증(`muse-cli auth export`)·응답 스키마·한계는 [muse-cli API](../../../docs/guides/muse-cli-api.md)가 정본이다.
+- **`Muse` 호출은 `muse_cli` 우선이다.** Muse에게 보내기·읽기는 remote-mcp 도구 `muse_cli`(허용 하위 명령 `status`·`threads`·`history`·`send`·`search` 등)를 먼저 쓴다. `muse_cli`가 불가할 때(미설치·인증 만료·미지원 하위 명령·오류)에만 GUI 자동화 `muse_send`·`muse_read`(UIA)로 폴백한다. `control-chat-ui` 백엔드도 같은 우선순위를 `SILENT_MUSE_BACKEND=muse-cli|auto`로 구현한다(`auto`는 muse-cli 설치·인증이 정상일 때만 쓰고 아니면 UI로 폴백). 인증(`muse-cli auth export`)·응답 스키마·한계는 [muse-cli API](../../../docs/guides/muse-cli-api.md)가 정본이다.
 
 ## 5. 안전 경계
 
