@@ -73,8 +73,11 @@ class ScreensaverRainOnlyTest(unittest.TestCase):
             tui.render_screensaver_frame(width=80, height=24, voice_level=1.0)
 
     def test_hint_suffix_has_no_orb_key(self):
-        self.assertEqual(tui.SS_HINT_SUFFIX, "[Space]상태 [r]레인 [Esc]복귀")
+        self.assertEqual(tui.SS_HINT_SUFFIX, "[r]레인 [Esc]복귀")
         self.assertNotIn("오브", tui.SS_HINT_SUFFIX)
+        # 코드레인 전용이라 상태 라벨만 바꾸던 [Space]상태 키도 힌트에서 뺐다
+        self.assertNotIn("Space", tui.SS_HINT_SUFFIX)
+        self.assertNotIn("상태", tui.SS_HINT_SUFFIX)
         frame = tui.render_screensaver_frame(width=120, height=30, frame_no=0, color=False)
         self.assertEqual(frame.splitlines()[-1].strip(), tui.SS_HINT_SUFFIX)
 
@@ -118,9 +121,14 @@ class TuiOrbToggleRemovedTest(unittest.TestCase):
         self.assertNotIn("show_orb", branch)
         self.assertNotIn("voice_level", branch)
         self.assertNotIn("resolve_voice_energy", branch)
-        # 스크린세이버 분기는 Space(상태)·r(레인)만 토글한다
-        self.assertIn('elif kl == "r":', branch)
+        # 스크린세이버 분기는 r(레인)만 토글한다: Space/Enter 상태 전환과 voice_state_manual 제거
+        self.assertIn('if kl == "r":', branch)
         self.assertNotIn('kl == "a"', branch)
+        self.assertNotIn('key in (" ", "enter")', branch)
+        self.assertNotIn("voice_state_manual", branch)
+        self.assertNotIn("voice_state_idx =", branch)
+        full_src = (ROOT / "tui.py").read_text(encoding="utf-8")
+        self.assertNotIn("voice_state_manual", full_src)
 
     def test_tui_nexus_and_web_renderers_use_render_vui_frame(self):
         nexus_src = (ROOT / "tui_nexus.py").read_text(encoding="utf-8")

@@ -9,15 +9,11 @@ from __future__ import annotations
 import colorsys
 import datetime
 import math
-import os
 import random
-import shutil
-import subprocess
 
 import core
 
 from tui_style import (
-    ANSI_RE,
     MIN_TERM_H,
     _clamp_size,
     _clip,
@@ -39,8 +35,6 @@ SS_TARGET_FPS = 20
 SS_FRAME_INTERVAL = 1.0 / SS_TARGET_FPS  # seconds per frame in the console loop
 SS_BASE_INTERVAL = 0.16  # animation formulas were tuned at this interval
 SS_SEED = 42
-SS_CYCLE_LEN = 28  # silhouette fade/jump cycle in base frames (~4.5s)
-SS_FADE_FRAMES = 4
 SS_ASPECT = 2.05  # terminal cell height/width ratio for round orbs
 SS_RAIN_ROWS_PER_SEC = 20.0  # rain fall speed, independent of frame rate
 SS_RAIN_BODY_DIST = 5
@@ -68,12 +62,9 @@ SPECTRUM_RAINBOW_SATURATION = 0.85
 SPECTRUM_RAINBOW_HUE_SPAN = 0.82
 # 하위 호환용 기본 테마(crt-green) 팔레트. 실제 렌더는 core.THEMES[테마] 정본을 쓴다.
 SS_COLORS = core.THEMES[core.DEFAULT_TUI_THEME]
-SS_HINT_SUFFIX = "[Space]상태 [r]레인 [Esc]복귀"
-SS_POS_SEED_STEP = 97
+SS_HINT_SUFFIX = "[r]레인 [Esc]복귀"
 SS_RAIN_HEAD_RANGE = 2  # heads start in [0, height * this]
 SS_RAIN_WRAP_EXTRA = 8  # heads wrap at height + this
-SS_SIL_ALPHA_MIN = 0.05
-SS_SIL_EYE_CHARS = "▓▀═"
 SS_GLYPHS = {"core_a": "@", "core_b": "*", "body_hi": "#", "body_mid": "%",
              "body_lo": "~", "ring_cross": "+", "ring_dot": "·"}
 SS_FORMULA = {"wobble_ang1": 5, "wobble_t1": 1.4, "wobble_ang2": 7,
@@ -175,73 +166,7 @@ def render_spectrum_bars(bands, width, height=2, palette=None, rainbow=False):
     return "\n".join(rows)
 
 
-# --- 스크린세이버 아트·VUI 오브 유영 ---
-# Original sunglasses-suit agent silhouette (safe generic motif, no movie still)
-AGENT_SILHOUETTE = [
-    "              .:===++===:.              ",
-    "           .=*#%%@@@@%%#*+=.            ",
-    "          =*#@@@@@@@@@@@@@#*=           ",
-    "         +#@@@@@@@@@@@@@@@@@#+          ",
-    "        +%@@@@@@@@@@@@@@@@@@@%+         ",
-    "        #@  ▓▓▓▓▓▓▓▓  ▓▓▓▓▓▓ @#         ",
-    "        #@  ▓▓▓▓▓▓▓▓══▓▓▓▓▓▓ @#         ",
-    "        +%@@  ▀▀▀▀▀▀  ▀▀▀▀▀▀@%+         ",
-    "         +#@@%###%%%%%###%@@#+          ",
-    "          =#@@@%*+===+*%@@@#=           ",
-    "           :*%@@%#**##%@@%*:            ",
-    "             :=*%@@@@@%*-:              ",
-    "          .:=*#%@@*+%@@%#*+:.           ",
-    "      .:=*#%%@@@@@%#%@@@@@%%#*+:.       ",
-    "   .-+#%%@@@@@@%##%@@%##%@@@@@@%%#=-.   ",
-    "  -*%%@@@@@@@@#**%@@@@%**#@@@@@@@@%%*-  ",
-    " -*%@@@@@@@@@%***#@@@@#***%@@@@@@@@@%*- ",
-]
-
 RAIN_GLYPHS = "0123456789ABCDEFGHJKLMNPQRSTUVWXYZ#$%*+=:."
-
-
-_ART_CACHE = {}
-
-
-def load_screensaver_art(img_path, target_width=44):
-    """Load crisp ASCII/Braille art from a local image via ascii-image-converter or a .txt file.
-
-    Falls back to None (built-in silhouette) when missing or converter is unavailable.
-    """
-    if not img_path:
-        return None
-    abs_path = os.path.abspath(os.path.expanduser(str(img_path)))
-    if not os.path.isfile(abs_path):
-        return None
-    key = (abs_path, int(target_width))
-    if key in _ART_CACHE:
-        return _ART_CACHE[key]
-
-    lines = None
-    if abs_path.lower().endswith(".txt"):
-        try:
-            with open(abs_path, encoding="utf-8", errors="replace") as fh:
-                lines = [ANSI_RE.sub("", ln.rstrip("\r\n")) for ln in fh.readlines()]
-            lines = [ln for ln in lines if ln.strip() or len(lines) <= 4] or None
-        except Exception:
-            lines = None
-    else:
-        exe = shutil.which("ascii-image-converter")
-        if exe:
-            try:
-                proc = subprocess.run(
-                    [exe, abs_path, "--braille", "--width", str(max(20, min(int(target_width), 72)))],
-                    capture_output=True,
-                    text=True,
-                    timeout=10,
-                )
-                if proc.returncode == 0 and proc.stdout.strip():
-                    lines = [ANSI_RE.sub("", ln.rstrip("\r\n")) for ln in proc.stdout.splitlines()]
-            except Exception:
-                lines = None
-
-    _ART_CACHE[key] = lines
-    return lines
 
 
 def _drift_wave(t_frame, freq, phase, harm_freq, harm_ratio):
@@ -290,7 +215,6 @@ def render_vui_frame(
     names=None,
     color=None,
     seed=SS_SEED,
-    art_lines=None,
     voice_state="PROCESSING",
     show_orb=True,
     show_rain=True,
@@ -298,37 +222,19 @@ def render_vui_frame(
     version=None,
     theme=None,
     voice_level=None,
+    hint=None,
 ):
     """Render the Nexus VUI: green code rain with the neural voice orb overlay.
 
     오브는 이 VUI(뉴럴 오브 + 코드레인)에만 있다. 스크린세이버는 render_screensaver_frame을
-    쓰며 오브 없이 코드레인만 그린다.
+    쓰며 오브 없이 코드레인만 그린다. hint는 하단 힌트 줄(기본 SS_HINT_SUFFIX, 빈 문자열이면
+    그리지 않는다). Nexus VUI는 키 안내가 화면마다 달라 호출자가 hint=""로 맡긴다.
     """
     pal = _theme_palette(theme)
     color_on = _use_color(color)
     width, height = _clamp_size(width, height)
     t_frame = frame_no * SS_FRAME_INTERVAL / SS_BASE_INTERVAL
     rng = random.Random(seed + int(t_frame) * 3)
-    sil_src = art_lines if art_lines else AGENT_SILHOUETTE
-    sil_h = len(sil_src)
-    sil_w = max((len(ln) for ln in sil_src), default=1)
-
-    # Burn-in protection: fade out/in and jump to a new random spot every ~5s
-    cycle_len = SS_CYCLE_LEN
-    cycle_idx = int(t_frame) // cycle_len
-    phase = int(t_frame) % cycle_len
-    if phase < SS_FADE_FRAMES:
-        alpha = (phase + 1) / SS_FADE_FRAMES
-    elif phase >= cycle_len - SS_FADE_FRAMES:
-        alpha = max(0.0, (cycle_len - 1 - phase) / SS_FADE_FRAMES)
-    else:
-        alpha = 1.0
-
-    pos_rng = random.Random(seed + cycle_idx * SS_POS_SEED_STEP)
-    max_y = max(0, height - sil_h - 1)
-    max_x = max(0, width - sil_w)
-    top_y = pos_rng.randint(0, max_y) if max_y > 0 else 0
-    left_x = pos_rng.randint(0, max_x) if max_x > 0 else 0
 
     aspect = SS_ASPECT
     speed = SS_SPEED.get(voice_state, SS_SPEED_DEFAULT)
@@ -443,10 +349,12 @@ def render_vui_frame(
                 mid = _rgb(marker, 255, 48, 48, color_on, bold=True)
                 after = _rgb(clk_line[pos + len(marker):], *pal["clock"], color_on, bold=True)
                 lines[0] = before + mid + after
-        hint = _clip(SS_HINT_SUFFIX, width)
-        pad_x = max(0, (width - _disp_width(hint)) // 2)
-        plain_line = (" " * pad_x) + hint
-        lines[-1] = _rgb(plain_line, *pal["hint"], color_on, bold=True)
+        hint_text = SS_HINT_SUFFIX if hint is None else str(hint)
+        if hint_text:
+            hint_text = _clip(hint_text, width)
+            pad_x = max(0, (width - _disp_width(hint_text)) // 2)
+            plain_line = (" " * pad_x) + hint_text
+            lines[-1] = _rgb(plain_line, *pal["hint"], color_on, bold=True)
     return "\n".join(lines)
 
 
@@ -458,7 +366,6 @@ def render_screensaver_frame(
     names=None,
     color=None,
     seed=SS_SEED,
-    art_lines=None,
     voice_state="PROCESSING",
     show_rain=True,
     fps=None,
@@ -477,11 +384,11 @@ def render_screensaver_frame(
         names=names,
         color=color,
         seed=seed,
-        art_lines=art_lines,
         voice_state=voice_state,
         show_orb=False,
         show_rain=show_rain,
         fps=fps,
         version=version,
         theme=theme,
+        hint=SS_HINT_SUFFIX,
     )

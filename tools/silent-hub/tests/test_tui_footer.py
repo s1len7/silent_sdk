@@ -21,7 +21,9 @@ class FooterWithoutServiceTagTest(unittest.TestCase):
         for name in NAMES:
             self.assertNotIn(name, frame)
         self.assertNotIn("[AGENTS ONLINE]", frame)
-        self.assertIn(tui.SS_HINT_SUFFIX, frame)
+        # Nexus VUI에는 스크린세이버 전용 힌트([Space]상태·[Esc]복귀)를 그리지 않는다
+        self.assertNotIn(tui.SS_HINT_SUFFIX, frame)
+        self.assertNotIn("[Space]상태", frame)
 
     def test_screensaver_footer_is_hint_only(self):
         frame = tui.render_screensaver_frame(width=100, height=24, color=False, names=NAMES)
@@ -29,6 +31,7 @@ class FooterWithoutServiceTagTest(unittest.TestCase):
             self.assertNotIn(name, frame)
         self.assertNotIn("[AGENTS ONLINE]", frame)
         self.assertEqual(frame.splitlines()[-1].strip(), tui.SS_HINT_SUFFIX)
+        self.assertEqual(tui.SS_HINT_SUFFIX, "[r]레인 [Esc]복귀")
 
     def test_names_parameter_kept_for_compatibility(self):
         tui.render_screensaver_frame(width=80, height=24, color=False, names=NAMES)

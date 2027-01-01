@@ -661,12 +661,14 @@ class MacrosWebWiringTest(unittest.TestCase):
         # 매크로 탭은 M11 뒤·Settings 앞
         self.assertLess(web_views.index("m11"), web_views.index("macros"))
         self.assertLess(web_views.index("macros"), web_views.index("settings"))
-        # 상태바 탭 수는 APP_SHELL_TABS 길이에서 계산한다
-        self.assertIn(f"1-{len(tui.APP_SHELL_TABS)} 탭", tui.render_app_shell(
-            120, 24, active_view="macros", body_lines=["x"], color=False))
+        # 상태바 탭 수는 APP_SHELL_TABS 길이에서 계산하되, TUI 숫자키가 동작하는 1~9로 묶는다
+        status = tui.render_app_shell(120, 24, active_view="macros", body_lines=["x"], color=False)
+        self.assertIn(f"1-{min(9, len(tui.APP_SHELL_TABS))} 탭", status)
+        self.assertNotIn("1-11 탭", status)
         src = (HERE / "tui_shell.py").read_text(encoding="utf-8")
         self.assertNotIn("1-4 탭", src)
         self.assertIn("len(APP_SHELL_TABS)", src)
+        self.assertIn("min(9, len(APP_SHELL_TABS))", src)
 
     def test_web_macros_section_and_script_wiring(self):
         self.assertIn('<div id="macros">', PAGE)

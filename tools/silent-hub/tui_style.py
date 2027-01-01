@@ -26,20 +26,10 @@ VIEWPORT_PAD_H = 0  # 하단에 쓰이지 않던 2줄 예약을 제거해 스크
 # TUI Monitor responsive thresholds (inner width = box width - 4 borders).
 NARROW_MONITOR_W = 54   # below this, services switch to the stacked 2-line card
 CARD_MIN_H = 18         # below this height, narrow cards fall back to 1 line
-TALL_MONITOR_H = 34     # at/above this height, fill leftover rows with a panel
 # 로딩 화면 스피너·하트비트 펄스 프레임
 SPINNER_FRAMES = "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏"
 LOADING_PULSE_FRAMES = 16  # 약 1초 주기(80ms 프레임 기준)의 사인파 펄스
 
-
-ASCII_BANNER = [
-    " ____  _ _            _     ____            _ ",
-    "/ ___|(_) | ___ _ __ | |_  / ___| _   _ ___| |_ ___ _ __ ___",
-    r"\___ \| | |/ _ \ '_ \| __| \___ \| | | / __| __/ _ \ '_ ` _ \ ",
-    " ___) | | |  __/ | | | |_   ___) | |_| \\__ \\ ||  __/ | | | | |",
-    "|____/|_|_|\\___|_| |_|\\__| |____/ \\__, |___/\\__\\___|_| |_| |_|",
-    "                                  |___/",
-]
 
 # Compact 4-line fallback used on narrower screens or inside the main box
 COMPACT_BANNER = [

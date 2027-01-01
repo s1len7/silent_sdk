@@ -6,6 +6,7 @@ from __future__ import annotations
 import datetime
 import math
 import os
+import re
 
 import core
 
@@ -57,22 +58,69 @@ def _status_badge(svc, color_on=False, palette=None):
     return _c("x DOWN", _fg_code(pal["down"], True), color_on)
 
 
-def _read_tail_logs(base_dir, limit=5):
-    if not base_dir:
+_LOG_TAIL_BYTES = 8192  # 파일마다 끝에서 이만큼만 읽어 비용을 묶는다
+_LOG_TAIL_MAX_FILES = 16  # 최근에 바뀐 *.log 파일 최대 개수
+_LOG_TS_RE = re.compile(r"^ts=(\S+)")
+
+
+def _log_line_epoch(line):
+    """logfmt 줄의 ts=ISO 시각을 epoch 초로. ts가 없거나 파싱 실패면 None."""
+    match = _LOG_TS_RE.match(line)
+    if not match:
+        return None
+    try:
+        return datetime.datetime.fromisoformat(match.group(1).strip('"')).timestamp()
+    except ValueError:
+        return None
+
+
+def _read_tail_logs(base_dir=None, limit=5):
+    """Services 로그 패널: 저장소 tmp/logs/*.log 최근 꼬리 limit줄.
+
+    실행 로그 정본 위치는 core._runtime_tmp_dir()/logs(tmp/logs/<name>.log)다. 회전본
+    (*.log.1~3)은 제외하고 최근에 바뀐 파일에서 끝 일부만 읽어, ts 기준으로 합쳐
+    마지막 limit줄을 `[파일명] 줄`로 돌려준다. base_dir 인자는 기존 호출 호환용이다.
+    """
+    try:
+        limit = max(1, int(limit))
+    except (TypeError, ValueError):
+        limit = 5
+    logs_dir = os.path.join(str(core._runtime_tmp_dir()), "logs")
+    try:
+        names = [n for n in os.listdir(logs_dir) if n.endswith(".log")]
+    except OSError:
         return []
-    candidates = [
-        os.path.join(base_dir, "tray-status.log"),
-        os.path.join(base_dir, "monitor-server.log"),
-    ]
-    for path in candidates:
-        if os.path.isfile(path):
-            try:
-                with open(path, encoding="utf-8", errors="replace") as fh:
-                    lines = [ln.rstrip("\r\n") for ln in fh.readlines()]
-                return lines[-limit:]
-            except Exception:
+    files = []
+    for name in names:
+        path = os.path.join(logs_dir, name)
+        try:
+            st = os.stat(path)
+            if not os.path.isfile(path):
                 continue
-    return []
+        except OSError:
+            continue
+        files.append((st.st_mtime, name, path, st.st_size))
+    files.sort(key=lambda item: (item[0], item[1]), reverse=True)
+    entries = []
+    for mtime, name, path, size in files[:_LOG_TAIL_MAX_FILES]:
+        try:
+            with open(path, "rb") as fh:
+                start = max(0, size - _LOG_TAIL_BYTES)
+                if start:
+                    fh.seek(start)
+                chunk = fh.read()
+        except OSError:
+            continue
+        lines = chunk.decode("utf-8", errors="replace").splitlines()
+        if start and lines:
+            lines = lines[1:]  # 앞이 잘린 첫 줄은 버린다
+        for idx, line in enumerate(lines):
+            if not line.strip():
+                continue
+            ts = _log_line_epoch(line)
+            entries.append((mtime if ts is None else ts, idx, name, line))
+    entries.sort(key=lambda e: (e[0], e[2], e[1]))
+    return [f"[{name}] {line}" for _ts, _idx, name, line in entries[-limit:]]
 
 
 # --- 로딩 화면 ---

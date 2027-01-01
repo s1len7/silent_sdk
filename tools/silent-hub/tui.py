@@ -26,7 +26,6 @@ from tui_keys import (
 )
 from tui_style import (
     ANSI_RE,
-    ASCII_BANNER,
     BASE_FONT_PX,
     CARD_MIN_H,
     COMPACT_BANNER,
@@ -36,7 +35,6 @@ from tui_style import (
     MIN_TERM_W,
     NARROW_MONITOR_W,
     SPINNER_FRAMES,
-    TALL_MONITOR_H,
     THEME,
     VIEWPORT_PAD_H,
     VIEWPORT_PAD_W,
@@ -67,7 +65,6 @@ from tui_style import (
     _viewport_size,
 )
 from tui_screensaver import (
-    AGENT_SILHOUETTE,
     RAIN_GLYPHS,
     SPECTRUM_GLYPHS,
     SPECTRUM_RAINBOW_HUE_SPAN,
@@ -75,9 +72,7 @@ from tui_screensaver import (
     SS_ASPECT,
     SS_BASE_INTERVAL,
     SS_COLORS,
-    SS_CYCLE_LEN,
     SS_DRIFT,
-    SS_FADE_FRAMES,
     SS_FORMULA,
     SS_FRAME_INTERVAL,
     SS_GLYPHS,
@@ -87,7 +82,6 @@ from tui_screensaver import (
     SS_ORB_LEVEL_LUM_MIN,
     SS_ORB_LEVEL_SCALE_MAX,
     SS_ORB_LEVEL_SCALE_MIN,
-    SS_POS_SEED_STEP,
     SS_PULSE_AMP,
     SS_RAIN_BODY_DIST,
     SS_RAIN_HEAD_RANGE,
@@ -95,8 +89,6 @@ from tui_screensaver import (
     SS_RAIN_TAIL_DIST,
     SS_RAIN_WRAP_EXTRA,
     SS_SEED,
-    SS_SIL_ALPHA_MIN,
-    SS_SIL_EYE_CHARS,
     SS_SPEED,
     SS_SPEED_DEFAULT,
     SS_TARGET_FPS,
@@ -104,13 +96,11 @@ from tui_screensaver import (
     _orb_drift_center,
     _resample_spectrum_bands,
     _rain_head_offset,
-    load_screensaver_art,
     render_screensaver_frame,
     render_spectrum_bars,
     render_vui_frame,
 )
 from tui_voice import (
-    VOICE_COLORS,
     VOICE_FOOTER,
     VOICE_FORMULA,
     VOICE_ORB,
@@ -191,7 +181,6 @@ from tui_repo import (
     render_repo_size_frame,
     repo_size_listing,
     repo_size_root,
-    repo_size_summary,
 )
 from tui_m11 import (
     M11_AGENT_OP_MENU_ITEMS,
@@ -753,7 +742,7 @@ class _FrameDiffer:
 
 
 # --- 메인 루프: 입력 → 상태 조회 → 프레임 렌더 ---
-def run_tui(config_path, screensaver_img=None, macros_config=None):
+def run_tui(config_path, macros_config=None):
     config_path = os.path.abspath(config_path)
     base_dir = os.path.dirname(config_path)
     keybindings = core.load_tui_keybindings(config_path=config_path, base_dir=base_dir)
@@ -770,13 +759,6 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
     if posix_mouse:
         sys.stdout.write("\x1b[?1002h\x1b[?1006h")
         sys.stdout.flush()
-    ss_img = screensaver_img
-    if not ss_img:
-        try:
-            with open(config_path, encoding="utf-8-sig") as fh:
-                ss_img = (core.json.load(fh) or {}).get("screensaverImage")
-        except Exception:
-            ss_img = None
 
     message = ""
     query = ""
@@ -817,7 +799,6 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
     m11_ext = {
         "root": str(repo_root),
         "roots": [],
-        "root_index": 0,
         "search": "",
         "search_mode": False,
         "search_at": 0.0,
@@ -924,9 +905,8 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
             chosen = roots[idx]
             m11_ext["notice"] = "드라이브 전환: " + str(chosen)
         else:
-            idx, chosen = m11_cycle_root(roots, m11_ext["root"], 1 if step is None else step)
+            _idx, chosen = m11_cycle_root(roots, m11_ext["root"], 1 if step is None else step)
         m11_ext["root"] = chosen
-        m11_ext["root_index"] = idx
         m11_path = ""
         m11_cursor = 0
         m11_error = ""
@@ -1105,7 +1085,7 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
     chat_log = core.chat_log_lines(limit=core.CHAT_LOG_DISPLAY_LIMIT,
                                    config_path=config_path, base_dir=base_dir)
     if not chat_log:
-        chat_log = ["[sys] agent-bridge 채팅에 연결됩니다. (/monitor로 모니터 이동)"]
+        chat_log = ["[sys] agent-bridge 채팅에 연결됩니다. (/monitor로 Services 이동)"]
 
     def append_chat(lines, persist=True):
         """채팅 로그에 줄을 더해 최근 100줄만 남기고, 영속 로그(tmp/nexus-chat.jsonl)에도 기록한다."""
@@ -1150,7 +1130,6 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
     _start_sys_poller()
     ss_show_rain = core.get_tui_rain(config_path=config_path, base_dir=base_dir)  # 코드레인 기본값(tray-config.json tui.rain) · r 키·/rain 토글
     voice_state_idx = 0  # start in IDLE
-    voice_state_manual = False  # screensaver space key overrides server state briefly
     ime_lang = _detect_ime_lang("EN")
     ss_frame = 0
     fps_value = None
@@ -1296,7 +1275,7 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
     def _shell_layout(width, height):
         return app_shell_layout(width, height, **_shell_flags())
 
-    def _wrap_shell(active_view, body_frame, width, height, state):
+    def _wrap_shell(active_view, body_frame, width, height, state, hint=""):
         return render_app_shell(
             width, height,
             active_view=active_view,
@@ -1305,6 +1284,7 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
             state=state,
             theme=active_theme,
             voice_backend=voice_backend,
+            hint=hint,
             **_shell_flags(),
         )
 
@@ -1326,7 +1306,7 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
         return st
 
     def _switch_tab_view(view_name):
-        """탭 바 클릭 결과를 TUI 뷰로 전환한다. M11은 터미널 읽기 전용 듀얼 패널로 연다."""
+        """탭 바 클릭 결과를 TUI 뷰로 전환한다(M11은 터미널 단일 창 다중 열 그리드)."""
         nonlocal message
         view_name = APP_SHELL_VIEW_ALIASES.get(view_name, view_name)
         if view_name in core.VIEW_ORDER:
@@ -1422,10 +1402,7 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
             _sync_m11_isig()
             try:
                 _st = core.read_voice_state(base_dir=base_dir, max_age=30.0)
-                if _st != "IDLE" or not screensaver:
-                    voice_state_manual = False
-                if not (screensaver and voice_state_manual):
-                    voice_state_idx = VOICE_STATES.index(_st)
+                voice_state_idx = VOICE_STATES.index(_st)
             except Exception:  # 음성 상태 파일이 없거나 깨져도 직전 상태로 계속 그린다
                 pass
             with results_lock:
@@ -1504,8 +1481,6 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
                         except (OSError, ValueError) as err:
                             append_chat([f"[sys] 채팅창 높이 저장 실패: {err}"])
                 names = [s["name"] for s in all_services if s.get("alive")]
-                # VUI 화면과 같은 커스텀 아트를 Nexus VUI에도 넣는다(최소화 시 동일 화면)
-                custom_art = load_screensaver_art(ss_img, target_width=max(24, min(sw - 6, 56))) if ss_img else None
                 with sys_lock:
                     sys_info = dict(sys_cache["info"]) if sys_cache["info"] else None
                 voice_level, voice_bands, _voice_src = core.resolve_voice_energy(
@@ -1518,8 +1493,9 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
                                                 voice_level=voice_level, voice_bands=voice_bands,
                                                 chat_log=chat_log, chat_input=chat_input,
                                                 minimized=nexus_minimized, focused=nexus_focused,
-                                                version=version_tag, art_lines=custom_art, theme=active_theme)
-                frame = _wrap_shell("nexus", nexus_body, sw, sh, VOICE_STATES[voice_state_idx])
+                                                version=version_tag, theme=active_theme)
+                frame = _wrap_shell("nexus", nexus_body, sw, sh, VOICE_STATES[voice_state_idx],
+                                    hint=message)
                 ss_frame += 1
                 _write_frame(frame, "nexus", (sw, sh))
                 next_frame_at += SS_FRAME_INTERVAL
@@ -1604,13 +1580,11 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
                 ts = shutil.get_terminal_size((78, 24))
                 sw, sh = _viewport_size(ts)
                 names = [s["name"] for s in all_services if s.get("alive")]
-                custom_art = load_screensaver_art(ss_img, target_width=max(24, min(sw - 6, 56))) if ss_img else None
                 frame = render_screensaver_frame(
                     width=sw,
                     height=sh,
                     frame_no=ss_frame,
                     names=names,
-                    art_lines=custom_art,
                     voice_state=VOICE_STATES[voice_state_idx],
                     show_rain=ss_show_rain,
                     fps=fps_value,
@@ -1634,10 +1608,7 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
                     if step is not None:
                         apply_view(core.step_view("screensaver", step))
                         continue
-                    if key in (" ", "enter"):
-                        voice_state_idx = (voice_state_idx + 1) % len(VOICE_STATES)
-                        voice_state_manual = True
-                    elif kl == "r":
+                    if kl == "r":
                         ss_show_rain = not ss_show_rain
                     else:
                         screensaver = False
@@ -1668,6 +1639,7 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
                     fmt_fn=r_mod.fmt if r_mod else None,
                     width=vw,
                     height=main_body_h,
+                    message=message,
                 )
                 main_view = "storage"
             elif page_view:
@@ -1687,7 +1659,7 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
                         sys_info = dict(sys_cache["info"]) if sys_cache["info"] else None
                     body = render_page_frame(page_view, page_status, width=vw, height=main_body_h,
                                              theme=active_theme, selected=page_selected,
-                                             message=page_message, checked=page_checked_marks,
+                                             message=message or page_message, checked=page_checked_marks,
                                              update_info=update_info, query=query,
                                              filtering=filtering, log_lines=logs,
                                              show_logs=show_logs, sys_info=sys_info,
@@ -1695,7 +1667,7 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
                 else:
                     body = render_page_frame(page_view, page_status, width=vw, height=main_body_h,
                                              theme=active_theme, selected=page_selected,
-                                             message=page_message, checked=page_checked_marks)
+                                             message=message or page_message, checked=page_checked_marks)
                 main_view = page_view
             elif macros_view:
                 body = render_macros_frame(
@@ -1705,7 +1677,7 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
                     cursor=macros_cursor,
                     trace=macros_trace,
                     preview_name=macros_preview_name,
-                    message=macros_message,
+                    message=macros_message or message,
                     error=macros_error,
                     theme=active_theme,
                 )
@@ -1721,6 +1693,7 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
                     keybindings=keybindings,
                     selected=settings_selected,
                     capture=settings_capture,
+                    message=message,
                 )
                 main_view = "settings"
             elif m11_view:
@@ -1743,7 +1716,7 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
                     preview=m11_ext["preview"],
                     preview_offset=m11_ext["preview_offset"],
                     root_label=root_label,
-                    notice=m11_ext.get("notice") or "",
+                    notice=m11_ext.get("notice") or message,
                     prompt=m11_active_prompt(),
                     menu_items=m11_active_menu_items(),
                     agent=m11_ext.get("agent_out"),
@@ -1761,7 +1734,7 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
                     sys_info = dict(sys_cache["info"]) if sys_cache["info"] else None
                 body = render_page_frame("services", page_status, width=vw, height=main_body_h,
                                          theme=active_theme, selected=page_selected,
-                                         message=page_message, update_info=update_info,
+                                         message=message or page_message, update_info=update_info,
                                          query=query, filtering=filtering, log_lines=logs,
                                          show_logs=show_logs, sys_info=sys_info,
                                          ime_lang=ime_lang, full_status=status)
@@ -1821,7 +1794,7 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
                         or m11_ext.get("preview") is not None
                         or m11_ext.get("help")
                         or m11_ext.get("search_mode")))):
-                # 숫자키 1~9는 탭 바로 가기다(1-11 탭 순서, 10·11은 Shift+→/클릭).
+                # 숫자키 1~9는 탭 바로 가기다(11탭 순서 기준, 10·11은 Shift+→/클릭).
                 tab_idx = int(key) - 1
                 if tab_idx < len(core.VIEW_ORDER):
                     apply_view(core.VIEW_ORDER[tab_idx])
@@ -2149,7 +2122,7 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
                         if idx >= 0:
                             m11_cursor = idx
                         else:
-                            message = "찾는 항목 없음: " + m11_ext["search"]
+                            m11_ext["notice"] = "찾는 항목 없음: " + m11_ext["search"]
                         continue
                     else:
                         continue
@@ -2193,7 +2166,7 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
                 if key == "f5" or kl == "c":
                     targets = m11_op_targets(display_items, m11_cursor, m11_selected)
                     if not targets:
-                        message = "복사할 항목이 없습니다."
+                        m11_ext["notice"] = "복사할 항목이 없습니다."
                     else:
                         m11_ext["op"] = {"kind": "copy", "targets": targets,
                                          "input": m11_dir_input(m11_path)}
@@ -2202,7 +2175,7 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
                 if key == "f6" or kl == "m":
                     targets = m11_op_targets(display_items, m11_cursor, m11_selected)
                     if not targets:
-                        message = "이동할 항목이 없습니다."
+                        m11_ext["notice"] = "이동할 항목이 없습니다."
                     else:
                         m11_ext["op"] = {"kind": "move", "targets": targets,
                                          "input": m11_dir_input(m11_path)}
@@ -2217,7 +2190,7 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
                     entry = (display_items[m11_cursor]
                              if display_items and 0 <= m11_cursor < len(display_items) else None)
                     if not entry or entry.get("is_up") or entry.get("is_drive"):
-                        message = "이름을 바꿀 항목이 없습니다."
+                        m11_ext["notice"] = "이름을 바꿀 항목이 없습니다."
                     else:
                         rel = str(entry.get("rel") or entry.get("name") or "")
                         m11_ext["op"] = {"kind": "rename", "targets": [rel],
@@ -2227,7 +2200,7 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
                 if key == "f8" or kl == "d":
                     targets = m11_op_targets(display_items, m11_cursor, m11_selected)
                     if not targets:
-                        message = "삭제할 항목이 없습니다."
+                        m11_ext["notice"] = "삭제할 항목이 없습니다."
                     else:
                         picked = set(targets)
                         recursive = any(e.get("is_dir") and str(e.get("rel") or "") in picked
@@ -2280,7 +2253,7 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
                             m11_reset_view_state()
                             load_m11_listing(m11_path)
                     else:
-                        message = "M11 읽기 전용: 파일 실행은 터미널 m11(b 키)에서 합니다."
+                        m11_ext["notice"] = "파일 실행은 터미널 m11(b 키)에서 합니다."
                     continue
                 if kl in ("h", "backspace"):
                     parent = (m11_listing_data or {}).get("parent")
@@ -2332,7 +2305,7 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
                 if kl == "b":
                     spec = find_m11_launcher(repo_root)
                     if not spec:
-                        message = "외부 m11을 찾을 수 없습니다(bun 또는 tools/m11 바이너리 없음)"
+                        m11_ext["notice"] = "외부 m11을 찾을 수 없습니다(bun 또는 tools/m11 바이너리 없음)"
                     else:
                         try:
                             if old_attrs is not None:
@@ -2359,7 +2332,7 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
                 if kl == "v" or key == "f3":
                     note = open_m11_preview(display_items, m11_cursor)
                     if note:
-                        message = note
+                        m11_ext["notice"] = note
                     continue
                 if key in ("\x0c", "ctrl+l") or kl == "n":
                     if m11_ext["search"]:
@@ -2370,7 +2343,7 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
                 if key == "/":
                     m11_ext["search_mode"] = True
                     m11_ext["search"] = ""
-                    message = "찾기: 글자 입력 (Ctrl-L/n 다음 결과, Esc 지우기)"
+                    m11_ext["notice"] = "찾기: 글자 입력 (Ctrl-L/n 다음 결과, Esc 지우기)"
                     continue
                 if key and len(key) == 1 and key.isprintable() and not key.isspace():
                     now = time.monotonic()
@@ -2382,7 +2355,7 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
                     if idx >= 0:
                         m11_cursor = idx
                     else:
-                        message = "찾는 항목 없음: " + m11_ext["search"]
+                        m11_ext["notice"] = "찾는 항목 없음: " + m11_ext["search"]
                     continue
                 continue
             if page_view:
@@ -2492,7 +2465,6 @@ def main(argv=None):
     parser.add_argument("--config", default=core.DEFAULT_CONFIG_PATH, help="Path to tray-config.json")
     parser.add_argument("--once", action="store_true", help="Print one rendered frame and exit")
     parser.add_argument("--screensaver-once", action="store_true", help="Print one code-rain screensaver frame and exit")
-    parser.add_argument("--screensaver-img", default=None, help="Local image or .txt art file for screensaver (uses ascii-image-converter)")
     parser.add_argument("--voice-once", action="store_true", help="Print one neural voice HUD frame and exit")
     parser.add_argument("--macros-config", default=None, help="Path to macros.local.json")
     parser.add_argument("--color", action="store_true", help="Force ANSI TrueColor output")
@@ -2510,8 +2482,7 @@ def main(argv=None):
         theme = core.get_tui_theme(config_path=config_path, base_dir=base_dir)
         status = core.build_status(config_path, force=False, base_dir=base_dir, include_overview=False)
         names = [s["name"] for s in (status.get("services") or []) if s.get("alive")]
-        custom_art = load_screensaver_art(args.screensaver_img, target_width=44) if args.screensaver_img else None
-        print(render_screensaver_frame(names=names, color=True if args.color else None, art_lines=custom_art,
+        print(render_screensaver_frame(names=names, color=True if args.color else None,
                                         version=_version_tag(status.get("version")), theme=theme))
         return 0
     if args.once:
@@ -2523,8 +2494,7 @@ def main(argv=None):
         print(render_frame(status, selected=0, update_info=update_info, color=True if args.color else None,
                            theme=theme))
         return 0
-    return run_tui(args.config, screensaver_img=args.screensaver_img,
-                   macros_config=args.macros_config)
+    return run_tui(args.config, macros_config=args.macros_config)
 
 
 if __name__ == "__main__":
