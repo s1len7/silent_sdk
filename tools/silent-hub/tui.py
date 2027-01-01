@@ -940,13 +940,13 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
     results = []  # (message, new_status or None, new_update_info or None)
     results_lock = threading.Lock()
 
-    def run_bg(fn, label=""):
+    def run_bg(fn, label=None):
         def work():
             try:
                 msg, new_status, new_update = fn()
             except Exception as err:
                 # 이름을 붙이면 완료 처리에서 그 작업의 안내만 지울 수 있다
-                prefix = f"{label}: failed" if label else "failed"
+                prefix = f"{label}: failed" if label is not None else "failed"
                 msg, new_status, new_update = f"{prefix}: {err}", None, None
             with results_lock:
                 results.append((msg, new_status, new_update))
@@ -1145,7 +1145,8 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
                     if msg.startswith(name + ":"):
                         pending.pop(name, None)
                         if page_message in (f"{name}: Processing...", f"{name}: 처리 중"):
-                            page_message = ""
+                            # 실패는 페이지 안내로 남기고, 성공하면 키 안내로 돌아간다
+                            page_message = msg if ": failed: " in msg else ""
             for svc in status.get("services") or []:
                 svc["pending"] = svc["name"] in pending
             _sandbox = status.get("sandbox")

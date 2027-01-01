@@ -186,7 +186,21 @@ class PageServiceLookupTest(unittest.TestCase):
         pending_loop = done_loop[done_loop.index("for name in list(pending):"):]
         self.assertIn('if msg.startswith(name + ":"):', pending_loop)
         self.assertNotIn('msg.startswith("failed:")', pending_loop)
+        self.assertIn('page_message = msg if ": failed: " in msg else ""', pending_loop)
         self.assertIn("run_bg(fn, svc_name)", tui_src)
+        self.assertIn("def run_bg(fn, label=None):", tui_src)
+        self.assertIn("if label is not None else", tui_src)
+
+    def test_render_keeps_notice_row_when_rows_overflow(self):
+        services = [{"name": f"svc{i}", "alive": True, "port": 0, "portOk": False,
+                     "expectedOff": False} for i in range(15)]
+        status = {"services": services, "sandbox": STATUS["sandbox"],
+                  "ssh": {}, "overview": {}}
+        frame = tui_pages.render_page_frame("services", status, width=80, height=12,
+                                            color=False, message="svc0: Processing...")
+        lines = frame.split("\n")
+        self.assertEqual(len(lines), 12)
+        self.assertIn("svc0: Processing...", lines[-1])
 
 
 if __name__ == "__main__":

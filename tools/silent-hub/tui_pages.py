@@ -147,8 +147,12 @@ def render_page_frame(view, status, width=100, height=30, color=True, theme=None
     else:
         lines.append("없음")
     hint = "[W/S·↑/↓] 선택  [Enter] 실행  [R] 새로고침"
-    lines.append(message or hint)
-    lines = [_pad(_clip(ln, width), width) for ln in lines[:height]]
+    # 안내·메시지 줄은 행이 넘쳐도 창 맨 아래에 남기도록 한 줄을 비워 둔다
+    notice = _pad(_clip(message or hint, width), width)
+    body = lines[:max(0, height - 1)] if height > 0 else []
+    lines = [_pad(_clip(ln, width), width) for ln in body]
+    if height > 0:
+        lines.append(notice)
     while len(lines) < height:
         lines.append(" " * width)
-    return "\n".join(lines)
+    return "\n".join(lines[:height])
