@@ -215,8 +215,8 @@ function Stop-MonitorServer {
 }
 # YouTube ad-skip watcher (youtube-ad-skip.ps1): polls the Chrome YouTube
 # window for the skip button and clicks it via UIAutomation InvokePattern,
-# without stealing focus. Toggled from the tray menu; autostarts with the
-# tray when tray-config.json youtube.adSkip.enabled is true.
+# without stealing focus. Autostarts with the tray when tray-config.json
+# youtube.adSkip.enabled is true (no tray menu toggle).
 $script:adSkipProc = $null
 $adSkipScript = Join-Path $coreDir 'youtube\youtube-ad-skip.ps1'
 
@@ -965,15 +965,6 @@ $timer.Stop(); $timer.Dispose()
             } catch { Write-TrayError "youtube-$ytMode" $_ }
         }.GetNewClosure())
     }
-    $adSkipItem = New-Object System.Windows.Forms.ToolStripMenuItem('⏭ YouTube 광고 스킵')
-    $adSkipItem.CheckOnClick = $true
-    $adSkipItem.Checked = [bool](Test-AdSkipWatcher)
-    $adSkipItem.Add_Click({
-        try {
-            if (Test-AdSkipWatcher) { Stop-AdSkipWatcher } else { Start-AdSkipWatcher }
-        } catch { Write-TrayError 'youtube-ad-skip' $_ }
-    })
-    $menu.Items.Add($adSkipItem) | Out-Null
     # Android phone connect (tools/silent-hub/scrcpy/connect-scrcpy.ps1):
     # opens a console so a first-time pairing code can be typed there;
     # the scrcpy window itself opens in this user session. Optional
