@@ -62,6 +62,7 @@ def start_sandbox():
 
 
 def _stopped_flag(svc):
+    # tray-status.ps1(Invoke-ModuleEnsure)도 같은 저장소 tmp/ 경로를 본다.
     import re
     name = re.sub(r"[^A-Za-z0-9_-]", "_", svc["name"])
     return _core()._runtime_tmp_dir() / ("stopped-%s.flag" % name)

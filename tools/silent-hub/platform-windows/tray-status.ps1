@@ -295,8 +295,8 @@ function Get-VoiceBackend {
 # "launch" entry in tray-config.json and relaunches it when it dies.
 # Only the silent-hub scheduled task remains; modules no longer have
 # their own tasks (a dead child used to go unnoticed). A module the user
-# stopped from the monitor page leaves a stopped-<name> flag file and is
-# not relaunched until started again.
+# stopped from the monitor page leaves a stopped-<name> flag file under the
+# repo tmp/ folder and is not relaunched until started again.
 $script:moduleProcs = @{}
 function Test-ModuleRunning {
     param($Svc)
@@ -363,7 +363,8 @@ function Invoke-ModuleEnsure {
             continue
         }
         if ($null -eq $svc.launch) { continue }
-        $flag = Join-Path $scriptDir ("stopped-" + ($name -replace '[^A-Za-z0-9_-]', '_') + ".flag")
+        # core_service._stopped_flag writes <repo>/tmp/stopped-<name>.flag; keep both on the same path
+        $flag = Join-Path $repoRoot ("tmp\stopped-" + ($name -replace '[^A-Za-z0-9_-]', '_') + ".flag")
         if (Test-Path $flag) { continue }
         if (Test-ModuleRunning $svc) { continue }
         try {

@@ -197,7 +197,7 @@ from core_tui_settings import (
 # Storage는 Monitor 안의 하위 뷰(d 키/클릭)라 목록에 없다.
 def monitor_port(config_path=None):
     try:
-        cfg=json.loads(Path(config_path or DEFAULT_CONFIG_PATH).read_text(encoding="utf-8"))
+        cfg=json.loads(Path(config_path or DEFAULT_CONFIG_PATH).read_text(encoding="utf-8-sig"))
         return int(cfg.get("monitorPort") or 8777)
     except Exception:
         return 8777
