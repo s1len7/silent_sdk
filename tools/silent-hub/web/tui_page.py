@@ -19,6 +19,7 @@ import silent_log  # noqa: E402
 import core  # noqa: E402
 import macros  # noqa: E402
 import tui  # noqa: E402
+import tui_pages  # noqa: E402
 
 WEB_DIR = Path(__file__).parent
 # page.html은 셸이고, 스타일은 page.css, 스크립트는 아래 page_*.js에 나뉘어 있다.
@@ -736,6 +737,21 @@ def render(view, frame_no, width, height, state, show_orb, chat_input="", minimi
                                         theme=theme)
     # 같은 색이 이어지면 리셋+재설정을 지워 프레임 크기를 줄인다
     return _collapse(frame)
+
+
+def page_sel_meta(view, selected=0):
+    """프레임을 그린 스냅샷과 같은 목록에서 현재 선택 항목을 돌려준다(웹 Enter 대상 일치).
+
+    페이지 뷰가 아니면 None. `count`·`sel`·`item`은 모두 `_status_snapshot` 하나에서
+    나오므로 화면에 강조된 행과 웹 Enter가 다루는 항목이 같은 스냅샷을 쓴다.
+    """
+    if view not in tui.PAGE_TITLES:
+        return None
+    items = tui_pages.page_items(view, _status_snapshot)
+    count = len(items)
+    sel = max(0, min(selected, count - 1)) if count else -1
+    return {"view": view, "count": count, "sel": sel,
+            "item": dict(items[sel]) if sel >= 0 else None}
 
 
 def nexus_button(width, height, minimized=False, chat_height=None):
