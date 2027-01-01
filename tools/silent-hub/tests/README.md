@@ -24,3 +24,5 @@ remote-mcp 쪽은 `tools/silent-hub/remote-mcp/tests/test_contract_matrix.py`가
 스크린세이버 코드레인 전용화 회귀 테스트(`test_screensaver_rain_only.py`): `tui.render_screensaver_frame`이 오브 글리프·오브 색 없이 코드레인만 그리는지(테마·상태·프레임별), `show_orb`·`voice_level` 인자를 받지 않는지, 힌트 문구에서 오브 키가 빠졌는지, Nexus 오브(`render_vui_frame`·`render_nexus_frame`)는 그대로인지, TUI `ss_show_orb`·`a`/클릭 토글과 웹 `오브` 버튼·`orb` 쿼리·`a` 키가 제거됐는지, 웹 `/api/frame` 렌더가 스크린세이버에서 코드레인만 내고 Nexus에서 오브를 유지하는지 검증합니다.
 
 Run in CI by the `Python unit tests` job (`.github/workflows/static-checks.yml`) with `python3 -m unittest discover -s tools/silent-hub/tests`.
+
+Reason Network TUI·웹 공용 페이지 회귀 테스트(`test_reason_tui.py`): `core_reason.py`의 로컬 CLI 미설치 안내, `reason network who`/MCP `list_team` JSON·텍스트 혼합 파싱(`status`·`unreachable`·`tier`), 타임아웃·오류 출력 방어, 짧은 캐시, 원격 OAuth·`refresh_token` 미호출 경계, `page_items("reason", ...)` 계약·`Enter`/`R` 동작, Reason 탭의 `core.VIEW_ORDER`·`APP_SHELL_TABS`·웹 프레임 배선, services·ssh·tasks·agents·reason 페이지의 `_pad()` 열 정렬과 긴 이름 상한 클립을 실제 CLI·네트워크 없이 검증합니다(로컬 `reason network who` 실기 출력은 미검증).

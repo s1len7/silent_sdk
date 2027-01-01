@@ -120,6 +120,7 @@ function pageItems(v) {
   if (v === 'ssh') return ((st.ssh || {}).devices || []).slice();
   if (v === 'tasks') return ((st.overview || {}).tasks || []).slice();
   if (v === 'agents') return ((st.overview || {}).processes || []).slice();
+  if (v === 'reason') return (((st.reason || {}).members) || []).slice();
   if (v === 'scrcpy') return ((st.scrcpy || {}).devices || []).slice();
   return [];
 }
@@ -155,6 +156,15 @@ function pageEnter() {
   }
   if (view === 'ssh') msg.textContent = sv.name + ': SSH ' + (sv.ok ? '연결됨' : '실패');
   else if (view === 'tasks') msg.textContent = sv.name + ': ' + (sv.state || '');
+  else if (view === 'reason') {
+    const parts = [];
+    if (sv.status) parts.push(String(sv.status));
+    else if (sv.online === true) parts.push('온라인');
+    else if (sv.online === false) parts.push('오프라인');
+    if (sv.unreachable !== undefined && sv.unreachable !== null) parts.push('unreachable ' + sv.unreachable);
+    if (sv.tier) parts.push(String(sv.tier));
+    msg.textContent = sv.name + ': ' + (parts.join(' · ') || '-');
+  }
   else msg.textContent = sv.name + ': PID ' + (sv.pid == null ? '' : sv.pid);
 }
 // scrcpy 페이지 키는 서버 /api/page/action으로 넘겨 공용 tui_pages.handle_page_key가

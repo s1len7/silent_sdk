@@ -4,13 +4,14 @@ from __future__ import annotations
 
 from tui_keys import list_step, normalize_hotkey
 from tui_monitor import _status_badge
-from tui_style import _bg_fg_code, _c, _clip, _fg_code, _pad, _theme_palette, _use_color
+from tui_style import _bg_fg_code, _c, _clip, _disp_width, _fg_code, _pad, _theme_palette, _use_color
 
 PAGE_TITLES = {
     "services": "서비스 제어",
     "ssh": "장비별 SSH 상태",
     "tasks": "예약 작업",
     "agents": "에이전트 프로세스",
+    "reason": "Reason 네트워크",
     "scrcpy": "안드로이드 폰 연결",
 }
 
@@ -28,10 +29,123 @@ def page_hint(view, web=False):
     return WEB_PAGE_HINT if web else PAGE_HINT
 
 
+# 이름 열 정렬 폭 상한. 너무 긴 이름은 상한에서 _clip으로 잘라 열을 무너뜨리지 않는다.
+_NAME_CAP = 28
+_REASON_NAME_CAP = 18
+_REASON_STATUS_CAP = 10
+
+
+def _name_column(names, cap=_NAME_CAP):
+    """표시할 이름들의 최대 표시 폭(상한 cap). 빈 목록이면 1."""
+    width = 1
+    for name in names:
+        width = max(width, _disp_width(str(name or "")))
+    return max(1, min(cap, width))
+
+
+def _cell(text, width):
+    """표시 폭 width에 맞춰 자르고 공백으로 채운 한 열."""
+    return _pad(_clip(str(text or ""), width), width)
+
+
+def _reason_status_text(member):
+    status = str(member.get("status") or "").strip()
+    if status:
+        return status
+    online = member.get("online")
+    if online is True:
+        return "온라인"
+    if online is False:
+        return "오프라인"
+    return "-"
+
+
+def _reason_unreach_text(member):
+    value = member.get("unreachable")
+    return "-" if value is None else str(value)
+
+
+def _reason_tier_text(member):
+    tier = str(member.get("tier") or "").strip().lower()
+    return tier or "-"
+
+
+def _reason_bad(member):
+    if member.get("online") is False:
+        return True
+    unreachable = 0
+    if member.get("unreachable") is not None:
+        try:
+            unreachable = int(member["unreachable"])
+        except (TypeError, ValueError):
+            unreachable = 0
+    if unreachable > 0:
+        return True
+    return str(member.get("status") or "").strip().lower() in (
+        "offline", "unreachable", "down", "error", "failed", "inactive", "disabled")
+
+
+def _reason_rows(status, pal, color_on):
+    """Reason Network 페이지: 상태 요약·열 머리글(선택 불가) + 멤버 행(선택 가능).
+
+    확인된 필드(status·unreachable·tier)만 그대로 표시하고 없는 값은 '-'다.
+    """
+    rs = status.get("reason") if isinstance(status.get("reason"), dict) else {}
+    items = page_items("reason", status)
+    out = []
+    if rs.get("loading") and not items:
+        out.append(_c("- ", _fg_code(pal["text_dim"]), color_on)
+                   + (rs.get("message") or "Reason Network 상태를 확인하는 중..."))
+        return out
+    if rs.get("installed") is False or rs.get("state") == "missing":
+        out.append(_c("x ", _fg_code(pal["down"], True), color_on)
+                   + str(rs.get("error") or "Reason CLI가 설치되어 있지 않습니다."))
+        return out
+    if rs.get("error"):
+        out.append(_c("x ", _fg_code(pal["down"], True), color_on) + str(rs["error"]))
+    else:
+        state = str(rs.get("state") or "ok")
+        summary = f"상태 {state} · 멤버 {len(items)}개"
+        if rs.get("source"):
+            summary += f" · {rs['source']}"
+        out.append(_c("- ", _fg_code(pal["text_dim"]), color_on) + summary)
+    if not items:
+        return out
+    name_w = _name_column([m.get("name", "") for m in items], _REASON_NAME_CAP)
+    status_texts = [_reason_status_text(m) for m in items]
+    unreach_texts = [_reason_unreach_text(m) for m in items]
+    tier_texts = [_reason_tier_text(m) for m in items]
+    status_w = max(_disp_width("상태"), min(
+        _REASON_STATUS_CAP, max(_disp_width(t) for t in status_texts)))
+    unreach_w = max(_disp_width("unreachable"), max(_disp_width(t) for t in unreach_texts))
+    tier_w = max(_disp_width("tier"), max(_disp_width(t) for t in tier_texts))
+    head = (_cell("이름" if name_w < 8 else "장비/에이전트", name_w)
+            + "  " + _cell("상태", status_w)
+            + "  " + _cell("unreachable", unreach_w)
+            + "  " + _cell("tier", tier_w))
+    # 배지(6칸)+공백 1칸 뒤에 이름 열이 시작한다
+    out.append(_c(" " * 7 + head, _fg_code(pal["text_dim"]), color_on))
+    for member, st, un, tr in zip(items, status_texts, unreach_texts, tier_texts):
+        if _reason_bad(member):
+            badge = _c("x DOWN", _fg_code(pal["down"], True), color_on)
+        else:
+            badge = _c("* OK  ", _fg_code(pal["ok"], True), color_on)
+        out.append(f"{badge} {_cell(member.get('name', ''), name_w)}  "
+                   f"{_cell(st, status_w)}  {_cell(un, unreach_w)}  {_cell(tr, tier_w)}")
+    return out
+
+
 def _rows(view, status, pal, color_on, checked=None):
     if view == "services":
+        svcs = status.get("services") or []
+        sandbox = status.get("sandbox")
+        has_sandbox = isinstance(sandbox, dict) and sandbox.get("name")
+        names = [sv.get("name", "") for sv in svcs]
+        if has_sandbox:
+            names.append(sandbox.get("name", ""))
+        name_w = _name_column(names)
         out = []
-        for sv in status.get("services") or []:
+        for sv in svcs:
             sub = "켜짐" if sv.get("alive") else ("꺼짐(의도적)" if sv.get("expectedOff") else "꺼짐")
             if sv.get("port"):
                 sub += f" · 포트 {sv['port']}" + (" 응답" if sv.get("portOk") else " 무응답")
@@ -39,21 +153,22 @@ def _rows(view, status, pal, color_on, checked=None):
                 sub += f" · {sv['taskState']}"
             if sv.get("pids"):
                 sub += " · PID " + ",".join(str(p) for p in sv["pids"][:3])
-            out.append(f"{_status_badge(sv, color_on, pal)} {sv.get('name','')}  {sub}")
-        sandbox = status.get("sandbox")
-        if isinstance(sandbox, dict) and sandbox.get("name"):
+            out.append(f"{_status_badge(sv, color_on, pal)} {_cell(sv.get('name', ''), name_w)}  {sub}")
+        if has_sandbox:
             sub = "실행 중" if sandbox.get("alive") else "꺼짐"
             if sandbox.get("pids"):
                 sub += " · PID " + ",".join(str(p) for p in sandbox["pids"][:3])
             sub += " · [Enter] " + ("이미 실행 중" if sandbox.get("alive") else "실행")
-            out.append(f"{_status_badge(sandbox, color_on, pal)} {sandbox.get('name','')}  {sub}")
+            out.append(f"{_status_badge(sandbox, color_on, pal)} {_cell(sandbox.get('name', ''), name_w)}  {sub}")
         return out
     if view == "ssh":
         ssh = status.get("ssh") or {}
         age = ssh.get("ageSeconds")
         age_text = "" if age is None else (f"{age}초 전" if age < 90 else f"{round(age/60)}분 전")
         out = [f"상태 {ssh.get('state','none')}" + (f" · 마지막 갱신 {age_text}" if age_text else "")]
-        for dev in ssh.get("devices") or []:
+        devices = ssh.get("devices") or []
+        name_w = _name_column([dev.get("name", "") for dev in devices])
+        for dev in devices:
             mark = _c("* OK  ", _fg_code(pal["ok"], True), color_on) if dev.get("ok") \
                 else _c("x DOWN", _fg_code(pal["down"], True), color_on)
             sub = "SSH 연결됨" if dev.get("ok") else "SSH 실패"
@@ -61,8 +176,10 @@ def _rows(view, status, pal, color_on, checked=None):
                 sub += f" · {dev['ms']}ms"
             if not dev.get("ok") and dev.get("error"):
                 sub += f" · {dev['error']}"
-            out.append(f"{mark} {dev.get('name','')}  {sub}")
+            out.append(f"{mark} {_cell(dev.get('name', ''), name_w)}  {sub}")
         return out
+    if view == "reason":
+        return _reason_rows(status, pal, color_on)
     if view == "scrcpy":
         sc = status.get("scrcpy") if isinstance(status.get("scrcpy"), dict) else {}
         items = page_items("scrcpy", status, checked)
@@ -95,17 +212,21 @@ def _rows(view, status, pal, color_on, checked=None):
         return out
     ov = status.get("overview") or {}
     if view == "tasks":
+        tasks = ov.get("tasks") or []
+        name_w = _name_column([tk.get("name", "") for tk in tasks])
         out = []
-        for tk in ov.get("tasks") or []:
+        for tk in tasks:
             mark = _c("* RUN ", _fg_code(pal["ok"], True), color_on) if tk.get("state") == "Running" \
                 else _c("-     ", _fg_code(pal["off"]), color_on)
             sub = str(tk.get("state") or "")
             if tk.get("last"):
                 sub += f" · 마지막 {tk['last']}"
-            out.append(f"{mark} {tk.get('name','')}  {sub}")
+            out.append(f"{mark} {_cell(tk.get('name', ''), name_w)}  {sub}")
         return out
+    processes = ov.get("processes") or []
+    name_w = _name_column([pr.get("name", "") for pr in processes])
     out = []
-    for pr in ov.get("processes") or []:
+    for pr in processes:
         sub = f"PID {pr.get('pid','')} · {pr.get('mem','')}MB"
         if pr.get("summary"):
             sub += f" · {pr['summary']}"
@@ -114,7 +235,7 @@ def _rows(view, status, pal, color_on, checked=None):
         if pr.get("started"):
             sub += f" · 시작 {pr['started']}"
         out.append(f"{_c('* OK  ', _fg_code(pal['ok'], True), color_on)} "
-                   f"{pr.get('name','')}  {sub}")
+                   f"{_cell(pr.get('name', ''), name_w)}  {sub}")
     return out
 
 
@@ -133,6 +254,13 @@ def page_items(view, status, checked=None):
         return items
     if view == "ssh":
         return list((status.get("ssh") or {}).get("devices") or [])
+    if view == "reason":
+        rs = status.get("reason") if isinstance(status.get("reason"), dict) else {}
+        out = []
+        for member in rs.get("members") or []:
+            if isinstance(member, dict) and str(member.get("name") or "").strip():
+                out.append(dict(member))
+        return out
     if view == "scrcpy":
         sc = status.get("scrcpy") if isinstance(status.get("scrcpy"), dict) else {}
         if isinstance(checked, str):
@@ -196,6 +324,18 @@ def handle_page_key(view, key, selected, status, checked=None):
             return selected, ("detail", f"{name}: SSH {state}")
         if view == "tasks":
             return selected, ("detail", f"{name}: {item.get('state') or ''}")
+        if view == "reason":
+            parts = []
+            status_text = _reason_status_text(item)
+            if status_text and status_text != "-":
+                parts.append(status_text)
+            unreach = _reason_unreach_text(item)
+            if unreach != "-":
+                parts.append(f"unreachable {unreach}")
+            tier = _reason_tier_text(item)
+            if tier != "-":
+                parts.append(tier)
+            return selected, ("detail", f"{name}: " + (" · ".join(parts) or "-"))
         return selected, ("detail", f"{name}: PID {item.get('pid', '')}")
     return selected, None
 

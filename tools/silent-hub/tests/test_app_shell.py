@@ -62,7 +62,7 @@ class AppShellLayoutTest(unittest.TestCase):
     def test_tabs_cover_all_four_views_without_overlap(self):
         # 탭 순서·구성은 core.VIEW_ORDER에서 파생한 APP_SHELL_TABS가 정본이다
         self.assertEqual(TABS, list(core.VIEW_ORDER))
-        for width in (60, 80, 132):
+        for width in (64, 80, 132):
             for show_menu in (False, True):
                 lay = tui.app_shell_layout(width, 24, show_menu_bar=show_menu)
                 tabs = lay["tabs"]
@@ -177,7 +177,7 @@ class RenderAppShellTest(unittest.TestCase):
     def test_tab_bar_uses_exact_spec_order_wide(self):
         lines = _plain(self._render(100, 24, True))
         tab_line = lines[1]
-        self.assertIn("[Nexus]│ Monitor │ Services │ SSH │ Tasks │ Agents │ Phones │ M11 │ Macros │ Settings",
+        self.assertIn("[Nexus]│ Monitor │ Services │ SSH │ Tasks │ Agents │ Reason │ Phones │ M11 │ Macros │ Settings",
                       tab_line)
         self.assertNotIn("Storage", tab_line)
         self.assertNotIn("Chat", tab_line)
@@ -192,11 +192,12 @@ class RenderAppShellTest(unittest.TestCase):
         self.assertNotIn("Set", tab_line)
         self.assertNotIn(VERSION, tab_line)
         self.assertLessEqual(tui._disp_width(tab_line), 30)
-        # 폭 58에서는 10탭 짧은 라벨이 모두 들어간다
-        wide_enough = _plain(self._render(58, 24, True))[1]
+        # 폭 64에서는 11탭 짧은 라벨이 모두 들어간다
+        wide_enough = _plain(self._render(64, 24, True))[1]
+        self.assertIn("Rsn", wide_enough)
         self.assertIn("Phn", wide_enough)
         self.assertIn("Set", wide_enough)
-        self.assertLessEqual(tui._disp_width(wide_enough), 58)
+        self.assertLessEqual(tui._disp_width(wide_enough), 64)
 
     def test_version_right_aligned_when_space(self):
         for show_menu in (False, True):
