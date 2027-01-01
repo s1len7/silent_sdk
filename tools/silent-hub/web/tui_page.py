@@ -254,6 +254,9 @@ M11_LAYOUT = {
     "markWidth": 1, "columnGap": 1, "extWidth": 4, "sizeWidth": 10,
     "timeWidth": 14, "nameMinWidth": 6, "nameMaxWidth": 30,
 }
+# 읽기 전용 파일 미리보기 한도(바이트·줄). 이보다 크면 잘라서 표시한다.
+M11_PREVIEW_MAX_BYTES = 64 * 1024
+M11_PREVIEW_MAX_LINES = 200
 
 
 class M11PathError(Exception):
@@ -270,8 +273,8 @@ def m11_root(repo_root=None):
     return Path(os.path.realpath(base))
 
 
-def m11_validate_path(raw, root):
-    """REPO_ROOT 경계 안의 디렉터리 경로만 허용한다. '..'는 400, 경계 이탈은 403."""
+def _m11_resolve_inside(raw, root):
+    """raw 경로를 root 경계 안으로 해석한다. '..' 400, 경계 이탈 403, 없음 404."""
     text = str(raw if raw is not None else "")
     if "\0" in text:
         raise M11PathError(400, "invalid path")
@@ -288,9 +291,89 @@ def m11_validate_path(raw, root):
         raise M11PathError(403, "path escapes repository root")
     if not resolved.exists():
         raise M11PathError(404, "path not found")
+    return resolved
+
+
+def m11_validate_path(raw, root):
+    """REPO_ROOT 경계 안의 디렉터리 경로만 허용한다. '..'는 400, 경계 이탈은 403."""
+    resolved = _m11_resolve_inside(raw, root)
     if not resolved.is_dir():
         raise M11PathError(400, "not a directory")
     return resolved
+
+
+def m11_validate_file(raw, root):
+    """REPO_ROOT 경계 안의 일반 파일 경로만 허용한다. 폴더면 400."""
+    resolved = _m11_resolve_inside(raw, root)
+    if resolved.is_dir():
+        raise M11PathError(400, "not a file")
+    return resolved
+
+
+def _m11_windows_roots(check):
+    """존재하는 Windows 드라이브 루트 목록(\"C:\\\" 형식). 드라이브 문자가 없으면 빈 목록."""
+    found = []
+    for code in range(ord("A"), ord("Z") + 1):
+        cand = "%s:\\" % chr(code)
+        if check(cand):
+            found.append(cand)
+    return found
+
+
+def _m11_posix_roots(check, repo):
+    """POSIX 루트 목록: /, 홈, 저장소 루트(중복은 뒤에서 제거)."""
+    candidates = ["/", str(Path.home())]
+    if str(repo) not in candidates:
+        candidates.append(str(repo))
+    return [p for p in candidates if check(p)]
+
+
+def m11_roots(root=None, *, isdir=None):
+    """드라이브/루트 전환 목록. Windows는 드라이브 문자, POSIX는 /·홈·저장소 루트."""
+    repo = m11_root(root)
+    check = isdir or (lambda p: os.path.isdir(p))
+    if os.name == "nt":
+        found = _m11_windows_roots(check)
+    else:
+        found = _m11_posix_roots(check, repo)
+    if not found:
+        found = [str(repo)]
+    seen, out = set(), []
+    for path in found:
+        key = os.path.normcase(os.path.realpath(path))
+        if key in seen:
+            continue
+        seen.add(key)
+        out.append(path)
+    return out
+
+
+def m11_root_label(path):
+    """루트 표시 이름: 'C:', '/', '~'(홈), 그 밖에는 마지막 폴더 이름."""
+    text = str(path)
+    match = re.match(r"^([A-Za-z]):[\\/]?$", text)
+    if match:
+        return match.group(1).upper() + ":"
+    if text in ("/", "\\"):
+        return "/"
+    if os.path.realpath(text) == os.path.realpath(str(Path.home())):
+        return "~"
+    return Path(text).name or text
+
+
+def _m11_pick_root(query, repo_root):
+    """쿼리의 root가 m11_roots 목록에 있을 때만 그 루트를 고른다(임의 경로 403)."""
+    roots = m11_roots(repo_root)
+    raw_root = str((query.get("root") or [""])[0] or "").strip()
+    chosen = repo_root
+    if raw_root:
+        wanted = os.path.normcase(os.path.realpath(raw_root))
+        match = next((p for p in roots
+                      if os.path.normcase(os.path.realpath(p)) == wanted), None)
+        if match is None:
+            raise M11PathError(403, "root is not allowed")
+        chosen = Path(os.path.realpath(match))
+    return roots, chosen
 
 
 def _m11_rel(path, root):
@@ -468,13 +551,83 @@ def m11_listing(path="", root=None, sort="name", reverse=False, show_hidden=Fals
     }
 
 
+def _m11_looks_binary(data):
+    """NUL 바이트가 있거나 제어문자가 5%를 넘으면 바이너리로 본다."""
+    if not data:
+        return False
+    if b"\0" in data:
+        return True
+    control = sum(1 for b in data if b < 9 or 13 < b < 32)
+    return control * 20 > len(data)
+
+
+def m11_preview(path, root=None, *, max_bytes=None, max_lines=None):
+    """읽기 전용 파일 미리보기: UTF-8(치환 디코드), 최대 64KB·200줄, 바이너리는 415."""
+    max_bytes = M11_PREVIEW_MAX_BYTES if max_bytes is None else max(1, int(max_bytes))
+    max_lines = M11_PREVIEW_MAX_LINES if max_lines is None else max(1, int(max_lines))
+    root_path = m11_root(root)
+    if not root_path.exists() or not root_path.is_dir():
+        raise M11PathError(404, "root not found")
+    file_path = m11_validate_file(path, root_path)
+    try:
+        size = int(file_path.stat().st_size)
+        with open(file_path, "rb") as handle:
+            sample = handle.read(max_bytes + 1)
+    except OSError:
+        raise M11PathError(403, "cannot read file")
+    truncated_bytes = len(sample) > max_bytes
+    data = sample[:max_bytes]
+    if _m11_looks_binary(data):
+        raise M11PathError(415, "binary file is not previewable")
+    text = data.decode("utf-8", "replace")
+    all_lines = text.splitlines()
+    truncated_lines = len(all_lines) > max_lines
+    lines = all_lines[:max_lines]
+    return {
+        "path": _m11_rel(file_path, root_path),
+        "name": file_path.name,
+        "abs": str(file_path),
+        "root": str(root_path),
+        "size": size,
+        "size_text": m11_format_size(size),
+        "lines": lines,
+        "line_count": len(lines),
+        "truncated": bool(truncated_bytes or truncated_lines),
+        "truncated_bytes": bool(truncated_bytes),
+        "truncated_lines": bool(truncated_lines),
+        "max_bytes": max_bytes,
+        "max_lines": max_lines,
+        "binary": False,
+        "read_only": True,
+    }
+
+
 def m11_payload(query, root=None):
     """/api/m11/list 응답(dict). REPO_ROOT 경계는 m11_validate_path가 강제한다."""
+    repo_root = m11_root(root)
+    roots, chosen = _m11_pick_root(query, repo_root)
     raw_path = (query.get("path") or [""])[0]
     sort = str((query.get("sort") or [M11_DEFAULT_SORT])[0] or M11_DEFAULT_SORT).strip().lower()
     reverse = str((query.get("reverse") or ["0"])[0]).lower() in ("1", "true")
     show_hidden = str((query.get("hidden") or ["0"])[0]).lower() in ("1", "true")
-    return m11_listing(raw_path, root=root, sort=sort, reverse=reverse, show_hidden=show_hidden)
+    data = m11_listing(raw_path, root=str(chosen), sort=sort, reverse=reverse, show_hidden=show_hidden)
+    chosen_key = os.path.normcase(os.path.realpath(str(chosen)))
+    data["roots"] = [{"path": p, "label": m11_root_label(p)} for p in roots]
+    data["root_index"] = next((i for i, p in enumerate(roots)
+                               if os.path.normcase(os.path.realpath(p)) == chosen_key), 0)
+    data["root_label"] = m11_root_label(chosen)
+    return data
+
+
+def m11_preview_payload(query, root=None):
+    """/api/m11/preview 응답(dict). 목록과 같은 루트 허용 목록·경계 검증을 쓴다."""
+    repo_root = m11_root(root)
+    roots, chosen = _m11_pick_root(query, repo_root)
+    raw_path = str((query.get("path") or [""])[0] or "")
+    data = m11_preview(raw_path, root=str(chosen))
+    data["roots"] = [{"path": p, "label": m11_root_label(p)} for p in roots]
+    data["root_label"] = m11_root_label(chosen)
+    return data
 
 
 CHAT_DEFAULT_LINE = "[sys] agent-bridge(junie)에 연결됐습니다."
@@ -659,6 +812,8 @@ def page_html(port, config_path=None):
             "defaultFileColor": M11_DEFAULT_FILE_COLOR,
             "sortDefault": M11_DEFAULT_SORT,
             "sortModes": list(M11_SORT_MODES),
+            "previewMaxBytes": M11_PREVIEW_MAX_BYTES,
+            "previewMaxLines": M11_PREVIEW_MAX_LINES,
         },
         # Macros 탭: 웹 실행(apply)은 tray-config.json macros.webApply=true일 때만 허용
         "macros": {
