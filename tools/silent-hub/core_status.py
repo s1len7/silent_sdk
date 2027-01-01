@@ -75,7 +75,9 @@ def list_processes(names):
     Returns [{pid, name, cmd}] for the given exe base names (no .exe).
     Raises OSError on failure or non-Windows so callers can fall back.
     """
-    if os.name != "nt" or ctypes is None or wt is None:
+    if os.name != "nt":
+        return _list_processes_linux(names)
+    if ctypes is None or wt is None:
         raise OSError("Win32 process listing is only available on Windows")
     wanted = expand_proc_names(names)
 
@@ -138,6 +140,42 @@ def list_processes(names):
     return found
 
 
+def _list_processes_linux(names):
+    """Linux adapter: /proc scan, same {pid, name, cmd} shape as Win32."""
+    wanted = {n.lower() for n in names if n}
+    found = []
+    for entry in os.listdir("/proc"):
+        if not entry.isdigit():
+            continue
+        try:
+            with open(f"/proc/{entry}/cmdline", "rb") as fh:
+                cmd = fh.read().replace(b"\0", b" ").decode("utf-8", "replace").strip()
+            with open(f"/proc/{entry}/comm") as fh:
+                name = fh.read().strip()
+        except OSError:
+            continue
+        if name.lower() in wanted:
+            found.append({"pid": int(entry), "name": name, "cmd": cmd})
+    return found
+
+
+def _systemd_unit_states(units):
+    """Linux adapter: systemd user unit ActiveState, mapped to task states."""
+    import subprocess
+    states = {}
+    for unit in units:
+        try:
+            out = subprocess.run(
+                ["systemctl", "--user", "show", unit,
+                 "--property=ActiveState", "--value"],
+                capture_output=True, text=True, timeout=10)
+            value = out.stdout.strip()
+        except Exception:
+            value = ""
+        states[unit] = "Running" if value == "active" else (value or "Missing")
+    return states
+
+
 def refresh_task_states(task_names):
     tasks_ps = ",".join(ps_quote(t) for t in task_names)
     # One Get-ScheduledTask listing filtered in memory: ~0.8s measured,
@@ -152,6 +190,9 @@ def refresh_task_states(task_names):
 
 
 def task_states(services):
+    if os.name != "nt":
+        units = sorted({s.get("unit", "") for s in services if s.get("unit")})
+        return _systemd_unit_states(units) if units else {}
     names = sorted({s["task"] for s in services if s["task"]})
     if not names:
         return {}
@@ -215,7 +256,12 @@ def port_ok(port):
 
 def find_matches(svc, procs):
     needle = svc["match"].lower()
-    allowed_exes = expand_proc_names([svc["process"]]) if svc["process"] else set()
+    if not svc["process"]:
+        allowed_exes = set()
+    elif os.name == "nt":
+        allowed_exes = expand_proc_names([svc["process"]])
+    else:
+        allowed_exes = {svc["process"].lower()}
     found = []
     for proc in procs:
         if allowed_exes and proc.get("name", "").lower() not in allowed_exes:
@@ -415,7 +461,8 @@ def build_status(config_path, force=False, base_dir=None, include_overview=True)
         matches = find_matches(svc, procs)
         has_port = svc["port"] > 0
         port_ready = port_ok(svc["port"]) if has_port else True
-        task_running = tasks.get(svc["task"]) == "Running"
+        state_key = svc["task"] if os.name == "nt" else svc.get("unit", "")
+        task_running = tasks.get(state_key) == "Running"
         alive = ((port_ready or bool(matches) or task_running)
                  if has_port else (bool(matches) or task_running))
         out.append({
@@ -424,8 +471,8 @@ def build_status(config_path, force=False, base_dir=None, include_overview=True)
             "port": svc["port"],
             "portOk": port_ready if alive else False,
             "task": svc["task"],
-            "taskState": tasks.get(svc["task"], "") if svc["task"] else "",
-            "expectedOff": (not alive and tasks.get(svc["task"]) == "Disabled"),
+            "taskState": tasks.get(state_key, "") if state_key else "",
+            "expectedOff": (not alive and tasks.get(state_key) == "Disabled"),
             "pids": [m["pid"] for m in matches],
         })
     data = {
