@@ -4,7 +4,9 @@ Monitor page, SSH status, Nexus SYS resource panel, terminal image preview, safe
 
 YouTube 위젯 창 실행 경로 공통화(트레이 메뉴·PhoneBox·monitor·remote-mcp가 모두 같은 `youtube-singleton.ps1`과 `open-web-widget.ps1`을 거치는지, 창 탐색 중복이 없는지) 테스트.
 
-유튜브 광고 스킵 감시(`youtube/youtube-ad-skip.ps1`) 회귀 테스트: 창 제목 판정(일반 Chrome 탭 창·`--app=` 위젯 창·비유튜브 제외), 건너뛰기 버튼 이름(한국어·영어·카운트다운) 판정, 창/버튼 판정 로그, `-Diagnose` 읽기 전용, 포커스 비탈취 정적 안전 검사, 트레이 설정·실행 인자 연결, 트레이 메뉴의 광고 스킵 토글 제거와 부팅 자동 시작 유지 확인.
+유튜브 광고 스킵 감시(`youtube/youtube-ad-skip.ps1`) 회귀 테스트: 창 제목 판정(일반 Chrome 탭 창·`--app=` 위젯 창·비유튜브 제외, 공용 `youtube/youtube-common.ps1`), 건너뛰기 버튼 이름(한국어·영어·카운트다운) 판정, 창/버튼 판정 로그, `-Diagnose` 읽기 전용, 포커스 비탈취 정적 안전 검사, 트레이 설정·실행 인자 연결, 트레이 메뉴의 광고 스킵 토글 제거와 부팅 자동 시작 유지 확인, 광고 스킵 스크립트에 이어서 시청 팝업·광고 일시정지 재개 로직이 남지 않았는지 확인.
+
+유튜브 자동 재개 감시(`youtube/youtube-auto-resume.ps1`) 분리·팝업 회귀 테스트(`test_youtube_auto_resume.py`): 공용 `youtube-common.ps1` 단일 출처(창 제목 판정·SMTC·창 캐시·로그·잠금), 이어서 시청 팝업 문구(한국어·영어)와 `예`/`Yes` 확인 버튼 이름 판정, 해제 순서(SMTC `TryPlayAsync` 우선 → 재개 실패 + 전면 창일 때만 `예`/`Yes` InvokePattern 클릭 → 배경 창은 `background-skipped`), 시도 경로 로그(`smtc-resumed`·`dialog-clicked`·`background-skipped`·`dialog-not-found`), `youtube.autoResume` 설정과 구 `youtube.resumePrompt` 폴백 호환, 트레이 부팅 자동 시작·Job Object 등록·메뉴 토글 없음, `services`의 `youtube-auto-resume` 등록, `-Diagnose` 읽기 전용과 포커스 비탈취 정적 검사 확인.
 
 scrcpy 폰 연결 스크립트(`scrcpy/connect-scrcpy.ps1`) 연결 모드 회귀 테스트: 전체 연결(무선 mDNS + USB, USB 2대 이상 포함), `-Serial` 쉼표 구분·문자열 배열 다중 선택, 단일 선택과 `-Name`, `-ListOnly` JSON 목록, 중복 항목 정리, 이미 실행 중인 scrcpy 창 건너뛰기. pwsh가 있는 POSIX 환경에서는 가짜 `adb`/`scrcpy`로 스크립트를 실제 실행해 검증하고, 그 밖에서는 같은 계약을 원문 정적으로 검사합니다.
 

@@ -154,6 +154,13 @@ class TrayConfigSchemaTest(unittest.TestCase):
             "youtube": {
                 "url": "https://www.youtube.com/watch?v=abc",
                 "adSkip": {"enabled": True, "pollSeconds": 1},
+                "autoResume": {
+                    "enabled": True,
+                    "pollSeconds": 1,
+                    "retrySeconds": 10,
+                    "adMaxDurationSeconds": 180,
+                    "adTitlePatterns": ["\\b\\d+s\\b.*\\b\\d{3,4}x\\d{3,4}\\b"],
+                },
                 "resumePrompt": {
                     "enabled": True,
                     "retrySeconds": 10,
@@ -199,6 +206,7 @@ class TrayConfigSchemaTest(unittest.TestCase):
             {"voice": {"backend": "other"}},
             {"tui": {"theme": "neon"}},
             {"youtube": {"adSkip": {"enabled": True, "pollSeconds": 0}}},
+            {"youtube": {"autoResume": {"enabled": True, "pollSeconds": 0}}},
             {"exemptTasks": [{"task": "Sandbox"}]},
         ]
         for case in cases:
@@ -249,6 +257,7 @@ class TrayConfigSchemaTest(unittest.TestCase):
             {"tui": {"chatHeight": 4}},
             {"services": []},
             {"monitor": {"tailscaleAllowedUsers": []}},
+            {"youtube": {"autoResume": {"enabled": False, "pollSeconds": 1, "adTitlePatterns": []}}},
             {"youtube": {"resumePrompt": {"enabled": False, "adTitlePatterns": []}}},
         ]
         for case in cases:
@@ -266,6 +275,7 @@ class TrayConfigSchemaTest(unittest.TestCase):
             {"services": [{"name": "svc", "extra": True}]},
             {"services": [{"name": "svc", "launch": {"file": "x", "extra": "y"}}]},
             {"youtube": {"adSkip": {"enabled": True, "extra": 1}}},
+            {"youtube": {"autoResume": {"enabled": True, "extra": 1}}},
             {"youtube": {"resumePrompt": {"enabled": True, "extra": 1}}},
             {"sshStatus": {"file": "x.json", "extra": 1}},
             {"monitor": {"allowOsAuth": True, "extra": 1}},
@@ -313,6 +323,10 @@ class TrayConfigSchemaTest(unittest.TestCase):
             {"tui": {"chatHeight": 3}},
             {"tui": {"chatHeight": "12"}},
             {"voice": {"backends": {"builtin": {"service": 5}}}},
+            {"youtube": {"autoResume": {"enabled": True, "pollSeconds": True}}},
+            {"youtube": {"autoResume": {"enabled": True, "retrySeconds": 0}}},
+            {"youtube": {"autoResume": {"enabled": True, "adTitlePatterns": [1]}}},
+            {"youtube": {"autoResume": {"enabled": True, "adTitlePatterns": "x"}}},
             {"youtube": {"resumePrompt": {"enabled": True, "adTitlePatterns": [1]}}},
             {"youtube": {"resumePrompt": {"enabled": True, "adTitlePatterns": "x"}}},
             {"macros": {"webApply": "yes"}},
