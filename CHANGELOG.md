@@ -2,8 +2,8 @@
 
 `silent_sdk` `main`에 병합된 PR을 기준으로 주요 마일스톤을 정리한다. 모든 항목은 실제 병합 기록에서 확인한 사실만 적는다.
 
-- **범위**: 병합된 PR `#1`–`#78` (2026-12-27 ~ 2027-01-02 UTC). PR 번호는 <https://github.com/s1len7/silent_sdk/pull/번호>로 열 수 있다.
-- **태그**: `main` 푸시마다 [version-tag.yml](.github/workflows/version-tag.yml)이 CalVer `vYYYY.MM.DD.HHMM` lightweight 태그를 자동으로 찍는다(2027-01-02 기준 누적 918개, 최신 `v2027.01.02.0057`). GitHub Release는 아직 없다([release-notes-automation.md](docs/guides/release-notes-automation.md)).
+- **범위**: 병합된 PR `#1`–`#79` (2026-12-27 ~ 2027-01-02 UTC). PR 번호는 <https://github.com/s1len7/silent_sdk/pull/번호>로 열 수 있다.
+- **태그**: `main` 푸시마다 [version-tag.yml](.github/workflows/version-tag.yml)이 CalVer `vYYYY.MM.DD.HHMM` lightweight 태그를 자동으로 찍는다(2027-01-02 기준 누적 919개, 최신 `v2027.01.02.0101`). GitHub Release는 아직 없다([release-notes-automation.md](docs/guides/release-notes-automation.md)).
 - 처음 합류한 사람·에이전트용 요약은 [docs/guides/quickstart.md](docs/guides/quickstart.md)를 본다.
 
 ## Added
@@ -74,6 +74,7 @@
 - `AGENTS.md`·규칙 문서 정리와 기준 보강: 라우팅 표·링크 정리 (`#20`, `#23`), Muse 채널 공지 예외 (`#27`), 로컬 훅 문구 (`#28`), `answer-scope-first` 한국어 재작성 (`#33`), silent-hub 기본 탑재 기준 (`#43`, `#66`), `SILENT_SDK_DIR` 경로 규칙 (`#45`), 운영 신뢰성 기준 (`#48`), 리팩터 호환 규칙 (`#62`), 오픈소스 출처·라이선스 보고 규칙 (`#63`)
 - `silent-hub` M11 Phase 1 테스트 목록 (`#16`), `pickle-ui.md`로 Pickle GUI 기능 표 이동 (`#31`)
 - 루트 `.env.example`에 누락된 환경변수 8개 문서화 (`#53`), 관리자 결정 기록 (`#54`), TODO의 낡은 `stt.py` 경로 수정 (`#40`), 기능 변경 시 관련 README 동시 갱신 규칙 (`#6`)
+- `tools/README.md` 정리 마무리와 회귀 테스트 추가 (`#79`)
 
 ## Security
 
