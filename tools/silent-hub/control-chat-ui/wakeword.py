@@ -31,7 +31,9 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 import silent_log
 import core
 
-silent_log.configure(module="control-chat-ui/wakeword", file=os.path.join(os.path.dirname(os.path.abspath(__file__)), "wakeword.log"))
+WAKE_LOG_DIR = os.path.join(str(core._runtime_tmp_dir()), "logs")
+os.makedirs(WAKE_LOG_DIR, exist_ok=True)
+silent_log.configure(module="control-chat-ui/wakeword", file=os.path.join(WAKE_LOG_DIR, "wakeword.log"))
 
 SAMPLE_RATE = 16000
 FRAME = SAMPLE_RATE * 80 // 1000  # 80ms

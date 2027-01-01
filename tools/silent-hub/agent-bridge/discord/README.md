@@ -171,7 +171,7 @@ Copilot CLI는 데스크톱 로컬 실행이고 SSH 헤드리스 실행이 안 �
 
 - 허용 목록을 비워 두면 닫힌 상태가 기본값이다. 넓힐 때는 ID를 하나씩 확인하고 넣는다.
 - 답장은 그 채널을 보는 모두에게 공개된다. 전용 비공개 채널을 만들고 `allowed_channel_ids`로 좁히는 것을 권장한다.
-- 예약 작업으로 돌릴 때는 로그가 `tools\silent-hub\agent-bridge\discord\discord-bridge.log`에 남는다. 거부된 발신자 ID도 여기서 확인한다.
+- 예약 작업으로 돌릴 때는 로그가 `tmp\logs\discord-bridge.log`(저장소 루트 기준)에 남는다. 거부된 발신자 ID도 여기서 확인한다.
 - 봇 토큰이 새면 Developer Portal에서 즉시 `Reset Token`으로 교체하고 Vaultwarden 값을 바꾼다.
 - `config.json`은 `.gitignore` 대상이라 git이 추적하지 않으며, 토큰은 환경변수·Vaultwarden으로 주입한다(비밀값 취급 기준: [SECURITY.md](../../../../SECURITY.md)).
 

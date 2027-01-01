@@ -20,7 +20,9 @@ function Write-BridgeLog {
 
 $discordTaskName = 'discord-agent-bridge'
 $launcher = Join-Path $PSScriptRoot 'run.ps1'
-$logPath = Join-Path $PSScriptRoot 'discord-bridge.log'
+$logDir = Join-Path $repoRoot 'tmp\logs'
+if (-not (Test-Path -LiteralPath $logDir)) { New-Item -ItemType Directory -Force -Path $logDir | Out-Null }
+$logPath = Join-Path $logDir 'discord-bridge.log'
 $expectedArgument = "--headless powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$launcher`" -BotProfile all -ConfigPath config.json -LogPath `"$logPath`""
 
 $existing = Get-ScheduledTask -TaskName $discordTaskName -ErrorAction SilentlyContinue

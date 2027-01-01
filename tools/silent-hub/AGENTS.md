@@ -91,6 +91,7 @@ README는 비개발자 표현으로 쓰고, 기술적인 내용은 이 문서에
 
 ## 모니터 페이지 서버
 
+- `tools/silent-hub`의 실행 로그는 스크립트·소스 폴더가 아니라 저장소 `tmp/logs/<name>.log`에 둡니다(디렉터리가 없으면 자동 생성). 회전본(`*.log.1`~`.log.3`)은 루트 `.gitignore`의 `*.log.[0-9]*`로 무시합니다.
 - `monitor-server.py`는 Python 표준 라이브러리와 `tools/silent-log/silent_log.py`만 쓰는 단일 파일입니다. 콘솔 로그는 `silent_log.py`(module `silent-hub`, 파일 기록 끔)로 남기고, `tray-status.ps1`은 `tools/silent-log/silent-log.ps1`의 `Write-LogConsole`(module `silent-hub`)을 씁니다. `tray-status.ps1`이 `pythonw.exe`로 헤드리스로 함께 띄우고, 트레이 종료 시 자신이 띄운 서버만 종료합니다. 이미 포트가 응답하면 새로 띄우지 않습니다.
 - 포트 8777, `0.0.0.0` 바인딩입니다. 방화벽 규칙 `silent-hub Monitor (8777)`은 셋업 모듈이 만들고 같은 서브넷(LocalSubnet)에서만 허용합니다. 관리자 권한이 없으면 셋업이 경고만 하고 넘어갑니다.
 - 모든 요청에 `?t=` 토큰이 필요합니다. 토큰은 `monitor-token.txt`(gitignore)에 처음 실행 때 생성되고, 트레이 메뉴의 URL 복사·열기가 이 파일을 읽습니다. 토큰 값을 문서·커밋·채팅에 넣지 않습니다.
@@ -110,7 +111,7 @@ README는 비개발자 표현으로 쓰고, 기술적인 내용은 이 문서에
 
 ## 재시작 클릭 권한
 
-관리자 셋업이 등록한 예약 작업은 소유자가 Administrators이고 사용자 본인에게는 읽기(FR)만 있어, 일반 권한으로 도는 트레이가 클릭으로 활성화·시작하면 액세스 거부로 실패합니다. 감시 대상 작업에는 사용자 본인에게 전체 권한(FA) ACE를 부여해야 합니다. COM `Schedule.Service`의 `SetSecurityDescriptor`는 flags `0`으로 전체 SDDL을 넘겨야 동작합니다(flags `4`는 매개 변수 오류). 클릭·시작·실패는 헤드리스 콘솔 대신 `tray-events.log`(gitignore)에 남깁니다.
+관리자 셋업이 등록한 예약 작업은 소유자가 Administrators이고 사용자 본인에게는 읽기(FR)만 있어, 일반 권한으로 도는 트레이가 클릭으로 활성화·시작하면 액세스 거부로 실패합니다. 감시 대상 작업에는 사용자 본인에게 전체 권한(FA) ACE를 부여해야 합니다. COM `Schedule.Service`의 `SetSecurityDescriptor`는 flags `0`으로 전체 SDDL을 넘겨야 동작합니다(flags `4`는 매개 변수 오류). 클릭·시작·실패는 헤드리스 콘솔 대신 `tmp/logs/tray-events.log`(gitignore)에 남깁니다.
 
 ## 감시 목록 유지
 

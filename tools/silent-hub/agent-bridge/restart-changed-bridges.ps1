@@ -143,7 +143,7 @@ function Test-MiddlewareHealth {
 
 function Test-DiscordReady {
     param([long]$LogOffset)
-    $discordLog = Join-Path $bridgeDir 'discord\discord-bridge.log'
+    $discordLog = Join-Path $repoRoot 'tmp\logs\discord-bridge.log'
     if (-not (Test-Path -LiteralPath $discordLog)) { return 'skipped' }
     # 토큰 로드(bw-session)가 1분 가까이 걸릴 수 있어 넉넉히 기다린다.
     $deadline = (Get-Date).AddSeconds(90)
@@ -198,7 +198,7 @@ function Wait-ProcessExit {
     return $true
 }
 
-$discordLogPath = Join-Path $bridgeDir 'discord\discord-bridge.log'
+$discordLogPath = Join-Path $repoRoot 'tmp\logs\discord-bridge.log'
 $discordLogOffset = 0
 if (Test-Path -LiteralPath $discordLogPath) {
     $discordLogOffset = (Get-Item -LiteralPath $discordLogPath).Length

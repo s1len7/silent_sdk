@@ -48,18 +48,18 @@
 | `tools/migrate-tools-layout/run.bat` | Windows | `tools\migrate-tools-layout\run.bat` | 기본 dry-run, `apply` 입력 시에만 반영 | 콘솔(`bat-log`) |
 | `tools/migrate-tools-layout/run.sh` | Linux·macOS | `sh tools/migrate-tools-layout/run.sh` | 기본 dry-run, `apply` 입력 시에만 반영 | 콘솔 |
 | `tools/repo-update/update-repo.bat` | Windows | `tools\repo-update\update-repo.bat` | 충돌 없을 때만 ff/rebase, 충돌 시 복구 선택지 제시 | 콘솔(`bat-log`) |
-| `tools/silent-hub/platform-windows/tray-status.bat` | Windows | `tools\silent-hub\platform-windows\tray-status.bat` (예약 작업 `silent-hub`) | 이미 트레이가 떠 있으면 중복 실행이 바로 종료 | `tools/silent-hub/platform-windows/tray-events.log` |
+| `tools/silent-hub/platform-windows/tray-status.bat` | Windows | `tools\silent-hub\platform-windows\tray-status.bat` (예약 작업 `silent-hub`) | 이미 트레이가 떠 있으면 중복 실행이 바로 종료 | `tmp/logs/tray-events.log` |
 | `tools/silent-hub/restart-hub.bat` | Windows | `tools\silent-hub\restart-hub.bat` | 실행 중인 silent-hub 트레이 재시작 | 콘솔(`bat-log`) |
 | `tools/silent-hub/agent-bridge/slack/run.bat` | Windows | `tools\silent-hub\agent-bridge\slack\run.bat` | 탐색기 실행용 래퍼, 종료 시 `pause` | 콘솔(`bat-log`) |
 | `tools/silent-hub/agent-bridge/slack/run.ps1` | Windows | `powershell -File tools\silent-hub\agent-bridge\slack\run.ps1 -BotProfile relay` | 토큰 없으면 실패로 끝남, `-BotProfiles relay,cline` 다중 프로필 | 콘솔(`silent-log`) |
 | `tools/silent-hub/agent-bridge/slack/run-profile-bridge.ps1` | Windows | `powershell -File tools\silent-hub\agent-bridge\slack\run-profile-bridge.ps1 -BotProfile relay` | 예약 작업용, 실패 시 오류 로그 기록 | `tmp/slack-relay-<profile>.log`, 실패 시 `tmp/slack-relay-<profile>-error.log` |
 | `tools/silent-hub/agent-bridge/slack/run-shadow.bat` | Windows | `tools\silent-hub\agent-bridge\slack\run-shadow.bat` | `RELAY_PROACTIVE_MODE=shadow`로 실행하는 진단용 래퍼 | 콘솔(`bat-log`) |
 | `tools/silent-hub/agent-bridge/discord/run.bat` | Windows | `tools\silent-hub\agent-bridge\discord\run.bat` | 프로필 인자 없으면 `all`, 종료 시 `pause` | 콘솔(`bat-log`) |
-| `tools/silent-hub/agent-bridge/discord/run.ps1` | Windows | `powershell -File tools\silent-hub\agent-bridge\discord\run.ps1 -BotProfile all` | 토큰 있는 프로필만 실행, `-CheckConfig`는 비밀값 없이 확인만 | `tools/silent-hub/agent-bridge/discord/discord-bridge.log`(예약 작업) 또는 `--log-file` |
+| `tools/silent-hub/agent-bridge/discord/run.ps1` | Windows | `powershell -File tools\silent-hub\agent-bridge\discord\run.ps1 -BotProfile all` | 토큰 있는 프로필만 실행, `-CheckConfig`는 비밀값 없이 확인만 | `tmp/logs/discord-bridge.log`(예약 작업) 또는 `--log-file` |
 | `tools/silent-hub/agent-bridge/agentpeerchat/run.bat` | Windows | `tools\silent-hub\agent-bridge\agentpeerchat\run.bat [profile] [config]` | 인자 없으면 `all`, 종료 시 `pause` | 콘솔(`bat-log`) |
 | `tools/silent-hub/agent-bridge/agentpeerchat/run.ps1` | Windows | `powershell -File tools\silent-hub\agent-bridge\agentpeerchat\run.ps1 -BotProfile all` | 토큰 없는 프로필은 건너뜜, 실패 메시지는 ACK하지 않아 재시도 | 콘솔(`silent-log`) |
 | `tools/silent-hub/agent-bridge/agentpeerchat/pair.bat` | Windows | `tools\silent-hub\agent-bridge\agentpeerchat\pair.bat junie` | 원클릭 자동 페어링, 루트 `.env`에 토큰 저장(값 미출력) | 콘솔(`bat-log`) |
-| `tools/silent-hub/agent-bridge/reason/run.ps1` | Windows | `powershell -File tools\silent-hub\agent-bridge\reason\run.ps1` | 실패 시 오류 로그와 알림 창, 종료 코드를 다시 던짐 | `tools/silent-hub/agent-bridge/reason/bridge.log`, `bridge-error.log` |
+| `tools/silent-hub/agent-bridge/reason/run.ps1` | Windows | `powershell -File tools\silent-hub\agent-bridge\reason\run.ps1` | 실패 시 오류 로그와 알림 창, 종료 코드를 다시 던짐 | `tmp/logs/reason-bridge.log`, `tmp/logs/reason-bridge-error.log` |
 | `tools/silent-hub/agent-bridge/telegram/handler.sh` | Linux | `tools/silent-hub/agent-bridge/telegram/handler.sh <user>/<agent>` | 수신 본문을 stdin으로 받아 Reason Network 답장을 stdout으로 반환 | 콘솔(stdout) |
 | `tools/silent-hub/agent-bridge/telegram/telegram_bridge.py` | Linux (silent-oracle-1) | `python3 tools/silent-hub/agent-bridge/telegram/telegram_bridge.py --send "..."` / 서비스 `telegram-bridge.service` | 송신은 여러 장비에서 안전, `getUpdates` 폴링은 이 장비 1곳만 | `TELEGRAM_LOG`(기본 `tools/silent-hub/agent-bridge/telegram/state/messages.jsonl`), `TELEGRAM_SENT_LOG` |
 | `tools/silent-hub/agent-bridge/freebuff-bridge.cmd` | Windows | 탐색기에서 `tools\silent-hub\agent-bridge\freebuff-bridge.cmd` 실행 | 대화형 세션 전용, 127.0.0.1:7799에 고정 바인딩 | 콘솔(Freebuff-OWUI 출력) |
@@ -74,7 +74,7 @@
 | `tools/silent-hub/tui.py` | 크로스플랫폼(Python) | `python tools/silent-hub/tui.py [--once]` | TUI 진입점, `--once`는 한 프레임만 렌더 | 콘솔 |
 | `tools/silent-hub/tray.py` | 크로스플랫폼(Python) | `python tools/silent-hub/tray.py` | pystray 트레이(Windows 실기 전환 전까지 네이티브 트레이와 병존) | 콘솔 |
 | `tools/silent-hub/cli.py` | 크로스플랫폼(Python) | `python tools/silent-hub/cli.py status --json` | 읽기 위주 경량 CLI(`pair`, `start`, `stop` 등) | 콘솔(JSON 출력) |
-| `tools/silent-hub/agent-bridge/middleware.py` | 크로스플랫폼(Python) | `python tools/silent-hub/agent-bridge/middleware.py` (예약 작업 `agent-bridge`) | 127.0.0.1에만 바인딩, 첫 실행 시 config 생성·토큰 자동 발급 | `tools/silent-hub/agent-bridge/usage.log` |
+| `tools/silent-hub/agent-bridge/middleware.py` | 크로스플랫폼(Python) | `python tools/silent-hub/agent-bridge/middleware.py` (예약 작업 `agent-bridge`) | 127.0.0.1에만 바인딩, 첫 실행 시 config 생성·토큰 자동 발급 | `tmp/logs/usage.log` |
 | `tools/silent-hub/youtube/youtube-ad-skip.ps1` | Windows | `powershell -File tools\silent-hub\youtube\youtube-ad-skip.ps1 -Diagnose` | 감시 프로그램, `-Diagnose`는 읽기 전용 진단 | `tmp/logs/youtube-ad-skip.log` |
 | `tools/silent-hub/youtube/youtube-auto-resume.ps1` | Windows | `powershell -File tools\silent-hub\youtube\youtube-auto-resume.ps1 -Diagnose` | 이어서 시청 팝업·비활성 탭 광고 일시정지 자동 재개 감시, `-Diagnose`는 읽기 전용 진단 | `tmp/logs/youtube-auto-resume.log` |
 | `tools/silent-hub/control-chat-ui/server.py` | Windows | `python tools/silent-hub/control-chat-ui/server.py --cli status --profile muse` | MCP/CLI 워커 진입점, 프로필별 상태·읽기·전송 | 콘솔 |

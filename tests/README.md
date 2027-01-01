@@ -16,6 +16,7 @@
 | `test_bat_log.py` | `tools/silent-log/bat-log.bat` 공통 진행 로그 헬퍼와 `tools/**/*.bat` 25개의 헬퍼 경로·로그 지점·인코딩·줄바꿈·괄호·레이블 정적 검사 |
 | `test_commit_msg_hook.py` | `.githooks/commit-msg`의 영문 전용 커밋 메시지 검사: 영문·이모지·`#` 주석·GitHub `Merge`/`Revert` 제목 줄 통과, 한글·자모·CJK 제목·본문 차단과 수정 안내 |
 | `test_hardcoded_paths.py` | 저장소 코드·스크립트(`.ps1`·`.psm1`·`.bat`·`.cmd`·`.sh`·`.py`·`.mjs`·`.js`·`.ts`)의 하드코딩된 `Program Files`·사용자 홈 경로 회귀 검사(허용 예외는 사유 명시) |
+| `test_gitignore_rotated_logs.py` | 회전된 실행 로그(`*.log.1`~`.log.3` 등 `*.log.[0-9]*`)가 루트·`tools/silent-hub/.gitignore`에서 무시되는지 `git check-ignore`로 검증 |
 
 ## 실행
 

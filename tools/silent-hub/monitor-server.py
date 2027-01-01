@@ -943,7 +943,7 @@ def make_handler(config_path, token, auth_path, port=None, repo_root=None, macro
                 except Exception as exc:
                     return self.send_json(500, {
                         "error": str(exc),
-                        "log": os.path.join(HERE, "tray-events.log")})
+                        "log": os.path.join(str(core._runtime_tmp_dir()), "logs", "tray-events.log")})
                 with core._lock:
                     core._cache["data"] = None
                 return self.send_json(200, {"ok": True, "name": name, "action": "start",
@@ -963,7 +963,7 @@ def make_handler(config_path, token, auth_path, port=None, repo_root=None, macro
             except Exception as exc:
                 return self.send_json(500, {
                     "error": str(exc),
-                    "log": os.path.join(HERE, "tray-events.log")})
+                    "log": os.path.join(str(core._runtime_tmp_dir()), "logs", "tray-events.log")})
             with core._lock:
                 core._cache["data"] = None
             return self.send_json(200, result)

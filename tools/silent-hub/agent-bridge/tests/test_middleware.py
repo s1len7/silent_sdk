@@ -2010,3 +2010,26 @@ class SelectableFreeModelTests(unittest.TestCase):
         with patch.object(middleware.subprocess, "run", return_value=fake):
             models = middleware._selectable_free_models("opencode", route)
         self.assertEqual(models, ["opencode/big-pickle", "opencode/deepseek-v4.1-flash-free"])
+
+
+class UsageLogPathTests(unittest.TestCase):
+    REPO_ROOT = Path(__file__).resolve().parents[4]
+
+    def _raw(self, **extra):
+        raw = {"host": "127.0.0.1", "port": 0, "token": "test-token", "models": {}}
+        raw.update(extra)
+        return raw
+
+    def test_default_usage_log_goes_to_repo_tmp_logs(self):
+        config = _make_config(self._raw(), generated_token=False)
+        self.assertEqual(Path(config.usage_log), self.REPO_ROOT / "tmp" / "logs" / "usage.log")
+
+    def test_legacy_usage_log_value_maps_to_tmp_logs(self):
+        config = _make_config(self._raw(usage_log="usage.log"), generated_token=False)
+        self.assertEqual(Path(config.usage_log), self.REPO_ROOT / "tmp" / "logs" / "usage.log")
+
+    def test_usage_log_cannot_escape_project_or_tmp_logs(self):
+        with self.assertRaisesRegex(ValueError, "tmp/logs"):
+            _make_config(self._raw(usage_log="../../../outside.log"), generated_token=False)
+        with self.assertRaisesRegex(ValueError, "tmp/logs"):
+            _make_config(self._raw(usage_log="../../tmp/other.log"), generated_token=False)

@@ -27,7 +27,10 @@ if (-not $PSBoundParameters.ContainsKey('Port')) {
     } catch { Write-Verbose $_.Exception.Message }
 }
 $runScript = Join-Path $here 'run.ps1'
-$logPath = Join-Path $here 'restart.log'
+$repoRoot = (Resolve-Path (Join-Path $here '..\..\..')).Path
+$logDir = Join-Path $repoRoot 'tmp\logs'
+if (-not (Test-Path -LiteralPath $logDir)) { New-Item -ItemType Directory -Force -Path $logDir | Out-Null }
+$logPath = Join-Path $logDir 'remote-mcp-restart.log'
 
 $silentLogPath = Join-Path $here '..\..\silent-log\silent-log.ps1'
 if (Test-Path -LiteralPath $silentLogPath) { . $silentLogPath }

@@ -71,7 +71,9 @@ if ($task) {
     Write-LogConsole 'discord' 'started via scheduled task discord-agent-bridge'
 } else {
     $runScript = Join-Path $discordDir 'run.ps1'
-    $logPath = Join-Path $discordDir 'bridge.log'
+    $logDir = Join-Path $repoRoot 'tmp\logs'
+    if (-not (Test-Path -LiteralPath $logDir)) { New-Item -ItemType Directory -Force -Path $logDir | Out-Null }
+    $logPath = Join-Path $logDir 'discord-bridge.log'
     $started = Start-Process -FilePath 'conhost.exe' -ArgumentList @('--headless', 'powershell.exe', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $runScript, '-LogPath', $logPath) -WorkingDirectory $discordDir -PassThru
     Start-Sleep -Seconds 2
     $alive = -not $started.HasExited

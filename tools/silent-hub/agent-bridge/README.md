@@ -105,7 +105,7 @@ Junie 모델은 `config.json`에서 `enabled: true`로 설정해야 실행됩니
 
 Kilo 모델은 `kilo` 별칭으로 `kilo` 어댑터에 연결됩니다. Kilo CLI는 `--format json` 이벤트를 stdout에 JSON 라인으로 내보내며, text 이벤트의 `part.text`(또는 최상위 `text`)를 응답으로 수집하고 `step`/`tool`/`step_finish` 이벤트는 무시합니다. `error` 이벤트는 미들웨어 오류로 변환됩니다. Kilo CLI에는 `--auto`를 전달하지 않으며, 비대화형 실행에서 도구 권한 승인 대기 없이 실행되는 것을 관찰했습니다.
 
-무료 모델 목록이 바뀌어 설정한 모델 이름이 사라지면 대책이 동작합니다. Kilo는 model not found 계열 오류에서 세션을 버리고 기본 무료 모델 `kilo-free/kilo-auto/free`로 한 번 재시도합니다. serve 경로와 CLI 폴백 경로 모두 같고, 이미 기본 모델이면 재시도하지 않습니다. Freebuff는 브리지 모델 목록에서 살아 있는 모델을 골라 새 채팅으로 한 번 재시도합니다. Junie는 모델 이름을 넘기지 않고 CLI가 고르므로 이 대책이 필요 없습니다. 폴백으로 성공하면 `usage.log`에 `result=success_fallback`으로 남고, 대화 본문과 토큰은 기록하지 않습니다.
+무료 모델 목록이 바뀌어 설정한 모델 이름이 사라지면 대책이 동작합니다. Kilo는 model not found 계열 오류에서 세션을 버리고 기본 무료 모델 `kilo-free/kilo-auto/free`로 한 번 재시도합니다. serve 경로와 CLI 폴백 경로 모두 같고, 이미 기본 모델이면 재시도하지 않습니다. Freebuff는 브리지 모델 목록에서 살아 있는 모델을 골라 새 채팅으로 한 번 재시도합니다. Junie는 모델 이름을 넘기지 않고 CLI가 고르므로 이 대책이 필요 없습니다. 폴백으로 성공하면 `tmp/logs/usage.log`에 `result=success_fallback`으로 남고, 대화 본문과 토큰은 기록하지 않습니다.
 
 Freebuff 모델은 `freebuff` 별칭으로 Freebuff-OWUI 브리지(OpenAI 호환 endpoint, 기본 `http://127.0.0.1:7799`)에 연결됩니다. 브리지는 Freebuff CLI를 PTY로 구동하고 대화 파일을 읽어 답합니다. 릴레이는 채팅마다 `x-openwebui-chat-id` 헤더를 보내고, 첫 턴에는 모델 `freebuff-new`로 설정 작업 디렉터리를 바인딩합니다. 세션 재사용은 직전 이력 해시 검증을 따릅니다. 브리지 안에서 Freebuff는 승인 없이 작업하므로 바인딩 폴더가 곧 권한 범위입니다. 브리지는 대화형 세션에서 떠야 하며(SSH 세션에서는 키체인 토큰을 못 읽음), `BRIDGE_STUB=0`과 로컬 바인딩을 유지합니다. 브리지 API 키는 `config.json`의 `models.freebuff.bridge_api_key`에 둡니다. 브리지 모델 이름은 라우트의 `model` 키로 바꿀 수 있고 기본값은 `freebuff-deepseek-v4-flash`입니다.
 
@@ -117,7 +117,7 @@ Python 3.12.10에서 확인했습니다. 외부 패키지는 필요하지 않습
 python middleware.py
 ```
 
-첫 실행 시 `config.example.json`을 바탕으로 이 폴더(`tools/silent-hub/agent-bridge/`)에 `config.json`을 만들고, 토큰이 없으면 무작위 Bearer 토큰을 생성해 저장합니다. 비밀값(`token`, `bridge_api_keys`)은 일반 설정(`config.json`)에서 분리해 `AGENT_BRIDGE_TOKEN` 환경변수 또는 `secrets.local.json`(`secrets.local.example.json` 복사, `.gitignore` 대상)으로도 넣을 수 있습니다. 토큰 우선순위는 `AGENT_BRIDGE_TOKEN` → `secrets.local.json` → `config.json` → 자동 생성이며, `bridge_api_key`는 라우트 설정값이 없을 때 `secrets.local.json`의 `bridge_api_keys.<별칭>`으로 폴백합니다. 토큰 값은 콘솔이나 로그에 출력하지 않습니다. `config.json`, `secrets.local.json`, `usage.log`는 `.gitignore`에 포함됩니다. Hermes 연결 시 같은 토큰을 `%LOCALAPPDATA%\hermes\.env`의 `AGENT_BRIDGE_API_KEY`에도 저장하고, `config.yaml`에는 `key_env` 참조만 둡니다. 이 동기화는 desktop 셋업 단계 `setup-hermes-agent-bridge.ps1`이 합니다.
+첫 실행 시 `config.example.json`을 바탕으로 이 폴더(`tools/silent-hub/agent-bridge/`)에 `config.json`을 만들고, 토큰이 없으면 무작위 Bearer 토큰을 생성해 저장합니다. 비밀값(`token`, `bridge_api_keys`)은 일반 설정(`config.json`)에서 분리해 `AGENT_BRIDGE_TOKEN` 환경변수 또는 `secrets.local.json`(`secrets.local.example.json` 복사, `.gitignore` 대상)으로도 넣을 수 있습니다. 토큰 우선순위는 `AGENT_BRIDGE_TOKEN` → `secrets.local.json` → `config.json` → 자동 생성이며, `bridge_api_key`는 라우트 설정값이 없을 때 `secrets.local.json`의 `bridge_api_keys.<별칭>`으로 폴백합니다. 토큰 값은 콘솔이나 로그에 출력하지 않습니다. `config.json`, `secrets.local.json`은 `.gitignore`에 포함되고, 사용량 로그는 `tmp/logs/usage.log`(git 제외)에 남습니다. Hermes 연결 시 같은 토큰을 `%LOCALAPPDATA%\hermes\.env`의 `AGENT_BRIDGE_API_KEY`에도 저장하고, `config.yaml`에는 `key_env` 참조만 둡니다. 이 동기화는 desktop 셋업 단계 `setup-hermes-agent-bridge.ps1`이 합니다.
 
 서버는 `127.0.0.1`에만 바인딩하며 다른 호스트 주소 설정은 거부합니다. 기본 포트 `0`은 운영체제가 사용 가능한 포트를 고르게 하고, 선택한 포트는 `config.json`에 저장됩니다. 네트워크 인터페이스에 직접 노출하지 않으며 방화벽도 변경하지 않습니다.
 
@@ -242,7 +242,7 @@ agentpeerchat과 discord가 함께 쓰는 로그 형식·프롬프트 파싱·Re
 python -m unittest discover -s tests -v
 ```
 
-테스트는 가짜 CLI 실행 파일로 모델 opt-in, 성공·실패, 스트림 파싱, 전체 대화 이력 전달, 타임아웃 시 프로세스 트리 종료, 대기 중 SSE keepalive를 확인합니다. Junie CLI의 실제 출력 형식은 실행 프로브로 확인했습니다. Kilo 어댑터 테스트는 `run --format json` 인자(--model, --dir, --auto 미포함), text/error 이벤트 파싱, 라우팅, opt-in off 동작을 확인합니다. 2026-12-18 실제 Hermes CLI에서 기본 toolsets로 한국어 스트리밍 요청 두 건을 같은 세션에서 검증했고 모두 성공했습니다. Hermes 명령 전체 경과 시간은 각각 63.5초와 71.9초였고, `usage.log`의 미들웨어 요청 시간은 51.530초와 45.327초였습니다. 제공된 로그의 MCP 도구 317개 경고는 시작 지연 원인일 가능성이 있지만, 현재 미들웨어 시간에는 MCP 검색과 생성이 함께 포함되어 있어 각 단계를 분리 측정하지 못했습니다. 프로젝트의 Junie 호출 옵션과 문서에서 어댑터 범위 MCP 비활성화 설정을 확인하지 못해 공유 Hermes/MCP 설정은 변경하지 않았습니다. iPhone에서 Hermes 게이트웨이에 접속하는 흐름, 승인 이벤트 및 에이전트가 제공하는 토큰 사용량은 별도 검증 대상입니다. 터미널 도구는 Junie CLI에서 비활성화할 수 없고, 로컬 HTTP는 TLS를 제공하지 않습니다.
+테스트는 가짜 CLI 실행 파일로 모델 opt-in, 성공·실패, 스트림 파싱, 전체 대화 이력 전달, 타임아웃 시 프로세스 트리 종료, 대기 중 SSE keepalive를 확인합니다. Junie CLI의 실제 출력 형식은 실행 프로브로 확인했습니다. Kilo 어댑터 테스트는 `run --format json` 인자(--model, --dir, --auto 미포함), text/error 이벤트 파싱, 라우팅, opt-in off 동작을 확인합니다. 2026-12-18 실제 Hermes CLI에서 기본 toolsets로 한국어 스트리밍 요청 두 건을 같은 세션에서 검증했고 모두 성공했습니다. Hermes 명령 전체 경과 시간은 각각 63.5초와 71.9초였고, `tmp/logs/usage.log`의 미들웨어 요청 시간은 51.530초와 45.327초였습니다. 제공된 로그의 MCP 도구 317개 경고는 시작 지연 원인일 가능성이 있지만, 현재 미들웨어 시간에는 MCP 검색과 생성이 함께 포함되어 있어 각 단계를 분리 측정하지 못했습니다. 프로젝트의 Junie 호출 옵션과 문서에서 어댑터 범위 MCP 비활성화 설정을 확인하지 못해 공유 Hermes/MCP 설정은 변경하지 않았습니다. iPhone에서 Hermes 게이트웨이에 접속하는 흐름, 승인 이벤트 및 에이전트가 제공하는 토큰 사용량은 별도 검증 대상입니다. 터미널 도구는 Junie CLI에서 비활성화할 수 없고, 로컬 HTTP는 TLS를 제공하지 않습니다.
 
 <!--
 TODO

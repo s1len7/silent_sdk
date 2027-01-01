@@ -31,6 +31,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "silent-log"))
 import silent_log  # noqa: E402
 
 DEFAULT_STATE_PATH = HERE / "chat_session.json"
+LOG_DIR = HERE.parents[2] / "tmp" / "logs"
 READ_COUNT = 50
 # 역방향 프록시가 약 60초에서 끊으므로 도구 호출 전체(상태 확인, 기준선
 # 읽기, 전송, 답 폴링)를 하나의 마감 시간 안에 둔다. timeout_seconds는
@@ -115,7 +116,8 @@ _task_ready = False
 
 def _log_worker(line: str) -> None:
     try:
-        log_path = HERE / "chat_worker.log"
+        LOG_DIR.mkdir(parents=True, exist_ok=True)
+        log_path = LOG_DIR / "chat_worker.log"
         silent_log.rotate_if_needed(str(log_path))
         with log_path.open("a", encoding="utf-8") as fh:
             fh.write(f"{_now_iso()} {line}\n")
