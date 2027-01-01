@@ -186,7 +186,8 @@ class PageServiceLookupTest(unittest.TestCase):
         pending_loop = done_loop[done_loop.index("for name in list(pending):"):]
         self.assertIn('if msg.startswith(name + ":"):', pending_loop)
         self.assertNotIn('msg.startswith("failed:")', pending_loop)
-        self.assertIn('page_message = msg if ": failed: " in msg else ""', pending_loop)
+        self.assertIn('if ": failed: " in msg:', pending_loop)
+        self.assertIn('page_message = "" if msg == "Refreshed" else msg', done_loop)
         self.assertIn("run_bg(fn, svc_name)", tui_src)
         self.assertIn("def run_bg(fn, label=None):", tui_src)
         self.assertIn("if label is not None else", tui_src)
@@ -201,6 +202,24 @@ class PageServiceLookupTest(unittest.TestCase):
         lines = frame.split("\n")
         self.assertEqual(len(lines), 12)
         self.assertIn("svc0: Processing...", lines[-1])
+
+    def test_render_scrolls_to_selected_row_while_keeping_notice(self):
+        services = [{"name": f"svc{i}", "alive": True, "port": 0, "portOk": False,
+                     "expectedOff": False} for i in range(15)]
+        status = {"services": services, "sandbox": STATUS["sandbox"],
+                  "ssh": {}, "overview": {}}
+        frame = tui_pages.render_page_frame("services", status, width=80, height=12,
+                                            color=False, selected=15,
+                                            message="svc0: Processing...")
+        lines = frame.split("\n")
+        self.assertEqual(len(lines), 12)
+        self.assertIn("svc0: Processing...", lines[-1])
+        self.assertTrue(lines[-2].startswith("> "), lines)
+        self.assertIn("Sandbox", lines[-2])
+        # 빈 SSH 목록에서는 표시할 항목이 없으므로 헤더를 선택 행으로 강조하지 않는다
+        empty_ssh = tui_pages.render_page_frame("ssh", {"ssh": {"state": "none", "devices": []}},
+                                                width=80, height=12, color=False)
+        self.assertNotIn("> ", empty_ssh)
 
 
 if __name__ == "__main__":

@@ -1140,13 +1140,15 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
                 if refreshing and (msg == "Refreshed" or (msg and msg.startswith("failed:"))):
                     refreshing = False
                     if page_message == "새로고침 중":
-                        page_message = ""
+                        # 성공하면 키 안내로 돌아가고, 실패는 페이지 안내로 남긴다
+                        page_message = "" if msg == "Refreshed" else msg
                 for name in list(pending):
                     if msg.startswith(name + ":"):
                         pending.pop(name, None)
-                        if page_message in (f"{name}: Processing...", f"{name}: 처리 중"):
-                            # 실패는 페이지 안내로 남기고, 성공하면 키 안내로 돌아간다
-                            page_message = msg if ": failed: " in msg else ""
+                        if ": failed: " in msg:
+                            page_message = msg
+                        elif page_message in (f"{name}: Processing...", f"{name}: 처리 중"):
+                            page_message = ""
             for svc in status.get("services") or []:
                 svc["pending"] = svc["name"] in pending
             _sandbox = status.get("sandbox")

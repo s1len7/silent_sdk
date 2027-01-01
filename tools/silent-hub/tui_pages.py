@@ -136,8 +136,18 @@ def render_page_frame(view, status, width=100, height=30, color=True, theme=None
     offset = len(rows) - len(items)  # ssh 상태 머리줄처럼 선택 불가 행 수
     if rows:
         sel = max(0, min(selected, len(items) - 1)) if items else -1
-        for idx, row in enumerate(rows):
-            if idx - offset == sel:
+        header = rows[:offset]
+        options = rows[offset:]
+        # 제목 1 + 빈 줄 1 + 안내 1 줄을 빼고 선택 항목이 보일 수 있는 행 수
+        capacity = max(0, height - 3 - len(header))
+        start = 0
+        if capacity > 0 and sel >= capacity:
+            # 선택 항목이 화면 밖으로 밀리지 않도록 행을 스크롤한다
+            start = min(sel - capacity + 1, max(0, len(options) - capacity))
+        for row in header:
+            lines.append("  " + row)
+        for pos, row in enumerate(options[start:start + capacity] if capacity > 0 else []):
+            if start + pos == sel:
                 plain = row
                 if color_on:
                     plain = f"\x1b[{_bg_fg_code(pal['sel_bg'], pal['sel_fg'], True)}m{row}\x1b[0m"
