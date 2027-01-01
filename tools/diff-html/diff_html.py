@@ -62,12 +62,12 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="git diff를 색상 HTML로 만든다")
     parser.add_argument("--repo", default=".", help="저장소 경로 (기본: 현재 폴더)")
     parser.add_argument("--base", default="HEAD", help="비교 기준 (기본: HEAD)")
-    parser.add_argument("--output", help="출력 HTML (기본: <repo>/tmp/diff-preview.html)")
+    parser.add_argument("--output", help="출력 HTML (기본: <repo>/tmp/diff-html/diff-preview.html)")
     parser.add_argument("paths", nargs="*", help="대상 경로 (기본: 전체)")
     args = parser.parse_args()
 
     repo = Path(args.repo).resolve()
-    output = Path(args.output).resolve() if args.output else repo / "tmp" / "diff-preview.html"
+    output = Path(args.output).resolve() if args.output else repo / "tmp" / "diff-html" / "diff-preview.html"
 
     patch = collect_patch(repo, args.base, args.paths)
     if not patch.strip():

@@ -7,7 +7,7 @@
 | 도구 | 버전 · 무엇이 요구하나 | 실행 위치 | 빠른 설치 |
 | --- | --- | --- | --- |
 | **Python** | **3.12 이상**. 표준 라이브러리만으로 도는 `unittest` 스위트(`python3 -m unittest discover -s tests` 등), `.githooks/*`의 링크·참조·`llms.txt` 검사, `tools/`의 Python 도구 전반 | 로컬 + CI (`Python unit tests` 작업, `security.yml`의 `python-version: "3.12"`) | python.org 배포판. Windows는 `py -3`로 실행하거나 [setup-python.ps1](../../devices/desktop/scripts/setup-python.ps1)(3.12 사용자 설치, PATH 미추가) |
-| **Pillow** | **>= 10.0** (선택). `term_image.py`의 이미지 미리보기(하프블록·Kitty PNG 변환)와 일부 테스트(`test_term_image.py`, 미설치 시 skip). 트레이(`tray.py`)는 같은 파일의 `pystray`·`psutil`도 쓴다 | 로컬만 (CI 미설치) | 가상환경(`python3 -m venv .venv`) 뒤 `python -m pip install -r tools/silent-hub/requirements-tray.txt` |
+| **Pillow** | **>= 10.0** (선택). `term_image.py`의 이미지 미리보기(하프블록·Kitty PNG 변환)와 일부 테스트(`test_term_image.py`, 미설치 시 skip). 트레이(`tray.py`)는 같은 파일의 `pystray`·`psutil`도 쓴다 | 로컬만 (CI 미설치) | 가상환경 활성화(`python3 -m venv .venv` → `. .venv/bin/activate`, Windows `.venv\Scripts\activate`) 뒤 `python -m pip install -r tools/silent-hub/requirements-tray.txt` |
 | **ShellCheck** | **0.12.0 고정** (CI 베이스라인 기준). `*.sh`를 스테이징하면 로컬 `pre-commit`이 실행 | 로컬(`*.sh` 변경 시) + CI (`bash syntax, line endings, ShellCheck`·`actionlint` 작업) | `koalaman/shellcheck` v0.12.0 릴리스 바이너리 (CI와 같은 배포판) |
 | **PowerShell + PSScriptAnalyzer** | Windows PowerShell 5.1(`powershell.exe`) 또는 `pwsh`, **PSScriptAnalyzer 1.25.0**. `*.ps1`를 스테이징하면 로컬 `pre-commit`이 실행 | 로컬(`*.ps1` 변경 시) + CI (`PSScriptAnalyzer` 작업은 `pwsh`) | Windows 기본 PowerShell 또는 `pwsh`. 모듈은 `Install-Module PSScriptAnalyzer -RequiredVersion 1.25.0 -Scope CurrentUser -Force -SkipPublisherCheck` |
 | **Git** | 2.x. 클론·훅·`git ls-files` 기반 검사, 줄바꿈(`.gitattributes`) 검사 | 로컬 + CI | Git for Windows. 저장소 장비는 고정 MinGit 버전([mingit-version.txt](../../devices/_shared/mingit-version.txt)) |
@@ -19,9 +19,11 @@
 | **Tesseract OCR** | **선택(도구 한정)**. `tools/bank-statement-ocr`의 기본 엔진 구성(`rapidocr` + `tesseract`, `kor+eng`)이 요구한다. `tesseract` 실행 파일이 PATH나 Windows 기본 설치 경로에 없으면 변환에 실패한다 (기록된 버전 5.4.0.20240606) | 로컬(Windows)의 `tools/bank-statement-ocr` 실행 시만 | Windows용 Tesseract 설치. 학습 데이터(`tessdata_best`)는 `tools/bank-statement-ocr/scripts/download-models.ps1`로 내려받는다 |
 | **Docker + docker compose** | **선택**. `*compose.yaml`을 로컬에서 검증할 때. CI는 저장소의 모든 compose 파일을 `docker compose config`로 검사 | 로컬(compose 수정 시) + CI (`docker compose config` 작업) | Docker Desktop(Windows) 또는 Docker Engine(Linux) |
 
-## 2. CI 전용 도구 (로컬 설치 불필요)
+## 2. CI 전용 도구
 
-- `static-checks.yml`: `actionlint` v1.7.12, ShellCheck 0.12.0, `pwsh` + PSScriptAnalyzer 1.25.0, `docker compose`, Python 3.12
+표의 공유 도구(ShellCheck 0.12.0, `pwsh` + PSScriptAnalyzer 1.25.0, `docker compose`, Python 3.12)는 CI에서도 돌지만, 아래 도구는 CI에서만 쓰므로 로컬에 설치하지 않아도 된다.
+
+- `static-checks.yml`: `actionlint` v1.7.12
 - `security.yml`: `gitleaks`(gitleaks-action v3), `bandit` 1.9.4, `agentaudit` v0.1.30, `zizmor` v1.33.1
 - `codeql.yml`: CodeQL (`javascript-typescript`, `actions`) · `lychee.yml`: lychee(주 1회 외부 링크 검사)
 

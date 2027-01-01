@@ -18,6 +18,6 @@ py -3 tools/diff-html/diff_html.py
 python3 tools/diff-html/diff_html.py
 ```
 
-- 기본 출력: `tmp/diff-preview.html` (git 미추적). 출력 경로를 표준 출력으로 한 줄만 찍으므로 에이전트는 HTML 내용을 읽지 않고 첨부만 하면 된다.
+- 기본 출력: `tmp/diff-html/diff-preview.html` (git 미추적, 작업별 `tmp/<작업명>/` 격리 규칙을 따름). 출력 경로를 표준 출력으로 한 줄만 찍으므로 에이전트는 HTML 내용을 읽지 않고 첨부만 하면 된다.
 - 변경이 없으면 `no changes`만 찍고 파일을 만들지 않는다.
 - 옵션: `--repo <경로>`, `--base <기준>`(기본 `HEAD`, 스테이징 포함), `--output <파일>`, 뒤에 경로를 주면 그 경로만 담는다.
