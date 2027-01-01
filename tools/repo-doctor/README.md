@@ -57,6 +57,22 @@ python3 -m unittest discover -s tools/repo-doctor/tests
 ```
 
 - `tools/repo-doctor/tests/`는 아직 `.github/workflows/static-checks.yml`의 `python-tests` 목록에 없어 CI에서 자동 실행되지 않습니다(워크플로 변경은 별도 PR).
+- `--prune-tmp` 회귀 테스트는 CI에서 도는 루트 `tests/test_prune_tmp.py`에 있다.
+
+## doctor.py --prune-tmp — tmp/ 7일 TTL 정리 (기본 비활성화·수동 실행)
+
+`tmp/<작업명>/` 폴더가 7일 TTL을 넘겼는지 보고합니다. **기본값은 드라이런 리포트**라 아무것도 삭제하지 않고, `--apply`를 함께 줄 때만 실제로 삭제합니다. CI·훅·예약 작업에는 연결되어 있지 않은 수동 실행 전용입니다.
+
+```bash
+python3 tools/repo-doctor/doctor.py --prune-tmp                 # 7일 초과 대상 목록·크기·경과일만 출력 (삭제 없음)
+python3 tools/repo-doctor/doctor.py --prune-tmp --apply         # 7일 초과 폴더만 실제 삭제
+python3 tools/repo-doctor/doctor.py --prune-tmp --ttl-days 3    # TTL 일수 조정
+```
+
+- 폴더 나이: 폴더와 그 안 파일 중 가장 최근 수정 시각 기준(작업이 최근에 이어졌으면 보존). `--ttl-days` 기본 7일.
+- 보호 경로(절대 삭제하지 않음): `tmp/reports/`, `tmp/logs/`, `.gitkeep` 같은 숨김 항목, `tmp/` 루트 자체.
+- 심볼릭 링크 방어: `tmp/` 자체가 심볼릭 링크면 실행 거부(종료 코드 1), 심볼릭 링크 항목은 따라가지 않고 건너뛰며, 삭제 직전 `resolve().is_relative_to(tmp/)`로 경로 탈출을 재확인합니다.
+- `--apply`에서 삭제 실패가 있으면 종료 코드 1입니다.
 
 ## skip_audit.py — 셋업 SKIP 판정 감사
 
