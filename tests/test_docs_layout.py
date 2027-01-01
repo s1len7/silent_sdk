@@ -114,6 +114,31 @@ class DocsLayoutTest(unittest.TestCase):
         ):
             self.assertTrue((ROOT / rel).is_file(), rel)
 
+    def test_docs_index_readmes_list_every_doc_and_subfolder(self):
+        index_dirs = (
+            "docs",
+            "docs/architecture",
+            "docs/guides",
+            "docs/agent",
+            "docs/agent/rules",
+            "docs/agent/rules/agents",
+            "docs/agent/agents",
+            "docs/agent/output-styles",
+        )
+        for rel in index_dirs:
+            folder = ROOT / rel
+            text = (folder / "README.md").read_text(encoding="utf-8", errors="replace")
+            for entry in sorted(folder.iterdir()):
+                if entry.name == "README.md":
+                    continue
+                if entry.is_dir() or entry.suffix == ".md":
+                    self.assertIn(entry.name, text, f"{rel}/README.md does not index {entry.name}")
+
+    def test_github_index_lists_every_workflow(self):
+        index = (ROOT / ".github" / "INDEX.md").read_text(encoding="utf-8", errors="replace")
+        for workflow in sorted((ROOT / ".github" / "workflows").glob("*.yml")):
+            self.assertIn(workflow.stem, index, f".github/INDEX.md does not list {workflow.name}")
+
     def test_commands_directory_is_gone(self):
         self.assertFalse((ROOT / "docs" / "agent" / "commands").exists())
         listed = subprocess.run(
