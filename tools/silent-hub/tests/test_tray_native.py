@@ -67,9 +67,10 @@ class TrayNativeTest(unittest.TestCase):
         self.assertIn("render_nexus_frame", tui_page)
         self.assertIn("render_screensaver_frame", tui_page)
         self.assertIn("render_frame", tui_page)
-        # 클릭 오브 토글 양쪽
+        # 오브 on/off 토글은 스크린세이버·웹 모두에서 제거됐다(마우스 클릭은 Nexus 포커스·최소화만)
         self.assertIn('"click"', tui)
-        self.assertIn("orb", page)
+        self.assertNotIn("ss_show_orb", tui)
+        self.assertNotIn("orb", page)
         # 입력 포커스, 캔버스 늘림 금지
         self.assertIn("chatInput.focus()", page)
         self.assertNotIn("scr.style.width", page)

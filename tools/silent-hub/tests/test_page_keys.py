@@ -129,7 +129,7 @@ class PageSelMetaTest(unittest.TestCase):
         tui_page._status_snapshot = STATUS
         try:
             meta = tui_page.page_sel_meta("services", 99)
-            frame = tui_page.render("services", 0, 120, 24, "IDLE", True,
+            frame = tui_page.render("services", 0, 120, 24, "IDLE",
                                     page_selected=99)
         finally:
             tui_page._status_snapshot = old
@@ -285,7 +285,7 @@ class PageHintTest(unittest.TestCase):
         old = tui_page._status_snapshot
         tui_page._status_snapshot = STATUS
         try:
-            frame = tui_page.render("services", 0, 80, 12, "IDLE", True, page_selected=0)
+            frame = tui_page.render("services", 0, 80, 12, "IDLE", page_selected=0)
         finally:
             tui_page._status_snapshot = old
         self.assertTrue(any("[Enter] 실행" in ln for ln in frame.split("\n")), frame)

@@ -10,7 +10,6 @@ let scrcpyChecked = new Set(); // scrcpy 다중 선택 표시(시리얼) — 프
 let tuiStatus = null, tuiAuth = false; // /api/status 스냅샷·인증 여부(페이지 항목 목록의 원천)
 let pageMeta = null; // 마지막으로 그린 페이지 프레임의 {view,count,sel,item}(서버 스냅샷)
 let state = ['IDLE', 'LISTENING', 'PROCESSING', 'SPEAKING'].includes(params.get('state')) ? params.get('state') : 'IDLE';
-let orb = params.get('orb') !== '0';
 let rain = params.has('rain') ? params.get('rain') !== '0' : SS.rain !== false;
 let drift = params.get('drift') === '1';
 let queue = [], fetchFrame = 0, generation = 0, fetching = false;
@@ -144,7 +143,7 @@ async function fetcher(gen) {
   while (gen === generation && queue.length < 1) {  // 미리 쌓으면 시계가 낡은 프레임으로 보인다
     try {
       const [w, h] = size();
-      const q = new URLSearchParams({view, frame: fetchFrame, w, h, state, orb: orb ? '1' : '0', rain: rain ? '1' : '0', input: chatInput.value});
+      const q = new URLSearchParams({view, frame: fetchFrame, w, h, state, rain: rain ? '1' : '0', input: chatInput.value});
       if (view === 'nexus') { if (effNexusMin()) q.set('min', '1'); if (!nexusFocus) q.set('focus', '0'); if (nexusSysMin) q.set('sysmin', '1'); if (nexusChatH != null) q.set('ch', String(nexusChatH)); }
       if (PAGE_VIEWS.includes(view)) q.set('sel', String(clampPageSel()));
       if (view === 'scrcpy') q.set('chk', Array.from(scrcpyChecked).join(','));

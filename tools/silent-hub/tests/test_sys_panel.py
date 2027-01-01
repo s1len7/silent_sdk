@@ -483,8 +483,8 @@ class SysPanelApiTest(unittest.TestCase):
     def test_tui_page_render_reads_cached_snapshot_not_core_per_frame(self):
         with mock.patch.object(core, "get_system_resources",
                                side_effect=AssertionError("must not query per frame")):
-            ansi = tui_page.render("nexus", 0, 78, 24, "IDLE", True)
-            mini = tui_page.render("nexus", 0, 78, 24, "IDLE", True, sys_minimized=True)
+            ansi = tui_page.render("nexus", 0, 78, 24, "IDLE")
+            mini = tui_page.render("nexus", 0, 78, 24, "IDLE", sys_minimized=True)
         self.assertIn("SYS", plain(ansi))
         self.assertIn("CPU", plain(ansi))
         self.assertIn("[□]", plain(mini))

@@ -48,7 +48,7 @@
 - **좌표 정본 `app_shell_layout(width, height, *, show_menu_bar=False, show_tab_bar=True, show_status_bar=True)`**: `menu_row`·`tab_row`·`content_top`·`content_height`·`status_row`·`tabs`(각 `{view, label, x0, x1}` 클릭 히트박스)를 반환합니다. `menu_row` 슬롯이 이미 계산돼 있어 `tui.shell.menuBar`만 켜면 레이아웃을 다시 쓰지 않고 4단으로 바뀝니다.
 - **렌더 `render_app_shell(...)`**: 켜진 줄만 그려 정확히 `height`줄·`width`칸 안에 맞춥니다. 1행 메뉴바는 `File  View  Theme  Voice  Help` 라벨 바만 보여 줍니다(가짜 드롭다운 없음). 탭 바는 `[Nexus] │ Monitor │ Services │ SSH │ Tasks │ Agents │ Phones │ M11 │ Macros │ Settings`이고 활성 탭은 `[ ]`로 강조하며 오른쪽에 버전(`core.get_version()`)을 보여 줍니다. 폭이 좁으면 짧은 라벨로 자동 축약하고 버전은 자리가 있을 때만 표시해 넘침이 없습니다. 하단 상태표시줄은 `◀/▶ 전환 · 1-10 탭 · {state} · {theme} · {voice} · {HH:MM}`입니다(탭 수는 `APP_SHELL_TABS` 길이로 계산).
 - **탭 클릭 `app_shell_click_tab(col, row, layout)`**: 탭 바의 0-based 열·행이 히트박스 안이면 해당 `view`를 반환합니다. TUI는 이 결과로 `Nexus`·`Monitor`·`M11`·`Macros`·`Settings` 화면을 바로 전환합니다(`Settings`는 현재 설정을 읽기 전용으로 보여 주고 변경은 웹 `Settings` 탭에서 합니다).
-- 좌표와 테마는 활성 탭과 무관하게 고정됩니다(활성 `[label]`과 비활성 ` label `은 같은 폭). 스크린세이버(VUI)는 앱 쉘 없이 전체 화면으로 그립니다.
+- 좌표와 테마는 활성 탭과 무관하게 고정됩니다(활성 `[label]`과 비활성 ` label `은 같은 폭). 스크린세이버(코드레인)는 앱 쉘 없이 전체 화면으로 그립니다.
 
 ### Nexus (음성 HUD + 채팅)
 
@@ -59,6 +59,12 @@
 - 슬래시 명령: `/monitor`·`/mon`·`/모니터` → TUI Monitor, `/storage`·`/용량`(하위 호환 `/repo`·`/disk`·`/디스크`) → Monitor 안 Storage 상세, `/rain`·`/레인` → 코드레인 켜기/끄기, `/sys`·`/리소스` → SYS 리소스 패널 접기/펼치기, `/theme`·`/테마 [이름]` → 테마 전환(이름 생략 시 목록), `/height`·`/높이 <N|auto|reset>` → 채팅창 높이 조절.
 - 보낸 메시지는 `core.send_agent_chat()`이 agent-bridge 채팅 API로 보내고 답장을 채팅창에 붙입니다. TUI와 웹이 같은 함수를 씁니다.
 - 최근 대화(최대 100줄)는 `tmp/nexus-chat.jsonl`에 영속 저장됩니다(`core_chat.py` 정본, 최대 200항목 유지·원자적 `os.replace` 기록·비밀값/토큰 마스킹). TUI 재기동이나 웹 페이지 새로고침·탭 전환 뒤에도 최근 대화가 이어집니다. 웹 조회는 `GET /api/chat?limit=<1..200>`(기본 100)입니다.
+
+### 스크린세이버 (코드레인)
+
+- TUI에서 60초 동안 입력이 없거나 TUI Monitor에서 `Space`/`m`을 누르면 전체 화면 코드레인 스크린세이버가 열립니다. 웹에서는 주소에 `?view=screensaver`를 붙여 봅니다.
+- 스크린세이버에는 **코드레인만** 나옵니다. 뉴럴 오브는 Nexus 화면에만 있고, 스크린세이버에는 오브 표시와 오브 끄고 켜기 키가 없습니다.
+- 조작: `Space`/`Enter` 상태 전환, `r`(두벌식 `ㄱ`) 코드레인 켜기/끄기, `←`/`→` 화면 전환, 그 밖의 키(`Esc` 포함)는 복귀입니다.
 
 ### Phones (안드로이드 폰 연결)
 
@@ -139,7 +145,7 @@ TUI·웹·트레이가 함께 읽는 설정입니다.
 
 ## 저사양 모드 (코드레인 켜기/끄기)
 
-코드 레인(녹색 글자 비)은 화면은 예쁘지만 저사양 기기에서는 부담이 됩니다. 코드 레인만 끄고 오브·시계·상태 표시는 그대로 둘 수 있습니다.
+코드 레인(녹색 글자 비)은 화면은 예쁘지만 저사양 기기에서는 부담이 됩니다. 코드 레인만 끄고 시계·상태 표시(그리고 Nexus 화면의 오브)는 그대로 둘 수 있습니다.
 
 | 위치 | 방법 |
 | --- | --- |
@@ -192,7 +198,7 @@ python tools/silent-hub/term_image.py assets/preview.png --protocol kitty --cols
 | `tui.py` | TUI 진입점. 콘솔 입력·메인 루프·CLI를 맡고, 화면 모듈의 공개 이름을 그대로 재수출합니다. Windows에서는 `ReadConsoleInputW`로 키·마우스 이벤트를 직접 읽습니다 |
 | `tui_style.py` | 터미널 크기·폭 계산, ANSI 색·박스 조립, 배너·그라데이션·테마(`SS_*`가 아닌 공용 상수) |
 | `tui_keys.py` | 두벌식 한글 자모 ↔ 물리 키 매핑과 화면 전환키 판정 |
-| `tui_screensaver.py` | 코드레인 스크린세이버(VUI)·스펙트럼 애널라이저 렌더와 `SS_*`·`SPECTRUM_*` 상수 정본 |
+| `tui_screensaver.py` | 코드레인 스크린세이버·Nexus VUI(뉴럴 오브 + 코드레인)·스펙트럼 애널라이저 렌더와 `SS_*`·`SPECTRUM_*` 상수 정본 (`render_screensaver_frame`은 오브 없는 코드레인 전용, 오브는 `render_vui_frame`) |
 | `tui_voice.py` | Voice HUD(뉴럴 오브·상태 표시·키바) 렌더 |
 | `tui_nexus.py` | Nexus 레이아웃(`nexus_chat_layout`·`nexus_sys_layout` 등)·슬래시 명령·입력 처리·프레임 렌더 |
 | `tui_monitor.py` | TUI Monitor 화면(서비스 목록·필터·로그 패널)과 로딩 화면 렌더 |

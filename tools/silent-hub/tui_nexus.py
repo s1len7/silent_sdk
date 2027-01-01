@@ -15,8 +15,8 @@ from tui_screensaver import (
     SS_DRIFT,
     SS_ORB,
     SS_ORB_LEVEL_SCALE_MAX,
-    render_screensaver_frame,
     render_spectrum_bars,
+    render_vui_frame,
 )
 from tui_style import (
     ANSI_RE,
@@ -157,7 +157,7 @@ def nexus_click_target(x, y, width, height, minimized=False):
 def _orb_free_right_col(width, height):
     """VUI 오브가 칠 수 있는 가로 범위의 오른쪽 끝 다음 칸(0-based).
 
-    render_screensaver_frame의 max_r·orb_r·유영 진폭 공식을 그대로 써서
+    render_vui_frame의 max_r·orb_r·유영 진폭 공식을 그대로 써서
     SYS 패널이 오브와 겹치지 않는 자리를 계산한다. 음성 레벨 1.0에서
     오브가 커지는 최대 배수(SS_ORB_LEVEL_SCALE_MAX)까지 포함한다.
     """
@@ -666,15 +666,15 @@ def _nexus_title_parts(lay, minimized, tag=""):
 
 
 def _vui_renderer():
-    """VUI 상단을 그릴 render_screensaver_frame을 고른다.
+    """VUI 상단(뉴럴 오브 + 코드레인)을 그릴 render_vui_frame을 고른다.
 
     tui.py 진입점이 재수출한 이름을 패치하면(테스트·임베더) 그 함수를 쓰고,
     아니면 이 모듈이 직접 쓰는 함수를 쓴다. 화면 합성의 진입점을 tui.py 하나로 유지한다.
     """
     entry = sys.modules.get("tui")
-    if entry is not None and getattr(entry, "render_screensaver_frame", None) is not None:
-        return entry.render_screensaver_frame
-    return render_screensaver_frame
+    if entry is not None and getattr(entry, "render_vui_frame", None) is not None:
+        return entry.render_vui_frame
+    return render_vui_frame
 
 
 def render_nexus_frame(width=78, height=24, frame_no=0, names=None, color=None,

@@ -48,7 +48,8 @@ class FakeLabelRemovalTest(unittest.TestCase):
         self.assertEqual(line.count("·"), 1)  # 시계와 상태 구분점 하나만
 
     def test_hint_and_voice_footer_have_no_mode_keys(self):
-        self.assertEqual(tui.SS_HINT_SUFFIX, "[Space]상태 [a]오브/아트 [r]레인 [Esc]복귀")
+        self.assertEqual(tui.SS_HINT_SUFFIX, "[Space]상태 [r]레인 [Esc]복귀")
+        self.assertNotIn("오브", tui.SS_HINT_SUFFIX)
         self.assertNotIn("1/2/3", tui.SS_HINT_SUFFIX)
         self.assertNotIn("모드", tui.SS_HINT_SUFFIX)
         self.assertNotIn("1/2/3", tui.VOICE_FOOTER)
@@ -97,7 +98,8 @@ class OrbBalancedDriftTest(unittest.TestCase):
         w, h = 120, 30
         rows = []
         for frame_no in range(0, 600, 12):
-            frame = tui.render_screensaver_frame(width=w, height=h, frame_no=frame_no, color=True)
+            frame = tui.render_vui_frame(width=w, height=h, frame_no=frame_no, color=True,
+                                         show_rain=False)
             rr = []
             for y, line in enumerate(frame.splitlines()):
                 for _m in CORE_RE.finditer(line):

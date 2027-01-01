@@ -4,9 +4,6 @@ document.querySelectorAll('[data-view]').forEach(b => b.onclick = () => {
   document.querySelectorAll('[data-view]').forEach(x => x.classList.toggle('on', x === b));
   reset();
 });
-document.getElementById('orb').onclick = (e) => {
-  orb = !orb; e.target.classList.toggle('on', orb);
-};
 document.getElementById('rain').onclick = (e) => {
   rain = !rain; e.target.classList.toggle('on', rain);
   reset();
@@ -224,7 +221,7 @@ async function pollHa() {
 setInterval(pollHa, 5000);
 pollHa();
 
-// 키보드: 콘솔과 같은 키 (Space 상태전환, 1~5 화면 전환, a 오브, r 레인, Esc 메인, f 전체화면)
+// 키보드: 콘솔과 같은 키 (Space 상태전환, 1~5 화면 전환, r 레인, Esc 메인, f 전체화면)
 const STATES = SS.states;
 const VIEWS = SS.views;
 const SERVER_VOICE_STATES = ['IDLE', 'LISTENING', 'PROCESSING'];
@@ -310,14 +307,13 @@ addEventListener('keydown', e => {
   }
   if (e.key === ' ') { e.preventDefault(); setStateManual(STATES[(STATES.indexOf(state) + 1) % STATES.length]); }
   else if (e.key >= '1' && e.key <= String(VIEWS.length)) setView(VIEWS[Number(e.key) - 1]);
-  else if (e.key === 'a' || e.key === 'A') document.getElementById('orb').click();
   else if (e.key === 'r' || e.key === 'R') document.getElementById('rain').click();
   else if ((e.key === 'm' || e.key === 'M') && view === 'nexus' && !nexusFocus) setView('main');
   else if ((e.key === 'd' || e.key === 'D') && view === 'main') toggleStorage();
   else if (e.key === 'Escape') setView('main');
   else if (e.key === 'f' || e.key === 'F') document.documentElement.requestFullscreen?.();
 });
-// 마우스: 화면 클릭=오브 토글(Nexus에서는 [_]/[□]=최소화·복원, 채팅창 안=포커스, 바깥=포커스 해제), 더블클릭=전체화면, 휠=상태 전환
+// 마우스: Nexus에서는 [_]/[□]=최소화·복원, 채팅창 안=포커스, 바깥=포커스 해제, 더블클릭=전체화면, 휠=상태 전환
 for (const el of [scr]) {
   el.addEventListener('click', e => {
     if (el === scr && view === 'nexus') {
@@ -330,7 +326,6 @@ for (const el of [scr]) {
       setNexusFocus(false);   // 바깥 클릭 → 포커스 해제 + 1줄 바 자동 접힘
       return;
     }
-    document.getElementById('orb').click();
   });
   el.addEventListener('dblclick', () => document.documentElement.requestFullscreen?.());
   el.addEventListener('wheel', e => {

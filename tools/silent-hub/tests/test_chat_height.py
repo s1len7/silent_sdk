@@ -329,7 +329,7 @@ class ChatHeightDocsAndWebParityTest(unittest.TestCase):
 
     def test_tui_page_render_accepts_chat_height(self):
         import web.tui_page as web_page
-        out = web_page.render("nexus", 0, 78, 24, "IDLE", True, chat_input="hi",
+        out = web_page.render("nexus", 0, 78, 24, "IDLE", chat_input="hi",
                               chat_height=10, theme="crt-green")
         lines = [tui.ANSI_RE.sub("", ln) for ln in out.split("\n")]
         lay = tui.nexus_chat_layout(78, 24, chat_height=10)

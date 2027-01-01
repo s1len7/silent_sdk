@@ -862,7 +862,7 @@ def _collapse(frame):
     flush()
     return "".join(out)
 
-def render(view, frame_no, width, height, state, show_orb, chat_input="", minimized=False,
+def render(view, frame_no, width, height, state, chat_input="", minimized=False,
            focused=True, show_rain=True, theme=None, sys_minimized=False, chat_height=None,
            page_selected=0, page_checked=None):
     if state not in tui.VOICE_STATES:
@@ -898,7 +898,7 @@ def render(view, frame_no, width, height, state, show_orb, chat_input="", minimi
         frame = tui.render_nexus_frame(width=width, height=height,
                                        frame_no=frame_no, names=alive_names(),
                                        color=True, voice_state=state,
-                                       show_orb=show_orb, show_rain=show_rain, chat_log=chat_log,
+                                       show_rain=show_rain, chat_log=chat_log,
                                        chat_input=chat_input, minimized=minimized,
                                        focused=focused,
                                        version=_status_snapshot.get("version"),
@@ -911,7 +911,7 @@ def render(view, frame_no, width, height, state, show_orb, chat_input="", minimi
     frame = tui.render_screensaver_frame(width=width, height=height,
                                         frame_no=frame_no, names=alive_names(),
                                         color=True, voice_state=state,
-                                        show_orb=show_orb, show_rain=show_rain,
+                                        show_rain=show_rain,
                                         version=_status_snapshot.get("version"),
                                         theme=theme)
     # 같은 색이 이어지면 리셋+재설정을 지워 프레임 크기를 줄인다
@@ -978,7 +978,6 @@ def page_html(port, config_path=None):
         "speedDefault": tui.SS_SPEED_DEFAULT,
         "pulseAmp": tui.SS_PULSE_AMP,
         "drift": tui.SS_DRIFT,
-        "orb": tui.SS_ORB,
         "colors": tui.SS_COLORS,
         "hintSuffix": tui.SS_HINT_SUFFIX,
         "posSeedStep": tui.SS_POS_SEED_STEP,

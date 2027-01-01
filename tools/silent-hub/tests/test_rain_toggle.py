@@ -29,7 +29,7 @@ class ScreensaverRainToggleTest(unittest.TestCase):
     def test_rain_off_has_no_rain_glyphs_or_colors(self):
         frame = tui.render_screensaver_frame(
             width=100, height=30, frame_no=5, color=True, voice_state="IDLE",
-            show_orb=False, show_rain=False,
+            show_rain=False,
         )
         for code in RAIN_COLOR_CODES:
             self.assertNotIn(code, frame)
@@ -38,8 +38,9 @@ class ScreensaverRainToggleTest(unittest.TestCase):
         for ln in lines[1:-1]:
             self.assertEqual(ln.strip(), "", ln)
 
-    def test_rain_off_keeps_orb_visible(self):
-        frame = tui.render_screensaver_frame(
+    def test_rain_off_keeps_orb_visible_only_in_vui(self):
+        # 오브는 스크린세이버에는 없고 Nexus VUI(render_vui_frame)에만 있다
+        frame = tui.render_vui_frame(
             width=100, height=30, frame_no=5, color=True, voice_state="PROCESSING",
             show_orb=True, show_rain=False,
         )
@@ -54,7 +55,7 @@ class ScreensaverRainToggleTest(unittest.TestCase):
         self.assertTrue(chars <= ORB_GLYPHS, chars)
 
     def test_rain_on_vs_off_same_layout_less_ansi_when_off(self):
-        common = dict(width=100, height=30, frame_no=5, color=True, voice_state="IDLE", show_orb=True)
+        common = dict(width=100, height=30, frame_no=5, color=True, voice_state="IDLE")
         on = tui.render_screensaver_frame(show_rain=True, **common)
         off = tui.render_screensaver_frame(show_rain=False, **common)
         for frame in (on, off):
@@ -160,11 +161,11 @@ class RainToggleWiringTest(unittest.TestCase):
         self.assertIn("show_rain=True", text)
         self.assertIn("show_rain=show_rain", text)
         # 실제 렌더에서도 rain 토글이 반영된다
-        off = tui_page.render("screensaver", 5, 100, 30, "IDLE", True, show_rain=False)
-        on = tui_page.render("screensaver", 5, 100, 30, "IDLE", True, show_rain=True)
+        off = tui_page.render("screensaver", 5, 100, 30, "IDLE", show_rain=False)
+        on = tui_page.render("screensaver", 5, 100, 30, "IDLE", show_rain=True)
         self.assertNotIn(RAIN_COLOR_CODES[0], off)
         self.assertIn(RAIN_COLOR_CODES[0], on)
-        nexus_off = tui_page.render("nexus", 5, 100, 30, "IDLE", True, show_rain=False)
+        nexus_off = tui_page.render("nexus", 5, 100, 30, "IDLE", show_rain=False)
         self.assertIn("silent-hub chat", nexus_off)
         self.assertNotIn(RAIN_COLOR_CODES[0], nexus_off)
 
@@ -183,8 +184,9 @@ class RainToggleWiringTest(unittest.TestCase):
         self.assertIn("document.getElementById('rain').onclick", page)
         self.assertIn("document.getElementById('rain').classList.toggle('on', rain)", page)
         self.assertIn("e.key === 'r' || e.key === 'R'", page)
-        # 레인 버튼은 오브 버튼 바로 옆에 있다
-        self.assertLess(page.index('id="orb"'), page.index('id="rain"'))
+        # 오브 토글은 없어졌고 레인 버튼 다음이 움직임 버튼이다
+        self.assertNotIn('id="orb"', page)
+        self.assertNotIn("orb", page)
         self.assertLess(page.index('id="rain"'), page.index('id="drift"'))
 
 

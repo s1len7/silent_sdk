@@ -104,7 +104,6 @@ document.getElementById('storageSummary').onclick = (e) => {
 };
 
 document.querySelectorAll('[data-view]').forEach(x => x.classList.toggle('on', x.dataset.view === view));
-document.getElementById('orb').classList.toggle('on', orb);
 document.getElementById('rain').classList.toggle('on', rain);
 reset();
 

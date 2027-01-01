@@ -108,6 +108,7 @@ from tui_screensaver import (
     load_screensaver_art,
     render_screensaver_frame,
     render_spectrum_bars,
+    render_vui_frame,
 )
 from tui_voice import (
     VOICE_COLORS,
@@ -1074,7 +1075,6 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
         threading.Thread(target=work, daemon=True).start()
 
     _start_sys_poller()
-    ss_show_orb = True
     ss_show_rain = core.get_tui_rain(config_path=config_path, base_dir=base_dir)  # 코드레인 기본값(tray-config.json tui.rain) · r 키·/rain 토글
     voice_state_idx = 0  # start in IDLE
     voice_state_manual = False  # screensaver space key overrides server state briefly
@@ -1422,7 +1422,7 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
                     VOICE_STATES[voice_state_idx], ss_frame, base_dir=base_dir)
                 nexus_body = render_nexus_frame(width=sw, height=nexus_body_h, frame_no=ss_frame,
                                                 names=names, voice_state=VOICE_STATES[voice_state_idx],
-                                                show_orb=ss_show_orb, show_rain=ss_show_rain, fps=fps_value,
+                                                show_rain=ss_show_rain, fps=fps_value,
                                                 sys_info=sys_info, sys_minimized=nexus_sys_minimized,
                                                 chat_height=chat_height,
                                                 voice_level=voice_level, voice_bands=voice_bands,
@@ -1518,8 +1518,6 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
                 sw, sh = _viewport_size(ts)
                 names = [s["name"] for s in all_services if s.get("alive")]
                 custom_art = load_screensaver_art(ss_img, target_width=max(24, min(sw - 6, 56))) if ss_img else None
-                voice_level, voice_bands, _voice_src = core.resolve_voice_energy(
-                    VOICE_STATES[voice_state_idx], ss_frame, base_dir=base_dir)
                 frame = render_screensaver_frame(
                     width=sw,
                     height=sh,
@@ -1527,12 +1525,10 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
                     names=names,
                     art_lines=custom_art,
                     voice_state=VOICE_STATES[voice_state_idx],
-                    show_orb=ss_show_orb,
                     show_rain=ss_show_rain,
                     fps=fps_value,
                     version=version_tag,
                     theme=active_theme,
-                    voice_level=voice_level,
                 )
                 ss_frame += 1
                 _write_frame(frame, "screensaver", (sw, sh))
@@ -1554,8 +1550,6 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
                     if key in (" ", "enter"):
                         voice_state_idx = (voice_state_idx + 1) % len(VOICE_STATES)
                         voice_state_manual = True
-                    elif kl == "a" or key == "click":
-                        ss_show_orb = not ss_show_orb
                     elif kl == "r":
                         ss_show_rain = not ss_show_rain
                     else:
@@ -2293,9 +2287,6 @@ def run_tui(config_path, screensaver_img=None, macros_config=None):
                 continue
             if kl == "q" or key == "esc":
                 break
-            if key == "click":
-                ss_show_orb = not ss_show_orb
-                continue
             if kl == "w":
                 webbrowser.open(f"http://127.0.0.1:{core.MONITOR_PORT}/tui?view=nexus")
                 continue
