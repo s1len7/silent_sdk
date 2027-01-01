@@ -290,7 +290,7 @@ python "$HOME\silent_sdk\tools\silent-hub\repo-size.py" assets
 
 아이콘을 오른쪽 클릭해 `▶ YouTube 재생`을 누르면, 이미 열린 유튜브 창·탭이 있으면 미디어 세션으로 재생하고(화면을 뺏지 않습니다), 없을 때만 설정된 재생목록 주소를 세로 위젯 창(Chrome 앱 창)으로 새로 엽니다. `🪟 YouTube 위젯 창`과 `▶ YouTube 재생`은 같은 공용 위젯 실행기로 같은 싱글톤 창을 열어 창이 겹치지 않습니다. `⏸ YouTube 일시정지`는 화면을 건드리지 않고 재생을 일시정지합니다. 재생 주소는 `tray-config.json`의 `youtube.url`에서 바꿀 수 있습니다.
 
-`⏭ YouTube 광고 스킵`을 켜면 광고의 건너뛰기 버튼이 나타날 때 자동으로 눌러 줍니다. 화면을 건드리지 않고, 못 건너뛰는 광고는 그대로 재생됩니다. 켜고 끄는 상태는 메뉴 체크 표시로 보이며, `tray-config.json`의 `youtube.adSkip.enabled`가 켜져 있으면 트레이와 함께 자동으로 시작합니다. 확인 간격은 `youtube.adSkip.pollSeconds`로 바꿀 수 있습니다.
+`⏭ YouTube 광고 스킵`을 켜면 광고의 건너뛰기 버튼이 나타날 때 자동으로 눌러 줍니다. 화면을 건드리지 않고, 못 건너뛰는 광고는 그대로 재생됩니다. 일반 Chrome 탭 창(`... - Google Chrome`)과 `--app=` 위젯 창(`... - YouTube`)을 모두 유튜브 창으로 인식하고, 건너뛰기 버튼은 한국어·영어 이름을 정규식으로 비교합니다. 실제 창 제목·버튼 이름은 `-Diagnose`로 출력해 확인할 수 있습니다. 켜고 끄는 상태는 메뉴 체크 표시로 보이며, `tray-config.json`의 `youtube.adSkip.enabled`가 켜져 있으면 트레이와 함께 자동으로 시작합니다. 확인 간격은 `youtube.adSkip.pollSeconds`로 바꿀 수 있습니다.
 
 ## 키보드 매크로 (`macros.py`)
 
