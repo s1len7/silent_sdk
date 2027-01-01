@@ -272,7 +272,7 @@ private-backup/
 devices/desktop/docker/*/data/
 
 MEMO.md
-IDENTITY.md
+# IDENTITY.md
 # SOUL.md
 
 # Cloudflare Worker local config (real URLs/IDs); keep the example
