@@ -60,6 +60,7 @@ function Test-TaskCorrect {
     if ($task.Principal.LogonType -ne 'Interactive') { return $false }
     if ($task.Principal.RunLevel -ne 'Limited') { return $false }
     if (-not $task.Settings.Enabled) { return $false }
+    if ($task.Settings.RestartCount -ne 3) { return $false }
     return $true
 }
 
@@ -141,7 +142,7 @@ if ($taskCorrect -and $running) {
 if (-not $taskCorrect) {
     Register-AutostartTask -TaskName $taskName -Execute 'conhost.exe' -Argument $taskArgs `
         -TriggerUser $env:USERNAME -LogonType Interactive -RunLevel Limited `
-        -MultipleInstances IgnoreNew -RestartCount 999 -RestartIntervalMinutes 1 `
+        -MultipleInstances IgnoreNew -RestartCount 3 -RestartIntervalMinutes 1 `
         -ExecutionTimeLimit ([TimeSpan]::Zero) -AllowStartIfOnBatteries `
         -DontStopIfGoingOnBatteries -StartWhenAvailable
     Write-LogConsole 'setup-silent-hub' "Scheduled task registered: $taskName (at logon, headless, restart on failure)"
