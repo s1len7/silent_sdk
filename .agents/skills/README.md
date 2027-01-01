@@ -2,7 +2,7 @@
 
 `.agents/skills/<이름>/SKILL.md` 스킬을 출처(`origin`)별로 묶은 표다. 이 문서는 `tools/list-skills/list_skills.py --write`가 각 `SKILL.md` frontmatter와 `.agents/skills-lock.json`에서 생성한다. 직접 고치지 말고 원본을 고친 뒤 다시 생성한다.
 
-- 전체 39개 — external 9 · adapted 3 · custom 27
+- 전체 43개 — external 9 · adapted 3 · custom 28 · unknown 3
 - 조회: `python3 tools/list-skills/list_skills.py --origin external|adapted|custom|all`
 - JSON: `python3 tools/list-skills/list_skills.py --format json`
 - 최신성 검사: `python3 tools/list-skills/list_skills.py --check`
@@ -30,7 +30,7 @@
 | [nas-ops](nas-ops/SKILL.md) | Synology NAS(ds218plus, DSM 7.4) 일상 조작·진단·보안 점검과 NAS docker 서비스 신설·이전 배포 절차 묶음. DSM이 관리하는 상태는 synowebapi 공식 API로만 바꾸고, compose 정본 작성부터 DSM API 배포, 역프록시·인증서, Homepage 등록, 백업 확인까지 다룬다. | [akari-sora/synology-nas-cli](https://github.com/akari-sora/synology-nas-cli) · MIT | 등록 |
 | [skill-creator](skill-creator/SKILL.md) | 새 에이전트 스킬(SKILL.md)을 만들거나, 원본 스킬을 대상 에이전트용으로 각색하거나, 기존 스킬을 크게 고칠 때 쓴다. 설치 전에 다른 에이전트 검토와 시험을 거친다. "스킬 만들어줘", "이 워크플로를 스킬로 만들어", 트리거가 잘못되는 스킬 수정 요청에 사용한다. 기존 스킬을 찾아 그대로 설치하는 경우(find-skills 담당), 오타·링크 같은 사소한 편집, 새 스킬이 필요 없는 일반 작업에는 쓰지 않는다. | [anthropics/skills](https://github.com/anthropics/skills) · Apache-2.0 | 등록 |
 
-## custom (27)
+## custom (28)
 
 | 이름 | 설명 | 출처/라이선스 | `skills-lock.json` 등록 여부 |
 | --- | --- | --- | --- |
@@ -55,9 +55,18 @@
 | [oss-review](oss-review/SKILL.md) | 오픈소스(라이브러리, CLI, 앱, 확장, 컨테이너 이미지)나 에이전트 스킬(skills.sh)을 새로 고르거나 추천·소개·비교·도입 제안할 때, 이미 쓰는 것을 설치·업데이트·제거하기 전에 사용. 공식 여부, 인기, 유지보수 상태, 같은 이름의 다른 프로젝트, 공식 설치 방법을 확인하는 절차. | 자체 작성 (author: silent) | 미등록 |
 | [reason-network-ops](reason-network-ops/SKILL.md) | Reason Network 원격 MCP/OAuth 연결, `list_team`의 `push`/`pull` tier 확인, `check_inbox`/`send_message` 점검, 회전형 `refresh_token` 보호 절차가 필요할 때 쓴다. | 자체 작성 (author: silent) | 미등록 |
 | [remote-control](remote-control/SKILL.md) | TailRemote 원격제어를 점검·복구할 때 사용. 연결은 되는데 키 입력이 안 될 때, 잠금 화면·UAC에서 입력이 막힐 때, Remote Unlock 보조 서비스를 켤 때, 호스트가 Ready가 아닐 때, 방화벽 범위를 확인할 때. 화면 확인·브라우저 조작·데스크톱 자동화 도구(skydive, Windows-MCP, OpenCLI Browser, Chrome DevTools MCP, Playwright, agent-browser, Aside 등)를 고를 때도 사용. | 자체 작성 (author: silent) | 미등록 |
+| [skill-update](skill-update/SKILL.md) | 설치된 외부 스킬과 플러그인의 업데이트를 확인하고 원본으로 덮어써 적용할 때 사용. skills-lock.json·전역 락·Claude 플러그인 목록을 기준값으로 대조하고, 커스텀 스킬은 업데이트 대상에서 제외한다. "스킬 업데이트해", "스킬 최신인지 확인해" 요청에 사용. | 자체 작성 (author: silent) | 미등록 |
 | [ssh-ops](ssh-ops/SKILL.md) | 장비 SSH 접속이 끊겼거나 안 될 때, SSH 경로·설정(~/.ssh/config, ProxyCommand, 심볼릭 링크)을 만들거나 고칠 때, 장비 이름이 바뀌어 접속 별칭을 등록할 때 사용. "SSH 끊겼다", "SSH 접속이 안 돼", "또 끊겼다", scp 실패 같은 보고를 받으면 장비·네트워크·권한 설정을 탓하기 전에 이 절차로 진단한다. 일반 SSH 개념 질문에는 쓰지 않는다. | 자체 작성 (author: silent) | 미등록 |
 | [team-delegation](team-delegation/SKILL.md) | 지시문을 누락·왜곡 없이 다듬어 다른 에이전트에 1왕복 위임 프롬프트로 넘기고, 팀원 → 부팀장 → 팀장 → 지시자 순으로 보고를 취합·교차검증할 때 쓴다. | 자체 작성 (author: silent) | 미등록 |
 | [test-method](test-method/SKILL.md) | 시험, 진단, 원인 찾기를 할 때 쓰는 절차. 후보를 세우고, 후보를 가르는 테스트를 실행해 좁히고, 원인이 확정되면 해결을 시작하고, 시험으로 바꾼 것을 원래대로 정리한 뒤 보고한다. | 자체 작성 (author: silent) | 미등록 |
 | [todo](todo/SKILL.md) | silent_sdk TODO.md의 미완료 항목을 짧게 조회·추천하거나(/todo), origin/main 실근거와 대조해 완료 후보를 점검하거나(/todo sync), 완료된 Active 항목을 Completed 맨 밑으로 옮길 때 | 자체 작성 (author: silent) | 미등록 |
 | [verification](verification/SKILL.md) | 보고 전 검증과 주장 사실 확인 절차 묶음. 설치·변경·문서의 실제 사용 검증과 위임·외부 에이전트 감독, AI 도구·서비스의 무료 여부·기능 주장 검증, 클론·브리지 상세 검사, 구매 부품 목록의 실제 리스팅 검증, 코드 리뷰 피드백의 대조 검증을 다룬다. | 자체 작성 (author: silent) | 미등록 |
 | [windows-headless](windows-headless/SKILL.md) | 장비 작업(특히 Windows)을 사용자 화면·키보드 포커스를 방해하지 않고 창 없이 실행하거나, 상시 서비스·예약 작업·.bat/.ps1 래퍼를 작성·점검할 때 사용. | 자체 작성 (author: silent) | 미등록 |
+
+## unknown (3)
+
+| 이름 | 설명 | 출처/라이선스 | `skills-lock.json` 등록 여부 |
+| --- | --- | --- | --- |
+| [supabase-postgres-best-practices](supabase-postgres-best-practices/SKILL.md) | Postgres best practices maintained by Supabase, for Postgres running anywhere. Load this skill BEFORE writing or changing anything that lives in a Postgres database: creating or altering tables and columns (including choosing column types), schema design, migrations and declarative schema files, RLS policies and the tests that verify them, indexes, triggers, database functions, queues and scheduled jobs (pg_cron, pgmq), vector/semantic search (pgvector), and restoring dumps (pg_restore) or importing data. Also load it when diagnosing slow queries, high CPU, timeouts, EXPLAIN plans, connection exhaustion, locking, bloat, or rows visible to the wrong user or tenant. This is not just a performance guide — schema, migration, security, and SQL authoring tasks need these rules too, even for a one-column change or a single query. | 출처 미기재 · MIT | 미등록 |
+| [vercel-react-best-practices](vercel-react-best-practices/SKILL.md) | React and Next.js performance optimization guidelines from Vercel Engineering. This skill should be used when writing, reviewing, or refactoring React/Next.js code to ensure optimal performance patterns. Triggers on tasks involving React components, Next.js pages, data fetching, bundle optimization, or performance improvements. | 출처 미기재 · MIT | 미등록 |
+| [web-design-guidelines](web-design-guidelines/SKILL.md) | Review UI code for Web Interface Guidelines compliance. Use when asked to "review my UI", "check accessibility", "audit design", "review UX", or "check my site against best practices". | 출처 미기재 | 미등록 |
