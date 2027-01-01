@@ -15,7 +15,7 @@ cameras:
     enabled: true
     ffmpeg:
       inputs:
-        - path: http://192.168.0.33:8080/
+        - path: http://192.0.2.33:8080/
           input_args: preset-http-mjpeg-generic
           roles:
             - detect
@@ -33,7 +33,7 @@ cameras:
     enabled: true
     ffmpeg:
       inputs:
-        - path: rtsps://frigate:<password>@192.168.0.22:8554/live
+        - path: rtsps://frigate:<password>@192.0.2.22:8554/live
           input_args: preset-rtsp-restream
           roles:
             - record
