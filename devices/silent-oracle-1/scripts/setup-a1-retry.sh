@@ -7,6 +7,7 @@
 # Telemetry: none (no analytics in this script)
 # Ads: none
 set -euo pipefail
+SKIP_EXIT=3
 
 if ! declare -F log_console >/dev/null 2>&1; then
     # shellcheck source=/dev/null
@@ -17,6 +18,7 @@ fi
 
 src_dir="${1:-$(dirname "${BASH_SOURCE[0]:-$0}")/../projects/a1-capacity-alert}"
 dest_dir="$HOME/a1-capacity-alert"
+cron_line="*/5 * * * * python3 \$HOME/a1-capacity-alert/check_a1_capacity.py --launch >> \$HOME/a1-capacity.log 2>&1"
 
 for file in check_a1_capacity.py silent_log.py; do
   if [ ! -f "$src_dir/$file" ]; then
@@ -28,28 +30,51 @@ done
 command -v python3 >/dev/null || { log_console 'setup-a1-retry' "FAIL: python3 not found"; exit 1; }
 [ -f "$HOME/.ssh/authorized_keys" ] || { log_console 'setup-a1-retry' "FAIL: $HOME/.ssh/authorized_keys not found"; exit 1; }
 
-mkdir -p "$dest_dir"
-for file in check_a1_capacity.py silent_log.py; do
-  cp "$src_dir/$file" "$dest_dir/$file.tmp"
-  mv "$dest_dir/$file.tmp" "$dest_dir/$file"
-done
-chmod +x "$dest_dir/check_a1_capacity.py"
-python3 -m py_compile "$dest_dir/check_a1_capacity.py"
-
-cron_line="*/5 * * * * python3 \$HOME/a1-capacity-alert/check_a1_capacity.py --launch >> \$HOME/a1-capacity.log 2>&1"
-if ! current="$(crontab -l 2>/tmp/a1-crontab.err)"; then
-  if grep -qi 'no crontab' /tmp/a1-crontab.err; then
+# 현재 cron 목록 (임시 파일을 만들지 않고 crontab -l의 오류 문구까지 받는다)
+if ! current="$(crontab -l 2>&1)"; then
+  if grep -qi 'no crontab' <<< "$current"; then
     current=""
   else
-    log_console 'setup-a1-retry' "FAIL: crontab -l failed: $(cat /tmp/a1-crontab.err)"
+    log_console 'setup-a1-retry' "FAIL: crontab -l failed: $current"
     exit 1
   fi
 fi
-if grep -qF "$cron_line" <<< "$current"; then
-  log_console 'setup-a1-retry' "cron already registered, skip"
-else
+
+need_files=0
+for file in check_a1_capacity.py silent_log.py; do
+  if [ ! -f "$dest_dir/$file" ] || ! cmp -s "$src_dir/$file" "$dest_dir/$file"; then
+    need_files=1
+  fi
+done
+need_exec=0
+[ -x "$dest_dir/check_a1_capacity.py" ] || need_exec=1
+need_cron=0
+grep -qF "$cron_line" <<< "$current" || need_cron=1
+
+if [ "$need_files" = 0 ] && [ "$need_exec" = 0 ] && [ "$need_cron" = 0 ]; then
+  log_console 'setup-a1-retry' "a1 retry setup is already installed, skipped"
+  exit "$SKIP_EXIT"
+fi
+
+if [ "$need_files" = 1 ] || [ "$need_exec" = 1 ]; then
+  [ -d "$dest_dir" ] || mkdir -p "$dest_dir"
+  for file in check_a1_capacity.py silent_log.py; do
+    if [ ! -f "$dest_dir/$file" ] || ! cmp -s "$src_dir/$file" "$dest_dir/$file"; then
+      cp "$src_dir/$file" "$dest_dir/$file.tmp"
+      mv "$dest_dir/$file.tmp" "$dest_dir/$file"
+    fi
+  done
+  chmod +x "$dest_dir/check_a1_capacity.py"
+  if [ "$need_files" = 1 ]; then
+    python3 -m py_compile "$dest_dir/check_a1_capacity.py"
+  fi
+fi
+
+if [ "$need_cron" = 1 ]; then
   { grep -v 'check_a1_capacity.py' <<< "$current" || true; echo "$cron_line"; } | crontab -
   log_console 'setup-a1-retry' "cron registered: every 5 minutes"
+else
+  log_console 'setup-a1-retry' "cron already registered"
 fi
 
 log_console 'setup-a1-retry' "installed: $dest_dir/check_a1_capacity.py --launch"

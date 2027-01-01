@@ -22,7 +22,6 @@ $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'lib-agent-detect.ps1')
 
 $logDir = if ($env:SILENT_SDK_LOG_DIR) { $env:SILENT_SDK_LOG_DIR } else { $env:TEMP }
-New-Item -ItemType Directory -Force $logDir | Out-Null
 
 # fastsh client id -> agent command name for executable detection
 $targets = [ordered]@{
@@ -44,6 +43,48 @@ if ($only.Count -eq 0) { throw 'No supported agent found, fastsh registration sk
 
 $installedExe = Join-Path $env:LOCALAPPDATA 'fastsh\fastsh.exe'
 $releaseBase = 'https://github.com/QwinkleTee/fastsh/releases/latest/download'
+
+# Where fastsh writes its MCP entry per client (fastsh docs/AGENT_SETUP.md,
+# manual config locations). A detected client without a fastsh entry still
+# needs registration; when everything is installed and registered the step skips
+# without downloading anything.
+$xdgConfig = if ($env:XDG_CONFIG_HOME) { $env:XDG_CONFIG_HOME } else { "$env:USERPROFILE\.config" }
+$claudeDir = if ($env:CLAUDE_CONFIG_DIR) { $env:CLAUDE_CONFIG_DIR } else { $env:USERPROFILE }
+$codexDir = if ($env:CODEX_HOME) { $env:CODEX_HOME } else { "$env:USERPROFILE\.codex" }
+$hermesHome = if ($env:HERMES_HOME) { $env:HERMES_HOME } else { Join-Path $env:LOCALAPPDATA 'hermes' }
+$copilotHome = if ($env:COPILOT_HOME) { $env:COPILOT_HOME } else { "$env:USERPROFILE\.copilot" }
+$openClawConfig = if ($env:OPENCLAW_CONFIG_PATH) { $env:OPENCLAW_CONFIG_PATH } elseif ($env:OPENCLAW_STATE_DIR) { Join-Path $env:OPENCLAW_STATE_DIR 'openclaw.json' } else { "$env:USERPROFILE\.openclaw\openclaw.json" }
+$fastshJson = '"fastsh"\s*:'
+$fastshConfigs = @{
+    'claude-code' = @{ Configs = @((Join-Path $claudeDir '.claude.json')); Pattern = $fastshJson }
+    'antigravity' = @{ Configs = @("$env:USERPROFILE\.gemini\config\mcp_config.json", "$env:USERPROFILE\.gemini\antigravity\mcp_config.json"); Pattern = $fastshJson }
+    'codex'       = @{ Configs = @((Join-Path $codexDir 'config.toml')); Pattern = '(?m)^\s*\[mcp_servers\.fastsh(\]|\.)' }
+    'opencode'    = @{ Configs = @((Join-Path $xdgConfig 'opencode\opencode.json'), (Join-Path $xdgConfig 'opencode\opencode.jsonc')); Pattern = $fastshJson }
+    'hermes'      = @{ Configs = @((Join-Path $hermesHome 'config.yaml')); Pattern = '(?m)^\s+fastsh:\s*$' }
+    'cursor'      = @{ Configs = @("$env:USERPROFILE\.cursor\mcp.json", '.cursor\mcp.json'); Pattern = $fastshJson }
+    'copilot-cli' = @{ Configs = @((Join-Path $copilotHome 'mcp-config.json')); Pattern = $fastshJson }
+    'openclaw'    = @{ Configs = @($openClawConfig); Pattern = $fastshJson }
+}
+$missingClients = @()
+foreach ($id in $only) {
+    $registered = $false
+    foreach ($configPath in $fastshConfigs[$id].Configs) {
+        if ((Test-Path -LiteralPath $configPath) -and ([IO.File]::ReadAllText($configPath) -match $fastshConfigs[$id].Pattern)) { $registered = $true; break }
+    }
+    if (-not $registered) { $missingClients += $id }
+}
+
+$installedVersion = $null
+if (Test-Path -LiteralPath $installedExe) {
+    $installedVersion = ((& $installedExe --version) -join '').Trim()
+    if ($LASTEXITCODE -ne 0) { $installedVersion = $null }
+}
+if ($installedVersion -and $missingClients.Count -eq 0) {
+    Write-LogConsole 'setup-fastsh' "fastsh $installedVersion is already installed and registered, skipped"
+    $global:SetupStepSkipped = $true
+    return
+}
+
 $tmpDir = Join-Path $env:TEMP 'fastsh-setup'
 New-Item -ItemType Directory -Force $tmpDir | Out-Null
 $exePath = Join-Path $tmpDir 'fastsh-windows-x86_64.exe'
@@ -69,6 +110,7 @@ if ((Test-Path $installedExe) -and ((Get-FileHash $installedExe -Algorithm SHA25
 }
 
 Write-LogConsole 'setup-fastsh' "Registering fastsh MCP with: $($only -join ', ')"
+New-Item -ItemType Directory -Force $logDir | Out-Null
 $setupLog = Join-Path $logDir 'fastsh-install.log'
 $previous = $ErrorActionPreference
 $ErrorActionPreference = 'Continue'

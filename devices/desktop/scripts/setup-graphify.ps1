@@ -24,11 +24,11 @@ else { function Test-FreshCommandPath([string]$Command) { Write-LogConsole 'setu
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
 $logDir = if ($env:SILENT_SDK_LOG_DIR) { $env:SILENT_SDK_LOG_DIR } else { $env:TEMP }
-New-Item -ItemType Directory -Force $logDir | Out-Null
 . (Join-Path $PSScriptRoot 'lib-agent-detect.ps1')
 . (Join-Path $PSScriptRoot 'lib-telemetry.ps1')
 . (Join-Path $PSScriptRoot 'lib-addon.ps1')
-[void](Set-UserEnvValue 'GRAPHIFY_QUERY_LOG_DISABLE' '1')
+$script:didWork = $false
+if (Set-UserEnvValue 'GRAPHIFY_QUERY_LOG_DISABLE' '1') { $script:didWork = $true }
 
 # uv tool installs commands into ~/.local/bin, and the standalone uv
 # installer puts uv there too. WinGet\Links stays in the session PATH so a
@@ -45,11 +45,14 @@ $toolBin = "$env:USERPROFILE\.local\bin"
 if (($userPath -split ';') -notcontains $toolBin) {
     [Environment]::SetEnvironmentVariable('Path', "$toolBin;$userPath", 'User')
     Test-FreshCommandPath 'graphify'
+    $script:didWork = $true
     Write-LogConsole 'setup-graphify' "Added $toolBin to the user PATH (applies to new terminals; already running programs keep the old PATH until they restart)"
 }
 
 $graphifyPath = (Get-Command graphify.exe -ErrorAction SilentlyContinue).Source
 if (-not $graphifyPath) {
+    $script:didWork = $true
+    New-Item -ItemType Directory -Force $logDir | Out-Null
     $uv = (Get-Command uv.exe -ErrorAction SilentlyContinue).Source
     if (-not $uv) {
         # uv is not installed by another step yet, so install it here with the
@@ -101,16 +104,19 @@ if (-not $version) { throw 'graphify --version returned no version. Reinstall gr
 # folder left by a failed install must not fake registration, and an agent
 # installed before its first run has no folder yet. The 'agents' platform is
 # the shared ~/.agents/skills folder itself, so it stays folder-based.
+# Skill paths follow graphify/install.py (_platform_skill_destination, user scope):
+# a platform whose skill file is already there is not registered again.
+$claudeSkillRoot = if ($env:CLAUDE_CONFIG_DIR) { $env:CLAUDE_CONFIG_DIR } else { "$env:USERPROFILE\.claude" }
 $platforms = @(
-    @{ Name = 'claude';              Exe = 'claude';   Dir = "$env:USERPROFILE\.claude" }
-    @{ Name = 'codex';               Exe = 'codex';    Dir = "$env:USERPROFILE\.codex" }
-    @{ Name = 'opencode';            Exe = 'opencode'; Dir = "$env:USERPROFILE\.config\opencode" }
-    @{ Name = 'kilo';                Exe = 'kilo';     Dir = "$env:USERPROFILE\.config\kilo" }
-    @{ Name = 'gemini';              Exe = 'gemini';   Dir = "$env:USERPROFILE\.gemini" }
-    @{ Name = 'antigravity-windows'; Exe = 'agy';      Dir = "$env:USERPROFILE\.gemini\antigravity-cli" }
-    @{ Name = 'cursor';              Exe = 'cursor';   Dir = "$env:USERPROFILE\.cursor" }
-    @{ Name = 'copilot';             Exe = 'copilot';  Dir = "$env:USERPROFILE\.copilot" }
-    @{ Name = 'agents';              Exe = $null;      Dir = "$env:USERPROFILE\.agents" }
+    @{ Name = 'claude';              Exe = 'claude';   Dir = "$env:USERPROFILE\.claude";   Skill = "$claudeSkillRoot\skills\graphify\SKILL.md" }
+    @{ Name = 'codex';               Exe = 'codex';    Dir = "$env:USERPROFILE\.codex";    Skill = "$env:USERPROFILE\.codex\skills\graphify\SKILL.md" }
+    @{ Name = 'opencode';            Exe = 'opencode'; Dir = "$env:USERPROFILE\.config\opencode"; Skill = "$env:USERPROFILE\.config\opencode\skills\graphify\SKILL.md" }
+    @{ Name = 'kilo';                Exe = 'kilo';     Dir = "$env:USERPROFILE\.config\kilo"; Skill = "$env:USERPROFILE\.config\kilo\skills\graphify\SKILL.md" }
+    @{ Name = 'gemini';              Exe = 'gemini';   Dir = "$env:USERPROFILE\.gemini";   Skill = "$env:USERPROFILE\.gemini\skills\graphify\SKILL.md" }
+    @{ Name = 'antigravity-windows'; Exe = 'agy';      Dir = "$env:USERPROFILE\.gemini\antigravity-cli"; Skill = "$env:USERPROFILE\.gemini\config\skills\graphify\SKILL.md" }
+    @{ Name = 'cursor';              Exe = 'cursor';   Dir = "$env:USERPROFILE\.cursor";   Skill = '.cursor\rules\graphify.mdc' }
+    @{ Name = 'copilot';             Exe = 'copilot';  Dir = "$env:USERPROFILE\.copilot";  Skill = "$env:USERPROFILE\.copilot\skills\graphify\SKILL.md" }
+    @{ Name = 'agents';              Exe = $null;      Dir = "$env:USERPROFILE\.agents";   Skill = "$env:USERPROFILE\.agents\skills\graphify\SKILL.md" }
 )
 $setupLog = Join-Path $logDir 'graphify-setup.log'
 $registered = @()
@@ -124,12 +130,25 @@ foreach ($platform in $platforms) {
         }
         continue
     }
+    if (Test-Path -LiteralPath $platform.Skill) {
+        Write-LogConsole 'setup-graphify' "graphify: $($platform.Name) skill is already registered"
+        $registered += $platform.Name
+        continue
+    }
     Write-LogConsole 'setup-graphify' "Registering the graphify skill: $($platform.Name)"
+    New-Item -ItemType Directory -Force $logDir | Out-Null
     $code = Invoke-Logged $graphifyPath @('install', '--platform', $platform.Name) $setupLog
     if ($code -ne 0) { throw "graphify install --platform $($platform.Name) failed: exit code $code (log: $setupLog)" }
+    $script:didWork = $true
     $registered += $platform.Name
 }
 if (-not $registered) { throw 'No agent executable found. Run the agent steps first' }
+
+if (-not $script:didWork) {
+    Write-LogConsole 'setup-graphify' "graphify $version is already installed and registered, skipped"
+    $global:SetupStepSkipped = $true
+    return
+}
 
 Write-LogConsole 'setup-graphify' "$version setup done: $graphifyPath (skill: $($registered -join ', '))"
 Write-Host "Update: uv tool upgrade graphifyy, then rerun this step to refresh the skill"
