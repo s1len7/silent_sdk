@@ -42,6 +42,7 @@
 - [audit-secrets](.agents/skills/audit-secrets/SKILL.md): 공개 파일에 비밀값·개인정보가 노출됐는지 감사한다 (`/audit-secrets`).
 - [audit-telemetry](.agents/skills/audit-telemetry/SKILL.md): 설치 모듈의 텔레메트리·광고 차단 설정이 빠졌는지 점검한다 (`/audit-telemetry`).
 - [briefing](.agents/skills/briefing/SKILL.md): 아침 브리핑을 수동으로 실행한다 (`/briefing`).
+- [browser-ops](.agents/skills/browser-ops/SKILL.md): API·CLI가 없어 웹페이지를 직접 보며 조작해야 할 때 토큰·크레딧 비용 우선순위(Aside 위임 포함)로 도구를 고르고 프롬프트·폴백·승인을 다루는 절차.
 - [ci](.agents/skills/ci/SKILL.md): /ci 별칭 — 최근 실패한 GitHub Actions CI 로그의 핵심 원인만 짧게 요약한다. ci-debug 스킬을 따른다.
 - [ci-debug](.agents/skills/ci-debug/SKILL.md): silent_sdk CI 실패 분석·해결 절차 (`/ci`: 최근 실패 GitHub Actions 로그 핵심 원인 요약, ci-debug: static-checks PSScriptAnalyzer·BOM·ASCII·baseline 원샷 해결).
 - [code-review](.agents/skills/code-review/SKILL.md): 기준점(커밋·브랜치·태그) 이후 변경을 Standards(저장소 표준 준수)와 Spec(요구사항 일치) 두 축으로 병렬 리뷰해 나란히 보고할 때 쓴다. '이 브랜치/PR 리뷰해 줘', 'X 이후 리뷰' 요청에 사용.
