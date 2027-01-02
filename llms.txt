@@ -7,6 +7,8 @@
 - [AGENTS.md](AGENTS.md): What/boundaries and document routing (top-level rules)
 - [SOUL.md](SOUL.md): Common persona, attitude, and tone for all agents (Who)
 - [IDENTITY.md](IDENTITY.md): Common identity facts — name, character, vibe, and signature emoji (Who)
+- [USER.md](USER.md): Public collaboration preferences for the user (Who)
+- [TOOLS.md](TOOLS.md): Tool and device call conventions and quirks (How)
 - [SECURITY.md](SECURITY.md): Security policy — vulnerability reporting, secret handling, boundaries, external input defense (How)
 - [README.md](README.md): Repository overview, devices, and usage
 - [CONTRIBUTING.md](CONTRIBUTING.md): 3-minute onboarding — setup, tests, branch/PR flow, and local checks

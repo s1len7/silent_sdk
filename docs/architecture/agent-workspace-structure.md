@@ -31,9 +31,11 @@ flowchart TD
 └─ ~/.cline, ~/.kiro, ~/.grok, %APPDATA%\devin ──────────────────────────────────────────┘
                                                                                          │
 [2. 프로젝트 루트 silent_sdk/]  ◄─────────────────────────────────────────────────────────┘
-├─ AGENTS.md                  ← 핵심 원칙 (What, 모든 에이전트 공통 진입점)
+├─ AGENTS.md                  ← 핵심 원칙·금지·승인 경계·핵심 라우팅 (What, 모든 에이전트 공통 진입점)
 ├─ SOUL.md                    ← 공통 성격·태도·말투 (Who, 모든 에이전트 공통)
 ├─ IDENTITY.md                ← 공통 정체성 사실값 (Who, 이름·Character·Vibe·서명 Emoji)
+├─ USER.md                    ← 공개 가능한 사용자 협업 선호 (Who)
+├─ TOOLS.md                   ← 도구·장비별 호출 규칙·특이사항 (How)
 ├─ CLAUDE.md / GEMINI.md      ← @./AGENTS.md 불러오기만 함
 ├─ .agents/                   ← 에이전트 표준 위치 (Git 추적)
 │  ├─ README.md               ← .agents/ 구조·스킬 목록 진입점

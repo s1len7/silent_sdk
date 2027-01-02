@@ -46,7 +46,7 @@
 | 작업 일지·임시 정리(로컬) | `episodes/`·`drafts/` (git 제외) | 커밋하지 않음 |
 | 실행 로그·런타임 상태 | `tmp/`(7일 TTL)·`logs/`·도구 폴더의 gitignore 경로 | 메모리가 아니다 |
 
-- **에이전트 개인 메모리와 구분**: `MEMORY.md`·`USER.md`(예: `devices/muse/home/hatch/`)와 Claude Code 자동 메모리(`~/.claude/projects/<프로젝트>/memory/MEMORY.md`)는 개인 것이다. 이 폴더는 **저장소 공용** 메모리다. 이름이 `MEMORY.md`·`USER.md`인 파일은 위치와 무관하게 `.githooks/check-private-files.sh`가 커밋을 막는다.
+- **에이전트 개인 메모리와 구분**: `MEMORY.md`와 하위 폴더의 `USER.md`(예: `devices/muse/home/hatch/`), Claude Code 자동 메모리(`~/.claude/projects/<프로젝트>/memory/MEMORY.md`)는 개인 것이다. 이 폴더는 **저장소 공용** 메모리다. `MEMORY.md`와 하위 폴더의 `USER.md`는 `.githooks/check-private-files.sh`가 커밋을 막는다. 루트 `USER.md`는 `silent`님의 공개 가능한 협업 선호만 적는 공개 문서로 허용한다.
 
 ## SHARED.md 작성 규칙
 
@@ -72,7 +72,7 @@
 ## 비밀값·개인정보
 
 - 이 저장소는 공개 저장소다. 토큰·비밀번호·키·tailnet IP·실제 도메인·URL·이메일·로컬 사용자 경로·Discord 숫자 ID·실명·연락처·핸들을 어느 파일에도(로컬 일지 포함) 적지 않는다 ([SECURITY.md](../../SECURITY.md)).
-- 커밋 전 검사: `.githooks/check-secrets.sh`(비밀값 리터럴·tailnet IP), `check-private-files.sh`(`MEMORY.md`·`USER.md`), `check-runtime-log.sh`(`tmp/` 밖 `*.jsonl`·`*.log`), CI `security.yml`의 gitleaks.
+- 커밋 전 검사: `.githooks/check-secrets.sh`(비밀값 리터럴·tailnet IP), `check-private-files.sh`(`MEMORY.md`·하위 폴더 `USER.md`), `check-runtime-log.sh`(`tmp/` 밖 `*.jsonl`·`*.log`), CI `security.yml`의 gitleaks.
 - 검사에 걸린 줄을 통과시키려고 `secret-ok` 예외 주석을 쓰지 않는다. 값을 지우고 설정·정본 포인터로 바꾼다.
 
 ## 관련 문서
