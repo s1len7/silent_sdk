@@ -2,7 +2,7 @@
 
 `.agents/skills/<이름>/SKILL.md` 스킬을 출처(`origin`)별로 묶은 표다. 이 문서는 `tools/list-skills/list_skills.py --write`가 각 `SKILL.md` frontmatter와 `.silent/skills-lock.json`, 루트 `skills-lock.json`에서 생성한다. 직접 고치지 말고 원본을 고친 뒤 다시 생성한다.
 
-- 전체 72개 — external 12 · adapted 3 · custom 57
+- 전체 73개 — external 12 · adapted 3 · custom 58
 - 조회: `python3 tools/list-skills/list_skills.py --origin external|adapted|custom|all`
 - JSON: `python3 tools/list-skills/list_skills.py --format json`
 - 최신성 검사: `python3 tools/list-skills/list_skills.py --check`
@@ -33,13 +33,14 @@
 | [nas-ops](nas-ops/SKILL.md) | Synology NAS(ds218plus, DSM 7.4) 조작·진단·보안 점검과 docker 서비스 신설·이전 배포 절차. DSM 관리 상태는 synowebapi 공식 API로 바꾸고, compose 정본부터 배포, 역프록시·인증서, Homepage 등록, 백업까지 다룬다. | — (GitLab 정본 저장소가 공식: [gitlab.com/aa22396584/synology-nas-cli](https://gitlab.com/aa22396584/synology-nas-cli)) | [akari-sora/synology-nas-cli](https://github.com/akari-sora/synology-nas-cli) · MIT | 등록 |
 | [skill-creator](skill-creator/SKILL.md) | 새 스킬(SKILL.md) 작성(`/new-skill`), 원본 스킬 각색, 큰 수정 요청("스킬 만들어줘", "이 워크플로를 스킬로 만들어", 트리거 오류 수정)에 쓴다. 설치 전 다른 에이전트 검토와 시험을 거친다. 기존 스킬 그대로 설치, 사소한 편집은 제외. | — (GitHub가 공식) | [anthropics/skills](https://github.com/anthropics/skills) · Apache-2.0 | 등록 |
 
-## custom (57)
+## custom (58)
 
 | 이름 | 설명 | 공식 사이트 | 출처/라이선스 | `skills-lock.json` 등록 여부 |
 | --- | --- | --- | --- | --- |
 | [18](18/SKILL.md) | /18 별칭 — 강한 질책을 받으면 /prevent 스킬을 그대로 수행한다 (/18 → prevent). | — | 자체 작성 (author: silent) | 미등록 |
 | [agent-status](agent-status/SKILL.md) | 전 에이전트의 온라인 상태와 사용량·회복 시점을 한 표로 보여 준다 (`/agent-status`). | — | 자체 작성 (author: silent) | 미등록 |
 | [answer-scope-first](answer-scope-first/SKILL.md) | 답변 형식·전달 절차 점검 스킬. 결론·범위·질문 유형 원칙, 목록·부분 결과 표기, 원인·설명 구성, 지시 판단과 근거 분리, 명령·선택지 전달, 보내기 전 확인을 다룬다. | — | 자체 작성 (author: silent) | 미등록 |
+| [aside-ops](aside-ops/SKILL.md) | desktop Aside 브라우저 에이전트에게 가입·로그인·API 키 발급 같은 브라우저 작업을 맡길 때 사용. Aside 켜기, 프로필 확인, 작업 지시, 세션 재개, 크레딧 확인, 막힌 단계 보고까지의 실측 절차와 명령을 담는다. "Aside로 가입해", "Aside에 맡겨", "어사이드 파일럿" 지시에 사용. | — | 자체 작성 (author: silent) | 미등록 |
 | [audit-docs](audit-docs/SKILL.md) | silent_sdk 문서의 깨진 상대 링크, 계층 배치, 중복, 시각화 누락을 읽기 전용으로 전수 점검한다 (`/audit-docs`). | — | 자체 작성 (author: silent) | 미등록 |
 | [audit-readme](audit-readme/SKILL.md) | 장비 README의 형식과 타 장비 문서와의 일치를 대조한다 (`/audit-readme`). | — | 자체 작성 (author: silent) | 미등록 |
 | [audit-rules](audit-rules/SKILL.md) | 지침서에서 규칙·스킬로 이어지는 트리거 구멍을 점검한다 (`/audit-rules`). | — | 자체 작성 (author: silent) | 미등록 |
