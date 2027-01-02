@@ -5,10 +5,12 @@
 # OpenClaw get the 27 published skills through the skills CLI into the shared folder.
 # Docs: https://github.com/mattpocock/skills
 
+$repoRoot = if ($PSScriptRoot) { (Resolve-Path (Join-Path $PSScriptRoot '..\..\..')).Path } else { $null }
+
 # Status lines go through silent-log (loaded by the setup entry point; load
 # it here when run alone, plain Write-Host fallback when it is missing)
 if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
-    $silentLogPath = if ($PSScriptRoot) { Join-Path $PSScriptRoot '..\..\..\tools\silent-log\silent-log.ps1' }
+    $silentLogPath = if ($repoRoot) { Join-Path $repoRoot 'tools\silent-log\silent-log.ps1' }
     if ($silentLogPath -and (Test-Path -LiteralPath $silentLogPath)) { . $silentLogPath }
     if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
         function Write-LogConsole([string]$Module, [string]$Msg) { Write-Host $Msg }
@@ -43,7 +45,6 @@ $kiloHome = "$HOME\.config\kilo"
 $openClawHome = "$HOME\.openclaw"
 # Project scope: skills install into the repo-root .agents\skills (committed),
 # which OpenCode, Kilo, Devin and OpenClaw all read as universal project skills.
-$repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..\')).Path
 $agentsSkills = Join-Path $repoRoot '.agents\skills'
 $openClawSkills = $agentsSkills
 

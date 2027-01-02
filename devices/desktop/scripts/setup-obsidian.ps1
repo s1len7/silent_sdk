@@ -8,10 +8,12 @@
 # Telemetry: the Obsidian app collects none. The npx skills installer sends
 # anonymous usage data by default, so it is turned off below.
 
+$repoRoot = if ($PSScriptRoot) { (Resolve-Path (Join-Path $PSScriptRoot '..\..\..')).Path } else { $null }
+
 # Status lines go through silent-log (loaded by the setup entry point; load
 # it here when run alone, plain Write-Host fallback when it is missing)
 if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
-    $silentLogPath = if ($PSScriptRoot) { Join-Path $PSScriptRoot '..\..\..\tools\silent-log\silent-log.ps1' }
+    $silentLogPath = if ($repoRoot) { Join-Path $repoRoot 'tools\silent-log\silent-log.ps1' }
     if ($silentLogPath -and (Test-Path -LiteralPath $silentLogPath)) { . $silentLogPath }
     if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
         function Write-LogConsole([string]$Module, [string]$Msg) { Write-Host $Msg }
@@ -19,7 +21,7 @@ if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
 }
 
 $ErrorActionPreference = 'Stop'
-$heartbeatLib = Join-Path $PSScriptRoot '..\..\..\tools\shared\lib-heartbeat.ps1'
+$heartbeatLib = if ($repoRoot) { Join-Path $repoRoot 'tools\shared\lib-heartbeat.ps1' }
 if (Test-Path -LiteralPath $heartbeatLib) { . $heartbeatLib }
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
@@ -33,7 +35,6 @@ $env:DO_NOT_TRACK = '1'
 
 # Obsidian installs per user under %LOCALAPPDATA%\Programs\Obsidian
 $obsidianExe = "$env:LOCALAPPDATA\Programs\Obsidian\Obsidian.exe"
-$repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..\')).Path
 $skills = @('defuddle', 'json-canvas', 'knap', 'obsidian-bases', 'obsidian-cli', 'obsidian-headless', 'obsidian-markdown')
 $skillsInstalled = -not ($skills | Where-Object { -not (Test-Path (Join-Path $repoRoot ".agents\skills\$_\SKILL.md")) })
 if ((Test-Path $obsidianExe) -and $skillsInstalled) {

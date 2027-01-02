@@ -7,10 +7,12 @@
 # the child exit code, so Task Scheduler restart-on-failure never fires
 # and the wrapper restarts ssh itself whenever it exits.
 
+$repoRoot = if ($PSScriptRoot) { (Resolve-Path (Join-Path $PSScriptRoot '..\..\..')).Path } else { $null }
+
 # Status lines go through silent-log (loaded by the setup entry point; load
 # it here when run alone, plain Write-Host fallback when it is missing)
 if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
-    $silentLogPath = if ($PSScriptRoot) { Join-Path $PSScriptRoot '..\..\..\tools\silent-log\silent-log.ps1' }
+    $silentLogPath = if ($repoRoot) { Join-Path $repoRoot 'tools\silent-log\silent-log.ps1' }
     if ($silentLogPath -and (Test-Path -LiteralPath $silentLogPath)) { . $silentLogPath }
     if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
         function Write-LogConsole([string]$Module, [string]$Msg) { Write-Host $Msg }
@@ -18,7 +20,7 @@ if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
 }
 
 $ErrorActionPreference = 'Stop'
-. (Join-Path $PSScriptRoot '..\..\..\tools\shared\lib-autostart.ps1')
+. (Join-Path $repoRoot 'tools\shared\lib-autostart.ps1')
 
 $taskName = 'PhoneBox NAS Tunnel'
 $sshExe = Join-Path $env:SystemRoot 'System32\OpenSSH\ssh.exe'

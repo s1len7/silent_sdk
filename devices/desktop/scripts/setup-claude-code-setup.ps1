@@ -4,10 +4,12 @@
 # Run as admin after Claude Code is installed.
 # Docs: https://github.com/anthropics/claude-plugins-official/tree/main/plugins/claude-code-setup
 
+$repoRoot = if ($PSScriptRoot) { (Resolve-Path (Join-Path $PSScriptRoot '..\..\..')).Path } else { $null }
+
 # Status lines go through silent-log (loaded by the setup entry point; load
 # it here when run alone, plain Write-Host fallback when it is missing)
 if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
-    $silentLogPath = if ($PSScriptRoot) { Join-Path $PSScriptRoot '..\..\..\tools\silent-log\silent-log.ps1' }
+    $silentLogPath = if ($repoRoot) { Join-Path $repoRoot 'tools\silent-log\silent-log.ps1' }
     if ($silentLogPath -and (Test-Path -LiteralPath $silentLogPath)) { . $silentLogPath }
     if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
         function Write-LogConsole([string]$Module, [string]$Msg) { Write-Host $Msg }
@@ -24,7 +26,6 @@ New-Item -ItemType Directory -Force $logDir | Out-Null
 $installLog = Join-Path $logDir 'claude-code-setup-install.log'
 $env:DISABLE_TELEMETRY = '1'
 
-$repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..\')).Path
 $pluginId = 'claude-code-setup@claude-plugins-official'
 $marketplace = 'anthropics/claude-plugins-official'
 

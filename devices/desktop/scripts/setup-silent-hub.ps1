@@ -6,10 +6,12 @@
 # phone on the same Wi-Fi can start/stop the watched services. The inbound
 # firewall rule for it is limited to the local subnet.
 
+$repoRoot = if ($PSScriptRoot) { (Resolve-Path (Join-Path $PSScriptRoot '..\..\..')).Path } else { $null }
+
 # Status lines go through silent-log (loaded by the setup entry point; load
 # it here when run alone, plain Write-Host fallback when it is missing)
 if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
-    $silentLogPath = if ($PSScriptRoot) { Join-Path $PSScriptRoot '..\..\..\tools\silent-log\silent-log.ps1' }
+    $silentLogPath = if ($repoRoot) { Join-Path $repoRoot 'tools\silent-log\silent-log.ps1' }
     if ($silentLogPath -and (Test-Path -LiteralPath $silentLogPath)) { . $silentLogPath }
     if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
         function Write-LogConsole([string]$Module, [string]$Msg) { Write-Host $Msg }
@@ -17,11 +19,10 @@ if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
 }
 
 $ErrorActionPreference = 'Stop'
-. (Join-Path $PSScriptRoot '..\..\..\tools\shared\lib-autostart.ps1')
+. (Join-Path $repoRoot 'tools\shared\lib-autostart.ps1')
 
 $taskName = 'silent-hub'
 $restartTaskName = 'silent-hub-restart'
-$repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..')).Path
 $trayScript = Join-Path $repoRoot 'tools\silent-hub\platform-windows\tray-status.ps1'
 $configFile = Join-Path $repoRoot 'tools\silent-hub\tray-config.json'
 $taskArgs = "--headless powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$trayScript`""

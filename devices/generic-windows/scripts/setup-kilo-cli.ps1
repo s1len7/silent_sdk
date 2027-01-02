@@ -6,10 +6,12 @@
 # Telemetry: product telemetry is on by default; experimental.openTelemetry = false
 # in ~/.config/kilo/kilo.jsonc turns it off.
 
+$repoRoot = if ($PSScriptRoot) { (Resolve-Path (Join-Path $PSScriptRoot '..\..\..')).Path } else { $null }
+
 # Status lines go through silent-log (loaded by the setup entry point; load
 # it here when run alone, plain Write-Host fallback when it is missing)
 if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
-    $silentLogPath = if ($PSScriptRoot) { Join-Path $PSScriptRoot '..\..\..\tools\silent-log\silent-log.ps1' }
+    $silentLogPath = if ($repoRoot) { Join-Path $repoRoot 'tools\silent-log\silent-log.ps1' }
     if ($silentLogPath -and (Test-Path -LiteralPath $silentLogPath)) { . $silentLogPath }
     if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
         function Write-LogConsole([string]$Module, [string]$Msg) { Write-Host $Msg }
@@ -21,8 +23,8 @@ $ErrorActionPreference = 'Stop'
 
 $logDir = if ($env:SILENT_SDK_LOG_DIR) { $env:SILENT_SDK_LOG_DIR } else { $env:TEMP }
 New-Item -ItemType Directory -Force $logDir | Out-Null
-. (Join-Path $PSScriptRoot '..\..\desktop\scripts\lib-agent-rules.ps1')
-. (Join-Path $PSScriptRoot '..\..\desktop\scripts\lib-telemetry.ps1')
+. (Join-Path $repoRoot 'devices\desktop\scripts\lib-agent-rules.ps1')
+. (Join-Path $repoRoot 'devices\desktop\scripts\lib-telemetry.ps1')
 
 # Node.js and the npm global bin in this session too (a fresh install only
 # updates PATH for new processes). Node.js is machine-wide when installed

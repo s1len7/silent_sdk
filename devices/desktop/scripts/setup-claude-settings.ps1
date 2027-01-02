@@ -13,10 +13,12 @@
 # __CLAUDE_GUARD_COMMAND__ placeholder in the source is replaced with the
 # installed path. Other user hooks are kept.
 
+$repoRoot = if ($PSScriptRoot) { (Resolve-Path (Join-Path $PSScriptRoot '..\..\..')).Path } else { $null }
+
 # Status lines go through silent-log (loaded by the setup entry point; load
 # it here when run alone, plain Write-Host fallback when it is missing)
 if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
-    $silentLogPath = if ($PSScriptRoot) { Join-Path $PSScriptRoot '..\..\..\tools\silent-log\silent-log.ps1' }
+    $silentLogPath = if ($repoRoot) { Join-Path $repoRoot 'tools\silent-log\silent-log.ps1' }
     if ($silentLogPath -and (Test-Path -LiteralPath $silentLogPath)) { . $silentLogPath }
     if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
         function Write-LogConsole([string]$Module, [string]$Msg) { Write-Host $Msg }
@@ -28,13 +30,13 @@ $ErrorActionPreference = 'Stop'
 
 $claudeHome = "$HOME\.claude"
 $settingsPath = "$claudeHome\settings.json"
-$sourcePath = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..\.claude\settings.template.json')).Path
+$sourcePath = (Resolve-Path (Join-Path $repoRoot '.claude\settings.template.json')).Path
 # Repo root with forward slashes, the form Claude Code documents for paths
-$repoPath = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..')).Path.Replace('\', '/')
+$repoPath = $repoRoot.Replace('\', '/')
 # Claude Code has no installer step here; its shared rules are applied by this step
 . (Join-Path $PSScriptRoot 'lib-agent-rules.ps1')
 . (Join-Path $PSScriptRoot 'lib-addon.ps1')
-. (Join-Path $PSScriptRoot '..\..\..\tools\shared\lib-python.ps1')
+. (Join-Path $repoRoot 'tools\shared\lib-python.ps1')
 
 # Global settings check first: empty home gets a CLAUDE.md import of the
 # repo copy; an existing home keeps its keys (the template is merged below)
@@ -63,7 +65,7 @@ $source = Read-JsonFile $sourcePath
 if (-not $source) { throw "No settings in $sourcePath" }
 
 # Install the guard hook script and point the source hooks at it
-$guardSource = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..\tools\claude-hooks\claude-guard.py')).Path
+$guardSource = (Resolve-Path (Join-Path $repoRoot 'tools\claude-hooks\claude-guard.py')).Path
 $guardDir = Join-Path $claudeHome 'hooks'
 $guardPath = Join-Path $guardDir 'claude-guard.py'
 $guardChanged = $false
@@ -247,12 +249,12 @@ if (-not $baseUrl -and (Test-Path $envFile)) {
         if ($line -match '^FREELLMAPI_BASE_URL=(.+)$') { $baseUrl = $Matches[1].Trim() }
     }
 }
-. (Join-Path $PSScriptRoot '..\..\_shared\lib-sdk-prefix.ps1')
+. (Join-Path $repoRoot 'devices\_shared\lib-sdk-prefix.ps1')
 if ($baseUrl -and $baseUrl.Contains('<synology>')) { $baseUrl = $baseUrl.Replace('<synology>', (Get-SdkPrefix $repoPath)) }
 if (-not $baseUrl) { $baseUrl = Read-Host 'FREELLMAPI_BASE_URL' }
 $token = $env:FREELLMAPI_AUTH_TOKEN
 if (-not $token) {
-    $getSecret = Join-Path $PSScriptRoot '..\..\..\tools\bw-session\Get-SilentSecret.ps1'
+    $getSecret = if ($repoRoot) { Join-Path $repoRoot 'tools\bw-session\Get-SilentSecret.ps1' }
     if (Test-Path $getSecret) { . $getSecret; $token = Get-SilentSecret -Name 'FREELLMAPI_AUTH_TOKEN' }
 }
 if (-not $token) { $token = Read-Host 'FREELLMAPI_AUTH_TOKEN' }

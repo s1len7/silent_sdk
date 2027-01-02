@@ -15,8 +15,9 @@ $ErrorActionPreference = 'Stop'
 $InformationPreference = 'Continue'
 $script:EnvPath = $EnvPath
 $script:SlackApiBase = 'https://slack.com/api'
-. (Join-Path (Resolve-Path (Join-Path $PSScriptRoot '..\..\..\..')).Path 'tools\silent-log\silent-log.ps1')
-. (Join-Path (Resolve-Path (Join-Path $PSScriptRoot '..\..\bw-session')).Path 'Get-SilentSecret.ps1')
+$repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..\..')).Path
+. (Join-Path $repoRoot 'tools\silent-log\silent-log.ps1')
+. (Join-Path $repoRoot 'tools\bw-session\Get-SilentSecret.ps1')
 
 function Get-HermesBotToken {
     $token = Get-SilentSecret -Name 'HERMES_SLACK_BOT_TOKEN' -EnvPath $script:EnvPath

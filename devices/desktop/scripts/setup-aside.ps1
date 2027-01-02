@@ -5,16 +5,18 @@
 #   -CheckOnly : 설치하지 않고 설치 상태만 보고한다
 param([switch]$CheckOnly)
 
+$repoRoot = if ($PSScriptRoot) { (Resolve-Path (Join-Path $PSScriptRoot '..\..\..')).Path } else { $null }
+
 $ErrorActionPreference = 'Stop'
-$heartbeatLib = Join-Path $PSScriptRoot '..\..\..\tools\shared\lib-heartbeat.ps1'
+$heartbeatLib = if ($repoRoot) { Join-Path $repoRoot 'tools\shared\lib-heartbeat.ps1' }
 if (Test-Path -LiteralPath $heartbeatLib) { . $heartbeatLib }
-$pythonLib = Join-Path $PSScriptRoot '..\..\..\tools\shared\lib-python.ps1'
+$pythonLib = if ($repoRoot) { Join-Path $repoRoot 'tools\shared\lib-python.ps1' }
 if (Test-Path -LiteralPath $pythonLib) { . $pythonLib }
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
 # Status lines go through silent-log (fallback keeps standalone run working)
 if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
-    $silentLogPath = if ($PSScriptRoot) { Join-Path $PSScriptRoot '..\..\..\tools\silent-log\silent-log.ps1' }
+    $silentLogPath = if ($repoRoot) { Join-Path $repoRoot 'tools\silent-log\silent-log.ps1' }
     if ($silentLogPath -and (Test-Path -LiteralPath $silentLogPath)) { . $silentLogPath }
     if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
         function Write-LogConsole([string]$Module, [string]$Msg) { Write-Information "[$Module] $Msg" -InformationAction Continue }
@@ -136,7 +138,7 @@ function Add-AsideProjectWorkspace {
         Write-SetupLog 'project workspace: no state.db yet (first run pending), skipped'
         return
     }
-    $workspace = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..\..\..')).Path
+    $workspace = $repoRoot
     $python = Resolve-PythonExe
     if (-not $python) {
         Write-SetupLog 'project workspace: python not found, silent_sdk registration skipped'

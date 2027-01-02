@@ -5,10 +5,12 @@
 # Run as admin, after the Node.js step (setup-nodejs.ps1).
 # Docs: https://github.com/vercel-labs/agent-skills, https://github.com/supabase/agent-skills
 
+$repoRoot = if ($PSScriptRoot) { (Resolve-Path (Join-Path $PSScriptRoot '..\..\..')).Path } else { $null }
+
 # Status lines go through silent-log (loaded by the setup entry point; load
 # it here when run alone, plain Write-Host fallback when it is missing)
 if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
-    $silentLogPath = if ($PSScriptRoot) { Join-Path $PSScriptRoot '..\..\..\tools\silent-log\silent-log.ps1' }
+    $silentLogPath = if ($repoRoot) { Join-Path $repoRoot 'tools\silent-log\silent-log.ps1' }
     if ($silentLogPath -and (Test-Path -LiteralPath $silentLogPath)) { . $silentLogPath }
     if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
         function Write-LogConsole([string]$Module, [string]$Msg) { Write-Host $Msg }
@@ -25,7 +27,6 @@ New-Item -ItemType Directory -Force $logDir | Out-Null
 $env:DISABLE_TELEMETRY = '1'
 $env:DO_NOT_TRACK = '1'
 
-$repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..')).Path
 $skills = @(
     @{ Source = 'vercel-labs/agent-skills'; Name = 'web-design-guidelines' }
     @{ Source = 'vercel-labs/agent-skills'; Name = 'vercel-react-best-practices' }
