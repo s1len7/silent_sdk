@@ -6,10 +6,10 @@
 
 | 순서 | 문서 | 무엇이 있나 |
 | --- | --- | --- |
-| 1 | [AGENTS.md](../../AGENTS.md) | 최상위 원칙 · 작업 경계 · 문서 라우팅 (항상 먼저) |
+| 1 | [AGENTS.md](../../AGENTS.md) | 최상위 원칙 · 절대 금지 · 승인 경계 · 핵심 라우팅 (항상 먼저) |
 | 2 | [CONTRIBUTING.md](../../CONTRIBUTING.md) | 3분 온보딩: 클론 · 테스트 · 브랜치/PR 흐름 · 로컬 검사 |
 | 3 | [runtime-requirements.md](runtime-requirements.md) | 런타임·도구 요구사항 단일 정본 (Python 3.12+, ShellCheck, PSScriptAnalyzer, `gh` 등) |
-| 참고 | [SOUL.md](../../SOUL.md) · [IDENTITY.md](../../IDENTITY.md) · [SECURITY.md](../../SECURITY.md) | 공통 페르소나 · 정체성 · 보안 경계 |
+| 참고 | [SOUL.md](../../SOUL.md) · [IDENTITY.md](../../IDENTITY.md) · [USER.md](../../USER.md) · [TOOLS.md](../../TOOLS.md) · [SECURITY.md](../../SECURITY.md) | 공통 페르소나 · 정체성 · 사용자 협업 선호 · 도구 규칙 · 보안 경계 |
 | 전체 지도 | [docs/README.md](../README.md) · [llms.txt](../../llms.txt) | 문서 전체 목차 · 자동 생성 색인 |
 
 - 시스템 구조는 [overview-diagram.md](../architecture/overview-diagram.md), 최근 변경 요약은 [CHANGELOG.md](../../CHANGELOG.md)를 본다.

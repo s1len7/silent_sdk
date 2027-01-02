@@ -33,6 +33,8 @@
 
 에이전트 자산은 성격에 따라 `.agents/`(표준 위치)·`.silent/`(저장소 전용 설정 원본)·`docs/`(사람 문서·설계 근거·가이드)로 나뉜다.
 
+- 최상위 규칙·경계·핵심 라우팅: [AGENTS.md](../AGENTS.md)
+- 공통 성격·정체성·사용자 협업 선호·도구 규칙: [SOUL.md](../SOUL.md) · [IDENTITY.md](../IDENTITY.md) · [USER.md](../USER.md) · [TOOLS.md](../TOOLS.md) · [SECURITY.md](../SECURITY.md)
 - 에이전트 작업 공간(`.agents/`): [.agents/README.md](../.agents/README.md)
 - 실행 절차(스킬): `.agents/skills/` ([목차](../.agents/skills/README.md))
 - 규칙(`How`): `.silent/rules/` ([목차](../.silent/rules/README.md))

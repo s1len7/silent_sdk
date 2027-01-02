@@ -1,6 +1,6 @@
 # 장비 작업·AI 모델·저장소 구조·셋업 규칙 (How)
 
-> 이 문서는 루트 `AGENTS.md`의 **5. 장비 작업·AI 모델** 및 **6. `silent_sdk` 구조·셋업**에 대한 상세 절차다. 충돌하면 `AGENTS.md`를 따르고 충돌 내용을 사용자에게 보고한다.
+> 이 문서는 루트 `AGENTS.md`의 장비 작업·AI 모델·`silent_sdk` 구조·셋업에 대한 상세 절차 정본이다. 충돌하면 `AGENTS.md`를 따르고 충돌 내용을 사용자에게 보고한다.
 
 ## 1. 장비 작업 방식
 
@@ -21,6 +21,7 @@
 - **원격·장비**: 수정 정본은 `~\silent_sdk`@desktop (수정 후 `git status` 확인). 모든 에이전트는 `~/silent_sdk`에서만 작업(없으면 클론, 작업 전 `git fetch origin main`, 복사본 금지, 불가 시 예외 보고). 내부망 우선(실패 시 Tailscale). SSH 설치 후 새 세션 PATH 확인, 명령 진단(설치 → PATH → 권한), 설정 API UTF-8 검증, 테스트 산출물 청소.
 - **능동적 자동화의 원칙**: 지시를 한 번 처리하는 데서 멈추지 말고, 반복 가능한 업무는 스크립트·예약 실행(예약 작업·스케줄러)·감시(웹훅·모니터링) 중 업무에 맞는 형태로 자동화할 것. 매번 사용자 확인을 요구하는 수동 처리로 남기지 말고, 자동화가 불가능하면 사유와 다음 자동화 방안을 기록·보고할 것. 자동화 생성은 승인 범위 안에서 하고, 사용자가 반복 실행을 명시 승인하지 않은 상태 변경·삭제·결제·권한 변경의 확인 절차는 없애지 말 것.
 - **수동 설정 자동화·기록**: 장비 설정을 수동으로 바꿔 문제를 해결하면, 같은 턴에 스크립트로 자동화하거나 자동화가 안 되면 README에 수동 설정으로 기록할 것. 설명만 남기고 끝내지 말 것.
+- **에이전트별 동기화**: 클라우드·VM 작업 후 로컬 장비 정본 동기화 규칙은 각 장비 `AGENTS.md`를 따른다(예: [muse.md](agents/muse.md)).
 
 ## 2. AI 모델 선택
 
@@ -39,6 +40,7 @@
 - **데이터 제공 정책이 있는 에이전트**: Junie·Cline·Freebuff처럼 데이터 제공 정책이 있는 에이전트에게는 비공개·민감 자료를 보내지 말고 공개·무위험 자료만 보낸다.
 - **채팅 첨부 파일**: 채팅 브리지는 첨부 파일의 이름·종류·크기·URL을 모델 프롬프트에 붙여 전달하므로 첨부 URL이 모델 제공자에게도 전달된다. 비밀값·개인정보가 든 파일은 채팅 채널에 올리지 않는다.
 - **동적 선택 원칙 (하드코딩 금지)**: 셋업 시 특정 무료 모델명을 고정하지 말고, 가용 모델 목록을 실행 시점에 조회해 무료(`free` / `$0`) + 도구 호출 가능 후보 중 위 우선순위 1위를 선택한다([free-model-check 스킬](../../.agents/skills/free-model-check/SKILL.md)). 목록 조회 API/명령이 없는 CLI만 현재 확인된 무료 1위 + 재확인 주석을 폴백으로 둔다.
+- **사용량 관리**: 종료일이 있는 에이전트부터 소모하고, 토큰 소모가 큰 에이전트는 폴링을 멈추고 재개를 예약한다. 어느 에이전트·모델이 해당하는지는 [에이전트 프로파일 정본](../../docs/architecture/agent-profiles.md)에서 관리한다.
 
 ## 위임·모니터링
 
@@ -52,6 +54,8 @@
 - 새 장비 추가 시 `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `README.md`를 만들고 루트 `README.md` 목록·구조·`## 전체 설치`에 반영할 것
 - 규칙은 모든 폴더에서 `AGENTS.md`에 쓸 것. 하위 폴더 `AGENTS.md` 첫 줄에는 상위·형제 `AGENTS.md`를 일반 링크로 적고, `@경로` 불러오기는 `AGENTS.md`에 쓰지 않을 것
 - `CLAUDE.md`와 `GEMINI.md`에는 불러오기만 두고 두 파일 내용을 같게 유지할 것 (`@./AGENTS.md` + 상위·형제 `AGENTS.md`, 루트 제외)
+- **설치 위치 명시**: 장비 문서에 다른 장비에 설치한 구성 요소를 적을 때는 설치한 장비를 절 제목과 첫 줄에 명시하고, 이 장비에 설치한 것처럼 읽히지 않게 할 것
+- **장비 사양 출처**: 장비 사양 조사는 공식 페이지(제조사·판매사 공식 안내)만 사용해 기록하고, 비공식 자료 기반 항목은 지시자에게 보고하되 기록은 보류할 것
 - 공통 규칙 사본을 `.claude/` 같은 에이전트 전용 폴더에 만들지 말 것
 - **스킬 원본 위치**: `.agents/skills/<이름>/SKILL.md` (`.claude/`는 git 미추적, `.claude/skills`는 `.agents/skills`를 가리키는 junction)
   - frontmatter에 `name`(폴더명과 동일, 영문 소문자·숫자·`-`), `description`(쓰는 작업을 좁고 구체적으로. 넓으면 상관없는 작업에서도 본문을 불러와 토큰이 낭비됨), `metadata`(`author`·`origin`: `custom` / `adapted` / `external`, 외부·참고 시 `source` URL)를 넣고 본문은 한글로 쓸 것
@@ -61,18 +65,23 @@
   - 외부 원본을 고치지 않고 그대로 두는 스킬은 `.agents/skills/<이름>/upstream/`에 원문을, 같은 폴더의 `SKILL.md`에는 한글 진입점과 `metadata.source`를, `UPSTREAM.md`에는 출처 커밋·라이선스·검토 결과를 둘 것(`SKILL_DIR`은 `upstream/`)
   - 스킬을 쓰는 스크립트는 `.agents/skills/`가 없어도 실패하지 않게 만들 것
   - 스킬 목록(`.agents/skills/README.md`)은 `python3 tools/list-skills/list_skills.py --write`가 각 `SKILL.md` frontmatter와 `.silent/skills-lock.json`, 루트 `skills-lock.json`에서 자동 생성한다. 직접 고치지 말고 원본을 고친 뒤 다시 생성할 것(조회 `--origin`, JSON `--format json`, 최신성 `--check`)
-  - `skill-creator`는 Claude Code는 전역 플러그인 원본(`example-skills:skill-creator`), 나머지 에이전트는 저장소 공유본(`.agents/skills/skill-creator/`)을 참조할 것. 만드는 절차는 [skill-creator](../../.agents/skills/skill-creator/SKILL.md)를 따른다
+  - `skill-creator`는 Claude Code는 전역 플러그인 원본(`example-skills:skill-creator`), 나머지 에이전트는 저장소 공유본(`.agents/skills/skill-creator/`)을 참조할 것. 만드는 절차는 [skill-creator](../../.agents/skills/skill-creator/SKILL.md)를 따르며, 스킬 작성 전에 다른 에이전트의 검토를 받는다
 - 새 에이전트를 추가하거나 지침·스킬·서브에이전트·MCP 등록 구조를 바꿀 때는 [AI 에이전트 워크스페이스 문서 구조](../../docs/architecture/agent-workspace-structure.md)를 먼저 읽고 바뀐 구조를 반영할 것
 - **AI 에이전트 애드온**:
   - 에이전트 설치 모듈과 애드온 모듈을 나누고, CLI 동반 애드온(`OpenCLI`, `agent-browser` 등)은 `setup-<도구>` 모듈 하나로 묶어 중복 등록하지 말 것
   - 지침서(공통 규칙 연결)는 공용 라이브러리(`lib-agent-rules.ps1`)에 본문·대상표를 두고 각 에이전트 설치 모듈이 자기 규칙만 적용할 것
   - 전체 셋업 단계 순서: **에이전트 설치 → 애드온 → 모델 연결** (README 기능 섹션 순서도 동일하게 맞출 것)
   - 새 에이전트 추가 시 `lib-agent-rules.ps1`, 에이전트 설치 모듈, 애드온 모듈 스크립트들, 장비 `AGENTS.md` 대상 목록을 함께 갱신할 것
+- AI 에이전트 설치 스크립트(`setup-*-cli.ps1`, `setup-*-agent.ps1`) 추가 시 `lib-agent-rules.ps1`(지침서·`skills`·`FolderLinks`) 또는 명시적 제외 사유를 함께 반영할 것 (`.githooks/check-agent-registration.sh` 검사)
   - **애드온 등록 대상 정본 표**: 등록 대상은 장비 `README.md`의 `## 애드온 등록 대상 정본` 표를 따른다. 모듈을 고칠 때 표와 맞추고, 대상을 바꿀 때는 표를 먼저 고친다. 등록 여부는 설정 폴더가 아니라 실행 파일 존재로 감지하며, 설정 폴더만 있고 실행 파일이 없으면 등록을 건너뛰고 경고를 남긴다.
 
 ## 4. 전체 셋업 공통 동작 및 `README` 형식
 
 - **전체 셋업**: 스크립트는 기능별 모듈로 나누고, 재실행 시 완료 항목은 안전하게 `SKIP`(일부 누락 시 빠진 부분만 복구)하며, 하나가 실패해도 계속 진행해 끝에 `OK`/`SKIP`/`FAIL` 요약을 보여줄 것
+- **공식 배포·공통 모듈 준수**: 공식 배포와 기존 공통 모듈 패턴을 준수하고 장비별 분기를 두지 않는다. 사용자 커스텀 기본값 반영을 검토한다.
+- **설치 스크립트 등록**: 설치 스크립트(`setup-*.ps1`, `setup-*.sh`)를 추가하면 `README`와 전체 셋업 단계 목록에 동시에 반영한다 (`.githooks/check-setup-registration.sh` 검사). 같은 제품의 셋업 단계는 전체 셋업 목록에서 붙여 배치하고, 순서 규칙과 충돌하면 제품 묶음 전체를 뒤로 옮긴다.
+- **텔레메트리 차단 기본값**: 모든 설치 스크립트 추가 시 텔레메트리·분석·데이터 제공/학습·광고 차단 OFF 설정을 기본 포함하고, 불가능하면 `# Telemetry: ...` / `# Ads: ...` 확인 사유를 명시한다 (`.githooks/check-telemetry-optout.sh` 검사).
+- **셋업 모듈 검증 범위**: 정상 설치 경로만이 아니라 건너뛰어야 할 조건이 실제로 걸리는지, 다른 배포 경로(스토어 등)로 이미 설치된 경우까지 확인한다.
 - 세부 작성 기준(진입점 나열, 로그 경로, SKIP 판정·권한·PATH·환경 분기)은 [ps-setup-module 스킬](../../.agents/skills/device-setup/references/ps-setup-module.md)을 따름
 - **Linux/bash 공통 모듈 규칙**:
   - 기능 하나당 `scripts/setup_<기능>.sh` 모듈 하나로 만들고, `setup.sh`의 `modules` 목록(와일드카드 금지)과 `README.md`(`### <기능>`, `- Setup:`, `다시 실행 시:`)에 함께 추가

@@ -20,7 +20,7 @@
 - **커밋 전 로컬 검사** — 클론한 저장소 폴더에서 `git config core.hooksPath .githooks` ([.githooks/README.md](.githooks/README.md)).
 - **기여 흐름(브랜치·커밋·PR)** — [CONTRIBUTING.md](CONTRIBUTING.md). **도구 실행법** — [tools/README.md](tools/README.md).
 
-**기준 문서** — [AGENTS.md](AGENTS.md) (작성 원칙·문서 라우팅) · [SOUL.md](SOUL.md) (공통 페르소나) · [IDENTITY.md](IDENTITY.md) (정체성 사실값) · [SECURITY.md](SECURITY.md) (보안 정책·취약점 제보) · [overview-diagram.md](docs/architecture/overview-diagram.md) (시스템 아키텍처 한눈에 보기) · [docs/guides/quickstart.md](docs/guides/quickstart.md) (1분 퀵스타트) · [CHANGELOG.md](CHANGELOG.md) (최근 변경 요약) · [tools/README.md](tools/README.md) (도구 목차) · [docs/README.md](docs/README.md) (문서 전체 지도) · [assets/README.md](assets/README.md) (에셋 안내) · [TODO.md](TODO.md) (개선 작업, 완료: [TODO-archive.md](TODO-archive.md))
+**기준 문서** — [AGENTS.md](AGENTS.md) (최상위 규칙·금지·승인 경계·핵심 라우팅) · [SOUL.md](SOUL.md) (공통 페르소나) · [IDENTITY.md](IDENTITY.md) (정체성 사실값) · [USER.md](USER.md) (공개 가능한 사용자 협업 선호) · [TOOLS.md](TOOLS.md) (도구·장비 호출 규칙) · [SECURITY.md](SECURITY.md) (보안 정책·취약점 제보) · [overview-diagram.md](docs/architecture/overview-diagram.md) (시스템 아키텍처 한눈에 보기) · [docs/guides/quickstart.md](docs/guides/quickstart.md) (1분 퀵스타트) · [CHANGELOG.md](CHANGELOG.md) (최근 변경 요약) · [tools/README.md](tools/README.md) (도구 목차) · [docs/README.md](docs/README.md) (문서 전체 지도) · [assets/README.md](assets/README.md) (에셋 안내) · [TODO.md](TODO.md) (개선 작업, 완료: [TODO-archive.md](TODO-archive.md))
 
 ## 구조
 
@@ -86,11 +86,13 @@ silent_sdk/
 ├─ <a href=".vscode/README.md">.vscode/</a>                  VS Code 워크스페이스 설정 (이 저장소를 열 때만 적용)
 ├─ logs/                     설치 로그 (git에는 올라가지 않음)
 ├─ tmp/                      임시 파일
-├─ <a href="AGENTS.md">AGENTS.md</a>                 작성 원칙 (장비 공통)
+├─ <a href="AGENTS.md">AGENTS.md</a>                 최상위 규칙·금지·승인 경계·핵심 라우팅 (장비 공통)
 ├─ <a href="CLAUDE.md">CLAUDE.md</a>                 AGENTS.md를 불러옴 (<code>@./AGENTS.md</code>)
 ├─ <a href="GEMINI.md">GEMINI.md</a>                 AGENTS.md를 불러옴 (<code>@./AGENTS.md</code>)
 ├─ <a href="SOUL.md">SOUL.md</a>                     공통 페르소나 (Who)
 ├─ <a href="IDENTITY.md">IDENTITY.md</a>             공통 정체성 사실값 (Who)
+├─ <a href="USER.md">USER.md</a>                     공개 가능한 사용자 협업 선호 (Who)
+├─ <a href="TOOLS.md">TOOLS.md</a>                   도구·장비 호출 규칙·특이사항 (How)
 ├─ <a href="SECURITY.md">SECURITY.md</a>             보안 정책·취약점 제보
 ├─ <a href="CONTRIBUTING.md">CONTRIBUTING.md</a>       기여·온보딩 가이드
 ├─ <a href="CHANGELOG.md">CHANGELOG.md</a>           병합된 PR 기준 주요 변경 이력
@@ -222,7 +224,7 @@ curl -fsSL https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/imac
 ## 개발
 
 - 기여·온보딩·브랜치·PR 흐름: [CONTRIBUTING.md](CONTRIBUTING.md)
-- 작성 원칙: [AGENTS.md](AGENTS.md) 참고 (장비 전용 규칙은 각 `devices/<장비>/AGENTS.md`, CLAUDE.md·GEMINI.md는 AGENTS.md를 불러오기만 함)
+- 최상위 규칙·경계: [AGENTS.md](AGENTS.md) 참고 (장비 전용 규칙은 각 `devices/<장비>/AGENTS.md`, CLAUDE.md·GEMINI.md는 AGENTS.md를 불러오기만 함)
 - AI 에이전트 문서 구조: [docs/architecture/agent-workspace-structure.md](docs/architecture/agent-workspace-structure.md) (에이전트 문서 구조와 로딩 방식, Claude Code `.claude/` 구조를 다른 에이전트와 공통으로 쓸 수 있는 범위)
 - 정적 검사: push와 pull request마다 [.github/workflows/static-checks.yml](.github/workflows/static-checks.yml)이 bash 문법, 줄바꿈, ShellCheck, PSScriptAnalyzer, docker compose 설정을 검사함. 기존 경고는 `.github/static-checks/`의 베이스라인 파일에 있고, 새로 생긴 경고만 실패함. 베이스라인 처리 규칙은 [git-and-repo.md §3](.silent/rules/git-and-repo.md#3-수정커밋푸시ci-절차)에 있다
 - VS Code 워크스페이스 설정: [.vscode/README.md](.vscode/README.md) (이 저장소를 열 때만 적용되고 사용자 설정보다 우선)

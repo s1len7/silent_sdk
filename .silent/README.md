@@ -28,7 +28,7 @@
 ## 도구가 읽는 방법
 
 - **Claude Code**: `devices/desktop/scripts/lib-agent-rules.ps1`이 `.claude/rules`·`.claude/agents`·`.claude/output-styles` 정션을 이 폴더의 `rules/`·`agents/`·`output-styles/`로 연결한다(정션은 로컬 생성물이며 git에 올리지 않는다).
-- **그 밖의 에이전트**: 루트 [AGENTS.md](../AGENTS.md)의 문서 라우팅 표가 `.silent/rules/...`를 직접 가리킨다. `.agents/skills/`의 스킬도 `.silent/rules/`를 링크로 참조한다.
+- **그 밖의 에이전트**: 루트 [AGENTS.md](../AGENTS.md)의 핵심 라우팅 표가 [rules/README.md](rules/README.md)를, [docs/agent/README.md](../docs/agent/README.md)의 상황별 상세 라우팅 표가 `.silent/rules/...`를 직접 가리킨다. `.agents/skills/`의 스킬도 `.silent/rules/`를 링크로 참조한다.
 - 정션 소스가 `docs/agent/`에서 `.silent/`로 바뀌었으므로, 각 장비에서 셋업을 한 번 다시 실행해 정션 대상을 갱신한다.
 
 ## 두 `skills-lock.json`의 차이

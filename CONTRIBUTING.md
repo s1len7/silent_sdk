@@ -29,8 +29,9 @@ python3 -m unittest discover -s tools/silent-hub/tests
 
 | 문서 | 내용 |
 | --- | --- |
-| [AGENTS.md](AGENTS.md) | 최상위 원칙 · 문서 라우팅 · 작업 경계 (항상 먼저) |
+| [AGENTS.md](AGENTS.md) | 최상위 원칙 · 절대 금지 · 승인 경계 · 핵심 라우팅 (항상 먼저) |
 | [SOUL.md](SOUL.md) · [IDENTITY.md](IDENTITY.md) | 공통 성격 · 정체성 (`Who`) |
+| [USER.md](USER.md) · [TOOLS.md](TOOLS.md) | 공개 가능한 사용자 협업 선호 · 도구·장비 호출 규칙 |
 | [SECURITY.md](SECURITY.md) | 비밀값 처리 · 공개 저장소 경계 · 취약점 비공개 제보 |
 | [.silent/rules/README.md](.silent/rules/README.md) | 상황별 상세 규칙 (`How`) — Git · 검증 · 보고 · 로깅 등 |
 | [docs/architecture/README.md](docs/architecture/README.md) | 설계 근거 · 시스템 구조 (`Why`) — [overview-diagram.md](docs/architecture/overview-diagram.md)부터 |

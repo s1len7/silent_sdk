@@ -1,6 +1,6 @@
 #!/bin/sh
 # 헤드리스 상시 서비스가 silent-hub 감시 목록에서 빠지는 것을 막는 검사.
-# 규칙 근거는 루트 AGENTS.md "장비 작업 방식" 절.
+# 규칙 근거는 .silent/rules/device-and-setup.md §1(장비 작업 방식)과 TOOLS.md.
 # 사용법: check-tray-services.sh [저장소 루트]  (생략하면 현재 폴더)
 #
 # 검사 대상:
