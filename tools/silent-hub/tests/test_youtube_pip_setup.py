@@ -1,6 +1,6 @@
 """유튜브 위젯 Chrome 내장 자동 PiP 설정 도우미·문서 회귀 테스트.
 
-- `youtube/youtube-pip-setup.ps1`: UTF-8 BOM+CRLF, Chrome 경로·버전(내장 자동 PiP는
+- `youtube/setup-youtube-pip.ps1`: UTF-8 BOM+CRLF, Chrome 경로·버전(내장 자동 PiP는
   Chrome 134+) 확인, 공식 설정/플래그 주소 안내, `-OpenSettings`/`-OpenFlags`일 때만
   Chrome 실행(프로필·확장·디버거 조작 없음), 최소화(hidden)에는 내장 자동 PiP가
   뜨지 않는다는 안내.
@@ -15,7 +15,7 @@ from pathlib import Path
 HUB = Path(__file__).resolve().parents[1]
 YOUTUBE = HUB / "youtube"
 PLATFORM = HUB / "platform-windows"
-SETUP = YOUTUBE / "youtube-pip-setup.ps1"
+SETUP = YOUTUBE / "setup-youtube-pip.ps1"
 OPENER = PLATFORM / "open-web-widget.ps1"
 YT_README = YOUTUBE / "README.md"
 PLATFORM_README = PLATFORM / "README.md"
@@ -134,7 +134,7 @@ class YouTubePipDocumentationTest(unittest.TestCase):
         cls.platform_readme = read(PLATFORM_README)
 
     def test_readme_documents_setup_helper_and_official_sources(self):
-        self.assertIn("youtube-pip-setup.ps1", self.readme)
+        self.assertIn("setup-youtube-pip.ps1", self.readme)
         self.assertIn("chrome://settings/content/autoPictureInPicture", self.readme)
         self.assertIn(
             "chrome://flags/#auto-picture-in-picture-on-window-occluded",
@@ -178,7 +178,7 @@ class YouTubePipDocumentationTest(unittest.TestCase):
             self.assertIn(pushed, self.readme)
 
     def test_platform_readme_links_setup_helper(self):
-        self.assertIn("../youtube/youtube-pip-setup.ps1", self.platform_readme)
+        self.assertIn("../youtube/setup-youtube-pip.ps1", self.platform_readme)
         self.assertIn("자동 PiP (Chrome 내장)", self.platform_readme)
 
 
