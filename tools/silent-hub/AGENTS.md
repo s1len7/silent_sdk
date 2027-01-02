@@ -87,6 +87,7 @@ README는 비개발자 표현으로 쓰고, 기술적인 내용은 이 문서에
 - 메뉴: 다시 만들 때 기존 항목을 `Dispose()`한 뒤 비웁니다. `Clear()`만 하면 같은 종류의 누수가 생깁니다.
 - 프로세스: `tools/silent-hub/silent-hub.lock` 파일을 `FileShare.None`으로 열어 잠금을 프로세스 수명 동안 유지합니다. 두 번째 실행은 `System.IO.IOException`을 잡아 바로 종료합니다.
 - 이름 있는 뮤텍스(`Local\...`)를 쓰지 않습니다. 로그온 세션 범위라 SSH 세션에서 띄운 중복 실행이 화면 세션의 인스턴스를 보지 못해 종료되지 않는 것을 실측했습니다.
+- TUI 창 싱글톤(`tray-status.ps1` `Open-Tui`·`Show-TuiWindow`·`Set-TuiWindowCentered`·`Invoke-TuiWindowForeground`): 이미 실행 중이면 새 콘솔을 띄우지 않고 `Show-TuiWindow`가 최소화(`IsIconic`)일 때만 `SW_RESTORE`(9)로 동기 복원한 뒤, `Set-TuiWindowCentered`가 새 창과 이미 떠 있는 창 모두 1번 메인모니터 `WorkingArea` 정중앙으로 현재 크기를 유지한 채 이동(`SetWindowPos`, `SWP_NOZORDER|SWP_NOACTIVATE=0x0014`; 최대화 창은 `IsZoomed`면 건드리지 않고 `tui center skipped (maximized)` 로그만 남김)하고, `Invoke-TuiWindowForeground`가 `SetForegroundWindow`를 먼저 시도한 뒤 실패하면 `AttachThreadInput`+`BringWindowToTop`+`SetForegroundWindow` 폴백(Alt 키 주입 없음, 끝나면 입력 큐 분리)으로 재시도해 결과를 `tui focused pid=` 또는 `WARN tui focus failed pid=`로 남깁니다. 창 핸들이 0이면 새 창을 띄우지 않고 `tui alive but window handle is 0, skip relaunch` 로그만 남깁니다. `ShowWindowAsync`(비동기 복원)는 복원 직후 창 사각형이 최소화 좌표로 읽힐 수 있어 쓰지 않습니다.
 - 종료 시 타이머, 이벤트 감시기, NotifyIcon, 메뉴, 캐시 아이콘, 잠금을 모두 정리합니다.
 
 ## 갱신 방식
