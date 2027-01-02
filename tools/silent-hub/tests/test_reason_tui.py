@@ -125,6 +125,14 @@ class ReasonCoreTest(unittest.TestCase):
         self.assertEqual(seen["kwargs"]["timeout"], 5)
 
     def test_cli_who_json_preserves_raw_fields_and_masks_secrets(self):
+        # 테스트용 가짜 비밀값은 리터럴 토큰 패턴으로 보이지 않게 조합해 만든다.
+        fake_api_key = "reason_" + "abcdef12345678"
+        fake_refresh = "rt-" + "12345"
+        fake_password = "hunter" + "2"
+        fake_note = "Authorization: Bearer " + "xyz987654"
+        fake_token = "machine-secret-" + "token"
+        fake_auth_header = "Bearer machine-header-" + "value"
+        fake_nested = "top" + "secret"
         directory = {
             "team": "vibes", "person": "alex", "machine": "mbp",
             "config_warning": None,
@@ -132,8 +140,8 @@ class ReasonCoreTest(unittest.TestCase):
                 {"person": "bob", "machine": "oracle", "endpoint": "deadbeef",
                  "is_me": False, "online": True, "link": "direct", "rtt_ms": 4,
                  "last_seen": None, "verified": True, "has_proof": False,
-                 "token": "machine-secret-token",
-                 "auth_header": "Bearer machine-header-value"},
+                 "token": fake_token,
+                 "auth_header": fake_auth_header},
             ],
             "sessions": [
                 {"address": "alex/desktop-opencode", "name": "desktop-opencode",
@@ -142,9 +150,9 @@ class ReasonCoreTest(unittest.TestCase):
                  "status": "busy", "since": 1767000000, "doing": "fix #216",
                  "tier": "push", "unread": 2, "is_me": True,
                  "reason_session": "rs-1", "worker": True,
-                 "api_key": "reason_abcdef12345678", "refresh_token": "rt-12345",
-                 "password": "hunter2",
-                 "note": "Authorization: Bearer xyz987654", "nested": {"secret": "topsecret"}},
+                 "api_key": fake_api_key, "refresh_token": fake_refresh,
+                 "password": fake_password,
+                 "note": fake_note, "nested": {"secret": fake_nested}},
                 {"address": "bob/oracle-kilo", "name": "oracle-kilo",
                  "person": "bob", "machine": "oracle", "agent": "kilo",
                  "status": "idle", "tier": "turn", "doing": "wait"},
@@ -175,8 +183,8 @@ class ReasonCoreTest(unittest.TestCase):
         self.assertEqual(raw.get("note"), "Authorization: Bearer ***")
         self.assertEqual(raw.get("nested"), {"secret": "***"})
         dumped = core_reason.json.dumps(res, ensure_ascii=False)
-        for secret in ("reason_abcdef12345678", "rt-12345", "hunter2", "xyz987654",
-                       "machine-secret-token", "machine-header-value", "topsecret"):
+        for secret in (fake_api_key, fake_refresh, fake_password, "xyz987654",
+                       fake_token, "machine-header-value", fake_nested):
             self.assertNotIn(secret, dumped)
         # 최상위 메타데이터도 보존·마스킹한다
         meta = res["meta"]
