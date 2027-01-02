@@ -65,3 +65,12 @@ metadata:
 - TV·Fire TV 주소는 IP를 쓰지 않고 호스트명(`lg-tv-43`, `lg-tv-32`, `fire-tv-room1`)을 쓴다. 이름 등록(AdGuard 재작성)과 공유기 DHCP 고정 예약을 함께 맞춘다.
 - LG webOS TV는 꺼진 상태에서 `media_player.turn_on`만으로 켜지지 않는다. 통합 옵션에 켜기 동작(`turn_on_action`, Wake-on-LAN)이 없으면 HA 로그에 "no turn on action is configured"가 찍히고 명령이 무효가 된다(2026-12-27 방2 32인치 확인). 켜기 동작은 통합 옵션이 아니라 기기 트리거 자동화로 붙인다: 트리거 `platform: device`, `domain: webostv`, `type: webostv.turn_on`(`turn_on`만 쓰면 자동화가 비활성화된다), 동작은 Wake-on-LAN 패킷 전송. 안 켜지면 로그에서 이 문구부터 확인한다. MAC은 HA 기기 레지스트리(`core.device_registry`)의 connections에서 찾는다.
 - TV 브라우저 자동 로그인(`trusted_networks`)이 안 되면 순서대로 확인한다(2026-12-27 Fire TV·SHIELD): ① 사용자가 여러 명이면 `trusted_users`에 주소별 사용자 ID 지정이 필요하다. ② `auth_providers`는 시작 때만 읽히므로 `homeassistant/restart` 서비스가 아니라 컨테이너 재시작이 필요하다. ③ http `trusted_proxies`에 내부망 전체(예: `192.168.0.0/16`)가 있으면 그 안의 기기 주소가 "프록시 주소"로 거부돼 자동 로그인이 조용히 막힌다. 프록시 범위는 로컬·도커만 남긴다. ④ 검증은 `curl -H "X-Forwarded-For: <기기 주소>" http://127.0.0.1:8123/auth/providers`에 `trusted_networks`가 나오는지 본다. ⑤ 방2 32인치 TV 내장 브라우저는 오래돼 HA 화면이 "this browser is no longer supported"로 안 뜬다. Fire TV·SHIELD 브라우저를 쓴다.
+
+## 기가지니3 스피커 (pi4·YAACC 두 경로)
+
+- 기가지니3(ki1100 추정)는 블루투스 스피커로만 쓰고, 기가지니에는 아무것도 설치하지 않는다. 블루투스는 한 번에 한 기기만 연결되므로 실제로 소리 나는 쪽은 연결된 쪽이다.
+- pi4 경로: pi4-display 블루투스 + DLNA 렌더러(gmediarender) 다리, HA 엔티티 `media_player.bluetooth_speaker` (2027-01-01 실측).
+- YAACC 경로: A25(SM-A256N)에 YAACC 6.1.0 설치, 렌더러(UPnP server)를 켜면 HA `dlna_dmr`로 `media_player.yaacc`가 발견·추가된다. A25-기가지니3 블루투스 페어링 후 HA TTS 재생을 실기로 확인했다 (2027-01-02). YAACC UPnP server 토글이 꺼져 있으면 렌더러에 AVTransport가 없어 HA가 `play_media` 미지원으로 거부하므로, 재생 실패 시 토글부터 확인한다.
+- 시계알람 자동화(`alarm_ringing_notify`) 대상에 pi4와 YAACC 둘 다 포함돼 있다 (2027-01-02).
+- 2027-01-02 YAACC 시험 중 pi4 재연결 서비스(`bluetooth-speaker-reconnect`)를 중지한 상태이며, 복구 여부는 미정이다.
+
