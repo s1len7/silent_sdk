@@ -178,6 +178,7 @@
 - [list-skills](tools/list-skills/README.md): list-skills
 - [m11](tools/m11/README.md): m11
 - [m11-opentui](tools/m11-opentui/README.md): m11-opentui
+- [message-format](tools/message-format/README.md): message-format
 - [migrate-tools-layout](tools/migrate-tools-layout/README.md): migrate-tools-layout
 - [quick-tunnel](tools/quick-tunnel/README.md): quick-tunnel
 - [repo-doctor](tools/repo-doctor/README.md): repo-doctor
