@@ -576,6 +576,8 @@ def make_handler(config_path, token, auth_path, port=None, repo_root=None, macro
                     frame_no = 0
                 try:
                     view = (query.get("view") or ["screensaver"])[0]
+                    # 지금 보고 있는 웹 탭을 기록한다(그 탭만 상태 폴링 활성화).
+                    tui_page.note_view_request(view)
                     fw, fh = num("w", 78), num("h", 24)
                     minimized = (query.get("min") or ["0"])[0] == "1"
                     focused = (query.get("focus") or ["1"])[0] != "0"

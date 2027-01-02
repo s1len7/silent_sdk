@@ -26,7 +26,7 @@ README는 비개발자 표현으로 쓰고, 기술적인 내용은 이 문서에
 
 ## 공용 코어 모듈 구조
 
-- `core.py`는 진입점·재수출 파사드다. 구현은 책임별 `core_config.py`(경로·메타·설정 IO)·`core_update.py`(버전·업데이트)·`core_status.py`(프로세스·작업·포트·SSH·스냅샷, `_lock`/`_cache`)·`core_service.py`(시작/중지)·`core_scrcpy.py`(scrcpy 폰 목록 조회·연결, `shell=False`·시리얼 검증·캐시)·`core_reason.py`(Reason Network 팀 상태, 로컬 CLI/MCP만·회전형 `refresh_token` 미호출·캐시)·`core_voice.py`(음성 상태·진단·캡션·레벨)·`core_voice_backend.py`(음성 백엔드 전환)·`core_net.py`(페어링 주소·agent-bridge 채팅)·`core_chat.py`(Nexus 채팅 로그 JSONL 영속화·마스킹·조회)·`core_tui_settings.py`(테마·전환키·앱 쉘·채팅 높이·Settings)에 나뉘고, `core.py`가 모든 공개/비공개 이름을 그대로 재수출한다. 외부·웹·테스트는 계속 `core.<이름>`을 쓴다.
+- `core.py`는 진입점·재수출 파사드다. 구현은 책임별 `core_config.py`(경로·메타·설정 IO)·`core_update.py`(버전·업데이트)·`core_status.py`(프로세스·작업·포트·SSH·스냅샷, `_lock`/`_cache`)·`core_service.py`(시작/중지)·`core_scrcpy.py`(scrcpy 폰 목록 조회·연결, `shell=False`·시리얼 검증·캐시)·`core_reason.py`(Reason Network 팀 상태, 로컬 CLI/MCP만·회전형 `refresh_token` 미호출·캐시)·`core_voice.py`(음성 상태·진단·캡션·레벨)·`core_voice_backend.py`(음성 백엔드 전환)·`core_net.py`(페어링 주소·agent-bridge 채팅)·`core_chat.py`(Nexus 채팅 로그 JSONL 영속화·마스킹·조회)·`core_tui_settings.py`(테마·전환키·앱 쉘·채팅 높이·Settings)·`core_refresh.py`(탭별 실시간 갱신 주기 정책)에 나뉘고, `core.py`가 모든 공개/비공개 이름을 그대로 재수출한다. 외부·웹·테스트는 계속 `core.<이름>`을 쓴다.
 - Nexus 채팅 로그의 정본은 `core_chat.py`와 `tmp/nexus-chat.jsonl`이다. TUI(`tui.py`)와 웹 서버(`monitor-server.py`·`web/tui_page.py`), `GET /api/chat`이 모두 같은 저장소를 쓰고, 넣기 전·읽을 때 비밀값/토큰을 `mask_chat_secrets`로 가린다. 화면별 메모리 목록을 따로 영속화하지 말고 `core.chat_log_append`·`chat_log_load`·`chat_log_lines`를 거친다.
 - 하위 `core_*.py`는 다른 하위 모듈의 함수나 기본 경로(`HERE`)를 호출할 때 `core` 파사드를 호출 시점에(`_core()`) 거친다. 그래서 테스트가 `core.list_processes`·`core.stop_service`·`core.HERE`·`core.read_voice_level` 등을 몽키패치해도 예전처럼 동작한다.
 
@@ -83,6 +83,9 @@ README는 비개발자 표현으로 쓰고, 기술적인 내용은 이 문서에
 
 ## 갱신 방식
 
+- **TUI·웹 탭별 실시간 갱신 정책의 정본은 `core_refresh.py`다**(`VIEW_REFRESH_SECONDS`·`view_refresh_seconds`·`view_needs_status`·`view_overview_max_age`·`refresh_due`). 탭별 주기는 Nexus 3초, Services 2초, Agents 2.5초, SSH·Tasks·Reason·Phones 5초이고 Storage·M11·Macros·Settings는 상태 폴링을 하지 않는다(None).
+- **보이는 탭만 활성 갱신**: TUI는 지금 보이는 탭만 그 주기로 배경 상태 폴링을 돌리고(안 보는 탭으로 바뀌면 그 탭의 폴링은 멈춘다), Reason·Phones는 프레임이 자체 캐시(TTL 5초)를 읽을 때 백그라운드 갱신을 시작한다. 웹은 `/api/frame`이 기록한 현재 탭(`note_view_request`→`active_view`, 마지막 요청 15초 뒤 없음)만 탭별 주기로 스냅샷을 갱신하고, 같은 ANSI 프레임은 다시 쓰지 않는다(`lastAnsi`).
+- **로컬 파일·로그 즉시 반영**: `ssh-status.json`은 `read_ssh_status`가 mtime·크기로 캐시해 파일이 바뀌면 즉시 다시 읽고, `tmp/logs` 로그 꼬리는 프레임마다 읽는다. **폴링 필수 소스**(SSH·Tasks·Reason·Phones·Agents)·overview는 짧은 주기 + 백그라운드 비동기 조회 + 캐시 즉시 표시를 쓰고 overview 허용 나이는 Agents 2.5초, 그 밖은 5초(`AGENTS_OVERVIEW_SECONDS`·`OVERVIEW_CACHE_SECONDS`)다(force 미지정 기본 캐시는 10초 유지).
 - 기본은 이벤트 방식입니다. 감시 대상 프로세스가 뜨거나 죽으면 WMI 이벤트로 바로 갱신합니다.
 - 검증 폴링을 주기마다 한 번씩 합니다. 간격은 `tray-config.json`의 `pollSeconds`로 바꾸고 기본값은 60초, `0`이면 폴링을 끕니다. 값을 바꾸면 다음 주기부터 반영됩니다.
 - 설정 파일은 갱신할 때마다 다시 읽으므로, `services`에 항목을 추가하면 다음 폴링부터 표시됩니다. 프로세스 이름이 새 종류인 서비스를 추가한 경우에만 이벤트 감시를 위해 트레이 재시작이 필요합니다.

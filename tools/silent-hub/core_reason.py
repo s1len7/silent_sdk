@@ -15,7 +15,8 @@ import threading
 import time
 from pathlib import Path
 
-REASON_CACHE_SECONDS = 15.0
+# 캐시 TTL 5초: core_refresh의 Reason 탭 갱신 주기(5초)와 맞춘다.
+REASON_CACHE_SECONDS = 5.0
 REASON_TIMEOUT_SECONDS = 5
 CREATE_NO_WINDOW = 0x08000000  # Windows pythonw에서 콘솔 창을 띄우지 않는다
 MAX_MEMBERS = 200
