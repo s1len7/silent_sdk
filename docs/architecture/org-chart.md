@@ -91,3 +91,13 @@ flowchart TB
 | 2층 (매핑) | 팀원 | 나머지 에이전트 | CLI·클라우드 에이전트 (`Copilot CLI` 포함) | `~/silent_sdk`에서 작업 수행, 근거 기반 `[착수/중간/최종보고]` 제출 ([상세 프로파일·한도·모바일](agent-profiles.md)) |
 
 > 부팀장 응답 불가·토큰 소진 시 팀장이 부팀장 1차 취합과 기획·구현까지 차순위 대행한다.
+
+## 실행 장비 메모 — 노트북 `550xda`
+
+팀원 분류의 네이티브 로컬 CLI가 도는 장비 하나로, 세부 사양·셋업 정본은 [devices/550xda/README.md](../../devices/550xda/README.md)다.
+
+| 장비 폴더 | 기기 | OS | 설치된 CLI·에이전트 | 셋업 정본 |
+| --- | --- | --- | --- | --- |
+| `550xda` | Samsung 550XDA (Celeron 6305 · RAM 8GB · NVMe 128GB + SATA SSD 256GB) | Windows 10 Pro Education (64-bit) | `OpenCode`(`generic-windows` lite 프로필 포함) · `Kilo`(Reason Network 팀 합류) | [devices/550xda/README.md](../../devices/550xda/README.md) |
+
+- 셋업 구성: `generic-windows` lite 프로필 + Tailscale + Node.js + Kilo + Wake-on-LAN + 최적화 + 자동로그인 + Reason Network + TailRemote(원격 데스크톱 호스트).

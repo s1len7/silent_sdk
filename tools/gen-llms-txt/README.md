@@ -1,6 +1,6 @@
 # gen-llms-txt
 
-`silent_sdk`의 핵심 지침·규칙·스킬·아키텍처·가이드·도구 목차를 한 장의 `llms.txt`로 자동 생성하고, GitHub Pages 정적 페이지(`docs/index.html`)를 저장소 정본 문서에서 생성하는 도구 모음이다.
+`silent_sdk`의 핵심 지침·규칙·에이전트 설정(`.silent/agents`·`output-styles`·`memory`)·스킬·아키텍처·가이드·도구 목차를 한 장의 `llms.txt`로 자동 생성하고, GitHub Pages 정적 페이지(`docs/index.html`)를 저장소 정본 문서에서 생성하는 도구 모음이다.
 
 | 파일 | 역할 |
 | --- | --- |
