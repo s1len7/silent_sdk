@@ -11,6 +11,7 @@ Important:
   All other actions (`--send`, `--edit`, `--delete`, `--cleanup`, `--pin`, `--unpin`, `--react`,
   `--typing`, `--file`, `--photo`, `--commands`) are safe to run from multiple hosts.
 """
+# message-format-exception: split-only helper; send_message keeps the caller-supplied text unchanged
 import argparse
 import json
 import mimetypes
@@ -23,6 +24,10 @@ import sys
 import time
 import urllib.request
 import uuid
+
+# 공용 메시지 양식 모듈(tools/message-format)을 불러온다
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3] / "message-format"))
+import message_format  # noqa: E402
 
 UNIFIED_KEYS = (
     "TELEGRAM_BOT_TOKEN",
@@ -178,21 +183,7 @@ def split_text(text, limit=4096):
     """Split text into chunks of at most limit chars, preferring newline boundaries."""
     if len(text) <= limit:
         return [text]
-    chunks = []
-    remaining = text
-    while remaining:
-        if len(remaining) <= limit:
-            chunks.append(remaining)
-            break
-        cut = remaining.rfind("\n", 0, limit + 1)
-        if cut <= 0:
-            cut = limit
-            chunks.append(remaining[:cut])
-            remaining = remaining[cut:]
-        else:
-            chunks.append(remaining[:cut])
-            remaining = remaining[cut + 1:]
-    return chunks
+    return message_format.split_message(text, limit, boundary="newline", drop_blank=False)
 
 
 def send_message(text, chat_id=None, token=None, env_file=None, timeout=30,

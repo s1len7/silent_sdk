@@ -120,9 +120,10 @@ class SourceScanTest(unittest.TestCase):
         )
         self.assertEqual([], checker.check_source(source, "tools/example/mentions.py"))
 
-    def test_legacy_silent_hub_is_allowlisted(self):
+    def test_silent_hub_is_checked_after_migration(self):
         source = 'BROADCAST = "@everyone announcement"\n'
-        self.assertEqual([], checker.check_source(source, "tools/silent-hub/agent-bridge/discord/bridge_messages.py"))
+        violations = checker.check_source(source, "tools/silent-hub/agent-bridge/discord/bridge_messages.py")
+        self.assertEqual([(1, "forbidden_tag")], [(line, code) for line, code, _ in violations])
 
     def test_test_files_are_skipped(self):
         source = 'SAMPLE = "@here"\n'

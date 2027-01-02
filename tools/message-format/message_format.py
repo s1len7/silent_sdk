@@ -2,8 +2,7 @@
 
 외부 채널(Discord·Slack·Telegram·MCP 채팅 등)로 나가는 메시지의 발신 접두사,
 오류·오프라인 답글, 긴 메시지 분할과 절단 정책을 한곳에 모은다.
-표준 라이브러리만 쓰며, `tools/silent-hub/`의 기존 구현은 후속 이슈에서
-이 모듈로 이관한다.
+표준 라이브러리만 쓰며, `tools/silent-hub/`의 구현도 이 모듈을 쓴다.
 """
 
 from __future__ import annotations
@@ -94,7 +93,8 @@ def split_message(
     *,
     boundary: str = "newline",
     keep_code_fences: bool = False,
-    reserve: int = 0,
+    reserve: int | None = None,
+    drop_blank: bool = True,
 ) -> list[str]:
     """긴 메시지를 limit(문자 수) 이하 조각으로 나눈다.
 
@@ -102,40 +102,46 @@ def split_message(
       - "newline": 줄바꿈에서 끊고, 없으면 limit에서 자른다.
       - "word": 줄바꿈 → 공백 순으로 끊을 자리를 찾고, 둘 다 없으면 limit에서 자른다.
     keep_code_fences=True면 코드 펜스가 조각 사이에서 열린 채 끝나지 않도록
-    닫고 다시 연다. 이때 reserve(기본 8)만큼 여유를 두고 자른다.
-    limit이 0 이하면 ValueError, 빈 텍스트는 빈 목록을 돌려준다.
+    닫고 다시 연다. reserve를 주지 않으면 keep_code_fences=True일 때 8,
+    아니면 0만큼 여유를 두고 자른다(0을 명시하면 여유 없이 자른다).
+    drop_blank=True면 공백만 있는 조각과 빈 텍스트를 버린다.
+    limit이 0 이하면 ValueError.
     """
     if limit <= 0:
         raise ValueError("limit must be positive")
     if boundary not in ("newline", "word"):
         raise ValueError(f"unknown boundary: {boundary}")
+    if reserve is None:
+        reserve = CODE_FENCE_RESERVE if keep_code_fences else 0
     if reserve < 0:
         raise ValueError("reserve must not be negative")
-    if keep_code_fences and reserve == 0:
-        reserve = CODE_FENCE_RESERVE
     if reserve >= limit:
         raise ValueError("reserve must be smaller than limit")
-    if not text or not text.strip():
+    if not text or (drop_blank and not text.strip()):
         return []
 
     effective = limit - reserve
     remaining = text
     chunks: list[str] = []
     while len(remaining) > effective:
-        cut = _find_cut(remaining[:effective], boundary, effective)
+        # newline은 limit 위치의 줄바꿈까지 끊을 자리로 본다(그 줄바꿈은 버림).
+        window_end = effective + 1 if boundary == "newline" else effective
+        cut = _find_cut(remaining[:window_end], boundary, effective)
         if cut is None:
             chunks.append(remaining[:effective])
             remaining = remaining[effective:]
         elif boundary == "word":
             chunks.append(remaining[:cut].rstrip())
-            remaining = remaining[cut:].lstrip("\r\n ")
+            remaining = remaining[cut:].lstrip("\n ")
         else:
             chunks.append(remaining[:cut])
             remaining = remaining[cut + 1 :]
-    if remaining.strip():
+    if drop_blank:
+        if remaining.strip():
+            chunks.append(remaining)
+        chunks = [chunk for chunk in chunks if chunk.strip()]
+    elif remaining:
         chunks.append(remaining)
-
-    chunks = [chunk for chunk in chunks if chunk.strip()]
     if keep_code_fences:
         _balance_code_fences(chunks)
     return chunks
@@ -201,30 +207,41 @@ def format_error(
     model: str | None = None,
     message_id: str | int | None = None,
     reason: str | None = None,
-    detail_limit: int = DEFAULT_ERROR_DETAIL_LIMIT,
+    detail_limit: int | None = DEFAULT_ERROR_DETAIL_LIMIT,
+    label: str = "error",
+    single_line: bool = True,
+    truncation_suffix: str = "...",
 ) -> str:
     """오류·오프라인 답글의 기본 한 줄 형식.
 
     - reason이 있으면 오프라인 답글: `[kiro] offline (model=kiro, reason=timeout)`
     - 없으면 오류 요약: `[Pickle] error: TimeoutError: timed out (model=..., msg=123)`
-    예외 본문은 제어문자·줄바꿈을 공백으로 정리하고 detail_limit자로 줄인다.
+    label은 `error` 자리를 바꾼다(예: 기존 채널 문구 `relay error`).
+    single_line=True면 예외 본문의 제어문자·줄바꿈을 공백으로 정리한다.
+    detail_limit=None이면 본문을 줄이지 않는다.
     """
     name = " ".join(str(sender or "").split()).strip("[] ") or DEFAULT_SENDER_NAME
     model_part = f"model={model}" if model not in (None, "") else ""
     if reason:
         meta = [part for part in (model_part, f"reason={reason}") if part]
         return f"[{name}] offline ({', '.join(meta)})"
-    if detail_limit <= 0:
+    if detail_limit is not None and detail_limit <= 0:
         raise ValueError("detail_limit must be positive")
     meta = [model_part] if model_part else []
     if message_id not in (None, ""):
         meta.append(f"msg={message_id}")
     suffix = f" ({', '.join(meta)})" if meta else ""
     error_type = type(error).__name__ if isinstance(error, BaseException) else "Error"
-    detail = _one_line(error)
-    if len(detail) > detail_limit:
-        detail = detail[:detail_limit].rstrip() + "..."
-    head = f"[{name}] error: {error_type}"
+    if single_line:
+        detail = _one_line(error)
+        if detail_limit is not None and len(detail) > detail_limit:
+            detail = detail[:detail_limit].rstrip() + truncation_suffix
+    else:
+        detail = "" if error is None else str(error).strip()
+        if detail_limit is not None and len(detail) > detail_limit:
+            detail = detail[:detail_limit] + truncation_suffix
+    label_text = " ".join(str(label or "").split()) or "error"
+    head = f"[{name}] {label_text}: {error_type}"
     if detail:
         head += f": {detail}"
     return head + suffix

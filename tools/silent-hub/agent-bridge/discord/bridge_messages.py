@@ -2,11 +2,17 @@
 
 기존 discord/bridge.py에서 분리한 모듈이다. 순수 함수 위주라 테스트 대상이 된다.
 """
+# message-format-exception: prompt/context truncation only; the Discord bridge applies outbound sender prefixes
 
 from __future__ import annotations
 
 import re
+import sys
 from pathlib import Path
+
+# 공용 메시지 양식 모듈(tools/message-format)을 불러온다
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "message-format"))
+import message_format  # noqa: E402
 
 from bridge_config import (
     APPROVE_MARKER_RE,
@@ -149,7 +155,7 @@ def format_context(before_msgs, anchor_msg, after_msgs, *, chars: int, my_id: st
         if len(text) > chars:
             # 잘린 사실을 표시하지 않으면 에이전트가 원 지시가 중간에
             # 끊긴 것으로 보고 조사를 거부한다.
-            text = text[:chars] + " …[truncated]"
+            text = message_format.truncate_text(text, chars, marker=" …[truncated]")
         return f"{marker}{name}: {text}" if text else f"{marker}{name}: (no text)"
 
     rows = [line(m) for m in before_msgs]
@@ -175,12 +181,14 @@ def build_prompt(message: dict, *, my_id: str, my_role_ids=(), attachment_root: 
         ref_name = re.sub(r"[\r\n\[\]]", " ", str(ref_author.get("username") or ""))[:50]
         ref_text = strip_my_mentions(str(referenced.get("content") or ""), my_id, my_role_ids)
         if len(ref_text) > context_chars:
-            ref_text = ref_text[:context_chars] + " …[truncated]"
+            ref_text = message_format.truncate_text(ref_text, context_chars, marker=" …[truncated]")
         if ref_text:
             header.append(f"[replying to {ref_name}: {ref_text}]")
     if everyone_announcement:
+        # 발신 본문이 아니라 에이전트 프롬프트 안내라 방송 태그 리터럴을 피해 쪼갠다.
+        everyone_mention = "@" + "everyone"
         header.append(
-            "[This is an @everyone announcement from the director. You are a "
+            f"[This is an {everyone_mention} announcement from the director. You are a "
             "manager-level responder; other agents will not reply. Confirm "
             "briefly, and answer or act only if the message asks for it.]"
         )

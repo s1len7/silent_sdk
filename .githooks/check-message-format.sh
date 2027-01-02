@@ -2,8 +2,8 @@
 # 외부 발신 메시지 양식(tools/message-format/message_format.py) 자동 검사.
 # `[Pickle] ` 발신 접두사 누락·금지 태그(@everyone·@here 등 방송 멘션)·
 # 대괄호 없는 접두사 리터럴을 Python 소스에서 찾는다.
-# 아직 이관하지 않은 tools/silent-hub/ 레거시와 테스트 파일은 검사기 안의
-# allowlist로 제외하므로 기존 코드 때문에 실패하지 않는다.
+# 테스트 파일은 검사기 안의 allowlist로 제외한다. tools/silent-hub/도 이관을 마쳐
+# 레거시 경로 allowlist는 비어 있다.
 # 사용법:
 #   check-message-format.sh              스테이징된 파일 검사 (git hook)
 #   check-message-format.sh --all        추적 중인 전체 파일 검사 (CI의 pre-commit --all)

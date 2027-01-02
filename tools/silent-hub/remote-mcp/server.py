@@ -4,6 +4,7 @@
 Designed to bind on 127.0.0.1 behind an HTTPS (443) reverse proxy or tunnel.
 Only explicitly configured actions in config.json can run (no shell=True, no arbitrary commands).
 """
+# message-format-exception: truncates remote-mcp tool output; this is not an outbound chat message
 
 from __future__ import annotations
 
@@ -24,6 +25,9 @@ from urllib.parse import parse_qs, urlsplit
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "silent-log"))
 import silent_log  # noqa: E402
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "message-format"))
+import message_format  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import health_contract  # noqa: E402
@@ -69,10 +73,9 @@ def _decode_subprocess_output(raw: bytes | None) -> str:
 
 
 def _truncate(text: str, limit: int) -> str:
-    raw = text.encode("utf-8", errors="replace")
-    if len(raw) <= limit:
-        return text
-    return raw[:limit].decode("utf-8", errors="ignore") + "\n...[truncated]"
+    return message_format.truncate_text(
+        text, limit, marker="\n...[truncated]", unit="bytes"
+    )
 
 
 # 토큰 경량화 설정. compact는 기본 ON이고, 원본 전체가 필요할 때만 verbose=true로 받는다.

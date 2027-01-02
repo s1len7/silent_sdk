@@ -26,6 +26,9 @@ RELAY_ROOT = HERE.parent
 sys.path.insert(0, str(RELAY_ROOT / "bridge-client"))
 from relay_client import RelayClient, log_line, relay_token_from_config  # noqa: E402
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "message-format"))
+import message_format  # noqa: E402
+
 TOOL = "reason-duckapi-bridge"
 DEFAULTS = {
     "relay_url": "http://localhost:14674",
@@ -160,7 +163,13 @@ def handle_message(mcp: ReasonMcp, relay: RelayClient, cfg: dict, msg: dict) -> 
     try:
         answer = relay.call(str(cfg["model"]), body)
     except Exception as exc:  # 릴레이 실패도 답장으로 알린다
-        answer = f"[duckapi bridge] relay error: {type(exc).__name__}: {exc}"
+        answer = message_format.format_error(
+            exc,
+            sender="duckapi bridge",
+            label="relay error",
+            detail_limit=None,
+            single_line=False,
+        )
     mcp.tool(
         "send_message",
         {
