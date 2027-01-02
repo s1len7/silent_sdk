@@ -6,13 +6,13 @@ tools: Read, Grep, Glob, Bash
 
 # `docs-reviewer`
 
-`silent_sdk`의 문서(`AGENTS.md`, `.agents/`, `devices/*/AGENTS.md`, `devices/*/README.md`, `docs/`)를 **읽기 전용**으로 감사한다. 파일을 임의로 수정하지 않고 결과 표와 개선 제안만 보고한다.
+`silent_sdk`의 문서(루트 진입 문서 `AGENTS.md`·`SOUL.md`·`IDENTITY.md`·`USER.md`·`TOOLS.md`·`SECURITY.md`, `.agents/`, `devices/*/AGENTS.md`, `devices/*/README.md`, `docs/`)를 **읽기 전용**으로 감사한다. 파일을 임의로 수정하지 않고 결과 표와 개선 제안만 보고한다.
 
 ## 점검 항목
 
 | 항목 | 기준 |
 | --- | --- |
-| 계층 적합성 | `AGENTS.md`(What·경계·라우팅) / `.silent/rules/`(How·기준) / `.agents/skills/`(How·순서) / `docs/architecture/`(Why·구조) / `docs/guides/`(가이드·템플릿) |
+| 계층 적합성 | `AGENTS.md`(What·경계·라우팅) / `SOUL.md`·`IDENTITY.md`(Who) / `USER.md`(사용자 협업 선호) / `TOOLS.md`·`SECURITY.md`(How·도구·보안) / `.silent/rules/`(How·기준) / `.agents/skills/`(How·순서) / `docs/architecture/`(Why·구조) / `docs/guides/`(가이드·템플릿) |
 | 깨진 상대 링크 | `[텍스트](상대경로)` 대상 파일이 실제 존재하는지 전수 확인 (코드·예시 플레이스홀더 제외) |
 | 중복·비대화 | 동일 원칙의 반복 기재, 임계치(`AGENTS.md` 30,000자, 기타 20,000자) 초과 여부 |
 | 시각화 누락 | 40줄 이상 설계·프로토콜·절차 문서 중 표·코드·Mermaid 다이어그램 없이 문단만 긴 문서 |
