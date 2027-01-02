@@ -6,6 +6,8 @@ metadata:
   origin: custom
 ---
 
+> 작성일: 2027-01-01 · 갱신일: 2027-01-03 · 기준 도구: OpenSSH(ssh·scp, 버전 미확인·환경 미설치), ~/.ssh/config ProxyCommand · 검증 환경: Muse VM 실기 진단 절차, 이번 갱신은 문서 검토만
+
 # SSH 운영·진단
 
 SSH 진단·복구 절차의 정본이며, 판단 기준은 저장소 `AGENTS.md`를 따른다. 충돌하면 `AGENTS.md`를 우선하고 충돌을 보고한다.

@@ -6,6 +6,8 @@ metadata:
   origin: custom
 ---
 
+> 작성일: 2026-12-27 · 갱신일: 2027-01-03 · 기준 도구: control-chat-ui 워커 MCP(chat_*), Muse 앱 7.19.0.0·Pickle 2026.1225.2347.0·카카오톡 26.11.0.5380(README 동작 테스트 2026-12-29) · 검증 환경: Windows desktop 앱 UI(2026-12-29 기록), 이번 갱신은 문서 검토만
+
 # `control-chat-ui`
 
 `tools/silent-hub/control-chat-ui/`는 앱별 셀렉터·규칙을 `profiles/<이름>.json`에 두고, 전송 방식은 `backends/`와 프로필의 `send_mode`로 나누는 공통 워커다. Pickle은 `profiles/pickle.json`(포커스+클립보드 레거시), Muse는 `profiles/muse.json`(비포커스 UIA 패턴)을 쓴다. 평소 소통은 Slack·Discord 통로를 우선하고, 앱으로 직접 지시해야 할 때만 이 도구의 MCP를 쓴다.

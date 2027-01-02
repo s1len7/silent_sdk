@@ -6,6 +6,8 @@ metadata:
   origin: custom
 ---
 
+> 작성일: 2026-11-05 · 갱신일: 2027-01-03 · 기준 도구: Windows PowerShell 5.1 / PowerShell 7+(Invoke-RestMethod, 버전 미확인·환경 미설치), Gemini API v1beta, OpenRouter API v1 · 검증 환경: PowerShell 미설치로 이번 갱신은 문서 검토만
+
 # 무료 모델 시험
 
 고르는 기준과 순서는 [device-and-setup.md §2](../../../.silent/rules/device-and-setup.md#2-ai-모델-선택)를 따른다. 모델별 무료 한도·리셋 시각·데이터 학습 약관 현황은 [agent-free-quota-resets.md](../../../docs/architecture/agent-free-quota-resets.md)를 먼저 확인하고, 이 문서는 실제 요청 시험 방법만 담는다.

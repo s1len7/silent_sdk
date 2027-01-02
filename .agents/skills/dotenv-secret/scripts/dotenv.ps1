@@ -1,10 +1,10 @@
 # dotenv helper: read secrets from a .env file without printing them
 # Usage:  . "<path>\dotenv.ps1"
-#         $cfg = Get-DotEnvMap -Path "docs\.env"
-#         $v   = Get-DotEnvValue -Path "docs\.env" -Key CODYSSEY_ID
-#         Get-DotEnvKeys -Path "docs\.env"
-# ASCII only on purpose: Windows PowerShell 5.1 reads a UTF-8 .ps1 without BOM as ANSI,
-# and non-ASCII comments can break parsing.
+#         $cfg = Get-DotEnvMap -Path ".env"
+#         $v   = Get-DotEnvValue -Path ".env" -Key MY_API_TOKEN
+#         Get-DotEnvKeys -Path ".env"
+# Repo standard for .ps1 is UTF-8 BOM + CRLF (.editorconfig/.gitattributes); this file is
+# ASCII-only so it also works where a BOM is stripped. Korean comments need the BOM.
 
 function Get-DotEnvMap {
     param([Parameter(Mandatory = $true)][string]$Path)

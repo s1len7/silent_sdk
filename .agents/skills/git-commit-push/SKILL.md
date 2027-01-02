@@ -6,6 +6,8 @@ metadata:
   origin: custom
 ---
 
+> 작성일: 2026-11-05 · 갱신일: 2027-01-03 · 기준 도구: git 2.47.3, GitHub CLI gh 2.102.0, Python 3.12.16 · 검증 환경: Linux 컨테이너(git·gh·Python 확인), 이번 갱신은 문서 검토만
+
 # 커밋과 푸시
 
 > 규칙(승인 경계·자동 진행 조건·커밋 대기 리스트 형식·비밀값 처리·작성자·공동 작성자 줄·충돌 처리)은 루트 `AGENTS.md`와 [.silent/rules/git-and-repo.md](../../../.silent/rules/git-and-repo.md)를 따른다. 이 문서는 **실행 절차**만 담는다.

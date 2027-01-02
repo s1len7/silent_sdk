@@ -6,11 +6,19 @@ metadata:
   origin: custom
 ---
 
+> 작성일: 2026-11-05 · 갱신일: 2027-01-03 · 기준 도구: Windows PowerShell 5.1 / PowerShell 7+(버전 미확인·환경 미설치), POSIX sh(dash)·mawk 1.3.4 · 검증 환경: Linux 컨테이너(dash·mawk 1.3.4로 `dotenv.sh` 확인, PowerShell 미실행)
+
 # .env 비밀값 읽기
 
 ## 언제 쓰나
 - 로그인·API 테스트처럼 저장된 자격증명이 필요한데, 값을 채팅·콘솔·로그에 남기면 안 될 때
 - 사용자가 `.env`를 만들어 뒀고 키가 제대로 들어갔는지만 확인하고 싶을 때
+
+## 저장소 정본과 연결
+
+- **PowerShell 공용 로더**: `tools/bw-session/Get-SilentSecret.ps1`의 `Get-SilentSecret -Name <키>`는 OS 환경변수 → `bw-session` Bitwarden → `<repoRoot>/.env` 순으로 읽는다(기본 경로 `<repoRoot>/.env`). `.env` 한 파일만 볼 때는 `dotenv.ps1`, Bitwarden까지 함께 볼 때는 `Get-SilentSecret.ps1`을 쓴다.
+- **Bitwarden 세션**: `tools/bw-session/bw-session.ps1`의 `Unlock-BwVault`·`Get-BwSession`으로 세션을 풀어 두면 `bw` 조회가 마스터 비밀번호 없이 된다([bw-session README](../../../tools/bw-session/README.md)).
+- **Python**: `.env` 파일을 직접 열지 않고 프로세스 환경변수(`os.environ`)로 받는다. 로그는 `tools/silent-log/silent_log.py`의 `log(level, msg, **fields)`, 예외 요약은 `tools/silent-hub/core.py`가 재수출하는 `core.error_summary(exc)`(정본 `tools/silent-hub/core_errors.py`, 내부에서 `mask_chat_secrets`로 비밀값을 가림)를 쓴다. 현재 저장소 Python 코드에는 `.env`를 자동으로 읽는 공용 로더가 없다.
 
 ## 어느 파일을 쓰나
 
@@ -68,11 +76,12 @@ dotenv_check "$REPO/.env" MY_API_TOKEN MY_SERVICE_KEY
 1. **값을 절대 출력하지 않는다.** `Write-Host`, `echo`, 로그, 예외 메시지, 문서 어디에도 넣지 않는다. 출력은 상태코드·헤더 **이름**·응답 **필드 이름**까지만.
 2. **`read` 도구로 `.env`를 열지 않는다.** 대화 기록에 값이 남는다. 스크립트가 직접 읽는다.
 3. 값을 출력해야 할 것 같으면 **존재 여부·길이·비교 결과(불리언)** 로 바꿔 출력한다.
-4. 읽기 전에 커밋 대상이 아닌지 확인한다: `git check-ignore -v docs/.env`
+4. 읽기 전에 커밋 대상이 아닌지 확인한다: `git check-ignore -v .env` (실제 `.env`는 저장소 루트이고 `Get-SilentSecret.ps1`의 기본 경로도 `<repoRoot>/.env`다)
 5. 예외 메시지에 값이 섞이지 않게 `try/catch`에서 예외 종류와 상태코드만 출력한다.
+6. **비밀값은 최소 노출 예외 없이 전량 차단한다.** `.env` 키 값은 앞 1~2자도 보여주지 않는다. 최소 노출 마스킹(예: `@ab***`)은 비밀값이 아닌 식별자에만 쓴다([verification-and-security.md §5](../../../.silent/rules/verification-and-security.md)).
 
 ## 함정 (실제로 겪은 것)
-- **PowerShell 5.1은 BOM 없는 UTF-8 `.ps1`을 ANSI로 읽는다.** 한글 주석을 넣으면 파서 오류(`UnexpectedToken`)가 난다. `.ps1`은 ASCII로만 작성한다.
+- **PowerShell 5.1은 BOM 없는 UTF-8 `.ps1`을 ANSI로 읽는다.** 한글 주석을 넣으면 파서 오류(`UnexpectedToken`)가 난다. 저장소 표준(`.editorconfig`·`.gitattributes`·pre-commit BOM 검사)대로 `.ps1`은 **UTF-8 BOM + CRLF**로 저장한다. ASCII만 쓰는 예외는 `irm | iex` 진입 스크립트뿐이다.
 - **PowerShell 함수 안에서 `Write-Host` 대신 문자열을 그냥 출력하면 반환값에 섞인다.** `$session = New-Session`이 문자열 배열이 되어 이후 `-WebSession`에서 `ParameterBindingException`이 난다. 진행 로그는 `Write-Host`로, 반환은 `return`으로 분리한다.
 - **`.sh`는 LF로 저장해야 한다.** Windows에서 편집하면 CRLF가 되어 `bash: \r: command not found`가 난다. `.gitattributes`에 `*.sh text eol=lf`가 있는지 확인한다.
 - shell에서 `$(dotenv_get ...)`는 끝의 개행을 지운다. 값 끝 공백은 파서가 이미 제거하므로 문제되지 않는다.
