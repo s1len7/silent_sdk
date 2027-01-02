@@ -19,6 +19,25 @@ TRAY_STATUS_PS1 = os.path.join(HERE, "platform-windows", "tray-status.ps1")
 RESTART_HUB_PS1 = os.path.join(HERE, "restart-hub.ps1")
 
 
+def _error_summary(exc, limit=240):
+    """오류를 로그·상태에 남길 짧은 비밀값 없는 요약 한 줄로 만든다."""
+    if isinstance(exc, BaseException):
+        text = f"{type(exc).__name__}: {exc}"
+    else:
+        text = str(exc or "")
+    text = " ".join(text.split())
+    from core_chat import mask_chat_secrets  # noqa: PLC0415
+    text = mask_chat_secrets(text)
+    return text[:limit]
+
+
+def _log_core_failure(event, exc):
+    """코어 폴백 실패를 기존 [core] stderr 형식으로 남기고 요약을 돌려준다."""
+    summary = _error_summary(exc)
+    print(f"[core] {event} failed: {summary}", file=sys.stderr)
+    return summary
+
+
 def load_meta(config_path=None):
     """Read display/task names from the single source of truth (tray-config.json)."""
     path = config_path or DEFAULT_CONFIG_PATH
@@ -30,7 +49,7 @@ def load_meta(config_path=None):
         app_name = str(cfg.get("appName") or "").strip()
         task_name = str(cfg.get("taskName") or "").strip()
     except Exception as exc:  # 설정 파싱 실패 시 기본값 사용, 단 로그는 남김
-        print(f"[core] config load failed: {exc}", file=sys.stderr)
+        _log_core_failure("config load", exc)
     return {"appName": app_name or "silent-hub", "taskName": task_name}
 
 

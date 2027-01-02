@@ -15,6 +15,8 @@ import threading
 import time
 from pathlib import Path
 
+from core_config import _error_summary
+
 # 캐시 TTL 5초: core_refresh의 Reason 탭 갱신 주기(5초)와 맞춘다.
 REASON_CACHE_SECONDS = 5.0
 REASON_TIMEOUT_SECONDS = 5
@@ -88,7 +90,7 @@ def detect_reason_binaries(which=None, home=None):
         for name in names:
             try:
                 found = lookup(name)
-            except Exception:
+            except OSError:  # PATH 탐색 중 권한 오류 등은 미설치로 보고 다른 후보를 계속 본다
                 found = None
             if found:
                 return found
@@ -579,7 +581,10 @@ def list_team(binary=None, *, runner=None, which=None, home=None,
         if source == "mcp" or (source is None and "reason-network" in name):
             return list_team_mcp(binary, runner=runner, timeout=timeout)
         return list_team_cli(binary, runner=runner, timeout=timeout)
-    bins = detect_reason_binaries(which=which, home=home)
+    try:
+        bins = detect_reason_binaries(which=which, home=home)
+    except Exception as exc:
+        return _result(False, "error", error=f"Reason 실행 파일 탐색 실패: {_error_summary(exc)}")
     errors = []
     if bins.get("mcp"):
         res = list_team_mcp(bins["mcp"], runner=runner, timeout=timeout)

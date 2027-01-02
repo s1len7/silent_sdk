@@ -87,7 +87,7 @@ def start_sandbox(*, popen=None):
     core = _core()
     try:
         procs = core.list_processes(list(SANDBOX_PROCESSES))
-    except Exception:
+    except Exception:  # 1차 프로세스 조회 실패는 OS 대체 조회로 폴백(대체도 실패하면 그대로 올라간다)
         procs, _ = core.query_system(
             [{"process": name, "task": SANDBOX_TASK}
              for name in SANDBOX_PROCESSES])
@@ -165,7 +165,7 @@ def stop_service(config_path, svc):
         services = _core().load_config(config_path)
         try:
             procs = _core().list_processes([s["process"] for s in services if s["process"]])
-        except Exception:
+        except Exception:  # 1차 프로세스 조회 실패는 OS 대체 조회로 폴백(대체도 실패하면 그대로 올라간다)
             procs, _ = _core().query_system(services)
         pids = [m["pid"] for m in _core().find_matches(svc, procs)
                 if m["pid"] != os.getpid()]

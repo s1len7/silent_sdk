@@ -13,6 +13,8 @@ import threading
 import time
 from pathlib import Path
 
+from core_config import _error_summary
+
 LIST_CACHE_SECONDS = 5.0
 LIST_TIMEOUT_SECONDS = 15
 CONNECT_TIMEOUT_SECONDS = 120
@@ -187,12 +189,17 @@ def pair_device(target, code, *, runner=None, adb=None, which=None, timeout=PAIR
     code = getattr(proc, "returncode", 1)
     low = (out + "\n" + err).lower()
     if code == 0 and "failed" not in low and "error" not in low:
+        warning = ""
         if record:
             try:
                 save_last_pair_target(safe_target)
-            except OSError:
-                pass  # 상태 파일 저장 실패가 페어링 결과를 바꾸지 않는다
-        return {"ok": True, "message": f"페어링됨: {safe_target}", "target": safe_target}
+            except OSError as exc:  # 상태 파일 저장 실패가 페어링 결과를 바꾸지 않지만 경고로 남긴다
+                warning = _mask_pair_code(
+                    f"페어링 대상 저장 실패: {_error_summary(exc)}", safe_code)
+        result = {"ok": True, "message": f"페어링됨: {safe_target}", "target": safe_target}
+        if warning:
+            result["warning"] = warning
+        return result
     lines = [ln.strip() for ln in (err or out).replace("\r", "\n").split("\n") if ln.strip()]
     detail = lines[0][:200] if lines else f"adb pair 실패 (exit {code})"
     return {"ok": False, "message": detail[:240], "target": safe_target}
@@ -480,7 +487,7 @@ def _find_adb(which=None):
                                    "Google.PlatformTools_*", "platform-tools", "adb.exe")
             try:
                 matches = sorted(glob.glob(pattern), key=os.path.getmtime, reverse=True)
-            except OSError:
+            except OSError:  # winget platform-tools 경로가 없거나 읽을 수 없으면 PATH 결과만 쓴다
                 matches = []
             if matches:
                 return matches[0]
@@ -633,7 +640,7 @@ _list_cache = {"at": 0.0, "data": None, "refreshing": False}
 _detail_cache = {}
 _connect = {"running": False, "message": "", "serials": [], "at": 0.0, "ok": None}
 # 무선 디버깅 페어링 상태. 페어링 코드는 저장하지 않는다(대상·진행 여부·결과 메시지만).
-_pair = {"running": False, "message": "", "ok": None, "target": "", "at": 0.0}
+_pair = {"running": False, "message": "", "ok": None, "target": "", "at": 0.0, "warning": ""}
 
 
 def _copy_list(data):
@@ -829,13 +836,14 @@ def start_pair(target, code, *, runner=None, adb=None, which=None, timeout=PAIR_
         if _pair["running"]:
             return False, "이미 페어링 중입니다"
         _pair.update({"running": True, "message": "페어링 중...", "ok": None,
-                      "target": safe_target, "at": time.monotonic()})
+                      "target": safe_target, "at": time.monotonic(), "warning": ""})
 
     def work():
         res = pair_device(safe_target, safe_code, runner=runner, adb=adb, which=which, timeout=timeout)
         with _cache_lock:
             _pair.update({"running": False, "message": res.get("message") or "",
-                          "ok": bool(res.get("ok")), "at": time.monotonic()})
+                          "ok": bool(res.get("ok")), "at": time.monotonic(),
+                          "warning": str(res.get("warning") or "")})
         if res.get("ok"):
             refresh_async()
 
@@ -847,7 +855,8 @@ def pair_status():
     """마지막 페어링 작업 상태 복사본(진행 여부·안내 문구·대상·성공 여부). 코드 없음."""
     with _cache_lock:
         return {"running": _pair["running"], "message": _pair["message"],
-                "ok": _pair.get("ok"), "target": _pair["target"]}
+                "ok": _pair.get("ok"), "target": _pair["target"],
+                "warning": _pair.get("warning") or ""}
 
 
 def _reset_cache():
@@ -856,4 +865,5 @@ def _reset_cache():
         _list_cache.update({"at": 0.0, "data": None, "refreshing": False})
         _detail_cache.clear()
         _connect.update({"running": False, "message": "", "serials": [], "at": 0.0, "ok": None})
-        _pair.update({"running": False, "message": "", "ok": None, "target": "", "at": 0.0})
+        _pair.update({"running": False, "message": "", "ok": None, "target": "", "at": 0.0,
+                      "warning": ""})

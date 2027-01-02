@@ -1,5 +1,6 @@
 # 공용 코어 음성 백엔드 전환 — builtin(wakeword@control-chat-ui) ↔ glassist 배타 전환과 복구.
 # Python standard library only. core.py가 모든 공개/비공개 이름을 재수출한다.
+from core_config import _error_summary
 
 
 def _core():
@@ -46,14 +47,17 @@ def get_voice_status(config_path, *, procs=None):
     cfg = _core()._load_raw_config(config_path)
     _, backends_cfg = _voice_cfg(cfg)
     services = {s["name"]: s for s in _core().load_config(config_path)}
+    process_error = ""
     if procs is None:
         try:
             procs = _core().list_processes([s["process"] for s in services.values() if s.get("process")])
-        except Exception:
+        except Exception as exc:
             try:
                 procs, _ = _core().query_system(list(services.values()))
-            except Exception:
+            except Exception as fallback_exc:
                 procs = []
+                process_error = (f"프로세스 조회 실패: {_error_summary(exc)} / "
+                                 f"대체 조회 실패: {_error_summary(fallback_exc)}")
     backends = []
     for name in VOICE_BACKENDS:
         svc_name = _voice_service_name(backends_cfg, name)
@@ -65,11 +69,14 @@ def get_voice_status(config_path, *, procs=None):
             "running": bool(svc and _core().find_matches(svc, procs)),
             "active": name == active,
         })
-    return {
+    result = {
         "backend": active,
         "allowed": list(VOICE_BACKENDS),
         "backends": backends,
     }
+    if process_error:
+        result["error"] = process_error
+    return result
 
 
 def switch_voice_backend(config_path, backend, *, stop_fn=None, start_fn=None):
@@ -121,7 +128,7 @@ def ensure_voice_backend(config_path, *, procs=None, stop_fn=None, start_fn=None
     if procs is None:
         try:
             procs = _core().list_processes([s["process"] for s in services.values() if s.get("process")])
-        except Exception:
+        except Exception:  # 1차 조회 실패는 OS 대체 조회로 폴백하고, 대체 조회도 실패하면 예외를 그대로 올린다
             procs, _ = _core().query_system(list(services.values()))
 
     stopper = stop_fn if stop_fn is not None else _core().stop_service

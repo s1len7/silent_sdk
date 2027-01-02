@@ -4,6 +4,8 @@
 import os
 from pathlib import Path
 
+from core_config import _log_core_failure
+
 
 def _core():
     """core 진입점(facade)을 호출 시점에 읽는다 — core.HERE 패치와 순환 import를 피한다."""
@@ -27,7 +29,7 @@ def load_tui_keybindings(config_path=None, base_dir=None):
         path = os.path.join(str(base), "tray-config.json")
     try:
         cfg = _core()._load_raw_config(path)
-    except Exception:
+    except Exception:  # 설정이 없거나 깨지면 기본 전환키로 폴백(화면 이동을 막지 않는다)
         return merged
     if not isinstance(cfg, dict):
         return merged
@@ -263,7 +265,7 @@ def get_tui_theme(config_path=None, base_dir=None):
     path = _theme_config_path(config_path, base_dir)
     try:
         cfg = _core()._load_raw_config(path)
-    except Exception:
+    except Exception:  # 설정이 없거나 깨지면 기본 테마로 폴백(표시를 막지 않는다)
         return DEFAULT_TUI_THEME
     if not isinstance(cfg, dict):
         return DEFAULT_TUI_THEME
@@ -315,7 +317,7 @@ def get_tui_rain(config_path=None, base_dir=None):
     path = _theme_config_path(config_path, base_dir)
     try:
         cfg = _core()._load_raw_config(path)
-    except Exception:
+    except Exception:  # 설정이 없거나 깨지면 기본 코드레인 설정으로 폴백
         return DEFAULT_TUI_RAIN
     if not isinstance(cfg, dict):
         return DEFAULT_TUI_RAIN
@@ -340,7 +342,7 @@ def get_tui_shell_config(config_path=None, base_dir=None):
     path = _theme_config_path(config_path, base_dir)
     try:
         cfg = _core()._load_raw_config(path)
-    except Exception:
+    except Exception:  # 설정이 없거나 깨지면 기본 앱 쉘로 폴백
         return merged
     if not isinstance(cfg, dict):
         return merged
@@ -393,7 +395,7 @@ def get_tui_chat_height(config_path=None, base_dir=None):
         tui_cfg = cfg.get("tui") if isinstance(cfg, dict) else None
         value = tui_cfg.get("chatHeight") if isinstance(tui_cfg, dict) else None
         return value if _is_valid_chat_height(value) and value is not None else DEFAULT_TUI_CHAT_HEIGHT
-    except Exception:
+    except Exception:  # 옛 설정도 읽을 수 없으면 자동 높이로 폴백
         return DEFAULT_TUI_CHAT_HEIGHT
 
 
@@ -406,7 +408,10 @@ def save_tui_chat_height(height, config_path=None, base_dir=None):
     state_path.parent.mkdir(parents=True, exist_ok=True)
     try:
         state = _core()._load_raw_config(str(state_path))
-    except Exception:
+    except FileNotFoundError:  # 첫 저장: 상태 파일이 아직 없다
+        state = {}
+    except Exception as exc:  # 깨진 상태 파일은 새 상태로 복구하되 원인은 남긴다
+        _log_core_failure("tui state load", exc)
         state = {}
     if not isinstance(state, dict):
         state = {}

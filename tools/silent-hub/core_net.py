@@ -41,7 +41,7 @@ def get_pair_urls(port=None, token=None, tailscale_ip=None, lan_ip=None):
                     first = (res.stdout or "").strip().splitlines()
                     if first:
                         ts_ip = first[0].strip()
-            except Exception:
+            except Exception:  # 선택적 tailscale 명령 실패·타임아웃은 Tailscale 주소 없음으로 폴백
                 ts_ip = None
 
     if ts_ip and ts_ip not in seen:
@@ -54,7 +54,7 @@ def get_pair_urls(port=None, token=None, tailscale_ip=None, lan_ip=None):
         try:
             sock.connect(("10.255.255.255", 1))
             l_ip = sock.getsockname()[0]
-        except Exception:
+        except Exception:  # 라우팅 없는 환경에서는 LAN 주소 없음으로 폴백
             l_ip = None
         finally:
             sock.close()
@@ -109,7 +109,7 @@ def _agent_bridge_config_meta(base_dir=None):
     try:
         with open(os.path.join(bridge_dir, "config.json"), encoding="utf-8-sig") as fh:
             raw = json.load(fh)
-    except (OSError, ValueError):
+    except (OSError, ValueError):  # 모델 id 보정용 부가 정보라 설정을 못 읽으면 보정 없이 진행
         return "", []
     if not isinstance(raw, dict):
         return "", []
@@ -146,7 +146,7 @@ def _agent_bridge_working_dirs(alias, base_dir=None, active_aliases=None):
     try:
         with open(os.path.join(bridge_dir, "config.json"), encoding="utf-8-sig") as fh:
             raw = json.load(fh)
-    except (OSError, ValueError):
+    except (OSError, ValueError):  # 설정을 못 읽으면 작업 디렉터리 후보 없음으로 폴백
         return []
     models = raw.get("models") if isinstance(raw, dict) else None
     if not isinstance(models, dict):
