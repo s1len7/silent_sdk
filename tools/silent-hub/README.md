@@ -436,7 +436,7 @@ Get-ScheduledTask -TaskName 'silent-hub' | Select-Object TaskName, State
 - `safe_pull_receiver.py`·`run-safe-pull-receiver.ps1`: github-push-webhook Worker의 서명된 push 알림을 받아 `safe_pull.py`를 실행하는 로컬 수신기(8788)와 그 실행기입니다. desktop에서는 예약 작업 `safe-pull-receiver`가 로그온 때 헤드리스로 `-Apply` 실행해 실제 fast-forward pull까지 합니다. 토큰은 Vaultwarden에서 읽고, 로그는 `tmp/logs/safe-pull-receiver.log`에 남습니다.
 - 유튜브 위젯 싱글톤 자동재생·일시정지와 광고 스킵·자동 재개 감시는 공용 모듈 `tools/silent-hub/youtube/`를 씁니다 (PhoneBox와 공용).
 - `scrcpy/`: 안드로이드 폰 화면을 PC 창에 띄워 마우스·키보드로 제어하는 서브모듈입니다. 폰 무선 디버깅을 켜고 같은 Wi-Fi에 두면 찾아서 연결합니다. 아이콘 오른쪽 클릭 메뉴의 `📱 안드로이드 폰 연결`로도 실행할 수 있습니다. 사용법은 [scrcpy/README.md](scrcpy/README.md)를 보세요.
-- `monitor-server.py`: 아이폰 모니터 페이지 서버입니다. 아이콘 프로그램이 함께 띄웁니다. TUI 웹 페이지(11탭 `core.VIEW_ORDER` 순서, Storage는 독립 탭)도 같은 서버의 `/tui` 경로로 서빙합니다.
+- `monitor-server.py`: 아이폰 모니터 페이지 서버입니다. 아이콘 프로그램이 함께 띄웁니다. TUI 웹 페이지(11탭 `core.VIEW_ORDER` 순서, Storage는 독립 탭)도 같은 서버의 `/tui` 경로로 서빙합니다. 느린 연결은 15초 만에 정리하고 요청 본문은 256 KiB까지만 받으며(초과 413·형식 오류 400), 인증이 필요한 변경 요청은 본문을 읽기 전에 인증을 확인하고 화면 조회 중 실패한 내용은 마스킹해 로그로 남깁니다.
 - `web/`: 웹 서브모듈입니다. `web/tui_page.py`가 TUI 웹 페이지와 프레임 렌더링, Storage·M11 목록(`m11_payload`)·미리보기·2단계 쓰기 응답(`m11_write_payload`, 허용 루트 경계 검증)·3단계 에이전트 응답(`m11_agents_payload`·`m11_agent_payload`)을 맡고, 인증·포트는 모니터 서버와 같습니다. 자세한 내용은 [web/README.md](web/README.md)에 있습니다.
 - `vm-ssh-heartbeat.py`: Muse VM에서 도는 SSH 상태 확인기입니다. 1분마다 장비별 SSH 접속을 확인해 이 컴퓨터에 `ssh-status.json`을 갱신합니다. VM이 재시작되면 다시 켜야 합니다.
 - `monitor-token.txt`, `monitor-auth.json`: 토큰과 로그인 계정 해시가 들어 있는 로컬 파일입니다. 처음 실행·계정 생성 때 만들어지고 git에 올리지 않습니다.
