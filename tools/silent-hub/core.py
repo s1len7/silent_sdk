@@ -111,22 +111,32 @@ from core_scrcpy import (
     MAX_SERIALS,
     SERIAL_MAX_LEN,
     SERIAL_RE,
+    PAIR_CODE_RE,
+    PAIR_TARGET_RE,
+    PAIR_TIMEOUT_SECONDS,
     ScrcpyError,
     _reset_cache,
     build_command,
+    build_pair_command,
     cached_list,
     connect_devices,
     connect_status,
     device_details,
     enrich_devices,
     list_devices,
+    pair_device,
+    pair_status,
     parse_api_level,
     parse_battery_level,
     parse_device_list,
+    parse_tailscale_ip,
     read_device_details,
     refresh_async,
     scrcpy_dir,
     start_connect,
+    start_pair,
+    validate_pair_code,
+    validate_pair_target,
     validate_serial,
     validate_serials,
 )
@@ -135,6 +145,8 @@ scrcpy_cached_list = cached_list
 scrcpy_refresh_async = refresh_async
 scrcpy_start_connect = start_connect
 scrcpy_connect_status = connect_status
+scrcpy_start_pair = start_pair
+scrcpy_pair_status = pair_status
 from core_reason import (
     REASON_CACHE_SECONDS,
     REASON_TIMEOUT_SECONDS,

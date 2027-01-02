@@ -338,7 +338,8 @@ def render_vui_frame(
         tag = pal.get("headerTag") or ""
         # codec 테마처럼 무전 태그가 있는 테마만 주파수/PTT 표기를 앞에 붙인다
         clk = f" {tag}  ·  {now_str}  ·  ● {voice_state} " if tag else f" {now_str}  ·  ● {voice_state} "
-        clk_line = _compose_top_line(width, clk, left=_version_tag(version), right=_fps_tag(fps))
+        # 버전은 상위 앱 헤더(메뉴바)에만 표시하고 VUI(개별 탭 화면) 안에는 그리지 않는다.
+        clk_line = _compose_top_line(width, clk, left="", right=_fps_tag(fps))
         lines[0] = _rgb(clk_line, *pal["clock"], color_on, bold=True)
         if voice_state == "LISTENING" and color_on:
             # 녹음 중 표시는 테마와 별개로 빨간색 (● LISTENING 부분만)

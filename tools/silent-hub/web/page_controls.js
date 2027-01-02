@@ -307,6 +307,7 @@ addEventListener('keydown', e => {
       if (e.key === ' ') { e.preventDefault(); pageScrcpyKey('space'); return; }
       if (k === 'a') { e.preventDefault(); pageScrcpyKey('a'); return; }
       if (k === 'r') { e.preventDefault(); pageScrcpyKey('r'); return; }
+      if (k === 'p') { e.preventDefault(); pageScrcpyPair(); return; }
     }
   }
   if (e.key === ' ') { e.preventDefault(); setStateManual(STATES[(STATES.indexOf(state) + 1) % STATES.length]); }

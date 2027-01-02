@@ -2,6 +2,7 @@
 # Windows Sandbox 상태·실행(TUI Services 항목, 트레이 메뉴에는 넣지 않는다).
 # Python standard library only. core.py가 모든 공개/비공개 이름을 재수출한다.
 import os
+import subprocess
 
 
 def _core():
@@ -46,8 +47,43 @@ def sandbox_entry(procs=None, task_state=""):
     }
 
 
-def start_sandbox():
-    """샌드박스를 연다. 이미 실행 중이면 창을 건드리지 않고 already-running."""
+def _sandbox_launcher_path():
+    """로그인 자동 실행 예약 작업이 쓰는 것과 같은 샌드박스 런처(tmp\\sandbox\\open-sandbox.ps1)."""
+    return _core()._runtime_tmp_dir() / "sandbox" / "open-sandbox.ps1"
+
+
+def _launch_sandbox_direct(popen=None):
+    """예약 작업 시작이 권한·누락으로 실패할 때 같은 런처로 샌드박스를 직접 연다.
+
+    setup을 관리자 권한으로 실행한 경우 예약 작업 Sandbox의 소유자가 Administrators이고
+    일반 권한 사용자에게는 읽기(FR)만 있어 Start-ScheduledTask가 액세스 거부로 실패할 수 있다.
+    런처(tmp\\sandbox\\open-sandbox.ps1)는 사용자 권한으로 바로 실행할 수 있다.
+    """
+    if os.name != "nt":
+        raise RuntimeError("Windows Sandbox는 Windows에서만 실행할 수 있습니다.")
+    folder = _core()._runtime_tmp_dir() / "sandbox"
+    launcher = folder / "open-sandbox.ps1"
+    wsb = folder / "sandbox.wsb"
+    if launcher.is_file():
+        argv = ["conhost.exe", "--headless", "powershell.exe", "-NoProfile",
+                "-ExecutionPolicy", "Bypass", "-File", str(launcher)]
+    elif wsb.is_file():
+        argv = [r"C:\Windows\System32\WindowsSandbox.exe", str(wsb)]
+    else:
+        raise RuntimeError("샌드박스 런처를 찾을 수 없습니다 (tmp\\sandbox\\open-sandbox.ps1).")
+    run = popen or subprocess.Popen
+    # headless-ok: user-clicked sandbox launch; conhost --headless keeps the launcher window hidden
+    run(argv, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        creationflags=0x08000000)
+    return "started"
+
+
+def start_sandbox(*, popen=None):
+    """샌드박스를 연다. 이미 실행 중이면 창을 건드리지 않고 already-running.
+
+    먼저 로그인 자동 실행과 같은 예약 작업 Sandbox로 시작하고, 권한 거부(관리자 소유 작업의
+    FR만 가진 경우)·작업 누락 등으로 실패하면 같은 런처 스크립트로 직접 연다.
+    """
     core = _core()
     try:
         procs = core.list_processes(list(SANDBOX_PROCESSES))
@@ -57,8 +93,20 @@ def start_sandbox():
              for name in SANDBOX_PROCESSES])
     if sandbox_entry(procs)["alive"]:
         return "already-running"
-    return core.start_service(
-        {"name": SANDBOX_NAME, "task": SANDBOX_TASK, "launch": None})
+    target = {"name": SANDBOX_NAME, "task": SANDBOX_TASK, "launch": None}
+    task_error = ""
+    try:
+        res = core.start_service(target)
+        if res in ("started", "already-running"):
+            return res
+        task_error = str(res or "task start returned no result")
+    except Exception as exc:
+        task_error = str(exc)
+    try:
+        return _launch_sandbox_direct(popen=popen)
+    except Exception as exc:
+        raise RuntimeError(
+            f"샌드박스 실행 실패: {task_error} / 런처 실행 실패: {exc}") from exc
 
 
 def _stopped_flag(svc):

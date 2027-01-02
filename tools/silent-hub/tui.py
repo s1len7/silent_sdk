@@ -774,6 +774,8 @@ def run_tui(config_path, macros_config=None):
     page_selected = 0
     page_message = ""
     page_checked = set()  # scrcpy 페이지 다중 선택(시리얼)
+    page_pair_mode = False  # Phones 페어링 입력 모드(host:port 코드)
+    page_pair_input = ""
     refreshing = False
     storage_view = False  # Storage 탭(저장소 용량): 구 Monitor 안 d 키 상세 뷰에서 독립 탭으로 승격
     repo_root = repo_size_root()
@@ -1228,6 +1230,7 @@ def run_tui(config_path, macros_config=None):
         nonlocal nexus, screensaver, storage_view, m11_view, macros_view, settings_view, page_view
         nonlocal m11_cursor, ss_frame, nexus_minimized, nexus_focused, chat_drag_active
         nonlocal macros_confirm_apply, macros_message, page_selected, page_message, page_checked
+        nonlocal page_pair_mode, page_pair_input
         nonlocal message
         chat_drag_active = False
         view_name = APP_SHELL_VIEW_ALIASES.get(view_name, view_name)
@@ -1248,6 +1251,8 @@ def run_tui(config_path, macros_config=None):
         page_selected = 0
         page_message = ""
         page_checked.clear()
+        page_pair_mode = False
+        page_pair_input = ""
         message = ""
         if nexus:
             # 전환키로 Nexus에 들어오면 포커스가 없어 채팅창이 1줄 바(최소화)로 접힌다
@@ -1664,6 +1669,15 @@ def run_tui(config_path, macros_config=None):
                         page_message = "연결 중..."
                     elif page_message == "연결 중...":
                         page_message = cst.get("message") or ""
+                    pst = core.scrcpy_pair_status()
+                    if pst.get("running"):
+                        page_message = "페어링 중..."
+                    elif page_message == "페어링 중...":
+                        page_message = pst.get("message") or ""
+                page_notice = page_message
+                if page_view == "scrcpy" and page_pair_mode:
+                    # 입력 중인 코드는 화면에만 보이고, Enter 뒤 버퍼를 비워 상태·로그에 남기지 않는다.
+                    page_notice = f"페어링: {page_pair_input}_  (host:port 코드 · Enter 실행 · Esc 취소)"
                 # 새로고침·폰 연결처럼 시간이 걸리는 작업 중에는 첫 실행 로딩 화면을 재사용한다.
                 page_loading = bool(refreshing) or (page_view == "scrcpy" and scrcpy_busy)
                 loading_frame = int(time.monotonic() * 12.5)  # 80ms 프레임(첫 실행 스피너와 같은 속도)
@@ -1678,14 +1692,12 @@ def run_tui(config_path, macros_config=None):
                                              filtering=filtering, log_lines=logs,
                                              show_logs=show_logs, sys_info=sys_info,
                                              ime_lang=ime_lang, full_status=status,
-                                             loading=page_loading, loading_frame=loading_frame,
-                                             version=version_tag)
+                                             loading=page_loading, loading_frame=loading_frame)
                 else:
                     body = render_page_frame(page_view, page_status, width=vw, height=main_body_h,
                                              theme=active_theme, selected=page_selected,
-                                             message=message or page_message, checked=page_checked_marks,
-                                             loading=page_loading, loading_frame=loading_frame,
-                                             version=version_tag)
+                                             message=message or page_notice, checked=page_checked_marks,
+                                             loading=page_loading, loading_frame=loading_frame)
                 main_view = page_view
             elif macros_view:
                 body = render_macros_frame(
@@ -1804,7 +1816,7 @@ def run_tui(config_path, macros_config=None):
                 # 탭 전환은 Shift+←/→, Tab/Shift+Tab 또는 숫자키로 한다.
                 step = None
             # Tab/Shift+Tab은 상위 탭 전환으로 통일한다(입력·모달 상태에서는 그 키의 고유 동작 유지).
-            if step is None and not (settings_view and settings_capture) and not (m11_view and (
+            if step is None and not page_pair_mode and not (settings_view and settings_capture) and not (m11_view and (
                     m11_ext.get("op") is not None
                     or m11_ext.get("agent_op") is not None
                     or m11_ext.get("agent_out") is not None
@@ -1812,7 +1824,7 @@ def run_tui(config_path, macros_config=None):
                     or m11_ext.get("help")
                     or m11_ext.get("search_mode"))):
                 step = tab_view_step(key)
-            if step is not None and not (m11_view and (
+            if step is not None and not page_pair_mode and not (m11_view and (
                     m11_ext.get("op") is not None
                     or m11_ext.get("agent_op") is not None
                     or m11_ext.get("agent_out") is not None)):
@@ -1822,6 +1834,7 @@ def run_tui(config_path, macros_config=None):
                 apply_view(core.step_view(cur_view, step))
                 continue
             if (len(key) == 1 and key in "123456789" and not settings_capture
+                    and not page_pair_mode
                     and not (m11_view and (
                         m11_ext.get("op") is not None
                         or m11_ext.get("agent_op") is not None
@@ -2402,6 +2415,27 @@ def run_tui(config_path, macros_config=None):
             if page_view:
                 page_status = _page_status_for(page_view)
                 page_checked_marks = page_checked if page_view == "scrcpy" else ()
+                if page_pair_mode:
+                    # Phones 페어링 입력 모드: host:port 코드 입력 → Enter로 adb pair 실행
+                    if key == "esc":
+                        page_pair_mode = False
+                        page_pair_input = ""
+                        page_message = "페어링 취소"
+                    elif key == "enter":
+                        pair_text = page_pair_input.strip()
+                        page_pair_mode = False
+                        page_pair_input = ""  # 코드를 상태·화면에 남기지 않는다
+                        parts = pair_text.split()
+                        if len(parts) == 2:
+                            started, pair_msg = core.scrcpy_start_pair(parts[0], parts[1])
+                            page_message = "페어링 중..." if started else pair_msg
+                        else:
+                            page_message = "페어링 형식: host:port 코드 (예: 192.168.0.5:37000 123456)"
+                    elif key == "backspace":
+                        page_pair_input = page_pair_input[:-1]
+                    elif key and len(key) == 1 and key.isprintable() and len(page_pair_input) < 96:
+                        page_pair_input += key
+                    continue
                 if page_view == "services":
                     # 구 Monitor 탭의 키(iddqd·필터·로그 꼬리·업데이트·Storage 이동·종료)를 Services가 흡수한다
                     if iddqd.feed(key):
@@ -2445,6 +2479,11 @@ def run_tui(config_path, macros_config=None):
                         break
                 elif key == "esc" or kl == "q":
                     apply_view("services")
+                    continue
+                if page_view == "scrcpy" and kl == "p":
+                    page_pair_mode = True
+                    page_pair_input = ""
+                    page_message = "페어링: host:port 코드"
                     continue
                 page_selected, page_action = handle_page_key(
                     page_view, key, page_selected, page_status, checked=page_checked_marks)

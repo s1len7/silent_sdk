@@ -182,6 +182,31 @@ def _app_shell_theme_name(theme):
     return core.DEFAULT_TUI_THEME
 
 
+def _app_shell_header_line(menu_text, version, width, now=None):
+    """상위 메뉴바(헤더) 한 줄: 왼쪽 메뉴 + 오른쪽 버전·현재 일시(YYYY-MM-DD HH:MM).
+
+    좁은 창에서는 핵심인 일시를 먼저 지키고, 자리가 모자라면 버전을 빼고 그다음에 일시를 자른다.
+    반환값은 항상 정확히 width칸이다.
+    """
+    width = max(0, int(width))
+    menu = _clip(str(menu_text or ""), width)
+    now_text = (now or datetime.datetime.now()).strftime("%Y-%m-%d %H:%M")
+    ver_tag = _version_tag(version)
+    avail = width - _disp_width(menu) - 1
+    right = ""
+    if avail >= 1:
+        if ver_tag and _disp_width(f"{ver_tag}  {now_text}") <= avail:
+            right = f"{ver_tag}  {now_text}"
+        elif _disp_width(now_text) <= avail:
+            right = now_text
+        else:
+            right = _clip(now_text, avail)
+    if not right:
+        return _pad(menu, width)
+    gap = max(1, width - _disp_width(menu) - _disp_width(right))
+    return _pad(_clip(menu + " " * gap + right, width), width)
+
+
 def render_app_shell(
     width,
     height,
@@ -202,7 +227,7 @@ def render_app_shell(
 
     모든 줄은 width칸을 넘지 않는다. 활성 탭은 `[label]`로 강조하고 비활성 탭은
     같은 폭의 ` label `로 자리를 유지해 탭 히트박스가 활성 탭에 따라 움직이지 않는다.
-    버전은 탭 오른쪽 빈 자리에 들어갈 때만 표시한다.
+    버전과 현재 일시는 상위 메뉴바(헤더) 오른쪽에 표시한다(개별 탭 안에는 표시하지 않는다).
     """
     pal = _theme_palette(theme)
     color_on = _use_color(color)
@@ -215,7 +240,7 @@ def render_app_shell(
 
     if lay["menu_row"] is not None:
         menu_text = " " + "  ".join(APP_SHELL_MENU_ITEMS)
-        menu_line = _pad(_clip(menu_text, width), width)
+        menu_line = _app_shell_header_line(menu_text, version, width)
         if color_on:
             menu_line = f"\x1b[{_bg_fg_code(pal['top_bg'], pal['text_bright'], True)}m{menu_line}\x1b[0m"
         out[lay["menu_row"]] = menu_line
@@ -234,12 +259,7 @@ def render_app_shell(
         prefix = "".join(parts)
         used = tabs[-1]["x1"] + 1 if tabs else 0
         remaining = max(0, width - used)
-        ver_tag = _clip(_version_tag(version), width)
-        if ver_tag and remaining - _disp_width(ver_tag) >= 1:
-            tab_line = (prefix + (" " * (remaining - _disp_width(ver_tag)))
-                        + _c(ver_tag, _fg_code(pal["accent"], True), color_on))
-        else:
-            tab_line = prefix + (" " * remaining)
+        tab_line = prefix + (" " * remaining)
         out[lay["tab_row"]] = tab_line
 
     if lay["status_row"] is not None:

@@ -203,12 +203,41 @@ class RenderAppShellTest(unittest.TestCase):
         self.assertIn("Set", wide_enough)
         self.assertLessEqual(tui._disp_width(wide_enough), 64)
 
-    def test_version_right_aligned_when_space(self):
+    def test_version_and_datetime_are_in_header_only(self):
         for show_menu in (False, True):
             lines = _plain(self._render(120, 24, show_menu))
-            tab_line = lines[lines.index(next(l for l in lines if "Nexus" in l))]
-            self.assertTrue(tab_line.rstrip().endswith(VERSION), tab_line)
+            tab_line = next(l for l in lines if "Nexus" in l)
+            # 개별 탭(탭 바 포함) 안에는 버전을 더 이상 표시하지 않는다
+            self.assertNotIn(VERSION, tab_line)
             self.assertEqual(tui._disp_width(tab_line), 120)
+        for show_menu in (False, True):
+            lines = _plain(self._render(120, 24, show_menu))
+            header = lines[0]
+            if show_menu:
+                self.assertIn("File  View  Theme  Voice  Help", header)
+                # 헤더 오른쪽에 버전과 현재 일시(YYYY-MM-DD HH:MM)가 함께 있다
+                self.assertRegex(header,
+                                 re.escape(VERSION) + r"  \d{4}-\d{2}-\d{2} \d{2}:\d{2}\s*$")
+                self.assertEqual(tui._disp_width(header), 120)
+            else:
+                # 3단(메뉴바 없음)에는 헤더가 없어 버전·일시를 표시할 자리가 없다
+                self.assertNotIn(VERSION, header)
+                self.assertIn("[Nexus]", header)
+
+    def test_narrow_header_keeps_datetime_and_clips_within_width(self):
+        # 좁은 창: 메뉴는 남기고 일시를 먼저 지키며 버전은 뺐다가, 자리가 없으면 클립한다
+        for width in (30, 40, 50, 60, 78, 80):
+            lines = _plain(self._render(width, 24, True))
+            for ln in lines:
+                self.assertLessEqual(tui._disp_width(ln), width, (width, ln))
+            header = lines[0]
+            self.assertIn("File", header)
+            if width >= 50:
+                self.assertRegex(header, r"\d{4}-\d{2}-\d{2} \d{2}:\d{2}")
+            if width < 78:
+                self.assertNotIn(VERSION, header)
+            if width >= 78:
+                self.assertIn(VERSION, header)
 
     def test_status_bar_fields_and_hint(self):
         lines = _plain(self._render(120, 24, True, hint="r:refresh"))

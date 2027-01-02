@@ -48,7 +48,7 @@
 | 3단 | 탭 바 + 본문 + 상태표시줄 | `tui.shell.menuBar: false` |
 
 - **좌표 정본 `app_shell_layout(width, height, *, show_menu_bar=False, show_tab_bar=True, show_status_bar=True)`**: `menu_row`·`tab_row`·`content_top`·`content_height`·`status_row`·`tabs`(각 `{view, label, x0, x1}` 클릭 히트박스)를 반환합니다. `menu_row` 슬롯이 이미 계산돼 있어 `tui.shell.menuBar`만 켜면 레이아웃을 다시 쓰지 않고 4단으로 바뀝니다.
-- **렌더 `render_app_shell(...)`**: 켜진 줄만 그려 정확히 `height`줄·`width`칸 안에 맞춥니다. 1행 메뉴바는 `File  View  Theme  Voice  Help` 라벨 바만 보여 줍니다(가짜 드롭다운 없음). 탭 바는 `[Nexus] │ Services │ Storage │ SSH │ Tasks │ Agents │ Reason │ Phones │ M11 │ Macros │ Settings`이고 활성 탭은 `[ ]`로 강조하며 오른쪽에 버전(`core.get_version()`)을 보여 줍니다. 폭이 좁으면 짧은 라벨로 자동 축약하고 버전은 자리가 있을 때만 표시해 넘침이 없습니다. 하단 상태표시줄은 `◀/▶ 전환 · 1-9 탭 · {state} · {theme} · {voice} · {HH:MM}`입니다(TUI 숫자키 `1~9`가 바로 가는 탭 범위로, `min(9, APP_SHELL_TABS 길이)`로 계산합니다. 10·11번째 탭은 `←`/`→`·탭 클릭·Shift+→로 갑니다).
+- **렌더 `render_app_shell(...)`**: 켜진 줄만 그려 정확히 `height`줄·`width`칸 안에 맞춥니다. 1행 메뉴바는 `File  View  Theme  Voice  Help` 라벨과 오른쪽에 버전(`core.get_version()`)·현재 일시(`YYYY-MM-DD HH:MM`)를 보여 줍니다(가짜 드롭다운 없음). 탭 바는 `[Nexus] │ Services │ Storage │ SSH │ Tasks │ Agents │ Reason │ Phones │ M11 │ Macros │ Settings`이고 활성 탭은 `[ ]`로 강조합니다. 폭이 좁으면 짧은 라벨로 자동 축약하고, 헤더는 일시를 먼저 지키고 버전을 빼거나 클립해 넘침이 없습니다. 하단 상태표시줄은 `◀/▶ 전환 · 1-9 탭 · {state} · {theme} · {voice} · {HH:MM}`입니다(TUI 숫자키 `1~9`가 바로 가는 탭 범위로, `min(9, APP_SHELL_TABS 길이)`로 계산합니다. 10·11번째 탭은 `←`/`→`·탭 클릭·Shift+→로 갑니다).
 - **탭 클릭 `app_shell_click_tab(col, row, layout)`**: 탭 바의 0-based 열·행이 히트박스 안이면 해당 `view`를 반환합니다. TUI는 이 결과로 모든 탭(`Nexus`·`Services`·`Storage`·`SSH`·`Tasks`·`Agents`·`Reason`·`Phones`·`M11`·`Macros`·`Settings`)을 바로 전환합니다(`Settings`는 `j`/`k` 선택·`Enter`/`Space`로 테마·코드레인 기본값·음성 백엔드·전환키를 바꾸고 결과나 실패 안내를 화면 안에 보여 줍니다).
 - **숫자키 `1~9`**: 콘솔 TUI는 `1`~`9`로 앞의 아홉 탭(`Nexus`~`M11`)을 바로 엽니다(웹은 숫자키 `1~11`). `Tab`/`Shift+Tab`은 다음/이전 탭으로 전환합니다(Nexus의 채팅 입력 포커스와 M11 입력·모달 안에서는 각 화면의 `Tab` 동작을 유지). 탭의 `message`/알림(`테마: ega`, `설정 실패: …`, `스크린세이버 종료`, M11 안내)은 Settings 탭은 값 목록 아래, 페이지·Macros·M11·Storage는 하단/상태 안내 줄에, Nexus는 상태표시줄에 보입니다.
 - 좌표와 테마는 활성 탭과 무관하게 고정됩니다(활성 `[label]`과 비활성 ` label `은 같은 폭). 스크린세이버(코드레인)는 앱 쉘 없이 전체 화면으로 그립니다.
@@ -78,9 +78,9 @@
 ### Phones (안드로이드 폰 연결)
 
 - TUI와 웹이 같은 `tui_pages.page_items()` 목록을 씁니다. `tools/silent-hub/core_scrcpy.py`가 `scrcpy/connect-scrcpy.ps1 -ListOnly`(Windows) 또는 `scrcpy/connect-scrcpy.sh --list`(macOS·Linux)를 `shell=False`와 검증된 시리얼 토큰으로만 실행해 발견된 폰을 보여 줍니다.
-- 조작: `w`/`s`·`↑`/`↓` 선택, `Space` 다중 선택 표시(`[x]`/`[ ]`), `Enter` 선택한 폰 연결(선택이 없으면 커서의 폰 하나), `a` 발견된 모든 폰 연결, `r` 목록 새로고침, `Esc`/`q` 복귀. 웹은 같은 키를 `POST /api/page/action`으로 넘겨 공용 페이지 모델이 대상을 정합니다.
+- 조작: `w`/`s`·`↑`/`↓` 선택, `Space` 다중 선택 표시(`[x]`/`[ ]`), `Enter` 선택한 폰 연결(선택이 없으면 커서의 폰 하나), `a` 발견된 모든 폰 연결, `p` 무선 디버깅 페어링(`host:port 코드` 입력 후 `Enter`, `adb pair` 실행), `r` 목록 새로고침, `Esc`/`q` 복귀. 페어링 코드는 로그·파일에 남기지 않고 오류 메시지는 상태줄에 그대로 보여 줍니다. 웹은 같은 키를 `POST /api/page/action`으로 넘겨 공용 페이지 모델이 대상을 정합니다.
 - 폰이 없거나 `adb`가 설치되어 있지 않으면 안내 문구를 보여 주고, 실행 중에는 상태줄에 연결 결과를 표시합니다. 실제 폰 화면(scrcpy 창) 열기는 이 PC에 `adb`·`scrcpy`가 설치된 환경에서만 동작합니다.
-- 연결된 폰은 배터리 %, Android API 버전을 함께 보여 주고(읽지 못하면 `-`), 목록에는 `[USB]`·`[무선]` 연결 방식이 붙습니다. 이 값은 짧게 캐시해 화면을 막지 않습니다.
+- 연결된 폰은 배터리 %, Android API 버전, Tailscale IP(`ip -4 addr show`에서 100.64.0.0/10 주소, secret-ok: CGNAT 범위)를 함께 보여 주고(읽지 못하거나 미연결이면 `-`), 목록에는 `[USB]`·`[무선]` 연결 방식이 붙습니다. 이 값은 짧게 캐시해 화면을 막지 않습니다.
 
 ### Services (서비스 목록·제어)
 
@@ -89,7 +89,7 @@
 - **실시간 갱신**: 지금 보고 있는 탭만 자동 갱신합니다. Services 2초 · Agents 2.5초 · SSH/Tasks/Reason/Phones 5초 · Nexus 3초 주기이고 Storage·M11·Macros·Settings는 자동 상태 조회를 하지 않습니다. SSH 상태 파일과 로그는 파일이 바뀌면 바로 반영되고, Reason·Phones는 캐시를 먼저 보여 주면서 뒤에서 갱신하며, 바뀐 화면만 다시 그립니다. 웹은 보고 있는 탭이 없으면 상태 조회를 멈춥니다.
 - 응답 없는 포트는 `! WARN`으로 표시하고, 켜려고 하면 시작, 끄면 중지합니다. `dependsOn` 상위가 꺼져 있으면 `! WARN`과 `· 상위 꺼짐 (<상위명>)`이 함께 붙습니다.
 - `SILENT` 배너는 로딩 중에만 화면 중앙에 스피너(`⠋⠙⠹…`)·`LOADING`과 함께 보이고, 로드가 끝나면 바로 사라집니다. `LOADING` 글자는 프레임마다 사인파로 밝기가 0.35→1.0으로 부드럽게 오르내립니다(제한 팔레트 EGA는 팔레트 안의 어두운/밝은 단계 전환). `Reason`·`Phones`처럼 외부 조회·탐색이 걸리는 탭에서 처음 불러오거나 새로고침·폰 연결을 실행하는 동안에도 같은 첫 실행 로딩 화면을 그대로 재사용하고, 캐시된 목록이 있으면 먼저 보여 줍니다.
-- 목록 맨 아래에는 `Windows Sandbox`(샌드박스) 실행 항목이 함께 나옵니다. 상태는 실행 중(`Running`)·꺼짐(`Off`)으로 보여 주고, 선택한 뒤 `Enter`를 누르면 로그인 자동 실행과 같은 예약 작업 `Sandbox`로 샌드박스(`tmp\sandbox\sandbox.wsb`)를 엽니다. 이미 실행 중이면 창을 건드리지 않고 이미 실행 중이라고만 알려 줍니다. 종료는 안쪽 작업이 사라지므로 TUI에서 하지 않고 샌드박스 창에서 직접 닫습니다. 샌드박스는 상시 감독 서비스가 아니라서 트레이 메뉴에는 나오지 않습니다.
+- 목록 맨 아래에는 `Windows Sandbox`(샌드박스) 실행 항목이 함께 나옵니다. 상태는 실행 중(`Running`)·꺼짐(`Off`)으로 보여 주고, 선택한 뒤 `Enter`를 누르면 로그인 자동 실행과 같은 예약 작업 `Sandbox`로 샌드박스(`tmp\sandbox\sandbox.wsb`)를 엽니다. 예약 작업 시작이 권한 거부 등으로 실패하면 같은 런처 `tmp\sandbox\open-sandbox.ps1`을 숨김 창으로 직접 실행해 열고, 둘 다 실패하면 오류를 상태줄에 보여 줍니다. 이미 실행 중이면 창을 건드리지 않고 이미 실행 중이라고만 알려 줍니다. 종료는 안쪽 작업이 사라지므로 TUI에서 하지 않고 샌드박스 창에서 직접 닫습니다. 샌드박스는 상시 감독 서비스가 아니라서 트레이 메뉴에는 나오지 않습니다.
 - 웹 `Services` 탭은 TUI와 같은 `tui_pages.render_page_frame` 프레임을 보여 주고 `Enter`로 서비스를 켜고 끕니다(`/api/start`·`/api/stop`). `l` 로그 꼬리, `d` `Storage` 탭 이동, 인증 전에는 켜기/끄기·업데이트가 잠기며 `Settings` 탭 로그인 안내와 업데이트 확인 박스(`/api/update-check`·`/api/update`)를 보여 줍니다. 첫 데이터가 오기 전에는 중앙 `SILENT` 배너 로딩 화면을 보여 줍니다.
 - SSH·예약 작업·에이전트 프로세스는 각각 `SSH`·`Tasks`·`Agents` 탭에서 같은 `tui_pages` 목록 모델로 보여 줍니다. 예약 작업은 다음 실행 시각·마지막 결과(성공 `0x0`, 실패는 `! 결과` 경고)·실행 계정을, 에이전트 프로세스는 세션(`S0`/`S1+`)·실행 계정·가동 시간/CPU·리스닝 포트·고아 경고(`! 고아`)를 함께 보여 주고, 허브 상태 조회에 딸려 들어온 `powershell` 같은 잡음 줄은 숨깁니다.
 - 구 `tui_monitor.render_frame`(장식 없는 3단 미니멀 모니터, 폭 54칸 미만 2줄 카드, 높이 18줄 미만 1줄 압축)은 `tui.py --once`와 기존 호출 호환용으로 남아 있습니다.
@@ -202,7 +202,7 @@ python tools/silent-hub/term_image.py assets/preview.png --protocol kitty --cols
 | `core_update.py` | git CalVer 버전 조회(`get_version`)와 자동 업데이트(`check_update`·`apply_update`) |
 | `core_status.py` | 프로세스·예약 작업·포트·SSH 상태 수집과 캐시된 대시보드 스냅샷(`list_processes`·`build_status`·`overview`·`read_ssh_status`, 캐시용 `_lock`·`_cache`) |
 | `core_service.py` | 예약 작업 시작/중지(`start_service`·`stop_service`), 감독형 서비스 정지 표시(`_stopped_flag`), Windows Sandbox 상태·실행(`sandbox_entry`·`start_sandbox`) |
-| `core_scrcpy.py` | scrcpy 폰 연결 공용 코어: `-ListOnly`/`--list` JSON 파싱(`parse_device_list`), 시리얼 토큰 검증(`SERIAL_RE`·`validate_serial`), `shell=False` argv(`build_command`), 목록 캐시(`cached_list`·`refresh_async`), 배터리/API 상세 조회(`device_details`·`enrich_devices`), 비동기 연결(`start_connect`·`connect_status`) |
+| `core_scrcpy.py` | scrcpy 폰 연결 공용 코어: `-ListOnly`/`--list` JSON 파싱(`parse_device_list`), 시리얼 토큰 검증(`SERIAL_RE`·`validate_serial`), `shell=False` argv(`build_command`), 목록 캐시(`cached_list`·`refresh_async`), 배터리/API/Tailscale IP 상세 조회(`device_details`·`enrich_devices`·`parse_tailscale_ip`), 비동기 연결(`start_connect`·`connect_status`), 무선 페어링(`start_pair`·`pair_status`·`pair_device`, 코드 비보관·마스킹) |
 | `core_reason.py` | Reason Network 상태 공용 코어: 로컬 `reason-network`/`reason` 바이너리 감지(`detect_reason_binary`·`detect_reason_binaries`), JSON·텍스트 관대한 파서(`parse_reason_who`), 로컬 MCP `list_team`·`reason network who` 호출(`list_team_mcp`·`list_team_cli`·`list_team`, `shell=False`·5초 타임아웃), 짧은 캐시(`cached_status`·`refresh_async`, TTL 5초). 원격 OAuth·`refresh_token` 미호출 |
 | `core_refresh.py` | 탭별 실시간 갱신 주기와 정책 단일 정본(`VIEW_REFRESH_SECONDS`·`refresh_due`·`view_needs_status`·`view_overview_max_age`) |
 | `core_voice.py` | 음성 상태(`voice-state`)·진단·캡션 계약(`CAPTION_*`·`write_voice_caption`/`read_voice_caption`, 녹음·MCP 활성/요청 중 빨간 신호등 톤 `CAPTION_RED_STAGES`·`caption_signal`)·공용 캡션 윈도우 헬퍼(`spawn_caption_window`·`stop_caption_window`, PID 파일 `tmp/voice-caption.pid`)·실측 레벨(`voice-level.json`·`resolve_voice_energy`) 공유 파일 정본 |

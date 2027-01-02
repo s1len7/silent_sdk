@@ -26,7 +26,7 @@ README는 비개발자 표현으로 쓰고, 기술적인 내용은 이 문서에
 
 ## 공용 코어 모듈 구조
 
-- `core.py`는 진입점·재수출 파사드다. 구현은 책임별 `core_config.py`(경로·메타·설정 IO)·`core_update.py`(버전·업데이트)·`core_status.py`(프로세스·작업·포트·SSH·스냅샷, `_lock`/`_cache`)·`core_service.py`(시작/중지)·`core_scrcpy.py`(scrcpy 폰 목록 조회·연결, `shell=False`·시리얼 검증·캐시)·`core_reason.py`(Reason Network 팀 상태, 로컬 CLI/MCP만·회전형 `refresh_token` 미호출·캐시)·`core_voice.py`(음성 상태·진단·캡션·레벨)·`core_voice_backend.py`(음성 백엔드 전환)·`core_net.py`(페어링 주소·agent-bridge 채팅)·`core_chat.py`(Nexus 채팅 로그 JSONL 영속화·마스킹·조회)·`core_tui_settings.py`(테마·전환키·앱 쉘·채팅 높이·Settings)·`core_refresh.py`(탭별 실시간 갱신 주기 정책)에 나뉘고, `core.py`가 모든 공개/비공개 이름을 그대로 재수출한다. 외부·웹·테스트는 계속 `core.<이름>`을 쓴다.
+- `core.py`는 진입점·재수출 파사드다. 구현은 책임별 `core_config.py`(경로·메타·설정 IO)·`core_update.py`(버전·업데이트)·`core_status.py`(프로세스·작업·포트·SSH·스냅샷, `_lock`/`_cache`)·`core_service.py`(시작/중지)·`core_scrcpy.py`(scrcpy 폰 목록 조회·연결·무선 페어링·Tailscale IP 조회, `shell=False`·시리얼 검증·캐시)·`core_reason.py`(Reason Network 팀 상태, 로컬 CLI/MCP만·회전형 `refresh_token` 미호출·캐시)·`core_voice.py`(음성 상태·진단·캡션·레벨)·`core_voice_backend.py`(음성 백엔드 전환)·`core_net.py`(페어링 주소·agent-bridge 채팅)·`core_chat.py`(Nexus 채팅 로그 JSONL 영속화·마스킹·조회)·`core_tui_settings.py`(테마·전환키·앱 쉘·채팅 높이·Settings)·`core_refresh.py`(탭별 실시간 갱신 주기 정책)에 나뉘고, `core.py`가 모든 공개/비공개 이름을 그대로 재수출한다. 외부·웹·테스트는 계속 `core.<이름>`을 쓴다.
 - Nexus 채팅 로그의 정본은 `core_chat.py`와 `tmp/nexus-chat.jsonl`이다. TUI(`tui.py`)와 웹 서버(`monitor-server.py`·`web/tui_page.py`), `GET /api/chat`이 모두 같은 저장소를 쓰고, 넣기 전·읽을 때 비밀값/토큰을 `mask_chat_secrets`로 가린다. 화면별 메모리 목록을 따로 영속화하지 말고 `core.chat_log_append`·`chat_log_load`·`chat_log_lines`를 거친다.
 - 하위 `core_*.py`는 다른 하위 모듈의 함수나 기본 경로(`HERE`)를 호출할 때 `core` 파사드를 호출 시점에(`_core()`) 거친다. 그래서 테스트가 `core.list_processes`·`core.stop_service`·`core.HERE`·`core.read_voice_level` 등을 몽키패치해도 예전처럼 동작한다.
 
@@ -70,8 +70,13 @@ README는 비개발자 표현으로 쓰고, 기술적인 내용은 이 문서에
 ## Phones 탭 (안드로이드 폰 연결·scrcpy)
 
 - `Phones` 탭(`view` 이름 `scrcpy`)은 `tui_pages.page_items("scrcpy", status)` 항목 모델 하나를 TUI와 웹이 공유한다. 폰 목록은 `core_scrcpy.py`가 `scrcpy/connect-scrcpy.ps1 -ListOnly`(Windows) 또는 `scrcpy/connect-scrcpy.sh --list`(macOS·Linux)를 `shell=False` argv(`build_command`)로 실행해 JSON을 파싱하고, 5초 캐시(`scrcpy_cached_list`)를 프레임이 읽는다. 시리얼 토큰은 `SERIAL_RE`로 검증하고 연결은 `scrcpy_start_connect`로 배경 실행한다.
-- 연결된 폰에는 `adb -s <adbTarget> shell getprop ro.build.version.sdk`(Android API)와 `dumpsys battery`(배터리 %)를 `shell=False`·2.5초 타임아웃(`DETAIL_TIMEOUT_SECONDS`)으로 읽어 `api`·`battery`로 싣는다(실패·adb 없음은 `None`→`-`). 상세 읽기는 30초 캐시(`DETAIL_CACHE_SECONDS`)라 5초 목록 갱신마다 adb를 호출하지 않고, 목록 갱신 배경 스레드에서만 수행해 UI를 막지 않는다. 연결 방식은 기존 `kind`(`USB`/`무선`) 표기를 유지한다.
-- 키는 `Space`(다중 선택 표시 `[x]`/`[ ]`), `Enter`(선택 폰 연결, 없으면 커서 폰), `a`(전체 연결), `r`(목록 새로고침)이고 해석은 `tui_pages.handle_page_key` 한 곳이 맡는다. 웹은 같은 키를 `POST /api/page/action`(`_origin_ok()` 403 → `authenticated(query)` 401 → `tui_page.page_action_payload`)으로 넘기고, 다중 선택 표시는 `chk=` 쿼리로 프레임에 전달한다. 웹 JS에 연결 로직을 따로 두지 않는다.
+- 연결된 폰에는 `adb -s <adbTarget> shell getprop ro.build.version.sdk`(Android API)와 `dumpsys battery`(배터리 %), `ip -4 addr show`(Tailscale 100.64.0.0/10 IPv4, secret-ok: CGNAT 범위)를 `shell=False`·2.5초 타임아웃(`DETAIL_TIMEOUT_SECONDS`)으로 읽어 `api`·`battery`·`tailscaleIp`로 싣는다(실패·adb 없음·미연결은 `None`→`-`). 상세 읽기는 30초 캐시(`DETAIL_CACHE_SECONDS`)라 5초 목록 갱신마다 adb를 호출하지 않고, 목록 갱신 배경 스레드에서만 수행해 UI를 막지 않는다. 연결 방식은 기존 `kind`(`USB`/`무선`) 표기를 유지한다.
+- 무선 디버깅 페어링: `Phones` 탭에서 `p`를 누르면 `host:port 코드` 입력 모드가 되고 `Enter`로 `core.scrcpy_start_pair`(`adb pair <host>:<port> <code>`, `shell=False`)를 배경 실행한다. 코드는 6자리 숫자만 허용(`validate_pair_code`)하고, 상태·메시지·로그·파일 어디에도 남기지 않으며 adb 출력에 섞여 나오면 `***`로 가린다. 오류는 상태줄에 그대로 보여 준다. 웹은 같은 `p` 키로 입력받아 `POST /api/page/action` `{view:"scrcpy", key:"pair", target, code}` → `core.scrcpy_start_pair`로 넘긴다.
+- 키는 `Space`(다중 선택 표시 `[x]`/`[ ]`), `Enter`(선택 폰 연결, 없으면 커서 폰), `a`(전체 연결), `p`(무선 페어링), `r`(목록 새로고침)이고 해석은 `tui_pages.handle_page_key` 한 곳이 맡는다. 웹은 같은 키를 `POST /api/page/action`(`_origin_ok()` 403 → `authenticated(query)` 401 → `tui_page.page_action_payload`)으로 넘기고, 다중 선택 표시는 `chk=` 쿼리로 프레임에 전달한다. 웹 JS에 연결 로직을 따로 두지 않는다.
+
+## Windows Sandbox 실행
+
+- `Services` 탭 맨 아래 `Windows Sandbox`를 `Enter`로 실행할 때 `core_service.start_sandbox`는 먼저 로그인 자동 실행과 같은 예약 작업 `Sandbox`를 시작하고, 작업 시작이 실패(권한 거부·작업 누락 등)하면 같은 런처 `tmp\sandbox\open-sandbox.ps1`을 `conhost.exe --headless`로 직접 실행해 연다. `setup-silent-hub.ps1`의 `Grant-WatchedTaskAccess`는 샌드박스 작업에도 사용자 FA 권한을 준다(관리자 셋업이 만든 작업은 사용자에게 FR만 있어 일반 권한에서 `Start-ScheduledTask`가 실패함).
 
 ## 싱글톤 구조
 
