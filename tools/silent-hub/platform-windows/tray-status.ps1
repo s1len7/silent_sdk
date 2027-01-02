@@ -20,9 +20,24 @@ $repoRoot = Split-Path -Parent (Split-Path -Parent $coreDir)
 . (Join-Path $repoRoot 'tools\silent-log\silent-log.ps1')
 . (Join-Path $repoRoot 'tools\shared\lib-python.ps1')
 . (Join-Path $coreDir 'hub-errors.ps1')
+. (Join-Path $scriptDir 'layout-fix-lib.ps1')
 $configPath = Join-Path $coreDir 'tray-config.json'
 $script:appName = 'silent-hub'
 $script:taskName = ''
+# Layout fix (PowerToys Workspaces) state shared by the menu item, hotkey,
+# busy icon/tooltip spinner and watchdog timer.
+$script:layoutFixRunning = $false
+$script:layoutFixProc = $null
+$script:layoutFixTimer = $null
+$script:layoutFixItem = $null
+$script:layoutFixFrame = 0
+$script:layoutFixStarted = $null
+$script:layoutFixCliWatch = $null
+$script:layoutFixWorkspace = 'work-set'
+$script:layoutFixSlowNoticeShown = $false
+$script:layoutFixSlowNoticeMs = 3000
+$script:layoutFixWatchdogMs = 70000
+$script:layoutFixSpinnerFrames = '⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏'
 try {
     $metaCfg = Get-Content $configPath -Raw -Encoding UTF8 | ConvertFrom-Json
     if ($metaCfg.appName) { $script:appName = [string]$metaCfg.appName }
@@ -786,6 +801,9 @@ param()
     & $applyTheme $menu.Items
 }
 $menu.Add_KeyDown({ if ($_.KeyCode -eq 'Escape') { $menu.Close() } })
+# Sync skipped while the menu was open (layout fix busy icon/tooltip may have changed):
+# refresh once it closes so the tray icon and item state are never left stale.
+$menu.Add_Closed({ try { Sync-TrayIcon } catch { Write-TrayError 'menu-closed' $_ } })
 # Opening에서 테마를 다시 적용하면 메뉴가 두 번 그려진다.
 Update-TrayMenuTheme
 
@@ -806,7 +824,6 @@ function Sync-TrayIcon {
         default { 'SSH no data' }
     }
     $text = "Background services $ok/$($counted.Count) ok - $sshText"
-    if ($icon.Text -ne $text) { $icon.Text = $text }
     $color = if ($ok -eq $counted.Count) { [System.Drawing.Color]::LimeGreen }
              elseif ($ok -eq 0) { [System.Drawing.Color]::Red }
              else { [System.Drawing.Color]::Orange }
@@ -815,15 +832,21 @@ function Sync-TrayIcon {
         'none' { [System.Drawing.Color]::Gray }
         default { [System.Drawing.Color]::Red }
     }
-    $dotIcon = Get-DotIcon $color $badgeColor
-    if (-not [object]::ReferenceEquals($icon.Icon, $dotIcon)) { $icon.Icon = $dotIcon }
+    # While layout fix runs the spinner timer owns the tray icon and tooltip;
+    # the 1s poll must not overwrite them. The menu still rebuilds (layoutFixRunning
+    # is part of the signature) so the disabled spinner item is kept in sync.
+    if (-not $script:layoutFixRunning) {
+        if ($icon.Text -ne $text) { $icon.Text = $text }
+        $dotIcon = Get-DotIcon $color $badgeColor
+        if (-not [object]::ReferenceEquals($icon.Icon, $dotIcon)) { $icon.Icon = $dotIcon }
+    }
     # 상태가 그대로면 메뉴를 다시 만들지 않는다. 매번 새로 만들면 열릴 때
     # 크기가 다시 계산돼 크게 한 번, 작게 한 번 두 번 그려진다.
     $voiceBackend = Get-VoiceBackend
     # 예약 작업은 실패한 것만 경고로 보여 준다.
     $periodic = @(Get-PeriodicTaskInfo | Where-Object { -not $_.Ok })
     $menuSig = ($infos | ForEach-Object { $_.Text }) -join '|'
-    $menuSig += "|$sshText|voice=$voiceBackend"
+    $menuSig += "|$sshText|voice=$voiceBackend|layout=$($script:layoutFixRunning)"
     $menuSig += '|' + (($periodic | ForEach-Object { $_.Text }) -join '|')
     if ($script:lastMenuSig -eq $menuSig -and $menu.Items.Count -gt 0) { return }
     $script:lastMenuSig = $menuSig
@@ -1003,8 +1026,16 @@ function Sync-TrayIcon {
     })
     $tuiItem = $menu.Items.Add('TUI 열기')
     $tuiItem.Add_Click({ Open-Tui })
-    $layoutItem = $menu.Items.Add('🧩 레이아웃 바로잡기 (Ctrl+Alt+W)')
-    $layoutItem.Add_Click({ Invoke-LayoutFix })
+    if ($script:layoutFixRunning) {
+        # Processing state: disabled item with the same Braille spinner as the TUI;
+        # the 100ms timer updates this text in place while the menu is open.
+        $layoutItem = $menu.Items.Add((Format-LayoutFixMenuText))
+        $layoutItem.Enabled = $false
+    } else {
+        $layoutItem = $menu.Items.Add('🧩 레이아웃 바로잡기 (Ctrl+Alt+W)')
+        $layoutItem.Add_Click({ Invoke-LayoutFix })
+    }
+    $script:layoutFixItem = $layoutItem
     # YouTube singleton (tools/silent-hub/youtube/youtube-singleton.ps1): play focuses the existing YouTube
     # tab or opens the configured autoplay URL once; pause uses the
     # Windows media session so focus is not stolen.
@@ -1511,20 +1542,221 @@ if ($null -ne $bootCfg -and $null -ne $bootCfg.youtube -and $null -ne $bootCfg.y
 if ($null -ne $bootCfg -and $null -ne $bootCfg.youtube -and (Test-YouTubeAutoResumeEnabled $bootCfg.youtube)) {
     Start-AutoResumeWatcher
 }
+function Get-LayoutFixBusyIcon {
+    # DeepSkyBlue dot + white badge is not used by service (gray/lime/orange/red)
+    # or SSH badge (blue/red/gray) states, so the busy icon is visibly distinct.
+    return (Get-DotIcon ([System.Drawing.Color]::DeepSkyBlue) ([System.Drawing.Color]::White))
+}
+
+function Format-LayoutFixMenuText {
+    $frames = $script:layoutFixSpinnerFrames
+    $spin = $frames[$script:layoutFixFrame % $frames.Length]
+    return "$spin 레이아웃 정렬 중..."
+}
+
+function Set-LayoutFixMenuItem {
+    # Tray menu label/enabled state only (no system change, no ShouldProcess prompt).
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Tray menu item text and enabled state only')]
+    param([string]$Text, [bool]$Enabled)
+    try {
+        $item = $script:layoutFixItem
+        if ($null -eq $item -or $item.IsDisposed) { return }
+        if ($item.Text -ne $Text) { $item.Text = $Text }
+        if ($item.Enabled -ne $Enabled) { $item.Enabled = $Enabled }
+    } catch { Write-Verbose $_.Exception.Message }
+}
+
+function Clear-LayoutFixTimer {
+    try {
+        if ($null -ne $script:layoutFixTimer) {
+            $script:layoutFixTimer.Stop()
+            $script:layoutFixTimer.Dispose()
+        }
+    } catch { Write-Verbose $_.Exception.Message }
+    $script:layoutFixTimer = $null
+}
+
+function Invoke-LayoutFixFinish {
+    # Single completion path (normal exit, watchdog timeout, polling error):
+    # measure, re-apply saved rects, log, notify only on failure, then always
+    # restore running state, menu item, tray icon and tooltip in finally.
+    param([int]$ExitCode = -1, [bool]$TimedOut = $false)
+    $proc = $script:layoutFixProc
+    $cliSw = $script:layoutFixCliWatch
+    $totalSw = $script:layoutFixStarted
+    $wsName = $script:layoutFixWorkspace
+    $cliMs = if ($null -ne $cliSw) { [int][Math]::Round($cliSw.Elapsed.TotalMilliseconds) } else { 0 }
+    $totalMs = if ($null -ne $totalSw) { [int][Math]::Round($totalSw.Elapsed.TotalMilliseconds) } else { 0 }
+    $correctMs = 0
+    $corrected = 0
+    $skipped = 0
+    $missing = 0
+    $recorrected = 0
+    $adjustErr = $null
+    try {
+        if ($TimedOut -and $null -ne $proc) {
+            try { if (-not $proc.HasExited) { $proc.Kill() } } catch { $null = $_ }
+        }
+        if ($null -ne $proc) {
+            try { $proc.Dispose() } catch { $null = $_ }
+        }
+        $script:layoutFixProc = $null
+        if (-not $TimedOut) {
+            # Cross-DPI moves make Windows rescale the window after Workspaces sets it.
+            $correctSw = [System.Diagnostics.Stopwatch]::StartNew()
+            try {
+                $adjust = Sync-LayoutFixWindow -Workspace $wsName
+                if ($null -ne $adjust) {
+                    $corrected = [int]$adjust.Corrected
+                    $skipped = [int]$adjust.Skipped
+                    $missing = [int]$adjust.Missing
+                    $recorrected = [int]$adjust.Recorrected
+                    if ($adjust.Errors.Count -gt 0) { $adjustErr = ($adjust.Errors -join '; ') }
+                }
+            } catch { $adjustErr = (($_.Exception.Message) -replace '[\r\n]+', ' ') }
+            $correctSw.Stop()
+            $correctMs = [int][Math]::Round($correctSw.Elapsed.TotalMilliseconds)
+        }
+        $outcome = if ($TimedOut) {
+            [pscustomobject]@{ Ok = $false; TipIcon = 'Warning'; Text = "레이아웃 정렬 응답이 없어 중단했습니다 ($([int]($script:layoutFixWatchdogMs / 1000))초)." }
+        } else {
+            Get-LayoutFixOutcome -ExitCode $ExitCode
+        }
+        $logPath = Join-Path $repoRoot 'tmp\logs\tray-events.log'
+        $doneFields = @{
+            workspace = $wsName
+            exit_code = $ExitCode
+            cli_ms = $cliMs
+            correct_ms = $correctMs
+            total_ms = $totalMs
+            corrected = $corrected
+            skipped = $skipped
+            missing = $missing
+            recorrected = $recorrected
+        }
+        if ($TimedOut) { $doneFields['timed_out'] = 1 }
+        if ($adjustErr) { $doneFields['correct_error'] = 1 }
+        try { $null = Write-LogfmtFile $logPath 'info' 'layout-fix-done' $doneFields } catch { $null = $_ }
+        Write-LogConsole 'silent-hub' "layout-fix done workspace=$wsName exit_code=$ExitCode cli_ms=$cliMs correct_ms=$correctMs total_ms=$totalMs corrected=$corrected skipped=$skipped missing=$missing recorrected=$recorrected timed_out=$([int]$TimedOut)"
+        if (-not $outcome.Ok) {
+            # Failure notice (one of the only two balloon cases): code-specific wording.
+            $elapsedSec = [Math]::Round($totalMs / 1000.0, 1)
+            $noticeText = "$($outcome.Text) ($wsName, ${elapsedSec}초)"
+            if ($adjustErr) { $noticeText = "$noticeText`n창 크기 보정 오류: $adjustErr" }
+            Show-TrayNotice -Text $noticeText -TipIcon $outcome.TipIcon
+        } elseif ($adjustErr) {
+            Show-TrayNotice -Text "레이아웃은 맞췄지만 창 크기 보정에 문제가 있었습니다: $adjustErr" -TipIcon 'Warning'
+        }
+    } finally {
+        Clear-LayoutFixTimer
+        $script:layoutFixRunning = $false
+        $script:layoutFixProc = $null
+        $script:layoutFixStarted = $null
+        $script:layoutFixCliWatch = $null
+        $script:layoutFixSlowNoticeShown = $false
+        Set-LayoutFixMenuItem -Text '🧩 레이아웃 바로잡기 (Ctrl+Alt+W)' -Enabled $true
+        try { Sync-TrayIcon } catch { Write-Verbose $_.Exception.Message }
+    }
+}
+
+function Invoke-LayoutFixTick {
+    try {
+        $proc = $script:layoutFixProc
+        if ($null -eq $proc) { Clear-LayoutFixTimer; return }
+        $script:layoutFixFrame++
+        if ($proc.HasExited) {
+            Invoke-LayoutFixFinish -ExitCode $proc.ExitCode -TimedOut $false
+            return
+        }
+        $totalMs = if ($null -ne $script:layoutFixStarted) { [int]$script:layoutFixStarted.ElapsedMilliseconds } else { 0 }
+        if ($totalMs -ge $script:layoutFixWatchdogMs) {
+            Write-LogConsole 'silent-hub' "layout-fix watchdog expired after ${totalMs}ms pid=$($proc.Id)"
+            Invoke-LayoutFixFinish -ExitCode -1 -TimedOut $true
+            return
+        }
+        # Second of the two balloon cases: only when the run is taking 3s or more.
+        if (-not $script:layoutFixSlowNoticeShown -and $totalMs -ge $script:layoutFixSlowNoticeMs) {
+            $script:layoutFixSlowNoticeShown = $true
+            Show-TrayNotice -Text "레이아웃 정렬 중... ($($script:layoutFixWorkspace))" -TipIcon 'Info'
+        }
+        $spinText = Format-LayoutFixMenuText
+        Set-LayoutFixMenuItem -Text $spinText -Enabled $false
+        $tipText = "$script:appName · $spinText"
+        if ($tipText.Length -gt 63) { $tipText = $tipText.Substring(0, 63) }
+        if ($icon.Text -ne $tipText) { $icon.Text = $tipText }
+    } catch {
+        Write-Verbose $_.Exception.Message
+        if ($script:layoutFixRunning) {
+            try { Invoke-LayoutFixFinish -ExitCode -1 -TimedOut $true } catch { Write-TrayError 'layout-fix' $_ }
+        } else {
+            Write-TrayError 'layout-fix' $_
+        }
+    }
+}
+
 function Invoke-LayoutFix {
     # PowerToys Workspaces: put the work-set windows back in place.
-    # Already-running apps are moved, not relaunched (move-existing-windows).
+    # Runs WorkspacesCLI directly from the tray (no child PowerShell/conhost),
+    # polls it on the 100ms UI timer with an icon/tooltip/menu spinner, and
+    # re-applies saved rects after exit. Already-running apps are moved.
+    if ($script:layoutFixRunning) {
+        try {
+            $skipLogPath = Join-Path $repoRoot 'tmp\logs\tray-events.log'
+            $null = Write-LogfmtFile $skipLogPath 'info' 'layout-fix-skip' @{ reason = 'already-running' }
+        } catch { $null = $_ }
+        Write-LogConsole 'silent-hub' 'layout-fix skip reason=already-running'
+        return
+    }
     try {
         $cfg = Get-TrayConfig
         $wsName = 'work-set'
         if ($null -ne $cfg -and $null -ne $cfg.layoutFix -and $cfg.layoutFix.workspace) { $wsName = [string]$cfg.layoutFix.workspace }
-        $cli = "$env:ProgramFiles\PowerToys\PowerToys.WorkspacesCLI.exe"
-        if (-not (Test-Path -LiteralPath $cli)) { Write-TrayError 'layout-fix' 'PowerToys WorkspacesCLI를 찾지 못했습니다.'; return }
-        # layout-fix.ps1 launches the workspace (move), then adjusts each
-        # window to its saved rect (cross-DPI moves rescale the size).
-        $fixScript = Join-Path $coreDir 'platform-windows\layout-fix.ps1'
-        Start-Process conhost.exe -ArgumentList '--headless', 'powershell.exe', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $fixScript, '-Workspace', $wsName
-    } catch { Write-TrayError 'layout-fix' $_ }
+        $cli = Get-LayoutFixCliPath
+        if (-not $cli) { Write-TrayError 'layout-fix' 'PowerToys WorkspacesCLI를 찾지 못했습니다.'; return }
+        # No stdout/stderr redirect: nothing can fill a pipe and deadlock the CLI.
+        $psi = New-Object System.Diagnostics.ProcessStartInfo
+        $psi.FileName = $cli
+        $psi.Arguments = "launch --name `"$($wsName -replace '"', '')`" --timeout 60"
+        $psi.UseShellExecute = $false
+        $psi.CreateNoWindow = $true
+        $proc = [System.Diagnostics.Process]::Start($psi)
+        if ($null -eq $proc) { Write-TrayError 'layout-fix' 'PowerToys WorkspacesCLI를 시작하지 못했습니다.'; return }
+        $script:layoutFixRunning = $true
+        $script:layoutFixProc = $proc
+        $script:layoutFixWorkspace = $wsName
+        $script:layoutFixFrame = 0
+        $script:layoutFixSlowNoticeShown = $false
+        $script:layoutFixStarted = [System.Diagnostics.Stopwatch]::StartNew()
+        $script:layoutFixCliWatch = [System.Diagnostics.Stopwatch]::StartNew()
+        $startFields = @{ workspace = $wsName; pid = $proc.Id }
+        try {
+            $startLogPath = Join-Path $repoRoot 'tmp\logs\tray-events.log'
+            $null = Write-LogfmtFile $startLogPath 'info' 'layout-fix-start' $startFields
+        } catch { $null = $_ }
+        Write-LogConsole 'silent-hub' "layout-fix started workspace=$wsName pid=$($proc.Id)"
+        # Immediate always-on feedback: busy icon + tooltip + disabled spinner menu
+        # item. No start/success balloon (a 1-2s job would spam 5s balloons).
+        $icon.Icon = Get-LayoutFixBusyIcon
+        $spinText = Format-LayoutFixMenuText
+        Set-LayoutFixMenuItem -Text $spinText -Enabled $false
+        Show-TrayBusyTip "$script:appName · $spinText"
+        Clear-LayoutFixTimer
+        $layoutTimer = New-Object System.Windows.Forms.Timer
+        $layoutTimer.Interval = 100
+        $layoutTimer.Add_Tick({ Invoke-LayoutFixTick })
+        $script:layoutFixTimer = $layoutTimer
+        $layoutTimer.Start()
+    } catch {
+        Clear-LayoutFixTimer
+        try { if ($null -ne $script:layoutFixProc -and -not $script:layoutFixProc.HasExited) { $script:layoutFixProc.Kill() } } catch { $null = $_ }
+        $script:layoutFixProc = $null
+        $script:layoutFixRunning = $false
+        $script:layoutFixStarted = $null
+        $script:layoutFixCliWatch = $null
+        Set-LayoutFixMenuItem -Text '🧩 레이아웃 바로잡기 (Ctrl+Alt+W)' -Enabled $true
+        Write-TrayError 'layout-fix' $_
+        try { Sync-TrayIcon } catch { Write-Verbose $_.Exception.Message }
+    }
 }
 
 # Global hotkey Ctrl+Alt+W for Invoke-LayoutFix (hidden message window)
@@ -1550,6 +1782,10 @@ if (-not [LayoutFixHotkeyForm]::RegisterHotKey($script:hotkeyForm.Handle, 1, 0x4
     Write-LogConsole 'silent-hub' 'WARN Ctrl+Alt+W hotkey registration failed (already in use?)'
 }
 
+# Precompile the layout-fix user32 declarations once at startup so the first
+# click pays no Add-Type compile cost (the guard makes a retry harmless).
+try { Initialize-LayoutFixApi } catch { Write-Verbose $_.Exception.Message }
+
 Sync-TrayIcon
 Write-LogConsole 'silent-hub' "tray started services=$($script:services.Count) monitor_port=$script:monitorPort"
 [System.Windows.Forms.Application]::Run()
@@ -1558,6 +1794,7 @@ Close-TuiProcess
 Stop-AdSkipWatcher
 Stop-AutoResumeWatcher
 Stop-MonitorServer
+Clear-LayoutFixTimer
 $timer.Stop(); $timer.Dispose()
 foreach ($w in $watchers) { $w.Stop(); $w.Dispose() }
 $icon.Visible = $false

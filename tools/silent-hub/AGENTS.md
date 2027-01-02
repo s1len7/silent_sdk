@@ -81,6 +81,14 @@ README는 비개발자 표현으로 쓰고, 기술적인 내용은 이 문서에
 
 - `Services` 탭 맨 아래 `Windows Sandbox`를 `Enter`로 실행할 때 `core_service.start_sandbox`는 먼저 로그인 자동 실행과 같은 예약 작업 `Sandbox`를 시작하고, 작업 시작이 실패(권한 거부·작업 누락 등)하면 같은 런처 `tmp\sandbox\open-sandbox.ps1`을 `conhost.exe --headless`로 직접 실행해 연다. `tools/shared/lib-autostart.ps1`의 `Grant-AutostartTaskAccess`를 `setup-silent-hub.ps1`(`Grant-WatchedTaskAccess`)과 `setup-sandbox.ps1`이 함께 써서 샌드박스 작업에도 사용자 FA 권한을 준다(관리자 셋업이 만든 작업은 사용자에게 FR만 있어 일반 권한에서 `Start-ScheduledTask`가 실패함). `setup-sandbox.ps1`을 단독 재실행할 때도(준비 완료로 건너뛰는 경로 포함) FA 권한을 맞춘다.
 
+## 레이아웃 바로잡기 (PowerToys Workspaces)
+
+- 진입점은 트레이 메뉴 `🧩 레이아웃 바로잡기`와 전역 단축키 `Ctrl+Alt+W`뿐입니다(`Invoke-LayoutFix`). 웹·TUI에는 노출하지 않습니다.
+- 보정 로직 정본은 `platform-windows/layout-fix-lib.ps1` 하나입니다(`Get-LayoutFixCliPath`·`Get-LayoutFixWorkspace`·`Initialize-LayoutFixApi`·`Sync-LayoutFixWindow`·`Get-LayoutFixOutcome`). `tray-status.ps1`과 수동용 `layout-fix.ps1`이 함께 dot-source하며, dot-source에는 실행 부작용이 없어야 합니다. `Add-Type`은 `'LayoutFixWin' -as [type]` 가드로 프로세스당 1회만 컴파일하고 트레이 시작 때 미리 컴파일합니다.
+- 트레이는 자식 PowerShell/conhost를 띄우지 않고 `ProcessStartInfo`(`UseShellExecute=$false`, `CreateNoWindow=$true`, stdout/stderr 리다이렉트 없음 — 파이프 교착 방지)로 `PowerToys.WorkspacesCLI.exe launch --name <세트> --timeout 60`을 직접 실행해 100ms WinForms 타이머로 `HasExited`를 폴링합니다(`Process.Exited` 스레드풀 이벤트에서 WinForms를 직접 만지지 않음). 70초 감시 타이머 초과 시 자식을 종료하고 `finally`에서 실행 상태·아이콘·툴팁·메뉴를 복원합니다. 중복 입력은 조용히 버리지 않고 `layout-fix-skip`(`reason=already-running`)으로 기록합니다.
+- 실행 중 피드백은 아이콘(DeepSkyBlue 점+흰 배지), 툴팁(63자 제한), 메뉴 항목(비활성화 + TUI `SPINNER_FRAMES`와 같은 Braille 스피너 100ms 회전)입니다. `Sync-TrayIcon`은 실행 중 아이콘·툴팁을 덮어쓰지 않고, 메뉴 시그니처(`layout=`)에 실행 상태를 포함해 메뉴 재생성 때도 비활성화·스피너가 유지되게 합니다. 풍선(`Show-TrayNotice`)은 3초 이상 지연될 때와 실패(종료 코드별 문구)일 때만 띄우며 시작·성공 풍선은 없습니다.
+- 계측은 `tmp/logs/tray-events.log`의 `layout-fix-start`/`layout-fix-done`(`cli_ms`·`correct_ms`·`total_ms`·`exit_code`·`corrected`·`skipped`·`missing`·`recorrected`)에 남깁니다. `workspaces.json`과 `Get-Process`는 CLI 종료 후 새로 읽습니다(캐싱 금지). 보정 규칙(maximized 스킵·`IsZoomed` 스킵·저장 rect와 다를 때만 `SetWindowPos 0x0014`)은 유지하고, 보정 후 rect를 다시 읽어 비동기 DPI 재조정이 있으면 최대 2회만 재보정합니다. 종료 코드는 0/2/3/4/6/9/10/12만 근거 있는 문구를 쓰고 그 밖의 코드는 일반 실패 문구와 로그(`exit_code`)로 처리합니다(`$LASTEXITCODE`/종료 코드 무시 금지).
+
 ## 싱글톤 구조
 
 - 아이콘: 색상별 아이콘을 `$script:dotIcons` 캐시에 색상값(`ToArgb()`) 키로 한 번만 만들어 프로세스 수명 동안 재사용합니다. 큰 점은 서비스 상태(회색, LimeGreen, 주황, 빨강), 오른쪽 아래 배지는 Muse VM SSH 상태(파랑 연결, 빨강 끊김·갱신 멈춤, 회색 기록 없음)라 조합은 최대 12개입니다. 갱신 때마다 새 아이콘을 만들면 이전 아이콘을 버리지 않아 자원 누수가 쌓입니다.
