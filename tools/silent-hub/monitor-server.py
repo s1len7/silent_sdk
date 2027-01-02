@@ -1096,7 +1096,7 @@ def main():
     tui_page.start_snapshot_loop(args.config, HERE)
     try:
         import glassist_state
-        glassist_state.start_glassist_state_loop()
+        glassist_state.start_glassist_state_loop(config_path=args.config)
     except Exception as exc:
         silent_log.log("warn", "glassist state loop failed", error=str(exc))
     tui_page.start_sys_loop(HERE)

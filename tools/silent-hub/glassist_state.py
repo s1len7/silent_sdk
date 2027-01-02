@@ -13,6 +13,9 @@ import time
 import core
 
 GLASSIST_ANIMATION_PORT = 8766
+RECONNECT_SECONDS = 5
+MAX_RECONNECT_SECONDS = 60
+IDLE_CHECK_SECONDS = 30
 STATE_MAP = {
     "listening": "LISTENING",
     "processing": "PROCESSING",
@@ -74,10 +77,33 @@ def _apply(state):
     })
 
 
-def _loop(port):
+def _backend_active(config_path):
+    """활성 음성 백엔드가 glassist일 때만 상태 구독을 연결한다."""
+    if config_path is None:
+        return True
+    try:
+        return core.get_voice_backend(config_path) == "glassist"
+    except Exception:  # 설정 없음·손상·잘못된 값은 비활성으로 보고 재연결하지 않는다
+        return False
+
+
+def next_backoff(seconds):
+    """연결 실패 재시도 간격: 5초에서 시작해 2배씩 늘리고 최대 60초로 묶는다."""
+    return min(max(seconds * 2, RECONNECT_SECONDS), MAX_RECONNECT_SECONDS)
+
+
+def _loop(port, config_path=None):
+    backoff = RECONNECT_SECONDS
     while True:
+        if not _backend_active(config_path):
+            # 백엔드가 builtin이면 GLaSSIST 연결을 시도하지 않고 가끔만 다시 확인한다.
+            backoff = RECONNECT_SECONDS
+            time.sleep(IDLE_CHECK_SECONDS)
+            continue
+        sock = None
         try:
             sock = _connect(port)
+            backoff = RECONNECT_SECONDS
             while True:
                 payload = _read_frame(sock)
                 try:
@@ -87,15 +113,23 @@ def _loop(port):
                 if data.get("type") == "state_change":
                     _apply(data.get("state") or "hidden")
         except Exception:
-            time.sleep(5)
+            delay = backoff
+            backoff = next_backoff(backoff)
+        finally:
+            if sock is not None:
+                try:
+                    sock.close()
+                except OSError:
+                    pass  # 이미 닫힌 소켓 정리는 무시한다
+        time.sleep(delay)
 
 
-def start_glassist_state_loop(port=GLASSIST_ANIMATION_PORT):
+def start_glassist_state_loop(port=GLASSIST_ANIMATION_PORT, config_path=None):
     global _started
     with _lock:
         if _started:
             return False
         _started = True
-    threading.Thread(target=_loop, args=(port,), daemon=True,
+    threading.Thread(target=_loop, args=(port, config_path), daemon=True,
                      name="glassist-state").start()
     return True

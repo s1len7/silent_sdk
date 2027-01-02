@@ -9,6 +9,7 @@ sessions.json
 
 # 데이터와 실행 기록
 messages.jsonl
+messages.jsonl.[0-9]*
 uploads/
 logs/
 server.log

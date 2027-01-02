@@ -20,6 +20,7 @@ import re
 import shutil
 import subprocess
 import sys
+import threading
 import time
 import webbrowser
 
@@ -1045,10 +1046,28 @@ def _shutil_disk_usage(path):
         return None, None, None
 
 
+# psutil cpu_percent(interval=None)는 직전 호출 이후 사용률을 블로킹 없이 돌려준다.
+# 첫 호출은 기준점만 잡는 의미 없는 값(0.0)이라 버리고(prime), 이후 샘플부터 쓴다.
+_cpu_sample_lock = threading.Lock()
+_cpu_sample = {"module": None, "primed": False}
+
+
+def _cpu_percent_nonblocking(ps):
+    with _cpu_sample_lock:
+        if _cpu_sample["module"] is not ps:
+            _cpu_sample["module"] = ps
+            _cpu_sample["primed"] = False
+        value = ps.cpu_percent(interval=None)
+        if not _cpu_sample["primed"]:
+            _cpu_sample["primed"] = True
+            return None
+        return value
+
+
 def _system_resources_psutil(ps, disk_path):
     data = _empty_system_resources("psutil")
     try:
-        data["cpu_pct"] = _sys_pct(ps.cpu_percent(interval=0.1))
+        data["cpu_pct"] = _sys_pct(_cpu_percent_nonblocking(ps))
     except Exception:
         pass
     try:

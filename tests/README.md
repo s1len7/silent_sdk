@@ -25,6 +25,7 @@
 | `test_gitignore_silent_memory.py` | `.silent/memory/`의 누적 로컬 기록(일지·캐시·원시 로그·초안)이 `.gitignore`로 무시되고 정제 공용 파일만 추적되는지 `git check-ignore`·`git ls-files`로 검증 |
 | `test_prune_tmp.py` | `tools/repo-doctor/doctor.py --prune-tmp`의 기본 드라이런(삭제 없음)·`--apply` 7일 초과만 삭제·`tmp/reports`/`tmp/logs`/숨김 보호·심볼릭 링크 탈출 방어 |
 | `test_workflow_scripts.py` | `.github/workflows/*.yml`의 `actions/github-script` `script:` 블록 JS 구문 회귀 검사: YAML `#` 주석 오삽입(템플릿 리터럴·문자열·블록 주석·`#privateField` 오탐 제외)과 `node --check`(설치 시) 구문 검증 |
+| `test_silent_inbox_log_rotation.py` | `devices/ds218plus/projects/silent-inbox/server.py`의 `messages.jsonl`·`logs/arrivals.jsonl` JSONL 회전(1 MB × 3개 보관) 동작 |
 
 ## 실행
 

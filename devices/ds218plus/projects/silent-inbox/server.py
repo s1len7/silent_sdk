@@ -29,6 +29,16 @@ def log(level, msg):
     else:
         print(msg, flush=True)
 
+
+def _append_jsonl(path, item):
+    """JSONL 기록을 공용 silent-log 상한(1 MB × 3개 보관, 회전본 14일)으로 회전하며 추가한다."""
+    if silent_log is not None:
+        silent_log.rotate_if_needed(str(path))
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("a") as fh:  # silent-log-exception: JSONL record, not a logfmt log
+        fh.write(json.dumps(item, ensure_ascii=False) + "\n")
+
+
 BASE = Path(__file__).resolve().parent
 DATA = BASE / "messages.jsonl"
 UPLOADS = BASE / "uploads"
@@ -193,8 +203,7 @@ def record_arrival(code, host, user, local_ip, source_ip, saved, session=""):
     item = {"ts": time.strftime("%Y-%m-%d %H:%M:%S"), "receipt": code,
             "host": host, "user": user, "local_ip": local_ip,
             "source_ip": source_ip, "file": saved, "session": session}
-    with ARRIVALS.open("a") as fh:
-        fh.write(json.dumps(item, ensure_ascii=False) + "\n")
+    _append_jsonl(ARRIVALS, item)
 
 
 def notify_log_arrival(code, host, user="", local_ip="", source_ip="", session=""):
@@ -704,8 +713,7 @@ class Handler(BaseHTTPRequestHandler):
                 tmp.rename(target)
                 item = {"ts": time.time(), "from": "setup",
                         "text": f"셋업 로그 도착: 접수 코드 {code}, 장비 {device}/{host}, {len(body)} bytes (격리)"}
-                with DATA.open("a") as fh:
-                    fh.write(json.dumps(item, ensure_ascii=False) + "\n")
+                _append_jsonl(DATA, item)
                 record_arrival(code, host, user, local_ip, source_ip, saved, session)
                 notify_log_arrival(code, host, user, local_ip, source_ip, session)
                 try:
@@ -743,8 +751,7 @@ class Handler(BaseHTTPRequestHandler):
                 item.pop("cmd", None)
             else:
                 item.setdefault("from", "me")
-            with DATA.open("a") as fh:
-                fh.write(json.dumps(item, ensure_ascii=False) + "\n")
+            _append_jsonl(DATA, item)
             return self.reply(200, "{}")
         if parsed.path == "/api/upload":
             if scope != "full":
