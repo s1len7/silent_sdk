@@ -91,7 +91,11 @@ def _valid_entry(key, value, now, max_age):
         return None
     if max_age is not None and now - at > max_age:
         return None
-    return {"source": src, "error": error[:SUMMARY_LIMIT], "at": at}
+    # 다른 프로세스(PS)가 쓴 요약이라도 표시 전에 Python 정본 규칙으로 다시 마스킹한다(방어 심층화).
+    summary = error_summary(error)
+    if not summary:
+        return None
+    return {"source": src, "error": summary, "at": at}
 
 
 def load_shared(now=None, max_age=None):

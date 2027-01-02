@@ -8,7 +8,8 @@
   tray-config.json을 다시 쓰지 않아 자동 pull이 dirty로 건너뛰어지지 않는지
 - 팝업(MessageBox·풍선 알림·오류 창 폼)이 silent-hub 스크립트에 남아 있지 않은지
 - Windows 트레이 모듈 감독이 활성 음성 백엔드를 런타임 상태(tmp\voice-backend.json)에서
-  읽는지(Get-VoiceBackend)
+  읽는지(Get-VoiceBackend), PS 마스킹이 Python 정본과 같은 모양을 가리며, 공유 저장소
+  요약을 읽을 때 다시 마스킹하는지
 검증한다.
 """
 import contextlib
@@ -124,6 +125,27 @@ class ErrorCanonicalStoreTest(unittest.TestCase):
         self.assertEqual(core_errors.status_errors(), [])
         self.shared.write_text("{broken", encoding="utf-8")
         self.assertEqual(core_errors.status_errors(), [])
+
+    def test_shared_store_is_remasked_on_load(self):
+        now = time.time()
+        ghp = "ghp_" + "A1b2C3d4E5f6G7h8I9j0K1l2"
+        sk = "sk-" + "AbCdEfGhIjKlMnOpQrStUv"
+        self.shared.write_text(json.dumps({
+            "bridge:reason": {"source": "bridge:reason", "error": f"start failed {ghp}", "at": now},
+            "bridge:slack": {"source": "bridge:slack", "error": f"토큰: abc123secret {sk}", "at": now},
+        }, ensure_ascii=False), encoding="utf-8")
+        loaded = core_errors.load_shared()
+        self.assertEqual(loaded["bridge:reason"]["error"], "start failed ***")
+        self.assertEqual(loaded["bridge:slack"]["error"], "토큰: *** ***")
+        items = {i["source"]: i["error"] for i in core_errors.status_errors()}
+        self.assertEqual(items["bridge:reason"], "start failed ***")
+        self.assertEqual(items["bridge:slack"], "토큰: *** ***")
+
+    def test_valid_entry_remasks_summary(self):
+        now = time.time()
+        entry = core_errors._valid_entry(
+            "x", {"source": "x", "error": "Bearer supersecretvalue", "at": now}, now, None)
+        self.assertEqual(entry["error"], "Bearer ***")
 
     def test_record_shared_masks_and_keeps_other_entries(self):
         now = time.time()
@@ -369,6 +391,35 @@ class NoPopupStaticContractTest(unittest.TestCase):
         self.assertIn("$activeVoice = Get-VoiceBackend", body)
         # voice.backends(백엔드 목록)는 제외하고 voice.backend(기본값 필드) 직접 읽기만 막는다
         self.assertIsNone(re.search(r"\$cfg\.voice\.backend(?!s)", body))
+
+    def test_hub_errors_ps1_masks_like_python(self):
+        """F2: PS ConvertTo-HubErrorText가 Python mask_chat_secrets와 같은 비밀값을 가린다."""
+        import core_chat
+        text = _read(HUB_ERRORS_PS1)
+        body = self._function_body(text, "ConvertTo-HubErrorText")
+        rules = []
+        for line in body.splitlines():
+            match = re.match(r"\s*\$clean = \[regex\]::Replace\(\$clean, '(.*)', '(.*)'\)\s*$", line)
+            if match:
+                rules.append((match.group(1).replace("''", "'"),
+                              match.group(2).replace("''", "'")))
+        self.assertGreaterEqual(len(rules), 7)
+        samples = [
+            "토큰: abc123def",
+            "비밀번호= hunter2pass",
+            "패스워드 : pw123456",
+            "시크릿=s3cr3tv4lue",
+            "ghp_" + "A1b2C3d4E5f6G7h8I9j0K1l2",
+            "sk-" + "AbCdEfGhIjKlMnOpQrStUv",
+            "Bearer topsecretvalue",
+            "api_key=xyz987",
+        ]
+        for sample in samples:
+            masked = sample
+            for pattern, repl in rules:
+                masked = re.sub(pattern, repl.replace("${1}", r"\g<1>"), masked)
+            self.assertEqual(masked, core_chat.mask_chat_secrets(sample), sample)
+            self.assertIn("***", masked, sample)
 
     def test_bridge_launchers_log_instead_of_error_form(self):
         for path in (REASON_RUN, SLACK_RUN):

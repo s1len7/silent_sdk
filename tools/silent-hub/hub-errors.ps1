@@ -20,6 +20,9 @@ function ConvertTo-HubErrorText {
     $clean = [regex]::Replace($clean, '(?i)([?&](?:t|token|key|api_key)=)([^&#\s]+)', '${1}***')
     $clean = [regex]::Replace($clean, '(?i)(\b(?:access_token|refresh_token|token|api[_-]?key|secret|password|passwd|pwd)\b["'']?\s*[=:]\s*["'']?)([^"''\s&,;]+)', '${1}***')
     $clean = [regex]::Replace($clean, '(?i)(\bauthorization\b["'']?\s*[=:]\s*["'']?)(?!Bearer\b)([^"''\s&,;]+)', '${1}***')
+    $clean = [regex]::Replace($clean, '(?i)((?:토큰|비밀번호|패스워드|시크릿)\s*[:=]\s*)(\S+)', '${1}***')
+    $clean = [regex]::Replace($clean, '\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{20,}\b', '***')
+    $clean = [regex]::Replace($clean, '\bsk-[A-Za-z0-9_-]{16,}\b', '***')
     $clean = [regex]::Replace($clean, '([\r\n\t]+)', ' ')
     $clean = $clean.Trim()
     if ($Limit -gt 0 -and $clean.Length -gt $Limit) { $clean = $clean.Substring(0, $Limit) }
