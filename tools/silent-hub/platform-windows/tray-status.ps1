@@ -1371,8 +1371,9 @@ function Invoke-TraySelfUpdate {
 $script:tuiProcs = @()
 
 function Initialize-TuiWindowApi {
-    # TUI 콘솔 창의 포커스 이동(Show-TuiWindow)과 메인 모니터 중앙 배치(Set-TuiWindowCentered)가
-    # 함께 쓰는 user32 선언이다. 타입은 프로세스당 한 번만 정의한다.
+    # TUI 콘솔 창의 복원·중앙 배치·포커스 이동(Show-TuiWindow, Set-TuiWindowCentered,
+    # Invoke-TuiWindowForeground)이 함께 쓰는 user32/kernel32 선언이다.
+    # 타입은 프로세스당 한 번만 정의한다.
     if ('SilentHub.TuiWindow' -as [type]) { return }
     Add-Type -AssemblyName System.Windows.Forms
     Add-Type -TypeDefinition @"
@@ -1382,9 +1383,16 @@ namespace SilentHub {
     public static class TuiWindow {
         [StructLayout(LayoutKind.Sequential)]
         public struct RECT { public int Left; public int Top; public int Right; public int Bottom; }
-        [DllImport("user32.dll")] public static extern bool ShowWindowAsync(IntPtr hWnd, int nCmdShow);
+        [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
+        [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr hWnd);
         // headless-ok: user double-click on the tray icon focuses the existing TUI console
         [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);
+        // headless-ok: foreground-lock fallback for the same tray TUI focus
+        [DllImport("user32.dll")] public static extern bool BringWindowToTop(IntPtr hWnd);
+        [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+        [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint processId);
+        [DllImport("user32.dll")] public static extern bool AttachThreadInput(uint idAttach, uint idAttachTo, bool fAttach);
+        [DllImport("kernel32.dll")] public static extern uint GetCurrentThreadId();
         [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr hWnd, out RECT rect);
         [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr hWnd, IntPtr after, int x, int y, int w, int ht, uint flags);
         [DllImport("user32.dll")] public static extern bool IsZoomed(IntPtr hWnd);
@@ -1394,27 +1402,34 @@ namespace SilentHub {
 }
 
 function Set-TuiWindowCentered {
-    # 새로 연 TUI 콘솔 창을 1번 메인모니터 WorkingArea(작업 표시줄 제외) 정중앙에 놓는다.
-    # 유튜브·웹 위젯(open-web-widget.ps1, PR #115)과 같은 WorkingArea 중앙 계산을 쓴다.
+    # TUI 콘솔 창을 1번 메인모니터 WorkingArea(작업 표시줄 제외) 정중앙에 놓는다.
+    # 새로 연 창(-Proc: 핸들이 붙을 때까지 기다림)과 이미 떠 있는 창(-Hwnd) 모두 같은 계산을 쓴다.
+    # 유튜브·웹 위젯(open-web-widget.ps1, PR #115)과 같은 WorkingArea 중앙 계산이다.
+    # 최대화된 창은 위치만 옮기면 크기가 어긋나므로 건드리지 않고 그대로 둔다.
     [CmdletBinding(SupportsShouldProcess = $true)]
-    param([System.Diagnostics.Process]$Proc, [int]$TimeoutMs = 3000)
+    param([System.Diagnostics.Process]$Proc, [IntPtr]$Hwnd = [IntPtr]::Zero, [int]$TimeoutMs = 3000)
     try {
-        if ($null -eq $Proc) { return }
-        if (-not $PSCmdlet.ShouldProcess("pid=$($Proc.Id)", 'Center TUI console window')) { return }
-        $hwnd = [IntPtr]::Zero
-        $deadline = [DateTime]::UtcNow.AddMilliseconds($TimeoutMs)
-        while ([DateTime]::UtcNow -lt $deadline) {
-            if ($Proc.HasExited) { return }
-            $Proc.Refresh()
-            $hwnd = $Proc.MainWindowHandle
-            if ($hwnd -ne [IntPtr]::Zero) { break }
-            Start-Sleep -Milliseconds 100
+        if ($null -eq $Proc -and $Hwnd -eq [IntPtr]::Zero) { return }
+        $label = if ($null -ne $Proc) { "pid=$($Proc.Id)" } else { "hwnd=$Hwnd" }
+        if (-not $PSCmdlet.ShouldProcess($label, 'Center TUI console window')) { return }
+        if ($Hwnd -eq [IntPtr]::Zero) {
+            $deadline = [DateTime]::UtcNow.AddMilliseconds($TimeoutMs)
+            while ([DateTime]::UtcNow -lt $deadline) {
+                if ($Proc.HasExited) { return }
+                $Proc.Refresh()
+                $Hwnd = $Proc.MainWindowHandle
+                if ($Hwnd -ne [IntPtr]::Zero) { break }
+                Start-Sleep -Milliseconds 100
+            }
         }
-        if ($hwnd -eq [IntPtr]::Zero) { return }
+        if ($Hwnd -eq [IntPtr]::Zero) { return }
         Initialize-TuiWindowApi
-        if ([SilentHub.TuiWindow]::IsZoomed($hwnd)) { return }
+        if ([SilentHub.TuiWindow]::IsZoomed($Hwnd)) {
+            Write-LogConsole 'silent-hub' "tui center skipped (maximized) $label"
+            return
+        }
         $rect = New-Object SilentHub.TuiWindow+RECT
-        if (-not [SilentHub.TuiWindow]::GetWindowRect($hwnd, [ref]$rect)) { return }
+        if (-not [SilentHub.TuiWindow]::GetWindowRect($Hwnd, [ref]$rect)) { return }
         $winW = [int]($rect.Right - $rect.Left)
         $winH = [int]($rect.Bottom - $rect.Top)
         if ($winW -le 0 -or $winH -le 0) { return }
@@ -1422,14 +1437,49 @@ function Set-TuiWindowCentered {
         $x = $area.X + [Math]::Max(0, [int](($area.Width - $winW) / 2))
         $y = $area.Y + [Math]::Max(0, [int](($area.Height - $winH) / 2))
         # SWP_NOZORDER 0x0004 | SWP_NOACTIVATE 0x0010
-        [void][SilentHub.TuiWindow]::SetWindowPos($hwnd, [IntPtr]::Zero, $x, $y, $winW, $winH, 0x0014)
-        Write-LogConsole 'silent-hub' "tui centered pid=$($Proc.Id) at=$x,$y size=${winW}x${winH}"
+        [void][SilentHub.TuiWindow]::SetWindowPos($Hwnd, [IntPtr]::Zero, $x, $y, $winW, $winH, 0x0014)
+        Write-LogConsole 'silent-hub' "tui centered $label at=$x,$y size=${winW}x${winH}"
     } catch { Write-TrayError 'tui-center' $_ }
 }
 
+function Invoke-TuiWindowForeground {
+    # 이미 떠 있는 TUI 콘솔에 키보드 포커스를 준다. SetForegroundWindow는 다른 프로세스가
+    # 포그라운드를 쥐고 있으면 Windows 포그라운드 락 때문에 조용히 실패할 수 있어,
+    # 그때는 포그라운드 스레드 입력 큐에 AttachThreadInput(Alt 키 주입 없음)한 뒤
+    # BringWindowToTop + SetForegroundWindow를 다시 시도하고 분리한다.
+    # 창을 앞으로 가져왔으면 $true, 끝내 실패하면 $false를 돌려 호출자가 실패 로그를 남긴다.
+    param([IntPtr]$Hwnd)
+    try {
+        # headless-ok: user double-click on the tray icon focuses the existing TUI console
+        if ([SilentHub.TuiWindow]::SetForegroundWindow($Hwnd)) { return $true }
+        $fg = [SilentHub.TuiWindow]::GetForegroundWindow()
+        [uint32]$fgPid = 0
+        $fgThread = if ($fg -ne [IntPtr]::Zero) { [SilentHub.TuiWindow]::GetWindowThreadProcessId($fg, [ref]$fgPid) } else { [uint32]0 }
+        $thisThread = [SilentHub.TuiWindow]::GetCurrentThreadId()
+        $attached = $false
+        if ($fgThread -ne 0 -and $fgThread -ne $thisThread) {
+            $attached = [SilentHub.TuiWindow]::AttachThreadInput($thisThread, $fgThread, $true)
+        }
+        try {
+            # headless-ok: user double-click on the tray icon focuses the existing TUI console
+            [void][SilentHub.TuiWindow]::BringWindowToTop($Hwnd)
+            # headless-ok: user double-click on the tray icon focuses the existing TUI console
+            if ([SilentHub.TuiWindow]::SetForegroundWindow($Hwnd)) { return $true }
+        } finally {
+            if ($attached) { [void][SilentHub.TuiWindow]::AttachThreadInput($thisThread, $fgThread, $false) }
+        }
+        return $false
+    } catch {
+        Write-TrayError 'tui-focus' $_
+        return $false
+    }
+}
+
 function Show-TuiWindow {
-    # Bring an existing TUI console to the front: SW_RESTORE (9) un-minimizes it,
-    # then SetForegroundWindow gives it keyboard focus.
+    # Bring an existing TUI console to the front on the primary monitor:
+    # SW_RESTORE (9) un-minimizes it, Set-TuiWindowCentered moves it to the primary
+    # WorkingArea center (same calculation as a new window; maximized windows are
+    # left as they are), then Invoke-TuiWindowForeground gives it keyboard focus.
     param([System.Diagnostics.Process]$Proc)
     try {
         $Proc.Refresh()
@@ -1440,10 +1490,21 @@ function Show-TuiWindow {
             return
         }
         Initialize-TuiWindowApi
-        [void][SilentHub.TuiWindow]::ShowWindowAsync($hwnd, 9)
-        # headless-ok: user double-click on the tray icon focuses the existing TUI console
-        [void][SilentHub.TuiWindow]::SetForegroundWindow($hwnd)
-        Write-LogConsole 'silent-hub' "tui focused pid=$($Proc.Id)"
+        # SW_RESTORE (9) restores a minimized window synchronously; wait briefly until
+        # IsIconic clears so the center calculation reads the restored window rect.
+        if ([SilentHub.TuiWindow]::IsIconic($hwnd)) {
+            [void][SilentHub.TuiWindow]::ShowWindow($hwnd, 9)
+            $restoreDeadline = [DateTime]::UtcNow.AddMilliseconds(500)
+            while ([SilentHub.TuiWindow]::IsIconic($hwnd) -and [DateTime]::UtcNow -lt $restoreDeadline) {
+                Start-Sleep -Milliseconds 50
+            }
+        }
+        Set-TuiWindowCentered -Hwnd $hwnd -Proc $Proc
+        if (Invoke-TuiWindowForeground -Hwnd $hwnd) {
+            Write-LogConsole 'silent-hub' "tui focused pid=$($Proc.Id)"
+        } else {
+            Write-LogConsole 'silent-hub' "WARN tui focus failed pid=$($Proc.Id)"
+        }
     } catch { Write-TrayError 'tui-focus' $_ }
 }
 

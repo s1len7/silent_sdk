@@ -22,7 +22,7 @@ Linux CI의 단위·정적 테스트로는 확인할 수 없는 Windows 11 실�
 | 6. Sandbox Enter | `tools/silent-hub/tests/test_header_phones_sandbox.py` |
 | 7. Phones 페어링 미리 채우기 | `tools/silent-hub/tests/test_phones_pair_memory_tailscale.py` |
 
-## 1. `Set-TuiWindowCentered` — 새 TUI 창이 메인 모니터 작업 영역 정중앙에 뜨는가
+## 1. `Set-TuiWindowCentered` — 새 TUI 창과 다시 연 TUI 창이 메인 모니터 작업 영역 정중앙에 뜨는가
 
 ### 사전 조건
 
@@ -35,20 +35,26 @@ Linux CI의 단위·정적 테스트로는 확인할 수 없는 Windows 11 실�
 2. 창이 화면 어디에 놓였는지 전체 화면을 캡처합니다(모니터 윗변·아랫변·작업 표시줄까지 보이게).
 3. (선택) 화면 왼쪽·오른쪽 여백과 위·아래 여백(작업 표시줄 제외)이 거의 같은지 봅니다.
 4. TUI가 열린 상태에서 트레이 아이콘을 한 번 더 더블클릭합니다.
+5. 창을 **최소화**한 뒤 트레이 아이콘을 더블클릭합니다.
+6. (모니터 2대 이상) 창을 2번 모니터로 끌어 옮긴 뒤 트레이 아이콘을 더블클릭합니다.
+7. 창을 **최대화**한 뒤 트레이 아이콘을 더블클릭합니다.
 
 ### 기대 화면·로그
 
 - 창 크기는 그대로이고, 작업 영역 안에서 가로·세로 모두 가운데에 놓입니다. 위치는 `X = 작업영역.X + (작업영역.너비 − 창너비) / 2`, `Y = 작업영역.Y + (작업영역.높이 − 창높이) / 2`(소수점 버림, 여백이 모자라면 0)입니다. 최대화된 창은 옮기지 않고 건너뜁니다.
-- 4번처럼 이미 TUI가 떠 있을 때는 새 창이 생기지 않고 기존 창이 앞으로 복원됩니다(`SW_RESTORE` + `SetForegroundWindow`).
+- 4·5·6번처럼 이미 TUI가 떠 있을 때는 새 창이 생기지 않고 기존 창이 최소화에서 복원(`SW_RESTORE`)된 뒤 1번 메인모니터 작업 영역 정중앙으로 옮겨지고 앞으로 나옵니다(`SetForegroundWindow`, 포그라운드 락으로 실패하면 `AttachThreadInput` 폴백, Alt 키 주입 없음).
+- 7번처럼 최대화된 창은 크기·최대화 상태를 그대로 두고 앞으로만 나옵니다(중앙 이동 생략).
 - 트레이를 **보이는 PowerShell 콘솔**에서 직접 실행한 경우에만 콘솔에 로그가 남습니다(예약 작업 트레이는 `conhost.exe --headless`라 표준 출력이 파일로 저장되지 않음):
-  - 정상: `tui started pid=<PID>` 다음 `tui centered pid=<PID> at=<X>,<Y> size=<W>x<H>`
-  - 이미 열려 있을 때: `tui focused pid=<PID>`
+  - 정상(새 창): `tui started pid=<PID>` 다음 `tui centered pid=<PID> at=<X>,<Y> size=<W>x<H>`
+  - 이미 열려 있을 때: `tui centered pid=<PID> at=<X>,<Y> size=<W>x<H>` 다음 `tui focused pid=<PID>`
+  - 최대화된 창을 다시 열었을 때: `tui center skipped (maximized) pid=<PID>`, `tui focused pid=<PID>`
+  - 포커스가 끝내 실패할 때: `WARN tui focus failed pid=<PID>`
   - 창 핸들이 아직 없을 때: `tui alive but window handle is 0, skip relaunch pid=<PID>`(새 창을 띄우지 않음)
-  - 오류: `WARN handler=tui-center error=<메시지>`
+  - 오류: `WARN handler=tui-center error=<메시지>` 또는 `WARN handler=tui-focus error=<메시지>`
 
 ### 통과
 
-- [ ] 창이 주 모니터 작업 영역 정중앙에 떴고, 두 번째 더블클릭에서 창이 중복 생성되지 않았다.
+- [ ] 창이 주 모니터 작업 영역 정중앙에 떴고, 두 번째 더블클릭·최소화 복원·다른 모니터에서의 재호출에서도 창이 중복 생성되지 않고 주 모니터 정중앙으로 돌아왔으며, 최대화 창은 그대로 앞으로 나왔다.
 
 ### 실패 시 첨부
 
