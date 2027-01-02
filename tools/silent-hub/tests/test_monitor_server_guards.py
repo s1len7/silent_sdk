@@ -89,6 +89,15 @@ class _ServerCase(unittest.TestCase):
 
 
 class HandlerTimeoutTest(_ServerCase):
+    def test_silent_log_writes_to_file_for_headless_pythonw(self):
+        # pythonw 헤드리스에서는 stderr가 버려지므로 GET 실패 로그는
+        # tmp/logs/monitor-server.log 파일로 남아야 한다 (이슈 #200 실기 확인).
+        log_file = monitor_server.silent_log._config["file"]
+        self.assertTrue(log_file)
+        self.assertTrue(
+            log_file.replace("\\", "/").endswith("tmp/logs/monitor-server.log"),
+            log_file)
+
     def test_handler_sets_socket_timeout(self):
         self.assertEqual(self.handler.timeout, monitor_server.REQUEST_TIMEOUT_SECONDS)
         self.assertGreaterEqual(self.handler.timeout, 10)

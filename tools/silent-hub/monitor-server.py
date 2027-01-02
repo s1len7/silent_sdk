@@ -34,7 +34,14 @@ import macros  # noqa: E402
 import silent_log  # noqa: E402
 from web import tui_page  # noqa: E402
 
-silent_log.configure(module="silent-hub", file="")
+# pythonw 헤드리스 실행에서는 stderr가 버려지므로 GET 실패 로그가 사라진다.
+# 트레이 로그와 같은 tmp/logs 아래 파일로 남긴다 (이슈 #200 실기 확인).
+_LOG_DIR = Path(__file__).resolve().parents[2] / "tmp" / "logs"
+try:
+    _LOG_DIR.mkdir(parents=True, exist_ok=True)
+except OSError:
+    pass
+silent_log.configure(module="silent-hub", file=str(_LOG_DIR / "monitor-server.log"))
 
 HERE = core.HERE
 PROTECTED_TASKS = core.PROTECTED_TASKS
