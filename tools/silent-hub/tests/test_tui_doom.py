@@ -607,12 +607,12 @@ class TuiWiringTest(unittest.TestCase):
     def test_detector_is_checked_at_general_command_keys_before_quit(self):
         source = (ROOT / "tui.py").read_text(encoding="utf-8")
         detect_at = source.index("if iddqd.feed(key):")
-        quit_at = source.index('if key == "esc" or kl == "q":\n                        break')
+        quit_at = source.index('if is_back_or_quit(key):\n                        break')
         self.assertLess(detect_at, quit_at)
         self.assertIn("launch_doom(suspend_terminal=_doom_suspend_terminal", source)
         self.assertIn("resume_terminal=_doom_resume_terminal", source)
         # 검색 입력(filtering) 뒤, Services 페이지(기본 명령 화면) 키 자리에서만 부른다
-        filtering_at = source.index('if filtering:\n                if key == "esc":')
+        filtering_at = source.index('if filtering:\n                if is_control_key(key, "back"):')
         page_at = source.index('if page_view == "services":')
         self.assertLess(filtering_at, detect_at)
         self.assertLess(page_at, detect_at)

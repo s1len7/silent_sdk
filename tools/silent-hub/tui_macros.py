@@ -13,7 +13,7 @@ from tui_style import (
     _use_color,
 )
 
-MACROS_HINT = "j/k 선택 · Enter 미리보기 · r 새로고침 · a 실행(y 확인) · Esc 복귀"
+MACROS_HINT = "W/S·↑/↓·j/k 선택 · Enter 미리보기 · r 새로고침 · a 실행(y 확인) · Esc/q 복귀"
 MACROS_TITLE = "Macros · DRY-RUN ONLY"
 
 

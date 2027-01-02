@@ -2,7 +2,7 @@
 # 웹 HTML 레거시를 대체한다. 데이터는 core.build_status 스냅샷(services/ssh/overview) 재사용.
 from __future__ import annotations
 
-from tui_keys import list_step, normalize_hotkey
+from tui_keys import is_control_key, list_step, normalize_hotkey
 from tui_monitor import _status_badge, render_loading_frame
 from tui_nexus import _nexus_fmt_pct
 from tui_style import _bg_fg_code, _c, _clip, _disp_width, _fg_code, _pad, _theme_palette, _use_color
@@ -19,7 +19,7 @@ PAGE_TITLES = {
 # 하단 안내. 콘솔은 R로 새로고침하지만 웹은 R이 비(rain) 토글이라 새로고침 키를 안내하지 않는다.
 # scrcpy 페이지는 웹에서도 R이 목록 새로고침이어서 같은 안내를 쓴다.
 # Services는 구 Monitor 탭의 필터(/)·로그 꼬리(L)·업데이트(U)·Storage 이동(D)을 흡수했다.
-PAGE_HINT = "[W/S·↑/↓] 선택  [Enter] 실행  [R] 새로고침"
+PAGE_HINT = "[W/S·↑/↓·j/k] 선택  [Enter] 실행  [R] 새로고침  [Esc/q] 복귀"
 SERVICES_PAGE_HINT = ("[W/S·↑/↓] 선택  [Enter] 실행  [R] 새로고침  [/] 필터  "
                       "[L] 로그  [U] 업데이트  [D] Storage  [Esc/Q] 종료")
 # 80칼럼 터미널에서도 안내가 잘리지 않는 짧은 판(종료는 Esc/Q 공통 키라 빼다)
@@ -549,10 +549,10 @@ def handle_page_key(view, key, selected, status, checked=None):
 
     동작: None | ("toggle", 이름) 서비스 시작/정지 | ("detail", 문구) |
     ("refresh", None) | scrcpy: ("mark", 시리얼) | ("connect", [시리얼]) |
-    ("connect_all", None). 이동은 WASD·방향키 공통(list_step).
+    ("connect_all", None). 이동은 W/S·↑/↓·j/k 공통(list_step), 새로고침은 r 공통(is_control_key).
     """
     items = page_items(view, status, checked)
-    if normalize_hotkey(key) == "r":
+    if is_control_key(key, "refresh"):
         sel = max(0, min(selected, len(items) - 1)) if items else 0
         return sel, ("refresh", None)
     if not items:
@@ -564,7 +564,7 @@ def handle_page_key(view, key, selected, status, checked=None):
     if view == "scrcpy":
         if key in (" ", "space"):
             return selected, ("mark", str(items[selected].get("serial") or ""))
-        if key == "enter":
+        if is_control_key(key, "enter"):
             picked = [str(it.get("serial") or "") for it in items if it.get("checked")]
             if not picked:
                 picked = [str(items[selected].get("serial") or "")]
@@ -572,7 +572,7 @@ def handle_page_key(view, key, selected, status, checked=None):
         if normalize_hotkey(key) == "a":
             return selected, ("connect_all", None)
         return selected, None
-    if key == "enter":
+    if is_control_key(key, "enter"):
         item = items[selected]
         name = str(item.get("name") or "")
         if view == "services":

@@ -20,6 +20,10 @@ import macros
 from tui_keys import (
     KO_TO_EN_KEY,
     _canonical_key,
+    common_view_target,
+    is_back_or_quit,
+    is_control_key,
+    list_step,
     nexus_allows_view_switch,
     normalize_hotkey,
     tab_view_step,
@@ -1534,11 +1538,12 @@ def run_tui(config_path, macros_config=None):
                     next_frame_at = time.monotonic()
                 if key:
                     last_input = time.monotonic()
-                    step = None
-                    if nexus_allows_view_switch(nexus_focused, nexus_minimized):
-                        step = view_switch_step(key, keybindings)
-                    if step is not None:
-                        apply_view(core.step_view("nexus", step))
+                    # Nexus 채팅 입력 포커스 중이 아니면 다른 탭과 같은 공통 제어키(탭 전환·숫자)를 쓴다.
+                    # 포커스 중에는 입력을 가로채지 않는다(Tab은 포커스/접힘 토글, 숫자는 채팅 입력).
+                    nexus_blocked = not nexus_allows_view_switch(nexus_focused, nexus_minimized)
+                    target_view = common_view_target(key, keybindings, "nexus", blocked=nexus_blocked)
+                    if target_view is not None:
+                        apply_view(target_view)
                         continue
                     mx, my = last_mouse_position()
                     if key == "click":
@@ -1806,11 +1811,11 @@ def run_tui(config_path, macros_config=None):
             last_input = time.monotonic()
 
             if filtering:
-                if key == "esc":
+                if is_control_key(key, "back"):
                     query = ""
                     filtering = False
                     page_message = "필터 해제"
-                elif key == "enter":
+                elif is_control_key(key, "enter"):
                     filtering = False
                     page_message = f"필터 적용: '{query}'" if query else "필터 해제"
                 elif key == "backspace":
@@ -1819,48 +1824,38 @@ def run_tui(config_path, macros_config=None):
                     query += key
                 continue
 
+            if settings_view and settings_capture is not None:
+                # 키 설정 캡처 중에는 어떤 키도 탭 전환으로 새지 않고 그대로 새 바인딩으로 받는다.
+                if key != "esc":
+                    keybindings = core.save_tui_settings(
+                        {"keybindings": {settings_capture: key}},
+                        config_path=config_path, base_dir=base_dir)["keybindings"]
+                    message = f"{settings_capture} = {key}"
+                settings_capture = None
+                continue
+
             if key in KO_TO_EN_KEY:
                 ime_lang = "한"
             elif len(key) == 1 and key.isascii() and key.isalpha():
                 ime_lang = "EN"
             kl = normalize_hotkey(key)
-            step = view_switch_step(key, keybindings)
-            if m11_view and key in ("left", "right"):
-                # M11 탭에서는 ←/→가 탭 전환보다 그리드 열 이동을 우선한다.
-                # 탭 전환은 Shift+←/→, Tab/Shift+Tab 또는 숫자키로 한다.
-                step = None
-            # Tab/Shift+Tab은 상위 탭 전환으로 통일한다(입력·모달 상태에서는 그 키의 고유 동작 유지).
-            if step is None and not page_pair_mode and not (settings_view and settings_capture) and not (m11_view and (
-                    m11_ext.get("op") is not None
-                    or m11_ext.get("agent_op") is not None
-                    or m11_ext.get("agent_out") is not None
-                    or m11_ext.get("preview") is not None
-                    or m11_ext.get("help")
-                    or m11_ext.get("search_mode"))):
-                step = tab_view_step(key)
-            if step is not None and not page_pair_mode and not (m11_view and (
-                    m11_ext.get("op") is not None
-                    or m11_ext.get("agent_op") is not None
-                    or m11_ext.get("agent_out") is not None)):
-                cur_view = (page_view or ("storage" if storage_view
-                                          else "macros" if macros_view else "settings" if settings_view
-                                          else "m11" if m11_view else "services"))
-                apply_view(core.step_view(cur_view, step))
+            cur_view = (page_view or ("storage" if storage_view
+                                      else "macros" if macros_view else "settings" if settings_view
+                                      else "m11" if m11_view else "services"))
+            # 텍스트 입력·모달 상태(M11 오버레이·페어링 입력·설정 키 캡처)에서는 공통 제어키가 입력을 가로채지 않는다.
+            m11_modal = m11_view and (
+                m11_ext.get("op") is not None
+                or m11_ext.get("agent_op") is not None
+                or m11_ext.get("agent_out") is not None
+                or m11_ext.get("preview") is not None
+                or m11_ext.get("help")
+                or m11_ext.get("search_mode"))
+            controls_blocked = bool(page_pair_mode or m11_modal)
+            target_view = common_view_target(key, keybindings, cur_view,
+                                             m11_grid=m11_view, blocked=controls_blocked)
+            if target_view is not None:
+                apply_view(target_view)
                 continue
-            if (len(key) == 1 and key in "123456789" and not settings_capture
-                    and not page_pair_mode
-                    and not (m11_view and (
-                        m11_ext.get("op") is not None
-                        or m11_ext.get("agent_op") is not None
-                        or m11_ext.get("agent_out") is not None
-                        or m11_ext.get("preview") is not None
-                        or m11_ext.get("help")
-                        or m11_ext.get("search_mode")))):
-                # 숫자키 1~9는 탭 바로 가기다(11탭 순서 기준, 10·11은 Shift+→/클릭).
-                tab_idx = int(key) - 1
-                if tab_idx < len(core.VIEW_ORDER):
-                    apply_view(core.VIEW_ORDER[tab_idx])
-                    continue
             if key == "click":
                 mx, my = last_mouse_position()
                 tab_view = _tab_click_view(mx, my, main_lay)
@@ -1868,21 +1863,19 @@ def run_tui(config_path, macros_config=None):
                     _switch_tab_view(tab_view)
                     continue
             if settings_view:
-                if settings_capture:
-                    if key != "esc":
-                        keybindings = core.save_tui_settings(
-                            {"keybindings": {settings_capture: key}},
-                            config_path=config_path, base_dir=base_dir)["keybindings"]
-                        message = f"{settings_capture} = {key}"
-                    settings_capture = None
-                    continue
-                if key == "esc" or kl == "q":
+                step = list_step(key)
+                if is_back_or_quit(key):
                     apply_view("services")
-                elif kl == "j" or key == "down":
-                    settings_selected = (settings_selected + 1) % len(SETTINGS_ROWS)
-                elif kl == "k" or key == "up":
-                    settings_selected = (settings_selected - 1) % len(SETTINGS_ROWS)
-                elif key in ("enter", " "):
+                elif is_control_key(key, "refresh"):
+                    # 자동 폴링이 없는 탭의 공통 새로고침: tray-config.json에서 설정값을 다시 읽는다.
+                    active_theme = core.get_tui_theme(config_path=config_path, base_dir=base_dir)
+                    ss_show_rain = core.get_tui_rain(config_path=config_path, base_dir=base_dir)
+                    voice_backend = core.get_voice_backend(config_path) or ""
+                    keybindings = core.load_tui_keybindings(config_path=config_path, base_dir=base_dir)
+                    message = "설정 새로고침"
+                elif step:
+                    settings_selected = (settings_selected + step) % len(SETTINGS_ROWS)
+                elif is_control_key(key, "enter") or key == " ":
                     row = SETTINGS_ROWS[settings_selected]
                     try:
                         if row == "theme":
@@ -1907,10 +1900,11 @@ def run_tui(config_path, macros_config=None):
                         message = f"설정 실패: {exc}"
                 continue
             if storage_view:
-                if kl == "q" or key == "esc":
+                step = list_step(key)
+                if is_back_or_quit(key):
                     apply_view("services")
                     continue
-                if kl == "r":
+                if is_control_key(key, "refresh"):
                     start_repo_scan()
                     continue
                 if kl == "g":
@@ -1927,13 +1921,10 @@ def run_tui(config_path, macros_config=None):
                     _, _, entries, _ = repo_size_listing(
                         r_tree, rel_parts=repo_path_parts,
                         include_git=repo_include_git, sort_by=repo_sort)
-                    if kl == "j" or key == "down":
+                    if step:
                         if entries:
-                            repo_selected = (repo_selected + 1) % len(entries)
-                    elif kl == "k" or key == "up":
-                        if entries:
-                            repo_selected = (repo_selected - 1) % len(entries)
-                    elif kl in ("enter", "l") and entries:
+                            repo_selected = (repo_selected + step) % len(entries)
+                    elif (is_control_key(key, "enter") or kl == "l") and entries:
                         repo_selected = max(0, min(repo_selected, len(entries) - 1))
                         name, _, is_dir = entries[repo_selected]
                         if is_dir and name != "(files)":
@@ -1965,22 +1956,19 @@ def run_tui(config_path, macros_config=None):
                     else:
                         macros_message = "실행 취소"
                     continue
-                if key == "esc" or kl == "q":
+                if is_back_or_quit(key):
                     apply_view("services")
                     continue
-                if kl == "r":
+                if is_control_key(key, "refresh"):
                     load_macros_tab()
                     macros_message = "목록 새로고침"
                     continue
-                if kl == "j" or key == "down":
+                step = list_step(key)
+                if step:
                     if items:
-                        macros_cursor = (macros_cursor + 1) % len(items)
+                        macros_cursor = (macros_cursor + step) % len(items)
                     continue
-                if kl == "k" or key == "up":
-                    if items:
-                        macros_cursor = (macros_cursor - 1) % len(items)
-                    continue
-                if key == "enter" and items and macros_loaded is not None:
+                if is_control_key(key, "enter") and items and macros_loaded is not None:
                     name = items[macros_cursor]["name"]
                     try:
                         trace = macros.run_macro(name, macros_loaded, apply=False)
@@ -2006,7 +1994,7 @@ def run_tui(config_path, macros_config=None):
                 # 에이전트 프롬프트 모달이 열려 있으면 그 키만 처리한다
                 agent_op = m11_ext.get("agent_op")
                 if agent_op is not None:
-                    if key == "esc":
+                    if is_control_key(key, "back"):
                         m11_ext["agent_op"] = None
                         m11_ext["notice"] = "취소"
                         continue
@@ -2017,7 +2005,7 @@ def run_tui(config_path, macros_config=None):
                             idx = aliases.index(cur) if cur in aliases else -1
                             agent_op["agent"] = aliases[(idx + 1) % len(aliases)]
                         continue
-                    if key == "enter":
+                    if is_control_key(key, "enter"):
                         prompt_text = str(agent_op.get("input") or "").strip()
                         if not prompt_text:
                             m11_ext["notice"] = "프롬프트를 입력하세요."
@@ -2044,7 +2032,7 @@ def run_tui(config_path, macros_config=None):
                 agent_out = m11_ext.get("agent_out")
                 if agent_out is not None:
                     total_lines = len(m11_agent_lines(agent_out))
-                    if key == "esc" or kl == "q":
+                    if is_back_or_quit(key):
                         m11_ext["agent_out"] = None
                         m11_ext["agent_offset"] = 0
                         continue
@@ -2082,11 +2070,11 @@ def run_tui(config_path, macros_config=None):
                         else:
                             m11_ext["notice"] = "삭제 취소"
                         continue
-                    if key == "esc":
+                    if is_control_key(key, "back"):
                         m11_ext["op"] = None
                         m11_ext["notice"] = "취소"
                         continue
-                    if key == "enter":
+                    if is_control_key(key, "enter"):
                         value = str(op.get("input") or "")
                         m11_ext["op"] = None
                         m11_apply_op(kind, value, op)
@@ -2102,7 +2090,7 @@ def run_tui(config_path, macros_config=None):
                 if m11_ext["preview"] is not None:
                     preview_data = m11_ext["preview"]
                     total_lines = len(preview_data.get("lines") or [])
-                    if key == "esc" or key == "f3" or kl == "v":
+                    if is_control_key(key, "back") or key == "f3" or kl == "v":
                         m11_ext["preview"] = None
                         m11_ext["preview_offset"] = 0
                         continue
@@ -2130,7 +2118,7 @@ def run_tui(config_path, macros_config=None):
                 # F1 도움말 오버레이가 열려 있으면 닫기·스크롤만 처리한다
                 if m11_ext.get("help"):
                     total_lines = len(m11_help_lines(vw))
-                    if key == "esc" or key == "f1" or normalize_m11_key(key) in ("help", "quit"):
+                    if is_control_key(key, "back") or key == "f1" or normalize_m11_key(key) in ("help", "quit"):
                         m11_ext["help"] = False
                         m11_ext["help_offset"] = 0
                         continue
@@ -2157,11 +2145,11 @@ def run_tui(config_path, macros_config=None):
                     continue
                 # '/' 로 연 찾기 입력 모드: 글자는 그대로 검색어에 쌓고 Esc/Enter로 빠져나간다
                 if m11_ext["search_mode"]:
-                    if key == "esc":
+                    if is_control_key(key, "back"):
                         m11_ext["search_mode"] = False
                         m11_ext["search"] = ""
                         continue
-                    if key == "enter":
+                    if is_control_key(key, "enter"):
                         m11_ext["search_mode"] = False
                         continue
                     if key in ("up", "down"):
@@ -2188,7 +2176,7 @@ def run_tui(config_path, macros_config=None):
                         continue
                     else:
                         continue
-                if key == "esc":
+                if is_control_key(key, "back"):
                     if m11_ext["search"]:
                         m11_ext["search"] = ""
                         m11_ext["search_mode"] = False
@@ -2302,7 +2290,7 @@ def run_tui(config_path, macros_config=None):
                 if kl == "k":
                     m11_cursor = m11_grid_move(m11_cursor, "up", len(display_items), vw, main_body_h)
                     continue
-                if kl in ("enter", "l") and display_items:
+                if (is_control_key(key, "enter") or kl == "l") and display_items:
                     entry = display_items[m11_cursor]
                     if entry.get("is_drive"):
                         switch_m11_root(chosen=entry.get("root_path"))
@@ -2367,7 +2355,7 @@ def run_tui(config_path, macros_config=None):
                     m11_cursor = 0
                     load_m11_listing(m11_path)
                     continue
-                if kl == "r":
+                if is_control_key(key, "refresh"):
                     load_m11_listing(m11_path)
                     continue
                 if kl == "b":
@@ -2408,7 +2396,7 @@ def run_tui(config_path, macros_config=None):
                         if idx >= 0:
                             m11_cursor = idx
                     continue
-                if key == "/":
+                if is_control_key(key, "search"):
                     m11_ext["search_mode"] = True
                     m11_ext["search"] = ""
                     m11_ext["notice"] = "찾기: 글자 입력 (Ctrl-L/n 다음 결과, Esc 지우기)"
@@ -2431,11 +2419,11 @@ def run_tui(config_path, macros_config=None):
                 page_checked_marks = page_checked if page_view == "scrcpy" else ()
                 if page_pair_mode:
                     # Phones 페어링 입력 모드: host:port 코드 입력 → Enter로 adb pair 실행
-                    if key == "esc":
+                    if is_control_key(key, "back"):
                         page_pair_mode = False
                         page_pair_input = ""
                         page_message = "페어링 취소"
-                    elif key == "enter":
+                    elif is_control_key(key, "enter"):
                         pair_text = page_pair_input.strip()
                         page_pair_mode = False
                         page_pair_input = ""  # 코드를 상태·화면에 남기지 않는다
@@ -2460,7 +2448,7 @@ def run_tui(config_path, macros_config=None):
                     if iddqd.pending:
                         # 시퀀스가 맞아가는 키(예: iddq의 q)는 종료·단축키로 처리하지 않고 다음 키를 기다린다
                         continue
-                    if key == "/":
+                    if is_control_key(key, "search"):
                         filtering = True
                         page_message = "필터 입력 중 (Enter 확정 / Esc 해제)"
                         continue
@@ -2489,9 +2477,9 @@ def run_tui(config_path, macros_config=None):
                         screensaver = True
                         ss_frame = 0
                         continue
-                    if key == "esc" or kl == "q":
+                    if is_back_or_quit(key):
                         break
-                elif key == "esc" or kl == "q":
+                elif is_back_or_quit(key):
                     apply_view("services")
                     continue
                 if page_view == "scrcpy" and kl == "p":

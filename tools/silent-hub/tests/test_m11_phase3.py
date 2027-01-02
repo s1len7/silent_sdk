@@ -974,7 +974,7 @@ class M11Phase3WiringTest(unittest.TestCase):
             "agent_op is not None", "agent_out is not None",
             "root_gen", 'out.get("_root_gen")', 'out.get("_root")',
             'picked.get("root") or m11_ext["root"]', "run_root",
-            'if key == "tab":', 'if key == "enter":', 'if kl == "e":', 'if kl == "g":',
+            'if key == "tab":', 'is_control_key(key, "enter")', 'if kl == "e":', 'if kl == "g":',
             "start_m11_agent(picked.get(\"agent\")", "m11_agent_done, m11_agent_results[:]",
         ):
             self.assertIn(needle, src, needle)

@@ -395,7 +395,7 @@ class MacrosTuiRenderTest(unittest.TestCase):
         self.assertIn("[secret]", plain)
         self.assertIn("Template login macro", plain)
         self.assertIn("> env-login (2 steps)", plain)  # 커서 강조
-        self.assertIn("Esc 복귀", plain)
+        self.assertIn("Esc/q 복귀", plain)
         for secret in ("alice@example.com", "dpapi:EXAMPLE_SITE_PASSWORD", "env:MACRO_UI_UNSET_VAR"):
             self.assertNotIn(secret, plain)
 
