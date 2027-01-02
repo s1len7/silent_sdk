@@ -76,28 +76,7 @@ function Grant-WatchedTaskAccess {
         # Windows Sandbox launch task (tray-config exemptTasks) is started from the Services tab too.
         $names += @('Sandbox')
     } catch { Write-Verbose $_.Exception.Message }
-    $sid = (New-Object System.Security.Principal.NTAccount($env:USERNAME)).Translate(
-        [System.Security.Principal.SecurityIdentifier]).Value
-    $svc = New-Object -ComObject Schedule.Service
-    $svc.Connect()
-    $folder = $svc.GetFolder('\')
-    $changed = 0
-    foreach ($name in ($names | Select-Object -Unique)) {
-        try {
-            $task = $folder.GetTask($name)
-            $full = $task.GetSecurityDescriptor(15)
-            if ($full -notlike "*FA;;;$sid*") {
-                $new = $full.Replace("(A;;FR;;;$sid)", "(A;;FA;;;$sid)")
-                # flags 0 with the full SDDL; flags 4 fails with invalid parameter
-                $task.SetSecurityDescriptor($new, 0)
-                $changed++
-                Write-LogConsole 'setup-silent-hub' "Task access granted to $env:USERNAME`: $name"
-            }
-        } catch {
-            Write-Warning "Could not grant task access for '$name': $($_.Exception.Message)"
-        }
-    }
-    return $changed
+    return Grant-AutostartTaskAccess -TaskName $names -Module 'setup-silent-hub'
 }
 
 if (-not (Test-Path -LiteralPath $trayScript -PathType Leaf)) {

@@ -76,7 +76,7 @@ README는 비개발자 표현으로 쓰고, 기술적인 내용은 이 문서에
 
 ## Windows Sandbox 실행
 
-- `Services` 탭 맨 아래 `Windows Sandbox`를 `Enter`로 실행할 때 `core_service.start_sandbox`는 먼저 로그인 자동 실행과 같은 예약 작업 `Sandbox`를 시작하고, 작업 시작이 실패(권한 거부·작업 누락 등)하면 같은 런처 `tmp\sandbox\open-sandbox.ps1`을 `conhost.exe --headless`로 직접 실행해 연다. `setup-silent-hub.ps1`의 `Grant-WatchedTaskAccess`는 샌드박스 작업에도 사용자 FA 권한을 준다(관리자 셋업이 만든 작업은 사용자에게 FR만 있어 일반 권한에서 `Start-ScheduledTask`가 실패함).
+- `Services` 탭 맨 아래 `Windows Sandbox`를 `Enter`로 실행할 때 `core_service.start_sandbox`는 먼저 로그인 자동 실행과 같은 예약 작업 `Sandbox`를 시작하고, 작업 시작이 실패(권한 거부·작업 누락 등)하면 같은 런처 `tmp\sandbox\open-sandbox.ps1`을 `conhost.exe --headless`로 직접 실행해 연다. `devices/_shared/lib-autostart.ps1`의 `Grant-AutostartTaskAccess`를 `setup-silent-hub.ps1`(`Grant-WatchedTaskAccess`)과 `setup-sandbox.ps1`이 함께 써서 샌드박스 작업에도 사용자 FA 권한을 준다(관리자 셋업이 만든 작업은 사용자에게 FR만 있어 일반 권한에서 `Start-ScheduledTask`가 실패함). `setup-sandbox.ps1`을 단독 재실행할 때도(준비 완료로 건너뛰는 경로 포함) FA 권한을 맞춘다.
 
 ## 싱글톤 구조
 
