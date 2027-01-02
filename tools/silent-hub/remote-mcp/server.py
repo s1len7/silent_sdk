@@ -345,9 +345,7 @@ def make_handler(
         return cfg.get("hermes_chat_enabled", True) is True
     def _caption_enabled(cfg: dict[str, Any]) -> bool:
         # caption_enabled가 없으면 켬. 문자열 "false" 같은 오타는 끈 것으로 본다.
-        if "caption_enabled" in cfg:
-            return cfg.get("caption_enabled") is True
-        return True
+        return mcp_caption.caption_enabled_from_config(cfg)
 
     caption = mcp_caption.McpCaption(
         enabled=_caption_enabled(config) if caption_enabled is None else bool(caption_enabled),
@@ -530,6 +528,11 @@ def make_handler(
             registry=clients,
         )
 
+    def _caption_source(handler_self: BaseHTTPRequestHandler) -> str:
+        # 어디서: 신뢰하는 프록시 peer면 전달 헤더를 쓰고, 아니면 소켓 peer 주소만 쓴다.
+        peer = handler_self.client_address[0] if handler_self.client_address else ""
+        return mcp_caption.caption_source(handler_self.headers, peer)
+
     def _handle_mcp(handler_self: BaseHTTPRequestHandler, req: dict[str, Any]) -> None:
         method = req.get("method")
         req_id = req.get("id")
@@ -598,9 +601,11 @@ def make_handler(
             info = params.get("clientInfo") if isinstance(params.get("clientInfo"), dict) else {}
             raw_name = info.get("name") if isinstance(info.get("name"), str) else ""
             client = _mcp_client_label(handler_self, session_id, raw_name)
-            if client != mcp_caption.DEFAULT_CLIENT_LABEL:
-                clients.remember(session_id, client)
-            caption.connected(client)
+            source = _caption_source(handler_self)
+            now = caption.now()
+            clients.remember(session_id, client, connected_at=now, source=source)
+            since = clients.connected_since(session_id)
+            caption.connected(client, source=source, since=since)
             send_rpc(
                 {
                     "protocolVersion": "2025-03-26",
@@ -668,7 +673,9 @@ def make_handler(
                     send_rpc_err(-32602, f"Unknown tool: {tool_name}")
                     return
                 client = _mcp_client_label(handler_self, session_id)
-                caption.running(client, tool_name)
+                source = _caption_source(handler_self)
+                since = clients.connected_since(session_id)
+                caption.running(client, tool_name, source=source, since=since)
                 try:
                     manager = (
                         _hermes_manager()
@@ -680,7 +687,7 @@ def make_handler(
                 except Exception as err:  # 도구 예외가 연결을 끊지 않게 구조화한다
                     payload = {"ok": False, "error": f"tool_error: {err}"[:300]}
                 finally:
-                    caption.disconnected(client)
+                    caption.disconnected(client, source=source, since=since)
                 append_audit(
                     audit_path,
                     {
@@ -724,11 +731,13 @@ def make_handler(
                 elif value is False and control_key == "compact":
                     compact_false = True
             client = _mcp_client_label(handler_self, session_id)
-            caption.running(client, tool_name)
+            source = _caption_source(handler_self)
+            since = clients.connected_since(session_id)
+            caption.running(client, tool_name, source=source, since=since)
             try:
                 status_code, payload = _execute_action(action_name, handler_self._client_ip(), arguments)
             finally:
-                caption.disconnected(client)
+                caption.disconnected(client, source=source, since=since)
             is_err = (status_code != 200) or (not payload.get("ok", False))
             compacted = None
             if _use_compact() and not is_err:
@@ -794,7 +803,9 @@ def make_handler(
                 session_id = self.headers.get("Mcp-Session-Id") or ""
                 if self._check_auth():
                     client = _mcp_client_label(self, session_id)
-                    caption.disconnected(client)
+                    session_info = clients.session_info(session_id)
+                    source = _caption_source(self) or session_info.get("source", "")
+                    caption.disconnected(client, source=source, since=session_info.get("connected_at"))
                     clients.forget(session_id)
                 self.send_response(204)
                 self.send_header("Content-Length", "0")
@@ -884,6 +895,8 @@ def main() -> int:
         allow_reuse_address = False
 
     server = ExclusiveHTTPServer((host, port), make_handler(config, token, audit_path, cfg_path))
+    # 첫 MCP 요청부터 팝업이 바로 뜨도록 캡션 오버레이를 미리 띄워 둔다(실패는 삼킨다).
+    mcp_caption.prewarm_caption(config)
     silent_log.log("info", f"listening on http://{host}:{port} (actions={len(config['actions'])}, mcp=enabled)")
     try:
         server.serve_forever()

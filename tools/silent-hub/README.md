@@ -218,7 +218,7 @@ python tools/silent-hub/term_image.py assets/preview.png --protocol kitty --cols
 | `core_scrcpy.py` | scrcpy 폰 연결 공용 코어: `-ListOnly`/`--list` JSON 파싱(`parse_device_list`), 시리얼 토큰 검증(`SERIAL_RE`·`validate_serial`), `shell=False` argv(`build_command`), 목록 캐시(`cached_list`·`refresh_async`), 배터리/API/Tailscale IP 상세 조회(`device_details`·`enrich_devices`·`parse_tailscale_ip`), 비동기 연결(`start_connect`·`connect_status`), 무선 페어링(`start_pair`·`pair_status`·`pair_device`, 코드 비보관·마스킹) |
 | `core_reason.py` | Reason Network 상태 공용 코어: 로컬 `reason-network`/`reason` 바이너리 감지(`detect_reason_binary`·`detect_reason_binaries`), JSON·텍스트 관대한 파서(`parse_reason_who`), 로컬 MCP `list_team`·`reason network who` 호출(`list_team_mcp`·`list_team_cli`·`list_team`, `shell=False`·5초 타임아웃), 짧은 캐시(`cached_status`·`refresh_async`, TTL 5초). 원격 OAuth·`refresh_token` 미호출 |
 | `core_refresh.py` | 탭별 실시간 갱신 주기와 정책 단일 정본(`VIEW_REFRESH_SECONDS`·`refresh_due`·`view_needs_status`·`view_overview_max_age`) |
-| `core_voice.py` | 음성 상태(`voice-state`)·진단·캡션 계약(`CAPTION_*`·`write_voice_caption`/`read_voice_caption`, 녹음·MCP 활성/요청 중 빨간 신호등 톤 `CAPTION_RED_STAGES`·`caption_signal`)·공용 캡션 윈도우 헬퍼(`spawn_caption_window`·`stop_caption_window`, PID 파일 `tmp/voice-caption.pid`)·실측 레벨(`voice-level.json`·`resolve_voice_energy`) 공유 파일 정본 |
+| `core_voice.py` | 음성 상태(`voice-state`)·진단·캡션 계약(`CAPTION_*`·`write_voice_caption`/`read_voice_caption`/`format_caption_elapsed`, 녹음·MCP 활성/요청 중 빨간 신호등 톤 `CAPTION_RED_STAGES`·`caption_signal`)·공용 캡션 윈도우 헬퍼(`spawn_caption_window`·`stop_caption_window`·`caption_overlay_alive`, 하트비트 PID 파일 `tmp/voice-caption.pid` 재사용) ·실측 레벨(`voice-level.json`·`resolve_voice_energy`) 공유 파일 정본 |
 | `core_voice_backend.py` | 음성 백엔드(`builtin`/`glassist`) 읽기·배타 전환·복구(`get_voice_status`·`switch_voice_backend`·`ensure_voice_backend`) |
 | `core_net.py` | 폰 페어링 주소(`get_pair_urls`)와 `agent-bridge` 채팅 HTTP(`load_agent_bridge_target`·`send_agent_chat`) |
 | `health_contract.py` | 상시 HTTP 서비스 `/health` 공통 5필드 기준 계약(`build_health`·`validate_health_payload`, 정본 문서 `config/health-schema.md`) |
@@ -299,11 +299,11 @@ python tools/silent-hub/tray.py
 
 ### 공용 캡션 오버레이 (`control-chat-ui/caption_posix.py`)
 
-Windows의 `caption.ps1`과 같은 `tmp/voice-caption.json` 계약(`label`·`tone`·`expires_at`)을 읽는 POSIX 데스크톱 오버레이입니다. `core.spawn_caption_window()`가 Windows에서는 기존 `caption.ps1`을, POSIX에서는 `caption_posix.py`가 있을 때 tkinter 창을 띄웁니다. tkinter가 없거나 디스플레이에 닿지 못하면 조용히 종료하고 TUI Nexus 캡션은 그대로 동작합니다.
+Windows의 `caption.ps1`과 같은 `tmp/voice-caption.json` 계약(`label`·`tone`·`expires_at`)을 읽는 POSIX 데스크톱 오버레이입니다. `core.spawn_caption_window()`가 Windows에서는 `caption.ps1`을, POSIX에서는 `caption_posix.py`가 있을 때 tkinter 창을 띄웁니다. 두 오버레이 모두 한 프로세스가 상태 파일을 150ms 간격으로 감시하며 문구·점 색을 갱신하고 만료되면 숨으며(부모 PID가 끝나면 종료), PID 파일 `tmp/voice-caption.pid` mtime을 1초마다 하트비트로 갱신합니다. `spawn_caption_window()`는 이 하트비트가 신선한 오버레이를 새로 띄우지 않고 재사용하므로 캡션마다 PowerShell/tkinter를 다시 시작하지 않습니다. tkinter가 없거나 디스플레이에 닿지 못하면 조용히 종료하고 TUI Nexus 캡션은 그대로 동작합니다.
 
 ### 검증 상태
 
-- Windows 기존 경로(`caption.ps1`·`control_chat_ui.ps1`)는 동작·인자를 바꾸지 않았고, `restart-hub.ps1`은 재시작 경합(IgnoreNew·싱글톤 락)을 막도록 이전 인스턴스 종료를 기다렸다가 시작하는 방식으로 보강했으며, `open-web-widget.ps1`은 기본 크기를 390×844로 바꾸고 1번 메인모니터 `WorkingArea` 정중앙(`--window-position`)에 열도록 갱신했고 회귀 테스트를 같은 기준으로 갱신해 통과합니다.
+- Windows 오버레이 경로(`caption.ps1`·`control_chat_ui.ps1`)는 클릭 통과·포커스 없음·UTF-8 BOM+CRLF 계약을 유지하면서, `caption.ps1`만 상태 파일 감시·프로세스 재사용·하트비트·`-ParentPid`를 더해 갱신했고 `restart-hub.ps1`은 재시작 경합(IgnoreNew·싱글톤 락)을 막도록 이전 인스턴스 종료를 기다렸다가 시작하는 방식으로 보강했으며, `open-web-widget.ps1`은 기본 크기를 390×844로 바꾸고 1번 메인모니터 `WorkingArea` 정중앙(`--window-position`)에 열도록 갱신했고 회귀 테스트를 같은 기준으로 갱신해 통과합니다.
 - macOS·Linux 백엔드는 모의 `subprocess` 출력으로 파싱·폴백을 단위 검증했지만, 실제 macOS/Linux GUI(데스크톱 세션·Accessibility 권한·WM)에서의 실행은 이 환경에 해당 GUI가 없어 **실기 미검증**입니다.
 
 ### Windows 전용으로 남은 것

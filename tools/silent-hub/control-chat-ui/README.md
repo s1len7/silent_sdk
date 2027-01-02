@@ -175,8 +175,11 @@ Piper 한국어 음성 모델(`ko_KR-kss-medium`, 약 63MB)은 처음 한 번 �
 `uncertain`·`no_reply`·`cancelled`·`unavailable`·`error`이고, `asking`/`speaking`/`recognized`는
 인식된 말을 캡션 뒤에 덧붙인다. TTS 재생이 끝나면 두 화면의 캡션을 함께 지운다.
 윈도우 오버레이 실행은 `core.spawn_caption_window()`·`core.stop_caption_window()`
-공용 헬퍼가 맡는다(이전 창 PID는 `tmp/voice-caption.pid`로 기록해 트리째 닫고,
-MCP 캡션(`remote-mcp/mcp_caption.py`)과 같은 PID 파일을 쓴다).
+공용 헬퍼가 맡는다. 오버레이는 한 프로세스가 `tmp/voice-caption.json`을 150ms 간격으로
+감시하며 문구·점 색을 바꾸고 만료되면 숨는다(부모 PID가 끝나면 종료). PID 파일
+`tmp/voice-caption.pid`(MCP 캡션 `remote-mcp/mcp_caption.py`와 공유) mtime을 1초마다
+하트비트로 갱신해, `spawn_caption_window()`가 살아 있는 오버레이를 새로 띄우지 않고
+재사용한다. MCP 캡션의 경과 시간은 `mcp_caption.py`가 1초마다 문구를 다시 써서 갱신한다.
 
 ## 웨이크워드 답변 인지 흐름
 

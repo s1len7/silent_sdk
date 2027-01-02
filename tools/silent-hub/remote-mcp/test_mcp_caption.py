@@ -3,6 +3,7 @@ import json
 import sys
 import tempfile
 import threading
+import time
 import unittest
 import urllib.error
 import urllib.request
@@ -213,7 +214,7 @@ class McpServerCaptionIntegrationTest(unittest.TestCase):
                 None,
                 chat_state_path=Path(self.tmpdir.name) / "chat_session.json",
                 caption_base_dir=self.tray,
-                caption_spawn=lambda: self.spawns.append(1),
+                caption_spawn=lambda: self.spawns.append(self._record()["label"]),
             ),
         )
         self.port = self.server.server_address[1]
@@ -264,7 +265,9 @@ class McpServerCaptionIntegrationTest(unittest.TestCase):
         self.assertTrue(session_id)
         record = self._record()
         self.assertEqual(record["stage"], "mcp_connected")
-        self.assertEqual(record["label"], "Pickle MCP 연결됨")
+        self.assertRegex(record["label"], r"^Pickle MCP 연결됨 · 로컬 127\.0\.0\.1 · \d+s$")
+        self.assertLessEqual(len(record["label"]), core.CAPTION_MAX_CHARS)
+        self.assertEqual(record["meta"]["source"], "로컬 127.0.0.1")
         self.assertEqual(len(self.spawns), 1)
 
     def test_x_client_name_header_beats_client_info(self):
@@ -280,7 +283,7 @@ class McpServerCaptionIntegrationTest(unittest.TestCase):
             token=self.token,
             headers={"X-Client-Name": "Muse"},
         )
-        self.assertEqual(self._record()["label"], "Muse MCP 연결됨")
+        self.assertTrue(self._record()["label"].startswith("Muse MCP 연결됨 · 로컬 127.0.0.1 · "))
 
     def test_tool_call_records_running_then_disconnected_without_leaking_token(self):
         _, _, init_headers = self._request(
@@ -311,8 +314,14 @@ class McpServerCaptionIntegrationTest(unittest.TestCase):
         self.assertTrue(data["result"]["isError"])
         record = self._record()
         self.assertEqual(record["stage"], "mcp_disconnected")
-        # 세션 캐시(clientInfo.name)로 클라이언트 라벨이 유지된다.
-        self.assertEqual(record["label"], "Pickle MCP 연결 해제")
+        # 세션 캐시(clientInfo.name)로 클라이언트 라벨이 유지되고 세션 경과 시간이 붙는다.
+        self.assertRegex(record["label"], r"^Pickle MCP 연결 해제 · 로컬 127\.0\.0\.1 · \d+s$")
+        running_labels = [label for label in self.spawns if "MCP 실행 중" in label]
+        self.assertTrue(running_labels)
+        self.assertRegex(
+            running_labels[0],
+            r"^Pickle MCP 실행 중 · pickle_chat_read · 로컬 127\.0\.0\.1 · \d+s$",
+        )
         self.assertNotIn(self.token, self.state_path.read_text(encoding="utf-8"))
 
         code, _, _ = self._request(
@@ -352,7 +361,7 @@ class McpServerCaptionIntegrationTest(unittest.TestCase):
         self.assertEqual(code, 204)
         record = self._record()
         self.assertEqual(record["stage"], "mcp_disconnected")
-        self.assertEqual(record["label"], "Pickle MCP 연결 해제")
+        self.assertRegex(record["label"], r"^Pickle MCP 연결 해제 · 로컬 127\.0\.0\.1 · \d+s$")
         self.assertAlmostEqual(record["ttl"], 5.0, delta=1.0)
 
     def test_caption_failure_never_breaks_mcp_response(self):
@@ -386,6 +395,211 @@ class McpServerCaptionIntegrationTest(unittest.TestCase):
         )
         self.assertEqual(code, 200)
         self.assertEqual(self._record()["label"], "뮤즈 녹음 중")
+
+    def test_forwarded_header_from_trusted_loopback_peer_shows_masked_remote_ip(self):
+        self._request(
+            "POST",
+            "/mcp",
+            {
+                "jsonrpc": "2.0",
+                "id": 1,
+                "method": "initialize",
+                "params": {"clientInfo": {"name": "Pickle"}},
+            },
+            token=self.token,
+            headers={"X-Forwarded-For": "203.0.113.9, 10.0.0.1"},
+        )
+        record = self._record()
+        self.assertIn("원격 203.0.*.*", record["label"])
+        self.assertNotIn("203.0.113.9", self.state_path.read_text(encoding="utf-8"))
+
+    def test_x_real_ip_header_used_when_no_forwarded_for(self):
+        self._request(
+            "POST",
+            "/mcp",
+            {
+                "jsonrpc": "2.0",
+                "id": 1,
+                "method": "initialize",
+                "params": {"clientInfo": {"name": "Pickle"}},
+            },
+            token=self.token,
+            headers={"X-Real-IP": "100.64.10.5"},  # secret-ok: CGNAT range test fixture
+        )
+        self.assertIn("TS 100.64.*.*", self._record()["label"])
+
+    def test_delete_without_initialize_omits_unknown_elapsed(self):
+        code, _, _ = self._request(
+            "DELETE",
+            "/mcp",
+            token=self.token,
+            headers={"X-Client-Name": "Pickle", "Mcp-Session-Id": "unknown-session"},
+        )
+        self.assertEqual(code, 204)
+        record = self._record()
+        self.assertEqual(record["label"], "Pickle MCP 연결 해제 · 로컬 127.0.0.1")
+
+
+class CaptionSourceTest(unittest.TestCase):
+    def test_loopback_peer_without_headers_is_local(self):
+        self.assertEqual(mcp_caption.caption_source({}, "127.0.0.1"), "로컬 127.0.0.1")
+        self.assertEqual(mcp_caption.caption_source({}, "::1"), "로컬 ::1")
+
+    def test_trusted_forwarded_headers_are_used_in_order(self):
+        headers = {"X-Forwarded-For": "203.0.113.9, 10.0.0.1", "X-Real-IP": "100.64.10.5"}  # secret-ok: CGNAT range test fixture
+        self.assertEqual(mcp_caption.caption_source(headers, "127.0.0.1"), "원격 203.0.*.*")
+        self.assertEqual(
+            mcp_caption.caption_source({"X-Real-IP": "100.64.10.5"}, "127.0.0.1"),  # secret-ok: CGNAT range test fixture
+            "TS 100.64.*.*",
+        )
+        # 사설 LAN 프록시 peer도 전달 헤더를 신뢰한다.
+        self.assertEqual(
+            mcp_caption.caption_source({"X-Forwarded-For": "192.168.0.25"}, "192.168.0.10"),
+            "LAN 192.168.*.*",
+        )
+
+    def test_public_or_tailscale_peer_cannot_spoof_forwarded_headers(self):
+        spoofed = {"X-Forwarded-For": "127.0.0.1", "X-Real-IP": "127.0.0.1"}
+        self.assertEqual(mcp_caption.caption_source(spoofed, "203.0.113.50"), "원격 203.0.*.*")
+        self.assertEqual(mcp_caption.caption_source(spoofed, "100.100.1.2"), "TS 100.100.*.*")  # secret-ok: CGNAT range test fixture
+
+    def test_ip_classification_ranges_and_masking(self):
+        cases = {
+            "127.0.0.1": "로컬 127.0.0.1",
+            "100.64.0.5": "TS 100.64.*.*",  # secret-ok: CGNAT range test fixture
+            "100.100.1.2": "TS 100.100.*.*",  # secret-ok: CGNAT range test fixture
+            "10.0.0.5": "LAN 10.0.*.*",
+            "172.16.5.4": "LAN 172.16.*.*",
+            "169.254.1.9": "LAN 169.254.*.*",
+            "192.0.2.10": "원격 192.0.*.*",
+            "fd7a:115c:a1e0::1": "TS fd7a:115c:*",
+            "::ffff:127.0.0.1": "로컬 127.0.0.1",
+            "not-an-ip": "",
+            "": "",
+        }
+        for raw, expected in cases.items():
+            with self.subTest(raw=raw):
+                self.assertEqual(mcp_caption.classify_ip(raw), expected)
+
+    def test_forwarded_headers_with_invalid_values_fall_back_to_peer(self):
+        self.assertEqual(mcp_caption.resolve_client_ip({"X-Forwarded-For": "bad"}, "127.0.0.1"), "127.0.0.1")
+        self.assertEqual(mcp_caption.resolve_client_ip({}, ""), "")
+
+    def test_caption_info_omits_missing_values_and_formats_elapsed(self):
+        self.assertEqual(mcp_caption.caption_info("", None, 1000.0), "")
+        self.assertEqual(mcp_caption.caption_info("로컬 127.0.0.1", None, 1000.0), "로컬 127.0.0.1")
+        self.assertEqual(mcp_caption.caption_info("", 1000.0, 1012.0), "12s")
+        self.assertEqual(mcp_caption.caption_info("TS 100.64.*.*", 1000.0, 1200.0), "TS 100.64.*.* · 3m 20s")
+        self.assertEqual(mcp_caption.caption_info("", 1000.0, 4900.0), "1h 05m")
+        self.assertEqual(mcp_caption.caption_info("", "bad", 1000.0), "")
+
+    def test_format_caption_elapsed_examples(self):
+        self.assertEqual(core.format_caption_elapsed(0), "0s")
+        self.assertEqual(core.format_caption_elapsed(12.9), "12s")
+        self.assertEqual(core.format_caption_elapsed(60), "1m 00s")
+        self.assertEqual(core.format_caption_elapsed(200), "3m 20s")
+        self.assertEqual(core.format_caption_elapsed(3600), "1h 00m")
+        self.assertEqual(core.format_caption_elapsed(3900), "1h 05m")
+        self.assertEqual(core.format_caption_elapsed(-5), "0s")
+        self.assertEqual(core.format_caption_elapsed("bad"), "")
+
+    def test_format_caption_with_info_keeps_contract(self):
+        label = core.format_caption("mcp_running", speaker="Pickle", text="pickle_chat_send",
+                                    info="TS 100.64.*.* · 3m 20s")
+        self.assertEqual(label, "Pickle MCP 실행 중 · pickle_chat_send · TS 100.64.*.* · 3m 20s")
+        self.assertLessEqual(len(label), core.CAPTION_MAX_CHARS)
+        self.assertEqual(core.format_caption("mcp_connected", speaker="Pickle", info="로컬 127.0.0.1 · 12s"),
+                         "Pickle MCP 연결됨 · 로컬 127.0.0.1 · 12s")
+
+
+class CaptionElapsedRefreshTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = Path(self.tmp.name)
+        self.tray = self.root / "tools" / "silent-hub"
+        self.tray.mkdir(parents=True)
+        self.state_path = self.root / "tmp" / "voice-caption.json"
+        self.clock = _Clock(1000.0)
+        self.caption = mcp_caption.McpCaption(
+            base_dir=self.tray, spawn_window=lambda: None, clock=self.clock, ticker=False
+        )
+
+    def _record(self):
+        return json.loads(self.state_path.read_text(encoding="utf-8"))
+
+    def test_registry_keeps_connection_time_until_forgotten(self):
+        registry = mcp_caption.ClientRegistry()
+        self.assertIsNone(registry.connected_since("s1"))
+        registry.remember("s1", "Pickle", connected_at=1000.0, source="로컬 127.0.0.1")
+        registry.remember("s1", "Pickle", connected_at=1500.0, source="로컬 127.0.0.1")
+        self.assertEqual(registry.connected_since("s1"), 1000.0)
+        self.assertEqual(registry.session_info("s1")["source"], "로컬 127.0.0.1")
+        registry.forget("s1")
+        self.assertIsNone(registry.connected_since("s1"))
+
+    def test_refresh_updates_elapsed_but_keeps_expiry_and_ttl(self):
+        record = self.caption.connected("Pickle", source="로컬 127.0.0.1", since=1000.0)
+        self.assertEqual(record["label"], "Pickle MCP 연결됨 · 로컬 127.0.0.1 · 0s")
+        self.assertAlmostEqual(record["expires_at"], 1015.0)
+        self.clock.now = 1003.4
+        updated = self.caption._refresh_record(record)
+        self.assertIsNotNone(updated)
+        self.assertEqual(updated["label"], "Pickle MCP 연결됨 · 로컬 127.0.0.1 · 3s")
+        self.assertAlmostEqual(updated["expires_at"], 1015.0)
+        self.assertAlmostEqual(updated["ttl"], 15.0)
+        self.assertEqual(self._record()["label"], updated["label"])
+
+    def test_running_caption_shows_session_elapsed(self):
+        self.clock.now = 1200.0
+        record = self.caption.running("Pickle", "pickle_chat_send", source="TS 100.64.*.*", since=1000.0)
+        self.assertEqual(record["label"], "Pickle MCP 실행 중 · pickle_chat_send · TS 100.64.*.* · 3m 20s")
+        self.assertLessEqual(len(record["label"]), core.CAPTION_MAX_CHARS)
+        self.clock.now = 1215.0
+        updated = self.caption._refresh_record(record)
+        self.assertEqual(updated["label"], "Pickle MCP 실행 중 · pickle_chat_send · TS 100.64.*.* · 3m 35s")
+
+    def test_refresh_stops_at_expiry_or_when_another_caption_replaces_it(self):
+        record = self.caption.connected("Pickle", source="로컬 127.0.0.1", since=1000.0)
+        self.clock.now = 1015.0
+        self.assertIsNone(self.caption._refresh_record(record))
+        self.clock.now = 1002.0
+        record = self.caption.connected("Pickle", source="로컬 127.0.0.1", since=1000.0)
+        core.write_voice_caption("listening", speaker="뮤즈", now=1002.0, base_dir=self.tray)
+        self.assertIsNone(self.caption._refresh_record(record))
+        self.assertEqual(self._record()["label"], "뮤즈 듣는 중")
+
+    def test_refresh_stops_when_voice_recording_becomes_active(self):
+        record = self.caption.connected("Pickle", source="로컬 127.0.0.1", since=1000.0)
+        self.clock.now = 1002.0
+        core.write_voice_caption("recording", speaker="뮤즈", now=1002.0, base_dir=self.tray)
+        self.assertIsNone(self.caption._refresh_record(record))
+        self.assertEqual(self._record()["label"], "뮤즈 녹음 중")
+
+    def test_disconnected_keeps_final_session_duration_without_ticking(self):
+        record = self.caption.disconnected("Pickle", source="로컬 127.0.0.1", since=1000.0)
+        self.clock.now = 1230.0
+        record = self.caption.disconnected("Pickle", source="로컬 127.0.0.1", since=1000.0)
+        self.assertEqual(record["label"], "Pickle MCP 연결 해제 · 로컬 127.0.0.1 · 3m 50s")
+        self.assertEqual(self._record()["stage"], "mcp_disconnected")
+
+    def test_ticker_thread_refreshes_live_elapsed(self):
+        started = time.time()
+        caption = mcp_caption.McpCaption(
+            base_dir=self.tray, spawn_window=lambda: None, clock=time.time, ticker=True, tick_interval=0.05
+        )
+        record = caption.connected("Pickle", source="로컬 127.0.0.1", since=started)
+        initial_updated = record["updated_at"]
+        deadline = time.time() + 2.0
+        changed = False
+        while time.time() < deadline:
+            data = self._record()
+            if data["updated_at"] > initial_updated and data["label"].endswith("s"):
+                changed = True
+                break
+            time.sleep(0.02)
+        caption._set_tick(None)
+        self.assertTrue(changed)
 
 
 if __name__ == "__main__":

@@ -1,8 +1,10 @@
-"""공용 캡션 윈도우 헬퍼(core_voice.py) 테스트: PID 파일·이전 창 종료·OS 분기."""
+"""공용 캡션 윈도우 헬퍼(core_voice.py) 테스트: PID 파일·하트비트 재사용·OS 분기."""
 
+import os
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -26,6 +28,13 @@ class CaptionWindowHelperTest(unittest.TestCase):
         self.pid_path = self.root / "tmp" / "voice-caption.pid"
         self.state_path = self.root / "tmp" / "voice-caption.json"
 
+    def _write_pid(self, pid, age_seconds=0.0):
+        self.pid_path.parent.mkdir(parents=True, exist_ok=True)
+        self.pid_path.write_text(f"{pid}\n", encoding="utf-8")
+        if age_seconds:
+            old = time.time() - age_seconds
+            os.utime(self.pid_path, (old, old))
+
     def test_pid_and_script_paths_share_base_dir_with_caption_state(self):
         self.assertEqual(core.caption_pid_path(self.tray), self.pid_path)
         self.assertEqual(core.voice_caption_path(self.tray).parent, self.pid_path.parent)
@@ -44,7 +53,7 @@ class CaptionWindowHelperTest(unittest.TestCase):
         popen.assert_not_called()
         self.assertFalse(self.pid_path.exists())
 
-    def test_spawn_launches_window_with_state_path_and_records_pid(self):
+    def test_spawn_launches_window_with_state_path_parent_pid_and_records_pid(self):
         proc = mock.Mock(pid=4321)
         with mock.patch.object(core_voice, "_is_windows", return_value=True), \
                 mock.patch.object(core_voice.subprocess, "Popen", return_value=proc) as popen:
@@ -64,6 +73,8 @@ class CaptionWindowHelperTest(unittest.TestCase):
                 str(self.tray / "control-chat-ui" / "caption.ps1"),
                 "-StatePath",
                 str(self.state_path),
+                "-ParentPid",
+                str(os.getpid()),
             ],
         )
         self.assertEqual(kwargs["creationflags"], getattr(subprocess, "CREATE_NO_WINDOW", 0))
@@ -79,31 +90,65 @@ class CaptionWindowHelperTest(unittest.TestCase):
         args = popen.call_args[0][0]
         self.assertEqual(args[args.index("-StatePath") + 1], str(override))
 
-    def test_spawn_closes_previous_pid_before_launching_new_window(self):
-        self.pid_path.parent.mkdir(parents=True, exist_ok=True)
-        self.pid_path.write_text("1111\n", encoding="utf-8")
-        events = []
+    def test_spawn_reuses_live_overlay_without_launching_again(self):
+        self._write_pid(1111)
+        with mock.patch.object(core_voice, "_is_windows", return_value=True), \
+                mock.patch.object(core_voice, "_caption_process_alive", return_value=True), \
+                mock.patch.object(core_voice.subprocess, "Popen") as popen, \
+                mock.patch.object(core_voice.subprocess, "run") as run:
+            result = core.spawn_caption_window(base_dir=self.tray)
+        self.assertIsNone(result)
+        popen.assert_not_called()
+        run.assert_not_called()
+        self.assertEqual(self.pid_path.read_text(encoding="utf-8").strip(), "1111")
 
-        def fake_run(cmd, **kwargs):
-            events.append(("taskkill", cmd, kwargs))
+    def test_spawn_replaces_stuck_overlay_asynchronously(self):
+        self._write_pid(1111, age_seconds=10.0)
+        terminated = []
 
-        def fake_popen(cmd, **kwargs):
-            events.append(("popen", cmd, kwargs))
-            return mock.Mock(pid=2222)
+        def record_terminate(pid):
+            terminated.append(pid)
 
         with mock.patch.object(core_voice, "_is_windows", return_value=True), \
-                mock.patch.object(core_voice.subprocess, "run", side_effect=fake_run), \
-                mock.patch.object(core_voice.subprocess, "Popen", side_effect=fake_popen):
+                mock.patch.object(core_voice, "_caption_process_alive", return_value=True), \
+                mock.patch.object(core_voice, "_terminate_caption_pid", side_effect=record_terminate), \
+                mock.patch.object(core_voice.subprocess, "Popen",
+                                  return_value=mock.Mock(pid=2222)) as popen:
             proc = core.spawn_caption_window(base_dir=self.tray)
-        self.assertEqual([event[0] for event in events], ["taskkill", "popen"])
-        self.assertEqual(events[0][1], ["taskkill", "/PID", "1111", "/T", "/F"])
-        self.assertEqual(events[0][2]["creationflags"], getattr(subprocess, "CREATE_NO_WINDOW", 0))
-        self.assertEqual(proc.pid, 2222)
+            self.assertEqual(proc.pid, 2222)
+            deadline = time.time() + 2.0
+            while not terminated and time.time() < deadline:
+                time.sleep(0.01)
+        self.assertEqual(terminated, [1111])
+        self.assertEqual(popen.call_count, 1)
         self.assertEqual(self.pid_path.read_text(encoding="utf-8").strip(), "2222")
 
+    def test_spawn_does_not_kill_dead_previous_pid(self):
+        self._write_pid(1111, age_seconds=10.0)
+        with mock.patch.object(core_voice, "_is_windows", return_value=True), \
+                mock.patch.object(core_voice, "_caption_process_alive", return_value=False), \
+                mock.patch.object(core_voice, "_terminate_caption_pid") as terminate, \
+                mock.patch.object(core_voice.subprocess, "Popen",
+                                  return_value=mock.Mock(pid=2222)):
+            core.spawn_caption_window(base_dir=self.tray)
+            time.sleep(0.05)
+        terminate.assert_not_called()
+        self.assertEqual(self.pid_path.read_text(encoding="utf-8").strip(), "2222")
+
+    def test_overlay_alive_requires_fresh_heartbeat_and_live_process(self):
+        self._write_pid(1111)
+        with mock.patch.object(core_voice, "_is_windows", return_value=True), \
+                mock.patch.object(core_voice, "_caption_process_alive", return_value=True):
+            self.assertTrue(core.caption_overlay_alive(base_dir=self.tray))
+            self._write_pid(1111, age_seconds=core_voice.CAPTION_HEARTBEAT_STALE_SECONDS + 1)
+            self.assertFalse(core.caption_overlay_alive(base_dir=self.tray))
+        with mock.patch.object(core_voice, "_is_windows", return_value=True), \
+                mock.patch.object(core_voice, "_caption_process_alive", return_value=False):
+            self._write_pid(1111)
+            self.assertFalse(core.caption_overlay_alive(base_dir=self.tray))
+
     def test_stop_closes_pid_and_removes_file(self):
-        self.pid_path.parent.mkdir(parents=True, exist_ok=True)
-        self.pid_path.write_text("555\n", encoding="utf-8")
+        self._write_pid(555)
         with mock.patch.object(core_voice, "_is_windows", return_value=True), \
                 mock.patch.object(core_voice.subprocess, "run") as run:
             core.stop_caption_window(base_dir=self.tray)
@@ -117,8 +162,7 @@ class CaptionWindowHelperTest(unittest.TestCase):
         run.assert_not_called()
 
     def test_stop_skips_taskkill_outside_windows_but_cleans_pid(self):
-        self.pid_path.parent.mkdir(parents=True, exist_ok=True)
-        self.pid_path.write_text("777\n", encoding="utf-8")
+        self._write_pid(777)
         # POSIX stop은 platform_ops.iter_processes()로 PID의 명령줄을 확인한다(psutil 또는 `ps` 폴백).
         # 조회 결과를 고정해 psutil 설치 여부와 무관하게 taskkill 호출이 없음을 검증한다.
         with mock.patch.object(core_voice, "_is_windows", return_value=False), \
@@ -155,6 +199,14 @@ class CaptionWindowHelperTest(unittest.TestCase):
         for src in (wakeword_src, mcp_src):
             self.assertNotIn("_caption_proc", src)
             self.assertNotIn("conhost", src)
+
+    def test_overlay_scripts_watch_state_file_instead_of_closing_at_first_read(self):
+        ps1 = (TRAY_DIR / "control-chat-ui" / "caption.ps1").read_text(encoding="utf-8-sig")
+        posix = (TRAY_DIR / "control-chat-ui" / "caption_posix.py").read_text(encoding="utf-8")
+        self.assertIn("ParentPid", ps1)
+        self.assertIn("voice-caption.pid", ps1)
+        self.assertIn("--parent-pid", posix)
+        self.assertIn("root.after(", posix)
 
 
 if __name__ == "__main__":

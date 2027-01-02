@@ -1,18 +1,13 @@
 ﻿# 화면 하단 캡션 오버레이: 클릭 통과, 포커스 없음, 공유 캡션 상태(tmp/voice-caption.json)를
-# 읽어 만료 시각 뒤에 사라진다. 문구·점 색·표시 시간은 core.py의 캡션 계약 한 곳에서 정한다.
-param([string]$StatePath = (Join-Path -Path $PSScriptRoot -ChildPath '..\..\..\tmp\voice-caption.json'))
+# 감시하며 문구·점 색을 갱신하고 만료 시각 뒤에 숨는다. 문구·점 색·표시 시간은 core_voice.py의
+# 캡션 계약 한 곳에서 정한다. 이 프로세스는 캡션을 표시하는 동안 계속 재사용되므로
+# 캡션마다 PowerShell을 다시 띄우지 않는다. 부모(ParentPid)가 끝나면 함께 종료한다.
+param(
+    [string]$StatePath = (Join-Path -Path $PSScriptRoot -ChildPath '..\..\..\tmp\voice-caption.json'),
+    [int]$ParentPid = 0
+)
 $ErrorActionPreference = 'Stop'
-
-if (-not (Test-Path -LiteralPath $StatePath)) { exit 0 }
-try {
-    $state = Get-Content -LiteralPath $StatePath -Raw -Encoding UTF8 | ConvertFrom-Json
-} catch {
-    exit 0
-}
-$captionText = [string]$state.label
-if (-not $captionText) { exit 0 }
-$remaining = [double]$state.expires_at - ([DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds() / 1000.0)
-if ($remaining -le 0) { exit 0 }
+$parentId = $ParentPid
 
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
@@ -59,20 +54,19 @@ public class CaptionForm : Form {
 }
 '@
 
+$heartbeatPath = Join-Path (Split-Path -Path $StatePath -Parent) 'voice-caption.pid'
+$pollMs = 150
+$lingerMs = 30000
+
 $form = New-Object -TypeName CaptionForm
 $dot = New-Object -TypeName System.Windows.Forms.Label
 $dot.Text = [string][char]0x25CF
-if ([string]$state.tone -eq 'recording') {
-    $dot.ForeColor = [System.Drawing.Color]::FromArgb(255, 48, 48)
-} else {
-    $dot.ForeColor = [System.Drawing.Color]::FromArgb(96, 255, 144)
-}
+$dot.ForeColor = [System.Drawing.Color]::FromArgb(96, 255, 144)
 $dot.Font = New-Object -TypeName System.Drawing.Font -ArgumentList 'Segoe UI', 10
 $dot.AutoSize = $true
 $dot.Location = New-Object -TypeName System.Drawing.Point -ArgumentList 16, 13
 
 $label = New-Object -TypeName System.Windows.Forms.Label
-$label.Text = $captionText
 $label.ForeColor = [System.Drawing.Color]::FromArgb(240, 240, 240)
 $label.Font = New-Object -TypeName System.Drawing.Font -ArgumentList 'Malgun Gothic', 13, ([System.Drawing.FontStyle]::Bold)
 $label.AutoSize = $true
@@ -82,24 +76,109 @@ $label.Location = New-Object -TypeName System.Drawing.Point -ArgumentList 38, 10
 $form.Controls.Add($dot)
 $form.Controls.Add($label)
 
-$size = $form.PreferredSize
-$screen = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea
-$locX = [int]($screen.X + ($screen.Width - $size.Width) / 2)
-$locY = [int]($screen.Bottom - $size.Height - 64)
-$form.Location = New-Object -TypeName System.Drawing.Point -ArgumentList $locX, $locY
+$script:cachedRaw = $null
+$script:expiresAt = 0.0
+$script:visible = $false
+$script:lastCheck = [DateTime]::MinValue
+$script:lastActive = [DateTime]::UtcNow
+$script:timer = New-Object -TypeName System.Windows.Forms.Timer
+$script:context = New-Object -TypeName System.Windows.Forms.ApplicationContext
 
-$timer = New-Object -TypeName System.Windows.Forms.Timer
-$intervalMs = [double]($remaining * 1000.0)
-if ($intervalMs -lt 100) { $intervalMs = 100 }
-if ($intervalMs -gt 2147483000) { $intervalMs = 2147483000 }
-$timer.Interval = [int]$intervalMs
-$timer.Add_Tick({
-    $script:timer.Stop()
-    $script:form.Close()
-})
+function Show-CaptionOverlay {
+    $now = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds() / 1000.0
+    if (([DateTime]::UtcNow - $script:lastCheck).TotalMilliseconds -ge 1000) {
+        $script:lastCheck = [DateTime]::UtcNow
+        if ($parentId -gt 0) {
+            try {
+                $null = Get-Process -Id $parentId -ErrorAction Stop
+            } catch {
+                $script:timer.Stop()
+                $script:context.ThreadExit()
+                return
+            }
+        } elseif (-not $script:visible -and (([DateTime]::UtcNow - $script:lastActive).TotalMilliseconds -ge $lingerMs)) {
+            $script:timer.Stop()
+            $script:context.ThreadExit()
+            return
+        }
+        try {
+            if (Test-Path -LiteralPath $heartbeatPath) {
+                [System.IO.File]::SetLastWriteTimeUtc($heartbeatPath, [DateTime]::UtcNow)
+            }
+        } catch {
+            Write-Verbose "caption heartbeat failed: $($_.Exception.Message)"
+        }
+    }
+    $raw = $null
+    try {
+        if (Test-Path -LiteralPath $StatePath) {
+            $raw = [System.IO.File]::ReadAllText($StatePath, [System.Text.Encoding]::UTF8)
+        }
+    } catch {
+        $raw = $script:cachedRaw
+    }
+    if ($raw -ne $script:cachedRaw) {
+        $script:cachedRaw = $raw
+        $state = $null
+        if ($raw) {
+            try {
+                $state = $raw | ConvertFrom-Json
+            } catch {
+                $state = $null
+            }
+        }
+        $text = ''
+        $tone = ''
+        $expires = 0.0
+        if ($state) {
+            $text = [string]$state.label
+            $tone = [string]$state.tone
+            try {
+                $expires = [double]$state.expires_at
+            } catch {
+                $expires = 0.0
+            }
+        }
+        $script:expiresAt = $expires
+        if ($text -and $expires -gt $now) {
+            $label.Text = $text
+            if ($tone -eq 'recording') {
+                $dot.ForeColor = [System.Drawing.Color]::FromArgb(255, 48, 48)
+            } else {
+                $dot.ForeColor = [System.Drawing.Color]::FromArgb(96, 255, 144)
+            }
+            $null = $form.Handle
+            $form.PerformLayout()
+            $size = $form.PreferredSize
+            $screen = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea
+            $locX = [int]($screen.X + ($screen.Width - $size.Width) / 2)
+            $locY = [int]($screen.Bottom - $size.Height - 64)
+            $form.Location = New-Object -TypeName System.Drawing.Point -ArgumentList $locX, $locY
+            $form.ApplyRoundedRegion(18)
+            if (-not $script:visible) {
+                $form.Show()
+                $script:visible = $true
+            }
+            $script:lastActive = [DateTime]::UtcNow
+        } else {
+            if ($script:visible) {
+                $form.Hide()
+                $script:visible = $false
+            }
+            $script:lastActive = [DateTime]::UtcNow
+        }
+    } elseif ($script:visible -and $script:expiresAt -le $now) {
+        $form.Hide()
+        $script:visible = $false
+        $script:lastActive = [DateTime]::UtcNow
+    }
+}
 
-$form.Add_Shown({ $script:form.ApplyRoundedRegion(18) })
-$timer.Start()
-[System.Windows.Forms.Application]::Run($form)
-$timer.Dispose()
+$script:timer.Interval = $pollMs
+$script:timer.Add_Tick({ Show-CaptionOverlay })
+$script:timer.Start()
+Show-CaptionOverlay
+[System.Windows.Forms.Application]::Run($script:context)
+$script:timer.Stop()
+$script:timer.Dispose()
 $form.Dispose()

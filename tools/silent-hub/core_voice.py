@@ -145,6 +145,10 @@ CAPTION_VOICE_PRIORITY_STAGES = ("recording", "speaking")
 CAPTION_RED_STAGES = ("recording", "mcp_connected", "mcp_running")
 # 종료·대기 성격의 MCP 단계: Nexus 캡션의 신호등을 회색(꺼짐에 가까운 상태)으로 그린다.
 CAPTION_IDLE_STAGES = ("mcp_disconnected",)
+# 캡션 오버레이가 PID 파일 mtime을 1초마다 갱신하는 하트비트. 이보다 오래되면 꺼진 것으로 본다.
+CAPTION_HEARTBEAT_STALE_SECONDS = 4.0
+# 하트비트가 끊겼는데 프로세스가 살아 있으면 이 시간 안에는 멈춘 창으로 보고 정리한다.
+CAPTION_STUCK_KILL_MAX_AGE = 60.0
 _CAPTION_CONTROL_RE = re.compile(r"[\x00-\x1f\x7f]+")
 
 
@@ -244,52 +248,164 @@ def _write_caption_pid(pid, base_dir=None):
         pass
 
 
-def spawn_caption_window(base_dir=None, state_path=None):
-    """공유 캡션 파일을 데스크톱 오버레이로 띄운다.
+def _read_caption_pid(base_dir=None):
+    """PID 파일에서 캡션 오버레이 PID를 읽는다. 없거나 깨졌으면 0."""
+    try:
+        return int(caption_pid_path(base_dir).read_text(encoding="utf-8").strip())
+    except (OSError, ValueError):
+        return 0
 
-    Windows는 기존 caption.ps1(conhost --headless powershell) 경로를 그대로 쓰고,
-    POSIX는 caption_posix.py(tkinter)가 있을 때만 띄운다(없으면 None). 이전 캡션 창
-    (PID 파일)을 먼저 닫고 새 프로세스를 비차단으로 띄워 PID를 원자적으로 기록한다.
+
+def _caption_pid_age(base_dir=None, now=None):
+    """PID 파일 mtime(오버레이 하트비트) 기준 경과 초. 파일이 없으면 None."""
+    try:
+        mtime = caption_pid_path(base_dir).stat().st_mtime
+    except OSError:
+        return None
+    now = time.time() if now is None else float(now)
+    return now - mtime
+
+
+def _pid_alive_windows(pid):
+    """Windows에서 PID가 살아 있는지 ctypes로 확인한다(프로세스 생성 없음)."""
+    try:
+        import ctypes  # noqa: PLC0415
+        from ctypes import wintypes  # noqa: PLC0415
+        kernel32 = ctypes.windll.kernel32  # type: ignore[attr-defined]
+        kernel32.OpenProcess.restype = wintypes.HANDLE
+        kernel32.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
+        kernel32.GetExitCodeProcess.argtypes = [wintypes.HANDLE, ctypes.POINTER(wintypes.DWORD)]
+        kernel32.GetExitCodeProcess.restype = wintypes.BOOL
+        kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+        kernel32.CloseHandle.restype = wintypes.BOOL
+        handle = kernel32.OpenProcess(0x1000, False, int(pid))  # PROCESS_QUERY_LIMITED_INFORMATION
+        if not handle:
+            return False
+        try:
+            code = wintypes.DWORD()
+            if not kernel32.GetExitCodeProcess(handle, ctypes.byref(code)):
+                return False
+            return code.value == 259  # STILL_ACTIVE
+        finally:
+            kernel32.CloseHandle(handle)
+    except Exception:  # ctypes/커널 호출 실패는 꺼진 것으로 본다
+        return False
+
+
+def _posix_caption_pid_alive(pid):
+    """POSIX에서는 cmd에 caption_posix.py가 있는 프로세스일 때만 살아 있는 것으로 본다."""
+    try:
+        import platform_ops  # noqa: PLC0415
+        procs = list(platform_ops.iter_processes())
+    except Exception:  # 프로세스 목록 조회 실패 시 다른 프로세스를 건드리지 않는다
+        return False
+    for proc in procs:
+        if int(proc.get("pid") or 0) != int(pid):
+            continue
+        if CAPTION_POSIX_SCRIPT_NAME in str(proc.get("cmd") or ""):
+            return True
+    return False
+
+
+def _caption_process_alive(pid):
+    """캡션 오버레이 PID가 실제로 살아 있는지 OS별로 확인한다(테스트에서 패치 가능)."""
+    if int(pid or 0) <= 0:
+        return False
+    return _pid_alive_windows(pid) if _is_windows() else _posix_caption_pid_alive(pid)
+
+
+def caption_overlay_alive(base_dir=None, now=None):
+    """하트비트가 살아 있는 캡션 오버레이가 이미 떠 있는지 본다."""
+    pid = _read_caption_pid(base_dir)
+    if pid <= 0:
+        return False
+    age = _caption_pid_age(base_dir, now=now)
+    if age is None or age > CAPTION_HEARTBEAT_STALE_SECONDS:
+        return False
+    return _caption_process_alive(pid)
+
+
+def _terminate_caption_pid(pid):
+    """캡션 오버레이 프로세스 트리를 닫는다(실패해도 예외를 내지 않는다)."""
+    if _is_windows():
+        try:
+            subprocess.run(
+                ["taskkill", "/PID", str(int(pid)), "/T", "/F"],
+                capture_output=True,
+                timeout=5,
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+            )
+        except (OSError, subprocess.SubprocessError):  # 이미 끝난 창 등은 그대로 둔다
+            pass
+    else:
+        _stop_posix_caption_pid(pid)
+
+
+def _kill_caption_overlay_async(pid):
+    """멈춘 이전 오버레이 정리를 요청 스레드 밖(백그라운드)에서 한다."""
+    try:
+        threading.Thread(
+            target=_terminate_caption_pid,
+            args=(int(pid),),
+            name="caption-stop",
+            daemon=True,
+        ).start()
+    except RuntimeError:  # 스레드를 못 띄우면 정리를 건너뛴다
+        pass
+
+
+def spawn_caption_window(base_dir=None, state_path=None):
+    """공유 캡션 파일을 감시하는 데스크톱 오버레이를 띄운다.
+
+    오버레이는 한 프로세스가 tmp/voice-caption.json을 감시하며 문구·점 색을 갱신하고
+    만료되면 스스로 숨는다. 그래서 이미 살아 있는 오버레이(하트비트 신선)가 있으면
+    새로 띄우지 않고 None을 돌려준다. 멈춘 이전 오버레이는 요청 스레드를 막지 않도록
+    백그라운드에서 정리한다. Windows는 caption.ps1(conhost --headless powershell),
+    POSIX는 caption_posix.py(tkinter)가 있을 때만 띄운다.
     """
     if not _is_windows():
         script = _posix_caption_script_path(base_dir)
         if not script.is_file():
             return None
-        with _caption_window_lock:
-            stop_caption_window(base_dir=base_dir)
-            path = state_path or voice_caption_path(base_dir)
-            try:
+    else:
+        script = _caption_script_path(base_dir)
+    with _caption_window_lock:
+        if caption_overlay_alive(base_dir):
+            return None
+        old_pid = _read_caption_pid(base_dir)
+        if old_pid > 0:
+            age = _caption_pid_age(base_dir)
+            if age is not None and age <= CAPTION_STUCK_KILL_MAX_AGE and _caption_process_alive(old_pid):
+                _kill_caption_overlay_async(old_pid)
+        path = state_path or voice_caption_path(base_dir)
+        parent_pid = str(os.getpid())
+        try:
+            if not _is_windows():
                 proc = subprocess.Popen(
-                    [sys.executable, str(script), "--state-path", str(path)],
+                    [sys.executable, str(script), "--state-path", str(path), "--parent-pid", parent_pid],
                     stdout=subprocess.DEVNULL,
                     stderr=subprocess.DEVNULL,
                     start_new_session=True,
                 )
-            except OSError:  # python/py 파일이 없어 창을 못 띄워도 캡션 기록은 남아 있다
-                return None
-            _write_caption_pid(proc.pid, base_dir=base_dir)
-            return proc
-    with _caption_window_lock:
-        stop_caption_window(base_dir=base_dir)
-        script = _caption_script_path(base_dir)
-        path = state_path or voice_caption_path(base_dir)
-        try:
-            proc = subprocess.Popen(
-                [
-                    "conhost.exe",
-                    "--headless",
-                    "powershell.exe",
-                    "-NoProfile",
-                    "-ExecutionPolicy",
-                    "Bypass",
-                    "-File",
-                    str(script),
-                    "-StatePath",
-                    str(path),
-                ],
-                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
-            )
-        except OSError:  # 콘솔·PowerShell이 없어 창을 못 띄워도 캡션 기록은 남아 있다
+            else:
+                proc = subprocess.Popen(
+                    [
+                        "conhost.exe",
+                        "--headless",
+                        "powershell.exe",
+                        "-NoProfile",
+                        "-ExecutionPolicy",
+                        "Bypass",
+                        "-File",
+                        str(script),
+                        "-StatePath",
+                        str(path),
+                        "-ParentPid",
+                        parent_pid,
+                    ],
+                    creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+                )
+        except OSError:  # 콘솔·PowerShell/python이 없어 창을 못 띄워도 캡션 기록은 남아 있다
             return None
         _write_caption_pid(proc.pid, base_dir=base_dir)
         return proc
@@ -348,8 +464,24 @@ def caption_speech_seconds(text):
     return max(CAPTION_SPEECH_MIN_SECONDS, min(CAPTION_SPEECH_MAX_SECONDS, estimate))
 
 
-def format_caption(stage, speaker="", text=""):
-    """단계·발화자·본문을 윈도우 오버레이와 TUI가 함께 쓰는 한 줄 문구로 만든다."""
+def format_caption_elapsed(seconds):
+    """경과 시간을 캡션용 짧은 문자열로 만든다(12s, 3m 20s, 1h 05m). 잘못된 값은 빈 문자열."""
+    try:
+        value = float(seconds)
+    except (TypeError, ValueError):
+        return ""
+    if not math.isfinite(value):
+        return ""
+    total = int(max(0.0, value))
+    if total < 60:
+        return f"{total}s"
+    if total < 3600:
+        return f"{total // 60}m {total % 60:02d}s"
+    return f"{total // 3600}h {(total % 3600) // 60:02d}m"
+
+
+def format_caption(stage, speaker="", text="", info=""):
+    """단계·발화자·본문·추가 정보를 오버레이와 TUI가 함께 쓰는 한 줄 문구로 만든다."""
     stage = str(stage or "").strip()
     base = CAPTION_STAGES.get(stage)
     if base is None:
@@ -361,30 +493,55 @@ def format_caption(stage, speaker="", text=""):
         body = f"{base} · {detail}"
     else:
         body = base
+    extra = normalize_caption_text(info)
+    if extra:
+        body = f"{body} · {extra}"
     who = normalize_caption_text(speaker)
     line = f"{who} {body}" if who else body
     return clip_caption_text(line)
 
 
-def write_voice_caption(stage, speaker="", text="", seconds=None, now=None, base_dir=None):
-    """캡션 상태를 tmp/voice-caption.json에 원자적으로 쓴다. 모르는 단계면 캡션을 지운다."""
+def write_voice_caption(stage, speaker="", text="", seconds=None, now=None, base_dir=None,
+                        info="", meta=None, expires_at=None, ttl=None):
+    """캡션 상태를 tmp/voice-caption.json에 원자적으로 쓴다. 모르는 단계면 캡션을 지운다.
+
+    info는 본문 뒤에 붙는 추가 정보(예: 접속 위치·경과 시간)이고 meta는 오버레이·갱신용
+    구조화 필드다. expires_at/ttl을 주면 경과 시간 갱신 때도 표시 만료 시각을 유지한다.
+    """
     stage = str(stage or "").strip()
-    label = format_caption(stage, speaker, text)
+    label = format_caption(stage, speaker, text, info=info)
     if not label:
         clear_voice_caption(base_dir)
         return None
     now = time.time() if now is None else float(now)
-    ttl = caption_ttl(stage, seconds)
+    ttl_value = caption_ttl(stage, seconds)
+    if ttl is not None:
+        try:
+            ttl_candidate = float(ttl)
+        except (TypeError, ValueError):
+            ttl_candidate = 0.0
+        if math.isfinite(ttl_candidate) and ttl_candidate > 0:
+            ttl_value = ttl_candidate
+    expires_value = now + ttl_value
+    if expires_at is not None:
+        try:
+            expires_candidate = float(expires_at)
+        except (TypeError, ValueError):
+            expires_candidate = 0.0
+        if math.isfinite(expires_candidate) and expires_candidate > now:
+            expires_value = expires_candidate
     record = {
         "stage": stage,
         "speaker": normalize_caption_text(speaker),
         "text": normalize_caption_text(text),
         "label": label,
         "tone": caption_tone(stage),
-        "ttl": ttl,
+        "ttl": ttl_value,
         "updated_at": now,
-        "expires_at": now + ttl,
+        "expires_at": expires_value,
     }
+    if isinstance(meta, dict) and meta:
+        record["meta"] = dict(meta)
     path = voice_caption_path(base_dir)
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_name(f"{path.name}.{os.getpid()}.tmp")
