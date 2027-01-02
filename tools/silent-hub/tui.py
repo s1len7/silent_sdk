@@ -742,6 +742,11 @@ class _FrameDiffer:
         return "\x1b[?2026h" + "".join(chunks) + "\x1b[?2026l"
 
 
+def pair_input_default():
+    """Phones 페어링 입력칸 기본값: 마지막 성공 대상(host:port)만. 6자리 코드는 미리 채우지 않는다."""
+    return core.load_last_pair_target()
+
+
 # --- 메인 루프: 입력 → 상태 조회 → 프레임 렌더 ---
 def run_tui(config_path, macros_config=None):
     config_path = os.path.abspath(config_path)
@@ -2491,7 +2496,7 @@ def run_tui(config_path, macros_config=None):
                     continue
                 if page_view == "scrcpy" and kl == "p":
                     page_pair_mode = True
-                    page_pair_input = ""
+                    page_pair_input = pair_input_default()  # 마지막 성공 대상만 미리 채운다(코드 없음)
                     page_message = "페어링: host:port 코드"
                     continue
                 page_selected, page_action = handle_page_key(

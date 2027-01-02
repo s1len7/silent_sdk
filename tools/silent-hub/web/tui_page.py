@@ -1043,8 +1043,12 @@ def page_sel_meta(view, selected=0, checked=None):
     items = tui_pages.page_items(view, _page_status(view), checked)
     count = len(items)
     sel = max(0, min(selected, count - 1)) if count else -1
-    return {"view": view, "count": count, "sel": sel,
+    meta = {"view": view, "count": count, "sel": sel,
             "item": dict(items[sel]) if sel >= 0 else None}
+    if view == "scrcpy":
+        # Phones 페어링 입력칸 기본값: 마지막 성공 대상(host:port)만. 6자리 코드는 저장·전달하지 않는다.
+        meta["pairTarget"] = core.load_last_pair_target()
+    return meta
 
 
 def nexus_button(width, height, minimized=False, chat_height=None):

@@ -3,6 +3,8 @@
 - 성공한 `adb pair`의 host:port만 tmp/scrcpy-pair.json에 저장하고 6자리 코드는
   파일·메시지·상태 어디에도 남기지 않는다.
 - 저장값 검증(형식·오염된 상태 파일)과 원자적 저장, 실패한 페어링은 저장하지 않는다.
+- TUI(`p`)·웹(Phones 페어링 대상 prompt) 입력칸은 마지막 성공 대상(host:port)만 기본값으로
+  미리 채우고 6자리 코드는 미리 채우지 않는다.
 - `read_device_details`의 Tailscale IPv4: `ip -4 addr show` CGNAT 주소가 없으면
   `tailscale status --json` peer 목록의 HostName·DNSName을 기기명과 맞춰 찾고,
   미매칭은 None(`-`)이다. fixture JSON만 쓰고 실제 네트워크·tailscale 호출은 하지 않는다.
@@ -22,7 +24,9 @@ if str(HERE) not in sys.path:
 
 import core  # noqa: E402
 import core_scrcpy  # noqa: E402
+import tui  # noqa: E402
 import tui_pages  # noqa: E402
+import web.tui_page as tui_page  # noqa: E402
 
 
 def _proc(stdout="", stderr="", returncode=0):
@@ -256,6 +260,83 @@ class TailscalePeerFallbackTest(unittest.TestCase):
                      "parse_tailscale_peers", "match_tailscale_peer_ip"):
             with self.subTest(name=name):
                 self.assertIs(getattr(core, name), getattr(core_scrcpy, name))
+
+
+class PairTargetPrefillTest(unittest.TestCase):
+    """이슈 #139 UI 연동: TUI·웹 페어링 입력칸이 마지막 성공 대상만 미리 채우고 코드는 넣지 않는다."""
+
+    TARGET = "192.168.0.5:37000"
+    CODE = "123456"
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = Path(self.tmp.name)
+        self.state = self.root / "tmp" / "scrcpy-pair.json"
+
+    def _write_state(self, value):
+        self.state.parent.mkdir(parents=True, exist_ok=True)
+        self.state.write_text(json.dumps({"lastPairTarget": value}), encoding="utf-8")
+
+    def _state_patch(self, path=None):
+        return mock.patch.object(core_scrcpy, "pair_state_path", return_value=path or self.state)
+
+    def test_tui_pair_input_default_prefills_last_target_only(self):
+        core.save_last_pair_target(self.TARGET, path=self.state)
+        with self._state_patch():
+            seed = tui.pair_input_default()
+        self.assertEqual(seed, self.TARGET)
+        self.assertNotIn(self.CODE, seed)
+        # 저장된 대상이 없으면 빈 기본값
+        with self._state_patch(self.root / "missing.json"):
+            self.assertEqual(tui.pair_input_default(), "")
+        # 상태 파일에 6자리 코드 같은 값이 들어 있어도 host:port 형식이 아니면 미리 채우지 않는다
+        self._write_state(self.CODE)
+        with self._state_patch():
+            self.assertEqual(tui.pair_input_default(), "")
+
+    def test_tui_p_key_opens_pair_input_with_prefill(self):
+        src = (HERE / "tui.py").read_text(encoding="utf-8")
+        self.assertIn('if page_view == "scrcpy" and kl == "p":', src)
+        # 페어링 입력을 열 때만 헬퍼로 기본값을 채운다(코드를 기본값으로 넣는 곳은 없다)
+        self.assertEqual(src.count("page_pair_input = pair_input_default()"), 1)
+
+    def test_web_scrcpy_meta_carries_last_target_without_code(self):
+        core.save_last_pair_target(self.TARGET, path=self.state)
+        listing = {"devices": [], "error": "", "ok": True, "loading": False}
+        with self._state_patch(), \
+                mock.patch.object(tui_page, "_status_snapshot", {"services": []}), \
+                mock.patch.object(core, "scrcpy_cached_list", return_value=listing):
+            meta = tui_page.page_sel_meta("scrcpy", 0)
+            services_meta = tui_page.page_sel_meta("services", 0)
+        self.assertEqual(meta.get("pairTarget"), self.TARGET)
+        self.assertNotIn(self.CODE, json.dumps(meta, ensure_ascii=False))
+        # 다른 탭 메타에는 페어링 기본값이 실리지 않는다
+        self.assertNotIn("pairTarget", services_meta)
+
+    def test_web_scrcpy_meta_omits_prefill_for_tampered_code_state(self):
+        self._write_state(self.CODE)
+        listing = {"devices": [], "error": "", "ok": True, "loading": False}
+        with self._state_patch(), \
+                mock.patch.object(tui_page, "_status_snapshot", {"services": []}), \
+                mock.patch.object(core, "scrcpy_cached_list", return_value=listing):
+            meta = tui_page.page_sel_meta("scrcpy", 0)
+        self.assertEqual(meta.get("pairTarget"), "")
+        self.assertNotIn(self.CODE, json.dumps(meta, ensure_ascii=False))
+
+    def test_web_pair_prompt_prefills_from_page_meta_and_never_stores_code(self):
+        js = (HERE / "web" / "page_monitor.js").read_text(encoding="utf-8")
+        start = js.index("function lastPairTarget()")
+        end = js.index("async function pageScrcpyKey", start)
+        pair_js = js[start:end]
+        # 대상 prompt의 두 번째 인자(기본값)로만 마지막 성공 대상을 넘긴다
+        self.assertIn("pageMeta.pairTarget", pair_js)
+        self.assertIn("prompt('페어링 대상 host:port (예: 192.168.0.10:37000)', lastPairTarget())", pair_js)
+        # 코드 prompt에는 기본값을 주지 않고, 코드를 저장·로깅하지 않는다
+        self.assertIn("const code = prompt('페어링 코드 (6자리, 저장·로그에 남지 않습니다)');", pair_js)
+        self.assertIn("body: JSON.stringify({ view: 'scrcpy', key: 'pair', target, code })", pair_js)
+        for forbidden in ("localStorage", "sessionStorage", "document.cookie", "console."):
+            self.assertNotIn(forbidden, pair_js)
 
 
 if __name__ == "__main__":
