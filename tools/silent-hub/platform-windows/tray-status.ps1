@@ -1365,6 +1365,63 @@ function Invoke-TraySelfUpdate {
 
 $script:tuiProcs = @()
 
+function Initialize-TuiWindowApi {
+    # TUI 콘솔 창의 포커스 이동(Show-TuiWindow)과 메인 모니터 중앙 배치(Set-TuiWindowCentered)가
+    # 함께 쓰는 user32 선언이다. 타입은 프로세스당 한 번만 정의한다.
+    if ('SilentHub.TuiWindow' -as [type]) { return }
+    Add-Type -AssemblyName System.Windows.Forms
+    Add-Type -TypeDefinition @"
+using System;
+using System.Runtime.InteropServices;
+namespace SilentHub {
+    public static class TuiWindow {
+        [StructLayout(LayoutKind.Sequential)]
+        public struct RECT { public int Left; public int Top; public int Right; public int Bottom; }
+        [DllImport("user32.dll")] public static extern bool ShowWindowAsync(IntPtr hWnd, int nCmdShow);
+        // headless-ok: user double-click on the tray icon focuses the existing TUI console
+        [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);
+        [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr hWnd, out RECT rect);
+        [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr hWnd, IntPtr after, int x, int y, int w, int ht, uint flags);
+        [DllImport("user32.dll")] public static extern bool IsZoomed(IntPtr hWnd);
+    }
+}
+"@
+}
+
+function Set-TuiWindowCentered {
+    # 새로 연 TUI 콘솔 창을 1번 메인모니터 WorkingArea(작업 표시줄 제외) 정중앙에 놓는다.
+    # 유튜브·웹 위젯(open-web-widget.ps1, PR #115)과 같은 WorkingArea 중앙 계산을 쓴다.
+    [CmdletBinding(SupportsShouldProcess = $true)]
+    param([System.Diagnostics.Process]$Proc, [int]$TimeoutMs = 3000)
+    try {
+        if ($null -eq $Proc) { return }
+        if (-not $PSCmdlet.ShouldProcess("pid=$($Proc.Id)", 'Center TUI console window')) { return }
+        $hwnd = [IntPtr]::Zero
+        $deadline = [DateTime]::UtcNow.AddMilliseconds($TimeoutMs)
+        while ([DateTime]::UtcNow -lt $deadline) {
+            if ($Proc.HasExited) { return }
+            $Proc.Refresh()
+            $hwnd = $Proc.MainWindowHandle
+            if ($hwnd -ne [IntPtr]::Zero) { break }
+            Start-Sleep -Milliseconds 100
+        }
+        if ($hwnd -eq [IntPtr]::Zero) { return }
+        Initialize-TuiWindowApi
+        if ([SilentHub.TuiWindow]::IsZoomed($hwnd)) { return }
+        $rect = New-Object SilentHub.TuiWindow+RECT
+        if (-not [SilentHub.TuiWindow]::GetWindowRect($hwnd, [ref]$rect)) { return }
+        $winW = [int]($rect.Right - $rect.Left)
+        $winH = [int]($rect.Bottom - $rect.Top)
+        if ($winW -le 0 -or $winH -le 0) { return }
+        $area = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea
+        $x = $area.X + [Math]::Max(0, [int](($area.Width - $winW) / 2))
+        $y = $area.Y + [Math]::Max(0, [int](($area.Height - $winH) / 2))
+        # SWP_NOZORDER 0x0004 | SWP_NOACTIVATE 0x0010
+        [void][SilentHub.TuiWindow]::SetWindowPos($hwnd, [IntPtr]::Zero, $x, $y, $winW, $winH, 0x0014)
+        Write-LogConsole 'silent-hub' "tui centered pid=$($Proc.Id) at=$x,$y size=${winW}x${winH}"
+    } catch { Write-TrayError 'tui-center' $_ }
+}
+
 function Show-TuiWindow {
     # Bring an existing TUI console to the front: SW_RESTORE (9) un-minimizes it,
     # then SetForegroundWindow gives it keyboard focus.
@@ -1377,19 +1434,7 @@ function Show-TuiWindow {
             Write-LogConsole 'silent-hub' "tui alive but window handle is 0, skip relaunch pid=$($Proc.Id)"
             return
         }
-        if (-not ('SilentHub.TuiWindow' -as [type])) {
-            Add-Type -TypeDefinition @"
-using System;
-using System.Runtime.InteropServices;
-namespace SilentHub {
-    public static class TuiWindow {
-        [DllImport("user32.dll")] public static extern bool ShowWindowAsync(IntPtr hWnd, int nCmdShow);
-        // headless-ok: user double-click on the tray icon focuses the existing TUI console
-        [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);
-    }
-}
-"@
-        }
+        Initialize-TuiWindowApi
         [void][SilentHub.TuiWindow]::ShowWindowAsync($hwnd, 9)
         # headless-ok: user double-click on the tray icon focuses the existing TUI console
         [void][SilentHub.TuiWindow]::SetForegroundWindow($hwnd)
@@ -1440,6 +1485,8 @@ function Open-Tui {
             # Job Object: closing the tray (even crash/force kill) closes the TUI tree too.
             Register-ChildProcess -Proc $proc -Label 'tui'
             Write-LogConsole 'silent-hub' "tui started pid=$($proc.Id)"
+            # 새 TUI 창을 메인 모니터 WorkingArea 정중앙에 배치한다(PR #115 방식).
+            Set-TuiWindowCentered -Proc $proc
         }
     } catch { Write-TrayError 'tui' $_ }
 }

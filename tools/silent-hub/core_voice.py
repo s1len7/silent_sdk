@@ -140,6 +140,11 @@ CAPTION_TTL = {
 CAPTION_DETAIL_STAGES = ("recognized", "asking", "speaking", "mcp_running")
 # 음성 대화가 진행 중일 때는 다른 출처(MCP 등)의 캡션이 이 단계들을 덮어쓰지 않는다.
 CAPTION_VOICE_PRIORITY_STAGES = ("recording", "speaking")
+# 빨간 신호등(녹화등) 단계: 음성 녹음 중과 MCP 활성(연결·실행/요청 중).
+# 톤 값은 기존 오버레이 계약(`recording`만 빨강)을 그대로 써서 caption.ps1·caption_posix.py도 빨간 점을 그린다.
+CAPTION_RED_STAGES = ("recording", "mcp_connected", "mcp_running")
+# 종료·대기 성격의 MCP 단계: Nexus 캡션의 신호등을 회색(꺼짐에 가까운 상태)으로 그린다.
+CAPTION_IDLE_STAGES = ("mcp_disconnected",)
 _CAPTION_CONTROL_RE = re.compile(r"[\x00-\x1f\x7f]+")
 
 
@@ -309,8 +314,19 @@ def clip_caption_text(text, max_chars=CAPTION_MAX_CHARS):
 
 
 def caption_tone(stage):
-    """오버레이 점 색 구분: 녹음 중만 recording(빨강), 나머지는 normal(초록)."""
-    return CAPTION_TONE_RECORDING if str(stage or "").strip() == "recording" else CAPTION_TONE_NORMAL
+    """오버레이 점 색 구분: 녹음 중과 MCP 활성/실행 중은 recording(빨강), 나머지는 normal(초록)."""
+    return (CAPTION_TONE_RECORDING if str(stage or "").strip() in CAPTION_RED_STAGES
+            else CAPTION_TONE_NORMAL)
+
+
+def caption_signal(stage):
+    """Nexus 캡션 신호등 상태: 'red'(녹음·MCP 활성/요청 중), 'idle'(MCP 해제), 'on'(그 밖의 캡션)."""
+    text = str(stage or "").strip()
+    if text in CAPTION_RED_STAGES:
+        return "red"
+    if text in CAPTION_IDLE_STAGES:
+        return "idle"
+    return "on"
 
 
 def caption_ttl(stage, seconds=None):

@@ -11,6 +11,8 @@
 - [README.md](README.md): Repository overview, devices, and usage
 - [CONTRIBUTING.md](CONTRIBUTING.md): 3-minute onboarding — setup, tests, branch/PR flow, and local checks
 - [TODO.md](TODO.md): Active backlog
+- [docs/README.md](docs/README.md): Document index for humans and agents (`docs/`)
+- [docs/agent/README.md](docs/agent/README.md): Agent document layout — `.agents/` / `.silent/` / `docs/` (human guide)
 
 ## Rules (`.silent/rules/`)
 - [coding-and-logging](.silent/rules/coding-and-logging.md): 코딩·주소·주석·로그 규칙 (How)
@@ -23,6 +25,12 @@
 - [verification-and-security](.silent/rules/verification-and-security.md): 검증·재발방지·프로세스 관리 규칙 (How)
 - [agents/muse](.silent/rules/agents/muse.md): Muse 전용 지침서
 - [agents/pickle](.silent/rules/agents/pickle.md): Pickle 전용 지침서
+
+## Agent config (`.silent/agents/`, `.silent/output-styles/`, `.silent/memory/`)
+- [agents/docs-reviewer](.silent/agents/docs-reviewer.md): silent_sdk 문서 구조·깨진 상대 링크·중복·시각화 누락을 읽기 전용으로 점검하는 서브에이전트
+- [output-styles/silent-report](.silent/output-styles/silent-report.md): silent_sdk 기본 보고·시각화 출력 스타일 (두괄식 개조식 + who·when·what·how·why + 표·Mermaid 적극 활용)
+- [memory/README](.silent/memory/README.md): `.silent/memory/` — 저장소 공용 메모리
+- [memory/SHARED](.silent/memory/SHARED.md): 공용 결정 요약 (`SHARED.md`)
 
 ## Skills (`.agents/skills/`)
 - [18](.agents/skills/18/SKILL.md): /18 별칭 — 강한 질책을 받으면 /prevent 스킬을 그대로 수행한다 (/18 → prevent).
@@ -170,6 +178,7 @@
 - [list-skills](tools/list-skills/README.md): list-skills
 - [m11](tools/m11/README.md): m11
 - [m11-opentui](tools/m11-opentui/README.md): m11-opentui
+- [message-format](tools/message-format/README.md): message-format
 - [migrate-tools-layout](tools/migrate-tools-layout/README.md): migrate-tools-layout
 - [quick-tunnel](tools/quick-tunnel/README.md): quick-tunnel
 - [repo-doctor](tools/repo-doctor/README.md): repo-doctor

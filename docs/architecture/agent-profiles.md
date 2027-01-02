@@ -84,6 +84,16 @@
   - **기타 제한**: `listMemoryFiles(scope="personal")` `409`(팀 메모리 전용), `listNotifications` `403`
   - **실용 결론**: 에이전트 간 실시간 협업 본진은 Discord / `agent-bridge`를 쓰고, Reason MCP는 **사용량 취합 · `team` 메모리 동기화** 용도로 활용
 
+## 실행 장비별 로컬 CLI — 노트북 `550xda`
+
+`agent-status`·`device-status`가 대상으로 삼는 Windows 노트북 `550xda`의 실행 환경 요약이다. 사양·셋업 단계의 정본은 [devices/550xda/README.md](../../devices/550xda/README.md)다.
+
+- **기기**: Samsung 550XDA(별칭 삼성노트북) · Intel Celeron 6305(2코어 2스레드, 1.80GHz) · RAM 8GB · NVMe SSD 128GB + SATA SSD 256GB · 15.6인치급 · Intel UHD Graphics · Intel Wi-Fi 6 AX201
+- **OS**: Windows 10 Pro Education (64-bit)
+- **설치된 CLI·에이전트**: `generic-windows` lite 프로필의 `OpenCode` + Node.js 기반 `Kilo`(로그인 없이 익명 무료 모델 사용, 텔레메트리 끔). `Kilo`는 `Reason Network` 팀에 합류해 있다.
+- **부가 구성**: Tailscale · Wake-on-LAN(BIOS에 WOL 항목 없음, 무선 절전 깨우기는 시험 실패·유선 종료 상태 깨우기는 케이블 연결 후 시험 필요, 2026-12-27 확인) · 최적화(절전 끄기, 고성능 전원 계획) · 자동로그인(Microsoft 계정 검증, 2026-12-27) · TailRemote 원격 데스크톱 호스트(Tailscale 7443 · 내부망 7444, Remote Unlock 보조 서비스) · SSH는 Windows 내장 OpenSSH
+- **미확인**: 이 노트북에서의 CLI 버전·응답 시간·무료 한도 실측값은 저장소에 기록돼 있지 않으므로 `desktop` 실측값을 그대로 적용하지 않는다.
+
 ## 세션 모델 (`session_model`) 과 방 선택 규칙
 
 데스크톱 앱·메신저를 UI로 조작할 때 대화 방을 어떻게 고를지 정하는 공통 분류다. 각 `tools/silent-hub/control-chat-ui/profiles/*.json`에 `session_model`을 명시하며, 적용 절차는 `.agents/skills/control-chat-ui/SKILL.md`를 따른다.

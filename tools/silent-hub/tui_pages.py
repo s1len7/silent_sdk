@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from tui_keys import list_step, normalize_hotkey
-from tui_monitor import _status_badge
+from tui_monitor import _status_badge, render_loading_frame
 from tui_nexus import _nexus_fmt_pct
 from tui_style import _bg_fg_code, _c, _clip, _disp_width, _fg_code, _pad, _theme_palette, _use_color
 
@@ -614,9 +614,22 @@ def render_page_frame(view, status, width=100, height=30, color=True, theme=None
                       selected=0, message="", hint=None, checked=None,
                       update_info=None, query="", filtering=False,
                       log_lines=None, show_logs=False, sys_info=None, ime_lang="",
-                      full_status=None):
+                      full_status=None, loading=False, loading_frame=0, version=None):
     pal = _theme_palette(theme)
     color_on = _use_color(color)
+    # 외부 조회·탐색으로 기다리는 화면(Reason·Phones 등)은 첫 실행에 쓰던 로딩 화면을
+    # 그대로 재사용한다(새 로딩 UI를 만들지 않는다). 캐시가 이미 있으면 그대로 보여 준다.
+    if not loading:
+        if view == "reason":
+            rs = status.get("reason") if isinstance((status or {}).get("reason"), dict) else {}
+            loading = bool(rs.get("loading")) and not page_items("reason", status)
+        elif view == "scrcpy":
+            sc = status.get("scrcpy") if isinstance((status or {}).get("scrcpy"), dict) else {}
+            loading = bool(sc.get("loading")) and not page_items("scrcpy", status, checked)
+    if loading:
+        return render_loading_frame(width=width, height=height, frame_no=loading_frame,
+                                    spinner_frame=loading_frame, color=color_on,
+                                    theme=theme, version=version)
     title = PAGE_TITLES.get(view, view)
     if hint is None:
         hint = page_hint(view, web=False, width=width)

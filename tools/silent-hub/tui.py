@@ -1400,6 +1400,7 @@ def run_tui(config_path, macros_config=None):
         sys.stdout.write("\x1b[?25l")
         sys.stdout.flush()
         while True:
+            page_loading = False  # 페이지 로딩 화면(Reason·Phones 등) 표시 중이면 키 대기를 짧게 한다
             _sync_m11_isig()
             try:
                 _st = core.read_voice_state(base_dir=base_dir, max_age=30.0)
@@ -1646,14 +1647,19 @@ def run_tui(config_path, macros_config=None):
             elif page_view:
                 page_status = _page_status_for(page_view)
                 page_checked_marks = ()
+                scrcpy_busy = False
                 if page_view == "scrcpy":
                     # 폰 목록은 core_scrcpy 캐시에서 읽고(오래되면 배경 갱신), 선택 표시를 넘긴다
                     page_checked_marks = page_checked
                     cst = core.scrcpy_connect_status()
-                    if cst.get("running"):
+                    scrcpy_busy = bool(cst.get("running"))
+                    if scrcpy_busy:
                         page_message = "연결 중..."
                     elif page_message == "연결 중...":
                         page_message = cst.get("message") or ""
+                # 새로고침·폰 연결처럼 시간이 걸리는 작업 중에는 첫 실행 로딩 화면을 재사용한다.
+                page_loading = bool(refreshing) or (page_view == "scrcpy" and scrcpy_busy)
+                loading_frame = int(time.monotonic() * 12.5)  # 80ms 프레임(첫 실행 스피너와 같은 속도)
                 if page_view == "services":
                     # 구 Monitor 탭의 요약·필터·업데이트 배지·로그 꼬리·SSH 한 줄을 Services가 흡수한다
                     with sys_lock:
@@ -1664,11 +1670,15 @@ def run_tui(config_path, macros_config=None):
                                              update_info=update_info, query=query,
                                              filtering=filtering, log_lines=logs,
                                              show_logs=show_logs, sys_info=sys_info,
-                                             ime_lang=ime_lang, full_status=status)
+                                             ime_lang=ime_lang, full_status=status,
+                                             loading=page_loading, loading_frame=loading_frame,
+                                             version=version_tag)
                 else:
                     body = render_page_frame(page_view, page_status, width=vw, height=main_body_h,
                                              theme=active_theme, selected=page_selected,
-                                             message=message or page_message, checked=page_checked_marks)
+                                             message=message or page_message, checked=page_checked_marks,
+                                             loading=page_loading, loading_frame=loading_frame,
+                                             version=version_tag)
                 main_view = page_view
             elif macros_view:
                 body = render_macros_frame(
@@ -1743,7 +1753,7 @@ def run_tui(config_path, macros_config=None):
             frame = _wrap_shell(main_view, body, vw, vh, VOICE_STATES[voice_state_idx])
             _write_frame(frame, main_view, (vw, vh))
 
-            key = _read_key(timeout=0.08 if (pending or refreshing) else 0.5)  # 로딩 펄스·시계 갱신
+            key = _read_key(timeout=0.08 if (pending or refreshing or page_loading) else 0.5)  # 로딩 펄스·시계 갱신
             if not key:
                 if time.monotonic() - last_input >= idle_seconds:
                     screensaver = True
