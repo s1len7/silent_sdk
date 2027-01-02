@@ -155,6 +155,7 @@
 - [tools-and-devices-oss](docs/guides/tools-and-devices-oss.md): 장비·도구·의존성 오픈소스 출처 (단일 정본)
 - [visual-cheatsheet](docs/guides/visual-cheatsheet.md): GitHub 문서 시각화 치트시트
 - [web-service-connection-methods](docs/guides/web-service-connection-methods.md): 웹 서비스 연결 방식 비교
+- [windows-practical-verification](docs/guides/windows-practical-verification.md): Windows 실기 검증 체크리스트 (`silent-hub`)
 
 ## Tools (`tools/`)
 - [agent-auto-resume](tools/agent-auto-resume/README.md): agent-auto-resume
