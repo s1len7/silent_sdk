@@ -93,5 +93,6 @@ git config core.hooksPath .githooks
 
    문서·스킬을 추가·수정해 `llms.txt`가 바뀌면 `python3 tools/gen-llms-txt/gen_llms_txt.py`로 다시 만든다.
 6. `main` 대상 PR을 열고 CI와 CodeRabbit 리뷰를 확인·반영한 뒤 병합한다. 상세 절차는 [git-and-repo.md](../../.silent/rules/git-and-repo.md)와 [git-commit-push 스킬](../../.agents/skills/git-commit-push/SKILL.md)을 본다.
+7. 보고는 **완료·진행 중·남은 일 = 채팅 메시지**, **제안·개선 아이디어·후속 과제 = 영문 GitHub 이슈 + 메시지에는 링크만**으로 나눠 쓴다([agent-report-template.md](agent-report-template.md) §4). `Muse` 호출은 `muse_cli` 우선·불가 시 `muse_send` 폴백이다([agent-commands-cheatsheet.md](agent-commands-cheatsheet.md) §2).
 
 - 릴리스 태그는 `main` 푸시마다 CalVer `vYYYY.MM.DD.HHMM`이 자동으로 찍힌다. 마일스톤 릴리스 설계는 [release-notes-automation.md](release-notes-automation.md), 변경 이력은 [CHANGELOG.md](../../CHANGELOG.md)를 본다.

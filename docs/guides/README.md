@@ -6,7 +6,7 @@
 
 | 문서 | 한 줄 요약 |
 | --- | --- |
-| [agent-report-template.md](agent-report-template.md) | AI 에이전트 보고서 · 채널 공지 양식 (서면용 · 채팅 응답용 · `[공지]`) |
+| [agent-report-template.md](agent-report-template.md) | AI 에이전트 보고서 · 채널 공지 양식 (서면용 · 채팅 응답용 · `[공지]` · 보고 프로토콜: 상태는 메시지, 제안은 영문 이슈) |
 | [visual-cheatsheet.md](visual-cheatsheet.md) | GitHub 문서 시각화 치트시트 (`plain markdown` · `mermaid` 12.3.0 14종 · `SVG`) |
 | [agent-commands-cheatsheet.md](agent-commands-cheatsheet.md) | `silent_sdk` 등록 에이전트별 CLI 바이너리·헤드리스 실행 명령·설치 스크립트 한눈 표 |
 | [design-patterns.md](design-patterns.md) | `silent_sdk` 실제 코드 예시로 보는 디자인 패턴 16종 (GoF 15 + 서킷 브레이커) |
