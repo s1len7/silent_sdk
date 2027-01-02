@@ -80,6 +80,7 @@
 - TUI와 웹이 같은 `tui_pages.page_items()` 목록을 씁니다. `tools/silent-hub/core_scrcpy.py`가 `scrcpy/connect-scrcpy.ps1 -ListOnly`(Windows) 또는 `scrcpy/connect-scrcpy.sh --list`(macOS·Linux)를 `shell=False`와 검증된 시리얼 토큰으로만 실행해 발견된 폰을 보여 줍니다.
 - 조작: `w`/`s`·`↑`/`↓` 선택, `Space` 다중 선택 표시(`[x]`/`[ ]`), `Enter` 선택한 폰 연결(선택이 없으면 커서의 폰 하나), `a` 발견된 모든 폰 연결, `r` 목록 새로고침, `Esc`/`q` 복귀. 웹은 같은 키를 `POST /api/page/action`으로 넘겨 공용 페이지 모델이 대상을 정합니다.
 - 폰이 없거나 `adb`가 설치되어 있지 않으면 안내 문구를 보여 주고, 실행 중에는 상태줄에 연결 결과를 표시합니다. 실제 폰 화면(scrcpy 창) 열기는 이 PC에 `adb`·`scrcpy`가 설치된 환경에서만 동작합니다.
+- 연결된 폰은 배터리 %, Android API 버전을 함께 보여 주고(읽지 못하면 `-`), 목록에는 `[USB]`·`[무선]` 연결 방식이 붙습니다. 이 값은 짧게 캐시해 화면을 막지 않습니다.
 
 ### Services (서비스 목록·제어)
 
@@ -89,7 +90,7 @@
 - `SILENT` 배너는 로딩 중에만 화면 중앙에 스피너(`⠋⠙⠹…`)·`LOADING`과 함께 보이고, 로드가 끝나면 바로 사라집니다. `LOADING` 글자는 프레임마다 사인파로 밝기가 0.35→1.0으로 부드럽게 오르내립니다(제한 팔레트 EGA는 팔레트 안의 어두운/밝은 단계 전환).
 - 목록 맨 아래에는 `Windows Sandbox`(샌드박스) 실행 항목이 함께 나옵니다. 상태는 실행 중(`Running`)·꺼짐(`Off`)으로 보여 주고, 선택한 뒤 `Enter`를 누르면 로그인 자동 실행과 같은 예약 작업 `Sandbox`로 샌드박스(`tmp\sandbox\sandbox.wsb`)를 엽니다. 이미 실행 중이면 창을 건드리지 않고 이미 실행 중이라고만 알려 줍니다. 종료는 안쪽 작업이 사라지므로 TUI에서 하지 않고 샌드박스 창에서 직접 닫습니다. 샌드박스는 상시 감독 서비스가 아니라서 트레이 메뉴에는 나오지 않습니다.
 - 웹 `Services` 탭은 TUI와 같은 `tui_pages.render_page_frame` 프레임을 보여 주고 `Enter`로 서비스를 켜고 끕니다(`/api/start`·`/api/stop`). `l` 로그 꼬리, `d` `Storage` 탭 이동, 인증 전에는 켜기/끄기·업데이트가 잠기며 `Settings` 탭 로그인 안내와 업데이트 확인 박스(`/api/update-check`·`/api/update`)를 보여 줍니다. 첫 데이터가 오기 전에는 중앙 `SILENT` 배너 로딩 화면을 보여 줍니다.
-- SSH·예약 작업·에이전트 프로세스는 각각 `SSH`·`Tasks`·`Agents` 탭에서 같은 `tui_pages` 목록 모델로 보여 줍니다.
+- SSH·예약 작업·에이전트 프로세스는 각각 `SSH`·`Tasks`·`Agents` 탭에서 같은 `tui_pages` 목록 모델로 보여 줍니다. 예약 작업은 다음 실행 시각·마지막 결과(성공 `0x0`, 실패는 `! 결과` 경고)·실행 계정을, 에이전트 프로세스는 세션(`S0`/`S1+`)·실행 계정·가동 시간/CPU·리스닝 포트·고아 경고(`! 고아`)를 함께 보여 주고, 허브 상태 조회에 딸려 들어온 `powershell` 같은 잡음 줄은 숨깁니다.
 - 구 `tui_monitor.render_frame`(장식 없는 3단 미니멀 모니터, 폭 54칸 미만 2줄 카드, 높이 18줄 미만 1줄 압축)은 `tui.py --once`와 기존 호출 호환용으로 남아 있습니다.
 
 ### M11 (파일 탐색·안전 쓰기·CLI 에이전트 연동)
@@ -200,7 +201,7 @@ python tools/silent-hub/term_image.py assets/preview.png --protocol kitty --cols
 | `core_update.py` | git CalVer 버전 조회(`get_version`)와 자동 업데이트(`check_update`·`apply_update`) |
 | `core_status.py` | 프로세스·예약 작업·포트·SSH 상태 수집과 캐시된 대시보드 스냅샷(`list_processes`·`build_status`·`overview`·`read_ssh_status`, 캐시용 `_lock`·`_cache`) |
 | `core_service.py` | 예약 작업 시작/중지(`start_service`·`stop_service`), 감독형 서비스 정지 표시(`_stopped_flag`), Windows Sandbox 상태·실행(`sandbox_entry`·`start_sandbox`) |
-| `core_scrcpy.py` | scrcpy 폰 연결 공용 코어: `-ListOnly`/`--list` JSON 파싱(`parse_device_list`), 시리얼 토큰 검증(`SERIAL_RE`·`validate_serial`), `shell=False` argv(`build_command`), 목록 캐시(`cached_list`·`refresh_async`), 비동기 연결(`start_connect`·`connect_status`) |
+| `core_scrcpy.py` | scrcpy 폰 연결 공용 코어: `-ListOnly`/`--list` JSON 파싱(`parse_device_list`), 시리얼 토큰 검증(`SERIAL_RE`·`validate_serial`), `shell=False` argv(`build_command`), 목록 캐시(`cached_list`·`refresh_async`), 배터리/API 상세 조회(`device_details`·`enrich_devices`), 비동기 연결(`start_connect`·`connect_status`) |
 | `core_reason.py` | Reason Network 상태 공용 코어: 로컬 `reason-network`/`reason` 바이너리 감지(`detect_reason_binary`·`detect_reason_binaries`), JSON·텍스트 관대한 파서(`parse_reason_who`), 로컬 MCP `list_team`·`reason network who` 호출(`list_team_mcp`·`list_team_cli`·`list_team`, `shell=False`·5초 타임아웃), 짧은 캐시(`cached_status`·`refresh_async`). 원격 OAuth·`refresh_token` 미호출 |
 | `core_voice.py` | 음성 상태(`voice-state`)·진단·캡션 계약(`CAPTION_*`·`write_voice_caption`/`read_voice_caption`)·공용 캡션 윈도우 헬퍼(`spawn_caption_window`·`stop_caption_window`, PID 파일 `tmp/voice-caption.pid`)·실측 레벨(`voice-level.json`·`resolve_voice_energy`) 공유 파일 정본 |
 | `core_voice_backend.py` | 음성 백엔드(`builtin`/`glassist`) 읽기·배타 전환·복구(`get_voice_status`·`switch_voice_backend`·`ensure_voice_backend`) |

@@ -38,6 +38,92 @@ _overview = {"at": 0.0, "data": {"tasks": [], "processes": []}, "refreshing": Fa
 
 _lock = threading.Lock()
 
+# --- 에이전트 프로세스 판정(Agents 탭) ---
+# 프로세스 명령줄에서 에이전트 관련 실행을 찾는 키워드. 짧은 `agy`는 낱말 경계로만 잡는다.
+AGENT_KEYWORD_PATTERN = (
+    r"silent_sdk|agent-bridge|junie|cline|aside|hermes|freebuff|kilo|opencode|"
+    r"devin|dosbox|claude|codex|(?<![A-Za-z0-9])agy(?![A-Za-z0-9])|"
+    r"WindowsSandboxRemoteSession"
+)
+_AGENT_KEYWORD_RE = re.compile(AGENT_KEYWORD_PATTERN, re.IGNORECASE)
+_AGENT_EXEC_RE = re.compile(
+    r"junie|cline|aside|hermes|freebuff|kilo|opencode|devin|dosbox|claude|codex|"
+    r"(?<![A-Za-z0-9])agy(?![A-Za-z0-9])|WindowsSandboxRemoteSession", re.IGNORECASE)
+_WRAPPER_SHELLS = frozenset({
+    "powershell", "powershell.exe", "pwsh", "pwsh.exe", "cmd", "cmd.exe",
+    "bash", "bash.exe", "sh", "dash", "zsh", "wsl.exe",
+})
+_HUB_QUERY_MARKERS = (
+    "get-ciminstance", "win32_process", "get-scheduledtask",
+    "getscheduledtaskinfo", "get-nettcpconnection", "convertto-json",
+)
+_TASK_NEUTRAL_RESULTS = frozenset({0x41300, 0x41301, 0x41302, 0x41303, 0x41304, 0x41305})
+
+
+def is_noise_process(proc):
+    """Agents 목록에서 허브 상태 조회 셸·단순 래퍼 셸 잡음을 거른다.
+
+    `powershell.exe -Command ... Get-CimInstance Win32_Process ...`처럼 조회 명령
+    자체가 `silent_sdk` 키워드에 걸려 목록에 섞이는 것을 막는다. 실제 에이전트
+    실행(claude·codex·kilo·agy·hermes 등)은 이름·명령줄 토큰으로 남긴다.
+    """
+    if not isinstance(proc, dict):
+        return True
+    name = str(proc.get("name") or "").replace("\\", "/").rsplit("/", 1)[-1].lower()
+    if name not in _WRAPPER_SHELLS:
+        return False
+    cmd = str(proc.get("cmd") or proc.get("summary") or "").lower()
+    if any(marker in cmd for marker in _HUB_QUERY_MARKERS):
+        return True
+    # 래퍼 셸이 저장소 경로(silent_sdk)만 걸려 잡힌 경우는 잡음이다.
+    # 실제 에이전트 실행 토큰(claude 등)이 명령줄에 있으면 유지한다.
+    return not _AGENT_EXEC_RE.search(cmd)
+
+
+def normalize_ports(value):
+    """PS 문자열(`'55324,8777'`)·목록·정수에서 리스닝 포트 목록을 만든다."""
+    if value is None or value == "" or isinstance(value, bool):
+        return []
+    if isinstance(value, (int, float)):
+        items = [value]
+    elif isinstance(value, str):
+        items = re.split(r"[,\s]+", value.strip())
+    elif isinstance(value, (list, tuple, set)):
+        items = list(value)
+    else:
+        return []
+    ports = []
+    for item in items:
+        try:
+            port = int(item)
+        except (TypeError, ValueError):
+            continue
+        if 0 < port <= 65535 and port not in ports:
+            ports.append(port)
+    return ports
+
+
+def normalize_task_result(value):
+    """예약 작업 LastTaskResult를 정수로 바꾼다. 빈 값·해석 불가는 None."""
+    if value is None or value == "":
+        return None
+    if isinstance(value, bool):
+        return int(value)
+    if isinstance(value, int):
+        return value
+    if isinstance(value, float):
+        return int(value)
+    text = str(value).strip()
+    if not text:
+        return None
+    try:
+        return int(text, 0)
+    except ValueError:
+        try:
+            return int(text)
+        except ValueError:
+            return None
+
 
 def ps_quote(value):
     return "'" + str(value).replace("'", "''") + "'"
@@ -405,24 +491,31 @@ def _refresh_overview_posix():
     tasks = []
     try:
         for task in platform_ops.get_platform_adapter().list_scheduled_tasks():
-            tasks.append({
+            item = {
                 "name": str(task.get("name") or ""),
                 "state": str(task.get("state") or ""),
                 "last": str(task.get("last") or task.get("next") or ""),
-            })
+            }
+            if task.get("next") not in (None, ""):
+                item["next"] = str(task.get("next") or "")
+            if task.get("lastExit") is not None:
+                item["lastResult"] = normalize_task_result(task.get("lastExit"))
+            tasks.append(item)
     except Exception:  # 어댑터 실패는 빈 작업 목록으로 폴백
         tasks = []
-    keyword = re.compile(
-        r"silent_sdk|agent-bridge|junie|cline|aside|hermes|freebuff|kilo|opencode|devin|dosbox",
-        re.IGNORECASE)
+    keyword = _AGENT_KEYWORD_RE
     processes = []
     try:
         for proc in platform_ops.iter_processes():
             cmd = str(proc.get("cmd") or "")
             if not keyword.search(cmd):
                 continue
+            name = str(proc.get("name") or "")
+            if is_noise_process({"name": name, "cmd": cmd}):
+                continue
+            # POSIX에는 Win32_Process의 세션·계정·CPU·리스닝 포트가 없으므로 생략한다(안전 폴백).
             processes.append({
-                "name": str(proc.get("name") or ""),
+                "name": name,
                 "pid": int(proc.get("pid") or 0),
                 "mem": 0,
                 "summary": summarize_cmd(cmd),
@@ -543,11 +636,18 @@ def _repo_overview_tasks(tasks, config_path=None, roots=None):
     for task in tasks:
         if not is_repo_task(task, names=names, roots=roots):
             continue
-        kept.append({
+        item = {
             "name": str(task.get("name") or ""),
             "state": str(task.get("state") or ""),
             "last": str(task.get("last") or ""),
-        })
+        }
+        if "next" in task:
+            item["next"] = str(task.get("next") or "")
+        if "lastResult" in task:
+            item["lastResult"] = normalize_task_result(task.get("lastResult"))
+        if "principal" in task:
+            item["principal"] = str(task.get("principal") or "")
+        kept.append(item)
     return kept
 
 
@@ -563,15 +663,29 @@ def _refresh_overview_windows():
         "$hide=([string]$_.State -eq 'Ready' -and -not ($info -and $info.NextRunTime) -and $oneShot -and -not $keepTask);"
         "if(-not $hide){ @{name=$_.TaskName;state=[string]$_.State;"
         "last=if($info -and $info.LastRunTime){$info.LastRunTime.ToString('MM-dd HH:mm')}else{''};"
+        "next=if($info -and $info.NextRunTime){$info.NextRunTime.ToString('MM-dd HH:mm')}else{''};"
+        "lastResult=if($info){[int64]$info.LastTaskResult}else{''};"
+        "principal=if($_.Principal -and $_.Principal.UserId){[string]$_.Principal.UserId}else{''};"
         "actions=@($_.Actions | ForEach-Object { [string]$_.Execute + ' ' + [string]$_.Arguments + ' ' + [string]$_.WorkingDirectory })} } });"
-        "$kw='silent_sdk|agent-bridge|junie|cline|aside|hermes|freebuff|kilo|opencode|devin|dosbox';"
+        "$kw=" + ps_quote(AGENT_KEYWORD_PATTERN) + ";"
         "$all=@(Get-CimInstance Win32_Process -ErrorAction SilentlyContinue);"
         "$byId=@{};foreach($a in $all){$byId[[int]$a.ProcessId]=[string]$a.Name};"
+        "$ports=@{};try{Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue | ForEach-Object {"
+        "$op=[int]$_.OwningProcess;if($op -gt 0){$ports[$op]=if($ports[$op]){[string]$ports[$op]+','+[string][int]$_.LocalPort}else{[string][int]$_.LocalPort}}}"
+        "}catch{};"
+        "$now=Get-Date;"
         "$procs=@($all | Where-Object { $_.CommandLine -match $kw } |"
-        "ForEach-Object { @{name=$_.Name;pid=$_.ProcessId;"
+        "ForEach-Object { $owner='';try{$o=Invoke-CimMethod -InputObject $_ -MethodName GetOwner -ErrorAction SilentlyContinue;"
+        "if($o -and $o.User){$owner=if($o.Domain){[string]$o.Domain+[char]92+[string]$o.User}else{[string]$o.User}}}catch{};"
+        "$ppid=[int]$_.ParentProcessId;"
+        "$cpu=0;try{$cpu=[math]::Round((([double]($_.UserModeTime)+[double]($_.KernelModeTime))/10000000.0),1)}catch{};"
+        "$up=0;try{if($_.CreationDate){$up=[math]::Max(0,[int](($now-$_.CreationDate).TotalSeconds))}}catch{};"
+        "@{name=$_.Name;pid=$_.ProcessId;"
         "mem=[math]::Round($_.WorkingSetSize/1MB);cmd=[string]$_.CommandLine;"
-        "parent=[string]$byId[[int]$_.ParentProcessId];"
-        "started=if($_.CreationDate){$_.CreationDate.ToString('MM-dd HH:mm')}else{''}} });"
+        "parent=[string]$byId[$ppid];parentPid=$ppid;orphan=(-not $byId.ContainsKey($ppid));"
+        "sessionId=[int]$_.SessionId;user=$owner;cpuSeconds=$cpu;uptimeSeconds=$up;"
+        "started=if($_.CreationDate){$_.CreationDate.ToString('MM-dd HH:mm')}else{''};"
+        "ports=if($ports.ContainsKey([int]$_.ProcessId)){[string]$ports[[int]$_.ProcessId]}else{''}} });"
         "@{tasks=$tasks;processes=$procs}|ConvertTo-Json -Depth 4 -Compress")
     data = json.loads(run_ps(script, timeout=30) or "{}")
     for key in ("tasks", "processes"):
@@ -580,8 +694,26 @@ def _refresh_overview_windows():
         data[key] = data.get(key) or []
     data["tasks"] = _repo_overview_tasks(data["tasks"])
     data["tasks"].sort(key=lambda t: (t["state"] != "Running", t["name"]))
+    procs = []
     for proc in data["processes"]:
-        proc["summary"] = summarize_cmd(proc.pop("cmd", ""))
+        if not isinstance(proc, dict):
+            continue
+        if is_noise_process(proc):
+            continue
+        cmd = str(proc.pop("cmd", "") or "")
+        proc["summary"] = summarize_cmd(cmd)
+        if "ports" in proc:
+            proc["ports"] = normalize_ports(proc.get("ports"))
+        if "sessionId" in proc:
+            try:
+                proc["sessionId"] = int(proc["sessionId"])
+            except (TypeError, ValueError):
+                proc.pop("sessionId", None)
+        if "orphan" in proc:
+            proc["orphan"] = bool(proc["orphan"])
+        proc["mem"] = int(proc.get("mem") or 0)
+        procs.append(proc)
+    data["processes"] = procs
     data["processes"].sort(key=lambda x: -x["mem"])
     return data
 

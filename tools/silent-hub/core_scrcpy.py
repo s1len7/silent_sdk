@@ -3,6 +3,7 @@
 # TUI(tui.py)와 웹(monitor-server.py·web/tui_page.py)이 모두 이 모듈 하나를 쓴다.
 # core.py가 모든 공개/비공개 이름을 그대로 재수출한다.
 # silent-log-exception: 오류는 반환값(message/error)으로 돌려주고 print를 쓰지 않는다
+import glob
 import json
 import os
 import re
@@ -15,6 +16,8 @@ from pathlib import Path
 LIST_CACHE_SECONDS = 5.0
 LIST_TIMEOUT_SECONDS = 15
 CONNECT_TIMEOUT_SECONDS = 120
+DETAIL_TIMEOUT_SECONDS = 2.5
+DETAIL_CACHE_SECONDS = 30.0
 CREATE_NO_WINDOW = 0x08000000  # Windows pythonw에서 콘솔 창을 띄우지 않는다
 
 # 시리얼/시리얼 조각 토큰: 영문·숫자·`.`·`_`·`:`·`-`만 허용한다.
@@ -210,6 +213,89 @@ def _run(argv, runner=None, timeout=LIST_TIMEOUT_SECONDS):
     return run(argv, **kwargs)
 
 
+def _find_adb(which=None):
+    """adb 실행 파일 경로를 찾는다(PATH 우선, Windows는 winget platform-tools도 본다)."""
+    lookup = which or shutil.which
+    exe = lookup("adb") or lookup("adb.exe")
+    if exe:
+        return exe
+    if os.name == "nt":
+        local = os.environ.get("LOCALAPPDATA") or ""
+        if local:
+            pattern = os.path.join(local, "Microsoft", "WinGet", "Packages",
+                                   "Google.PlatformTools_*", "platform-tools", "adb.exe")
+            try:
+                matches = sorted(glob.glob(pattern), key=os.path.getmtime, reverse=True)
+            except OSError:
+                matches = []
+            if matches:
+                return matches[0]
+    return None
+
+
+def parse_api_level(text):
+    """`getprop ro.build.version.sdk` 출력에서 Android API 레벨을 꺼낸다."""
+    raw = str(text or "").strip()
+    for line in raw.splitlines():
+        line = line.strip()
+        if re.fullmatch(r"\d{1,3}", line):
+            value = int(line)
+            if 1 <= value <= 999:
+                return value
+    match = re.search(r"(?i)ro\.build\.version\.sdk\s*[=:]\s*(\d{1,3})", raw)
+    if match:
+        value = int(match.group(1))
+        if 1 <= value <= 999:
+            return value
+    return None
+
+
+def parse_battery_level(text):
+    """`dumpsys battery`(또는 `cmd battery get level`) 출력에서 배터리 %를 꺼낸다."""
+    raw = str(text or "")
+    match = re.search(r"(?im)^\s*level:\s*(\d{1,3})\s*$", raw)
+    if not match:
+        match = re.search(
+            r"(?im)^\s*(?:battery\s*level|capacity)\s*[:=]\s*(\d{1,3})\s*%?\s*$", raw)
+    if not match:
+        match = re.fullmatch(r"\s*(\d{1,3})\s*%?\s*", raw)
+    if not match:
+        return None
+    value = int(match.group(1))
+    return value if 0 <= value <= 100 else None
+
+
+def read_device_details(target, *, runner=None, adb=None, which=None,
+                        timeout=DETAIL_TIMEOUT_SECONDS):
+    """연결된 폰의 Android API 버전과 배터리 %를 adb로 읽는다.
+
+    connect-scrcpy가 쓰는 `getprop ro.build.version.sdk`와 `dumpsys battery`를
+    그대로 재사용한다. 읽기 실패·타임아웃은 예외로 올리지 않고 None으로 폴백한다.
+    """
+    details = {"api": None, "battery": None}
+    try:
+        safe_target = validate_serial(target)
+    except ScrcpyError:
+        return details
+    exe = adb or _find_adb(which)
+    if not exe:
+        return details
+
+    def shell(*args):
+        try:
+            proc = _run([exe, "-s", safe_target, "shell", *args],
+                        runner=runner, timeout=timeout)
+        except Exception:  # 타임아웃·실행 실패는 폰 정보 없음으로 폴백
+            return ""
+        if getattr(proc, "returncode", 1) != 0:
+            return ""
+        return getattr(proc, "stdout", "") or ""
+
+    details["api"] = parse_api_level(shell("getprop", "ro.build.version.sdk"))
+    details["battery"] = parse_battery_level(shell("dumpsys", "battery"))
+    return details
+
+
 def list_devices(serials=None, *, runner=None, base_dir=None, platform=None,
                  which=None, timeout=LIST_TIMEOUT_SECONDS):
     """폰 목록을 조회한다. 예외 대신 {ok, devices, error}를 돌려준다."""
@@ -276,6 +362,7 @@ def connect_devices(serials=None, *, runner=None, base_dir=None, platform=None,
 # --- TUI·웹 공용 캐시: 프레임 요청은 캐시만 읽고, 오래되면 배경에서 갱신한다 ---
 _cache_lock = threading.Lock()
 _list_cache = {"at": 0.0, "data": None, "refreshing": False}
+_detail_cache = {}
 _connect = {"running": False, "message": "", "serials": [], "at": 0.0, "ok": None}
 
 
@@ -320,7 +407,49 @@ def _apply_connect_state(result):
     return result
 
 
-def cached_list(force=False, *, runner=None, base_dir=None, platform=None, which=None):
+def device_details(target, *, runner=None, adb=None, which=None,
+                   timeout=DETAIL_TIMEOUT_SECONDS):
+    """`read_device_details`에 짧은 캐시를 씌운다(같은 대상 30초 재사용)."""
+    key = str(target or "")
+    now = time.monotonic()
+    with _cache_lock:
+        hit = _detail_cache.get(key)
+        if hit and now - hit["at"] < DETAIL_CACHE_SECONDS:
+            return dict(hit["data"])
+    data = read_device_details(key, runner=runner, adb=adb, which=which, timeout=timeout)
+    with _cache_lock:
+        _detail_cache[key] = {"at": time.monotonic(), "data": dict(data)}
+    return dict(data)
+
+
+def enrich_devices(result, *, runner=None, adb=None, which=None,
+                   timeout=DETAIL_TIMEOUT_SECONDS):
+    """폰 목록 사본에 배터리 %·Android API를 채운다. 연결 안 된 폰은 건너뛴다."""
+    if not isinstance(result, dict):
+        return result
+    for dev in result.get("devices") or []:
+        if not isinstance(dev, dict):
+            continue
+        dev.setdefault("api", None)
+        dev.setdefault("battery", None)
+        if not (dev.get("connected") or dev.get("scrcpyRunning")):
+            continue
+        target = str(dev.get("adbTarget") or dev.get("serial") or "")
+        details = device_details(target, runner=runner, adb=adb, which=which, timeout=timeout)
+        dev["api"] = details.get("api")
+        dev["battery"] = details.get("battery")
+    return result
+
+
+def _with_details(result, *, runner=None, detail_runner=None, which=None):
+    # 목록 러너만 주입한 테스트에서는 실제 adb를 호출하지 않는다.
+    if runner is not None and detail_runner is None:
+        return result
+    return enrich_devices(result, runner=detail_runner, which=which)
+
+
+def cached_list(force=False, *, runner=None, detail_runner=None, base_dir=None,
+                platform=None, which=None):
     """캐시된 폰 목록. force=True면 지금 동기 조회, 아니면 오래됐을 때만 배경 갱신."""
     kw = {"runner": runner, "base_dir": base_dir, "platform": platform, "which": which}
     if force:
@@ -328,6 +457,7 @@ def cached_list(force=False, *, runner=None, base_dir=None, platform=None, which
             result = list_devices(**kw)
         except Exception as exc:  # 목록 조회 실패는 화면에 오류로 보여 준다
             result = {"ok": False, "devices": [], "error": str(exc)}
+        result = _with_details(result, runner=runner, detail_runner=detail_runner, which=which)
         return _apply_connect_state(_store_list(result))
     now = time.monotonic()
     with _cache_lock:
@@ -343,12 +473,13 @@ def cached_list(force=False, *, runner=None, base_dir=None, platform=None, which
                 result = list_devices(**kw)
             except Exception as exc:
                 result = {"ok": False, "devices": [], "error": str(exc)}
+            result = _with_details(result, runner=runner, detail_runner=detail_runner, which=which)
             _store_list(result)
         threading.Thread(target=work, daemon=True).start()
     return _apply_connect_state(out)
 
 
-def refresh_async(*, runner=None, base_dir=None, platform=None, which=None):
+def refresh_async(*, runner=None, detail_runner=None, base_dir=None, platform=None, which=None):
     """폰 목록을 배경에서 강제로 다시 조회한다. 이미 갱신 중이면 False."""
     with _cache_lock:
         if _list_cache["refreshing"]:
@@ -360,6 +491,7 @@ def refresh_async(*, runner=None, base_dir=None, platform=None, which=None):
             result = list_devices(**kw)
         except Exception as exc:
             result = {"ok": False, "devices": [], "error": str(exc)}
+        result = _with_details(result, runner=runner, detail_runner=detail_runner, which=which)
         _store_list(result)
     threading.Thread(target=work, daemon=True).start()
     return True
@@ -410,4 +542,5 @@ def _reset_cache():
     """테스트용 캐시 초기화."""
     with _cache_lock:
         _list_cache.update({"at": 0.0, "data": None, "refreshing": False})
+        _detail_cache.clear()
         _connect.update({"running": False, "message": "", "serials": [], "at": 0.0, "ok": None})
