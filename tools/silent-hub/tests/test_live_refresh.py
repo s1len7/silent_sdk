@@ -412,6 +412,28 @@ class WebLiveRefreshTest(unittest.TestCase):
         # 초기 예약은 파일 끝(들여쓰기 없는 줄)에서 한 번만 한다
         self.assertEqual(sum(1 for line in mon_js.splitlines() if line == "scheduleMonitorRefresh();"), 1)
 
+    def test_page_controls_polling_stops_when_hidden_and_resumes_on_visible(self):
+        controls = (HERE / "web" / "page_controls.js").read_text(encoding="utf-8")
+        # 숨김/표시 전환을 document.visibilitychange로 감지한다
+        self.assertIn("document.addEventListener('visibilitychange', refreshPollsOnVisible);", controls)
+        self.assertIn("function startVisiblePoll(fn, ms)", controls)
+        self.assertIn("function stopHiddenPolls()", controls)
+        self.assertIn("function refreshPollsOnVisible()", controls)
+        # 숨겨지면 모든 폴러 타이머를 멈추고, 보이면 즉시 1회 갱신 후 주기 폴링을 다시 건다
+        self.assertIn("if (document.hidden) { stopHiddenPolls(); return; }", controls)
+        self.assertIn("if (document.hidden) { poller.timer = null; return; }", controls)
+        self.assertIn("if (document.hidden) return;", controls)
+        self.assertIn("for (const poller of visiblePollers) { poller.fn(); poller.schedule(); }", controls)
+        # 1초 그리기·2초 OpenUltron·5초 HA 폴러 모두 숨김 인식 헬퍼를 쓰고 setInterval을 직접 걸지 않는다
+        self.assertNotIn("setInterval(", controls)
+        for call in ("startVisiblePoll(drawChatFrame, 1000);",
+                     "startVisiblePoll(pollUltron, 2000);",
+                     "startVisiblePoll(pollHa, 5000);"):
+            self.assertIn(call, controls)
+        # 헬퍼가 첫 사용보다 먼저 선언되어 TDZ 오류가 없다
+        self.assertLess(controls.index("const visiblePollers = [];"),
+                        controls.index("startVisiblePoll(drawChatFrame"))
+
 
 if __name__ == "__main__":
     unittest.main()

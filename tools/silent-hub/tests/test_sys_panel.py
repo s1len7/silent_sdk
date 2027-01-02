@@ -74,9 +74,9 @@ class GetSystemResourcesTest(unittest.TestCase):
         info = core.get_system_resources()
         self._assert_schema(info)
 
-    def test_psutil_preferred_with_explicit_interval(self):
+    def test_psutil_cpu_uses_nonblocking_primed_sample(self):
         fake = types.ModuleType("psutil")
-        fake.cpu_percent = mock.Mock(return_value=42.5)
+        fake.cpu_percent = mock.Mock(side_effect=[0.0, 42.5])
         fake.virtual_memory = mock.Mock(return_value=types.SimpleNamespace(
             total=16 * 1024 ** 3, available=4.64 * 1024 ** 3))
         fake.disk_usage = mock.Mock(return_value=types.SimpleNamespace(
@@ -84,7 +84,10 @@ class GetSystemResourcesTest(unittest.TestCase):
         fake.boot_time = mock.Mock(return_value=1000.0)
         with mock.patch.object(platform_ops, "_psutil_module", return_value=fake):
             with mock.patch.object(platform_ops.time, "time", return_value=1000.0 + 90.0):
+                first = core.get_system_resources()
                 info = core.get_system_resources()
+        self._assert_schema(first)
+        self.assertIsNone(first["cpu_pct"])  # 첫 호출은 기준점만 잡고 의미 없는 값을 버린다
         self._assert_schema(info)
         self.assertEqual(info["source"], "psutil")
         self.assertEqual(info["cpu_pct"], 42.5)
@@ -95,7 +98,8 @@ class GetSystemResourcesTest(unittest.TestCase):
         self.assertEqual(info["disk_total_gb"], 500.0)
         self.assertEqual(info["disk_used_gb"], 190.0)
         self.assertEqual(info["uptime_s"], 90)
-        fake.cpu_percent.assert_called_once_with(interval=0.1)
+        self.assertEqual(fake.cpu_percent.call_args_list,
+                         [mock.call(interval=None), mock.call(interval=None)])
 
     def test_missing_psutil_falls_back_without_crashing(self):
         with mock.patch.object(platform_ops, "_psutil_module", return_value=None):

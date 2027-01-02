@@ -170,6 +170,28 @@ class TelegramBridgeTests(unittest.TestCase):
             lines = sent_log.read_text(encoding="utf-8").splitlines()
             self.assertEqual(len(lines), 2)
 
+    def test_jsonl_logs_rotate_at_silent_log_cap(self):
+        self.assertEqual(tb.silent_log.MAX_LOG_BYTES, 1_000_000)
+        with tempfile.TemporaryDirectory() as tmp:
+            path = pathlib.Path(tmp) / "messages.jsonl"
+            path.write_bytes(b"x" * tb.silent_log.MAX_LOG_BYTES)
+            tb._append_jsonl(path, {"chat_id": "123", "text": "hi", "date": 1})
+            rotated = pathlib.Path(str(path) + ".1")
+            self.assertTrue(rotated.exists())
+            self.assertEqual(rotated.stat().st_size, tb.silent_log.MAX_LOG_BYTES)
+            lines = path.read_text(encoding="utf-8").splitlines()
+            self.assertEqual(len(lines), 1)
+            self.assertEqual(json.loads(lines[0])["text"], "hi")
+
+    def test_record_sent_rotates_sent_log(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            sent_log = pathlib.Path(tmp) / "sent.jsonl"
+            sent_log.write_bytes(b"y" * tb.silent_log.MAX_LOG_BYTES)
+            tb._record_sent(sent_log, "123", 77, now=1000)
+            self.assertTrue(pathlib.Path(str(sent_log) + ".1").exists())
+            lines = sent_log.read_text(encoding="utf-8").splitlines()
+            self.assertEqual(json.loads(lines[0]), {"chat_id": "123", "message_id": 77, "ts": 1000})
+
     def test_main_send_returns_nonzero_when_missing_creds(self):
         with tempfile.TemporaryDirectory() as tmp:
             empty_env = pathlib.Path(tmp) / "empty.env"

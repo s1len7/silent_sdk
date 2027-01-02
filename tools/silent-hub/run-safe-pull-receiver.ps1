@@ -11,6 +11,13 @@ $root = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 $logDir = Join-Path $root 'tmp\logs'
 if (-not (Test-Path -LiteralPath $logDir)) { New-Item -ItemType Directory -Path $logDir -Force | Out-Null }
 $log = Join-Path $logDir 'safe-pull-receiver.log'
+$logFull = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($log)
+
+# 수신기 출력을 한 줄씩 회전 로그에 남긴다(silent-log 기준 1 MB × 3개 보관, 회전본 14일 삭제).
+function Write-ReceiverLogLine([string]$Line) {
+    Invoke-LogRotation -FullPath $logFull
+    [System.IO.File]::AppendAllText($logFull, $Line + "`n", (New-Object System.Text.UTF8Encoding($false)))  # silent-log-exception: already logfmt line, rotated via Invoke-LogRotation above
+}
 
 $env:LOCAL_UPDATE_TOKEN = Get-SilentSecret -Name 'LOCAL_UPDATE_TOKEN'
 if ([string]::IsNullOrWhiteSpace($env:LOCAL_UPDATE_TOKEN)) {
@@ -22,9 +29,9 @@ $env:ALLOWED_REFS = 'refs/heads/main'
 Remove-Item Env:SAFE_PULL_APPLY -ErrorAction SilentlyContinue
 
 $py = (Get-Command py).Source
-$applyArg = ''
-if ($Apply) { $applyArg = ' --apply' }
 $receiver = Join-Path $root 'tools\silent-hub\safe_pull_receiver.py'
-$cmd = "`"$py`" -3 -u `"$receiver`" --host 0.0.0.0 --port 8788 --repo `"$root`"$applyArg >> `"$log`" 2>&1"
-& cmd.exe /c $cmd
+$receiverArgs = @('-3', '-u', $receiver, '--host', '0.0.0.0', '--port', '8788', '--repo', $root)
+if ($Apply) { $receiverArgs += '--apply' }
+Invoke-LogRotation -FullPath $logFull
+& $py @receiverArgs 2>&1 | ForEach-Object { Write-ReceiverLogLine ([string]$_) }
 exit $LASTEXITCODE

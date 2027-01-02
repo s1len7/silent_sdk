@@ -101,7 +101,7 @@ README는 비개발자 표현으로 쓰고, 기술적인 내용은 이 문서에
 ## 갱신 방식
 
 - **TUI·웹 탭별 실시간 갱신 정책의 정본은 `core_refresh.py`다**(`VIEW_REFRESH_SECONDS`·`view_refresh_seconds`·`view_needs_status`·`view_overview_max_age`·`refresh_due`). 탭별 주기는 Nexus 3초, Services 2초, Agents 2.5초, SSH·Tasks·Reason·Phones 5초이고 Storage·M11·Macros·Settings는 상태 폴링을 하지 않는다(None).
-- **보이는 탭만 활성 갱신**: TUI는 지금 보이는 탭만 그 주기로 배경 상태 폴링을 돌리고(안 보는 탭으로 바뀌면 그 탭의 폴링은 멈춘다), Reason·Phones는 프레임이 자체 캐시(TTL 5초)를 읽을 때 백그라운드 갱신을 시작한다. 웹은 `/api/frame`이 기록한 현재 탭(`note_view_request`→`active_view`, 마지막 요청 15초 뒤 없음)만 탭별 주기로 스냅샷을 갱신하고, 같은 ANSI 프레임은 다시 쓰지 않는다(`lastAnsi`). 웹(`web/page_monitor.js`)은 `document.visibilitychange`로 탭이 숨겨지면 폴링 타이머(`monTimer`·`repoTimer`)를 멈추고, 다시 보이면 즉시 1회 갱신한 뒤 주기 폴링을 재개한다.
+- **보이는 탭만 활성 갱신**: TUI는 지금 보이는 탭만 그 주기로 배경 상태 폴링을 돌리고(안 보는 탭으로 바뀌면 그 탭의 폴링은 멈춘다), Reason·Phones는 프레임이 자체 캐시(TTL 5초)를 읽을 때 백그라운드 갱신을 시작한다. 웹은 `/api/frame`이 기록한 현재 탭(`note_view_request`→`active_view`, 마지막 요청 15초 뒤 없음)만 탭별 주기로 스냅샷을 갱신하고, 같은 ANSI 프레임은 다시 쓰지 않는다(`lastAnsi`). 웹(`web/page_monitor.js`)은 `document.visibilitychange`로 탭이 숨겨지면 폴링 타이머(`monTimer`·`repoTimer`)를 멈추고, 다시 보이면 즉시 1회 갱신한 뒤 주기 폴링을 재개한다. 공통 제어 스크립트(`web/page_controls.js`)의 1초 그리기·2초 OpenUltron·5초 HA 폴러도 같은 방식으로 숨김 중에는 멈추고 다시 보이면 즉시 1회 갱신한 뒤 재개한다.
 - **로컬 파일·로그 즉시 반영**: `ssh-status.json`은 `read_ssh_status`가 mtime·크기로 캐시해 파일이 바뀌면 즉시 다시 읽고, `tmp/logs` 로그 꼬리는 프레임마다 읽는다. **폴링 필수 소스**(SSH·Tasks·Reason·Phones·Agents)·overview는 짧은 주기 + 백그라운드 비동기 조회 + 캐시 즉시 표시를 쓰고 overview 허용 나이는 Agents 2.5초, 그 밖은 5초(`AGENTS_OVERVIEW_SECONDS`·`OVERVIEW_CACHE_SECONDS`)다(force 미지정 기본 캐시는 10초 유지).
 - 기본은 이벤트 방식입니다. 감시 대상 프로세스가 뜨거나 죽으면 WMI 이벤트로 바로 갱신합니다.
 - 검증 폴링을 주기마다 한 번씩 합니다. 간격은 `tray-config.json`의 `pollSeconds`로 바꾸고 기본값은 60초, `0`이면 폴링을 끕니다. 값을 바꾸면 다음 주기부터 반영됩니다.
@@ -168,4 +168,4 @@ Windows Sandbox는 상시 감독 서비스가 아니므로 `tray-config.json`의
 ## 기존 기능 유지
 
 - 새 백엔드·연동을 붙일 때 기존 빌트인 기능(웨이크워드, 상태 파일, 진단 등)을 변형·왜곡·삭제하지 않는다. 새 경로는 별도 모듈로 추가하고, 기존 경로의 동작·형식·기본값은 그대로 둔다. (2026-12-31 지시)
-- GLaSSIST 상태 연동은 `glassist_state.py`가 애니메이션 웹소켓(`ws://127.0.0.1:8766`)을 구독해 `voice-state.txt`와 `tmp/voice-diagnostics.json`에 쓰는 별도 경로다. 빌트인 웨이크워드가 같은 파일을 쓰는 기존 경로는 건드리지 않는다.
+- GLaSSIST 상태 연동은 `glassist_state.py`가 애니메이션 웹소켓(`ws://127.0.0.1:8766`)을 구독해 `voice-state.txt`와 `tmp/voice-diagnostics.json`에 쓰는 별도 경로다. 활성 음성 백엔드가 `glassist`일 때만 연결하고(`builtin`이면 연결을 시도하지 않고 30초마다 다시 확인), 연결 실패는 5초에서 60초까지 백오프로 재시도한다. 빌트인 웨이크워드가 같은 파일을 쓰는 기존 경로는 건드리지 않는다.

@@ -288,13 +288,19 @@ def _secure_equals(given: Any, expected: Any) -> bool:
     return hmac.compare_digest(given.encode("utf-8"), expected.encode("utf-8"))
 
 
+_AUDIT_LOCK = threading.Lock()
+
+
 def append_audit(log_path: Path | None, entry: dict[str, Any]) -> None:
     if not log_path:
         return
     try:
         log_path.parent.mkdir(parents=True, exist_ok=True)
-        with log_path.open("a", encoding="utf-8") as fh:
-            fh.write(json.dumps(entry, ensure_ascii=False) + "\n")
+        with _AUDIT_LOCK:
+            # 감사 JSONL도 공용 silent-log 상한(1 MB × 3개 보관, 회전본 14일)으로 회전한다.
+            silent_log.rotate_if_needed(str(log_path))
+            with log_path.open("a", encoding="utf-8") as fh:
+                fh.write(json.dumps(entry, ensure_ascii=False) + "\n")
     except OSError:
         pass
 

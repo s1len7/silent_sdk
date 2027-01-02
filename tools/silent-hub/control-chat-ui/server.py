@@ -39,6 +39,9 @@ WORKER = HERE / "control_chat_ui.ps1"
 TASK_NAME = "control-chat-ui worker"
 STATE_DIR = Path(tempfile.gettempdir()) / "control-chat-ui"
 TIMEOUT_SECONDS = 90
+# 워커 요청·결과·런처 임시 파일 보관 상한: 끝나지 않은 호출이 남긴 파일은 하루 뒤 정리한다.
+WORKER_STATE_MAX_AGE_SECONDS = 24 * 3600
+WORKER_STATE_PATTERNS = ("req-*.json", "res-*.json", "launch-*.vbs")
 PROFILE_NAME_RE = re.compile(r"^[a-z0-9][a-z0-9_-]*$")
 BACKEND_ENV = "SILENT_MUSE_BACKEND"
 BACKEND_CHOICES = ("ui", "muse-cli", "auto")
@@ -349,6 +352,32 @@ def _run_worker_unavailable(action: str, profile_name: str, profile_data: dict) 
     }
 
 
+def _prune_worker_state(state_dir: Path, now: float | None = None,
+                         max_age: float = WORKER_STATE_MAX_AGE_SECONDS) -> int:
+    """오래된 워커 요청·결과·런처 임시 파일을 지워 STATE_DIR가 무한히 커지지 않게 한다."""
+    cutoff = (time.time() if now is None else now) - max_age
+    removed = 0
+    for pattern in WORKER_STATE_PATTERNS:
+        for path in state_dir.glob(pattern):
+            try:
+                if path.stat().st_mtime < cutoff:
+                    path.unlink()
+                    removed += 1
+            except OSError:
+                continue  # 동시 삭제·접근 경합은 다음 정리 때 다시 본다
+    return removed
+
+
+def _cleanup_worker_state(request_file: Path, result_file: Path) -> None:
+    """한 번의 워커 호출이 끝나면 요청·결과·런처 파일을 모두 지운다."""
+    launcher = request_file.with_name(f"launch-{request_file.stem}.vbs")
+    for path in (request_file, result_file, launcher):
+        try:
+            path.unlink(missing_ok=True)
+        except OSError:
+            continue  # 지우지 못한 파일은 다음 정리에서 다시 본다
+
+
 def run_worker(
     action: str,
     profile_name: str,
@@ -369,6 +398,7 @@ def run_worker(
         return _run_worker_unavailable(action, profile_name, profile_data)
 
     STATE_DIR.mkdir(parents=True, exist_ok=True)
+    _prune_worker_state(STATE_DIR)
     token = uuid.uuid4().hex
     request_file = STATE_DIR / f"req-{token}.json"
     result_file = STATE_DIR / f"res-{token}.json"
@@ -408,12 +438,13 @@ def run_worker(
                 elif isinstance(data, dict) and action in ("list_rooms", "select_room"):
                     data = _fit_list_result(data, "rooms")
                 _log(f"worker done profile={profile_name} action={action} ok={data.get('ok')}")
-                (STATE_DIR / f"launch-{request_file.stem}.vbs").unlink(missing_ok=True)
+                _cleanup_worker_state(request_file, result_file)
                 return data
             except (json.JSONDecodeError, UnicodeDecodeError):
                 pass
         time.sleep(0.5)
     _log(f"worker timeout profile={profile_name} action={action}")
+    _cleanup_worker_state(request_file, result_file)
     return {"ok": False, "action": action, "profile": profile_name, "error": "worker timeout"}
 
 

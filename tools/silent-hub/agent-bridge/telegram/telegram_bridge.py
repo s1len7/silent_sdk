@@ -29,6 +29,10 @@ import uuid
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3] / "message-format"))
 import message_format  # noqa: E402
 
+# 공용 로그 라이브러리(tools/silent-log)의 회전 상한을 JSONL 기록에도 적용한다.
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3] / "silent-log"))
+import silent_log  # noqa: E402
+
 UNIFIED_KEYS = (
     "TELEGRAM_BOT_TOKEN",
     "TELEGRAM_CHAT_ID",
@@ -162,14 +166,20 @@ def call_multipart(token, method, fields, file_field, file_path, timeout=60):
         return json.load(resp)
 
 
+def _append_jsonl(path, record):
+    """JSONL 기록을 공용 silent-log 상한(1 MB × 3개 보관, 회전본 14일)으로 회전하며 추가한다."""
+    target = pathlib.Path(path)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    silent_log.rotate_if_needed(str(target))
+    with target.open("a", encoding="utf-8") as f:  # silent-log-exception: JSONL record, not a logfmt log
+        f.write(json.dumps(record, ensure_ascii=False) + "\n")
+
+
 def _record_sent(sent_log, chat_id, message_id, now=None):
     if not sent_log or not message_id:
         return
     rec = {"chat_id": str(chat_id), "message_id": int(message_id), "ts": int(now if now is not None else time.time())}
-    path = pathlib.Path(sent_log)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with open(path, "a", encoding="utf-8") as f:
-        f.write(json.dumps(rec, ensure_ascii=False) + "\n")
+    _append_jsonl(sent_log, rec)
 
 
 def _resolve_target(chat_id=None, token=None, env_file=None):
@@ -350,8 +360,7 @@ def poll(cfg):
                 text = msg.get("text", "")
                 if chat_id not in allow or not text:
                     continue
-                with open(log_path, "a", encoding="utf-8") as f:  # silent-log-exception: JSONL inbound message record, not a logfmt log
-                    f.write(json.dumps({"chat_id": chat_id, "text": text, "date": msg.get("date")}, ensure_ascii=False) + "\n")
+                _append_jsonl(log_path, {"chat_id": chat_id, "text": text, "date": msg.get("date")})
                 print('level=info msg="message received"', flush=True)
                 try:
                     reply = handle(handler_cmd, text)

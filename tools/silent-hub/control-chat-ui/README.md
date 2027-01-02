@@ -62,6 +62,8 @@ Windows 데스크톱 채팅 앱(`Pickle`, `Muse`, `ChatGPT`, `Claude` 등)을 **
 | `chat_select_room` | 방 제목으로 전환 (`InvokePattern`, 비포커스) |
 | `chat_send` | 메시지 전송 후 화면 확인 (창 포커스·클립보드 덮어쓰기 주의) |
 
+워커 호출은 시스템 임시 폴더의 `control-chat-ui/`에 요청(`req-*.json`)·결과(`res-*.json`)·런처(`launch-*.vbs`)를 만들고 성공·타임아웃 모두 끝나면 지운다. 남은 파일은 24시간이 지난 뒤 다음 호출 때 정리한다.
+
 ## 사용법
 
 ```powershell

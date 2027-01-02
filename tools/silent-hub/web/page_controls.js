@@ -1,3 +1,32 @@
+// 탭이 숨겨지면 폴링·그리기 타이머를 모두 멈추고, 다시 보이면 즉시 1회 갱신한 뒤
+// 주기 폴링을 재개한다(page_monitor.js의 숨김 탭 폴링 중지와 같은 규칙).
+const visiblePollers = [];
+function startVisiblePoll(fn, ms) {
+  const poller = { fn, timer: null };
+  poller.schedule = () => {
+    if (poller.timer) clearTimeout(poller.timer);
+    if (document.hidden) { poller.timer = null; return; }
+    poller.timer = setTimeout(() => {
+      poller.timer = null;
+      if (document.hidden) return;
+      fn();
+      poller.schedule();
+    }, ms);
+  };
+  visiblePollers.push(poller);
+  poller.schedule();
+}
+function stopHiddenPolls() {
+  for (const poller of visiblePollers) {
+    if (poller.timer) { clearTimeout(poller.timer); poller.timer = null; }
+  }
+}
+function refreshPollsOnVisible() {
+  if (document.hidden) { stopHiddenPolls(); return; }
+  for (const poller of visiblePollers) { poller.fn(); poller.schedule(); }
+}
+document.addEventListener('visibilitychange', refreshPollsOnVisible);
+
 document.querySelectorAll('[data-view]').forEach(b => b.onclick = () => {
   view = b.dataset.view;
   if (view === 'nexus') { nexusMin = false; nexusFocus = true; }  // 넥서스 진입 기본: 채팅 포커스
@@ -76,7 +105,7 @@ function drawChatFrame() {
   document.getElementById('chatTop').textContent = '┌─ silent-hub chat ' + '─'.repeat(w + 200) + '┐';
   document.getElementById('chatBottom').textContent = '└' + '─'.repeat(w + 218) + '┘';
 }
-addEventListener('resize', drawChatFrame); drawChatFrame(); setInterval(drawChatFrame, 1000);
+addEventListener('resize', drawChatFrame); drawChatFrame(); startVisiblePoll(drawChatFrame, 1000);
 function fitChat() {
   const h = Math.floor(innerHeight * 0.24);
   document.getElementById('chat').style.height = h + 'px';
@@ -200,7 +229,7 @@ async function pollUltron() {
     ultronFirst = false;
   } catch (err) { /* OpenUltron 꺼짐: 조용히 넘어간다 */ }
 }
-setInterval(pollUltron, 2000);
+startVisiblePoll(pollUltron, 2000);
 pollUltron();
 // HA Assist 채팅 실시간 반영: 로그북을 5초마다 확인해 새 항목만 붙인다.
 const haSeen = new Set();
@@ -218,7 +247,7 @@ async function pollHa() {
     haFirst = false;
   } catch (err) { /* HA 꺼짐: 조용히 넘어간다 */ }
 }
-setInterval(pollHa, 5000);
+startVisiblePoll(pollHa, 5000);
 pollHa();
 
 // 키보드: 콘솔과 같은 키 (Space 상태전환, 1~5 화면 전환, r 레인, Esc 메인, f 전체화면)
