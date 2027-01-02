@@ -105,8 +105,12 @@ function estimateTokens(s) {
 }
 
 function extractApiKey(req) {
-  const m = String(req.headers['authorization'] || '').match(/^Bearer\s+(.+)$/i);
-  if (m) return m[1].trim();
+  // Parse without a regex: /^Bearer\s+(.+)$/ backtracks polynomially on
+  // "Bearer" followed by many spaces (CodeQL js/polynomial-redos).
+  const auth = String(req.headers['authorization'] || '');
+  if (auth.length > 7 && auth.slice(0, 6).toLowerCase() === 'bearer' && /\s/.test(auth[6])) {
+    return auth.slice(6).trim();
+  }
   const xKey = req.headers['x-api-key'];
   if (typeof xKey === 'string' && xKey.trim()) return xKey.trim();
   return null;
