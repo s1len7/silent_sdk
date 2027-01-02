@@ -576,7 +576,8 @@ class CaptionPosixTest(unittest.TestCase):
         self.assertIs(result, proc)
         args, kwargs = popen.call_args
         self.assertEqual(args[0], [sys.executable, str(self.script),
-                                   "--state-path", str(self.state_path)])
+                                   "--state-path", str(self.state_path),
+                                   "--parent-pid", str(os.getpid())])
         self.assertTrue(kwargs["start_new_session"])
         self.assertEqual(kwargs["stdout"], subprocess.DEVNULL)
         self.assertEqual(kwargs["stderr"], subprocess.DEVNULL)

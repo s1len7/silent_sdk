@@ -132,14 +132,16 @@ MCP 요청이 들어오면 `tools/silent-hub/core.py`의 공유 캡션 계약(`t
 
 | 이벤트 | 단계 | 표시 예 | 기본 표시 시간 |
 |---|---|---|---|
-| `initialize` | `mcp_connected` | `Pickle MCP 연결됨` | 15초 |
-| `tools/call` 시작 | `mcp_running` | `Pickle MCP 실행 중 · pickle_chat_send` | 30초 |
-| `tools/call` 종료(성공·오류) / `DELETE /mcp` | `mcp_disconnected` | `Pickle MCP 연결 해제` | 5초(이후 만료로 자동 소멸) |
+| `initialize` | `mcp_connected` | `Pickle MCP 연결됨 · 로컬 127.0.0.1 · 0s` | 15초 |
+| `tools/call` 시작 | `mcp_running` | `Pickle MCP 실행 중 · pickle_chat_send · TS 100.64.*.* · 3m 20s` | 30초 |
+| `tools/call` 종료(성공·오류) / `DELETE /mcp` | `mcp_disconnected` | `Pickle MCP 연결 해제 · TS 100.64.*.* · 3m 20s` | 5초(이후 만료로 자동 소멸) |
 
-- 클라이언트 라벨 우선순위: `X-Client-Name` 헤더 → `initialize`의 `clientInfo.name`(세션 ID별로 기억) → `User-Agent` 첫 제품 토큰 → `MCP client`. 라벨은 제어문자·줄바꿈을 지우고 24자로 줄인다. 토큰·`Authorization` 헤더·요청 본문은 캡션에 넣지 않는다.
+- **who/what**: 클라이언트 라벨 우선순위 `X-Client-Name` 헤더 → `initialize`의 `clientInfo.name`(세션 ID별로 기억) → `User-Agent` 첫 제품 토큰 → `MCP client`(24자 제한). 실행 중에는 도구 이름(40자 제한)이 붙는다. 토큰·`Authorization` 헤더·요청 본문은 캡션에 넣지 않는다.
+- **from where**: 소켓 peer가 로컬·사설(LAN) 프록시일 때만 `X-Forwarded-For` 첫 IP → `X-Real-IP` → peer 순으로 고르고, 공인/Tailscale 클라이언트가 보낸 전달 헤더는 쓰지 않는다. IP는 `로컬`(127.0.0.1·::1 전체), `TS`(Tailscale 100.64.0.0/10·fd7a:115c:a1e0::/48), `LAN`(10/8·172.16/12·192.168/16·링크로컬), `원격`으로 구분하고 호스트 식별 부분은 가려 최소 표기한다(예: `100.64.*.*`, `fd7a:115c:*`). 잘못된 IP는 생략한다 (secret-ok: 100.64.0.0/10은 Tailscale CGNAT 대역 표기).
+- **how long**: `initialize`에서 세션 연결 시각을 기억해 경과 시간을 `12s`·`3m 20s`·`1h 05m`로 붙인다. 연결 시각을 모르는 세션(서버 재시작 등)에는 지어내지 않고 생략한다. 표시 중에는 1초마다 문구를 다시 써서 팝업과 TUI의 경과 시간이 같이 늘어난다(만료 시각·TTL은 바꾸지 않는다).
 - 음성 대화 캡션(`recording`·`speaking`)이 만료 전까지 살아 있으면 MCP 캡션은 그 단계를 덮어쓰지 않는다(`core.caption_voice_active`).
 - 캡션 기록·오버레이 실행이 실패해도 MCP 응답은 그대로 돌아간다(오류는 삼킨다).
-- 윈도우에서만 `core.spawn_caption_window(base_dir=...)` 공용 헬퍼가 `conhost.exe --headless powershell.exe … caption.ps1 -StatePath …`를 `CREATE_NO_WINDOW`로 비차단 실행한다. 새 캡션을 띄우기 전에 `tmp/voice-caption.pid`에 기록된 이전 캡션 창(wakeword가 띄운 창 포함)을 `core.stop_caption_window()`로 트리째 닫는다. 다른 OS에서는 파일 기록만 한다.
+- **팝업 지연 최적화**: `core.spawn_caption_window(base_dir=...)` 공용 헬퍼는 한 번 띄운 오버레이(`caption.ps1`, POSIX는 `caption_posix.py`)를 재사용한다. 오버레이가 `tmp/voice-caption.json`을 150ms 간격으로 감시하며 문구·점 색을 바꾸고 만료되면 스스로 숨기며, PID 파일(`tmp/voice-caption.pid`) mtime을 1초마다 하트비트로 갱신한다. 하트비트가 신선하고 프로세스가 살아 있으면 새로 띄우지 않고(요청 스레드를 막는 `taskkill` 없음), 멈춘 이전 오버레이 정리만 백그라운드에서 한다. 서버 시작 시 `prewarm_caption()`이 오버레이를 미리 띄워 첫 요청부터 바로 표시한다. 오버레이는 부모 PID가 끝나면 함께 종료한다.
 - `config.json`에 `"caption_enabled": true`(기본 켜짐, `false`면 끔)를 두면 MCP 캡션을 끌 수 있다.
 
 ## 테스트

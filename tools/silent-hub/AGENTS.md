@@ -145,9 +145,10 @@ Windows Sandbox는 상시 감독 서비스가 아니므로 `tray-config.json`의
 
 ## 음성 캡션 공유 계약
 
-- 음성 캡션의 정본은 `core_voice.py`의 캡션 계약(`CAPTION_STAGES`·`CAPTION_TTL`·`format_caption`·`write_voice_caption`/`read_voice_caption`/`clear_voice_caption`)과 공유 파일 `tmp/voice-caption.json`이다. `wakeword.py`의 `set_stage`가 `stage`·`speaker`·`text`로 기록하고, 윈도우 오버레이 `control-chat-ui/caption.ps1`(인자 `-StatePath`, 상태 파일에서 `label`·`tone`·`expires_at`을 읽음)과 TUI Nexus 캡션(`tui.render_nexus_frame` → `core.voice_caption`)이 같은 기록을 읽는다.
-- 문구·발화자 접두사·최대 길이(`CAPTION_MAX_CHARS`=64)·줄바꿈 정규화·단계별 표시 시간·점 색(`recording` 톤=빨강: 음성 녹음 중 + MCP 활성/요청 중 `CAPTION_RED_STAGES`)을 `wakeword.py`나 `caption.ps1`, `tui.py`에 따로 적지 않는다. 새 단계는 `CAPTION_STAGES`/`CAPTION_TTL`에만 추가한다.
+- 음성 캡션의 정본은 `core_voice.py`의 캡션 계약(`CAPTION_STAGES`·`CAPTION_TTL`·`format_caption`·`format_caption_elapsed`·`write_voice_caption`/`read_voice_caption`/`clear_voice_caption`)과 공유 파일 `tmp/voice-caption.json`이다. `wakeword.py`의 `set_stage`가 `stage`·`speaker`·`text`로 기록하고, 윈도우 오버레이 `control-chat-ui/caption.ps1`(인자 `-StatePath`·`-ParentPid`, 상태 파일에서 `label`·`tone`·`expires_at`을 읽음)과 TUI 캡션(`tui.render_nexus_frame` → `core.voice_caption`)이 같은 기록을 읽는다. MCP 캡션(`remote-mcp/mcp_caption.py`)은 같은 기록에 `info`(접속 위치·경과 시간)와 `meta`(source·since·token)를 더한다.
+- 문구·발화자 접두사·추가 정보(`info`)·최대 길이(`CAPTION_MAX_CHARS`=64)·줄바꿈 정규화·단계별 표시 시간·점 색(`recording` 톤=빨강: 음성 녹음 중 + MCP 활성/요청 중 `CAPTION_RED_STAGES`)·경과 시간 표기(`12s`·`3m 20s`·`1h 05m`)를 `wakeword.py`나 `caption.ps1`, `tui.py`에 따로 적지 않는다. 새 단계는 `CAPTION_STAGES`/`CAPTION_TTL`에만 추가한다. MCP 캡션의 접속 IP는 로컬/Tailscale/LAN/원격으로 구분하고 호스트 식별 부분을 가려 최소 표기하며(`mcp_caption.py`), 토큰·인증 헤더·요청 본문은 절대 넣지 않는다.
 - TUI 캡션 줄은 `tui.nexus_caption_layout`이 스펙트럼·SYS 패널·시계·진단·힌트 줄을 피해 정하고 다른 오버레이들 뒤에 마지막으로 그린다. Nexus 캡션은 문구 앞에 신호등 `●`을 붙이고 `core.caption_signal(stage)`로 색을 정한다(`red`: 녹음·MCP 활성/요청 중 빨간 녹화등, `idle`: MCP 연결 해제 회색, 그 밖은 초록, 캡션 없음은 꺼짐). `caption.ps1`은 UTF-8 BOM + CRLF를 유지하고, 포커스 없음(`ShowWithoutActivation`·WS_EX_NOACTIVATE)과 클릭 통과(WS_EX_TRANSPARENT)를 핸들 생성 시점에 정한다.
+- 캡션 오버레이는 캡션마다 새로 띄우지 않고 한 프로세스를 재사용한다. `core.spawn_caption_window()`는 PID 파일(`tmp/voice-caption.pid`) mtime 하트비트가 신선하고 프로세스가 살아 있으면 새로 띄우지 않으며, 멈춘 이전 오버레이 정리만 백그라운드 스레드에서 한다. 오버레이는 150ms 간격으로 `tmp/voice-caption.json`을 감시해 문구·점 색을 바꾸고 만료되면 숨으며, 1초마다 PID 파일 mtime을 하트비트로 갱신하고 부모 PID(`-ParentPid`/`--parent-pid`)가 끝나면 종료한다. `stop_caption_window()`는 기존처럼 PID 트리를 닫고 PID 파일을 지운다.
 
 ## 웹 위젯 창·유튜브 공용 실행 경로
 
