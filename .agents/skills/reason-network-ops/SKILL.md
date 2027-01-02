@@ -6,6 +6,8 @@ metadata:
   origin: custom
 ---
 
+> 작성일: 2026-12-27 · 갱신일: 2027-01-03 · 기준 도구: Reason Network 원격 MCP(mcp.reason.bot, 버전 미확인), reason CLI(버전 미확인·환경 미설치) · 검증 환경: 문서 기반 절차, 이번 갱신은 문서 검토만
+
 # Reason Network 운영 절차
 
 ## 언제 쓰나

@@ -6,6 +6,8 @@ metadata:
   origin: custom
 ---
 
+> 작성일: 2026-11-05 · 갱신일: 2027-01-03 · 기준 도구: OpenClaw CLI·Gateway(버전 미확인·환경 미설치), Windows 작업 스케줄러(schtasks), Windows PowerShell 5.1 · 검증 환경: desktop Windows 실기 절차, 이번 갱신은 문서 검토만
+
 # OpenClaw 운영
 
 desktop의 설치·설정은 `devices/desktop/scripts/setup-openclaw-gateway.ps1`이 맡는다. 설정을 바꿨으면 스크립트와 README도 같은 상태로 맞춘다.

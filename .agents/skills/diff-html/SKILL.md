@@ -6,6 +6,8 @@ metadata:
   origin: custom
 ---
 
+> 작성일: 2026-12-29 · 갱신일: 2027-01-03 · 기준 도구: Python 3.12.16, diff2html-cli(버전 미확인·환경 미설치), Node.js 22+(요구 사항) · 검증 환경: Linux 컨테이너(Python 3.12.16 확인, diff2html-cli 미설치)
+
 # `/diff-html`
 
 현재 저장소의 변경(신규 파일 포함)을 색상 diff HTML로 만든다. 절차 정본은 [tools/diff-html](../../../tools/diff-html/README.md)이다.

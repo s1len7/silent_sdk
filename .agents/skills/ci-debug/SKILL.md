@@ -6,6 +6,8 @@ metadata:
   origin: custom
 ---
 
+> 작성일: 2026-12-25 · 갱신일: 2027-01-03 · 기준 도구: GitHub CLI gh 2.102.0, GitHub Actions, PSScriptAnalyzer 1.25.0·Windows PowerShell 5.1(버전 미확인·환경 미설치) · 검증 환경: Linux 컨테이너(gh 2.102.0 확인), PowerShell 미실행
+
 # `ci-debug`
 
 `silent_sdk`의 `static-checks` 또는 `version-tag` CI가 실패했을 때 따른다.

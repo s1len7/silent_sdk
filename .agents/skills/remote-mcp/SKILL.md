@@ -6,6 +6,8 @@ metadata:
   origin: custom
 ---
 
+> 작성일: 2027-01-02 · 갱신일: 2027-01-03 · 기준 도구: curl 8.14.1, MCP Streamable HTTP(JSON-RPC 2.0), tools/silent-hub/remote-mcp/server.py · 검증 환경: Linux 컨테이너(curl 8.14.1 확인), 브리지 실호출은 이번 갱신에서 미확인
+
 # remote-mcp (HTTPS MCP 브리지)
 
 `desktop`에서 도는 `tools/silent-hub/remote-mcp/server.py`가 허용 목록(`config.json`의 `actions`)의 명령만 HTTPS(443) MCP로 노출하는 브리지다. 목록 밖 호출은 `HTTP 403 action_not_allowed`다. 계약 정본은 [remote-mcp README](../../../tools/silent-hub/remote-mcp/README.md), `/health` 5필드는 [health-schema.md](../../../config/health-schema.md)다.
