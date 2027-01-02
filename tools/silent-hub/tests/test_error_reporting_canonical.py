@@ -364,13 +364,13 @@ class NoPopupStaticContractTest(unittest.TestCase):
     def test_tray_script_has_no_popups_and_uses_error_store(self):
         text = _read(TRAY_SCRIPT)
         code = self._code_lines(text)
-        for banned in ("MessageBox", "ShowBalloonTip", "BalloonTip", "Show-TrayNotice", "Show-SilentError"):
+        for banned in ("MessageBox", "Show-SilentError"):  # balloon only via Show-TrayNotice (test_no_popup_notices)
             self.assertNotIn(banned, code, banned)
         self.assertIn("hub-errors.ps1", text)
         self.assertIn("Write-HubError", code)
         self.assertIn("Clear-HubError", code)
         self.assertIn("Write-TrayError 'update'", code)
-        self.assertIn("자동 pull 건너뜀", code)
+        self.assertIn("자동 pull을 하지 못했습니다", code)
         self.assertIn("Write-TrayError 'voice-switch'", code)
         self.assertIn("Clear-HubError -Source 'voice-switch'", code)
         self.assertIn("task-restart:$taskName", code)

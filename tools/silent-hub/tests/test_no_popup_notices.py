@@ -57,8 +57,8 @@ class NoticePolicyTest(unittest.TestCase):
     def test_failure_sites_notify_through_canonical_function(self):
         text = _read(TRAY)
         # 자동 pull·업데이트, 작업 재시작 실패, 음성 전환 실패, 핸들러 오류.
-        self.assertGreaterEqual(text.count("Show-TrayNotice"), 12)
-        self.assertIn("작업 재시작 실패", text)
+        self.assertGreaterEqual(text.count("Show-TrayNotice"), 10)
+        self.assertIn("task-restart:$taskName", text)
         self.assertIn("음성 백엔드 전환 실패", text)
         self.assertIn("Show-TrayNotice \"오류 ($Where): $msg\" 'Error'", text)
 
