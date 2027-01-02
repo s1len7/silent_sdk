@@ -69,7 +69,7 @@ docs/
 | 답변 목록·명령·선택지 전달 형식과 문서 리팩토링 파일럿 절차 확인 시 | [answer-scope-first](../../.agents/skills/answer-scope-first/SKILL.md) |
 | 답변·설계·보고·PR 요약을 스스로 반박 검증(`/crash-out`)할 때 | [crash-out](../../.agents/skills/crash-out/SKILL.md) |
 | CLI 팀원 협업·응답·브랜치 격리 시 | [team-member-guide.md](../../.silent/rules/team-member-guide.md) |
-| `Pickle` 전용 규칙(역할·보고·실행 환경·가족 피클 협업) 확인 시 | [pickle.md](../../.silent/rules/agents/pickle.md) |
+| `Pickle` 전용 규칙(역할·보고·실행 환경·구성원 피클 협업) 확인 시 | [pickle.md](../../.silent/rules/agents/pickle.md) |
 | `Muse` 전용 규칙(VM 동기화·채널) 확인 시 | [muse.md](../../.silent/rules/agents/muse.md) |
 | 다중 에이전트 보고 취합·교차검증 시 | [team-delegation](../../.agents/skills/team-delegation/SKILL.md) |
 | 문서 통합·폴더화·분리 리팩토링 전 | [doc-refactor](../../.agents/skills/doc-refactor/SKILL.md) |
@@ -138,6 +138,23 @@ flowchart TB
     R3 -.->|제약| S1
     R3 -.->|제약| S3
 ```
+
+## 지침 3계층 (대전제 → 하위 AGENTS.md 계약 → 스킬 요리법)
+
+지침을 어디에 두고 얼마나 자세히 쓸지 가르는 분류다. [agent-workspace-structure.md](../architecture/agent-workspace-structure.md)의 "3계층 구조"(사용자 전역 → 프로젝트 루트 → 서브디렉토리)와는 다른 분류다. 강제력 순서는 기존 그대로 `지침(루트 진입 문서) > 규칙(.silent/rules/) > 스킬(.agents/skills/)`([verification-and-security.md §6](../../.silent/rules/verification-and-security.md#6-규칙-기록-판단-및-상주-프로세스-수명))이고, 하위 `AGENTS.md`는 상위 `AGENTS.md`·규칙을 덮지 않고 구체화만 한다.
+
+```mermaid
+flowchart TB
+    T1["1. 대전제 (Tier 1) — 루트 AGENTS.md · .silent/rules/<br/>모든 폴더·에이전트에 적용되는 불변 원칙 (규칙당 1~2줄)"]
+    T2["2. 하위 AGENTS.md 계약 (Tier 2) — 폴더/AGENTS.md<br/>그 폴더 전용: 모듈 경계 · 필드 보존·마스킹 · 이름 규칙 · 테스트 명령 · 함정"]
+    T3["3. 스킬 요리법 (Tier 3) — .agents/skills/스킬/SKILL.md<br/>반복 실행 순서 · 명령 · 템플릿"]
+    T1 -->|상위 링크 1줄| T2
+    T2 -->|규칙은 링크, 절차만| T3
+```
+
+- **1. 대전제 (Tier 1, 루트 `AGENTS.md`·`.silent/rules/`)**: 모든 폴더·에이전트에 적용되는 불변 원칙만 규칙당 1~2줄씩 둔다. 폴더별 예외·파일 나열·반복 절차는 두지 않는다.
+- **2. 하위 `AGENTS.md` 계약 (Tier 2, `<폴더>/AGENTS.md`)**: 그 폴더에만 해당하는 모듈 경계·필드 보존·마스킹·이름 규칙·테스트 명령·알려진 함정을 적는다. 공통 원칙은 다시 적지 않고 첫 줄에 상위 `AGENTS.md` 링크 1줄로 잇는다. 20~80줄을 권장한다.
+- **3. 스킬 요리법 (Tier 3, `.agents/skills/<이름>/SKILL.md` + `references/`·`steps/`)**: 반복 실행 순서·명령·템플릿을 둔다. 규칙을 다시 적지 않고 링크한다. 도구를 쓰는 `custom` 스킬은 frontmatter 직후에 작성일·기준 도구 버전·검증 환경을 적는다.
 
 ## 규칙 목록
 
