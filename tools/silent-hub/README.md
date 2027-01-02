@@ -403,7 +403,7 @@ python "$HOME\silent_sdk\tools\silent-hub\macros.py" validate
 
 ## 뮤즈 음성 토글 매크로
 
-Windows에서 뮤즈 앱에 음성 메시지를 녹음해 보내는 일을 두 번의 실행으로 나눠 하는 도우미입니다. 첫 실행은 뮤즈 앱을 켜거나 최소화 창을 복원해 1번 모니터 가운데로 가져와 앞에 보여 주고 음성 녹음 버튼을 누릅니다. 두 번째 실행은 녹음을 끝내고 전송 버튼을 눌러 보냅니다. 전역 단축키 연결은 후속 작업이며, 지금은 PowerShell에서 `tools/silent-hub/control-chat-ui/muse-voice-toggle.ps1 -Action toggle`로 실행합니다. 버튼 위치는 뮤즈 앱을 연 뒤 `-Action inspect`로 확인해 `tmp/muse-voice-config.json`에 적습니다. 자세한 사용법과 설정 항목은 [control-chat-ui 안내](control-chat-ui/README.md)에 있습니다.
+Windows에서 뮤즈 앱에 음성 메시지를 녹음해 보내는 일을 두 번의 실행으로 나눠 하는 도우미입니다. 첫 실행은 뮤즈 앱을 켜거나 최소화 창을 복원해 1번 모니터 가운데로 가져와 앞에 보여 주고 음성 녹음 버튼을 누릅니다. 두 번째 실행은 녹음을 끝내고 전송 버튼을 눌러 보냅니다. 트레이 전역 단축키 `Ctrl+Alt+M`이 `tray-status.ps1`의 숨김 자식 PowerShell로 `tools/silent-hub/control-chat-ui/muse-voice-toggle.ps1 -Action toggle`을 실행하며, PowerShell에서 직접 실행할 때는 같은 명령을 씁니다. 실행 중 다시 누르면 건너뛰고, 실패·시간 초과는 트레이 알림으로 알려 줍니다. 버튼 위치는 뮤즈 앱을 연 뒤 `-Action inspect`로 확인해 `tmp/muse-voice-config.json`에 적습니다. 자세한 사용법과 설정 항목은 [control-chat-ui 안내](control-chat-ui/README.md)에 있습니다.
 
 ## 숨겨진 이스터 에그 (DOOM)
 

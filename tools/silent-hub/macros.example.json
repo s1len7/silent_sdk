@@ -28,7 +28,7 @@
       ]
     },
     "muse-voice-toggle": {
-      "description": "Example entry for the Muse voice toggle macro: presses the proposed global hotkey Ctrl+Alt+M. The executor is tools/silent-hub/control-chat-ui/muse-voice-toggle.ps1 -Action toggle; tray global hotkey wiring is a follow-up issue, so until then run the script directly",
+      "description": "Muse voice toggle macro: presses the tray global hotkey Ctrl+Alt+M, which runs tools/silent-hub/control-chat-ui/muse-voice-toggle.ps1 -Action toggle",
       "steps": [
         { "type": "key", "key": "ctrl+alt+m" }
       ]
