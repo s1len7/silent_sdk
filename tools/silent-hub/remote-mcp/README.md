@@ -31,29 +31,48 @@ curl -fsS -X POST https://<도메인>/run \
   -d '{"action":"status"}'
 ```
 
-## 토큰 경량화 · 도구 그룹 필터 (옵트인)
+## 토큰 경량화 · 도구 그룹 필터 (compact 기본 ON)
 
-기본 `/mcp` 응답은 기존과 100% 같다(전체 도구 35개, `content` + `structuredContent` 유지). 아래 옵션을 명시했을 때만 달라진다.
+`/mcp`의 `tools/call` 성공 응답은 **기본이 compact**다(전체 도구 41개, `tools/list`는 축약하지 않음). 원본 전체(`content` + `structuredContent` + 전체 `stderr`·필드)가 필요할 때만 `verbose=true`로 받는다.
 
 | 옵션 | 위치 | 효과 |
 |---|---|---|
-| `compact=1` | 쿼리 `?compact=1` 또는 요청 인자 `compact: true` | 성공 응답을 한 줄 경량 JSON으로 축약 |
-| `verbose=1` | 쿼리 `?verbose=1` 또는 요청 인자 `verbose: true` | `compact`와 함께여도 항상 원본 전체 반환 |
+| (기본값) | 파라미터 없음 | 성공 응답을 한 줄 경량 JSON으로 축약 |
+| `verbose=1` | 쿼리 `?verbose=1` 또는 요청 인자 `verbose: true` | 항상 원본 전체 반환(`compact`·기본값보다 우선) |
+| `compact=1` | 쿼리 `?compact=1` 또는 요청 인자 `compact: true` | 기존 호환: compact를 명시적으로 켬(기본과 같은 응답) |
+| `compact=0\|false\|off\|no` 등 참 값이 아닌 값 | 쿼리 `?compact=false`, 또는 요청 인자 `compact: false` | 옵트아웃: 원본 전체 반환 |
 | `group=muse\|core\|chat` | 쿼리 `?group=muse` | `tools/list`에서 해당 그룹 도구만 노출 |
 
+- **우선순위**: `verbose=true` > `compact=true` > `compact=false`(옵트아웃) > 기본 compact. 쿼리 `compact`에 참 값(`1`/`true`/`yes`/`on`)이 하나라도 있으면 켬, 참 값 없이 값만 있으면 옵트아웃이다(`?compact=` 빈 값은 파라미터가 없는 것과 같아 기본 compact). 요청 인자 `compact`/`verbose`는 불리언만 제어 플래그로 본다(문자열 `"true"` 등은 무시).
+- **실패 시(항상 전체)**: `ok: false`, `exit_code != 0`, 400/504 오류면 `verbose`와 관계없이 기존과 똑같이 `content` + `structuredContent` + 전체 `stderr`·필드를 돌려준다.
+
 ```bash
-# 성공 응답 축약 + 그룹 도구만 조회
-curl -fsS -X POST "https://<도메인>/mcp?compact=1&group=muse" \
+# 기본 compact 응답 + core 그룹 도구만 조회
+curl -fsS -X POST "https://<도메인>/mcp?group=core" \
   -H "Authorization: Bearer $REMOTE_BRIDGE_TOKEN" -H "Content-Type: application/json" \
-  -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"muse_status"}}'
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"batch_status"}}'
 ```
 
 - **compact 성공 시**: `structuredContent` 중복 복사본을 빼고 `content`의 한 줄 JSON에만 `{ok, action, exit_code, ...}`를 싣는다. `stdout`이 JSON이면 본문 필드를 펼치고 `stderr`, `elapsed_ms`, `focus_before`, `focus_after`, `child_windows`, `package_name`, `element_count`, `visible_windows` 같은 디버그 필드를 뺀다. 성공이어도 `stderr`가 비어 있지 않으면 경고일 수 있어 남기되, `control-chat-ui` 워커의 정상 `worker start` / `worker done ... ok=True` 정보 로그 줄만으로 이뤄진 경우에만 `stderr`를 뺀다(다른 경고·오류 줄이 한 줄이라도 섞이면 원본 `stderr` 전체 보존). `stdout` JSON의 `ok`가 `false`면 축약하지 않는다.
-- **실패 시(항상 전체)**: `ok: false`, `exit_code != 0`, 400/504 오류, 또는 `verbose: true`면 기존과 똑같이 `content` + `structuredContent` + 전체 `stderr`·필드를 돌려준다.
-- **요청 인자 `compact: true` / `verbose: true`**: JSON-RPC `params.compact`, `params._meta.compact`, 또는 `arguments.compact`(해당 action이 `compact`/`verbose` 이름의 인자를 선언하지 않은 경우만 인자에서 빼서 제어 플래그로 씀)를 받는다.
-- **`muse_read` 안전 상한**: `compact` 모드에서 `muse-read` 응답이 `4000`자를 넘으면 오래된 메시지부터 잘라 최신 꼬리만 남기고 `truncated`에 `[truncated N earlier messages from start]` 표시를 붙인다(텍스트 출력이면 `[truncated N chars from start]` 머리말). 기본 비-compact 읽기는 그대로 전체를 돌려준다.
-- **그룹 필터**: `muse` = `muse_*`, `status`, `git_status`, `git_pull` / `core` = `status`, `git_status`, `git_pull`, `relay_health`, `bridge_restart` / `chat` = `kakao_*`, `pickle_chat_*`, `agent_chat_*`, `hermes_chat_*`, `discord_status`, `peerchat_status`. 그룹은 `tools/list` 표시만 거르며(호출은 그대로 허용), 모르는 값이나 빈 값은 안전하게 전체 도구를 돌려준다.
-- 이 옵션은 데스크톱의 `remote-mcp` 프로세스가 새 `server.py`를 반영해야 실제로 동작한다(`git pull` 후 브리지 재시작).
+- **공통 꼬리 상한(4,000자)**: compact 성공 응답은 `muse-read` 목록뿐 아니라 `test-*`·`hub-status`·`webhook-status`·로그성 응답을 포함한 모든 action에 공통 상한 `COMPACT_TAIL_MAX_CHARS = 4000`을 적용한다(`COMPACT_MUSE_READ_MAX_CHARS`는 같은 값의 기존 이름). `messages`/`rows`/`items`/`errors` 목록은 오래된 행부터 버려 최신 꼬리를 남기고(`truncated` 표시), `stdout`·`stderr`·`logs` 같은 최상위 문자열 필드는 4,000자를 넘으면 `[truncated N chars from start]` 머리말과 함께 최신 꼬리만 남긴다. `verbose=true`(또는 `compact=false`)면 이 상한 없이 원본을 돌려준다(실행 단계의 `max_output_bytes` 상한은 그대로다).
+- **요청 인자 `compact` / `verbose`**: JSON-RPC `params.compact`, `params._meta.compact`, 또는 `arguments.compact`(해당 action이 `compact`/`verbose` 이름의 인자를 선언하지 않은 경우만 인자에서 빼서 제어 플래그로 씀)를 받는다.
+- **그룹 필터**: `muse` = `muse_*`, `status`, `git_status`, `git_pull` / `core` = `status`, `git_status`, `git_pull`, `relay_health`, `bridge_restart` + 경량 상태 도구 6개(`batch_status`, `hub_status`, `webhook_status`, `git_log_short`, `tailscale_status`, `ports_check`) / `chat` = `kakao_*`, `pickle_chat_*`, `agent_chat_*`, `hermes_chat_*`, `discord_status`, `peerchat_status`. 그룹은 `tools/list` 표시만 거르며(호출은 그대로 허용), 모르는 값이나 빈 값은 안전하게 전체 도구를 돌려준다.
+- 이 동작은 데스크톱의 `remote-mcp` 프로세스가 새 `server.py`를 반영해야 실제로 동작한다(`git pull` 후 브리지 재시작).
+
+## 경량 상태 명령 (`status_probe.py` · config.json actions)
+
+읽기 전용 상태 조회 6개를 `tools/silent-hub/remote-mcp/status_probe.py --mode <이름>`으로 모았다(`cwd`는 저장소 루트, `python`으로 실행). 결과는 항상 `ok` 필드를 가진 **한 줄 JSON**이고, `ok: false`면 exit 1이다. 조회·소켓 연결·읽기 외의 동작은 하지 않는다.
+
+| action (MCP 도구) | 반환 요약 |
+|---|---|
+| `batch-status` (`batch_status`) | 5개 핵심 상태 한 번에: `silent_hub`(8777 열림 여부 `up`/`down`), `webhook`(8788 `up`/`down`), `git`(`branch`·`head`·`dirty`·`ahead`·`behind`), `muse_cli`(`ok`/`missing`/`error`/`timeout`), `tailscale`(`state`·`peers_online`·`peers_total`), `ts` |
+| `hub-status` (`hub_status`) | `running`(8777 응답 여부), `port`, `errors` — `tmp/logs/*.log`(회전본 `*.log.1~3` 제외)에서 `level=error` 줄만 시간순 마지막 20줄. 줄마다 300자 제한, 공용 `core_chat.mask_chat_secrets`와 32자 이상 긴 토큰 규칙으로 비밀값을 `***`로 가림 |
+| `webhook-status` (`webhook_status`) | `port`(8788), `health`(`up`/`down`/`unexpected`), `http_status`, `last_pull`, `last_pull_subject`, `last_fetch`. 헬스는 `GET /update`가 405 `method_not_allowed` JSON을 돌려주면 `up`이다(이 GET 한 번도 수신기 콘솔에 `update_rejected reason=method_not_allowed` warn 줄을 남기지만 파일에는 기록하지 않는다). 수신기는 파일 로그를 남기지 않으므로 마지막 pull은 git reflog의 `pull ...` 항목 시각, 마지막 fetch는 `.git/FETCH_HEAD` 갱신 시각에서 읽는다 |
+| `git-log-short` (`git_log_short`) | 최신 커밋 8줄 요약(`짧은 해시 날짜 제목`) |
+| `tailscale-status` (`tailscale_status`) | `tailscale status --json`에서 `state`, `self`(`name`·`online`·`ip`), `peers`(`name`·`online`·`ip`, 온라인 우선 정렬). IP는 CGNAT IPv4 하나만 쓰고 NodeKey·PublicKey·DNSName은 내보내지 않는다. 미설치·타임아웃은 `state: "unavailable"` |
+| `ports-check` (`ports_check`) | `config/ports.md` 정본의 핵심 로컬 포트(8788 webhook, 8790 remote-mcp, 14674 agent-bridge + silent-hub 모니터 포트, 기본 8777) `ports: {"silent-hub:8777": "open\|closed", ...}`. silent-hub 포트는 하드코딩하지 않고 `tools/silent-hub/tray-config.json`의 `monitorPort`에서 읽는다 |
+
+- `hub-status`·`ports-check` 등은 데스크톱 `config.json`에 등록된 action이므로 `git pull` 뒤 `bridge_restart`로 새 `config.json`과 `status_probe.py`를 함께 반영해야 살아난다.
 
 ## Pickle 세션 대화 도구 (MCP)
 
@@ -127,5 +146,7 @@ MCP 요청이 들어오면 `tools/silent-hub/core.py`의 공유 캡션 계약(`t
 
 ```bash
 python3 -m unittest discover -s tools/silent-hub/remote-mcp -p 'test_*.py'
-python3 -m unittest discover -s tools/silent-hub/remote-mcp/tests -p 'test_*.py'
+python3 -m unittest discover -s tools/silent-hub/remote-mcp/tests
 ```
+
+`tests/` 7개 파일(인증 다이제스트·MCP 계약 매트릭스·`/health` 계약·포트 기본값·설정 값 주입·토큰 경량화·상태 프로브)과 루트의 세션 도구 테스트를 포함한다. 상태 프로브 테스트는 실제 네트워크·`tailscale`·`muse-cli`·`git` 호출 없이 가짜 실행기·포트 프로브·헬스 프로브를 주입한다.

@@ -75,7 +75,8 @@ def _truncate(text: str, limit: int) -> str:
     return raw[:limit].decode("utf-8", errors="ignore") + "\n...[truncated]"
 
 
-# 토큰 경량화(옵트인) 설정. 기본 응답 경로는 기존과 100% 같게 둔다.
+# 토큰 경량화 설정. compact는 기본 ON이고, 원본 전체가 필요할 때만 verbose=true로 받는다.
+# (기존 compact=true 호환 유지, compact=false/0 등은 명시적 옵트아웃으로 원본을 돌려준다.)
 COMPACT_TRUE_VALUES = frozenset({"1", "true", "yes", "on"})
 # 성공한 호출에서 토큰만 늘리는 디버그성 필드. 실패(ok != true 또는 exit_code != 0)나
 # verbose 요청에서는 지우지 않고 원본 그대로 돌려준다.
@@ -91,9 +92,30 @@ COMPACT_STRIP_FIELDS = frozenset(
         "visible_windows",
     }
 )
-# compact 모드에서 muse_read 응답이 이 길이를 넘으면 오래된 항목부터 잘라 최신 꼬리를 남긴다.
-COMPACT_MUSE_READ_MAX_CHARS = 4000
+# 모든 action에 적용하는 공통 꼬리 상한(문자 수). muse_read 목록 정리와 test-*·hub-status·로그성 응답의
+# 긴 문자열 꼬리 자르기에 같은 상한을 쓴다(verbose=true면 원본 유지).
+COMPACT_TAIL_MAX_CHARS = 4000
+# 꼬리 상한 대상이 되는 최신 꼬리 보존 목록 필드(오래된 항목부터 버린다).
+COMPACT_ROW_KEYS = ("messages", "rows", "items", "errors")
+# 기존 이름 호환(muse-read 전용 상한이던 시절의 상수명).
+COMPACT_MUSE_READ_MAX_CHARS = COMPACT_TAIL_MAX_CHARS
 TOOL_GROUP_NAMES = frozenset({"muse", "core", "chat"})
+# core 그룹: 기본 상태 조회 도구 + 경량 신규 상태 도구 6개.
+CORE_GROUP_TOOLS = frozenset(
+    {
+        "status",
+        "git_status",
+        "git_pull",
+        "relay_health",
+        "bridge_restart",
+        "batch_status",
+        "hub_status",
+        "webhook_status",
+        "git_log_short",
+        "tailscale_status",
+        "ports_check",
+    }
+)
 # control-chat-ui 워커가 정상 진행 상황을 stderr에 남기는 정보 로그 2줄.
 # 이 형식과 정확히 일치하는 줄만으로 이뤄진 stderr만 compact 응답에서 생략한다.
 _BENIGN_WORKER_LOG_RE = re.compile(
@@ -107,7 +129,7 @@ def _tool_matches_group(tool_name: str, group: str) -> bool:
     if group == "muse":
         return tool_name.startswith("muse_") or tool_name in ("status", "git_status", "git_pull")
     if group == "core":
-        return tool_name in ("status", "git_status", "git_pull", "relay_health", "bridge_restart")
+        return tool_name in CORE_GROUP_TOOLS
     if group == "chat":
         return tool_name.startswith(
             ("kakao_", "pickle_chat_", "agent_chat_", "hermes_chat_")
@@ -149,10 +171,10 @@ def _trim_text_tail(text: str, max_chars: int) -> str:
 
 
 def _trim_newest_tail(payload: dict[str, Any], max_chars: int) -> dict[str, Any]:
-    """muse_read 응답이 상한을 넘으면 가장 오래된 항목부터 버려 최신 꼬리를 남긴다."""
+    """muse_read·로그 목록 응답이 상한을 넘으면 가장 오래된 항목부터 버려 최신 꼬리를 남긴다."""
     if max_chars <= 0 or _compact_json_size(payload) <= max_chars:
         return payload
-    for key in ("messages", "rows", "items"):
+    for key in COMPACT_ROW_KEYS:
         rows = payload.get(key)
         if not isinstance(rows, list) or len(rows) <= 1:
             continue
@@ -174,10 +196,32 @@ def _trim_newest_tail(payload: dict[str, Any], max_chars: int) -> dict[str, Any]
     return payload
 
 
+def apply_compact_tail_limit(
+    payload: dict[str, Any], max_chars: int = COMPACT_TAIL_MAX_CHARS
+) -> dict[str, Any]:
+    """성공한 compact 응답의 공통 꼬리 제한.
+
+    messages/rows/items/errors 목록이 있으면 오래된 행부터 버려 최신 꼬리를 남기고(_trim_newest_tail),
+    stdout·stderr·logs 같은 최상위 문자열 필드가 max_chars를 넘으면 최신 꼬리만 남긴다.
+    """
+    if max_chars <= 0 or not isinstance(payload, dict):
+        return payload
+    if any(isinstance(payload.get(key), list) and payload.get(key) for key in COMPACT_ROW_KEYS):
+        _trim_newest_tail(payload, max_chars)
+    for key, value in list(payload.items()):
+        if key == "truncated" or not isinstance(value, str) or len(value) <= max_chars:
+            continue
+        payload[key] = _trim_text_tail(value, max_chars)
+    return payload
+
+
 def compact_action_payload(
-    action_name: str, payload: dict[str, Any], max_chars: int = COMPACT_MUSE_READ_MAX_CHARS
+    action_name: str, payload: dict[str, Any], max_chars: int = COMPACT_TAIL_MAX_CHARS
 ) -> dict[str, Any] | None:
-    """성공한 action 응답을 한 줄 경량 JSON으로 바꾼다. 실패·비성공이면 None(원본 유지)."""
+    """성공한 action 응답을 한 줄 경량 JSON으로 바꾼다. 실패·비성공이면 None(원본 유지).
+
+    성공한 모든 action에 공통 꼬리 상한(apply_compact_tail_limit)을 적용한다.
+    """
     if not isinstance(payload, dict) or payload.get("ok") is not True:
         return None
     if payload.get("exit_code", 0) != 0:
@@ -200,16 +244,14 @@ def compact_action_payload(
             if key in COMPACT_STRIP_FIELDS:
                 continue
             compact.setdefault(key, value)
-        if action_name == "muse-read":
-            _trim_newest_tail(compact, max_chars)
     elif isinstance(stdout, str) and stdout:
-        compact["stdout"] = _trim_text_tail(stdout, max_chars) if action_name == "muse-read" else stdout
+        compact["stdout"] = stdout
     # 성공이어도 비어 있지 않은 stderr는 경고 신호라 버리지 않는다.
     # 단, control-chat-ui 워커의 정상 start/done(ok=True) 정보 로그뿐이면 생략한다.
     stderr = payload.get("stderr")
     if isinstance(stderr, str) and stderr.strip() and not is_benign_worker_stderr(stderr):
         compact["stderr"] = stderr
-    return compact
+    return apply_compact_tail_limit(compact, max_chars)
 
 
 def compact_tool_payload(payload: dict[str, Any]) -> dict[str, Any] | None:
@@ -489,23 +531,35 @@ def make_handler(
         method = req.get("method")
         req_id = req.get("id")
         session_id = handler_self.headers.get("Mcp-Session-Id") or str(uuid.uuid4())
-        # 옵트인 토큰 경량화·도구 그룹 필터. 아무 것도 없으면 기존과 똑같이 전체 응답.
+        # 토큰 경량화 기본 ON·도구 그룹 필터. verbose=true 또는 compact=false면 원본 전체 응답.
         query = parse_qs(urlsplit(handler_self.path).query)
 
         def _query_flag(name: str) -> bool:
             return any(str(v).strip().lower() in COMPACT_TRUE_VALUES for v in query.get(name, []))
 
         def _request_flag(name: str) -> bool:
-            if req.get(name) is True:
-                return True
-            params_obj = req.get("params") if isinstance(req.get("params"), dict) else {}
-            if params_obj.get(name) is True:
-                return True
-            meta = params_obj.get("_meta") if isinstance(params_obj.get("_meta"), dict) else {}
-            return meta.get(name) is True
+            for obj in through_params(name):
+                if obj is True:
+                    return True
+            return False
 
-        compact_opt_in = _query_flag("compact")
+        def _request_flag_false(name: str) -> bool:
+            for obj in through_params(name):
+                if obj is False:
+                    return True
+            return False
+
+        def through_params(name: str) -> list[Any]:
+            params_obj = req.get("params") if isinstance(req.get("params"), dict) else {}
+            meta = params_obj.get("_meta") if isinstance(params_obj.get("_meta"), dict) else {}
+            return [req.get(name), params_obj.get(name), meta.get(name)]
+
         verbose_opt_in = _query_flag("verbose")
+        # 쿼리 compact는 참 값(1/true/yes/on)이 하나라도 있으면 켬(기존 호환),
+        # 참 값 없이 값이 있으면 옵트아웃(0/false/no/off 등)으로 본다.
+        compact_query_values = [str(v).strip().lower() for v in query.get("compact", [])]
+        compact_query_true = any(v in COMPACT_TRUE_VALUES for v in compact_query_values)
+        compact_query_false = bool(compact_query_values) and not compact_query_true
         group_name = (query.get("group") or [""])[0]
 
         def send_rpc(result_obj: dict[str, Any]) -> None:
@@ -579,8 +633,14 @@ def make_handler(
             _reload_if_changed()
             params = req.get("params") if isinstance(req.get("params"), dict) else {}
             tool_name = params.get("name")
-            compact_req = compact_opt_in or _request_flag("compact")
+            # 기본 compact ON. 우선순위: verbose=true(원본) > compact=true(켬) > compact=false(옵트아웃) > 기본 ON.
+            compact_true = compact_query_true or _request_flag("compact")
+            compact_false = compact_query_false or _request_flag_false("compact")
             verbose_req = verbose_opt_in or _request_flag("verbose")
+
+            def _use_compact() -> bool:
+                return not verbose_req and (compact_true or not compact_false)
+
             if isinstance(tool_name, str) and (
                 tool_name in chat_session.CHAT_TOOL_NAMES
                 or tool_name in hermes_session.HERMES_TOOL_NAMES
@@ -592,9 +652,11 @@ def make_handler(
                     value = arguments.pop(control_key, None)
                     if value is True:
                         if control_key == "compact":
-                            compact_req = True
+                            compact_true = True
                         else:
                             verbose_req = True
+                    elif value is False and control_key == "compact":
+                        compact_false = True
                 if (
                     tool_name
                     in (hermes_session.HERMES_TOOL_NAMES | hermes_session.AGENT_TOOL_NAMES)
@@ -626,7 +688,7 @@ def make_handler(
                         "client_ip": handler_self._client_ip(),
                     },
                 )
-                compacted = compact_tool_payload(payload) if compact_req and not verbose_req else None
+                compacted = compact_tool_payload(payload) if _use_compact() else None
                 if compacted is not None:
                     send_rpc(build_compact_rpc_result(compacted))
                 else:
@@ -653,9 +715,11 @@ def make_handler(
                 value = arguments.pop(control_key, None)
                 if value is True:
                     if control_key == "compact":
-                        compact_req = True
+                        compact_true = True
                     else:
                         verbose_req = True
+                elif value is False and control_key == "compact":
+                    compact_false = True
             client = _mcp_client_label(handler_self, session_id)
             caption.running(client, tool_name)
             try:
@@ -664,7 +728,7 @@ def make_handler(
                 caption.disconnected(client)
             is_err = (status_code != 200) or (not payload.get("ok", False))
             compacted = None
-            if compact_req and not verbose_req and not is_err:
+            if _use_compact() and not is_err:
                 compacted = compact_action_payload(action_name, payload)
             if compacted is not None:
                 send_rpc(build_compact_rpc_result(compacted))

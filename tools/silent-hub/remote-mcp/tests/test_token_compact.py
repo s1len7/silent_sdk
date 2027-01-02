@@ -1,4 +1,4 @@
-"""remote-mcp 옵트인 토큰 경량화(compact)·도구 그룹 필터 계약 테스트."""
+"""remote-mcp 토큰 경량화(기본 compact ON·verbose 원본)·도구 그룹 필터 계약 테스트."""
 import http.client
 import importlib.util
 import json
@@ -239,16 +239,24 @@ class RemoteMcpTokenCompactTest(_ServerHarness):
         }
         self._start_server(config)
 
-    def test_default_call_keeps_content_and_structured_content(self):
-        result, _ = self._call("/mcp", "muse_status")
-        self.assertIs(result["isError"], False)
-        self.assertIn("structuredContent", result)
-        payload = result["structuredContent"]
+    def test_default_call_is_compact_and_verbose_returns_full_payload(self):
+        default, _ = self._call("/mcp", "muse_status")
+        self.assertIs(default["isError"], False)
+        # 기본 응답은 compact: content 한 줄 JSON만, structuredContent 없음
+        self.assertEqual(set(default.keys()), {"content", "isError"})
+        parsed = json.loads(default["content"][0]["text"])
+        self.assertEqual(parsed["ok"], True)
+        self.assertEqual(parsed["action"], "muse-status")
+        self.assertEqual(parsed["exit_code"], 0)
+        self.assertNotIn("elapsed_ms", parsed)
+        full, _ = self._call("/mcp?verbose=1", "muse_status")
+        self.assertIn("structuredContent", full)
+        payload = full["structuredContent"]
         self.assertEqual(payload["ok"], True)
         self.assertEqual(payload["exit_code"], 0)
         self.assertIn("elapsed_ms", payload)
         self.assertIn("stderr", payload)
-        self.assertEqual(json.loads(result["content"][0]["text"]), payload)
+        self.assertEqual(json.loads(full["content"][0]["text"]), payload)
 
     def test_default_tools_list_returns_every_tool(self):
         names = self._tools_list("/mcp")
@@ -257,8 +265,12 @@ class RemoteMcpTokenCompactTest(_ServerHarness):
         self.assertGreater(len(names), 5)
 
     def test_compact_success_shrinks_and_drops_noisy_fields(self):
-        full, full_bytes = self._call("/mcp", "muse_status")
-        compact, compact_bytes = self._call("/mcp?compact=1", "muse_status")
+        full, full_bytes = self._call("/mcp?verbose=1", "muse_status")
+        compact, compact_bytes = self._call("/mcp", "muse_status")
+        compat, compat_bytes = self._call("/mcp?compact=1", "muse_status")
+        # 기존 compact=1 호환: 기본 compact 응답과 같다
+        self.assertEqual(compact, compat)
+        self.assertEqual(compact_bytes, compat_bytes)
         self.assertIs(compact["isError"], False)
         # structuredContent 중복 없음
         self.assertNotIn("structuredContent", compact)
@@ -293,9 +305,9 @@ class RemoteMcpTokenCompactTest(_ServerHarness):
         self.assertIn("warning: slow response", parsed["stderr"])
 
     def test_compact_success_drops_benign_worker_log_stderr(self):
-        full, full_bytes = self._call("/mcp", "worker_status")
+        full, full_bytes = self._call("/mcp?verbose=1", "worker_status")
         self.assertEqual(full["structuredContent"]["stderr"], WORKER_BENIGN_STDERR)
-        compact, compact_bytes = self._call("/mcp?compact=1", "worker_status")
+        compact, compact_bytes = self._call("/mcp", "worker_status")
         self.assertNotIn("structuredContent", compact)
         parsed = json.loads(compact["content"][0]["text"])
         self.assertEqual(parsed["ok"], True)
@@ -308,25 +320,28 @@ class RemoteMcpTokenCompactTest(_ServerHarness):
         self.assertLess(compact_bytes, full_bytes * 0.4)
 
     def test_compact_keeps_stderr_when_warning_line_mixed_with_worker_log(self):
-        full, _ = self._call("/mcp", "worker_warn_mixed")
-        compact, _ = self._call("/mcp?compact=1", "worker_warn_mixed")
+        full, _ = self._call("/mcp?verbose=1", "worker_warn_mixed")
+        compact, _ = self._call("/mcp", "worker_warn_mixed")
         parsed = json.loads(compact["content"][0]["text"])
         self.assertIn("warning: slow response", parsed["stderr"])
         self.assertEqual(parsed["stderr"], full["structuredContent"]["stderr"])
 
     def test_compact_keeps_stderr_when_worker_done_ok_false(self):
-        full, _ = self._call("/mcp", "worker_done_false")
-        compact, _ = self._call("/mcp?compact=1", "worker_done_false")
+        full, _ = self._call("/mcp?verbose=1", "worker_done_false")
+        compact, _ = self._call("/mcp", "worker_done_false")
         parsed = json.loads(compact["content"][0]["text"])
         self.assertIn("worker done profile=muse action=status ok=False", parsed["stderr"])
         self.assertEqual(parsed["stderr"], full["structuredContent"]["stderr"])
 
-    def test_verbose_and_default_keep_benign_worker_log_stderr(self):
+    def test_verbose_keeps_benign_worker_log_stderr_while_default_drops_it(self):
         default, _ = self._call("/mcp", "worker_status")
-        self.assertEqual(default["structuredContent"]["stderr"], WORKER_BENIGN_STDERR)
-        verbose, _ = self._call("/mcp?compact=1&verbose=1", "worker_status")
+        self.assertNotIn("stderr", json.loads(default["content"][0]["text"]))
+        verbose, _ = self._call("/mcp?verbose=1", "worker_status")
         self.assertIn("structuredContent", verbose)
         self.assertEqual(verbose["structuredContent"]["stderr"], WORKER_BENIGN_STDERR)
+        compat_verbose, _ = self._call("/mcp?compact=1&verbose=1", "worker_status")
+        self.assertIn("structuredContent", compat_verbose)
+        self.assertEqual(compat_verbose["structuredContent"]["stderr"], WORKER_BENIGN_STDERR)
 
     def test_is_benign_worker_stderr_strict_matching(self):
         self.assertTrue(mod.is_benign_worker_stderr(WORKER_BENIGN_STDERR))
@@ -342,16 +357,18 @@ class RemoteMcpTokenCompactTest(_ServerHarness):
             self.assertFalse(mod.is_benign_worker_stderr(bad), msg=bad)
 
     def test_compact_failure_returns_full_stderr_and_structured_content(self):
-        result, _ = self._call("/mcp?compact=1", "fail_action")
-        self.assertIs(result["isError"], True)
-        self.assertIn("structuredContent", result)
-        payload = result["structuredContent"]
-        self.assertIs(payload["ok"], False)
-        self.assertEqual(payload["exit_code"], 3)
-        self.assertIn("fail-detail-line: disk full", payload["stderr"])
-        self.assertIn("elapsed_ms", payload)
-        self.assertIn("fail-detail-line: disk full", result["content"][0]["text"])
-        self.assertEqual(json.loads(result["content"][0]["text"]), payload)
+        for path in ("/mcp", "/mcp?compact=1"):
+            with self.subTest(path=path):
+                result, _ = self._call(path, "fail_action")
+                self.assertIs(result["isError"], True)
+                self.assertIn("structuredContent", result)
+                payload = result["structuredContent"]
+                self.assertIs(payload["ok"], False)
+                self.assertEqual(payload["exit_code"], 3)
+                self.assertIn("fail-detail-line: disk full", payload["stderr"])
+                self.assertIn("elapsed_ms", payload)
+                self.assertIn("fail-detail-line: disk full", result["content"][0]["text"])
+                self.assertEqual(json.loads(result["content"][0]["text"]), payload)
 
     def test_compact_verbose_override_returns_full_payload(self):
         for path, extra in (
@@ -365,11 +382,21 @@ class RemoteMcpTokenCompactTest(_ServerHarness):
             self.assertIn("focus_before", result["structuredContent"]["stdout"])
 
     def test_compact_request_argument_works_without_query_param(self):
+        default, _ = self._call("/mcp", "muse_status")
+        self.assertNotIn("structuredContent", default)
         result, _ = self._call("/mcp", "muse_status", arguments={"compact": True})
-        self.assertNotIn("structuredContent", result)
+        self.assertEqual(result, default)
         parsed = json.loads(result["content"][0]["text"])
         self.assertEqual(parsed["action"], "muse-status")
         self.assertNotIn("element_count", parsed)
+        for extra in ({"verbose": True}, {"_meta": {"verbose": True}}):
+            with self.subTest(extra=extra):
+                full, _ = self._call("/mcp", "muse_status", extra_params=extra)
+                self.assertIn("structuredContent", full)
+                self.assertIn("elapsed_ms", full["structuredContent"])
+        full_arg, _ = self._call("/mcp", "muse_status", arguments={"verbose": True})
+        self.assertIn("structuredContent", full_arg)
+        self.assertIn("focus_before", full_arg["structuredContent"]["stdout"])
 
     def test_compact_argument_and_count_arg_are_not_rejected(self):
         result, _ = self._call("/mcp", "muse_read", arguments={"count": 3, "compact": True})
@@ -379,12 +406,15 @@ class RemoteMcpTokenCompactTest(_ServerHarness):
         self.assertEqual(parsed["ok"], True)
         self.assertEqual(len(parsed["messages"]), 3)
 
-    def test_compact_false_argument_does_not_break_default_payload(self):
+    def test_compact_false_argument_opts_out_to_full_payload(self):
         result, _ = self._call("/mcp", "muse_status", arguments={"compact": False})
         self.assertIn("structuredContent", result)
+        self.assertEqual(json.loads(result["content"][0]["text"]), result["structuredContent"])
+        query_opt_out, _ = self._call("/mcp?compact=false", "muse_status")
+        self.assertIn("structuredContent", query_opt_out)
 
     def test_muse_read_compact_trims_oldest_and_keeps_newest_tail(self):
-        compact, _ = self._call("/mcp?compact=1", "muse_read", arguments={"count": 20})
+        compact, _ = self._call("/mcp", "muse_read", arguments={"count": 20})
         text = compact["content"][0]["text"]
         parsed = json.loads(text)
         self.assertEqual(parsed["ok"], True)
@@ -394,7 +424,7 @@ class RemoteMcpTokenCompactTest(_ServerHarness):
         self.assertNotIn("msg-000", text)
         self.assertLessEqual(len(text), mod.COMPACT_MUSE_READ_MAX_CHARS + 1500)
 
-        full, _ = self._call("/mcp", "muse_read", arguments={"count": 20})
+        full, _ = self._call("/mcp?verbose=1", "muse_read", arguments={"count": 20})
         stdout_json = json.loads(full["structuredContent"]["stdout"])
         self.assertEqual(len(stdout_json["messages"]), 20)
         self.assertIn("focus_before", stdout_json)
@@ -408,7 +438,10 @@ class RemoteMcpTokenCompactTest(_ServerHarness):
     def test_group_filter_does_not_block_tool_calls(self):
         result, _ = self._call("/mcp?group=core", "muse_status")
         self.assertIs(result["isError"], False)
-        self.assertIn("structuredContent", result)
+        parsed = json.loads(result["content"][0]["text"])
+        self.assertEqual(parsed["action"], "muse-status")
+        full, _ = self._call("/mcp?group=core&verbose=1", "muse_status")
+        self.assertIn("structuredContent", full)
 
     def test_chat_tool_failure_stays_full_in_compact_mode(self):
         result, _ = self._call(
@@ -434,7 +467,19 @@ class RemoteMcpRealInventoryGroupTest(_ServerHarness):
         "git_status",
         "git_pull",
     }
-    CORE = {"status", "git_status", "git_pull", "relay_health", "bridge_restart"}
+    CORE = {
+        "status",
+        "git_status",
+        "git_pull",
+        "relay_health",
+        "bridge_restart",
+        "batch_status",
+        "hub_status",
+        "webhook_status",
+        "git_log_short",
+        "tailscale_status",
+        "ports_check",
+    }
     CHAT = {
         "kakao_list_rooms",
         "kakao_send",
@@ -462,11 +507,20 @@ class RemoteMcpRealInventoryGroupTest(_ServerHarness):
 
     def test_default_inventory_has_all_existing_tools(self):
         names = self._tools_list("/mcp")
-        self.assertEqual(len(names), 35)
-        self.assertEqual(len(set(names)), 35)
+        self.assertEqual(len(names), 41)
+        self.assertEqual(len(set(names)), 41)
         self.assertTrue(self.MUSE <= set(names))
         self.assertTrue(self.CORE <= set(names))
         self.assertTrue(self.CHAT <= set(names))
+        for new_tool in (
+            "batch_status",
+            "hub_status",
+            "webhook_status",
+            "git_log_short",
+            "tailscale_status",
+            "ports_check",
+        ):
+            self.assertIn(new_tool, names)
 
     def test_group_filters_match_real_inventory(self):
         self.assertEqual(set(self._tools_list("/mcp?group=muse")), self.MUSE)
