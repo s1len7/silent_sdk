@@ -15,6 +15,8 @@ DEFAULT_ALLOW_TOOLS = ("read_file", "list_dir", "grep_search")
 DEFAULT_ASK_TOOLS = ("write_file", "patch", "shell_write")
 DEFAULT_DENY_TOOLS = ("rm_rf_root", "exfiltrate_env")
 DEFAULT_TTL_SEC = 300
+# 종료(허용·거부·만료)된 승인 레코드는 만료 시각에서 이만큼 지나면 저장소에서 지운다.
+COMPLETED_RETENTION_SEC = 3600
 
 
 def _iso_from_epoch(epoch: float) -> str:
@@ -116,12 +118,18 @@ class ApprovalConflictError(Exception):
 class ApprovalStore:
     """스레드 안전 비동기 승인 대기·결정 저장소."""
 
-    def __init__(self, policy: ToolPolicy | None = None, clock=time.time):
+    def __init__(
+        self,
+        policy: ToolPolicy | None = None,
+        clock=time.time,
+        retention_sec: float = COMPLETED_RETENTION_SEC,
+    ):
         self.policy = policy or ToolPolicy()
         self._clock = clock
         self._lock = threading.Lock()
         self._records: dict[str, ApprovalRecord] = {}
         self._events: dict[str, threading.Event] = {}
+        self._retention_sec = max(0.0, float(retention_sec))
 
     def _expire_locked(self, now: float) -> None:
         for rec in self._records.values():
@@ -130,6 +138,14 @@ class ApprovalStore:
                 event = self._events.get(rec.id)
                 if event is not None:
                     event.set()
+        stale_ids = [
+            rec.id
+            for rec in self._records.values()
+            if rec.status != "pending" and now >= rec.expires_at + self._retention_sec
+        ]
+        for approval_id in stale_ids:
+            self._records.pop(approval_id, None)
+            self._events.pop(approval_id, None)
 
     def create(
         self,
