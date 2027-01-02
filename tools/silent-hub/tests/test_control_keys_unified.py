@@ -244,18 +244,18 @@ class CanonicalControlKeysTest(unittest.TestCase):
                              order[(i - 1) % len(order)], view)
             self.assertEqual(tui_keys.common_view_target("3", None, view), "storage", view)
 
-    def test_common_view_target_guards_and_m11_grid(self):
+    def test_common_view_target_guards_and_shell_focus_uniformity(self):
         kb = {"prevView": "left", "nextView": "right"}
         self.assertEqual(tui_keys.common_view_target("left", kb, "services"), "nexus")
         self.assertEqual(tui_keys.common_view_target("shift+right", kb, "services"), "storage")
         self.assertEqual(tui_keys.common_view_target("2", kb, "settings"), "services")
-        # M11: 좌우 화살표는 그리드 이동, Shift+화살표·Tab·숫자는 탭 전환
-        self.assertIsNone(tui_keys.common_view_target("left", kb, "m11", m11_grid=True))
-        self.assertIsNone(tui_keys.common_view_target("right", kb, "m11", m11_grid=True))
-        self.assertEqual(tui_keys.common_view_target("shift+right", kb, "m11", m11_grid=True), "macros")
-        self.assertEqual(tui_keys.common_view_target("tab", kb, "m11", m11_grid=True), "macros")
-        self.assertEqual(tui_keys.common_view_target("9", kb, "m11", m11_grid=True), "m11")
-        # 입력·모달 가드
+        # Shell 포커스: M11도 다른 탭과 똑같이 ←/→·Tab·숫자가 탭을 바꾼다(탭별 예외 0)
+        self.assertEqual(tui_keys.common_view_target("left", kb, "m11"), "scrcpy")
+        self.assertEqual(tui_keys.common_view_target("right", kb, "m11"), "macros")
+        self.assertEqual(tui_keys.common_view_target("shift+right", kb, "m11"), "macros")
+        self.assertEqual(tui_keys.common_view_target("tab", kb, "m11"), "macros")
+        self.assertEqual(tui_keys.common_view_target("9", kb, "m11"), "m11")
+        # Inner 포커스·입력·모달 가드
         for key in ("tab", "shift+tab", "left", "right", "3"):
             self.assertIsNone(tui_keys.common_view_target(key, kb, "m11", blocked=True), key)
         # 사용자 지정 전환키(h/l)도 같은 디스패처가 읽는다
@@ -290,7 +290,7 @@ class TabSwitchEveryTabTest(ControlKeyLoopHarness):
         for view in order:
             with self.subTest(view=view):
                 nxt = order[(order.index(view) + 1) % len(order)]
-                right_key = "shift+right" if view == "m11" else "right"
+                right_key = "right"
                 steps = [("click", view), ("key", right_key), ("key", "3"),
                          ("key", "esc"), ("key", "q")]
                 views = self._views(self._run_loop(steps))
@@ -299,11 +299,34 @@ class TabSwitchEveryTabTest(ControlKeyLoopHarness):
                 self.assertEqual(views[3], "storage", views[:6])
                 self.assertEqual(views[4], "services", views[:6])
 
-    def test_m11_left_right_stay_in_grid_and_shift_arrow_switches_tab(self):
-        views = self._views(self._run_loop([
-            ("click", "m11"), ("key", "left"), ("key", "right"),
-            ("key", "shift+right"), ("key", "esc"), ("key", "q")]))
-        self.assertEqual(views[1:6], ["m11", "m11", "m11", "macros", "services"], views[:7])
+    def test_m11_two_level_focus_shell_then_inner_then_shell(self):
+        frames = self._run_loop([
+            ("click", "m11"),      # 1: Shell
+            ("key", "left"),       # 2: Shell ← → scrcpy
+            ("key", "right"),      # 3: m11 (Shell)
+            ("key", "enter"),      # 4: Inner 진입
+            ("key", "right"),      # 5: Inner 안에서 그리드 이동(탭 유지)
+            ("key", "esc"),        # 6: Inner → Shell
+            ("key", "left"),       # 7: Shell ← → scrcpy
+            ("key", "esc"),        # 8: Services
+            ("key", "q")])         # 종료
+        views = self._views(frames)
+        self.assertEqual(views[1], "m11")
+        self.assertEqual(views[2], "scrcpy")
+        self.assertEqual(views[3], "m11")
+        self.assertEqual(views[4], "m11")
+        self.assertEqual(views[5], "m11")
+        self.assertEqual(views[6], "m11")
+        self.assertEqual(views[7], "scrcpy")
+        # 모드 표시: Shell은 조작 진입 안내, Inner는 탭 이름·허브 복귀 안내
+        self.assertIn("SHELL", frames[1])
+        self.assertIn("[Enter] 조작 진입", frames[1])
+        self.assertNotIn("[F1] 도움말", frames[1])
+        self.assertIn("M11 · [Esc] 허브로", frames[4])
+        self.assertIn("[F1] 도움말", frames[4])
+        # Esc로 Inner를 나오면 다시 Shell 표시가 돌아온다
+        self.assertIn("SHELL", frames[6])
+        self.assertNotIn("[F1] 도움말", frames[6])
 
 
 class RefreshEveryTabTest(ControlKeyLoopHarness):
@@ -397,8 +420,10 @@ class RefreshEveryTabTest(ControlKeyLoopHarness):
 
         with mock.patch.object(tui_page, "m11_listing", side_effect=counting):
             frames = self._run_loop([
-                ("click", "m11"), ("key", "r"), ("key", "esc"), ("key", "q")])
+                ("click", "m11"), ("key", "enter"), ("key", "r"),
+                ("key", "esc"), ("key", "esc"), ("key", "q")])
         self.assertEqual(_active_view(frames[1]), "m11")
+        self.assertEqual(_active_view(frames[3]), "m11")
         self.assertGreaterEqual(len(calls), 2, calls)
 
     def test_settings_r_reloads_values_from_config(self):
@@ -424,8 +449,8 @@ class RefreshEveryTabTest(ControlKeyLoopHarness):
         self.assertIn("Code rain   OFF", frames[2])
         self.assertIn("설정 새로고침", frames[2])
         # footer도 공통 키(r 새로고침·Esc/q)를 실제 동작대로 안내한다
-        self.assertIn("r 새로고침", frames[2])
-        self.assertIn("Esc/q Services", frames[2])
+        self.assertIn("[R] 새로고침", frames[2])
+        self.assertIn("[Esc/q] Services", frames[2])
 
     def test_settings_r_reloads_voice_and_keybindings(self):
         holder = {}
@@ -613,47 +638,56 @@ class InputAndModalGuardTest(ControlKeyLoopHarness):
 
     def test_m11_op_modal_blocks_tab_and_arrows(self):
         frames = self._run_loop([
-            ("click", "m11"), ("key", "K"),
+            ("click", "m11"), ("key", "enter"), ("key", "K"),
             ("key", "tab"), ("key", "shift+tab"), ("key", "right"), ("key", "3"),
-            ("key", "esc"), ("key", "esc"), ("key", "q")])
-        for i in range(1, 7):
+            ("key", "esc"), ("key", "esc"), ("key", "esc"), ("key", "q")])
+        for i in range(1, 8):
             self.assertEqual(_active_view(frames[i]), "m11", (i, self._views(frames)))
-        self.assertIn("대상 경로", frames[6])
-        self.assertIn("3▏", frames[6])
-        self.assertIn("취소", frames[7])
+        self.assertIn("대상 경로", frames[7])
+        self.assertIn("3▏", frames[7])
+        self.assertIn("취소", frames[8])
+        # 모달을 닫은 뒤 Esc 한 번은 Inner → Shell, 다음 Esc는 Services 복귀
+        self.assertIn("[Enter] 조작 진입", frames[9])
+        self.assertEqual(_active_view(frames[10]), "services")
 
     def test_m11_help_overlay_blocks_shift_arrow_switch(self):
         frames = self._run_loop([
-            ("click", "m11"), ("key", "f1"),
+            ("click", "m11"), ("key", "enter"), ("key", "f1"),
             ("key", "tab"), ("key", "shift+right"), ("key", "right"), ("key", "3"),
-            ("key", "esc"), ("key", "esc"), ("key", "q")])
-        for i in range(1, 7):
+            ("key", "esc"), ("key", "esc"), ("key", "esc"), ("key", "q")])
+        for i in range(1, 10):
             self.assertEqual(_active_view(frames[i]), "m11", (i, self._views(frames)))
-        self.assertEqual(_active_view(frames[8]), "services")
+        self.assertIn("Help · M11 키 안내", frames[3])
+        # 1st Esc: 도움말 닫기, 2nd Esc: Inner→Shell, 3rd Esc: Services
+        self.assertIn("M11 · [Esc] 허브로", frames[8])
+        self.assertIn("SHELL", frames[9])
+        self.assertEqual(_active_view(frames[10]), "services")
 
     def test_m11_search_mode_blocks_shift_arrow_switch(self):
         frames = self._run_loop([
-            ("click", "m11"), ("key", "/"),
+            ("click", "m11"), ("key", "enter"), ("key", "/"),
             ("key", "tab"), ("key", "shift+right"), ("key", "a"),
-            ("key", "esc"), ("key", "esc"), ("key", "q")])
-        for i in range(1, 7):
+            ("key", "esc"), ("key", "esc"), ("key", "esc"), ("key", "q")])
+        for i in range(1, 9):
             self.assertEqual(_active_view(frames[i]), "m11", (i, self._views(frames)))
-        self.assertEqual(_active_view(frames[7]), "services")
+        # 1st Esc: 찾기 입력 종료, 2nd Esc: Inner→Shell, 3rd Esc: Services
+        self.assertIn("SHELL", frames[8])
+        self.assertEqual(_active_view(frames[9]), "services")
 
     def test_m11_agent_prompt_tab_cycles_alias_without_switching_tab(self):
         agents = {"bridge": True, "default": "a",
                   "agents": [{"alias": "a", "id": "a"}, {"alias": "b", "id": "b"}]}
         with mock.patch.object(tui, "m11_list_agents", return_value=agents):
             frames = self._run_loop([
-                ("click", "m11"), ("key", "e"), ("key", "tab"),
-                ("key", "esc"), ("key", "esc"), ("key", "q")])
+                ("click", "m11"), ("key", "enter"), ("key", "e"), ("key", "tab"),
+                ("key", "esc"), ("key", "esc"), ("key", "esc"), ("key", "q")])
         self.assertEqual(_active_view(frames[1]), "m11")
-        self.assertEqual(_active_view(frames[2]), "m11")
-        self.assertIn("에이전트[a]", frames[2])
-        # 모달 안 Tab은 공통 탭 전환이 아니라 에이전트 별칭 순환이다
         self.assertEqual(_active_view(frames[3]), "m11")
-        self.assertIn("에이전트[b]", frames[3])
-        self.assertEqual(_active_view(frames[5]), "services")
+        self.assertIn("에이전트[a]", frames[3])
+        # 모달 안 Tab은 공통 탭 전환이 아니라 에이전트 별칭 순환이다
+        self.assertEqual(_active_view(frames[4]), "m11")
+        self.assertIn("에이전트[b]", frames[4])
+        self.assertEqual(_active_view(frames[7]), "services")
 
     def test_nexus_focused_input_keeps_digits_arrows_and_q(self):
         frames = self._run_loop([
@@ -693,6 +727,56 @@ class InputAndModalGuardTest(ControlKeyLoopHarness):
         self.assertIn("필터 해제", frames[5])
 
 
+class M11ShellGateAndHelpOverlayTest(ControlKeyLoopHarness):
+    def test_m11_shell_ignores_tab_keys_until_enter(self):
+        frames = self._run_loop([
+            ("click", "m11"), ("key", "K"), ("key", "/"), ("key", "f1"),
+            ("key", "enter"), ("key", "f1"), ("key", "esc"), ("key", "esc"),
+            ("key", "q"), ("key", "q")])
+        self.assertEqual(_active_view(frames[1]), "m11")
+        for i in (2, 3, 4):
+            self.assertEqual(_active_view(frames[i]), "m11")
+            self.assertNotIn("대상 경로", frames[i])
+            self.assertNotIn("Help · M11 키 안내", frames[i])
+        # Enter로 Inner에 들어가면 M11 전용 키(F1 도움말)가 동작한다
+        self.assertEqual(_active_view(frames[5]), "m11")
+        self.assertNotIn("Help · M11 키 안내", frames[5])
+        self.assertIn("Help · M11 키 안내", frames[6])
+        # Esc: 도움말 닫기 → Inner, 다시 Esc: Shell
+        self.assertIn("M11 · [Esc] 허브로", frames[7])
+        self.assertIn("SHELL", frames[8])
+
+    def test_question_mark_opens_full_key_hint_overlay_and_closes(self):
+        frames = self._run_loop([
+            ("click", "services"), ("key", "?"), ("key", "?"), ("key", "q")])
+        self.assertEqual(_active_view(frames[1]), "services")
+        self.assertIn("전체 키 안내", frames[2])
+        self.assertIn("[Esc/Q] 종료", frames[2])
+        self.assertIn("[U] 업데이트", frames[2])
+        # 같은 키를 다시 눌러 닫으면 원래 Services 화면으로 돌아온다
+        self.assertNotIn("전체 키 안내", frames[3])
+        self.assertIn("[서비스 제어]", frames[3])
+
+    def test_question_mark_overlay_on_storage_lists_storage_keys(self):
+        class FakeRepoMod:
+            @staticmethod
+            def fmt(n):
+                return f"{n}B"
+
+            @staticmethod
+            def scan(root):
+                return (1000, {"tools": (900, {}), "(files)": (100, {})})
+
+        with mock.patch.object(tui, "_load_repo_size_module", return_value=FakeRepoMod()):
+            frames = self._run_loop([
+                ("click", "storage"), ("key", "?"), ("key", "esc"), ("key", "q"),
+                ("key", "q")])
+        self.assertIn("전체 키 안내", frames[2])
+        self.assertIn("[G] .git", frames[2])
+        self.assertIn("[T] 정렬", frames[2])
+        self.assertNotIn("전체 키 안내", frames[3])
+
+
 class FooterConsistencyTest(unittest.TestCase):
     def test_footers_advertise_actual_control_keys(self):
         services_hint = tui_pages.page_hint("services", web=False, width=120)
@@ -706,26 +790,27 @@ class FooterConsistencyTest(unittest.TestCase):
 
         macros_plain = tui.ANSI_RE.sub("", tui_macros.render_macros_frame(
             {"available": True, "macros": []}, width=120, height=20, color=False))
-        self.assertIn("r 새로고침", macros_plain)
-        self.assertIn("Esc/q 복귀", macros_plain)
+        self.assertIn("[R] 새로고침", macros_plain)
+        self.assertIn("[Esc/q] 복귀", macros_plain)
         self.assertIn("W/S", macros_plain)
 
         settings_plain = tui.ANSI_RE.sub("", tui.render_settings_frame(
             width=120, height=20, color=False))
-        self.assertIn("r 새로고침", settings_plain)
-        self.assertIn("Esc/q Services", settings_plain)
+        self.assertIn("[R] 새로고침", settings_plain)
+        self.assertIn("[Esc/q] Services", settings_plain)
         self.assertIn("W/S", settings_plain)
 
         repo_plain = tui.ANSI_RE.sub("", tui.render_repo_size_frame(
             (1000, {"tools": (900, {}), "(files)": (100, {})}),
             repo_name="demo", fmt_fn=lambda n: f"{n}B", width=140, height=20))
-        self.assertIn("[r] 스캔", repo_plain)
+        self.assertIn("[R] 스캔", repo_plain)
         self.assertIn("[Esc/q] Services", repo_plain)
         self.assertIn("W/S", repo_plain)
 
         m11_items = dict(__import__("tui_m11").M11_MENU_ITEMS)
         self.assertEqual(m11_items.get("r"), "새로고침")
-        self.assertEqual(m11_items.get("Esc/Alt+X"), "복귀")
+        self.assertEqual(m11_items.get("Esc"), "허브로")
+        self.assertEqual(m11_items.get("Alt+X"), "나가기")
 
 
 if __name__ == "__main__":

@@ -5,7 +5,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from tui_style import _clamp_size, _clip
+from tui_keys import format_key_hints
+from tui_style import _clamp_size, _clip, _clip_ellipsis
 
 
 def _load_repo_size_module():
@@ -74,6 +75,7 @@ def render_repo_size_frame(
     width=78,
     height=24,
     message="",
+    help_lines=None,
 ):
     """Render an ncdu-style drilldown frame for repository size.
 
@@ -101,6 +103,16 @@ def render_repo_size_frame(
     status_str = "Scanning..." if scanning else (f"ERR: {error}" if error else f"sort:{sort_by}")
     lines.append(_clip(f" Path: {path_str}   [{status_str}]", inner_w))
 
+    if help_lines is not None:
+        # ? 도움말 오버레이: 정본 표의 전체 키 안내를 폭에 맞춰 보여 준다.
+        lines.append(_clip(" 전체 키 안내 — [?] 또는 Esc 닫기", inner_w))
+        for ln in help_lines:
+            lines.append(_clip_ellipsis("  " + str(ln), inner_w))
+        while len(lines) < height - 1:
+            lines.append("")
+        lines.append("─" * inner_w)
+        return "\n".join(lines[:height])
+
     body_h = max(3, height - 5)
     start = 0
     if selected >= body_h:
@@ -127,11 +139,5 @@ def render_repo_size_frame(
     while len(lines) < height - 2:
         lines.append("")
     lines.append("─" * inner_w)
-    if inner_w >= 107:
-        hint = " [W/S·↑↓·jk] 이동  [Enter/l] 열기  [Bksp/h] 상위  [←→] 화면  [g] .git  [t] 정렬  [r] 스캔  [Esc/q] Services"
-    elif inner_w >= 86:
-        hint = " [W/S·↑↓·jk] 이동 [Enter] 열기 [Bksp] 상위 [g] .git [t] 정렬 [r] 스캔 [Esc/q] Services"
-    else:
-        hint = "[↑↓] 이동 [Enter] 열기 [Bksp] 상위 [g] .git [t] 정렬 [r] 스캔 [Esc/q] Services"
-    lines.append(_clip(message or hint, inner_w))
+    lines.append(_clip_ellipsis(message or format_key_hints("storage", "shell", width=inner_w), inner_w))
     return "\n".join(lines)

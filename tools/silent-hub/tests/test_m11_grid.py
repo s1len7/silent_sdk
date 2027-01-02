@@ -246,7 +246,7 @@ class M11NormalizeKeyTest(unittest.TestCase):
         lines = tui_m11.m11_help_lines(80)
         joined = " ".join(lines)
         for key, label in tui_m11.M11_MENU_ITEMS:
-            self.assertIn("%s=%s" % (key, label), joined)
+            self.assertIn("[%s] %s" % (key, label), joined)
         for line in lines:
             self.assertLessEqual(tui._disp_width(line), 80)
         self.assertIn(("e", "에이전트"), tui_m11.M11_MENU_ITEMS)
@@ -270,12 +270,12 @@ class M11GridRenderTest(unittest.TestCase):
                 self.assertNotIn("Right", plain)
                 self.assertIn("M11 · WRITE", plain)
                 self.assertIn("M11 · Mdir III", plain)
-                self.assertIn("F1=도움말", plain)
-                self.assertIn("F10=MCD", plain)
+                self.assertIn("[F1] 도움말", plain)
+                self.assertIn("[F10] MCD", plain)
                 if width >= 78:
-                    self.assertIn("F11=QCD", plain)
-                    self.assertIn("F12=메뉴", plain)
-                    self.assertIn("Alt+X=나가기", plain)
+                    self.assertIn("[F11] QCD", plain)
+                    self.assertIn("[F12] 메뉴", plain)
+                    self.assertIn("[Alt+X] 나가기", plain)
                 self.assertIn("file00", plain)
                 # 드라이브 버튼은 목록 끝(필요하면 다음 페이지)에 붙는다
                 drive_frame = tui.render_m11_frame(listing, width=width, height=height,
@@ -334,7 +334,7 @@ class M11GridRenderTest(unittest.TestCase):
                                      help_lines=tui_m11.m11_help_lines(90), help_offset=0)
         plain = _plain(frame)
         self.assertIn("Help · M11 키 안내", plain)
-        self.assertIn("e=에이전트", plain)
+        self.assertIn("[e] 에이전트", plain)
         self.assertIn("Esc/F1", plain)
         self.assertEqual(len(frame.split("\n")), 20)
 
@@ -433,7 +433,7 @@ class M11GridWiringTest(unittest.TestCase):
         for needle in (
             "normalize_m11_key", "m11_display_items", "m11_grid_move", "m11_drive_step",
             "m11_help_lines", "m11_roots_match", "_sync_m11_isig", "termios.ISIG",
-            "m11_grid=m11_view", "common_view_target",
+            "inner_focus", "common_view_target", "focus_mode=",
             'key in ("[", "]")', 'action == "quit"', 'action == "help"',
             'if entry.get("is_drive"):', 'switch_m11_root(chosen=entry.get("root_path"))',
             "root_gen", "common_view_target",

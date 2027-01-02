@@ -138,8 +138,8 @@ class MessageVisibilityTest(TuiLoopHarness):
 
     def test_m11_notice_message_is_rendered(self):
         with mock.patch.object(tui, "find_m11_launcher", return_value=None):
-            frames = self._run_loop([("click", "m11"), ("key", "b"),
-                                     ("key", "esc"), ("key", "q")])
+            frames = self._run_loop([("click", "m11"), ("key", "enter"), ("key", "b"),
+                                     ("key", "esc"), ("key", "esc"), ("key", "q")])
         self.assertTrue(any("M11 · WRITE" in f for f in frames))
         self.assertTrue(any("외부 m11을 찾을 수 없습니다" in f and "M11 · WRITE" in f
                             for f in frames), "M11 안내(notice)가 화면에 보이지 않는다")

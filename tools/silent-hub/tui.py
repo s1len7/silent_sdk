@@ -21,6 +21,7 @@ from tui_keys import (
     KO_TO_EN_KEY,
     _canonical_key,
     common_view_target,
+    hint_help_lines,
     is_back_or_quit,
     is_control_key,
     list_step,
@@ -774,6 +775,7 @@ def run_tui(config_path, macros_config=None):
     query = ""
     filtering = False
     show_logs = False
+    help_open = False  # ? 도움말 오버레이(정본 키 힌트 전체 보기)
     screensaver = False
     nexus = True  # 첫 화면은 Nexus
     settings_view = False
@@ -799,6 +801,7 @@ def run_tui(config_path, macros_config=None):
     repo_lock = threading.Lock()
     # M11 탭(터미널 단일 창 다중 열 그리드): 웹 M11 탭과 같은 tui_page.m11_listing()을 쓴다
     m11_view = False
+    inner_focus = False  # M11 두 단계 포커스: False=Shell(허브 전환), True=Inner(탭 내부 조작)
     m11_path = ""
     m11_sort = "name"
     m11_reverse = False
@@ -1252,9 +1255,11 @@ def run_tui(config_path, macros_config=None):
         nonlocal nexus, screensaver, storage_view, m11_view, macros_view, settings_view, page_view
         nonlocal m11_cursor, ss_frame, nexus_minimized, nexus_focused, chat_drag_active
         nonlocal macros_confirm_apply, macros_message, page_selected, page_message, page_checked
-        nonlocal page_pair_mode, page_pair_input
+        nonlocal page_pair_mode, page_pair_input, inner_focus, help_open
         nonlocal message
         chat_drag_active = False
+        inner_focus = False  # 탭을 옮기면 항상 Shell 포커스로 돌아간다
+        help_open = False
         view_name = APP_SHELL_VIEW_ALIASES.get(view_name, view_name)
         nexus = view_name == "nexus"
         screensaver = view_name == "screensaver"
@@ -1677,6 +1682,12 @@ def run_tui(config_path, macros_config=None):
             if now_mono - last_ime_check >= 0.5:
                 ime_lang = _detect_ime_lang(ime_lang)
                 last_ime_check = now_mono
+            render_tab = (page_view or ("storage" if storage_view
+                                        else "macros" if macros_view
+                                        else "settings" if settings_view
+                                        else "m11" if m11_view else "services"))
+            help_lines = (hint_help_lines(render_tab, "shell", width=max(8, vw - 4))
+                          if help_open and not m11_view else None)
             if storage_view:
                 with repo_lock:
                     r_tree, r_scan, r_err, r_mod = repo_tree, repo_scanning, repo_error, repo_mod
@@ -1693,6 +1704,7 @@ def run_tui(config_path, macros_config=None):
                     width=vw,
                     height=main_body_h,
                     message=message,
+                    help_lines=help_lines,
                 )
                 main_view = "storage"
             elif page_view:
@@ -1731,12 +1743,14 @@ def run_tui(config_path, macros_config=None):
                                              filtering=filtering, log_lines=logs,
                                              show_logs=show_logs, sys_info=sys_info,
                                              ime_lang=ime_lang, full_status=status,
-                                             loading=page_loading, loading_frame=loading_frame)
+                                             loading=page_loading, loading_frame=loading_frame,
+                                             help_lines=help_lines)
                 else:
                     body = render_page_frame(page_view, page_status, width=vw, height=main_body_h,
                                              theme=active_theme, selected=page_selected,
                                              message=message or page_notice, checked=page_checked_marks,
-                                             loading=page_loading, loading_frame=loading_frame)
+                                             loading=page_loading, loading_frame=loading_frame,
+                                             help_lines=help_lines)
                 main_view = page_view
             elif macros_view:
                 body = render_macros_frame(
@@ -1749,6 +1763,7 @@ def run_tui(config_path, macros_config=None):
                     message=macros_message or message,
                     error=macros_error,
                     theme=active_theme,
+                    help_lines=help_lines,
                 )
                 main_view = "macros"
             elif settings_view:
@@ -1763,6 +1778,7 @@ def run_tui(config_path, macros_config=None):
                     selected=settings_selected,
                     capture=settings_capture,
                     message=message,
+                    help_lines=help_lines,
                 )
                 main_view = "settings"
             elif m11_view:
@@ -1794,6 +1810,7 @@ def run_tui(config_path, macros_config=None):
                     current_root=m11_ext["root"],
                     help_lines=m11_help_lines(vw) if m11_ext.get("help") else None,
                     help_offset=m11_ext.get("help_offset", 0),
+                    focus_mode="inner" if inner_focus else "shell",
                 )
                 main_view = "m11"
             else:
@@ -1806,7 +1823,8 @@ def run_tui(config_path, macros_config=None):
                                          message=message or page_message, update_info=update_info,
                                          query=query, filtering=filtering, log_lines=logs,
                                          show_logs=show_logs, sys_info=sys_info,
-                                         ime_lang=ime_lang, full_status=status)
+                                         ime_lang=ime_lang, full_status=status,
+                                         help_lines=help_lines)
                 main_view = "services"
             frame = _wrap_shell(main_view, body, vw, vh, VOICE_STATES[voice_state_idx])
             _write_frame(frame, main_view, (vw, vh))
@@ -1865,9 +1883,9 @@ def run_tui(config_path, macros_config=None):
                 or m11_ext.get("preview") is not None
                 or m11_ext.get("help")
                 or m11_ext.get("search_mode"))
-            controls_blocked = bool(page_pair_mode or m11_modal)
+            controls_blocked = bool(page_pair_mode or m11_modal or (m11_view and inner_focus))
             target_view = common_view_target(key, keybindings, cur_view,
-                                             m11_grid=m11_view, blocked=controls_blocked)
+                                             blocked=controls_blocked)
             if target_view is not None:
                 apply_view(target_view)
                 continue
@@ -1877,6 +1895,15 @@ def run_tui(config_path, macros_config=None):
                 if tab_view:
                     _switch_tab_view(tab_view)
                     continue
+            if help_open:
+                # ? 도움말 오버레이에서는 닫기키만 받는다.
+                if is_control_key(key, "back") or key == "?" or is_back_or_quit(key):
+                    help_open = False
+                continue
+            if key == "?" and not m11_view and not page_pair_mode:
+                # 폭이 좁아 힌트에서 생략된 키까지 전체 안내를 보여 준다(M11은 F1 도움말).
+                help_open = True
+                continue
             if settings_view:
                 step = list_step(key)
                 if is_back_or_quit(key):
@@ -2021,6 +2048,17 @@ def run_tui(config_path, macros_config=None):
                     continue
                 continue
             if m11_view:
+                if not inner_focus:
+                    # Shell 포커스: 허브 전환키(←/→·Tab/Shift+Tab·1-9)는 위 공통 디스패처가 처리하고,
+                    # 여기서는 Enter(Inner 조작 진입)와 Esc/q(Services 복귀)만 받는다.
+                    if is_control_key(key, "enter"):
+                        inner_focus = True
+                        m11_ext["notice"] = ""
+                        continue
+                    if is_back_or_quit(key):
+                        apply_view("services")
+                        continue
+                    continue
                 entries = (m11_listing_data or {}).get("entries") or []
                 roots = load_m11_roots()
                 # 커서는 목록 항목 + 끝에 붙은 드라이브 버튼([-A-] …)을 함께 가리킨다
@@ -2215,7 +2253,9 @@ def run_tui(config_path, macros_config=None):
                         m11_ext["search"] = ""
                         m11_ext["search_mode"] = False
                         continue
-                    apply_view("services")
+                    # 모달·오버레이가 모두 닫혔을 때 Esc는 Inner → Shell 포커스로 돌아간다.
+                    inner_focus = False
+                    m11_ext["notice"] = "SHELL 포커스 · ←/→ 탭 전환, Enter 조작 진입"
                     continue
                 # 디코더 토큰(Alt+문자·F1/F10~F12)을 M11 논리 동작으로 정규화한다
                 action = normalize_m11_key(key)

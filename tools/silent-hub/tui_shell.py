@@ -8,6 +8,7 @@ import datetime
 
 import core
 
+from tui_keys import format_key_hints
 from tui_style import (
     _bg_fg_code,
     _box_line,
@@ -15,6 +16,7 @@ from tui_style import (
     _c,
     _clamp_size,
     _clip,
+    _clip_ellipsis,
     _disp_width,
     _fg_code,
     _pad,
@@ -31,7 +33,7 @@ SETTINGS_ROWS = ("theme", "rain", "voice", "prevView", "nextView")
 
 def render_settings_frame(width=78, height=24, *, theme=None, theme_name=None,
                           rain=True, voice_backend="", keybindings=None, color=None,
-                          selected=0, capture=None, message=""):
+                          selected=0, capture=None, message="", help_lines=None):
     """TUI Settings 탭: W/S·↑/↓·j/k 선택, Enter/Space 변경, r 새로고침, Esc/q Services.
 
     message가 있으면 값 목록 아래 안내 줄로 보여 준다(변경·실패 알림).
@@ -51,13 +53,18 @@ def render_settings_frame(width=78, height=24, *, theme=None, theme_name=None,
     ]
     rows = [("> " if i == selected else "  ") + v for i, v in enumerate(values)]
     rows += [""]
-    if message:
-        rows.append(str(message))
-    rows.append("W/S·↑/↓·j/k 선택 · Enter/Space 변경 · r 새로고침 · Esc/q Services"
-                + (" · 새 키를 누르세요" if capture else ""))
+    if help_lines is not None:
+        # ? 도움말 오버레이: 정본 표의 전체 키 안내를 폭에 맞춰 보여 준다.
+        rows.append("전체 키 안내 — [?] 또는 Esc 닫기")
+        rows += [str(ln) for ln in help_lines]
+    else:
+        if message:
+            rows.append(str(message))
+        hint = format_key_hints("settings", "shell", width=inner_w)
+        rows.append(hint + (" · 새 키를 누르세요" if capture else ""))
     lines = [_box_rule("╭", "─", "╮", inner_w, color_on, border_code)]
     for row in rows:
-        lines.append(_box_line(_clip(row, inner_w), inner_w, color_on, border_code))
+        lines.append(_box_line(_clip_ellipsis(row, inner_w), inner_w, color_on, border_code))
     while len(lines) < height - 1:
         lines.append(_box_line("", inner_w, color_on, border_code))
     lines.append(_box_rule("╰", "─", "╯", inner_w, color_on, border_code))
