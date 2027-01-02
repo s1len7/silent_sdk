@@ -27,7 +27,8 @@ Linux CI의 단위·정적 테스트로는 확인할 수 없는 Windows 11 실�
 ### 사전 조건
 
 - 트레이(`silent-hub` 예약 작업)가 실행 중이고, TUI 창은 닫혀 있어야 합니다(Services 탭에서 `Esc`/`q`로 종료하거나 콘솔 창을 닫습니다).
-- 모니터가 2대 이상이면 1번(주 모니터)의 **작업 영역(WorkingArea: 작업 표시줄을 뺀 영역)**이 기준입니다.
+- 모니터가 2대 이상이면 1번(주 모니터)의 **작업 영역(rcWork: 작업 표시줄을 뺀 영역)**이 기준입니다. 작업 영역은 WinForms `WorkingArea`가 아니라 Win32 `MonitorFromPoint({0,0}, MONITOR_DEFAULTTOPRIMARY)` + `GetMonitorInfoW`의 `rcWork`로 읽어 `GetWindowRect`·`SetWindowPos`와 같은 좌표계를 씁니다(디스플레이 배율이 다른 모니터 구성 포함).
+- TUI 창이 Windows Terminal이 호스팅한 숨은 콘솔(`PseudoConsoleWindow`)이면 화면에 보이는 창이 없어 중앙 이동을 할 수 없습니다. 이 경우에도 중복 창을 띄우지 않고 진단 로그만 남기므로, 실패로 적고 `tmp\logs\tray-events.log`의 `tui-handle-zero`/`tui-center-skip` 기록을 첨부합니다.
 
 ### 실행 절차
 
@@ -37,28 +38,34 @@ Linux CI의 단위·정적 테스트로는 확인할 수 없는 Windows 11 실�
 4. TUI가 열린 상태에서 트레이 아이콘을 한 번 더 더블클릭합니다.
 5. 창을 **최소화**한 뒤 트레이 아이콘을 더블클릭합니다.
 6. (모니터 2대 이상) 창을 2번 모니터로 끌어 옮긴 뒤 트레이 아이콘을 더블클릭합니다.
-7. 창을 **최대화**한 뒤 트레이 아이콘을 더블클릭합니다.
+7. 창을 1번 모니터에서 **최대화**한 뒤 트레이 아이콘을 더블클릭합니다.
+8. (모니터 2대 이상) 창을 **복원해 2번 모니터로 옮긴 뒤 그 모니터에서 최대화**하고 트레이 아이콘을 더블클릭합니다.
 
 ### 기대 화면·로그
 
-- 창 크기는 그대로이고, 작업 영역 안에서 가로·세로 모두 가운데에 놓입니다. 위치는 `X = 작업영역.X + (작업영역.너비 − 창너비) / 2`, `Y = 작업영역.Y + (작업영역.높이 − 창높이) / 2`(소수점 버림, 여백이 모자라면 0)입니다. 최대화된 창은 옮기지 않고 건너뜁니다.
+- 창 크기는 그대로이고, 작업 영역 안에서 가로·세로 모두 가운데에 놓입니다. 위치는 `X = 작업영역.Left + max(0, (작업영역.너비 − 창너비) / 2)`, `Y = 작업영역.Top + max(0, (작업영역.높이 − 창높이) / 2)`(소수점 버림)입니다.
+- `SetWindowPos` 뒤 `GetWindowRect`로 실제 위치를 다시 확인하고, 계산한 중앙에서 2px를 넘게 어긋나면 현재 크기로 한 번 더 보정합니다. 그래도 어긋나면 콘솔에 `WARN tui center off-target pid=<PID> expected=<X>,<Y> after=<L,T,R,B> offset=<DX,DY>`가 남고 `tui-center` 이벤트의 `reason`이 `move-offset`(또는 `setwindowpos-failed`)이 됩니다.
 - 4·5·6번처럼 이미 TUI가 떠 있을 때는 새 창이 생기지 않고 기존 창이 최소화에서 복원(`SW_RESTORE`)된 뒤 1번 메인모니터 작업 영역 정중앙으로 옮겨지고 앞으로 나옵니다(`SetForegroundWindow`, 포그라운드 락으로 실패하면 `AttachThreadInput` 폴백, Alt 키 주입 없음).
-- 7번처럼 최대화된 창은 크기·최대화 상태를 그대로 두고 앞으로만 나옵니다(중앙 이동 생략).
-- 트레이를 **보이는 PowerShell 콘솔**에서 직접 실행한 경우에만 콘솔에 로그가 남습니다(예약 작업 트레이는 `conhost.exe --headless`라 표준 출력이 파일로 저장되지 않음):
-  - 정상(새 창): `tui started pid=<PID>` 다음 `tui centered pid=<PID> at=<X>,<Y> size=<W>x<H>`
-  - 이미 열려 있을 때: `tui centered pid=<PID> at=<X>,<Y> size=<W>x<H>` 다음 `tui focused pid=<PID>`
-  - 최대화된 창을 다시 열었을 때: `tui center skipped (maximized) pid=<PID>`, `tui focused pid=<PID>`
-  - 포커스가 끝내 실패할 때: `WARN tui focus failed pid=<PID>`
-  - 창 핸들이 아직 없을 때: `tui alive but window handle is 0, skip relaunch pid=<PID>`(새 창을 띄우지 않음)
-  - 오류: `WARN handler=tui-center error=<메시지>` 또는 `WARN handler=tui-focus error=<메시지>`
+- 7번(1번 모니터에서 최대화)은 크기·최대화 상태를 그대로 두고 앞으로만 나옵니다(중앙 이동 생략, `reason=maximized-primary`).
+- 8번(다른 모니터에서 최대화)은 그 모니터에서 `SW_RESTORE`로 복원한 뒤 1번 모니터 작업 영역 정중앙으로 옮겨지고 앞으로 나옵니다(`reason=maximized-other-monitor`).
+- 예약 작업 트레이는 `conhost.exe --headless`라 콘솔 표준 출력이 파일로 남지 않습니다. 그래서 결과는 **`tmp\logs\tray-events.log`**에 logfmt 한 줄로 남습니다(트레이를 보이는 PowerShell 콘솔에서 직접 실행하면 같은 내용이 콘솔에도 `tui centered …` 형태로 보입니다):
+  - 공통 필드: `hwnd`(창 핸들), `pid`, `before`(`left,top,right,bottom`), `after`, `work_area`(`left,top,right,bottom`), `reason`, `process`, `window_class`, `window_title`, `visible`, `offset`(실제−계산 좌표), `probe_hwnd`(핸들이 0일 때 찾은 프로세스 소유 창).
+  - 정상(새 창): 콘솔 `tui started pid=<PID>` 다음 `tui centered pid=<PID> at=<X>,<Y> size=<W>x<H>`, `tray-events.log`에 `msg=tui-center … reason=centered`
+  - 이미 열려 있을 때: 콘솔 `tui centered …` 다음 `tui focused pid=<PID>`, `tray-events.log`에 `msg=tui-center … reason=centered` 다음 `msg=tui-focus … reason=focused`
+  - 1번 모니터에서 최대화된 창을 다시 열었을 때: 콘솔 `tui center skipped (maximized) pid=<PID>`와 `tui focused pid=<PID>`, `tray-events.log`에 `msg=tui-center-skip … reason=maximized-primary` 다음 `msg=tui-focus … reason=focused`
+  - 다른 모니터에서 최대화된 창: `tray-events.log`에 `msg=tui-center … reason=maximized-other-monitor` 다음 `msg=tui-focus … reason=focused`
+  - 포커스가 끝내 실패할 때: 콘솔 `WARN tui focus failed pid=<PID>`, `tray-events.log`에 `msg=tui-focus … reason=focus-failed`
+  - 창 핸들이 아직 없을 때(`MainWindowHandle=0`): 콘솔 `tui alive but window handle is 0, skip relaunch pid=<PID>`(새 창을 띄우지 않음), `tray-events.log`에 `msg=tui-handle-zero … reason=main-window-handle-zero process=<프로세스명> probe_hwnd=<찾은 핸들 또는 ->` — 프로세스 소유 창이 있으면 `window_class`·`window_title`·`before` 좌표까지 남습니다.
+  - 숨은 콘솔(Windows Terminal 호스팅, `window_class=PseudoConsoleWindow` 또는 `visible=false`): 중앙 이동을 건너뛰고 `tray-events.log`에 `msg=tui-center-skip … reason=hidden-console`
+  - 오류: 콘솔 `WARN handler=tui-center error=<메시지>` 또는 `WARN handler=tui-focus error=<메시지>`, `tray-events.log`에 `level=error msg=handler-tui-center error=<메시지>`
 
 ### 통과
 
-- [ ] 창이 주 모니터 작업 영역 정중앙에 떴고, 두 번째 더블클릭·최소화 복원·다른 모니터에서의 재호출에서도 창이 중복 생성되지 않고 주 모니터 정중앙으로 돌아왔으며, 최대화 창은 그대로 앞으로 나왔다.
+- [ ] 창이 주 모니터 작업 영역 정중앙에 떴고, 두 번째 더블클릭·최소화 복원·다른 모니터에서의 재호출에서도 창이 중복 생성되지 않고 주 모니터 정중앙으로 돌아왔으며, 1번 모니터에서 최대화한 창은 그대로 앞으로 나오고 다른 모니터에서 최대화한 창은 복원되어 주 모니터 정중앙으로 돌아왔습니다. `tmp\logs\tray-events.log`에 `tui-center`/`tui-focus`(또는 실패 사유) 기록이 남았습니다.
 
 ### 실패 시 첨부
 
-모니터 전체가 보이는 스크린샷(주 모니터·작업 표시줄 포함), 창 좌표를 읽을 수 있으면 실제 좌표, Windows 디스플레이 배율·모니터 구성·작업 표시줄 위치, 트레이 콘솔이 보이는 경우 마지막 `silent-hub` 로그 줄.
+모니터 전체가 보이는 스크린샷(주 모니터·작업 표시줄 포함), 창 좌표를 읽을 수 있으면 실제 좌표, Windows 디스플레이 배율·모니터 구성·작업 표시줄 위치, `tmp\logs\tray-events.log`의 마지막 `tui-*` 이벤트 줄(콘솔이 보이면 마지막 `silent-hub` 로그 줄도).
 
 ## 2. `Nexus` 캡션 신호등 점과 최소화/복원
 

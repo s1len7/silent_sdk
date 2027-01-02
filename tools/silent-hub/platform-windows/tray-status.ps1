@@ -1436,17 +1436,25 @@ $script:tuiProcs = @()
 
 function Initialize-TuiWindowApi {
     # TUI 콘솔 창의 복원·중앙 배치·포커스 이동(Show-TuiWindow, Set-TuiWindowCentered,
-    # Invoke-TuiWindowForeground)이 함께 쓰는 user32/kernel32 선언이다.
+    # Invoke-TuiWindowForeground)과 창 진단(Get-TuiProcessWindowInfo)이 함께 쓰는 user32/win32 선언이다.
     # 타입은 프로세스당 한 번만 정의한다.
     if ('SilentHub.TuiWindow' -as [type]) { return }
     Add-Type -AssemblyName System.Windows.Forms
     Add-Type -TypeDefinition @"
 using System;
 using System.Runtime.InteropServices;
+using System.Text;
 namespace SilentHub {
     public static class TuiWindow {
         [StructLayout(LayoutKind.Sequential)]
         public struct RECT { public int Left; public int Top; public int Right; public int Bottom; }
+        [StructLayout(LayoutKind.Sequential)]
+        public struct POINT { public int X; public int Y; }
+        [StructLayout(LayoutKind.Sequential)]
+        public struct MONITORINFO { public int cbSize; public RECT rcMonitor; public RECT rcWork; public uint dwFlags; }
+        public const uint MONITOR_DEFAULTTOPRIMARY = 1;
+        public const uint MONITOR_DEFAULTTONEAREST = 2;
+        public delegate bool EnumWindowsCallback(IntPtr hWnd, IntPtr lParam);
         [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
         [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr hWnd);
         // headless-ok: user double-click on the tray icon focuses the existing TUI console
@@ -1460,22 +1468,176 @@ namespace SilentHub {
         [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr hWnd, out RECT rect);
         [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr hWnd, IntPtr after, int x, int y, int w, int ht, uint flags);
         [DllImport("user32.dll")] public static extern bool IsZoomed(IntPtr hWnd);
+        [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr hWnd);
+        [DllImport("user32.dll")] public static extern IntPtr MonitorFromPoint(POINT pt, uint flags);
+        [DllImport("user32.dll")] public static extern IntPtr MonitorFromWindow(IntPtr hWnd, uint flags);
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern bool GetMonitorInfoW(IntPtr hMonitor, ref MONITORINFO info);
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetClassNameW(IntPtr hWnd, StringBuilder name, int maxCount);
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetWindowTextW(IntPtr hWnd, StringBuilder text, int maxCount);
+        [DllImport("user32.dll")] public static extern bool EnumWindows(EnumWindowsCallback callback, IntPtr lParam);
+
+        // Windows Terminal이 호스팅한 TUI처럼 MainWindowHandle이 0이면 프로세스 소유 창
+        // (숨은 PseudoConsoleWindow 포함)을 찾아 진단용 클래스·제목·좌표를 남길 수 있게 한다.
+        public static IntPtr FindProcessWindow(int processId) {
+            IntPtr visible = IntPtr.Zero;
+            IntPtr hidden = IntPtr.Zero;
+            EnumWindows(delegate(IntPtr hWnd, IntPtr lParam) {
+                uint owner;
+                GetWindowThreadProcessId(hWnd, out owner);
+                if (owner != (uint)processId) { return true; }
+                if (IsWindowVisible(hWnd)) { visible = hWnd; return false; }
+                if (hidden == IntPtr.Zero) { hidden = hWnd; }
+                return true;
+            }, IntPtr.Zero);
+            return visible != IntPtr.Zero ? visible : hidden;
+        }
     }
 }
 "@
 }
 
+function Write-TuiEvent {
+    # TUI 창 싱글톤 이벤트(tui-center·tui-center-skip·tui-focus·tui-handle-zero)를
+    # tmp\logs\tray-events.log(logfmt 정본)에 남긴다. 예약 작업 트레이는 conhost --headless라
+    # Write-LogConsole의 표준 출력이 파일로 남지 않으므로 실기 확인 때는 이 기록이 단서다.
+    param(
+        [Parameter(Mandatory = $true)][string]$Level,
+        [Parameter(Mandatory = $true)][string]$EventName,
+        [string]$Hwnd = '-',
+        [string]$ProcessId = '-',
+        [string]$Before = '-',
+        [string]$After = '-',
+        [string]$WorkArea = '-',
+        [string]$Reason = '',
+        [string]$Process = '-',
+        [string]$WindowClass = '-',
+        [string]$WindowTitle = '-',
+        [string]$Visible = 'false',
+        [string]$Offset = '-',
+        [string]$ProbeHwnd = '-'
+    )
+    try {
+        $fields = [ordered]@{
+            hwnd = $Hwnd
+            pid = $ProcessId
+            before = $Before
+            after = $After
+            work_area = $WorkArea
+            reason = $Reason
+            process = $Process
+            window_class = $WindowClass
+            window_title = $WindowTitle
+            visible = $Visible
+            offset = $Offset
+            probe_hwnd = $ProbeHwnd
+        }
+        $trayLog = Join-Path $repoRoot 'tmp\logs\tray-events.log'
+        Write-LogfmtFile $trayLog $Level $EventName $fields
+    } catch {
+        Write-LogConsole 'silent-hub' "WARN tui event log failed event=$EventName error=$($_.Exception.Message)"
+    }
+}
+
+function Get-TuiWindowRectInfo {
+    # GetWindowRect 결과를 좌표·크기와 logfmt용 "left,top,right,bottom" 문자열로 돌려준다.
+    param([IntPtr]$Hwnd)
+    if ($Hwnd -eq [IntPtr]::Zero) { return $null }
+    $rect = New-Object SilentHub.TuiWindow+RECT
+    if (-not [SilentHub.TuiWindow]::GetWindowRect($Hwnd, [ref]$rect)) { return $null }
+    return [pscustomobject]@{
+        Left = [int]$rect.Left
+        Top = [int]$rect.Top
+        Right = [int]$rect.Right
+        Bottom = [int]$rect.Bottom
+        Width = [int]($rect.Right - $rect.Left)
+        Height = [int]($rect.Bottom - $rect.Top)
+        Text = "$($rect.Left),$($rect.Top),$($rect.Right),$($rect.Bottom)"
+    }
+}
+
+function Get-TuiPrimaryWorkArea {
+    # 1번(주) 모니터의 작업 영역(rcWork, 작업 표시줄 제외)을 Win32 GetMonitorInfoW로 읽는다.
+    # MonitorFromPoint({0,0}, MONITOR_DEFAULTTOPRIMARY)은 점을 무시하고 주 모니터를 돌려주며,
+    # rcWork는 GetWindowRect·SetWindowPos와 같은 좌표계라 DPI 배율이 다른 모니터 구성에서도
+    # 중앙 계산이 어긋나지 않는다. Win32 호출이 실패할 때만 WinForms WorkingArea로 폴백한다.
+    Initialize-TuiWindowApi
+    $point = New-Object SilentHub.TuiWindow+POINT
+    $point.X = 0
+    $point.Y = 0
+    $monitor = [SilentHub.TuiWindow]::MonitorFromPoint($point, [SilentHub.TuiWindow]::MONITOR_DEFAULTTOPRIMARY)
+    if ($monitor -ne [IntPtr]::Zero) {
+        $info = New-Object SilentHub.TuiWindow+MONITORINFO
+        $info.cbSize = [System.Runtime.InteropServices.Marshal]::SizeOf([type][SilentHub.TuiWindow+MONITORINFO])
+        if ([SilentHub.TuiWindow]::GetMonitorInfoW($monitor, [ref]$info)) {
+            $work = $info.rcWork
+            return [pscustomobject]@{
+                Monitor = $monitor
+                Source = 'GetMonitorInfoW'
+                Left = [int]$work.Left
+                Top = [int]$work.Top
+                Width = [int]($work.Right - $work.Left)
+                Height = [int]($work.Bottom - $work.Top)
+                Right = [int]$work.Right
+                Bottom = [int]$work.Bottom
+            }
+        }
+    }
+    $fallback = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea
+    return [pscustomobject]@{
+        Monitor = [IntPtr]::Zero
+        Source = 'WinForms'
+        Left = [int]$fallback.X
+        Top = [int]$fallback.Y
+        Width = [int]$fallback.Width
+        Height = [int]$fallback.Height
+        Right = [int]($fallback.X + $fallback.Width)
+        Bottom = [int]($fallback.Y + $fallback.Height)
+    }
+}
+
+function Get-TuiProcessWindowInfo {
+    # 프로세스의 창 진단 정보(핸들·클래스·제목·표시 여부·사각형). MainWindowHandle이 0이거나
+    # 숨은 콘솔(Windows Terminal 호스팅의 PseudoConsoleWindow 등)일 때 원인을 로그로 남기려고 쓴다.
+    param([System.Diagnostics.Process]$Proc, [IntPtr]$Hwnd = [IntPtr]::Zero)
+    $info = [pscustomobject]@{ Hwnd = [IntPtr]::Zero; Class = '-'; Title = '-'; Visible = $false; Rect = '-' }
+    $target = $Hwnd
+    if ($target -eq [IntPtr]::Zero -and $null -ne $Proc) {
+        $target = [SilentHub.TuiWindow]::FindProcessWindow($Proc.Id)
+    }
+    if ($target -eq [IntPtr]::Zero) { return $info }
+    $info.Hwnd = $target
+    $cls = New-Object System.Text.StringBuilder
+    [void]$cls.EnsureCapacity(256)
+    [void][SilentHub.TuiWindow]::GetClassNameW($target, $cls, $cls.Capacity)
+    $title = New-Object System.Text.StringBuilder
+    [void]$title.EnsureCapacity(256)
+    [void][SilentHub.TuiWindow]::GetWindowTextW($target, $title, $title.Capacity)
+    if ($cls.Length -gt 0) { $info.Class = $cls.ToString() }
+    if ($title.Length -gt 0) { $info.Title = $title.ToString() }
+    $info.Visible = [SilentHub.TuiWindow]::IsWindowVisible($target)
+    $rectInfo = Get-TuiWindowRectInfo -Hwnd $target
+    if ($null -ne $rectInfo) { $info.Rect = $rectInfo.Text }
+    return $info
+}
+
 function Set-TuiWindowCentered {
-    # TUI 콘솔 창을 1번 메인모니터 WorkingArea(작업 표시줄 제외) 정중앙에 놓는다.
+    # TUI 콘솔 창을 1번 메인모니터 작업 영역(rcWork) 정중앙에 놓는다.
     # 새로 연 창(-Proc: 핸들이 붙을 때까지 기다림)과 이미 떠 있는 창(-Hwnd) 모두 같은 계산을 쓴다.
-    # 유튜브·웹 위젯(open-web-widget.ps1, PR #115)과 같은 WorkingArea 중앙 계산이다.
-    # 최대화된 창은 위치만 옮기면 크기가 어긋나므로 건드리지 않고 그대로 둔다.
+    # 작업 영역은 Win32 MonitorFromPoint+GetMonitorInfoW의 rcWork(GetWindowRect·SetWindowPos와 같은
+    # 좌표계)를 쓴다. 이동 뒤 GetWindowRect로 실제 결과를 다시 확인하고 2px 넘게 어긋나면 한 번 더 보정한다.
+    # 최대화된 창이 다른 모니터에 있으면 SW_RESTORE(9)로 복원해 1번 모니터 중앙으로 옮기고,
+    # 이미 1번 모니터에서 최대화된 창만 옮기지 않고 건너뛴다.
     [CmdletBinding(SupportsShouldProcess = $true)]
     param([System.Diagnostics.Process]$Proc, [IntPtr]$Hwnd = [IntPtr]::Zero, [int]$TimeoutMs = 3000)
     try {
         if ($null -eq $Proc -and $Hwnd -eq [IntPtr]::Zero) { return }
         $label = if ($null -ne $Proc) { "pid=$($Proc.Id)" } else { "hwnd=$Hwnd" }
         if (-not $PSCmdlet.ShouldProcess($label, 'Center TUI console window')) { return }
+        Initialize-TuiWindowApi
+        $procName = if ($null -ne $Proc) { $Proc.ProcessName } else { '-' }
+        $pidText = if ($null -ne $Proc) { [string]$Proc.Id } else { '-' }
+        $workArea = Get-TuiPrimaryWorkArea
+        $workText = "$($workArea.Left),$($workArea.Top),$($workArea.Right),$($workArea.Bottom)"
         if ($Hwnd -eq [IntPtr]::Zero) {
             $deadline = [DateTime]::UtcNow.AddMilliseconds($TimeoutMs)
             while ([DateTime]::UtcNow -lt $deadline) {
@@ -1486,23 +1648,73 @@ function Set-TuiWindowCentered {
                 Start-Sleep -Milliseconds 100
             }
         }
-        if ($Hwnd -eq [IntPtr]::Zero) { return }
-        Initialize-TuiWindowApi
-        if ([SilentHub.TuiWindow]::IsZoomed($Hwnd)) {
-            Write-LogConsole 'silent-hub' "tui center skipped (maximized) $label"
+        if ($Hwnd -eq [IntPtr]::Zero) {
+            Write-TuiEvent -Level 'warn' -EventName 'tui-handle-zero' -ProcessId $pidText -WorkArea $workText -Reason 'handle-zero-timeout' -Process $procName
             return
         }
+        $hwndText = [string]$Hwnd
+        $rectBefore = Get-TuiWindowRectInfo -Hwnd $Hwnd
+        $beforeText = if ($null -ne $rectBefore) { $rectBefore.Text } else { '-' }
+        $reason = 'centered'
+        if ([SilentHub.TuiWindow]::IsZoomed($Hwnd)) {
+            $winMonitor = [SilentHub.TuiWindow]::MonitorFromWindow($Hwnd, [SilentHub.TuiWindow]::MONITOR_DEFAULTTONEAREST)
+            if ($workArea.Monitor -ne [IntPtr]::Zero -and $winMonitor -eq $workArea.Monitor) {
+                # 이미 1번 모니터에서 최대화: 최대화 크기·상태를 그대로 두고 앞으로만 가져온다.
+                Write-LogConsole 'silent-hub' "tui center skipped (maximized) $label"
+                Write-TuiEvent -Level 'info' -EventName 'tui-center-skip' -Hwnd $hwndText -ProcessId $pidText -Before $beforeText -WorkArea $workText -Reason 'maximized-primary' -Process $procName
+                return
+            }
+            # 다른 모니터에서 최대화: 그 모니터 기준 크기를 1번 모니터로 옮기면 넘치므로
+            # SW_RESTORE(9)로 복원한 뒤 1번 모니터 중앙으로 옮긴다.
+            [void][SilentHub.TuiWindow]::ShowWindow($Hwnd, 9)
+            $zoomDeadline = [DateTime]::UtcNow.AddMilliseconds(500)
+            while ([SilentHub.TuiWindow]::IsZoomed($Hwnd) -and [DateTime]::UtcNow -lt $zoomDeadline) {
+                Start-Sleep -Milliseconds 50
+            }
+            $reason = 'maximized-other-monitor'
+            $rectBefore = Get-TuiWindowRectInfo -Hwnd $Hwnd
+            $beforeText = if ($null -ne $rectBefore) { $rectBefore.Text } else { '-' }
+        }
         $rect = New-Object SilentHub.TuiWindow+RECT
-        if (-not [SilentHub.TuiWindow]::GetWindowRect($Hwnd, [ref]$rect)) { return }
+        if (-not [SilentHub.TuiWindow]::GetWindowRect($Hwnd, [ref]$rect)) {
+            Write-TuiEvent -Level 'warn' -EventName 'tui-center-skip' -Hwnd $hwndText -ProcessId $pidText -Before $beforeText -WorkArea $workText -Reason 'get-window-rect-failed' -Process $procName
+            return
+        }
         $winW = [int]($rect.Right - $rect.Left)
         $winH = [int]($rect.Bottom - $rect.Top)
-        if ($winW -le 0 -or $winH -le 0) { return }
-        $area = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea
-        $x = $area.X + [Math]::Max(0, [int](($area.Width - $winW) / 2))
-        $y = $area.Y + [Math]::Max(0, [int](($area.Height - $winH) / 2))
+        if ($winW -le 0 -or $winH -le 0) {
+            Write-TuiEvent -Level 'warn' -EventName 'tui-center-skip' -Hwnd $hwndText -ProcessId $pidText -Before $beforeText -WorkArea $workText -Reason 'empty-window-rect' -Process $procName
+            return
+        }
+        $x = [int]$workArea.Left + [Math]::Max(0, [int](($workArea.Width - $winW) / 2))
+        $y = [int]$workArea.Top + [Math]::Max(0, [int](($workArea.Height - $winH) / 2))
         # SWP_NOZORDER 0x0004 | SWP_NOACTIVATE 0x0010
-        [void][SilentHub.TuiWindow]::SetWindowPos($Hwnd, [IntPtr]::Zero, $x, $y, $winW, $winH, 0x0014)
+        $moveOk = [SilentHub.TuiWindow]::SetWindowPos($Hwnd, [IntPtr]::Zero, $x, $y, $winW, $winH, 0x0014)
+        $actual = Get-TuiWindowRectInfo -Hwnd $Hwnd
+        $offTarget = ($null -eq $actual) -or ([Math]::Abs($actual.Left - $x) -gt 2) -or ([Math]::Abs($actual.Top - $y) -gt 2)
+        if ($offTarget -or (-not $moveOk)) {
+            # GetWindowRect로 다시 확인한 결과가 2px 넘게 어긋나면 현재 크기로 한 번만 재보정한다.
+            if ($null -ne $actual -and $actual.Width -gt 0 -and $actual.Height -gt 0) {
+                $winW = $actual.Width
+                $winH = $actual.Height
+                $x = [int]$workArea.Left + [Math]::Max(0, [int](($workArea.Width - $winW) / 2))
+                $y = [int]$workArea.Top + [Math]::Max(0, [int](($workArea.Height - $winH) / 2))
+                # SWP_NOZORDER 0x0004 | SWP_NOACTIVATE 0x0010
+                $moveOk = [SilentHub.TuiWindow]::SetWindowPos($Hwnd, [IntPtr]::Zero, $x, $y, $winW, $winH, 0x0014)
+            }
+            $actual = Get-TuiWindowRectInfo -Hwnd $Hwnd
+        }
+        $afterText = if ($null -ne $actual) { $actual.Text } else { '-' }
+        $offsetText = if ($null -ne $actual) { "$($actual.Left - $x),$($actual.Top - $y)" } else { '-' }
+        $afterOffTarget = ($null -eq $actual) -or ([Math]::Abs($actual.Left - $x) -gt 2) -or ([Math]::Abs($actual.Top - $y) -gt 2)
+        if ($afterOffTarget -or (-not $moveOk)) {
+            $failReason = if (-not $moveOk) { 'setwindowpos-failed' } else { 'move-offset' }
+            Write-LogConsole 'silent-hub' "WARN tui center off-target $label expected=$x,$y after=$afterText offset=$offsetText"
+            Write-TuiEvent -Level 'warn' -EventName 'tui-center' -Hwnd $hwndText -ProcessId $pidText -Before $beforeText -After $afterText -WorkArea $workText -Reason $failReason -Process $procName -Visible 'true' -Offset $offsetText
+            return
+        }
         Write-LogConsole 'silent-hub' "tui centered $label at=$x,$y size=${winW}x${winH}"
+        Write-TuiEvent -Level 'info' -EventName 'tui-center' -Hwnd $hwndText -ProcessId $pidText -Before $beforeText -After $afterText -WorkArea $workText -Reason $reason -Process $procName -Visible 'true' -Offset $offsetText
     } catch { Write-TrayError 'tui-center' $_ }
 }
 
@@ -1542,18 +1754,40 @@ function Invoke-TuiWindowForeground {
 function Show-TuiWindow {
     # Bring an existing TUI console to the front on the primary monitor:
     # SW_RESTORE (9) un-minimizes it, Set-TuiWindowCentered moves it to the primary
-    # WorkingArea center (same calculation as a new window; maximized windows are
-    # left as they are), then Invoke-TuiWindowForeground gives it keyboard focus.
+    # monitor rcWork center (GetMonitorInfoW, same coordinate space as GetWindowRect/
+    # SetWindowPos; a maximized window on another monitor is restored first, one already
+    # maximized on the primary is left as it is), then Invoke-TuiWindowForeground gives
+    # it keyboard focus. Outcomes also go to tmp\logs\tray-events.log as logfmt
+    # (tui-focus, tui-handle-zero, tui-center, tui-center-skip) because a headless
+    # conhost tray has no console log file.
     param([System.Diagnostics.Process]$Proc)
     try {
         $Proc.Refresh()
         $hwnd = $Proc.MainWindowHandle
+        $pidText = [string]$Proc.Id
+        $procName = $Proc.ProcessName
+        Initialize-TuiWindowApi
+        $workArea = Get-TuiPrimaryWorkArea
+        $workText = "$($workArea.Left),$($workArea.Top),$($workArea.Right),$($workArea.Bottom)"
         if ($hwnd -eq [IntPtr]::Zero) {
-            # Hidden or just-starting console: never spawn a duplicate, only log once.
+            # Hidden or just-starting console: never spawn a duplicate, only log.
+            # MainWindowHandle이 0이면 프로세스 소유 창(숨은 PseudoConsoleWindow 포함)을 찾아
+            # 프로세스명·핸들값·클래스·좌표를 진단 로그에 남긴다(Windows Terminal 호스팅 진단).
+            $diag = Get-TuiProcessWindowInfo -Proc $Proc -Hwnd $hwnd
+            $diagVisible = if ($diag.Visible) { 'true' } else { 'false' }
+            $probeText = if ($diag.Hwnd -ne [IntPtr]::Zero) { [string]$diag.Hwnd } else { '-' }
             Write-LogConsole 'silent-hub' "tui alive but window handle is 0, skip relaunch pid=$($Proc.Id)"
+            Write-TuiEvent -Level 'warn' -EventName 'tui-handle-zero' -ProcessId $pidText -Before $diag.Rect -WorkArea $workText -Reason 'main-window-handle-zero' -Process $procName -WindowClass $diag.Class -WindowTitle $diag.Title -Visible $diagVisible -ProbeHwnd $probeText
             return
         }
-        Initialize-TuiWindowApi
+        $winInfo = Get-TuiProcessWindowInfo -Proc $Proc -Hwnd $hwnd
+        if ((-not $winInfo.Visible) -or ($winInfo.Class -eq 'PseudoConsoleWindow')) {
+            # Windows Terminal이 호스팅한 숨은 콘솔(PseudoConsoleWindow)처럼 화면에 보이지 않는
+            # 창은 옮겨도 사용자에게 보이지 않으므로 중앙 이동을 건너뛰고 진단 정보만 남긴다.
+            Write-LogConsole 'silent-hub' "tui center skipped (hidden console) pid=$($Proc.Id)"
+            Write-TuiEvent -Level 'warn' -EventName 'tui-center-skip' -Hwnd ([string]$hwnd) -ProcessId $pidText -Before $winInfo.Rect -WorkArea $workText -Reason 'hidden-console' -Process $procName -WindowClass $winInfo.Class -WindowTitle $winInfo.Title -Visible 'false'
+            return
+        }
         # SW_RESTORE (9) restores a minimized window synchronously; wait briefly until
         # IsIconic clears so the center calculation reads the restored window rect.
         if ([SilentHub.TuiWindow]::IsIconic($hwnd)) {
@@ -1564,10 +1798,16 @@ function Show-TuiWindow {
             }
         }
         Set-TuiWindowCentered -Hwnd $hwnd -Proc $Proc
+        $rectBefore = Get-TuiWindowRectInfo -Hwnd $hwnd
+        $beforeText = if ($null -ne $rectBefore) { $rectBefore.Text } else { '-' }
         if (Invoke-TuiWindowForeground -Hwnd $hwnd) {
             Write-LogConsole 'silent-hub' "tui focused pid=$($Proc.Id)"
+            $rectAfter = Get-TuiWindowRectInfo -Hwnd $hwnd
+            $afterText = if ($null -ne $rectAfter) { $rectAfter.Text } else { '-' }
+            Write-TuiEvent -Level 'info' -EventName 'tui-focus' -Hwnd ([string]$hwnd) -ProcessId $pidText -Before $beforeText -After $afterText -WorkArea $workText -Reason 'focused' -Process $procName -WindowClass $winInfo.Class -WindowTitle $winInfo.Title -Visible 'true'
         } else {
             Write-LogConsole 'silent-hub' "WARN tui focus failed pid=$($Proc.Id)"
+            Write-TuiEvent -Level 'warn' -EventName 'tui-focus' -Hwnd ([string]$hwnd) -ProcessId $pidText -Before $beforeText -After $beforeText -WorkArea $workText -Reason 'focus-failed' -Process $procName -WindowClass $winInfo.Class -WindowTitle $winInfo.Title -Visible 'true'
         }
     } catch { Write-TrayError 'tui-focus' $_ }
 }
@@ -1615,7 +1855,7 @@ function Open-Tui {
             # Job Object: closing the tray (even crash/force kill) closes the TUI tree too.
             Register-ChildProcess -Proc $proc -Label 'tui'
             Write-LogConsole 'silent-hub' "tui started pid=$($proc.Id)"
-            # 새 TUI 창을 메인 모니터 WorkingArea 정중앙에 배치한다(PR #115 방식).
+            # 새 TUI 창을 1번 메인 모니터 작업 영역(rcWork) 정중앙에 배치한다.
             Set-TuiWindowCentered -Proc $proc
         }
     } catch { Write-TrayError 'tui' $_ }
