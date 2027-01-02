@@ -230,6 +230,7 @@ from tui_pages import (
     render_page_frame,
 )
 from tui_macros import render_macros_frame
+from tui_busy import BusyTracker, busy_done_text
 from tui_doom import IddqdDetector, launch_doom
 from tui_shell import (
     APP_SHELL_MENU_ITEMS,
@@ -1182,6 +1183,7 @@ def run_tui(config_path, macros_config=None):
         _spin_done.set()
     version_tag = _version_tag(status.get("version"))  # 시작 시 1회 — 프레임마다 git을 부르지 않는다
     pending = {}  # name -> True (Processing 표시)
+    busy = BusyTracker()  # 공용 busy 스피너·중복 가드·완료 큐(이슈 #209 Batch 0)
     differ = _FrameDiffer()
     iddqd = IddqdDetector()  # 숨은 이스터 에그: 일반 명령 화면의 iddqd 입력 감지기
     status_polling = False
@@ -1458,6 +1460,10 @@ def run_tui(config_path, macros_config=None):
                 done, results[:] = results[:], []
                 chat_done, chat_results[:] = chat_results[:], []
                 m11_agent_done, m11_agent_results[:] = m11_agent_results[:], []
+            for busy_done in busy.drain():
+                message = busy_done_text(busy_done)
+            if busy.active:
+                message = busy.status_text()
             if chat_done:
                 append_chat(chat_done)
             if m11_agent_done:
@@ -1811,7 +1817,7 @@ def run_tui(config_path, macros_config=None):
             frame = _wrap_shell(main_view, body, vw, vh, VOICE_STATES[voice_state_idx])
             _write_frame(frame, main_view, (vw, vh))
 
-            key = _read_key(timeout=0.08 if (pending or refreshing or page_loading) else 0.5)  # 로딩 펄스·시계 갱신
+            key = _read_key(timeout=0.08 if (pending or refreshing or page_loading or busy.active) else 0.5)  # 로딩 펄스·시계 갱신
             if not key:
                 if time.monotonic() - last_input >= idle_seconds:
                     screensaver = True

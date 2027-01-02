@@ -21,6 +21,7 @@ $repoRoot = Split-Path -Parent (Split-Path -Parent $coreDir)
 . (Join-Path $repoRoot 'tools\shared\lib-python.ps1')
 . (Join-Path $coreDir 'hub-errors.ps1')
 . (Join-Path $scriptDir 'layout-fix-lib.ps1')
+. (Join-Path $scriptDir 'tray-busy-lib.ps1')
 $configPath = Join-Path $coreDir 'tray-config.json'
 $script:appName = 'silent-hub'
 $script:taskName = ''
