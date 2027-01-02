@@ -1,0 +1,6 @@
+# gitleaks false-positive triage (fingerprint: commit:file:rule:line).
+# PR #158's first commit had a clearly fake synthetic auth value in a unit-test
+# fixture. The fixture was rewritten in the next commit to build the value by
+# concatenation, but gitleaks still scans the earlier commit of the PR range,
+# so ignore only that historical fingerprint.
+27a8c3f115926286ed9f98d0b66556ad4006a5a7:tools/silent-hub/remote-mcp/tests/test_status_probe.py:generic-api-key:103

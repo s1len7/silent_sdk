@@ -408,15 +408,24 @@ def webhook_status(
 
 # --- tailscale-status ---
 
-def _find_tailscale(which=shutil.which) -> str | None:
+def _find_tailscale(
+    which=shutil.which,
+    *,
+    os_name: str | None = None,
+    environ: dict[str, str] | None = None,
+) -> str | None:
     exe = which("tailscale")
     if exe:
         return exe
-    if os.name == "nt":
-        program_files = os.environ.get("ProgramFiles") or r"C:\Program Files"
-        candidate = Path(program_files) / "Tailscale" / "tailscale.exe"
-        if candidate.is_file():
-            return str(candidate)
+    is_windows = (os.name == "nt") if os_name is None else os_name == "nt"
+    if is_windows:
+        # 기본 설치 경로는 env로만 만든다(설치 경로 리터럴을 코드에 박지 않는다).
+        env = os.environ if environ is None else environ
+        program_files = env.get("ProgramFiles") or env.get("ProgramW6432")
+        if program_files:
+            candidate = Path(program_files) / "Tailscale" / "tailscale.exe"
+            if candidate.is_file():
+                return str(candidate)
     return None
 
 

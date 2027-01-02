@@ -488,6 +488,28 @@ class TailscaleStatusTest(unittest.TestCase):
             missing_brief, {"state": "unavailable", "peers_online": 0, "peers_total": 0}
         )
 
+    def test_find_tailscale_windows_fallback_uses_program_files_env(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            exe = Path(tmp) / "Tailscale" / "tailscale.exe"
+            exe.parent.mkdir()
+            exe.write_text("", encoding="utf-8")
+            self.assertEqual(
+                probe._find_tailscale(
+                    lambda name: None, os_name="nt", environ={"ProgramFiles": tmp}
+                ),
+                str(exe),
+            )
+            self.assertIsNone(
+                probe._find_tailscale(
+                    lambda name: None,
+                    os_name="nt",
+                    environ={"ProgramFiles": str(Path(tmp) / "missing")},
+                )
+            )
+            self.assertIsNone(
+                probe._find_tailscale(lambda name: None, os_name="posix", environ={"ProgramFiles": tmp})
+            )
+
 
 class BatchStatusTest(unittest.TestCase):
     def setUp(self):
