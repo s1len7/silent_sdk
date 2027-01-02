@@ -132,8 +132,8 @@ Windows Sandbox는 상시 감독 서비스가 아니므로 `tray-config.json`의
 ## 음성 캡션 공유 계약
 
 - 음성 캡션의 정본은 `core_voice.py`의 캡션 계약(`CAPTION_STAGES`·`CAPTION_TTL`·`format_caption`·`write_voice_caption`/`read_voice_caption`/`clear_voice_caption`)과 공유 파일 `tmp/voice-caption.json`이다. `wakeword.py`의 `set_stage`가 `stage`·`speaker`·`text`로 기록하고, 윈도우 오버레이 `control-chat-ui/caption.ps1`(인자 `-StatePath`, 상태 파일에서 `label`·`tone`·`expires_at`을 읽음)과 TUI Nexus 캡션(`tui.render_nexus_frame` → `core.voice_caption`)이 같은 기록을 읽는다.
-- 문구·발화자 접두사·최대 길이(`CAPTION_MAX_CHARS`=64)·줄바꿈 정규화·단계별 표시 시간·점 색(`recording`만 빨강)을 `wakeword.py`나 `caption.ps1`, `tui.py`에 따로 적지 않는다. 새 단계는 `CAPTION_STAGES`/`CAPTION_TTL`에만 추가한다.
-- TUI 캡션 줄은 `tui.nexus_caption_layout`이 스펙트럼·SYS 패널·시계·진단·힌트 줄을 피해 정하고 다른 오버레이들 뒤에 마지막으로 그린다. `caption.ps1`은 UTF-8 BOM + CRLF를 유지하고, 포커스 없음(`ShowWithoutActivation`·WS_EX_NOACTIVATE)과 클릭 통과(WS_EX_TRANSPARENT)를 핸들 생성 시점에 정한다.
+- 문구·발화자 접두사·최대 길이(`CAPTION_MAX_CHARS`=64)·줄바꿈 정규화·단계별 표시 시간·점 색(`recording` 톤=빨강: 음성 녹음 중 + MCP 활성/요청 중 `CAPTION_RED_STAGES`)을 `wakeword.py`나 `caption.ps1`, `tui.py`에 따로 적지 않는다. 새 단계는 `CAPTION_STAGES`/`CAPTION_TTL`에만 추가한다.
+- TUI 캡션 줄은 `tui.nexus_caption_layout`이 스펙트럼·SYS 패널·시계·진단·힌트 줄을 피해 정하고 다른 오버레이들 뒤에 마지막으로 그린다. Nexus 캡션은 문구 앞에 신호등 `●`을 붙이고 `core.caption_signal(stage)`로 색을 정한다(`red`: 녹음·MCP 활성/요청 중 빨간 녹화등, `idle`: MCP 연결 해제 회색, 그 밖은 초록, 캡션 없음은 꺼짐). `caption.ps1`은 UTF-8 BOM + CRLF를 유지하고, 포커스 없음(`ShowWithoutActivation`·WS_EX_NOACTIVATE)과 클릭 통과(WS_EX_TRANSPARENT)를 핸들 생성 시점에 정한다.
 
 ## 웹 위젯 창·유튜브 공용 실행 경로
 

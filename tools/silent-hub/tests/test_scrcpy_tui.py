@@ -436,7 +436,10 @@ class PageModelTest(unittest.TestCase):
         loading = tui_pages.render_page_frame(
             "scrcpy", {"scrcpy": {"devices": [], "error": "", "loading": True}},
             width=80, height=10, color=False)
-        self.assertIn("폰 목록을 찾는 중...", loading)
+        # 첫 로딩은 새 문구 대신 첫 실행 로딩 화면(render_loading_frame)을 재사용한다.
+        self.assertIn("LOADING", loading)
+        self.assertEqual(loading, tui.render_loading_frame(80, 10, frame_no=0, spinner_frame=0,
+                                                           color=False))
         err = tui_pages.render_page_frame(
             "scrcpy", {"scrcpy": {"devices": [], "error": "adb를 찾을 수 없습니다.",
                                   "loading": False}},

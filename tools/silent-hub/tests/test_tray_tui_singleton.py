@@ -72,13 +72,31 @@ class TrayTuiSingletonTest(unittest.TestCase):
         self.assertEqual(TEXT.count("SetForegroundWindow(IntPtr hWnd)"), 1)
 
     def test_add_type_guarded_against_duplicate_type_error(self):
-        body = _body("Show-TuiWindow")
-        guard_idx = body.index("if (-not ('SilentHub.TuiWindow' -as [type])) {")
+        body = _body("Initialize-TuiWindowApi")
+        guard_idx = body.index("if ('SilentHub.TuiWindow' -as [type]) {")
         add_idx = body.index("Add-Type -TypeDefinition")
         self.assertLess(guard_idx, add_idx)
         self.assertEqual(body.count("Add-Type -TypeDefinition"), 1)
         # 다른 Add-Type 선언과 섞이지 않게 새 타입은 하나뿐이다.
         self.assertEqual(TEXT.count("class TuiWindow"), 1)
+
+    def test_new_tui_window_is_centered_on_primary_working_area(self):
+        body = _body("Set-TuiWindowCentered")
+        # PR #115의 웹 위젯(open-web-widget.ps1)과 같은 WorkingArea 중앙 계산을 쓴다.
+        self.assertIn("[SilentHub.TuiWindow]::GetWindowRect($hwnd, [ref]$rect)", body)
+        self.assertIn("$area = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea", body)
+        self.assertIn("$x = $area.X + [Math]::Max(0, [int](($area.Width - $winW) / 2))", body)
+        self.assertIn("$y = $area.Y + [Math]::Max(0, [int](($area.Height - $winH) / 2))", body)
+        self.assertIn("[SilentHub.TuiWindow]::SetWindowPos($hwnd, [IntPtr]::Zero, $x, $y, $winW, $winH, 0x0014)", body)
+        self.assertIn("IsZoomed", body)
+        self.assertEqual(TEXT.count("GetWindowRect(IntPtr hWnd, out RECT rect)"), 1)
+        self.assertEqual(TEXT.count("SetWindowPos(IntPtr hWnd, IntPtr after"), 1)
+        # 새 TUI를 연 직후에만 중앙 배치를 부른다(기존 창 포커스 경로는 그대로).
+        open_body = _body("Open-Tui")
+        start_idx = open_body.index("Start-Process powershell.exe")
+        center_idx = open_body.index("Set-TuiWindowCentered -Proc $proc")
+        self.assertLess(start_idx, center_idx)
+        self.assertEqual(open_body.count("Set-TuiWindowCentered"), 1)
 
     def test_zero_window_handle_logs_and_skips_relaunch(self):
         body = _body("Show-TuiWindow")

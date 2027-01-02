@@ -775,12 +775,27 @@ def render_nexus_frame(width=78, height=24, frame_no=0, names=None, color=None,
     cap_lay = nexus_caption_layout(width, height, minimized=minimized, sys_info=sys_info,
                                    sys_minimized=sys_minimized, chat_height=chat_height)
     if caption and cap_lay is not None:
-        cap = _clip(caption, max(0, cap_lay["width"] - 4))
+        try:
+            record = core.read_voice_caption() or {}
+        except Exception:  # 캡션 파일을 못 읽어도 문구만이라도 그린다
+            record = {}
+        stage = str(record.get("stage") or "")
+        cap = _clip(caption, max(0, cap_lay["width"] - 6))
         if cap:
-            col = cap_lay["col"] + max(1, (cap_lay["width"] - _disp_width(cap)) // 2)
+            # 신호등 ●: 녹음·MCP 활성/요청 중은 빨강(녹화등), MCP 해제는 회색, 그 밖은 초록
+            signal = core.caption_signal(stage)
+            if signal == "red":
+                dot = _c("●", _fg_code(pal["down"], True), color_on)
+            elif signal == "idle":
+                dot = _c("●", _fg_code(pal["off"]), color_on)
+            else:
+                dot = _c("●", _fg_code(pal["ok"], True), color_on)
+            rendered_cap = dot + " " + cap
+            cap_w = _disp_width("● " + cap)
+            col = cap_lay["col"] + max(1, (cap_lay["width"] - cap_w) // 2)
             r = cap_lay["row"]
             if 0 <= r < len(top_lines):
-                top_lines[r] = _overlay_ansi(top_lines[r], col, _disp_width(cap), cap)
+                top_lines[r] = _overlay_ansi(top_lines[r], col, cap_w, rendered_cap)
     top = "\n".join(top_lines)
     inner = width - 2
     border = _fg_code(pal["border_bright"])  # 테마 경계색 (crt-green: 오브 몸통과 동일)
