@@ -12,7 +12,7 @@
 | `.silent/` | de-facto (저장소 자체 규약 · 업계 표준 아님) | 비표준 에이전트 설정 원본: `rules/`(상세 규칙), `agents/`(Claude Code 서브에이전트), `output-styles/`(Claude Code 출력 스타일), `skills-lock.json`(adapted/external 스킬 장부), `memory/`(저장소 공용 메모리 — 정제 공용 파일만 추적, 로컬 누적은 git 제외) | [.silent/README.md](../../.silent/README.md) |
 | `docs/agent/` | 사람이 읽는 설명 | 이 문서(3분할 개념·진입점 안내)만 둔다 | 이 문서 |
 
-핵심 원칙(`What`)은 루트 [AGENTS.md](../../AGENTS.md), 공통 성격(`Who`)은 루트 [SOUL.md](../../SOUL.md), 공통 정체성 사실값은 루트 [IDENTITY.md](../../IDENTITY.md), 공개 가능한 사용자 협업 선호는 [USER.md](../../USER.md), 도구·장비별 호출 규칙은 [TOOLS.md](../../TOOLS.md)에 있다. 설계 근거(`Why`)는 [docs/architecture/](../../docs/architecture/README.md), 실무 가이드·템플릿은 [docs/guides/](../../docs/guides/README.md), 사람·지시자만 읽는 문서는 `docs/` 직속에 둔다.
+핵심 원칙·경계(`What`)는 루트 [AGENTS.md](../../AGENTS.md), 공통 성격(`Who`)은 루트 [SOUL.md](../../SOUL.md), 공통 정체성 사실값은 루트 [IDENTITY.md](../../IDENTITY.md), 공개 가능한 사용자 협업 선호는 [USER.md](../../USER.md), 도구·장비별 호출 규칙은 [TOOLS.md](../../TOOLS.md), 보안 정책은 [SECURITY.md](../../SECURITY.md)에 있다. 설계 근거(`Why`)는 [docs/architecture/](../../docs/architecture/README.md), 실무 가이드·템플릿은 [docs/guides/](../../docs/guides/README.md), 사람·지시자만 읽는 문서는 `docs/` 직속에 둔다.
 
 ```text
 .agents/              # de-jure: AGENTS.md 로더 + skills/ — 안내 .agents/README.md
@@ -50,7 +50,7 @@ docs/
 | `docs/architecture/*.md` | Why · 구조 | 설계 결정의 이유(Why), 시스템 구조, 프로토콜 규격 (`docs/guides/*.md`는 실무 가이드·템플릿, `docs/agent/`는 사람이 읽는 3분할 안내, `docs/` 직속은 사람·지시자만 읽는 문서) |
 
 - **배치 규칙**: `.silent/`에는 저장소 전용 에이전트 설정 원본(`rules/`·`agents/`·`output-styles/`·`skills-lock.json`)과 저장소 공용 메모리(`memory/`)를 둔다(업계 표준 아님). `.agents/`에는 에이전트 업계 표준 위치인 `skills/`와 루트 `AGENTS.md` 로더만 둔다. 에이전트 관련 새 폴더·파일은 `.silent/`·`docs/agent/`·`docs/architecture/`·`docs/guides/`에 둔다.
-- **지침서**: `AGENTS.md`(판단 기준·경계), `.silent/rules/`(상세 기준), `.agents/skills/`(실행 순서)를 통틀어 부르는 말이다. 지침서 추가·수정 요청을 받으면 내용을 분석해 성격에 맞는 기록지(지침, 규칙, 스킬, 메모리)를 판단하고 추천한다. 재발방지 규칙은 메모리에만 두지 말고 지침서에 먼저 반영한다.
+- **지침서**: 루트 진입 문서(`AGENTS.md` 판단 기준·경계·라우팅, `SOUL.md` 공통 성격·태도, `IDENTITY.md` 공통 정체성 사실값, `USER.md` 사용자 협업 선호, `TOOLS.md` 도구·장비 호출 규칙, `SECURITY.md` 보안 정책), `.silent/rules/`(상세 기준), `.agents/skills/`(실행 순서)를 통틀어 부르는 말이다. 지침서 추가·수정 요청을 받으면 내용을 분석해 성격에 맞는 기록지(지침, 규칙, 스킬, 메모리)를 판단하고 추천한다. 재발방지 규칙은 메모리에만 두지 말고 지침서에 먼저 반영한다.
 - **세션·채팅방 용어**: 세션·채널·요약(`compact`)·아카이브/롤오버·요약 마커의 표준어와 별칭 매핑은 [team-member-guide.md §6](../../.silent/rules/team-member-guide.md#6-세션채팅방-관리-cli-세션-무활동-ttl--롤오버--자동-요약)을 따른다.
 
 ## 상황별 문서 라우팅 (상세)
@@ -111,13 +111,13 @@ docs/
 
 ## 지침·규칙·스킬 상하관계
 
-`지침(AGENTS.md)` 아래 `규칙(.silent/rules/)`과 `스킬(.agents/skills/)`이 병렬로 놓인다. 지침 라우팅 표가 상황에 맞는 규칙과 작업용 스킬을 각각 가리키며, 스킬은 특정 규칙 하나에만 종속되지 않고 여러 규칙의 제약을 동시에 받는다.
+루트 진입 문서 `지침(AGENTS.md·SOUL.md·IDENTITY.md·USER.md·TOOLS.md·SECURITY.md)` 아래 `규칙(.silent/rules/)`과 `스킬(.agents/skills/)`이 병렬로 놓인다. 지침 라우팅 표가 상황에 맞는 규칙과 작업용 스킬을 각각 가리키며, 스킬은 특정 규칙 하나에만 종속되지 않고 여러 규칙의 제약을 동시에 받는다.
 
-충돌 시 우선순위와 "가능한데 미확인으로 끝난" 문제의 진단 기준은 [verification-and-security.md §6](../../.silent/rules/verification-and-security.md#6-규칙-기록-판단-및-상주-프로세스-수명)에, 문서 계층 정의와 공통 성격·정체성·사용자·도구 기준은 [AGENTS.md](../../AGENTS.md)·[SOUL.md](../../SOUL.md)·[IDENTITY.md](../../IDENTITY.md)·[USER.md](../../USER.md)·[TOOLS.md](../../TOOLS.md)·이 문서에 있다.
+충돌 시 우선순위와 "가능한데 미확인으로 끝난" 문제의 진단 기준은 [verification-and-security.md §6](../../.silent/rules/verification-and-security.md#6-규칙-기록-판단-및-상주-프로세스-수명)에, 문서 계층 정의와 공통 성격·정체성·사용자·도구·보안 기준은 [AGENTS.md](../../AGENTS.md)·[SOUL.md](../../SOUL.md)·[IDENTITY.md](../../IDENTITY.md)·[USER.md](../../USER.md)·[TOOLS.md](../../TOOLS.md)·[SECURITY.md](../../SECURITY.md)·이 문서에 있다.
 
 ```mermaid
 flowchart TB
-    G["지침 (AGENTS.md)<br/>최상위 라우팅 · 전역 불변 원칙"]
+    G["지침 (AGENTS.md · SOUL.md · IDENTITY.md · USER.md · TOOLS.md · SECURITY.md)<br/>최상위 라우팅 · 전역 불변 원칙"]
     subgraph RULES["규칙 (.silent/rules/) — 무엇이 되고 / 안 되는지"]
         R1["R1 보고 · 표기 · 선택지"]
         R2["R2 검증 · 보안 · 실장비"]

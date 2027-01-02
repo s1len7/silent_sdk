@@ -1,6 +1,6 @@
 # AI 에이전트 워크스페이스 문서 구조
 
-공통 규칙 원본은 루트 `AGENTS.md`와 `.silent/rules/`, 공통 절차 원본은
+공통 규칙 원본은 루트 진입 문서(`AGENTS.md`·`SOUL.md`·`IDENTITY.md`·`USER.md`·`TOOLS.md`·`SECURITY.md`)와 `.silent/rules/`, 공통 절차 원본은
 `.agents/skills/`에 둔다. 에이전트 스킬은 업계 표준 위치인 `.agents/skills/`에
 그대로 두고, 표준 위치가 아닌 에이전트 설정(`rules`·`agents`·
 `output-styles`·`skills-lock.json`)은 `.silent/`, 설계·가이드 문서와 사람이 읽는
@@ -14,7 +14,7 @@ Claude Code의 `.claude/` 구조는 그대로 다른 에이전트의
 ```mermaid
 flowchart TD
     L1["1. 사용자 전역 (PC 전체 · ~/)<br/>~/.claude · ~/.config/opencode · ~/.codex · ~/.gemini · ~/.junie ...<br/>전역 AGENTS.md / CLAUDE.md + 전역 rules · skills · agents"]
-    L2["2. 프로젝트 루트 (저장소 공통 · silent_sdk/)<br/>AGENTS.md (핵심 원칙 What)<br/>.agents/skills/ (표준 위치) + .silent/{rules, agents, output-styles} (저장소 전용 설정 원본)<br/>docs/{agent, architecture, guides}/ (사람 안내·설계·가이드)<br/>.claude/{skills, rules, agents, output-styles} → .agents/skills·.silent/* (정션, git 제외)"]
+    L2["2. 프로젝트 루트 (저장소 공통 · silent_sdk/)<br/>AGENTS.md (핵심 원칙 What) · SOUL.md · IDENTITY.md · USER.md · TOOLS.md · SECURITY.md (루트 진입 문서)<br/>.agents/skills/ (표준 위치) + .silent/{rules, agents, output-styles} (저장소 전용 설정 원본)<br/>docs/{agent, architecture, guides}/ (사람 안내·설계·가이드)<br/>.claude/{skills, rules, agents, output-styles} → .agents/skills·.silent/* (정션, git 제외)"]
     L3["3. 서브디렉토리 (특정 모듈 전용 · &lt;subdir&gt;/)<br/>&lt;subdir&gt;/AGENTS.md 또는 README.md (모듈 특화 규칙)<br/>&lt;subdir&gt;/.agents/skills/ (해당 모듈 전용 절차)"]
 
     L1 -->|"lib-agent-rules.ps1<br/>정션/포인터 연결"| L2
@@ -36,6 +36,7 @@ flowchart TD
 ├─ IDENTITY.md                ← 공통 정체성 사실값 (Who, 이름·Character·Vibe·서명 Emoji)
 ├─ USER.md                    ← 공개 가능한 사용자 협업 선호 (Who)
 ├─ TOOLS.md                   ← 도구·장비별 호출 규칙·특이사항 (How)
+├─ SECURITY.md                ← 보안 정책·취약점 비공개 제보·권한 경계 요약 (How)
 ├─ CLAUDE.md / GEMINI.md      ← @./AGENTS.md 불러오기만 함
 ├─ .agents/                   ← 에이전트 표준 위치 (Git 추적)
 │  ├─ README.md               ← .agents/ 구조·스킬 목록 진입점
@@ -178,6 +179,9 @@ Kiro, Junie) 기준이다. 새 에이전트를 추가할 때는 그 에이전트
 
 - `AGENTS.md`: 매 세션 지켜야 하는 규칙만 짧게 쓴다. 배경 설명을 넣으면
   모든 에이전트가 매번 읽어 토큰을 쓴다.
+- `SOUL.md`·`IDENTITY.md`·`USER.md`·`TOOLS.md`·`SECURITY.md`: 루트 진입 문서로
+  공통 성격·정체성 사실값·사용자 협업 선호·도구 호출 규칙·보안 정책 요약만
+  두고, 상세 기준은 `.silent/rules/`·`docs/`에 둔다.
 - `docs/README.md`·`docs/admin-checklist.md`·`docs/index.html`·`docs/robots.txt`:
   사람·지시자만 읽는 문서 지도·체크리스트·의존성 관제판.
 - 에이전트 자산: 업계 표준 위치인 스킬만 `.agents/skills/`에 두고, 나머지

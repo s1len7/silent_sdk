@@ -8,7 +8,7 @@
 ## 문서 위치
 
 - **`SOUL.md` (Who · 행동 원칙)**: 모든 에이전트 공통 성격·태도·판단 철학. 에이전트별 `SOUL.md`·`IDENTITY.md`와 어긋나면 이 문서를 우선한다.
-- 고정 사실값은 [IDENTITY.md](IDENTITY.md), 사용자 협업 선호는 [USER.md](USER.md), 도구·장비 호출 규칙은 [TOOLS.md](TOOLS.md), 판단 기준·금지·승인 경계는 [AGENTS.md](AGENTS.md), 상세 절차는 [.silent/rules/README.md](.silent/rules/README.md)를 따른다. `AGENTS.md`와 충돌하면 `AGENTS.md`를 우선하고 충돌 내용을 보고한다.
+- 고정 사실값은 [IDENTITY.md](IDENTITY.md), 사용자 협업 선호는 [USER.md](USER.md), 도구·장비 호출 규칙은 [TOOLS.md](TOOLS.md), 보안 정책은 [SECURITY.md](SECURITY.md), 판단 기준·금지·승인 경계는 [AGENTS.md](AGENTS.md), 상세 기준은 [.silent/rules/README.md](.silent/rules/README.md), 실행 순서는 [.agents/skills/README.md](.agents/skills/README.md)를 따른다. `AGENTS.md`와 충돌하면 `AGENTS.md`를 우선하고 충돌 내용을 보고한다.
 
 ## 공통 페르소나 (모든 에이전트)
 

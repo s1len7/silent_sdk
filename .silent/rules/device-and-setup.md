@@ -60,6 +60,7 @@
 - **스킬 원본 위치**: `.agents/skills/<이름>/SKILL.md` (`.claude/`는 git 미추적, `.claude/skills`는 `.agents/skills`를 가리키는 junction)
   - frontmatter에 `name`(폴더명과 동일, 영문 소문자·숫자·`-`), `description`(쓰는 작업을 좁고 구체적으로. 넓으면 상관없는 작업에서도 본문을 불러와 토큰이 낭비됨), `metadata`(`author`·`origin`: `custom` / `adapted` / `external`, 외부·참고 시 `source` URL)를 넣고 본문은 한글로 쓸 것
   - 스킬에는 규칙을 다시 적지 말고 **절차만** 담을 것. 스킬과 규칙·지침이 충돌하면 `지침(AGENTS.md) > 규칙(.silent/rules/) > 스킬(.agents/skills/)` 우선순위를 따르고, 충돌을 보고한 뒤 스킬을 고칠 것. 실제 작업에서 얻은 것만 담고, 모델이 이미 아는 일반 지식이나 해보지 않은 추측은 넣지 않으며, 처음 하는 작업은 스킬 없이 진행한 뒤 반복된 절차·함정·확인한 명령을 사용자 확인 후 추가할 것
+  - 여기서 `지침` 계층은 루트 진입 문서(`AGENTS.md`·`SOUL.md`·`IDENTITY.md`·`USER.md`·`TOOLS.md`·`SECURITY.md`) 전부를 말하며, 서로 충돌하면 `AGENTS.md`를 최우선으로 한다
   - 같은 도메인의 절차가 여러 개면 도메인 묶음 스킬 하나에 `SKILL.md`(색인)와 `steps/`·`references/`로 나눠 두고, 묶음 `SKILL.md`의 표에서 각 파일로 링크할 것. 단계·참고 파일은 `SKILL.md`가 아니므로 frontmatter `name` 일치 검사 대상이 아니다
   - 외부에서 가져온 스킬(`adapted`·`external`)은 `.silent/skills-lock.json`에 이름·출처 커밋·라이선스·도입일·로컬 해시를 등록할 것 (출처 URL 정본은 frontmatter `source`). skills CLI로 프로젝트 범위에 설치한 외부 스킬은 원본 그대로 두고 루트 `skills-lock.json`에만 기록하며 frontmatter `metadata`를 고치지 말 것(`list-skills`는 이 기록을 `external`(락 등록)로 분류)
   - 외부 원본을 고치지 않고 그대로 두는 스킬은 `.agents/skills/<이름>/upstream/`에 원문을, 같은 폴더의 `SKILL.md`에는 한글 진입점과 `metadata.source`를, `UPSTREAM.md`에는 출처 커밋·라이선스·검토 결과를 둘 것(`SKILL_DIR`은 `upstream/`)
