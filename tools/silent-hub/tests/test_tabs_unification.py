@@ -690,7 +690,7 @@ class M11TuiAndWebSchemaTest(unittest.TestCase):
         self.assertNotIn("Left", wide_plain)
         self.assertNotIn("Right", wide_plain)
         self.assertIn("M11 · Mdir III", wide_plain)
-        self.assertIn("F10=MCD", wide_plain)
+        self.assertIn("[F10] MCD", wide_plain)
         # 오류 상태도 안내 문구만 남기지 않고 렌더된다
         err = tui.render_m11_frame(None, width=80, height=16, error="path not found")
         self.assertIn("path not found", err)

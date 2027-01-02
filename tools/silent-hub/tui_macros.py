@@ -2,18 +2,20 @@
 # 매크로 로드·검증·실행은 macros.py 함수를 그대로 쓴다(여기서 다시 구현하지 않는다).
 from __future__ import annotations
 
+from tui_keys import format_key_hints
 from tui_style import (
     _box_line,
     _box_rule,
     _box_titled_rule,
     _c,
     _clip,
+    _clip_ellipsis,
     _fg_code,
     _theme_palette,
     _use_color,
 )
 
-MACROS_HINT = "W/S·↑/↓·j/k 선택 · Enter 미리보기 · r 새로고침 · a 실행(y 확인) · Esc/q 복귀"
+MACROS_HINT = format_key_hints("macros", "shell")
 MACROS_TITLE = "Macros · DRY-RUN ONLY"
 
 
@@ -42,7 +44,8 @@ def _trace_rows(trace):
 
 
 def render_macros_frame(summary, *, width=78, height=24, cursor=0, trace=None,
-                        preview_name="", message="", error="", theme=None, color=None):
+                        preview_name="", message="", error="", theme=None, color=None,
+                        help_lines=None):
     """Macros 탭 본문: 목록(커서 강조) + 검증 상태 + 미리보기 trace를 width×height 안에 그린다.
 
     summary는 macros.load_summary() 결과(또는 같은 모양의 dict). trace가 있으면
@@ -74,6 +77,19 @@ def render_macros_frame(summary, *, width=78, height=24, cursor=0, trace=None,
 
     note = error_text or str(message or "")
     note_color = pal["down"] if error_text else pal["message"]
+
+    top = _box_titled_rule("╭", "╮", MACROS_TITLE, status_text, inner_w, color_on, border_code)
+    bottom = _box_rule("╰", "─", "╯", inner_w, color_on, border_code)
+    if help_lines is not None:
+        # ? 도움말 오버레이: 정본 표의 전체 키 안내를 폭에 맞춰 보여 준다.
+        rows = [_c("전체 키 안내 — [?] 또는 Esc 닫기", _fg_code(pal["text_dim"]), color_on)]
+        rows += [_c(str(ln), _fg_code(pal["text_dim"]), color_on) for ln in help_lines]
+        rows = rows[:inner_h]
+        while len(rows) < inner_h:
+            rows.append("")
+        lines = [top] + [_box_line(_clip_ellipsis(r, inner_w), inner_w, color_on, border_code)
+                         for r in rows] + [bottom]
+        return "\n".join(_clip_ellipsis(line, width) for line in lines[:height])
 
     # 본문 예산: 힌트 1줄 + (있으면) 안내 1줄을 빼고 목록·미리보기에 나눠 쓴다.
     budget = max(1, inner_h - 1 - (1 if note else 0))
@@ -132,7 +148,8 @@ def render_macros_frame(summary, *, width=78, height=24, cursor=0, trace=None,
         rows.append("")
     if note:
         rows.append(_c(str(note), _fg_code(note_color), color_on))
-    rows.append(_c(MACROS_HINT, _fg_code(pal["text_dim"]), color_on))
+    rows.append(_c(format_key_hints("macros", "shell", width=inner_w),
+                   _fg_code(pal["text_dim"]), color_on))
     # 안내·힌트가 예산을 넘지 않게 정확히 inner_h줄로 맞춘다.
     if len(rows) > inner_h:
         rows = rows[:inner_h - 1] + [rows[-1]]
@@ -140,6 +157,6 @@ def render_macros_frame(summary, *, width=78, height=24, cursor=0, trace=None,
         rows.append("")
     lines = [top]
     for row in rows:
-        lines.append(_box_line(_clip(row, inner_w), inner_w, color_on, border_code))
+        lines.append(_box_line(_clip_ellipsis(row, inner_w), inner_w, color_on, border_code))
     lines.append(_box_rule("╰", "─", "╯", inner_w, color_on, border_code))
-    return "\n".join(_clip(line, width) for line in lines[:height])
+    return "\n".join(_clip_ellipsis(line, width) for line in lines[:height])

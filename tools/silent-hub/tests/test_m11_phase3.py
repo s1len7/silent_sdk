@@ -1000,11 +1000,11 @@ class M11Phase3WiringTest(unittest.TestCase):
 
         # 하단 바에는 원작 펑션키만 보이고, 전체 단축키(e=에이전트 포함)는 F1 도움말에 있다
         default_frame = tui.render_m11_frame(listing, width=140, height=16, color=False)
-        self.assertIn("F1=도움말", tui.ANSI_RE.sub("", default_frame))
+        self.assertIn("[F1] 도움말", tui.ANSI_RE.sub("", default_frame))
         help_frame = tui.render_m11_frame(
             listing, width=120, height=16, color=False,
             help_lines=tui_m11.m11_help_lines(110))
-        self.assertIn("e=에이전트", tui.ANSI_RE.sub("", help_frame))
+        self.assertIn("[e] 에이전트", tui.ANSI_RE.sub("", help_frame))
 
         agent = {"agent": "devin", "paths": ["docs/a.txt", "a.txt"],
                  "reply": "첫 줄\n둘째 줄", "truncated": True, "line_count": 2,
@@ -1022,7 +1022,7 @@ class M11Phase3WiringTest(unittest.TestCase):
         self.assertIn("Truncated", plain)
         self.assertIn("1 │ 첫 줄", plain)
         self.assertIn("2 │ 둘째 줄", plain)
-        self.assertIn("Esc=닫기", plain)
+        self.assertIn("[Esc] 닫기", plain)
         self.assertIn("스크롤", plain)
         # 오버레이가 안내하는 페이지·홈/엔드 키가 터미널 입력 디코더에서 실제 키 이름으로 나온다
         self.assertEqual(tui.WIN_VK_TO_KEY[0x21], "pageup")
@@ -1046,7 +1046,7 @@ class M11Phase3WiringTest(unittest.TestCase):
             listing, width=100, height=18, color=False,
             agent={"agent": "devin", "error": "agent timed out", "paths": ["a.txt"]}))
         self.assertIn("Agent 오류: agent timed out", err_frame)
-        self.assertIn("Esc=닫기", err_frame)
+        self.assertIn("[Esc] 닫기", err_frame)
 
         # 프롬프트 모달(기존 prompt=·menu_items= 훅 재사용)
         op_frame = tui.ANSI_RE.sub("", tui.render_m11_frame(
@@ -1054,9 +1054,9 @@ class M11Phase3WiringTest(unittest.TestCase):
             prompt="에이전트[devin]에 보내기(1개): 설명해 줘▏ (Tab 에이전트 · Enter 실행 · Esc 취소)",
             menu_items=tui_m11.M11_AGENT_OP_MENU_ITEMS))
         self.assertIn("에이전트[devin]에 보내기(1개)", op_frame)
-        self.assertIn("Enter=실행", op_frame)
-        self.assertIn("Tab=에이전트", op_frame)
-        self.assertIn("Esc=취소", op_frame)
+        self.assertIn("[Enter] 실행", op_frame)
+        self.assertIn("[Tab] 에이전트", op_frame)
+        self.assertIn("[Esc] 취소", op_frame)
 
     def test_web_page_js_css_and_server_wiring(self):
         page = tui_page.build_page_source()

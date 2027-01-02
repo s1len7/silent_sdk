@@ -21,12 +21,14 @@ import time
 import urllib.error
 
 import core
+from tui_keys import TAB_EXTRA_KEYS, fit_hint_items, focus_badge, format_key_hints
 from tui_repo import repo_size_root
 from tui_style import (
     _bg_code,
     _bg_fg_code,
     _c,
     _clip,
+    _clip_ellipsis,
     _disp_width,
     _pad,
     _theme_palette,
@@ -42,11 +44,14 @@ M11_MENU_ITEMS = (
     ("c/F5", "복사"), ("m/F6", "이동"), ("K/F7", "폴더"), ("R/F2", "이름"), ("d/F8", "삭제"),
     ("v/F3", "보기"), ("e", "에이전트"), ("g", "결과"), ("[ ]", "드라이브"), ("/·^I/Alt+I", "찾기"),
     ("^L/n", "다음"), ("t", "정렬"), ("o", "방향"), ("x", "숨김"), ("a", "전체"),
-    ("*", "반전"), ("r", "새로고침"), ("b", "터미널 m11"), ("Esc/Alt+X", "복귀"),
+    ("*", "반전"), ("r", "새로고침"), ("b", "터미널 m11"),
+    ("Esc", "허브로"), ("Alt+X", "나가기"),
 )
-# 단일 창 그리드 하단의 F키 바(원작 Mdir III 펑션키).
-M11_FOOTER_ITEMS = (
-    ("F1", "도움말"), ("F10", "MCD"), ("F11", "QCD"), ("F12", "메뉴"), ("Alt+X", "나가기"),
+# 단일 창 그리드 하단의 F키 바(원작 Mdir III 펑션키). tui_keys 정본(내부 포커스 힌트)에서 파생한다.
+M11_FOOTER_ITEMS = tuple(
+    (it["keys"], it["label"])
+    for it in TAB_EXTRA_KEYS["m11"]["inner"]["extra"]
+    if str(it.get("keys") or "").startswith("F") or it.get("keys") == "Alt+X"
 )
 M11_HELP_MENU_ITEMS = (
     ("Esc/F1", "닫기"), ("↑↓/jk", "스크롤"), ("PgUp/PgDn", "페이지"),
@@ -498,7 +503,7 @@ def m11_help_lines(width=80, items=None):
     """F1 도움말 오버레이에 넣을 단축키 안내 줄(화면 폭에 맞춰 이어 붙인다)."""
     items = M11_MENU_ITEMS if items is None else items
     width = max(20, int(width))
-    parts = ["%s=%s" % (key, label) for key, label in items]
+    parts = ["[%s] %s" % (key, label) for key, label in items]
     lines, cur = [], ""
     for part in parts:
         sep = "   " if cur else ""
@@ -1129,17 +1134,43 @@ def _m11_help_block(body_lines, width, height, offset, pal, color_on):
     return lines[:height]
 
 
-def _m11_menu_line(pal, color_on, items=None):
-    """하단 단축키 안내줄을 그린다. 키 이름은 강조색, 설명은 메뉴 배경색."""
+def _m11_menu_line(pal, color_on, items=None, width=None):
+    """하단 단축키 안내줄을 그린다. `[Key] Label` 꼴로 통일하고 폭에 맞게 뒤에서 졸인다."""
     items = M11_FOOTER_ITEMS if items is None else items
+    entries = [{"keys": str(k), "label": str(v), "priority": len(items) - i}
+               for i, (k, v) in enumerate(items)]
+    if width is not None:
+        entries, _ = fit_hint_items(entries, max(1, int(width) - 1))
     if not color_on:
-        return " " + "  ".join(f"{key}={label}" for key, label in items)
+        return " " + " ".join(f"[{e['keys']}] {e['label']}" for e in entries)
     parts = [_m11_paint(" ", pal["label_bg"], pal["label_fg"], True)]
-    for index, (key, label) in enumerate(items):
+    for index, e in enumerate(entries):
         if index:
-            parts.append(_m11_paint("  ", pal["label_bg"], pal["label_fg"], True))
-        parts.append(_m11_paint(key, pal["label_bg"], pal["accent"], True, True))
-        parts.append(_m11_paint("=" + label, pal["label_bg"], pal["label_fg"], True))
+            parts.append(_m11_paint(" ", pal["label_bg"], pal["label_fg"], True))
+        parts.append(_m11_paint("[" + e["keys"] + "]", pal["label_bg"], pal["accent"], True, True))
+        parts.append(_m11_paint(" " + e["label"], pal["label_bg"], pal["label_fg"], True))
+    return "".join(parts)
+
+
+def _m11_hint_line(pal, color_on, text, width):
+    """정본 힌트 문자열(format_key_hints)을 M11 하단 바 배경·강조색으로 그린다."""
+    text = " " + str(text or "")
+    if width > 0 and _disp_width(text) > width:
+        text = _clip_ellipsis(text, width).rstrip(" ")
+    if not color_on:
+        return _pad(text, width)
+    parts = []
+    pos = 0
+    for m in re.finditer(r"\[[^\]]+\]", text):
+        if m.start() > pos:
+            parts.append(_m11_paint(text[pos:m.start()], pal["label_bg"], pal["label_fg"], True))
+        parts.append(_m11_paint(m.group(0), pal["label_bg"], pal["accent"], True, True))
+        pos = m.end()
+    if pos < len(text):
+        parts.append(_m11_paint(text[pos:], pal["label_bg"], pal["label_fg"], True))
+    gap = max(0, width - _disp_width(text))
+    if gap:
+        parts.append(_m11_bg_fill(gap, pal["label_bg"], True))
     return "".join(parts)
 
 
@@ -1222,7 +1253,8 @@ def render_m11_frame(listing, *, width=78, height=24, cursor=0, selected=None,
                      error="", theme=None, color=None, reverse=False, search="",
                      preview=None, preview_offset=0, root_label="", notice="",
                      prompt=None, menu_items=None, agent=None, agent_offset=0,
-                     roots=None, current_root="", help_lines=None, help_offset=0):
+                     roots=None, current_root="", help_lines=None, help_offset=0,
+                     focus_mode="inner"):
     """M11 탭 터미널 본문: tui_page.m11_listing() 결과를 단일 창 다중 열 그리드로 그린다.
 
     크롬·테두리·상태줄·단축키줄은 theme(기본 crt-green) 팔레트를 따르고,
@@ -1252,6 +1284,7 @@ def render_m11_frame(listing, *, width=78, height=24, cursor=0, selected=None,
         cursor = max(0, min(int(cursor), len(display) - 1))
     else:
         cursor = 0
+    inner_focus = str(focus_mode or "").strip().lower() == "inner"
 
     top_left = " M11 · WRITE  " + str((listing or {}).get("display_path") or "")
     top_right = str((listing or {}).get("volume") or "")
@@ -1291,22 +1324,24 @@ def render_m11_frame(listing, *, width=78, height=24, cursor=0, selected=None,
         if prefix:
             status = " " + prefix + status.lstrip()
         status_fg = pal["down"] if str(notice).startswith("오류") else pal["sel_fg"]
-    status_line = _m11_paint(_pad(_clip(status, width), width), pal["sel_bg"], status_fg, color_on, True)
+    badge = focus_badge("m11", "inner" if inner_focus else "shell")
+    status = " " + badge + "  " + status.lstrip()
+    status_line = _m11_paint(_pad(_clip_ellipsis(status, width), width), pal["sel_bg"], status_fg, color_on, True)
     if preview is not None:
-        menu_line = _m11_fit(_m11_menu_line(pal, color_on, M11_PREVIEW_MENU_ITEMS),
+        menu_line = _m11_fit(_m11_menu_line(pal, color_on, M11_PREVIEW_MENU_ITEMS, width=width),
                              width, pal["label_bg"], color_on)
     elif agent is not None:
-        menu_line = _m11_fit(_m11_menu_line(pal, color_on, M11_AGENT_MENU_ITEMS),
+        menu_line = _m11_fit(_m11_menu_line(pal, color_on, M11_AGENT_MENU_ITEMS, width=width),
                              width, pal["label_bg"], color_on)
     elif help_lines is not None:
-        menu_line = _m11_fit(_m11_menu_line(pal, color_on, M11_HELP_MENU_ITEMS),
+        menu_line = _m11_fit(_m11_menu_line(pal, color_on, M11_HELP_MENU_ITEMS, width=width),
                              width, pal["label_bg"], color_on)
     elif menu_items is not None:
-        menu_line = _m11_fit(_m11_menu_line(pal, color_on, menu_items),
+        menu_line = _m11_fit(_m11_menu_line(pal, color_on, menu_items, width=width),
                              width, pal["label_bg"], color_on)
     else:
-        menu_line = _m11_fit(_m11_menu_line(pal, color_on, M11_FOOTER_ITEMS),
-                             width, pal["label_bg"], color_on)
+        hint_text = format_key_hints("m11", "inner" if inner_focus else "shell", width=width)
+        menu_line = _m11_hint_line(pal, color_on, hint_text, width)
 
     panel_area_h = max(3, height - 3)  # 위 경로줄 · 아래 상태줄·키안내줄을 뺀 창 영역
     if preview is not None:
@@ -1321,7 +1356,7 @@ def render_m11_frame(listing, *, width=78, height=24, cursor=0, selected=None,
             if preview.get("truncated"):
                 pv_status += "  Truncated"
             pv_fg = pal["sel_fg"]
-        pv_status_line = _m11_paint(_pad(_clip(pv_status, width), width), pal["sel_bg"],
+        pv_status_line = _m11_paint(_pad(_clip_ellipsis(" " + badge + "  " + pv_status.lstrip(), width), width), pal["sel_bg"],
                                     pv_fg, color_on, True)
         out = [top_line] + preview_lines + [pv_status_line, menu_line]
         if len(out) > height:
@@ -1343,7 +1378,7 @@ def render_m11_frame(listing, *, width=78, height=24, cursor=0, selected=None,
             if agent.get("truncated"):
                 ag_status += "  Truncated"
             ag_fg = pal["sel_fg"]
-        ag_status_line = _m11_paint(_pad(_clip(ag_status, width), width), pal["sel_bg"],
+        ag_status_line = _m11_paint(_pad(_clip_ellipsis(" " + badge + "  " + ag_status.lstrip(), width), width), pal["sel_bg"],
                                     ag_fg, color_on, True)
         out = [top_line] + agent_lines + [ag_status_line, menu_line]
         if len(out) > height:
@@ -1355,7 +1390,7 @@ def render_m11_frame(listing, *, width=78, height=24, cursor=0, selected=None,
     if help_lines is not None:
         help_block = _m11_help_block(help_lines, width, panel_area_h, help_offset, pal, color_on)
         help_status = " Help · M11 키 안내 — Esc/F1 닫기"
-        help_status_line = _m11_paint(_pad(_clip(help_status, width), width), pal["sel_bg"],
+        help_status_line = _m11_paint(_pad(_clip_ellipsis(" " + badge + "  " + help_status.lstrip(), width), width), pal["sel_bg"],
                                       pal["sel_fg"], color_on, True)
         out = [top_line] + help_block + [help_status_line, menu_line]
         if len(out) > height:
@@ -1384,7 +1419,7 @@ def render_m11_frame(listing, *, width=78, height=24, cursor=0, selected=None,
     thumb_start, thumb_size = (m11_scroll_thumb(rows, count, capacity, page)
                                if show_scroll else (0, 0))
 
-    border_rgb = pal["border_bright"]
+    border_rgb = pal["border_bright"] if inner_focus else pal["border"]
     path_text = str((listing or {}).get("path") or "")
     base_title = path_text or "/"
     left_part = _clip("═ M11 · Mdir III  " + base_title + " ", inner_w)

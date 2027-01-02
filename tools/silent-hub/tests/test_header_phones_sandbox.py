@@ -178,7 +178,7 @@ class PairingCoreTest(unittest.TestCase):
         tui_src = (HERE / "tui.py").read_text(encoding="utf-8")
         self.assertIn("page_pair_mode", tui_src)
         self.assertIn("core.scrcpy_start_pair(parts[0], parts[1])", tui_src)
-        self.assertIn("controls_blocked = bool(page_pair_mode or m11_modal)", tui_src)
+        self.assertIn("controls_blocked = bool(page_pair_mode or m11_modal or (m11_view and inner_focus))", tui_src)
         self.assertIn("blocked=controls_blocked", tui_src)
         self.assertIn('page_view == "scrcpy" and kl == "p"', tui_src)
         self.assertIn("[P] 페어링", tui_pages.SCRCPY_PAGE_HINT)

@@ -251,6 +251,22 @@ def _clip(text, width):
     return result
 
 
+def _clip_ellipsis(text, width):
+    """표시 폭 width를 넘으면 마지막 칸을 `…`로 바꿔 단어 중간 잘림을 막는다(ANSI 보존)."""
+    text = str(text)
+    width = int(width)
+    if width <= 0:
+        return ""
+    if _disp_width(text) <= width:
+        return text
+    if width == 1:
+        return "…"
+    clipped = _truncate_ansi(text, width - 1).rstrip(" ")
+    if clipped.endswith("\x1b[0m"):
+        return clipped[:-4] + "…\x1b[0m"
+    return clipped + "…"
+
+
 # --- 박스·줄 조립 ---
 def _box_line(content, inner_w, color_on, border_code=None):
     if border_code is None:

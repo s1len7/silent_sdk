@@ -2,10 +2,11 @@
 # 웹 HTML 레거시를 대체한다. 데이터는 core.build_status 스냅샷(services/ssh/overview) 재사용.
 from __future__ import annotations
 
-from tui_keys import is_control_key, list_step, normalize_hotkey
+from tui_keys import format_key_hints, is_control_key, list_step, normalize_hotkey
 from tui_monitor import _status_badge, render_loading_frame
 from tui_nexus import _nexus_fmt_pct
-from tui_style import _bg_fg_code, _c, _clip, _disp_width, _fg_code, _pad, _theme_palette, _use_color
+from tui_style import (_bg_fg_code, _c, _clip, _clip_ellipsis, _disp_width, _fg_code, _pad,
+                       _theme_palette, _use_color)
 
 PAGE_TITLES = {
     "services": "서비스 제어",
@@ -16,18 +17,17 @@ PAGE_TITLES = {
     "scrcpy": "안드로이드 폰 연결",
 }
 
-# 하단 안내. 콘솔은 R로 새로고침하지만 웹은 R이 비(rain) 토글이라 새로고침 키를 안내하지 않는다.
+# 하단 안내는 tui_keys.format_key_hints()가 단일 정본(CONTROL_KEYS + TAB_EXTRA_KEYS)에서 만든다.
+# 콘솔은 R로 새로고침하지만 웹은 R이 비(rain) 토글이라 새로고침 키를 안내하지 않는다.
 # scrcpy 페이지는 웹에서도 R이 목록 새로고침이어서 같은 안내를 쓴다.
 # Services는 구 Monitor 탭의 필터(/)·로그 꼬리(L)·업데이트(U)·Storage 이동(D)을 흡수했다.
-PAGE_HINT = "[W/S·↑/↓·j/k] 선택  [Enter] 실행  [R] 새로고침  [Esc/q] 복귀"
-SERVICES_PAGE_HINT = ("[W/S·↑/↓] 선택  [Enter] 실행  [R] 새로고침  [/] 필터  "
-                      "[L] 로그  [U] 업데이트  [D] Storage  [Esc/Q] 종료")
-# 80칼럼 터미널에서도 안내가 잘리지 않는 짧은 판(종료는 Esc/Q 공통 키라 빼다)
-SERVICES_PAGE_HINT_COMPACT = ("[W/S] 선택 [Enter] 실행 [R] 새로고침 [/] 필터 "
-                              "[L] 로그 [U] 업데이트 [D] Storage")
-WEB_PAGE_HINT = "[W/S·↑/↓] 선택  [Enter] 실행"
-SERVICES_WEB_PAGE_HINT = "[W/S·↑/↓] 선택  [Enter] 실행  [L] 로그  [D] Storage"
-SCRCPY_PAGE_HINT = "[Space] 선택  [Enter] 연결  [A] 전체 연결  [P] 페어링  [R] 새로고침"
+# 상수는 호환·테스트용으로 정본 생성 결과를 그대로 둔다.
+PAGE_HINT = format_key_hints("ssh", "shell")
+SERVICES_PAGE_HINT = format_key_hints("services", "shell")
+SERVICES_PAGE_HINT_COMPACT = format_key_hints("services", "shell", 80)
+WEB_PAGE_HINT = format_key_hints("ssh", "shell", web=True)
+SERVICES_WEB_PAGE_HINT = format_key_hints("services", "shell", web=True)
+SCRCPY_PAGE_HINT = format_key_hints("scrcpy", "shell")
 SERVICES_LOG_TAIL = 5
 ERROR_ROWS_MAX = 3
 
@@ -60,16 +60,8 @@ def status_error_rows(status, pal, color_on):
 
 
 def page_hint(view, web=False, width=None):
-    """페이지별 하단 안내 줄. scrcpy는 TUI·웹이 같은 키를 쓰고, Services는 흡수한 키를 함께 안내한다."""
-    if view == "scrcpy":
-        return SCRCPY_PAGE_HINT
-    if view == "services":
-        if web:
-            return SERVICES_WEB_PAGE_HINT
-        if width is not None and width < _disp_width(SERVICES_PAGE_HINT):
-            return SERVICES_PAGE_HINT_COMPACT
-        return SERVICES_PAGE_HINT
-    return WEB_PAGE_HINT if web else PAGE_HINT
+    """페이지별 하단 안내 줄. 정본 표에서 폭에 맞게 생성한다(단어 중간 잘림 없음)."""
+    return format_key_hints(view, "shell", width, web=web)
 
 
 def filter_services_status(status, query):
@@ -382,7 +374,28 @@ def _reason_rows(status, pal, color_on):
     return out
 
 
-def _rows(view, status, pal, color_on, checked=None):
+def _fit_pid_segment(pids, avail):
+    """남은 폭 avail에 맞는 ` · PID ...` 꼬리를 만든다.
+
+    다 안 들어가면 `PID 123,456 +N`으로 묶어 꼬리를 줄이고, 한 개도 안 들어가면
+    PID 꼬리를 생략한다(단어 중간 잘림 방지). avail=None이면 제한 없이 보여 준다.
+    """
+    ids = [str(p) for p in (pids or []) if str(p)]
+    if not ids:
+        return ""
+    prefix = " · "
+    full = "PID " + ",".join(ids)
+    if avail is None or _disp_width(prefix + full) <= avail:
+        return prefix + full
+    for keep in range(len(ids) - 1, 0, -1):
+        more = len(ids) - keep
+        text = "PID " + ",".join(ids[:keep]) + (f" +{more}" if more else "")
+        if _disp_width(prefix + text) <= avail:
+            return prefix + text
+    return ""
+
+
+def _rows(view, status, pal, color_on, checked=None, width=None):
     if view == "services":
         svcs = status.get("services") or []
         sandbox = status.get("sandbox")
@@ -391,23 +404,37 @@ def _rows(view, status, pal, color_on, checked=None):
         if has_sandbox:
             names.append(sandbox.get("name", ""))
         name_w = _name_column(names)
+        # 행은 `> ` 또는 `  ` 2칸 들여쓰기 뒤에 그려진다.
+        row_w = (int(width) - 2) if width else None
+        head_w = 6 + 1 + name_w + 2  # 배지(6)+공백+이름열+공백 2칸
         out = status_error_rows(status, pal, color_on)
         for sv in svcs:
-            sub = "켜짐" if sv.get("alive") else ("꺼짐(의도적)" if sv.get("expectedOff") else "꺼짐")
+            sub_parts = ["켜짐" if sv.get("alive") else ("꺼짐(의도적)" if sv.get("expectedOff") else "꺼짐")]
             if sv.get("dependencyDown"):
-                sub += f" · 상위 꺼짐 ({sv.get('dependsOn') or '-'})"
+                sub_parts.append(f"상위 꺼짐 ({sv.get('dependsOn') or '-'})")
             if sv.get("port"):
-                sub += f" · 포트 {sv['port']}" + (" 응답" if sv.get("portOk") else " 무응답")
-            if sv.get("taskState"):
-                sub += f" · {sv['taskState']}"
+                sub_parts.append(f"포트 {sv['port']}" + (" 응답" if sv.get("portOk") else " 무응답"))
+            base_sub = " · ".join(sub_parts)
+            pid_seg = ""
             if sv.get("pids"):
-                sub += " · PID " + ",".join(str(p) for p in sv["pids"][:3])
+                avail = None if row_w is None else row_w - head_w - _disp_width(base_sub)
+                pid_seg = _fit_pid_segment(sv["pids"], avail)
+            sub = base_sub + pid_seg
+            if sv.get("taskState"):
+                state_seg = " · " + str(sv["taskState"])
+                # 상태 표기가 남은 폭에 안 들어가면 잘린 채 붙이지 않고 생략한다.
+                if row_w is None or head_w + _disp_width(sub) + _disp_width(state_seg) <= row_w:
+                    sub += state_seg
             out.append(f"{_status_badge(sv, color_on, pal)} {_cell(sv.get('name', ''), name_w)}  {sub}")
         if has_sandbox:
-            sub = "실행 중" if sandbox.get("alive") else "꺼짐"
+            state_text = "실행 중" if sandbox.get("alive") else "꺼짐"
+            tail = " · [Enter] " + ("이미 실행 중" if sandbox.get("alive") else "실행")
+            pid_seg = ""
             if sandbox.get("pids"):
-                sub += " · PID " + ",".join(str(p) for p in sandbox["pids"][:3])
-            sub += " · [Enter] " + ("이미 실행 중" if sandbox.get("alive") else "실행")
+                avail = (None if row_w is None else
+                         row_w - head_w - _disp_width(state_text) - _disp_width(tail))
+                pid_seg = _fit_pid_segment(sandbox["pids"], avail)
+            sub = state_text + pid_seg + tail
             out.append(f"{_status_badge(sandbox, color_on, pal)} {_cell(sandbox.get('name', ''), name_w)}  {sub}")
         return out
     if view == "ssh":
@@ -649,7 +676,8 @@ def render_page_frame(view, status, width=100, height=30, color=True, theme=None
                       selected=0, message="", hint=None, checked=None,
                       update_info=None, query="", filtering=False,
                       log_lines=None, show_logs=False, sys_info=None, ime_lang="",
-                      full_status=None, loading=False, loading_frame=0, version=None):
+                      full_status=None, loading=False, loading_frame=0, version=None,
+                      help_lines=None):
     pal = _theme_palette(theme)
     color_on = _use_color(color)
     # 외부 조회·탐색으로 기다리는 화면(Reason·Phones 등)은 첫 실행에 쓰던 로딩 화면을
@@ -666,6 +694,16 @@ def render_page_frame(view, status, width=100, height=30, color=True, theme=None
                                     spinner_frame=loading_frame, color=color_on,
                                     theme=theme, version=version)
     title = PAGE_TITLES.get(view, view)
+    if help_lines is not None:
+        # ? 도움말 오버레이: 정본 표의 전체 키 안내를 폭에 맞춰 보여 준다.
+        out = [_c(f"[{title}]", _fg_code(pal["border"], True), color_on), "",
+               _c("전체 키 안내 — [?] 또는 Esc 닫기", _fg_code(pal["text_dim"]), color_on)]
+        for ln in help_lines:
+            out.append("  " + _clip_ellipsis(str(ln), max(1, width - 2)))
+        lines = [_pad(_clip_ellipsis(ln, width), width) for ln in out[:max(0, height)]]
+        while len(lines) < height:
+            lines.append(" " * width)
+        return "\n".join(lines[:height])
     if hint is None:
         hint = page_hint(view, web=False, width=width)
     lines = [_c(f"[{title}]", _fg_code(pal["border"], True), color_on), ""]
@@ -676,7 +714,7 @@ def render_page_frame(view, status, width=100, height=30, color=True, theme=None
                                     query=query, filtering=filtering,
                                     sys_info=sys_info, ime_lang=ime_lang)
         lines.append(_clip(summary, width))
-    rows = _rows(view, status or {}, pal, color_on, checked)
+    rows = _rows(view, status or {}, pal, color_on, checked, width=width)
     items = page_items(view, status, checked)
     offset = len(rows) - len(items)  # ssh 상태 머리줄처럼 선택 불가 행 수
     # Services 로그 꼬리 5줄(L 토글): 안내·메시지 줄 위에 고정한다.
@@ -704,7 +742,7 @@ def render_page_frame(view, status, width=100, height=30, color=True, theme=None
                     # 같은 선택 색을 다시 걸고, 줄 끝까지 배경을 칠한다 (tui_monitor의 선택 행과 같은 방식)
                     sel = f"\x1b[{_bg_fg_code(pal['sel_bg'], pal['sel_fg'], True)}m"
                     inner = max(0, width - 2)
-                    plain = sel + _pad(_clip(row, inner).replace("\x1b[0m", sel), inner) + "\x1b[0m"
+                    plain = sel + _pad(_clip_ellipsis(row, inner).replace("\x1b[0m", sel), inner) + "\x1b[0m"
                 lines.append("> " + plain)
             else:
                 lines.append("  " + row)
@@ -715,9 +753,9 @@ def render_page_frame(view, status, width=100, height=30, color=True, theme=None
             lines.append("없음")
     lines.extend(log_block)
     # 안내·메시지 줄은 행이 넘쳐도 창 맨 아래에 남기도록 한 줄을 비워 둔다
-    notice = _pad(_clip(message or hint, width), width)
+    notice = _pad(_clip_ellipsis(message or hint, width), width)
     body = lines[:max(0, height - 1)] if height > 0 else []
-    lines = [_pad(_clip(ln, width), width) for ln in body]
+    lines = [_pad(_clip_ellipsis(ln, width), width) for ln in body]
     if height > 0:
         lines.append(notice)
     while len(lines) < height:
