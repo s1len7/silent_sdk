@@ -165,6 +165,7 @@
 - [bank-statement-ocr](tools/bank-statement-ocr/README.md): bank-statement-ocr
 - [bw-session](tools/bw-session/README.md): bw-session
 - [channel-ops](tools/channel-ops/README.md): 채널 운영 자동화 (`tools/channel-ops`)
+- [claude-hooks](tools/claude-hooks/README.md): claude-hooks
 - [claude-switch](tools/claude-switch/README.md): claude-switch
 - [codyssey](tools/codyssey/README.md): codyssey
 - [cron-watch](tools/cron-watch/README.md): cron-watch
@@ -185,6 +186,7 @@
 - [repo-doctor](tools/repo-doctor/README.md): repo-doctor
 - [repo-update](tools/repo-update/README.md): repo-update
 - [reverse-api-engineer](tools/reverse-api-engineer/README.md): reverse-api-engineer
+- [shared](tools/shared/README.md): shared
 - [silent-hub](tools/silent-hub/README.md): silent-hub
 - [silent-log](tools/silent-log/README.md): silent-log
 - [wyoming-moonshine-ko](tools/wyoming-moonshine-ko/README.md): wyoming-moonshine-ko

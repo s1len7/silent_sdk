@@ -36,5 +36,5 @@ if (-not (Test-Path $key)) { New-Item -Path $key -Force | Out-Null }
 Set-ItemProperty -Path $key -Name $launchTo -Value 1 -Type DWord
 Write-LogConsole 'setup-explorer-startup' "File Explorer start location changed to This PC (previous: $previous)"
 
-. (Join-Path $PSScriptRoot '..\..\_shared\lib-explorer.ps1')
+. (Join-Path $PSScriptRoot '..\..\..\tools\shared\lib-explorer.ps1')
 Restart-Explorer -Module 'setup-explorer-startup'

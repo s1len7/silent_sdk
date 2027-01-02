@@ -18,7 +18,7 @@ if (-not (Get-Item -Path "Env:$envName" -ErrorAction SilentlyContinue)) {
     if (-not $token) { throw "Token for profile '$BotProfile' not found." }
     Set-Item -Path "Env:$envName" -Value $token
 }
-. (Join-Path $repoRoot 'devices\_shared\lib-python.ps1')
+. (Join-Path $repoRoot 'tools\shared\lib-python.ps1')
 $sendArgs = @((Join-Path $PSScriptRoot 'send.py'), '--profile', $BotProfile, '--channel', $Channel)
 foreach ($m in $Mention) { $sendArgs += @('--mention', $m) }
 $sendArgs += $Text

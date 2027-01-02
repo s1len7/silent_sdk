@@ -1,15 +1,10 @@
 # devices/_shared
 
-여러 장비의 설치·운영 스크립트가 공통으로 참조하는 공용 라이브러리와 훅 폴더다.
+여러 장비 공용 파일 중 의존성 분리 후 결정이 필요한 항목만 남긴 폴더다. 일반 공용 라이브러리는 [tools/shared](../../tools/shared/README.md), Claude Code 훅은 [tools/claude-hooks](../../tools/claude-hooks/README.md)로 옮겼다.
 
 ## 주요 파일
 
 | 파일 | 역할 |
 | --- | --- |
-| `run_modules.sh` | 장비 모듈 순차 실행기 |
-| `setup_log_shipper.sh` | 셋업 실패 로그 전송 유틸리티 |
-| `lib-heartbeat.ps1` | Windows 예약 작업·하트비트 공용 함수 |
-| `lib-path-verify.ps1` | Windows 경로 검증 공용 함수 |
-| `lib-python.ps1` | Windows 공용 Python 탐색·검증(`Resolve-PythonExe`, `-Windowed`, WindowsApps 스텁 제외) |
-| `lib-autostart.ps1` | Windows 예약 작업(자동시작) 등록·사용자 접근 권한(FA ACL) 부여 공용 함수(`Register-AutostartTask`·`Grant-AutostartTaskAccess`) |
-| `hooks/` | 공용 훅 스크립트 |
+| `setup_log_shipper.sh` | 셋업 실패 로그 전송 유틸리티 (전송 인프라 분리 전까지 유지) |
+| `lib-sdk-prefix.ps1` | 저장소 접두어 추출 헬퍼 (개인화 제거 전까지 유지) |

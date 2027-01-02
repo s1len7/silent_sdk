@@ -118,7 +118,7 @@ modules=(
     setup_codyssey_claude
 )
 
-source "$repo/devices/_shared/run_modules.sh"
+source "$repo/tools/shared/run_modules.sh"
 run_modules "$device_dir" scripts 24 "${modules[@]}"
 
 # 전체 Setup 끝에 재부팅

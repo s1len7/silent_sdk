@@ -30,7 +30,7 @@ if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
 if (-not $InboxUrl) { $InboxUrl = $env:SILENT_INBOX_URL }
 $logToken = $env:SILENT_INBOX_TOKEN
 if (-not $InboxUrl -or -not $logToken) {
-    . (Join-Path $PSScriptRoot '..\..\_shared\lib-env-file.ps1')
+    . (Join-Path $PSScriptRoot '..\..\..\tools\shared\lib-env-file.ps1')
     $dir = $PSScriptRoot
     while ($dir) {
         $envFile = Join-Path $dir '.env'

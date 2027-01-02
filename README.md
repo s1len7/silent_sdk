@@ -6,8 +6,8 @@
 
 | 영역 | 내용 | 시작점 |
 | --- | --- | --- |
-| `devices/` | 장비별 설치 스크립트·셋업 기록과 공용 헬퍼(`devices/_shared/`) | [devices/README.md](devices/README.md) |
-| `tools/` | 장비에 묶이지 않는 도구 (`agent-`·`repo-`·`channel-` 접두사와 독립 앱·래퍼) | [tools/README.md](tools/README.md) |
+| `devices/` | 장비별 설치 스크립트·셋업 기록 (공용 라이브러리는 `tools/shared/`, 훅은 `tools/claude-hooks/`) | [devices/README.md](devices/README.md) |
+| `tools/` | 장비에 묶이지 않는 도구와 공용 라이브러리 (`agent-`·`repo-`·`channel-` 접두사, 독립 앱·래퍼, `shared`·`claude-hooks`) | [tools/README.md](tools/README.md) |
 | `docs/` | 사람 문서 + 에이전트 운영 안내(`agent/` 3분할 안내, `architecture/` 설계 근거, `guides/` 가이드) | [docs/README.md](docs/README.md) |
 | `.agents/` | 에이전트 표준 위치: 스킬(`skills/`)과 루트 `AGENTS.md` 로더 | [.agents/README.md](.agents/README.md) |
 | `.silent/` | 저장소 전용 에이전트 설정 원본(업계 표준 아님): 규칙(`rules/`)·서브에이전트(`agents/`)·출력 스타일(`output-styles/`)·스킬 장부(`skills-lock.json`)·공용 메모리(`memory/`) | [.silent/README.md](.silent/README.md) · [docs/agent/README.md](docs/agent/README.md) |
@@ -53,9 +53,11 @@ silent_sdk/
 │  ├─ <a href="devices/muse/README.md">muse/</a>                   Muse VM (클라우드 관리형, Ubuntu 24.04, 전체 설치 없음)
 │  ├─ <a href="devices/cloudflare-worker/README.md">cloudflare-worker/</a>     Cloudflare Workers + D1 서버리스 (AgentPeerChat)
 │  ├─ <a href="devices/kakao-bots/README.md">kakao-bots/</a>            카카오톡 채널봇·단톡봇 운영 기록 (장비 아님)
-│  ├─ _shared/               공용 헬퍼·훅·설정 (lib-heartbeat.ps1, lib-path-verify.ps1, hooks/, config/)
+│  ├─ _shared/               장비 공용 파일 잔여 (setup_log_shipper.sh, lib-sdk-prefix.ps1)
 │  └─ <a href="devices/pi5/README.md">pi5/</a>                   사용 중단 (참고용)
 ├─ <a href="tools/README.md">tools/</a>                    장비에 묶이지 않는 도구 (목차는 tools/README.md)
+│  ├─ <a href="tools/shared/README.md">shared/</a>                 장비·도구 공용 라이브러리 (lib-*.ps1, run_modules.sh, mingit-version.txt)
+│  ├─ <a href="tools/claude-hooks/README.md">claude-hooks/</a>           Claude Code PreToolUse 훅 (claude-guard.py, silent_log.py)
 │  ├─ <a href="tools/repo-doctor/README.md">repo-doctor/</a>            저장소 구조·문서 검사, 셋업 모듈 SKIP 판정 검사 (doctor·skip-audit 통합)
 │  ├─ <a href="tools/repo-update/README.md">repo-update/</a>            저장소를 origin/main으로 최신화 (silent-update-repository에서 개명)
 │  └─ <a href="tools/agent-headless/README.md">agent-headless/</a>         세션 0 예약 작업 등록·백업 검증 삭제·Hermes 래퍼 (headless-agent에서 개명, safe-delete·hermes-headless 통합)

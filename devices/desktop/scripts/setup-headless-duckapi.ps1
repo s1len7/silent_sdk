@@ -4,7 +4,7 @@
 # Telemetry: 없음 (duck.ai 요청만 보낸다)
 # Ads: 없음
 $ErrorActionPreference = 'Stop'
-. (Join-Path $PSScriptRoot '..\..\_shared\lib-autostart.ps1')
+. (Join-Path $PSScriptRoot '..\..\..\tools\shared\lib-autostart.ps1')
 $repoRoot = Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $PSScriptRoot))
 . (Join-Path $repoRoot 'tools\silent-log\silent-log.ps1')
 

@@ -3,7 +3,7 @@
 # (%LOCALAPPDATA%\Microsoft\WindowsApps\python.exe)을 가리켜
 # "Python was not found"로 실패할 수 있다.
 # 사용법:
-#   . (Join-Path $repoRoot 'devices\_shared\lib-python.ps1')
+#   . (Join-Path $repoRoot 'tools\shared\lib-python.ps1')
 #   $python = Resolve-PythonExe
 #   if (-not $python) { ... }
 #   $pyExe = $python.Exe; $pyArgs = @($python.Args)

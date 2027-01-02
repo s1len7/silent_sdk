@@ -3,7 +3,7 @@ $ErrorActionPreference = 'Stop'
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
 $repoRoot = (Resolve-Path (Join-Path $here '..\..\..\..')).Path
 . (Join-Path $repoRoot 'tools\silent-log\silent-log.ps1')
-. (Join-Path $repoRoot 'devices\_shared\lib-python.ps1')
+. (Join-Path $repoRoot 'tools\shared\lib-python.ps1')
 $logDir = Join-Path $repoRoot 'tmp\logs'
 if (-not (Test-Path -LiteralPath $logDir)) { New-Item -ItemType Directory -Force -Path $logDir | Out-Null }
 $bridgeLog = Join-Path $logDir 'reason-bridge.log'

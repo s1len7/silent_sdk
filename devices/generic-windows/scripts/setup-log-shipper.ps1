@@ -28,11 +28,11 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-. (Join-Path $PSScriptRoot '..\..\_shared\lib-autostart.ps1')
+. (Join-Path $PSScriptRoot '..\..\..\tools\shared\lib-autostart.ps1')
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
 . (Join-Path $PSScriptRoot '..\..\_shared\lib-sdk-prefix.ps1')
-. (Join-Path $PSScriptRoot '..\..\_shared\lib-env-file.ps1')
+. (Join-Path $PSScriptRoot '..\..\..\tools\shared\lib-env-file.ps1')
 
 # Receive endpoint and write-only token come from env or repo .env; never hardcode them.
 # Write-only token: it can submit a log, never read one back.

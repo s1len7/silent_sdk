@@ -132,7 +132,7 @@
 | `devices/byt-t1/scripts/setup_tailscale.sh` | Linux(Ubuntu Server) | `bash devices/byt-t1/scripts/setup_tailscale.sh` | 진입점 없이 직접 실행, 단일 모듈 1/1 `SKIP_EXIT=3` | 콘솔 |
 | `devices/silent-gcp-1/scripts/setup_tailscale.sh` | Linux(GCP) | `bash devices/silent-gcp-1/scripts/setup_tailscale.sh` | 진입점 없이 직접 실행, 단일 모듈 1/1 `SKIP_EXIT=3` | 콘솔 |
 | `devices/sm-t330/scripts/setup-phonebox-pairing.ps1` | Windows(PC에서 폰 페어링) | `powershell -File devices\sm-t330\scripts\setup-phonebox-pairing.ps1 -Serial <시리얼>` | 설치 모듈 아님, `-Serial` 필수, `SKIP_EXIT=3` 대상 아님 | 콘솔 |
-| `devices/_shared/run_modules.sh` | Linux·macOS(bash) | 진입점이 `source` 후 `run_modules <device_dir> <modules_dir> <width> <entry...>` | 모듈을 순서대로 실행(실패해도 계속), 종료 코드 3=SKIP; 실패 시 `setup_log_shipper` 자동 호출 | 진입점의 `setup.log`와 콘솔 요약 |
+| `tools/shared/run_modules.sh` | Linux·macOS(bash) | 진입점이 `source` 후 `run_modules <device_dir> <modules_dir> <width> <entry...>` | 모듈을 순서대로 실행(실패해도 계속), 종료 코드 3=SKIP; 실패 시 `setup_log_shipper` 자동 호출 | 진입점의 `setup.log`와 콘솔 요약 |
 | `devices/_shared/setup_log_shipper.sh` | Linux·macOS | `bash devices/_shared/setup_log_shipper.sh --log-dir <폴더> --device <이름> --failed <모듈>` | 대기 큐에 먼저 넣고 전송 성공 시에만 삭제, `--retry-only` 재전송 | `~/.local/share/silent-sdk/log-queue`(기본) |
 | `devices/generic-windows/scripts/setup-log-shipper.ps1` | Windows | `powershell -File devices\generic-windows\scripts\setup-log-shipper.ps1 -LogDir <폴더> -FailedSteps <모듈>` | 대기 큐 우선·성공 시 삭제, `-RetryOnly` 재전송, `-EnableLogonRetryTask` 선택 | `%LOCALAPPDATA%\silent-sdk\log-queue` |
 | `devices/desktop/scripts/run-phonebox-nas-tunnel.ps1` | Windows | 예약 작업(conhost headless)이 실행 | SSH 터널이 끊기면 5초 뒤 재접속(재실행 안전) | `%LOCALAPPDATA%\silent-sdk\phonebox-nas-tunnel.log` |

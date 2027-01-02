@@ -39,7 +39,7 @@ if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
 }
 
 $ErrorActionPreference = 'Stop'
-. (Join-Path $PSScriptRoot '..\..\_shared\lib-autostart.ps1')
+. (Join-Path $PSScriptRoot '..\..\..\tools\shared\lib-autostart.ps1')
 $module = 'setup-hermes-agent-bridge'
 $repoRoot = Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $PSScriptRoot))
 $bridgeDir = Join-Path $repoRoot 'tools\silent-hub\agent-bridge'

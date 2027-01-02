@@ -58,10 +58,10 @@ try {
         $pgDir = Join-Path $env:TEMP 'silent_sdk-mingit'
         $pgExe = Join-Path $env:TEMP 'silent_sdk-mingit.zip'
         Write-Host 'Downloading MinGit for cloning'
-        # Version single source: devices/_shared/mingit-version.txt (fetched, pinned fallback)
+        # Version single source: tools/shared/mingit-version.txt (fetched, pinned fallback)
         $mingitVer = '2.56.1.windows.2'
         try {
-            $fetched = (Invoke-WebRequest 'https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/_shared/mingit-version.txt' -UseBasicParsing -TimeoutSec 10).Content.Trim()
+            $fetched = (Invoke-WebRequest 'https://raw.githubusercontent.com/s1len7/silent_sdk/main/tools/shared/mingit-version.txt' -UseBasicParsing -TimeoutSec 10).Content.Trim()
             if ($fetched -match '^[0-9.]+\.windows\.[0-9]+$') { $mingitVer = $fetched }
         } catch { Write-Verbose "MinGit version fetch failed, using pinned $mingitVer" }
         $mingitZip = 'MinGit-' + ($mingitVer -replace '\.windows\.', '.') + '-64-bit.zip'

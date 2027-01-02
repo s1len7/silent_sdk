@@ -23,7 +23,7 @@ if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
 }
 
 $ErrorActionPreference = 'Stop'
-$heartbeatLib = Join-Path $PSScriptRoot '..\..\_shared\lib-heartbeat.ps1'
+$heartbeatLib = Join-Path $PSScriptRoot '..\..\..\tools\shared\lib-heartbeat.ps1'
 if (Test-Path -LiteralPath $heartbeatLib) { . $heartbeatLib }
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
@@ -32,7 +32,7 @@ New-Item -ItemType Directory -Force $logDir | Out-Null
 $deviceDir = Split-Path $PSScriptRoot
 $envFile = Join-Path $deviceDir '.env'
 $envExample = Join-Path $deviceDir '.env.example'
-. (Join-Path $PSScriptRoot '..\..\_shared\lib-env-file.ps1')
+. (Join-Path $PSScriptRoot '..\..\..\tools\shared\lib-env-file.ps1')
 $placeholder = 'https://vaultwarden.<synology-ddns>.synology.me'
 
 # Per-user install lands in %LOCALAPPDATA%\Programs\Bitwarden; an earlier

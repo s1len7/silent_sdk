@@ -2,7 +2,7 @@
 # Claude Code PreToolUse guard: block or ask before dangerous shell commands
 # and secret-file writes. Installed to ~/.claude/hooks/ by the claude
 # settings setup steps; the source of truth is
-# devices/_shared/hooks/claude-guard.py in silent_sdk.
+# tools/claude-hooks/claude-guard.py in silent_sdk.
 # Exit 0 with no output lets the normal permission flow decide.
 # A JSON deny/ask decision is printed for matched calls.
 # Unreadable or unexpected input exits 2 (block) so a broken guard fails

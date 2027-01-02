@@ -9,7 +9,7 @@
      - bash 모듈: `skip_done "<메시지>"` (`devices/*/scripts/lib.sh`의 `SKIP_EXIT=3` → **종료 코드 3**)
      - PowerShell 모듈: `$global:SetupStepSkipped = $true` 후 `return` ([silent-log.ps1](../../tools/silent-log/silent-log.ps1)의 `Invoke-Step`이 `SKIP`으로 기록)
    - 일부만 되어 있으면 빠진 부분만 설치·복구하고 정상 종료(0)한다.
-   - 실패하면 3이 아닌 종료 코드(1 등)로 끝난다. 진입점은 실패한 모듈 뒤에도 다음 모듈을 계속 실행하고 끝에 `OK`/`SKIP`/`FAIL` 요약을 낸다([run_modules.sh](../../devices/_shared/run_modules.sh), `Invoke-Step`).
+   - 실패하면 3이 아닌 종료 코드(1 등)로 끝난다. 진입점은 실패한 모듈 뒤에도 다음 모듈을 계속 실행하고 끝에 `OK`/`SKIP`/`FAIL` 요약을 낸다([run_modules.sh](../../tools/shared/run_modules.sh), `Invoke-Step`).
 2. **N번 재실행해도 안전**: 재실행으로 cron·systemd·PATH·설정 항목이 중복되거나 사용자가 손으로 바꾼 값이 덮이지 않는다. 재실행 경로에서는 다운로드·설치·파일 쓰기를 하지 않는다.
 3. **`--dry-run`은 아무것도 바꾸지 않는다**:
    - bash 모듈: `--dry-run` 인자를 받는다. PowerShell 모듈은 저장소 관례대로 `[switch]$CheckOnly`를 쓴다.

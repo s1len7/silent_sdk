@@ -14,7 +14,7 @@ $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..\..')).Path
 $envFile = Join-Path $repoRoot '.env'
 . (Join-Path $repoRoot 'tools\silent-log\silent-log.ps1')
 . (Join-Path $repoRoot 'tools\bw-session\Get-SilentSecret.ps1')
-. (Join-Path $repoRoot 'devices\_shared\lib-python.ps1')
+. (Join-Path $repoRoot 'tools\shared\lib-python.ps1')
 
 function Write-BridgeLog {
     param([string]$Message)

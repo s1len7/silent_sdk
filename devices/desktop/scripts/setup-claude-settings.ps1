@@ -8,7 +8,7 @@
 # is merged key by key so existing user env values (API keys etc.) are kept.
 # Dangerous-command guard: permissions deny/ask rules from the source are
 # union-merged with the user's rules, and the PreToolUse hook script
-# (devices\_shared\hooks\claude-guard.py) is copied to ~\.claude\hooks so
+# (tools\claude-hooks\claude-guard.py) is copied to ~\.claude\hooks so
 # the registered command path does not depend on the repo location. The
 # __CLAUDE_GUARD_COMMAND__ placeholder in the source is replaced with the
 # installed path. Other user hooks are kept.
@@ -34,7 +34,7 @@ $repoPath = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..')).Path.Replace('\'
 # Claude Code has no installer step here; its shared rules are applied by this step
 . (Join-Path $PSScriptRoot 'lib-agent-rules.ps1')
 . (Join-Path $PSScriptRoot 'lib-addon.ps1')
-. (Join-Path $PSScriptRoot '..\..\_shared\lib-python.ps1')
+. (Join-Path $PSScriptRoot '..\..\..\tools\shared\lib-python.ps1')
 
 # Global settings check first: empty home gets a CLAUDE.md import of the
 # repo copy; an existing home is zipped to silent-inbox for manual import
@@ -64,7 +64,7 @@ $source = Read-JsonFile $sourcePath
 if (-not $source) { throw "No settings in $sourcePath" }
 
 # Install the guard hook script and point the source hooks at it
-$guardSource = (Resolve-Path (Join-Path $PSScriptRoot '..\..\_shared\hooks\claude-guard.py')).Path
+$guardSource = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..\tools\claude-hooks\claude-guard.py')).Path
 $guardDir = Join-Path $claudeHome 'hooks'
 $guardPath = Join-Path $guardDir 'claude-guard.py'
 $guardChanged = $false
@@ -248,7 +248,7 @@ if (-not $baseUrl -and (Test-Path $envFile)) {
         if ($line -match '^FREELLMAPI_BASE_URL=(.+)$') { $baseUrl = $Matches[1].Trim() }
     }
 }
-. (Join-Path $PSScriptRoot '..\_shared\lib-sdk-prefix.ps1')
+. (Join-Path $PSScriptRoot '..\..\_shared\lib-sdk-prefix.ps1')
 if ($baseUrl -and $baseUrl.Contains('<synology>')) { $baseUrl = $baseUrl.Replace('<synology>', (Get-SdkPrefix $repoPath)) }
 if (-not $baseUrl) { $baseUrl = Read-Host 'FREELLMAPI_BASE_URL' }
 $token = $env:FREELLMAPI_AUTH_TOKEN

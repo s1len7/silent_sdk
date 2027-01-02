@@ -8,7 +8,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-. (Join-Path $PSScriptRoot '..\..\..\..\devices\_shared\lib-autostart.ps1')
+. (Join-Path $PSScriptRoot '..\..\..\..\tools\shared\lib-autostart.ps1')
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..\..')).Path
 . (Join-Path $repoRoot 'tools\silent-log\silent-log.ps1')

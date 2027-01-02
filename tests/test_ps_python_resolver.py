@@ -3,7 +3,7 @@
 On Windows, a bare `python`/`python3` can resolve to the Microsoft Store app
 execution alias in %LOCALAPPDATA%\\Microsoft\\WindowsApps, which fails with
 "Python was not found". PowerShell scripts must resolve a real interpreter
-through the shared helper `devices/_shared/lib-python.ps1` (`Resolve-PythonExe`),
+through the shared helper `tools/shared/lib-python.ps1` (`Resolve-PythonExe`),
 which skips WindowsApps paths and verifies every candidate with `-c pass`.
 """
 
@@ -12,7 +12,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-HELPER = "devices/_shared/lib-python.ps1"
+HELPER = "tools/shared/lib-python.ps1"
 HELPER_PATH = ROOT / HELPER
 
 EXCLUDED_MARKERS = ("/.git/", "/tmp/", "/node_modules/", "/upstream/")
@@ -138,7 +138,7 @@ class PsPythonResolverTest(unittest.TestCase):
         self.assertEqual(
             [],
             violations,
-            "Use devices/_shared/lib-python.ps1 (Resolve-PythonExe) instead of "
+            "Use tools/shared/lib-python.ps1 (Resolve-PythonExe) instead of "
             "bare python/python3:\n" + "\n".join(violations),
         )
 

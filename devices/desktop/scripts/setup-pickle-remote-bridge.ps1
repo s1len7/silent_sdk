@@ -13,7 +13,7 @@ if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
 }
 
 $ErrorActionPreference = 'Stop'
-. (Join-Path $PSScriptRoot '..\..\_shared\lib-autostart.ps1')
+. (Join-Path $PSScriptRoot '..\..\..\tools\shared\lib-autostart.ps1')
 
 $taskName = 'Remote Bridge'
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..')).Path

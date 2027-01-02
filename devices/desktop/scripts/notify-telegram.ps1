@@ -30,7 +30,7 @@ $ErrorActionPreference = 'Stop'
 # Load Read-BwSession and the bw path resolution from tools/bw-session
 $repoRoot = Split-Path (Split-Path (Split-Path $PSScriptRoot))
 . (Join-Path $repoRoot 'tools\bw-session\bw-session.ps1')
-. (Join-Path $repoRoot 'devices\_shared\lib-python.ps1')
+. (Join-Path $repoRoot 'tools\shared\lib-python.ps1')
 
 $message = "[$HostName][$Agent] $Text"
 if ($message.Length -gt 4096) { $message = $message.Substring(0, 4093) + '...' }

@@ -30,7 +30,7 @@
   - 불필요한 제어문자 사용은 피할 것 (예: `print("message1\nmessage2")` 대신 `print("message1"); print("message2")`)
 - **PowerShell**: [PowerShell Practice and Style Guide](https://poshcode.gitbook.io/powershell-practice-and-style/), `PSScriptAnalyzer` 기본 규칙
   - 사용자가 탐색기에서 직접 더블클릭으로 실행할 `.ps1` 도구는 기본 설정에서 메모장이 열릴 수 있으므로 같은 이름의 `.bat` 래퍼(`powershell -NoProfile -ExecutionPolicy Bypass -File ...`)를 함께 두고, 실행 결과를 확인할 수 있도록 마지막 줄에 항상 `pause`를 넣을 것
-  - PowerShell에서 Python 호출: 검증 없는 bare `python`/`python3` 직접 호출은 금지하고, Microsoft Store 스텁(`%LOCALAPPDATA%\Microsoft\WindowsApps\python.exe`)을 피하도록 공용 `devices/_shared/lib-python.ps1`의 `Resolve-PythonExe`(`.venv` → 설치본 → `py -3` → `python3` → `python`, WindowsApps 경로 제외·`-c pass` 검증)로 찾은 인터프리터만 호출할 것 (회귀 검사: `tests/test_ps_python_resolver.py`)
+  - PowerShell에서 Python 호출: 검증 없는 bare `python`/`python3` 직접 호출은 금지하고, Microsoft Store 스텁(`%LOCALAPPDATA%\Microsoft\WindowsApps\python.exe`)을 피하도록 공용 `tools/shared/lib-python.ps1`의 `Resolve-PythonExe`(`.venv` → 설치본 → `py -3` → `python3` → `python`, WindowsApps 경로 제외·`-c pass` 검증)로 찾은 인터프리터만 호출할 것 (회귀 검사: `tests/test_ps_python_resolver.py`)
 - **Bash**: [Google Shell Style Guide](https://google.github.io/styleguide/shellguide.html), `ShellCheck` 경고 없음
 - **Docker**: compose 파일의 컨테이너 이미지 태그는 가능한 ① `LTS` → ② `stable` → ③ `latest` 순서로 고를 것 (공식 릴리스 페이지·문서에서 확인)
 - 스타일 가이드와 `AGENTS.md`·장비 `AGENTS.md`가 충돌하면 `AGENTS.md`·장비 `AGENTS.md`를 우선함

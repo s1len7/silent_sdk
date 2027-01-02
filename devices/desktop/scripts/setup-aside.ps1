@@ -6,9 +6,9 @@
 param([switch]$CheckOnly)
 
 $ErrorActionPreference = 'Stop'
-$heartbeatLib = Join-Path $PSScriptRoot '..\..\_shared\lib-heartbeat.ps1'
+$heartbeatLib = Join-Path $PSScriptRoot '..\..\..\tools\shared\lib-heartbeat.ps1'
 if (Test-Path -LiteralPath $heartbeatLib) { . $heartbeatLib }
-$pythonLib = Join-Path $PSScriptRoot '..\..\_shared\lib-python.ps1'
+$pythonLib = Join-Path $PSScriptRoot '..\..\..\tools\shared\lib-python.ps1'
 if (Test-Path -LiteralPath $pythonLib) { . $pythonLib }
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
