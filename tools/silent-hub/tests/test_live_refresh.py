@@ -218,6 +218,27 @@ class WebLiveRefreshTest(unittest.TestCase):
         server = (HERE / "monitor-server.py").read_text(encoding="utf-8")
         self.assertIn("tui_page.note_view_request(view)", server)
 
+    def test_web_polling_stops_when_tab_hidden_and_resumes_on_visibilitychange(self):
+        mon_js = (HERE / "web" / "page_monitor.js").read_text(encoding="utf-8")
+        # 숨김/표시 전환을 document.visibilitychange로 감지한다
+        self.assertIn("document.addEventListener('visibilitychange', refreshMonitorOnVisible);", mon_js)
+        self.assertIn("function stopMonitorRefresh()", mon_js)
+        self.assertIn("function refreshMonitorOnVisible()", mon_js)
+        # 숨겨지면 상태 폴링·저장소 스캔 타이머를 모두 멈춘다
+        self.assertIn("if (document.hidden) { stopMonitorRefresh(); return; }", mon_js)
+        self.assertIn("if (monTimer) { clearTimeout(monTimer); monTimer = null; }", mon_js)
+        self.assertIn("if (repoTimer) { clearTimeout(repoTimer); repoTimer = null; }", mon_js)
+        # 숨김 중에는 다음 폴링을 예약하지 않고, 보이면 즉시 1회 갱신 후 주기 폴링을 다시 건다
+        self.assertIn("if (document.hidden) { monTimer = null; return; }", mon_js)
+        self.assertIn("refreshMonitor();\n  scheduleMonitorRefresh();", mon_js)
+        self.assertIn("document.addEventListener('visibilitychange'", mon_js)
+        self.assertNotIn("if (!document.hidden) refreshMonitor();", mon_js)
+        # 타이머 변수는 함수보다 먼저 선언되어 TDZ 오류가 없다
+        self.assertLess(mon_js.index("let monTimer = null;"), mon_js.index("function stopMonitorRefresh()"))
+        self.assertLess(mon_js.index("repoTimer = null;"), mon_js.index("function stopMonitorRefresh()"))
+        # 초기 예약은 파일 끝(들여쓰기 없는 줄)에서 한 번만 한다
+        self.assertEqual(sum(1 for line in mon_js.splitlines() if line == "scheduleMonitorRefresh();"), 1)
+
 
 if __name__ == "__main__":
     unittest.main()
