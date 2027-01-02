@@ -840,6 +840,45 @@ def _extract_json_lines_text(raw: str) -> str:
     return raw
 
 
+def _load_aside_json(raw: str) -> dict:
+    """Parses Aside CLI `--json` stdout into a JSON object."""
+    try:
+        data = json.loads(raw.strip())
+    except json.JSONDecodeError as error:
+        raise RuntimeError(f"aside_json output is not valid JSON: {error}") from error
+    if not isinstance(data, dict):
+        raise RuntimeError("aside_json output must be a JSON object.")
+    return data
+
+
+def _extract_aside_json_text(raw: str) -> str:
+    """Extracts the final answer from Aside CLI `--json` output.
+
+    Aside `--json` writes one JSON object to stdout:
+    `{"session": {"id": "..."}, "outcome": "completed"|"failed"|"timed_out",
+    "answer": "...", "error": ...}`. Non-completed outcomes raise with the
+    structured session/error details instead of being mistaken for an answer.
+    """
+    data = _load_aside_json(raw)
+    outcome = data.get("outcome")
+    session = data.get("session")
+    session_id = session.get("id") if isinstance(session, dict) else None
+    session_part = f" (session.id={session_id})" if session_id else ""
+    error_detail = data.get("error")
+    if error_detail is None:
+        error_detail = "no error detail"
+    elif not isinstance(error_detail, str):
+        error_detail = json.dumps(error_detail, ensure_ascii=False)
+    if outcome == "timed_out":
+        raise TimeoutError(f"aside_json timed out{session_part}: {error_detail}")
+    if outcome is not None and outcome != "completed":
+        raise RuntimeError(f"aside_json outcome={outcome}{session_part}: {error_detail}")
+    answer = str(data.get("answer") or "").strip()
+    if not answer:
+        raise RuntimeError("aside_json returned empty answer.")
+    return answer
+
+
 class GenericCliAdapter:
     """Config-driven CLI adapter (devin, claude, codex, opencode, grok, agy, kiro, ...)."""
 
@@ -902,6 +941,20 @@ class GenericCliAdapter:
             stdout = ANSI_ESCAPE_PATTERN.sub("", completed.stdout or "").strip()
             stderr = ANSI_ESCAPE_PATTERN.sub("", completed.stderr or "").strip()
             if completed.returncode != 0:
+                if route.output_format == "aside_json":
+                    try:
+                        aside_data = _load_aside_json(stdout)
+                    except RuntimeError:
+                        aside_data = None
+                    if isinstance(aside_data, dict) and aside_data.get("outcome"):
+                        try:
+                            _extract_aside_json_text(stdout)
+                        except (TimeoutError, RuntimeError) as error:
+                            detail = str(error)[:500]
+                            message = f"CLI '{route.command[0]}' failed (code={completed.returncode}): {detail}"
+                            if _is_quota_error(f"{detail} {stderr}"):
+                                raise QuotaExceededError(message) from error
+                            raise
                 detail = (stderr or stdout or f"exit code {completed.returncode}")[:500]
                 message = f"CLI '{route.command[0]}' failed (code={completed.returncode}): {detail}"
                 if _is_quota_error(detail):
@@ -912,6 +965,8 @@ class GenericCliAdapter:
                 raise RuntimeError(f"CLI '{route.command[0]}' returned empty output.")
             if route.output_format == "json_lines_text":
                 output = _extract_json_lines_text(output)
+            elif route.output_format == "aside_json":
+                output = _extract_aside_json_text(output)
             return output
         finally:
             if tmp_dir:

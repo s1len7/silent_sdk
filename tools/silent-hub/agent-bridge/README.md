@@ -92,6 +92,7 @@ flowchart LR
 ```
 
 - `prompt_mode`: `"arg"`(`{prompt}` 치환) | `"file"`(UTF-8 임시 파일 `{prompt_file}` 치환 — Windows 줄바꿈·한글·따옴표 안전) | `"stdin"`(표준 입력)
+- `output_format`: `"text"`(기본) | `"json_lines_text"`(Cline `--json` NDJSON에서 최종 텍스트 추출) | `"aside_json"`(Aside `--json` 단일 JSON의 `answer` 추출, `failed`/`timed_out`은 `session.id`·`error` 포함 오류로 변환)
 - 공통 치환 변수: `{prompt}`, `{prompt_file}`, `{model}`, `{cwd}`
 - `shell=False`로 실행하므로 셸 인젝션을 방지하며, 타임아웃 초과 시 예외를 반환합니다.
 

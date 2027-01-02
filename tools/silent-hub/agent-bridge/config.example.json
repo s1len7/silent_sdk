@@ -183,10 +183,11 @@
         "%LOCALAPPDATA%\\Aside\\CLI\\current\\aside.exe",
         "--agent",
         "muse",
+        "--json",
         "{prompt}"
       ],
       "prompt_mode": "arg",
-      "output_format": "text"
+      "output_format": "aside_json"
     },
     "reason": {
       "adapter": "cli",

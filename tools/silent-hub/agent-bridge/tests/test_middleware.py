@@ -1585,6 +1585,153 @@ class ExtractJsonLinesTextTests(unittest.TestCase):
         self.assertEqual(middleware._extract_json_lines_text(ndjson), "요약만 있음")
 
 
+class AsideJsonTests(unittest.TestCase):
+    def _route(self, script):
+        return middleware.ModelRoute(
+            adapter="cli",
+            working_directory=str(Path(middleware.PROJECT_ROOT).resolve()),
+            enabled=True,
+            model="aside-model",
+            command=(sys.executable, "-c", script, "{prompt}"),
+            prompt_mode="arg",
+            output_format="aside_json",
+        )
+
+    def _request(self, script):
+        return middleware.ChatRequest(
+            model="aside",
+            messages=[{"role": "user", "content": "질문"}],
+            route=self._route(script),
+        )
+
+    def test_extract_completed_returns_answer(self):
+        payload = json.dumps({
+            "session": {"id": "sess-ok"},
+            "outcome": "completed",
+            "answer": "  최종 답변  ",
+            "error": None,
+        }, ensure_ascii=False)
+        self.assertEqual(middleware._extract_aside_json_text(payload), "최종 답변")
+
+    def test_completed_json_returns_clean_answer_without_stderr_noise(self):
+        payload = json.dumps({
+            "session": {"id": "sess-ok"},
+            "outcome": "completed",
+            "answer": "최종 답변",
+            "error": None,
+        }, ensure_ascii=False)
+        script = (
+            "import sys; print(" + repr(payload) + "); "
+            "print('thinking log noise', file=sys.stderr)"
+        )
+        out = middleware.GenericCliAdapter().complete(self._request(script), timeout_seconds=10)
+        self.assertEqual(out, "최종 답변")
+
+    def test_timed_out_raises_timeout_error_with_session_id(self):
+        payload = json.dumps({
+            "session": {"id": "sess-timeout"},
+            "outcome": "timed_out",
+            "answer": None,
+            "error": "deadline exceeded",
+        })
+        with self.assertRaises(TimeoutError) as ctx:
+            middleware._extract_aside_json_text(payload)
+        self.assertIn("session.id=sess-timeout", str(ctx.exception))
+        self.assertIn("deadline exceeded", str(ctx.exception))
+
+    def test_failed_raises_runtime_error_with_error_and_session_id(self):
+        payload = json.dumps({
+            "session": {"id": "sess-fail"},
+            "outcome": "failed",
+            "answer": None,
+            "error": "browser crashed",
+        })
+        with self.assertRaises(RuntimeError) as ctx:
+            middleware._extract_aside_json_text(payload)
+        self.assertIn("failed", str(ctx.exception))
+        self.assertIn("session.id=sess-fail", str(ctx.exception))
+        self.assertIn("browser crashed", str(ctx.exception))
+
+    def test_unknown_outcome_raises_runtime_error(self):
+        payload = json.dumps({"outcome": "cancelled", "error": {"code": "stopped"}})
+        with self.assertRaisesRegex(RuntimeError, "cancelled"):
+            middleware._extract_aside_json_text(payload)
+
+    def test_malformed_json_raises_runtime_error(self):
+        with self.assertRaisesRegex(RuntimeError, "not valid JSON"):
+            middleware._extract_aside_json_text("not json at all")
+        with self.assertRaisesRegex(RuntimeError, "JSON object"):
+            middleware._extract_aside_json_text("[]")
+
+    def test_empty_answer_raises_runtime_error(self):
+        payload = json.dumps({"session": {"id": "sess-empty"}, "outcome": "completed", "answer": "  "})
+        with self.assertRaisesRegex(RuntimeError, "empty answer"):
+            middleware._extract_aside_json_text(payload)
+
+    def test_config_accepts_aside_json_and_rejects_unknown_output_format(self):
+        base = {
+            "host": "127.0.0.1",
+            "port": 0,
+            "token": "tok",
+            "models": {
+                "aside": {
+                    "adapter": "cli",
+                    "working_directory": ".",
+                    "enabled": False,
+                    "command": ["aside", "--json", "{prompt}"],
+                    "output_format": "aside_json",
+                }
+            },
+        }
+        config = middleware._make_config(base, False)
+        self.assertEqual(config.models["aside"].output_format, "aside_json")
+        base["models"]["aside"]["output_format"] = "bogus_format"
+        with self.assertRaisesRegex(ValueError, "output_format"):
+            middleware._make_config(base, False)
+
+    def test_nonzero_exit_timed_out_json_surfaces_timeout_error(self):
+        payload = json.dumps({
+            "session": {"id": "sess-to"},
+            "outcome": "timed_out",
+            "answer": None,
+            "error": "timed out waiting for browser",
+        })
+        script = "import sys; print(" + repr(payload) + "); sys.exit(1)"
+        with self.assertRaises(TimeoutError) as ctx:
+            middleware.GenericCliAdapter().complete(self._request(script), timeout_seconds=10)
+        self.assertIn("session.id=sess-to", str(ctx.exception))
+        self.assertIn("timed out waiting for browser", str(ctx.exception))
+
+    def test_nonzero_exit_failed_json_surfaces_runtime_error(self):
+        payload = json.dumps({
+            "session": {"id": "sess-err"},
+            "outcome": "failed",
+            "answer": None,
+            "error": "login required",
+        })
+        script = (
+            "import sys; print(" + repr(payload) + "); "
+            "print('stderr detail', file=sys.stderr); sys.exit(1)"
+        )
+        with self.assertRaises(RuntimeError) as ctx:
+            middleware.GenericCliAdapter().complete(self._request(script), timeout_seconds=10)
+        message = str(ctx.exception)
+        self.assertIn("outcome=failed", message)
+        self.assertIn("session.id=sess-err", message)
+        self.assertIn("login required", message)
+
+    def test_nonzero_exit_failed_json_quota_error_stays_quota_error(self):
+        payload = json.dumps({
+            "session": {"id": "sess-quota"},
+            "outcome": "failed",
+            "answer": None,
+            "error": "429 quota exceeded",
+        })
+        script = "import sys; print(" + repr(payload) + "); sys.exit(1)"
+        with self.assertRaises(middleware.QuotaExceededError):
+            middleware.GenericCliAdapter().complete(self._request(script), timeout_seconds=10)
+
+
 class ExpandPathTests(unittest.TestCase):
     def test_windows_env_vars(self):
         with patch.dict(os.environ, {"USERPROFILE": r"C:\Users\tester", "LOCALAPPDATA": r"C:\Users\tester\AppData\Local", "APPDATA": r"C:\Users\tester\AppData\Roaming"}):

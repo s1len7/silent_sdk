@@ -31,6 +31,7 @@ from middleware_cli_adapters import (
     JunieAdapter,
     KiloAdapter,
     _SUBMISSION_META_PREFIX,
+    _extract_aside_json_text,
     _extract_json_lines_text,
     _format_cli_prompt,
     _kill_process_tree,

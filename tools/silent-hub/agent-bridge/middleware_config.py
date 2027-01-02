@@ -324,8 +324,8 @@ def _make_config(raw, generated_token, config_path="", local_secrets=None):
                 raise ValueError("The cli adapter requires a non-empty list of command strings.")
             if prompt_mode not in {"arg", "file", "stdin"}:
                 raise ValueError("The cli adapter prompt_mode must be 'arg', 'file', or 'stdin'.")
-            if output_format not in {"text", "json_lines_text"}:
-                raise ValueError("The cli adapter output_format must be 'text' or 'json_lines_text'.")
+            if output_format not in {"text", "json_lines_text", "aside_json"}:
+                raise ValueError("The cli adapter output_format must be 'text', 'json_lines_text', or 'aside_json'.")
             command = tuple(expand_path(part) for part in command_raw)
             acp_raw = route_raw.get("acp_command")
             if acp_raw is not None and (not isinstance(acp_raw, list) or not acp_raw or any(not isinstance(x, str) or not x for x in acp_raw)):
