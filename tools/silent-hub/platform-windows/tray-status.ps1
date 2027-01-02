@@ -34,7 +34,7 @@ try {
 # failure only logs one line and the tray keeps running.
 function Write-TrayError {
     # 모든 트레이 오류의 단일 통로: 콘솔·tray-events.log 로그 + 오류 정본(tmp\hub-errors.json) 기록.
-    # 팝업(MessageBox·풍선·오류 창)을 띄우지 않고 TUI 상태 화면이 같은 기록을 읽는다.
+    # 팝업(·풍선·오류 창)을 띄우지 않고 TUI 상태 화면이 같은 기록을 읽는다.
     param([string]$Where, $Err)
     try {
         $msg = if ($Err -is [string]) { $Err }
@@ -48,6 +48,7 @@ function Write-TrayError {
             Write-LogfmtFile $trayLog 'error' "handler-$Where" @{ error = $msg }
         } catch { $null = $_ }
         Write-HubError -Source $Where -Message $msg -RepoRoot $repoRoot
+        Show-TrayNotice "오류 ($Where): $msg" 'Error'
     } catch { $null = $_ }
 }
 [System.Windows.Forms.Application]::SetUnhandledExceptionMode([System.Windows.Forms.UnhandledExceptionMode]::CatchException)
