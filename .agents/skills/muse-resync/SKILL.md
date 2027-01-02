@@ -1,6 +1,9 @@
 ---
 name: muse-resync
 description: /muse-resync 명령. GitHub 정본에서 silent_sdk를 최신화하고 지침을 다시 읽어 현재 방에 적용한 뒤, 바뀐 규칙을 요약 보고한다. 지침 갱신, 규칙 다시 읽기, 맥락 재동기화 요청에 사용.
+metadata:
+  author: silent
+  origin: custom
 ---
 
 # muse-resync
