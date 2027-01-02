@@ -145,6 +145,8 @@ $results += Invoke-Step 'powertoys'    { & "$s\setup-powertoys.ps1" }
 $results += Invoke-Step 'winget'       { & "$g\setup-winget.ps1" }
 # Firefox after WinGet, which installs it; muse-cli reads its muse.ai login
 $results += Invoke-Step 'firefox'      { & "$s\setup-firefox.ps1" }
+# DuckDuckGo Windows browser via WinGet (MSIX, per-user); telemetry has no documented off switch
+$results += Invoke-Step 'duckduckgo'   { & "$s\setup-duckduckgo.ps1" }
 $results += Invoke-Step 'pcmanager'    { & "$s\setup-pcmanager.ps1" }
 $results += Invoke-Step 'remove-solitaire' { & "$s\setup-remove-solitaire.ps1" }
 $results += Invoke-Step 'remove-copilot' { & "$s\setup-remove-copilot.ps1" }

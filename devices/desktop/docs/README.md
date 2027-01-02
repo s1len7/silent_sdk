@@ -4,7 +4,7 @@
 
 | 카테고리 | 문서 | 포함 예시 |
 | --- | --- | --- |
-| 1. Windows 기본 설정 · 유틸리티 | [setup-windows.md](setup-windows.md) | hostname, 시간, RDP, Chrome, PowerToys, 자동 로그인 |
+| 1. Windows 기본 설정 · 유틸리티 | [setup-windows.md](setup-windows.md) | hostname, 시간, RDP, Chrome, DuckDuckGo, PowerToys, 자동 로그인 |
 | 2. 개발 도구 · 런타임 · 보안 | [setup-devtools.md](setup-devtools.md) | Git, Python, VS Code, Cursor, Docker, Node.js, Bitwarden |
 | 3. 네트워크 · VPN · 원격 제어 | [setup-network.md](setup-network.md) | Tailscale, TailRemote, Sunshine, Proton VPN |
 | 4. AI 에이전트 · CLI · 공통 규칙 | [setup-agents.md](setup-agents.md) | OpenCode, Kilo, Gemini, Cline, Hermes (CLI·Desktop), Junie, Claude Code, Codex |
