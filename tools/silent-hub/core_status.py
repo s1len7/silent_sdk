@@ -419,6 +419,12 @@ def find_matches(svc, procs):
     return found
 
 
+# SSH 상태 파일(ssh-status.json)은 로컬 파일 이벤트 소스다. mtime·크기가 그대로면
+# 파싱 결과를 재사용해 매 프레임 읽기를 가볍게 하고, 파일이 바뀌면 즉시 다시 읽는다.
+_ssh_file_cache = {"path": "", "stamp": None, "updated_at": 0, "devices": []}
+_ssh_cache_lock = threading.Lock()
+
+
 def read_ssh_status(config_path, base_dir=None):
     # vm-ssh-heartbeat.py on the Muse VM SSHes to each device every
     # minute and writes ssh-status.json here. If the VM -> desktop path
@@ -437,18 +443,39 @@ def read_ssh_status(config_path, base_dir=None):
     path = status_file if os.path.isabs(status_file) else os.path.join(
         root, status_file)
     try:
-        with open(path, encoding="utf-8-sig") as fh:
-            raw = json.load(fh)
-        updated_at = int(raw["updatedAt"])
-        devices = [{
-            "name": str(d.get("name", "")),
-            "ok": bool(d.get("ok")),
-            "ms": int(d.get("ms") or 0),
-            "error": str(d.get("error", "")),
-        } for d in raw.get("devices", [])]
-    except Exception:
+        st = os.stat(path)
+        stamp = (st.st_mtime_ns, st.st_size)
+    except OSError:
+        stamp = None
+    if stamp is None:
+        with _ssh_cache_lock:
+            _ssh_file_cache.update(path=path, stamp=None, updated_at=0, devices=[])
         return {"state": "none", "updatedAt": 0, "ageSeconds": None,
                 "staleSeconds": stale_seconds, "devices": []}
+    with _ssh_cache_lock:
+        cached = _ssh_file_cache
+        hit = cached["path"] == path and cached["stamp"] == stamp
+        updated_at = cached["updated_at"]
+        devices = [dict(d) for d in cached["devices"]]
+    if not hit:
+        try:
+            with open(path, encoding="utf-8-sig") as fh:
+                raw = json.load(fh)
+            updated_at = int(raw["updatedAt"])
+            devices = [{
+                "name": str(d.get("name", "")),
+                "ok": bool(d.get("ok")),
+                "ms": int(d.get("ms") or 0),
+                "error": str(d.get("error", "")),
+            } for d in raw.get("devices", [])]
+        except Exception:
+            with _ssh_cache_lock:
+                _ssh_file_cache.update(path=path, stamp=None, updated_at=0, devices=[])
+            return {"state": "none", "updatedAt": 0, "ageSeconds": None,
+                    "staleSeconds": stale_seconds, "devices": []}
+        with _ssh_cache_lock:
+            _ssh_file_cache.update(path=path, stamp=stamp, updated_at=updated_at,
+                                   devices=[dict(d) for d in devices])
     age = max(0, int(time.time()) - updated_at)
     return {"state": "stale" if age > stale_seconds else "fresh",
             "updatedAt": updated_at, "ageSeconds": age,
@@ -741,12 +768,12 @@ def _store_overview(fresh, gen):
     return fresh
 
 
-def overview(force=False):
-    """대시보드 스냅샷. force=True면 10초 캐시를 기다리지 않고 지금 다시 조회한다.
+def overview(force=False, max_age=None):
+    """대시보드 스냅샷. force=True면 캐시를 기다리지 않고 지금 다시 조회한다.
 
     force=True는 [R] 같은 명시적 새로고침에서만 쓴다. 일반 폴링(force=False)은
-    캐시를 바로 돌려주고, 10초 넘게 오래됐을 때만 백그라운드로 갱신하므로
-    응답을 늦추지 않는다.
+    캐시를 바로 돌려주고, max_age(기본 10초) 넘게 오래됐을 때만 백그라운드로 갱신하므로
+    응답을 늦추지 않는다. 탭별 허용 나이는 core_refresh.view_overview_max_age가 정한다.
     """
     if force:
         with _lock:
@@ -759,9 +786,13 @@ def overview(force=False):
                 _overview["at"] = time.monotonic()
                 return _overview["data"]
         return _store_overview(fresh, gen)
+    try:
+        limit = 10.0 if max_age is None else float(max_age)
+    except (TypeError, ValueError):
+        limit = 10.0
     now = time.monotonic()
     with _lock:
-        stale = now - _overview["at"] > 10
+        stale = now - _overview["at"] > limit
         spawn = stale and not _overview["refreshing"]
         if spawn:
             _overview["refreshing"] = True
@@ -782,7 +813,18 @@ def overview(force=False):
     return data
 
 
-def build_status(config_path, force=False, base_dir=None, include_overview=True):
+def overview_stale(max_age=None):
+    """overview 캐시가 max_age(기본 10초)보다 오래됐는지(또는 아직 없음)."""
+    try:
+        limit = 10.0 if max_age is None else float(max_age)
+    except (TypeError, ValueError):
+        limit = 10.0
+    with _lock:
+        return _overview["at"] <= 0 or (time.monotonic() - _overview["at"]) > limit
+
+
+def build_status(config_path, force=False, base_dir=None, include_overview=True,
+                 overview_max_age=None):
     now = time.monotonic()
     with _lock:
         if not force and _cache["data"] and now - _cache["at"] < CACHE_SECONDS:
@@ -840,7 +882,7 @@ def build_status(config_path, force=False, base_dir=None, include_overview=True)
         "services": out,
         "sandbox": _core().sandbox_entry(
             procs, tasks.get(_core().SANDBOX_TASK, "")),
-        "overview": overview(force=include_overview),  # include_overview=True([R])면 지금 다시 조회한다
+        "overview": overview(force=include_overview, max_age=overview_max_age),  # include_overview=True([R])면 지금 다시 조회한다
         "ssh": read_ssh_status(config_path, base_dir=base_dir),
         "at": int(time.time()),
     }

@@ -180,4 +180,18 @@ async function refreshMonitor() {
     hideLoading();
   } catch (e) { /* 첫 로딩 중에는 중앙 로딩 배너를 유지한다 */ }
 }
-setInterval(() => { if (!document.hidden) refreshMonitor(); }, 5000);
+// 탭별 상태 폴링 주기는 core_refresh 정본(SS.viewRefreshMs)을 따른다.
+// 페이지 탭이 아니면 상태 요청을 하지 않고(다른 화면 갱신에 끼어들지 않는다), 폴링 없는 탭은 기본 간격으로만 쉽니다.
+const VIEW_REFRESH_MS = SS.viewRefreshMs || {};
+let monTimer = null;
+function scheduleMonitorRefresh() {
+  if (monTimer) clearTimeout(monTimer);
+  const ms = VIEW_REFRESH_MS[view];
+  const wait = (typeof ms === 'number' && ms > 0) ? ms : 5000;
+  monTimer = setTimeout(() => {
+    monTimer = null;
+    if (!document.hidden) refreshMonitor();
+    scheduleMonitorRefresh();
+  }, wait);
+}
+scheduleMonitorRefresh();

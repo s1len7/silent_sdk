@@ -129,6 +129,7 @@ function clipDisp(text, cols) {
 // 통신이 잠깐 늦어도 큐가 흡수해서 간격이 흔들리지 않는다.
 
 let term = null;
+let lastAnsi = null; // 직전에 그린 프레임(같은 내용이면 다시 쓰지 않는다: 바뀐 값만 리렌더)
 function drawAnsi(s) {
   const [w, h] = size();
   if (!term) {
@@ -137,7 +138,10 @@ function drawAnsi(s) {
     try { term.loadAddon(new WebglAddon.WebglAddon()); } catch (e) { /* WebGL 없으면 기본 렌더러 */ }
   }
   if (term.cols !== w || term.rows !== h) term.resize(w, h);
-  term.write('\x1b[H' + s.replace(/\n/g, '\r\n'));
+  if (s !== lastAnsi) {
+    lastAnsi = s;
+    term.write('\x1b[H' + s.replace(/\n/g, '\r\n'));
+  }
   if (view !== 'services' || monLoaded) hideLoading();
 }
 
@@ -177,6 +181,7 @@ function reset() {
   generation++;
   queue = [];
   fetchFrame = 0;
+  lastAnsi = null;
   ssStart = performance.now();
   nextShow = ssStart;
   scr.style.display = FRAME_VIEWS.includes(view) ? 'block' : 'none';
@@ -188,6 +193,7 @@ function reset() {
     hideLoading();
   }
   if (PAGE_VIEWS.includes(view)) refreshMonitor();
+  if (typeof scheduleMonitorRefresh === 'function') scheduleMonitorRefresh();
   if (view === 'storage') refreshRepo(false);
   document.getElementById('m11').style.display = view === 'm11' ? 'block' : 'none';
   if (view === 'm11') refreshM11();

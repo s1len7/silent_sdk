@@ -624,7 +624,7 @@ class TuiWiringTest(unittest.TestCase):
         self.assertIn("def _doom_suspend_terminal():", source)
         self.assertIn("def _doom_resume_terminal():", source)
         resume_block = source[source.index("def _doom_resume_terminal():"):]
-        resume_block = resume_block[:resume_block.index("def _poll_status_bg():")]
+        resume_block = resume_block[:resume_block.index("def _poll_status_bg(")]
         self.assertIn("tty.setcbreak", resume_block)
         self.assertIn("\\x1b[?25l", resume_block)
         self.assertIn("differ.reset()", resume_block)

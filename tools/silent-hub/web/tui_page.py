@@ -50,6 +50,30 @@ PAGE = build_page_source()
 SNAPSHOT_INTERVAL_SECONDS = 5
 _status_snapshot = {"services": []}
 _started = False
+# 마지막으로 프레임을 요청한 탭(웹에서 현재 보고 있는 화면). 이 탭만 상태를 갱신한다.
+_view_activity = {"view": None, "at": 0.0}
+_view_activity_lock = threading.Lock()
+
+
+def note_view_request(view, now=None):
+    """웹 /api/frame 요청이 온 탭을 '지금 보고 있는 화면'으로 기록한다."""
+    name = core.normalize_view(view)
+    now = time.monotonic() if now is None else float(now)
+    with _view_activity_lock:
+        _view_activity["view"] = name
+        _view_activity["at"] = now
+
+
+def active_view(now=None, idle=None):
+    """최근 idle초 안에 프레임을 요청한 탭(없으면 None → 웹 상태 폴링 중지)."""
+    idle = core.WEB_VIEW_IDLE_SECONDS if idle is None else float(idle)
+    now = time.monotonic() if now is None else float(now)
+    with _view_activity_lock:
+        view = _view_activity.get("view")
+        at = float(_view_activity.get("at") or 0.0)
+    if not view or at <= 0 or (now - at) > idle:
+        return None
+    return view
 
 
 class PageActionError(Exception):
@@ -136,23 +160,56 @@ def page_action_payload(body):
     raise PageActionError(400, "unsupported action")
 
 
+def refresh_snapshot_for_view(view, config_path, base_dir, last_refresh, now):
+    """보고 있는 탭(view) 하나에 대해 지금 상태를 갱신할지 판단하고 갱신한다.
+
+    갱신했으면 True. view가 없거나 폴링 없는 탭이거나 아직 주기가 안 됐으면 False.
+    """
+    global _status_snapshot
+    if not view:
+        return False
+    interval = core.view_refresh_seconds(view)
+    if interval is None:
+        return False  # storage·m11·macros·settings는 상태 폴링 대상이 아니다
+    if not core.refresh_due(interval, last_refresh.get(view, 0.0), now):
+        return False
+    if view == "reason":
+        # 자체 캐시 TTL(5초)이 지나면 백그라운드 갱신을 시작하고 프레임은 캐시를 읽는다
+        core.reason_cached_status()
+    elif view == "scrcpy":
+        core.scrcpy_cached_list()
+    else:
+        max_age = core.view_overview_max_age(view)
+        if view in ("tasks", "agents") and core.overview_stale(max_age):
+            core.overview(force=True)
+        _status_snapshot = core.build_status(
+            str(config_path), base_dir=str(base_dir), include_overview=False,
+            overview_max_age=max_age)
+    last_refresh[view] = now
+    return True
+
+
 def start_snapshot_loop(config_path, base_dir):
-    """상태 조회는 배경 스레드가 갱신하고 프레임 요청은 스냅샷만 읽는다."""
+    """상태 조회는 배경 스레드가 갱신하고 프레임 요청은 스냅샷만 읽는다.
+
+    지금 보고 있는 탭(active_view)만 탭별 주기(core.VIEW_REFRESH_SECONDS)로 갱신하고,
+    보고 있는 화면이 없거나 폴링이 필요 없는 탭이면 상태 조회를 멈춘다.
+    """
     global _started
     if _started:
         return
     _started = True
     start_sys_loop(base_dir)
+    last_refresh = {}
 
     def loop():
-        global _status_snapshot
         while True:
+            time.sleep(core.WEB_LOOP_INTERVAL_SECONDS)
             try:
-                _status_snapshot = core.build_status(
-                    str(config_path), base_dir=str(base_dir), include_overview=False)
+                refresh_snapshot_for_view(active_view(), config_path, base_dir,
+                                          last_refresh, time.monotonic())
             except Exception as exc:  # 스냅샷 실패 시 이전 값 유지, 단 로그는 남김
                 silent_log.log("error", "snapshot failed", error=str(exc))
-            time.sleep(SNAPSHOT_INTERVAL_SECONDS)
 
     threading.Thread(target=loop, daemon=True).start()
 
@@ -1030,6 +1087,9 @@ def page_html(port, config_path=None):
         "views": web_views,
         "viewAliases": dict(core.VIEW_ALIASES),
         "pageViews": list(tui_pages.PAGE_TITLES),
+        # 탭별 실시간 갱신 주기(ms, null이면 폴링 없음) — core_refresh 단일 정본
+        "viewRefreshMs": {name: (None if sec is None else int(round(sec * 1000)))
+                          for name, sec in core.VIEW_REFRESH_SECONDS.items()},
         "banner": list(tui.COMPACT_BANNER),
         # 저사양 코드레인 기본값(tray-config.json tui.rain)
         "rain": core.get_tui_rain(config_path=config_path, base_dir=TRAY),

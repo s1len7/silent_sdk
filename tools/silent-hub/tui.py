@@ -1167,7 +1167,7 @@ def run_tui(config_path, macros_config=None):
     iddqd = IddqdDetector()  # 숨은 이스터 에그: 일반 명령 화면의 iddqd 입력 감지기
     status_polling = False
     status_poll_lock = threading.Lock()
-    last_status_poll = time.monotonic()
+    last_status_polls = {}  # view -> 마지막 상태 폴링 시작 시각(탭별 주기, core_refresh 정본)
     last_ime_check = 0.0
     last_view = None
     results = []  # (message, new_status or None, new_update_info or None)
@@ -1377,17 +1377,23 @@ def run_tui(config_path, macros_config=None):
             sys.stdout.flush()
             differ.reset()
 
-        def _poll_status_bg():
-            nonlocal status_polling, last_status_poll
+        def _poll_status_bg(view_name=None):
+            """지금 보는 탭의 주기로 상태 스냅샷을 백그라운드 갱신한다(한 번에 하나만)."""
+            nonlocal status_polling
             with status_poll_lock:
                 if status_polling:
-                    return
+                    return False
                 status_polling = True
-                last_status_poll = time.monotonic()
+            max_age = core.view_overview_max_age(view_name)
             def work():
                 nonlocal status_polling
                 try:
-                    ns = core.build_status(config_path, force=False, base_dir=base_dir, include_overview=False)
+                    # Agents/Tasks는 overview 캐시가 허용 나이를 넘었으면 이 배경 스레드에서
+                    # 지금 한 번 다시 조회한다(화면 루프는 캐시만 읽어 막히지 않는다).
+                    if view_name in ("tasks", "agents") and core.overview_stale(max_age):
+                        core.overview(force=True)
+                    ns = core.build_status(config_path, force=False, base_dir=base_dir,
+                                           include_overview=False, overview_max_age=max_age)
                     with results_lock:
                         results.append(("", ns, None))
                 except Exception:  # 상태 조회 실패는 다음 주기에 다시 시도하고 화면은 이전 상태를 유지한다
@@ -1396,6 +1402,7 @@ def run_tui(config_path, macros_config=None):
                     with status_poll_lock:
                         status_polling = False
             threading.Thread(target=work, daemon=True).start()
+            return True
 
         sys.stdout.write("\x1b[?25l")
         sys.stdout.flush()
@@ -1759,8 +1766,16 @@ def run_tui(config_path, macros_config=None):
                     screensaver = True
                     ss_frame = 0
                     continue
-                if time.monotonic() - last_status_poll >= 1.5:
-                    _poll_status_bg()
+                # 지금 보이는 탭만 활성 갱신한다(안 보는 탭은 폴링하지 않는다).
+                view_now = (page_view or ("storage" if storage_view
+                                          else "macros" if macros_view else "settings" if settings_view
+                                          else "m11" if m11_view else "services"))
+                if core.view_needs_status(view_now):
+                    now_poll = time.monotonic()
+                    interval = core.view_refresh_seconds(view_now)
+                    if core.refresh_due(interval, last_status_polls.get(view_now, 0.0), now_poll):
+                        if _poll_status_bg(view_now):
+                            last_status_polls[view_now] = now_poll
                 continue
             last_input = time.monotonic()
 
