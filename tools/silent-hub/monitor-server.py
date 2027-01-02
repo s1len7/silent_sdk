@@ -36,6 +36,20 @@ from web import tui_page  # noqa: E402
 
 silent_log.configure(module="silent-hub", file="")
 
+# pythonw 헤드리스 실행에서는 stderr가 버려지므로 GET 실패 로그가 사라진다.
+# 실제 서버 기동(main)에서만 트레이 로그와 같은 tmp/logs 아래 파일로 남긴다.
+# import만 하는 테스트가 저장소 tmp/logs를 오염시키지 않게 분리한다 (이슈 #200).
+LOG_FILE = Path(__file__).resolve().parents[2] / "tmp" / "logs" / "monitor-server.log"
+
+
+def configure_log_file():
+    try:
+        LOG_FILE.parent.mkdir(parents=True, exist_ok=True)
+    except OSError as exc:
+        print(f"monitor-server log dir unavailable: {exc}", file=sys.stderr)
+        return
+    silent_log.configure(module="silent-hub", file=str(LOG_FILE))
+
 HERE = core.HERE
 PROTECTED_TASKS = core.PROTECTED_TASKS
 CACHE_SECONDS = core.CACHE_SECONDS
@@ -1059,6 +1073,7 @@ tick();setInterval(tick,2000);
 </script></body>"""
 
 def main():
+    configure_log_file()
     parser = argparse.ArgumentParser()
     parser.add_argument("--port", type=int, default=None)
     parser.add_argument("--config", default=os.path.join(HERE, "tray-config.json"))
