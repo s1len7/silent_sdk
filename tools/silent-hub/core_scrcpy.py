@@ -29,6 +29,9 @@ MAX_SERIALS = 64
 PAIR_TARGET_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*:\d{1,5}$")
 PAIR_CODE_RE = re.compile(r"^\d{6}$")
 PAIR_TIMEOUT_SECONDS = 30
+# 마지막으로 성공한 무선 페어링 대상(host:port)만 두는 런타임 상태 파일(repo tmp/, 코드 없음)
+PAIR_STATE_FILENAME = "scrcpy-pair.json"
+TAILSCALE_STATUS_TIMEOUT_SECONDS = 3.0
 
 
 class ScrcpyError(Exception):
@@ -110,6 +113,43 @@ def _mask_pair_code(text, code):
     return out
 
 
+def pair_state_path(base_dir=None):
+    """마지막 성공 페어링 대상(host:port)을 저장하는 상태 파일 경로(tmp/scrcpy-pair.json)."""
+    if base_dir:
+        return Path(base_dir) / "tmp" / PAIR_STATE_FILENAME
+    return Path(_core()._runtime_tmp_dir()) / PAIR_STATE_FILENAME
+
+
+def load_last_pair_target(path=None, base_dir=None):
+    """마지막으로 성공한 페어링 대상(host:port)을 읽는다. 없거나 형식이 틀리면 빈 문자열.
+
+    상태 파일에는 host:port만 둔다 — 6자리 페어링 코드는 저장·반환하지 않는다.
+    """
+    state_path = Path(path) if path else pair_state_path(base_dir)
+    try:
+        with open(state_path, encoding="utf-8-sig") as fh:
+            data = json.load(fh)
+    except (OSError, ValueError):
+        return ""
+    value = data.get("lastPairTarget") if isinstance(data, dict) else None
+    try:
+        return validate_pair_target(value)
+    except ScrcpyError:
+        return ""
+
+
+def save_last_pair_target(target, path=None, base_dir=None):
+    """성공한 페어링 대상(host:port)만 작은 상태 파일에 원자적으로 저장한다. 코드는 받지 않는다."""
+    safe_target = validate_pair_target(target)
+    state_path = Path(path) if path else pair_state_path(base_dir)
+    state_path.parent.mkdir(parents=True, exist_ok=True)
+    tmp_path = state_path.with_suffix(state_path.suffix + ".tmp")
+    payload = {"lastPairTarget": safe_target}
+    tmp_path.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    os.replace(tmp_path, state_path)
+    return safe_target
+
+
 def build_pair_command(target, code, adb=None, which=None):
     """`adb pair <host>:<port> <code>` argv(shell=False). 코드는 argv로만 전달한다."""
     safe_target = validate_pair_target(target)
@@ -120,10 +160,12 @@ def build_pair_command(target, code, adb=None, which=None):
     return [str(exe), "pair", safe_target, safe_code]
 
 
-def pair_device(target, code, *, runner=None, adb=None, which=None, timeout=PAIR_TIMEOUT_SECONDS):
+def pair_device(target, code, *, runner=None, adb=None, which=None, timeout=PAIR_TIMEOUT_SECONDS,
+                record=True):
     """`adb pair`를 실행한다. 반환 {ok, message, target}.
 
-    페어링 코드는 메시지·오류·상태 어디에도 남기지 않고, adb 출력에 섞여 나오면 가린다.
+    페어링 코드는 메시지·오류·상태·파일 어디에도 남기지 않고, adb 출력에 섞여 나오면 가린다.
+    성공하면 코드 없이 마지막 성공 대상(host:port)만 상태 파일에 기록한다(record=False면 생략).
     """
     try:
         safe_target = validate_pair_target(target)
@@ -145,10 +187,26 @@ def pair_device(target, code, *, runner=None, adb=None, which=None, timeout=PAIR
     code = getattr(proc, "returncode", 1)
     low = (out + "\n" + err).lower()
     if code == 0 and "failed" not in low and "error" not in low:
+        if record:
+            try:
+                save_last_pair_target(safe_target)
+            except OSError:
+                pass  # 상태 파일 저장 실패가 페어링 결과를 바꾸지 않는다
         return {"ok": True, "message": f"페어링됨: {safe_target}", "target": safe_target}
     lines = [ln.strip() for ln in (err or out).replace("\r", "\n").split("\n") if ln.strip()]
     detail = lines[0][:200] if lines else f"adb pair 실패 (exit {code})"
     return {"ok": False, "message": detail[:240], "target": safe_target}
+
+
+def _is_cgnat_ipv4(value):
+    """Tailscale(CGNAT 100.64.0.0/10) IPv4인지 본다. secret-ok: CGNAT 범위"""
+    parts = str(value or "").strip().split(".")
+    if len(parts) != 4 or not all(part.isdigit() for part in parts):
+        return False
+    nums = [int(part) for part in parts]
+    if any(num > 255 for num in nums):
+        return False
+    return nums[0] == 100 and 64 <= nums[1] <= 127
 
 
 def parse_tailscale_ip(text):
@@ -160,6 +218,116 @@ def parse_tailscale_ip(text):
         if parts[0] == 100 and 64 <= parts[1] <= 127:
             return match.group(1)
     return None
+
+
+def parse_tailscale_peers(text):
+    """`tailscale status --json` 출력에서 Peer 목록 [{hostName, dnsName, ips}]을 꺼낸다.
+
+    ips에는 CGNAT(100.64.0.0/10) IPv4만 남긴다(secret-ok: CGNAT 범위). 해석할 수 없으면 빈 목록(예외 없음).
+    """
+    raw = text
+    if isinstance(raw, (bytes, bytearray)):
+        raw = raw.decode("utf-8", "replace")
+    if isinstance(raw, str):
+        raw = raw.lstrip("\ufeff").strip()
+        if not raw:
+            return []
+        try:
+            raw = json.loads(raw)
+        except ValueError:
+            return []
+    if not isinstance(raw, dict):
+        return []
+    peers = raw.get("Peer") if raw.get("Peer") is not None else raw.get("Peers")
+    if isinstance(peers, dict):
+        rows = list(peers.values())
+    elif isinstance(peers, list):
+        rows = peers
+    else:
+        rows = []
+    out = []
+    for peer in rows:
+        if not isinstance(peer, dict):
+            continue
+        host = str(peer.get("HostName") or "").strip()
+        dns = str(peer.get("DNSName") or "").strip().rstrip(".")
+        raw_ips = peer.get("TailscaleIPs")
+        if isinstance(raw_ips, str):
+            raw_ips = [raw_ips]
+        if not isinstance(raw_ips, (list, tuple)):
+            raw_ips = []
+        ips = []
+        for ip in raw_ips:
+            value = str(ip or "").strip()
+            if _is_cgnat_ipv4(value) and value not in ips:
+                ips.append(value)
+        if host or dns or ips:
+            out.append({"hostName": host, "dnsName": dns, "ips": ips})
+    return out
+
+
+def _normalize_device_name(value):
+    """기기명 비교용 정규화: 소문자 영숫자만 남긴다(`Galaxy S23` ↔ `galaxy-s23`)."""
+    return re.sub(r"[^a-z0-9]+", "", str(value or "").lower())
+
+
+def match_tailscale_peer_ip(peers, device_names):
+    """기기명 후보를 Peer의 HostName·DNSName과 정규화 비교해 Tailscale IPv4를 찾는다.
+
+    peers에는 parse_tailscale_peers() 결과나 status JSON 원문을 넘긴다. 미매칭·빈 후보는 None.
+    """
+    if isinstance(peers, (str, bytes, bytearray, dict)):
+        peers = parse_tailscale_peers(peers)
+    if isinstance(device_names, str):
+        device_names = [device_names]
+    wanted = {_normalize_device_name(name) for name in (device_names or [])}
+    wanted.discard("")
+    if not wanted:
+        return None
+    for peer in peers or []:
+        if not isinstance(peer, dict):
+            continue
+        names = {_normalize_device_name(peer.get("hostName"))}
+        dns = str(peer.get("dnsName") or "").strip().rstrip(".")
+        if dns:
+            names.add(_normalize_device_name(dns.split(".", 1)[0]))
+            names.add(_normalize_device_name(dns))
+        names.discard("")
+        if names & wanted:
+            for ip in peer.get("ips") or []:
+                if _is_cgnat_ipv4(ip):
+                    return str(ip).strip()
+    return None
+
+
+def _tailscale_status_text(*, runner=None, which=None, timeout=TAILSCALE_STATUS_TIMEOUT_SECONDS):
+    """`tailscale status --json` 출력을 읽는다. 미설치·실패·타임아웃은 None."""
+    lookup = which or shutil.which
+    exe = lookup("tailscale") or (lookup("tailscale.exe") if os.name == "nt" else None)
+    if not exe:
+        return None
+    try:
+        proc = _run([exe, "status", "--json"], runner=runner, timeout=timeout)
+    except Exception:  # 미설치·타임아웃·실행 실패는 Tailscale IP 없음으로 폴백
+        return None
+    if getattr(proc, "returncode", 1) != 0:
+        return None
+    return getattr(proc, "stdout", "") or ""
+
+
+def _device_name_candidates(shell, device_name=None):
+    """기기명 후보(인자·Android 설정 기기명·제품 모델명)를 모은다."""
+    names = []
+
+    def add(value):
+        text = str(value or "").strip()
+        if text and text.lower() not in ("null", "unknown") and text not in names:
+            names.append(text)
+
+    add(device_name)
+    add(shell("settings", "get", "global", "device_name"))
+    add(shell("getprop", "ro.product.model"))
+    return names
 
 
 def build_command(serials=None, list_only=False, *, base_dir=None, platform=None, which=None):
@@ -352,11 +520,15 @@ def parse_battery_level(text):
 
 
 def read_device_details(target, *, runner=None, adb=None, which=None,
-                        timeout=DETAIL_TIMEOUT_SECONDS):
+                        timeout=DETAIL_TIMEOUT_SECONDS, device_name=None,
+                        tailscale_status=None, tailscale_runner=None):
     """연결된 폰의 Android API 버전과 배터리 %를 adb로 읽는다.
 
     connect-scrcpy가 쓰는 `getprop ro.build.version.sdk`와 `dumpsys battery`를
-    그대로 재사용한다. 읽기 실패·타임아웃은 예외로 올리지 않고 None으로 폴백한다.
+    그대로 재사용한다. Tailscale IPv4는 `ip -4 addr show`의 CGNAT 주소를 먼저 쓰고,
+    그 출력이 막혔거나 주소가 없으면 기기명과 `tailscale status --json` peer 목록
+    (HostName·DNSName)을 맞춰 찾는다(미매칭은 None). 읽기 실패·타임아웃은 예외로
+    올리지 않고 None으로 폴백한다. tailscale_status는 테스트용 fixture 주입이다.
     """
     details = {"api": None, "battery": None, "tailscaleIp": None}
     try:
@@ -380,6 +552,15 @@ def read_device_details(target, *, runner=None, adb=None, which=None,
     details["api"] = parse_api_level(shell("getprop", "ro.build.version.sdk"))
     details["battery"] = parse_battery_level(shell("dumpsys", "battery"))
     details["tailscaleIp"] = parse_tailscale_ip(shell("ip", "-4", "addr", "show"))
+    if details["tailscaleIp"] is None:
+        # adb ip 출력이 막혔거나 CGNAT 주소가 없을 때만 Tailscale peer 목록을 본다.
+        status_text = tailscale_status
+        if status_text is None:
+            status_text = _tailscale_status_text(runner=tailscale_runner, which=which)
+        peers = parse_tailscale_peers(status_text)
+        if peers:
+            names = _device_name_candidates(shell, device_name)
+            details["tailscaleIp"] = match_tailscale_peer_ip(peers, names)
     return details
 
 
@@ -497,7 +678,8 @@ def _apply_connect_state(result):
 
 
 def device_details(target, *, runner=None, adb=None, which=None,
-                   timeout=DETAIL_TIMEOUT_SECONDS):
+                   timeout=DETAIL_TIMEOUT_SECONDS, device_name=None,
+                   tailscale_status=None, tailscale_runner=None):
     """`read_device_details`에 짧은 캐시를 씌운다(같은 대상 30초 재사용)."""
     key = str(target or "")
     now = time.monotonic()
@@ -505,7 +687,9 @@ def device_details(target, *, runner=None, adb=None, which=None,
         hit = _detail_cache.get(key)
         if hit and now - hit["at"] < DETAIL_CACHE_SECONDS:
             return dict(hit["data"])
-    data = read_device_details(key, runner=runner, adb=adb, which=which, timeout=timeout)
+    data = read_device_details(key, runner=runner, adb=adb, which=which, timeout=timeout,
+                               device_name=device_name, tailscale_status=tailscale_status,
+                               tailscale_runner=tailscale_runner)
     with _cache_lock:
         _detail_cache[key] = {"at": time.monotonic(), "data": dict(data)}
     return dict(data)
@@ -525,7 +709,9 @@ def enrich_devices(result, *, runner=None, adb=None, which=None,
         if not (dev.get("connected") or dev.get("scrcpyRunning")):
             continue
         target = str(dev.get("adbTarget") or dev.get("serial") or "")
-        details = device_details(target, runner=runner, adb=adb, which=which, timeout=timeout)
+        device_name = str(dev.get("name") or dev.get("model") or "").strip() or None
+        details = device_details(target, runner=runner, adb=adb, which=which, timeout=timeout,
+                                 device_name=device_name)
         dev["api"] = details.get("api")
         dev["battery"] = details.get("battery")
         dev["tailscaleIp"] = details.get("tailscaleIp")

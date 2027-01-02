@@ -108,7 +108,8 @@ class PairingCoreTest(unittest.TestCase):
             calls.append((argv, kwargs))
             return _proc(stdout="Successfully paired to 192.168.0.5:37000 [guid=adb-abc]\n")
 
-        res = core.pair_device("192.168.0.5:37000", "123456", runner=ok_runner, adb="/opt/adb")
+        res = core.pair_device("192.168.0.5:37000", "123456", runner=ok_runner, adb="/opt/adb",
+                               record=False)
         self.assertTrue(res["ok"])
         self.assertEqual(res["message"], "페어링됨: 192.168.0.5:37000")
         self.assertNotIn("123456", res["message"])
