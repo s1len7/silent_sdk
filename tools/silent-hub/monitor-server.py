@@ -53,7 +53,21 @@ M11_WRITE_ROUTES = {
 }
 # M11 3단계 CLI 에이전트 라우트(POST): 쓰기 라우트와 같은 순서로 Origin → authenticated 검사.
 M11_AGENT_ROUTES = {"/api/m11/agent": "agent"}
+# 요청 경계 보호: 헤더만 보내고 멈춘 연결(slowloris)이 핸들러 스레드·FD를 무기한 잡지 않게
+# 소켓 읽기 타임아웃을 두고(장기 스트림·SSE 라우트 없음), JSON 본문은 정상 요청 여유분
+# 256 KiB(remote-mcp와 동일)까지만 읽는다. Content-Length가 잘못되면 400, 넘으면 413.
+REQUEST_TIMEOUT_SECONDS = 15
+MAX_BODY_BYTES = 256 * 1024
 TASK_CACHE_SECONDS = core.TASK_CACHE_SECONDS
+
+
+class RequestBodyError(Exception):
+    """요청 본문 경계 오류(응답 코드와 메시지를 함께 가진다)."""
+
+    def __init__(self, status, message):
+        super().__init__(message)
+        self.status = status
+        self.message = message
 
 ps_quote = core.ps_quote
 run_ps = core.run_ps
@@ -342,11 +356,21 @@ def make_handler(config_path, token, auth_path, port=None, repo_root=None, macro
 
     class Handler(BaseHTTPRequestHandler):
         protocol_version = "HTTP/1.1"
+        timeout = REQUEST_TIMEOUT_SECONDS  # 느린/유휴 연결이 스레드·FD를 무기한 잡지 않는다
 
         def log_message(self, *args):
             pass
 
+        def parse_request(self):
+            self._body_consumed = False
+            return super().parse_request()
+
         def send_body(self, code, body, content_type, extra_headers=()):
+            if (not getattr(self, "_body_consumed", False)
+                    and self.command in ("POST", "PUT", "PATCH")):
+                # 본문을 읽지 않은 채 응답한다(401·403·413 등): 남은 본문이 다음 요청으로
+                # 오인되지 않게 HTTP/1.1 연결을 닫는다.
+                self.close_connection = True
             raw = body.encode("utf-8") if isinstance(body, str) else body
             gz = len(raw) > 1024 and "gzip" in (self.headers.get("Accept-Encoding") or "")
             if gz:
@@ -357,6 +381,8 @@ def make_handler(config_path, token, auth_path, port=None, repo_root=None, macro
                 self.send_header("Content-Encoding", "gzip")
             self.send_header("Content-Length", str(len(raw)))
             self.send_header("Cache-Control", "no-store")
+            if self.close_connection:
+                self.send_header("Connection", "close")
             for key, value in extra_headers:
                 self.send_header(key, value)
             self.end_headers()
@@ -412,8 +438,23 @@ def make_handler(config_path, token, auth_path, port=None, repo_root=None, macro
             return False
 
         def read_json(self):
-            length = int(self.headers.get("Content-Length") or 0)
-            raw = self.rfile.read(length) if length else b""
+            header = (self.headers.get("Content-Length") or "").strip()
+            if not header:
+                length = 0
+            elif not (header.isascii() and header.isdigit()):
+                raise RequestBodyError(400, "invalid Content-Length")
+            else:
+                length = int(header)
+                if length > MAX_BODY_BYTES:
+                    raise RequestBodyError(413, "request body too large")
+            if length:
+                try:
+                    raw = self.rfile.read(length)
+                except (TimeoutError, OSError):
+                    raise RequestBodyError(408, "request body timeout") from None
+            else:
+                raw = b""
+            self._body_consumed = True
             try:
                 data = json.loads(raw or b"{}")
                 return data if isinstance(data, dict) else {}
@@ -457,7 +498,14 @@ def make_handler(config_path, token, auth_path, port=None, repo_root=None, macro
                             f"http://127.0.0.1:{_service_port('OpenUltron')}/v1/ultron/history",
                             timeout=5) as resp:
                         return self.send_json(200, json.loads(resp.read()), extra)
-                except Exception:
+                except Exception as exc:
+                    if isinstance(getattr(exc, "reason", exc), ConnectionRefusedError):
+                        # 서비스가 꺼져 있으면 정상적인 빈 목록이며(2초 폴링) debug로만 남긴다
+                        silent_log.log("debug", "ultron history unavailable",
+                                       error=core.error_summary(exc))
+                    else:
+                        silent_log.log("error", "ultron history failed",
+                                       error=core.error_summary(exc))
                     return self.send_json(200, {"entries": []}, extra)
             if parsed.path == "/api/ha/history":
                 if not self.read_allowed(query):
@@ -500,6 +548,7 @@ def make_handler(config_path, token, auth_path, port=None, repo_root=None, macro
                 try:
                     data = tui_page.repo_size_payload(query, root=repo_root)
                 except Exception as exc:
+                    silent_log.log("error", "repo size failed", error=core.error_summary(exc))
                     return self.send_json(500, {"error": str(exc)})
                 return self.send_json(200, data, extra)
             if parsed.path == "/api/resources":
@@ -509,6 +558,7 @@ def make_handler(config_path, token, auth_path, port=None, repo_root=None, macro
                 try:
                     data = tui_page.sys_payload(base_dir=HERE)
                 except Exception as exc:
+                    silent_log.log("error", "resources failed", error=core.error_summary(exc))
                     return self.send_json(500, {"error": str(exc)})
                 return self.send_json(200, data, extra)
             if parsed.path == "/api/m11/list":
@@ -520,6 +570,7 @@ def make_handler(config_path, token, auth_path, port=None, repo_root=None, macro
                 except tui_page.M11PathError as exc:
                     return self.send_json(exc.status, {"error": exc.message})
                 except Exception as exc:
+                    silent_log.log("error", "m11 list failed", error=core.error_summary(exc))
                     return self.send_json(500, {"error": str(exc)[:300]})
                 return self.send_json(200, data, extra)
             if parsed.path == "/api/m11/preview":
@@ -531,6 +582,7 @@ def make_handler(config_path, token, auth_path, port=None, repo_root=None, macro
                 except tui_page.M11PathError as exc:
                     return self.send_json(exc.status, {"error": exc.message})
                 except Exception as exc:
+                    silent_log.log("error", "m11 preview failed", error=core.error_summary(exc))
                     return self.send_json(500, {"error": str(exc)[:300]})
                 return self.send_json(200, data, extra)
             if parsed.path == "/api/m11/agents":
@@ -542,6 +594,7 @@ def make_handler(config_path, token, auth_path, port=None, repo_root=None, macro
                 except tui_page.M11PathError as exc:
                     return self.send_json(exc.status, {"error": exc.message})
                 except Exception as exc:
+                    silent_log.log("error", "m11 agents failed", error=core.error_summary(exc))
                     return self.send_json(500, {"error": str(exc)[:300]})
                 return self.send_json(200, data, extra)
             if parsed.path == "/api/macros":
@@ -561,6 +614,7 @@ def make_handler(config_path, token, auth_path, port=None, repo_root=None, macro
                     data["authenticated"] = self.authenticated(query)
                     return self.send_json(200, data, extra)
                 except Exception as exc:
+                    silent_log.log("error", "settings load failed", error=core.error_summary(exc))
                     return self.send_json(500, {"error": str(exc)[:300]})
             if parsed.path == "/api/frame":
                 if not (self.read_allowed(query) or self.client_address[0] in ("127.0.0.1", "::1")):
@@ -606,6 +660,8 @@ def make_handler(config_path, token, auth_path, port=None, repo_root=None, macro
                         theme=theme, sys_minimized=sys_minimized, chat_height=chat_height,
                         page_selected=page_sel, page_checked=page_checked, show_logs=show_logs)
                 except Exception as exc:
+                    silent_log.log("error", "frame render failed", view=view,
+                                   error=core.error_summary(exc))
                     return self.send_json(500, {"error": str(exc)})
                 payload = {"ansi": ansi, "voice_state": core.read_voice_state(base_dir=HERE)}
                 page_meta = tui_page.page_sel_meta(view, page_sel, checked=page_checked)
@@ -627,6 +683,7 @@ def make_handler(config_path, token, auth_path, port=None, repo_root=None, macro
                     }
                     return self.send_json(200, data, extra)
                 except Exception as exc:
+                    silent_log.log("error", "theme load failed", error=core.error_summary(exc))
                     return self.send_json(500, {"error": str(exc)})
             if parsed.path == "/api/voice":
                 try:
@@ -635,6 +692,7 @@ def make_handler(config_path, token, auth_path, port=None, repo_root=None, macro
                     data["authenticated"] = self.authenticated(query)
                     return self.send_json(200, data, extra)
                 except Exception as exc:
+                    silent_log.log("error", "voice status failed", error=core.error_summary(exc))
                     return self.send_json(500, {"error": str(exc)})
             if parsed.path == "/api/status":
                 try:
@@ -642,6 +700,7 @@ def make_handler(config_path, token, auth_path, port=None, repo_root=None, macro
                     data["authenticated"] = self.authenticated(query)
                     return self.send_json(200, data, extra)
                 except Exception as exc:  # keep the page usable on error
+                    silent_log.log("error", "status build failed", error=core.error_summary(exc))
                     return self.send_json(500, {"error": str(exc)})
             if parsed.path == "/media":
                 body = MEDIA_PAGE.replace("__MT__", self.media_token()).encode("utf-8")
@@ -657,10 +716,17 @@ def make_handler(config_path, token, auth_path, port=None, repo_root=None, macro
                 try:
                     return self.send_json(200, core.check_update(HERE, fetch=True), extra)
                 except Exception as exc:
+                    silent_log.log("error", "update check failed", error=core.error_summary(exc))
                     return self.send_json(500, {"error": str(exc)})
             return self.send_json(404, {"error": "not found"})
 
         def do_POST(self):
+            try:
+                return self._handle_post()
+            except RequestBodyError as exc:
+                return self.send_json(exc.status, {"error": exc.message})
+
+        def _handle_post(self):
             parsed = urlparse(self.path)
             query = parse_qs(parsed.query)
             if parsed.path.startswith("/api/macros/") and parsed.path.endswith("/run"):
@@ -788,9 +854,9 @@ def make_handler(config_path, token, auth_path, port=None, repo_root=None, macro
                 except Exception as exc:
                     return self.send_json(502, {"error": str(exc)[:300]})
             if parsed.path == "/api/media-key":
-                body = self.read_json()
                 if not (self.authenticated(query) or self.media_ok(query)):
                     return self.send_json(401, {"error": "unauthorized"})
+                body = self.read_json()
                 action = str(body.get("action") or "").strip().lower()
                 try:
                     send_media_key(action)
@@ -839,9 +905,9 @@ def make_handler(config_path, token, auth_path, port=None, repo_root=None, macro
                          "SameSite=Lax" % COOKIE_NAME)
                 return self.send_json(200, {"ok": True}, [clear])
             if parsed.path == "/api/update":
-                self.read_json()
                 if not self.authenticated(query):
                     return self.send_json(401, {"error": "unauthorized"})
+                self.read_json()
                 res = core.apply_update(HERE)
                 if res.get("restart_needed") and os.name == "nt":
                     try:
@@ -874,9 +940,9 @@ def make_handler(config_path, token, auth_path, port=None, repo_root=None, macro
                         res["restart_error"] = str(exc)[:200]
                 return self.send_json(200 if res.get("ok") else 409, res)
             if parsed.path == "/api/settings":
-                body = self.read_json()
                 if not self.authenticated(query):
                     return self.send_json(401, {"error": "unauthorized"})
+                body = self.read_json()
                 changes = {k: body[k] for k in ("theme", "keybindings", "rain", "chatHeight") if k in body}
                 if not changes:
                     return self.send_json(400, {"error": "no settings to update"})
@@ -891,9 +957,9 @@ def make_handler(config_path, token, auth_path, port=None, repo_root=None, macro
                 data["authenticated"] = True
                 return self.send_json(200, data)
             if parsed.path == "/api/theme":
-                body = self.read_json()
                 if not self.authenticated(query):
                     return self.send_json(401, {"error": "unauthorized"})
+                body = self.read_json()
                 name = str(body.get("theme") or "").strip().lower()
                 try:
                     active = core.set_tui_theme(name, config_path=config_path, base_dir=HERE)
@@ -908,9 +974,9 @@ def make_handler(config_path, token, auth_path, port=None, repo_root=None, macro
                     "palette": core.get_theme_palette(active),
                 })
             if parsed.path == "/api/voice":
-                body = self.read_json()
                 if not self.authenticated(query):
                     return self.send_json(401, {"error": "unauthorized"})
+                body = self.read_json()
                 backend = str(body.get("backend") or "").strip().lower()
                 if backend not in core.VOICE_BACKENDS:
                     return self.send_json(400, {"error": "unsupported backend: %r (expected one of %s)"
@@ -929,9 +995,9 @@ def make_handler(config_path, token, auth_path, port=None, repo_root=None, macro
                 return self.send_json(200, result)
             if parsed.path not in ("/api/start", "/api/stop"):
                 return self.send_json(404, {"error": "not found"})
-            body = self.read_json()
             if not self.authenticated(query):
                 return self.send_json(401, {"error": "unauthorized"})
+            body = self.read_json()
             name = str(body.get("name") or "") or (query.get("name") or [""])[0]
             if name == core.SANDBOX_NAME:
                 # 샌드박스는 tray-config services에 없고 예약 작업으로만 연다(TUI와 같은 규칙).
