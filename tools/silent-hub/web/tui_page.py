@@ -984,14 +984,23 @@ def render(view, frame_no, width, height, state, chat_input="", minimized=False,
         # scrcpy 페이지는 웹에서도 R이 폰 목록 새로고침이라 page_hint가 매체별로 나눈다.
         # Services 페이지는 구 Monitor 탭의 요약·업데이트 배지·로그 꼬리 5줄을 흡수했다.
         extra = {}
+        message = ""
         if view == "services":
             extra = dict(update_info=update_info_snapshot(),
                          log_lines=(tui._read_tail_logs(str(TRAY), limit=5) if show_logs else None),
                          show_logs=show_logs, sys_info=sys_snapshot())
+        elif view == "scrcpy":
+            # TUI와 같은 페어링 상태 안내: 진행 중이면 '페어링 중...', 끝나면 성공/실패 결과.
+            # pair_status 메시지는 코드를 가린 값만 담는다(코드 원문은 상태·화면·로그에 남기지 않는다).
+            pst = core.scrcpy_pair_status()
+            if pst.get("running"):
+                message = "페어링 중..."
+            else:
+                message = str(pst.get("message") or "")
         return tui.render_page_frame(view, _page_status(view), width=width, height=height,
                                      color=True, theme=theme, selected=page_selected,
                                      hint=tui_pages.page_hint(view, web=True),
-                                     checked=page_checked, **extra)
+                                     message=message, checked=page_checked, **extra)
     if view == "storage":
         return _storage_frame(width, height)
     if view == "voice":
