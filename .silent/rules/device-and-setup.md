@@ -51,6 +51,7 @@
 - 장비마다 `devices/<장비>/` 폴더 하나 (장비 목록은 루트 `README.md` 참고). 한 장비 작업에서 다른 장비 폴더는 수정하지 않을 것
   - 공용 호출 주의: `devices/desktop/scripts/` → `titan-s260`·`thinkpad-s2-2g`, `devices/generic-windows/scripts/` → `desktop`·`titan-s260`·`thinkpad-s2-2g`, `devices/pi4-display/scripts/` 공통 모듈 → `pi5`(사용 중단)에 미치는 영향도 함께 확인할 것
 - 전체 설치 진입점은 `devices/<장비>/setup.ps1` 또는 `setup.sh`로 통일 (단, Proxmox는 `setup_host` / `vm/<VM>/setup_vm`, 재설치 자동화가 목적이 아닌 `ds218plus`는 없음)
+- **셋업 스크립트 명명 규칙**: 셋업·초기 설정 도우미 스크립트는 위치와 무관하게 setup-<이름>.ps1 / setup_<이름>.sh 명명 규칙을 따른다 (<이름>-setup 형식 금지).
 - 새 장비 추가 시 `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `README.md`를 만들고 루트 `README.md` 목록·구조·`## 전체 설치`에 반영할 것
 - 규칙은 모든 폴더에서 `AGENTS.md`에 쓸 것. 하위 폴더 `AGENTS.md` 첫 줄에는 상위·형제 `AGENTS.md`를 일반 링크로 적고, `@경로` 불러오기는 `AGENTS.md`에 쓰지 않을 것
 - `CLAUDE.md`와 `GEMINI.md`에는 불러오기만 두고 두 파일 내용을 같게 유지할 것 (`@./AGENTS.md` + 상위·형제 `AGENTS.md`, 루트 제외)
