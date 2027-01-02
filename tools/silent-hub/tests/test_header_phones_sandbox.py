@@ -182,6 +182,38 @@ class PairingCoreTest(unittest.TestCase):
         self.assertIn('page_view == "scrcpy" and kl == "p"', tui_src)
         self.assertIn("[P] 페어링", tui_pages.SCRCPY_PAGE_HINT)
 
+    def test_web_scrcpy_frame_shows_pair_progress_and_result_without_code(self):
+        listing = {"devices": [], "error": "", "ok": True, "loading": False}
+
+        def ok_runner(argv, **kwargs):
+            return _proc(stdout="Successfully paired to 192.168.0.5:37000 [guid=adb-abc]\n")
+
+        def fail_runner(argv, **kwargs):
+            return _proc(stderr="Failed: wrong code 123456 for target\n", returncode=1)
+
+        done = core.pair_device("192.168.0.5:37000", "123456", runner=ok_runner, adb="/opt/adb")
+        failed = core.pair_device("192.168.0.5:37000", "123456", runner=fail_runner, adb="/opt/adb")
+        frames = {}
+        with mock.patch.object(tui_page, "_status_snapshot", {"services": []}), \
+                mock.patch.object(core, "scrcpy_cached_list", return_value=listing):
+            for name, state in (
+                    ("running", {"running": True, "message": "페어링 중...", "ok": None,
+                                 "target": "192.168.0.5:37000"}),
+                    ("done", {"running": False, "message": done["message"], "ok": done["ok"],
+                              "target": "192.168.0.5:37000"}),
+                    ("failed", {"running": False, "message": failed["message"],
+                                "ok": failed["ok"], "target": "192.168.0.5:37000"})):
+                with self.subTest(state=name), \
+                        mock.patch.object(core, "scrcpy_pair_status", return_value=state):
+                    frames[name] = _plain(tui_page.render("scrcpy", 0, 100, 24, "IDLE"))
+        # TUI처럼 진행 중·완료·실패 메시지가 웹 프레임에 보인다
+        self.assertIn("페어링 중...", frames["running"])
+        self.assertIn("페어링됨: 192.168.0.5:37000", frames["done"])
+        self.assertIn("Failed", frames["failed"])
+        self.assertIn("***", frames["failed"])  # adb 출력에 섞인 코드는 가려진다
+        for frame in frames.values():
+            self.assertNotIn("123456", frame)
+
 
 class TailscaleDisplayTest(unittest.TestCase):
     def test_parse_tailscale_ip_only_accepts_cgnat_range(self):
