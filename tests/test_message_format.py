@@ -103,6 +103,16 @@ class SplitMessageTest(unittest.TestCase):
         self.assertTrue(all(len(chunk) <= 42 for chunk in chunks))
         self.assertEqual("".join(chunks), "y" * 100)
 
+    def test_explicit_zero_reserve_disables_code_fence_reserve(self):
+        chunks = mf.split_message(
+            "x" * 80, 40, keep_code_fences=True, reserve=0
+        )
+        self.assertEqual(["x" * 40, "x" * 40], chunks)
+
+    def test_newline_at_limit_is_used_as_cut(self):
+        text = "a" * 10 + "\n" + "b" * 5
+        self.assertEqual(mf.split_message(text, 10), ["a" * 10, "b" * 5])
+
 
 class TruncateTextTest(unittest.TestCase):
     def test_text_within_limit_is_unchanged(self):
@@ -187,6 +197,28 @@ class FormatErrorTest(unittest.TestCase):
     def test_detail_limit_must_be_positive(self):
         with self.assertRaises(ValueError):
             mf.format_error(RuntimeError("x"), detail_limit=0)
+
+    def test_label_and_legacy_detail_options_preserve_relay_error_format(self):
+        self.assertEqual(
+            mf.format_error(
+                RuntimeError("HTTP Error 502: Bad Gateway"),
+                sender="aside", model="aside", message_id="12",
+                label="relay error", single_line=False, truncation_suffix="",
+            ),
+            "[aside] relay error: RuntimeError: HTTP Error 502: Bad Gateway (model=aside, msg=12)",
+        )
+        long_detail = "가" * 350
+        self.assertEqual(
+            mf.format_error(
+                RuntimeError(long_detail), detail_limit=300,
+                single_line=False, truncation_suffix="",
+            ),
+            "[Pickle] error: RuntimeError: " + long_detail[:300],
+        )
+        self.assertEqual(
+            mf.format_error(RuntimeError("x" * 400), detail_limit=None),
+            "[Pickle] error: RuntimeError: " + "x" * 400,
+        )
 
 
 if __name__ == "__main__":

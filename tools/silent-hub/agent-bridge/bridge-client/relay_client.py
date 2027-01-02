@@ -3,6 +3,7 @@
 로그 형식, 프롬프트 파싱, agent-bridge 호출, 긴 텍스트 나누기를
 한곳에 둔다. 외부 의존성 없이 Python 3 표준 라이브러리만으로 동작한다.
 """
+# message-format-exception: split-only helper; callers apply the sender prefix policy
 
 from __future__ import annotations
 
@@ -17,6 +18,10 @@ import urllib.request
 # 공통 로그 라이브러리 정본(tools/silent-log)을 불러온다
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "silent-log"))
 import silent_log  # noqa: E402
+
+# 공용 메시지 양식 모듈(tools/message-format)을 불러온다
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "message-format"))
+import message_format  # noqa: E402
 
 
 SLASH_MODEL_RE = re.compile(r"^/([A-Za-z0-9._-]+)\s+(.+)$", re.DOTALL)
@@ -44,39 +49,11 @@ def split_text(text: str, limit: int = 2000) -> list[str]:
     줄바꿈, 공백 순으로 끊을 자리를 찾고, 없으면 limit에서 그대로 자른다.
     빈 텍스트는 빈 목록을 반환한다.
     """
-    if limit <= 0:
-        raise ValueError("limit must be positive")
-    # 코드 펜스를 닫고 다시 여는 여유와 길이 계산 방식 차이를 감안해 조금 짧게 자른다
-    effective = limit - 8 if limit > 32 else limit
-    remaining = text or ""
-    chunks: list[str] = []
-    while len(remaining) > effective:
-        window = remaining[:effective]
-        cut = window.rfind("\n")
-        if cut < effective // 2:
-            cut = window.rfind(" ")
-        if cut < effective // 2:
-            cut = effective
-            chunks.append(remaining[:cut])
-            remaining = remaining[cut:]
-        else:
-            chunks.append(remaining[:cut].rstrip())
-            remaining = remaining[cut:].lstrip("\n ")
-    if remaining.strip():
-        chunks.append(remaining)
-    chunks = [chunk for chunk in chunks if chunk.strip()]
-    # 코드 블록 중간에서 잘렸으면 조각마다 펜스를 닫고 다시 연다
-    in_fence = False
-    for index, chunk in enumerate(chunks):
-        if in_fence:
-            chunk = "```\n" + chunk
-        if chunk.count("```") % 2 == 1:
-            chunk = chunk + "\n```"
-            in_fence = True
-        else:
-            in_fence = False
-        chunks[index] = chunk
-    return chunks
+    # 기존 동작 유지: 32자 초과일 때만 코드 펜스를 닫고 다시 여는 여유 8자를 둔다.
+    reserve = 8 if limit > 32 else 0
+    return message_format.split_message(
+        text, limit, boundary="word", keep_code_fences=True, reserve=reserve
+    )
 
 
 def http_json(

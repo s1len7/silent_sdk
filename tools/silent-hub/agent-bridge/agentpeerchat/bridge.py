@@ -26,6 +26,9 @@ from relay_client import (  # noqa: E402
     relay_token_from_config,
 )
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "message-format"))
+import message_format  # noqa: E402
+
 
 USER_AGENT = "AgentPeerChat-CLI/1.0"
 TOOL_NAME = "agentpeerchat"
@@ -199,25 +202,11 @@ class AgentPeerChatRelayBridge:
                 self.ack_message(msg_id)
                 self._failures.pop(msg_id, None)
                 handled += 1
-            except urllib.error.HTTPError as exc:
-                self._failures[msg_id] = self._failures.get(msg_id, 0) + 1
-                detail = ""
-                try:
-                    detail = exc.read().decode("utf-8", "replace").strip()[:300]
-                except OSError:
-                    pass
-                log_line(
-                    f"[{self.profile_name}] error msg={msg_id} model={model} "
-                    f"attempt={self._failures[msg_id]}/{self.max_retries} "
-                    f"HTTP {exc.code}: {detail or exc.reason}",
-                    stream=sys.stderr,
-                )
             except (urllib.error.URLError, ValueError, OSError) as exc:
                 self._failures[msg_id] = self._failures.get(msg_id, 0) + 1
                 log_line(
-                    f"[{self.profile_name}] error msg={msg_id} model={model} "
-                    f"attempt={self._failures[msg_id]}/{self.max_retries} "
-                    f"{type(exc).__name__}: {exc}",
+                    f"{message_format.format_error(exc, sender=self.profile_name, model=model, message_id=msg_id)} "
+                    f"attempt={self._failures[msg_id]}/{self.max_retries}",
                     stream=sys.stderr,
                 )
         return handled

@@ -8,8 +8,14 @@ from __future__ import annotations
 
 import math
 import re
+import sys
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+# 공용 메시지 양식 모듈(tools/message-format)을 불러온다
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "message-format"))
+import message_format  # noqa: E402
 
 
 def offline_reason_of(exc):
@@ -39,13 +45,17 @@ def offline_reason_of(exc):
 
 def offline_reply(exc, profile_name, model, message_id=None):
     """에이전트 미가동·지연 실패는 offline으로 답하되, 원인을 reason=으로 구분해 남긴다."""
-    text = str(exc)
-    reason = offline_reason_of(exc)
-    if reason:
-        return f"[{profile_name}] offline (model={model}, reason={reason})"
-    detail = text.strip()[:300]
-    suffix = f" (model={model}, msg={message_id})" if message_id else f" (model={model})"
-    return f"[{profile_name}] relay error: {type(exc).__name__}" + (f": {detail}" if detail else "") + suffix
+    # 기존 문구(`relay error`, 본문 300자·말줄임 없음)를 그대로 유지한다.
+    return message_format.format_error(
+        exc,
+        sender=profile_name,
+        model=model,
+        message_id=message_id if message_id else None,
+        reason=offline_reason_of(exc),
+        label="relay error",
+        single_line=False,
+        truncation_suffix="",
+    )
 
 
 KST = timezone(timedelta(hours=9))

@@ -11,8 +11,7 @@
    리터럴을 넘기면 차단한다(`[Pickle]`처럼 대괄호로 감싸야 한다).
 
 범위 경계:
-- `tools/silent-hub/`는 아직 공용 모듈로 이관하지 않은 레거시 구현이라
-  기본 allowlist(`LEGACY_PREFIXES`)로 제외한다(후속 이관 이슈에서 해제).
+- `tools/silent-hub/`도 공용 모듈로 이관을 마쳐 `LEGACY_PREFIXES`는 비어 있다.
 - 테스트 파일(`tests/`, `test_*.py`, `*_test.py`)은 검사 데이터로 태그를 쓸 수
   있으므로 제외한다.
 - `message_format.py` 자체는 금지 태그 정의원이므로 제외한다.
@@ -40,8 +39,8 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 MODULE_PATH = Path(__file__).resolve().parent / "message_format.py"
-# 아직 message_format으로 이관하지 않은 레거시 경로. 이관 이슈에서 하나씩 뺀다.
-LEGACY_PREFIXES = ("tools/silent-hub/",)
+# 아직 message_format으로 이관하지 않은 레거시 경로. 이관을 마쳐 현재는 비어 있다.
+LEGACY_PREFIXES: tuple[str, ...] = ()
 EXEMPT_FILES = ("tools/message-format/message_format.py", "tools/message-format/check_outbound_format.py")
 EXCEPTION_RE = re.compile(r"message-format-exception:\s*\S")
 PREFIX_ARG_RE = re.compile(r"^\[[^\[\]\s][^\[\]]*\]$")
