@@ -1,6 +1,9 @@
 ---
 name: muse-refresh
 description: /muse-refresh 명령. 현재 방을 요약하고 ALIGNMENT 등 맥락을 최적화한 뒤, 같은 이름의 새 방을 열어 맥락을 승계하고, 기존 방을 삭제한다. 방 새로고침, 맥락 과부하 해소, 방 재생성 요청에 사용.
+metadata:
+  author: silent
+  origin: custom
 ---
 
 # muse-refresh
