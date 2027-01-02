@@ -70,11 +70,12 @@
 
 ### github-push-webhook
 
-- Setup: 없음(뼈대만 있음, 미배포). 배포하면 desktop 클론에서 `devices/cloudflare-worker/projects/github-push-webhook`으로 `wrangler deploy`
-- 다시 실행 시: 해당 없음 (미배포 뼈대). 배포한 뒤에는 desktop 클론에서 `wrangler deploy`로 다시 배포
-- GitHub push 웹훅을 받아 `LOCAL_UPDATE_URL`로 서명된 JSON을 넘기는 Worker 뼈대(플랜 B). 아직 배포 전
-- 로컬 갱신은 같은 저장소의 `tools/silent-hub/safe_pull.py`가 깨끗하고 뒤처졌을 때만 fast-forward로 당긴다
-- 비밀값: `GITHUB_WEBHOOK_SECRET`·`LOCAL_UPDATE_URL`·`LOCAL_UPDATE_TOKEN` 등은 Worker secret에만 둠
+- Setup: 없음. desktop 클론에서 `devices/cloudflare-worker/projects/github-push-webhook`의 `wrangler deploy`로 배포(2027-01-02)
+- 다시 실행 시: 해당 없음 (셋업 스크립트 없음). 재배포는 desktop 클론에서 `wrangler deploy`를 다시 실행
+- 주소: https://github-push-webhook.s1lentium.workers.dev
+- GitHub push 웹훅을 받아 `LOCAL_UPDATE_URL`로 서명된 JSON을 넘기는 Worker(플랜 B). 2027-01-02 기준 1~3단계(역방향 프록시·수신기 dry-run·Worker 배포) 완료, 4~5단계(GitHub Webhook 등록·`--apply` 전환) 대기 — [진행 상태](projects/github-push-webhook/README.md#진행-상태-2027-01-02-kst)
+- 로컬 갱신은 같은 저장소의 `tools/silent-hub/safe_pull_receiver.py`가 `safe_pull.py`를 불러 깨끗하고 뒤처졌을 때만 fast-forward로 당긴다
+- 비밀값: `GITHUB_WEBHOOK_SECRET`·`LOCAL_UPDATE_URL`·`LOCAL_UPDATE_TOKEN`·`ALLOWED_REPO`·`ALLOWED_REFS` 5개는 Worker secret에만 둠
 - 토큰: Vaultwarden `CLOUDFLARE_API_TOKEN` 사용
 
 ## 참고
