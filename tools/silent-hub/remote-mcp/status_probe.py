@@ -32,16 +32,11 @@ from urllib import request as urlrequest
 REPO_ROOT_DEFAULT = Path(__file__).resolve().parents[3]
 
 # config/ports.md 정본의 desktop·공용(tools) 핵심 로컬 포트.
-SILENT_HUB_PORT = 8777      # tools/silent-hub/core.py (monitor·web TUI)
+# silent-hub 모니터 포트는 하드코딩하지 않고 tray-config.json의 monitorPort를 읽는다(monitor_port()).
 WEBHOOK_PORT = 8788         # tools/silent-hub/safe_pull_receiver.py
 REMOTE_MCP_PORT = 8790      # tools/silent-hub/remote-mcp/config.json
 AGENT_BRIDGE_PORT = 14674   # tools/silent-hub/agent-bridge/middleware.py
-CORE_PORTS = (
-    ("silent-hub", SILENT_HUB_PORT),
-    ("webhook", WEBHOOK_PORT),
-    ("remote-mcp", REMOTE_MCP_PORT),
-    ("agent-bridge", AGENT_BRIDGE_PORT),
-)
+TRAY_CONFIG_REL = Path("tools") / "silent-hub" / "tray-config.json"
 
 PORT_CONNECT_TIMEOUT_SECONDS = 0.5
 HTTP_TIMEOUT_SECONDS = 2.0
@@ -216,17 +211,50 @@ def collect_recent_error_lines(log_dir: Path, limit: int = HUB_ERROR_LINES) -> l
     return result
 
 
+def monitor_port(repo_root: Path = REPO_ROOT_DEFAULT) -> int | None:
+    """silent-hub 모니터 포트. tray-config.json의 monitorPort가 정본이다(core.monitor_port와 같은 값)."""
+    path = Path(repo_root) / TRAY_CONFIG_REL
+    try:
+        data = json.loads(path.read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError):
+        return None
+    if not isinstance(data, dict):
+        return None
+    try:
+        port = int(data.get("monitorPort") or 0)
+    except (TypeError, ValueError):
+        return None
+    return port if 0 < port < 65536 else None
+
+
+def core_ports(repo_root: Path = REPO_ROOT_DEFAULT) -> list[tuple[str, int]]:
+    """ports-check가 보는 핵심 로컬 포트 목록(이름, 포트). silent-hub만 tray-config.json에서 읽는다."""
+    ports: list[tuple[str, int]] = []
+    hub_port = monitor_port(repo_root)
+    if hub_port is not None:
+        ports.append(("silent-hub", hub_port))
+    ports.extend(
+        (
+            ("webhook", WEBHOOK_PORT),
+            ("remote-mcp", REMOTE_MCP_PORT),
+            ("agent-bridge", AGENT_BRIDGE_PORT),
+        )
+    )
+    return ports
+
+
 def hub_status(
     repo_root: Path = REPO_ROOT_DEFAULT,
     *,
     port_probe: Callable[[int], bool] = is_port_open,
     log_dir: Path | None = None,
 ) -> dict[str, Any]:
+    port = monitor_port(repo_root)
     errors = collect_recent_error_lines(log_dir or (Path(repo_root) / "tmp" / "logs"))
     return {
         "ok": True,
-        "running": bool(port_probe(SILENT_HUB_PORT)),
-        "port": SILENT_HUB_PORT,
+        "running": bool(port is not None and port_probe(port)),
+        "port": port,
         "errors": errors,
     }
 
@@ -507,9 +535,11 @@ def muse_cli_state(
     return "ok" if res.returncode == 0 else "error"
 
 
-def ports_check(*, port_probe: Callable[[int], bool] = is_port_open) -> dict[str, Any]:
+def ports_check(
+    *, port_probe: Callable[[int], bool] = is_port_open, repo_root: Path = REPO_ROOT_DEFAULT
+) -> dict[str, Any]:
     ports = {}
-    for name, port in CORE_PORTS:
+    for name, port in core_ports(repo_root):
         ports[f"{name}:{port}"] = "open" if port_probe(port) else "closed"
     return {"ok": True, "ports": ports}
 
@@ -522,10 +552,11 @@ def batch_status(
     which=shutil.which,
 ) -> dict[str, Any]:
     """silent-hub·webhook·git·muse-cli·tailscale 5개 핵심 상태를 한 번에 돌려준다."""
+    hub_port = monitor_port(repo_root)
     return {
         "ok": True,
         "ts": _iso_now(),
-        "silent_hub": "up" if port_probe(SILENT_HUB_PORT) else "down",
+        "silent_hub": "up" if hub_port is not None and port_probe(hub_port) else "down",
         "webhook": "up" if port_probe(WEBHOOK_PORT) else "down",
         "git": git_brief(repo_root, runner=runner),
         "muse_cli": muse_cli_state(which=which, runner=runner),
@@ -555,7 +586,7 @@ def run_mode(mode: str, repo_root: Path = REPO_ROOT_DEFAULT) -> dict[str, Any]:
     if mode == "tailscale-status":
         return tailscale_status()
     if mode == "ports-check":
-        return ports_check()
+        return ports_check(repo_root=repo_root)
     raise ValueError(f"unknown mode: {mode}")
 
 

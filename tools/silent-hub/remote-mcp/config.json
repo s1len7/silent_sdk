@@ -91,7 +91,7 @@
       "timeout_sec": 30
     },
     "ports-check": {
-      "description": "핵심 로컬 포트(8777·8788·8790·14674) 열림/닫힘만 반환",
+      "description": "핵심 로컬 포트(tray-config monitorPort·8788·8790·14674) 열림/닫힘만 반환",
       "cmd": [
         "python",
         "tools/silent-hub/remote-mcp/status_probe.py",

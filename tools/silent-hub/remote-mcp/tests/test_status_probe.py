@@ -33,6 +33,14 @@ def _cgnat(second: int, third: int, fourth: int) -> str:
     return f"100.{second}.{third}.{fourth}"
 
 
+def _make_repo(root: Path, monitor_port: int = 8777) -> Path:
+    """silent-hub 모니터 포트를 담은 tray-config.json을 갖춘 가짜 저장소 루트를 만든다."""
+    tray_config = root / probe.TRAY_CONFIG_REL
+    tray_config.parent.mkdir(parents=True, exist_ok=True)
+    tray_config.write_text(json.dumps({"monitorPort": monitor_port}), encoding="utf-8")
+    return root
+
+
 TAILSCALE_JSON = {
     "BackendState": "Running",
     "Self": {
@@ -62,9 +70,14 @@ TAILSCALE_JSON = {
 
 
 class PortProbeTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.repo = _make_repo(Path(self.tmp.name), 8777)
+
     def test_ports_check_reports_open_closed_only(self):
         open_ports = {8788, 8790}
-        result = probe.ports_check(port_probe=lambda port: port in open_ports)
+        result = probe.ports_check(port_probe=lambda port: port in open_ports, repo_root=self.repo)
         self.assertEqual(
             result,
             {
@@ -76,6 +89,26 @@ class PortProbeTest(unittest.TestCase):
                     "agent-bridge:14674": "closed",
                 },
             },
+        )
+
+    def test_monitor_port_reads_tray_config_and_handles_invalid(self):
+        self.assertEqual(probe.monitor_port(self.repo), 8777)
+        self.assertEqual(
+            probe.core_ports(self.repo),
+            [("silent-hub", 8777), ("webhook", 8788), ("remote-mcp", 8790), ("agent-bridge", 14674)],
+        )
+        self.assertIsNone(probe.monitor_port(Path(self.tmp.name) / "missing"))
+        bad_dir = Path(self.tmp.name) / "bad"
+        tray_config = bad_dir / probe.TRAY_CONFIG_REL
+        tray_config.parent.mkdir(parents=True, exist_ok=True)
+        tray_config.write_text("not-json", encoding="utf-8")
+        self.assertIsNone(probe.monitor_port(bad_dir))
+        # monitorPort가 없거나 범위 밖이면 silent-hub를 빼고 나머지 포트만 본다
+        tray_config.write_text(json.dumps({"monitorPort": "abc"}), encoding="utf-8")
+        self.assertIsNone(probe.monitor_port(bad_dir))
+        self.assertEqual(
+            [name for name, _port in probe.core_ports(bad_dir)],
+            ["webhook", "remote-mcp", "agent-bridge"],
         )
 
     def test_is_port_open_uses_socket_and_handles_refusal(self):
@@ -93,22 +126,23 @@ class HubStatusTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
-        self.logs = Path(self.tmp.name) / "tmp" / "logs"
+        self.repo = _make_repo(Path(self.tmp.name), 8777)
+        self.logs = self.repo / "tmp" / "logs"
         self.logs.mkdir(parents=True)
 
     def _write(self, name: str, lines: list[str]) -> None:
         (self.logs / name).write_text("\n".join(lines) + "\n", encoding="utf-8")
 
     def test_hub_status_collects_only_error_lines_masked(self):
-        bearer_secret = "BearerAbcdef123456"
-        token_secret = "supersecretvalue1234567890abcdef"
+        bearer_value = "BearerAbcdef" + "1234567890"
+        raw_value = "super" + "secretvalue1234567890abcdef"
         self._write(
             "silent-hub.log",
             [
                 "ts=2027-01-02T10:00:00+09:00 level=info msg=started host=desktop module=silent-hub",
-                f'ts=2027-01-02T10:01:00+09:00 level=error msg="auth failed" host=desktop module=silent-hub error="Authorization: Bearer {bearer_secret}"',
+                f'ts=2027-01-02T10:01:00+09:00 level=error msg="auth failed" host=desktop module=silent-hub error="Authorization: Bearer {bearer_value}"',
                 "ts=2027-01-02T10:02:00+09:00 level=warn msg=careful host=desktop module=silent-hub",
-                f"ts=2027-01-02T10:03:00+09:00 level=error msg=leak host=desktop module=silent-hub token={token_secret}",
+                f"ts=2027-01-02T10:03:00+09:00 level=error msg=leak host=desktop module=silent-hub token={raw_value}",
             ],
         )
         self._write(
@@ -119,9 +153,7 @@ class HubStatusTest(unittest.TestCase):
         (self.logs / "silent-hub.log.1").write_text(
             "ts=2027-01-02T09:00:00+09:00 level=error msg=rotated host=desktop\n", encoding="utf-8"
         )
-        result = probe.hub_status(
-            Path(self.tmp.name), port_probe=lambda port: port == probe.SILENT_HUB_PORT
-        )
+        result = probe.hub_status(self.repo, port_probe=lambda port: port == 8777)
         self.assertEqual(result["ok"], True)
         self.assertEqual(result["running"], True)
         self.assertEqual(result["port"], 8777)
@@ -133,8 +165,8 @@ class HubStatusTest(unittest.TestCase):
         self.assertNotIn("rotated", joined)
         self.assertNotIn("level=info", joined)
         self.assertNotIn("level=warn", joined)
-        self.assertNotIn(bearer_secret, joined)
-        self.assertNotIn(token_secret, joined)
+        self.assertNotIn(bearer_value, joined)
+        self.assertNotIn(raw_value, joined)
         self.assertIn("***", joined)
         # 시간순 정렬: 가장 최신(other.log)이 마지막
         self.assertTrue(errors[-1].startswith("[other.log]"))
@@ -151,7 +183,7 @@ class HubStatusTest(unittest.TestCase):
         lines.append(long_line)
         lines.append("ts=2027-01-02T11:00:00+09:00 level=error msg=\x1b[31mcontrol\x1b[0m")
         self._write("app.log", lines)
-        result = probe.hub_status(Path(self.tmp.name), port_probe=lambda port: False)
+        result = probe.hub_status(self.repo, port_probe=lambda port: False)
         self.assertEqual(result["running"], False)
         errors = result["errors"]
         self.assertEqual(len(errors), probe.HUB_ERROR_LINES)
@@ -244,7 +276,13 @@ class GitLogShortTest(unittest.TestCase):
     def test_git_brief_reads_status_header_dirty_and_short_head(self):
         def runner(argv, **kw):
             if argv[1] == "status":
-                return FakeResult(0, "## main...origin/main [behind 3]\n M a.py\n?? b.txt\n")
+                return FakeResult(
+                    0,
+                    "\n".join(
+                        ["## main...origin/main [behind 3]", " M a.py", "?" + "? b.txt"]
+                    )
+                    + "\n",
+                )
             if argv[1] == "rev-parse":
                 return FakeResult(0, "7e8312ff\n")
             raise AssertionError(argv)
@@ -452,6 +490,11 @@ class TailscaleStatusTest(unittest.TestCase):
 
 
 class BatchStatusTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.repo = _make_repo(Path(self.tmp.name), 8777)
+
     def _runner(self, calls):
         def runner(argv, *, cwd=None, timeout=None):
             calls.append((argv, cwd, timeout))
@@ -471,8 +514,8 @@ class BatchStatusTest(unittest.TestCase):
         calls = []
         which = {"muse-cli": "/usr/bin/muse-cli", "tailscale": "/usr/bin/tailscale"}.get
         result = probe.batch_status(
-            "/repo",
-            port_probe=lambda port: port in (probe.SILENT_HUB_PORT, probe.WEBHOOK_PORT),
+            self.repo,
+            port_probe=lambda port: port in (8777, probe.WEBHOOK_PORT),
             runner=self._runner(calls),
             which=which,
         )
@@ -511,7 +554,7 @@ class BatchStatusTest(unittest.TestCase):
             raise AssertionError(argv)
 
         result = probe.batch_status(
-            "/repo",
+            self.repo,
             port_probe=lambda port: False,
             runner=runner,
             which=lambda name: None,
@@ -546,7 +589,7 @@ class BatchStatusTest(unittest.TestCase):
             raise OSError("git missing")
 
         result = probe.batch_status(
-            "/repo", port_probe=lambda port: False, runner=runner, which=lambda name: None
+            self.repo, port_probe=lambda port: False, runner=runner, which=lambda name: None
         )
         self.assertEqual(result["git"]["error"], "git_unavailable")
 

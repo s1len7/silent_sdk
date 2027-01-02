@@ -70,7 +70,7 @@ curl -fsS -X POST "https://<도메인>/mcp?group=core" \
 | `webhook-status` (`webhook_status`) | `port`(8788), `health`(`up`/`down`/`unexpected`), `http_status`, `last_pull`, `last_pull_subject`, `last_fetch`. 헬스는 `GET /update`가 405 `method_not_allowed` JSON을 돌려주면 `up`이다(이 GET 한 번도 수신기 콘솔에 `update_rejected reason=method_not_allowed` warn 줄을 남기지만 파일에는 기록하지 않는다). 수신기는 파일 로그를 남기지 않으므로 마지막 pull은 git reflog의 `pull ...` 항목 시각, 마지막 fetch는 `.git/FETCH_HEAD` 갱신 시각에서 읽는다 |
 | `git-log-short` (`git_log_short`) | 최신 커밋 8줄 요약(`짧은 해시 날짜 제목`) |
 | `tailscale-status` (`tailscale_status`) | `tailscale status --json`에서 `state`, `self`(`name`·`online`·`ip`), `peers`(`name`·`online`·`ip`, 온라인 우선 정렬). IP는 CGNAT IPv4 하나만 쓰고 NodeKey·PublicKey·DNSName은 내보내지 않는다. 미설치·타임아웃은 `state: "unavailable"` |
-| `ports-check` (`ports_check`) | `config/ports.md` 정본의 핵심 로컬 포트 4개(8777 silent-hub, 8788 webhook, 8790 remote-mcp, 14674 agent-bridge) `ports: {"silent-hub:8777": "open\|closed", ...}` |
+| `ports-check` (`ports_check`) | `config/ports.md` 정본의 핵심 로컬 포트(8788 webhook, 8790 remote-mcp, 14674 agent-bridge + silent-hub 모니터 포트, 기본 8777) `ports: {"silent-hub:8777": "open\|closed", ...}`. silent-hub 포트는 하드코딩하지 않고 `tools/silent-hub/tray-config.json`의 `monitorPort`에서 읽는다 |
 
 - `hub-status`·`ports-check` 등은 데스크톱 `config.json`에 등록된 action이므로 `git pull` 뒤 `bridge_restart`로 새 `config.json`과 `status_probe.py`를 함께 반영해야 살아난다.
 
