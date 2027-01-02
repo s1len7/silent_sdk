@@ -37,6 +37,76 @@ function hideLoading() {
   el.classList.add('hide');
 }
 
+// 공용 busy UX 헬퍼(이슈 #209 Batch 0): 기존 버튼·상태 자리에 즉시 스피너를
+// 얹는 얇은 래퍼다(새 UI를 만들지 않는다).
+// - withBusy(el, label, fn, opts): el(버튼·입력·상태 요소 또는 배열)을 즉시
+//   busy로 바꾸고 fn()을 실행한다. 버튼·입력은 disabled, 버튼이면 글자를
+//   '⠋ label…'로 바꾼다(opts.keepButtonText로 유지 가능). 상태 요소(opts.status,
+//   없으면 버튼이 아닌 el, 그것도 없으면 #msg)에는 같은 문구를 쓴다. 80ms마다
+//   스피너 프레임만 다시 쓰고 3초를 넘기면 '(Ns)' 경과 초를 덧붙인다.
+//   finally에서 원래 글자·disabled를 복원한다.
+// - runBusy(key, label, fn, opts): 같은 key가 진행 중이면 중복 실행을 건너뛰고
+//   console.debug + 상태 문구로 skip을 남긴다(이슈 #209 원칙 2).
+const BUSY_FRAME_MS = 80, BUSY_SLOW_MS = 3000;
+const busyActive = new Set();
+function busyFrames() {
+  return (SS.loadingFrames && SS.loadingFrames.length) ? SS.loadingFrames : '⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏';
+}
+function busyText(label, frame, elapsedMs) {
+  const frames = busyFrames();
+  const spin = frames[frame % frames.length];
+  let text = spin + ' ' + label + '…';
+  if (elapsedMs >= BUSY_SLOW_MS) text += ' (' + Math.floor(elapsedMs / 1000) + 's)';
+  return text;
+}
+function busyIsControl(el) {
+  return !!el && ['BUTTON', 'INPUT', 'SELECT', 'TEXTAREA'].includes(el.tagName);
+}
+function busySkip(key, label, opts) {
+  const text = (label || key) + ' 진행 중…';
+  const target = (opts && opts.status) || msg;
+  if (target) target.textContent = text;
+  console.debug('[busy] skip', key, label || '');
+}
+async function withBusy(el, label, fn, opts = {}) {
+  const all = (Array.isArray(el) ? el : [el]).filter(Boolean);
+  const controls = all.filter(busyIsControl);
+  const status = opts.status || (all.length === 1 && !busyIsControl(all[0]) ? all[0] : (controls.length ? null : msg));
+  const saved = controls.map(node => ({node, disabled: node.disabled, text: node.tagName === 'BUTTON' ? node.textContent : null}));
+  const statusSaved = status ? status.textContent : null;
+  const started = performance.now();
+  let frame = 0;
+  const paint = () => {
+    const text = busyText(label, frame++, performance.now() - started);
+    for (const s of saved) {
+      if (s.text !== null && !opts.keepButtonText) s.node.textContent = text;
+      s.node.disabled = true;
+    }
+    if (status) status.textContent = text;
+  };
+  paint();
+  const timer = setInterval(paint, BUSY_FRAME_MS);
+  try {
+    return await fn();
+  } finally {
+    clearInterval(timer);
+    for (const s of saved) {
+      s.node.disabled = s.disabled;
+      if (s.text !== null) s.node.textContent = s.text;
+    }
+    if (status) status.textContent = statusSaved;
+  }
+}
+async function runBusy(key, label, fn, opts = {}) {
+  if (busyActive.has(key)) { busySkip(key, label, opts); return undefined; }
+  busyActive.add(key);
+  try {
+    return await withBusy(opts.el || null, label, fn, opts);
+  } finally {
+    busyActive.delete(key);
+  }
+}
+
 function esc(s) {
   return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }

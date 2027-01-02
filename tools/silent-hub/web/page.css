@@ -13,6 +13,7 @@
   .bar label { color:#6f9a7d; font-size:var(--base-font); }
   .sep { width:10px; }
   #msg { color:#ffd9a0; font-size:var(--base-font); }
+  button:disabled, select:disabled, input:disabled { opacity:.45; cursor:default; }
   pre { font-family:ui-monospace,Menlo,Consolas,monospace; font-size:var(--base-font); line-height:1.2;
         margin:0; white-space:pre; }
   #chat { display:none; font-family:ui-monospace,Menlo,Consolas,monospace;
