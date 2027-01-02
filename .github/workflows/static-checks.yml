@@ -197,6 +197,7 @@ jobs:
         run: |
           set -e
           for d in \
+            tests \
             tools/silent-hub/tests \
             tools/silent-hub/agent-bridge/tests \
             tools/silent-hub/agent-bridge/discord/tests \
@@ -205,7 +206,13 @@ jobs:
             tools/silent-hub/control-chat-ui/tests \
             tools/cron-watch/tests \
             tools/silent-hub/remote-mcp/tests \
-            tests \
+            tools/reverse-api-engineer/tests \
+            tools/agent-sessions/tests \
+            tools/repo-doctor/tests \
+            tools/migrate-tools-layout/tests \
+            tools/channel-ops/channel-purge/discord/tests \
+            tools/channel-ops/channel-purge/slack/tests \
+            tools/silent-hub/agent-bridge/telegram/tests \
             devices/silent-oracle-1/projects/a1-capacity-alert; do
             echo "== $d"
             python3 -m unittest discover -s "$d"
