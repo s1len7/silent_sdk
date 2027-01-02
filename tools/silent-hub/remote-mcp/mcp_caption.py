@@ -10,6 +10,11 @@
 요청 헤더/소켓 주소에서 고른 접속 IP를 로컬·Tailscale·LAN·원격으로 구분하고 호스트
 부분은 가린 최소 표기), 얼마나(세션 연결 시각부터 경과 시간). 경과 시간은 캡션이 떠 있는
 동안 1초마다 갱신해 팝업과 TUI가 같이 늘어난다.
+
+캡션과 별도로, 의미 있는 세션 전환(새 세션의 `initialize` 연결·알려진 세션의 `DELETE`
+연결 해제)만 `tmp/mcp-session-event.json`에 단조 증가 seq와 같은 문구로 남긴다. 윈도우
+트레이는 이 파일을 폴링해 새 이벤트를 정본 `Show-TrayNotice`(로그+풍선, Windows 알림음)
+로 한 번만 띄운다. `tools/call`의 실행 종료나 1초 경과 시간 갱신 틱은 이 파일을 쓰지 않는다.
 """
 from __future__ import annotations
 
@@ -309,6 +314,7 @@ class McpCaption:
         self._tick_lock = threading.Lock()
         self._tick_record = None
         self._tick_thread = None
+        self._event_seq = 0
 
     def now(self):
         """캡션 기록과 같은 시계(테스트에서 주입 가능)의 현재 시각."""
@@ -396,20 +402,44 @@ class McpCaption:
         record["expires_at"] = updated["expires_at"]
         return updated
 
-    def _write(self, stage, client, text="", source="", since=None, tick=False):
+    def _emit_event(self, kind, text, now=None):
+        """세션 전환 이벤트를 단조 증가 seq로 tmp/mcp-session-event.json에 남긴다(실패는 삼킨다).
+
+        self._lock 안에서만 부른다. 원격-mcp가 재시작돼도 파일의 마지막 seq 다음 번호를 써서
+        트레이 폴링이 중복 없이 새 이벤트만 한 번 띄우게 한다.
+        """
+        try:
+            current = core.read_mcp_session_event(base_dir=self.base_dir)
+            file_seq = int(current["seq"]) if current else 0
+            seq = max(file_seq, int(self._event_seq)) + 1
+            record = core.write_mcp_session_event(
+                kind, text, seq=seq, now=now, base_dir=self.base_dir
+            )
+        except Exception:
+            return None
+        if record:
+            self._event_seq = seq
+        return record
+
+    def _write(self, stage, client, text="", source="", since=None, tick=False, notify=None):
         if not self.enabled:
             return None
         record = None
         with self._lock:
             try:
                 now = self._clock()
-                if core.caption_voice_active(now=now, base_dir=self.base_dir):
-                    self._set_tick(None)
-                    return None
                 speaker = sanitize_client_label(client) or DEFAULT_CLIENT_LABEL
                 detail = sanitize_tool_name(text) if text else ""
                 source_text = core.normalize_caption_text(source)
                 info = caption_info(source_text, since, now)
+                if notify:
+                    # 연결·해제 알림은 음성 우선 캡션 때문에 캡션 기록을 건너뛰어도 남긴다.
+                    event_label = core.format_caption(stage, speaker, detail, info=info)
+                    if event_label:
+                        self._emit_event(notify, event_label, now=now)
+                if core.caption_voice_active(now=now, base_dir=self.base_dir):
+                    self._set_tick(None)
+                    return None
                 meta = None
                 if source_text or since is not None:
                     meta = {"source": source_text, "since": since, "token": uuid.uuid4().hex}
@@ -435,11 +465,17 @@ class McpCaption:
             self._set_tick(None)
         return record
 
-    def connected(self, client, source="", since=None):
-        return self._write("mcp_connected", client, source=source, since=since, tick=True)
+    def connected(self, client, source="", since=None, notify=True):
+        return self._write(
+            "mcp_connected", client, source=source, since=since, tick=True,
+            notify="connected" if notify else None,
+        )
 
     def running(self, client, tool_name="", source="", since=None):
         return self._write("mcp_running", client, text=tool_name or "", source=source, since=since, tick=True)
 
-    def disconnected(self, client, source="", since=None):
-        return self._write("mcp_disconnected", client, source=source, since=since, tick=False)
+    def disconnected(self, client, source="", since=None, notify=False):
+        return self._write(
+            "mcp_disconnected", client, source=source, since=since, tick=False,
+            notify="disconnected" if notify else None,
+        )

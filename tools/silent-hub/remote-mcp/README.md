@@ -144,6 +144,16 @@ MCP 요청이 들어오면 `tools/silent-hub/core.py`의 공유 캡션 계약(`t
 - **팝업 지연 최적화**: `core.spawn_caption_window(base_dir=...)` 공용 헬퍼는 한 번 띄운 오버레이(`caption.ps1`, POSIX는 `caption_posix.py`)를 재사용한다. 오버레이가 `tmp/voice-caption.json`을 150ms 간격으로 감시하며 문구·점 색을 바꾸고 만료되면 스스로 숨기며, PID 파일(`tmp/voice-caption.pid`) mtime을 1초마다 하트비트로 갱신한다. 하트비트가 신선하고 프로세스가 살아 있으면 새로 띄우지 않고(요청 스레드를 막는 `taskkill` 없음), 멈춘 이전 오버레이 정리만 백그라운드에서 한다. 서버 시작 시 `prewarm_caption()`이 오버레이를 미리 띄워 첫 요청부터 바로 표시한다. 오버레이는 부모 PID가 끝나면 함께 종료한다.
 - `config.json`에 `"caption_enabled": true`(기본 켜짐, `false`면 끔)를 두면 MCP 캡션을 끌 수 있다.
 
+### 연결·해제 트레이 알림(좌하단 풍선·알림음)
+
+캡션과 별도로, 윈도우 트레이(`platform-windows/tray-status.ps1`)가 허브 업데이트 알림과 **같은 정본 `Show-TrayNotice`**(로그 `tmp/logs/tray-events.log` + `NotifyIcon.ShowBalloonTip` 풍선, Windows 기본 알림음)로 MCP 연결/해제를 알린다. 트레이 풍선은 알림 영역이 있는 화면 쪽(왼쪽 정렬 작업 표시줄이면 왼쪽 아래)에 뜬다.
+
+- **이벤트 계약**: `mcp_caption.py`가 의미 있는 세션 전환에만 `tmp/mcp-session-event.json`을 원자적으로 쓴다: `{"seq": 1, "kind": "connected"|"disconnected", "text": "...", "ts": ...}`. `seq`는 파일의 마지막 값 + 1로 단조 증가하고(서버 재시작·캡션 덮어쓰기 뒤에도 유지), 문구는 캡션과 같은 마스킹·정규화를 쓴다(`Pickle MCP 연결됨 · 로컬 127.0.0.1 · 0s`, `Pickle MCP 연결 해제 · TS 100.64.*.* · 3m 20s`). 토큰·`Authorization`·요청 본문은 넣지 않는다.
+- **알림 대상**: 새 세션의 `initialize`(연결됨)와 `initialize`로 알던 세션의 `DELETE /mcp`(연결 해제)만. 같은 세션의 반복 `initialize`, 모르는 세션·반복 `DELETE`, 매 `tools/call`의 시작·종료, 1초 경과 시간 갱신 틱은 이 파일을 쓰지 않아 알림·소리가 울리지 않는다.
+- **트레이 폴링**: 트레이 1초 타이머가 `Invoke-McpSessionNotice`로 이 파일을 읽어 `seq`가 지난 이벤트만 `Show-TrayNotice -Text <text> -TipIcon Info`로 한 번 띄운다. 트레이 시작 시 현재 `seq`를 기준선으로 잡아 이미 있던 이전 이벤트는 재시작 뒤 다시 울리지 않는다.
+- **스팸 방지**: 정본 `Show-TrayNotice`의 같은 문구 60초 dedup을 그대로 쓴다. 연결됨(`…연결됨…`)과 연결 해제(`…연결 해제…`)는 문구가 달라 전환이 서로 막히지 않고, 같은 전환이 60초 안에 반복되면 조용하다.
+- **꺼진 환경**: `"caption_enabled": false`면 캡션과 이 이벤트 파일을 모두 쓰지 않는다. Linux/헤드리스에는 `tray-status.ps1`이 없어 이벤트 파일이 남아도 아무것도 띄우지 않고 크래시 없이 동작한다.
+
 ## 테스트
 
 ```bash

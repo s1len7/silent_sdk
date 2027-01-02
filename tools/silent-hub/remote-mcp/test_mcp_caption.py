@@ -602,5 +602,214 @@ class CaptionElapsedRefreshTest(unittest.TestCase):
         self.assertTrue(changed)
 
 
+class McpSessionEventContractTest(unittest.TestCase):
+    """연결·해제 전환만 단조 증가 seq 이벤트로 남기고 경과 틱·도구 실행은 조용한지."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = Path(self.tmp.name)
+        self.tray = self.root / "tools" / "silent-hub"
+        self.tray.mkdir(parents=True)
+        self.event_path = self.root / "tmp" / "mcp-session-event.json"
+        self.state_path = self.root / "tmp" / "voice-caption.json"
+        self.clock = _Clock(1000.0)
+        self.caption = mcp_caption.McpCaption(
+            base_dir=self.tray, spawn_window=lambda: None, clock=self.clock, ticker=False
+        )
+
+    def _event(self):
+        return json.loads(self.event_path.read_text(encoding="utf-8"))
+
+    def test_connected_emits_one_masked_event_and_running_or_tick_does_not(self):
+        self.caption.connected("Pickle", source="로컬 127.0.0.1", since=1000.0)
+        event = self._event()
+        self.assertEqual(event["seq"], 1)
+        self.assertEqual(event["kind"], "connected")
+        self.assertEqual(event["text"], "Pickle MCP 연결됨 · 로컬 127.0.0.1 · 0s")
+        self.clock.now = 1005.0
+        self.caption.running("Pickle", "pickle_chat_send", source="로컬 127.0.0.1", since=1000.0)
+        record = json.loads(self.state_path.read_text(encoding="utf-8"))
+        self.caption._refresh_record(record)
+        self.assertEqual(self._event()["seq"], 1)
+        # tools/call 종료 캡션(notify=False 기본)은 해제 알림을 만들지 않는다.
+        self.caption.disconnected("Pickle", source="로컬 127.0.0.1", since=1000.0)
+        self.assertEqual(self._event()["seq"], 1)
+
+    def test_disconnected_with_notify_gets_next_seq_and_keeps_transition_text(self):
+        source = mcp_caption.caption_source({"X-Real-IP": "100.64.1.2"}, "127.0.0.1")  # secret-ok: CGNAT range fixture
+        self.assertEqual(source, "TS 100.64.*.*")
+        self.caption.connected("Pickle", source=source, since=1000.0)
+        self.clock.now = 1200.0
+        self.caption.disconnected("Pickle", source=source, since=1000.0, notify=True)
+        event = self._event()
+        self.assertEqual(event["seq"], 2)
+        self.assertEqual(event["kind"], "disconnected")
+        self.assertEqual(event["text"], "Pickle MCP 연결 해제 · TS 100.64.*.* · 3m 20s")
+        self.assertNotIn("100.64.1.2", self.event_path.read_text(encoding="utf-8"))  # secret-ok: CGNAT range fixture
+
+    def test_seq_continues_after_caption_overwrites_and_new_process_instance(self):
+        self.caption.connected("Pickle")
+        core.write_voice_caption("listening", speaker="뮤즈", now=1001.0, base_dir=self.tray)
+        self.assertEqual(self._event()["seq"], 1)
+        fresh = mcp_caption.McpCaption(
+            base_dir=self.tray, spawn_window=lambda: None, clock=self.clock, ticker=False
+        )
+        fresh.connected("Pickle")
+        self.assertEqual(self._event()["seq"], 2)
+
+    def test_event_failure_never_breaks_caption_write(self):
+        with mock.patch.object(core, "write_mcp_session_event", side_effect=OSError("disk full")):
+            record = self.caption.connected("Pickle")
+        self.assertIsNotNone(record)
+        self.assertEqual(json.loads(self.state_path.read_text(encoding="utf-8"))["stage"], "mcp_connected")
+        self.assertFalse(self.event_path.exists())
+
+    def test_voice_priority_skips_caption_but_still_emits_connect_event(self):
+        core.write_voice_caption("recording", speaker="뮤즈", now=1000.0, base_dir=self.tray)
+        self.assertIsNone(self.caption.connected("Pickle"))
+        self.assertEqual(json.loads(self.state_path.read_text(encoding="utf-8"))["stage"], "recording")
+        self.assertEqual(self._event()["kind"], "connected")
+
+    def test_disabled_caption_writes_no_event(self):
+        caption = mcp_caption.McpCaption(enabled=False, base_dir=self.tray, spawn_window=lambda: None)
+        self.assertIsNone(caption.connected("Pickle"))
+        self.assertFalse(self.event_path.exists())
+
+    def test_event_never_contains_token(self):
+        secret = "Bearer abcdef0123456789secret"  # secret-ok: fake fixture value
+        self.caption.connected(secret)
+        self.assertNotIn("abcdef0123456789secret", self.event_path.read_text(encoding="utf-8"))
+
+
+class McpServerSessionEventIntegrationTest(unittest.TestCase):
+    """서버 경로: 새 initialize와 알려진 세션 DELETE만 이벤트를 남기고 tools/call은 남기지 않는다."""
+
+    def setUp(self):
+        self.tmpdir = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmpdir.cleanup)
+        self.tray = Path(self.tmpdir.name) / "tools" / "silent-hub"
+        self.tray.mkdir(parents=True)
+        self.event_path = Path(self.tmpdir.name) / "tmp" / "mcp-session-event.json"
+        self.token = "test-secret-token-789"  # secret-ok: intentional fixture value
+        config = {
+            "timeout_sec": 5,
+            "max_output_bytes": 1024,
+            "actions": {"echo-ok": {"cmd": [sys.executable, "-c", "print('hello')"]}},
+        }
+        self.server = ThreadingHTTPServer(
+            ("127.0.0.1", 0),
+            make_handler(
+                config,
+                self.token,
+                None,
+                chat_state_path=Path(self.tmpdir.name) / "chat_session.json",
+                caption_base_dir=self.tray,
+                caption_spawn=lambda: None,
+            ),
+        )
+        self.port = self.server.server_address[1]
+        self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
+        self.thread.start()
+
+    def tearDown(self):
+        self.server.shutdown()
+        self.server.server_close()
+
+    def _request(self, method, path, body=None, token=None, headers=None):
+        hdrs = dict(headers or {})
+        data = None
+        if body is not None:
+            data = json.dumps(body).encode("utf-8")
+            hdrs["Content-Type"] = "application/json"
+        if token is not None:
+            hdrs["Authorization"] = f"Bearer {token}"
+        req = urllib.request.Request(
+            f"http://127.0.0.1:{self.port}{path}", data=data, headers=hdrs, method=method
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=5) as resp:
+                raw = resp.read().decode("utf-8")
+                return resp.status, (json.loads(raw) if raw else None), resp.headers
+        except urllib.error.HTTPError as err:
+            raw = err.read().decode("utf-8")
+            return err.code, (json.loads(raw) if raw else None), err.headers
+
+    def _event(self):
+        return json.loads(self.event_path.read_text(encoding="utf-8"))
+
+    def _initialize(self, headers=None):
+        return self._request(
+            "POST",
+            "/mcp",
+            {
+                "jsonrpc": "2.0",
+                "id": 1,
+                "method": "initialize",
+                "params": {"clientInfo": {"name": "Pickle"}},
+            },
+            token=self.token,
+            headers=headers,
+        )
+
+    def test_initialize_emits_connected_once_and_tool_calls_stay_quiet(self):
+        code, _, headers = self._initialize()
+        self.assertEqual(code, 200)
+        session_id = headers.get("Mcp-Session-Id")
+        event = self._event()
+        self.assertEqual(event["seq"], 1)
+        self.assertEqual(event["kind"], "connected")
+        self.assertRegex(event["text"], r"^Pickle MCP 연결됨 · 로컬 127\.0\.0\.1 · \d+s$")
+        self.assertLessEqual(len(event["text"]), core.CAPTION_MAX_CHARS)
+        for _ in range(2):
+            code, _, _ = self._request(
+                "POST",
+                "/mcp",
+                {
+                    "jsonrpc": "2.0",
+                    "id": 2,
+                    "method": "tools/call",
+                    "params": {"name": "echo_ok", "arguments": {}},
+                },
+                token=self.token,
+                headers={"Mcp-Session-Id": session_id},
+            )
+            self.assertEqual(code, 200)
+        self.assertEqual(self._event(), event)
+        self.assertNotIn(self.token, self.event_path.read_text(encoding="utf-8"))
+
+    def test_delete_known_session_emits_disconnected_once_and_other_deletes_are_quiet(self):
+        _, _, headers = self._initialize()
+        session_id = headers.get("Mcp-Session-Id")
+        code, _, _ = self._request(
+            "DELETE", "/mcp", token=self.token, headers={"Mcp-Session-Id": session_id}
+        )
+        self.assertEqual(code, 204)
+        event = self._event()
+        self.assertEqual(event["seq"], 2)
+        self.assertEqual(event["kind"], "disconnected")
+        self.assertRegex(event["text"], r"^Pickle MCP 연결 해제 · 로컬 127\.0\.0\.1 · \d+s$")
+        # 같은 세션 반복 DELETE와 초기화한 적 없는 세션 DELETE는 다시 울리지 않는다.
+        self._request("DELETE", "/mcp", token=self.token, headers={"Mcp-Session-Id": session_id})
+        self._request("DELETE", "/mcp", token=self.token, headers={"Mcp-Session-Id": "unknown-session"})
+        self.assertEqual(self._event(), event)
+
+    def test_repeated_initialize_with_same_session_id_does_not_repeat_event(self):
+        headers = {"Mcp-Session-Id": "fixed-session-id"}
+        self._initialize(headers)
+        self._initialize(headers)
+        self.assertEqual(self._event()["seq"], 1)
+
+    def test_unauthenticated_delete_emits_no_event(self):
+        _, _, headers = self._initialize()
+        session_id = headers.get("Mcp-Session-Id")
+        code, _, _ = self._request(
+            "DELETE", "/mcp", headers={"Mcp-Session-Id": session_id}
+        )
+        self.assertEqual(code, 204)
+        self.assertEqual(self._event()["seq"], 1)
+        self.assertEqual(self._event()["kind"], "connected")
+
+
 if __name__ == "__main__":
     unittest.main()
