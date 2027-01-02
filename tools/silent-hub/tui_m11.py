@@ -40,7 +40,7 @@ M11_TUI_SORT_LABELS = {"name": "Name", "ext": "Ext", "size": "Size", "date": "Da
 M11_MENU_ITEMS = (
     ("Enter/l", "열기"), ("Bksp/h", "상위"), ("↑↓←→/jk", "이동"), ("Space", "선택"),
     ("c/F5", "복사"), ("m/F6", "이동"), ("K/F7", "폴더"), ("R/F2", "이름"), ("d/F8", "삭제"),
-    ("v/F3", "보기"), ("e", "에이전트"), ("g", "결과"), ("[ ]", "드라이브"), ("/·영문", "찾기"),
+    ("v/F3", "보기"), ("e", "에이전트"), ("g", "결과"), ("[ ]", "드라이브"), ("/·^I/Alt+I", "찾기"),
     ("^L/n", "다음"), ("t", "정렬"), ("o", "방향"), ("x", "숨김"), ("a", "전체"),
     ("*", "반전"), ("r", "새로고침"), ("b", "터미널 m11"), ("Esc/Alt+X", "복귀"),
 )
@@ -55,7 +55,8 @@ M11_PREVIEW_MENU_ITEMS = (
     ("v/Esc", "닫기"), ("↑↓/jk", "스크롤"), ("PgUp/PgDn", "페이지"),
 )
 # 키 입력 디코더가 만든 토큰 → M11 논리 동작(원작 Mdir III 키 체계).
-# POSIX 터미널은 Ctrl+I가 Tab(0x09)과 같은 바이트라 Tab을 찾기로 보고 Alt+I도 같은 동작이다.
+# 파일 찾기(find)는 Ctrl+I(Windows)·Alt+I 전용이다. Tab/Shift+Tab은 상위 탭 전환 키라
+# POSIX에서 Ctrl+I가 Tab(0x09)과 같은 바이트여도 Tab을 찾기로 보지 않는다.
 M11_KEY_ACTIONS = {
     "f1": "help",
     "f10": "mcd",
@@ -70,7 +71,6 @@ M11_KEY_ACTIONS = {
     "alt+v": "view",
     "alt+i": "find",
     "ctrl+i": "find",
-    "tab": "find",
     "ctrl+z": "attrs",
     "/": "command_line",
 }
@@ -78,6 +78,9 @@ M11_KEY_ACTIONS = {
 M11_GRID_MAX_COLS = 6
 M11_GRID_MIN_CELL_W = 34       # 1~4열: mark+이름6+ext4+size8+time12
 M11_GRID_MIN_CELL_W_NOSIZE = 21  # 5~6열: mark+이름6+ext4+time8 (크기 열 생략)
+# 한 열의 행 수 상한. 창을 최대화해 세로가 길어져도 한 열이 무한정 길어지지 않게 하고
+# 늘어난 가로 폭에 맞춰 열 수가 자연스럽게 늘어나게 한다(최대화 시 2~6열).
+M11_GRID_MAX_ROWS_PER_COL = 15
 M11_OP_MENU_ITEMS = (("Enter", "실행"), ("Esc", "취소"), ("Bksp", "지우기"))
 M11_DELETE_MENU_ITEMS = (("y", "삭제 확인"), ("그 외", "취소"))
 M11_AGENT_MENU_ITEMS = (("Esc", "닫기"), ("↑↓/jk", "스크롤"), ("PgUp/PgDn", "페이지"))
@@ -355,11 +358,12 @@ def m11_drive_step(display_items, cursor, step):
 def m11_grid_columns(entry_count, width, height):
     """그리드 열 수(1~6): 화면 폭이 허용하는 최대 ∩ 항목 수에 맞는 필요한 열 수.
 
-    열 우선 배치에서 한 화면에 rows*cols개가 들어간다. rows = height - 5(상단·상태·메뉴 3줄 + 창 테두리 2줄).
-    5~6열은 크기 열을 생략한 좁은 칸을 허용한다.
+    열 우선 배치에서 한 화면에 rows*cols개가 들어간다. rows = min(height - 5, 15)로
+    한 열 길이를 상한(15행)으로 묶어, 창을 최대화해 세로가 길어져도 1열로 줄지 않고
+    넓어진 가로 폭을 따라 2~6열로 늘어난다. 5~6열은 크기 열을 생략한 좁은 칸을 허용한다.
     """
     width, height = max(20, int(width)), max(10, int(height))
-    rows = max(1, height - 5)
+    rows = max(1, min(height - 5, M11_GRID_MAX_ROWS_PER_COL))
     count = max(1, int(entry_count or 0))
     inner = max(2, width - 2)
     max_by_width = 1
@@ -370,6 +374,19 @@ def m11_grid_columns(entry_count, width, height):
             max_by_width = cols
     needed = (count + rows - 1) // rows
     return max(1, min(M11_GRID_MAX_COLS, max_by_width, needed))
+
+
+def m11_grid_rows(entry_count, width, height):
+    """한 열에 배치하는 행 수(열 우선 배치의 행 간격).
+
+    고른 열 수로 항목을 균등하게 나눈 행 수를 쓰되 가용 행과 상한 15행을 넘지 않는다.
+    """
+    width, height = max(20, int(width)), max(10, int(height))
+    cols = m11_grid_columns(entry_count, width, height)
+    rows_avail = max(1, height - 5)
+    count = max(1, int(entry_count or 0))
+    needed = (count + cols - 1) // cols
+    return max(1, min(rows_avail, M11_GRID_MAX_ROWS_PER_COL, needed))
 
 
 def m11_cell_layout(cols, cell_w):
@@ -428,7 +445,7 @@ def m11_grid_move(cursor, token, count, width, height):
     except (TypeError, ValueError):
         cur = 0
     key = str(token or "").lower()
-    rows = max(1, int(height) - 5)
+    rows = m11_grid_rows(count, width, height)
     cols = m11_grid_columns(count, width, height)
     if key == "left":
         return max(0, cur - rows)
@@ -467,7 +484,8 @@ def m11_scroll_thumb(row_count, total, capacity, page):
 def normalize_m11_key(token):
     """키 토큰을 M11 동작 이름으로 정규화한다(매핑이 없으면 None).
 
-    POSIX 터미널은 Ctrl+I가 Tab(0x09)과 같은 바이트라 Tab·Alt+I를 모두 찾기로 본다.
+    M11 파일 찾기는 Ctrl+I(Windows)·Alt+I 전용이다. Tab/Shift+Tab은 상위 탭 전환이라
+    POSIX에서 Ctrl+I가 Tab(0x09)과 같은 바이트여도 Tab을 찾기로 보지 않는다.
     Windows Ctrl+I는 디코더가 'ctrl+i' 토큰으로 구분한다.
     """
     text = str(token or "").strip().lower()
@@ -1354,7 +1372,8 @@ def render_m11_frame(listing, *, width=78, height=24, cursor=0, selected=None,
     count = len(display)
     cols = m11_grid_columns(count or 1, width, height)
     rows = inner_h
-    capacity = max(1, rows * cols)
+    stride = m11_grid_rows(count or 1, width, height)
+    capacity = max(1, stride * cols)
     page = cursor // capacity if capacity else 0
     start_idx = page * capacity
     page_items = display[start_idx:start_idx + capacity]
@@ -1384,12 +1403,12 @@ def render_m11_frame(listing, *, width=78, height=24, cursor=0, selected=None,
     if error and not display:
         msg = _pad(_clip("  오류: " + str(error), inner_w), inner_w)
         grid_lines.append(_wrap_win(_m11_paint(msg, bg, pal["down"], color_on, True)))
-    for r in range(rows):
+    for r in range(stride):
         if len(grid_lines) >= rows:
             break
         cells = []
         for c in range(cols):
-            local_idx = c * rows + r
+            local_idx = c * stride + r
             if local_idx < len(page_items):
                 entry = page_items[local_idx]
                 g_idx = start_idx + local_idx

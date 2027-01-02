@@ -22,6 +22,7 @@ from tui_keys import (
     _canonical_key,
     nexus_allows_view_switch,
     normalize_hotkey,
+    tab_view_step,
     view_switch_step,
 )
 from tui_style import (
@@ -375,7 +376,7 @@ POSIX_ESC_KEYS = {
     "[11~": "f1", "[12~": "f2", "[13~": "f3", "[14~": "f4",
     "[15~": "f5", "[17~": "f6", "[18~": "f7", "[19~": "f8", "[20~": "f9",
     "[21~": "f10", "[23~": "f11", "[24~": "f12",
-    "[1;2D": "shift+left", "[1;2C": "shift+right",
+    "[1;2D": "shift+left", "[1;2C": "shift+right", "[Z": "shift+tab",
 }
 
 
@@ -494,7 +495,7 @@ def _win_record_key(record):
                 return "alt+" + (base.lower() if base.isalpha() else base)
             if base != "enter":
                 return "alt+" + base
-        if shift and base in ("left", "right", "up", "down", "home", "end", "pageup", "pagedown"):
+        if shift and base in ("left", "right", "up", "down", "home", "end", "pageup", "pagedown", "tab"):
             return "shift+" + base
         return base
     if record.EventType == WIN_MOUSE_EVENT:
@@ -645,7 +646,7 @@ def _read_key(timeout=1.0):
             return _parse_sgr_mouse(seq)
         return _decode_esc_sequence(seq)
     if ch == "\t":
-        return "tab"  # POSIX Ctrl+I는 Tab(0x09)과 같은 바이트다(tui_m11.normalize_m11_key가 찾기로 본다)
+        return "tab"  # POSIX Ctrl+I는 Tab(0x09)과 같은 바이트라 Tab은 상위 탭 전환, 찾기는 Alt+I다
     if ch == "\x1a":
         return "ctrl+z"  # M11 탭에서만 ISIG를 꺼 Ctrl+Z를 키로 받는다
     if ch in ("\x7f", "\x08"):
@@ -1775,8 +1776,17 @@ def run_tui(config_path, macros_config=None):
             step = view_switch_step(key, keybindings)
             if m11_view and key in ("left", "right"):
                 # M11 탭에서는 ←/→가 탭 전환보다 그리드 열 이동을 우선한다.
-                # 탭 전환은 Shift+←/→ 또는 숫자키로 한다.
+                # 탭 전환은 Shift+←/→, Tab/Shift+Tab 또는 숫자키로 한다.
                 step = None
+            # Tab/Shift+Tab은 상위 탭 전환으로 통일한다(입력·모달 상태에서는 그 키의 고유 동작 유지).
+            if step is None and not (settings_view and settings_capture) and not (m11_view and (
+                    m11_ext.get("op") is not None
+                    or m11_ext.get("agent_op") is not None
+                    or m11_ext.get("agent_out") is not None
+                    or m11_ext.get("preview") is not None
+                    or m11_ext.get("help")
+                    or m11_ext.get("search_mode"))):
+                step = tab_view_step(key)
             if step is not None and not (m11_view and (
                     m11_ext.get("op") is not None
                     or m11_ext.get("agent_op") is not None
@@ -2144,6 +2154,12 @@ def run_tui(config_path, macros_config=None):
                     m11_ext["help_offset"] = 0
                     m11_ext["preview"] = None
                     m11_ext["notice"] = ""
+                    continue
+                if action == "find":
+                    # 파일 찾기는 Ctrl+I(Windows)·Alt+I 전용이다(Tab은 상위 탭 전환).
+                    m11_ext["search_mode"] = True
+                    m11_ext["search"] = ""
+                    m11_ext["notice"] = "찾기: 글자 입력 (Ctrl-L/n 다음 결과, Esc 지우기)"
                     continue
                 if action in ("mcd", "qcd", "menu"):
                     m11_ext["notice"] = {

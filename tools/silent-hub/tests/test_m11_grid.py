@@ -74,6 +74,26 @@ class M11GridColumnsTest(unittest.TestCase):
         # 넓은 화면에서는 최대 6열
         self.assertEqual(tui_m11.m11_grid_columns(300, 140, 20), 6)
 
+    def test_maximized_tall_window_keeps_and_expands_columns_by_width(self):
+        # 창을 최대화해 세로가 길어져도 1열로 줄지 않고 가로 폭에 맞춰 열이 늘어난다.
+        # 78칸·높이 50: 예전에는 rows=45라 needed=1이 되어 1열로 떨어졌다.
+        self.assertEqual(tui_m11.m11_grid_columns(40, 78, 50), 2)
+        self.assertEqual(tui_m11.m11_grid_columns(21, 78, 50), 2)
+        # 같은 항목 수라도 가로가 넓은 최대화 창에서는 더 많은 열(최대 6열)을 쓴다.
+        self.assertEqual(tui_m11.m11_grid_columns(40, 200, 50), 3)
+        self.assertEqual(tui_m11.m11_grid_columns(100, 200, 50), 6)
+        self.assertGreaterEqual(tui_m11.m11_grid_columns(40, 200, 50),
+                                tui_m11.m11_grid_columns(40, 78, 20))
+        # 한 열은 상한 15행을 넘지 않게 항목을 균등 배치한다.
+        self.assertEqual(tui_m11.m11_grid_rows(40, 78, 50), 15)
+        self.assertEqual(tui_m11.m11_grid_rows(21, 78, 50), 11)
+        # 실제 렌더: 최대화 크기(78×50)에서 21개 항목이 2열로 나뉘어 같은 줄에 보인다.
+        listing = _listing(20)
+        frame = tui.render_m11_frame(listing, width=78, height=50, color=False, cursor=0)
+        lines = _plain(frame).split("\n")
+        row0 = next(ln for ln in lines if ".." in ln and "file10.tx" in ln)
+        self.assertIn("file00.tx", lines[lines.index(row0) + 1])
+
     def test_column_count_is_always_between_one_and_six(self):
         for width in (20, 40, 60, 78, 100, 120, 160, 240):
             for height in (10, 16, 24, 40):
@@ -208,13 +228,16 @@ class M11NormalizeKeyTest(unittest.TestCase):
             "alt+c": "copy", "alt+m": "move", "alt+r": "rename", "alt+k": "mkdir",
             "alt+d": "delete", "alt+v": "view", "alt+x": "quit",
             "f1": "help", "f10": "mcd", "f11": "qcd", "f12": "menu",
-            "ctrl+i": "find", "alt+i": "find", "tab": "find",
+            "ctrl+i": "find", "alt+i": "find",
             "ctrl+z": "attrs", "/": "command_line",
         }
         for token, action in expected.items():
             with self.subTest(token=token):
                 self.assertEqual(tui_m11.normalize_m11_key(token), action)
         self.assertEqual(tui_m11.normalize_m11_key("ALT+C"), "copy")
+        # Tab/Shift+Tab은 상위 탭 전환이라 M11 찾기로 보지 않는다
+        self.assertIsNone(tui_m11.normalize_m11_key("tab"))
+        self.assertIsNone(tui_m11.normalize_m11_key("shift+tab"))
         for unknown in ("", None, "x", "f5", "shift+left", "ctrl+l"):
             with self.subTest(unknown=unknown):
                 self.assertIsNone(tui_m11.normalize_m11_key(unknown))
@@ -326,6 +349,8 @@ class M11KeyDecoderTest(unittest.TestCase):
         self.assertEqual(tui._win_record_key(_win_record(0x5A, "\x1a", 0x0004)), "ctrl+z")
         self.assertEqual(tui._win_record_key(_win_record(0x25, "\x00", 0x0010)), "shift+left")
         self.assertEqual(tui._win_record_key(_win_record(0x27, "\x00", 0x0010)), "shift+right")
+        self.assertEqual(tui._win_record_key(_win_record(0x09, "\t", 0x0010)), "shift+tab")
+        self.assertEqual(tui._win_record_key(_win_record(0x09, "\t", 0x0000)), "tab")
         self.assertEqual(tui._win_record_key(_win_record(0x70)), "f1")
         self.assertEqual(tui._win_record_key(_win_record(0x73)), "f4")
         self.assertEqual(tui._win_record_key(_win_record(0x78)), "f9")
@@ -363,8 +388,9 @@ class M11KeyDecoderTest(unittest.TestCase):
         self.assertEqual(feed(b"\x1b[24~"), "f12")
         self.assertEqual(feed(b"\x1b[1;2D"), "shift+left")
         self.assertEqual(feed(b"\x1b[1;2C"), "shift+right")
+        self.assertEqual(feed(b"\x1b[Z"), "shift+tab")
         self.assertEqual(feed(b"\x1a"), "ctrl+z")
-        # POSIX Ctrl+I는 Tab(0x09)과 같은 바이트다
+        # POSIX Ctrl+I는 Tab(0x09)과 같은 바이트다: Tab은 상위 탭 전환, 찾기는 Alt+I
         self.assertEqual(feed(b"\t"), "tab")
         self.assertEqual(feed(b"\x1b"), "esc")
         # 기존 화살표 매핑은 그대로다
@@ -377,6 +403,17 @@ class M11KeyDecoderTest(unittest.TestCase):
         self.assertIsNone(tui.view_switch_step("left", {"prevView": "h", "nextView": "l"}))
         self.assertIsNone(tui.view_switch_step("shift+left", {"prevView": "h", "nextView": "l"}))
         self.assertIsNone(tui.view_switch_step("alt+c"))
+
+    def test_tab_and_shift_tab_switch_top_level_tabs(self):
+        self.assertEqual(tui.tab_view_step("tab"), 1)
+        self.assertEqual(tui.tab_view_step("shift+tab"), -1)
+        self.assertIsNone(tui.tab_view_step("left"))
+        self.assertIsNone(tui.tab_view_step("alt+i"))
+        # 탭 전환키는 M11에서도 그리드 이동에 가려지지 않는다(좌우 화살표만 그리드 우선).
+        src = (HERE / "tui.py").read_text(encoding="utf-8")
+        self.assertIn("step = tab_view_step(key)", src)
+        self.assertIn('if action == "find":', src)
+        self.assertIn('key in "123456789"', src)
 
 
 class M11GridWiringTest(unittest.TestCase):
@@ -407,10 +444,11 @@ class M11GridWiringTest(unittest.TestCase):
         self.assertNotIn("active_panel", src)
         self.assertNotIn("Left  ", src)
         self.assertNotIn("Right ", src)
-        for needle in ("m11_grid_columns", "m11_display_items", "m11_grid_pos",
+        for needle in ("m11_grid_columns", "m11_grid_rows", "m11_display_items", "m11_grid_pos",
                        "m11_grid_index", "m11_drive_step", "normalize_m11_key",
                        "M11_FOOTER_ITEMS"):
             self.assertIn(needle, src, needle)
+        self.assertNotIn('"tab": "find"', src)
 
 
 if __name__ == "__main__":

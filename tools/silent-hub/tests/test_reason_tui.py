@@ -145,6 +145,47 @@ class ReasonCoreTest(unittest.TestCase):
         self.assertEqual(core_reason.parse_reason_who("[]"), [])
         self.assertEqual(core_reason.parse_reason_who("No members."), [])
 
+    def test_text_table_ignores_prose_footer_lines_as_fake_members(self):
+        # 실제 화면과 같은 표 + 설명 문장 꼬리: 예전에는 'no'·'To'·'push'가 가짜 멤버로 잡혔다.
+        raw = "\n".join([
+            "NAME                STATUS     UNREACHABLE  TIER",
+            "silent              -          -            -",
+            "microsoft-vs-code-  -          -            pull",
+            "silent-agent        -          -            pull",
+            "silent-agent-2      -          -            pull",
+            "silent-sdk-agent    -          -            pull",
+            "system32-agent      -          -            pull",
+            "no offline devices are listed right now.",
+            "To inspect a member, run reason network who.",
+            "push messages are delivered to away devices on the pull tier.",
+        ])
+        members = core_reason.parse_reason_who(raw)
+        self.assertEqual([m["name"] for m in members], [
+            "silent", "microsoft-vs-code-", "silent-agent", "silent-agent-2",
+            "silent-sdk-agent", "system32-agent"])
+        self.assertEqual([m["tier"] for m in members], ["", "pull", "pull", "pull", "pull", "pull"])
+        for m in members:
+            self.assertEqual(m["status"], "")
+            self.assertIsNone(m["unreachable"])
+        # 마크다운 파이프 표도 같은 규칙으로 읽고 주변 설명 문장은 버린다.
+        piped = "\n".join([
+            "Intro sentence about the team.",
+            "| name | status | unreachable | tier |",
+            "| --- | --- | --- | --- |",
+            "| silent | - | - | - |",
+            "| agent-b | away | 2 | pull |",
+            "push away pull",
+        ])
+        got = core_reason.parse_reason_who(piped)
+        self.assertEqual([m["name"] for m in got], ["silent", "agent-b"])
+        self.assertEqual(got[1]["status"], "away")
+        self.assertEqual(got[1]["tier"], "pull")
+        # 머리글 없는 한 줄 이름 목록은 그대로 동작한다.
+        self.assertEqual(core_reason.parse_reason_who("silent\nsilent-agent")[1]["name"], "silent-agent")
+        # 설명 문장만 있는 출력은 멤버 0개다.
+        self.assertEqual(core_reason.parse_reason_who("no offline devices are listed now."), [])
+        self.assertEqual(core_reason.parse_reason_who("To inspect a member, run reason who."), [])
+
     def test_timeout_and_error_outputs_are_friendly(self):
         def timeout_runner(argv, **kwargs):
             raise subprocess.TimeoutExpired(argv, 5)

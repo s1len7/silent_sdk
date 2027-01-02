@@ -60,6 +60,16 @@ def nexus_allows_view_switch(focused, minimized):
     return not (focused and not minimized)
 
 
+def tab_view_step(key):
+    """Tab/Shift+Tab은 상위 탭 전환(+1/-1) 키다. 그 밖의 키는 None."""
+    pressed = _canonical_key(key)
+    if pressed == "tab":
+        return 1
+    if pressed == "shift+tab":
+        return -1
+    return None
+
+
 # 목록 이동 공통 규칙: WASD·방향키·한글 자모(ㅈㅁㄴㅇ)를 같은 방향으로 본다.
 _NAV_KEYS = {"w": "up", "a": "left", "s": "down", "d": "right",
              "up": "up", "down": "down", "left": "left", "right": "right"}
