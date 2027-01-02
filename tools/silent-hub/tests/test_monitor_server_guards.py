@@ -92,11 +92,17 @@ class HandlerTimeoutTest(_ServerCase):
     def test_silent_log_writes_to_file_for_headless_pythonw(self):
         # pythonw 헤드리스에서는 stderr가 버려지므로 GET 실패 로그는
         # tmp/logs/monitor-server.log 파일로 남아야 한다 (이슈 #200 실기 확인).
-        log_file = monitor_server.silent_log._config["file"]
-        self.assertTrue(log_file)
+        # import만으로는 켜지지 않고 main()의 configure_log_file()에서 켜진다.
         self.assertTrue(
-            log_file.replace("\\", "/").endswith("tmp/logs/monitor-server.log"),
-            log_file)
+            str(monitor_server.LOG_FILE).replace("\\", "/")
+            .endswith("tmp/logs/monitor-server.log"))
+        old = monitor_server.silent_log._config["file"]
+        try:
+            monitor_server.configure_log_file()
+            self.assertEqual(monitor_server.silent_log._config["file"],
+                             str(monitor_server.LOG_FILE))
+        finally:
+            monitor_server.silent_log.configure(module="silent-hub", file=old)
 
     def test_handler_sets_socket_timeout(self):
         self.assertEqual(self.handler.timeout, monitor_server.REQUEST_TIMEOUT_SECONDS)
