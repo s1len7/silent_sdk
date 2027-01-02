@@ -1868,11 +1868,20 @@ def run_tui(config_path, macros_config=None):
                     apply_view("services")
                 elif is_control_key(key, "refresh"):
                     # 자동 폴링이 없는 탭의 공통 새로고침: tray-config.json에서 설정값을 다시 읽는다.
-                    active_theme = core.get_tui_theme(config_path=config_path, base_dir=base_dir)
-                    ss_show_rain = core.get_tui_rain(config_path=config_path, base_dir=base_dir)
-                    voice_backend = core.get_voice_backend(config_path) or ""
-                    keybindings = core.load_tui_keybindings(config_path=config_path, base_dir=base_dir)
-                    message = "설정 새로고침"
+                    # 깨진 JSON·잘못된 voice.backend에서도 TUI가 종료되지 않게 전부 읽은 뒤 한 번에 반영한다.
+                    try:
+                        new_theme = core.get_tui_theme(config_path=config_path, base_dir=base_dir)
+                        new_rain = core.get_tui_rain(config_path=config_path, base_dir=base_dir)
+                        new_voice = core.get_voice_backend(config_path) or ""
+                        new_keybindings = core.load_tui_keybindings(config_path=config_path, base_dir=base_dir)
+                    except Exception as exc:
+                        message = f"설정 새로고침 실패: {exc}"
+                    else:
+                        active_theme = new_theme
+                        ss_show_rain = new_rain
+                        voice_backend = new_voice
+                        keybindings = new_keybindings
+                        message = "설정 새로고침"
                 elif step:
                     settings_selected = (settings_selected + step) % len(SETTINGS_ROWS)
                 elif is_control_key(key, "enter") or key == " ":

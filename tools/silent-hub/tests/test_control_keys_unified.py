@@ -427,6 +427,91 @@ class RefreshEveryTabTest(ControlKeyLoopHarness):
         self.assertIn("r 새로고침", frames[2])
         self.assertIn("Esc/q Services", frames[2])
 
+    def test_settings_r_reloads_voice_and_keybindings(self):
+        holder = {}
+
+        def prepare(paths):
+            cfg = paths["cfg"]
+
+            def before_r():
+                data = json.loads(cfg.read_text(encoding="utf-8"))
+                data["voice"] = {"backend": "glassist"}
+                data["tui"]["keybindings"] = {"prevView": "h", "nextView": "l"}
+                cfg.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+
+            holder["before_r"] = before_r
+
+        frames = self._run_loop([
+            ("click", "settings"), ("key", "r", lambda: holder["before_r"]()),
+            ("key", "esc"), ("key", "q")], prepare=prepare)
+        self.assertEqual(_active_view(frames[2]), "settings")
+        self.assertIn("Voice       builtin", frames[1])
+        self.assertIn("Voice       glassist", frames[2])
+        self.assertIn("Prev key    h", frames[2])
+        self.assertIn("Next key    l", frames[2])
+        self.assertIn("설정 새로고침", frames[2])
+        self.assertNotIn("설정 새로고침 실패", frames[2])
+
+    def test_settings_r_survives_broken_json_and_keeps_state(self):
+        holder = {}
+
+        def prepare(paths):
+            cfg = paths["cfg"]
+            data = json.loads(cfg.read_text(encoding="utf-8"))
+            data["tui"] = {"theme": "ega", "rain": False,
+                           "keybindings": {"prevView": "h", "nextView": "l"}}
+            data["voice"] = {"backend": "glassist"}
+            cfg.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+
+            def before_r():
+                cfg.write_text("{ broken json", encoding="utf-8")
+
+            holder["before_r"] = before_r
+
+        frames = self._run_loop([
+            ("click", "settings"), ("key", "r", lambda: holder["before_r"]()),
+            ("key", "esc"), ("key", "q")], prepare=prepare)
+        # 시작 시 읽어 둔 값이 깨진 JSON에서도 그대로 유지되고 실패 메시지만 표시한다
+        self.assertIn("Theme       ega", frames[1])
+        self.assertEqual(_active_view(frames[2]), "settings")
+        self.assertIn("Theme       ega", frames[2])
+        self.assertIn("Code rain   OFF", frames[2])
+        self.assertIn("Voice       glassist", frames[2])
+        self.assertIn("Prev key    h", frames[2])
+        self.assertIn("Next key    l", frames[2])
+        self.assertIn("설정 새로고침 실패", frames[2])
+        # 루프가 살아 남아 다음 키(Esc)로 Services에 복귀한다
+        self.assertEqual(_active_view(frames[3]), "services")
+
+    def test_settings_r_survives_invalid_voice_backend_and_keeps_state(self):
+        holder = {}
+
+        def prepare(paths):
+            cfg = paths["cfg"]
+            data = json.loads(cfg.read_text(encoding="utf-8"))
+            data["voice"] = {"backend": "builtin"}
+            cfg.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+
+            def before_r():
+                data = json.loads(cfg.read_text(encoding="utf-8"))
+                data["tui"]["theme"] = "ega"
+                data["tui"]["rain"] = False
+                data["voice"] = {"backend": "bogus"}
+                cfg.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+
+            holder["before_r"] = before_r
+
+        frames = self._run_loop([
+            ("click", "settings"), ("key", "r", lambda: holder["before_r"]()),
+            ("key", "esc"), ("key", "q")], prepare=prepare)
+        self.assertEqual(_active_view(frames[2]), "settings")
+        self.assertIn("Theme       crt-green", frames[2])
+        self.assertIn("Code rain   ON", frames[2])
+        self.assertIn("Voice       builtin", frames[2])
+        self.assertIn("설정 새로고침 실패", frames[2])
+        self.assertIn("unsupported voice.backend", frames[2])
+        self.assertEqual(_active_view(frames[3]), "services")
+
 
 class MovementKeysEveryTabTest(ControlKeyLoopHarness):
     def test_storage_moves_with_ws_jk_and_arrows(self):
