@@ -161,6 +161,17 @@ Windows Sandbox는 상시 감독 서비스가 아니므로 `tray-config.json`의
 - 캡션 오버레이는 캡션마다 새로 띄우지 않고 한 프로세스를 재사용한다. `core.spawn_caption_window()`는 PID 파일(`tmp/voice-caption.pid`) mtime 하트비트가 신선하고 프로세스가 살아 있으면 새로 띄우지 않으며, 멈춘 이전 오버레이 정리만 백그라운드 스레드에서 한다. 오버레이는 150ms 간격으로 `tmp/voice-caption.json`을 감시해 문구·점 색을 바꾸고 만료되면 숨으며, 1초마다 PID 파일 mtime을 하트비트로 갱신하고 부모 PID(`-ParentPid`/`--parent-pid`)가 끝나면 종료한다. `stop_caption_window()`는 기존처럼 PID 트리를 닫고 PID 파일을 지운다.
 - MCP 세션 전환 알림 계약은 `core_voice.py`의 `MCP_SESSION_EVENT_FILENAME`·`MCP_SESSION_EVENT_KINDS`·`read_mcp_session_event`/`write_mcp_session_event`와 공유 파일 `tmp/mcp-session-event.json`이다. `remote-mcp/mcp_caption.py`의 `_emit_event`가 새 세션 `initialize`(`connected`)와 알던 세션 `DELETE`(`disconnected`)에만 `seq`를 1씩 올려 원자적으로 쓰고, `tools/call` 종료·1초 경과 시간 갱신 틱은 쓰지 않는다. 문구는 캡션과 같은 `format_caption`·마스킹을 쓰고 토큰·인증 헤더는 넣지 않는다. `caption_enabled: false`면 이 파일도 쓰지 않는다.
 
+## 뮤즈 음성 토글 매크로 (`control-chat-ui/muse-voice-toggle.ps1`)
+
+- Windows 전용 실행 도우미다(`setup-` 아님). `-Action toggle|start|stop|inspect|status`, 기본 `toggle`. 상태 파일은 `tmp/muse-voice-state.json`이며 임시 파일(`"$Path.$PID.tmp"`)에 UTF-8(BOM 없음)으로 쓰고 `Move-Item -Force`로 교체한다. `stateTtlSeconds`(기본 120)를 넘긴 `recording` 상태는 만료해 `idle`로 본다.
+- 프로필은 `control-chat-ui/profiles/muse.json`을 그대로 읽어 창 탐색(`process_name_regex`·`window_title_regex`)과 실행(`launch_uri`, 없으면 `package_name`의 MSIX `PackageFamilyName!ApplicationId` → `shell:AppsFolder\...`)에 쓴다. UIA 트리는 `control_chat_ui.ps1`과 같이 WebView2 자식 HWND(`Chrome_RenderWidgetHostHWND`)와 `msedgewebview2.exe` 렌더 호스트를 함께 읽는다.
+- 창 처리: 최소화는 `ShowWindow(hwnd, 9)`로 복원하고, `IsZoomed`면 중앙 이동을 건너뛰며(`center skipped (maximized)`), 아니면 1번 메인모니터 `WorkingArea` 정중앙으로 `SetWindowPos(..., 0x0014)` 이동한다. 전면 표시는 `SetForegroundWindow` → `ForceForeground`(`AttachThreadInput`+`BringWindowToTop`+`SetForegroundWindow`) 폴백이다.
+- 셀렉터 오버라이드는 `tmp/muse-voice-config.json`의 `micButton`·`stopButton`·`sendButton`(필드 `automation_id_regex`·`name_regex`·`help_text_regex`, OR 매칭, 잘못된 정규식·빈 셀렉터는 오류)이다. 보이는(`BoundingRectangle` 크기 > 0) `Button`만 후보로 센다. `sendButton` 기본값은 `^trailing$`(`backends/legacy_focus.ps1`이 누르는 전송 버튼 근거). `stopButton`이 없으면 `stopReclickMic`가 참일 때만 마이크 버튼을 재클릭하고 아니면 오류다.
+- `micButton` 미설정 시 `AutomationId`·`Name`·`HelpText`에서 `mic|마이크|voice|음성|record|녹음` 후보를 찾아 정확히 1개일 때만 클릭한다. 0개/복수면 추측 클릭하지 않고 `-Action inspect`를 안내하는 오류를 낸다. `-Action inspect`는 실행 중인 뮤즈 창의 보이는 `Button`을 `AutomationId`·`Name`·`HelpText`·`BoundingRectangle`·`Enabled`·`Match` 표로 출력한다.
+- 로깅은 `tools/silent-log/silent-log.ps1`의 `Write-LogConsole`·`Write-LogfmtFile`(`tmp/logs/muse-voice-toggle.log`), 오류 저장소는 `hub-errors.ps1`의 `Write-HubError`/`Clear-HubError`(`source = muse-voice-toggle`)를 쓴다. `Local\silent-hub-muse-voice-toggle` 뮤텍스로 동시 실행을 막는다. 실패 시 진행 단계에 맞는 상태(`start`는 마이크 클릭 전 `idle`, `stop`은 녹음 종료 클릭 뒤 `idle`)로 복구하고 `lastError`를 남긴다.
+- `tray-status.ps1` 전역 단축키 연결은 이 PR에서 하지 않았다(같은 파일을 수정 중인 `mcp_toast` 작업과 충돌을 피하려고 별도 후속 이슈로 분리). `macros.example.json`의 `muse-voice-toggle`은 예시 엔트리다.
+- 테스트는 `tools/silent-hub/tests/test_muse_voice_toggle.py`(정적 회귀), Windows 실기 확인은 별도 이슈 체크리스트를 따른다.
+
 ## 웹 위젯 창·유튜브 공용 실행 경로
 
 - Chrome 위젯 창(`--app=`)·탭 탐색과 포커스 이동은 `platform-windows/web-widget.ps1`(`Find-WebWidgetWindow`·`Select-WebWidgetWindow`), 창 열기는 `platform-windows/open-web-widget.ps1` 한 곳만 쓴다. Home Assistant(`home-assistant/open-ha-widget.ps1`)와 YouTube(`youtube/youtube-singleton.ps1`)가 이 실행기를 거친다. 새 창 기본값은 세로 폰 해상도 `390×844`이고 1번 메인모니터 `WorkingArea` 정중앙(`--window-position`)에 연다.
