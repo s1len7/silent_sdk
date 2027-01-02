@@ -33,4 +33,5 @@
 - **버전·PATH 확인**: `Get-Command <bin>` (Windows) / `command -v <bin>` (macOS·Linux) → `<bin> --version`
 - **외부 CLI 헤드리스 호출 공통**: SSH나 파이프로 부를 때는 **stdin 닫기(`< NUL` 등)**와 **외부 타임아웃**을 같이 건다 (`AGENTS.md` §5).
 - **자동 승인 플래그 주의**: `--auto-approve`, `--dangerously-skip-permissions`, `--trust-all-tools`, `--always-approve` 등은 `agent-bridge`의 격리된 호출 기준이며, 직접 실행할 때는 작업 디렉터리를 `~/silent_sdk`로 확인하고 사용한다.
-- **클라우드·채팅 앱형 에이전트** (`Muse`, `Pickle`, `Plug and AI`): 로컬 CLI 바이너리가 없고 Discord `#hub-main` · Slack `#main-hub` · MCP(`remote-mcp`) · Reason Network로 호출한다.
+- **클라우드·채팅 앱형 에이전트** (`Muse`, `Pickle`, `Plug and AI`): Discord `#hub-main` · Slack `#main-hub` · MCP(`remote-mcp`) · Reason Network로 호출한다.
+- **`Muse` 호출 순서 (`muse_cli` 우선, `muse_send` 폴백)**: `Muse`에게 보내기·읽기는 헤드리스 `muse_cli`(remote-mcp 도구, 허용 하위 명령 `status`·`threads`·`history`·`send`·`search` 등)를 먼저 쓰고, `muse_cli`가 불가할 때(미설치·인증 만료·미지원 하위 명령·오류)만 GUI 자동화 `muse_send`·`muse_read`로 폴백한다. `muse-cli` 자체의 명령·API는 [muse-cli-api.md](muse-cli-api.md)가 정본이다.
