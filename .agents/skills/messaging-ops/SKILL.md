@@ -6,6 +6,8 @@ metadata:
   origin: custom
 ---
 
+> 작성일: 2026-12-31 · 갱신일: 2027-01-03 · 기준 도구: Discord API·Slack API·Telegram Bot API(버전 미확인), Python 3.12.16, Node.js 22+(요구 사항), Bitwarden CLI bw(버전 미확인·환경 미설치) · 검증 환경: 장비별 스크립트 기준, 이번 갱신은 문서 검토만
+
 # 메시징 채널 운영
 
 | 문서 | 쓰는 때 |

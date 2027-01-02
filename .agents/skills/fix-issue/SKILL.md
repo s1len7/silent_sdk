@@ -8,6 +8,8 @@ metadata:
   origin: custom
 ---
 
+> 작성일: 2027-01-01 · 갱신일: 2027-01-03 · 기준 도구: GitHub CLI gh 2.102.0 · 검증 환경: Linux 컨테이너(gh 2.102.0 확인), 이번 갱신은 문서 검토만
+
 # `/fix-issue`
 
 GitHub 이슈 `$ARGUMENTS`를 조사하고 수정한다.

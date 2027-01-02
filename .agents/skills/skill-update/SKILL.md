@@ -6,6 +6,8 @@ metadata:
   origin: custom
 ---
 
+> 작성일: 2027-01-01 · 갱신일: 2027-01-03 · 기준 도구: skills CLI(npx skills, 버전 미확인·환경 미설치), Claude Code CLI(claude plugin, 버전 미확인), clawhub·kilo CLI(버전 미확인), Python 3.12.16 · 검증 환경: Node.js·npm 미설치 환경, 이번 갱신은 문서 검토만
+
 # skill-update
 
 외부 스킬은 로컬 수정 없이 원본 그대로 쓰는 것이 전제다. 따라서 로컬 수정

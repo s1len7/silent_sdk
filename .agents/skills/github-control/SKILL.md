@@ -6,6 +6,8 @@ metadata:
   origin: custom
 ---
 
+> 작성일: 2026-12-28 · 갱신일: 2027-01-03 · 기준 도구: GitHub CLI gh 2.102.0, GitHub REST/GraphQL API, GitHub MCP(버전 미확인) · 검증 환경: Linux 컨테이너(gh 2.102.0 확인), 이번 갱신은 문서 검토만
+
 # `github-control`
 
 GitHub 제어는 아래 우선순위로 접근한다. 위 순위가 되면 아래 순위를 쓰지 않는다. 이유는 토큰 소모와 확실성이다. 명령 한 번으로 끝나는 일을 브라우저 화면 조작이나 다른 에이전트 위임으로 바꾸지 않는다.

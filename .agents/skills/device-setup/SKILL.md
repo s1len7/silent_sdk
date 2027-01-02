@@ -6,6 +6,8 @@ metadata:
   origin: custom
 ---
 
+> 작성일: 2026-12-31 · 갱신일: 2027-01-03 · 기준 도구: Windows PowerShell 5.1(버전 미확인·환경 미설치), PSScriptAnalyzer 1.25.0 · 검증 환경: Windows 장비 셋업 스크립트 기준, 이번 갱신은 문서 검토만
+
 # 장비 셋업 모듈
 
 | 문서 | 쓰는 때 |

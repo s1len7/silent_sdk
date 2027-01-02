@@ -6,6 +6,8 @@ metadata:
   origin: custom
 ---
 
+> 작성일: 2026-11-05 · 갱신일: 2027-01-03 · 기준 도구: GitHub CLI gh 2.102.0, npm(Node.js 22+, 환경 미설치), skills CLI(npx skills, 버전 미확인) · 검증 환경: Linux 컨테이너(gh 2.102.0 확인, Node.js·npm 미설치)
+
 # 오픈소스 확인
 
 고르는 기준과 보고·확인이 필요한 경우는 루트 AGENTS.md의 오픈소스 규칙을 따른다. 이 문서는 확인하는 방법만 담는다. 추천·소개·비교·도입 제안 보고의 링크 형식은 [reporting-and-writing.md](../../../.silent/rules/reporting-and-writing.md) §6을 따른다.

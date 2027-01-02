@@ -6,6 +6,8 @@ metadata:
   origin: custom
 ---
 
+> 작성일: 2026-12-23 · 갱신일: 2027-01-03 · 기준 도구: Windows PowerShell 5.1(버전 미확인·환경 미설치), conhost.exe, Windows 작업 스케줄러, Python 3.12.16 · 검증 환경: Windows desktop 실기 절차, 이번 갱신은 문서 검토만
+
 # 헤드리스·비방해 장비 작업 절차
 
 원칙은 [device-and-setup.md §1](../../../.silent/rules/device-and-setup.md#1-장비-작업-방식)을 따른다. 이 문서는 구체적인 실행 방법·금지 패턴·예외 표식을 원문 그대로 담는다.

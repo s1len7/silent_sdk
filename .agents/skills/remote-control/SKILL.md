@@ -6,6 +6,8 @@ metadata:
   origin: custom
 ---
 
+> 작성일: 2026-12-27 · 갱신일: 2027-01-03 · 기준 도구: TailRemote(버전 미확인·환경 미설치), Windows-Skydive v0.2.3(browser-ops 기록), Tailscale · 검증 환경: 550xda·desktop 실기 기록(2026-12-27), 이번 갱신은 문서 검토만
+
 # 원격제어 (TailRemote, silent 환경)
 
 원격제어 호스트는 TailRemote다. desktop과 550xda가 `devices/generic-windows/scripts/setup-tailremote.ps1` 공통 모듈로 설치하고, Tailscale Serve HTTPS 7443과 내부망 Direct Network 7444를 모두 쓴다. 이 스킬은 진단 순서와 복구 절차만 쌓는다. 설치 자체는 모듈이 정본이다.
