@@ -25,6 +25,10 @@ CREATE_NO_WINDOW = 0x08000000  # Windows pythonw에서 콘솔 창을 띄우지 �
 SERIAL_RE = re.compile(r"^[A-Za-z0-9._:][A-Za-z0-9._:-]*$")
 SERIAL_MAX_LEN = 128
 MAX_SERIALS = 64
+# 무선 디버깅 페어링: 대상 host:port와 6자리 숫자 코드. 코드는 상태·메시지·로그에 남기지 않는다.
+PAIR_TARGET_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*:\d{1,5}$")
+PAIR_CODE_RE = re.compile(r"^\d{6}$")
+PAIR_TIMEOUT_SECONDS = 30
 
 
 class ScrcpyError(Exception):
@@ -74,6 +78,88 @@ def validate_serials(serials):
     if len(out) > MAX_SERIALS:
         raise ScrcpyError("too many serials")
     return out
+
+
+def validate_pair_target(target):
+    """`host:port` 페어링 대상을 검증한다. 형식이 틀리면 ScrcpyError."""
+    text = str(target or "").strip()
+    if not PAIR_TARGET_RE.fullmatch(text):
+        raise ScrcpyError("페어링 주소 형식이 올바르지 않습니다 (host:port).")
+    try:
+        port = int(text.rsplit(":", 1)[1])
+    except ValueError:
+        raise ScrcpyError("페어링 주소 형식이 올바르지 않습니다 (host:port).") from None
+    if not 1 <= port <= 65535:
+        raise ScrcpyError("페어링 포트는 1~65535여야 합니다.")
+    return text
+
+
+def validate_pair_code(code):
+    """6자리 숫자 페어링 코드를 검증한다. 코드 값 자체는 오류 메시지에 넣지 않는다."""
+    text = str(code or "").strip()
+    if not PAIR_CODE_RE.fullmatch(text):
+        raise ScrcpyError("페어링 코드는 6자리 숫자여야 합니다.")
+    return text
+
+
+def _mask_pair_code(text, code):
+    """출력·오류 메시지에 페어링 코드가 섞여 나오면 가린다."""
+    out = str(text or "")
+    if code:
+        out = out.replace(str(code), "***")
+    return out
+
+
+def build_pair_command(target, code, adb=None, which=None):
+    """`adb pair <host>:<port> <code>` argv(shell=False). 코드는 argv로만 전달한다."""
+    safe_target = validate_pair_target(target)
+    safe_code = validate_pair_code(code)
+    exe = adb or _find_adb(which)
+    if not exe:
+        raise ScrcpyError("adb를 찾을 수 없습니다. Android platform-tools를 설치하고 PATH에 추가하세요.")
+    return [str(exe), "pair", safe_target, safe_code]
+
+
+def pair_device(target, code, *, runner=None, adb=None, which=None, timeout=PAIR_TIMEOUT_SECONDS):
+    """`adb pair`를 실행한다. 반환 {ok, message, target}.
+
+    페어링 코드는 메시지·오류·상태 어디에도 남기지 않고, adb 출력에 섞여 나오면 가린다.
+    """
+    try:
+        safe_target = validate_pair_target(target)
+        safe_code = validate_pair_code(code)
+        argv = build_pair_command(safe_target, safe_code, adb=adb, which=which)
+    except ScrcpyError as exc:
+        return {"ok": False, "message": str(exc), "target": str(target or "")[:120]}
+    try:
+        proc = _run(argv, runner=runner, timeout=timeout)
+    except FileNotFoundError:
+        return {"ok": False, "message": "adb를 찾을 수 없습니다.", "target": safe_target}
+    except subprocess.TimeoutExpired:
+        return {"ok": False, "message": "페어링 시간이 초과되었습니다.", "target": safe_target}
+    except OSError as exc:
+        return {"ok": False, "target": safe_target,
+                "message": _mask_pair_code(f"adb를 실행할 수 없습니다: {exc}", safe_code)}
+    out = _mask_pair_code(getattr(proc, "stdout", "") or "", safe_code)
+    err = _mask_pair_code(getattr(proc, "stderr", "") or "", safe_code)
+    code = getattr(proc, "returncode", 1)
+    low = (out + "\n" + err).lower()
+    if code == 0 and "failed" not in low and "error" not in low:
+        return {"ok": True, "message": f"페어링됨: {safe_target}", "target": safe_target}
+    lines = [ln.strip() for ln in (err or out).replace("\r", "\n").split("\n") if ln.strip()]
+    detail = lines[0][:200] if lines else f"adb pair 실패 (exit {code})"
+    return {"ok": False, "message": detail[:240], "target": safe_target}
+
+
+def parse_tailscale_ip(text):
+    """`ip addr`·`ifconfig` 출력에서 Tailscale(CGNAT 100.64.0.0/10) IPv4 주소를 찾는다. secret-ok: CGNAT 범위"""
+    for match in re.finditer(r"\binet\s+(?:addr:)?(\d{1,3}(?:\.\d{1,3}){3})", str(text or "")):
+        parts = [int(p) for p in match.group(1).split(".")]
+        if any(p > 255 for p in parts):
+            continue
+        if parts[0] == 100 and 64 <= parts[1] <= 127:
+            return match.group(1)
+    return None
 
 
 def build_command(serials=None, list_only=False, *, base_dir=None, platform=None, which=None):
@@ -272,7 +358,7 @@ def read_device_details(target, *, runner=None, adb=None, which=None,
     connect-scrcpy가 쓰는 `getprop ro.build.version.sdk`와 `dumpsys battery`를
     그대로 재사용한다. 읽기 실패·타임아웃은 예외로 올리지 않고 None으로 폴백한다.
     """
-    details = {"api": None, "battery": None}
+    details = {"api": None, "battery": None, "tailscaleIp": None}
     try:
         safe_target = validate_serial(target)
     except ScrcpyError:
@@ -293,6 +379,7 @@ def read_device_details(target, *, runner=None, adb=None, which=None,
 
     details["api"] = parse_api_level(shell("getprop", "ro.build.version.sdk"))
     details["battery"] = parse_battery_level(shell("dumpsys", "battery"))
+    details["tailscaleIp"] = parse_tailscale_ip(shell("ip", "-4", "addr", "show"))
     return details
 
 
@@ -364,6 +451,8 @@ _cache_lock = threading.Lock()
 _list_cache = {"at": 0.0, "data": None, "refreshing": False}
 _detail_cache = {}
 _connect = {"running": False, "message": "", "serials": [], "at": 0.0, "ok": None}
+# 무선 디버깅 페어링 상태. 페어링 코드는 저장하지 않는다(대상·진행 여부·결과 메시지만).
+_pair = {"running": False, "message": "", "ok": None, "target": "", "at": 0.0}
 
 
 def _copy_list(data):
@@ -432,12 +521,14 @@ def enrich_devices(result, *, runner=None, adb=None, which=None,
             continue
         dev.setdefault("api", None)
         dev.setdefault("battery", None)
+        dev.setdefault("tailscaleIp", None)
         if not (dev.get("connected") or dev.get("scrcpyRunning")):
             continue
         target = str(dev.get("adbTarget") or dev.get("serial") or "")
         details = device_details(target, runner=runner, adb=adb, which=which, timeout=timeout)
         dev["api"] = details.get("api")
         dev["battery"] = details.get("battery")
+        dev["tailscaleIp"] = details.get("tailscaleIp")
     return result
 
 
@@ -538,9 +629,45 @@ def connect_status():
                 "serials": list(_connect["serials"]), "ok": _connect.get("ok")}
 
 
+def start_pair(target, code, *, runner=None, adb=None, which=None, timeout=PAIR_TIMEOUT_SECONDS):
+    """배경에서 `adb pair`를 실행한다. 반환 (시작 여부, 안내 문구).
+
+    페어링 코드는 상태·메시지·로그에 남기지 않는다(검증·실행 중에만 메모리에서 쓴다).
+    """
+    try:
+        safe_target = validate_pair_target(target)
+        safe_code = validate_pair_code(code)
+    except ScrcpyError as exc:
+        return False, str(exc)
+    with _cache_lock:
+        if _pair["running"]:
+            return False, "이미 페어링 중입니다"
+        _pair.update({"running": True, "message": "페어링 중...", "ok": None,
+                      "target": safe_target, "at": time.monotonic()})
+
+    def work():
+        res = pair_device(safe_target, safe_code, runner=runner, adb=adb, which=which, timeout=timeout)
+        with _cache_lock:
+            _pair.update({"running": False, "message": res.get("message") or "",
+                          "ok": bool(res.get("ok")), "at": time.monotonic()})
+        if res.get("ok"):
+            refresh_async()
+
+    threading.Thread(target=work, daemon=True).start()
+    return True, "페어링 중..."
+
+
+def pair_status():
+    """마지막 페어링 작업 상태 복사본(진행 여부·안내 문구·대상·성공 여부). 코드 없음."""
+    with _cache_lock:
+        return {"running": _pair["running"], "message": _pair["message"],
+                "ok": _pair.get("ok"), "target": _pair["target"]}
+
+
 def _reset_cache():
     """테스트용 캐시 초기화."""
     with _cache_lock:
         _list_cache.update({"at": 0.0, "data": None, "refreshing": False})
         _detail_cache.clear()
         _connect.update({"running": False, "message": "", "serials": [], "at": 0.0, "ok": None})
+        _pair.update({"running": False, "message": "", "ok": None, "target": "", "at": 0.0})

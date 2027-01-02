@@ -266,7 +266,7 @@ def _box_rule(left, mid, right, inner_w, color_on, border_code=None):
 
 
 def _version_tag(version):
-    """상단 좌측에 표시할 버전 문자열. core.get_version() 결과(dict)나 문자열을 받고 없으면 빈 문자열."""
+    """상위 메뉴바 헤더에 표시할 버전 문자열. core.get_version() 결과(dict)나 문자열을 받고 없으면 빈 문자열."""
     if isinstance(version, dict):
         calver = str(version.get("version") or "")
         return f"v{calver}" if calver and calver != "unknown" else ""

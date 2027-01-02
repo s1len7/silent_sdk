@@ -73,6 +73,8 @@ function Grant-WatchedTaskAccess {
     try {
         $cfg = Get-Content $configFile -Raw -Encoding UTF8 | ConvertFrom-Json
         $names += @($cfg.services | ForEach-Object { [string]$_.task } | Where-Object { $_ })
+        # Windows Sandbox launch task (tray-config exemptTasks) is started from the Services tab too.
+        $names += @('Sandbox')
     } catch { Write-Verbose $_.Exception.Message }
     $sid = (New-Object System.Security.Principal.NTAccount($env:USERNAME)).Translate(
         [System.Security.Principal.SecurityIdentifier]).Value

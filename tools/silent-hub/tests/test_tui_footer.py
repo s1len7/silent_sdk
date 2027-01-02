@@ -1,4 +1,4 @@
-"""Nexus/VUI 하단 서비스명 태그 제거·상단 좌측 버전 표시 회귀 테스트."""
+"""Nexus/VUI 하단 서비스명 태그 제거·버전의 상위 헤더 이동 회귀 테스트."""
 import re
 import sys
 import unittest
@@ -38,45 +38,41 @@ class FooterWithoutServiceTagTest(unittest.TestCase):
         tui.render_nexus_frame(width=80, height=24, color=False, names=NAMES)
 
 
-class VersionTopLeftTest(unittest.TestCase):
-    def test_version_shown_on_first_line_top_left(self):
+class VersionMovedToHeaderTest(unittest.TestCase):
+    def test_version_not_drawn_inside_vui_or_screensaver(self):
         for frame in (
             tui.render_screensaver_frame(width=100, height=24, color=False, version=VERSION),
             tui.render_nexus_frame(width=100, height=24, color=False, version=VERSION),
         ):
-            self.assertTrue(frame.splitlines()[0].startswith(VERSION))
+            self.assertNotIn(VERSION, frame)
+            self.assertIn("●", frame.splitlines()[0])
 
-    def test_version_omitted_when_not_given(self):
-        line = tui.render_screensaver_frame(width=100, height=24, color=False).splitlines()[0]
-        self.assertFalse(line.startswith("v"))
-        self.assertNotIn(VERSION, line)
-
-    def test_version_does_not_overlap_clock_or_fps(self):
+    def test_vui_clock_and_fps_still_laid_out(self):
         clk_re = re.compile(r"\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}")
-        for width in (78, 100, 132, 200):
-            line = tui.render_screensaver_frame(width=width, height=24, color=False,
-                                                version=VERSION, fps=30.0).splitlines()[0]
-            self.assertEqual(len(line), width)
-            self.assertTrue(line.startswith(VERSION))
-            self.assertTrue(line.endswith("30fps"))
-            m = clk_re.search(line)
-            self.assertIsNotNone(m)
-            self.assertGreater(m.start(), len(VERSION))  # 좌측 버전과 최소 1칸 간격
-            self.assertLess(m.end(), line.rindex("30fps"))  # 우측 fps와 겹치지 않음
-
-    def test_narrow_width_keeps_parts_separate(self):
-        for width in (36, 50):
+        for width in (36, 50, 78, 100, 132, 200):
             line = tui.render_screensaver_frame(width=width, height=24, color=False,
                                                 version=VERSION, fps=30.0).splitlines()[0]
             self.assertLessEqual(tui._disp_width(line), width)
-            self.assertTrue(line.startswith(VERSION))
-            self.assertTrue(line.endswith("30fps"))
-            self.assertGreater(line.rindex("30fps"), len(VERSION))
+            self.assertNotIn(VERSION, line)
+            if width >= 50:
+                self.assertIsNotNone(clk_re.search(line))
+            if width >= 40:
+                self.assertTrue(line.endswith("30fps"))
+
+    def test_version_shown_in_top_menu_bar_header(self):
+        frame = tui.render_app_shell(120, 24, active_view="nexus", body_lines=["body"],
+                                     version=VERSION, state="IDLE", theme="ega",
+                                     voice_backend="builtin", show_menu_bar=True)
+        header = tui.ANSI_RE.sub("", frame.splitlines()[0])
+        self.assertIn(VERSION, header)
+        self.assertRegex(header, r"\d{4}-\d{2}-\d{2} \d{2}:\d{2}")
 
     def test_version_visible_when_colored(self):
-        frame = tui.render_nexus_frame(width=100, height=24, color=True, version=VERSION)
-        line = tui.ANSI_RE.sub("", frame.splitlines()[0])
-        self.assertTrue(line.startswith(VERSION))
+        frame = tui.render_app_shell(120, 24, active_view="nexus", body_lines=["body"],
+                                     version=VERSION, state="IDLE", theme="ega",
+                                     voice_backend="builtin", show_menu_bar=True, color=True)
+        header = tui.ANSI_RE.sub("", frame.splitlines()[0])
+        self.assertIn(VERSION, header)
 
     def test_version_tag_accepts_core_version_dict(self):
         self.assertEqual(tui._version_tag({"version": "2026.12.31.0339", "commit": "2428f897"}),

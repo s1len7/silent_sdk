@@ -127,8 +127,14 @@ def page_action_payload(body):
     if view != "scrcpy" or view not in tui_pages.PAGE_TITLES:
         raise PageActionError(400, "unsupported page view")
     key = str(body.get("key") or "").strip().lower()
-    if key not in ("enter", "a", "r", "space"):
+    if key not in ("enter", "a", "r", "space", "pair"):
         raise PageActionError(400, "unsupported page key")
+    if key == "pair":
+        # 무선 디버깅 페어링: 코드는 여기서만 검증·전달하고 응답·로그에 남기지 않는다.
+        target = str(body.get("target") or "").strip()
+        code = str(body.get("code") or "").strip()
+        started, message = core.scrcpy_start_pair(target, code)
+        return {"ok": bool(started), "action": "pair", "message": message}
     try:
         selected = max(0, int(body.get("sel") or 0))
     except (TypeError, ValueError):

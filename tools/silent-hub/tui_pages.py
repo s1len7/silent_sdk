@@ -27,7 +27,7 @@ SERVICES_PAGE_HINT_COMPACT = ("[W/S] 선택 [Enter] 실행 [R] 새로고침 [/] 
                               "[L] 로그 [U] 업데이트 [D] Storage")
 WEB_PAGE_HINT = "[W/S·↑/↓] 선택  [Enter] 실행"
 SERVICES_WEB_PAGE_HINT = "[W/S·↑/↓] 선택  [Enter] 실행  [L] 로그  [D] Storage"
-SCRCPY_PAGE_HINT = "[Space] 선택  [Enter] 연결  [A] 전체 연결  [R] 새로고침"
+SCRCPY_PAGE_HINT = "[Space] 선택  [Enter] 연결  [A] 전체 연결  [P] 페어링  [R] 새로고침"
 SERVICES_LOG_TAIL = 5
 
 
@@ -261,6 +261,12 @@ def _api_text(value):
     return str(api) if api > 0 else "-"
 
 
+def _tailscale_text(value):
+    """Tailscale 주소 표시. 미연결·미확인은 `-`로 분명히 보여 준다."""
+    text = str(value or "").strip()
+    return text or "-"
+
+
 def _reason_status_text(member):
     status = str(member.get("status") or "").strip()
     if status:
@@ -430,7 +436,8 @@ def _rows(view, status, pal, color_on, checked=None):
                 sub += f" · {address}"
             sub += f" · {state}"
             sub += (f" · 배터리 {_battery_text(dev.get('battery'))}"
-                    f" · API {_api_text(dev.get('api'))}")
+                    f" · API {_api_text(dev.get('api'))}"
+                    f" · Tailscale {_tailscale_text(dev.get('tailscaleIp'))}")
             out.append(f"{mark} {sub}")
         return out
     ov = status.get("overview") or {}

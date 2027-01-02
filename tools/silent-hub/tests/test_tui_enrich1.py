@@ -90,6 +90,8 @@ class AdbDetailRunner:
             return _proc(stdout=self.api)
         if "dumpsys" in argv:
             return _proc(stdout=self.battery)
+        if "ip" in argv:
+            return _proc(stdout="")
         return _proc(stdout="")
 
 
@@ -372,13 +374,15 @@ class PhoneEnrichmentTest(unittest.TestCase):
         runner = AdbDetailRunner()
         details = core.read_device_details(target, runner=runner, adb="/tools/adb",
                                            timeout=core.DETAIL_TIMEOUT_SECONDS)
-        self.assertEqual(details, {"api": 34, "battery": 85})
-        self.assertEqual(len(runner.calls), 2)
+        self.assertEqual(details, {"api": 34, "battery": 85, "tailscaleIp": None})
+        self.assertEqual(len(runner.calls), 3)
         self.assertEqual(runner.calls[0][0],
                          ["/tools/adb", "-s", target, "shell", "getprop",
                           "ro.build.version.sdk"])
         self.assertEqual(runner.calls[1][0],
                          ["/tools/adb", "-s", target, "shell", "dumpsys", "battery"])
+        self.assertEqual(runner.calls[2][0],
+                         ["/tools/adb", "-s", target, "shell", "ip", "-4", "addr", "show"])
         for _argv, kwargs in runner.calls:
             self.assertIs(kwargs["shell"], False)
             self.assertEqual(kwargs["timeout"], core.DETAIL_TIMEOUT_SECONDS)
@@ -389,30 +393,30 @@ class PhoneEnrichmentTest(unittest.TestCase):
         target = "R5CM1234"
         timed = AdbDetailRunner(error=subprocess.TimeoutExpired("adb", 2.5))
         self.assertEqual(core.read_device_details(target, runner=timed, adb="/tools/adb"),
-                         {"api": None, "battery": None})
+                         {"api": None, "battery": None, "tailscaleIp": None})
         bad = AdbDetailRunner(returncode=1)
         self.assertEqual(core.read_device_details(target, runner=bad, adb="/tools/adb"),
-                         {"api": None, "battery": None})
+                         {"api": None, "battery": None, "tailscaleIp": None})
         runner = AdbDetailRunner()
         self.assertEqual(core.read_device_details("bad;rm", runner=runner, adb="/tools/adb"),
-                         {"api": None, "battery": None})
+                         {"api": None, "battery": None, "tailscaleIp": None})
         self.assertEqual(runner.calls, [])
         self.assertEqual(core.read_device_details(target, runner=runner,
                                                   which=lambda name: None),
-                         {"api": None, "battery": None})
+                         {"api": None, "battery": None, "tailscaleIp": None})
         self.assertEqual(runner.calls, [])
 
     def test_device_details_cache_and_reset(self):
         runner = AdbDetailRunner()
         first = core.device_details("R5CM1234", runner=runner, adb="/tools/adb")
-        self.assertEqual(first, {"api": 34, "battery": 85})
-        self.assertEqual(len(runner.calls), 2)
+        self.assertEqual(first, {"api": 34, "battery": 85, "tailscaleIp": None})
+        self.assertEqual(len(runner.calls), 3)
         second = core.device_details("R5CM1234", runner=runner, adb="/tools/adb")
         self.assertEqual(second, first)
-        self.assertEqual(len(runner.calls), 2)  # 캐시 적중
+        self.assertEqual(len(runner.calls), 3)  # 캐시 적중
         core._reset_cache()
         core.device_details("R5CM1234", runner=runner, adb="/tools/adb")
-        self.assertEqual(len(runner.calls), 4)
+        self.assertEqual(len(runner.calls), 6)
 
     def test_enrich_devices_skips_unconnected_and_sets_fallback_fields(self):
         runner = AdbDetailRunner()
@@ -423,7 +427,7 @@ class PhoneEnrichmentTest(unittest.TestCase):
         self.assertIsNone(wireless["battery"])
         self.assertEqual(usb["api"], 34)
         self.assertEqual(usb["battery"], 85)
-        self.assertEqual([c[0][2] for c in runner.calls], ["R5CM1234", "R5CM1234"])
+        self.assertEqual([c[0][2] for c in runner.calls], ["R5CM1234", "R5CM1234", "R5CM1234"])
 
     def test_cached_list_force_enriches_connected_devices(self):
         list_runner = FakeRunner(_proc(stdout=DEVICES_JSON))
@@ -432,7 +436,7 @@ class PhoneEnrichmentTest(unittest.TestCase):
                                platform="posix", base_dir=self.tmp,
                                which=lambda name: "/tools/adb" if name == "adb" else None)
         self.assertEqual(len(list_runner.calls), 1)
-        self.assertEqual(len(detail_runner.calls), 2)
+        self.assertEqual(len(detail_runner.calls), 3)
         wireless, usb = res["devices"]
         self.assertIsNone(wireless["battery"])
         self.assertEqual(usb["battery"], 85)

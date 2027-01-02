@@ -140,6 +140,23 @@ function pageEnter() {
 }
 // scrcpy 페이지 키는 서버 /api/page/action으로 넘겨 공용 tui_pages.handle_page_key가
 // 대상을 정하게 한다(웹에 연결 로직을 따로 두지 않는다).
+async function pageScrcpyPair() {
+  // 무선 디버깅 페어링: 코드는 입력·전송에만 쓰고 저장·로그·화면 안내에 남기지 않는다.
+  if (view !== 'scrcpy') return;
+  const target = prompt('페어링 대상 host:port (예: 192.168.0.10:37000)');
+  if (!target) return;
+  const code = prompt('페어링 코드 (6자리, 저장·로그에 남지 않습니다)');
+  if (!code) return;
+  try {
+    const r = await fetch('/api/page/action' + (token ? '?t=' + encodeURIComponent(token) : ''), {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ view: 'scrcpy', key: 'pair', target, code }),
+    });
+    const d = await r.json();
+    msg.textContent = d.message || (r.ok ? '페어링 시작' : ('실패: ' + r.status));
+    if (d.action === 'pair') setTimeout(reset, 600);
+  } catch (e) { msg.textContent = '연결 실패'; }
+}
 async function pageScrcpyKey(key) {
   if (view !== 'scrcpy') return;
   try {
