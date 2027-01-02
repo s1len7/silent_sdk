@@ -201,14 +201,27 @@ async function refreshMonitor() {
 // 페이지 탭이 아니면 상태 요청을 하지 않고(다른 화면 갱신에 끼어들지 않는다), 폴링 없는 탭은 기본 간격으로만 쉽니다.
 const VIEW_REFRESH_MS = SS.viewRefreshMs || {};
 let monTimer = null;
+// 탭이 숨겨지면 폴링 타이머를 멈추고, 다시 보이면 즉시 1회 갱신한 뒤 주기 폴링을 재개한다.
+function stopMonitorRefresh() {
+  if (monTimer) { clearTimeout(monTimer); monTimer = null; }
+  if (repoTimer) { clearTimeout(repoTimer); repoTimer = null; }
+}
 function scheduleMonitorRefresh() {
   if (monTimer) clearTimeout(monTimer);
+  if (document.hidden) { monTimer = null; return; }
   const ms = VIEW_REFRESH_MS[view];
   const wait = (typeof ms === 'number' && ms > 0) ? ms : 5000;
   monTimer = setTimeout(() => {
     monTimer = null;
-    if (!document.hidden) refreshMonitor();
+    if (document.hidden) return;
+    refreshMonitor();
     scheduleMonitorRefresh();
   }, wait);
 }
+function refreshMonitorOnVisible() {
+  if (document.hidden) { stopMonitorRefresh(); return; }
+  refreshMonitor();
+  scheduleMonitorRefresh();
+}
+document.addEventListener('visibilitychange', refreshMonitorOnVisible);
 scheduleMonitorRefresh();
