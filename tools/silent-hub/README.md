@@ -49,16 +49,16 @@
 
 - **좌표 정본 `app_shell_layout(width, height, *, show_menu_bar=False, show_tab_bar=True, show_status_bar=True)`**: `menu_row`·`tab_row`·`content_top`·`content_height`·`status_row`·`tabs`(각 `{view, label, x0, x1}` 클릭 히트박스)를 반환합니다. `menu_row` 슬롯이 이미 계산돼 있어 `tui.shell.menuBar`만 켜면 레이아웃을 다시 쓰지 않고 4단으로 바뀝니다.
 - **렌더 `render_app_shell(...)`**: 켜진 줄만 그려 정확히 `height`줄·`width`칸 안에 맞춥니다. 1행 메뉴바는 `File  View  Theme  Voice  Help` 라벨과 오른쪽에 버전(`core.get_version()`)·현재 일시(`YYYY-MM-DD HH:MM`)를 보여 줍니다(가짜 드롭다운 없음). 탭 바는 `[Nexus] │ Services │ Storage │ SSH │ Tasks │ Agents │ Reason │ Phones │ M11 │ Macros │ Settings`이고 활성 탭은 `[ ]`로 강조합니다. 폭이 좁으면 짧은 라벨로 자동 축약하고, 헤더는 일시를 먼저 지키고 버전을 빼거나 클립해 넘침이 없습니다. 하단 상태표시줄은 `◀/▶ 전환 · 1-9 탭 · {state} · {theme} · {voice} · {HH:MM}`입니다(TUI 숫자키 `1~9`가 바로 가는 탭 범위로, `min(9, APP_SHELL_TABS 길이)`로 계산합니다. 10·11번째 탭은 `←`/`→`·탭 클릭·Shift+→로 갑니다).
-- **탭 클릭 `app_shell_click_tab(col, row, layout)`**: 탭 바의 0-based 열·행이 히트박스 안이면 해당 `view`를 반환합니다. TUI는 이 결과로 모든 탭(`Nexus`·`Services`·`Storage`·`SSH`·`Tasks`·`Agents`·`Reason`·`Phones`·`M11`·`Macros`·`Settings`)을 바로 전환합니다(`Settings`는 `j`/`k` 선택·`Enter`/`Space`로 테마·코드레인 기본값·음성 백엔드·전환키를 바꾸고 결과나 실패 안내를 화면 안에 보여 줍니다).
+- **탭 클릭 `app_shell_click_tab(col, row, layout)`**: 탭 바의 0-based 열·행이 히트박스 안이면 해당 `view`를 반환합니다. TUI는 이 결과로 모든 탭(`Nexus`·`Services`·`Storage`·`SSH`·`Tasks`·`Agents`·`Reason`·`Phones`·`M11`·`Macros`·`Settings`)을 바로 전환합니다(`Settings`는 `W`/`S`·`↑`/`↓`·`j`/`k` 선택·`Enter`/`Space`로 테마·코드레인 기본값·음성 백엔드·전환키를 바꾸고, `r`로 `tray-config.json` 값을 다시 읽으며, `Esc`/`q`로 Services로 돌아갑니다. 결과나 실패 안내는 화면 안에 보여 줍니다).
 - **숫자키 `1~9`**: 콘솔 TUI는 `1`~`9`로 앞의 아홉 탭(`Nexus`~`M11`)을 바로 엽니다(웹은 숫자키 `1~11`). `Tab`/`Shift+Tab`은 다음/이전 탭으로 전환합니다(Nexus의 채팅 입력 포커스와 M11 입력·모달 안에서는 각 화면의 `Tab` 동작을 유지). 탭의 `message`/알림(`테마: ega`, `설정 실패: …`, `스크린세이버 종료`, M11 안내)은 Settings 탭은 값 목록 아래, 페이지·Macros·M11·Storage는 하단/상태 안내 줄에, Nexus는 상태표시줄에 보입니다.
 - 좌표와 테마는 활성 탭과 무관하게 고정됩니다(활성 `[label]`과 비활성 ` label `은 같은 폭). 스크린세이버(코드레인)는 앱 쉘 없이 전체 화면으로 그립니다.
 
 ### Nexus (음성 HUD + 채팅)
 
 - 화면 대부분이 음성 HUD입니다. 코드 레인·중앙 뉴럴 오브·음성 상태(`IDLE`/`LISTENING`/`PROCESSING`)를 보여 줍니다. VUI 아래쪽에는 스크린세이버 전용 키 안내를 그리지 않고, 채팅 입력줄 오른쪽의 `[클릭] 채팅 포커스 · [m] 모니터 · [r] 레인` 힌트가 키 안내를 맡습니다.
-- 채팅창은 입력 포커스가 있을 때만 펼쳐 보이고, 바깥 클릭 등으로 포커스가 풀리면 1줄 바(기존 최소화 상태)로 자동 접힙니다. 1줄 바 클릭·`Tab`·`Enter`·`/`로 포커스를 잡으면 다시 펼쳐집니다. 제목줄의 `[_]`/`[□]` 버튼으로도 접고 펼칠 수 있고, 접히면 VUI가 화면 전체를 씁니다.
+- 채팅창은 입력 포커스가 있을 때만 펼쳐 보이고, 바깥 클릭 등으로 포커스가 풀리면 1줄 바(기존 최소화 상태)로 자동 접힙니다. 1줄 바 클릭·`Enter`·`/`로 포커스를 잡으면 다시 펼쳐집니다(`Tab`/`Shift+Tab`·숫자 `1`~`9`·`←`/`→`는 블러 상태에서 다른 탭과 같은 탭 전환, `q`는 Services 복귀). 제목줄의 `[_]`/`[□]` 버튼으로도 접고 펼칠 수 있고, 접히면 VUI가 화면 전체를 씁니다.
 - 채팅창 높이 조절: 채팅창 맨 윗줄 경계선(제목줄, `[_]` 버튼 3칸 제외)을 마우스로 드래그하면 높이가 실시간으로 바뀌고 버튼을 떼면 `tmp/tui-state.json`의 `chatHeight`에 저장됩니다 (추적 설정에 넣지 않음). 슬래시 명령 `/height <N>`·`/높이 <N>`(4줄 이상, 상단 VUI 최소 6줄 여유)은 즉시 적용·저장, `/height auto`·`/height reset`은 자동 높이(높이의 24%, 최소 5줄)로 되돌리고 `null`을 저장합니다. 웹 Nexus도 같은 명령과 경계선 마우스 드래그(상단 경계선을 잡고 위/아래로)와 `/api/frame?ch=<N>`·`POST /api/settings {"chatHeight": N}`을 지원합니다.
-- 채팅 입력란을 클릭하면 입력 포커스를 얻고, 채팅창 바깥(VUI)을 클릭하면 포커스가 풀리며 1줄 바로 접힙니다. 포커스가 풀린 상태에서는 `m`(Services 이동), `r`(코드레인 켜기/끄기), `←`/`→`(화면 전환)가 바로 동작합니다.
+- 채팅 입력란을 클릭하면 입력 포커스를 얻고, 채팅창 바깥(VUI)을 클릭하면 포커스가 풀리며 1줄 바로 접힙니다. 포커스가 풀린 상태에서는 `m`(Services 이동), `r`(코드레인 켜기/끄기), `←`/`→`·`Tab`/`Shift+Tab`·숫자 `1`~`9`(탭 전환), `q`(Services 복귀)가 바로 동작합니다. 포커스가 있을 때는 `Tab`이 포커스/접힘 토글이고 숫자·문자는 채팅 입력으로 들어갑니다.
 - 슬래시 명령: `/monitor`·`/mon`·`/모니터` → `Services` 탭, `/storage`·`/용량`(하위 호환 `/repo`·`/disk`·`/디스크`) → `Storage` 탭, `/rain`·`/레인` → 코드레인 켜기/끄기, `/sys`·`/리소스` → SYS 리소스 패널 접기/펼치기, `/theme`·`/테마 [이름]` → 테마 전환(이름 생략 시 목록), `/height`·`/높이 <N|auto|reset>` → 채팅창 높이 조절.
 - 보낸 메시지는 `core.send_agent_chat()`이 agent-bridge 채팅 API로 보내고 답장을 채팅창에 붙입니다. TUI와 웹이 같은 함수를 씁니다.
 - 최근 대화(최대 100줄)는 `tmp/nexus-chat.jsonl`에 영속 저장됩니다(`core_chat.py` 정본, 최대 200항목 유지·원자적 `os.replace` 기록·비밀값/토큰 마스킹). TUI 재기동이나 웹 페이지 새로고침·탭 전환 뒤에도 최근 대화가 이어집니다. 웹 조회는 `GET /api/chat?limit=<1..200>`(기본 100)입니다.
@@ -73,12 +73,12 @@
 
 - TUI와 웹이 같은 `tui_pages.page_items("reason", status)` 목록을 씁니다. `tools/silent-hub/core_reason.py`가 로컬 `reason-network`/`reason` 실행 파일을 찾아 로컬 MCP `list_team`(확인된 `status`·`unreachable`·`tier` 필드) 또는 `reason network who`를 `shell=False`·5초 타임아웃으로 실행하고 짧게 캐시합니다. 원격 OAuth와 1회용 회전형 `refresh_token`은 절대 호출하지 않습니다.
 - 장비/에이전트 이름·상태·`unreachable`·`push`/`pull`(tier)을 이름 열에 맞춰 정렬해 보여 줍니다. 확인된 필드만 그대로 표시하고, 없는 값은 `-`입니다(`유휴`/`작업중` 같은 전용 필드는 가정하지 않습니다).
-- 조작: `w`/`s`·`↑`/`↓` 선택, `Enter` 선택 항목 상세, `r` 새로고침, `Esc`/`q` 복귀. CLI가 없으면 크래시 없이 설치 안내를 보여 줍니다.
+- 조작: `w`/`s`·`↑`/`↓`·`j`/`k` 선택, `Enter` 선택 항목 상세, `r` 새로고침, `Esc`/`q` 복귀. CLI가 없으면 크래시 없이 설치 안내를 보여 줍니다.
 
 ### Phones (안드로이드 폰 연결)
 
 - TUI와 웹이 같은 `tui_pages.page_items()` 목록을 씁니다. `tools/silent-hub/core_scrcpy.py`가 `scrcpy/connect-scrcpy.ps1 -ListOnly`(Windows) 또는 `scrcpy/connect-scrcpy.sh --list`(macOS·Linux)를 `shell=False`와 검증된 시리얼 토큰으로만 실행해 발견된 폰을 보여 줍니다.
-- 조작: `w`/`s`·`↑`/`↓` 선택, `Space` 다중 선택 표시(`[x]`/`[ ]`), `Enter` 선택한 폰 연결(선택이 없으면 커서의 폰 하나), `a` 발견된 모든 폰 연결, `p` 무선 디버깅 페어링(`host:port 코드` 입력 후 `Enter`, `adb pair` 실행), `r` 목록 새로고침, `Esc`/`q` 복귀. 페어링 코드는 로그·파일에 남기지 않고 오류 메시지는 상태줄에 그대로 보여 줍니다. 웹은 같은 키를 `POST /api/page/action`으로 넘겨 공용 페이지 모델이 대상을 정합니다.
+- 조작: `w`/`s`·`↑`/`↓`·`j`/`k` 선택, `Space` 다중 선택 표시(`[x]`/`[ ]`), `Enter` 선택한 폰 연결(선택이 없으면 커서의 폰 하나), `a` 발견된 모든 폰 연결, `p` 무선 디버깅 페어링(`host:port 코드` 입력 후 `Enter`, `adb pair` 실행), `r` 목록 새로고침, `Esc`/`q` 복귀. 페어링 코드는 로그·파일에 남기지 않고 오류 메시지는 상태줄에 그대로 보여 줍니다. 웹은 같은 키를 `POST /api/page/action`으로 넘겨 공용 페이지 모델이 대상을 정합니다.
 - 폰이 없거나 `adb`가 설치되어 있지 않으면 안내 문구를 보여 주고, 실행 중에는 상태줄에 연결 결과를 표시합니다. 실제 폰 화면(scrcpy 창) 열기는 이 PC에 `adb`·`scrcpy`가 설치된 환경에서만 동작합니다.
 - 연결된 폰은 배터리 %, Android API 버전, Tailscale IP(`ip -4 addr show`에서 100.64.0.0/10 주소, secret-ok: CGNAT 범위)를 함께 보여 주고(읽지 못하거나 미연결이면 `-`), 목록에는 `[USB]`·`[무선]` 연결 방식이 붙습니다. 이 값은 짧게 캐시해 화면을 막지 않습니다.
 
@@ -116,12 +116,13 @@
 
 ### Macros (키보드 매크로 목록·미리보기)
 
-- TUI `Macros` 탭은 `macros.load_macros()`로 검증한 목록(이름·스텝 수·설명·`[secret]` 표시)과 검증 상태를 보여 줍니다. `j`/`k`·`↑`/`↓` 선택, `Enter` 선택 매크로 dry-run 미리보기(비밀값 미해석), `r` 다시 읽기, `a` 실제 키 입력은 `y` 확인 뒤에만 실행, `Esc`/`q` 복귀입니다.
+- TUI `Macros` 탭은 `macros.load_macros()`로 검증한 목록(이름·스텝 수·설명·`[secret]` 표시)과 검증 상태를 보여 줍니다. `W`/`S`·`↑`/`↓`·`j`/`k` 선택, `Enter` 선택 매크로 dry-run 미리보기(비밀값 미해석), `r` 다시 읽기, `a` 실제 키 입력은 `y` 확인 뒤에만 실행, `Esc`/`q` 복귀입니다.
 - 웹 `Macros` 탭은 같은 목록·검증 상태를 보여 주고 행마다 `미리보기` 버튼으로 dry-run trace(텍스트는 길이만, 비밀값은 `***`)를 표시합니다. 실제 키 입력 버튼은 `tray-config.json`의 `macros.webApply: true`일 때만 그려지고 2단계 confirm 뒤 `X-Silent-Tray-Action: macros-apply` 헤더로 실행합니다(기본은 꺼짐).
 - API: `GET /api/macros`(설정 검증 상태·목록 요약, 텍스트 값·비밀값·ref 없음)와 `POST /api/macros/<name>/run`(기본 dry-run, `apply:true`는 `webApply` 설정 + 인증 + 전용 헤더 3중 가드, Origin↔Host 검사). `monitor-server.py --macros-config <경로>`로 설정 파일을 지정합니다.
 
 ### Settings (통합 설정)
 
+- TUI `Settings` 탭은 `W`/`S`·`↑`/`↓`·`j`/`k`로 행을 고르고 `Enter`/`Space`로 테마·코드레인 기본값·음성 백엔드·화면 전환키를 바꿉니다(전환키 행에서는 새 키를 한 번 눌러 저장하고 캡처 중에는 `Tab`·화살표도 탭을 바꾸지 않습니다). `r`은 `tray-config.json` 값을 다시 읽고, `Esc`/`q`는 Services로 돌아갑니다.
 - 웹 `Settings` 탭은 `tray-config.json`을 단일 정본으로 다음을 편집합니다: **테마**(`crt-green`/`ega`/`codec`, `POST /api/theme` 또는 `POST /api/settings`), **음성 백엔드**(`builtin`/`glassist`, `GET`/`POST /api/voice`), **화면 전환키**(`tui.keybindings.prevView`/`nextView`), **저사양 모드 코드레인 기본값**(`tui.rain`), **인증(로그인/토큰/로그아웃)**.
 - 설정 읽기/저장 API는 `GET`/`POST /api/settings`입니다. 읽기는 `read_allowed(query)`(루프백 또는 토큰·쿠키·테일넷 인증), 저장은 `authenticated(query)`를 검증합니다. 저장은 `core.save_tui_settings()`가 값을 검증한 뒤 `tray-config.json`에 원자적 UTF-8(`.tmp` → `os.replace`)로 씁니다. 잘못된 테마·빈 전환키·불리언이 아닌 `rain`은 400이고 파일은 바뀌지 않습니다.
 - 구 GUI 모니터 탭의 음성 백엔드와 로그인/토큰 UI는 이 탭으로 그대로 옮겼습니다.

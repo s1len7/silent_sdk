@@ -341,17 +341,18 @@ class TuiWiringTest(unittest.TestCase):
         self.assertIn("def apply_view(view_name):", src)
         self.assertIn("view_switch_step(key, keybindings)", src)
         self.assertIn("nexus_allows_view_switch(nexus_focused, nexus_minimized)", src)
-        self.assertIn('core.step_view("nexus", step)', src)
+        self.assertIn('common_view_target(key, keybindings, "nexus", blocked=nexus_blocked)', src)
         self.assertIn('core.step_view("screensaver", step)', src)
         self.assertIn('cur_view = (page_view or ("storage" if storage_view', src)
-        self.assertIn('apply_view(core.step_view(cur_view, step))', src)
+        self.assertIn('target_view = common_view_target(key, keybindings, cur_view', src)
+        self.assertIn('apply_view(target_view)', src)
         # Storage는 독립 Storage 탭이고 ←/→는 11탭을 돈다(구 Monitor 별칭은 Services로)
         self.assertIn('APP_SHELL_VIEW_ALIASES', src)
         self.assertEqual([t["view"] for t in tui.APP_SHELL_TABS],
                          ["nexus", "services", "storage", "ssh", "tasks", "agents", "reason",
                           "scrcpy", "m11", "macros", "settings"])
         # repo_size 뷰: ←/→는 화면 전환, 폴더 이동은 Enter/l·Backspace/h 유지
-        self.assertIn('elif kl in ("enter", "l") and entries:', src)
+        self.assertIn('elif (is_control_key(key, "enter") or kl == "l") and entries:', src)
         self.assertIn('elif kl in ("h", "backspace") and repo_path_parts:', src)
 
     def test_run_tui_has_no_undrawn_art_plumbing(self):

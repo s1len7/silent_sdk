@@ -32,7 +32,7 @@ SETTINGS_ROWS = ("theme", "rain", "voice", "prevView", "nextView")
 def render_settings_frame(width=78, height=24, *, theme=None, theme_name=None,
                           rain=True, voice_backend="", keybindings=None, color=None,
                           selected=0, capture=None, message=""):
-    """TUI Settings 탭: j/k 선택, Enter/Space 변경 (저장은 core 정본 재사용).
+    """TUI Settings 탭: W/S·↑/↓·j/k 선택, Enter/Space 변경, r 새로고침, Esc/q Services.
 
     message가 있으면 값 목록 아래 안내 줄로 보여 준다(변경·실패 알림).
     """
@@ -53,7 +53,8 @@ def render_settings_frame(width=78, height=24, *, theme=None, theme_name=None,
     rows += [""]
     if message:
         rows.append(str(message))
-    rows.append("j/k 선택 · Enter/Space 변경" + (" · 새 키를 누르세요" if capture else ""))
+    rows.append("W/S·↑/↓·j/k 선택 · Enter/Space 변경 · r 새로고침 · Esc/q Services"
+                + (" · 새 키를 누르세요" if capture else ""))
     lines = [_box_rule("╭", "─", "╮", inner_w, color_on, border_code)]
     for row in rows:
         lines.append(_box_line(_clip(row, inner_w), inner_w, color_on, border_code))

@@ -232,7 +232,9 @@ class NumberKeyHintTest(TuiLoopHarness):
 
     def test_numeric_keys_switch_first_nine_tabs(self):
         src = (HERE / "tui.py").read_text(encoding="utf-8")
-        self.assertIn('key in "123456789"', src)
+        keys_src = (HERE / "tui_keys.py").read_text(encoding="utf-8")
+        self.assertIn("common_view_target(key, keybindings, cur_view", src)
+        self.assertIn('key in "123456789"', keys_src)
         frames = self._run_loop([("click", "services"), ("key", "9"), ("key", "2"),
                                  ("key", "q")])
         m11_frames = [f for f in frames if "M11 · WRITE" in f]

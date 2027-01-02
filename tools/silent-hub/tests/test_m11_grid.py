@@ -411,9 +411,11 @@ class M11KeyDecoderTest(unittest.TestCase):
         self.assertIsNone(tui.tab_view_step("alt+i"))
         # 탭 전환키는 M11에서도 그리드 이동에 가려지지 않는다(좌우 화살표만 그리드 우선).
         src = (HERE / "tui.py").read_text(encoding="utf-8")
-        self.assertIn("step = tab_view_step(key)", src)
+        keys_src = (HERE / "tui_keys.py").read_text(encoding="utf-8")
+        self.assertIn("target_view = common_view_target(key, keybindings, cur_view", src)
         self.assertIn('if action == "find":', src)
-        self.assertIn('key in "123456789"', src)
+        self.assertIn("step = tab_view_step(key)", keys_src)
+        self.assertIn('key in "123456789"', keys_src)
 
 
 class M11GridWiringTest(unittest.TestCase):
@@ -431,10 +433,10 @@ class M11GridWiringTest(unittest.TestCase):
         for needle in (
             "normalize_m11_key", "m11_display_items", "m11_grid_move", "m11_drive_step",
             "m11_help_lines", "m11_roots_match", "_sync_m11_isig", "termios.ISIG",
-            'if m11_view and key in ("left", "right"):',
+            "m11_grid=m11_view", "common_view_target",
             'key in ("[", "]")', 'action == "quit"', 'action == "help"',
             'if entry.get("is_drive"):', 'switch_m11_root(chosen=entry.get("root_path"))',
-            "root_gen", 'key in "123456789"',
+            "root_gen", "common_view_target",
         ):
             self.assertIn(needle, src, needle)
 

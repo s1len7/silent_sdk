@@ -36,7 +36,7 @@ from tui_style import (
 # --- Nexus 채팅 패널 문구·슬래시 명령 ---
 NEXUS_CHAT_TITLE = " silent-hub chat "
 NEXUS_CHAT_TITLE_MIN = " silent-hub chat · 최소화 "
-NEXUS_CHAT_TITLE_MIN_HINT = " silent-hub chat · 최소화 ([□] 클릭/Tab 복원) "
+NEXUS_CHAT_TITLE_MIN_HINT = " silent-hub chat · 최소화 ([□] 클릭 복원) "
 NEXUS_MIN_BUTTON = "[_]"
 NEXUS_RESTORE_BUTTON = "[□]"
 NEXUS_MONITOR_COMMANDS = ("/monitor", "/mon", "/모니터")
@@ -593,7 +593,7 @@ def nexus_handle_key(key, chat_input, minimized, focused, width, height, mx=0, m
     """Nexus 키 입력 하나를 처리한 결과(상태 전이·명령·추가할 로그)를 돌려준다.
 
     포커스가 있으면 타이핑·백스페이스·Enter(채팅/슬래시 명령)를,
-    포커스가 없으면(최소화 포함) 단축키 m(모니터 화면)·r(코드레인 토글)만 받는다.
+    포커스가 없으면(최소화 포함) 공통 탭 전환은 호출부가 처리하고, 여기서는 단축키 m(모니터 화면)·r(코드레인 토글)·q(Services 복귀)와 Enter·/(포커스)를 받는다.
     슬래시 명령 /storage·/용량(및 하위 호환 /repo·/disk·/디스크)은 command="repo_size"(저장소 용량 화면)를,
     /sys·/리소스는 command="sys"(SYS 리소스 패널 접기/펼치기)를 돌려준다.
     SYS 패널 [_]/[□] 클릭은 sys_minimized를 뒤집는다.
@@ -616,7 +616,10 @@ def nexus_handle_key(key, chat_input, minimized, focused, width, height, mx=0, m
         res["minimized"], res["focused"] = nexus_apply_input(
             key, eff_min, eff_focused, width, height, mx, my)
     elif not eff_focused:
-        if normalize_hotkey(key) == "m":
+        if normalize_hotkey(key) == "q":
+            # 블러(1줄 바) 상태의 q는 다른 탭과 같은 뒤로/종료 공통 키다(포커스 중에는 채팅 문자 입력).
+            res["command"] = "exit"
+        elif normalize_hotkey(key) == "m":
             res["command"] = "monitor"
         elif normalize_hotkey(key) == "r":
             res["command"] = "rain"

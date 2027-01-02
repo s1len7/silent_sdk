@@ -332,12 +332,12 @@ class M11Phase1WiringTest(unittest.TestCase):
         for needle in ("m11_quick_jump", "m11_select_all", "m11_invert_selection",
                        "m11_toggle_reverse", "switch_m11_root", "open_m11_preview",
                        "m11_ext[\"preview\"]", "key in (\"[\", \"]\")",
-                       "key == \"/\"", "key in (\"\\x0c\", \"ctrl+l\")"):
+                       'is_control_key(key, "search")', "key in (\"\\x0c\", \"ctrl+l\")"):
             self.assertIn(needle, src, needle)
         # 기존 내비게이션 키가 그대로 남아 있다
-        for needle in ("kl == \"t\"", "kl == \"x\"", "kl == \"r\"", "kl == \"b\"",
-                       "kl in (\"h\", \"backspace\")", "kl in (\"enter\", \"l\")",
-                       "key == \" \"", "kl == \"q\""):
+        for needle in ("kl == \"t\"", "kl == \"x\"", 'is_control_key(key, "refresh")', "kl == \"b\"",
+                       "kl in (\"h\", \"backspace\")", 'is_control_key(key, "enter") or kl == "l"',
+                       "key == \" \"", "is_back_or_quit(key)"):
             self.assertIn(needle, src, needle)
 
     def test_web_page_and_js_wire_phase1(self):

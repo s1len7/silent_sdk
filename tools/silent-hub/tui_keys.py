@@ -1,4 +1,4 @@
-# TUI 키보드 입력 규칙: 두벌식 한글 자모 ↔ 물리 키 매핑, 화면 전환키 판정.
+# TUI 키보드 입력 규칙: 두벌식 한글 자모 ↔ 물리 키 매핑, 공통 제어키 정본 판정.
 
 
 from __future__ import annotations
@@ -70,8 +70,9 @@ def tab_view_step(key):
     return None
 
 
-# 목록 이동 공통 규칙: WASD·방향키·한글 자모(ㅈㅁㄴㅇ)를 같은 방향으로 본다.
+# 목록 이동 공통 규칙: WASD·방향키·j/k·한글 자모(ㅈㅁㄴㅇ·ㅓㅏ)를 같은 방향으로 본다.
 _NAV_KEYS = {"w": "up", "a": "left", "s": "down", "d": "right",
+             "j": "down", "k": "up",
              "up": "up", "down": "down", "left": "left", "right": "right"}
 
 
@@ -81,6 +82,83 @@ def nav_direction(key):
 
 
 def list_step(key):
-    """목록 선택 이동량: 위 -1, 아래 +1, 그 외 0. (W/S·방향키·ㅈ/ㄴ 공통)"""
+    """목록 선택 이동량: 위 -1, 아래 +1, 그 외 0. (W/S·↑/↓·j/k·방향키·ㅈ/ㄴ·ㅓ/ㅏ 공통)"""
     direction = nav_direction(key)
     return -1 if direction == "up" else 1 if direction == "down" else 0
+
+
+# 공통 제어키 정본 표. 모든 탭이 같은 뜻으로 쓰는 키를 한 곳에 모은다(값은 _canonical_key 기준).
+# 이동은 nav_direction/list_step, 탭 전환은 view_switch_step/tab_view_step/tab_digit_index,
+# 실행·새로고침·뒤로·종료·검색은 control_action/is_control_key가 이 표를 읽는다.
+CONTROL_KEYS = {
+    "up": ("w", "k", "up"),
+    "down": ("s", "j", "down"),
+    "enter": ("enter",),
+    "refresh": ("r",),
+    "back": ("esc",),
+    "quit": ("q",),
+    "search": ("/",),
+}
+
+
+def control_action(key):
+    """공통 제어키 하나를 논리 동작으로 판정한다.
+
+    반환: "up" | "down" | "enter" | "refresh" | "back" | "quit" | "search" | None.
+    """
+    pressed = _canonical_key(key)
+    if not pressed:
+        return None
+    step = list_step(key)
+    if step:
+        return "up" if step < 0 else "down"
+    for action in ("enter", "refresh", "back", "quit", "search"):
+        if pressed in CONTROL_KEYS[action]:
+            return action
+    return None
+
+
+def is_control_key(key, action):
+    """키가 공통 제어키 정본 표의 action(enter·refresh·back·quit·search)인지 판정한다."""
+    pressed = _canonical_key(key)
+    return bool(pressed) and pressed in CONTROL_KEYS.get(action, ())
+
+
+def is_back_or_quit(key):
+    """뒤로/종료 공통 키(Esc 또는 q, 두벌식 ㅂ 포함)인지 판정한다."""
+    return control_action(key) in ("back", "quit")
+
+
+def tab_digit_index(key, count=None):
+    """숫자키 1~9를 0-based 탭 인덱스로 바꾼다. count를 주면 범위 밖은 None."""
+    if not (isinstance(key, str) and len(key) == 1 and key in "123456789"):
+        return None
+    idx = int(key) - 1
+    if count is not None and idx >= count:
+        return None
+    return idx
+
+
+def common_view_target(key, keybindings=None, current=None, *, m11_grid=False, blocked=False):
+    """탭 전환 공통 제어키(화면 전환키·Tab/Shift+Tab·숫자 1~9)를 한 곳에서 판정한다.
+
+    반환: 전환할 view 이름 | None. blocked=True면 어떤 탭 전환키도 가로채지 않는다
+    (텍스트 입력·모달·페어링 입력 상태 보존). current가 없고 전환 스텝이면 None.
+    """
+    if blocked:
+        return None
+    step = view_switch_step(key, keybindings)
+    if m11_grid and _canonical_key(key) in ("left", "right"):
+        # M11 탭에서는 ←/→가 탭 전환보다 그리드 열 이동을 우선한다.
+        # 탭 전환은 Shift+←/→, Tab/Shift+Tab 또는 숫자키로 한다.
+        step = None
+    if step is None:
+        tab_step = tab_view_step(key)
+        if tab_step is not None:
+            step = tab_step
+    if step is not None:
+        return core.step_view(current, step) if current is not None else None
+    idx = tab_digit_index(key, len(core.VIEW_ORDER))
+    if idx is not None:
+        return core.VIEW_ORDER[idx]
+    return None

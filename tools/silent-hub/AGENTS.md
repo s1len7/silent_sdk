@@ -36,8 +36,8 @@ README는 비개발자 표현으로 쓰고, 기술적인 내용은 이 문서에
 ## 화면 전환키
 
 - TUI·웹 공통 화면 전환키는 `tray-config.json`의 `tui.keybindings`(`prevView`/`nextView`, 기본 `left`/`right`)가 단일 정본이다. `core.load_tui_keybindings()`가 기본값과 병합해 읽고(TUI `run_tui`와 웹 `web/tui_page.py` → `SS.keybindings`), 잘못된 설정은 기본값으로 폴백한다.
-- TUI는 `core.VIEW_ORDER` 순서로 순환한다. `←`/`→`(설정 키)와 함께 `Tab`/`Shift+Tab`이 다음/이전 탭 전환이다(Nexus 채팅 포커스와 M11 입력·모달 안에서는 각 화면의 `Tab` 동작 유지). Nexus 채팅 입력란 포커스 중(`nexus_focused and not nexus_minimized`)에는 방향키를 빼앗지 않고, 포커스가 없으면 채팅창이 1줄 바로 자동 접힌다(1줄 바 클릭·`Tab`·`Enter`·`/`로 펼침+포커스). `Storage` 탭의 폴더 진입·상위 이동은 `Enter`/`l`, `Backspace`/`h`로 유지한다. `Services` 탭은 구 `Monitor`의 키(`/` 필터·`l` 로그 꼬리·`u` 업데이트·`d` Storage 이동·`Space`/`m` 스크린세이버·`Esc`/`q` 종료)를 흡수하고, 다른 탭의 `Esc`/`q`는 `Services`로 돌아온다.
-- 웹은 상단 탭(`data-view`)을 같은 설정 키로 순환 전환하며 `<input>`/`<textarea>` 포커스 중에는 가로채지 않는다. TUI `M11` 탭에서는 `←`/`→`가 탭 전환보다 그리드 열 이동을 우선 처리하고(탭 전환은 `Shift+←`/`→`, `Tab`/`Shift+Tab`, 숫자키), `↑`/`↓`·`Home`/`End`/`PgUp`/`PgDn`·`Enter`·`Backspace` 등 M11 파일 탐색 키를 먼저 처리한다. 웹 `M11` 탭에서는 `Tab`(패널 전환)·`↑`/`↓`·`Enter`·`Backspace` 등 M11 파일 탐색 키를 먼저 처리한다.
+- TUI 공통 제어키의 정본은 `tui_keys.py`(`CONTROL_KEYS`·`view_switch_step`·`tab_view_step`·`tab_digit_index`·`list_step`·`is_control_key`·`is_back_or_quit`·`common_view_target`)이고, 모든 탭이 이 표 하나를 읽는다. 탭 전환은 `core.VIEW_ORDER` 순서로 `←`/`→`(설정 키)·`Tab`/`Shift+Tab`·숫자 `1`~`9`(앞의 9탭)이고, 목록 이동은 `W`/`S`·`↑`/`↓`·`j`/`k`(두벌식 자모 포함), 실행 `Enter`, 새로고침 `r`, 뒤로/종료 `Esc`/`q`(Services에서는 종료, 다른 탭은 Services로 복귀)다. `r`는 자동 폴링이 없는 `Storage`·`M11`·`Macros`·`Settings`에서도 그 탭의 내용을 다시 읽는다(Settings는 `tray-config.json`의 테마·코드레인·음성·전환키 재읽기). 텍스트 입력·모달 상태(Settings 키 캡처, `Phones` 페어링 입력, M11 작업·에이전트·미리보기·도움말·찾기, Services 필터, Nexus 채팅 포커스)에서는 `common_view_target(blocked=True)`로 공통 탭 전환키를 가로채지 않는다. Nexus 채팅 입력란 포커스 중(`nexus_focused and not nexus_minimized`)에는 방향키·숫자·`Tab`(포커스/접힘 토글)·문자를 입력에 쓰고, 포커스가 없으면 채팅창이 1줄 바로 자동 접힌다(1줄 바 클릭·`Enter`·`/`로 펼침+포커스, 블러 상태에서는 다른 탭과 같이 `Tab`/`Shift+Tab`·숫자키·화살표로 탭 전환, `q`로 Services 복귀). `Storage` 탭의 폴더 진입·상위 이동은 `Enter`/`l`, `Backspace`/`h`로 유지한다. `Services` 탭은 구 `Monitor`의 키(`/` 필터·`l` 로그 꼬리·`u` 업데이트·`d` Storage 이동·`Space`/`m` 스크린세이버·`Esc`/`q` 종료)를 흡수한다.
+- 웹은 상단 탭(`data-view`)을 같은 설정 키로 순환 전환하며 `<input>`/`<textarea>` 포커스 중에는 가로채지 않는다. TUI `M11` 탭에서는 `←`/`→`가 탭 전환보다 그리드 열 이동을 우선 처리하고(탭 전환은 `Shift+←`/`→`, `Tab`/`Shift+Tab`, 숫자키), `↑`/`↓`·`Home`/`End`/`PgUp`/`PgDn`·`Enter`·`Backspace` 등 M11 파일 탐색 키를 먼저 처리한다. M11은 예외로 `q`가 빠른 찾기 문자이고 영문자 입력이 빠른 찾기라 `W`/`S`를 이동에 쓰지 않는다(행 이동은 `↑`/`↓`·`j`/`k`, 폴더·상위 이동은 `Enter`/`l`·`Backspace`/`h`). M11 작업 모달·에이전트 프롬프트·결과 오버레이·미리보기·도움말·찾기 입력 중에는 `Tab`·화살표·숫자키가 탭을 바꾸지 않는다(에이전트 프롬프트의 `Tab`은 별칭 순환). 웹 `M11` 탭에서는 `Tab`(패널 전환)·`↑`/`↓`·`Enter`·`Backspace` 등 M11 파일 탐색 키를 먼저 처리한다.
 
 ## Reason 탭 (Reason Network 연결 상태)
 
@@ -59,12 +59,14 @@ README는 비개발자 표현으로 쓰고, 기술적인 내용은 이 문서에
 ## Macros 탭 (키보드 매크로)
 
 - `Macros` 탭(`tui_macros.py`·`web/page_macros.js`)은 `macros.py`의 `load_macros`·`validate_macro`·`run_macro`·`list_summary`·`load_summary`·`public_trace`를 그대로 쓰고 매크로 파싱·실행 로직을 다시 구현하지 않는다.
+- TUI `Macros` 탭 키: `W`/`S`·`↑`/`↓`·`j`/`k` 선택, `Enter` dry-run 미리보기, `r` 다시 읽기, `a`→`y` 실제 입력, `Esc`/`q` Services 복귀.
 - 기본 동작은 dry-run 미리보기다(`run_macro(..., apply=False)`, 비밀값 미해석·부작용 없음). 실제 키 입력은 명시적 확인 뒤에만 한다 — 웹은 `tray-config.json` `macros.webApply: true` + 2단계 confirm + `X-Silent-Tray-Action: macros-apply` 헤더, TUI는 `a` → `y` 확인.
 - `GET /api/macros`는 설정 검증 상태와 요약만 돌려주고 텍스트 값·비밀값·`secret_ref`를 싣지 않는다. `POST /api/macros/<name>/run`은 `Origin`↔`Host` 검사 → 인증(`apply`는 `authenticated`, dry-run은 `read_allowed`) → apply 3중 가드 → 설정 로드 순으로 처리한다. trace의 secret 스텝은 `public_trace`로 `length`를 빼고 `value:"***"`만 남긴다.
 
 ## Settings 탭
 
 - `Settings` 탭은 `tray-config.json`을 단일 정본으로 테마(`tui.theme`)·음성 백엔드(`voice.backend`)·화면 전환키(`tui.keybindings`)·저사양 코드레인 기본값(`tui.rain`)·인증(로그인/토큰)을 한곳에서 편집한다.
+- TUI `Settings` 탭 키: `W`/`S`·`↑`/`↓`·`j`/`k` 행 선택, `Enter`/`Space` 값 변경(전환키 행은 새 키 캡처 — 캡처 중에는 화살표·`Tab`도 탭 전환으로 새지 않고 새 바인딩으로 저장), `r` `tray-config.json` 재읽기, `Esc`/`q` Services 복귀.
 - `GET /api/settings`는 `read_allowed(query)`, `POST /api/settings`는 `authenticated(query)`를 검증한다. 저장은 `core.save_tui_settings()`가 검증 후 `_save_raw_config()`로 원자적 UTF-8(`.tmp` → `os.replace`) 저장하며, 잘못된 값은 400이고 파일을 바꾸지 않는다. 테마·전환키·`rain`의 읽기/쓰기 정본은 `core_tui_settings.py` 한 곳이다.
 
 ## Phones 탭 (안드로이드 폰 연결·scrcpy)
@@ -72,7 +74,7 @@ README는 비개발자 표현으로 쓰고, 기술적인 내용은 이 문서에
 - `Phones` 탭(`view` 이름 `scrcpy`)은 `tui_pages.page_items("scrcpy", status)` 항목 모델 하나를 TUI와 웹이 공유한다. 폰 목록은 `core_scrcpy.py`가 `scrcpy/connect-scrcpy.ps1 -ListOnly`(Windows) 또는 `scrcpy/connect-scrcpy.sh --list`(macOS·Linux)를 `shell=False` argv(`build_command`)로 실행해 JSON을 파싱하고, 5초 캐시(`scrcpy_cached_list`)를 프레임이 읽는다. 시리얼 토큰은 `SERIAL_RE`로 검증하고 연결은 `scrcpy_start_connect`로 배경 실행한다.
 - 연결된 폰에는 `adb -s <adbTarget> shell getprop ro.build.version.sdk`(Android API)와 `dumpsys battery`(배터리 %), `ip -4 addr show`(Tailscale 100.64.0.0/10 IPv4, secret-ok: CGNAT 범위)를 `shell=False`·2.5초 타임아웃(`DETAIL_TIMEOUT_SECONDS`)으로 읽어 `api`·`battery`·`tailscaleIp`로 싣는다(실패·adb 없음·미연결은 `None`→`-`). `ip` 출력이 막혔거나 CGNAT 주소가 없으면 `tailscale status --json` peer 목록(`HostName`·`DNSName`)을 기기명 후보(`device_name` 인자·`settings get global device_name`·`getprop ro.product.model`)과 정규화 비교해 `tailscaleIp`를 찾는다(`parse_tailscale_peers`·`match_tailscale_peer_ip`, 미매칭은 `None`→`-`). 상세 읽기는 30초 캐시(`DETAIL_CACHE_SECONDS`)라 5초 목록 갱신마다 adb를 호출하지 않고, 목록 갱신 배경 스레드에서만 수행해 UI를 막지 않는다. 연결 방식은 기존 `kind`(`USB`/`무선`) 표기를 유지한다.
 - 무선 디버깅 페어링: `Phones` 탭에서 `p`를 누르면 `host:port 코드` 입력 모드가 되고 `Enter`로 `core.scrcpy_start_pair`(`adb pair <host>:<port> <code>`, `shell=False`)를 배경 실행한다. 코드는 6자리 숫자만 허용(`validate_pair_code`)하고, 상태·메시지·로그·파일 어디에도 남기지 않으며 adb 출력에 섞여 나오면 `***`로 가린다. 오류는 상태줄에 그대로 보여 준다. 웹은 같은 `p` 키로 입력받아 `POST /api/page/action` `{view:"scrcpy", key:"pair", target, code}` → `core.scrcpy_start_pair`로 넘긴다. 성공한 페어링의 대상 `host:port`만 `save_last_pair_target`이 작은 런타임 상태 파일 `tmp/scrcpy-pair.json`(`{"lastPairTarget": ...}`, `load_last_pair_target`으로 검증 조회)에 원자적으로 기록한다. 6자리 코드는 이 파일에도 남기지 않는다. Phones 페어링 입력칸을 열 때(TUI `p`는 `tui.py` `pair_input_default()`, 웹은 프레임 메타 `pairTarget`을 `prompt` 기본값으로 사용) 이 마지막 성공 대상만 미리 채우고, 6자리 코드는 미리 채우지 않는다.
-- 키는 `Space`(다중 선택 표시 `[x]`/`[ ]`), `Enter`(선택 폰 연결, 없으면 커서 폰), `a`(전체 연결), `p`(무선 페어링), `r`(목록 새로고침)이고 해석은 `tui_pages.handle_page_key` 한 곳이 맡는다. 웹은 같은 키를 `POST /api/page/action`(`_origin_ok()` 403 → `authenticated(query)` 401 → `tui_page.page_action_payload`)으로 넘기고, 다중 선택 표시는 `chk=` 쿼리로 프레임에 전달한다. 웹 JS에 연결 로직을 따로 두지 않는다.
+- 키는 `W`/`S`·`↑`/`↓`·`j`/`k`(선택 이동), `Space`(다중 선택 표시 `[x]`/`[ ]`), `Enter`(선택 폰 연결, 없으면 커서 폰), `a`(전체 연결), `p`(무선 페어링), `r`(목록 새로고침), `Esc`/`q`(Services 복귀)이고 해석은 `tui_pages.handle_page_key` 한 곳이 맡는다. 페어링 입력 중에는 `Tab`·숫자·화살표가 탭 전환으로 새지 않는다. 웹은 같은 키를 `POST /api/page/action`(`_origin_ok()` 403 → `authenticated(query)` 401 → `tui_page.page_action_payload`)으로 넘기고, 다중 선택 표시는 `chk=` 쿼리로 프레임에 전달한다. 웹 JS에 연결 로직을 따로 두지 않는다.
 
 ## Windows Sandbox 실행
 

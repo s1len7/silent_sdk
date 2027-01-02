@@ -127,10 +127,10 @@ def render_repo_size_frame(
     while len(lines) < height - 2:
         lines.append("")
     lines.append("─" * inner_w)
-    if inner_w >= 104:
-        hint = " [↑↓/jk] 이동  [Enter/l] 열기  [Bksp/h] 상위  [←→] 화면  [g] .git  [t] 정렬  [r] 스캔  [Esc/q] Services"
+    if inner_w >= 107:
+        hint = " [W/S·↑↓·jk] 이동  [Enter/l] 열기  [Bksp/h] 상위  [←→] 화면  [g] .git  [t] 정렬  [r] 스캔  [Esc/q] Services"
     elif inner_w >= 86:
-        hint = " [↑↓/jk] 이동 [Enter/l] 열기 [Bksp/h] 상위 [g] .git [t] 정렬 [r] 스캔 [Esc/q] Services"
+        hint = " [W/S·↑↓·jk] 이동 [Enter] 열기 [Bksp] 상위 [g] .git [t] 정렬 [r] 스캔 [Esc/q] Services"
     else:
         hint = "[↑↓] 이동 [Enter] 열기 [Bksp] 상위 [g] .git [t] 정렬 [r] 스캔 [Esc/q] Services"
     lines.append(_clip(message or hint, inner_w))
