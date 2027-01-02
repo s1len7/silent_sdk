@@ -1,6 +1,7 @@
 # 공용 코어 버전·업데이트 — git CalVer 버전 조회와 안전한 fast-forward 자동 업데이트.
 # silent-log-exception: CLI 출력·오류 표시는 print 사용
 # Python standard library only. core.py가 모든 공개/비공개 이름을 재수출한다.
+import importlib.util
 import os
 import subprocess
 import sys
@@ -98,89 +99,27 @@ def check_update(target_dir=None, fetch=False, running_commit=None):
     }
 
 
+
+def _load_safe_pull():
+    """자동 pull 정본 safe_pull.py를 불러온다. 트레이·webhook 수신기와 같은 구현을 쓴다."""
+    here = os.path.dirname(os.path.abspath(__file__))
+    path = os.path.join(here, "safe_pull.py")
+    spec = importlib.util.spec_from_file_location("silent_hub_safe_pull", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
 def apply_update(target_dir=None, dry_run=False):
-    """Safely fast-forward pull origin/main for target_dir if working tree is clean."""
+    """safe_pull 정본으로 origin/main을 fast-forward pull한다.
+
+    로컬 변경이 들어올 변경과 겹치지 않으면 그대로 두고, 겹치면 보관·복원한다.
+    복원 충돌이면 원래 상태로 되돌리고 ok=False로 보고한다.
+    """
     directory = os.path.abspath(target_dir or _core().HERE)
     before = _read_git_version(directory)
-    kwargs = {
-        "capture_output": True,
-        "text": True,
-        "timeout": 20,
-        "cwd": directory,
-    }
-    if os.name == "nt":
-        kwargs["creationflags"] = 0x08000000
     try:
-        st = subprocess.run(["git", "status", "--porcelain", "--", "."], **kwargs)
-        if st.returncode != 0:
-            return {
-                "ok": False,
-                "updated": False,
-                "restart_needed": False,
-                "before": before,
-                "after": before,
-                "message": (st.stderr or st.stdout).strip()[:200] or "git status failed",
-            }
-        has_local_changes = bool(st.stdout.strip())
-        if dry_run:
-            return {
-                "ok": True,
-                "updated": False,
-                "restart_needed": False,
-                "before": before,
-                "after": before,
-                "message": "dry-run: dirty working tree (would stash -> pull -> pop)" if has_local_changes else "dry-run: clean working tree",
-            }
-        stashed = False
-        if has_local_changes:
-            sp = subprocess.run(
-                ["git", "stash", "push", "--include-untracked", "-m", "silent-hub-auto-update"],
-                **kwargs,
-            )
-            if sp.returncode != 0:
-                return {
-                    "ok": False,
-                    "updated": False,
-                    "restart_needed": False,
-                    "before": before,
-                    "after": before,
-                    "message": (sp.stderr or sp.stdout).strip()[:200] or "git stash failed",
-                }
-            stashed = True
-        pull = subprocess.run(["git", "pull", "--ff-only", "origin", "main"], **kwargs)
-        if pull.returncode != 0:
-            if stashed:
-                subprocess.run(["git", "stash", "pop"], **kwargs)
-            return {
-                "ok": False,
-                "updated": False,
-                "restart_needed": False,
-                "before": before,
-                "after": before,
-                "message": (pull.stderr or pull.stdout).strip()[:200] or "git pull failed",
-            }
-        if stashed:
-            pop = subprocess.run(["git", "stash", "pop"], **kwargs)
-            if pop.returncode != 0:
-                return {
-                    "ok": False,
-                    "updated": True,
-                    "restart_needed": False,
-                    "before": before,
-                    "after": get_version(directory, fresh=True),
-                    "message": "업데이트 후 로컬 변경 충돌이 발생했습니다. git stash에 안전하게 보관되어 있습니다.",
-                }
-        after = get_version(directory, fresh=True)
-        updated = bool(before["commit"] and after["commit"] and before["commit"] != after["commit"])
-        suffix = " (로컬 변경 자동 복원)" if stashed else ""
-        return {
-            "ok": True,
-            "updated": updated,
-            "restart_needed": updated,
-            "before": before,
-            "after": after,
-            "message": (f"업데이트 완료{suffix} ({before['label']} → {after['label']})" if updated else f"이미 최신 버전{suffix} ({after['label']})"),
-        }
+        report = _load_safe_pull().safe_pull(directory, apply=not dry_run)
     except Exception as err:
         return {
             "ok": False,
@@ -190,3 +129,40 @@ def apply_update(target_dir=None, dry_run=False):
             "after": before,
             "message": str(err)[:200],
         }
+    after = get_version(directory, fresh=True)
+    status = report.get("status", "error")
+    updated = bool(report.get("updated"))
+    # 재시작은 silent-hub 자체 버전이 바뀐 경우에만 필요하다.
+    restart_needed = bool(
+        updated
+        and before["commit"]
+        and after["commit"]
+        and before["commit"] != after["commit"]
+    )
+    if dry_run:
+        ok = status in ("behind", "up_to_date")
+        message = f"dry-run: {status} ({report.get('message', '')})"
+    elif status == "updated":
+        ok = True
+        suffix = " (로컬 변경 자동 복원)" if report.get("restored") else ""
+        message = f"업데이트 완료{suffix} ({before['label']} → {after['label']})"
+    elif status == "up_to_date":
+        ok = True
+        message = f"이미 최신 버전 ({after['label']})"
+    elif status == "conflict":
+        ok = False
+        message = "로컬 변경이 들어올 변경과 충돌해 원래 상태로 되돌렸습니다. 로컬 변경은 그대로 있습니다."
+    else:
+        ok = False
+        message = str(report.get("message") or status)[:200]
+    return {
+        "ok": ok,
+        "updated": updated,
+        "restart_needed": restart_needed,
+        "before": before,
+        "after": after,
+        "status": status,
+        "dirty": bool(report.get("dirty")),
+        "overlap_files": report.get("overlap_files", []),
+        "message": message,
+    }

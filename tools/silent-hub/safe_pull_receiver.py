@@ -252,12 +252,18 @@ def process_request(method, raw_path, headers, body, config):
             "before": report.get("before") if isinstance(report, dict) else None,
             "after": report.get("after") if isinstance(report, dict) else None,
             "behind": report.get("behind") if isinstance(report, dict) else None,
+            "dirty": report.get("dirty") if isinstance(report, dict) else None,
+            "overlap": len(report.get("overlap_files") or []) if isinstance(report, dict) else None,
+            "stashed": report.get("stashed") if isinstance(report, dict) else None,
+            "restored": report.get("restored") if isinstance(report, dict) else None,
             "message": report.get("message") if isinstance(report, dict) else None,
         },
-        "error" if status == "error" else "info",
+        "error" if status == "error" else "warn" if status == "conflict" else "info",
     )
     if status == "error":
         return 500, {"ok": False, "error": "safe_pull_error", "result": report}, {}
+    if status == "conflict":
+        return 409, {"ok": False, "error": "safe_pull_conflict", "result": report}, {}
     return 200, {"ok": True, "result": report}, {}
 
 

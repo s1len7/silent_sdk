@@ -1,10 +1,10 @@
 """safe_pull.py 안전 문 회귀 테스트.
 
-진짜 임시 git 저장소(bare origin + seed + local clone)를 만들어 네 가지 경우를 확인한다.
+진짜 임시 git 저장소(bare origin + seed + local clone)를 만들어 확인한다.
 - 깨끗하게 뒤처짐: --apply면 fast-forward로 당기고, 기본은 미리보기만 한다.
-- 더러운 작업 트리: 거부하고 HEAD를 건드리지 않는다.
+- 로컬 변경이 겹치지 않음: 그대로 둔 채 pull한다. 이미 최신이면 dirty여도 up_to_date다.
+- 로컬 변경이 겹침: 보관·pull·복원하고, 복원 충돌이면 원래 상태로 되돌린다.
 - 앞서 있음/갈라짐: 거부하고 병합·리베이스하지 않는다.
-- 이미 최신: 아무것도 바꾸지 않는다.
 """
 import importlib.util
 import json
@@ -68,8 +68,8 @@ class SafePullTest(unittest.TestCase):
     def tearDown(self):
         self._tmp.cleanup()
 
-    def _advance_origin(self, text):
-        (self.seed / "a.txt").write_text(text, encoding="utf-8")
+    def _advance_origin(self, text, name="a.txt"):
+        (self.seed / name).write_text(text, encoding="utf-8")
         git(self.seed, "add", "-A")
         git(self.seed, "commit", "-m", f"origin {text.strip()}")
         git(self.seed, "push", "origin", "main")
@@ -103,29 +103,105 @@ class SafePullTest(unittest.TestCase):
         self.assertEqual(head_of(self.local), remote)
         self.assertEqual((self.local / "a.txt").read_text(encoding="utf-8"), "two\n")
 
-    def test_dirty_tree_is_refused_even_when_behind(self):
+    def test_dirty_non_overlapping_file_is_kept_and_pull_applies(self):
         before = head_of(self.local)
-        self._advance_origin("two\n")
-        (self.local / "a.txt").write_text("uncommitted local edit\n", encoding="utf-8")
+        remote = self._advance_origin("two\n")
+        (self.local / "scratch.txt").write_text("temp\n", encoding="utf-8")
+        (self.local / "b.txt").write_text("local only\n", encoding="utf-8")
 
         report = safe_pull_mod.safe_pull(str(self.local), branch="main", apply=True)
 
-        self.assertEqual(report["status"], "dirty")
-        self.assertFalse(report["updated"])
+        self.assertEqual(report["status"], "updated")
         self.assertTrue(report["dirty"])
+        self.assertEqual(report["overlap_files"], [])
+        self.assertFalse(report["stashed"])
+        self.assertEqual(report["before"], before)
+        self.assertEqual(report["after"], remote)
+        self.assertEqual((self.local / "a.txt").read_text(encoding="utf-8"), "two\n")
+        self.assertEqual((self.local / "scratch.txt").read_text(encoding="utf-8"), "temp\n")
+        self.assertEqual((self.local / "b.txt").read_text(encoding="utf-8"), "local only\n")
+
+    def test_dirty_overlapping_file_is_stashed_pulled_and_restored(self):
+        # 들어올 변경과 로컬 변경이 같은 파일의 다른 줄이면 보관·복원으로 합쳐진다.
+        (self.seed / "a.txt").write_text("one\nseed-line\n", encoding="utf-8")
+        git(self.seed, "add", "-A")
+        git(self.seed, "commit", "-m", "seed line")
+        git(self.seed, "push", "origin", "main")
+        git(self.local, "pull", "--ff-only", "origin", "main")
+        remote = self._advance_origin("one\nseed-line\nremote-tail\n")
+        (self.local / "a.txt").write_text("local-head\nseed-line\n", encoding="utf-8")
+
+        report = safe_pull_mod.safe_pull(str(self.local), branch="main", apply=True)
+
+        self.assertEqual(report["status"], "updated")
+        self.assertEqual(report["overlap_files"], ["a.txt"])
+        self.assertTrue(report["stashed"])
+        self.assertTrue(report["restored"])
+        self.assertEqual(head_of(self.local), remote)
+        self.assertEqual(
+            (self.local / "a.txt").read_text(encoding="utf-8"),
+            "local-head\nseed-line\nremote-tail\n",
+        )
+        self.assertEqual(git(self.local, "stash", "list").stdout, "")
+
+    def test_dirty_overlapping_conflict_rolls_back_and_restores_local_edit(self):
+        before = head_of(self.local)
+        self._advance_origin("two\n")
+        (self.local / "a.txt").write_text("uncommitted local edit\n", encoding="utf-8")
+        (self.local / "keep.txt").write_text("keep me\n", encoding="utf-8")
+
+        report = safe_pull_mod.safe_pull(str(self.local), branch="main", apply=True)
+
+        self.assertEqual(report["status"], "conflict")
+        self.assertFalse(report["updated"])
+        self.assertTrue(report["stashed"])
+        self.assertTrue(report["restored"])
         self.assertEqual(report["before"], before)
         self.assertEqual(report["after"], before)
         self.assertEqual(head_of(self.local), before)
-        self.assertEqual((self.local / "a.txt").read_text(encoding="utf-8"), "uncommitted local edit\n")
+        self.assertEqual(
+            (self.local / "a.txt").read_text(encoding="utf-8"),
+            "uncommitted local edit\n",
+        )
+        self.assertEqual((self.local / "keep.txt").read_text(encoding="utf-8"), "keep me\n")
+        self.assertEqual(git(self.local, "stash", "list").stdout, "")
 
-    def test_untracked_file_also_counts_as_dirty(self):
+    def test_untracked_file_overlapping_incoming_new_file_rolls_back(self):
+        before = head_of(self.local)
+        self._advance_origin("from remote\n", name="new.txt")
+        (self.local / "new.txt").write_text("local untracked\n", encoding="utf-8")
+
+        report = safe_pull_mod.safe_pull(str(self.local), branch="main", apply=True)
+
+        self.assertEqual(report["status"], "conflict")
+        self.assertEqual(head_of(self.local), before)
+        self.assertEqual(
+            (self.local / "new.txt").read_text(encoding="utf-8"), "local untracked\n"
+        )
+        self.assertEqual(git(self.local, "stash", "list").stdout, "")
+
+    def test_dirty_tree_already_up_to_date_reports_up_to_date(self):
         before = head_of(self.local)
         (self.local / "scratch.txt").write_text("temp\n", encoding="utf-8")
 
         report = safe_pull_mod.safe_pull(str(self.local), branch="main", apply=True)
 
+        self.assertEqual(report["status"], "up_to_date")
+        self.assertTrue(report["dirty"])
+        self.assertEqual(head_of(self.local), before)
+
+    def test_no_autostash_refuses_dirty_tree(self):
+        before = head_of(self.local)
+        self._advance_origin("two\n")
+        (self.local / "a.txt").write_text("dirty\n", encoding="utf-8")
+
+        report = safe_pull_mod.safe_pull(
+            str(self.local), branch="main", apply=True, autostash=False
+        )
+
         self.assertEqual(report["status"], "dirty")
         self.assertEqual(head_of(self.local), before)
+        self.assertEqual((self.local / "a.txt").read_text(encoding="utf-8"), "dirty\n")
 
     def test_ahead_is_refused_as_diverged(self):
         before = head_of(self.local)
@@ -183,7 +259,7 @@ class SafePullTest(unittest.TestCase):
         self.assertEqual(report["status"], "error")
         self.assertIn("not_a_git_repo", report["message"])
 
-    def test_cli_prints_json_and_exits_zero_for_dirty_and_one_for_error(self):
+    def test_cli_prints_json_and_exits_one_for_conflict_and_error(self):
         self._advance_origin("two\n")
         (self.local / "a.txt").write_text("dirty\n", encoding="utf-8")
 
@@ -193,8 +269,8 @@ class SafePullTest(unittest.TestCase):
             text=True,
             timeout=60,
         )
-        self.assertEqual(ok.returncode, 0)
-        self.assertEqual(json.loads(ok.stdout)["status"], "dirty")
+        self.assertEqual(ok.returncode, 1)
+        self.assertEqual(json.loads(ok.stdout)["status"], "conflict")
 
         plain = self.base / "plain"
         plain.mkdir()

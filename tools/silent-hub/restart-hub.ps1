@@ -10,6 +10,15 @@ $flag = Join-Path $repoRoot 'tmp\tray-exit.flag'
 New-Item -ItemType Directory -Force (Split-Path $flag) | Out-Null
 New-Item -ItemType File -Force $flag | Out-Null
 
+try { . (Join-Path $repoRoot 'tools\silent-log\silent-log.ps1') } catch { Write-Verbose $_.Exception.Message }
+function Write-RestartLog {
+    param([string]$Level, [string]$Msg)
+    try {
+        Write-LogfmtFile (Join-Path $repoRoot 'tmp\logs\restart-hub.log') $Level $Msg @{}
+    } catch { $null = $_ }
+}
+Write-RestartLog 'info' 'restart-started'
+
 function Test-TrayRunning {
     if ($taskName) {
         try {
@@ -73,8 +82,22 @@ $deadline = (Get-Date).AddSeconds(45)
 while ((Get-Date) -lt $deadline) {
     try {
         $r = Invoke-WebRequest -Uri "http://127.0.0.1:$port/api/status" -TimeoutSec 3 -UseBasicParsing
-        if ($r.StatusCode -eq 200) { Write-Host "[silent-hub] restarted, monitor OK"; exit 0 }
+        if ($r.StatusCode -eq 200) {
+            Write-RestartLog 'info' 'restart-ok'
+            Write-Host "[silent-hub] restarted, monitor OK"; exit 0
+        }
     } catch { Start-Sleep -Seconds 1 }
 }
+Write-RestartLog 'error' 'restart-monitor-timeout'
+try {
+    $queuePath = Join-Path $repoRoot 'tmp\tray-notice-queue.jsonl'
+    $notice = @{
+        title = 'silent-hub'
+        text  = '재시작 뒤 모니터가 45초 안에 응답하지 않았습니다. tmp/logs/restart-hub.log를 확인하세요.'
+        level = 'Error'
+    } | ConvertTo-Json -Compress
+    [System.IO.File]::AppendAllText($queuePath, $notice + "`n",
+        (New-Object System.Text.UTF8Encoding($false)))
+} catch { Write-Verbose $_.Exception.Message }
 Write-Host "[silent-hub] monitor did not respond within 45s"
 exit 1

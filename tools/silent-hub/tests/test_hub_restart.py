@@ -9,6 +9,9 @@
    아직 Running(또는 싱글톤 락 보유)일 때 `MultipleInstances=IgnoreNew`로
    무시되어 트레이가 영영 돌아오지 않던 경합.
 3. 종료 플래그가 `tools/silent-hub/tmp/`에 생겨 저장소 `tmp/` 규칙 밖이던 문제.
+4. 트레이 자신이 예약 작업 Job 안에 있어 breakaway가 거부(win32=5)되고
+   자식 도우미가 트레이 종료와 함께 죽던 문제. 도우미는 별도 예약
+   작업(silent-hub-restart)으로 띄우고, 시작 실패 시 트레이를 종료하지 않는다.
 """
 import sys
 import unittest
@@ -84,31 +87,38 @@ class HubRestartTest(unittest.TestCase):
         self.assertIn(flag_line, hub)
         self.assertIn("$repoRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)", hub)
 
-    def test_tray_relaunch_breaks_away_from_child_job(self):
-        # 메뉴 재시작 도우미가 트레이 Child Job Object 안에 남면 KILL_ON_JOB_CLOSE가
-        # 트레이 종료와 함께 도우미를 죽여 "꺼지고 안 켜지는" 증상이 난다.
+    def test_tray_relaunch_runs_helper_via_restart_task(self):
+        # 트레이 자신은 예약 작업 Job 안에 있어 CREATE_BREAKAWAY_FROM_JOB이
+        # 거부되고(win32=5 실측), 자식 도우미는 트레이 종료와 함께 죽는다.
+        # 도우미는 별도 예약 작업(silent-hub-restart)으로 띄워야 하고,
+        # 시작 실패 시 호출부가 트레이를 종료하지 않아야 한다.
         tray = _read(TRAY_SCRIPT)
-        self.assertIn("function Invoke-HubRelaunchProcess", tray)
-        self.assertIn("if (-not ('SilentHub.Breakaway' -as [type]))", tray)
-        self.assertEqual(tray.count("class Breakaway"), 1)
-        self.assertIn("CREATE_BREAKAWAY_FROM_JOB (0x01000000) | CREATE_NO_WINDOW (0x08000000)", tray)
-        self.assertIn("const uint flags = 0x01000000u | 0x08000000u;", tray)
-        self.assertIn("static extern bool CreateProcess(", tray)
-        self.assertIn("[SilentHub.Breakaway]::Start($cmdLine, $coreDir)", tray)
+        self.assertNotIn("function Invoke-HubRelaunchProcess", tray)
+        self.assertNotIn("class Breakaway", tray)
+        self.assertIn("function Get-RestartTaskName", tray)
+        self.assertIn('return "$($script:taskName)-restart"', tray)
         start = tray.index("function Invoke-HubRelaunch {")
         end = tray.index("function Invoke-TraySelfUpdate {", start)
         relaunch = tray[start:end]
-        self.assertIn("Invoke-HubRelaunchProcess -Arguments \"-File `\"$helper`\"\"", relaunch)
-        self.assertIn("Invoke-HubRelaunchProcess -Arguments \"-Command `\"$relaunchCmd`\"\"", relaunch)
-        # 분리 실행이 우선이고 예전 Start-Process conhost는 실패 시 폴백으로만 남는다.
-        self.assertLess(
-            relaunch.index("Invoke-HubRelaunchProcess -Arguments"),
-            relaunch.index("Start-Process conhost.exe"),
-        )
-        # 분리 실행 실패는 조용히 넘어가지 않고 tray-events.log에 남긴다.
-        self.assertIn("tmp\\logs\\tray-events.log", tray)
-        self.assertIn("'relaunch-breakaway-failed' @{ win32 = $errCode }", tray)
-        self.assertIn("'relaunch-breakaway-error' @{ error = $_.Exception.Message }", tray)
+        self.assertIn("Join-Path $coreDir 'restart-hub.ps1'", relaunch)
+        self.assertIn("Register-ScheduledTask -TaskName $restartTask", relaunch)
+        self.assertIn("Start-ScheduledTask -TaskName $restartTask", relaunch)
+        self.assertIn("'relaunch-task-started'", relaunch)
+        self.assertIn("'relaunch-task-failed'", relaunch)
+        self.assertIn("return $false", relaunch)
+        # 로그 함수 반환값이 섞이면 호출부 판정이 깨진다.
+        self.assertIn("$null = Write-LogfmtFile $logPath 'info' 'relaunch-task-started'", relaunch)
+        # 재시작 메뉴와 업데이트 경로는 도우미 시작 성공 뒤에만 종료한다.
+        self.assertIn("if (-not (Invoke-HubRelaunch)) { return }", tray)
+        self.assertIn(
+            "if (-not (Invoke-HubRelaunch)) { $restarting = $false; return }", tray)
+        # 셋업이 재시작 작업을 등록하고, 감시 목록 예외에도 들어 있다.
+        setup = _read(REPO_ROOT / "devices" / "desktop" / "scripts"
+                      / "setup-silent-hub.ps1")
+        self.assertIn("$restartTaskName = 'silent-hub-restart'", setup)
+        self.assertIn("Register-ScheduledTask -TaskName $restartTaskName", setup)
+        config = _read(HERE / "tray-config.json")
+        self.assertIn('"task": "silent-hub-restart"', config)
 
     def test_restart_hub_narrows_tray_process_match(self):
         hub = _read(RESTART_SCRIPT)

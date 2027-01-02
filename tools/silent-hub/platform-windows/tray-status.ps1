@@ -862,8 +862,7 @@ function Sync-TrayIcon {
                 $timer.Interval = 300
                 $timer.Add_Tick({
                     if ($job.State -in @('Running', 'NotStarted')) { return }
-                    Stop-ModuleTree
-$timer.Stop(); $timer.Dispose()
+                    $timer.Stop(); $timer.Dispose()
                     try {
                         $result = Receive-Job $job -ErrorAction Stop
                         Write-LogfmtFile $logPath 'info' "restart-$result" @{ task = $taskName }
@@ -1089,7 +1088,7 @@ $timer.Stop(); $timer.Dispose()
     $restartItem.Add_Click({
         try {
             Write-LogConsole 'silent-hub' 'tray restart requested'
-            Invoke-HubRelaunch
+            if (-not (Invoke-HubRelaunch)) { return }
             try { Stop-MonitorServer; Stop-ModuleTree; Close-TuiProcess } catch { Write-Verbose $_.Exception.Message }
             $icon.Visible = $false
             [System.Windows.Forms.Application]::Exit()
@@ -1115,6 +1114,7 @@ foreach ($evt in '__InstanceCreationEvent', '__InstanceDeletionEvent') {
     $watcher = New-Object System.Management.ManagementEventWatcher($query)
     Register-ObjectEvent -InputObject $watcher -EventName EventArrived -Action {
         try {
+            if (-not $icon.ContextMenuStrip.IsHandleCreated) { return }
             $icon.ContextMenuStrip.BeginInvoke([Action]{
                 try { Sync-TrayIcon } catch { Write-TrayError 'wmi-event' $_ }
             }) | Out-Null
@@ -1138,6 +1138,7 @@ $timer.Add_Tick({
             [System.Windows.Forms.Application]::Exit()
             return
         }
+        Invoke-TrayNoticeQueue
         $script:elapsed++
         $poll = Get-PollInterval
         if ($poll -gt 0 -and $script:elapsed -ge $poll) {
@@ -1175,6 +1176,60 @@ function Get-GitTrayVersion {
     return @{ Version = 'unknown'; Commit = ''; Label = 'unknown' }
 }
 
+$script:lastBalloonByText = @{}
+function Show-TrayNotice {
+    # 오류·알림 정본 하나: 로그 기록 + 트레이 풍선 알림을 함께 한다.
+    # 포커스를 뺏는 창(메시지 박스·오류 폼)은 쓰지 않는다. 같은 문구의
+    # 풍선은 60초 안에 한 번만 띄우고 로그는 매번 남긴다.
+    param([string]$Text, [string]$TipIcon = 'Info', [string]$Title = '')
+    try {
+        $level = switch ($TipIcon) { 'Warning' { 'warn' } 'Error' { 'error' } default { 'info' } }
+        $now = Get-Date
+        $balloon = -not ($script:lastBalloonByText.ContainsKey($Text) -and
+            ($now - $script:lastBalloonByText[$Text]).TotalSeconds -lt 60)
+        $logPath = Join-Path $repoRoot 'tmp\logs\tray-events.log'
+        $null = Write-LogfmtFile $logPath $level 'tray-notice' @{
+            text = ($Text -replace '[\r\n]+', ' ')
+            balloon = $(if ($balloon) { 1 } else { 0 })
+        }
+        if (-not $balloon) { return }
+        $script:lastBalloonByText[$Text] = $now
+        if ($null -ne $icon -and $icon.Visible) {
+            $tipTitle = if ($Title) { $Title } else { $script:appName }
+            if ($tipTitle.Length -gt 63) { $tipTitle = $tipTitle.Substring(0, 63) }
+            $tipText = $Text
+            if ($tipText.Length -gt 255) { $tipText = $tipText.Substring(0, 255) }
+            $tipIconEnum = switch ($TipIcon) {
+                'Warning' { [System.Windows.Forms.ToolTipIcon]::Warning }
+                'Error' { [System.Windows.Forms.ToolTipIcon]::Error }
+                default { [System.Windows.Forms.ToolTipIcon]::Info }
+            }
+            $icon.ShowBalloonTip(5000, $tipTitle, $tipText, $tipIconEnum)
+        }
+    } catch { Write-Verbose $_.Exception.Message }
+}
+
+function Invoke-TrayNoticeQueue {
+    # 트레이 밖 오류(show-silent-error.ps1 등)는 큐 파일로 들어와 같은
+    # 정본(Show-TrayNotice)으로 로그+풍선 표시된다.
+    try {
+        $queue = Join-Path $repoRoot 'tmp\tray-notice-queue.jsonl'
+        if (-not (Test-Path -LiteralPath $queue)) { return }
+        $processing = "$queue.processing.$PID"
+        Move-Item -LiteralPath $queue -Destination $processing -Force -ErrorAction Stop
+        try {
+            foreach ($line in @(Get-Content -LiteralPath $processing -Encoding UTF8 -ErrorAction SilentlyContinue)) {
+                if (-not $line.Trim()) { continue }
+                try { $notice = $line | ConvertFrom-Json } catch { continue }
+                $noticeLevel = if ($notice.level) { [string]$notice.level } else { 'Error' }
+                Show-TrayNotice -Text ([string]$notice.text) -TipIcon $noticeLevel -Title ([string]$notice.title)
+            }
+        } finally {
+            Remove-Item -LiteralPath $processing -Force -ErrorAction SilentlyContinue
+        }
+    } catch { Write-Verbose $_.Exception.Message }
+}
+
 $script:updating = $false
 
 function Show-TrayBusyTip {
@@ -1186,112 +1241,47 @@ function Show-TrayBusyTip {
     } catch { Write-Verbose $_.Exception.Message }
 }
 
-function Invoke-HubRelaunchProcess {
-    # Restart helper must leave the tray Child Job Object: its KILL_ON_JOB_CLOSE
-    # teardown would otherwise kill the helper the moment the tray exits and the
-    # hub would never come back (no error shown). CREATE_BREAKAWAY_FROM_JOB is
-    # allowed by the job's JOB_OBJECT_LIMIT_BREAKAWAY_OK, and CREATE_NO_WINDOW
-    # keeps the relaunch headless without conhost.
-    param([string]$Arguments)
-    $logPath = Join-Path $repoRoot 'tmp\logs\tray-events.log'
-    $psExe = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
-    $cmdLine = "`"$psExe`" -NoProfile -ExecutionPolicy Bypass $Arguments"
-    try {
-        if (-not ('SilentHub.Breakaway' -as [type])) {
-            Add-Type -TypeDefinition @"
-using System;
-using System.Runtime.InteropServices;
-using System.Text;
-namespace SilentHub {
-    public static class Breakaway {
-        [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
-        struct STARTUPINFO {
-            public int cb;
-            public IntPtr lpReserved;
-            public IntPtr lpDesktop;
-            public IntPtr lpTitle;
-            public int dwX;
-            public int dwY;
-            public int dwXSize;
-            public int dwYSize;
-            public int dwXCountChars;
-            public int dwYCountChars;
-            public int dwFillAttribute;
-            public int dwFlags;
-            public short wShowWindow;
-            public short cbReserved2;
-            public IntPtr lpReserved2;
-            public IntPtr hStdInput;
-            public IntPtr hStdOutput;
-            public IntPtr hStdError;
-        }
-        [StructLayout(LayoutKind.Sequential)]
-        struct PROCESS_INFORMATION {
-            public IntPtr hProcess;
-            public IntPtr hThread;
-            public int dwProcessId;
-            public int dwThreadId;
-        }
-        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
-        static extern bool CreateProcess(string lpApplicationName, StringBuilder lpCommandLine, IntPtr lpProcessAttributes, IntPtr lpThreadAttributes, bool bInheritHandles, uint dwCreationFlags, IntPtr lpEnvironment, string lpCurrentDirectory, ref STARTUPINFO lpStartupInfo, out PROCESS_INFORMATION lpProcessInformation);
-        [DllImport("kernel32.dll", SetLastError = true)]
-        static extern bool CloseHandle(IntPtr hObject);
-        public static int Start(string commandLine, string workingDirectory) {
-            var si = new STARTUPINFO();
-            si.cb = Marshal.SizeOf(typeof(STARTUPINFO));
-            PROCESS_INFORMATION pi;
-            // CREATE_BREAKAWAY_FROM_JOB (0x01000000) | CREATE_NO_WINDOW (0x08000000)
-            const uint flags = 0x01000000u | 0x08000000u;
-            bool ok = CreateProcess(null, new StringBuilder(commandLine), IntPtr.Zero, IntPtr.Zero, false, flags, IntPtr.Zero, workingDirectory, ref si, out pi);
-            if (!ok) return -Marshal.GetLastWin32Error();
-            int pid = pi.dwProcessId;
-            CloseHandle(pi.hProcess);
-            CloseHandle(pi.hThread);
-            return pid;
-        }
-    }
-}
-"@
-        }
-        $launchedPid = [SilentHub.Breakaway]::Start($cmdLine, $coreDir)
-        if ($launchedPid -gt 0) {
-            Write-LogConsole 'silent-hub' "relaunch helper started pid=$launchedPid breakaway=1"
-            try { Write-LogfmtFile $logPath 'info' 'relaunch-breakaway' @{ pid = $launchedPid } } catch { $null = $_ }
-            return $true
-        }
-        $errCode = -$launchedPid
-        Write-LogConsole 'silent-hub' "WARN relaunch breakaway failed win32=$errCode"
-        try { Write-LogfmtFile $logPath 'error' 'relaunch-breakaway-failed' @{ win32 = $errCode } } catch { $null = $_ }
-        return $false
-    } catch {
-        Write-LogConsole 'silent-hub' "WARN relaunch breakaway error=$($_.Exception.Message)"
-        try { Write-LogfmtFile $logPath 'error' 'relaunch-breakaway-error' @{ error = $_.Exception.Message } } catch { $null = $_ }
-        return $false
-    }
+function Get-RestartTaskName {
+    if ($script:taskName) { return "$($script:taskName)-restart" }
+    return 'silent-hub-restart'
 }
 
 function Invoke-HubRelaunch {
-    # 재시작은 restart-hub.ps1 한 곳에 맡긴다: 공식 종료 확인, 이전 인스턴스가 완전히
-    # 끝날 때까지 대기(예약 작업 MultipleInstances=IgnoreNew·싱글톤 락 경합 회피),
-    # 예약 작업 재시작과 모니터 응답 확인까지 처리한다.
+    # 재시작 도우미(restart-hub.ps1)는 별도 예약 작업으로 띄운다. 트레이
+    # 자신은 예약 작업 Job 안에 있어 CREATE_BREAKAWAY_FROM_JOB이 거부되고
+    # (win32=5, 2027-01-02 실측), 자식으로 띄운 도우미는 트레이 종료와
+    # 함께 죽어 허브가 돌아오지 않았다. 예약 작업으로 띄운 도우미는
+    # 트레이 Job 밖이라 종료 뒤에도 살아 재시작을 끝까지 실행한다.
+    # 시작에 실패하면 $false를 돌려 호출부가 트레이를 종료하지 않는다.
     $helper = Join-Path $coreDir 'restart-hub.ps1'
-    if (Test-Path -LiteralPath $helper) {
-        if (Invoke-HubRelaunchProcess -Arguments "-File `"$helper`"") {
-            return
+    $restartTask = Get-RestartTaskName
+    $logPath = Join-Path $repoRoot 'tmp\logs\tray-events.log'
+    try {
+        if (-not (Test-Path -LiteralPath $helper)) { throw "restart-hub.ps1 not found: $helper" }
+        $actionArgs = "--headless powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$helper`""
+        $existing = Get-ScheduledTask -TaskName $restartTask -ErrorAction SilentlyContinue
+        $correct = $existing -and @($existing.Actions).Count -eq 1 -and
+            $existing.Actions[0].Execute -eq 'conhost.exe' -and
+            $existing.Actions[0].Arguments -eq $actionArgs
+        if (-not $correct) {
+            $action = New-ScheduledTaskAction -Execute 'conhost.exe' -Argument $actionArgs
+            $principal = New-ScheduledTaskPrincipal -UserId $env:USERNAME -LogonType Interactive -RunLevel Limited
+            $settings = New-ScheduledTaskSettingsSet -MultipleInstances IgnoreNew `
+                -ExecutionTimeLimit (New-TimeSpan -Minutes 5) `
+                -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
+            Register-ScheduledTask -TaskName $restartTask -Action $action `
+                -Principal $principal -Settings $settings -Force -ErrorAction Stop | Out-Null
         }
-        # Breakaway launch failed (logged to tmp\logs\tray-events.log); try the old headless launch.
-        Start-Process conhost.exe -ArgumentList '--headless', 'powershell.exe',
-            '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $helper
-        return
+        Start-ScheduledTask -TaskName $restartTask -ErrorAction Stop
+        Write-LogConsole 'silent-hub' "relaunch helper started via scheduled task $restartTask"
+        try { $null = Write-LogfmtFile $logPath 'info' 'relaunch-task-started' @{ task = $restartTask } } catch { $null = $_ }
+        return $true
+    } catch {
+        Write-LogConsole 'silent-hub' "WARN relaunch task failed error=$($_.Exception.Message)"
+        try { $null = Write-LogfmtFile $logPath 'error' 'relaunch-task-failed' @{ task = $restartTask; error = $_.Exception.Message } } catch { $null = $_ }
+        Show-TrayNotice "재시작을 시작하지 못해 트레이를 종료하지 않았습니다.`n$($_.Exception.Message)" 'Error'
+        return $false
     }
-    $task = $script:taskName.Replace("'", "''")
-    $trayPath = $PSCommandPath.Replace("'", "''")
-    $relaunchCmd = "for (`$i = 0; `$i -lt 60; `$i++) { `$t = Get-ScheduledTask -TaskName '$task' -ErrorAction SilentlyContinue; if (-not `$t -or [string]`$t.State -ne 'Running') { break }; Start-Sleep -Milliseconds 250 }; if (`$t) { Start-ScheduledTask -TaskName '$task' } else { Start-Process conhost.exe -ArgumentList '--headless','powershell.exe','-NoProfile','-ExecutionPolicy','Bypass','-File','$trayPath' }"
-    if (Invoke-HubRelaunchProcess -Arguments "-Command `"$relaunchCmd`"") {
-        return
-    }
-    Start-Process conhost.exe -ArgumentList '--headless', 'powershell.exe',
-        '-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', $relaunchCmd
 }
 
 function Invoke-TraySelfUpdate {
@@ -1313,34 +1303,51 @@ function Invoke-TraySelfUpdate {
             return
         }
         $localVer = Get-GitTrayVersion
-        $remoteVer = Get-GitTrayVersion -Ref 'origin/main'
 
-        $needPull = ($script:trayCommit -and $remoteVer.Commit -and $remoteVer.Commit -ne $localVer.Commit)
-        if ($needPull) {
-            $dirty = @(& git -C $repoRoot status --porcelain -- tools/silent-hub 2>$null)
-            if ($dirty.Count -gt 0) {
-                $dirtyFiles = (@($dirty | ForEach-Object { ([string]$_).Trim() } | Where-Object { $_ }) | Select-Object -First 5) -join ', '
-                Write-TrayError 'update' "자동 pull 건너뜀: tools/silent-hub에 로컬 변경 사항이 있습니다 ($dirtyFiles). 최신: $($remoteVer.Label)"
-                return
-            }
-            Show-TrayBusyTip "$script:appName · 업데이트 내려받는 중..."
-            Write-LogConsole 'silent-hub' "update pulling remote=$($remoteVer.Label)"
-            [System.Windows.Forms.Application]::DoEvents()
-            $pullOut = & git -C $repoRoot pull --ff-only origin main 2>&1
-            if ($LASTEXITCODE -ne 0) {
-                Write-TrayError 'update' "git pull --ff-only 실패: $((($pullOut | Out-String).Trim())) — 수동 확인이 필요합니다"
-                return
-            }
-            $localVer = Get-GitTrayVersion
+        # 자동 pull 정본은 safe_pull.py 하나다. 로컬 변경이 있어도 건너뛰지 않고,
+        # 겹치지 않으면 그대로 둔 채, 겹치면 보관·복원하며 fast-forward로 당긴다.
+        # silent-hub를 건드리지 않는 커밋도 저장소 전체를 최신으로 맞춘다.
+        Show-TrayBusyTip "$script:appName · 업데이트 내려받는 중..."
+        [System.Windows.Forms.Application]::DoEvents()
+        $python = Resolve-PythonExe
+        if (-not $python) {
+            Show-TrayNotice 'python을 찾지 못해 업데이트를 확인하지 못했습니다.' 'Warning'
+            Write-LogConsole 'silent-hub' 'WARN update skipped: python executable not found'
+            return
         }
+        $safePull = Join-Path $coreDir 'safe_pull.py'
+        $pyArgs = @($python.Args) + @($safePull, '--repo', $repoRoot, '--branch', 'main', '--apply')
+        $pullOut = & $python.Exe @pyArgs 2>$null
+        $pullReport = $null
+        try { $pullReport = ($pullOut | Select-Object -Last 1) | ConvertFrom-Json } catch { $pullReport = $null }
+        if (-not $pullReport) {
+            Show-TrayNotice '자동 pull 결과를 읽지 못했습니다. 수동 확인이 필요합니다.' 'Warning'
+            Write-LogConsole 'silent-hub' 'WARN update pull report unreadable'
+            return
+        }
+        if ($pullReport.status -eq 'conflict') {
+            Show-TrayNotice "로컬 변경이 새 버전과 충돌해 원래 상태로 되돌렸습니다.`n로컬 변경은 그대로 있습니다." 'Warning'
+            Write-LogConsole 'silent-hub' "WARN update conflict overlap=$(@($pullReport.overlap_files).Count)"
+            return
+        }
+        if ($pullReport.status -notin @('updated', 'up_to_date')) {
+            Show-TrayNotice "자동 pull을 하지 못했습니다: $($pullReport.status)`n$($pullReport.message)" 'Warning'
+            Write-LogConsole 'silent-hub' "WARN update pull status=$($pullReport.status)"
+            return
+        }
+        if ($pullReport.status -eq 'updated') {
+            Write-LogConsole 'silent-hub' "update pulled behind=$($pullReport.behind) restored=$($pullReport.restored)"
+        }
+        $localVer = Get-GitTrayVersion
 
         if ($script:trayCommit -and $localVer.Commit -and $localVer.Commit -ne $script:trayCommit) {
             $restarting = $true
             Show-TrayBusyTip "$script:appName · 재시작 중..."
             Write-LogConsole 'silent-hub' "restarting for update from=$script:trayVersion to=$($localVer.Label)"
             Clear-HubError -Source 'update' -RepoRoot $repoRoot
+            Show-TrayNotice "새 버전 적용을 위해 재시작합니다: $($localVer.Label)" 'Info'
             # Intentionally NOT assigned to Job Object so the relaunch helper survives tray exit.
-            Invoke-HubRelaunch
+            if (-not (Invoke-HubRelaunch)) { $restarting = $false; return }
             Close-TuiProcess
             Stop-AdSkipWatcher
             Stop-AutoResumeWatcher
@@ -1559,4 +1566,3 @@ foreach ($dotIcon in $script:dotIcons.Values) { $dotIcon.Dispose() }
 if ($null -ne $script:childJob) { $script:childJob.Dispose() }
 $script:singletonLock.Dispose()
 Write-LogConsole 'silent-hub' 'tray stopped'
-

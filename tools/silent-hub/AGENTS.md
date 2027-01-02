@@ -133,6 +133,8 @@ README는 비개발자 표현으로 쓰고, 기술적인 내용은 이 문서에
 
 - 트레이 재시작의 정본은 `restart-hub.ps1` 한 곳이다. 종료는 `tmp/tray-exit.flag`(저장소 루트 `tmp/`)로 공식 요청하고, 예약 작업이 `MultipleInstances=IgnoreNew`라서 이전 인스턴스가 `Running`이거나 싱글톤 락을 쥐고 있으면 새 시작이 무시되므로 반드시 이전 인스턴스가 끝나기를 기다린 뒤 시작합니다. `platform_ops.restart_tray`(Windows), 트레이 메뉴(`Invoke-HubRelaunch`), 웹 `POST /api/update`가 모두 이 스크립트를 호출합니다.
 - 트레이 Job Object는 `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE`와 함께 `JOB_OBJECT_LIMIT_BREAKAWAY_OK`(`0x00000800`)를 켜야 합니다. `/api/update`가 `CREATE_BREAKAWAY_FROM_JOB`으로 띄우는 재시작 도우미가 트레이 종료 시 Job 정리에서 함께 죽지 않습니다. 이 플래그가 없이 고정 대기(`Start-Sleep -Seconds 2`) 뒤 `Start-ScheduledTask`를 부르는 재시작 명령을 다시 넣지 않습니다.
+- 트레이 메뉴·자동 업데이트 재시작의 도우미는 자식 프로세스가 아니라 별도 예약 작업 `silent-hub-restart`로 띄웁니다(`Invoke-HubRelaunch`). 트레이 자신은 예약 작업 Job 안에 있어 `CREATE_BREAKAWAY_FROM_JOB`이 거부되고(win32=5, 2027-01-02 실측), 자식 도우미는 트레이 종료와 함께 죽어 허브가 돌아오지 않습니다. 도우미 시작에 실패하면 트레이를 종료하지 않고 알림 정본으로 알립니다. 셋업(`setup-silent-hub.ps1`)이 이 작업을 등록하고 `tray-config.json` `exemptTasks`에도 넣습니다.
+- 오류·알림 정본은 `Show-TrayNotice` 하나입니다: 로그(`tmp/logs/tray-events.log`) 기록 + 트레이 풍선 알림을 함께 하고, 포커스를 뺏는 창(메시지 박스·오류 폼)은 쓰지 않습니다. 트레이 밖 오류(`tools/silent-log/show-silent-error.ps1`)는 로그와 함께 `tmp/tray-notice-queue.jsonl`에 넣고 트레이 타이머가 읽어 같은 정본으로 표시합니다. 풍선 API(`ShowBalloonTip`)는 정본 함수 안에만 둡니다.
 
 ## 감시 목록 유지
 

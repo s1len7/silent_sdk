@@ -127,6 +127,14 @@ class TrayTuiSingletonTest(unittest.TestCase):
         self.assertIn("Where-Object { $_.CommandLine -like '*silent-hub*tui.py*' }", body)
         self.assertIn("$script:tuiProcs = @()", body)
 
+    def test_self_update_uses_safe_pull_instead_of_skipping_dirty_tree(self):
+        # 로컬 변경이 있어도 자동 pull을 건너뛰지 않고 safe_pull.py 정본을 쓴다.
+        update = _body("Invoke-TraySelfUpdate")
+        self.assertIn("safe_pull.py", update)
+        self.assertIn("'--apply'", update)
+        self.assertNotIn("자동 pull을 건너뛰었습니다", update)
+        self.assertNotIn("status --porcelain -- tools/silent-hub", update)
+
     def test_hub_exit_paths_close_tui(self):
         # Exit indicator 메뉴
         exit_click = [ln for ln in TEXT.splitlines() if "$e.Add_Click(" in ln]

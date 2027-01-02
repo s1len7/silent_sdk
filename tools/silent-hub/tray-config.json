@@ -191,6 +191,10 @@
       "reason": "\ud2b8\ub808\uc774 \uc778\ub514\ucf00\uc774\ud130 \uc790\uc2e0"
     },
     {
+      "task": "silent-hub-restart",
+      "reason": "재시작 도우미(restart-hub.ps1) 전용 1회성 작업, 상시 서비스 아님"
+    },
+    {
       "task": "silent-run-autologon",
       "reason": "1\ud68c\uc131 Autologon \ucc3d \uc2e4\ud589 \uc791\uc5c5"
     },
