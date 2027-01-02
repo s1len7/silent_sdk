@@ -125,7 +125,7 @@ python tools/silent-hub/control-chat-ui/server.py --cli read --profile kakao --r
 
 ## 뮤즈 음성 토글 매크로 (`muse-voice-toggle.ps1`)
 
-Windows에서 뮤즈 앱의 음성 녹음과 전송을 한 스크립트로 토글하는 실행 도우미입니다. 전역 단축키 연결은 후속 이슈로 분리했고, 지금은 스크립트를 직접 실행합니다.
+Windows에서 뮤즈 앱의 음성 녹음과 전송을 한 스크립트로 토글하는 실행 도우미입니다. 트레이 전역 단축키 `Ctrl+Alt+M`으로 실행하거나 스크립트를 직접 실행합니다.
 
 - **1회차(`idle` → `recording`)**: 뮤즈 앱을 찾아 없으면 실행하고, 최소화 창은 복원(`SW_RESTORE`)한 뒤 1번 메인모니터 `WorkingArea` 정중앙으로 옮기고 전면으로 가져온 다음, 음성 녹음(마이크) 버튼을 UIAutomation으로 클릭합니다.
 - **2회차(`recording` → `idle`)**: 녹음 종료 버튼(또는 `stopReclickMic`일 때 마이크 버튼)을 클릭하고, 전송 버튼이 활성화될 때까지 짧게 기다린 뒤 전송 버튼을 클릭합니다. 전송 버튼 기본 셀렉터는 `AutomationId = "trailing"`(`backends/legacy_focus.ps1`이 전송할 때 누르는 컨트롤과 같음)입니다.
@@ -161,7 +161,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools/silent-hub/control-cha
 - `stopButton`을 비우면 `stopReclickMic: true`일 때만 마이크 버튼을 다시 클릭합니다. 둘 다 없으면 오류로 멈춥니다.
 - `sendButton` 기본값은 `^trailing$`입니다. `stopSettleMs`(기본 500)·`stopWaitTimeoutMs`(기본 5000)·`buttonWaitTimeoutMs`(기본 3000)·`windowWaitTimeoutMs`(기본 20000)·`pollIntervalMs`(기본 150)도 바꿀 수 있습니다.
 - **버튼 ID 확정**: 뮤즈 앱을 연 상태에서 `-Action inspect`를 실행해 표의 `AutomationId`/`Name`/`HelpText`를 보고 `micButton`·`stopButton`을 확정합니다. 프로필의 `voice_button`(`^메시지 받아쓰기$`)은 받아쓰기 버튼용 확인값이며 음성 메시지 녹음 버튼은 `-Action inspect`로 실측해야 합니다. Windows 실기 확인은 별도 이슈에서 추적합니다.
-- **전역 단축키**: `tray-status.ps1`의 전역 단축키 연결은 같은 파일을 동시에 수정 중인 작업이 있어 이 PR에서 건드리지 않았습니다. `macros.example.json`의 `muse-voice-toggle` 엔트리는 예시이며, 트레이 단축키 연결은 후속 이슈로 진행합니다.
+- **전역 단축키**: `tray-status.ps1`이 `Ctrl+Alt+M`(숨김 메시지 창 id 2)을 등록해 `-Action toggle`을 숨김 자식 PowerShell로 실행합니다. 트레이 실행 중 중복 입력은 `muse-voice-skip`으로 건너뛰고, 실패·시간 초과는 `Show-TrayNotice`로 알리고 `source = muse-voice-toggle` 오류 항목으로 남깁니다. `macros.example.json`의 `muse-voice-toggle` 엔트리도 `ctrl+alt+m`을 누릅니다.
 
 ## 카카오톡 프로필 주의
 

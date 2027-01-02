@@ -2094,27 +2094,189 @@ function Invoke-LayoutFix {
     }
 }
 
-# Global hotkey Ctrl+Alt+W for Invoke-LayoutFix (hidden message window)
+# Muse voice toggle hotkey (Ctrl+Alt+M): state shared by the hotkey handler,
+# the 100ms exit-poll timer and the watchdog. The helper script runs in a
+# hidden child PowerShell so the tray UI thread never blocks and no console
+# window flashes. Rapid repeated presses skip while a toggle is still running.
+$script:museVoiceRunning = $false
+$script:museVoiceProc = $null
+$script:museVoiceTimer = $null
+$script:museVoiceStarted = $null
+$script:museVoiceWatchdogMs = 60000
+$script:museVoiceScript = Join-Path $coreDir 'control-chat-ui\muse-voice-toggle.ps1'
+
+function Clear-MuseVoiceTimer {
+    try {
+        if ($null -ne $script:museVoiceTimer) {
+            $script:museVoiceTimer.Stop()
+            $script:museVoiceTimer.Dispose()
+        }
+    } catch { Write-Verbose $_.Exception.Message }
+    $script:museVoiceTimer = $null
+}
+
+function Invoke-MuseVoiceToggleFinish {
+    # Single completion path (normal exit, watchdog timeout, poll error):
+    # log the outcome, surface failures through the canonical Show-TrayNotice
+    # with the hub-errors.ps1 entry the helper wrote, then always restore state.
+    param([int]$ExitCode = -1, [bool]$TimedOut = $false)
+    $proc = $script:museVoiceProc
+    $totalMs = if ($null -ne $script:museVoiceStarted) { [int][Math]::Round($script:museVoiceStarted.Elapsed.TotalMilliseconds) } else { 0 }
+    try {
+        if ($TimedOut -and $null -ne $proc) {
+            try { if (-not $proc.HasExited) { $proc.Kill() } } catch { $null = $_ }
+        }
+        if ($null -ne $proc) {
+            try { $proc.Dispose() } catch { $null = $_ }
+        }
+        $script:museVoiceProc = $null
+        $ok = (-not $TimedOut) -and ($ExitCode -eq 0)
+        $logPath = Join-Path $repoRoot 'tmp\logs\tray-events.log'
+        $doneFields = @{
+            exit_code = $ExitCode
+            total_ms = $totalMs
+            ok = $(if ($ok) { 1 } else { 0 })
+        }
+        if ($TimedOut) { $doneFields['timed_out'] = 1 }
+        try { $null = Write-LogfmtFile $logPath 'info' 'muse-voice-done' $doneFields } catch { $null = $_ }
+        Write-LogConsole 'silent-hub' "muse-voice done exit_code=$ExitCode total_ms=$totalMs ok=$ok timed_out=$([int]$TimedOut)"
+        if (-not $ok) {
+            if ($TimedOut) {
+                $seconds = [int]($script:museVoiceWatchdogMs / 1000)
+                $timeoutText = "뮤즈 음성 토글 응답이 없어 중단했습니다 (${seconds}초)."
+                try { Write-HubError -Source 'muse-voice-toggle' -Message $timeoutText -RepoRoot $repoRoot } catch { $null = $_ }
+                Show-TrayNotice -Text $timeoutText -TipIcon 'Warning'
+            } else {
+                $errorText = ''
+                try {
+                    $store = Read-HubErrorStore -Path (Get-HubErrorStorePath -RepoRoot $repoRoot)
+                    if ($store.ContainsKey('muse-voice-toggle')) { $errorText = [string]$store['muse-voice-toggle'].error }
+                } catch { $null = $_ }
+                if ($errorText) {
+                    Show-TrayNotice -Text "뮤즈 음성 토글 실패: $errorText" -TipIcon 'Warning'
+                } else {
+                    $fallbackText = "뮤즈 음성 토글에 실패했습니다 (코드 $ExitCode)."
+                    try { Write-HubError -Source 'muse-voice-toggle' -Message $fallbackText -RepoRoot $repoRoot } catch { $null = $_ }
+                    Show-TrayNotice -Text $fallbackText -TipIcon 'Warning'
+                }
+            }
+        }
+    } finally {
+        Clear-MuseVoiceTimer
+        $script:museVoiceRunning = $false
+        $script:museVoiceProc = $null
+        $script:museVoiceStarted = $null
+    }
+}
+
+function Invoke-MuseVoiceToggleTick {
+    try {
+        $proc = $script:museVoiceProc
+        if ($null -eq $proc) { Clear-MuseVoiceTimer; return }
+        if ($proc.HasExited) {
+            Invoke-MuseVoiceToggleFinish -ExitCode $proc.ExitCode -TimedOut $false
+            return
+        }
+        $totalMs = if ($null -ne $script:museVoiceStarted) { [int]$script:museVoiceStarted.ElapsedMilliseconds } else { 0 }
+        if ($totalMs -ge $script:museVoiceWatchdogMs) {
+            Write-LogConsole 'silent-hub' "muse-voice watchdog expired after ${totalMs}ms pid=$($proc.Id)"
+            Invoke-MuseVoiceToggleFinish -ExitCode -1 -TimedOut $true
+        }
+    } catch {
+        Write-Verbose $_.Exception.Message
+        if ($script:museVoiceRunning) {
+            try { Invoke-MuseVoiceToggleFinish -ExitCode -1 -TimedOut $true } catch { Write-TrayError 'muse-voice-toggle' $_ }
+        } else {
+            Write-TrayError 'muse-voice-toggle' $_
+        }
+    }
+}
+
+function Invoke-MuseVoiceToggle {
+    # Global hotkey Ctrl+Alt+M: toggle Muse voice recording/send via the
+    # control-chat-ui helper. ProcessStartInfo with CreateNoWindow and
+    # UseShellExecute=$false starts powershell.exe without a console window;
+    # no stdout/stderr redirect so the child can never deadlock on a full pipe.
+    if ($script:museVoiceRunning) {
+        try {
+            $skipLogPath = Join-Path $repoRoot 'tmp\logs\tray-events.log'
+            $null = Write-LogfmtFile $skipLogPath 'info' 'muse-voice-skip' @{ reason = 'already-running' }
+        } catch { $null = $_ }
+        Write-LogConsole 'silent-hub' 'muse-voice skip reason=already-running'
+        return
+    }
+    try {
+        if (-not (Test-Path -LiteralPath $script:museVoiceScript)) {
+            Write-TrayError 'muse-voice-toggle' "Muse voice toggle script not found: $($script:museVoiceScript)"
+            return
+        }
+        $psi = New-Object System.Diagnostics.ProcessStartInfo
+        $psi.FileName = 'powershell.exe'
+        $psi.Arguments = "-NoProfile -NonInteractive -ExecutionPolicy Bypass -File `"$($script:museVoiceScript)`" -Action toggle"
+        $psi.UseShellExecute = $false
+        $psi.CreateNoWindow = $true
+        $proc = [System.Diagnostics.Process]::Start($psi)
+        if ($null -eq $proc) { Write-TrayError 'muse-voice-toggle' 'Muse voice toggle process did not start.'; return }
+        $script:museVoiceRunning = $true
+        $script:museVoiceProc = $proc
+        $script:museVoiceStarted = [System.Diagnostics.Stopwatch]::StartNew()
+        try {
+            $startLogPath = Join-Path $repoRoot 'tmp\logs\tray-events.log'
+            $null = Write-LogfmtFile $startLogPath 'info' 'muse-voice-start' @{ pid = $proc.Id }
+        } catch { $null = $_ }
+        Write-LogConsole 'silent-hub' "muse-voice started pid=$($proc.Id)"
+        Clear-MuseVoiceTimer
+        $museTimer = New-Object System.Windows.Forms.Timer
+        $museTimer.Interval = 100
+        $museTimer.Add_Tick({ Invoke-MuseVoiceToggleTick })
+        $script:museVoiceTimer = $museTimer
+        $museTimer.Start()
+    } catch {
+        Clear-MuseVoiceTimer
+        try { if ($null -ne $script:museVoiceProc -and -not $script:museVoiceProc.HasExited) { $script:museVoiceProc.Kill() } } catch { $null = $_ }
+        $script:museVoiceProc = $null
+        $script:museVoiceRunning = $false
+        $script:museVoiceStarted = $null
+        Write-TrayError 'muse-voice-toggle' $_
+    }
+}
+
+# Global hotkeys (hidden message window): id 1 = Ctrl+Alt+W layout fix,
+# id 2 = Ctrl+Alt+M Muse voice toggle.
 Add-Type -ReferencedAssemblies System.Windows.Forms -TypeDefinition @"
 using System;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
-public class LayoutFixHotkeyForm : Form {
+public class TrayHotkeyForm : Form {
   [DllImport("user32.dll")] public static extern bool RegisterHotKey(IntPtr hWnd, int id, uint fsModifiers, uint vk);
   [DllImport("user32.dll")] public static extern bool UnregisterHotKey(IntPtr hWnd, int id);
   public event EventHandler HotkeyPressed;
+  public event EventHandler MuseVoiceHotkeyPressed;
   protected override void WndProc(ref Message m) {
-    if (m.Msg == 0x0312 && HotkeyPressed != null) HotkeyPressed(this, EventArgs.Empty);
+    if (m.Msg == 0x0312) {
+      int id = m.WParam.ToInt32();
+      if (id == 2 && MuseVoiceHotkeyPressed != null) MuseVoiceHotkeyPressed(this, EventArgs.Empty);
+      else if (id == 1 && HotkeyPressed != null) HotkeyPressed(this, EventArgs.Empty);
+    }
     base.WndProc(ref m);
   }
   protected override void SetVisibleCore(bool value) { base.SetVisibleCore(false); }
 }
 "@
-$script:hotkeyForm = New-Object LayoutFixHotkeyForm
+$script:hotkeyForm = New-Object TrayHotkeyForm
 $script:hotkeyForm.Add_HotkeyPressed({ Invoke-LayoutFix })
+$script:hotkeyForm.Add_MuseVoiceHotkeyPressed({ Invoke-MuseVoiceToggle })
 # MOD_ALT 0x0001 | MOD_CONTROL 0x0002 | MOD_NOREPEAT 0x4000, VK_W 0x57
-if (-not [LayoutFixHotkeyForm]::RegisterHotKey($script:hotkeyForm.Handle, 1, 0x4003, 0x57)) {
+if (-not [TrayHotkeyForm]::RegisterHotKey($script:hotkeyForm.Handle, 1, 0x4003, 0x57)) {
     Write-LogConsole 'silent-hub' 'WARN Ctrl+Alt+W hotkey registration failed (already in use?)'
+}
+# MOD_ALT | MOD_CONTROL | MOD_NOREPEAT, VK_M 0x4D
+if (-not [TrayHotkeyForm]::RegisterHotKey($script:hotkeyForm.Handle, 2, 0x4003, 0x4D)) {
+    Write-LogConsole 'silent-hub' 'WARN Ctrl+Alt+M hotkey registration failed (already in use?)'
+    try {
+        $hotkeyLogPath = Join-Path $repoRoot 'tmp\logs\tray-events.log'
+        $null = Write-LogfmtFile $hotkeyLogPath 'warn' 'muse-voice-hotkey-failed' @{ combo = 'Ctrl+Alt+M' }
+    } catch { $null = $_ }
 }
 
 # Precompile the layout-fix user32 declarations once at startup so the first
@@ -2124,12 +2286,17 @@ try { Initialize-LayoutFixApi } catch { Write-Verbose $_.Exception.Message }
 Sync-TrayIcon
 Write-LogConsole 'silent-hub' "tray started services=$($script:services.Count) monitor_port=$script:monitorPort"
 [System.Windows.Forms.Application]::Run()
-try { [LayoutFixHotkeyForm]::UnregisterHotKey($script:hotkeyForm.Handle, 1) | Out-Null; $script:hotkeyForm.Dispose() } catch { Write-Verbose $_.Exception.Message }
+try {
+    [TrayHotkeyForm]::UnregisterHotKey($script:hotkeyForm.Handle, 1) | Out-Null
+    [TrayHotkeyForm]::UnregisterHotKey($script:hotkeyForm.Handle, 2) | Out-Null
+    $script:hotkeyForm.Dispose()
+} catch { Write-Verbose $_.Exception.Message }
 Close-TuiProcess
 Stop-AdSkipWatcher
 Stop-AutoResumeWatcher
 Stop-MonitorServer
 Clear-LayoutFixTimer
+Clear-MuseVoiceTimer
 $timer.Stop(); $timer.Dispose()
 foreach ($w in $watchers) { $w.Stop(); $w.Dispose() }
 $icon.Visible = $false
