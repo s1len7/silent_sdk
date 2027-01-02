@@ -4,7 +4,7 @@
 
 루트 진입 문서는 [AGENTS.md](../../AGENTS.md)(절대 금지·승인 경계·핵심 라우팅), [SOUL.md](../../SOUL.md)(공통 성격), [IDENTITY.md](../../IDENTITY.md)(정체성 사실값), [USER.md](../../USER.md)(사용자 협업 선호), [TOOLS.md](../../TOOLS.md)(도구·장비 호출 규칙), [SECURITY.md](../../SECURITY.md)(보안 정책)입니다. 상황별 상세 라우팅은 [docs/agent/README.md](../../docs/agent/README.md)에 있습니다.
 
-- [reporting-and-writing.md](reporting-and-writing.md) — 선택지 제시·선택 카드 순서, 업무 진행·보고, 답변 범위·질문 유형, 차단 보고, 시험 전송 착수 보고, 역공학·지침서 관리, 글쓰기(Humanizer)·시각화 표현
+- [reporting-and-writing.md](reporting-and-writing.md) — 선택지 제시·선택 카드 순서, 업무 진행·보고(반복·배치 자동화 무중단 포함), 답변 범위·질문 유형, 차단 보고, 시험 전송 착수 보고, 역공학·지침서 관리, 글쓰기(Humanizer)·시각화 표현
 - [team-member-guide.md](team-member-guide.md) — 전 CLI 팀원 공용 업무지침 (내부 코드 경계, 호출·스레드 맥락, 보고·중간산출물, 승인·Git/브랜치 격리, UTF-8·보안·`@everyone`·`@here` 금지, 세션·채팅방 관리)
 - [git-and-repo.md](git-and-repo.md) — 파생 프로젝트 원칙, 설계 결정 승인 범위, 수정·커밋·푸시·CI·병합·정적 검사 베이스라인, 파일명·`.gitattributes`·`tmp/`, 공개 저장소·CalVer·비밀값, 라이선스·OSS, 이름 변경(`git mv`)·이동 보고, 명령어·스킬 이름 충돌 방지, 브랜치 규칙, 부록 다이어그램
 - [legal-reference.md](legal-reference.md) — 국내 법령·판례·자치법규·행정규칙 참고 기준
