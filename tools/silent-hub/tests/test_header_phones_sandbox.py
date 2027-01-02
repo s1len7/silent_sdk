@@ -191,8 +191,13 @@ class PairingCoreTest(unittest.TestCase):
         def fail_runner(argv, **kwargs):
             return _proc(stderr="Failed: wrong code 123456 for target\n", returncode=1)
 
-        done = core.pair_device("192.168.0.5:37000", "123456", runner=ok_runner, adb="/opt/adb")
-        failed = core.pair_device("192.168.0.5:37000", "123456", runner=fail_runner, adb="/opt/adb")
+        # record=False: 테스트가 실제 런타임 상태 파일(tmp/scrcpy-pair.json)을 만들거나 덮어쓰지 않게 한다
+        with mock.patch.object(core_scrcpy, "save_last_pair_target") as save_state:
+            done = core.pair_device("192.168.0.5:37000", "123456", runner=ok_runner, adb="/opt/adb",
+                                    record=False)
+            failed = core.pair_device("192.168.0.5:37000", "123456", runner=fail_runner, adb="/opt/adb",
+                                      record=False)
+        save_state.assert_not_called()
         frames = {}
         with mock.patch.object(tui_page, "_status_snapshot", {"services": []}), \
                 mock.patch.object(core, "scrcpy_cached_list", return_value=listing):
