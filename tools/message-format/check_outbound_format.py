@@ -24,6 +24,7 @@
   check_outbound_format.py <파일>...    지정한 파일 검사
   check_outbound_format.py --text "..." 외부 발신 메시지 한 건 검사
 """
+# silent-log-exception: CLI stdout report lines for the git hook and CI
 
 from __future__ import annotations
 
