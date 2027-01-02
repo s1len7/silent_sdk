@@ -80,6 +80,7 @@
 - [pending-commits](.agents/skills/pending-commits/SKILL.md): 커밋 대기 목록을 기능별로 묶어 보여 준다 (`/pending-commits`, 별칭 `/pend`).
 - [pr](.agents/skills/pr/SKILL.md): PR 본문을 작성할 때 쓰는 템플릿. Summary(가장 작은 도식·요약), Evidence(전후 증거), Merge Danger(되돌리기 가능성·영향 범위)로 구성한다.
 - [prevent](.agents/skills/prevent/SKILL.md): 실수·장애 지적 시 재발방지대책안을 만들어 승인받는다 (`/prevent`, 강한 질책 별칭 `/18`).
+- [print-friendly-docs](.agents/skills/print-friendly-docs/SKILL.md): 인쇄·게시용 안내문·장표·슬라이드·문서(사용금지 안내, 게시용 장표, Google Slides/Docs 템플릿, 인쇄용 PDF)를 만들거나 고칠 때 프린터 토너·잉크 소모를 최소로 줄이는 흰 배경·얇은 선·진한 글자 레이아웃과 검증 절차.
 - [prototype](.agents/skills/prototype/SKILL.md): 설계 질문에 답하기 위한 버려질 프로토타입을 만들 때 쓴다. 상태 모델·로직이 자연스러운지(LOGIC.md) 또는 UI 모습(UI.md)을 빠르게 확인하고 버릴 코드로 남긴다.
 - [qa](.agents/skills/qa/SKILL.md): /qa 별칭 — 정적(Pickle) / 동적(Muse) 테스트 체크리스트를 실행·정리한다. verification 스킬을 따른다.
 - [quota-check](.agents/skills/quota-check/SKILL.md): /quota-check 별칭 — 무료 모델·에이전트의 한도·종료일·도구 호출 가능 여부를 점검한다. free-model-check 스킬을 따른다.

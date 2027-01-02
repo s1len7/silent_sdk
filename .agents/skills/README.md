@@ -2,7 +2,7 @@
 
 `.agents/skills/<이름>/SKILL.md` 스킬을 출처(`origin`)별로 묶은 표다. 이 문서는 `tools/list-skills/list_skills.py --write`가 각 `SKILL.md` frontmatter와 `.silent/skills-lock.json`, 루트 `skills-lock.json`에서 생성한다. 직접 고치지 말고 원본을 고친 뒤 다시 생성한다.
 
-- 전체 71개 — external 12 · adapted 3 · custom 56
+- 전체 72개 — external 12 · adapted 3 · custom 57
 - 조회: `python3 tools/list-skills/list_skills.py --origin external|adapted|custom|all`
 - JSON: `python3 tools/list-skills/list_skills.py --format json`
 - 최신성 검사: `python3 tools/list-skills/list_skills.py --check`
@@ -33,7 +33,7 @@
 | [nas-ops](nas-ops/SKILL.md) | Synology NAS(ds218plus, DSM 7.4) 조작·진단·보안 점검과 docker 서비스 신설·이전 배포 절차. DSM 관리 상태는 synowebapi 공식 API로 바꾸고, compose 정본부터 배포, 역프록시·인증서, Homepage 등록, 백업까지 다룬다. | — (GitLab 정본 저장소가 공식: [gitlab.com/aa22396584/synology-nas-cli](https://gitlab.com/aa22396584/synology-nas-cli)) | [akari-sora/synology-nas-cli](https://github.com/akari-sora/synology-nas-cli) · MIT | 등록 |
 | [skill-creator](skill-creator/SKILL.md) | 새 스킬(SKILL.md) 작성(`/new-skill`), 원본 스킬 각색, 큰 수정 요청("스킬 만들어줘", "이 워크플로를 스킬로 만들어", 트리거 오류 수정)에 쓴다. 설치 전 다른 에이전트 검토와 시험을 거친다. 기존 스킬 그대로 설치, 사소한 편집은 제외. | — (GitHub가 공식) | [anthropics/skills](https://github.com/anthropics/skills) · Apache-2.0 | 등록 |
 
-## custom (56)
+## custom (57)
 
 | 이름 | 설명 | 공식 사이트 | 출처/라이선스 | `skills-lock.json` 등록 여부 |
 | --- | --- | --- | --- | --- |
@@ -78,6 +78,7 @@
 | [pend](pend/SKILL.md) | /pend 별칭 — 커밋 대기 목록을 기능별로 묶어 보여 준다. pending-commits 스킬을 따른다. | — | 자체 작성 (author: silent) | 미등록 |
 | [pending-commits](pending-commits/SKILL.md) | 커밋 대기 목록을 기능별로 묶어 보여 준다 (`/pending-commits`, 별칭 `/pend`). | — | 자체 작성 (author: silent) | 미등록 |
 | [prevent](prevent/SKILL.md) | 실수·장애 지적 시 재발방지대책안을 만들어 승인받는다 (`/prevent`, 강한 질책 별칭 `/18`). | — | 자체 작성 (author: silent) | 미등록 |
+| [print-friendly-docs](print-friendly-docs/SKILL.md) | 인쇄·게시용 안내문·장표·슬라이드·문서(사용금지 안내, 게시용 장표, Google Slides/Docs 템플릿, 인쇄용 PDF)를 만들거나 고칠 때 프린터 토너·잉크 소모를 최소로 줄이는 흰 배경·얇은 선·진한 글자 레이아웃과 검증 절차. | — | 자체 작성 (author: silent) | 미등록 |
 | [qa](qa/SKILL.md) | /qa 별칭 — 정적(Pickle) / 동적(Muse) 테스트 체크리스트를 실행·정리한다. verification 스킬을 따른다. | — | 자체 작성 (author: silent) | 미등록 |
 | [quota-check](quota-check/SKILL.md) | /quota-check 별칭 — 무료 모델·에이전트의 한도·종료일·도구 호출 가능 여부를 점검한다. free-model-check 스킬을 따른다. | — | 자체 작성 (author: silent) | 미등록 |
 | [reason-network-ops](reason-network-ops/SKILL.md) | Reason Network 원격 MCP/OAuth 연결과 `list_team`의 push/pull tier 확인, `check_inbox`/`send_message` 점검, 회전형 `refresh_token` 보호가 필요할 때 쓴다. | — | 자체 작성 (author: silent) | 미등록 |
