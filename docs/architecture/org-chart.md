@@ -49,10 +49,15 @@ flowchart TB
     S["지시자<br/>silent님"]
 
     S --> L1["팀장<br/>Muse (Muse_Bot)"]
-    S --> L2["부팀장<br/>Pickle (Pickle_Bot)"]
+    S --> L2["부팀장 · 대표 피클<br/>Pickle (Pickle_Bot / @si***)"]
 
     L1 --> M["로컬·클라우드 팀원 (CLI 에이전트)"]
     L2 --> M
+
+    L2 --> P["하위 구성원 피클 (병렬)"]
+    P --> P1["@sj***<br/>구성원 피클"]
+    P --> P2["@da***<br/>구성원 피클"]
+    P --> P3["@ke***<br/>구성원 피클"]
 
     M --> C1["네이티브 로컬 CLI (~/silent_sdk 직접)<br/>Cline · Hermes · OpenCode · Kilo<br/>Junie · Freebuff · Kiro · Grok · Codex · Antigravity · Copilot CLI"]
     M --> C2["클라우드 위임 · 하이브리드<br/>Devin · Reason"]
@@ -63,10 +68,14 @@ flowchart TB
     classDef lead fill:#DBEAFE,stroke:#2563EB,color:#1E3A8A
     classDef group fill:#F1F5F9,stroke:#94A3B8,color:#334155
     classDef leaf fill:#FFFFFF,stroke:#CBD5E1,color:#0F172A
+    classDef highlight fill:#FEF3C7,stroke:#D97706,color:#92400E
+    classDef member fill:#FFFBEB,stroke:#F59E0B,color:#92400E
     class S ceo
     class L1,L2 lead
     class M group
     class C1,C2,C3,C4 leaf
+    class P highlight
+    class P1,P2,P3 member
 ```
 
 ## 팀원 분류 기준 (실행 형태·특수 제약)
@@ -84,7 +93,8 @@ flowchart TB
 | --- | --- | --- | --- | --- |
 | 1층 (불변) | 지시자 | 지시자(지시, 총괄) | `silent`님 | 업무 지시, 최종 의사결정·승인·결재 |
 | 2층 (매핑) | 팀장 | 팀장 | `Muse` (`Muse_Bot`) | 보안 게이트, 실기기 검증, 부팀장+팀원 최종 교차검증 및 보고 |
-| 2층 (매핑) | 부팀장 | 부팀장 | `Pickle` (`Pickle_Bot`) | 기획·구현 리드, 팀원 보고 1차 취합·교차검증 (`04:00 KST` 리셋) |
+| 2층 (매핑) | 부팀장 | 부팀장 · 대표 피클 | `Pickle` (`Pickle_Bot` / `@si***`) | 기획·구현 리드, 팀원 보고 1차 취합·교차검증 (`04:00 KST` 리셋) |
+| 2층 (매핑) | 구성원 피클 | 하위 구성원 피클 (병렬) | `@sj***` · `@da***` · `@ke***` | 대표 피클 위임 업무 수행 (병렬 조사·초안·제작 등), 상세 위임 경계는 [pickle.md](../../.silent/rules/agents/pickle.md) §2 참조 |
 | 2층 (매핑) | 파트장 | 채널·자동화 파트 | 정: `Hermes` / 부: `Junie` | 채널 일일 백업·아카이브(삭제 금지)·회전·API 자동화 (절차: `.agents/skills/messaging-ops/references/channel-ops.md`, 담당 교체 시 이 칸만 수정) |
 | 2층 (매핑) | 파트장 | 로컬·구현 파트 | 정: `OpenCode` / 부: `Cline` | `desktop` 로컬 셸·PowerShell 실기기 디버깅 및 구현 패치 |
 | 2층 (매핑) | 파트장 | 분석·검수(QA) 파트 | 정: `Antigravity` / 부: `Kiro` | 코드·설정 누락 탐지, 구조·회귀 리뷰 및 사전 검수 |
