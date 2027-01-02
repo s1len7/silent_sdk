@@ -9,9 +9,11 @@
 - 팝업(MessageBox·풍선 알림·오류 창 폼)이 silent-hub 스크립트에 남아 있지 않은지
 - Windows 트레이 모듈 감독이 활성 음성 백엔드를 런타임 상태(tmp\voice-backend.json)에서
   읽는지(Get-VoiceBackend), PS 마스킹이 Python 정본과 같은 모양을 가리며, 공유 저장소
-  요약을 읽을 때 다시 마스킹하는지
+  요약을 읽을 때 다시 마스킹하는지, TUI가 기록한 오류가 대응 성공 경로에서
+  해소(clear_error)되는지
 검증한다.
 """
+import ast
 import contextlib
 import copy
 import io
@@ -440,6 +442,29 @@ class NoPopupStaticContractTest(unittest.TestCase):
         self.assertIn("[DateTimeOffset]::UtcNow.ToUnixTimeSeconds()", code)
         self.assertNotIn("MessageBox", code)
         self.assertNotIn("ShowBalloonTip", code)
+
+
+class TuiErrorClearOnSuccessTest(unittest.TestCase):
+    """F3: TUI가 record_error로 남긴 오류는 대응 성공 경로에서 clear_error로 해소된다."""
+
+    @staticmethod
+    def _core_call_args(tree, attr):
+        args = []
+        for node in ast.walk(tree):
+            if (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
+                    and isinstance(node.func.value, ast.Name) and node.func.value.id == "core"
+                    and node.func.attr == attr and node.args):
+                args.append(ast.unparse(node.args[0]))
+        return args
+
+    def test_every_tui_record_error_source_is_cleared_on_success(self):
+        source = (HERE / "tui.py").read_text(encoding="utf-8")
+        tree = ast.parse(source)
+        recorded = self._core_call_args(tree, "record_error")
+        cleared = self._core_call_args(tree, "clear_error")
+        self.assertEqual(len(recorded), 13)
+        self.assertEqual(sorted(set(recorded) - set(cleared)), [],
+                         "성공 경로 clear_error가 없는 record_error source")
 
 
 if __name__ == "__main__":
