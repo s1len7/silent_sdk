@@ -219,6 +219,7 @@ def render_app_shell(
     theme=None,
     voice_backend="",
     hint="",
+    errors=None,
     show_menu_bar=False,
     show_tab_bar=True,
     show_status_bar=True,
@@ -229,6 +230,8 @@ def render_app_shell(
     모든 줄은 width칸을 넘지 않는다. 활성 탭은 `[label]`로 강조하고 비활성 탭은
     같은 폭의 ` label `로 자리를 유지해 탭 히트박스가 활성 탭에 따라 움직이지 않는다.
     버전과 현재 일시는 상위 메뉴바(헤더) 오른쪽에 표시한다(개별 탭 안에는 표시하지 않는다).
+    errors는 core_errors 상태 정본(build_status의 errors) 목록이며, 비어 있지 않으면
+    상태표시줄 앞쪽에 `! 오류 N (최근 source)`를 보여 준다(팝업 금지·로그와 같은 정본).
     """
     pal = _theme_palette(theme)
     color_on = _use_color(color)
@@ -270,7 +273,12 @@ def render_app_shell(
         # 숫자키 바로 가기는 TUI에서 1~9만 동작한다(10·11 탭은 ←/→·Shift+→·탭 클릭).
         # 웹은 VIEWS 길이만큼 1~11 숫자키가 있지만 render_app_shell은 콘솔 TUI 전용이다.
         num_tabs = min(9, len(APP_SHELL_TABS))
-        status_text = f"◀/▶ 전환 · 1-{num_tabs} 탭 · {state_s} · {_app_shell_theme_name(theme)} · {voice_s} · {now_hm}"
+        status_text = f"◀/▶ 전환 · 1-{num_tabs} 탭"
+        err_items = [e for e in (errors or []) if isinstance(e, dict)] if isinstance(errors, (list, tuple)) else []
+        if err_items:
+            latest_source = str(err_items[-1].get("source") or "").strip()
+            status_text += f" · ! 오류 {len(err_items)}" + (f" ({latest_source})" if latest_source else "")
+        status_text += f" · {state_s} · {_app_shell_theme_name(theme)} · {voice_s} · {now_hm}"
         if hint:
             status_text += f" · {hint}"
         status_text = _pad(_clip(" " + status_text, width), width)

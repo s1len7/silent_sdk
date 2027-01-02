@@ -257,15 +257,18 @@ class SettingsCoreTest(unittest.TestCase):
         self.assertEqual(out["theme"], "codec")
         self.assertEqual(out["keybindings"], {"prevView": "h", "nextView": "l"})
         self.assertFalse(out["rain"])
+        # 설정 변경은 추적 설정이 아니라 tmp/tui-state.json에 남는다(자동 pull dirty 방지)
+        state = json.loads((Path(self.tmp.name) / "tmp" / "tui-state.json").read_text(encoding="utf-8"))
+        self.assertEqual(state["theme"], "codec")
+        self.assertEqual(state["keybindings"], {"prevView": "h", "nextView": "l"})
+        self.assertIs(state["rain"], False)
         raw = json.loads(self.config.read_text(encoding="utf-8"))
-        self.assertEqual(raw["tui"]["theme"], "codec")
-        self.assertEqual(raw["tui"]["keybindings"], {"prevView": "h", "nextView": "l"})
-        self.assertIs(raw["tui"]["rain"], False)
-        # 다른 섹션(services·voice)은 보존된다
+        # 다른 섹션(services·voice·기존 tui 값)은 그대로 보존된다
+        self.assertEqual(raw["tui"]["theme"], "crt-green")
         self.assertEqual(raw["services"][0]["name"], "svc")
         self.assertEqual(raw["voice"]["backend"], "builtin")
         # 남은 .tmp 파일이 없어야 원자적 저장이다
-        self.assertFalse(self.config.with_suffix(".json.tmp").exists())
+        self.assertFalse((Path(self.tmp.name) / "tmp" / "tui-state.json.tmp").exists())
 
     def test_save_partial_keybindings_merges_with_existing(self):
         out = core.save_tui_settings({"keybindings": {"prevView": "k"}}, config_path=str(self.config))
@@ -358,10 +361,12 @@ class TabsApiTest(unittest.TestCase):
         self.assertIn("unsupported tui.theme", bad["error"])
         status, bad = self._request("POST", "/api/settings?t=" + TOKEN, {})
         self.assertEqual(status, 400)
-        # 변경 내용이 실제로 tray-config.json에 남는다
+        # 변경 내용이 실제로 런타임 상태 파일에 남고, 추적 설정 tray-config.json은 그대로다
+        state = json.loads((Path(self.tmp.name) / "tmp" / "tui-state.json").read_text(encoding="utf-8"))
+        self.assertEqual(state["theme"], "ega")
+        self.assertIs(state["rain"], False)
         raw = json.loads(self.config.read_text(encoding="utf-8"))
-        self.assertEqual(raw["tui"]["theme"], "ega")
-        self.assertIs(raw["tui"]["rain"], False)
+        self.assertEqual(raw["tui"]["theme"], "crt-green")
 
     def test_server_wires_auth_and_single_source_for_settings_and_m11(self):
         src = (HERE / "monitor-server.py").read_text(encoding="utf-8")

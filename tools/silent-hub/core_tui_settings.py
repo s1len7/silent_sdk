@@ -1,5 +1,8 @@
 # 공용 코어 TUI·웹 설정 정본 — 테마 팔레트(THEMES), 화면 전환키, 앱 쉘, 코드레인,
-# 채팅창 높이와 Settings 읽기/저장(tray-config.json tui.*) 단일 정본.
+# 채팅창 높이와 Settings 읽기/저장 단일 정본.
+# 기본값은 추적 설정 tray-config.json의 tui.*에서 읽고, 실행 중 바꾸는 값(theme·rain·
+# keybindings·chatHeight)은 git이 추적하지 않는 tmp/tui-state.json에 덮어쓴다.
+# (실행 중 추적 파일을 고치면 작업 트리가 더러워져 자동 pull이 건너뛰어진다)
 # Python standard library only. core.py가 모든 공개/비공개 이름을 재수출한다.
 import os
 from pathlib import Path
@@ -18,7 +21,7 @@ DEFAULT_TUI_KEYBINDINGS = {"prevView": "left", "nextView": "right"}
 
 
 def load_tui_keybindings(config_path=None, base_dir=None):
-    """tray-config.json의 tui.keybindings를 기본값과 병합해 반환한다.
+    """tray-config.json의 tui.keybindings(기본값) 위에 tmp/tui-state.json의 keybindings를 병합한다.
 
     설정이 없거나 잘못됐으면 안전하게 기본값(left/right)으로 폴백한다.
     """
@@ -30,19 +33,21 @@ def load_tui_keybindings(config_path=None, base_dir=None):
     try:
         cfg = _core()._load_raw_config(path)
     except Exception:  # 설정이 없거나 깨지면 기본 전환키로 폴백(화면 이동을 막지 않는다)
-        return merged
-    if not isinstance(cfg, dict):
-        return merged
-    tui_cfg = cfg.get("tui")
-    if not isinstance(tui_cfg, dict):
-        return merged
-    kb = tui_cfg.get("keybindings")
-    if not isinstance(kb, dict):
-        return merged
-    for name in DEFAULT_TUI_KEYBINDINGS:
-        val = kb.get(name)
-        if isinstance(val, str) and val.strip():
-            merged[name] = val.strip()
+        cfg = {}
+    tui_cfg = cfg.get("tui") if isinstance(cfg, dict) else None
+    kb = tui_cfg.get("keybindings") if isinstance(tui_cfg, dict) else None
+    if isinstance(kb, dict):
+        for name in DEFAULT_TUI_KEYBINDINGS:
+            val = kb.get(name)
+            if isinstance(val, str) and val.strip():
+                merged[name] = val.strip()
+    state = _read_tui_state(config_path, base_dir)
+    kb_state = state.get("keybindings") if isinstance(state, dict) else None
+    if isinstance(kb_state, dict):
+        for name in DEFAULT_TUI_KEYBINDINGS:
+            val = kb_state.get(name)
+            if isinstance(val, str) and val.strip():
+                merged[name] = val.strip()
     return merged
 
 
@@ -261,7 +266,11 @@ def _theme_config_path(config_path=None, base_dir=None):
 
 
 def get_tui_theme(config_path=None, base_dir=None):
-    """tray-config.json의 tui.theme을 반환한다. 누락·잘못된 값은 crt-green 폴백."""
+    """유효 테마 이름: tmp/tui-state.json의 theme → tray-config.json의 tui.theme → crt-green."""
+    state = _read_tui_state(config_path, base_dir)
+    override = str(state.get("theme") or "").strip().lower() if isinstance(state, dict) else ""
+    if override in THEMES:
+        return override
     path = _theme_config_path(config_path, base_dir)
     try:
         cfg = _core()._load_raw_config(path)
@@ -277,23 +286,16 @@ def get_tui_theme(config_path=None, base_dir=None):
 
 
 def set_tui_theme(theme, config_path=None, base_dir=None):
-    """tui.theme을 검증·저장하고 테마 이름을 반환한다. 틀린 이름은 ValueError."""
+    """theme을 검증해 tmp/tui-state.json에 저장하고 테마 이름을 반환한다. 틀린 이름은 ValueError.
+
+    추적 설정 tray-config.json은 쓰지 않는다(자동 pull이 실행 중 설정 변경 때문에 건너뛰어지지 않게).
+    """
     name = str(theme or "").strip().lower()
     if name not in THEMES:
         raise ValueError(f"unsupported tui.theme: {theme!r} (expected one of {THEME_NAMES})")
-    path = _theme_config_path(config_path, base_dir)
-    try:
-        cfg = _core()._load_raw_config(path)
-    except FileNotFoundError:
-        cfg = {}
-    if not isinstance(cfg, dict):
-        cfg = {}
-    tui_cfg = cfg.get("tui")
-    if not isinstance(tui_cfg, dict):
-        tui_cfg = {}
-    tui_cfg["theme"] = name
-    cfg["tui"] = tui_cfg
-    _core()._save_raw_config(path, cfg)
+    state = _load_tui_state_for_save(config_path, base_dir)
+    state["theme"] = name
+    _save_tui_state(state, config_path, base_dir)
     return name
 
 
@@ -313,7 +315,10 @@ DEFAULT_TUI_RAIN = True
 
 
 def get_tui_rain(config_path=None, base_dir=None):
-    """tray-config.json의 tui.rain(코드레인 기본값). 없거나 잘못되면 True."""
+    """코드레인 기본값: tmp/tui-state.json의 rain → tray-config.json의 tui.rain → True."""
+    state = _read_tui_state(config_path, base_dir)
+    if isinstance(state, dict) and isinstance(state.get("rain"), bool):
+        return state["rain"]
     path = _theme_config_path(config_path, base_dir)
     try:
         cfg = _core()._load_raw_config(path)
@@ -379,6 +384,33 @@ def _tui_state_path(config_path=None, base_dir=None):
     return cfg.parent / "tmp" / "tui-state.json"
 
 
+def _read_tui_state(config_path=None, base_dir=None):
+    """tmp/tui-state.json을 읽는다. 없거나 깨지면 빈 dict(다음 기본값으로 폴백)."""
+    try:
+        state = _core()._load_raw_config(str(_tui_state_path(config_path, base_dir)))
+    except Exception:  # 상태 파일 없음·손상은 기본값으로 폴백한다
+        return {}
+    return state if isinstance(state, dict) else {}
+
+
+def _load_tui_state_for_save(config_path=None, base_dir=None):
+    """저장 전 상태 파일을 읽는다. 깨진 파일은 빈 상태로 복구하되 원인은 로그로 남긴다."""
+    try:
+        state = _core()._load_raw_config(str(_tui_state_path(config_path, base_dir)))
+    except FileNotFoundError:  # 첫 저장: 상태 파일이 아직 없다
+        return {}
+    except Exception as exc:  # 깨진 상태 파일은 새 상태로 복구하되 원인은 남긴다
+        _log_core_failure("tui state load", exc)
+        return {}
+    return state if isinstance(state, dict) else {}
+
+
+def _save_tui_state(state, config_path=None, base_dir=None):
+    path = _tui_state_path(config_path, base_dir)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    _core()._save_raw_config(str(path), state)
+
+
 def get_tui_chat_height(config_path=None, base_dir=None):
     """tmp/tui-state.json의 chatHeight를 반환한다. 없으면 옛 설정값을 읽는다."""
     try:
@@ -400,37 +432,18 @@ def get_tui_chat_height(config_path=None, base_dir=None):
 
 
 def save_tui_chat_height(height, config_path=None, base_dir=None):
-    """chatHeight를 tmp/tui-state.json에 저장하고, 옛 설정값은 제거한다."""
+    """chatHeight를 tmp/tui-state.json에 저장한다(추적 설정 tray-config.json은 쓰지 않는다)."""
     if not _is_valid_chat_height(height):
         raise ValueError(
             f"invalid chatHeight: {height!r} (expected null or integer >= {TUI_CHAT_HEIGHT_MIN})")
-    state_path = _tui_state_path(config_path, base_dir)
-    state_path.parent.mkdir(parents=True, exist_ok=True)
-    try:
-        state = _core()._load_raw_config(str(state_path))
-    except FileNotFoundError:  # 첫 저장: 상태 파일이 아직 없다
-        state = {}
-    except Exception as exc:  # 깨진 상태 파일은 새 상태로 복구하되 원인은 남긴다
-        _log_core_failure("tui state load", exc)
-        state = {}
-    if not isinstance(state, dict):
-        state = {}
+    state = _load_tui_state_for_save(config_path, base_dir)
     state["chatHeight"] = height
-    _core()._save_raw_config(str(state_path), state)
-    cfg_path = _theme_config_path(config_path, base_dir)
-    try:
-        cfg = _core()._load_raw_config(cfg_path)
-        tui_cfg = cfg.get("tui") if isinstance(cfg, dict) else None
-        if isinstance(tui_cfg, dict) and "chatHeight" in tui_cfg:
-            del tui_cfg["chatHeight"]
-            _core()._save_raw_config(cfg_path, cfg)
-    except Exception:  # 옛 설정값 제거 실패는 저장 결과에 영향 없는 부가 정리라 무시한다
-        pass
+    _save_tui_state(state, config_path, base_dir)
     return height
 
 
 def get_tui_settings(config_path=None, base_dir=None):
-    """Settings 탭이 읽는 tray-config.json tui 설정 묶음(단일 정본)."""
+    """Settings 탭이 읽는 tui 설정 묶음(런타임 상태 우선, tray-config.json은 기본값)."""
     path = _theme_config_path(config_path, base_dir)
     theme = _core().get_tui_theme(config_path=path)
     return {
@@ -446,9 +459,11 @@ def get_tui_settings(config_path=None, base_dir=None):
 
 
 def save_tui_settings(changes, config_path=None, base_dir=None):
-    """tui 설정(theme·keybindings·rain)을 검증해 tray-config.json에 원자적 UTF-8 저장한다.
+    """tui 설정(theme·keybindings·rain·chatHeight)을 검증해 tmp/tui-state.json에 원자적 저장한다.
 
-    변경 가능한 키만 받고, 하나라도 잘못되면 파일을 건드리지 않고 ValueError를 낸다.
+    추적 설정 tray-config.json은 쓰지 않는다 — 실행 중 설정 변경이 작업 트리를 더럽히면
+    트레이·웹훅 자동 pull이 dirty로 건너뛰어지기 때문이다. 하나라도 잘못되면 파일을
+    건드리지 않고 ValueError를 낸다.
     """
     if not isinstance(changes, dict):
         raise ValueError("settings payload must be an object")
@@ -492,23 +507,8 @@ def save_tui_settings(changes, config_path=None, base_dir=None):
                 kb[key] = val.strip()
         updates["keybindings"] = kb
 
-    try:
-        cfg = _core()._load_raw_config(path)
-    except FileNotFoundError:
-        cfg = {}
-    if not isinstance(cfg, dict):
-        cfg = {}
-    tui_cfg = cfg.get("tui")
-    if not isinstance(tui_cfg, dict):
-        tui_cfg = {}
-    chat_height = updates.pop("chatHeight", None) if "chatHeight" in updates else None
-    has_chat_height = "chatHeight" in changes
+    state = _load_tui_state_for_save(config_path, base_dir)
     for key, value in updates.items():
-        tui_cfg[key] = value
-    cfg["tui"] = tui_cfg
-    if updates or (isinstance(tui_cfg, dict) and "chatHeight" in tui_cfg):
-        tui_cfg.pop("chatHeight", None)
-        _core()._save_raw_config(path, cfg)
-    if has_chat_height:
-        _core().save_tui_chat_height(chat_height, config_path=path)
+        state[key] = value
+    _save_tui_state(state, config_path, base_dir)
     return _core().get_tui_settings(config_path=path)

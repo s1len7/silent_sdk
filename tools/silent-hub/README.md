@@ -48,8 +48,8 @@
 | 3단 | 탭 바 + 본문 + 상태표시줄 | `tui.shell.menuBar: false` |
 
 - **좌표 정본 `app_shell_layout(width, height, *, show_menu_bar=False, show_tab_bar=True, show_status_bar=True)`**: `menu_row`·`tab_row`·`content_top`·`content_height`·`status_row`·`tabs`(각 `{view, label, x0, x1}` 클릭 히트박스)를 반환합니다. `menu_row` 슬롯이 이미 계산돼 있어 `tui.shell.menuBar`만 켜면 레이아웃을 다시 쓰지 않고 4단으로 바뀝니다.
-- **렌더 `render_app_shell(...)`**: 켜진 줄만 그려 정확히 `height`줄·`width`칸 안에 맞춥니다. 1행 메뉴바는 `File  View  Theme  Voice  Help` 라벨과 오른쪽에 버전(`core.get_version()`)·현재 일시(`YYYY-MM-DD HH:MM`)를 보여 줍니다(가짜 드롭다운 없음). 탭 바는 `[Nexus] │ Services │ Storage │ SSH │ Tasks │ Agents │ Reason │ Phones │ M11 │ Macros │ Settings`이고 활성 탭은 `[ ]`로 강조합니다. 폭이 좁으면 짧은 라벨로 자동 축약하고, 헤더는 일시를 먼저 지키고 버전을 빼거나 클립해 넘침이 없습니다. 하단 상태표시줄은 `◀/▶ 전환 · 1-9 탭 · {state} · {theme} · {voice} · {HH:MM}`입니다(TUI 숫자키 `1~9`가 바로 가는 탭 범위로, `min(9, APP_SHELL_TABS 길이)`로 계산합니다. 10·11번째 탭은 `←`/`→`·탭 클릭·Shift+→로 갑니다).
-- **탭 클릭 `app_shell_click_tab(col, row, layout)`**: 탭 바의 0-based 열·행이 히트박스 안이면 해당 `view`를 반환합니다. TUI는 이 결과로 모든 탭(`Nexus`·`Services`·`Storage`·`SSH`·`Tasks`·`Agents`·`Reason`·`Phones`·`M11`·`Macros`·`Settings`)을 바로 전환합니다(`Settings`는 `W`/`S`·`↑`/`↓`·`j`/`k` 선택·`Enter`/`Space`로 테마·코드레인 기본값·음성 백엔드·전환키를 바꾸고, `r`로 `tray-config.json` 값을 다시 읽으며, `Esc`/`q`로 Services로 돌아갑니다. 결과나 실패 안내는 화면 안에 보여 줍니다).
+- **렌더 `render_app_shell(...)`**: 켜진 줄만 그려 정확히 `height`줄·`width`칸 안에 맞춥니다. 1행 메뉴바는 `File  View  Theme  Voice  Help` 라벨과 오른쪽에 버전(`core.get_version()`)·현재 일시(`YYYY-MM-DD HH:MM`)를 보여 줍니다(가짜 드롭다운 없음). 탭 바는 `[Nexus] │ Services │ Storage │ SSH │ Tasks │ Agents │ Reason │ Phones │ M11 │ Macros │ Settings`이고 활성 탭은 `[ ]`로 강조합니다. 폭이 좁으면 짧은 라벨로 자동 축약하고, 헤더는 일시를 먼저 지키고 버전을 빼거나 클립해 넘침이 없습니다. 하단 상태표시줄은 `◀/▶ 전환 · 1-9 탭 · {state} · {theme} · {voice} · {HH:MM}`입니다(TUI 숫자키 `1~9`가 바로 가는 탭 범위로, `min(9, APP_SHELL_TABS 길이)`로 계산합니다. 10·11번째 탭은 `←`/`→`·탭 클릭·Shift+→로 갑니다. 오류 정본(`build_status`의 `errors`, `core_errors.status_errors()`)이 비어 있지 않으면 상태표시줄 앞쪽에 `! 오류 N (최근 source)`가 붙습니다).
+- **탭 클릭 `app_shell_click_tab(col, row, layout)`**: 탭 바의 0-based 열·행이 히트박스 안이면 해당 `view`를 반환합니다. TUI는 이 결과로 모든 탭(`Nexus`·`Services`·`Storage`·`SSH`·`Tasks`·`Agents`·`Reason`·`Phones`·`M11`·`Macros`·`Settings`)을 바로 전환합니다(`Settings`는 `W`/`S`·`↑`/`↓`·`j`/`k` 선택·`Enter`/`Space`로 테마·코드레인 기본값·음성 백엔드·전환키를 바꾸고, `r`로 설정값(`tmp/tui-state.json` 우선, 기본값 `tray-config.json`)을 다시 읽으며, `Esc`/`q`로 Services로 돌아갑니다. 결과나 실패 안내는 화면 안에 보여 줍니다).
 - **숫자키 `1~9`**: 콘솔 TUI는 `1`~`9`로 앞의 아홉 탭(`Nexus`~`M11`)을 바로 엽니다(웹은 숫자키 `1~11`). `Tab`/`Shift+Tab`은 다음/이전 탭으로 전환합니다(Nexus의 채팅 입력 포커스와 M11 입력·모달 안에서는 각 화면의 `Tab` 동작을 유지). 탭의 `message`/알림(`테마: ega`, `설정 실패: …`, `스크린세이버 종료`, M11 안내)은 Settings 탭은 값 목록 아래, 페이지·Macros·M11·Storage는 하단/상태 안내 줄에, Nexus는 상태표시줄에 보입니다.
 - 좌표와 테마는 활성 탭과 무관하게 고정됩니다(활성 `[label]`과 비활성 ` label `은 같은 폭). 스크린세이버(코드레인)는 앱 쉘 없이 전체 화면으로 그립니다.
 
@@ -122,10 +122,19 @@
 
 ### Settings (통합 설정)
 
-- TUI `Settings` 탭은 `W`/`S`·`↑`/`↓`·`j`/`k`로 행을 고르고 `Enter`/`Space`로 테마·코드레인 기본값·음성 백엔드·화면 전환키를 바꿉니다(전환키 행에서는 새 키를 한 번 눌러 저장하고 캡처 중에는 `Tab`·화살표도 탭을 바꾸지 않습니다). `r`은 `tray-config.json` 값을 다시 읽고, `Esc`/`q`는 Services로 돌아갑니다.
-- 웹 `Settings` 탭은 `tray-config.json`을 단일 정본으로 다음을 편집합니다: **테마**(`crt-green`/`ega`/`codec`, `POST /api/theme` 또는 `POST /api/settings`), **음성 백엔드**(`builtin`/`glassist`, `GET`/`POST /api/voice`), **화면 전환키**(`tui.keybindings.prevView`/`nextView`), **저사양 모드 코드레인 기본값**(`tui.rain`), **인증(로그인/토큰/로그아웃)**.
-- 설정 읽기/저장 API는 `GET`/`POST /api/settings`입니다. 읽기는 `read_allowed(query)`(루프백 또는 토큰·쿠키·테일넷 인증), 저장은 `authenticated(query)`를 검증합니다. 저장은 `core.save_tui_settings()`가 값을 검증한 뒤 `tray-config.json`에 원자적 UTF-8(`.tmp` → `os.replace`)로 씁니다. 잘못된 테마·빈 전환키·불리언이 아닌 `rain`은 400이고 파일은 바뀌지 않습니다.
+- TUI `Settings` 탭은 `W`/`S`·`↑`/`↓`·`j`/`k`로 행을 고르고 `Enter`/`Space`로 테마·코드레인 기본값·음성 백엔드·화면 전환키를 바꿉니다(전환키 행에서는 새 키를 한 번 눌러 저장하고 캡처 중에는 `Tab`·화살표도 탭을 바꾸지 않습니다). `r`은 설정값(`tmp/tui-state.json` 우선, 기본값 `tray-config.json`)을 다시 읽고, `Esc`/`q`는 Services로 돌아갑니다.
+- 웹 `Settings` 탭은 같은 설정을 편집합니다: **테마**(`crt-green`/`ega`/`codec`, `POST /api/theme` 또는 `POST /api/settings`), **음성 백엔드**(`builtin`/`glassist`, `GET`/`POST /api/voice`), **화면 전환키**(`tui.keybindings.prevView`/`nextView`), **저사양 모드 코드레인 기본값**(`tui.rain`), **인증(로그인/토큰/로그아웃)**.
+- 설정 읽기/저장 API는 `GET`/`POST /api/settings`입니다. 읽기는 `read_allowed(query)`(루프백 또는 토큰·쿠키·테일넷 인증), 저장은 `authenticated(query)`를 검증합니다. 저장은 `core.save_tui_settings()`가 값을 검증한 뒤 git이 추적하지 않는 런타임 상태(`tmp/tui-state.json`, 음성 백엔드는 `tmp/voice-backend.json`)에 원자적 UTF-8(`.tmp` → `os.replace`)로 씁니다. 추적 설정 `tray-config.json`은 기본값으로만 읽고 실행 중에는 고치지 않습니다(작업 트리가 더러워지면 트레이·웹훅 자동 pull이 건너뛰어지기 때문입니다). 잘못된 테마·빈 전환키·불리언이 아닌 `rain`은 400이고 파일은 바뀌지 않습니다.
 - 구 GUI 모니터 탭의 음성 백엔드와 로그인/토큰 UI는 이 탭으로 그대로 옮겼습니다.
+
+### 오류 표시 정본 (`core_errors.py`)
+
+오류 표시 경로(풍선 알림·`MessageBox`·오류 창 폼·산재한 stderr 로그)를 하나로 합쳤습니다. **포커스를 뺏는 팝업/창은 쓰지 않습니다.**
+
+- **정본 `core_errors.py`**: `record(source, exc)`가 비밀값을 `mask_chat_secrets`로 가린 한 줄 요약을 만들고, `[core] <source> failed: <요약>` stderr 로그와 상태 오류 레코드(`{"source","error"}`)를 같은 값으로 남깁니다. `clear(source)`는 성공으로 해소된 항목을 지우고, `status_errors()`가 TUI 상태 화면이 읽는 단일 목록입니다. 해소되지 않은 항목은 900초 뒤 표시에서 빠지고, 같은 source·같은 요약이 계속 실패하면 로그 줄을 반복하지 않습니다.
+- **공유 저장소 `tmp/hub-errors.json`**: Windows 트레이(`hub-errors.ps1`의 `Write-HubError`/`Clear-HubError`)와 브리지 런처(reason·slack)도 같은 형식으로 써서, 다른 프로세스의 오류(작업 재시작 실패, 음성 백엔드 전환 실패, 자동 pull 건너뜀/실패, 브리지 시작 실패, 모듈 실행 실패)가 TUI 상태 화면에 같이 보입니다. `core.py`는 `record_error`·`clear_error`·`error_summary`·`status_errors`로 재수출합니다.
+- **TUI 표시**: `build_status()`의 `errors`(상태 필드 + `status_errors()` 합침)를 앱 쉘 상태표시줄의 `! 오류 N (최근 source)`와 Services 탭 맨 위 오류 행(최대 3건 + `L` 로그 안내)이 그대로 읽습니다. TUI 동작 실패(백그라운드 작업·설정·매크로·M11·Storage 스캔·agent-bridge 채팅·상태 폴링)도 `core.record_error(...)`로 같은 정본에 기록합니다.
+- **트레이·브리지**: `platform-windows/tray-status.ps1`의 `MessageBox`·`Show-TrayNotice`(풍선)를 없앴고 `Write-TrayError` 하나가 콘솔·`tmp/logs/tray-events.log`·`tmp/hub-errors.json`에 기록합니다. `agent-bridge/reason/run.ps1`·`agent-bridge/slack/run-profile-bridge.ps1`의 `Show-SilentError` 오류 창 호출도 로그 + `Write-HubError`로 바꿨습니다.
 
 ### Storage (저장소 용량)
 
@@ -139,20 +148,22 @@ TUI·웹·트레이가 함께 읽는 설정입니다.
 
 | 설정 키 | 값 | 하는 일 |
 | --- | --- | --- |
-| `tui.keybindings.prevView` | `left` (기본) | 이전 화면으로 가는 키 |
-| `tui.keybindings.nextView` | `right` (기본) | 다음 화면으로 가는 키 |
-| `tui.theme` | `crt-green`(기본) · `ega` · `codec` | 화면 테마 |
-| `tui.rain` | `true`(기본) · `false` | 저사양 코드레인 기본값(끄면 TUI·웹이 코드레인 없이 시작) |
+| `tui.keybindings.prevView` | `left` (기본) | 이전 화면으로 가는 키 (`tmp/tui-state.json` keybindings가 우선) |
+| `tui.keybindings.nextView` | `right` (기본) | 다음 화면으로 가는 키 (`tmp/tui-state.json` keybindings가 우선) |
+| `tui.theme` | `crt-green`(기본) · `ega` · `codec` | 화면 테마 기본값 (`tmp/tui-state.json` theme이 우선) |
+| `tui.rain` | `true`(기본) · `false` | 저사양 코드레인 기본값(끄면 TUI·웹이 코드레인 없이 시작, `tmp/tui-state.json` rain이 우선) |
 | `chatHeight` (`tmp/tui-state.json`) | 없음/`null`(기본, 자동 높이) · 4 이상 정수 | Nexus 채팅창 높이(줄). 경계선 드래그·`/height`가 저장하고, 작은 창에서는 자동으로 클램프됩니다 |
 | `tui.shell.menuBar` | `true`(기본, 4단) · `false`(3단) | 공통 앱 쉘 상단 메뉴바 1행 표시 |
 | `tui.shell.tabBar` | `true`(기본) · `false` | 공통 앱 쉘 탭 바 1행 표시 |
 | `tui.shell.statusBar` | `true`(기본) · `false` | 공통 앱 쉘 하단 상태표시줄 1행 표시 |
-| `voice.backend` | `builtin` · `glassist` | 지금 켜 둘 음성 백엔드 |
+| `voice.backend` | `builtin` · `glassist` | 지금 켜 둘 음성 백엔드 기본값 (`tmp/voice-backend.json` backend가 우선) |
+
+실행 중 바꾸는 값(테마·코드레인 기본값·전환키·채팅창 높이·음성 백엔드)은 git이 추적하지 않는 `tmp/tui-state.json`·`tmp/voice-backend.json`에 저장하고, `tray-config.json`의 같은 키는 기본값으로만 읽습니다. 실행 중 추적 파일을 고치면 작업 트리가 더러워져 트레이 `git pull --ff-only`와 웹훅 `safe_pull.py`의 자동 pull이 `dirty`로 건너뛰어지기 때문입니다.
 
 - **화면 전환키**: `core.load_tui_keybindings()`가 기본값에 설정을 합칩니다. 잘못된 값은 기본값으로 돌아갑니다. `core.VIEW_ORDER` 순서(Nexus → Services → Storage → … → M11 → Macros → Settings)로 돌고, Nexus 채팅 입력란에 포커스가 있을 때는 방향키를 입력에 쓰고, 포커스가 없거나 1줄 바로 접혔을 때만 화면을 바꿉니다. 구 화면 이름(`monitor`·`main`·`repo`·`repo_size`)은 `core.VIEW_ALIASES` 별칭으로 계속 동작합니다. Storage 탭의 폴더 이동(`Enter`/`l`, `Backspace`/`h`)은 그대로입니다.
-- **테마(`tui.theme`)**: 값은 `crt-green`(기본, 기존 초록 CRT)·`ega`(IBM EGA 16색)·`codec`(무전 태그 풍) 세 가지입니다. 색 팔레트의 정본은 `core.THEMES`이고 설정은 `tray-config.json`의 `tui.theme`입니다(`d4b260ba`에서 반영). 바꾸는 곳은 TUI Nexus의 `/theme`·`/테마`(이름을 붙이면 바로 전환, 생략하면 목록), CLI `python cli.py theme-set <crt-green|ega|codec>`(현재 값은 `python cli.py theme`), 웹 상단 `테마` 선택 상자와 `GET`/`POST /api/theme`, `tray.py`의 `🎨 테마` 메뉴입니다. 모두 `core.get_tui_theme()`/`core.set_tui_theme()`를 씁니다. 웹은 `/api/frame?theme=<이름>`으로 그 프레임만 다른 테마로 받을 수도 있습니다.
-- **음성 백엔드**: `builtin`(내장 음성, `wakeword@control-chat-ui`)과 `glassist`(GLaSSIST) 중 하나만 켜집니다. 전환은 `python cli.py voice-switch <builtin|glassist>`(현재 값은 `voice-status`), 웹 `Settings` 탭과 `GET`/`POST /api/voice`, 트레이 메뉴 `🎤 음성 백엔드`에서 합니다. 다른 백엔드는 끄고 고른 쪽만 켭니다.
-- **저사양 코드레인 기본값(`tui.rain`)**: `core.get_tui_rain()`이 읽고 TUI `run_tui`의 `ss_show_rain` 초기값과 웹 `SS.rain`이 이것을 씁니다. 바꾸는 곳은 웹 `Settings` 탭(저사양 모드 토글, `POST /api/settings {"rain": false}`)이고, TUI·웹 안에서 누르는 `r`/`/rain`/레인 버튼은 그 세션의 토글입니다.
+- **테마(`tui.theme`)**: 값은 `crt-green`(기본, 기존 초록 CRT)·`ega`(IBM EGA 16색)·`codec`(무전 태그 풍) 세 가지입니다. 색 팔레트의 정본은 `core.THEMES`이고 기본값은 `tray-config.json`의 `tui.theme`, 실행 중 바꾼 값은 `tmp/tui-state.json`의 `theme`입니다(`d4b260ba`에서 반영). 바꾸는 곳은 TUI Nexus의 `/theme`·`/테마`(이름을 붙이면 바로 전환, 생략하면 목록), CLI `python cli.py theme-set <crt-green|ega|codec>`(현재 값은 `python cli.py theme`), 웹 상단 `테마` 선택 상자와 `GET`/`POST /api/theme`, `tray.py`의 `🎨 테마` 메뉴입니다. 모두 `core.get_tui_theme()`/`core.set_tui_theme()`를 씁니다. 웹은 `/api/frame?theme=<이름>`으로 그 프레임만 다른 테마로 받을 수도 있습니다.
+- **음성 백엔드**: `builtin`(내장 음성, `wakeword@control-chat-ui`)과 `glassist`(GLaSSIST) 중 하나만 켜집니다. 전환은 `python cli.py voice-switch <builtin|glassist>`(현재 값은 `voice-status`), 웹 `Settings` 탭과 `GET`/`POST /api/voice`, 트레이 메뉴 `🎤 음성 백엔드`에서 합니다. 다른 백엔드는 끄고 고른 쪽만 켭니다. 선택은 `tmp/voice-backend.json`에 저장하고 `tray-config.json`의 `voice.backend`는 기본값으로만 읽습니다.
+- **저사양 코드레인 기본값(`tui.rain`)**: `core.get_tui_rain()`이 읽고 TUI `run_tui`의 `ss_show_rain` 초기값과 웹 `SS.rain`이 이것을 씁니다. 바꾸는 곳은 웹 `Settings` 탭(저사양 모드 토글, `POST /api/settings {"rain": false}`)·TUI `Settings` 탭이고 저장은 `tmp/tui-state.json`의 `rain`, TUI·웹 안에서 누르는 `r`/`/rain`/레인 버튼은 그 세션의 토글입니다.
 - **앱 쉘(`tui.shell`)**: `core.get_tui_shell_config()`가 `tui.shell`을 기본값(`menuBar: true`, `tabBar: true`, `statusBar: true`)과 병합해 돌려주고 `run_tui`가 `app_shell_layout()`·`render_app_shell()`에 넘깁니다. 없는 키와 불리언이 아닌 값은 기본값을 씁니다.
 - **채팅창 높이(`tmp/tui-state.json`의 `chatHeight`)**: `core.get_tui_chat_height()`가 읽고(없거나 4 미만·정수가 아니면 `None`=자동) `core.save_tui_chat_height()`가 검증해 원자적 UTF-8로 저장합니다. 높이는 `tui.clamp_nexus_chat_height()`가 [4줄, 화면 높이 - 6줄]로 클램프해 창을 줄여도 VUI 상단 여유와 채팅 최소 4줄을 지킵니다. 바꾸는 곳은 Nexus 채팅창 경계선 드래그, `/height <N>`·`/높이 <N>`·`/height auto`, 웹 Nexus 경계선 드래그·같은 명령, `POST /api/settings {"chatHeight": N|null}`입니다.
 - **UTF-8 BOM 설정 파일**: PowerShell 5.1이 저장한 것처럼 UTF-8 BOM으로 시작하는 `tray-config.json`도 모든 Python 리더(`core.monitor_port`, `monitor-server.py`, `connections.py`, `core_config.py`, `macros.py` 등)가 `encoding="utf-8-sig"`로 파싱합니다.
@@ -406,7 +417,9 @@ Get-ScheduledTask -TaskName 'silent-hub' | Select-Object TaskName, State
 
 ## 파일
 
-- `core.py`: 서비스·프로세스·SSH 상태 조회, 제어, 버전 계산(git CalVer)·자체 업데이트(`check_update`, `apply_update`), 페어링 주소(`get_pair_urls`), 음성 상태(`voice-state`), agent-bridge 채팅(`send_agent_chat`), Nexus 채팅 로그 영속화(`chat_log_append`·`chat_log_load`), 음성 백엔드(`get_voice_status`/`switch_voice_backend`), 화면 전환 설정(`load_tui_keybindings`), OS 어댑터 재노출, 시스템 리소스 조회(`get_system_resources`)가 모인 공용 코어 진입점입니다 (표준 라이브러리 전용, CLI·TUI·웹·트레이 공용). 구현은 책임별 `core_config.py`·`core_update.py`·`core_status.py`·`core_service.py`·`core_voice.py`·`core_voice_backend.py`·`core_net.py`·`core_chat.py`·`core_tui_settings.py`로 나뉘고 `core.py`가 모든 공개/비공개 이름을 재수출합니다. 조회·폴백 실패는 stderr `[core] <event> failed: <요약>` 또는 상태 응답의 `errors`·`error`·`warning` 필드로 드러나며, 요약의 비밀값·토큰은 `mask_chat_secrets`로 가립니다.
+- `core.py`: 서비스·프로세스·SSH 상태 조회, 제어, 버전 계산(git CalVer)·자체 업데이트(`check_update`, `apply_update`), 페어링 주소(`get_pair_urls`), 음성 상태(`voice-state`), agent-bridge 채팅(`send_agent_chat`), Nexus 채팅 로그 영속화(`chat_log_append`·`chat_log_load`), 음성 백엔드(`get_voice_status`/`switch_voice_backend`), 화면 전환 설정(`load_tui_keybindings`), OS 어댑터 재노출, 시스템 리소스 조회(`get_system_resources`)가 모인 공용 코어 진입점입니다 (표준 라이브러리 전용, CLI·TUI·웹·트레이 공용). 구현은 책임별 `core_config.py`·`core_update.py`·`core_status.py`·`core_service.py`·`core_voice.py`·`core_voice_backend.py`·`core_net.py`·`core_chat.py`·`core_tui_settings.py`·`core_errors.py`로 나뉘고 `core.py`가 모든 공개/비공개 이름을 재수출합니다. 조회·폴백 실패는 오류 표시 정본 `core_errors`가 stderr `[core] <source> failed: <요약>` 로그와 상태 응답의 `errors` 목록으로 함께 남기며, 요약의 비밀값·토큰은 `mask_chat_secrets`로 가립니다.
+- `core_errors.py`: 오류 표시 정본(`record`·`clear`·`status_errors`·`error_summary`·`shared_store_path`). 비밀값을 가린 한 줄 요약, `[core] <source> failed:` 로그, TUI 상태 화면이 읽는 활성 오류 목록(`tmp/hub-errors.json` 공유 저장소 포함)을 한 곳에서 만듭니다.
+- `hub-errors.ps1`: Windows 트레이·브리지 런처가 같은 `tmp/hub-errors.json`에 오류를 쓰고 지우는 `Write-HubError`·`Clear-HubError`와 비밀값 마스킹(`ConvertTo-HubErrorText`)입니다.
 - `cli.py`: `core.py` 위의 경량 CLI 진입점입니다 (`python cli.py status|ssh|start|stop|version|check-update|pair|voice-status|voice-switch|voice-ensure|theme|theme-set|image-preview|detect-protocol [--json]`).
 - `term_image.py`: 터미널 이미지 미리보기의 단일 정본 모듈입니다. `detect_protocol()`(환경 변수 기반 Kitty·iTerm2·Sixel·하프블록 감지)과 `render_image()`(프로토콜별 직렬화), 단독 CLI(`python term_image.py <path> [--protocol auto|kitty|iterm2|sixel|halfblock] [--cols N] [--rows N] [--detect]`)를 제공합니다. `Pillow`는 있으면 쓰고 없으면 하프블록은 안내 문구를, Kitty는 PNG 직접 전송을 씁니다.
 - `tui.py`: `core.py` 위의 무의존성 경량 TUI의 진입점입니다 (`python tui.py [--once|--screensaver-once|--voice-once]`). Nexus·Services·Storage·SSH·Tasks·Agents·Reason·Phones·M11·Macros·Settings 화면, 두벌식 한글 단축키(`[한]/[EN]` 배지), 공용 터미널 크기 클램핑, 코드레인·뉴럴 오브, Windows `ReadConsoleInputW` 입력을 지원합니다. 화면 렌더링은 `tui_style.py`·`tui_screensaver.py`·`tui_voice.py`·`tui_nexus.py`·`tui_monitor.py`·`tui_repo.py`·`tui_m11.py`·`tui_shell.py`로 나뉘어 있고, `tui.py`가 모든 공개 이름을 재수출합니다.
@@ -416,7 +429,7 @@ Get-ScheduledTask -TaskName 'silent-hub' | Select-Object TaskName, State
 - `control-chat-ui/window_probe.py`: 창 캡션 조회·검색 단일 어댑터(`list_windows`, `find_window_by_caption`, `platform_backend`)입니다. Windows는 기존 PowerShell 조회, macOS는 `osascript`, Linux는 `wmctrl`/`xdotool`/AT-SPI 폴백을 씁니다.
 - `control-chat-ui/caption_posix.py`: POSIX 데스크톱용 공용 캡션 오버레이입니다(Windows `caption.ps1`과 같은 `tmp/voice-caption.json` 계약).
 - `requirements-hub.txt`: `tray.py`·`platform_ops.py`의 선택 의존성(`pystray`, `Pillow`, `psutil`)입니다.
-- `platform-windows/tray-status.ps1`: Windows 네이티브 아이콘 프로그램 본체입니다. Windows Job Object(`KILL_ON_JOB_CLOSE`)로 강제 종료 시 고아 프로세스를 방지하며, 더블클릭 시 TUI를 싱글톤으로 열고(이미 떠 있으면 새 창 없이 기존 창을 `SW_RESTORE`+`SetForegroundWindow`로 앞으로 가져오고, 트레이가 종료되면 함께 종료) 새 TUI 창은 1번 메인모니터 `WorkingArea` 정중앙에 배치합니다(`Set-TuiWindowCentered`, 유튜브·웹 위젯 PR #115와 같은 중앙 계산). 업데이트 확인 시 로딩 툴팁/풍선 알림과 기존 TUI 자동 종료를 처리합니다. 트레이 메뉴에는 상태 요약 1줄과 이상 경고만 두고 개별 프로세스 목록은 두지 않습니다.
+- `platform-windows/tray-status.ps1`: Windows 네이티브 아이콘 프로그램 본체입니다. Windows Job Object(`KILL_ON_JOB_CLOSE`)로 강제 종료 시 고아 프로세스를 방지하며, 더블클릭 시 TUI를 싱글톤으로 열고(이미 떠 있으면 새 창 없이 기존 창을 `SW_RESTORE`+`SetForegroundWindow`로 앞으로 가져오고, 트레이가 종료되면 함께 종료) 새 TUI 창은 1번 메인모니터 `WorkingArea` 정중앙에 배치합니다(`Set-TuiWindowCentered`, 유튜브·웹 위젯 PR #115와 같은 중앙 계산). 업데이트 확인 시 로딩 툴팁과 기존 TUI 자동 종료를 처리하고, 실패·건너뜀은 팝업 없이 `Write-TrayError`(로그 + `tmp/hub-errors.json`)로 남깁니다. 트레이 메뉴에는 상태 요약 1줄과 이상 경고만 두고 개별 프로세스 목록은 두지 않습니다.
 - `core_repo_size.py`: 저장소 폴더별 용량을 깊이 조절해 보여 주는 서브기능입니다.
 - `safe_pull.py`: 깨끗하고 뒤처졌을 때만 fast-forward로 당기는 안전한 로컬 pull 헬퍼입니다. 작업 트리가 더러우면 `dirty`, 앞서거나 갈라졌으면 `diverged`로 멈추고 병합·리베이스하지 않습니다. 기본은 미리보기(`behind`)이고 `--apply`를 줘야 실제로 당깁니다(`updated`). 결과는 JSON 한 줄로 출력하고, 실행 중인 서버에는 자동으로 연결하지 않습니다. `python tools/silent-hub/safe_pull.py --repo <경로> --branch main [--apply]`
 - 유튜브 위젯 싱글톤 자동재생·일시정지와 광고 스킵·자동 재개 감시는 공용 모듈 `tools/silent-hub/youtube/`를 씁니다 (PhoneBox와 공용).
@@ -425,7 +438,7 @@ Get-ScheduledTask -TaskName 'silent-hub' | Select-Object TaskName, State
 - `web/`: 웹 서브모듈입니다. `web/tui_page.py`가 TUI 웹 페이지와 프레임 렌더링, Storage·M11 목록(`m11_payload`)·미리보기·2단계 쓰기 응답(`m11_write_payload`, 허용 루트 경계 검증)·3단계 에이전트 응답(`m11_agents_payload`·`m11_agent_payload`)을 맡고, 인증·포트는 모니터 서버와 같습니다. 자세한 내용은 [web/README.md](web/README.md)에 있습니다.
 - `vm-ssh-heartbeat.py`: Muse VM에서 도는 SSH 상태 확인기입니다. 1분마다 장비별 SSH 접속을 확인해 이 컴퓨터에 `ssh-status.json`을 갱신합니다. VM이 재시작되면 다시 켜야 합니다.
 - `monitor-token.txt`, `monitor-auth.json`: 토큰과 로그인 계정 해시가 들어 있는 로컬 파일입니다. 처음 실행·계정 생성 때 만들어지고 git에 올리지 않습니다.
-- `tray-config.json`: 지켜보는 프로그램 목록, 확인 간격, 음성 백엔드, TUI 공통 설정(`tui.keybindings`, `tui.theme`, `tui.rain`)입니다. 필드 계약은 `tray-config.schema.json`입니다.
+- `tray-config.json`: 지켜보는 프로그램 목록, 확인 간격, 음성 백엔드, TUI 공통 설정(`tui.keybindings`, `tui.theme`, `tui.rain`)의 **기본값**입니다. 실행 중 바꾼 값은 `tmp/tui-state.json`·`tmp/voice-backend.json`에 두어 이 파일을 실행 중에는 고치지 않습니다. 필드 계약은 `tray-config.schema.json`입니다.
 
 새 백그라운드 프로그램의 지켜보는 목록(`tray-config.json`) 등록 기준은 [device-and-setup.md §1](../../.silent/rules/device-and-setup.md#1-장비-작업-방식)에 있습니다. 개발·유지보수 규칙은 [AGENTS.md](AGENTS.md)에 있습니다.
 

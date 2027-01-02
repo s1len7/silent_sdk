@@ -17,6 +17,7 @@
 #   core_net.py           폰 페어링 주소·agent-bridge 채팅 HTTP
 #   core_chat.py          Nexus 채팅 로그 JSONL 영속화(원자적 기록·상한·마스킹)·조회
 #   core_tui_settings.py  테마(THEMES)·전환키·앱 쉘·코드레인·채팅창 높이·Settings
+#   core_errors.py        오류 표시 정본: 비밀값 마스킹 요약·[core] 로그·TUI 상태 오류 목록
 import json
 import math
 import os
@@ -261,6 +262,13 @@ from core_voice_backend import (
     get_voice_backend,
     get_voice_status,
     switch_voice_backend,
+)
+from core_errors import (
+    ERROR_TTL_SECONDS,
+    error_summary,
+    record as record_error,
+    clear as clear_error,
+    status_errors,
 )
 from core_tui_settings import (
     DEFAULT_TUI_CHAT_HEIGHT,

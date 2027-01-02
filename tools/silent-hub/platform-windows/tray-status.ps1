@@ -19,6 +19,7 @@ $coreDir = Split-Path -Parent $scriptDir
 $repoRoot = Split-Path -Parent (Split-Path -Parent $coreDir)
 . (Join-Path $repoRoot 'tools\silent-log\silent-log.ps1')
 . (Join-Path $repoRoot 'tools\shared\lib-python.ps1')
+. (Join-Path $coreDir 'hub-errors.ps1')
 $configPath = Join-Path $coreDir 'tray-config.json'
 $script:appName = 'silent-hub'
 $script:taskName = ''
@@ -32,10 +33,21 @@ try {
 # PipelineStoppedException from the timer tick). Guard every handler so a
 # failure only logs one line and the tray keeps running.
 function Write-TrayError {
+    # 모든 트레이 오류의 단일 통로: 콘솔·tray-events.log 로그 + 오류 정본(tmp\hub-errors.json) 기록.
+    # 팝업(MessageBox·풍선·오류 창)을 띄우지 않고 TUI 상태 화면이 같은 기록을 읽는다.
     param([string]$Where, $Err)
     try {
-        $msg = if ($Err -is [System.Exception]) { $Err.Message } else { $Err.Exception.Message }
+        $msg = if ($Err -is [string]) { $Err }
+               elseif ($Err -is [System.Exception]) { $Err.Message }
+               elseif ($null -ne $Err -and $null -ne $Err.Exception) { $Err.Exception.Message }
+               else { [string]$Err }
+        $msg = (([string]$msg) -replace '[\r\n]+', ' ').Trim()
         Write-LogConsole 'silent-hub' "WARN handler=$Where error=$msg"
+        try {
+            $trayLog = Join-Path $repoRoot 'tmp\logs\tray-events.log'
+            Write-LogfmtFile $trayLog 'error' "handler-$Where" @{ error = $msg }
+        } catch { $null = $_ }
+        Write-HubError -Source $Where -Message $msg -RepoRoot $repoRoot
     } catch { $null = $_ }
 }
 [System.Windows.Forms.Application]::SetUnhandledExceptionMode([System.Windows.Forms.UnhandledExceptionMode]::CatchException)
@@ -333,6 +345,16 @@ function Get-TrayConfig {
 }
 
 function Get-VoiceBackend {
+    # 실행 중 바꾼 값은 git이 추적하지 않는 tmp\voice-backend.json에 있다(core_voice_backend와 같은 규칙).
+    $statePath = Join-Path $repoRoot 'tmp\voice-backend.json'
+    try {
+        if (Test-Path -LiteralPath $statePath) {
+            $state = Get-Content -LiteralPath $statePath -Raw -Encoding UTF8 | ConvertFrom-Json
+            $override = ([string]$state.backend).Trim().ToLowerInvariant()
+            if ($override -eq 'glassist') { return 'glassist' }
+            if ($override -eq 'builtin') { return 'builtin' }
+        }
+    } catch { Write-Verbose $_.Exception.Message }
     $cfg = Get-TrayConfig
     if ($null -eq $cfg -or $null -eq $cfg.voice -or [string]::IsNullOrWhiteSpace([string]$cfg.voice.backend)) { return 'builtin' }
     $name = ([string]$cfg.voice.backend).Trim().ToLowerInvariant()
@@ -392,7 +414,7 @@ function Invoke-ModuleEnsure {
     $python = Resolve-PythonExe
     $inactiveVoice = @{}
     if ($null -ne $cfg.voice -and $null -ne $cfg.voice.backends) {
-        $activeVoice = [string]$cfg.voice.backend
+        $activeVoice = Get-VoiceBackend
         foreach ($prop in $cfg.voice.backends.PSObject.Properties) {
             if ($prop.Name -ne $activeVoice -and $null -ne $prop.Value.service) {
                 $inactiveVoice[[string]$prop.Value.service] = $true
@@ -447,6 +469,7 @@ function Invoke-ModuleEnsure {
                 $script:moduleProcs[$name] = $proc
                 Register-ChildProcess -Proc $proc -Label $name
                 Write-LogConsole 'silent-hub' "module launched name=$name pid=$($proc.Id)"
+                Clear-HubError -Source "module-$name" -RepoRoot $repoRoot
             }
         } catch { Write-TrayError "module-$name" $_ }
     }
@@ -820,8 +843,8 @@ function Sync-TrayIcon {
             $item.Add_Click({
                 # Async: Get/Start-ScheduledTask on the UI thread froze the
                 # menu for seconds. Show a starting label at once, run the
-                # start in a background job, poll it with a timer, and pop
-                # up the error + log path when it fails.
+                # start in a background job, poll it with a timer, and record
+                # failures to the log + error store (no focus-stealing dialog).
                 $clickedItem = $this
                 $clickedItem.Text = "$taskName (starting...)"
                 $clickedItem.Enabled = $false
@@ -845,17 +868,12 @@ $timer.Stop(); $timer.Dispose()
                         $result = Receive-Job $job -ErrorAction Stop
                         Write-LogfmtFile $logPath 'info' "restart-$result" @{ task = $taskName }
                         if ($result -eq 'already-running') {
-                            [System.Windows.Forms.MessageBox]::Show(
-                                "$taskName is already running.`nLog: $logPath",
-                                $script:appName) | Out-Null
+                            Write-LogConsole 'silent-hub' "task $taskName already running"
+                        } else {
+                            Clear-HubError -Source "task-restart:$taskName" -RepoRoot $repoRoot
                         }
                     } catch {
-                        Write-LogfmtFile $logPath 'error' 'restart-failed' @{ task = $taskName; error = $_.Exception.Message }
-                        [System.Windows.Forms.MessageBox]::Show(
-                            "$taskName start failed.`n`nError: $($_.Exception.Message)`nLog: $logPath",
-                            $script:appName,
-                            [System.Windows.Forms.MessageBoxButtons]::OK,
-                            [System.Windows.Forms.MessageBoxIcon]::Error) | Out-Null
+                        Write-TrayError "task-restart:$taskName" "시작 실패: $($_.Exception.Message) (log: $logPath)"
                     } finally {
                         Remove-Job $job -Force -ErrorAction SilentlyContinue
                         Sync-TrayIcon
@@ -919,12 +937,7 @@ $timer.Stop(); $timer.Dispose()
             if (-not $python) {
                 $script:voiceSwitchBusy = $false
                 $clickedItem.Enabled = $true
-                Write-LogfmtFile $voiceLogPath 'error' 'voice-switch-failed' @{ backend = $target; error = 'python executable not found' }
-                [System.Windows.Forms.MessageBox]::Show(
-                    "음성 백엔드 전환 실패 ($target).`n`nPython 실행 파일을 찾지 못했습니다.`nLog: $voiceLogPath",
-                    $script:appName,
-                    [System.Windows.Forms.MessageBoxButtons]::OK,
-                    [System.Windows.Forms.MessageBoxIcon]::Error) | Out-Null
+                Write-TrayError 'voice-switch' "음성 백엔드 전환 실패 ($target): Python 실행 파일을 찾지 못했습니다 (log: $voiceLogPath)"
                 return
             }
             $voicePythonExe = [string]$python.Exe
@@ -943,7 +956,7 @@ $timer.Stop(); $timer.Dispose()
             } catch {
                 $script:voiceSwitchBusy = $false
                 $clickedItem.Enabled = $true
-                Write-LogfmtFile $voiceLogPath 'error' 'voice-switch-failed' @{ backend = $target; error = $_.Exception.Message }
+                Write-TrayError 'voice-switch' "음성 백엔드 전환 실패 ($target): $($_.Exception.Message)"
                 return
             }
             $voiceTimer = New-Object System.Windows.Forms.Timer
@@ -955,23 +968,14 @@ $timer.Stop(); $timer.Dispose()
                     $res = Receive-Job $job -ErrorAction Stop
                     if ($res -and $res.code -eq 0) {
                         Write-LogfmtFile $voiceLogPath 'info' 'voice-switch' @{ backend = $target }
+                        Clear-HubError -Source 'voice-switch' -RepoRoot $repoRoot
                     } else {
                         $code = if ($res) { $res.code } else { 'unknown' }
                         $detail = if ($res -and $res.out) { $res.out } else { '(no output)' }
-                        Write-LogfmtFile $voiceLogPath 'error' 'voice-switch-failed' @{ backend = $target; code = $code; error = $detail }
-                        [System.Windows.Forms.MessageBox]::Show(
-                            "음성 백엔드 전환 실패 ($target, exit $code).`n`n$detail`nLog: $voiceLogPath",
-                            $script:appName,
-                            [System.Windows.Forms.MessageBoxButtons]::OK,
-                            [System.Windows.Forms.MessageBoxIcon]::Error) | Out-Null
+                        Write-TrayError 'voice-switch' "음성 백엔드 전환 실패 ($target, exit $code): $detail"
                     }
                 } catch {
-                    Write-LogfmtFile $voiceLogPath 'error' 'voice-switch-failed' @{ backend = $target; error = $_.Exception.Message }
-                    [System.Windows.Forms.MessageBox]::Show(
-                        "음성 백엔드 전환 실패 ($target).`n`nError: $($_.Exception.Message)`nLog: $voiceLogPath",
-                        $script:appName,
-                        [System.Windows.Forms.MessageBoxButtons]::OK,
-                        [System.Windows.Forms.MessageBoxIcon]::Error) | Out-Null
+                    Write-TrayError 'voice-switch' "음성 백엔드 전환 실패 ($target): $($_.Exception.Message)"
                 } finally {
                     Remove-Job $job -Force -ErrorAction SilentlyContinue
                     $script:voiceSwitchBusy = $false
@@ -1084,7 +1088,7 @@ $timer.Stop(); $timer.Dispose()
     $restartItem = $menu.Items.Add('🔁 트레이 재시작')
     $restartItem.Add_Click({
         try {
-            Show-TrayNotice '트레이를 재시작합니다...' 'Info'
+            Write-LogConsole 'silent-hub' 'tray restart requested'
             Invoke-HubRelaunch
             try { Stop-MonitorServer; Stop-ModuleTree; Close-TuiProcess } catch { Write-Verbose $_.Exception.Message }
             $icon.Visible = $false
@@ -1169,16 +1173,6 @@ function Get-GitTrayVersion {
         }
     } catch { Write-Verbose $_.Exception.Message }
     return @{ Version = 'unknown'; Commit = ''; Label = 'unknown' }
-}
-
-function Show-TrayNotice {
-    param([string]$Text, [string]$TipIcon = 'Info')
-    try {
-        $icon.BalloonTipTitle = $script:appName
-        $icon.BalloonTipText = $Text
-        $icon.BalloonTipIcon = $TipIcon
-        $icon.ShowBalloonTip(4000)
-    } catch { Write-Verbose $_.Exception.Message }
 }
 
 $script:updating = $false
@@ -1302,7 +1296,7 @@ function Invoke-HubRelaunch {
 
 function Invoke-TraySelfUpdate {
     if ($script:updating) {
-        Show-TrayNotice '이미 업데이트 확인 중입니다...' 'Info'
+        Write-LogConsole 'silent-hub' 'update check already running'
         return
     }
     $script:updating = $true
@@ -1310,28 +1304,31 @@ function Invoke-TraySelfUpdate {
     $restarting = $false
     try {
         Show-TrayBusyTip "$script:appName · 업데이트 확인 중..."
-        Show-TrayNotice '원격 저장소에서 업데이트를 확인하는 중입니다...' 'Info'
+        Write-LogConsole 'silent-hub' 'update check started'
         [System.Windows.Forms.Application]::DoEvents()
 
-        $null = & git -C $repoRoot fetch origin main 2>$null
+        $fetchOut = & git -C $repoRoot fetch origin main 2>&1
+        if ($LASTEXITCODE -ne 0) {
+            Write-TrayError 'update' "git fetch 실패: $((($fetchOut | Out-String).Trim()))"
+            return
+        }
         $localVer = Get-GitTrayVersion
         $remoteVer = Get-GitTrayVersion -Ref 'origin/main'
 
         $needPull = ($script:trayCommit -and $remoteVer.Commit -and $remoteVer.Commit -ne $localVer.Commit)
         if ($needPull) {
-            $dirty = (& git -C $repoRoot status --porcelain -- tools/silent-hub 2>$null)
-            if ($dirty) {
-                Show-TrayNotice "로컬 변경 사항이 있어 자동 pull을 건너뛰었습니다.`n최신: $($remoteVer.Label)" 'Warning'
-                Write-LogConsole 'silent-hub' "WARN update skipped: dirty tools/silent-hub remote=$($remoteVer.Label)"
+            $dirty = @(& git -C $repoRoot status --porcelain -- tools/silent-hub 2>$null)
+            if ($dirty.Count -gt 0) {
+                $dirtyFiles = (@($dirty | ForEach-Object { ([string]$_).Trim() } | Where-Object { $_ }) | Select-Object -First 5) -join ', '
+                Write-TrayError 'update' "자동 pull 건너뜀: tools/silent-hub에 로컬 변경 사항이 있습니다 ($dirtyFiles). 최신: $($remoteVer.Label)"
                 return
             }
             Show-TrayBusyTip "$script:appName · 업데이트 내려받는 중..."
-            Show-TrayNotice "새 버전 내려받는 중: $($remoteVer.Label)" 'Info'
+            Write-LogConsole 'silent-hub' "update pulling remote=$($remoteVer.Label)"
             [System.Windows.Forms.Application]::DoEvents()
-            $null = & git -C $repoRoot pull --ff-only origin main 2>$null
+            $pullOut = & git -C $repoRoot pull --ff-only origin main 2>&1
             if ($LASTEXITCODE -ne 0) {
-                Show-TrayNotice "git pull --ff-only 실패. 수동 확인이 필요합니다." 'Warning'
-                Write-LogConsole 'silent-hub' "WARN update pull failed"
+                Write-TrayError 'update' "git pull --ff-only 실패: $((($pullOut | Out-String).Trim())) — 수동 확인이 필요합니다"
                 return
             }
             $localVer = Get-GitTrayVersion
@@ -1341,7 +1338,7 @@ function Invoke-TraySelfUpdate {
             $restarting = $true
             Show-TrayBusyTip "$script:appName · 재시작 중..."
             Write-LogConsole 'silent-hub' "restarting for update from=$script:trayVersion to=$($localVer.Label)"
-            Show-TrayNotice "새 버전 적용을 위해 재시작합니다: $($localVer.Label)" 'Info'
+            Clear-HubError -Source 'update' -RepoRoot $repoRoot
             # Intentionally NOT assigned to Job Object so the relaunch helper survives tray exit.
             Invoke-HubRelaunch
             Close-TuiProcess
@@ -1353,7 +1350,7 @@ function Invoke-TraySelfUpdate {
             return
         }
 
-        Show-TrayNotice "이미 최신 버전입니다: $script:trayVersion" 'Info'
+        Clear-HubError -Source 'update' -RepoRoot $repoRoot
         Write-LogConsole 'silent-hub' "update check: up to date ($script:trayVersion)"
     } finally {
         $script:updating = $false
@@ -1514,7 +1511,7 @@ function Invoke-LayoutFix {
         $wsName = 'work-set'
         if ($null -ne $cfg -and $null -ne $cfg.layoutFix -and $cfg.layoutFix.workspace) { $wsName = [string]$cfg.layoutFix.workspace }
         $cli = "$env:ProgramFiles\PowerToys\PowerToys.WorkspacesCLI.exe"
-        if (-not (Test-Path -LiteralPath $cli)) { Show-TrayNotice 'PowerToys WorkspacesCLI를 찾지 못했습니다.' 'Warning'; return }
+        if (-not (Test-Path -LiteralPath $cli)) { Write-TrayError 'layout-fix' 'PowerToys WorkspacesCLI를 찾지 못했습니다.'; return }
         # layout-fix.ps1 launches the workspace (move), then adjusts each
         # window to its saved rect (cross-DPI moves rescale the size).
         $fixScript = Join-Path $coreDir 'platform-windows\layout-fix.ps1'

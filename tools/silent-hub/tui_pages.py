@@ -29,6 +29,34 @@ WEB_PAGE_HINT = "[W/S·↑/↓] 선택  [Enter] 실행"
 SERVICES_WEB_PAGE_HINT = "[W/S·↑/↓] 선택  [Enter] 실행  [L] 로그  [D] Storage"
 SCRCPY_PAGE_HINT = "[Space] 선택  [Enter] 연결  [A] 전체 연결  [P] 페어링  [R] 새로고침"
 SERVICES_LOG_TAIL = 5
+ERROR_ROWS_MAX = 3
+
+
+def status_error_rows(status, pal, color_on):
+    """TUI 상태 화면의 오류 행 — build_status의 errors(core_errors 정본)를 그대로 읽는다.
+
+    로그([core] <source> failed:)와 같은 레코드라 별도 오류 창·풍선 알림 없이
+    Services 탭 맨 위와 앱 쉘 상태표시줄에 같이 보인다. 선택 불가 행(offset 계산에 포함).
+    """
+    errors = status.get("errors") if isinstance(status, dict) else None
+    if not isinstance(errors, (list, tuple)) or not errors:
+        return []
+    shown = [e for e in errors if isinstance(e, dict) and str(e.get("error") or "").strip()]
+    if not shown:
+        return []
+    out = []
+    down = _fg_code(pal["down"])
+    badge = _fg_code(pal["down"], True)
+    for item in shown[:ERROR_ROWS_MAX]:
+        source = str(item.get("source") or "").strip()
+        error = str(item.get("error") or "").strip()
+        label = f"[{source}] {error}" if source else error
+        out.append(_c("x ", badge, color_on) + _c(label, down, color_on))
+    hidden = len(shown) - ERROR_ROWS_MAX
+    if hidden > 0:
+        out.append(_c("  ", _fg_code(pal["text_dim"]), color_on)
+                   + _c(f"... 오류 {hidden}건 더 (L 로그에서 확인)", _fg_code(pal["text_dim"]), color_on))
+    return out
 
 
 def page_hint(view, web=False, width=None):
@@ -363,7 +391,7 @@ def _rows(view, status, pal, color_on, checked=None):
         if has_sandbox:
             names.append(sandbox.get("name", ""))
         name_w = _name_column(names)
-        out = []
+        out = status_error_rows(status, pal, color_on)
         for sv in svcs:
             sub = "켜짐" if sv.get("alive") else ("꺼짐(의도적)" if sv.get("expectedOff") else "꺼짐")
             if sv.get("dependencyDown"):

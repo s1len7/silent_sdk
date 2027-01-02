@@ -3,8 +3,9 @@
 # Python standard library only. core.py가 모든 공개/비공개 이름을 재수출한다.
 import json
 import os
-import sys
 from pathlib import Path
+
+from core_errors import error_summary, record
 
 
 def _core():
@@ -20,22 +21,16 @@ RESTART_HUB_PS1 = os.path.join(HERE, "restart-hub.ps1")
 
 
 def _error_summary(exc, limit=240):
-    """오류를 로그·상태에 남길 짧은 비밀값 없는 요약 한 줄로 만든다."""
-    if isinstance(exc, BaseException):
-        text = f"{type(exc).__name__}: {exc}"
-    else:
-        text = str(exc or "")
-    text = " ".join(text.split())
-    from core_chat import mask_chat_secrets  # noqa: PLC0415
-    text = mask_chat_secrets(text)
-    return text[:limit]
+    """오류 요약 정본은 core_errors.error_summary(비밀값 마스킹 포함)다."""
+    return error_summary(exc, limit)
 
 
 def _log_core_failure(event, exc):
-    """코어 폴백 실패를 기존 [core] stderr 형식으로 남기고 요약을 돌려준다."""
-    summary = _error_summary(exc)
-    print(f"[core] {event} failed: {summary}", file=sys.stderr)
-    return summary
+    """코어 폴백 실패를 오류 정본(core_errors.record)에 기록하고 요약을 돌려준다.
+
+    [core] <event> failed: <요약> stderr 로그와 TUI 상태 오류 목록(errors)이 같은 레코드를 쓴다.
+    """
+    return record(event, exc)
 
 
 def load_meta(config_path=None):
