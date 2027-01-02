@@ -57,6 +57,17 @@
   - 다시 실행 시: 앱 설치와 권한 설정은 수동
 
 
+### YAACC DLNA 렌더러 (기가지니3 스피커 다리)
+
+- Setup: 없음 (수동 설치, 모듈 미작성)
+- [YAACC](https://github.com/tobexyz/yaacc-code) 6.1.0 설치 (2027-01-02, GPL-3.0-only, [F-Droid](https://f-droid.org/packages/de.yaacc/))
+  - UPnP server 토글과 media receiver를 켜면 Home Assistant `dlna_dmr`로 발견돼 `media_player.yaacc`로 등록됨
+  - 기가지니3와 블루투스 페어링 후 HA TTS 재생을 실기로 확인함 (2027-01-02). 기가지니에는 아무것도 설치하지 않았고, YAACC는 이 A25에 설치함
+  - 시계알람 자동화 대상에 포함됨 (pi4 경로 `media_player.bluetooth_speaker`와 둘 다 대상)
+  - UPnP server 토글이 꺼지면 렌더러에 AVTransport가 없어 HA 재생이 거부됨. 토글을 켠 상태로 유지할 것
+  - 배터리 최적화 예외로 등록해 둠
+  - 다시 실행 시: 앱 설치와 토글·페어링은 수동
+
 ### Telegram
 
 - Setup: 없음 (Google Play에서 수동 설치)

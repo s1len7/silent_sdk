@@ -26,7 +26,7 @@
 
 출처: [KT 상품 안내](https://m.product.kt.com/static/prodetail/1163/mobile/m_htmlUploadType_20230523155212.html)
 
-## 현재 용도 (브릿지는 pi4-display에 설치, 기가지니에는 설치 없음)
+## 현재 용도 (브릿지는 pi4-display와 A25에 설치, 기가지니에는 설치 없음)
 
 - 설치 위치: 브릿지 프로그램은 pi4-display에 설치했고, 이 기가지니에는 아무것도 설치하지 않았습니다. 기가지니는 블루투스 스피커로만 씁니다. (2027-01-01 실측)
 - pi4-display 블루투스 연결 + DLNA 렌더러 다리로 Home Assistant 스피커로 사용합니다.
@@ -34,6 +34,9 @@
 - HA 엔티티: `media_player.bluetooth_speaker`
 - TTS 공지와 시계알람 음성 안내 재생을 실기로 확인했습니다.
 - 설치 모듈: [devices/pi4-display](../pi4-display/README.md)의 bluetooth-speaker-bridge
+- YAACC 경로 (2027-01-02 실측): 설치 위치는 A25(SM-A256N)이며 YAACC 6.1.0을 설치했고, 이 기가지니에는 아무것도 설치하지 않았습니다. YAACC 렌더러를 켜면 HA `dlna_dmr`로 `media_player.yaacc`가 발견·추가되고, A25와 블루투스 페어링 후 HA TTS "알람입니다" 재생을 실기로 확인했습니다.
+- 시계알람 자동화 대상에 pi4(`media_player.bluetooth_speaker`)와 YAACC(`media_player.yaacc`) 둘 다 포함돼 있습니다. 블루투스는 한 번에 한 기기만 연결되므로 실제로 소리 나는 쪽은 연결된 쪽입니다.
+- YAACC 시험 중 pi4 재연결 서비스를 중지한 상태이며, 복구 여부는 미정입니다.
 
 ## 확인된 한계
 

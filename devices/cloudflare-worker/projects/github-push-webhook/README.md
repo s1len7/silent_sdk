@@ -8,18 +8,18 @@ GitHub → 이 Worker → `LOCAL_UPDATE_URL` 순서로 알림이 흐른다.
 
 ## 진행 상태 (2027-01-02 KST)
 
-실배포는 Synology 역방향 프록시 → `desktop` 수신기 → Cloudflare Worker 순서의 5단계다. 1~3단계는 끝났고 4~5단계를 기다린다.
+실배포는 Synology 역방향 프록시 → `desktop` 수신기 → Cloudflare Worker 순서의 5단계이며, 2027-01-02에 5단계 전부 완료됐다.
 
 | 단계 | 내용 | 상태 |
 | --- | --- | --- |
 | 1 | Synology 역방향 프록시 `webhook.<synology-ddns>.synology.me` → `desktop` 내부 `<desktop-ip>:8788` 포워딩, Let's Encrypt SSL 인증서(2027-04-01 만료) 발급 | 완료 |
 | 2 | `desktop`에서 `tools/silent-hub/safe_pull_receiver.py` dry-run 기동, `https://webhook.<synology-ddns>.synology.me/update` → `HTTP/2 405`(`allow: POST`)·`/` → `HTTP 404` 확인 | 완료 |
 | 3 | Cloudflare Worker `https://github-push-webhook.s1lentium.workers.dev` 배포(버전 `ee0f0336-e9d6-4852-8e38-99a9974b2931`), 시크릿 5개(`GITHUB_WEBHOOK_SECRET`·`LOCAL_UPDATE_URL`·`LOCAL_UPDATE_TOKEN`·`ALLOWED_REPO`·`ALLOWED_REFS`) 등록 | 완료 |
-| 4 | GitHub 저장소 Webhook 등록, `ping` / `Redeliver` 전달 확인 | 대기 — 2027-01-02 오전 `Muse` `main` 방에 요청 전달, 회신 대기 |
-| 5 | `desktop` 수신기를 dry-run에서 `--apply` 실전 자동 반영 모드로 전환해 재기동 | 대기 |
+| 4 | GitHub 저장소 Webhook 등록(push 이벤트만, SSL 검증 켜), `ping` 200·실제 push delivery 200 확인 | 완료 |
+| 5 | `desktop` 수신기 `--apply` 전환, 예약 작업 `safe-pull-receiver` 로그온 자동 실행, 실제 push로 fast-forward 확인 | 완료 |
 
 - `GITHUB_WEBHOOK_SECRET`·`LOCAL_UPDATE_TOKEN`은 `desktop`의 Vaultwarden에 저장돼 있다. 값은 문서·저장소에 적지 않는다.
-- **미검증**: 실제 GitHub push → Worker → Synology → `desktop:8788` `--apply`까지의 종단 간(E2E) 반영은 4~5단계가 끝나기 전까지 확인하지 않았다.
+- **검증 완료**: 실제 GitHub push → Worker → Synology → `desktop:8788` `--apply`까지 종단 간(E2E)으로 동작해, 수신기 로그 `event=safe_pull_completed status=updated apply=true`와 desktop HEAD가 origin/main과 같아지는 것을 확인했다(2027-01-02).
 
 ## 동작
 
