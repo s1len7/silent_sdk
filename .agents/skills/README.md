@@ -2,7 +2,7 @@
 
 `.agents/skills/<이름>/SKILL.md` 스킬을 출처(`origin`)별로 묶은 표다. 이 문서는 `tools/list-skills/list_skills.py --write`가 각 `SKILL.md` frontmatter와 `.silent/skills-lock.json`, 루트 `skills-lock.json`에서 생성한다. 직접 고치지 말고 원본을 고친 뒤 다시 생성한다.
 
-- 전체 73개 — external 12 · adapted 3 · custom 58
+- 전체 74개 — external 12 · adapted 3 · custom 59
 - 조회: `python3 tools/list-skills/list_skills.py --origin external|adapted|custom|all`
 - JSON: `python3 tools/list-skills/list_skills.py --format json`
 - 최신성 검사: `python3 tools/list-skills/list_skills.py --check`
@@ -33,7 +33,7 @@
 | [nas-ops](nas-ops/SKILL.md) | Synology NAS(ds218plus, DSM 7.4) 조작·진단·보안 점검과 docker 서비스 신설·이전 배포 절차. DSM 관리 상태는 synowebapi 공식 API로 바꾸고, compose 정본부터 배포, 역프록시·인증서, Homepage 등록, 백업까지 다룬다. | — (GitLab 정본 저장소가 공식: [gitlab.com/aa22396584/synology-nas-cli](https://gitlab.com/aa22396584/synology-nas-cli)) | [akari-sora/synology-nas-cli](https://github.com/akari-sora/synology-nas-cli) · MIT | 등록 |
 | [skill-creator](skill-creator/SKILL.md) | 새 스킬(SKILL.md) 작성(`/new-skill`), 원본 스킬 각색, 큰 수정 요청("스킬 만들어줘", "이 워크플로를 스킬로 만들어", 트리거 오류 수정)에 쓴다. 설치 전 다른 에이전트 검토와 시험을 거친다. 기존 스킬 그대로 설치, 사소한 편집은 제외. | — (GitHub가 공식) | [anthropics/skills](https://github.com/anthropics/skills) · Apache-2.0 | 등록 |
 
-## custom (58)
+## custom (59)
 
 | 이름 | 설명 | 공식 사이트 | 출처/라이선스 | `skills-lock.json` 등록 여부 |
 | --- | --- | --- | --- | --- |
@@ -71,6 +71,7 @@
 | [init-dir](init-dir/SKILL.md) | silent_sdk 하위 폴더를 초기화(/init-dir)할 때 사용. README.md, 필요 시 AGENTS.md·.gitkeep·.gitignore를 생성하고 check-dir-readme·check-references로 검증한다. | — | 자체 작성 (author: silent) | 미등록 |
 | [mermaid-diagram](mermaid-diagram/SKILL.md) | 아키텍처·흐름·시간축 Mermaid 다이어그램을 작성해 PNG와 `mermaid.live` 링크를 함께 제공하고 렌더링 결과를 직접 검수할 때 쓴다. | — | 자체 작성 (author: silent) | 미등록 |
 | [messaging-ops](messaging-ops/SKILL.md) | Discord·Slack·Telegram 메시징 채널 운영 절차 묶음. 채널 백업·아카이브·회전, Discord 봇 연결·운영 장애 진단, 텔레그램 메시지 전송·수정·정리·명령 메뉴를 다룬다. | — | 자체 작성 (author: silent) | 미등록 |
+| [muse-refresh](muse-refresh/SKILL.md) | /muse-refresh 명령. 현재 방을 요약하고 ALIGNMENT 등 맥락을 최적화한 뒤, 같은 이름의 새 방을 열어 맥락을 승계하고, 기존 방을 삭제한다. 방 새로고침, 맥락 과부하 해소, 방 재생성 요청에 사용. | — | 자체 작성 (author: silent) | 미등록 |
 | [network-addressing](network-addressing/SKILL.md) | 장비 이름·주소를 정하거나 주소 충돌·이름 해석 실패를 진단할 때 사용. hostname 원칙, AdGuard 이름 등록, DHCP 고정 예약, 방별 대역, 내부망 우선·Tailscale 보조의 순서와 판단 기준. | — | 자체 작성 (author: silent) | 미등록 |
 | [new-skill](new-skill/SKILL.md) | /new-skill 별칭 — metadata 표준을 포함한 새 스킬(SKILL.md) 기본 템플릿을 생성한다. skill-creator 스킬을 따른다. | — | 자체 작성 (author: silent) | 미등록 |
 | [open-work](open-work/SKILL.md) | 착수 후 닫히지 않은 열린 업무를 점검한다 (`/open-work`). | — | 자체 작성 (author: silent) | 미등록 |
