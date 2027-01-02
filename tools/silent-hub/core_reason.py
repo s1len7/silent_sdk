@@ -27,9 +27,23 @@ _CARD_KEYS = ("members", "team", "devices", "agents", "sessions", "items",
               "data", "result", "structuredContent")
 _HEADER_WORDS = {"name", "agent", "device", "member", "members", "team", "status",
                  "state", "tier", "unreachable", "online", "offline", "who",
-                 "reason", "network", "type"}
+                 "reason", "network", "type", "이름", "상태", "장비/에이전트"}
 _BAD_STATUS = ("offline", "unreachable", "down", "error", "failed", "inactive",
                "disabled")
+# 설명 문장의 첫 단어가 멤버 이름으로 잡히지 않게 거르는 흔한 문장 단어.
+_STOP_NAMES = frozenset({
+    "a", "an", "the", "no", "not", "none", "to", "for", "of", "in", "on", "at",
+    "by", "with", "from", "and", "or", "if", "when", "all", "any", "use", "note",
+    "notes", "see", "this", "that", "is", "are", "was", "were", "be", "can", "will",
+    "would", "should", "you", "your", "it", "its", "as", "but", "so", "than", "then",
+    "there", "these", "those", "they", "we", "our", "push", "pull", "away", "online",
+    "offline", "idle", "busy", "tier", "status", "unreachable", "members", "member",
+})
+# 헤더 아래 공백 한 칸 표 행에서 이름 뒤에 올 수 있는 값 토큰(대시·숫자·상태·tier·key=value).
+_VALUE_RE = re.compile(r"^(?:-{1,2}|n/?a|none|unknown)$", re.I)
+_NUMBER_VALUE_RE = re.compile(r"^\d+(?:\.\d+)?[%smhdy]?$", re.I)
+_KEYVAL_VALUE_RE = re.compile(r"^(?:unreachable|tier|status|state)\s*[=:]\s*\S+$", re.I)
+_ROW_MARK_RE = re.compile(r"^\s*[●•*✓✔·>|]")
 
 _KEYVAL_RE = re.compile(r"([A-Za-z_][A-Za-z0-9_-]*)\s*[=:]\s*(\"[^\"]*\"|'[^']*'|[^\s,]+)")
 _STATUS_RE = re.compile(
@@ -246,13 +260,82 @@ def _extract_members(data, depth=0):
     return []
 
 
+def _separator_line(text):
+    """표 구분선(대시·파이프·상자 문자만 있는 줄)인지."""
+    return not text or set(text) <= set("-─=~_ │|+•●*")
+
+
+def _row_body(line):
+    """줄 앞의 불릿·표 장식 문자를 떼고 본문만 남긴다."""
+    return re.sub(r"^[\s●•*✓✔·>|\-]+", "", str(line or "").strip()).strip()
+
+
+def _header_tokens(tokens):
+    """열 머리글 토큰(구두점 제거) 목록."""
+    words = [t.strip(":;|,()[]{}").lower() for t in tokens]
+    return [w for w in words if w and not _separator_line(w)]
+
+
+def _is_header_line(tokens):
+    """머리글 줄: 모든 토큰이 머리글 낱말이고 2개 이상일 때만 인정한다."""
+    words = _header_tokens(tokens)
+    return len(words) >= 2 and all(w in _HEADER_WORDS for w in words)
+
+
+def _line_cells(body):
+    """표 한 줄을 열로 나눈다(파이프 표·탭·공백 2칸 이상 구분)."""
+    text = str(body or "")
+    if "|" in text:
+        cells = [c.strip() for c in text.strip("|").split("|")]
+        cells = [c for c in cells if c]
+        if cells:
+            return cells
+    return [c.strip() for c in re.split(r"\t+| {2,}", text) if c.strip()]
+
+
+def _is_value_token(token):
+    """표 행의 이름 뒤 값 자리에 올 수 있는 토큰인지."""
+    text = str(token or "").strip(",;()[]|")
+    if not text:
+        return False
+    if _VALUE_RE.match(text) or _NUMBER_VALUE_RE.match(text) or _KEYVAL_VALUE_RE.match(text):
+        return True
+    return bool(_STATUS_RE.fullmatch(text) or _TIER_RE.fullmatch(text))
+
+
+def _table_row_like(body, line, in_table):
+    """구조화된 표 행 모양인지: key=value·파이프/다중 공백 열·불릿·(헤더 아래) 값 토큰 나열."""
+    if _KEYVAL_RE.search(body):
+        return True
+    if len(_line_cells(body)) >= 2:
+        return True
+    if _ROW_MARK_RE.match(line):
+        return True
+    tokens = body.split()
+    if in_table and len(tokens) >= 2:
+        return all(_is_value_token(t) for t in tokens[1:])
+    return False
+
+
 def _parse_text_members(raw):
+    lines = str(raw or "").split("\n")
+    # 머리글이 있는 출력은 구조화된 표 섹션만 파싱한다. 설명 문장·푸터·머리글 줄을
+    # 멤버로 오인하지 않도록, 머리글 밖의 줄은 표 행 모양일 때만 읽는다.
+    has_header = any(
+        _is_header_line(_row_body(line).split())
+        for line in lines if _row_body(line) and not _separator_line(_row_body(line))
+    )
     members = []
-    for line in str(raw or "").split("\n"):
-        line = line.strip()
-        if not line or set(line) <= set("-─=~_ │|+•●*"):
+    in_table = False
+    for raw_line in lines:
+        line = raw_line.rstrip()
+        stripped = line.strip()
+        if not stripped:
+            in_table = False
             continue
-        body = re.sub(r"^[\s●•*✓✔·>|\-]+", "", line).strip()
+        if _separator_line(stripped):
+            continue
+        body = _row_body(line)
         if not body:
             continue
         low = body.lower()
@@ -260,8 +343,19 @@ def _parse_text_members(raw):
                 or low.startswith("no members"):
             continue
         tokens = body.split()
-        if tokens and all(t.strip(":|,()[]").lower() in _HEADER_WORDS for t in tokens):
+        if _is_header_line(tokens):
+            in_table = True
             continue
+        if has_header and not in_table:
+            continue  # 머리글 밖 설명 문장·푸터는 버린다
+        row_like = _table_row_like(body, line, in_table or has_header)
+        if has_header and in_table and not row_like:
+            in_table = False
+            continue
+        if not has_header and not row_like:
+            # 머리글 없는 목록은 한 토큰짜리 이름만 허용한다(여러 단어 설명 문장은 버린다).
+            if len(tokens) != 1:
+                continue
         row = {}
         for key, val in _KEYVAL_RE.findall(body):
             row.setdefault(key.lower(), val.strip("\"'"))
@@ -271,7 +365,7 @@ def _parse_text_members(raw):
                 name = str(row[key.lower()])
                 break
         if not name:
-            cols = [c.strip() for c in re.split(r"\t+| {2,}", body) if c.strip()]
+            cols = _line_cells(body)
             candidate = cols[0] if len(cols) > 1 else tokens[0]
             candidate = candidate.strip("(),[]{}:;").strip()
             if candidate and not candidate.isdigit():
@@ -279,6 +373,8 @@ def _parse_text_members(raw):
         if not name:
             continue
         if name.lower() in _HEADER_WORDS and not row:
+            continue
+        if name.lower() in _STOP_NAMES and not row:
             continue
         rest = body.replace(name, "", 1)
         member_row = {"name": name}
