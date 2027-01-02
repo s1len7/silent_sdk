@@ -2,6 +2,9 @@
 # 웹 HTML 레거시를 대체한다. 데이터는 core.build_status 스냅샷(services/ssh/overview) 재사용.
 from __future__ import annotations
 
+import copy
+import json
+
 from tui_keys import is_control_key, list_step, normalize_hotkey
 from tui_monitor import _status_badge, render_loading_frame
 from tui_nexus import _nexus_fmt_pct
@@ -148,6 +151,10 @@ def _services_summary(status, pal, color_on, *, update_info=None, query="", filt
 _NAME_CAP = 28
 _REASON_NAME_CAP = 18
 _REASON_STATUS_CAP = 10
+_REASON_DEVICE_CAP = 9
+_REASON_AGENT_CAP = 9
+# 80칼럼 TUI에서 이름·장비·에이전트·상태·unreachable·tier 6열을 다 보여 줄 수 있는 최소 폭
+_REASON_RICH_MIN_WIDTH = 76
 
 
 def _name_column(names, cap=_NAME_CAP):
@@ -295,6 +302,35 @@ def _tailscale_text(value):
     return text or "-"
 
 
+def _reason_raw(member):
+    raw = member.get("raw")
+    return raw if isinstance(raw, dict) else {}
+
+
+def _reason_device_text(member):
+    """Reason 멤버의 장비/호스트 표시. 없으면 `-`(값을 지어내지 않는다)."""
+    value = str(member.get("device") or "").strip()
+    if not value:
+        raw = _reason_raw(member)
+        for key in ("machine", "device", "host", "hostname", "computer", "node"):
+            if isinstance(raw.get(key), str) and raw[key].strip():
+                value = raw[key].strip()
+                break
+    return value or "-"
+
+
+def _reason_agent_text(member):
+    """Reason 멤버의 에이전트/도구 표시. 없으면 `-`."""
+    value = str(member.get("agent") or "").strip()
+    if not value:
+        raw = _reason_raw(member)
+        for key in ("agent", "tool", "runtime", "harness", "client"):
+            if isinstance(raw.get(key), str) and raw[key].strip():
+                value = raw[key].strip()
+                break
+    return value or "-"
+
+
 def _reason_status_text(member):
     status = str(member.get("status") or "").strip()
     if status:
@@ -317,6 +353,55 @@ def _reason_tier_text(member):
     return tier or "-"
 
 
+# 상세 줄에서 앞쪽 요약에 이미 보여 준 원본 필드.
+_REASON_DETAIL_SHOWN_KEYS = frozenset({
+    "name", "agent", "device", "machine", "status", "status_text", "tier", "tier_text",
+    "online", "unreachable", "unreachableCount",
+})
+
+
+def _reason_raw_value_text(value):
+    if value is None:
+        return "-"
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    if isinstance(value, (dict, list)):
+        return json.dumps(value, ensure_ascii=False, sort_keys=True)
+    return str(value)
+
+
+def reason_detail_text(member):
+    """Reason 선택 항목 상세 한 줄: 대표 필드와 비밀값을 제외한 원본 필드를 모두 보여 준다."""
+    if not isinstance(member, dict):
+        return "-"
+    name = str(member.get("name") or "-")
+    parts = [name]
+    status_text = _reason_status_text(member)
+    if status_text != "-":
+        parts.append(status_text)
+    device = _reason_device_text(member)
+    if device != "-":
+        parts.append(f"장비 {device}")
+    agent = _reason_agent_text(member)
+    if agent != "-":
+        parts.append(f"에이전트 {agent}")
+    unreach = _reason_unreach_text(member)
+    if unreach != "-":
+        parts.append(f"unreachable {unreach}")
+    tier = _reason_tier_text(member)
+    if tier != "-":
+        parts.append(tier)
+    raw = _reason_raw(member)
+    for key in sorted(raw):
+        if key in _REASON_DETAIL_SHOWN_KEYS:
+            continue
+        value = raw.get(key)
+        if value is None or value == "":
+            continue
+        parts.append(f"{key}={_reason_raw_value_text(value)}")
+    return " · ".join(parts)
+
+
 def _reason_bad(member):
     if member.get("online") is False:
         return True
@@ -332,10 +417,11 @@ def _reason_bad(member):
         "offline", "unreachable", "down", "error", "failed", "inactive", "disabled")
 
 
-def _reason_rows(status, pal, color_on):
+def _reason_rows(status, pal, color_on, width=None):
     """Reason Network 페이지: 상태 요약·열 머리글(선택 불가) + 멤버 행(선택 가능).
 
-    확인된 필드(status·unreachable·tier)만 그대로 표시하고 없는 값은 '-'다.
+    대표 필드(status·unreachable·tier·장비·에이전트)만 그대로 표시하고 없는 값은 '-'다.
+    76칼럼 이상에서는 장비·에이전트 열을 따로 보여 주고, 좁은 창에서는 이름 열로 줄인다.
     """
     rs = status.get("reason") if isinstance(status.get("reason"), dict) else {}
     items = page_items("reason", status)
@@ -366,23 +452,44 @@ def _reason_rows(status, pal, color_on):
         _REASON_STATUS_CAP, max(_disp_width(t) for t in status_texts)))
     unreach_w = max(_disp_width("unreachable"), max(_disp_width(t) for t in unreach_texts))
     tier_w = max(_disp_width("tier"), max(_disp_width(t) for t in tier_texts))
-    head = (_cell("이름" if name_w < 8 else "장비/에이전트", name_w)
-            + "  " + _cell("상태", status_w)
-            + "  " + _cell("unreachable", unreach_w)
-            + "  " + _cell("tier", tier_w))
+    rich = width is None or width >= _REASON_RICH_MIN_WIDTH
+    device_texts = [_reason_device_text(m) for m in items] if rich else []
+    agent_texts = [_reason_agent_text(m) for m in items] if rich else []
+    if rich:
+        device_w = max(_disp_width("장비"), min(
+            _REASON_DEVICE_CAP, max(_disp_width(t) for t in device_texts)))
+        agent_w = max(_disp_width("에이전트"), min(
+            _REASON_AGENT_CAP, max(_disp_width(t) for t in agent_texts)))
+        head = (_cell("이름", name_w)
+                + "  " + _cell("장비", device_w)
+                + "  " + _cell("에이전트", agent_w)
+                + "  " + _cell("상태", status_w)
+                + "  " + _cell("unreachable", unreach_w)
+                + "  " + _cell("tier", tier_w))
+    else:
+        head = (_cell("이름" if name_w < 8 else "장비/에이전트", name_w)
+                + "  " + _cell("상태", status_w)
+                + "  " + _cell("unreachable", unreach_w)
+                + "  " + _cell("tier", tier_w))
     # 배지(6칸)+공백 1칸 뒤에 이름 열이 시작한다
     out.append(_c(" " * 7 + head, _fg_code(pal["text_dim"]), color_on))
-    for member, st, un, tr in zip(items, status_texts, unreach_texts, tier_texts):
+    for idx, (member, st, un, tr) in enumerate(zip(items, status_texts, unreach_texts, tier_texts)):
         if _reason_bad(member):
             badge = _c("x DOWN", _fg_code(pal["down"], True), color_on)
         else:
             badge = _c("* OK  ", _fg_code(pal["ok"], True), color_on)
-        out.append(f"{badge} {_cell(member.get('name', ''), name_w)}  "
-                   f"{_cell(st, status_w)}  {_cell(un, unreach_w)}  {_cell(tr, tier_w)}")
+        if rich:
+            out.append(f"{badge} {_cell(member.get('name', ''), name_w)}  "
+                       f"{_cell(device_texts[idx], device_w)}  "
+                       f"{_cell(agent_texts[idx], agent_w)}  "
+                       f"{_cell(st, status_w)}  {_cell(un, unreach_w)}  {_cell(tr, tier_w)}")
+        else:
+            out.append(f"{badge} {_cell(member.get('name', ''), name_w)}  "
+                       f"{_cell(st, status_w)}  {_cell(un, unreach_w)}  {_cell(tr, tier_w)}")
     return out
 
 
-def _rows(view, status, pal, color_on, checked=None):
+def _rows(view, status, pal, color_on, checked=None, width=None):
     if view == "services":
         svcs = status.get("services") or []
         sandbox = status.get("sandbox")
@@ -428,7 +535,7 @@ def _rows(view, status, pal, color_on, checked=None):
             out.append(f"{mark} {_cell(dev.get('name', ''), name_w)}  {sub}")
         return out
     if view == "reason":
-        return _reason_rows(status, pal, color_on)
+        return _reason_rows(status, pal, color_on, width)
     if view == "scrcpy":
         sc = status.get("scrcpy") if isinstance(status.get("scrcpy"), dict) else {}
         items = page_items("scrcpy", status, checked)
@@ -545,7 +652,7 @@ def page_items(view, status, checked=None):
         out = []
         for member in rs.get("members") or []:
             if isinstance(member, dict) and str(member.get("name") or "").strip():
-                out.append(dict(member))
+                out.append(copy.deepcopy(member))
         return out
     if view == "scrcpy":
         sc = status.get("scrcpy") if isinstance(status.get("scrcpy"), dict) else {}
@@ -618,17 +725,7 @@ def handle_page_key(view, key, selected, status, checked=None):
                 parts.append(f"계정 {item['principal']}")
             return selected, ("detail", " · ".join(parts))
         if view == "reason":
-            parts = []
-            status_text = _reason_status_text(item)
-            if status_text and status_text != "-":
-                parts.append(status_text)
-            unreach = _reason_unreach_text(item)
-            if unreach != "-":
-                parts.append(f"unreachable {unreach}")
-            tier = _reason_tier_text(item)
-            if tier != "-":
-                parts.append(tier)
-            return selected, ("detail", f"{name}: " + (" · ".join(parts) or "-"))
+            return selected, ("detail", reason_detail_text(item))
         return selected, ("detail", f"{name}: PID {item.get('pid', '')}")
     return selected, None
 
@@ -676,7 +773,7 @@ def render_page_frame(view, status, width=100, height=30, color=True, theme=None
                                     query=query, filtering=filtering,
                                     sys_info=sys_info, ime_lang=ime_lang)
         lines.append(_clip(summary, width))
-    rows = _rows(view, status or {}, pal, color_on, checked)
+    rows = _rows(view, status or {}, pal, color_on, checked, width)
     items = page_items(view, status, checked)
     offset = len(rows) - len(items)  # ssh 상태 머리줄처럼 선택 불가 행 수
     # Services 로그 꼬리 5줄(L 토글): 안내·메시지 줄 위에 고정한다.

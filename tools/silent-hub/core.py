@@ -168,6 +168,7 @@ from core_reason import (
     list_team,
     list_team_cli,
     list_team_mcp,
+    parse_reason_payload,
     parse_reason_who,
     refresh_async as reason_refresh_async,
 )

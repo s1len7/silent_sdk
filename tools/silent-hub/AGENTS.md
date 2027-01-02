@@ -42,9 +42,10 @@ README는 비개발자 표현으로 쓰고, 기술적인 내용은 이 문서에
 
 ## Reason 탭 (Reason Network 연결 상태)
 
-- `Reason` 탭(`view` 이름 `reason`)은 `tui_pages.page_items("reason", status)` 하나를 TUI와 웹이 공유한다. 표시 열은 장비/에이전트·상태·`unreachable`·`push`/`pull`(tier)이며 확인된 필드만 그대로 보여 주고 없는 값은 `-`다(`유휴`/`작업중` 같은 전용 필드는 가정하지 않는다).
-- 조회 정본은 `core_reason.py`다. 로컬 `reason-network`/`reason` 바이너리만 감지해 로컬 MCP stdio `list_team` 또는 `reason network who`를 `shell=False`·5초 타임아웃으로 실행하고 짧게 캐시한다. **원격 OAuth 엔드포인트와 1회용 회전형 `refresh_token`은 절대 호출하지 않는다**(폴링이 토큰을 소진하지 않게). 바이너리가 없으면 크래시 없이 `"미설치"` 상태를 돌려준다.
-- tui.py·web/tui_page.py는 `core.reason_cached_status()` 캐시를 페이지 상태에 합치고, TUI `R`는 `core.reason_refresh_async()`로 다시 조회한다.
+- `Reason` 탭(`view` 이름 `reason`)은 `tui_pages.page_items("reason", status)` 하나를 TUI와 웹이 공유한다. 표시 열은 이름·장비(`machine`)·에이전트(`agent`)·상태·`unreachable`·`push`/`turn`/`pull`(tier)이며 확인된 필드만 그대로 보여 주고 없는 값은 `-`다(`유휴`/`작업중` 같은 전용 필드는 가정하지 않는다). 76칼럼 이상에서 장비·에이전트를 별도 열로 보여 주고, 좁은 창에서는 이름·상태·`unreachable`·tier만 그린다. `Enter` 상세는 `tui_pages.reason_detail_text` 하나를 TUI·웹이 함께 쓰며 대표 필드와 비밀값을 제외한 원본 필드를 모두 보여 준다.
+- 조회 정본은 `core_reason.py`다. 로컬 `reason`/`reason-network` 바이너리만 감지해 구조화 JSON을 내는 `reason network who --json`을 먼저 `shell=False`·5초 타임아웃으로 실행하고, 없거나 실패하면 로컬 MCP stdio `list_team`으로 폴백한다. **원격 OAuth 엔드포인트와 1회용 회전형 `refresh_token`은 절대 호출하지 않는다**(폴링이 토큰을 소진하지 않게). 바이너리가 없으면 크래시 없이 `"미설치"` 상태를 돌려준다.
+- **원본 필드 보존 계약**: `core_reason.py`와 `silent-hub`의 외부 도구·API·CLI 어댑터는 상위 응답(`list_team`·`who` 등)의 비밀값을 제외한 필드를 좁은 하드코딩 허용 목록으로 버리지 말고, 항목마다 비밀값을 가린 원본 dict 전체를 `raw`에, 최상위 응답 필드는 결과의 `meta`에 보존한다. 대표 필드(`name`·`machine`→`device`·`agent`·`status`·`tier`·`unreachable`·`online`)는 정규화해 표시에 쓰되 값을 지어내지 않는다. **토큰·API 키·비밀번호·인증 헤더·쿠키·자격 증명은 키 이름(`_is_secret_key`)과 문자열 값 패턴(`mask_chat_secrets`·`reason_`/`ara_` 키·JWT)으로 저장·표시 전에 항상 `***`로 가린다.** 산문 텍스트 폴백(`directory`·표·한 줄 목록)은 구조화 JSON이 없을 때만 읽고, `no`·`push`·`+` 같은 안내·범례·푸터 토큰을 멤버로 오인하지 않게 행 모양과 이름을 검증한다.
+- tui.py·web/tui_page.py는 `core.reason_cached_status()` 캐시를 페이지 상태에 합치고, TUI `R`는 `core.reason_refresh_async()`로 다시 조회한다. 웹 프레임 메타(`page_sel_meta`)의 `detail`이 같은 `reason_detail_text` 문구를 싣는다.
 
 ## M11 탭 (단일 창 다중 열 그리드·안전 쓰기·CLI 에이전트)
 

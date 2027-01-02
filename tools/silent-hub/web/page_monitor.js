@@ -128,13 +128,17 @@ function pageEnter() {
   if (view === 'ssh') msg.textContent = sv.name + ': SSH ' + (sv.ok ? '연결됨' : '실패');
   else if (view === 'tasks') msg.textContent = sv.name + ': ' + (sv.state || '');
   else if (view === 'reason') {
-    const parts = [];
-    if (sv.status) parts.push(String(sv.status));
-    else if (sv.online === true) parts.push('온라인');
-    else if (sv.online === false) parts.push('오프라인');
-    if (sv.unreachable !== undefined && sv.unreachable !== null) parts.push('unreachable ' + sv.unreachable);
-    if (sv.tier) parts.push(String(sv.tier));
-    msg.textContent = sv.name + ': ' + (parts.join(' · ') || '-');
+    // 상세 문구는 서버 tui_pages.reason_detail_text 정본을 쓴다(TUI Enter와 같은 값).
+    if (meta && meta.detail) msg.textContent = meta.detail;
+    else {
+      const parts = [];
+      if (sv.status) parts.push(String(sv.status));
+      else if (sv.online === true) parts.push('온라인');
+      else if (sv.online === false) parts.push('오프라인');
+      if (sv.unreachable !== undefined && sv.unreachable !== null) parts.push('unreachable ' + sv.unreachable);
+      if (sv.tier) parts.push(String(sv.tier));
+      msg.textContent = sv.name + ': ' + (parts.join(' · ') || '-');
+    }
   }
   else msg.textContent = sv.name + ': PID ' + (sv.pid == null ? '' : sv.pid);
 }
