@@ -341,27 +341,28 @@ def _speak_reply(reply: str, speaker: str, text: str | None = None) -> bool:
 def trigger_voice(profile: str, dry_run: bool, stream=None, dummy_message: bool = False) -> dict:
     if dry_run:
         return {"ok": True, "dry_run": True, "profile": profile}
-    import server
-
-    status = server.call_tool("chat_status", {"profile": profile})
-    reason = unavailable_reason(status)
     name = speak_name(profile)
-    if reason:
-        message = f"현재 {name}은 {reason} 대화할 수 없습니다."
-        silent_log.log("warn", message, profile=profile, reason=reason)
-        set_stage("unavailable", speaker=name)
-        announce(message)
-        clear_caption()
-        return {"ok": False, "unavailable": True, "reason": reason, "status": status}
-    focus_before = _foreground_window()
-    # 기본은 메인 방에서 채팅한다. 사이드 방은 설정 chat_room.mode="side"일 때만 쓴다.
-    room_cfg = profile_config(profile).get("chat_room") or {}
-    if room_cfg.get("mode") == "side" and room_cfg.get("side_room"):
-        server.call_tool("chat_select_room", {"profile": profile, "room": room_cfg["side_room"]})
-    elif room_cfg.get("mode", "main") == "main":
-        server.call_tool("chat_select_room", {"profile": profile, "room": "__main__"})
     if dummy_message:
         # 테스트 기능: 음성 인식 없이 더미 메시지를 보낸다 (기존 동작 유지)
+        # 더미 경로만 앱 UI(server)로 묻고 입력 포커스를 복원하므로 앱 상태·방 선택을 확인한다.
+        import server
+
+        status = server.call_tool("chat_status", {"profile": profile})
+        reason = unavailable_reason(status)
+        if reason:
+            message = f"현재 {name}은 {reason} 대화할 수 없습니다."
+            silent_log.log("warn", message, profile=profile, reason=reason)
+            set_stage("unavailable", speaker=name)
+            announce(message)
+            clear_caption()
+            return {"ok": False, "unavailable": True, "reason": reason, "status": status}
+        focus_before = _foreground_window()
+        # 기본은 메인 방에서 채팅한다. 사이드 방은 설정 chat_room.mode="side"일 때만 쓴다.
+        room_cfg = profile_config(profile).get("chat_room") or {}
+        if room_cfg.get("mode") == "side" and room_cfg.get("side_room"):
+            server.call_tool("chat_select_room", {"profile": profile, "room": room_cfg["side_room"]})
+        elif room_cfg.get("mode", "main") == "main":
+            server.call_tool("chat_select_room", {"profile": profile, "room": "__main__"})
         set_stage("asking", speaker=name)
         import datetime
 
