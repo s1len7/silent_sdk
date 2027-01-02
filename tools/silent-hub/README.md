@@ -11,6 +11,7 @@
 - 프로그램별 상태·응답 여부·켜진 지 얼마나 됐는지는 TUI와 웹 화면의 `Services` 탭에서 봅니다.
 - 경고로 표시된 멈춘 프로그램은 클릭하면 다시 켜집니다. 다시 켤 수 있는 예약 작업이 없는 프로그램은 경고만 보입니다.
 - 오류나 알림이 생기면 기록 파일에 남기는 것과 함께 작업 표시줄 아이콘 옆에 작은 알림(풍선)으로 알려 줍니다. 화면을 가로채는 창은 띄우지 않습니다. 업데이트·재시작 뒤에는 아이콘 프로그램이 스스로 다시 켜집니다.
+- 트레이 메뉴 `🧩 레이아웃 바로잡기`(또는 전역 단축키 `Ctrl+Alt+W`)는 PowerToys 작업 세트 `work-set`의 창을 저장된 위치·크기로 되돌립니다. 실행 중에는 트레이 아이콘 색이 바뀌고 툴팁과 메뉴 항목이 스피너(`⠋ 레이아웃 정렬 중...`)로 바뀌며 메뉴 항목은 비활성화됩니다. 보통 1~2초에 끝나고 3초 이상 걸리면 알림이 한 번 뜨며, 실패하면 이유를 알려 줍니다. 실행 중 다시 누르면 중복 실행하지 않습니다.
 
 지금 지켜보는 프로그램은 Freebuff Bridge, agent-bridge, PhoneBox NAS Tunnel, pickle@remote-bridge, Hermes Gateway, Slack Relay Cline Bridge, Slack Relay Bridge, Happy CLI Daemon, AgentPeerChat Relay입니다. 목록은 `tray-config.json`에서 바꿀 수 있습니다.
 
@@ -431,6 +432,7 @@ Get-ScheduledTask -TaskName 'silent-hub' | Select-Object TaskName, State
 - `control-chat-ui/caption_posix.py`: POSIX 데스크톱용 공용 캡션 오버레이입니다(Windows `caption.ps1`과 같은 `tmp/voice-caption.json` 계약).
 - `requirements-hub.txt`: `tray.py`·`platform_ops.py`의 선택 의존성(`pystray`, `Pillow`, `psutil`)입니다.
 - `platform-windows/tray-status.ps1`: Windows 네이티브 아이콘 프로그램 본체입니다. Windows Job Object(`KILL_ON_JOB_CLOSE`)로 강제 종료 시 고아 프로세스를 방지하며, 더블클릭 시 TUI를 싱글톤으로 열고(이미 떠 있으면 새 창 없이 기존 창을 최소화에서 `SW_RESTORE`로 복원한 뒤 1번 메인모니터 `WorkingArea` 정중앙으로 옮기고 `SetForegroundWindow`로 앞으로 가져오며, 실패하면 `AttachThreadInput` 폴백을 쓰고, 트레이가 종료되면 함께 종료) 새 TUI 창도 같은 중앙 계산으로 배치합니다(`Set-TuiWindowCentered`, 유튜브·웹 위젯 PR #115와 같은 중앙 계산). 최대화된 기존 창은 크기를 유지한 채 그대로 둡니다. 업데이트 확인 시 로딩 툴팁과 기존 TUI 자동 종료를 처리하고, 실패·건너뜀은 팝업 없이 `Write-TrayError`(로그 + `tmp/hub-errors.json`)로 남깁니다. 트레이 메뉴에는 상태 요약 1줄과 이상 경고만 두고 개별 프로세스 목록은 두지 않습니다.
+- `platform-windows/layout-fix-lib.ps1`·`layout-fix.ps1`: PowerToys Workspaces 창 보정 공용 모듈과 수동 실행 진입점입니다. 트레이가 같은 모듈을 dot-source해 자식 PowerShell 없이 `PowerToys.WorkspacesCLI.exe`를 비동기로 실행하고 종료 후 저장된 창 rect를 다시 맞춥니다(비동기 DPI 재조정은 최대 2회 재보정, 결과·소요 시간은 `tmp/logs/tray-events.log`에 logfmt로 기록).
 - `core_repo_size.py`: 저장소 폴더별 용량을 깊이 조절해 보여 주는 서브기능입니다.
 - `safe_pull.py`: 뒤처졌을 때만 fast-forward로 당기는 자동 pull 정본입니다. 트레이 업데이트 확인, 웹 업데이트, webhook 수신기가 모두 이 모듈 하나를 씁니다. 로컬 변경이 있어도 건너뛰지 않습니다. 들어올 변경과 겹치지 않으면 그대로 둔 채 당기고, 겹치면 자동 보관(`git stash`) 후 당겨서 복원합니다. 복원이 충돌하면 원래 상태로 되돌리고 `conflict`로 알리며 로컬 변경은 그대로 남습니다. 앞서거나 갈라졌으면 `diverged`로 멈추고 병합·리베이스하지 않습니다. 기본은 미리보기(`behind`)이고 `--apply`를 줘야 실제로 당깁니다(`updated`). 결과는 JSON 한 줄로 출력합니다. `python tools/silent-hub/safe_pull.py --repo <경로> --branch main [--apply]`
 - `safe_pull_receiver.py`·`run-safe-pull-receiver.ps1`: github-push-webhook Worker의 서명된 push 알림을 받아 `safe_pull.py`를 실행하는 로컬 수신기(8788)와 그 실행기입니다. desktop에서는 예약 작업 `safe-pull-receiver`가 로그온 때 헤드리스로 `-Apply` 실행해 실제 fast-forward pull까지 합니다. 토큰은 Vaultwarden에서 읽고, 로그는 `tmp/logs/safe-pull-receiver.log`에 남습니다.
