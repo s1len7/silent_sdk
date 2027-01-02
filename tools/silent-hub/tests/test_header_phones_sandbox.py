@@ -279,11 +279,24 @@ class SandboxStartTest(unittest.TestCase):
             self.assertEqual(argv[-1], str(launcher))
             self.assertEqual(kwargs["creationflags"], 0x08000000)
 
-    def test_setup_silent_hub_grants_sandbox_task_access(self):
-        setup = (HERE.parents[1] / "devices" / "desktop" / "scripts" / "setup-silent-hub.ps1").read_text(
+    def test_setup_scripts_share_task_fa_acl_grant(self):
+        root = HERE.parents[1]
+        setup = (root / "devices" / "desktop" / "scripts" / "setup-silent-hub.ps1").read_text(
             encoding="utf-8-sig")
+        sandbox = (root / "devices" / "desktop" / "scripts" / "setup-sandbox.ps1").read_text(
+            encoding="utf-8-sig")
+        lib = (root / "devices" / "_shared" / "lib-autostart.ps1").read_text(
+            encoding="utf-8-sig")
+        # 공용 헬퍼 하나가 FR→FA ACE 교체를 맡고 두 셋업이 같은 헬퍼를 쓴다
+        self.assertIn("function Grant-AutostartTaskAccess", lib)
+        self.assertIn('$full.Replace("(A;;FR;;;$sid)", "(A;;FA;;;$sid)")', lib)
+        self.assertIn("SetSecurityDescriptor($new, 0)", lib)
+        self.assertIn("if ($full -notlike \"*FA;;;$sid*\")", lib)
         self.assertIn("$names += @('Sandbox')", setup)
-        self.assertIn("SetSecurityDescriptor($new, 0)", setup)
+        self.assertIn("Grant-AutostartTaskAccess -TaskName $names -Module 'setup-silent-hub'", setup)
+        # setup-sandbox.ps1 단독 실행(준비 완료로 건너뛰는 경로 포함)에서도 Sandbox 작업에 FA를 준다
+        self.assertIn("Grant-AutostartTaskAccess -TaskName @($taskName) -Module 'setup-sandbox'", sandbox)
+        self.assertGreaterEqual(sandbox.count("Grant-AutostartTaskAccess"), 2)
 
 
 if __name__ == "__main__":

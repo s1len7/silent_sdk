@@ -592,6 +592,8 @@ if ($latestMsixName -and (-not $msixInDir -or $msixInDir.Name -ne $latestMsixNam
 }
 
 if ($featureOn -and $filesOk -and $taskOk -and $msixInDir) {
+    # 이미 준비된 뒤의 단독 재실행에서도 Sandbox 작업에 사용자 FA 권한이 있는지 맞춘다.
+    $null = Grant-AutostartTaskAccess -TaskName @($taskName) -Module 'setup-sandbox'
     Write-LogConsole 'setup-sandbox' "Sandbox is ready, skipped: $wsbPath"
     $global:SetupStepSkipped = $true
     return
@@ -647,6 +649,8 @@ if (-not $taskOk) {
         -Argument "--headless powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$launcherPath`"" -TriggerUser $env:USERNAME -LogonType Interactive
     Write-LogConsole 'setup-sandbox' "Registered logon task: $taskName"
 }
+# 단독 재실행으로 작업을 새로 등록한 경우에도 일반 권한에서 시작할 수 있게 사용자 FA 권한을 부여한다.
+$null = Grant-AutostartTaskAccess -TaskName @($taskName) -Module 'setup-sandbox'
 
 # =====================================================================
 # 10단계: 완료 안내

@@ -106,3 +106,40 @@ function Register-AutostartTask {
 
     Register-ScheduledTask @registerParams | Out-Null
 }
+
+function Grant-AutostartTaskAccess {
+    # 관리자 권한 셋업이 등록한 예약 작업은 일반 사용자에게 읽기(FR)만 준다.
+    # 일반 권한의 트레이·TUI가 작업을 시작·중지·설정할 수 있도록 사용자에게
+    # 전체 제어(FA) ACE를 부여한다. 이미 FA면 건드리지 않는다.
+    # 반환값: 권한을 바꾼 작업 수.
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)]
+        [string[]]$TaskName,
+
+        [string]$Module = 'lib-autostart'
+    )
+
+    $sid = (New-Object System.Security.Principal.NTAccount($env:USERNAME)).Translate(
+        [System.Security.Principal.SecurityIdentifier]).Value
+    $svc = New-Object -ComObject Schedule.Service
+    $svc.Connect()
+    $folder = $svc.GetFolder('\')
+    $changed = 0
+    foreach ($name in ($TaskName | Select-Object -Unique)) {
+        try {
+            $task = $folder.GetTask($name)
+            $full = $task.GetSecurityDescriptor(15)
+            if ($full -notlike "*FA;;;$sid*") {
+                $new = $full.Replace("(A;;FR;;;$sid)", "(A;;FA;;;$sid)")
+                # flags 0 with the full SDDL; flags 4 fails with invalid parameter
+                $task.SetSecurityDescriptor($new, 0)
+                $changed++
+                Write-LogConsole $Module "Task access granted to $env:USERNAME`: $name"
+            }
+        } catch {
+            Write-Warning "Could not grant task access for '$name': $($_.Exception.Message)"
+        }
+    }
+    return $changed
+}
