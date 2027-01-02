@@ -33,6 +33,7 @@
 | 처음 합류해 시작점·정본 레지스트리(`config/`)·슬래시 명령/훅·PR 흐름 확인 시 | [quickstart.md](docs/guides/quickstart.md) |
 | 보고·선택지·답변 범위·상태 변경 계획/승인·시각화·글쓰기·오픈소스 소개 전 | [reporting-and-writing.md][r] |
 | 답변 목록·명령·선택지 전달 형식과 문서 리팩토링 파일럿 절차 확인 시 | [answer-scope-first](.agents/skills/answer-scope-first/SKILL.md) |
+| 답변·설계·보고·PR 요약을 스스로 반박 검증(`/crash-out`)할 때 | [crash-out](.agents/skills/crash-out/SKILL.md) |
 | CLI 팀원 협업·응답·브랜치 격리 시 | [team-member-guide.md](.silent/rules/team-member-guide.md) |
 | `Pickle` 전용 규칙(역할·보고·실행 환경·가족 피클 협업) 확인 시 | [pickle.md](.silent/rules/agents/pickle.md) |
 | `Muse` 전용 규칙(VM 동기화·채널) 확인 시 | [muse.md](.silent/rules/agents/muse.md) |

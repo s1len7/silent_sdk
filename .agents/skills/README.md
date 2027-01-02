@@ -2,7 +2,7 @@
 
 `.agents/skills/<이름>/SKILL.md` 스킬을 출처(`origin`)별로 묶은 표다. 이 문서는 `tools/list-skills/list_skills.py --write`가 각 `SKILL.md` frontmatter와 `.silent/skills-lock.json`, 루트 `skills-lock.json`에서 생성한다. 직접 고치지 말고 원본을 고친 뒤 다시 생성한다.
 
-- 전체 69개 — external 12 · adapted 3 · custom 54
+- 전체 70개 — external 12 · adapted 3 · custom 55
 - 조회: `python3 tools/list-skills/list_skills.py --origin external|adapted|custom|all`
 - JSON: `python3 tools/list-skills/list_skills.py --format json`
 - 최신성 검사: `python3 tools/list-skills/list_skills.py --check`
@@ -33,7 +33,7 @@
 | [nas-ops](nas-ops/SKILL.md) | Synology NAS(ds218plus, DSM 7.4) 조작·진단·보안 점검과 docker 서비스 신설·이전 배포 절차. DSM 관리 상태는 synowebapi 공식 API로 바꾸고, compose 정본부터 배포, 역프록시·인증서, Homepage 등록, 백업까지 다룬다. | — (GitLab 정본 저장소가 공식: [gitlab.com/aa22396584/synology-nas-cli](https://gitlab.com/aa22396584/synology-nas-cli)) | [akari-sora/synology-nas-cli](https://github.com/akari-sora/synology-nas-cli) · MIT | 등록 |
 | [skill-creator](skill-creator/SKILL.md) | 새 스킬(SKILL.md) 작성(`/new-skill`), 원본 스킬 각색, 큰 수정 요청("스킬 만들어줘", "이 워크플로를 스킬로 만들어", 트리거 오류 수정)에 쓴다. 설치 전 다른 에이전트 검토와 시험을 거친다. 기존 스킬 그대로 설치, 사소한 편집은 제외. | — (GitHub가 공식) | [anthropics/skills](https://github.com/anthropics/skills) · Apache-2.0 | 등록 |
 
-## custom (54)
+## custom (55)
 
 | 이름 | 설명 | 공식 사이트 | 출처/라이선스 | `skills-lock.json` 등록 여부 |
 | --- | --- | --- | --- | --- |
@@ -51,6 +51,7 @@
 | [commit](commit/SKILL.md) | /commit 별칭 — 지정한 묶음을 커밋·푸시하고 CI까지 확인한다. git-commit-push 스킬을 따른다. | — | 자체 작성 (author: silent) | 미등록 |
 | [config-hygiene](config-hygiene/SKILL.md) | 새 도구·스크립트의 설정·런타임 상태 파일(JSON/YAML/TOML/ENV)을 만들 때 사용. *.example.* 템플릿에는 placeholder만, 실제 설정·상태 파일은 같은 커밋에서 .gitignore에 등록해 검증한다. | — | 자체 작성 (author: silent) | 미등록 |
 | [control-chat-ui](control-chat-ui/SKILL.md) | Windows 채팅 앱(Pickle·Muse·카카오톡 등)을 프로필별 UI 자동화 MCP(chat_status·chat_read·chat_send 등)로 읽고 보내는 절차. 앱 직접 지시나 대화·한도 상태 확인에 사용. | — | 자체 작성 (author: silent) | 미등록 |
+| [crash-out](crash-out/SKILL.md) | 방금 작성한 답변·설계·보고·PR 요약을 스스로 반박 검증(`/crash-out`)할 때 쓴다. 핵심 주장마다 직접 확인한 근거를 대조해 근거 없는 단정·추측·누락·과장을 삭제하거나 `[미확인]`·`[추정]`으로 표시한다. | — | 자체 작성 (author: silent) | 미등록 |
 | [delegate-prompt](delegate-prompt/SKILL.md) | /delegate-prompt 별칭 — 자연어 지시문을 Objective / How / How to report 위임 프롬프트로 다듬는다. team-delegation 스킬을 따른다. | — | 자체 작성 (author: silent) | 미등록 |
 | [device-setup](device-setup/SKILL.md) | 장비 셋업 모듈을 새로 만들거나 고치고 새 장비를 등록할 때 쓰는 절차 묶음. 모듈 패턴·등록·검증 기준과 Windows setup-<기능>.ps1 템플릿·PowerShell 5.1 함정을 다룬다. | — | 자체 작성 (author: silent) | 미등록 |
 | [device-status](device-status/SKILL.md) | 전 장비의 접속·부하·핵심 프로세스 상태를 한 표로 보여 준다 (`/device-status`). | — | 자체 작성 (author: silent) | 미등록 |
