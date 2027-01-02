@@ -8,7 +8,7 @@
 
 - Setup: [setup.cmd](setup.cmd) (core, 명령 프롬프트 전용), [setup.ps1](setup.ps1) (lite·standard·complete 전체 모듈 실행)
 - 다시 실행 시: 이미 설정된 모듈은 건너뛰고, 실패/누락된 부분만 진행
-- 로그: `logs/generic-windows-<yyyyMMdd-HHmmss>/` (`setup.log`, `*-install.log`). 실패한 단계가 있으면 자동으로, 없으면 전송할지 물어보고 동의하면 로그 묶음(setup.log와 설치 로그, 비밀값 가리기 후 암호화)을 NAS 수신 전용 HTTPS 엔드포인트로 자동 전송해 디버깅에 씀 ([scripts/setup-log-shipper.ps1](scripts/setup-log-shipper.ps1)). 전송이 안 되면 사용자 폴더 대기열(최대 10건, 7일)에 남고 다음 실행 때 재전송하며, 로그인 시 재전송 예약 작업은 기본으로 만들지 않고 `setup-log-shipper.ps1 -EnableLogonRetryTask` 선택 옵션으로만 켤 수 있으며, NAS 접수 응답을 확인한 뒤에만 대기열에서 지움. 화면에 표시되는 접수 코드를 알려 주면 해당 로그를 골라 읽을 수 있음 (쓰기 전용 토큰이라 보낸 로그를 읽을 수는 없음)
+- 로그: `logs/generic-windows-<yyyyMMdd-HHmmss>/` (`setup.log`, `*-install.log`). 로그 전송은 opt-in이다. `.env`(또는 환경변수)에 `SILENT_INBOX_URL`·`SILENT_INBOX_TOKEN`·`SILENT_SDK_LOG_PUBKEY`(수신 공개키의 base64 RSA 모듈러스)를 모두 지정한 경우에만 실패 시 암호화 묶음(setup.log와 설치 로그, 비밀값 가리기 후 암호화)을 설정된 수신 전용 HTTPS 엔드포인트로 보내고, 실패가 없으면 전송할지 물어본다(기본 no). 설정이 없으면 전송하지 않고 로컬 로그만 남긴다 ([scripts/setup-log-shipper.ps1](scripts/setup-log-shipper.ps1)). 전송이 안 되면 사용자 폴더 대기열(최대 10건, 7일)에 남고 다음 실행 때 재전송하며, 로그인 시 재전송 예약 작업은 기본으로 만들지 않고 `setup-log-shipper.ps1 -EnableLogonRetryTask` 선택 옵션으로만 켤 수 있으며, 접수 응답을 확인한 뒤에만 대기열에서 지움. 화면에 표시되는 접수 코드를 알려 주면 해당 로그를 골라 읽을 수 있음 (쓰기 전용 토큰이라 보낸 로그를 읽을 수는 없음). 보조로 `SILENT_LOG_SENDM8_FORM`을 지정한 경우에만 전송 실패 시 sendm8 폴백을 사용한다.
 
 core (lite 아래 단계. PowerShell이 열리지 않는 장비용으로 명령 프롬프트에서만 실행. MinGit·Zed·OpenCode·DuckChat·탐색기 설정만 설치하고, Zed에는 OpenCode 에이전트 등록과 cmd 터미널 지정을 넣음. RDP·OpenSSH·UPnP·시간 동기화·절전·Tailscale·RaiDrive·한국어·VS Code 제외. 관리자 권한 불필요, 전부 per-user 설치. JSON 설정 병합용으로 고정 버전 jq를 임시 폴더에 받아 스크립트에 고정한 SHA-256과 대조 후 쓰고 지움. Git 전역 신원 설정과 탐색기 Git 메뉴 제거, 탐색기 설정 변경 시 탐색기 1회 재시작을 포함. DuckChat은 Chrome/Chromium 115 이상이 필요하고 Duck.ai 약관은 설정에 사전 수락으로 넣음. 64비트 Windows 10 이상 전용):
 
@@ -41,8 +41,8 @@ complete (standard + VS Code 확장):
 - 다시 실행 시: RDP가 이미 켜져 있고 NLA와 방화벽 규칙까지 있으면 건너뜀
 
 ### openssh
-- Setup: [scripts/setup-openssh-server.ps1](scripts/setup-openssh-server.ps1) (OpenSSH 서버 켜기. 공식 Win32-OpenSSH zip으로 설치. 관리자 권한이 있을 때만 적용하고, 관리자 계정이 없으면 건너뜀. 관리자 계정인데 승격 안 된 세션이면 UAC 승인 후 관리자 권한으로 다시 실행. 공개키는 저장소에 넣지 않고 셋업 때 [github.com/s1len7.keys](https://github.com/s1len7.keys)에서 Ed25519 키와 Muse 에이전트 공개 키를 등록하므로 desktop과 에이전트에서 비밀번호 없이 접속 가능. 기본 셸은 PowerShell. Cleanup 때 가져온 키만 골라 지움, 임시 로컬 관리자 계정 agent는 기본으로 만들지 않고 `-CreateAgentAccount`를 줄 때만 생성(키 로그인용, 정리 시 삭제))
-- 다시 실행 시: 서버가 켜져 있고 자동 시작·방화벽·기본 셸·등록된 키가 GitHub 현재 키와 모두 같으면 건너뜀. 키가 바뀌었으면 가져온 키만 동기화
+- Setup: [scripts/setup-openssh-server.ps1](scripts/setup-openssh-server.ps1) (OpenSSH 서버 켜기. 공식 Win32-OpenSSH zip으로 설치. 관리자 권한이 있을 때만 적용하고, 관리자 계정이 없으면 건너뜀. 관리자 계정인데 승격 안 된 세션이면 UAC 승인 후 관리자 권한으로 다시 실행. 관리자 SSH 공개키는 기본으로 등록하지 않는다(안전 기본값). 필요할 때만 `-GithubUser` 또는 `OPENSSH_GITHUB_USER`(GitHub `https://github.com/<user>.keys`의 Ed25519 키를 `github:<user>` 태그로 등록)와 `-AuthorizedKey` 또는 `OPENSSH_AUTHORIZED_KEY`(OpenSSH 공개키 한 줄 이상, `;` 또는 줄바꿈 구분, `silent-sdk-authorized` 태그로 등록)로 지정하며, 값은 환경변수나 저장소 `.env`에서도 읽는다. 기본 셸은 PowerShell. `-Cleanup`은 이 스크립트가 등록한 관리 키만 골라 지움, 임시 로컬 관리자 계정 agent는 기본으로 만들지 않고 `-CreateAgentAccount`를 줄 때만 생성(키 로그인용, 정리 시 삭제))
+- 다시 실행 시: 서버가 켜져 있고 자동 시작·방화벽·기본 셸·(키를 지정한 경우) 등록된 키가 현재 설정과 모두 같으면 건너뜀. 키를 지정하지 않으면 기존 키는 그대로 두고 키 등록만 건너뜀
 
 ### tailscale
 - Setup: [scripts/setup-tailscale.ps1](scripts/setup-tailscale.ps1) (Windows 공통 스크립트. Tailscale 설치와 서비스 시작. `-Profile standard` 이상에서만 실행하고 lite에서는 건너뜀. 공식 MSI로 설치. 관리자 권한이 필요해, 관리자 계정인데 승격 안 된 세션이면 UAC 창을 띄워 다시 실행하고, 관리자 권한이 없으면 건너뜀. 로그인은 사용자 단계라 설치와 로그인 안내까지만 하고, 로그인 안 된 상태는 로그에 남김)
@@ -170,12 +170,12 @@ complete (standard + VS Code 확장):
 
 
 ### debug-inbox
-- Setup: [scripts/setup-debug-inbox.ps1](scripts/setup-debug-inbox.ps1) (프로필 단계는 아니고, 전체 셋업이 FAIL로 끝나면 대화형 실행일 때만 자동으로 호출됨. 장비가 만든 일회용 코드로 silent-inbox 디버그 세션을 등록하고 브라우저를 자동으로 열어, 로그인 안 된 장비에서도 PIN 입력 없이 디버깅 명령을 받아 복사할 수 있게 함. 주소는 `silent-inbox.s1lentium.workers.dev` wrapping 진입점을 기본으로 쓰고 `-InboxUrl`이나 `SILENT_INBOX_URL`로 바꿀 수 있음. 세션은 24시간 뒤 만료되고 자기 세션 메시지만 보임)
+- Setup: [scripts/setup-debug-inbox.ps1](scripts/setup-debug-inbox.ps1) (프로필 단계는 아니고, 전체 셋업이 FAIL로 끝나면 대화형 실행일 때만 자동으로 호출됨. 장비가 만든 일회용 코드로 디버그 세션을 등록하고 브라우저를 자동으로 열어, 로그인 안 된 장비에서도 PIN 입력 없이 디버깅 명령을 받아 복사할 수 있게 함. 주소는 `-InboxUrl` 또는 `SILENT_INBOX_URL`(환경변수나 저장소 `.env`)로 지정하며, `SILENT_INBOX_URL`과 `SILENT_INBOX_TOKEN`이 없으면 건너뜀(기본 주소 없음). 세션은 24시간 뒤 만료되고 자기 세션 메시지만 보임)
 - 다시 실행 시: 건너뛰지 않고 새 일회용 세션을 발급함. 비대화형(SSH 등) 실행에서는 SKIP으로 남기고 브라우저를 열지 않음. 세션 발급에 실패해도 셋업 결과는 바뀌지 않음
 
 ## 반납 전 정리 (Cleanup)
 
-설치된 프로그램(git, VS Code, OpenCode CLI 등)은 유지하고, `silent_sdk` 저장소와 개인/비공개 정보만 정리합니다. openssh 단계에서 가져온 GitHub 키도 함께 지웁니다.
+설치된 프로그램(git, VS Code, OpenCode CLI 등)은 유지하고, `silent_sdk` 저장소와 개인/비공개 정보만 정리합니다. openssh 단계에서 등록한 관리 SSH 키도 함께 지웁니다.
 
 브라우저(Chrome, Edge, Chromium, Firefox)의 모든 계정도 로그아웃합니다. 프로필마다 쿠키·세션·저장된 비밀번호·브라우저 계정 토큰·사이트 저장소만 지우고 북마크·기록·확장은 남깁니다. 실행 중인 브라우저는 확인(y/N) 후 종료합니다.
 
