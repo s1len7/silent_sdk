@@ -431,5 +431,5 @@ Get-ScheduledTask -TaskName 'silent-hub' | Select-Object TaskName, State
 
 ## YouTube 미디어 키 제어
 
-- `GET /media`: 재생/일시정지·다음/이전 곡·볼륨 버튼 페이지. NAS PhoneBox 단축키/웹사이트 위젯에 `http://silent-desktop.tail77a702.ts.net:8777/media`를 등록해 연다.
+- `GET /media`: 재생/일시정지·다음/이전 곡·볼륨 버튼 페이지. NAS PhoneBox 단축키/웹사이트 위젯에 `http://<desktop-tailnet-host>:8777/media`를 등록해 연다.
 - `POST /api/media-key` `{action}`: `play-pause|next|prev|stop|volume-up|volume-down|mute`. 인증 필요(토큰/쿠키). 트레이 메뉴와 같은 공통 스크립트 `youtube/youtube-singleton.ps1`을 호출한다. `play-pause`는 유튜브가 없으면 공용 위젯 실행기로 위젯 창을 열어 재생하고, 있으면 토글한다.
