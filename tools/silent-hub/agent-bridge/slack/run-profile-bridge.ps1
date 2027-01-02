@@ -1,8 +1,9 @@
 ﻿# Starts slack-relay in one bot profile, logging to tmp.
 # Usage: run-profile-bridge.ps1 -BotProfile <profile>
 # Tokens are loaded by run.ps1 (env -> Bitwarden -> .env / relay config).
-# On failure: writes tmp\slack-relay-<profile>-error.log and shows a message box,
-# so a dead bridge never fails silently.
+# On failure: writes tmp\slack-relay-<profile>-error.log, the console log, and the
+# silent-hub error store (tmp\hub-errors.json) — no popup/form — so a dead bridge
+# never fails silently and the TUI status screen shows the same record.
 param([Parameter(Mandatory = $true)][string]$BotProfile)
 $ErrorActionPreference = 'Stop'
 $OutputEncoding = [System.Text.Encoding]::UTF8
@@ -21,6 +22,11 @@ try {
         $errLog = Join-Path ([Environment]::GetFolderPath('UserProfile')) "silent_sdk\tmp\slack-relay-$BotProfile-error.log"
         Write-LogfmtFile $errLog 'error' $msg @{ module = 'slack'; profile = $BotProfile }
     } catch { Write-Verbose $_.Exception.Message }
-    try { . (Join-Path ([Environment]::GetFolderPath('UserProfile')) 'silent_sdk\tools\silent-log\show-silent-error.ps1'); Show-SilentError -Title 'slack@agent-bridge' -Message $msg -Source 'tools/silent-hub/agent-bridge/slack/run-profile-bridge.ps1' -RestartCommand ('& "' + (Join-Path $PSScriptRoot 'run-profile-bridge.ps1') + '" -BotProfile ' + $BotProfile) } catch { Write-Host $msg }
+    Write-LogConsole 'slack' "ERROR $msg"
+    # 팝업(오류 창) 없이 로그와 오류 정본(tmp\hub-errors.json)에만 남긴다 — TUI 상태 화면이 같은 기록을 읽는다.
+    try {
+        . (Join-Path $repoRoot 'tools\silent-hub\hub-errors.ps1')
+        Write-HubError -Source "bridge:slack:$BotProfile" -Message $msg -RepoRoot $repoRoot
+    } catch { $null = $_ }
     exit 1
 }

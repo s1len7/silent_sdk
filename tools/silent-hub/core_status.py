@@ -11,6 +11,7 @@ import threading
 import time
 
 from core_config import _log_core_failure
+from core_errors import status_errors as canonical_errors
 
 if os.name == "nt":
     import ctypes
@@ -917,6 +918,16 @@ def build_status(config_path, force=False, base_dir=None, include_overview=True,
     ssh_data = read_ssh_status(config_path, base_dir=base_dir)
     if ssh_data.get("error"):
         status_errors.append({"source": "ssh", "error": str(ssh_data["error"])})
+    # 오류 표시 정본(core_errors)에 기록된 다른 실패도 같은 목록으로 합친다.
+    # 이미 위에서 상태 필드로 옮긴 항목(source 또는 같은 요약)은 중복해 넣지 않는다.
+    seen_sources = {str(item.get("source") or "") for item in status_errors}
+    seen_errors = {str(item.get("error") or "") for item in status_errors}
+    for item in canonical_errors():
+        if item["source"] in seen_sources or item["error"] in seen_errors:
+            continue
+        status_errors.append(item)
+        seen_sources.add(item["source"])
+        seen_errors.add(item["error"])
     data = {
         "appName": _core().load_meta(config_path)["appName"],
         "version": _core().get_version(base_dir or _core().HERE),

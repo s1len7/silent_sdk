@@ -29,6 +29,11 @@ try {
 } catch {
     $msg = "[reason@agent-bridge] start failed: $($_.Exception.Message)"
     Write-LogfmtFile $errorLog 'error' $msg @{ module = 'reason-bridge' }
-    try { . (Join-Path ([Environment]::GetFolderPath('UserProfile')) 'silent_sdk\tools\silent-log\show-silent-error.ps1'); Show-SilentError -Title 'reason@agent-bridge' -Message $msg -Source 'tools/silent-hub/agent-bridge/reason/run.ps1' -RestartCommand ('& "' + (Join-Path $here 'run.ps1') + '"') } catch { Write-Host $msg }
+    Write-LogConsole 'silent-hub' "ERROR $msg"
+    # 팝업(오류 창) 없이 로그와 오류 정본(tmp\hub-errors.json)에만 남긴다 — TUI 상태 화면이 같은 기록을 읽는다.
+    try {
+        . (Join-Path $repoRoot 'tools\silent-hub\hub-errors.ps1')
+        Write-HubError -Source 'bridge:reason' -Message $msg -RepoRoot $repoRoot
+    } catch { $null = $_ }
     exit 1
 }

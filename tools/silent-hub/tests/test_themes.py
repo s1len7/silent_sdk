@@ -212,8 +212,11 @@ class ThemeConfigHelpersTest(unittest.TestCase):
         write_theme_config(self.config)
         self.assertEqual(core.set_tui_theme("ega", config_path=str(self.config)), "ega")
         self.assertEqual(core.get_tui_theme(config_path=str(self.config)), "ega")
+        # 설정 변경은 추적 설정이 아니라 tmp/tui-state.json에 남는다(자동 pull dirty 방지)
+        state = json.loads((self.dir / "tmp" / "tui-state.json").read_text(encoding="utf-8"))
+        self.assertEqual(state["theme"], "ega")
         raw = json.loads(self.config.read_text(encoding="utf-8"))
-        self.assertEqual(raw["tui"]["theme"], "ega")
+        self.assertNotIn("theme", raw["tui"])
         self.assertEqual(raw["tui"]["keybindings"], {"prevView": "left", "nextView": "right"})
         self.assertEqual(raw["appName"], "silent-hub")
         # 대소문자·공백 정규화
@@ -230,6 +233,7 @@ class ThemeConfigHelpersTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 core.set_tui_theme(bad, config_path=str(self.config))
         self.assertEqual(self.config.read_text(encoding="utf-8"), before)
+        self.assertFalse((self.dir / "tmp" / "tui-state.json").exists())
         self.assertEqual(core.get_tui_theme(config_path=str(self.config)), "ega")
 
     def test_get_theme_palette_resolution(self):

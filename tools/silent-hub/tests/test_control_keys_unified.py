@@ -579,7 +579,9 @@ class InputAndModalGuardTest(ControlKeyLoopHarness):
     def test_settings_capture_consumes_arrow_key_instead_of_switching_tab(self):
         def prepare(paths):
             def after(paths_after):
-                return json.loads(paths_after["cfg"].read_text(encoding="utf-8"))
+                # 키 바인딩 변경은 tmp/tui-state.json에 저장된다(추적 설정 미변경)
+                state = paths_after["tmp"] / "tmp" / "tui-state.json"
+                return json.loads(state.read_text(encoding="utf-8"))
             return {"after": after}
 
         frames = self._run_loop([
@@ -594,7 +596,7 @@ class InputAndModalGuardTest(ControlKeyLoopHarness):
         self.assertEqual(_active_view(frames[6]), "settings")
         self.assertIn("prevView = up", frames[6])
         saved = self._after_result
-        self.assertEqual(saved["tui"]["keybindings"]["prevView"], "up")
+        self.assertEqual(saved["keybindings"]["prevView"], "up")
         self.assertEqual(_active_view(frames[7]), "services")
 
     def test_phones_pairing_input_blocks_tab_and_number_switch(self):

@@ -850,6 +850,7 @@ def run_tui(config_path, macros_config=None):
             macros_summary = macros.load_summary(macros_config_path)
             macros_error = str(macros_summary.get("error") or "macro config invalid")
             macros_cursor = 0
+            core.record_error("macros", None, message=macros_error)
             return
         macros_loaded = loaded
         macros_error = ""
@@ -874,6 +875,7 @@ def run_tui(config_path, macros_config=None):
             m11_error = str(getattr(err, "message", "") or err)
             m11_listing_data = None
             m11_cursor = 0
+            core.record_error("m11", None, message=m11_error)
             return None
         m11_error = ""
         m11_listing_data = data
@@ -1090,6 +1092,7 @@ def run_tui(config_path, macros_config=None):
             except Exception as err:
                 with repo_lock:
                     repo_error = str(err)
+                core.record_error("storage scan", err)
             finally:
                 with repo_lock:
                     repo_scanning = False
@@ -1131,7 +1134,8 @@ def run_tui(config_path, macros_config=None):
             while True:
                 try:
                     info = core.get_system_resources(base_dir)
-                except Exception:
+                except Exception as err:
+                    core.record_error("system resources", err)
                     info = None
                 if info is not None:
                     with sys_lock:
@@ -1191,6 +1195,7 @@ def run_tui(config_path, macros_config=None):
             except Exception as err:
                 # 이름을 붙이면 완료 처리에서 그 작업의 안내만 지울 수 있다
                 prefix = f"{label}: failed" if label is not None else "failed"
+                core.record_error(label or "background task", err)  # 오류 정본(로그 + 상태 표시)
                 msg, new_status, new_update = f"{prefix}: {err}", None, None
             with results_lock:
                 results.append((msg, new_status, new_update))
@@ -1202,7 +1207,7 @@ def run_tui(config_path, macros_config=None):
                 res = core.send_agent_chat(text, base_dir=base_dir)
                 entry = f"[{res['model']}] {res['reply']}"
             except Exception as err:
-                entry = f"[err] {err}"
+                entry = f"[err] {core.record_error('agent-bridge', err)}"
             with results_lock:
                 chat_results.append(entry)
         threading.Thread(target=work, daemon=True).start()
@@ -1300,6 +1305,7 @@ def run_tui(config_path, macros_config=None):
             theme=active_theme,
             voice_backend=voice_backend,
             hint=hint,
+            errors=status.get("errors") if isinstance(status, dict) else None,
             **_shell_flags(),
         )
 
@@ -1410,8 +1416,8 @@ def run_tui(config_path, macros_config=None):
                                            include_overview=False, overview_max_age=max_age)
                     with results_lock:
                         results.append(("", ns, None))
-                except Exception:  # 상태 조회 실패는 다음 주기에 다시 시도하고 화면은 이전 상태를 유지한다
-                    pass
+                except Exception as exc:  # 상태 조회 실패는 다음 주기에 다시 시도하고 화면은 이전 상태를 유지한다
+                    core.record_error("status poll", exc)  # 같은 오류는 정본이 source로 묶어 한 번만 로그한다
                 finally:
                     with status_poll_lock:
                         status_polling = False
@@ -1876,6 +1882,7 @@ def run_tui(config_path, macros_config=None):
                         new_keybindings = core.load_tui_keybindings(config_path=config_path, base_dir=base_dir)
                     except Exception as exc:
                         message = f"설정 새로고침 실패: {exc}"
+                        core.record_error("settings refresh", exc)
                     else:
                         active_theme = new_theme
                         ss_show_rain = new_rain
@@ -1907,6 +1914,7 @@ def run_tui(config_path, macros_config=None):
                             message = "새 키를 누르세요 (Esc 취소)"
                     except Exception as exc:
                         message = f"설정 실패: {exc}"
+                        core.record_error("voice-switch" if row == "voice" else "settings", exc)
                 continue
             if storage_view:
                 step = list_step(key)
@@ -1959,9 +1967,11 @@ def run_tui(config_path, macros_config=None):
                             # dpapi 비밀값 조회가 제한 시간을 넘겨도 TUI를 죽이지 않고 사유만 표시한다.
                             macros_error = "실행 실패: 제한 시간 초과 (비밀값 조회)"
                             macros_message = ""
+                            core.record_error("macros", None, message=macros_error)
                         except (macros.MacroError, OSError) as err:
                             macros_error = str(err)[:200]
                             macros_message = ""
+                            core.record_error("macros", err)
                     else:
                         macros_message = "실행 취소"
                     continue
@@ -1988,6 +1998,7 @@ def run_tui(config_path, macros_config=None):
                     except macros.MacroError as err:
                         macros_error = str(err)[:200]
                         macros_message = ""
+                        core.record_error("macros", err)
                     continue
                 if kl == "a" and items:
                     macros_confirm_apply = True
@@ -2470,7 +2481,7 @@ def run_tui(config_path, macros_config=None):
                         def _update():
                             info = core.check_update(base_dir, fetch=True)
                             if info["fetch_error"]:
-                                msg = f"fetch failed: {info['fetch_error']}"
+                                msg = f"fetch failed: {core.record_error('update check', None, message=info['fetch_error'])}"
                             elif info["update_available"]:
                                 msg = f"update available: {info['remote']['label']}"
                             else:
