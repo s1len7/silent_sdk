@@ -37,7 +37,8 @@ $repoPath = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..')).Path.Replace('\'
 . (Join-Path $PSScriptRoot '..\..\..\tools\shared\lib-python.ps1')
 
 # Global settings check first: empty home gets a CLAUDE.md import of the
-# repo copy; an existing home is zipped to silent-inbox for manual import
+# repo copy; an existing home keeps its keys (the template is merged below)
+# and is zipped to TEMP as a local backup first
 $repoClaudeMd = Join-Path (Split-Path $repoPath -Parent) 'silent_sdk/.claude/CLAUDE.md'
 $repoClaudeMd = ($repoPath + '/.claude/CLAUDE.md')
 $claudeItems = if (Test-Path $claudeHome) { @(Get-ChildItem $claudeHome -Force) } else { @() }
@@ -48,12 +49,10 @@ if (-not $claudeItems) {
     $template = Join-Path ($repoPath -replace '/','\') '.claude\settings.template.json'
     if (Test-Path $template) { Copy-Item $template (Join-Path $claudeHome 'settings.json') -Force }
 } else {
-    Write-Host "Claude Code: global settings already exist in $claudeHome. Choose which settings to import into silent_sdk/.claude/."
+    Write-Host "Claude Code: global settings already exist in $claudeHome; keeping existing keys and merging the silent_sdk template."
     $zipPath = Join-Path $env:TEMP ("claude-home-" + (Get-Date -Format 'yyyyMMdd-HHmmss') + '.zip')
     Compress-Archive -Path (Join-Path $claudeHome '*') -DestinationPath $zipPath -Force
-    Write-LogConsole 'setup-claude-settings' "Claude Code: zipped current global settings to $zipPath for silent-inbox"
-    $sendLog = Join-Path $PSScriptRoot '..\..\generic-windows\scripts\setup-log-shipper.ps1'
-    if (Test-Path $sendLog) { & $sendLog -BundlePath $zipPath }
+    Write-LogConsole 'setup-claude-settings' "Claude Code: zipped current global settings to $zipPath as a local backup"
 }
 
 # Parsed JSON object; $null for a missing or empty file; throws on invalid JSON so the file is never overwritten

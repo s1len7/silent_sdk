@@ -6,6 +6,7 @@
 | --- | --- |
 | `test_channel_ops.py` | `tools/channel-ops/channel_ops.py`의 백업·회전·마스킹 동작 |
 | `test_stale_paths.py` | `tools/` 기본 경로 회귀 검사 |
+| `test_setup_log_shipper_calls.py` | 셋업 로그 전송(`setup-log-shipper.ps1`) 호출부가 선언된 매개변수만 쓰는지, 데스크톱 Claude 설정 백업이 로컬에만 남는지, `setup_log_shipper.sh` 플래그 일치 회귀 검사 |
 | `test_http_timeouts.py` | `tools/`·`devices/`의 Python·셸·PowerShell HTTP 호출 타임아웃 누락 회귀 검사 |
 | `test_ps_python_resolver.py` | `*.ps1`·`*.psm1`의 검증 없는 bare `python`/`python3` 호출(WindowsApps 스텁) 회귀 검사와 공용 `tools/shared/lib-python.ps1` 사용 강제 |
 | `test_resilience_caps.py` | `tools/`·`devices/`의 재시작 상한(RestartCount 3)·systemd/launchd 백오프·무한 루프·무한 로그 리다이렉트 회귀 검사 |
