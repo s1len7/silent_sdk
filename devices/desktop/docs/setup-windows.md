@@ -1,4 +1,4 @@
-# 1. Windows 기본 설정 · 유틸리티 (22개 항목)
+# 1. Windows 기본 설정 · 유틸리티 (23개 항목)
 
 > `devices/desktop/README.md`에서 분리한 셋업 상세 문서입니다. 전체 설치·공통 안내는 [README.md](../README.md), 문서 목록은 [README.md](README.md)를 봅니다.
 
@@ -123,6 +123,14 @@
   - 다시 실행 시: Firefox가 설치돼 있고 아래 정책이 적용돼 있으면 건너뜀. 설치만 돼 있으면 정책만 적용 (업데이트는 Firefox가 직접 함)
 - 텔레메트리·광고: 설치 폴더 `distribution\policies.json` 정책으로 텔레메트리·스터디·기본 브라우저 에이전트·홈 화면 스폰서 콘텐츠를 끔
 - 기본 브라우저는 바꾸지 않음. 처음 한 번 Firefox에서 muse.ai에 로그인한 뒤 `muse-cli auth export --browser firefox` 실행
+
+## DuckDuckGo
+
+- Setup: [scripts/setup-duckduckgo.ps1](../scripts/setup-duckduckgo.ps1) (winget `DuckDuckGo.DesktopBrowser` 최신 MSIX를 사용자 단위로 무인 설치. 앱을 열거나 로그인하지 않고 기본 브라우저도 바꾸지 않음)
+  - 다시 실행 시: `DuckDuckGo.DesktopBrowser` 앱 패키지가 설치돼 있으면 건너뜀 (업데이트는 앱 자체에 맡김)
+- 텔레메트리: [공식 도움말](https://duckduckgo.com/duckduckgo-help-pages/privacy/atb)이 익명 사용 통계 측정을, [크래시 리포트 안내](https://duckduckgo.com/duckduckgo-help-pages/r-legal/duckduckgo-preview-crash-report)가 익명 크래시 리포트 수집을 밝히지만, Windows 앱에서 이를 끄는 정책(ADMX)·레지스트리·CLI 플래그·설정 파일은 공개 문서에 없어 자동으로 바꾸지 않음. 앱 데이터는 MSIX `LocalState`의 `browser-v1.db`라 문서화되지 않은 DB는 직접 고치지 않음
+- 초기 시작 크래시 리포트는 Microsoft Windows Error Reporting을 거치며 Windows 설정 > 개인 정보 및 보안 > 진단 및 피드백의 Windows 전체 설정임 (이 단계에서 바꾸지 않음)
+- 첫 실행은 시작 메뉴에서 사용자가 함
 
 ## Microsoft PC Manager
 
