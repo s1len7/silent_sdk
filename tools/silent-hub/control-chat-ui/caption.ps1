@@ -7,6 +7,7 @@ param(
     [int]$ParentPid = 0
 )
 $ErrorActionPreference = 'Stop'
+$parentId = $ParentPid
 
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
@@ -87,9 +88,9 @@ function Show-CaptionOverlay {
     $now = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds() / 1000.0
     if (([DateTime]::UtcNow - $script:lastCheck).TotalMilliseconds -ge 1000) {
         $script:lastCheck = [DateTime]::UtcNow
-        if ($ParentPid -gt 0) {
+        if ($parentId -gt 0) {
             try {
-                $null = Get-Process -Id $ParentPid -ErrorAction Stop
+                $null = Get-Process -Id $parentId -ErrorAction Stop
             } catch {
                 $script:timer.Stop()
                 $script:context.ThreadExit()
