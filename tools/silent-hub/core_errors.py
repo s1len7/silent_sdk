@@ -1,4 +1,5 @@
 # silent-hub 오류 표시 정본 — 오류 요약(비밀값 마스킹), 로그 기록, TUI 상태 표시가 같은 레코드를 읽는다.
+# silent-log-exception: [core] 로그 줄·CLI --json 출력은 이 모듈의 계약된 출력이다
 # Python standard library only. core.py가 공개 이름을 재수출한다.
 #
 # - record(): 마스킹한 한 줄 요약을 만들고 `[core] <source> failed: <요약>` stderr 로그를 남긴 뒤
