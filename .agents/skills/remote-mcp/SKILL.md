@@ -25,7 +25,7 @@ metadata:
 
 ```sh
 curl -fsS "<remote-mcp-url>/health"
-curl -fsS -X POST "<remote-mcp-url>/mcp?compact=1&group=muse" \
+curl -fsS -X POST "<remote-mcp-url>/mcp?group=muse" \
   -H "Authorization: Bearer $REMOTE_BRIDGE_TOKEN" \
   -H "Content-Type: application/json" \
   -H "Accept: application/json, text/event-stream" \
@@ -35,20 +35,24 @@ curl -fsS -X POST "<remote-mcp-url>/mcp?compact=1&group=muse" \
 - **HTTP 200을 성공으로 보지 않는다**: JSON-RPC 오류도 200에 실린다(`-32602 Unknown tool: …`, `-32601 Method not found: …`). `result.isError`와 본문의 `ok`를 확인한다. HTTP 400은 `invalid_json`·`invalid_content_length`(본문 0B 또는 256KB 초과), 404는 잘못된 경로다.
 - 응답 헤더의 `Mcp-Session-Id`는 다음 요청에 그대로 넘기면 되고, 없으면 서버가 새로 발급한다. 캡션 라벨은 `X-Client-Name` 헤더 또는 `initialize`의 `clientInfo.name`으로 정한다.
 
-## 3. 토큰 경량화 — 옵트인 `?compact=1&group=…`
+## 3. 토큰 경량화 — 기본 compact ON, 전체는 `verbose=true`
 
-기본 `/mcp`(쿼리·플래그 없음)는 `Muse → Pickle` 방향 호환을 위해 절대 바꾸지 않는다. 호출할 때만 아래를 붙여 옵트인한다.
+`/mcp` `tools/call`의 성공 응답은 이제 기본이 compact(한 줄 JSON, `structuredContent` 없음)다. 실패(`ok: false`, `exit_code != 0`, HTTP 400/504)는 옵션과 관계없이 항상 원본 전체다. 원본 전체(`content` + `structuredContent` + 전체 `stderr`)가 필요할 때만 `verbose=true`로 다시 부른다.
 
 | 옵션 | 위치 | 효과 |
 | --- | --- | --- |
-| `compact=1` | 쿼리, 또는 요청 인자 `compact: true`(`params.compact`·`params._meta.compact`·`arguments.compact`) | 성공 응답을 한 줄 JSON으로 축약: `structuredContent` 중복 복사본과 `stderr`·`elapsed_ms`·`focus_before`·`focus_after`·`child_windows`·`package_name`·`element_count`·`visible_windows` 제거 |
-| `verbose=1` | 쿼리, 또는 요청 인자 `verbose: true` | `compact`와 함께여도 원본 전체 반환(실패 조사용) |
+| (기본값) | 파라미터 없음 | 성공 응답을 한 줄 JSON으로 축약: `structuredContent` 중복 복사본과 `stderr`·`elapsed_ms`·`focus_before`·`focus_after`·`child_windows`·`package_name`·`element_count`·`visible_windows` 제거 |
+| `verbose=1` | 쿼리, 또는 요청 인자 `verbose: true`(`params.verbose`·`params._meta.verbose`·`arguments.verbose`) | 항상 원본 전체 반환(기본·`compact`보다 우선, 실패 조사용) |
+| `compact=1` | 쿼리, 또는 요청 인자 `compact: true` | 기존 호환: compact를 명시적으로 켬(기본과 같은 응답) |
+| `compact=0\|false\|no\|off` 등 참 값이 아닌 값 | 쿼리 `?compact=false`, 또는 요청 인자 `compact: false` | 옵트아웃: 원본 전체 반환 |
 | `group=muse\|core\|chat` | 쿼리 | `tools/list`에 해당 그룹 도구만 노출(호출은 막지 않음) |
 
-- 그룹: `muse` = `muse_*` + `status`·`git_status`·`git_pull` / `core` = `status`·`git_status`·`git_pull`·`relay_health`·`bridge_restart` / `chat` = `kakao_*`·`pickle_chat_*`·`agent_chat_*`·`hermes_chat_*`·`discord_status`·`peerchat_status`. 모르는 값은 전체 도구로 조용히 폴백하므로 축소가 안 됐으면 철자를 본다.
-- 실측(PR #65·#71): `tools/list` 35개 14,213B → `?compact=1&group=muse` 10개 3,052B(-78.5%), `muse_status` 2,349B → 574B(-75.6%).
-- 실패(`ok: false`, `exit_code != 0`, HTTP 400/504)면 compact여도 원본 전체(`content`+`structuredContent`+`stderr`)가 온다. 성공인데 원인을 모르겠을 때만 `verbose: true`(또는 기본 `/mcp`)로 다시 불러 전체 `stderr`를 본다. 평소엔 compact를 유지한다.
-- 성공이어도 비어 있지 않은 `stderr`는 경고 신호라 남긴다. 제거되는 건 `control-chat-ui` 워커의 정상 `worker start`·`worker done … ok=True` 두 줄뿐인 stderr다. compact의 `muse_read`는 4000자를 넘으면 오래된 메시지부터 잘라 `truncated`를 붙인다.
+- **우선순위**: `verbose=true` > `compact=true` > `compact=false`(옵트아웃) > 기본 compact. 쿼리 `compact`에 참 값(`1`·`true`·`yes`·`on`)이 하나라도 있으면 켬, 참 값 없이 값만 있으면 옵트아웃이다(`?compact=` 빈 값은 없는 것과 같음). 요청 인자의 `compact`·`verbose`는 불리언만 제어 플래그로 본다.
+- 그룹: `muse` = `muse_*` + `status`·`git_status`·`git_pull` / `core` = `status`·`git_status`·`git_pull`·`relay_health`·`bridge_restart` + 경량 상태 도구 6개(`batch_status`·`hub_status`·`webhook_status`·`git_log_short`·`tailscale_status`·`ports_check`) / `chat` = `kakao_*`·`pickle_chat_*`·`agent_chat_*`·`hermes_chat_*`·`discord_status`·`peerchat_status`. 모르는 값은 전체 도구로 조용히 폴백하므로 축소가 안 됐으면 철자를 본다.
+- 실측(PR #65·#71 당시 35개 기준): `tools/list` 14,213B → `?compact=1&group=muse` 10개 3,052B(-78.5%), `muse_status` 2,349B → 574B(-75.6%). 지금은 상태 도구 6개가 붙어 전체 41개다.
+- 성공이어도 비어 있지 않은 `stderr`는 경고 신호라 남긴다. 제거되는 건 `control-chat-ui` 워커의 정상 `worker start`·`worker done … ok=True` 두 줄뿐인 stderr다.
+- **공통 꼬리 상한(4,000자)**: compact 성공 응답은 모든 action에 상한을 적용한다. `muse_read` 같은 목록은 오래된 행부터 잘라 `truncated`를 붙이고, `test-*`·`hub_status`·로그성 응답의 긴 `stdout`·`stderr`·문자열 필드는 머리를 잘라 최신 꼬리만 남긴다. `verbose=true`(또는 `compact=false`)면 상한 없이 원본을 돌려준다.
+- **경량 상태 도구 6개**: `batch_status`(silent-hub·webhook·git·muse-cli·tailscale 5개 일괄), `hub_status`(실행 여부 + 최근 에러 로그 20줄, 비밀값 마스킹), `webhook_status`(:8788 헬스 + 마지막 pull·fetch 시각), `git_log_short`(최신 커밋 8줄), `tailscale_status`(장비별 온라인·IPv4), `ports_check`(핵심 로컬 포트 열림/닫힘). 필드와 보안 규칙은 [remote-mcp README](../../../tools/silent-hub/remote-mcp/README.md)가 정본이다.
 
 ## 4. 자주 겪는 함정과 트러블슈팅
 
@@ -67,4 +71,4 @@ curl -fsS -X POST "<remote-mcp-url>/mcp?compact=1&group=muse" \
 
 - 허용 목록 밖 액션(`403 action_not_allowed`)이나 막힌 경로를 추측으로 우회하지 않는다. 접속 주소·토큰 값은 문서·커밋·대화에 적지 않는다.
 - 창 포커스·클립보드를 건드리는 도구(`pickle_chat_*`·`muse_send`·카카오 방 열기)는 사용자가 `desktop`을 쓰는 중에는 호출하지 않는다. 로컬 `control-chat-ui` MCP와 잠금을 공유하지 않으므로 두 통로를 동시에 쓰지 않는다([control-chat-ui 스킬](../control-chat-ui/SKILL.md)).
-- 서버를 고칠 때는 기본 `/mcp` 응답을 바이트까지 그대로 두고 옵트인만 늘린다. 실패 시 원본 `stderr` 보존도 유지한다.
+- 서버를 고칠 때는 성공 응답의 자동 축약(compact 기본 ON)과 실패 응답의 원본 `stderr` 보존을 유지하고, 축약 규칙·도구 목록이 바뀌면 `tools/silent-hub/remote-mcp/tests`의 계약 테스트를 함께 갱신한다.

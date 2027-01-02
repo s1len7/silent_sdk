@@ -35,6 +35,72 @@
       ],
       "cwd": "."
     },
+    "batch-status": {
+      "description": "핵심 5개 상태(silent-hub·webhook·git·muse-cli·tailscale) 한 줄 JSON 일괄 조회",
+      "cmd": [
+        "python",
+        "tools/silent-hub/remote-mcp/status_probe.py",
+        "--mode",
+        "batch-status"
+      ],
+      "cwd": "../../..",
+      "timeout_sec": 45
+    },
+    "hub-status": {
+      "description": "silent-hub 실행 여부와 최근 에러 로그 마지막 20줄 (비밀값 마스킹·꼬리 제한)",
+      "cmd": [
+        "python",
+        "tools/silent-hub/remote-mcp/status_probe.py",
+        "--mode",
+        "hub-status"
+      ],
+      "cwd": "../../..",
+      "timeout_sec": 30
+    },
+    "webhook-status": {
+      "description": ":8788 webhook 수신기(safe_pull_receiver) 헬스와 마지막 pull·fetch 시각",
+      "cmd": [
+        "python",
+        "tools/silent-hub/remote-mcp/status_probe.py",
+        "--mode",
+        "webhook-status"
+      ],
+      "cwd": "../../..",
+      "timeout_sec": 30
+    },
+    "git-log-short": {
+      "description": "최신 커밋 8줄 요약 (짧은 해시·날짜·제목)",
+      "cmd": [
+        "python",
+        "tools/silent-hub/remote-mcp/status_probe.py",
+        "--mode",
+        "git-log-short"
+      ],
+      "cwd": "../../..",
+      "timeout_sec": 30
+    },
+    "tailscale-status": {
+      "description": "tailscale 장비별 온라인 여부와 IPv4 한 줄 요약",
+      "cmd": [
+        "python",
+        "tools/silent-hub/remote-mcp/status_probe.py",
+        "--mode",
+        "tailscale-status"
+      ],
+      "cwd": "../../..",
+      "timeout_sec": 30
+    },
+    "ports-check": {
+      "description": "핵심 로컬 포트(8777·8788·8790·14674) 열림/닫힘만 반환",
+      "cmd": [
+        "python",
+        "tools/silent-hub/remote-mcp/status_probe.py",
+        "--mode",
+        "ports-check"
+      ],
+      "cwd": "../../..",
+      "timeout_sec": 30
+    },
     "discord-status": {
       "description": "실행 중인 Discord 브리지 프로세스 확인",
       "cmd": [

@@ -1,9 +1,10 @@
-"""remote-mcp MCP 계약 매트릭스: 기본 /mcp vs ?compact=1 vs ?group=muse|core|chat.
+"""remote-mcp MCP 계약 매트릭스: 기본 compact(/mcp) vs 전체(?verbose=1) vs ?group=muse|core|chat.
 
-- 기본 응답은 content + structuredContent 전체, compact 성공 응답은 한 줄 content만
-  (structuredContent 없음, 디버그 필드 제거, 전체 응답보다 항상 작음)
+- 기본 응답은 compact(한 줄 content JSON만, structuredContent 없음, 디버그 필드 제거, 전체보다 작음)
+- 전체 응답(?verbose=1 또는 compact=false 옵트아웃)은 content + structuredContent + 전체 stderr·필드
 - 실패(exit_code != 0, 400 인자 오류, 504 타임아웃, stdout JSON ok:false)와 verbose는
   전체 응답·전체 stderr를 그대로 보존
+- compact 성공 응답에는 공통 4,000자 꼬리 상한(목록은 오래된 행부터, 긴 문자열은 머리 잘라 최신 꼬리)을 적용
 - control-chat-ui 워커의 정상 start/done 정보 로그만 성공 compact에서 생략(PR #71)
 - 실제 config.json 인벤토리의 도구 수와 그룹별 바이트 감소 불변식
 - 세션형 도구(chat/agent) compact 경로와 agent_chat_enabled 게이팅
@@ -113,6 +114,18 @@ PLAIN_LONG_SCRIPT = """
 print("z" * 6000)
 """
 
+LONG_STDERR_SCRIPT = """
+import json
+import sys
+print(json.dumps({"ok": True, "running": True}))
+sys.stderr.write("e" * 5000 + "ERR-END\\n")
+"""
+
+LOG_JSON_SCRIPT = """
+import json
+print(json.dumps({"ok": True, "running": True, "logs": "L" * 5000 + "LOG-END"}))
+"""
+
 SLOW_SCRIPT = """
 import time
 time.sleep(5)
@@ -214,6 +227,8 @@ class ContractMatrixTest(_HttpHarness):
             "fail-worker": FAIL_WORKER_SCRIPT,
             "stdout-fail": STDOUT_FAIL_SCRIPT,
             "plain-long": PLAIN_LONG_SCRIPT,
+            "long-stderr": LONG_STDERR_SCRIPT,
+            "log-json": LOG_JSON_SCRIPT,
             "slow": SLOW_SCRIPT,
         }
         paths = {name: _write_script(self.dir, name + ".py", src) for name, src in scripts.items()}
@@ -243,6 +258,8 @@ class ContractMatrixTest(_HttpHarness):
                 "fail-worker": {"cmd": [sys.executable, paths["fail-worker"]]},
                 "stdout-fail": {"cmd": [sys.executable, paths["stdout-fail"]]},
                 "plain-long": {"cmd": [sys.executable, paths["plain-long"]]},
+                "long-stderr": {"cmd": [sys.executable, paths["long-stderr"]]},
+                "log-json": {"cmd": [sys.executable, paths["log-json"]]},
                 "slow": {"cmd": [sys.executable, paths["slow"]], "timeout_sec": 1},
             },
         }
@@ -263,13 +280,17 @@ class ContractMatrixTest(_HttpHarness):
         total_compact = 0
         for tool, args, action in cases:
             with self.subTest(tool=tool):
-                full, full_bytes, _ = self._call("/mcp", tool, args)
-                compact, compact_bytes, _ = self._call("/mcp?compact=1", tool, args)
-                # 기본 응답: content와 structuredContent가 같은 payload의 두 사본
+                full, full_bytes, _ = self._call("/mcp?verbose=1", tool, args)
+                compact, compact_bytes, _ = self._call("/mcp", tool, args)
+                compat, compat_bytes, _ = self._call("/mcp?compact=1", tool, args)
+                # 기존 compact=1 호환: 기본 compact 응답과 같다
+                self.assertEqual(compact, compat)
+                self.assertEqual(compact_bytes, compat_bytes)
+                # 전체 응답: content와 structuredContent가 같은 payload의 두 사본
                 self.assertIn("structuredContent", full)
                 self.assertEqual(json.loads(full["content"][0]["text"]), full["structuredContent"])
                 self.assertIs(full["isError"], False)
-                # compact 성공 응답: content 한 줄 JSON만, structuredContent 없음
+                # 기본(compact) 성공 응답: content 한 줄 JSON만, structuredContent 없음
                 self.assertEqual(set(compact.keys()), {"content", "isError"})
                 self.assertEqual(len(compact["content"]), 1)
                 self.assertEqual(compact["content"][0]["type"], "text")
@@ -286,8 +307,8 @@ class ContractMatrixTest(_HttpHarness):
         self.assertLess(total_compact, total_full * 0.75)
 
     def test_compact_only_drops_debug_fields_and_keeps_essential_values(self):
-        full, _, _ = self._call("/mcp", "muse_status")
-        compact, _, _ = self._call("/mcp?compact=1", "muse_status")
+        full, _, _ = self._call("/mcp?verbose=1", "muse_status")
+        compact, _, _ = self._call("/mcp", "muse_status")
         full_stdout = json.loads(full["structuredContent"]["stdout"])
         parsed = json.loads(compact["content"][0]["text"])
         # compact 최상위 키는 {ok, action, exit_code} + stdout JSON 필드에서 디버그 필드를 뺀 것
@@ -306,10 +327,45 @@ class ContractMatrixTest(_HttpHarness):
              "element_count", "visible_windows"},
         )
 
+    def test_apply_compact_tail_limit_common_helper(self):
+        self.assertEqual(mod.COMPACT_MUSE_READ_MAX_CHARS, 4000)
+        self.assertEqual(mod.COMPACT_TAIL_MAX_CHARS, 4000)
+        # max_chars<=0이면 아무 변형 없음, dict가 아니면 그대로
+        payload = {"ok": True, "logs": "x" * 5000}
+        self.assertIs(mod.apply_compact_tail_limit(payload, 0), payload)
+        self.assertEqual(payload["logs"], "x" * 5000)
+        self.assertIsNone(mod.apply_compact_tail_limit(None, 4000))  # type: ignore[arg-type]
+        # 목록이 있으면 오래된 행부터 버리고, 남은 긴 문자열도 꼬리만 남긴다
+        rows_payload = {
+            "ok": True,
+            "messages": ["m%02d " % i + "x" * 300 for i in range(30)],
+            "note": "n" * 5000,
+        }
+        trimmed = mod.apply_compact_tail_limit(rows_payload, 2000)
+        self.assertIn("truncated", trimmed)
+        self.assertIn("m29", trimmed["messages"][-1])
+        self.assertNotIn("m00", json.dumps(trimmed))
+        self.assertTrue(trimmed["note"].startswith("[truncated "))
+        self.assertTrue(trimmed["note"].endswith("n" * 100))
+        # hub-status의 errors 목록도 같은 상한을 넘으면 오래된 줄부터 버리고 최신 꼬리를 남긴다
+        errors_payload = {
+            "ok": True,
+            "running": True,
+            "errors": ["[app.log] line-%02d " % i + "x" * 200 for i in range(20)],
+        }
+        trimmed_errors = mod.apply_compact_tail_limit(errors_payload, 1000)
+        self.assertLessEqual(mod._compact_json_size(trimmed_errors), 1000)
+        self.assertTrue(trimmed_errors["truncated"].startswith("[truncated "))
+        self.assertIn("line-19", trimmed_errors["errors"][-1])
+        self.assertNotIn("line-00", json.dumps(trimmed_errors))
+        # 상한 이하 문자열은 그대로 둔다
+        short = mod.apply_compact_tail_limit({"ok": True, "stdout": "fine"}, 4000)
+        self.assertEqual(short["stdout"], "fine")
+
     def test_compact_drops_benign_worker_stderr_only_on_success(self):
-        full, _, _ = self._call("/mcp", "worker_status")
+        full, _, _ = self._call("/mcp?verbose=1", "worker_status")
         self.assertEqual(full["structuredContent"]["stderr"], WORKER_BENIGN_STDERR)
-        compact, compact_bytes, _ = self._call("/mcp?compact=1", "worker_status")
+        compact, compact_bytes, _ = self._call("/mcp", "worker_status")
         parsed = json.loads(compact["content"][0]["text"])
         self.assertNotIn("stderr", parsed)
         # 초점·요소 수 같은 디버그 필드도 함께 빠진다
@@ -317,6 +373,41 @@ class ContractMatrixTest(_HttpHarness):
         self.assertNotIn("element_count", parsed)
         self.assertEqual(parsed["room_state"], "main")
         self.assertLess(compact_bytes, 450)
+
+    def test_default_compact_trims_long_output_tail_but_verbose_keeps_full(self):
+        # 평문 stdout 6000자가 공통 상한(4000자)을 넘으면 최신 꼬리만 남긴다
+        compact, compact_bytes, _ = self._call("/mcp", "plain_long")
+        self.assertNotIn("structuredContent", compact)
+        parsed = json.loads(compact["content"][0]["text"])
+        self.assertEqual(parsed["action"], "plain-long")
+        self.assertTrue(parsed["stdout"].startswith("[truncated 2001 chars from start]\n"))
+        self.assertEqual(parsed["stdout"].split("\n", 1)[1], "z" * 3999 + "\n")
+        self.assertLess(compact_bytes, 5000)
+        # verbose=true면 상한 없이 원본 전체
+        full, _, _ = self._call("/mcp?verbose=1", "plain_long")
+        self.assertIn("structuredContent", full)
+        self.assertEqual(full["structuredContent"]["stdout"], "z" * 6000 + "\n")
+        # compact=false 옵트아웃도 원본 전체
+        opt_out, _, _ = self._call("/mcp?compact=false", "plain_long")
+        self.assertEqual(opt_out["structuredContent"]["stdout"], "z" * 6000 + "\n")
+
+    def test_default_compact_trims_long_stderr_and_json_log_fields(self):
+        compact, _, _ = self._call("/mcp", "long_stderr")
+        parsed = json.loads(compact["content"][0]["text"])
+        self.assertEqual(parsed["running"], True)
+        self.assertTrue(parsed["stderr"].startswith("[truncated 1008 chars from start]\n"))
+        self.assertTrue(parsed["stderr"].endswith("ERR-END\n"))
+        full, _, _ = self._call("/mcp?verbose=1", "long_stderr")
+        self.assertEqual(full["structuredContent"]["stderr"], "e" * 5000 + "ERR-END\n")
+
+        log_json, _, _ = self._call("/mcp", "log_json")
+        parsed_log = json.loads(log_json["content"][0]["text"])
+        self.assertEqual(parsed_log["running"], True)
+        self.assertTrue(parsed_log["logs"].startswith("[truncated 1007 chars from start]\n"))
+        self.assertTrue(parsed_log["logs"].endswith("LOG-END"))
+        full_log, _, _ = self._call("/mcp?verbose=1", "log_json")
+        full_stdout = json.loads(full_log["structuredContent"]["stdout"])
+        self.assertEqual(full_stdout["logs"], "L" * 5000 + "LOG-END")
 
     # --- 실패 경로: 전체 payload·전체 stderr 보존 ---
 
@@ -402,32 +493,34 @@ class ContractMatrixTest(_HttpHarness):
         self.assertIn("focus_before", result["structuredContent"]["stdout"])
 
     def test_verbose_string_true_and_false_do_not_override_compact(self):
-        # 문자열 "true"는 불리언 True가 아니므로 verbose가 켜지지 않는다
-        result, _, _ = self._call("/mcp?compact=1", "muse_status", {"verbose": "true"})
+        # 문자열 "true"는 불리언 True가 아니므로 verbose가 켜지지 않는다(기본 compact 유지)
+        result, _, _ = self._call("/mcp", "muse_status", {"verbose": "true"})
         self.assertNotIn("structuredContent", result)
         self.assertEqual(json.loads(result["content"][0]["text"])["action"], "muse-status")
         # verbose: false는 compact를 막지 않는다
         result, _, _ = self._call("/mcp", "muse_status", {"verbose": False, "compact": True})
         self.assertNotIn("structuredContent", result)
-        # compact 없이 verbose만 켜면 기본 응답과 같다(elapsed_ms만 다름)
-        default, _, _ = self._call("/mcp", "muse_status")
+        # verbose=1만 주면 전체 응답(structuredContent + elapsed_ms)
         verbose_only, _, _ = self._call("/mcp?verbose=1", "muse_status")
-        strip = lambda p: {k: v for k, v in p.items() if k != "elapsed_ms"}
-        self.assertEqual(strip(verbose_only["structuredContent"]),
-                         strip(default["structuredContent"]))
-        # verbose=0은 켜짐으로 보지 않는다
+        self.assertIn("structuredContent", verbose_only)
+        self.assertIn("elapsed_ms", verbose_only["structuredContent"])
+        # verbose=0은 켜짐으로 보지 않는다(기본 compact 유지)
         result, _, _ = self._call("/mcp?compact=1&verbose=0", "muse_status")
         self.assertNotIn("structuredContent", result)
+        # compact=false는 옵트아웃으로 전체 응답을 돌려준다
+        opt_out, _, _ = self._call("/mcp", "muse_status", {"compact": False})
+        self.assertIn("structuredContent", opt_out)
+        self.assertIn("elapsed_ms", opt_out["structuredContent"])
 
     def test_declared_compact_and_verbose_args_are_passed_to_command(self):
         # action이 verbose/compact 인자를 선언했으면 제어 플래그로 빼앗지 않는다
-        result, _, _ = self._call("/mcp?compact=1", "echo_arg", {"verbose": "loud"})
+        result, _, _ = self._call("/mcp", "echo_arg", {"verbose": "loud"})
         self.assertNotIn("structuredContent", result)
         parsed = json.loads(result["content"][0]["text"])
         self.assertEqual(parsed["argv"], ["--verbose", "loud"])
         self.assertEqual(parsed["action"], "echo-arg")
 
-        full, _, _ = self._call("/mcp", "echo_arg", {"compact": "yes"})
+        full, _, _ = self._call("/mcp?verbose=1", "echo_arg", {"compact": "yes"})
         self.assertIn("structuredContent", full)
         self.assertEqual(json.loads(full["structuredContent"]["stdout"])["argv"],
                          ["--compact", "yes"])
@@ -454,13 +547,22 @@ class ContractMatrixTest(_HttpHarness):
             with self.subTest(value=value):
                 result, _, _ = self._call(f"/mcp?compact={value}", "muse_status")
                 self.assertNotIn("structuredContent", result)
-        for value in ("0", "false", "off", "no", "2", ""):
+        # 참 값이 아닌 값을 주면 옵트아웃(원본 전체)
+        for value in ("0", "false", "off", "no", "2"):
             with self.subTest(value=value):
                 result, _, _ = self._call(f"/mcp?compact={value}", "muse_status")
                 self.assertIn("structuredContent", result)
+        # 빈 값(?compact=)은 파라미터가 없는 것과 같아 기본 compact
+        result, _, _ = self._call("/mcp?compact=", "muse_status")
+        self.assertNotIn("structuredContent", result)
         # 같은 키가 여러 번 오면 하나라도 참일 때 compact
         result, _, _ = self._call("/mcp?compact=0&compact=1", "muse_status")
         self.assertNotIn("structuredContent", result)
+        result, _, _ = self._call("/mcp?compact=0&compact=false", "muse_status")
+        self.assertIn("structuredContent", result)
+        # 파라미터가 없으면 기본 compact
+        default, _, _ = self._call("/mcp", "muse_status")
+        self.assertNotIn("structuredContent", default)
 
     # --- 세션형 도구(chat) compact 경로 ---
 
@@ -487,7 +589,7 @@ class ContractMatrixTest(_HttpHarness):
                                   "structured": {"x": 1}})
         with mock.patch.object(mod.chat_session.ChatSessionManager, "call_tool",
                                return_value=payload):
-            full, full_bytes, _ = self._call("/mcp", "pickle_chat_read", {"session_id": "s-1"})
+            full, full_bytes, _ = self._call("/mcp?verbose=1", "pickle_chat_read", {"session_id": "s-1"})
         self.assertEqual(full["structuredContent"], payload)
         self.assertLess(compact_bytes, full_bytes)
 
@@ -553,7 +655,11 @@ class RealInventoryContractTest(_HttpHarness):
         "muse_status", "muse_inspect", "muse_read", "muse_send", "muse_list_rooms",
         "muse_select_room", "muse_cli", "status", "git_status", "git_pull",
     }
-    CORE = {"status", "git_status", "git_pull", "relay_health", "bridge_restart"}
+    CORE = {
+        "status", "git_status", "git_pull", "relay_health", "bridge_restart",
+        "batch_status", "hub_status", "webhook_status", "git_log_short",
+        "tailscale_status", "ports_check",
+    }
     CHAT = {
         "kakao_list_rooms", "kakao_send",
         "pickle_chat_open", "pickle_chat_send", "pickle_chat_read", "pickle_chat_close",
@@ -577,8 +683,8 @@ class RealInventoryContractTest(_HttpHarness):
         self.assertEqual(status, 200)
         tools = data["result"]["tools"]
         names = [tool["name"] for tool in tools]
-        self.assertEqual(len(names), 35)
-        self.assertEqual(len(set(names)), 35)
+        self.assertEqual(len(names), 41)
+        self.assertEqual(len(set(names)), 41)
         self.assertEqual(set(names), self.MUSE | self.CORE | self.CHAT | self.UNGROUPED)
         for tool in tools:
             self.assertTrue(tool["name"])
@@ -589,20 +695,38 @@ class RealInventoryContractTest(_HttpHarness):
         # 액션 도구는 action 이름순으로 먼저 오고 세션 도구가 뒤에 붙는다
         expected_actions = sorted(
             name.replace("-", "_") for name in mod.load_config(REAL_CONFIG_PATH)["actions"])
-        self.assertEqual(len(expected_actions), 23)
-        self.assertEqual(names[:23], expected_actions)
-        self.assertEqual(set(names[23:]), {
+        self.assertEqual(len(expected_actions), 29)
+        self.assertEqual(names[:29], expected_actions)
+        self.assertEqual(set(names[29:]), {
             "pickle_chat_open", "pickle_chat_send", "pickle_chat_read", "pickle_chat_close",
             "agent_chat_open", "agent_chat_send", "agent_chat_read", "agent_chat_close",
             "hermes_chat_open", "hermes_chat_send", "hermes_chat_read", "hermes_chat_close",
         })
         self.assertGreater(raw_len, 12000)
 
+    def test_status_probe_actions_use_repo_status_probe(self):
+        config = mod.load_config(REAL_CONFIG_PATH)
+        self.assertTrue((REAL_CONFIG_PATH.parent / "status_probe.py").is_file())
+        for action in (
+            "batch-status",
+            "hub-status",
+            "webhook-status",
+            "git-log-short",
+            "tailscale-status",
+            "ports-check",
+        ):
+            with self.subTest(action=action):
+                spec = config["actions"][action]
+                self.assertTrue(spec["description"])
+                self.assertIn("tools/silent-hub/remote-mcp/status_probe.py", spec["cmd"])
+                self.assertEqual(spec["cmd"][-2:], ["--mode", action])
+                self.assertEqual(spec["cwd"], "../../..")
+
     def test_group_counts_and_byte_size_reduction(self):
         all_names, default_bytes = self._tools_list("/mcp")
-        self.assertEqual(len(all_names), 35)
+        self.assertEqual(len(all_names), 41)
         expected = {"muse": self.MUSE, "core": self.CORE, "chat": self.CHAT}
-        counts = {"muse": 10, "core": 5, "chat": 16}
+        counts = {"muse": 10, "core": 11, "chat": 16}
         for group, members in expected.items():
             with self.subTest(group=group):
                 names, raw_len = self._tools_list(f"/mcp?group={group}")
@@ -612,9 +736,9 @@ class RealInventoryContractTest(_HttpHarness):
                 self.assertTrue(set(names) <= set(all_names))
                 # 다른 그룹의 전용 도구는 섞이지 않는다
                 self.assertEqual(set(names) & self.UNGROUPED, set())
-        # 세 그룹의 합집합과 겹침(3)으로 전체 35개가 정확히 분해된다
+        # 세 그룹의 합집합과 겹침(3)으로 전체 41개가 정확히 분해된다
         union = self.MUSE | self.CORE | self.CHAT
-        self.assertEqual(len(union), 28)
+        self.assertEqual(len(union), 34)
         self.assertEqual(len(self.MUSE & self.CORE), 3)
         self.assertEqual(union | self.UNGROUPED, set(all_names))
         self.assertFalse(union & self.UNGROUPED)
@@ -719,17 +843,29 @@ class CompactHelpersEdgeTest(unittest.TestCase):
         parsed = mod.compact_action_payload(
             "a", {"ok": True, "exit_code": 0, "stdout": "", "stderr": " \n ", "elapsed_ms": 4})
         self.assertEqual(parsed, {"ok": True, "action": "a", "exit_code": 0})
-        # JSON 객체가 아니면 stdout을 문자열로 보존하고, muse-read만 꼬리를 자른다
+        # JSON 객체가 아니면 stdout을 문자열로 보존하고, 공통 꼬리 상한(4000자)이 넘으면 최신 꼬리만 남긴다
         plain = mod.compact_action_payload("a", {"ok": True, "exit_code": 0})
         self.assertEqual(plain, {"ok": True, "action": "a", "exit_code": 0})
         long_text = "y" * 5000
-        other = mod.compact_action_payload(
-            "other", {"ok": True, "exit_code": 0, "stdout": long_text})
-        self.assertEqual(other["stdout"], long_text)
-        trimmed = mod.compact_action_payload(
-            "muse-read", {"ok": True, "exit_code": 0, "stdout": long_text})
-        self.assertTrue(trimmed["stdout"].startswith("[truncated 1000 chars from start]\n"))
-        self.assertTrue(trimmed["stdout"].endswith("y" * 100))
+        for action in ("other", "muse-read", "test-agent-bridge", "hub-status"):
+            with self.subTest(action=action):
+                trimmed = mod.compact_action_payload(
+                    action, {"ok": True, "exit_code": 0, "stdout": long_text})
+                self.assertTrue(trimmed["stdout"].startswith("[truncated 1000 chars from start]\n"))
+                self.assertTrue(trimmed["stdout"].endswith("y" * 100))
+        # 긴 stderr와 stdout JSON의 긴 문자열 필드도 같은 공통 상한으로 꼬리를 남긴다
+        err_payload = mod.compact_action_payload(
+            "test-anything",
+            {"ok": True, "exit_code": 0, "stderr": "e" * 5000 + "ERR-END"})
+        self.assertTrue(err_payload["stderr"].startswith("[truncated 1007 chars from start]\n"))
+        self.assertTrue(err_payload["stderr"].endswith("ERR-END"))
+        json_log = mod.compact_action_payload(
+            "hub-status",
+            {"ok": True, "exit_code": 0,
+             "stdout": json.dumps({"ok": True, "running": True, "logs": "L" * 5000 + "LOG-END"})})
+        self.assertTrue(json_log["logs"].startswith("[truncated 1007 chars from start]\n"))
+        self.assertTrue(json_log["logs"].endswith("LOG-END"))
+        self.assertEqual(json_log["running"], True)
 
     def test_compact_payload_never_lets_stdout_override_control_fields(self):
         parsed = mod.compact_action_payload(
@@ -809,8 +945,9 @@ class CompactHelpersEdgeTest(unittest.TestCase):
     def test_filter_tools_by_group_identity_and_normalization(self):
         tools = [
             {"name": "muse_status"}, {"name": "status"}, {"name": "git_pull"},
-            {"name": "relay_health"}, {"name": "bridge_restart"}, {"name": "kakao_send"},
-            {"name": "pickle_chat_read"}, {"name": "agent_chat_open"},
+            {"name": "relay_health"}, {"name": "bridge_restart"},
+            {"name": "batch_status"}, {"name": "ports_check"},
+            {"name": "kakao_send"}, {"name": "pickle_chat_read"}, {"name": "agent_chat_open"},
             {"name": "hermes_chat_close"}, {"name": "discord_status"},
             {"name": "peerchat_status"}, {"name": "open_widget"}, {"name": "muse_extra"},
         ]
@@ -821,7 +958,8 @@ class CompactHelpersEdgeTest(unittest.TestCase):
         self.assertEqual([t["name"] for t in mod.filter_tools_by_group(tools, " MUSE ")],
                          ["muse_status", "status", "git_pull", "muse_extra"])
         self.assertEqual([t["name"] for t in mod.filter_tools_by_group(tools, "Core")],
-                         ["status", "git_pull", "relay_health", "bridge_restart"])
+                         ["status", "git_pull", "relay_health", "bridge_restart",
+                          "batch_status", "ports_check"])
         self.assertEqual([t["name"] for t in mod.filter_tools_by_group(tools, "chat")],
                          ["kakao_send", "pickle_chat_read", "agent_chat_open",
                           "hermes_chat_close", "discord_status", "peerchat_status"])
@@ -833,6 +971,10 @@ class CompactHelpersEdgeTest(unittest.TestCase):
             ("git_status", "muse", True), ("git_pull", "core", True),
             ("relay_health", "muse", False), ("relay_health", "core", True),
             ("bridge_restart", "core", True),
+            ("batch_status", "core", True), ("batch_status", "muse", False),
+            ("hub_status", "core", True), ("webhook_status", "core", True),
+            ("git_log_short", "core", True), ("tailscale_status", "core", True),
+            ("ports_check", "core", True), ("ports_check", "chat", False),
             ("kakao_send", "chat", True), ("pickle_chat_read", "chat", True),
             ("agent_chat_open", "chat", True), ("hermes_chat_open", "chat", True),
             ("discord_status", "chat", True), ("peerchat_status", "chat", True),
@@ -1033,10 +1175,16 @@ class McpProtocolContractTest(_HttpHarness):
         self.assertIn("pickle_chat_open", names)
 
     def test_tools_call_without_arguments_uses_empty_dict(self):
-        result, _, req_id = self._call("/mcp", "echo_ok", None, req_id=99)
+        result, _, req_id = self._call("/mcp?verbose=1", "echo_ok", None, req_id=99)
         self.assertEqual(req_id, 99)
         self.assertIs(result["isError"], False)
         self.assertEqual(result["structuredContent"]["stdout"], "ok\n")
+        # 기본(compact)에서는 같은 호출이 한 줄 JSON으로 돌아온다
+        compact, _, req_id = self._call("/mcp", "echo_ok", None, req_id=100)
+        self.assertEqual(req_id, 100)
+        parsed = json.loads(compact["content"][0]["text"])
+        self.assertEqual(parsed["stdout"], "ok\n")
+        self.assertEqual(parsed["action"], "echo-ok")
 
 
 if __name__ == "__main__":
