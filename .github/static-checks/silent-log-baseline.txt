@@ -29,7 +29,6 @@
 1|swallow|tools/headless-duckapi/server/api.js|empty catch block: try { if (headersSent) res.end(); } catch (e2) {}
 1|swallow|tools/headless-duckapi/server/api.js|empty catch block: try { if (store && store.close) store.close(); } catch (e) {}
 1|swallow|tools/headless-duckapi/server/api.js|empty catch block: try { server.close(); } catch (e) {}
-1|swallow|tools/silent-hub/agent-bridge/acp_adapter.py|except with pass-only body: except OSError:
 1|swallow|tools/silent-hub/agent-bridge/middleware_cli_adapters.py|except with pass-only body: except ProcessLookupError:
 1|swallow|tools/silent-hub/agent-bridge/reason/bridge.py|except with pass-only body: except json.JSONDecodeError:
 1|swallow|tools/silent-hub/control-chat-ui/backends/kakao_win32.py|except with pass-only body: except KakaoError:

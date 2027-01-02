@@ -918,29 +918,44 @@ class GenericCliAdapter:
             env.setdefault("PYTHONUTF8", "1")
             env.setdefault("PYTHONIOENCODING", "utf-8")
             stdin_data = prompt if route.prompt_mode == "stdin" else None
-            try:
-                completed = subprocess.run(
-                    cmd,
-                    input=stdin_data,
-                    cwd=os.path.expandvars(route.working_directory),
-                    env=env,
-                    capture_output=True,
-                    text=True,
-                    encoding="utf-8",
-                    errors="replace",
-                    timeout=timeout_seconds,
-                    shell=False,
-                    creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+            process_options = {
+                "args": cmd,
+                "stdin": subprocess.PIPE if stdin_data is not None else None,
+                "stdout": subprocess.PIPE,
+                "stderr": subprocess.PIPE,
+                "cwd": os.path.expandvars(route.working_directory),
+                "env": env,
+                "text": True,
+                "encoding": "utf-8",
+                "errors": "replace",
+                "shell": False,
+            }
+            if os.name == "nt":
+                process_options["creationflags"] = (
+                    subprocess.CREATE_NEW_PROCESS_GROUP | getattr(subprocess, "CREATE_NO_WINDOW", 0)
                 )
+            else:
+                process_options["start_new_session"] = True
+            try:
+                process = subprocess.Popen(**process_options)
+            except OSError as error:
+                raise RuntimeError(f"Failed to run CLI '{route.command[0]}': {error}") from error
+            try:
+                stdout_raw, stderr_raw = process.communicate(stdin_data, timeout=timeout_seconds)
             except subprocess.TimeoutExpired as error:
+                # 직접 프로세스만 죽이면 래퍼가 만든 자식이 남으므로 트리 전체를 정리한다.
+                _kill_process_tree(process)
+                try:
+                    process.communicate(timeout=5)
+                except (subprocess.TimeoutExpired, OSError, ValueError):  # 정리 중 읽기 실패는 원래 타임아웃 오류를 유지한다
+                    pass
                 raise TimeoutError(
                     f"CLI '{route.command[0]}' exceeded {timeout_seconds}s timeout."
                 ) from error
-            except OSError as error:
-                raise RuntimeError(f"Failed to run CLI '{route.command[0]}': {error}") from error
-            stdout = ANSI_ESCAPE_PATTERN.sub("", completed.stdout or "").strip()
-            stderr = ANSI_ESCAPE_PATTERN.sub("", completed.stderr or "").strip()
-            if completed.returncode != 0:
+            completed_returncode = process.returncode
+            stdout = ANSI_ESCAPE_PATTERN.sub("", stdout_raw or "").strip()
+            stderr = ANSI_ESCAPE_PATTERN.sub("", stderr_raw or "").strip()
+            if completed_returncode != 0:
                 if route.output_format == "aside_json":
                     try:
                         aside_data = _load_aside_json(stdout)
@@ -951,12 +966,12 @@ class GenericCliAdapter:
                             _extract_aside_json_text(stdout)
                         except (TimeoutError, RuntimeError) as error:
                             detail = str(error)[:500]
-                            message = f"CLI '{route.command[0]}' failed (code={completed.returncode}): {detail}"
+                            message = f"CLI '{route.command[0]}' failed (code={completed_returncode}): {detail}"
                             if _is_quota_error(f"{detail} {stderr}"):
                                 raise QuotaExceededError(message) from error
                             raise
-                detail = (stderr or stdout or f"exit code {completed.returncode}")[:500]
-                message = f"CLI '{route.command[0]}' failed (code={completed.returncode}): {detail}"
+                detail = (stderr or stdout or f"exit code {completed_returncode}")[:500]
+                message = f"CLI '{route.command[0]}' failed (code={completed_returncode}): {detail}"
                 if _is_quota_error(detail):
                     raise QuotaExceededError(message)
                 raise RuntimeError(message)

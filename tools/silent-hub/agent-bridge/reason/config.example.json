@@ -2,5 +2,6 @@
   "relay_url": "http://localhost:14674",
   "model": "duckapi",
   "agent_name": "duckapi",
-  "wait_secs": 25
+  "wait_secs": 25,
+  "mcp_call_timeout_seconds": 30
 }

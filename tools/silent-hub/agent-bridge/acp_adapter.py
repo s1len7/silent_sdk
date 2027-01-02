@@ -7,8 +7,11 @@ session/request_permission)를 지원하는 CLI를 agent-bridge 공통 승인 �
 
 from __future__ import annotations
 
+import collections
 import json
 import os
+import queue
+import signal
 import subprocess
 import threading
 import time
@@ -18,10 +21,45 @@ from approvals import ApprovalStore
 
 
 WINDOWS_CREATE_NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+STDERR_TAIL_LINES = 20
+# /v1/runs 레코드 보존 상한: 오래된 완료·실패 기록부터 정리한다.
+RUN_HISTORY_LIMIT = 100
 
 
 class AcpProtocolError(Exception):
     """ACP JSON-RPC 메시지 처리 실패."""
+
+
+def _kill_process_tree(process) -> None:
+    """프로세스와 자식 트리를 정리한다(가능하면 트리 단위 강제 종료 후 wait)."""
+    if process.poll() is not None:
+        return
+    if os.name == "nt":
+        try:
+            subprocess.run(
+                ["taskkill", "/PID", str(process.pid), "/T", "/F"],
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                check=False,
+                timeout=10,
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+            )
+        except (OSError, subprocess.TimeoutExpired):
+            process.kill()
+    else:
+        try:
+            os.killpg(process.pid, signal.SIGKILL)
+        except (ProcessLookupError, PermissionError):
+            process.kill()
+    try:
+        process.wait(timeout=5)
+    except subprocess.TimeoutExpired:
+        process.kill()
+        try:
+            process.wait(timeout=5)
+        except subprocess.TimeoutExpired:  # 커널이 아직 거두지 않은 경우는 더 기다리지 않는다
+            pass
 
 
 def handle_permission_request(
@@ -162,18 +200,56 @@ class AcpSubprocessAdapter:
             "errors": "replace",
             "bufsize": 1,
         }
-        if os.name == "nt" and WINDOWS_CREATE_NO_WINDOW:
-            popen_kwargs["creationflags"] = WINDOWS_CREATE_NO_WINDOW
+        if os.name == "nt":
+            if WINDOWS_CREATE_NO_WINDOW:
+                popen_kwargs["creationflags"] = WINDOWS_CREATE_NO_WINDOW | getattr(
+                    subprocess, "CREATE_NEW_PROCESS_GROUP", 0
+                )
+        else:
+            popen_kwargs["start_new_session"] = True
         proc = subprocess.Popen(self.command, **popen_kwargs)
-        timer = None
-        if timeout_sec and timeout_sec > 0:
-            def kill_if_running() -> None:
-                if proc.poll() is None:
-                    proc.kill()
+        lines: queue.Queue = queue.Queue()
+        stderr_tail: collections.deque[str] = collections.deque(maxlen=STDERR_TAIL_LINES)
 
-            timer = threading.Timer(timeout_sec, kill_if_running)
-            timer.daemon = True
-            timer.start()
+        def read_stdout() -> None:
+            stream = proc.stdout
+            try:
+                if stream is not None:
+                    for line in stream:
+                        lines.put(line)
+            except Exception as exc:  # 리더 실패는 대기 중인 호출에 그대로 전달한다
+                lines.put(exc)
+            finally:
+                lines.put(None)
+
+        def drain_stderr() -> None:
+            stream = proc.stderr
+            if stream is None:
+                return
+            try:
+                for line in stream:
+                    stderr_tail.append(line.rstrip("\r\n")[:500])
+            except (OSError, ValueError):
+                pass  # 프로세스 종료 중 파이프가 닫히며 생기는 읽기 오류
+
+        readers = [
+            threading.Thread(target=read_stdout, daemon=True, name="acp-stdout"),
+            # stderr를 계속 비워 파이프 버퍼가 차서 자식이 멈추는 교착을 막는다(마지막 N줄만 보관).
+            threading.Thread(target=drain_stderr, daemon=True, name="acp-stderr"),
+        ]
+        for reader in readers:
+            reader.start()
+        deadline = (
+            time.monotonic() + float(timeout_sec)
+            if timeout_sec and timeout_sec > 0
+            else None
+        )
+
+        def timeout_message() -> str:
+            tail = " | ".join(line for line in list(stderr_tail)[-5:] if line)
+            suffix = f" (stderr tail: {tail})" if tail else ""
+            return f"ACP command timed out after {timeout_sec:g}s.{suffix}"
+
         try:
             assert proc.stdin is not None and proc.stdout is not None
 
@@ -182,7 +258,23 @@ class AcpSubprocessAdapter:
                 proc.stdin.flush()
 
             def recv_line() -> str:
-                return proc.stdout.readline()
+                if deadline is None:
+                    item = lines.get()
+                else:
+                    remaining = deadline - time.monotonic()
+                    if remaining <= 0:
+                        raise TimeoutError(timeout_message())
+                    try:
+                        item = lines.get(timeout=remaining)
+                    except queue.Empty:
+                        raise TimeoutError(timeout_message()) from None
+                if item is None:
+                    return ""
+                if isinstance(item, Exception):
+                    raise AcpProtocolError(
+                        f"ACP stdout read failed: {type(item).__name__}: {item}"
+                    )
+                return item
 
             session = AcpClientSession(
                 send_line=send_line,
@@ -192,30 +284,44 @@ class AcpSubprocessAdapter:
             )
             return session.prompt(text, cwd=cwd, run_id=effective_run)
         finally:
-            if timer is not None:
-                timer.cancel()
-            for stream in (proc.stdin, proc.stdout, proc.stderr):
-                try:
-                    if stream:
-                        stream.close()
-                except OSError:
-                    pass
+            try:
+                if proc.stdin:
+                    proc.stdin.close()
+            except (OSError, ValueError):  # 이미 닫힌 stdin 정리 실패는 무시
+                pass
             if proc.poll() is None:
                 proc.terminate()
                 try:
                     proc.wait(timeout=3)
                 except subprocess.TimeoutExpired:
-                    proc.kill()
-                    proc.wait(timeout=3)
+                    _kill_process_tree(proc)
+            for reader in readers:
+                reader.join(timeout=1.0)
+            for stream in (proc.stdout, proc.stderr):
+                try:
+                    if stream:
+                        stream.close()
+                except (OSError, ValueError):  # 프로세스 종료 뒤 닫힌 파이프 정리 실패는 무시
+                    pass
 
 
 class RunStore:
     """비동기 실행(`/v1/runs`) 상태 저장소."""
 
-    def __init__(self, approvals: ApprovalStore):
+    def __init__(self, approvals: ApprovalStore, *, history_limit: int = RUN_HISTORY_LIMIT):
         self._approvals = approvals
         self._lock = threading.Lock()
         self._runs: dict[str, dict] = {}
+        self._history_limit = max(1, int(history_limit))
+
+    def _prune_locked(self) -> None:
+        overflow = len(self._runs) - self._history_limit
+        if overflow <= 0:
+            return
+        finished = [rec for rec in self._runs.values() if rec["status"] != "running"]
+        finished.sort(key=lambda rec: rec.get("finished_at") or rec.get("created_at") or 0.0)
+        for rec in finished[:overflow]:
+            self._runs.pop(rec["run_id"], None)
 
     def start(self, *, adapter: AcpSubprocessAdapter, model: str, prompt: str, cwd: str = ".") -> dict:
         run_id = f"run_{uuid.uuid4().hex[:12]}"
@@ -230,6 +336,7 @@ class RunStore:
         }
         with self._lock:
             self._runs[run_id] = record
+            self._prune_locked()
 
         def worker():
             try:
@@ -238,11 +345,13 @@ class RunStore:
                     record["status"] = "completed"
                     record["result"] = output
                     record["finished_at"] = time.time()
+                    self._prune_locked()
             except Exception as exc:
                 with self._lock:
                     record["status"] = "failed"
                     record["error"] = f"{type(exc).__name__}: {exc}"
                     record["finished_at"] = time.time()
+                    self._prune_locked()
 
         threading.Thread(target=worker, daemon=True).start()
         return self.get(run_id)
