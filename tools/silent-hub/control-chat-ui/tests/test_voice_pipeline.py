@@ -437,10 +437,26 @@ class TriggerVoiceTest(unittest.TestCase):
         self.assertEqual(self.sent, [])
         self.assertEqual(self.stages[-1], ("no_speech", {"speaker": "뮤즈"}))
 
+    def test_real_voice_skips_app_status_and_room_select_when_app_unavailable(self):
+        self.status = {"running": False, "window_minimized": True}
+        result = self._run_with_transcript("오늘 날씨 어때")
+        self.assertEqual(self.server_calls, [])
+        self.assertEqual(self.sent, ["오늘 날씨 어때"])
+        self.assertEqual(result["ask"]["reply"], "반가워요")
+        self.assertEqual(self.cleared, 1)
+
+    def test_dummy_message_still_blocks_when_app_unavailable(self):
+        self.status = {"running": False}
+        result = wakeword.trigger_voice("muse", False, dummy_message=True)
+        self.assertIs(result["ok"], False)
+        self.assertIs(result["unavailable"], True)
+        self.assertIn("chat_status", [name for name, _ in self.server_calls])
+
     def test_unavailable_still_clears_caption_when_tts_fails(self):
+        # 앱 상태 차단은 더미 메시지(앱 UI 경유) 경로에만 남는다.
         self.status = {"running": False}
         self.announce_result = False
-        result = wakeword.trigger_voice("muse", False, stream=object())
+        result = wakeword.trigger_voice("muse", False, dummy_message=True)
         self.assertTrue(result["unavailable"])
         self.assertEqual(self.cleared, 1)
         self.assertEqual(self.stages, [("unavailable", {"speaker": "뮤즈"})])
