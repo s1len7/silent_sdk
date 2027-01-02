@@ -125,3 +125,11 @@ Write-Output "aside-exit=$LASTEXITCODE"
 | `profile ... is not connected to the daemon` | 기본 프로필이 disconnected | `host profiles`에서 connected 프로필 지정 |
 | `Omit --profile when continuing a session` | 재개에 `--profile` 붙임 | `--profile` 빼고 재개 |
 | 인증 앱 보안 코드 단계에서 정지 | 기존 계정 2단계 인증, Aside Vault에 항목 없음 | 사람 입력 대기, 탭 열어 두고 보고 |
+
+## 순회·정리 규칙 (2027-01-03 추가)
+
+- 한 번에 한 사이트만 처리하고, 끝나면 결과·다음 대상·크레딧 잔량을 보고한 뒤 다음으로 넘어간다. 병렬 실행 금지.
+- desktop 창이 뜨므로 사용자가 자리를 비운 시간에만 하거나, 시작 전에 시간대를 알리고 허락받는다.
+- 키는 Aside Vault에 저장하지 않는다. 복사만 시키고, Vaultwarden(bw) 한 곳에만 저장한 뒤 이름·값 존재·길이를 확인한다.
+- 사이트 작업이 끝나면 Aside 세션을 아카이브하고, 피드백(발급 여부·막힌 지점·크레딧)을 같은 턴에 보고한다.
+- 인증 코드는 Vaultwarden TOTP를 `aside secret set`으로 넘겨 자동 입력한다. 사용자에게 수동 입력을 전제하지 않는다.
