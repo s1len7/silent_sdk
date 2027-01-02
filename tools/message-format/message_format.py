@@ -12,8 +12,13 @@ import re
 
 DEFAULT_SENDER_NAME = "Pickle"
 DEFAULT_SENDER_PREFIX = "[Pickle] "
+# 채널 공지 예외 양식(.silent/rules/agents/pickle.md: `[공지] <제목>` 우선).
+NOTICE_PREFIX = "[공지] "
 DEFAULT_TRUNCATION_MARKER = "\n...[truncated]"
 DEFAULT_ERROR_DETAIL_LIMIT = 300
+# 외부 채널로 보내면 안 되는 방송 멘션 태그(.silent/rules/team-member-guide.md: `@everyone`·`@here` 금지).
+# 대소문자 구분 없이 찾으며 Discord 원시 표기(`<!everyone>`)와 Slack 방송 멘션도 함께 막는다.
+FORBIDDEN_TAGS = ("@everyone", "@here", "@channel", "@all", "<!everyone>", "<!here>")
 # 코드 펜스를 닫고 다시 열 때 드는 최대 글자 수("```\n" + "\n```").
 CODE_FENCE_RESERVE = 8
 _CODE_FENCE = "```"
@@ -49,6 +54,38 @@ def add_sender_prefix(text: str, prefix: str | None = None) -> str:
     if body.startswith(normalized.rstrip()):
         return body
     return normalized + body
+
+
+def outbound_violations(
+    text: str,
+    *,
+    prefix: str | None = DEFAULT_SENDER_PREFIX,
+    forbidden_tags: tuple[str, ...] = FORBIDDEN_TAGS,
+) -> list[str]:
+    """외부 발신 메시지가 양식 표준을 어기는 항목을 돌려준다.
+
+    - prefix를 주면 본문이 `[Pickle] ` 같은 발신 접두사로 시작해야 한다.
+      채널 공지 예외(`[공지] <제목>`)는 접두사 누락으로 보지 않는다. 빈 본문도 제외.
+    - prefix=None이면 접두사 검사를 하지 않는다.
+    - forbidden_tags가 본문에 하나라도 있으면 `forbidden_tag:<태그>`를 남긴다(대소문자 무시).
+    돌려주는 값이 빈 목록이면 표준을 지킨 메시지다.
+    """
+    violations: list[str] = []
+    raw = text or ""
+    body = raw.lstrip()
+    if prefix and body.strip():
+        expected = str(prefix).strip()
+        allowed = (expected, NOTICE_PREFIX) if expected else (NOTICE_PREFIX,)
+        if not any(body.startswith(tag.rstrip()) for tag in allowed):
+            violations.append("missing_prefix")
+    lowered = raw.lower()
+    seen: set[str] = set()
+    for tag in forbidden_tags or ():
+        key = str(tag).lower()
+        if key and key in lowered and key not in seen:
+            seen.add(key)
+            violations.append(f"forbidden_tag:{tag}")
+    return violations
 
 
 def split_message(

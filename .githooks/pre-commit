@@ -164,6 +164,10 @@ if [ $# -eq 0 ]; then
         # shellcheck disable=SC2086
         sh .githooks/check-headless.sh $staged_headless || fail=1
     fi
+    # 외부 발신 메시지 양식([Pickle] 접두사·금지 태그) 검사: 스테이징된 Python 파일만.
+    if printf '%s\n' "$staged_all" | grep -qE '\.py$'; then
+        sh .githooks/check-message-format.sh || fail=1
+    fi
     git diff --cached --name-only --diff-filter=ACMR | {
         bad=0
         while IFS= read -r f; do
@@ -233,6 +237,7 @@ elif [ "$1" = "--all" ]; then
     sh .githooks/check-references.sh || fail=1
     sh .githooks/check-silent-log.sh --all || fail=1
     sh .githooks/check-silent-log-drift.sh || fail=1
+    sh .githooks/check-message-format.sh --all || fail=1
     sh .githooks/check-skill-metadata.sh || fail=1
     sh .githooks/check-llms-txt.sh || fail=1
     sh .githooks/check-org-drift.sh || fail=1
@@ -251,18 +256,26 @@ elif [ "$1" = "--all" ]; then
     sh .githooks/check-doc-trees.sh || fail=1
 else
     # 지정한 파일만 검사한다. 바이너리 파일은 건너뛴다.
+    py_files=""
     for f in "$@"; do
         check_backup_name "$f" || fail=1
         sh .githooks/check-headless.sh "$f" || fail=1
         sh .githooks/check-path-verify.sh "$f" || fail=1
         sh .githooks/check-safety-report.sh "$f" || fail=1
         sh .githooks/check-example-secrets.sh "$f" || fail=1
+        case "$f" in
+            *.py) py_files="$py_files $f" ;;
+        esac
         grep -Iq . "$f" 2>/dev/null || continue
         { printf '+++ b/%s\n' "$f"; sed 's/^/+/' "$f"; } | check_added_lines || fail=1
         case "$f" in
             *.ps1|*.psm1) check_ps1_bom "$f" < "$f" || fail=1 ;;
         esac
     done
+    if [ -n "$py_files" ]; then
+        # shellcheck disable=SC2086
+        sh .githooks/check-message-format.sh $py_files || fail=1
+    fi
 fi
 
 if [ "$fail" -ne 0 ]; then
