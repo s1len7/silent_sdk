@@ -2,10 +2,19 @@
 
 트레이 아이콘 더블클릭(Open-Tui)이 TUI를 하나만 유지하고, 이미 살아 있으면
 새 콘솔을 띄우지 않고 기존 창을 최소화에서 복원(SW_RESTORE)한 뒤 1번 메인모니터
-WorkingArea 정중앙으로 옮기고 전면으로 가져오는지(포그라운드 호출 실패 시
+작업 영역(rcWork) 정중앙으로 옮기고 전면으로 가져오는지(포그라운드 호출 실패 시
 AttachThreadInput 폴백, Alt 키 주입 없음), 새 TUI 창도 같은 중앙 계산으로
 배치되는지, 그리고 트레이가 종료되면 열려 있는 TUI(콘솔 래퍼 powershell.exe +
 자식 python tui.py)도 함께 종료되는지를 tray-status.ps1 원문 계약으로 고정한다.
+
+2027-01-03 보완(PR #210 후속): 중앙 계산은 WinForms WorkingArea 대신 GetWindowRect·
+SetWindowPos와 같은 좌표계인 Win32 MonitorFromPoint(MONITOR_DEFAULTTOPRIMARY)+
+GetMonitorInfoW의 rcWork를 쓰고, 이동 뒤 GetWindowRect로 실제 위치를 재확인해
+2px 넘게 어긋나면 한 번 재보정한다. 다른 모니터에서 최대화된 창은 SW_RESTORE로
+복원해 옮기고, 1번 모니터에서 최대화된 창만 건너뛴다. 결과는 headless conhost에서도
+남도록 tmp\\logs\\tray-events.log에 logfmt(tui-center·tui-center-skip·tui-focus·
+tui-handle-zero)로 기록하고, 핸들이 0이거나 숨은 콘솔(Windows Terminal 호스팅)이면
+프로세스명·핸들·클래스·좌표를 진단 로그로 남긴다.
 
 Windows 실기 실행은 미검증이며, PowerShell 실행 없이 정적 검사만 한다.
 """
@@ -15,6 +24,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parents[1]
 TRAY_SCRIPT = HERE / "platform-windows" / "tray-status.ps1"
+RAW_BYTES = TRAY_SCRIPT.read_bytes()
 TEXT = TRAY_SCRIPT.read_text(encoding="utf-8-sig")
 
 
@@ -63,7 +73,7 @@ class TrayTuiSingletonTest(unittest.TestCase):
         # 최소화(iconic)일 때만 SW_RESTORE(9)로 동기 복원한다.
         self.assertIn("if ([SilentHub.TuiWindow]::IsIconic($hwnd)) {", body)
         self.assertIn("[void][SilentHub.TuiWindow]::ShowWindow($hwnd, 9)", body)
-        # 이미 떠 있는 창을 1번 메인모니터 WorkingArea 정중앙으로 옮긴다(새 창과 같은 정본 함수).
+        # 이미 떠 있는 창을 1번 메인모니터 작업 영역 정중앙으로 옮긴다(새 창과 같은 정본 함수).
         self.assertIn("Set-TuiWindowCentered -Hwnd $hwnd -Proc $Proc", body)
         # 전면 표시·포커스는 실패 폴백을 포함한 헬퍼가 맡는다.
         self.assertIn("if (Invoke-TuiWindowForeground -Hwnd $hwnd) {", body)
@@ -101,6 +111,25 @@ class TrayTuiSingletonTest(unittest.TestCase):
         self.assertEqual(TEXT.count("GetWindowThreadProcessId(IntPtr hWnd, out uint processId)"), 1)
         self.assertEqual(TEXT.count("AttachThreadInput(uint idAttach, uint idAttachTo, bool fAttach)"), 1)
         self.assertEqual(TEXT.count("public static extern uint GetCurrentThreadId()"), 1)
+        self.assertEqual(TEXT.count("GetWindowRect(IntPtr hWnd, out RECT rect)"), 1)
+        self.assertEqual(TEXT.count("SetWindowPos(IntPtr hWnd, IntPtr after"), 1)
+        self.assertEqual(TEXT.count("IsZoomed(IntPtr hWnd)"), 1)
+        self.assertEqual(TEXT.count("IsWindowVisible(IntPtr hWnd)"), 1)
+
+    def test_win32_monitor_declarations_are_singleton(self):
+        # DPI·모니터 좌표계 정본: MonitorFromPoint/MonitorFromWindow/GetMonitorInfoW와 MONITORINFO.
+        self.assertEqual(TEXT.count("MonitorFromPoint(POINT pt, uint flags)"), 1)
+        self.assertEqual(TEXT.count("MonitorFromWindow(IntPtr hWnd, uint flags)"), 1)
+        self.assertEqual(TEXT.count("GetMonitorInfoW(IntPtr hMonitor, ref MONITORINFO info)"), 1)
+        self.assertEqual(TEXT.count("struct MONITORINFO"), 1)
+        self.assertIn("public struct MONITORINFO { public int cbSize; public RECT rcMonitor; public RECT rcWork; public uint dwFlags; }", TEXT)
+        self.assertIn("public const uint MONITOR_DEFAULTTOPRIMARY = 1;", TEXT)
+        self.assertIn("public const uint MONITOR_DEFAULTTONEAREST = 2;", TEXT)
+        # 창 진단용 클래스·제목·열거 선언도 한 번씩만 둔다.
+        self.assertEqual(TEXT.count("GetClassNameW(IntPtr hWnd, StringBuilder name, int maxCount)"), 1)
+        self.assertEqual(TEXT.count("GetWindowTextW(IntPtr hWnd, StringBuilder text, int maxCount)"), 1)
+        self.assertEqual(TEXT.count("EnumWindows(EnumWindowsCallback callback, IntPtr lParam)"), 1)
+        self.assertEqual(TEXT.count("FindProcessWindow(int processId)"), 1)
 
     def test_add_type_guarded_against_duplicate_type_error(self):
         body = _body("Initialize-TuiWindowApi")
@@ -111,6 +140,28 @@ class TrayTuiSingletonTest(unittest.TestCase):
         # 다른 Add-Type 선언과 섞이지 않게 새 타입은 하나뿐이다.
         self.assertEqual(TEXT.count("class TuiWindow"), 1)
 
+    def test_primary_work_area_uses_win32_monitor_rcwork(self):
+        body = _body("Get-TuiPrimaryWorkArea")
+        # MonitorFromPoint({0,0}, MONITOR_DEFAULTTOPRIMARY)로 1번 모니터를 얻는다.
+        self.assertIn("$point = New-Object SilentHub.TuiWindow+POINT", body)
+        self.assertIn("$monitor = [SilentHub.TuiWindow]::MonitorFromPoint($point, [SilentHub.TuiWindow]::MONITOR_DEFAULTTOPRIMARY)", body)
+        # GetMonitorInfoW로 받은 MONITORINFO의 rcWork(작업 표시줄 제외)를 작업 영역으로 쓴다.
+        self.assertIn("$info = New-Object SilentHub.TuiWindow+MONITORINFO", body)
+        self.assertIn("$info.cbSize = [System.Runtime.InteropServices.Marshal]::SizeOf([type][SilentHub.TuiWindow+MONITORINFO])", body)
+        self.assertIn("if ([SilentHub.TuiWindow]::GetMonitorInfoW($monitor, [ref]$info)) {", body)
+        work_idx = body.index("$work = $info.rcWork")
+        left_idx = body.index("Left = [int]$work.Left")
+        width_idx = body.index("Width = [int]($work.Right - $work.Left)")
+        height_idx = body.index("Height = [int]($work.Bottom - $work.Top)")
+        self.assertLess(work_idx, left_idx)
+        self.assertLess(left_idx, width_idx)
+        self.assertLess(width_idx, height_idx)
+        self.assertIn("Source = 'GetMonitorInfoW'", body)
+        # Win32 호출이 실패할 때만 WinForms WorkingArea로 폴백한다.
+        fallback_idx = body.index("$fallback = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea")
+        self.assertLess(height_idx, fallback_idx)
+        self.assertIn("Source = 'WinForms'", body)
+
     def test_centered_move_works_for_both_new_and_existing_windows(self):
         body = _body("Set-TuiWindowCentered")
         # 새 창(-Proc)과 이미 떠 있는 창(-Hwnd) 모두 받는다.
@@ -120,31 +171,75 @@ class TrayTuiSingletonTest(unittest.TestCase):
         wait_idx = body.index("if ($Hwnd -eq [IntPtr]::Zero) {")
         handle_idx = body.index("$Hwnd = $Proc.MainWindowHandle")
         self.assertLess(wait_idx, handle_idx)
-        # PR #115의 웹 위젯(open-web-widget.ps1)과 같은 WorkingArea 중앙 계산을 쓴다.
-        self.assertIn("[SilentHub.TuiWindow]::GetWindowRect($Hwnd, [ref]$rect)", body)
-        self.assertIn("$area = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea", body)
-        self.assertIn("$x = $area.X + [Math]::Max(0, [int](($area.Width - $winW) / 2))", body)
-        self.assertIn("$y = $area.Y + [Math]::Max(0, [int](($area.Height - $winH) / 2))", body)
+        # WorkingArea 대신 Win32 GetMonitorInfoW의 rcWork로 중앙을 계산한다(같은 좌표계).
+        self.assertIn("$workArea = Get-TuiPrimaryWorkArea", body)
+        self.assertNotIn("$area = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea", body)
+        self.assertIn("$x = [int]$workArea.Left + [Math]::Max(0, [int](($workArea.Width - $winW) / 2))", body)
+        self.assertIn("$y = [int]$workArea.Top + [Math]::Max(0, [int](($workArea.Height - $winH) / 2))", body)
         self.assertIn("[SilentHub.TuiWindow]::SetWindowPos($Hwnd, [IntPtr]::Zero, $x, $y, $winW, $winH, 0x0014)", body)
         # 현재 창 크기는 그대로 두고 위치만 정중앙으로 옮긴다(SetWindowPos 너비·높이 = 현재 winW·winH).
         self.assertIn("$winW = [int]($rect.Right - $rect.Left)", body)
         self.assertIn("$winH = [int]($rect.Bottom - $rect.Top)", body)
-        self.assertEqual(TEXT.count("GetWindowRect(IntPtr hWnd, out RECT rect)"), 1)
-        self.assertEqual(TEXT.count("SetWindowPos(IntPtr hWnd, IntPtr after"), 1)
 
-    def test_maximized_window_is_left_as_is_but_still_focused(self):
+    def test_centered_move_verifies_actual_rect_and_recenters_once(self):
+        body = _body("Set-TuiWindowCentered")
+        # SetWindowPos 뒤 GetWindowRect(Get-TuiWindowRectInfo)로 실제 이동 결과를 다시 읽는다.
+        first_move_idx = body.index("$moveOk = [SilentHub.TuiWindow]::SetWindowPos($Hwnd, [IntPtr]::Zero, $x, $y, $winW, $winH, 0x0014)")
+        actual_idx = body.index("$actual = Get-TuiWindowRectInfo -Hwnd $Hwnd")
+        self.assertLess(first_move_idx, actual_idx)
+        # 2px를 넘게 어긋나면 현재 크기·위치로 한 번만 재보정한다.
+        self.assertIn("$offTarget = ($null -eq $actual) -or ([Math]::Abs($actual.Left - $x) -gt 2) -or ([Math]::Abs($actual.Top - $y) -gt 2)", body)
+        self.assertIn("if ($offTarget -or (-not $moveOk)) {", body)
+        retry_idx = body.index("if ($offTarget -or (-not $moveOk)) {")
+        recheck_idx = body.index("$actual = Get-TuiWindowRectInfo -Hwnd $Hwnd", retry_idx)
+        self.assertLess(retry_idx, recheck_idx)
+        # 재보정은 SetWindowPos 한 번만 더 호출한다(총 2회).
+        self.assertEqual(body.count("$moveOk = [SilentHub.TuiWindow]::SetWindowPos("), 2)
+        self.assertIn("$winW = $actual.Width", body)
+        self.assertIn("$winH = $actual.Height", body)
+        # 재보정 뒤에도 어긋나면 실패 이유와 오차를 로그에 정확히 남긴다.
+        self.assertIn("$afterOffTarget = ($null -eq $actual) -or ([Math]::Abs($actual.Left - $x) -gt 2) -or ([Math]::Abs($actual.Top - $y) -gt 2)", body)
+        self.assertIn("$failReason = if (-not $moveOk) { 'setwindowpos-failed' } else { 'move-offset' }", body)
+        self.assertIn("WARN tui center off-target $label expected=$x,$y after=$afterText offset=$offsetText", body)
+        self.assertIn("$offsetText = if ($null -ne $actual) { \"$($actual.Left - $x),$($actual.Top - $y)\" } else { '-' }", body)
+
+    def test_maximized_on_primary_is_skipped_with_reason(self):
         body = _body("Set-TuiWindowCentered")
         zoom_idx = body.index("if ([SilentHub.TuiWindow]::IsZoomed($Hwnd)) {")
-        rect_idx = body.index("GetWindowRect($Hwnd, [ref]$rect)")
-        self.assertLess(zoom_idx, rect_idx)
-        self.assertIn("IsZoomed", body)
+        self.assertLess(zoom_idx, body.index("$rect = New-Object SilentHub.TuiWindow+RECT"))
+        # 창이 어느 모니터인지 MonitorFromWindow로 확인한다.
+        self.assertIn("$winMonitor = [SilentHub.TuiWindow]::MonitorFromWindow($Hwnd, [SilentHub.TuiWindow]::MONITOR_DEFAULTTONEAREST)", body)
+        monitor_idx = body.index("$winMonitor = [SilentHub.TuiWindow]::MonitorFromWindow")
+        primary_idx = body.index("if ($workArea.Monitor -ne [IntPtr]::Zero -and $winMonitor -eq $workArea.Monitor) {")
+        self.assertLess(monitor_idx, primary_idx)
+        # 1번 모니터에서 최대화된 창만 그대로 두고 이유를 남긴다.
         self.assertIn('Write-LogConsole \'silent-hub\' "tui center skipped (maximized) $label"', body)
+        self.assertIn("Write-TuiEvent -Level 'info' -EventName 'tui-center-skip' -Hwnd $hwndText -ProcessId $pidText -Before $beforeText -WorkArea $workText -Reason 'maximized-primary' -Process $procName", body)
+        skip_idx = body.index("Reason 'maximized-primary'")
+        restore_idx = body.index("ShowWindow($Hwnd, 9)")
+        self.assertLess(skip_idx, restore_idx)
         # 최대화여도 복원 뒤 전면 포커스는 그대로 시도한다(Show-TuiWindow가 center 다음에 호출).
         show = _body("Show-TuiWindow")
         self.assertLess(
             show.index("Set-TuiWindowCentered -Hwnd $hwnd -Proc $Proc"),
             show.index("Invoke-TuiWindowForeground -Hwnd $hwnd"),
         )
+
+    def test_maximized_on_other_monitor_is_restored_and_recentered(self):
+        body = _body("Set-TuiWindowCentered")
+        zoom_idx = body.index("if ([SilentHub.TuiWindow]::IsZoomed($Hwnd)) {")
+        restore_idx = body.index("[void][SilentHub.TuiWindow]::ShowWindow($Hwnd, 9)")
+        self.assertLess(zoom_idx, restore_idx)
+        # 복원이 끝날 때까지 잠시 기다린 뒤 1번 모니터 중앙 계산으로 이어 간다.
+        self.assertIn("while ([SilentHub.TuiWindow]::IsZoomed($Hwnd) -and [DateTime]::UtcNow -lt $zoomDeadline) {", body)
+        wait_idx = body.index("while ([SilentHub.TuiWindow]::IsZoomed($Hwnd) -and [DateTime]::UtcNow -lt $zoomDeadline) {")
+        self.assertLess(restore_idx, wait_idx)
+        reason_idx = body.index("$reason = 'maximized-other-monitor'")
+        self.assertLess(wait_idx, reason_idx)
+        self.assertLess(reason_idx, body.index("$rect = New-Object SilentHub.TuiWindow+RECT"))
+        # 복원 뒤의 사각형을 before로 다시 읽는다.
+        self.assertGreaterEqual(body.count("$rectBefore = Get-TuiWindowRectInfo -Hwnd $Hwnd"), 2)
+        self.assertIn("-Reason $reason", body)
 
     def test_foreground_uses_attach_thread_input_fallback_without_alt_key(self):
         body = _body("Invoke-TuiWindowForeground")
@@ -183,7 +278,7 @@ class TrayTuiSingletonTest(unittest.TestCase):
         self.assertLess(start_idx, center_idx)
         self.assertEqual(open_body.count("Set-TuiWindowCentered"), 1)
 
-    def test_zero_window_handle_logs_and_skips_relaunch(self):
+    def test_zero_window_handle_logs_diagnostics_and_skips_relaunch(self):
         body = _body("Show-TuiWindow")
         zero_idx = body.index("if ($hwnd -eq [IntPtr]::Zero) {")
         restore_idx = body.index("IsIconic($hwnd)")
@@ -191,6 +286,74 @@ class TrayTuiSingletonTest(unittest.TestCase):
         branch = body[zero_idx:restore_idx]
         self.assertIn("window handle is 0", branch)
         self.assertIn("return", branch)
+        # MainWindowHandle 0이면 프로세스 소유 창을 찾아 클래스·제목·좌표까지 진단한다.
+        self.assertIn("$diag = Get-TuiProcessWindowInfo -Proc $Proc -Hwnd $hwnd", branch)
+        self.assertIn("-EventName 'tui-handle-zero'", branch)
+        self.assertIn("-Before $diag.Rect", branch)
+        self.assertIn("-Reason 'main-window-handle-zero'", branch)
+        self.assertIn("-Process $procName", branch)
+        self.assertIn("-WindowClass $diag.Class -WindowTitle $diag.Title", branch)
+        self.assertIn("-ProbeHwnd $probeText", branch)
+        self.assertLess(branch.index("window handle is 0"), branch.index("return"))
+
+    def test_hidden_console_window_is_skipped_with_diagnostics(self):
+        body = _body("Show-TuiWindow")
+        info_idx = body.index("$winInfo = Get-TuiProcessWindowInfo -Proc $Proc -Hwnd $hwnd")
+        hidden_idx = body.index("if ((-not $winInfo.Visible) -or ($winInfo.Class -eq 'PseudoConsoleWindow')) {")
+        restore_idx = body.index("IsIconic($hwnd)")
+        self.assertLess(info_idx, hidden_idx)
+        self.assertLess(hidden_idx, restore_idx)
+        branch = body[hidden_idx:restore_idx]
+        # 숨은 콘솔(Windows Terminal 호스팅)은 옮기지 않고 진단 정보만 남긴 뒤 돌아간다.
+        self.assertIn("-EventName 'tui-center-skip'", branch)
+        self.assertIn("-Reason 'hidden-console'", branch)
+        self.assertIn("-Before $winInfo.Rect", branch)
+        self.assertIn("-Process $procName -WindowClass $winInfo.Class -WindowTitle $winInfo.Title", branch)
+        self.assertIn("-Visible 'false'", branch)
+        self.assertIn("return", branch)
+        # 진단 헬퍼는 핸들이 0이면 EnumWindows로 프로세스 소유 창을 찾는다.
+        helper = _body("Get-TuiProcessWindowInfo")
+        self.assertIn("$target = [SilentHub.TuiWindow]::FindProcessWindow($Proc.Id)", helper)
+        self.assertIn("GetClassNameW($target, $cls, $cls.Capacity)", helper)
+        self.assertIn("GetWindowTextW($target, $title, $title.Capacity)", helper)
+        self.assertIn("$info.Visible = [SilentHub.TuiWindow]::IsWindowVisible($target)", helper)
+        self.assertIn("Get-TuiWindowRectInfo -Hwnd $target", helper)
+
+    def test_tray_events_logfmt_records_structured_fields(self):
+        body = _body("Write-TuiEvent")
+        # 정본 logfmt 헬퍼(Write-LogfmtFile)로 tmp\logs\tray-events.log에 남긴다.
+        self.assertIn("$trayLog = Join-Path $repoRoot 'tmp\\logs\\tray-events.log'", body)
+        self.assertIn("Write-LogfmtFile $trayLog $Level $EventName $fields", body)
+        for field in ("hwnd", "pid", "before", "after", "work_area", "reason"):
+            self.assertIn(f"{field} = $", body)
+        # 기록 실패가 본 동작을 막지 않도록 콘솔 경고로만 남긴다.
+        self.assertIn("WARN tui event log failed event=$EventName", body)
+        # 요청한 네 이벤트가 코드에 모두 있다.
+        for event in ("'tui-center'", "'tui-center-skip'", "'tui-focus'", "'tui-handle-zero'"):
+            self.assertIn(f"-EventName {event}", TEXT)
+        center = _body("Set-TuiWindowCentered")
+        self.assertIn("-WorkArea $workText", center)
+        self.assertIn("$reason = 'centered'", center)
+        self.assertIn("-Reason $reason", center)
+        self.assertIn("-Reason 'maximized-primary'", center)
+        self.assertIn("$reason = 'maximized-other-monitor'", center)
+        self.assertIn("-Reason 'handle-zero-timeout'", center)
+
+    def test_focus_outcomes_log_tui_focus_event(self):
+        body = _body("Show-TuiWindow")
+        success_idx = body.index("Write-LogConsole 'silent-hub' \"tui focused pid=$($Proc.Id)\"")
+        success_event_idx = body.index("-EventName 'tui-focus'", success_idx)
+        fail_idx = body.index("WARN tui focus failed pid=$($Proc.Id)")
+        fail_event_idx = body.index("-EventName 'tui-focus'", fail_idx)
+        self.assertLess(success_idx, success_event_idx)
+        self.assertLess(success_event_idx, fail_idx)
+        self.assertLess(fail_idx, fail_event_idx)
+        self.assertIn("-Reason 'focused'", body)
+        self.assertIn("-Reason 'focus-failed'", body)
+        # 포커스 시도 전후 좌표도 함께 남긴다.
+        self.assertIn("$rectBefore = Get-TuiWindowRectInfo -Hwnd $hwnd", body)
+        self.assertIn("$rectAfter = Get-TuiWindowRectInfo -Hwnd $hwnd", body)
+        self.assertIn("-Before $beforeText -After $afterText", body)
 
     def test_open_tui_starts_single_and_ties_it_to_child_job(self):
         body = _body("Open-Tui")
@@ -242,6 +405,13 @@ class TrayTuiSingletonTest(unittest.TestCase):
         self.assertIn("Close-TuiProcess", tail[:cleanup_idx])
         # 함수 정의 1 + 호출 5곳 이상
         self.assertGreaterEqual(TEXT.count("Close-TuiProcess"), 6)
+
+    def test_script_keeps_utf8_bom_and_crlf(self):
+        # PowerShell 5.1이 한글 주석을 잘못 읽지 않도록 UTF-8 BOM과 CRLF를 유지한다.
+        self.assertTrue(RAW_BYTES.startswith(b"\xef\xbb\xbf"))
+        self.assertGreater(RAW_BYTES.count(b"\r\n"), 0)
+        self.assertEqual(RAW_BYTES.count(b"\r\n"), RAW_BYTES.count(b"\n"))
+        self.assertNotIn(b"\r\r\n", RAW_BYTES)
 
 
 if __name__ == "__main__":
