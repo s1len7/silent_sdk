@@ -61,7 +61,7 @@ def _kst_timezone() -> dt.tzinfo:
         from zoneinfo import ZoneInfo
 
         return ZoneInfo("Asia/Seoul")
-    except Exception:
+    except (ImportError, KeyError):  # tz 데이터베이스가 없는 환경(Windows 등)은 고정 UTC+9로 대체한다.
         return dt.timezone(dt.timedelta(hours=9), "KST")
 
 
@@ -405,12 +405,13 @@ def _retry_after(exc: urllib.error.HTTPError, detail: str) -> float:
         value = float(payload.get("retry_after"))
         if value >= 0:
             return value
-    except (ValueError, TypeError, json.JSONDecodeError, AttributeError):
-        pass
+    except (ValueError, TypeError, json.JSONDecodeError, AttributeError) as err:
+        silent_log.log("debug", "429 body retry_after parse failed; trying Retry-After header", error=str(err))
     header = exc.headers.get("Retry-After") if exc.headers else None
     try:
         return max(0.0, float(header or 0))
-    except ValueError:
+    except ValueError as err:
+        silent_log.log("debug", "Retry-After header parse failed; using 1.0s", error=str(err))
         return 1.0
 
 

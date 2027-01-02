@@ -3,6 +3,7 @@ import datetime as dt
 import io
 import json
 import pathlib
+import sys
 import tempfile
 import unittest
 from unittest import mock
@@ -99,6 +100,41 @@ class CapacityAlertTests(unittest.TestCase):
             token, chat_id = app.telegram_credentials()
         # 공용 telegram_bridge.load_config는 ALLOW_CHAT_IDS 첫 값을 chat_id로 쓴다.
         self.assertEqual((token, chat_id), ("123:abc", "456"))
+
+    def _require_bridge_dir(self):
+        bridge_dir = pathlib.Path(app.__file__).resolve().parents[4] / "tools" / "silent-hub" / "agent-bridge" / "telegram"
+        if not bridge_dir.is_dir():
+            self.skipTest("silent-hub telegram bridge is not present")
+
+    def test_telegram_credentials_falls_back_to_env_file_after_bridge_error(self):
+        self._require_bridge_dir()
+        env_file = pathlib.Path(self.temp.name) / ".telegram-notify"
+        env_file.write_text("TELEGRAM_BOT_TOKEN=123:abc\nTELEGRAM_CHAT_ID=456\n", encoding="utf-8")
+        env = {"TELEGRAM_ENV_FILE": str(env_file), "TELEGRAM_BOT_TOKEN": "",
+               "TELEGRAM_CHAT_ID": "", "BW_SESSION": ""}
+        with mock.patch.dict("os.environ", env), \
+                mock.patch.dict(sys.modules, {"telegram_bridge": None}), \
+                mock.patch.object(app, "log") as log_mock:
+            token, chat_id = app.telegram_credentials()
+        self.assertEqual((token, chat_id), ("123:abc", "456"))
+        self.assertEqual([c.args[0] for c in log_mock.call_args_list], ["warn"])
+
+    def test_telegram_credentials_logs_warn_when_bridge_and_env_file_fail(self):
+        self._require_bridge_dir()
+        missing = pathlib.Path(self.temp.name) / "missing-telegram.env"
+        env = {"TELEGRAM_ENV_FILE": str(missing), "TELEGRAM_BOT_TOKEN": "",
+               "TELEGRAM_CHAT_ID": "", "BW_SESSION": ""}
+        with mock.patch.dict("os.environ", env), \
+                mock.patch.dict(sys.modules, {"telegram_bridge": None}), \
+                mock.patch.object(app, "log") as log_mock:
+            with self.assertRaises(RuntimeError):
+                app.telegram_credentials()
+        warnings = [call for call in log_mock.call_args_list if call.args[0] == "warn"]
+        self.assertEqual(len(warnings), 2)
+        self.assertIn("Telegram bridge credential load failed", warnings[0].args[1])
+        self.assertIn(warnings[0].kwargs["error_type"], ("ImportError", "ModuleNotFoundError"))
+        self.assertIn("Telegram env file read failed", warnings[1].args[1])
+        self.assertEqual(warnings[1].kwargs["error_type"], "FileNotFoundError")
 
     def test_terminated_a1_instance_is_ignored(self):
         api = app.OciApi.__new__(app.OciApi)

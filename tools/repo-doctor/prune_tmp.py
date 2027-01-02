@@ -81,7 +81,7 @@ def _walk_stats(path):
             child = os.path.join(dirpath, name)
             try:
                 st = os.lstat(child)
-            except OSError:
+            except OSError:  # 스캔 중 사라진 항목은 통계에서 건너뛴다.
                 continue
             if st.st_mtime > newest:
                 newest = st.st_mtime

@@ -71,7 +71,8 @@ def is_target_display() -> bool:
 
         return TARGET_PANEL in panel_type
 
-    except Exception:
+    except Exception as exc:
+        log("warn", f"panel detection failed: {exc}")
         return False
 
 
@@ -132,8 +133,8 @@ def get_current_transform() -> str:
             if output.get("name") == OUTPUT_NAME:
                 return output.get("transform", "normal")
 
-    except Exception:
-        pass
+    except Exception as exc:
+        log("warn", f"wlr-randr transform read failed: {exc}")
 
     return "normal"
 

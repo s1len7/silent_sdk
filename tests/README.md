@@ -9,6 +9,7 @@
 | `test_http_timeouts.py` | `tools/`·`devices/`의 Python·셸·PowerShell HTTP 호출 타임아웃 누락 회귀 검사 |
 | `test_ps_python_resolver.py` | `*.ps1`·`*.psm1`의 검증 없는 bare `python`/`python3` 호출(WindowsApps 스텁) 회귀 검사와 공용 `devices/_shared/lib-python.ps1` 사용 강제 |
 | `test_resilience_caps.py` | `tools/`·`devices/`의 재시작 상한(RestartCount 3)·systemd/launchd 백오프·무한 루프·무한 로그 리다이렉트 회귀 검사 |
+| `test_exception_handling.py` | 비-`silent-hub` 도구의 무음 실패 회귀 검사: `channel_ops` 429 파싱 폴백 디버그 로그, `silent-inbox` 세션 파일 로드 경고, `auto-update` 상태·헬스체크 실패 경고 |
 | `test_list_skills.py` | `tools/list-skills/list_skills.py`의 출처별 그룹·필터·README 최신성 |
 | `test_check_silent_log_hook.py` | `.githooks/check-silent-log.sh`의 무음 예외(`except`·`catch {}`)·콘솔 출력 우회 검사 |
 | `test_docs_layout.py` | `.agents/`(스킬만)·`docs/`(에이전트+사람 문서) 배치 회귀 검사: `llms.txt` 색인 범위, `.agents/`에 표준 항목만 존재, 이관한 옛 `.agents/` 경로 잔여 참조 0건 |

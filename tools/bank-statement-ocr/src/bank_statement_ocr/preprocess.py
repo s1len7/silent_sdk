@@ -83,8 +83,8 @@ def detect_orientation(img: np.ndarray, tessdata_dir: str | Path | None = None) 
             if int(osd.get("rotate", 0)) == 180 and float(osd.get("orientation_conf", 0)) >= 1.0:
                 is_rotated_180 = True
                 return False, True
-        except Exception:  # noqa: BLE001
-            pass
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("Tesseract OSD failed; using dark-pixel fallback: %s", exc)
 
     # OSD 실패 시 진한 픽셀 무게중심이 페이지 아래쪽에 있는지로 추정한다.
     gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)

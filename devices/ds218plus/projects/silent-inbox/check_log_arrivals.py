@@ -34,13 +34,13 @@ def main():
     result = subprocess.run([str(SSH_NAS), REMOTE], capture_output=True,
                             text=True, timeout=60)
     arrivals = []
-    for line in result.stdout.splitlines():
+    for lineno, line in enumerate(result.stdout.splitlines(), start=1):
         line = line.strip()
         if line:
             try:
                 arrivals.append(json.loads(line))
-            except json.JSONDecodeError:
-                pass
+            except json.JSONDecodeError as exc:
+                log("warn", f"arrivals line {lineno} parse failed: {exc}")
     seen = set()
     if SEEN.exists():
         seen = set(json.loads(SEEN.read_text()))

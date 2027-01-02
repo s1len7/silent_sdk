@@ -1,9 +1,12 @@
 """Unified proxy: Anthropic (Claude Code) + OpenAI compatible endpoints -> Codyssey gateway."""
 
 import json
+import logging
 import os
 import sys
 import urllib.request
+
+logger = logging.getLogger(__name__)
 
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -15,7 +18,7 @@ try:
     from dotenv import load_dotenv
 
     load_dotenv(dotenv_path=os.path.join(os.getcwd(), ".env"))
-except Exception:
+except ImportError:  # python-dotenv가 없으면 환경변수만 사용한다.
     pass
 
 raw_base = os.environ.get("CODYSSEY_BASE_URL", "https://copa.codyssey.kr")
@@ -36,7 +39,8 @@ def _key_valid(key):
         )
         with urllib.request.urlopen(request, timeout=10) as response:
             return response.status == 200
-    except Exception:
+    except Exception as exc:
+        logger.warning("Codyssey gateway key validation failed: %s: %s", type(exc).__name__, exc)
         return False
 
 
@@ -73,7 +77,8 @@ async def chat_completions(request: Request):
     body = await request.body()
     try:
         payload = json.loads(body.decode("utf-8"))
-    except Exception:
+    except Exception as exc:
+        logger.warning("chat completions body parse failed; forwarding with defaults: %s", exc)
         payload = {}
     stream = bool(payload.get("stream", False))
 

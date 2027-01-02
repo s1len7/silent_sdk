@@ -3,12 +3,15 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+import logging
 from pathlib import Path
 
 import cv2
 import numpy as np
 
 from .config import CellType
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass
@@ -84,5 +87,6 @@ def text_layer_cell(
             normalized = normalize_date(text)
             return normalized or text
         return text
-    except Exception:  # noqa: BLE001
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("PDF text layer cell extraction failed: %s", exc)
         return ""

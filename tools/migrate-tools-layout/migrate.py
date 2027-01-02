@@ -144,8 +144,8 @@ def migrate_all(tools_root: Path, *, apply: bool, only_tool: str | None = None) 
                                 sub.rmdir()
                         if not any(d.iterdir()):
                             d.rmdir()
-                    except OSError:
-                        pass
+                    except OSError as exc:
+                        log_warn(f"failed to remove empty legacy folder {d}: {exc}")
 
     mode = "apply" if apply else "dry-run"
     log_info(f"done mode={mode} planned={planned} moved={moved} skipped={skipped} gitignore_updates={gi_updates}")
