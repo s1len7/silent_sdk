@@ -6,6 +6,8 @@
 - tui.py: 보이는 탭만 탭별 주기로 상태 폴링(안 보는 탭·storage/m11 등은 폴링 중지)
 - web: 보고 있는 탭(active_view)만 스냅샷 갱신, 탭별 주기, 같은 프레임 재렌더 생략
 """
+import contextlib
+import io
 import json
 import os
 import sys
@@ -147,6 +149,177 @@ class TuiLiveRefreshWiringTest(unittest.TestCase):
         self.assertIn("core.overview(force=True)", src)
         # 예전 고정 1.5초 폴링은 없앴다
         self.assertNotIn("time.monotonic() - last_status_poll >= 1.5", src)
+
+
+class _StopLoop(Exception):
+    """테스트에서 run_tui 루프를 빠져나오기 위한 센티널."""
+
+
+class _FakeOut:
+    def write(self, s):
+        return len(s)
+
+    def flush(self):
+        pass
+
+    def isatty(self):
+        return True
+
+
+class TuiNexusPollingLoopTest(unittest.TestCase):
+    """실제 run_tui 루프를 키 입력으로 재생해 보이는 탭의 상태 폴링 동작을 검증한다.
+
+    - Nexus(첫 화면)에서도 주기가 되면 _poll_status_bg가 백그라운드 상태 조회를 시작하고
+    - 주기가 안 됐다고 판단되면 호출하지 않으며
+    - 폴링하지 않는 탭(Storage)에서는 아예 호출하지 않는다.
+    """
+
+    STATUS_STUB = {"services": [
+        {"name": "svc-a", "alive": True, "port": 8080, "portOk": True, "task": "",
+         "taskState": "Running", "expectedOff": False, "pids": [11], "dependsOn": "",
+         "dependencyDown": False}],
+        "ssh": {}, "version": {"label": "v1"}, "appName": "silent-hub"}
+    UPDATE_STUB = {"update_available": False, "fetch_error": None,
+                   "running": {"label": "v1"}, "remote": {"label": "v1"}}
+
+    def _drive(self, steps, due_factory):
+        due_calls, status_calls = [], []
+        due_fn = due_factory(due_calls, status_calls)
+
+        def recording_build(*args, **kwargs):
+            status_calls.append((args, kwargs))
+            return dict(self.STATUS_STUB)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            cfg = tmp_path / "tray-config.json"
+            cfg.write_text(json.dumps({"appName": "silent-hub", "services": [],
+                                       "tui": {"theme": "crt-green"}}), encoding="utf-8")
+            repo = tmp_path / "repo"
+            (repo / "tools").mkdir(parents=True)
+            (repo / "tools" / "a.txt").write_bytes(b"x" * 100)
+            runtime_tmp = tmp_path / "runtime_tmp"
+            (runtime_tmp / "logs").mkdir(parents=True)
+            ts = os.terminal_size((100, 30))
+            vw, vh = tui._viewport_size(ts)
+            lay = tui.app_shell_layout(vw, vh, show_menu_bar=True, show_tab_bar=True,
+                                       show_status_bar=True)
+            tab_points = {t["view"]: ((t["x0"] + t["x1"]) // 2 + 1, lay["tab_row"] + 1)
+                          for t in lay["tabs"]}
+            keys, clicks = [], []
+            for kind, value in steps:
+                if kind == "click":
+                    keys.append("click")
+                    clicks.append(tab_points[value])
+                else:
+                    keys.append(value)
+            key_it = iter(keys)
+            click_it = iter(clicks + [(0, 0)] * 20)
+
+            def fake_read_key(timeout=0.0):
+                try:
+                    key = next(key_it)
+                except StopIteration:
+                    raise _StopLoop()
+                if key == "":
+                    time.sleep(0.005)  # 키 없는 프레임 간격을 조금 줘 배경 스레드가 끝나게 한다
+                return key
+
+            patches = [
+                mock.patch.object(tui, "_read_key", side_effect=fake_read_key),
+                mock.patch.object(tui, "last_mouse_position", side_effect=lambda: next(click_it)),
+                mock.patch.object(tui, "repo_size_root", return_value=repo),
+                mock.patch.object(core, "_runtime_tmp_dir", return_value=runtime_tmp),
+                mock.patch.object(tui, "_detect_ime_lang", return_value="EN"),
+                mock.patch.object(tui.shutil, "get_terminal_size", return_value=ts),
+                mock.patch.object(core, "build_status", side_effect=recording_build),
+                mock.patch.object(core, "check_update", return_value=self.UPDATE_STUB),
+                mock.patch.object(core, "read_voice_state", return_value="IDLE"),
+                mock.patch.object(core, "get_system_resources", return_value=None),
+                mock.patch.object(core, "refresh_due", side_effect=due_fn),
+                mock.patch.object(sys, "stdout", _FakeOut()),
+                mock.patch.object(sys, "stdin", io.StringIO()),
+            ]
+            with contextlib.ExitStack() as stack:
+                for p in patches:
+                    stack.enter_context(p)
+                with self.assertRaises(_StopLoop):
+                    tui.run_tui(str(cfg))
+        return due_calls, status_calls
+
+    @staticmethod
+    def _background_polls(status_calls):
+        # 시작 시 1회(force=True)는 제외하고 _poll_status_bg가 부른 force=False 조회만 센다
+        return [kwargs for _args, kwargs in status_calls if kwargs.get("force") is False]
+
+    def test_nexus_loop_polls_when_due_and_skips_before_interval(self):
+        def due_first_only(due_calls, status_calls):
+            def due(interval, last_at, now=None):
+                due_calls.append((interval, last_at))
+                if len(due_calls) == 1:
+                    return True
+                # 첫 백그라운드 조회가 실제로 호출됐는지 기다린 뒤 다음 프레임을 진행한다
+                deadline = time.monotonic() + 2.0
+                while not self._background_polls(status_calls) and time.monotonic() < deadline:
+                    time.sleep(0.005)
+                return False
+            return due
+
+        due_calls, status_calls = self._drive([("key", "")] * 5, due_first_only)
+        self.assertGreaterEqual(len(due_calls), 2, "Nexus 루프가 상태 폴링 판단에 도달하지 않았다")
+        nexus_interval = core.view_refresh_seconds("nexus")
+        for interval, _last in due_calls:
+            self.assertEqual(interval, nexus_interval)
+        self.assertEqual(due_calls[0][1], 0.0)
+        self.assertGreater(due_calls[-1][1], 0.0, "폴링 뒤 마지막 폴링 시각이 기록되지 않았다")
+        bg = self._background_polls(status_calls)
+        self.assertEqual(len(bg), 1, "주기 전에는 추가 폴링을 하면 안 된다")
+        self.assertIs(bg[0].get("include_overview"), False)
+        self.assertEqual(bg[0].get("overview_max_age"), core.view_overview_max_age("nexus"))
+
+    def test_nexus_loop_does_not_poll_when_interval_not_elapsed(self):
+        def due_never(due_calls, status_calls):
+            def due(interval, last_at, now=None):
+                due_calls.append((interval, last_at))
+                return False
+            return due
+
+        due_calls, status_calls = self._drive([("key", "")] * 4, due_never)
+        self.assertGreaterEqual(len(due_calls), 4, "Nexus 루프가 상태 폴링 판단에 도달하지 않았다")
+        self.assertTrue(all(interval == core.view_refresh_seconds("nexus")
+                            for interval, _last in due_calls))
+        self.assertTrue(all(last == 0.0 for _interval, last in due_calls))
+        self.assertEqual(self._background_polls(status_calls), [])
+
+    def test_non_polling_tab_does_not_poll(self):
+        def due_never(due_calls, status_calls):
+            def due(interval, last_at, now=None):
+                due_calls.append((interval, last_at))
+                return False
+            return due
+
+        due_calls, status_calls = self._drive(
+            [("click", "storage"), ("key", ""), ("key", ""), ("key", "")], due_never)
+        self.assertEqual(due_calls, [], "Storage 탭은 상태 폴링 판단을 하면 안 된다")
+        self.assertEqual(self._background_polls(status_calls), [])
+
+    def test_services_tab_still_polls_with_its_own_interval(self):
+        def due_first_only(due_calls, status_calls):
+            def due(interval, last_at, now=None):
+                due_calls.append((interval, last_at))
+                if len(due_calls) == 1:
+                    return True
+                deadline = time.monotonic() + 2.0
+                while not self._background_polls(status_calls) and time.monotonic() < deadline:
+                    time.sleep(0.005)
+                return False
+            return due
+
+        due_calls, status_calls = self._drive(
+            [("click", "services"), ("key", ""), ("key", "")], due_first_only)
+        self.assertTrue(due_calls, "Services 루프가 상태 폴링 판단에 도달하지 않았다")
+        self.assertEqual(due_calls[0][0], core.view_refresh_seconds("services"))
+        self.assertEqual(len(self._background_polls(status_calls)), 1)
 
 
 class WebLiveRefreshTest(unittest.TestCase):

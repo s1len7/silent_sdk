@@ -1409,6 +1409,17 @@ def run_tui(config_path, macros_config=None):
             threading.Thread(target=work, daemon=True).start()
             return True
 
+        def poll_view_status(view_now):
+            """지금 보이는 탭이 폴링 대상이고 정책 주기(core_refresh 정본)가 지났을 때만 백그라운드 갱신한다."""
+            if core.view_needs_status(view_now):
+                now_poll = time.monotonic()
+                interval = core.view_refresh_seconds(view_now)
+                if core.refresh_due(interval, last_status_polls.get(view_now, 0.0), now_poll):
+                    if _poll_status_bg(view_now):
+                        last_status_polls[view_now] = now_poll
+                        return True
+            return False
+
         sys.stdout.write("\x1b[?25l")
         sys.stdout.flush()
         while True:
@@ -1588,6 +1599,9 @@ def run_tui(config_path, macros_config=None):
                                 append_chat([f"[sys] 채팅창 높이: {chat_height}줄"])
                             except (OSError, ValueError) as err:
                                 append_chat([f"[sys] 채팅창 높이 저장 실패: {err}"])
+                if not key:
+                    # Nexus도 화면에 보이는 동안 상태 폴링을 정책 주기(core_refresh: nexus 3초)로 실행한다
+                    poll_view_status("nexus")
                 continue
 
             if screensaver:
@@ -1782,12 +1796,7 @@ def run_tui(config_path, macros_config=None):
                 view_now = (page_view or ("storage" if storage_view
                                           else "macros" if macros_view else "settings" if settings_view
                                           else "m11" if m11_view else "services"))
-                if core.view_needs_status(view_now):
-                    now_poll = time.monotonic()
-                    interval = core.view_refresh_seconds(view_now)
-                    if core.refresh_due(interval, last_status_polls.get(view_now, 0.0), now_poll):
-                        if _poll_status_bg(view_now):
-                            last_status_polls[view_now] = now_poll
+                poll_view_status(view_now)
                 continue
             last_input = time.monotonic()
 
