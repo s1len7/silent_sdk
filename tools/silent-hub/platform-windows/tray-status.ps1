@@ -414,7 +414,7 @@ function Invoke-ModuleEnsure {
     $python = Resolve-PythonExe
     $inactiveVoice = @{}
     if ($null -ne $cfg.voice -and $null -ne $cfg.voice.backends) {
-        $activeVoice = [string]$cfg.voice.backend
+        $activeVoice = Get-VoiceBackend
         foreach ($prop in $cfg.voice.backends.PSObject.Properties) {
             if ($prop.Name -ne $activeVoice -and $null -ne $prop.Value.service) {
                 $inactiveVoice[[string]$prop.Value.service] = $true

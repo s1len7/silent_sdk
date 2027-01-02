@@ -7,6 +7,8 @@
 - 실행 중 설정 변경(테마·코드레인·전환키·음성 백엔드·채팅 높이)이 추적 설정
   tray-config.json을 다시 쓰지 않아 자동 pull이 dirty로 건너뛰어지지 않는지
 - 팝업(MessageBox·풍선 알림·오류 창 폼)이 silent-hub 스크립트에 남아 있지 않은지
+- Windows 트레이 모듈 감독이 활성 음성 백엔드를 런타임 상태(tmp\voice-backend.json)에서
+  읽는지(Get-VoiceBackend)
 검증한다.
 """
 import contextlib
@@ -14,6 +16,7 @@ import copy
 import io
 import json
 import os
+import re
 import sys
 import tempfile
 import time
@@ -329,6 +332,11 @@ class NoPopupStaticContractTest(unittest.TestCase):
         """PowerShell 주석(# ...)을 뺀 실행 코드만 돌려준다."""
         return "\n".join(ln for ln in text.splitlines() if not ln.lstrip().startswith("#"))
 
+    @staticmethod
+    def _function_body(text, name):
+        start = text.index(f"function {name} {{")
+        return text[start:text.index("\n}\n", start)]
+
     def test_tray_script_has_no_popups_and_uses_error_store(self):
         text = _read(TRAY_SCRIPT)
         code = self._code_lines(text)
@@ -347,6 +355,20 @@ class NoPopupStaticContractTest(unittest.TestCase):
         body = text[start:text.index("\n}\n", start)]
         self.assertIn("tmp\\voice-backend.json", body)
         self.assertIn("$cfg.voice.backend", body)
+
+    def test_ps1_error_files_keep_bom_and_crlf(self):
+        for path in (TRAY_SCRIPT, HUB_ERRORS_PS1):
+            raw = path.read_bytes()
+            self.assertTrue(raw.startswith(b"\xef\xbb\xbf"), path.name)
+            self.assertNotIn(b"\n", raw.replace(b"\r\n", b""), path.name)
+
+    def test_module_ensure_reads_runtime_voice_backend(self):
+        """F1: 모듈 감독은 tray-config.json의 voice.backend가 아니라 Get-VoiceBackend를 따른다."""
+        text = _read(TRAY_SCRIPT)
+        body = self._code_lines(self._function_body(text, "Invoke-ModuleEnsure"))
+        self.assertIn("$activeVoice = Get-VoiceBackend", body)
+        # voice.backends(백엔드 목록)는 제외하고 voice.backend(기본값 필드) 직접 읽기만 막는다
+        self.assertIsNone(re.search(r"\$cfg\.voice\.backend(?!s)", body))
 
     def test_bridge_launchers_log_instead_of_error_form(self):
         for path in (REASON_RUN, SLACK_RUN):
