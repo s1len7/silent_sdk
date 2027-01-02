@@ -17,19 +17,21 @@
 # Repo root AGENTS.md (this file is in <repo>\devices\desktop\scripts), forward slashes so every agent reads it as a path
 # Status lines go through silent-log (loaded by the setup entry point; load
 # it here when run alone, plain Write-Host fallback when it is missing)
+$script:AgentRulesRoot = if ($PSScriptRoot) { (Resolve-Path (Join-Path $PSScriptRoot '..\..\..')).Path } else { $null }
+
 if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
-    $silentLogPath = if ($PSScriptRoot) { Join-Path $PSScriptRoot '..\..\..\tools\silent-log\silent-log.ps1' }
+    $silentLogPath = if ($script:AgentRulesRoot) { Join-Path $script:AgentRulesRoot 'tools\silent-log\silent-log.ps1' }
     if ($silentLogPath -and (Test-Path -LiteralPath $silentLogPath)) { . $silentLogPath }
     if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
         function Write-LogConsole([string]$Module, [string]$Msg) { Write-Host $Msg }
     }
 }
 
-$script:AgentRulesPath = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..\AGENTS.md')).Path.Replace('\', '/')
-$script:AgentRulesAgentsDir = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..\..\.agents'))
-$script:AgentRulesSilentDir = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..\..\.silent'))
+$script:AgentRulesPath = (Resolve-Path (Join-Path $script:AgentRulesRoot 'AGENTS.md')).Path.Replace('\', '/')
+$script:AgentRulesAgentsDir = [IO.Path]::GetFullPath((Join-Path $script:AgentRulesRoot '.agents'))
+$script:AgentRulesSilentDir = [IO.Path]::GetFullPath((Join-Path $script:AgentRulesRoot '.silent'))
 $script:AgentRulesSkillsSource = [IO.Path]::GetFullPath((Join-Path $script:AgentRulesAgentsDir 'skills'))
-$script:AgentRulesClaudeSkills = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..\..\.claude\skills'))
+$script:AgentRulesClaudeSkills = [IO.Path]::GetFullPath((Join-Path $script:AgentRulesRoot '.claude\skills'))
 $script:AgentRulesHasSkills = Test-Path $script:AgentRulesSkillsSource
 # Repo skills also useful outside the repo (operations, model and open source checks)
 $script:AgentRulesSharedSkills = @('oss-review', 'openclaw-ops', 'free-model-check')
@@ -38,7 +40,7 @@ $script:AgentRulesMarker = '.silent-sdk-managed'
 $script:AgentRulesStart = '<!-- silent_sdk:rules:start -->'
 $script:AgentRulesEnd = '<!-- silent_sdk:rules:end -->'
 $script:AgentRulesClaudeHome = if ($env:CLAUDE_CONFIG_DIR) { $env:CLAUDE_CONFIG_DIR } else { "$HOME\.claude" }
-$script:AgentRulesClaudeDir = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..\..\.claude'))
+$script:AgentRulesClaudeDir = [IO.Path]::GetFullPath((Join-Path $script:AgentRulesRoot '.claude'))
 $script:AgentRulesHermesHome = if ($env:HERMES_HOME) { $env:HERMES_HOME } else { "$env:LOCALAPPDATA\hermes" }
 
 # Name: the key the setup script passes to Invoke-AgentRules. Home: the agent's config folder

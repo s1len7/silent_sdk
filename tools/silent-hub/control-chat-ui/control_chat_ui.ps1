@@ -10,7 +10,7 @@ $ErrorActionPreference = "Continue"
 
 # Load silent-log if available (fallback to plain console write)
 if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
-    $silentLogPath = if ($PSScriptRoot) { Join-Path $PSScriptRoot '..\silent-log\silent-log.ps1' }
+    $silentLogPath = if ($PSScriptRoot) { Join-Path $PSScriptRoot '..\..\silent-log\silent-log.ps1' }
     if ($silentLogPath -and (Test-Path -LiteralPath $silentLogPath)) { . $silentLogPath }
     if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
         function Write-LogConsole([string]$Module, [string]$Msg) { Write-Host "[$Module] $Msg" }

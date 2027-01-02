@@ -123,6 +123,46 @@ python tools/silent-hub/control-chat-ui/server.py --cli read --profile kakao --r
 - 앱 업데이트로 UIA 구조가 바뀔 수 있다. `inspect`는 실제 컨트롤을 덤프해 프로필(`profiles/<이름>.json`) 셀렉터를 확인하는 도구다.
 - **전송 진단(`diagnostics`)**: `chat_send` 결과에 단계별 진단 배열이 함께 온다 (창·입력란·버튼 발견, 패턴 목록, 포그라운드·포커스, 붙여넣기 후 입력란 일치, 전송 동작, 검증 결과, 클립보드 복원). 본문은 남기지 않고 길이·해시만 기록한다. 레거시 경로는 창을 포그라운드로 못 가져오면 붙여넣기 전에 중단하고, 붙여넣기가 입력란에 닿지 않으면 전송 버튼을 누르지 않고 중단한다. `Pickle` 입력란(`RichEditBox`)은 `Text`·`ScrollItem` 패턴만 있어 비포커스 전송이 불가능하고 레거시 경로만 쓸 수 있다 (2026-12-27 실측).
 
+## 뮤즈 음성 토글 매크로 (`muse-voice-toggle.ps1`)
+
+Windows에서 뮤즈 앱의 음성 녹음과 전송을 한 스크립트로 토글하는 실행 도우미입니다. 전역 단축키 연결은 후속 이슈로 분리했고, 지금은 스크립트를 직접 실행합니다.
+
+- **1회차(`idle` → `recording`)**: 뮤즈 앱을 찾아 없으면 실행하고, 최소화 창은 복원(`SW_RESTORE`)한 뒤 1번 메인모니터 `WorkingArea` 정중앙으로 옮기고 전면으로 가져온 다음, 음성 녹음(마이크) 버튼을 UIAutomation으로 클릭합니다.
+- **2회차(`recording` → `idle`)**: 녹음 종료 버튼(또는 `stopReclickMic`일 때 마이크 버튼)을 클릭하고, 전송 버튼이 활성화될 때까지 짧게 기다린 뒤 전송 버튼을 클릭합니다. 전송 버튼 기본 셀렉터는 `AutomationId = "trailing"`(`backends/legacy_focus.ps1`이 전송할 때 누르는 컨트롤과 같음)입니다.
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/silent-hub/control-chat-ui/muse-voice-toggle.ps1 -Action toggle
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/silent-hub/control-chat-ui/muse-voice-toggle.ps1 -Action status
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/silent-hub/control-chat-ui/muse-voice-toggle.ps1 -Action inspect
+```
+
+| Action | 동작 |
+| --- | --- |
+| `-Action toggle` (기본) | 유효 상태가 `recording`이면 `stop`, 아니면 `start` |
+| `-Action start` | 뮤즈 실행/복원/중앙 이동/전면 표시 후 마이크 버튼 클릭, 상태를 `recording`으로 저장 |
+| `-Action stop` | 녹음 종료 버튼 클릭 → 전송 버튼 활성 대기 → 전송 클릭, 상태를 `idle`로 저장 |
+| `-Action inspect` | 실행 중인 뮤즈 창의 보이는 `Button` 컨트롤을 `AutomationId`·`Name`·`HelpText`·`BoundingRectangle` 표로 출력 |
+| `-Action status` | 상태 파일을 읽어 유효 상태 JSON 출력(창은 건드리지 않음) |
+
+- **상태 파일**: `tmp/muse-voice-state.json`(저장 시 같은 폴더 임시 파일 `"$Path.$PID.tmp"`에 쓰고 `Move-Item -Force`로 교체). `recording`이 `stateTtlSeconds`(기본 120초)보다 오래되면 자동으로 만료해 `idle`로 봅니다. 실패 시에는 진행 단계에 맞는 안전한 상태(`start`는 마이크 클릭 전이면 `idle`, `stop`은 녹음 종료 클릭 뒤면 `idle`)로 되돌리고 `lastError`를 남기며, `hub-errors.ps1`의 공유 오류 저장소(`source = muse-voice-toggle`)와 `tmp/logs/muse-voice-toggle.log`에 기록합니다.
+- **셀렉터 오버라이드**: `tmp/muse-voice-config.json`(git 추적 제외)에 아래 형식으로 둡니다. 파일이 없으면 마이크 후보 탐색과 기본 전송 버튼(`^trailing$`)만 씁니다. 셀렉터 필드는 `profiles/<이름>.json`과 같이 `automation_id_regex`·`name_regex`·`help_text_regex` 정규식이고, 지정한 필드 중 하나라도 맞는 보이는(`BoundingRectangle` 크기 > 0) `Button`을 후보로 셉니다. 0개이거나 2개 이상이면 추측 클릭하지 않고 오류로 멈추며 `-Action inspect`를 안내합니다.
+
+```json
+{
+  "micButton": { "automation_id_regex": "", "name_regex": "" },
+  "stopButton": { "automation_id_regex": "", "name_regex": "" },
+  "stopReclickMic": false,
+  "sendButton": { "automation_id_regex": "^trailing$" },
+  "stateTtlSeconds": 120
+}
+```
+
+- `micButton`을 비우면 보이는 `Button`의 `AutomationId`·`Name`·`HelpText`에서 `mic`·`마이크`·`voice`·`음성`·`record`·`녹음` 후보를 찾습니다. 후보가 정확히 1개일 때만 클릭합니다.
+- `stopButton`을 비우면 `stopReclickMic: true`일 때만 마이크 버튼을 다시 클릭합니다. 둘 다 없으면 오류로 멈춥니다.
+- `sendButton` 기본값은 `^trailing$`입니다. `stopSettleMs`(기본 500)·`stopWaitTimeoutMs`(기본 5000)·`buttonWaitTimeoutMs`(기본 3000)·`windowWaitTimeoutMs`(기본 20000)·`pollIntervalMs`(기본 150)도 바꿀 수 있습니다.
+- **버튼 ID 확정**: 뮤즈 앱을 연 상태에서 `-Action inspect`를 실행해 표의 `AutomationId`/`Name`/`HelpText`를 보고 `micButton`·`stopButton`을 확정합니다. 프로필의 `voice_button`(`^메시지 받아쓰기$`)은 받아쓰기 버튼용 확인값이며 음성 메시지 녹음 버튼은 `-Action inspect`로 실측해야 합니다. Windows 실기 확인은 별도 이슈에서 추적합니다.
+- **전역 단축키**: `tray-status.ps1`의 전역 단축키 연결은 같은 파일을 동시에 수정 중인 작업이 있어 이 PR에서 건드리지 않았습니다. `macros.example.json`의 `muse-voice-toggle` 엔트리는 예시이며, 트레이 단축키 연결은 후속 이슈로 진행합니다.
+
 ## 카카오톡 프로필 주의
 
 - 카카오톡은 UIA 컨트롤 트리를 주지 않아 전용 백엔드(`backends/kakao_win32.py`)를 쓴다. 채팅 목록 검색으로 방을 열고, Ctrl+A·Ctrl+C 복사 텍스트를 파싱한다. 방을 열면 읽음 처리된다.

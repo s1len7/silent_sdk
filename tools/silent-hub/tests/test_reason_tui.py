@@ -81,13 +81,17 @@ class ReasonCoreTest(unittest.TestCase):
         self.assertEqual(res["source"], "reason network who")
         self.assertEqual([m["name"] for m in res["members"]], ["duckapi", "desktop-2"])
         self.assertEqual(res["members"][0], {
-            "name": "duckapi", "status": "online", "unreachable": 0,
-            "tier": "push", "online": None})
+            "name": "duckapi", "device": "", "agent": "", "status": "online",
+            "unreachable": 0, "tier": "push", "online": None,
+            "raw": {"name": "duckapi", "status": "online", "unreachable": 0,
+                    "tier": "push"}})
         self.assertEqual(res["members"][1], {
-            "name": "desktop-2", "status": "offline", "unreachable": 3,
-            "tier": "pull", "online": None})
-        # shell=False, 타임아웃 5초, 허용 목록 argv만 사용
-        self.assertEqual(calls[0][0], ["/opt/reason", "network", "who"])
+            "name": "desktop-2", "device": "", "agent": "", "status": "offline",
+            "unreachable": 3, "tier": "pull", "online": None,
+            "raw": {"name": "desktop-2", "status": "offline", "unreachable": 3,
+                    "tier": "pull"}})
+        # shell=False, 타임아웃 5초, 허용 목록 argv만 사용(구조화 JSON `--json` 우선)
+        self.assertEqual(calls[0][0], ["/opt/reason", "network", "who", "--json"])
         self.assertIs(calls[0][1]["shell"], False)
         self.assertEqual(calls[0][1]["timeout"], core_reason.REASON_TIMEOUT_SECONDS)
         self.assertEqual(core_reason.REASON_TIMEOUT_SECONDS, 5)
@@ -112,12 +116,175 @@ class ReasonCoreTest(unittest.TestCase):
         self.assertTrue(res["ok"])
         self.assertEqual(res["source"], "mcp list_team")
         self.assertEqual([m["name"] for m in res["members"]], ["claude", "codex"])
+        self.assertEqual(res["members"][0]["agent"], "claude")
         self.assertEqual(res["members"][1]["unreachable"], 2)
         self.assertEqual(res["members"][1]["tier"], "pull")
         self.assertEqual(seen["argv"], ["/opt/reason-network", "mcp"])
         self.assertIs(seen["kwargs"]["shell"], False)
         self.assertIn('"name": "list_team"', seen["kwargs"]["input"])
         self.assertEqual(seen["kwargs"]["timeout"], 5)
+
+    def test_cli_who_json_preserves_raw_fields_and_masks_secrets(self):
+        # 테스트용 가짜 비밀값은 리터럴 토큰 패턴으로 보이지 않게 조합해 만든다.
+        fake_api_key = "reason_" + "abcdef12345678"
+        fake_refresh = "rt-" + "12345"
+        fake_password = "hunter" + "2"
+        fake_note = "Authorization: Bearer " + "xyz987654"
+        fake_token = "machine-secret-" + "token"
+        fake_auth_header = "Bearer machine-header-" + "value"
+        fake_nested = "top" + "secret"
+        directory = {
+            "team": "vibes", "person": "alex", "machine": "mbp",
+            "config_warning": None,
+            "machines": [
+                {"person": "bob", "machine": "oracle", "endpoint": "deadbeef",
+                 "is_me": False, "online": True, "link": "direct", "rtt_ms": 4,
+                 "last_seen": None, "verified": True, "has_proof": False,
+                 "token": fake_token,
+                 "auth_header": fake_auth_header},
+            ],
+            "sessions": [
+                {"address": "alex/desktop-opencode", "name": "desktop-opencode",
+                 "person": "alex", "machine": "desktop", "agent": "opencode",
+                 "cwd": "/repo", "repo": "acme/api", "branch": "feat/x",
+                 "status": "busy", "since": 1767000000, "doing": "fix #216",
+                 "tier": "push", "unread": 2, "is_me": True,
+                 "reason_session": "rs-1", "worker": True,
+                 "api_key": fake_api_key, "refresh_token": fake_refresh,
+                 "password": fake_password,
+                 "note": fake_note, "nested": {"secret": fake_nested}},
+                {"address": "bob/oracle-kilo", "name": "oracle-kilo",
+                 "person": "bob", "machine": "oracle", "agent": "kilo",
+                 "status": "idle", "tier": "turn", "doing": "wait"},
+            ],
+        }
+        runner = lambda argv, **kw: _proc(stdout=core_reason.json.dumps(directory))
+        res = core_reason.list_team_cli(binary="/opt/reason", runner=runner)
+        self.assertTrue(res["ok"], res)
+        first = res["members"][0]
+        self.assertEqual(first["name"], "desktop-opencode")
+        self.assertEqual(first["device"], "desktop")
+        self.assertEqual(first["agent"], "opencode")
+        self.assertEqual(first["status"], "busy")
+        self.assertEqual(first["tier"], "push")
+        # 대표 필드 밖의 원본 필드도 빠짐없이 raw에 보존한다
+        raw = first["raw"]
+        for key, value in (("address", "alex/desktop-opencode"), ("person", "alex"),
+                           ("machine", "desktop"), ("agent", "opencode"),
+                           ("cwd", "/repo"), ("repo", "acme/api"), ("branch", "feat/x"),
+                           ("since", 1767000000), ("doing", "fix #216"),
+                           ("unread", 2), ("is_me", True), ("reason_session", "rs-1"),
+                           ("worker", True)):
+            self.assertEqual(raw.get(key), value, key)
+        # 비밀값은 키 이름·문자열 패턴 모두 마스킹된다
+        self.assertEqual(raw.get("api_key"), "***")
+        self.assertEqual(raw.get("refresh_token"), "***")
+        self.assertEqual(raw.get("password"), "***")
+        self.assertEqual(raw.get("note"), "Authorization: Bearer ***")
+        self.assertEqual(raw.get("nested"), {"secret": "***"})
+        dumped = core_reason.json.dumps(res, ensure_ascii=False)
+        for secret in (fake_api_key, fake_refresh, fake_password, "xyz987654",
+                       fake_token, "machine-header-value", fake_nested):
+            self.assertNotIn(secret, dumped)
+        # 최상위 메타데이터도 보존·마스킹한다
+        meta = res["meta"]
+        self.assertEqual(meta["team"], "vibes")
+        self.assertEqual(meta["person"], "alex")
+        self.assertEqual(meta["machines"][0]["machine"], "oracle")
+        self.assertEqual(meta["machines"][0]["rtt_ms"], 4)
+        self.assertEqual(meta["machines"][0]["token"], "***")
+        self.assertEqual(res["members"][1]["tier"], "turn")
+        self.assertEqual(res["members"][1]["device"], "oracle")
+
+    def test_parse_mcp_directory_text_extracts_device_agent_and_ignores_footers(self):
+        directory_text = "\n".join([
+            "team vibes · you are alex on mbp",
+            "bob · oracle · direct 4ms",
+            "  ci   claude-code  busy 2d  acme/api@main  push",
+            "    doing: compare a<b, then <div>",
+            "  web  opencode  idle 14m  ~/src/api  pull · 2 unread · ← you",
+            "  gone  kilo  offline 3h  ~/proj  turn",
+            "  + 3 idle for over 2h (still reachable; all=true shows them): api, docs, site",
+            "  + 1 session without Reason Network (can't be messaged)",
+            "no sessions: carol · xps (offline 2h)",
+            "To invite people, your user runs `reason-network invite` on one of their computers.",
+            "push = sees messages right away, even when idle · turn = at its next step · pull = when it checks",
+        ])
+        lines = [
+            '{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":"2025-06-18"}}',
+            '{"jsonrpc":"2.0","id":2,"result":{"content":[{"type":"text","text":'
+            + core_reason.json.dumps(directory_text) + '}]}}',
+        ]
+        runner = lambda argv, **kw: _proc(stdout="\n".join(lines))
+        res = core_reason.list_team_mcp(binary="/opt/reason-network", runner=runner)
+        self.assertTrue(res["ok"], res)
+        self.assertEqual([m["name"] for m in res["members"]], ["ci", "web", "gone"])
+        by_name = {m["name"]: m for m in res["members"]}
+        self.assertEqual((by_name["ci"]["device"], by_name["ci"]["agent"],
+                          by_name["ci"]["status"], by_name["ci"]["tier"]),
+                         ("oracle", "claude-code", "busy", "push"))
+        self.assertEqual(by_name["ci"]["raw"]["doing"], "compare a<b, then <div>")
+        self.assertEqual(by_name["ci"]["raw"]["place"], "acme/api@main")
+        self.assertEqual((by_name["web"]["agent"], by_name["web"]["status"],
+                          by_name["web"]["tier"]), ("opencode", "idle", "pull"))
+        self.assertEqual(by_name["web"]["raw"].get("unread"), 2)
+        self.assertTrue(by_name["web"]["raw"].get("is_me"))
+        self.assertEqual((by_name["gone"]["agent"], by_name["gone"]["status"],
+                          by_name["gone"]["tier"]), ("kilo", "offline", "turn"))
+        self.assertEqual(res["meta"].get("team"), "vibes")
+        self.assertEqual(res["meta"].get("machine"), "mbp")
+        # 푸터·범례·접힌 이름·`no`/`push` 토큰은 멤버가 아니다
+        names = set(by_name)
+        for fake in ("no", "push", "turn", "pull", "api", "docs", "site",
+                     "carol", "To", "+"):
+            self.assertNotIn(fake, names)
+
+    def test_no_push_footer_tokens_are_not_parsed_as_members(self):
+        # 이슈 #216 관찰 패턴: 표 머리글 아래 범례·안내 줄의 `no`/`push`가 멤버로 잡혔다.
+        table = "\n".join([
+            "NAME                STATUS     UNREACHABLE  TIER",
+            "silent-agent        -          -            pull",
+            "push = sees messages right away, even when idle · turn = at its next step · pull = when it checks",
+            "no sessions: alice · xps (offline 2h)",
+            "no",
+            "push",
+            "no.",
+            "push.",
+        ])
+        got = core_reason.parse_reason_who(table)
+        self.assertEqual([m["name"] for m in got], ["silent-agent"])
+        self.assertEqual(got[0]["tier"], "pull")
+        # 머리글 없는 출력에서도 한 토큰짜리 푸터 `no`/`push`(구두점 포함)는 제외한다.
+        loose = "\n".join([
+            "silent-agent",
+            "no",
+            "push",
+            "no.",
+            "push.",
+            "push = sees messages right away · turn = at the next step · pull = when it checks",
+            "no sessions: alice · xps (offline 2h)",
+        ])
+        self.assertEqual([m["name"] for m in core_reason.parse_reason_who(loose)],
+                         ["silent-agent"])
+
+    def test_cli_failure_falls_back_to_mcp(self):
+        def runner(argv, **kwargs):
+            if argv[-1] == "--json":
+                return _proc(stderr="unexpected argument --json", returncode=2)
+            text = '{"sessions":[{"name":"claude","agent":"claude","machine":"oracle"}]}'
+            lines = [
+                '{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":"2025-06-18"}}',
+                '{"jsonrpc":"2.0","id":2,"result":{"content":[{"type":"text","text":'
+                + core_reason.json.dumps(text) + '}]}}',
+            ]
+            return _proc(stdout="\n".join(lines))
+
+        which = lambda name: {"reason-network": "/opt/reason-network",
+                              "reason": "/opt/reason"}.get(name)
+        res = core_reason.list_team(runner=runner, which=which, home=self.home)
+        self.assertTrue(res["ok"], res)
+        self.assertEqual(res["source"], "mcp list_team")
+        self.assertEqual(res["members"][0]["device"], "oracle")
 
     def test_parse_text_output_is_tolerant(self):
         raw = "\n".join([
@@ -317,8 +484,9 @@ class ReasonPageContractTest(unittest.TestCase):
         for line in lines:
             self.assertLessEqual(_disp_width(line), 80)
         self.assertIn("[Reason 네트워크]", plain)
-        # 헤더·열 제목·멤버 행·선택 표시
-        self.assertIn("장비/에이전트", plain)
+        # 헤더·열 제목·멤버 행·선택 표시(장비·에이전트 열 포함)
+        self.assertIn("장비", plain)
+        self.assertIn("에이전트", plain)
         self.assertIn("unreachable", plain)
         selected = [ln for ln in lines if ln.startswith("> ")]
         self.assertEqual(len(selected), 1)
@@ -341,6 +509,52 @@ class ReasonPageContractTest(unittest.TestCase):
         self.assertEqual(len(set(tier_cols)), 1, tier_cols)
         # 체크박스 성격 필드가 없어도 online=True는 온라인으로 표시
         self.assertIn("온라인", plain)
+
+    def test_reason_device_agent_columns_detail_and_web_meta(self):
+        members = [
+            {"name": "desktop-opencode", "device": "desktop", "agent": "opencode",
+             "status": "busy", "unreachable": 0, "tier": "push", "online": None,
+             "raw": {"address": "alex/desktop-opencode", "name": "desktop-opencode",
+                     "machine": "desktop", "agent": "opencode", "repo": "acme/api",
+                     "branch": "feat/x", "doing": "fix #216", "token": "***"}},
+            {"name": "oracle-kilo", "device": "oracle", "agent": "kilo",
+             "status": "idle", "unreachable": None, "tier": "turn", "online": None,
+             "raw": {"machine": "oracle", "agent": "kilo"}},
+        ]
+        status = {"reason": _status_from_members(members)}
+        frame = tui_pages.render_page_frame("reason", status, width=80, height=14,
+                                           color=False, selected=0)
+        plain = tui.ANSI_RE.sub("", frame)
+        lines = plain.split("\n")
+        for line in lines:
+            self.assertLessEqual(_disp_width(line), 80)
+        self.assertIn("장비", plain)
+        self.assertIn("에이전트", plain)
+        self.assertIn("desktop", plain)
+        self.assertIn("opencode", plain)
+        self.assertIn("oracle", plain)
+        self.assertIn("kilo", plain)
+        _, action = tui_pages.handle_page_key("reason", "enter", 0, status)
+        detail = action[1]
+        self.assertIn("desktop", detail)
+        self.assertIn("opencode", detail)
+        self.assertIn("repo=acme/api", detail)
+        self.assertIn("doing=fix #216", detail)
+        self.assertIn("address=alex/desktop-opencode", detail)
+        # 웹 Enter도 같은 공용 상세 문구를 받는다
+        import web.tui_page as tui_page
+        status_payload = {"ok": True, "installed": True, "state": "ok",
+                          "source": "reason network who", "error": "", "loading": False,
+                          "members": members}
+        old = tui_page._status_snapshot
+        tui_page._status_snapshot = {"services": []}
+        try:
+            with mock.patch.object(tui.core, "reason_cached_status", return_value=status_payload):
+                meta = tui_page.page_sel_meta("reason", 0)
+        finally:
+            tui_page._status_snapshot = old
+        self.assertEqual(meta["item"]["name"], "desktop-opencode")
+        self.assertEqual(meta["detail"], detail)
 
     def test_reason_long_name_is_clipped_to_cap(self):
         long_name = "very-long-agent-session-name-over-cap"

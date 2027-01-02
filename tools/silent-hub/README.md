@@ -75,9 +75,10 @@
 
 ### Reason (Reason Network 연결 상태)
 
-- TUI와 웹이 같은 `tui_pages.page_items("reason", status)` 목록을 씁니다. `tools/silent-hub/core_reason.py`가 로컬 `reason-network`/`reason` 실행 파일을 찾아 로컬 MCP `list_team`(확인된 `status`·`unreachable`·`tier` 필드) 또는 `reason network who`를 `shell=False`·5초 타임아웃으로 실행하고 짧게 캐시합니다. 원격 OAuth와 1회용 회전형 `refresh_token`은 절대 호출하지 않습니다.
-- 장비/에이전트 이름·상태·`unreachable`·`push`/`pull`(tier)을 이름 열에 맞춰 정렬해 보여 줍니다. 확인된 필드만 그대로 표시하고, 없는 값은 `-`입니다(`유휴`/`작업중` 같은 전용 필드는 가정하지 않습니다).
-- 조작: `w`/`s`·`↑`/`↓`·`j`/`k` 선택, `Enter` 선택 항목 상세, `r` 새로고침, `Esc`/`q` 복귀. CLI가 없으면 크래시 없이 설치 안내를 보여 줍니다.
+- TUI와 웹이 같은 `tui_pages.page_items("reason", status)` 목록을 씁니다. `tools/silent-hub/core_reason.py`가 로컬 `reason`/`reason-network` 실행 파일을 찾아 구조화 JSON을 내는 `reason network who --json`을 먼저 `shell=False`·5초 타임아웃으로 실행하고, 없거나 실패하면 로컬 MCP `list_team`으로 폴백합니다. 응답은 짧게 캐시하며 원격 OAuth와 1회용 회전형 `refresh_token`은 절대 호출하지 않습니다.
+- 이름·장비(`machine`)·에이전트(`agent`)·상태·`unreachable`·`push`/`turn`/`pull`(tier)을 열에 맞춰 정렬해 보여 줍니다(76칼럼 이상에서 장비·에이전트를 별도 열로 표시, 좁은 창은 이름·상태·`unreachable`·tier). 확인된 필드만 그대로 표시하고, 없는 값은 `-`입니다(`유휴`/`작업중` 같은 전용 필드는 가정하지 않습니다).
+- 비밀값(토큰·API 키·비밀번호·인증 헤더·쿠키·자격 증명)을 `***`로 가린 원본 필드를 항목의 `raw`, 최상위 응답 필드를 결과의 `meta`에 보존하며, 없는 필드는 값을 지어내지 않고 비워 둡니다.
+- 조작: `w`/`s`·`↑`/`↓`·`j`/`k` 선택, `Enter` 선택 항목 상세(대표 필드와 비밀값을 제외한 원본 메타데이터 모두 표시), `r` 새로고침, `Esc`/`q` 복귀. CLI가 없으면 크래시 없이 설치 안내를 보여 줍니다.
 
 ### Phones (안드로이드 폰 연결)
 
@@ -219,7 +220,7 @@ python tools/silent-hub/term_image.py assets/preview.png --protocol kitty --cols
 | `core_status.py` | 프로세스·예약 작업·포트·SSH 상태 수집과 캐시된 대시보드 스냅샷(`list_processes`·`build_status`·`overview`·`read_ssh_status`, 캐시용 `_lock`·`_cache`) |
 | `core_service.py` | 예약 작업 시작/중지(`start_service`·`stop_service`), 감독형 서비스 정지 표시와 직접 실행·생존 확인(`_stopped_flag`·`_launch_command`·`_start_launch_service`), Windows Sandbox 상태·실행(`sandbox_entry`·`start_sandbox`) |
 | `core_scrcpy.py` | scrcpy 폰 연결 공용 코어: `-ListOnly`/`--list` JSON 파싱(`parse_device_list`), 시리얼 토큰 검증(`SERIAL_RE`·`validate_serial`), `shell=False` argv(`build_command`), 목록 캐시(`cached_list`·`refresh_async`), 배터리/API/Tailscale IP 상세 조회(`device_details`·`enrich_devices`·`parse_tailscale_ip`), 비동기 연결(`start_connect`·`connect_status`), 무선 페어링(`start_pair`·`pair_status`·`pair_device`, 코드 비보관·마스킹) |
-| `core_reason.py` | Reason Network 상태 공용 코어: 로컬 `reason-network`/`reason` 바이너리 감지(`detect_reason_binary`·`detect_reason_binaries`), JSON·텍스트 관대한 파서(`parse_reason_who`), 로컬 MCP `list_team`·`reason network who` 호출(`list_team_mcp`·`list_team_cli`·`list_team`, `shell=False`·5초 타임아웃), 짧은 캐시(`cached_status`·`refresh_async`, TTL 5초). 원격 OAuth·`refresh_token` 미호출 |
+| `core_reason.py` | Reason Network 상태 공용 코어: 로컬 `reason`/`reason-network` 바이너리 감지(`detect_reason_binary`·`detect_reason_binaries`), 구조화 JSON 우선·텍스트 폴백 파서(`parse_reason_payload`·`parse_reason_who`, `raw` 보존·비밀값 마스킹), `reason network who --json`·로컬 MCP `list_team` 호출(`list_team_cli`·`list_team_mcp`·`list_team`, `shell=False`·5초 타임아웃), 짧은 캐시(`cached_status`·`refresh_async`, TTL 5초). 원격 OAuth·`refresh_token` 미호출 |
 | `core_refresh.py` | 탭별 실시간 갱신 주기와 정책 단일 정본(`VIEW_REFRESH_SECONDS`·`refresh_due`·`view_needs_status`·`view_overview_max_age`) |
 | `core_voice.py` | 음성 상태(`voice-state`)·진단·캡션 계약(`CAPTION_*`·`write_voice_caption`/`read_voice_caption`/`format_caption_elapsed`, 녹음·MCP 활성/요청 중 빨간 신호등 톤 `CAPTION_RED_STAGES`·`caption_signal`)·MCP 연결/해제 알림 이벤트(`tmp/mcp-session-event.json`·`read_mcp_session_event`/`write_mcp_session_event`)·공용 캡션 윈도우 헬퍼(`spawn_caption_window`·`stop_caption_window`·`caption_overlay_alive`, 하트비트 PID 파일 `tmp/voice-caption.pid` 재사용) ·실측 레벨(`voice-level.json`·`resolve_voice_energy`) 공유 파일 정본 |
 | `core_voice_backend.py` | 음성 백엔드(`builtin`/`glassist`) 읽기·배타 전환·복구(`get_voice_status`·`switch_voice_backend`·`ensure_voice_backend`) |
@@ -400,6 +401,10 @@ Copy-Item "$HOME\silent_sdk\tools\silent-hub\macros.example.json" "$HOME\silent_
 python "$HOME\silent_sdk\tools\silent-hub\macros.py" validate
 ```
 
+## 뮤즈 음성 토글 매크로
+
+Windows에서 뮤즈 앱에 음성 메시지를 녹음해 보내는 일을 두 번의 실행으로 나눠 하는 도우미입니다. 첫 실행은 뮤즈 앱을 켜거나 최소화 창을 복원해 1번 모니터 가운데로 가져와 앞에 보여 주고 음성 녹음 버튼을 누릅니다. 두 번째 실행은 녹음을 끝내고 전송 버튼을 눌러 보냅니다. 전역 단축키 연결은 후속 작업이며, 지금은 PowerShell에서 `tools/silent-hub/control-chat-ui/muse-voice-toggle.ps1 -Action toggle`로 실행합니다. 버튼 위치는 뮤즈 앱을 연 뒤 `-Action inspect`로 확인해 `tmp/muse-voice-config.json`에 적습니다. 자세한 사용법과 설정 항목은 [control-chat-ui 안내](control-chat-ui/README.md)에 있습니다.
+
 ## 숨겨진 이스터 에그 (DOOM)
 
 Services 화면에서 `iddqd`를 빠르게 입력하면 터미널용 오리지널 둠(`doom-ascii`)이 실행됩니다. `doom-ascii`는 소리를 지원하지 않으며, 실행 파일과 게임 데이터(WAD)는 저장소에 넣지 않습니다.
@@ -434,7 +439,7 @@ Get-ScheduledTask -TaskName 'silent-hub' | Select-Object TaskName, State
 - MCP 연결·해제는 캡션과 별도로 윈도우 트레이 풍선(정본 `Show-TrayNotice`, 허브 업데이트 알림과 같은 경로·Windows 알림음)으로도 알립니다. `remote-mcp/mcp_caption.py`가 `tmp/mcp-session-event.json`에 단조 증가 `seq`를 쓰면 트레이 1초 타이머가 새 `seq`만 골라 띄웁니다(`remote-mcp/README.md`의 "연결·해제 트레이 알림" 참고).
 - `control-chat-ui/caption_posix.py`: POSIX 데스크톱용 공용 캡션 오버레이입니다(Windows `caption.ps1`과 같은 `tmp/voice-caption.json` 계약).
 - `requirements-hub.txt`: `tray.py`·`platform_ops.py`의 선택 의존성(`pystray`, `Pillow`, `psutil`)입니다.
-- `platform-windows/tray-status.ps1`: Windows 네이티브 아이콘 프로그램 본체입니다. Windows Job Object(`KILL_ON_JOB_CLOSE`)로 강제 종료 시 고아 프로세스를 방지하며, 더블클릭 시 TUI를 싱글톤으로 열고(이미 떠 있으면 새 창 없이 기존 창을 최소화에서 `SW_RESTORE`로 복원한 뒤 1번 메인모니터 `WorkingArea` 정중앙으로 옮기고 `SetForegroundWindow`로 앞으로 가져오며, 실패하면 `AttachThreadInput` 폴백을 쓰고, 트레이가 종료되면 함께 종료) 새 TUI 창도 같은 중앙 계산으로 배치합니다(`Set-TuiWindowCentered`, 유튜브·웹 위젯 PR #115와 같은 중앙 계산). 최대화된 기존 창은 크기를 유지한 채 그대로 둡니다. 업데이트 확인 시 로딩 툴팁과 기존 TUI 자동 종료를 처리하고, 실패·건너뜀은 팝업 없이 `Write-TrayError`(로그 + `tmp/hub-errors.json`)로 남깁니다. 트레이 메뉴에는 상태 요약 1줄과 이상 경고만 두고 개별 프로세스 목록은 두지 않습니다.
+- `platform-windows/tray-status.ps1`: Windows 네이티브 아이콘 프로그램 본체입니다. Windows Job Object(`KILL_ON_JOB_CLOSE`)로 강제 종료 시 고아 프로세스를 방지하며, 더블클릭 시 TUI를 싱글톤으로 열고(이미 떠 있으면 새 창 없이 기존 창을 최소화에서 `SW_RESTORE`로 복원한 뒤 1번 메인모니터 작업 영역 정중앙으로 옮기고 `SetForegroundWindow`로 앞으로 가져오며, 실패하면 `AttachThreadInput` 폴백을 쓰고, 트레이가 종료되면 함께 종료) 새 TUI 창도 같은 중앙 계산으로 배치합니다(`Set-TuiWindowCentered`). 작업 영역은 WinForms `WorkingArea` 대신 Win32 `MonitorFromPoint({0,0}, MONITOR_DEFAULTTOPRIMARY)` + `GetMonitorInfoW`의 `rcWork`를 써서 `GetWindowRect`·`SetWindowPos`와 같은 좌표계(DPI 배율이 다른 모니터 구성 포함)로 계산하고, 이동 뒤 `GetWindowRect`로 실제 위치를 다시 확인해 2px 넘게 어긋나면 한 번 재보정합니다. 1번 모니터에서 최대화된 창은 크기·상태를 유지한 채 그대로 두고(`reason=maximized-primary`), 다른 모니터에서 최대화된 창은 `SW_RESTORE`로 복원해 1번 모니터 중앙으로 옮기며, 창 핸들이 0이거나 `PseudoConsoleWindow` 같은 숨은 콘솔(Windows Terminal 호스팅)이면 중복 실행 없이 진단 정보(프로세스명·핸들·클래스·제목·좌표)만 남깁니다. 모든 결과는 콘솔 로그와 함께 `tmp\logs\tray-events.log`에 `tui-center`·`tui-center-skip`·`tui-focus`·`tui-handle-zero` logfmt 이벤트(`hwnd`·`pid`·`before`·`after`·`work_area`·`reason` 등)로 기록됩니다. 업데이트 확인 시 로딩 툴팁과 기존 TUI 자동 종료를 처리하고, 실패·건너뜀은 팝업 없이 `Write-TrayError`(로그 + `tmp/hub-errors.json`)로 남깁니다. 트레이 메뉴에는 상태 요약 1줄과 이상 경고만 두고 개별 프로세스 목록은 두지 않습니다.
 - `platform-windows/layout-fix-lib.ps1`·`layout-fix.ps1`: PowerToys Workspaces 창 보정 공용 모듈과 수동 실행 진입점입니다. 트레이가 같은 모듈을 dot-source해 자식 PowerShell 없이 `PowerToys.WorkspacesCLI.exe`를 비동기로 실행하고 종료 후 저장된 창 rect를 다시 맞춥니다(비동기 DPI 재조정은 최대 2회 재보정, 결과·소요 시간은 `tmp/logs/tray-events.log`에 logfmt로 기록).
 - `core_repo_size.py`: 저장소 폴더별 용량을 깊이 조절해 보여 주는 서브기능입니다.
 - `safe_pull.py`: 뒤처졌을 때만 fast-forward로 당기는 자동 pull 정본입니다. 트레이 업데이트 확인, 웹 업데이트, webhook 수신기가 모두 이 모듈 하나를 씁니다. 로컬 변경이 있어도 건너뛰지 않습니다. 들어올 변경과 겹치지 않으면 그대로 둔 채 당기고, 겹치면 자동 보관(`git stash`) 후 당겨서 복원합니다. 복원이 충돌하면 원래 상태로 되돌리고 `conflict`로 알리며 로컬 변경은 그대로 남습니다. 앞서거나 갈라졌으면 `diverged`로 멈추고 병합·리베이스하지 않습니다. 기본은 미리보기(`behind`)이고 `--apply`를 줘야 실제로 당깁니다(`updated`). 결과는 JSON 한 줄로 출력합니다. `python tools/silent-hub/safe_pull.py --repo <경로> --branch main [--apply]`

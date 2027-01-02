@@ -8,10 +8,12 @@
 # The free opencode/* models need no login. No Node.js/npm needed.
 # Docs: https://opencode.ai/docs/
 
+$repoRoot = if ($PSScriptRoot) { (Resolve-Path (Join-Path $PSScriptRoot '..\..\..')).Path } else { $null }
+
 # silent-log: status lines go through Write-LogConsole; fall back to plain
 # Write-Host output when the helper is not available (standalone copy).
 if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
-    $silentLog = if ($PSScriptRoot) { Join-Path $PSScriptRoot '..\..\..\tools\silent-log\silent-log.ps1' }
+    $silentLog = if ($repoRoot) { Join-Path $repoRoot 'tools\silent-log\silent-log.ps1' }
     if ($silentLog -and (Test-Path -LiteralPath $silentLog)) { . $silentLog }
     if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
         function Write-LogConsole([string]$Module, [string]$Msg) { Write-Host $Msg }
@@ -20,8 +22,8 @@ if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
 }
 
 $ErrorActionPreference = 'Stop'
-. (Join-Path $PSScriptRoot '..\..\..\tools\shared\lib-autostart.ps1')
-$pathVerifyLib = Join-Path $PSScriptRoot '..\..\..\tools\shared\lib-path-verify.ps1'
+. (Join-Path $repoRoot 'tools\shared\lib-autostart.ps1')
+$pathVerifyLib = if ($repoRoot) { Join-Path $repoRoot 'tools\shared\lib-path-verify.ps1' }
 if (Test-Path -LiteralPath $pathVerifyLib) { . $pathVerifyLib }
 else { function Test-FreshCommandPath([string]$Command) { Write-LogConsole 'setup-opencode' "PATH verification skipped: $pathVerifyLib not found" } }
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
@@ -49,10 +51,9 @@ if (Test-Path -LiteralPath $exe) {
 }
 $plugin = 'opencode-runtime-fallback@0.3.1'
 # Load the shared Vaultwarden reader, telemetry helper, and agent rules.
-$repoRoot = Split-Path (Split-Path (Split-Path $PSScriptRoot))
 . (Join-Path $repoRoot 'tools\bw-session\bw-session.ps1')
-. (Join-Path $PSScriptRoot '..\..\desktop\scripts\lib-agent-rules.ps1')
-. (Join-Path $PSScriptRoot '..\..\desktop\scripts\lib-telemetry.ps1')
+. (Join-Path $repoRoot 'devices\desktop\scripts\lib-agent-rules.ps1')
+. (Join-Path $repoRoot 'devices\desktop\scripts\lib-telemetry.ps1')
 
 $bwSession = $env:BW_SESSION
 if (-not $bwSession) { $bwSession = Read-BwSession }

@@ -8,10 +8,12 @@
 # Telemetry: the Reason CLI reports daily usage aggregates by default;
 # DO_NOT_TRACK=1 (user environment variable) keeps the aggregates local.
 
+$repoRoot = if ($PSScriptRoot) { (Resolve-Path (Join-Path $PSScriptRoot '..\..\..')).Path } else { $null }
+
 # Status lines go through silent-log (loaded by the setup entry point; load
 # it here when run alone, plain Write-Host fallback when it is missing)
 if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
-    $silentLogPath = if ($PSScriptRoot) { Join-Path $PSScriptRoot '..\..\..\tools\silent-log\silent-log.ps1' }
+    $silentLogPath = if ($repoRoot) { Join-Path $repoRoot 'tools\silent-log\silent-log.ps1' }
     if ($silentLogPath -and (Test-Path -LiteralPath $silentLogPath)) { . $silentLogPath }
     if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
         function Write-LogConsole([string]$Module, [string]$Msg) { Write-Host $Msg }
@@ -19,21 +21,21 @@ if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
 }
 
 $ErrorActionPreference = 'Stop'
-$pathVerifyLib = Join-Path $PSScriptRoot '..\..\..\tools\shared\lib-path-verify.ps1'
+$pathVerifyLib = if ($repoRoot) { Join-Path $repoRoot 'tools\shared\lib-path-verify.ps1' }
 if (Test-Path -LiteralPath $pathVerifyLib) { . $pathVerifyLib }
 else { function Test-FreshCommandPath([string]$Command) { Write-LogConsole 'setup-reason-network' "PATH verification skipped: $pathVerifyLib not found" } }
 [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 
 $logDir = if ($env:SILENT_SDK_LOG_DIR) { $env:SILENT_SDK_LOG_DIR } else { $env:TEMP }
 New-Item -ItemType Directory -Force $logDir | Out-Null
-. (Join-Path $PSScriptRoot '..\..\desktop\scripts\lib-agent-detect.ps1')
+. (Join-Path $repoRoot 'devices\desktop\scripts\lib-agent-detect.ps1')
 
 # Reason refuses to run when NO_PROXY (or its lowercase form) is inherited from
 # the environment, so clear it for this process and its children only.
 $env:NO_PROXY = $null
 $env:no_proxy = $null
 
-. (Join-Path $PSScriptRoot '..\..\desktop\scripts\lib-telemetry.ps1')
+. (Join-Path $repoRoot 'devices\desktop\scripts\lib-telemetry.ps1')
 $telemetryChanged = Set-UserEnvValue 'DO_NOT_TRACK' '1'
 $env:DO_NOT_TRACK = '1'
 

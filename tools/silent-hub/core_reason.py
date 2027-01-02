@@ -6,6 +6,7 @@
 # silent-log-exception: 오류는 반환값(state/error)으로 돌려주고 print()를 쓰지 않는다
 from __future__ import annotations
 
+import copy
 import json
 import os
 import re
@@ -15,6 +16,7 @@ import threading
 import time
 from pathlib import Path
 
+from core_chat import mask_chat_secrets
 from core_config import _error_summary
 
 # 캐시 TTL 5초: core_refresh의 Reason 탭 갱신 주기(5초)와 맞춘다.
@@ -23,14 +25,30 @@ REASON_TIMEOUT_SECONDS = 5
 CREATE_NO_WINDOW = 0x08000000  # Windows pythonw에서 콘솔 창을 띄우지 않는다
 MAX_MEMBERS = 200
 
-_NAME_KEYS = ("name", "agent", "device", "member", "session", "label", "id",
+_NAME_KEYS = ("name", "address", "agent", "device", "member", "session", "label", "id",
               "displayName", "display_name")
+_DEVICE_KEYS = ("machine", "device", "host", "hostname", "computer", "node",
+                "deviceName", "device_name")
+_AGENT_KEYS = ("agent", "tool", "runtime", "harness", "client", "agentKind",
+               "agent_kind", "kind")
 _STATUS_KEYS = ("status", "state", "presence")
-_CARD_KEYS = ("members", "team", "devices", "agents", "sessions", "items",
+_CARD_KEYS = ("sessions", "members", "team", "devices", "agents", "items",
               "data", "result", "structuredContent")
-_HEADER_WORDS = {"name", "agent", "device", "member", "members", "team", "status",
-                 "state", "tier", "unreachable", "online", "offline", "who",
-                 "reason", "network", "type", "이름", "상태", "장비/에이전트"}
+_HEADER_WORDS = {"name", "address", "person", "agent", "tool", "runtime", "harness",
+                 "device", "machine", "host", "hostname", "computer", "node",
+                 "member", "members", "team", "status", "state", "tier", "unreachable",
+                 "online", "offline", "who", "reason", "network", "type", "repo",
+                 "branch", "doing", "이름", "상태", "장비/에이전트", "장비", "에이전트"}
+# 표 머리글 낱말 → 정규화 멤버 필드 이름
+_HEADER_FIELDS = {
+    "name": "name", "이름": "name", "address": "address", "person": "person",
+    "agent": "agent", "tool": "agent", "runtime": "agent", "harness": "agent",
+    "에이전트": "agent", "device": "device", "machine": "device", "host": "device",
+    "hostname": "device", "computer": "device", "장비": "device",
+    "status": "status", "상태": "status", "state": "status", "unreachable": "unreachable",
+    "tier": "tier", "repo": "repo", "branch": "branch", "doing": "doing",
+    "장비/에이전트": "name",
+}
 _BAD_STATUS = ("offline", "unreachable", "down", "error", "failed", "inactive",
                "disabled")
 # 설명 문장의 첫 단어가 멤버 이름으로 잡히지 않게 거르는 흔한 문장 단어.
@@ -39,8 +57,9 @@ _STOP_NAMES = frozenset({
     "by", "with", "from", "and", "or", "if", "when", "all", "any", "use", "note",
     "notes", "see", "this", "that", "is", "are", "was", "were", "be", "can", "will",
     "would", "should", "you", "your", "it", "its", "as", "but", "so", "than", "then",
-    "there", "these", "those", "they", "we", "our", "push", "pull", "away", "online",
-    "offline", "idle", "busy", "tier", "status", "unreachable", "members", "member",
+    "there", "these", "those", "they", "we", "our", "push", "pull", "turn", "away",
+    "online", "offline", "idle", "busy", "live", "tier", "status", "unreachable", "ok",
+    "down", "active", "inactive", "members", "member",
 })
 # 헤더 아래 공백 한 칸 표 행에서 이름 뒤에 올 수 있는 값 토큰(대시·숫자·상태·tier·key=value).
 _VALUE_RE = re.compile(r"^(?:-{1,2}|n/?a|none|unknown)$", re.I)
@@ -48,11 +67,34 @@ _NUMBER_VALUE_RE = re.compile(r"^\d+(?:\.\d+)?[%smhdy]?$", re.I)
 _KEYVAL_VALUE_RE = re.compile(r"^(?:unreachable|tier|status|state)\s*[=:]\s*\S+$", re.I)
 _ROW_MARK_RE = re.compile(r"^\s*[●•*✓✔·>|]")
 
+# Reason directory 텍스트(`reason network who`·MCP list_team)의 장비 머리줄과 세션 행.
+_MACHINE_HEADER_RE = re.compile(
+    r"^(?:[●○]\s*)?(?P<person>[^\s·]+)\s+·\s+(?P<machine>[^\s·]+)\s+·\s+(?P<link>.+)$")
+_TEAM_LINE_RE = re.compile(
+    r"^team\s+(?P<team>.+?)\s+·\s+you are (?P<person>[^\s·]+) on (?P<machine>[^\s·]+)\s*$")
+_RAW_ANNOTATION_RE = re.compile(r"\s*·\s*(?:(?P<unread>\d+)\s+unread|←\s*you)\s*$", re.I)
+_DIR_STATUS_WORDS = frozenset({
+    "online", "offline", "active", "inactive", "idle", "busy", "away", "connecting",
+    "connected", "disconnected", "ok", "down", "unreachable", "unknown", "live",
+})
+_DIR_TIER_WORDS = frozenset({"push", "turn", "pull", "none", "-"})
+# 원본 필드에서 비밀값으로 가릴 키 낱말과 문자열 값 패턴.
+_SECRET_KEY_WORDS = frozenset({
+    "token", "tokens", "secret", "secrets", "password", "passwd", "pwd", "passphrase",
+    "authorization", "auth", "cookie", "cookies", "credential", "credentials", "bearer",
+    "signature", "apikey",
+})
+_SECRET_VALUE_PATTERNS = (
+    re.compile(r"\b(?:reason|ara)_[A-Za-z0-9_-]{8,}\b"),
+    re.compile(r"\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b"),
+)
+_RAW_MAX_DEPTH = 6
+
 _KEYVAL_RE = re.compile(r"([A-Za-z_][A-Za-z0-9_-]*)\s*[=:]\s*(\"[^\"]*\"|'[^']*'|[^\s,]+)")
 _STATUS_RE = re.compile(
     r"\b(online|offline|active|inactive|idle|busy|away|connecting|connected|"
-    r"disconnected|ok|down|unreachable|unknown)\b", re.I)
-_TIER_RE = re.compile(r"\b(push|pull)\b", re.I)
+    r"disconnected|ok|down|unreachable|unknown|live)\b", re.I)
+_TIER_RE = re.compile(r"\b(push|turn|pull)\b", re.I)
 _UNREACH_RE = re.compile(r"unreachable\s*[=:]?\s*(\d+)", re.I)
 
 
@@ -117,8 +159,8 @@ def build_command(binary, *args):
 
 
 def build_who_command(binary):
-    """`reason network who` argv."""
-    return build_command(binary, "network", "who")
+    """`reason network who --json` argv. 구조화 JSON 출력을 우선한다."""
+    return build_command(binary, "network", "who", "--json")
 
 
 def build_mcp_command(binary):
@@ -183,7 +225,7 @@ def _looks_empty(text):
     if low in ("[]", "{}", "-"):
         return True
     return any(k in low for k in ("no member", "no agent", "no device",
-                                  "no session", "0 member", "empty"))
+                                  "no session", "no team", "0 member", "empty"))
 
 
 # --- 관대한 출력 파서(JSON·텍스트 모두) ---
@@ -206,21 +248,72 @@ def _to_int(value):
         return int(match.group(0)) if match else None
 
 
+def _is_secret_key(key):
+    """키 이름이 비밀값(토큰·키·비밀번호·인증 헤더 등)을 뜻하는지."""
+    words = [w.lower() for w in re.findall(r"[A-Z]?[a-z]+|[0-9]+", str(key or ""))]
+    if not words:
+        words = re.split(r"[^a-z0-9]+", str(key or "").lower())
+    if any(w in _SECRET_KEY_WORDS for w in words):
+        return True
+    # `api_key`·`sessionKey` 같은 키 이름. `public_key`·`key_name`은 비밀이 아니다.
+    if "key" in words and "public" not in words and "name" not in words:
+        return True
+    return False
+
+
+def _mask_raw_text(text):
+    """문자열 값 안에 섞여 들어온 토큰·인증 헤더·API 키·JWT를 가린다."""
+    out = mask_chat_secrets(str(text if text is not None else ""))
+    for pattern in _SECRET_VALUE_PATTERNS:
+        out = pattern.sub("***", out)
+    return out
+
+
+def _sanitize_raw(value, depth=0):
+    """상위 응답의 원본 필드를 비밀값만 가려 재귀적으로 보존한다."""
+    if depth > _RAW_MAX_DEPTH:
+        return _clean_str(_mask_raw_text(value), 240)
+    if isinstance(value, dict):
+        out = {}
+        for key, item in value.items():
+            name = str(key)
+            if _is_secret_key(name) and item not in (None, ""):
+                out[name] = "***"
+            else:
+                out[name] = _sanitize_raw(item, depth + 1)
+        return out
+    if isinstance(value, (list, tuple)):
+        return [_sanitize_raw(item, depth + 1) for item in value]
+    if isinstance(value, str):
+        return _mask_raw_text(value)
+    if value is None or isinstance(value, (bool, int, float)):
+        return value
+    return _mask_raw_text(str(value))
+
+
+def _first_value(row, keys, limit=64):
+    for key in keys:
+        val = row.get(key)
+        if isinstance(val, bool):
+            continue
+        if isinstance(val, (str, int, float)) and str(val).strip():
+            return _clean_str(val, limit)
+    return ""
+
+
 def _normalize_member(row):
     """list_team/who 항목 하나를 공통 표시 모양으로 정규화한다.
 
-    확인된 필드(status·unreachable·tier)만 그대로 싣고, 없는 필드는 비워 둔다.
+    대표 필드(name·device·agent·status·unreachable·tier·online)는 정규화하고,
+    비밀값을 가린 원본 필드 전체는 `raw`에 그대로 보존한다. 없는 필드는 지어내지 않는다.
     """
     if not isinstance(row, dict):
         return None
-    name = ""
-    for key in _NAME_KEYS:
-        val = row.get(key)
-        if isinstance(val, (str, int, float)) and not isinstance(val, bool) and str(val).strip():
-            name = _clean_str(val)
-            break
+    name = _first_value(row, _NAME_KEYS)
     if not name or not any(ch.isalnum() for ch in name):
         return None
+    device = _first_value(row, _DEVICE_KEYS, 48)
+    agent = _first_value(row, _AGENT_KEYS, 48)
     status = ""
     for key in _STATUS_KEYS:
         val = row.get(key)
@@ -237,13 +330,18 @@ def _normalize_member(row):
             break
     tier = ""
     val = row.get("tier")
-    if isinstance(val, str) and val.strip().lower() in ("push", "pull"):
-        tier = val.strip().lower()
+    if isinstance(val, str) and val.strip():
+        low = val.strip().lower()
+        if low in ("push", "turn", "pull"):
+            tier = low
+        elif low not in ("none", "null", "-"):
+            tier = _clean_str(low, 16)
     unreachable = _to_int(row.get("unreachable"))
     if unreachable is None:
         unreachable = _to_int(row.get("unreachableCount"))
-    return {"name": name, "status": status, "unreachable": unreachable,
-            "tier": tier, "online": online}
+    return {"name": name, "device": device, "agent": agent, "status": status,
+            "unreachable": unreachable, "tier": tier, "online": online,
+            "raw": _sanitize_raw(row)}
 
 
 def _extract_members(data, depth=0):
@@ -320,16 +418,164 @@ def _table_row_like(body, line, in_table):
     return False
 
 
-def _parse_text_members(raw):
-    lines = str(raw or "").split("\n")
-    # 머리글이 있는 출력은 구조화된 표 섹션만 파싱한다. 설명 문장·푸터·머리글 줄을
-    # 멤버로 오인하지 않도록, 머리글 밖의 줄은 표 행 모양일 때만 읽는다.
-    has_header = any(
-        _is_header_line(_row_body(line).split())
-        for line in lines if _row_body(line) and not _separator_line(_row_body(line))
-    )
+def _plausible_name(name, explicit=False):
+    """멤버 이름 후보가 설명 문장·상태/tier 토큰이 아닌지 판별한다."""
+    cleaned = str(name or "").strip()
+    if not cleaned or not any(ch.isalnum() for ch in cleaned):
+        return False
+    base = cleaned.strip(".,;:!?()[]{}\"'").lower()
+    if not base or base.isdigit():
+        return False
+    if not explicit:
+        if base in _HEADER_WORDS or base in _STOP_NAMES:
+            return False
+        if _STATUS_RE.fullmatch(base) or _TIER_RE.fullmatch(base):
+            return False
+        if base in ("-", "--", "+"):
+            return False
+    return True
+
+
+def _member_identity(member):
+    raw = member.get("raw") if isinstance(member.get("raw"), dict) else {}
+    return (member.get("name", ""), str(raw.get("address") or ""),
+            str(member.get("device") or ""))
+
+
+def _append_member(members, member):
+    if not member:
+        return member
+    identity = _member_identity(member)
+    if all(_member_identity(existing) != identity for existing in members):
+        members.append(member)
+    return member
+
+
+def _strip_directory_annotations(text):
+    """행 끝의 ` · 2 unread` / ` · ← you` 표시를 떼고 값을 돌려준다."""
+    unread = None
+    is_me = None
+    out = str(text or "").rstrip()
+    for _ in range(4):
+        match = _RAW_ANNOTATION_RE.search(out)
+        if not match:
+            break
+        if match.group("unread") is not None:
+            unread = int(match.group("unread"))
+        else:
+            is_me = True
+        out = out[:match.start()].rstrip()
+    return out, unread, is_me
+
+
+def _parse_directory_row(stripped, machine):
+    """Reason directory 텍스트의 들여쓴 세션 행 하나를 멤버 row로 바꾼다."""
+    body, unread, is_me = _strip_directory_annotations(stripped)
+    cells = [c.strip() for c in re.split(r" {2,}|\t+", body) if c.strip()]
+    if len(cells) < 4:
+        return None
+    name = cells[0]
+    agent = cells[1]
+    status_text = cells[2]
+    if len(cells) == 4:
+        place = ""
+        tier_text = cells[3]
+    else:
+        place = cells[-2]
+        tier_text = cells[-1]
+    if not _plausible_name(name) or not _plausible_name(agent):
+        return None
+    status_match = re.match(r"^(up|[a-z]+)(?:\s+(\S+))?$", status_text.strip(), re.I)
+    if not status_match:
+        return None
+    word = status_match.group(1).lower()
+    if word == "up":
+        status_word = "live"
+    elif word in _DIR_STATUS_WORDS:
+        status_word = word
+    else:
+        return None
+    tier_low = tier_text.strip().lower()
+    if tier_low in ("none", "-"):
+        tier_value = ""
+    elif tier_low in ("push", "turn", "pull"):
+        tier_value = tier_low
+    elif tier_low == "not on reason network" or tier_low.startswith("after tool"):
+        tier_value = ""
+    else:
+        return None
+    row = {"name": name, "agent": agent, "status": status_word, "tier": tier_value}
+    if machine:
+        row["machine"] = machine
+    if place:
+        row["place"] = place
+    if status_text.strip() != status_word:
+        row["status_text"] = status_text.strip()
+    if tier_text.strip() and tier_text.strip() != tier_value:
+        row["tier_text"] = tier_text.strip()
+    if unread is not None:
+        row["unread"] = unread
+    if is_me:
+        row["is_me"] = True
+    return row
+
+
+def _attach_doing(member, doing):
+    raw = member.get("raw") if isinstance(member, dict) else None
+    if isinstance(raw, dict) and doing:
+        raw["doing"] = _mask_raw_text(doing)
+
+
+def _parse_directory_text(lines):
+    """`reason network who`/MCP list_team directory 텍스트에서 세션 행만 읽는다.
+
+    장비 머리줄(`person · machine · link`)에서 장비 이름을 얻고, 들여쓴 세션 행만
+    멤버로 읽는다. `no sessions:`, `+ N idle...`, `push = ...` 같은 안내·범례 줄은 버린다.
+    """
+    members = []
+    machine = ""
+    last = None
+    for raw_line in lines:
+        line = raw_line.rstrip()
+        stripped = line.strip()
+        if not stripped or _separator_line(stripped):
+            continue
+        if last is not None:
+            if stripped.startswith("doing:"):
+                _attach_doing(last, stripped[6:].strip())
+                continue
+            if stripped.startswith("↳"):
+                _attach_doing(last, stripped[1:].strip())
+                continue
+        low = stripped.lower()
+        if not line.startswith(" "):
+            last = None
+            if low.startswith(("team ", "no sessions", "to invite", "push", "turn", "+ ", "!")):
+                continue
+            match = _MACHINE_HEADER_RE.match(stripped)
+            if match:
+                machine = _clean_str(match.group("machine"), 48)
+            continue
+        if low.startswith(("+", "no sessions", "to invite", "push", "turn", "doing:", "↳", "!")):
+            last = None
+            continue
+        row = _parse_directory_row(stripped, machine)
+        if not row:
+            last = None
+            continue
+        member = _normalize_member(row)
+        _append_member(members, member)
+        last = member
+        if len(members) >= MAX_MEMBERS:
+            break
+    return members
+
+
+def _parse_header_table(lines, has_header):
+    """머리글 표·key=value·파이프 표 행을 읽는다. 설명 문장과 `no`/`push` 푸터는 버린다."""
     members = []
     in_table = False
+    header_words = None
     for raw_line in lines:
         line = raw_line.rstrip()
         stripped = line.strip()
@@ -348,6 +594,7 @@ def _parse_text_members(raw):
         tokens = body.split()
         if _is_header_line(tokens):
             in_table = True
+            header_words = _header_tokens(tokens)
             continue
         if has_header and not in_table:
             continue  # 머리글 밖 설명 문장·푸터는 버린다
@@ -362,22 +609,26 @@ def _parse_text_members(raw):
         row = {}
         for key, val in _KEYVAL_RE.findall(body):
             row.setdefault(key.lower(), val.strip("\"'"))
+        cols = _line_cells(body)
+        if header_words and len(cols) >= 2 and len(cols) == len(header_words):
+            for word, cell in zip(header_words, cols):
+                field = _HEADER_FIELDS.get(word)
+                if field and cell and cell not in ("-", "--"):
+                    row.setdefault(field, cell)
         name = ""
         for key in _NAME_KEYS:
             if row.get(key.lower()):
                 name = str(row[key.lower()])
                 break
+        explicit_name = bool(name)
         if not name:
-            cols = _line_cells(body)
             candidate = cols[0] if len(cols) > 1 else tokens[0]
-            candidate = candidate.strip("(),[]{}:;").strip()
+            candidate = candidate.strip("(),[]{}:;.,!?").strip()
             if candidate and not candidate.isdigit():
                 name = candidate
         if not name:
             continue
-        if name.lower() in _HEADER_WORDS and not row:
-            continue
-        if name.lower() in _STOP_NAMES and not row:
+        if not _plausible_name(name, explicit=explicit_name):
             continue
         rest = body.replace(name, "", 1)
         member_row = {"name": name}
@@ -404,54 +655,153 @@ def _parse_text_members(raw):
         for key in ("online", "connected", "active"):
             if key in row:
                 member_row[key] = str(row[key]).lower() in ("1", "true", "yes", "online")
+        for key in ("device", "agent", "address", "repo", "branch", "doing",
+                    "status_text", "tier_text"):
+            if row.get(key):
+                member_row[key] = row[key]
         member = _normalize_member(member_row)
-        if member and all(member["name"] != m["name"] for m in members):
-            members.append(member)
+        _append_member(members, member)
         if len(members) >= MAX_MEMBERS:
             break
     return members
 
 
-def parse_reason_who(text):
-    """`reason network who`/MCP `list_team` 출력을 정규화된 멤버 목록으로 바꾼다.
+def _parse_headerless_list(lines):
+    """머리글 없는 한 줄 이름 목록. 한 토큰짜리만, `no`/`push` 같은 푸터 토큰은 거른다."""
+    members = []
+    for raw_line in lines:
+        stripped = raw_line.strip()
+        if not stripped or _separator_line(stripped):
+            continue
+        body = _row_body(raw_line)
+        if not body:
+            continue
+        tokens = body.split()
+        if len(tokens) != 1:
+            continue
+        candidate = tokens[0].strip("(),[]{}:;.,!?\"'").strip()
+        if not _plausible_name(candidate):
+            continue
+        _append_member(members, _normalize_member({"name": candidate}))
+        if len(members) >= MAX_MEMBERS:
+            break
+    return members
 
-    JSON(목록·{members...}·{result...})과 일반 텍스트 표·한 줄 목록에 모두 대응한다.
-    확인된 필드(status·unreachable·tier)만 읽고, 없는 값은 None/빈 문자열로 둔다.
+
+def _parse_text_members(raw):
+    lines = str(raw or "").split("\n")
+    # 머리글이 있는 출력은 구조화된 표 섹션만 파싱한다. 설명 문장·푸터·머리글 줄을
+    # 멤버로 오인하지 않도록, 머리글 밖의 줄은 표 행 모양일 때만 읽는다.
+    has_header = any(
+        _is_header_line(_row_body(line).split())
+        for line in lines if _row_body(line) and not _separator_line(_row_body(line))
+    )
+    if has_header:
+        return _parse_header_table(lines, True)
+    members = _parse_directory_text(lines)
+    if members:
+        return members
+    return _parse_headerless_list(lines)
+
+
+def _parse_text_meta(raw):
+    """텍스트 출력의 머리글(`team ... · you are P on M`)과 경고 줄을 보존한다."""
+    meta = {}
+    for line in str(raw or "").split("\n"):
+        stripped = line.strip()
+        if not stripped:
+            continue
+        match = _TEAM_LINE_RE.match(stripped)
+        if match:
+            meta["team"] = _clean_str(match.group("team"), 120)
+            meta["person"] = _clean_str(match.group("person"), 64)
+            meta["machine"] = _clean_str(match.group("machine"), 64)
+            continue
+        if stripped.startswith("! ") and "config_warning" not in meta:
+            meta["config_warning"] = _mask_raw_text(stripped[2:].strip())[:240]
+    return meta
+
+
+def _members_from_entries(entries):
+    members = []
+    for entry in entries:
+        if isinstance(entry, dict):
+            member = _normalize_member(entry)
+        elif isinstance(entry, str):
+            member = _normalize_member({"name": entry})
+        else:
+            member = None
+        _append_member(members, member)
+        if len(members) >= MAX_MEMBERS:
+            break
+    return members
+
+
+def _json_payload(data, depth=0):
+    if isinstance(data, dict) and data.get("isError"):
+        raise ReasonError("Reason Network 오류: " + str(data)[:200])
+    entries = _extract_members(data)
+    if isinstance(data, dict) and isinstance(data.get("error"), str) and not entries:
+        raise ReasonError(data["error"])
+    members = _members_from_entries(entries)
+    meta = {}
+    if isinstance(data, dict):
+        for key, val in data.items():
+            if isinstance(val, (list, dict)) and (key in _CARD_KEYS or val is entries):
+                continue
+            meta[str(key)] = _sanitize_raw(val)
+    if not meta and not members and depth < 3 and isinstance(data, dict) and len(data) == 1:
+        inner = next(iter(data.values()))
+        if isinstance(inner, dict):
+            inner_members, inner_meta = _json_payload(inner, depth + 1)
+            if inner_members or inner_meta:
+                return inner_members, inner_meta
+    if not meta and depth < 3 and isinstance(data, dict):
+        for key, val in data.items():
+            if key in _CARD_KEYS and isinstance(val, dict):
+                _, inner_meta = _json_payload(val, depth + 1)
+                if inner_meta:
+                    meta = inner_meta
+                    break
+    return members, meta
+
+
+def parse_reason_payload(text):
+    """Reason 응답을 멤버 목록과 최상위 메타데이터로 해석한다.
+
+    반환: {"members": [...], "meta": {...}, "structured": bool}.
+    구조화 JSON을 우선하고, 실패할 때만 이유 텍스트(directory·표·한 줄 목록)를 읽는다.
+    각 멤버는 비밀값을 가린 원본 필드 전체를 `raw`에 보존한다.
     """
     raw = str(text or "").lstrip("\ufeff").strip()
     if not raw:
-        return []
+        return {"members": [], "meta": {}, "structured": False}
     try:
         data = json.loads(raw)
     except ValueError:
         data = None
-    if data is not None:
-        if isinstance(data, dict) and data.get("isError"):
-            raise ReasonError("Reason Network 오류: " + str(data)[:200])
-        entries = _extract_members(data)
-        if isinstance(data, dict) and isinstance(data.get("error"), str) and not entries:
-            raise ReasonError(data["error"])
-        members = []
-        for entry in entries:
-            if isinstance(entry, dict):
-                member = _normalize_member(entry)
-            elif isinstance(entry, str):
-                member = _normalize_member({"name": entry})
-            else:
-                member = None
-            if member and all(member["name"] != m["name"] for m in members):
-                members.append(member)
-            if len(members) >= MAX_MEMBERS:
-                break
-        return members
-    return _parse_text_members(raw)
+    if isinstance(data, (list, dict)):
+        members, meta = _json_payload(data)
+        return {"members": members, "meta": meta, "structured": True}
+    return {"members": _parse_text_members(raw), "meta": _parse_text_meta(raw),
+            "structured": False}
+
+
+def parse_reason_who(text):
+    """`reason network who --json`/MCP `list_team` 출력을 정규화된 멤버 목록으로 바꾼다.
+
+    JSON(목록·{sessions...}·{members...}·{result...})을 우선하고, 일반 텍스트
+    directory·표·한 줄 목록에도 대응한다. 대표 필드와 함께 비밀값을 가린 원본 필드를
+    `raw`에 보존하며, 없는 값은 None/빈 문자열로 둔다.
+    """
+    return parse_reason_payload(text)["members"]
 
 
 # --- 로컬 호출: CLI `reason network who` / 로컬 MCP `list_team` ---
-def _result(ok, state, members=None, error="", source="", installed=True):
+def _result(ok, state, members=None, error="", source="", installed=True, meta=None):
     return {"ok": bool(ok), "installed": bool(installed), "state": state,
             "members": list(members or []), "error": str(error), "message": str(error),
-            "source": source, "loading": False}
+            "source": source, "loading": False, "meta": dict(meta or {})}
 
 
 def _mcp_request_lines(tool="list_team", arguments=None):
@@ -520,12 +870,14 @@ def list_team_cli(binary=None, *, runner=None, which=None, home=None,
             "auth" if "로그인" in msg or "인증" in msg else "error")
         return _result(False, state, error=msg)
     try:
-        members = parse_reason_who(out)
+        payload = parse_reason_payload(out)
     except ReasonError as exc:
         return _result(False, "error", error=_friendly_error(str(exc)))
-    if not members and not _looks_empty(out):
+    members = payload["members"]
+    if not members and not payload.get("structured") and not _looks_empty(out):
         return _result(False, "error", error="Reason Network 응답을 해석할 수 없습니다.")
-    return _result(True, "ok", members=members, source="reason network who")
+    return _result(True, "ok", members=members, source="reason network who",
+                   meta=payload.get("meta"))
 
 
 def list_team_mcp(binary=None, *, runner=None, which=None, home=None,
@@ -561,20 +913,22 @@ def list_team_mcp(binary=None, *, runner=None, which=None, home=None,
         return _result(False, state, error=msg)
     try:
         text = _extract_mcp_tool_text(out)
-        members = parse_reason_who(text)
+        payload = parse_reason_payload(text)
     except ReasonError as exc:
         return _result(False, "error", error=_friendly_error(str(exc)))
-    if not members and not _looks_empty(text):
+    members = payload["members"]
+    if not members and not payload.get("structured") and not _looks_empty(text):
         return _result(False, "error", error="Reason Network 응답을 해석할 수 없습니다.")
-    return _result(True, "ok", members=members, source="mcp list_team")
+    return _result(True, "ok", members=members, source="mcp list_team",
+                   meta=payload.get("meta"))
 
 
 def list_team(binary=None, *, runner=None, which=None, home=None,
               timeout=REASON_TIMEOUT_SECONDS, source=None):
     """로컬 Reason Network 팀 상태를 조회한다.
 
-    로컬 reason-network가 있으면 MCP list_team(확인된 status/unreachable/tier 포함)을
-    먼저 시도하고, 없거나 실패하면 `reason network who`로 폴백한다. 원격 OAuth는 쓰지 않는다.
+    구조화 JSON을 내는 `reason network who --json`을 먼저 시도하고, 없거나 실패하면
+    로컬 MCP `list_team`으로 폴백한다. 원격 OAuth는 쓰지 않는다.
     """
     if binary:
         name = os.path.basename(str(binary)).lower()
@@ -586,13 +940,13 @@ def list_team(binary=None, *, runner=None, which=None, home=None,
     except Exception as exc:
         return _result(False, "error", error=f"Reason 실행 파일 탐색 실패: {_error_summary(exc)}")
     errors = []
-    if bins.get("mcp"):
-        res = list_team_mcp(bins["mcp"], runner=runner, timeout=timeout)
+    if bins.get("cli"):
+        res = list_team_cli(bins["cli"], runner=runner, timeout=timeout)
         if res.get("ok"):
             return res
         errors.append(res)
-    if bins.get("cli"):
-        res = list_team_cli(bins["cli"], runner=runner, timeout=timeout)
+    if bins.get("mcp"):
+        res = list_team_mcp(bins["mcp"], runner=runner, timeout=timeout)
         if res.get("ok"):
             return res
         errors.append(res)
@@ -613,9 +967,10 @@ def _copy_status(data):
     if not data:
         return {"ok": True, "installed": True, "state": "loading", "members": [],
                 "error": "", "message": "Reason Network 상태를 확인하는 중...",
-                "source": "", "loading": True}
+                "source": "", "loading": True, "meta": {}}
     out = dict(data)
-    out["members"] = [dict(m) for m in data.get("members") or []]
+    out["members"] = [copy.deepcopy(m) for m in data.get("members") or []]
+    out["meta"] = copy.deepcopy(data.get("meta") or {})
     out["loading"] = False
     return out
 

@@ -11,8 +11,10 @@
 
 # 상태 줄은 silent-log로 출력한다(진입점이 불러 두며, 단독 실행 시 여기서
 # 불러오고, 없으면 Write-Host로 대체한다)
+$repoRoot = if ($PSScriptRoot) { (Resolve-Path (Join-Path $PSScriptRoot '..\..\..')).Path } else { $null }
+
 if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
-    $silentLogPath = if ($PSScriptRoot) { Join-Path $PSScriptRoot '..\..\..\tools\silent-log\silent-log.ps1' }
+    $silentLogPath = if ($repoRoot) { Join-Path $repoRoot 'tools\silent-log\silent-log.ps1' }
     if ($silentLogPath -and (Test-Path -LiteralPath $silentLogPath)) { . $silentLogPath }
     if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
         function Write-LogConsole([string]$Module, [string]$Msg) { Write-Host $Msg }
@@ -20,7 +22,7 @@ if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
 }
 
 $ErrorActionPreference = 'Stop'
-$pathVerifyLib = Join-Path $PSScriptRoot '..\..\..\tools\shared\lib-path-verify.ps1'
+$pathVerifyLib = if ($repoRoot) { Join-Path $repoRoot 'tools\shared\lib-path-verify.ps1' }
 if (Test-Path -LiteralPath $pathVerifyLib) { . $pathVerifyLib }
 else { function Test-FreshCommandPath([string]$Command) { Write-LogConsole 'setup-reverse-api-engineer' "PATH verification skipped: $pathVerifyLib not found" } }
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
@@ -28,7 +30,7 @@ else { function Test-FreshCommandPath([string]$Command) { Write-LogConsole 'setu
 # 버전 고정: 0.x라 동작이 바뀔 수 있어 실측한 버전만 보장한다
 $raeVersion = '0.20.0'
 $raePackage = "reverse-api-engineer==$raeVersion"
-$templatePath = Join-Path $PSScriptRoot '..\..\..\tools\reverse-api-engineer\config.example.json'
+$templatePath = if ($repoRoot) { Join-Path $repoRoot 'tools\reverse-api-engineer\config.example.json' }
 $dataDir = Join-Path $env:USERPROFILE '.reverse-api'
 $configPath = Join-Path $dataDir 'config.json'
 
@@ -104,7 +106,6 @@ function Set-ConfigGuaranteed {
 # Telemetry: npx skills 설치기는 익명 사용 데이터를 보내므로 DISABLE_TELEMETRY와
 # DO_NOT_TRACK으로 끈다(find-skills 모듈과 같은 방식).
 function Install-RaeSkill {
-    $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..\')).Path
     $skillFile = Join-Path $repoRoot '.agents\skills\reverse-api-engineer\SKILL.md'
     if (Test-Path -LiteralPath $skillFile) {
         Write-LogConsole 'setup-reverse-api-engineer' "reverse-api-engineer skill is already installed, skipped: $skillFile"
@@ -164,7 +165,6 @@ if (($userPath -split ';') -notcontains $toolBin) {
 }
 
 # RAE_HOME이 저장소 안을 가리키면 직접 실행 시 기록·.env가 저장소에 쌓인다
-$repoRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..\..'))
 foreach ($scope in 'User', 'Process') {
     $raeHome = [Environment]::GetEnvironmentVariable('RAE_HOME', $scope)
     if ($raeHome -and [IO.Path]::GetFullPath($raeHome).StartsWith($repoRoot, [StringComparison]::OrdinalIgnoreCase)) {

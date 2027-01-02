@@ -2,10 +2,12 @@
 # Full setup: install and autostart only, pairing is skipped.
 # Pair later with: setup-happy-cli.ps1 -PairOnly
 param([switch]$PairOnly)
+$repoRoot = if ($PSScriptRoot) { (Resolve-Path (Join-Path $PSScriptRoot '..\..\..')).Path } else { $null }
+
 # Status lines go through silent-log (loaded by the setup entry point; load
 # it here when run alone, plain Write-Host fallback when it is missing)
 if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
-    $silentLogPath = if ($PSScriptRoot) { Join-Path $PSScriptRoot '..\..\..\tools\silent-log\silent-log.ps1' }
+    $silentLogPath = if ($repoRoot) { Join-Path $repoRoot 'tools\silent-log\silent-log.ps1' }
     if ($silentLogPath -and (Test-Path -LiteralPath $silentLogPath)) { . $silentLogPath }
     if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
         function Write-LogConsole([string]$Module, [string]$Msg) { Write-Host $Msg }
@@ -13,7 +15,7 @@ if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
 }
 
 $ErrorActionPreference = 'Stop'
-. (Join-Path $PSScriptRoot '..\..\..\tools\shared\lib-autostart.ps1')
+. (Join-Path $repoRoot 'tools\shared\lib-autostart.ps1')
 
 function Test-HappyPaired {
     $cred = Join-Path $HOME '.happy\access.key'
@@ -25,18 +27,17 @@ if ($PairOnly) {
         Write-LogConsole 'setup-happy-cli' 'Happy CLI is already paired'
         return
     }
-    $repo = Resolve-Path (Join-Path $PSScriptRoot '..\..\..')
-    $envFile = Join-Path $repo '.env'
+    $envFile = Join-Path $repoRoot '.env'
     if (Test-Path $envFile) {
         foreach ($line in Get-Content $envFile) {
             if ($line -match '^FREELLMAPI_BASE_URL=(.+)$') { $env:ANTHROPIC_BASE_URL = $Matches[1].Trim() }
         }
-        . (Join-Path $repo 'devices\_shared\lib-sdk-prefix.ps1')
+        . (Join-Path $repoRoot 'devices\_shared\lib-sdk-prefix.ps1')
         if ($env:ANTHROPIC_BASE_URL -and $env:ANTHROPIC_BASE_URL.Contains('<synology>')) {
-            $env:ANTHROPIC_BASE_URL = $env:ANTHROPIC_BASE_URL.Replace('<synology>', (Get-SdkPrefix $repo.Path))
+            $env:ANTHROPIC_BASE_URL = $env:ANTHROPIC_BASE_URL.Replace('<synology>', (Get-SdkPrefix $repoRoot))
         }
     }
-    $getSecret = Join-Path $repo 'tools\bw-session\Get-SilentSecret.ps1'
+    $getSecret = Join-Path $repoRoot 'tools\bw-session\Get-SilentSecret.ps1'
     if (Test-Path $getSecret) {
         . $getSecret
         $env:ANTHROPIC_AUTH_TOKEN = Get-SilentSecret -Name 'FREELLMAPI_AUTH_TOKEN'
@@ -61,8 +62,7 @@ $onboardingChanged = Set-JsonConfigValue $happySettings @{ 'onboardingCompleted'
 
 # Autostart daemon at logon with FreeLLMAPI environment
 $taskName = 'Happy CLI Daemon'
-$repo = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..')).Path
-$launcher = Join-Path $repo 'tools\happy\run-happy-daemon.ps1'
+$launcher = Join-Path $repoRoot 'tools\happy\run-happy-daemon.ps1'
 $task = Get-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue
 $taskAction = if ($task) { $task.Actions | Select-Object -First 1 }
 $taskOk = $task -and $taskAction.Execute -match 'conhost' -and $taskAction.Arguments -like "*$launcher*" -and

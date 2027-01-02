@@ -4,3 +4,8 @@
 # concatenation, but gitleaks still scans the earlier commit of the PR range,
 # so ignore only that historical fingerprint.
 27a8c3f115926286ed9f98d0b66556ad4006a5a7:tools/silent-hub/remote-mcp/tests/test_status_probe.py:generic-api-key:103
+# Issue #216 PR's first commit (03c81c0b) had clearly fake synthetic Reason
+# tokens in a unit-test fixture. The fixture was rewritten in the follow-up
+# commit to build the values by concatenation, but gitleaks still scans the
+# earlier commit of the PR range, so ignore only that historical fingerprint.
+03c81c0b03370900987469bd82915669c32f719b:tools/silent-hub/tests/test_reason_tui.py:generic-api-key:145
