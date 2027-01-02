@@ -4,8 +4,10 @@
 # Telemetry: none. 이 스크립트는 로컬 예약 작업만 다루고 외부로 데이터를 보내지 않는다.
 
 # 상태 줄은 silent-log로 남긴다 (셋업 진입점이 먼저 불러오고, 단독 실행이면 여기서 불러온다)
+$repoRoot = if ($PSScriptRoot) { (Resolve-Path (Join-Path $PSScriptRoot '..\..\..')).Path } else { $null }
+
 if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
-    $silentLogPath = if ($PSScriptRoot) { Join-Path $PSScriptRoot '..\..\..\tools\silent-log\silent-log.ps1' }
+    $silentLogPath = if ($repoRoot) { Join-Path $repoRoot 'tools\silent-log\silent-log.ps1' }
     if ($silentLogPath -and (Test-Path -LiteralPath $silentLogPath)) { . $silentLogPath }
     if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
         function Write-LogConsole([string]$Module, [string]$Msg) { Write-Host $Msg }
@@ -13,10 +15,9 @@ if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
 }
 
 $ErrorActionPreference = 'Stop'
-. (Join-Path $PSScriptRoot '..\..\..\tools\shared\lib-autostart.ps1')
+. (Join-Path $repoRoot 'tools\shared\lib-autostart.ps1')
 
 $taskName = 'Remote Bridge'
-$repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..')).Path
 $bridgeDir = Join-Path $repoRoot 'tools\silent-hub\remote-mcp'
 $runScript = Join-Path $bridgeDir 'run.ps1'
 $configFile = Join-Path $bridgeDir 'config.json'

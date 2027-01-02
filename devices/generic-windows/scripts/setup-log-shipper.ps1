@@ -33,11 +33,13 @@ param(
     [switch]$TestConfigured
 )
 
+$repoRoot = if ($PSScriptRoot) { (Resolve-Path (Join-Path $PSScriptRoot '..\..\..')).Path } else { $null }
+
 $ErrorActionPreference = 'Stop'
-. (Join-Path $PSScriptRoot '..\..\..\tools\shared\lib-autostart.ps1')
+. (Join-Path $repoRoot 'tools\shared\lib-autostart.ps1')
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
-. (Join-Path $PSScriptRoot '..\..\_shared\lib-sdk-prefix.ps1')
+. (Join-Path $repoRoot 'devices\_shared\lib-sdk-prefix.ps1')
 
 # Read one key from the nearest .env walking up from this script. Never
 # creates or edits the file.
@@ -75,7 +77,6 @@ $script:PublicKeyModulus = if ($env:SILENT_SDK_LOG_PUBKEY) { $env:SILENT_SDK_LOG
 $script:Sendm8Form = if ($env:SILENT_LOG_SENDM8_FORM) { $env:SILENT_LOG_SENDM8_FORM } else { Get-DotEnvValue 'SILENT_LOG_SENDM8_FORM' }
 # .env.example template placeholder: fill the DDNS name from the repo folder name.
 if ($script:LogUrl -and $script:LogUrl.Contains('<synology-ddns>')) {
-    $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..')).Path
     $script:LogUrl = $script:LogUrl.Replace('<synology-ddns>', (Get-LeetSdkPrefix $repoRoot))
 }
 # Debug session id left by setup-debug-inbox.ps1 (id only, no code), so the

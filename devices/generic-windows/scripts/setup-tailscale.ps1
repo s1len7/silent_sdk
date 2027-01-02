@@ -8,10 +8,12 @@
 # is repaired instead of skipped.
 param([switch]$ElevatedRetry)
 
+$repoRoot = if ($PSScriptRoot) { (Resolve-Path (Join-Path $PSScriptRoot '..\..\..')).Path } else { $null }
+
 # silent-log: status lines go through Write-LogConsole; fall back to plain
 # Write-Host output when the helper is not available (standalone copy).
 if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
-    $silentLog = if ($PSScriptRoot) { Join-Path $PSScriptRoot '..\..\..\tools\silent-log\silent-log.ps1' }
+    $silentLog = if ($repoRoot) { Join-Path $repoRoot 'tools\silent-log\silent-log.ps1' }
     if ($silentLog -and (Test-Path -LiteralPath $silentLog)) { . $silentLog }
     if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
         function Write-LogConsole([string]$Module, [string]$Msg) { Write-Host $Msg }
@@ -21,7 +23,7 @@ if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
 
 
 $ErrorActionPreference = 'Stop'
-$pathVerifyLib = Join-Path $PSScriptRoot '..\..\..\tools\shared\lib-path-verify.ps1'
+$pathVerifyLib = if ($repoRoot) { Join-Path $repoRoot 'tools\shared\lib-path-verify.ps1' }
 if (Test-Path -LiteralPath $pathVerifyLib) { . $pathVerifyLib }
 else { function Test-FreshCommandPath([string]$Command) { Write-LogConsole 'setup-tailscale' "PATH verification skipped: $pathVerifyLib not found" } }
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12

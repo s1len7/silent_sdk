@@ -4,10 +4,12 @@
 # HKCU only, no admin needed; settings apply to the account running this script.
 # Restart Explorer to apply. The previous value is logged; no backup is kept.
 
+$repoRoot = if ($PSScriptRoot) { (Resolve-Path (Join-Path $PSScriptRoot '..\..\..')).Path } else { $null }
+
 # silent-log: status lines go through Write-LogConsole; fall back to plain
 # Write-Host output when the helper is not available (standalone copy).
 if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
-    $silentLog = if ($PSScriptRoot) { Join-Path $PSScriptRoot '..\..\..\tools\silent-log\silent-log.ps1' }
+    $silentLog = if ($repoRoot) { Join-Path $repoRoot 'tools\silent-log\silent-log.ps1' }
     if ($silentLog -and (Test-Path -LiteralPath $silentLog)) { . $silentLog }
     if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
         function Write-LogConsole([string]$Module, [string]$Msg) { Write-Host $Msg }
@@ -36,5 +38,5 @@ if (-not (Test-Path $key)) { New-Item -Path $key -Force | Out-Null }
 Set-ItemProperty -Path $key -Name $hideFileExt -Value 0 -Type DWord
 Write-LogConsole 'setup-show-file-extensions' "File extensions shown (previous: $previous)"
 
-. (Join-Path $PSScriptRoot '..\..\..\tools\shared\lib-explorer.ps1')
+. (Join-Path $repoRoot 'tools\shared\lib-explorer.ps1')
 Restart-Explorer -Module 'setup-show-file-extensions'

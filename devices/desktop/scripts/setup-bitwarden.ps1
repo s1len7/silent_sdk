@@ -12,10 +12,12 @@
 # Docs: https://bitwarden.com/help/ssh-agent/
 #       https://bitwarden.com/help/configure-clients-selfhost/
 
+$repoRoot = if ($PSScriptRoot) { (Resolve-Path (Join-Path $PSScriptRoot '..\..\..')).Path } else { $null }
+
 # Status lines go through silent-log (loaded by the setup entry point; load
 # it here when run alone, plain Write-Host fallback when it is missing)
 if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
-    $silentLogPath = if ($PSScriptRoot) { Join-Path $PSScriptRoot '..\..\..\tools\silent-log\silent-log.ps1' }
+    $silentLogPath = if ($repoRoot) { Join-Path $repoRoot 'tools\silent-log\silent-log.ps1' }
     if ($silentLogPath -and (Test-Path -LiteralPath $silentLogPath)) { . $silentLogPath }
     if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
         function Write-LogConsole([string]$Module, [string]$Msg) { Write-Host $Msg }
@@ -23,7 +25,7 @@ if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
 }
 
 $ErrorActionPreference = 'Stop'
-$heartbeatLib = Join-Path $PSScriptRoot '..\..\..\tools\shared\lib-heartbeat.ps1'
+$heartbeatLib = if ($repoRoot) { Join-Path $repoRoot 'tools\shared\lib-heartbeat.ps1' }
 if (Test-Path -LiteralPath $heartbeatLib) { . $heartbeatLib }
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
@@ -32,7 +34,7 @@ New-Item -ItemType Directory -Force $logDir | Out-Null
 $deviceDir = Split-Path $PSScriptRoot
 $envFile = Join-Path $deviceDir '.env'
 $envExample = Join-Path $deviceDir '.env.example'
-. (Join-Path $PSScriptRoot '..\..\..\tools\shared\lib-env-file.ps1')
+. (Join-Path $repoRoot 'tools\shared\lib-env-file.ps1')
 $placeholder = 'https://vaultwarden.<synology-ddns>.synology.me'
 
 # Per-user install lands in %LOCALAPPDATA%\Programs\Bitwarden; an earlier

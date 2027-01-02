@@ -4,13 +4,15 @@
 # Telemetry(텔레메트리): upstream 전송은 꺼져 있고 로컬 SQLite 기록만 남는다 (README 확인).
 param([switch]$Serve)
 
+$repoRoot = if ($PSScriptRoot) { (Resolve-Path (Join-Path $PSScriptRoot '..\..\..')).Path } else { $null }
+
 $installDir = Join-Path $HOME 'OpenUltron'
 $configDir = Join-Path $HOME '.openjarvis'
 $configPath = Join-Path $configDir 'cloud-keys.env'
 
 # 상태 줄은 silent-log로 보낸다. 단독 실행이면 여기서 불러오고, 없으면 Write-Host로 대체한다.
 if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
-    $silentLogPath = if ($PSScriptRoot) { Join-Path $PSScriptRoot '..\..\..\tools\silent-log\silent-log.ps1' }
+    $silentLogPath = if ($repoRoot) { Join-Path $repoRoot 'tools\silent-log\silent-log.ps1' }
     if ($silentLogPath -and (Test-Path -LiteralPath $silentLogPath)) { . $silentLogPath }
     if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
         function Write-LogConsole([string]$Module, [string]$Msg) { Write-Host $Msg }
@@ -33,7 +35,7 @@ if ($Serve) {
 }
 
 $ErrorActionPreference = 'Stop'
-. (Join-Path $PSScriptRoot '..\..\..\tools\shared\lib-autostart.ps1')
+. (Join-Path $repoRoot 'tools\shared\lib-autostart.ps1')
 $module = 'setup-openultron'
 $repoUrl = 'https://github.com/codeWithNitish01/OpenUltron'
 # 실기 검증한 커밋으로 고정한다. 갱신할 때는 이 값을 바꾸고 다시 실행한다.

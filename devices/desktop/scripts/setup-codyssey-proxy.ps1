@@ -4,10 +4,12 @@
 # registers an auto-start entry, and points Claude Code (~/.claude/settings.json) at the proxy.
 # Claude Code must be installed (~/.claude exists) for the settings update; proxy still installs otherwise.
 
+$repoRoot = if ($PSScriptRoot) { (Resolve-Path (Join-Path $PSScriptRoot '..\..\..')).Path } else { $null }
+
 # Status lines go through silent-log (loaded by the setup entry point; load
 # it here when run alone, plain Write-Host fallback when it is missing)
 if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
-    $silentLogPath = if ($PSScriptRoot) { Join-Path $PSScriptRoot '..\..\..\tools\silent-log\silent-log.ps1' }
+    $silentLogPath = if ($repoRoot) { Join-Path $repoRoot 'tools\silent-log\silent-log.ps1' }
     if ($silentLogPath -and (Test-Path -LiteralPath $silentLogPath)) { . $silentLogPath }
     if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
         function Write-LogConsole([string]$Module, [string]$Msg) { Write-Host $Msg }
@@ -17,8 +19,6 @@ if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
 $ErrorActionPreference = 'Stop'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
-$repo = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..')).Path
-$repoRoot = $repo
 . (Join-Path $repoRoot 'tools\bw-session\bw-session.ps1')
 . (Join-Path $repoRoot 'tools\shared\lib-python.ps1')
 $session = $env:BW_SESSION
@@ -52,7 +52,7 @@ if (-not (Test-Path $proxyDir)) { New-Item -ItemType Directory -Path $proxyDir -
 
 # Install the tool (editable from repo)
 $prevEAP = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
-& $pyExe @pyArgs -m pip install -e (Join-Path $repo 'tools\codyssey\codyssey-proxy') --quiet 2>$null | Out-Null
+& $pyExe @pyArgs -m pip install -e (Join-Path $repoRoot 'tools\codyssey\codyssey-proxy') --quiet 2>$null | Out-Null
 $pipExit = $LASTEXITCODE
 $ErrorActionPreference = $prevEAP
 if ($pipExit -ne 0) { throw "pip install codyssey-proxy failed (exit $pipExit)" }

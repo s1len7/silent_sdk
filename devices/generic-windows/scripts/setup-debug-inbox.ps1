@@ -13,11 +13,13 @@ param(
     [switch]$NoOpen
 )
 
+$repoRoot = if ($PSScriptRoot) { (Resolve-Path (Join-Path $PSScriptRoot '..\..\..')).Path } else { $null }
+
 $ErrorActionPreference = 'Stop'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
 if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
-    $silentLogPath = if ($PSScriptRoot) { Join-Path $PSScriptRoot '..\..\..\tools\silent-log\silent-log.ps1' }
+    $silentLogPath = if ($repoRoot) { Join-Path $repoRoot 'tools\silent-log\silent-log.ps1' }
     if ($silentLogPath -and (Test-Path -LiteralPath $silentLogPath)) { . $silentLogPath }
     if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
         function Write-LogConsole([string]$Module, [string]$Msg) { Write-Host $Msg }
@@ -30,7 +32,7 @@ if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
 if (-not $InboxUrl) { $InboxUrl = $env:SILENT_INBOX_URL }
 $logToken = $env:SILENT_INBOX_TOKEN
 if (-not $InboxUrl -or -not $logToken) {
-    . (Join-Path $PSScriptRoot '..\..\..\tools\shared\lib-env-file.ps1')
+    . (Join-Path $repoRoot 'tools\shared\lib-env-file.ps1')
     $dir = $PSScriptRoot
     while ($dir) {
         $envFile = Join-Path $dir '.env'
@@ -51,9 +53,8 @@ if (-not $InboxUrl -or -not $logToken) {
         $dir = $parent
     }
 }
-. (Join-Path $PSScriptRoot '..\..\_shared\lib-sdk-prefix.ps1')
+. (Join-Path $repoRoot 'devices\_shared\lib-sdk-prefix.ps1')
 if ($InboxUrl -and $InboxUrl.Contains('<synology-ddns>')) {
-    $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..')).Path
     $InboxUrl = $InboxUrl.Replace('<synology-ddns>', (Get-LeetSdkPrefix $repoRoot))
 }
 if ($InboxUrl) { $InboxUrl = $InboxUrl.Trim().Trim('"').Trim("'") }

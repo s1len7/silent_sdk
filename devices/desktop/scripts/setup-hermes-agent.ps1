@@ -8,10 +8,12 @@
 # Docs: https://hermesagent.com
 # Telemetry: handled by the generic module (shared metrics off in config.yaml).
 
+$repoRoot = if ($PSScriptRoot) { (Resolve-Path (Join-Path $PSScriptRoot '..\..\..')).Path } else { $null }
+
 # Status lines go through silent-log (loaded by the setup entry point; load
 # it here when run alone, plain Write-Host fallback when it is missing)
 if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
-    $silentLogPath = if ($PSScriptRoot) { Join-Path $PSScriptRoot '..\..\..\tools\silent-log\silent-log.ps1' }
+    $silentLogPath = if ($repoRoot) { Join-Path $repoRoot 'tools\silent-log\silent-log.ps1' }
     if ($silentLogPath -and (Test-Path -LiteralPath $silentLogPath)) { . $silentLogPath }
     if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
         function Write-LogConsole([string]$Module, [string]$Msg) { Write-Host $Msg }
@@ -74,7 +76,7 @@ function Write-DiscordConnectorStatus([string]$hermesPath) {
 # Shared base: install or repair, PATH, access, telemetry, rules. It sets
 # $global:SetupStepSkipped only when nothing at all changed.
 $global:SetupStepSkipped = $false
-& (Join-Path $PSScriptRoot '..\..\generic-windows\scripts\setup-hermes-agent.ps1') -SkipTrialGuide
+& (Join-Path $repoRoot 'devices\generic-windows\scripts\setup-hermes-agent.ps1') -SkipTrialGuide
 $hermesPath = $global:HermesAgentPath
 if (-not $hermesPath) { throw 'hermes not found after the generic setup step' }
 
