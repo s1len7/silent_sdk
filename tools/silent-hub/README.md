@@ -73,9 +73,10 @@
 
 ### Reason (Reason Network 연결 상태)
 
-- TUI와 웹이 같은 `tui_pages.page_items("reason", status)` 목록을 씁니다. `tools/silent-hub/core_reason.py`가 로컬 `reason-network`/`reason` 실행 파일을 찾아 로컬 MCP `list_team`(확인된 `status`·`unreachable`·`tier` 필드) 또는 `reason network who`를 `shell=False`·5초 타임아웃으로 실행하고 짧게 캐시합니다. 원격 OAuth와 1회용 회전형 `refresh_token`은 절대 호출하지 않습니다.
-- 장비/에이전트 이름·상태·`unreachable`·`push`/`pull`(tier)을 이름 열에 맞춰 정렬해 보여 줍니다. 확인된 필드만 그대로 표시하고, 없는 값은 `-`입니다(`유휴`/`작업중` 같은 전용 필드는 가정하지 않습니다).
-- 조작: `w`/`s`·`↑`/`↓`·`j`/`k` 선택, `Enter` 선택 항목 상세, `r` 새로고침, `Esc`/`q` 복귀. CLI가 없으면 크래시 없이 설치 안내를 보여 줍니다.
+- TUI와 웹이 같은 `tui_pages.page_items("reason", status)` 목록을 씁니다. `tools/silent-hub/core_reason.py`가 로컬 `reason`/`reason-network` 실행 파일을 찾아 구조화 JSON을 내는 `reason network who --json`을 먼저 `shell=False`·5초 타임아웃으로 실행하고, 없거나 실패하면 로컬 MCP `list_team`으로 폴백합니다. 응답은 짧게 캐시하며 원격 OAuth와 1회용 회전형 `refresh_token`은 절대 호출하지 않습니다.
+- 이름·장비(`machine`)·에이전트(`agent`)·상태·`unreachable`·`push`/`turn`/`pull`(tier)을 열에 맞춰 정렬해 보여 줍니다(76칼럼 이상에서 장비·에이전트를 별도 열로 표시, 좁은 창은 이름·상태·`unreachable`·tier). 확인된 필드만 그대로 표시하고, 없는 값은 `-`입니다(`유휴`/`작업중` 같은 전용 필드는 가정하지 않습니다).
+- 비밀값(토큰·API 키·비밀번호·인증 헤더·쿠키·자격 증명)을 `***`로 가린 원본 필드를 항목의 `raw`, 최상위 응답 필드를 결과의 `meta`에 보존하며, 없는 필드는 값을 지어내지 않고 비워 둡니다.
+- 조작: `w`/`s`·`↑`/`↓`·`j`/`k` 선택, `Enter` 선택 항목 상세(대표 필드와 비밀값을 제외한 원본 메타데이터 모두 표시), `r` 새로고침, `Esc`/`q` 복귀. CLI가 없으면 크래시 없이 설치 안내를 보여 줍니다.
 
 ### Phones (안드로이드 폰 연결)
 
@@ -217,7 +218,7 @@ python tools/silent-hub/term_image.py assets/preview.png --protocol kitty --cols
 | `core_status.py` | 프로세스·예약 작업·포트·SSH 상태 수집과 캐시된 대시보드 스냅샷(`list_processes`·`build_status`·`overview`·`read_ssh_status`, 캐시용 `_lock`·`_cache`) |
 | `core_service.py` | 예약 작업 시작/중지(`start_service`·`stop_service`), 감독형 서비스 정지 표시와 직접 실행·생존 확인(`_stopped_flag`·`_launch_command`·`_start_launch_service`), Windows Sandbox 상태·실행(`sandbox_entry`·`start_sandbox`) |
 | `core_scrcpy.py` | scrcpy 폰 연결 공용 코어: `-ListOnly`/`--list` JSON 파싱(`parse_device_list`), 시리얼 토큰 검증(`SERIAL_RE`·`validate_serial`), `shell=False` argv(`build_command`), 목록 캐시(`cached_list`·`refresh_async`), 배터리/API/Tailscale IP 상세 조회(`device_details`·`enrich_devices`·`parse_tailscale_ip`), 비동기 연결(`start_connect`·`connect_status`), 무선 페어링(`start_pair`·`pair_status`·`pair_device`, 코드 비보관·마스킹) |
-| `core_reason.py` | Reason Network 상태 공용 코어: 로컬 `reason-network`/`reason` 바이너리 감지(`detect_reason_binary`·`detect_reason_binaries`), JSON·텍스트 관대한 파서(`parse_reason_who`), 로컬 MCP `list_team`·`reason network who` 호출(`list_team_mcp`·`list_team_cli`·`list_team`, `shell=False`·5초 타임아웃), 짧은 캐시(`cached_status`·`refresh_async`, TTL 5초). 원격 OAuth·`refresh_token` 미호출 |
+| `core_reason.py` | Reason Network 상태 공용 코어: 로컬 `reason`/`reason-network` 바이너리 감지(`detect_reason_binary`·`detect_reason_binaries`), 구조화 JSON 우선·텍스트 폴백 파서(`parse_reason_payload`·`parse_reason_who`, `raw` 보존·비밀값 마스킹), `reason network who --json`·로컬 MCP `list_team` 호출(`list_team_cli`·`list_team_mcp`·`list_team`, `shell=False`·5초 타임아웃), 짧은 캐시(`cached_status`·`refresh_async`, TTL 5초). 원격 OAuth·`refresh_token` 미호출 |
 | `core_refresh.py` | 탭별 실시간 갱신 주기와 정책 단일 정본(`VIEW_REFRESH_SECONDS`·`refresh_due`·`view_needs_status`·`view_overview_max_age`) |
 | `core_voice.py` | 음성 상태(`voice-state`)·진단·캡션 계약(`CAPTION_*`·`write_voice_caption`/`read_voice_caption`/`format_caption_elapsed`, 녹음·MCP 활성/요청 중 빨간 신호등 톤 `CAPTION_RED_STAGES`·`caption_signal`)·MCP 연결/해제 알림 이벤트(`tmp/mcp-session-event.json`·`read_mcp_session_event`/`write_mcp_session_event`)·공용 캡션 윈도우 헬퍼(`spawn_caption_window`·`stop_caption_window`·`caption_overlay_alive`, 하트비트 PID 파일 `tmp/voice-caption.pid` 재사용) ·실측 레벨(`voice-level.json`·`resolve_voice_energy`) 공유 파일 정본 |
 | `core_voice_backend.py` | 음성 백엔드(`builtin`/`glassist`) 읽기·배타 전환·복구(`get_voice_status`·`switch_voice_backend`·`ensure_voice_backend`) |

@@ -1045,6 +1045,9 @@ def page_sel_meta(view, selected=0, checked=None):
     sel = max(0, min(selected, count - 1)) if count else -1
     meta = {"view": view, "count": count, "sel": sel,
             "item": dict(items[sel]) if sel >= 0 else None}
+    if view == "reason" and sel >= 0:
+        # TUI Enter 상세와 같은 공용 문구(대표 필드 + 비밀값을 제외한 원본 메타데이터)
+        meta["detail"] = tui_pages.reason_detail_text(items[sel])
     if view == "scrcpy":
         # Phones 페어링 입력칸 기본값: 마지막 성공 대상(host:port)만. 6자리 코드는 저장·전달하지 않는다.
         meta["pairTarget"] = core.load_last_pair_target()
