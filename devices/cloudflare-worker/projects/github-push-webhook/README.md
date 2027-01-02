@@ -1,10 +1,25 @@
 # github-push-webhook
 
-GitHub 저장소에 push가 들어오면 Cloudflare Worker가 서명을 확인하고 로컬 업데이트 엔드포인트로 바로 알려 주는 뼈대다.
+GitHub 저장소에 push가 들어오면 Cloudflare Worker가 서명을 확인하고 로컬 업데이트 엔드포인트로 바로 알려 주는 Worker다.
 GitHub → 이 Worker → `LOCAL_UPDATE_URL` 순서로 알림이 흐른다.
 
 - 텔레메트리·광고 없음
 - 실제 도메인·저장소 이름·토큰은 저장소에 두지 않고, 비밀값은 `wrangler secret put`으로 Cloudflare에 넣는다.
+
+## 진행 상태 (2027-01-02 KST)
+
+실배포는 Synology 역방향 프록시 → `desktop` 수신기 → Cloudflare Worker 순서의 5단계다. 1~3단계는 끝났고 4~5단계를 기다린다.
+
+| 단계 | 내용 | 상태 |
+| --- | --- | --- |
+| 1 | Synology 역방향 프록시 `webhook.<synology-ddns>.synology.me` → `desktop` 내부 `<desktop-ip>:8788` 포워딩, Let's Encrypt SSL 인증서(2027-04-01 만료) 발급 | 완료 |
+| 2 | `desktop`에서 `tools/silent-hub/safe_pull_receiver.py` dry-run 기동, `https://webhook.<synology-ddns>.synology.me/update` → `HTTP/2 405`(`allow: POST`)·`/` → `HTTP 404` 확인 | 완료 |
+| 3 | Cloudflare Worker `https://github-push-webhook.s1lentium.workers.dev` 배포(버전 `ee0f0336-e9d6-4852-8e38-99a9974b2931`), 시크릿 5개(`GITHUB_WEBHOOK_SECRET`·`LOCAL_UPDATE_URL`·`LOCAL_UPDATE_TOKEN`·`ALLOWED_REPO`·`ALLOWED_REFS`) 등록 | 완료 |
+| 4 | GitHub 저장소 Webhook 등록, `ping` / `Redeliver` 전달 확인 | 대기 — 2027-01-02 오전 `Muse` `main` 방에 요청 전달, 회신 대기 |
+| 5 | `desktop` 수신기를 dry-run에서 `--apply` 실전 자동 반영 모드로 전환해 재기동 | 대기 |
+
+- `GITHUB_WEBHOOK_SECRET`·`LOCAL_UPDATE_TOKEN`은 `desktop`의 Vaultwarden에 저장돼 있다. 값은 문서·저장소에 적지 않는다.
+- **미검증**: 실제 GitHub push → Worker → Synology → `desktop:8788` `--apply`까지의 종단 간(E2E) 반영은 4~5단계가 끝나기 전까지 확인하지 않았다.
 
 ## 동작
 
@@ -52,4 +67,4 @@ node --test test-worker.mjs
 - `wrangler.toml`·`.wrangler/`·`wrangler-account.json`은 `.gitignore`에 등록돼 있어 git이 추적하지 않는다.
 - `LOCAL_UPDATE_URL`은 예시(`https://local-update.example.com/update`)가 아니라 실제 수신 주소를 secret으로 넣는다.
 - Cloudflare 토큰은 Vaultwarden `CLOUDFLARE_API_TOKEN` 항목에서 읽는다(비밀값 취급 기준: [SECURITY.md](../../../../SECURITY.md)).
-- 이 Worker는 알림만 넘긴다. 실제로 안전하게 당기는 일은 `tools/silent-hub/safe_pull.py`가 맡는다(깨끗하고 뒤처졌을 때만 fast-forward).
+- 이 Worker는 알림만 넘긴다. 실제로 서명을 검증하고 안전하게 당기는 일은 `tools/silent-hub/safe_pull_receiver.py`가 `tools/silent-hub/safe_pull.py`를 불러 맡는다(기본 dry-run, `--apply`일 때만 깨끗하고 뒤처진 저장소를 fast-forward).
