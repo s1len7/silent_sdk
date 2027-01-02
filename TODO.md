@@ -44,6 +44,11 @@ silent_sdk 개선 작업 목록입니다.
 - 예: tools/*/config # 설정파일
   ...
 - devices/desktop/scripts/setup-powertoys.ps1 기능추가: 순정 zoomit 삭제후 powertoy내의 zoomit 기능 활성화하기
+- TODO: 기능추가 - silent-hub 탭에 있는 버전정보 제거하고, 대신 더 상위에있는 메뉴바에 버전정보, 현재일시 표시하기
+- TODO: 기능추가 - silent-hub 안드로이드 폰연결 - 페어링 기능 추가
+- TODO: 기능추가 - silent-hub 안드로이드 폰연결 - tailscale 주소도 표시
+- TODO: 디버깅 - silent-hub > Services > Windows Sandbox OFF 상태일때 [Enter]로 실행 안됨
+
 ---
 
 완료된 항목(`- [x]`)은 [TODO-archive.md](TODO-archive.md)에 모아 둡니다.
