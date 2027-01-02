@@ -2,7 +2,7 @@
 
 `.agents/skills/<이름>/SKILL.md` 스킬을 출처(`origin`)별로 묶은 표다. 이 문서는 `tools/list-skills/list_skills.py --write`가 각 `SKILL.md` frontmatter와 `.silent/skills-lock.json`, 루트 `skills-lock.json`에서 생성한다. 직접 고치지 말고 원본을 고친 뒤 다시 생성한다.
 
-- 전체 70개 — external 12 · adapted 3 · custom 55
+- 전체 71개 — external 12 · adapted 3 · custom 56
 - 조회: `python3 tools/list-skills/list_skills.py --origin external|adapted|custom|all`
 - JSON: `python3 tools/list-skills/list_skills.py --format json`
 - 최신성 검사: `python3 tools/list-skills/list_skills.py --check`
@@ -33,7 +33,7 @@
 | [nas-ops](nas-ops/SKILL.md) | Synology NAS(ds218plus, DSM 7.4) 조작·진단·보안 점검과 docker 서비스 신설·이전 배포 절차. DSM 관리 상태는 synowebapi 공식 API로 바꾸고, compose 정본부터 배포, 역프록시·인증서, Homepage 등록, 백업까지 다룬다. | — (GitLab 정본 저장소가 공식: [gitlab.com/aa22396584/synology-nas-cli](https://gitlab.com/aa22396584/synology-nas-cli)) | [akari-sora/synology-nas-cli](https://github.com/akari-sora/synology-nas-cli) · MIT | 등록 |
 | [skill-creator](skill-creator/SKILL.md) | 새 스킬(SKILL.md) 작성(`/new-skill`), 원본 스킬 각색, 큰 수정 요청("스킬 만들어줘", "이 워크플로를 스킬로 만들어", 트리거 오류 수정)에 쓴다. 설치 전 다른 에이전트 검토와 시험을 거친다. 기존 스킬 그대로 설치, 사소한 편집은 제외. | — (GitHub가 공식) | [anthropics/skills](https://github.com/anthropics/skills) · Apache-2.0 | 등록 |
 
-## custom (55)
+## custom (56)
 
 | 이름 | 설명 | 공식 사이트 | 출처/라이선스 | `skills-lock.json` 등록 여부 |
 | --- | --- | --- | --- | --- |
@@ -46,6 +46,7 @@
 | [audit-secrets](audit-secrets/SKILL.md) | 공개 파일에 비밀값·개인정보가 노출됐는지 감사한다 (`/audit-secrets`). | — | 자체 작성 (author: silent) | 미등록 |
 | [audit-telemetry](audit-telemetry/SKILL.md) | 설치 모듈의 텔레메트리·광고 차단 설정이 빠졌는지 점검한다 (`/audit-telemetry`). | — | 자체 작성 (author: silent) | 미등록 |
 | [briefing](briefing/SKILL.md) | 아침 브리핑을 수동으로 실행한다 (`/briefing`). | — | 자체 작성 (author: silent) | 미등록 |
+| [browser-ops](browser-ops/SKILL.md) | API·CLI가 없어 웹페이지를 직접 보며 조작해야 할 때 토큰·크레딧 비용 우선순위(Aside 위임 포함)로 도구를 고르고 프롬프트·폴백·승인을 다루는 절차. | — | 자체 작성 (author: silent) | 미등록 |
 | [ci](ci/SKILL.md) | /ci 별칭 — 최근 실패한 GitHub Actions CI 로그의 핵심 원인만 짧게 요약한다. ci-debug 스킬을 따른다. | — | 자체 작성 (author: silent) | 미등록 |
 | [ci-debug](ci-debug/SKILL.md) | silent_sdk CI 실패 분석·해결 절차 (`/ci`: 최근 실패 GitHub Actions 로그 핵심 원인 요약, ci-debug: static-checks PSScriptAnalyzer·BOM·ASCII·baseline 원샷 해결). | — | 자체 작성 (author: silent) | 미등록 |
 | [commit](commit/SKILL.md) | /commit 별칭 — 지정한 묶음을 커밋·푸시하고 CI까지 확인한다. git-commit-push 스킬을 따른다. | — | 자체 작성 (author: silent) | 미등록 |
