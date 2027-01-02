@@ -11,7 +11,7 @@
 | --- | --- | --- |
 | 도메인 접두사 (닫힌 목록) | `agent-` 에이전트 실행·세션·자동화 · `ops-` 상시 장비·네트워크·보안·감시(예약, 현재 도구 없음) · `repo-` 저장소 문서·검사·생성·갱신 · `channel-` Discord/Slack 운영 · `log-` 로그(예약, 현재 도구 없음) | `agent-auto-resume`, `agent-headless`, `agent-sessions`, `agent-lounge`, `repo-doctor`, `repo-update`, `channel-ops` |
 | 단발 동작 도구 | `<verb>-<object>` 허용 | `diff-html`, `gen-llms-txt`, `list-skills` |
-| 독립 앱·외부 래퍼 | 제품·업스트림 고유명 유지 | `m11`, `m11-opentui`, `silent-hub`, `silent-log`, `codyssey`, `bank-statement-ocr`, `gmail-ci-cleanup`, `reverse-api-engineer`, `headless-duckapi`, `happy`, `wyoming-moonshine-ko` |
+| 독립 앱·외부 래퍼 | 제품·업스트림 고유명 유지 | `m11`, `m11-opentui`, `silent-hub`, `silent-log`, `message-format`, `codyssey`, `bank-statement-ocr`, `gmail-ci-cleanup`, `reverse-api-engineer`, `headless-duckapi`, `happy`, `wyoming-moonshine-ko` |
 
 - **동결 예외(legacy, 개명 금지)**: 참조가 많거나 장비 런타임·외부 명칭에 묶인 이름은 그대로 둔다 — `silent-log`, `silent-hub`, `bw-session`, `fluent-korean`, `m11`, `m11-opentui`, `diff-html`, `list-skills`, `gen-llms-txt`, `cron-watch`, `reverse-api-engineer`, `codyssey`, `decrypt-log`, `channel-ops`, `headless-duckapi`, `happy`, `agent-auto-resume`, `agent-sessions`, `agent-lounge`, `bank-statement-ocr`, `gmail-ci-cleanup`, `wyoming-moonshine-ko`, `migrate-tools-layout`, `quick-tunnel`, `ddns`, `claude-switch`.
 - **개명 보류(계획)**: 위 동결 예외 중 `ddns`·`quick-tunnel`·`claude-switch`·`cron-watch`는 각각 `ops-ddns`·`ops-quick-tunnel`·`agent-claude-switch`·`ops-cron-watch`로의 개명 검토 대상이다. 저장소 밖 장비 설정·런타임 경로(작업 스케줄러, 우분투 crontab, 장비 로컬 `agent-bridge/config.json` 등)까지 함께 바뀌어야 하므로 별도 작업으로 진행하고, 그때까지는 현재 이름을 유지한다. `tools/` 폴더별 파일 성격 정리(`tests/`·`config/` 등 하위 폴더화)는 [`TODO.md`](../TODO.md)의 열린 항목이며, 일회용 이전 도구 `migrate-tools-layout`이 그 이전을 돕는다.
@@ -22,7 +22,7 @@
 flowchart LR
     T[tools/] --> A[에이전트·자동화<br/>agent-auto-resume · agent-headless · agent-sessions · agent-lounge<br/>claude-switch · happy · channel-ops · fluent-korean<br/>reverse-api-engineer]
     T --> I[원격·인프라·보안<br/>bw-session · ddns · decrypt-log · quick-tunnel<br/>cron-watch · headless-duckapi · wyoming-moonshine-ko]
-    T --> D[저장소·문서·앱<br/>repo-doctor · repo-update · silent-log · silent-hub<br/>diff-html · gen-llms-txt · list-skills · migrate-tools-layout<br/>m11 · m11-opentui · codyssey · bank-statement-ocr · gmail-ci-cleanup]
+    T --> D[저장소·문서·앱<br/>repo-doctor · repo-update · silent-log · message-format · silent-hub<br/>diff-html · gen-llms-txt · list-skills · migrate-tools-layout<br/>m11 · m11-opentui · codyssey · bank-statement-ocr · gmail-ci-cleanup]
 ```
 
 ## 1. 에이전트·자동화
@@ -80,6 +80,7 @@ Slack 브리지는 최상위 도구가 아니라 `silent-hub`의 `agent-bridge/s
 | [repo-update](repo-update/README.md) | 로컬 변경과 충돌 없이 `origin/main`으로 최신화 |
 | [silent-hub](silent-hub/README.md) | 백그라운드 서비스 상태를 작업 표시줄 트레이로 표시 |
 | [silent-log](silent-log/README.md) | bash·PowerShell·Python·배치 공통 로그 라이브러리 |
+| [message-format](message-format/README.md) | 외부 메시지의 발신 접두사(`[Pickle] `)·오류·오프라인 포맷·분할·절단 공용 라이브러리 (`message_format.py`) |
 | [diff-html](diff-html/README.md) | `git diff`(신규 파일 포함)를 폰용 색상 HTML로 생성, 수정 보고 첨부용 |
 | [gen-llms-txt](gen-llms-txt/README.md) | 루트 `llms.txt` 목차 자동 생성·최신성 검사(`--check`) |
 | [list-skills](list-skills/README.md) | `.agents/skills` 스킬을 출처(`external`·`adapted`·`custom`)별로 조회하고 스킬 README 생성·검사 |

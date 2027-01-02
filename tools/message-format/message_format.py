@@ -1,0 +1,201 @@
+"""공용 메시지 양식 모듈.
+
+외부 채널(Discord·Slack·Telegram·MCP 채팅 등)로 나가는 메시지의 발신 접두사,
+오류·오프라인 답글, 긴 메시지 분할과 절단 정책을 한곳에 모은다.
+표준 라이브러리만 쓰며, `tools/silent-hub/`의 기존 구현은 후속 이슈에서
+이 모듈로 이관한다.
+"""
+
+from __future__ import annotations
+
+import re
+
+DEFAULT_SENDER_NAME = "Pickle"
+DEFAULT_SENDER_PREFIX = "[Pickle] "
+DEFAULT_TRUNCATION_MARKER = "\n...[truncated]"
+DEFAULT_ERROR_DETAIL_LIMIT = 300
+# 코드 펜스를 닫고 다시 열 때 드는 최대 글자 수("```\n" + "\n```").
+CODE_FENCE_RESERVE = 8
+_CODE_FENCE = "```"
+_CONTROL_RE = re.compile(r"[\x00-\x1f\x7f]")
+
+
+def sender_prefix(agent_name: str) -> str:
+    """에이전트 이름을 `[Pickle] ` 형태의 발신 접두사로 만든다."""
+    name = " ".join(str(agent_name or "").split()).strip("[] ")
+    if not name:
+        raise ValueError("agent_name must not be empty")
+    return f"[{name}] "
+
+
+def add_sender_prefix(text: str, prefix: str | None = None) -> str:
+    """외부 발신 메시지 맨 앞에 발신 접두사를 한 번만 붙인다.
+
+    - prefix를 주지 않으면 `[Pickle] `를 쓴다.
+    - prefix는 앞뒤 공백을 정리하고 뒤에 공백을 하나 맞춘다 (`[Muse]` -> `[Muse] `).
+    - 빈 본문(공백만 포함)은 접두사를 붙이지 않고 그대로 돌려준다.
+    - 이미 같은 접두사로 시작하면 중복으로 붙이지 않는다.
+    """
+    if not text or not text.strip():
+        return text or ""
+    body = text.lstrip()
+    if prefix is None:
+        normalized = DEFAULT_SENDER_PREFIX
+    else:
+        stripped = str(prefix).strip()
+        normalized = f"{stripped} " if stripped else ""
+    if not normalized:
+        return body
+    if body.startswith(normalized.rstrip()):
+        return body
+    return normalized + body
+
+
+def split_message(
+    text: str,
+    limit: int,
+    *,
+    boundary: str = "newline",
+    keep_code_fences: bool = False,
+    reserve: int = 0,
+) -> list[str]:
+    """긴 메시지를 limit(문자 수) 이하 조각으로 나눈다.
+
+    boundary:
+      - "newline": 줄바꿈에서 끊고, 없으면 limit에서 자른다.
+      - "word": 줄바꿈 → 공백 순으로 끊을 자리를 찾고, 둘 다 없으면 limit에서 자른다.
+    keep_code_fences=True면 코드 펜스가 조각 사이에서 열린 채 끝나지 않도록
+    닫고 다시 연다. 이때 reserve(기본 8)만큼 여유를 두고 자른다.
+    limit이 0 이하면 ValueError, 빈 텍스트는 빈 목록을 돌려준다.
+    """
+    if limit <= 0:
+        raise ValueError("limit must be positive")
+    if boundary not in ("newline", "word"):
+        raise ValueError(f"unknown boundary: {boundary}")
+    if reserve < 0:
+        raise ValueError("reserve must not be negative")
+    if keep_code_fences and reserve == 0:
+        reserve = CODE_FENCE_RESERVE
+    if reserve >= limit:
+        raise ValueError("reserve must be smaller than limit")
+    if not text or not text.strip():
+        return []
+
+    effective = limit - reserve
+    remaining = text
+    chunks: list[str] = []
+    while len(remaining) > effective:
+        cut = _find_cut(remaining[:effective], boundary, effective)
+        if cut is None:
+            chunks.append(remaining[:effective])
+            remaining = remaining[effective:]
+        elif boundary == "word":
+            chunks.append(remaining[:cut].rstrip())
+            remaining = remaining[cut:].lstrip("\r\n ")
+        else:
+            chunks.append(remaining[:cut])
+            remaining = remaining[cut + 1 :]
+    if remaining.strip():
+        chunks.append(remaining)
+
+    chunks = [chunk for chunk in chunks if chunk.strip()]
+    if keep_code_fences:
+        _balance_code_fences(chunks)
+    return chunks
+
+
+def _find_cut(window: str, boundary: str, width: int) -> int | None:
+    """window 안에서 끊을 위치를 돌려준다. 자를 자리가 없으면 None(강제 절단)."""
+    cut = window.rfind("\n")
+    if boundary == "newline":
+        return cut if cut > 0 else None
+    if cut < width // 2:
+        cut = window.rfind(" ")
+        if cut < width // 2:
+            return None
+    return cut if cut > 0 else None
+
+
+def _balance_code_fences(chunks: list[str]) -> None:
+    """조각 중간에서 코드 펜스가 끊기면 조각마다 펜스를 닫고 다시 연다."""
+    in_fence = False
+    for index, chunk in enumerate(chunks):
+        if in_fence:
+            chunk = _CODE_FENCE + "\n" + chunk
+        if chunk.count(_CODE_FENCE) % 2 == 1:
+            chunk = chunk + "\n" + _CODE_FENCE
+            in_fence = True
+        else:
+            in_fence = False
+        chunks[index] = chunk
+
+
+def truncate_text(
+    text: str,
+    limit: int,
+    *,
+    marker: str = DEFAULT_TRUNCATION_MARKER,
+    unit: str = "chars",
+) -> str:
+    """text가 limit을 넘으면 잘라내고 끝에 marker를 붙인다.
+
+    unit="chars"는 문자(코드포인트) 수, "bytes"는 UTF-8 바이트 수 기준이다.
+    marker는 한도에 포함하지 않는다. 바이트 경계에서 잘린 UTF-8 문자는 버려
+    유효한 문자열만 남긴다.
+    """
+    if limit <= 0:
+        raise ValueError("limit must be positive")
+    if unit == "chars":
+        if len(text) <= limit:
+            return text
+        return text[:limit] + marker
+    if unit == "bytes":
+        raw = text.encode("utf-8", errors="replace")
+        if len(raw) <= limit:
+            return text
+        return raw[:limit].decode("utf-8", errors="ignore") + marker
+    raise ValueError(f"unknown unit: {unit}")
+
+
+def format_error(
+    error: BaseException | str | None = None,
+    *,
+    sender: str = DEFAULT_SENDER_NAME,
+    model: str | None = None,
+    message_id: str | int | None = None,
+    reason: str | None = None,
+    detail_limit: int = DEFAULT_ERROR_DETAIL_LIMIT,
+) -> str:
+    """오류·오프라인 답글의 기본 한 줄 형식.
+
+    - reason이 있으면 오프라인 답글: `[kiro] offline (model=kiro, reason=timeout)`
+    - 없으면 오류 요약: `[Pickle] error: TimeoutError: timed out (model=..., msg=123)`
+    예외 본문은 제어문자·줄바꿈을 공백으로 정리하고 detail_limit자로 줄인다.
+    """
+    name = " ".join(str(sender or "").split()).strip("[] ") or DEFAULT_SENDER_NAME
+    model_part = f"model={model}" if model not in (None, "") else ""
+    if reason:
+        meta = [part for part in (model_part, f"reason={reason}") if part]
+        return f"[{name}] offline ({', '.join(meta)})"
+    if detail_limit <= 0:
+        raise ValueError("detail_limit must be positive")
+    meta = [model_part] if model_part else []
+    if message_id not in (None, ""):
+        meta.append(f"msg={message_id}")
+    suffix = f" ({', '.join(meta)})" if meta else ""
+    error_type = type(error).__name__ if isinstance(error, BaseException) else "Error"
+    detail = _one_line(error)
+    if len(detail) > detail_limit:
+        detail = detail[:detail_limit].rstrip() + "..."
+    head = f"[{name}] error: {error_type}"
+    if detail:
+        head += f": {detail}"
+    return head + suffix
+
+
+def _one_line(value: object) -> str:
+    """값을 제어문자 없는 한 줄 문자열로 정리한다."""
+    if value is None:
+        return ""
+    cleaned = _CONTROL_RE.sub(" ", str(value))
+    return " ".join(cleaned.split())
