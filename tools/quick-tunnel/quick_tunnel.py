@@ -17,6 +17,7 @@ release binary is downloaded once into a per-user cache directory.
 Telemetry: cloudflared has no opt-out switch for quick tunnels; auto
 update is disabled with --no-autoupdate and no account is used.
 """
+# silent-log-exception: CLI stdout prints the tunnel URL and log lines; the file log is written by log().
 
 import argparse
 import functools
@@ -45,7 +46,7 @@ def log(level, msg):
             log_path.replace(str(log_path) + ".1")
         with log_path.open("a", encoding="utf-8") as fh:
             fh.write(f"level={level} msg={msg!r}\n")
-    except OSError:
+    except OSError:  # 파일 로그 쓰기 실패가 터널을 막지 않는다.
         pass
 
 

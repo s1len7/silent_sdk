@@ -67,7 +67,11 @@ def load_sessions():
     try:
         data = json.loads(SESSIONS_FILE.read_text())
         return data if isinstance(data, dict) else {}
-    except Exception:
+    except FileNotFoundError:
+        return {}
+    except (OSError, ValueError) as exc:
+        # 세션 파일이 깨졌거나 읽을 수 없으면 빈 세션으로 계속하되 원인은 남긴다.
+        log("warn", f"sessions load failed: {exc}")
         return {}
 
 
@@ -260,7 +264,7 @@ def valid_log_payload(body):
         iv = base64.b64decode(lines[2], validate=True)
         cipher = base64.b64decode(lines[3], validate=True)
         mac = base64.b64decode(lines[4], validate=True) if len(lines) == 5 else b""
-    except Exception:
+    except Exception:  # noqa: BLE001 - 잘못된 base64는 형식 검증 실패(False)로 돌려준다.
         return False
     # NAS RSA key is 3072-bit, so the wrapped AES key is 384 bytes.
     if len(lines) == 5 and len(mac) != 32:
@@ -544,7 +548,8 @@ class Handler(BaseHTTPRequestHandler):
             body = self.rfile.read(length)
             try:
                 pin = str(json.loads(body or b"{}").get("pin", ""))
-            except Exception:
+            except (ValueError, TypeError, AttributeError) as exc:
+                log("warn", f"login body parse failed: {exc}")
                 pin = ""
             if valid_totp(pin):
                 ATTEMPTS.pop(ip, None)
@@ -580,7 +585,10 @@ class Handler(BaseHTTPRequestHandler):
             body = self.rfile.read(length)
             try:
                 req = json.loads(body or b"{}")
-            except Exception:
+            except (ValueError, UnicodeDecodeError) as exc:
+                log("warn", f"session body parse failed: {exc}")
+                req = {}
+            if not isinstance(req, dict):
                 req = {}
             code = str(req.get("code", ""))
             if not re.fullmatch(r"[A-Za-z0-9_-]{16,64}", code):
@@ -715,7 +723,8 @@ class Handler(BaseHTTPRequestHandler):
         if parsed.path == "/api/messages":
             try:
                 item = json.loads(body or b"{}")
-            except Exception:
+            except (ValueError, UnicodeDecodeError) as exc:
+                log("warn", f"message body parse failed: {exc}")
                 return self.reply(400, "bad json", "text/plain")
             if not isinstance(item, dict):
                 return self.reply(400, "bad json", "text/plain")

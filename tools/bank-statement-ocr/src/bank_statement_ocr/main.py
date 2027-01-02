@@ -403,7 +403,8 @@ def _model_info(
 
         version = str(pytesseract.get_tesseract_version())
         info.append(("Tesseract 버전", version.splitlines()[0]))
-    except Exception:  # noqa: BLE001
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("Tesseract version unavailable: %s", exc)
         info.append(("Tesseract 버전", "unavailable"))
     try:
         from .ocr.tesseract_adapter import find_tesseract
@@ -413,8 +414,8 @@ def _model_info(
             [exe, "--version"], capture_output=True, text=True, timeout=10, check=False
         ).stdout
         info.append(("tesseract.exe", output.splitlines()[0] if output else "unavailable"))
-    except Exception:  # noqa: BLE001
-        pass
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("Tesseract executable version unavailable: %s", exc)
     return info
 
 

@@ -467,5 +467,58 @@ class OpenSourceAttributionTest(unittest.TestCase):
             self.assertNotIn(forbidden, source)
 
 
+class FailureVisibilityTest(HarTestCase):
+    def test_clean_run_reports_no_engine_warnings(self) -> None:
+        report = self.analyze_entries([_entry("GET", "https://api.example.test/ok")])
+        self.assertEqual([], report["engine"]["warnings"])
+
+    def test_response_decode_failure_is_reported_in_engine_warnings(self) -> None:
+        entry = _entry("GET", "https://api.example.test/gzip")
+        entry["response"]["content"] = {
+            "size": 12,
+            "mimeType": "application/gzip",
+            "text": "not-a-gzip-blob",
+            "encoding": "base64",
+        }
+        report = self.analyze_entries([entry])
+        warnings = report["engine"]["warnings"]
+        self.assertEqual(len(warnings), 1)
+        self.assertIn("entry 0: response content decode failed", warnings[0])
+        rendered = ah.render_text(report)
+        self.assertIn("[처리 경고] 1건", rendered)
+        self.assertIn(warnings[0], rendered)
+
+    def test_malformed_secrule_statement_is_recorded_as_skipped(self) -> None:
+        crs_dir = self.tmp_path / "crs"
+        crs_dir.mkdir()
+        for index, name in enumerate(ah.CRS_RULE_FILES):
+            text = "SecRule ARGS broken-statement" if index == 0 else ""
+            (crs_dir / name).write_text(text, encoding="utf-8")
+        rules, meta = ah.load_crs_rules(crs_dir)
+        self.assertEqual([], rules)
+        reasons = [item["reason"] for item in meta["skipped"]]
+        self.assertTrue(any(reason.startswith("unparseable SecRule statement") for reason in reasons))
+
+    def test_unsupported_allowlist_regex_is_recorded_in_gitleaks_skipped(self) -> None:
+        config = self.tmp_path / "gitleaks.toml"
+        config.write_text(
+            'title = "synthetic"\n'
+            "[[rules]]\n"
+            'id = "synthetic-rule"\n'
+            'description = "synthetic rule"\n'
+            'regex = "secret-[0-9]+"\n'
+            "[[rules.allowlists]]\n"
+            'regexes = ["("]\n',
+            encoding="utf-8",
+        )
+        rules, meta = ah.load_gitleaks_rules(config)
+        self.assertEqual(["synthetic-rule"], [rule.rule_id for rule in rules])
+        self.assertEqual(
+            "synthetic-rule",
+            next(item["rule_id"] for item in meta["skipped"]
+                 if item["reason"].startswith("allowlist regex unsupported")),
+        )
+
+
 if __name__ == "__main__":
     unittest.main()

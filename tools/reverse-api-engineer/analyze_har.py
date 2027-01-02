@@ -373,6 +373,11 @@ def load_crs_rules(crs_dir: Path) -> tuple[list[CrsRule], dict[str, Any]]:
         for statement in _join_continuation_lines(text):
             parsed = _parse_secrule(statement)
             if parsed is None:
+                if statement.startswith("SecRule "):
+                    skipped.append({
+                        "rule_id": "(unparsed)",
+                        "reason": f"unparseable SecRule statement: {statement[:80]}",
+                    })
                 continue
             variables, operator, actions_text = parsed
             actions = _parse_actions(actions_text)
@@ -507,7 +512,11 @@ def load_gitleaks_rules(config_path: Path) -> tuple[list[GitleaksRule], dict[str
                     with warnings.catch_warnings():
                         warnings.simplefilter("ignore", FutureWarning)
                         allowlist_regexes.append(re.compile(_normalize_pcre(allow_re)))
-                except re.error:
+                except re.error as exc:
+                    skipped.append({
+                        "rule_id": rule_id,
+                        "reason": f"allowlist regex unsupported: {exc}",
+                    })
                     continue
             stopwords.extend(str(word).lower() for word in allow.get("stopwords", []) or [])
         rules.append(
@@ -682,7 +691,7 @@ def _select_variables(
     return filtered
 
 
-def _load_entries(har_path: Path) -> tuple[list[EntryContext], dict[str, Any]]:
+def _load_entries(har_path: Path) -> tuple[list[EntryContext], dict[str, Any], list[str]]:
     try:
         raw_text = har_path.read_text(encoding="utf-8")
     except OSError as exc:
@@ -703,6 +712,7 @@ def _load_entries(har_path: Path) -> tuple[list[EntryContext], dict[str, Any]]:
         raise HarAnalyzerError("invalid HAR: log.entries must be an array")
 
     entries: list[EntryContext] = []
+    entry_warnings: list[str] = []
     for index, entry in enumerate(entries_raw):
         if not isinstance(entry, dict):
             raise HarAnalyzerError(f"invalid HAR: entry {index} must be an object")
@@ -732,7 +742,11 @@ def _load_entries(har_path: Path) -> tuple[list[EntryContext], dict[str, Any]]:
                     if str(content.get("mimeType", "")).lower() == "application/gzip":
                         decoded = gzip.decompress(decoded)
                     response_body = decoded.decode("utf-8", errors="replace")
-                except (binascii.Error, OSError, ValueError):
+                except (binascii.Error, OSError, ValueError) as exc:
+                    entry_warnings.append(
+                        f"entry {index}: response content decode failed "
+                        f"({type(exc).__name__}: {exc})"
+                    )
                     response_body = ""
         elif content.get("text") is None and isinstance(content.get("size"), int) and content["size"] > 0:
             response_body = ""
@@ -767,7 +781,7 @@ def _load_entries(har_path: Path) -> tuple[list[EntryContext], dict[str, Any]]:
             )
         )
 
-    return entries, log
+    return entries, log, entry_warnings
 
 
 # ---------------------------------------------------------------------------
@@ -1235,7 +1249,7 @@ def analyze_har_file(
 ) -> dict[str, Any]:
     crs_rules, crs_meta = load_crs_rules(crs_dir)
     gitleaks_rules, gitleaks_meta = load_gitleaks_rules(gitleaks_config)
-    entries, _ = _load_entries(har_path)
+    entries, _, entry_warnings = _load_entries(har_path)
 
     detections: list[dict[str, Any]] = []
     for entry in entries:
@@ -1261,6 +1275,7 @@ def analyze_har_file(
             "network_calls": 0,
             "crs": crs_meta,
             "gitleaks": gitleaks_meta,
+            "warnings": entry_warnings,
         },
     }
 
@@ -1321,6 +1336,10 @@ def render_text(report: dict[str, Any]) -> str:
             f"건너뜀 {engine['gitleaks']['rules_skipped']}개",
         ]
     )
+    engine_warnings = engine.get("warnings") or []
+    if engine_warnings:
+        lines.extend(["", f"[처리 경고] {len(engine_warnings)}건"])
+        lines.extend(f"- {warning}" for warning in engine_warnings)
     return "\n".join(lines)
 
 

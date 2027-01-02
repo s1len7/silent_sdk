@@ -210,8 +210,9 @@ def telegram_credentials():
             cfg = telegram_bridge.load_config(env_file=token_path)
             if cfg["token"] and cfg["chat_id"]:
                 return cfg["token"], cfg["chat_id"]
-        except Exception:
-            pass
+        except Exception as exc:
+            log("warn", "Telegram bridge credential load failed; falling back to env/file",
+                error_type=type(exc).__name__)
     token = os.environ.get("TELEGRAM_BOT_TOKEN")
     chat_id = os.environ.get("TELEGRAM_CHAT_ID")
     if not token or not chat_id:
@@ -223,8 +224,8 @@ def telegram_credentials():
                     values[key.strip()] = value.strip()
             token = token or values.get("TELEGRAM_BOT_TOKEN")
             chat_id = chat_id or values.get("TELEGRAM_CHAT_ID")
-        except OSError:
-            pass
+        except OSError as exc:
+            log("warn", "Telegram env file read failed", error_type=type(exc).__name__)
     if not token or not chat_id:
         raise RuntimeError("Telegram credentials are not configured")
     return token, chat_id

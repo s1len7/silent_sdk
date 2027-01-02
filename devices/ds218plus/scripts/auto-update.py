@@ -141,7 +141,8 @@ def healthy(name, cfg, force_fail=False):
                                              headers={"Host": cfg["health_host"]})
                 code = urllib.request.urlopen(req, timeout=10).status
                 ok = code < 400
-            except Exception:
+            except Exception as exc:
+                log("warn", "health_check_failed", url=cfg["health_url"], error=repr(exc))
                 ok = False
         if ok and not force_fail:
             return True
@@ -153,8 +154,12 @@ def healthy(name, cfg, force_fail=False):
 
 def load_state():
     try:
-        return json.load(open(STATE_FILE))
-    except Exception:
+        with open(STATE_FILE, encoding="utf-8") as fh:
+            return json.load(fh)
+    except FileNotFoundError:
+        return {}
+    except (OSError, ValueError) as exc:
+        log("warn", "state_load_failed", path=STATE_FILE, error=repr(exc))
         return {}
 
 

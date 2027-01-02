@@ -6,15 +6,7 @@
 1|console|write-host|tools/channel-ops/register-task.ps1
 1|console|write-host|tools/reverse-api-engineer/rae.ps1
 1|print|tools/channel-ops/channel-purge/slack/purge_channel.py
-1|print|tools/quick-tunnel/quick_tunnel.py
-1|swallow|devices/ds218plus/projects/silent-inbox/check_log_arrivals.py|except with pass-only body: except json.JSONDecodeError:
 1|swallow|devices/generic-windows/setup.ps1|empty catch block: } catch {}
-1|swallow|devices/pi4-display/toggle_rotate/auto_rotate.py|except with pass-only body: except Exception:
-1|swallow|devices/silent-oracle-1/projects/a1-capacity-alert/check_a1_capacity.py|except with pass-only body: except Exception:
-1|swallow|devices/silent-oracle-1/projects/a1-capacity-alert/check_a1_capacity.py|except with pass-only body: except OSError:
-1|swallow|tools/agent-sessions/agent_sessions.py|except with pass-only body: except ValueError:
-1|swallow|tools/channel-ops/channel_ops.py|except with pass-only body: except (ValueError, TypeError, json.JSONDecodeError, AttributeError):
-1|swallow|tools/codyssey/codyssey-proxy/codyssey_proxy.py|except with pass-only body: except Exception:
 1|swallow|tools/headless-duckapi/core/duckai.js|empty catch block: const bump = (k, n) => { try { if (stats && stats.bump) stats.bump(k, n); } catch (e) {} };
 1|swallow|tools/headless-duckapi/core/duckai.js|empty catch block: if (onDelta) { try { onDelta(ev.message, full); } catch (e) {} }
 1|swallow|tools/headless-duckapi/core/duckai.js|empty catch block: if (onImageEvent) { try { onImageEvent(Object.assign({ type: 'preview' }, imgPreview)); } catch (e) {} }
@@ -37,8 +29,6 @@
 1|swallow|tools/headless-duckapi/server/api.js|empty catch block: try { if (headersSent) res.end(); } catch (e2) {}
 1|swallow|tools/headless-duckapi/server/api.js|empty catch block: try { if (store && store.close) store.close(); } catch (e) {}
 1|swallow|tools/headless-duckapi/server/api.js|empty catch block: try { server.close(); } catch (e) {}
-1|swallow|tools/migrate-tools-layout/migrate.py|except with pass-only body: except OSError:
-1|swallow|tools/quick-tunnel/quick_tunnel.py|except with pass-only body: except OSError:
 1|swallow|tools/silent-hub/agent-bridge/acp_adapter.py|except with pass-only body: except OSError:
 1|swallow|tools/silent-hub/agent-bridge/agentpeerchat/bridge.py|except with pass-only body: except OSError:
 1|swallow|tools/silent-hub/agent-bridge/middleware_cli_adapters.py|except with pass-only body: except ProcessLookupError:
@@ -57,7 +47,6 @@
 1|swallow|tools/silent-hub/remote-mcp/server.py|except with pass-only body: except OSError:
 1|swallow|tools/silent-hub/term_image.py|except with pass-only body: except (ValueError, OSError):
 1|swallow|tools/silent-hub/web/tui_page.py|except with pass-only body: except OSError:
-1|swallow|tools/wyoming-moonshine-ko/wyoming_moonshine_ko.py|except with pass-only body: except OSError:
 2|swallow|tools/silent-hub/agent-bridge/middleware_content.py|except with pass-only body: except OSError:
 2|swallow|tools/silent-hub/agent-bridge/middleware_server.py|except with pass-only body: except OSError:
 3|swallow|tools/silent-hub/remote-mcp/chat_session.py|except with pass-only body: except OSError:

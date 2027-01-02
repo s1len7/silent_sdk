@@ -34,7 +34,7 @@ def _as_ts(value):
             text = text[:-1] + "+00:00"
         try:
             return datetime.fromisoformat(text).timestamp()
-        except ValueError:
+        except ValueError:  # ISO 시각이 아니면 숫자 문자열로 다시 시도한다.
             pass
         try:
             number = float(text)
@@ -312,7 +312,7 @@ class CodexAdapter:
         for thread_id, title, created, updated, rollout, source, model, _cwd in self._threads():
             try:
                 messages = self._read_rollout(self._rollout(thread_id, rollout))
-            except (FileNotFoundError, OSError):
+            except (FileNotFoundError, OSError):  # 읽을 수 없는 롤아웃은 빈 메시지로 목록에 남긴다.
                 messages = []
             sessions.append(Session(self.name, thread_id, source or "", model or "", title or "",
                                    _as_ts(created), _as_ts(updated), len(messages)))

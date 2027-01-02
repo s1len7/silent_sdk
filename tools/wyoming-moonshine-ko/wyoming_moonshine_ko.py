@@ -131,7 +131,7 @@ def main():
                 log_path.replace(str(log_path) + ".1")
             with log_path.open("a", encoding="utf-8") as fh:
                 fh.write(f"Ready: {MODEL_NAME} on {args.port}\n")
-        except OSError:
+        except OSError:  # 로그 파일 쓰기 실패가 STT 서버를 막지 않는다.
             pass
         server.serve_forever()
 
