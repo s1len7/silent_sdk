@@ -593,6 +593,76 @@ def caption_voice_active(now=None, base_dir=None):
     return bool(record and record.get("stage") in CAPTION_VOICE_PRIORITY_STAGES)
 
 
+# --- MCP 세션 이벤트(연결·해제) 알림 공유 계약 -------------------------------
+# remote-mcp가 tmp/mcp-session-event.json에 단조 증가 seq와 마스킹된 문구를 원자적으로
+# 쓰고, 윈도우 트레이(tray-status.ps1)가 1초 폴링으로 새 seq만 읽어 정본
+# Show-TrayNotice(로그+풍선, Windows 알림음)로 한 번 알린다. 연결됨↔연결 해제 전환에만
+# 쓰고, tools/call이나 1초 경과 시간 갱신 틱은 이 파일을 쓰지 않는다.
+MCP_SESSION_EVENT_FILENAME = "mcp-session-event.json"
+MCP_SESSION_EVENT_KINDS = ("connected", "disconnected")
+
+
+def mcp_session_event_path(base_dir=None):
+    """Return the shared MCP session event path (repo tmp/mcp-session-event.json)."""
+    base = base_dir or _core().HERE
+    return Path(os.path.normpath(os.path.join(base, "..", "..", "tmp", MCP_SESSION_EVENT_FILENAME)))
+
+
+def read_mcp_session_event(base_dir=None):
+    """마지막 MCP 세션 이벤트(seq·kind·text·ts)를 돌려준다. 없거나 모양이 틀리면 None."""
+    try:
+        raw = json.loads(mcp_session_event_path(base_dir).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if not isinstance(raw, dict):
+        return None
+    seq = raw.get("seq")
+    if isinstance(seq, bool) or not isinstance(seq, int) or seq <= 0:
+        return None
+    kind = str(raw.get("kind") or "").strip()
+    if kind not in MCP_SESSION_EVENT_KINDS:
+        return None
+    text = normalize_caption_text(raw.get("text"))
+    if not text:
+        return None
+    record = {"seq": seq, "kind": kind, "text": clip_caption_text(text)}
+    try:
+        ts = float(raw.get("ts"))
+    except (TypeError, ValueError):
+        ts = None
+    if ts is not None and math.isfinite(ts):
+        record["ts"] = ts
+    return record
+
+
+def write_mcp_session_event(kind, text, seq=None, now=None, base_dir=None):
+    """MCP 세션 이벤트를 tmp/mcp-session-event.json에 원자적으로 쓴다.
+
+    kind는 connected/disconnected만 허용한다. seq를 주지 않으면 기존 파일의 seq+1을 쓴다.
+    문구는 캡션과 같은 규칙(제어문자 정리·최대 길이)으로만 저장하고 토큰·인증 헤더는 넣지 않는다.
+    """
+    kind = str(kind or "").strip()
+    if kind not in MCP_SESSION_EVENT_KINDS:
+        raise ValueError(f"unsupported MCP session event kind: {kind!r}")
+    body = clip_caption_text(text)
+    if not body:
+        return None
+    now = time.time() if now is None else float(now)
+    if seq is None:
+        current = read_mcp_session_event(base_dir)
+        seq = (int(current["seq"]) if current else 0) + 1
+    seq = int(seq)
+    if seq <= 0:
+        seq = 1
+    record = {"seq": seq, "kind": kind, "text": body, "ts": now}
+    path = mcp_session_event_path(base_dir)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(f"{path.name}.{os.getpid()}.tmp")
+    tmp.write_text(json.dumps(record, ensure_ascii=False) + "\n", encoding="utf-8")
+    os.replace(tmp, path)
+    return record
+
+
 def voice_diagnostics_line(now=None, base_dir=None):
     """진단 한 줄. 기록이 없으면 그 사실을 그대로 말한다."""
     d = read_voice_diagnostics(base_dir)

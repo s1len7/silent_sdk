@@ -1,5 +1,6 @@
 """공용 캡션 윈도우 헬퍼(core_voice.py) 테스트: PID 파일·하트비트 재사용·OS 분기."""
 
+import json
 import os
 import subprocess
 import sys
@@ -207,6 +208,68 @@ class CaptionWindowHelperTest(unittest.TestCase):
         self.assertIn("voice-caption.pid", ps1)
         self.assertIn("--parent-pid", posix)
         self.assertIn("root.after(", posix)
+
+
+class McpSessionEventStoreTest(unittest.TestCase):
+    """tmp/mcp-session-event.json 공유 계약: 경로·seq 증가·검증·정규화."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = Path(self.tmp.name)
+        self.tray = self.root / "tools" / "silent-hub"
+        self.tray.mkdir(parents=True)
+        self.event_path = self.root / "tmp" / "mcp-session-event.json"
+
+    def test_path_and_seq_increment_roundtrip(self):
+        self.assertEqual(core.mcp_session_event_path(self.tray), self.event_path)
+        self.assertEqual(core.MCP_SESSION_EVENT_FILENAME, "mcp-session-event.json")
+        self.assertEqual(core.MCP_SESSION_EVENT_KINDS, ("connected", "disconnected"))
+        first = core.write_mcp_session_event(
+            "connected", "Pickle MCP 연결됨 · 로컬 127.0.0.1 · 0s", now=1000.0, base_dir=self.tray
+        )
+        self.assertEqual(first["seq"], 1)
+        second = core.write_mcp_session_event(
+            "disconnected", "Pickle MCP 연결 해제 · 로컬 127.0.0.1 · 3m 20s", now=1200.0, base_dir=self.tray
+        )
+        self.assertEqual(second["seq"], 2)
+        self.assertEqual(
+            core.read_mcp_session_event(self.tray),
+            {
+                "seq": 2,
+                "kind": "disconnected",
+                "text": "Pickle MCP 연결 해제 · 로컬 127.0.0.1 · 3m 20s",
+                "ts": 1200.0,
+            },
+        )
+
+    def test_validation_and_text_normalization(self):
+        with self.assertRaises(ValueError):
+            core.write_mcp_session_event("running", "x", base_dir=self.tray)
+        self.assertIsNone(core.write_mcp_session_event("connected", " \n\t ", base_dir=self.tray))
+        record = core.write_mcp_session_event(
+            "connected", "line1\nline2\x07" + "가" * 80, base_dir=self.tray
+        )
+        self.assertNotIn("\n", record["text"])
+        self.assertNotIn("\x07", record["text"])
+        self.assertEqual(len(record["text"]), core.CAPTION_MAX_CHARS)
+        self.assertEqual(core.read_mcp_session_event(self.tray)["seq"], 1)
+
+    def test_corrupt_or_invalid_file_reads_as_none(self):
+        self.event_path.parent.mkdir(parents=True, exist_ok=True)
+        self.event_path.write_text("{bad", encoding="utf-8")
+        self.assertIsNone(core.read_mcp_session_event(self.tray))
+        self.event_path.write_text(json.dumps({"seq": 0, "kind": "connected", "text": "x"}), encoding="utf-8")
+        self.assertIsNone(core.read_mcp_session_event(self.tray))
+        self.event_path.write_text(json.dumps({"seq": 3, "kind": "running", "text": "x"}), encoding="utf-8")
+        self.assertIsNone(core.read_mcp_session_event(self.tray))
+        self.event_path.write_text(json.dumps({"seq": 3, "kind": "connected", "text": " "}), encoding="utf-8")
+        self.assertIsNone(core.read_mcp_session_event(self.tray))
+
+    def test_core_reexports_event_contract(self):
+        for name in ("MCP_SESSION_EVENT_FILENAME", "MCP_SESSION_EVENT_KINDS",
+                     "mcp_session_event_path", "read_mcp_session_event", "write_mcp_session_event"):
+            self.assertTrue(hasattr(core, name), name)
 
 
 if __name__ == "__main__":

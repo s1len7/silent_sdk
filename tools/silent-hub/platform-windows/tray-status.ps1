@@ -1156,6 +1156,16 @@ foreach ($evt in '__InstanceCreationEvent', '__InstanceDeletionEvent') {
     $watchers += $watcher
 }
 
+# MCP 연결/해제 알림 기준선: 트레이가 시작될 때 이미 있던 이벤트(seq)는 다시 울리지 않는다.
+$script:mcpSessionEventPath = Join-Path $repoRoot 'tmp\mcp-session-event.json'
+$script:lastMcpSessionEventSeq = [int64]0
+try {
+    if (Test-Path -LiteralPath $script:mcpSessionEventPath) {
+        $mcpEventSeed = Get-Content -LiteralPath $script:mcpSessionEventPath -Raw -Encoding UTF8 -ErrorAction Stop | ConvertFrom-Json
+        $script:lastMcpSessionEventSeq = [int64]$mcpEventSeed.seq
+    }
+} catch { Write-Verbose $_.Exception.Message }
+
 $timer = New-Object System.Windows.Forms.Timer
 $timer.Interval = 1000
 $script:elapsed = 0
@@ -1171,6 +1181,7 @@ $timer.Add_Tick({
             return
         }
         Invoke-TrayNoticeQueue
+        Invoke-McpSessionNotice
         $script:elapsed++
         $poll = Get-PollInterval
         if ($poll -gt 0 -and $script:elapsed -ge $poll) {
@@ -1259,6 +1270,28 @@ function Invoke-TrayNoticeQueue {
         } finally {
             Remove-Item -LiteralPath $processing -Force -ErrorAction SilentlyContinue
         }
+    } catch { Write-Verbose $_.Exception.Message }
+}
+
+function Invoke-McpSessionNotice {
+    # remote-mcp가 tmp\mcp-session-event.json에 남긴 MCP 연결/해제 이벤트를 읽어
+    # 새 seq일 때만 정본 Show-TrayNotice(로그+풍선, Windows 알림음)로 한 번 알린다.
+    # tools/call 실행이나 1초 경과 시간 갱신은 이 파일을 쓰지 않아 소리가 나지 않는다.
+    try {
+        if (-not (Test-Path -LiteralPath $script:mcpSessionEventPath)) { return }
+        $raw = Get-Content -LiteralPath $script:mcpSessionEventPath -Raw -Encoding UTF8 -ErrorAction Stop | ConvertFrom-Json
+        $seq = [int64]$raw.seq
+        if ($seq -le 0) { return }
+        if ($seq -le $script:lastMcpSessionEventSeq) {
+            if ($seq -lt $script:lastMcpSessionEventSeq) { $script:lastMcpSessionEventSeq = $seq }
+            return
+        }
+        $script:lastMcpSessionEventSeq = $seq
+        $kind = [string]$raw.kind
+        $text = ([string]$raw.text).Trim()
+        if ($kind -ne 'connected' -and $kind -ne 'disconnected') { return }
+        if (-not $text) { return }
+        Show-TrayNotice -Text $text -TipIcon 'Info'
     } catch { Write-Verbose $_.Exception.Message }
 }
 

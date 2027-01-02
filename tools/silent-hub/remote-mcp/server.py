@@ -609,9 +609,11 @@ def make_handler(
             client = _mcp_client_label(handler_self, session_id, raw_name)
             source = _caption_source(handler_self)
             now = caption.now()
+            session_known = bool(clients.session_info(session_id))
             clients.remember(session_id, client, connected_at=now, source=source)
             since = clients.connected_since(session_id)
-            caption.connected(client, source=source, since=since)
+            # 새 세션의 첫 initialize만 연결 알림을 띄운다(같은 세션의 반복 initialize는 조용히).
+            caption.connected(client, source=source, since=since, notify=not session_known)
             send_rpc(
                 {
                     "protocolVersion": "2025-03-26",
@@ -811,7 +813,13 @@ def make_handler(
                     client = _mcp_client_label(self, session_id)
                     session_info = clients.session_info(session_id)
                     source = _caption_source(self) or session_info.get("source", "")
-                    caption.disconnected(client, source=source, since=session_info.get("connected_at"))
+                    # 초기화로 알고 있던 세션의 종료만 해제 알림을 띄운다(모르는 세션·반복 DELETE는 조용히).
+                    caption.disconnected(
+                        client,
+                        source=source,
+                        since=session_info.get("connected_at"),
+                        notify=bool(session_info),
+                    )
                     clients.forget(session_id)
                 self.send_response(204)
                 self.send_header("Content-Length", "0")
