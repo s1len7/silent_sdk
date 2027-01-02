@@ -20,7 +20,7 @@ $ErrorActionPreference = 'Stop'
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..')).Path
 $repoRoot = $repo
 . (Join-Path $repoRoot 'tools\bw-session\bw-session.ps1')
-. (Join-Path $repoRoot 'devices\_shared\lib-python.ps1')
+. (Join-Path $repoRoot 'tools\shared\lib-python.ps1')
 $session = $env:BW_SESSION
 if (-not $session) { $session = Read-BwSession }
 if (-not $session -or -not (Test-BwSession $session)) {

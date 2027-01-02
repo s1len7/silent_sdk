@@ -9,7 +9,7 @@
 # bound by the relay is the permission boundary.
 
 $ErrorActionPreference = 'Stop'
-. (Join-Path $PSScriptRoot '..\..\..\devices\_shared\lib-autostart.ps1')
+. (Join-Path $PSScriptRoot '..\..\..\tools\shared\lib-autostart.ps1')
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 $repoRoot = Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $PSScriptRoot))
 . (Join-Path $repoRoot 'tools\silent-log\silent-log.ps1')

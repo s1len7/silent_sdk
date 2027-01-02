@@ -110,7 +110,7 @@ modules=(
     setup_openclaw_telegram
     setup_tailscale
 )
-source "$repo/devices/_shared/run_modules.sh"
+source "$repo/tools/shared/run_modules.sh"
 run_modules "$vm_dir" scripts 24 "${modules[@]}"
 
 # 실패한 모듈이 있으면 종료 코드 1 (자동화가 성공 여부를 판단할 수 있게)

@@ -18,7 +18,7 @@ param(
     [switch]$UserSession
 )
 $ErrorActionPreference = 'Stop'
-. (Join-Path $PSScriptRoot '..\..\devices\_shared\lib-autostart.ps1')
+. (Join-Path $PSScriptRoot '..\..\tools\shared\lib-autostart.ps1')
 . (Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) 'tools\silent-log\silent-log.ps1')
 # 기본은 일회성이다: -Start 여부와 관계없이 끝나면 스스로 지운다.
 # 상시 작업만 -KeepTask를 명시한다. 찌꺼기는 만드는 쪽에서 막는다.

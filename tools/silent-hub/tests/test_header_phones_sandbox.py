@@ -324,7 +324,7 @@ class SandboxStartTest(unittest.TestCase):
             encoding="utf-8-sig")
         sandbox = (root / "devices" / "desktop" / "scripts" / "setup-sandbox.ps1").read_text(
             encoding="utf-8-sig")
-        lib = (root / "devices" / "_shared" / "lib-autostart.ps1").read_text(
+        lib = (root / "tools" / "shared" / "lib-autostart.ps1").read_text(
             encoding="utf-8-sig")
         # 공용 헬퍼 하나가 FR→FA ACE 교체를 맡고 두 셋업이 같은 헬퍼를 쓴다
         self.assertIn("function Grant-AutostartTaskAccess", lib)

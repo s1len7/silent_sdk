@@ -20,8 +20,8 @@ if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
 }
 
 $ErrorActionPreference = 'Stop'
-. (Join-Path $PSScriptRoot '..\..\_shared\lib-autostart.ps1')
-$pathVerifyLib = Join-Path $PSScriptRoot '..\..\_shared\lib-path-verify.ps1'
+. (Join-Path $PSScriptRoot '..\..\..\tools\shared\lib-autostart.ps1')
+$pathVerifyLib = Join-Path $PSScriptRoot '..\..\..\tools\shared\lib-path-verify.ps1'
 if (Test-Path -LiteralPath $pathVerifyLib) { . $pathVerifyLib }
 else { function Test-FreshCommandPath([string]$Command) { Write-LogConsole 'setup-opencode' "PATH verification skipped: $pathVerifyLib not found" } }
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12

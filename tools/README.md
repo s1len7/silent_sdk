@@ -12,6 +12,7 @@
 | 도메인 접두사 (닫힌 목록) | `agent-` 에이전트 실행·세션·자동화 · `ops-` 상시 장비·네트워크·보안·감시(예약, 현재 도구 없음) · `repo-` 저장소 문서·검사·생성·갱신 · `channel-` Discord/Slack 운영 · `log-` 로그(예약, 현재 도구 없음) | `agent-auto-resume`, `agent-headless`, `agent-sessions`, `agent-lounge`, `repo-doctor`, `repo-update`, `channel-ops` |
 | 단발 동작 도구 | `<verb>-<object>` 허용 | `diff-html`, `gen-llms-txt`, `list-skills` |
 | 독립 앱·외부 래퍼 | 제품·업스트림 고유명 유지 | `m11`, `m11-opentui`, `silent-hub`, `silent-log`, `message-format`, `codyssey`, `bank-statement-ocr`, `gmail-ci-cleanup`, `reverse-api-engineer`, `headless-duckapi`, `happy`, `wyoming-moonshine-ko` |
+| 공용 라이브러리 | 장비·도구 스크립트가 `source`/dot-source하는 공용 헬퍼 폴더. 도구가 아니라 라이브러리라 개명·도구 분류 대상에서 제외 | `claude-hooks`, `shared` |
 
 - **동결 예외(legacy, 개명 금지)**: 참조가 많거나 장비 런타임·외부 명칭에 묶인 이름은 그대로 둔다 — `silent-log`, `silent-hub`, `bw-session`, `fluent-korean`, `m11`, `m11-opentui`, `diff-html`, `list-skills`, `gen-llms-txt`, `cron-watch`, `reverse-api-engineer`, `codyssey`, `decrypt-log`, `channel-ops`, `headless-duckapi`, `happy`, `agent-auto-resume`, `agent-sessions`, `agent-lounge`, `bank-statement-ocr`, `gmail-ci-cleanup`, `wyoming-moonshine-ko`, `migrate-tools-layout`, `quick-tunnel`, `ddns`, `claude-switch`.
 - **개명 보류(계획)**: 위 동결 예외 중 `ddns`·`quick-tunnel`·`claude-switch`·`cron-watch`는 각각 `ops-ddns`·`ops-quick-tunnel`·`agent-claude-switch`·`ops-cron-watch`로의 개명 검토 대상이다. 저장소 밖 장비 설정·런타임 경로(작업 스케줄러, 우분투 crontab, 장비 로컬 `agent-bridge/config.json` 등)까지 함께 바뀌어야 하므로 별도 작업으로 진행하고, 그때까지는 현재 이름을 유지한다. `tools/` 폴더별 파일 성격 정리(`tests/`·`config/` 등 하위 폴더화)는 [`TODO.md`](../TODO.md)의 열린 항목이며, 일회용 이전 도구 `migrate-tools-layout`이 그 이전을 돕는다.
@@ -23,6 +24,7 @@ flowchart LR
     T[tools/] --> A[에이전트·자동화<br/>agent-auto-resume · agent-headless · agent-sessions · agent-lounge<br/>claude-switch · happy · channel-ops · fluent-korean<br/>reverse-api-engineer]
     T --> I[원격·인프라·보안<br/>bw-session · ddns · decrypt-log · quick-tunnel<br/>cron-watch · headless-duckapi · wyoming-moonshine-ko]
     T --> D[저장소·문서·앱<br/>repo-doctor · repo-update · silent-log · message-format · silent-hub<br/>diff-html · gen-llms-txt · list-skills · migrate-tools-layout<br/>m11 · m11-opentui · codyssey · bank-statement-ocr · gmail-ci-cleanup]
+    T --> S[공용 라이브러리<br/>shared · claude-hooks]
 ```
 
 ## 1. 에이전트·자동화
@@ -90,3 +92,12 @@ Slack 브리지는 최상위 도구가 아니라 `silent-hub`의 `agent-bridge/s
 | [bank-statement-ocr](bank-statement-ocr/README.md) | 은행 거래내역 스캔 로컬 OCR → 엑셀 변환 |
 | [gmail-ci-cleanup](gmail-ci-cleanup/README.md) | Gmail 오래된 CI 실패 알림·스팸 피싱 메일 정리와 광고·소식 메일 자동 수신거부 Apps Script |
 | [codyssey](codyssey/README.md) | Codyssey 도구·문서 모음 (cli · proxy · docs) |
+
+## 6. 공용 라이브러리
+
+장비 셋업 스크립트와 `tools/` 도구가 함께 쓰는 라이브러리다(원래 `devices/_shared/`에 있던 공용 라이브러리·훅을 옮김).
+
+| 폴더 | 설명 |
+| --- | --- |
+| [claude-hooks](claude-hooks/README.md) | Claude Code PreToolUse 가드 훅(`claude-guard.py`·`silent_log.py`) |
+| [shared](shared/README.md) | Windows 공용 `lib-*.ps1` 6종·`run_modules.sh`·`mingit-version.txt` |

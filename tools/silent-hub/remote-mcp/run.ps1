@@ -12,7 +12,7 @@ $ErrorActionPreference = 'Stop'
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..')).Path
 . (Join-Path $repoRoot 'tools\silent-log\silent-log.ps1')
 . (Join-Path $repoRoot 'tools\bw-session\Get-SilentSecret.ps1')
-. (Join-Path $repoRoot 'devices\_shared\lib-python.ps1')
+. (Join-Path $repoRoot 'tools\shared\lib-python.ps1')
 
 function Invoke-BridgeOnce {
     # 이미 떠 있으면 중복 기동하지 않는다 (예약 작업 수동 실행·재시작 겹침 방지)

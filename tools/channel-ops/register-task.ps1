@@ -26,8 +26,8 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-. (Join-Path $PSScriptRoot '..\..\devices\_shared\lib-autostart.ps1')
-. (Join-Path $PSScriptRoot '..\..\devices\_shared\lib-python.ps1')
+. (Join-Path $PSScriptRoot '..\..\tools\shared\lib-autostart.ps1')
+. (Join-Path $PSScriptRoot '..\..\tools\shared\lib-python.ps1')
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 
 if (-not (Test-Path -LiteralPath $ScriptPath)) {

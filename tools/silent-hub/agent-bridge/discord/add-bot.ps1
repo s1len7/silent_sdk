@@ -10,7 +10,7 @@ $ErrorActionPreference = 'Continue'
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..\..')).Path
 . (Join-Path $root 'tools\silent-log\silent-log.ps1')
-. (Join-Path $root 'devices\_shared\lib-python.ps1')
+. (Join-Path $root 'tools\shared\lib-python.ps1')
 $tokenEnv = "DISCORD_$($Name.ToUpper())_TOKEN"
 
 & (Join-Path $root 'tools\bw-session\set-secret-from-clipboard.ps1') -Name $tokenEnv

@@ -23,7 +23,7 @@ run_modules() {
     shift 3
     local summary=() failed=0 skipped=0 entry name module code result start failed_names=()
     # 지난 실행에서 못 보낸 셋업 로그가 있으면 먼저 재전송
-    local shared_dir; shared_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+    local shared_dir; shared_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../devices/_shared" && pwd)"
     bash "$shared_dir/setup_log_shipper.sh" --retry-only || true
     for entry in "$@"; do
         if [[ "$entry" == */* ]]; then

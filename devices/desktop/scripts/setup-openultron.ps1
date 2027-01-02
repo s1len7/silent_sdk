@@ -33,7 +33,7 @@ if ($Serve) {
 }
 
 $ErrorActionPreference = 'Stop'
-. (Join-Path $PSScriptRoot '..\..\_shared\lib-autostart.ps1')
+. (Join-Path $PSScriptRoot '..\..\..\tools\shared\lib-autostart.ps1')
 $module = 'setup-openultron'
 $repoUrl = 'https://github.com/codeWithNitish01/OpenUltron'
 # 실기 검증한 커밋으로 고정한다. 갱신할 때는 이 값을 바꾸고 다시 실행한다.

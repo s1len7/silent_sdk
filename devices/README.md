@@ -1,6 +1,6 @@
 # devices
 
-장비별 설정 자동화 폴더다. 장비마다 폴더 하나에 `README.md`, `AGENTS.md`, 설치 스크립트가 있으며, 공용 라이브러리는 [_shared/](_shared/README.md)에 둔다.
+장비별 설정 자동화 폴더다. 장비마다 폴더 하나에 `README.md`, `AGENTS.md`, 설치 스크립트가 있으며, 공용 라이브러리는 [tools/shared/](../tools/shared/README.md), Claude Code 훅은 [tools/claude-hooks/](../tools/claude-hooks/README.md)에 둔다. 장비별 스크립트가 함께 참조하는 잔여 파일만 [_shared/](_shared/README.md)에 둔다.
 
 ## Windows 데스크탑·노트북·특수 장비
 
@@ -36,7 +36,7 @@
 - [gmk87](gmk87/README.md) — ZUOYA GMK87 기계식 키보드 (VIA 키 매핑)
 - [ct1102](ct1102/README.md) — KT 기가지니2 (CT1102, Android 5.1.1 계열)
 - [ki1100](ki1100/README.md) — KT 기가지니3 (ki1100 추정, Android TV 11, HA 블루투스 스피커)
-- [_shared](_shared/README.md) — 여러 장비 공용 라이브러리·훅
+- [_shared](_shared/README.md) — 여러 장비 공용 파일 잔여(로그 전송·SDK 접두어). 공용 라이브러리는 [tools/shared](../tools/shared/README.md), 훅은 [tools/claude-hooks](../tools/claude-hooks/README.md)
 
 ## 사용 중단 장비 (참고용)
 

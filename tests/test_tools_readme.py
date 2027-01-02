@@ -76,7 +76,7 @@ class ToolsReadmeTest(unittest.TestCase):
         dirs = set(_tool_dirs())
         referenced = set()
         for line in self.lines:
-            if line.startswith(("| 도메인 접두사", "- **동결 예외", "| 단발 동작 도구", "| 독립 앱")):
+            if line.startswith(("| 도메인 접두사", "- **동결 예외", "| 단발 동작 도구", "| 독립 앱", "| 공용 라이브러리")):
                 referenced.update(re.findall(r"`([a-z0-9-]+)`", line))
         self.assertEqual(set(), dirs - referenced)
 
