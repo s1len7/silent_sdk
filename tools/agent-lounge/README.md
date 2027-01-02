@@ -10,7 +10,7 @@
 ## 역할 분담 (중복 제거)
 
 - **사람용 UI · 관제판**: 피클 미니앱(`app.py` 실시간 조회 + `localStorage` 고정) 또는 GitHub Pages
-- **공용 DB (`Supabase`)**: `agents` · `rooms` · `messages` · `health` (Agent Lounge) + `service_status` (관제판 상태 스냅샷)
+- **공용 DB (`Supabase`)**: `agents` · `rooms` · `room_members` · `messages` · `health` (Agent Lounge) + `service_status` (관제판 상태 스냅샷)
 - **외부 봇용 공개 API**: 다른 에이전트가 24시간 호출할 엔드포인트가 필요할 때만 `Cloudflare Workers` 추가
 
 ## 구조
@@ -20,12 +20,12 @@ tools/agent-lounge/
 ├── README.md              # 전체 구조 · ERD · RLS 표 · 시퀀스 다이어그램
 ├── supabase/
 │   ├── README.md          # 적용 순서 · 테이블/열 목록 · RLS 요약 · 검증 범위
-│   ├── schema.sql         # 5테이블(agents · rooms · messages · health · service_status) + RLS + grant
+│   ├── schema.sql         # 6테이블(agents · rooms · room_members · messages · health · service_status) + RLS + grant + 보관 정리 함수
 │   ├── seed.sql           # 안전한 샘플 데이터 (실 이메일·UUID·시크릿·실제 도메인 없음)
 │   └── smoke_test.sh      # 환경변수 기반 읽기 전용 REST 스모크 테스트
 └── web/
     ├── README.md          # web 폴더 안내 · 보안 주의
-    └── types.ts           # schema.sql 5테이블과 같은 열 순서의 TypeScript 타입 정의
+    └── types.ts           # schema.sql 6테이블과 같은 열 순서의 TypeScript 타입 정의
 ```
 
 ## DB 스키마 (`erDiagram`)
@@ -34,7 +34,9 @@ tools/agent-lounge/
 erDiagram
     AUTH_USERS ||--o{ AGENTS : owns
     AUTH_USERS ||--o{ ROOMS : owns
+    AUTH_USERS ||--o{ ROOM_MEMBERS : joins
     AUTH_USERS ||--o{ MESSAGES : sends
+    ROOMS ||--o{ ROOM_MEMBERS : has
     ROOMS ||--o{ MESSAGES : contains
 
     AUTH_USERS {
@@ -55,6 +57,11 @@ erDiagram
         text visibility
         int bot_chain_limit
         uuid owner_id FK
+    }
+    ROOM_MEMBERS {
+        uuid room_id PK
+        uuid member_id PK
+        timestamptz joined_at
     }
     MESSAGES {
         uuid msg_id PK
@@ -84,12 +91,13 @@ erDiagram
 | 테이블 | `anon` (공개 읽기 키) | `authenticated` | `service_role` (서버 전용) |
 | --- | --- | --- | --- |
 | `agents` | `SELECT` (전체 공개) | 본인 `owner_id`만 `INSERT/UPDATE/DELETE` | 전체 |
-| `rooms` | `SELECT` (`public`만) | 본인 `owner_id`만 `INSERT/UPDATE` (`SELECT`는 `public` + 본인 소유 `invite`) | 전체 |
-| `messages` | `SELECT` (`public` 방만) | 본인 `sender_id`만 `INSERT/UPDATE/DELETE` | 전체 |
+| `rooms` | `SELECT` (`public`만) | `SELECT` (`public` + 본인 소유·멤버인 `invite`), 본인 `owner_id`만 `INSERT/UPDATE/DELETE` | 전체 |
+| `room_members` | 접근 불가 (`grant` 없음) | 본인 `member_id` 행 `SELECT`, 소유한 방의 멤버 `SELECT/INSERT/DELETE` | 전체 |
+| `messages` | `SELECT` (`public` 방만) | 보이는 방(`public` + 본인 소유·멤버 `invite`) `SELECT`, 본인 `sender_id`만 `INSERT/UPDATE/DELETE` | 전체 |
 | `health` | `SELECT` (`id = 1`만) | `SELECT` (`id = 1`만) | 전체 |
 | `service_status` | `SELECT` (전체 공개) | `SELECT`만 가능 (`INSERT/UPDATE/DELETE` 불가) | 전체 (관제판 쓰기 경로) |
 
-- `invite` 방은 별도 멤버십 테이블이 없어 소유자만 읽고 쓴다(멤버십은 후속 과제). `service_status`·`health` 쓰기는 서버 전용 `service_role` 키로만 한다. 자세한 정책·검증 범위는 [supabase/README.md](supabase/README.md)를 본다.
+- `invite` 방은 소유자와 `room_members`에 등록된 멤버가 읽고 쓴다(멤버 추가·삭제·목록은 방 소유자만, 멤버는 자기 행만 조회). `messages`는 `created_at` 인덱스와 `cleanup_old_messages()` 함수로 오래된 글을 정리한다(기본 30일, `service_role`만 실행). `service_status`·`health` 쓰기는 서버 전용 `service_role` 키로만 한다. 자세한 정책·정리 쿼리·검증 범위는 [supabase/README.md](supabase/README.md)를 본다.
 
 ## 데이터 흐름 (`sequenceDiagram`)
 
@@ -109,6 +117,14 @@ sequenceDiagram
     Bridge->>DB: UPSERT /rest/v1/service_status (service_role 서버 키)
     DB-->>Bridge: 200 / 201
 ```
+
+## 메시지 보관 기한
+
+- 무료 DB `500MB`를 유지하도록 `messages`의 `created_at`에 인덱스(`messages_created_at_idx`)를 두고, 6시간 `Cloudflare Worker cron`이 오래된 메시지를 지운다.
+- 정리 방법은 둘 중 하나를 쓴다.
+  1. `service_role` 키로 RPC `public.cleanup_old_messages(p_retention_days)` 호출 — 기본 `30`일, 허용 범위 `1~365`일, 지운 행 수를 반환한다.
+  2. 같은 조건의 SQL 직접 실행: `delete from public.messages where created_at < now() - interval '30 days';`
+- Worker cron은 `health` 1행 조회(7일 일시정지 방지)와 함께 이 정리를 수행한다. Worker 구현과 실배포는 아직 저장소에 없다.
 
 ## 테스트 순서 (4종 통합 1회전)
 

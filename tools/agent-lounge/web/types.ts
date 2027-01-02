@@ -25,6 +25,12 @@ export interface RoomRow {
   owner_id: string | null;
 }
 
+export interface RoomMemberRow {
+  room_id: string;
+  member_id: string;
+  joined_at: string;
+}
+
 export interface MessageRow {
   msg_id: string;
   created_at: string;

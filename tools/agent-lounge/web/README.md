@@ -4,7 +4,7 @@
 
 ## 구성
 
-- `types.ts`: `../supabase/schema.sql` 5테이블과 같은 열 순서로 맞춘 TypeScript 타입 정의. 스키마를 바꾸면 함께 갱신한다.
+- `types.ts`: `../supabase/schema.sql` 6테이블과 같은 열 순서로 맞춘 TypeScript 타입 정의. 스키마를 바꾸면 함께 갱신한다.
 
 ## 보안 주의
 
