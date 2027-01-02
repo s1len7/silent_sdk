@@ -6,6 +6,8 @@ metadata:
   origin: custom
 ---
 
+> 작성일: 2027-01-02 · 기준 도구: Aside 앱 2.0.2653.51·CLI 2.26.1224.1830(aside-ops 실측), Windows-Skydive v0.2.3, reverse-api-engineer 0.20.0(저장소 셋업 고정) · 검증 환경: 실기 실행 전(문서 기반 초판)
+
 # `browser-ops`
 
 API·CLI가 없어 웹페이지를 직접 보며 조작해야 할 때, 메인 토큰과 별도 크레딧을 덜 쓰는 층부터 고르고 승인 경계·폴백을 지킨다.
