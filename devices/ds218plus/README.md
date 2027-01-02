@@ -85,6 +85,7 @@ ssh silent-nas.local 'python3 - list' < devices/ds218plus/scripts/synoproj.py
 
 - NAS에서 운영함. desktop 설치 기능은 삭제됨 (2026-12-27 이전, 시험 설치·속도 비교 후 참조 전환)
 - 프로젝트: [projects/omniroute/compose.yaml](projects/omniroute/compose.yaml) (포트 20128, 데이터는 `projects/omniroute/data/` 바인드 마운트, `.env`는 NAS 프로젝트 폴더에 두고 git에 올리지 않음)
+  - 이미지 v3.8.57 digest 고정 (v3.8.56 이하 보안 취약점 수정, 갱신·키 교체 절차는 [projects/omniroute/README.md](projects/omniroute/README.md))
   - `REQUIRE_API_KEY` 유지 (내부망에 열리므로 무키 요청은 401)
   - 데이터 폴더 소유자와 컨테이너 사용자 불일치로 compose에 `user: "1026:100"` 지정
   - FreeLLMAPI 예비 연결이 NAS 호스트명을 쓰므로 compose에 `extra_hosts`로 호스트 지정
