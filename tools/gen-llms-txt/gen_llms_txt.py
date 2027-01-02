@@ -34,6 +34,12 @@ def _first_heading(path: pathlib.Path) -> str:
     return path.stem
 
 
+def _summary(path: pathlib.Path) -> str:
+    """frontmatter description이 있으면 쓰고 없으면 첫 헤딩을 쓴다."""
+    desc = _frontmatter(path).get("description", "").replace("\n", " ").strip()
+    return desc or _first_heading(path)
+
+
 def build() -> str:
     lines: list[str] = [
         "# silent_sdk",
@@ -49,6 +55,8 @@ def build() -> str:
         "- [README.md](README.md): Repository overview, devices, and usage",
         "- [CONTRIBUTING.md](CONTRIBUTING.md): 3-minute onboarding — setup, tests, branch/PR flow, and local checks",
         "- [TODO.md](TODO.md): Active backlog",
+        "- [docs/README.md](docs/README.md): Document index for humans and agents (`docs/`)",
+        "- [docs/agent/README.md](docs/agent/README.md): Agent document layout — `.agents/` / `.silent/` / `docs/` (human guide)",
         "",
         "## Rules (`.silent/rules/`)",
     ]
@@ -61,6 +69,17 @@ def build() -> str:
         if p.name == "README.md":
             continue
         lines.append(f"- [agents/{p.stem}](.silent/rules/agents/{p.name}): {_first_heading(p)}")
+
+    lines.extend(["", "## Agent config (`.silent/agents/`, `.silent/output-styles/`, `.silent/memory/`)"])
+    for sub in ("agents", "output-styles"):
+        for p in sorted((ROOT / ".silent" / sub).glob("*.md")):
+            if p.name == "README.md":
+                continue
+            lines.append(f"- [{sub}/{p.stem}](.silent/{sub}/{p.name}): {_summary(p)}")
+    for name in ("README.md", "SHARED.md"):
+        p = ROOT / ".silent" / "memory" / name
+        if p.exists():
+            lines.append(f"- [memory/{p.stem}](.silent/memory/{name}): {_summary(p)}")
 
     lines.extend(["", "## Skills (`.agents/skills/`)"])
     for sk in sorted((ROOT / ".agents" / "skills").glob("*/SKILL.md")):

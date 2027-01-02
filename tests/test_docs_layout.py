@@ -97,6 +97,11 @@ class DocsLayoutTest(unittest.TestCase):
             "- [org-chart](docs/architecture/org-chart.md):",
             "- [muse/operating-procedure](docs/architecture/muse/operating-procedure.md):",
             "- [design-patterns](docs/guides/design-patterns.md):",
+            "- [docs/agent/README.md](docs/agent/README.md):",
+            "## Agent config (`.silent/agents/`, `.silent/output-styles/`, `.silent/memory/`)",
+            "- [agents/docs-reviewer](.silent/agents/docs-reviewer.md):",
+            "- [output-styles/silent-report](.silent/output-styles/silent-report.md):",
+            "- [memory/SHARED](.silent/memory/SHARED.md):",
             "- [git-sync](.agents/skills/git-sync/SKILL.md):",
             "- [prevent](.agents/skills/prevent/SKILL.md):",
         ):
