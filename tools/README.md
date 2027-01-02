@@ -80,7 +80,7 @@ Slack 브리지는 최상위 도구가 아니라 `silent-hub`의 `agent-bridge/s
 | [repo-update](repo-update/README.md) | 로컬 변경과 충돌 없이 `origin/main`으로 최신화 |
 | [silent-hub](silent-hub/README.md) | 백그라운드 서비스 상태를 작업 표시줄 트레이로 표시 |
 | [silent-log](silent-log/README.md) | bash·PowerShell·Python·배치 공통 로그 라이브러리 |
-| [message-format](message-format/README.md) | 외부 메시지의 발신 접두사(`[Pickle] `)·오류·오프라인 포맷·분할·절단 공용 라이브러리 (`message_format.py`) |
+| [message-format](message-format/README.md) | 외부 메시지의 발신 접두사(`[Pickle] `)·오류·오프라인 포맷·분할·절단 공용 라이브러리 (`message_format.py`)와 발신 양식 검사기 (`check_outbound_format.py`) |
 | [diff-html](diff-html/README.md) | `git diff`(신규 파일 포함)를 폰용 색상 HTML로 생성, 수정 보고 첨부용 |
 | [gen-llms-txt](gen-llms-txt/README.md) | 루트 `llms.txt` 목차 자동 생성·최신성 검사(`--check`) |
 | [list-skills](list-skills/README.md) | `.agents/skills` 스킬을 출처(`external`·`adapted`·`custom`)별로 조회하고 스킬 README 생성·검사 |
