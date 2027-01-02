@@ -320,18 +320,21 @@ curl -fsSL https://raw.githubusercontent.com/s1len7/silent_sdk/main/devices/imac
 ### humanizer
 
 - Setup: [scripts/setup_humanizer.sh](scripts/setup_humanizer.sh) ([blader/humanizer](https://github.com/blader/humanizer) 스킬을 `npx skills`로 프로젝트 범위로 설치해 저장소 `.agents/skills/humanizer`에 둠. Claude Code와 OpenCode에서 `/humanizer`로 사용, 다른 키는 그대로 둠)
+- 저장소 포함: 현재 저장소 `.agents/skills/`([스킬 목록](../../.agents/skills/README.md))에는 없는 온디맨드 스킬임. 셋업 시 `npx skills`가 내려받아 프로젝트 범위 `.agents/skills/humanizer`에 설치함
 - 다시 실행 시: 저장소 `.agents/skills/humanizer/SKILL.md`가 있으면 건너뜀. 새 버전이 필요하면 저장소 루트에서 `npx skills remove humanizer` 후 재실행
 - 텔레메트리: 스킬 자체는 텔레메트리가 없음. 설치 도구 `npx skills`의 익명 사용 데이터 전송은 `DISABLE_TELEMETRY=1`로 끄고 실행
 
 ### korean-humanizer
 
 - Setup: [scripts/setup_korean_humanizer.sh](scripts/setup_korean_humanizer.sh) ([NomaDamas/k-skill](https://github.com/NomaDamas/k-skill)의 korean-humanizer 스킬을 `npx skills`로 프로젝트 범위로 설치해 저장소 `.agents/skills/korean-humanizer`에 둠. Claude Code와 OpenCode에서 `/korean-humanizer`로 사용. 한국어 글에서 AI 티가 나는 표현(번역체, AI 상투어 등)을 걷어내는 스킬)
+- 저장소 포함: 현재 저장소 `.agents/skills/`([스킬 목록](../../.agents/skills/README.md))에는 없는 온디맨드 스킬임. 셋업 시 `npx skills`가 내려받아 프로젝트 범위 `.agents/skills/korean-humanizer`에 설치함
 - 다시 실행 시: 저장소 `.agents/skills/korean-humanizer/SKILL.md`가 있으면 건너뜀. 새 버전이 필요하면 저장소 루트에서 `npx skills remove korean-humanizer` 후 재실행
 - 텔레메트리: 스킬 자체는 텔레메트리가 없음. 설치 도구 `npx skills`의 익명 사용 데이터 전송은 `DISABLE_TELEMETRY=1`로 끄고 실행
 
 ### find-skills
 
 - Setup: [scripts/setup_find_skills.sh](scripts/setup_find_skills.sh) ([vercel-labs/skills](https://github.com/vercel-labs/skills)의 find-skills 스킬을 `npx skills`로 프로젝트 범위로 설치해 저장소 `.agents/skills/find-skills`에 둠. 에이전트가 skills.sh에서 설치할 스킬을 찾아 설치 수와 출처를 보고 추천하게 함)
+- 저장소 포함: 현재 저장소 `.agents/skills/`([스킬 목록](../../.agents/skills/README.md))에는 없는 온디맨드 스킬임. 셋업 시 `npx skills`가 내려받아 프로젝트 범위 `.agents/skills/find-skills`에 설치함
 - 다시 실행 시: 저장소 `.agents/skills/find-skills/SKILL.md`가 있으면 건너뜀. 새 버전이 필요하면 저장소 루트에서 `npx skills remove find-skills` 후 재실행
 - 텔레메트리: 스킬 자체는 텔레메트리가 없음. 설치 도구 `npx skills`의 익명 사용 데이터 전송은 `DISABLE_TELEMETRY=1`로 끄고 실행. 에이전트가 나중에 직접 돌리는 `npx skills find`에는 이 설정이 적용되지 않음
 - 주의: 찾은 스킬은 에이전트 권한 전체로 실행된다. 외부 스킬의 출처·프롬프트 인젝션·과도한 권한 요구 검토 기준은 [SECURITY.md](../../SECURITY.md#외부-입력-방어)에 있다
@@ -400,7 +403,7 @@ bash scripts/notify_telegram.sh "setup finished" opencode
 | 애드온 | 등록 대상 | 비고 |
 | --- | --- | --- |
 | Superpowers·Ponytail·Anthropic 스킬 | Claude Code, OpenCode, Kilo | 다른 에이전트용 플러그인·스킬 경로가 확인되지 않아 제외 |
-| Humanizer·korean-humanizer·find-skills | 저장소 `.agents/skills` (프로젝트 범위) | 에이전트별 등록 없음. 공용 스킬 폴더를 읽는 에이전트가 사용 |
+| Humanizer·korean-humanizer·find-skills | 저장소 `.agents/skills` (프로젝트 범위, 온디맨드 설치) | 에이전트별 등록 없음. 공용 스킬 폴더를 읽는 에이전트가 사용. 저장소에 기본 포함되지 않고 셋업 시 `npx skills`로 내려받음 |
 | Claude Code Setup | Claude Code | Claude Code 전용 플러그인 |
 | Chrome DevTools·Context7·Playwright MCP | Claude Code, OpenCode, Codex, Gemini CLI, Kilo | Cline·Antigravity·Kiro·Freebuff·Hermes는 MCP 등록 경로를 공식 문서로 확인하기 전에는 제외 |
 | REA | REA CLI가 감지하는 에이전트 전체 | 감지·등록을 REA CLI에 위임 (`rea setup --all-detected`) |
