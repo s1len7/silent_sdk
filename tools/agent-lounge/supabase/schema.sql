@@ -162,6 +162,7 @@ grant select on public.health to anon, authenticated;
 
 alter table public.health enable row level security;
 
+drop policy if exists "health_anon_read_only" on public.health;
 drop policy if exists "health_read_only" on public.health;
 create policy "health_read_only"
   on public.health for select
@@ -183,6 +184,7 @@ grant select on public.service_status to anon, authenticated;
 
 alter table public.service_status enable row level security;
 
+drop policy if exists "service_status_auth_write" on public.service_status;
 drop policy if exists "service_status_public_read" on public.service_status;
 create policy "service_status_public_read"
   on public.service_status for select
