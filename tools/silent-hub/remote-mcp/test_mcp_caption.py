@@ -116,7 +116,8 @@ class McpCaptionWriteTest(unittest.TestCase):
         data = self._record()
         self.assertEqual(data["stage"], "mcp_connected")
         self.assertEqual(data["label"], "Pickle MCP 연결됨")
-        self.assertEqual(data["tone"], core.CAPTION_TONE_NORMAL)
+        # MCP 활성(연결·실행/요청 중)은 빨간 신호등(녹화등) 톤이다.
+        self.assertEqual(data["tone"], core.CAPTION_TONE_RECORDING)
         self.assertAlmostEqual(data["expires_at"], 1015.0)
         self.assertEqual(len(self.spawns), 1)
 
@@ -124,12 +125,14 @@ class McpCaptionWriteTest(unittest.TestCase):
         data = self._record()
         self.assertEqual(data["stage"], "mcp_running")
         self.assertEqual(data["label"], "Pickle MCP 실행 중 · pickle_chat_send")
+        self.assertEqual(data["tone"], core.CAPTION_TONE_RECORDING)
         self.assertAlmostEqual(data["expires_at"], 1030.0)
 
         self.caption.disconnected("Pickle")
         data = self._record()
         self.assertEqual(data["stage"], "mcp_disconnected")
         self.assertEqual(data["label"], "Pickle MCP 연결 해제")
+        self.assertEqual(data["tone"], core.CAPTION_TONE_NORMAL)
         self.assertAlmostEqual(data["expires_at"], 1005.0)
         self.assertEqual(len(self.spawns), 3)
 
