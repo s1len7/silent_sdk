@@ -7,7 +7,7 @@
 - `.env.example` 열의 `예`는 같은 폴더 또는 상위의 `*.env.example`에 키가 문서화(주석 처리 포함)됐다는 뜻이다. `아니오`는 코드가 읽지만 아직 예시 파일에 없는 키다.
 - **필수** 열은 값이 비면 해당 기능이 기동·동작하지 않는 키, **선택**은 기본값이 있거나 미설정 시 건너뛰는 키다.
 - 수집 기준: `main` @ `134e0e7` (2027-01-02). `devices/`·`tools/` 코드, 34개 `*.env.example`, [bots.md](bots.md), [ports.md](ports.md)를 훑어 실제로 읽는 키만 넣었다. 일회성 테스트 전용 키와 업스트림 벤더 스킬 내부 키는 뺐다.
-- 개수: **349개** — 저장소가 정의·소비하는 키 323개 + OS가 제공하는 표준 변수 26개.
+- 개수: **352개** — 저장소가 정의·소비하는 키 326개 + OS가 제공하는 표준 변수 26개.
 
 ## 1. Core/Paths
 
@@ -24,10 +24,11 @@
 | `SILENT_LOG_KEEP_DAYS` | 회전본 보관 일수(기본 14). | `tools/silent-log/silent-log.sh` 등 공용 로그 구현 | 선택 | 아니오 |
 | `SILENT_SDK_LOG_DIR` | 데스크톱 셋업 모듈의 임시 로그 디렉터리(기본 `%TEMP%`). | `devices/desktop/scripts/`, `devices/generic-windows/scripts/`의 setup 스크립트 | 선택 | 아니오 |
 | `SILENT_SDK_LOG_NO_SEND` | 값이 있으면 셋업 로그 묶음의 NAS 자동 전송을 끈다. | `devices/_shared/setup_log_shipper.sh` | 선택 | 아니오 |
-| `SILENT_SDK_LOG_PUBKEY_FILE` | 셋업 로그 암호화에 쓸 공개키 파일 경로. | `devices/_shared/setup_log_shipper.sh` | 선택 | 아니오 |
+| `SILENT_SDK_LOG_PUBKEY` | Windows 셋업 로그 암호화에 쓸 수신 공개키의 base64 RSA 모듈러스(opt-in, 비면 전송 건너뜀). | `devices/generic-windows/scripts/setup-log-shipper.ps1`, 루트 `.env.example` | 선택 | 예 |
+| `SILENT_SDK_LOG_PUBKEY_FILE` | Linux·macOS 셋업 로그 암호화에 쓸 공개키 PEM 파일 경로(opt-in, 비면 전송 건너뜀). | `devices/_shared/setup_log_shipper.sh`, 루트 `.env.example` | 선택 | 예 |
 | `SILENT_SDK_LOG_QUEUE` | 전송 대기 로그 묶음 큐 폴더(기본 XDG 데이터 폴더 아래). | `devices/_shared/setup_log_shipper.sh` | 선택 | 아니오 |
 | `SILENT_SDK_OPENSSL` | openssl 실행 파일 경로 재정의. | `devices/_shared/setup_log_shipper.sh` | 선택 | 아니오 |
-| `SILENT_LOG_SENDM8_FORM` | 셋업 로그 업로드에 쓰는 sendm8 form id(기본값 내장, `off`로 비활성). | `devices/_shared/setup_log_shipper.sh`, `devices/generic-windows/scripts/setup-log-shipper.ps1` | 선택 | 아니오 |
+| `SILENT_LOG_SENDM8_FORM` | 셋업 로그 전송 실패 시 보조로 쓰는 sendm8 form id(기본 비어 있음, 값이 있을 때만 사용, `off`로 비활성). | `devices/_shared/setup_log_shipper.sh`, `devices/generic-windows/scripts/setup-log-shipper.ps1`, 루트 `.env.example` | 선택 | 예 |
 | `SILENT_STT_MODEL_DIR` | control-chat-ui STT 모델 디렉터리. | `tools/silent-hub/control-chat-ui/stt.py` | 선택 | 아니오 |
 | `SILENT_MUSE_BACKEND` | muse 프로필의 control-chat-ui 백엔드 선택(`ui` 기본·`muse-cli`·`auto`, `--backend`가 우선). `auto`는 muse-cli 설치·인증 정상일 때만 쓰고 아니면 UI로 폴백한다. | `tools/silent-hub/control-chat-ui/server.py` | 선택 | 예 |
 | `SILENT_MACRO_DPAPI_FILE` | 내부용. `macros.py`가 DPAPI 비밀값 파일 경로를 PowerShell 자식에 넘길 때만 설정한다. | `tools/silent-hub/macros.py` | 선택 | 아니오 |
@@ -98,7 +99,7 @@
 | `REMOTE_BRIDGE_TOKEN` | remote-mcp 브리지 Bearer 토큰. 비면 서버가 기동하지 않는다. | `tools/silent-hub/remote-mcp/run.ps1`, `tools/silent-hub/remote-mcp/server.py`, 루트 `.env.example` | 필수(remote-mcp) | 예 |
 | `OPEN_AGENT_RELAY_TOKEN` | agent-bridge Bearer 토큰. env → Bitwarden → 루트 `.env` → `config.json` 순으로 조회한다. | `tools/silent-hub/agent-bridge/slack/bridge.mjs`, `tools/silent-hub/agent-bridge/slack/run.ps1`, 루트 `.env.example` | 조건부(브리지 기동 시 필수) | 예 |
 | `AGENT_BRIDGE_TOKEN` | agent-bridge 미들웨어 토큰 재정의. 설정 파일 토큰보다 우선한다. | `tools/silent-hub/agent-bridge/middleware_config.py`, `tools/silent-hub/core_net.py` | 선택 | 아니오 |
-| `SILENT_INBOX_TOKEN` | 셋업 로그 전송 시 `x-log-token`으로 보내는 수신함 토큰. | `devices/_shared/setup_log_shipper.sh`, `devices/generic-windows/scripts/setup-log-shipper.ps1`, `devices/generic-windows/scripts/setup-debug-inbox.ps1` | 선택 | 아니오 |
+| `SILENT_INBOX_TOKEN` | 셋업 로그 전송 시 `x-log-token`으로 보내는 쓰기 전용 수신함 토큰(URL·공개키와 모두 설정돼야 전송). | `devices/_shared/setup_log_shipper.sh`, `devices/generic-windows/scripts/setup-log-shipper.ps1`, `devices/generic-windows/scripts/setup-debug-inbox.ps1`, 루트 `.env.example` | 선택 | 예 |
 | `RELAY_TOKEN` | Reason 브리지가 agent-bridge를 호출할 때 쓰는 토큰. 없으면 `agent-bridge/config.json`의 token을 쓴다. | `tools/silent-hub/agent-bridge/reason/run.ps1`, `tools/silent-hub/agent-bridge/agentpeerchat/run.ps1` | 선택 | 아니오 |
 | `KILO_SERVER_PASSWORD` | 내부용. Kilo CLI 어댑터가 로컬 서버용 비밀번호를 자식 환경에만 넘길 때 설정한다. | `tools/silent-hub/agent-bridge/middleware_cli_adapters.py` | 선택 | 아니오 |
 | `ENCRYPTION_KEY` | FreeLLMAPI가 프로바이더 키를 암호화하는 64자 hex 키. 백업·이전 때 같은 값 유지가 필수다. | `devices/desktop/docker/freellmapi/.env.example`, `devices/ds218plus/projects/home-assistant/freellmapi/.env.example` | 필수(FreeLLMAPI) | 예 |
@@ -155,7 +156,7 @@
 | `HA_URL` | silent-hub 모니터 서버가 읽는 Home Assistant 주소. | `tools/silent-hub/monitor-server.py` | 선택 | 아니오 |
 | `HOME_ASSISTANT_URL` | Home Assistant 위젯이 여는 대시보드 주소. | `tools/silent-hub/home-assistant/open-ha-widget.ps1` | 선택 | 아니오 |
 | `OPEN_AGENT_RELAY_URL` | agent-bridge Slack 릴레이의 기본 주소. | 루트 `.env.example`, `tools/silent-hub/agent-bridge/slack/bridge.mjs`, `tools/silent-hub/agent-bridge/slack/run.ps1` | 선택 | 예 |
-| `SILENT_INBOX_URL` | 셋업 로그를 받는 silent-inbox 수신 주소. | 루트 `.env.example`, `devices/_shared/setup_log_shipper.sh`, `devices/generic-windows/scripts/setup-log-shipper.ps1` | 선택 | 예 |
+| `SILENT_INBOX_URL` | 셋업 로그를 받는 수신 주소(opt-in: 토큰·공개키와 모두 설정돼야 전송, 비면 로컬 로그만 남김). | 루트 `.env.example`, `devices/_shared/setup_log_shipper.sh`, `devices/generic-windows/scripts/setup-log-shipper.ps1`, `devices/generic-windows/scripts/setup-debug-inbox.ps1` | 선택 | 예 |
 | `SECRET_CHAT_HOST` | silent-inbox secret chat 서버 바인드 주소(기본 `127.0.0.1`). | `devices/ds218plus/projects/silent-inbox/server.py` | 선택 | 아니오 |
 | `SECRET_CHAT_PORT` | silent-inbox secret chat 서버 포트(기본 6874). | `devices/ds218plus/projects/silent-inbox/server.py` | 선택 | 아니오 |
 | `PHONEBOX_PROXY_LISTEN_ADDR` | PhoneBox 프록시가 받을 주소(compose 필수 값). | `devices/ds218plus/projects/phonebox/compose.yaml` | 필수(PhoneBox compose) | 아니오 |
@@ -326,6 +327,8 @@ Slack·Discord·Telegram·AgentPeerChat·카카오톡 봇과 브리지의 토큰
 | `VM_USER` | VM 로그인 계정(기본 silent, sudo 가능). | `devices/b150m-am2/.env.example` | 선택 | 예 |
 | `VM_PASSWORD` | VM 콘솔 로그인 비밀번호(비우면 비밀번호 없음, SSH는 키만). | `devices/b150m-am2/.env.example` | 선택 | 예 |
 | `VM_SSH_KEYS_FILE` | VM에 넣을 SSH 공개키 파일(기본 호스트 `/root/.ssh/authorized_keys`). | `devices/b150m-am2/.env.example` | 선택 | 예 |
+| `OPENSSH_GITHUB_USER` | generic-windows OpenSSH 관리자 키로 등록할 GitHub 사용자(opt-in, 비면 GitHub 키를 가져오지 않음). | `devices/generic-windows/scripts/setup-openssh-server.ps1`, 루트 `.env.example` | 선택 | 예 |
+| `OPENSSH_AUTHORIZED_KEY` | generic-windows OpenSSH 관리자 키로 등록할 공개키 한 줄 이상(`;` 또는 줄바꿈 구분, opt-in). | `devices/generic-windows/scripts/setup-openssh-server.ps1`, 루트 `.env.example` | 선택 | 예 |
 | `VM_AUTO_OPENCLAW` | 첫 부팅 때 OpenClaw 자동 설치(yes/no, 기본 yes). | `devices/b150m-am2/.env.example` | 선택 | 예 |
 | `DOCKER_VM_ID` | Docker VM 번호(기본 101). | `devices/b150m-am2/.env.example` | 선택 | 예 |
 | `DOCKER_VM_NAME` | Docker VM 이름(기본 ubuntu-docker). | `devices/b150m-am2/.env.example` | 선택 | 예 |

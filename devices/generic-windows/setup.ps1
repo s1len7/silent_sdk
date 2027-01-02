@@ -241,7 +241,7 @@ if ($Cleanup) {
         }
     }
 
-    # Remove the GitHub keys the openssh step imported, so access does not outlive the setup
+    # Remove the managed SSH keys the openssh step imported, so access does not outlive the setup
     $openssh = "$dir\devices\generic-windows\scripts\setup-openssh-server.ps1"
     if (Test-Path $openssh) {
         try { & $openssh -Cleanup | Out-Host }
@@ -476,9 +476,17 @@ $results += Invoke-Step 'opencode' { & "$d\setup-opencode.ps1" }
 Write-SetupSummary $results $logDir
 Stop-Transcript | Out-Null
 $failedCount = @($results | Where-Object Result -eq 'FAIL').Count
+$shipper = "$d\setup-log-shipper.ps1"
+$shippingConfigured = $false
+if (Test-Path $shipper) {
+    try { $probe = @(& $shipper -TestConfigured) } catch { $probe = @() }
+    $shippingConfigured = $probe -contains 'configured'
+}
 if ($failedCount -gt 0) {
-    # Bundle, encrypt, queue and send the logs to the NAS receive-only HTTPS
-    # endpoint. Queued bundles retry on the next run until the NAS receipt
+    # Bundle, encrypt, queue and send the logs only when opt-in log shipping is
+    # configured (SILENT_INBOX_URL, SILENT_INBOX_TOKEN, SILENT_SDK_LOG_PUBKEY in
+    # the environment or .env). Without that configuration the local log stays
+    # on this machine. Queued bundles retry on the next run until the receipt
     # echoes the bundle hash. The logon retry task is off by default.
     # See docs/architecture/setup-log-reporting.md
     $failedSteps = @($results | Where-Object Result -eq 'FAIL' | ForEach-Object { $_.Step }) -join ','
@@ -488,12 +496,14 @@ if ($failedCount -gt 0) {
     if ([Environment]::UserInteractive -and -not [Console]::IsInputRedirected) {
         try { & "$d\setup-debug-inbox.ps1" } catch { Write-Host 'Debug inbox: skipped (error)' }
     }
-    & "$d\setup-log-shipper.ps1" -LogDir $logDir -FailedSteps $failedSteps
-} elseif ([Environment]::UserInteractive -and -not [Console]::IsInputRedirected) {
+    if ($shippingConfigured) {
+        & $shipper -LogDir $logDir -FailedSteps $failedSteps
+    }
+} elseif ($shippingConfigured -and [Environment]::UserInteractive -and -not [Console]::IsInputRedirected) {
     # No failures: ask before sending the log bundle (default no).
     $answer = Read-Host 'Send the setup log? (y/N)'
     if ($answer -match '^[yY]') {
-        & "$d\setup-log-shipper.ps1" -LogDir $logDir -FailedSteps ''
+        & $shipper -LogDir $logDir -FailedSteps ''
     }
 }
 $exitCode = if ($failedCount) { 1 } else { 0 }

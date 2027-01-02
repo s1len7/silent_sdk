@@ -1,9 +1,14 @@
-# Send failed setup logs to the NAS receive-only HTTPS endpoint.
+# Optionally send failed setup logs to a configured receive-only HTTPS endpoint.
 # ASCII-only (Windows PowerShell 5.1, no BOM). Design: docs/architecture/setup-log-reporting.md
+# - Opt-in: shipping runs only when SILENT_INBOX_URL, SILENT_INBOX_TOKEN and
+#   SILENT_SDK_LOG_PUBKEY (base64 RSA modulus of the recipient public key)
+#   are all set (environment or repo .env). No endpoint, form id or key is
+#   built in. Without that configuration the script skips quietly and the
+#   local log stays on the machine.
 # - Bundle: setup.log + *-install.log (secrets redacted) + meta.json, zipped,
-#   AES-256 encrypted, key wrapped with the NAS public key (encrypt-only).
+#   AES-256 encrypted, key wrapped with the configured public key (encrypt-only).
 # - The encrypted bundle is queued under %LOCALAPPDATA%\silent-sdk\log-queue
-#   first and deleted only after the NAS receipt echoes the same SHA-256.
+#   first and deleted only after the receipt echoes the same SHA-256.
 # - Retries: immediate attempts and the next setup run. A logon scheduled
 #   task is OFF by default; it is created only with -EnableLogonRetryTask
 #   while the queue is non-empty and removes itself when the queue empties.
@@ -12,10 +17,10 @@
 #   SHA256(aesKey || 'silent-sdk-log-mac-v3'); the tag covers
 #   ASCII header + IV + ciphertext and is verified before decryption.
 # - Receipt hash: SHA-256 hex of the exact payload file bytes.
-# - Fallback: if the NAS endpoint fails after all retries, the same
-#   encrypted bundle goes once via sendm8 (free, anonymous, no login)
-#   to the Muse mailbox. The queue file stays for the next NAS retry.
-#   Disable with SILENT_LOG_SENDM8_FORM=off.
+# - Optional fallback: if the endpoint fails after all retries and
+#   SILENT_LOG_SENDM8_FORM is set, the same encrypted bundle goes once via
+#   the anonymous sendm8 form. The queue file stays for the next retry.
+#   Leave SILENT_LOG_SENDM8_FORM empty or 'off' to disable the fallback.
 # Telemetry: none. This script is the user-consented setup log shipper itself.
 # silent-log-exception: invoked by setup.ps1 for encrypted setup log upload.
 # Ads: none.
@@ -24,7 +29,8 @@ param(
     [string]$FailedSteps = '',
     [string]$Device = 'generic-windows',
     [switch]$RetryOnly,
-    [switch]$EnableLogonRetryTask
+    [switch]$EnableLogonRetryTask,
+    [switch]$TestConfigured
 )
 
 $ErrorActionPreference = 'Stop'
@@ -32,33 +38,41 @@ $ErrorActionPreference = 'Stop'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
 . (Join-Path $PSScriptRoot '..\..\_shared\lib-sdk-prefix.ps1')
-. (Join-Path $PSScriptRoot '..\..\..\tools\shared\lib-env-file.ps1')
 
-# Receive endpoint and write-only token come from env or repo .env; never hardcode them.
-# Write-only token: it can submit a log, never read one back.
-$script:LogUrl = $env:SILENT_INBOX_URL
-$script:LogToken = $env:SILENT_INBOX_TOKEN
-if (-not $script:LogUrl -or -not $script:LogToken) {
+# Read one key from the nearest .env walking up from this script. Never
+# creates or edits the file.
+function Get-DotEnvValue {
+    param([Parameter(Mandatory)][string]$Name)
     $dir = $PSScriptRoot
     while ($dir) {
         $envFile = Join-Path $dir '.env'
-        [void](Initialize-EnvFile -EnvFile $envFile)
-        if (Test-Path $envFile) {
-            if (-not $script:LogUrl) {
-                $line = Get-Content $envFile | Where-Object { $_ -match '^SILENT_INBOX_URL=' } | Select-Object -First 1
-                if ($line) { $script:LogUrl = ($line -replace '^SILENT_INBOX_URL=', '').Trim().Trim('"').Trim("'") }
+        if (Test-Path -LiteralPath $envFile) {
+            $pattern = "^\s*$([regex]::Escape($Name))\s*="
+            $line = Get-Content -LiteralPath $envFile -ErrorAction SilentlyContinue |
+                Where-Object { $_ -match $pattern } | Select-Object -First 1
+            if ($line) {
+                $value = ($line -replace $pattern, '').Trim()
+                if (($value.StartsWith('"') -and $value.EndsWith('"')) -or
+                    ($value.StartsWith("'") -and $value.EndsWith("'"))) {
+                    $value = $value.Substring(1, $value.Length - 2)
+                }
+                if ($value) { return $value }
             }
-            if (-not $script:LogToken) {
-                $line = Get-Content $envFile | Where-Object { $_ -match '^SILENT_INBOX_TOKEN=' } | Select-Object -First 1
-                if ($line) { $script:LogToken = ($line -replace '^SILENT_INBOX_TOKEN=', '').Trim().Trim('"').Trim("'") }
-            }
-            if ($script:LogUrl -and $script:LogToken) { break }
         }
         $parent = Split-Path $dir -Parent
-        if ($parent -eq $dir) { break }
+        if (-not $parent -or $parent -eq $dir) { break }
         $dir = $parent
     }
+    return ''
 }
+
+# Log shipping is opt-in. Endpoint, write-only token and encryption public key
+# come from the environment or the repo .env; nothing is built in. Without
+# all three, shipping is skipped and only the local log stays on the machine.
+$script:LogUrl = if ($env:SILENT_INBOX_URL) { $env:SILENT_INBOX_URL } else { Get-DotEnvValue 'SILENT_INBOX_URL' }
+$script:LogToken = if ($env:SILENT_INBOX_TOKEN) { $env:SILENT_INBOX_TOKEN } else { Get-DotEnvValue 'SILENT_INBOX_TOKEN' }
+$script:PublicKeyModulus = if ($env:SILENT_SDK_LOG_PUBKEY) { $env:SILENT_SDK_LOG_PUBKEY } else { Get-DotEnvValue 'SILENT_SDK_LOG_PUBKEY' }
+$script:Sendm8Form = if ($env:SILENT_LOG_SENDM8_FORM) { $env:SILENT_LOG_SENDM8_FORM } else { Get-DotEnvValue 'SILENT_LOG_SENDM8_FORM' }
 # .env.example template placeholder: fill the DDNS name from the repo folder name.
 if ($script:LogUrl -and $script:LogUrl.Contains('<synology-ddns>')) {
     $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..')).Path
@@ -77,12 +91,22 @@ if (Test-Path $sessionFile) {
         }
     } catch { $script:DebugSession = '' }
 }
-$script:PublicKeyModulus = '1lNA+kA4BaPBX2xTDs3SJh38gVwF+bcd0G6y6j6TJqualzCVEW9954is/Wh/EysmyEIM8FGbEYf+NpDVZGPat2x1TUJkDQ+SOnaZQixmhEE45bvcCg6aQbKz07bb4VCpeDPKtjTinRRS3LMYTL0O+eOpzB82JznmqUum4+slDZWTIv77wecNQbRZMxcDzXI8CfyY+Xd80nXXIhI5s+HLtMPUQxTlcCN6MTErDdcmOCGpscvc7Rdgie8h/rB0/MG0nPeDQ30PmuJTaL5lO/cZxUqzfYO017RD8qyL1QIgQA0Z4SQ3mDQM9qFudXdI3IFiMNwX8A26ChZsnTGBYP0BoUSIWqEbXcfEPgpp8+q6fVuS212jY7kxe+rb6Igpl8Y7sjsnlj7cdR2n1ZVHc97MVe1U8nym3N20D1iJmc3gB2Fc1ZCAVKvXDg0GtR9suMuzZrXGu319yGGOycpuA033hnuHKXAaymS7ifetDumBG3blKDpbXv54AmsDimRRm1Dn'
-$script:Sendm8Form = if ($env:SILENT_LOG_SENDM8_FORM) { $env:SILENT_LOG_SENDM8_FORM } else { 'k5bxm5rbvq' }
 $script:QueueDir = Join-Path $env:LOCALAPPDATA 'silent-sdk\log-queue'
 $script:TaskName = 'silent-sdk-log-retry'
 $script:EnableLogonRetryTask = [bool]$EnableLogonRetryTask
 $script:Device = $Device
+$script:ShippingConfigured = [bool]($script:LogUrl -and $script:LogToken -and $script:PublicKeyModulus)
+
+if ($TestConfigured) {
+    if ($script:ShippingConfigured) { Write-Output 'configured' } else { Write-Output 'not-configured' }
+    return
+}
+if (-not $script:ShippingConfigured) {
+    if (-not $RetryOnly -and $LogDir) {
+        Write-Host "Setup log shipping skipped: not configured (log kept in $LogDir)"
+    }
+    return
+}
 
 function Protect-LogText([string]$Text) {
     $patterns = @(
@@ -237,15 +261,15 @@ function Send-QueuedLog($InfoFile) {
 }
 
 function Send-LogViaSendm8($InfoFile) {
-    # Anonymous fallback channel: no account, no login, no API key.
-    # The form id is a public identifier, not a secret.
+    # Optional anonymous fallback channel: no account, no login, no API key.
+    # Used only when SILENT_LOG_SENDM8_FORM is configured.
     if (-not $script:Sendm8Form -or $script:Sendm8Form -eq 'off') { return $false }
     $info = [IO.File]::ReadAllText($InfoFile.FullName) | ConvertFrom-Json
     if ($info.sendm8_sent) { return $false }
     $payloadFile = Join-Path $script:QueueDir "$($info.receipt).enc"
     if (-not (Test-Path $payloadFile)) { return $false }
     $respFile = Join-Path $env:TEMP "silent-sdk-log-sendm8-$($info.receipt).json"
-    $message = "silent-inbox delivery failed; encrypted setup log bundle attached. receipt=$($info.receipt) sha256=$($info.sha256)"
+    $message = "setup log delivery failed; encrypted setup log bundle attached. receipt=$($info.receipt) sha256=$($info.sha256)"
     $status = & curl.exe -s -m 60 -o $respFile -w '%{http_code}' `
         -H 'Accept: application/json' `
         -F "_subject=[silent-sdk log] $($info.receipt)" `

@@ -22,9 +22,13 @@ run_modules() {
     local device_dir="$1" modules_dir="$2" width="$3"
     shift 3
     local summary=() failed=0 skipped=0 entry name module code result start failed_names=()
-    # 지난 실행에서 못 보낸 셋업 로그가 있으면 먼저 재전송
-    local shared_dir; shared_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../devices/_shared" && pwd)"
-    bash "$shared_dir/setup_log_shipper.sh" --retry-only || true
+    # 지난 실행에서 못 보낸 셋업 로그가 있으면 먼저 재전송한다.
+    # 로그 전송은 opt-in이라 설정이 없으면 아무 것도 하지 않는다.
+    local shared_dir shipper; shared_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../devices/_shared" && pwd)"
+    shipper="$shared_dir/setup_log_shipper.sh"
+    if [[ -f "$shipper" ]] && bash "$shipper" --is-configured; then
+        bash "$shipper" --retry-only || true
+    fi
     for entry in "$@"; do
         if [[ "$entry" == */* ]]; then
             name="$(basename "$entry")"
@@ -65,18 +69,21 @@ run_modules() {
     echo "Log: $log_dir/setup.log"
     log_setup_summary "${#summary[@]}" "$skipped" "$failed"
 
-    # 실패한 모듈이 있으면 로그를 NAS로 자동 전송 (설계: docs/architecture/setup-log-reporting.md)
-    if (( failed )); then
-        local joined; joined=$(IFS=,; echo "${failed_names[*]}")
-        bash "$shared_dir/setup_log_shipper.sh" --log-dir "$log_dir" \
-            --device "$(basename "$device_dir")" --failed "$joined" || true
-    elif [[ -t 0 ]]; then
-        # No failures: ask before sending the log bundle (default no).
-        local answer=""
-        read -r -p "Send the setup log? (y/N) " answer || answer=""
-        if [[ "$answer" == [yY]* ]]; then
-            bash "$shared_dir/setup_log_shipper.sh" --log-dir "$log_dir" \
-                --device "$(basename "$device_dir")" --failed "" || true
+    # 실패한 모듈이 있으면 opt-in 설정이 있을 때만 로그를 전송한다
+    # (설계: docs/architecture/setup-log-reporting.md). 설정이 없으면 로컬 로그만 남긴다.
+    if [[ -f "$shipper" ]] && bash "$shipper" --is-configured; then
+        if (( failed )); then
+            local joined; joined=$(IFS=,; echo "${failed_names[*]}")
+            bash "$shipper" --log-dir "$log_dir" \
+                --device "$(basename "$device_dir")" --failed "$joined" || true
+        elif [[ -t 0 ]]; then
+            # No failures: ask before sending the log bundle (default no).
+            local answer=""
+            read -r -p "Send the setup log? (y/N) " answer || answer=""
+            if [[ "$answer" == [yY]* ]]; then
+                bash "$shipper" --log-dir "$log_dir" \
+                    --device "$(basename "$device_dir")" --failed "" || true
+            fi
         fi
     fi
 

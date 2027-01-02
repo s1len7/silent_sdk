@@ -11,6 +11,7 @@
 - 최종 대상은 모든 장비다.
 - 무의미한 소모를 막기 위해 generic-windows 하나만 먼저 구현해 실기 테스트하고, 합격하면 그때 전 장비로 확장한다.
 - 2026-12-23 실기 도착 확인 뒤 Windows 장비 전체와 리눅스·맥(bash) 장비로 확장했다. bash 장비는 공용 실행 함수 `tools/shared/run_modules.sh`가 시작 시 대기열 재전송과 실패 시 전송을 호출하고, 보내는 모듈은 `devices/_shared/setup_log_shipper.sh`다. pi5는 보유하지 않아 별도 확인 없이 같은 공용 경로를 탄다.
+- 공개 저장소 기본값은 안전하게 비어 있다. 로그 전송은 opt-in이며 `SILENT_INBOX_URL`·`SILENT_INBOX_TOKEN`·수신 공개키(`SILENT_SDK_LOG_PUBKEY`: Windows base64 RSA 모듈러스, `SILENT_SDK_LOG_PUBKEY_FILE`: bash PEM 파일 경로)를 환경변수나 `.env`에 모두 지정한 경우에만 동작한다. 설정이 없으면 전송하지 않고 로컬 로그만 남긴다. 보조 sendm8 폼 ID도 `SILENT_LOG_SENDM8_FORM`을 지정한 경우에만 쓴다.
 - 수신처는 NAS 단독이다. 보조 수신처는 두지 않는다.
 - 외부망에서 도는 장비가 있으므로 부득이한 사유가 없으면 HTTPS를 쓴다.
 - 전송 실패로 로그가 조용히 사라지는 일이 없어야 한다.
@@ -163,11 +164,10 @@ flowchart LR
   디버깅 명령을 받아 복사할 수 있다.
 - 세션은 24시간 만료, 자기 세션 메시지만 보이고 명령은 보낼 수 없다.
   세션 시작과 로그 도착 알림에 세션 번호가 붙어 서로 이어 볼 수 있다.
-- 공개 주소는 Cloudflare Worker(`silent-inbox.s1lentium.workers.dev`)로
-  wrapping해 시놀로지 DDNS를 드러내지 않는다. 실제 NAS 주소는 Worker
-  secret에만 둔다. 로그 전송 기본 주소도 같은 wrapping 진입점이라
-  `.env`가 없는 신규 장비에서도 로그가 대기열에 쌓이지 않는다.
-  `SILENT_INBOX_URL`이 설정돼 있으면 그쪽을 우선한다.
+- 공개 주소를 Cloudflare Worker wrapping 진입점으로 둘 수 있다. 실제 NAS
+  주소는 Worker secret에만 둔다. 로그 전송 주소는 스크립트에 내장하지 않고
+  `SILENT_INBOX_URL`로만 지정하며, 토큰·공개키와 함께 설정된 경우에만 동작한다.
+  설정이 없으면 전송하지 않고 로컬 로그만 남긴다.
 
 ## 보조 채널: sendm8 익명 메일 (2026-12-31 설계)
 
@@ -187,14 +187,15 @@ flowchart LR
   `_subject`에 `[silent-sdk log] <접수코드>`,
   본문 필드에 접수코드·묶음 SHA-256만 넣는다.
   호스트명·장비명은 평문에 넣지 않고 암호화 묶음 안 meta.json에만 둔다.
-  폼 ID는 공개 저장소에 둬도 되는 공개 식별자이며 비밀값이 아니다.
+  폼 ID는 스크립트에 내장하지 않고 `SILENT_LOG_SENDM8_FORM`(환경변수 또는
+  `.env`)으로만 지정한다. 비어 있거나 `off`이면 보조 채널을 쓰지 않는다.
 - 순서: 1차 silent-inbox 전송을 먼저 시도하고, 실패했을 때만 sendm8로
   보낸다. sendm8 성공은 접수 확인이 아니므로 대기열 파일은 지우지 않고,
   다음 실행 때 silent-inbox 재전송을 계속한다. 중복 도착은 접수코드와
   SHA-256으로 가려낸다.
 - 받는 쪽: Muse 메일 도착을 확인하면 첨부 링크에서 묶음을 내려받아
   기존 복호화 도구로 리뷰하고, silent-inbox 미도착 원인을 함께 보고한다.
-- 악용 경계: 폼 ID를 아는 누구나 Muse 메일로 보낼 수 있다.
+- 악용 경계: 폼 ID를 아는 누구나 지정된 수신 메일로 보낼 수 있다.
   제목 형식과 SHA-256·접수코드가 맞는 것만 로그로 취급하고,
   묶음 자체는 암호화돼 있어 내용 노출은 없다.
 - 미결정: 폼을 계정에 귀속(claim)하면 월 1,000건으로 늘지만

@@ -1,16 +1,27 @@
-# Enable the OpenSSH server (sshd, TCP 22) and register the owner's GitHub
-# public keys so the desktop can log in without a password. No key is stored
-# in this repo: keys are fetched at setup time from
-# https://github.com/s1len7.keys (public, no login needed) and only Ed25519
-# keys are accepted. Imported lines carry a "github:s1len7" tag so a rerun can
-# sync them (rotated or revoked keys follow GitHub) and -Cleanup can remove
-# exactly those lines without touching manually added keys. The Muse agent
-# public key below is registered the same way (tag "silent-sdk-agent") so the
-# agent can log in to a borrowed PC without a GitHub key registration; only
-# the public half is in this repo and -Cleanup removes it.
+# Enable the OpenSSH server (sshd, TCP 22) and optionally register admin SSH
+# public keys so a remote machine can log in without a password. No key is
+# stored in this repo; key registration is opt-in and off by default:
+#   -GithubUser / OPENSSH_GITHUB_USER (parameter, environment or .env):
+#     fetch https://github.com/<user>.keys and accept Ed25519 keys only.
+#     Imported lines carry a "github:<user>" tag so a rerun can sync them
+#     (rotated or revoked keys follow GitHub) and -Cleanup can remove exactly
+#     those lines without touching manually added keys.
+#   -AuthorizedKey / OPENSSH_AUTHORIZED_KEY (parameter, environment or .env):
+#     one or more OpenSSH public key lines separated by newlines or ';'.
+#     Each line is tagged "silent-sdk-authorized".
+# With neither value set, no key is registered (safe default) and a message
+# explains how to opt in. -Cleanup removes keys managed by this script
+# (including the legacy "silent-sdk-agent" tag) without touching manually
+# added keys. Only public keys are handled; never store a private key here.
 # Installing the server needs admin rights: a non-admin account ends as SKIP,
 # an admin account running unelevated (UAC) relaunches this script elevated once.
-param([switch]$ElevatedRetry, [switch]$Cleanup, [switch]$CreateAgentAccount)
+param(
+    [switch]$ElevatedRetry,
+    [switch]$Cleanup,
+    [switch]$CreateAgentAccount,
+    [string]$GithubUser = '',
+    [string]$AuthorizedKey = ''
+)
 
 # silent-log: status lines go through Write-LogConsole; fall back to plain
 # Write-Host output when the helper is not available (standalone copy).
@@ -25,11 +36,49 @@ if (-not (Get-Command Write-LogConsole -ErrorAction SilentlyContinue)) {
 
 
 $ErrorActionPreference = 'Stop'
-$githubUser = 's1len7'
-$keyTag = "github:$githubUser"
-$agentKeyTag = 'silent-sdk-agent'
-$agentKey = 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIL3JsWE/bDiAHf2pqjEGLllRhq6gbC17XUBbHspmdkJh ' + $agentKeyTag
+
+# Read one key from the nearest .env walking up from this script (the repo
+# root .env is the usual place). Never creates or edits the file.
+function Get-DotEnvValue {
+    param([Parameter(Mandatory)][string]$Name)
+    $dir = $PSScriptRoot
+    while ($dir) {
+        $envFile = Join-Path $dir '.env'
+        if (Test-Path -LiteralPath $envFile) {
+            $pattern = "^\s*$([regex]::Escape($Name))\s*="
+            $line = Get-Content -LiteralPath $envFile -ErrorAction SilentlyContinue |
+                Where-Object { $_ -match $pattern } | Select-Object -First 1
+            if ($line) {
+                $value = ($line -replace $pattern, '').Trim()
+                if (($value.StartsWith('"') -and $value.EndsWith('"')) -or
+                    ($value.StartsWith("'") -and $value.EndsWith("'"))) {
+                    $value = $value.Substring(1, $value.Length - 2)
+                }
+                if ($value) { return $value }
+            }
+        }
+        $parent = Split-Path $dir -Parent
+        if (-not $parent -or $parent -eq $dir) { break }
+        $dir = $parent
+    }
+    return ''
+}
+
+# Opt-in key configuration: parameter > environment variable > nearest .env.
+if (-not $GithubUser) { $GithubUser = $env:OPENSSH_GITHUB_USER }
+if (-not $GithubUser) { $GithubUser = Get-DotEnvValue 'OPENSSH_GITHUB_USER' }
+if (-not $AuthorizedKey) { $AuthorizedKey = $env:OPENSSH_AUTHORIZED_KEY }
+if (-not $AuthorizedKey) { $AuthorizedKey = Get-DotEnvValue 'OPENSSH_AUTHORIZED_KEY' }
+$githubUser = if ($GithubUser) { $GithubUser.Trim() } else { '' }
+$authorizedRaw = if ($AuthorizedKey) { $AuthorizedKey.Trim() } else { '' }
+$hasKeyConfig = [bool]($githubUser -or $authorizedRaw)
+$keyTag = if ($githubUser) { "github:$githubUser" } else { '' }
+$authorizedKeyTag = 'silent-sdk-authorized'
+# Managed lines end with one of these tags, so reruns and -Cleanup only touch
+# keys registered by this script. The legacy agent tag is kept for cleanup.
+$managedTagPattern = '\s(github:[A-Za-z0-9_.-]+|silent-sdk-authorized|silent-sdk-agent)\s*$'
 $keysFile = "$env:ProgramData\ssh\administrators_authorized_keys"
+$noKeyNotice = 'No admin SSH keys configured; no keys were registered. Set -GithubUser/OPENSSH_GITHUB_USER or -AuthorizedKey/OPENSSH_AUTHORIZED_KEY to register keys.'
 
 function Skip-Step($reason) {
     Write-LogConsole 'setup-openssh-server' "OpenSSH server setup skipped: $reason"
@@ -54,6 +103,11 @@ if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administra
     $argList = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$PSCommandPath`"", '-ElevatedRetry')
     if ($Cleanup) { $argList += '-Cleanup' }
     if ($CreateAgentAccount) { $argList += '-CreateAgentAccount' }
+    if ($githubUser) { $argList += @('-GithubUser', "`"$githubUser`"") }
+    if ($authorizedRaw) {
+        $relaunchKeys = $authorizedRaw -replace '\s*[\r\n;]+\s*', ';'
+        $argList += @('-AuthorizedKey', "`"$relaunchKeys`"")
+    }
     try {
         $proc = Start-Process powershell -Verb RunAs -Wait -PassThru -ArgumentList $argList
     } catch {
@@ -92,12 +146,13 @@ function Write-KeyFile($lines) {
 }
 
 if ($Cleanup) {
-    $kept = @(Read-KeyFile | Where-Object { $_ -notmatch "\s($([regex]::Escape($keyTag))|$([regex]::Escape($agentKeyTag)))\s*$" })
-    if ($kept.Count -eq @(Read-KeyFile).Count) {
-        Write-LogConsole 'setup-openssh-server' "No imported keys to remove from $keysFile"
+    $existingCleanup = Read-KeyFile
+    $kept = @($existingCleanup | Where-Object { $_ -notmatch $managedTagPattern })
+    if ($kept.Count -eq $existingCleanup.Count) {
+        Write-LogConsole 'setup-openssh-server' "No managed keys to remove from $keysFile"
     } else {
         Write-KeyFile $kept
-        Write-LogConsole 'setup-openssh-server' "Removed imported keys ($keyTag, $agentKeyTag) from $keysFile"
+        Write-LogConsole 'setup-openssh-server' "Removed managed keys from $keysFile"
     }
     if (Get-LocalUser -Name 'agent' -ErrorAction SilentlyContinue) {
         Remove-LocalUser -Name 'agent'
@@ -107,19 +162,40 @@ if ($Cleanup) {
 }
 
 # Fetch keys first so the already-done check below can include them
-$fetched = $null
-try {
-    [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-    Write-LogConsole 'setup-openssh-server' "Fetching public keys from https://github.com/$githubUser.keys"
-    $raw = Invoke-RestMethod "https://github.com/$githubUser.keys" -UseBasicParsing -TimeoutSec 15
-    $fetched = @($raw -split "`r?`n" | Where-Object { $_ -match '^ssh-ed25519\s+\S+' } |
-        ForEach-Object { (($_ -split '\s+')[0..1] -join ' ') + " $keyTag" })
-    if ($fetched.Count -eq 0) { throw "no Ed25519 keys at https://github.com/$githubUser.keys" }
-} catch {
-    Write-Warning "Could not fetch GitHub keys: $($_.Exception.Message)"
-    $fetched = @()
+$existing = Read-KeyFile
+$fetched = @()
+$githubFetchFailed = $false
+if ($githubUser) {
+    try {
+        [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+        Write-LogConsole 'setup-openssh-server' "Fetching public keys from https://github.com/$githubUser.keys"
+        $raw = Invoke-RestMethod "https://github.com/$githubUser.keys" -UseBasicParsing -TimeoutSec 15
+        $fetched = @($raw -split "`r?`n" | Where-Object { $_ -match '^ssh-ed25519\s+\S+' } |
+            ForEach-Object { (($_ -split '\s+')[0..1] -join ' ') + " $keyTag" })
+        if ($fetched.Count -eq 0) { throw "no Ed25519 keys at https://github.com/$githubUser.keys" }
+    } catch {
+        Write-Warning "Could not fetch GitHub keys: $($_.Exception.Message)"
+        $fetched = @()
+        $githubFetchFailed = $true
+    }
 }
-$fetched = @($fetched) + $agentKey
+if ($githubFetchFailed) {
+    # Keep previously registered GitHub keys when GitHub cannot be reached.
+    $fetched += @($existing | Where-Object { $_ -match "\s$([regex]::Escape($keyTag))\s*$" })
+}
+if ($authorizedRaw) {
+    foreach ($entry in ($authorizedRaw -split '[\r\n;]+')) {
+        $line = $entry.Trim()
+        if (-not $line) { continue }
+        if ($line -notmatch '^(ssh-[A-Za-z0-9.-]+|ecdsa-sha2-\S+|sk-\S+)\s+[A-Za-z0-9+/=]+') {
+            Write-Warning 'Ignoring AuthorizedKey entry that is not an OpenSSH public key line'
+            continue
+        }
+        $keyBody = (($line -split '\s+')[0..1] -join ' ')
+        $fetched += "$keyBody $authorizedKeyTag"
+    }
+}
+$fetched = @($fetched | Select-Object -Unique)
 
 # The server can come from the Windows capability (System32) or from the
 # official Win32-OpenSSH zip (Program Files); either one counts as installed
@@ -132,16 +208,19 @@ $shellKey = 'HKLM:\SOFTWARE\OpenSSH'
 $powerShell = "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe"
 $shellOk = (Test-Path $shellKey) -and
     ((Get-ItemProperty $shellKey -ErrorAction SilentlyContinue).DefaultShell -eq $powerShell)
-$existing = Read-KeyFile
-$imported = @($existing | Where-Object { $_ -match "\s($([regex]::Escape($keyTag))|$([regex]::Escape($agentKeyTag)))\s*$" })
-$keysOk = $null -ne $fetched -and
-    (@(Compare-Object $imported $fetched).Count -eq 0)
-$aclOk = $false
+$managed = @($existing | Where-Object { $_ -match $managedTagPattern })
+$keysOk = $true
+if ($hasKeyConfig -and $fetched.Count -gt 0) {
+    $keysOk = @(Compare-Object $managed $fetched).Count -eq 0
+}
+$aclOk = $true
 if (Test-Path $keysFile) {
     $allowed = @('S-1-5-32-544', 'S-1-5-18')  # Administrators, SYSTEM
     $aclOk = -not @((Get-Acl $keysFile).Access | Where-Object {
         $_.IdentityReference.Translate([Security.Principal.SecurityIdentifier]).Value -notin $allowed
     })
+} elseif ($hasKeyConfig -and $fetched.Count -gt 0) {
+    $aclOk = $false
 }
 
 # Temporary local admin account for key login; domain accounts can be
@@ -152,11 +231,13 @@ $agentOk = -not $CreateAgentAccount -or ($null -ne $agentUser -and
     @(Get-LocalGroupMember -SID 'S-1-5-32-544' -ErrorAction SilentlyContinue |
         Where-Object { $_.Name -match '\\agent$' }).Count -gt 0)
 
-$done = $sshdExe -and
+$done = $sshdExe -and $service -and
     $service.Status -eq 'Running' -and $service.StartType -eq 'Automatic' -and
-    $rule.Enabled -eq 'True' -and $shellOk -and $keysOk -and $aclOk -and $agentOk
+    $rule -and $rule.Enabled -eq 'True' -and $shellOk -and $keysOk -and $aclOk -and $agentOk
 if ($done) {
-    Skip-Step 'OpenSSH server is already enabled and keys are registered'
+    if (-not $hasKeyConfig) { Write-LogConsole 'setup-openssh-server' $noKeyNotice }
+    $doneReason = if ($hasKeyConfig) { 'OpenSSH server is already enabled and keys are registered' } else { 'OpenSSH server is already enabled' }
+    Skip-Step $doneReason
     return
 }
 
@@ -271,10 +352,16 @@ if (-not $shellOk) {
     Set-ItemProperty -Path $shellKey -Name DefaultShell -Value $powerShell -Type String
 }
 
-if ($null -ne $fetched -and (-not $keysOk -or -not $aclOk)) {
-    $kept = @($existing | Where-Object { $_ -notmatch "\s($([regex]::Escape($keyTag))|$([regex]::Escape($agentKeyTag)))\s*$" })
-    Write-KeyFile @($kept + $fetched)
-    Write-LogConsole 'setup-openssh-server' "Registered $($fetched.Count) Ed25519 key(s) (GitHub $githubUser + $agentKeyTag)"
+if ($hasKeyConfig -and $fetched.Count -gt 0) {
+    if (-not $keysOk -or -not $aclOk) {
+        $kept = @($existing | Where-Object { $_ -notmatch $managedTagPattern })
+        Write-KeyFile @($kept + $fetched)
+        Write-LogConsole 'setup-openssh-server' "Registered $($fetched.Count) managed key(s)"
+    }
+} elseif ($hasKeyConfig) {
+    Write-LogConsole 'setup-openssh-server' 'No keys available to register; existing managed keys left unchanged'
+} else {
+    Write-LogConsole 'setup-openssh-server' $noKeyNotice
 }
 
 $addresses = @(Get-NetIPAddress -AddressFamily IPv4 -ErrorAction SilentlyContinue |

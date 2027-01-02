@@ -1,49 +1,59 @@
 #!/usr/bin/env bash
-# 실패한 셋업 로그를 NAS 수신 전용 HTTPS 엔드포인트로 보냄
+# 실패한 셋업 로그를 설정된 수신 전용 HTTPS 엔드포인트로 보냄 (opt-in)
 # 설계: docs/architecture/setup-log-reporting.md
+# - 전송은 opt-in이다. SILENT_INBOX_URL, SILENT_INBOX_TOKEN,
+#   SILENT_SDK_LOG_PUBKEY_FILE(공개키 PEM 경로)을 환경변수 또는 상위 폴더 .env로
+#   모두 지정한 경우에만 동작한다. 기본값은 비어 있고, 설정이 없으면 조용히
+#   건너뛰어 로컬 로그만 남긴다.
 # - 묶음: setup.log + *-install.log(비밀값 가림) + meta.json을 zip으로 압축,
-#   AES-256-CBC 암호화, 키는 NAS 공개키(RSA OAEP-SHA256)로 감쌈
+#   AES-256-CBC 암호화, 키는 설정한 공개키(RSA OAEP-SHA256)로 감쌈
 # - 형식 silent-log-v3: 머리글, 감싼 키, IV, 암호문, HMAC-SHA256 태그
 #   (MAC 키 SHA256(aesKey || 'silent-sdk-log-mac-v3'), 태그는 머리글+IV+암호문)
-# - 암호화한 묶음은 대기열에 먼저 저장하고, NAS 접수 응답의 해시가
+# - 암호화한 묶음은 대기열에 먼저 저장하고, 접수 응답의 해시가
 #   일치할 때만 지움. 즉시 3회 재시도, 다음 셋업 실행 때 다시 보냄
+# - 보조 채널 sendm8은 SILENT_LOG_SENDM8_FORM을 명시한 경우에만 사용(기본 비활성)
 # - 사용법: setup_log_shipper.sh --retry-only
 #           setup_log_shipper.sh --log-dir <폴더> --device <장비> --failed <쉼표 목록>
+#           setup_log_shipper.sh --is-configured  (설정됨이면 exit 0, 아니면 exit 1)
 set -uo pipefail
 
-# Receive endpoint and write-only token come from env or repo .env; never hardcode them.
-# 쓰기 전용 토큰: 로그 제출만 가능하고 읽어 올 수는 없음 (SILENT_INBOX_TOKEN)
 log_url="${SILENT_INBOX_URL:-}"
 log_token="${SILENT_INBOX_TOKEN:-}"
-if [[ -z "$log_url" || -z "$log_token" ]]; then
+log_pubkey_file="${SILENT_SDK_LOG_PUBKEY_FILE:-}"
+sendm8_form="${SILENT_LOG_SENDM8_FORM:-}"
+
+read_env_value() {
+    sed -n "s/^[[:space:]]*${2}[[:space:]]*=[[:space:]]*//p" "$1" | head -1 | tr -d '\r' |
+        sed -e 's/[[:space:]]*$//' -e 's/^"\(.*\)"$/\1/' -e "s/^'\(.*\)'$/\1/"
+}
+
+# Receive endpoint, write-only token, encryption public key and the optional
+# sendm8 form id come from env or the nearest .env; nothing is built in.
+if [[ -z "$log_url" || -z "$log_token" || -z "$log_pubkey_file" || -z "$sendm8_form" ]]; then
     _dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
     while [[ "$_dir" != "/" ]]; do
-        if [[ -f "$_dir/.env" ]]; then
-            if [[ -z "$log_url" ]]; then
-                log_url="$(sed -n 's/^SILENT_INBOX_URL=//p' "$_dir/.env" | head -1)"
+        _env="$_dir/.env"
+        if [[ -f "$_env" ]]; then
+            [[ -n "$log_url" ]] || log_url="$(read_env_value "$_env" SILENT_INBOX_URL)"
+            [[ -n "$log_token" ]] || log_token="$(read_env_value "$_env" SILENT_INBOX_TOKEN)"
+            if [[ -z "$log_pubkey_file" ]]; then
+                log_pubkey_file="$(read_env_value "$_env" SILENT_SDK_LOG_PUBKEY_FILE)"
+                if [[ -n "$log_pubkey_file" && "$log_pubkey_file" != /* ]]; then
+                    log_pubkey_file="$_dir/$log_pubkey_file"
+                fi
             fi
-            if [[ -z "$log_token" ]]; then
-                log_token="$(sed -n 's/^SILENT_INBOX_TOKEN=//p' "$_dir/.env" | head -1)"
-            fi
-            [[ -n "$log_url" && -n "$log_token" ]] && break
+            [[ -n "$sendm8_form" ]] || sendm8_form="$(read_env_value "$_env" SILENT_LOG_SENDM8_FORM)"
+            if [[ -n "$log_url" && -n "$log_token" && -n "$log_pubkey_file" ]]; then break; fi
         fi
         _dir="$(dirname "$_dir")"
     done
 fi
-public_key_pem='-----BEGIN PUBLIC KEY-----
-MIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEA1lNA+kA4BaPBX2xTDs3SJh38gVwF+bcd
-0G6y6j6TJqualzCVEW9954is/Wh/EysmyEIM8FGbEYf+NpDVZGPat2x1TUJkDQ+SOnaZQixmhEE4
-5bvcCg6aQbKz07bb4VCpeDPKtjTinRRS3LMYTL0O+eOpzB82JznmqUum4+slDZWTIv77wecNQbRZ
-MxcDzXI8CfyY+Xd80nXXIhI5s+HLtMPUQxTlcCN6MTErDdcmOCGpscvc7Rdgie8h/rB0/MG0nPeD
-Q30PmuJTaL5lO/cZxUqzfYO017RD8qyL1QIgQA0Z4SQ3mDQM9qFudXdI3IFiMNwX8A26ChZsnTGB
-YP0BoUSIWqEbXcfEPgpp8+q6fVuS212jY7kxe+rb6Igpl8Y7sjsnlj7cdR2n1ZVHc97MVe1U8nym
-3N20D1iJmc3gB2Fc1ZCAVKvXDg0GtR9suMuzZrXGu319yGGOycpuA033hnuHKXAaymS7ifetDumB
-G3blKDpbXv54AmsDimRRm1DnAgMBAAE=
------END PUBLIC KEY-----'
 queue_dir="${SILENT_SDK_LOG_QUEUE:-${XDG_DATA_HOME:-$HOME/.local/share}/silent-sdk/log-queue}"
-# 보조 채널 sendm8: 무료·익명·비로그인. 폼 ID는 공개 식별자이며 비밀값이 아님.
-# 끄려면 SILENT_LOG_SENDM8_FORM=off
-sendm8_form="${SILENT_LOG_SENDM8_FORM:-k5bxm5rbvq}"
+
+shipping_configured() {
+    [[ -n "$log_url" && -n "$log_token" && -n "$log_pubkey_file" && -f "$log_pubkey_file" ]]
+}
+
 
 hex_to_bin() {
     local hex="$1" i
@@ -176,10 +186,9 @@ EOF
         fi
     fi
     local pub="$stage/pub.pem"
-    if [[ -n "${SILENT_SDK_LOG_PUBKEY_FILE:-}" ]]; then
-        cp "$SILENT_SDK_LOG_PUBKEY_FILE" "$pub"
-    else
-        printf '%s\n' "$public_key_pem" > "$pub"
+    if ! cp "$log_pubkey_file" "$pub" 2>/dev/null; then
+        echo "Setup log send skipped: public key file not readable ($log_pubkey_file). Original log kept in $log_dir" >&2
+        rm -rf "$stage"; return 1
     fi
     # 빈 묶음을 대기열에 넣지 않도록, 쓸 수 있는 openssl을 먼저 확정함
     aes_key=$(openssl rand -hex 32 2>/dev/null); iv=$(openssl rand -hex 16 2>/dev/null)
@@ -253,7 +262,7 @@ send_via_sendm8() {
     status=$(curl -s -m 60 -o "$resp" -w '%{http_code}' \
         -H 'Accept: application/json' \
         -F "_subject=[silent-sdk log] $code" \
-        -F "message=silent-inbox delivery failed; encrypted setup log bundle attached. receipt=$code sha256=$sha" \
+        -F "message=setup log delivery failed; encrypted setup log bundle attached. receipt=$code sha256=$sha" \
         -F "receipt=$code" \
         -F "sha256=$sha" \
         -F "attachment=@$queue_dir/$code.enc;filename=$code.enc;type=application/octet-stream" \
@@ -331,6 +340,12 @@ main() {
             *) shift ;;
         esac
     done
+    if ! shipping_configured; then
+        if [[ $retry_only -eq 0 && -n "$log_dir" ]]; then
+            echo "Setup log shipping skipped: not configured (log kept in $log_dir)"
+        fi
+        return 0
+    fi
     if [[ $retry_only -eq 0 && -n "$log_dir" ]]; then
         local code sent
         code=$(make_bundle "$log_dir" "$device" "$failed") || return 0
@@ -349,5 +364,9 @@ main() {
         for code in $sent; do echo "Queued setup log sent. Receipt code: $code"; done
     fi
 }
+
+if [[ "${1:-}" == "--is-configured" ]]; then
+    if shipping_configured; then exit 0; else exit 1; fi
+fi
 
 main "$@" || echo "Setup log send failed." >&2
