@@ -10,6 +10,8 @@ import sys
 import threading
 import time
 
+from core_config import _log_core_failure
+
 if os.name == "nt":
     import ctypes
     import ctypes.wintypes as wt
@@ -31,9 +33,9 @@ TASK_CACHE_SECONDS = 5.0
 
 
 _cache = {"at": 0.0, "data": None}
-_tasks = {"at": 0.0, "data": {}, "refreshing": False}
+_tasks = {"at": 0.0, "data": {}, "refreshing": False, "error": ""}
 _overview = {"at": 0.0, "data": {"tasks": [], "processes": []}, "refreshing": False,
-             "gen": 0, "stored_gen": 0}
+             "gen": 0, "stored_gen": 0, "error": ""}
 
 
 _lock = threading.Lock()
@@ -263,7 +265,8 @@ def _list_processes_posix(names):
             stem = name[:-4] if name.endswith(".exe") else name
             if name in wanted or stem in wanted:
                 found.append(proc)
-    except Exception:  # 프로세스 조회 실패는 빈 목록으로 폴백(메뉴 렌더를 막지 않는다)
+    except Exception as exc:  # 프로세스 조회 실패는 빈 목록으로 폴백(메뉴 렌더를 막지 않는다)
+        _log_core_failure("process listing (posix)", exc)
         return []
     return found
 
@@ -275,7 +278,8 @@ def _adapter_task_states(task_names):
     try:
         import platform_ops  # noqa: PLC0415
         tasks = platform_ops.get_platform_adapter().list_scheduled_tasks()
-    except Exception:  # 어댑터 조회 실패는 작업 상태 없음으로 폴백
+    except Exception as exc:  # 어댑터 조회 실패는 작업 상태 없음으로 폴백
+        _log_core_failure("scheduled task listing", exc)
         return {name: "Missing" for name in wanted}
     for task in tasks:
         name = str(task.get("name") or "")
@@ -301,7 +305,10 @@ def _systemd_unit_states(units):
                  "--property=ActiveState", "--value"],
                 capture_output=True, text=True, timeout=10)
             value = out.stdout.strip()
-        except Exception:
+        except FileNotFoundError:  # systemctl 없는 환경(선택적 POSIX 명령)은 상태 없음으로 둔다
+            value = ""
+        except Exception as exc:
+            _log_core_failure(f"systemd unit state ({unit})", exc)
             value = ""
         states[unit] = "Running" if value == "active" else (value or "Missing")
     return states
@@ -348,9 +355,12 @@ def task_states(services):
                 with _lock:
                     _tasks["data"] = fresh
                     _tasks["at"] = time.monotonic()
-            except Exception:
+                    _tasks["error"] = ""
+            except Exception as exc:
+                summary = _log_core_failure("scheduled task refresh", exc)
                 with _lock:
                     _tasks["at"] = time.monotonic()
+                    _tasks["error"] = summary
             finally:
                 with _lock:
                     _tasks["refreshing"] = False
@@ -438,7 +448,7 @@ def read_ssh_status(config_path, base_dir=None):
         stale_seconds = int(cfg.get("staleSeconds") or stale_seconds)
         status_file = str(cfg.get("file") or status_file)
     except Exception as exc:  # sshStatus 설정 실패 시 기본값 사용, 단 로그는 남김
-        print(f"[core] sshStatus config failed: {exc}", file=sys.stderr)
+        _log_core_failure("sshStatus config", exc)
     root = base_dir if base_dir is not None else _core().HERE
     path = status_file if os.path.isabs(status_file) else os.path.join(
         root, status_file)
@@ -468,11 +478,12 @@ def read_ssh_status(config_path, base_dir=None):
                 "ms": int(d.get("ms") or 0),
                 "error": str(d.get("error", "")),
             } for d in raw.get("devices", [])]
-        except Exception:
+        except Exception as exc:
+            summary = _log_core_failure("ssh status load", exc)
             with _ssh_cache_lock:
                 _ssh_file_cache.update(path=path, stamp=None, updated_at=0, devices=[])
             return {"state": "none", "updatedAt": 0, "ageSeconds": None,
-                    "staleSeconds": stale_seconds, "devices": []}
+                    "staleSeconds": stale_seconds, "devices": [], "error": summary}
         with _ssh_cache_lock:
             _ssh_file_cache.update(path=path, stamp=stamp, updated_at=updated_at,
                                    devices=[dict(d) for d in devices])
@@ -528,7 +539,8 @@ def _refresh_overview_posix():
             if task.get("lastExit") is not None:
                 item["lastResult"] = normalize_task_result(task.get("lastExit"))
             tasks.append(item)
-    except Exception:  # 어댑터 실패는 빈 작업 목록으로 폴백
+    except Exception as exc:  # 어댑터 실패는 빈 작업 목록으로 폴백
+        _log_core_failure("overview task listing (posix)", exc)
         tasks = []
     keyword = _AGENT_KEYWORD_RE
     processes = []
@@ -549,7 +561,8 @@ def _refresh_overview_posix():
                 "parent": "",
                 "started": "",
             })
-    except Exception:  # 프로세스 조회 실패는 빈 목록으로 폴백
+    except Exception as exc:  # 프로세스 조회 실패는 빈 목록으로 폴백
+        _log_core_failure("overview process listing (posix)", exc)
         processes = []
     tasks.sort(key=lambda t: (t["state"] != "Running", t["name"]))
     processes.sort(key=lambda x: -int(x.get("mem") or 0))
@@ -590,7 +603,10 @@ def _repo_task_names(config_path=None):
     try:
         with open(path, encoding="utf-8-sig") as fh:
             cfg = json.load(fh)
-    except Exception:  # 설정 파일이 없거나 깨졌으면 이름 기준 없이 진행
+    except FileNotFoundError:  # 설정 파일이 없는 기본 상태는 이름 기준 없이 진행
+        cfg = {}
+    except Exception as exc:  # 설정이 깨졌으면 이름 기준 없이 진행하되 원인은 남긴다
+        _log_core_failure("task filter config", exc)
         cfg = {}
     names = set()
     if isinstance(cfg, dict):
@@ -765,6 +781,7 @@ def _store_overview(fresh, gen):
         _overview["data"] = fresh
         _overview["at"] = time.monotonic()
         _overview["stored_gen"] = gen
+        _overview["error"] = ""
     return fresh
 
 
@@ -781,9 +798,11 @@ def overview(force=False, max_age=None):
             _overview["gen"] = gen
         try:
             fresh = refresh_overview()
-        except Exception:
+        except Exception as exc:
+            summary = _log_core_failure("overview refresh", exc)
             with _lock:
                 _overview["at"] = time.monotonic()
+                _overview["error"] = summary
                 return _overview["data"]
         return _store_overview(fresh, gen)
     try:
@@ -803,9 +822,11 @@ def overview(force=False, max_age=None):
         def work():
             try:
                 _store_overview(refresh_overview(), gen)
-            except Exception:
+            except Exception as exc:
+                summary = _log_core_failure("overview refresh", exc)
                 with _lock:
                     _overview["at"] = time.monotonic()
+                    _overview["error"] = summary
             finally:
                 with _lock:
                     _overview["refreshing"] = False
@@ -835,6 +856,7 @@ def build_status(config_path, force=False, base_dir=None, include_overview=True,
     sandbox_svcs = [{"process": name, "task": _core().SANDBOX_TASK}
                     for name in _core().SANDBOX_PROCESSES]
     watched = services + sandbox_svcs
+    status_errors = []
     try:
         procs = _core().list_processes([s["process"] for s in watched if s["process"]])
         if os.name == "nt" and any(not p.get("cmd") for p in procs):
@@ -845,9 +867,16 @@ def build_status(config_path, force=False, base_dir=None, include_overview=True,
                 if not p.get("cmd") and p["pid"] in by_pid:
                     p["cmd"] = by_pid[p["pid"]].get("cmd", "")
         tasks = task_states(watched)
-    except Exception:
+    except Exception as exc:
+        primary_error = _log_core_failure("status process/task query", exc)
+        status_errors.append({"source": "status", "error": primary_error})
         if os.name == "nt":
-            procs, tasks = query_system(watched)
+            try:
+                procs, tasks = query_system(watched)
+            except Exception as fallback_exc:
+                fallback_error = _log_core_failure("status fallback query", fallback_exc)
+                status_errors.append({"source": "status_fallback", "error": fallback_error})
+                procs, tasks = [], {}
         else:
             procs, tasks = [], {}
     out = []
@@ -876,15 +905,28 @@ def build_status(config_path, force=False, base_dir=None, include_overview=True,
         dep = svc.get("dependsOn") or ""
         parent = by_name.get(dep)
         svc["dependencyDown"] = bool(dep and parent is not None and not parent.get("alive"))
+    with _lock:
+        task_error = str(_tasks.get("error") or "")
+    if task_error:
+        status_errors.append({"source": "tasks", "error": task_error})
+    overview_data = overview(force=include_overview, max_age=overview_max_age)  # include_overview=True([R])면 지금 다시 조회한다
+    with _lock:
+        overview_error = str(_overview.get("error") or "")
+    if overview_error:
+        status_errors.append({"source": "overview", "error": overview_error})
+    ssh_data = read_ssh_status(config_path, base_dir=base_dir)
+    if ssh_data.get("error"):
+        status_errors.append({"source": "ssh", "error": str(ssh_data["error"])})
     data = {
         "appName": _core().load_meta(config_path)["appName"],
         "version": _core().get_version(base_dir or _core().HERE),
         "services": out,
         "sandbox": _core().sandbox_entry(
             procs, tasks.get(_core().SANDBOX_TASK, "")),
-        "overview": overview(force=include_overview, max_age=overview_max_age),  # include_overview=True([R])면 지금 다시 조회한다
-        "ssh": read_ssh_status(config_path, base_dir=base_dir),
+        "overview": overview_data,
+        "ssh": ssh_data,
         "at": int(time.time()),
+        "errors": status_errors,
     }
     with _lock:
         _cache["at"] = now

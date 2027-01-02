@@ -31,6 +31,8 @@ remote-mcp 쪽은 `tools/silent-hub/remote-mcp/tests/test_contract_matrix.py`가
 
 Services 탭 흡수 보강·Storage 독립 탭 부활 회귀 테스트(`test_services_storage_tabs.py`): `core.VIEW_ORDER`가 `monitor` 없이 `services`·`storage`를 포함하는지, Services 페이지가 구 Monitor의 상단 요약(`UP`/`WARN`/`DOWN`·CPU/RAM·`SSH: 상태 (나이)`·IME·`^ UPDATE`/`* UP TO DATE` 배지)·필터(`/query`, `filter_services_status`, 요약 집계는 필터 전 전체 목록 기준)·로그 꼬리 5줄(`L`)·80칼럼 안에 들어가는 안내 줄을 갖췄는지, Storage 탭이 `render_repo_size_frame`과 웹 `#storage` 저장소 브라우저로 동작하고 `Esc`로 Services에 돌아가는지, 옛 이름(`main`·`monitor`→`services`, `repo`·`repo_size`→`storage`)이 TUI·웹·`/api/frame`에서 같은 별칭(`core.VIEW_ALIASES`)으로 이어지는지, TUI 메인 루프에서 로그·필터·`d` Storage 이동·복귀·종료 키와 탭 강조가 실제로 동작하는지 검증합니다(브라우저 실실행은 미검증).
 
+무음 예외 가시화 회귀 테스트(`test_exception_visibility.py`, 이슈 #128): `core_config.py`의 비밀값 마스킹 오류 요약과 `core_status.py`·`core_reason.py`·`core_scrcpy.py`·`core_voice_backend.py`·`core_tui_settings.py`·`core.py`의 실패 경로가 stderr `[core] ... failed:` 로그 또는 상태 응답의 `errors`·`error`·`warning` 필드로 드러나는지, systemctl 없음·설정 파일 없음 같은 선택적 폴백은 조용히 유지되는지 검증합니다.
+
 Run in CI by the `Python unit tests` job (`.github/workflows/static-checks.yml`) with `python3 -m unittest discover -s tools/silent-hub/tests`.
 
 Reason Network TUI·웹 공용 페이지 회귀 테스트(`test_reason_tui.py`): `core_reason.py`의 로컬 CLI 미설치 안내, `reason network who`/MCP `list_team` JSON·텍스트 혼합 파싱(`status`·`unreachable`·`tier`), 설명 문장·푸터를 가짜 멤버로 읽지 않는 표 파싱(`no`/`To`/`push` 회귀), 타임아웃·오류 출력 방어, 짧은 캐시, 원격 OAuth·`refresh_token` 미호출 경계, `page_items("reason", ...)` 계약·`Enter`/`R` 동작, Reason 탭의 `core.VIEW_ORDER`·`APP_SHELL_TABS`·웹 프레임 배선, services·ssh·tasks·agents·reason 페이지의 `_pad()` 열 정렬과 긴 이름 상한 클립을 실제 CLI·네트워크 없이 검증합니다(로컬 `reason network who` 실기 출력은 미검증).

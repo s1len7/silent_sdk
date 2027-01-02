@@ -40,6 +40,7 @@ from core_config import (
     TRAY_STATUS_PS1,
     _DEFAULT_META,
     _load_raw_config,
+    _log_core_failure,
     _runtime_tmp_dir,
     _save_raw_config,
     find_service,
@@ -296,7 +297,8 @@ def monitor_port(config_path=None):
     try:
         cfg=json.loads(Path(config_path or DEFAULT_CONFIG_PATH).read_text(encoding="utf-8-sig"))
         return int(cfg.get("monitorPort") or 8777)
-    except Exception:
+    except Exception as exc:  # 설정을 못 읽으면 기본 포트로 폴백하되 원인은 남긴다
+        _log_core_failure("monitorPort config", exc)
         return 8777
 MONITOR_PORT = monitor_port()
 VIEW_ORDER = ("nexus", "services", "storage", "ssh", "tasks", "agents", "reason", "scrcpy", "m11", "macros", "settings")
