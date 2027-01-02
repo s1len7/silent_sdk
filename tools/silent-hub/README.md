@@ -17,7 +17,7 @@
 ## 동작 방식
 
 - 프로그램이 켜지거나 꺼지면 바로 표시를 갱신합니다.
-- `tray-config.json`의 `services`에서 `launch`가 있는 프로그램은 트레이가 직접 띄우고, 주기 확인 때마다 살아 있는지 살펴 죽어 있으면 다시 띄웁니다. 실행 중 판정은 `process`(실행 파일 이름, `python`/`pythonw`는 둘 다 인정)와 `match`(명령줄에 들어 있어야 하는 글자)를 모두 만족하는 프로세스가 있거나, `port`가 설정된 프로그램은 그 포트가 응답할 때입니다.
+- `tray-config.json`의 `services`에서 `launch`가 있는 프로그램은 트레이가 직접 띄우고, 주기 확인 때마다 살아 있는지 살펴 죽어 있으면 다시 띄웁니다. 실행 중 판정은 `process`(실행 파일 이름, `python`/`pythonw`는 둘 다 인정)와 `match`(명령줄에 들어 있어야 하는 글자)를 모두 만족하는 프로세스가 있거나, `port`가 설정된 프로그램은 그 포트가 응답할 때입니다. TUI·웹·CLI에서 멈춘 `launch` 프로그램을 켜면(`start_service`) 정지 표시를 지우고 트레이와 같은 방식으로 직접 띄운 뒤(작업 디렉터리 `tools/silent-hub`, `conhost.exe --headless` 또는 `pythonw`) 짧게(3초 안) 프로세스·포트가 살아나는지 확인합니다. 이미 살아 있으면 다시 띄우지 않고 `already-running`을 돌려주며, 실행 오류·즉시 종료·포트 미응답·확인 시간 초과·트레이 미실행은 이유를 담은 오류로 알립니다.
 - `dependsOn`에 상위 프로그램 이름을 적은 하위 프로그램(예: `slack@agent-bridge`)은 상위 `agent-bridge`가 꺼져 있으면 자기 프로세스가 살아 있어도 정상(`* OK`)이 아니라 `! WARN`과 `· 상위 꺼짐 (<상위명>)`으로 표시됩니다.
 - 그와 별도로 1분에 한 번씩 상태를 다시 확인합니다. 확인 간격은 `tray-config.json`의 `pollSeconds`로 바꿀 수 있고, `0`으로 두면 주기 확인을 끕니다. 바꾼 값은 다음 확인부터 반영됩니다.
 - 지켜보는 프로그램 목록을 바꾸면 다음 확인부터 표시됩니다. 처음 보는 종류의 프로그램을 추가한 경우에만 아이콘 프로그램을 다시 켜야 합니다.
@@ -214,7 +214,7 @@ python tools/silent-hub/term_image.py assets/preview.png --protocol kitty --cols
 | `core_config.py` | 코어 설정·경로·메타: `HERE`, `tray-config.json` 메타(`APP_NAME`·`TASK_NAME`·`PROTECTED_TASKS`), 서비스 목록(`load_config`·`find_service`), 원자적 설정 IO(`_load_raw_config`·`_save_raw_config`) |
 | `core_update.py` | git CalVer 버전 조회(`get_version`)와 자동 업데이트(`check_update`·`apply_update`) |
 | `core_status.py` | 프로세스·예약 작업·포트·SSH 상태 수집과 캐시된 대시보드 스냅샷(`list_processes`·`build_status`·`overview`·`read_ssh_status`, 캐시용 `_lock`·`_cache`) |
-| `core_service.py` | 예약 작업 시작/중지(`start_service`·`stop_service`), 감독형 서비스 정지 표시(`_stopped_flag`), Windows Sandbox 상태·실행(`sandbox_entry`·`start_sandbox`) |
+| `core_service.py` | 예약 작업 시작/중지(`start_service`·`stop_service`), 감독형 서비스 정지 표시와 직접 실행·생존 확인(`_stopped_flag`·`_launch_command`·`_start_launch_service`), Windows Sandbox 상태·실행(`sandbox_entry`·`start_sandbox`) |
 | `core_scrcpy.py` | scrcpy 폰 연결 공용 코어: `-ListOnly`/`--list` JSON 파싱(`parse_device_list`), 시리얼 토큰 검증(`SERIAL_RE`·`validate_serial`), `shell=False` argv(`build_command`), 목록 캐시(`cached_list`·`refresh_async`), 배터리/API/Tailscale IP 상세 조회(`device_details`·`enrich_devices`·`parse_tailscale_ip`), 비동기 연결(`start_connect`·`connect_status`), 무선 페어링(`start_pair`·`pair_status`·`pair_device`, 코드 비보관·마스킹) |
 | `core_reason.py` | Reason Network 상태 공용 코어: 로컬 `reason-network`/`reason` 바이너리 감지(`detect_reason_binary`·`detect_reason_binaries`), JSON·텍스트 관대한 파서(`parse_reason_who`), 로컬 MCP `list_team`·`reason network who` 호출(`list_team_mcp`·`list_team_cli`·`list_team`, `shell=False`·5초 타임아웃), 짧은 캐시(`cached_status`·`refresh_async`, TTL 5초). 원격 OAuth·`refresh_token` 미호출 |
 | `core_refresh.py` | 탭별 실시간 갱신 주기와 정책 단일 정본(`VIEW_REFRESH_SECONDS`·`refresh_due`·`view_needs_status`·`view_overview_max_age`) |
