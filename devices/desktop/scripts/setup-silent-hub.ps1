@@ -20,11 +20,14 @@ $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot '..\..\..\tools\shared\lib-autostart.ps1')
 
 $taskName = 'silent-hub'
+$restartTaskName = 'silent-hub-restart'
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..')).Path
 $trayScript = Join-Path $repoRoot 'tools\silent-hub\platform-windows\tray-status.ps1'
 $configFile = Join-Path $repoRoot 'tools\silent-hub\tray-config.json'
 $taskArgs = "--headless powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$trayScript`""
 
+$restartScript = Join-Path $repoRoot 'tools\silent-hub\restart-hub.ps1'
+$restartArgs = "--headless powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$restartScript`""
 $monitorScript = Join-Path $repoRoot 'tools\silent-hub\monitor-server.py'
 $monitorPort = 8777
 $firewallRule = 'silent-hub Monitor (8777)'
@@ -64,12 +67,26 @@ function Test-TaskCorrect {
     return $true
 }
 
+function Test-RestartTaskCorrect {
+    # 재시작 도우미 전용 예약 작업: 트레이 Job 밖에서 restart-hub.ps1을
+    # 실행해 업데이트·메뉴 재시작 뒤에도 허브가 돌아오게 한다.
+    $task = Get-ScheduledTask -TaskName $restartTaskName -ErrorAction SilentlyContinue
+    if (-not $task) { return $false }
+    $actions = @($task.Actions)
+    if ($actions.Count -ne 1) { return $false }
+    if ($actions[0].Execute -ne 'conhost.exe') { return $false }
+    if ($actions[0].Arguments -ne $restartArgs) { return $false }
+    if ($task.Principal.LogonType -ne 'Interactive') { return $false }
+    if ($task.Principal.RunLevel -ne 'Limited') { return $false }
+    return $true
+}
+
 function Grant-WatchedTaskAccess {
     # Tasks registered by an admin setup give the user read-only access, so
     # the tray (limited token) cannot enable/start them on click. Grant the
     # user full access on every watched task plus the tray task itself.
     # Returns how many tasks were changed.
-    $names = @($taskName)
+    $names = @($taskName, $restartTaskName)
     try {
         $cfg = Get-Content $configFile -Raw -Encoding UTF8 | ConvertFrom-Json
         $names += @($cfg.services | ForEach-Object { [string]$_.task } | Where-Object { $_ })
@@ -104,7 +121,7 @@ $taskCorrect = Test-TaskCorrect
 $task = Get-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue
 $running = ($task -and $task.State -eq 'Running')
 
-if ($taskCorrect -and $running -and $grantedCount -eq 0 -and (Test-MonitorListening)) {
+if ($taskCorrect -and (Test-RestartTaskCorrect) -and $running -and $grantedCount -eq 0 -and (Test-MonitorListening)) {
     Write-LogConsole 'setup-silent-hub' 'Background tray indicator is already running, skipped.'
     $global:SetupStepSkipped = $true
     return
@@ -128,6 +145,18 @@ if (-not $taskCorrect) {
         -DontStopIfGoingOnBatteries -StartWhenAvailable
     Write-LogConsole 'setup-silent-hub' "Scheduled task registered: $taskName (at logon, headless, restart on failure)"
     if (-not (Test-TaskCorrect)) { throw "Scheduled task $taskName was registered but does not match the expected settings." }
+}
+
+if (-not (Test-RestartTaskCorrect)) {
+    $restartAction = New-ScheduledTaskAction -Execute 'conhost.exe' -Argument $restartArgs
+    $restartPrincipal = New-ScheduledTaskPrincipal -UserId $env:USERNAME -LogonType Interactive -RunLevel Limited
+    $restartSettings = New-ScheduledTaskSettingsSet -MultipleInstances IgnoreNew `
+        -ExecutionTimeLimit (New-TimeSpan -Minutes 5) `
+        -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
+    Register-ScheduledTask -TaskName $restartTaskName -Action $restartAction `
+        -Principal $restartPrincipal -Settings $restartSettings -Force | Out-Null
+    Write-LogConsole 'setup-silent-hub' "Scheduled task registered: $restartTaskName (restart helper, headless)"
+    if (-not (Test-RestartTaskCorrect)) { throw "Scheduled task $restartTaskName was registered but does not match the expected settings." }
 }
 
 $task = Get-ScheduledTask -TaskName $taskName
